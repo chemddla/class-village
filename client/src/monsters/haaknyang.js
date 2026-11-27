@@ -7,6 +7,7 @@ import { angerMark, angerPulse } from './anger.js';
 import { canvasTexture } from '../villager/textures.js';
 
 const PI = Math.PI;
+const TIPS = new Map(); // 몸 부품 모양 → 바닥에 닿을 만한 꼭짓점 번호들 (읽기만 함)
 const mat = (color, rough = 0.6) => new THREE.MeshStandardMaterial({ color, roughness: rough });
 const BLACK = mat('#2b1d14', 0.3);
 const WHITE = mat('#ffffff', 0.3);
@@ -364,6 +365,9 @@ function makeHaak({ eye = HAAK_EYES.bean.build } = {}) { // 기본 눈: 세로 �
   // (전에는 매 장면 꼭짓점 2,900개를 훑어 한 마리에 0.25ms 가 들었다. 어긋남은 몸 반지름의 1% 남짓)
   const tips = new Map(solid.map((m) => {
     const p = m.geometry.attributes.position, pick = new Set();
+    // 같은 모양이면 한 번만 고른다 (들판 하악냥 11마리가 매번 꼭짓점 2,900개 × 128방향을 훑었다): 꼭짓점 수와 몇 군데 자리로 구별
+    const key = `${m.name}|${p.count}|${[0, p.count >> 2, p.count >> 1, p.count - 1].map((i) => `${p.getX(i)},${p.getY(i)},${p.getZ(i)}`)}`;
+    if (TIPS.has(key)) return [m, TIPS.get(key)];
     for (let d = 0; d < 128; d++) {
       const y = 1 - (2 * d + 1) / 128, r = Math.sqrt(1 - y * y), a = d * 2.399963;
       const dx = Math.cos(a) * r, dz = Math.sin(a) * r;
@@ -371,7 +375,8 @@ function makeHaak({ eye = HAAK_EYES.bean.build } = {}) { // 기본 눈: 세로 �
       for (let i = 0; i < p.count; i++) { const k = p.getX(i) * dx + p.getY(i) * y + p.getZ(i) * dz; if (k > far) { far = k; best = i; } }
       pick.add(best);
     }
-    return [m, [...pick]];
+    TIPS.set(key, [...pick]);
+    return [m, TIPS.get(key)];
   }));
   return {
     // 땅 밑으로 파고든 만큼 통째로 들어 올림 (기울거나 찌부러져도 몸이 땅에 묻히지 않게)

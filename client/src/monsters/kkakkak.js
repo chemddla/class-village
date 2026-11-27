@@ -10,6 +10,7 @@ import { angerMark, angerPulse } from './anger.js';
 import { makePigeon, STAND_Y, gease, gseg, poseSmoother } from './gugu.js';
 
 const PI = Math.PI;
+const COVERTS = new Map(); // 날개 덮깃 모양 (covertGeo)
 const mat = (color, rough = 0.6) => new THREE.MeshStandardMaterial({ color, roughness: rough });
 function mesh(geo, m, parent, name = '부품') {
   const o = new THREE.Mesh(geo, m);
@@ -50,7 +51,13 @@ export function makeMagpie({ fat = 1, len = 1, neckH = 1, wing = 1.1, tail = 2.4
   const W = wing;
   // 덮깃: 날개 위쪽(앞 가장자리 ~ 깃 뿌리)을 덮는 매끈한 판 하나. 찍은 점을 지나는 둥근 윤곽을 두툼하게 뽑아 모서리를 둥글린다
   // 어깨에서 날개 끝까지 한 장으로 만들고 팔·손 두 뼈에 나눠 붙여(스키닝), 손목에서 꺾여도 이음매 없이 부드럽게 휜다
+  // 같은 모양은 한 번만 뽑는다 (들판 깍깍이 6마리가 날개마다 뽑았다). 부를 쪽이 뼈 속성을 덧붙이므로 복사본을 준다
   const covertGeo = (pts, s) => {
+    const key = `${s}|${W}|${pts.flat()}`;
+    if (!COVERTS.has(key)) COVERTS.set(key, makeCovert(pts, s));
+    return COVERTS.get(key).clone();
+  };
+  const makeCovert = (pts, s) => {
     const P2 = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(s * x * W, z * W, 0)), true, 'centripetal').getPoints(64).slice(0, -1);
     let geo = new THREE.ExtrudeGeometry(new THREE.Shape(P2.map((v) => new THREE.Vector2(v.x, v.y))),
       { depth: 0.0004, bevelEnabled: true, bevelThickness: 0.0013, bevelSize: 0.0018, bevelSegments: 5, curveSegments: 4 }).rotateX(PI / 2);

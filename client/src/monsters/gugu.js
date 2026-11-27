@@ -131,6 +131,7 @@ const pigeonFoldTex = (wingC, tipC, grey) => canvasTexture(`pigeonFold5:${wingC}
 // 끝이 짙은 뾰족한 날개깃, 끝에 검은 띠가 있는 부채꼴 꼬리, 주황 눈, 부리 위 하얀 혹, 짧은 빨간 발
 // 날개는 팔(안쪽)·손(바깥쪽) 두 마디라 파도치듯 접혔다 펴진다
 export const tmpV = new THREE.Vector3();
+const PLATES = new Map(); // 날개·꼬리 판 모양 (softPlate)
 export function makePigeon({ grey = '#a9b0bd', wingC = '#a5acb9', tipC = '#5d6470', neck = '#5f9a7e', neck2 = '#8e7ab0', fat = 1, wing = 1, eye = 'orange', pied = null, tailC = null, legC = '#e0605f', len = 1, neckH = 1, backLine = null, napeFill = 0, shoulderIn = 0, foldShell = true, softFlap = true } = {}) {
   // neckH: 목·머리 높이 배율 (1 보다 작으면 목이 짧아 머리가 어깨에 낮게 얹힘)
   // len: 몸통(가슴~꽁지) 앞뒤 길이 배율. 뼈 크기로 줄이면 목덜미가 꺾이니 모양 자체를 줄인다 (머리·목은 그대로)
@@ -148,7 +149,13 @@ export function makePigeon({ grey = '#a9b0bd', wingC = '#a5acb9', tipC = '#5d647
     .getPoints(n).slice(0, -1).map((v) => [v.x, v.y]);
   // warp(u, v): u 뿌리→끝(0~1), v 뒤→앞(0~1) 자리에서 [두께 배율, 위아래 옮김]
   const softPlate = (pts, s, warp) => {
-    const sh = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+    // 같은 모양은 한 번만 뽑는다 (들판 구구·깍깍이 9마리가 날개·꼬리마다 뽑느라 한 마리에 15ms 넘게 들었다). warp 는 함수라 몇 군데 값으로 구별
+    const key = `${s}|${pts.flat().map((v) => v.toFixed(5))}|${[0, 0.5, 1].flatMap((u) => [0, 0.5, 1].flatMap((v) => warp(u, v).map((w) => w.toFixed(6))))}`;
+    if (!PLATES.has(key)) PLATES.set(key, makePlate(pts, s, warp));
+    return PLATES.get(key).clone();
+  };
+  const makePlate = (pts, s, warp) => {
+    const sh =new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
     let geo = new THREE.ExtrudeGeometry(sh, { depth: 0.001, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.002, bevelSegments: 5, curveSegments: 4 })
       .translate(0, 0, -0.0005).rotateX(PI / 2);
     geo.deleteAttribute('uv');
