@@ -12,6 +12,7 @@ export default defineConfig({
       // 게임 화면과 캐릭터 쇼룸을 함께 빌드
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        teacher: fileURLToPath(new URL('./teacher.html', import.meta.url)), // 선생님 화면: 학급·학생 명단·개인 코드
         character: fileURLToPath(new URL('./character.html', import.meta.url)),
         outfits: fileURLToPath(new URL('./outfits.html', import.meta.url)),
         // 몬스터 시안 화면 (쪼렙 몬스터 모음, 날개콩 동작)

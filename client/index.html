@@ -102,13 +102,38 @@
   <div id="join">
     <form id="join-form" class="card">
       <h1>🌱 우리 반 마을</h1>
-      <p class="sub">닉네임과 색을 고르고 마을에 들어가요</p>
-      <label for="name">닉네임</label>
-      <input id="name" maxlength="10" autocomplete="off" placeholder="예: 별빛토끼" required />
-      <label>내 색깔</label>
-      <div id="colors"></div>
-      <button type="submit" id="join-btn">마을에 들어가기</button>
+      <p class="sub" id="join-sub">선생님이 알려 준 학급 코드로 들어가요</p>
+      <div id="join-class">
+        <label for="class-code">학급 코드</label>
+        <input id="class-code" class="join-input" maxlength="16" autocomplete="off" autocapitalize="characters" placeholder="예: SJ3-5" />
+        <button type="button" id="class-next" class="join-main">다음</button>
+      </div>
+      <div id="join-pick" class="hidden">
+        <label><span id="pick-class"></span> · 내 이름을 눌러요</label>
+        <div id="pick-list"></div>
+        <button type="button" id="pick-back" class="join-link">← 학급 코드 다시 넣기</button>
+      </div>
+      <div id="join-key" class="hidden">
+        <label id="key-who"></label>
+        <label for="student-key">개인 코드 (숫자 4자리)</label>
+        <input id="student-key" class="join-input" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="선생님이 준 숫자" />
+        <button type="button" id="key-back" class="join-link">← 이름 다시 고르기</button>
+      </div>
+      <div id="join-saved" class="hidden">
+        <p id="saved-who" class="join-who"></p>
+        <button type="button" id="saved-other" class="join-link">다른 사람으로 들어가기</button>
+      </div>
+      <div id="join-guest" class="hidden">
+        <label for="name">닉네임</label>
+        <input id="name" class="join-input" maxlength="10" autocomplete="off" placeholder="예: 별빛토끼" />
+      </div>
+      <div id="join-colors">
+        <label>내 색깔</label>
+        <div id="colors"></div>
+      </div>
+      <button type="submit" id="join-btn" class="join-main">마을에 들어가기</button>
       <p id="join-error" class="error"></p>
+      <button type="button" id="guest-toggle" class="join-link hidden"></button>
     </form>
   </div>
 

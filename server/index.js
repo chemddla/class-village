@@ -2,7 +2,7 @@
 // - 학생 화면이 보낸 위치를 검사만 하고 모두에게 전달한다.
 // - 위치는 메모리에만 두고 데이터베이스에 저장하지 않는다.
 import http from 'node:http';
-import { Server, Room } from '@colyseus/core';
+import { Server, Room, ServerError } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { schema, MapSchema, ArraySchema, StateView } from '@colyseus/schema';
 import {
@@ -12,6 +12,7 @@ import {
   PORTALS, PORTAL, portalArrive, RARITY, waterNear, waterAt, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, JOB_LEVEL, canWield,
 } from '../shared/world.js';
 import { setupBugs } from './bugs.js';
+import * as classes from './classes.js';
 
 const PORT = Number(process.env.GAME_PORT || 2567);
 const MAX_CLIENTS = Number(process.env.MAX_CLIENTS || 40);
@@ -48,6 +49,11 @@ const PING_MS = 5000;
 const PING_RETRIES = 4;
 // 테스트 서버에서는 외형을 마음대로 바꿀 수 있다 (실제 수업 서버는 NODE_ENV=production 또는 FREE_LOOK=0 으로 끔)
 const FREE_LOOK = process.env.FREE_LOOK ? process.env.FREE_LOOK === '1' : process.env.NODE_ENV !== 'production';
+// 학급 코드 없이 이름만으로 들어오기(체험): 테스트 서버에서만 (가짜 학생 시험·관찰 도구도 이렇게 들어온다). 체험은 저장하지 않는다
+const GUEST = process.env.GUEST ? process.env.GUEST === '1' : FREE_LOOK;
+// 선생님이 학급을 새로 만들 때 넣어야 하는 가입 코드 (실제 서버에서 아무나 학급을 만들지 못하게, 비워 두면 누구나)
+const TEACHER_SIGNUP = process.env.TEACHER_SIGNUP || '';
+const SAVE_EVERY = 10000; // 들어와 있는 학생을 이만큼(ms)마다 저장
 
 // ── 주고받는 상태 정의 ──
 const Player = schema({
@@ -162,6 +168,9 @@ function leaveWhy(client, bye) {
   return `연결이 갑자기 끊김 (코드 ${ws?.__closeCode ?? '?'})`;
 }
 
+const rooms = new Set(); // 지금 열린 마을들 (서버를 끌 때 모두 저장)
+const safeJson = (s) => { try { return JSON.parse(s); } catch { return null; } };
+
 function cleanName(n) {
   const s = String(n ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 10);
   return s || '학생';
@@ -170,7 +179,13 @@ function cleanName(n) {
 class VillageRoom extends Room {
   maxClients = MAX_CLIENTS;
 
-  onCreate() {
+  onCreate(options = {}) {
+    // 학급마다 마을(방)이 따로다 (filterBy classCode). 코드가 없으면 체험 마을
+    this.classCode = classes.cleanCode(options.classCode);
+    if (this.classCode && !classes.classExists(this.classCode)) throw new ServerError(4004, '없는 학급 코드예요');
+    rooms.add(this);
+    this.replaced = new Set(); // 같은 학생이 다른 기기로 들어와 밀려난 자리 (기다리지 않고 지운다)
+    this.clock.setInterval(() => this.saveAll(), SAVE_EVERY);
     this.setState(new VillageState());
     if (!this.state.players) this.state.players = new MapSchema();
     this.state.freeLook = FREE_LOOK;
@@ -693,6 +708,7 @@ class VillageRoom extends Room {
     this.last = new Map(); // sessionId → 마지막으로 인정한 위치와 시각
     this.bye = new Map(); // 화면을 닫는다고 알려 온 sessionId → 까닭 (BYE_WHY, 없으면 '')
     this.waiting = new Map(); // 다시 접속하기를 기다리는 sessionId → { name, wait }
+    this.who = new Map(); // 학급 학생 sessionId → { id: 학생 번호(학급 안 id) } (체험 학생은 없음)
 
     this.onMessage('bye', (client, why) => this.bye.set(client.sessionId, typeof why === 'string' ? why.slice(0, 10) : ''));
 
@@ -880,7 +896,42 @@ class VillageRoom extends Room {
     }
   }
 
-  onJoin(client, options = {}) {
+  // 들어오기 전 확인: 학급 마을이면 학생 개인 코드, 체험 마을이면 테스트 서버에서만
+  onAuth(client, options = {}) {
+    if (!this.classCode) {
+      if (!GUEST) throw new ServerError(4003, '학급 코드로 들어와 주세요');
+      return { guest: true };
+    }
+    const who = classes.checkStudent(this.classCode, options.sid, options.key);
+    if (who.error) throw new ServerError(4003, who.error);
+    return who;
+  }
+
+  // 학생 저장: 가방·도감·경험치·직업·외형·색 (체험 학생은 저장하지 않음)
+  saveOf(sessionId) {
+    const p = this.state.players.get(sessionId);
+    const who = p && this.who?.get(sessionId);
+    if (!who) return;
+    classes.storeSave(this.classCode, who.id, {
+      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color,
+    });
+  }
+  saveAll() {
+    for (const sid of this.who?.keys() ?? []) this.saveOf(sid);
+  }
+  // 저장해 둔 것을 캐릭터에 되돌림 (값은 다시 검사한다)
+  loadInto(p, save) {
+    if (!save) return;
+    const n = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v)) || 0));
+    for (const [k, v] of Object.entries(save.bag ?? {})) if (typeof k === 'string' && k.length <= 40 && n(v, BAG_MAX) > 0) p.bag.set(k, n(v, BAG_MAX));
+    for (const [k, v] of Object.entries(save.dex ?? {})) if (typeof k === 'string' && k.length <= 40 && n(v, 65535) > 0) p.dex.set(k, n(v, 65535));
+    p.xp = n(save.xp, 4e9);
+    if (typeof save.job === 'string' && (save.job === '' || JOBS[save.job]?.main)) p.job = save.job;
+    // 색은 들어올 때 입장 화면에서 고른 것을 그대로 쓴다 (저장한 색은 나중에 다른 기기에서 처음 들어올 때 쓰려고 남겨 둠)
+    if (FREE_LOOK && typeof save.look === 'string' && save.look.length > 2 && !p.look.length) p.look = cleanLook(safeJson(save.look));
+  }
+
+  onJoin(client, options = {}, auth = {}) {
     meter(client);
     watchClose(client);
     // 처음 위치: 광장 근처의 빈자리
@@ -906,7 +957,7 @@ class VillageRoom extends Room {
     p.z = toCm(z);
     p.r = r;
     p.a = ANIM.IDLE;
-    p.name = cleanName(options.name);
+    p.name = auth.guest ? cleanName(options.name) : auth.name; // 학급 학생은 선생님이 넣은 명단 이름
     p.color = Math.max(0, Math.min(COLORS.length - 1, Number(options.color) | 0));
     p.look = FREE_LOOK ? cleanLook(options.look) : '';
     if (!p.bag) p.bag = new MapSchema();
@@ -915,9 +966,22 @@ class VillageRoom extends Room {
     if (!p.dex) p.dex = new MapSchema();
     p.xp = 0; // 정하지 않으면 undefined 라서 += 하면 NaN
     p.job = '';
+    if (!auth.guest) {
+      // 같은 학생이 다른 기기·새 탭으로 들어오면 예전 자리를 먼저 저장하고 내보낸다 (저장이 엇갈려 지워지지 않게)
+      for (const [sid, w] of this.who) {
+        if (w.id !== auth.id) continue;
+        this.saveOf(sid);
+        this.who.delete(sid);
+        this.replaced.add(sid);
+        this.waiting.get(sid)?.wait.reject(false);
+        this.clients.find((c) => c.sessionId === sid)?.leave(4001);
+      }
+      this.loadInto(p, classes.loadSave(this.classCode, auth.id));
+      this.who.set(client.sessionId, { id: auth.id });
+    }
     p.cuff = this.cuffUntil.has(p.name); // 수갑을 찬 채 새로 고쳐도 그대로
     // 같은 이름으로 새로 들어오면, 연결이 끊겨 기다리던 예전 캐릭터는 바로 지운다 (새 탭·다른 기기로 다시 들어온 경우)
-    for (const w of this.waiting.values()) if (w.name === p.name) w.wait.reject(false);
+    if (auth.guest) for (const w of this.waiting.values()) if (w.name === p.name) w.wait.reject(false);
     this.state.players.set(client.sessionId, p);
     this.state.online = this.state.players.size;
     // 보이는 친구만 받는다: 처음에는 나만, 나머지는 바로 아래 updateViews 가 거리를 보고 넣는다
@@ -927,14 +991,15 @@ class VillageRoom extends Room {
     if (options.watch === true) this.watchers.add(client.sessionId);
     this.last.set(client.sessionId, { x, z, t: Date.now() });
     this.updateViews();
-    console.log(`입장: ${p.name} (현재 ${this.clients.length}명)`);
+    console.log(`입장: ${p.name}${this.classCode ? ` [${this.classCode}]` : ' (체험)'} (현재 ${this.clients.length}명)`);
   }
 
   async onLeave(client, consented) {
     const p = this.state.players.get(client.sessionId);
     if (!p) return;
-    const why = consented ? '' : leaveWhy(client, this.bye.get(client.sessionId));
-    if (!consented) {
+    const replaced = this.replaced.delete(client.sessionId);
+    const why = replaced ? '다른 기기·새 탭으로 다시 들어옴' : consented ? '' : leaveWhy(client, this.bye.get(client.sessionId));
+    if (!consented && !replaced) {
       // 와이파이가 끊기거나 화면이 꺼진 경우: 잠시 기다린다
       p.a = ANIM.IDLE;
       const gone = Date.now();
@@ -955,6 +1020,8 @@ class VillageRoom extends Room {
       }
     }
     this.bye.delete(client.sessionId);
+    if (!replaced) this.saveOf(client.sessionId);
+    this.who.delete(client.sessionId);
     this.stopFishing?.(client.sessionId);
     this.freeMonsters?.(client.sessionId);
     this.state.players.delete(client.sessionId);
@@ -965,10 +1032,71 @@ class VillageRoom extends Room {
     this.watchers.delete(client.sessionId);
     console.log(`퇴장: ${p.name} (현재 ${this.clients.length}명)${why ? ` · ${why}` : ''}`);
   }
+
+  onDispose() {
+    this.saveAll();
+    rooms.delete(this);
+  }
+}
+
+// ── 학급 관리 (선생님 화면 teacher.html · 학생 입장 화면이 부른다) ──
+// 모두 POST + JSON. 실제 서버에서는 https://주소/colyseus/api/… 로 온다 (웹 서버가 /colyseus 를 떼고 넘김)
+const API = {
+  info: () => ({ guest: GUEST, signup: !!TEACHER_SIGNUP }),
+  roster: (b) => classes.publicRoster(b.code) ?? { error: '없는 학급 코드예요' },
+  check: (b) => classes.checkStudent(b.code, b.id, b.key),
+  create: (b) => {
+    if (TEACHER_SIGNUP && b.signup !== TEACHER_SIGNUP) return { error: '선생님 가입 코드가 맞지 않아요' };
+    const made = classes.createClass(b);
+    return made.error ? made : classes.teacherLogin(made.code, b.pw);
+  },
+  login: (b) => classes.teacherLogin(b.code, b.pw),
+};
+// 선생님 로그인이 있어야 하는 것: c = 그 선생님의 학급
+const TEACHER_API = {
+  class: () => ({}),
+  add: (c, b) => classes.addStudents(c, b.students),
+  edit: (c, b) => classes.editStudent(c, b.id, b),
+  reset: (c, b) => classes.resetKey(c, b.id),
+  remove: (c, b) => classes.removeStudent(c, b.id),
+};
+function online(code) {
+  const ids = [];
+  for (const r of rooms) if (r.classCode === code) for (const w of r.who.values()) ids.push(w.id);
+  return ids;
+}
+function handleApi(req, res) {
+  const send = (code, data) => {
+    res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type' });
+    res.end(JSON.stringify(data));
+  };
+  if (req.method === 'OPTIONS') { send(204, {}); return; }
+  if (req.method !== 'POST') { send(405, { error: 'POST 로 보내 주세요' }); return; }
+  let body = '';
+  req.on('data', (d) => { body += d; if (body.length > 20000) req.destroy(); });
+  req.on('end', () => {
+    const b = safeJson(body) ?? {};
+    const name = req.url.slice(5).split('?')[0];
+    try {
+      if (API[name]) { send(200, API[name](b)); return; }
+      if (TEACHER_API[name]) {
+        const c = classes.teacherClass(b.token);
+        if (!c) { send(200, { error: '다시 로그인해 주세요', login: true }); return; }
+        const out = TEACHER_API[name](c, b);
+        send(200, { ...out, class: { ...classes.teacherView(c), online: online(c.code) } });
+        return;
+      }
+      send(404, { error: '없는 요청이에요' });
+    } catch (err) {
+      console.error('[학급 관리]', err);
+      send(500, { error: '서버에서 문제가 생겼어요' });
+    }
+  });
 }
 
 // ── 서버 시작 ──
 const httpServer = http.createServer((req, res) => {
+  if (req.url.startsWith('/api/')) { handleApi(req, res); return; }
   if (req.url === '/' || req.url === '/health') {
     res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
     res.end('마을 서버 동작 중');
@@ -978,10 +1106,22 @@ const httpServer = http.createServer((req, res) => {
 const gameServer = new Server({
   transport: new WebSocketTransport({ server: httpServer, pingInterval: PING_MS, pingMaxRetries: PING_RETRIES }),
 });
-gameServer.define('village', VillageRoom);
+// 학급마다 마을이 따로: 학급 코드로 방을 가른다. Colyseus 는 입장 값에 그 열쇠가 없으면 아무 방에나 넣으므로
+// (학급 코드 없이 오는 체험·가짜 학생·관찰 도구가 학급 마을에 섞이지 않게) 늘 다듬은 학급 코드('' = 체험 마을)로 가른다
+const villageHandler = gameServer.define('village', VillageRoom).filterBy(['classCode']);
+villageHandler.getFilterOptions = (o) => ({ classCode: classes.cleanCode(o?.classCode) });
 
 await gameServer.listen(PORT, '0.0.0.0');
 console.log(`마을 서버 시작: 포트 ${PORT}`);
+
+// 서버를 끌 때 들어와 있는 학생을 모두 저장 (Ctrl+C·systemctl restart)
+for (const sig of ['SIGINT', 'SIGTERM']) {
+  process.on(sig, () => {
+    for (const r of rooms) r.saveAll();
+    classes.flush();
+    process.exit(0);
+  });
+}
 
 // 10초마다 전송량 출력
 let lastLog = Date.now();

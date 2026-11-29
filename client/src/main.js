@@ -20,6 +20,7 @@ import { FX } from './fx.js';
 import { createPlazaMonsters } from './monsters/plaza-monsters.js';
 import { createChulBoss } from './monsters/chul.js';
 import { createArrows } from './arrows.js';
+import { setupJoin } from './join.js';
 
 const params = new URLSearchParams(location.search);
 // 실제 서버(HTTPS)에서는 같은 주소의 /colyseus 경로로 접속한다 (학교 방화벽 대비 443 포트만 사용)
@@ -131,6 +132,8 @@ function toast(text) {
 
 let chosenColor = Number(store.get(localStorage, 'color') ?? Math.floor(Math.random() * COLORS.length)) % COLORS.length;
 ui.name.value = store.get(localStorage, 'name') ?? '';
+// 입장 화면 (학급 코드 → 이름 고르기 → 개인 코드). 학급 관리 요청은 게임 서버 주소의 http(s) 판으로 보낸다
+const join = setupJoin({ apiBase: SERVER.replace(/^ws/, 'http'), store });
 COLORS.forEach((c, i) => {
   const b = document.createElement('button');
   b.type = 'button';
@@ -2424,6 +2427,8 @@ function attach(r) {
   r.onLeave((code) => {
     room = null;
     if (code === 1000 || code === 4000) return; // 스스로 나간 경우
+    // 같은 학생이 다른 기기·새 탭으로 들어옴: 여기서 다시 들어가면 저쪽이 밀려나므로 저절로 다시 붙지 않는다
+    if (code === 4001) { backToJoin('다른 기기(또는 새 탭)에서 같은 이름으로 들어와서 여기서는 나왔어요', false); return; }
     tryReconnect();
   });
 }
@@ -2433,9 +2438,10 @@ function attach(r) {
 // 2) 서버가 다시 켜져 자리가 없어졌으면, 기억해 둔 이름·색·외형·위치로 새로 들어간다
 // 3) 둘 다 안 되면(서버가 켜지는 중·인터넷 끊김) 2초마다 다시 해 본다
 function joinVillage(spot = null) {
-  const name = (store.get(localStorage, 'name') ?? ui.name.value).trim().slice(0, 10);
-  return client.joinOrCreate('village', { name, color: chosenColor, look: lookEditor.look, ...(spot ? { spot } : {}) });
+  return client.joinOrCreate('village', { ...join.options(), color: chosenColor, look: lookEditor.look, ...(spot ? { spot } : {}) });
 }
+// 다시 해 봐도 소용없는 입장 실패: 개인 코드가 바뀜·학급이 없어짐 (서버 ServerError 4003·4004)
+const NO_RETRY = new Set([4003, 4004]);
 function savedSpot() {
   try { return JSON.parse(store.get(sessionStorage, 'spot') ?? 'null'); } catch { return null; }
 }
@@ -2466,7 +2472,8 @@ async function retryResume() {
       clearPlayers();
       attach(r);
       return 'rejoined';
-    } catch {
+    } catch (err) {
+      if (NO_RETRY.has(err?.code)) return 'denied';
       await new Promise((ok) => setTimeout(ok, 2000));
     }
   }
@@ -2476,8 +2483,18 @@ function resumed() {
   enterGame();
 }
 
+// 들어갈 수 없게 됨: 입장 화면을 다시 보여 준다
+function backToJoin(message, forget) {
+  store.del(sessionStorage, 'joined');
+  store.del(sessionStorage, 'reconnect');
+  ui.reconnect.classList.add('hidden');
+  input.enable(false);
+  ui.join.classList.remove('hidden');
+  if (forget) join.forget(message); else join.bumped(message);
+}
 async function tryReconnect() {
   const how = await resume();
+  if (how === 'denied') { backToJoin('개인 코드가 바뀌었거나 학급이 없어졌어요. 다시 넣어 주세요', true); return; }
   // 서버가 다시 켜졌다 = 새 버전이 올라왔을 수 있다: 화면도 새로 불러 새 코드를 받는다
   // (방금 잡은 자리로 곧바로 다시 접속하고, 위치·카메라는 기억해 둔 그대로라 화면이 그대로 이어진다)
   if (how === 'rejoined') { byeWhy = 'reload'; location.reload(); return; }
@@ -2502,13 +2519,10 @@ function enterGame() {
 
 ui.form.addEventListener('submit', async (e) => {
   e.preventDefault();
-  const name = ui.name.value.trim().slice(0, 10);
-  if (!name) return;
-  store.set(localStorage, 'name', name);
-  store.set(localStorage, 'color', String(chosenColor));
   ui.joinBtn.disabled = true;
-  ui.error.textContent = '';
   try {
+    if (!(await join.ready())) return;
+    store.set(localStorage, 'color', String(chosenColor));
     store.del(sessionStorage, 'spot'); // 입장 화면에서 새로 들어가면 광장에서 시작
     const r = await joinVillage();
     attach(r);
@@ -2516,7 +2530,7 @@ ui.form.addEventListener('submit', async (e) => {
     enterGame();
   } catch (err) {
     console.error(err);
-    ui.error.textContent = '서버에 연결하지 못했어요. 서버가 켜져 있는지 확인해 주세요.';
+    ui.error.textContent = NO_RETRY.has(err?.code) ? err.message : '서버에 연결하지 못했어요. 서버가 켜져 있는지 확인해 주세요.';
   } finally {
     ui.joinBtn.disabled = false;
   }
@@ -2529,9 +2543,9 @@ addEventListener('pagehide', () => { try { room?.send('bye', byeWhy); } catch { 
 
 // 새로고침·화면 꺼짐·서버 재시작 뒤에는 입장 화면 없이 자동으로 원래 자리로 돌아감 (이 탭에서 한 번 들어왔으면)
 // (새로고침 때는 위에서 자리를 비우므로, 기억해 둔 이름·외형·위치로 새로 들어간다)
-if (store.get(sessionStorage, 'joined') && store.get(localStorage, 'name')) {
+if (store.get(sessionStorage, 'joined') && join.canResume()) {
   ui.join.classList.add('hidden');
-  resume().then(resumed);
+  resume().then((how) => (how === 'denied' ? backToJoin('개인 코드가 바뀌었거나 학급이 없어졌어요. 다시 넣어 주세요', true) : resumed()));
 }
 
 // ── 내 캐릭터 움직이기 ──

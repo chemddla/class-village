@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>우리 반 마을 · 선생님</title>
+  <style>
+    @font-face { font-family: 'Maplestory'; src: url('/fonts/Maplestory-Light.woff') format('woff'); font-weight: 100 500; font-display: swap; }
+    @font-face { font-family: 'Maplestory'; src: url('/fonts/Maplestory-Bold.woff') format('woff'); font-weight: 600 900; font-display: swap; }
+    :root { --bg: #e9f6ff; --card: #fffaf0; --ink: #4a3b2a; --muted: #8a7a66; --accent: #7cc46a; --accent-dark: #5a9e4a; --line: #e6dcc8; --bad: #d0543c; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'Maplestory', system-ui, sans-serif; }
+    main { max-width: 860px; margin: 0 auto; padding: 24px 16px 60px; }
+    h1 { font-size: 26px; margin: 0 0 4px; }
+    h2 { font-size: 19px; margin: 0 0 12px; }
+    .sub { color: var(--muted); margin: 0 0 20px; }
+    .card { background: var(--card); border-radius: 20px; padding: 22px; margin-bottom: 18px; box-shadow: 0 4px 14px rgba(74, 59, 42, 0.08); }
+    .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+    label { display: block; margin: 12px 0 6px; font-size: 14px; font-weight: 700; }
+    input, textarea { width: 100%; font: inherit; font-size: 16px; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--line); background: #fff; color: var(--ink); }
+    textarea { min-height: 120px; resize: vertical; }
+    input:focus, textarea:focus { outline: none; border-color: var(--accent); }
+    button { font: inherit; cursor: pointer; }
+    .main { margin-top: 16px; width: 100%; font-size: 17px; font-weight: 800; padding: 12px; border: none; border-radius: 14px; background: var(--accent); color: #fff; box-shadow: 0 4px 0 var(--accent-dark); }
+    .main:disabled { opacity: 0.6; }
+    .small { font-size: 13px; padding: 5px 9px; border-radius: 9px; border: 2px solid var(--line); background: #fff; color: var(--ink); }
+    .small.bad { color: var(--bad); }
+    .error { color: var(--bad); min-height: 1.2em; margin: 10px 0 0; font-size: 14px; }
+    .hint { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
+    .hidden { display: none !important; }
+    .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .code-box { font-size: 30px; font-weight: 800; letter-spacing: 2px; background: #fff; border: 2px dashed var(--accent); border-radius: 14px; padding: 6px 16px; display: inline-block; }
+    table { width: 100%; border-collapse: collapse; font-size: 15px; }
+    th, td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+    th { font-size: 13px; color: var(--muted); }
+    td.key { font-size: 18px; font-weight: 800; letter-spacing: 2px; }
+    td.acts { white-space: nowrap; text-align: right; }
+    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #cfc6b5; }
+    .dot.on { background: var(--accent); }
+    #print-cards { display: none; }
+    @media print {
+      body { background: #fff; }
+      main > *:not(#print-cards) { display: none !important; }
+      #print-cards { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+      .ticket { border: 1.5px dashed #999; border-radius: 10px; padding: 10px 12px; break-inside: avoid; }
+      .ticket b { font-size: 18px; }
+      .ticket .k { font-size: 24px; font-weight: 800; letter-spacing: 3px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <!-- 로그인 · 새 학급 -->
+    <section id="gate">
+      <h1>🌱 우리 반 마을 · 선생님</h1>
+      <p class="sub">학급을 만들고 학생 명단을 넣으면, 학생마다 개인 코드가 생겨요.</p>
+      <div class="two">
+        <form id="login-form" class="card">
+          <h2>학급에 로그인</h2>
+          <label for="login-code">학급 코드</label>
+          <input id="login-code" maxlength="16" autocomplete="username" autocapitalize="characters" />
+          <label for="login-pw">선생님 비밀번호</label>
+          <input id="login-pw" type="password" autocomplete="current-password" />
+          <button class="main" type="submit">로그인</button>
+          <p class="error" id="login-error"></p>
+        </form>
+        <form id="create-form" class="card">
+          <h2>새 학급 만들기</h2>
+          <label for="new-name">학급 이름</label>
+          <input id="new-name" maxlength="30" placeholder="예: 3학년 5반" />
+          <label for="new-code">학급 코드 (학생이 칠 코드)</label>
+          <input id="new-code" maxlength="16" autocapitalize="characters" placeholder="예: SJ3-5" />
+          <p class="hint">영문 대문자·숫자·-·_ 로 3~16자. 다른 반과 겹치면 안 돼요.</p>
+          <label for="new-pw">선생님 비밀번호 (4자 넘게)</label>
+          <input id="new-pw" type="password" autocomplete="new-password" />
+          <div id="signup-row" class="hidden">
+            <label for="new-signup">선생님 가입 코드</label>
+            <input id="new-signup" autocomplete="off" />
+            <p class="hint">이 서버 관리자에게 받은 코드예요.</p>
+          </div>
+          <button class="main" type="submit">학급 만들기</button>
+          <p class="error" id="create-error"></p>
+        </form>
+      </div>
+    </section>
+
+    <!-- 내 학급 -->
+    <section id="room" class="hidden">
+      <div class="card top">
+        <div>
+          <h1 id="class-name"></h1>
+          <p class="sub" style="margin: 0 0 10px">학생은 마을 첫 화면에서 아래 학급 코드를 넣고, 자기 이름을 고른 뒤 개인 코드를 넣어요.</p>
+          <span class="code-box" id="class-code"></span>
+          <p class="hint" id="join-url"></p>
+        </div>
+        <button class="small" id="logout" type="button">로그아웃</button>
+      </div>
+
+      <div class="card">
+        <h2>학생 더하기</h2>
+        <label for="add-list">한 줄에 한 명씩 (번호를 앞에 쓰면 그 번호로, 안 쓰면 마지막 번호 다음부터)</label>
+        <textarea id="add-list" placeholder="1 김민준&#10;2 이서연&#10;3 박지호"></textarea>
+        <button class="main" id="add-btn" type="button">명단에 더하기</button>
+        <p class="error" id="add-error"></p>
+      </div>
+
+      <div class="card">
+        <div class="top">
+          <h2>학생 명단 <span id="count" class="hint"></span></h2>
+          <button class="small" id="print" type="button">🖨 개인 코드 쪽지 인쇄</button>
+        </div>
+        <table>
+          <thead><tr><th>번호</th><th>이름</th><th>개인 코드</th><th>접속</th><th></th></tr></thead>
+          <tbody id="students"></tbody>
+        </table>
+        <p class="hint">개인 코드를 잃어버린 학생은 '새 코드'를 누르면 새 숫자가 생겨요 (그 학생 기기는 새 코드를 다시 넣어야 해요).</p>
+        <p class="error" id="list-error"></p>
+      </div>
+    </section>
+
+    <div id="print-cards"></div>
+  </main>
+  <script type="module" src="/src/teacher.js"></script>
+</body>
+</html>

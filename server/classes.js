@@ -1,0 +1,210 @@
+// 학급 계정과 학생 저장 (클래스 아레나처럼: 선생님이 학급을 만들고, 학생은 학급 코드 + 개인 코드로 들어온다)
+// - 학급 정보: DATA_DIR/classes.json  { 학급 코드: { code, name, salt, hash, created, nextId, students: { 학생 id: { no, name, key } } } }
+// - 학생 저장: DATA_DIR/saves/<학급 코드>.json  { 학생 id: { bag, dex, xp, job, look, color, at } }
+// 저장 폴더는 server/ 바깥(저장소 맨 위 data/)에 둔다: server/ 안에 쓰면 고칠 때마다 서버를 다시 켜는 감시가 저장할 때마다 서버를 다시 켜고,
+// 배포(tools/deploy.sh)가 server/ 폴더를 통째로 바꿔서 지워진다
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(ROOT, 'data'));
+const CLASSES_FILE = path.join(DATA_DIR, 'classes.json');
+const SAVES_DIR = path.join(DATA_DIR, 'saves');
+
+export const CODE_RE = /^[A-Z0-9_-]{3,16}$/; // 학급 코드: 영문 대문자·숫자·-·_ 3~16자 (클래스 아레나와 같음)
+export const cleanCode = (v) => String(v ?? '').trim().toUpperCase();
+const cleanText = (v, max) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, max);
+export const MAX_STUDENTS = 40;
+const KEY_LEN = 4; // 학생 개인 코드: 숫자 4자리 (어린 학생도 치기 쉽게, 대신 틀린 횟수를 막는다)
+
+// ── 파일 읽고 쓰기 (쓰다가 꺼져도 깨지지 않게 임시 파일에 쓴 뒤 바꿔 끼운다) ──
+function readJson(file, fallback) {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; }
+}
+function writeJson(file, data) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(data));
+  fs.renameSync(tmp, file);
+}
+
+let classes = readJson(CLASSES_FILE, {});
+const saves = new Map(); // 학급 코드 → { 학생 id: 저장 }
+const dirty = new Set(); // 저장해야 할 학급 코드 ('' 는 classes.json)
+let flushTimer = null;
+function markDirty(key) {
+  dirty.add(key);
+  if (!flushTimer) flushTimer = setTimeout(flush, 3000); // 자주 쓰지 않게 3초 모았다가 한꺼번에
+}
+export function flush() {
+  clearTimeout(flushTimer);
+  flushTimer = null;
+  for (const key of dirty) {
+    try {
+      if (key === '') writeJson(CLASSES_FILE, classes);
+      else writeJson(path.join(SAVES_DIR, `${key}.json`), saves.get(key) ?? {});
+    } catch (err) {
+      console.error(`[저장 실패] ${key || '학급 목록'}:`, err.message);
+      continue;
+    }
+    dirty.delete(key);
+  }
+}
+
+// ── 비밀번호 (선생님) ──
+const hashPw = (pw, salt) => crypto.scryptSync(String(pw), salt, 32).toString('hex');
+function samePw(pw, c) {
+  const a = Buffer.from(hashPw(pw, c.salt), 'hex');
+  const b = Buffer.from(c.hash, 'hex');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+const newKey = () => String(crypto.randomInt(0, 10 ** KEY_LEN)).padStart(KEY_LEN, '0');
+
+// ── 학급 ──
+export const classExists = (code) => Object.hasOwn(classes, cleanCode(code));
+export function createClass({ code, name, pw }) {
+  code = cleanCode(code);
+  name = cleanText(name, 30);
+  if (!CODE_RE.test(code)) return { error: '학급 코드는 영문 대문자·숫자·-·_ 로 3~16자예요' };
+  if (!name) return { error: '학급 이름을 적어 주세요' };
+  if (String(pw ?? '').length < 4) return { error: '선생님 비밀번호는 4자 넘게 정해 주세요' };
+  if (classExists(code)) return { error: '이미 있는 학급 코드예요. 다른 코드를 정해 주세요' };
+  const salt = crypto.randomBytes(16).toString('hex');
+  classes[code] = { code, name, salt, hash: hashPw(pw, salt), created: Date.now(), nextId: 1, students: {} };
+  markDirty('');
+  console.log(`[학급] 새 학급: ${code} (${name})`);
+  return { code };
+}
+
+// 틀린 횟수 막기: '학급:학생' (학생 개인 코드) · 'T:학급' (선생님 비밀번호) → [틀린 때]
+const FAIL_MAX = 8;
+const FAIL_WINDOW = 5 * 60e3;
+const fails = new Map();
+
+// 선생님 로그인 표: '학급 코드.끝나는 때.서명' (서버만 아는 비밀 열쇠로 서명해서, 서버가 다시 켜져도 로그인이 이어진다)
+const TEACHER_HOURS = 12;
+const SECRET_FILE = path.join(DATA_DIR, 'secret.key');
+let secret = '';
+try { secret = fs.readFileSync(SECRET_FILE, 'utf8').trim(); } catch { /* 처음 */ }
+if (secret.length < 32) {
+  secret = crypto.randomBytes(32).toString('hex');
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(SECRET_FILE, secret);
+}
+const sign = (text) => crypto.createHmac('sha256', secret).update(text).digest('hex').slice(0, 32);
+export function teacherLogin(code, pw) {
+  code = cleanCode(code);
+  const c = classes[code];
+  const k = `T:${code}`;
+  const now = Date.now();
+  const list = (fails.get(k) ?? []).filter((t) => now - t < FAIL_WINDOW);
+  if (list.length >= FAIL_MAX) return { error: '비밀번호를 너무 많이 틀렸어요. 5분 뒤에 다시 해 보세요' };
+  if (!c || !samePw(pw, c)) {
+    list.push(now);
+    fails.set(k, list);
+    return { error: '학급 코드나 비밀번호가 맞지 않아요' };
+  }
+  fails.delete(k);
+  const body = `${code}.${now + TEACHER_HOURS * 3600e3}`;
+  return { token: `${body}.${sign(body)}` };
+}
+export function teacherClass(token) {
+  const [code, until, mac] = String(token ?? '').split('.');
+  if (!code || !mac || Number(until) < Date.now()) return null;
+  const want = Buffer.from(sign(`${code}.${until}`));
+  const got = Buffer.from(mac);
+  if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return null;
+  return classes[code] ?? null;
+}
+
+// 학생 목록: 선생님은 개인 코드까지, 학생 입장 화면에는 번호·이름만
+const byNo = (a, b) => a.no - b.no || a.id - b.id;
+export function roster(c, withKey = false) {
+  return Object.entries(c.students).map(([id, s]) => ({ id: Number(id), no: s.no, name: s.name, ...(withKey ? { key: s.key } : {}) })).sort(byNo);
+}
+export function publicRoster(code) {
+  const c = classes[cleanCode(code)];
+  return c ? { name: c.name, students: roster(c) } : null;
+}
+export function teacherView(c) {
+  return { code: c.code, name: c.name, students: roster(c, true) };
+}
+
+// 학생 더하기: [{ no, name }] (번호가 없으면 마지막 번호 다음부터)
+export function addStudents(c, list) {
+  if (!Array.isArray(list)) return { error: '학생 목록이 이상해요' };
+  let last = Math.max(0, ...Object.values(c.students).map((s) => s.no));
+  let added = 0;
+  for (const item of list) {
+    if (Object.keys(c.students).length >= MAX_STUDENTS) return { error: `한 학급은 ${MAX_STUDENTS}명까지예요`, added };
+    const name = cleanText(item?.name, 10);
+    if (!name) continue;
+    let no = Math.floor(Number(item?.no));
+    if (!(no >= 1 && no <= 99)) no = last + 1;
+    last = Math.max(last, no);
+    c.students[c.nextId++] = { no, name, key: newKey() };
+    added++;
+  }
+  markDirty('');
+  return { added };
+}
+export function editStudent(c, id, { no, name }) {
+  const s = c.students[id];
+  if (!s) return { error: '없는 학생이에요' };
+  const n = Math.floor(Number(no));
+  if (n >= 1 && n <= 99) s.no = n;
+  const nm = cleanText(name, 10);
+  if (nm) s.name = nm;
+  markDirty('');
+  return {};
+}
+export function resetKey(c, id) {
+  const s = c.students[id];
+  if (!s) return { error: '없는 학생이에요' };
+  s.key = newKey();
+  markDirty('');
+  return { key: s.key };
+}
+export function removeStudent(c, id) {
+  if (!c.students[id]) return { error: '없는 학생이에요' };
+  delete c.students[id];
+  const all = savesOf(c.code);
+  delete all[id];
+  markDirty('');
+  markDirty(c.code);
+  return {};
+}
+
+// 학생 입장 확인: 맞으면 { id, no, name }. 틀린 횟수가 많으면 잠시 막는다 (숫자 4자리를 하나씩 다 쳐 보지 못하게)
+export function checkStudent(code, id, key) {
+  code = cleanCode(code);
+  id = Math.floor(Number(id));
+  const c = classes[code];
+  const s = c?.students[id];
+  if (!s) return { error: '학급 코드나 학생이 맞지 않아요' };
+  const k = `${code}:${id}`;
+  const now = Date.now();
+  const list = (fails.get(k) ?? []).filter((t) => now - t < FAIL_WINDOW);
+  if (list.length >= FAIL_MAX) return { error: '개인 코드를 너무 많이 틀렸어요. 5분 뒤에 다시 해 보세요' };
+  if (String(key ?? '').trim() !== s.key) {
+    list.push(now);
+    fails.set(k, list);
+    return { error: '개인 코드가 맞지 않아요' };
+  }
+  fails.delete(k);
+  return { code, id, no: s.no, name: s.name, className: c.name };
+}
+
+// ── 학생 저장 ──
+function savesOf(code) {
+  if (!saves.has(code)) saves.set(code, readJson(path.join(SAVES_DIR, `${code}.json`), {}));
+  return saves.get(code);
+}
+export const loadSave = (code, id) => savesOf(code)[id] ?? null;
+export function storeSave(code, id, data) {
+  if (!classes[code]?.students[id]) return; // 그사이 선생님이 뺀 학생
+  savesOf(code)[id] = { ...data, at: Date.now() };
+  markDirty(code);
+}
