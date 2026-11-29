@@ -60,6 +60,8 @@ const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW, powerPreference: 'high-performance', stencil: true }); // stencil: 삽으로 판 구덩이 속을 땅 아래로 그리기
 renderer.setPixelRatio(Math.min(devicePixelRatio, LOW ? 1 : 1.5)); // 태블릿 성능을 위해 최대 1.5배
 const scene = new THREE.Scene();
+// 자리(행렬) 계산은 frame 이 그리기 직전에 보이는 것만 한다: 장면 1만 4천 개 중 1만 개가 숨긴 몬스터·다른 맵 아래라, three 가 다 하면 장면마다 4ms
+scene.matrixWorldAutoUpdate = false;
 // 하늘: 위는 맑은 하늘색, 지평선 쪽은 안개와 같은 파스텔색으로 번지는 그라데이션
 const FOG_COLOR = 0xdcecf6;
 const FOG_DENSITY = 0.0145;
@@ -2303,7 +2305,7 @@ function attach(r) {
         for (const o of hidden) o.visible = false;
         renderer.setScissorTest(true);
         renderer.setScissor(0, 0, 1, 1);
-        for (let t = 1; t < TOOLS.length; t++) { me.villager.equip(TOOLS[t]); renderer.render(scene, camera); }
+        for (let t = 1; t < TOOLS.length; t++) { me.villager.equip(TOOLS[t]); me.root.updateMatrixWorld(true); renderer.render(scene, camera); }
         renderer.setScissorTest(false);
         for (const o of hidden) o.visible = true;
       }
@@ -3413,6 +3415,7 @@ function frame() {
   const progs0 = renderer.info.programs?.length ?? 0;
   const tex0 = renderer.info.memory.textures;
   const geo0 = renderer.info.memory.geometries;
+  for (const o of scene.children) if (o.visible) o.updateMatrixWorld(true); // 숨긴 것 아래는 건너뜀 (scene.matrixWorldAutoUpdate 끔)
   renderer.render(scene, camera);
   const rT1 = performance.now();
   if (loading.isConnected) { // 첫 장면까지 그렸으면 로딩 화면을 걷는다
