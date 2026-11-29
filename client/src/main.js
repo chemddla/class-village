@@ -3228,6 +3228,7 @@ const loading = document.getElementById('loading');
 const viewMatrix = new THREE.Matrix4();
 const viewSphere = new THREE.Sphere(new THREE.Vector3(), 3); // 캐릭터 + 머리 위 이름·든 물건·휘두른 궤적
 const FAR_ANIM = 9;
+const MON_FAR_ANIM = 15; // 화면 안 몬스터도 이보다 멀면 두 장면에 한 번만 움직인다 (가까이서 덤비는 몬스터는 늘 매 장면)
 const LINE_FAR = 18; // 내게서 이보다 먼 학생은 외곽선을 끈다: 손톱만 해 티가 덜 나는데, 외곽선은 캐릭터를 한 번 더 그리는 것이라 여럿이면 크다
 let frameNo = 0;
 let slowFrames = 0;
@@ -3379,10 +3380,12 @@ function frame() {
     m.lag = (m.lag ?? 0) + dt;
     viewSphere.center.copy(m.root.position);
     viewSphere.radius = 6;
-    const seen = Math.hypot(m.root.position.x - camTarget.x, m.root.position.z - camTarget.z) < monFar && viewFrustum.intersectsSphere(viewSphere);
+    const far = Math.hypot(m.root.position.x - camTarget.x, m.root.position.z - camTarget.z);
+    const seen = far < monFar && viewFrustum.intersectsSphere(viewSphere);
     m.root.visible = seen;
     for (const b of m.root.userData.batches) b.visible = seen;
-    if (!seen && (frameNo + mi++) % 2) continue;
+    // 화면 밖이거나 MON_FAR_ANIM(m)보다 멀면 두 장면에 한 번만 (들판 97마리 중 화면 안 25마리도 대부분 30m 넘게 떨어져 손톱만 하다)
+    if ((!seen || far > MON_FAR_ANIM) && (frameNo + mi++) % 2) continue;
     m.update(Math.min(m.lag, 0.1), me, ctx);
     m.lag = 0;
   }
