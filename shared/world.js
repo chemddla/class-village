@@ -55,6 +55,7 @@ export const ANIM = {
   DIG: 64, // 삽질: 삽을 들어 앞 땅에 꽂았다가 흙을 떠서 옆으로 (구덩이 파기·바위 깨기)
   FILL: 65, // 구덩이 덮기: 옆에 쌓인 흙을 삽으로 긁어 구덩이에 밀어 넣고, 삽 등으로 톡톡 다진다
   CUFFED: 66, // 수갑: 친구를 너무 많이 때린 벌로 1분 동안 손을 모은 채 꼼짝 못 함
+  FOSSIL_SHOW: 67, // 화석을 캐면 화석 돌을 두 손으로 얼굴 앞에 번쩍 들고 콩콩 좋아하기
 };
 export const ANIM_MAX = Math.max(...Object.values(ANIM));
 // 손에 드는 도구 (번호로 주고받음). 맨손은 채집
@@ -310,6 +311,12 @@ export function waterNear(x, z) {
   if (river < CAST_REACH && river <= sea) return 'river';
   if (sea < BEACH.walk + CAST_REACH) return 'sea';
   return null;
+}
+
+// 강·호수·바다(들판 연못)에서 m 안쪽인가 (물가에 걸쳐 보이면 안 되는 것을 놓을 때)
+export function nearWater(x, z, m) {
+  if (inField(x, z)) return Math.hypot(x - FIELD_POND.x, z - FIELD_POND.z) - FIELD_POND.r < m;
+  return Math.abs(z - riverCenterZ(x)) - RIVER_HALF_WIDTH < m || lakeDist(x, z) < m || shoreN(x, z) - islandN(x, z) < m;
 }
 
 // 찌가 떨어지는 곳: 캐릭터가 바라보는 쪽으로 이만큼 앞 (m, 낚싯대 모양과 맞춤)
@@ -1027,7 +1034,7 @@ export const STONE_BY_ID = Object.fromEntries(STONES.map((s) => [s.id, s]));
 // 화석: 땅에 금(✱)이 간 자리(화석 자리)를 파면 나온다. 희귀할수록 덜 나오고(RARITY weight) 상점에서 비싸게 판다
 // shape: 땅에 놓인 모양 (bone 뼈 · shell 조개·소용돌이 · slab 납작한 돌판 · amber 호박 · egg 알)
 // 화석 자리: 마을·들판에 늘 이만큼 있고, 파낸 자리는 respawn 초 뒤 다른 곳에 새로 생긴다. reach: 이만큼 가까이 파야 나온다 (m)
-export const FOSSIL_SPOTS = { village: 12, field: 2, respawn: 90, reach: 0.6 };
+export const FOSSIL_SPOTS = { village: 24, field: 2, respawn: 90, reach: 0.6 };
 export const FOSSILS = [
   { id: 'shellfossil', name: '조개 화석', rarity: 'common', price: 400, shape: 'shell', color: 0xd9c7a3 },
   { id: 'fernfossil', name: '고사리 화석', rarity: 'common', price: 450, shape: 'slab', color: 0xb9b09a },
