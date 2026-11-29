@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import {
   WORLD, HALF, LAKES, lakeEdge, lakeDist, MEADOWS, terrainH, PLOTS, plotSign, HOUSE_LOTS, HOUSE_LOT, ROADS, onRoad, inPlaza, BRIDGE, SPAWN, PLAZA, RIVER_HALF_WIDTH, RIVER_BANK_CLEAR, riverCenterZ,
   islandN, shoreN, islandRadius, BEACH, FISH, FISH_APPROACH, LURE_HESITATE, NIBBLE_MS, shadowLen, rollFish, NOTICE,
-  fruitOf, FIELD_POND, inField, FRUIT_MAX, PORTALS, WOOD_BY_ID, LIFE_SPOTS, STONE_BY_ID, DIG_HOLE, ROCKS_GONE,
+  fruitOf, FIELD_POND, inField, FRUIT_MAX, PORTALS, WOOD_BY_ID, LIFE_SPOTS, STONE_BY_ID, DIG_HOLE, ROCKS_GONE, TREES_DOWN,
   FOSSIL_BY_ID, FLOWER_BY_ID, SEED_BY_ID,
 } from '../../shared/world.js';
 import { buildPortal } from './portal.js';
@@ -645,6 +645,69 @@ function buildTrees(group) {
     wq.setFromAxisAngle(ax, ang).multiply(b.q);
     b.leaves(m.compose(b.pos, wq, s.setScalar(b.s)));
   };
+
+  // ── 쓰러지기: 삐걱 흔들리다(WOBBLE) → 점점 빨라지며 옆으로 넘어가 쿵(LAND, 살짝 튕김) → 잠시 누워 있다가 → 땅으로 스르르 사라짐 ──
+  // 줄기·잎을 밑동(나무 기준점)을 축으로 함께 돌린다. 밑동은 따로 남겨 둔다
+  const WOBBLE = 0.7;
+  const LAND = WOBBLE + 0.9;
+  const LIE = LAND + 1.4;
+  const FALL_END = LIE + 0.6;
+  const GROW_TIME = 0.9;
+  const down = new Map(); // 나무 번호 → 쓰러지는 중/쓰러진 상태
+  const growing = new Map(); // 나무 번호 → 다시 자라는 중 (흐른 초)
+  const fq = new THREE.Quaternion();
+  const pose = (i, q, scale) => {
+    const b = base[i];
+    const { mesh, j } = trunkAt[i];
+    mesh.setMatrixAt(j, m.compose(b.pos, q, s.setScalar(b.s * scale)));
+    mesh.instanceMatrix.needsUpdate = true;
+    b.leaves(m.compose(b.pos, q, s.setScalar(b.s * scale)));
+  };
+  const fallPose = (i, f) => {
+    const t = f.t;
+    let ang = 0;
+    if (t < WOBBLE) ang = Math.sin(t * 26) * 0.05 * (t / WOBBLE); // 삐걱삐걱 점점 크게
+    else if (t < LAND) { const k = (t - WOBBLE) / (LAND - WOBBLE); ang = 1.5 * k * k; } // 점점 빨라지며 넘어감
+    else ang = 1.5 - 0.1 * Math.abs(Math.sin((t - LAND) * 9)) * Math.exp(-(t - LAND) * 5); // 쿵 하고 살짝 튕김
+    if (!f.landed && t >= LAND) {
+      f.landed = true;
+      const h = 3.2 * base[i].s; // 대략 잎 덩어리 가운데까지의 높이
+      f.onLand?.(base[i].pos.x + f.d.x * h, base[i].pos.z + f.d.z * h);
+    }
+    const scale = t < LIE ? 1 : Math.max(0, 1 - (t - LIE) / (FALL_END - LIE)); // 누워 있다가 스르르 작아져 사라짐
+    fq.setFromAxisAngle(f.ax, ang).multiply(base[i].q);
+    pose(i, fq, scale);
+  };
+  // 다시 자람: 밑동 위로 쑥 솟아 통통 (끝에 살짝 커졌다 돌아옴)
+  const growPose = (i, t) => {
+    const k = t / GROW_TIME;
+    const c = 1.7;
+    const back = 1 + (c + 1) * (k - 1) ** 3 + c * (k - 1) ** 2;
+    pose(i, base[i].q, Math.max(0, back));
+  };
+  // 밑동: 줄기 아랫부분 + 뿌리, 잘린 윗면은 밝은 나이테
+  const stumpGeo = (() => {
+    const parts = [tint(new THREE.CylinderGeometry(0.22, 0.25, 0.3, 12).translate(0, 0.15, 0), 0xc0905c,
+      (c, x, y) => c.multiplyScalar(0.85 + y * 0.6))];
+    for (let k = 0; k < 5; k++) {
+      parts.push(tint(new THREE.SphereGeometry(0.1, 6, 4).scale(2.1, 1, 1.15).rotateZ(-0.38).translate(0.25, 0.07, 0).rotateY((k / 5) * Math.PI * 2 + 0.3), 0xc0905c, (c) => c.multiplyScalar(0.85)));
+    }
+    parts.push(tint(new THREE.CylinderGeometry(0.2, 0.2, 0.012, 16).translate(0, 0.303, 0), 0xf0d29c,
+      (c, x, y, z) => c.multiplyScalar(0.88 + 0.12 * Math.cos(Math.hypot(x, z) * 95)))); // 나이테
+    return mergeGeometries(parts);
+  })();
+  const stumpMat = toon(0xffffff, { vertexColors: true });
+  const makeStump = (i) => {
+    const b = base[i];
+    const mesh = new THREE.Mesh(stumpGeo, stumpMat);
+    mesh.position.copy(b.pos);
+    mesh.quaternion.copy(b.q);
+    mesh.scale.setScalar(b.s);
+    mesh.geometry.computeBoundingSphere();
+    addOutline(mesh, 0.03);
+    group.add(mesh, b.pos.z);
+    return mesh;
+  };
   return {
     // 과일나무 k(WORLD.fruitTrees 순서)에 남은 과일 수만큼만 매단다
     setFruitLeft(k, n) {
@@ -655,13 +718,50 @@ function buildTrees(group) {
       mesh.clear(); // 외곽선도 새 모양에 맞춰 다시 두른다
       addOutline(mesh, 0.025, { sway: true });
     },
-    shake(i, dx, dz, power = 1) { active.set(i, { t: 0, ax: new THREE.Vector3(dz, 0, -dx).normalize(), power }); },
+    shake(i, dx, dz, power = 1) { if (!down.has(i)) active.set(i, { t: 0, ax: new THREE.Vector3(dz, 0, -dx).normalize(), power }); },
+    // 도끼로 다 베어 쓰러짐(on, a: 쓰러지는 방향 각) · 다시 자람(!on). fresh: 지금 막 일어난 일이면 움직임을 보여 준다
+    // onLand(x, z): 쓰러진 나무 꼭대기가 땅에 닿는 순간 (먼지를 일으키려고)
+    // 삽으로 밑동까지 파냄(on) · 다시 자람(나무가 다시 서면 setDown(false) 가 밑동을 함께 치운다)
+    setStumpGone(i, on) {
+      const f = down.get(i);
+      if (f?.stump) f.stump.visible = !on;
+    },
+    setDown(i, on, a = 0, fresh = false, onLand = null) {
+      const b = base[i];
+      if (!b) return;
+      active.delete(i);
+      if (on) {
+        if (down.has(i)) return;
+        const d = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
+        const f = { t: fresh ? 0 : FALL_END, ax: new THREE.Vector3(d.z, 0, -d.x), d, onLand, landed: !fresh, stump: makeStump(i) };
+        down.set(i, f);
+        fallPose(i, f);
+      } else {
+        const f = down.get(i);
+        if (!f) return;
+        f.stump.parent?.remove(f.stump);
+        down.delete(i);
+        growing.set(i, fresh ? 0 : GROW_TIME);
+        growPose(i, growing.get(i));
+      }
+    },
     update(dt) {
       for (const [i, a] of active) {
         a.t += dt;
         const done = a.t > 0.9;
         set(i, done ? 0 : 0.1 * a.power * Math.sin(a.t * 30) * Math.exp(-a.t * 6), a.ax);
         if (done) active.delete(i);
+      }
+      for (const [i, f] of down) {
+        if (f.t >= FALL_END) continue;
+        f.t = Math.min(FALL_END, f.t + dt);
+        fallPose(i, f);
+      }
+      for (const [i, g] of growing) {
+        const t = Math.min(GROW_TIME, g + dt);
+        growing.set(i, t);
+        growPose(i, t);
+        if (t >= GROW_TIME) growing.delete(i);
       }
     },
   };
@@ -2222,9 +2322,11 @@ export function buildVillage(scene, { low = false } = {}) {
     fieldPart,
     labels,
     size: HALF,
-    nearTree: (x, z, reach = 1) => nearest(WORLD.trees, x, z, reach),
+    nearTree: (x, z, reach = 1) => nearest(WORLD.trees, x, z, reach, TREES_DOWN), // 밑동만 남은 나무는 빼고
     nearRock: (x, z, reach = 1) => nearest(WORLD.rocks, x, z, reach, ROCKS_GONE), // 깨뜨린 바위는 빼고
     shakeTree: trees.shake,
+    setTreeDown: trees.setDown, // 도끼로 다 베어 쓰러진 나무 (밑동만 남음) · 다시 자람
+    setStumpGone: trees.setStumpGone, // 삽으로 밑동까지 파낸 나무
     setFruitLeft: trees.setFruitLeft,
     lure, // 낚시 찌로 다가오는 물고기
     bugs, // 마을의 곤충 (서버 상태를 따라 그림)

@@ -204,13 +204,13 @@ function shovel() {
   part(blade, BLADE, g, '삽날');
   // 반짝이는 점 하나
   part(new THREE.SphereGeometry(0.008, 8, 6).scale(1, 1.4, 0.4), mat('#ffffff', { roughness: 0.1 }), g, '반짝', [-0.025, 0.42, 0.013]).castShadow = false;
-  // 퍼 올린 흙: 삽날 오목한 쪽에 소복이 (삽질하는 동안만 보인다: fx.dirt)
+  // 퍼 올린 흙: 삽날 위에 소복이 (삽질하는 동안만 보인다: fx.dirt)
   const dirt = new THREE.Group();
   const SOIL = mat('#8a5a36', { roughness: 0.95 });
   for (const [x, y, z, r] of [[0, 0, 0, 0.036], [-0.022, -0.015, 0.002, 0.024], [0.022, -0.01, 0.001, 0.026], [0.006, 0.03, -0.002, 0.022]]) {
     part(new THREE.IcosahedronGeometry(r, 1).scale(1, 1, 0.55), SOIL, dirt, '흙', [x, y, z]);
   }
-  dirt.position.set(0, 0.4, 0.012);
+  dirt.position.set(0, 0.4, -0.014); // 삽질할 때 위로 보이는 은빛 등 쪽에 담긴다
   dirt.visible = false;
   g.add(dirt);
   g.userData.dirt = dirt;
