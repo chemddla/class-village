@@ -80,7 +80,7 @@ export const FRUIT_REGROW = 45; // 딴 과일이 다시 열리기까지 (초)
 export const BAG_MAX = 99; // 가방에 넣을 수 있는 과일 한 종류의 최대 개수
 // 레벨: 생활(줍기·곤충·물고기)과 몬스터 잡기로 경험치를 얻는다. 물고기는 별 개수(RARITY.stars)만큼 곱한다
 export const XP = { grab: 1, bug: 4, fish: 3, monster: 8 };
-export const xpNeed = (lv) => lv * 20; // lv → lv+1 에 필요한 경험치
+export const xpNeed = (lv) => lv * 200; // lv → lv+1 에 필요한 경험치
 // 모은 경험치 → { lv, xp: 이번 레벨에서 모은 만큼, need: 다음 레벨까지 필요한 만큼 }
 export function levelOf(total) {
   let lv = 1;
