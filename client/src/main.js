@@ -1773,6 +1773,18 @@ function nearFlower(x, z) {
   return best;
 }
 
+// 지금 떠 있는지: 점프·공중 공격·내리찍기 동작 중 발이 땅에 닿기 전 (닿은 뒤 일어서는 동안은 땅 위로 본다)
+function inAir() {
+  if (!AIRBORNE.has(local.act) || local.actLeft <= 0) return false;
+  const sec = actTime(local.act) - local.actLeft;
+  const a = local.act;
+  const land = a === ANIM.FLIP || a === ANIM.SMASH_SLAM || a === ANIM.SLASH_SLAM ? LAND.flip
+    : a === ANIM.BOW_SLAM ? BOW_SLAM_LAND
+    : a === ANIM.DAGGER_SLAM ? (local.diveFrom ?? 0.2) + DIVE.raise + DIVE.time / DIVE.rate
+    : LAND.jump; // 점프·점프 공격
+  return sec < land;
+}
+
 function startAct(a) {
   if (local.actLeft > 0) return; // 하던 동작이 끝나야 다음 동작
   local.act = a;
@@ -1869,8 +1881,12 @@ const input = createInput({
       } else startAct(ANIM.JUMP);
     }
     else if (name === 'dodge') {
-      // 공격 중·맞는 중·쿨타임에는 못 한다. 방향키(조이스틱)를 누르고 있으면 그쪽으로, 아니면 보던 쪽(정면)으로
-      if (local.hurt > 0 || local.dodge > -ab.dodgeCool || ((ATTACKS.has(local.act) || AIRBORNE.has(local.act)) && local.actLeft > 0)) return;
+      // 맞는 중·쿨타임·떠 있는 동안(점프·공중 공격·내리찍기 착지 전)에는 못 한다.
+      // 땅에서 하는 공격은 휘두르는 도중이라도 끊고 바로 구른다 (끊긴 공격은 맞히지 않는다)
+      // 방향키(조이스틱)를 누르고 있으면 그쪽으로, 아니면 보던 쪽(정면)으로
+      if (local.hurt > 0 || local.dodge > -ab.dodgeCool || inAir()) return;
+      local.diveQueued = false;
+      local.charged = false;
       if (local.fishing) stopFishing();
       local.act = ANIM.ROLL;
       local.actLeft = actTime(ANIM.ROLL);
@@ -2816,6 +2832,7 @@ function updateOthers(now) {
     // 강타 기 모으기 연출 (활 강타는 화살이 맞히므로 휘두르기 맞음 검사는 없다)
     if (STRIKE_CHARGE[char.anim] && char.anim !== prevAnim) { o.chargeAt = now + STRIKE_CHARGE[char.anim].at * 1000; o.chargeAnim = char.anim; }
     if (o.chargeAt && now >= o.chargeAt) { o.chargeAt = 0; if (char.anim === o.chargeAnim) chargeFx(char, o.chargeAnim); }
+    if (o.hitAt && char.anim !== o.hitAnim) o.hitAt = 0; // 내려찍기 전에 구르기 등으로 끊었으면 맞히지 않는다
     if (o.hitAt && now >= o.hitAt) {
       o.hitAt = 0;
       const strike = STRIKE_ANIMS.has(o.hitAnim); // 강타: 더 넓게 맞고 더 아프다
