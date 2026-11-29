@@ -1234,11 +1234,11 @@ export function createHaaknyang({ onDone = null, outlineScale = 1 } = {}) {
       play(ended === 'die' ? 'gone' : 'idle');
       onDone?.(ended);
     }
-    if (state !== 'gone') {
+    if (state !== 'gone' && root.visible) { // 화면 밖이면 보이는 모양만 맞추는 일은 건너뜀 (다시 보이는 장면에서 맞춤)
       H.ground();
       H.whiskers(t);
     }
-    syncToon(root, true, outlineScale);
+    if (root.visible) syncToon(root, true, outlineScale);
   }
 
   return {

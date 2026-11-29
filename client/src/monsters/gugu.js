@@ -478,6 +478,7 @@ export function makePigeon({ grey = '#a9b0bd', wingC = '#a5acb9', tipC = '#5d647
     blink(k) { eyes.forEach((e) => (e.scale.y = 1 - k * 0.9)); },
     // 땅 위로: 자세를 다 잡은 뒤 부르면, 어느 부분이든 높이 h(땅 0, 물체 위면 그 윗면) 밑으로 파묻혔을 때만 몸 전체를 그만큼 올린다
     keepAbove(h = 0) {
+      if (g.userData.lazy) return;
       feet.forEach((f) => f.userData.curl());
       g.updateMatrixWorld(true);
       let need = 0;
@@ -491,7 +492,7 @@ export function makePigeon({ grey = '#a9b0bd', wingC = '#a5acb9', tipC = '#5d647
     // 발 딛기: 자세를 다 잡은 뒤 부르면, 제일 낮은 발가락 밑이 높이 h(땅 0, 돌·상자 같은 물체 위면 그 윗면 높이)에 딱 닿도록 몸 전체를 올리고 내린다
     // k: 0 이면 그대로(공중), 1 이면 완전히 딛음 — 날아오르고 내려앉을 때 섞는다
     plant(h = 0, k = 1) {
-      if (k <= 0) return;
+      if (k <= 0 || g.userData.lazy) return;
       feet.forEach((f) => f.userData.curl());
       g.updateMatrixWorld(true);
       let lo = Infinity;
@@ -926,6 +927,8 @@ export function createGugu({ onDone = null, outlineScale = 1 } = {}) {
   }
 
   function update(dt) {
+    // 화면 밖(main 이 root 를 숨김)이면 발 딛기·땅 위로 올리기를 건너뛴다: 보이는 모양만 바꾸고, 다시 보이는 장면에서 다시 맞춘다
+    P.g.userData.lazy = !root.visible;
     t += dt;
     u += dt;
     P.reset();
@@ -1025,7 +1028,7 @@ export function createGugu({ onDone = null, outlineScale = 1 } = {}) {
     } else if (state === 'gone') {
       P.fly.scale.setScalar(0.0001);
     }
-    smooth(t);
+    if (root.visible) smooth(t);
     P.keepAbove(0);
 
     const M = GUGU_STATES[state];
@@ -1034,7 +1037,7 @@ export function createGugu({ onDone = null, outlineScale = 1 } = {}) {
       play(ended === 'die' ? 'gone' : 'idle');
       onDone?.(ended);
     }
-    syncToon(root, true, outlineScale);
+    if (root.visible) syncToon(root, true, outlineScale);
   }
 
   return {

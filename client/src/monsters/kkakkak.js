@@ -196,8 +196,8 @@ export function makeMagpie({ fat = 1, len = 1, neckH = 1, wing = 1.1, tail = 2.4
     P.wingFold = k;
   };
   const keep = P.keepAbove, plant = P.plant;
-  P.keepAbove = (h) => { shapeFeathers(); keep(h); };
-  P.plant = (h, k) => { shapeFeathers(); plant(h, k); };
+  P.keepAbove = (h) => { if (P.g.userData.lazy) return; shapeFeathers(); keep(h); };
+  P.plant = (h, k) => { if (P.g.userData.lazy) return; shapeFeathers(); plant(h, k); };
   // 까치 날갯짓: 내려칠 때 손가락깃을 쫙 벌리고 올릴 때 모음, 긴 꽁지는 날갯짓 반대로 까딱
   const flap = P.flap;
   P.flap = (t, speed = 14, amp = 0.9, base = 0.2) => {
@@ -621,6 +621,8 @@ export function createKkakkak({ onDone = null, outlineScale = 1 } = {}) {
   }
 
   function update(dt) {
+    // 화면 밖(main 이 root 를 숨김)이면 발 딛기·땅 위로 올리기·자세 다듬기를 건너뛴다: 보이는 모양만 바꾸고, 다시 보이는 장면에서 다시 맞춘다
+    P.g.userData.lazy = !root.visible;
     t += dt;
     u += dt;
     kReset(P, t);
@@ -744,7 +746,7 @@ export function createKkakkak({ onDone = null, outlineScale = 1 } = {}) {
     // 늘 반쯤 뜬 눈으로 째려봄 (맞음·발견처럼 동작이 눈을 정하는 건 그대로), 화난 채면 화남 표시
     if (['idle', 'walk', 'peck', 'attack', 'air', 'perch', 'spawn', 'jab'].includes(state)) P.glare(mood ? 0.6 : 0.45);
     if (mood && state !== 'gone' && state !== 'die') P.angry(t, 1);
-    smooth(t);
+    if (root.visible) smooth(t);
     if (snap) { // 다듬기(smooth) 뒤에 섞어야 다듬기가 옛 움직임을 이어 붙이지 않음
       snapT += dt;
       const k = gease(Math.min(1, snapT / XF));
@@ -766,7 +768,7 @@ export function createKkakkak({ onDone = null, outlineScale = 1 } = {}) {
       if (inAir) u = 0.5; // 떠서 쪼았으면 짝! 없이 그대로 파닥임
       onDone?.(ended);
     }
-    syncToon(root, true, outlineScale);
+    if (root.visible) syncToon(root, true, outlineScale);
   }
 
   return {
