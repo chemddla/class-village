@@ -63,7 +63,9 @@ export const TREE_TALL = 22; // 나무(키 5~6m)는 보이는 거리에 이만�
 // 땅에 가리는지까지 따져 잰 값(FOV 38°, 둥근 지평선 세기 0.0065, 카메라 각도 0.3~1.3 중 가장 먼 것)을 넉넉히 덮는다:
 //   키 1.2m — 4:3 은 배율 1·2·3 에서 55·69·93m, 16:9 는 60·86·107m, 2.2:1 은 62·92·119m. 키 6m 나무는 여기에 약 +20m
 // 카메라 거리·시야각·둥근 지평선 세기를 바꾸면 다시 재야 한다
-export const viewReach = (zoom, aspect) => (35 + 25 * zoom) * Math.sqrt(Math.max(1, aspect / 1.33));
+// × 0.7: 다 보이는 거리보다 줄여 그린다 (안개 속 먼 것만 빠져 거의 티가 안 나는데, 마을에서 그리기 횟수·삼각형 약 −20%, 그리기 시간 −22%)
+const VIEW_SCALE = 0.7;
+export const viewReach = (zoom, aspect) => (35 + 25 * zoom) * Math.sqrt(Math.max(1, aspect / 1.33)) * VIEW_SCALE;
 export function setCurveCenter(x, z, yaw = 0) {
   CURVE.center.set(x, z);
   CURVE.yaw.set(Math.sin(yaw), Math.cos(yaw));
