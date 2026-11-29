@@ -25,6 +25,7 @@ const CUFF_CHAIN = new THREE.CylinderGeometry(0.01, 0.01, 1, 6);
 const SCALE = 1.7;
 const OUTLINE_SCALE = 0.65;
 const LABEL_Y = 2.0;
+const TUCK_DROP = 0.76; // 공중제비로 몸을 말았을 때 서 있을 때보다 키가 줄어드는 만큼 (이름표를 그만큼 내린다)
 export const HAIR_COLORS = ['#3a2a22', '#a65a2e', '#e4b660', '#6b4a32', '#2f2622', '#d9604a', '#5a3d2b', '#c99a5b'];
 const LOOKS = [
   { base: 'boy', hair: 'side' },
@@ -282,6 +283,23 @@ export class Character {
     this.root.position.y = -curveDrop(this.root.position.x, this.root.position.z);
     this.actSec += dt;
     this.juice(dt);
+    // 이름표·말풍선도 뛰어오른 만큼 함께 올라간다 (몸이 늘어나고 눌리는 것까지는 따라가지 않아 흔들리지 않게)
+    // 더블 점프처럼 몸이 돌 때는 발밑 기준점이 회전 때문에 크게 오르내려서(최대 2.5) 그대로 따르면 이름표가 너무 높이 뜬다.
+    // 머리·발 중 가장 높은 곳을 따르면 돌 때마다 번갈아 바뀌어 출렁인다. 그래서 매끄러운 포물선을 그리는 골반 높이를 따르고,
+    // 몸을 말아 키가 작아진 만큼(한 바퀴의 가운데에서 가장 많이) 부드럽게 뺀다
+    const r = this.villager.root;
+    let lift = r.position.y;
+    const spin = Math.abs(Math.sin(r.rotation.x / 2)); // 한 바퀴 도는 동안 0 → 1(거꾸로) → 0
+    const { pelvis } = this.villager.rig;
+    if (pelvis) {
+      const y = pelvis.getWorldPosition(vA).y - this.root.position.y; // getWorldPosition 이 부모부터 새로 계산하므로 방금 정한 높이와 맞는다
+      if (spin < 0.01) {
+        if (this.pelvisY0 == null) this.pelvisY0 = y - lift; // 서 있을 때 골반 높이를 한 번 재 둔다
+      } else if (this.pelvisY0 != null) lift = y - this.pelvisY0 - TUCK_DROP * spin;
+    }
+    lift = Math.max(0, lift);
+    this.label.position.y = LABEL_Y + lift;
+    if (this.bubble) this.bubble.position.y = LABEL_Y + 0.2 + this.bubble.scale.y / 2 + lift;
     this.updateCuffs(this.current === 'cuffed');
   }
 
