@@ -15,7 +15,7 @@ import { createLookEditor } from './look-editor.js';
 import { createMinimap } from './minimap.js';
 import { EQUIPMENT } from './villager/equipment.js';
 import { createInput } from './input.js';
-import { setCurveCenter, curveDrop, HOLE, VIEW, viewReach, OUTLINE_MIN } from './materials.js';
+import { setCurveCenter, curveDrop, terrainH, HOLE, VIEW, viewReach, OUTLINE_MIN } from './materials.js';
 import { FX } from './fx.js';
 import { createPlazaMonsters } from './monsters/plaza-monsters.js';
 import { createChulBoss } from './monsters/chul.js';
@@ -81,13 +81,16 @@ FX.init(scene);
 
 const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 150);
 const camTarget = new THREE.Vector3(0, 0, 3);
+let camLift = 0; // 언덕 높이만큼 카메라를 올린 양 (m)
 let camScale = 1;
 // 시점: 마우스 왼쪽 끌기로 돌리기(yaw)·기울기(pitch), 휠로 거리(zoom). 처음 값은 예전 고정 시점과 같음
-const cam = { yaw: 0, pitch: Math.atan2(12.5, 13.5), dist: Math.hypot(12.5, 13.5), zoom: 1 };
+// 처음 카메라 거리 배율: 1 이 예전 고정 시점. 조금 가깝게 시작해 그릴 것·받을 친구 수를 줄인다 (아이들 태블릿 끊김 줄이기)
+const ZOOM_START = 0.85;
+const cam = { yaw: 0, pitch: Math.atan2(12.5, 13.5), dist: Math.hypot(12.5, 13.5), zoom: ZOOM_START };
 // 휠로 당길 수 있는 거리 배율. 멀리 당길수록 둥근 지평선 너머까지 보여 그릴 것이 확 는다 (들판 포탈 앞 그리기 횟수:
-// 배율 1 → 534회 · 1.5 → 752회 · 1.75 → 793회 · 2 → 1015회 · 3 → 1333회). 태블릿이 버티게 1.6 까지만
+// 배율 1 → 534회 · 1.5 → 752회 · 1.75 → 793회 · 2 → 1015회 · 3 → 1333회). 태블릿이 버티게 1.3 까지만 (예전 1.6)
 const ZOOM_MIN = 0.2;
-const ZOOM_MAX = 1.6;
+const ZOOM_MAX = 1.3;
 const RECENTER_RATE = 5; // V 로 등 뒤로 돌아갈 때 스프링 세기 (약 0.6초)
 // 새로고침해도 카메라 각도·거리는 그대로 (이 탭에만 기억)
 try { Object.assign(cam, JSON.parse(store.get(sessionStorage, 'cam') ?? '{}')); } catch { /* 처음 */ }
@@ -2985,6 +2988,8 @@ function frame() {
   // 카메라는 부드럽게 따라감. exp 로 줄여야 장면 빠르기가 출렁여도 캐릭터가 화면에서 앞뒤로 떨리지 않는다
   if (me) camTarget.lerp(camWant.set(me.x, 0, me.z), 1 - Math.exp(-dt * 5));
   else camTarget.set(Math.sin(now / 6000) * 6, 0, 3 + Math.cos(now / 6000) * 4); // 입장 전: 천천히 둘러보기
+  // 언덕: 카메라도 발밑 땅 높이를 스르르 따라 오르내린다 (한 걸음마다 덜컹이지 않게 부드럽게)
+  camLift += (terrainH(camTarget.x, camTarget.z) - camLift) * (1 - Math.exp(-dt * 4));
   // V: 카메라가 등 뒤로 돌아간다. 스프링(임계 감쇠)이라 스르르 빨라졌다 스르르 멈춘다.
   // 목표는 V 를 누른 순간 정해진다: 맞추는 동안 캐릭터가 돌아도 카메라가 쫓아 돌지 않는다
   if (me && local.recenter != null) {
@@ -3008,6 +3013,7 @@ function frame() {
   }
   camOffset.set(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch));
   camera.position.copy(camTarget).addScaledVector(camOffset, d);
+  camera.position.y += camLift;
   // 잠자리채로 잡는 순간: 카메라가 살짝 다가가며 떨렸다가 돌아온다
   if (local.camKick > 0) {
     local.camKick = Math.max(0, local.camKick - realDt / 0.28);
@@ -3015,7 +3021,7 @@ function frame() {
     camera.position.addScaledVector(camOffset, -d * 0.06 * k);
     camera.position.y += Math.sin(now * 0.08) * 0.05 * k;
   }
-  camera.lookAt(camTarget.x, 0.8, camTarget.z);
+  camera.lookAt(camTarget.x, 0.8 + camLift, camTarget.z);
   // 멀리 볼수록 안개를 옅게 (멀리 빼도 내 주변이 뿌옇게 되지 않게)
   scene.fog.density = FOG_DENSITY / Math.max(1, cam.zoom * camScale);
   setCurveCenter(camTarget.x, camTarget.z, cam.yaw);

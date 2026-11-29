@@ -163,7 +163,7 @@ const BLEND = 0.18; // 동작이 바뀔 때 앞 자세에서 새 동작으로 �
 const TURN_MAX = 9; // 몸이 보이게 도는 가장 빠른 빠르기 (라디안/초): 방향을 홱 틀어도 한 프레임에 확 돌아 보이지 않게
 const PUSH = 6; // 다른 몬스터와 겹쳤을 때 밀려나는 빠르기 (겹친 만큼 × 이 값 / 초)
 const ALL = new Set(); // 소환된 몬스터 모두의 자리·몸 반지름 (몬스터끼리 서로 통과하거나 겹치지 않게)
-const groundY = (x, z) => (Math.hypot(x - PLAZA.fountain.x, z - PLAZA.fountain.z) < PLAZA.r ? PAVE : 0);
+const groundY = (x, z) => (Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r ? PAVE : 0);
 
 // ── 합동 모션: 몽당연필이 땅에 마구 낙서하면 가까이 있던 반쪽이가 쫓아다니며 박박 지운다 ──
 // 시작은 시계(1초마다)와 몬스터 자리로 정하므로, 같은 서버의 사람들 화면에서 거의 같이 시작한다
@@ -457,7 +457,7 @@ const TAU = Math.PI * 2;
 // perches(): 구구가 앉을 만한 자리 [{ x, z, get() → { x, y, z } (월드, 못 앉게 되면 null) }] — 구구만 씀
 // prey(): 곤충 번호 → { x, y, z } (Map) · onSwat(id, x, z): 이 몬스터가 곤충을 툭툭 쳤을 때 불림 (몬스터 자리) — 둘 다 hunts 인 종류만 씀
 // id: 모두의 화면에서 같은 몬스터를 가리키는 이름 (피해를 서버로 나눠 맞추고 기여도를 셀 때 씀, 없으면 내 화면에서만 셈)
-export function createPlazaMonsters(scene, { id = null, x = PLAZA.fountain.x, z = PLAZA.fountain.z, r: R = 3.0, phase = 0, kind = 'nalgae', lv, temper, onAttack, prey, onSwat, perches = null, blocked: blockedAt = () => false } = {}) {
+export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z, r: R = 3.0, phase = 0, kind = 'nalgae', lv, temper, onAttack, prey, onSwat, perches = null, blocked: blockedAt = () => false } = {}) {
   const f = { x, z };
   const K = KINDS[kind];
   const STATS = monsterStats(kind, lv); // 레벨·체력·공격력·방어력·회피·치명타 (lv 가 없으면 그 종류의 기본 레벨)

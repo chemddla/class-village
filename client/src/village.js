@@ -2,21 +2,25 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
-  WORLD, HALF, PLOTS, BRIDGE, SPAWN, PLAZA, RIVER_HALF_WIDTH, RIVER_BANK_CLEAR, riverCenterZ,
+  WORLD, HALF, LAKES, lakeEdge, lakeDist, MEADOWS, terrainH, PLOTS, plotSign, HOUSE_LOTS, HOUSE_LOT, ROADS, onRoad, inPlaza, BRIDGE, SPAWN, PLAZA, RIVER_HALF_WIDTH, RIVER_BANK_CLEAR, riverCenterZ,
   islandN, shoreN, islandRadius, BEACH, FISH, FISH_APPROACH, LURE_HESITATE, NIBBLE_MS, shadowLen, rollFish, NOTICE,
   fruitOf, FIELD_POND, inField, FRUIT_MAX, PORTALS, WOOD_BY_ID, LIFE_SPOTS, STONE_BY_ID, DIG_HOLE, ROCKS_GONE,
   FOSSIL_BY_ID, FLOWER_BY_ID, SEED_BY_ID,
 } from '../../shared/world.js';
 import { buildPortal } from './portal.js';
 import {
-  toon, windToon, swayToon, basic, paint, vertexColorToon, addOutline, TIME, instancedCells, cullCells, tiled, curveDrop, TREE_TALL, CURVE, VIEW,
+  toon, windToon, swayToon, basic, paint, vertexColorToon, addOutline, TIME, instancedCells, cullCells, cullMesh, tiled, curveDrop, TREE_TALL, CURVE, VIEW,
 } from './materials.js';
+import { propParts } from './props.js';
 import { makeLabel } from './label.js';
 
 const GRASS_A = new THREE.Color(0xa6d97f);
 const GRASS_B = new THREE.Color(0x8fcb72);
 const SAND = new THREE.Color(0xeedcae);
 const BANK = new THREE.Color(0xd9c690);
+const ROAD = new THREE.Color(0xdcc69a); // 흙길
+const HILL = new THREE.Color(0xc2df8a); // 언덕 위로 갈수록 햇볕 받은 연둣빛
+const LAKE_BANK = new THREE.Color(0xc9b98a); // 호숫가 젖은 흙
 const BEACH_SAND = new THREE.Color(0xf1dfae); // 바닷가 마른 모래
 const WET_SAND = new THREE.Color(0xd2b986); // 파도에 젖은 모래
 const SEA_Y = -0.03; // 바닷물 높이 (강물 -0.06 보다 살짝 위라 강이 바다에 묻혀 끝난다)
@@ -38,14 +42,13 @@ function buildGround() {
     const x = pos.getX(i);
     const z = pos.getZ(i);
     c.copy(GRASS_A).lerp(GRASS_B, noise(x, z));
-    // 광장
-    const dPlaza = Math.hypot(x - SPAWN.x, z - SPAWN.z);
-    if (dPlaza < 5.5) c.copy(SAND);
-    else if (dPlaza < 6.2) c.lerp(SAND, 0.5);
-    // 광장 → 다리 길
-    if (Math.abs(x) < 1.1 && z < SPAWN.z && z > -24) c.copy(SAND);
-    // 광장 → 상점·대장간 길
-    if (Math.abs(z - SPAWN.z) < 1.1 && Math.abs(x) < 13) c.copy(SAND);
+    // 광장 (돌바닥 밑)
+    const dPlaza = Math.hypot(x - PLAZA.x, z - PLAZA.z);
+    if (dPlaza < PLAZA.r - 0.3) c.copy(SAND);
+    else if (dPlaza < PLAZA.r + 0.4) c.lerp(SAND, 0.5);
+    // 흙길: 가장자리는 풀밭과 섞여 부드럽게
+    if (onRoad(x, z, -0.3)) c.copy(ROAD);
+    else if (onRoad(x, z, 0.25)) c.lerp(ROAD, 0.55);
     // 강가 모래: 강에서 멀어질수록 풀밭 색으로 부드럽게 (한 점씩 끊으면 격자 모양 계단이 생긴다)
     const dr = Math.abs(z - riverCenterZ(x));
     c.lerp(BANK, THREE.MathUtils.clamp((RIVER_HALF_WIDTH + 0.85 - dr) / 0.4, 0, 1));
@@ -53,15 +56,24 @@ function buildGround() {
     const toShore = shoreN(x, z) - islandN(x, z); // 해안선까지 (바다 쪽은 음수)
     c.lerp(BEACH_SAND, THREE.MathUtils.clamp((BEACH.grass + 1.2 - toShore) / 1.2, 0, 1));
     c.lerp(WET_SAND, THREE.MathUtils.clamp((BEACH.wet - toShore) / 0.6, 0, 1));
+    // 언덕: 높을수록 밝은 연두 · 호숫가: 젖은 흙
+    c.lerp(HILL, THREE.MathUtils.clamp(terrainH(x, z) / 5, 0, 1) * 0.55);
+    const dl = lakeDist(x, z);
+    c.lerp(LAKE_BANK, THREE.MathUtils.smoothstep(-dl, -1.1, -0.3));
     colors.set([c.r, c.g, c.b], i * 3);
     // 강바닥: 둑에서 가운데로 비스듬히 내려가게. 물(높이 -0.06)과 땅이 만나는 선이 격자가 아닌 강 모양을 따른다
     const riverY = -0.3 * THREE.MathUtils.clamp((RIVER_HALF_WIDTH + 0.3 - dr) / 1.2, 0, 1);
     // 바다 밑: 해안선 조금 안쪽부터 바다 쪽으로 완만하게 내려간다 (바닷물과 만나는 선이 곧 해안선)
     const seaY = -0.8 * THREE.MathUtils.clamp((0.5 - toShore) / 4, 0, 1);
-    pos.setY(i, Math.min(riverY, seaY));
+    const lakeY = -0.45 * THREE.MathUtils.smoothstep(-dl, -0.6, 1.4); // 호수 바닥은 오목하게
+    pos.setY(i, Math.min(riverY, seaY, lakeY));
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  // 언덕 높이는 셰이더가 더한다(materials.js). 빛을 언덕 모양대로 받게 법선만 높이를 넣은 모양으로 구해 둔다
+  const heights = new Float32Array(pos.count);
+  for (let i = 0; i < pos.count; i++) { heights[i] = terrainH(pos.getX(i), pos.getZ(i)); pos.setY(i, pos.getY(i) + heights[i]); }
   geo.computeVertexNormals();
+  for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) - heights[i]);
   return tiled(geo, seg, vertexColorToon);
 }
 
@@ -702,11 +714,11 @@ function buildRocks(group) {
 function grassy(x, z) {
   if (Math.abs(x) > HALF - 0.5 || Math.abs(z) > HALF - 0.5) return false;
   if (shoreN(x, z) - islandN(x, z) < BEACH.grass + 0.6) return false; // 모래사장
-  if (Math.hypot(x - SPAWN.x, z - SPAWN.z) < 6.4) return false;
-  if (Math.abs(x) < 1.4 && z < SPAWN.z && z > -24) return false;
-  if (Math.abs(z - SPAWN.z) < 1.4 && Math.abs(x) < 13) return false;
+  if (inPlaza(x, z, 0.4) || onRoad(x, z, 0.3)) return false;
   if (Math.abs(z - riverCenterZ(x)) < RIVER_HALF_WIDTH + RIVER_BANK_CLEAR) return false; // 강둑은 낚시 자리라 비워 둠
-  for (const p of PLOTS) if (Math.abs(x - p.x) < p.w / 2 + 0.3 && Math.abs(z - p.z) < p.d / 2 + 0.6) return false;
+  if (lakeDist(x, z) < 1.5) return false; // 호숫가도
+  for (const p of PLOTS) if (Math.abs(x - p.x) < p.w / 2 + 0.6 && Math.abs(z - p.z) < p.d / 2 + 0.6) return false;
+  for (const l of HOUSE_LOTS) if (Math.abs(x - l.x) < HOUSE_LOT.w / 2 + 0.2 && Math.abs(z - l.z) < HOUSE_LOT.d / 2 + 0.2) return false;
   for (const t of WORLD.trees) if (Math.hypot(x - t.x, z - t.z) < t.r * 0.6) return false;
   for (const r of WORLD.rocks) if (Math.hypot(x - r.x, z - r.z) < r.r * 0.9) return false;
   return true;
@@ -724,6 +736,16 @@ function buildMeadow(group, { low = false } = {}) {
   // 들꽃: 마을 꽃(채집 대상) + 장식용 꽃
   const palette = [0xffa8c5, 0xfff08a, 0xffffff, 0xcdb4ff, 0xffbe94, 0xa8d8ff].map((c) => new THREE.Color(c));
   const flowers = WORLD.flowers.map((f) => ({ ...f }));
+  // 꽃밭(빈터)에는 장식 꽃을 빽빽이
+  for (const md of MEADOWS) {
+    for (let k = 0; k < (low ? 50 : 90); k++) {
+      const a = rand() * Math.PI * 2;
+      const d = Math.sqrt(rand()) * md.r;
+      const x = md.x + Math.cos(a) * d;
+      const z = md.z + Math.sin(a) * d;
+      if (grassy(x, z)) flowers.push({ x, z, c: Math.floor(rand() * palette.length), s: 0.6 + rand() * 0.5 });
+    }
+  }
   for (let tries = 0; flowers.length < (low ? 3000 : 4800) && tries < 40000; tries++) {
     const x = (rand() * 2 - 1) * (HALF - 1.5);
     const z = (rand() * 2 - 1) * (HALF - 1.5);
@@ -760,41 +782,59 @@ function buildMeadow(group, { low = false } = {}) {
 }
 
 
+// 점선 네모 테두리 (건물 터·집 터)
+function dashedRect(parts, cx, cz, w, d, color, dash = 0.6, thick = 0.12) {
+  const add = (x, z, sw, sd) => parts.push(paint(new THREE.BoxGeometry(sw, 0.05, sd).translate(x, 0.03, z), color));
+  for (let x = -w / 2; x < w / 2 - 0.01; x += dash * 2) {
+    const len = Math.min(dash, w / 2 - x);
+    add(cx + x + len / 2, cz - d / 2, len, thick);
+    add(cx + x + len / 2, cz + d / 2, len, thick);
+  }
+  for (let z = -d / 2; z < d / 2 - 0.01; z += dash * 2) {
+    const len = Math.min(dash, d / 2 - z);
+    add(cx - w / 2, cz + z + len / 2, thick, len);
+    add(cx + w / 2, cz + z + len / 2, thick, len);
+  }
+}
+
+// 건물 터: 점선 테두리 + 길 쪽 표지판 (이름표). 집 터 30칸: 옅은 점선 + 번호 말뚝
 function buildPlots(group, labels) {
   const parts = [];
   for (const p of PLOTS) {
-    // 점선 테두리
-    const dash = 0.6;
-    const addDash = (x, z, w, d) => parts.push(paint(new THREE.BoxGeometry(w, 0.05, d).translate(x, 0.03, z), 0xfff4d6));
-    for (let x = -p.w / 2; x < p.w / 2; x += dash * 2) {
-      addDash(p.x + x + dash / 2, p.z - p.d / 2, dash, 0.12);
-      addDash(p.x + x + dash / 2, p.z + p.d / 2, dash, 0.12);
-    }
-    for (let z = -p.d / 2; z < p.d / 2; z += dash * 2) {
-      addDash(p.x - p.w / 2, p.z + z + dash / 2, 0.12, dash);
-      addDash(p.x + p.w / 2, p.z + z + dash / 2, 0.12, dash);
-    }
-    // 표지판
-    const sx = p.x;
-    const sz = p.z + p.d / 2 + 0.2;
-    parts.push(paint(new THREE.BoxGeometry(0.12, 1.0, 0.12).translate(sx, 0.5, sz), 0xa8764a));
-    parts.push(paint(new THREE.BoxGeometry(1.1, 0.55, 0.08).translate(sx, 1.0, sz + 0.07), 0xe8c48a));
+    dashedRect(parts, p.x, p.z, p.w, p.d, 0xfff4d6);
+    const g = plotSign(p);
+    const rot = g.ax ? 0 : Math.PI / 2; // 판이 길게 놓이는 방향
+    parts.push(paint(new THREE.BoxGeometry(0.12, 1.0, 0.12).translate(g.x, 0.5, g.z), 0xa8764a));
+    parts.push(paint(new THREE.BoxGeometry(1.1, 0.55, 0.08).rotateY(rot).translate(g.x + g.nx * 0.07, 1.0, g.z + g.nz * 0.07), 0xe8c48a));
     const label = makeLabel(p.name, { bg: 'rgba(255,250,240,0.92)', size: 0.9 });
-    label.userData.base = new THREE.Vector3(sx, 1.85, sz);
+    label.userData.base = new THREE.Vector3(g.x, 1.85, g.z);
+    labels.push(label);
+    group.add(label);
+  }
+  // 집 터: 칸마다 길 쪽 모서리에 작은 번호 말뚝
+  for (const l of HOUSE_LOTS) {
+    dashedRect(parts, l.x, l.z, HOUSE_LOT.w, HOUSE_LOT.d, 0xf3e6c4, 0.45, 0.08);
+    const sz = l.z + (l.door === 's' ? 1 : -1) * (HOUSE_LOT.d / 2 - 0.3);
+    const sx = l.x + HOUSE_LOT.w / 2 - 0.5;
+    parts.push(paint(new THREE.BoxGeometry(0.1, 0.6, 0.1).translate(sx, 0.3, sz), 0xa8764a));
+    const label = makeLabel(`${l.id}`, { bg: 'rgba(255,250,240,0.85)', size: 0.55 });
+    label.userData.base = new THREE.Vector3(sx, 0.95, sz);
     labels.push(label);
     group.add(label);
   }
   group.add(addOutline(new THREE.Mesh(mergeGeometries(parts), vertexColorToon), 0.02));
 }
 
-// 마을 광장: 둥글게 깐 돌바닥 + 가운데 분수 + 벤치 + 가로등
+// 마을 광장: 둥글게 깐 돌바닥만 (분수·의자·가로등은 나중에 학생들이 짓는다)
 function buildPlaza(group) {
-  const { x: cx, z: cz } = SPAWN;
+  const { x: cx, z: cz } = PLAZA;
   const rand = seeded(42);
   const stone = [];
   const STONES = [0xd8cfc0, 0xcfc4b2, 0xe2dacb, 0xc6baa6];
-  // 돌바닥: 분수 둘레부터 바깥까지 동심원으로 돌을 깐다 (맨 바깥 줄은 진한 테두리)
-  for (let r = PLAZA.fountain.r + 0.35; r < PLAZA.r; r += 0.52) {
+  // 한가운데 둥근 돌판 (나중에 분수 같은 것을 지을 자리)
+  stone.push(paint(new THREE.CylinderGeometry(0.9, 0.9, 0.06, 24).translate(cx, 0.03, cz), 0xc6baa6));
+  // 돌바닥: 가운데 돌판 둘레부터 바깥까지 동심원으로 돌을 깐다 (맨 바깥 줄은 진한 테두리)
+  for (let r = 1.25; r < PLAZA.r; r += 0.52) {
     const edge = r + 0.52 >= PLAZA.r;
     const n = Math.floor((Math.PI * 2 * r) / 0.58);
     const off = rand() * Math.PI;
@@ -806,162 +846,63 @@ function buildPlaza(group) {
       stone.push(paint(g, edge ? 0xb3a58e : STONES[Math.floor(rand() * STONES.length)]));
     }
   }
-  // 분수: 둥근 돌 수반 + 기둥 + 아래 접시(1단) + 가는 기둥 + 위 접시(2단) + 물 나오는 꼭지
-  const f = PLAZA.fountain;
-  const T = FOUNTAIN;
-  const fountain = [
-    paint(new THREE.CylinderGeometry(f.r, f.r + 0.1, 0.5, 32).translate(f.x, 0.25, f.z), 0xcfc4b2),
-    paint(new THREE.CylinderGeometry(0.24, 0.32, T.low.y - 0.5, 16).translate(f.x, (T.low.y + 0.5) / 2, f.z), 0xd8cfc0),
-    paint(new THREE.CylinderGeometry(T.low.r, 0.38, 0.26, 32).translate(f.x, T.low.y, f.z), 0xd8cfc0),
-    paint(new THREE.CylinderGeometry(0.13, 0.18, T.top.y - T.low.y, 12).translate(f.x, (T.top.y + T.low.y) / 2, f.z), 0xe2dacb),
-    paint(new THREE.CylinderGeometry(T.top.r, 0.18, 0.2, 24).translate(f.x, T.top.y, f.z), 0xd8cfc0),
-    paint(new THREE.SphereGeometry(0.08, 10, 6).translate(f.x, T.top.y + 0.12, f.z), 0xe2dacb),
-  ];
-  // 벤치 (rot 쪽을 바라봄)
-  const wood = [];
-  for (const b of PLAZA.benches) {
-    for (const g of benchParts()) wood.push(g.rotateY(b.rot).translate(b.x, 0, b.z));
-  }
-  // 가로등: 진한 기둥 + 등 (등불은 그림자 없이 밝게)
-  const lampBulbs = [];
-  for (const l of PLAZA.lamps) {
-    wood.push(paint(new THREE.CylinderGeometry(0.07, 0.1, 2.2, 8).translate(l.x, 1.1, l.z), 0x4f5a5e));
-    wood.push(paint(new THREE.CylinderGeometry(0.2, 0.2, 0.08, 6).translate(l.x, 2.24, l.z), 0x4f5a5e));
-    wood.push(paint(new THREE.ConeGeometry(0.26, 0.2, 6).translate(l.x, 2.66, l.z), 0x4f5a5e));
-    lampBulbs.push(new THREE.CylinderGeometry(0.16, 0.13, 0.34, 6).translate(l.x, 2.43, l.z));
-  }
   group.add(new THREE.Mesh(mergeGeometries(stone), vertexColorToon));
-  group.add(addOutline(new THREE.Mesh(mergeGeometries([...fountain, ...wood]), vertexColorToon), 0.02));
-  group.add(new THREE.Mesh(mergeGeometries(lampBulbs), basic(0xfff1b0)));
-  return buildFountainWater(group, f);
 }
 
-// 공원 벤치 한 개 (+z 를 바라봄): 나무 살 앉음판·뒤로 살짝 누운 등받이 + 짙은 초록 쇠 다리·끝이 동그랗게 말린 팔걸이
-function benchParts() {
-  const W = 1.5;
-  const WOOD = [0xd9a066, 0xc98f55];
-  const IRON = 0x3d5a4a;
-  const parts = [];
-  // 앉음판 나무 살 4줄
-  [-0.18, -0.06, 0.06, 0.18].forEach((z, i) => {
-    parts.push(paint(new THREE.BoxGeometry(W, 0.05, 0.1).translate(0, 0.46, z), WOOD[i % 2]));
-  });
-  // 등받이 나무 살 3줄 (위로 갈수록 뒤로)
-  [0.63, 0.76, 0.89].forEach((y, i) => {
-    const z = -0.25 - (y - 0.5) * 0.22;
-    parts.push(paint(new THREE.BoxGeometry(W, 0.09, 0.04).rotateX(-0.22).translate(0, y, z), WOOD[(i + 1) % 2]));
-  });
-  for (const x of [-0.66, 0.66]) {
-    const iron = (g) => parts.push(paint(g.translate(x, 0, 0), IRON));
-    iron(new THREE.BoxGeometry(0.06, 0.44, 0.06).translate(0, 0.22, 0.18)); // 앞다리
-    iron(new THREE.BoxGeometry(0.06, 1.0, 0.06).rotateX(-0.22).translate(0, 0.5, -0.26)); // 뒷다리 = 등받이 기둥
-    iron(new THREE.BoxGeometry(0.05, 0.05, 0.5).translate(0, 0.42, -0.02)); // 앉음판 받침
-    iron(new THREE.BoxGeometry(0.05, 0.22, 0.05).translate(0, 0.57, 0.18)); // 팔걸이 기둥
-    iron(new THREE.BoxGeometry(0.07, 0.04, 0.46).translate(0, 0.68, -0.03)); // 팔걸이
-    iron(new THREE.TorusGeometry(0.05, 0.018, 6, 12).rotateY(Math.PI / 2).translate(0, 0.66, 0.21)); // 말린 끝
-    for (const z of [0.18, -0.15]) iron(new THREE.SphereGeometry(0.05, 8, 5).scale(1, 0.5, 1).translate(0, 0.01, z)); // 발
-  }
-  return parts;
-}
-
-// 분수 2단 접시 높이·반지름 (접시 윗면 = y + 0.13)
-const FOUNTAIN = { low: { y: 1.0, r: 0.95 }, top: { y: 1.62, r: 0.5 } };
-
-// 떨어지는 물줄기 무늬: 세로로 긴 하얀 줄이 섞인 반투명 물빛
-function fallTexture() {
-  const cv = document.createElement('canvas');
-  cv.width = 64;
-  cv.height = 128;
-  const g = cv.getContext('2d');
-  g.fillStyle = 'rgba(140,210,245,0.55)';
-  g.fillRect(0, 0, 64, 128);
-  const rand = seeded(5);
-  for (let i = 0; i < 22; i++) {
-    g.fillStyle = `rgba(255,255,255,${0.3 + rand() * 0.5})`;
-    const x = rand() * 64;
-    const y = rand() * 128;
-    const h = 20 + rand() * 50;
-    g.fillRect(x, y, 1.5 + rand() * 2, h);
-    g.fillRect(x, y - 128, 1.5 + rand() * 2, h); // 위아래 이어지게
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-// 움직이는 분수 물: 접시마다 일렁이는 물 + 접시 가장자리로 넘쳐 흐르는 물줄기 + 꼭대기 물보라 + 수반의 물결
-function buildFountainWater(group, f) {
-  const { low, top } = FOUNTAIN;
-  const surf = waterTexture();
-  surf.repeat.set(0.35, 0.35);
-  const surfMat = toon(0xffffff, { map: surf });
-  const pool = (r, y) => {
-    const m = new THREE.Mesh(new THREE.CircleGeometry(r, 32).rotateX(-Math.PI / 2), surfMat);
-    m.position.set(f.x, y, f.z);
-    group.add(m);
-  };
-  pool(f.r - 0.14, 0.46);
-  pool(low.r - 0.08, low.y + 0.11);
-  pool(top.r - 0.07, top.y + 0.09);
-
-  // 넘쳐 흐르는 물줄기: 접시 가장자리에서 아래로 살짝 퍼지며 떨어지는 열린 원통
-  const fall = fallTexture();
-  fall.repeat.set(6, 1);
-  const fallMat = basic(0xffffff, { map: fall, transparent: true, depthWrite: false, side: THREE.DoubleSide });
-  const curtain = (rTop, rBot, yTop, yBot) => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, yTop - yBot, 32, 1, true), fallMat);
-    m.position.set(f.x, (yTop + yBot) / 2, f.z);
-    group.add(m);
-  };
-  curtain(top.r + 0.02, top.r + 0.12, top.y + 0.1, low.y + 0.11);
-  curtain(low.r + 0.02, low.r + 0.16, low.y + 0.12, 0.46);
-
-  // 꼭대기 물보라: 꼭지에서 솟았다가 위 접시로 떨어지는 물방울들
-  const DROPS = 36;
-  const dropMat = basic(0xe6f6ff);
-  const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(0.035, 6, 4), dropMat, DROPS);
-  drops.frustumCulled = false;
-  group.add(drops);
-  const UP = 2.8; // 솟는 빠르기 (m/초)
-  // 물방울마다 솟는 힘(s)이 조금씩 달라 퍼져 보인다. life: 솟았다가 위 접시 물에 닿을 때까지(초)
-  const seeds = Array.from({ length: DROPS }, (_, i) => {
-    const s = 0.7 + ((i * 37) % 10) / 30;
-    const v = UP * s;
-    return { ph: i / DROPS, a: i * 2.399, s, life: (v + Math.sqrt(v * v + 4 * 4.9 * 0.07)) / 9.8 };
-  });
-  const m4 = new THREE.Matrix4();
-
-  // 수반 물결: 물줄기가 떨어지는 자리에서 바깥으로 퍼지는 고리
-  const rings = [0, 1, 2].map((i) => {
-    const mat = basic(0xffffff, { transparent: true, depthWrite: false });
-    const m = new THREE.Mesh(new THREE.RingGeometry(low.r + 0.14, low.r + 0.2, 40).rotateX(-Math.PI / 2), mat);
-    m.position.set(f.x, 0.47, f.z);
-    group.add(m);
-    return { m, mat, ph: i / 3 };
-  });
-  const maxS = (f.r - 0.16) / (low.r + 0.2);
-
-  return (t) => {
-    surf.offset.set(t * 0.03, t * 0.02);
-    fall.offset.y = t * 1.6;
-    for (let i = 0; i < DROPS; i++) {
-      const d = seeds[i];
-      const k = ((t / d.life + d.ph) % 1) * d.life; // 솟은 뒤 지난 시간
-      const out = 0.4 * d.s * (k / d.life); // 바깥으로 퍼진 거리
-      const y = top.y + 0.16 + UP * d.s * k - 4.9 * k * k;
-      m4.makeTranslation(f.x + Math.cos(d.a) * out, y, f.z + Math.sin(d.a) * out);
-      drops.setMatrixAt(i, m4);
+// 숲속 호수: 물결치는 가장자리를 따른 물 + 연잎 + 물가 갈대 (들판 연못과 같은 모양)
+function buildLakes(group) {
+  const rand = seeded(91);
+  const waterMat = toon(0x7fcfe6, { transparent: true, opacity: 0.88 });
+  const pads = [];
+  const reeds = [];
+  for (const l of LAKES) {
+    const shape = new THREE.Shape();
+    const N = 48;
+    for (let k = 0; k <= N; k++) {
+      const a = (k / N) * Math.PI * 2;
+      const r = lakeEdge(l, a) + 0.15;
+      // 평면 (x, y) → 땅 (x, -z) 로 눕히므로 y 에 -sin 을 넣어 z 방향이 맞게
+      if (k === 0) shape.moveTo(Math.cos(a) * r, -Math.sin(a) * r); else shape.lineTo(Math.cos(a) * r, -Math.sin(a) * r);
     }
-    drops.instanceMatrix.needsUpdate = true;
-    for (const r of rings) {
-      const p = (t * 0.6 + r.ph) % 1;
-      const s = 1 + (maxS - 1) * p;
-      r.m.scale.set(s, 1, s);
-      r.mat.opacity = 0.55 * (1 - p);
+    const water = new THREE.Mesh(new THREE.ShapeGeometry(shape, 2).rotateX(-Math.PI / 2), waterMat);
+    water.position.set(l.x, -0.07, l.z);
+    group.add(water);
+    const padN = Math.round(l.r * 1.2);
+    for (let i = 0; i < padN; i++) {
+      const a = rand() * Math.PI * 2;
+      const d = (0.3 + rand() * 0.55) * lakeEdge(l, a);
+      pads.push(paint(new THREE.CircleGeometry(0.3 + rand() * 0.18, 14, 0.3, Math.PI * 2 - 0.6).rotateX(-Math.PI / 2)
+        .translate(l.x + Math.cos(a) * d, -0.05, l.z + Math.sin(a) * d), i % 2 ? 0x6fb555 : 0x82c464));
+      if (i % 4 === 0) pads.push(paint(new THREE.SphereGeometry(0.09, 8, 5).scale(1, 0.6, 1).translate(l.x + Math.cos(a) * d, 0.0, l.z + Math.sin(a) * d), 0xffc2d6)); // 연꽃
     }
-  };
+    const reedN = Math.round(l.r * 7);
+    for (let i = 0; i < reedN; i++) {
+      const a = rand() * Math.PI * 2;
+      if (Math.sin(a * 2 + l.x) > 0.55) continue; // 갈대 없는 물가도 남겨 낚시 자리로
+      const d = lakeEdge(l, a) + 0.05 + rand() * 0.5;
+      const h = 0.6 + rand() * 0.6;
+      const x = l.x + Math.cos(a) * d;
+      const z = l.z + Math.sin(a) * d;
+      reeds.push(paint(new THREE.CylinderGeometry(0.015, 0.025, h, 4).translate(x, h / 2, z), 0x7da653));
+      if (i % 3 === 0) reeds.push(paint(new THREE.CapsuleGeometry(0.035, 0.14, 2, 6).translate(x, h, z), 0x8a5a36));
+    }
+  }
+  group.add(new THREE.Mesh(mergeGeometries(pads.map((g) => g.toNonIndexed())), vertexColorToon));
+  group.add(new THREE.Mesh(mergeGeometries(reeds.map((g) => g.toNonIndexed())), windToon(0xffffff, { vertexColors: true })));
+}
+
+// 숲 곳곳의 지형지물 (들판과 같은 모양): 40m 칸마다 한 덩어리로 묶어 화면 밖·지평선 너머 칸은 안 그린다
+function buildProps(group) {
+  const cells = new Map();
+  for (const o of WORLD.props) {
+    const key = `${Math.floor(o.x / 40)},${Math.floor(o.z / 40)}`;
+    if (!cells.has(key)) cells.set(key, []);
+    cells.get(key).push(o);
+  }
+  for (const list of cells.values()) {
+    const mesh = addOutline(new THREE.Mesh(mergeGeometries(list.flatMap(propParts)), vertexColorToon), 0.02);
+    group.add(cullMesh(mesh, 3));
+  }
 }
 
 // 하늘의 뭉게구름: 공 몇 개를 겹쳐 밑을 납작하게 누른 폭신한 구름이 마을 둘레 높은 곳에서 천천히 흘러감
@@ -1606,7 +1547,7 @@ function buildFishShadows(group) {
   const inner = basic(0x123246, { transparent: true, opacity: 0.32, depthWrite: false });
   const outer = basic(0x123246, { transparent: true, opacity: 0.1, depthWrite: false }); // 물에 번진 듯한 가장자리
   const fish = [];
-  const make = (kind, y, pond = false) => {
+  const make = (kind, y, pond = null) => { // pond: 고인 물 { x, z, r } (들판 연못·숲속 호수)
     const parts = [[inner, 1], [outer, 1.18]].map(([mat, k]) => {
       const m = new THREE.Mesh(base.clone(), mat);
       m.userData.k = k;
@@ -1624,7 +1565,7 @@ function buildFishShadows(group) {
     for (const m of f.parts) m.scale.setScalar(f.len * m.userData.k);
     if (f.pond) {
       f.a = rand() * Math.PI * 2;
-      f.d = 0.8 + rand() * (FIELD_POND.r - 1.4); // 연못 가운데에서 떨어진 거리
+      f.d = 0.8 + rand() * (f.pond.r - 1.4); // 연못 가운데에서 떨어진 거리
       f.v = (rand() < 0.5 ? -1 : 1) * (0.2 + rand() * 0.25);
     } else if (f.kind === 'river') {
       f.rx = (rand() * 2 - 1) * (HALF + 2);
@@ -1639,7 +1580,8 @@ function buildFishShadows(group) {
   }
   for (let i = 0; i < 36; i++) fish.push(make('river', -0.045));
   for (let i = 0; i < 140; i++) fish.push(make('sea', SEA_Y + 0.003)); // 섬 둘레가 길어서 넉넉히
-  for (let i = 0; i < 7; i++) fish.push(make('river', -0.06, true)); // 들판 연못 (민물고기, 물 높이 -0.07 바로 위)
+  for (let i = 0; i < 7; i++) fish.push(make('river', -0.06, FIELD_POND)); // 들판 연못 (민물고기, 물 높이 -0.07 바로 위)
+  for (const l of LAKES) for (let i = 0; i < Math.round(l.r * 0.9); i++) fish.push(make('river', -0.06, { x: l.x, z: l.z, r: l.r * 0.85 })); // 숲속 호수 (민물고기)
   const showFish = (f, on) => { for (const m of f.parts) m.visible = on; };
   return {
     // 찌(bx, bz)를 입 앞에 둔 물고기 (입에서 NOTICE.dist 안, 헤엄치는 방향에서 NOTICE.angle 안) 중 가장 가까운 것
@@ -1673,8 +1615,8 @@ function buildFishShadows(group) {
           // 연못: 가운데를 빙빙 돌며, 거리가 천천히 들쭉날쭉
           const r = f.d + Math.sin(t * 0.3 + f.ph) * 0.4;
           f.a += step / r;
-          f.x = FIELD_POND.x + Math.cos(f.a) * r;
-          f.z = FIELD_POND.z + Math.sin(f.a) * r;
+          f.x = f.pond.x + Math.cos(f.a) * r;
+          f.z = f.pond.z + Math.sin(f.a) * r;
           f.hx = -Math.sin(f.a) * Math.sign(f.v);
           f.hz = Math.cos(f.a) * Math.sign(f.v);
         } else if (f.kind === 'river') {
@@ -2008,7 +1950,9 @@ export function buildVillage(scene, { low = false } = {}) {
   const fossilMarks = buildFossilMarks(live);
   buildMeadow(into, { low });
   buildPlots(group, labels);
-  const fountain = buildPlaza(group);
+  buildPlaza(group);
+  buildLakes(group);
+  buildProps(group);
   const clouds = buildClouds(group);
   const sea = buildSea(group);
   const fishShadows = buildFishShadows(live);
@@ -2072,7 +2016,6 @@ export function buildVillage(scene, { low = false } = {}) {
       TIME.value = t;
       cullCells();
       river.update(t);
-      fountain(t);
       clouds(dt);
       sea(t);
       fishShadows.update(dt, t);

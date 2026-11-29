@@ -306,7 +306,7 @@ export function setupBugs(room, Bug, speedOf) {
     const x = fromCm(Number(cx));
     const z = fromCm(Number(cz));
     if (!s || !Number.isFinite(x) || !Number.isFinite(z)) return;
-    if (Math.hypot(x - PLAZA.fountain.x, z - PLAZA.fountain.z) > CAT_ROAM || Math.hypot(s.x - x, s.z - z) > CAT_REACH) return;
+    if (Math.hypot(x - PLAZA.x, z - PLAZA.z) > CAT_ROAM || Math.hypot(s.x - x, s.z - z) > CAT_REACH) return;
     client.userData = { ...client.userData, catSwatAt: now };
     remove(String(id), 'fled');
   });

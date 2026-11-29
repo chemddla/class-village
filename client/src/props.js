@@ -1,0 +1,63 @@
+// 지형지물 모양 (들판·마을이 함께 씀): 쓰러진 통나무·그루터기·덤불·건초더미·돌탑·버섯 무리·바위 언덕
+// o: { kind, x, z, s, rot } (shared/world.js 가 정한 자리). 부딪힘 모양(propCirclesOf)과 맞춘다
+import * as THREE from 'three';
+import { outcropStones } from '../../shared/world.js';
+import { paint } from './materials.js';
+
+const ni = (g) => (g.index ? g.toNonIndexed() : g);
+
+export function propParts(o) {
+  const at = (g) => g.rotateY(o.rot).scale(o.s, o.s, o.s).translate(o.x, 0, o.z);
+  const local = [];
+  const p = (g, col) => local.push(paint(ni(g), col));
+  switch (o.kind) {
+    case 'log': // 쓰러진 통나무: 옆으로 누운 줄기 + 밝은 나이테 마구리 + 이끼 한 줌
+      p(new THREE.CylinderGeometry(0.28, 0.3, 2.2, 10).rotateZ(Math.PI / 2).translate(0, 0.27, 0), 0x9a6a45);
+      for (const k of [-1, 1]) p(new THREE.CircleGeometry(0.26, 10).rotateY(k * Math.PI / 2).translate(k * 1.105, 0.27, 0), 0xe8c48a);
+      p(new THREE.SphereGeometry(0.22, 8, 5).scale(1.6, 0.45, 1).translate(0.3, 0.52, 0.05), 0x7fae4f);
+      break;
+    case 'stump': // 그루터기: 짧은 줄기 + 나이테 윗면 + 뿌리
+      p(new THREE.CylinderGeometry(0.32, 0.4, 0.42, 10).translate(0, 0.21, 0), 0xa8764a);
+      p(new THREE.CircleGeometry(0.3, 10).rotateX(-Math.PI / 2).translate(0, 0.425, 0), 0xf0d39c);
+      p(new THREE.RingGeometry(0.14, 0.17, 10).rotateX(-Math.PI / 2).translate(0, 0.43, 0), 0xc99a68);
+      for (let k = 0; k < 4; k++) p(new THREE.CapsuleGeometry(0.07, 0.3, 2, 6).rotateZ(Math.PI / 2 - 0.3).translate(0.42, 0.05, 0).rotateY(k * 1.6 + 0.4), 0x9a6a45);
+      break;
+    case 'bush': // 덤불: 몽글몽글 초록 + 빨간 열매
+      for (const [x, y, z, r] of [[0, 0.42, 0, 0.5], [0.38, 0.3, 0.1, 0.36], [-0.34, 0.32, -0.08, 0.38], [0.05, 0.3, 0.36, 0.32]]) p(new THREE.IcosahedronGeometry(r, 1).translate(x, y, z), 0x6fae4c);
+      for (let k = 0; k < 6; k++) p(new THREE.SphereGeometry(0.06, 6, 4).translate(Math.cos(k * 1.1) * 0.46, 0.35 + (k % 3) * 0.12, Math.sin(k * 1.1) * 0.46), 0xe0453a);
+      break;
+    case 'hay': // 둥근 건초 더미 (옆으로 누운 원통) + 끈
+      p(new THREE.CylinderGeometry(0.6, 0.6, 0.95, 14).rotateZ(Math.PI / 2).translate(0, 0.6, 0), 0xe6c66a);
+      for (const k of [-1, 1]) p(new THREE.CircleGeometry(0.56, 14).rotateY(k * Math.PI / 2).translate(k * 0.48, 0.6, 0), 0xd4ad4e);
+      for (const k of [-0.22, 0.22]) p(new THREE.TorusGeometry(0.605, 0.025, 4, 16).rotateY(Math.PI / 2).translate(k, 0.6, 0), 0xa8764a);
+      break;
+    case 'cairn': { // 돌탑: 납작한 돌을 작아지게 쌓기
+      let y = 0;
+      for (let k = 0; k < 5; k++) {
+        const r = 0.42 - k * 0.07;
+        p(new THREE.IcosahedronGeometry(r, 1).scale(1, 0.5, 1).rotateY(k).translate(0, y + r * 0.45, 0), k % 2 ? 0xbdb6a8 : 0xa9a294);
+        y += r * 0.85;
+      }
+      break;
+    }
+    case 'mushroom': // 버섯 무리 (장식): 빨간 갓·흰 점, 몇 개는 갈색
+      for (let k = 0; k < 5; k++) {
+        const x = Math.cos(k * 2.3) * 0.3 * (k % 3);
+        const z = Math.sin(k * 2.3) * 0.3 * (k % 3);
+        const h = 0.12 + (k % 2) * 0.08;
+        p(new THREE.CylinderGeometry(0.03, 0.04, h, 6).translate(x, h / 2, z), 0xf3ead8);
+        p(new THREE.SphereGeometry(0.09 + (k % 2) * 0.03, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.7, 1).translate(x, h, z), k === 3 ? 0xb07a4a : 0xe2513f);
+      }
+      break;
+    default: break;
+  }
+  const parts = local.map(at);
+  // 바위 언덕: 큰 덩이 여럿 (자리는 outcropStones, 부딪힘과 같게)
+  if (o.kind === 'outcrop') {
+    for (const [k, b] of outcropStones(o).entries()) {
+      parts.push(paint(new THREE.IcosahedronGeometry(b.r, 1).scale(1.05, 0.85 + (k % 2) * 0.2, 0.95).rotateY(o.rot + k).translate(b.x, b.r * 0.55, b.z), k ? 0xb9b2a4 : 0xc9c1b0));
+      if (k) parts.push(paint(ni(new THREE.SphereGeometry(b.r * 0.5, 8, 4).scale(1.4, 0.3, 1).translate(b.x, b.r * 1.15, b.z)), 0x8fbf5e)); // 위에 풀
+    }
+  }
+  return parts;
+}

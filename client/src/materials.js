@@ -1,6 +1,20 @@
 // 만화풍 재질과 "둥근 지평선" 효과
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { TERRAIN, terrainData, terrainH } from '../../shared/world.js';
+
+// 땅 높이(언덕): 1m 격자를 텍스처로 올려 셰이더가 정점마다 읽는다 (반정밀도 + 선형 보간이라 한 번만 읽음)
+const terrainTex = (() => {
+  const g = terrainData();
+  const half = new Uint16Array(g.length);
+  for (let i = 0; i < g.length; i++) half[i] = THREE.DataUtils.toHalfFloat(g[i]);
+  const tex = new THREE.DataTexture(half, TERRAIN.n, TERRAIN.n, THREE.RedFormat, THREE.HalfFloatType);
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  return tex;
+})();
 
 // 둥근 정도 (클수록 멀리 있는 땅이 더 많이 내려감)
 // yaw: 카메라가 돈 각도의 (sin, cos). 보는 방향으로는 많이, 옆으로는 조금 내려간다
@@ -21,10 +35,12 @@ const uniforms = {
   uCurveCenter: { value: CURVE.center },
   uCurveYaw: { value: CURVE.yaw },
   uTime: TIME,
+  uTerrain: { value: terrainTex },
+  uTerrainInfo: { value: new THREE.Vector3(TERRAIN.x0, TERRAIN.z0, TERRAIN.step * TERRAIN.n) },
 };
 
-// 화면 밖 계산용 (이름표처럼 재질을 쓰지 않는 것에 같은 효과 적용)
-export function curveDrop(x, z) {
+// 둥근 지평선만큼 내려가는 양 (땅 높이는 빼고)
+export function curveOnly(x, z) {
   const dz = z - CURVE.center.y;
   const dx = x - CURVE.center.x;
   const { x: sn, y: cs } = CURVE.yaw;
@@ -32,6 +48,12 @@ export function curveDrop(x, z) {
   const sd = dx * cs - dz * sn;
   return (f * f * 0.8 + sd * sd * 0.25) * CURVE.strength;
 }
+// 화면 밖 계산용 (캐릭터·이름표·몬스터처럼 이 재질을 쓰지 않는 것에 같은 효과 적용): 둥근 지평선만큼 내리고 언덕 높이만큼 올린다
+// (셰이더도 똑같이 하므로, 땅 위에 그리는 것은 평평한 땅 기준 높이에서 이 값을 빼면 언덕 위에 선다)
+export function curveDrop(x, z) {
+  return curveOnly(x, z) - terrainH(x, z);
+}
+export { terrainH };
 
 // 둥근 지평선 너머 땅에 가리지 않고 보이는 가장 먼 거리(m, 키 1m쯤 되는 것 기준). main 이 매 장면 viewReach 로 정한다
 // 키 큰 것(나무)은 이보다 더 멀리서도 꼭대기가 보이니 칸마다 tall(m)을 더해 견준다
@@ -122,7 +144,22 @@ if (uHole.z > 0.0 && vHoleY > 0.25 && vHoleZ < uHoleDepth - 0.7) {
         .replace('#include <fog_fragment>', 'gl_FragColor.rgb *= mix(vec3(1.0), vec3(0.8, 0.85, 0.96), cloudShade(vCvWorld));\n#include <fog_fragment>');
     }
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uOutlineMin;\nuniform float uCurve;\nuniform vec2 uCurveCenter;\nuniform vec2 uCurveYaw;\nuniform float uTime;\nvarying vec2 vCvWorld;\nvarying float vHoleZ;\nvarying float vHoleY;')
+      .replace('#include <common>', `#include <common>
+uniform float uOutlineMin;
+uniform float uCurve;
+uniform vec2 uCurveCenter;
+uniform vec2 uCurveYaw;
+uniform float uTime;
+uniform sampler2D uTerrain;
+uniform vec3 uTerrainInfo;
+varying vec2 vCvWorld;
+varying float vHoleZ;
+varying float vHoleY;
+float terrainH(vec2 p) {
+  vec2 uv = (p - uTerrainInfo.xy) / uTerrainInfo.z + 0.5 / ${TERRAIN.n.toFixed(1)};
+  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 0.0;
+  return textureLod(uTerrain, uv, 0.0).r;
+}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${pre}`)
       .replace(
         '#include <project_vertex>',
@@ -141,6 +178,7 @@ float cvDx = cvWorld.x - uCurveCenter.x;
 float cvF = cvDx * uCurveYaw.x + cvDz * uCurveYaw.y;
 float cvS = cvDx * uCurveYaw.y - cvDz * uCurveYaw.x;
 cvWorld.y -= (cvF * cvF * 0.8 + cvS * cvS * 0.25) * uCurve;
+cvWorld.y += terrainH(cvWorld.xz);
 mvPosition = viewMatrix * cvWorld;
 vHoleZ = -mvPosition.z;
 gl_Position = projectionMatrix * mvPosition;`,
@@ -265,9 +303,9 @@ function cullCurved(s) { cellSpheres.push({ s, y: s.center.y, r: s.radius }); }
 export function cullCells() {
   for (const { s, y, r } of cellSpheres) {
     const { x, z } = s.center;
-    const drop = Math.max(curveDrop(x, z), curveDrop(x + r, z), curveDrop(x - r, z), curveDrop(x, z + r), curveDrop(x, z - r)) * 1.5; // 칸 안 가장 많이 내려가는 곳 (어림 + 여유)
-    s.center.y = y - drop / 2;
-    s.radius = r + drop / 2 + 1; // +1m: 바람에 흔들리는 잎·외곽선 두께
+    const drop = Math.max(curveOnly(x, z), curveOnly(x + r, z), curveOnly(x - r, z), curveOnly(x, z + r), curveOnly(x, z - r)) * 1.5; // 칸 안 가장 많이 내려가는 곳 (어림 + 여유)
+    s.center.y = y - drop / 2 + TERRAIN.max / 2; // 언덕만큼 위로도 늘린다
+    s.radius = r + drop / 2 + TERRAIN.max / 2 + 1; // +1m: 바람에 흔들리는 잎·외곽선 두께
   }
   const { x: cx, y: cz } = CURVE.center;
   for (const { mesh, s, tall, r, lods } of farCells) {
@@ -275,6 +313,16 @@ export function cullCells() {
     mesh.visible = d - r < VIEW.reach + tall; // r: 원래 반지름 (s.radius 는 지평선만큼 아래로 늘린 것이라 멀수록 수십 m 커져 가로 거리 판정에는 맞지 않다)
     if (lods) swapLod(mesh, lods, d - r > LOD_FAR ? 2 : d - r > LOD_NEAR ? 1 : 0);
   }
+}
+
+// 한 덩어리 도형(지형지물 묶음 등)도 둥근 지평선·언덕에 맞춰 화면 밖이면 빠지게 하고, 둥근 지평선 너머면 안 그린다
+export function cullMesh(mesh, tall = 3) {
+  mesh.geometry.computeBoundingSphere();
+  const s = mesh.geometry.boundingSphere;
+  cullCurved(s);
+  for (const o of mesh.children) if (o.isMesh) { o.geometry.boundingSphere = s; }
+  farCells.push({ mesh, s, tall, r: s.radius });
+  return mesh;
 }
 
 // 넓은 땅(PlaneGeometry, 한 변 seg 칸)을 한 장으로 두면 화면 밖까지 늘 다 그린다 (마을 땅 26만 삼각형):

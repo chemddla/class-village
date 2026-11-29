@@ -305,7 +305,7 @@ export const REEL_SLACK = 0.3; // 인터넷이 늦게 닿는 만큼 봐주는 �
 // 이 자리에서 낚시할 수 있는 물: 'river' · 'sea' · null (강둑·바닷가 가까이에 서 있어야 함)
 export function waterNear(x, z) {
   if (inField(x, z)) return Math.hypot(x - FIELD_POND.x, z - FIELD_POND.z) - FIELD_POND.r < CAST_REACH ? 'river' : null; // 들판 연못: 민물고기(강과 같은 물고기)
-  const river = Math.abs(z - riverCenterZ(x)) - RIVER_HALF_WIDTH;
+  const river = Math.min(Math.abs(z - riverCenterZ(x)) - RIVER_HALF_WIDTH, lakeDist(x, z)); // 호수도 민물
   const sea = shoreN(x, z) - islandN(x, z);
   if (river < CAST_REACH && river <= sea) return 'river';
   if (sea < BEACH.walk + CAST_REACH) return 'sea';
@@ -319,6 +319,7 @@ export function waterAt(x, z) {
   if (inField(x, z)) return Math.hypot(x - FIELD_POND.x, z - FIELD_POND.z) < FIELD_POND.r - 0.15 ? 'river' : null;
   if (shoreN(x, z) - islandN(x, z) < 0.15) return 'sea'; // 물가(파도가 닿는 곳)부터 바다
   if (Math.abs(z - riverCenterZ(x)) < RIVER_HALF_WIDTH - 0.15) return 'river';
+  if (lakeDist(x, z) < -0.15) return 'river'; // 호수 (민물)
   return null;
 }
 
@@ -346,34 +347,112 @@ export function riverCenterZ(x) {
   return -11 + 1.4 * Math.sin(x * 0.13) + 0.6 * Math.sin(x * 0.31 + 1.2);
 }
 
-// 다리 (강을 건너는 곳)
+// ── 자연 지형 (2026-11-29) ──
+// 호수: 숲속 민물 (낚시는 강과 같은 민물고기). 둥근 모양에 물결치는 가장자리 · 못 들어감
+export const LAKES = [
+  { name: '동쪽 숲 호수', x: 66, z: -30, r: 9.5 },
+  { name: '서쪽 숲 호수', x: -92, z: 62, r: 8 },
+  { name: '남쪽 연못', x: 26, z: 60, r: 5.5 },
+  { name: '북쪽 연못', x: -52, z: -97, r: 5 },
+];
+// 그 방향의 호숫가까지 거리 (가운데에서)
+export function lakeEdge(l, a) {
+  return l.r * (1 + 0.12 * Math.sin(3 * a + l.x * 0.1) + 0.07 * Math.sin(5 * a + l.z * 0.1));
+}
+// (x, z) 에서 가장 가까운 호숫가까지 거리 (물 안은 음수)
+export function lakeDist(x, z) {
+  let best = Infinity;
+  for (const l of LAKES) {
+    const d = Math.hypot(x - l.x, z - l.z) - lakeEdge(l, Math.atan2(z - l.z, x - l.x));
+    if (d < best) best = d;
+  }
+  return best;
+}
+export const lakeAt = (x, z) => LAKES.find((l) => Math.hypot(x - l.x, z - l.z) < lakeEdge(l, Math.atan2(z - l.z, x - l.x))) ?? null;
+
+// 꽃밭: 숲 사이 둥근 빈터에 꽃이 모여 핀다 (나무가 나지 않음)
+export const MEADOWS = [
+  { x: -60, z: -40, r: 7 }, { x: 62, z: 40, r: 6 }, { x: -18, z: 58, r: 6 }, { x: 86, z: -12, r: 6 },
+  { x: -100, z: -72, r: 6 }, { x: 18, z: -86, r: 6 }, { x: -45, z: -60, r: 5 }, { x: 90, z: 55, r: 6 },
+];
+// (HILLS 는 아래에서 정하지만 이 함수는 나무를 심을 때 불린다)
+const inMeadow = (x, z, margin = 0) => MEADOWS.some((m) => Math.hypot(x - m.x, z - m.z) < m.r + margin)
+  || HILLS.some(([hx, hz, hr]) => Math.hypot(x - hx, z - hz) < hr * 0.3 + margin); // 언덕 꼭대기도 풀만 난 빈터
+
+// 언덕: 숲에 솟은 둥근 언덕 [x, z, 반지름, 높이] (높이는 화면에만: 걷기·부딪힘은 평평한 땅처럼)
+export const HILLS = [
+  [75, -78, 30, 5.5], [-72, -80, 28, 4.5], [78, 80, 30, 5], [-75, 88, 26, 4.5],
+  [102, 18, 18, 3.5], [-108, 0, 16, 3], [36, 96, 18, 3], [30, -102, 16, 3],
+  [-32, -74, 12, 2.2], [58, 46, 12, 2], [-38, 74, 13, 2.2],
+];
+
+// 다리 (강을 건너는 곳): 지금은 가운데 하나. 동·서 다리는 학생들이 함께 짓는다 (PLOTS 의 bridgeW·bridgeE)
 export const BRIDGE = { x: 0, halfWidth: 1.3 };
 
 // 처음 나타나는 곳 (마을 광장 한가운데)
 export const SPAWN = { x: 0, z: 3 };
 
-// 마을 광장: 돌바닥 원 + 가운데 분수 + 벤치·가로등 (rot: 벤치가 바라보는 각)
-export const PLAZA = {
-  r: 6,
-  fountain: { x: SPAWN.x, z: SPAWN.z, r: 1.5 },
-  benches: [
-    { x: SPAWN.x - 3.4, z: SPAWN.z + 2.4 },
-    { x: SPAWN.x + 3.4, z: SPAWN.z + 2.4 },
-    { x: SPAWN.x + 3.4, z: SPAWN.z - 2.4 },
-  ].map((b) => ({ ...b, rot: Math.atan2(SPAWN.x - b.x, SPAWN.z - b.z) })),
-  lamps: [
-    { x: SPAWN.x - 1.9, z: SPAWN.z - 5.4 }, { x: SPAWN.x + 1.9, z: SPAWN.z - 5.4 }, // 다리 쪽 입구
-    { x: SPAWN.x - 5.4, z: SPAWN.z + 1.9 }, { x: SPAWN.x + 5.4, z: SPAWN.z + 1.9 }, // 상점·대장간 쪽 입구
-  ],
-};
+// ── 마을 배치 (2026-11-29 새로 짬) ──
+// 광장을 가운데 두고 큰길 네 갈래: 북쪽(다리 → 박물관 → 등대) · 남쪽(꽃집·마을회관 → 부두) · 서쪽(상점·공방 → 주택 마을) · 동쪽(대장간 → 과수원)
+// 강 남쪽 서편은 사는 곳(집 터 30칸), 동편은 일하는 곳, 강 북쪽은 문화 구역, 나머지 숲은 재료를 캐는 곳
+// 광장: 돌만 깔린 빈 마당. 분수·의자·가로등은 나중에 학생들이 지을 것이라 지금은 없다
+export const PLAZA = { x: SPAWN.x, z: SPAWN.z, r: 8 };
+export const inPlaza = (x, z, margin = 0) => Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r + margin;
 
-// 건물 예정지 (나중에 학생들이 함께 짓는 자리)
-export const PLOTS = [
-  { id: 'board', name: '마을 게시판', x: 0, z: 9, w: 4, d: 3 },
-  { id: 'shop', name: '상점 예정지', x: -13, z: 4, w: 6, d: 5 },
-  { id: 'smithy', name: '대장간 예정지', x: 13, z: 4, w: 6, d: 5 },
-  { id: 'museum', name: '박물관 예정지', x: 0, z: -21, w: 8, d: 5 },
+// 큰길·골목: 축에 나란한 네모 [x0, x1, z0, z1] (흙길, 나무가 나지 않고 땅을 팔 수 없다)
+export const ROADS = [
+  [-1.5, 1.5, -112, PLAZA.z - PLAZA.r + 0.5], // 북쪽 큰길: 광장 → 다리 → 박물관 → 등대
+  [-1.5, 1.5, PLAZA.z + PLAZA.r - 0.5, 114], // 남쪽 큰길: 광장 → 마을회관 → 부두
+  [-78, PLAZA.x - PLAZA.r + 0.5, 1.5, 4.5], // 서쪽 큰길 = 주택 마을 1번 길
+  [PLAZA.x + PLAZA.r - 0.5, 58, 1.5, 4.5], // 동쪽 큰길: 광장 → 대장간 → 과수원
+  [-78, -28.5, 17.5, 20.5], // 주택 마을 2번 길
+  [-78, -28.5, 33.5, 36.5], // 주택 마을 3번 길
+  [-31.5, -28.5, -5, 43], // 주택 마을 동쪽 골목 (세 길을 잇는다)
+  [-79.5, -76.5, -5, 43], // 주택 마을 서쪽 골목
+  [-50, -48, -6, 43], // 주택 마을 가운데 골목 (서쪽 다리 터까지)
+  [49, 51, -5.5, 1.5], // 동쪽 큰길 → 동쪽 다리 터
+  [-3, -1.5, 22.5, 24.5], // 남쪽 큰길 → 마을회관 앞
 ];
+export const onRoad = (x, z, margin = 0) => ROADS.some(([x0, x1, z0, z1]) => x > x0 - margin && x < x1 + margin && z > z0 - margin && z < z1 + margin);
+
+// 건물 터 (학생들이 재료를 모아 함께 짓는 자리, 위치 고정). door: 길이 있는 쪽 (표지판이 그쪽에 선다) 'n' -z · 's' +z · 'w' -x · 'e' +x
+export const PLOTS = [
+  { id: 'board', name: '마을 게시판 터', x: -4.5, z: 14.5, w: 3, d: 2, door: 'e' },
+  { id: 'shop', name: '상점 터', x: -16, z: -2.5, w: 8, d: 6, door: 's' },
+  { id: 'workshop', name: '가구 공방 터', x: -16, z: 9, w: 8, d: 6, door: 'n' },
+  { id: 'smithy', name: '대장간 터', x: 16, z: -2.5, w: 8, d: 6, door: 's' },
+  { id: 'seed', name: '꽃집 터', x: 7.5, z: 19, w: 8, d: 6, door: 'w' },
+  { id: 'townhall', name: '마을회관 터', x: -9, z: 23.5, w: 12, d: 9, door: 'e' },
+  { id: 'orchard', name: '공동 과수원 터', x: 42, z: 14, w: 16, d: 12, door: 'n' },
+  { id: 'museum', name: '박물관 터', x: -10, z: -27, w: 10, d: 7, door: 'e' },
+  { id: 'bridgeW', name: '서쪽 다리 터', x: -49, z: -7.5, w: 3, d: 2, door: 's' },
+  { id: 'bridgeE', name: '동쪽 다리 터', x: 50, z: -6.5, w: 3, d: 2, door: 's' },
+  { id: 'dock', name: '부두 터', x: 0, z: 117, w: 6, d: 5, door: 'n' },
+  { id: 'lighthouse', name: '등대 터', x: 0, z: -116, w: 6, d: 6, door: 's' },
+];
+// 표지판 자리: 터의 길 쪽 가장자리 가운데에서 0.2m 바깥 · 판이 길게 놓이는 방향 (ax, az) · 바깥 방향 (nx, nz)
+export function plotSign(p) {
+  const out = 0.2;
+  if (p.door === 'n') return { x: p.x, z: p.z - p.d / 2 - out, ax: 1, az: 0, nx: 0, nz: -1 };
+  if (p.door === 'w') return { x: p.x - p.w / 2 - out, z: p.z, ax: 0, az: 1, nx: -1, nz: 0 };
+  if (p.door === 'e') return { x: p.x + p.w / 2 + out, z: p.z, ax: 0, az: 1, nx: 1, nz: 0 };
+  return { x: p.x, z: p.z + p.d / 2 + out, ax: 1, az: 0, nx: 0, nz: 1 };
+}
+
+// 집 터 30칸 (주택 마을): 동서로 난 길 세 줄(1·2·3번 길) 양쪽에 5칸씩. 한 칸 7m × 6.5m, 문은 길 쪽
+// 번호: 1번 길 북쪽 1~5 · 남쪽 6~10 · 2번 길 북쪽 11~15 · 남쪽 16~20 · 3번 길 북쪽 21~25 · 남쪽 26~30 (동쪽 → 서쪽)
+export const HOUSE_LOT = { w: 7, d: 6.5 };
+const LOT_X = [-35.5, -44.5, -54, -63, -72]; // 가운데 골목(x -50 ~ -48)을 비켜 둔다
+export const HOUSE_LOTS = [3, 19, 35].flatMap((street, row) => [-1, 1].flatMap((side, k) => LOT_X.map((x, i) => ({
+  id: row * 10 + k * 5 + i + 1,
+  x,
+  z: street + side * (1.5 + HOUSE_LOT.d / 2),
+  door: side < 0 ? 's' : 'n',
+}))));
+// 주택 마을 전체 (나무를 비우는 범위)
+export const HOUSING = { x0: -80, x1: -28, z0: -5.5, z1: 43.5 };
+const inHousing = (x, z, margin = 0) => x > HOUSING.x0 - margin && x < HOUSING.x1 + margin && z > HOUSING.z0 - margin && z < HOUSING.z1 + margin;
+export const inLot = (x, z, margin = 0) => HOUSE_LOTS.some((l) => Math.abs(x - l.x) < HOUSE_LOT.w / 2 + margin && Math.abs(z - l.z) < HOUSE_LOT.d / 2 + margin);
 
 function inPlot(x, z, margin) {
   for (const p of PLOTS) {
@@ -386,12 +465,6 @@ function nearRiver(x, z, margin) {
   return Math.abs(z - riverCenterZ(x)) < RIVER_HALF_WIDTH + margin;
 }
 
-function onPath(x, z, margin) {
-  // 광장에서 다리로 이어지는 길 + 상점·대장간으로 이어지는 길
-  if (Math.abs(x) < 1.5 + margin && z < 4 && z > -20) return true;
-  return Math.abs(z - SPAWN.z) < 1.5 + margin && Math.abs(x) < 13;
-}
-
 export function generateWorld(seed = 20261118) {
   const rand = mulberry32(seed);
   const trees = [];
@@ -399,10 +472,14 @@ export function generateWorld(seed = 20261118) {
   const flowers = [];
 
   const ok = (x, z, margin, list) => {
-    if (Math.hypot(x - SPAWN.x, z - SPAWN.z) < 7) return false;
-    if (inPlot(x, z, margin)) return false;
+    if (inPlaza(x, z, 2 + margin)) return false;
+    if (inPlot(x, z, 1.5 + margin)) return false; // 건물 터 둘레는 조금 넉넉히 비운다
+    if (inHousing(x, z, 1 + margin)) return false;
     if (nearRiver(x, z, margin)) return false;
-    if (onPath(x, z, margin)) return false;
+    if (onRoad(x, z, 0.8 + margin)) return false;
+    for (const m of VILLAGE_MONSTERS) if (Math.hypot(x - m.x, z - m.z) < m.r + 1.6 + margin) return false; // 몬스터가 도는 길
+    for (const p of PORTALS) if (Math.hypot(x - p.x, z - p.z) < 2.5 + margin) return false;
+    if (lakeDist(x, z) < 1.2 + margin) return false; // 호숫가 둘레는 비워 둔다 (낚시 자리)
     for (const o of list) if (Math.hypot(x - o.x, z - o.z) < o.r + margin) return false;
     return true;
   };
@@ -415,14 +492,14 @@ export function generateWorld(seed = 20261118) {
     const x = side === 0 ? t : side === 1 ? t : side === 2 ? inset : -inset;
     const z = side === 0 ? inset : side === 1 ? -inset : t;
     const s = 0.8 + rand() * 0.6;
-    if (ok(x, z, 0.6, trees)) trees.push({ x, z, s, r: 0.55 * s, kind: rand() < 0.35 ? 1 : 0 });
+    if (ok(x, z, 0.6, trees) && !inMeadow(x, z)) trees.push({ x, z, s, r: 0.55 * s, kind: rand() < 0.35 ? 1 : 0 });
   }
   // 안쪽 숲
   for (let i = 0; i < 2560 && trees.length < 1760; i++) {
     const x = (rand() * 2 - 1) * (HALF - 4);
     const z = (rand() * 2 - 1) * (HALF - 4);
     const s = 0.75 + rand() * 0.55;
-    if (ok(x, z, 1.4, trees)) trees.push({ x, z, s, r: 0.55 * s, kind: rand() < 0.35 ? 1 : 0 });
+    if (ok(x, z, 1.4, trees) && !inMeadow(x, z, 1)) trees.push({ x, z, s, r: 0.55 * s, kind: rand() < 0.35 ? 1 : 0 });
   }
   // 바위
   const all = [...trees];
@@ -443,21 +520,53 @@ export function generateWorld(seed = 20261118) {
     if (ok(x, z, 0.3, all) && !nearRiver(x, z, RIVER_BANK_CLEAR)) flowers.push({ x, z, c: Math.floor(rand() * 4), s: 0.7 + rand() * 0.5 });
   }
 
-  const colliders = [...trees.map((o) => ({ x: o.x, z: o.z, r: o.r })), ...rocks.map((o, i) => ({ x: o.x, z: o.z, r: o.r, rock: i }))];
-  // 예정지 표지판 기둥·판
-  for (const p of PLOTS) colliders.push({ x: p.x, z: p.z + p.d / 2 + 0.25, r: 0.35 });
-  // 광장 분수·벤치·가로등
-  colliders.push({ x: PLAZA.fountain.x, z: PLAZA.fountain.z, r: PLAZA.fountain.r });
-  for (const b of PLAZA.benches) colliders.push({ x: b.x, z: b.z, r: 0.6 });
-  for (const l of PLAZA.lamps) colliders.push({ x: l.x, z: l.z, r: 0.15 });
+  // 꽃밭: 빈터마다 꺾을 수 있는 꽃이 빽빽이
+  for (const m of MEADOWS) {
+    for (let i = 0, made = 0; i < 120 && made < 22; i++) {
+      const a = rand() * Math.PI * 2;
+      const d = Math.sqrt(rand()) * m.r;
+      const x = m.x + Math.cos(a) * d;
+      const z = m.z + Math.sin(a) * d;
+      if (ok(x, z, 0.3, all)) { flowers.push({ x, z, c: Math.floor(rand() * 4), s: 0.7 + rand() * 0.5 }); made++; }
+    }
+  }
+  // 지형지물 (들판과 같은 모양, field.js propParts): 쓰러진 통나무·그루터기·덤불·버섯 무리는 숲 곳곳에,
+  // 바위 언덕은 언덕 기슭에, 돌탑은 언덕 꼭대기에. [종류, 개수, 부딪힘 반지름(크기 1), 높이(크기 1), 띄울 거리]
+  const props = [];
+  const place = (kind, x, z, r, h, margin) => {
+    const s = 0.85 + rand() * 0.4;
+    if (!ok(x, z, margin + r * s, all) || (kind !== 'cairn' && kind !== 'outcrop' && inMeadow(x, z, 1))) return false;
+    const o = { kind, x, z, s, rot: rand() * Math.PI * 2, r: r * s, h: h * s };
+    props.push(o);
+    if (r) all.push(o);
+    return true;
+  };
+  for (const [x, z] of HILLS) place('cairn', x, z, 0.45, 1.1, 1.4);
+  for (const [hx, hz, hr] of HILLS) {
+    for (let i = 0, made = 0; i < 40 && made < (hr > 20 ? 2 : 1); i++) {
+      const a = rand() * Math.PI * 2;
+      const d = (0.12 + rand() * 0.16) * hr; // 꼭대기 빈터 가장자리
+      if (place('outcrop', hx + Math.cos(a) * d, hz + Math.sin(a) * d, 2.4, 1.7, 2.5)) made++;
+    }
+  }
+  for (const [kind, n, r, h, margin] of [['log', 34, 0.32, 0.55, 2.2], ['stump', 46, 0.38, 0.45, 1], ['bush', 80, 0.6, 0.85, 1], ['mushroom', 70, 0, 0, 0.4]]) {
+    for (let i = 0, made = 0; i < 3000 && made < n; i++) {
+      if (place(kind, (rand() * 2 - 1) * (HALF - 6), (rand() * 2 - 1) * (HALF - 6), r, h, margin)) made++;
+    }
+  }
+  const propCircles = propCirclesOf(props);
+
+  const colliders = [...trees.map((o) => ({ x: o.x, z: o.z, r: o.r })), ...rocks.map((o, i) => ({ x: o.x, z: o.z, r: o.r, rock: i })), ...propCircles];
+  // 건물 터 표지판 기둥·판 (길 쪽)
+  for (const p of PLOTS) { const g = plotSign(p); colliders.push({ x: g.x + g.nx * 0.05, z: g.z + g.nz * 0.05, r: 0.35 }); }
   // 과일나무: 광장에서 조금 떨어진 둥근 나무 중 가까운 8그루 (번호 목록)
   const fruitTrees = trees
     .map((t, i) => ({ i, d: Math.hypot(t.x - SPAWN.x, t.z - SPAWN.z), k: t.kind }))
-    .filter((o) => o.k === 0 && o.d > 8 && o.d < 24)
+    .filter((o) => o.k === 0 && o.d > 10 && o.d < 40)
     .sort((a, b) => a.d - b.d)
     .slice(0, 8)
     .map((o) => o.i);
-  return { seed, trees, rocks, flowers, colliders, fruitTrees };
+  return { seed, trees, rocks, flowers, colliders, fruitTrees, props, propCircles };
 }
 
 // ── 들판(저렙 사냥터, 가명): 마을 섬과 멀리 떨어진 곳에 따로 있는 맵. 걸어서는 못 가고 포탈로만 오간다 ──
@@ -507,14 +616,14 @@ export const FIELD_MOBS = FIELD_MONSTERS.flatMap((s) => s.mobs.map((m, k) => ({ 
 // [x, z, r, [종류, 레벨], [종류, 레벨]?]
 export const VILLAGE_MONSTERS = [
   // 광장 둘레 (80m 안): Lv1~2
-  [31, 6, 2.2, ['nalgae', 1], ['nalgae', 1]], [-22, 38, 2.2, ['gugu', 1]], [47, -34, 2.2, ['mongdang', 2], ['nalgae', 2]], [-15, -62, 2.2, ['ttok', 2]],
-  [45, 60, 2.2, ['mongdang', 2], ['ttok', 2]], [-2, 79, 2.2, ['nalgae', 2]], [73, 28, 2.2, ['nalgae', 2], ['gugu', 2]],
+  [28, 32, 2.2, ['nalgae', 1], ['nalgae', 1]], [-22, 38, 2.2, ['gugu', 1]], [47, -34, 2.2, ['mongdang', 2], ['nalgae', 2]], [-15, -62, 2.2, ['ttok', 2]],
+  [45, 60, 2.2, ['mongdang', 2], ['ttok', 2]], [-12, 80, 2.2, ['nalgae', 2]], [73, 28, 2.2, ['nalgae', 2], ['gugu', 2]],
   // 마을 바깥쪽 (100m 너머): Lv3~5
   [-103, 20, 2.2, ['kkreyong', 3], ['nalgae', 3]], [105, 24, 2.2, ['ttok', 3]], [56, -88, 2.2, ['mongdang', 3], ['kkreyong', 3]],
   [-36, -99, 2.2, ['banjjok', 3], ['banjjok', 3]], [22, 111, 2.2, ['kkreyong', 3]],
   [-105, -36, 2.2, ['kkakkak', 4], ['kkakkak', 4]], [-59, 104, 2.2, ['banjjok', 4], ['haak', 4]], [-91, 86, 2.2, ['haak', 4]], [107, -79, 2.2, ['kkakkak', 5]],
   // 더 넣은 자리 (몬스터 번호가 바뀌지 않게 뒤에 붙임) — 광장 둘레 (95m 안): Lv1~2
-  [18, -34, 2.2, ['nalgae', 1], ['nalgae', 2]], [3, -53, 2.2, ['gugu', 1]], [23, -66, 2.2, ['mongdang', 2], ['nalgae', 2]],
+  [18, -34, 2.2, ['nalgae', 1], ['nalgae', 2]], [-26, -40, 2.2, ['gugu', 1]], [23, -66, 2.2, ['mongdang', 2], ['nalgae', 2]],
   [48, -56, 2.2, ['ttok', 2]], [76, -45, 2.2, ['kkreyong', 2], ['nalgae', 2]], [-83, 39, 2.2, ['mongdang', 2], ['ttok', 2]],
   // 마을 바깥쪽 (100m 너머): Lv3~5
   [-84, -59, 2.2, ['banjjok', 3]], [43, 100, 2.2, ['banjjok', 3], ['nalgae', 3]], [-10, -108, 2.2, ['kkreyong', 3], ['banjjok', 4]],
@@ -583,11 +692,7 @@ function generateField(seed = 20261123) {
     }
   }
   // 부딪힘 원: 통나무는 길쭉해서 원 셋을 늘어놓고, 바위 언덕은 덩이마다 (모양은 field.js 와 맞춤)
-  const propCircles = props.flatMap((o) => {
-    if (o.kind === 'log') return [-0.85, 0, 0.85].map((k) => ({ x: o.x + Math.cos(o.rot) * k * o.s, z: o.z - Math.sin(o.rot) * k * o.s, r: 0.3 * o.s, h: o.h }));
-    if (o.kind === 'outcrop') return outcropStones(o).map((b) => ({ x: b.x, z: b.z, r: b.r * 0.9, h: b.r * 1.3 }));
-    return o.r ? [{ x: o.x, z: o.z, r: o.r, h: o.h }] : [];
-  });
+  const propCircles = propCirclesOf(props);
   // 꺾을 수 있는 들꽃(채집·무당벌레·꿀벌 자리): 무리 지어 핀다
   const flowers = [];
   for (let i = 0; i < 7500 && flowers.length < 352; i++) {
@@ -605,6 +710,14 @@ function generateField(seed = 20261123) {
   colliders.push({ x: gate.x + 2.6, z: gate.z - 1.2, r: 0.2 }); // 들판 표지판
   colliders.push(...propCircles);
   return { trees, rocks, colliders, props, propCircles, flowers, fruitTrees };
+}
+// 지형지물 부딪힘 원: 통나무는 길쭉해서 원 셋을 늘어놓고, 바위 언덕은 덩이마다 (모양은 field.js propParts 와 맞춤)
+function propCirclesOf(props) {
+  return props.flatMap((o) => {
+    if (o.kind === 'log') return [-0.85, 0, 0.85].map((k) => ({ x: o.x + Math.cos(o.rot) * k * o.s, z: o.z - Math.sin(o.rot) * k * o.s, r: 0.3 * o.s, h: o.h }));
+    if (o.kind === 'outcrop') return outcropStones(o).map((b) => ({ x: b.x, z: b.z, r: b.r * 0.9, h: b.r * 1.3 }));
+    return o.r ? [{ x: o.x, z: o.z, r: o.r, h: o.h }] : [];
+  });
 }
 // 바위 언덕 하나를 이루는 덩이들 { x, z, r } (늘 같은 모양: 자리로 정함)
 export function outcropStones(o) {
@@ -663,6 +776,7 @@ function fieldBlocked(x, z, radius) {
 export function isBlocked(x, z, radius = PLAYER_RADIUS) {
   if (inField(x, z)) return fieldBlocked(x, z, radius);
   if (islandN(x, z) > shoreN(x, z) - BEACH.walk) return true; // 바다
+  if (lakeDist(x, z) < radius * 0.3) return true; // 호수
   const onBridge = Math.abs(x - BRIDGE.x) < BRIDGE.halfWidth - radius * 0.5;
   if (!onBridge && Math.abs(z - riverCenterZ(x)) < RIVER_HALF_WIDTH + radius * 0.3) return true;
   for (const c of (radius <= 1 ? villageCollidersNear(x, z) : WORLD.colliders)) {
@@ -794,7 +908,8 @@ export function onGrass(x, z) {
   if (inField(x, z)) return Math.hypot(x - FIELD_POND.x, z - FIELD_POND.z) > FIELD_POND.r + 1 && Math.hypot(x - FIELD.x, z - FIELD.z) > 3.5;
   if (shoreN(x, z) - islandN(x, z) < BEACH.grass + 1) return false;
   if (Math.abs(z - riverCenterZ(x)) < RIVER_HALF_WIDTH + 1) return false;
-  if (Math.hypot(x - SPAWN.x, z - SPAWN.z) < PLAZA.r + 0.5) return false;
+  if (lakeDist(x, z) < 1) return false;
+  if (inPlaza(x, z, 0.5) || onRoad(x, z)) return false;
   return true;
 }
 
@@ -847,7 +962,6 @@ export function rollWood(i, rnd = Math.random) {
 // seg: [x1, z1, x2, z2] 가 있으면 그 선분을 두른 길쭉한 기둥 (벤치·표지판 판처럼 옆으로 긴 것)
 // (사람이 지나가는 부딪힘 원 isBlocked 와 달리 물·강은 막지 않고, 높이를 본다: 낮은 벤치 위로 높게 휘두르면 지나가고,
 //  분수 위 접시 아래 빈 곳은 지나간다). 나무는 줄기만 (잎은 부드러워 통과). 모양은 village.js 의 실제 크기에 맞춘다
-const FOUNTAIN_TIERS = { low: { y: 1.0, r: 0.95 }, top: { y: 1.62, r: 0.5 } }; // village.js FOUNTAIN 과 같게
 function buildSolids(trees, rocks, extra, t0 = 0, r0 = 0) {
   return [
     ...trees.map((t, i) => ({ x: t.x, z: t.z, r: 0.24 * t.s, h: 1.6 * t.s, kind: 'tree', i: t0 + i })),
@@ -856,33 +970,19 @@ function buildSolids(trees, rocks, extra, t0 = 0, r0 = 0) {
   ];
 }
 const pillarSolids = (p) => portalPillars(p).map((c) => ({ ...c, h: 3, kind: 'post' }));
-const F = PLAZA.fountain;
 export const VILLAGE_SOLIDS = buildSolids(WORLD.trees.slice(0, FIELD_MAP.base.trees), WORLD.rocks.slice(0, FIELD_MAP.base.rocks), [
-  // 예정지 표지판: 기둥 + 옆으로 긴 판 (village.js buildPlots)
+  // 건물 터 표지판: 기둥 + 옆으로 긴 판 (village.js buildPlots)
   ...PLOTS.flatMap((p) => {
-    const sz = p.z + p.d / 2 + 0.2;
+    const g = plotSign(p);
+    const bx = g.x + g.nx * 0.07;
+    const bz = g.z + g.nz * 0.07;
     return [
-      { x: p.x, z: sz, r: 0.08, h: 1.0, kind: 'sign' },
-      { x: p.x, z: sz + 0.07, seg: [p.x - 0.55, sz + 0.07, p.x + 0.55, sz + 0.07], r: 0.06, y0: 0.72, h: 1.28, kind: 'sign' },
+      { x: g.x, z: g.z, r: 0.08, h: 1.0, kind: 'sign' },
+      { x: bx, z: bz, seg: [bx - g.ax * 0.55, bz - g.az * 0.55, bx + g.ax * 0.55, bz + g.az * 0.55], r: 0.06, y0: 0.72, h: 1.28, kind: 'sign' },
     ];
   }),
-  // 분수: 바닥 수반 · 가운데 기둥 · 아래 접시 · 위 접시 (접시 아래 빈 곳은 지나간다)
-  { x: F.x, z: F.z, r: F.r + 0.05, h: 0.55, kind: 'fountain' },
-  { x: F.x, z: F.z, r: 0.32, h: FOUNTAIN_TIERS.top.y + 0.25, kind: 'fountain' },
-  { x: F.x, z: F.z, r: FOUNTAIN_TIERS.low.r, y0: FOUNTAIN_TIERS.low.y - 0.15, h: FOUNTAIN_TIERS.low.y + 0.15, kind: 'fountain' },
-  { x: F.x, z: F.z, r: FOUNTAIN_TIERS.top.r, y0: FOUNTAIN_TIERS.top.y - 0.12, h: FOUNTAIN_TIERS.top.y + 0.12, kind: 'fountain' },
-  // 벤치: 길이 1.5m 앉음판·등받이 (바라보는 쪽 rot 에 수직으로 길다)
-  ...PLAZA.benches.map((b) => {
-    const ax = Math.cos(b.rot) * 0.72;
-    const az = -Math.sin(b.rot) * 0.72;
-    return { x: b.x, z: b.z, seg: [b.x - ax, b.z - az, b.x + ax, b.z + az], r: 0.32, h: 0.9, kind: 'bench' };
-  }),
-  // 가로등: 가는 기둥 + 위의 등
-  ...PLAZA.lamps.flatMap((l) => [
-    { x: l.x, z: l.z, r: 0.11, h: 2.3, kind: 'post' },
-    { x: l.x, z: l.z, r: 0.26, y0: 2.2, h: 2.8, kind: 'post' },
-  ]),
   ...pillarSolids(PORTALS[0]),
+  ...WORLD.propCircles.map((c) => ({ ...c, kind: 'prop' })), // 통나무·덤불·바위 언덕 등
 ]);
 export const FIELD_SOLIDS = buildSolids(FIELD_MAP.trees, FIELD_MAP.rocks, [
   ...pillarSolids(PORTALS[1]),
@@ -982,11 +1082,67 @@ export const plantKind = (key) => {
   const { item } = plantItem(key);
   return SEED_BY_ID[item] ? 'flower' : FRUITS.includes(item) ? 'fruit' : null;
 };
-// 그 자리를 팔 수 있는지: 'grass' 풀밭(흙) · 'sand' 모래 · null 못 팜 (물·광장 돌바닥·예정지·나무·바위 둘레)
+// 그 자리를 팔 수 있는지: 'grass' 풀밭(흙) · 'sand' 모래 · null 못 팜 (물·광장 돌바닥·길·건물 터·집 터·나무·바위 둘레)
 export function groundKind(x, z) {
   if (inField(x, z)) return isBlocked(x, z, 0.35) ? null : 'grass';
   if (isBlocked(x, z, 0.35)) return null;
-  if (Math.hypot(x - PLAZA.fountain.x, z - PLAZA.fountain.z) < PLAZA.r + 0.3) return null; // 광장 돌바닥
-  for (const p of PLOTS) if (Math.abs(x - p.x) < p.w / 2 + 0.2 && Math.abs(z - p.z) < p.d / 2 + 0.2) return null; // 건물 예정지
+  if (inPlaza(x, z, 0.3) || onRoad(x, z, 0.2)) return null; // 광장 돌바닥·흙길
+  for (const p of PLOTS) if (Math.abs(x - p.x) < p.w / 2 + 0.2 && Math.abs(z - p.z) < p.d / 2 + 0.2) return null; // 건물 터
+  if (inLot(x, z, 0.2)) return null; // 집 터 (나중에 주인만 마당을 판다)
   return shoreN(x, z) - islandN(x, z) < BEACH.grass ? 'sand' : 'grass';
+}
+
+// ── 땅 높이 (언덕) ── 화면에서만 쓴다: 걷기·부딪힘·서버는 평평한 땅 그대로이고, 그릴 때만 땅과 그 위의 모든 것을 이만큼 올린다
+// (materials.js 의 셰이더와 curveDrop 이 같은 값을 쓴다). 마을 길·광장·건물 터·집 터·강·호수·바닷가·포탈 둘레는 평평하다
+// 1m 칸 격자에 미리 구해 두고 사이는 겹선형으로 (셰이더도 같은 격자를 텍스처로 읽는다)
+export const TERRAIN = { x0: -136, z0: -136, step: 1, n: 273, max: 7 }; // max: 가장 높은 곳보다 조금 넉넉히 (화면 밖 거르기 여유)
+let terrainGrid = null;
+const smooth01 = (e0, e1, v) => { const t = Math.max(0, Math.min(1, (v - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+const rectDist = (x, z, x0, x1, z0, z1) => Math.max(x0 - x, x - x1, z0 - z, z - z1);
+// 평평해야 하는 곳까지의 거리 (그 안은 음수)
+function flatDist(x, z) {
+  let d = Math.hypot(x - PLAZA.x, z - PLAZA.z) - PLAZA.r - 2;
+  for (const [x0, x1, z0, z1] of ROADS) d = Math.min(d, rectDist(x, z, x0, x1, z0, z1) - 1);
+  for (const q of PLOTS) d = Math.min(d, rectDist(x, z, q.x - q.w / 2, q.x + q.w / 2, q.z - q.d / 2, q.z + q.d / 2) - 3);
+  d = Math.min(d, rectDist(x, z, HOUSING.x0, HOUSING.x1, HOUSING.z0, HOUSING.z1) - 2);
+  d = Math.min(d, Math.abs(z - riverCenterZ(x)) - RIVER_HALF_WIDTH - RIVER_BANK_CLEAR);
+  d = Math.min(d, lakeDist(x, z) - 2);
+  d = Math.min(d, shoreN(x, z) - islandN(x, z) - BEACH.grass - 1);
+  for (const q of PORTALS) d = Math.min(d, Math.hypot(x - q.x, z - q.z) - 4);
+  return d;
+}
+function rawHeight(x, z) {
+  let h = 0.35 * (Math.sin(x * 0.11 + 1.3) * Math.cos(z * 0.09 - 0.4) + 1) + 0.25 * (Math.sin((x + z) * 0.05) + 1); // 숲 바닥의 완만한 굴곡
+  for (const [hx, hz, hr, hh] of HILLS) {
+    const q = ((x - hx) ** 2 + (z - hz) ** 2) / (hr * hr);
+    if (q < 1) h += hh * (1 - q) ** 2;
+  }
+  return h;
+}
+export function terrainData() {
+  if (terrainGrid) return terrainGrid;
+  const { x0, z0, step, n } = TERRAIN;
+  terrainGrid = new Float32Array(n * n);
+  for (let iz = 0; iz < n; iz++) {
+    for (let ix = 0; ix < n; ix++) {
+      const x = x0 + ix * step;
+      const z = z0 + iz * step;
+      terrainGrid[iz * n + ix] = rawHeight(x, z) * smooth01(0.5, 10, flatDist(x, z));
+    }
+  }
+  return terrainGrid;
+}
+// (x, z) 땅 높이 (m). 들판·섬 바깥은 0
+export function terrainH(x, z) {
+  const { x0, z0, step, n } = TERRAIN;
+  const gx = (x - x0) / step;
+  const gz = (z - z0) / step;
+  if (!(gx >= 0 && gz >= 0 && gx < n - 1 && gz < n - 1)) return 0;
+  const g = terrainGrid ?? terrainData();
+  const ix = Math.floor(gx);
+  const iz = Math.floor(gz);
+  const fx = gx - ix;
+  const fz = gz - iz;
+  const i = iz * n + ix;
+  return (g[i] * (1 - fx) + g[i + 1] * fx) * (1 - fz) + (g[i + n] * (1 - fx) + g[i + n + 1] * fx) * fz;
 }

@@ -1,6 +1,6 @@
 // 우측 하단 미니맵: 섬 전체를 한눈에. 카메라가 보는 쪽이 늘 위로 오게 돌아간다
 import {
-  WORLD, HALF, COLORS, PLAZA, PLOTS, BRIDGE, RIVER_HALF_WIDTH, BEACH, islandN, shoreN, riverCenterZ,
+  WORLD, HALF, COLORS, PLAZA, PLOTS, lakeDist, terrainH, HOUSE_LOTS, HOUSE_LOT, onRoad, BRIDGE, RIVER_HALF_WIDTH, BEACH, islandN, shoreN, riverCenterZ,
   FIELD, FIELD_MAP, FIELD_POND, PORTALS, fieldEdge, inField,
 } from '../../shared/world.js';
 
@@ -22,8 +22,10 @@ function drawBackground() {
       const sea = shoreN(x, z) - islandN(x, z);
       const river = Math.abs(z - riverCenterZ(x)) < RIVER_HALF_WIDTH;
       const bridge = river && Math.abs(x - BRIDGE.x) < BRIDGE.halfWidth;
-      const plaza = Math.hypot(x - PLAZA.fountain.x, z - PLAZA.fountain.z) < PLAZA.r;
-      const c = sea < 0 ? [120, 190, 230] : sea < BEACH.grass ? [240, 222, 170] : bridge ? [176, 128, 84] : river ? [110, 180, 225] : plaza ? [214, 206, 190] : [150, 205, 120];
+      const plaza = Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r;
+      const road = !river && onRoad(x, z);
+      const c = sea < 0 ? [120, 190, 230] : sea < BEACH.grass ? [240, 222, 170] : bridge ? [176, 128, 84] : river ? [110, 180, 225] : plaza ? [214, 206, 190] : road ? [222, 200, 156] : lakeDist(x, z) < 0 ? [110, 180, 225]
+        : [150, 205, 120].map((v, n) => Math.round(v + terrainH(x, z) * [9, 6, 5][n])); // 언덕은 높을수록 밝게
       img.data.set([...c, 255], (py * RES + px) * 4);
     }
   }
@@ -35,6 +37,12 @@ function drawBackground() {
     g.beginPath();
     g.arc(...at(t.x, t.z), Math.max(1.2, t.r * s * 1.6), 0, Math.PI * 2);
     g.fill();
+  }
+  // 집 터 (옅게) · 건물 터 (진하게)
+  g.fillStyle = 'rgba(232, 150, 120, 0.45)';
+  for (const l of HOUSE_LOTS) {
+    const [x, z] = at(l.x - HOUSE_LOT.w / 2, l.z - HOUSE_LOT.d / 2);
+    g.fillRect(x, z, HOUSE_LOT.w * s, HOUSE_LOT.d * s);
   }
   g.fillStyle = 'rgba(160, 120, 80, 0.55)';
   for (const p of PLOTS) {
