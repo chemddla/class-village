@@ -12,6 +12,8 @@ import {
   PORTALS, PORTAL, portalArrive, RARITY, waterNear, waterAt, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, JOB_LEVEL, canWield,
 } from '../shared/world.js';
 import { setupBugs } from './bugs.js';
+import { setupShop, hasTool } from './shop.js';
+import { MONEY_MAX, ownList, ownText } from '../shared/shop.js';
 import * as classes from './classes.js';
 import { verifyGoogle, FIREBASE_PROJECT } from './google-auth.js';
 
@@ -73,6 +75,8 @@ const Player = schema({
   dex: { map: 'uint16' }, // 도감: 잡아 본 물고기 id → 지금까지 잡은 마릿수
   xp: 'uint32', // 지금까지 모은 경험치 (레벨은 levelOf 로 계산)
   job: 'string', // 직업 (JOBS 열쇠, 비어 있으면 모험가). 스텟은 레벨·직업으로 계산
+  c: 'uint32', // 가진 돈 (C). 상점 터의 상인에게 물건을 팔아 번다 (server/shop.js)
+  own: 'string', // 가진 도구 이름을 쉼표로 ('axe,net'). 처음에는 아무것도 없고 상점에서 산다
   fps: 'uint8', // 선생님 관찰용 (tools/observe.js): 화면이 10초마다 알려 주는 평균 FPS · 가장 느린 0.5초의 FPS · 가장 긴 장면(×10ms) · 화질
   fpsLow: 'uint8',
   hitch: 'uint8',
@@ -204,6 +208,7 @@ class VillageRoom extends Room {
     if (!this.state.bugs) this.state.bugs = new MapSchema();
     // 학생마다 지금 움직이는 빠르기 (곤충이 놀라는지 볼 때 씀): 0.4초 넘게 움직임이 없으면 멈춘 것으로 본다
     this.speeds = new Map();
+    setupShop(this); // 상점: 팔기·사기 (처음에는 아무 장비도 없이 시작해 튜토리얼대로 번 돈으로 산다)
     setupBugs(this, Bug, (sid) => {
       const v = this.speeds.get(sid);
       return v && Date.now() - v.t < 400 ? v.v : 0;
@@ -278,7 +283,7 @@ class VillageRoom extends Room {
     // (물고기는 지나가던 물고기가 찌를 알아채야 온다)
     this.onMessage('cast', (client, dir) => {
       const p = this.state.players.get(client.sessionId);
-      if (!p) return;
+      if (!p || !hasTool(p, 'rod')) return;
       const x = fromCm(p.x);
       const z = fromCm(p.z);
       const rot = byteToAngle(Number(dir) & 255);
@@ -338,7 +343,7 @@ class VillageRoom extends Room {
     this.onMessage('chop', (client, i) => {
       const p = this.state.players.get(client.sessionId);
       i = Number(i);
-      if (!p || !Number.isInteger(i)) return;
+      if (!p || !Number.isInteger(i) || !hasTool(p, 'axe')) return;
       const t = i >= 0 ? WORLD.trees[i] : FREE_LOOK && LIFE_SPOTS[-i - 1]?.kind === 'tree' ? { ...LIFE_SPOTS[-i - 1], r: 0.25 } : null;
       if (!t) return;
       const px = fromCm(p.x);
@@ -411,7 +416,7 @@ class VillageRoom extends Room {
     };
     this.onMessage('dig', (client, at) => {
       const p = this.state.players.get(client.sessionId);
-      if (!p || !Array.isArray(at) || !shovelReady(client)) return;
+      if (!p || !Array.isArray(at) || !hasTool(p, 'shovel') || !shovelReady(client)) return;
       const x = Number(at[0]) / 100;
       const z = Number(at[1]) / 100;
       if (!Number.isFinite(x) || !Number.isFinite(z)) return;
@@ -916,7 +921,7 @@ class VillageRoom extends Room {
     const who = p && this.who?.get(sessionId);
     if (!who) return;
     classes.storeSave(this.classCode, who.id, {
-      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color,
+      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own,
     });
   }
   saveAll() {
@@ -930,6 +935,8 @@ class VillageRoom extends Room {
     for (const [k, v] of Object.entries(save.dex ?? {})) if (typeof k === 'string' && k.length <= 40 && n(v, 65535) > 0) p.dex.set(k, n(v, 65535));
     p.xp = n(save.xp, 4e9);
     if (typeof save.job === 'string' && (save.job === '' || JOBS[save.job]?.main)) p.job = save.job;
+    p.c = n(save.c, MONEY_MAX);
+    p.own = ownText(ownList(save.own));
     // 색은 들어올 때 입장 화면에서 고른 것을 그대로 쓴다 (저장한 색은 나중에 다른 기기에서 처음 들어올 때 쓰려고 남겨 둠)
     if (FREE_LOOK && typeof save.look === 'string' && save.look.length > 2 && !p.look.length) p.look = cleanLook(safeJson(save.look));
   }
@@ -964,11 +971,12 @@ class VillageRoom extends Room {
     p.color = Math.max(0, Math.min(COLORS.length - 1, Number(options.color) | 0));
     p.look = FREE_LOOK ? cleanLook(options.look) : '';
     if (!p.bag) p.bag = new MapSchema();
-    // 테스트 서버: 상점이 아직 없으니 꽃씨를 몇 개씩 넣어 준다 (심기 시험용)
-    if (FREE_LOOK) for (const sd of SEEDS) if (!p.bag.has(sd.id)) p.bag.set(sd.id, 5);
+    // 꽃씨는 이제 상점에서 산다 (예전 테스트 서버처럼 공짜로 주면 팔아서 튜토리얼 첫 단계를 건너뛴다)
     if (!p.dex) p.dex = new MapSchema();
     p.xp = 0; // 정하지 않으면 undefined 라서 += 하면 NaN
     p.job = '';
+    p.c = 0; // 처음에는 돈도 장비도 없다
+    p.own = '';
     if (!auth.guest) {
       // 같은 학생이 다른 기기·새 탭으로 들어오면 예전 자리를 먼저 저장하고 내보낸다 (저장이 엇갈려 지워지지 않게)
       for (const [sid, w] of this.who) {

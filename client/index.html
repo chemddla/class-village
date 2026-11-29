@@ -20,6 +20,7 @@
       <div class="stat hp" id="hp-bar" title="체력"><span class="ic">HP</span><div class="bar"><b></b><i></i></div><em>100</em></div>
       <div class="stat mp" id="mp-bar" title="마나"><span class="ic">MP</span><div class="bar"><b></b><i></i></div><em>100</em></div>
       <div class="stat xp" id="xp-bar" title="경험치"><span class="ic">Lv</span><div class="bar"><b></b><i></i></div><em>1</em></div>
+      <div class="stat money" id="money" title="가진 돈 (상점 터의 상인에게 물건을 팔아 벌어요)"><span class="ic">💰</span><em>0 C</em></div>
     </div>
     <div class="hud-right">
       <div class="pill" id="people">접속 0명</div>
@@ -85,6 +86,12 @@
   <!-- 도감 (B): 잡아 본 물고기 -->
   <button id="dex-btn" class="hidden" type="button" data-key="KeyB">📖 도감</button>
   <div id="dex-panel" class="card hidden"></div>
+
+  <!-- 상점 창: 상점 터의 상인 앞에서 F (팔기·사기) -->
+  <div id="shop-panel" class="card hidden"></div>
+
+  <!-- 튜토리얼 안내: 처음 들어온 학생 (흔들기·채집 → 상인에게 팔기 → 도구 사기) -->
+  <div id="tutorial" class="card hidden"></div>
 
   <!-- 내 정보 (P): 레벨·직업·스텟·능력치·생활 기록 -->
   <button id="info-btn" class="hidden" type="button" data-key="KeyP">📋 내 정보</button>

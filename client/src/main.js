@@ -11,6 +11,8 @@ import { buildField } from './field.js';
 import { Character, actTime, LAND, BOW_SLAM_LAND } from './character.js';
 import { BOW_PITCH, BOW_STRIKE, DIVE, DASH_RATE, DAGGER_CHARGE, bowDrawn } from './villager/actions.js';
 import { LIFE, findTarget, findLife, findFruit, buildLifeSpots, fruitLeft, bugSpots } from './life.js';
+import { createMerchant, renderShopPanel, createTutorial, fmtC } from './shop.js';
+import { ownList, MERCHANT, SHOP_REACH, GOOD_BY_ID, itemName } from '../../shared/shop.js';
 import { createLookEditor } from './look-editor.js';
 import { createMinimap } from './minimap.js';
 import { EQUIPMENT } from './villager/equipment.js';
@@ -721,6 +723,7 @@ function setInvItems(list) {
 // 생활 도구를 한 번 썼다: 닳게 하고, 다 닳으면 부서진다 (낚싯대는 그 낚시를 마친 뒤에 부서진다)
 function wearTool(name) {
   if (!WEAR_TOOLS.includes(name) || local.dura[name] <= 0) return;
+  if (!local.tutUsed) { local.tutUsed = true; store.set(localStorage, 'tutUsed', '1'); renderTut(); } // 튜토리얼: 산 도구를 한 번 써 봤다
   local.dura[name] -= 1;
   saveDura();
   const label = EQUIPMENT[name].label;
@@ -732,12 +735,14 @@ function wearTool(name) {
 function breakTool(name) {
   FX.burst('wood', 14, me.x + Math.sin(me.targetRot) * 0.5, me.groundY + 0.9, me.z + Math.cos(me.targetRot) * 0.5, { floor: me.groundY, spread: Math.PI, power: 1.1 });
   FX.burst('star', 8, me.x, me.groundY + 1.4, me.z, { floor: me.groundY, spread: Math.PI, power: 0.8 });
-  toast(`💥 ${iga(EQUIPMENT[name].label)} 부서졌어요! 대장간에서 목재로 새로 만들어야 해요`);
+  toast(`💥 ${iga(EQUIPMENT[name].label)} 부서졌어요! 상점 터의 상인에게서 새로 살 수 있어요`);
+  room?.send('toolBroke', name); // 서버의 가진 도구에서 뺀다 (다시 사야 한다)
+  ownTools = ownTools.filter((t) => t !== name);
   setInvItems(invItems);
   renderQuick();
   renderInv();
 }
-let invItems = [1, 2, 4, NET, STAFF, DAGGER, SHOVEL].filter((t) => !toolBroken(TOOLS[t])); // 가방에 든 장비 번호 (맨손은 빼고). 목검(4)·잠자리채·나무 단검은 기본, 테스트 서버에선 나무 몽둥이(3)를 하나 더 줌
+let invItems = []; // 가방에 든 장비 번호 (맨손은 빼고). 처음에는 아무것도 없고, 상점에서 산 도구가 서버(Player.own)에서 온다
 let lifeSpots = []; // 테스트 서버에서만 광장에 놓는 체험용 나무
 let lifeSpotsMesh = null;
 let plazaMonsters = []; // 테스트 서버에서만 광장에 소환하는 몬스터 (날개콩·몽당연필·반쪽이·하악냥)
@@ -1193,6 +1198,55 @@ function renderInv() {
   help.className = 'inv-help inv-info';
   help.textContent = invInfo || '무기를 누르거나 퀵슬롯 칸으로 끌어다 놓아 넣어요. 가방 칸끼리 끌어다 놓으면 자리를 옮겨요. 과일은 나무를 F로 흔들어, 물고기는 물가에서 G로 낚시해, 곤충은 잠자리채(R)를 들고 G로 잡아, 목재는 도끼로 나무를 찍어 떨어진 것을 F로 주워 모아요(대장간 재료). 도끼·낚싯대·잠자리채는 많이 쓰면 부서져요.';
   ui.inv.appendChild(help);
+}
+
+// ── 상점 (상인 앞에서 F): 팔기·사기 · 돈(C) · 튜토리얼 안내 (shared/shop.js, client/src/shop.js) ──
+const merchant = createMerchant(scene);
+const shopPanel = $id('shop-panel');
+const moneyEl = $id('money');
+let money = 0;
+let ownTools = []; // 서버가 알려 준 가진 도구 이름 (상점에서 산 것)
+let shopOpen = false;
+let shopTab = 'sell';
+const hasLifeTool = (tool) => tool === 'none' || invItems.includes(TOOLS.indexOf(tool));
+// 가진 도구를 가방 장비로 (다 닳은 도구는 setInvItems 가 뺀다)
+function applyOwn() {
+  setInvItems(ownTools.map((t) => TOOLS.indexOf(t)).filter((i) => i > 0));
+  renderQuick();
+  renderInv();
+  renderShop();
+  renderTut();
+}
+function setMoney(v, prev) {
+  money = v;
+  moneyEl.querySelector('em').textContent = fmtC(v);
+  if (prev !== undefined && v > prev) { moneyEl.classList.remove('gain'); void moneyEl.offsetWidth; moneyEl.classList.add('gain'); }
+  renderShop();
+  renderTut();
+}
+function renderShop() {
+  if (!shopOpen) return;
+  renderShopPanel(shopPanel, { tab: shopTab, bag, money, own: ownTools, send: (t, m) => room?.send(t, m), setTab: (t) => { shopTab = t; renderShop(); } });
+}
+function openShop() {
+  shopOpen = true;
+  // 튜토리얼: 팔 것이 있으면 팔기부터, 돈이 생겼으면 사기부터
+  shopTab = tutStep === 2 ? 'buy' : tutStep === 1 ? 'sell' : shopTab;
+  for (const p of [ui.inv, dexPanel]) p.classList.add('hidden'); // 같은 자리에 열리는 창은 하나만
+  shopPanel.classList.remove('hidden');
+  renderShop();
+}
+function closeShop() {
+  shopOpen = false;
+  shopPanel.classList.add('hidden');
+}
+local.tutUsed = store.get(localStorage, 'tutUsed') === '1';
+let tutSkipped = store.get(sessionStorage, 'tutSkip') === '1'; // 숨기기는 이 탭에서만 (다시 들어오면 또 안내)
+let tutStep = 0;
+const tut = createTutorial($id('tutorial'), { onSkip: () => { tutSkipped = true; store.set(sessionStorage, 'tutSkip', '1'); renderTut(); } });
+function renderTut() {
+  if (!me) return;
+  tutStep = tut.update({ bag, money, own: ownTools, used: local.tutUsed, skipped: tutSkipped });
 }
 
 // ── 도감 (B): 강·바다 물고기를 모두 보여 주고, 잡아 본 것만 이름·희귀도·값이 보인다 ──
@@ -1959,6 +2013,7 @@ const input = createInput({
       if (local.actLeft > 0) return;
       const d = local.clickDrop ?? nearDrop(me.x, me.z); // 마우스로 콕 누른 것이 있으면 그것부터
       local.clickDrop = null;
+      if (!d && !onField && merchant.near(me.x, me.z)) { if (shopOpen) closeShop(); else openShop(); return; } // 상인 앞: 상점 창
       const t = d ? null : findFruit(me.x, me.z);
       if (!d && !t) { toast(`${FRUIT_NAMES[fruitOf(onField ? WORLD.fruitTrees.length - 1 : 0)]}가 열린 과일나무에 바짝 붙어서 F를 눌러 보세요`); return; }
       const item = d && drops.get(d.id)?.f;
@@ -1979,7 +2034,9 @@ const input = createInput({
       // 잠자리채를 들고 있으면 G = 바라보는 쪽으로 휘두르기 (곤충이 없어도)
       if (TOOLS[local.equip] === 'net') { swingNet(null); return; }
       if (TOOLS[local.equip] === 'shovel') { useShovel(); return; } // 삽을 들고 있으면 G = 앞 땅 파기·구덩이 덮기·바위 치기
-      const t = findLife(me.x, me.z, lifeSpots);
+      const t = findLife(me.x, me.z, lifeSpots, hasLifeTool);
+      const want = !t && findLife(me.x, me.z, lifeSpots); // 가까이 있지만 도구가 없어 못 하는 것
+      if (want) { toast(`${iga(EQUIPMENT[want.tool].label)} 없어요. 상점 터의 ${MERCHANT.name}에게서 살 수 있어요 (꽃은 맨손으로 G)`); return; }
       if (!t) { toast(waterNear(me.x, me.z) ? '물에 조금 더 다가가서 G를 눌러요' : '곤충·나무·물가·꽃 가까이에서 G를 눌러 보세요'); return; }
       if (toolBroken(t.tool)) { toast(`${iga(EQUIPMENT[t.tool].label)} 부서져서 쓸 수 없어요. 대장간에서 새로 만들어야 해요`); return; }
       if (t.tool === 'net') { swingNet(t); return; }
@@ -2134,6 +2191,8 @@ function attach(r) {
         if (n > 0) bag.set(f, n); else bag.delete(f);
         if (n > before && FRUIT_NAMES[f]) toast(`${FRUIT_ICON[f] ?? ''} ${FRUIT_NAMES[f]}를 주웠어요! (가방에 ${n}개)`);
         renderInv();
+        renderShop();
+        renderTut();
       };
       dex.clear();
       const setDex = (n, f) => { dex.set(f, n); renderDex(); renderInfo(); };
@@ -2147,6 +2206,8 @@ function attach(r) {
       p.bag.forEach((n, f) => bag.set(f, n));
       renderInv();
       $(p).listen('xp', (v, prev) => showXp(v, prev));
+      $(p).listen('c', (v, prev) => setMoney(v ?? 0, prev));
+      $(p).listen('own', (v) => { ownTools = ownList(v); applyOwn(); });
       $(p).listen('cuff', (v) => { // 친구를 너무 많이 때림: 수갑을 차고 잠깐 꼼짝 못 함 (서버가 풀어 준다)
         local.cuffed = v;
         if (v) { me?.say('친구를 너무 많이 때려서 1분 동안 수갑! 🔒', 4); toast('🔒 친구를 너무 많이 때려서 1분 동안 움직일 수 없어요'); }
@@ -2223,7 +2284,7 @@ function attach(r) {
     lookEditor.show(free);
     lifeSpots = free ? LIFE_SPOTS : [];
     if (free) { for (const k of WEAR_TOOLS) local.dura[k] = TOOL_DURABILITY[k]; saveDura(); } // 테스트 서버: 들어올 때마다 새 생활 도구 (아직 대장간이 없음)
-    setInvItems(free ? [1, 2, 3, 4, BOW, NET, STAFF, DAGGER, SHOVEL] : [1, 2, 3, 4, NET, STAFF, DAGGER, SHOVEL]);
+    applyOwn(); // 가진 장비는 서버가 정한다 (상점에서 산 것)
     // 활을 처음 받으면 빈 퀵슬롯에 넣어 준다 (한 번만). 테스트 서버에서는 들어올 때마다 화살통을 가득 채워 준다 (아직 화살을 얻는 곳이 없음)
     if (free && !store.get(localStorage, 'bowGiven')) {
       store.set(localStorage, 'bowGiven', '1');
@@ -2367,6 +2428,13 @@ function attach(r) {
   r.onMessage('say', ([sid, text]) => {
     const char = sid === r.sessionId ? me : others.get(sid)?.char;
     if (char && typeof text === 'string') char.say(text, Math.min(7, 2.5 + text.length * 0.12));
+  });
+  r.onMessage('shopNo', (why) => toast(`🛒 ${why}`));
+  r.onMessage('sold', ([id, n, gain]) => toast(`💰 ${itemName(id)} ${n}개를 팔아 ${fmtC(gain)}를 받았어요`));
+  r.onMessage('bought', ([id, n]) => {
+    const g = GOOD_BY_ID[id];
+    if (g?.tool && WEAR_TOOLS.includes(g.tool)) { local.dura[g.tool] = TOOL_DURABILITY[g.tool]; saveDura(); } // 새 도구는 새것
+    toast(g?.tool ? `🎉 ${eul(g.name)} 샀어요! ${isLifeItem(TOOLS.indexOf(g.tool)) ? 'R로 들고 G로 써 보세요' : '가방(I)에서 퀵슬롯에 넣어 보세요'}` : `🌱 ${g?.name ?? id} ${n}개를 샀어요`);
   });
   r.onMessage('woodRest', () => toast('이 나무에서는 목재를 다 얻었어요. 잠시 뒤에 다시 찍거나 다른 나무를 찍어 보세요'));
   r.onMessage('netResult', (m) => {
@@ -2795,11 +2863,13 @@ function updateMe(dt) {
   local.lifeTimer -= dt;
   if (local.lifeTimer <= 0) {
     local.lifeTimer = 0.2;
-    showLife(TOOLS[local.equip] === 'net' || TOOLS[local.equip] === 'shovel' ? TOOLS[local.equip] : findLife(me.x, me.z, lifeSpots)?.tool ?? null); // 잠자리채를 들면 G = 휘두르기
+    showLife(TOOLS[local.equip] === 'net' || TOOLS[local.equip] === 'shovel' ? TOOLS[local.equip] : findLife(me.x, me.z, lifeSpots, hasLifeTool)?.tool ?? null); // 잠자리채를 들면 G = 휘두르기
     const grab = nearDrop(me.x, me.z);
-    const shake = !grab && findFruit(me.x, me.z);
-    ui.pickBtn.classList.toggle('hidden', !grab && !shake);
-    const label = grab ? `${FRUIT_ICON[drops.get(grab.id)?.f] ?? (WOOD_BY_ID[drops.get(grab.id)?.f] ? '🪵' : '🪨')}<span>F 줍기</span>` : '🌳<span>F 흔들기</span>';
+    const shopNear = !grab && !onField && merchant.near(me.x, me.z);
+    const shake = !grab && !shopNear && findFruit(me.x, me.z);
+    ui.pickBtn.classList.toggle('hidden', !grab && !shake && !shopNear);
+    if (shopOpen && (onField || Math.hypot(me.x - MERCHANT.x, me.z - MERCHANT.z) > SHOP_REACH + 1.5)) closeShop(); // 상인에게서 멀어지면 닫는다
+    const label = shopNear ? '🛒<span>F 상점</span>' : grab ? `${FRUIT_ICON[drops.get(grab.id)?.f] ?? (WOOD_BY_ID[drops.get(grab.id)?.f] ? '🪵' : '🪨')}<span>F 줍기</span>` : '🌳<span>F 흔들기</span>';
     if (ui.pickBtn.dataset.label !== label) { ui.pickBtn.dataset.label = label; ui.pickBtn.innerHTML = label; }
   }
   if (local.actLeft > 0) {
@@ -3074,6 +3144,8 @@ function frame() {
   }
   syncMonsters(now);
   viewSphere.radius = 3;
+  merchant.char.root.visible = !onField;
+  if (!onField) merchant.update(dt, me, tut.hint(tutStep));
   arrows.update(dt);
   // 활을 당기는 동안: 지금 놓으면 화살이 날아갈 길을 희미하게 보여 준다 (당긴 만큼 길어진다)
   const aiming = me && local.act === ANIM.BOW_AIM && local.actLeft > 0 && me.anim === ANIM.BOW_AIM && me.aimAt != null;
