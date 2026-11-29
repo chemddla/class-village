@@ -72,9 +72,11 @@ export function findTarget(tool, x, z, spots) {
 }
 
 // 가장 가까운 생활 대상과 그 일에 쓸 도구: { tool, x, z } 또는 null
-export function findLife(x, z, spots) {
+// has(tool): 그 도구를 가졌는지 (없으면 그 생활은 건너뛴다 · 빼면 모두)
+export function findLife(x, z, spots, has = null) {
   let best = null;
   for (const tool of Object.keys(LIFE)) {
+    if (has && !has(tool)) continue;
     const t = findTarget(tool, x, z, spots);
     if (t && (!best || t.d < best.d)) best = { ...t, tool };
   }

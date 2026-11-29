@@ -4,6 +4,7 @@ import {
   ANIM, BUGS, BUG_SHY, RARITY, NET_CATCH, NET_ROOM, BUG_COUNT, BAG_MAX, XP,
   WORLD, HALF, PLAZA, riverCenterZ, RIVER_HALF_WIDTH, onGrass, toCm, fromCm, FIELD, FIELD_POND, inField,
 } from '../shared/world.js';
+import { ownList } from '../shared/shop.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const FIELD_SHARE = 0.53; // 새로 나타나는 곤충 중 들판에 나오는 몫 (들판을 반지름 80으로 넓히며 늘림)
@@ -246,7 +247,7 @@ export function setupBugs(room, Bug, speedOf) {
   // (각도·높이가 맞아야 잡힌다. 길은 캐릭터 둘레 NET_ROOM 안의 점만 믿는다)
   room.onMessage('swing', (client, path) => {
     const p = room.state.players.get(client.sessionId);
-    if (!p) return;
+    if (!p || !ownList(p.own).includes('net')) return; // 잠자리채는 상점에서 사야 한다
     const now = Date.now();
     if (now - (client.userData?.swingAt ?? 0) < 450) return;
     client.userData = { ...client.userData, swingAt: now };

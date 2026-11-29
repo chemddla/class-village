@@ -445,6 +445,8 @@ export function plotSign(p) {
   if (p.door === 'e') return { x: p.x + p.w / 2 + out, z: p.z, ax: 0, az: 1, nx: 1, nz: 0 };
   return { x: p.x, z: p.z + p.d / 2 + out, ax: 1, az: 0, nx: 0, nz: 1 };
 }
+// 상점 터의 상인: 표지판 오른쪽, 터 앞 가장자리에서 큰길(남쪽)을 바라보고 선다. 물건 팔기·사기는 shared/shop.js
+export const MERCHANT = { x: -12.6, z: 0.2, rot: 0, name: '상인 다람' };
 
 // 집 터 30칸 (주택 마을): 동서로 난 길 세 줄(1·2·3번 길) 양쪽에 5칸씩. 한 칸 7m × 6.5m, 문은 길 쪽
 // 번호: 1번 길 북쪽 1~5 · 남쪽 6~10 · 2번 길 북쪽 11~15 · 남쪽 16~20 · 3번 길 북쪽 21~25 · 남쪽 26~30 (동쪽 → 서쪽)
@@ -566,6 +568,7 @@ export function generateWorld(seed = 20261118) {
   const colliders = [...trees.map((o) => ({ x: o.x, z: o.z, r: o.r })), ...rocks.map((o, i) => ({ x: o.x, z: o.z, r: o.r, rock: i })), ...propCircles];
   // 건물 터 표지판 기둥·판 (길 쪽)
   for (const p of PLOTS) { const g = plotSign(p); colliders.push({ x: g.x + g.nx * 0.05, z: g.z + g.nz * 0.05, r: 0.35 }); }
+  colliders.push({ x: MERCHANT.x, z: MERCHANT.z, r: 0.4 }); // 상점 터의 상인 (shared/shop.js)
   // 과일나무: 광장에서 조금 떨어진 둥근 나무 중 가까운 8그루 (번호 목록)
   const fruitTrees = trees
     .map((t, i) => ({ i, d: Math.hypot(t.x - SPAWN.x, t.z - SPAWN.z), k: t.kind }))

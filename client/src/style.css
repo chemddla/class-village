@@ -376,3 +376,45 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 .skill-desc { font-size: 12px; margin: 3px 0; line-height: 1.4; }
 .skill-meta { display: flex; flex-wrap: wrap; gap: 4px; }
 .skill-meta span { font-size: 11px; font-weight: 800; color: #7a6a55; background: #f1e6d1; border-radius: 6px; padding: 1px 6px; }
+
+/* ── 상점 창 (상인 앞에서 F) ── */
+#shop-panel {
+  position: fixed; top: max(188px, calc(env(safe-area-inset-top) + 176px)); right: 12px;
+  width: min(320px, calc(100% - 24px)); max-height: calc(100% - 300px); overflow: auto; padding: 14px 16px;
+}
+#shop-panel h3 { margin: 0 0 6px; font-size: 14px; }
+#shop-panel h3 small { display: block; margin-top: 2px; color: var(--muted); font-weight: 700; }
+#shop-panel .shop-money { color: #c98a12; }
+.shop-tabs { display: flex; gap: 6px; margin: 4px 0 8px; }
+.shop-tabs button { flex: 1; padding: 6px; border-radius: 10px; border: 0; background: #efe5d2; font-weight: 800; color: var(--muted); cursor: pointer; }
+.shop-tabs button.on { background: #ffe3a3; color: var(--ink); }
+.shop-row { padding: 6px 0; border-bottom: 1px dashed #eee3cf; }
+.shop-row .nm { font-size: 13px; font-weight: 800; display: flex; gap: 6px; align-items: baseline; }
+.shop-row .nm small { color: var(--muted); }
+.shop-row .pr { margin-left: auto; color: #c98a12; font-size: 12px; }
+.shop-row .note { margin: 2px 0; font-size: 11px; color: var(--muted); }
+.shop-row .note.ok { color: #4d7a2c; font-weight: 800; }
+.shop-row.owned { opacity: 0.7; }
+.shop-row .btns, #shop-panel .shop-all { margin-top: 4px; }
+.shop-row .btns { display: flex; gap: 6px; }
+.shop-row button, #shop-panel .shop-all { padding: 4px 10px; border-radius: 8px; border: 0; background: #ffd27a; font-weight: 800; cursor: pointer; }
+.shop-row button:disabled { background: #eee; color: #aaa; cursor: default; }
+#shop-panel .shop-all { width: 100%; margin-top: 10px; padding: 8px; background: #ffc14d; }
+#stats .stat.money em { font-weight: 900; color: #c98a12; white-space: nowrap; }
+#stats .stat.money.gain em { animation: money-gain 0.6s ease-out; }
+@keyframes money-gain { 0% { transform: scale(1.35); color: #3e9b3a; } }
+
+/* ── 튜토리얼 안내 ── */
+#tutorial {
+  position: fixed; top: max(70px, calc(env(safe-area-inset-top) + 60px)); left: 50%; transform: translateX(-50%);
+  width: min(380px, calc(100% - 24px)); padding: 10px 14px 10px; z-index: 4; pointer-events: auto;
+}
+#tutorial h4 { margin: 4px 0; font-size: 14px; }
+#tutorial p { margin: 0; font-size: 13px; line-height: 1.45; }
+#tutorial .tut-dots { display: flex; gap: 4px; }
+#tutorial .tut-dots i { flex: 1; height: 4px; border-radius: 99px; background: #efe5d2; }
+#tutorial .tut-dots i.done { background: #9fd27a; }
+#tutorial .tut-dots i.now { background: #ffc14d; }
+#tutorial .tut-skip { margin-top: 6px; float: right; border: 0; background: none; color: var(--muted); font-size: 11px; cursor: pointer; text-decoration: underline; }
+#tutorial.pop { animation: tut-pop 0.45s ease-out; }
+@keyframes tut-pop { 0% { transform: translateX(-50%) scale(0.85); } 60% { transform: translateX(-50%) scale(1.04); } }
