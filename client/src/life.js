@@ -1,6 +1,6 @@
 // 생활 행동: 생활 대상(곤충·나무·물가·꽃) 앞에서 G 를 누르면, 손에 무엇을 들었든 그 일에 맞는 도구를 꺼내 들고 한다
 import * as THREE from 'three';
-import { WORLD, LIFE_SPOTS, RIVER_HALF_WIDTH, riverCenterZ, ANIM, waterNear, waterAt, BOB_AHEAD, inField, FIELD_POND } from '../../shared/world.js';
+import { WORLD, TREES_DOWN, LIFE_SPOTS, RIVER_HALF_WIDTH, riverCenterZ, ANIM, waterNear, waterAt, BOB_AHEAD, inField, FIELD_POND } from '../../shared/world.js';
 import { toon, swayToon, addOutline } from './materials.js';
 import { roundCanopy, trunkGeometry } from './village.js';
 
@@ -28,7 +28,7 @@ export function findFruit(x, z) {
   WORLD.fruitTrees.forEach((ti, k) => {
     const t = WORLD.trees[ti];
     const d = Math.hypot(t.x - x, t.z - z) - t.r;
-    if (fruitLeft[k] > 0 && d < bestD) { bestD = d; best = { x: t.x, z: t.z, d, pick: k }; }
+    if (fruitLeft[k] > 0 && !TREES_DOWN.has(ti) && d < bestD) { bestD = d; best = { x: t.x, z: t.z, d, pick: k }; }
   });
   return best;
 }
@@ -45,7 +45,7 @@ export function findTarget(tool, x, z, spots) {
   if (tool === 'net') {
     for (const b of bugSpots.values()) if (Math.hypot(b.x - x, b.z - z) < NET_NOTICE) near(b.x, b.z, 0.6); // 0.6m 더 가까운 셈 쳐서, 조금 멀어도 곤충이 먼저
   } else if (tool === 'axe') {
-    for (const t of WORLD.trees) near(t.x, t.z, t.r);
+    WORLD.trees.forEach((t, i) => { if (!TREES_DOWN.has(i)) near(t.x, t.z, t.r); }); // 밑동만 남은 나무는 빼고
     for (const t of of('tree')) near(t.x, t.z, 0.3);
   } else if (tool === 'rod') {
     const where = waterNear(x, z);

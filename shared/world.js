@@ -56,6 +56,8 @@ export const ANIM = {
   FILL: 65, // 구덩이 덮기: 옆에 쌓인 흙을 삽으로 긁어 구덩이에 밀어 넣고, 삽 등으로 톡톡 다진다
   CUFFED: 66, // 수갑: 친구를 너무 많이 때린 벌로 1분 동안 손을 모은 채 꼼짝 못 함
   FOSSIL_SHOW: 67, // 화석을 캐면 화석 돌을 두 손으로 얼굴 앞에 번쩍 들고 콩콩 좋아하기
+  SIT: 68, // 나무 밑동에 걸터앉기 (방향키를 누르면 일어난다)
+  SIT_DOWN: 69, // 밑동에 털썩 앉는 순간 (이어서 SIT)
 };
 export const ANIM_MAX = Math.max(...Object.values(ANIM));
 // 손에 드는 도구 (번호로 주고받음). 맨손은 채집
@@ -565,7 +567,7 @@ export function generateWorld(seed = 20261118) {
   }
   const propCircles = propCirclesOf(props);
 
-  const colliders = [...trees.map((o) => ({ x: o.x, z: o.z, r: o.r })), ...rocks.map((o, i) => ({ x: o.x, z: o.z, r: o.r, rock: i })), ...propCircles];
+  const colliders = [...trees.map((o, i) => ({ x: o.x, z: o.z, r: o.r, tree: i, s: o.s })), ...rocks.map((o, i) => ({ x: o.x, z: o.z, r: o.r, rock: i })), ...propCircles];
   // 건물 터 표지판 기둥·판 (길 쪽)
   for (const p of PLOTS) { const g = plotSign(p); colliders.push({ x: g.x + g.nx * 0.05, z: g.z + g.nz * 0.05, r: 0.35 }); }
   colliders.push({ x: MERCHANT.x, z: MERCHANT.z, r: 0.4 }); // 상점 터의 상인 (shared/shop.js)
@@ -791,15 +793,22 @@ export function isBlocked(x, z, radius = PLAYER_RADIUS) {
   if (!onBridge && Math.abs(z - riverCenterZ(x)) < RIVER_HALF_WIDTH + radius * 0.3) return true;
   for (const c of (radius <= 1 ? villageCollidersNear(x, z) : WORLD.colliders)) {
     if (c.rock !== undefined && ROCKS_GONE.has(c.rock)) continue; // 삽으로 깨뜨린 바위는 지나갈 수 있다
+    if (c.tree !== undefined && STUMPS_GONE.has(c.tree)) continue; // 밑동까지 파낸 나무 자리
     const dx = x - c.x;
     const dz = z - c.z;
-    const rr = c.r + radius;
+    const rr = (c.tree !== undefined && TREES_DOWN.has(c.tree) ? STUMP_R * c.s : c.r) + radius; // 쓰러진 나무는 밑동만큼만 막는다
     if (dx * dx + dz * dz < rr * rr) return true;
   }
   return false;
 }
 // 삽으로 깨뜨려 지금 없는 마을 바위 번호 (서버가 정하고, 화면은 서버 상태로 채운다)
 export const ROCKS_GONE = new Set();
+// 도끼로 다 베어 쓰러져 밑동만 남은 나무 번호 (화면은 서버 상태를 받아 채운다. 찍기·흔들기 대상에서 빠진다)
+export const TREES_DOWN = new Set();
+// 삽으로 밑동까지 파낸 나무 번호 (다시 자랄 때까지 그 자리는 비어 있다)
+export const STUMPS_GONE = new Set();
+export const STUMP_R = 0.3; // 밑동 반지름 (나무 크기 1일 때, m)
+export const STUMP_H = 0.31; // 밑동 높이 (나무 크기 1일 때, m): 앉는 자리
 
 // 테스트 서버 광장 요소의 부딪힘 원
 export const LIFE_COLLIDERS = LIFE_SPOTS.map((s) => ({ x: s.x, z: s.z, r: 0.3 }));
@@ -948,6 +957,7 @@ export const WOOD_BY_ID = Object.fromEntries(WOODS.map((w) => [w.id, w]));
 export const WOOD_ODDS = { common: 72, uncommon: 20, rare: 7, legend: 1 }; // 한 번 찍을 때 희귀도별 확률(%)
 export const WOOD_STOCK = 5; // 나무 한 그루에서 연달아 나오는 목재 수 (다 나오면 잠시 쉼)
 export const WOOD_REGROW = 40; // 쉰 나무에 목재가 하나씩 다시 차는 시간 (초)
+export const TREE_REGROW = 180; // 목재를 다 베어 쓰러진 나무가 밑동에서 다시 자라기까지 (초)
 // 생활 도구 내구도: 이만큼 쓰면 부서진다 (대장간에서 새로 만든다). 도끼는 한 번 찍을 때 · 낚싯대는 한 번 던질 때 · 잠자리채는 한 번 휘두를 때 1씩 닳는다
 export const TOOL_DURABILITY = { axe: 40, rod: 30, net: 50, shovel: 40 }; // 기본 도구라 금방 닳는다 (대장간에서 더 튼튼한 도구로 바꾼다)
 export const CHOP_REACH = 2.2; // 나무 둘레에서 이만큼 안이면 목재가 나온다 (m)
@@ -1013,7 +1023,9 @@ export function solidAt(x, y, z, extra = [], pad = 0) {
   for (const list of [inField(x, z) ? FIELD_SOLIDS : VILLAGE_SOLIDS, extra]) {
     for (const s of list) {
       if (s.kind === 'rock' && ROCKS_GONE.has(s.i)) continue; // 깨뜨린 바위
-      if (y < (s.y0 ?? 0) - pad || y > s.h + pad) continue;
+      if (s.kind === 'tree' && STUMPS_GONE.has(s.i)) continue; // 밑동까지 파낸 나무
+      const h = s.kind === 'tree' && TREES_DOWN.has(s.i) ? s.h * 0.2 : s.h; // 쓰러진 나무는 밑동 높이만
+      if (y < (s.y0 ?? 0) - pad || y > h + pad) continue;
       if (solidDist(s, x, z) < s.r + pad) return s;
     }
   }

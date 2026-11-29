@@ -7,9 +7,9 @@ import { WebSocketTransport } from '@colyseus/ws-transport';
 import { schema, MapSchema, ArraySchema, StateView } from '@colyseus/schema';
 import {
   ANIM, ANIM_MAX, TOOLS, ARROW, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook,
-  WORLD, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, ROCKS_GONE, groundKind,
+  WORLD, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind,
   FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, SEEDS, HALF, FIELD, inField,
-  PORTALS, PORTAL, portalArrive, RARITY, waterNear, waterAt, nearWater, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, JOB_LEVEL, canWield,
+  PORTALS, PORTAL, portalArrive, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, JOB_LEVEL, canWield,
 } from '../shared/world.js';
 import { setupBugs } from './bugs.js';
 import { setupShop, hasTool } from './shop.js';
@@ -138,6 +138,8 @@ const VillageState = schema({
   bugs: { map: Bug }, // 곤충: 번호 → 종류·자리
   holes: { map: Hole }, // 삽으로 판 구덩이: 번호 → 자리
   rocksGone: { map: 'uint8' }, // 삽으로 깨뜨려 지금 없는 바위: 바위 번호 → 1
+  treesDown: { map: 'uint8' }, // 도끼로 다 베어 쓰러진 나무(밑동만 남음): 나무 번호 → 쓰러진 방향(angleToByte)
+  stumpsGone: { map: 'uint8' }, // 삽으로 밑동까지 파낸 나무: 나무 번호 → 1 (다시 자랄 때 함께 사라짐)
   plants: { map: Plant }, // 구덩이에 심은 과일·꽃: 번호 → 자리·단계
   fossils: { map: FossilSpot }, // 화석 자리: 번호 → 자리
 }, 'VillageState');
@@ -202,6 +204,10 @@ class VillageRoom extends Room {
     if (!this.state.drops) this.state.drops = new MapSchema();
     this.state.holes = new MapSchema();
     this.state.rocksGone = new MapSchema();
+    this.state.treesDown = new MapSchema();
+    this.state.stumpsGone = new MapSchema();
+    TREES_DOWN.clear();
+    STUMPS_GONE.clear();
     this.state.plants = new MapSchema();
     this.state.fossils = new MapSchema();
     this.fossilId = 0;
@@ -243,6 +249,7 @@ class VillageRoom extends Room {
       if (now - (client.userData?.shakeAt ?? 0) < 600) return; // 너무 빠른 연속 흔들기는 무시
       const t = WORLD.trees[WORLD.fruitTrees[k]];
       if (Math.hypot(fromCm(p.x) - t.x, fromCm(p.z) - t.z) > t.r + PICK_REACH) return;
+      if (this.state.treesDown.has(String(WORLD.fruitTrees[k]))) return; // 쓰러진 과일나무는 흔들 수 없다
       const left = this.state.fruitLeft[k];
       if (left <= 0) return;
       client.userData = { ...client.userData, shakeAt: now };
@@ -348,7 +355,7 @@ class VillageRoom extends Room {
       i = Number(i);
       if (!p || !Number.isInteger(i) || !hasTool(p, 'axe')) return;
       const t = i >= 0 ? WORLD.trees[i] : FREE_LOOK && LIFE_SPOTS[-i - 1]?.kind === 'tree' ? { ...LIFE_SPOTS[-i - 1], r: 0.25 } : null;
-      if (!t) return;
+      if (!t || this.state.treesDown.has(String(i))) return; // 밑동만 남은 나무는 다시 자랄 때까지 못 찍는다
       const px = fromCm(p.x);
       const pz = fromCm(p.z);
       if (Math.hypot(px - t.x, pz - t.z) > t.r + CHOP_REACH) return;
@@ -361,6 +368,22 @@ class VillageRoom extends Room {
       w.n -= 1;
       if (!w.at) w.at = now + WOOD_REGROW * 1000;
       this.woodLeft.set(i, w);
+      // 마지막 목재까지 베면 나무가 찍은 사람 반대쪽(조금 옆으로)으로 쓰러지고 밑동만 남는다. TREE_REGROW 초 뒤 다시 자란다
+      // (광장 체험용 나무는 쓰러지지 않고 예전처럼 잠시 쉰다)
+      if (w.n <= 0 && i >= 0) {
+        const fall = Math.atan2(t.x - px, t.z - pz) + (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.5);
+        this.state.treesDown.set(String(i), angleToByte(fall));
+        TREES_DOWN.add(i);
+        this.clock.setTimeout(() => {
+          this.state.treesDown.delete(String(i));
+          this.state.stumpsGone.delete(String(i));
+          TREES_DOWN.delete(i);
+          STUMPS_GONE.delete(i);
+          this.woodLeft.delete(i); // 다시 자란 나무는 목재가 가득
+          // 밑동을 파낸 구덩이가 남아 있으면 메운다 (그 자리에서 나무가 다시 자란다)
+          for (const [hid, h] of this.state.holes) if (Math.hypot(fromCm(h.x) - t.x, fromCm(h.z) - t.z) < t.r + DIG_HOLE.r) this.state.holes.delete(hid);
+        }, TREE_REGROW * 1000);
+      }
       // 찍은 사람의 왼쪽이나 오른쪽 옆 밑동 둘레에 툭 (정면이면 발밑에 깔려 안 보인다 · 갈 수 없는 곳은 피함)
       const base = Math.atan2(px - t.x, pz - t.z);
       let x = t.x + Math.sin(base + 1) * (t.r + 0.5);
@@ -404,6 +427,29 @@ class VillageRoom extends Room {
         this.dropAt.set(fid, now + DROP_LIFE * 1000);
         this.regrow.push({ k, at: now + FRUIT_REGROW * 1000 });
       }
+    });
+
+    // 밑동 파내기: [나무 번호]. 쓰러져 밑동만 남은 나무를 삽으로 뿌리째 파내면 그 나무 목재 하나가 가방에 들어오고 그 자리에 구덩이가 남는다
+    this.onMessage('unstump', (client, i) => {
+      const p = this.state.players.get(client.sessionId);
+      i = Number(i);
+      const t = WORLD.trees[i];
+      if (!p || !t || !hasTool(p, 'shovel') || !this.state.treesDown.has(String(i)) || this.state.stumpsGone.has(String(i))) return;
+      if (Math.hypot(fromCm(p.x) - t.x, fromCm(p.z) - t.z) > DIG_HOLE.reach) return;
+      if (!shovelReady(client)) return;
+      this.state.stumpsGone.set(String(i), 1);
+      STUMPS_GONE.add(i);
+      const wood = rollWood(i);
+      const have = p.bag.get(wood) ?? 0;
+      if (have < BAG_MAX) p.bag.set(wood, have + 1);
+      p.xp += XP.grab;
+      client.send('stumpDug', wood);
+      if (this.state.holes.size >= DIG_HOLE.max) this.state.holes.delete(this.state.holes.keys().next().value);
+      const h = new Hole();
+      h.x = toCm(t.x);
+      h.z = toCm(t.z);
+      h.k = groundKind(t.x, t.z) ?? 'grass';
+      this.state.holes.set(String(++this.holeId), h);
     });
 
     // ── 삽 ──
@@ -811,7 +857,9 @@ class VillageRoom extends Room {
       // 메시지 사이 시간만 보면, 통신이 잠깐 밀려 두 메시지가 한꺼번에 도착할 때(사이 시간 0) 달리던 학생이 뒤로 튕긴다
       const budget = Math.min((prev.b ?? 0) + RUN_SPEED * dt * 1.6, RUN_SPEED * 1.5 * 1.6);
       const cuffed = p.cuff; // 수갑 찬 동안은 제자리 (동작 번호만 받는다)
-      if (dist > (cuffed ? 0.05 : budget + 0.4) || isBlocked(x, z, 0.2)) {
+      // 밑동에 걸터앉은 자리는 밑동 둘레 안쪽이라 막힌 곳이지만 앉아 있을 때는 괜찮다
+      const seated = a === ANIM.SIT && [...TREES_DOWN].some((i) => !STUMPS_GONE.has(i) && Math.hypot(x - WORLD.trees[i].x, z - WORLD.trees[i].z) < STUMP_R * WORLD.trees[i].s + 0.6); // 앉으러 밑동 위로 옮겨 가는 중도
+      if (dist > (cuffed ? 0.05 : budget + 0.4) || (!seated && isBlocked(x, z, 0.2))) {
         // 이상한 이동 → 마지막 정상 위치로 되돌림
         client.send('fix', [toCm(prev.x), toCm(prev.z)]);
         return;
