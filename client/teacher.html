@@ -146,6 +146,20 @@
         <p class="hint">개인 코드를 잃어버린 학생은 '새 코드'를 누르면 새 숫자가 생겨요 (그 학생 기기는 새 코드를 다시 넣어야 해요).</p>
         <p class="error" id="list-error"></p>
       </div>
+
+      <div class="card">
+        <div class="top">
+          <h2>마을 공사 <span id="age-name" class="hint"></span></h2>
+          <button class="small" id="next-age" type="button">다음 시대로 넘기기</button>
+        </div>
+        <p class="hint" id="age-goal"></p>
+        <table>
+          <thead><tr><th>건물</th><th>지금</th><th>공사</th><th></th></tr></thead>
+          <tbody id="builds"></tbody>
+        </table>
+        <p class="hint">한꺼번에 다 열면 재료가 흩어져서 아무것도 안 끝나요. 한 번에 1~2곳만 열어 주세요.</p>
+        <p class="error" id="build-error"></p>
+      </div>
     </section>
 
     <div id="print-cards"></div>

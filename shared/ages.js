@@ -1,0 +1,238 @@
+// 마을 시대: 학생들이 자라는 만큼 건축 재료와 건물이 한 단계씩 좋아진다.
+// 1시대 '나무 시대' = 들판 사냥터 (Lv1~20): 나무·돌을 캔 그대로만 쓴다 (다듬은 판자·돌블록 없음). 건물도 모두 나무로 짓는다.
+// 들판 필드보스(철필통대장 Lv20)를 반이 잡고 + 마을회관(나무)이 다 지어지면 → 2시대가 열린다:
+//   다음 사냥터가 열리고, 작업장에서 판자·돌블록을 다듬을 수 있고, 마을회관부터 2시대 건물로 올릴 수 있다.
+//   마을회관이 2시대로 올라가면 다른 건물도 차례로 올릴 수 있다.
+// (건설 기능 자체는 아직 없다: 이 파일은 그 기능이 따를 규칙과 첫 재료 양이다. docs/마을_건설_설계.md 2장)
+import { WOOD_BY_ID, STONE_BY_ID, FLOWER_BY_ID, FRUITS, PLOTS, plotSign, SHOP_COUNTER, BRIDGE, riverCenterZ, RIVER_HALF_WIDTH } from './world.js';
+import { LOOT } from './loot.js';
+
+// 시대 목록. field: 그 시대의 사냥터 · lv: 사냥터 몬스터 레벨 · boss: 이 시대를 끝내려면 반이 잡아야 하는 보스
+export const AGES = [
+  { n: 1, id: 'wood', name: '나무 시대', field: 'field', lv: [1, 20], boss: 'chul', look: '통나무 벽 · 나뭇가지·풀 지붕 · 돌 주춧돌' },
+  { n: 2, id: 'stone', name: '돌 시대', field: null, lv: [20, 40], boss: null, look: '판자 벽 · 돌블록 기초와 굴뚝 · 나무 기와 지붕' }, // 다음 사냥터는 아직 없음
+];
+export const AGE_MAX = AGES.length;
+export const ageOf = (n) => AGES[n - 1];
+
+// 건축 재료 묶음: 재료 목록에는 낱개 id 대신 이 묶음을 쓴다 ('목재 300' = 흔한 목재 아무거나 300).
+// age: 이 시대부터 쓸 수 있다 · has(id): 가방의 물건 id 가 이 묶음에 들어가는지
+const wood = (rarity) => (id) => WOOD_BY_ID[id]?.rarity === rarity && id !== 'branch';
+export const MATS = {
+  branch: { name: '나뭇가지', age: 1, has: (id) => id === 'branch' },
+  wood: { name: '목재', age: 1, has: wood('common') }, // 참나무·소나무·자작나무·복숭아나무 목재
+  hardwood: { name: '단단한 원목', age: 1, has: wood('uncommon') },
+  oldwood: { name: '고목', age: 1, has: wood('rare') },
+  goldwood: { name: '황금 나무', age: 1, has: (id) => id === 'goldwood' },
+  stone: { name: '돌멩이', age: 1, has: (id) => id === 'stone' },
+  shinystone: { name: '반짝이는 돌', age: 1, has: (id) => id === 'shinystone' },
+  flower: { name: '꽃', age: 1, has: (id) => !!FLOWER_BY_ID[id] },
+  fruit: { name: '과일', age: 1, has: (id) => FRUITS.includes(id) },
+  // 몬스터 부산물 (shared/loot.js): 깃털 세 가지는 '깃털' 하나로, 나머지는 몬스터마다 하나씩
+  feather: { name: '깃털', age: 1, has: (id) => LOOT.some((l) => l.mat === 'feather' && l.id === id) },
+  ...Object.fromEntries(LOOT.filter((l) => l.mat !== 'feather').map((l) => [l.mat, { name: l.name, age: 1, has: (id) => id === l.id }])),
+  // 2시대: 작업장에서 다듬는다 (목재 3 → 판자 1, 돌멩이 3 → 돌블록 1). 1시대에는 만들 수도 쓸 수도 없다
+  plank: { name: '판자', age: 2, has: (id) => id === 'plank', from: { wood: 3 } },
+  stoneblock: { name: '돌블록', age: 2, has: (id) => id === 'stoneblock', from: { stone: 3 } },
+};
+// 작업장에서 다듬어 만드는 물건 (가방에 들어간다)
+export const CRAFTED = [
+  { id: 'plank', name: '판자', color: 0xd9a86c, icon: '🟫' },
+  { id: 'stoneblock', name: '돌블록', color: 0xb8b2a6, icon: '🧱' },
+];
+export const CRAFT_BY_ID = Object.fromEntries(CRAFTED.map((c) => [c.id, c]));
+// 낱개 물건 id → 묶음 이름 (없으면 null)
+export const matOf = (id) => Object.keys(MATS).find((k) => MATS[k].has(id)) ?? null;
+console.assert(WOOD_BY_ID.oak && STONE_BY_ID.stone && STONE_BY_ID.shinystone, 'ages: 재료 id 가 world.js 와 맞아야 함');
+
+// 마을 건물 시대별 공사. 단계마다 [묶음, 양]을 다 채우면 다음 단계로 오른다.
+// 1시대(나무 시대): 건물 레벨 Lv1~5 (steps 5개). 레벨이 오를 때마다 opens 의 기능·만들 수 있는 도구가 하나씩 열린다
+//   (Lv1 부터 건물이 서고, Lv5 면 나무 시대 건물 완성). '(준비 중)' 은 아직 게임에 없는 기능이다
+// 2시대(돌 시대): 지금은 세 단계 (터 다지기 → 뼈대 → 완성)
+// 키는 shared/world.js PLOTS 의 id. 양은 30명 기준 첫 값 (한 수업에 한 단계쯤), 해 보고 맞춘다
+export const BUILD_STEPS = ['터 다지기', '뼈대', '완성']; // 2시대 공사 단계 이름
+export const WOOD_LEVELS = 5; // 나무 시대 건물 레벨 끝
+// 시대마다 단계 이름 (나무 시대는 레벨)
+export const stepNames = (age, id) => (age === 1 ? BUILDINGS[id].ages[0].steps.map((_, i) => `Lv${i + 1}`) : BUILD_STEPS);
+export const BUILDINGS = {
+  bridgeW: { name: '서쪽 다리', ages: [
+    { look: '통나무 다리', steps: [{ wood: 40 }, { wood: 60, stone: 20 }, { hardwood: 20, branch: 20 }, { wood: 60, stone: 40 }, { hardwood: 20, flower: 20 }],
+      opens: ['강 건너기 (다리가 생겨요)', '난간 · 다리 위에서 낚시 (준비 중)', '다리 등불 (준비 중)', '쉼터 의자 (준비 중)', '꽃 장식 · 기념 표지판 (준비 중)'] },
+    { look: '돌 받침 판자 다리', steps: [{ stoneblock: 40 }, { plank: 60 }, { plank: 30, hardwood: 20 }] },
+  ] },
+  bridgeE: { name: '동쪽 다리', ages: [
+    { look: '통나무 다리', steps: [{ wood: 40 }, { wood: 60, stone: 20 }, { hardwood: 20, branch: 20 }, { wood: 60, stone: 40 }, { hardwood: 20, flower: 20 }],
+      opens: ['강 건너기 (다리가 생겨요)', '난간 · 다리 위에서 낚시 (준비 중)', '다리 등불 (준비 중)', '쉼터 의자 (준비 중)', '꽃 장식 · 기념 표지판 (준비 중)'] },
+    { look: '돌 받침 판자 다리', steps: [{ stoneblock: 40 }, { plank: 60 }, { plank: 30, hardwood: 20 }] },
+  ] },
+  shop: { name: '상점', ages: [
+    { look: '통나무 가판대 + 천막', steps: [{ wood: 30, stone: 10 }, { wood: 60, branch: 20 }, { wood: 80, stone: 40, fluff: 10 }, { wood: 100, hardwood: 15 }, { oldwood: 3, stone: 60, fluff: 20 }],
+      opens: ['계산대: 과일·꽃 팔기', '곤충 팔기', '물고기 팔기', '꽃씨 사기', '화석 팔기'] },
+    { look: '판자 가게 (진열창)', steps: [{ stoneblock: 60 }, { plank: 120 }, { plank: 40, shinystone: 10, oldwood: 5 }] },
+  ] },
+  smithy: { name: '작업장', ages: [
+    { look: '돌 화덕 + 통나무 지붕 작업장', steps: [{ wood: 30, stone: 15 }, { wood: 50, stone: 40 }, { stone: 80, hardwood: 10, fluff: 10 }, { wood: 100, stone: 60, spring: 10 }, { shinystone: 10, hardwood: 20, eraser: 15 }],
+      opens: ['나무 몽둥이 만들기', '나무 삽 만들기', '잠자리채 만들기', '나무 낚싯대 만들기', '직업 무기·화살 만들기 (Lv10 전직 뒤)'] },
+    { look: '돌블록 굴뚝 작업장', steps: [{ stoneblock: 80 }, { plank: 80 }, { stoneblock: 40, shinystone: 20 }] },
+  ] },
+  townhall: { name: '마을회관', ages: [
+    { look: '큰 통나무집 (모닥불 마당)', steps: [{ wood: 60, stone: 30 }, { wood: 100, stone: 60 }, { wood: 120, hardwood: 20 }, { stone: 100, feather: 20 }, { oldwood: 5, flower: 30, feather: 20 }],
+      opens: ['선생님 공지 보기 (준비 중)', '공동 건설 현황판 (준비 중)', '고마운 친구들 순위 (준비 중)', '집 터 나눠 주기 (준비 중)', '다음 시대 열기 (필드보스도 잡아야 해요)'] },
+    { look: '판자 벽 + 돌 기초 회관 (종탑)', steps: [{ stoneblock: 100 }, { plank: 150 }, { shinystone: 15, oldwood: 5, flower: 30 }] },
+  ] },
+  workshop: { name: '가구 공방', ages: [
+    { look: '통나무 오두막 공방', steps: [{ wood: 40 }, { wood: 60, branch: 20 }, { wood: 80, hardwood: 15 }, { wood: 60, eraser: 15, spring: 10 }, { oldwood: 5, hardwood: 20 }],
+      opens: ['나무 의자 (준비 중)', '나무 책상 (준비 중)', '침대 (준비 중)', '옷장·책장 (준비 중)', '나무 종류별 가구 (준비 중)'] },
+    { look: '판자 공방 (큰 작업대)', steps: [{ stoneblock: 40 }, { plank: 150 }, { oldwood: 10 }] },
+  ] },
+  board: { name: '마을 게시판', ages: [
+    { look: '통나무 기둥 게시판', steps: [{ wood: 10 }, { wood: 15, branch: 10 }, { wood: 20, lead: 5 }, { wood: 20, stone: 10 }, { branch: 20, lead: 10 }],
+      opens: ['선생님 공지 붙이기 (준비 중)', '오늘의 할 일 (준비 중)', '친구에게 쪽지 (준비 중)', '반 투표 (준비 중)', '이번 주 칭찬 친구 (준비 중)'] },
+    { look: '지붕 달린 판자 게시판', steps: [{ stoneblock: 10 }, { plank: 20 }, { plank: 10 }] },
+  ] },
+  seed: { name: '꽃집', ages: [
+    { look: '통나무 꽃 수레', steps: [{ wood: 20, flower: 10 }, { wood: 30, branch: 20 }, { wood: 40, flower: 20 }, { stone: 30, crayon: 10 }, { flower: 40, crayon: 10 }],
+      opens: ['꽃 사 주기 (준비 중)', '꽃씨 더 팔기 (준비 중)', '꽃다발 만들기 (준비 중)', '화분 만들기 (준비 중)', '희귀한 꽃씨 (준비 중)'] },
+    { look: '판자 꽃집 (유리 온실)', steps: [{ stoneblock: 30 }, { plank: 60 }, { shinystone: 10, flower: 40 }] },
+  ] },
+  orchard: { name: '공동 과수원', ages: [
+    { look: '나뭇가지 울타리 과수원', steps: [{ branch: 30 }, { wood: 40, branch: 30 }, { wood: 60, fruit: 20 }, { stone: 40, fruit: 30 }, { hardwood: 10, fruit: 40 }],
+      opens: ['과일나무 1그루 (준비 중)', '함께 물 주기 (준비 중)', '과일나무 더 (준비 중)', '다른 과일 (준비 중)', '황금 과일 (준비 중)'] },
+    { look: '돌담 과수원 + 물레방아', steps: [{ stoneblock: 60 }, { plank: 60 }, { fruit: 60 }] },
+  ] },
+  museum: { name: '박물관', ages: [
+    { look: '통나무 전시 오두막', steps: [{ wood: 50, stone: 30 }, { wood: 80, stone: 60 }, { wood: 100, hardwood: 20 }, { shinystone: 10, stone: 60 }, { oldwood: 3, ironcase: 1 }],
+      opens: ['물고기 기증 (준비 중)', '곤충 기증 (준비 중)', '화석 기증 (준비 중)', '몬스터 부산물 전시 (준비 중)', '보스 전시관 (준비 중)'] },
+    { look: '돌블록 박물관 (기둥 입구)', steps: [{ stoneblock: 200 }, { plank: 200 }, { shinystone: 20 }] },
+  ] },
+  dock: { name: '부두', ages: [
+    { look: '통나무 뗏목 부두', steps: [{ wood: 30 }, { wood: 50, hardwood: 10 }, { hardwood: 30 }, { wood: 60, branch: 40 }, { hardwood: 20, oldwood: 2 }],
+      opens: ['바다 쪽 낚시 자리 (준비 중)', '큰 물고기 (준비 중)', '뗏목 (준비 중)', '낚시 대회 (준비 중)', '전설의 물고기 (준비 중)'] },
+    { look: '판자 부두 + 낚시 오두막', steps: [{ stoneblock: 40 }, { plank: 150 }, { hardwood: 40 }] },
+  ] },
+  lighthouse: { name: '등대', ages: [
+    { look: '나무 망루 봉화대', steps: [{ wood: 60 }, { wood: 100, stone: 40 }, { hardwood: 40 }, { stone: 80, shinystone: 10 }, { oldwood: 5, shinystone: 20 }],
+      opens: ['망루에서 멀리 보기 (준비 중)', '봉화 (준비 중)', '밤 불빛 (준비 중)', '반 깃발 (준비 중)', '반 전체 기념 칭호 (준비 중)'] },
+    { look: '돌블록 등대', steps: [{ stoneblock: 400 }, { shinystone: 60 }, { goldwood: 3, ironcase: 5 }] },
+  ] },
+};
+
+// 집 (자기 가방 재료로만): 1시대는 나무 집까지, 2시대가 열리면 판자·돌 집으로 올릴 수 있다
+export const HOUSE_STAGES = [
+  { age: 1, name: '텐트', cost: { branch: 20, wood: 20 } },
+  { age: 1, name: '작은 통나무집', cost: { wood: 60, stone: 40 } },
+  { age: 1, name: '큰 통나무집', cost: { wood: 80, hardwood: 10, oldwood: 2 } },
+  { age: 2, name: '판자 집', cost: { plank: 60, stoneblock: 40, oldwood: 3 } },
+  { age: 2, name: '2층 집', cost: { plank: 120, stoneblock: 80, shinystone: 10 } },
+];
+
+// ── 무엇이 열려 있나 ──
+export const BUILD_REACH = 3.5; // 공사 표지판에서 이만큼(m) 안이어야 재료를 낼 수 있다
+// 새 마을: 1시대, 아무것도 안 지음. open: 선생님이 연 공사 (학급 마을은 다리 둘부터, 체험 마을은 모두)
+// 늘 열려 있는 공사 (선생님이 닫을 수 없다): 상점 (사람 상인 없이 반이 지은 상점 계산대에서 사고판다) · 작업장 (지어야 도끼·곡괭이 말고 다른 것도 만든다)
+export const ALWAYS_OPEN = ['shop', 'smithy'];
+export function newVillage(all = false) {
+  return { age: 1, built: {}, bossDown: [], open: all ? Object.keys(BUILDINGS) : [...ALWAYS_OPEN, 'bridgeW', 'bridgeE'], work: {}, thanks: {} };
+}
+// 저장해 둔 마을을 다시 검사해서 되돌림 (모르는 값은 버린다)
+export function cleanVillage(v, all = false) {
+  const out = newVillage(all);
+  if (!v || typeof v !== 'object') return out;
+  const n = (x, max) => Math.max(0, Math.min(max, Math.floor(Number(x)) || 0));
+  out.age = Math.max(1, n(v.age, AGE_MAX));
+  out.bossDown = Array.isArray(v.bossDown) ? [...new Set(v.bossDown.map((a) => n(a, AGE_MAX)).filter(Boolean))] : [];
+  if (Array.isArray(v.open)) out.open = [...new Set([...ALWAYS_OPEN, ...v.open.filter((id) => BUILDINGS[id])])];
+  for (const id of Object.keys(BUILDINGS)) {
+    const a = n(v.built?.[id], BUILDINGS[id].ages.length);
+    if (a) out.built[id] = a;
+    const w = v.work?.[id];
+    if (w && typeof w === 'object') {
+      const got = {};
+      for (const [m, k] of Object.entries(w.got ?? {})) if (MATS[m] && n(k, 1e6)) got[m] = n(k, 1e6);
+      out.work[id] = { s: n(w.s, BUILD_STEPS.length - 1), got };
+    }
+    const t = v.thanks?.[id];
+    if (t && typeof t === 'object') {
+      out.thanks[id] = {};
+      for (const [who, k] of Object.entries(t)) if (who.length <= 12 && n(k, 1e6)) out.thanks[id][who] = n(k, 1e6);
+    }
+  }
+  return out;
+}
+// 지금 짓고 있는 단계: { age: 짓는 시대, s: 단계 번호, need: { 묶음: 필요한 양 }, got: { 묶음: 모인 양 } } (지을 게 없으면 null)
+export function siteStep(v, id) {
+  const b = BUILDINGS[id];
+  const age = builtAge(v, id) + 1;
+  if (!b || age > b.ages.length) return null;
+  const w = v.work?.[id] ?? { s: 0, got: {} };
+  return { age, s: w.s, need: b.ages[age - 1].steps[w.s], got: w.got };
+}
+// 가방(Map 또는 [id, 개수] 목록)에서 이 묶음에 드는 물건을 가장 많은 것부터 n 개까지 고른다: [[물건 id, 개수], …]
+export function pickMat(bag, mat, n) {
+  const list = [...bag].filter(([id, k]) => k > 0 && MATS[mat]?.has(id)).sort((a, b) => b[1] - a[1]);
+  const out = [];
+  for (const [id, k] of list) {
+    if (n <= 0) break;
+    const t = Math.min(k, n);
+    out.push([id, t]);
+    n -= t;
+  }
+  return out;
+}
+export const countMat = (bag, mat) => pickMat(bag, mat, Infinity).reduce((s, [, k]) => s + k, 0);
+export const signOf = (id) => plotSign(PLOTS.find((p) => p.id === id));
+
+// ── 다 지은 건물이 길을 막는 곳 · 새 다리 ──
+// 다리: 터(강 남쪽 둑의 표지판 자리) x 에서 강을 건너는 다리 (가운데 다리 BRIDGE 와 같은 폭)
+export const BRIDGE_PLOTS = ['bridgeW', 'bridgeE'];
+export const bridgeX = (id) => PLOTS.find((p) => p.id === id).x;
+export function onNewBridge(x, z, built, radius = 0.3) {
+  for (const id of BRIDGE_PLOTS) {
+    if (!(built?.[id] > 0)) continue;
+    const bx = bridgeX(id);
+    if (Math.abs(x - bx) < BRIDGE.halfWidth - radius * 0.5 && Math.abs(z - riverCenterZ(bx)) < RIVER_HALF_WIDTH + 1.5) return true;
+  }
+  return false;
+}
+// 건물이 막는 네모 (터보다 조금 안쪽). 과수원·부두·게시판·다리는 막지 않는다 (울타리·발판·얇은 판)
+const OPEN_PLOTS = new Set(['orchard', 'dock', 'board', ...BRIDGE_PLOTS]);
+export function inBuilt(x, z, built, radius = 0.3) {
+  for (const p of PLOTS) {
+    if (OPEN_PLOTS.has(p.id) || !(built?.[p.id] > 0)) continue;
+    const hw = p.w / 2 - 0.6 + radius;
+    const hd = p.d / 2 - 0.6 + radius;
+    if (Math.abs(x - p.x) < hw && Math.abs(z - p.z) < hd) return true;
+  }
+  // 상점 건물 앞 계산대 판 (터 바깥으로 나와 있다. client/src/build.js 상점 모양)
+  if (built?.shop > 0 && Math.abs(x - SHOP_COUNTER.x) < 2.3 + radius && Math.abs(z - 0.6) < 0.3 + radius) return true;
+  return false;
+}
+// v: 마을 상태 { age: 지금 시대(1~), built: { [건물 id]: 다 지은 시대 수 (0 = 아직) }, bossDown: [잡은 시대 번호…] }
+export const builtAge = (v, id) => v.built?.[id] ?? 0;
+// 나무 시대 건물 레벨 0~5: 나무 시대 건물을 다 지었으면 5, 짓는 중이면 다 채운 레벨 수 (0 = 빈 터)
+export function buildLevel(v, id) {
+  if (!BUILDINGS[id] || !v) return 0;
+  if (builtAge(v, id) >= 1) return BUILDINGS[id].ages[0].steps.length;
+  return v.work?.[id]?.s ?? 0;
+}
+// 건물이 서 있는지 (Lv1 부터): { [건물 id]: 1 }. 다리 건너기·건물에 부딪히기에 쓴다 (onNewBridge · inBuilt 의 built 자리에 넣는다)
+export function standing(v) {
+  const out = {};
+  for (const id of Object.keys(BUILDINGS)) if (buildLevel(v, id) >= 1) out[id] = 1;
+  return out;
+}// 이 건물의 다음 시대 공사를 시작할 수 있나: 지금 시대를 넘지 않고, 앞 시대가 다 지어져 있어야 한다.
+// 2시대부터는 마을회관이 먼저 올라가야 다른 건물을 올릴 수 있다 (1시대는 선생님이 연 순서대로)
+export function canBuild(v, id) {
+  const next = builtAge(v, id) + 1;
+  if (!BUILDINGS[id] || next > v.age || next > BUILDINGS[id].ages.length) return false;
+  if (next >= 2 && id !== 'townhall' && builtAge(v, 'townhall') < next) return false;
+  return true;
+}
+// 다음 시대로 넘어갈 수 있나: 이 시대 보스를 반이 잡았고, 마을회관이 이 시대 건물로 다 지어졌다
+export function canAdvance(v) {
+  const a = ageOf(v.age);
+  if (!a || v.age >= AGE_MAX) return false;
+  return (v.bossDown ?? []).includes(v.age) && builtAge(v, 'townhall') >= v.age;
+}
+// 지금 시대에 쓸 수 있는 재료 묶음인가 (가방에 넣거나 작업장에서 다듬을 때)
+export const matOpen = (v, mat) => (MATS[mat]?.age ?? Infinity) <= v.age;

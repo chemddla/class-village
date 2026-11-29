@@ -1213,8 +1213,42 @@ function axeChop(again) {
   };
 }
 
+// 곡괭이질: 곡괭이를 오른 어깨 위로 높이 들어 올렸다가(예비 동작) → 무릎을 굽히며 앞 바위에 내리찍고(맞는 순간) →
+// 곡괭이 끝이 바위에 박혀 부르르 떨다가 → 제자리. mineAgain: 박힌 곡괭이를 뽑아 다시 들어 올려 또 찍는, 이어 하는 곡괭이질
+const PICK_UP = { pos: [-0.04, 0.22, 0.11], dir: [-0.2, 0.93, -0.3] }; // 오른 어깨 위로 높이 든 자세
+const PICK_STUCK = { pos: [-0.02, 0.1, 0.16], dir: [-0.15, -0.25, 0.95] }; // 바위에 박힌 자세: 배 앞에서 앞 아래로
+function pickMine(again) {
+  const T = again ? { dur: 0.85, back: 0.36, hit: 0.52 } : { dur: 1.0, back: 0.4, hit: 0.52 };
+  const HOLD = 0.8; // 여기까지 두 손으로 박힌 곡괭이를 쥐고 있다 (계속 누르고 있으면 그 전에 다음 곡괭이질로 넘어간다)
+  const s0 = again ? 1 : 0; // 이어 찍기는 몸도 박힌 자세에서 시작한다
+  return {
+    duration: T.dur, hitAt: T.hit, equip: 'pickaxe', rate: 36, trail: [T.back + 0.02, T.hit + 0.01],
+    fn(u, P, fx) {
+      twoHand(P, fx, u < HOLD);
+      const since = (u - T.hit) * T.dur;
+      const shake = since > 0 ? Math.sin(since * 60) * Math.exp(-since * 11) : 0;
+      const g = again
+        ? gripPath(u, [0, PICK_STUCK.pos, PICK_STUCK.dir], [0.12, [-0.02, 0.12, 0.15], [-0.15, -0.1, 0.98]], // 살짝 젖혀 뽑는다
+          [T.back, PICK_UP.pos, PICK_UP.dir], [T.hit, PICK_STUCK.pos, PICK_STUCK.dir, 'in'], [1, PICK_STUCK.pos, PICK_STUCK.dir])
+        : gripPath(u, [0, CLUB_READY_POS, CLUB_READY], [T.back, PICK_UP.pos, PICK_UP.dir], [T.hit, PICK_STUCK.pos, PICK_STUCK.dir, 'in'], [1, PICK_STUCK.pos, PICK_STUCK.dir]);
+      fx.grip = { pos: g.pos, dir: unit([g.dir[0], g.dir[1] + shake * 0.08, g.dir[2]]) };
+      // 들어 올릴 때 몸을 펴고 뒤로 살짝 젖혔다가, 내리찍으며 무릎을 굽히고 상체를 숙인다
+      crouch(P, kf(u, [0, 0.35 * s0], [T.back, 0.05], [T.hit, 0.4, 'in'], [HOLD, 0.35], [1, 0]));
+      P['spine.rx'] += kf(u, [0, 0.3 * s0], [T.back, -0.18], [T.hit, 0.32, 'in'], [HOLD, 0.28], [1, 0]) + shake * 0.03;
+      const tw = kf(u, [0, 0], [T.back, -0.3], [T.hit, 0.05, 'in'], [1, 0]);
+      P['spine.ry'] = tw;
+      P['pelvis.ry'] = tw * 0.3;
+      P['head.ry'] = -tw * 0.8; // 눈은 바위에
+      P['head.rx'] = kf(u, [0, 0.2 * s0], [T.back, -0.05], [T.hit, 0.25], [HOLD, 0.2], [1, 0]) - shake * 0.04;
+      P['root.sy'] = kf(u, [T.hit - 0.04, 0], [T.hit + 0.02, -0.04], [T.hit + 0.12, 0]); // 찍는 순간 몸이 살짝 눌린다
+      wideStance(P, kf(u, [0, s0], [0.25, 1], [HOLD, 1], [1, 0]));
+      armsDown(P, kf(u, [HOLD - 0.1, 0], [1, 1]));
+    },
+  };
+}
+
 // 삽질: 삽날을 눕혀(오목한 쪽이 위로) 앞 땅에 낮게 대고 → 몸을 실어 흙 속으로 쑥 밀어 넣고(맞는 순간) → 자루 끝을 눌러
-// 삽날을 들며 흙을 퍼 → 흙을 담은 채 들어 올려 → 허리를 오른쪽으로 틀며 삽날을 뒤집어 휙 던지고 → 제자리. 구덩이 파기·바위 치기에 쓴다
+// 삽날을 들며 흙을 퍼 → 흙을 담은 채 들어 올려 → 허리를 오른쪽으로 틀며 삽날을 뒤집어 휙 던지고 → 제자리. 구덩이 파기에 쓴다
 const DIG_FLAT = Math.PI / 2; // 자루 둘레로 돌려 삽날을 눕힌 각 (fx.grip.twist)
 const SHOVEL_SET = [[-0.01, 0.115, 0.15], [0.03, -0.5, 0.87]]; // 삽날을 눕혀 앞 땅에 댐
 const SHOVEL_IN = [[-0.01, 0.06, 0.19], [0.03, -0.42, 0.91]]; // 흙 속으로 쑥 밀어 넣음
@@ -1441,6 +1475,10 @@ Object.assign(ACTIONS, {
   fill,
   chopAgain: axeChop(true),
   chopAgain2: axeChop(true), // 같은 동작을 연달아 다시 재생하려고 이름만 다르게 하나 더 둔다
+  // 곡괭이질: 머리 위로 들었다가 앞 바위에 내리찍는다. 이어 찍기는 박힌 곡괭이를 뽑아 다시 든다
+  mine: pickMine(false),
+  mineAgain: pickMine(true),
+  mineAgain2: pickMine(true),
   // 몽둥이 내리치기: 허리와 어깨를 오른쪽 뒤로 크게 감으며 몽둥이를 오른 어깨 너머 뒤로 보냈다가(예비 동작),
   // 머리 위를 넘겨 몸 앞으로 번개처럼 내리치고(가속), 관성으로 왼쪽 아래까지 더 내려간 뒤(잔여 동작) 부르르 되튐.
   // 두 손이 쥔 자리와 몽둥이 방향은 fx.grip 으로 직접 정한다 (몸통 기준이라 허리를 틀면 함께 돈다).

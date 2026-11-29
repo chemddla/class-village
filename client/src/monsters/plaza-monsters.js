@@ -2,7 +2,7 @@
 // 가야 할 자리와 동작을 시계(Date.now)로 정하므로, 같은 서버에 들어온 사람들 화면에서 거의 같은 자리·같은 동작으로 보인다.
 // 맞는 판정도 (모두의 화면에 똑같이 보이는) 휘두르는 사람의 자리·방향으로 정하므로, 누가 때려도 모두의 화면에서 함께 맞는다.
 // (서버가 따로 몬스터를 관리하지 않는 맛보기용. 가까이 다가가면 내 화면에서만 깜짝 놀란다)
-import { PLAZA, WORLD, FIELD_MAP, monsterStats, defCut } from '../../../shared/world.js';
+import { PLAZA, PLAZA_PAVED, WORLD, FIELD_MAP, monsterStats, defCut } from '../../../shared/world.js';
 import * as THREE from 'three';
 import { curveDrop, blobGeometry } from '../materials.js';
 import { createNalgaekong } from './nalgaekong.js';
@@ -57,9 +57,9 @@ const NOTICE_NEAR = 2.0; // 이만큼 가까이 오면 깜짝 놀람 (m)
 const NOTICE_COOL = 8; // 한 번 놀란 뒤 다시 놀라기까지 (초)
 // 체력·공격력·방어력 등은 종류마다 shared/world.js MONSTERS
 const HP_RESET = 10; // 이 시간 동안 안 맞으면 다시 멀쩡해짐 (초)
-const RESPAWN = 4; // 쓰러져 사라진 뒤 다시 나타나기까지 (초)
+const RESPAWN = 8; // 쓰러져 사라진 뒤 다시 나타나기까지 (초)
 const KNOCK = 1.1; // 맞았을 때 밀려나는 첫 빠르기 (m/s)
-const PAVE = 0.05; // 광장 돌바닥 두께 (village.js buildPlaza): 광장 안에서는 이 위에 서야 발이 묻히지 않는다
+const PAVE = PLAZA_PAVED ? 0.05 : 0; // 광장 돌바닥 두께 (village.js buildPlaza): 광장 안에서는 이 위에 서야 발이 묻히지 않는다
 // 성격별 움직임 (모두 내 화면에서만: 내 캐릭터를 보고 움직인다)
 const SIGHT = 3.5; // 이만큼 가까이 오면 발견 (m)
 const WAKE_NEAR = 1.6; // 자는 몬스터는 이만큼 가까이 와야 깸 (m)

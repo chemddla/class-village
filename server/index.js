@@ -7,13 +7,16 @@ import { WebSocketTransport } from '@colyseus/ws-transport';
 import { schema, MapSchema, ArraySchema, StateView } from '@colyseus/schema';
 import {
   ANIM, ANIM_MAX, TOOLS, ARROW, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook,
-  WORLD, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, ROCKS_GONE, groundKind,
+  WORLD, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, ROCKS_GONE, MINE_REACH, groundKind,
   FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, SEEDS, HALF, FIELD, inField,
   PORTALS, PORTAL, portalArrive, RARITY, waterNear, waterAt, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, JOB_LEVEL, canWield,
 } from '../shared/world.js';
 import { setupBugs } from './bugs.js';
-import { setupShop, hasTool } from './shop.js';
+import { setupBuild } from './build.js';
+import { setupShop, hasTool, TUT_MAX } from './shop.js';
 import { MONEY_MAX, ownList, ownText } from '../shared/shop.js';
+import { rollLoot } from '../shared/loot.js';
+import { BUILDINGS, ALWAYS_OPEN, AGE_MAX, cleanVillage, onNewBridge, standing } from '../shared/ages.js';
 import * as classes from './classes.js';
 import { verifyGoogle, FIREBASE_PROJECT } from './google-auth.js';
 
@@ -75,8 +78,9 @@ const Player = schema({
   dex: { map: 'uint16' }, // 도감: 잡아 본 물고기 id → 지금까지 잡은 마릿수
   xp: 'uint32', // 지금까지 모은 경험치 (레벨은 levelOf 로 계산)
   job: 'string', // 직업 (JOBS 열쇠, 비어 있으면 모험가). 스텟은 레벨·직업으로 계산
-  c: 'uint32', // 가진 돈 (C). 상점 터의 상인에게 물건을 팔아 번다 (server/shop.js)
-  own: 'string', // 가진 도구 이름을 쉼표로 ('axe,net'). 처음에는 아무것도 없고 상점에서 산다
+  c: 'uint32', // 가진 돈 (C). 상점 계산대에서 물건을 팔아 번다 (server/shop.js)
+  own: 'string', // 가진 도구 이름을 쉼표로 ('axe,net'). 처음에는 아무것도 없고 상점에서 사거나 작업대에서 만든다
+  tut: 'uint8', // 튜토리얼에서 다 한 단계 수 (client/src/shop.js TUT)
   fps: 'uint8', // 선생님 관찰용 (tools/observe.js): 화면이 10초마다 알려 주는 평균 FPS · 가장 느린 0.5초의 FPS · 가장 긴 장면(×10ms) · 화질
   fpsLow: 'uint8',
   hitch: 'uint8',
@@ -135,7 +139,7 @@ const VillageState = schema({
   drops: { map: Drop }, // 땅에 떨어진 과일·목재: 번호 → 자리
   bugs: { map: Bug }, // 곤충: 번호 → 종류·자리
   holes: { map: Hole }, // 삽으로 판 구덩이: 번호 → 자리
-  rocksGone: { map: 'uint8' }, // 삽으로 깨뜨려 지금 없는 바위: 바위 번호 → 1
+  rocksGone: { map: 'uint8' }, // 곡괭이로 깨뜨려 지금 없는 바위: 바위 번호 → 1
   plants: { map: Plant }, // 구덩이에 심은 과일·꽃: 번호 → 자리·단계
   fossils: { map: FossilSpot }, // 화석 자리: 번호 → 자리
 }, 'VillageState');
@@ -206,9 +210,10 @@ class VillageRoom extends Room {
     for (let i = 0; i < FOSSIL_SPOTS.village; i++) this.addFossilSpot(false);
     for (let i = 0; i < FOSSIL_SPOTS.field; i++) this.addFossilSpot(true);
     if (!this.state.bugs) this.state.bugs = new MapSchema();
+    setupBuild(this, { all: !this.classCode });
+    setupShop(this); // 상점: 팔기·사기 (처음에는 아무 장비도 없이 시작해 튜토리얼대로 번 돈으로 산다) // 마을 공동 건설 (체험 마을은 모든 공사가 열려 있다)
     // 학생마다 지금 움직이는 빠르기 (곤충이 놀라는지 볼 때 씀): 0.4초 넘게 움직임이 없으면 멈춘 것으로 본다
     this.speeds = new Map();
-    setupShop(this); // 상점: 팔기·사기 (처음에는 아무 장비도 없이 시작해 튜토리얼대로 번 돈으로 산다)
     setupBugs(this, Bug, (sid) => {
       const v = this.speeds.get(sid);
       return v && Date.now() - v.t < 400 ? v.v : 0;
@@ -231,42 +236,58 @@ class VillageRoom extends Room {
       }
     }, 1000);
 
-    // 과일나무 흔들기: [과일나무 번호]. 나무 가까이 있으면 남은 과일 중 3~4개가 나무 둘레 땅에 떨어진다
-    this.onMessage('shake', (client, k) => {
+    // 나무 흔들기 (맨손 F): [나무 번호] (WORLD.trees, 들판 나무 포함). 모든 나무에서 목재가 하나 떨어지고,
+    // 과일나무면 남은 과일 중 3~4개도 떨어진다. 한 그루는 SHAKE_MAX 번까지 (모두가 함께 씀), 다 흔들면 SHAKE_RESET 초 뒤 다시 찬다
+    this.shakeLeft = new Map(); // 나무 번호 → { n: 남은 횟수, at: 다시 차는 시각 }
+    const dropNear = (t, f, extra) => {
+      // 나무 둘레 고리 모양 자리에 흩어진다 (갈 수 없는 곳은 피함)
+      let x = t.x;
+      let z = t.z + t.r + 0.6;
+      for (let tries = 0; tries < 12; tries++) {
+        const a = Math.random() * Math.PI * 2;
+        const d = t.r + 0.45 + Math.random() * 0.8;
+        const tx = t.x + Math.cos(a) * d;
+        const tz = t.z + Math.sin(a) * d;
+        if (!isBlocked(tx, tz, 0.15)) { x = tx; z = tz; break; }
+      }
+      const id = String(++this.dropId);
+      const d = new Drop();
+      d.x = toCm(x);
+      d.z = toCm(z);
+      d.f = f;
+      Object.assign(d, extra);
+      this.state.drops.set(id, d);
+      this.dropAt.set(id, Date.now() + DROP_LIFE * 1000);
+    };
+    this.onMessage('shake', (client, i) => {
       const p = this.state.players.get(client.sessionId);
-      k = Number(k);
-      if (!p || !Number.isInteger(k) || k < 0 || k >= WORLD.fruitTrees.length) return;
+      i = Number(i);
+      if (!p || !Number.isInteger(i) || i < 0 || i >= WORLD.trees.length) return;
       const now = Date.now();
       if (now - (client.userData?.shakeAt ?? 0) < 600) return; // 너무 빠른 연속 흔들기는 무시
-      const t = WORLD.trees[WORLD.fruitTrees[k]];
+      const t = WORLD.trees[i];
       if (Math.hypot(fromCm(p.x) - t.x, fromCm(p.z) - t.z) > t.r + PICK_REACH) return;
-      const left = this.state.fruitLeft[k];
-      if (left <= 0) return;
       client.userData = { ...client.userData, shakeAt: now };
-      const [lo, hi] = SHAKE_DROP;
-      const n = Math.min(left, lo + Math.floor(Math.random() * (hi - lo + 1)));
-      this.state.fruitLeft[k] = left - n;
-      for (let i = 0; i < n; i++) {
-        // 나무 둘레 고리 모양 자리에 흩어진다 (갈 수 없는 곳은 피함)
-        let x = t.x;
-        let z = t.z + t.r + 0.6;
-        for (let tries = 0; tries < 12; tries++) {
-          const a = Math.random() * Math.PI * 2;
-          const d = t.r + 0.45 + Math.random() * 0.8;
-          const tx = t.x + Math.cos(a) * d;
-          const tz = t.z + Math.sin(a) * d;
-          if (!isBlocked(tx, tz, 0.15)) { x = tx; z = tz; break; }
+      let s = this.shakeLeft.get(i);
+      if (s && s.n <= 0 && now >= s.at) s = null; // 10분이 지나 다시 찼다
+      if (!s) s = { n: SHAKE_MAX, at: 0 };
+      if (s.n <= 0) { client.send('shakeRest', Math.ceil((s.at - now) / 60000)); return; }
+      s.n -= 1;
+      if (s.n <= 0) s.at = now + SHAKE_RESET * 1000;
+      this.shakeLeft.set(i, s);
+      dropNear(t, shakeWood(i), { k: -1, t: i + 1 }); // 목재 하나 (찍은 나무에서 떨어지는 연출)
+      const k = WORLD.fruitTrees.indexOf(i);
+      const left = k >= 0 ? this.state.fruitLeft[k] : 0;
+      if (left > 0) {
+        const [lo, hi] = SHAKE_DROP;
+        const n = Math.min(left, lo + Math.floor(Math.random() * (hi - lo + 1)));
+        this.state.fruitLeft[k] = left - n;
+        for (let j = 0; j < n; j++) {
+          dropNear(t, fruitOf(k), { k });
+          this.regrow.push({ k, at: now + FRUIT_REGROW * 1000 });
         }
-        const id = String(++this.dropId);
-        const d = new Drop();
-        d.x = toCm(x);
-        d.z = toCm(z);
-        d.f = fruitOf(k);
-        d.k = k;
-        this.state.drops.set(id, d);
-        this.dropAt.set(id, now + DROP_LIFE * 1000);
-        this.regrow.push({ k, at: now + FRUIT_REGROW * 1000 });
       }
+      if (s.n <= 0) client.send('shakeRest', 0); // 방금 마지막으로 흔들었다
     });
 
     // ── 낚시: 던지기(cast) → 서버가 물고기와 그 물고기가 오는 흐름(나타남·톡톡·덥석)을 정해 알려 줌(fishOn)
@@ -405,9 +426,9 @@ class VillageRoom extends Room {
 
     // ── 삽 ──
     // 파기: [x, z](cm). 몸 가까이의 풀밭·모래만, 다른 구덩이와 겹치지 않게. 너무 많으면 오래된 것부터 메워진다
-    // 덮기: [구덩이 번호]. 바위 치기: [바위 번호]. ROCK_HP 번 치면 깨져 돌멩이가 떨어지고, ROCK_REGROW 초 뒤 다시 생긴다
+    // 덮기: [구덩이 번호]. (바위는 곡괭이로 캔다: 아래 'mine')
     this.holeId = 0;
-    this.rockHp = new Map(); // 바위 번호 → 남은 체력
+    this.rockHp = new Map(); // 바위 번호 → 남은 체력 (곡괭이로 찍을 때마다 1씩)
     const shovelReady = (client) => {
       const now = Date.now();
       if (now - (client.userData?.shovelAt ?? 0) < 450) return false; // 너무 빠른 연속 삽질은 무시
@@ -509,33 +530,46 @@ class VillageRoom extends Room {
       if (Math.hypot(fromCm(h.x) - fromCm(p.x), fromCm(h.z) - fromCm(p.z)) > DIG_HOLE.reach + 0.3) return;
       this.state.holes.delete(String(id));
     });
-    this.onMessage('smash', (client, i) => {
+    // ── 곡괭이 ──
+    // 바위 찍기: [바위 번호]. 찍을 때마다 돌이 하나 바위 옆(찍은 쪽)에 떨어진다 (가끔 반짝이는 돌).
+    // ROCK_HP 번 찍으면 바위가 깨져 사라지고, ROCK_REGROW 초 뒤 다시 생긴다
+    this.onMessage('mine', (client, i) => {
       const p = this.state.players.get(client.sessionId);
       i = Number(i);
       const r = WORLD.rocks[i];
-      if (!p || !r || this.state.rocksGone.has(String(i)) || !shovelReady(client)) return;
-      if (Math.hypot(r.x - fromCm(p.x), r.z - fromCm(p.z)) > r.r + DIG_HOLE.reach) return;
+      if (!p || !r || !Number.isInteger(i) || this.state.rocksGone.has(String(i)) || !hasTool(p, 'pickaxe')) return;
+      const px = fromCm(p.x);
+      const pz = fromCm(p.z);
+      if (Math.hypot(r.x - px, r.z - pz) > r.r + MINE_REACH) return;
+      const now = Date.now();
+      if (now - (client.userData?.mineAt ?? 0) < 400) return; // 너무 빠른 연속 찍기는 무시
+      client.userData = { ...client.userData, mineAt: now };
       const hp = (this.rockHp.get(i) ?? ROCK_HP) - 1;
       this.broadcast('rockHit', [client.sessionId, i, hp]); // 모두의 화면에서 바위가 흔들리고 조각이 튄다
+      // 돌: 찍은 사람의 왼쪽이나 오른쪽 옆 바위 둘레에 툭 (정면이면 발밑에 깔려 안 보인다 · 갈 수 없는 곳은 피함)
+      const base = Math.atan2(px - r.x, pz - r.z);
+      let x = r.x + Math.sin(base + 1) * (r.r + 0.4);
+      let z = r.z + Math.cos(base + 1) * (r.r + 0.4);
+      for (let tries = 0; tries < 10; tries++) {
+        const a = base + (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 0.7);
+        const d = r.r + 0.3 + Math.random() * 0.4;
+        const tx = r.x + Math.sin(a) * d;
+        const tz = r.z + Math.cos(a) * d;
+        if (!isBlocked(tx, tz, 0.15)) { x = tx; z = tz; break; }
+      }
+      const dr = new Drop();
+      dr.x = toCm(x);
+      dr.z = toCm(z);
+      dr.f = Math.random() < 0.15 ? 'shinystone' : 'stone';
+      dr.k = -1;
+      const id = String(++this.dropId);
+      this.state.drops.set(id, dr);
+      this.dropAt.set(id, now + DROP_LIFE * 1000);
       if (hp > 0) { this.rockHp.set(i, hp); return; }
-      // 깨짐: 바위가 사라지고 그 자리에 돌이 두세 개 (가끔 반짝이는 돌)
+      // 깨짐: 바위가 사라지고, 한참 뒤 다시 생긴다
       this.rockHp.delete(i);
       this.state.rocksGone.set(String(i), 1);
       ROCKS_GONE.add(i);
-      const now = Date.now();
-      const n = 2 + (Math.random() < 0.4 ? 1 : 0);
-      for (let k = 0; k < n; k++) {
-        const a = Math.random() * Math.PI * 2;
-        const d = Math.random() * r.r * 0.8;
-        const dr = new Drop();
-        dr.x = toCm(r.x + Math.cos(a) * d);
-        dr.z = toCm(r.z + Math.sin(a) * d);
-        dr.f = Math.random() < 0.15 ? 'shinystone' : 'stone';
-        dr.k = -1;
-        const id = String(++this.dropId);
-        this.state.drops.set(id, dr);
-        this.dropAt.set(id, now + DROP_LIFE * 1000);
-      }
       this.clock.setTimeout(() => {
         this.state.rocksGone.delete(String(i));
         ROCKS_GONE.delete(i);
@@ -596,6 +630,7 @@ class VillageRoom extends Room {
       const lv = Number.isFinite(msg?.lv) ? msg.lv : undefined;
       const known = typeof kind === 'string' && Object.hasOwn(MONSTERS, kind);
       const id = monId(msg?.id);
+      if (id === 'b0' && known) this.bossDown(kind); // 들판 필드보스: 시대를 넘기는 조건 (server/build.js)
       if (id && known) {
         if (this.monKilled.get(id) > now - MON_KILL_DUP) return; // 둘이 거의 같이 막타를 쳤다: 한 번만 나눈다
         this.monKilled.set(id, now);
@@ -604,10 +639,12 @@ class VillageRoom extends Room {
         if (f) {
           const got = shareXp((sid) => killXp(kind, lv, levelOf(this.state.players.get(sid)?.xp ?? 0).lv), f.dealt, f.taken);
           for (const [sid, xp] of got) { const q = this.state.players.get(sid); if (q) q.xp += xp; }
+          for (const sid of got.keys()) this.giveLoot(sid, kind); // 함께 싸운 학생마다 부산물을 따로 굴린다
           if (got.size) return;
         }
       }
       p.xp += known ? killXp(kind, lv, levelOf(p.xp).lv) : XP.monster;
+      if (known) this.giveLoot(client.sessionId, kind);
     });
     // 몬스터 피해 나누기: 몬스터는 각자 화면이 움직이므로, 누가 때린 피해(그 화면에서 굴린 값)를 모두에게 그대로 전해
     // 모든 화면에서 체력이 같게 깎이도록 한다. 서버는 기여도(준 피해·받은 피해)를 세어 쓰러뜨리면 경험치를 나눈다
@@ -798,7 +835,7 @@ class VillageRoom extends Room {
       // 메시지 사이 시간만 보면, 통신이 잠깐 밀려 두 메시지가 한꺼번에 도착할 때(사이 시간 0) 달리던 학생이 뒤로 튕긴다
       const budget = Math.min((prev.b ?? 0) + RUN_SPEED * dt * 1.6, RUN_SPEED * 1.5 * 1.6);
       const cuffed = p.cuff; // 수갑 찬 동안은 제자리 (동작 번호만 받는다)
-      if (dist > (cuffed ? 0.05 : budget + 0.4) || isBlocked(x, z, 0.2)) {
+      if (dist > (cuffed ? 0.05 : budget + 0.4) || (isBlocked(x, z, 0.2) && !onNewBridge(x, z, standing(this.village), 0.2))) {
         // 이상한 이동 → 마지막 정상 위치로 되돌림
         client.send('fix', [toCm(prev.x), toCm(prev.z)]);
         return;
@@ -915,13 +952,26 @@ class VillageRoom extends Room {
     return who;
   }
 
+  // 몬스터 부산물 (shared/loot.js): 쓰러뜨린 몬스터 종류의 부산물을 가방에 넣고 그 학생에게 알린다 (loot: [부산물 id, 개수])
+  giveLoot(sid, kind) {
+    const p = this.state.players.get(sid);
+    const got = p && rollLoot(kind);
+    if (!got) return;
+    const [id, n] = got;
+    const have = p.bag.get(id) ?? 0;
+    const add = Math.min(n, BAG_MAX - have);
+    if (add <= 0) return;
+    p.bag.set(id, have + add);
+    this.clients.find((c) => c.sessionId === sid)?.send('loot', [id, add]);
+  }
+
   // 학생 저장: 가방·도감·경험치·직업·외형·색 (체험 학생은 저장하지 않음)
   saveOf(sessionId) {
     const p = this.state.players.get(sessionId);
     const who = p && this.who?.get(sessionId);
     if (!who) return;
     classes.storeSave(this.classCode, who.id, {
-      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own,
+      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, tut: p.tut,
     });
   }
   saveAll() {
@@ -937,6 +987,7 @@ class VillageRoom extends Room {
     if (typeof save.job === 'string' && (save.job === '' || JOBS[save.job]?.main)) p.job = save.job;
     p.c = n(save.c, MONEY_MAX);
     p.own = ownText(ownList(save.own));
+    p.tut = n(save.tut, TUT_MAX);
     // 색은 들어올 때 입장 화면에서 고른 것을 그대로 쓴다 (저장한 색은 나중에 다른 기기에서 처음 들어올 때 쓰려고 남겨 둠)
     if (FREE_LOOK && typeof save.look === 'string' && save.look.length > 2 && !p.look.length) p.look = cleanLook(safeJson(save.look));
   }
@@ -977,6 +1028,7 @@ class VillageRoom extends Room {
     p.job = '';
     p.c = 0; // 처음에는 돈도 장비도 없다
     p.own = '';
+    p.tut = 0;
     if (!auth.guest) {
       // 같은 학생이 다른 기기·새 탭으로 들어오면 예전 자리를 먼저 저장하고 내보낸다 (저장이 엇갈려 지워지지 않게)
       for (const [sid, w] of this.who) {
@@ -1090,7 +1142,27 @@ const TEACHER_API = {
   edit: (c, b) => classes.editStudent(c, b.id, b),
   reset: (c, b) => classes.resetKey(c, b.id),
   remove: (c, b) => classes.removeStudent(c, b.id),
+  // 마을 공동 건설: 상태 보기 · 공사 열고 닫기 · 다음 시대로 넘기기 (선생님 판단)
+  village: (c) => ({ village: villageOf(c.code).v }),
+  openBuild: (c, b) => changeVillage(c.code, (v) => {
+    if (!Object.hasOwn(BUILDINGS, b.id) || (ALWAYS_OPEN.includes(b.id) && !b.on)) return; // 상점·작업장은 닫을 수 없다
+    v.open = v.open.filter((id) => id !== b.id);
+    if (b.on) v.open.push(b.id);
+  }),
+  nextAge: (c) => changeVillage(c.code, (v) => { if (v.age < AGE_MAX) v.age += 1; }, (r, v) => r.broadcast('age', [v.age])),
 };
+// 학급 마을 건설 상태: 마을이 열려 있으면 그 방의 것, 아니면 저장해 둔 것
+function villageOf(code) {
+  for (const r of rooms) if (r.classCode === code) return { v: r.village, r };
+  return { v: cleanVillage(classes.loadVillage(code)), r: null };
+}
+function changeVillage(code, fn, after) {
+  const { v, r } = villageOf(code);
+  fn(v);
+  classes.storeVillage(code, v);
+  if (r) { r.broadcast('village', v); after?.(r, v); }
+  return { village: v };
+}
 function online(code) {
   const ids = [];
   for (const r of rooms) if (r.classCode === code) for (const w of r.who.values()) ids.push(w.id);

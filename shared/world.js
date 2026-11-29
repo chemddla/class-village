@@ -52,13 +52,14 @@ export const ANIM = {
   STRIKE_CLUB: 58, STRIKE_SWORD: 59, STRIKE_DAGGER: 60, // 강타 스킬: 몽둥이 · 목검 · 나무 단검 (기본 공격 한 타를 더 크고 세게: 몽둥이·단검은 마지막 타, 목검은 2타 사선 베기)
   STRIKE_BOW: 61, STRIKE_BOW_SHOT: 62, // 강타 스킬 · 활: A를 누르고 있는 동안 시위를 끝까지 당긴 채 기를 모으고, 떼면 쏜다 (화살이 하나를 꿰뚫고 다음 것까지 맞힌다)
   STRIKE_STAFF: 63, // 강타 스킬 · 지팡이: A를 누르고 있는 동안 제자리에서 눈을 감고 기를 모아 마나를 빠르게 채운다
-  DIG: 64, // 삽질: 삽을 들어 앞 땅에 꽂았다가 흙을 떠서 옆으로 (구덩이 파기·바위 깨기)
+  DIG: 64, // 삽질: 삽을 들어 앞 땅에 꽂았다가 흙을 떠서 옆으로 (구덩이 파기)
   FILL: 65, // 구덩이 덮기: 옆에 쌓인 흙을 삽으로 긁어 구덩이에 밀어 넣고, 삽 등으로 톡톡 다진다
   CUFFED: 66, // 수갑: 친구를 너무 많이 때린 벌로 1분 동안 손을 모은 채 꼼짝 못 함
+  MINE: 67, MINE2: 68, MINE3: 69, // 곡괭이질: 머리 위로 들었다가 앞 바위에 내리찍기 · 박힌 곡괭이를 뽑아 이어 찍기 (같은 동작, 번갈아 재생)
 };
 export const ANIM_MAX = Math.max(...Object.values(ANIM));
 // 손에 드는 도구 (번호로 주고받음). 맨손은 채집
-export const TOOLS = ['none', 'axe', 'rod', 'club', 'woodSword', 'bow', 'net', 'staff', 'dagger', 'shovel']; // net: 잠자리채(+ 왼손 채집통), dagger: 나무 단검, shovel: 삽
+export const TOOLS = ['none', 'axe', 'rod', 'club', 'woodSword', 'bow', 'net', 'staff', 'dagger', 'shovel', 'pickaxe']; // net: 잠자리채(+ 왼손 채집통), dagger: 나무 단검, shovel: 삽, pickaxe: 곡괭이
 // 활: 화살통에 넣고 다니는 화살 최대 개수 · 날아가는 빠르기(m/초) · 날아가는 거리(m)
 export const ARROW = { max: 30, speed: 24, range: 20 };
 // 마법 지팡이: 에너지 볼 한 발에 드는 마나 · 날아가는 빠르기(m/초) · 날아가는 거리(m)
@@ -66,9 +67,7 @@ export const BOLT = { cost: 7, speed: 8, range: 16, splash: 1, // speed: m/초 (
   charge: 1.2, chargeCost: 15, big: 2 }; // 기 모으기: 다 모으는 데 걸리는 시간(초) · 모으는 동안 1초에 드는 마나 · 다 모아 쏜 볼의 크기·터지는 둘레 배수
 export const LIFE_TOOLS = 3; // Q는 앞의 생활 도구만 돌림. 그 뒤(몽둥이·목검)는 인벤토리에서 꺼냄
 // 테스트 서버에서 광장에 놓는 생활 체험용 나무
-export const LIFE_SPOTS = [
-  { kind: 'tree', x: -3.6, z: 1.2 },
-];
+export const LIFE_SPOTS = []; // 광장 가운데 체험용 나무는 없앴다 (빈 광장. 나무는 숲에서 흔들고 찍는다)
 
 // 과일 나무 종류. 마을마다 '주된 과일' 하나가 정해져 마을 과일나무에 열린다 (다른 과일은 나중에 상점에서 산다)
 export const FRUITS = ['peach', 'apple', 'orange', 'pear'];
@@ -234,6 +233,8 @@ export function inStrike(ax, az, rot, bx, bz) {
   return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < 1.2;
 }
 export const PICK_REACH = 2.2; // 과일나무 둘레에서 이만큼 안이면 흔들 수 있음 (m)
+export const SHAKE_MAX = 3; // 나무 한 그루를 흔들 수 있는 횟수 (모든 나무, 모두가 함께 씀). 다 흔들면 SHAKE_RESET 초 뒤에 다시 3번
+export const SHAKE_RESET = 600; // 10분
 export const SHAKE_DROP = [3, 4]; // 과일나무를 흔들면 떨어지는 개수 (이 사이에서 무작위, 남은 것보다 많이는 안 떨어짐)
 export const GRAB_REACH = 1.3; // 땅에 떨어진 과일을 주울 수 있는 거리 (m)
 export const DROP_LIFE = 300; // 떨어진 과일이 땅에 남아 있는 시간 (초), 지나면 사라짐
@@ -393,10 +394,11 @@ export const BRIDGE = { x: 0, halfWidth: 1.3 };
 export const SPAWN = { x: 0, z: 3 };
 
 // ── 마을 배치 (2026-11-29 새로 짬) ──
-// 광장을 가운데 두고 큰길 네 갈래: 북쪽(다리 → 박물관 → 등대) · 남쪽(꽃집·마을회관 → 부두) · 서쪽(상점·공방 → 주택 마을) · 동쪽(대장간 → 과수원)
+// 광장을 가운데 두고 큰길 네 갈래: 북쪽(다리 → 박물관 → 등대) · 남쪽(꽃집·마을회관 → 부두) · 서쪽(상점·공방 → 주택 마을) · 동쪽(작업장 → 과수원)
 // 강 남쪽 서편은 사는 곳(집 터 30칸), 동편은 일하는 곳, 강 북쪽은 문화 구역, 나머지 숲은 재료를 캐는 곳
 // 광장: 돌만 깔린 빈 마당. 분수·의자·가로등은 나중에 학생들이 지을 것이라 지금은 없다
 export const PLAZA = { x: SPAWN.x, z: SPAWN.z, r: 8 };
+export const PLAZA_PAVED = false; // 광장 돌바닥: 일단 꺼 둠 (모래 마당만). 다시 깔려면 true
 export const inPlaza = (x, z, margin = 0) => Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r + margin;
 
 // 큰길·골목: 축에 나란한 네모 [x0, x1, z0, z1] (흙길, 나무가 나지 않고 땅을 팔 수 없다)
@@ -404,7 +406,7 @@ export const ROADS = [
   [-1.5, 1.5, -112, PLAZA.z - PLAZA.r + 0.5], // 북쪽 큰길: 광장 → 다리 → 박물관 → 등대
   [-1.5, 1.5, PLAZA.z + PLAZA.r - 0.5, 114], // 남쪽 큰길: 광장 → 마을회관 → 부두
   [-78, PLAZA.x - PLAZA.r + 0.5, 1.5, 4.5], // 서쪽 큰길 = 주택 마을 1번 길
-  [PLAZA.x + PLAZA.r - 0.5, 58, 1.5, 4.5], // 동쪽 큰길: 광장 → 대장간 → 과수원
+  [PLAZA.x + PLAZA.r - 0.5, 58, 1.5, 4.5], // 동쪽 큰길: 광장 → 작업장 → 과수원
   [-78, -28.5, 17.5, 20.5], // 주택 마을 2번 길
   [-78, -28.5, 33.5, 36.5], // 주택 마을 3번 길
   [-31.5, -28.5, -5, 43], // 주택 마을 동쪽 골목 (세 길을 잇는다)
@@ -418,28 +420,38 @@ export const onRoad = (x, z, margin = 0) => ROADS.some(([x0, x1, z0, z1]) => x >
 // 건물 터 (학생들이 재료를 모아 함께 짓는 자리, 위치 고정). door: 길이 있는 쪽 (표지판이 그쪽에 선다) 'n' -z · 's' +z · 'w' -x · 'e' +x
 export const PLOTS = [
   { id: 'board', name: '마을 게시판 터', x: -4.5, z: 14.5, w: 3, d: 2, door: 'e' },
-  { id: 'shop', name: '상점 터', x: -16, z: -2.5, w: 8, d: 6, door: 's' },
+  { id: 'shop', name: '상점 터', x: -16, z: -2.5, w: 8, d: 6, door: 's', signDx: 3.4 }, // 공사가 늘 열려 있다 (ages.js ALWAYS_OPEN) · 표지판은 계산대 오른쪽에
   { id: 'workshop', name: '가구 공방 터', x: -16, z: 9, w: 8, d: 6, door: 'n' },
-  { id: 'smithy', name: '대장간 터', x: 16, z: -2.5, w: 8, d: 6, door: 's' },
+  { id: 'smithy', name: '작업장 터', x: 16, z: -2.5, w: 8, d: 6, door: 's' },
   { id: 'seed', name: '꽃집 터', x: 7.5, z: 19, w: 8, d: 6, door: 'w' },
   { id: 'townhall', name: '마을회관 터', x: -9, z: 23.5, w: 12, d: 9, door: 'e' },
   { id: 'orchard', name: '공동 과수원 터', x: 42, z: 14, w: 16, d: 12, door: 'n' },
   { id: 'museum', name: '박물관 터', x: -10, z: -27, w: 10, d: 7, door: 'e' },
-  { id: 'bridgeW', name: '서쪽 다리 터', x: -49, z: -7.5, w: 3, d: 2, door: 's' },
-  { id: 'bridgeE', name: '동쪽 다리 터', x: 50, z: -6.5, w: 3, d: 2, door: 's' },
+  { id: 'bridgeW', name: '서쪽 다리 터', x: -49, z: -7.5, w: 3, d: 2, door: 's', signDx: 2.4 }, // 표지판은 다리로 가는 길 옆에
+  { id: 'bridgeE', name: '동쪽 다리 터', x: 50, z: -6.5, w: 3, d: 2, door: 's', signDx: 2.4 },
   { id: 'dock', name: '부두 터', x: 0, z: 117, w: 6, d: 5, door: 'n' },
   { id: 'lighthouse', name: '등대 터', x: 0, z: -116, w: 6, d: 6, door: 's' },
 ];
 // 표지판 자리: 터의 길 쪽 가장자리 가운데에서 0.2m 바깥 · 판이 길게 놓이는 방향 (ax, az) · 바깥 방향 (nx, nz)
+// signDx: 표지판을 가장자리를 따라 옆으로 비켜 세우는 거리 (다리처럼 길 한가운데를 막으면 안 될 때)
 export function plotSign(p) {
+  const g = plotSignAt(p);
+  const dx = p.signDx ?? 0;
+  return { ...g, x: g.x + g.ax * dx, z: g.z + g.az * dx };
+}
+function plotSignAt(p) {
   const out = 0.2;
   if (p.door === 'n') return { x: p.x, z: p.z - p.d / 2 - out, ax: 1, az: 0, nx: 0, nz: -1 };
   if (p.door === 'w') return { x: p.x - p.w / 2 - out, z: p.z, ax: 0, az: 1, nx: -1, nz: 0 };
   if (p.door === 'e') return { x: p.x + p.w / 2 + out, z: p.z, ax: 0, az: 1, nx: 1, nz: 0 };
   return { x: p.x, z: p.z + p.d / 2 + out, ax: 1, az: 0, nx: 0, nz: 1 };
 }
-// 상점 터의 상인: 표지판 오른쪽, 터 앞 가장자리에서 큰길(남쪽)을 바라보고 선다. 물건 팔기·사기는 shared/shop.js
-export const MERCHANT = { x: -12.6, z: 0.2, rot: 0, name: '상인 다람' };
+// 상점 건물 앞 계산대: 사람(상인) 없이 계산대 앞에서 F로 팔고 산다 (shared/shop.js). 반이 상점을 다 지어야 쓸 수 있다
+// x, z 는 학생이 서는 계산대 앞자리 · 계산대 판은 x -18.3 ~ -13.7, z 0.3 ~ 0.9 (client/src/build.js 상점 모양)
+export const SHOP_COUNTER = { x: -16, z: 1.4, name: '상점' };
+// 작업장 터의 작업대: 처음부터 놓여 있어 F로 목재·돌·부산물로 몽둥이·도구를 만든다 (작업장 건물은 반이 함께 짓는다). 표지판 오른쪽
+// 마을 사람(NPC)은 두지 않는다. 상점 계산대·작업대 모두 사람 없이 물건만
+export const WORKBENCH = { x: 18.8, z: 0.3, name: '작업대' };
 
 // 집 터 30칸 (주택 마을): 동서로 난 길 세 줄(1·2·3번 길) 양쪽에 5칸씩. 한 칸 7m × 6.5m, 문은 길 쪽
 // 번호: 1번 길 북쪽 1~5 · 남쪽 6~10 · 2번 길 북쪽 11~15 · 남쪽 16~20 · 3번 길 북쪽 21~25 · 남쪽 26~30 (동쪽 → 서쪽)
@@ -561,7 +573,7 @@ export function generateWorld(seed = 20261118) {
   const colliders = [...trees.map((o) => ({ x: o.x, z: o.z, r: o.r })), ...rocks.map((o, i) => ({ x: o.x, z: o.z, r: o.r, rock: i })), ...propCircles];
   // 건물 터 표지판 기둥·판 (길 쪽)
   for (const p of PLOTS) { const g = plotSign(p); colliders.push({ x: g.x + g.nx * 0.05, z: g.z + g.nz * 0.05, r: 0.35 }); }
-  colliders.push({ x: MERCHANT.x, z: MERCHANT.z, r: 0.4 }); // 상점 터의 상인 (shared/shop.js)
+  colliders.push({ x: WORKBENCH.x - 0.3, z: WORKBENCH.z, r: 0.45 }, { x: WORKBENCH.x + 0.3, z: WORKBENCH.z, r: 0.45 }); // 작업장 터의 작업대
   // 과일나무: 광장에서 조금 떨어진 둥근 나무 중 가까운 8그루 (번호 목록)
   const fruitTrees = trees
     .map((t, i) => ({ i, d: Math.hypot(t.x - SPAWN.x, t.z - SPAWN.z), k: t.kind }))
@@ -610,6 +622,19 @@ export const FIELD_MONSTERS = [
   [31, -49, 2.4, ['haak', 18], ['banjjok', 17]], [18, -62, 2.4, ['haak', 19], ['mongdang', 18]], [-9, -47, 2.2, ['banjjok', 17]],
   // 입구 풀밭 짹짹이 (Lv1~2): 날개콩 사이사이 콩콩. 맨 끝에 붙여 기존 몬스터 번호(f0, f1 …)는 그대로
   [1, 46, 1.8, ['jjaek', 1], ['jjaek', 1]], [-6, 39, 1.8, ['jjaek', 2], ['jjaek', 1]], [24, 52, 1.6, ['jjaek', 2]],
+  // 적던 몬스터 늘리기 (2026-11-29): 종류마다 10마리쯤 되게. 레벨은 포탈에서 떨어진 거리대로, 둘이 사는 자리는 합동 모션 짝으로 (뒤에 붙여 번호 그대로)
+  // 입구 (Lv1~3): 짹짹이
+  [14, 60, 1.8, ['jjaek', 1], ['jjaek', 1]], [6, 34, 1.8, ['jjaek', 2], ['jjaek', 1]], [-12, 63, 1.6, ['jjaek', 2]],
+  // 안쪽 (Lv3~7): 똑딱이 색칠 · 똑딱이 앉기 · 하트 그리기 · 구구
+  [-6, 22, 2.2, ['ttok', 5], ['kkreyong', 6]], [40, 48, 2.2, ['ttok', 4], ['gugu', 4]], [-30, 40, 2.2, ['mongdang', 6], ['ttok', 7]], [20, 20, 1.6, ['gugu', 3]],
+  // 가운데 (Lv7~12)
+  [-20, -8, 2.2, ['ttok', 9], ['kkreyong', 10]], [36, 14, 2.2, ['kkreyong', 10], ['gugu', 9]], [-52, 40, 2.2, ['ttok', 11], ['gugu', 10]],
+  [0, -5, 2.2, ['mongdang', 9]], [-40, 22, 1.6, ['gugu', 8]],
+  // 북쪽 (Lv12~16)
+  [48, -5, 2.2, ['ttok', 13], ['kkreyong', 14]], [-14, -20, 2.2, ['kkreyong', 14], ['gugu', 13]], [5, -27, 2.2, ['kkakkak', 15], ['ttok', 16]],
+  [-60, -2, 2.2, ['mongdang', 13]], [60, -30, 1.6, ['gugu', 16]],
+  // 북쪽 끝 (Lv16~19): 깍깍이 나들이
+  [40, -40, 2.4, ['kkakkak', 17], ['ttok', 16]], [5, -62, 2.4, ['kkakkak', 18], ['kkreyong', 17]], [20, -48, 2.2, ['kkakkak', 19]],
 ].map(([x, z, r, ...mobs]) => ({ x: FIELD.x + x, z: FIELD.z + z, r, mobs: mobs.map(([kind, lv]) => ({ kind, lv })) }));
 // 몬스터 한 마리씩: 종류 · 레벨 · 도는 가운데 x,z · 반지름 r
 export const FIELD_MOBS = FIELD_MONSTERS.flatMap((s) => s.mobs.map((m, k) => ({ ...m, x: s.x, z: s.z, r: k ? s.r / 2 : s.r })));
@@ -775,15 +800,19 @@ function fieldBlocked(x, z, radius) {
   return false;
 }
 
+// 학생들이 지은 건물 (화면만 채운다: 한 화면 = 마을 하나. 서버는 학급 마을이 여럿이라 방마다 따로 본다 — server/build.js)
+// bridge(x, z, r): 새 다리 위인지 · solid(x, z, r): 다 지은 건물에 막히는지 (shared/ages.js 의 onNewBridge·inBuilt)
+export const BUILT_HOOK = { bridge: null, solid: null };
 // 막힌 곳인지 판정 (화면과 서버가 똑같이 사용)
 export function isBlocked(x, z, radius = PLAYER_RADIUS) {
   if (inField(x, z)) return fieldBlocked(x, z, radius);
   if (islandN(x, z) > shoreN(x, z) - BEACH.walk) return true; // 바다
   if (lakeDist(x, z) < radius * 0.3) return true; // 호수
-  const onBridge = Math.abs(x - BRIDGE.x) < BRIDGE.halfWidth - radius * 0.5;
+  const onBridge = Math.abs(x - BRIDGE.x) < BRIDGE.halfWidth - radius * 0.5 || !!BUILT_HOOK.bridge?.(x, z, radius);
   if (!onBridge && Math.abs(z - riverCenterZ(x)) < RIVER_HALF_WIDTH + radius * 0.3) return true;
+  if (BUILT_HOOK.solid?.(x, z, radius)) return true;
   for (const c of (radius <= 1 ? villageCollidersNear(x, z) : WORLD.colliders)) {
-    if (c.rock !== undefined && ROCKS_GONE.has(c.rock)) continue; // 삽으로 깨뜨린 바위는 지나갈 수 있다
+    if (c.rock !== undefined && ROCKS_GONE.has(c.rock)) continue; // 곡괭이로 깨뜨린 바위는 지나갈 수 있다
     const dx = x - c.x;
     const dz = z - c.z;
     const rr = c.r + radius;
@@ -791,7 +820,7 @@ export function isBlocked(x, z, radius = PLAYER_RADIUS) {
   }
   return false;
 }
-// 삽으로 깨뜨려 지금 없는 마을 바위 번호 (서버가 정하고, 화면은 서버 상태로 채운다)
+// 곡괭이로 깨뜨려 지금 없는 마을 바위 번호 (서버가 정하고, 화면은 서버 상태로 채운다)
 export const ROCKS_GONE = new Set();
 
 // 테스트 서버 광장 요소의 부딪힘 원
@@ -916,7 +945,7 @@ export function onGrass(x, z) {
   return true;
 }
 
-// ── 목재: 도끼로 나무를 한 번 찍을 때마다 하나씩 나무 밑동에 떨어진다 (F·클릭으로 주워 가방에, 나중에 대장간에서 무기·생활 도구를 만드는 재료) ──
+// ── 목재: 도끼로 나무를 한 번 찍을 때마다 하나씩 나무 밑동에 떨어진다 (F·클릭으로 주워 가방에, 나중에 작업장에서 무기·생활 도구를 만드는 재료) ──
 // 찍은 나무의 종류에서만 나온다: 흔함은 그 나무 목재, 보통은 단단한 원목, 희귀는 오래된 고목(같은 나무의 좋은 부분).
 // 나뭇가지는 어느 나무에서나, 황금 나무(전설)는 어느 나무에서나 아주 드물게 나오는 신기한 나무다.
 // tree: oak 둥근 나무(참나무) · pine 침엽수(소나무) · birch 키 큰 달걀꼴 나무(자작나무) · fruit 과일나무(복숭아나무), 없으면 어느 나무에서나
@@ -941,14 +970,19 @@ export const WOOD_BY_ID = Object.fromEntries(WOODS.map((w) => [w.id, w]));
 export const WOOD_ODDS = { common: 72, uncommon: 20, rare: 7, legend: 1 }; // 한 번 찍을 때 희귀도별 확률(%)
 export const WOOD_STOCK = 5; // 나무 한 그루에서 연달아 나오는 목재 수 (다 나오면 잠시 쉼)
 export const WOOD_REGROW = 40; // 쉰 나무에 목재가 하나씩 다시 차는 시간 (초)
-// 생활 도구 내구도: 이만큼 쓰면 부서진다 (대장간에서 새로 만든다). 도끼는 한 번 찍을 때 · 낚싯대는 한 번 던질 때 · 잠자리채는 한 번 휘두를 때 1씩 닳는다
-export const TOOL_DURABILITY = { axe: 40, rod: 30, net: 50, shovel: 40 }; // 기본 도구라 금방 닳는다 (대장간에서 더 튼튼한 도구로 바꾼다)
+// 생활 도구 내구도: 이만큼 쓰면 부서진다 (작업장에서 새로 만든다). 도끼는 한 번 찍을 때 · 낚싯대는 한 번 던질 때 · 잠자리채는 한 번 휘두를 때 1씩 닳는다
+export const TOOL_DURABILITY = { axe: 40, rod: 30, net: 50, shovel: 40, pickaxe: 40 }; // 기본 도구라 금방 닳는다 (작업장에서 더 튼튼한 도구로 바꾼다)
 export const CHOP_REACH = 2.2; // 나무 둘레에서 이만큼 안이면 목재가 나온다 (m)
 // 나무 번호 → 보이는 모양 (village.js 의 나무 종류와 같게). 광장 체험용 나무(번호 < 0)는 둥근 나무
 export function treeWoodKind(i) {
   if (i < 0) return 'oak';
   if (WORLD.fruitTrees.includes(i)) return 'fruit';
   return WORLD.trees[i].kind === 1 ? 'pine' : i % 3 === 2 ? 'birch' : 'oak';
+}
+// 흔들었을 때 떨어지는 목재 id: 그 나무의 흔한 목재 (과일나무는 복숭아나무 목재). 희귀한 것은 도끼로 찍어야 나온다
+export function shakeWood(i) {
+  const kind = treeWoodKind(i);
+  return WOODS.find((w) => w.rarity === 'common' && w.tree === kind)?.id ?? 'oak';
 }
 // 한 번 찍었을 때 나오는 목재 id: 그 나무에서 나올 수 있는 것 중 희귀도를 뽑는다 (흔한 것은 절반쯤 나뭇가지)
 export function rollWood(i, rnd = Math.random) {
@@ -1013,12 +1047,13 @@ export function solidAt(x, y, z, extra = [], pad = 0) {
   return null;
 }
 
-// ── 삽: 풀밭·모래를 파서 구덩이를 만들고(다시 누르면 덮는다), 바위는 여러 번 쳐서 깨뜨린다 ──
+// ── 삽: 풀밭·모래를 파서 구덩이를 만들고(다시 누르면 덮는다) · 곡괭이: 바위를 찍어 돌을 캔다 ──
 export const DIG_HOLE = { r: 0.42, max: 80, reach: 2.4 }; // 구덩이 반지름 · 마을에 있을 수 있는 최대 수(넘으면 오래된 것부터 메워짐) · 팔 수 있는 거리
 export const DIG_AHEAD = 0.9; // 삽날이 땅에 닿는 자리: 몸 앞으로 이만큼 (m, actions.js dig 를 재어 둔 값)
-export const ROCK_HP = 4; // 바위를 이만큼 치면 깨진다
+export const ROCK_HP = 4; // 곡괭이로 이만큼 찍으면 바위가 깨진다 (찍을 때마다 돌이 하나씩 나온다)
+export const MINE_REACH = 1.6; // 바위 둘레에서 이만큼 안이면 곡괭이가 닿는다 (m)
 export const ROCK_REGROW = 240; // 깨진 바위가 다시 생기는 시간 (초)
-// 바위가 깨지면 나오는 돌 (대장간 재료): 대부분 돌멩이, 가끔 반짝이는 돌
+// 곡괭이로 바위를 찍으면 나오는 돌 (작업장 재료): 대부분 돌멩이, 가끔 반짝이는 돌
 export const STONES = [
   { id: 'stone', name: '돌멩이', rarity: 'common', color: 0xb3ada2, price: 4 },
   { id: 'shinystone', name: '반짝이는 돌', rarity: 'uncommon', color: 0x9fd3e6, price: 30 },

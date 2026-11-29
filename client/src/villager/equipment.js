@@ -14,6 +14,10 @@ const WOOD = () => mat('#a8743f', { roughness: 0.8 });
 const DARK_WOOD = () => mat('#6e4526', { roughness: 0.8 });
 const METAL = () => mat('#dfe5ec', { roughness: 0.3, metalness: 0.35 });
 const LEATHER = () => mat('#5a3a2a', { roughness: 0.35 });
+// 나무 생활 도구 (나무 시대): 쇠 대신 단단한 나무를 깎아 만든 머리·날 + 끈으로 묶은 자리
+const HARD_WOOD = () => mat('#7a4a2a', { roughness: 0.85 }); // 깎아 만든 머리 (짙은 원목)
+const CARVED = () => mat('#c99a62', { roughness: 0.8 }); // 깎아 다듬은 날 끝 (밝은 속살)
+const ROPE = () => mat('#d9c08a', { roughness: 0.95 }); // 묶은 끈
 
 function part(geo, material, parent, name, [x, y, z] = [0, 0, 0]) {
   const m = new THREE.Mesh(geo, material);
@@ -48,7 +52,8 @@ function axe() {
   const g = new THREE.Group();
   g.name = '도끼';
   part(new THREE.CylinderGeometry(0.011, 0.013, 0.38, 8), WOOD(), g, '도끼자루', [0, 0.09, 0]);
-  const head = mat('#8d939c', { roughness: 0.4, metalness: 0.4 });
+  const head = HARD_WOOD(); // 나무 도끼: 짙은 원목을 깎은 머리
+  for (const y of [0.215, 0.285]) part(new THREE.CylinderGeometry(0.0145, 0.0145, 0.012, 8), ROPE(), g, '묶은끈', [0, y, 0]);
   part(new THREE.BoxGeometry(0.02, 0.05, 0.05), head, g, '도끼머리', [0, 0.25, 0.02]);
   // 날: 끝으로 갈수록 넓어지는 쐐기 + 밝게 간 날끝
   const s = new THREE.Shape();
@@ -60,7 +65,7 @@ function axe() {
   const blade = new THREE.ExtrudeGeometry(s, { depth: 0.01, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 1 });
   blade.translate(0, 0, -0.005).rotateY(-PI / 2);
   part(blade, head, g, '도끼날', [0, 0.25, 0.035]);
-  part(new THREE.BoxGeometry(0.013, 0.086, 0.007).rotateX(0), METAL(), g, '날끝', [0, 0.25, 0.092]);
+  part(new THREE.BoxGeometry(0.013, 0.086, 0.007).rotateX(0), CARVED(), g, '날끝', [0, 0.25, 0.092]);
   part(new THREE.BoxGeometry(0.024, 0.04, 0.02), head, g, '도끼등', [0, 0.25, -0.014]);
   return grip(g);
 }
@@ -70,9 +75,10 @@ function axe() {
 function fishingRod() {
   const g = new THREE.Group();
   g.name = '낚싯대';
-  const BLANK = mat('#24555f', { roughness: 0.18, metalness: 0.15 });
-  const GOLD = mat('#d9b45a', { roughness: 0.25, metalness: 0.6 });
-  const SILVER = mat('#cfd6de', { roughness: 0.25, metalness: 0.7 });
+  // 나무 낚싯대: 가는 나무 대 + 끈으로 감은 마디 + 나무 릴 (모양은 그대로, 재질만 나무)
+  const BLANK = mat('#b98a56', { roughness: 0.75 });
+  const GOLD = ROPE();
+  const SILVER = mat('#8a5a36', { roughness: 0.8 });
   // 손잡이: 살짝 볼록한 코르크 + 끝의 검은 고무 꼭지 + 릴을 받치는 은빛 고리
   const cork = new THREE.CylinderGeometry(0.0105, 0.0115, 0.12, 14);
   const cp = cork.attributes.position;
@@ -81,7 +87,7 @@ function fishingRod() {
   part(cork, mat('#d6b27c', { roughness: 0.95 }), g, '손잡이', [0, -0.03, 0]);
   part(new THREE.SphereGeometry(0.0125, 14, 8).scale(1, 0.7, 1), mat('#2b2b2e', { roughness: 0.6 }), g, '고무꼭지', [0, -0.092, 0]);
   for (const y of [0.04, 0.09]) part(new THREE.CylinderGeometry(0.0095, 0.0095, 0.008, 14), SILVER, g, '릴시트', [0, y, 0]);
-  part(new THREE.CylinderGeometry(0.0085, 0.0085, 0.05, 12), mat('#3a3f46', { roughness: 0.4 }), g, '릴받침', [0, 0.065, 0]);
+  part(new THREE.CylinderGeometry(0.0085, 0.0085, 0.05, 12), DARK_WOOD(), g, '릴받침', [0, 0.065, 0]);
   // 낚싯대: 두 마디 (아래 굵게 → 끝 가늘게), 마디·밑동마다 금빛 띠
   part(new THREE.CylinderGeometry(0.0048, 0.0072, 0.2, 10), BLANK, g, '아랫마디', [0, 0.19, 0]);
   part(new THREE.CylinderGeometry(0.0022, 0.0048, 0.2, 10), BLANK, g, '윗마디', [0, 0.39, 0]);
@@ -99,7 +105,7 @@ function fishingRod() {
   reel.position.set(0.024, 0.065, 0);
   g.add(reel);
   part(new THREE.CylinderGeometry(0.017, 0.017, 0.016, 18).rotateZ(PI / 2), SILVER, reel, '릴몸통');
-  part(new THREE.CylinderGeometry(0.0135, 0.0135, 0.018, 18).rotateZ(PI / 2), mat('#27345a', { roughness: 0.35 }), reel, '줄감개');
+  part(new THREE.CylinderGeometry(0.0135, 0.0135, 0.018, 18).rotateZ(PI / 2), CARVED(), reel, '줄감개');
   part(new THREE.BoxGeometry(0.004, 0.01, 0.004), SILVER, reel, '릴다리', [-0.012, 0, 0]);
   part(new THREE.BoxGeometry(0.003, 0.022, 0.003), SILVER, reel, '손잡이대', [0.011, -0.009, 0]);
   part(new THREE.SphereGeometry(0.0045, 10, 8).scale(1, 1.3, 1), mat('#e9e3d6', { roughness: 0.5 }), reel, '릴손잡이', [0.011, -0.021, 0]);
@@ -134,9 +140,9 @@ function bugNet() {
   const R = 0.11;
   const top = L - 0.08;
   const hoopY = top + R;
-  const WIRE = mat('#3b8f5a', { roughness: 0.4, metalness: 0.2 });
+  const WIRE = mat('#a8743f', { roughness: 0.8 }); // 나무 잠자리채: 가는 나뭇가지를 둥글게 휜 테
   part(new THREE.TorusGeometry(R, 0.0045, 8, 36), WIRE, g, '테', [0, hoopY, 0]);
-  part(new THREE.CylinderGeometry(0.0095, 0.0085, 0.03, 10), mat('#cfd6de', { roughness: 0.3, metalness: 0.6 }), g, '쇠고리', [0, top - 0.005, 0]);
+  part(new THREE.CylinderGeometry(0.0095, 0.0085, 0.03, 10), ROPE(), g, '묶은끈', [0, top - 0.005, 0]);
   // 그물 주머니: 테보다 깊은 자루 모양. 휘두르는 반대쪽(-Z)으로 늘어지며 끝이 아래로 처진다
   const D = 0.27;
   const prof = [];
@@ -159,6 +165,36 @@ function bugNet() {
   return grip(g);
 }
 
+// 곡괭이: 나무 자루 끝에 살짝 아래로 휜 쇠 머리. 앞(+Z)은 뾰족한 곡괭이 끝(밝게 간 날끝), 뒤(-Z)는 납작한 끌 끝
+// (도구 공간 +Y = 손잡이 → 머리, 내리찍는 쪽 = +Z)
+function pickaxe() {
+  const g = new THREE.Group();
+  g.name = '곡괭이';
+  part(new THREE.CylinderGeometry(0.011, 0.014, 0.42, 8), WOOD(), g, '곡괭이자루', [0, 0.09, 0]);
+  part(new THREE.CylinderGeometry(0.0145, 0.0145, 0.05, 8), LEATHER(), g, '손잡이', [0, -0.08, 0]);
+  const head = HARD_WOOD(); // 나무 곡괭이: 짙은 원목을 깎은 머리
+  const Y = 0.29;
+  part(new THREE.BoxGeometry(0.03, 0.04, 0.036), head, g, '곡괭이목', [0, Y, 0]);
+  part(new THREE.CylinderGeometry(0.0155, 0.0155, 0.014, 8), DARK_WOOD(), g, '쐐기', [0, Y + 0.025, 0]);
+  part(new THREE.CylinderGeometry(0.0148, 0.0148, 0.016, 8), ROPE(), g, '묶은끈', [0, Y - 0.032, 0]);
+  // 두 팔: 몸통에서 앞뒤로 뻗으며 끝이 자루 쪽(아래)으로 살짝 휜다
+  const arm = (dir) => {
+    const droop = 0.32;
+    const a = new THREE.Group();
+    a.position.set(0, Y, 0);
+    a.rotation.x = dir * droop; // 앞(+Z)은 아래로, 뒤(-Z)도 아래로 (dir 로 방향을 맞춤)
+    g.add(a);
+    return a;
+  };
+  const front = arm(1);
+  part(new THREE.ConeGeometry(0.016, 0.13, 8).rotateX(PI / 2), head, front, '곡괭이끝', [0, 0, 0.08]);
+  part(new THREE.ConeGeometry(0.006, 0.03, 8).rotateX(PI / 2), CARVED(), front, '날끝', [0, 0, 0.142]);
+  const back = arm(-1);
+  part(new THREE.BoxGeometry(0.026, 0.012, 0.09), head, back, '끌끝', [0, 0, -0.06]);
+  part(new THREE.BoxGeometry(0.03, 0.006, 0.012), CARVED(), back, '끌날', [0, 0, -0.106]);
+  return grip(g);
+}
+
 // 삽: 밝은 나무 자루(마디 띠 두 줄) 끝에 동글동글한 산호빛 D자 손잡이(왼손),
 // 반대쪽 끝에는 은빛 목과 발판, 살짝 오목하게 휜 민트빛 하트꼴 삽날(은빛 테두리). 오른손은 자루 가운데를 쥔다
 // (도구 공간 +Y = 손잡이 → 삽날, 삽날의 넓은 면은 앞(+Z)을 본다)
@@ -168,8 +204,9 @@ function shovel() {
   const SHAFT = mat('#e3b07a', { roughness: 0.7 });
   const BAND = mat('#b9824e', { roughness: 0.7 });
   const GRIP = mat('#ff8b78', { roughness: 0.45 });
-  const SILVER = mat('#d9e1e8', { roughness: 0.25, metalness: 0.55 });
-  const BLADE = mat('#7fd1b9', { roughness: 0.35, metalness: 0.15 });
+  // 나무 삽: 쇠목·발판·삽날 테 대신 짙은 원목, 삽날은 넓적하게 깎은 나무 판
+  const SILVER = HARD_WOOD();
+  const BLADE = CARVED();
   // 자루: 손잡이 쪽이 살짝 가늘다
   part(new THREE.CylinderGeometry(0.0115, 0.0105, 0.5, 12), SHAFT, g, '삽자루', [0, 0.04, 0]);
   for (const y of [-0.12, 0.2]) part(new THREE.CylinderGeometry(0.0128, 0.0128, 0.012, 12), BAND, g, '마디띠', [0, y, 0]);
@@ -203,7 +240,7 @@ function shovel() {
   const blade = bend(new THREE.ExtrudeGeometry(shape(1), extr).translate(0, 0.343, -0.002));
   part(blade, BLADE, g, '삽날');
   // 반짝이는 점 하나
-  part(new THREE.SphereGeometry(0.008, 8, 6).scale(1, 1.4, 0.4), mat('#ffffff', { roughness: 0.1 }), g, '반짝', [-0.025, 0.42, 0.013]).castShadow = false;
+  part(new THREE.CylinderGeometry(0.0142, 0.0142, 0.014, 12), ROPE(), g, '묶은끈', [0, 0.268, 0]); // 나무 삽: 반짝이 대신 묶은 끈
   // 퍼 올린 흙: 삽날 오목한 쪽에 소복이 (삽질하는 동안만 보인다: fx.dirt)
   const dirt = new THREE.Group();
   const SOIL = mat('#8a5a36', { roughness: 0.95 });
@@ -499,6 +536,7 @@ export const EQUIPMENT = {
   club: { label: '나무 몽둥이', right: club, carry: [-0.9, 0], twoHand: -0.056 }, // 두 주먹이 맞닿는 간격
   rod: { label: '낚싯대', right: fishingRod, carry: [-0.7, 0], twoHand: -0.07 },
   shovel: { label: '삽', right: shovel, carry: [-0.9, 0], twoHand: -0.17 }, // 왼손은 D자 손잡이 쪽
+  pickaxe: { label: '곡괭이', right: pickaxe, carry: [-0.9, 0], twoHand: -0.08 },
   net: { label: '잠자리채', right: bugNet, left: bugCase, carry: [-1.0, 0] }, // 오른손 잠자리채 + 왼손 채집통
   swordShield: { label: '검 + 방패', right: sword, left: shield, carry: [-0.5, 0] },
   woodSword: { label: '목검', right: woodSword, carry: [-0.5, 0] },

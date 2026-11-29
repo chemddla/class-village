@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
-  WORLD, HALF, LAKES, lakeEdge, lakeDist, MEADOWS, terrainH, PLOTS, plotSign, HOUSE_LOTS, HOUSE_LOT, ROADS, onRoad, inPlaza, BRIDGE, SPAWN, PLAZA, RIVER_HALF_WIDTH, RIVER_BANK_CLEAR, riverCenterZ,
+  WORLD, HALF, LAKES, lakeEdge, lakeDist, MEADOWS, terrainH, PLOTS, plotSign, HOUSE_LOTS, HOUSE_LOT, ROADS, onRoad, inPlaza, BRIDGE, SPAWN, PLAZA, PLAZA_PAVED, RIVER_HALF_WIDTH, RIVER_BANK_CLEAR, riverCenterZ,
   islandN, shoreN, islandRadius, BEACH, FISH, FISH_APPROACH, LURE_HESITATE, NIBBLE_MS, shadowLen, rollFish, NOTICE,
   fruitOf, FIELD_POND, inField, FRUIT_MAX, PORTALS, WOOD_BY_ID, LIFE_SPOTS, STONE_BY_ID, DIG_HOLE, ROCKS_GONE,
   FOSSIL_BY_ID, FLOWER_BY_ID, SEED_BY_ID,
@@ -11,7 +11,7 @@ import { buildPortal } from './portal.js';
 import {
   toon, windToon, swayToon, basic, paint, vertexColorToon, addOutline, TIME, instancedCells, cullCells, cullMesh, tiled, curveDrop, TREE_TALL, CURVE, VIEW,
 } from './materials.js';
-import { propParts } from './props.js';
+import { propParts, stoneGeometry, shadeFacets } from './props.js';
 import { makeLabel } from './label.js';
 
 const GRASS_A = new THREE.Color(0xa6d97f);
@@ -244,8 +244,8 @@ function buildRiverDecor(group) {
   const Y = new THREE.Vector3(0, 1, 0);
   const NO_TURN = new THREE.Quaternion();
   // 모양·재질은 한 번만 만들어 칸마다 함께 쓴다
-  const rockGeo = new THREE.SphereGeometry(1, 10, 7);
-  const rockMat = toon(0xa9a59b);
+  const rockGeo = shadeFacets(paint(stoneGeometry(1, 3, 0.45), 0xffffff), 3); // 각진 돌 (물에 잠긴 아래는 안 보인다)
+  const rockMat = toon(0xa9a59b, { vertexColors: true });
   const ringGeo = new THREE.RingGeometry(1.25, 1.55, 20).rotateX(-Math.PI / 2);
   const ringMat = basic(0xffffff, { transparent: true, opacity: 0.6, depthWrite: false });
   const padMats = [toon(0x86cf68), toon(0x6fbf5a)];
@@ -667,12 +667,15 @@ function buildTrees(group) {
 }
 
 function buildRocks(group) {
-  // 둥글둥글한 바위: 각진 12면체 대신 매끈한 공을 납작하게 눌러 2개 겹침
+  // 각진 바위: 면이 큰 다면체(20면)의 꼭짓점을 조금씩 울퉁불퉁 밀어 깎은 돌처럼, 큰 덩이 + 옆에 붙은 작은 덩이.
+  // 면마다 법선을 따로 둬서(flat) 면이 또렷하게 꺾여 보인다. 윗면은 살짝 눌러 평평하게
   const geo = mergeGeometries([
-    new THREE.IcosahedronGeometry(0.72, 1).scale(1.1, 0.62, 0.95).translate(0, 0.3, 0),
-    new THREE.IcosahedronGeometry(0.42, 1).scale(1, 0.75, 1).translate(0.5, 0.2, 0.3),
+    stoneGeometry(0.74, 1).scale(1.12, 0.78, 0.95).translate(0, 0.32, 0),
+    stoneGeometry(0.44, 7).scale(1, 0.85, 1.05).rotateY(0.7).translate(0.52, 0.2, 0.3),
+    stoneGeometry(0.26, 13).scale(1, 0.8, 1).rotateY(1.9).translate(-0.55, 0.1, -0.35),
   ]);
-  shadeByHeight(geo, 0, 0.75, 0.82, 1.05);
+  shadeByHeight(geo, 0, 0.75, 0.8, 1.05);
+  shadeFacets(geo); // 면마다 밝기를 조금씩 달리 해 깎인 면이 보이게
   const rockMat = toon(0xc4beb2, { vertexColors: true });
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -692,7 +695,7 @@ function buildRocks(group) {
   const gone = new Set();
   return {
     shake(i, dx, dz, power = 1) { if (!gone.has(i)) active.set(i, { t: 0, dx, dz, power }); },
-    // 삽으로 깨뜨린 바위: 없앴다가(크기 0) 다시 생기면 되돌린다
+    // 곡괭이로 깨뜨린 바위: 없앴다가(크기 0) 다시 생기면 되돌린다
     setGone(i, on) {
       if (on) gone.add(i); else gone.delete(i);
       active.delete(i);
@@ -798,7 +801,7 @@ function dashedRect(parts, cx, cz, w, d, color, dash = 0.6, thick = 0.12) {
 }
 
 // 건물 터: 점선 테두리 + 길 쪽 표지판 (이름표). 집 터 30칸: 옅은 점선 + 번호 말뚝
-function buildPlots(group, labels) {
+function buildPlots(group, labels, plotLabels) {
   const parts = [];
   for (const p of PLOTS) {
     dashedRect(parts, p.x, p.z, p.w, p.d, 0xfff4d6);
@@ -809,6 +812,7 @@ function buildPlots(group, labels) {
     const label = makeLabel(p.name, { bg: 'rgba(255,250,240,0.92)', size: 0.9 });
     label.userData.base = new THREE.Vector3(g.x, 1.85, g.z);
     labels.push(label);
+    plotLabels[p.id] = label; // 다 지으면 '○○ 터' → 건물 이름으로 바꾼다 (main.js)
     group.add(label);
   }
   // 집 터: 칸마다 길 쪽 모서리에 작은 번호 말뚝
@@ -1068,11 +1072,11 @@ function groundItem(f) {
   }
   const st = STONE_BY_ID[f];
   if (st) {
-    // 돌멩이: 납작하게 눌린 둥근 돌 두 개 (반짝이는 돌은 푸른빛)
+    // 돌멩이: 납작하고 각진 돌 두 개 (반짝이는 돌은 푸른빛)
     if (!groundItemCache.has(f)) {
       const g = mergeGeometries([
-        tint(new THREE.IcosahedronGeometry(0.1, 1).scale(1.2, 0.7, 1), st.color, (c, x, y) => c.multiplyScalar(0.85 + y * 1.5)),
-        tint(new THREE.IcosahedronGeometry(0.06, 1).scale(1, 0.75, 1).translate(0.1, -0.02, 0.05), st.color, (c) => c.multiplyScalar(0.92)),
+        shadeFacets(tint(stoneGeometry(0.1, 21, 0).scale(1.2, 0.7, 1), st.color, (c, x, y) => c.multiplyScalar(0.85 + y * 1.5)), 1),
+        shadeFacets(tint(stoneGeometry(0.06, 22, 0).scale(1, 0.75, 1).translate(0.1, -0.02, 0.05), st.color, (c) => c.multiplyScalar(0.92)), 2),
       ]);
       g.computeBoundingBox();
       g.translate(0, -g.boundingBox.min.y, 0);
@@ -1949,8 +1953,9 @@ export function buildVillage(scene, { low = false } = {}) {
   const plants = buildPlants(live);
   const fossilMarks = buildFossilMarks(live);
   buildMeadow(into, { low });
-  buildPlots(group, labels);
-  buildPlaza(group);
+  const plotLabels = {}; // 건물 터 id → 이름표
+  buildPlots(group, labels, plotLabels);
+  if (PLAZA_PAVED) buildPlaza(group);
   buildLakes(group);
   buildProps(group);
   const clouds = buildClouds(group);
@@ -1980,6 +1985,7 @@ export function buildVillage(scene, { low = false } = {}) {
     group,
     fieldPart,
     labels,
+    plotLabels,
     size: HALF,
     nearTree: (x, z, reach = 1) => nearest(WORLD.trees, x, z, reach),
     nearRock: (x, z, reach = 1) => nearest(WORLD.rocks, x, z, reach, ROCKS_GONE), // 깨뜨린 바위는 빼고

@@ -1,9 +1,13 @@
-// 상점 (서버): 상점 터의 상인 가까이에서 가방 물건을 팔아 C를 받고, C로 도구·꽃씨를 산다 (값은 shared/shop.js)
+// 상점 (서버): 상점 건물 계산대 가까이에서 가방 물건을 팔아 C를 받고, C로 꽃씨를 산다 (도구는 팔지 않는다 · 값은 shared/shop.js)
 // 화면과 주고받는 것:
-//   학생 → 서버  sell: [물건 id, 개수] · buy: [상품 id, 개수] · toolBroke: 도구 이름 (다 닳아 부서짐 → 다시 사야 한다)
-//   서버 → 학생  sold: [물건 id, 개수, 받은 C] · bought: [상품 id, 개수, 쓴 C] · shopNo: 못 한 까닭
-import { fromCm, BAG_MAX } from '../shared/world.js';
-import { MERCHANT, SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, ownList, ownText } from '../shared/shop.js';
+//   학생 → 서버  sell: [물건 id, 개수] · buy: [상품 id, 개수] · make: 만들 것 id (작업장 터의 작업대) · toolBroke: 도구 이름 (다 닳아 부서짐)
+//                tut: 튜토리얼에서 다 한 단계 수 (저장만 한다)
+//   서버 → 학생  sold: [물건 id, 개수, 받은 C] · bought: [상품 id, 개수, 쓴 C] · made: 만든 것 id · shopNo: 못 한 까닭
+import { fromCm, BAG_MAX, levelOf } from '../shared/world.js';
+import { SHOP_COUNTER, WORKBENCH, SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, cannotSell, BUY_LEVEL, lvGa, ownList, ownText } from '../shared/shop.js';
+import { pickMat, buildLevel } from '../shared/ages.js';
+
+export const TUT_MAX = 30; // 튜토리얼 단계 수의 넉넉한 끝 (저장 값 검사용)
 
 const SHOP_GAP = 200; // 너무 빠른 연속 사고팔기는 무시 (ms)
 
@@ -17,14 +21,19 @@ export function setupShop(room) {
     client.userData = { ...client.userData, shopAt: now };
     return true;
   };
-  const near = (p) => Math.hypot(fromCm(p.x) - MERCHANT.x, fromCm(p.z) - MERCHANT.z) <= SHOP_REACH + 0.8; // 걷는 중 어긋남을 조금 봐준다
+  const nearTo = (p, who) => Math.hypot(fromCm(p.x) - who.x, fromCm(p.z) - who.z) <= SHOP_REACH + 0.8; // 걷는 중 어긋남을 조금 봐준다
+  const near = (p) => nearTo(p, SHOP_COUNTER);
 
   room.onMessage('sell', (client, m) => {
     const p = room.state.players.get(client.sessionId);
     if (!p || !Array.isArray(m) || !ready(client)) return;
     const [id] = m;
     if (typeof id !== 'string' || id.length > 40) return;
-    if (!near(p)) { client.send('shopNo', '상인에게 더 가까이 가야 해요'); return; }
+    const shopLv = buildLevel(room.village, 'shop');
+    if (shopLv < 1) { client.send('shopNo', '상점이 아직 없어요. 상점 터 표지판 앞에서 F로 함께 Lv1까지 지어요'); return; }
+    if (!near(p)) { client.send('shopNo', '상점 계산대에 더 가까이 가야 해요'); return; }
+    const shut = cannotSell(id, shopLv);
+    if (shut) { client.send('shopNo', shut); return; }
     const price = sellPrice(id);
     const have = p.bag.get(id) ?? 0;
     if (!price || have <= 0) return;
@@ -40,7 +49,8 @@ export function setupShop(room) {
     if (!p || !Array.isArray(m) || !ready(client)) return;
     const g = typeof m[0] === 'string' && Object.hasOwn(GOOD_BY_ID, m[0]) ? GOOD_BY_ID[m[0]] : null;
     if (!g) return;
-    if (!near(p)) { client.send('shopNo', '상인에게 더 가까이 가야 해요'); return; }
+    if (buildLevel(room.village, 'shop') < BUY_LEVEL) { client.send('shopNo', `상점이 ${lvGa(BUY_LEVEL)} 되면 꽃씨를 살 수 있어요`); return; }
+    if (!near(p)) { client.send('shopNo', '상점 계산대에 더 가까이 가야 해요'); return; }
     const own = ownList(p.own);
     let n = 1;
     if (g.tool) {
@@ -56,6 +66,32 @@ export function setupShop(room) {
     if (g.tool) p.own = ownText([...own, g.tool]);
     else p.bag.set(g.item, (p.bag.get(g.item) ?? 0) + n);
     client.send('bought', [g.id, n, cost]);
+  });
+
+  // 작업대에서 만들기: 재료 묶음을 가방에서 빼고 도구를 준다 (무기는 Lv10 전직한 제 직업 것만)
+  room.onMessage('make', (client, id) => {
+    const p = room.state.players.get(client.sessionId);
+    if (!p || typeof id !== 'string' || !Object.hasOwn(RECIPE_BY_ID, id) || !ready(client)) return;
+    if (!nearTo(p, WORKBENCH)) { client.send('shopNo', '작업대에 더 가까이 가야 해요'); return; }
+    const r = RECIPE_BY_ID[id];
+    const own = ownList(p.own);
+    const why = cannotMake(r, { bag: p.bag, own, lv: levelOf(p.xp).lv, job: p.job, smith: buildLevel(room.village, 'smithy') });
+    if (why) { client.send('shopNo', why); return; }
+    for (const [m, n] of Object.entries(r.cost)) {
+      for (const [k, t] of pickMat(p.bag, m, n)) {
+        const left = (p.bag.get(k) ?? 0) - t;
+        if (left > 0) p.bag.set(k, left); else p.bag.delete(k);
+      }
+    }
+    if (r.tool) p.own = ownText([...own, r.tool]); // 화살처럼 도구가 아닌 것은 화면이 받아 넣는다 (화살은 아직 브라우저에 저장)
+    client.send('made', id);
+  });
+
+  // 튜토리얼 진행 (화면이 정한다, 되돌아가지는 않는다)
+  room.onMessage('tut', (client, n) => {
+    const p = room.state.players.get(client.sessionId);
+    n = Math.floor(Number(n));
+    if (p && Number.isInteger(n) && n > (p.tut ?? 0) && n <= TUT_MAX) p.tut = n;
   });
 
   // 도구가 다 닳아 부서짐 (내구도는 화면이 센다): 가진 도구에서 뺀다 → 상점에서 다시 산다

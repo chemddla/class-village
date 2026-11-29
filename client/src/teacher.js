@@ -16,6 +16,8 @@ const FIREBASE_CONFIG = {
 };
 const FIREBASE_SDK = 'https://www.gstatic.com/firebasejs/10.12.2';
 
+import { AGES, ALWAYS_OPEN, ageOf, BUILDINGS, stepNames, MATS, siteStep, builtAge, buildLevel } from '../../shared/ages.js';
+
 const $ = (id) => document.getElementById(id);
 const store = {
   get: (k) => { try { return sessionStorage.getItem(k); } catch { return null; } },
@@ -165,6 +167,7 @@ function render() {
   $('class-name').textContent = cls.name;
   $('class-code').textContent = cls.code;
   $('join-url').textContent = `마을 주소: ${location.origin}/`;
+  if (!village || village.code !== cls.code) { village = null; loadVillage(); }
   $('count').textContent = `${cls.students.length}명`;
   const on = new Set(cls.online ?? []);
   $('students').replaceChildren(...cls.students.map((s) => {
@@ -213,6 +216,54 @@ function render() {
   }));
 }
 
+// ── 마을 공사: 시대·건물마다 지금 모습과 공사 진행, 공사 열고 닫기 ──
+let village = null;
+async function loadVillage() {
+  const r = await api('village');
+  if (r.village) { village = { ...r.village, code: cls.code }; renderVillage(); }
+}
+function renderVillage() {
+  if (!village) return;
+  const a = ageOf(village.age);
+  $('age-name').textContent = `지금: ${village.age}. ${a.name}`;
+  const boss = village.bossDown.includes(village.age);
+  const hall = builtAge(village, 'townhall') >= village.age;
+  $('age-goal').textContent = village.age < AGES.length
+    ? `${ageOf(village.age + 1).name}로 가려면: 들판 필드보스 쓰러뜨리기 ${boss ? '✔' : '✘'} · 마을회관 ${a.name} 건물 완성 ${hall ? '✔' : '✘'} (둘 다 되면 저절로 넘어가요)`
+    : '마지막 시대예요';
+  $('next-age').disabled = village.age >= AGES.length;
+  $('builds').replaceChildren(...Object.entries(BUILDINGS).map(([id, b]) => {
+    const tr = document.createElement('tr');
+    const td = (text) => { const d = document.createElement('td'); d.textContent = text; tr.append(d); return d; };
+    const done = builtAge(village, id);
+    const st = siteStep(village, id);
+    const open = village.open.includes(id);
+    td(b.name);
+    td(done ? `${ageOf(done).name} · ${b.ages[done - 1].look}` : buildLevel(village, id) ? `나무 시대 Lv${buildLevel(village, id)}` : '빈 터');
+    td(!st ? '다 지음' : !open ? '닫힘' : `${ageOf(st.age).name} '${stepNames(st.age, id)[st.s]}' 단계 · `
+      + Object.entries(st.need).map(([m, n]) => `${MATS[m].name} ${Math.min(n, st.got[m] ?? 0)}/${n}`).join(', '));
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `small${open ? ' bad' : ''}`;
+    btn.textContent = open ? '공사 닫기' : '공사 열기';
+    btn.disabled = !st || (open && ALWAYS_OPEN.includes(id)); // 상점·작업장은 늘 열려 있다
+    btn.onclick = async () => {
+      const r = await api('openBuild', { id, on: !open });
+      if (r.village) { village = { ...r.village, code: cls.code }; renderVillage(); }
+      $('build-error').textContent = r.error ?? '';
+    };
+    td('').append(btn);
+    return tr;
+  }));
+}
+$('next-age').onclick = async () => {
+  if (!village || village.age >= AGES.length) return;
+  if (!confirm(`조건을 채우지 않아도 마을을 ${ageOf(village.age + 1).name}로 넘길까요? 되돌릴 수 없어요.`)) return;
+  const r = await api('nextAge');
+  if (r.village) { village = { ...r.village, code: cls.code }; renderVillage(); }
+  $('build-error').textContent = r.error ?? '';
+};
+
 async function act(name, body) {
   $('list-error').textContent = '';
   const r = await api(name, body);
@@ -245,4 +296,4 @@ if (token) {
   else openClass(last ?? undefined);
 }
 // 누가 들어와 있는지 30초마다 새로
-setInterval(() => { if (cls && !document.hidden) api('class').then((r) => { if (r.class) { cls = r.class; render(); } }); }, 30000);
+setInterval(() => { if (cls && !document.hidden) { api('class').then((r) => { if (r.class) { cls = r.class; render(); } }); loadVillage(); } }, 30000);

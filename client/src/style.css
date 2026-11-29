@@ -170,7 +170,8 @@ button, input, textarea, select { font-family: inherit; }
 .inv-help { margin: 0 0 8px; font-size: 12px; font-weight: 500; color: var(--muted); }
 
 #toast {
-  position: fixed; left: 50%; top: 70px; transform: translateX(-50%); pointer-events: none;
+  /* 튜토리얼 카드가 떠 있으면 그 바로 아래로 (--tut-h: 카드 높이 + 틈, client/src/shop.js 가 정함) */
+  position: fixed; left: 50%; top: calc(70px + var(--tut-h, 0px)); transform: translateX(-50%); pointer-events: none; z-index: 5;
   background: rgba(255, 250, 240, 0.95); padding: 8px 16px; border-radius: 999px; box-shadow: var(--shadow);
   font-weight: 700; font-size: 15px; opacity: 0; transition: opacity 0.2s; max-width: calc(100% - 32px); text-align: center;
 }
@@ -376,6 +377,37 @@ svg.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 .skill-desc { font-size: 12px; margin: 3px 0; line-height: 1.4; }
 .skill-meta { display: flex; flex-wrap: wrap; gap: 4px; }
 .skill-meta span { font-size: 11px; font-weight: 800; color: #7a6a55; background: #f1e6d1; border-radius: 6px; padding: 1px 6px; }
+
+/* 공사 창 (공사 표지판 앞에서 F): 필요한 재료와 모인 양 */
+#build-panel {
+  position: fixed; top: max(188px, calc(env(safe-area-inset-top) + 176px)); right: 12px;
+  width: min(320px, calc(100% - 24px)); max-height: calc(100% - 300px); overflow: auto; padding: 14px 16px;
+}
+#build-panel h3 { margin: 0 0 4px; font-size: 14px; cursor: move; user-select: none; touch-action: none; }
+#build-panel h3 small { color: var(--muted); font-weight: 700; margin-left: 4px; }
+#build-panel h4 { margin: 12px 0 6px; font-size: 13px; color: var(--muted); }
+.build-age { margin: 0 0 6px; font-size: 12px; color: var(--muted); }
+.build-step { margin: 6px 0 4px; font-size: 13px; }
+.build-note { margin: 6px 0; font-size: 13px; font-weight: 800; color: #c98a12; }
+.build-steps { display: flex; gap: 4px; margin: 0 0 8px; }
+.build-steps span { flex: 1; text-align: center; font-size: 11px; font-weight: 800; padding: 4px 2px; border-radius: 8px; background: #efe5d2; color: #b9ad97; }
+.build-steps span.now { background: #ffe3a3; color: var(--ink); }
+.build-steps span.done { background: #cfe9b8; color: #4d7a2c; }
+.build-mat { padding: 6px 0; border-bottom: 1px dashed #eee3cf; }
+.build-mat .nm { font-size: 13px; font-weight: 800; display: flex; gap: 6px; align-items: baseline; }
+.build-mat .nm small { color: var(--muted); }
+.build-mat .have { margin-left: auto; font-size: 11px; color: var(--muted); font-weight: 700; }
+.build-mat .bar { height: 8px; margin: 4px 0; border-radius: 99px; background: #efe5d2; overflow: hidden; }
+.build-mat .bar i { display: block; height: 100%; background: #f0b43c; border-radius: 99px; }
+.build-mat.full .bar i { background: #8cc66a; }
+.build-mat .btns { display: flex; gap: 4px; }
+.build-mat button { flex: 1; border: none; border-radius: 8px; padding: 5px 0; font-weight: 800; background: #ffe3a3; color: var(--ink); cursor: pointer; }
+.build-mat button:disabled { background: #f1ece2; color: #c9bfae; cursor: default; }
+.build-goal { margin: 0; padding-left: 4px; list-style: none; font-size: 13px; }
+.build-goal li { padding: 2px 0; color: var(--muted); }
+.build-goal li.ok { color: #4d7a2c; font-weight: 800; }
+.build-thanks { margin: 0; font-size: 13px; }
+.build-thanks small { color: var(--muted); }
 
 /* ── 상점 창 (상인 앞에서 F) ── */
 #shop-panel {

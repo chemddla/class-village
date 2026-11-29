@@ -44,6 +44,7 @@ export function flush() {
   for (const key of dirty) {
     try {
       if (key === '') writeJson(CLASSES_FILE, classes);
+      else if (key.startsWith('v:')) writeJson(path.join(SAVES_DIR, `${key.slice(2)}.village.json`), villages.get(key.slice(2)) ?? {});
       else writeJson(path.join(SAVES_DIR, `${key}.json`), saves.get(key) ?? {});
     } catch (err) {
       console.error(`[저장 실패] ${key || '학급 목록'}:`, err.message);
@@ -232,6 +233,16 @@ function savesOf(code) {
   return saves.get(code);
 }
 export const loadSave = (code, id) => savesOf(code)[id] ?? null;
+// 마을 공동 건설 저장: 학급마다 하나 (체험 마을은 '_guest'). 없으면 null
+const villages = new Map(); // 학급 코드 → 마을 저장
+export function loadVillage(code) {
+  if (!villages.has(code)) villages.set(code, readJson(path.join(SAVES_DIR, `${code}.village.json`), null));
+  return villages.get(code);
+}
+export function storeVillage(code, data) {
+  villages.set(code, data);
+  markDirty(`v:${code}`);
+}
 export function storeSave(code, id, data) {
   if (!classes[code]?.students[id]) return; // 그사이 선생님이 뺀 학생
   savesOf(code)[id] = { ...data, at: Date.now() };

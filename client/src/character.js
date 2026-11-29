@@ -66,7 +66,7 @@ const BASE = { [ANIM.IDLE]: 'idle', [ANIM.WALK]: 'walk', [ANIM.RUN]: 'run' };
 const ACTS = {
   [ANIM.WAVE]: 'wave', [ANIM.JUMP]: 'jump', [ANIM.FLIP]: 'flip', [ANIM.CHEER]: 'cheer', [ANIM.SURPRISE]: 'hit', [ANIM.HURT]: 'hurt', [ANIM.DIG]: 'dig', [ANIM.FILL]: 'fill', [ANIM.ANGRY]: 'angry', [ANIM.FAINT]: 'faint', [ANIM.CUFFED]: 'cuffed',
   [ANIM.GATHER]: 'gather', [ANIM.CHOP]: 'chop', [ANIM.FISH]: 'fish', [ANIM.SMASH]: 'clubSmash', [ANIM.SMASH2]: 'clubSmash2', [ANIM.SMASH3]: 'clubSmash3', [ANIM.SMASH4]: 'clubSmash4',
-  [ANIM.CHOP2]: 'chopAgain', [ANIM.CHOP3]: 'chopAgain2', [ANIM.SMASH_AIR]: 'clubAir', [ANIM.SMASH_SLAM]: 'clubSlam', [ANIM.SMASH_DASH]: 'clubDash',
+  [ANIM.CHOP2]: 'chopAgain', [ANIM.CHOP3]: 'chopAgain2', [ANIM.MINE]: 'mine', [ANIM.MINE2]: 'mineAgain', [ANIM.MINE3]: 'mineAgain2', [ANIM.SMASH_AIR]: 'clubAir', [ANIM.SMASH_SLAM]: 'clubSlam', [ANIM.SMASH_DASH]: 'clubDash',
   [ANIM.TREE_SHAKE]: 'treeShake', [ANIM.POCKET]: 'pocket',
   [ANIM.NET_SWING]: 'netSwing', [ANIM.NET_HIGH]: 'netHigh', [ANIM.NET_LOW]: 'netLow', [ANIM.FISH_CAST]: 'fishCast', [ANIM.FISH_WAIT]: 'fishWait', [ANIM.FISH_CATCH]: 'fishCatch', [ANIM.SLASH1]: 'swordSlash1', [ANIM.SLASH2]: 'swordSlash2', [ANIM.SLASH3]: 'swordSlash3', [ANIM.SLASH4]: 'swordSlash4',
   [ANIM.SLASH_AIR]: 'swordAir', [ANIM.SLASH_SLAM]: 'swordSlam', [ANIM.SLASH_DASH]: 'swordDash', [ANIM.ROLL]: 'roll',
@@ -90,14 +90,17 @@ export const LAND = { jump: 0.78 * ACTIONS.jump.duration + 0.015, flip: 0.74 * A
 const HAND_REACH = 0.2 * SCALE;
 const TRUNK_R = 0.205;
 const SHAKE_GAP = 0.02;
-// 가장 가까운 과일나무 줄기 표면까지 손이 닿도록 내딛을 거리 (주민 몸 크기 단위)
+// 가장 가까운 나무 줄기 표면까지 손이 닿도록 내딛을 거리 (주민 몸 크기 단위). 모든 나무를 흔들 수 있으므로 모든 나무에서 찾는다
+// (예전에는 과일나무만 봐서, 소나무를 흔들면 몇 m 떨어진 과일나무까지 몸이 쭉 밀려 나무 너머로 사라졌다)
+const SHAKE_STEP_MAX = 0.6; // 아무리 멀어도 이만큼(m)까지만 내딛는다 (흔들 수 있는 거리는 줄기 둘레 약 0.75m)
 function shakeStep(x, z) {
   let gap = Infinity;
-  for (const i of WORLD.fruitTrees) {
-    const t = WORLD.trees[i];
+  for (const t of WORLD.trees) {
+    if (Math.abs(t.x - x) > 3 || Math.abs(t.z - z) > 3) continue;
     gap = Math.min(gap, Math.hypot(t.x - x, t.z - z) - TRUNK_R * t.s);
   }
-  return Math.max(0, (gap - HAND_REACH - SHAKE_GAP) / SCALE);
+  if (!Number.isFinite(gap)) return 0;
+  return Math.max(0, Math.min(SHAKE_STEP_MAX, gap - HAND_REACH - SHAKE_GAP) / SCALE);
 }
 
 export const actTime = (a) => LOOP_TIME[ACTS[a]] ?? ACTIONS[ACTS[a]]?.duration ?? 0;
