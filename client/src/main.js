@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Client, getStateCallbacks } from 'colyseus.js';
 import {
   ANIM, COLORS, TOOLS, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
-  ARROW, BOLT, PORTALS, PORTAL, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FRUIT_NAMES, fruitOf, BAG_MAX, GRAB_REACH, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, statsOf, abilitiesOf, defCut, dmgRoll, MON_CRIT_MULT, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS,
+  ARROW, BOLT, PORTALS, PORTAL, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FRUIT_NAMES, fruitOf, BAG_MAX, GRAB_REACH, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, statsOf, abilitiesOf, defCut, dmgRoll, MON_CRIT_MULT, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS,
   SKILLS, SKILL_TYPES, inStrike, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, PICK_FLOWER_REACH, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
   BUILT_HOOK, PLOTS,
 } from '../../shared/world.js';
@@ -21,6 +21,7 @@ import { createLookEditor } from './look-editor.js';
 import { createMinimap } from './minimap.js';
 import { EQUIPMENT } from './villager/equipment.js';
 import { createInput } from './input.js';
+import { fossilIconHtml } from './fossil-art.js';
 import { setCurveCenter, curveDrop, terrainH, HOLE, VIEW, viewReach, OUTLINE_MIN } from './materials.js';
 import { FX } from './fx.js';
 import { createPlazaMonsters } from './monsters/plaza-monsters.js';
@@ -506,7 +507,8 @@ function hitFx(char, action) {
     if (pend) {
       local.shovel = null;
       wearTool('shovel');
-      if (pend.dig) room?.send('dig', [toCm(pend.x), toCm(pend.z)]);
+      if (pend.stump !== undefined) room?.send('unstump', pend.stump);
+      else if (pend.dig) room?.send('dig', [toCm(pend.x), toCm(pend.z)]);
       else if (pend.plant) room?.send('plant', [pend.plant, pend.item]);
       else if (pend.unplant) {
         room?.send('unplant', pend.unplant);
@@ -542,7 +544,7 @@ function hitFx(char, action) {
       const f = drops.get(pend.grab)?.f;
       const w = WOOD_BY_ID[f] ?? STONE_BY_ID[f] ?? FOSSIL_BY_ID[f];
       room?.send('grab', pend.grab);
-      if (w) toast(`${FOSSIL_BY_ID[f] ? FOSSIL_ICON[w.shape] : STONE_BY_ID[f] ? '🪨' : '🪵'} ${eul(w.name)} 주웠다! ${stars(w.rarity)} ${RARITY[w.rarity].name}`);
+      if (w) toast(`${FOSSIL_BY_ID[f] ? '🦕' : STONE_BY_ID[f] ? '🪨' : '🪵'} ${eul(w.name)} 주웠다! ${stars(w.rarity)} ${RARITY[w.rarity].name}`);
     }
     burst('sparkle', 8, at(char.x + fx * 0.45, char.z + fz * 0.45, 0.25), { spread: Math.PI });
   } else if (action === 'gather') {
@@ -698,7 +700,6 @@ const TOOL_ICON = { none: '✋', axe: '🪓', rod: '🎣', club: '🏏', woodSwo
 const LIFE_ICON = { none: '🌼', axe: '🌳', rod: '🐟', net: NET_ICON, shovel: SHOVEL_ICON, pickaxe: '🪨' };
 const LIFE_LABEL = { none: '채집', axe: '벌목', rod: '낚시', net: '곤충', shovel: '삽질', pickaxe: '채광' };
 const QUICK_SLOTS = 4;
-const FOSSIL_ICON = { bone: '🦴', shell: '🐚', slab: '🪨', amber: '🟠', egg: '🥚' };
 const FRUIT_ICON = { peach: '🍑', apple: '🍎', orange: '🍊', pear: '🍐' };
 const bag = new Map(); // 내 가방에 든 과일: 이름 → 개수 (서버가 정함)
 const drops = new Map(); // 땅에 떨어진 과일: 번호 → { x, z, f } (서버가 정함)
@@ -1163,7 +1164,7 @@ function renderInv() {
       `${name} ×${n}: 삽으로 파낸 것이에요. 심으면 자라던 데서부터 이어서 자라요`));
   }
   for (const fo of FOSSILS.filter((x) => bag.get(x.id) > 0)) {
-    add(`fossil:${fo.id}`, info(cell(FOSSIL_ICON[fo.shape], { count: bag.get(fo.id), title: `${fo.name} ×${bag.get(fo.id)}`, color: `#${fo.color.toString(16).padStart(6, '0')}` }),
+    add(`fossil:${fo.id}`, info(cell(fossilIconHtml(), { count: bag.get(fo.id), title: `${fo.name} ×${bag.get(fo.id)}`, color: `#${fo.color.toString(16).padStart(6, '0')}` }),
       `${fo.name} ×${bag.get(fo.id)} (${RARITY[fo.rarity].name}): 땅을 파다 찾은 화석이에요. 상점에서 ${fo.price.toLocaleString()}원에 비싸게 팔 수 있어요`));
   }
   for (const f of FISH.filter((x) => bag.get(x.id) > 0)) {
@@ -1860,6 +1861,40 @@ function plantLabel(key) {
 }
 const HOLE_BLOCK = DIG_HOLE.r * 0.8; // 구덩이가 막는 둘레 (테두리 흙은 밟을 수 있게 구멍보다 조금 작게)
 const HOLE_JUMP_AFTER = 0.3; // 구덩이 앞에서 방향키를 이만큼(초) 누르고 있으면 뛰어 넘는다
+// 가장 가까운 밑동(쓰러져 밑동만 남은 나무) 번호, 없으면 -1. pad: 밑동 둘레에서 이만큼 떨어진 곳까지
+function nearStump(x, z, pad) {
+  let best = -1;
+  let bestD = pad;
+  for (const i of TREES_DOWN) {
+    if (STUMPS_GONE.has(i)) continue;
+    const t = WORLD.trees[i];
+    const d = Math.hypot(t.x - x, t.z - z) - STUMP_R * t.s;
+    if (d < bestD) { bestD = d; best = i; }
+  }
+  return best;
+}
+// 밑동에 앉기: 캐릭터를 밑동 가운데보다 조금 앞(무릎이 가장자리에 오게)에 두고, 바라보던 쪽으로 걸터앉는다. 방향키를 누르면 일어난다
+const SIT_KNEE = 0.12; // 앉았을 때 무릎이 몸 기준점보다 앞에 나오는 거리에서 조금 뺀 값 (actions.js sit 을 재어 둔 값)
+const SIT_AFTER = 0.4; // 밑동 쪽으로 방향키를 이만큼(초) 누르고 있으면 돌아서서 앉는다
+const SIT_DOWN_TIME = 0.74; // 털썩 앉는 동작(actions.js sitDown, 0.8초)이 끝나기 조금 전에 걸터앉은 자세로 넘긴다 (사이에 서는 자세가 끼지 않게)
+const SIT_TIME = 0.45; // 밑동 위로 몸을 옮기는 시간 (초): 엉거주춤 물러서는 동안 옮기고, 그다음 털썩 (actions.js sitDown)
+function sitOn(i) {
+  const t = WORLD.trees[i];
+  const rot = Math.atan2(me.x - t.x, me.z - t.z); // 밑동에서 나를 향하는 쪽을 보고 앉는다 (돌아서서 앉음)
+  const f = STUMP_R * t.s - SIT_KNEE;
+  me.setPose(me.x, me.z, rot);
+  // armed: 앉으려고 누르던 방향키를 한 번 뗀 뒤부터 방향키로 일어난다
+  local.sitting = { i, t: 0, from: [me.x, me.z], to: [t.x + Math.sin(rot) * f, t.z + Math.cos(rot) * f], rot, armed: false };
+}
+function standUp() {
+  const i = local.sitting.i;
+  local.sitting = null;
+  const t = WORLD.trees[i];
+  if (!t) return;
+  const f = STUMP_R * t.s + PLAYER_RADIUS + 0.05; // 밑동 밖으로 한 걸음
+  me.setPose(t.x + Math.sin(me.targetRot) * f, t.z + Math.cos(me.targetRot) * f, me.targetRot);
+}
+
 function shovelTarget() {
   const fx = Math.sin(me.targetRot);
   const fz = Math.cos(me.targetRot);
@@ -1872,6 +1907,8 @@ function shovelTarget() {
     if (d < best) { best = d; fill = { fill: id, x: h.x, z: h.z }; }
   }
   if (fill) return fill;
+  const st = nearStump(ax, az, 0.45);
+  if (st >= 0) return { stump: st, x: WORLD.trees[st].x, z: WORLD.trees[st].z }; // 밑동 뿌리째 파내기
   if (village.nearRock(ax, az, 0.5) >= 0) return { rock: true }; // 바위는 삽으로 못 판다 (곡괭이로 캔다)
   for (const [id, pl] of plants) if (Math.hypot(pl.x - ax, pl.z - az) < DIG_HOLE.r * 1.6) return { unplant: id, x: pl.x, z: pl.z };
   return groundKind(ax, az) ? { dig: true, x: ax, z: az } : null;
@@ -1882,7 +1919,7 @@ function useShovel() {
   const t = shovelTarget();
   if (!t) { toast('여기는 팔 수 없어요. 풀밭이나 모래사장에서 G를 눌러 보세요'); return; }
   if (t.rock) { toast('바위는 삽으로 팔 수 없어요. 곡괭이로 찍으면 돌이 나와요'); return; }
-  if (t.fill || t.unplant) me.setPose(me.x, me.z, Math.atan2(t.x - me.x, t.z - me.z)); // 덮을 구덩이 쪽으로 돌아섬
+  if (t.fill || t.unplant || t.stump !== undefined) me.setPose(me.x, me.z, Math.atan2(t.x - me.x, t.z - me.z)); // 덮을 구덩이·파낼 밑동 쪽으로 돌아섬
   local.shovel = t;
   startAct(t.fill ? ANIM.FILL : ANIM.DIG); // 덮을 때는 흙을 긁어 넣고 톡톡 다지는 동작
 }
@@ -2426,7 +2463,7 @@ function attach(r) {
         const dd = Math.hypot(h.x - x, h.z - z);
         if (dd < best) { best = dd; from = [h.x, 0.05, h.z]; }
       }
-      if (me && Math.hypot(me.x - x, me.z - z) < 3) toast(`${FOSSIL_ICON[fossil.shape]} 흙 속에서 무언가 나왔어요! 주워 보세요`);
+      if (me && Math.hypot(me.x - x, me.z - z) < 3) toast(`🦕 흙 속에서 무언가 나왔어요! 주워 보세요`);
     }
     village.addDrop(id, d.f, x, z, d.k, dropsReady, d.t, from);
     if (dropsReady && d.k >= 0) {
@@ -2436,6 +2473,8 @@ function attach(r) {
   });
   $(r.state).drops.onRemove((_, id) => { drops.delete(id); village.removeDrop(id); });
   // 삽으로 판 구덩이 · 깨뜨린 바위
+  // 화석 자리 표시는 구덩이가 열려 있는 동안 숨긴다
+  const hideMarks = () => village.fossilMarks.hideUnder((x, z) => [...holes.values()].some((h) => Math.hypot(h.x - x, h.z - z) < DIG_HOLE.r * 1.5));
   for (const id of holes.keys()) village.holes.remove(id);
   holes.clear();
   $(r.state).holes.onAdd((h, id) => {
@@ -2443,11 +2482,12 @@ function attach(r) {
     const z = fromCm(h.z);
     holes.set(id, { x, z, k: h.k });
     village.holes.add(id, x, z, h.k, dropsReady);
+    hideMarks();
   });
-  $(r.state).holes.onRemove((_, id) => { holes.delete(id); village.holes.remove(id); });
-  // 화석 자리 (땅의 금 ✱)
+  $(r.state).holes.onRemove((_, id) => { holes.delete(id); village.holes.remove(id); hideMarks(); });
+  // 화석 자리 (땅의 콩 모양 자국). 구덩이가 열려 있는 자리는 숨긴다
   village.fossilMarks.clear();
-  $(r.state).fossils.onAdd((f, id) => village.fossilMarks.add(id, fromCm(f.x), fromCm(f.z)));
+  $(r.state).fossils.onAdd((f, id) => { village.fossilMarks.add(id, fromCm(f.x), fromCm(f.z)); hideMarks(); });
   $(r.state).fossils.onRemove((_, id) => village.fossilMarks.remove(id));
   // 심은 과일·꽃
   village.plants.clear();
@@ -2471,6 +2511,43 @@ function attach(r) {
     }
   });
   $(r.state).rocksGone.onRemove((_, key) => { ROCKS_GONE.delete(Number(key)); village.setRockGone(Number(key), false); });
+  // 도끼로 다 베어 쓰러진 나무: 지금 막 쓰러졌으면 흔들리다 옆으로 쿵 (닿는 곳에 먼지와 잎), 밑동만 남는다. 다시 자라면 쑥
+  for (const i of TREES_DOWN) village.setTreeDown(i, false);
+  TREES_DOWN.clear();
+  $(r.state).treesDown.onAdd((b, key) => {
+    const i = Number(key);
+    TREES_DOWN.add(i);
+    const t = WORLD.trees[i];
+    if (dropsReady && me && t && Math.hypot(me.x - t.x, me.z - t.z) < 4) toast('🪓 나무가 쓰러졌어요! 밑동만 남았네요. 시간이 지나면 다시 자라요');
+    village.setTreeDown(i, true, byteToAngle(b), dropsReady, (x, z) => {
+      FX.burst('dust', 16, x, 0.3, z, { floor: 0, ring: true, power: 1.3 });
+      FX.burst('leaf', 14, x, 1, z, { floor: 0, spread: Math.PI, power: 1 });
+    });
+  });
+  for (const i of STUMPS_GONE) village.setStumpGone(i, false);
+  STUMPS_GONE.clear();
+  $(r.state).stumpsGone.onAdd((_, key) => {
+    const i = Number(key);
+    STUMPS_GONE.add(i);
+    village.setStumpGone(i, true);
+    const t = WORLD.trees[i];
+    if (dropsReady && t) { // 뿌리째 쑥 뽑히며 흙과 나뭇조각이 튄다
+      FX.burst('wood', 10, t.x, 0.3, t.z, { floor: 0, spread: Math.PI, power: 1 });
+      FX.burst('dust', 12, t.x, 0.2, t.z, { floor: 0, ring: true, power: 1 });
+    }
+  });
+  $(r.state).stumpsGone.onRemove((_, key) => { STUMPS_GONE.delete(Number(key)); village.setStumpGone(Number(key), false); });
+  r.onMessage('stumpDug', (wood) => {
+    const w = WOOD_BY_ID[wood];
+    toast(`🪵 밑동을 뿌리째 파냈어요!${w ? ` ${eul(w.name)} 하나 얻었어요` : ''}`);
+  });
+  $(r.state).treesDown.onRemove((_, key) => {
+    const i = Number(key);
+    TREES_DOWN.delete(i);
+    village.setTreeDown(i, false, 0, dropsReady);
+    const t = WORLD.trees[i];
+    if (dropsReady && t) FX.burst('leaf', 10, t.x, 1.5 * t.s, t.z, { floor: 0, spread: Math.PI, power: 0.7 });
+  });
   // 함께 잡는 몬스터: 다른 학생이 때린 피해 (그 학생 화면에서 굴린 값)
   r.onMessage('monHit', ([sid, id, x, z, d10, k]) => monHitFrom(sid, id, fromCm(x), fromCm(z), d10 / 10, k === 2 ? 2 : k));
   // 몬스터 함께 보기: 서버가 이 화면에 맡기거나 거둠 · 맡은 화면이 보낸 몬스터 상태
@@ -2481,6 +2558,19 @@ function attach(r) {
   });
   // 보스가 졸개를 쏟음 (누구 화면의 보스가 쏟으려 했든 서버가 정한 같은 종류·이름으로 모두 같이)
   r.onMessage('bossSpill', ([id, kinds, ids]) => { if (id === 'b0') boss?.spill(kinds, ids); });
+  // 화석 자리를 팠다: 삽질이 끝나면 화석 돌을 두 손으로 번쩍 들고 좋아한다 (화석은 이미 가방에 들어 있다)
+  r.onMessage('fossilDug', (id) => {
+    const fo = FOSSIL_BY_ID[id];
+    if (!fo) return;
+    const until = performance.now() + 3000;
+    const show = () => {
+      if (local.actLeft > 0 && performance.now() < until) { setTimeout(show, 50); return; }
+      local.actLeft = 0;
+      startAct(ANIM.FOSSIL_SHOW);
+      toast(`🦕 ${eul(fo.name)} 캤다! ${stars(fo.rarity)} ${RARITY[fo.rarity].name}`);
+    };
+    show();
+  });
   r.onMessage('rockHit', ([sid, i, hp]) => {
     if (sid !== r.sessionId) village.shakeRock(i, 0, 0, 1);
     else if (hp > 0) toast(hp > 0 ? `🪨 돌이 떨어졌어요! ${hp}번 더 찍으면 바위가 깨져요` : '🪨 바위가 깨졌어요! 떨어진 돌을 F로 주워요');
@@ -2765,6 +2855,23 @@ function updateMe(dt) {
     sendMove(ANIM.CUFFED, dt);
     return;
   }
+  // 밑동에 앉아 있는 동안: 가만히 앉아 있고, 방향키·점프를 누르거나 밑동이 없어지면 일어난다
+  if (local.sitting) {
+    const st = local.sitting;
+    if (inp.mag === 0) st.armed = true;
+    if ((st.armed && inp.mag > 0) || !TREES_DOWN.has(st.i) || STUMPS_GONE.has(st.i)) standUp();
+    else {
+      st.t += dt;
+      const k = THREE.MathUtils.smoothstep(Math.min(1, st.t / SIT_TIME), 0, 1); // 밑동 위로 천천히 옮겨 앉음
+      me.setPose(st.from[0] + (st.to[0] - st.from[0]) * k, st.from[1] + (st.to[1] - st.from[1]) * k, st.rot);
+      const sa = st.t < SIT_DOWN_TIME ? ANIM.SIT_DOWN : ANIM.SIT; // 털썩 앉은 뒤 걸터앉은 자세로
+      local.act = sa;
+      local.actLeft = 0;
+      me.setAnim(sa);
+      sendMove(sa, dt);
+      return;
+    }
+  }
   // 잠자리채: 휘두르기 전에 곤충과의 거리를 맞추는 한 발
   if (local.netStep?.left > 0) {
     const step = Math.min(local.netStep.left, local.netStep.speed * dt);
@@ -2852,9 +2959,23 @@ function updateMe(dt) {
       return d < HOLE_BLOCK + PLAYER_RADIUS + 0.15 && (dx * wx + dz * wz) / (d * wl) > 0.5;
     });
     local.holePush = intoHole ? (local.holePush ?? 0) + dt : 0;
+    // 밑동 쪽으로 방향키를 계속 누르고 있으면 돌아서서 걸터앉는다 (구덩이 넘기와 같은 방식)
+    let pushStump = -1;
+    if (!airborne) {
+      for (const i of TREES_DOWN) {
+        if (STUMPS_GONE.has(i)) continue;
+        const t = WORLD.trees[i];
+        const dx = t.x - me.x;
+        const dz = t.z - me.z;
+        const d = Math.hypot(dx, dz);
+        if (d < STUMP_R * t.s + PLAYER_RADIUS + 0.15 && (dx * wx + dz * wz) / (d * wl) > 0.5) pushStump = i;
+      }
+    }
+    local.stumpPush = pushStump >= 0 ? (local.stumpPush ?? 0) + dt : 0;
     me.setPose(nx, nz, Math.atan2(wx, wz));
     anim = inp.run ? ANIM.RUN : ANIM.WALK;
     if (local.holePush > HOLE_JUMP_AFTER && local.actLeft <= 0) { local.holePush = 0; startAct(ANIM.JUMP); }
+    if (local.stumpPush > SIT_AFTER && pushStump >= 0 && local.actLeft <= 0) { local.stumpPush = 0; sitOn(pushStump); }
     if (local.fishing && local.fishing.phase !== 'reeling') stopFishing(); // 움직이면 낚시를 그만둠
     if (!AIRBORNE.has(local.act)) local.actLeft = 0; // 움직이면 감정 표현·생활 행동은 멈춤 (점프는 뛰면서도 가능)
     else if (local.actLeft > 0) {

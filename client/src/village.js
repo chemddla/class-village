@@ -4,10 +4,11 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import {
   WORLD, HALF, LAKES, lakeEdge, lakeDist, MEADOWS, terrainH, PLOTS, plotSign, HOUSE_LOTS, HOUSE_LOT, ROADS, onRoad, inPlaza, BRIDGE, SPAWN, PLAZA, PLAZA_PAVED, RIVER_HALF_WIDTH, RIVER_BANK_CLEAR, riverCenterZ,
   islandN, shoreN, islandRadius, BEACH, FISH, FISH_APPROACH, LURE_HESITATE, NIBBLE_MS, shadowLen, rollFish, NOTICE,
-  fruitOf, FIELD_POND, inField, FRUIT_MAX, PORTALS, WOOD_BY_ID, LIFE_SPOTS, STONE_BY_ID, DIG_HOLE, ROCKS_GONE,
+  fruitOf, FIELD_POND, inField, FRUIT_MAX, PORTALS, WOOD_BY_ID, LIFE_SPOTS, STONE_BY_ID, DIG_HOLE, ROCKS_GONE, TREES_DOWN,
   FOSSIL_BY_ID, FLOWER_BY_ID, SEED_BY_ID,
 } from '../../shared/world.js';
 import { buildPortal } from './portal.js';
+import { drawFossil } from './fossil-art.js';
 import {
   toon, windToon, swayToon, basic, paint, vertexColorToon, addOutline, TIME, instancedCells, cullCells, cullMesh, tiled, curveDrop, TREE_TALL, CURVE, VIEW,
 } from './materials.js';
@@ -644,6 +645,69 @@ function buildTrees(group) {
     wq.setFromAxisAngle(ax, ang).multiply(b.q);
     b.leaves(m.compose(b.pos, wq, s.setScalar(b.s)));
   };
+
+  // ── 쓰러지기: 삐걱 흔들리다(WOBBLE) → 점점 빨라지며 옆으로 넘어가 쿵(LAND, 살짝 튕김) → 잠시 누워 있다가 → 땅으로 스르르 사라짐 ──
+  // 줄기·잎을 밑동(나무 기준점)을 축으로 함께 돌린다. 밑동은 따로 남겨 둔다
+  const WOBBLE = 0.7;
+  const LAND = WOBBLE + 0.9;
+  const LIE = LAND + 1.4;
+  const FALL_END = LIE + 0.6;
+  const GROW_TIME = 0.9;
+  const down = new Map(); // 나무 번호 → 쓰러지는 중/쓰러진 상태
+  const growing = new Map(); // 나무 번호 → 다시 자라는 중 (흐른 초)
+  const fq = new THREE.Quaternion();
+  const pose = (i, q, scale) => {
+    const b = base[i];
+    const { mesh, j } = trunkAt[i];
+    mesh.setMatrixAt(j, m.compose(b.pos, q, s.setScalar(b.s * scale)));
+    mesh.instanceMatrix.needsUpdate = true;
+    b.leaves(m.compose(b.pos, q, s.setScalar(b.s * scale)));
+  };
+  const fallPose = (i, f) => {
+    const t = f.t;
+    let ang = 0;
+    if (t < WOBBLE) ang = Math.sin(t * 26) * 0.05 * (t / WOBBLE); // 삐걱삐걱 점점 크게
+    else if (t < LAND) { const k = (t - WOBBLE) / (LAND - WOBBLE); ang = 1.5 * k * k; } // 점점 빨라지며 넘어감
+    else ang = 1.5 - 0.1 * Math.abs(Math.sin((t - LAND) * 9)) * Math.exp(-(t - LAND) * 5); // 쿵 하고 살짝 튕김
+    if (!f.landed && t >= LAND) {
+      f.landed = true;
+      const h = 3.2 * base[i].s; // 대략 잎 덩어리 가운데까지의 높이
+      f.onLand?.(base[i].pos.x + f.d.x * h, base[i].pos.z + f.d.z * h);
+    }
+    const scale = t < LIE ? 1 : Math.max(0, 1 - (t - LIE) / (FALL_END - LIE)); // 누워 있다가 스르르 작아져 사라짐
+    fq.setFromAxisAngle(f.ax, ang).multiply(base[i].q);
+    pose(i, fq, scale);
+  };
+  // 다시 자람: 밑동 위로 쑥 솟아 통통 (끝에 살짝 커졌다 돌아옴)
+  const growPose = (i, t) => {
+    const k = t / GROW_TIME;
+    const c = 1.7;
+    const back = 1 + (c + 1) * (k - 1) ** 3 + c * (k - 1) ** 2;
+    pose(i, base[i].q, Math.max(0, back));
+  };
+  // 밑동: 줄기 아랫부분 + 뿌리, 잘린 윗면은 밝은 나이테
+  const stumpGeo = (() => {
+    const parts = [tint(new THREE.CylinderGeometry(0.22, 0.25, 0.3, 12).translate(0, 0.15, 0), 0xc0905c,
+      (c, x, y) => c.multiplyScalar(0.85 + y * 0.6))];
+    for (let k = 0; k < 5; k++) {
+      parts.push(tint(new THREE.SphereGeometry(0.1, 6, 4).scale(2.1, 1, 1.15).rotateZ(-0.38).translate(0.25, 0.07, 0).rotateY((k / 5) * Math.PI * 2 + 0.3), 0xc0905c, (c) => c.multiplyScalar(0.85)));
+    }
+    parts.push(tint(new THREE.CylinderGeometry(0.2, 0.2, 0.012, 16).translate(0, 0.303, 0), 0xf0d29c,
+      (c, x, y, z) => c.multiplyScalar(0.88 + 0.12 * Math.cos(Math.hypot(x, z) * 95)))); // 나이테
+    return mergeGeometries(parts);
+  })();
+  const stumpMat = toon(0xffffff, { vertexColors: true });
+  const makeStump = (i) => {
+    const b = base[i];
+    const mesh = new THREE.Mesh(stumpGeo, stumpMat);
+    mesh.position.copy(b.pos);
+    mesh.quaternion.copy(b.q);
+    mesh.scale.setScalar(b.s);
+    mesh.geometry.computeBoundingSphere();
+    addOutline(mesh, 0.03);
+    group.add(mesh, b.pos.z);
+    return mesh;
+  };
   return {
     // 과일나무 k(WORLD.fruitTrees 순서)에 남은 과일 수만큼만 매단다
     setFruitLeft(k, n) {
@@ -654,13 +718,50 @@ function buildTrees(group) {
       mesh.clear(); // 외곽선도 새 모양에 맞춰 다시 두른다
       addOutline(mesh, 0.025, { sway: true });
     },
-    shake(i, dx, dz, power = 1) { active.set(i, { t: 0, ax: new THREE.Vector3(dz, 0, -dx).normalize(), power }); },
+    shake(i, dx, dz, power = 1) { if (!down.has(i)) active.set(i, { t: 0, ax: new THREE.Vector3(dz, 0, -dx).normalize(), power }); },
+    // 도끼로 다 베어 쓰러짐(on, a: 쓰러지는 방향 각) · 다시 자람(!on). fresh: 지금 막 일어난 일이면 움직임을 보여 준다
+    // onLand(x, z): 쓰러진 나무 꼭대기가 땅에 닿는 순간 (먼지를 일으키려고)
+    // 삽으로 밑동까지 파냄(on) · 다시 자람(나무가 다시 서면 setDown(false) 가 밑동을 함께 치운다)
+    setStumpGone(i, on) {
+      const f = down.get(i);
+      if (f?.stump) f.stump.visible = !on;
+    },
+    setDown(i, on, a = 0, fresh = false, onLand = null) {
+      const b = base[i];
+      if (!b) return;
+      active.delete(i);
+      if (on) {
+        if (down.has(i)) return;
+        const d = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
+        const f = { t: fresh ? 0 : FALL_END, ax: new THREE.Vector3(d.z, 0, -d.x), d, onLand, landed: !fresh, stump: makeStump(i) };
+        down.set(i, f);
+        fallPose(i, f);
+      } else {
+        const f = down.get(i);
+        if (!f) return;
+        f.stump.parent?.remove(f.stump);
+        down.delete(i);
+        growing.set(i, fresh ? 0 : GROW_TIME);
+        growPose(i, growing.get(i));
+      }
+    },
     update(dt) {
       for (const [i, a] of active) {
         a.t += dt;
         const done = a.t > 0.9;
         set(i, done ? 0 : 0.1 * a.power * Math.sin(a.t * 30) * Math.exp(-a.t * 6), a.ax);
         if (done) active.delete(i);
+      }
+      for (const [i, f] of down) {
+        if (f.t >= FALL_END) continue;
+        f.t = Math.min(FALL_END, f.t + dt);
+        fallPose(i, f);
+      }
+      for (const [i, g] of growing) {
+        const t = Math.min(GROW_TIME, g + dt);
+        growing.set(i, t);
+        growPose(i, t);
+        if (t >= GROW_TIME) growing.delete(i);
       }
     },
   };
@@ -1029,9 +1130,242 @@ function woodParts(w) {
 }
 // 땅에 떨어진 물건 모양: 과일 또는 목재 (땅 위에 놓이게)
 const groundItemCache = new Map();
-// 화석 모양: 흙빛 돌덩이에 박힌 뼈·조개, 또는 돌판·호박·알 (땅 위에 놓이게)
+// ── 화석 모양: 화석마다 따로 (땅 위에 놓이게) ──
+const fhash = (x, y, z) => { const v = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return v - Math.floor(v); };
+// 울퉁불퉁한 돌덩이(화석이 박힌 바탕돌): 꼭짓점을 조금씩 흔들고 바닥은 평평하게. 자리마다 같은 값으로 흔들어 틈이 안 생기게
+function fossilRock(sx, sy, sz, color = 0x857766) {
+  const g = new THREE.IcosahedronGeometry(1, 2);
+  const pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const k = 0.82 + 0.3 * fhash(Math.round(x * 50), Math.round(y * 50), Math.round(z * 50));
+    pos.setXYZ(i, x * sx * k, Math.max(y * k, -0.35) * sy, z * sz * k);
+  }
+  g.computeVertexNormals();
+  return tint(g, color, (c, x, y, z) => c.multiplyScalar(0.78 + 0.3 * (y / sy) + 0.12 * (fhash(x * 40, y * 40, z * 40) - 0.5)));
+}
+// 납작하고 모서리가 고르지 않은 돌판 (고사리·물고기 화석이 찍힌 판)
+function fossilSlab(color = 0x9d927f) {
+  const g = new THREE.CylinderGeometry(0.17, 0.185, 0.045, 11);
+  const pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    const k = 0.84 + 0.22 * fhash(Math.round(Math.atan2(z, x) * 10), 3, 7);
+    pos.setXYZ(i, x * k * 1.15, pos.getY(i), z * k * 0.8);
+  }
+  g.computeVertexNormals();
+  return tint(g, color, (c, x, y, z) => c.multiplyScalar((y > 0.02 ? 1 : 0.8) + 0.1 * (fhash(x * 30, 1, z * 30) - 0.5)));
+}
+// 길을 따라 굵기가 변하는 관 (뿔·상아·발톱·뼈 줄기): r(t, 중심점)은 길이 비율 t(0 시작~1 끝) 자리의 굵기
+function taperTube(pts, r, color, shade, seg = 20, rad = 10) {
+  const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)));
+  const g = new THREE.TubeGeometry(curve, seg, 1, rad, false);
+  const pos = g.attributes.position;
+  const v = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    const t = Math.floor(i / (rad + 1)) / seg;
+    curve.getPointAt(t, c);
+    v.fromBufferAttribute(pos, i).sub(c).multiplyScalar(r(t, c)).add(c);
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  return tint(g, color, shade);
+}
+const ball = (r, x, y, z, sx, sy, sz, color, shade) => tint(new THREE.SphereGeometry(r, 12, 8).scale(sx, sy, sz).translate(x, y, z), color, shade);
+const DARK = 0x3b3026; // 뼈의 구멍·눈구멍 (깊어 보이게 아주 짙게)
+const aged = (k = 1) => (c, x, y, z) => c.multiplyScalar(k * (0.84 + 0.16 * fhash(Math.round(x * 90), Math.round(y * 90), Math.round(z * 90)))); // 오래된 뼈의 얼룩
+
+const FOSSIL_MODEL = {
+  // 가리비 조개: 바탕돌 위에 부채꼴 껍데기, 골(능선)이 경첩에서 퍼져 나간다
+  shellfossil(C) {
+    const p = [fossilRock(0.16, 0.06, 0.13)];
+    const hinge = [0, 0.05, -0.07];
+    p.push(tint(new THREE.CylinderGeometry(0.115, 0.115, 0.02, 24, 1, false, -0.95, 1.9).translate(0, 0.052, 0).translate(0, 0, -0.07), C, (c) => c.multiplyScalar(0.85)));
+    for (let i = -5; i <= 5; i++) {
+      const a = i * 0.17;
+      const end = [Math.sin(a) * 0.115, 0.055, -0.07 + Math.cos(a) * 0.115];
+      const mid = [Math.sin(a) * 0.06, 0.085 - Math.abs(i) * 0.003, -0.07 + Math.cos(a) * 0.06];
+      p.push(taperTube([hinge, mid, end], (t) => 0.004 + 0.009 * t, C, aged(i % 2 ? 0.92 : 1), 8, 6));
+    }
+    for (const s of [-1, 1]) p.push(tint(new THREE.BoxGeometry(0.035, 0.016, 0.022).translate(s * 0.022, 0.058, -0.075), C, aged(0.9))); // 경첩 귀
+    return p;
+  },
+  // 삼엽충: 머리 방패 + 마디가 많은 몸통(가운데 볼록한 줄) + 꼬리, 머리 양 끝에 뒤로 뻗은 가시
+  trilobite(C) {
+    const p = [fossilRock(0.17, 0.05, 0.14, 0x8f7d62)];
+    p.push(ball(1, 0, 0.052, 0.07, 0.075, 0.03, 0.045, C, aged())); // 머리 방패
+    p.push(ball(1, 0, 0.07, 0.075, 0.025, 0.022, 0.035, C, aged(1.08))); // 미간 혹
+    for (const s of [-1, 1]) {
+      p.push(ball(0.012, s * 0.036, 0.072, 0.075, 1, 0.8, 1.3, DARK)); // 눈
+      p.push(taperTube([[s * 0.07, 0.05, 0.06], [s * 0.082, 0.045, 0.0], [s * 0.075, 0.042, -0.06]], (t) => 0.008 * (1 - t) + 0.001, C, aged(0.9), 8, 6));
+    }
+    p.push(ball(1, 0, 0.045, -0.035, 0.058, 0.02, 0.08, C, aged(0.8))); // 몸통 바탕 (마디 사이가 비지 않게)
+    for (let i = 0; i < 9; i++) {
+      const z = 0.03 - i * 0.014;
+      const w = 0.062 - i * 0.0035;
+      p.push(ball(1, 0, 0.05, z, w, 0.016, 0.0095, C, aged(i % 2 ? 0.9 : 1))); // 몸통 마디
+    }
+    p.push(ball(1, 0, 0.058, -0.03, 0.017, 0.016, 0.07, C, aged(1.08))); // 가운데 볼록한 줄
+    p.push(ball(1, 0, 0.05, -0.105, 0.034, 0.016, 0.026, C, aged(0.95))); // 꼬리
+    return p;
+  },
+  // 암모나이트: 점점 굵어지며 두 바퀴 반 감긴 껍데기, 둘레에 촘촘한 골. 바탕돌에 비스듬히 기대 선다
+  ammonite(C) {
+    const pts = [];
+    const R = (th) => 0.011 * Math.exp(0.165 * th);
+    const N = 15.5;
+    for (let k = 0; k <= 60; k++) { const th = (k / 60) * N; pts.push([R(th) * Math.cos(th), R(th) * Math.sin(th), 0]); }
+    const coil = taperTube(pts, (t, c) => 0.5 * Math.hypot(c.x, c.y) + 0.002, C, (c, x, y) => c.multiplyScalar(0.8 + 0.2 * Math.max(0, Math.cos(Math.atan2(y, x) * 16))), 90, 10);
+    coil.scale(1, 1, 0.75);
+    const end = pts[pts.length - 1];
+    const mouth = ball(0.5 * R(N), end[0], end[1], 0, 0.5, 1, 0.75, 0x6e5a42); // 입구
+    const g = [coil, mouth, ball(0.012, 0, 0, 0, 1, 1, 1.2, DARK)];
+    for (const q of g) q.rotateX(-1.05).translate(0, 0.1, 0.01); // 위에서 내려다봐도 소용돌이가 보이게 뒤로 많이 눕힘
+    return [fossilRock(0.17, 0.05, 0.13), ...g];
+  },
+  // 고사리: 돌판에 짙게 찍힌 잎. 가운데 줄기에서 작은 잎이 양쪽으로 나고 끝으로 갈수록 작아진다
+  fernfossil() {
+    const INK = 0x4a4134;
+    const p = [fossilSlab()];
+    const y = 0.0255; // 돌판 윗면(0.0225)에 거의 붙여 찍힌 무늬처럼
+    p.push(taperTube([[-0.15, y, 0.015], [0, y, -0.005], [0.15, y, 0.02]], (t) => 0.006 * (1 - t) + 0.0025, INK, null, 12, 5));
+    for (let i = 0; i < 12; i++) {
+      const t = i / 12;
+      const x = -0.135 + t * 0.27;
+      const z = 0.015 - Math.sin(t * Math.PI) * 0.02 + t * 0.005;
+      const L = 0.075 * (1 - t * 0.75);
+      for (const s of [-1, 1]) { // 잎은 끝(줄기 앞쪽)을 향해 비스듬히, 얇고 납작하게
+        p.push(tint(new THREE.SphereGeometry(1, 8, 4).scale(0.0125, 0.0025, L / 2).translate(0, 0, s * L / 2).rotateY(-s * 0.6).translate(x, y, z), INK,
+          (c) => c.multiplyScalar(0.95 + 0.1 * t)));
+      }
+    }
+    for (const q of p.slice(1)) q.scale(0.85, 1, 0.85); // 잎이 돌판 밖으로 삐져나오지 않게
+    return p;
+  },
+  // 물고기: 돌판 위 뼈대. 등뼈 + 위아래 갈비뼈 + 머리(눈구멍) + 부채꼴 꼬리
+  fishfossil(C) {
+    const BONE = 0xe9dcc0;
+    const p = [fossilSlab(0x8c7f6b)];
+    const y = 0.026;
+    p.push(taperTube([[-0.1, y, 0], [0.05, y, 0.005], [0.12, y, 0]], (t) => 0.006 - t * 0.003, BONE, null, 12, 5));
+    for (let i = 0; i < 9; i++) {
+      const x = -0.08 + i * 0.022;
+      const h = 0.05 * Math.sin(((i + 1.5) / 10.5) * Math.PI);
+      for (const s of [-1, 1]) p.push(taperTube([[x, y, 0], [x - 0.008, y, s * h * 0.6], [x - 0.02, y, s * h]], () => 0.0028, BONE, null, 6, 4));
+    }
+    p.push(ball(1, -0.125, y, 0, 0.04, 0.009, 0.034, BONE)); // 머리
+    p.push(ball(0.011, -0.13, y + 0.006, 0.008, 1, 0.5, 1, DARK)); // 눈구멍
+    for (let i = -3; i <= 3; i++) p.push(taperTube([[0.12, y, 0], [0.17, y, i * 0.014]], (t) => 0.003 - t * 0.0015, BONE, null, 4, 4)); // 꼬리
+    return p;
+  },
+  // 상어 이빨: 반들반들한 짙은 세모 이빨(톱니 가장자리) + 갈색 뿌리. 작은 돌에 기대 눕는다
+  sharktooth() {
+    const s = new THREE.Shape();
+    s.moveTo(-0.065, 0);
+    for (let i = 1; i <= 8; i++) { const t = i / 8; s.lineTo(-0.065 * (1 - t) + (i % 2 ? 0.003 : 0), 0.14 * t - t * t * 0.01); } // 톱니
+    for (let i = 7; i >= 0; i--) { const t = i / 8; s.lineTo(0.065 * (1 - t) - (i % 2 ? 0.003 : 0), 0.14 * t - t * t * 0.01); }
+    s.lineTo(0.07, -0.03);
+    s.quadraticCurveTo(0.02, -0.03, 0, -0.012);
+    s.quadraticCurveTo(-0.02, -0.03, -0.07, -0.03);
+    s.closePath();
+    const g = new THREE.ExtrudeGeometry(s, { depth: 0.014, bevelEnabled: true, bevelThickness: 0.009, bevelSize: 0.006, bevelSegments: 2, curveSegments: 4 });
+    const tooth = tint(g.translate(0, 0, -0.007), 0x5b5650, (c, x, y) => {
+      if (y < 0.004) c.set(0x8a6a48); // 뿌리
+      else c.multiplyScalar(0.8 + y * 2.6); // 끝으로 갈수록 밝게 (반들반들한 법랑질)
+    });
+    tooth.rotateX(-Math.PI / 2 + 0.16).translate(0, 0.03, 0.02);
+    return [fossilRock(0.09, 0.04, 0.08), tooth];
+  },
+  // 호박: 반짝이는 주황 덩어리, 위쪽에 갇힌 작은 벌레(몸통 셋 + 날개)
+  amber(C) {
+    const g = new THREE.IcosahedronGeometry(1, 2);
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const k = 0.9 + 0.14 * fhash(Math.round(pos.getX(i) * 50), Math.round(pos.getY(i) * 50), Math.round(pos.getZ(i) * 50));
+      pos.setXYZ(i, pos.getX(i) * 0.11 * k, Math.max(pos.getY(i), -0.5) * 0.075 * k, pos.getZ(i) * 0.09 * k);
+    }
+    g.computeVertexNormals();
+    const p = [tint(g, C, (c, x, y, z) => c.lerp(new THREE.Color(0xffd77a), Math.max(0, y * 6 - z * 3)).multiplyScalar(0.8 + y * 2))];
+    const BUG = 0x5a3414; // 호박 속에 비쳐 보이는 벌레 (너무 까맣지 않게)
+    for (const [x, r] of [[-0.024, 0.006], [-0.01, 0.007], [0.012, 0.009]]) p.push(ball(r, x, 0.066, 0.01, 1.5, 0.5, 0.9, BUG)); // 머리·가슴·배
+    for (const s of [-1, 1]) p.push(ball(1, 0.012, 0.07, 0.01 + s * 0.012, 0.024, 0.0025, 0.007, 0xe8c58a).rotateY(s * 0.25)); // 날개 (뒤로 비스듬히)
+    return p;
+  },
+  // 랩터 발톱: 낫처럼 휜 뾰족한 발톱 + 발가락뼈 마디. 옆으로 납작하다
+  raptorclaw(C) {
+    const claw = taperTube([[-0.07, 0.035, 0], [-0.02, 0.1, 0], [0.05, 0.11, 0], [0.1, 0.06, 0], [0.11, 0.025, 0]],
+      (t) => 0.03 * Math.pow(1 - t, 0.85) + 0.0015, C, (c, x, y) => c.multiplyScalar(x > 0.06 ? 0.75 : 0.9 + 0.1 * fhash(x * 90, y * 90, 1)), 24, 10);
+    claw.scale(1, 1, 0.65);
+    return [fossilRock(0.12, 0.045, 0.09),
+      claw,
+      ball(0.032, -0.075, 0.04, 0, 1, 1, 0.8, C, aged(0.95)), // 관절
+      taperTube([[-0.16, 0.04, 0.01], [-0.1, 0.045, 0.005]], () => 0.017, C, aged(0.9), 4, 8), // 발가락뼈
+      ball(0.024, -0.165, 0.04, 0.01, 1, 1, 1, C, aged(0.88))];
+  },
+  // 매머드 상아: 길고 크게 휘어 오르는 상아, 나이테 같은 띠와 금, 뿌리 쪽은 거뭇하다
+  mammothtusk(C) {
+    const tusk = taperTube([[-0.22, 0.045, 0.02], [-0.05, 0.05, 0.05], [0.1, 0.08, 0.0], [0.19, 0.16, -0.07], [0.2, 0.25, -0.12]],
+      (t) => 0.045 * (1 - 0.82 * t), C, (c, x, y, z) => {
+        c.multiplyScalar(0.88 + 0.08 * Math.cos(x * 90 + z * 40) + 0.05 * (fhash(Math.round(x * 60), Math.round(y * 60), 2) - 0.5));
+        if (x < -0.15) c.multiplyScalar(0.72); // 뿌리 쪽 흙물
+      }, 30, 12);
+    return [tusk, ball(0.044, -0.22, 0.045, 0.02, 0.4, 1, 1, 0x5a4634), ball(0.03, -0.226, 0.045, 0.02, 0.4, 1, 1, DARK)];
+  },
+  // 트리케라톱스 뿔: 머리뼈 조각에서 솟은 굵은 뿔, 세로 홈이 있다
+  trikehorn(C) {
+    const horn = taperTube([[0, 0.02, 0], [0.01, 0.12, 0.01], [0.04, 0.22, 0.03], [0.09, 0.29, 0.05]],
+      (t) => 0.055 * Math.pow(1 - t, 0.9) + 0.003, C, (c, x, y, z) => c.multiplyScalar((0.86 + 0.12 * Math.cos(Math.atan2(z, x) * 9)) * (1.08 - y * 0.6)), 20, 14);
+    const base = ball(1, -0.02, 0.04, 0, 0.13, 0.055, 0.1, C, aged(0.8)); // 머리뼈 조각
+    const g = [horn, base];
+    for (const q of g) q.rotateZ(-0.55);
+    return [fossilRock(0.15, 0.05, 0.12), ...g];
+  },
+  // 공룡 알: 흙 둥지에 반쯤 묻힌 알 세 개, 오톨도톨한 껍질과 금
+  dinoegg(C) {
+    const p = [fossilRock(0.2, 0.065, 0.17, 0x8f7558)];
+    const shell = (c, x, y, z) => {
+      c.multiplyScalar(0.84 + 0.16 * fhash(Math.round(x * 140), Math.round(y * 140), Math.round(z * 140)));
+      if (Math.abs(Math.sin(x * 70 + z * 45) + Math.cos(y * 60)) < 0.08) c.multiplyScalar(0.6); // 금
+    };
+    for (const [x, z, a, s] of [[-0.06, 0.03, 0.5, 1], [0.065, 0.035, -0.4, 0.95], [0, -0.06, 0.1, 1.05]]) {
+      p.push(tint(new THREE.SphereGeometry(0.058 * s, 16, 12).scale(1, 1.38, 1).rotateZ(a).rotateX(0.3).translate(x, 0.07, z), C, shell));
+    }
+    return p;
+  },
+  // 티라노 머리뼈: 큰 머리통 + 긴 주둥이 + 아래턱, 눈구멍·옆구멍·콧구멍, 위아래 날카로운 이빨
+  trexskull(C) {
+    const B = aged();
+    const p = [
+      ball(1, -0.09, 0.12, 0, 0.1, 0.085, 0.075, C, B), // 머리통
+      tint(new THREE.CylinderGeometry(0.04, 0.068, 0.26, 10).rotateZ(-Math.PI / 2).scale(1, 1.15, 1).translate(0.07, 0.1, 0), C, B), // 주둥이
+      ball(1, 0.2, 0.1, 0, 0.03, 0.04, 0.038, C, B), // 주둥이 끝
+      tint(new THREE.CylinderGeometry(0.024, 0.05, 0.31, 8).rotateZ(-Math.PI / 2 + 0.1).scale(1, 1, 1.25).translate(0.02, 0.035, 0), C, aged(0.88)), // 아래턱
+      ball(1, -0.15, 0.06, 0, 0.04, 0.05, 0.06, C, aged(0.9)), // 턱 관절
+    ];
+    for (const s of [-1, 1]) {
+      p.push(ball(0.028, -0.08, 0.155, s * 0.055, 1, 1.15, 0.6, DARK)); // 눈구멍
+      p.push(ball(1, 0.02, 0.115, s * 0.052, 0.045, 0.022, 0.012, DARK)); // 옆구멍
+      p.push(ball(0.01, 0.19, 0.12, s * 0.028, 1.6, 0.9, 0.7, DARK)); // 콧구멍
+      p.push(ball(1, -0.06, 0.18, s * 0.04, 0.06, 0.012, 0.02, C, aged(1.05))); // 눈 위 뼈 턱
+      for (let i = 0; i < 6; i++) { // 위 이빨
+        const x = -0.03 + i * 0.038;
+        p.push(tint(new THREE.ConeGeometry(0.009, 0.042 - i * 0.003, 6).rotateX(Math.PI).translate(x, 0.045, s * (0.042 - i * 0.003)), 0xf1e7cf, (c, X, y) => c.multiplyScalar(0.8 + (y - 0.02) * 4)));
+      }
+      for (let i = 0; i < 5; i++) { // 아래 이빨
+        const x = -0.01 + i * 0.036;
+        p.push(tint(new THREE.ConeGeometry(0.007, 0.026, 6).translate(x, 0.06 - i * 0.003, s * (0.036 - i * 0.003)), 0xf1e7cf));
+      }
+    }
+    return p;
+  },
+};
 function fossilParts(fo) {
   const C = fo.color;
+  if (FOSSIL_MODEL[fo.id]) return FOSSIL_MODEL[fo.id](C);
   const rock = () => tint(new THREE.IcosahedronGeometry(0.13, 1).scale(1.25, 0.55, 1), 0x9c8466, (c, x, y) => c.multiplyScalar(0.82 + y * 1.6));
   switch (fo.shape) {
     case 'bone': { // 돌 위에 놓인 뼈: 가운데 막대 + 양 끝 혹 두 개씩
@@ -1104,7 +1438,7 @@ function buildDrops(group) {
       const mesh = new THREE.Mesh(groundItem(fruit), mat);
       mesh.rotation.y = Math.random() * Math.PI * 2;
       mesh.position.set(x, 0, z);
-      addOutline(mesh, 0.018);
+      addOutline(mesh, FOSSIL_BY_ID[fruit] ? 0.008 : 0.018); // 화석은 잎맥·마디 같은 잔무늬가 외곽선에 묻히지 않게 가늘게
       group.add(mesh);
       list.set(id, { mesh, t: from ? 0 : FALL, from, to: new THREE.Vector3(x, 0, z), gone: -1 });
     },
@@ -1270,27 +1604,34 @@ function buildPlants(group) {
     },
   };
 }
-// 화석 자리: 땅에 그은 짙은 금 (✱ 모양 세 줄) + 살짝 솟은 흙. 여기를 삽으로 파면 화석이 나온다
+// 화석 자리: 땅이 비치는 투명한 갈색 암모나이트 소용돌이 자국 (캐서 들어 올리는 돌의 소용돌이와 같은 모양). 여기를 삽으로 파면 화석이 나온다
+function fossilMarkGeometry() {
+  return new THREE.PlaneGeometry(0.6, 0.6).rotateX(-Math.PI / 2).translate(0, 0.015, 0);
+}
+function fossilMarkTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  drawFossil(canvas.getContext('2d'), 256, { ground: true }); // 땅이 비치는 투명한 갈색
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  return map;
+}
 function buildFossilMarks(group) {
-  const geo = (() => {
-    const parts = [];
-    for (let i = 0; i < 3; i++) {
-      parts.push(tint(new THREE.BoxGeometry(0.46, 0.012, 0.055).rotateY((i * Math.PI) / 3).translate(0, 0.012, 0), 0x5a3d24));
-    }
-    parts.push(tint(new THREE.CircleGeometry(0.3, 16).rotateX(-Math.PI / 2).translate(0, 0.008, 0), 0x8f6a45, (c, x, y, z) => c.multiplyScalar(0.9 + (0.2 * Math.hypot(x, z)) / 0.3)));
-    return mergeGeometries(parts);
-  })();
-  const mat = toon(0xffffff, { vertexColors: true });
+  const geo = fossilMarkGeometry();
+  const mat = toon(0xffffff, { map: fossilMarkTexture(), transparent: true, depthWrite: false });
   const list = new Map();
   return {
     add(id, x, z) {
       const m = new THREE.Mesh(geo, mat);
       m.position.set(x, 0, z);
-      m.rotation.y = (Number(id) * 1.7) % Math.PI;
+      m.rotation.y = ((Number(id) * 0.9) % 1.2) - 0.6; // 조금씩 다른 방향으로 (그늘 방향이 크게 어긋나지 않을 만큼)
       group.add(m);
       list.set(id, m);
     },
     remove(id) { const m = list.get(id); if (m) { group.remove(m); list.delete(id); } },
+    // 구덩이가 열려 있는 자리의 표시는 숨긴다 (구덩이를 덮으면 다시 보임). near(x, z): 그 자리에 구덩이가 있나
+    hideUnder(near) { for (const m of list.values()) m.visible = !near(m.position.x, m.position.z); },
     clear() { for (const m of list.values()) group.remove(m); list.clear(); },
   };
 }
@@ -1379,7 +1720,7 @@ function shoreStrip(rows, y, uScale = 1, colorAt = null) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  if (colorAt) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  if (colorAt) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
   g.setIndex(idx);
   g.computeVertexNormals();
   if (g.attributes.normal.getY(0) < 0) g.attributes.normal.array.forEach((_, i, arr) => { if (i % 3 === 1) arr[i] = 1; });
@@ -1987,9 +2328,11 @@ export function buildVillage(scene, { low = false } = {}) {
     labels,
     plotLabels,
     size: HALF,
-    nearTree: (x, z, reach = 1) => nearest(WORLD.trees, x, z, reach),
+    nearTree: (x, z, reach = 1) => nearest(WORLD.trees, x, z, reach, TREES_DOWN), // 밑동만 남은 나무는 빼고
     nearRock: (x, z, reach = 1) => nearest(WORLD.rocks, x, z, reach, ROCKS_GONE), // 깨뜨린 바위는 빼고
     shakeTree: trees.shake,
+    setTreeDown: trees.setDown, // 도끼로 다 베어 쓰러진 나무 (밑동만 남음) · 다시 자람
+    setStumpGone: trees.setStumpGone, // 삽으로 밑동까지 파낸 나무
     setFruitLeft: trees.setFruitLeft,
     lure, // 낚시 찌로 다가오는 물고기
     bugs, // 마을의 곤충 (서버 상태를 따라 그림)

@@ -299,7 +299,7 @@ button, input, textarea, select { font-family: inherit; }
 #dex-panel .dex-tabs { margin: 4px 0 2px; }
 
 /* 직접 그린 도구 아이콘 (잠자리채·채집통): 그림 문자와 같은 크기로 */
-svg.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
+svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 
 /* 말풍선 대화: 왼쪽 위 버튼 + 화면 아래쪽 가운데 입력 칸 */
 #chat-btn {

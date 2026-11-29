@@ -276,6 +276,45 @@ export const ACTIONS = {
     P['head.rz'] = Math.sin(ph) * 0.06;
   },
 
+  // 밑동에 걸터앉기: 허벅지를 앞으로 뻗어 앉고 종아리는 아래로 대롱대롱, 발을 번갈아 흔들며 고개를 까딱
+  // (게임에서는 캐릭터를 밑동 가운데보다 조금 앞에 두어 무릎이 밑동 가장자리에 오게 한다: main.js SIT_FORWARD)
+  // 앉을 때는 들고 있던 도구를 넣는다 (equip: 'none', 일어나면 다시 꺼냄). 앉는 순간은 sitDown 이 먼저
+  sit: { equip: 'none', loop(t, P) {
+    const sw = Math.sin(t * 2.4);
+    P['pelvis.py'] = 0.012; // 엉덩이가 밑동 윗면(약 0.36m)에 닿는 높이
+    for (const [s, k] of [['R', 1], ['L', -1]]) {
+      P[`hip${s}.rx`] = -1.5;
+      P[`hip${s}.rz`] = -k * 0.08;
+      P[`knee${s}.rx`] = 1.35 + k * sw * 0.25; // 발을 번갈아 앞뒤로 달랑
+      P[`foot${s}.rx`] = -0.2;
+      P[`shoulder${s}.rx`] = -0.35; // 손은 무릎 쪽에
+      P[`shoulder${s}.rz`] = -k * 0.15;
+      P[`elbow${s}.rx`] = -0.3;
+    }
+    P['spine.rx'] = -0.05 + Math.sin(t * 1.2) * 0.02;
+    P['head.rz'] = Math.sin(t * 1.2) * 0.08; // 고개를 까딱까딱
+    P['head.rx'] = -0.05;
+  } },
+
+  // 털썩 앉기: 엉거주춤 엉덩이를 뒤로 빼며 밑동 쪽으로 물러섰다가(main.js 가 몸을 옮김) → 힘을 빼고 털썩 주저앉아
+  // 엉덩이가 살짝 튕기고 팔이 붕 떴다 내려온다 → 걸터앉은 자세(sit)로 이어짐
+  sitDown: { duration: 0.8, equip: 'none', next: 'sit', fn(u, P) {
+    const drop = kf(u, [0, 0], [0.4, 0.35], [0.56, 1, 'in']); // 앉는 정도: 엉거주춤 → 털썩
+    const bump = kf(u, [0.56, 0], [0.64, 1, 'out'], [0.76, -0.4], [0.88, 0.15], [1, 0]); // 닿는 순간 아래로 쿵, 살짝 튕김
+    P['pelvis.py'] = 0.012 * drop - 0.02 * bump;
+    for (const [s, k] of [['R', 1], ['L', -1]]) {
+      P[`hip${s}.rx`] = -1.5 * drop;
+      P[`hip${s}.rz`] = -k * 0.08 * drop;
+      P[`knee${s}.rx`] = kf(u, [0, 0], [0.4, 0.6], [0.56, 1.35, 'in']) + bump * 0.25; // 쿵 할 때 종아리가 앞으로 툭
+      P[`foot${s}.rx`] = -0.2 * drop;
+      P[`shoulder${s}.rx`] = kf(u, [0, 0], [0.4, -0.5], [0.56, -0.2], [0.7, -0.6], [1, -0.35]); // 균형 잡던 팔이 쿵 하고 붕 떴다 내려옴
+      P[`shoulder${s}.rz`] = -k * kf(u, [0, 0.05], [0.4, 0.35], [0.64, 0.45], [1, 0.15]);
+      P[`elbow${s}.rx`] = -0.3 * drop;
+    }
+    P['spine.rx'] = kf(u, [0, 0], [0.4, 0.25], [0.56, -0.1], [0.66, 0.12], [1, -0.05]); // 숙였다가 털썩, 몸이 앞으로 꾸벅
+    P['head.rx'] = kf(u, [0, 0], [0.56, 0.1], [0.66, 0.2], [1, -0.05]);
+  } },
+
   // 수갑 (친구를 너무 많이 때린 벌): 두 손목을 배 앞에 모으고 고개를 푹, 가끔 손을 꼼지락
   cuffed: { equip: 'none', expression: 'hurt', loop(t, P) {
     const fid = Math.sin(t * 1.3) * 0.04;
@@ -1247,9 +1286,9 @@ function pickMine(again) {
   };
 }
 
-// 삽질: 삽날을 눕혀(오목한 쪽이 위로) 앞 땅에 낮게 대고 → 몸을 실어 흙 속으로 쑥 밀어 넣고(맞는 순간) → 자루 끝을 눌러
+// 삽질: 삽날을 눕혀(들고 다닐 때와 다른 면이 위로 보이게) 앞 땅에 낮게 대고 → 몸을 실어 흙 속으로 쑥 밀어 넣고(맞는 순간) → 자루 끝을 눌러
 // 삽날을 들며 흙을 퍼 → 흙을 담은 채 들어 올려 → 허리를 오른쪽으로 틀며 삽날을 뒤집어 휙 던지고 → 제자리. 구덩이 파기에 쓴다
-const DIG_FLAT = Math.PI / 2; // 자루 둘레로 돌려 삽날을 눕힌 각 (fx.grip.twist)
+const DIG_FLAT = -Math.PI / 2; // 자루 둘레로 돌려 삽날을 눕힌 각 (fx.grip.twist). 들고 다닐 때 보이는 면 대신 짙은 원목 테두리 면이 위로 보이게
 const SHOVEL_SET = [[-0.01, 0.115, 0.15], [0.03, -0.5, 0.87]]; // 삽날을 눕혀 앞 땅에 댐
 const SHOVEL_IN = [[-0.01, 0.06, 0.19], [0.03, -0.42, 0.91]]; // 흙 속으로 쑥 밀어 넣음
 const SHOVEL_SCOOP = [[-0.01, 0.05, 0.15], [0.2, -0.35, 0.92]]; // 자루 끝을 눌러 삽날을 듦 (흙이 담김)
@@ -1262,7 +1301,7 @@ const dig = {
     const g = gripPath(u, [0, CLUB_READY_POS, CLUB_READY], [0.2, ...SHOVEL_SET], [0.38, ...SHOVEL_IN, 'in'],
       [0.52, ...SHOVEL_SCOOP], [0.68, ...SHOVEL_LIFT], [0.82, ...SHOVEL_TOSS, 'out'], [1, CLUB_READY_POS, CLUB_READY]);
     // 삽날을 눕혔다가, 던질 때는 더 돌려 뒤집어 흙을 쏟는다
-    g.twist = kf(u, [0, 0], [0.2, DIG_FLAT], [0.7, DIG_FLAT], [0.82, DIG_FLAT + 1.1, 'out'], [1, 0]);
+    g.twist = kf(u, [0, 0], [0.2, DIG_FLAT], [0.7, DIG_FLAT], [0.82, DIG_FLAT - 1.1, 'out'], [1, 0]);
     fx.grip = g;
     fx.dirt = kf(u, [0.4, 0], [0.5, 1], [0.78, 1], [0.86, 0]); // 떠 올린 흙 (던지면 쏟아진다)
     // 밀어 넣을 때 몸을 숙여 체중을 싣고, 퍼 올리며 일어서서 뒤로 살짝 젖힌다
@@ -1361,6 +1400,28 @@ const fishWait = (t, P, fx) => {
   fx.bobber = 'water';
   fx.dip = BOBBER.dip;
 };
+// 화석 캐기: 구덩이 앞에 쪼그려 두 손으로 화석 돌을 집고, 얼굴 앞으로 번쩍 들어 콩콩 뛰며 좋아하다가 내린다
+// (돌은 character.js 가 두 손 사이에 그린다)
+function fossilShow(u, P) {
+  const pick = kf(u, [0, 0], [0.08, 1], [0.18, 1], [0.3, 0]); // 쪼그려 집기
+  const up = kf(u, [0.18, 0], [0.32, 1, 'out'], [0.86, 1], [0.98, 0]); // 번쩍 들어 올림
+  const joy = sm(u, 0.34, 0.4) * (1 - sm(u, 0.8, 0.86)); // 콩콩 뛰는 동안
+  const hop = Math.abs(Math.sin(u * 2.6 * 8)) * joy;
+  crouch(P, pick * 0.85 + (1 - hop) ** 3 * 0.35 * joy);
+  P['root.py'] = hop * 0.05;
+  for (const s of SIDES) P[`knee${s}.rx`] += hop * 0.35;
+  P['spine.rx'] += pick * 0.35 - up * 0.12; // 집을 땐 숙이고, 들 땐 살짝 젖힘
+  for (const [s, k] of [['R', 1], ['L', -1]]) {
+    // 팔이 짧고 머리가 커서 머리 위로는 못 든다 → 턱 앞 높이로 번쩍 들어 보인다 (손이 돌 양옆을 잡게 조금 벌림)
+    P[`shoulder${s}.rx`] = -0.85 * pick * (1 - up) - (1.9 + Math.sin(u * 2.6 * 8) * 0.12 * joy) * up;
+    P[`shoulder${s}.rz`] = -k * (0.2 * pick * (1 - up) + 0.3 * up);
+    P[`elbow${s}.rx`] = -0.35 * pick * (1 - up) - 0.5 * up;
+    P[`elbow${s}.ry`] = k * 0.2 * up;
+  }
+  P['head.rx'] = 0.35 * pick - 0.2 * up; // 들어 올린 화석을 올려다봄
+  P['head.rz'] = Math.sin(u * 2.6 * 8) * 0.06 * joy;
+}
+
 const fishCatch = (u, P, fx) => {
   // 움찔 숙였다가 낚아채며 뒤로 젖히고 폴짝, 낚싯대를 번쩍 든 채 기뻐서 한 번 더 통통
   twoHand(P, fx, u < 0.85);
@@ -1877,6 +1938,7 @@ Object.assign(ACTIONS, {
   fishCast: { duration: 1.2, hitAt: 0.6, equip: 'rod', next: 'fishWait', fn: fishCast },
   fishWait: { loop: fishWait, equip: 'rod' },
   fishCatch: { duration: 1.3, hitAt: 0.3, equip: 'rod', expression: 'grin', fn: fishCatch },
+  fossilShow: { duration: 2.6, equip: 'none', expression: 'grin', fn: fossilShow },
   // 던지기 → 입질 대기 → 낚아채기를 한 번에 (5초)
   fish: {
     duration: 5, hitAt: 0.84, equip: 'rod',

@@ -7,9 +7,9 @@ import { WebSocketTransport } from '@colyseus/ws-transport';
 import { schema, MapSchema, ArraySchema, StateView } from '@colyseus/schema';
 import {
   ANIM, ANIM_MAX, TOOLS, ARROW, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook,
-  WORLD, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, ROCKS_GONE, MINE_REACH, groundKind,
+  WORLD, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind,
   FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, SEEDS, HALF, FIELD, inField,
-  PORTALS, PORTAL, portalArrive, RARITY, waterNear, waterAt, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, JOB_LEVEL, canWield,
+  PORTALS, PORTAL, portalArrive, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, JOB_LEVEL, canWield,
 } from '../shared/world.js';
 import { setupBugs } from './bugs.js';
 import { setupBuild } from './build.js';
@@ -57,6 +57,8 @@ const PING_RETRIES = 4;
 const FREE_LOOK = process.env.FREE_LOOK ? process.env.FREE_LOOK === '1' : process.env.NODE_ENV !== 'production';
 // 학급 코드 없이 이름만으로 들어오기(체험): 테스트 서버에서만 (가짜 학생 시험·관찰 도구도 이렇게 들어온다). 체험은 저장하지 않는다
 const GUEST = process.env.GUEST ? process.env.GUEST === '1' : FREE_LOOK;
+// 시험판(체험 마을)에서는 광장 옆 화석 자리를 늘 같은 곳에 두고, 파낸 뒤 3초면 다시 생긴다 (화석 캐기를 되풀이해 시험하려고)
+const TEST_FOSSIL = GUEST ? { x: -10.74, z: 8.92, respawn: 3 } : null;
 // 선생님은 Google 계정으로 로그인한다. 학급 비밀번호 로그인은 테스트 서버에서만 (내 컴퓨터 시험 때 매번 Google 로그인하지 않게)
 const TEACHER_PASSWORD = process.env.TEACHER_PASSWORD ? process.env.TEACHER_PASSWORD === '1' : FREE_LOOK;
 // 학급을 만들 수 있는 선생님 메일 (쉼표로 여럿, 비워 두면 Google 계정이 있는 누구나)
@@ -140,6 +142,8 @@ const VillageState = schema({
   bugs: { map: Bug }, // 곤충: 번호 → 종류·자리
   holes: { map: Hole }, // 삽으로 판 구덩이: 번호 → 자리
   rocksGone: { map: 'uint8' }, // 곡괭이로 깨뜨려 지금 없는 바위: 바위 번호 → 1
+  treesDown: { map: 'uint8' }, // 도끼로 다 베어 쓰러진 나무(밑동만 남음): 나무 번호 → 쓰러진 방향(angleToByte)
+  stumpsGone: { map: 'uint8' }, // 삽으로 밑동까지 파낸 나무: 나무 번호 → 1 (다시 자랄 때 함께 사라짐)
   plants: { map: Plant }, // 구덩이에 심은 과일·꽃: 번호 → 자리·단계
   fossils: { map: FossilSpot }, // 화석 자리: 번호 → 자리
 }, 'VillageState');
@@ -204,10 +208,15 @@ class VillageRoom extends Room {
     if (!this.state.drops) this.state.drops = new MapSchema();
     this.state.holes = new MapSchema();
     this.state.rocksGone = new MapSchema();
+    this.state.treesDown = new MapSchema();
+    this.state.stumpsGone = new MapSchema();
+    TREES_DOWN.clear();
+    STUMPS_GONE.clear();
     this.state.plants = new MapSchema();
     this.state.fossils = new MapSchema();
     this.fossilId = 0;
-    for (let i = 0; i < FOSSIL_SPOTS.village; i++) this.addFossilSpot(false);
+    this.addFossilSpot(false, true); // 하나는 늘 광장 가까이 (처음 하는 학생도 찾아볼 수 있게)
+    for (let i = 1; i < FOSSIL_SPOTS.village; i++) this.addFossilSpot(false);
     for (let i = 0; i < FOSSIL_SPOTS.field; i++) this.addFossilSpot(true);
     if (!this.state.bugs) this.state.bugs = new MapSchema();
     setupBuild(this, { all: !this.classCode });
@@ -267,6 +276,7 @@ class VillageRoom extends Room {
       if (now - (client.userData?.shakeAt ?? 0) < 600) return; // 너무 빠른 연속 흔들기는 무시
       const t = WORLD.trees[i];
       if (Math.hypot(fromCm(p.x) - t.x, fromCm(p.z) - t.z) > t.r + PICK_REACH) return;
+      if (this.state.treesDown.has(String(i))) return; // 쓰러진 나무는 흔들 수 없다
       client.userData = { ...client.userData, shakeAt: now };
       let s = this.shakeLeft.get(i);
       if (s && s.n <= 0 && now >= s.at) s = null; // 10분이 지나 다시 찼다
@@ -366,7 +376,7 @@ class VillageRoom extends Room {
       i = Number(i);
       if (!p || !Number.isInteger(i) || !hasTool(p, 'axe')) return;
       const t = i >= 0 ? WORLD.trees[i] : FREE_LOOK && LIFE_SPOTS[-i - 1]?.kind === 'tree' ? { ...LIFE_SPOTS[-i - 1], r: 0.25 } : null;
-      if (!t) return;
+      if (!t || this.state.treesDown.has(String(i))) return; // 밑동만 남은 나무는 다시 자랄 때까지 못 찍는다
       const px = fromCm(p.x);
       const pz = fromCm(p.z);
       if (Math.hypot(px - t.x, pz - t.z) > t.r + CHOP_REACH) return;
@@ -379,6 +389,22 @@ class VillageRoom extends Room {
       w.n -= 1;
       if (!w.at) w.at = now + WOOD_REGROW * 1000;
       this.woodLeft.set(i, w);
+      // 마지막 목재까지 베면 나무가 찍은 사람 반대쪽(조금 옆으로)으로 쓰러지고 밑동만 남는다. TREE_REGROW 초 뒤 다시 자란다
+      // (광장 체험용 나무는 쓰러지지 않고 예전처럼 잠시 쉰다)
+      if (w.n <= 0 && i >= 0) {
+        const fall = Math.atan2(t.x - px, t.z - pz) + (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.5);
+        this.state.treesDown.set(String(i), angleToByte(fall));
+        TREES_DOWN.add(i);
+        this.clock.setTimeout(() => {
+          this.state.treesDown.delete(String(i));
+          this.state.stumpsGone.delete(String(i));
+          TREES_DOWN.delete(i);
+          STUMPS_GONE.delete(i);
+          this.woodLeft.delete(i); // 다시 자란 나무는 목재가 가득
+          // 밑동을 파낸 구덩이가 남아 있으면 메운다 (그 자리에서 나무가 다시 자란다)
+          for (const [hid, h] of this.state.holes) if (Math.hypot(fromCm(h.x) - t.x, fromCm(h.z) - t.z) < t.r + DIG_HOLE.r) this.state.holes.delete(hid);
+        }, TREE_REGROW * 1000);
+      }
       // 찍은 사람의 왼쪽이나 오른쪽 옆 밑동 둘레에 툭 (정면이면 발밑에 깔려 안 보인다 · 갈 수 없는 곳은 피함)
       const base = Math.atan2(px - t.x, pz - t.z);
       let x = t.x + Math.sin(base + 1) * (t.r + 0.5);
@@ -424,6 +450,29 @@ class VillageRoom extends Room {
       }
     });
 
+    // 밑동 파내기: [나무 번호]. 쓰러져 밑동만 남은 나무를 삽으로 뿌리째 파내면 그 나무 목재 하나가 가방에 들어오고 그 자리에 구덩이가 남는다
+    this.onMessage('unstump', (client, i) => {
+      const p = this.state.players.get(client.sessionId);
+      i = Number(i);
+      const t = WORLD.trees[i];
+      if (!p || !t || !hasTool(p, 'shovel') || !this.state.treesDown.has(String(i)) || this.state.stumpsGone.has(String(i))) return;
+      if (Math.hypot(fromCm(p.x) - t.x, fromCm(p.z) - t.z) > DIG_HOLE.reach) return;
+      if (!shovelReady(client)) return;
+      this.state.stumpsGone.set(String(i), 1);
+      STUMPS_GONE.add(i);
+      const wood = rollWood(i);
+      const have = p.bag.get(wood) ?? 0;
+      if (have < BAG_MAX) p.bag.set(wood, have + 1);
+      p.xp += XP.grab;
+      client.send('stumpDug', wood);
+      if (this.state.holes.size >= DIG_HOLE.max) this.state.holes.delete(this.state.holes.keys().next().value);
+      const h = new Hole();
+      h.x = toCm(t.x);
+      h.z = toCm(t.z);
+      h.k = groundKind(t.x, t.z) ?? 'grass';
+      this.state.holes.set(String(++this.holeId), h);
+    });
+
     // ── 삽 ──
     // 파기: [x, z](cm). 몸 가까이의 풀밭·모래만, 다른 구덩이와 겹치지 않게. 너무 많으면 오래된 것부터 메워진다
     // 덮기: [구덩이 번호]. (바위는 곡괭이로 캔다: 아래 'mine')
@@ -452,13 +501,23 @@ class VillageRoom extends Room {
       h.z = toCm(z);
       h.k = k;
       this.state.holes.set(String(++this.holeId), h);
-      // 화석 자리(✱)를 팠으면 화석이 나와 구덩이 옆에 놓이고, 그 자리는 사라졌다가 다른 곳에 새로 생긴다
+      // 화석 자리(별)를 팠으면 화석이 나와 판 학생 가방에 들어가고, 그 자리는 사라졌다가 다른 곳에 새로 생긴다
       let spot = null;
       for (const [sid, f] of this.state.fossils) if (Math.hypot(fromCm(f.x) - x, fromCm(f.z) - z) < FOSSIL_SPOTS.reach) spot = sid;
       if (spot) {
         const field = inField(fromCm(this.state.fossils.get(spot).x), fromCm(this.state.fossils.get(spot).z));
+        const plaza = spot === this.plazaFossil; // 광장 가까운 자리는 다시 광장 가까이에 생긴다
         this.state.fossils.delete(spot);
-        this.clock.setTimeout(() => this.addFossilSpot(field), FOSSIL_SPOTS.respawn * 1000);
+        this.clock.setTimeout(() => this.addFossilSpot(field, plaza), (plaza && TEST_FOSSIL ? TEST_FOSSIL.respawn : FOSSIL_SPOTS.respawn) * 1000);
+        // 판 학생이 바로 손에 들고(가방에 넣고) 좋아한다. 가방이 꽉 찼으면 예전처럼 구덩이 옆에 놓는다
+        const fossil = pickFossil().id;
+        const have = p.bag.get(fossil) ?? 0;
+        if (have < BAG_MAX) {
+          p.bag.set(fossil, have + 1);
+          p.xp += XP.grab;
+          client.send('fossilDug', fossil);
+          return;
+        }
         const px = fromCm(p.x) - x;
         const pz = fromCm(p.z) - z;
         const L = Math.hypot(px, pz) || 1;
@@ -466,7 +525,7 @@ class VillageRoom extends Room {
         const d = new Drop();
         d.x = toCm(x + (px / L) * 0.15 + (pz / L) * 0.75 * side); // 구덩이 옆 (판 학생 발밑이 아니라)
         d.z = toCm(z + (pz / L) * 0.15 - (px / L) * 0.75 * side);
-        d.f = pickFossil().id;
+        d.f = fossil;
         d.k = -1;
         const id = String(++this.dropId);
         this.state.drops.set(id, d);
@@ -835,7 +894,9 @@ class VillageRoom extends Room {
       // 메시지 사이 시간만 보면, 통신이 잠깐 밀려 두 메시지가 한꺼번에 도착할 때(사이 시간 0) 달리던 학생이 뒤로 튕긴다
       const budget = Math.min((prev.b ?? 0) + RUN_SPEED * dt * 1.6, RUN_SPEED * 1.5 * 1.6);
       const cuffed = p.cuff; // 수갑 찬 동안은 제자리 (동작 번호만 받는다)
-      if (dist > (cuffed ? 0.05 : budget + 0.4) || (isBlocked(x, z, 0.2) && !onNewBridge(x, z, standing(this.village), 0.2))) {
+      // 밑동에 걸터앉은 자리는 밑동 둘레 안쪽이라 막힌 곳이지만 앉아 있을 때는 괜찮다
+      const seated = a === ANIM.SIT && [...TREES_DOWN].some((i) => !STUMPS_GONE.has(i) && Math.hypot(x - WORLD.trees[i].x, z - WORLD.trees[i].z) < STUMP_R * WORLD.trees[i].s + 0.6); // 앉으러 밑동 위로 옮겨 가는 중도
+      if (dist > (cuffed ? 0.05 : budget + 0.4) || (!seated && isBlocked(x, z, 0.2) && !onNewBridge(x, z, standing(this.village), 0.2))) {
         // 이상한 이동 → 마지막 정상 위치로 되돌림
         client.send('fix', [toCm(prev.x), toCm(prev.z)]);
         return;
@@ -921,12 +982,23 @@ class VillageRoom extends Room {
     }
   }
 
-  // 화석 자리 하나를 마을(또는 들판)의 팔 수 있는 빈 땅에 새로 만든다
-  addFossilSpot(field = false) {
-    for (let tries = 0; tries < 200; tries++) {
-      const x = field ? FIELD.x + (Math.random() * 2 - 1) * FIELD.r * 0.8 : (Math.random() * 2 - 1) * HALF * 0.9;
-      const z = field ? FIELD.z + (Math.random() * 2 - 1) * FIELD.r * 0.8 : (Math.random() * 2 - 1) * HALF * 0.9;
+  // 화석 자리 하나를 마을(또는 들판)의 팔 수 있는 빈 땅에 새로 만든다. plaza: 광장에서 9~16m 안쪽 (늘 하나는 여기에)
+  addFossilSpot(field = false, plaza = false) {
+    if (plaza && TEST_FOSSIL) { // 시험판: 늘 같은 자리 (구덩이를 덮고 다시 파면 또 나온다)
+      const f = new FossilSpot();
+      f.x = toCm(TEST_FOSSIL.x);
+      f.z = toCm(TEST_FOSSIL.z);
+      this.state.fossils.set(String(++this.fossilId), f);
+      this.plazaFossil = String(this.fossilId);
+      return;
+    }
+    for (let tries = 0; tries < 400; tries++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 9 + Math.random() * 7;
+      const x = plaza ? SPAWN.x + Math.cos(a) * r : field ? FIELD.x + (Math.random() * 2 - 1) * FIELD.r * 0.8 : (Math.random() * 2 - 1) * HALF * 0.9;
+      const z = plaza ? SPAWN.z + Math.sin(a) * r : field ? FIELD.z + (Math.random() * 2 - 1) * FIELD.r * 0.8 : (Math.random() * 2 - 1) * HALF * 0.9;
       if (inField(x, z) !== field || !groundKind(x, z)) continue;
+      if (nearWater(x, z, 2)) continue; // 강·호수·바다 가장자리는 화면에서 물에 걸쳐 보이므로 2m 넘게 떨어진 곳만
       if (!field && Math.hypot(x - SPAWN.x, z - SPAWN.z) < 8) continue; // 광장 바로 옆은 피한다
       let near = false;
       for (const o of [...this.state.fossils.values(), ...this.state.holes.values(), ...this.state.plants.values()]) {
@@ -937,6 +1009,7 @@ class VillageRoom extends Room {
       f.x = toCm(x);
       f.z = toCm(z);
       this.state.fossils.set(String(++this.fossilId), f);
+      if (plaza) this.plazaFossil = String(this.fossilId);
       return;
     }
   }
