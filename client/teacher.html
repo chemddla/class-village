@@ -25,6 +25,10 @@
     .main:disabled { opacity: 0.6; }
     .small { font-size: 13px; padding: 5px 9px; border-radius: 9px; border: 2px solid var(--line); background: #fff; color: var(--ink); }
     .small.bad { color: var(--bad); }
+    .google { background: #fff; color: var(--ink); border: 2px solid var(--line); box-shadow: 0 4px 0 var(--line); }
+    .class-card { text-align: left; background: var(--card); border: 2px solid var(--line); border-radius: 18px; padding: 16px 18px; font: inherit; color: var(--ink); }
+    .class-card:hover { border-color: var(--accent); }
+    .class-card b { display: block; font-size: 19px; margin-bottom: 4px; }
     .error { color: var(--bad); min-height: 1.2em; margin: 10px 0 0; font-size: 14px; }
     .hint { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
     .hidden { display: none !important; }
@@ -50,13 +54,20 @@
 </head>
 <body>
   <main>
-    <!-- 로그인 · 새 학급 -->
+    <!-- 로그인 -->
     <section id="gate">
       <h1>🌱 우리 반 마을 · 선생님</h1>
-      <p class="sub">학급을 만들고 학생 명단을 넣으면, 학생마다 개인 코드가 생겨요.</p>
-      <div class="two">
+      <p class="sub">Google 계정으로 로그인해 학급을 만들고 학생 명단을 넣으면, 학생마다 개인 코드가 생겨요.</p>
+      <div class="card">
+        <h2>선생님 로그인</h2>
+        <p class="hint" style="margin-bottom: 4px">클래스 아레나와 같은 Google 계정으로 들어가요.</p>
+        <button class="main google" id="google-btn" type="button">G&nbsp; Google 계정으로 로그인</button>
+        <p class="error" id="google-error"></p>
+      </div>
+      <!-- 테스트 서버 전용: 학급 비밀번호 -->
+      <div id="pw-box" class="two hidden">
         <form id="login-form" class="card">
-          <h2>학급에 로그인</h2>
+          <h2>학급 비밀번호로 로그인 <span class="hint">(테스트 서버)</span></h2>
           <label for="login-code">학급 코드</label>
           <input id="login-code" maxlength="16" autocomplete="username" autocapitalize="characters" />
           <label for="login-pw">선생님 비밀번호</label>
@@ -64,24 +75,40 @@
           <button class="main" type="submit">로그인</button>
           <p class="error" id="login-error"></p>
         </form>
-        <form id="create-form" class="card">
-          <h2>새 학급 만들기</h2>
-          <label for="new-name">학급 이름</label>
-          <input id="new-name" maxlength="30" placeholder="예: 3학년 5반" />
-          <label for="new-code">학급 코드 (학생이 칠 코드)</label>
-          <input id="new-code" maxlength="16" autocapitalize="characters" placeholder="예: SJ3-5" />
-          <p class="hint">영문 대문자·숫자·-·_ 로 3~16자. 다른 반과 겹치면 안 돼요.</p>
-          <label for="new-pw">선생님 비밀번호 (4자 넘게)</label>
-          <input id="new-pw" type="password" autocomplete="new-password" />
-          <div id="signup-row" class="hidden">
-            <label for="new-signup">선생님 가입 코드</label>
-            <input id="new-signup" autocomplete="off" />
-            <p class="hint">이 서버 관리자에게 받은 코드예요.</p>
-          </div>
+        <form id="pw-create-form" class="card">
+          <h2>비밀번호 학급 만들기 <span class="hint">(테스트 서버)</span></h2>
+          <label for="pw-name">학급 이름</label>
+          <input id="pw-name" maxlength="30" placeholder="예: 시험반" />
+          <label for="pw-code">학급 코드</label>
+          <input id="pw-code" maxlength="16" autocapitalize="characters" placeholder="예: TEST-1" />
+          <label for="pw-pw">선생님 비밀번호 (4자 넘게)</label>
+          <input id="pw-pw" type="password" autocomplete="new-password" />
           <button class="main" type="submit">학급 만들기</button>
-          <p class="error" id="create-error"></p>
+          <p class="error" id="pw-create-error"></p>
         </form>
       </div>
+    </section>
+
+    <!-- 내 학급 목록 (Google 선생님) -->
+    <section id="mine" class="hidden">
+      <div class="card top">
+        <div>
+          <h1>내 학급</h1>
+          <p class="sub" style="margin: 0" id="me-email"></p>
+        </div>
+        <button class="small" id="logout-mine" type="button">로그아웃</button>
+      </div>
+      <div id="class-list" class="two"></div>
+      <form id="create-form" class="card" style="margin-top: 18px">
+        <h2>새 학급 만들기</h2>
+        <label for="new-name">학급 이름</label>
+        <input id="new-name" maxlength="30" placeholder="예: 3학년 5반" />
+        <label for="new-code">학급 코드 (학생이 칠 코드)</label>
+        <input id="new-code" maxlength="16" autocapitalize="characters" placeholder="예: SJ3-5" />
+        <p class="hint">영문 대문자·숫자·-·_ 로 3~16자. 다른 반과 겹치면 안 돼요.</p>
+        <button class="main" type="submit">학급 만들기</button>
+        <p class="error" id="create-error"></p>
+      </form>
     </section>
 
     <!-- 내 학급 -->
@@ -93,7 +120,10 @@
           <span class="code-box" id="class-code"></span>
           <p class="hint" id="join-url"></p>
         </div>
-        <button class="small" id="logout" type="button">로그아웃</button>
+        <div>
+          <button class="small" id="to-mine" type="button">← 내 학급 목록</button>
+          <button class="small" id="logout" type="button">로그아웃</button>
+        </div>
       </div>
 
       <div class="card">

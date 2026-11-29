@@ -63,19 +63,30 @@ function samePw(pw, c) {
 const newKey = () => String(crypto.randomInt(0, 10 ** KEY_LEN)).padStart(KEY_LEN, '0');
 
 // ── 학급 ──
+// 학급 주인: Google 로그인 선생님이면 owner { uid, email } (선생님 한 명이 여러 학급), 비밀번호 학급(테스트 서버 전용)이면 salt·hash
 export const classExists = (code) => Object.hasOwn(classes, cleanCode(code));
-export function createClass({ code, name, pw }) {
+export function createClass({ code, name, pw, owner }) {
   code = cleanCode(code);
   name = cleanText(name, 30);
   if (!CODE_RE.test(code)) return { error: '학급 코드는 영문 대문자·숫자·-·_ 로 3~16자예요' };
   if (!name) return { error: '학급 이름을 적어 주세요' };
-  if (String(pw ?? '').length < 4) return { error: '선생님 비밀번호는 4자 넘게 정해 주세요' };
+  if (!owner && String(pw ?? '').length < 4) return { error: '선생님 비밀번호는 4자 넘게 정해 주세요' };
   if (classExists(code)) return { error: '이미 있는 학급 코드예요. 다른 코드를 정해 주세요' };
-  const salt = crypto.randomBytes(16).toString('hex');
-  classes[code] = { code, name, salt, hash: hashPw(pw, salt), created: Date.now(), nextId: 1, students: {} };
+  const c = { code, name, created: Date.now(), nextId: 1, students: {} };
+  if (owner) c.owner = { uid: owner.uid, email: owner.email };
+  else {
+    c.salt = crypto.randomBytes(16).toString('hex');
+    c.hash = hashPw(pw, c.salt);
+  }
+  classes[code] = c;
   markDirty('');
-  console.log(`[학급] 새 학급: ${code} (${name})`);
+  console.log(`[학급] 새 학급: ${code} (${name})${owner ? ` · ${owner.email}` : ''}`);
   return { code };
+}
+// 그 선생님(Google uid)의 학급 목록
+export function classesOf(uid) {
+  return Object.values(classes).filter((c) => c.owner?.uid === uid)
+    .map((c) => ({ code: c.code, name: c.name, students: Object.keys(c.students).length })).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
 }
 
 // 틀린 횟수 막기: '학급:학생' (학생 개인 코드) · 'T:학급' (선생님 비밀번호) → [틀린 때]
@@ -83,7 +94,8 @@ const FAIL_MAX = 8;
 const FAIL_WINDOW = 5 * 60e3;
 const fails = new Map();
 
-// 선생님 로그인 표: '학급 코드.끝나는 때.서명' (서버만 아는 비밀 열쇠로 서명해서, 서버가 다시 켜져도 로그인이 이어진다)
+// 선생님 로그인 표: '종류:누구.끝나는 때.서명' (서버만 아는 비밀 열쇠로 서명해서, 서버가 다시 켜져도 로그인이 이어진다)
+//   g:Google uid → 그 선생님의 모든 학급 · c:학급 코드 → 비밀번호로 들어온 그 학급 하나
 const TEACHER_HOURS = 12;
 const SECRET_FILE = path.join(DATA_DIR, 'secret.key');
 let secret = '';
@@ -94,6 +106,11 @@ if (secret.length < 32) {
   fs.writeFileSync(SECRET_FILE, secret);
 }
 const sign = (text) => crypto.createHmac('sha256', secret).update(text).digest('hex').slice(0, 32);
+function makeToken(who) {
+  const body = `${who}.${Date.now() + TEACHER_HOURS * 3600e3}`;
+  return `${body}.${sign(body)}`;
+}
+export const googleToken = (uid, email) => makeToken(`g:${uid}:${Buffer.from(email).toString('base64url')}`);
 export function teacherLogin(code, pw) {
   code = cleanCode(code);
   const c = classes[code];
@@ -101,22 +118,34 @@ export function teacherLogin(code, pw) {
   const now = Date.now();
   const list = (fails.get(k) ?? []).filter((t) => now - t < FAIL_WINDOW);
   if (list.length >= FAIL_MAX) return { error: '비밀번호를 너무 많이 틀렸어요. 5분 뒤에 다시 해 보세요' };
-  if (!c || !samePw(pw, c)) {
+  if (!c?.hash || !samePw(pw, c)) {
     list.push(now);
     fails.set(k, list);
     return { error: '학급 코드나 비밀번호가 맞지 않아요' };
   }
   fails.delete(k);
-  const body = `${code}.${now + TEACHER_HOURS * 3600e3}`;
-  return { token: `${body}.${sign(body)}` };
+  return { token: makeToken(`c:${code}`) };
 }
-export function teacherClass(token) {
-  const [code, until, mac] = String(token ?? '').split('.');
-  if (!code || !mac || Number(until) < Date.now()) return null;
-  const want = Buffer.from(sign(`${code}.${until}`));
+// 로그인 표를 풀어 { kind: 'g' | 'c', id } (틀리거나 지났으면 null)
+export function teacherOf(token) {
+  const parts = String(token ?? '').split('.');
+  if (parts.length !== 3) return null;
+  const [who, until, mac] = parts;
+  if (Number(until) < Date.now()) return null;
+  const want = Buffer.from(sign(`${who}.${until}`));
   const got = Buffer.from(mac);
   if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return null;
-  return classes[code] ?? null;
+  let m = who.match(/^g:([^:]+):([A-Za-z0-9_-]*)$/);
+  if (m) return { kind: 'g', id: m[1], email: Buffer.from(m[2], 'base64url').toString('utf8') };
+  m = who.match(/^c:(.+)$/);
+  return m ? { kind: 'c', id: m[1] } : null;
+}
+// 그 로그인으로 다룰 수 있는 학급 (Google 선생님은 자기 학급 중 code, 비밀번호는 그 학급)
+export function teacherClass(t, code) {
+  if (!t) return null;
+  if (t.kind === 'c') return classes[t.id] ?? null;
+  const c = classes[cleanCode(code)];
+  return c?.owner?.uid === t.id ? c : null;
 }
 
 // 학생 목록: 선생님은 개인 코드까지, 학생 입장 화면에는 번호·이름만

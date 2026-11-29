@@ -13,6 +13,7 @@ import {
 } from '../shared/world.js';
 import { setupBugs } from './bugs.js';
 import * as classes from './classes.js';
+import { verifyGoogle, FIREBASE_PROJECT } from './google-auth.js';
 
 const PORT = Number(process.env.GAME_PORT || 2567);
 const MAX_CLIENTS = Number(process.env.MAX_CLIENTS || 40);
@@ -51,8 +52,10 @@ const PING_RETRIES = 4;
 const FREE_LOOK = process.env.FREE_LOOK ? process.env.FREE_LOOK === '1' : process.env.NODE_ENV !== 'production';
 // 학급 코드 없이 이름만으로 들어오기(체험): 테스트 서버에서만 (가짜 학생 시험·관찰 도구도 이렇게 들어온다). 체험은 저장하지 않는다
 const GUEST = process.env.GUEST ? process.env.GUEST === '1' : FREE_LOOK;
-// 선생님이 학급을 새로 만들 때 넣어야 하는 가입 코드 (실제 서버에서 아무나 학급을 만들지 못하게, 비워 두면 누구나)
-const TEACHER_SIGNUP = process.env.TEACHER_SIGNUP || '';
+// 선생님은 Google 계정으로 로그인한다. 학급 비밀번호 로그인은 테스트 서버에서만 (내 컴퓨터 시험 때 매번 Google 로그인하지 않게)
+const TEACHER_PASSWORD = process.env.TEACHER_PASSWORD ? process.env.TEACHER_PASSWORD === '1' : FREE_LOOK;
+// 학급을 만들 수 있는 선생님 메일 (쉼표로 여럿, 비워 두면 Google 계정이 있는 누구나)
+const TEACHER_EMAILS = (process.env.TEACHER_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
 const SAVE_EVERY = 10000; // 들어와 있는 학생을 이만큼(ms)마다 저장
 
 // ── 주고받는 상태 정의 ──
@@ -1041,18 +1044,38 @@ class VillageRoom extends Room {
 
 // ── 학급 관리 (선생님 화면 teacher.html · 학생 입장 화면이 부른다) ──
 // 모두 POST + JSON. 실제 서버에서는 https://주소/colyseus/api/… 로 온다 (웹 서버가 /colyseus 를 떼고 넘김)
+const allowedTeacher = (email) => !TEACHER_EMAILS.length || TEACHER_EMAILS.includes(email);
 const API = {
-  info: () => ({ guest: GUEST, signup: !!TEACHER_SIGNUP }),
+  info: () => ({ guest: GUEST, password: TEACHER_PASSWORD, firebase: FIREBASE_PROJECT }),
   roster: (b) => classes.publicRoster(b.code) ?? { error: '없는 학급 코드예요' },
   check: (b) => classes.checkStudent(b.code, b.id, b.key),
-  create: (b) => {
-    if (TEACHER_SIGNUP && b.signup !== TEACHER_SIGNUP) return { error: '선생님 가입 코드가 맞지 않아요' };
-    const made = classes.createClass(b);
-    return made.error ? made : classes.teacherLogin(made.code, b.pw);
+  // Google 로그인: Firebase ID 토큰 → 선생님 로그인 표 + 내 학급 목록
+  google: async (b) => {
+    const g = await verifyGoogle(b.idToken);
+    if (g.error) return g;
+    if (!allowedTeacher(g.email)) return { error: `${g.email} 은(는) 이 서버에 학급을 만들 수 있는 선생님으로 등록되어 있지 않아요` };
+    console.log(`[학급] 선생님 로그인: ${g.email}`);
+    return { token: classes.googleToken(g.uid, g.email), email: g.email, classes: classes.classesOf(g.uid) };
   },
-  login: (b) => classes.teacherLogin(b.code, b.pw),
+  mine: (b) => {
+    const t = classes.teacherOf(b.token);
+    if (t?.kind !== 'g') return { error: '다시 로그인해 주세요', login: true };
+    return { email: t.email, classes: classes.classesOf(t.id) };
+  },
+  create: (b) => {
+    const t = classes.teacherOf(b.token);
+    if (t?.kind === 'g') {
+      if (!allowedTeacher(t.email)) return { error: '학급을 만들 수 있는 선생님이 아니에요' };
+      const made = classes.createClass({ code: b.code, name: b.name, owner: { uid: t.id, email: t.email } });
+      return made.error ? made : { code: made.code, classes: classes.classesOf(t.id) };
+    }
+    if (!TEACHER_PASSWORD) return { error: 'Google 계정으로 로그인해 주세요', login: true };
+    const made = classes.createClass(b);
+    return made.error ? made : { code: made.code, ...classes.teacherLogin(made.code, b.pw) };
+  },
+  login: (b) => (TEACHER_PASSWORD ? classes.teacherLogin(b.code, b.pw) : { error: 'Google 계정으로 로그인해 주세요' }),
 };
-// 선생님 로그인이 있어야 하는 것: c = 그 선생님의 학급
+// 선생님 로그인이 있어야 하는 것: c = 다룰 학급 (Google 선생님은 b.code 로 고른 자기 학급)
 const TEACHER_API = {
   class: () => ({}),
   add: (c, b) => classes.addStudents(c, b.students),
@@ -1074,14 +1097,16 @@ function handleApi(req, res) {
   if (req.method !== 'POST') { send(405, { error: 'POST 로 보내 주세요' }); return; }
   let body = '';
   req.on('data', (d) => { body += d; if (body.length > 20000) req.destroy(); });
-  req.on('end', () => {
+  req.on('end', async () => {
     const b = safeJson(body) ?? {};
     const name = req.url.slice(5).split('?')[0];
     try {
-      if (API[name]) { send(200, API[name](b)); return; }
-      if (TEACHER_API[name]) {
-        const c = classes.teacherClass(b.token);
-        if (!c) { send(200, { error: '다시 로그인해 주세요', login: true }); return; }
+      if (Object.hasOwn(API, name)) { send(200, await API[name](b)); return; }
+      if (Object.hasOwn(TEACHER_API, name)) {
+        const t = classes.teacherOf(b.token);
+        if (!t) { send(200, { error: '다시 로그인해 주세요', login: true }); return; }
+        const c = classes.teacherClass(t, b.code);
+        if (!c) { send(200, { error: '내 학급이 아니에요' }); return; }
         const out = TEACHER_API[name](c, b);
         send(200, { ...out, class: { ...classes.teacherView(c), online: online(c.code) } });
         return;

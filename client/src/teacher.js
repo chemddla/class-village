@@ -1,9 +1,20 @@
-// 선생님 화면: 학급 만들기·로그인, 학생 명단 넣기, 개인 코드 보기·새로 만들기·인쇄
+// 선생님 화면: Google 로그인(클래스 아레나와 같은 Firebase 프로젝트) → 내 학급 목록·새 학급 → 학생 명단·개인 코드 보기·새로 만들기·인쇄
+// 테스트 서버에서는 학급 비밀번호 로그인도 된다 (내 컴퓨터에서 시험할 때 매번 Google 로그인하지 않게)
 const params = new URLSearchParams(location.search);
 // 게임 화면(main.js)과 같은 게임 서버 주소의 http(s) 판
 const SERVER = params.get('server')
   || (location.protocol === 'https:' ? `wss://${location.host}/colyseus` : `ws://${location.hostname}:${import.meta.env.VITE_GAME_PORT || 2567}`);
 const API_BASE = SERVER.replace(/^ws/, 'http');
+
+// 클래스 아레나와 같은 Firebase 웹 앱 설정 (공개해도 되는 값: 로그인 창을 여는 데만 쓴다)
+// 실제 서버 주소(class-village.duckdns.org 등)는 Firebase 콘솔 > Authentication > 설정 > 승인된 도메인에 넣어야 로그인 창이 열린다
+const FIREBASE_CONFIG = {
+  apiKey: 'AIzaSyBcc4MB3F8Jb-npTUSWW8B1ojDRFfSGoUE',
+  authDomain: 'class-arena-b4ee3.firebaseapp.com',
+  projectId: 'class-arena-b4ee3',
+  appId: '1:275087526036:web:8c83807b2cbdee8f444c81',
+};
+const FIREBASE_SDK = 'https://www.gstatic.com/firebasejs/10.12.2';
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -12,30 +23,145 @@ const store = {
   del: (k) => { try { sessionStorage.removeItem(k); } catch { /* 무시 */ } },
 };
 let token = store.get('teacherToken');
-let cls = null;
+let google = store.get('teacherKind') === 'g'; // Google 선생님(여러 학급) · 아니면 비밀번호 학급 하나
+let cls = null; // 지금 보고 있는 학급
 
 async function api(name, body = {}) {
   try {
-    const r = await fetch(`${API_BASE}/api/${name}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, ...body }) });
+    const r = await fetch(`${API_BASE}/api/${name}`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, code: cls?.code, ...body }),
+    });
     const out = await r.json();
-    if (out.login) { logout(); $('login-error').textContent = out.error; }
+    if (out.login) { logout(); $('google-error').textContent = out.error; }
     return out;
   } catch {
     return { error: '서버에 연결하지 못했어요. 서버가 켜져 있는지 확인해 주세요.' };
   }
 }
 
-function logout() {
+const view = (id) => { for (const s of ['gate', 'mine', 'room']) $(s).classList.toggle('hidden', s !== id); };
+
+async function logout() {
   token = null;
   cls = null;
   store.del('teacherToken');
-  $('room').classList.add('hidden');
-  $('gate').classList.remove('hidden');
+  store.del('teacherKind');
+  store.del('teacherClass');
+  view('gate');
+  if (google) { google = false; try { (await firebaseAuth())?.signOut(); } catch { /* 이미 나감 */ } }
 }
 
+// ── Google 로그인 (Firebase) ──
+let fb = null;
+async function firebaseAuth() {
+  if (fb) return fb;
+  const { initializeApp } = await import(/* @vite-ignore */ `${FIREBASE_SDK}/firebase-app.js`);
+  const auth = await import(/* @vite-ignore */ `${FIREBASE_SDK}/firebase-auth.js`);
+  const app = initializeApp(FIREBASE_CONFIG, 'class-village');
+  fb = { ...auth, auth: auth.getAuth(app), signOut: () => auth.signOut(auth.getAuth(app)) };
+  return fb;
+}
+$('google-btn').onclick = async () => {
+  $('google-error').textContent = '';
+  $('google-btn').disabled = true;
+  try {
+    const f = await firebaseAuth();
+    const provider = new f.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    const cred = await f.signInWithPopup(f.auth, provider);
+    const r = await api('google', { idToken: await cred.user.getIdToken() });
+    if (r.error) { $('google-error').textContent = r.error; return; }
+    token = r.token;
+    google = true;
+    store.set('teacherToken', token);
+    store.set('teacherKind', 'g');
+    showMine(r);
+  } catch (err) {
+    console.error(err);
+    const code = String(err?.code ?? '');
+    $('google-error').textContent = code.includes('popup-closed') || code.includes('cancelled') ? ''
+      : code.includes('unauthorized-domain') ? `이 주소(${location.hostname})는 아직 Google 로그인이 허락되지 않았어요. Firebase 콘솔의 승인된 도메인에 넣어 주세요.`
+        : code.includes('popup-blocked') ? '로그인 창이 막혔어요. 이 사이트의 팝업을 허용해 주세요.'
+          : 'Google 로그인을 하지 못했어요. 다시 해 보세요.';
+  } finally {
+    $('google-btn').disabled = false;
+  }
+};
+
+// ── 내 학급 목록 ──
+function showMine(r) {
+  cls = null;
+  store.del('teacherClass');
+  view('mine');
+  $('me-email').textContent = `${r.email} 으로 로그인했어요`;
+  const list = r.classes ?? [];
+  $('class-list').replaceChildren(...list.map((c) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'class-card';
+    b.innerHTML = '<b></b><span class="hint"></span>';
+    b.querySelector('b').textContent = c.name;
+    b.querySelector('span').textContent = `학급 코드 ${c.code} · 학생 ${c.students}명`;
+    b.onclick = () => openClass(c.code);
+    return b;
+  }));
+  if (!list.length) $('class-list').innerHTML = '<p class="hint">아직 학급이 없어요. 아래에서 새 학급을 만들어 주세요.</p>';
+}
+async function loadMine() {
+  const r = await api('mine');
+  if (!r.error) showMine(r);
+}
+async function openClass(code) {
+  const r = await api('class', { code });
+  if (r.error) { $('create-error').textContent = r.error; return; }
+  cls = r.class;
+  store.set('teacherClass', cls.code);
+  render();
+}
+$('create-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('create-error').textContent = '';
+  const code = $('new-code').value.trim().toUpperCase();
+  const r = await api('create', { code, name: $('new-name').value });
+  if (r.error) { $('create-error').textContent = r.error; return; }
+  $('new-code').value = '';
+  $('new-name').value = '';
+  openClass(r.code);
+});
+$('to-mine').onclick = () => (google ? loadMine() : logout());
+$('logout').onclick = logout;
+$('logout-mine').onclick = logout;
+
+// ── 학급 비밀번호 (테스트 서버 전용) ──
+function enterPw(t) {
+  token = t;
+  google = false;
+  store.set('teacherToken', t);
+  store.set('teacherKind', 'c');
+  openClass();
+}
+$('login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('login-error').textContent = '';
+  const r = await api('login', { code: $('login-code').value.trim().toUpperCase(), pw: $('login-pw').value });
+  if (r.error) { $('login-error').textContent = r.error; return; }
+  $('login-pw').value = '';
+  enterPw(r.token);
+});
+$('pw-create-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('pw-create-error').textContent = '';
+  const r = await api('create', { token: '', code: $('pw-code').value.trim().toUpperCase(), name: $('pw-name').value, pw: $('pw-pw').value });
+  if (r.error) { $('pw-create-error').textContent = r.error; return; }
+  $('pw-pw').value = '';
+  enterPw(r.token);
+});
+for (const id of ['login-code', 'new-code', 'pw-code']) $(id).addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase(); });
+
+// ── 학급 화면 (명단) ──
 function render() {
-  $('gate').classList.add('hidden');
-  $('room').classList.remove('hidden');
+  view('room');
+  $('to-mine').textContent = google ? '← 내 학급 목록' : '← 나가기';
   $('class-name').textContent = cls.name;
   $('class-code').textContent = cls.code;
   $('join-url').textContent = `마을 주소: ${location.origin}/`;
@@ -95,33 +221,6 @@ async function act(name, body) {
   return r;
 }
 
-async function enter(t) {
-  token = t;
-  store.set('teacherToken', t);
-  const r = await api('class');
-  if (r.class) { cls = r.class; render(); }
-}
-
-$('login-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  $('login-error').textContent = '';
-  const r = await api('login', { code: $('login-code').value.trim().toUpperCase(), pw: $('login-pw').value });
-  if (r.error) { $('login-error').textContent = r.error; return; }
-  $('login-pw').value = '';
-  enter(r.token);
-});
-$('create-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  $('create-error').textContent = '';
-  const r = await api('create', {
-    code: $('new-code').value.trim().toUpperCase(), name: $('new-name').value, pw: $('new-pw').value, signup: $('new-signup').value.trim(),
-  });
-  if (r.error) { $('create-error').textContent = r.error; return; }
-  $('new-pw').value = '';
-  enter(r.token);
-});
-for (const id of ['login-code', 'new-code']) $(id).addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase(); });
-
 $('add-btn').onclick = async () => {
   $('add-error').textContent = '';
   const students = $('add-list').value.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
@@ -135,9 +234,15 @@ $('add-btn').onclick = async () => {
   $('add-list').value = '';
 };
 $('print').onclick = () => window.print();
-$('logout').onclick = logout;
 
-api('info').then((r) => $('signup-row').classList.toggle('hidden', !r.signup));
-if (token) enter(token);
+// ── 처음 ──
+api('info').then((r) => $('pw-box').classList.toggle('hidden', !r.password));
+// Firebase 를 미리 받아 둔다: 단추를 누른 뒤에 받으면 그사이 '누른 직후'가 지나 브라우저가 로그인 창을 막을 수 있다
+if (!token) firebaseAuth().catch(() => { /* 단추를 누를 때 다시 해 본다 */ });
+if (token) {
+  const last = store.get('teacherClass');
+  if (google && !last) loadMine();
+  else openClass(last ?? undefined);
+}
 // 누가 들어와 있는지 30초마다 새로
 setInterval(() => { if (cls && !document.hidden) api('class').then((r) => { if (r.class) { cls = r.class; render(); } }); }, 30000);
