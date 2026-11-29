@@ -2011,8 +2011,11 @@ const lookEditor = createLookEditor({
 function parseLook(v) { try { return JSON.parse(v || '{}'); } catch { return {}; } }
 lookEditor.set(parseLook(store.get(localStorage, 'look')));
 
+let sentReach = 0; // 서버에 마지막으로 알린 보이는 거리(m)
+let sentReachAt = 0;
 function setPeople() {
-  ui.people.textContent = `접속 ${room ? room.state.players.size : 0}명`;
+  // players 에는 화면에 보이는 친구만 오므로 (서버 updateViews) 모두의 수는 online 으로 센다
+  ui.people.textContent = `접속 ${room ? room.state.online || room.state.players.size : 0}명`;
 }
 
 // 다른 학생 캐릭터 만들기는 무거워서 (느린 기기에서 0.3초 넘게, 처음 보는 꾸미기면 셰이더 준비까지 1초 가까이) 모두의 화면이 멈칫했다.
@@ -2206,6 +2209,8 @@ function attach(r) {
 
   // 테스트 서버: 외형 꾸미기 + 광장 가운데 생활 체험 요소
   // (입장 직후에는 상태가 아직 안 왔을 수 있어 값이 들어올 때 반영)
+  $(r.state).listen('online', setPeople);
+  sentReach = 0; // 새 방: 보이는 거리를 다시 알린다
   $(r.state).listen('freeLook', (v) => {
     const free = !!v;
     freeServer = free;
@@ -2981,6 +2986,12 @@ function frame() {
   cam.zoom *= (camGoal.zoom / cam.zoom) ** (ease * 0.7); // 거리는 배율로 (가까울 때·멀 때 똑같은 느낌), 조금 더 느긋하게
   const d = cam.dist * camScale * cam.zoom;
   VIEW.reach = viewReach(cam.zoom * camScale, camera.aspect); // 둥근 지평선 너머 먼 나무·풀·몬스터를 안 그릴 거리
+  // 서버는 이 거리 안의 친구만 보내 준다: 5m 넘게 바뀌면 알리되 0.5초에 한 번까지만 (휠을 굴리는 동안 쏟아지지 않게)
+  if (room && Math.abs(VIEW.reach - sentReach) > 5 && now - sentReachAt > 500) {
+    sentReach = VIEW.reach;
+    sentReachAt = now;
+    room.send('reach', Math.round(VIEW.reach));
+  }
   camOffset.set(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch));
   camera.position.copy(camTarget).addScaledVector(camOffset, d);
   // 잠자리채로 잡는 순간: 카메라가 살짝 다가가며 떨렸다가 돌아온다

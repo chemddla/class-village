@@ -4,7 +4,7 @@
 import http from 'node:http';
 import { Server, Room } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
-import { schema, MapSchema, ArraySchema } from '@colyseus/schema';
+import { schema, MapSchema, ArraySchema, StateView } from '@colyseus/schema';
 import {
   ANIM, ANIM_MAX, TOOLS, ARROW, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook,
   WORLD, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, ROCKS_GONE, groundKind,
@@ -31,6 +31,14 @@ const MON_SWITCH = 4;
 const MON_STALE = 3000;
 // 몬스터 id: 짧은 글자만 (화면이 정함: 광장 p0~, 들판 f0~)
 const monId = (v) => (typeof v === 'string' && /^[a-z][0-9]{1,4}$/.test(v) ? v : null);
+// 보이는 친구만 보내기: 학생마다 자기 화면에 보이는 거리(화면이 'reach' 로 알려 줌, m) 안에 있는 친구의 자리만 보낸다.
+// 들어올 때는 보이는 거리 + VIEW_IN, 나갈 때는 + VIEW_OUT 으로 두어 경계에서 친구가 깜빡이며 생겼다 없어졌다 하지 않게 한다
+const VIEW_DEFAULT = 75; // 화면이 아직 알려 주지 않았을 때 (보통 화면·보통 거리에서 약 60~70m)
+const VIEW_MIN = 30;
+const VIEW_MAX = 130; // 가장 멀리 당긴 넓은 화면이 약 115m
+const VIEW_IN = 5;
+const VIEW_OUT = 15;
+const VIEW_EVERY = 250; // 이만큼(ms)마다 누가 보이는지 다시 따진다
 const RECONNECT_SECONDS = 60;
 // 화면을 닫거나 다른 곳으로 갈 때 '나가요(bye)'를 보낸 경우: 새로고침해서 돌아올 만큼만 기다린다
 const BYE_SECONDS = 8;
@@ -107,7 +115,8 @@ const Plant = schema({
 }, 'Plant');
 
 const VillageState = schema({
-  players: { map: Player },
+  players: { map: Player, view: true }, // 학생마다 보이는 친구만 받는다 (client.view, updateViews)
+  online: 'uint8', // 지금 들어와 있는 모든 학생 수 (players 는 보이는 친구만이라 그 수로는 못 센다)
   freeLook: 'boolean',
   fruitLeft: ['uint8'], // 과일나무마다 남은 과일 개수 (WORLD.fruitTrees 순서)
   drops: { map: Drop }, // 땅에 떨어진 과일·목재: 번호 → 자리
@@ -673,6 +682,14 @@ class VillageRoom extends Room {
       for (const [id, t] of this.monKilled) if (now - t > MON_KILL_DUP) this.monKilled.delete(id);
     }, 30000);
     this.patchRate = 100; // 초당 10회만 바뀐 부분 전송
+    this.reach = new Map(); // sessionId → 그 학생 화면에 보이는 거리(m)
+    this.shown = new Map(); // sessionId → 그 학생에게 지금 보내는 친구 sessionId 들
+    this.watchers = new Set(); // 모두를 보는 관찰 도구 (tools/observe.js)
+    this.onMessage('reach', (client, m) => {
+      const v = Number(m);
+      if (Number.isFinite(v)) this.reach.set(client.sessionId, Math.max(VIEW_MIN, Math.min(VIEW_MAX, v)));
+    });
+    this.clock.setInterval(() => this.updateViews(), VIEW_EVERY);
     this.last = new Map(); // sessionId → 마지막으로 인정한 위치와 시각
     this.bye = new Map(); // 화면을 닫는다고 알려 온 sessionId → 까닭 (BYE_WHY, 없으면 '')
     this.waiting = new Map(); // 다시 접속하기를 기다리는 sessionId → { name, wait }
@@ -814,6 +831,35 @@ class VillageRoom extends Room {
     });
   }
 
+  // 학생마다 보이는 친구 고르기: 같은 맵(마을/들판)이고 보이는 거리 안이면 넣고, 그보다 넉넉히 멀어지면 뺀다.
+  // 자기 자신은 늘 보인다. 관찰 도구(watch)는 모두를 본다
+  updateViews() {
+    const all = [...this.state.players.entries()];
+    for (const client of this.clients) {
+      const view = client.view;
+      const me = this.state.players.get(client.sessionId);
+      if (!view || !me) continue;
+      let shown = this.shown.get(client.sessionId); // 다시 접속해도 sessionId·view 는 그대로 이어진다
+      if (!shown) this.shown.set(client.sessionId, (shown = new Set()));
+      const reach = this.reach.get(client.sessionId) ?? VIEW_DEFAULT;
+      const mx = fromCm(me.x);
+      const mz = fromCm(me.z);
+      const field = inField(mx, mz);
+      for (const [sid, p] of all) {
+        if (sid === client.sessionId) continue;
+        const x = fromCm(p.x);
+        const z = fromCm(p.z);
+        const d = Math.hypot(x - mx, z - mz);
+        const sameMap = inField(x, z) === field;
+        const was = shown.has(sid);
+        const see = this.watchers.has(client.sessionId) || (sameMap && d < reach + (was ? VIEW_OUT : VIEW_IN));
+        if (see && !was) { view.add(p); shown.add(sid); }
+        else if (!see && was) { view.remove(p); shown.delete(sid); }
+      }
+      for (const sid of shown) if (!this.state.players.has(sid)) shown.delete(sid); // 나간 친구 (상태에서 지우면 화면에서도 저절로 빠진다)
+    }
+  }
+
   // 화석 자리 하나를 마을(또는 들판)의 팔 수 있는 빈 땅에 새로 만든다
   addFossilSpot(field = false) {
     for (let tries = 0; tries < 200; tries++) {
@@ -873,7 +919,14 @@ class VillageRoom extends Room {
     // 같은 이름으로 새로 들어오면, 연결이 끊겨 기다리던 예전 캐릭터는 바로 지운다 (새 탭·다른 기기로 다시 들어온 경우)
     for (const w of this.waiting.values()) if (w.name === p.name) w.wait.reject(false);
     this.state.players.set(client.sessionId, p);
+    this.state.online = this.state.players.size;
+    // 보이는 친구만 받는다: 처음에는 나만, 나머지는 바로 아래 updateViews 가 거리를 보고 넣는다
+    client.view = new StateView();
+    client.view.add(p);
+    this.shown.set(client.sessionId, new Set());
+    if (options.watch === true) this.watchers.add(client.sessionId);
     this.last.set(client.sessionId, { x, z, t: Date.now() });
+    this.updateViews();
     console.log(`입장: ${p.name} (현재 ${this.clients.length}명)`);
   }
 
@@ -905,7 +958,11 @@ class VillageRoom extends Room {
     this.stopFishing?.(client.sessionId);
     this.freeMonsters?.(client.sessionId);
     this.state.players.delete(client.sessionId);
+    this.state.online = this.state.players.size;
     this.last.delete(client.sessionId);
+    this.reach.delete(client.sessionId);
+    this.shown.delete(client.sessionId);
+    this.watchers.delete(client.sessionId);
     console.log(`퇴장: ${p.name} (현재 ${this.clients.length}명)${why ? ` · ${why}` : ''}`);
   }
 }

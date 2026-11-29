@@ -68,7 +68,7 @@ function corner() {
 }
 
 async function run() {
-  const room = await new Client(SERVER).joinOrCreate('village', { name: '관찰', color: 0, spot: corner() });
+  const room = await new Client(SERVER).joinOrCreate('village', { name: '관찰', color: 0, spot: corner(), watch: true });
   console.log(`${now()} 접속함 → 기록 폴더 ${DIR}`);
   await new Promise((ok) => room.onStateChange.once(ok));
   const me = room.sessionId;
