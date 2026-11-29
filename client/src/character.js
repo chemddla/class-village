@@ -5,8 +5,9 @@ import { blobGeometry, curveDrop } from './materials.js';
 import { makeLabel, makeBubble } from './label.js';
 import { createVillager, PRESETS } from './villager/villager.js';
 import { ACTIONS, SHAKE, BOBBER, bowDrawn, DIVE } from './villager/actions.js';
-import { syncToon, mergeOutlines, mergeMeshes, mergeSkinned } from './villager/toon.js';
+import { syncToon, mergeOutlines, mergeMeshes, mergeSkinned, addOutline } from './villager/toon.js';
 import { FX } from './fx.js';
+import { drawFossil } from './fossil-art.js';
 
 const wrapAngle = (d) => Math.atan2(Math.sin(d), Math.cos(d));
 const RUN_SPEED_REF = 5.6;
@@ -20,6 +21,31 @@ const UP = new THREE.Vector3(0, 1, 0);
 const CUFF_MAT = new THREE.MeshStandardMaterial({ color: 0xc4ccd4, metalness: 0.7, roughness: 0.3 });
 const CUFF_RING = new THREE.TorusGeometry(0.075, 0.018, 6, 16);
 const CUFF_CHAIN = new THREE.CylinderGeometry(0.01, 0.01, 1, 6);
+// 화석을 캤을 때 두 손으로 들어 보이는 화석 돌: 남보라 조약돌에 크림색 소용돌이·반짝이 (처음 쓸 때 한 번 만든다)
+let fossilStone = null;
+function makeFossilStone() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  drawFossil(canvas.getContext('2d'), 256, { bg: '#4d5299' }); // 돌 가장자리(그림 밖)는 돌 테두리 색
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  // 동글납작한 돌. 앞뒤 면에 그림이 그대로 비치게 x·y로 무늬 자리를 정한다
+  const geo = new THREE.SphereGeometry(1, 32, 20);
+  const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    uv.setXY(i, (x + 1) / 2, (y + 1) / 2);
+    pos.setXYZ(i, x * 0.115, y * 0.115, pos.getZ(i) * 0.045); // 동글납작한 조약돌
+  }
+  geo.computeVertexNormals();
+  // 마을 그림체처럼 밝게: 그림을 조금 스스로 빛나게 해 그늘에서도 칙칙하지 않게
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map, roughness: 0.85, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.45 }));
+  mesh.scale.setScalar(SCALE);
+  addOutline(mesh, 0.01);
+  return mesh;
+}
 
 // 주민 모델은 키 약 1.0 → 예전 캐릭터(약 1.7)와 같은 크기로
 const SCALE = 1.7;
@@ -64,7 +90,7 @@ function lerpAngle(a, b, t) {
 const BASE = { [ANIM.IDLE]: 'idle', [ANIM.WALK]: 'walk', [ANIM.RUN]: 'run' };
 // 잠깐 하는 동작: 번호 → 주민 액션 이름. 길이는 일회성은 액션 길이, 반복형은 정해 둔 시간
 const ACTS = {
-  [ANIM.WAVE]: 'wave', [ANIM.JUMP]: 'jump', [ANIM.FLIP]: 'flip', [ANIM.CHEER]: 'cheer', [ANIM.SURPRISE]: 'hit', [ANIM.HURT]: 'hurt', [ANIM.DIG]: 'dig', [ANIM.FILL]: 'fill', [ANIM.ANGRY]: 'angry', [ANIM.FAINT]: 'faint', [ANIM.CUFFED]: 'cuffed',
+  [ANIM.WAVE]: 'wave', [ANIM.JUMP]: 'jump', [ANIM.FLIP]: 'flip', [ANIM.CHEER]: 'cheer', [ANIM.SURPRISE]: 'hit', [ANIM.HURT]: 'hurt', [ANIM.DIG]: 'dig', [ANIM.FILL]: 'fill', [ANIM.ANGRY]: 'angry', [ANIM.FAINT]: 'faint', [ANIM.CUFFED]: 'cuffed', [ANIM.FOSSIL_SHOW]: 'fossilShow',
   [ANIM.GATHER]: 'gather', [ANIM.CHOP]: 'chop', [ANIM.FISH]: 'fish', [ANIM.SMASH]: 'clubSmash', [ANIM.SMASH2]: 'clubSmash2', [ANIM.SMASH3]: 'clubSmash3', [ANIM.SMASH4]: 'clubSmash4',
   [ANIM.CHOP2]: 'chopAgain', [ANIM.CHOP3]: 'chopAgain2', [ANIM.SMASH_AIR]: 'clubAir', [ANIM.SMASH_SLAM]: 'clubSlam', [ANIM.SMASH_DASH]: 'clubDash',
   [ANIM.TREE_SHAKE]: 'treeShake', [ANIM.POCKET]: 'pocket',
@@ -301,6 +327,28 @@ export class Character {
     this.label.position.y = LABEL_Y + lift;
     if (this.bubble) this.bubble.position.y = LABEL_Y + 0.2 + this.bubble.scale.y / 2 + lift;
     this.updateCuffs(this.current === 'cuffed');
+    this.updateFossilStone(this.current === 'fossilShow' ? this.actSec / ACTIONS.fossilShow.duration : -1);
+  }
+
+  // 화석 캐기 동작 중에는 두 손 사이(조금 앞)에 화석 돌을 든다. 쪼그려 집는 순간부터 내려놓기 직전까지 (u: 동작 진행도, 아니면 -1)
+  updateFossilStone(u) {
+    const on = u > 0.09 && u < 0.97;
+    if (!on && !this.stone) return;
+    if (!this.stone) {
+      fossilStone ??= makeFossilStone();
+      this.stone = fossilStone.clone();
+      this.root.add(this.stone);
+    }
+    this.stone.visible = on;
+    if (!on) return;
+    const rig = this.villager.rig;
+    rig.handR.getWorldPosition(vA);
+    rig.handL.getWorldPosition(vB);
+    this.root.worldToLocal(vA);
+    this.root.worldToLocal(vB);
+    this.stone.position.addVectors(vA, vB).multiplyScalar(0.5);
+    this.stone.position.y += 0.012 * SCALE; // 손이 돌 아래쪽 양옆을 받치게 (웃는 입은 보이게)
+    this.stone.position.z += 0.05 * SCALE; // 손보다 조금 앞 (그림 면이 보이게)
   }
 
   // 수갑: 두 손목에 고리, 그 사이를 사슬로 (수갑 동작 중에만 보인다)

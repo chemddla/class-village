@@ -1327,6 +1327,28 @@ const fishWait = (t, P, fx) => {
   fx.bobber = 'water';
   fx.dip = BOBBER.dip;
 };
+// 화석 캐기: 구덩이 앞에 쪼그려 두 손으로 화석 돌을 집고, 얼굴 앞으로 번쩍 들어 콩콩 뛰며 좋아하다가 내린다
+// (돌은 character.js 가 두 손 사이에 그린다)
+function fossilShow(u, P) {
+  const pick = kf(u, [0, 0], [0.08, 1], [0.18, 1], [0.3, 0]); // 쪼그려 집기
+  const up = kf(u, [0.18, 0], [0.32, 1, 'out'], [0.86, 1], [0.98, 0]); // 번쩍 들어 올림
+  const joy = sm(u, 0.34, 0.4) * (1 - sm(u, 0.8, 0.86)); // 콩콩 뛰는 동안
+  const hop = Math.abs(Math.sin(u * 2.6 * 8)) * joy;
+  crouch(P, pick * 0.85 + (1 - hop) ** 3 * 0.35 * joy);
+  P['root.py'] = hop * 0.05;
+  for (const s of SIDES) P[`knee${s}.rx`] += hop * 0.35;
+  P['spine.rx'] += pick * 0.35 - up * 0.12; // 집을 땐 숙이고, 들 땐 살짝 젖힘
+  for (const [s, k] of [['R', 1], ['L', -1]]) {
+    // 팔이 짧고 머리가 커서 머리 위로는 못 든다 → 턱 앞 높이로 번쩍 들어 보인다 (손이 돌 양옆을 잡게 조금 벌림)
+    P[`shoulder${s}.rx`] = -0.85 * pick * (1 - up) - (1.9 + Math.sin(u * 2.6 * 8) * 0.12 * joy) * up;
+    P[`shoulder${s}.rz`] = -k * (0.2 * pick * (1 - up) + 0.3 * up);
+    P[`elbow${s}.rx`] = -0.35 * pick * (1 - up) - 0.5 * up;
+    P[`elbow${s}.ry`] = k * 0.2 * up;
+  }
+  P['head.rx'] = 0.35 * pick - 0.2 * up; // 들어 올린 화석을 올려다봄
+  P['head.rz'] = Math.sin(u * 2.6 * 8) * 0.06 * joy;
+}
+
 const fishCatch = (u, P, fx) => {
   // 움찔 숙였다가 낚아채며 뒤로 젖히고 폴짝, 낚싯대를 번쩍 든 채 기뻐서 한 번 더 통통
   twoHand(P, fx, u < 0.85);
@@ -1839,6 +1861,7 @@ Object.assign(ACTIONS, {
   fishCast: { duration: 1.2, hitAt: 0.6, equip: 'rod', next: 'fishWait', fn: fishCast },
   fishWait: { loop: fishWait, equip: 'rod' },
   fishCatch: { duration: 1.3, hitAt: 0.3, equip: 'rod', expression: 'grin', fn: fishCatch },
+  fossilShow: { duration: 2.6, equip: 'none', expression: 'grin', fn: fossilShow },
   // 던지기 → 입질 대기 → 낚아채기를 한 번에 (5초)
   fish: {
     duration: 5, hitAt: 0.84, equip: 'rod',

@@ -15,6 +15,7 @@ import { createLookEditor } from './look-editor.js';
 import { createMinimap } from './minimap.js';
 import { EQUIPMENT } from './villager/equipment.js';
 import { createInput } from './input.js';
+import { fossilIconHtml } from './fossil-art.js';
 import { setCurveCenter, curveDrop, terrainH, HOLE, VIEW, viewReach, OUTLINE_MIN } from './materials.js';
 import { FX } from './fx.js';
 import { createPlazaMonsters } from './monsters/plaza-monsters.js';
@@ -512,7 +513,7 @@ function hitFx(char, action) {
       const f = drops.get(pend.grab)?.f;
       const w = WOOD_BY_ID[f] ?? STONE_BY_ID[f] ?? FOSSIL_BY_ID[f];
       room?.send('grab', pend.grab);
-      if (w) toast(`${FOSSIL_BY_ID[f] ? FOSSIL_ICON[w.shape] : STONE_BY_ID[f] ? '🪨' : '🪵'} ${eul(w.name)} 주웠다! ${stars(w.rarity)} ${RARITY[w.rarity].name}`);
+      if (w) toast(`${FOSSIL_BY_ID[f] ? '🦕' : STONE_BY_ID[f] ? '🪨' : '🪵'} ${eul(w.name)} 주웠다! ${stars(w.rarity)} ${RARITY[w.rarity].name}`);
     }
     burst('sparkle', 8, at(char.x + fx * 0.45, char.z + fz * 0.45, 0.25), { spread: Math.PI });
   } else if (action === 'gather') {
@@ -668,7 +669,6 @@ const TOOL_ICON = { none: '✋', axe: '🪓', rod: '🎣', club: '🏏', woodSwo
 const LIFE_ICON = { none: '🌼', axe: '🌳', rod: '🐟', net: NET_ICON, shovel: SHOVEL_ICON };
 const LIFE_LABEL = { none: '채집', axe: '벌목', rod: '낚시', net: '곤충', shovel: '삽질' };
 const QUICK_SLOTS = 4;
-const FOSSIL_ICON = { bone: '🦴', shell: '🐚', slab: '🪨', amber: '🟠', egg: '🥚' };
 const FRUIT_ICON = { peach: '🍑', apple: '🍎', orange: '🍊', pear: '🍐' };
 const bag = new Map(); // 내 가방에 든 과일: 이름 → 개수 (서버가 정함)
 const drops = new Map(); // 땅에 떨어진 과일: 번호 → { x, z, f } (서버가 정함)
@@ -1131,7 +1131,7 @@ function renderInv() {
       `${name} ×${n}: 삽으로 파낸 것이에요. 심으면 자라던 데서부터 이어서 자라요`));
   }
   for (const fo of FOSSILS.filter((x) => bag.get(x.id) > 0)) {
-    add(`fossil:${fo.id}`, info(cell(FOSSIL_ICON[fo.shape], { count: bag.get(fo.id), title: `${fo.name} ×${bag.get(fo.id)}`, color: `#${fo.color.toString(16).padStart(6, '0')}` }),
+    add(`fossil:${fo.id}`, info(cell(fossilIconHtml(), { count: bag.get(fo.id), title: `${fo.name} ×${bag.get(fo.id)}`, color: `#${fo.color.toString(16).padStart(6, '0')}` }),
       `${fo.name} ×${bag.get(fo.id)} (${RARITY[fo.rarity].name}): 땅을 파다 찾은 화석이에요. 상점에서 ${fo.price.toLocaleString()}원에 비싸게 팔 수 있어요`));
   }
   for (const f of FISH.filter((x) => bag.get(x.id) > 0)) {
@@ -2271,7 +2271,7 @@ function attach(r) {
         const dd = Math.hypot(h.x - x, h.z - z);
         if (dd < best) { best = dd; from = [h.x, 0.05, h.z]; }
       }
-      if (me && Math.hypot(me.x - x, me.z - z) < 3) toast(`${FOSSIL_ICON[fossil.shape]} 흙 속에서 무언가 나왔어요! 주워 보세요`);
+      if (me && Math.hypot(me.x - x, me.z - z) < 3) toast(`🦕 흙 속에서 무언가 나왔어요! 주워 보세요`);
     }
     village.addDrop(id, d.f, x, z, d.k, dropsReady, d.t, from);
     if (dropsReady && d.k >= 0) {
@@ -2281,6 +2281,8 @@ function attach(r) {
   });
   $(r.state).drops.onRemove((_, id) => { drops.delete(id); village.removeDrop(id); });
   // 삽으로 판 구덩이 · 깨뜨린 바위
+  // 화석 자리 표시는 구덩이가 열려 있는 동안 숨긴다
+  const hideMarks = () => village.fossilMarks.hideUnder((x, z) => [...holes.values()].some((h) => Math.hypot(h.x - x, h.z - z) < DIG_HOLE.r * 1.5));
   for (const id of holes.keys()) village.holes.remove(id);
   holes.clear();
   $(r.state).holes.onAdd((h, id) => {
@@ -2288,11 +2290,12 @@ function attach(r) {
     const z = fromCm(h.z);
     holes.set(id, { x, z, k: h.k });
     village.holes.add(id, x, z, h.k, dropsReady);
+    hideMarks();
   });
-  $(r.state).holes.onRemove((_, id) => { holes.delete(id); village.holes.remove(id); });
-  // 화석 자리 (땅의 금 ✱)
+  $(r.state).holes.onRemove((_, id) => { holes.delete(id); village.holes.remove(id); hideMarks(); });
+  // 화석 자리 (땅의 콩 모양 자국). 구덩이가 열려 있는 자리는 숨긴다
   village.fossilMarks.clear();
-  $(r.state).fossils.onAdd((f, id) => village.fossilMarks.add(id, fromCm(f.x), fromCm(f.z)));
+  $(r.state).fossils.onAdd((f, id) => { village.fossilMarks.add(id, fromCm(f.x), fromCm(f.z)); hideMarks(); });
   $(r.state).fossils.onRemove((_, id) => village.fossilMarks.remove(id));
   // 심은 과일·꽃
   village.plants.clear();
@@ -2326,6 +2329,19 @@ function attach(r) {
   });
   // 보스가 졸개를 쏟음 (누구 화면의 보스가 쏟으려 했든 서버가 정한 같은 종류·이름으로 모두 같이)
   r.onMessage('bossSpill', ([id, kinds, ids]) => { if (id === 'b0') boss?.spill(kinds, ids); });
+  // 화석 자리를 팠다: 삽질이 끝나면 화석 돌을 두 손으로 번쩍 들고 좋아한다 (화석은 이미 가방에 들어 있다)
+  r.onMessage('fossilDug', (id) => {
+    const fo = FOSSIL_BY_ID[id];
+    if (!fo) return;
+    const until = performance.now() + 3000;
+    const show = () => {
+      if (local.actLeft > 0 && performance.now() < until) { setTimeout(show, 50); return; }
+      local.actLeft = 0;
+      startAct(ANIM.FOSSIL_SHOW);
+      toast(`🦕 ${eul(fo.name)} 캤다! ${stars(fo.rarity)} ${RARITY[fo.rarity].name}`);
+    };
+    show();
+  });
   r.onMessage('rockHit', ([sid, i, hp]) => {
     if (sid !== r.sessionId) village.shakeRock(i, 0, 0, 1);
     else if (hp > 0) toast(`🪨 바위에 금이 갔어요! ${hp}번 더 치면 깨져요`);
