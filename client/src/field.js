@@ -1,4 +1,4 @@
-// 들판(저렙 사냥터, 가명): 숲으로 둘러싸인 넓게 트인 풀밭. 남쪽 포탈에서 흙길이 가운데로 이어지고,
+// 들판(가명): 숲으로 둘러싸인 넓게 트인 풀밭. 남쪽 포탈에서 흙길이 가운데로 이어지고,
 // 서쪽에 작은 연못, 군데군데 키 큰 풀숲·바위·나무, 가운데 풀밭에서 날개콩들이 돌아다닌다.
 // 들판 안 나무·바위·꺾는 꽃은 마을 목록(WORLD)에 붙어 village.js 가 그린다 (벌목·바위 깨기·과일·채집이 마을과 똑같이 됨).
 // 여기서는 땅·연못·둘레 숲·풀숲·장식 꽃·지형지물(통나무·그루터기·덤불·건초더미·돌탑·바위 언덕·버섯)만 그린다
@@ -8,7 +8,6 @@ import { FIELD, FIELD_MAP, FIELD_POND, FIELD_MONSTERS, PORTALS, fieldEdge } from
 import { propParts } from './props.js';
 import { toon, windToon, swayToon, reedToon, basic, paint, vertexColorToon, addOutline, curveDrop, CURVE, VIEW, TREE_TALL, instancedCells, tiled, swapLod, LOD_NEAR } from './materials.js';
 import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, FAR_SEG, reedClump } from './village.js';
-import { makeLabel } from './label.js';
 import { buildPortal } from './portal.js';
 
 const MEADOW_A = new THREE.Color(0xbfe08a); // 햇볕 드는 연두 풀밭 (마을보다 밝고 노르스름)
@@ -241,7 +240,7 @@ function buildMeadow(group, low) {
 }
 
 // 포탈 옆 나무 표지판 + 길가 울타리 몇 칸
-function buildSign(group, labels) {
+function buildSign(group) {
   const sx = GATE.x + 2.6;
   const sz = GATE.z - 1.2;
   const parts = [
@@ -257,10 +256,6 @@ function buildSign(group, labels) {
     }
   }
   group.add(addOutline(new THREE.Mesh(mergeGeometries(parts), vertexColorToon), 0.02));
-  const label = makeLabel('🌾 들판 · 저렙 사냥터', { bg: 'rgba(255,250,240,0.92)', size: 0.9 });
-  label.userData.base = new THREE.Vector3(sx, 1.95, sz);
-  labels.push(label);
-  group.add(label);
 }
 
 export function buildField(scene, { low = false } = {}) {
@@ -271,7 +266,7 @@ export function buildField(scene, { low = false } = {}) {
   const cullTrees = buildTrees(group, low);
   buildProps(group);
   buildMeadow(group, low);
-  buildSign(group, labels);
+  buildSign(group);
   const portal = buildPortal(GATE);
   group.add(portal.group, portal.label);
   labels.push(portal.label);
