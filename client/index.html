@@ -30,6 +30,29 @@
       </details>
       <div class="pill" id="people">접속 0명</div>
       <div class="pill" id="fps">0 FPS</div>
+      <details id="keys-help" class="pill">
+        <summary>⌨️ 조작키</summary>
+        <button type="button" class="win-x" aria-label="닫기">✕</button>
+        <dl>
+          <dt>← ↑ → ↓</dt><dd>걷기 (두 번 톡톡 누르면 달리기)</dd>
+          <dt>Z</dt><dd>공격 (꾹 누르면 계속 공격)</dd>
+          <dt>A</dt><dd>강타 (센 공격 기술)</dd>
+          <dt>C</dt><dd>점프</dd>
+          <dt>Space</dt><dd>구르기 (공격 피하기)</dd>
+          <dt>Q</dt><dd>무기 바꾸기 (아래쪽 빠른 칸)</dd>
+          <dt>R</dt><dd>생활 도구 바꾸기</dd>
+          <dt>G</dt><dd>생활 도구 쓰기</dd>
+          <dt>F</dt><dd>흔들기·줍기</dd>
+          <dt>V</dt><dd>보는 방향 바꾸기</dd>
+          <dt>I</dt><dd>가방</dd>
+          <dt>B</dt><dd>도감 (모은 것 보기)</dd>
+          <dt>P</dt><dd>내 정보</dd>
+          <dt>K</dt><dd>스킬 (기술)</dd>
+          <dt>J</dt><dd>퀘스트 (할 일)</dd>
+          <dt>Enter</dt><dd>말하기</dd>
+          <dt>Ctrl+1~4</dt><dd>몸짓 (인사·환호·깜짝·벌러덩)</dd>
+        </dl>
+      </details>
     </div>
   </div>
 
@@ -54,55 +77,22 @@
   <div id="map-size" class="hidden" title="끌어서 작은 지도 크기를 바꿔요"></div>
   <div id="toast"></div>
 
-  <!-- 채팅창 (왼쪽 아래): 모두의 말이 쌓이고, Enter 로 쓰기 -->
-  <div id="chat" class="hidden">
-    <div id="chat-log" aria-live="polite"></div>
-    <form id="chat-form" autocomplete="off">
-      <input id="chat-input" type="text" maxlength="40" placeholder="Enter 눌러 말하기" enterkeyhint="send" />
-    </form>
-  </div>
+  <!-- 말풍선 대화 (Enter) -->
+  <button id="chat-btn" class="hidden" type="button">💬 대화</button>
+  <button id="unstuck-btn" class="hidden" type="button" title="벽이나 물건 사이에 끼었나요? 누르면 가까운 빈자리로 옮겨 줘요. 1분에 한 번 쓸 수 있어요">🆘 끼임 탈출</button>
+  <form id="chat-form" class="hidden" autocomplete="off">
+    <input id="chat-input" type="text" maxlength="40" placeholder="할 말을 쓰고 Enter를 눌러요 (닫기: Esc)" enterkeyhint="send" />
+  </form>
 
-
-  <!-- 오른쪽 메뉴: 누르면 아래로 펼쳐진다 -->
-  <div id="menu" class="hidden">
-    <button id="menu-btn" type="button" aria-expanded="false">☰ 메뉴</button>
-    <div id="menu-list">
-      <button id="inv-btn" class="hidden" type="button" data-key="KeyI">🎒 가방</button>
-      <button id="dex-btn" class="hidden" type="button" data-key="KeyB">📖 도감</button>
-      <button id="info-btn" class="hidden" type="button" data-key="KeyP">📋 내 정보</button>
-      <button id="skills-btn" class="hidden" type="button" data-key="KeyK">⚡ 스킬</button>
-      <button id="quest-btn" class="hidden" type="button" data-key="KeyJ">📜 퀘스트</button>
-      <button id="look-btn" class="hidden" type="button">👕 꾸미기</button>
-      <button id="unstuck-btn" class="hidden" type="button" title="벽이나 물건 사이에 끼었나요? 누르면 가까운 빈자리로 옮겨 줘요. 1분에 한 번 쓸 수 있어요">🆘 끼임 탈출</button>
-      <details id="keys-help">
-        <summary>⌨️ 조작키</summary>
-        <dl>
-          <dt>← ↑ → ↓</dt><dd>걷기 (두 번 톡톡 누르면 달리기)</dd>
-          <dt>Z</dt><dd>공격 (꾹 누르면 계속 공격)</dd>
-          <dt>A</dt><dd>강타 (센 공격 기술)</dd>
-          <dt>C</dt><dd>점프</dd>
-          <dt>Space</dt><dd>구르기 (공격 피하기)</dd>
-          <dt>Q</dt><dd>무기 바꾸기 (아래쪽 빠른 칸)</dd>
-          <dt>R</dt><dd>생활 도구 바꾸기</dd>
-          <dt>G</dt><dd>생활 도구 쓰기</dd>
-          <dt>F</dt><dd>흔들기·줍기</dd>
-          <dt>V</dt><dd>보는 방향 바꾸기</dd>
-          <dt>I</dt><dd>가방</dd>
-          <dt>B</dt><dd>도감 (모은 것 보기)</dd>
-          <dt>P</dt><dd>내 정보</dd>
-          <dt>K</dt><dd>스킬 (기술)</dd>
-          <dt>J</dt><dd>퀘스트 (할 일)</dd>
-          <dt>Enter</dt><dd>말하기</dd>
-          <dt>Ctrl+1~4</dt><dd>몸짓 (인사·환호·깜짝·벌러덩)</dd>
-        </dl>
-      </details>
-    </div>
-  </div>
+  <!-- 카메라를 등 뒤로 (V) -->
+  <button id="behind-btn" class="hidden" type="button" data-key="KeyV">🎥 등 뒤로</button>
 
   <!-- 인벤토리 (I) -->
+  <button id="inv-btn" class="hidden" type="button" data-key="KeyI">🎒 가방</button>
   <div id="inv-panel" class="card hidden"></div>
 
   <!-- 도감 (B): 잡아 본 물고기 -->
+  <button id="dex-btn" class="hidden" type="button" data-key="KeyB">📖 도감</button>
   <div id="dex-panel" class="card hidden"></div>
 
   <!-- 공사 창: 공사 표지판 앞에서 F -->
@@ -115,15 +105,19 @@
   <div id="tutorial" class="card hidden"></div>
 
   <!-- 내 정보 (P): 레벨·직업·스텟·능력치·생활 기록 -->
+  <button id="info-btn" class="hidden" type="button" data-key="KeyP">📋 내 정보</button>
   <div id="info-panel" class="card hidden"></div>
 
   <!-- 스킬 (K): 액티브·패시브 -->
+  <button id="skills-btn" class="hidden" type="button" data-key="KeyK">⚡ 스킬</button>
   <div id="skill-panel" class="card hidden"></div>
 
   <!-- 퀘스트 (J): 튜토리얼 · 스킬 퀘스트 · 전직 퀘스트 -->
+  <button id="quest-btn" class="hidden" type="button" data-key="KeyJ">📜 퀘스트</button>
   <div id="quest-panel" class="card hidden"></div>
 
   <!-- 외형 꾸미기 (테스트 서버 전용) -->
+  <button id="look-btn" class="hidden" type="button">👕 꾸미기</button>
   <div id="look-panel" class="card hidden"></div>
 
   <!-- 입장 화면 -->
