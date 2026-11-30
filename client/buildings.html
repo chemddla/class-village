@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>마을 건물 시안</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: 'Pretendard', 'Malgun Gothic', sans-serif; }
+  #c { width: 100%; height: 100%; display: block; }
+  .tag { position: absolute; transform: translate(-50%, 0); pointer-events: none; background: rgba(255,255,255,.88);
+    border: 2px solid #4a3525; border-radius: 10px; padding: 2px 8px; color: #4a3525; font-size: 13px; white-space: nowrap; }
+  #title { position: absolute; left: 16px; top: 12px; color: #4a3525; font-size: 20px; font-weight: 800; }
+  #title span { display: block; font-size: 13px; font-weight: 400; color: #8a6a55; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="title">마을 건물 시안<span>왼쪽부터 나무 시대 Lv1 · Lv3 · Lv5 · 마우스로 돌려 보기 · 휠로 확대<br>한 줄씩 가까이: <a href="?row=0">상점</a> · <a href="?row=1">작업장</a> · <a href="?row=2">마을회관</a> · <a href="?row=3">꽃집</a> · <a href="?row=4">가구 공방</a> · <a href="?row=5">박물관</a><br>바깥 건물: <a href="?row=6">마을 게시판</a> · <a href="?row=7">사육장</a> · <a href="?row=8">공동 과수원</a> · <a href="?row=9">부두</a> · <a href="?row=10">나무 망루</a> · <a href="?row=11">다리</a></span></div>
+<script type="module" src="/src/building-sketch.js"></script>
+</body>
+</html>

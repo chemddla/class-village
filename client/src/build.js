@@ -6,7 +6,7 @@ import { PLOTS, riverCenterZ, RIVER_HALF_WIDTH, BRIDGE, MONSTERS } from '../../s
 import {
   AGES, ageOf, BUILDINGS, stepNames, buildLevel, MATS, CRAFTED, BUILD_REACH, siteStep, countMat, signOf, builtAge, canBuild, canAdvance, matOpen, bridgeX, BRIDGE_PLOTS, waitText, GROW, ranchMax, ranchKinds,
 } from '../../shared/ages.js';
-import { paint, vertexColorToon, addOutline } from './materials.js';
+import { paint, vertexColorToon, addOutline, toon, basic, TIME } from './materials.js';
 
 // ── 모양 ──
 const C = {
@@ -34,67 +34,403 @@ function placed(p, make) {
 }
 
 // 나무 시대 벽: 통나무를 가로로 쌓는다 (앞벽 가운데는 문)
-function logWalls(parts, W, D, H, door = true) {
-  const r = 0.14;
-  const rows = Math.round(H / (r * 2));
+// dw·dh: 문 너비·높이 · a·b: 번갈아 쌓는 통나무 색 · y0: 이 높이부터 쌓는다 (아래는 돌벽 등)
+// 모서리는 통나무가 서로 엇갈려 밖으로 삐져나오고, 삐져나온 끝마다 밝은 나이테 면이 보인다. 문은 나무 문틀 + 판자 문 + 돌 디딤돌
+function logWalls(parts, W, D, H, { door = true, dw = 1.1, dh = 1.7, a = C.logDark, b = C.log, y0 = 0 } = {}) {
+  const r = 0.14, over = 0.22;
+  const rows = Math.round((H - y0) / (r * 2));
   for (let i = 0; i < rows; i++) {
-    const y = r + i * r * 2;
-    const c = i % 2 ? C.log : C.logDark;
-    parts.push(cyl(r, D, -W / 2, y, 0, c, { rx: Math.PI / 2 }), cyl(r, D, W / 2, y, 0, c, { rx: Math.PI / 2 }));
-    parts.push(cyl(r, W + 0.3, 0, y, -D / 2, c, { rz: Math.PI / 2 }));
-    if (!door || y > 1.7) parts.push(cyl(r, W + 0.3, 0, y, D / 2, c, { rz: Math.PI / 2 }));
-    else for (const s of [-1, 1]) parts.push(cyl(r, W / 2 - 0.55, s * (W / 4 + 0.28), y, D / 2, c, { rz: Math.PI / 2 }));
+    const y = y0 + r + i * r * 2;
+    const c = i % 2 ? b : a;
+    const side = i % 2 ? 0 : over; // 줄마다 옆벽·앞뒤벽이 번갈아 더 삐져나온다 (엇갈려 짠 모서리)
+    const fb = i % 2 ? over : 0.06;
+    parts.push(cyl(r, D + side * 2, -W / 2, y, 0, c, { rx: Math.PI / 2 }), cyl(r, D + side * 2, W / 2, y, 0, c, { rx: Math.PI / 2 }));
+    parts.push(cyl(r, W + fb * 2, 0, y, -D / 2, c, { rz: Math.PI / 2 }));
+    if (!door || y > dh) parts.push(cyl(r, W + fb * 2, 0, y, D / 2, c, { rz: Math.PI / 2 }));
+    else for (const s of [-1, 1]) { const len = W / 2 + fb - dw / 2; parts.push(cyl(r, len, s * (dw / 2 + len / 2), y, D / 2, c, { rz: Math.PI / 2 })); }
+    // 삐져나온 통나무 끝의 나이테 면
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      if (side) parts.push(cyl(r * 0.8, 0.03, sx * W / 2, y, sz * (D / 2 + side), C.logEnd, { rx: Math.PI / 2 }));
+      else parts.push(cyl(r * 0.8, 0.03, sx * (W / 2 + fb), y, sz * D / 2, C.logEnd, { rz: Math.PI / 2 }));
+    }
   }
-  // 통나무 끝 (모서리에 둥근 자른 면)
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push(cyl(0.15, 0.06, sx * (W / 2 + 0.15), H / 2, sz * D / 2, C.logEnd, { rz: Math.PI / 2, r2: 0.15 }));
-  if (door) parts.push(box(1.0, 1.75, 0.05, 0, 0.88, D / 2 - 0.02, C.door));
+  if (door) {
+    plankDoor(parts, 0, 0, D / 2 - 0.02, dw - 0.1, dh + 0.05);
+    for (const s of [-1, 1]) parts.push(box(0.14, dh + 0.1, 0.16, s * (dw / 2 + 0.02), (dh + 0.1) / 2, D / 2 + 0.06, C.logDark)); // 문틀 기둥
+    parts.push(box(dw + 0.4, 0.16, 0.2, 0, dh + 0.12, D / 2 + 0.06, C.logDark)); // 문 위 들보
+    if (y0 === 0) parts.push(box(dw + 0.3, 0.1, 0.55, 0, 0.05, D / 2 + 0.32, 0xa39d92), box(dw - 0.1, 0.1, 0.35, 0.05, 0.12, D / 2 + 0.22, C.stone)); // 디딤돌 두 장
+  }
+}
+// 판자 문: 세로 판자 몇 장 + 가로 띠 둘 + 손잡이 (x, y: 아래 가운데, z: 앞면)
+function plankDoor(parts, x, y, z, w, h) {
+  const n = Math.max(3, Math.round(w / 0.26));
+  for (let k = 0; k < n; k++) parts.push(box(w / n - 0.02, h, 0.05, x - w / 2 + (k + 0.5) * (w / n), y + h / 2, z, k % 2 ? C.door : 0x7a5238));
+  for (const f of [0.22, 0.75]) parts.push(box(w - 0.04, 0.12, 0.04, x, y + h * f, z + 0.04, 0x4e3322));
+  parts.push(ball(0.05, x + w * 0.32, y + h * 0.48, z + 0.08, 0x2e2a28));
+}
+// 돌 기초: 낮은 바닥 + 둘레에 크기·색이 조금씩 다른 돌을 줄지어 박는다 (앞 가운데 dw 너비는 디딤돌 자리라 비운다)
+const STONE_TONES = [C.stone, C.stoneDark, 0xa39d92, 0xbdb7ab];
+// 울퉁불퉁한 돌 하나: 각진 다면체의 꼭짓점을 제각각 조금씩 밀고 당겨 납작하게 눌러 놓는다 (seed 마다 생김새가 다르다)
+// 같은 자리의 꼭짓점은 같은 만큼 움직여 면이 벌어지지 않는다. 바닥이 y 에 닿는다
+function rock(x, y, z, r, color, seed = 0) {
+  const g = new THREE.IcosahedronGeometry(1, 0);
+  const p = g.attributes.position;
+  const hash = (a, b, c) => { const v = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719 + seed * 4.123) * 43758.5453; return v - Math.floor(v); };
+  for (let i = 0; i < p.count; i++) {
+    const vx = p.getX(i), vy = p.getY(i), vz = p.getZ(i);
+    const k = 0.82 + hash(Math.round(vx * 100), Math.round(vy * 100), Math.round(vz * 100)) * 0.3;
+    p.setXYZ(i, vx * k, Math.max(vy * k, -0.55), vz * k); // 아래는 평평하게 잘라 땅에 앉힌다
+  }
+  g.computeVertexNormals();
+  g.scale(r * (1.0 + (seed % 3) * 0.07), r * 0.9, r * (0.95 + (seed % 2) * 0.08)).rotateY(seed * 1.7).translate(x, y + r * 0.9 * 0.55, z);
+  return paint(g, color);
+}
+// 모닥불 돌 테두리: 크고 작은 울퉁불퉁한 돌을 빙 둘러 놓고 사이사이에 자갈 (cx, cz 가운데, R 반지름)
+function fireRing(parts, cx, cz, R = 0.6) {
+  const n = 9;
+  for (let k = 0; k < n; k++) {
+    const a = (k / n) * Math.PI * 2 + 0.2, rr = R + ((k * 7) % 3) * 0.03;
+    parts.push(rock(cx + Math.sin(a) * rr, 0, cz + Math.cos(a) * rr, 0.15 + ((k * 5) % 3) * 0.035, STONE_TONES[(k * 3) % STONE_TONES.length], k + 1));
+    const b = a + Math.PI / n; // 사이 자갈
+    if (k % 2 === 0) parts.push(rock(cx + Math.sin(b) * (R + 0.12), 0, cz + Math.cos(b) * (R + 0.12), 0.07, STONE_TONES[(k + 1) % STONE_TONES.length], k + 20));
+  }
+  parts.push(paint(new THREE.CircleGeometry(R - 0.08, 16).rotateX(-Math.PI / 2).translate(cx, 0.012, cz), 0x4a3a30)); // 그을린 바닥
+}
+export { fireRing };
+function stoneBase(parts, W, D, dw = 0) {
+  parts.push(box(W, 0.1, D, 0, 0.05, 0, 0x8f887d));
+  let k = 0;
+  const edge = (x0, z0, x1, z1, skip) => {
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    const n = Math.max(2, Math.round(len / 0.55));
+    const ry = Math.atan2(x1 - x0, z1 - z0);
+    for (let i = 0; i < n; i++, k++) {
+      const t = (i + 0.5) / n;
+      const x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
+      if (skip && Math.abs(x) < skip) continue;
+      const w = (len / n) * (0.82 + 0.12 * ((k * 7) % 3) / 2), h = 0.2 + 0.04 * ((k * 5) % 3);
+      parts.push(box(0.32, h, w, x, h / 2, z, STONE_TONES[(k * 3) % STONE_TONES.length], ry));
+    }
+  };
+  edge(-W / 2, -D / 2, W / 2, -D / 2); edge(-W / 2, D / 2, W / 2, D / 2, dw ? dw / 2 + 0.15 : 0);
+  edge(-W / 2, -D / 2, -W / 2, D / 2); edge(W / 2, -D / 2, W / 2, D / 2);
+}
+// 돌을 쌓아 올린 기둥·굴뚝 (줄마다 조금씩 다른 크기·색)
+function stoneStack(parts, x, z, w, h, y = 0) {
+  const n = Math.max(2, Math.round(h / 0.3));
+  for (let i = 0; i < n; i++) {
+    const j = ((i * 3) % 4) * 0.03;
+    parts.push(box(w + j, h / n - 0.02, w + 0.06 - j, x + (i % 2 ? 0.02 : -0.02), y + (i + 0.5) * (h / n), z, STONE_TONES[i % STONE_TONES.length]));
+  }
+}
+// 비탈진 지붕 판 위에 가로줄 (초가의 짚 묶음 층 · 너와·돌판의 줄): 판 가운데 선 (z0,y0)→(z1,y1), 판 두께 위로 lift 만큼 띄운다
+function slopeLines(parts, W, z0, y0, z1, y1, color, { step = 0.42, lift = 0.09, alt } = {}) {
+  const dz = z1 - z0, dy = y1 - y0, len = Math.hypot(dz, dy);
+  let nz = -dy / len, ny = dz / len;
+  if (ny < 0) { nz = -nz; ny = -ny; }
+  const th = Math.atan2(-dy, dz);
+  for (let t = step * 0.5, k = 0; t < len - 0.05; t += step, k++) {
+    const z = z0 + (dz * t) / len + nz * lift, y = y0 + (dy * t) / len + ny * lift;
+    parts.push(paint(new THREE.BoxGeometry(W, 0.06, 0.13).rotateX(th).translate(0, y, z), alt && k % 2 ? alt : color));
+  }
+}
+// 나무 창: 유리 + 통나무 창틀 + 십자 창살 + 양옆으로 열린 판자 덧문
+function woodWindow(parts, x, y, z, { shutters = true } = {}) {
+  parts.push(box(0.8, 0.7, 0.04, x, y, z, C.window));
+  parts.push(box(1.0, 0.12, 0.14, x, y + 0.41, z + 0.03, C.logDark), box(1.0, 0.12, 0.16, x, y - 0.41, z + 0.04, C.logDark));
+  for (const s of [-1, 1]) parts.push(box(0.1, 0.75, 0.12, x + s * 0.45, y, z + 0.03, C.logDark));
+  parts.push(box(0.05, 0.7, 0.06, x, y, z + 0.03, 0x4e3322), box(0.8, 0.05, 0.06, x, y, z + 0.03, 0x4e3322));
+  if (shutters) for (const s of [-1, 1]) {
+    parts.push(box(0.4, 0.74, 0.04, x + s * 0.68, y, z + 0.08, C.plankDark, s * -0.35));
+    parts.push(box(0.36, 0.06, 0.05, x + s * 0.68, y + 0.2, z + 0.1, 0x8c5a36, s * -0.35), box(0.36, 0.06, 0.05, x + s * 0.68, y - 0.2, z + 0.1, 0x8c5a36, s * -0.35));
+  }
 }
 // 판자 벽 + 돌블록 기초 (돌 시대)
-function plankWalls(parts, W, D, H, door = true) {
+function plankWalls(parts, W, D, H, { door = true, dw = 1.0, dh = 1.8, windows = true, wall = C.plank, line = C.plankDark } = {}) {
   parts.push(box(W + 0.3, 0.45, D + 0.3, 0, 0.22, 0, C.stone));
   for (let x = -W / 2 + 0.4; x < W / 2; x += 0.8) parts.push(box(0.36, 0.2, 0.04, x, 0.25, D / 2 + 0.16, C.stoneDark));
-  parts.push(box(W, H - 0.45, D, 0, 0.45 + (H - 0.45) / 2, 0, C.plank));
-  for (let x = -W / 2 + 0.25; x < W / 2; x += 0.5) parts.push(box(0.04, H - 0.5, 0.02, x, 0.45 + (H - 0.45) / 2, D / 2 + 0.01, C.plankDark));
+  parts.push(box(W, H - 0.45, D, 0, 0.45 + (H - 0.45) / 2, 0, wall));
+  for (let x = -W / 2 + 0.25; x < W / 2; x += 0.5) parts.push(box(0.04, H - 0.5, 0.02, x, 0.45 + (H - 0.45) / 2, D / 2 + 0.01, line));
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push(box(0.2, H, 0.2, sx * W / 2, H / 2, sz * D / 2, C.logDark));
-  if (door) parts.push(box(1.0, 1.8, 0.06, 0, 0.45 + 0.9, D / 2 + 0.03, C.door));
-  for (const s of [-1, 1]) if (W > 4) parts.push(box(0.8, 0.7, 0.06, s * W / 3.2, 0.45 + 1.15, D / 2 + 0.03, C.window));
+  if (door) plankDoor(parts, 0, 0.45, D / 2 + 0.03, dw, dh);
+  if (windows) for (const s of [-1, 1]) if (W > 4) parts.push(box(0.8, 0.7, 0.06, s * W / 3.2, 0.45 + 1.15, D / 2 + 0.03, C.window));
+}
+// 돌벽 (돌을 쌓은 줄무늬): 작업장 아래쪽 · 돌 시대 작업장·박물관
+function stoneWalls(parts, W, D, H, { door = true, dw = 1.1, dh = 1.8, color = C.stone, dark = C.stoneDark, panel = true } = {}) {
+  const t = 0.3;
+  parts.push(box(t, H, D, -W / 2 + t / 2, H / 2, 0, color), box(t, H, D, W / 2 - t / 2, H / 2, 0, color), box(W, H, t, 0, H / 2, -D / 2 + t / 2, color));
+  if (door) {
+    const side = (W - dw) / 2;
+    for (const s of [-1, 1]) parts.push(box(side, H, t, s * (dw / 2 + side / 2), H / 2, D / 2 - t / 2, color));
+    if (H > dh) parts.push(box(dw, H - dh, t, 0, dh + (H - dh) / 2, D / 2 - t / 2, color));
+    if (panel) parts.push(box(dw - 0.1, dh, 0.05, 0, dh / 2, D / 2 - t + 0.05, C.door));
+  } else parts.push(box(W, H, t, 0, H / 2, D / 2 - t / 2, color));
+  // 돌 줄눈: 앞벽·옆벽에 가로줄, 줄마다 엇갈린 세로 금
+  for (let y = 0.4, row = 0; y < H; y += 0.42, row++) {
+    for (const s of [-1, 1]) {
+      if (!door || y > dh) { if (s < 0) parts.push(box(W + 0.02, 0.04, 0.02, 0, y, D / 2 + 0.01, dark)); }
+      else parts.push(box((W - dw) / 2, 0.04, 0.02, s * (dw / 2 + (W - dw) / 4), y, D / 2 + 0.01, dark));
+      parts.push(box(0.02, 0.04, D + 0.02, s * (W / 2 + 0.01), y, 0, dark));
+    }
+    for (let x = -W / 2 + (row % 2 ? 0.35 : 0.7); x < W / 2 - 0.1; x += 0.7) if (!door || Math.abs(x) > dw / 2 || y > dh) parts.push(box(0.04, 0.38, 0.02, x, y - 0.21, D / 2 + 0.01, dark));
+  }
+}
+// 모양 몇 개를 한꺼번에 옮기거나 돌린다
+function moved(list, { dx = 0, dz = 0, ry = 0 } = {}) {
+  for (const g of list) g.rotateY(ry).translate(dx, 0, dz);
+  return list;
+}
+// 외지붕: 뒤가 높고 앞으로 기울어진 판 한 장 (stripes: 줄무늬 색들, 앞으로 over 만큼 처마가 나온다)
+function shedRoof(parts, W, D, H, rise, stripes, fill, over = 0.5, { lines, alt } = {}) {
+  const s = rise / D;
+  const zb = -D / 2 - 0.3, zf = D / 2 + over;
+  const yb = H + rise + 0.3 * s, yf = H - over * s;
+  const len = Math.hypot(zf - zb, yb - yf);
+  const a = Math.atan2(yb - yf, zf - zb);
+  const n = stripes.length > 1 ? Math.max(4, Math.round((W + 0.6) / 0.7)) : 1;
+  for (let k = 0; k < n; k++) parts.push(paint(new THREE.BoxGeometry((W + 0.6) / n, 0.14, len).rotateX(a).translate(-(W + 0.6) / 2 + (k + 0.5) * ((W + 0.6) / n), (yb + yf) / 2 + 0.07, (zb + zf) / 2), stripes[k % stripes.length]));
+  if (lines) slopeLines(parts, W + 0.62, zf, yf + 0.07, zb, yb + 0.07, lines, { alt, step: 0.34 });
+  const tri = new THREE.Shape([new THREE.Vector2(-D / 2, 0), new THREE.Vector2(D / 2, 0), new THREE.Vector2(-D / 2, rise)]);
+  for (const sx of [-1, 1]) parts.push(paint(new THREE.ExtrudeGeometry(tri, { depth: 0.08, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(sx * W / 2 + 0.04, H, 0), fill));
+  parts.push(box(W, rise, 0.1, 0, H + rise / 2, -D / 2 + 0.05, fill));
+}
+// 모임지붕: 네 쪽이 다 기운 피라미드 지붕 (마을회관)
+// layers > 1 이면 짚을 겹겹이 얹은 것처럼 층마다 살짝 튀어나온 턱이 생긴다 (색은 층마다 번갈아)
+function hipRoof(parts, W, D, H, rise, color, trim, { layers = 1, alt = color } = {}) {
+  if (layers <= 1) {
+    const g = new THREE.ConeGeometry(Math.SQRT1_2, rise, 4).rotateY(Math.PI / 4).scale(W + 0.8, 1, D + 0.8).translate(0, H + rise / 2, 0);
+    parts.push(paint(g, color), box(W + 0.9, 0.12, D + 0.9, 0, H + 0.02, 0, trim));
+    return;
+  }
+  const R = Math.SQRT1_2;
+  for (let k = 0; k < layers; k++) {
+    const f0 = k / layers, f1 = (k + 1) / layers, h = rise / layers;
+    const lip = 0.05 * (layers - k) / layers; // 층 아래 끝이 바로 아래층 위로 덮여 튀어나온다
+    const g = new THREE.CylinderGeometry(R * (1 - f1) * (1 + 0.06), R * (1 - f0) + lip, h + 0.04, 4, 1).rotateY(Math.PI / 4).scale(W + 0.8, 1, D + 0.8).translate(0, H + rise * f0 + h / 2, 0);
+    parts.push(paint(g, k % 2 ? alt : color));
+    // 층 아래 끝의 짙은 짚 띠 (겹친 자리가 보이게)
+    const rb = R * (1 - f0) + lip + 0.012;
+    parts.push(paint(new THREE.CylinderGeometry(rb - 0.012, rb, 0.12, 4, 1).rotateY(Math.PI / 4).scale(W + 0.8, 1, D + 0.8).translate(0, H + rise * f0 + 0.05, 0), trim));
+  }
+  parts.push(box(W + 0.9, 0.12, D + 0.9, 0, H + 0.02, 0, trim));
+}
+// 꺾인 지붕 (헛간 지붕): 아래는 가파르고 위는 완만하게, 옆에서 보면 오각형 (가구 공방)
+// lines: 너와 줄 색 (alt 와 번갈아) · fillLine: 박공(오각형 벽)의 세로 판자 줄 색
+function gambrelRoof(parts, W, D, H, rise, color, dark, fill, { lines, alt, fillLine } = {}) {
+  const kz = D * 0.3, ky = rise * 0.62; // 꺾이는 곳
+  const pts = [[D / 2 + 0.35, -0.2], [kz, ky], [0, rise]];
+  for (const s of [-1, 1]) for (let i = 0; i < 2; i++) {
+    const [z0, y0] = pts[i], [z1, y1] = pts[i + 1];
+    const len = Math.hypot(z0 - z1, y1 - y0) + 0.1;
+    const g = new THREE.BoxGeometry(W + 0.5, 0.15, len).rotateX(s * Math.atan2(y1 - y0, z0 - z1)).translate(0, H + (y0 + y1) / 2, (s * (z0 + z1)) / 2);
+    parts.push(paint(g, i ? color : dark));
+    if (lines) slopeLines(parts, W + 0.52, s * z0, H + y0, s * z1, H + y1, lines, { alt, step: 0.32, lift: 0.085 });
+  }
+  if (lines) parts.push(cyl(0.1, W + 0.6, 0, H + rise + 0.04, 0, dark, { rz: Math.PI / 2 })); // 용마루
+  const pent = new THREE.Shape([[-D / 2, 0], [D / 2, 0], [kz, ky], [0, rise * 0.95], [-kz, ky]].map(([x, y]) => new THREE.Vector2(x, y)));
+  for (const s of [-1, 1]) parts.push(paint(new THREE.ExtrudeGeometry(pent, { depth: 0.08, bevelEnabled: false }).rotateY(Math.PI / 2).translate(s * W / 2 - 0.04, H, 0), fill));
+  if (fillLine) gableBoards(parts, W, D, H, (z) => (Math.abs(z) < kz ? ky + (rise * 0.95 - ky) * (1 - Math.abs(z) / kz) : ky * (D / 2 - Math.abs(z)) / (D / 2 - kz)), fillLine);
+}
+// 박공 벽(지붕 아래 세모·오각형 벽)의 세로 판자 줄: 양 옆(±W/2) 바깥에 붙인다. hAt(z): 그 자리의 벽 높이
+function gableBoards(parts, W, D, H, hAt, color) {
+  for (let z = -D / 2 + 0.3; z < D / 2 - 0.2; z += 0.34) {
+    const h = hAt(z) - 0.08;
+    if (h > 0.12) for (const s of [-1, 1]) parts.push(box(0.03, h, 0.04, s * (W / 2 + 0.05), H + h / 2, z, color));
+  }
 }
 // 맞배지붕: 앞뒤로 기운 두 판 + 양 옆 삼각 벽 (fill)
-function gableRoof(parts, W, D, H, rise, color, dark, fill) {
+// lines: 지붕 판 위 가로줄 색 (alt 와 번갈아 · 초가는 짚 층, 너와·돌판은 줄) · ridge: 용마루 통나무 색 · fillLine: 박공 세로 판자 줄 색
+function gableRoof(parts, W, D, H, rise, color, dark, fill, { lines, alt, ridge, fillLine, step = 0.4 } = {}) {
   const half = D / 2 + 0.4;
   const len = Math.hypot(half, rise);
   const a = Math.atan2(rise, half);
   for (const s of [-1, 1]) {
     const g = new THREE.BoxGeometry(W + 0.6, 0.16, len).rotateX(s * a).translate(0, H + rise / 2, (s * half) / 2);
     parts.push(paint(g, s > 0 ? color : dark));
+    if (lines) slopeLines(parts, W + 0.62, s * half, H, 0, H + rise, lines, { alt, step });
   }
+  if (ridge) parts.push(cyl(0.12, W + 0.75, 0, H + rise + 0.07, 0, ridge, { rz: Math.PI / 2 }));
   const tri = new THREE.Shape([new THREE.Vector2(-D / 2, 0), new THREE.Vector2(D / 2, 0), new THREE.Vector2(0, rise * 0.92)]);
   for (const s of [-1, 1]) {
     const g = new THREE.ExtrudeGeometry(tri, { depth: 0.08, bevelEnabled: false }).rotateY(Math.PI / 2).translate(s * W / 2 - 0.04, H, 0);
     parts.push(paint(g, fill));
   }
+  if (fillLine) gableBoards(parts, W, D, H, (z) => rise * 0.92 * (1 - Math.abs(z) / (D / 2)), fillLine);
 }
 
-// 레벨 5 꾸밈: 지붕 꼭대기 깃발 (x, z 자리, y 높이)
-function flag(parts, x, y, z) {
-  parts.push(cyl(0.04, 1.3, x, y + 0.65, z, C.logDark));
-  parts.push(box(0.75, 0.45, 0.03, x + 0.4, y + 1.05, z, C.cloth), box(0.75, 0.08, 0.035, x + 0.4, y + 0.88, z, C.cloth2));
-}
 // 레벨 꾸밈: 등불 기둥 (통나무 기둥 + 불빛)
+// 돌 받침 위 통나무 기둥 + 나무틀 등롱(네 기둥 사이로 따뜻한 불빛) + 뾰족한 나무 뚜껑
 function lantern(parts, x, z, h = 1.5) {
-  parts.push(cyl(0.05, h, x, h / 2, z, C.logDark), box(0.24, 0.24, 0.24, x, h + 0.1, z, C.logEnd), ball(0.1, x, h + 0.1, z, C.fire));
+  parts.push(box(0.22, 0.14, 0.22, x, 0.07, z, C.stone), cyl(0.055, h, x, h / 2, z, C.logDark));
+  parts.push(box(0.28, 0.05, 0.28, x, h + 0.01, z, 0x4e3322), box(0.19, 0.24, 0.19, x, h + 0.15, z, 0xffd27a));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push(box(0.035, 0.28, 0.035, x + sx * 0.11, h + 0.15, z + sz * 0.11, 0x4e3322));
+  parts.push(paint(new THREE.ConeGeometry(0.23, 0.17, 4).rotateY(Math.PI / 4).translate(x, h + 0.38, z), 0x4e3322));
+}
+// ── 움직이는 불꽃·연기 ──
+// 건물은 한 덩어리로 굳힌 모양이라, 불·연기 자리만 building() 이 그리는 동안 모아 두었다가 (터 기준 좌표)
+// 따로 만든 작은 물체들을 매 화면 시간(TIME)에 맞춰 일렁이고 피어오르게 한다 (makeFx)
+let FX = null;
+const fx = (type, x, y, z, s = 1) => FX?.push({ type, x, y, z, s });
+// 연기 한 뭉치: 크고 작은 구름 셋을 겹친 몽글몽글한 덩어리
+const PUFF = mergeGeometries([new THREE.IcosahedronGeometry(0.5, 1), new THREE.IcosahedronGeometry(0.36, 1).translate(0.34, -0.08, 0.1), new THREE.IcosahedronGeometry(0.32, 1).translate(-0.3, -0.05, -0.12)]);
+const fireMats = new Map();
+const fireMat = (c) => fireMats.get(c) ?? fireMats.set(c, basic(c)).get(c);
+// 불꽃 그림 모양: 아래는 둥글고 끝이 셋으로 갈라진 그림책 불꽃 (w: 반너비, h: 높이, wob: 꿈틀거림 정도)
+function flamePath(w, h, wob) {
+  const s = new THREE.Shape();
+  s.moveTo(0, 0);
+  s.bezierCurveTo(w * 0.9, 0, w * 1.05, h * 0.3, w * 0.7, h * 0.55);
+  s.quadraticCurveTo(w * 0.6 + wob, h * 0.7, w * 0.45, h * 0.62);
+  s.quadraticCurveTo(w * 0.38 - wob, h * 0.82, w * 0.12, h * (1 + wob * 0.3));
+  s.quadraticCurveTo(w * 0.05, h * 0.75, -w * 0.1, h * 0.7);
+  s.quadraticCurveTo(-w * 0.3 + wob, h * 0.86, -w * 0.5, h * 0.78);
+  s.quadraticCurveTo(-w * 0.55, h * 0.6, -w * 0.75, h * 0.5);
+  s.bezierCurveTo(-w * 1.05, h * 0.25, -w * 0.85, 0, 0, 0);
+  return s;
+}
+// 불 세 겹 (주황 바깥 · 노란 속 · 하얀 심): [반너비, 높이, 색, 두께(앞뒤로 부푼 정도), 앞으로 내민 거리]
+const FIRE_LAYERS = [[0.46, 1.0, 0xff6a1e, 0.2, 0], [0.32, 0.76, 0xffc83a, 0.12, 0.12], [0.16, 0.42, 0xfff2b0, 0.07, 0.2]];
+// 꿈틀거리는 모양 넷 × 세 겹: 불꽃 그림을 쿠션처럼 볼록하게 부풀린 입체 (모든 불이 함께 쓴다)
+const FIRE_FRAMES = [0.04, -0.05, 0.02, -0.02].map((wob) => FIRE_LAYERS.map(([w, h, , th]) => {
+  const g = new THREE.ExtrudeGeometry(flamePath(w, h, wob), { depth: 0.02, bevelEnabled: true, bevelThickness: th, bevelSize: Math.min(0.04, th * 0.4), bevelSegments: 4, curveSegments: 12 });
+  return g.translate(0, 0, -0.01);
+}));
+const FIRE_FPS = 12; // 손으로 그린 만화처럼 1초에 12장씩 끊어 움직인다
+// 불 (불 시안 client/fires.html 의 L): 그림책 불꽃 세 겹을 각각 볼록한 입체로 만들어 앞쪽으로 겹쳐 쌓은 것.
+// 늘 카메라 쪽으로 돌아서서 어느 쪽에서 봐도 주황·노랑·하양이 겹친 불꽃 그림으로 보이고, 위에서 봐도 두툼하다.
+// 1초 12장으로 끊어 모양 넷을 번갈아 바꾸며 꿈틀거린다
+function makeFire(s) {
+  const g = new THREE.Group();
+  const card = new THREE.Group();
+  g.add(card);
+  const ms = FIRE_LAYERS.map(([, , c, , dz], i) => {
+    const m = new THREE.Mesh(FIRE_FRAMES[0][i], fireMat(c));
+    m.position.z = dz;
+    card.add(m);
+    return m;
+  });
+  const at = new THREE.Vector3();
+  // 맨 바깥 겹이 그려질 때마다 (보이는 동안만) 카메라 쪽으로 돌리고 모양을 바꾼다
+  ms[0].onBeforeRender = (renderer, scene, camera) => {
+    const t = Math.floor(TIME.value * FIRE_FPS) / FIRE_FPS;
+    card.getWorldPosition(at);
+    card.rotation.y = Math.atan2(camera.position.x - at.x, camera.position.z - at.z);
+    const f = Math.floor((t * FIRE_FPS) / 1.5) % FIRE_FRAMES.length;
+    ms.forEach((m, i) => { m.geometry = FIRE_FRAMES[f][i]; });
+    card.scale.set(s * (1.1 + 0.05 * Math.sin(t * 9)), s * (1 + 0.07 * Math.sin(t * 7 + 1)), s);
+  };
+  return g;
+}
+// 연기: 몽글몽글한 뭉치가 하나씩 솟아 커지며 바람 쪽으로 흘러가고 점점 옅어진다 (뭉치마다 재질을 따로 둬 투명도가 제각각)
+function makeSmoke(s) {
+  const g = new THREE.Group();
+  const n = 6, period = 3.6;
+  for (let i = 0; i < n; i++) {
+    const mat = toon(i % 2 ? 0xe4e4ea : 0xf2f2f4, { transparent: true, depthWrite: false, opacity: 0 });
+    const m = new THREE.Mesh(PUFF, mat);
+    m.onBeforeRender = () => {
+      const p = (TIME.value / period + i / n) % 1;
+      m.position.set((p * 0.8 + Math.sin(TIME.value * 0.8 + i) * 0.08) * s, p * 2.6 * s, p * 0.3 * s);
+      m.scale.setScalar(s * (0.28 + p * 0.7));
+      m.rotation.set(0, p * 2 + i, p * 0.6);
+      mat.opacity = Math.min(1, p / 0.12) * Math.pow(1 - p, 1.3) * 0.92;
+    };
+    g.add(m);
+  }
+  return g;
+}
+// 모아 둔 자리마다 불·연기를 만들어 한 묶음으로 (지울 때 연기 재질도 버린다)
+export function makeFx(list) {
+  const g = new THREE.Group();
+  for (const f of list) {
+    const o = f.type === 'fire' ? makeFire(f.s) : makeSmoke(f.s);
+    o.position.set(f.x, f.y, f.z);
+    g.add(o);
+  }
+  g.userData.dispose = () => g.traverse((o) => { if (o.isMesh && o.geometry === PUFF) o.material.dispose(); });
+  return g;
+}
+// 잎 한 장: 길쭉하고 납작한 잎을 밑동(x,y,z)에서 ry 방향으로 뻗어 tilt 만큼 숙인다 (len: 잎 길이)
+const LEAF_TONES = [0x5fae46, 0x7fbf5a, 0x4f9a3a];
+function leaf(parts, x, y, z, len, ry, tilt, color) {
+  parts.push(paint(new THREE.IcosahedronGeometry(1, 0).scale(len * 0.5, 0.025, len * 0.2).translate(len * 0.45, 0, 0).rotateZ(tilt).rotateY(ry).translate(x, y, z), color));
+}
+// 잎 뭉치: 잎 일곱 장을 빙 둘러 펼친다 (덩굴 시렁 위)
+function leafCluster(parts, x, y, z, s, seed = 0) {
+  for (let i = 0; i < 7; i++) leaf(parts, x, y + (i % 2) * 0.03, z, s * (0.8 + ((i + seed) % 3) * 0.12), (i / 7) * Math.PI * 2 + seed, i % 2 ? 0.35 : -0.15, LEAF_TONES[(i + seed) % 3]);
+}
+// 기둥을 감고 올라가는 덩굴: 가는 줄기 + 줄기 따라 양쪽으로 번갈아 난 잎 (side: 바깥쪽 방향 ±1)
+function vine(parts, x, z, h, side) {
+  parts.push(cyl(0.025, h, x, h / 2, z, 0x4f8a35));
+  for (let y = 0.25, k = 0; y < h; y += 0.24, k++) leaf(parts, x, y, z, 0.24, (k % 2 ? 0.5 : -0.5) + (side > 0 ? 0 : Math.PI), -0.45, LEAF_TONES[k % 3]);
+}
+// 과일 한 알 (x, y, z: 놓인 자리 · 바닥이 y)
+//   apple 위가 살짝 파인 빨간 사과 + 꼭지 + 잎 · orange 귤 + 초록 꼭지 · pear 아래가 불룩한 배 + 꼭지 · grape 포도송이 · banana 바나나 세 개 묶음
+// 게임 카메라 거리에서도 알아보게 실제보다 조금 크게 (FRUIT_SIZE 배)
+const FRUIT_SIZE = 1.3;
+function fruit(parts, x, y, z, kind, k = 0) {
+  const t = [];
+  fruitShape(t, 0, 0, 0, kind, k);
+  for (const g of t) parts.push(g.scale(FRUIT_SIZE, FRUIT_SIZE, FRUIT_SIZE).translate(x, y, z));
+}
+function fruitShape(parts, x, y, z, kind, k) {
+  if (kind === 'apple') {
+    const c = [0xd9443a, 0xe8574a, 0xc73a35][k % 3];
+    parts.push(paint(new THREE.IcosahedronGeometry(0.09, 1).scale(1, 0.85, 1).translate(x, y + 0.075, z), c), ball(0.035, x, y + 0.14, z, c === 0xc73a35 ? 0xa82f2c : 0xb8352f));
+    parts.push(cyl(0.01, 0.06, x, y + 0.17, z, 0x6b4a2e), paint(new THREE.IcosahedronGeometry(1, 0).scale(0.045, 0.01, 0.02).translate(0.04, 0, 0).rotateY(k).translate(x, y + 0.18, z), 0x5fae46));
+  } else if (kind === 'orange') {
+    parts.push(paint(new THREE.IcosahedronGeometry(0.085, 1).translate(x, y + 0.08, z), [0xf5922a, 0xf7a23a][k % 2]), box(0.035, 0.012, 0.035, x, y + 0.166, z, 0x4f8a35));
+  } else if (kind === 'pear') {
+    parts.push(ball(0.085, x, y + 0.08, z, 0xc8d64a), ball(0.055, x, y + 0.17, z, 0xc8d64a), cyl(0.01, 0.06, x, y + 0.24, z, 0x6b4a2e));
+  } else if (kind === 'grape') {
+    for (const [dx, dy, dz] of [[0, 0.17, 0], [-0.05, 0.13, 0.02], [0.05, 0.13, -0.01], [0, 0.13, 0.05], [-0.03, 0.08, 0], [0.03, 0.08, 0.03], [0, 0.04, 0.01]]) parts.push(paint(new THREE.IcosahedronGeometry(0.038, 1).translate(x + dx, y + dy, z + dz), 0x7a4fb0));
+    parts.push(cyl(0.01, 0.06, x, y + 0.22, z, 0x5a7a2e));
+  } else if (kind === 'banana') {
+    for (let i = -1; i <= 1; i++) parts.push(paint(new THREE.TorusGeometry(0.15, 0.032, 6, 10, Math.PI * 0.6).rotateZ(Math.PI * 1.2).scale(1, 0.8, 1).rotateY(i * 0.35).translate(x, y + 0.16, z + i * 0.05), 0xf5d23a));
+    parts.push(box(0.04, 0.05, 0.12, x - 0.12, y + 0.05, z, 0x6b5a2e));
+  }
+}
+// 판자 상자: 몸통 + 앞·옆 가로 판자 줄 + 모서리 각목 (x, z: 가운데, y: 바닥 높이)
+function crate(parts, x, y, z, w, h, d, wood = true) {
+  parts.push(box(w, h, d, x, y + h / 2, z, wood ? C.plank : C.plankDark));
+  for (const f of [0.33, 0.66]) parts.push(box(w + 0.02, 0.03, d + 0.02, x, y + h * f, z, 0x9c6b40));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push(box(0.06, h + 0.02, 0.06, x + sx * (w / 2 - 0.02), y + h / 2, z + sz * (d / 2 - 0.02), C.logDark));
+}
+// 나무 통: 가운데가 불룩한 통 + 짙은 테 셋 (top: 뚜껑 색, 물통이면 물빛)
+function barrel(parts, x, y, z, r, h, top = C.plankDark) {
+  parts.push(cyl(r, h / 2, x, y + h / 4, z, C.plank, { r2: r * 1.12, seg: 12 }), cyl(r * 1.12, h / 2, x, y + (h * 3) / 4, z, C.plank, { r2: r, seg: 12 }));
+  for (const f of [0.12, 0.5, 0.88]) parts.push(cyl(r * (f === 0.5 ? 1.14 : 1.03), 0.05, x, y + h * f, z, 0x4e3322, { seg: 12 }));
+  parts.push(cyl(r * 0.95, 0.02, x, y + h + 0.005, z, top, { seg: 12 }));
 }
 // 꽃상자 (통나무 상자 + 꽃 몇 송이)
 const FLOWERS = [0xff7aa8, 0xffd84a, 0xb48cff, 0xff8a5a, 0x7ac8ff];
+// 꽃 한 송이: 납작한 꽃잎 다섯 장을 빙 둘러 놓고 가운데에 꽃술 (위·비스듬히 보면 꽃 모양), stem 이 있으면 줄기와 잎 두 장
+// 앞쪽(+z)으로 살짝 기울여 정면에서도 꽃잎이 보이게 한다
+function flower(parts, x, y, z, color, s = 0.1, stem = 0) {
+  if (stem) {
+    parts.push(cyl(s * 0.12, stem, x, y + stem / 2, z, 0x4f9a3a));
+    for (const d of [-1, 1]) parts.push(paint(new THREE.IcosahedronGeometry(s * 0.5, 0).scale(1.6, 0.35, 0.8).rotateZ(d * 0.5).translate(x + d * s * 0.55, y + stem * 0.45, z), 0x5fae46));
+    y += stem;
+  }
+  const one = [];
+  for (let i = 0; i < 5; i++) {
+    const a = (i * 2 * Math.PI) / 5;
+    one.push(paint(new THREE.IcosahedronGeometry(s * 0.55, 0).scale(1, 0.38, 1).translate(Math.cos(a) * s * 0.72, 0, Math.sin(a) * s * 0.72), color));
+  }
+  one.push(paint(new THREE.IcosahedronGeometry(s * 0.4, 0).scale(1, 0.7, 1).translate(0, s * 0.12, 0), color === 0xffd84a ? 0xff9a3a : 0xffe066));
+  for (const g of one) g.rotateX(0.45).translate(x, y, z);
+  parts.push(...one);
+}
 function flowerBox(parts, x, y, z, w = 0.8) {
-  parts.push(box(w, 0.2, 0.25, x, y, z, C.logDark));
-  for (let k = 0; k < 4; k++) parts.push(ball(0.08, x - w / 2 + 0.12 + k * ((w - 0.24) / 3), y + 0.16, z, FLOWERS[k % FLOWERS.length]));
+  parts.push(box(w, 0.2, 0.25, x, y, z, C.logDark), box(w - 0.06, 0.05, 0.2, x, y + 0.11, z, 0x5fae46));
+  const n = Math.max(2, Math.round(w / 0.27));
+  for (let k = 0; k < n; k++) flower(parts, x - w / 2 + 0.14 + k * ((w - 0.28) / (n - 1)), y + 0.16, z, FLOWERS[k % FLOWERS.length], 0.12);
 }
 
 // 시대별 건물 (일반 건물 · 특별한 모양)
 // lv: 나무 시대 건물 레벨 1~5 (레벨마다 모습이 자란다. 돌 시대 건물은 5로 본다)
 //   일반 건물: Lv1 부터 작은 통나무집 + 풀 지붕 + 문. 레벨마다 집이 커지고 꾸밈이 붙는다
-//   (Lv2 건물마다의 특징 · Lv3 창문 + 특징이 커짐 · Lv4 꽃상자·문 옆 등불 · Lv5 깃발, 터를 꽉 채움)
+//   (Lv2 건물마다의 특징 · Lv3 창문 + 특징이 커짐 · Lv4 꽃상자·문 옆 등불 · Lv5 터를 꽉 채움. 상점~박물관은 깃발 없음)
 // 울타리: 앞 가운데에 gap(m) 만큼 드나드는 틈 (0 이면 빙 둘러 막음). 나무 시대는 말뚝(+ Lv2 부터 가로대), 돌 시대는 돌담
 function fence(parts, W, D, age, lv, gap) {
   const rail = age === 1 ? C.log : C.stone;
@@ -102,10 +438,43 @@ function fence(parts, W, D, age, lv, gap) {
   for (const [x0, z0, x1, z1] of ring) {
     const len = Math.hypot(x1 - x0, z1 - z0);
     const ry = Math.atan2(x1 - x0, z1 - z0);
-    if (age === 1) {
-      if (lv >= 2) for (const y of [0.35, 0.7]) parts.push(cyl(0.05, len, (x0 + x1) / 2, y, (z0 + z1) / 2, rail, { rx: Math.PI / 2, ry })); // 가로대는 Lv2 부터
-      for (let k = 0; k <= Math.round(len / 1.5); k++) { const t = k / Math.round(len / 1.5); parts.push(cyl(0.07, 0.95, x0 + (x1 - x0) * t, 0.47, z0 + (z1 - z0) * t, C.logDark)); }
+    if (age === 1) { // 나무 시대: 끝이 뾰족한 통나무 말뚝 + Lv2 부터 가로대 둘 (말뚝마다 밧줄로 묶음)
+      if (lv >= 2) for (const y of [0.38, 0.72]) parts.push(cyl(0.055, len, (x0 + x1) / 2, y, (z0 + z1) / 2, rail, { rx: Math.PI / 2, ry }));
+      const n = Math.max(1, Math.round(len / 1.5));
+      for (let k = 0; k <= n; k++) {
+        const t = k / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
+        parts.push(cyl(0.08, 0.95, x, 0.475, z, C.logDark, { seg: 7 }), paint(new THREE.ConeGeometry(0.08, 0.18, 7).translate(x, 1.04, z), C.log));
+        if (lv >= 2) for (const y of [0.38, 0.72]) parts.push(cyl(0.095, 0.06, x, y, z, C.rope, { seg: 7 }));
+      }
     } else parts.push(box(0.4, 0.7, len, (x0 + x1) / 2, 0.35, (z0 + z1) / 2, rail, ry));
+  }
+}
+// 과일나무: 아래가 굵은 줄기 + 곁가지 둘 + 크고 작은 잎 뭉치 넷 (fruits 면 잎 뭉치 둘레에 사과가 달린다). k0: 크기 (어린 나무는 작게)
+function fruitTree(parts, x, z, k0, fruits, seed = 0) {
+  parts.push(cyl(0.17 * k0, 1.3 * k0, x, 0.65 * k0, z, C.logDark, { r2: 0.1 * k0, seg: 8 }));
+  for (const s of [-1, 1]) parts.push(cyl(0.05 * k0, 0.6 * k0, x + s * 0.18 * k0, 1.25 * k0, z, C.logDark, { rz: -s * 0.7 }));
+  const lumps = [[0, 1.8, 0, 0.72], [0.48, 1.6, 0.2, 0.5], [-0.46, 1.62, -0.15, 0.52], [0.1, 2.2, -0.1, 0.48], [-0.15, 1.55, 0.45, 0.45]];
+  lumps.forEach(([dx, dy, dz, r], i) => parts.push(ball(r * k0, x + dx * k0, dy * k0, z + dz * k0, LEAF_TONES[(i + seed) % 3])));
+  if (fruits) for (let i = 0; i < 8; i++) { // 잎 뭉치 겉에 매달린 사과 (잎에 묻히지 않게 바깥쪽에)
+    const a = i * 0.8 + seed, rr = (0.78 + (i % 2) * 0.08) * k0;
+    fruit(parts, x + Math.cos(a) * rr, (1.3 + (i % 3) * 0.25) * k0, z + Math.sin(a) * rr, 'apple', i);
+  }
+}
+// 기댄 사다리: 밑동 (x, z) 에서 ry 쪽을 보며 tilt 만큼 기울어진 통나무 사다리 (h: 길이)
+function ladder(parts, x, z, h, tilt, ry = 0) {
+  const t = [];
+  for (const s of [-1, 1]) t.push(cyl(0.045, h, s * 0.22, h / 2, 0, C.log));
+  for (let y = 0.3; y < h - 0.1; y += 0.34) t.push(box(0.44, 0.05, 0.06, 0, y, 0, C.logDark));
+  for (const g of t) parts.push(g.rotateZ(tilt).rotateY(ry).translate(x, 0, z));
+}
+// 통나무 의자: 누운 통나무 + 그루터기 다리 둘 (along: 길이 방향 'x' 또는 'z')
+function logBench(parts, x, z, len = 1.4, along = 'x') {
+  const rot = along === 'x' ? { rz: Math.PI / 2 } : { rx: Math.PI / 2 };
+  parts.push(cyl(0.15, len, x, 0.4, z, C.log, rot));
+  for (const e of [-1, 1]) {
+    const dx = along === 'x' ? e * (len / 2 - 0.25) : 0, dz = along === 'x' ? 0 : e * (len / 2 - 0.25);
+    parts.push(cyl(0.12, 0.26, x + dx, 0.13, z + dz, C.logDark, { seg: 8 }));
+    parts.push(cyl(0.12, 0.03, x + (along === 'x' ? e * len / 2 : 0), 0.4, z + (along === 'x' ? 0 : e * len / 2), C.logEnd, rot));
   }
 }
 function building(id, age, W, D, lv = 5) {
@@ -116,41 +485,92 @@ function building(id, age, W, D, lv = 5) {
   const bd = (D - 1.4) * k;
   const big = id === 'townhall';
   const H = (big ? 2.9 : 2.4) * (age === 1 ? 0.85 + 0.15 * k : 1);
-  if (id === 'board') { // Lv1 기둥 + 판 · Lv2 붙인 종이 · Lv3 풀 지붕 · Lv4 꽃상자 · Lv5 깃발
-    const c = age === 1 ? C.log : C.plankDark;
-    for (const s of [-1, 1]) parts.push(cyl(0.1, 1.9, s * 1.0, 0.95, 0, c));
-    parts.push(box(2.2, 1.0, 0.1, 0, 1.35, 0.05, age === 1 ? C.logEnd : C.plank));
-    if (lv >= 2) parts.push(box(0.5, 0.35, 0.02, -0.5, 1.4, 0.11, C.cloth2), box(0.45, 0.5, 0.02, 0.35, 1.3, 0.11, 0xfff8c8));
-    if (age >= 2) gableRoof(parts, 2.4, 0.5, 1.95, 0.35, C.tile, C.tileDark, C.plankDark);
-    else if (lv >= 3) gableRoof(parts, 2.4, 0.5, 1.95, 0.35, C.thatch, C.thatchDark, C.thatch);
-    if (lv >= 4) for (const s of [-1, 1]) flowerBox(parts, s * 1.0, 0.1, 0.35, 0.5);
-    if (age === 1 && lv >= 5) flag(parts, 1.1, 2.2, 0);
+  if (id === 'board') { // Lv1 돌 받침 위 통나무 기둥 둘 + 판자를 이어 댄 판 · Lv2 나무 못으로 붙인 종이 · Lv3 너와 지붕 · Lv4 꽃상자 · Lv5 등불·통나무 의자
+    if (age >= 2) {
+      for (const s of [-1, 1]) parts.push(cyl(0.1, 1.9, s * 1.0, 0.95, 0, C.plankDark));
+      parts.push(box(2.2, 1.0, 0.1, 0, 1.35, 0.05, C.plank), box(0.5, 0.35, 0.02, -0.5, 1.4, 0.11, C.cloth2), box(0.45, 0.5, 0.02, 0.35, 1.3, 0.11, 0xfff8c8));
+      gableRoof(parts, 2.4, 0.5, 1.95, 0.35, C.tile, C.tileDark, C.plankDark);
+      for (const s of [-1, 1]) flowerBox(parts, s * 1.0, 0.1, 0.35, 0.5);
+      return parts;
+    }
+    for (const s of [-1, 1]) parts.push(box(0.34, 0.18, 0.34, s * 1.05, 0.09, 0, C.stone), cyl(0.1, 2.0, s * 1.05, 1.0, 0, C.log), cyl(0.085, 0.03, s * 1.05, 2.01, 0, C.logEnd));
+    for (let i = 0; i < 4; i++) parts.push(box(2.0, 0.24, 0.08, 0, 0.99 + i * 0.25, 0.06, i % 2 ? C.plank : 0xe0b47c)); // 판자 넷
+    for (const y of [0.84, 1.9]) parts.push(box(2.3, 0.09, 0.13, 0, y, 0.07, C.logDark)); // 위아래 테
+    if (lv >= 2) { // 종이 세 장 + 빨강·파랑·노랑 나무 못
+      [[-0.5, 1.48, 0.5, 0.36, C.cloth2, 0xd9443a], [0.38, 1.32, 0.44, 0.52, 0xfff8c8, 0x4a7fd1], [-0.48, 1.06, 0.36, 0.28, 0xd8f0c0, 0xe8c04a]].forEach(([x, y, w, h, c, pin]) => {
+        parts.push(box(w, h, 0.02, x, y, 0.115, c), ball(0.035, x, y + h / 2 - 0.06, 0.13, pin));
+        for (let j = 1; j <= 2; j++) parts.push(box(w * 0.6, 0.02, 0.01, x, y + h / 2 - 0.06 - j * 0.09, 0.127, 0x9c8a70)); // 글씨 줄
+      });
+    }
+    if (lv >= 3) gableRoof(parts, 2.5, 0.6, 2.0, 0.4, 0x9a6a45, 0x8a5d3c, C.logDark, { lines: 0x7d5434, ridge: C.logDark, step: 0.2 });
+    if (lv >= 4) for (const s of [-1, 1]) flowerBox(parts, s * 1.05, 0.1, 0.35, 0.5);
+    if (lv >= 5) { lantern(parts, 1.5, 0.25, 1.3); logBench(parts, 0, 1.05, 1.3); }
     return parts;
   }
-  if (id === 'ranch') { // 울타리(늘 가로대, 몬스터가 못 나감) · Lv2 여물통 · Lv3 건초 더미 · Lv4 풀 지붕 쉼터 · Lv5 깃발·꽃상자
+  if (id === 'ranch') { // 울타리(늘 가로대, 몬스터가 못 나감) + 앞 사립문 · Lv2 판자 여물통 · Lv3 묶은 건초 더미·문 위 간판 · Lv4 짚 지붕 쉼터 · Lv5 꽃상자·물통·사료 자루
     fence(parts, W, D, age, 5, 0);
-    if (age >= 2 || lv >= 2) parts.push(box(1.6, 0.35, 0.5, W / 2 - 1.4, 0.18, -D / 2 + 0.8, age === 1 ? C.logDark : C.stone), box(1.4, 0.05, 0.35, W / 2 - 1.4, 0.34, -D / 2 + 0.8, C.window));
-    if (age >= 2 || lv >= 3) for (const [x, y] of [[-0.35, 0.3], [0.35, 0.3], [0, 0.75]]) parts.push(cyl(0.38, 0.7, -W / 2 + 1.4 + x, y, -D / 2 + 1, C.thatch, { rz: Math.PI / 2, seg: 10 }));
-    if (age >= 2 || lv >= 4) {
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push(cyl(0.07, 1.6, sx * 0.9, 0.8, -D / 2 + 1.2 + sz * 0.6, C.logDark));
-      parts.push(box(2.2, 0.12, 1.7, 0, 1.65, -D / 2 + 1.2, age === 1 ? C.thatch : C.tile));
+    const wood = age === 1;
+    if (wood) { // 앞 가운데 사립문: 굵은 문기둥 둘 + 위 가로대 + 판자 문 (엑스 자 버팀목)
+      for (const s of [-1, 1]) parts.push(box(0.36, 0.16, 0.36, s * 0.8, 0.08, D / 2, C.stone), cyl(0.12, 1.7, s * 0.8, 0.85, D / 2, C.log), cyl(0.1, 0.03, s * 0.8, 1.71, D / 2, C.logEnd));
+      parts.push(cyl(0.08, 1.9, 0, 1.58, D / 2, C.logDark, { rz: Math.PI / 2 }));
+      for (let i = 0; i < 5; i++) parts.push(box(0.26, 0.85, 0.05, -0.56 + i * 0.28, 0.55, D / 2 + 0.1, i % 2 ? C.plank : 0xe0b47c));
+      const a = Math.atan2(0.6, 1.3);
+      for (const s of [-1, 1]) parts.push(paint(new THREE.BoxGeometry(0.08, 1.35, 0.04).rotateZ(s * (Math.PI / 2 - a)).translate(0, 0.55, D / 2 + 0.14), C.logDark));
+      if (lv >= 3) { // 문 위 간판: 밧줄에 매단 판자 + 발바닥 무늬
+        for (const s of [-1, 1]) parts.push(cyl(0.012, 0.2, s * 0.3, 1.45, D / 2 + 0.03, C.rope));
+        parts.push(box(0.8, 0.32, 0.05, 0, 1.22, D / 2 + 0.03, C.plank), ball(0.07, 0, 1.18, D / 2 + 0.07, 0x6b4a2e));
+        for (const dx of [-0.08, 0, 0.08]) parts.push(ball(0.03, dx, 1.29 - Math.abs(dx) * 0.4, D / 2 + 0.07, 0x6b4a2e));
+      }
     }
-    if (age === 1 && lv >= 5) { flag(parts, W / 2 - 0.2, 1.0, D / 2); flowerBox(parts, -2.2, 0.1, D / 2 - 0.4, 1.2); }
+    const tx = W / 2 - 1.4, tz = -D / 2 + 0.8;
+    if (!wood) parts.push(box(1.6, 0.35, 0.5, tx, 0.18, tz, C.stone), box(1.4, 0.05, 0.35, tx, 0.34, tz, C.window));
+    else if (lv >= 2) { // 판자 여물통: 다리 위 판자 통 + 물
+      parts.push(box(1.6, 0.32, 0.5, tx, 0.36, tz, C.plankDark), box(1.46, 0.04, 0.36, tx, 0.5, tz, C.window));
+      for (const f of [-1, 1]) parts.push(box(0.12, 0.22, 0.56, tx + f * 0.65, 0.11, tz, C.logDark));
+      parts.push(box(1.62, 0.03, 0.02, tx, 0.36, tz + 0.26, 0x9c6b40));
+    }
+    const hx = -W / 2 + 1.4, hz = -D / 2 + 1;
+    if (!wood || lv >= 3) { // 묶은 건초 더미 (짚 끈 둘) + 흩어진 짚
+      for (const [dx, dy] of [[-0.43, 0], [0.43, 0], [0, 1]]) {
+        parts.push(box(0.82, 0.44, 0.52, hx + dx, 0.22 + dy * 0.44, hz, C.thatch));
+        for (const e of [-0.22, 0.22]) parts.push(box(0.03, 0.46, 0.54, hx + dx + e, 0.22 + dy * 0.44, hz, C.thatchDark));
+      }
+      for (let i = 0; i < 5; i++) parts.push(box(0.4, 0.02, 0.04, hx - 0.6 + i * 0.3, 0.01, hz + 0.45 + (i % 2) * 0.1, C.thatch, i * 0.7));
+    }
+    if (!wood || lv >= 4) { // 짚 지붕 쉼터: 돌 받침 위 기둥 넷 + 뒤 판자 벽 + 바닥에 깐 짚
+      const sz = -D / 2 + 1.2;
+      for (const sx of [-1, 1]) for (const s2 of [-1, 1]) parts.push(cyl(0.08, 1.65, sx * 0.95, 0.825, sz + s2 * 0.62, C.log), box(0.26, 0.14, 0.26, sx * 0.95, 0.07, sz + s2 * 0.62, C.stone));
+      const t = [];
+      if (wood) gableRoof(t, 2.4, 1.6, 1.62, 0.6, C.thatch, C.thatchDark, C.thatch, { lines: C.thatchDark, ridge: C.thatchDark, step: 0.28 });
+      else gableRoof(t, 2.4, 1.6, 1.62, 0.6, C.tile, C.tileDark, C.plank);
+      parts.push(...moved(t, { dz: sz }));
+      for (let i = 0; i < 7; i++) parts.push(box(0.27, 1.5, 0.06, -0.81 + i * 0.27, 0.8, sz - 0.66, i % 2 ? C.plank : 0xe0b47c));
+      parts.push(box(1.7, 0.05, 1.0, 0, 0.03, sz + 0.05, C.thatch));
+    }
+    if (wood && lv >= 5) {
+      flowerBox(parts, -2.2, 0.1, D / 2 - 0.4, 1.2);
+      barrel(parts, tx + 1.1, 0, tz + 0.2, 0.26, 0.6, C.window);
+      for (const [dx, dz] of [[0, 0], [0.38, 0.12]]) parts.push(paint(new THREE.IcosahedronGeometry(0.24, 1).scale(1, 1.25, 0.85).translate(tx - 1.2 + dx, 0.28, tz + 0.2 + dz), 0xd9c08a), cyl(0.06, 0.08, tx - 1.2 + dx, 0.6, tz + 0.2 + dz, C.rope)); // 사료 자루
+    }
     return parts;
   }
   if (id === 'orchard') {
-    // 울타리 (앞 가운데는 드나드는 틈) + 어린 과일나무
+    // 울타리 (앞 가운데는 드나드는 틈) + 과일나무
     fence(parts, W, D, age, lv, 1.2);
-    // 나무 시대: Lv1 어린 나무 1그루 → Lv2 2그루 → Lv3 3그루로 크게 → Lv4 열매 → Lv5 5그루 + 꽃상자
+    // 나무 시대: Lv1 어린 나무 1그루 → Lv2 2그루 + 디딤돌 길 → Lv3 3그루로 크게 + 기댄 사다리 → Lv4 사과가 열림 + 사과 바구니 → Lv5 5그루 + 꽃상자·통나무 의자
     const all = age === 1 ? [[-3, -2], [3, -2], [0, 1.5], [-5, 1], [5, 1]] : [[-5, -3], [0, -3], [5, -3], [-3, 1], [3, 1]];
     const trees = age === 1 ? all.slice(0, [1, 2, 3, 3, 5][lv - 1]) : all;
-    for (const [x, z] of trees) {
-      const k0 = age === 1 && lv <= 2 ? 0.6 : 1; // 어린 나무는 작게
-      parts.push(cyl(0.12 * k0, 1.2 * k0, x, 0.6 * k0, z, C.logDark));
-      parts.push(ball(0.9 * k0, x, 1.7 * k0, z, C.leaf));
-      if (age >= 2 || lv >= 4) for (let k = 0; k < 4; k++) parts.push(ball(0.13, x + Math.sin(k * 1.7) * 0.7, 1.5 + (k % 2) * 0.4, z + Math.cos(k * 1.7) * 0.7, 0xff8a5a));
+    trees.forEach(([x, z], i) => fruitTree(parts, x, z, age === 1 && lv <= 2 ? 0.6 : 1, age >= 2 || lv >= 4, i));
+    if (age === 1) {
+      for (const s of [-1, 1]) parts.push(cyl(0.11, 1.5, s * 1.25, 0.75, D / 2, C.log), cyl(0.09, 0.03, s * 1.25, 1.51, D / 2, C.logEnd)); // 드나드는 곳 문기둥
+      if (lv >= 2) for (let i = 0; i < 5; i++) parts.push(box(0.55 - (i % 2) * 0.1, 0.06, 0.4, (i % 2 ? 0.12 : -0.1), 0.03, D / 2 - 0.5 - i * 0.75, STONE_TONES[i % STONE_TONES.length], i * 0.4)); // 디딤돌 길
+      if (lv >= 3) ladder(parts, -3 + 0.85, -2 + 0.2, 2.1, 0.38);
+      if (lv >= 4) { // 사과 바구니 (나무 아래)
+        parts.push(cyl(0.22, 0.2, 3 - 0.9, 0.1, -2 + 0.5, 0xa77c4a, { r2: 0.28, seg: 10 }), cyl(0.285, 0.04, 3 - 0.9, 0.2, -2 + 0.5, 0x8a6236, { seg: 10 }));
+        for (let i = 0; i < 4; i++) fruit(parts, 3 - 0.9 + Math.cos(i * 1.6) * 0.11, 0.2 + (i === 3 ? 0.06 : 0), -2 + 0.5 + Math.sin(i * 1.6) * 0.11, 'apple', i);
+      }
+      if (lv >= 5) { flowerBox(parts, -2.4, 0.1, D / 2 - 0.5, 1.6); logBench(parts, 2.6, 3.2, 1.4); } // 꽃상자는 드나드는 길 옆으로
     }
-    if (age === 1 && lv >= 5) flowerBox(parts, 0, 0.1, D / 2 - 0.6, 1.6);
     if (age >= 2) { // 물레방아 (뒤쪽 모서리)
       parts.push(cyl(1.0, 0.25, W / 2 - 1.3, 1.1, -D / 2 + 1.3, C.plankDark, { rz: Math.PI / 2, seg: 12 }));
       parts.push(cyl(0.2, 0.5, W / 2 - 1.3, 1.1, -D / 2 + 1.3, C.logDark, { rz: Math.PI / 2 }));
@@ -158,16 +578,39 @@ function building(id, age, W, D, lv = 5) {
     return parts;
   }
   if (id === 'dock') {
-    // 바다 쪽(뒤, -z 는 길 쪽이 앞이므로 +z 가 길 → 바다는 -z ... 부두 터는 문이 북쪽이라 앞 = 길, 뒤 = 바다)
+    // 부두 터는 문이 북쪽이라 앞(+z) = 길, 뒤(-z) = 바다. 나무 시대는 레벨마다 바다 쪽으로 길어진다
     const deck = age === 1 ? C.log : C.plank;
-    const len = (D + 6) * (age >= 2 ? 1 : [0.35, 0.55, 0.75, 1, 1][lv - 1]); // 나무 시대는 레벨마다 바다 쪽으로 길어진다
+    const len = (D + 6) * (age >= 2 ? 1 : [0.35, 0.55, 0.75, 1, 1][lv - 1]);
+    const end = D / 2 - len; // 바다 쪽 끝
     for (let x = -W / 2 + 0.3; x <= W / 2 - 0.3; x += age === 1 ? 0.32 : 0.5) {
-      if (age === 1) parts.push(cyl(0.15, len, x, 0.3, -len / 2 + D / 2, deck, { rx: Math.PI / 2 }));
+      if (age === 1) parts.push(cyl(0.15, len, x, 0.3, -len / 2 + D / 2, deck, { rx: Math.PI / 2 }), cyl(0.12, 0.03, x, 0.3, end - 0.005, C.logEnd, { rx: Math.PI / 2 }));
       else parts.push(box(0.46, 0.12, len, x, 0.42, -len / 2 + D / 2, x % 1 ? C.plank : C.plankDark));
     }
-    for (const s of [-1, 1]) for (let z = D / 2 - 0.5; z > D / 2 - len; z -= 2.5) parts.push(cyl(0.16, 1.6, s * (W / 2 - 0.2), 0.1, z, C.logDark));
-    if (age === 1 && lv >= 4) for (const s of [-1, 1]) lantern(parts, s * (W / 2 - 0.2), D / 2 - len + 0.4, 1.2); // 끝에 등불
-    if (age === 1 && lv >= 5) flag(parts, -W / 2 + 0.2, 0.3, D / 2 - 0.4);
+    for (let z = D / 2 - 0.5; z > end; z -= 2.5) {
+      if (age === 1) parts.push(cyl(0.1, W - 0.2, 0, 0.1, z, C.logDark, { rz: Math.PI / 2 })); // 발판 밑 가로 들보
+      for (const s of [-1, 1]) {
+        parts.push(cyl(0.16, 1.6, s * (W / 2 - 0.2), 0.1, z, C.logDark));
+        if (age === 1) parts.push(cyl(0.14, 0.03, s * (W / 2 - 0.2), 0.91, z, C.logEnd), cyl(0.175, 0.08, s * (W / 2 - 0.2), 0.68, z, C.rope)); // 말뚝 머리 · 감은 밧줄
+      }
+    }
+    if (age === 1) {
+      const y0 = 0.45; // 발판 윗면
+      if (lv >= 2) for (let i = 0; i < 2; i++) parts.push(paint(new THREE.TorusGeometry(0.2 - i * 0.04, 0.045, 6, 14).rotateX(Math.PI / 2).translate(-W / 2 + 0.75, y0 + 0.04 + i * 0.07, end + 1.1), C.rope)); // 감아 둔 밧줄
+      if (lv >= 3) { crate(parts, W / 2 - 0.75, y0, D / 2 - 1.3, 0.6, 0.45, 0.55); barrel(parts, W / 2 - 0.75, y0, D / 2 - 2.1, 0.26, 0.6); }
+      if (lv >= 4) for (const s of [-1, 1]) lantern(parts, s * (W / 2 - 0.2), end + 0.4, 1.2); // 끝에 등불
+      if (lv >= 5) { // 생선 말리는 대 (기둥 둘 + 가로대 + 매단 생선 셋) · 통나무 의자
+        const fx0 = -W / 2 + 0.7;
+        for (const z of [D / 2 - 1.0, D / 2 - 2.6]) parts.push(cyl(0.06, 1.4, fx0, y0 + 0.7, z, C.logDark));
+        parts.push(cyl(0.045, 1.8, fx0, y0 + 1.38, D / 2 - 1.8, C.log, { rx: Math.PI / 2 }));
+        for (let i = 0; i < 3; i++) {
+          const z = D / 2 - 1.35 - i * 0.45;
+          parts.push(cyl(0.01, 0.18, fx0, y0 + 1.27, z, C.rope));
+          parts.push(paint(new THREE.IcosahedronGeometry(0.1, 1).scale(0.45, 1.7, 1).translate(fx0, y0 + 1.0, z), [0x8fb3c9, 0xb9a07a, 0x9fc0a8][i]));
+          parts.push(paint(new THREE.ConeGeometry(0.08, 0.13, 4).rotateX(Math.PI).scale(0.4, 1, 1).translate(fx0, y0 + 0.78, z), [0x7fa3b9, 0xa9906a, 0x8fb098][i]));
+        }
+        logBench(parts, W / 2 - 0.8, D / 2 - 3.4, 1.2, 'z');
+      }
+    }
     if (age >= 2) { // 낚시 오두막
       parts.push(box(2.4, 2, 2.2, -W / 2 + 1.5, 1.45, D / 2 - 2, C.plank));
       parts.push(box(0.7, 1.4, 0.05, -W / 2 + 1.5, 1.15, D / 2 - 0.88, C.door));
@@ -178,18 +621,38 @@ function building(id, age, W, D, lv = 5) {
     return parts;
   }
   if (id === 'lighthouse') {
-    if (age === 1) { // 나무 망루 봉화대: Lv1 부터 발판·사다리가 있는 망루, 레벨마다 높아지고 Lv3 봉화 · Lv4 아래 등불 · Lv5 깃발
+    if (age === 1) { // 나무 망루 봉화대: 레벨마다 높아진다 · Lv2 엑스 자 버팀목 · Lv3 돌 봉화 · Lv4 아래 등불·발판 난간 · Lv5 장작더미·물통
       const top = [2.4, 3, 3.6, 4.1, 4.5][lv - 1];
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push(cyl(0.16, top, sx * 1.4, top / 2, sz * 1.4, C.log));
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push(box(0.5, 0.3, 0.5, sx * 1.4, 0.15, sz * 1.4, C.stone), cyl(0.16, top, sx * 1.4, top / 2, sz * 1.4, C.log));
       for (const y of [1.5, 3].filter((h) => h < top)) for (const s of [-1, 1]) { parts.push(cyl(0.08, 2.8, 0, y, s * 1.4, C.logDark, { rz: Math.PI / 2 })); parts.push(cyl(0.08, 2.8, s * 1.4, y, 0, C.logDark, { rx: Math.PI / 2 })); }
-      parts.push(box(3.4, 0.2, 3.4, 0, top, 0, C.logEnd));
-      for (let y = 0.4; y < top; y += 0.45) parts.push(box(0.6, 0.06, 0.12, 0, y, 1.55, C.logDark)); // 사다리
-      if (lv >= 3) {
-        parts.push(cyl(0.6, 0.5, 0, top + 0.35, 0, C.stone, { r2: 0.75, seg: 10 }));
-        parts.push(ball(0.45, 0, top + 0.85, 0, C.fire));
+      if (lv >= 2) { // 엑스 자 버팀목 (뒤·양옆, 앞은 사다리 자리)
+        const h = 1.2, a = Math.atan2(h, 2.8), l = Math.hypot(h, 2.8);
+        for (const d of [-1, 1]) {
+          parts.push(paint(new THREE.BoxGeometry(l, 0.08, 0.08).rotateZ(d * a).translate(0, 0.3 + h / 2, -1.4), C.logDark));
+          for (const s of [-1, 1]) parts.push(paint(new THREE.BoxGeometry(l, 0.08, 0.08).rotateZ(d * a).rotateY(Math.PI / 2).translate(s * 1.4, 0.3 + h / 2, 0), C.logDark));
+        }
       }
-      if (lv >= 4) for (const s of [-1, 1]) lantern(parts, s * 2.0, 1.9, 1.2);
-      if (lv >= 5) flag(parts, 1.5, top + 0.1, -1.5);
+      parts.push(box(3.5, 0.14, 3.5, 0, top - 0.12, 0, C.logDark)); // 발판 밑 테
+      for (let i = 0; i < 7; i++) parts.push(box(3.4 / 7 - 0.02, 0.12, 3.4, -1.7 + (i + 0.5) * (3.4 / 7), top, 0, i % 2 ? C.plank : 0xe0b47c)); // 발판 판자
+      for (const s of [-1, 1]) parts.push(cyl(0.05, top + 0.5, s * 0.32, (top + 0.5) / 2, 1.6, C.log)); // 사다리 기둥
+      for (let y = 0.4; y < top; y += 0.45) parts.push(box(0.64, 0.06, 0.1, 0, y, 1.6, C.logDark)); // 사다리 가로대
+      if (lv >= 3) { // 돌 봉화: 돌을 둘러 쌓은 화로 + 장작 + 불
+        parts.push(cyl(0.62, 0.5, 0, top + 0.31, 0, C.stone, { r2: 0.75, seg: 10 }), cyl(0.78, 0.1, 0, top + 0.58, 0, C.stoneDark, { seg: 10 }));
+        for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; parts.push(box(0.26, 0.18, 0.12, Math.cos(a) * 0.68, top + 0.25 + (i % 2) * 0.2, Math.sin(a) * 0.68, STONE_TONES[i % STONE_TONES.length], -a + Math.PI / 2)); }
+        for (let i = 0; i < 3; i++) parts.push(cyl(0.06, 0.8, 0, top + 0.62, 0, C.logDark, { rz: Math.PI / 2, ry: (i * Math.PI) / 3 }));
+        fx('fire', 0, top + 0.6, 0, 1.0);
+      }
+      if (lv >= 4) {
+        for (const s of [-1, 1]) lantern(parts, s * 2.0, 1.9, 1.2);
+        // 발판 난간 (앞 가운데 사다리 자리는 비움)
+        for (const [x, z] of [[-1.6, -1.6], [0, -1.6], [1.6, -1.6], [-1.6, 0], [1.6, 0], [-1.6, 1.6], [1.6, 1.6], [-0.55, 1.6], [0.55, 1.6]]) parts.push(cyl(0.05, 0.75, x, top + 0.43, z, C.logDark));
+        parts.push(cyl(0.045, 3.2, 0, top + 0.8, -1.6, C.log, { rz: Math.PI / 2 }));
+        for (const s of [-1, 1]) parts.push(cyl(0.045, 3.2, s * 1.6, top + 0.8, 0, C.log, { rx: Math.PI / 2 }), cyl(0.045, 1.05, s * 1.075, top + 0.8, 1.6, C.log, { rz: Math.PI / 2 }));
+      }
+      if (lv >= 5) { // 발판 위 장작더미 · 물통
+        for (let r = 0; r < 2; r++) for (let i = 0; i < 3 - r; i++) parts.push(cyl(0.1, 0.7, -1.15 + (i + r * 0.5) * 0.22, top + 0.16 + r * 0.18, -1.1, i % 2 ? C.log : 0x8a5d3c, { rx: Math.PI / 2 }));
+        barrel(parts, 1.1, top + 0.06, -1.1, 0.22, 0.5, C.window);
+      }
       return parts;
     }
     parts.push(cyl(1.9, 7, 0, 3.5, 0, 0xf3efe6, { r2: 1.4, seg: 16 }));
@@ -200,59 +663,274 @@ function building(id, age, W, D, lv = 5) {
     parts.push(box(0.9, 1.7, 0.08, 0, 0.85, 1.85, C.door));
     return parts;
   }
-  // 일반 건물: 나무 시대는 통나무집 + 풀 지붕 (레벨마다 자란다), 돌 시대는 판자 벽 + 돌 기초 + 기와
+  // 일반 건물: 건물마다 지붕 모양·벽 재료·색이 다르다 (나무 시대는 레벨마다 자라고 꾸밈이 붙는다, 돌 시대는 판자·돌·기와로)
+  // 나무 시대는 나무와 돌이 주 재료: 엇갈려 짠 통나무 벽 · 돌 기초 · 판자 문과 문틀 · 짚·너와·돌판 지붕의 줄 · 덧문 달린 나무 창
+  //   상점: 밝은 자작나무 통나무 + 앞으로 기운 너와 외지붕 · 통나무 계산대(Lv2 과일 바구니) · Lv2 줄무늬 천 차양 · 판자 과일 상자 · Lv3 나무 통·동전 간판
+  //   작업장: 아래는 돌벽, 위는 짙은 통나무 + 잿빛 돌판 지붕 + 돌을 쌓은 큰 굴뚝(Lv2 부터 연기) · Lv2 돌 화덕·장작더미 · Lv3 그루터기 위 모루·풀무·물통
+  //   마을회관: 높은 벽 + 짚을 세 겹 얹은 모임지붕 + 넓은 문 · Lv2 문 위 작은 지붕·모닥불 · Lv3 종 달린 작은 탑·통나무 의자
+  //   꽃집: 복숭아빛 통나무 오두막 + 이끼 지붕(Lv2 부터 꽃이 핌) + 옆에 덩굴 시렁 꽃밭(돌 시대는 유리 온실) · 흙 화분
+  //   가구 공방: 앞이 오각형인 너와 헛간 지붕 + 둥근 창 + 엑스 자 버팀목 큰 문 · 통나무 더미 · Lv2 판자 더미 · Lv3 톱 간판·톱질 모탕
+  //   박물관: 두 단 돌 기단(계단) + 앞에 통나무 기둥 줄(레벨마다 늘어남) + 앞으로 세모난 너와 박공 지붕 · Lv2 화석 돌판 · Lv3 화석 뼈 무늬
   const front = bd / 2;
-  const rise = age === 1 ? Math.min(2.2, bd * 0.45) : Math.min(2.0, bd * 0.4);
-  if (age === 1) {
-    parts.push(box(bw + 0.5, 0.18, bd + 0.5, 0, 0.09, 0, C.stoneDark)); // 돌 주춧돌 바닥
-    logWalls(parts, bw, bd, H);
-    gableRoof(parts, bw, bd, H, rise, C.thatch, C.thatchDark, C.thatch);
-    if (lv >= 3 && bw > 3.2) for (const s of [-1, 1]) { // 창문 (통나무 창틀)
-      parts.push(box(0.8, 0.7, 0.06, s * bw / 3.2, 1.35, front + 0.15, C.window));
-      parts.push(box(0.95, 0.1, 0.1, s * bw / 3.2, 1.75, front + 0.17, C.logDark), box(0.95, 0.1, 0.1, s * bw / 3.2, 0.95, front + 0.17, C.logDark));
-      if (lv >= 4) flowerBox(parts, s * bw / 3.2, 0.82, front + 0.32);
-    }
-    if (lv >= 4) for (const s of [-1, 1]) lantern(parts, s * 0.85, front + 0.45); // 문 옆 등불
-    if (lv >= 5) flag(parts, 0, H + rise * 0.92, 0); // 지붕 꼭대기 깃발
-  } else {
-    plankWalls(parts, bw, bd, H);
-    gableRoof(parts, bw, bd, H, Math.min(2.0, bd * 0.4), C.tile, C.tileDark, C.plank);
-  }
-  // 건물마다 한 가지씩 알아보기 쉬운 것 (나무 시대는 Lv2 부터, Lv3 에 더 커진다. 상점 계산대는 늘)
-  const f3 = age >= 2 || lv >= 2;
-  const f4 = age >= 2 || lv >= 3;
-  if (id === 'shop') { // 계산대(늘) · Lv2 줄무늬 차양 · Lv3 간판
-    // 계산대는 집 크기와 상관없이 늘 같은 자리 (SHOP_COUNTER: 사고파는 곳 · inBuilt 가 막는 판)
-    parts.push(box((W - 1.4) * 0.7, 0.75, 0.6, 0, 0.4, (D - 1.4) / 2 + 0.8, age === 1 ? C.log : C.plankDark));
-    if (f3) for (let k = 0; k < 6; k++) parts.push(box(bw / 6, 0.08, 1.1, -bw / 2 + (k + 0.5) * (bw / 6), 2.05, front + 0.5, k % 2 ? C.cloth : C.cloth2));
-    if (f4) parts.push(box(1.6, 0.5, 0.08, 0, H + 0.1, front + 0.12, age === 1 ? C.logEnd : C.plank), box(1.2, 0.2, 0.09, 0, H + 0.1, front + 0.13, C.cloth));
-  } else if (id === 'smithy') { // Lv2 화덕 · Lv3 굴뚝
-    if (f3) parts.push(box(1.0, 1.0, 1.0, -bw / 2 + 0.4, 0.5, front + 0.8, C.stone), ball(0.25, -bw / 2 + 0.4, 1.05, front + 0.8, C.fire)); // 화덕은 왼쪽 (오른쪽 앞에는 작업대)
-    if (f4) parts.push(box(0.7, 2.2, 0.7, bw / 2 - 0.8, H + 1.2, -bd / 4, age === 1 ? C.stone : C.stoneDark));
-  } else if (id === 'townhall') { // 나무 시대는 Lv2 모닥불 마당 · Lv3 둘러앉는 통나무 의자, 돌 시대는 종탑
-    if (age === 1) {
-      if (f3) {
-        for (let k = 0; k < 6; k++) parts.push(ball(0.16, Math.sin(k) * 0.55, 0.12, front + 1.0 + Math.cos(k) * 0.55, C.stone));
-        parts.push(ball(0.3, 0, 0.3, front + 1.0, C.fire));
+  const stone = age >= 2;
+  const f2 = stone || lv >= 2;
+  const f3 = stone || lv >= 3;
+  let wins = bw > 3.2 ? [-bw / 3.2, bw / 3.2] : []; // 앞벽 창문 자리 (나무 시대 Lv3 부터)
+  let shut = true; // 창 덧문
+  let lamps = [-0.85, 0.85], lampZ = front + 0.45; // 문 옆 등불 (나무 시대 Lv4 부터)
+  let doorX = 0;
+  const wood = !stone;
+  if (id === 'shop') {
+    const rise = Math.min(1.5, bd * 0.32);
+    if (stone) plankWalls(parts, bw, bd, H, { wall: 0xe6c48e, line: 0xc9a46c });
+    else { stoneBase(parts, bw + 0.5, bd + 0.5, 1.1); logWalls(parts, bw, bd, H, { a: 0xbf9f76, b: 0xd9c19b }); }
+    if (stone) shedRoof(parts, bw, bd, H, rise, [C.tile], C.plank, 0.45, { lines: C.tileDark });
+    else shedRoof(parts, bw, bd, H, rise, [0x9a6a45], 0xbf9f76, 0.45, { lines: 0x7d5434, alt: 0x8a5d3c });
+    // 계산대는 집 크기와 상관없이 늘 같은 자리 (SHOP_COUNTER: 사고파는 곳 · inBuilt 가 막는 판): 판자 앞판 + 두툼한 윗판 + 양 끝 통나무 기둥
+    const cw = (W - 1.4) * 0.7, cz = (D - 1.4) / 2 + 0.8;
+    parts.push(box(cw, 0.68, 0.5, 0, 0.34, cz, stone ? C.plankDark : C.plankDark), box(cw + 0.16, 0.09, 0.66, 0, 0.73, cz, C.plank));
+    for (let x = -cw / 2 + 0.3; x < cw / 2 - 0.1; x += 0.32) parts.push(box(0.03, 0.6, 0.02, x, 0.34, cz + 0.26, 0x9c6b40));
+    for (const s of [-1, 1]) parts.push(cyl(0.1, 0.78, s * (cw / 2 + 0.02), 0.39, cz + 0.2, C.log), cyl(0.085, 0.03, s * (cw / 2 + 0.02), 0.79, cz + 0.2, C.logEnd));
+    if (f2) { // 과일 바구니 셋 (계산대 위)
+      [[-cw / 3, 'apple'], [0, 'orange'], [cw / 3, 'grape']].forEach(([x, kind]) => { // 엮은 바구니 (사과 · 귤 · 포도)
+        parts.push(cyl(0.2, 0.15, x, 0.85, cz, 0xa77c4a, { r2: 0.25, seg: 10 }), cyl(0.255, 0.04, x, 0.92, cz, 0x8a6236, { seg: 10 }));
+        for (const f of [0.82, 0.88]) parts.push(cyl(0.22 + (f - 0.82) * 0.5, 0.015, x, f, cz, 0x8a6236, { seg: 10 })); // 바구니 엮은 줄
+        if (kind === 'grape') { fruit(parts, x - 0.06, 0.95, cz, 'grape'); fruit(parts, x + 0.08, 0.95, cz + 0.05, 'grape'); }
+        else for (let k = 0; k < 4; k++) fruit(parts, x + Math.cos(k * 1.6) * 0.1, 0.97 + (k === 3 ? 0.07 : 0), cz + Math.sin(k * 1.6) * 0.1, kind, k);
+      });
+      // 줄무늬 천 차양 (계산대 위로) + 통나무 받침대 둘 + 앞 끝에 통나무 막대와 늘어진 천 띠
+      const aw = cw + 0.5, z0 = front + 0.1, y0 = H - 0.3, z1 = cz + 0.55, y1 = Math.max(1.75, H - 0.85);
+      const len = Math.hypot(z1 - z0, y0 - y1), th = Math.atan2(y0 - y1, z1 - z0), n = 7;
+      for (let k = 0; k < n; k++) {
+        const c = k % 2 ? C.cloth2 : C.cloth;
+        parts.push(paint(new THREE.BoxGeometry(aw / n, 0.05, len).rotateX(th).translate(-aw / 2 + (k + 0.5) * (aw / n), (y0 + y1) / 2, (z0 + z1) / 2), c));
+        parts.push(box(aw / n, 0.22, 0.03, -aw / 2 + (k + 0.5) * (aw / n), y1 - 0.13, z1 + 0.03, c)); // 늘어진 천 띠
       }
-      if (f4) for (const s of [-1, 1]) parts.push(cyl(0.18, 1.2, s * 1.4, 0.2, front + 1.0, C.log, { rx: Math.PI / 2 }));
-    } else {
-      const ty = H + Math.min(2.0, bd * 0.4);
-      parts.push(box(1.3, 1.4, 1.3, 0, ty + 0.3, 0, C.plank), box(0.5, 0.5, 0.5, 0, ty + 0.4, 0.4, 0xe8c04a));
-      parts.push(paint(new THREE.ConeGeometry(1.1, 1.0, 4).rotateY(Math.PI / 4).translate(0, ty + 1.5, 0), C.tile));
+      parts.push(cyl(0.05, aw + 0.25, 0, y1 + 0.01, z1 + 0.02, C.log, { rz: Math.PI / 2 })); // 앞 끝 통나무 막대
+      for (const s of [-1, 1]) parts.push(cyl(0.06, y1, s * aw / 2, y1 / 2, z1 - 0.05, C.logDark));
     }
-  } else if (id === 'seed') { // 꽃 화분: 나무 시대는 Lv1 1개 · Lv2 2개 · Lv3 3개 · Lv4 4개 · Lv5 5개
-    const pots = age >= 2 ? 5 : lv;
+    if (f2) { // 판자 과일 상자 (건물 왼쪽 옆)
+      const x = -bw / 2 - 0.55;
+      crate(parts, x, 0, front - 0.45, 0.7, 0.45, 0.6, wood); crate(parts, x, 0, front - 1.15, 0.7, 0.45, 0.6, wood); crate(parts, x, 0.45, front - 0.8, 0.66, 0.4, 0.56, wood);
+      for (let k = 0; k < 3; k++) fruit(parts, x - 0.2 + k * 0.2, 0.52, front - 0.27, 'apple', k); // 앞 상자: 사과
+      fruit(parts, x - 0.12, 0.9, front - 0.85, 'banana'); fruit(parts, x + 0.14, 0.9, front - 0.75, 'pear'); fruit(parts, x + 0.14, 0.9, front - 0.95, 'pear', 1); // 위 상자: 바나나·배
+    }
+    if (f3) { // 나무 통 (오른쪽 옆) · 매단 동전 간판 (오른쪽 앞 모서리)
+      barrel(parts, bw / 2 + 0.5, 0, front - 0.6, 0.3, 0.75);
+      parts.push(cyl(0.05, 1.3, bw / 2 + 0.55, H - 0.15, front + 0.1, C.logDark, { rz: Math.PI / 2 }));
+      for (const s of [-1, 1]) parts.push(cyl(0.015, 0.25, bw / 2 + 0.75 + s * 0.3, H - 0.27, front + 0.1, C.rope));
+      parts.push(box(0.85, 0.55, 0.07, bw / 2 + 0.75, H - 0.65, front + 0.1, C.plank), box(0.95, 0.07, 0.08, bw / 2 + 0.75, H - 0.36, front + 0.1, C.logDark), box(0.95, 0.07, 0.08, bw / 2 + 0.75, H - 0.94, front + 0.1, C.logDark));
+      parts.push(cyl(0.18, 0.04, bw / 2 + 0.75, H - 0.65, front + 0.16, 0xf2c94c, { rx: Math.PI / 2, seg: 12 }), cyl(0.1, 0.05, bw / 2 + 0.75, H - 0.65, front + 0.17, 0xd9a92e, { rx: Math.PI / 2, seg: 10 }));
+    }
+  } else if (id === 'smithy') {
+    const rise = Math.min(1.6, bd * 0.36);
+    if (stone) stoneWalls(parts, bw, bd, H, { color: 0x9c958a, dark: 0x7a746a });
+    else {
+      stoneWalls(parts, bw + 0.3, bd + 0.3, 1.0, { dh: 2, panel: false });
+      logWalls(parts, bw, bd, H, { a: 0x5e3f28, b: 0x74503a, y0: 1.0 });
+      parts.push(box(1.4, 0.1, 0.55, 0, 0.05, front + 0.45, 0xa39d92), box(1.0, 0.1, 0.35, 0.05, 0.12, front + 0.35, C.stone)); // 디딤돌
+    }
+    gableRoof(parts, bw, bd, H, rise, 0x6f6a75, 0x5a5560, stone ? 0x9c958a : 0x5e3f28, wood ? { lines: 0x5d5864, alt: 0x7d7884, ridge: 0x4e4a55, fillLine: 0x4a3020, step: 0.32 } : {});
+    // 돌을 쌓은 큰 굴뚝 (늘) · 연기 (Lv2 부터)
+    const cx = bw / 2 - 0.8, cz = -bd / 4, ch = H + rise + 0.9;
+    stoneStack(parts, cx, cz, 0.85, ch);
+    parts.push(box(1.05, 0.2, 1.05, cx, ch + 0.05, cz, C.stoneDark), box(0.5, 0.05, 0.5, cx, ch + 0.16, cz, 0x2e2a28));
+    if (f2) fx('smoke', cx, ch + 0.25, cz, 1); // 굴뚝 연기
+    if (f2) { // 돌 화덕 (왼쪽 · 오른쪽 앞에는 작업대): 돌을 쌓은 몸통 + 아궁이에 벌건 숯 + 위로 불꽃
+      const x = -bw / 2 + 0.4, z = front + 0.8;
+      stoneStack(parts, x, z, 1.0, 0.85);
+      parts.push(box(1.12, 0.12, 1.12, x, 0.91, z, C.stoneDark));
+      parts.push(box(0.55, 0.42, 0.05, x, 0.33, z + 0.52, 0x3a2a22), box(0.7, 0.1, 0.1, x, 0.6, z + 0.53, C.stoneDark)); // 아궁이 구멍 + 이맛돌
+      for (const [dx, c] of [[-0.15, 0xff5a1e], [0, 0xffa020], [0.15, 0xff7a2a]]) parts.push(box(0.14, 0.1, 0.06, x + dx, 0.2, z + 0.53, c)); // 숯
+      fx('fire', x, 0.97, z, 0.75);
+      // 장작더미 (왼쪽 옆벽에 기대어)
+      for (let r = 0; r < 3; r++) for (let k = 0; k < 4 - r; k++) {
+        const zz = -bd / 2 + 0.5 + (k + r * 0.5) * 0.28;
+        parts.push(cyl(0.12, 0.7, -bw / 2 - 0.5, 0.13 + r * 0.22, zz, k % 2 ? C.log : 0x8a5d3c, { rz: Math.PI / 2 }));
+        parts.push(cyl(0.1, 0.03, -bw / 2 - 0.86, 0.13 + r * 0.22, zz, C.logEnd, { rz: Math.PI / 2 }));
+      }
+    }
+    if (f3) { // 그루터기 위 모루 · 가죽 풀무 · 담금 물통
+      const x = -bw / 2 + 1.6, z = front + 0.9;
+      parts.push(cyl(0.25, 0.42, x, 0.21, z, C.log, { seg: 10 }), cyl(0.21, 0.03, x, 0.43, z, C.logEnd, { seg: 10 }));
+      parts.push(box(0.24, 0.12, 0.2, x, 0.5, z, 0x3e3e46), box(0.7, 0.16, 0.3, x, 0.63, z, 0x4b4b55));
+      parts.push(paint(new THREE.ConeGeometry(0.12, 0.32, 6).rotateZ(Math.PI / 2).translate(x + 0.5, 0.63, z), 0x4b4b55));
+      parts.push(box(0.06, 0.04, 0.5, x - 0.1, 0.73, z + 0.05, C.logDark), box(0.14, 0.1, 0.1, x - 0.1, 0.76, z - 0.2, 0x3e3e46)); // 망치
+      const bx = -bw / 2 + 0.4, bz = front + 1.5;
+      parts.push(paint(new THREE.CylinderGeometry(0.06, 0.24, 0.55, 6).rotateX(Math.PI / 2).scale(1, 0.4, 1).translate(bx + 0.62, 0.42, bz - 0.55), 0x7a4a2a)); // 풀무 (가죽)
+      parts.push(cyl(0.025, 0.4, bx + 0.62, 0.42, bz - 0.15, C.logDark, { rx: Math.PI / 2 }));
+      barrel(parts, -bw / 2 - 0.5, 0, front - 0.25, 0.28, 0.65, C.window);
+    }
+  } else if (id === 'townhall') {
+    const rise = Math.min(2.6, bd * 0.42);
+    if (stone) plankWalls(parts, bw, bd, H, { dw: 1.8, dh: 2.0, wall: 0xe8d2a8, line: 0xcdb085 });
+    else { stoneBase(parts, bw + 0.5, bd + 0.5, 1.9); logWalls(parts, bw, bd, H, { dw: 1.9, dh: 2.0 }); }
+    if (stone) hipRoof(parts, bw, bd, H, rise, C.tile, C.tileDark);
+    else hipRoof(parts, bw, bd, H, rise, C.thatch, C.thatchDark, { layers: 3, alt: 0xcca84f });
+    lamps = [-1.4, 1.4];
+    if (f2) { // 문 위 작은 맞배지붕 + 돌 받침 위 통나무 기둥 둘
+      const hp = Math.min(H - 0.15, 2.35);
+      for (const s of [-1, 1]) parts.push(cyl(0.11, hp, s * 1.15, hp / 2, front + 1.05, stone ? C.plankDark : C.log), box(0.3, 0.16, 0.3, s * 1.15, 0.08, front + 1.05, C.stone));
+      const t = [];
+      gableRoof(t, 1.2, 2.4, hp, 0.7, stone ? C.tile : C.thatch, stone ? C.tileDark : C.thatchDark, stone ? C.plank : C.logEnd, wood ? { lines: C.thatchDark, ridge: C.thatchDark, fillLine: 0xc9a46c, step: 0.3 } : {});
+      parts.push(...moved(t, { ry: Math.PI / 2, dz: front + 0.6 }));
+    }
+    if (!stone) {
+      if (f3) { // 종 달린 작은 탑 (지붕 꼭대기): 통나무 기둥 넷 + 구리 종 + 짚 뚜껑
+        const y = H + rise * 0.72;
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push(cyl(0.07, 1.0, sx * 0.45, y + 0.5, sz * 0.45, C.logDark));
+        parts.push(box(1.2, 0.12, 1.2, 0, y + 0.06, 0, C.logDark), box(1.1, 0.08, 0.12, 0, y + 0.95, 0, C.logDark));
+        parts.push(cyl(0.27, 0.34, 0, y + 0.66, 0, 0xc8913a, { r2: 0.1, seg: 12 })); // 종: 아래로 벌어진 모양
+        parts.push(ball(0.09, 0, y + 0.85, 0, 0xc8913a), ball(0.06, 0, y + 0.46, 0, 0x5a4a3a), cyl(0.28, 0.04, 0, y + 0.5, 0, 0xa8742a, { seg: 12 }));
+        parts.push(paint(new THREE.ConeGeometry(Math.SQRT1_2, 0.7, 4).rotateY(Math.PI / 4).scale(1.4, 1, 1.4).translate(0, y + 1.35, 0), C.thatchDark));
+      }
+      if (f2) { // 모닥불 마당: 크기·색이 다른 돌로 두르고 장작을 세워 기댄다
+        fireRing(parts, 0, front + 1.9, 0.6);
+        for (let i = 0; i < 4; i++) { const r = i * Math.PI / 2 + 0.4; parts.push(cyl(0.07, 0.7, Math.cos(r) * 0.26, 0.28, front + 1.9 - Math.sin(r) * 0.26, C.logDark, { rz: 0.55, ry: r })); } // 세워 기댄 장작
+        fx('fire', 0, 0.05, front + 1.9, 1.15); fx('smoke', 0, 1.1, front + 1.9, 0.45);
+      }
+      if (f3) for (const s of [-1, 1]) { // 둘러앉는 통나무 의자 (짧은 다리 둘)
+        parts.push(cyl(0.18, 1.2, s * 1.5, 0.36, front + 1.9, C.log, { rx: Math.PI / 2 }));
+        for (const e of [-1, 1]) parts.push(cyl(0.15, 0.03, s * 1.5, 0.36, front + 1.9 + e * 0.6, C.logEnd, { rx: Math.PI / 2 }), box(0.3, 0.2, 0.1, s * 1.5, 0.1, front + 1.9 + e * 0.4, C.logDark));
+      }
+    } else { // 돌 시대: 종탑
+      const ty = H + rise * 0.6;
+      parts.push(box(1.3, 1.6, 1.3, 0, ty + 0.4, 0, C.plank), box(0.5, 0.5, 0.5, 0, ty + 0.6, 0.4, 0xe8c04a));
+      parts.push(paint(new THREE.ConeGeometry(1.1, 1.0, 4).rotateY(Math.PI / 4).translate(0, ty + 1.7, 0), C.tile));
+    }
+  } else if (id === 'seed') {
+    const gw = bw * 0.42, hw = bw - gw, hx = -bw / 2 + hw / 2, gx = bw / 2 - gw / 2;
+    const hH = H * 0.95, rise = Math.min(1.8, bd * 0.42);
+    if (wood) stoneBase(parts, bw + 0.5, bd + 0.5, 0);
+    const t = [];
+    if (stone) plankWalls(t, hw, bd, hH, { windows: false, wall: 0xf2c2cc, line: 0xe0a6b4 });
+    else logWalls(t, hw, bd, hH, { a: 0xc98a6a, b: 0xdba283 });
+    gableRoof(t, hw, bd, hH, rise, stone ? 0x6fae5a : 0x8cc46a, stone ? 0x5c9a4a : 0x76ab58, stone ? 0xf2c2cc : 0xdba283, wood ? { lines: 0x6d9e4f, alt: 0x9ccf78, ridge: 0x5c8a42, fillLine: 0xb87a5c, step: 0.36 } : {});
+    if (f2) { // 이끼 지붕 위에 핀 꽃
+      const n = lv >= 4 || stone ? 7 : 4;
+      for (let k = 0; k < n; k++) {
+        const z = bd * (0.12 + 0.2 * (k % 2));
+        const y = hH + rise * (1 - z / (bd / 2 + 0.4)) + 0.16;
+        flower(t, -hw / 2 + 0.3 + k * ((hw - 0.6) / (n - 1)), y, z, FLOWERS[k % FLOWERS.length], 0.17);
+      }
+    }
+    parts.push(...moved(t, { dx: hx }));
+    const gh = hH * 0.85, gd = bd * 0.8, gwi = gw - 0.15;
+    if (stone) { // 돌 시대: 유리 온실 (오른쪽)
+      const fr = C.plankDark;
+      parts.push(box(gwi, gh, gd, gx, gh / 2, 0, 0xbfe6ef));
+      for (const x of [-gwi / 2, 0, gwi / 2]) for (const z of [-gd / 2, gd / 2]) parts.push(cyl(0.05, gh, gx + x, gh / 2, z + Math.sign(z) * 0.02, fr));
+      for (const z of [-gd / 2, gd / 2]) parts.push(box(gwi + 0.1, 0.08, 0.08, gx, gh, z, fr), box(gwi + 0.1, 0.08, 0.08, gx, gh * 0.5, z + Math.sign(z) * 0.02, fr));
+      const g2 = [];
+      gableRoof(g2, gwi, gd, gh, 0.7, 0xa8dbe8, 0x95cfe0, 0xbfe6ef);
+      parts.push(...moved(g2, { dx: gx }));
+    } else { // 나무 시대: 통나무 덩굴 시렁 + 판자 꽃밭 (오른쪽)
+      const ph = gh + 0.25;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push(cyl(0.08, ph, gx + sx * gwi / 2, ph / 2, sz * gd / 2, C.log), box(0.2, 0.12, 0.2, gx + sx * gwi / 2, 0.06, sz * gd / 2, C.stone));
+      for (const sx of [-1, 1]) parts.push(box(0.12, 0.14, gd + 0.5, gx + sx * gwi / 2, ph, 0, C.logDark));
+      for (let z = -gd / 2 - 0.1; z <= gd / 2 + 0.15; z += 0.36) parts.push(box(gwi + 0.4, 0.07, 0.09, gx, ph + 0.1, z, C.log));
+      // 덩굴: 시렁 위 잎 뭉치 + 앞 기둥을 감고 내려오는 잎 (Lv2 부터 더 무성하고 Lv3 에 꽃)
+      const leaves = f2 ? 14 : 6;
+      for (let k = 0; k < leaves; k++) leafCluster(parts, gx - gwi / 2 + 0.15 + ((k * 0.37) % 1) * (gwi - 0.3), ph + 0.15, -gd / 2 + 0.15 + ((k * 0.61) % 1) * (gd - 0.3), 0.44 + (k % 3) * 0.06, k);
+      for (const sx of [-1, 1]) vine(parts, gx + sx * (gwi / 2 + 0.09), gd / 2 + 0.02, f2 ? ph : ph * 0.55, sx); // 앞 기둥을 감고 올라가는 덩굴
+      if (f2) for (let k = 0; k < 3; k++) { // 시렁 앞에서 늘어진 덩굴 줄기
+        const x = gx - gwi / 3 + k * (gwi / 3), len = 0.5 + (k % 2) * 0.3;
+        parts.push(cyl(0.02, len, x, ph - len / 2 + 0.05, gd / 2 + 0.2, 0x4f8a35));
+        for (let j = 0; j < 3; j++) leaf(parts, x, ph - 0.05 - j * (len / 3), gd / 2 + 0.2, 0.2, (j % 2 ? 1 : -1) * 1.2 + Math.PI / 2, -0.5, LEAF_TONES[(k + j) % 3]);
+      }
+      if (f3) for (let k = 0; k < 5; k++) flower(parts, gx - gwi / 2 + 0.2 + ((k * 0.53) % 1) * (gwi - 0.4), ph + 0.38, -gd / 2 + 0.3 + ((k * 0.29) % 1) * (gd - 0.6), FLOWERS[(k + 2) % FLOWERS.length], 0.13);
+      // 판자 꽃밭 (흙 + 줄기 달린 꽃)
+      const bw2 = gwi - 0.25, bd2 = gd * 0.75;
+      parts.push(box(bw2, 0.3, bd2, gx, 0.15, 0, C.plankDark), box(bw2 - 0.08, 0.04, bd2 - 0.08, gx, 0.31, 0, 0x7a5236));
+      for (let x = -bw2 / 2 + 0.25; x < bw2 / 2; x += 0.4) parts.push(box(0.03, 0.28, 0.02, gx + x, 0.15, bd2 / 2 + 0.01, 0x9c6b40));
+      const fl = f3 ? 6 : f2 ? 4 : 2;
+      for (let k = 0; k < fl; k++) flower(parts, gx - bw2 / 2 + 0.25 + (k % 3) * ((bw2 - 0.5) / 2), 0.32, (k < 3 ? -1 : 1) * bd2 * 0.22, FLOWERS[k % FLOWERS.length], 0.15, 0.25);
+    }
+    doorX = hx; wins = [];
+    // 흙 화분: 나무 시대는 Lv1 1개 · Lv2 2개 · Lv3 3개 · Lv4 4개 · Lv5 5개
+    const pots = stone ? 5 : lv;
     for (let k = 0; k < pots; k++) {
       const x = -bw / 2 + 0.6 + k * ((bw - 1.2) / 4);
-      parts.push(box(0.45, 0.35, 0.45, x, 0.18, front + 0.6, age === 1 ? C.log : C.tile), ball(0.22, x, 0.5, front + 0.6, [0xff7aa8, 0xffd84a, 0xb48cff, 0xff8a5a, 0x7ac8ff][k]));
+      if (Math.abs(x - hx) < 0.6) continue; // 문 앞은 비운다
+      parts.push(cyl(0.17, 0.34, x, 0.17, front + 0.6, 0xc97a4f, { r2: 0.23, seg: 10 }), cyl(0.25, 0.06, x, 0.34, front + 0.6, 0xb2683f, { seg: 10 }), cyl(0.2, 0.02, x, 0.37, front + 0.6, 0x7a5236, { seg: 10 }));
+      flower(parts, x, 0.37, front + 0.6, FLOWERS[k], 0.24, 0.3);
     }
-  } else if (id === 'workshop') { // Lv2 작업대 · Lv3 쌓인 통나무가 셋
-    if (f3) parts.push(box(1.6, 0.8, 0.7, -bw / 2 + 1, 0.4, front + 0.7, age === 1 ? C.log : C.plankDark));
-    for (let k = 0; k < (f4 ? 3 : f3 ? 1 : 0); k++) parts.push(cyl(0.16, 1.4, bw / 2 - 0.8, 0.16 + k * 0.3, front + 0.6, C.log, { rz: Math.PI / 2 }));
-  } else if (id === 'museum') { // Lv2 입구 기둥 · Lv3 기둥 위 들보
-    if (f3) for (const s of [-1, 1]) parts.push(cyl(0.2, H, s * 1.0, H / 2, front + 0.5, age === 1 ? C.log : 0xf3efe6, { seg: 10 }));
-    if (f4) parts.push(box(2.6, 0.25, 1.0, 0, H, front + 0.4, age === 1 ? C.logDark : 0xf3efe6));
+  } else if (id === 'workshop') {
+    const rise = Math.min(2.2, bw * 0.42);
+    const dh = 1.95;
+    if (stone) plankWalls(parts, bw, bd, H, { dw: 1.8, dh, wall: 0xc98f5e, line: 0xa8703f });
+    else { stoneBase(parts, bw + 0.5, bd + 0.5, 1.9); logWalls(parts, bw, bd, H, { dw: 1.9, dh }); }
+    // 큰 문의 엑스 자 버팀목
+    const zf = front + (stone ? 0.1 : 0.06), dy0 = stone ? 0.45 : 0;
+    const ang = Math.atan2(1.7, dh);
+    for (const s of [-1, 1]) parts.push(paint(new THREE.BoxGeometry(0.1, Math.hypot(1.7, dh) - 0.1, 0.04).rotateZ(s * ang).translate(0, dy0 + dh / 2, zf), C.logEnd));
+    // 앞이 오각형인 헛간 지붕 (용마루가 앞뒤로)
+    const t = [];
+    gambrelRoof(t, bd, bw, H, rise, stone ? C.tile : 0xa8683e, stone ? C.tileDark : 0x8c5430, stone ? C.plank : C.plankDark, wood ? { lines: 0x8c5430, alt: 0x9a6040, fillLine: 0x9a6a3c } : {});
+    parts.push(...moved(t, { ry: Math.PI / 2 }));
+    // 앞 박공의 둥근 창 (통나무 테 + 십자 창살)
+    const wy = H + rise * 0.55;
+    parts.push(cyl(0.42, 0.08, 0, wy, front + 0.06, C.logDark, { rx: Math.PI / 2, seg: 14 }), cyl(0.31, 0.06, 0, wy, front + 0.1, C.window, { rx: Math.PI / 2, seg: 14 }));
+    parts.push(box(0.05, 0.62, 0.04, 0, wy, front + 0.13, 0x4e3322), box(0.62, 0.05, 0.04, 0, wy, front + 0.13, 0x4e3322));
+    // 쌓인 통나무 (Lv2 하나 · Lv3 셋, 오른쪽 앞 · 왼쪽 앞에는 공방 작업대) + 앞쪽 끝 나이테 면
+    for (let k = 0; k < (f3 ? 3 : f2 ? 1 : 0); k++) {
+      const x = bw / 2 - 0.8 + (k === 2 ? 0 : (k - 0.5) * 0.34), y = 0.16 + (k === 2 ? 0.28 : 0);
+      parts.push(cyl(0.16, 1.4, x, y, front + 0.6, C.log, { rx: Math.PI / 2 }), cyl(0.13, 0.03, x, y, front + 1.31, C.logEnd, { rx: Math.PI / 2 }));
+    }
+    if (f2) for (let k = 0; k < 5; k++) parts.push(box(0.32, 0.07, 1.6 - (k % 2) * 0.1, bw / 2 + 0.45, 0.06 + k * 0.08, -0.3, k % 2 ? C.plank : C.plankDark)); // 판자 더미 (오른쪽 옆)
+    if (f3) { // 톱 간판 (문 위) · 톱질 모탕 (엑스 자 다리 둘 + 위에 통나무)
+      parts.push(box(1.3, 0.38, 0.06, 0, H + 0.28, front + 0.08, C.plank), box(1.4, 0.06, 0.08, 0, H + 0.48, front + 0.09, C.logDark), box(1.4, 0.06, 0.08, 0, H + 0.08, front + 0.09, C.logDark));
+      parts.push(box(0.85, 0.15, 0.03, 0.1, H + 0.28, front + 0.12, 0xb8bcc4), box(0.3, 0.2, 0.04, -0.42, H + 0.28, front + 0.12, C.logDark));
+      const sx = bw / 2 - 0.8, sz = front + 1.9;
+      for (const e of [-1, 1]) for (const d of [-1, 1]) parts.push(paint(new THREE.BoxGeometry(0.07, 0.8, 0.07).rotateX(d * 0.45).translate(sx + e * 0.35, 0.36, sz), C.logDark));
+      parts.push(cyl(0.13, 1.2, sx, 0.68, sz, C.log, { rz: Math.PI / 2 }), cyl(0.1, 0.03, sx + 0.61, 0.68, sz, C.logEnd, { rz: Math.PI / 2 }));
+    }
+    lamps = [-1.3, 1.3]; shut = false;
+    wins = bw > 3.2 ? [-(bw / 2 - 0.75), bw / 2 - 0.75] : [];
+  } else if (id === 'museum') {
+    const Hm = H * 1.1, rise = Math.min(1.1, bw * 0.2);
+    const white = 0xf3efe6;
+    // 두 단 돌 기단 (앞으로 더 나와 계단이 된다) · 나무 시대는 단마다 돌 줄눈
+    parts.push(box(bw + 1.0, 0.22, bd + 2.4, 0, 0.11, 0.7, stone ? 0xd9d3c4 : C.stoneDark), box(bw + 0.6, 0.22, bd + 1.8, 0, 0.33, 0.6, stone ? 0xece6d8 : C.stone));
+    if (wood) for (const [w2, zf2, y2] of [[bw + 1.0, 0.7 + bd / 2 + 1.2, 0.11], [bw + 0.6, 0.6 + bd / 2 + 0.9, 0.33]]) {
+      for (let x = -w2 / 2 + 0.45, k = 0; x < w2 / 2; x += 0.6, k++) parts.push(box(0.03, 0.2, 0.02, x + (y2 > 0.2 ? 0.3 : 0), y2, zf2 + 0.01, 0x7f786d));
+    }
+    if (stone) stoneWalls(parts, bw, bd, Hm, { dw: 1.4, dh: 2.0, color: 0xf0ebe0, dark: 0xd6cfbf });
+    else logWalls(parts, bw, bd, Hm, { a: 0x7a4e33, b: 0x8f5f40, dw: 1.4, dh: 1.9 });
+    // 기둥 위 들보 + 앞으로 세모난 박공 지붕 (기둥 줄 위까지 나온다)
+    parts.push(box(bw + 0.6, 0.3, 1.7, 0, Hm - 0.1, front + 0.75, stone ? white : C.logDark));
+    if (wood) parts.push(cyl(0.17, bw + 0.8, 0, Hm - 0.12, front + 1.6, C.log, { rz: Math.PI / 2 }), cyl(0.14, 0.03, -(bw / 2 + 0.41), Hm - 0.12, front + 1.6, C.logEnd, { rz: Math.PI / 2 }), cyl(0.14, 0.03, bw / 2 + 0.41, Hm - 0.12, front + 1.6, C.logEnd, { rz: Math.PI / 2 }));
+    const t = [];
+    gableRoof(t, bd + 1.4, bw, Hm, rise, stone ? 0xd9d3c4 : C.plank, stone ? 0xc4bdae : C.plankDark, stone ? white : C.logEnd, wood ? { lines: C.plankDark, alt: 0xb98a55, ridge: C.logDark, fillLine: 0xc99a62, step: 0.34 } : {});
+    parts.push(...moved(t, { ry: Math.PI / 2, dz: 0.7 }));
+    // 앞 기둥 줄 (나무 시대 Lv1 둘 · Lv2 넷 · Lv4 여섯): 돌 받침 + 껍질 띠 두른 통나무 + 나무 머리
+    const n = stone ? 6 : [2, 4, 4, 6, 6][lv - 1];
+    for (let i = 0; i < n; i++) {
+      const x = -bw / 2 + 0.3 + (i * (bw - 0.6)) / (n - 1);
+      parts.push(cyl(0.2, Hm - 0.6, x, 0.44 + (Hm - 0.6) / 2, front + 1.0, stone ? white : C.log, { seg: 10 }));
+      parts.push(box(0.5, 0.14, 0.5, x, 0.5, front + 1.0, stone ? 0xd9d3c4 : C.stone), box(0.5, 0.14, 0.5, x, Hm - 0.3, front + 1.0, stone ? 0xd9d3c4 : C.logDark));
+      if (wood) for (const f of [0.3, 0.65]) parts.push(cyl(0.215, 0.06, x, 0.44 + (Hm - 0.6) * f, front + 1.0, C.logDark, { seg: 10 }));
+    }
+    if (f2) for (const s of [-1, 1]) {
+      if (stone) parts.push(box(0.45, 1.1, 0.03, s * 1.25, 1.35, front + 0.18, 0x8a6fd1), box(0.45, 0.12, 0.035, s * 1.25, 0.85, front + 0.19, 0xe8c04a)); // 문 양옆 전시 깃발
+      else { // 문 양옆 화석 돌판: 세운 돌 + 암모나이트 (돌돌 말린 조개 화석)
+        parts.push(box(0.6, 1.05, 0.14, s * 1.3, 0.97, front + 0.3, 0xa39d92), box(0.7, 0.1, 0.26, s * 1.3, 0.47, front + 0.3, C.stoneDark));
+        parts.push(paint(new THREE.TorusGeometry(0.15, 0.05, 6, 14).translate(s * 1.3, 1.05, front + 0.39), 0xe8d9b5), paint(new THREE.TorusGeometry(0.07, 0.035, 6, 10).translate(s * 1.3, 1.05, front + 0.4), 0xe8d9b5));
+      }
+    }
+    if (f3) { // 박공에 화석 뼈 무늬
+      const y = Hm + rise * 0.35, z = front + 1.47;
+      parts.push(cyl(0.06, 0.6, 0, y, z, 0xfff3d6, { rz: Math.PI / 2 }));
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) parts.push(ball(0.09, sx * 0.32, y + sy * 0.07, z, 0xfff3d6));
+    }
+    wins = []; lamps = [-(bw / 2 + 0.35), bw / 2 + 0.35]; lampZ = front + 1.6;
+  }
+  if (!stone) {
+    if (lv >= 3) for (const x of wins) { // 나무 창 (통나무 창틀 · 십자 창살 · 덧문) · Lv4 창 아래 꽃상자
+      woodWindow(parts, x, 1.35, front + 0.15, { shutters: shut });
+      if (lv >= 4) flowerBox(parts, x, 0.78, front + 0.34);
+    }
+    if (lv >= 4) for (const x of lamps) lantern(parts, doorX + x, lampZ); // 문 옆 등불
   }
   return parts;
 }
@@ -311,9 +989,16 @@ function bridge(id, age, step, built, lv = 5) {
   }
   if (a === 1) {
     legs(C.logDark);
-    for (let k = 0; k * 0.3 < len; k++) parts.push(cyl(0.15, w, x, 0.12, zc - len / 2 + 0.15 + k * 0.3, k % 2 ? C.log : C.logDark, { rz: Math.PI / 2 }));
-    if (lv >= 2) for (const s of [-1, 1]) parts.push(cyl(0.07, len, x + s * (w / 2 - 0.08), 0.7, zc, C.log, { rx: Math.PI / 2 }));
-    if (lv >= 3) for (const s of [-1, 1]) for (let k = 0; k < 4; k++) parts.push(cyl(0.07, 0.65, x + s * (w / 2 - 0.08), 0.4, zc - len / 2 + 0.3 + k * ((len - 0.6) / 3), C.logDark));
+    for (let k = 0; k * 0.3 < len; k++) {
+      const z = zc - len / 2 + 0.15 + k * 0.3;
+      parts.push(cyl(0.15, w, x, 0.12, z, k % 2 ? C.log : C.logDark, { rz: Math.PI / 2 }));
+      for (const s of [-1, 1]) parts.push(cyl(0.12, 0.03, x + s * (w / 2 + 0.005), 0.12, z, C.logEnd, { rz: Math.PI / 2 })); // 발판 통나무 끝 나이테
+    }
+    if (lv >= 2) for (const s of [-1, 1]) { // 난간 통나무 + 양 끝 나이테
+      parts.push(cyl(0.07, len, x + s * (w / 2 - 0.08), 0.7, zc, C.log, { rx: Math.PI / 2 }));
+      for (const e of [-1, 1]) parts.push(cyl(0.06, 0.03, x + s * (w / 2 - 0.08), 0.7, zc + e * (len / 2 + 0.01), C.logEnd, { rx: Math.PI / 2 }));
+    }
+    if (lv >= 3) for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const z = zc - len / 2 + 0.3 + k * ((len - 0.6) / 3); parts.push(cyl(0.07, 0.65, x + s * (w / 2 - 0.08), 0.4, z, C.logDark), cyl(0.085, 0.06, x + s * (w / 2 - 0.08), 0.7, z, C.rope)); } // 난간 기둥 · 묶은 밧줄
     if (lv >= 4) for (const s of [-1, 1]) for (const e of [-1, 1]) lantern(parts, x + s * (w / 2 - 0.08), zc + e * (len / 2 - 0.15), 1.1);
     if (lv >= 5) for (const s of [-1, 1]) flowerBox(parts, x + s * (w / 2 - 0.08), 0.32, zc, 0.6);
   } else {
@@ -336,7 +1021,8 @@ function siteParts(p, v) {
   const started = st && v.open.includes(p.id) && Object.keys(st.got).length > 0 && st.age <= v.age; // 이번 단계에 재료가 들어오는 중
   if (BRIDGE_PLOTS.includes(p.id)) return bridge(p.id, st?.age ?? done, !done && !lv && started ? 2 : 0, done || (lv >= 1 ? 1 : 0), lv || 5); // 다리는 Lv1 부터 건넌다
   const plain = ['board', 'orchard', 'ranch', 'dock', 'lighthouse'].includes(p.id); // 뼈대 없이 바로 서는 것
-  return placed(p, (W, D) => {
+  FX = [];
+  const parts = placed(p, (W, D) => {
     const shown = done || (lv >= 1 ? 1 : 0); // Lv1 부터 건물이 제 모습으로 선다 (레벨에 따라 building 이 키우고 꾸민다)
     const parts = shown ? building(p.id, shown, W, D, done ? 5 : lv) : [];
     if (done >= 1 && st && st.age >= 2 && v.open.includes(p.id) && (st.s > 0 || started)) parts.push(...construction(st.age, st.s, W, D, true)); // 돌 시대로 올리는 중: 비계
@@ -344,6 +1030,27 @@ function siteParts(p, v) {
     else if (started) parts.push(...pile(st.age, -W / 2 + 0.8, D / 2 - 0.5)); // 레벨을 올리는 중: 재료 더미
     return parts;
   });
+  // 불·연기 자리도 건물과 똑같이 돌리고 옮긴다 (placed)
+  const r = faceRot(p.door), c = Math.cos(r), sn = Math.sin(r);
+  parts.fx = FX.map((f) => ({ ...f, x: p.x + f.x * c + f.z * sn, z: p.z - f.x * sn + f.z * c }));
+  FX = null;
+  return parts;
+}
+
+// 건물 시안 화면(client/buildings.html)이 쓴다
+export { building as buildingParts };
+// 시안 화면용: 다리 모양을 (0, 0) 가운데로 옮겨서 (강 위 실제 자리가 아니라)
+export function bridgeSketch(id, lv) {
+  const x = bridgeX(id), zc = riverCenterZ(x);
+  return bridge(id, 1, 0, 1, lv).map((g) => g.translate(-x, 0, -zc));
+}
+// 시안 화면용: 건물 모양과 불·연기 자리 (터 기준 좌표)를 함께
+export function buildingWithFx(id, age, W, D, lv) {
+  FX = [];
+  const parts = building(id, age, W, D, lv);
+  const list = FX;
+  FX = null;
+  return { parts, fx: list };
 }
 
 export function createBuildSites(scene) {
@@ -359,6 +1066,7 @@ export function createBuildSites(scene) {
         const old = meshes.get(p.id);
         if (old?.key === key) continue;
         if (old?.mesh) { group.remove(old.mesh); old.mesh.geometry.dispose(); }
+        if (old?.fx) { group.remove(old.fx); old.fx.userData.dispose(); }
         const parts = siteParts(p, v);
         let mesh = null;
         if (parts.length) {
@@ -366,7 +1074,9 @@ export function createBuildSites(scene) {
           mesh = addOutline(new THREE.Mesh(geo, vertexColorToon), 0.025);
           group.add(mesh);
         }
-        meshes.set(p.id, { key, mesh });
+        const fxg = parts.fx?.length ? makeFx(parts.fx) : null; // 움직이는 불·연기
+        if (fxg) group.add(fxg);
+        meshes.set(p.id, { key, mesh, fx: fxg });
       }
     },
   };
