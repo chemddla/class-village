@@ -58,6 +58,34 @@
         "VITE_GAME_PORT": "2593"
       },
       "port": 5193
+    },
+    {
+      "name": "village-own3",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "concurrently",
+        "node server/index.js",
+        "vite client --host --port 5197 --strictPort"
+      ],
+      "env": {
+        "GAME_PORT": "2597",
+        "VITE_GAME_PORT": "2597"
+      },
+      "port": 5197
+    },
+    {
+      "name": "village-own4",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "concurrently",
+        "node server/index.js",
+        "vite client --host --port 5185 --strictPort"
+      ],
+      "env": {
+        "GAME_PORT": "2585",
+        "VITE_GAME_PORT": "2585"
+      },
+      "port": 5185
     }
   ]
 }
