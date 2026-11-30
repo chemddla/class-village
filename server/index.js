@@ -8,7 +8,7 @@ import { schema, MapSchema, ArraySchema, StateView } from '@colyseus/schema';
 import {
   ANIM, ANIM_MAX, TOOLS, ARROW, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook,
   WORLD, FRUITS, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind,
-  FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, SEEDS, HALF, FIELD, inField,
+  FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, SEEDS, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
   PORTALS, PORTAL, portalArrive, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, canWield,
 } from '../shared/world.js';
 import { setupBugs } from './bugs.js';
@@ -137,6 +137,7 @@ const Plant = schema({
   z: 'int16', // cm
   f: 'string', // 심은 것: 과일 이름(FRUITS) 또는 꽃씨 id(SEEDS)
   g: 'uint8', // 자란 단계 0 새싹 · 1 자라는 중 · 2 다 자람
+  w: 'uint8', // 꽃: 오늘 물을 줬으면 1 (물을 주고 PLANT.water 초가 지나면 자라고 0 으로)
 }, 'Plant');
 
 const VillageState = schema({
@@ -499,14 +500,17 @@ class VillageRoom extends Room {
       const z = Number(at[1]) / 100;
       if (!Number.isFinite(x) || !Number.isFinite(z)) return;
       if (Math.hypot(x - fromCm(p.x), z - fromCm(p.z)) > DIG_HOLE.reach) return;
-      const k = groundKind(x, z);
+      // 구덩이는 1m 칸에 맞춰 판다 (꽃을 줄 맞춰 심고 대각선 교배를 하기 쉽게). 화석 자리는 판 자리 그대로로 본다
+      const gx = snapGrid(x);
+      const gz = snapGrid(z);
+      const k = groundKind(gx, gz);
       if (!k) return;
-      for (const h of this.state.holes.values()) if (Math.hypot(fromCm(h.x) - x, fromCm(h.z) - z) < DIG_HOLE.r * 2) return;
-      for (const pl of this.state.plants.values()) if (Math.hypot(fromCm(pl.x) - x, fromCm(pl.z) - z) < DIG_HOLE.r * 1.6) return; // 심은 자리는 못 판다
+      for (const h of this.state.holes.values()) if (Math.hypot(fromCm(h.x) - gx, fromCm(h.z) - gz) < DIG_HOLE.r * 2) return;
+      for (const pl of this.state.plants.values()) if (Math.hypot(fromCm(pl.x) - gx, fromCm(pl.z) - gz) < DIG_HOLE.r * 1.6) return; // 심은 자리는 못 판다
       if (this.state.holes.size >= DIG_HOLE.max) this.state.holes.delete(this.state.holes.keys().next().value);
       const h = new Hole();
-      h.x = toCm(x);
-      h.z = toCm(z);
+      h.x = toCm(gx);
+      h.z = toCm(gz);
       h.k = k;
       this.state.holes.set(String(++this.holeId), h);
       // 화석 자리(별)를 팠으면 화석이 나와 판 학생 가방에 들어가고, 그 자리는 사라졌다가 다른 곳에 새로 생긴다
@@ -540,8 +544,69 @@ class VillageRoom extends Room {
         this.dropAt.set(id, Date.now() + DROP_LIFE * 1000);
       }
     });
-    // 심기: [구덩이 번호, 심을 것]. 가방의 과일·꽃 하나를 구덩이에 넣고 덮는다. 단계마다 PLANT.grow 초 뒤에 자란다
+    // ── 심은 꽃·과일나무 ── 학급마다 저장해 두어 서버를 껐다 켜도 이어서 자란다 (classes.storeGarden)
+    // 자라는 때는 '그 일이 일어날 시각(ms)'으로 적어 둔다: 꽃은 물 준 뒤 PLANT.water 초(자라기·다음 날 물), 과일은 심은 때부터 PLANT.grow
     this.plantId = 0;
+    this.plantDue = new Map(); // 심은 것 번호 → { at: 다음 일이 일어날 시각, planted: 과일 심은 시각, from: 과일 심을 때 단계 }
+    const gardenKey = this.classCode || '_guest';
+    const speed = FREE_LOOK ? 'test' : 'real';
+    const saveGarden = () => classes.storeGarden(gardenKey, [...this.state.plants].map(([id, q]) => {
+      const m = this.plantDue.get(id) ?? {};
+      return [q.x, q.z, q.f, q.g, q.w ? 1 : 0, m.at ?? 0, m.planted ?? 0, m.from ?? 0];
+    }));
+    // 과일: 심은 지 e초면 몇 단계인지, 다음 단계는 언제인지 (파냈다가 다시 심은 것은 그 단계부터)
+    const fruitAt = (from, e) => {
+      const grow = PLANT.grow[speed].fruit;
+      const base = from > 0 ? grow[from - 1] : 0;
+      let g = from;
+      while (g < 2 && e >= grow[g] - base) g += 1;
+      return { g, next: g < 2 ? grow[g] - base : null };
+    };
+    const plantDue = (id) => {
+      const q = this.state.plants.get(id);
+      const m = this.plantDue.get(id);
+      if (!q || !m) return;
+      const now = Date.now();
+      if (m.at && now < m.at) { this.clock.setTimeout(() => plantDue(id), m.at - now + 5); return; } // 타이머가 조금 일찍 깨면 남은 만큼 다시 기다린다
+      if (plantKind(q.f) === 'flower') {
+        if (!m.at) return;
+        if (q.g < 2) q.g += 1; // 물 준 날이 지나면 한 단계
+        q.w = 0; // 다음 날 다시 물을 줄 수 있다
+        m.at = 0;
+      } else {
+        const { g, next } = fruitAt(m.from, (now - m.planted) / 1000);
+        q.g = g;
+        m.at = next == null ? 0 : m.planted + next * 1000;
+      }
+      if (m.at) this.clock.setTimeout(() => plantDue(id), Math.max(0, m.at - now));
+      saveGarden();
+    };
+    const addPlant = (x, z, f, g, w = 0, meta = {}) => {
+      if (this.state.plants.size >= PLANT.max) {
+        const old = this.state.plants.keys().next().value;
+        this.state.plants.delete(old);
+        this.plantDue.delete(old);
+      }
+      const q = new Plant();
+      q.x = x;
+      q.z = z;
+      q.f = f;
+      q.g = g;
+      q.w = w;
+      const id = String(++this.plantId);
+      this.state.plants.set(id, q);
+      this.plantDue.set(id, meta);
+      if (meta.at) this.clock.setTimeout(() => plantDue(id), Math.max(0, meta.at - Date.now()));
+      return id;
+    };
+    // 저장해 둔 것 다시 심기 (꺼져 있던 동안 지난 일은 바로 일어난다)
+    for (const e of classes.loadGarden(gardenKey) ?? []) {
+      if (!Array.isArray(e) || !plantKind(e[2])) continue;
+      const [x, z, f, g, w, at, planted, from] = e;
+      addPlant(x | 0, z | 0, String(f), Math.max(0, Math.min(2, g | 0)), w && at ? 1 : 0, { at: Number(at) || 0, planted: Number(planted) || 0, from: from | 0 });
+    }
+
+    // 심기: [구덩이 번호, 심을 것]. 가방의 과일·꽃 하나를 구덩이에 넣고 덮는다. 꽃은 물을 줘야 자라고, 과일은 저절로 자란다
     this.onMessage('plant', (client, msg) => {
       const p = this.state.players.get(client.sessionId);
       if (!p || !Array.isArray(msg) || !shovelReady(client)) return;
@@ -555,23 +620,47 @@ class VillageRoom extends Room {
       this.state.holes.delete(hid);
       const left = p.bag.get(key) - 1;
       if (left > 0) p.bag.set(key, left); else p.bag.delete(key);
-      if (this.state.plants.size >= PLANT.max) this.state.plants.delete(this.state.plants.keys().next().value);
-      const pl = new Plant();
-      pl.x = h.x;
-      pl.z = h.z;
-      pl.f = item;
-      pl.g = from;
-      const id = String(++this.plantId);
-      this.state.plants.set(id, pl);
-      // 파냈다가 다시 심은 것은 자라던 단계부터 이어서 자란다
-      const grow = PLANT.grow[FREE_LOOK ? 'test' : 'real'][kind];
-      grow.forEach((sec, i) => {
-        if (i < from) return;
-        this.clock.setTimeout(() => {
-          const cur = this.state.plants.get(id);
-          if (cur === pl) cur.g = i + 1;
-        }, (sec - (from > 0 ? grow[from - 1] : 0)) * 1000);
-      });
+      const now = Date.now();
+      const meta = kind === 'fruit' ? { planted: now, from, at: fruitAt(from, 0).next == null ? 0 : now + fruitAt(from, 0).next * 1000 } : {};
+      addPlant(h.x, h.z, item, from, 0, meta);
+      saveGarden();
+    });
+    // 물 주기: [심은 것 번호]. 물뿌리개로 하루에 한 번. 꽃은 물을 주고 PLANT.water 초 뒤에 한 단계 자란다 (다 핀 꽃은 그대로)
+    // 활짝 핀 꽃에 물을 줬을 때 대각선 자리에 오늘 물을 준 활짝 핀 꽃이 있으면, 두 꽃이 만드는 네모의 빈 모서리에 새싹이 난다 (교배)
+    this.onMessage('water', (client, id) => {
+      id = String(id);
+      const p = this.state.players.get(client.sessionId);
+      const pl = this.state.plants.get(id);
+      if (!p || !pl || !hasTool(p, 'can') || plantKind(pl.f) !== 'flower') return;
+      if (Math.hypot(fromCm(pl.x) - fromCm(p.x), fromCm(pl.z) - fromCm(p.z)) > WATER_REACH + 0.6) return;
+      if (pl.w) { client.send('watered', [id, 0]); return; } // 오늘은 이미 줬다
+      pl.w = 1;
+      client.send('watered', [id, 1]);
+      const m = this.plantDue.get(id) ?? {};
+      m.at = Date.now() + PLANT.water[speed] * 1000;
+      this.plantDue.set(id, m);
+      this.clock.setTimeout(() => plantDue(id), PLANT.water[speed] * 1000);
+      if (pl.g >= 2) {
+        for (const [oid, o] of this.state.plants) {
+          if (o === pl || o.g < 2 || !o.w || plantKind(o.f) !== 'flower') continue;
+          if (Math.abs(Math.abs(o.x - pl.x) - 100) > 15 || Math.abs(Math.abs(o.z - pl.z) - 100) > 15) continue; // 대각선 칸 (cm)
+          const seed = breedSeed(pl.f, o.f); // 같은 꽃(종류)끼리만
+          if (!seed || Math.random() >= BREED.chance) continue;
+          // 네모의 남은 두 모서리 중 빈 곳 (구덩이·심은 것이 없고 팔 수 있는 땅)
+          const corners = [[pl.x, o.z], [o.x, pl.z]].filter(([cx, cz]) => {
+            if (!groundKind(fromCm(cx), fromCm(cz))) return false;
+            for (const q of this.state.plants.values()) if (Math.hypot(q.x - cx, q.z - cz) < 50) return false;
+            for (const h of this.state.holes.values()) if (Math.hypot(h.x - cx, h.z - cz) < 50) return false;
+            return true;
+          });
+          if (!corners.length) continue;
+          const [cx, cz] = corners[Math.floor(Math.random() * corners.length)];
+          addPlant(cx, cz, seed, 0);
+          this.broadcast('bred', [cx, cz, seed, oid, id]);
+          break; // 한 번 물 줄 때 새싹은 하나
+        }
+      }
+      saveGarden();
     });
     // 파내기: [심은 것 번호]. 삽으로 파서 가방에 넣고(자란 단계 그대로), 그 자리는 구덩이가 된다 (다른 곳에 다시 심을 수 있다)
     this.onMessage('unplant', (client, id) => {
@@ -583,6 +672,8 @@ class VillageRoom extends Room {
       const have = p.bag.get(key) ?? 0;
       if (bagRoom(p.bag, key, p.bl) <= 0) return;
       this.state.plants.delete(String(id));
+      this.plantDue.delete(String(id));
+      saveGarden();
       p.bag.set(key, have + 1);
       const h = new Hole();
       h.x = pl.x;

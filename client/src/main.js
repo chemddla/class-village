@@ -18,7 +18,7 @@ import { buildVillage, fishModel, bugModel, treePerch } from './village.js';
 import { buildField } from './field.js';
 import { Character, actTime, LAND, BOW_SLAM_LAND } from './character.js';
 import { BOW_PITCH, BOW_STRIKE, DIVE, DASH_RATE, DAGGER_CHARGE, bowDrawn } from './villager/actions.js';
-import { LIFE, findTarget, findLife, findFruit, buildLifeSpots, fruitLeft, bugSpots } from './life.js';
+import { LIFE, findTarget, findLife, findFruit, buildLifeSpots, fruitLeft, bugSpots, flowerPlants } from './life.js';
 import { createLookEditor } from './look-editor.js';
 import { createMinimap } from './minimap.js';
 import { EQUIPMENT } from './villager/equipment.js';
@@ -505,6 +505,18 @@ function hitFx(char, action) {
       wearTool('net');
     }
     burst('leaf', 4, at(char.x + fx * 1.3, char.z + fz * 1.3, 0.4), { spread: Math.PI, power: 0.5 });
+  } else if (action === 'water') {
+    // 물뿌리개에서 물이 나오기 시작하는 순간: (내 캐릭터면) 서버에 물 준 꽃을 알린다. 꽃 위로 물방울이 몇 번 쏟아진다
+    const id = char === me ? local.water : null;
+    if (id != null) {
+      local.water = null;
+      room?.send('water', id);
+      wearTool('can');
+    }
+    const f = id != null ? flowerPlants.get(id) : null;
+    const wx = f ? f.x : char.x + fx * 0.8;
+    const wz = f ? f.z : char.z + fz * 0.8;
+    for (let k = 0; k < 6; k++) setTimeout(() => FX.burst('splash', 4, wx, gy + 0.45, wz, { floor: gy, spread: Math.PI, power: 0.25 }), k * 140);
   } else if (action === 'dig' || action === 'fill') {
     // 삽날이 땅에 꽂히는 순간: (내 캐릭터면) 서버에 파기·덮기를 알린다. 흙(모래)이 튄다
     const px = char.x + fx * DIG_AHEAD;
@@ -680,9 +692,9 @@ const SHOVEL_ICON = `<svg class="ico" viewBox="0 0 32 32" aria-hidden="true">
 <path d="M19 17.5 L23.5 13 Q29.5 15.5 29 22 Q28.5 28.5 22 29 Q15.5 29.5 13 23.5 L17.5 19 Z" fill="#b9c2ca" stroke="#6f7c86" stroke-width="1.4" stroke-linejoin="round"/>
 <path d="M21 21 L26 26" stroke="#e7edf2" stroke-width="1.6" stroke-linecap="round"/>
 </svg>`;
-const TOOL_ICON = { none: '✋', axe: '🪓', rod: '🎣', club: '🏏', woodSword: '🗡️', bow: '🏹', net: NET_ICON, staff: '🪄', dagger: '🔪', shovel: SHOVEL_ICON, pickaxe: '⛏️' };
-const LIFE_ICON = { none: '🌼', axe: '🌳', rod: '🐟', net: NET_ICON, shovel: SHOVEL_ICON, pickaxe: '🪨' };
-const LIFE_LABEL = { none: '채집', axe: '벌목', rod: '낚시', net: '곤충', shovel: '삽질', pickaxe: '채광' };
+const TOOL_ICON = { none: '✋', axe: '🪓', rod: '🎣', club: '🏏', woodSword: '🗡️', bow: '🏹', net: NET_ICON, staff: '🪄', dagger: '🔪', shovel: SHOVEL_ICON, pickaxe: '⛏️', can: '🚿' };
+const LIFE_ICON = { none: '🌼', axe: '🌳', rod: '🐟', net: NET_ICON, shovel: SHOVEL_ICON, pickaxe: '🪨', can: '💧' };
+const LIFE_LABEL = { none: '채집', axe: '벌목', rod: '낚시', net: '곤충', shovel: '삽질', pickaxe: '채광', can: '물주기' };
 const QUICK_SLOTS = 4;
 const FRUIT_ICON = { peach: '🍑', apple: '🍎', orange: '🍊', pear: '🍐' };
 const bag = new Map(); // 내 가방에 든 과일: 이름 → 개수 (서버가 정함)
@@ -969,7 +981,7 @@ if (!store.get(localStorage, 'daggerGiven')) {
   if (!quick.includes(TOOLS.indexOf('dagger')) && empty >= 0) { quick[empty] = TOOLS.indexOf('dagger'); saveQuick(); }
 }
 // 생활 도구(도끼·낚싯대)는 따로 생활 도구 칸에 있고, 퀵슬롯(1~4)에는 무기만 넣는다
-const LIFE_ITEMS = [TOOLS.indexOf('axe'), TOOLS.indexOf('pickaxe'), TOOLS.indexOf('rod'), TOOLS.indexOf('net'), TOOLS.indexOf('shovel')];
+const LIFE_ITEMS = [TOOLS.indexOf('axe'), TOOLS.indexOf('pickaxe'), TOOLS.indexOf('rod'), TOOLS.indexOf('net'), TOOLS.indexOf('shovel'), TOOLS.indexOf('can')];
 const isLifeItem = (t) => LIFE_ITEMS.includes(t);
 const slotItem = (i) => (quick[i] !== null && invItems.includes(quick[i]) && !isLifeItem(quick[i]) ? quick[i] : null); // 가방에 없는 장비·생활 도구는 빈칸으로 본다
 
@@ -2138,7 +2150,7 @@ function startAct(a) {
 }
 
 // Z 는 공격만 한다. 무기를 들지 않았으면(맨손·도끼·낚싯대·잠자리채·삽) 아무것도 하지 않는다 (생활은 G로만)
-const NOT_WEAPON = new Set(['none', 'axe', 'rod', 'net', 'shovel', 'pickaxe']);
+const NOT_WEAPON = new Set(['none', 'axe', 'rod', 'net', 'shovel', 'pickaxe', 'can']);
 function clickAction() {
   if (local.fishing || NOT_WEAPON.has(TOOLS[local.tool])) return null;
   return 'attack';
@@ -2362,6 +2374,10 @@ const input = createInput({
       if (t.tool === 'net') { swingNet(t); return; }
       me.setPose(me.x, me.z, Math.atan2(t.x - me.x, t.z - me.z)); // 대상 쪽으로 돌아섬 (낚시도 물 쪽을 보고 던짐)
       if (t.tool === 'rod') { startFishing(); return; }
+      if (t.tool === 'can') {
+        if (flowerPlants.get(t.id)?.w) { toast('💧 이 꽃은 오늘 벌써 물을 줬어요. 내일 또 주세요'); return; }
+        local.water = t.id;
+      }
       holdTool(TOOLS.indexOf(t.tool));
       startAct(LIFE[t.tool].anim);
     }
@@ -2701,12 +2717,31 @@ function attach(r) {
   // 심은 과일·꽃
   village.plants.clear();
   plants.clear();
+  flowerPlants.clear();
   $(r.state).plants.onAdd((pl, id) => {
     plants.set(id, { x: fromCm(pl.x), z: fromCm(pl.z), f: pl.f, g: pl.g });
-    village.plants.add(id, fromCm(pl.x), fromCm(pl.z), pl.f, pl.g, dropsReady);
+    if (plantKind(pl.f) === 'flower') flowerPlants.set(id, { x: fromCm(pl.x), z: fromCm(pl.z), w: pl.w });
+    village.plants.add(id, fromCm(pl.x), fromCm(pl.z), pl.f, pl.g, dropsReady, pl.w);
     $(pl).listen('g', (g) => { const cur = plants.get(id); if (cur) cur.g = g; village.plants.grow(id, g); });
+    // 물을 준 날은 흙이 촉촉하게 짙어진다
+    $(pl).listen('w', (w) => { const f = flowerPlants.get(id); if (f) f.w = w; village.plants.wet(id, w); });
   });
-  $(r.state).plants.onRemove((_, id) => { plants.delete(id); village.plants.remove(id); });
+  $(r.state).plants.onRemove((_, id) => { plants.delete(id); flowerPlants.delete(id); village.plants.remove(id); });
+  r.onMessage('watered', ([id, ok]) => {
+    const pl = plants.get(String(id));
+    if (!ok) { toast('💧 이 꽃은 오늘 벌써 물을 줬어요. 내일 또 주세요'); return; }
+    toast(pl && pl.g >= 2 ? '💧 활짝 핀 꽃에 물을 줬어요! 대각선에 핀 꽃도 물을 주면 새싹이 날지도 몰라요' : '💧 물을 줬어요! 하루가 지나면 한 단계 자라요');
+  });
+  // 교배: 대각선으로 심은 두 꽃 사이 빈 모서리에 새싹이 났다
+  r.onMessage('bred', ([cx, cz, seed]) => {
+    const x = fromCm(cx);
+    const z = fromCm(cz);
+    FX.burst('star', 14, x, 0.4, z, { floor: 0, spread: Math.PI, power: 0.8 });
+    FX.burst('leaf', 8, x, 0.3, z, { floor: 0, spread: Math.PI, power: 0.6 });
+    const sd = SEED_BY_ID[seed];
+    const fl = FLOWER_BY_ID[sd?.flower];
+    if (me && Math.hypot(me.x - x, me.z - z) < 8 && fl) toast(`🌱 두 꽃 사이에 새싹이 났어요! ${fl.name}${RARITY[fl.rarity].stars > 1 ? ` ${stars(fl.rarity)} ${RARITY[fl.rarity].name}` : ''}이 필 거예요`);
+  });
   for (const i of ROCKS_GONE) village.setRockGone(i, false);
   ROCKS_GONE.clear();
   $(r.state).rocksGone.onAdd((_, key) => {

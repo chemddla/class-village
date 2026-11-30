@@ -268,6 +268,33 @@ function bugCase() {
   return g;
 }
 
+// 물뿌리개: 오른손으로 위쪽 손잡이를 쥐고 드는 하늘색 통 (손 아래 -y 로 매달린다). 앞(+Z)으로 가는 주둥이 끝에 하얀 꽃잎 모양 물뿌리개 머리.
+// 물을 줄 때는 손목을 앞으로 꺾어 주둥이를 아래로 기울인다 (actions.js water)
+function wateringCan() {
+  const g = new THREE.Group();
+  g.name = '물뿌리개';
+  const BODY = mat('#8fd3ee', { roughness: 0.35 });
+  const RIM = mat('#5fb3d6', { roughness: 0.35 });
+  const WHITE = mat('#ffffff', { roughness: 0.3 });
+  part(new THREE.CylinderGeometry(0.046, 0.052, 0.085, 16), BODY, g, '통', [0, -0.08, 0]);
+  part(new THREE.TorusGeometry(0.046, 0.006, 6, 18).rotateX(PI / 2), RIM, g, '통테', [0, -0.038, 0]);
+  part(new THREE.CylinderGeometry(0.053, 0.053, 0.008, 16), RIM, g, '통바닥', [0, -0.12, 0]);
+  part(new THREE.TorusGeometry(0.032, 0.0065, 8, 16, PI).rotateY(PI / 2), RIM, g, '손잡이', [0, -0.036, -0.006]); // 통 위를 앞뒤로 가로지르는 고리
+  // 주둥이: 통 앞 아래에서 앞 위로 비스듬히 뻗음
+  const spout = new THREE.Group();
+  spout.position.set(0, -0.095, 0.045);
+  spout.rotation.x = 0.95; // 앞으로 기울임 (+Y 가 앞 위)
+  part(new THREE.CylinderGeometry(0.007, 0.011, 0.1, 8).translate(0, 0.05, 0), BODY, spout, '주둥이');
+  part(new THREE.CylinderGeometry(0.02, 0.008, 0.02, 10).translate(0, 0.108, 0), WHITE, spout, '물뿌리개머리');
+  const tip = new THREE.Object3D();
+  tip.name = '물끝';
+  tip.position.set(0, 0.12, 0); // 물이 나오는 자리 (main.js 가 물방울을 뿌린다)
+  spout.add(tip);
+  g.add(spout);
+  part(new THREE.SphereGeometry(0.012, 8, 6).scale(1, 0.6, 1), WHITE, g, '꽃장식', [0.044, -0.075, 0.018]).castShadow = false; // 통 옆에 작은 흰 꽃
+  return g;
+}
+
 // ── 사냥 무기 ──
 function club() {
   const g = new THREE.Group();
@@ -537,6 +564,7 @@ export const EQUIPMENT = {
   rod: { label: '낚싯대', right: fishingRod, carry: [-0.7, 0], twoHand: -0.07 },
   shovel: { label: '삽', right: shovel, carry: [-0.9, 0], twoHand: -0.17 }, // 왼손은 D자 손잡이 쪽
   pickaxe: { label: '곡괭이', right: pickaxe, carry: [-0.9, 0], twoHand: -0.08 },
+  can: { label: '물뿌리개', right: wateringCan, carry: [0, 0] }, // 손잡이를 쥐고 아래로 든다
   net: { label: '잠자리채', right: bugNet, left: bugCase, carry: [-1.0, 0] }, // 오른손 잠자리채 + 왼손 채집통
   swordShield: { label: '검 + 방패', right: sword, left: shield, carry: [-0.5, 0] },
   woodSword: { label: '목검', right: woodSword, carry: [-0.5, 0] },

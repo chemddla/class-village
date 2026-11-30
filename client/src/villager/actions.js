@@ -1422,6 +1422,22 @@ function fossilShow(u, P) {
   P['head.rz'] = Math.sin(u * 2.6 * 8) * 0.06 * joy;
 }
 
+// 물 주기: 물뿌리개를 앞으로 내밀어 손목을 꺾어 기울이고 → 좌우로 살랑살랑 흔들며 물을 뿌리고 → 바로 세워 내린다
+// (물이 나오기 시작하는 때가 hitAt: main.js 가 서버에 알리고 물방울을 뿌린다)
+function water(u, P) {
+  const up = kf(u, [0, 0], [0.2, 1, 'out'], [0.78, 1], [1, 0]);
+  const pour = kf(u, [0.12, 0], [0.26, 1], [0.72, 1], [0.86, 0]);
+  const sway = Math.sin(u * 1.8 * 9) * 0.12 * pour; // 좌우로 살랑
+  P['shoulderR.rx'] = -0.9 * up;
+  P['shoulderR.rz'] = -0.25 * up + sway;
+  P['elbowR.rx'] = -0.3 * up;
+  P['handR.rx'] = 2.3 * pour + 0.3 * (up - pour); // 손목을 앞으로 꺾어 주둥이를 아래로
+  P['shoulderL.rz'] = 0.25 * up; // 왼팔은 살짝 벌려 균형
+  P['spine.rx'] = 0.12 * up;
+  P['head.rx'] = 0.3 * up; // 물 주는 꽃을 내려다본다
+  P['head.rz'] = sway * 0.4;
+}
+
 const fishCatch = (u, P, fx) => {
   // 움찔 숙였다가 낚아채며 뒤로 젖히고 폴짝, 낚싯대를 번쩍 든 채 기뻐서 한 번 더 통통
   twoHand(P, fx, u < 0.85);
@@ -1962,6 +1978,7 @@ Object.assign(ACTIONS, {
   fishWait: { loop: fishWait, equip: 'rod' },
   fishCatch: { duration: 1.3, hitAt: 0.3, equip: 'rod', expression: 'grin', fn: fishCatch },
   fossilShow: { duration: 2.6, equip: 'none', expression: 'grin', fn: fossilShow },
+  water: { duration: 1.8, hitAt: 0.24, equip: 'can', expression: 'grin', fn: water },
   // 던지기 → 입질 대기 → 낚아채기를 한 번에 (5초)
   fish: {
     duration: 5, hitAt: 0.84, equip: 'rod',

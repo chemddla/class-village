@@ -12,12 +12,15 @@ export const LIFE = {
   axe: { anim: ANIM.CHOP, what: '나무' },
   pickaxe: { anim: ANIM.MINE, what: '바위' },
   rod: { anim: ANIM.FISH, what: '물가' },
+  can: { anim: ANIM.WATER, what: '심은 꽃' },
 };
 
 // 과일나무마다 남은 과일 수 (서버 상태를 main.js 가 채움, WORLD.fruitTrees 순서)
 export const fruitLeft = [];
 // 마을의 곤충 자리: 번호 → { x, y, z } (서버 상태를 main.js 가 채움)
 export const bugSpots = new Map();
+// 심은 꽃: 번호 → { x, z, w: 오늘 물을 줬으면 1 } (서버 상태를 main.js 가 채움). 물뿌리개(G)의 대상
+export const flowerPlants = new Map();
 const NET_NOTICE = 2.4; // 이만큼 안에 곤충이 있으면 G가 잠자리채 휘두르기가 된다 (m)
 
 // 나무 흔들기(F): 바로 앞에 붙어 선 가장 가까운 나무 { x, z, d, pick: 나무 번호(WORLD.trees) } 또는 null
@@ -53,6 +56,12 @@ export function findTarget(tool, x, z, spots) {
     for (const t of of('tree')) near(t.x, t.z, 0.3);
   } else if (tool === 'pickaxe') {
     WORLD.rocks.forEach((r, i) => { if (!ROCKS_GONE.has(i) && Math.hypot(r.x - x, r.z - z) - r.r < MINE_REACH - 0.2) near(r.x, r.z, r.r); }); // 깨진 바위는 빼고
+  } else if (tool === 'can') {
+    // 아직 물을 안 준 꽃이 먼저 (0.5m 더 가까운 셈)
+    for (const [id, f] of flowerPlants) {
+      const d = Math.hypot(f.x - x, f.z - z) + (f.w ? 0.5 : 0);
+      if (d < bestD) { bestD = d; best = { x: f.x, z: f.z, d, id }; }
+    }
   } else if (tool === 'rod') {
     const where = waterNear(x, z);
     if (where === 'river' && inField(x, z)) near(FIELD_POND.x, FIELD_POND.z, FIELD_POND.r); // 들판 연못

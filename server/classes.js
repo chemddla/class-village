@@ -45,6 +45,7 @@ export function flush() {
     try {
       if (key === '') writeJson(CLASSES_FILE, classes);
       else if (key.startsWith('v:')) writeJson(path.join(SAVES_DIR, `${key.slice(2)}.village.json`), villages.get(key.slice(2)) ?? {});
+      else if (key.startsWith('g:')) writeJson(path.join(SAVES_DIR, `${key.slice(2)}.garden.json`), gardens.get(key.slice(2)) ?? []);
       else writeJson(path.join(SAVES_DIR, `${key}.json`), saves.get(key) ?? {});
     } catch (err) {
       console.error(`[저장 실패] ${key || '학급 목록'}:`, err.message);
@@ -243,6 +244,16 @@ export function loadVillage(code) {
 export function storeVillage(code, data) {
   villages.set(code, data);
   markDirty(`v:${code}`);
+}
+// 심은 꽃·과일나무 저장: 학급마다 하나 (체험 마을은 '_guest'). 없으면 []
+const gardens = new Map();
+export function loadGarden(code) {
+  if (!gardens.has(code)) gardens.set(code, readJson(path.join(SAVES_DIR, `${code}.garden.json`), []));
+  return gardens.get(code);
+}
+export function storeGarden(code, list) {
+  gardens.set(code, list);
+  markDirty(`g:${code}`);
 }
 export function storeSave(code, id, data) {
   if (code !== '_guest' && !classes[code]?.students[id]) return; // 그사이 선생님이 뺀 학생 (체험 학생은 '_guest' 에 이름으로)
