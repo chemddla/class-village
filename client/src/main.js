@@ -2162,21 +2162,20 @@ function clickAction() {
   return 'attack';
 }
 
-// ── 말풍선 대화: Enter(또는 💬 버튼)로 칸을 열고, 쓰고 Enter 로 보내면 내 머리 위 말풍선으로 모두에게 보인다. Esc 로 닫기 ──
+// ── 채팅: 왼쪽 아래 칸. Enter(또는 칸 누르기)로 쓰고 Enter 로 보내면 머리 위 말풍선 + 채팅창에 모두에게 보인다. Esc 로 그만 쓰기 ──
 const chatForm = $id('chat-form');
 const chatInput = $id('chat-input');
+const chatLog = $id('chat-log');
 function openChat() {
   if (!me || !room) return;
-  chatForm.classList.remove('hidden');
-  input.enable(false); // 쓰는 동안 캐릭터가 움직이지 않게
   chatInput.focus();
 }
 function closeChat() {
-  chatForm.classList.add('hidden');
   chatInput.value = '';
   chatInput.blur();
-  input.enable(true);
 }
+chatInput.addEventListener('focus', () => input.enable(false)); // 쓰는 동안 캐릭터가 움직이지 않게
+chatInput.addEventListener('blur', () => input.enable(true));
 chatForm.addEventListener('submit', (e) => {
   e.preventDefault();
   const text = chatInput.value.trim();
@@ -2184,8 +2183,15 @@ chatForm.addEventListener('submit', (e) => {
   closeChat();
 });
 chatInput.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeChat(); });
-chatInput.addEventListener('blur', () => { if (!chatForm.classList.contains('hidden')) setTimeout(closeChat, 0); });
-$id('chat-btn').addEventListener('click', openChat);
+function logChat(name, text) {
+  const line = document.createElement('p');
+  const who = document.createElement('b');
+  who.textContent = name;
+  line.append(who, ` ${text}`);
+  chatLog.append(line);
+  while (chatLog.childElementCount > 50) chatLog.firstElementChild.remove();
+  chatLog.scrollTop = chatLog.scrollHeight;
+}
 $id('unstuck-btn').addEventListener('click', () => room?.send('unstuck')); // 끼임 탈출 (서버가 빈 자리를 찾아 'fix'로 옮겨 줌)
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { for (const p of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, $id('look-panel')]) p.classList.add('hidden'); closeBuild(); }
@@ -2249,7 +2255,7 @@ for (const panel of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, $id('l
   panel.addEventListener('pointercancel', end);
 }
 addEventListener('keydown', (e) => {
-  if (e.key !== 'Enter' || e.isComposing || !chatForm.classList.contains('hidden')) return;
+  if (e.key !== 'Enter' || e.isComposing || document.activeElement === chatInput) return;
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
   e.preventDefault();
   openChat();
@@ -2873,6 +2879,8 @@ function attach(r) {
   r.onMessage('say', ([sid, text]) => {
     const char = sid === r.sessionId ? me : others.get(sid)?.char;
     if (char && typeof text === 'string') char.say(text, Math.min(7, 2.5 + text.length * 0.12));
+    // 맞을 때 저절로 외치는 말은 채팅창에 쌓지 않는다
+    if (typeof text === 'string' && text !== OUCH_LINE && text !== ANGRY_LINE) logChat(r.state.players.get(sid)?.name ?? '?', text);
   });
   // 마을 공동 건설 (server/build.js)
   r.onMessage('village', (v) => { villageBuild = v; villageStanding = standing(v); syncRanch(v); renderShop(); buildSites.update(v); renderPlotNames(v); renderBuild(); renderTut(); renderProgress($id('progress-list'), v); });
@@ -3079,17 +3087,28 @@ async function tryReconnect() {
   resumed();
 }
 
+// 오른쪽 메뉴: ☰ 누르면 펼치고, 안의 버튼을 누르면 접는다 (열린 창이 목록에 가리지 않게)
+$id('menu-btn').addEventListener('click', () => {
+  const open = $id('menu').classList.toggle('open');
+  $id('menu-btn').setAttribute('aria-expanded', open);
+});
+$id('menu-list').addEventListener('click', (e) => {
+  if (!e.target.closest('button')) return;
+  $id('menu').classList.remove('open');
+  $id('menu-btn').setAttribute('aria-expanded', false);
+});
+
 function enterGame() {
   ui.join.classList.add('hidden');
   ui.hud.classList.remove('hidden');
   ui.actions.classList.remove('hidden');
   ui.invBtn.classList.remove('hidden');
-  $id('behind-btn').classList.remove('hidden');
+  $id('menu').classList.remove('hidden');
   $id('dex-btn').classList.remove('hidden');
   $id('info-btn').classList.remove('hidden');
   $id('skills-btn').classList.remove('hidden');
   $id('quest-btn').classList.remove('hidden');
-  $id('chat-btn').classList.remove('hidden');
+  $id('chat').classList.remove('hidden');
   $id('unstuck-btn').classList.remove('hidden');
   ui.quick.classList.remove('hidden');
   $id('minimap').classList.remove('hidden');
