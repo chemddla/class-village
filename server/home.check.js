@@ -1,6 +1,7 @@
 // 우리 집 서버 자가 점검: node server/home.check.js (가짜 방에서 공방 작업대 만들기)
 import assert from 'node:assert/strict';
-import { toCm, FURN_BENCH } from '../shared/world.js';
+import { toCm, fromCm, FURN_BENCH, HOUSE_LOTS } from '../shared/world.js';
+import { putPart, doors, roomAt, roomOrigin } from '../shared/house.js';
 import { newVillage, BUILDINGS } from '../shared/ages.js';
 import { setupHome } from './home.js';
 
@@ -36,4 +37,63 @@ assert.deepEqual(craft('window_oak', 2), ['homeMade', ['window_oak', 2, 6]]);
 assert.equal(p.c, 4);
 assert.deepEqual(craft('floor_oak', 1), ['homeMade', ['floor_oak', 1, 0]]);
 assert.ok(BUILDINGS.workshop);
+
+// 짓기: 체험 학생은 빈 집 터를 받고, 내 집 터 가까이에서만, 가방의 부품으로, 떼면 돌려받는다
+room.who = new Map();
+const sync = [];
+room.broadcast = (t, m) => sync.push([t, m]);
+const j = room.homeJoin('n:시험', '시험', undefined, { lot: 0 });
+assert.ok(j.lot >= 1, '빈 집 터 받음');
+room.who.set('s1', j);
+const l = HOUSE_LOTS[j.lot - 1];
+const act = (t, m) => { client.userData.homeAt = 0; handlers[t](client, m); return said.at(-1); };
+assert.match(act('homePut', ['floor_oak', 2, 1, -1])[1], /가까이/);
+p.x = toCm(l.x); p.z = toCm(l.z);
+act('homePut', ['floor_oak', 2, 1, -1]);
+assert.equal(sync.at(-1)[1][0], j.lot);
+assert.equal(p.bag.get('floor_oak'), undefined, '바닥 하나 씀');
+assert.match(act('homePut', ['floor_oak', 3, 1, -1])[1], /가방에 그 부품이 없어요/);
+act('homePut', ['wall_oak', 2, 1, 0]);
+assert.equal(j.home.parts.length, 2);
+assert.equal(room.homes.get(j.lot).home, j.home, '방의 집 목록과 같은 물건');
+assert.match(act('homePut', ['wall_oak', 9, 9, 0])[1], /가장자리/);
+p.bag.set('roof_grass', 3);
+act('homeRoof', 'roof_grass');
+assert.deepEqual(j.home.roof, ['roof_grass', 1]);
+assert.equal(p.bag.get('roof_grass'), 2);
+act('homeTake', [2, 1, -1]); // 바닥을 떼면 벽·지붕도 돌아온다
+assert.equal(j.home.parts.length, 0);
+assert.equal(p.bag.get('floor_oak'), 1);
+assert.equal(p.bag.get('wall_oak'), 3);
+assert.equal(p.bag.get('roof_grass'), 3);
+room.homeLeave(j);
+assert.ok(!room.homes.has(j.lot), '안 짓고 나간 체험 학생의 집 터는 비운다');
+// 집 안 드나들기: 바깥 문 앞에서 들어가 집 안 문 앞으로, 다시 나오면 바깥 문 앞으로. 문에서 멀면 안 됨
+room.last = new Map();
+const k = room.homeJoin('n:손님', '손님', undefined, { lot: 0 });
+for (const [id, x, z, sd] of [['floor_oak', 2, 1, -1], ['floor_oak', 3, 1, -1], ['door_oak', 2, 1, 0]]) assert.equal(putPart(k.home, 1, id, x, z, sd).err, '');
+const [door] = doors(k.lot, k.home);
+p.x = 0; p.z = 0;
+assert.match(act('homeIn', k.lot)[1], /문 앞에서/);
+p.x = toCm(door.out[0]); p.z = toCm(door.out[1]);
+assert.deepEqual(act('homeIn', k.lot), ['fix', [toCm(door.in[0]), toCm(door.in[1])]]);
+assert.equal(roomAt(fromCm(p.x), fromCm(p.z)), k.lot);
+assert.ok(!room.roomBlockedAt(fromCm(p.x), fromCm(p.z), 0.2), '집 안 문 앞은 걸을 수 있다');
+assert.ok(room.roomBlockedAt(...roomOrigin(k.lot === 30 ? 29 : k.lot + 1), 0.2), '다른 빈 집 안은 막힘');
+// 집 안 꾸미기: 내 집 안에서만, 가방의 가구로, 들면 돌아온다
+room.who.set('s1', k);
+p.bag.set('chair_oak', 1);
+p.x = 0; p.z = 0;
+assert.match(act('homeFurn', ['chair_oak', 9, 5, 0])[1], /내 집 안/); // 아직 밖
+p.x = toCm(door.in[0]); p.z = toCm(door.in[1]);
+const before = sync.length;
+act('homeFurn', ['chair_oak', 9, 5, 0]);
+assert.equal(sync.length, before + 1, '모두에게 알림');
+assert.equal(k.home.furn.length, 1);
+assert.ok(!p.bag.has('chair_oak'));
+assert.match(act('homeFurn', ['chair_oak', 10, 5, 0])[1], /가방에/);
+act('homeFurnOff', [9, 5]);
+assert.equal(k.home.furn.length, 0);
+assert.equal(p.bag.get('chair_oak'), 1);
+assert.deepEqual(act('homeOut'), ['fix', [toCm(door.out[0]), toCm(door.out[1])]]);
 console.log('home.check: ok');

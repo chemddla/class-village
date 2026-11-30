@@ -4,7 +4,7 @@
 //   다음 사냥터가 열리고, 작업장에서 판자·돌블록을 다듬을 수 있고, 마을회관부터 2시대 건물로 올릴 수 있다.
 //   마을회관이 2시대로 올라가면 다른 건물도 차례로 올릴 수 있다.
 // (건설 기능 자체는 아직 없다: 이 파일은 그 기능이 따를 규칙과 첫 재료 양이다. docs/마을_건설_설계.md 2장)
-import { WOODS, WOOD_BY_ID, STONES, STONE_BY_ID, FLOWER_BY_ID, FRUITS, FISH_BY_ID, BUG_BY_ID, FOSSIL_BY_ID, PLOTS, plotSign, SHOP_COUNTER, BRIDGE, riverCenterZ, RIVER_HALF_WIDTH, MONSTERS, MON_MAX_LV } from './world.js';
+import { WOODS, WOOD_BY_ID, STONES, STONE_BY_ID, FLOWER_BY_ID, FRUITS, FISH_BY_ID, BUG_BY_ID, FOSSIL_BY_ID, PLOTS, plotSign, SHOP_COUNTER, WORKBENCH, FURN_BENCH, BRIDGE, riverCenterZ, RIVER_HALF_WIDTH, MONSTERS, MON_MAX_LV } from './world.js';
 import { LOOT } from './loot.js';
 
 // 시대 목록. field: 그 시대의 사냥터 · lv: 사냥터 몬스터 레벨 · boss: 이 시대를 끝내려면 반이 잡아야 하는 보스
@@ -83,8 +83,8 @@ export const BUILDINGS = {
     { look: '판자 가게 (진열창)', steps: [{ stoneblock: 60 }, { plank: 120 }, { plank: 40, shinystone: 10, oldwood: 5 }] },
   ] },
   smithy: { name: '작업장', ages: [
-    { look: '돌 화덕 + 통나무 지붕 작업장', steps: [{ oak: 30, darkstone: 15 }, { oak: 35, pine: 35, darkstone: 30, redstone: 30, lead: 10 }, { darkstone: 60, redstone: 60, hardwood: 15, fluff: 15, spring: 15, fossil: 3 }, { oak: 60, birch: 60, graystone: 40, darkstone: 40, spring: 20, eraser: 15, bug: 10 }, { stone: 100, shinystone: 15, hardwood: 30, oldwood: 4, lead: 20, eraser: 25, whisker: 15, fossil: 6, fish: 15 }],
-      opens: ['나무 몽둥이 만들기', '나무 삽 만들기', '잠자리채 만들기', '나무 낚싯대 만들기', '직업 무기(Lv10 전직)·화살 만들기'] },
+    { look: '돌 화덕 + 통나무 지붕 작업장', steps: [{ wood: 30 }, { oak: 35, pine: 35, darkstone: 30, redstone: 30, lead: 10 }, { darkstone: 60, redstone: 60, hardwood: 15, fluff: 15, spring: 15, fossil: 3 }, { oak: 60, birch: 60, graystone: 40, darkstone: 40, spring: 20, eraser: 15, bug: 10 }, { stone: 100, shinystone: 15, hardwood: 30, oldwood: 4, lead: 20, eraser: 25, whisker: 15, fossil: 6, fish: 15 }],
+      opens: ['작업대: 나무 도끼·곡괭이·몽둥이 만들기', '나무 삽 만들기', '잠자리채 만들기', '나무 낚싯대 만들기', '직업 무기(Lv10 전직)·화살 만들기'] },
     { look: '돌블록 굴뚝 작업장', steps: [{ stoneblock: 80 }, { plank: 80 }, { stoneblock: 40, shinystone: 20 }] },
   ] },
   townhall: { name: '마을회관', ages: [
@@ -268,6 +268,8 @@ export function inBuilt(x, z, built, radius = 0.3) {
   }
   // 상점 건물 앞 계산대 판 (터 바깥으로 나와 있다. client/src/build.js 상점 모양)
   if (built?.shop > 0 && Math.abs(x - SHOP_COUNTER.x) < 2.3 + radius && Math.abs(z - 0.6) < 0.3 + radius) return true;
+  // 작업대 (작업장·가구 공방이 Lv1 로 서면 건물 앞에 생긴다)
+  for (const [id, b] of [['smithy', WORKBENCH], ['workshop', FURN_BENCH]]) if (built?.[id] > 0 && Math.abs(x - b.x) < 0.75 + radius && Math.abs(z - b.z) < 0.35 + radius) return true;
   return false;
 }
 // v: 마을 상태 { age: 지금 시대(1~), built: { [건물 id]: 다 지은 시대 수 (0 = 아직) }, bossDown: [잡은 시대 번호…] }
@@ -304,7 +306,8 @@ export function canBuild(v, id) {
   if (!BUILDINGS[id] || next > v.age || next > BUILDINGS[id].ages.length) return false;
   if (next >= 2 && id !== 'townhall' && builtAge(v, 'townhall') < next) return false;
   // 1시대: 다른 건물은 마을회관 레벨까지만 올린다 (마을회관 Lv1 이어야 Lv1, Lv3 이어야 Lv3 … · 다리는 길이라서 상관없다)
-  if (next === 1 && id !== 'townhall' && !BRIDGE_PLOTS.includes(id) && buildLevel(v, id) + 1 > buildLevel(v, 'townhall')) return false;
+  // 작업장 Lv1 은 처음부터 (흔들어 모은 목재로 지어야 도끼·곡괭이를 만들어 마을회관 재료를 모은다)
+  if (next === 1 && id !== 'townhall' && !BRIDGE_PLOTS.includes(id) && !(id === 'smithy' && buildLevel(v, id) === 0) && buildLevel(v, id) + 1 > buildLevel(v, 'townhall')) return false;
   if (next === 1 && id === 'townhall' && hallWait(v).length) return false;
   return true;
 }

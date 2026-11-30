@@ -9,7 +9,7 @@
 //   roof: [물건 id, 쓴 조각 수] | null    trim: 물건 id | null (돌 주춧돌 테두리)
 //   furn: [[물건 id, 가구 칸 x, 가구 칸 z, 방향 0~3, 넣은 물건 id?], ...]   door: 0 열림 · 1 친구만 · 2 닫힘
 // }
-import { WOOD_BY_ID, FOSSIL_BY_ID, BUG_BY_ID, FISH_BY_ID } from './world.js';
+import { WOOD_BY_ID, FOSSIL_BY_ID, BUG_BY_ID, FISH_BY_ID, HOUSE_LOTS, HOUSE_LOT, ROOMS_Z } from './world.js';
 import { MATS, countMat } from './ages.js';
 import { lvGa } from './shop.js'; // shop.js 도 이 파일을 부르지만 둘 다 함수 안에서만 써서 괜찮다
 
@@ -63,7 +63,7 @@ export const FURNITURE = [
   { id: 'lamp', icon: '💡', name: '반짝이 조명', lv: 5, price: 30, size: [1, 1], cost: { shinystone: 2, spring: 2 } },
   { id: 'rocker', icon: '🪑', name: '흔들의자', lv: 5, price: 40, size: [2, 2], cost: { hardwood: 4, whisker: 3 } },
 ];
-const HOLDS = { fossil: FOSSIL_BY_ID, bug: BUG_BY_ID, fish: FISH_BY_ID };
+export const HOLDS = { fossil: FOSSIL_BY_ID, bug: BUG_BY_ID, fish: FISH_BY_ID };
 
 // 가방 물건 id → { def, tree, name, furn } (집 물건이 아니면 undefined)
 export const HOUSE_ITEMS = {};
@@ -94,6 +94,84 @@ export function cannotCraft(id, n, { bag, lv = 0, shop = 0, money = 0, have = 0,
   if (lack.length) return `재료가 모자라요 (${lack.join(' · ')} 더)`;
   if (money < craftPrice(id, shop) * n) return `돈이 모자라요 (${craftPrice(id, shop) * n} C 필요)`;
   return '';
+}
+
+// ── 집 터 ↔ 마을 좌표 ──
+// 집 터 번호 1~30 (출석 번호). 오른쪽(r)·앞(f) 방향: 남쪽 길 집(문 s)은 앞이 +z, 북쪽 길 집(문 n)은 앞이 -z 이고 좌우도 뒤집힌다
+export const lotOk = (lot) => Number.isInteger(lot) && lot >= 1 && lot <= HOUSE_LOTS.length;
+const FRONT = HOUSE_LOT.d / 2 - YARD; // 집 터 가운데에서 짓는 자리 앞 선까지 (m)
+function frame(lot) {
+  const l = HOUSE_LOTS[lot - 1];
+  const s = l.door === 's' ? 1 : -1;
+  return { x: l.x, z: l.z, s };
+}
+// 집 터의 (u 오른쪽, v 앞) m → 마을 [x, z]
+const toWorld = (lot, u, v) => { const f = frame(lot); return [f.x + f.s * u, f.z + f.s * v]; };
+// 칸 (x, z) 가운데 · 선 [x, z, 선] 가운데와 방향 (along: 'r' 좌우로 뻗음 · 'f' 앞뒤로 뻗음)
+export const cellAt = (lot, x, z) => toWorld(lot, x - COLS / 2 + 0.5, FRONT - z - 0.5);
+export const edgeAt = (lot, x, z, s) => (s === 0 ? toWorld(lot, x - COLS / 2 + 0.5, FRONT - z) : toWorld(lot, x - COLS / 2, FRONT - z - 0.5));
+// 집 터 둘레 reach m 안에 있나 (짓기 창 열기 · 서버 검사)
+export function nearLot(lot, x, z, reach = 1) {
+  const l = HOUSE_LOTS[lot - 1];
+  return !!l && Math.abs(x - l.x) < HOUSE_LOT.w / 2 + reach && Math.abs(z - l.z) < HOUSE_LOT.d / 2 + reach;
+}
+// 지은 집이 막는 곳: 바닥 칸 네모 (homes: [집 터 번호, home] 목록)
+export function houseSolid(x, z, homes, r = 0.3) {
+  for (const [lot, h] of homes) {
+    if (!h.parts.length || !nearLot(lot, x, z, 1 + r)) continue;
+    for (const [, cx, cz] of floors(h)) {
+      const [wx, wz] = cellAt(lot, cx, cz);
+      if (Math.abs(x - wx) < 0.5 + r && Math.abs(z - wz) < 0.5 + r) return true;
+    }
+  }
+  return false;
+}
+
+// ── 집 안 ── 섬 북쪽 바다 너머에 집 터 번호마다 방 하나 (6 × 5, 20m 간격). 바깥 1m 칸 = 집 안 2m 칸, 앞(문 쪽)이 +z
+// 같은 방 안의 친구만 보인다 (서버 updateViews 의 mapKey)
+const ROOM_GAP = 20;
+export const inRooms = (x, z) => z < ROOMS_Z;
+export const roomOrigin = (lot) => [(((lot - 1) % 6) - 2.5) * ROOM_GAP, -200 - Math.floor((lot - 1) / 6) * ROOM_GAP];
+// 이 자리가 몇 번 집 안인지 (0 = 집 안이 아님)
+export function roomAt(x, z) {
+  if (!inRooms(x, z)) return 0;
+  const col = Math.round(x / ROOM_GAP + 2.5);
+  const row = Math.round((-200 - z) / ROOM_GAP);
+  return col >= 0 && col < 6 && row >= 0 && row < 5 ? row * 6 + col + 1 : 0;
+}
+// 어느 맵인지: 'f' 들판 · 'r번호' 집 안 · 'v' 마을 (보이는 친구·순간이동 판단)
+export const mapKey = (x, z, inField) => (inField ? 'f' : roomAt(x, z) ? `r${roomAt(x, z)}` : 'v');
+export const roomCell = (lot, x, z) => { const [ox, oz] = roomOrigin(lot); return [ox + (x - COLS / 2 + 0.5) * 2, oz - (z - ROWS / 2 + 0.5) * 2]; };
+export function roomEdge(lot, x, z, s) {
+  const [cx, cz] = roomCell(lot, x, z);
+  return s === 0 ? [cx, cz + 1] : [cx - 1, cz];
+}
+// 집 안에서 막힌 곳: 바닥 밖 · 벽·창문·문 (문으로는 F 로 나간다) · 가구 (5단계)
+export function roomBlocked(lot, h, x, z, r = 0.3) {
+  const [ox, oz] = roomOrigin(lot);
+  const on = (px, pz) => floorAt(h, Math.floor((px - ox) / 2 + COLS / 2), Math.floor((oz - pz) / 2 + ROWS / 2));
+  if (![[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([dx, dz]) => on(x + dx, z + dz))) return true;
+  for (const [id, ex, ez, s] of h.parts) {
+    if (!EDGE_KINDS.has(kindOf(id))) continue;
+    const [wx, wz] = roomEdge(lot, ex, ez, s);
+    const [a, b] = s === 0 ? [x - wx, z - wz] : [z - wz, x - wx]; // a: 벽을 따라 · b: 벽에서 떨어진 거리
+    if (Math.abs(a) < 1 + r && Math.abs(b) < r + 0.1) return true;
+  }
+  return false;
+}
+// 문마다 드나드는 자리: { out: 바깥 문 앞 [x, z], in: 집 안 문 앞 [x, z] }
+export function doors(lot, h) {
+  const out = [];
+  for (const [id, x, z, s] of h.parts) {
+    if (kindOf(id) !== 'door') continue;
+    const [inC, outC] = sides(x, z, s).sort(([a, b]) => (floorAt(h, a, b) ? -1 : 1));
+    const [ex, ez] = edgeAt(lot, x, z, s);
+    const [ox, oz] = cellAt(lot, ...outC);
+    const [rx, rz] = roomEdge(lot, x, z, s);
+    const [ix, iz] = roomCell(lot, ...inC);
+    out.push({ out: [ex + (ox - ex) * 1.4, ez + (oz - ez) * 1.4], in: [rx + (ix - rx) * 0.6, rz + (iz - rz) * 0.6] });
+  }
+  return out;
 }
 
 export const newHome = () => ({ parts: [], roof: null, trim: null, furn: [], door: 0 });

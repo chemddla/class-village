@@ -55,6 +55,8 @@ assert.deepEqual(standing({ built: { townhall: 1 }, work: { shop: { s: 1, got: {
 const v = { age: 1, built: {}, bossDown: [] };
 assert.ok(canBuild(v, 'townhall') && canBuild(v, 'bridgeW'));
 assert.ok(!canBuild(v, 'shop'), '1시대도 마을회관 Lv1 전에는 다른 건물을 못 지음');
+assert.ok(canBuild(v, 'smithy'), '작업장 Lv1 은 마을회관보다 먼저 (목재로 지어 도끼·곡괭이를 만든다)');
+assert.deepEqual(BUILDINGS.smithy.ages[0].steps[0], { wood: 30 });
 v.work = { townhall: { s: 1, got: {} } };
 assert.ok(canBuild(v, 'shop'), '마을회관 Lv1 이면 지을 수 있음');
 {
@@ -101,6 +103,7 @@ assert.ok(!canAdvance(v), '마지막 시대');
   assert.equal(cannotMake(RECIPE_BY_ID.club, g), '');
   assert.match(cannotMake(RECIPE_BY_ID.club, { ...g, shop: 1, money: 29 }), /돈이 모자라요/);
   assert.equal(cannotMake(RECIPE_BY_ID.club, { ...g, shop: 1, money: 30 }), '');
-  assert.equal(cannotMake(RECIPE_BY_ID.axe, { ...c, shop: 1, money: 0 }), '', '도끼는 늘 공짜');
+  assert.equal(cannotMake(RECIPE_BY_ID.axe, { ...c, smith: 1, shop: 1, money: 0 }), '', '도끼는 늘 공짜');
+  assert.match(cannotMake(RECIPE_BY_ID.axe, c), /작업장이 Lv1/, '도끼도 작업장 Lv1 이 서야');
 }
 console.log('ages.check: ok');

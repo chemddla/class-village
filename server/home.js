@@ -1,21 +1,60 @@
-// 우리 집 (서버): 가구 공방 작업대에서 집 부품·가구 만들기 (규칙은 shared/house.js)
+// 우리 집 (서버): 가구 공방 작업대에서 집 부품·가구 만들기 · 내 집 터에 부품 끼우기 (규칙은 shared/house.js)
+// 집 터 번호 = 출석 번호 (1~30). 체험 마을 학생은 들어올 때 빈 집 터 하나를 받고 저장에 lot 으로 남긴다
 // 화면과 주고받는 것:
 //   학생 → 서버  homeCraft: [물건 id ('wall_oak' 처럼 나무가 붙음), 개수 1~CRAFT_MAX]
-//   서버 → 학생  homeMade: [물건 id, 개수, 쓴 C] · shopNo: 못 한 까닭
-import { fromCm, BAG_MAX, FURN_BENCH } from '../shared/world.js';
+//                homes: (빈 값) 모든 집 보내 줘 · homePut: [부품, x, z, 선] · homeTake: [x, z, 선]
+//                homeRoof: 지붕 조각 id · homeRoofOff · homeTrim: 주춧돌 테두리 id
+//                homeFurn: [가구, 가구 칸 x, z, 방향 0~3, 넣을 수집품 id?] · homeFurnOff: [가구 칸 x, z] (내 집 안에서)
+//                homeIn: 집 터 번호 (바깥 문 앞에서 들어가기) · homeOut (집 안 문 앞에서 나가기) → 서버가 옮기고 'fix' 로 알린다
+//   서버 → 학생  homeMade: [물건 id, 개수, 쓴 C] · homes: { mine: 내 집 터 번호 (0 = 없음), list: [[집 터, 이름, home], ...] }
+//                homeSync: [집 터, 이름, home] (모두에게) · homeNo: 못 한 까닭 · shopNo: 만들기를 못 한 까닭
+import { fromCm, toCm, BAG_MAX, FURN_BENCH, HOUSE_LOTS } from '../shared/world.js';
 import { SHOP_REACH, MONEY_MAX } from '../shared/shop.js';
 import { pickMat, buildLevel } from '../shared/ages.js';
-import { HOUSE_ITEMS, CRAFT_MAX, cannotCraft, craftCost, craftPrice } from '../shared/house.js';
+import { HOUSE_ITEMS, CRAFT_MAX, cannotCraft, craftCost, craftPrice, cleanHome, lotOk, nearLot, putPart, takePart, putRoof, takeRoof, putTrim, putFurn, takeFurn, roomAt, roomBlocked, doors, cellAt } from '../shared/house.js';
+import * as classes from './classes.js';
 
-const GAP = 200; // 너무 빠른 연속 만들기는 무시 (ms)
+const GAP = 200; // 너무 빠른 연속 만들기·끼우기는 무시 (ms)
+const BUILD_REACH = 3; // 내 집 터 둘레 이만큼(m) 안에서 짓는다
 
 export function setupHome(room) {
+  const code = room.classCode || '_guest';
+  // 집 터 번호 → { id: 저장 열쇠, name, home }. 처음에 저장된 모든 학생 집을 읽어 둔다 (접속하지 않은 친구 집도 마을에 서 있게)
+  // shortcut: 방이 열린 뒤 선생님이 명단에 더한 학생은 그 학생이 들어올 때 집 터가 생긴다
+  room.homes = new Map();
+  if (room.classCode) {
+    for (const s of classes.publicRoster(code)?.students ?? []) {
+      if (lotOk(s.no)) room.homes.set(s.no, { id: s.id, name: s.name, home: cleanHome(classes.loadSave(code, s.id)?.home) });
+    }
+  } else {
+    for (const [id, sv] of classes.allSaves(code)) {
+      if (lotOk(sv?.lot) && !room.homes.has(sv.lot) && sv.home?.parts?.length) room.homes.set(sv.lot, { id, name: id.replace(/^n:/, ''), home: cleanHome(sv.home) });
+    }
+  }
+  // 들어온 학생의 집: { lot (0 = 집 터 없음), home } · no: 출석 번호 (체험 학생은 없음)
+  room.homeJoin = (id, name, no, save) => {
+    for (const [lot, e] of room.homes) if (e.id === id) { e.name = name; return { lot, home: e.home }; }
+    const home = cleanHome(save?.home);
+    let lot = room.classCode ? no : lotOk(save?.lot) && !room.homes.has(save.lot) ? save.lot : HOUSE_LOTS.map((l) => l.id).find((n) => !room.homes.has(n)) ?? 0;
+    if (!lotOk(lot) || room.homes.has(lot)) lot = 0; // 30번 넘는 학생 · 빈 집 터가 없음
+    if (lot) room.homes.set(lot, { id, name, home });
+    return { lot, home };
+  };
+  // 체험 학생이 아무것도 안 짓고 나가면 집 터를 돌려놓는다
+  room.homeLeave = (w) => {
+    if (!room.classCode && w?.lot && !w.home.parts.length) room.homes.delete(w.lot);
+  };
+
+  const ready = (client) => {
+    const now = Date.now();
+    if (now - (client.userData?.homeAt ?? 0) < GAP) return false;
+    client.userData = { ...client.userData, homeAt: now };
+    return true;
+  };
+
   room.onMessage('homeCraft', (client, m) => {
     const p = room.state.players.get(client.sessionId);
-    if (!p || !Array.isArray(m) || typeof m[0] !== 'string' || !Object.hasOwn(HOUSE_ITEMS, m[0])) return;
-    const now = Date.now();
-    if (now - (client.userData?.homeAt ?? 0) < GAP) return;
-    client.userData = { ...client.userData, homeAt: now };
+    if (!p || !Array.isArray(m) || typeof m[0] !== 'string' || !Object.hasOwn(HOUSE_ITEMS, m[0]) || !ready(client)) return;
     const [id] = m;
     const n = Math.max(1, Math.min(CRAFT_MAX, Math.floor(Number(m[1])) || 1));
     if (Math.hypot(fromCm(p.x) - FURN_BENCH.x, fromCm(p.z) - FURN_BENCH.z) > SHOP_REACH + 0.8) { client.send('shopNo', '공방 작업대에 더 가까이 가야 해요'); return; }
@@ -33,4 +72,97 @@ export function setupHome(room) {
     p.bag.set(id, (p.bag.get(id) ?? 0) + n);
     client.send('homeMade', [id, n, cost]);
   });
+
+  room.onMessage('homes', (client) => {
+    client.send('homes', { mine: room.who?.get(client.sessionId)?.lot ?? 0, list: [...room.homes].map(([lot, e]) => [lot, e.name, e.home]) });
+  });
+
+  // 내 집 바꾸기: fn(복사한 집) → { err, use: { 물건: 가방에서 뺄 개수 }, back: { 물건: 돌려줄 개수 } }
+  // 복사본에 해 보고 가방이 맞으면 그때 진짜 집에 넣는다 (가방이 가득 차 돌려받지 못하면 아무것도 안 바뀜)
+  // inside: 집 안 꾸미기 (내 집 안에 있어야 하고, 친구를 내보내지 않는다)
+  const change = (client, fn, inside = false) => {
+    const p = room.state.players.get(client.sessionId);
+    const w = room.who?.get(client.sessionId);
+    if (!p || !w || !ready(client)) return;
+    const no = (why) => client.send('homeNo', why);
+    if (!w.lot) return no('아직 내 집 터가 없어요');
+    if (buildLevel(room.village, 'workshop') < 1) return no('가구 공방이 Lv1이 되면 집을 지을 수 있어요');
+    if (inside ? roomAt(fromCm(p.x), fromCm(p.z)) !== w.lot : !nearLot(w.lot, fromCm(p.x), fromCm(p.z), BUILD_REACH)) return no(inside ? '내 집 안에서 꾸며요' : `내 집 터(${w.lot}번)에 더 가까이 가야 해요`);
+    const h = structuredClone(w.home);
+    const r = fn(h, p);
+    if (r.err) return no(r.err);
+    const use = r.use ?? {};
+    for (const [id, k] of Object.entries(use)) if ((p.bag.get(id) ?? 0) < k) return no('가방에 그 부품이 없어요');
+    for (const [id, k] of Object.entries(r.back)) if ((p.bag.get(id) ?? 0) - (use[id] ?? 0) + k > BAG_MAX) return no('가방이 가득 차서 돌려받을 수 없어요');
+    for (const [id, k] of Object.entries(use)) { const left = p.bag.get(id) - k; if (left > 0) p.bag.set(id, left); else p.bag.delete(id); }
+    for (const [id, k] of Object.entries(r.back)) p.bag.set(id, (p.bag.get(id) ?? 0) + k);
+    Object.assign(w.home, h); // room.homes 와 같은 물건이라 함께 바뀐다
+    room.broadcast('homeSync', [w.lot, room.homes.get(w.lot).name, w.home]);
+    if (inside) return;
+    // 집 모양이 바뀌면 그 집 안에 있던 친구는 문 앞으로 내보낸다 (없어진 바닥·새 벽에 갇히지 않게)
+    for (const [sid, q] of room.state.players) {
+      if (roomAt(fromCm(q.x), fromCm(q.z)) !== w.lot) continue;
+      const c = room.clients.find((k) => k.sessionId === sid);
+      if (c) warp(c, q, doors(w.lot, w.home)[0]?.out ?? cellAt(w.lot, 2, -2));
+    }
+  };
+  const ints = (m, k) => Array.isArray(m) && m.length >= k && m.slice(0, k).every(Number.isInteger);
+  const lv = () => buildLevel(room.village, 'workshop');
+  room.onMessage('homePut', (client, m) => {
+    if (!ints(m.slice?.(1), 3) || typeof m[0] !== 'string' || !Object.hasOwn(HOUSE_ITEMS, m[0])) return;
+    change(client, (h) => ({ ...putPart(h, lv(), m[0], m[1], m[2], m[3]), use: { [m[0]]: 1 } }));
+  });
+  room.onMessage('homeTake', (client, m) => {
+    if (ints(m, 3)) change(client, (h) => takePart(h, m[0], m[1], m[2]));
+  });
+  room.onMessage('homeRoof', (client, id) => {
+    if (typeof id !== 'string' || !Object.hasOwn(HOUSE_ITEMS, id)) return;
+    change(client, (h, p) => { const r = putRoof(h, id, p.bag.get(id) ?? 0); return { ...r, use: { [id]: r.use } }; });
+  });
+  // shortcut: 가구는 부딪히지 않는다 (지나갈 수 있음), 가구 위에 서 있는 친구가 갇히지 않게. 막고 싶으면 roomBlocked 에 가구 칸을 더하고 놓을 때 친구를 비킨다
+  room.onMessage('homeFurn', (client, m) => {
+    if (!Array.isArray(m) || typeof m[0] !== 'string' || !Object.hasOwn(HOUSE_ITEMS, m[0]) || !ints(m.slice(1), 3)) return;
+    const held = typeof m[4] === 'string' ? m[4] : null;
+    change(client, (h) => ({ err: putFurn(h, m[0], m[1], m[2], m[3], held), use: held ? { [m[0]]: 1, [held]: 1 } : { [m[0]]: 1 }, back: {} }), true);
+  });
+  room.onMessage('homeFurnOff', (client, m) => {
+    if (ints(m, 2)) change(client, (h) => takeFurn(h, m[0], m[1]), true);
+  });
+  room.onMessage('homeRoofOff', (client) => change(client, (h) => takeRoof(h)));
+
+  // ── 집 안 드나들기 ──
+  const DOOR_REACH = 1.6;
+  // 서버 이동 검사: 집 안에서는 그 집 바닥·벽으로 (index.js 이동 검사가 부른다)
+  room.roomBlockedAt = (x, z, r) => { const lot = roomAt(x, z); const e = room.homes.get(lot); return !e || roomBlocked(lot, e.home, x, z, r); };
+  const warp = (client, p, [x, z]) => {
+    room.stopFishing?.(client.sessionId);
+    p.x = toCm(x);
+    p.z = toCm(z);
+    room.last?.set(client.sessionId, { x, z, t: Date.now() });
+    client.send('fix', [p.x, p.z]);
+  };
+  const near = (p, [x, z]) => Math.hypot(fromCm(p.x) - x, fromCm(p.z) - z) < DOOR_REACH;
+  room.onMessage('homeIn', (client, lot) => {
+    const p = room.state.players.get(client.sessionId);
+    const e = room.homes.get(lot);
+    if (!p || !e) return;
+    if (e.home.door !== 0 && room.who?.get(client.sessionId)?.lot !== lot) { client.send('homeNo', '문이 닫혀 있어요'); return; }
+    const d = doors(lot, e.home).find((k) => near(p, k.out));
+    if (!d) { client.send('homeNo', '문 앞에서 들어가요'); return; }
+    warp(client, p, d.in);
+  });
+  room.onMessage('homeOut', (client) => {
+    const p = room.state.players.get(client.sessionId);
+    if (!p) return;
+    const lot = roomAt(fromCm(p.x), fromCm(p.z));
+    const e = room.homes.get(lot);
+    const d = e && doors(lot, e.home).find((k) => near(p, k.in));
+    if (!d) { client.send('homeNo', '문 앞에서 나가요'); return; }
+    warp(client, p, d.out);
+  });
+  room.onMessage('homeTrim', (client, id) => {
+    if (typeof id !== 'string' || !Object.hasOwn(HOUSE_ITEMS, id)) return;
+    change(client, (h) => ({ ...putTrim(h, id), use: { [id]: 1 } }));
+  });
 }
+

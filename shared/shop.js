@@ -53,11 +53,11 @@ export const GOOD_BY_ID = Object.fromEntries(GOODS.map((g) => [g.id, g]));
 // 작업대에서 만드는 것: 재료는 shared/ages.js 의 묶음 ('목재' = 흔한 목재 아무거나, '참나무 목재' = 참나무만). 도끼·곡괭이는 처음 흔든 나무가 무엇이든 만들게 아무 목재
 // job: 이 직업으로 전직(Lv10)해야 만들 수 있는 무기 (없으면 누구나)
 // price: 상점이 Lv1 로 선 뒤(팔아서 돈을 벌 수 있게 된 뒤)부터 만들 때 함께 내는 돈 (C, makePrice). 처음부터 만드는 도끼·곡괭이는 늘 공짜
-// lv: 작업장 건물 레벨이 이만큼 되어야 만든다 (0 = 빈 터의 작업대에서도). Lv1 몽둥이 · Lv2 삽 · Lv3 잠자리채 · Lv4 낚싯대 · Lv5 직업 무기·화살
+// lv: 작업장 건물 레벨이 이만큼 되어야 만든다 (작업대는 작업장 Lv1 부터 있다). Lv1 도끼·곡괭이·몽둥이 · Lv2 삽 · Lv3 잠자리채 · Lv4 낚싯대 · Lv5 직업 무기·화살
 export const RECIPES = [
   { id: 'club', tool: 'club', name: '나무 몽둥이', lv: 1, price: 30, cost: { oak: 4, graystone: 2 }, note: '누구나 쓰는 무기. 들고 Z로 몬스터를 때려요' },
-  { id: 'axe', tool: 'axe', name: '나무 도끼', lv: 0, cost: { wood: 3 }, note: '나무를 찍어 목재·원목을 얻어요. 목재는 나무를 F로 흔들면 떨어져요' },
-  { id: 'pickaxe', tool: 'pickaxe', name: '나무 곡괭이', lv: 0, cost: { wood: 4 }, note: '바위를 찍어 돌멩이를 얻어요' },
+  { id: 'axe', tool: 'axe', name: '나무 도끼', lv: 1, cost: { wood: 3 }, note: '나무를 찍어 목재·원목을 얻어요. 목재는 나무를 F로 흔들면 떨어져요' },
+  { id: 'pickaxe', tool: 'pickaxe', name: '나무 곡괭이', lv: 1, cost: { wood: 4 }, note: '바위를 찍어 돌멩이를 얻어요' },
   // 나무 그물: 가방에 드는 1회용 (stock). 체력이 절반 아래인 몬스터에게 던지면 잡을 수 있다 (shared/ages.js catchChance) → 사육장에 풀어 준다
   { id: 'woodnet', stock: 'woodnet', name: '나무 그물', lv: 1, price: 10, cost: { pine: 2, branch: 3, fluff: 1 }, note: '1번 쓰는 그물. 체력이 절반 아래인 몬스터 가까이에서 가방(I)의 그물을 눌러 던져요' },
   { id: 'shovel', tool: 'shovel', name: '나무 삽', lv: 2, price: 30, cost: { birch: 4, redstone: 1 }, note: '땅을 파요' },
@@ -97,14 +97,14 @@ export const costText = (cost) => Object.entries(cost).map(([m, n]) => `${MATS[m
 // 만들 때 내는 돈: 상점(shopLv)이 아직 Lv1 이 아니면 0
 export const makePrice = (r, shopLv = 0) => (shopLv >= 1 ? r.price ?? 0 : 0);
 // 만들 수 없는 까닭 (만들 수 있으면 ''): { bag, own, lv: 학생 레벨, job, smith: 작업장 건물 레벨 0~5, shop: 상점 레벨, money: 가진 C }
-// 빈 터의 작업대에서는 나무 도끼·곡괭이(lv 0)만. 나머지는 반이 재료를 모아 작업장 레벨을 올려야 하나씩 열린다
+// 작업장 Lv1(흔들어 모은 목재로 짓는다)에 도끼·곡괭이·몽둥이. 나머지는 반이 재료를 모아 작업장 레벨을 올려야 하나씩 열린다
 export const needSmith = (r) => `작업장이 ${lvGa(r.lv)} 되면 만들 수 있어요`;
 export function cannotMake(r, { bag, own, lv, job, smith = 0, shop = 0, money = 0, bl = 0 }) {
   if (r.tool && own.includes(r.tool)) return '이미 가지고 있어요';
   if (r.bag && bl >= r.bag) return '이미 가지고 있어요';
+  if (r.bag && bl < r.bag - 1) return `먼저 가방 Lv${r.bag - 1}부터 만들어야 열려요`; // 작업장 레벨보다 먼저 알려 준다
   if (r.id === 'club' && job) return '전직하면 몽둥이는 쓰지 않아요';
   if ((r.lv ?? 0) > smith) return needSmith(r);
-  if (r.bag && bl < r.bag - 1) return `먼저 가방 Lv${r.bag - 1}부터 만들어요`;
   if (r.minLv && lv < r.minLv) return `내 레벨이 ${lvGa(r.minLv)} 되면 만들 수 있어요`;
   if (r.needs && !own.includes(r.needs)) return '나무 활이 있어야 만들 수 있어요';
   if (r.job && lv < JOB_LEVEL) return `Lv ${JOB_LEVEL}에 전직 퀘스트가 열리면 만들 수 있어요 (만들면 ${ro(JOBS[r.job].name)} 전직)`;

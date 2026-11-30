@@ -233,6 +233,7 @@ function savesOf(code) {
   return saves.get(code);
 }
 export const loadSave = (code, id) => savesOf(code)[id] ?? null;
+export const allSaves = (code) => Object.entries(savesOf(code)); // [[학생 id, 저장], ...] (우리 집: 접속하지 않은 친구 집도 보이게)
 // 마을 공동 건설 저장: 학급마다 하나 (체험 마을은 '_guest'). 없으면 null
 const villages = new Map(); // 학급 코드 → 마을 저장
 export function loadVillage(code) {

@@ -463,10 +463,10 @@ function plotSignAt(p) {
 // 상점 건물 앞 계산대: 사람(상인) 없이 계산대 앞에서 F로 팔고 산다 (shared/shop.js). 반이 상점을 다 지어야 쓸 수 있다
 // x, z 는 학생이 서는 계산대 앞자리 · 계산대 판은 x -18.3 ~ -13.7, z 0.3 ~ 0.9 (client/src/build.js 상점 모양)
 export const SHOP_COUNTER = { x: -16, z: 1.4, name: '상점' };
-// 작업장 터의 작업대: 처음부터 놓여 있어 F로 목재·돌·부산물로 몽둥이·도구를 만든다 (작업장 건물은 반이 함께 짓는다). 표지판 오른쪽
+// 작업장 작업대: 작업장이 Lv1 로 서면 건물 앞(표지판 오른쪽)에 생겨 F로 목재·돌·부산물로 도구를 만든다 (부딪힘은 ages.js inBuilt)
 // 마을 사람(NPC)은 두지 않는다. 상점 계산대·작업대 모두 사람 없이 물건만
 export const WORKBENCH = { x: 18.8, z: 0.3, name: '작업대' };
-// 가구 공방 터의 작업대: 집 부품·가구를 만든다 (shared/house.js). 작업장 작업대처럼 표지판 옆 터 앞쪽 끝 (공방 문은 북쪽)
+// 가구 공방 작업대: 가구 공방이 Lv1 로 서면 생겨 집 부품·가구를 만든다 (shared/house.js). 터 앞쪽 끝 (공방 문은 북쪽)
 export const FURN_BENCH = { x: -13.2, z: 6.2, name: '공방 작업대' };
 
 // 집 터 30칸 (주택 마을): 동서로 난 길 세 줄(1·2·3번 길) 양쪽에 5칸씩. 한 칸 7m × 6.5m, 문은 길 쪽
@@ -589,7 +589,6 @@ export function generateWorld(seed = 20261118) {
   const colliders = [...trees.map((o, i) => ({ x: o.x, z: o.z, r: o.r, tree: i, s: o.s })), ...rocks.map((o, i) => ({ x: o.x, z: o.z, r: o.r, rock: i })), ...propCircles];
   // 건물 터 표지판 기둥·판 (길 쪽)
   for (const p of PLOTS) { const g = plotSign(p); colliders.push({ x: g.x + g.nx * 0.05, z: g.z + g.nz * 0.05, r: 0.35 }); }
-  for (const b of [WORKBENCH, FURN_BENCH]) colliders.push({ x: b.x - 0.3, z: b.z, r: 0.45 }, { x: b.x + 0.3, z: b.z, r: 0.45 }); // 작업장·가구 공방 터의 작업대
   // 과일나무: 광장에서 조금 떨어진 둥근 나무 중 가까운 8그루 (번호 목록)
   const fruitTrees = trees
     .map((t, i) => ({ i, d: Math.hypot(t.x - SPAWN.x, t.z - SPAWN.z), k: t.kind }))
@@ -818,9 +817,12 @@ function fieldBlocked(x, z, radius) {
 
 // 학생들이 지은 건물 (화면만 채운다: 한 화면 = 마을 하나. 서버는 학급 마을이 여럿이라 방마다 따로 본다 — server/build.js)
 // bridge(x, z, r): 새 다리 위인지 · solid(x, z, r): 다 지은 건물에 막히는지 (shared/ages.js 의 onNewBridge·inBuilt)
-export const BUILT_HOOK = { bridge: null, solid: null };
+export const BUILT_HOOK = { bridge: null, solid: null, room: null };
+// 집 안 30칸 (shared/house.js): 섬 북쪽 바다 너머. 이 선보다 북쪽은 집 안이라 BUILT_HOOK.room 이 막힌 곳을 정한다 (없으면 다 막힘)
+export const ROOMS_Z = -170;
 // 막힌 곳인지 판정 (화면과 서버가 똑같이 사용)
 export function isBlocked(x, z, radius = PLAYER_RADIUS) {
+  if (z < ROOMS_Z) return BUILT_HOOK.room ? BUILT_HOOK.room(x, z, radius) : true;
   if (inField(x, z)) return fieldBlocked(x, z, radius);
   if (islandN(x, z) > shoreN(x, z) - BEACH.walk) return true; // 바다
   if (lakeDist(x, z) < radius * 0.3) return true; // 호수

@@ -19,7 +19,7 @@ import { MONEY_MAX, ownList, ownText, bagRoom } from '../shared/shop.js';
 import { rollLoot } from '../shared/loot.js';
 import { BUILDINGS, ALWAYS_OPEN, AGE_MAX, cleanVillage, onNewBridge, standing, inBuilt } from '../shared/ages.js';
 import * as classes from './classes.js';
-import { cleanHome } from '../shared/house.js';
+import { houseSolid, inRooms, mapKey } from '../shared/house.js';
 import { verifyGoogle, FIREBASE_PROJECT } from './google-auth.js';
 
 const PORT = Number(process.env.GAME_PORT || 2567);
@@ -226,7 +226,8 @@ class VillageRoom extends Room {
     for (let i = 0; i < FOSSIL_SPOTS.field; i++) this.addFossilSpot(true);
     if (!this.state.bugs) this.state.bugs = new MapSchema();
     setupBuild(this, { all: !this.classCode });
-    setupHome(this); // 우리 집: 가구 공방 작업대에서 집 부품·가구 만들기
+    setupHome(this); // 우리 집: 가구 공방 작업대에서 집 부품·가구 만들기 · 내 집 터에 짓기
+    this.houseAt = (x, z) => houseSolid(x, z, [...this.homes].map(([lot, e]) => [lot, e.home])); // 지은 집 바닥 (끼임 탈출·처음 자리에서 피한다)
     setupShop(this); // 상점: 팔기·사기 (처음에는 아무 장비도 없이 시작해 튜토리얼대로 번 돈으로 산다) // 마을 공동 건설 (체험 마을은 모든 공사가 열려 있다)
     // 학생마다 지금 움직이는 빠르기 (곤충이 놀라는지 볼 때 씀): 0.4초 넘게 움직임이 없으면 멈춘 것으로 본다
     this.speeds = new Map();
@@ -903,7 +904,7 @@ class VillageRoom extends Room {
     const UNSTUCK_GAP = 60 * 1000;
     this.unstuckAt = new Map(); // 이름 → 마지막으로 쓴 시각 (다시 들어와도 이어지게 이름으로)
     // 서버의 isBlocked 는 건물을 모른다 (학급마다 마을이 달라서) → 이 마을에 서 있는 건물(Lv1~)도 막힌 곳으로
-    const free = (x, z, built) => !isBlocked(x, z) && !inBuilt(x, z, built);
+    const free = (x, z, built) => !isBlocked(x, z) && !inBuilt(x, z, built) && !this.houseAt(x, z);
     const roomy = (x, z, inF, built) => free(x, z, built) && inField(x, z) === inF
       && [0, 1, 2, 3].every((k) => free(x + Math.sin(k * Math.PI / 2), z + Math.cos(k * Math.PI / 2), built));
     this.onMessage('unstuck', (client) => {
@@ -975,7 +976,7 @@ class VillageRoom extends Room {
       const cuffed = p.cuff; // 수갑 찬 동안은 제자리 (동작 번호만 받는다)
       // 밑동에 걸터앉은 자리는 밑동 둘레 안쪽이라 막힌 곳이지만 앉아 있을 때는 괜찮다
       const seated = a === ANIM.SIT && [...TREES_DOWN].some((i) => !STUMPS_GONE.has(i) && Math.hypot(x - WORLD.trees[i].x, z - WORLD.trees[i].z) < STUMP_R * WORLD.trees[i].s + 0.6); // 앉으러 밑동 위로 옮겨 가는 중도
-      if (dist > (cuffed ? 0.05 : budget + 0.4) || (!seated && isBlocked(x, z, 0.2) && !onNewBridge(x, z, standing(this.village), 0.2))) {
+      if (dist > (cuffed ? 0.05 : budget + 0.4) || (!seated && (inRooms(x, z) ? this.roomBlockedAt(x, z, 0.2) : isBlocked(x, z, 0.2) && !onNewBridge(x, z, standing(this.village), 0.2)))) {
         // 이상한 이동 → 마지막 정상 위치로 되돌림
         client.send('fix', [toCm(prev.x), toCm(prev.z)]);
         return;
@@ -1046,13 +1047,13 @@ class VillageRoom extends Room {
       const reach = this.reach.get(client.sessionId) ?? VIEW_DEFAULT;
       const mx = fromCm(me.x);
       const mz = fromCm(me.z);
-      const field = inField(mx, mz);
+      const field = mapKey(mx, mz, inField(mx, mz)); // 같은 맵: 마을 · 들판 · 같은 집 안
       for (const [sid, p] of all) {
         if (sid === client.sessionId) continue;
         const x = fromCm(p.x);
         const z = fromCm(p.z);
         const d = Math.hypot(x - mx, z - mz);
-        const sameMap = inField(x, z) === field;
+        const sameMap = mapKey(x, z, inField(x, z)) === field;
         const was = shown.has(sid);
         const see = this.watchers.has(client.sessionId) || (sameMap && d < reach + (was ? VIEW_OUT : VIEW_IN));
         if (see && !was) { view.add(p); shown.add(sid); }
@@ -1124,7 +1125,7 @@ class VillageRoom extends Room {
     const who = p && this.who?.get(sessionId);
     if (!who) return;
     classes.storeSave(this.classCode || '_guest', who.id, {
-      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, tut: p.tut, sk: p.sk, qk: p.qk, bl: p.bl, home: who.home,
+      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, tut: p.tut, sk: p.sk, qk: p.qk, bl: p.bl, home: who.home, lot: who.lot,
     });
   }
   saveAll() {
@@ -1153,7 +1154,7 @@ class VillageRoom extends Room {
     watchClose(client);
     // 처음 위치: 광장 근처의 빈자리
     const built = standing(this.village); // 건물(Lv1~) 안에서 시작하면 갇힌다
-    const blocked = (tx, tz) => isBlocked(tx, tz) || inBuilt(tx, tz, built);
+    const blocked = (tx, tz) => isBlocked(tx, tz) || inBuilt(tx, tz, built) || this.houseAt(tx, tz);
     let x = SPAWN.x;
     let z = SPAWN.z;
     for (let i = 0; i < 30; i++) {
@@ -1203,7 +1204,7 @@ class VillageRoom extends Room {
       }
       const save = classes.loadSave(this.classCode || '_guest', id);
       this.loadInto(p, save);
-      this.who.set(client.sessionId, { id, home: cleanHome(save?.home) }); // 우리 집은 화면에 늘 보내지 않아 Player 가 아니라 여기에
+      this.who.set(client.sessionId, { id, ...this.homeJoin(id, p.name, auth.no, save) }); // 우리 집 { lot: 집 터 번호, home } (server/home.js) 은 Player 가 아니라 여기에
     }
     p.cuff = this.cuffUntil.has(p.name); // 수갑을 찬 채 새로 고쳐도 그대로
     // 같은 이름으로 새로 들어오면, 연결이 끊겨 기다리던 예전 캐릭터는 바로 지운다 (새 탭·다른 기기로 다시 들어온 경우)
@@ -1247,6 +1248,7 @@ class VillageRoom extends Room {
     }
     this.bye.delete(client.sessionId);
     if (!replaced) this.saveOf(client.sessionId);
+    if (!replaced) this.homeLeave(this.who.get(client.sessionId));
     this.who.delete(client.sessionId);
     this.stopFishing?.(client.sessionId);
     this.freeMonsters?.(client.sessionId);

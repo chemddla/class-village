@@ -1,7 +1,7 @@
 // 우리 집 규칙 자가 점검: node shared/house.check.js
 import assert from 'node:assert/strict';
 import { MATS, BUILDINGS, WOOD_LEVELS } from './ages.js';
-import { PARTS, FURNITURE, HOUSE_ITEMS, COLS, ROWS, cellOpen, craftCost, newHome, putPart, takePart, putRoof, takeRoof, putFurn, takeFurn, cleanHome, hasDoor, floors } from './house.js';
+import { PARTS, FURNITURE, HOUSE_ITEMS, COLS, ROWS, cellOpen, craftCost, newHome, putPart, takePart, putRoof, takeRoof, putFurn, takeFurn, cleanHome, hasDoor, floors, cellAt, edgeAt, nearLot, houseSolid, lotOk, roomOrigin, roomAt, inRooms, mapKey, roomCell, roomBlocked, doors } from './house.js';
 
 // 재료는 나무 시대 것만, 레벨은 공방 Lv1~5, 이름이 나무마다 붙는다
 for (const d of [...PARTS, ...FURNITURE]) {
@@ -95,4 +95,42 @@ const sum = {};
 for (const [id, n] of Object.entries(hut)) for (const [m, k] of Object.entries(craftCost(id))) sum[m] = (sum[m] ?? 0) + k * n;
 assert.deepEqual(sum, { oak: 32, stone: 1, branch: 12 });
 
-console.log('house: 모두 통과');
+// 집 터 좌표: 번호 = 순서, 짓는 자리는 집 터 안, 앞(마당)은 길 쪽, 바닥이 길을 막는다
+import('./world.js').then(({ HOUSE_LOTS, HOUSE_LOT }) => {
+  HOUSE_LOTS.forEach((l, i) => assert.equal(l.id, i + 1));
+  for (const lot of [1, 6]) {
+    const l = HOUSE_LOTS[lot - 1];
+    for (const [x, z] of [[0, 0], [5, 3], [0, -2]]) {
+      const [wx, wz] = cellAt(lot, x, z);
+      assert.ok(Math.abs(wx - l.x) <= HOUSE_LOT.w / 2 - 0.5 && Math.abs(wz - l.z) <= HOUSE_LOT.d / 2 - 0.5, `칸 (${x},${z}) 이 집 터 안`);
+    }
+    const road = l.door === 's' ? 1 : -1; // 길 쪽 z 방향
+    assert.ok((cellAt(lot, 2, -1)[1] - cellAt(lot, 2, 0)[1]) * road > 0, '마당이 길 쪽');
+    assert.deepEqual(edgeAt(lot, 2, 1, 0).map((n) => +n.toFixed(2)), cellAt(lot, 2, 1).map((n, k) => +(n + (k ? road * 0.5 : 0)).toFixed(2)), '앞 선은 칸의 길 쪽');
+  }
+  const [wx, wz] = cellAt(7, 2, 1);
+  assert.ok(houseSolid(wx, wz, [[7, h]]));
+  assert.ok(!houseSolid(wx, wz, [[8, h]]));
+  assert.ok(nearLot(7, HOUSE_LOTS[6].x, HOUSE_LOTS[6].z) && !nearLot(7, 0, 0) && !lotOk(0) && lotOk(30) && !lotOk(31));
+  // 집 안: 집 터마다 방 하나, 같은 방끼리만, 바닥 위만 걷고 벽은 막고, 문 앞 자리는 드나들 수 있는 곳
+  for (let lot = 1; lot <= 30; lot++) {
+    const [ox, oz] = roomOrigin(lot);
+    assert.equal(roomAt(ox + 5.9, oz - 3.9), lot);
+    assert.ok(inRooms(ox, oz) && Math.abs(oz) < 327);
+  }
+  assert.equal(roomAt(0, 0), 0);
+  assert.equal(mapKey(0, 0, true), 'f');
+  assert.notEqual(mapKey(...roomOrigin(3), false), mapKey(...roomOrigin(4), false));
+  // h: 바닥 (2,1)(3,1)(2,2)(3,2)(2,3), 문은 (3,3) 앞 선 = 칸 (3,2) 의 뒤
+  const [cx, cz] = roomCell(7, 2, 1);
+  assert.ok(!roomBlocked(7, h, cx, cz), '바닥 가운데');
+  assert.ok(roomBlocked(7, h, ...roomCell(7, 0, 0)), '바닥 밖');
+  assert.ok(roomBlocked(7, h, cx, cz + 0.9), '앞 벽 (2,1,0)');
+  assert.ok(!roomBlocked(7, h, cx + 1, cz), '벽 없는 칸 사이는 지나간다');
+  const d = doors(7, h);
+  assert.equal(d.length, 1);
+  assert.ok(!roomBlocked(7, h, ...d[0].in), '집 안 문 앞');
+  assert.ok(!houseSolid(...d[0].out, [[7, h]]), '바깥 문 앞');
+  assert.ok(houseSolid(...cellAt(7, 3, 2), [[7, h]]));
+  console.log('house: 모두 통과');
+});
