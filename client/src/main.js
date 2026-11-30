@@ -835,7 +835,6 @@ function syncRanch(v) {
 }
 // 나무 그물 던지기: NET_REACH m 안 가장 가까운 몬스터에게. 체력이 절반 넘게 남았으면 안 던진다 (잡힐지는 서버가 굴린다)
 const NET_REACH = 3;
-window.__dbg = () => ({ here: hereMonsters().map((m) => [m.id, m.kind, m.hp, m.root.position.x.toFixed(1), m.root.position.z.toFixed(1)]), ranch: ranchMons.map((m) => [m.kind, m.root.position.x.toFixed(1), m.root.position.z.toFixed(1)]), me: [me?.x, me?.z] }); // DEBUG
 function throwNet() {
   const n = bag.get('woodnet') ?? 0;
   if (!me || !room) return `나무 그물 ×${n}`;
