@@ -9,7 +9,7 @@
     @font-face { font-family: 'Maplestory'; src: url('/fonts/Maplestory-Bold.woff') format('woff'); font-weight: 600 900; font-display: swap; }
     :root { --bg: #e9f6ff; --card: #fffaf0; --ink: #4a3b2a; --muted: #8a7a66; --accent: #7cc46a; --accent-dark: #5a9e4a; --line: #e6dcc8; --bad: #d0543c; }
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'Maplestory', system-ui, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'Maplestory', system-ui, sans-serif; word-break: keep-all; overflow-wrap: break-word; text-wrap: pretty; } /* 한글은 띄어쓰기에서 줄바꿈 (게임 화면 style.css 와 같게) */
     main { max-width: 860px; margin: 0 auto; padding: 24px 16px 60px; }
     h1 { font-size: 26px; margin: 0 0 4px; }
     h2 { font-size: 19px; margin: 0 0 12px; }

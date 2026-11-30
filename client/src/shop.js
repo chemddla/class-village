@@ -94,7 +94,7 @@ export function renderShopPanel(el, { tab, bag, money, own, shopLv = 1, send, se
 // ── 작업대 창: 목재·돌로 몽둥이·생활 도구, 전직하면 제 직업 무기 ──
 export function renderMakePanel(el, { bag, own, lv, job, smith = 0, arrows = 0, send }) {
   let h = `<h3>🔨 ${smith ? `작업장 Lv${smith}` : '작업대'} <small>목재·돌·부산물로 만들어요</small></h3>`;
-  if (smith < 5) h += `<p class="inv-help">작업장 레벨이 오를 때마다 만들 수 있는 도구가 하나씩 늘어요 (Lv1 몽둥이 · Lv2 삽 · Lv3 잠자리채 · Lv4 낚싯대 · Lv5 직업 무기). 작업장 터 표지판 앞에서 F로 반 친구들과 레벨을 올려요.</p>`;
+  if (smith < 5) h += '<p class="inv-help">작업장 레벨이 오르면 만들 수 있는 것이 늘어요.<br>작업장 표지판에서 <b>F</b>로 함께 레벨을 올려요.</p>';
   // 가방의 재료: 목재·돌은 늘 보이고, 몬스터 부산물은 가진 것만
   const loot = [...new Set(LOOT.map((l) => l.mat))].filter((m) => countMat(bag, m) > 0);
   const mats = ['oak', 'pine', 'birch', 'peachwood', 'branch', 'hardwood', 'graystone', 'redstone', 'darkstone', 'shinystone', ...loot].map((m) => `${MATS[m].name} ${countMat(bag, m)}`).join(' · ');
@@ -111,7 +111,7 @@ export function renderMakePanel(el, { bag, own, lv, job, smith = 0, arrows = 0, 
           : `<div class="btns"><button type="button" data-make="${r.id}" ${why ? 'disabled' : ''}>만들기</button>${why ? `<span class="note">${esc(why)}</span>` : ''}</div>`)
       + '</div>';
   }
-  h += `<p class="inv-help">목재는 도끼로 나무를, 돌멩이는 곡괭이로 바위를 찍어 얻어요. 나무마다 다른 목재가, 바위 색마다 다른 돌멩이(회색·붉은·검은)가 나와요. 깃털·솜털·연필심 같은 부산물은 몬스터를 쓰러뜨리면 떨어져요. Lv ${JOB_LEVEL}에 전직 퀘스트가 열리면 직업 무기 하나를 골라 만들어요. 만든 무기의 직업으로 전직하고, 그 뒤로는 다른 직업 무기를 만들 수 없어요.</p>`;
+  h += `<p class="inv-help">🪓 목재는 나무, ⛏️ 돌멩이는 바위, 🪶 부산물은 몬스터에서 얻어요.<br>⭐ 직업 무기는 Lv ${JOB_LEVEL}부터, 하나만 만들 수 있어요.</p>`;
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-make]')) b.onclick = () => send('make', b.dataset.make);
 }
