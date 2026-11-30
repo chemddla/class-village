@@ -3209,7 +3209,7 @@ let fpsTime = 0;
 // 선생님 관찰용 (tools/observe.js): 10초마다 [평균 FPS, 가장 느린 0.5초의 FPS, 가장 긴 장면 ×10ms, 화질(0 보통 · 1 가벼운 + 화질 낮춘 단계 ×2)] 을 서버로
 // 가장 긴 장면의 진단값도 함께 보낸다: 그 앞 장면에서 [계산 ms, 그리기 ms, 그리기 뒤 ms(캐릭터 만들기 등), 장면 밖 ms(통신 처리·메모리 정리·GPU 기다림),
 // 새로 만든 셰이더 수, 새 텍스처 수, 새 도형 수, 그리기 횟수, 들판(1)]
-const perf = { frames: 0, time: 0, low: 255, worst: 0, wFrames: 0, wTime: 0, wd: null };
+const perf = { frames: 0, time: 0, low: 255, worst: 0, wFrames: 0, wTime: 0, wd: null, sum: [0, 0, 0, 0] }; // sum: 10초 동안 장면마다 계산·그리기·그리기 뒤·장면 밖 ms 합
 const pf = { logic: 0, render: 0, after: 0, total: 0, prog: 0, tex: 0, geo: 0, calls: 0, field: 0 }; // 바로 앞 장면 (frame 끝에서 채움)
 // 10초 중 가장 긴 '긴 장면'(브라우저가 알려 줌): 그동안 돈 코드(통신 처리·타이머·장면)를 함께 보내 장면 밖 멈춤의 범인을 가린다. 코드가 없으면 메모리 정리·GPU 쪽
 try {
@@ -3220,6 +3220,7 @@ try {
 function trackPerf(rawDt) {
   if (rawDt > 3) return; // 탭을 내렸다 돌아온 것: 버벅임이 아니다
   perf.frames++; perf.time += rawDt; perf.wFrames++; perf.wTime += rawDt;
+  perf.sum[0] += pf.logic; perf.sum[1] += pf.render; perf.sum[2] += pf.after; perf.sum[3] += rawDt * 1000 - pf.total;
   if (rawDt > perf.worst) {
     perf.worst = rawDt;
     perf.wd = [pf.logic, pf.render, pf.after, rawDt * 1000 - pf.total, pf.prog, pf.tex, pf.geo, pf.calls, pf.field].map((v) => Math.max(0, Math.round(v)));
@@ -3229,8 +3230,10 @@ function trackPerf(rawDt) {
   const heap = Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1e6); // MB (크롬만)
   const lf = perf.loaf;
   const loaf = lf ? `${Math.round(lf.duration)}|${Math.round(lf.blockingDuration)}|${lf.scripts.map((sc) => `${sc.invoker}:${sc.sourceFunctionName || '?'}@${(sc.sourceURL || '').split('/').pop()}:${sc.sourceCharPosition}:${Math.round(sc.duration)}`).sort((x, y) => +y.split(':').pop() - +x.split(':').pop()).slice(0, 2).join(';')}` : '';
-  room?.send('perf', [Math.round(perf.frames / perf.time), Math.round(Math.min(perf.low, 255)), Math.min(255, Math.round(perf.worst * 100)), (LOW ? 1 : 0) + qStep * 2, ...(perf.wd ?? [0, 0, 0, 0, 0, 0, 0, 0, 0]), heap, loaf]);
-  Object.assign(perf, { frames: 0, time: 0, low: 255, worst: 0, wd: null, loaf: null });
+  room?.send('perf', [Math.round(perf.frames / perf.time), Math.round(Math.min(perf.low, 255)), Math.min(255, Math.round(perf.worst * 100)), (LOW ? 1 : 0) + qStep * 2, ...(perf.wd ?? [0, 0, 0, 0, 0, 0, 0, 0, 0]), heap, loaf,
+    // 평소 장면 평균 (0.1ms 단위): 장면 밖이 크면 자바스크립트가 아니라 GPU·브라우저를 기다린 것
+    ...perf.sum.map((v) => Math.max(0, Math.round((v / perf.frames) * 10)))]);
+  Object.assign(perf, { frames: 0, time: 0, low: 255, worst: 0, wd: null, loaf: null, sum: [0, 0, 0, 0] });
 }
 
 // 나무·건물이 내 캐릭터를 가리면 그 부분을 비쳐 보이게 (materials.js HOLE)

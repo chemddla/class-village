@@ -29,14 +29,14 @@ const add = (o, k, v = 1) => { o[k] = (o[k] ?? 0) + v; };
 // 끊김·버벅임 (학생별, 1분마다 perf.jsonl 에 한 줄씩 쓰고 비움): gaps 걷는 중 보낸 간격(ms) · lags 늦게 도착(ms) · freeze 5초 넘게 멈춤
 const perf = new Map();
 const perfOf = (name) => {
-  if (!perf.has(name)) perf.set(name, { gaps: [], lags: [], freeze: 0, fps: [], low: [], hitch: [], gq: 0 });
+  if (!perf.has(name)) perf.set(name, { gaps: [], lags: [], freeze: 0, fps: [], low: [], hitch: [], gq: 0, avg: [] });
   return perf.get(name);
 };
 const pct = (a, q) => (a.length ? a.slice().sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * q))] : null);
 const perfTotal = new Map(); // 이름 → 수업 전체 합계
 function flushPerf() {
   const rows = [];
-  for (const [name, { gaps, lags, freeze, fps, low, hitch, gq }] of perf) {
+  for (const [name, { gaps, lags, freeze, fps, low, hitch, gq, avg }] of perf) {
     if (!gaps.length && !lags.length && !freeze && !fps.length) continue;
     const row = {
       name, moves: gaps.length,
@@ -45,6 +45,8 @@ function flushPerf() {
       lag50: Math.round(pct(lags, 0.5)), lag95: Math.round(pct(lags, 0.95)), lagMax: Math.round(Math.max(...lags)), lag500: lags.filter((l) => l >= 500).length,
       // 화면이 직접 알려 준 값 (10초마다): 평균 FPS 가운데값·가장 낮은 값 · 가장 느린 0.5초 FPS · 가장 긴 장면(ms) · 화질
       fps50: pct(fps, 0.5), fpsMin: fps.length ? Math.min(...fps) : null, fpsLow: low.length ? Math.min(...low) : null, hitchMs: hitch.length ? Math.max(...hitch) * 10 : null, gq,
+      // 평소 장면 평균 ms 가운데값 (10초마다): 계산·그리기(명령)·그리기 뒤·장면 밖(GPU·브라우저 기다림). 장면 밖이 크면 그래픽 칩 쪽이 벅찬 것
+      ...(avg.length ? Object.fromEntries(['msLogic', 'msRender', 'msAfter', 'msOutside'].map((k, i) => [k, pct(avg.map((a) => a[i]), 0.5) / 10])) : {}),
     };
     rows.push(row);
     const tot = perfTotal.get(name) ?? { min: 0, moves: 0, hitch300: 0, hitch1000: 0, freeze: 0, lag500: 0, worstGap: 0, worstLag: 0, fps: [], fpsLow: null, hitchMs: 0, gq: 0 };
@@ -90,9 +92,10 @@ async function run() {
     let lastS = 0; let lastT = 0; let lastMoving = false; let sc = 0; let base = Infinity; let lastFps = '';
     $(p).onChange(() => {
       // shortcut: 10초 전과 네 값이 똑같으면 바뀐 게 없어 소식이 오지 않아 한 번 빠진다 (가운데값에는 거의 영향 없음)
-      const f = `${p.fps},${p.fpsLow},${p.hitch},${p.gq},${p.pd},${p.pl}`;
+      const f = `${p.fps},${p.fpsLow},${p.hitch},${p.gq},${p.pd},${p.pl},${p.pa}`;
       if (p.fps && f !== lastFps) {
         const n = perfOf(p.name); n.fps.push(p.fps); n.low.push(p.fpsLow); n.hitch.push(p.hitch); n.gq = p.gq;
+        if (p.pa) n.avg.push(p.pa.split(',').map(Number));
         // 0.3초 넘게 멈춘 장면은 진단값과 함께 hitch.jsonl 에 (화면이 보내는 순서: main.js trackPerf)
         if (p.hitch >= 30 && p.pd) {
           const [logic, render, after, outside, prog, tex, geo, calls, field, heapMB] = p.pd.split(',').map(Number);
