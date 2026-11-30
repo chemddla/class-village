@@ -1292,13 +1292,6 @@ const tut = createTutorial($id('tutorial'), {
   onSkip: () => { tutSkipped = true; store.set(sessionStorage, 'tutSkip', '1'); renderTut(); },
   onAck: () => { tutFlags.ack = true; renderTut(); },
 });
-// 조작키 창의 '튜토리얼 다시 보기': 숨긴 안내를 다시 켠다 (다 마쳤으면 알려만 준다)
-$id('tut-again').onclick = () => {
-  if (tutStep >= TUT.length) { toast('🎉 마을 생활 안내를 이미 모두 마쳤어요!'); return; }
-  tutSkipped = false;
-  store.set(sessionStorage, 'tutSkip', '0');
-  renderTut();
-};
 function renderTut() {
   if (!me || tutSaved < 0) return;
   const next = tutAdvance(Math.max(tutStep, tutSaved), { bag, money, own: ownTools, dex, lv: levelOf(myXp).lv, job: myJob, skills: mySkills, flags: tutFlags, shopLv: buildLevel(villageBuild, 'shop'), smithLv: buildLevel(villageBuild, 'smithy'), hallLv: buildLevel(villageBuild, 'townhall') });
@@ -1307,6 +1300,7 @@ function renderTut() {
   if (next >= TUT.length && tutStep < TUT.length && tutStep >= tutSaved) toast('🎉 마을 생활 안내를 모두 마쳤어요!');
   tutStep = next;
   tut.show(tutStep, tutSkipped);
+  renderQuests();
 }
 
 // ── 도감 (B): 강·바다 물고기를 모두 보여 주고, 잡아 본 것만 이름·희귀도·값이 보인다 ──
@@ -1444,6 +1438,7 @@ const skillPanel = $id('skill-panel');
 function toggleSkillPanel() {
   skillPanel.classList.toggle('hidden');
   infoPanel.classList.add('hidden');
+  questPanel.classList.add('hidden');
   renderSkills();
 }
 function renderSkills() {
@@ -1470,6 +1465,43 @@ function renderSkills() {
     const list = Object.values(SKILLS).filter((s) => s.type === type);
     return `<h4>${label} 스킬 <small>${type === 'active' ? '(키를 눌러 써요)' : '(배우면 늘 저절로)'}</small></h4>${list.length ? list.map(card).join('') : '<p class="inv-help">아직 없어요</p>'}`;
   }).join('')}`;
+}
+
+// ── 퀘스트 창 (J): 튜토리얼 · 강타 스킬 퀘스트 · 전직 퀘스트를 따로 보여 준다 ──
+const questPanel = $id('quest-panel');
+function toggleQuestPanel() {
+  questPanel.classList.toggle('hidden');
+  infoPanel.classList.add('hidden'); // 내 정보·스킬·퀘스트 창은 같은 자리에 열려서 하나만
+  skillPanel.classList.add('hidden');
+  renderQuests();
+}
+function renderQuests() {
+  if (questPanel.classList.contains('hidden')) return;
+  const lv = levelOf(myXp).lv;
+  const bar = (n, of) => `<div class="bar"><i style="width:${Math.min(100, (n / of) * 100)}%"></i></div>`;
+  const card = (done, title, sub, body) => `<div class="quest-card${done ? ' done' : ''}"><h4>${title}<small>${sub}</small></h4>${body}</div>`;
+  // 튜토리얼
+  const tutDone = tutStep >= TUT.length;
+  const tutHtml = card(tutDone, '📖 튜토리얼', tutDone ? '완료' : `${tutStep + 1} / ${TUT.length}`,
+    tutDone ? '<p>마을 생활 안내를 모두 마쳤어요!</p>'
+      : `<p>지금: ${TUT[tutStep].icon} ${TUT[tutStep].title}</p>${bar(tutStep, TUT.length)}`
+        + (tutSkipped ? '<button type="button" data-tut-again>안내 다시 보기</button>' : ''));
+  // 강타 스킬 퀘스트
+  const q = SKILL_QUESTS.strike;
+  const strikeOn = mySkills.includes('strike');
+  const skillHtml = card(strikeOn || !!myJob, `${SKILLS.strike.icon} 강타 스킬 퀘스트`, strikeOn ? '완료' : myJob ? '전직해서 끝남' : `Lv ${SKILLS.strike.lv}`,
+    strikeOn ? '<p>강타(A)를 배웠어요!</p>'
+      : myJob ? '<p>전직하면 모험가 스킬은 쓰지 않아요.</p>'
+        : lv < SKILLS.strike.lv ? `<p>🔒 Lv ${SKILLS.strike.lv}에 열려요.</p>`
+          : `<p>Lv ${q.mon[0]}~${q.mon[1]} 몬스터 ${Math.min(myQuestKills, q.n)} / ${q.n}</p>${bar(myQuestKills, q.n)}<p>${ownTools.includes(q.need) ? '✔' : '✖'} ${q.needName} 가지기</p>`);
+  // 전직 퀘스트
+  const jobHtml = card(!!myJob, '🌟 전직 퀘스트', myJob ? '완료' : `Lv ${JOB_LEVEL}`,
+    myJob ? `<p>${JOBS[myJob].name} 전직을 마쳤어요!</p>`
+      : lv < JOB_LEVEL ? `<p>🔒 Lv ${JOB_LEVEL}에 열려요.</p>`
+        : '<p>작업대에서 목검·활·지팡이·단검 중 하나를 만들면 그 직업으로 전직해요.</p><p>⚠️ 한 번 정하면 바꿀 수 없어요.</p>');
+  questPanel.innerHTML = `<h3>📜 퀘스트 <small>(J)</small></h3>${tutHtml}${skillHtml}${jobHtml}`;
+  const again = questPanel.querySelector('[data-tut-again]');
+  if (again) again.onclick = () => { tutSkipped = false; store.set(sessionStorage, 'tutSkip', '0'); renderTut(); };
 }
 
 // ── 내 정보 (P): 레벨·직업·스텟·능력치·생활 기록. 스텟과 능력치는 레벨(과 직업)로 계산한 값 ──
@@ -1991,9 +2023,9 @@ chatInput.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeChat
 chatInput.addEventListener('blur', () => { if (!chatForm.classList.contains('hidden')) setTimeout(closeChat, 0); });
 $id('chat-btn').addEventListener('click', openChat);
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { for (const p of [ui.inv, dexPanel, infoPanel, skillPanel, $id('look-panel')]) p.classList.add('hidden'); closeBuild(); }
+  if (e.key === 'Escape') { for (const p of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, $id('look-panel')]) p.classList.add('hidden'); closeBuild(); }
 });
-for (const panel of [ui.inv, dexPanel, infoPanel, skillPanel, $id('look-panel'), $id('build-panel')]) { // 인벤토리·도감·꾸미기 창: 제목줄을 잡고 끌면 옮겨진다 (칸 안 물건 끌기와 안 겹치게 제목줄만)
+for (const panel of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, $id('look-panel'), $id('build-panel')]) { // 인벤토리·도감·꾸미기 창: 제목줄을 잡고 끌면 옮겨진다 (칸 안 물건 끌기와 안 겹치게 제목줄만)
   let drag = null;
   const key = `panelPos:${panel.id}`;
   const saved = store.get(localStorage, key)?.split(',').map(Number);
@@ -2039,6 +2071,7 @@ const input = createInput({
     if (!name) return;
     if (name === 'skill1') { useSkill('strike'); return; } // A: 강타
     if (name === 'skills') { toggleSkillPanel(); return; } // K: 스킬 창
+    if (name === 'quests') { toggleQuestPanel(); return; } // J: 퀘스트 창
     if (name === 'behind') { local.recenter = me.targetRot + Math.PI; return; } // V: 누른 순간 보던 쪽의 등 뒤로 스르르 (그 뒤에 돌아도 따라가지 않음)
     if (name === 'jump') {
       // 더블 점프: 떠 있는 동안 한 번 더 누르면 앞으로 공중제비
@@ -2077,6 +2110,7 @@ const input = createInput({
     } else if (name === 'info') {
       infoPanel.classList.toggle('hidden');
       skillPanel.classList.add('hidden'); // 내 정보와 스킬 창은 같은 자리에 열려서 하나만
+      questPanel.classList.add('hidden');
       renderInfo();
     } else if (name === 'dex') {
       renderDex();
@@ -2317,7 +2351,7 @@ function attach(r) {
       $(p).bag.onRemove((_, f) => setBag(0, f));
       p.bag.forEach((n, f) => bag.set(f, n));
       renderInv();
-      $(p).listen('xp', (v, prev) => { showXp(v, prev); showCombatBtns(); });
+      $(p).listen('xp', (v, prev) => { showXp(v, prev); showCombatBtns(); renderQuests(); });
       $(p).listen('c', (v, prev) => setMoney(v ?? 0, prev));
       $(p).listen('own', (v) => { ownTools = ownList(v); applyOwn(); });
       $(p).listen('sk', (v, prev) => {
@@ -2332,6 +2366,7 @@ function attach(r) {
         const q = SKILL_QUESTS.strike;
         if (prev !== undefined && v > prev) toast(v >= q.n && !ownTools.includes(q.need) ? `📜 강타 퀘스트 ${v}/${q.n}: 이제 ${q.needName}만 만들면 돼요` : `📜 강타 퀘스트 ${v}/${q.n}`);
         renderSkills();
+        renderQuests();
       });
       $(p).listen('tut', (v) => { tutSaved = Math.max(tutSaved, v ?? 0); renderTut(); });
       if (!p.tut && !p.own && !p.c) setArrows(0); // 처음 시작한 학생: 이 브라우저에 예전 화살이 남아 있어도 비운다 (화살은 아직 브라우저에 저장)
@@ -2787,6 +2822,7 @@ function enterGame() {
   $id('dex-btn').classList.remove('hidden');
   $id('info-btn').classList.remove('hidden');
   $id('skills-btn').classList.remove('hidden');
+  $id('quest-btn').classList.remove('hidden');
   $id('chat-btn').classList.remove('hidden');
   ui.quick.classList.remove('hidden');
   $id('minimap').classList.remove('hidden');
