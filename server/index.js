@@ -7,7 +7,7 @@ import { WebSocketTransport } from '@colyseus/ws-transport';
 import { schema, MapSchema, ArraySchema, StateView } from '@colyseus/schema';
 import {
   ANIM, ANIM_MAX, TOOLS, ARROW, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook,
-  WORLD, FRUITS, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind,
+  WORLD, WOODS, STONES, FRUITS, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind,
   FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, SEEDS, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
   PORTALS, PORTAL, portalArrive, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS,
 } from '../shared/world.js';
@@ -16,8 +16,8 @@ import { setupBuild } from './build.js';
 import { setupHome } from './home.js';
 import { setupShop, hasTool, TUT_MAX, questKill, skillList } from './shop.js';
 import { MONEY_MAX, ownList, ownText, bagRoom } from '../shared/shop.js';
-import { rollLoot } from '../shared/loot.js';
-import { BUILDINGS, ALWAYS_OPEN, AGE_MAX, cleanVillage, onNewBridge, standing, inBuilt } from '../shared/ages.js';
+import { rollLoot, LOOT } from '../shared/loot.js';
+import { BUILDINGS, ALWAYS_OPEN, AGE_MAX, cleanVillage, onNewBridge, standing, inBuilt, CRAFTED } from '../shared/ages.js';
 import * as classes from './classes.js';
 import { houseSolid, inRooms, mapKey } from '../shared/house.js';
 import { verifyGoogle, FIREBASE_PROJECT } from './google-auth.js';
@@ -983,6 +983,14 @@ class VillageRoom extends Room {
       if (!p || typeof text !== 'string') return;
       const t = text.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40); // 줄바꿈 등 제어 문자는 뺀다
       if (!t) return;
+      // 실험용 명령 (테스트 서버에서만, 다른 사람에게는 안 보임): /teacher = 돈·재료 가득, /level n = 레벨 n 으로
+      if (FREE_LOOK && t === '/teacher') {
+        p.c = MONEY_MAX;
+        for (const { id } of [...WOODS, ...STONES, ...LOOT, ...CRAFTED]) p.bag.set(id, BAG_MAX);
+        return;
+      }
+      const lvCmd = FREE_LOOK && t.match(/^\/level (\d+)$/);
+      if (lvCmd) { const n = Math.min(99, Math.max(1, +lvCmd[1])); p.xp = 100 * n * (n - 1); return; } // levelOf 가 n 이 되는 첫 경험치
       const now = Date.now();
       if (now - (client.userData?.sayAt ?? 0) < 700) return;
       client.userData = { ...client.userData, sayAt: now };
