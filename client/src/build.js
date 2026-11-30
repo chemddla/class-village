@@ -440,3 +440,20 @@ export function nearSite(x, z) {
   }
   return best;
 }
+
+// ── 우리반 진행상황 (오른쪽 위): 건물마다 지금 단계와 이번 단계 재료가 얼마나 모였는지 ──
+export function renderProgress(el, v) {
+  const rows = Object.entries(BUILDINGS).map(([id, b]) => {
+    const done = builtAge(v, id);
+    const lv = buildLevel(v, id);
+    const st = siteStep(v, id);
+    const state = done ? `${ageOf(done).name} 완성` : lv ? `Lv${lv}` : '빈 터';
+    let need = 0;
+    let got = 0;
+    for (const [m, n] of Object.entries(st?.need ?? {})) { need += n; got += Math.min(n, st.got[m] ?? 0); }
+    const note = !st ? '다 지었어요 🎉' : !v.open.includes(id) ? '아직 안 열림' : `${stepNames(st.age, id)[st.s]} 재료 ${got}/${need}`;
+    const pct = st && need ? (got / need) * 100 : st ? 0 : 100;
+    return `<li><div class="nm"><b>${b.name}</b> <small>${state}</small><span>${note}</span></div><div class="bar"><i style="width:${pct}%"></i></div></li>`;
+  });
+  el.innerHTML = `<p class="build-age">지금은 <b>${ageOf(v.age).name}</b></p><ul>${rows.join('')}</ul>`;
+}

@@ -65,6 +65,17 @@ button, input, textarea, select { font-family: inherit; }
 #keys-help dl { display: grid; grid-template-columns: auto auto; gap: 4px 10px; margin: 8px 0 2px; font-size: 13px; }
 #keys-help dt { font-weight: 900; text-align: right; }
 #keys-help dd { margin: 0; font-weight: 500; }
+#tut-again { display: block; width: 100%; margin-top: 8px; padding: 6px 10px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
+#progress { pointer-events: auto; border-radius: 16px; }
+#progress summary { cursor: pointer; list-style: none; }
+#progress-list { width: min(280px, calc(100vw - 48px)); max-height: 60vh; overflow: auto; margin-top: 8px; }
+#progress-list ul { list-style: none; margin: 0; padding: 0; }
+#progress-list li { padding: 5px 0; border-bottom: 1px dashed #eee3cf; font-size: 13px; }
+#progress-list .nm { display: flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline; }
+#progress-list .nm small { color: var(--muted); font-weight: 700; }
+#progress-list .nm span { margin-left: auto; font-size: 12px; font-weight: 500; }
+#progress-list .bar { height: 6px; border-radius: 3px; background: #efe5d2; margin-top: 3px; overflow: hidden; }
+#progress-list .bar i { display: block; height: 100%; background: #8cc66a; }
 /* 체력·마나: 아이콘 + 막대 + 숫자. 줄어든 만큼은 연한 잔상이 잠깐 남았다가 따라 줄어든다 */
 #stats { display: flex; flex-direction: column; gap: 5px; padding: 8px 12px 8px 8px; border-radius: 18px; }
 #stats .stat { display: flex; align-items: center; gap: 6px; }

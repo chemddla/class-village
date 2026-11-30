@@ -8,7 +8,7 @@ import {
   BUILT_HOOK, PLOTS,
 } from '../../shared/world.js';
 import { BUILDINGS, CRAFTED, CRAFT_BY_ID, onNewBridge, inBuilt, ageOf, stepNames, BUILD_REACH, signOf, buildLevel, standing } from '../../shared/ages.js';
-import { createBuildSites, renderBuildPanel, nearSite } from './build.js';
+import { createBuildSites, renderBuildPanel, renderProgress, nearSite } from './build.js';
 import { createCounter, createWorkbench, renderShopPanel, renderMakePanel, createTutorial, tutAdvance, TUT, fmtC } from './shop.js';
 import { ownList, SHOP_REACH, GOOD_BY_ID, RECIPE_BY_ID, itemName } from '../../shared/shop.js';
 import { LOOT, LOOT_BY_ID } from '../../shared/loot.js';
@@ -1292,6 +1292,13 @@ const tut = createTutorial($id('tutorial'), {
   onSkip: () => { tutSkipped = true; store.set(sessionStorage, 'tutSkip', '1'); renderTut(); },
   onAck: () => { tutFlags.ack = true; renderTut(); },
 });
+// 조작키 창의 '튜토리얼 다시 보기': 숨긴 안내를 다시 켠다 (다 마쳤으면 알려만 준다)
+$id('tut-again').onclick = () => {
+  if (tutStep >= TUT.length) { toast('🎉 마을 생활 안내를 이미 모두 마쳤어요!'); return; }
+  tutSkipped = false;
+  store.set(sessionStorage, 'tutSkip', '0');
+  renderTut();
+};
 function renderTut() {
   if (!me || tutSaved < 0) return;
   const next = tutAdvance(Math.max(tutStep, tutSaved), { bag, money, own: ownTools, dex, lv: levelOf(myXp).lv, job: myJob, skills: mySkills, flags: tutFlags, shopLv: buildLevel(villageBuild, 'shop'), smithLv: buildLevel(villageBuild, 'smithy'), hallLv: buildLevel(villageBuild, 'townhall') });
@@ -2605,7 +2612,7 @@ function attach(r) {
     if (char && typeof text === 'string') char.say(text, Math.min(7, 2.5 + text.length * 0.12));
   });
   // 마을 공동 건설 (server/build.js)
-  r.onMessage('village', (v) => { villageBuild = v; villageStanding = standing(v); renderShop(); buildSites.update(v); renderPlotNames(v); renderBuild(); renderTut(); });
+  r.onMessage('village', (v) => { villageBuild = v; villageStanding = standing(v); renderShop(); buildSites.update(v); renderPlotNames(v); renderBuild(); renderTut(); renderProgress($id('progress-list'), v); });
   r.send('village'); // 받기를 걸어 둔 뒤에 달라고 한다 (들어올 때·다시 붙을 때)
   r.onMessage('built', ([id, age, step, who]) => {
     const b = BUILDINGS[id];
