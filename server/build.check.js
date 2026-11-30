@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { toCm } from '../shared/world.js';
-import { signOf, buildLevel } from '../shared/ages.js';
+import { signOf, buildLevel, BUILDINGS } from '../shared/ages.js';
 import { setupBuild } from './build.js';
 import * as classes from './classes.js';
 
@@ -77,32 +77,22 @@ assert.match(said.at(-1)[1], /작업장을\(를\) 먼저 Lv1/);
 const mains = (s) => { v.work.shop = { s, got: {} }; v.work.smithy = { s, got: {} }; };
 p.c = 99999; // 상점이 서면 마을회관 레벨업에도 돈이 든다
 mains(1);
-for (const m of ['oak', 'birch', 'graystone', 'redstone', 'coin']) give('townhall', m, 999); // Lv2
-assert.equal(buildLevel(v, 'townhall'), 2);
-p.bag.set('oakHard', 30);
-p.bag.set('peachwood', 50);
-mains(2);
-for (const m of ['oak', 'pine', 'birch', 'peachwood', 'hardwood', 'coin']) give('townhall', m, 999); // Lv3
-assert.equal(buildLevel(v, 'townhall'), 3);
-p.bag.set('darkstone', 50);
-p.bag.set('loot_pigeon', 40);
-mains(3);
-for (const m of ['graystone', 'redstone', 'darkstone', 'coin']) give('townhall', m, 999); // Lv4
-give('townhall', 'feather', 20);
-assert.equal(buildLevel(v, 'townhall'), 4);
-assert.ok(!v.built.townhall, 'Lv4 는 아직 완성 아님');
-p.bag.set('oakOld', 5);
-p.bag.set('flower_pink', 30);
-mains(4);
-give('townhall', 'coin', 999);
-give('townhall', 'oldwood', 5); // Lv5: 고목 5 · 꽃 30 · 깃털 20
-give('townhall', 'flower', 30);
-give('townhall', 'feather', 20);
+// Lv2~5: 표의 재료를 묶음마다 한 가지 물건으로 가방에 넣고 다 낸다
+const ITEM = { wood: 'oak', stone: 'stone', graystone: 'stone', hardwood: 'oakHard', oldwood: 'oakOld', flower: 'flower_pink', fruit: 'peach', feather: 'loot_pigeon', fluff: 'loot_fluff', lead: 'loot_lead', eraser: 'loot_eraser', whisker: 'loot_whisker', fish: 'medaka', bug: 'ladybug', fossil: 'shellfossil' };
+const steps = BUILDINGS.townhall.ages[0].steps;
+for (let s = 1; s < 5; s++) {
+  mains(s);
+  for (const [m, n] of Object.entries(steps[s])) { p.bag.set(ITEM[m] ?? m, n); give('townhall', m, n); }
+  give('townhall', 'coin', 999);
+  if (s < 4) assert.equal(buildLevel(v, 'townhall'), s + 1, `Lv${s + 1}`);
+}
 assert.equal(v.built.townhall, 1, '마을회관 나무 건물 완성 (Lv5)');
 assert.equal(buildLevel(v, 'townhall'), 5);
 assert.ok(!v.work.townhall);
-assert.equal(v.thanks.townhall['시험'], 90 + 160 + 140 + 120 + 55, '돈은 고마운 친구 수에 안 셈');
-assert.equal(p.c, 99999 - 2 * (160 + 140 + 120 + 55), '레벨업마다 재료 1개당 2C');
+const sum = (st) => Object.values(st).reduce((t, n) => t + n, 0);
+const lv25 = steps.slice(1).reduce((t, st) => t + sum(st), 0);
+assert.equal(v.thanks.townhall['시험'], sum(steps[0]) + lv25, '돈은 고마운 친구 수에 안 셈');
+assert.equal(p.c, 99999 - 2 * lv25, '레벨업마다 재료 1개당 2C');
 assert.equal(v.age, 1, '보스 전에는 1시대');
 
 // 다음 시대 건물은 아직 못 짓는다 · 판자 다듬기도 못 한다
@@ -119,6 +109,7 @@ assert.ok(sent.some(([t, m]) => t === 'age' && m[0] === 2));
 // 2시대: 마을회관 먼저, 다른 건물은 그다음 · 작업장이 없으면 다듬기 안 됨
 at('workshop');
 p.bag.set('stone', 99);
+p.bag.set('birch', 5);
 give('workshop', 'birch', 1);
 assert.ok(v.work.workshop, '1시대 공방은 2시대에도 지을 수 있음');
 v.built.shop = 1;

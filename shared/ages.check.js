@@ -1,7 +1,7 @@
 // 마을 시대 규칙 자가 점검: node shared/ages.check.js
 import assert from 'node:assert/strict';
 import { PLOTS } from './world.js';
-import { AGES, MATS, BUILDINGS, BUILD_STEPS, WOOD_LEVELS, HOUSE_STAGES, matOf, canBuild, canAdvance, matOpen, buildLevel, standing, inBuilt, siteStep, BUILD_COIN, newVillage } from './ages.js';
+import { AGES, MATS, BUILDINGS, BUILD_STEPS, WOOD_LEVELS, HOUSE_STAGES, matOf, canBuild, canAdvance, matOpen, buildLevel, standing, inBuilt, siteStep, BUILD_COIN, newVillage, MAT_FROM, BRIDGE_PLOTS } from './ages.js';
 import { RECIPE_BY_ID, cannotMake } from './shop.js';
 
 // 건물 터마다 공사가 있고, 나무 시대는 Lv1~5 (레벨마다 열리는 것 하나씩), 돌 시대는 세 단계. 그 시대에 쓸 수 있는 재료만 쓴다
@@ -18,6 +18,16 @@ for (const [id, b] of Object.entries(BUILDINGS)) {
     }
   });
 }
+// 나무 시대 레벨 공사: 도구·몬스터가 열리기 전 단계에는 그 재료를 안 쓴다 (다리는 아무것도 안 기다리니 MAT_FROM 재료를 안 씀)
+// 묶음(목재·돌멩이)과 그 안의 낱개 종류를 한 단계에 함께 넣지 않는다
+for (const [id, b] of Object.entries(BUILDINGS)) b.ages[0].steps.forEach((st, s) => {
+  for (const m of Object.keys(st)) {
+    const from = BRIDGE_PLOTS.includes(id) ? (m in MAT_FROM ? 99 : 0) : (MAT_FROM[m] ?? 0);
+    assert.ok(s >= from, `${b.name} Lv${s + 1}: ${MATS[m].name} 은 아직 못 구함`);
+  }
+  if (st.wood) assert.ok(!['branch', 'oak', 'pine', 'birch', 'peachwood'].some((m) => m in st && m !== 'branch'), `${b.name} Lv${s + 1}: 목재와 나무 종류 함께`);
+  if (st.stone) assert.ok(!['graystone', 'redstone', 'darkstone'].some((m) => m in st), `${b.name} Lv${s + 1}: 돌멩이와 돌 종류 함께`);
+});
 for (const h of HOUSE_STAGES) for (const m of Object.keys(h.cost)) assert.ok(MATS[m].age <= h.age, `${h.name}: ${m}`);
 assert.ok(AGES[0].lv[1] === 20 && AGES[0].field === 'field');
 
@@ -84,8 +94,8 @@ assert.ok(!canAdvance(v), '마지막 시대');
   assert.equal(siteStep(w, 'bridgeW').need.coin, undefined);
   assert.equal(siteStep(w, 'board').need.coin, BUILD_COIN * 10, '나중에 여는 건물은 Lv1 도 돈');
   w.work.townhall = { s: 1, got: {} }; // 마을회관 Lv2 올리기
-  assert.equal(siteStep(w, 'townhall').need.coin, BUILD_COIN * 160);
-  assert.equal(siteStep(w, 'shop').need.coin, BUILD_COIN * 80, '상점 Lv2 올리기도 돈');
+  assert.equal(siteStep(w, 'townhall').need.coin, BUILD_COIN * 215);
+  assert.equal(siteStep(w, 'shop').need.coin, BUILD_COIN * 140, '상점 Lv2 올리기도 돈');
   const c = { bag: new Map([['oak', 9]]), own: [], lv: 1, job: '', smith: 0 };
   const g = { ...c, bag: new Map([['oak', 9], ['stone', 9]]), smith: 1 };
   assert.equal(cannotMake(RECIPE_BY_ID.club, g), '');

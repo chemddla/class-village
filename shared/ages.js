@@ -4,7 +4,7 @@
 //   다음 사냥터가 열리고, 작업장에서 판자·돌블록을 다듬을 수 있고, 마을회관부터 2시대 건물로 올릴 수 있다.
 //   마을회관이 2시대로 올라가면 다른 건물도 차례로 올릴 수 있다.
 // (건설 기능 자체는 아직 없다: 이 파일은 그 기능이 따를 규칙과 첫 재료 양이다. docs/마을_건설_설계.md 2장)
-import { WOODS, WOOD_BY_ID, STONES, STONE_BY_ID, FLOWER_BY_ID, FRUITS, PLOTS, plotSign, SHOP_COUNTER, BRIDGE, riverCenterZ, RIVER_HALF_WIDTH } from './world.js';
+import { WOODS, WOOD_BY_ID, STONES, STONE_BY_ID, FLOWER_BY_ID, FRUITS, FISH_BY_ID, BUG_BY_ID, FOSSIL_BY_ID, PLOTS, plotSign, SHOP_COUNTER, BRIDGE, riverCenterZ, RIVER_HALF_WIDTH } from './world.js';
 import { LOOT } from './loot.js';
 
 // 시대 목록. field: 그 시대의 사냥터 · lv: 사냥터 몬스터 레벨 · boss: 이 시대를 끝내려면 반이 잡아야 하는 보스
@@ -33,6 +33,10 @@ export const MATS = {
   shinystone: { name: '반짝이는 돌', age: 1, has: (id) => id === 'shinystone' },
   flower: { name: '꽃', age: 1, has: (id) => !!FLOWER_BY_ID[id] },
   fruit: { name: '과일', age: 1, has: (id) => FRUITS.includes(id) },
+  // 낚시·곤충 채집·화석 캐기로 얻는 것 (아무 종류나). 도구가 작업장 레벨 따라 열리므로 그 뒤 레벨 공사에만 쓴다 (MAT_FROM)
+  fish: { name: '물고기', age: 1, has: (id) => !!FISH_BY_ID[id] },
+  bug: { name: '곤충', age: 1, has: (id) => !!BUG_BY_ID[id] },
+  fossil: { name: '화석', age: 1, has: (id) => !!FOSSIL_BY_ID[id] },
   // 몬스터 부산물 (shared/loot.js): 깃털 세 가지는 '깃털' 하나로, 나머지는 몬스터마다 하나씩
   feather: { name: '깃털', age: 1, has: (id) => LOOT.some((l) => l.mat === 'feather' && l.id === id) },
   ...Object.fromEntries(LOOT.filter((l) => l.mat !== 'feather').map((l) => [l.mat, { name: l.name, age: 1, has: (id) => id === l.id }])),
@@ -61,64 +65,65 @@ export const BUILD_STEPS = ['터 다지기', '뼈대', '완성']; // 2시대 공
 export const WOOD_LEVELS = 5; // 나무 시대 건물 레벨 끝
 // 시대마다 단계 이름 (나무 시대는 레벨)
 export const stepNames = (age, id) => (age === 1 ? BUILDINGS[id].ages[0].steps.map((_, i) => `Lv${i + 1}`) : BUILD_STEPS);
+// 나무 시대 레벨 공사에 이 재료를 처음 쓸 수 있는 단계 번호 (0 = Lv1 공사). 작업장 Lv n 이 n 번째 도구를 열고,
+// 마을회관 Lv n+1 공사는 작업장 Lv n 이 먼저라서, 단계 s 공사 때는 작업장이 늘 Lv s 이상이다:
+// 삽(작업장 Lv2) → 화석 · 잠자리채(Lv3) → 곤충 · 낚싯대(Lv4) → 물고기. 몬스터 부산물은 몬스터 레벨이 오르는 순서
+// 다리는 마을회관을 기다리지 않으므로 여기 든 재료를 안 쓴다. 표에 없는 재료(나무·돌·꽃·과일·솜털·깃털)는 처음부터
+export const MAT_FROM = { lead: 1, spring: 1, crayon: 1, fossil: 2, eraser: 2, bug: 3, whisker: 3, fish: 4, ironcase: 4 };
+// 레벨마다 드는 양이 늘고(Lv1 ≈ 10~90 → Lv5 ≈ 150~380), 레벨이 오를수록 낚시·채집·화석·사냥 재료가 섞인다
+const BRIDGE_WOOD = { look: '통나무 다리', steps: [{ oak: 40 }, { oak: 40, pine: 40, darkstone: 30 }, { hardwood: 30, branch: 50, graystone: 50, fluff: 15 }, { oak: 60, birch: 40, darkstone: 40, graystone: 40, feather: 20 }, { wood: 100, hardwood: 40, oldwood: 4, flower: 60, fruit: 30 }],
+  opens: ['강 건너기 (다리가 생겨요)', '난간 · 다리 위에서 낚시 (준비 중)', '다리 등불 (준비 중)', '쉼터 의자 (준비 중)', '꽃 장식 · 기념 표지판 (준비 중)'] };
+const BRIDGE_STONE = { look: '돌 받침 판자 다리', steps: [{ stoneblock: 40 }, { plank: 60 }, { plank: 30, hardwood: 20 }] };
 export const BUILDINGS = {
-  bridgeW: { name: '서쪽 다리', ages: [
-    { look: '통나무 다리', steps: [{ oak: 40 }, { oak: 30, pine: 30, darkstone: 20 }, { hardwood: 20, branch: 20 }, { oak: 40, birch: 20, darkstone: 20, graystone: 20 }, { hardwood: 20, flower: 20 }],
-      opens: ['강 건너기 (다리가 생겨요)', '난간 · 다리 위에서 낚시 (준비 중)', '다리 등불 (준비 중)', '쉼터 의자 (준비 중)', '꽃 장식 · 기념 표지판 (준비 중)'] },
-    { look: '돌 받침 판자 다리', steps: [{ stoneblock: 40 }, { plank: 60 }, { plank: 30, hardwood: 20 }] },
-  ] },
-  bridgeE: { name: '동쪽 다리', ages: [
-    { look: '통나무 다리', steps: [{ oak: 40 }, { oak: 30, pine: 30, darkstone: 20 }, { hardwood: 20, branch: 20 }, { oak: 40, birch: 20, darkstone: 20, graystone: 20 }, { hardwood: 20, flower: 20 }],
-      opens: ['강 건너기 (다리가 생겨요)', '난간 · 다리 위에서 낚시 (준비 중)', '다리 등불 (준비 중)', '쉼터 의자 (준비 중)', '꽃 장식 · 기념 표지판 (준비 중)'] },
-    { look: '돌 받침 판자 다리', steps: [{ stoneblock: 40 }, { plank: 60 }, { plank: 30, hardwood: 20 }] },
-  ] },
+  bridgeW: { name: '서쪽 다리', ages: [BRIDGE_WOOD, BRIDGE_STONE] },
+  bridgeE: { name: '동쪽 다리', ages: [BRIDGE_WOOD, BRIDGE_STONE] },
   shop: { name: '상점', ages: [
-    { look: '통나무 가판대 + 천막', steps: [{ pine: 30, graystone: 10 }, { pine: 30, birch: 30, branch: 20 }, { pine: 40, oak: 40, graystone: 20, redstone: 20, fluff: 10 }, { birch: 50, peachwood: 50, hardwood: 15 }, { oldwood: 3, graystone: 30, redstone: 30, fluff: 20 }],
+    { look: '통나무 가판대 + 천막', steps: [{ pine: 30, graystone: 10 }, { pine: 40, birch: 40, branch: 30, fruit: 15, flower: 15 }, { pine: 50, oak: 50, graystone: 30, redstone: 30, fluff: 20, crayon: 10 }, { birch: 70, peachwood: 70, hardwood: 20, spring: 15, fossil: 5, bug: 15 }, { wood: 120, oldwood: 5, graystone: 40, redstone: 40, fluff: 30, fossil: 8, bug: 15, fish: 20 }],
       opens: ['계산대: 과일·꽃 팔기', '곤충 팔기', '물고기 팔기', '꽃씨 사기', '화석 팔기'] },
     { look: '판자 가게 (진열창)', steps: [{ stoneblock: 60 }, { plank: 120 }, { plank: 40, shinystone: 10, oldwood: 5 }] },
   ] },
   smithy: { name: '작업장', ages: [
-    { look: '돌 화덕 + 통나무 지붕 작업장', steps: [{ oak: 30, darkstone: 15 }, { oak: 25, pine: 25, darkstone: 20, redstone: 20 }, { darkstone: 40, redstone: 40, hardwood: 10, fluff: 10 }, { oak: 50, birch: 50, graystone: 30, darkstone: 30, spring: 10 }, { shinystone: 10, hardwood: 20, eraser: 15 }],
+    { look: '돌 화덕 + 통나무 지붕 작업장', steps: [{ oak: 30, darkstone: 15 }, { oak: 35, pine: 35, darkstone: 30, redstone: 30, lead: 10 }, { darkstone: 60, redstone: 60, hardwood: 15, fluff: 15, spring: 15, fossil: 3 }, { oak: 60, birch: 60, graystone: 40, darkstone: 40, spring: 20, eraser: 15, bug: 10 }, { stone: 100, shinystone: 15, hardwood: 30, oldwood: 4, lead: 20, eraser: 25, whisker: 15, fossil: 6, fish: 15 }],
       opens: ['나무 몽둥이 만들기', '나무 삽 만들기', '잠자리채 만들기', '나무 낚싯대 만들기', '직업 무기(Lv10 전직)·화살 만들기'] },
     { look: '돌블록 굴뚝 작업장', steps: [{ stoneblock: 80 }, { plank: 80 }, { stoneblock: 40, shinystone: 20 }] },
   ] },
   townhall: { name: '마을회관', ages: [
-    { look: '큰 통나무집 (모닥불 마당)', steps: [{ oak: 30, pine: 30, graystone: 30 }, { oak: 50, birch: 50, graystone: 30, redstone: 30 }, { oak: 30, pine: 30, birch: 30, peachwood: 30, hardwood: 20 }, { graystone: 35, redstone: 35, darkstone: 30, feather: 20 }, { oldwood: 5, flower: 30, feather: 20 }],
+    { look: '큰 통나무집 (모닥불 마당)', steps: [{ oak: 30, pine: 30, graystone: 30 }, { oak: 60, birch: 60, graystone: 40, redstone: 40, fluff: 15 }, { oak: 50, pine: 50, birch: 50, peachwood: 50, hardwood: 30, lead: 20, fossil: 5 }, { graystone: 70, redstone: 70, darkstone: 70, hardwood: 30, feather: 40, eraser: 20, bug: 15 }, { wood: 150, oldwood: 8, shinystone: 15, flower: 60, fruit: 40, feather: 40, whisker: 20, fossil: 8, fish: 20 }],
       opens: ['선생님 공지 보기 (준비 중)', '공동 건설 현황판 (준비 중)', '고마운 친구들 순위 (준비 중)', '집 터 나눠 주기 (준비 중)', '다음 시대 열기 (필드보스도 잡아야 해요)'] },
     { look: '판자 벽 + 돌 기초 회관 (종탑)', steps: [{ stoneblock: 100 }, { plank: 150 }, { shinystone: 15, oldwood: 5, flower: 30 }] },
   ] },
   workshop: { name: '가구 공방', ages: [
-    { look: '통나무 오두막 공방', steps: [{ birch: 40 }, { birch: 30, pine: 30, branch: 20 }, { birch: 40, peachwood: 40, hardwood: 15 }, { oak: 30, peachwood: 30, eraser: 15, spring: 10 }, { oldwood: 5, hardwood: 20 }],
+    { look: '통나무 오두막 공방', steps: [{ birch: 40, pine: 20 }, { birch: 40, pine: 40, branch: 30, lead: 10 }, { birch: 50, peachwood: 50, hardwood: 20, spring: 15, fossil: 3 }, { oak: 50, peachwood: 50, spring: 15, crayon: 15, eraser: 20, bug: 10 }, { wood: 120, hardwood: 30, oldwood: 6, eraser: 20, whisker: 10, fish: 10 }],
       opens: ['나무 의자 (준비 중)', '나무 책상 (준비 중)', '침대 (준비 중)', '옷장·책장 (준비 중)', '나무 종류별 가구 (준비 중)'] },
     { look: '판자 공방 (큰 작업대)', steps: [{ stoneblock: 40 }, { plank: 150 }, { oldwood: 10 }] },
   ] },
   board: { name: '마을 게시판', ages: [
-    { look: '통나무 기둥 게시판', steps: [{ pine: 10 }, { pine: 15, branch: 10 }, { birch: 20, lead: 5 }, { oak: 20, graystone: 10 }, { branch: 20, lead: 10 }],
+    { look: '통나무 기둥 게시판', steps: [{ pine: 10 }, { pine: 20, branch: 20, lead: 10 }, { birch: 30, graystone: 15, lead: 15, crayon: 10 }, { oak: 40, graystone: 30, crayon: 15, bug: 5 }, { branch: 40, feather: 20, lead: 20, crayon: 20, fossil: 3 }],
       opens: ['선생님 공지 붙이기 (준비 중)', '오늘의 할 일 (준비 중)', '친구에게 쪽지 (준비 중)', '반 투표 (준비 중)', '이번 주 칭찬 친구 (준비 중)'] },
     { look: '지붕 달린 판자 게시판', steps: [{ stoneblock: 10 }, { plank: 20 }, { plank: 10 }] },
   ] },
   seed: { name: '꽃집', ages: [
-    { look: '통나무 꽃 수레', steps: [{ peachwood: 20, flower: 10 }, { birch: 30, branch: 20 }, { peachwood: 20, birch: 20, flower: 20 }, { redstone: 30, crayon: 10 }, { flower: 40, crayon: 10 }],
+    { look: '통나무 꽃 수레', steps: [{ peachwood: 20, flower: 10 }, { birch: 30, branch: 25, flower: 20, fluff: 10 }, { peachwood: 30, birch: 30, flower: 30, fruit: 10, crayon: 15 }, { redstone: 40, flower: 40, crayon: 20, bug: 20 }, { shinystone: 5, flower: 80, fruit: 30, crayon: 25, bug: 15 }],
       opens: ['꽃 사 주기 (준비 중)', '꽃씨 더 팔기 (준비 중)', '꽃다발 만들기 (준비 중)', '화분 만들기 (준비 중)', '희귀한 꽃씨 (준비 중)'] },
     { look: '판자 꽃집 (유리 온실)', steps: [{ stoneblock: 30 }, { plank: 60 }, { shinystone: 10, flower: 40 }] },
   ] },
   orchard: { name: '공동 과수원', ages: [
-    { look: '나뭇가지 울타리 과수원', steps: [{ branch: 30 }, { peachwood: 40, branch: 30 }, { peachwood: 30, oak: 30, fruit: 20 }, { graystone: 20, redstone: 20, fruit: 30 }, { hardwood: 10, fruit: 40 }],
+    { look: '나뭇가지 울타리 과수원', steps: [{ branch: 30 }, { peachwood: 40, branch: 30, fruit: 10 }, { peachwood: 40, oak: 40, fruit: 25, fluff: 10 }, { graystone: 30, redstone: 30, fruit: 40, bug: 15 }, { hardwood: 20, fruit: 60, flower: 30, feather: 10, bug: 10 }],
       opens: ['과일나무 1그루 (준비 중)', '함께 물 주기 (준비 중)', '과일나무 더 (준비 중)', '다른 과일 (준비 중)', '황금 과일 (준비 중)'] },
     { look: '돌담 과수원 + 물레방아', steps: [{ stoneblock: 60 }, { plank: 60 }, { fruit: 60 }] },
   ] },
   museum: { name: '박물관', ages: [
-    { look: '통나무 전시 오두막', steps: [{ oak: 50, graystone: 30 }, { oak: 40, birch: 40, graystone: 30, darkstone: 30 }, { birch: 50, pine: 50, hardwood: 20 }, { shinystone: 10, darkstone: 30, redstone: 30 }, { oldwood: 3, ironcase: 1 }],
+    { look: '통나무 전시 오두막', steps: [{ oak: 50, graystone: 30 }, { oak: 50, birch: 50, graystone: 30, darkstone: 30, feather: 15 }, { birch: 60, pine: 60, hardwood: 20, lead: 10, crayon: 10, fossil: 8 }, { shinystone: 10, darkstone: 40, redstone: 40, eraser: 15, fossil: 10, bug: 20 }, { oldwood: 4, shinystone: 10, whisker: 10, fossil: 12, bug: 15, fish: 25, ironcase: 3 }],
       opens: ['물고기 기증 (준비 중)', '곤충 기증 (준비 중)', '화석 기증 (준비 중)', '몬스터 부산물 전시 (준비 중)', '보스 전시관 (준비 중)'] },
     { look: '돌블록 박물관 (기둥 입구)', steps: [{ stoneblock: 200 }, { plank: 200 }, { shinystone: 20 }] },
   ] },
   dock: { name: '부두', ages: [
-    { look: '통나무 뗏목 부두', steps: [{ pine: 30 }, { pine: 25, oak: 25, hardwood: 10 }, { hardwood: 30 }, { oak: 30, birch: 30, branch: 40 }, { hardwood: 20, oldwood: 2 }],
+    { look: '통나무 뗏목 부두', steps: [{ pine: 30 }, { pine: 35, oak: 35, hardwood: 10, spring: 5 }, { hardwood: 30, branch: 40, darkstone: 30, fossil: 3 }, { oak: 40, birch: 40, branch: 40, spring: 15, bug: 10 }, { wood: 80, hardwood: 30, oldwood: 3, spring: 15, fish: 40 }],
       opens: ['바다 쪽 낚시 자리 (준비 중)', '큰 물고기 (준비 중)', '뗏목 (준비 중)', '낚시 대회 (준비 중)', '전설의 물고기 (준비 중)'] },
     { look: '판자 부두 + 낚시 오두막', steps: [{ stoneblock: 40 }, { plank: 150 }, { hardwood: 40 }] },
   ] },
   lighthouse: { name: '등대', ages: [
-    { look: '나무 망루 봉화대', steps: [{ pine: 60 }, { pine: 50, oak: 50, redstone: 40 }, { hardwood: 40 }, { redstone: 30, graystone: 25, darkstone: 25, shinystone: 10 }, { oldwood: 5, shinystone: 20 }],
+    { look: '나무 망루 봉화대', steps: [{ pine: 60 }, { pine: 50, oak: 50, redstone: 40, fluff: 10 }, { hardwood: 40, graystone: 40, darkstone: 40, crayon: 15, fossil: 4 }, { redstone: 50, graystone: 40, darkstone: 40, shinystone: 10, eraser: 15, bug: 10 }, { wood: 100, oldwood: 6, shinystone: 20, whisker: 15, fish: 20, ironcase: 3 }],
       opens: ['망루에서 멀리 보기 (준비 중)', '봉화 (준비 중)', '밤 불빛 (준비 중)', '반 깃발 (준비 중)', '반 전체 기념 칭호 (준비 중)'] },
     { look: '돌블록 등대', steps: [{ stoneblock: 400 }, { shinystone: 60 }, { goldwood: 3, ironcase: 5 }] },
   ] },
