@@ -24,7 +24,7 @@ export function sellPrice(id) {
   const it = FISH_BY_ID[id] ?? BUG_BY_ID[id] ?? FOSSIL_BY_ID[id];
   if (it?.price) return it.price;
   if (FRUIT_NAMES[id]) return FRUIT_PRICE;
-  if (FLOWER_BY_ID[id]) return FLOWER_PRICE;
+  if (FLOWER_BY_ID[id]) return FLOWER_BY_ID[id].price ?? FLOWER_PRICE; // 희귀한 색일수록 비싸다
   if (SEED_BY_ID[id]) return Math.floor(SEED_BY_ID[id].price / 2);
   return 0;
 }
@@ -47,7 +47,8 @@ export const itemName = (id) => (id === 'woodnet' ? '나무 그물' : petOf(id) 
   ?? FOSSIL_BY_ID[id]?.name ?? LOOT_BY_ID[id]?.name ?? FLOWER_BY_ID[id]?.name ?? SEED_BY_ID[id]?.name ?? FRUIT_NAMES[id] ?? houseItem(id)?.name ?? id;
 
 // 상점에서 사는 것: 꽃씨뿐 (도구는 팔지 않는다. 도구·무기는 모두 작업장 터의 작업대에서 만든다)
-export const GOODS = SEEDS.map((sd) => ({ id: sd.id, item: sd.id, name: sd.name, price: sd.price, note: '구덩이에 심으면 꽃이 자라요' }));
+// 꽃씨는 빨강·노랑·하양만 판다 (다른 색은 대각선으로 심어 교배해서 얻는다)
+export const GOODS = SEEDS.filter((sd) => sd.shop).map((sd) => ({ id: sd.id, item: sd.id, name: sd.name, price: sd.price, note: '구덩이에 심고 물뿌리개로 하루에 한 번 물을 주면 자라요' }));
 export const GOOD_BY_ID = Object.fromEntries(GOODS.map((g) => [g.id, g]));
 
 // 작업대에서 만드는 것: 재료는 shared/ages.js 의 묶음 ('목재' = 흔한 목재 아무거나, '참나무 목재' = 참나무만). 도끼·곡괭이는 처음 흔든 나무가 무엇이든 만들게 아무 목재
@@ -58,6 +59,7 @@ export const RECIPES = [
   { id: 'club', tool: 'club', name: '나무 몽둥이', lv: 1, price: 30, cost: { oak: 4, graystone: 2 }, note: '누구나 쓰는 무기. 들고 Z로 몬스터를 때려요' },
   { id: 'axe', tool: 'axe', name: '나무 도끼', lv: 1, cost: { wood: 3 }, note: '나무를 찍어 목재·원목을 얻어요. 목재는 나무를 F로 흔들면 떨어져요' },
   { id: 'pickaxe', tool: 'pickaxe', name: '나무 곡괭이', lv: 1, cost: { wood: 4 }, note: '바위를 찍어 돌멩이를 얻어요' },
+  { id: 'can', tool: 'can', name: '물뿌리개', lv: 1, price: 20, cost: { wood: 3, stone: 2 }, note: '심은 꽃에 하루에 한 번 물을 주면 한 단계씩 자라요' },
   // 나무 그물: 가방에 드는 1회용 (stock). 체력이 절반 아래인 몬스터에게 던지면 잡을 수 있다 (shared/ages.js catchChance) → 사육장에 풀어 준다
   { id: 'woodnet', stock: 'woodnet', name: '나무 그물', lv: 1, price: 10, cost: { pine: 2, branch: 3, fluff: 1 }, note: '1번 쓰는 그물. 체력이 절반 아래인 몬스터 가까이에서 가방(I)의 그물을 눌러 던져요' },
   { id: 'shovel', tool: 'shovel', name: '나무 삽', lv: 2, price: 30, cost: { birch: 4, redstone: 1 }, note: '땅을 파요' },

@@ -78,7 +78,7 @@ const mains = (s) => { v.work.shop = { s, got: {} }; v.work.smithy = { s, got: {
 p.c = 99999; // 상점이 서면 마을회관 레벨업에도 돈이 든다
 mains(1);
 // Lv2~5: 표의 재료를 묶음마다 한 가지 물건으로 가방에 넣고 다 낸다
-const ITEM = { wood: 'oak', stone: 'stone', graystone: 'stone', hardwood: 'oakHard', oldwood: 'oakOld', flower: 'flower_pink', fruit: 'peach', feather: 'loot_pigeon', fluff: 'loot_fluff', lead: 'loot_lead', eraser: 'loot_eraser', whisker: 'loot_whisker', fish: 'medaka', bug: 'ladybug', fossil: 'shellfossil' };
+const ITEM = { wood: 'oak', stone: 'stone', graystone: 'stone', hardwood: 'oakHard', oldwood: 'oakOld', flower: 'flower_rose_pink', fruit: 'peach', feather: 'loot_pigeon', fluff: 'loot_fluff', lead: 'loot_lead', eraser: 'loot_eraser', whisker: 'loot_whisker', fish: 'medaka', bug: 'ladybug', fossil: 'shellfossil' };
 const steps = BUILDINGS.townhall.ages[0].steps;
 for (let s = 1; s < 5; s++) {
   mains(s);

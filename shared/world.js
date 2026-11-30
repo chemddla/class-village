@@ -60,10 +60,11 @@ export const ANIM = {
   SIT_DOWN: 69, // 밑동에 털썩 앉는 순간 (이어서 SIT)
   MINE: 70, MINE2: 71, MINE3: 72, // 곡괭이질: 머리 위로 들었다가 앞 바위에 내리찍기 · 박힌 곡괭이를 뽑아 이어 찍기 (같은 동작, 번갈아 재생)
   NET_THROW: 73, // 나무 그물 던지기: 오른손을 머리 뒤로 젖혔다가 한 발 내딛으며 앞으로 휙 (놓는 순간 그물이 날아간다)
+  WATER: 74, // 물뿌리개로 꽃에 물 주기: 앞으로 내밀어 기울이면 물줄기가 쏟아진다
 };
 export const ANIM_MAX = Math.max(...Object.values(ANIM));
 // 손에 드는 도구 (번호로 주고받음). 맨손은 채집
-export const TOOLS = ['none', 'axe', 'rod', 'club', 'woodSword', 'bow', 'net', 'staff', 'dagger', 'shovel', 'pickaxe']; // net: 잠자리채(+ 왼손 채집통), dagger: 나무 단검, shovel: 삽, pickaxe: 곡괭이
+export const TOOLS = ['none', 'axe', 'rod', 'club', 'woodSword', 'bow', 'net', 'staff', 'dagger', 'shovel', 'pickaxe', 'can']; // can: 물뿌리개, net: 잠자리채(+ 왼손 채집통), dagger: 나무 단검, shovel: 삽, pickaxe: 곡괭이
 // 활: 화살통에 넣고 다니는 화살 최대 개수 · 날아가는 빠르기(m/초) · 날아가는 거리(m)
 export const ARROW = { max: 30, speed: 24, range: 20 };
 // 마법 지팡이: 에너지 볼 한 발에 드는 마나 · 날아가는 빠르기(m/초) · 날아가는 거리(m)
@@ -80,7 +81,7 @@ export const FRUIT_HEAL = 30; // 과일 하나를 먹으면 차는 체력
 export const VILLAGE_FRUIT = 'peach'; // 마을 과일나무에 열리는 과일
 export const FIELD_FRUIT = 'apple'; // 들판 과일나무에 열리는 과일
 export const FRUIT_MAX = 5; // 과일나무 한 그루에 열리는 개수
-export const FRUIT_REGROW = 45; // 딴 과일이 다시 열리기까지 (초)
+export const FRUIT_REGROW = 1800; // 딴 과일이 다시 열리기까지 (초, 30분)
 export const BAG_MAX = 99; // 가방에 넣을 수 있는 과일 한 종류의 최대 개수
 // 레벨: 생활(줍기·곤충·물고기)과 몬스터 잡기로 경험치를 얻는다. 물고기는 별 개수(RARITY.stars)만큼 곱한다
 export const XP = { grab: 1, bug: 4, fish: 3, monster: 8 };
@@ -547,7 +548,7 @@ export function generateWorld(seed = 20261118) {
   for (let i = 0; i < 4160 && flowers.length < 2240; i++) {
     const x = (rand() * 2 - 1) * (HALF - 2);
     const z = (rand() * 2 - 1) * (HALF - 2);
-    if (ok(x, z, 0.3, all) && !nearRiver(x, z, RIVER_BANK_CLEAR)) flowers.push({ x, z, c: Math.floor(rand() * 4), s: 0.7 + rand() * 0.5 });
+    if (ok(x, z, 0.3, all) && !nearRiver(x, z, RIVER_BANK_CLEAR)) flowers.push({ x, z, c: Math.floor(rand() * 0), s: 0.7 + rand() * 0.5 });
   }
 
   // 꽃밭: 빈터마다 꺾을 수 있는 꽃이 빽빽이
@@ -557,7 +558,7 @@ export function generateWorld(seed = 20261118) {
       const d = Math.sqrt(rand()) * m.r;
       const x = m.x + Math.cos(a) * d;
       const z = m.z + Math.sin(a) * d;
-      if (ok(x, z, 0.3, all)) { flowers.push({ x, z, c: Math.floor(rand() * 4), s: 0.7 + rand() * 0.5 }); made++; }
+      if (ok(x, z, 0.3, all)) { flowers.push({ x, z, c: Math.floor(rand() * 0), s: 0.7 + rand() * 0.5 }); made++; }
     }
   }
   // 지형지물 (들판과 같은 모양, field.js propParts): 쓰러진 통나무·그루터기·덤불·버섯 무리는 숲 곳곳에,
@@ -596,7 +597,10 @@ export function generateWorld(seed = 20261118) {
     .sort((a, b) => a.d - b.d)
     .slice(0, 8)
     .map((o) => o.i);
-  return { seed, trees, rocks, flowers, colliders, fruitTrees, props, propCircles };
+  // 민들레는 곳곳에 드문드문: 만든 자리 중 여섯에 하나만 남긴다 (다른 것의 자리는 그대로 두려고 만든 뒤에 거른다)
+  // 마을 꽃은 장미: 만든 자리 중 여섯에 하나만 드문드문 남기고, 동네(9m 칸)마다 색을 정해 같은 색끼리 모여 핀 듯이 (c 1~4 = FLOWER_ITEMS 의 장미)
+  const roses = flowers.filter((_, i) => i % 6 === 0).map((f) => ({ ...f, c: 1 + ((Math.floor(f.x / 9) % 4) + (Math.floor(f.z / 9) % 4) + 8) % 4 }));
+  return { seed, trees, rocks, flowers: roses, colliders, fruitTrees, props, propCircles };
 }
 
 // ── 들판(저렙 사냥터, 가명): 마을 섬과 멀리 떨어진 곳에 따로 있는 맵. 걸어서는 못 가고 포탈로만 오간다 ──
@@ -742,7 +746,7 @@ function generateField(seed = 20261123) {
     const c = flowers.length % 8 ? flowers[flowers.length - 1] : null; // 8송이마다 새 무리
     const x = c ? c.x + (rand() * 2 - 1) * 1.6 : FIELD.x + rnd();
     const z = c ? c.z + (rand() * 2 - 1) * 1.6 : FIELD.z + rnd();
-    if (ok(x, z, 0.4, all) && Math.hypot(x - FIELD.x, z - FIELD.z) > 3.6) flowers.push({ x, z, c: Math.floor(rand() * 4), s: 0.7 + rand() * 0.5 });
+    if (ok(x, z, 0.4, all) && Math.hypot(x - FIELD.x, z - FIELD.z) > 3.6) flowers.push({ x, z, c: Math.floor(rand() * 0), s: 0.7 + rand() * 0.5 });
   }
   // 사과나무: 가운데 공터에서 가까운 둥근 나무 4그루 (FIELD_MAP.trees 번호)
   const fruitTrees = trees.map((t, i) => ({ i, d: Math.hypot(t.x - FIELD.x, t.z - FIELD.z), k: t.kind }))
@@ -752,7 +756,7 @@ function generateField(seed = 20261123) {
   colliders.push(...portalPillars(gate));
   colliders.push({ x: gate.x + 2.6, z: gate.z - 1.2, r: 0.2 }); // 들판 표지판
   colliders.push(...propCircles);
-  return { trees, rocks, colliders, props, propCircles, flowers, fruitTrees };
+  return { trees, rocks, colliders, props, propCircles, flowers: flowers.filter((_, i) => i % 4 === 0), fruitTrees }; // 들판 민들레도 드문드문
 }
 // 지형지물 부딪힘 원: 통나무는 길쭉해서 원 셋을 늘어놓고, 바위 언덕은 덩이마다 (모양은 field.js propParts 와 맞춤)
 function propCirclesOf(props) {
@@ -998,7 +1002,7 @@ export const WOOD_STOCK = 5; // 나무 한 그루에서 연달아 나오는 목�
 export const WOOD_REGROW = 40; // 쉰 나무에 목재가 하나씩 다시 차는 시간 (초)
 export const TREE_REGROW = 180; // 목재를 다 베어 쓰러진 나무가 밑동에서 다시 자라기까지 (초)
 // 생활 도구 내구도: 이만큼 쓰면 부서진다 (작업장에서 새로 만든다). 도끼는 한 번 찍을 때 · 낚싯대는 한 번 던질 때 · 잠자리채는 한 번 휘두를 때 1씩 닳는다
-export const TOOL_DURABILITY = { axe: 40, rod: 30, net: 50, shovel: 40, pickaxe: 40 }; // 기본 도구라 금방 닳는다 (작업장에서 더 튼튼한 도구로 바꾼다)
+export const TOOL_DURABILITY = { axe: 40, rod: 30, net: 50, shovel: 40, pickaxe: 40, can: 60 }; // 기본 도구라 금방 닳는다 (작업장에서 더 튼튼한 도구로 바꾼다)
 export const CHOP_REACH = 2.2; // 나무 둘레에서 이만큼 안이면 목재가 나온다 (m)
 // 나무 번호 → 보이는 모양 (village.js 의 나무 종류와 같게). 광장 체험용 나무(번호 < 0)는 둥근 나무
 export function treeWoodKind(i) {
@@ -1121,31 +1125,84 @@ export function pickFossil(rand = Math.random) {
   return FOSSILS[0];
 }
 
-// 꺾은 꽃 (가방에 넣어 두었다가 구덩이에 심는다). 마을·들판 꽃의 색 번호(WORLD.flowers 의 c) 순서
+// 꽃: 마을에 저절로 피는 꽃은 장미(빨강·노랑·하양·분홍), 들판은 민들레. 둘 다 맨손 G로 꺾을 수 있다 (WORLD.flowers 의 c = 아래 번호)
+// 다른 꽃(튤립·코스모스·팬지)은 상점에서 씨앗(빨강·노랑·하양)을 사서 구덩이에 심고 물뿌리개로 키운다.
+// 분홍·주황·보라·검정·파랑은 같은 꽃끼리 대각선으로 심어 교배해야 나온다 (BREED)
+// price: 꽃 하나 파는 값 (희귀할수록 비쌈)
+export const FLOWER_COLORS = {
+  red: { name: '빨간', color: 0xff5a5a, rarity: 'common', price: 20 },
+  yellow: { name: '노란', color: 0xffe04a, rarity: 'common', price: 20 },
+  white: { name: '하얀', color: 0xffffff, rarity: 'common', price: 20 },
+  pink: { name: '분홍', color: 0xffa8c5, rarity: 'uncommon', price: 60 },
+  orange: { name: '주황', color: 0xffa040, rarity: 'uncommon', price: 60 },
+  purple: { name: '보라', color: 0xb48cff, rarity: 'rare', price: 150 },
+  black: { name: '검은', color: 0x3b2c44, rarity: 'rare', price: 150 },
+  blue: { name: '파란', color: 0x6aa8ff, rarity: 'legend', price: 500 },
+};
+export const SHOP_COLORS = ['red', 'yellow', 'white']; // 상점에서 파는 씨앗 색
+// 꽃 종류: wild 저절로 피는 꽃 (씨앗을 팔지 않는다)
+export const FLOWER_SPECIES = {
+  dandelion: { name: '민들레', wild: true },
+  rose: { name: '장미', wild: true },
+  tulip: { name: '튤립' },
+  cosmos: { name: '코스모스' },
+  pansy: { name: '팬지' },
+};
+const flowerItem = (sp, c) => ({ id: `flower_${sp}_${c}`, name: `${FLOWER_COLORS[c].name} ${FLOWER_SPECIES[sp].name}`, species: sp, colorId: c, ...FLOWER_COLORS[c] });
+export const WILD_ROSE_COLORS = ['red', 'yellow', 'white', 'pink'];
 export const FLOWER_ITEMS = [
-  { id: 'flower_pink', name: '분홍 꽃', color: 0xffa8c5 },
-  { id: 'flower_yellow', name: '노랑 꽃', color: 0xfff08a },
-  { id: 'flower_white', name: '하얀 꽃', color: 0xffffff },
-  { id: 'flower_purple', name: '보라 꽃', color: 0xcdb4ff },
+  // 0: 민들레 · 1~4: 마을 장미 (WORLD.flowers 의 c 번호와 같은 순서)
+  { id: 'flower_dandelion', name: '민들레', species: 'dandelion', color: 0xffd23f, rarity: 'common', price: 10 },
+  ...WILD_ROSE_COLORS.map((c) => flowerItem('rose', c)),
+  ...['tulip', 'cosmos', 'pansy'].flatMap((sp) => Object.keys(FLOWER_COLORS).map((c) => flowerItem(sp, c))),
 ];
 export const FLOWER_BY_ID = Object.fromEntries(FLOWER_ITEMS.map((f) => [f.id, f]));
 export const PICK_FLOWER_REACH = 1.8; // 꽃을 꺾을 수 있는 거리 (m)
-// 꽃씨: 상점에서 사서(나중에) 구덩이에 심으면 그 색 꽃으로 자란다
-export const SEEDS = FLOWER_ITEMS.map((f) => ({ id: f.id.replace('flower_', 'seed_'), name: `${f.name} 씨앗`, flower: f.id, color: f.color, price: 60 }));
+// 꽃씨: 심으면 그 꽃으로 자란다 (seed_튤립_색). shop: 상점에서 파는 씨앗 (나머지 색은 교배로 얻은 꽃을 삽으로 파서 옮겨 심는다)
+export const SEEDS = FLOWER_ITEMS.filter((f) => !FLOWER_SPECIES[f.species].wild).map((f) => ({
+  id: f.id.replace('flower_', 'seed_'), name: `${f.name} 씨앗`, flower: f.id, species: f.species, colorId: f.colorId, color: f.color, price: 60, shop: SHOP_COLORS.includes(f.colorId),
+}));
 export const SEED_BY_ID = Object.fromEntries(SEEDS.map((s) => [s.id, s]));
+// 교배: 같은 꽃(종류) 둘이 활짝 핀 채 대각선(1칸 옆·1칸 위)에 있고 둘 다 같은 날 물을 주면, 남은 두 모서리 중 빈 곳에 새싹이 난다
+// 색 짝 → 나오는 색 (적히지 않은 짝은 둘 중 한 색). chance: 물을 줄 때마다 새싹이 날 확률
+export const BREED = {
+  chance: 0.5,
+  table: {
+    'red+white': 'pink', 'red+yellow': 'orange', 'white+white': 'purple', 'red+red': 'black', 'purple+purple': 'blue',
+    'orange+pink': 'purple', 'black+white': 'purple', 'blue+white': 'blue',
+  },
+};
+// 두 꽃씨에서 나올 새싹의 씨앗 id (종류가 다르면 null: 교배 안 됨)
+export function breedSeed(a, b, rand = Math.random) {
+  const sa = SEED_BY_ID[a];
+  const sb = SEED_BY_ID[b];
+  if (!sa || !sb || sa.species !== sb.species) return null;
+  const [x, y] = [sa.colorId, sb.colorId].sort();
+  const out = BREED.table[`${x}+${y}`];
+  // 정해진 짝은 거의 늘 그 색, 가끔(25%) 부모 색 그대로 (같은 색 짝은 그 색이 또 나온다)
+  const c = out && rand() < 0.75 ? out : rand() < 0.5 ? x : y;
+  return `seed_${sa.species}_${c}`;
+}
+// 심는 칸: 땅은 1m 칸에 맞춰 판다 (대각선 교배를 알아보기 쉽게)
+export const PLANT_GRID = 1;
+export const snapGrid = (v) => Math.round(v / PLANT_GRID) * PLANT_GRID;
 
 // 심기: 구덩이에 과일(FRUITS)·꽃씨(SEEDS)를 넣고 덮으면 새싹이 나서 자란다
-// grow: 단계가 바뀌는 때(심은 뒤 초) [새싹 → 자라는 중, 자라는 중 → 다 자람]. 실제 수업 서버는 real, 테스트 서버는 빨리 자라는 test
-// max: 마을에 있을 수 있는 수 (넘으면 오래된 것부터 사라짐)
+// 꽃: 새싹 → 줄기 → 꽃. 물뿌리개로 물을 주면 water 초 뒤에 한 단계 자란다 (물을 안 주면 안 자람, 하루에 한 번)
+//   활짝 핀 꽃도 하루에 한 번 물을 줄 수 있다 (교배는 물 준 날에만)
+// 과일: grow 초마다 저절로 자란다 [새싹 → 어린 나무, 어린 나무 → 다 자람]
+// 실제 수업 서버는 real, 테스트 서버는 빨리 자라는 test. max: 마을에 있을 수 있는 수 (넘으면 오래된 것부터 사라짐)
 const HOUR = 3600;
 export const PLANT = {
-  max: 60,
+  max: 120,
+  water: { real: 24 * HOUR, test: 60 },
   grow: {
-    real: { flower: [12 * HOUR, 24 * HOUR], fruit: [24 * HOUR, 72 * HOUR] },
-    test: { flower: [20, 45], fruit: [60, 180] },
+    real: { fruit: [24 * HOUR, 72 * HOUR] },
+    test: { fruit: [60, 180] },
   },
-  stageName: { flower: ['새싹', '꽃봉오리', '활짝 핀 꽃'], fruit: ['새싹', '어린 나무', '열매 맺은 나무'] },
+  stageName: { flower: ['새싹', '줄기', '꽃'], fruit: ['새싹', '어린 나무', '열매 맺은 나무'] },
 };
+export const WATER_REACH = 1.6; // 물뿌리개로 물을 줄 수 있는 거리 (m, 캐릭터 앞)
 // 심은 것을 삽으로 파내면 자란 단계를 붙여 가방에 넣는다: '심은것@단계' (새싹은 그냥 '심은것')
 export function plantItem(key) {
   const [item, g] = String(key).split('@');
@@ -1218,4 +1275,29 @@ export function terrainH(x, z) {
   const fz = gz - iz;
   const i = iz * n + ix;
   return (g[i] * (1 - fx) + g[i + 1] * fx) * (1 - fz) + (g[i + n] * (1 - fx) + g[i + n + 1] * fx) * fz;
+}
+
+// 광장 둘레 장미 무리: 광장 가장자리 바깥 풀밭에 군데군데 3~6송이씩 (같은 무리는 같은 색). 마을 꽃 바로 뒤(들판 꽃 앞)에 끼워 넣는다
+{
+  let seed = 20261130;
+  const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const villageN = WORLD.flowers.length - FIELD_MAP.flowers.length;
+  const add = [];
+  for (let k = 0; k < 16; k++) {
+    const a = (k / 16) * Math.PI * 2 + rand() * 0.3;
+    const d = PLAZA.r + 2 + rand() * 6;
+    const cx = PLAZA.x + Math.cos(a) * d;
+    const cz = PLAZA.z + Math.sin(a) * d;
+    const c = 1 + Math.floor(rand() * 4);
+    const n = 3 + Math.floor(rand() * 4);
+    for (let i = 0; i < n * 3 && add.length < 200; i++) {
+      const x = cx + (rand() - 0.5) * 1.8;
+      const z = cz + (rand() - 0.5) * 1.8;
+      if (!groundKind(x, z) || groundKind(x, z) === 'sand') continue;
+      if (add.some((f) => Math.hypot(f.x - x, f.z - z) < 0.45)) continue;
+      add.push({ x, z, c, s: 0.8 + rand() * 0.4 });
+      if (add.filter((f) => Math.hypot(f.x - cx, f.z - cz) < 1.5).length >= n) break;
+    }
+  }
+  WORLD.flowers.splice(villageN, 0, ...add);
 }

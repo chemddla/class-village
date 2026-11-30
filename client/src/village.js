@@ -5,7 +5,7 @@ import {
   WORLD, HALF, LAKES, lakeEdge, lakeDist, MEADOWS, terrainH, PLOTS, plotSign, HOUSE_LOTS, HOUSE_LOT, ROADS, onRoad, inPlaza, BRIDGE, SPAWN, PLAZA, PLAZA_PAVED, RIVER_HALF_WIDTH, RIVER_BANK_CLEAR, riverCenterZ,
   islandN, shoreN, islandRadius, BEACH, FISH, FISH_APPROACH, LURE_HESITATE, NIBBLE_MS, shadowLen, rollFish, NOTICE,
   fruitOf, FIELD_POND, inField, FRUIT_MAX, PORTALS, WOOD_BY_ID, LIFE_SPOTS, STONE_BY_ID, rockStone, DIG_HOLE, ROCKS_GONE, TREES_DOWN,
-  FOSSIL_BY_ID, FLOWER_BY_ID, SEED_BY_ID, BUG_BY_ID,
+  FOSSIL_BY_ID, FLOWER_BY_ID, SEED_BY_ID, FLOWER_COLORS, WILD_ROSE_COLORS, BUG_BY_ID,
 } from '../../shared/world.js';
 import { LOOT_BY_ID } from '../../shared/loot.js';
 import { CRAFT_BY_ID } from '../../shared/ages.js';
@@ -843,52 +843,81 @@ function buildMeadow(group, { low = false } = {}) {
   const p = new THREE.Vector3();
   const e = new THREE.Euler();
 
-  // 들꽃: 마을 꽃(채집 대상) + 장식용 꽃
-  const palette = [0xffa8c5, 0xfff08a, 0xffffff, 0xcdb4ff, 0xffbe94, 0xa8d8ff].map((c) => new THREE.Color(c));
-  const flowers = WORLD.flowers.map((f) => ({ ...f }));
-  // 꽃밭(빈터)에는 장식 꽃을 빽빽이
-  for (const md of MEADOWS) {
-    for (let k = 0; k < (low ? 50 : 90); k++) {
-      const a = rand() * Math.PI * 2;
-      const d = Math.sqrt(rand()) * md.r;
-      const x = md.x + Math.cos(a) * d;
-      const z = md.z + Math.sin(a) * d;
-      if (grassy(x, z)) flowers.push({ x, z, c: Math.floor(rand() * palette.length), s: 0.6 + rand() * 0.5 });
+  // 저절로 피는 꽃 (WORLD.flowers, 맨손 G로 꺾는다): c 0 은 민들레(들판), 1~4 는 장미(마을 · 광장 둘레 무리).
+  // 민들레는 일곱에 하나가 하얀 솜털 씨앗이 된 민들레
+  const all = WORLD.flowers;
+  const flowers = all.filter((f) => f.c === 0);
+  const roses = all.filter((f) => f.c > 0);
+  const puff = (i) => i % 7 === 3;
+  const yellow = [0xffd23f, 0xffdc4f, 0xffc93a].map((c) => new THREE.Color(c));
+  // 줄기(살짝 휜) + 땅에 납작 붙은 톱니 잎 다섯 장
+  const stemGeometry = (far) => {
+    const parts = [new THREE.CylinderGeometry(0.012, 0.018, 0.32, far ? 4 : 6).translate(0, 0.16, 0).rotateZ(0.08)];
+    const leaves = far ? 3 : 5;
+    for (let k = 0; k < leaves; k++) {
+      const a = (k / leaves) * Math.PI * 2 + 0.4;
+      // 톱니 잎: 길쭉한 잎에 작은 톱니 혹 둘 (민들레 잎의 들쭉날쭉한 가장자리)
+      parts.push(new THREE.SphereGeometry(0.05, far ? 4 : 6, far ? 2 : 3).scale(2.4, 0.18, 0.55).translate(0.1, 0.012, 0).rotateY(a));
+      if (!far) for (const t of [0.07, 0.13]) parts.push(new THREE.SphereGeometry(0.018, 4, 2).scale(1, 0.4, 1.4).translate(t, 0.014, 0.03).rotateY(a));
     }
-  }
-  for (let tries = 0; flowers.length < (low ? 3000 : 4800) && tries < 40000; tries++) {
-    const x = (rand() * 2 - 1) * (HALF - 1.5);
-    const z = (rand() * 2 - 1) * (HALF - 1.5);
-    if (grassy(x, z)) flowers.push({ x, z, c: Math.floor(rand() * palette.length), s: 0.6 + rand() * 0.5 });
-  }
-  // 줄기 + 동그란 잎 두 장 (far: 멀리 있는 칸에 쓸 거친 모양 — 손톱만 한 꽃이 수백 송이라 멀리서는 칸 수를 더 줄인다, swapLod)
-  const stemGeometry = (far) => mergeGeometries([
-    new THREE.CylinderGeometry(0.02, 0.026, 0.3, far ? 4 : 6).translate(0, 0.15, 0),
-    new THREE.SphereGeometry(0.05, far ? 4 : 6, far ? 2 : 4).scale(1.5, 0.35, 0.9).rotateZ(0.5).translate(0.06, 0.1, 0),
-    new THREE.SphereGeometry(0.045, far ? 4 : 6, far ? 2 : 4).scale(1.5, 0.35, 0.9).rotateZ(-0.5).translate(-0.055, 0.16, 0),
-  ]);
-  // (꽃은 수백 송이라 꽃잎·잎의 칸 수를 낮게 둔다: 손톱만 해서 티가 나지 않는다)
-  // 꽃송이: 통통하고 동그란 꽃잎 5장(하양 → 인스턴스 색으로 물듦) + 볼록한 노란 가운데, 하늘을 보도록 살짝 기울임
+    return mergeGeometries(parts);
+  };
+  // 노란 꽃송이: 가는 꽃잎 세 겹(바깥은 길고 눕고, 안쪽은 짧고 서고) + 볼록한 가운데, 꽃잎 끝은 밝게. 하늘을 보도록 살짝 기울임
   const headGeometry = (far) => {
     const parts = [];
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2;
-      parts.push(paint(new THREE.SphereGeometry(0.06, far ? 5 : 6, far ? 3 : 4).scale(1, 0.42, 1).translate(Math.cos(a) * 0.075, 0, Math.sin(a) * 0.075), 0xffffff));
+    const rings = far ? [[0.075, 10, 0.25, 0]] : [[0.078, 18, 0.18, 0], [0.058, 14, 0.45, 0.012], [0.036, 10, 0.8, 0.024]];
+    for (const [r, n, tilt, y] of rings) {
+      for (let k = 0; k < n; k++) {
+        const a = (k / n) * Math.PI * 2 + r * 40;
+        parts.push(paint(new THREE.SphereGeometry(1, far ? 4 : 5, far ? 2 : 3).scale(r * 0.55, 0.006, 0.011).translate(r * 0.55, 0, 0).rotateZ(tilt).translate(0, y, 0).rotateY(a), 0xffffff));
+      }
     }
-    parts.push(paint(new THREE.SphereGeometry(0.05, far ? 6 : 8, far ? 3 : 5).scale(1, 0.75, 1).translate(0, 0.02, 0), 0xffd84a));
-    return mergeGeometries(parts).rotateX(0.3).translate(0, 0.31, 0);
+    parts.push(paint(new THREE.SphereGeometry(0.026, far ? 6 : 8, far ? 3 : 5).scale(1, 0.55, 1).translate(0, 0.03, 0), 0xffb52e));
+    return mergeGeometries(parts).rotateX(0.3).translate(0, 0.33, 0);
+  };
+  // 하얀 솜털 씨앗 공: 가운데 작은 씨 + 사방으로 뻗은 가는 솜털 (반투명한 흰 공처럼 보인다)
+  const puffGeometry = (far) => {
+    const parts = [paint(new THREE.SphereGeometry(0.02, 6, 4), 0xd8cfa8)];
+    const n = far ? 24 : 60;
+    for (let k = 0; k < n; k++) {
+      const yy = 1 - (2 * (k + 0.5)) / n;
+      const rr = Math.sqrt(1 - yy * yy);
+      const a = k * 2.39996;
+      const dir = new THREE.Vector3(Math.cos(a) * rr, yy, Math.sin(a) * rr);
+      parts.push(paint(new THREE.SphereGeometry(0.012, 4, 2).scale(1, 1, 0.5).translate(0, 0, 0).lookAt(dir).translate(dir.x * 0.07, dir.y * 0.07, dir.z * 0.07), 0xffffff));
+    }
+    return mergeGeometries(parts).translate(0, 0.38, 0);
   };
   const stemGeo = stemGeometry(false);
-  const headGeo = headGeometry(false);
-  const stemMat = windToon(0x6aa84f);
+  const stemMat = windToon(0x5fa83c);
   const headMat = windToon(0xffffff, { vertexColors: true });
   const turn = flowers.map(() => rand() * Math.PI * 2);
-  const pose = (i) => m.compose(p.set(flowers[i].x, 0, flowers[i].z), q.setFromEuler(e.set(0, turn[i], 0)), s.setScalar(flowers[i].s));
+  const pose = (i) => m.compose(p.set(flowers[i].x, 0, flowers[i].z), q.setFromEuler(e.set(0, turn[i], 0)), s.setScalar(flowers[i].s * 1.3)); // 민들레도 조금 크게
   instancedCells(group, flowers, (n) => new THREE.InstancedMesh(stemGeo, stemMat, n), (mesh, j, i) => mesh.setMatrixAt(j, pose(i)), { tall: 0, lo: stemGeometry(true) });
-  instancedCells(group, flowers, (n) => new THREE.InstancedMesh(headGeo, headMat, n), (mesh, j, i) => {
-    mesh.setMatrixAt(j, pose(i));
-    mesh.setColorAt(j, palette[flowers[i].c % palette.length]);
+  const heads = flowers.map((f, i) => i).filter((i) => !puff(i));
+  const puffs = flowers.map((f, i) => i).filter(puff);
+  instancedCells(group, heads.map((i) => flowers[i]), (n) => new THREE.InstancedMesh(headGeometry(false), headMat, n), (mesh, j, k) => {
+    mesh.setMatrixAt(j, pose(heads[k]));
+    mesh.setColorAt(j, yellow[heads[k] % yellow.length]);
   }, { tall: 0, lo: headGeometry(true) });
+  instancedCells(group, puffs.map((i) => flowers[i]), (n) => new THREE.InstancedMesh(puffGeometry(false), headMat, n), (mesh, j, k) => {
+    mesh.setMatrixAt(j, pose(puffs[k]));
+    mesh.setColorAt(j, new THREE.Color(0xffffff));
+  }, { tall: 0, lo: puffGeometry(true) });
+
+  // 장미: 낮은 잎 덤불(초록) + 크기가 다른 꽃송이 세 개 (흰색으로 그려 두고 인스턴스 색으로 물들임)
+  const roseBush = (() => { const parts = []; bushParts(parts, 'rose', 6, 0.075, 0.03, 0.055); return mergeGeometries(parts).scale(1.5, 1.5, 1.5); })();
+  const roseHeads = (() => { const parts = []; for (const [x, y, z, k] of BLOOMS) bloomParts(parts, 'rose', new THREE.Color(0xffffff), x, y, z, k); return mergeGeometries(parts).scale(1.5, 1.5, 1.5); })();
+  const roseMat = toon(0xffffff, { vertexColors: true });
+  const rTurn = roses.map(() => rand() * Math.PI * 2);
+  const rPose = (i) => m.compose(p.set(roses[i].x, 0, roses[i].z), q.setFromEuler(e.set(0, rTurn[i], 0)), s.setScalar(roses[i].s));
+  const roseColor = [0, ...WILD_ROSE_COLORS.map((c) => new THREE.Color(FLOWER_COLORS[c].color))];
+  const bushMat = toon(0xffffff, { vertexColors: true }); // 잎은 인스턴스 색 없이 (꽃송이와 재질을 나눠 둔다)
+  instancedCells(group, roses, (n) => addOutline(new THREE.InstancedMesh(roseBush, bushMat, n), 0.012), (mesh, j, i) => mesh.setMatrixAt(j, rPose(i)), { tall: 0 });
+  instancedCells(group, roses, (n) => addOutline(new THREE.InstancedMesh(roseHeads, roseMat, n), 0.012), (mesh, j, i) => {
+    mesh.setMatrixAt(j, rPose(i));
+    mesh.setColorAt(j, roseColor[roses[i].c]);
+  }, { tall: 0 });
 }
 
 
@@ -1526,37 +1555,108 @@ function holeParts(kind, seed) {
   const crumb = tint(new THREE.SphereGeometry(R * 0.2, 6, 4).scale(1, 0.6, 1).translate(R * 1.25, 0.01, R * 0.75), C.pile);
   return { mask, bottom, wall, top: mergeGeometries([rim, pile, crumb]) };
 }
-// 심은 과일·꽃: 덮은 흙 자리 + 단계마다 모양 (0 새싹 · 1 자라는 중 · 2 다 자람)
-// 꽃: 떡잎 → 꽃봉오리 → 활짝 핀 꽃. 과일: 떡잎 → 어린 나무 → 그 과일이 열린 작은 과일나무
+// 심은 과일·꽃: 덮은 흙 자리 + 단계마다 모양 (0 새싹 · 1 자라는 중 · 2 다 자람). wet: 오늘 물을 준 꽃은 흙이 촉촉하게 짙다
+// 꽃: 떡잎 새싹 → 잎이 달린 줄기 → 꽃잎이 활짝. 과일: 떡잎 → 어린 나무 → 그 과일이 열린 작은 과일나무
+// ── 꽃송이 모양 (꽃 종류마다) ── base: 꽃 색 (THREE.Color), 꽃송이 하나를 (x, y, z) 자리에 k 배 크기로. parts 에 넣는다
+// 마을 장미처럼 인스턴스 색으로 물들일 때는 base 를 흰색으로 주면 결·그늘이 회색으로 칠해진다
+const FLOWER_LEAF = 0x6cc04a;
+const FLOWER_EYE = 0xffd23f;
+function bloomParts(parts, species, base, x, y, z, k) {
+  const deep = base.clone().multiplyScalar(0.72);
+  const put = (geo, shade) => parts.push(tint(geo.scale(k, k, k).translate(x, y, z), 0xffffff, shade));
+  if (species === 'tulip') {
+    // 튤립: 길쭉한 꽃잎 여섯 장이 위로 오므려 컵 모양 (바깥 셋·안쪽 셋), 꽃잎 끝이 살짝 벌어짐
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + (i % 2) * 0.3;
+      const r = i % 2 ? 0.022 : 0.03;
+      put(new THREE.SphereGeometry(0.04, 10, 8).scale(0.75, 1.35, 0.38).rotateX(-0.22).translate(0, 0.045, r).rotateY(a),
+        (c, X, Y) => c.copy(base).multiplyScalar(0.8 + Math.max(0, Y) * 3.2));
+    }
+    return;
+  }
+  if (species === 'cosmos') {
+    // 코스모스: 넓적한 꽃잎 여덟 장이 납작하게 활짝 + 볼록한 노란 가운데
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      put(new THREE.SphereGeometry(0.04, 10, 6).scale(1.15, 0.16, 0.62).translate(0.05, 0, 0).rotateZ(0.1).rotateY(a),
+        (c, X, Y, Z) => c.copy(base).multiplyScalar(0.85 + 0.15 * Math.min(1, Math.hypot(X, Z) / 0.09)));
+    }
+    put(new THREE.SphereGeometry(0.024, 10, 7).scale(1, 0.6, 1).translate(0, 0.01, 0), (c) => c.set(FLOWER_EYE));
+    return;
+  }
+  if (species === 'pansy') {
+    // 팬지: 둥근 꽃잎 다섯 장(위 두 장이 크다)이 앞으로 펼쳐지고, 가운데에 짙은 얼룩 + 노란 눈
+    // (꽃 전체를 앞으로 세워 얼굴이 보이게. 꽃잎은 도톰하고 살짝 오목, 가운데로 갈수록 짙은 얼룩)
+    const blot = base.clone().lerp(new THREE.Color(0x3a2350), 0.75);
+    const petals = [[Math.PI * 0.7, 0.042, 0.048], [Math.PI * 0.3, 0.042, 0.048], [Math.PI * 1.12, 0.037, 0.042], [-Math.PI * 0.12, 0.037, 0.042], [Math.PI * 1.5, 0.04, 0.045]];
+    for (const [a, size, r] of petals) {
+      put(new THREE.SphereGeometry(size, 12, 8).scale(1, 0.3, 0.92).translate(r, 0, 0).rotateZ(0.22).rotateY(a), // 가운데에서 살짝 들린 둥근 꽃잎
+        (c, X, Y, Z) => c.copy(base).lerp(blot, Math.max(0, 1 - Math.hypot(X, Z) / 0.05) ** 1.2 * 0.95)); // 가운데로 갈수록 짙은 얼룩
+    }
+    put(new THREE.SphereGeometry(0.012, 8, 6).scale(1, 0.7, 1).translate(0, 0.014, 0), (c) => c.set(FLOWER_EYE));
+    return;
+  }
+  // 장미 (기본): 가운데 꼭 오므린 봉오리를 둥근 꽃잎이 세 겹으로 감싸며 바깥으로 갈수록 벌어진다 (위가 넓적하게 열린 장미).
+  // 꽃잎은 도톰한 둥근 잎 모양(외곽선이 깔끔하게 닫힌 모양)이고 겹마다 엇갈려, 안쪽일수록 짙고 바깥 꽃잎 가장자리는 밝다
+  const ring = (n, r, w, h, tilt, y, spin, dark) => {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + spin;
+      put(new THREE.SphereGeometry(1, 12, 8).scale(w, h, w * 0.32).translate(0, h * 0.8, 0).rotateX(tilt).translate(0, y, r).rotateY(a),
+        (c, X, Y, Z) => c.copy(base).lerp(deep, dark).multiplyScalar(0.92 + 0.14 * Math.min(1, Math.hypot(X, Z) / 0.07)));
+    }
+  };
+  ring(6, 0.03, 0.034, 0.026, 1.25, -0.004, 0.25, 0); // 바깥: 넓게 벌어져 거의 눕는다
+  ring(5, 0.02, 0.028, 0.026, 0.75, 0.004, 0.6, 0.18); // 가운데: 반쯤 벌어짐
+  ring(4, 0.01, 0.02, 0.024, 0.3, 0.012, 1.1, 0.38); // 안쪽: 거의 서서 봉오리를 감쌈
+  put(new THREE.SphereGeometry(0.014, 10, 8).scale(1, 1.25, 1).translate(0, 0.03, 0), (c) => c.copy(deep)); // 꼭 오므린 가운데
+}
+// 한 포기에 크기가 다른 꽃송이 2~3개 (가장 큰 것이 가운데 조금 뒤, 작은 것들이 앞옆에 낮게)
+const BLOOMS = [[0, 0.115, -0.015, 1], [0.075, 0.085, 0.045, 0.72], [-0.07, 0.078, 0.04, 0.6]];
+function bushParts(parts, species, n, r, y, size) {
+  for (let k = 0; k < n; k++) {
+    const a = (k / n) * Math.PI * 2 + 0.4;
+    if (species === 'tulip') { // 튤립 잎: 길쭉하게 위로 선 잎
+      parts.push(tint(new THREE.SphereGeometry(size, 8, 6).scale(0.55, 2.2, 0.25).rotateX(0.35).translate(0, size * 1.6, r * 0.5).rotateY(a), FLOWER_LEAF,
+        (c, X, Y) => c.multiplyScalar(0.8 + Y * 2.2)));
+      continue;
+    }
+    parts.push(tint(new THREE.SphereGeometry(size, 9, 6).scale(1.25, 0.42, 1).rotateZ(-0.3).translate(r, y, 0).rotateY(a), FLOWER_LEAF,
+      (c, X, Y, Z) => c.multiplyScalar(0.78 + 0.3 * Math.min(1, Math.hypot(X, Z) / (r + size)) + Y * 0.8))); // 안쪽은 짙고 잎끝·위쪽이 밝게
+  }
+}
+
 const plantGeoCache = new Map();
-function plantGeometry(item, stage) {
-  const key = `${item}:${stage}`;
+function plantGeometry(item, stage, wet = 0) {
+  const key = `${item}:${stage}:${wet ? 1 : 0}`;
   if (plantGeoCache.has(key)) return plantGeoCache.get(key);
   const LEAF = 0x6cc04a;
-  const soil = tint(new THREE.CircleGeometry(0.3, 18).rotateX(-Math.PI / 2).translate(0, 0.012, 0), 0x7a5536,
+  const soil = tint(new THREE.CircleGeometry(0.3, 18).rotateX(-Math.PI / 2).translate(0, 0.012, 0), wet ? 0x4d3220 : 0x7a5536,
     (c, x, y, z) => c.multiplyScalar(0.85 + (0.15 * Math.hypot(x, z)) / 0.3));
-  const mound = tint(new THREE.SphereGeometry(0.16, 10, 6).scale(1, 0.3, 1), 0x8a6040);
+  const mound = tint(new THREE.SphereGeometry(0.16, 10, 6).scale(1, 0.3, 1), wet ? 0x5a3a24 : 0x8a6040);
   const sprout = (h, s = 1) => [
     tint(new THREE.CylinderGeometry(0.008 * s, 0.01 * s, h, 5).translate(0, h / 2, 0), 0x5fa83c),
     tint(new THREE.SphereGeometry(0.035 * s, 6, 4).scale(1.6, 0.3, 0.9).rotateZ(0.35).translate(0.04 * s, h, 0), LEAF),
     tint(new THREE.SphereGeometry(0.035 * s, 6, 4).scale(1.6, 0.3, 0.9).rotateZ(-0.35).translate(-0.04 * s, h, 0), LEAF),
   ];
-  const parts = [soil, mound];
   const fl = FLOWER_BY_ID[item] ?? FLOWER_BY_ID[SEED_BY_ID[item]?.flower];
-  if (stage === 0) parts.push(...sprout(0.07));
-  else if (fl) {
-    const h = stage === 1 ? 0.16 : 0.24;
-    parts.push(...sprout(h * 0.45, 1.2), tint(new THREE.CylinderGeometry(0.009, 0.011, h, 5).translate(0, h / 2, 0), 0x5fa83c));
-    if (stage === 1) {
-      parts.push(tint(new THREE.SphereGeometry(0.035, 8, 6).scale(1, 1.4, 1).translate(0, h + 0.02, 0), fl.color, (c) => c.lerp(new THREE.Color(LEAF), 0.35)));
-    } else {
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2;
-        parts.push(tint(new THREE.SphereGeometry(0.045, 8, 6).scale(1, 0.4, 0.7).translate(0.045, 0, 0).rotateY(a).translate(0, h, 0), fl.color));
-      }
-      parts.push(tint(new THREE.SphereGeometry(0.028, 8, 6).scale(1, 0.6, 1).translate(0, h + 0.01, 0), 0xffd23f));
+  // 꽃: 줄기 없이 땅에 낮게 붙은 잎 덤불 위에 크기가 다른 꽃송이 2~3개 (꽃 종류마다 꽃송이 모양이 다르다: bloomParts)
+  //   새싹: 떡잎 두 장 · 줄기: 잎 덤불 + 초록 봉오리 2~3개 · 꽃: 잎 덤불 + 꽃송이 2~3개
+  // 과일나무는 덮은 흙 자리 + 떡잎 → 어린 나무 → 열매 (물 준 날은 흙이 짙다)
+  const parts = fl ? [] : [soil, mound];
+  const sp = fl?.species ?? 'rose';
+  if (stage === 0) parts.push(...sprout(fl ? 0.05 : 0.07));
+  else if (fl && stage === 1) {
+    bushParts(parts, sp, 5, 0.06, 0.035, 0.05);
+    for (const [x, y, z, k] of BLOOMS) {
+      parts.push(tint(new THREE.SphereGeometry(0.03 * k, 10, 7).scale(1, 1.2, 1).translate(x, y - 0.01, z), 0x8fd060, // 봉오리 (끝에 꽃 색이 살짝)
+        (c, X, Y) => { if (Y > y + 0.01 * k) c.lerp(new THREE.Color(fl.color), 0.45); }));
     }
-  } else {
+  } else if (fl) {
+    bushParts(parts, sp, 6, 0.075, 0.03, 0.055);
+    const base = new THREE.Color(fl.color);
+    for (const [x, y, z, k] of BLOOMS) bloomParts(parts, sp, base, x, y, z, k);
+  }
+  if (!fl && stage > 0) { // 과일: 어린 나무 → 열매 맺은 나무
     const h = stage === 1 ? 0.35 : 0.65; // 줄기 높이
     const r = stage === 1 ? 0.13 : 0.26; // 잎 덩어리 크기
     parts.push(tint(new THREE.CylinderGeometry(0.018 * (stage + 0.5), 0.028 * (stage + 0.5), h, 6).translate(0, h / 2, 0), 0x8a5a34));
@@ -1571,6 +1671,7 @@ function plantGeometry(item, stage) {
     }
   }
   const g = mergeGeometries(parts);
+  if (fl) g.scale(1.7, 1.7, 1.7); // 심은 꽃은 눈에 잘 띄게 크게 (민들레보다 크다)
   plantGeoCache.set(key, g);
   return g;
 }
@@ -1580,23 +1681,33 @@ function buildPlants(group) {
   const POP = 0.35;
   return {
     // fresh: 지금 막 심었으면 퐁 하고 솟는다
-    add(id, x, z, item, stage, fresh) {
-      const mesh = new THREE.Mesh(plantGeometry(item, stage), mat);
+    add(id, x, z, item, stage, fresh, wet = 0) {
+      const mesh = new THREE.Mesh(plantGeometry(item, stage, wet), mat);
       mesh.position.set(x, 0, z);
       mesh.rotation.y = (Number(id) * 2.399) % (Math.PI * 2);
-      mesh.castShadow = true;
+      mesh.castShadow = !(FLOWER_BY_ID[item] ?? SEED_BY_ID[item]); // 꽃은 그림자를 드리우지 않는다 (둥근 꽃송이에 제 그림자 얼룩이 생겨서)
       addOutline(mesh, 0.012);
       group.add(mesh);
-      list.set(id, { mesh, item, pop: fresh ? 0 : POP, gone: -1 });
+      list.set(id, { mesh, item, stage, wet, pop: fresh ? 0 : POP, gone: -1 });
     },
     // 자라면 모양을 바꾸고 다시 퐁
     grow(id, stage) {
       const p = list.get(id);
-      if (!p) return;
-      p.mesh.geometry = plantGeometry(p.item, stage);
+      if (!p || p.stage === stage) return;
+      p.stage = stage;
+      p.mesh.geometry = plantGeometry(p.item, stage, p.wet);
       p.mesh.clear(); // 외곽선도 새 모양으로
       addOutline(p.mesh, 0.012);
       p.pop = 0;
+    },
+    // 물을 준 날은 흙을 촉촉하게 (퐁 하지 않고 모양만)
+    wet(id, wet) {
+      const p = list.get(id);
+      if (!p || p.wet === wet) return;
+      p.wet = wet;
+      p.mesh.geometry = plantGeometry(p.item, p.stage, wet);
+      p.mesh.clear();
+      addOutline(p.mesh, 0.012);
     },
     remove(id) { const p = list.get(id); if (p) p.gone = 0; },
     clear() { for (const p of list.values()) group.remove(p.mesh); list.clear(); },
