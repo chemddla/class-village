@@ -2022,9 +2022,34 @@ chatForm.addEventListener('submit', (e) => {
 chatInput.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeChat(); });
 chatInput.addEventListener('blur', () => { if (!chatForm.classList.contains('hidden')) setTimeout(closeChat, 0); });
 $id('chat-btn').addEventListener('click', openChat);
+$id('unstuck-btn').addEventListener('click', () => room?.send('unstuck')); // 끼임 탈출 (서버가 빈 자리를 찾아 'fix'로 옮겨 줌)
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { for (const p of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, $id('look-panel')]) p.classList.add('hidden'); closeBuild(); }
 });
+// 가방 칸을 게임 화면(땅)으로 끌어다 놓으면 하나를 발 옆에 버린다. 다른 친구도 주울 수 있고 3분 뒤 사라진다 (도구·화살은 못 버림)
+canvas.addEventListener('dragover', (e) => e.preventDefault());
+canvas.addEventListener('drop', (e) => {
+  e.preventDefault();
+  const key = e.dataTransfer.getData('text/plain');
+  const m = /^(?:f|flower|seed|dug|fossil|fish|stone|craft|wood|loot|bug):(.+)$/.exec(key);
+  if (!m || !(bag.get(m[1]) > 0)) return;
+  room?.send('toss', m[1]);
+  const name = m[1].includes('@') ? plantLabel(m[1]) : CRAFT_BY_ID[m[1]]?.name ?? itemName(m[1]);
+  toast(`${eul(name)} 땅에 버렸어요`);
+});
+// 창마다 오른쪽 위 ✕ 닫기 버튼. 창 내용을 innerHTML 로 다시 그리면 버튼이 지워지므로 그때마다 다시 붙인다
+for (const [panel, close] of [[ui.inv], [dexPanel], [infoPanel], [skillPanel], [questPanel], [$id('look-panel')], [buildPanel, closeBuild], [shopPanel, closeShop]]) {
+  const x = document.createElement('button');
+  x.type = 'button';
+  x.className = 'win-x';
+  x.textContent = '✕';
+  x.setAttribute('aria-label', '창 닫기');
+  x.addEventListener('pointerdown', (e) => e.stopPropagation()); // 제목줄 끌기·게임 조작과 안 겹치게
+  x.addEventListener('click', () => (close ? close() : panel.classList.add('hidden')));
+  const attach = () => { if (x.parentNode !== panel) panel.prepend(x); };
+  attach();
+  new MutationObserver(attach).observe(panel, { childList: true });
+}
 for (const panel of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, $id('look-panel'), $id('build-panel')]) { // 인벤토리·도감·꾸미기 창: 제목줄을 잡고 끌면 옮겨진다 (칸 안 물건 끌기와 안 겹치게 제목줄만)
   let drag = null;
   const key = `panelPos:${panel.id}`;
@@ -2718,6 +2743,8 @@ function attach(r) {
   });
 
   // 서버가 이상한 이동이라고 판단하면 되돌림
+  r.onMessage('unstuck', (left) => toast(left === 0 ? '🆘 가까운 빈 자리로 옮겼어요' : left < 0 ? '근처에 옮길 빈 자리가 없어요'
+    : `끼임 탈출은 5분에 한 번만 쓸 수 있어요 (${Math.floor(left / 60)}분 ${left % 60}초 남음)`));
   r.onMessage('fix', ([x, z]) => {
     if (!me) return;
     const nx = fromCm(x);
@@ -2824,6 +2851,7 @@ function enterGame() {
   $id('skills-btn').classList.remove('hidden');
   $id('quest-btn').classList.remove('hidden');
   $id('chat-btn').classList.remove('hidden');
+  $id('unstuck-btn').classList.remove('hidden');
   ui.quick.classList.remove('hidden');
   $id('minimap').classList.remove('hidden');
   $id('map-size').classList.remove('hidden');

@@ -321,6 +321,11 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
   border: none; background: var(--card); box-shadow: var(--shadow); border-radius: 999px;
   padding: 8px 14px; font-weight: 800; font-size: 15px; color: var(--ink); cursor: pointer;
 }
+#unstuck-btn { /* 끼임 탈출: 대화 버튼 아래 */
+  position: fixed; top: max(144px, calc(env(safe-area-inset-top) + 132px)); left: 12px;
+  border: none; background: var(--card); box-shadow: var(--shadow); border-radius: 999px;
+  padding: 8px 14px; font-weight: 800; font-size: 15px; color: var(--ink); cursor: pointer;
+}
 #chat-form {
   position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(max(16px, env(safe-area-inset-bottom)) + 92px);
   width: min(420px, calc(100% - 32px));
@@ -484,3 +489,11 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 #tutorial .tut-skip { margin-top: 6px; float: right; border: 0; background: none; color: var(--muted); font-size: 11px; cursor: pointer; text-decoration: underline; }
 #tutorial.pop { animation: tut-pop 0.45s ease-out; }
 @keyframes tut-pop { 0% { transform: translateX(-50%) scale(0.85); } 60% { transform: translateX(-50%) scale(1.04); } }
+/* 창 오른쪽 위 닫기 버튼 (main.js 에서 창마다 붙임) */
+.win-x {
+  position: absolute; top: 8px; right: 8px; z-index: 1; width: 26px; height: 26px; padding: 0;
+  border: none; border-radius: 8px; background: #f3ead8; color: var(--ink); font-size: 14px; font-weight: 800;
+  line-height: 26px; cursor: pointer; touch-action: manipulation;
+}
+.win-x:hover { background: #e6d8bd; }
+.win-x ~ h3:first-of-type { padding-right: 30px; }

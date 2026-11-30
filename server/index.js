@@ -668,6 +668,35 @@ class VillageRoom extends Room {
       p.xp += XP.grab;
     });
 
+    // 가방 물건 버리기: [물건 id]. 하나를 내 발 옆 땅에 놓는다 (누구나 주울 수 있고 DROP_LIFE 뒤 사라짐)
+    this.onMessage('toss', (client, item) => {
+      const p = this.state.players.get(client.sessionId);
+      if (!p || typeof item !== 'string' || !(p.bag.get(item) > 0)) return;
+      const now = Date.now();
+      if (now - (client.userData?.tossAt ?? 0) < 200) return;
+      client.userData = { ...client.userData, tossAt: now };
+      const px = fromCm(p.x);
+      const pz = fromCm(p.z);
+      let x = px;
+      let z = pz;
+      for (let tries = 0; tries < 8; tries++) { // 발밑이면 캐릭터에 가려 안 보이니 옆으로 (갈 수 없는 곳은 피함)
+        const a = Math.random() * Math.PI * 2;
+        const tx = px + Math.sin(a) * 0.6;
+        const tz = pz + Math.cos(a) * 0.6;
+        if (!isBlocked(tx, tz, 0.15)) { x = tx; z = tz; break; }
+      }
+      const n = p.bag.get(item) - 1;
+      if (n > 0) p.bag.set(item, n); else p.bag.delete(item);
+      const d = new Drop();
+      d.x = toCm(x);
+      d.z = toCm(z);
+      d.f = item;
+      d.k = -1;
+      const id = String(++this.dropId);
+      this.state.drops.set(id, d);
+      this.dropAt.set(id, now + DROP_LIFE * 1000);
+    });
+
     // 전직은 Lv10 전직 퀘스트: 작업대에서 직업 무기를 만들면 그 직업이 된다 (server/shop.js make). 한 번 정하면 바꿀 수 없다
 
     // 몬스터를 쓰러뜨림: 몬스터는 화면이 판정하므로 서버는 얼마나 자주 오는지만 본다
@@ -811,7 +840,7 @@ class VillageRoom extends Room {
     this.last = new Map(); // sessionId → 마지막으로 인정한 위치와 시각
     this.bye = new Map(); // 화면을 닫는다고 알려 온 sessionId → 까닭 (BYE_WHY, 없으면 '')
     this.waiting = new Map(); // 다시 접속하기를 기다리는 sessionId → { name, wait }
-    this.who = new Map(); // 학급 학생 sessionId → { id: 학생 번호(학급 안 id) } (체험 학생은 없음)
+    this.who = new Map(); // sessionId → { id: 저장 열쇠 (학급 학생 번호 · 체험 학생은 n:이름) }
 
     this.onMessage('bye', (client, why) => this.bye.set(client.sessionId, typeof why === 'string' ? why.slice(0, 10) : ''));
 
@@ -854,6 +883,39 @@ class VillageRoom extends Room {
     });
 
     // 포탈 타기: [포탈 번호]. 포탈 가까이 있을 때만 이어진 포탈 앞으로 옮기고 'fix'로 알려 준다
+    // 끼임 탈출: 둘레에서 사방으로 움직일 수 있는 가장 가까운 빈 자리로 옮긴다. 한 사람(이름)당 UNSTUCK_GAP 에 한 번
+    // 답: 'unstuck' [옮겼으면 0, 아직 못 쓰면 남은 초, 빈 자리를 못 찾으면 -1]
+    const UNSTUCK_GAP = 5 * 60 * 1000;
+    this.unstuckAt = new Map(); // 이름 → 마지막으로 쓴 시각 (다시 들어와도 이어지게 이름으로)
+    const roomy = (x, z, inF) => !isBlocked(x, z) && inField(x, z) === inF
+      && [0, 1, 2, 3].every((k) => !isBlocked(x + Math.sin(k * Math.PI / 2), z + Math.cos(k * Math.PI / 2)));
+    this.onMessage('unstuck', (client) => {
+      const p = this.state.players.get(client.sessionId);
+      if (!p || p.cuff) return;
+      const now = Date.now();
+      const left = (this.unstuckAt.get(p.name) ?? -Infinity) + UNSTUCK_GAP - now;
+      if (left > 0) { client.send('unstuck', Math.ceil(left / 1000)); return; }
+      const px = fromCm(p.x);
+      const pz = fromCm(p.z);
+      const inF = inField(px, pz);
+      for (let d = 1; d <= 8; d += 0.5) {
+        for (let k = 0; k < 24; k++) {
+          const x = px + Math.sin((k / 24) * Math.PI * 2) * d;
+          const z = pz + Math.cos((k / 24) * Math.PI * 2) * d;
+          if (!roomy(x, z, inF)) continue;
+          this.unstuckAt.set(p.name, now);
+          this.stopFishing(client.sessionId);
+          p.x = toCm(x);
+          p.z = toCm(z);
+          this.last.set(client.sessionId, { x, z, t: now });
+          client.send('fix', [p.x, p.z]);
+          client.send('unstuck', 0);
+          return;
+        }
+      }
+      client.send('unstuck', -1);
+    });
+
     this.onMessage('portal', (client, i) => {
       const p = this.state.players.get(client.sessionId);
       const from = PORTALS[Number(i)];
@@ -1038,12 +1100,12 @@ class VillageRoom extends Room {
     this.clients.find((c) => c.sessionId === sid)?.send('loot', [id, add]);
   }
 
-  // 학생 저장: 가방·도감·경험치·직업·외형·색 (체험 학생은 저장하지 않음)
+  // 학생 저장: 가방·도감·경험치·직업·외형·색 (체험 학생은 '_guest' 에 이름으로: 테스트 서버에서 새로 고쳐도 이어서)
   saveOf(sessionId) {
     const p = this.state.players.get(sessionId);
     const who = p && this.who?.get(sessionId);
     if (!who) return;
-    classes.storeSave(this.classCode, who.id, {
+    classes.storeSave(this.classCode || '_guest', who.id, {
       bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, tut: p.tut, sk: p.sk, qk: p.qk,
     });
   }
@@ -1106,18 +1168,19 @@ class VillageRoom extends Room {
     p.tut = 0;
     p.sk = '';
     p.qk = 0;
-    if (!auth.guest) {
-      // 같은 학생이 다른 기기·새 탭으로 들어오면 예전 자리를 먼저 저장하고 내보낸다 (저장이 엇갈려 지워지지 않게)
+    { // 체험 학생은 이름이 곧 저장 열쇠
+      const id = auth.guest ? `n:${p.name}` : auth.id;
+      // 같은 학생이 다른 기기·새 탭·새로 고침으로 들어오면 예전 자리를 먼저 저장하고 내보낸다 (저장이 엇갈려 지워지지 않게)
       for (const [sid, w] of this.who) {
-        if (w.id !== auth.id) continue;
+        if (w.id !== id) continue;
         this.saveOf(sid);
         this.who.delete(sid);
         this.replaced.add(sid);
         this.waiting.get(sid)?.wait.reject(false);
         this.clients.find((c) => c.sessionId === sid)?.leave(4001);
       }
-      this.loadInto(p, classes.loadSave(this.classCode, auth.id));
-      this.who.set(client.sessionId, { id: auth.id });
+      this.loadInto(p, classes.loadSave(this.classCode || '_guest', id));
+      this.who.set(client.sessionId, { id });
     }
     p.cuff = this.cuffUntil.has(p.name); // 수갑을 찬 채 새로 고쳐도 그대로
     // 같은 이름으로 새로 들어오면, 연결이 끊겨 기다리던 예전 캐릭터는 바로 지운다 (새 탭·다른 기기로 다시 들어온 경우)

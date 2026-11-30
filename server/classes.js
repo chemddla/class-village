@@ -244,7 +244,7 @@ export function storeVillage(code, data) {
   markDirty(`v:${code}`);
 }
 export function storeSave(code, id, data) {
-  if (!classes[code]?.students[id]) return; // 그사이 선생님이 뺀 학생
+  if (code !== '_guest' && !classes[code]?.students[id]) return; // 그사이 선생님이 뺀 학생 (체험 학생은 '_guest' 에 이름으로)
   savesOf(code)[id] = { ...data, at: Date.now() };
   markDirty(code);
 }

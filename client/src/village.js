@@ -5,8 +5,10 @@ import {
   WORLD, HALF, LAKES, lakeEdge, lakeDist, MEADOWS, terrainH, PLOTS, plotSign, HOUSE_LOTS, HOUSE_LOT, ROADS, onRoad, inPlaza, BRIDGE, SPAWN, PLAZA, PLAZA_PAVED, RIVER_HALF_WIDTH, RIVER_BANK_CLEAR, riverCenterZ,
   islandN, shoreN, islandRadius, BEACH, FISH, FISH_APPROACH, LURE_HESITATE, NIBBLE_MS, shadowLen, rollFish, NOTICE,
   fruitOf, FIELD_POND, inField, FRUIT_MAX, PORTALS, WOOD_BY_ID, LIFE_SPOTS, STONE_BY_ID, rockStone, DIG_HOLE, ROCKS_GONE, TREES_DOWN,
-  FOSSIL_BY_ID, FLOWER_BY_ID, SEED_BY_ID,
+  FOSSIL_BY_ID, FLOWER_BY_ID, SEED_BY_ID, BUG_BY_ID,
 } from '../../shared/world.js';
+import { LOOT_BY_ID } from '../../shared/loot.js';
+import { CRAFT_BY_ID } from '../../shared/ages.js';
 import { buildPortal } from './portal.js';
 import { drawFossil } from './fossil-art.js';
 import {
@@ -1436,7 +1438,20 @@ function groundItem(f) {
     return groundItemCache.get(f);
   }
   const w = WOOD_BY_ID[f];
-  if (!w) return groundFruit(f);
+  if (!w && FRUIT_MODELS[f]) return groundFruit(f);
+  if (!w) {
+    // 그 밖에 학생이 버린 물건 (물고기·곤충·꽃·부산물 등): 그 물건 색의 작은 보따리
+    if (!groundItemCache.has(f)) {
+      const id = f.split('@')[0];
+      const it = FISH.find((x) => x.id === id) ?? BUG_BY_ID[id] ?? FLOWER_BY_ID[id] ?? SEED_BY_ID[id] ?? LOOT_BY_ID[id] ?? CRAFT_BY_ID[id];
+      const g = mergeGeometries([
+        tint(new THREE.SphereGeometry(0.13, 12, 9).scale(1, 0.8, 1).translate(0, 0.1, 0), it?.color ?? 0xd8b98a),
+        tint(new THREE.ConeGeometry(0.06, 0.09, 8).translate(0, 0.22, 0), 0xc9a26b), // 묶은 매듭
+      ].map((x) => (x.index ? x.toNonIndexed() : x)));
+      groundItemCache.set(f, g);
+    }
+    return groundItemCache.get(f);
+  }
   if (!groundItemCache.has(f)) {
     const g = mergeGeometries(woodParts(w).map((p) => p.scale(1.3, 1.3, 1.3)));
     g.computeBoundingBox();

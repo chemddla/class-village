@@ -242,7 +242,7 @@ export const SHAKE_MAX = 3; // 나무 한 그루를 흔들 수 있는 횟수 (�
 export const SHAKE_RESET = 600; // 10분
 export const SHAKE_DROP = [3, 4]; // 과일나무를 흔들면 떨어지는 개수 (이 사이에서 무작위, 남은 것보다 많이는 안 떨어짐)
 export const GRAB_REACH = 1.3; // 땅에 떨어진 과일을 주울 수 있는 거리 (m)
-export const DROP_LIFE = 300; // 떨어진 과일이 땅에 남아 있는 시간 (초), 지나면 사라짐
+export const DROP_LIFE = 180; // 떨어진 물건이 땅에 남아 있는 시간 (초), 지나면 사라짐
 
 // ── 낚시 ──
 // 희귀도: weight 입질 확률(상대값) · react 찌가 쏙 들어간 뒤 G를 눌러야 하는 시간(초)
