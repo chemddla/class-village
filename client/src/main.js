@@ -58,7 +58,7 @@ const LOW = params.get('q') === 'low' || AUTO_LOW;
 // ── 3D 기본 설정 ──
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW, powerPreference: 'high-performance', stencil: true }); // stencil: 삽으로 판 구덩이 속을 땅 아래로 그리기
-renderer.setPixelRatio(Math.min(devicePixelRatio, LOW ? 1 : 1.5)); // 태블릿 성능을 위해 최대 1.5배
+renderer.setPixelRatio(Math.min(devicePixelRatio, LOW ? 0.75 : 1)); // 렉을 줄이려 작게 그려 늘려 보인다 (보통 최대 1배, 가벼운 모드 0.75배)
 const scene = new THREE.Scene();
 // 자리(행렬) 계산은 frame 이 그리기 직전에 보이는 것만 한다: 장면 1만 4천 개 중 1만 개가 숨긴 몬스터·다른 맵 아래라, three 가 다 하면 장면마다 4ms
 scene.matrixWorldAutoUpdate = false;
@@ -3390,7 +3390,7 @@ function frame() {
     label.position.set(b.x, b.y - curveDrop(b.x, b.z), b.z);
   }
 
-  // 가벼운 모드(해상도 1배, 안티에일리어싱 끔): 캐릭터·몬스터·나무·바위 윤곽선이 화면에서 1.2픽셀보다 얇아지지 않게 (먼 윤곽선이 끊겨 보이지 않게)
+  // 가벼운 모드(해상도 0.75배, 안티에일리어싱 끔): 캐릭터·몬스터·나무·바위 윤곽선이 화면에서 1.2픽셀보다 얇아지지 않게 (먼 윤곽선이 끊겨 보이지 않게)
   if (LOW) OUTLINE_MIN.value = (1.2 * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / renderer.domElement.height;
   const rT0 = performance.now();
   const progs0 = renderer.info.programs?.length ?? 0;
