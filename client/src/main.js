@@ -11,7 +11,7 @@ import { BUILDINGS, CRAFTED, CRAFT_BY_ID, onNewBridge, inBuilt, ageOf, stepNames
 import { createBuildSites, renderBuildPanel, renderProgress, nearSite } from './build.js';
 import { createCounter, createWorkbench, renderShopPanel, renderMakePanel, createTutorial, tutAdvance, TUT, TUT_XP, fmtC } from './shop.js';
 import { renderFurnPanel, houseIcon, createHomes, renderHomePanel, createRoomView, renderDecoPanel } from './home.js';
-import { HOUSE_ITEMS, TREES, nearLot, houseSolid, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestOpen } from '../../shared/house.js';
+import { HOUSE_ITEMS, TREES, nearLot, houseSolid, newHome, roomAt, roomBlocked, doors, hasDoor } from '../../shared/house.js';
 import { ownList, SHOP_REACH, GOOD_BY_ID, RECIPE_BY_ID, itemName, bagRoom, bagSlots, bagUsed, fullText } from '../../shared/shop.js';
 import { LOOT, LOOT_BY_ID } from '../../shared/loot.js';
 import { buildVillage, fishModel, bugModel, treePerch } from './village.js';
@@ -1380,7 +1380,6 @@ let furnTree = TREES[0]; // 공방 작업대에서 고른 나무
 const homes = createHomes(scene); // 마을에 서 있는 학생들 집
 const roomView = createRoomView(scene); // 들어간 집 안 (하나만)
 let inRoom = 0; // 지금 들어가 있는 집 터 번호 (0 = 집 밖)
-let myHq = 0; // 보상을 받은 꾸미기 퀘스트 (비트)
 function showRoom(lot) {
   inRoom = lot;
   village.group.visible = !onField && !lot; // 집 안에서는 마을을 숨긴다 (바다 너머라 멀리 보이지 않게)
@@ -1664,18 +1663,7 @@ function renderQuests() {
     myJob ? `<p>${JOBS[myJob].name} 전직을 마쳤어요!</p>`
       : lv < JOB_LEVEL ? `<p>🔒 Lv ${JOB_LEVEL}에 열려요.</p>`
         : '<p>작업대에서 목검·활·지팡이·단검 중 하나를 만들면 그 직업으로 전직해요.</p><p>⚠️ 한 번 정하면 바꿀 수 없어요.</p>');
-  // 우리 집 꾸미기 퀘스트 (첫 오두막을 지으면 열림)
-  const myHome = homeList.get(myLot)?.home;
-  const homeOpen = !!myHome && homeQuestOpen(myHome);
-  const homeDone = HOME_QUESTS.filter((q, i) => myHq & (1 << i) || (homeOpen && q.done(myHome))).length;
-  const workLv = buildLevel(villageBuild, 'workshop');
-  const homeHtml = !myLot ? '' : card(homeDone === HOME_QUESTS.length, '🏠 집 꾸미기 퀘스트', homeOpen ? `${homeDone} / ${HOME_QUESTS.length}` : '잠김',
-    !homeOpen ? '<p>🔒 내 집 터에 <b>문 있는 첫 오두막</b>을 지으면 열려요.</p>'
-      : `${bar(homeDone, HOME_QUESTS.length)}<ul class="quest-steps">${HOME_QUESTS.map((q, i) => {
-        const ok = myHq & (1 << i) || q.done(myHome);
-        return `<li class="${ok ? 'ok' : ''}">${ok ? '✔' : workLv < q.lv ? '🔒' : '·'} ${q.icon} ${q.title}${ok ? '' : `<small>${workLv < q.lv ? `가구 공방 Lv${q.lv}에 열려요` : q.text}</small>`}</li>`;
-      }).join('')}</ul><p>단계마다 경험치 +30</p>`);
-  questPanel.innerHTML = `<h3>📜 퀘스트 <small>(J)</small></h3>${tutHtml}${homeHtml}${skillHtml}${jobHtml}`;
+  questPanel.innerHTML = `<h3>📜 퀘스트 <small>(J)</small></h3>${tutHtml}${skillHtml}${jobHtml}`;
   const again = questPanel.querySelector('[data-tut-again]');
   if (again) again.onclick = () => { tutSkipped = false; store.set(sessionStorage, 'tutSkip', '0'); renderTut(); };
 }
@@ -2944,15 +2932,13 @@ function attach(r) {
     if (g?.tool && WEAR_TOOLS.includes(g.tool)) { local.dura[g.tool] = TOOL_DURABILITY[g.tool]; saveDura(); } // 새 도구는 새것
     toast(g?.tool ? `🎉 ${eul(g.name)} 샀어요! ${isLifeItem(TOOLS.indexOf(g.tool)) ? 'R로 들고 G로 써 보세요' : '가방(I)에서 빠른 칸에 넣어 봐요'}` : `🌱 ${g?.name ?? id} ${n}개를 샀어요`);
   });
-  r.onMessage('homes', ({ mine, hq, list }) => {
+  r.onMessage('homes', ({ mine, list }) => {
     myLot = mine;
-    myHq = hq ?? 0;
     const now = new Set(list.map(([lot]) => lot));
     for (const lot of [...homeList.keys()]) if (!now.has(lot)) setHome(lot, '', newHome());
     for (const [lot, name, home] of list) setHome(lot, name, home);
   });
   r.onMessage('homeSync', ([lot, name, home]) => setHome(lot, name, home));
-  r.onMessage('homeQuest', ([i, xp]) => { myHq |= 1 << i; toast(`🏠 집 꾸미기 퀘스트: ${HOME_QUESTS[i].icon} ${HOME_QUESTS[i].title} (+${xp} 경험치)`); renderQuests(); });
   r.onMessage('homeNo', (why) => toast(`🏠 ${why}`));
   r.onMessage('homeMade', ([id, n, cost]) => toast(`🪑 ${HOUSE_ITEMS[id]?.name ?? id} ${n}개를 만들었어요${cost ? ` (${fmtC(cost)})` : ''}`));
   r.onMessage('crafted', ([what, n]) => toast(`⚒️ ${CRAFT_BY_ID[what]?.name ?? what} ${n}개를 만들었어요`));
