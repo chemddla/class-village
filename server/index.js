@@ -16,7 +16,7 @@ import { setupBuild } from './build.js';
 import { setupShop, hasTool, TUT_MAX, questKill, skillList } from './shop.js';
 import { MONEY_MAX, ownList, ownText } from '../shared/shop.js';
 import { rollLoot } from '../shared/loot.js';
-import { BUILDINGS, ALWAYS_OPEN, AGE_MAX, cleanVillage, onNewBridge, standing } from '../shared/ages.js';
+import { BUILDINGS, ALWAYS_OPEN, AGE_MAX, cleanVillage, onNewBridge, standing, inBuilt } from '../shared/ages.js';
 import * as classes from './classes.js';
 import { verifyGoogle, FIREBASE_PROJECT } from './google-auth.js';
 
@@ -883,12 +883,14 @@ class VillageRoom extends Room {
     });
 
     // 포탈 타기: [포탈 번호]. 포탈 가까이 있을 때만 이어진 포탈 앞으로 옮기고 'fix'로 알려 준다
-    // 끼임 탈출: 둘레에서 사방으로 움직일 수 있는 가장 가까운 빈 자리로 옮긴다. 한 사람(이름)당 UNSTUCK_GAP 에 한 번
+    // 끼임 탈출: 둘레에서 사방으로 움직일 수 있는 가장 가까운 빈 자리로 옮긴다. 한 사람(이름)당 UNSTUCK_GAP(1분) 에 한 번
     // 답: 'unstuck' [옮겼으면 0, 아직 못 쓰면 남은 초, 빈 자리를 못 찾으면 -1]
-    const UNSTUCK_GAP = 5 * 60 * 1000;
+    const UNSTUCK_GAP = 60 * 1000;
     this.unstuckAt = new Map(); // 이름 → 마지막으로 쓴 시각 (다시 들어와도 이어지게 이름으로)
-    const roomy = (x, z, inF) => !isBlocked(x, z) && inField(x, z) === inF
-      && [0, 1, 2, 3].every((k) => !isBlocked(x + Math.sin(k * Math.PI / 2), z + Math.cos(k * Math.PI / 2)));
+    // 서버의 isBlocked 는 건물을 모른다 (학급마다 마을이 달라서) → 이 마을에 서 있는 건물(Lv1~)도 막힌 곳으로
+    const free = (x, z, built) => !isBlocked(x, z) && !inBuilt(x, z, built);
+    const roomy = (x, z, inF, built) => free(x, z, built) && inField(x, z) === inF
+      && [0, 1, 2, 3].every((k) => free(x + Math.sin(k * Math.PI / 2), z + Math.cos(k * Math.PI / 2), built));
     this.onMessage('unstuck', (client) => {
       const p = this.state.players.get(client.sessionId);
       if (!p || p.cuff) return;
@@ -898,11 +900,12 @@ class VillageRoom extends Room {
       const px = fromCm(p.x);
       const pz = fromCm(p.z);
       const inF = inField(px, pz);
-      for (let d = 1; d <= 8; d += 0.5) {
+      const built = standing(this.village);
+      for (let d = 1; d <= 12; d += 0.5) { // 가장 큰 건물 터 밖까지
         for (let k = 0; k < 24; k++) {
           const x = px + Math.sin((k / 24) * Math.PI * 2) * d;
           const z = pz + Math.cos((k / 24) * Math.PI * 2) * d;
-          if (!roomy(x, z, inF)) continue;
+          if (!roomy(x, z, inF, built)) continue;
           this.unstuckAt.set(p.name, now);
           this.stopFishing(client.sessionId);
           p.x = toCm(x);
@@ -1133,19 +1136,21 @@ class VillageRoom extends Room {
     meter(client);
     watchClose(client);
     // 처음 위치: 광장 근처의 빈자리
+    const built = standing(this.village); // 건물(Lv1~) 안에서 시작하면 갇힌다
+    const blocked = (tx, tz) => isBlocked(tx, tz) || inBuilt(tx, tz, built);
     let x = SPAWN.x;
     let z = SPAWN.z;
     for (let i = 0; i < 30; i++) {
       const tx = SPAWN.x + (Math.random() * 2 - 1) * 4;
       const tz = SPAWN.z + (Math.random() * 2 - 1) * 3;
-      if (!isBlocked(tx, tz)) { x = tx; z = tz; break; }
+      if (!blocked(tx, tz)) { x = tx; z = tz; break; }
     }
     // 테스트 서버: 서버가 다시 켜져 새로 들어오는 경우 원래 있던 자리·방향으로 되돌려 준다 (화면이 보낸 spot).
     // 갈 수 있는 곳일 때만 받아 준다. 실제 수업 서버(FREE_LOOK 꺼짐)에서는 늘 광장에서 시작
     let r = 0;
     const spot = options.spot;
     if (FREE_LOOK && spot && Number.isFinite(spot.x) && Number.isFinite(spot.z)
-      && !isBlocked(spot.x, spot.z)) { // 바다·나무 등 갈 수 없는 곳이면 광장에서 시작
+      && !blocked(spot.x, spot.z)) { // 바다·나무 등 갈 수 없는 곳이면 광장에서 시작
       x = spot.x;
       z = spot.z;
       r = Math.max(0, Math.min(255, Number(spot.r) | 0));

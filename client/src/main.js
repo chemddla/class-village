@@ -2744,7 +2744,7 @@ function attach(r) {
 
   // 서버가 이상한 이동이라고 판단하면 되돌림
   r.onMessage('unstuck', (left) => toast(left === 0 ? '🆘 가까운 빈 자리로 옮겼어요' : left < 0 ? '근처에 옮길 빈 자리가 없어요'
-    : `끼임 탈출은 5분에 한 번만 쓸 수 있어요 (${Math.floor(left / 60)}분 ${left % 60}초 남음)`));
+    : `끼임 탈출은 1분에 한 번만 쓸 수 있어요 (${left}초 남음)`));
   r.onMessage('fix', ([x, z]) => {
     if (!me) return;
     const nx = fromCm(x);

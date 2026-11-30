@@ -852,6 +852,7 @@ export function resolveMove(x, z, nx, nz, extra = []) {
     return d < c.r + PLAYER_RADIUS && d < Math.hypot(x - c.x, z - c.z);
   });
   if (!hit(nx, nz)) return [nx, nz];
+  if (isBlocked(x, z)) return [nx, nz]; // 이미 막힌 곳 안이면 (방금 다 지은 건물 터 안 등) 어디로든 걸어 나올 수 있게
   if (!hit(nx, z)) return [nx, z];
   if (!hit(x, nz)) return [x, nz];
   return [x, z];
