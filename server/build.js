@@ -6,7 +6,7 @@
 //   서버 → 학생  village: 마을 건설 상태 전체 (바뀔 때마다 모두에게, 달라고 하면 그 학생에게) · built: [건물 id, 시대, 단계, 낸 사람 이름]
 //                age: [새 시대] · buildNo: 못 낸 까닭 (낸 학생에게만)
 //   사육장: 학생 → 서버  capture: [몬스터 id, 종류, 레벨, 남은 체력 비율 ×1000] (나무 그물 던지기) · release: 가방의 'pet:종류:레벨' (사육장에 풀어 주기)
-//           서버 → 학생  caught: [잡음 1|0, 몬스터 id, 종류, 레벨, 확률 %] · released: [종류, 레벨]
+//           서버 → 학생  netCaught: [잡음 1|0, 몬스터 id, 종류, 레벨, 확률 %] · released: [종류, 레벨]
 import { fromCm, levelOf, MON_MAX_LV } from '../shared/world.js';
 import { bagRoom, fullText } from '../shared/shop.js';
 import {
@@ -160,7 +160,7 @@ export function setupBuild(room, { all }) {
     if (nets > 1) p.bag.set('woodnet', nets - 1); else p.bag.delete('woodnet');
     const ok = Math.random() < chance;
     if (ok) p.bag.set(key, (p.bag.get(key) ?? 0) + 1);
-    client.send('caught', [ok ? 1 : 0, id, kind, lv, Math.round(chance * 100)]);
+    client.send('netCaught', [ok ? 1 : 0, id, kind, lv, Math.round(chance * 100)]);
   });
   // 사육장에 풀어 주기: 사육장 울타리 둘레에서, 그 레벨에 기를 수 있는 종류·수만큼
   room.onMessage('release', (client, key) => {

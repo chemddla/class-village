@@ -147,7 +147,7 @@ assert.equal(p.bag.get('oak') + p.bag.get('pine') + p.bag.get('birch'), before -
   Math.random = rnd;
   assert.ok(!p.bag.has('woodnet'), '그물은 한 번 쓰면 없어짐');
   assert.equal(p.bag.get('pet:nalgae:1'), 1);
-  assert.deepEqual(said.at(-1).slice(0, 1).concat(said.at(-1)[1].slice(0, 4)), ['caught', 1, 'w2', 'haak', 4]);
+  assert.deepEqual(said.at(-1).slice(0, 1).concat(said.at(-1)[1].slice(0, 4)), ['netCaught', 1, 'w2', 'haak', 4]);
   const rel = (key) => handlers.release(client, key);
   rel('pet:nalgae:1');
   assert.match(said.at(-1)[1], /Lv1/, '사육장이 서야 풀어 줌');

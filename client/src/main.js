@@ -29,6 +29,7 @@ import { FX } from './fx.js';
 import { createPlazaMonsters } from './monsters/plaza-monsters.js';
 import { createChulBoss } from './monsters/chul.js';
 import { createArrows } from './arrows.js';
+import { createNets } from './net-throw.js';
 import { setupJoin } from './join.js';
 
 const params = new URLSearchParams(location.search);
@@ -395,6 +396,7 @@ function predictOuch(v) {
 // ── 타격 연출: 휘두르기·생활 행동의 '맞는 순간'(hitAt)에 불림 (내 캐릭터·다른 학생 모두) ──
 // 히트스톱(내가 때리거나 맞을 때만) + 대상 흔들기 + 대상에 맞는 조각 파티클
 function hitFx(char, action) {
+  if (action === 'netThrow') { launchNet(char); return; } // 나무 그물: 손을 놓는 순간 날아감
   // 활: 시위를 놓는 순간 화살이 날아간다 (맞는 건 arrowHit). 점프·더블 점프 공격은 대각선 아래로
   // 조준했다 쏘는 화살(bowRelease)만 시위를 당긴 정도를 따른다: 덜 당기면 가다가 떨어지고 덜 정확하다 (점프·달리기 공격은 늘 끝까지 당겨 쏜다)
   if (action === 'bowRelease' || action === 'bowAir' || action === 'bowSlam' || action === 'bowBack') { arrows.shoot(char, char === me, BOW_PITCH[action] ?? 0, false, action === 'bowRelease' ? char.bowPower ?? 1 : 1); return; }
@@ -651,6 +653,7 @@ function boltBurst(a, at) {
   if (any && mine) FX.hitstop(0.04);
 }
 const arrows = createArrows(scene, arrowHit, boltBurst);
+const nets = createNets(scene); // 나무 그물 (net-throw.js)
 
 const EMOTES = { emote1: ANIM.WAVE, emote2: ANIM.CHEER, emote3: ANIM.SURPRISE, emote4: ANIM.FAINT };
 // 잠자리채 + 채집통 아이콘 (그림 문자에 없어서 직접 그림)
@@ -849,10 +852,43 @@ function throwNet() {
   if (!petOf(petKey(best.kind, best.stats.lv))) return `${name}은(는) 그물로 잡을 수 없어요`;
   const r = best.hp / best.stats.hp;
   if (r > NET_HP) return `${name}은(는) 아직 기운이 너무 세요. 체력을 절반 아래로 줄인 뒤에 던져요`;
-  room.send('capture', [best.id, best.kind, best.stats.lv, Math.round(r * 1000)]);
-  const p = best.root.position;
-  FX.burst('star', 10, p.x, me.groundY + 0.4, p.z, { floor: me.groundY, spread: Math.PI, power: 0.8 });
-  return `🕸️ ${name}에게 나무 그물을 던졌어요!`;
+  if (local.actLeft > 0 || local.fishing) return `나무 그물 ×${n}: 하던 동작이 끝난 뒤에 던져요`;
+  // 몬스터 쪽으로 돌아서 던지는 동작 → 손을 놓는 순간(hitFx 'netThrow') 그물이 날아가 덮을 때 서버에 잡기를 묻는다
+  me.setPose(me.x, me.z, Math.atan2(best.root.position.x - me.x, best.root.position.z - me.z));
+  pendingNet = best;
+  startAct(ANIM.NET_THROW);
+  return `🕸️ ${name}에게 나무 그물을 던져요!`;
+}
+let pendingNet = null; // 내가 던지려는 몬스터 (손을 놓는 순간까지)
+let myNet = null; // 내가 던져 덮고 있는 그물 (서버 결과를 기다림)
+// 그물이 덮을 자리: 몬스터 발밑 (쓰러졌으면 null) · 그물 크기는 몬스터 몸 크기에 맞춤
+const monAt = (m) => () => (m.hp > 0 ? m.root.position : null);
+const netSize = (m) => Math.max(0.4, (m.colliders()[0]?.r ?? 0.3) * 1.6);
+// 손을 놓는 순간 (내 캐릭터·다른 학생 모두): 내 것은 고른 몬스터에게, 다른 학생 것은 앞쪽 가까운 몬스터(없으면 앞 땅)에
+function launchNet(char) {
+  const hand = new THREE.Vector3();
+  (char.villager.rig?.handR ?? char.root).getWorldPosition(hand);
+  if (char === me) {
+    const mon = pendingNet;
+    pendingNet = null;
+    if (!mon) return;
+    myNet = nets.throw(hand, monAt(mon), netSize(mon), () => {
+      if (!(mon.hp > 0)) { myNet?.done(false); toast('🕸️ 그물이 닿기 전에 몬스터가 사라졌어요'); return; } // 그물은 쓰지 않은 셈 (서버에 안 물음)
+      room?.send('capture', [mon.id, mon.kind, mon.stats.lv, Math.round((mon.hp / mon.stats.hp) * 1000)]);
+    });
+    return;
+  }
+  const fx = Math.sin(char.targetRot);
+  const fz = Math.cos(char.targetRot);
+  let best = null;
+  let bd = NET_REACH + 0.5;
+  for (const m of hereMonsters()) {
+    const dx = m.root.position.x - char.x, dz = m.root.position.z - char.z;
+    const d = Math.hypot(dx, dz);
+    if (m.hp > 0 && d < bd && dx * fx + dz * fz > 0) { bd = d; best = m; }
+  }
+  const spot = { x: char.x + fx * 2.5, y: char.groundY, z: char.z + fz * 2.5 };
+  nets.throw(hand, best ? monAt(best) : () => spot, best ? netSize(best) : 0.45);
 }
 // ── 몬스터 함께 보기: 서버가 몬스터마다 가장 가까운 학생 한 명에게 맡긴다 (monOwn). 맡은 화면이 할 일을 정해 상태를 보내고(monSync),
 // 다른 화면은 받은 대로 따라 그린다 → 모든 학생 화면에서 같은 몬스터가 같은 학생을 쫓고 같은 때 공격한다
@@ -2769,8 +2805,10 @@ function attach(r) {
   r.onMessage('age', ([n]) => toast(`🌅 마을이 ${ageOf(n)?.name ?? '다음 시대'}로 넘어갔어요! 마을회관부터 새 건물로 올릴 수 있어요`));
   r.onMessage('buildNo', (why) => toast(`🔨 ${why}`));
   // 나무 그물: 잡혔으면 그 몬스터는 모두의 화면에서 쓰러진다 (경험치·부산물은 없다)
-  r.onMessage('caught', ([ok, id, kind, lv, pct]) => {
+  r.onMessage('netCaught', ([ok, id, kind, lv, pct]) => {
     const name = MONSTERS[kind]?.name ?? kind;
+    myNet?.done(!!ok); // 덮고 있던 그물: 잡혔으면 몬스터와 함께 오그라들고, 놓쳤으면 튀어 사라짐
+    myNet = null;
     if (!ok) { toast(`🕸️ 아깝다! ${name}이(가) 그물을 빠져나갔어요 (잡힐 확률 ${pct}%)`); return; }
     const mon = monById(id);
     const hp = mon?.hp ?? 0;
@@ -3552,6 +3590,7 @@ function frame() {
   bench.root.visible = !onField;
   furnBench.root.visible = !onField;
   arrows.update(dt);
+  nets.update(dt);
   // 활을 당기는 동안: 지금 놓으면 화살이 날아갈 길을 희미하게 보여 준다 (당긴 만큼 길어진다)
   const aiming = me && local.act === ANIM.BOW_AIM && local.actLeft > 0 && me.anim === ANIM.BOW_AIM && me.aimAt != null;
   // 활 강타: 끝까지 당긴 뒤 기를 모으는 동안에도 (끝까지 당긴 길로) 보여 준다
