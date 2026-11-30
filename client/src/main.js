@@ -2196,15 +2196,29 @@ chatForm.addEventListener('submit', (e) => {
   closeChat();
 });
 chatInput.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeChat(); });
-function logChat(name, text) {
+function logChat(name, text, sys) {
   const line = document.createElement('p');
-  const who = document.createElement('b');
-  who.textContent = name;
-  line.append(who, ` ${text}`);
+  if (sys) line.className = 'sys';
+  if (name) {
+    const who = document.createElement('b');
+    who.textContent = name;
+    line.append(who, ' ');
+  }
+  line.append(text);
   chatLog.append(line);
   while (chatLog.childElementCount > 50) chatLog.firstElementChild.remove();
   chatLog.scrollTop = chatLog.scrollHeight;
 }
+// 채팅창 접기·펴기 (접으면 쓰는 칸만). 다음에 들어와도 그대로
+const chatBox = $id('chat');
+chatBox.classList.toggle('min', store.get(localStorage, 'chatMin') === '1');
+$id('chat-min').addEventListener('click', () => {
+  const min = chatBox.classList.toggle('min');
+  $id('chat-min').textContent = min ? '＋' : '－';
+  store.set(localStorage, 'chatMin', min ? '1' : '0');
+  if (!min) chatLog.scrollTop = chatLog.scrollHeight;
+});
+if (chatBox.classList.contains('min')) $id('chat-min').textContent = '＋';
 $id('unstuck-btn').addEventListener('click', () => room?.send('unstuck')); // 끼임 탈출 (서버가 빈 자리를 찾아 'fix'로 옮겨 줌)
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { for (const p of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, $id('look-panel')]) p.classList.add('hidden'); closeBuild(); }
@@ -2896,6 +2910,12 @@ function attach(r) {
     // 맞을 때 저절로 외치는 말은 채팅창에 쌓지 않는다
     if (typeof text === 'string' && text !== OUCH_LINE && text !== ANGRY_LINE) logChat(r.state.players.get(sid)?.name ?? '?', text);
   });
+  // 혼자 잇달아 너무 많이 말하면 서버가 잠깐 채팅을 막는다: [남은 초]
+  r.onMessage('muted', (sec) => {
+    const msg = `🤐 혼자 너무 많이 말했어요. ${sec}초 뒤에 다시 말할 수 있어요`;
+    toast(msg);
+    logChat('', msg, true);
+  });
   // 마을 공동 건설 (server/build.js)
   r.onMessage('village', (v) => { villageBuild = v; villageStanding = standing(v); syncRanch(v); renderShop(); buildSites.update(v); renderPlotNames(v); renderBuild(); renderTut(); renderProgress($id('progress-list'), v); });
   r.send('village'); // 받기를 걸어 둔 뒤에 달라고 한다 (들어올 때·다시 붙을 때)
@@ -3107,6 +3127,9 @@ async function tryReconnect() {
 $id('menu-btn').addEventListener('click', () => {
   const open = $id('menu').classList.toggle('open');
   $id('menu-btn').setAttribute('aria-expanded', open);
+});
+for (const d of document.querySelectorAll('#menu-list details')) d.addEventListener('toggle', () => {
+  if (d.open) for (const o of document.querySelectorAll('#menu-list details')) if (o !== d) o.open = false;
 });
 $id('menu-list').addEventListener('click', (e) => {
   if (!e.target.closest('button')) return;

@@ -23,11 +23,6 @@
       <div class="stat money" id="money" title="내가 가진 돈이에요. 상인에게 물건을 팔면 늘어나요"><span class="ic">💰</span><em>0 C</em></div>
     </div>
     <div class="hud-right">
-      <details id="progress" class="pill">
-        <summary>🏘️ 우리반 진행상황</summary>
-        <button type="button" class="win-x" aria-label="닫기">✕</button>
-        <div id="progress-list"><p class="build-age">마을 소식을 가져오고 있어요…</p></div>
-      </details>
       <div class="pill" id="people">접속 0명</div>
       <div class="pill" id="fps">0 FPS</div>
     </div>
@@ -56,6 +51,7 @@
 
   <!-- 채팅창 (왼쪽 아래): 모두의 말이 쌓이고, Enter 로 쓰기 -->
   <div id="chat" class="hidden">
+    <div id="chat-head"><span>채팅</span><button id="chat-min" type="button" aria-label="채팅창 접기" title="채팅창 접기·펴기">－</button></div>
     <div id="chat-log" aria-live="polite"></div>
     <form id="chat-form" autocomplete="off">
       <input id="chat-input" type="text" maxlength="40" placeholder="Enter 눌러 말하기" enterkeyhint="send" />
@@ -74,6 +70,10 @@
       <button id="quest-btn" class="hidden" type="button" data-key="KeyJ">📜 퀘스트</button>
       <button id="look-btn" class="hidden" type="button">👕 꾸미기</button>
       <button id="unstuck-btn" class="hidden" type="button" title="벽이나 물건 사이에 끼었나요? 누르면 가까운 빈자리로 옮겨 줘요. 1분에 한 번 쓸 수 있어요">🆘 끼임 탈출</button>
+      <details id="progress">
+        <summary>🏘️ 진행상황</summary>
+        <div id="progress-list"><p class="build-age">마을 소식을 가져오고 있어요…</p></div>
+      </details>
       <details id="keys-help">
         <summary>⌨️ 조작키</summary>
         <dl>

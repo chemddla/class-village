@@ -65,10 +65,10 @@ button, input, textarea, select { font-family: inherit; }
   background: var(--card); box-shadow: var(--shadow); display: grid; grid-template-columns: auto auto; gap: 4px 10px; margin: 0; font-size: 13px; max-height: calc(100vh - 80px); overflow: auto; } /* 메뉴 왼쪽, 메뉴 맨 위에 맞춰 펼쳐진다 */
 #keys-help dt { font-weight: 900; text-align: right; }
 #keys-help dd { margin: 0; font-weight: 500; }
-#progress { position: relative; } /* 펼쳤을 때 오른쪽 위 ✕ */
-#progress { pointer-events: auto; border-radius: 16px; }
-#progress summary { cursor: pointer; list-style: none; }
-#progress-list { width: min(280px, calc(100vw - 48px)); max-height: 60vh; overflow: auto; margin-top: 8px; }
+#progress-list {
+  position: absolute; top: 0; right: calc(100% + 8px); width: min(280px, calc(100vw - 160px)); max-height: calc(100vh - 80px); overflow: auto;
+  padding: 10px 14px; border-radius: 16px; background: var(--card); box-shadow: var(--shadow); font-weight: 700; text-align: left;
+} /* 메뉴 왼쪽, 메뉴 맨 위에 맞춰 펼쳐진다 */
 #progress-list ul { list-style: none; margin: 0; padding: 0; }
 #progress-list li { padding: 5px 0; border-bottom: 1px dashed #eee3cf; font-size: 13px; }
 #progress-list .nm { display: flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline; }
@@ -204,7 +204,7 @@ button, input, textarea, select { font-family: inherit; }
 }
 #menu-list { display: none; flex-direction: column; gap: 6px; }
 #menu.open #menu-list { display: flex; }
-#menu.open #menu-btn, #keys-help[open] summary { background: #ffe3a3; }
+#menu.open #menu-btn, #menu details[open] summary { background: #ffe3a3; }
 #look-panel {
   position: fixed; top: max(188px, calc(env(safe-area-inset-top) + 176px)); right: 12px;
   width: min(300px, calc(100% - 24px)); max-height: calc(100% - 300px); overflow: auto; padding: 14px 16px;
@@ -317,20 +317,29 @@ button, input, textarea, select { font-family: inherit; }
 /* 직접 그린 도구 아이콘 (잠자리채·채집통): 그림 문자와 같은 크기로 */
 svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 
-/* 채팅창: 왼쪽 아래. 위에 지난 말, 아래에 쓰는 칸 */
+/* 채팅창: 왼쪽 아래 한 덩어리. 머리줄(💬 채팅 + 접기) · 지난 말 · 쓰는 칸 */
 #chat {
   position: fixed; left: max(12px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom));
-  width: min(320px, calc(50% - 200px)); min-width: 220px; display: flex; flex-direction: column; gap: 6px;
+  width: min(320px, calc(50% - 200px)); min-width: 220px; display: flex; flex-direction: column; gap: 4px;
+  padding: 4px 6px 6px; border-radius: 16px; background: rgba(40, 32, 24, 0.4); box-sizing: border-box;
 }
+#chat-head { display: flex; align-items: center; justify-content: space-between; padding: 0 4px; color: #fff; font-size: 12px; font-weight: 800; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
+#chat-min {
+  width: 22px; height: 22px; padding: 0; border: none; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18); color: #fff; font-weight: 900; line-height: 1; cursor: pointer;
+}
+#chat-min:hover { background: rgba(255, 255, 255, 0.32); }
 #chat-log {
-  height: 120px; overflow-y: auto; overscroll-behavior: contain; padding: 8px 10px; border-radius: 14px;
-  background: rgba(40, 32, 24, 0.35); color: #fff; font-size: 13px; line-height: 1.4; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+  height: 120px; overflow-y: auto; overscroll-behavior: contain; padding: 2px 4px;
+  color: #fff; font-size: 13px; line-height: 1.4; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
 }
 #chat-log p { margin: 0; overflow-wrap: anywhere; }
+#chat-log p.sys { color: #ffd0c8; font-weight: 700; }
 #chat-log b { color: #ffe3a3; }
+#chat.min #chat-log { display: none; } /* 접으면 머리줄과 쓰는 칸만 */
 #chat-input {
-  width: 100%; box-sizing: border-box; padding: 8px 12px; border-radius: 999px; border: 2px solid transparent;
-  background: rgba(255, 250, 240, 0.9); box-shadow: var(--shadow); font: inherit; font-size: 14px; color: var(--ink); outline: none;
+  width: 100%; box-sizing: border-box; padding: 7px 12px; border-radius: 999px; border: 2px solid transparent;
+  background: rgba(255, 250, 240, 0.9); font: inherit; font-size: 14px; color: var(--ink); outline: none;
 }
 #chat-input:focus { border-color: var(--accent-dark); background: var(--card); }
 /* 좁은 화면: 가운데 아래 빠른 칸 위로 올리고 조금 작게 */

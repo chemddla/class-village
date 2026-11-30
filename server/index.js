@@ -26,6 +26,9 @@ const PORT = Number(process.env.GAME_PORT || 2567);
 const MAX_CLIENTS = Number(process.env.MAX_CLIENTS || 40);
 // 몬스터 피해 나누기 (monHit·monHurt): 한 번에 믿어 주는 가장 큰 피해 · 이만큼(ms) 안 맞으면 기여도를 잊음 (몬스터 체력도 10초면 다시 참) · 같은 몬스터 두 번 나누기 막는 시간
 const MON_HIT_MAX = 2000;
+const SAY_REPEAT = 5; // 다른 사람이 끼지 않고 혼자 이만큼 잇달아 말하면
+const SAY_MUTE = 60 * 1000; // 이 동안 채팅 금지
+const AUTO_SAY = new Set(['아야!', '그만 때려! 😠']); // 맞을 때 화면이 저절로 외치는 말 (client/src/main.js OUCH_LINE·ANGRY_LINE): 세지도 막지도 않는다
 const PVP_MAX = 10; // 친구를 PVP_WINDOW 안에 이만큼 때리면 PVP_CUFF 동안 수갑 (꼼짝 못 함)
 const PVP_WINDOW = 10 * 60 * 1000;
 const PVP_CUFF = 60 * 1000;
@@ -977,6 +980,8 @@ class VillageRoom extends Room {
       this.state.players.forEach((p) => { if (p.cuff && !this.cuffUntil.has(p.name)) p.cuff = false; });
     }, 500);
 
+    this.muteUntil = new Map(); // 이름 → 채팅 금지가 풀리는 시각 (다시 들어와도 이어지게 이름으로)
+    this.lastSay = { name: '', n: 0 }; // 마지막으로 말한 사람과 그 사람이 잇달아 말한 수
     // 말풍선 대화: [글자]. 40자까지, 너무 잦으면(0.7초) 무시. 모두에게 ['say', 학생 번호, 글자] (선생님이 볼 수 있게 서버 기록에도 남김)
     this.onMessage('say', (client, text) => {
       const p = this.state.players.get(client.sessionId);
@@ -992,8 +997,21 @@ class VillageRoom extends Room {
       const lvCmd = FREE_LOOK && t.match(/^\/level (\d+)$/);
       if (lvCmd) { const n = Math.min(99, Math.max(1, +lvCmd[1])); p.xp = 100 * n * (n - 1); return; } // levelOf 가 n 이 되는 첫 경험치
       const now = Date.now();
+      const auto = AUTO_SAY.has(t);
+      const muted = this.muteUntil.get(p.name) ?? 0;
+      if (muted > now && !auto) { client.send('muted', Math.ceil((muted - now) / 1000)); return; }
       if (now - (client.userData?.sayAt ?? 0) < 700) return;
       client.userData = { ...client.userData, sayAt: now };
+      // 다른 사람이 끼지 않고 한 사람이 SAY_REPEAT 번째로 잇달아 말하면, 그 말은 안 보내고 SAY_MUTE 동안 채팅 금지
+      const run = auto ? 0 : this.lastSay.name === p.name ? this.lastSay.n + 1 : 1;
+      if (run >= SAY_REPEAT) {
+        this.muteUntil.set(p.name, now + SAY_MUTE);
+        this.lastSay = { name: '', n: 0 };
+        client.send('muted', SAY_MUTE / 1000);
+        console.log(`[대화] ${p.name}: 혼자 ${SAY_REPEAT}번 잇달아 → 1분 채팅 금지`);
+        return;
+      }
+      if (!auto) this.lastSay = { name: p.name, n: run };
       this.broadcast('say', [client.sessionId, t]);
       console.log(`[대화] ${p.name}: ${t}`);
     });
