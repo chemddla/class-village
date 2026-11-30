@@ -64,26 +64,26 @@ export function setupBuild(room, { all }) {
     if (now - (client.userData?.giveAt ?? 0) < GIVE_GAP) return;
     client.userData = { ...client.userData, giveAt: now };
     const no = (why) => client.send('buildNo', why);
-    if (!nearSign(p, id)) return no('공사 표지판 가까이 가서 내 주세요');
-    if (!v.open.includes(id)) return no('아직 선생님이 열지 않은 공사예요');
+    if (!nearSign(p, id)) return no('공사 표지판에 더 가까이 가서 내 봐요');
+    if (!v.open.includes(id)) return no('아직 열리지 않은 공사예요. 선생님이 열어 주면 지어요');
     if (!canBuild(v, id)) {
       const next = builtAge(v, id) + 1;
-      return no(next > BUILDINGS[id].ages.length ? '더 지을 게 없어요'
-        : next > v.age ? '다음 시대가 열려야 더 지을 수 있어요'
+      return no(next > BUILDINGS[id].ages.length ? '다 지었어요! 더 지을 건 없어요'
+        : next > v.age ? '다음 시대가 열리면 더 지을 수 있어요. 조금만 기다려요'
           : waitText(v, id));
     }
     const st = siteStep(v, id);
     const left = (st.need[mat] ?? 0) - (st.got[mat] ?? 0);
-    if (left <= 0) return no(`이 단계에는 ${MATS[mat].name}이(가) 더 필요 없어요`);
+    if (left <= 0) return no(`지금은 ${MATS[mat].name}이(가) 더 필요 없어요. 다른 재료를 내 봐요`);
     let k;
     if (mat === 'coin') { // 돈은 가방이 아니라 가진 C 에서 (경험치는 주지 않는다)
       k = Math.min(n, left, p.c ?? 0);
-      if (!k) return no('가진 돈(C)이 없어요. 상점에서 모은 것을 팔아 벌어요');
+      if (!k) return no('돈(C)이 없어요. 모은 것을 상점에 팔면 돈이 생겨요');
       p.c -= k;
     } else {
       const take = pickMat(p.bag, mat, Math.min(n, left));
       k = take.reduce((s, [, t]) => s + t, 0);
-      if (!k) return no(`가방에 ${MATS[mat].name}이(가) 없어요`);
+      if (!k) return no(`가방에 ${MATS[mat].name}이(가) 없어요. 먼저 모아 와요`);
       for (const [item, t] of take) {
         const have = (p.bag.get(item) ?? 0) - t;
         if (have > 0) p.bag.set(item, have); else p.bag.delete(item);
@@ -125,8 +125,8 @@ export function setupBuild(room, { all }) {
     client.userData = { ...client.userData, giveAt: now };
     const no = (why) => client.send('buildNo', why);
     if (!matOpen(v, what)) return no(`${CRAFT_BY_ID[what].name}은(는) 다음 시대가 열리면 만들 수 있어요`);
-    if (!(builtAge(v, 'smithy') > 0)) return no('작업장을 먼저 지어야 해요');
-    if (!nearSign(p, 'smithy')) return no('작업장 가까이 가서 다듬어 주세요');
+    if (!(builtAge(v, 'smithy') > 0)) return no('작업장을 먼저 지어야 해요. 다 같이 지어 봐요');
+    if (!nearSign(p, 'smithy')) return no('작업장에 더 가까이 가서 다듬어 봐요');
     const [[src, per]] = Object.entries(MATS[what].from);
     const room1 = bagRoom(p.bag, what, p.bl);
     const can = Math.min(n, room1, Math.floor(pickMat(p.bag, src, Infinity).reduce((s, [, t]) => s + t, 0) / per));
@@ -154,7 +154,7 @@ export function setupBuild(room, { all }) {
     const nets = p.bag.get('woodnet') ?? 0;
     if (nets <= 0) return;
     const chance = catchChance(ratio, lv, levelOf(p.xp).lv);
-    if (!chance) return client.send('buildNo', '아직 기운이 너무 세요. 체력을 절반 아래로 줄인 뒤에 던져요');
+    if (!chance) return client.send('buildNo', '몬스터가 아직 힘이 세요. 체력을 절반 아래로 줄이고 던져 봐요');
     const key = petKey(kind, lv);
     if (!bagRoom(p.bag, key, p.bl)) return client.send('buildNo', fullText(p.bag, key, '잡은 몬스터'));
     if (nets > 1) p.bag.set('woodnet', nets - 1); else p.bag.delete('woodnet');
@@ -169,10 +169,10 @@ export function setupBuild(room, { all }) {
     if (!p || !pet || !(p.bag.get(key) > 0)) return;
     const no = (why) => client.send('buildNo', why);
     const lv = buildLevel(v, 'ranch');
-    if (lv < 1) return no('사육장이 Lv1 이 되어야 몬스터를 풀어 줄 수 있어요');
-    if (!inRanch(fromCm(p.x), fromCm(p.z), 0, 3)) return no('사육장 울타리 가까이 가서 풀어 주세요');
-    if (v.ranch.length >= ranchMax(lv)) return no(`사육장이 가득 찼어요 (${ranchMax(lv)}마리). 사육장 레벨을 올리면 더 기를 수 있어요`);
-    if (!ranchKinds(lv).includes(pet.kind)) return no(`사육장이 Lv${RANCH.findIndex((r) => r.kinds.includes(pet.kind)) + 1} 이 되어야 이 몬스터를 기를 수 있어요`);
+    if (lv < 1) return no('사육장을 Lv1로 지으면 몬스터를 풀어 줄 수 있어요');
+    if (!inRanch(fromCm(p.x), fromCm(p.z), 0, 3)) return no('사육장 울타리에 더 가까이 가서 풀어 줘요');
+    if (v.ranch.length >= ranchMax(lv)) return no(`사육장이 꽉 찼어요(${ranchMax(lv)}마리). 사육장을 더 키우면 더 기를 수 있어요`);
+    if (!ranchKinds(lv).includes(pet.kind)) return no(`사육장이 Lv${RANCH.findIndex((r) => r.kinds.includes(pet.kind)) + 1}이 되면 이 몬스터를 기를 수 있어요`);
     const n = p.bag.get(key) - 1;
     if (n > 0) p.bag.set(key, n); else p.bag.delete(key);
     v.ranch.push([pet.kind, pet.lv, p.name.slice(0, 12)]);

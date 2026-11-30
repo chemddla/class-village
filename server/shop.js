@@ -3,7 +3,7 @@
 //   학생 → 서버  sell: [물건 id, 개수] · buy: [상품 id, 개수] · make: 만들 것 id (작업장 터의 작업대) · toolBroke: 도구 이름 (다 닳아 부서짐)
 //                tut: 튜토리얼에서 다 한 단계 수 (저장만 한다)
 //   서버 → 학생  sold: [물건 id, 개수, 받은 C] · bought: [상품 id, 개수, 쓴 C] · made: 만든 것 id · shopNo: 못 한 까닭
-import { fromCm, levelOf, SKILLS, SKILL_QUESTS, monsterStats, MONSTERS } from '../shared/world.js';
+import { fromCm, levelOf, SKILLS, SKILL_QUESTS, monsterStats, MONSTERS, XP, TUT_STEPS } from '../shared/world.js';
 import { SHOP_COUNTER, WORKBENCH, SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText } from '../shared/shop.js';
 import { pickMat, buildLevel } from '../shared/ages.js';
 
@@ -48,8 +48,8 @@ export function setupShop(room) {
     const [id] = m;
     if (typeof id !== 'string' || id.length > 40) return;
     const shopLv = buildLevel(room.village, 'shop');
-    if (shopLv < 1) { client.send('shopNo', '상점이 아직 없어요. 상점 터 표지판 앞에서 F로 함께 Lv1까지 지어요'); return; }
-    if (!near(p)) { client.send('shopNo', '상점 계산대에 더 가까이 가야 해요'); return; }
+    if (shopLv < 1) { client.send('shopNo', '상점이 아직 없어요. 상점 터 표지판 앞에서 F를 눌러 다 같이 지어요'); return; }
+    if (!near(p)) { client.send('shopNo', '상점 계산대에 더 가까이 가 봐요'); return; }
     const shut = cannotSell(id, shopLv);
     if (shut) { client.send('shopNo', shut); return; }
     const price = sellPrice(id);
@@ -68,7 +68,7 @@ export function setupShop(room) {
     const g = typeof m[0] === 'string' && Object.hasOwn(GOOD_BY_ID, m[0]) ? GOOD_BY_ID[m[0]] : null;
     if (!g) return;
     if (buildLevel(room.village, 'shop') < BUY_LEVEL) { client.send('shopNo', `상점이 ${lvGa(BUY_LEVEL)} 되면 꽃씨를 살 수 있어요`); return; }
-    if (!near(p)) { client.send('shopNo', '상점 계산대에 더 가까이 가야 해요'); return; }
+    if (!near(p)) { client.send('shopNo', '상점 계산대에 더 가까이 가 봐요'); return; }
     const own = ownList(p.own);
     let n = 1;
     if (g.tool) {
@@ -80,7 +80,7 @@ export function setupShop(room) {
       if (room1 <= 0) { client.send('shopNo', fullText(p.bag, g.item, g.name)); return; }
     }
     const cost = g.price * n;
-    if ((p.c ?? 0) < cost) { client.send('shopNo', `C가 모자라요 (${cost} C 필요)`); return; }
+    if ((p.c ?? 0) < cost) { client.send('shopNo', `돈이 모자라요. ${cost} C가 있어야 해요`); return; }
     p.c -= cost;
     if (g.tool) p.own = ownText([...own, g.tool]);
     else p.bag.set(g.item, (p.bag.get(g.item) ?? 0) + n);
@@ -91,7 +91,7 @@ export function setupShop(room) {
   room.onMessage('make', (client, id) => {
     const p = room.state.players.get(client.sessionId);
     if (!p || typeof id !== 'string' || !Object.hasOwn(RECIPE_BY_ID, id) || !ready(client)) return;
-    if (!nearTo(p, WORKBENCH)) { client.send('shopNo', '작업대에 더 가까이 가야 해요'); return; }
+    if (!nearTo(p, WORKBENCH)) { client.send('shopNo', '작업대에 더 가까이 가 봐요'); return; }
     const r = RECIPE_BY_ID[id];
     const own = ownList(p.own);
     const shop = buildLevel(room.village, 'shop');
@@ -122,7 +122,12 @@ export function setupShop(room) {
   room.onMessage('tut', (client, n) => {
     const p = room.state.players.get(client.sessionId);
     n = Math.floor(Number(n));
-    if (p && Number.isInteger(n) && n > (p.tut ?? 0) && n <= TUT_MAX) p.tut = n;
+    if (!p || !Number.isInteger(n) || n <= (p.tut ?? 0) || n > TUT_MAX) return;
+    const was = p.tut ?? 0;
+    p.tut = n;
+    // 새로 마친 단계마다 경험치 (한 번만: 되돌아가지 않으니 같은 단계로 두 번 받을 수 없다)
+    const gained = Math.max(0, Math.min(n, TUT_STEPS) - Math.min(was, TUT_STEPS));
+    if (gained > 0) { p.xp += gained * XP.tut; checkQuest(p); }
   });
 
   // 도구가 다 닳아 부서짐 (내구도는 화면이 센다): 가진 도구에서 뺀다 → 상점에서 다시 산다

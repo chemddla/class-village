@@ -10,7 +10,7 @@ export const LOOT = [
   { id: 'loot_spring', mon: 'ttok', name: '볼펜 용수철', mat: 'spring', icon: '🌀', color: 0xc8ccd2, use: '낚싯대 릴 · 가구 공방' },
   { id: 'loot_crayon', mon: 'kkreyong', name: '크레파스 가루', mat: 'crayon', icon: '🖍️', color: 0x5a8ae0, use: '나무 지팡이 · 꽃집 칠하기' },
   { id: 'loot_eraser', mon: 'banjjok', name: '지우개 조각', mat: 'eraser', icon: '🧽', color: 0xf3e6d8, use: '목검 손잡이 · 가구 공방' },
-  { id: 'loot_whisker', mon: 'haak', name: '아기 고양이 수염', mat: 'whisker', icon: '〰️', color: 0xf5f1ea, use: '활 시위' },
+  { id: 'loot_whisker', mon: 'haak', name: '아기 고양이 수염', mat: 'whisker', icon: '〰️', color: 0xf5f1ea, use: '활줄' },
   { id: 'loot_ironcase', mon: 'chul', name: '철필통 조각', mat: 'ironcase', icon: '🔩', color: 0x8a96a4, boss: true, use: '박물관 첫 전시 · 등대' },
 ];
 export const LOOT_BY_ID = Object.fromEntries(LOOT.map((l) => [l.id, l]));

@@ -381,19 +381,19 @@ export function renderBuildPanel(el, { v, id, bag, money = 0, send }) {
   const a = ageOf(v.age);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const lv = buildLevel(v, id);
-  let h = `<h3>🔨 ${b.name} <small>${done ? `${ageOf(done).name} 건물 완성` : lv ? `나무 시대 Lv${lv}` : '빈 터'}</small></h3>`;
+  let h = `<h3>🔨 ${b.name} <small>${done ? `${ageTag(done)}건물 완성` : lv ? `Lv${lv}` : '빈 터'}</small></h3>`;
   // 나무 시대: 레벨마다 열리는 것 (✔ 열림 · ▶ 다음 레벨에 열림)
   const opens = b.ages[0].opens ?? [];
   if (opens.length) h += `<ul class="build-goal">${opens.map((t, i) => `<li class="${i < lv ? 'ok' : ''}">${i < lv ? '✔' : i === lv ? '▶' : '○'} Lv${i + 1} ${esc(t)}</li>`).join('')}</ul>`;
-  h += `<p class="build-age">지금은 <b>${a.name}</b> · ${esc(a.look)}</p>`;
+  if (v.age >= 2) h += `<p class="build-age">지금은 <b>${a.name}</b> · ${esc(a.look)}</p>`;
   if (done) h += `<p class="inv-help">지금 모습: ${esc(b.ages[done - 1].look)}</p>`;
-  if (!st) h += '<p class="build-note">더 올릴 수 있는 시대가 아직 없어요. 다 지었어요! 🎉</p>';
-  else if (!v.open.includes(id)) h += '<p class="build-note">아직 선생님이 이 공사를 열지 않았어요.</p>';
+  if (!st) h += '<p class="build-note">다 지었어요! 🎉 지금은 더 올릴 수 있는 시대가 없어요.</p>';
+  else if (!v.open.includes(id)) h += '<p class="build-note">이 공사는 아직 시작할 수 없어요. 선생님이 열어 주시면 지을 수 있어요.</p>';
   else if (!canBuild(v, id)) {
-    h += `<p class="build-note">다음은 <b>${ageOf(st.age).name}</b> ${esc(b.ages[st.age - 1].look)}.<br>`
-      + (st.age > v.age ? '다음 시대가 열려야 지을 수 있어요.' : esc(waitText(v, id))) + '</p>';
+    h += `<p class="build-note">다음은 ${st.age >= 2 ? `<b>${ageOf(st.age).name}</b> ` : ''}${esc(b.ages[st.age - 1].look)}.<br>`
+      + (st.age > v.age ? '다음 시대가 열리면 지을 수 있어요. 조금만 기다려요!' : esc(waitText(v, id))) + '</p>';
   } else {
-    h += `<p class="build-step">${ageOf(st.age).name} <b>${esc(b.ages[st.age - 1].look)}</b></p><div class="build-steps">`
+    h += `<p class="build-step">${ageTag(st.age)}<b>${esc(b.ages[st.age - 1].look)}</b></p><div class="build-steps">`
       + stepNames(st.age, id).map((n, i) => `<span class="${i < st.s ? 'done' : i === st.s ? 'now' : ''}">${i < st.s ? '✔ ' : ''}${n}</span>`).join('') + '</div>';
     for (const [m, need] of Object.entries(st.need)) {
       const got = Math.min(need, st.got[m] ?? 0);
@@ -406,8 +406,8 @@ export function renderBuildPanel(el, { v, id, bag, money = 0, send }) {
           + `<button type="button" data-m="${m}" data-n="999" ${have ? '' : 'disabled'}>전부</button></div>`)
         + '</div>';
     }
-    h += '<p class="inv-help">재료 1개를 낼 때마다 경험치 1을 받아요. \'목재\'는 어느 나무 목재든 돼요.'
-      + (st.need.coin ? '<br>💰 상점이 생긴 뒤로는 공사에 돈도 들어요. 상점에서 모은 것을 팔아 벌어요.' : '') + '</p>';
+    h += '<p class="inv-help">재료를 1개 낼 때마다 경험치 1을 받아요. \'목재\'는 어떤 나무에서 얻은 것이든 괜찮아요.'
+      + (st.need.coin ? '<br>💰 상점이 생긴 뒤로는 공사에 돈도 필요해요. 모은 물건을 상점에 팔면 돈을 벌 수 있어요.' : '') + '</p>';
   }
   // 작업장: 다듬기 (2시대부터)
   if (id === 'smithy' && done) {
@@ -416,7 +416,7 @@ export function renderBuildPanel(el, { v, id, bag, money = 0, send }) {
       const [[src, per]] = Object.entries(MATS[c.id].from);
       const open = matOpen(v, c.id);
       h += `<div class="build-mat"><div class="nm">${MATS[src].name} ${per} → ${c.name} 1 <span class="have">가방 ${MATS[src].name} ${countMat(bag, src)} · ${c.name} ${bag.get(c.id) ?? 0}</span></div>`
-        + (open ? `<div class="btns">${[1, 10].map((n) => `<button type="button" data-c="${c.id}" data-n="${n}">${n}개</button>`).join('')}</div>` : `<p class="inv-help">${ageOf(MATS[c.id].age).name}가 열리면 만들 수 있어요</p>`)
+        + (open ? `<div class="btns">${[1, 10].map((n) => `<button type="button" data-c="${c.id}" data-n="${n}">${n}개</button>`).join('')}</div>` : `<p class="inv-help">${ageOf(MATS[c.id].age).name}가 열리면 만들 수 있어요. 조금만 기다려요!</p>`)
         + '</div>';
     }
   }
@@ -425,17 +425,17 @@ export function renderBuildPanel(el, { v, id, bag, money = 0, send }) {
     const pets = v.ranch ?? [];
     h += `<h4>🐾 기르는 몬스터 ${pets.length} / ${ranchMax(lv)}</h4>`
       + (pets.length ? `<p class="build-thanks">${pets.map(([k, l, who]) => `${esc(MONSTERS[k]?.name ?? k)} Lv${l} <small>${esc(who)}</small>`).join(' · ')}</p>` : '')
-      + `<p class="inv-help">작업대에서 만든 <b>나무 그물</b>을 체력이 절반 아래인 몬스터에게 던져 잡아요 (체력이 적을수록, 내 레벨보다 낮을수록 잘 잡혀요).<br>`
-      + (lv ? `잡은 몬스터는 울타리 둘레에서 가방(I)의 몬스터를 눌러 풀어 줘요. 지금 기를 수 있는 몬스터: ${ranchKinds(lv).map((k) => MONSTERS[k].name).join('·')}` : '사육장이 Lv1 이 되면 풀어 줄 수 있어요') + '</p>';
+      + `<p class="inv-help">작업대에서 만든 <b>나무 그물</b>을 던져 몬스터를 잡아요. 몬스터 체력이 절반보다 적을 때 던져요.<br>체력이 적을수록, 나보다 레벨이 낮을수록 잘 잡혀요.<br>`
+      + (lv ? `잡은 몬스터는 울타리 가까이에서 가방(I)을 열고 몬스터를 눌러 풀어 줘요. 지금 기를 수 있는 몬스터: ${ranchKinds(lv).map((k) => MONSTERS[k].name).join('·')}` : '사육장이 Lv1 이 되면 잡은 몬스터를 풀어 줄 수 있어요') + '</p>';
   }
   // 다음 시대 조건
   if (id === 'townhall' && v.age < AGES.length) {
     const boss = v.bossDown.includes(v.age);
     const hall = builtAge(v, 'townhall') >= v.age;
     h += `<h4>🌅 ${ageOf(v.age + 1).name}로 가려면</h4><ul class="build-goal">`
-      + `<li class="${boss ? 'ok' : ''}">${boss ? '✔' : '○'} 들판 필드보스 철필통대장 쓰러뜨리기</li>`
+      + `<li class="${boss ? 'ok' : ''}">${boss ? '✔' : '○'} 들판의 대장 몬스터(필드보스) 철필통대장 쓰러뜨리기</li>`
       + `<li class="${hall ? 'ok' : ''}">${hall ? '✔' : '○'} 마을회관을 ${a.name} 건물로 완성하기</li></ul>`
-      + (canAdvance(v) ? '<p class="build-note">곧 다음 시대가 열려요!</p>' : '');
+      + (canAdvance(v) ? '<p class="build-note">곧 다음 시대가 열려요! 두근두근 ✨</p>' : '');
   }
   const thanks = Object.entries(v.thanks?.[id] ?? {}).sort((x, y) => y[1] - x[1]).slice(0, 5);
   if (thanks.length) h += `<h4>💛 고마운 친구들</h4><p class="build-thanks">${thanks.map(([n, k]) => `${esc(n)} <small>${k}</small>`).join(' · ')}</p>`;
@@ -457,18 +457,20 @@ export function nearSite(x, z) {
 }
 
 // ── 우리반 진행상황 (오른쪽 위): 건물마다 지금 단계와 이번 단계 재료가 얼마나 모였는지 ──
+// 학생 화면에는 첫 시대 이름('나무 시대')을 쓰지 않는다. 다음 시대부터만 이름을 붙인다
+const ageTag = (n) => (n >= 2 ? `${ageOf(n).name} ` : '');
 export function renderProgress(el, v) {
   const rows = Object.entries(BUILDINGS).map(([id, b]) => {
     const done = builtAge(v, id);
     const lv = buildLevel(v, id);
     const st = siteStep(v, id);
-    const state = done ? `${ageOf(done).name} 완성` : lv ? `Lv${lv}` : '빈 터';
+    const state = done ? `${ageTag(done)}완성` : lv ? `Lv${lv}` : '빈 터';
     let need = 0;
     let got = 0;
     for (const [m, n] of Object.entries(st?.need ?? {})) { if (m === 'coin') continue; need += n; got += Math.min(n, st.got[m] ?? 0); }
-    const note = !st ? '다 지었어요 🎉' : !v.open.includes(id) ? '아직 안 열림' : `${stepNames(st.age, id)[st.s]} 재료 ${got}/${need}`;
+    const note = !st ? '다 지었어요 🎉' : !v.open.includes(id) ? '아직 못 지어요' : `${stepNames(st.age, id)[st.s]} 재료 ${got}/${need}`;
     const pct = st && need ? (got / need) * 100 : st ? 0 : 100;
     return `<li><div class="nm"><b>${b.name}</b> <small>${state}</small><span>${note}</span></div><div class="bar"><i style="width:${pct}%"></i></div></li>`;
   });
-  el.innerHTML = `<p class="build-age">지금은 <b>${ageOf(v.age).name}</b></p><ul>${rows.join('')}</ul>`;
+  el.innerHTML = `${v.age >= 2 ? `<p class="build-age">지금은 <b>${ageOf(v.age).name}</b></p>` : ''}<ul>${rows.join('')}</ul>`;
 }

@@ -89,10 +89,10 @@ export function cannotCraft(id, n, { bag, lv = 0, shop = 0, money = 0, have = 0,
   const it = HOUSE_ITEMS[id];
   if (!it) return '만들 수 없는 물건이에요';
   if (it.def.lv > lv) return `가구 공방이 ${lvGa(it.def.lv)} 되면 만들 수 있어요`;
-  if (have + n > bagMax) return '가방에 더 넣을 수 없어요';
+  if (have + n > bagMax) return '가방이 꽉 찼어요. 가방을 조금 비워 봐요';
   const lack = Object.entries(craftCost(id)).filter(([m, k]) => countMat(bag, m) < k * n).map(([m, k]) => `${MATS[m].name} ${k * n - countMat(bag, m)}`);
-  if (lack.length) return `재료가 모자라요 (${lack.join(' · ')} 더)`;
-  if (money < craftPrice(id, shop) * n) return `돈이 모자라요 (${craftPrice(id, shop) * n} C 필요)`;
+  if (lack.length) return `재료가 모자라요. ${lack.join(' · ')} 더 모아 봐요`;
+  if (money < craftPrice(id, shop) * n) return `돈이 모자라요. ${craftPrice(id, shop) * n} C가 있어야 해요`;
   return '';
 }
 
@@ -211,8 +211,8 @@ export function putPart(h, lv, id, x, z, s) {
   const back = {};
   const no = (err) => ({ err, back: {} });
   const kind = kindOf(id);
-  if (!kind || kind === 'roof' || kind === 'trim') return no('집 터에 놓는 부품이 아니에요');
-  if (![x, z, s].every(Number.isInteger)) return no('놓을 수 없는 자리예요');
+  if (!kind || kind === 'roof' || kind === 'trim') return no('이 부품은 집 터에 놓을 수 없어요');
+  if (![x, z, s].every(Number.isInteger)) return no('여기에는 놓을 수 없어요. 다른 자리를 골라 봐요');
   if (kind === 'floor') {
     if (s !== -1 || x < 0 || x >= COLS || z < 0 || z >= ROWS) return no('짓는 자리 안에 놓아요');
     if (!cellOpen(x, z, lv)) return no(`가구 공방이 ${lvGa(cellLv(x, z))} 되면 넓어져요`);
@@ -265,7 +265,7 @@ export function putRoof(h, id, have) {
   const n = floors(h).length;
   if (kindOf(id) !== 'roof') return { err: '지붕 조각이 아니에요', use: 0, back: {} };
   if (!n) return { err: '바닥을 먼저 깔아요', use: 0, back: {} };
-  if (have < n) return { err: `지붕 조각이 ${n}개 있어야 해요 (바닥 ${n}칸)`, use: 0, back: {} };
+  if (have < n) return { err: `지붕 조각이 ${n}개 있어야 해요. 바닥 한 칸에 하나씩 덮어요`, use: 0, back: {} };
   const back = {};
   dropRoof(h, back);
   h.roof = [id, n];
@@ -331,7 +331,7 @@ const furnInDoorway = (h, x, z, s) => {
 export function putFurn(h, id, fx, fz, rot, held = null) {
   const d = furnDef(id);
   if (!d) return '가구가 아니에요';
-  if (![fx, fz, rot].every(Number.isInteger) || rot < 0 || rot > 3) return '놓을 수 없는 자리예요';
+  if (![fx, fz, rot].every(Number.isInteger) || rot < 0 || rot > 3) return '여기에는 놓을 수 없어요. 다른 자리를 골라 봐요';
   if (h.furn.length >= FURN_MAX) return `가구는 ${FURN_MAX}개까지 놓을 수 있어요`;
   if (d.holds ? !HOLDS[d.holds][held] : held != null) return d.holds ? `${d.name}에 넣을 것을 골라요` : '넣을 수 없어요';
   const f = [id, fx, fz, rot];
@@ -341,11 +341,11 @@ export function putFurn(h, id, fx, fz, rot, held = null) {
   if (d.wall) {
     const e = wallOf(f);
     const i = e ? partAt(h, ...e) : -1;
-    if (i < 0 || kindOf(h.parts[i][0]) !== 'wall') return '벽에 걸어요 (창문·문에는 못 걸어요)';
+    if (i < 0 || kindOf(h.parts[i][0]) !== 'wall') return '벽에 걸어요. 창문과 문에는 걸 수 없어요';
     if (h.furn.some((g) => furnDef(g[0]).wall && g[3] === rot && furnCells(g).some((c) => cells.some((k) => k.join() === c.join())))) return '이미 걸린 게 있어요';
   } else {
     const used = new Set(h.furn.filter((g) => !furnDef(g[0]).wall).flatMap(furnCells).map(String));
-    if (cells.some((c) => used.has(String(c)))) return '다른 가구와 겹쳐요';
+    if (cells.some((c) => used.has(String(c)))) return '다른 가구와 겹쳐요. 조금 옮겨 봐요';
     const door = new Set(h.parts.filter(([pid]) => kindOf(pid) === 'door').flatMap(([, x, z, s]) => doorway(h, x, z, s)).map(String));
     if (cells.some((c) => door.has(String(c)))) return '문 앞은 비워 둬요';
   }

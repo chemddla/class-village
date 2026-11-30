@@ -21,11 +21,11 @@ const treeName = (t) => WOOD_BY_ID[t].name.replace(' 목재', '');
 
 // ── 공방 작업대 창 ── tree: 고른 나무 · setTree(나무) · lv: 가구 공방 레벨 · shop: 상점 레벨
 export function renderFurnPanel(el, { bag, lv = 0, shop = 0, money = 0, tree, setTree, send }) {
-  let h = `<h3>🪑 ${lv ? `가구 공방 Lv${lv}` : '공방 작업대'} <small>집 부품 · 가구를 만들어요</small></h3>`;
-  if (!lv) h += '<p class="inv-help">🔒 가구 공방이 <b>Lv1</b>이 되면 집 부품을 만들 수 있어요.<br>가구 공방 표지판에서 <b>F</b>로 반 친구들과 함께 지어요.</p>';
-  else if (lv < 5) h += '<p class="inv-help">가구 공방 레벨이 오르면 만들 것이 늘고 <b>내 집 터</b>도 넓어져요.</p>';
+  let h = `<h3>🪑 ${lv ? `가구 공방 Lv${lv}` : '공방 작업대'} <small>집 부품과 가구를 만들어요</small></h3>`;
+  if (!lv) h += '<p class="inv-help">🔒 가구 공방이 <b>Lv1</b>이 되면 집 부품을 만들 수 있어요.<br>가구 공방 표지판 앞에서 <b>F</b>를 눌러 친구들과 함께 지어요.</p>';
+  else if (lv < 5) h += '<p class="inv-help">가구 공방 레벨이 오르면 만들 수 있는 것이 늘어요. <b>내 집 터</b>도 넓어져요.</p>';
   h += '<div class="shop-tabs">' + TREES.map((t) => `<button type="button" data-tree="${t}" class="${t === tree ? 'on' : ''}" style="border-bottom:3px solid ${treeColor(t)}">${esc(treeName(t))} ${countMat(bag, t)}</button>`).join('') + '</div>';
-  h += '<p class="inv-help">고른 나무 색으로 만들어져요. 가방: ' + ['branch', 'stone', 'hardwood', 'oldwood', 'flower'].map((m) => `${MATS[m].name} ${countMat(bag, m)}`).join(' · ') + (shop ? ` · 가진 돈 ${fmtC(money)}` : '') + '</p>';
+  h += '<p class="inv-help">위에서 고른 나무 색으로 만들어져요. 가방: ' + ['branch', 'stone', 'hardwood', 'oldwood', 'flower'].map((m) => `${MATS[m].name} ${countMat(bag, m)}`).join(' · ') + (shop ? ` · 가진 돈 ${fmtC(money)}` : '') + '</p>';
   const row = (def) => {
     const id = 'tree' in def.cost ? `${def.id}_${tree}` : def.id;
     const it = HOUSE_ITEMS[id];
@@ -43,7 +43,7 @@ export function renderFurnPanel(el, { bag, lv = 0, shop = 0, money = 0, tree, se
   const byLv = (a, b) => a.lv - b.lv;
   h += '<p class="inv-label">🏠 집 부품</p>' + [...PARTS].sort(byLv).map(row).join('');
   h += '<p class="inv-label">🛋️ 가구</p>' + [...FURNITURE].sort(byLv).map(row).join('');
-  h += '<p class="inv-help">첫 오두막: 바닥 4 · 벽 7 · 문 1 · 풀 지붕 조각 4 → 내 집 터 앞에서 <b>F</b>로 지어요. (가구 놓기는 준비 중)</p>';
+  h += '<p class="inv-help">첫 오두막에는 바닥 4 · 벽 7 · 문 1 · 풀 지붕 조각 4가 필요해요. 다 만들면 내 집 터 앞에서 <b>F</b>를 눌러 지어요. 🏠</p>';
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-tree]')) b.onclick = () => setTree(b.dataset.tree);
   for (const b of el.querySelectorAll('button[data-craft]')) b.onclick = () => send('homeCraft', [b.dataset.craft, Number(b.dataset.n)]);
@@ -232,7 +232,7 @@ export function createRoomView(scene) {
 
 // 문 앞 표지 (home.door): 0 열림 · 1 내가 집에 있을 때만 · 2 닫힘
 export const DOOR_SIGN = [{ icon: '🟢', name: '열림' }, { icon: '🟡', name: '내가 있을 때만' }, { icon: '🔒', name: '닫힘' }];
-const doorSignHtml = (home) => hasDoorPart(home) ? `<p class="inv-help">🚪 <b>문 표지</b>: 친구가 우리 집에 들어올 수 있는지</p><div class="btns">${DOOR_SIGN.map((d, i) => `<button type="button" data-door="${i}" class="${home.door === i ? 'on' : ''}">${d.icon} ${d.name}</button>`).join('')}</div>` : '';
+const doorSignHtml = (home) => hasDoorPart(home) ? `<p class="inv-help">🚪 <b>문 표지</b>: 친구가 우리 집에 들어올 수 있는지 골라요</p><div class="btns">${DOOR_SIGN.map((d, i) => `<button type="button" data-door="${i}" class="${home.door === i ? 'on' : ''}">${d.icon} ${d.name}</button>`).join('')}</div>` : '';
 const hasDoorPart = (home) => home.parts.some(([id]) => houseItem(id)?.def.kind === 'door');
 const bindDoorSign = (el, send) => { for (const b of el.querySelectorAll('button[data-door]')) b.onclick = () => send('homeDoor', Number(b.dataset.door)); };
 
@@ -240,17 +240,17 @@ const bindDoorSign = (el, send) => { for (const b of el.querySelectorAll('button
 // 격자는 길에서 집을 바라본 모습: 아래가 앞(마당·길), 칸 사이 가는 줄이 벽 자리
 let pick = null; // 고른 부품 id
 export function renderHomePanel(el, { lot, home, bag, lv = 0, send }) {
-  let h = `<h3>🏠 내 집 터 ${lot}번 <small>${lv ? `가구 공방 Lv${lv}${lv < 5 ? ' · 레벨이 오르면 넓어져요' : ''}` : ''}</small></h3>`;
-  if (!lot) { el.innerHTML = `${h}<p class="inv-help">아직 내 집 터가 없어요.</p>`; return; }
+  let h = `<h3>🏠 내 집 터 ${lot}번 <small>${lv ? `가구 공방 Lv${lv}${lv < 5 ? ' · 레벨이 오르면 땅이 넓어져요' : ''}` : ''}</small></h3>`;
+  if (!lot) { el.innerHTML = `${h}<p class="inv-help">아직 내 집 터가 없어요. 선생님께 여쭤봐요.</p>`; return; }
   if (!lv) { el.innerHTML = `${h}<p class="inv-help">🔒 가구 공방이 <b>Lv1</b>이 되면 집을 지을 수 있어요.</p>`; return; }
   const mine = [...bag].filter(([id, n]) => n > 0 && houseItem(id) && !houseItem(id).furn && !['roof', 'trim'].includes(houseItem(id).def.kind));
   if (pick && !mine.some(([id]) => id === pick)) pick = null;
   h += '<div class="home-pick">' + (mine.length ? mine.map(([id, n]) => {
     const it = houseItem(id);
     return `<button type="button" data-pick="${id}" class="${id === pick ? 'on' : ''}" style="${it.tree ? `border-color:${treeColor(it.tree)}` : ''}">${it.def.icon} ${esc(it.name)} <b>${n}</b></button>`;
-  }).join('') : '<p class="inv-help">가방에 집 부품이 없어요. 가구 공방 작업대에서 만들어 와요.</p>') + '</div>';
+  }).join('') : '<p class="inv-help">가방에 집 부품이 없어요. 가구 공방 작업대에서 먼저 만들어 와요.</p>') + '</div>';
   const kind = pick && houseItem(pick).def.kind;
-  h += `<p class="inv-help">${pick ? `<b>${esc(houseItem(pick).name)}</b>: ${kind === 'floor' ? '빈 칸' : kind === 'deco' ? '마당 칸' : '칸 사이 줄'}을 눌러 끼워요.` : '부품을 고르고 격자를 눌러요.'} 끼운 것을 누르면 떼어 가방으로 돌아와요.</p>`;
+  h += `<p class="inv-help">${pick ? `<b>${esc(houseItem(pick).name)}</b>: ${kind === 'floor' ? '빈 칸' : kind === 'deco' ? '마당 칸' : '칸 사이 줄'}을 눌러 끼워요.` : '먼저 부품을 고르고, 아래 네모 칸을 눌러요.'} 끼운 것을 다시 누르면 빠져서 가방으로 돌아와요.</p>`;
   // 격자: 줄(행) 1 ~ 2*ROWS+1 이 뒤 → 앞 (홀수 줄 = 가로 벽 자리, 짝수 줄 = 칸과 세로 벽 자리), 그 아래 마당 두 줄
   const at = new Map(home.parts.map(([id, x, z, s]) => [`${x},${z},${s}`, id]));
   const has = (x, z) => at.has(`${x},${z},-1`);
@@ -278,7 +278,7 @@ export function renderHomePanel(el, { lot, home, bag, lv = 0, send }) {
   else for (const [id, k] of roofs) h += `<button type="button" data-roof="${id}" ${k >= n && n ? '' : 'disabled'}>${houseItem(id).def.icon} 지붕 올리기 (${esc(houseItem(id).name)} ${k}/${n})</button>`;
   for (const [id] of [...bag].filter(([i, k]) => k > 0 && houseItem(i)?.def.kind === 'trim')) h += `<button type="button" data-trim="${id}">🪨 주춧돌 테두리 두르기</button>`;
   h += '</div>';
-  if (!home.roof && !roofs.length) h += `<p class="inv-help">지붕은 바닥 칸 수(${n})만큼 지붕 조각이 있으면 올려요. 바닥을 넓히면 지붕이 내려와요.</p>`;
+  if (!home.roof && !roofs.length) h += `<p class="inv-help">지붕 조각이 바닥 칸 수(${n})만큼 있으면 지붕을 올릴 수 있어요. 바닥을 넓히면 지붕이 내려와요.</p>`;
   h += doorSignHtml(home);
   el.innerHTML = h;
   bindDoorSign(el, send);
@@ -308,19 +308,19 @@ export function renderDecoPanel(el, { lot, home, bag, send }) {
   h += mine.length ? mine.map(([id, n]) => {
     const it = houseItem(id);
     return `<button type="button" data-pick="${id}" class="${id === deco.pick ? 'on' : ''}" style="${it.tree ? `border-color:${treeColor(it.tree)}` : ''}">${it.def.icon} ${esc(it.name)} <b>${n}</b></button>`;
-  }).join('') : '<p class="inv-help">가방에 가구가 없어요. 가구 공방 작업대에서 만들어 와요.</p>';
+  }).join('') : '<p class="inv-help">가방에 가구가 없어요. 가구 공방 작업대에서 먼저 만들어 와요.</p>';
   h += '</div>';
   if (d?.holds) {
     h += helds.length ? `<div class="home-pick">${helds.map(([id]) => `<button type="button" data-held="${id}" class="${id === deco.held ? 'on' : ''}">${esc(itemName(id) ?? id)}</button>`).join('')}</div>`
-      : `<p class="inv-help">${esc(d.name)}에 넣을 것이 가방에 없어요.</p>`;
+      : `<p class="inv-help">${esc(d.name)}에 넣을 물건이 가방에 없어요. 먼저 모아 와요.</p>`;
   }
   if (d && !d.wall && (d.size[0] !== d.size[1])) h += `<div class="btns"><button type="button" data-rot="1">🔄 돌리기 (${['가로', '세로'][deco.rot % 2]})</button></div>`;
-  h += `<p class="inv-help">${d ? `<b>${esc(houseItem(deco.pick).name)}</b>: ${d.wall ? '벽 옆 칸' : '바닥 칸'}을 눌러 놓아요 (누른 칸이 왼쪽 아래).` : '가구를 고르고 바닥을 눌러요.'} 놓은 가구를 누르면 들어서 가방으로 돌아와요. ▲ 뒤 · ▼ 앞(마당 쪽)</p>`;
+  h += `<p class="inv-help">${d ? `<b>${esc(houseItem(deco.pick).name)}</b>: ${d.wall ? '벽 옆 칸' : '바닥 칸'}을 눌러 놓아요. 누른 칸이 가구의 왼쪽 아래가 돼요.` : '먼저 가구를 고르고, 바닥 칸을 눌러요.'} 놓은 가구를 다시 누르면 가방으로 돌아와요. ▲ 뒤 · ▼ 앞(마당 쪽)</p>`;
   // 격자: 바닥이 깔린 범위만. 위가 뒤(큰 z)
   const fl = floors(home);
   const xs = fl.map(([, x]) => x);
   const zs = fl.map(([, , z]) => z);
-  if (!fl.length) { el.innerHTML = `${h}<p class="inv-help">바닥이 없어요.</p>`; return; }
+  if (!fl.length) { el.innerHTML = `${h}<p class="inv-help">아직 바닥이 없어요. 짓기 창에서 바닥부터 깔아 봐요.</p>`; return; }
   const [x0, x1, z0, z1] = [Math.min(...xs) * CELL, (Math.max(...xs) + 1) * CELL - 1, Math.min(...zs) * CELL, (Math.max(...zs) + 1) * CELL - 1];
   const floorAt = new Map(fl.map(([id, x, z]) => [`${x},${z}`, id]));
   const owner = new Map(); // 가구 칸 → 가구 (벽 가구가 위)

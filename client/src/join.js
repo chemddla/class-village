@@ -28,8 +28,8 @@ export function setupJoin({ apiBase, store }) {
     el.btn.classList.toggle('hidden', step === 'class' || step === 'pick');
     el.colorsStep.classList.toggle('hidden', step !== 'guest' && step !== 'saved' && step !== 'key');
     el.guestBtn.classList.toggle('hidden', !guestOk);
-    el.guestBtn.textContent = step === 'guest' ? '← 학급 코드로 들어가기' : '체험으로 들어가기 (이름만 · 저장 안 됨)';
-    el.sub.textContent = step === 'guest' ? '닉네임과 색을 고르고 마을에 들어가요' : step === 'saved' ? '다시 왔어요! 바로 들어갈 수 있어요' : '선생님이 알려 준 학급 코드로 들어가요';
+    el.guestBtn.textContent = step === 'guest' ? '← 학급 코드로 들어가기' : '체험으로 들어가기 (이름만 쓰면 돼요 · 기록은 남지 않아요)';
+    el.sub.textContent = step === 'guest' ? '마을에서 쓸 이름과 색깔을 골라 주세요' : step === 'saved' ? '다시 왔네요, 반가워요! 바로 들어갈 수 있어요 👋' : '선생님이 알려 준 학급 코드를 넣어 주세요';
     el.error.textContent = '';
     current = step;
   };
@@ -41,7 +41,7 @@ export function setupJoin({ apiBase, store }) {
 
   async function loadRoster() {
     const code = el.code.value.trim().toUpperCase();
-    if (!code) { el.error.textContent = '학급 코드를 넣어 주세요'; return; }
+    if (!code) { el.error.textContent = '학급 코드를 먼저 넣어 주세요'; return; }
     el.codeBtn.disabled = true;
     try {
       const r = await api('roster', { code });
@@ -62,10 +62,10 @@ export function setupJoin({ apiBase, store }) {
         };
         return b;
       }));
-      if (!r.students.length) el.list.textContent = '아직 학생 명단이 없어요. 선생님께 말씀드려요';
+      if (!r.students.length) el.list.textContent = '아직 우리 반 이름표가 없어요. 선생님께 알려 주세요';
       show('pick');
     } catch {
-      el.error.textContent = '서버에 연결하지 못했어요. 서버가 켜져 있는지 확인해 주세요.';
+      el.error.textContent = '마을에 연결하지 못했어요. 잠시 뒤에 다시 눌러 보고, 그래도 안 되면 선생님께 알려 주세요.';
     } finally {
       el.codeBtn.disabled = false;
     }
@@ -88,12 +88,12 @@ export function setupJoin({ apiBase, store }) {
       el.error.textContent = '';
       if (current === 'guest') {
         const name = el.name.value.trim().slice(0, 10);
-        if (!name) { el.error.textContent = '닉네임을 적어 주세요'; return false; }
+        if (!name) { el.error.textContent = '마을에서 쓸 이름을 적어 주세요'; return false; }
         store.set(localStorage, 'name', name);
         mode = 'guest';
       } else if (current === 'key') {
-        if (el.key.value.length !== 4) { el.error.textContent = '개인 코드 숫자 4자리를 넣어 주세요'; return false; }
-        const r = await api('check', { code: roster.code, id: picked.id, key: el.key.value }).catch(() => ({ error: '서버에 연결하지 못했어요. 서버가 켜져 있는지 확인해 주세요.' }));
+        if (el.key.value.length !== 4) { el.error.textContent = '개인 코드 숫자 4개를 모두 넣어 주세요'; return false; }
+        const r = await api('check', { code: roster.code, id: picked.id, key: el.key.value }).catch(() => ({ error: '마을에 연결하지 못했어요. 잠시 뒤에 다시 눌러 보고, 그래도 안 되면 선생님께 알려 주세요.' }));
         if (r.error) { el.error.textContent = r.error; return false; }
         saved = { code: roster.code, className: r.className, id: picked.id, no: r.no, name: r.name, key: el.key.value };
         store.set(localStorage, 'class', JSON.stringify(saved));

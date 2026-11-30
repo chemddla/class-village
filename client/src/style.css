@@ -481,6 +481,9 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
   position: fixed; top: max(70px, calc(env(safe-area-inset-top) + 60px)); left: 50%; transform: translateX(-50%);
   width: min(380px, calc(100% - 24px)); padding: 10px 14px 10px; z-index: 4; pointer-events: auto;
 }
+#tutorial .tut-label { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; font-weight: 700; color: #b5772a; }
+#tutorial .tut-label span { color: var(--muted); font-weight: 400; }
+#tutorial .tut-label em { margin-left: auto; font-style: normal; font-size: 11px; color: #5c9a35; }
 #tutorial h4 { margin: 4px 0; font-size: 14px; }
 #tutorial p { margin: 0; font-size: 13px; line-height: 1.45; }
 #tutorial .tut-dots { display: flex; gap: 4px; }

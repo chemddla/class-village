@@ -48,7 +48,7 @@ export const itemName = (id) => (id === 'woodnet' ? '나무 그물' : petOf(id) 
 
 // 상점에서 사는 것: 꽃씨뿐 (도구는 팔지 않는다. 도구·무기는 모두 작업장 터의 작업대에서 만든다)
 // 꽃씨는 빨강·노랑·하양만 판다 (다른 색은 대각선으로 심어 교배해서 얻는다)
-export const GOODS = SEEDS.filter((sd) => sd.shop).map((sd) => ({ id: sd.id, item: sd.id, name: sd.name, price: sd.price, note: '구덩이에 심고 물뿌리개로 하루에 한 번 물을 주면 자라요' }));
+export const GOODS = SEEDS.filter((sd) => sd.shop).map((sd) => ({ id: sd.id, item: sd.id, name: sd.name, price: sd.price, note: '구덩이에 심어요. 물뿌리개로 하루에 한 번 물을 주면 자라요' }));
 export const GOOD_BY_ID = Object.fromEntries(GOODS.map((g) => [g.id, g]));
 
 // 작업대에서 만드는 것: 재료는 shared/ages.js 의 묶음 ('목재' = 흔한 목재 아무거나, '참나무 목재' = 참나무만). 도끼·곡괭이는 처음 흔든 나무가 무엇이든 만들게 아무 목재
@@ -56,21 +56,21 @@ export const GOOD_BY_ID = Object.fromEntries(GOODS.map((g) => [g.id, g]));
 // price: 상점이 Lv1 로 선 뒤(팔아서 돈을 벌 수 있게 된 뒤)부터 만들 때 함께 내는 돈 (C, makePrice). 처음부터 만드는 도끼·곡괭이는 늘 공짜
 // lv: 작업장 건물 레벨이 이만큼 되어야 만든다 (작업대는 작업장 Lv1 부터 있다). Lv1 도끼·곡괭이·몽둥이 · Lv2 삽 · Lv3 잠자리채 · Lv4 낚싯대 · Lv5 직업 무기·화살
 export const RECIPES = [
-  { id: 'club', tool: 'club', name: '나무 몽둥이', lv: 1, price: 30, cost: { oak: 4, graystone: 2 }, note: '누구나 쓰는 무기. 들고 Z로 몬스터를 때려요' },
-  { id: 'axe', tool: 'axe', name: '나무 도끼', lv: 1, cost: { wood: 3 }, note: '나무를 찍어 목재·원목을 얻어요. 목재는 나무를 F로 흔들면 떨어져요' },
-  { id: 'pickaxe', tool: 'pickaxe', name: '나무 곡괭이', lv: 1, cost: { wood: 4 }, note: '바위를 찍어 돌멩이를 얻어요' },
-  { id: 'can', tool: 'can', name: '물뿌리개', lv: 1, price: 20, cost: { wood: 3, stone: 2 }, note: '심은 꽃에 하루에 한 번 물을 주면 한 단계씩 자라요' },
+  { id: 'club', tool: 'club', name: '나무 몽둥이', lv: 1, price: 30, cost: { oak: 4, graystone: 2 }, note: '누구나 쓸 수 있는 무기예요. 손에 들고 Z를 눌러 몬스터를 때려요' },
+  { id: 'axe', tool: 'axe', name: '나무 도끼', lv: 1, cost: { wood: 3 }, note: '나무를 찍으면 목재와 원목이 나와요. 만들 때 쓰는 목재는 나무 앞에서 F를 눌러 흔들면 떨어져요' },
+  { id: 'pickaxe', tool: 'pickaxe', name: '나무 곡괭이', lv: 1, cost: { wood: 4 }, note: '바위를 찍으면 돌멩이가 나와요' },
+  { id: 'can', tool: 'can', name: '물뿌리개', lv: 1, price: 20, cost: { wood: 3, stone: 2 }, note: '심은 꽃에 하루에 한 번 물을 줘요. 그러면 꽃이 한 단계씩 자라요' },
   // 나무 그물: 가방에 드는 1회용 (stock). 체력이 절반 아래인 몬스터에게 던지면 잡을 수 있다 (shared/ages.js catchChance) → 사육장에 풀어 준다
-  { id: 'woodnet', stock: 'woodnet', name: '나무 그물', lv: 1, price: 10, cost: { pine: 2, branch: 3, fluff: 1 }, note: '1번 쓰는 그물. 체력이 절반 아래인 몬스터 가까이에서 가방(I)의 그물을 눌러 던져요' },
-  { id: 'shovel', tool: 'shovel', name: '나무 삽', lv: 2, price: 30, cost: { birch: 4, redstone: 1 }, note: '땅을 파요' },
-  { id: 'net', tool: 'net', name: '잠자리채', lv: 3, price: 40, cost: { pine: 2, fluff: 3 }, note: '날개콩 솜털로 그물을 짜요' },
-  { id: 'rod', tool: 'rod', name: '나무 낚싯대', lv: 4, price: 50, cost: { birch: 3, spring: 2 }, note: '볼펜 용수철로 릴을 달아요' },
+  { id: 'woodnet', stock: 'woodnet', name: '나무 그물', lv: 1, price: 10, cost: { pine: 2, branch: 3, fluff: 1 }, note: '한 번 쓰면 없어지는 그물이에요. 몬스터 체력이 절반보다 적을 때 가까이 가요. 가방(I)에서 그물을 눌러 던져요' },
+  { id: 'shovel', tool: 'shovel', name: '나무 삽', lv: 2, price: 30, cost: { birch: 4, redstone: 1 }, note: '땅을 팔 수 있어요' },
+  { id: 'net', tool: 'net', name: '잠자리채', lv: 3, price: 40, cost: { pine: 2, fluff: 3 }, note: '곤충을 잡는 채예요. 날개콩 솜털로 그물을 짜요' },
+  { id: 'rod', tool: 'rod', name: '나무 낚싯대', lv: 4, price: 50, cost: { birch: 3, spring: 2 }, note: '물고기를 낚아요. 볼펜 용수철로 줄 감개를 달아요' },
   // 직업 무기 = 전직 퀘스트 (Lv10): 만들면 그 직업으로 전직한다. 부산물은 Lv8~12 들판 몬스터 것으로 열 마리 넘게 잡아야 모인다 (부산물 확률 60%)
-  { id: 'woodSword', tool: 'woodSword', name: '목검', lv: 5, price: 150, cost: { oak: 12, hardwood: 4, darkstone: 6, eraser: 8 }, job: 'warrior', note: '만들면 전사로 전직해요 (반쪽이 지우개 조각)' },
-  { id: 'bow', tool: 'bow', name: '나무 활', lv: 5, price: 150, cost: { pine: 10, branch: 12, feather: 8, whisker: 6 }, job: 'archer', note: '만들면 궁수로 전직해요 (구구 깃털 · 하악냥 수염)' },
-  { id: 'staff', tool: 'staff', name: '나무 지팡이', lv: 5, price: 150, cost: { peachwood: 10, hardwood: 4, shinystone: 2, crayon: 8 }, job: 'mage', note: '만들면 마법사로 전직해요 (끄레용 크레파스 가루)' },
-  { id: 'arrows', item: 'arrows', n: 10, needs: 'bow', name: '화살 10개', lv: 5, price: 10, cost: { branch: 3, feather: 1 }, note: '나무 활로 쏘는 화살. 화살통에는 30개까지 들어가요' },
-  { id: 'dagger', tool: 'dagger', name: '나무 단검', lv: 5, price: 150, cost: { birch: 8, darkstone: 6, redstone: 4, lead: 8 }, job: 'thief', note: '만들면 도적으로 전직해요 (몽당연필 연필심)' },
+  { id: 'woodSword', tool: 'woodSword', name: '목검', lv: 5, price: 150, cost: { oak: 12, hardwood: 4, darkstone: 6, eraser: 8 }, job: 'warrior', note: '만들면 전사가 돼요. 지우개 조각은 반쪽이를 잡으면 나와요' },
+  { id: 'bow', tool: 'bow', name: '나무 활', lv: 5, price: 150, cost: { pine: 10, branch: 12, feather: 8, whisker: 6 }, job: 'archer', note: '만들면 궁수가 돼요. 깃털은 구구, 수염은 하악냥을 잡으면 나와요' },
+  { id: 'staff', tool: 'staff', name: '나무 지팡이', lv: 5, price: 150, cost: { peachwood: 10, hardwood: 4, shinystone: 2, crayon: 8 }, job: 'mage', note: '만들면 마법사가 돼요. 크레파스 가루는 끄레용을 잡으면 나와요' },
+  { id: 'arrows', item: 'arrows', n: 10, needs: 'bow', name: '화살 10개', lv: 5, price: 10, cost: { branch: 3, feather: 1 }, note: '나무 활로 쏘는 화살이에요. 화살통에는 30개까지 들어가요' },
+  { id: 'dagger', tool: 'dagger', name: '나무 단검', lv: 5, price: 150, cost: { birch: 8, darkstone: 6, redstone: 4, lead: 8 }, job: 'thief', note: '만들면 도적이 돼요. 연필심 조각은 몽당연필을 잡으면 나와요' },
   // 인벤토리 가방 (bag: 가방 Lv): 만들면 바로 가방 칸이 slots 만큼 늘고 Player.bl 이 그 Lv 가 된다. 한 Lv 씩 차례로, 높을수록 작업장·학생 레벨·재료가 올라간다
   { id: 'bag1', bag: 1, slots: 3, name: '천 가방 Lv1', lv: 1, minLv: 1, price: 30, cost: { wood: 6, fluff: 4 }, note: '만들면 바로 가방 칸이 3칸 늘어요' },
   { id: 'bag2', bag: 2, slots: 3, name: '튼튼한 천 가방 Lv2', lv: 2, minLv: 3, price: 80, cost: { birch: 8, fluff: 8, graystone: 4 }, note: '가방 칸이 3칸 더 늘어요' },
@@ -90,11 +90,10 @@ export function bagRoom(bag, id, bl = 0) {
   return Math.max(0, BAG_MAX - have);
 }
 // 가득 찬 까닭 (칸이 모자란지, 그 종류가 BAG_MAX 인지)
-export const fullText = (bag, id, name = '이것') => ((bag.get(id) ?? 0) > 0 ? `가방에 ${name}이(가) 가득 찼어요` : '가방 칸이 가득 찼어요 (작업장에서 가방을 만들면 늘어요)');
+export const fullText = (bag, id, name = '이것') => ((bag.get(id) ?? 0) > 0 ? `가방에 ${name}이(가) 가득 찼어요` : '가방 칸이 다 찼어요. 작업장에서 가방을 만들면 칸이 늘어요');
 // 이름 뒤에 받침에 맞는 '이/가' (목재가 · 돌멩이가 · 원목이)
 const iga = (name) => { const c = name.charCodeAt(name.length - 1) - 0xac00; return `${name}${c >= 0 && c <= 11171 && c % 28 ? '이' : '가'}`; };
 // 이름 뒤에 받침에 맞는 '로/으로' (전사로 · 도적으로)
-const ro = (name) => { const c = (name.charCodeAt(name.length - 1) - 0xac00) % 28; return `${name}${c > 0 && c !== 8 ? '으로' : '로'}`; };
 export const costText = (cost) => Object.entries(cost).map(([m, n]) => `${MATS[m].name} ${n}`).join(' · ');
 // 만들 때 내는 돈: 상점(shopLv)이 아직 Lv1 이 아니면 0
 export const makePrice = (r, shopLv = 0) => (shopLv >= 1 ? r.price ?? 0 : 0);
@@ -104,15 +103,15 @@ export const needSmith = (r) => `작업장이 ${lvGa(r.lv)} 되면 만들 수 �
 export function cannotMake(r, { bag, own, lv, job, smith = 0, shop = 0, money = 0, bl = 0 }) {
   if (r.tool && own.includes(r.tool)) return '이미 가지고 있어요';
   if (r.bag && bl >= r.bag) return '이미 가지고 있어요';
-  if (r.bag && bl < r.bag - 1) return `먼저 가방 Lv${r.bag - 1}부터 만들어야 열려요`; // 작업장 레벨보다 먼저 알려 준다
+  if (r.bag && bl < r.bag - 1) return `가방 Lv${r.bag - 1}부터 먼저 만들어요`; // 작업장 레벨보다 먼저 알려 준다
   if (r.id === 'club' && job) return '전직하면 몽둥이는 쓰지 않아요';
   if ((r.lv ?? 0) > smith) return needSmith(r);
   if (r.minLv && lv < r.minLv) return `내 레벨이 ${lvGa(r.minLv)} 되면 만들 수 있어요`;
-  if (r.needs && !own.includes(r.needs)) return '나무 활이 있어야 만들 수 있어요';
-  if (r.job && lv < JOB_LEVEL) return `Lv ${JOB_LEVEL}에 전직 퀘스트가 열리면 만들 수 있어요 (만들면 ${ro(JOBS[r.job].name)} 전직)`;
-  if (r.job && job && job !== r.job) return '전직한 뒤에는 다른 직업 무기를 만들 수 없어요';
-  for (const [m, n] of Object.entries(r.cost)) if (countMat(bag, m) < n) return `${iga(MATS[m].name)} 모자라요`;
-  if (money < makePrice(r, shop)) return `돈이 모자라요 (${makePrice(r, shop)} ${MONEY} 필요)`;
+  if (r.needs && !own.includes(r.needs)) return '나무 활이 있어야 만들 수 있어요. 활을 먼저 만들어요';
+  if (r.job && lv < JOB_LEVEL) return `내 레벨이 Lv ${JOB_LEVEL}이 되면 만들 수 있어요. 만들면 ${iga(JOBS[r.job].name)} 돼요`;
+  if (r.job && job && job !== r.job) return '직업을 이미 골랐어요. 다른 직업 무기는 만들 수 없어요';
+  for (const [m, n] of Object.entries(r.cost)) if (countMat(bag, m) < n) return `${iga(MATS[m].name)} ${n - countMat(bag, m)}개 더 있어야 해요`;
+  if (money < makePrice(r, shop)) return `돈이 모자라요. ${makePrice(r, shop) - money} ${MONEY} 더 모아 봐요`;
   return '';
 }
 

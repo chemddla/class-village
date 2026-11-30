@@ -214,15 +214,15 @@ export function checkStudent(code, id, key) {
   id = Math.floor(Number(id));
   const c = classes[code];
   const s = c?.students[id];
-  if (!s) return { error: '학급 코드나 학생이 맞지 않아요' };
+  if (!s) return { error: '학급 코드나 이름이 맞지 않아요. 다시 골라 봐요' };
   const k = `${code}:${id}`;
   const now = Date.now();
   const list = (fails.get(k) ?? []).filter((t) => now - t < FAIL_WINDOW);
-  if (list.length >= FAIL_MAX) return { error: '개인 코드를 너무 많이 틀렸어요. 5분 뒤에 다시 해 보세요' };
+  if (list.length >= FAIL_MAX) return { error: '개인 코드를 여러 번 틀렸어요. 5분 쉬었다가 다시 해 봐요' };
   if (String(key ?? '').trim() !== s.key) {
     list.push(now);
     fails.set(k, list);
-    return { error: '개인 코드가 맞지 않아요' };
+    return { error: '개인 코드가 맞지 않아요. 선생님께 다시 물어봐요' };
   }
   fails.delete(k);
   return { code, id, no: s.no, name: s.name, className: c.name };

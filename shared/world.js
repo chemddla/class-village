@@ -84,7 +84,8 @@ export const FRUIT_MAX = 5; // 과일나무 한 그루에 열리는 개수
 export const FRUIT_REGROW = 1800; // 딴 과일이 다시 열리기까지 (초, 30분)
 export const BAG_MAX = 99; // 가방에 넣을 수 있는 과일 한 종류의 최대 개수
 // 레벨: 생활(줍기·곤충·물고기)과 몬스터 잡기로 경험치를 얻는다. 물고기는 별 개수(RARITY.stars)만큼 곱한다
-export const XP = { grab: 1, bug: 4, fish: 3, monster: 8 };
+export const XP = { grab: 1, bug: 4, fish: 3, monster: 8, tut: 20 }; // tut: 튜토리얼 한 단계를 마칠 때마다
+export const TUT_STEPS = 14; // 튜토리얼 단계 수 (client/src/shop.js 의 TUT 길이와 같아야 한다 · 경험치를 이만큼까지만 준다)
 export const xpNeed = (lv) => lv * 200; // lv → lv+1 에 필요한 경험치
 // 모은 경험치 → { lv, xp: 이번 레벨에서 모은 만큼, need: 다음 레벨까지 필요한 만큼 }
 export function levelOf(total) {
@@ -222,13 +223,13 @@ export function shareXp(base, dealt, taken) {
 // type: 'active' 는 키를 눌러 쓰고 마나·대기 시간이 든다, 'passive' 는 배우면 늘 저절로 효과가 붙는다
 // job: 배우는 직업 ('' = 모험가 스킬: 전직하면 사라진다) · lv: 스킬 퀘스트가 열리는 레벨 (퀘스트를 깨야 배운다, SKILL_QUESTS)
 // 액티브: mp 마나 · cool 다시 쓸 수 있기까지(초) · power 피해 배수 · weapons 들고 쓸 수 있는 무기 · key 단축키
-export const SKILL_TYPES = { active: '액티브', passive: '패시브' };
+export const SKILL_TYPES = { active: '액티브 (눌러서 써요)', passive: '패시브 (늘 저절로 돼요)' };
 export const SKILLS = {
   strike: { name: '강타', icon: '💥', type: 'active', job: '', lv: 5, mp: 15, cool: 3, power: 2.2, key: 'A',
     weapons: { club: ANIM.STRIKE_CLUB, woodSword: ANIM.STRIKE_SWORD, dagger: ANIM.STRIKE_DAGGER, bow: ANIM.STRIKE_BOW, staff: ANIM.STRIKE_STAFF },
     pierce: 1, // 활 강타: 화살이 이만큼 꿰뚫고 지나가 다음 대상까지 맞는다
     meditate: 2, // 지팡이 강타: 마나는 들지 않고, 모으는 동안 마나가 차는 빠르기가 이만큼 배가 된다
-    desc: '몽둥이를 온몸으로 크게 휘둘러 세게 친다. 이어 치는 중에 써도 바로 나간다. 모험가 스킬이라 전직하면 사라진다' }, // 목검·단검·활·지팡이 동작은 테스트 서버(모든 무기를 쥘 수 있음)에서만 쓰인다
+    desc: '몽둥이를 온몸으로 크게 휘둘러 세게 쳐요. 다른 공격을 하는 중에도 바로 쓸 수 있어요. 모험가 스킬이라 직업을 고르면 없어져요' }, // 목검·단검·활·지팡이 동작은 테스트 서버(모든 무기를 쥘 수 있음)에서만 쓰인다
 };
 // 스킬 퀘스트: 스킬의 lv 가 되면 열리고, mon 레벨 몬스터를 n 마리 쓰러뜨린 뒤 need 도구를 가지고 있으면 배운다 (서버가 센다)
 export const SKILL_QUESTS = { strike: { mon: [4, 7], n: 20, need: 'club', needName: '나무 몽둥이' } };

@@ -34,7 +34,7 @@ assert.ok(!v.built.shop, '상점은 반이 지어야 생김');
 p.bag.set('oak', 50);
 at('workshop');
 give('workshop', 'wood', 10);
-assert.match(said.at(-1)[1], /열지 않은/);
+assert.match(said.at(-1)[1], /열리지 않은/);
 v.open.push('townhall', 'shop', 'workshop', 'smithy');
 p.x = 0; p.z = 0;
 give('workshop', 'wood', 10);
@@ -165,7 +165,7 @@ assert.equal(p.bag.get('oak') + p.bag.get('pine') + p.bag.get('birch'), before -
   p.bag.set('pet:nalgae:1', 5);
   for (let i = 0; i < 5; i++) rel('pet:nalgae:1');
   assert.equal(v.ranch.length, ranchMax(1), 'Lv1 은 3마리까지');
-  assert.match(said.at(-1)[1], /가득/);
+  assert.match(said.at(-1)[1], /꽉 찼/);
 }
 
 console.log('build.check: ok');

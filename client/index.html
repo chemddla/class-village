@@ -20,13 +20,13 @@
       <div class="stat hp" id="hp-bar" title="체력"><span class="ic">HP</span><div class="bar"><b></b><i></i></div><em>100</em></div>
       <div class="stat mp" id="mp-bar" title="마나"><span class="ic">MP</span><div class="bar"><b></b><i></i></div><em>100</em></div>
       <div class="stat xp" id="xp-bar" title="경험치"><span class="ic">Lv</span><div class="bar"><b></b><i></i></div><em>1</em></div>
-      <div class="stat money" id="money" title="가진 돈 (상점 터의 상인에게 물건을 팔아 벌어요)"><span class="ic">💰</span><em>0 C</em></div>
+      <div class="stat money" id="money" title="내가 가진 돈이에요. 상인에게 물건을 팔면 늘어나요"><span class="ic">💰</span><em>0 C</em></div>
     </div>
     <div class="hud-right">
       <details id="progress" class="pill">
         <summary>🏘️ 우리반 진행상황</summary>
         <button type="button" class="win-x" aria-label="닫기">✕</button>
-        <div id="progress-list"><p class="build-age">마을 소식을 받는 중이에요…</p></div>
+        <div id="progress-list"><p class="build-age">마을 소식을 가져오고 있어요…</p></div>
       </details>
       <div class="pill" id="people">접속 0명</div>
       <div class="pill" id="fps">0 FPS</div>
@@ -34,23 +34,23 @@
         <summary>⌨️ 조작키</summary>
         <button type="button" class="win-x" aria-label="닫기">✕</button>
         <dl>
-          <dt>← ↑ → ↓</dt><dd>걷기 (두 번 톡톡: 달리기)</dd>
-          <dt>Z</dt><dd>공격 (꾹: 연속 공격)</dd>
-          <dt>A</dt><dd>강타 스킬</dd>
+          <dt>← ↑ → ↓</dt><dd>걷기 (두 번 톡톡 누르면 달리기)</dd>
+          <dt>Z</dt><dd>공격 (꾹 누르면 계속 공격)</dd>
+          <dt>A</dt><dd>강타 (센 공격 기술)</dd>
           <dt>C</dt><dd>점프</dd>
-          <dt>Space</dt><dd>구르기 (피하기)</dd>
-          <dt>Q</dt><dd>장비 바꾸기 (퀵슬롯)</dd>
+          <dt>Space</dt><dd>구르기 (공격 피하기)</dd>
+          <dt>Q</dt><dd>무기 바꾸기 (아래쪽 빠른 칸)</dd>
           <dt>R</dt><dd>생활 도구 바꾸기</dd>
           <dt>G</dt><dd>생활 도구 쓰기</dd>
           <dt>F</dt><dd>흔들기·줍기</dd>
-          <dt>V</dt><dd>시점 전환</dd>
+          <dt>V</dt><dd>보는 방향 바꾸기</dd>
           <dt>I</dt><dd>가방</dd>
-          <dt>B</dt><dd>도감</dd>
+          <dt>B</dt><dd>도감 (모은 것 보기)</dd>
           <dt>P</dt><dd>내 정보</dd>
-          <dt>K</dt><dd>스킬</dd>
-          <dt>J</dt><dd>퀘스트</dd>
-          <dt>Enter</dt><dd>대화</dd>
-          <dt>Ctrl+1~4</dt><dd>인사·환호·깜짝·벌러덩</dd>
+          <dt>K</dt><dd>스킬 (기술)</dd>
+          <dt>J</dt><dd>퀘스트 (할 일)</dd>
+          <dt>Enter</dt><dd>말하기</dd>
+          <dt>Ctrl+1~4</dt><dd>몸짓 (인사·환호·깜짝·벌러덩)</dd>
         </dl>
       </details>
     </div>
@@ -67,21 +67,21 @@
       <button type="button" id="tool-btn" class="small" data-key="KeyQ"></button>
       <button type="button" id="pick-btn" class="hidden" data-key="KeyF">🌳<span>F 흔들기</span></button>
       <button type="button" id="life-btn" data-key="KeyG"></button>
-      <button type="button" id="skill-btn" class="small skill" data-key="KeyA" title="강타 (마나 15 · 지팡이는 마나 회복 2배)">💥<span>A 강타</span><b></b></button>
+      <button type="button" id="skill-btn" class="small skill" data-key="KeyA" title="강타: 센 공격이에요. 마나 15를 써요. 지팡이를 들면 마나가 2배 빨리 차요">💥<span>A 강타</span><b></b></button>
       <button type="button" id="jump-btn" data-key="KeyC">⤴️<span>점프</span></button>
     </div>
   </div>
   <!-- 퀵슬롯: 가방에서 넣은 장비. Q 로 차례로 바꿔 들고, 칸을 눌러 바로 든다 -->
   <div id="quick" class="hidden"></div>
   <canvas id="minimap" class="hidden"></canvas>
-  <div id="map-size" class="hidden" title="끌어서 미니맵 크기 조절"></div>
+  <div id="map-size" class="hidden" title="끌어서 작은 지도 크기를 바꿔요"></div>
   <div id="toast"></div>
 
   <!-- 말풍선 대화 (Enter) -->
   <button id="chat-btn" class="hidden" type="button">💬 대화</button>
-  <button id="unstuck-btn" class="hidden" type="button" title="벽·물건 사이에 끼었을 때 가까운 빈 자리로 옮겨요 (1분에 한 번)">🆘 끼임 탈출</button>
+  <button id="unstuck-btn" class="hidden" type="button" title="벽이나 물건 사이에 끼었나요? 누르면 가까운 빈자리로 옮겨 줘요. 1분에 한 번 쓸 수 있어요">🆘 끼임 탈출</button>
   <form id="chat-form" class="hidden" autocomplete="off">
-    <input id="chat-input" type="text" maxlength="40" placeholder="할 말을 쓰고 Enter (Esc 닫기)" enterkeyhint="send" />
+    <input id="chat-input" type="text" maxlength="40" placeholder="할 말을 쓰고 Enter를 눌러요 (닫기: Esc)" enterkeyhint="send" />
   </form>
 
   <!-- 카메라를 등 뒤로 (V) -->
@@ -124,21 +124,21 @@
   <div id="join">
     <form id="join-form" class="card">
       <h1>🌱 우리 반 마을</h1>
-      <p class="sub" id="join-sub">선생님이 알려 준 학급 코드로 들어가요</p>
+      <p class="sub" id="join-sub">선생님이 알려 준 학급 코드를 넣어 주세요</p>
       <div id="join-class">
         <label for="class-code">학급 코드</label>
         <input id="class-code" class="join-input" maxlength="16" autocomplete="off" autocapitalize="characters" placeholder="예: SJ3-5" />
         <button type="button" id="class-next" class="join-main">다음</button>
       </div>
       <div id="join-pick" class="hidden">
-        <label><span id="pick-class"></span> · 내 이름을 눌러요</label>
+        <label><span id="pick-class"></span> · 내 이름을 찾아 눌러 주세요</label>
         <div id="pick-list"></div>
         <button type="button" id="pick-back" class="join-link">← 학급 코드 다시 넣기</button>
       </div>
       <div id="join-key" class="hidden">
         <label id="key-who"></label>
-        <label for="student-key">개인 코드 (숫자 4자리)</label>
-        <input id="student-key" class="join-input" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="선생님이 준 숫자" />
+        <label for="student-key">개인 코드 (숫자 4개)</label>
+        <input id="student-key" class="join-input" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="선생님이 알려 준 숫자" />
         <button type="button" id="key-back" class="join-link">← 이름 다시 고르기</button>
       </div>
       <div id="join-saved" class="hidden">
@@ -146,7 +146,7 @@
         <button type="button" id="saved-other" class="join-link">다른 사람으로 들어가기</button>
       </div>
       <div id="join-guest" class="hidden">
-        <label for="name">닉네임</label>
+        <label for="name">마을에서 쓸 이름</label>
         <input id="name" class="join-input" maxlength="10" autocomplete="off" placeholder="예: 별빛토끼" />
       </div>
       <div id="join-colors">
@@ -160,7 +160,7 @@
   </div>
 
   <!-- 다시 연결 중 -->
-  <div id="reconnect" class="hidden"><div class="card">📶 연결이 끊겼어요. 다시 연결하는 중…</div></div>
+  <div id="reconnect" class="hidden"><div class="card">📶 연결이 잠깐 끊겼어요. 다시 이어 주는 중이에요. 조금만 기다려 주세요!</div></div>
 
   <script type="module" src="/src/main.js"></script>
 </body>

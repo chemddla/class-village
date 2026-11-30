@@ -84,12 +84,12 @@ export const BUILDINGS = {
   ] },
   smithy: { name: '작업장', ages: [
     { look: '돌 화덕 + 통나무 지붕 작업장', steps: [{ wood: 30 }, { oak: 35, pine: 35, darkstone: 30, redstone: 30, lead: 10 }, { darkstone: 60, redstone: 60, hardwood: 15, fluff: 15, spring: 15, fossil: 3 }, { oak: 60, birch: 60, graystone: 40, darkstone: 40, spring: 20, eraser: 15, bug: 10 }, { stone: 100, shinystone: 15, hardwood: 30, oldwood: 4, lead: 20, eraser: 25, whisker: 15, fossil: 6, fish: 15 }],
-      opens: ['작업대: 나무 도끼·곡괭이·몽둥이 만들기', '나무 삽 만들기', '잠자리채 만들기', '나무 낚싯대 만들기', '직업 무기(Lv10 전직)·화살 만들기'] },
+      opens: ['작업대: 나무 도끼·곡괭이·몽둥이 만들기', '나무 삽 만들기', '잠자리채 만들기', '나무 낚싯대 만들기', '직업 무기(Lv10에 직업 고르기)·화살 만들기'] },
     { look: '돌블록 굴뚝 작업장', steps: [{ stoneblock: 80 }, { plank: 80 }, { stoneblock: 40, shinystone: 20 }] },
   ] },
   townhall: { name: '마을회관', ages: [
     { look: '큰 통나무집 (모닥불 마당)', steps: [{ oak: 30, pine: 30, graystone: 30 }, { oak: 60, birch: 60, graystone: 40, redstone: 40, fluff: 15 }, { oak: 50, pine: 50, birch: 50, peachwood: 50, hardwood: 30, lead: 20, fossil: 5 }, { graystone: 70, redstone: 70, darkstone: 70, hardwood: 30, feather: 40, eraser: 20, bug: 15 }, { wood: 150, oldwood: 8, shinystone: 15, flower: 60, fruit: 40, feather: 40, whisker: 20, fossil: 8, fish: 20 }],
-      opens: ['선생님 공지 보기 (준비 중)', '공동 건설 현황판 (준비 중)', '고마운 친구들 순위 (준비 중)', '이번 주 예쁜 집 (준비 중)', '다음 시대 열기 (필드보스도 잡아야 해요)'] },
+      opens: ['선생님 공지 보기 (준비 중)', '공동 건설 현황판 (준비 중)', '고마운 친구들 순위 (준비 중)', '이번 주 예쁜 집 (준비 중)', '다음 시대 열기 (들판 대장 몬스터도 잡아야 해요)'] },
     { look: '판자 벽 + 돌 기초 회관 (종탑)', steps: [{ stoneblock: 100 }, { plank: 150 }, { shinystone: 15, oldwood: 5, flower: 30 }] },
   ] },
   workshop: { name: '가구 공방', ages: [
@@ -296,8 +296,8 @@ export function hallWait(v) {
 // 못 짓는 까닭 (canBuild 가 false 일 때, 시대 문제가 아니면): 마을회관이면 주요 건물을, 다른 건물이면 마을회관을 먼저
 export function waitText(v, id) {
   const w = id === 'townhall' ? hallWait(v) : [];
-  return w.length ? `${w.map((b) => BUILDINGS[b].name).join('·')}을(를) 먼저 Lv${buildLevel(v, 'townhall')}까지 올려야 마을회관을 올릴 수 있어요`
-    : '마을회관을 먼저 올려야 해요 (다른 건물은 마을회관 레벨까지만 올라가요)';
+  return w.length ? `${w.map((b) => BUILDINGS[b].name).join('·')}을(를) 먼저 Lv${buildLevel(v, 'townhall')}까지 올려요. 그래야 마을회관을 올릴 수 있어요`
+    : '마을회관을 먼저 올려야 해요. 다른 건물은 마을회관 레벨까지만 올라가요';
 }
 // 이 건물의 다음 시대 공사를 시작할 수 있나: 지금 시대를 넘지 않고, 앞 시대가 다 지어져 있어야 한다.
 // 2시대부터는 마을회관이 먼저 올라가야 다른 건물을 올릴 수 있다 (1시대는 선생님이 연 순서대로)

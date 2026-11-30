@@ -204,7 +204,7 @@ class VillageRoom extends Room {
   onCreate(options = {}) {
     // 학급마다 마을(방)이 따로다 (filterBy classCode). 코드가 없으면 체험 마을
     this.classCode = classes.cleanCode(options.classCode);
-    if (this.classCode && !classes.classExists(this.classCode)) throw new ServerError(4004, '없는 학급 코드예요');
+    if (this.classCode && !classes.classExists(this.classCode)) throw new ServerError(4004, '이 학급 코드는 없어요. 선생님께 다시 물어봐요');
     rooms.add(this);
     this.replaced = new Set(); // 같은 학생이 다른 기기로 들어와 밀려난 자리 (기다리지 않고 지운다)
     this.clock.setInterval(() => this.saveAll(), SAVE_EVERY);
@@ -1189,7 +1189,7 @@ class VillageRoom extends Room {
   // 들어오기 전 확인: 학급 마을이면 학생 개인 코드, 체험 마을이면 테스트 서버에서만
   onAuth(client, options = {}) {
     if (!this.classCode) {
-      if (!GUEST) throw new ServerError(4003, '학급 코드로 들어와 주세요');
+      if (!GUEST) throw new ServerError(4003, '학급 코드를 넣고 들어와요');
       return { guest: true };
     }
     const who = classes.checkStudent(this.classCode, options.sid, options.key);
@@ -1363,7 +1363,7 @@ class VillageRoom extends Room {
 const allowedTeacher = (email) => !TEACHER_EMAILS.length || TEACHER_EMAILS.includes(email);
 const API = {
   info: () => ({ guest: GUEST, password: TEACHER_PASSWORD, firebase: FIREBASE_PROJECT }),
-  roster: (b) => classes.publicRoster(b.code) ?? { error: '없는 학급 코드예요' },
+  roster: (b) => classes.publicRoster(b.code) ?? { error: '이 학급 코드는 없어요. 선생님께 다시 물어봐요' },
   check: (b) => classes.checkStudent(b.code, b.id, b.key),
   // Google 로그인: Firebase ID 토큰 → 선생님 로그인 표 + 내 학급 목록
   google: async (b) => {
@@ -1450,7 +1450,7 @@ function handleApi(req, res) {
       send(404, { error: '없는 요청이에요' });
     } catch (err) {
       console.error('[학급 관리]', err);
-      send(500, { error: '서버에서 문제가 생겼어요' });
+      send(500, { error: '마을 서버에 문제가 생겼어요. 잠시 뒤에 다시 해 봐요' });
     }
   });
 }

@@ -9,7 +9,7 @@ import {
 } from '../../shared/world.js';
 import { BUILDINGS, CRAFTED, CRAFT_BY_ID, onNewBridge, inBuilt, ageOf, stepNames, BUILD_REACH, signOf, buildLevel, standing, petOf, petKey, NET_HP, inRanch, ranchSpot } from '../../shared/ages.js';
 import { createBuildSites, renderBuildPanel, renderProgress, nearSite } from './build.js';
-import { createCounter, createWorkbench, renderShopPanel, renderMakePanel, createTutorial, tutAdvance, TUT, fmtC } from './shop.js';
+import { createCounter, createWorkbench, renderShopPanel, renderMakePanel, createTutorial, tutAdvance, TUT, TUT_XP, fmtC } from './shop.js';
 import { renderFurnPanel, houseIcon, createHomes, renderHomePanel, createRoomView, renderDecoPanel } from './home.js';
 import { HOUSE_ITEMS, TREES, nearLot, houseSolid, newHome, roomAt, roomBlocked, doors, hasDoor } from '../../shared/house.js';
 import { ownList, SHOP_REACH, GOOD_BY_ID, RECIPE_BY_ID, itemName, bagRoom, bagSlots, bagUsed, fullText } from '../../shared/shop.js';
@@ -264,7 +264,7 @@ function statShort(k) {
   row.classList.add('short');
 }
 function useMana(n) {
-  if (stats.mp < n) { statShort('mp'); toast('마나가 모자라요'); return false; }
+  if (stats.mp < n) { statShort('mp'); toast('마나(MP)가 모자라요. 조금 기다리면 다시 차요'); return false; }
   stats.mp -= n;
   return true;
 }
@@ -286,8 +286,8 @@ function showXp(total, prev) {
   if (total < prev) { FX.damage(`-${prev - total} XP`, me.x, me.groundY + 2.2, me.z, '#9aa3ad'); return; } // 쓰러져서 잃음
   FX.damage(`+${total - prev} XP`, me.x, me.groundY + 2.2, me.z, '#ffd45e');
   if (lv > levelOf(prev).lv) {
-    toast(lv === JOB_LEVEL && !myJob ? `🎉 Lv ${lv}! 전직 퀘스트가 열렸어요: 작업대에서 직업 무기를 만들면 전직해요`
-      : lv === SKILLS.strike.lv && !myJob ? `🎉 Lv ${lv}! 강타 스킬 퀘스트가 열렸어요 (스킬 창 K)` : `🎉 레벨 업! 이제 Lv ${lv}`);
+    toast(lv === JOB_LEVEL && !myJob ? `🎉 Lv ${lv}! 전직 퀘스트가 열렸어요! 작업대에서 직업 무기를 만들어 봐요`
+      : lv === SKILLS.strike.lv && !myJob ? `🎉 Lv ${lv}! 강타 스킬 퀘스트가 열렸어요! K를 눌러 봐요` : `🎉 레벨 업! 이제 Lv ${lv}`);
     FX.burst('star', 14, me.x, me.groundY + 1.6, me.z, { floor: me.groundY, spread: Math.PI, power: 1 });
   }
 }
@@ -531,7 +531,7 @@ function hitFx(char, action) {
       else if (pend.unplant) {
         room?.send('unplant', pend.unplant);
         const pl = plants.get(pend.unplant);
-        if (pl) toast(`🌱 ${eul(plantLabel(pl.g > 0 ? `${pl.f}@${pl.g}` : pl.f))} 파서 가방에 넣었어요. 구덩이 옆에서 가방을 눌러 다시 심을 수 있어요`);
+        if (pl) toast(`🌱 ${eul(plantLabel(pl.g > 0 ? `${pl.f}@${pl.g}` : pl.f))} 파서 가방에 넣었어요. 구덩이 옆에서 가방을 열고 누르면 다시 심어요`);
       }
       else if (pend.fill) room?.send('fill', pend.fill);
     }
@@ -562,7 +562,7 @@ function hitFx(char, action) {
       const f = drops.get(pend.grab)?.f;
       const w = WOOD_BY_ID[f] ?? STONE_BY_ID[f] ?? FOSSIL_BY_ID[f];
       room?.send('grab', pend.grab);
-      if (w) toast(`${FOSSIL_BY_ID[f] ? '🦕' : STONE_BY_ID[f] ? '🪨' : '🪵'} ${eul(w.name)} 주웠다! ${stars(w.rarity)} ${RARITY[w.rarity].name}`);
+      if (w) toast(`${FOSSIL_BY_ID[f] ? '🦕' : STONE_BY_ID[f] ? '🪨' : '🪵'} ${eul(w.name)} 주웠어요! ${stars(w.rarity)} ${RARITY[w.rarity].name}`);
     }
     burst('sparkle', 8, at(char.x + fx * 0.45, char.z + fz * 0.45, 0.25), { spread: Math.PI });
   } else if (action === 'gather') {
@@ -572,7 +572,7 @@ function hitFx(char, action) {
       if (i >= 0) {
         const it = FLOWER_ITEMS[WORLD.flowers[i].c % FLOWER_ITEMS.length];
         if (bagRoom(bag, it.id, myBl) <= 0) toast(fullText(bag, it.id, it.name));
-        else { room?.send('pickFlower', i); toast(`🌸 ${eul(it.name)} 꺾었다!`); }
+        else { room?.send('pickFlower', i); toast(`🌸 ${eul(it.name)} 꺾었어요!`); }
       }
     }
     burst('petal', 7, at(t.x, t.z, 0.3), { spread: Math.PI, power: 0.8 });
@@ -759,7 +759,7 @@ function wearTool(name) {
 function breakTool(name) {
   FX.burst('wood', 14, me.x + Math.sin(me.targetRot) * 0.5, me.groundY + 0.9, me.z + Math.cos(me.targetRot) * 0.5, { floor: me.groundY, spread: Math.PI, power: 1.1 });
   FX.burst('star', 8, me.x, me.groundY + 1.4, me.z, { floor: me.groundY, spread: Math.PI, power: 0.8 });
-  toast(`💥 ${iga(EQUIPMENT[name].label)} 부서졌어요! 작업장 터의 작업대에서 새로 만들 수 있어요`);
+  toast(`💥 ${iga(EQUIPMENT[name].label)} 부서졌어요. 작업장 작업대에서 새로 만들어 봐요`);
   room?.send('toolBroke', name); // 서버의 가진 도구에서 뺀다 (다시 사야 한다)
   ownTools = ownTools.filter((t) => t !== name);
   setInvItems(invItems);
@@ -864,11 +864,11 @@ function throwNet() {
     const d = Math.hypot(m.root.position.x - me.x, m.root.position.z - me.z);
     if (m.id && m.hp > 0 && d < bd) { bd = d; best = m; }
   }
-  if (!best) return `나무 그물 ×${n}: ${NET_REACH}m 안에 몬스터가 없어요. 체력이 절반 아래인 몬스터 가까이에서 눌러 던져요`;
+  if (!best) return `나무 그물 ×${n}: 가까이(${NET_REACH}m)에 몬스터가 없어요. 체력이 반보다 적은 몬스터 곁에서 던져 봐요`;
   const name = best.stats.name;
-  if (!petOf(petKey(best.kind, best.stats.lv))) return `${name}은(는) 그물로 잡을 수 없어요`;
+  if (!petOf(petKey(best.kind, best.stats.lv))) return `${name}은(는) 그물로 잡을 수 없어요. 다른 몬스터를 찾아봐요`;
   const r = best.hp / best.stats.hp;
-  if (r > NET_HP) return `${name}은(는) 아직 기운이 너무 세요. 체력을 절반 아래로 줄인 뒤에 던져요`;
+  if (r > NET_HP) return `${name}은(는) 아직 힘이 넘쳐요. 체력을 반보다 적게 줄인 뒤 던져요`;
   if (local.actLeft > 0 || local.fishing) return `나무 그물 ×${n}: 하던 동작이 끝난 뒤에 던져요`;
   // 몬스터 쪽으로 돌아서 던지는 동작 → 손을 놓는 순간(hitFx 'netThrow') 그물이 날아가 덮을 때 서버에 잡기를 묻는다
   me.setPose(me.x, me.z, Math.atan2(best.root.position.x - me.x, best.root.position.z - me.z));
@@ -890,7 +890,7 @@ function launchNet(char) {
     pendingNet = null;
     if (!mon) return;
     myNet = nets.throw(hand, monAt(mon), netSize(mon), () => {
-      if (!(mon.hp > 0)) { myNet?.done(false); toast('🕸️ 그물이 닿기 전에 몬스터가 사라졌어요'); return; } // 그물은 쓰지 않은 셈 (서버에 안 물음)
+      if (!(mon.hp > 0)) { myNet?.done(false); toast('🕸️ 몬스터가 먼저 사라졌어요. 그물은 그대로 있어요'); return; } // 그물은 쓰지 않은 셈 (서버에 안 물음)
       room?.send('capture', [mon.id, mon.kind, mon.stats.lv, Math.round((mon.hp / mon.stats.hp) * 1000)]);
     });
     return;
@@ -1013,7 +1013,7 @@ const wieldable = (t) => canWield(TOOLS[t], myJob, freeServer);
 const eun = (name) => { const c = (name.charCodeAt(name.length - 1) - 0xac00) % 28; return `${name}${c > 0 ? '은' : '는'}`; };
 function equipTool(t) {
   if (local.actLeft > 0) return;
-  if (!wieldable(t)) { toast(myJob ? `${eun(JOBS[myJob].name)} 몽둥이와 ${WEAPON_NAMES[JOBS[myJob].weapon]}만 쓸 수 있어요` : '전직하기 전에는 몽둥이만 쓸 수 있어요 (Lv 10에 전직)'); return; }
+  if (!wieldable(t)) { toast(myJob ? `${eun(JOBS[myJob].name)} 몽둥이와 ${WEAPON_NAMES[JOBS[myJob].weapon]}만 쓸 수 있어요` : '지금은 몽둥이만 쓸 수 있어요. Lv 10에 전직하면 새 무기를 써요'); return; }
   local.equip = t;
   holdTool(t);
   showTool();
@@ -1023,7 +1023,7 @@ function equipTool(t) {
 // Q: 맨손과 퀵슬롯에 넣은 무기를 차례로 돌려 든다 (생활 도구를 들고 있었으면 첫 무기부터)
 function nextQuick() {
   const list = [0, ...quick.map((_, i) => slotItem(i)).filter((t) => t !== null && wieldable(t))];
-  if (list.length === 1) { toast('가방(I)에서 무기를 퀵슬롯에 넣어 보세요'); return; }
+  if (list.length === 1) { toast('바꿀 무기가 없어요. 가방(I)에서 무기를 빠른 칸(퀵슬롯)에 넣어 봐요'); return; }
   const i = list.indexOf(local.equip);
   equipTool(list[(i + 1) % list.length]);
 }
@@ -1040,7 +1040,7 @@ function durabilityBar(t) {
   const k = local.dura[name] / TOOL_DURABILITY[name];
   return `<span class="dura${local.dura[name] <= wearWarn(name) ? ' low' : ''}"><i style="width:${Math.round(k * 100)}%"></i></span>`;
 }
-const duraText = (t) => (WEAR_TOOLS.includes(TOOLS[t]) ? ` · 내구도 ${local.dura[TOOLS[t]]}/${TOOL_DURABILITY[TOOLS[t]]}` : '');
+const duraText = (t) => (WEAR_TOOLS.includes(TOOLS[t]) ? ` · 남은 횟수 ${local.dura[TOOLS[t]]}/${TOOL_DURABILITY[TOOLS[t]]}` : '');
 function renderQuick() {
   ui.quick.innerHTML = '';
   // 왼쪽: 생활 도구 칸 (R) — 누르면 들고, 든 것을 다시 누르면 내려놓는다
@@ -1067,7 +1067,7 @@ function renderQuick() {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = t !== null && t === local.equip ? 'on' : t === null ? 'empty' : '';
-    b.title = t === null ? '빈칸 (가방에서 무기를 넣을 수 있어요)' : EQUIPMENT[TOOLS[t]].label;
+    b.title = t === null ? '빈칸이에요. 가방에서 무기를 넣어 봐요' : EQUIPMENT[TOOLS[t]].label;
     b.innerHTML = `<small>${i + 1}</small>${t === null ? '' : TOOL_ICON[TOOLS[t]]}`
       + (t === BOW ? `<em class="ammo${local.arrows ? '' : ' out'}">${local.arrows}</em>` : ''); // 활 칸에는 남은 화살 개수
     // 든 장비 칸을 다시 누르면 내려놓고 맨손이 된다
@@ -1102,7 +1102,7 @@ function setQuickSlot(slot, t) {
 }
 function renderInv() {
   const scroll = ui.inv.querySelector('.inv-grid')?.scrollTop ?? 0; // 다시 그려도 보던 자리 그대로
-  ui.inv.innerHTML = '<h3>🎒 인벤토리 <small>(I)</small></h3>';
+  ui.inv.innerHTML = '<h3>🎒 가방(인벤토리) <small>(I)</small></h3>';
   const cell = (icon, { count, title, cls = '', badge, color } = {}) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -1118,7 +1118,7 @@ function renderInv() {
   // 퀵슬롯 (1~4): 누르면 뺀다
   const qTitle = document.createElement('p');
   qTitle.className = 'inv-label';
-  qTitle.textContent = '퀵슬롯 (Q로 바꿔 들기)';
+  qTitle.textContent = '빠른 칸(퀵슬롯) · Q로 바꿔 들어요';
   ui.inv.appendChild(qTitle);
   const qRow = document.createElement('div');
   qRow.className = 'inv-quick';
@@ -1131,7 +1131,7 @@ function renderInv() {
       if (t === null) return;
       quick[i] = null;
       if (local.equip === t) equipTool(0);
-      invInfo = `${EQUIPMENT[TOOLS[t]].label}을(를) 퀵슬롯에서 뺐어요`;
+      invInfo = `${EQUIPMENT[TOOLS[t]].label}을(를) 빠른 칸에서 뺐어요`;
       saveQuick();
       renderQuick();
       renderInv();
@@ -1168,12 +1168,12 @@ function renderInv() {
       if (slot >= 0) {
         quick[slot] = null;
         if (local.equip === t) equipTool(0);
-        invInfo = `${name}을(를) 퀵슬롯에서 뺐어요`;
+        invInfo = `${name}을(를) 빠른 칸에서 뺐어요`;
       } else {
         const empty = quick.findIndex((_, i) => slotItem(i) === null);
-        if (empty < 0) { toast('퀵슬롯이 가득 찼어요. 넣어 둔 무기를 눌러 빼 주세요'); return; }
+        if (empty < 0) { toast('빠른 칸이 꽉 찼어요. 넣어 둔 무기를 눌러 하나 빼 볼까요?'); return; }
         quick[empty] = t;
-        invInfo = `${name}을(를) 퀵슬롯 ${empty + 1}칸에 넣었어요`;
+        invInfo = `${name}을(를) 빠른 칸 ${empty + 1}번에 넣었어요`;
       }
       saveQuick();
       renderQuick();
@@ -1196,7 +1196,7 @@ function renderInv() {
   const info = (b, text) => { b.onclick = () => { invInfo = text; renderInv(); }; return b; };
   if (invItems.includes(BOW) || local.arrows > 0) {
     add('arrow', info(cell('➶', { cls: activeArrow === 'arrow' ? 'active' : '', count: local.arrows, title: `화살 ×${local.arrows}` }),
-      local.arrows ? `화살 ×${local.arrows}: 활을 들면 등의 화살통에 들어가요 (한 발에 하나씩 써요)` : '화살을 다 썼어요. 화살이 있어야 활을 쏠 수 있어요'));
+      local.arrows ? `화살 ×${local.arrows}: 활을 들면 등의 화살통에 들어가요 (한 발에 하나씩 써요)` : '화살을 다 썼어요. 작업대에서 화살을 새로 만들어 봐요'));
   }
   // 심을 수 있는 것 (과일·꽃): 구덩이 옆에서 누르면 심는다
   const plantable = (b, item, name, text) => {
@@ -1212,7 +1212,7 @@ function renderInv() {
     b.onclick = () => {
       const name = FRUIT_NAMES[f];
       if (plantItem(f, name)) invInfo = `${eul(name)} 구덩이에 심었어요`;
-      else if (!me || stats.hp >= ab.hpMax) invInfo = `${name} ×${bag.get(f)}: 누르면 먹어서 체력이 ${FRUIT_HEAL} 차요 (지금은 체력이 가득해요). 구덩이 옆에서 누르면 심고, 상점에서 팔 수도 있어요`;
+      else if (!me || stats.hp >= ab.hpMax) invInfo = `${name} ×${bag.get(f)}: 누르면 먹고 체력이 ${FRUIT_HEAL} 차요. 지금은 체력이 가득해요. 구덩이 옆에서 누르면 심어요. 상점에 팔 수도 있어요`;
       else {
         room?.send('eat', f);
         const heal = Math.min(FRUIT_HEAL, ab.hpMax - stats.hp);
@@ -1238,7 +1238,7 @@ function renderInv() {
     const { item } = plantKey(key);
     const name = plantLabel(key);
     add(`dug:${key}`, plantable(cell(SEED_BY_ID[item] ? '🌷' : '🌳', { count: n, title: `${name} ×${n}` }), key, name,
-      `${name} ×${n}: 삽으로 파낸 것이에요. 심으면 자라던 데서부터 이어서 자라요`));
+      `${name} ×${n}: 삽으로 파낸 식물이에요. 다시 심으면 자라던 만큼부터 이어서 자라요`));
   }
   for (const fo of FOSSILS.filter((x) => bag.get(x.id) > 0)) {
     add(`fossil:${fo.id}`, info(cell(fossilIconHtml(), { count: bag.get(fo.id), title: `${fo.name} ×${bag.get(fo.id)}`, color: `#${fo.color.toString(16).padStart(6, '0')}` }),
@@ -1255,22 +1255,22 @@ function renderInv() {
   }
   for (const c of CRAFTED.filter((x) => bag.get(x.id) > 0)) {
     add(`craft:${c.id}`, info(cell(c.icon, { count: bag.get(c.id), title: `${c.name} ×${bag.get(c.id)}`, color: `#${c.color.toString(16).padStart(6, '0')}` }),
-      `${c.name} ×${bag.get(c.id)}: 작업장에서 다듬은 건축 재료예요`));
+      `${c.name} ×${bag.get(c.id)}: 작업장에서 다듬은 재료예요. 건물을 지을 때 써요`));
   }
   // 집 부품·가구 (가구 공방 작업대에서 만든 것)
   for (const [id, n] of bag) {
     const hi = n > 0 && houseIcon(id);
-    if (hi) add(`home:${id}`, info(cell(hi.icon, { count: n, title: `${HOUSE_ITEMS[id].name} ×${n}`, color: hi.color }), `${HOUSE_ITEMS[id].name} ×${n}: 가구 공방에서 만든 ${HOUSE_ITEMS[id].furn ? '가구' : '집 부품'}이에요 (집 짓기는 준비 중)`));
+    if (hi) add(`home:${id}`, info(cell(hi.icon, { count: n, title: `${HOUSE_ITEMS[id].name} ×${n}`, color: hi.color }), `${HOUSE_ITEMS[id].name} ×${n}: 가구 공방에서 만든 ${HOUSE_ITEMS[id].furn ? '가구' : '집 부품'}이에요`));
   }
   for (const w of WOODS.filter((x) => bag.get(x.id) > 0)) {
     const color = `#${w.inner.toString(16).padStart(6, '0')}`;
     add(`wood:${w.id}`, info(cell(w.shape === 'branch' ? '🌿' : '🪵', { count: bag.get(w.id), title: `${w.name} ×${bag.get(w.id)}`, color }),
-      `${w.name} ×${bag.get(w.id)} (${RARITY[w.rarity].name}): 작업장에서 무기·생활 도구를 만드는 재료예요 (희귀할수록 좋은 재료)`));
+      `${w.name} ×${bag.get(w.id)} (${RARITY[w.rarity].name}): 작업장에서 무기와 생활 도구를 만드는 재료예요. 희귀할수록 좋아요`));
   }
   // 몬스터 부산물: 팔지 않고 작업대 제작·건물 공사에 쓴다
   for (const l of LOOT.filter((x) => bag.get(x.id) > 0)) {
     add(`loot:${l.id}`, info(cell(l.icon, { count: bag.get(l.id), title: `${l.name} ×${bag.get(l.id)}`, color: `#${l.color.toString(16).padStart(6, '0')}` }),
-      `${l.name} ×${bag.get(l.id)}: 몬스터를 쓰러뜨려 얻은 부산물이에요. 쓰는 곳: ${l.use}`));
+      `${l.name} ×${bag.get(l.id)}: 몬스터를 쓰러뜨려 얻은 재료예요. 쓰는 곳: ${l.use}`));
   }
   for (const b of BUGS.filter((x) => bag.get(x.id) > 0)) {
     add(`bug:${b.id}`, info(cell('🦋', { count: bag.get(b.id), title: `${b.name} ×${bag.get(b.id)}` }),
@@ -1335,7 +1335,7 @@ function renderInv() {
 
   const help = document.createElement('p');
   help.className = 'inv-help inv-info';
-  help.textContent = invInfo || '무기를 누르거나 퀵슬롯 칸으로 끌어다 놓아 넣어요. 가방 칸끼리 끌어다 놓으면 자리를 옮겨요. 과일은 나무를 F로 흔들어 모으고 누르면 먹어 체력이 차요, 물고기는 물가에서 G로 낚시해, 곤충은 잠자리채(R)를 들고 G로 잡아, 목재는 도끼로 나무를, 돌은 곡괭이로 바위를 찍어 떨어진 것을 F로 주워 모아요(작업장 재료). 생활 도구는 많이 쓰면 부서져요.';
+  help.textContent = invInfo || '무기를 누르거나 빠른 칸으로 끌어 놓으면 넣어져요. 가방 칸끼리 끌어 놓으면 자리가 바뀌어요. 과일: 나무를 F로 흔들어 모아요. 누르면 먹고 체력이 차요. 물고기: 물가에서 G로 낚아요. 곤충: 잠자리채(R)를 들고 G로 잡아요. 목재·돌: 도끼로 나무를, 곡괭이로 바위를 찍어요. 떨어진 것은 F로 주워요. 생활 도구는 많이 쓰면 부서져요.';
   ui.inv.appendChild(help);
 }
 
@@ -1454,8 +1454,8 @@ function renderTut() {
   if (!me || tutSaved < 0) return;
   const next = tutAdvance(Math.max(tutStep, tutSaved), { bag, money, own: ownTools, dex, lv: levelOf(myXp).lv, job: myJob, skills: mySkills, flags: tutFlags, shopLv: buildLevel(villageBuild, 'shop'), smithLv: buildLevel(villageBuild, 'smithy'), hallLv: buildLevel(villageBuild, 'townhall'), workLv: buildLevel(villageBuild, 'workshop'), hasDoor: !!myLot && !!homeList.get(myLot) && hasDoor(homeList.get(myLot).home) });
   if (next > tutStep && next > tutSaved) room?.send('tut', next);
-  if (next > tutStep && tutStep >= tutSaved && next < TUT.length) toast(`✅ 잘했어요! 다음: ${TUT[next].title}`);
-  if (next >= TUT.length && tutStep < TUT.length && tutStep >= tutSaved) toast('🎉 마을 생활 안내를 모두 마쳤어요!');
+  if (next > tutStep && tutStep >= tutSaved && next < TUT.length) toast(`✅ 잘했어요! 경험치 +${TUT_XP * (next - tutStep)} · 다음 튜토리얼: ${TUT[next].title}`);
+  if (next >= TUT.length && tutStep < TUT.length && tutStep >= tutSaved) toast(`🎉 튜토리얼을 모두 마쳤어요! 경험치 +${TUT_XP * (next - tutStep)}`);
   tutStep = next;
   tut.show(tutStep, tutSkipped);
   renderQuests();
@@ -1532,9 +1532,9 @@ const weaponList = (s) => Object.keys(s.weapons).map((w) => WEAPON_NAMES[w]).joi
 function useSkill(id) {
   const s = SKILLS[id];
   if (!me || !s || s.type !== 'active' || local.hurt > 0) return;
-  if (!knowsSkill(s)) { toast(`${s.name}은(는) 아직 배우지 않았어요`); return; }
+  if (!knowsSkill(s)) { toast(`${s.name}은(는) 아직 배우지 않았어요. 퀘스트(J)를 살펴봐요`); return; }
   const anim = s.weapons[TOOLS[local.tool]];
-  if (!anim) { toast(`${s.name}은(는) ${weaponList(s)}을 들고 써요`); return; }
+  if (!anim) { toast(`${s.name}은(는) ${weaponList(s)}을 들어야 쓸 수 있어요`); return; }
   if ((skillCool[id] ?? 0) > 0) { toast(`${s.name}: ${Math.ceil(skillCool[id])}초 뒤에 다시 쓸 수 있어요`); return; }
   const bow = anim === ANIM.STRIKE_BOW;
   if (local.actLeft > 0) {
@@ -1544,7 +1544,7 @@ function useSkill(id) {
     const bowReady = bow && (local.act === ANIM.BOW_AIM || (local.act === ANIM.BOW_SHOT && el >= REDRAW_AT));
     if (!bowReady && (!NEXT_SWING[local.act] || el < COMBO_AT[local.act])) return;
   }
-  if (bow && local.arrows <= 0) { toast('화살통이 비었어요! 화살이 있어야 쏠 수 있어요'); return; }
+  if (bow && local.arrows <= 0) { toast('화살통이 비었어요. 작업대에서 화살을 만들어 봐요'); return; }
   if (local.fishing) stopFishing();
   if (!useMana(skillCost(s, anim))) return; // 활은 화살을 놓을 때 꺼낸다 (updateMe)
   skillCool[id] = s.cool;
@@ -1608,11 +1608,11 @@ function renderSkills() {
     const lv = levelOf(myXp).lv;
     // 아직 못 배운 스킬: 퀘스트 진행을 보여 준다 (모험가 스킬은 전직하면 사라진다)
     const quest = on || !q ? ''
-      : s.job === '' && myJob ? '<div class="skill-meta"><span>전직해서 쓸 수 없어요 (모험가 스킬)</span></div>'
+      : s.job === '' && myJob ? '<div class="skill-meta"><span>모험가 스킬이라 전직한 뒤에는 못 써요</span></div>'
         : lv < s.lv ? `<div class="skill-meta"><span>Lv ${s.lv}에 스킬 퀘스트가 열려요</span></div>`
           : `<div class="skill-meta"><span>📜 퀘스트: Lv ${q.mon[0]}~${q.mon[1]} 몬스터 ${Math.min(myQuestKills, q.n)} / ${q.n}</span><span>${ownTools.includes(q.need) ? '✔' : '✖'} ${q.needName} 가지기</span></div>`;
     const meta = s.type === 'active'
-      ? `<span>마나 ${s.mp}</span><span>대기 ${s.cool}초</span><span>피해 ${s.power}배</span><span>${weaponList(s)}</span>`
+      ? `<span>마나 ${s.mp}</span><span>다시 쓰기까지 ${s.cool}초</span><span>피해 ${s.power}배</span><span>${weaponList(s)}</span>`
       : '';
     return `<div class="skill-card${on ? '' : ' locked'}">
       <div class="skill-ico">${s.icon}${s.key ? `<kbd>${s.key}</kbd>` : ''}</div>
@@ -1621,7 +1621,7 @@ function renderSkills() {
   };
   skillPanel.innerHTML = `<h3>⚡ 스킬 <small>(K)</small></h3>${Object.entries(SKILL_TYPES).map(([type, label]) => {
     const list = Object.values(SKILLS).filter((s) => s.type === type);
-    return `<h4>${label} 스킬 <small>${type === 'active' ? '(키를 눌러 써요)' : '(배우면 늘 저절로)'}</small></h4>${list.length ? list.map(card).join('') : '<p class="inv-help">아직 없어요</p>'}`;
+    return `<h4>${label} 스킬 <small>${type === 'active' ? '(키를 눌러 써요)' : '(배우면 늘 저절로 켜져요)'}</small></h4>${list.length ? list.map(card).join('') : '<p class="inv-help">아직 없어요</p>'}`;
   }).join('')}`;
 }
 
@@ -1677,10 +1677,10 @@ function renderInfo() {
   infoPanel.innerHTML = `<h3>📋 내 정보 <small>(P)</small></h3>
     <div class="who">${room?.state.players.get(room.sessionId)?.name ?? ''} <small>Lv ${lv} · ${job.name}</small></div>
     ${row('경험치', `${xp} / ${need}`)}
-    ${myJob ? '' : lv >= JOB_LEVEL ? `<p class="note">⭐ 전직 퀘스트: 작업대에서 직업 무기를 만들면 그 직업으로 전직해요 (한 번 정하면 못 바꾸고, 몽둥이와 강타는 사라져요)</p>
+    ${myJob ? '' : lv >= JOB_LEVEL ? `<p class="note">⭐ 전직 퀘스트: 작업대에서 직업 무기를 만들면 그 직업이 돼요.<br>한 번 고르면 바꿀 수 없어요. 몽둥이와 강타는 사라져요.</p>
       <div class="job-pick">${Object.entries(JOBS).filter(([, j]) => j.main).map(([k, j]) => `<button type="button" disabled>${JOB_ICON[k]} ${j.name} · ${WEAPON_NAMES[j.weapon]}<small>${STAT_NAMES[j.main]}·${STAT_NAMES[j.sub]}</small></button>`).join('')}</div>`
     : `<p class="inv-help">Lv ${JOB_LEVEL}에 전직 퀘스트가 열려요</p>`}
-    <h4>스텟 <small>(${myJob ? '레벨이 오르면 저절로' : '모험가는 힘만 올라요'})</small></h4>
+    <h4>스텟 <small>(${myJob ? '레벨이 오르면 저절로 올라요' : '모험가는 힘만 올라요'})</small></h4>
     ${Object.entries(STAT_NAMES).map(([k, n]) => row(`${n}${tag(k)}`, st[k])).join('')}
     <h4>능력치</h4>
     ${row('최대 HP', Math.round(ab.hpMax))}${row('최대 MP', Math.round(ab.mpMax))}
@@ -1689,7 +1689,7 @@ function renderInfo() {
     ${row('피해 범위', `${Math.round(atkOf(true, job.weapon) * (1 - ab.spread))} ~ ${Math.round(atkOf(true, job.weapon) * (1 + ab.spread))} <small>(±${Math.round(ab.spread * 100)}%)</small>`)}
     ${row('방어력', `${ab.def.toFixed(1)} <small>(받는 피해 −${Math.round((1 - defCut(ab.def)) * 100)}%)</small>`)}
     ${row('치명타 확률', pct(ab.crit))}${row('치명타 피해', `${ab.critMult.toFixed(2)}배`)}
-    ${row('빗나감', pct(ab.miss))}${row('구르기 대기', `${ab.dodgeCool.toFixed(2)}초`)}
+    ${row('빗나감', pct(ab.miss))}${row('다시 구르기까지', `${ab.dodgeCool.toFixed(2)}초`)}
     <h4>생활</h4>
     ${row('🐟 낚은 물고기', caught(FISH))}${row('🦋 잡은 곤충', caught(BUGS))}`;
 }
@@ -1985,7 +1985,7 @@ renderInv();
 // 활: 시위를 당기기 시작한다 (공격키를 떼면 updateMe 가 쏜다). 화살이 없으면 당기지 못한다
 // 화살 하나를 꺼낸다 (없으면 알려 주고 false)
 function takeArrow() {
-  if (local.arrows <= 0) { toast('화살통이 비었어요! 화살이 있어야 쏠 수 있어요'); return false; }
+  if (local.arrows <= 0) { toast('화살통이 비었어요. 작업대에서 화살을 만들어 봐요'); return false; }
   setArrows(local.arrows - 1);
   return true;
 }
@@ -2015,7 +2015,7 @@ function drawBow() {
   const shotAgo = local.act === ANIM.BOW_SHOT ? actTime(ANIM.BOW_SHOT) - local.actLeft : Infinity;
   if (local.actLeft > 0 && shotAgo < REDRAW_AT) return; // 방금 쏜 시위가 아직 떨리는 중 (쏜 뒤 남은 동작은 끊고 바로 다시 당긴다)
   if (local.actLeft > 0 && local.act !== ANIM.BOW_SHOT) return;
-  if (local.arrows <= 0) { toast('화살통이 비었어요! 화살이 있어야 쏠 수 있어요'); return; }
+  if (local.arrows <= 0) { toast('화살통이 비었어요. 작업대에서 화살을 만들어 봐요'); return; }
   if (local.fishing) stopFishing();
   local.act = ANIM.BOW_AIM;
   local.actLeft = actTime(ANIM.BOW_AIM);
@@ -2090,7 +2090,7 @@ function shovelTarget() {
 }
 function useShovel() {
   if (local.actLeft > 0 || !me) return;
-  if (toolBroken('shovel')) { toast('삽이 부서져서 쓸 수 없어요. 작업장에서 새로 만들어야 해요'); return; }
+  if (toolBroken('shovel')) { toast('삽이 부서졌어요. 작업장 작업대에서 새로 만들어 봐요'); return; }
   const t = shovelTarget();
   if (!t) { toast('여기는 팔 수 없어요. 풀밭이나 모래사장에서 G를 눌러 보세요'); return; }
   if (t.rock) { toast('바위는 삽으로 팔 수 없어요. 곡괭이로 찍으면 돌이 나와요'); return; }
@@ -2347,7 +2347,7 @@ const input = createInput({
       const site = !d && !onField && nearSite(me.x, me.z); // 공사 표지판 앞: 공사 창을 열고 닫는다
       if (site) { if (buildOpen === site) closeBuild(); else openBuild(site); return; }
       const t = d ? null : findFruit(me.x, me.z);
-      if (!d && !t) { toast('나무에 바짝 붙어서 F를 누르면 흔들어 목재를 떨어뜨려요 (과일나무는 과일도)'); return; }
+      if (!d && !t) { toast('나무에 바짝 붙어서 F를 눌러 봐요. 흔들면 목재가 떨어져요 (과일나무는 과일도)'); return; }
       const item = d && drops.get(d.id)?.f;
       if (d && bagRoom(bag, item, myBl) <= 0) { toast(fullText(bag, item, WOOD_BY_ID[item]?.name ?? STONE_BY_ID[item]?.name ?? FOSSIL_BY_ID[item]?.name ?? FRUIT_NAMES[item])); return; }
       const aim = d ?? t;
@@ -2368,9 +2368,9 @@ const input = createInput({
       if (TOOLS[local.equip] === 'shovel') { useShovel(); return; } // 삽을 들고 있으면 G = 앞 땅 파기·구덩이 덮기
       const t = findLife(me.x, me.z, lifeSpots, hasLifeTool);
       const want = !t && findLife(me.x, me.z, lifeSpots); // 가까이 있지만 도구가 없어 못 하는 것
-      if (want) { toast(`${iga(EQUIPMENT[want.tool].label)} 없어요. 작업장 터의 작업대에서 만들 수 있어요 (꽃은 맨손으로 G)`); return; }
+      if (want) { toast(`${iga(EQUIPMENT[want.tool].label)} 없어요. 작업장 작업대에서 만들어 봐요 (꽃은 맨손으로 G)`); return; }
       if (!t) { toast(waterNear(me.x, me.z) ? '물에 조금 더 다가가서 G를 눌러요' : '곤충·나무·바위·물가·꽃 가까이에서 G를 눌러 보세요'); return; }
-      if (toolBroken(t.tool)) { toast(`${iga(EQUIPMENT[t.tool].label)} 부서져서 쓸 수 없어요. 작업장에서 새로 만들어야 해요`); return; }
+      if (toolBroken(t.tool)) { toast(`${iga(EQUIPMENT[t.tool].label)} 부서졌어요. 작업장 작업대에서 새로 만들어 봐요`); return; }
       if (t.tool === 'net') { swingNet(t); return; }
       me.setPose(me.x, me.z, Math.atan2(t.x - me.x, t.z - me.z)); // 대상 쪽으로 돌아섬 (낚시도 물 쪽을 보고 던짐)
       if (t.tool === 'rod') { startFishing(); return; }
@@ -2525,7 +2525,7 @@ function attach(r) {
       const setBag = (n, f) => {
         const before = bag.get(f) ?? 0;
         if (n > 0) bag.set(f, n); else bag.delete(f);
-        if (n > before && FRUIT_NAMES[f]) toast(`${FRUIT_ICON[f] ?? ''} ${FRUIT_NAMES[f]}를 주웠어요! (가방에 ${n}개)`);
+        if (n > before && FRUIT_NAMES[f]) toast(`${FRUIT_ICON[f] ?? ''} ${eul(FRUIT_NAMES[f])} 주웠어요! (가방에 ${n}개)`);
         renderInv();
         renderBuild();
         renderShop();
@@ -2730,7 +2730,7 @@ function attach(r) {
   r.onMessage('watered', ([id, ok]) => {
     const pl = plants.get(String(id));
     if (!ok) { toast('💧 이 꽃은 오늘 벌써 물을 줬어요. 내일 또 주세요'); return; }
-    toast(pl && pl.g >= 2 ? '💧 활짝 핀 꽃에 물을 줬어요! 대각선에 핀 꽃도 물을 주면 새싹이 날지도 몰라요' : '💧 물을 줬어요! 하루가 지나면 한 단계 자라요');
+    toast(pl && pl.g >= 2 ? '💧 물을 줬어요! 대각선 옆 꽃에도 물을 주면 새싹이 날지도 몰라요' : '💧 물을 줬어요! 하루가 지나면 한 단계 자라요');
   });
   // 교배: 대각선으로 심은 두 꽃 사이 빈 모서리에 새싹이 났다
   r.onMessage('bred', ([cx, cz, seed]) => {
@@ -2811,7 +2811,7 @@ function attach(r) {
       if (local.actLeft > 0 && performance.now() < until) { setTimeout(show, 50); return; }
       local.actLeft = 0;
       startAct(ANIM.FOSSIL_SHOW);
-      toast(`🦕 ${eul(fo.name)} 캤다! ${stars(fo.rarity)} ${RARITY[fo.rarity].name}`);
+      toast(`🦕 ${eul(fo.name)} 캤어요! ${stars(fo.rarity)} ${RARITY[fo.rarity].name}`);
     };
     show();
   });
@@ -2851,7 +2851,7 @@ function attach(r) {
     if (char !== me) return;
     const first = !announced.has(id) && (dex.get(id) ?? 0) <= 1;
     announced.add(id);
-    toast(`🦋 ${eul(sp.name)} 잡았다! ${stars(sp.rarity)} ${RARITY[sp.rarity].name}${first ? ' · 도감에 새로 등록!' : ''}`);
+    toast(`🦋 ${eul(sp.name)} 잡았어요! ${stars(sp.rarity)} ${RARITY[sp.rarity].name}${first ? ' · 도감에 새로 등록!' : ''}`);
   });
   r.onMessage('say', ([sid, text]) => {
     const char = sid === r.sessionId ? me : others.get(sid)?.char;
@@ -2867,10 +2867,10 @@ function attach(r) {
     const names = stepNames(age, id);
     const opened = age === 1 ? b.ages[0].opens?.[step - 1] : null; // 나무 시대: 이번 레벨에 열린 것
     if (age === 1) toast(`🎉 ${b.name} Lv${step}!${opened ? ` 새로 열림: ${opened}` : ''} (${who} 친구가 마지막 재료를 냈어요)`);
-    else if (step >= names.length) toast(`🎉 ${b.name}이(가) ${ageOf(age).name} 건물로 완성됐어요! (${who} 친구가 마지막 재료를 냈어요)`);
+    else if (step >= names.length) toast(`🎉 ${b.name}이(가) ${age >= 2 ? `${ageOf(age).name} 건물로 ` : ''}완성됐어요! (${who} 친구가 마지막 재료를 냈어요)`);
     else toast(`🔨 ${b.name} 공사: '${names[step - 1]}' 끝! 이제 '${names[step]}' 차례예요`);
   });
-  r.onMessage('bossDown', () => toast('⚔️ 우리 반이 들판 필드보스를 쓰러뜨렸어요! 마을회관이 완성되면 다음 시대가 열려요'));
+  r.onMessage('bossDown', () => toast('⚔️ 우리 반이 들판의 큰 보스를 쓰러뜨렸어요! 마을회관을 다 지으면 다음 시대가 열려요'));
   r.onMessage('age', ([n]) => toast(`🌅 마을이 ${ageOf(n)?.name ?? '다음 시대'}로 넘어갔어요! 마을회관부터 새 건물로 올릴 수 있어요`));
   r.onMessage('buildNo', (why) => toast(`🔨 ${why}`));
   // 나무 그물: 잡혔으면 그 몬스터는 모두의 화면에서 쓰러진다 (경험치·부산물은 없다)
@@ -2878,7 +2878,7 @@ function attach(r) {
     const name = MONSTERS[kind]?.name ?? kind;
     myNet?.done(!!ok); // 덮고 있던 그물: 잡혔으면 몬스터와 함께 오그라들고, 놓쳤으면 튀어 사라짐
     myNet = null;
-    if (!ok) { toast(`🕸️ 아깝다! ${name}이(가) 그물을 빠져나갔어요 (잡힐 확률 ${pct}%)`); return; }
+    if (!ok) { toast(`🕸️ 아까워요! ${name}이(가) 그물을 빠져나갔어요. 다시 던져 봐요 (확률 ${pct}%)`); return; }
     const mon = monById(id);
     const hp = mon?.hp ?? 0;
     if (me && hp > 0) {
@@ -2897,12 +2897,12 @@ function attach(r) {
     if (rc?.item === 'arrows') { setArrows(local.arrows + rc.n); renderShop(); toast(`🏹 화살 ${rc.n}개를 만들었어요! (화살통 ${local.arrows}/${ARROW.max})`); return; }
     if (rc && WEAR_TOOLS.includes(rc.tool)) { local.dura[rc.tool] = TOOL_DURABILITY[rc.tool]; saveDura(); } // 새 도구는 새것
     if (rc?.stock) { toast(`🔨 ${eul(rc.name)} 만들었어요! 가방(I)에서 눌러 써요`); return; }
-    if (rc) toast(`🔨 ${eul(rc.name)} 만들었어요! ${isLifeItem(TOOLS.indexOf(rc.tool)) ? 'R로 들고 G로 써요' : '가방(I)에서 퀵슬롯에 넣고 Q로 들어요'}`);
+    if (rc) toast(`🔨 ${eul(rc.name)} 만들었어요! ${isLifeItem(TOOLS.indexOf(rc.tool)) ? 'R로 들고 G로 써요' : '가방(I)에서 빠른 칸에 넣고 Q로 들어요'}`);
   });
   r.onMessage('bought', ([id, n]) => {
     const g = GOOD_BY_ID[id];
     if (g?.tool && WEAR_TOOLS.includes(g.tool)) { local.dura[g.tool] = TOOL_DURABILITY[g.tool]; saveDura(); } // 새 도구는 새것
-    toast(g?.tool ? `🎉 ${eul(g.name)} 샀어요! ${isLifeItem(TOOLS.indexOf(g.tool)) ? 'R로 들고 G로 써 보세요' : '가방(I)에서 퀵슬롯에 넣어 보세요'}` : `🌱 ${g?.name ?? id} ${n}개를 샀어요`);
+    toast(g?.tool ? `🎉 ${eul(g.name)} 샀어요! ${isLifeItem(TOOLS.indexOf(g.tool)) ? 'R로 들고 G로 써 보세요' : '가방(I)에서 빠른 칸에 넣어 봐요'}` : `🌱 ${g?.name ?? id} ${n}개를 샀어요`);
   });
   r.onMessage('homes', ({ mine, list }) => {
     myLot = mine;
@@ -2914,13 +2914,13 @@ function attach(r) {
   r.onMessage('homeNo', (why) => toast(`🏠 ${why}`));
   r.onMessage('homeMade', ([id, n, cost]) => toast(`🪑 ${HOUSE_ITEMS[id]?.name ?? id} ${n}개를 만들었어요${cost ? ` (${fmtC(cost)})` : ''}`));
   r.onMessage('crafted', ([what, n]) => toast(`⚒️ ${CRAFT_BY_ID[what]?.name ?? what} ${n}개를 만들었어요`));
-  r.onMessage('shakeRest', (min) => toast(min > 0 ? `이 나무는 3번 다 흔들었어요. ${min}분 뒤에 다시 흔들 수 있어요 (다른 나무를 흔들어 보세요)` : '이 나무는 3번 다 흔들었어요. 10분 뒤에 다시 흔들 수 있어요'));
-  r.onMessage('woodRest', () => toast('이 나무에서는 목재를 다 얻었어요. 잠시 뒤에 다시 찍거나 다른 나무를 찍어 보세요'));
+  r.onMessage('shakeRest', (min) => toast(min > 0 ? `이 나무는 3번 다 흔들었어요. 다른 나무를 흔들어 봐요 (${min}분 뒤 다시)` : '이 나무는 3번 다 흔들었어요. 다른 나무를 흔들어 봐요 (10분 뒤 다시)'));
+  r.onMessage('woodRest', () => toast('이 나무의 목재는 다 얻었어요. 다른 나무를 찍어 봐요'));
   r.onMessage('netResult', (m) => {
     if (local.netCaught) { village.bugs.hide(local.netCaught, false); local.netCaught = null; } // 그물에 걸린 줄 알았는데 서버는 놓쳤다고
-    if (m.full) toast('가방이 가득 찼어요 (칸이 모자라거나 이 곤충이 가득)');
+    if (m.full) toast('가방이 꽉 찼어요. 안 쓰는 물건을 팔거나 버려 볼까요?');
     else if (m.scared) toast('앗, 놓쳤어요! 곤충이 놀라 날아갔어요');
-    else if (m.near) toast('아깝다! 곤충을 바라보고 가까이에서 G');
+    else if (m.near) toast('아까워요! 곤충을 바라보고 더 가까이에서 G를 눌러요');
   });
   setTimeout(() => { dropsReady = true; }, 300);
 
@@ -2944,20 +2944,20 @@ function attach(r) {
     endFishing(false);
     local.actLeft = 0; // 기다리던 자세를 끝내고 바로 낚아 올린다
     startAct(ANIM.FISH_CATCH);
-    toast(`🎣 ${eul(fish.name)} 낚았다! ${stars(fish.rarity)} ${RARITY[fish.rarity].name}${first ? ' · 도감에 새로 등록!' : ''}`);
+    toast(`🎣 ${eul(fish.name)} 낚았어요! ${stars(fish.rarity)} ${RARITY[fish.rarity].name}${first ? ' · 도감에 새로 등록!' : ''}`);
   });
   r.onMessage('escaped', (why) => {
     if (!local.fishing) return;
     endFishing(true);
     local.actLeft = 0;
-    toast(why === 'full' ? '가방이 가득 찼어요 (칸이 모자라거나 이 물고기가 가득)'
+    toast(why === 'full' ? '가방이 꽉 찼어요. 안 쓰는 물건을 팔거나 버려 볼까요?'
       : why === 'early' ? '앗, 너무 빨랐어요! 물고기가 놀라 도망갔어요 (찌가 쏙 들어갈 때 G)'
-        : '놓쳤다… 찌가 쏙 들어가고 ❗가 뜨면 바로 G!');
+        : '놓쳤어요… 찌가 쏙 들어가고 ❗가 뜨면 바로 G!');
   });
 
   // 서버가 이상한 이동이라고 판단하면 되돌림
-  r.onMessage('unstuck', (left) => toast(left === 0 ? '🆘 가까운 빈 자리로 옮겼어요' : left < 0 ? '근처에 옮길 빈 자리가 없어요'
-    : `끼임 탈출은 1분에 한 번만 쓸 수 있어요 (${left}초 남음)`));
+  r.onMessage('unstuck', (left) => toast(left === 0 ? '🆘 가까운 빈 자리로 옮겼어요' : left < 0 ? '근처에 옮길 빈 자리가 없어요. 조금 걸어간 뒤 다시 해 봐요'
+    : `끼임 탈출은 1분에 한 번만 돼요. ${left}초 뒤에 다시 해 봐요`));
   r.onMessage('fix', ([x, z]) => {
     if (!me) return;
     const nx = fromCm(x);
@@ -2987,7 +2987,7 @@ function attach(r) {
     room = null;
     if (code === 1000 || code === 4000) return; // 스스로 나간 경우
     // 같은 학생이 다른 기기·새 탭으로 들어옴: 여기서 다시 들어가면 저쪽이 밀려나므로 저절로 다시 붙지 않는다
-    if (code === 4001) { backToJoin('다른 기기(또는 새 탭)에서 같은 이름으로 들어와서 여기서는 나왔어요', false); return; }
+    if (code === 4001) { backToJoin('다른 기기나 새 창에서 같은 이름으로 들어왔어요. 그래서 여기서는 나왔어요', false); return; }
     tryReconnect();
   });
 }
@@ -3053,7 +3053,7 @@ function backToJoin(message, forget) {
 }
 async function tryReconnect() {
   const how = await resume();
-  if (how === 'denied') { backToJoin('개인 코드가 바뀌었거나 학급이 없어졌어요. 다시 넣어 주세요', true); return; }
+  if (how === 'denied') { backToJoin('개인 코드가 바뀌었거나 학급이 없어졌어요. 선생님께 확인하고 다시 넣어 주세요', true); return; }
   // 서버가 다시 켜졌다 = 새 버전이 올라왔을 수 있다: 화면도 새로 불러 새 코드를 받는다
   // (방금 잡은 자리로 곧바로 다시 접속하고, 위치·카메라는 기억해 둔 그대로라 화면이 그대로 이어진다)
   if (how === 'rejoined') { byeWhy = 'reload'; location.reload(); return; }
@@ -3091,7 +3091,7 @@ ui.form.addEventListener('submit', async (e) => {
     enterGame();
   } catch (err) {
     console.error(err);
-    ui.error.textContent = NO_RETRY.has(err?.code) ? err.message : '서버에 연결하지 못했어요. 서버가 켜져 있는지 확인해 주세요.';
+    ui.error.textContent = NO_RETRY.has(err?.code) ? err.message : '마을에 연결하지 못했어요. 잠시 뒤에 다시 해 보거나 선생님께 알려 주세요.';
   } finally {
     ui.joinBtn.disabled = false;
   }
@@ -3106,7 +3106,7 @@ addEventListener('pagehide', () => { try { room?.send('bye', byeWhy); } catch { 
 // (새로고침 때는 위에서 자리를 비우므로, 기억해 둔 이름·외형·위치로 새로 들어간다)
 if (store.get(sessionStorage, 'joined') && join.canResume()) {
   ui.join.classList.add('hidden');
-  resume().then((how) => (how === 'denied' ? backToJoin('개인 코드가 바뀌었거나 학급이 없어졌어요. 다시 넣어 주세요', true) : resumed()));
+  resume().then((how) => (how === 'denied' ? backToJoin('개인 코드가 바뀌었거나 학급이 없어졌어요. 선생님께 확인하고 다시 넣어 주세요', true) : resumed()));
 }
 
 // ── 내 캐릭터 움직이기 ──
@@ -3357,7 +3357,7 @@ function updateMe(dt) {
     else if (!input.holding('attack')) fire(full ? ANIM.STAFF_BIG : ANIM.STAFF_FIRE); // 떼면 쏜다: 다 모았으면 큰 볼
     else if (full) {} // 다 모은 채로 들고 기다린다 (마나는 더 들지 않는다)
     else if (stats.mp >= need) stats.mp -= need;
-    else { statShort('mp'); toast('마나가 모자라요'); fire(ANIM.STAFF_FIRE); }
+    else { statShort('mp'); toast('마나(MP)가 모자라요. 조금 기다리면 다시 차요'); fire(ANIM.STAFF_FIRE); }
   }
   // 도끼를 들고 G(또는 Z)를 누르고 있으면 계속 찍는다: 나무에 박혀 멈춘 도끼를 뽑아 다시 뒤로 보냈다가 또 찍는다
   // 곡괭이도 같다: 바위에 박힌 곡괭이를 뽑아 다시 들어 올렸다가 또 찍는다
@@ -3512,7 +3512,7 @@ let noLines = false; // 다른 학생의 외곽선을 끈 상태인지 (자동 �
 // FPS 를 누르면 처음 화질로 되돌린다 (어쩌다 한 번 느렸던 기기가 계속 낮은 화질에 머물지 않게)
 ui.fps.style.cssText += ';pointer-events:auto;cursor:pointer';
 ui.fps.onclick = () => {
-  if (!(qStep || AUTO_LOW) || !confirm('화질을 처음으로 되돌릴까요? (화면을 새로 고칩니다)')) return;
+  if (!(qStep || AUTO_LOW) || !confirm('화질을 처음대로 되돌릴까요? 화면이 한 번 새로 열려요.')) return;
   store.del(sessionStorage, 'autoLow');
   byeWhy = 'reset';
   location.reload();
