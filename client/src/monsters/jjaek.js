@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { canvasTexture } from '../villager/textures.js';
 import { bump } from './haaknyang.js';
 import { angerMark, angerPulse } from './anger.js';
-import { makePigeon, STAND_Y, gease, gseg, poseSmoother, foldShellGeo } from './gugu.js';
+import { makePigeon, STAND_Y, gease, gseg, poseSmoother, foldShellGeo, rayBody } from './gugu.js';
 import { syncToon } from '../villager/toon.js';
 
 const PI = Math.PI;
@@ -250,15 +250,14 @@ const EYE_GEO = new Map();
 function paintEyes(P, skin, shapeKey) {
   P.g.updateMatrixWorld(true);
   skin.skeleton.update(); // 넓힌 머리·목 뼈가 빛 검사에 들어가게
-  const side0 = skin.material.side;
-  skin.material.side = THREE.DoubleSide;
+  const body = rayBody(skin); // 뼈 변형을 한 번만 계산해 둔 몸에 쏜다 (gugu.js rayBody)
   const ray = new THREE.Raycaster();
   const hc = P.head.getWorldPosition(new THREE.Vector3());
   const toHead = P.head.matrixWorld.clone().invert();
   const onSkin = (p, lift) => { // 머리 가운데 → p 방향으로 겉면을 찾아 lift 만큼 띄움 (머리 자리 좌표로)
     const d = p.clone().sub(hc).normalize();
     ray.set(hc, d);
-    const h = ray.intersectObject(skin, false)[0]; // 머리 안에서 쏘았으니 처음 닿는 곳이 머리 겉면
+    const h = ray.intersectObject(body, false)[0]; // 머리 안에서 쏘았으니 처음 닿는 곳이 머리 겉면
     return (h ? h.point : p).clone().addScaledVector(d, lift).applyMatrix4(toHead);
   };
   const out = [-1, 1].map((s) => {
@@ -314,7 +313,7 @@ function paintEyes(P, skin, shapeKey) {
     disc(0.0007, 0.0007, F * 0.0007, 0.0008, 0.0005, '#ffffff'); // 반짝 점 (위쪽 앞)
     return grp;
   });
-  skin.material.side = side0;
+  body.geometry.dispose();
   return out;
 }
 

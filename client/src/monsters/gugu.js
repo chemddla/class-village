@@ -24,6 +24,19 @@ const ball = (r, n = 32) => new THREE.SphereGeometry(r, n, Math.round(n * 0.75))
 // 몸 표면은 가운데 축에서 바깥으로 쏜 빛이 몸에 닿는 자리로 잰다 (체형이 바뀌어도 딱 붙게). 같은 체형은 한 번만 만든다
 // Z: [어깨 앞뒤 자리, 몸 끝(엉덩이), 날개 끝] — 몸 길이가 다르면 바꿔 줌
 const FOLD_GEO = new Map();
+// 광선 맞추기용 복사본: 뼈가 있는 몸(SkinnedMesh)에 광선을 쏘면 광선 하나마다 모든 꼭짓점의 뼈 변형을 다시 계산해서,
+// 종류마다 첫 한 마리 만들 때 1초 넘게 걸렸다 (학생 화면이 다시 들어올 때 2.5초씩 멈춤). 지금 자세의 꼭짓점을 한 번만 계산해 둔 보통 몸에 쏜다 (맞는 자리는 똑같다)
+export const rayBody = (skin) => {
+  const n = skin.geometry.attributes.position.count, a = new Float64Array(n * 3), v = new THREE.Vector3();
+  for (let i = 0; i < n; i++) skin.getVertexPosition(i, v).toArray(a, i * 3);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(a, 3));
+  geo.setIndex(skin.geometry.index);
+  geo.drawRange = { ...skin.geometry.drawRange };
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); // 몸 안에서 바깥으로 쏘므로 안쪽 면도 맞게
+  m.matrixWorld.copy(skin.matrixWorld);
+  return m;
+};
 // LO: 아래 가장자리 각도 [어깨 끝, 가장 낮은 곳, 끝으로 갈수록 올라가는 만큼] — 클수록 날개가 옆구리 아래까지 덮음
 // H0: 어깨 끝 위 가장자리 각도 (LO 어깨 끝과 가까울수록 날개 앞이 둥글게 모임)
 // front: 0 보다 크면 날개 앞을 이 길이(u)만큼 반원처럼 둥글게: 위·아래 가장자리가 어깨 끝 한 점(L0=H0)에서 둥글게 벌어짐 (앞이 잘린 듯 세로로 끊기지 않게)
@@ -34,16 +47,15 @@ export const foldShellGeo = (skin, s, key, [Z0, Z1, ZT] = [0.016, -0.036, -0.074
   const ray = new THREE.Raycaster(), o = new THREE.Vector3(), d = new THREE.Vector3();
   skin.updateMatrixWorld(true);
   const inv = skin.matrixWorld.clone().invert();
-  const side0 = skin.material.side;
-  skin.material.side = THREE.DoubleSide; // 몸 안에서 바깥으로 쏘므로 안쪽 면도 맞게
+  const body = rayBody(skin);
   const ease = (x) => { x = THREE.MathUtils.clamp(x, 0, 1); return x * x * (3 - 2 * x); };
   const circ = (x) => { x = THREE.MathUtils.clamp(x, 0, 1); return Math.sqrt(1 - (1 - x) ** 2); }; // 반원 둘레: 앞 끝에서 바로 벌어짐
   const pos = [], uv = [], idx = [];
   let lastR = null; // 몸이 끝난 뒤(날개 끝)는 마지막 단면 반지름을 줄여 가며 씀
   for (let i = 0; i <= NU; i++) {
     const u = i / NU;
-    const body = u <= 0.72;
-    const z = body ? THREE.MathUtils.lerp(Z0, Z1, u / 0.72) : THREE.MathUtils.lerp(Z1, ZT, (u - 0.72) / 0.28);
+    const onBody = u <= 0.72;
+    const z = onBody ? THREE.MathUtils.lerp(Z0, Z1, u / 0.72) : THREE.MathUtils.lerp(Z1, ZT, (u - 0.72) / 0.28);
     const lo = THREE.MathUtils.lerp(L0, L1, front ? circ(u / front) : ease(u / 0.14)) + ease((u - 0.5) / 0.5) * LR; // 아래 가장자리: 앞은 둥글게, 끝으로 갈수록 올라가 뾰족
     // 위 가장자리: 등 가운데선 조금 못 미쳐서. 앞(어깨)은 낮게 시작해 뒷목에서 튀어나오지 않게
     const hi = THREE.MathUtils.lerp(H0, 1.22, front ? circ(u / (front * 1.4)) : ease(u / 0.32)) - ease((u - 0.8) / 0.2) * 0.12;
@@ -52,11 +64,11 @@ export const foldShellGeo = (skin, s, key, [Z0, Z1, ZT] = [0.016, -0.036, -0.074
     for (let j = 0; j <= NV; j++) {
       const a = THREE.MathUtils.lerp(lo, hi, j / NV);
       let r;
-      if (body) {
+      if (onBody) {
         o.set(0, cy, z).applyMatrix4(skin.matrixWorld);
         d.set(s * Math.cos(a), Math.sin(a), 0).transformDirection(skin.matrixWorld);
         ray.set(o, d);
-        const hit = ray.intersectObject(skin, false)[0];
+        const hit = ray.intersectObject(body, false)[0];
         r = hit ? hit.point.clone().applyMatrix4(inv).sub(new THREE.Vector3(0, cy, z)).length() : 0.02;
         ring.push(r);
       } else r = lastR[j] * THREE.MathUtils.lerp(1, 0.5, (u - 0.72) / 0.28); // 날개 끝은 꽁지 위로 가늘게 모음 (옆으로 삐져나오지 않게)
@@ -66,9 +78,9 @@ export const foldShellGeo = (skin, s, key, [Z0, Z1, ZT] = [0.016, -0.036, -0.074
       pos.push(s * Math.cos(a) * r, cy + Math.sin(a) * r, z);
       uv.push(u, j / NV);
     }
-    if (body) lastR = ring;
+    if (onBody) lastR = ring;
   }
-  skin.material.side = side0;
+  body.geometry.dispose();
   for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) {
     const a = i * (NV + 1) + j, b = a + NV + 1;
     if (s > 0) idx.push(a, b, a + 1, a + 1, b, b + 1); else idx.push(a, a + 1, b, a + 1, b + 1, b); // 겉면이 바깥을 보게
