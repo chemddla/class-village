@@ -625,6 +625,7 @@ export function createJjaek({ onDone = null, outlineScale = 1 } = {}) {
   const groundY = () => { jReset(P, t); jStand(P); P.plant(0); const y = P.fly.position.y; jReset(P, t); return y; };
 
   function update(dt) {
+    P.g.userData.lazy = !root.visible; // 화면 밖이면 발 딛기·땅 위로 올리기·다듬기·툰 맞추기를 건너뜀 (구구와 같음)
     t += dt;
     u += dt;
     jReset(P, t);
@@ -705,7 +706,7 @@ export function createJjaek({ onDone = null, outlineScale = 1 } = {}) {
       P.plant(lift);
     } else if (state === 'gone') P.fly.scale.setScalar(0.0001);
     if (['idle', 'walk', 'peck', 'perch'].includes(state)) P.blink(bump(t % 2.6, 2.45, 2.6));
-    smooth(t);
+    if (root.visible) smooth(t);
     if (snap) { // 다듬기(smooth) 뒤에 섞어야 다듬기가 옛 움직임을 이어 붙이지 않음
       snapT += dt;
       const k = gease(Math.min(1, snapT / XF));
@@ -725,7 +726,7 @@ export function createJjaek({ onDone = null, outlineScale = 1 } = {}) {
       play(ended === 'die' ? 'gone' : 'idle');
       onDone?.(ended);
     }
-    syncToon(root, true, outlineScale);
+    if (root.visible) syncToon(root, true, outlineScale);
   }
 
   return {
