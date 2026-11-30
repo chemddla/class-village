@@ -892,26 +892,10 @@ function buildMeadow(group, { low = false } = {}) {
 }
 
 
-// 점선 네모 테두리 (건물 터·집 터)
-function dashedRect(parts, cx, cz, w, d, color, dash = 0.6, thick = 0.12) {
-  const add = (x, z, sw, sd) => parts.push(paint(new THREE.BoxGeometry(sw, 0.05, sd).translate(x, 0.03, z), color));
-  for (let x = -w / 2; x < w / 2 - 0.01; x += dash * 2) {
-    const len = Math.min(dash, w / 2 - x);
-    add(cx + x + len / 2, cz - d / 2, len, thick);
-    add(cx + x + len / 2, cz + d / 2, len, thick);
-  }
-  for (let z = -d / 2; z < d / 2 - 0.01; z += dash * 2) {
-    const len = Math.min(dash, d / 2 - z);
-    add(cx - w / 2, cz + z + len / 2, thick, len);
-    add(cx + w / 2, cz + z + len / 2, thick, len);
-  }
-}
-
-// 건물 터: 점선 테두리 + 길 쪽 표지판 (이름표). 집 터 30칸: 옅은 점선 + 번호 말뚝
+// 건물 터: 길 쪽 표지판 (이름표). 집 터 30칸: 번호 말뚝 (터 테두리는 그리지 않는다)
 function buildPlots(group, labels, plotLabels) {
   const parts = [];
   for (const p of PLOTS) {
-    dashedRect(parts, p.x, p.z, p.w, p.d, 0xfff4d6);
     const g = plotSign(p);
     const rot = g.ax ? 0 : Math.PI / 2; // 판이 길게 놓이는 방향
     parts.push(paint(new THREE.BoxGeometry(0.12, 1.0, 0.12).translate(g.x, 0.5, g.z), 0xa8764a));
@@ -924,7 +908,6 @@ function buildPlots(group, labels, plotLabels) {
   }
   // 집 터: 칸마다 길 쪽 모서리에 작은 번호 말뚝
   for (const l of HOUSE_LOTS) {
-    dashedRect(parts, l.x, l.z, HOUSE_LOT.w, HOUSE_LOT.d, 0xf3e6c4, 0.45, 0.08);
     const sz = l.z + (l.door === 's' ? 1 : -1) * (HOUSE_LOT.d / 2 - 0.3);
     const sx = l.x + HOUSE_LOT.w / 2 - 0.5;
     parts.push(paint(new THREE.BoxGeometry(0.1, 0.6, 0.1).translate(sx, 0.3, sz), 0xa8764a));

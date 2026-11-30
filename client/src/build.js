@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PLOTS, riverCenterZ, RIVER_HALF_WIDTH, BRIDGE } from '../../shared/world.js';
 import {
-  AGES, ageOf, BUILDINGS, stepNames, buildLevel, MATS, CRAFTED, BUILD_REACH, siteStep, countMat, signOf, builtAge, canBuild, canAdvance, matOpen, bridgeX, BRIDGE_PLOTS,
+  AGES, ageOf, BUILDINGS, stepNames, buildLevel, MATS, CRAFTED, BUILD_REACH, siteStep, countMat, signOf, builtAge, canBuild, canAdvance, matOpen, bridgeX, BRIDGE_PLOTS, waitText, GROW,
 } from '../../shared/ages.js';
 import { paint, vertexColorToon, addOutline } from './materials.js';
 
@@ -93,22 +93,25 @@ function flowerBox(parts, x, y, z, w = 0.8) {
 
 // 시대별 건물 (일반 건물 · 특별한 모양)
 // lv: 나무 시대 건물 레벨 1~5 (레벨마다 모습이 자란다. 돌 시대 건물은 5로 본다)
-//   일반 건물: Lv1 뼈대 · Lv2 허리 높이 통나무 벽 + 천 지붕 · Lv3 통나무집 + 풀 지붕 + 건물마다의 특징 · Lv4 창문 + 특징이 커짐 · Lv5 깃발·등불·꽃상자
+//   일반 건물: Lv1 부터 작은 통나무집 + 풀 지붕 + 문. 레벨마다 집이 커지고 꾸밈이 붙는다
+//   (Lv2 건물마다의 특징 · Lv3 창문 + 특징이 커짐 · Lv4 꽃상자·문 옆 등불 · Lv5 깃발, 터를 꽉 채움)
 function building(id, age, W, D, lv = 5) {
   if (age >= 2) lv = 5;
   const parts = [];
-  const bw = W - 1.4;
-  const bd = D - 1.4;
+  const k = age === 1 ? GROW[lv - 1] : 1;
+  const bw = (W - 1.4) * k;
+  const bd = (D - 1.4) * k;
   const big = id === 'townhall';
-  const H = big ? 2.9 : 2.4;
-  if (id === 'board') { // Lv1 기둥 · Lv2 판 · Lv3 붙인 종이 · Lv4 풀 지붕 · Lv5 꽃상자
+  const H = (big ? 2.9 : 2.4) * (age === 1 ? 0.85 + 0.15 * k : 1);
+  if (id === 'board') { // Lv1 기둥 + 판 · Lv2 붙인 종이 · Lv3 풀 지붕 · Lv4 꽃상자 · Lv5 깃발
     const c = age === 1 ? C.log : C.plankDark;
     for (const s of [-1, 1]) parts.push(cyl(0.1, 1.9, s * 1.0, 0.95, 0, c));
-    if (lv >= 2) parts.push(box(2.2, 1.0, 0.1, 0, 1.35, 0.05, age === 1 ? C.logEnd : C.plank));
-    if (lv >= 3) parts.push(box(0.5, 0.35, 0.02, -0.5, 1.4, 0.11, C.cloth2), box(0.45, 0.5, 0.02, 0.35, 1.3, 0.11, 0xfff8c8));
+    parts.push(box(2.2, 1.0, 0.1, 0, 1.35, 0.05, age === 1 ? C.logEnd : C.plank));
+    if (lv >= 2) parts.push(box(0.5, 0.35, 0.02, -0.5, 1.4, 0.11, C.cloth2), box(0.45, 0.5, 0.02, 0.35, 1.3, 0.11, 0xfff8c8));
     if (age >= 2) gableRoof(parts, 2.4, 0.5, 1.95, 0.35, C.tile, C.tileDark, C.plankDark);
-    else if (lv >= 4) gableRoof(parts, 2.4, 0.5, 1.95, 0.35, C.thatch, C.thatchDark, C.thatch);
-    if (lv >= 5) for (const s of [-1, 1]) flowerBox(parts, s * 1.0, 0.1, 0.35, 0.5);
+    else if (lv >= 3) gableRoof(parts, 2.4, 0.5, 1.95, 0.35, C.thatch, C.thatchDark, C.thatch);
+    if (lv >= 4) for (const s of [-1, 1]) flowerBox(parts, s * 1.0, 0.1, 0.35, 0.5);
+    if (age === 1 && lv >= 5) flag(parts, 1.1, 2.2, 0);
     return parts;
   }
   if (id === 'orchard') {
@@ -160,18 +163,17 @@ function building(id, age, W, D, lv = 5) {
     return parts;
   }
   if (id === 'lighthouse') {
-    if (age === 1) { // 나무 망루 봉화대: 레벨마다 높아지고 Lv3 발판·사다리 · Lv4 봉화 · Lv5 깃발
-      const top = [1.6, 3, 4.5, 4.5, 4.5][lv - 1];
+    if (age === 1) { // 나무 망루 봉화대: Lv1 부터 발판·사다리가 있는 망루, 레벨마다 높아지고 Lv3 봉화 · Lv4 아래 등불 · Lv5 깃발
+      const top = [2.4, 3, 3.6, 4.1, 4.5][lv - 1];
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push(cyl(0.16, top, sx * 1.4, top / 2, sz * 1.4, C.log));
       for (const y of [1.5, 3].filter((h) => h < top)) for (const s of [-1, 1]) { parts.push(cyl(0.08, 2.8, 0, y, s * 1.4, C.logDark, { rz: Math.PI / 2 })); parts.push(cyl(0.08, 2.8, s * 1.4, y, 0, C.logDark, { rx: Math.PI / 2 })); }
+      parts.push(box(3.4, 0.2, 3.4, 0, top, 0, C.logEnd));
+      for (let y = 0.4; y < top; y += 0.45) parts.push(box(0.6, 0.06, 0.12, 0, y, 1.55, C.logDark)); // 사다리
       if (lv >= 3) {
-        parts.push(box(3.4, 0.2, 3.4, 0, top, 0, C.logEnd));
-        for (let y = 0.4; y < top; y += 0.45) parts.push(box(0.6, 0.06, 0.12, 0, y, 1.55, C.logDark)); // 사다리
-      }
-      if (lv >= 4) {
         parts.push(cyl(0.6, 0.5, 0, top + 0.35, 0, C.stone, { r2: 0.75, seg: 10 }));
         parts.push(ball(0.45, 0, top + 0.85, 0, C.fire));
       }
+      if (lv >= 4) for (const s of [-1, 1]) lantern(parts, s * 2.0, 1.9, 1.2);
       if (lv >= 5) flag(parts, 1.5, top + 0.1, -1.5);
       return parts;
     }
@@ -186,45 +188,33 @@ function building(id, age, W, D, lv = 5) {
   // 일반 건물: 나무 시대는 통나무집 + 풀 지붕 (레벨마다 자란다), 돌 시대는 판자 벽 + 돌 기초 + 기와
   const front = bd / 2;
   const rise = age === 1 ? Math.min(2.2, bd * 0.45) : Math.min(2.0, bd * 0.4);
-  if (age === 1 && lv <= 1) { // Lv1: 흙바닥 + 기둥·들보 뼈대 (상점은 계산대가 먼저 선다)
-    parts.push(...construction(1, 2, W, D, false));
-    if (id === 'shop') parts.push(box(bw * 0.7, 0.75, 0.6, 0, 0.4, front + 0.8, C.log));
-    return parts;
-  }
   if (age === 1) {
     parts.push(box(bw + 0.5, 0.18, bd + 0.5, 0, 0.09, 0, C.stoneDark)); // 돌 주춧돌 바닥
-    if (lv === 2) { // 허리 높이까지 쌓은 통나무 벽 + 네 기둥에 친 천 지붕
-      logWalls(parts, bw, bd, 1.15, false);
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push(cyl(0.1, H, sx * bw / 2, H / 2, sz * bd / 2, C.logDark));
-      gableRoof(parts, bw, bd, H, 0.7, C.cloth2, 0xe9dcc0, C.cloth2);
-    } else {
-      logWalls(parts, bw, bd, H);
-      gableRoof(parts, bw, bd, H, rise, C.thatch, C.thatchDark, C.thatch);
-    }
-    if (lv >= 4 && bw > 4) for (const s of [-1, 1]) { // 창문 (통나무 창틀)
+    logWalls(parts, bw, bd, H);
+    gableRoof(parts, bw, bd, H, rise, C.thatch, C.thatchDark, C.thatch);
+    if (lv >= 3 && bw > 3.2) for (const s of [-1, 1]) { // 창문 (통나무 창틀)
       parts.push(box(0.8, 0.7, 0.06, s * bw / 3.2, 1.35, front + 0.15, C.window));
       parts.push(box(0.95, 0.1, 0.1, s * bw / 3.2, 1.75, front + 0.17, C.logDark), box(0.95, 0.1, 0.1, s * bw / 3.2, 0.95, front + 0.17, C.logDark));
-      if (lv >= 5) flowerBox(parts, s * bw / 3.2, 0.82, front + 0.32);
+      if (lv >= 4) flowerBox(parts, s * bw / 3.2, 0.82, front + 0.32);
     }
-    if (lv >= 5) { // 깃발과 문 옆 등불
-      flag(parts, 0, H + rise * 0.92, 0);
-      for (const s of [-1, 1]) lantern(parts, s * 0.85, front + 0.45);
-    }
+    if (lv >= 4) for (const s of [-1, 1]) lantern(parts, s * 0.85, front + 0.45); // 문 옆 등불
+    if (lv >= 5) flag(parts, 0, H + rise * 0.92, 0); // 지붕 꼭대기 깃발
   } else {
     plankWalls(parts, bw, bd, H);
     gableRoof(parts, bw, bd, H, Math.min(2.0, bd * 0.4), C.tile, C.tileDark, C.plank);
   }
-  // 건물마다 한 가지씩 알아보기 쉬운 것 (나무 시대는 Lv3 부터, Lv4 에 더 커진다. 상점 계산대는 늘)
-  const f3 = age >= 2 || lv >= 3;
-  const f4 = age >= 2 || lv >= 4;
-  if (id === 'shop') { // 계산대(늘) · Lv3 줄무늬 차양 · Lv4 간판
-    parts.push(box(bw * 0.7, 0.75, 0.6, 0, 0.4, front + 0.8, age === 1 ? C.log : C.plankDark));
+  // 건물마다 한 가지씩 알아보기 쉬운 것 (나무 시대는 Lv2 부터, Lv3 에 더 커진다. 상점 계산대는 늘)
+  const f3 = age >= 2 || lv >= 2;
+  const f4 = age >= 2 || lv >= 3;
+  if (id === 'shop') { // 계산대(늘) · Lv2 줄무늬 차양 · Lv3 간판
+    // 계산대는 집 크기와 상관없이 늘 같은 자리 (SHOP_COUNTER: 사고파는 곳 · inBuilt 가 막는 판)
+    parts.push(box((W - 1.4) * 0.7, 0.75, 0.6, 0, 0.4, (D - 1.4) / 2 + 0.8, age === 1 ? C.log : C.plankDark));
     if (f3) for (let k = 0; k < 6; k++) parts.push(box(bw / 6, 0.08, 1.1, -bw / 2 + (k + 0.5) * (bw / 6), 2.05, front + 0.5, k % 2 ? C.cloth : C.cloth2));
     if (f4) parts.push(box(1.6, 0.5, 0.08, 0, H + 0.1, front + 0.12, age === 1 ? C.logEnd : C.plank), box(1.2, 0.2, 0.09, 0, H + 0.1, front + 0.13, C.cloth));
-  } else if (id === 'smithy') { // Lv3 화덕 · Lv4 굴뚝
+  } else if (id === 'smithy') { // Lv2 화덕 · Lv3 굴뚝
     if (f3) parts.push(box(1.0, 1.0, 1.0, -bw / 2 + 0.4, 0.5, front + 0.8, C.stone), ball(0.25, -bw / 2 + 0.4, 1.05, front + 0.8, C.fire)); // 화덕은 왼쪽 (오른쪽 앞에는 작업대)
     if (f4) parts.push(box(0.7, 2.2, 0.7, bw / 2 - 0.8, H + 1.2, -bd / 4, age === 1 ? C.stone : C.stoneDark));
-  } else if (id === 'townhall') { // 나무 시대는 Lv3 모닥불 마당 · Lv4 둘러앉는 통나무 의자, 돌 시대는 종탑
+  } else if (id === 'townhall') { // 나무 시대는 Lv2 모닥불 마당 · Lv3 둘러앉는 통나무 의자, 돌 시대는 종탑
     if (age === 1) {
       if (f3) {
         for (let k = 0; k < 6; k++) parts.push(ball(0.16, Math.sin(k) * 0.55, 0.12, front + 1.0 + Math.cos(k) * 0.55, C.stone));
@@ -236,16 +226,16 @@ function building(id, age, W, D, lv = 5) {
       parts.push(box(1.3, 1.4, 1.3, 0, ty + 0.3, 0, C.plank), box(0.5, 0.5, 0.5, 0, ty + 0.4, 0.4, 0xe8c04a));
       parts.push(paint(new THREE.ConeGeometry(1.1, 1.0, 4).rotateY(Math.PI / 4).translate(0, ty + 1.5, 0), C.tile));
     }
-  } else if (id === 'seed') { // 꽃 화분: 나무 시대는 Lv3 2개 · Lv4 4개 · Lv5 5개
-    const pots = age >= 2 ? 5 : [0, 0, 2, 4, 5][lv - 1];
+  } else if (id === 'seed') { // 꽃 화분: 나무 시대는 Lv1 1개 · Lv2 2개 · Lv3 3개 · Lv4 4개 · Lv5 5개
+    const pots = age >= 2 ? 5 : lv;
     for (let k = 0; k < pots; k++) {
       const x = -bw / 2 + 0.6 + k * ((bw - 1.2) / 4);
       parts.push(box(0.45, 0.35, 0.45, x, 0.18, front + 0.6, age === 1 ? C.log : C.tile), ball(0.22, x, 0.5, front + 0.6, [0xff7aa8, 0xffd84a, 0xb48cff, 0xff8a5a, 0x7ac8ff][k]));
     }
-  } else if (id === 'workshop') { // Lv3 작업대 · Lv4 쌓인 통나무가 셋
+  } else if (id === 'workshop') { // Lv2 작업대 · Lv3 쌓인 통나무가 셋
     if (f3) parts.push(box(1.6, 0.8, 0.7, -bw / 2 + 1, 0.4, front + 0.7, age === 1 ? C.log : C.plankDark));
     for (let k = 0; k < (f4 ? 3 : f3 ? 1 : 0); k++) parts.push(cyl(0.16, 1.4, bw / 2 - 0.8, 0.16 + k * 0.3, front + 0.6, C.log, { rz: Math.PI / 2 }));
-  } else if (id === 'museum') { // Lv3 입구 기둥 · Lv4 기둥 위 들보
+  } else if (id === 'museum') { // Lv2 입구 기둥 · Lv3 기둥 위 들보
     if (f3) for (const s of [-1, 1]) parts.push(cyl(0.2, H, s * 1.0, H / 2, front + 0.5, age === 1 ? C.log : 0xf3efe6, { seg: 10 }));
     if (f4) parts.push(box(2.6, 0.25, 1.0, 0, H, front + 0.4, age === 1 ? C.logDark : 0xf3efe6));
   }
@@ -332,7 +322,7 @@ function siteParts(p, v) {
   if (BRIDGE_PLOTS.includes(p.id)) return bridge(p.id, st?.age ?? done, !done && !lv && started ? 2 : 0, done || (lv >= 1 ? 1 : 0), lv || 5); // 다리는 Lv1 부터 건넌다
   const plain = ['board', 'orchard', 'dock', 'lighthouse'].includes(p.id); // 뼈대 없이 바로 서는 것
   return placed(p, (W, D) => {
-    const shown = done || (lv >= 1 ? 1 : 0); // Lv1 부터 건물이 선다 (모습은 레벨에 따라 building 이 정한다: 일반 건물 Lv1 은 뼈대)
+    const shown = done || (lv >= 1 ? 1 : 0); // Lv1 부터 건물이 제 모습으로 선다 (레벨에 따라 building 이 키우고 꾸민다)
     const parts = shown ? building(p.id, shown, W, D, done ? 5 : lv) : [];
     if (done >= 1 && st && st.age >= 2 && v.open.includes(p.id) && (st.s > 0 || started)) parts.push(...construction(st.age, st.s, W, D, true)); // 돌 시대로 올리는 중: 비계
     else if (!shown && started && !plain) parts.push(...construction(1, 1, W, D, false)); // Lv0 에서 재료가 들어오는 중: 흙바닥
@@ -386,7 +376,7 @@ export function renderBuildPanel(el, { v, id, bag, money = 0, send }) {
   else if (!v.open.includes(id)) h += '<p class="build-note">아직 선생님이 이 공사를 열지 않았어요.</p>';
   else if (!canBuild(v, id)) {
     h += `<p class="build-note">다음은 <b>${ageOf(st.age).name}</b> ${esc(b.ages[st.age - 1].look)}.<br>`
-      + (st.age > v.age ? '다음 시대가 열려야 지을 수 있어요.' : '마을회관을 먼저 올려야 해요.') + '</p>';
+      + (st.age > v.age ? '다음 시대가 열려야 지을 수 있어요.' : esc(waitText(v, id))) + '</p>';
   } else {
     h += `<p class="build-step">${ageOf(st.age).name} <b>${esc(b.ages[st.age - 1].look)}</b></p><div class="build-steps">`
       + stepNames(st.age, id).map((n, i) => `<span class="${i < st.s ? 'done' : i === st.s ? 'now' : ''}">${i < st.s ? '✔ ' : ''}${n}</span>`).join('') + '</div>';

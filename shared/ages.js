@@ -208,13 +208,16 @@ export function onNewBridge(x, z, built, radius = 0.3) {
   }
   return false;
 }
-// 건물이 막는 네모 (터보다 조금 안쪽). 과수원·부두·게시판·다리는 막지 않는다 (울타리·발판·얇은 판)
+// 나무 시대 레벨마다 집 크기 (터 안쪽 너비에 대한 비율, Lv1~5). 그리기(client/src/build.js)와 부딪히기(inBuilt)가 같이 쓴다
+export const GROW = [0.62, 0.72, 0.82, 0.91, 1];
+// 건물이 막는 네모 (터보다 조금 안쪽, 레벨이 낮으면 집이 작은 만큼 작게). 과수원·부두·게시판·다리는 막지 않는다 (울타리·발판·얇은 판)
 const OPEN_PLOTS = new Set(['orchard', 'dock', 'board', ...BRIDGE_PLOTS]);
 export function inBuilt(x, z, built, radius = 0.3) {
   for (const p of PLOTS) {
     if (OPEN_PLOTS.has(p.id) || !(built?.[p.id] > 0)) continue;
-    const hw = p.w / 2 - 0.6 + radius;
-    const hd = p.d / 2 - 0.6 + radius;
+    const k = GROW[Math.min(GROW.length, built[p.id]) - 1];
+    const hw = ((p.w - 1.4) * k + 0.2) / 2 + radius;
+    const hd = ((p.d - 1.4) * k + 0.2) / 2 + radius;
     if (Math.abs(x - p.x) < hw && Math.abs(z - p.z) < hd) return true;
   }
   // 상점 건물 앞 계산대 판 (터 바깥으로 나와 있다. client/src/build.js 상점 모양)
@@ -229,19 +232,34 @@ export function buildLevel(v, id) {
   if (builtAge(v, id) >= 1) return BUILDINGS[id].ages[0].steps.length;
   return v.work?.[id]?.s ?? 0;
 }
-// 건물이 서 있는지 (Lv1 부터): { [건물 id]: 1 }. 다리 건너기·건물에 부딪히기에 쓴다 (onNewBridge · inBuilt 의 built 자리에 넣는다)
+// 건물이 서 있는지 (Lv1 부터): { [건물 id]: 레벨 1~5 (다 지었으면 5) }. 다리 건너기·건물에 부딪히기에 쓴다 (onNewBridge · inBuilt 의 built 자리에 넣는다)
 export function standing(v) {
   const out = {};
-  for (const id of Object.keys(BUILDINGS)) if (buildLevel(v, id) >= 1) out[id] = 1;
+  for (const id of Object.keys(BUILDINGS)) if (buildLevel(v, id) >= 1) out[id] = buildLevel(v, id);
   return out;
-}// 이 건물의 다음 시대 공사를 시작할 수 있나: 지금 시대를 넘지 않고, 앞 시대가 다 지어져 있어야 한다.
+}// 1시대 마을회관을 다음 레벨로 올리려면 주요 건물(HALL_NEEDS)이 먼저 지금 마을회관 레벨까지 올라와 있어야 한다 (Lv1 은 바로)
+export const HALL_NEEDS = ['shop', 'smithy'];
+// 아직 덜 올라온 주요 건물 id 목록 (비었으면 올릴 수 있음)
+export function hallWait(v) {
+  const lv = buildLevel(v, 'townhall');
+  if (lv < 1 || builtAge(v, 'townhall') >= 1) return [];
+  return HALL_NEEDS.filter((id) => buildLevel(v, id) < lv);
+}
+// 못 짓는 까닭 (canBuild 가 false 일 때, 시대 문제가 아니면): 마을회관이면 주요 건물을, 다른 건물이면 마을회관을 먼저
+export function waitText(v, id) {
+  const w = id === 'townhall' ? hallWait(v) : [];
+  return w.length ? `${w.map((b) => BUILDINGS[b].name).join('·')}을(를) 먼저 Lv${buildLevel(v, 'townhall')}까지 올려야 마을회관을 올릴 수 있어요`
+    : '마을회관을 먼저 올려야 해요 (다른 건물은 마을회관 레벨까지만 올라가요)';
+}
+// 이 건물의 다음 시대 공사를 시작할 수 있나: 지금 시대를 넘지 않고, 앞 시대가 다 지어져 있어야 한다.
 // 2시대부터는 마을회관이 먼저 올라가야 다른 건물을 올릴 수 있다 (1시대는 선생님이 연 순서대로)
 export function canBuild(v, id) {
   const next = builtAge(v, id) + 1;
   if (!BUILDINGS[id] || next > v.age || next > BUILDINGS[id].ages.length) return false;
   if (next >= 2 && id !== 'townhall' && builtAge(v, 'townhall') < next) return false;
-  // 1시대: 마을회관이 Lv1 이 되어야 다른 건물을 짓거나 레벨을 올린다 (다리는 길이라서 상관없다)
-  if (next === 1 && id !== 'townhall' && !BRIDGE_PLOTS.includes(id) && buildLevel(v, 'townhall') < 1) return false;
+  // 1시대: 다른 건물은 마을회관 레벨까지만 올린다 (마을회관 Lv1 이어야 Lv1, Lv3 이어야 Lv3 … · 다리는 길이라서 상관없다)
+  if (next === 1 && id !== 'townhall' && !BRIDGE_PLOTS.includes(id) && buildLevel(v, id) + 1 > buildLevel(v, 'townhall')) return false;
+  if (next === 1 && id === 'townhall' && hallWait(v).length) return false;
   return true;
 }
 // 다음 시대로 넘어갈 수 있나: 이 시대 보스를 반이 잡았고, 마을회관이 이 시대 건물로 다 지어졌다

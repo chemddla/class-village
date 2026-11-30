@@ -1,7 +1,7 @@
 // 마을 시대 규칙 자가 점검: node shared/ages.check.js
 import assert from 'node:assert/strict';
 import { PLOTS } from './world.js';
-import { AGES, MATS, BUILDINGS, BUILD_STEPS, WOOD_LEVELS, HOUSE_STAGES, matOf, canBuild, canAdvance, matOpen, buildLevel, standing, siteStep, BUILD_COIN, newVillage } from './ages.js';
+import { AGES, MATS, BUILDINGS, BUILD_STEPS, WOOD_LEVELS, HOUSE_STAGES, matOf, canBuild, canAdvance, matOpen, buildLevel, standing, inBuilt, siteStep, BUILD_COIN, newVillage } from './ages.js';
 import { RECIPE_BY_ID, cannotMake } from './shop.js';
 
 // 건물 터마다 공사가 있고, 나무 시대는 Lv1~5 (레벨마다 열리는 것 하나씩), 돌 시대는 세 단계. 그 시대에 쓸 수 있는 재료만 쓴다
@@ -32,7 +32,14 @@ assert.equal(matOf('stone'), 'stone');
 assert.equal(buildLevel({ built: {}, work: {} }, 'shop'), 0);
 assert.equal(buildLevel({ built: {}, work: { shop: { s: 3, got: {} } } }, 'shop'), 3);
 assert.equal(buildLevel({ built: { shop: 2 }, work: { shop: { s: 1, got: {} } } }, 'shop'), WOOD_LEVELS);
-assert.deepEqual(standing({ built: { townhall: 1 }, work: { shop: { s: 1, got: {} }, smithy: { s: 0, got: { wood: 3 } } } }), { townhall: 1, shop: 1 });
+assert.deepEqual(standing({ built: { townhall: 1 }, work: { shop: { s: 1, got: {} }, smithy: { s: 0, got: { wood: 3 } } } }), { townhall: 5, shop: 1 }, '서 있는 건물의 레벨 (다 지었으면 5)');
+{ // Lv1 집은 작아서 터 가장자리는 지나갈 수 있고, 다 지으면 막힌다
+  const t = PLOTS.find((q) => q.id === 'townhall');
+  const edge = t.x + t.w / 2 - 1.2;
+  assert.ok(!inBuilt(edge, t.z, { townhall: 1 }, 0.3));
+  assert.ok(inBuilt(edge, t.z, { townhall: 5 }, 0.3));
+  assert.ok(inBuilt(t.x, t.z, { townhall: 1 }, 0.3));
+}
 
 // 열림 규칙
 const v = { age: 1, built: {}, bossDown: [] };
@@ -40,6 +47,19 @@ assert.ok(canBuild(v, 'townhall') && canBuild(v, 'bridgeW'));
 assert.ok(!canBuild(v, 'shop'), '1시대도 마을회관 Lv1 전에는 다른 건물을 못 지음');
 v.work = { townhall: { s: 1, got: {} } };
 assert.ok(canBuild(v, 'shop'), '마을회관 Lv1 이면 지을 수 있음');
+{
+  const w = newVillage();
+  w.work.townhall = { s: 2, got: {} }; // 마을회관 Lv2
+  w.work.shop = { s: 1, got: {} }; // 상점 Lv1 → Lv2 는 됨
+  assert.ok(canBuild(w, 'shop'));
+  w.work.shop = { s: 2, got: {} }; // 상점 Lv2 → Lv3 은 마을회관 Lv3 부터
+  assert.ok(!canBuild(w, 'shop'), '마을회관 레벨을 넘지 못함');
+  w.work.bridgeW = { s: 3, got: {} };
+  assert.ok(canBuild(w, 'bridgeW'), '다리는 마을회관 레벨과 상관없음');
+  assert.ok(!canBuild(w, 'townhall'), '작업장이 Lv2 가 아니면 마을회관 Lv3 못 올림');
+  w.work.smithy = { s: 2, got: {} };
+  assert.ok(canBuild(w, 'townhall'), '상점·작업장이 Lv2 면 마을회관 Lv3');
+}
 assert.ok(!matOpen(v, 'plank') && matOpen(v, 'wood'));
 v.built.townhall = 1; v.built.shop = 1;
 assert.ok(!canBuild(v, 'townhall'), '1시대에는 2시대 공사를 못 함');

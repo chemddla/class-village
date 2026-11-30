@@ -68,27 +68,41 @@ assert.ok(sent.some(([t, m]) => t === 'built' && m[0] === 'townhall' && m[1] ===
 p.bag.set('oak', 200);
 p.bag.set('birch', 100);
 p.bag.set('redstone', 100);
-for (const m of ['oak', 'birch', 'graystone', 'redstone']) give('townhall', m, 999); // Lv2
+// 마을회관 Lv2 부터는 상점·작업장이 먼저 마을회관 레벨까지 올라와야 한다
+give('townhall', 'oak', 1);
+assert.match(said.at(-1)[1], /상점·작업장을\(를\) 먼저 Lv1/);
+v.work.shop = { s: 1, got: {} };
+give('townhall', 'oak', 1);
+assert.match(said.at(-1)[1], /작업장을\(를\) 먼저 Lv1/);
+const mains = (s) => { v.work.shop = { s, got: {} }; v.work.smithy = { s, got: {} }; };
+p.c = 99999; // 상점이 서면 마을회관 레벨업에도 돈이 든다
+mains(1);
+for (const m of ['oak', 'birch', 'graystone', 'redstone', 'coin']) give('townhall', m, 999); // Lv2
 assert.equal(buildLevel(v, 'townhall'), 2);
 p.bag.set('oakHard', 30);
 p.bag.set('peachwood', 50);
-for (const m of ['oak', 'pine', 'birch', 'peachwood', 'hardwood']) give('townhall', m, 999); // Lv3
+mains(2);
+for (const m of ['oak', 'pine', 'birch', 'peachwood', 'hardwood', 'coin']) give('townhall', m, 999); // Lv3
 assert.equal(buildLevel(v, 'townhall'), 3);
 p.bag.set('darkstone', 50);
 p.bag.set('loot_pigeon', 40);
-for (const m of ['graystone', 'redstone', 'darkstone']) give('townhall', m, 999); // Lv4
+mains(3);
+for (const m of ['graystone', 'redstone', 'darkstone', 'coin']) give('townhall', m, 999); // Lv4
 give('townhall', 'feather', 20);
 assert.equal(buildLevel(v, 'townhall'), 4);
 assert.ok(!v.built.townhall, 'Lv4 는 아직 완성 아님');
 p.bag.set('oakOld', 5);
 p.bag.set('flower_pink', 30);
+mains(4);
+give('townhall', 'coin', 999);
 give('townhall', 'oldwood', 5); // Lv5: 고목 5 · 꽃 30 · 깃털 20
 give('townhall', 'flower', 30);
 give('townhall', 'feather', 20);
 assert.equal(v.built.townhall, 1, '마을회관 나무 건물 완성 (Lv5)');
 assert.equal(buildLevel(v, 'townhall'), 5);
 assert.ok(!v.work.townhall);
-assert.equal(v.thanks.townhall['시험'], 90 + 160 + 140 + 120 + 55);
+assert.equal(v.thanks.townhall['시험'], 90 + 160 + 140 + 120 + 55, '돈은 고마운 친구 수에 안 셈');
+assert.equal(p.c, 99999 - 2 * (160 + 140 + 120 + 55), '레벨업마다 재료 1개당 2C');
 assert.equal(v.age, 1, '보스 전에는 1시대');
 
 // 다음 시대 건물은 아직 못 짓는다 · 판자 다듬기도 못 한다

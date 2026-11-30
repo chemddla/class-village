@@ -65,6 +65,7 @@ button, input, textarea, select { font-family: inherit; }
 #keys-help dl { display: grid; grid-template-columns: auto auto; gap: 4px 10px; margin: 8px 0 2px; font-size: 13px; }
 #keys-help dt { font-weight: 900; text-align: right; }
 #keys-help dd { margin: 0; font-weight: 500; }
+#progress, #keys-help { position: relative; } /* 펼쳤을 때 오른쪽 위 ✕ */
 #progress { pointer-events: auto; border-radius: 16px; }
 #progress summary { cursor: pointer; list-style: none; }
 #progress-list { width: min(280px, calc(100vw - 48px)); max-height: 60vh; overflow: auto; margin-top: 8px; }

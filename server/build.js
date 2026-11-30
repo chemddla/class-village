@@ -8,7 +8,7 @@
 import { fromCm, BAG_MAX } from '../shared/world.js';
 import {
   BUILDINGS, MATS, CRAFT_BY_ID, BUILD_REACH, cleanVillage, newVillage, siteStep, pickMat, signOf,
-  canBuild, canAdvance, matOpen, builtAge, ageOf,
+  canBuild, canAdvance, matOpen, builtAge, ageOf, waitText,
 } from '../shared/ages.js';
 import * as classes from './classes.js';
 
@@ -67,7 +67,7 @@ export function setupBuild(room, { all }) {
       const next = builtAge(v, id) + 1;
       return no(next > BUILDINGS[id].ages.length ? '더 지을 게 없어요'
         : next > v.age ? '다음 시대가 열려야 더 지을 수 있어요'
-          : '마을회관을 먼저 올려야 해요');
+          : waitText(v, id));
     }
     const st = siteStep(v, id);
     const left = (st.need[mat] ?? 0) - (st.got[mat] ?? 0);

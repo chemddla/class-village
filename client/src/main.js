@@ -2052,6 +2052,8 @@ canvas.addEventListener('drop', (e) => {
   const name = m[1].includes('@') ? plantLabel(m[1]) : CRAFT_BY_ID[m[1]]?.name ?? itemName(m[1]);
   toast(`${eul(name)} 땅에 버렸어요`);
 });
+// 펼치는 칸(우리반 진행상황·조작키)의 ✕: 접는다
+for (const b of document.querySelectorAll('details > .win-x')) b.addEventListener('click', () => { b.parentNode.open = false; });
 // 창마다 오른쪽 위 ✕ 닫기 버튼. 창 내용을 innerHTML 로 다시 그리면 버튼이 지워지므로 그때마다 다시 붙인다
 for (const [panel, close] of [[ui.inv], [dexPanel], [infoPanel], [skillPanel], [questPanel], [$id('look-panel')], [buildPanel, closeBuild], [shopPanel, closeShop]]) {
   const x = document.createElement('button');
