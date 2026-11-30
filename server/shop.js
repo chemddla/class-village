@@ -3,13 +3,31 @@
 //   학생 → 서버  sell: [물건 id, 개수] · buy: [상품 id, 개수] · make: 만들 것 id (작업장 터의 작업대) · toolBroke: 도구 이름 (다 닳아 부서짐)
 //                tut: 튜토리얼에서 다 한 단계 수 (저장만 한다)
 //   서버 → 학생  sold: [물건 id, 개수, 받은 C] · bought: [상품 id, 개수, 쓴 C] · made: 만든 것 id · shopNo: 못 한 까닭
-import { fromCm, BAG_MAX, levelOf } from '../shared/world.js';
+import { fromCm, BAG_MAX, levelOf, SKILLS, SKILL_QUESTS, monsterStats, MONSTERS } from '../shared/world.js';
 import { SHOP_COUNTER, WORKBENCH, SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, cannotSell, BUY_LEVEL, lvGa, ownList, ownText } from '../shared/shop.js';
 import { pickMat, buildLevel } from '../shared/ages.js';
 
 export const TUT_MAX = 30; // 튜토리얼 단계 수의 넉넉한 끝 (저장 값 검사용)
 
 const SHOP_GAP = 200; // 너무 빠른 연속 사고팔기는 무시 (ms)
+
+// 배운 스킬: 서버 Player.sk 는 쉼표로 이은 스킬 id ('strike')
+export const skillList = (s) => String(s ?? '').split(',').filter((k) => Object.hasOwn(SKILLS, k));
+// 스킬 퀘스트 (지금은 모험가 강타 하나 · Player.qk 가 쓰러뜨린 수): 레벨이 되고 아직 안 배웠으면 열려 있다
+const questOpen = (p, id) => !p.job && levelOf(p.xp).lv >= SKILLS[id].lv && !skillList(p.sk).includes(id);
+// 다 잡았고 필요한 도구도 가졌으면 배운다 (몬스터를 쓰러뜨릴 때와 도구를 만들 때 본다)
+export function checkQuest(p) {
+  const q = SKILL_QUESTS.strike;
+  if (questOpen(p, 'strike') && p.qk >= q.n && hasTool(p, q.need)) p.sk = [...skillList(p.sk), 'strike'].join(',');
+}
+// 몬스터를 쓰러뜨림 (함께 잡은 학생마다): 퀘스트 레벨에 맞는 몬스터면 센다
+export function questKill(p, kind, lv) {
+  const q = SKILL_QUESTS.strike;
+  if (!p || !Object.hasOwn(MONSTERS, kind) || !questOpen(p, 'strike')) return;
+  const L = monsterStats(kind, lv).lv;
+  if (L >= q.mon[0] && L <= q.mon[1] && p.qk < q.n) p.qk += 1;
+  checkQuest(p);
+}
 
 // 이 학생이 그 도구를 가졌는지 (index.js 에서 도끼질·삽질·낚시·곤충 잡기 전에 확인)
 export const hasTool = (p, tool) => ownList(p?.own).includes(tool);
@@ -83,7 +101,14 @@ export function setupShop(room) {
         if (left > 0) p.bag.set(k, left); else p.bag.delete(k);
       }
     }
+    if (r.job && !p.job) {
+      // 전직 퀘스트: 직업 무기를 처음 만들면 그 직업이 된다. 몽둥이는 거둬 가고, 모험가 스킬(강타)은 사라진다
+      p.job = r.job;
+      own.splice(0, own.length, ...own.filter((t) => t !== 'club'));
+      p.sk = skillList(p.sk).filter((k) => SKILLS[k].job).join(',');
+    }
     if (r.tool) p.own = ownText([...own, r.tool]); // 화살처럼 도구가 아닌 것은 화면이 받아 넣는다 (화살은 아직 브라우저에 저장)
+    checkQuest(p); // 몽둥이를 만들어 강타 퀘스트가 끝날 수도 있다
     client.send('made', id);
   });
 

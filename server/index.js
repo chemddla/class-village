@@ -9,11 +9,11 @@ import {
   ANIM, ANIM_MAX, TOOLS, ARROW, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook,
   WORLD, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind,
   FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, SEEDS, HALF, FIELD, inField,
-  PORTALS, PORTAL, portalArrive, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, JOB_LEVEL, canWield,
+  PORTALS, PORTAL, portalArrive, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, canWield,
 } from '../shared/world.js';
 import { setupBugs } from './bugs.js';
 import { setupBuild } from './build.js';
-import { setupShop, hasTool, TUT_MAX } from './shop.js';
+import { setupShop, hasTool, TUT_MAX, questKill, skillList } from './shop.js';
 import { MONEY_MAX, ownList, ownText } from '../shared/shop.js';
 import { rollLoot } from '../shared/loot.js';
 import { BUILDINGS, ALWAYS_OPEN, AGE_MAX, cleanVillage, onNewBridge, standing } from '../shared/ages.js';
@@ -82,6 +82,8 @@ const Player = schema({
   job: 'string', // 직업 (JOBS 열쇠, 비어 있으면 모험가). 스텟은 레벨·직업으로 계산
   c: 'uint32', // 가진 돈 (C). 상점 계산대에서 물건을 팔아 번다 (server/shop.js)
   own: 'string', // 가진 도구 이름을 쉼표로 ('axe,net'). 처음에는 아무것도 없고 상점에서 사거나 작업대에서 만든다
+  sk: 'string', // 배운 스킬 id 를 쉼표로 ('strike'). 스킬 퀘스트를 깨면 배우고, 모험가 스킬은 전직하면 사라진다 (server/shop.js)
+  qk: 'uint8', // 강타 스킬 퀘스트: 퀘스트 레벨 몬스터를 쓰러뜨린 수 (SKILL_QUESTS)
   tut: 'uint8', // 튜토리얼에서 다 한 단계 수 (client/src/shop.js TUT)
   fps: 'uint8', // 선생님 관찰용 (tools/observe.js): 화면이 10초마다 알려 주는 평균 FPS · 가장 느린 0.5초의 FPS · 가장 긴 장면(×10ms) · 화질
   fpsLow: 'uint8',
@@ -666,12 +668,7 @@ class VillageRoom extends Room {
       p.xp += XP.grab;
     });
 
-    // 전직: [직업 열쇠]. JOB_LEVEL 이 되어야 하고, 다른 직업으로 다시 바꿀 수도 있다 (모험가로 되돌리기는 안 됨)
-    this.onMessage('job', (client, job) => {
-      const p = this.state.players.get(client.sessionId);
-      if (!p || typeof job !== 'string' || !JOBS[job]?.main || levelOf(p.xp).lv < JOB_LEVEL) return;
-      p.job = job;
-    });
+    // 전직은 Lv10 전직 퀘스트: 작업대에서 직업 무기를 만들면 그 직업이 된다 (server/shop.js make). 한 번 정하면 바꿀 수 없다
 
     // 몬스터를 쓰러뜨림: 몬스터는 화면이 판정하므로 서버는 얼마나 자주 오는지만 본다
     // (한꺼번에 3마리까지, 그 뒤로는 2초에 1마리꼴로만 쳐 준다)
@@ -700,11 +697,12 @@ class VillageRoom extends Room {
           const got = shareXp((sid) => killXp(kind, lv, levelOf(this.state.players.get(sid)?.xp ?? 0).lv), f.dealt, f.taken);
           for (const [sid, xp] of got) { const q = this.state.players.get(sid); if (q) q.xp += xp; }
           for (const sid of got.keys()) this.giveLoot(sid, kind); // 함께 싸운 학생마다 부산물을 따로 굴린다
+          for (const sid of got.keys()) questKill(this.state.players.get(sid), kind, lv); // 스킬 퀘스트도 함께 잡은 학생 모두에게
           if (got.size) return;
         }
       }
       p.xp += known ? killXp(kind, lv, levelOf(p.xp).lv) : XP.monster;
-      if (known) this.giveLoot(client.sessionId, kind);
+      if (known) { this.giveLoot(client.sessionId, kind); questKill(p, kind, lv); }
     });
     // 몬스터 피해 나누기: 몬스터는 각자 화면이 움직이므로, 누가 때린 피해(그 화면에서 굴린 값)를 모두에게 그대로 전해
     // 모든 화면에서 체력이 같게 깎이도록 한다. 서버는 기여도(준 피해·받은 피해)를 세어 쓰러뜨리면 경험치를 나눈다
@@ -1046,7 +1044,7 @@ class VillageRoom extends Room {
     const who = p && this.who?.get(sessionId);
     if (!who) return;
     classes.storeSave(this.classCode, who.id, {
-      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, tut: p.tut,
+      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, tut: p.tut, sk: p.sk, qk: p.qk,
     });
   }
   saveAll() {
@@ -1063,6 +1061,8 @@ class VillageRoom extends Room {
     p.c = n(save.c, MONEY_MAX);
     p.own = ownText(ownList(save.own));
     p.tut = n(save.tut, TUT_MAX);
+    p.sk = skillList(save.sk).join(',');
+    p.qk = n(save.qk, 255);
     // 색은 들어올 때 입장 화면에서 고른 것을 그대로 쓴다 (저장한 색은 나중에 다른 기기에서 처음 들어올 때 쓰려고 남겨 둠)
     if (FREE_LOOK && typeof save.look === 'string' && save.look.length > 2 && !p.look.length) p.look = cleanLook(safeJson(save.look));
   }
@@ -1104,6 +1104,8 @@ class VillageRoom extends Room {
     p.c = 0; // 처음에는 돈도 장비도 없다
     p.own = '';
     p.tut = 0;
+    p.sk = '';
+    p.qk = 0;
     if (!auth.guest) {
       // 같은 학생이 다른 기기·새 탭으로 들어오면 예전 자리를 먼저 저장하고 내보낸다 (저장이 엇갈려 지워지지 않게)
       for (const [sid, w] of this.who) {

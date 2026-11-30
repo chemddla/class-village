@@ -217,16 +217,18 @@ export function shareXp(base, dealt, taken) {
 }
 // ── 스킬 ──
 // type: 'active' 는 키를 눌러 쓰고 마나·대기 시간이 든다, 'passive' 는 배우면 늘 저절로 효과가 붙는다
-// job: 배우는 직업 ('' = 모험가 시절 스킬, 전직해도 그대로 쓴다) · lv: 배우는 레벨
+// job: 배우는 직업 ('' = 모험가 스킬: 전직하면 사라진다) · lv: 스킬 퀘스트가 열리는 레벨 (퀘스트를 깨야 배운다, SKILL_QUESTS)
 // 액티브: mp 마나 · cool 다시 쓸 수 있기까지(초) · power 피해 배수 · weapons 들고 쓸 수 있는 무기 · key 단축키
 export const SKILL_TYPES = { active: '액티브', passive: '패시브' };
 export const SKILLS = {
-  strike: { name: '강타', icon: '💥', type: 'active', job: '', lv: 1, mp: 15, cool: 3, power: 2.2, key: 'A',
+  strike: { name: '강타', icon: '💥', type: 'active', job: '', lv: 5, mp: 15, cool: 3, power: 2.2, key: 'A',
     weapons: { club: ANIM.STRIKE_CLUB, woodSword: ANIM.STRIKE_SWORD, dagger: ANIM.STRIKE_DAGGER, bow: ANIM.STRIKE_BOW, staff: ANIM.STRIKE_STAFF },
     pierce: 1, // 활 강타: 화살이 이만큼 꿰뚫고 지나가 다음 대상까지 맞는다
     meditate: 2, // 지팡이 강타: 마나는 들지 않고, 모으는 동안 마나가 차는 빠르기가 이만큼 배가 된다
-    desc: '들고 있는 무기를 온몸으로 크게 휘둘러 세게 친다. 이어 치는 중에 써도 바로 나간다. 활은 기를 모아 쏘고, 화살이 하나를 꿰뚫는다. 지팡이는 누르고 있는 동안 가만히 기를 모아 마나가 2배로 빠르게 찬다(마나가 들지 않는다)' },
+    desc: '몽둥이를 온몸으로 크게 휘둘러 세게 친다. 이어 치는 중에 써도 바로 나간다. 모험가 스킬이라 전직하면 사라진다' }, // 목검·단검·활·지팡이 동작은 테스트 서버(모든 무기를 쥘 수 있음)에서만 쓰인다
 };
+// 스킬 퀘스트: 스킬의 lv 가 되면 열리고, mon 레벨 몬스터를 n 마리 쓰러뜨린 뒤 need 도구를 가지고 있으면 배운다 (서버가 센다)
+export const SKILL_QUESTS = { strike: { mon: [4, 7], n: 20, need: 'club', needName: '나무 몽둥이' } };
 // 강타에 맞는지: 보통 휘두르기보다 멀리·넓게 (앞쪽 1.8m · 좌우 약 69°)
 export function inStrike(ax, az, rot, bx, bz) {
   const dx = bx - ax;

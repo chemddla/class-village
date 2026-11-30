@@ -4,7 +4,7 @@ import { Client, getStateCallbacks } from 'colyseus.js';
 import {
   ANIM, COLORS, TOOLS, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
   ARROW, BOLT, PORTALS, PORTAL, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FRUIT_NAMES, fruitOf, BAG_MAX, GRAB_REACH, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, statsOf, abilitiesOf, defCut, dmgRoll, MON_CRIT_MULT, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS,
-  SKILLS, SKILL_TYPES, inStrike, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, PICK_FLOWER_REACH, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
+  SKILLS, SKILL_TYPES, SKILL_QUESTS, inStrike, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, PICK_FLOWER_REACH, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
   BUILT_HOOK, PLOTS,
 } from '../../shared/world.js';
 import { BUILDINGS, CRAFTED, CRAFT_BY_ID, onNewBridge, inBuilt, ageOf, stepNames, BUILD_REACH, signOf, buildLevel, standing } from '../../shared/ages.js';
@@ -263,6 +263,8 @@ function useMana(n) {
 // 경험치 줄: 오르면 머리 위에 +XP, 레벨이 오르면 알려 준다 (prev 가 없으면 처음 들어온 것)
 let myXp = 0;
 let myJob = ''; // 직업 (서버가 정함, 비어 있으면 모험가)
+let mySkills = []; // 배운 스킬 id (서버 Player.sk: 스킬 퀘스트를 깨면 생기고, 모험가 스킬은 전직하면 사라짐)
+let myQuestKills = 0; // 강타 스킬 퀘스트: 쓰러뜨린 수 (Player.qk)
 function showXp(total, prev) {
   const { lv, xp, need } = levelOf(total);
   myXp = total;
@@ -276,7 +278,8 @@ function showXp(total, prev) {
   if (total < prev) { FX.damage(`-${prev - total} XP`, me.x, me.groundY + 2.2, me.z, '#9aa3ad'); return; } // 쓰러져서 잃음
   FX.damage(`+${total - prev} XP`, me.x, me.groundY + 2.2, me.z, '#ffd45e');
   if (lv > levelOf(prev).lv) {
-    toast(lv === JOB_LEVEL && !myJob ? `🎉 Lv ${lv}! 이제 전직할 수 있어요` : `🎉 레벨 업! 이제 Lv ${lv}`);
+    toast(lv === JOB_LEVEL && !myJob ? `🎉 Lv ${lv}! 전직 퀘스트가 열렸어요: 작업대에서 직업 무기를 만들면 전직해요`
+      : lv === SKILLS.strike.lv && !myJob ? `🎉 Lv ${lv}! 강타 스킬 퀘스트가 열렸어요 (스킬 창 K)` : `🎉 레벨 업! 이제 Lv ${lv}`);
     FX.burst('star', 14, me.x, me.groundY + 1.6, me.z, { floor: me.groundY, spread: Math.PI, power: 1 });
   }
 }
@@ -1353,8 +1356,8 @@ renderDex();
 // 지금은 모험가 시절 액티브 스킬 '강타'(A) 하나. 이어 치는 중에 쓰면 휘두른 끝 자세에서 곧장 강타로 넘어간다
 const STRIKE_ANIMS = new Set(Object.values(SKILLS.strike.weapons));
 const skillCool = {}; // 스킬 id → 다시 쓸 수 있기까지 남은 시간(초)
-// 배운 스킬: 레벨이 되고, 모험가 스킬이거나 내 직업 스킬
-const knowsSkill = (s) => levelOf(myXp).lv >= s.lv && (!s.job || s.job === myJob);
+// 배운 스킬: 스킬 퀘스트를 깨서 서버가 넣어 준 것
+const knowsSkill = (s) => mySkills.some((k) => SKILLS[k] === s);
 // 오른쪽 Z 공격 버튼은 무기를 하나라도 가져야, A 강타 버튼은 무기가 있고 강타를 배웠어야 보인다 (처음에는 둘 다 없다)
 const attackBtn = document.querySelector('#actions [data-key="KeyZ"]');
 function showCombatBtns() {
@@ -1440,13 +1443,21 @@ function renderSkills() {
   if (skillPanel.classList.contains('hidden')) return;
   const card = (s) => {
     const on = knowsSkill(s);
+    const id = Object.keys(SKILLS).find((k) => SKILLS[k] === s);
+    const q = SKILL_QUESTS[id];
+    const lv = levelOf(myXp).lv;
+    // 아직 못 배운 스킬: 퀘스트 진행을 보여 준다 (모험가 스킬은 전직하면 사라진다)
+    const quest = on || !q ? ''
+      : s.job === '' && myJob ? '<div class="skill-meta"><span>전직해서 쓸 수 없어요 (모험가 스킬)</span></div>'
+        : lv < s.lv ? `<div class="skill-meta"><span>Lv ${s.lv}에 스킬 퀘스트가 열려요</span></div>`
+          : `<div class="skill-meta"><span>📜 퀘스트: Lv ${q.mon[0]}~${q.mon[1]} 몬스터 ${Math.min(myQuestKills, q.n)} / ${q.n}</span><span>${ownTools.includes(q.need) ? '✔' : '✖'} ${q.needName} 가지기</span></div>`;
     const meta = s.type === 'active'
       ? `<span>마나 ${s.mp}</span><span>대기 ${s.cool}초</span><span>피해 ${s.power}배</span><span>${weaponList(s)}</span>`
       : '';
     return `<div class="skill-card${on ? '' : ' locked'}">
       <div class="skill-ico">${s.icon}${s.key ? `<kbd>${s.key}</kbd>` : ''}</div>
-      <div class="skill-body"><div class="skill-name">${s.name} <small>${JOBS[s.job].name} · Lv ${s.lv}${on ? '' : ' · 아직 못 배움'}</small></div>
-        <div class="skill-desc">${s.desc}</div>${meta ? `<div class="skill-meta">${meta}</div>` : ''}</div></div>`;
+      <div class="skill-body"><div class="skill-name">${s.name} <small>${JOBS[s.job].name} · Lv ${s.lv}${on ? ' · 배움' : ' · 아직 못 배움'}</small></div>
+        <div class="skill-desc">${s.desc}</div>${meta ? `<div class="skill-meta">${meta}</div>` : ''}${quest}</div></div>`;
   };
   skillPanel.innerHTML = `<h3>⚡ 스킬 <small>(K)</small></h3>${Object.entries(SKILL_TYPES).map(([type, label]) => {
     const list = Object.values(SKILLS).filter((s) => s.type === type);
@@ -1457,10 +1468,6 @@ function renderSkills() {
 // ── 내 정보 (P): 레벨·직업·스텟·능력치·생활 기록. 스텟과 능력치는 레벨(과 직업)로 계산한 값 ──
 const infoPanel = $id('info-panel');
 const JOB_ICON = { warrior: '🗡️', archer: '🏹', mage: '🪄', thief: '🥷' };
-infoPanel.addEventListener('click', (e) => {
-  const job = e.target.closest('[data-job]')?.dataset.job;
-  if (job && job !== myJob) room?.send('job', job);
-});
 function renderInfo() {
   if (infoPanel.classList.contains('hidden')) return;
   const { lv, xp, need } = levelOf(myXp);
@@ -1473,9 +1480,9 @@ function renderInfo() {
   infoPanel.innerHTML = `<h3>📋 내 정보 <small>(P)</small></h3>
     <div class="who">${room?.state.players.get(room.sessionId)?.name ?? ''} <small>Lv ${lv} · ${job.name}</small></div>
     ${row('경험치', `${xp} / ${need}`)}
-    ${lv >= JOB_LEVEL ? `<p class="note">${myJob ? '다른 직업으로 바꿀 수도 있어요' : '⭐ 전직할 수 있어요! 직업을 골라요'}</p>
-      <div class="job-pick">${Object.entries(JOBS).filter(([, j]) => j.main).map(([k, j]) => `<button type="button" data-job="${k}" class="${k === myJob ? 'on' : ''}">${JOB_ICON[k]} ${j.name}<small>${STAT_NAMES[j.main]}·${STAT_NAMES[j.sub]}</small></button>`).join('')}</div>`
-    : `<p class="inv-help">Lv ${JOB_LEVEL}이 되면 전직할 수 있어요</p>`}
+    ${myJob ? '' : lv >= JOB_LEVEL ? `<p class="note">⭐ 전직 퀘스트: 작업대에서 직업 무기를 만들면 그 직업으로 전직해요 (한 번 정하면 못 바꾸고, 몽둥이와 강타는 사라져요)</p>
+      <div class="job-pick">${Object.entries(JOBS).filter(([, j]) => j.main).map(([k, j]) => `<button type="button" disabled>${JOB_ICON[k]} ${j.name} · ${WEAPON_NAMES[j.weapon]}<small>${STAT_NAMES[j.main]}·${STAT_NAMES[j.sub]}</small></button>`).join('')}</div>`
+    : `<p class="inv-help">Lv ${JOB_LEVEL}에 전직 퀘스트가 열려요</p>`}
     <h4>스텟 <small>(${myJob ? '레벨이 오르면 저절로' : '모험가는 힘만 올라요'})</small></h4>
     ${Object.entries(STAT_NAMES).map(([k, n]) => row(`${n}${tag(k)}`, st[k])).join('')}
     <h4>능력치</h4>
@@ -2306,6 +2313,18 @@ function attach(r) {
       $(p).listen('xp', (v, prev) => { showXp(v, prev); showCombatBtns(); });
       $(p).listen('c', (v, prev) => setMoney(v ?? 0, prev));
       $(p).listen('own', (v) => { ownTools = ownList(v); applyOwn(); });
+      $(p).listen('sk', (v, prev) => {
+        mySkills = String(v ?? '').split(',').filter((k) => SKILLS[k]);
+        if (prev !== undefined && mySkills.length > String(prev ?? '').split(',').filter((k) => SKILLS[k]).length) toast('📜 스킬 퀘스트 완료! 강타(A)를 배웠어요');
+        showCombatBtns();
+        renderSkills();
+      });
+      $(p).listen('qk', (v, prev) => {
+        myQuestKills = v ?? 0;
+        const q = SKILL_QUESTS.strike;
+        if (prev !== undefined && v > prev) toast(v >= q.n && !ownTools.includes(q.need) ? `📜 강타 퀘스트 ${v}/${q.n}: 이제 ${q.needName}만 만들면 돼요` : `📜 강타 퀘스트 ${v}/${q.n}`);
+        renderSkills();
+      });
       $(p).listen('tut', (v) => { tutSaved = Math.max(tutSaved, v ?? 0); renderTut(); });
       if (!p.tut && !p.own && !p.c) setArrows(0); // 처음 시작한 학생: 이 브라우저에 예전 화살이 남아 있어도 비운다 (화살은 아직 브라우저에 저장)
       $(p).listen('cuff', (v) => { // 친구를 너무 많이 때림: 수갑을 차고 잠깐 꼼짝 못 함 (서버가 풀어 준다)
@@ -2320,7 +2339,7 @@ function attach(r) {
         renderShop(); // 작업대: 전직하면 직업 무기를 만들 수 있다
         showCombatBtns();
         renderTut();
-        if (prev !== undefined && v) toast(`✨ ${ro(JOBS[v].name)} ${prev ? '바꿨어요' : '전직했어요!'}`);
+        if (prev !== undefined && v) toast(`✨ ${ro(JOBS[v].name)} 전직했어요! 몽둥이는 작업장에 돌려줬어요`);
       });
     } else pendingChars.set(id, { p, done: (char) => addOther(id, p, char) }); // 만들기는 buildPending 이 장면마다 한 단계씩
     setPeople();

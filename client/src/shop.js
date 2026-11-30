@@ -111,7 +111,7 @@ export function renderMakePanel(el, { bag, own, lv, job, smith = 0, arrows = 0, 
           : `<div class="btns"><button type="button" data-make="${r.id}" ${why ? 'disabled' : ''}>만들기</button>${why ? `<span class="note">${esc(why)}</span>` : ''}</div>`)
       + '</div>';
   }
-  h += `<p class="inv-help">목재는 도끼로 나무를, 돌멩이는 곡괭이로 바위를 찍어 얻어요. 나무마다 다른 목재가, 바위 색마다 다른 돌멩이(회색·붉은·검은)가 나와요. 깃털·솜털·연필심 같은 부산물은 몬스터를 쓰러뜨리면 떨어져요. Lv ${JOB_LEVEL}에 전직하면 그 직업 무기를 만들 수 있어요.</p>`;
+  h += `<p class="inv-help">목재는 도끼로 나무를, 돌멩이는 곡괭이로 바위를 찍어 얻어요. 나무마다 다른 목재가, 바위 색마다 다른 돌멩이(회색·붉은·검은)가 나와요. 깃털·솜털·연필심 같은 부산물은 몬스터를 쓰러뜨리면 떨어져요. Lv ${JOB_LEVEL}에 전직 퀘스트가 열리면 직업 무기 하나를 골라 만들어요. 만든 무기의 직업으로 전직하고, 그 뒤로는 다른 직업 무기를 만들 수 없어요.</p>`;
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-make]')) b.onclick = () => send('make', b.dataset.make);
 }
@@ -150,7 +150,7 @@ export const TUT = [
     text: '작업장 레벨이 오르면 <b>삽</b>(Lv2), <b>잠자리채</b>(Lv3 · 날개콩 솜털), <b>낚싯대</b>(Lv4 · 볼펜 용수철)를 만들어 곤충·물고기·화석을 모아요. 도감(<b>B</b>)에 하나 올려 보세요.',
     done: (c) => c.dex.size > 0 || c.smithLv < 3 },
   { icon: '🌟', title: `Lv ${JOB_LEVEL}에 전직하기`, say: {},
-    text: `사냥으로 Lv ${JOB_LEVEL}이 되면 전직할 수 있어요. 전직하고 작업장이 Lv5가 되면 <b>목검·활·지팡이·단검</b> 중 내 직업 무기를 만들어요. 궁수는 화살도 만들어요.`,
+    text: `Lv 5에는 <b>강타 스킬 퀘스트</b>(스킬 창 K)가, Lv ${JOB_LEVEL}에는 <b>전직 퀘스트</b>가 열려요. 작업장이 Lv5가 되면 작업대에서 <b>목검·활·지팡이·단검</b> 중 하나를 만들어요. 만든 무기의 직업으로 전직해요(몽둥이는 돌려줘요). 궁수는 화살도 만들어요.`,
     done: (c) => !!c.job, ack: true },
 ];
 export function createTutorial(el, { onSkip, onAck }) {

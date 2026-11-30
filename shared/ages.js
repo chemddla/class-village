@@ -77,7 +77,7 @@ export const BUILDINGS = {
   ] },
   smithy: { name: '작업장', ages: [
     { look: '돌 화덕 + 통나무 지붕 작업장', steps: [{ oak: 30, darkstone: 15 }, { oak: 25, pine: 25, darkstone: 20, redstone: 20 }, { darkstone: 40, redstone: 40, hardwood: 10, fluff: 10 }, { oak: 50, birch: 50, graystone: 30, darkstone: 30, spring: 10 }, { shinystone: 10, hardwood: 20, eraser: 15 }],
-      opens: ['나무 몽둥이 만들기', '나무 삽 만들기', '잠자리채 만들기', '나무 낚싯대 만들기', '직업 무기·화살 만들기 (Lv10 전직 뒤)'] },
+      opens: ['나무 몽둥이 만들기', '나무 삽 만들기', '잠자리채 만들기', '나무 낚싯대 만들기', '직업 무기(Lv10 전직)·화살 만들기'] },
     { look: '돌블록 굴뚝 작업장', steps: [{ stoneblock: 80 }, { plank: 80 }, { stoneblock: 40, shinystone: 20 }] },
   ] },
   townhall: { name: '마을회관', ages: [

@@ -1,6 +1,6 @@
 // 상점·작업대와 돈 (서버·화면 같이 씀)
 // - 상점 건물 계산대 (사람 없이): 채집·낚시·곤충·화석처럼 '모은 것'을 팔아 C(돈)를 받고, C로 꽃씨를 산다 (도구는 팔지 않는다)
-// - 작업장 터의 작업대 (사람 없이 물건만): 벌목·채광으로 얻은 목재·돌과 몬스터 부산물로 몽둥이와 생활 도구를 만든다. 다른 무기는 Lv10 전직 뒤 제 직업 무기만
+// - 작업장 터의 작업대 (사람 없이 물건만): 벌목·채광으로 얻은 목재·돌과 몬스터 부산물로 몽둥이와 생활 도구를 만든다. Lv10 에 직업 무기를 만들면 그 직업으로 전직 (그 뒤로 다른 직업 무기는 못 만듦)
 // - 목재·돌은 팔 수 없다: 건물을 짓고(공동 건설) 도구를 만드는 데 쓴다
 // 처음 들어온 학생은 아무 장비도 없이 시작해 튜토리얼(client/src/shop.js)을 따라 하나씩 해 본다
 import {
@@ -59,11 +59,12 @@ export const RECIPES = [
   { id: 'shovel', tool: 'shovel', name: '나무 삽', lv: 2, cost: { birch: 4, redstone: 1 }, note: '땅을 파요' },
   { id: 'net', tool: 'net', name: '잠자리채', lv: 3, cost: { pine: 2, fluff: 3 }, note: '날개콩 솜털로 그물을 짜요' },
   { id: 'rod', tool: 'rod', name: '나무 낚싯대', lv: 4, cost: { birch: 3, spring: 2 }, note: '볼펜 용수철로 릴을 달아요' },
-  { id: 'woodSword', tool: 'woodSword', name: '목검', lv: 5, cost: { oak: 6, hardwood: 2, darkstone: 2, eraser: 3 }, job: 'warrior', note: '전사 무기' },
-  { id: 'bow', tool: 'bow', name: '나무 활', lv: 5, cost: { pine: 4, branch: 6, feather: 3, whisker: 2 }, job: 'archer', note: '궁수 무기' },
-  { id: 'staff', tool: 'staff', name: '나무 지팡이', lv: 5, cost: { peachwood: 4, hardwood: 1, crayon: 3 }, job: 'mage', note: '마법사 무기' },
+  // 직업 무기 = 전직 퀘스트 (Lv10): 만들면 그 직업으로 전직한다. 부산물은 Lv8~12 들판 몬스터 것으로 열 마리 넘게 잡아야 모인다 (부산물 확률 60%)
+  { id: 'woodSword', tool: 'woodSword', name: '목검', lv: 5, cost: { oak: 12, hardwood: 4, darkstone: 6, eraser: 8 }, job: 'warrior', note: '만들면 전사로 전직해요 (반쪽이 지우개 조각)' },
+  { id: 'bow', tool: 'bow', name: '나무 활', lv: 5, cost: { pine: 10, branch: 12, feather: 8, whisker: 6 }, job: 'archer', note: '만들면 궁수로 전직해요 (구구 깃털 · 하악냥 수염)' },
+  { id: 'staff', tool: 'staff', name: '나무 지팡이', lv: 5, cost: { peachwood: 10, hardwood: 4, shinystone: 2, crayon: 8 }, job: 'mage', note: '만들면 마법사로 전직해요 (끄레용 크레파스 가루)' },
   { id: 'arrows', item: 'arrows', n: 10, needs: 'bow', name: '화살 10개', lv: 5, cost: { branch: 3, feather: 1 }, note: '나무 활로 쏘는 화살. 화살통에는 30개까지 들어가요' },
-  { id: 'dagger', tool: 'dagger', name: '나무 단검', lv: 5, cost: { birch: 2, darkstone: 2, lead: 3 }, job: 'thief', note: '도적 무기' },
+  { id: 'dagger', tool: 'dagger', name: '나무 단검', lv: 5, cost: { birch: 8, darkstone: 6, redstone: 4, lead: 8 }, job: 'thief', note: '만들면 도적으로 전직해요 (몽당연필 연필심)' },
 ].filter((r) => !r.tool || TOOLS.includes(r.tool));
 export const RECIPE_BY_ID = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
 // 이름 뒤에 받침에 맞는 '이/가' (목재가 · 돌멩이가 · 원목이)
@@ -76,9 +77,11 @@ export const costText = (cost) => Object.entries(cost).map(([m, n]) => `${MATS[m
 export const needSmith = (r) => `작업장이 ${lvGa(r.lv)} 되면 만들 수 있어요`;
 export function cannotMake(r, { bag, own, lv, job, smith = 0 }) {
   if (r.tool && own.includes(r.tool)) return '이미 가지고 있어요';
+  if (r.id === 'club' && job) return '전직하면 몽둥이는 쓰지 않아요';
   if ((r.lv ?? 0) > smith) return needSmith(r);
   if (r.needs && !own.includes(r.needs)) return '나무 활이 있어야 만들 수 있어요';
-  if (r.job && (lv < JOB_LEVEL || job !== r.job)) return `Lv ${JOB_LEVEL}에 ${ro(JOBS[r.job].name)} 전직하면 만들 수 있어요`;
+  if (r.job && lv < JOB_LEVEL) return `Lv ${JOB_LEVEL}에 전직 퀘스트가 열리면 만들 수 있어요 (만들면 ${ro(JOBS[r.job].name)} 전직)`;
+  if (r.job && job && job !== r.job) return '전직한 뒤에는 다른 직업 무기를 만들 수 없어요';
   for (const [m, n] of Object.entries(r.cost)) if (countMat(bag, m) < n) return `${iga(MATS[m].name)} 모자라요`;
   return '';
 }
