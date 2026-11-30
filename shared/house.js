@@ -44,7 +44,7 @@ export const PARTS = [
   { id: 'logwall', kind: 'wall', icon: '🪵', name: '원목 벽', lv: 5, price: 5, cost: { hardwood: 3 } },
   { id: 'olddoor', kind: 'door', icon: '🚪', name: '고목 문', lv: 5, price: 10, cost: { oldwood: 1 } },
 ];
-// 가구. size: [가로, 세로] 가구 칸 (방향 1·3 이면 바뀜) · wall: 벽에 거는 것 · holds: 놓을 때 넣는 수집품 종류
+// 가구. size: [가로, 세로] 가구 칸 (방향 1·3 이면 바뀜) · wall: 벽에 거는 것 · holds: 놓을 때 넣는 수집품 종류 · flat: 밟고 지나가는 것
 export const FURNITURE = [
   { id: 'chair', icon: '🪑', name: '의자', lv: 1, size: [1, 1], cost: { tree: 3 } },
   { id: 'box', icon: '📦', name: '상자', lv: 1, size: [1, 1], cost: { tree: 4 } },
@@ -52,7 +52,7 @@ export const FURNITURE = [
   { id: 'pot', icon: '🪴', name: '꽃 화분', lv: 2, price: 10, size: [1, 1], cost: { flower: 2, stone: 1 } },
   { id: 'basket', icon: '🧺', name: '과일 바구니', lv: 2, price: 10, size: [1, 1], cost: { branch: 3, fruit: 3 } },
   { id: 'bed', icon: '🛏️', name: '침대', lv: 3, price: 20, size: [2, 4], cost: { tree: 6, fluff: 3 } },
-  { id: 'cushion', icon: '🟡', name: '깃털 방석', lv: 3, price: 10, size: [1, 1], cost: { feather: 4 } },
+  { id: 'cushion', icon: '🟡', name: '깃털 방석', lv: 3, price: 10, size: [1, 1], cost: { feather: 4 }, flat: true },
   { id: 'hearth', icon: '🔥', name: '돌 화로', lv: 3, price: 20, size: [2, 2], cost: { stone: 8, branch: 2 } },
   { id: 'fossilcase', icon: '🦴', name: '화석 진열대', lv: 3, price: 20, size: [2, 1], cost: { tree: 4 }, holds: 'fossil' },
   { id: 'frame', icon: '🖼️', name: '그림 액자', lv: 4, price: 15, size: [1, 1], wall: true, cost: { branch: 2, crayon: 2 } },
@@ -146,7 +146,9 @@ export function roomEdge(lot, x, z, s) {
   const [cx, cz] = roomCell(lot, x, z);
   return s === 0 ? [cx, cz + 1] : [cx - 1, cz];
 }
-// 집 안에서 막힌 곳: 바닥 밖 · 벽·창문·문 (문으로는 F 로 나간다) · 가구 (5단계)
+// 집 안에서 막힌 곳: 바닥 밖 · 벽·창문·문 (문으로는 F 로 나간다) · 바닥에 놓인 가구 (방석처럼 납작한 것 빼고)
+// 가구는 몸 가운데 둘레 FURN_PAD 만 본다: 문 앞 한 줄(50cm)은 늘 비어 있으니 집 안 문 앞 자리(벽에서 0.4m)가 막히지 않는다
+const FURN_PAD = 0.08;
 export function roomBlocked(lot, h, x, z, r = 0.3) {
   const [ox, oz] = roomOrigin(lot);
   const on = (px, pz) => floorAt(h, Math.floor((px - ox) / 2 + COLS / 2), Math.floor((oz - pz) / 2 + ROWS / 2));
@@ -157,7 +159,10 @@ export function roomBlocked(lot, h, x, z, r = 0.3) {
     const [a, b] = s === 0 ? [x - wx, z - wz] : [z - wz, x - wx]; // a: 벽을 따라 · b: 벽에서 떨어진 거리
     if (Math.abs(a) < 1 + r && Math.abs(b) < r + 0.1) return true;
   }
-  return false;
+  if (!h.furn.length) return false;
+  const solid = new Set(h.furn.filter(([id]) => !furnDef(id).wall && !furnDef(id).flat).flatMap(furnCells).map(String));
+  const cell = (px, pz) => `${Math.floor(((px - ox) / 2 + COLS / 2) * CELL)},${Math.floor(((oz - pz) / 2 + ROWS / 2) * CELL)}`;
+  return [[0, 0], [FURN_PAD, 0], [-FURN_PAD, 0], [0, FURN_PAD], [0, -FURN_PAD]].some(([dx, dz]) => solid.has(cell(x + dx, z + dz)));
 }
 // 문마다 드나드는 자리: { out: 바깥 문 앞 [x, z], in: 집 안 문 앞 [x, z] }
 export function doors(lot, h) {
@@ -169,7 +174,7 @@ export function doors(lot, h) {
     const [ox, oz] = cellAt(lot, ...outC);
     const [rx, rz] = roomEdge(lot, x, z, s);
     const [ix, iz] = roomCell(lot, ...inC);
-    out.push({ out: [ex + (ox - ex) * 1.4, ez + (oz - ez) * 1.4], in: [rx + (ix - rx) * 0.6, rz + (iz - rz) * 0.6] });
+    out.push({ out: [ex + (ox - ex) * 1.4, ez + (oz - ez) * 1.4], in: [rx + (ix - rx) * 0.4, rz + (iz - rz) * 0.4] }); // 집 안 문 앞: 벽에서 0.4m (문 앞 한 줄 안)
   }
   return out;
 }
@@ -187,6 +192,23 @@ const sides = (x, z, s) => (s === 0 ? [[x, z - 1], [x, z]] : [[x - 1, z], [x, z]
 const edgeOk = (x, z, s) => (s === 0 ? x >= 0 && x < COLS && z >= 0 && z <= ROWS : x >= 0 && x <= COLS && z >= 0 && z < ROWS);
 const floorSides = (h, x, z, s) => sides(x, z, s).filter(([a, b]) => floorAt(h, a, b)).length;
 export const hasDoor = (h) => h.parts.some(([id]) => kindOf(id) === 'door');
+
+// ── 우리 집 꾸미기 퀘스트: 첫 오두막(문 있는 집)을 지으면 열린다. 단계마다 처음 한 번 경험치 (저장: hq 비트) ──
+// lv: 그 단계에 쓰는 것이 열리는 가구 공방 레벨 (안내용)
+const furnBase = (f) => f[0].split('_')[0];
+export const HOME_QUESTS = [
+  { icon: '🌿', title: '지붕 올리기', lv: 1, text: '내 집 터 짓기 창에서 지붕 조각으로 지붕을 올려요', done: (h) => !!h.roof },
+  { icon: '🪑', title: '가구 3개 놓기', lv: 1, text: '집 안에서 F → 꾸미기 창에서 가구를 놓아요', done: (h) => h.furn.length >= 3 },
+  { icon: '🗄️', title: '책상과 의자', lv: 2, text: '책상과 의자를 함께 놓아요', done: (h) => ['desk', 'chair'].every((b) => h.furn.some((f) => furnBase(f) === b)) },
+  { icon: '🛏️', title: '침대 놓기', lv: 3, text: '침대를 놓아 잠자리를 만들어요', done: (h) => h.furn.some((f) => furnBase(f) === 'bed') },
+  { icon: '🦴', title: '수집 가구 채우기', lv: 3, text: '화석 진열대·곤충 표본·어항에 모은 것을 넣어요', done: (h) => h.furn.some((f) => f[4] != null) },
+  { icon: '🌷', title: '마당 꾸미기', lv: 4, text: '마당에 울타리·꽃상자·우체통·문패를 놓아요', done: (h) => h.parts.some(([id]) => kindOf(id) === 'deco') },
+  { icon: '✨', title: '가구 10개로 꾸미기', lv: 2, text: '방 안에 가구를 10개 놓아요', done: (h) => h.furn.length >= 10 },
+];
+export const HOME_QUEST_XP = 30;
+export const homeQuestOpen = (h) => hasDoor(h);
+// 새로 마친 단계 번호들 (hq: 이미 받은 비트)
+export const homeQuestsNew = (h, hq = 0) => (homeQuestOpen(h) ? HOME_QUESTS.flatMap((q, i) => (!(hq & (1 << i)) && q.done(h) ? [i] : [])) : []);
 // 바닥이 모두 한 덩어리인가
 function joined(list) {
   if (list.length <= 1) return true;

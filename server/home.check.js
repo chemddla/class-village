@@ -1,13 +1,13 @@
 // 우리 집 서버 자가 점검: node server/home.check.js (가짜 방에서 공방 작업대 만들기)
 import assert from 'node:assert/strict';
 import { toCm, fromCm, FURN_BENCH, HOUSE_LOTS } from '../shared/world.js';
-import { putPart, doors, roomAt, roomOrigin } from '../shared/house.js';
+import { putPart, doors, roomAt, roomOrigin, roomCell } from '../shared/house.js';
 import { newVillage, BUILDINGS } from '../shared/ages.js';
 import { setupHome } from './home.js';
 
 const handlers = {};
 const said = [];
-const p = { x: 0, z: 0, c: 0, bag: new Map([['oak', 20], ['stone', 3]]) };
+const p = { x: 0, z: 0, c: 0, xp: 0, bag: new Map([['oak', 20], ['stone', 3]]) };
 const room = { village: newVillage(), state: { players: new Map([['s1', p]]) }, onMessage: (t, fn) => { handlers[t] = fn; } };
 const client = { sessionId: 's1', userData: {}, send: (t, m) => said.push([t, m]) };
 const craft = (id, n) => { client.userData.homeAt = 0; handlers.homeCraft(client, [id, n]); return said.at(-1); };
@@ -146,4 +146,19 @@ p.x = toCm(FURN_BENCH.x); p.z = toCm(FURN_BENCH.z);
 p.bag.delete('chair_oak'); p.bag.delete('junk0'); p.bag.set('oak', 5);
 for (let i = 100; p.bag.size < 20; i++) p.bag.set(`junk${i}`, 1);
 assert.match(craft('chair_oak', 1)[1], /가방 칸/);
+// 가구는 부딪힌다: 새 가구 자리에 서 있던 손님은 집 안 문 앞으로 비킨다
+p.bag.delete('junk1'); p.bag.set('chair_oak', 1);
+const [door2] = doors(k.lot, k.home);
+p.x = toCm(door2.in[0]); p.z = toCm(door2.in[1]);
+const [sx, sz] = roomCell(k.lot, 3, 1);
+q.x = toCm(sx); q.z = toCm(sz);
+act('homeFurn', ['chair_oak', 14, 6, 0]);
+assert.equal(k.home.furn.length, 1);
+assert.deepEqual(said2.at(-1), ['fix', [toCm(door2.in[0]), toCm(door2.in[1])]]);
+assert.ok(room.roomBlockedAt(sx, sz, 0.2), '의자 자리는 막힘');
+// 꾸미기 퀘스트: 문 있는 집에서 지붕을 올렸으니 첫 단계 보상을 한 번만 받았다 (저장에도 남는다)
+assert.equal(k.hq & 1, 1);
+assert.equal(said.filter(([t, m]) => t === 'homeQuest' && m[0] === 0).length, 1);
+assert.ok(p.xp >= 30);
+assert.equal(room.homeJoin('n:새로', '새로', undefined, { hq: 5 }).hq, 5, '저장한 보상 비트');
 console.log('home.check: ok');

@@ -1,7 +1,7 @@
 // 우리 집 규칙 자가 점검: node shared/house.check.js
 import assert from 'node:assert/strict';
 import { MATS, BUILDINGS, WOOD_LEVELS } from './ages.js';
-import { PARTS, FURNITURE, HOUSE_ITEMS, COLS, ROWS, cellOpen, craftCost, newHome, putPart, takePart, putRoof, takeRoof, putFurn, takeFurn, cleanHome, hasDoor, floors, cellAt, edgeAt, nearLot, houseSolid, lotOk, roomOrigin, roomAt, inRooms, mapKey, roomCell, roomBlocked, doors } from './house.js';
+import { PARTS, FURNITURE, HOUSE_ITEMS, COLS, ROWS, cellOpen, craftCost, newHome, putPart, takePart, putRoof, takeRoof, putFurn, takeFurn, cleanHome, hasDoor, floors, cellAt, edgeAt, nearLot, houseSolid, lotOk, roomOrigin, roomAt, inRooms, mapKey, roomCell, roomBlocked, doors, homeQuestsNew } from './house.js';
 
 // 재료는 나무 시대 것만, 레벨은 공방 Lv1~5, 이름이 나무마다 붙는다
 for (const d of [...PARTS, ...FURNITURE]) {
@@ -123,14 +123,30 @@ import('./world.js').then(({ HOUSE_LOTS, HOUSE_LOT }) => {
   assert.notEqual(mapKey(...roomOrigin(3), false), mapKey(...roomOrigin(4), false));
   // h: 바닥 (2,1)(3,1)(2,2)(3,2)(2,3), 문은 (3,3) 앞 선 = 칸 (3,2) 의 뒤
   const [cx, cz] = roomCell(7, 2, 1);
-  assert.ok(!roomBlocked(7, h, cx, cz), '바닥 가운데');
-  assert.ok(roomBlocked(7, h, ...roomCell(7, 0, 0)), '바닥 밖');
-  assert.ok(roomBlocked(7, h, cx, cz + 0.9), '앞 벽 (2,1,0)');
-  assert.ok(!roomBlocked(7, h, cx + 1, cz), '벽 없는 칸 사이는 지나간다');
+  assert.ok(roomBlocked(7, h, cx, cz), '침대 위는 못 간다');
+  const bare = { ...h, furn: [] };
+  assert.ok(!roomBlocked(7, bare, cx, cz), '바닥 가운데');
+  assert.ok(roomBlocked(7, bare, ...roomCell(7, 0, 0)), '바닥 밖');
+  assert.ok(roomBlocked(7, bare, cx, cz + 0.9), '앞 벽 (2,1,0)');
+  assert.ok(!roomBlocked(7, bare, cx + 1, cz), '벽 없는 칸 사이는 지나간다');
+  const soft = { ...bare, furn: [['cushion', 10, 6, 0], ['frame', 8, 4, 0]] };
+  assert.ok(!roomBlocked(7, soft, cx, cz) && !roomBlocked(7, soft, cx - 0.6, cz + 0.55, 0.2), '방석·벽 가구는 밟고 지나간다');
+  // 문 앞 한 줄 바로 뒤에 가구가 있어도 집 안 문 앞 자리는 비어 있다
+  const fd = doors(7, bare)[0];
+  const back = { ...bare, furn: [] };
+  for (let fx = 12; fx < 16; fx++) putFurn(back, 'box_oak', fx, 10, 0);
+  assert.equal(back.furn.length, 4);
+  assert.ok(!roomBlocked(7, back, ...fd.in, 0.2), '문 앞 자리');
   const d = doors(7, h);
   assert.equal(d.length, 1);
   assert.ok(!roomBlocked(7, h, ...d[0].in), '집 안 문 앞');
   assert.ok(!houseSolid(...d[0].out, [[7, h]]), '바깥 문 앞');
   assert.ok(houseSolid(...cellAt(7, 3, 2), [[7, h]]));
+  // 꾸미기 퀘스트: 문이 없으면 닫혀 있고, 마친 단계만 새로, 받은 것은 다시 안 준다
+  const qh = newHome();
+  assert.deepEqual(homeQuestsNew({ ...qh, roof: ['roof_grass', 1] }), [], '문 없는 집');
+  const qd = { ...bare, roof: ['roof_grass', 4], furn: [['chair_oak', 9, 5, 0], ['desk_pine', 12, 5, 0], ['box_oak', 9, 9, 0]] };
+  assert.deepEqual(homeQuestsNew(qd), [0, 1, 2]);
+  assert.deepEqual(homeQuestsNew(qd, 0b011), [2]);
   console.log('house: 모두 통과');
 });

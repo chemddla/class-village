@@ -1244,7 +1244,7 @@ class VillageRoom extends Room {
     const who = p && this.who?.get(sessionId);
     if (!who) return;
     classes.storeSave(this.classCode || '_guest', who.id, {
-      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, up: p.up, tut: p.tut, sk: p.sk, qk: p.qk, bl: p.bl, home: who.home, lot: who.lot,
+      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, up: p.up, tut: p.tut, sk: p.sk, qk: p.qk, bl: p.bl, home: who.home, lot: who.lot, hq: who.hq,
     });
   }
   saveAll() {

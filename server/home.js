@@ -12,8 +12,9 @@
 import { fromCm, toCm, BAG_MAX, FURN_BENCH, HOUSE_LOTS } from '../shared/world.js';
 import { SHOP_REACH, MONEY_MAX, bagRoom, bagUsed, bagSlots, fullText } from '../shared/shop.js';
 import { pickMat, buildLevel } from '../shared/ages.js';
-import { HOUSE_ITEMS, PARTS, CRAFT_MAX, cannotCraft, craftCost, craftPrice, cleanHome, lotOk, nearLot, putPart, takePart, putRoof, takeRoof, putTrim, putFurn, takeFurn, roomAt, roomBlocked, doors, cellAt } from '../shared/house.js';
+import { HOUSE_ITEMS, HOME_QUESTS, HOME_QUEST_XP, homeQuestsNew, CRAFT_MAX, cannotCraft, craftCost, craftPrice, cleanHome, lotOk, nearLot, putPart, takePart, putRoof, takeRoof, putTrim, putFurn, takeFurn, roomAt, roomBlocked, doors, cellAt } from '../shared/house.js';
 import * as classes from './classes.js';
+import { checkQuest } from './shop.js';
 
 const GAP = 200; // 너무 빠른 연속 만들기·끼우기는 무시 (ms)
 const BUILD_REACH = 3; // 내 집 터 둘레 이만큼(m) 안에서 짓는다
@@ -34,16 +35,17 @@ export function setupHome(room) {
   }
   // 들어온 학생의 집: { lot (0 = 집 터 없음), home } · no: 출석 번호 (체험 학생은 없음)
   room.homeJoin = (id, name, no, save) => {
+    const hq = Number.isInteger(save?.hq) ? save.hq & ((1 << HOME_QUESTS.length) - 1) : 0; // 받은 꾸미기 퀘스트 보상
     for (const [lot, e] of room.homes) {
       if (e.id !== id) continue;
       if (e.name !== name) { e.name = name; room.broadcast?.('homeSync', [lot, name, e.home]); } // 선생님이 명단 이름을 고친 경우
-      return { lot, home: e.home };
+      return { lot, home: e.home, hq };
     }
     const home = cleanHome(save?.home);
     let lot = room.classCode ? no : lotOk(save?.lot) && !room.homes.has(save.lot) ? save.lot : HOUSE_LOTS.map((l) => l.id).find((n) => !room.homes.has(n)) ?? 0;
     if (!lotOk(lot) || room.homes.has(lot)) lot = 0; // 30번 넘는 학생 · 빈 집 터가 없음
     if (lot) room.homes.set(lot, { id, name, home });
-    return { lot, home };
+    return { lot, home, hq };
   };
   // 체험 학생이 아무것도 안 짓고 나가면 집 터를 돌려놓는다
   // gone: 나가는 학생 sessionId (주인이 나가면 '내가 있을 때만' 집의 손님도 내보낸다)
@@ -81,8 +83,20 @@ export function setupHome(room) {
     client.send('homeMade', [id, n, cost]);
   });
 
+  // 꾸미기 퀘스트: 새로 마친 단계마다 한 번 경험치 (가구를 다시 치워도 받은 것은 그대로)
+  const award = (client, p, w) => {
+    if (!w?.lot) return;
+    for (const i of homeQuestsNew(w.home, w.hq)) {
+      w.hq = (w.hq ?? 0) | (1 << i);
+      p.xp += HOME_QUEST_XP;
+      checkQuest(p);
+      client.send('homeQuest', [i, HOME_QUEST_XP]);
+    }
+  };
   room.onMessage('homes', (client) => {
-    client.send('homes', { mine: room.who?.get(client.sessionId)?.lot ?? 0, list: [...room.homes].map(([lot, e]) => [lot, e.name, e.home]) });
+    const p = room.state.players.get(client.sessionId);
+    if (p) award(client, p, room.who?.get(client.sessionId)); // 퀘스트가 생기기 전에 이미 꾸며 둔 집
+    client.send('homes', { mine: room.who?.get(client.sessionId)?.lot ?? 0, hq: room.who?.get(client.sessionId)?.hq ?? 0, list: [...room.homes].map(([lot, e]) => [lot, e.name, e.home]) });
   });
 
   // 내 집 바꾸기: fn(복사한 집) → { err, use: { 물건: 가방에서 뺄 개수 }, back: { 물건: 돌려줄 개수 } }
@@ -109,8 +123,19 @@ export function setupHome(room) {
     for (const [id, k] of Object.entries(use)) { const left = p.bag.get(id) - k; if (left > 0) p.bag.set(id, left); else p.bag.delete(id); }
     for (const [id, k] of Object.entries(r.back)) p.bag.set(id, (p.bag.get(id) ?? 0) + k);
     Object.assign(w.home, h); // room.homes 와 같은 물건이라 함께 바뀐다
+    award(client, p, w);
     room.broadcast('homeSync', [w.lot, room.homes.get(w.lot).name, w.home]);
-    if (inside || shapeOf(w.home) === shape) return; // 지붕·테두리·마당 장식은 방 모양을 안 바꾼다
+    if (inside) { // 가구: 새 가구 자리에 서 있던 사람은 집 안 문 앞으로 비킨다 (가구 속에 갇히지 않게)
+      const d = doors(w.lot, w.home)[0];
+      for (const [sid, q] of room.state.players) {
+        const [qx, qz] = [fromCm(q.x), fromCm(q.z)];
+        if (!d || roomAt(qx, qz) !== w.lot || !roomBlocked(w.lot, w.home, qx, qz, 0.2)) continue;
+        const c = room.clients?.find((k) => k.sessionId === sid);
+        if (c) warp(c, q, d.in);
+      }
+      return;
+    }
+    if (shapeOf(w.home) === shape) return; // 지붕·테두리·마당 장식은 방 모양을 안 바꾼다
     // 집 모양이 바뀌면 그 집 안에 있던 친구는 문 앞으로 내보낸다 (없어진 바닥·새 벽에 갇히지 않게)
     for (const [sid, q] of room.state.players) {
       if (roomAt(fromCm(q.x), fromCm(q.z)) !== w.lot) continue;
@@ -135,7 +160,6 @@ export function setupHome(room) {
     if (typeof id !== 'string' || !Object.hasOwn(HOUSE_ITEMS, id)) return;
     change(client, (h, p) => { const r = putRoof(h, id, p.bag.get(id) ?? 0); return { ...r, use: { [id]: r.use } }; });
   });
-  // shortcut: 가구는 부딪히지 않는다 (지나갈 수 있음), 가구 위에 서 있는 친구가 갇히지 않게. 막고 싶으면 roomBlocked 에 가구 칸을 더하고 놓을 때 친구를 비킨다
   room.onMessage('homeFurn', (client, m) => {
     if (!Array.isArray(m) || typeof m[0] !== 'string' || !Object.hasOwn(HOUSE_ITEMS, m[0]) || !ints(m.slice(1), 3)) return;
     const held = typeof m[4] === 'string' ? m[4] : null;
