@@ -1379,7 +1379,7 @@ function doorNear(x, z) {
 function setHome(lot, name, home) {
   if (home.parts.length) homeList.set(lot, { name, home }); else homeList.delete(lot);
   homeArr = [...homeList].map(([l, e]) => [l, e.home]);
-  homes.set(lot, home);
+  homes.set(lot, home, name);
   if (lot === inRoom) roomView.show(lot, home);
   if (lot === myLot) renderTut(); // 튜토리얼: 첫 오두막에 문을 달았다
   if (shopOpen === 'home' || shopOpen === 'deco') renderShop();
@@ -3359,7 +3359,8 @@ function updateMe(dt) {
     const shake = !grab && !site && !shopNear && findFruit(me.x, me.z);
     ui.pickBtn.classList.toggle('hidden', !grab && !shake && !site && !shopNear && !door);
     if (shopOpen && (onField || (shopOpen === 'deco' ? inRoom !== myLot : shopOpen === 'home' ? !nearLot(myLot, me.x, me.z, 3) : ({ shop: counter, make: bench, furn: furnBench }[shopOpen]).dist(me.x, me.z) > SHOP_REACH + 1.5))) closeShop(); // 계산대·작업대에서 멀어지면 닫는다
-    const label = door ? `🚪<span>F ${door.in ? '들어가기' : '나가기'}</span>` : shopNear === 'shop' ? '🛒<span>F 상점</span>' : shopNear === 'make' ? '🔨<span>F 작업대</span>' : shopNear === 'furn' ? '🪑<span>F 공방 작업대</span>' : shopNear === 'home' ? '🏠<span>F 내 집 짓기</span>' : shopNear === 'deco' ? '🪑<span>F 꾸미기</span>' : grab ? `${FRUIT_ICON[drops.get(grab.id)?.f] ?? (WOOD_BY_ID[drops.get(grab.id)?.f] ? '🪵' : '🪨')}<span>F 줍기</span>` : site ? '🔨<span>F 공사</span>' : '🌳<span>F 흔들기</span>';
+    const shut = door?.in && door.in !== myLot && homeList.get(door.in).home.door; // 남의 집 문 표지
+    const label = door ? (shut === 2 ? '🔒<span>닫힘</span>' : `🚪<span>F ${door.in ? '들어가기' : '나가기'}</span>`) : shopNear === 'shop' ? '🛒<span>F 상점</span>' : shopNear === 'make' ? '🔨<span>F 작업대</span>' : shopNear === 'furn' ? '🪑<span>F 공방 작업대</span>' : shopNear === 'home' ? '🏠<span>F 내 집 짓기</span>' : shopNear === 'deco' ? '🪑<span>F 꾸미기</span>' : grab ? `${FRUIT_ICON[drops.get(grab.id)?.f] ?? (WOOD_BY_ID[drops.get(grab.id)?.f] ? '🪵' : '🪨')}<span>F 줍기</span>` : site ? '🔨<span>F 공사</span>' : '🌳<span>F 흔들기</span>';
     // 공사 창을 연 채 표지판에서 멀어지면 닫는다
     if (buildOpen) { const g = signOf(buildOpen); if (onField || Math.hypot(me.x - g.x, me.z - g.z) > BUILD_REACH + 1.5) closeBuild(); }
     if (ui.pickBtn.dataset.label !== label) { ui.pickBtn.dataset.label = label; ui.pickBtn.innerHTML = label; }
@@ -3652,7 +3653,7 @@ function frame() {
   FX.update(dt);
   updateShows(dt);
 
-  for (const label of onField ? field.labels : village.labels) {
+  for (const label of onField ? field.labels : [...village.labels, ...homes.labels]) {
     const b = label.userData.base;
     label.position.set(b.x, b.y - curveDrop(b.x, b.z), b.z);
   }

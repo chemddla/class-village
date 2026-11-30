@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { WOOD_BY_ID } from '../../shared/world.js';
 import { MATS, countMat } from '../../shared/ages.js';
-import { PARTS, FURNITURE, TREES, HOUSE_ITEMS, COLS, ROWS, craftCost, craftPrice, cannotCraft, cellAt, edgeAt, floors, cellOpen, houseItem, roomOrigin, roomCell, roomEdge, CELL, HOLDS, putFurn, furnCells } from '../../shared/house.js';
+import { PARTS, FURNITURE, TREES, HOUSE_ITEMS, COLS, ROWS, craftCost, craftPrice, cannotCraft, cellAt, edgeAt, floors, cellOpen, houseItem, roomOrigin, roomCell, roomEdge, CELL, HOLDS, putFurn, furnCells, doors } from '../../shared/house.js';
+import { makeLabel } from './label.js';
 import { itemName } from '../../shared/shop.js';
 import { fmtC } from './shop.js';
 import { paint, vertexColorToon, addOutline } from './materials.js';
@@ -126,11 +127,25 @@ export function createHomes(scene) {
   const group = new THREE.Group();
   scene.add(group);
   const meshes = new Map(); // 집 터 → 메시
+  const signs = new Map(); // 집 터 → 문 표지 (이름 · 열림/있을 때만/닫힘). 문패가 있으면 문패 위, 없으면 문 앞
+  const labels = [];
   return {
     group,
-    set(lot, home) {
+    labels, // userData.base 를 둥근 지평선에 맞춰 main.js 가 옮긴다
+    set(lot, home, name = '') {
       const old = meshes.get(lot);
       if (old) { group.remove(old); old.geometry.dispose(); old.children[0]?.geometry.dispose(); meshes.delete(lot); }
+      const sign = signs.get(lot);
+      if (sign) { group.remove(sign); sign.material.map.dispose(); sign.material.dispose(); labels.splice(labels.indexOf(sign), 1); signs.delete(lot); }
+      const plate = home.parts.find(([id]) => id === 'nameplate');
+      const at = plate ? cellAt(lot, plate[1], plate[2]) : doors(lot, home)[0]?.out;
+      if (at) {
+        const l = makeLabel(`${DOOR_SIGN[home.door].icon} ${name}네 집 · ${DOOR_SIGN[home.door].name}`, { bg: 'rgba(255,250,240,0.92)', size: 0.8 });
+        l.userData.base = new THREE.Vector3(at[0], plate ? 1.5 : 3.3, at[1]);
+        group.add(l);
+        labels.push(l);
+        signs.set(lot, l);
+      }
       const g = homeGeometry(lot, home);
       if (!g) return;
       const m = new THREE.Mesh(g, vertexColorToon);
@@ -215,6 +230,12 @@ export function createRoomView(scene) {
   };
 }
 
+// 문 앞 표지 (home.door): 0 열림 · 1 내가 집에 있을 때만 · 2 닫힘
+export const DOOR_SIGN = [{ icon: '🟢', name: '열림' }, { icon: '🟡', name: '내가 있을 때만' }, { icon: '🔒', name: '닫힘' }];
+const doorSignHtml = (home) => hasDoorPart(home) ? `<p class="inv-help">🚪 <b>문 표지</b>: 친구가 우리 집에 들어올 수 있는지</p><div class="btns">${DOOR_SIGN.map((d, i) => `<button type="button" data-door="${i}" class="${home.door === i ? 'on' : ''}">${d.icon} ${d.name}</button>`).join('')}</div>` : '';
+const hasDoorPart = (home) => home.parts.some(([id]) => houseItem(id)?.def.kind === 'door');
+const bindDoorSign = (el, send) => { for (const b of el.querySelectorAll('button[data-door]')) b.onclick = () => send('homeDoor', Number(b.dataset.door)); };
+
 // ── 짓기 창 (내 집 터 가까이에서 F): 창 안의 칸 격자를 눌러 끼우고 뗀다 ──
 // 격자는 길에서 집을 바라본 모습: 아래가 앞(마당·길), 칸 사이 가는 줄이 벽 자리
 let pick = null; // 고른 부품 id
@@ -258,7 +279,9 @@ export function renderHomePanel(el, { lot, home, bag, lv = 0, send }) {
   for (const [id] of [...bag].filter(([i, k]) => k > 0 && houseItem(i)?.def.kind === 'trim')) h += `<button type="button" data-trim="${id}">🪨 주춧돌 테두리 두르기</button>`;
   h += '</div>';
   if (!home.roof && !roofs.length) h += `<p class="inv-help">지붕은 바닥 칸 수(${n})만큼 지붕 조각이 있으면 올려요. 바닥을 넓히면 지붕이 내려와요.</p>`;
+  h += doorSignHtml(home);
   el.innerHTML = h;
+  bindDoorSign(el, send);
   const rerender = () => renderHomePanel(el, { lot, home, bag, lv, send });
   for (const b of el.querySelectorAll('button[data-pick]')) b.onclick = () => { pick = pick === b.dataset.pick ? null : b.dataset.pick; rerender(); };
   for (const b of el.querySelectorAll('.home-grid button')) {
@@ -315,7 +338,9 @@ export function renderDecoPanel(el, { lot, home, bag, send }) {
     }
   }
   h += `<div class="deco-grid" style="grid-template-columns:repeat(${x1 - x0 + 1},1fr);max-width:${(x1 - x0 + 1) * 20}px">${g}</div>`;
+  h += doorSignHtml(home);
   el.innerHTML = h;
+  bindDoorSign(el, send);
   const rerender = () => renderDecoPanel(el, { lot, home, bag, send });
   for (const b of el.querySelectorAll('button[data-pick]')) b.onclick = () => { deco.pick = deco.pick === b.dataset.pick ? null : b.dataset.pick; rerender(); };
   for (const b of el.querySelectorAll('button[data-held]')) b.onclick = () => { deco.held = b.dataset.held; rerender(); };

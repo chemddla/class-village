@@ -7,7 +7,7 @@
 // home = {
 //   parts: [[물건 id, x, z, 선], ...]  바닥·마당 장식은 선 -1
 //   roof: [물건 id, 쓴 조각 수] | null    trim: 물건 id | null (돌 주춧돌 테두리)
-//   furn: [[물건 id, 가구 칸 x, 가구 칸 z, 방향 0~3, 넣은 물건 id?], ...]   door: 0 열림 · 1 친구만 · 2 닫힘
+//   furn: [[물건 id, 가구 칸 x, 가구 칸 z, 방향 0~3, 넣은 물건 id?], ...]   door: 0 열림 · 1 주인이 집에 있을 때만 · 2 닫힘
 // }
 import { WOOD_BY_ID, FOSSIL_BY_ID, BUG_BY_ID, FISH_BY_ID, HOUSE_LOTS, HOUSE_LOT, ROOMS_Z } from './world.js';
 import { MATS, countMat } from './ages.js';

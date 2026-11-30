@@ -1248,7 +1248,7 @@ class VillageRoom extends Room {
     }
     this.bye.delete(client.sessionId);
     if (!replaced) this.saveOf(client.sessionId);
-    if (!replaced) this.homeLeave(this.who.get(client.sessionId));
+    if (!replaced) this.homeLeave(this.who.get(client.sessionId), client.sessionId);
     this.who.delete(client.sessionId);
     this.stopFishing?.(client.sessionId);
     this.freeMonsters?.(client.sessionId);
