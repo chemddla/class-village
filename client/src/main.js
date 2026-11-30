@@ -1294,7 +1294,7 @@ const tut = createTutorial($id('tutorial'), {
 });
 function renderTut() {
   if (!me || tutSaved < 0) return;
-  const next = tutAdvance(Math.max(tutStep, tutSaved), { bag, money, own: ownTools, dex, lv: levelOf(myXp).lv, job: myJob, flags: tutFlags, shopLv: buildLevel(villageBuild, 'shop'), smithLv: buildLevel(villageBuild, 'smithy'), hallLv: buildLevel(villageBuild, 'townhall') });
+  const next = tutAdvance(Math.max(tutStep, tutSaved), { bag, money, own: ownTools, dex, lv: levelOf(myXp).lv, job: myJob, skills: mySkills, flags: tutFlags, shopLv: buildLevel(villageBuild, 'shop'), smithLv: buildLevel(villageBuild, 'smithy'), hallLv: buildLevel(villageBuild, 'townhall') });
   if (next > tutStep && next > tutSaved) room?.send('tut', next);
   if (next > tutStep && tutStep >= tutSaved && next < TUT.length) toast(`✅ 잘했어요! 다음: ${TUT[next].title}`);
   if (next >= TUT.length && tutStep < TUT.length && tutStep >= tutSaved) toast('🎉 마을 생활 안내를 모두 마쳤어요!');
@@ -2318,6 +2318,7 @@ function attach(r) {
         if (prev !== undefined && mySkills.length > String(prev ?? '').split(',').filter((k) => SKILLS[k]).length) toast('📜 스킬 퀘스트 완료! 강타(A)를 배웠어요');
         showCombatBtns();
         renderSkills();
+        renderTut();
       });
       $(p).listen('qk', (v, prev) => {
         myQuestKills = v ?? 0;

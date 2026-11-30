@@ -3,7 +3,7 @@
 // 값·상품·만드는 법은 shared/shop.js, 실제 사고팔기·만들기는 서버(server/shop.js)가 정한다
 import * as THREE from 'three';
 import { toon, addOutline } from './materials.js';
-import { WOOD_BY_ID, STONE_BY_ID, FRUIT_NAMES, FLOWER_BY_ID, JOB_LEVEL, ARROW } from '../../shared/world.js';
+import { WOOD_BY_ID, STONE_BY_ID, FRUIT_NAMES, FLOWER_BY_ID, JOB_LEVEL, ARROW, SKILLS, SKILL_QUESTS } from '../../shared/world.js';
 import { SHOP_COUNTER, WORKBENCH, MONEY, SHOP_REACH, GOODS, RECIPES, sellPrice, itemName, costText, cannotMake, cannotSell, BUY_LEVEL, lvGa } from '../../shared/shop.js';
 import { MATS, countMat } from '../../shared/ages.js';
 import { LOOT } from '../../shared/loot.js';
@@ -116,41 +116,44 @@ export function renderMakePanel(el, { bag, own, lv, job, smith = 0, arrows = 0, 
   for (const b of el.querySelectorAll('button[data-make]')) b.onclick = () => send('make', b.dataset.make);
 }
 
-// ── 튜토리얼: 마을 생활을 하나씩. done(c): 이 단계를 했는지 (c = { bag, money, own, dex, lv, job, flags, shopLv, smithLv, hallLv: 상점·작업장·마을회관 건물 레벨 }) ──
+// ── 튜토리얼: 마을 생활을 하나씩. done(c): 이 단계를 했는지 (c = { bag, money, own, dex, lv, job, skills: 배운 스킬 id, flags, shopLv, smithLv, hallLv: 상점·작업장·마을회관 건물 레벨 }) ──
 const hasItem = (bag, test) => [...bag].some(([id, n]) => n > 0 && test(id));
 export const TUT = [
   { icon: '🌳', title: '나무 흔들기', say: {},
-    text: '처음에는 아무 장비도 없어요. 아무 나무에나 바짝 붙어 <b>F</b>로 흔들면 <b>목재</b>가 떨어져요(과일나무는 과일도). 떨어진 것을 <b>F</b>로 주워요. 나무 한 그루는 3번까지, 10분 뒤에 다시 흔들 수 있어요.',
+    text: '나무에 붙어서 <b>F</b>로 흔들어요. 떨어진 <b>목재</b>를 <b>F</b>로 주워요.',
     done: (c) => hasItem(c.bag, (id) => WOOD_BY_ID[id]) || c.own.length > 0 },
   { icon: '🔨', title: '도끼와 곡괭이 만들기', say: {},
-    text: '광장 <b>동쪽(오른쪽) 큰길</b> 작업장 터의 <b>작업대</b> 앞에서 <b>F</b>를 눌러 <b>나무 도끼</b>(목재 3)와 <b>나무 곡괭이</b>(목재 4)를 만들어요. 목재가 모자라면 다른 나무를 더 흔들어요.',
+    text: '<b>동쪽 큰길 작업대</b>에서 <b>F</b> → <b>나무 도끼</b>·<b>나무 곡괭이</b>를 만들어요.',
     done: (c) => c.own.includes('axe') && c.own.includes('pickaxe') },
   { icon: '🪓', title: '나무 베기', say: {},
-    text: '<b>R</b>로 도끼를 들고 나무 앞에서 <b>G</b>로 찍어요. 목재와 가끔 단단한 원목이 떨어져요. 목재는 팔지 않고 <b>건물과 도구를 만드는 재료</b>예요.',
+    text: '<b>R</b>로 도끼를 들고, 나무 앞에서 <b>G</b>로 찍어요.',
     done: (c) => c.flags.chopped },
   { icon: '🪨', title: '바위 캐기', say: {},
-    text: '<b>R</b>로 곡괭이를 들고 바위 앞에서 <b>G</b>로 찍어요. 깨진 바위에서 나온 돌멩이를 <b>F</b>로 주워요. 돌도 <b>건축·제작 재료</b>예요.',
+    text: '<b>R</b>로 곡괭이를 들고, 바위를 <b>G</b>로 찍어요. 나온 돌멩이는 <b>F</b>로 주워요.',
     done: (c) => hasItem(c.bag, (id) => STONE_BY_ID[id]) },
   { icon: '🏛️', title: '마을회관 함께 짓기', say: {},
-    text: '광장 <b>남쪽(아래쪽) 큰길</b> <b>마을회관 터 표지판</b> 앞에서 <b>F</b>를 누르고, 목재와 돌을 공사에 내요. 마을회관이 <b>Lv1</b>이 되어야 다른 건물을 짓거나 레벨을 올릴 수 있어요. 반 친구들과 함께 채워요!',
+    text: '<b>남쪽 큰길 마을회관 표지판</b>에서 <b>F</b> → 목재·돌을 내요.<br>마을회관이 <b>Lv1</b>이 되어야 다른 건물을 지을 수 있어요.',
     done: (c) => c.flags.hall || c.hallLv >= 1 },
   { icon: '🏗️', title: '작업장·상점 짓기', say: {},
-    text: '마을회관이 <b>Lv1</b>이 되면(아직이면 친구들과 마을회관을 더 채워요) <b>작업장</b>(동쪽 큰길)과 <b>상점</b>(서쪽 큰길) 표지판에도 재료를 내요. 건물은 <b>Lv1~5</b>까지 올라가고, 레벨이 오를 때마다 기능이 하나씩 열려요. 작업장은 만들 수 있는 도구가, 상점은 팔 수 있는 물건이 늘어나요.',
+    text: '마을회관이 Lv1이 되면 <b>작업장</b>(동쪽)·<b>상점</b>(서쪽) 표지판에도 재료를 내요.<br>건물 레벨이 오르면 새 기능이 열려요.',
     done: (c) => c.flags.gave },
   { icon: '🏏', title: '몽둥이 만들기', say: {},
-    text: '<b>작업장</b>이 Lv1이 되면 작업대에서 <b>나무 몽둥이</b>(참나무 목재 4 · 회색 돌멩이 2)를 만들어요. 무기가 생기면 오른쪽에 <b>Z 공격</b>·<b>A 강타</b> 버튼이 나타나요.',
+    text: '작업장이 <b>Lv1</b>이 되면 작업대에서 <b>나무 몽둥이</b>를 만들어요.',
     done: (c) => c.own.includes('club') || c.smithLv < 1 }, // 작업장이 아직 Lv1 이 아니면 넘어간다
   { icon: '⚔️', title: '사냥하기', say: {},
-    text: '가방(<b>I</b>)에서 몽둥이를 퀵슬롯에 넣고 <b>Q</b>로 들어요. 숲속 몬스터나 광장 포탈 너머 들판 몬스터를 <b>Z</b>로 때려 쓰러뜨려요. 몬스터마다 <b>전용 부산물</b>(깃털·연필심 등)이 떨어지는데, 도구·무기를 만들고 건물을 짓는 재료예요.',
+    text: '몽둥이를 퀵슬롯에 넣고 <b>Q</b>로 들어요. 몬스터를 <b>Z</b>로 때려요.<br>쓰러뜨리면 <b>부산물</b>(재료)이 떨어져요.',
     done: (c) => c.flags.hunted },
   { icon: '🛒', title: '상점에 팔기', say: {},
-    text: `광장 <b>서쪽(왼쪽) 큰길</b> <b>상점</b> 건물 앞 계산대에서 F를 눌러 과일·꽃·곤충·물고기·화석을 팔아 ${MONEY}를 벌어요. 상점이 Lv1이 되면 과일·꽃부터, 레벨이 오르면 곤충·물고기·화석도 사 줘요. 목재·돌·부산물은 재료라서 팔지 않아요. ${MONEY}로는 꽃씨를 살 수 있어요.`,
+    text: `<b>서쪽 큰길 상점 계산대</b>에서 <b>F</b> → 과일·꽃 등을 팔아 ${MONEY}를 벌어요.`,
     done: (c) => c.money > 0 || c.shopLv < 1 }, // 상점이 아직 Lv1 이 아니면 넘어가고, 지은 뒤에 팔면 된다
   { icon: '🦋', title: '다른 생활도 해 보기', say: {},
-    text: '작업장 레벨이 오르면 <b>삽</b>(Lv2), <b>잠자리채</b>(Lv3 · 날개콩 솜털), <b>낚싯대</b>(Lv4 · 볼펜 용수철)를 만들어 곤충·물고기·화석을 모아요. 도감(<b>B</b>)에 하나 올려 보세요.',
+    text: '작업장 레벨이 오르면 <b>삽</b>·<b>잠자리채</b>·<b>낚싯대</b>를 만들 수 있어요.<br>곤충·물고기·화석을 모아 도감(<b>B</b>)에 올려요.',
     done: (c) => c.dex.size > 0 || c.smithLv < 3 },
-  { icon: '🌟', title: `Lv ${JOB_LEVEL}에 전직하기`, say: {},
-    text: `Lv 5에는 <b>강타 스킬 퀘스트</b>(스킬 창 K)가, Lv ${JOB_LEVEL}에는 <b>전직 퀘스트</b>가 열려요. 작업장이 Lv5가 되면 작업대에서 <b>목검·활·지팡이·단검</b> 중 하나를 만들어요. 만든 무기의 직업으로 전직해요(몽둥이는 돌려줘요). 궁수는 화살도 만들어요.`,
+  { icon: '💥', title: `Lv ${SKILLS.strike.lv} 강타 스킬 퀘스트`, say: {},
+    text: `<b>Lv ${SKILL_QUESTS.strike.mon[0]}~${SKILL_QUESTS.strike.mon[1]} 몬스터 ${SKILL_QUESTS.strike.n}마리</b>를 쓰러뜨리고, 몽둥이를 가지고 있으면 <b>강타(A)</b>를 배워요.<br>진행은 스킬 창(<b>K</b>)에서 봐요.`,
+    done: (c) => c.skills.includes('strike') || !!c.job },
+  { icon: '🌟', title: `Lv ${JOB_LEVEL} 전직 퀘스트`, say: {},
+    text: '작업대에서 <b>목검·활·지팡이·단검</b> 중 하나를 만들면 그 직업으로 전직해요.<br>⚠️ 한 번 정하면 바꿀 수 없어요.',
     done: (c) => !!c.job, ack: true },
 ];
 export function createTutorial(el, { onSkip, onAck }) {
