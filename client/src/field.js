@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FIELD, FIELD_MAP, FIELD_POND, FIELD_MONSTERS, PORTALS, fieldEdge } from '../../shared/world.js';
 import { propParts } from './props.js';
-import { toon, windToon, swayToon, basic, paint, vertexColorToon, addOutline, curveDrop, CURVE, VIEW, TREE_TALL, instancedCells, tiled, swapLod, LOD_NEAR } from './materials.js';
+import { toon, windToon, swayToon, reedToon, basic, paint, vertexColorToon, addOutline, curveDrop, CURVE, VIEW, TREE_TALL, instancedCells, tiled, swapLod, LOD_NEAR } from './materials.js';
 import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, FAR_SEG, reedClump } from './village.js';
 import { makeLabel } from './label.js';
 import { buildPortal } from './portal.js';
@@ -85,7 +85,7 @@ function buildPond(group) {
     const d = p.r + 0.1 + rand() * 0.5;
     reedClump(rand, p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, 0.6 + rand() * 0.5, reeds);
   }
-  group.add(new THREE.Mesh(mergeGeometries(reeds.map((g) => g.toNonIndexed())), windToon(0xffffff, { vertexColors: true })));
+  group.add(new THREE.Mesh(mergeGeometries(reeds.map((g) => g.toNonIndexed())), reedToon(0xffffff, { vertexColors: true })));
 }
 
 const TREE_CELL = 20;

@@ -200,6 +200,15 @@ export function windToon(color, opts = {}) {
   return addCurve(new THREE.MeshToonMaterial({ color, gradientMap: gradient, ...opts }), WIND_GLSL, 'curved-wind', { clouds: true });
 }
 
+// 물가 부들: 키가 커서 풀잎 바람(높이²)을 쓰면 이삭이 늘어난다. 높이에 비례해 통째로 기울어 모양이 그대로 (한 덩어리 메시라 자리는 도형 좌표로)
+const REED_GLSL = `
+float rPh = uTime * 1.3 - transformed.x * 0.4 - transformed.z * 0.3;
+float rG = sin(rPh) * 0.6 + sin(rPh * 2.3 + transformed.z) * 0.2 + 0.3;
+transformed.xz += vec2(1.0, 0.45) * rG * max(transformed.y, 0.0) * 0.12;`;
+export function reedToon(color, opts = {}) {
+  return addCurve(new THREE.MeshToonMaterial({ color, gradientMap: gradient, ...opts }), REED_GLSL, 'curved-reed', { clouds: true });
+}
+
 // 바람에 살짝 흔들리는 나무 잎 (도형은 뿌리가 y=0)
 export function swayToon(color, opts = {}) {
   return addCurve(new THREE.MeshToonMaterial({ color, gradientMap: gradient, ...opts }), SWAY_GLSL, 'curved-sway', { clouds: true });

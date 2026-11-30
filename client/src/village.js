@@ -10,7 +10,7 @@ import {
 import { buildPortal } from './portal.js';
 import { drawFossil } from './fossil-art.js';
 import {
-  toon, windToon, swayToon, basic, paint, vertexColorToon, addOutline, TIME, instancedCells, cullCells, cullMesh, tiled, curveDrop, TREE_TALL, CURVE, VIEW,
+  toon, windToon, swayToon, reedToon, basic, paint, vertexColorToon, addOutline, TIME, instancedCells, cullCells, cullMesh, tiled, curveDrop, TREE_TALL, CURVE, VIEW,
 } from './materials.js';
 import { propParts, stoneGeometry, shadeFacets } from './props.js';
 import { makeLabel } from './label.js';
@@ -963,7 +963,7 @@ export function reedClump(rand, x, z, h, out) {
   const n = 4 + Math.floor(rand() * 3);
   for (let k = 0; k < n; k++) {
     const lh = h * (0.5 + rand() * 0.5);
-    out.push(paint(new THREE.ConeGeometry(0.05, lh, 3).scale(1, 1, 0.3).translate(0, lh / 2, 0)
+    out.push(paint(new THREE.ConeGeometry(0.065, lh, 3).scale(1, 1, 0.3).translate(0, lh / 2, 0)
       .rotateZ(0.1 + rand() * 0.35).rotateY(rand() * Math.PI * 2)
       .translate(x + (rand() - 0.5) * 0.12, 0, z + (rand() - 0.5) * 0.12), k % 2 ? 0x7da653 : 0x93bd5f));
   }
@@ -1010,7 +1010,7 @@ function buildLakes(group) {
     }
   }
   group.add(new THREE.Mesh(mergeGeometries(pads.map((g) => g.toNonIndexed())), vertexColorToon));
-  group.add(new THREE.Mesh(mergeGeometries(reeds.map((g) => g.toNonIndexed())), windToon(0xffffff, { vertexColors: true })));
+  group.add(new THREE.Mesh(mergeGeometries(reeds.map((g) => g.toNonIndexed())), reedToon(0xffffff, { vertexColors: true })));
 }
 
 // 숲 곳곳의 지형지물 (들판과 같은 모양): 40m 칸마다 한 덩어리로 묶어 화면 밖·지평선 너머 칸은 안 그린다
