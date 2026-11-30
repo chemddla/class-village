@@ -97,7 +97,7 @@ export const BUILDINGS = {
   workshop: { name: '가구 공방', ages: [
     { look: '통나무 오두막 공방', steps: [{ birch: 40, pine: 20 }, { birch: 40, pine: 40, branch: 30, lead: 10 }, { birch: 50, peachwood: 50, maple: 20, hardwood: 20, spring: 15, fossil: 3 }, { oak: 50, peachwood: 50, maple: 40, spring: 15, crayon: 15, eraser: 20, bug: 10 }, { wood: 120, hardwood: 30, oldwood: 6, eraser: 20, whisker: 10, fish: 10 }],
       // 우리 집 (shared/house.js): 공방 레벨마다 짓는 자리가 넓어지고 부품·가구가 열린다 (docs/우리집_짓기_설계.md 6장)
-      opens: ['집 터 받기 · 첫 오두막 · 의자 (준비 중)', '창문 · 책상 · 꽃 화분 · 집 넓히기 (준비 중)', '침대 · 화석 진열대 · 통나무 지붕 · 집 넓히기 (준비 중)', '옷장 · 곤충 표본 · 마당 꾸미기 · 집 넓히기 (준비 중)', '어항 · 반짝이 조명 · 원목 벽 · 집 다 넓히기 (준비 중)'] },
+      opens: ['집 터 받기 · 첫 오두막 · 의자', '창문 · 책상 · 꽃 화분 · 집 넓히기', '침대 · 화석 진열대 · 통나무 지붕 · 집 넓히기', '옷장 · 곤충 표본 · 마당 꾸미기 · 집 넓히기', '어항 · 반짝이 조명 · 원목 벽 · 집 다 넓히기'] },
     { look: '판자 공방 (큰 작업대)', steps: [{ stoneblock: 40 }, { plank: 150 }, { oldwood: 10 }] },
   ] },
   board: { name: '마을 게시판', ages: [
@@ -175,15 +175,6 @@ export const RANCH_DROP = { every: 30, chance: 1 / 8, life: 600 };
 // 떨어진 물건(Drop)의 k 로 '사육장 n 번째 몬스터가 떨어뜨림'을 알린다 (과일나무 번호 0 이상 · 그 밖의 물건 -1 과 겹치지 않게)
 export const ranchDropK = (i) => -2 - i;
 export const ranchDropOf = (k) => (k <= -2 ? -2 - k : -1);
-
-// 집 (자기 가방 재료로만): 1시대는 나무 집까지, 2시대가 열리면 판자·돌 집으로 올릴 수 있다
-export const HOUSE_STAGES = [
-  { age: 1, name: '텐트', cost: { branch: 20, pine: 20 } },
-  { age: 1, name: '작은 통나무집', cost: { oak: 30, pine: 30, graystone: 20, redstone: 20 } },
-  { age: 1, name: '큰 통나무집', cost: { oak: 40, birch: 40, darkstone: 20, hardwood: 10, oldwood: 2 } },
-  { age: 2, name: '판자 집', cost: { plank: 60, stoneblock: 40, oldwood: 3 } },
-  { age: 2, name: '2층 집', cost: { plank: 120, stoneblock: 80, shinystone: 10 } },
-];
 
 // ── 무엇이 열려 있나 ──
 export const BUILD_REACH = 3.5; // 공사 표지판에서 이만큼(m) 안이어야 재료를 낼 수 있다

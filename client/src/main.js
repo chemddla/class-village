@@ -1384,6 +1384,7 @@ function showRoom(lot) {
   inRoom = lot;
   village.group.visible = !onField && !lot; // 집 안에서는 마을을 숨긴다 (바다 너머라 멀리 보이지 않게)
   roomView.show(lot, homeList.get(lot)?.home);
+  $id('minimap').classList.toggle('hidden', !!lot); // 집 안은 마을 지도 밖
 }
 // 가까운 문: { in: 들어갈 집 터 } (바깥 문 앞) · { out: 집 터 } (집 안 문 앞) · null
 function doorNear(x, z) {

@@ -124,4 +124,26 @@ act('homeDoor', 2);
 assert.ok(!inside(q), '닫으면 바로 나간다');
 assert.equal(handlers.homeDoor(client, 7), undefined);
 assert.equal(k.home.door, 2, '모르는 표지는 무시');
+// 지붕·장식만 바꾸면 안의 친구는 그대로, 벽·바닥이 바뀌면 문 밖으로 (까닭을 알림)
+act('homeDoor', 0);
+visit('homeIn', k.lot);
+assert.ok(inside(q));
+p.bag.set('roof_grass', 2);
+act('homeRoof', 'roof_grass');
+assert.ok(k.home.roof && inside(q), '지붕은 방 모양이 아님');
+act('homePut', ['wall_oak', 3, 1, 0]);
+assert.ok(!inside(q), '벽이 바뀌면 나간다');
+assert.match(said2.at(-1)[1], /모양이 바뀌어서/);
+// 집 안 끼임 탈출 = 문 밖으로
+visit('homeIn', k.lot);
+assert.ok(room.homeEscape(client2, q) && !inside(q));
+// 가방 칸이 다 차면 새 종류는 돌려받지 못하고, 만들지도 못한다
+for (let i = 0; p.bag.size < 20; i++) p.bag.set(`junk${i}`, 1);
+p.bag.delete('roof_grass');
+assert.match(act('homeRoofOff')[1], /가방 칸/);
+assert.ok(k.home.roof, '그대로');
+p.x = toCm(FURN_BENCH.x); p.z = toCm(FURN_BENCH.z);
+p.bag.delete('chair_oak'); p.bag.delete('junk0'); p.bag.set('oak', 5);
+for (let i = 100; p.bag.size < 20; i++) p.bag.set(`junk${i}`, 1);
+assert.match(craft('chair_oak', 1)[1], /가방 칸/);
 console.log('home.check: ok');

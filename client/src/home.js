@@ -140,7 +140,7 @@ export function createHomes(scene) {
       const plate = home.parts.find(([id]) => id === 'nameplate');
       const at = plate ? cellAt(lot, plate[1], plate[2]) : doors(lot, home)[0]?.out;
       if (at) {
-        const l = makeLabel(`${DOOR_SIGN[home.door].icon} ${name}네 집 · ${DOOR_SIGN[home.door].name}`, { bg: 'rgba(255,250,240,0.92)', size: 0.8 });
+        const l = makeLabel(`${DOOR_SIGN[home.door].icon} ${name}네 집 · ${DOOR_SIGN[home.door].sign ?? DOOR_SIGN[home.door].name}`, { bg: 'rgba(255,250,240,0.92)', size: 0.8 });
         l.userData.base = new THREE.Vector3(at[0], plate ? 1.5 : 3.3, at[1]);
         group.add(l);
         labels.push(l);
@@ -231,7 +231,7 @@ export function createRoomView(scene) {
 }
 
 // 문 앞 표지 (home.door): 0 열림 · 1 내가 집에 있을 때만 · 2 닫힘
-export const DOOR_SIGN = [{ icon: '🟢', name: '열림' }, { icon: '🟡', name: '내가 있을 때만' }, { icon: '🔒', name: '닫힘' }];
+export const DOOR_SIGN = [{ icon: '🟢', name: '열림' }, { icon: '🟡', name: '내가 있을 때만', sign: '주인이 있을 때만' }, { icon: '🔒', name: '닫힘' }];
 const doorSignHtml = (home) => hasDoorPart(home) ? `<p class="inv-help">🚪 <b>문 표지</b>: 친구가 우리 집에 들어올 수 있는지 골라요</p><div class="btns">${DOOR_SIGN.map((d, i) => `<button type="button" data-door="${i}" class="${home.door === i ? 'on' : ''}">${d.icon} ${d.name}</button>`).join('')}</div>` : '';
 const hasDoorPart = (home) => home.parts.some(([id]) => houseItem(id)?.def.kind === 'door');
 const bindDoorSign = (el, send) => { for (const b of el.querySelectorAll('button[data-door]')) b.onclick = () => send('homeDoor', Number(b.dataset.door)); };
@@ -314,7 +314,7 @@ export function renderDecoPanel(el, { lot, home, bag, send }) {
     h += helds.length ? `<div class="home-pick">${helds.map(([id]) => `<button type="button" data-held="${id}" class="${id === deco.held ? 'on' : ''}">${esc(itemName(id) ?? id)}</button>`).join('')}</div>`
       : `<p class="inv-help">${esc(d.name)}에 넣을 물건이 가방에 없어요. 먼저 모아 와요.</p>`;
   }
-  if (d && !d.wall && (d.size[0] !== d.size[1])) h += `<div class="btns"><button type="button" data-rot="1">🔄 돌리기 (${['가로', '세로'][deco.rot % 2]})</button></div>`;
+  if (d && !d.wall) h += `<div class="btns"><button type="button" data-rot="1">🔄 돌리기 (바라보는 쪽 ${['▲', '▶', '▼', '◀'][deco.rot]})</button></div>`;
   h += `<p class="inv-help">${d ? `<b>${esc(houseItem(deco.pick).name)}</b>: ${d.wall ? '벽 옆 칸' : '바닥 칸'}을 눌러 놓아요. 누른 칸이 가구의 왼쪽 아래가 돼요.` : '먼저 가구를 고르고, 바닥 칸을 눌러요.'} 놓은 가구를 다시 누르면 가방으로 돌아와요. ▲ 뒤 · ▼ 앞(마당 쪽)</p>`;
   // 격자: 바닥이 깔린 범위만. 위가 뒤(큰 z)
   const fl = floors(home);
@@ -344,7 +344,7 @@ export function renderDecoPanel(el, { lot, home, bag, send }) {
   const rerender = () => renderDecoPanel(el, { lot, home, bag, send });
   for (const b of el.querySelectorAll('button[data-pick]')) b.onclick = () => { deco.pick = deco.pick === b.dataset.pick ? null : b.dataset.pick; rerender(); };
   for (const b of el.querySelectorAll('button[data-held]')) b.onclick = () => { deco.held = b.dataset.held; rerender(); };
-  el.querySelector('button[data-rot]')?.addEventListener('click', () => { deco.rot = (deco.rot + 1) % 2; rerender(); });
+  el.querySelector('button[data-rot]')?.addEventListener('click', () => { deco.rot = (deco.rot + 1) % 4; rerender(); });
   for (const b of el.querySelectorAll('.deco-grid button')) {
     b.onclick = () => {
       const fx = Number(b.dataset.x);
@@ -353,7 +353,7 @@ export function renderDecoPanel(el, { lot, home, bag, send }) {
       if (!deco.pick) return;
       const held = d.holds ? deco.held : null;
       // 벽 가구는 닿은 벽 쪽으로 저절로 돌린다 (안 되면 서버가 까닭을 알려 준다)
-      const rot = d.wall ? [0, 1, 2, 3].find((r) => putFurn(structuredClone(home), deco.pick, fx, fz, r, held) === '') ?? 0 : deco.rot;
+      const rot = d.wall ? [2, 1, 3, 0].find((r) => putFurn(structuredClone(home), deco.pick, fx, fz, r, held) === '') ?? 0 : deco.rot;
       send('homeFurn', held ? [deco.pick, fx, fz, rot, held] : [deco.pick, fx, fz, rot]);
     };
   }

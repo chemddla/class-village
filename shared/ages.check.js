@@ -1,7 +1,7 @@
 // 마을 시대 규칙 자가 점검: node shared/ages.check.js
 import assert from 'node:assert/strict';
 import { PLOTS } from './world.js';
-import { AGES, MATS, BUILDINGS, BUILD_STEPS, WOOD_LEVELS, HOUSE_STAGES, matOf, canBuild, canAdvance, matOpen, buildLevel, standing, inBuilt, siteStep, BUILD_COIN, newVillage, MAT_FROM, BRIDGE_PLOTS } from './ages.js';
+import { AGES, MATS, BUILDINGS, BUILD_STEPS, WOOD_LEVELS, matOf, canBuild, canAdvance, matOpen, buildLevel, standing, inBuilt, siteStep, BUILD_COIN, newVillage, MAT_FROM, BRIDGE_PLOTS } from './ages.js';
 import { RECIPE_BY_ID, cannotMake } from './shop.js';
 
 // 건물 터마다 공사가 있고, 나무 시대는 Lv1~5 (레벨마다 열리는 것 하나씩), 돌 시대는 세 단계. 그 시대에 쓸 수 있는 재료만 쓴다
@@ -28,7 +28,6 @@ for (const [id, b] of Object.entries(BUILDINGS)) b.ages[0].steps.forEach((st, s)
   if (st.wood) assert.ok(!['branch', 'oak', 'pine', 'birch', 'peachwood'].some((m) => m in st && m !== 'branch'), `${b.name} Lv${s + 1}: 목재와 나무 종류 함께`);
   if (st.stone) assert.ok(!['graystone', 'redstone', 'darkstone'].some((m) => m in st), `${b.name} Lv${s + 1}: 돌멩이와 돌 종류 함께`);
 });
-for (const h of HOUSE_STAGES) for (const m of Object.keys(h.cost)) assert.ok(MATS[m].age <= h.age, `${h.name}: ${m}`);
 assert.ok(AGES[0].lv[1] === 20 && AGES[0].field === 'field');
 
 // 물건 → 묶음

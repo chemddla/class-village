@@ -10,9 +10,9 @@
 //   서버 → 학생  homeMade: [물건 id, 개수, 쓴 C] · homes: { mine: 내 집 터 번호 (0 = 없음), list: [[집 터, 이름, home], ...] }
 //                homeSync: [집 터, 이름, home] (모두에게) · homeNo: 못 한 까닭 · shopNo: 만들기를 못 한 까닭
 import { fromCm, toCm, BAG_MAX, FURN_BENCH, HOUSE_LOTS } from '../shared/world.js';
-import { SHOP_REACH, MONEY_MAX } from '../shared/shop.js';
+import { SHOP_REACH, MONEY_MAX, bagRoom, bagUsed, bagSlots, fullText } from '../shared/shop.js';
 import { pickMat, buildLevel } from '../shared/ages.js';
-import { HOUSE_ITEMS, CRAFT_MAX, cannotCraft, craftCost, craftPrice, cleanHome, lotOk, nearLot, putPart, takePart, putRoof, takeRoof, putTrim, putFurn, takeFurn, roomAt, roomBlocked, doors, cellAt } from '../shared/house.js';
+import { HOUSE_ITEMS, PARTS, CRAFT_MAX, cannotCraft, craftCost, craftPrice, cleanHome, lotOk, nearLot, putPart, takePart, putRoof, takeRoof, putTrim, putFurn, takeFurn, roomAt, roomBlocked, doors, cellAt } from '../shared/house.js';
 import * as classes from './classes.js';
 
 const GAP = 200; // 너무 빠른 연속 만들기·끼우기는 무시 (ms)
@@ -34,7 +34,11 @@ export function setupHome(room) {
   }
   // 들어온 학생의 집: { lot (0 = 집 터 없음), home } · no: 출석 번호 (체험 학생은 없음)
   room.homeJoin = (id, name, no, save) => {
-    for (const [lot, e] of room.homes) if (e.id === id) { e.name = name; return { lot, home: e.home }; }
+    for (const [lot, e] of room.homes) {
+      if (e.id !== id) continue;
+      if (e.name !== name) { e.name = name; room.broadcast?.('homeSync', [lot, name, e.home]); } // 선생님이 명단 이름을 고친 경우
+      return { lot, home: e.home };
+    }
     const home = cleanHome(save?.home);
     let lot = room.classCode ? no : lotOk(save?.lot) && !room.homes.has(save.lot) ? save.lot : HOUSE_LOTS.map((l) => l.id).find((n) => !room.homes.has(n)) ?? 0;
     if (!lotOk(lot) || room.homes.has(lot)) lot = 0; // 30번 넘는 학생 · 빈 집 터가 없음
@@ -64,6 +68,7 @@ export function setupHome(room) {
     const shop = buildLevel(room.village, 'shop');
     const why = cannotCraft(id, n, { bag: p.bag, lv: buildLevel(room.village, 'workshop'), shop, money: p.c ?? 0, have: p.bag.get(id) ?? 0, bagMax: BAG_MAX });
     if (why) { client.send('shopNo', why); return; }
+    if (bagRoom(p.bag, id, p.bl) < n) { client.send('shopNo', fullText(p.bag, id, HOUSE_ITEMS[id].name)); return; }
     const cost = craftPrice(id, shop) * n;
     p.c = Math.max(0, Math.min(MONEY_MAX, (p.c ?? 0) - cost));
     for (const [mat, k] of Object.entries(craftCost(id))) {
@@ -92,27 +97,35 @@ export function setupHome(room) {
     if (buildLevel(room.village, 'workshop') < 1) return no('가구 공방이 Lv1이 되면 집을 지을 수 있어요');
     if (inside ? roomAt(fromCm(p.x), fromCm(p.z)) !== w.lot : !nearLot(w.lot, fromCm(p.x), fromCm(p.z), BUILD_REACH)) return no(inside ? '내 집 안에 들어가서 꾸며 봐요' : `내 집 터(${w.lot}번)에 더 가까이 가 봐요`);
     const h = structuredClone(w.home);
+    const shape = shapeOf(h);
     const r = fn(h, p);
     if (r.err) return no(r.err);
     const use = r.use ?? {};
     for (const [id, k] of Object.entries(use)) if ((p.bag.get(id) ?? 0) < k) return no('가방에 그 부품이 없어요. 먼저 만들어 와요');
     for (const [id, k] of Object.entries(r.back)) if ((p.bag.get(id) ?? 0) - (use[id] ?? 0) + k > BAG_MAX) return no('가방이 꽉 차서 돌려받을 수 없어요. 가방을 조금 비워 봐요');
+    const left = (id) => (p.bag.get(id) ?? 0) - (use[id] ?? 0);
+    const kinds = bagUsed(p.bag) - Object.keys(use).filter((id) => p.bag.get(id) > 0 && left(id) <= 0).length + Object.keys(r.back).filter((id) => left(id) <= 0).length;
+    if (kinds > bagSlots(p.bl)) return no('가방 칸이 다 차서 돌려받을 수 없어요. 가방을 조금 비워 봐요');
     for (const [id, k] of Object.entries(use)) { const left = p.bag.get(id) - k; if (left > 0) p.bag.set(id, left); else p.bag.delete(id); }
     for (const [id, k] of Object.entries(r.back)) p.bag.set(id, (p.bag.get(id) ?? 0) + k);
     Object.assign(w.home, h); // room.homes 와 같은 물건이라 함께 바뀐다
     room.broadcast('homeSync', [w.lot, room.homes.get(w.lot).name, w.home]);
-    if (inside) return;
+    if (inside || shapeOf(w.home) === shape) return; // 지붕·테두리·마당 장식은 방 모양을 안 바꾼다
     // 집 모양이 바뀌면 그 집 안에 있던 친구는 문 앞으로 내보낸다 (없어진 바닥·새 벽에 갇히지 않게)
     for (const [sid, q] of room.state.players) {
       if (roomAt(fromCm(q.x), fromCm(q.z)) !== w.lot) continue;
       const c = room.clients.find((k) => k.sessionId === sid);
-      if (c) warp(c, q, doors(w.lot, w.home)[0]?.out ?? cellAt(w.lot, 2, -2));
+      if (!c) continue;
+      warp(c, q, doors(w.lot, w.home)[0]?.out ?? cellAt(w.lot, 2, -2));
+      if (c !== client) c.send('homeNo', '집 모양이 바뀌어서 밖으로 나왔어요');
     }
   };
+  const ROOM_KINDS = new Set(['floor', 'wall', 'window', 'door']);
+  const shapeOf = (h) => JSON.stringify(h.parts.filter(([id]) => ROOM_KINDS.has(HOUSE_ITEMS[id]?.def.kind)));
   const ints = (m, k) => Array.isArray(m) && m.length >= k && m.slice(0, k).every(Number.isInteger);
   const lv = () => buildLevel(room.village, 'workshop');
   room.onMessage('homePut', (client, m) => {
-    if (!ints(m.slice?.(1), 3) || typeof m[0] !== 'string' || !Object.hasOwn(HOUSE_ITEMS, m[0])) return;
+    if (!Array.isArray(m) || !ints(m.slice(1), 3) || typeof m[0] !== 'string' || !Object.hasOwn(HOUSE_ITEMS, m[0])) return;
     change(client, (h) => ({ ...putPart(h, lv(), m[0], m[1], m[2], m[3]), use: { [m[0]]: 1 } }));
   });
   room.onMessage('homeTake', (client, m) => {
@@ -187,6 +200,16 @@ export function setupHome(room) {
     warp(client, p, d.out);
     if (room.who?.get(client.sessionId)?.lot === lot) sweep(lot); // 주인이 나가면
   });
+  // 집 안에서 끼임 탈출: 그 집 문 밖으로 (문이 없거나 집이 없으면 false → 부르는 쪽이 광장으로)
+  room.homeEscape = (client, p) => {
+    const lot = roomAt(fromCm(p.x), fromCm(p.z));
+    const d = room.homes.get(lot) && doors(lot, room.homes.get(lot).home)[0];
+    if (!d) return false;
+    warp(client, p, d.out);
+    return true;
+  };
+  // '내가 있을 때만' 집: 주인이 문 말고 다른 길(쓰러짐·끼임 탈출·새 탭으로 다시 들어오기)로 떠나도 손님이 남지 않게 가끔 살핀다
+  room.clock?.setInterval(() => { for (const [lot, e] of room.homes) if (e.home.door === 1) sweep(lot); }, 3000);
   room.onMessage('homeDoor', (client, n) => {
     const p = room.state.players.get(client.sessionId);
     const w = room.who?.get(client.sessionId);

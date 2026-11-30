@@ -314,6 +314,7 @@ export const NIBBLE_MS = 260; // 톡 한 번에 입을 찌에 댔다 떼는 빠�
 export const REEL_SLACK = 0.3; // 인터넷이 늦게 닿는 만큼 봐주는 시간 (초)
 // 이 자리에서 낚시할 수 있는 물: 'river' · 'sea' · null (강둑·바닷가 가까이에 서 있어야 함)
 export function waterNear(x, z) {
+  if (z < ROOMS_Z) return null; // 집 안 (바다 너머라 바다로 잘못 셈)
   if (inField(x, z)) return Math.hypot(x - FIELD_POND.x, z - FIELD_POND.z) - FIELD_POND.r < CAST_REACH ? 'river' : null; // 들판 연못: 민물고기(강과 같은 물고기)
   const river = Math.min(Math.abs(z - riverCenterZ(x)) - RIVER_HALF_WIDTH, lakeDist(x, z)); // 호수도 민물
   const sea = shoreN(x, z) - islandN(x, z);
@@ -332,6 +333,7 @@ export function nearWater(x, z, m) {
 export const BOB_AHEAD = 0.95 * 1.7;
 // 찌가 떨어진 자리의 물: 'river' · 'sea' · null (물이 아니면 던질 수 없음)
 export function waterAt(x, z) {
+  if (z < ROOMS_Z) return null;
   if (inField(x, z)) return Math.hypot(x - FIELD_POND.x, z - FIELD_POND.z) < FIELD_POND.r - 0.15 ? 'river' : null;
   if (shoreN(x, z) - islandN(x, z) < 0.15) return 'sea'; // 물가(파도가 닿는 곳)부터 바다
   if (Math.abs(z - riverCenterZ(x)) < RIVER_HALF_WIDTH - 0.15) return 'river';
@@ -1239,6 +1241,7 @@ export const plantKind = (key) => {
 };
 // 그 자리를 팔 수 있는지: 'grass' 풀밭(흙) · 'sand' 모래 · null 못 팜 (물·광장 돌바닥·길·건물 터·집 터·나무·바위 둘레)
 export function groundKind(x, z) {
+  if (z < ROOMS_Z) return null; // 집 안 마루는 못 판다
   if (inField(x, z)) return isBlocked(x, z, 0.35) ? null : 'grass';
   if (isBlocked(x, z, 0.35)) return null;
   if (inPlaza(x, z, 0.3) || onRoad(x, z, 0.2)) return null; // 광장 돌바닥·흙길

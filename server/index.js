@@ -1008,6 +1008,12 @@ class VillageRoom extends Room {
       const px = fromCm(p.x);
       const pz = fromCm(p.z);
       const inF = inField(px, pz);
+      if (inRooms(px, pz)) { // 집 안: 문 밖으로, 문이 없으면 광장으로
+        this.unstuckAt.set(p.name, now);
+        if (!this.homeEscape(client, p)) { const to = portalArrive(PORTALS[0]); p.x = toCm(to.x); p.z = toCm(to.z); this.last.set(client.sessionId, { x: to.x, z: to.z, t: now }); client.send('fix', [p.x, p.z]); }
+        client.send('unstuck', 0);
+        return;
+      }
       const built = standing(this.village);
       for (let d = 1; d <= 12; d += 0.5) { // 가장 큰 건물 터 밖까지
         for (let k = 0; k < 24; k++) {
