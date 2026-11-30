@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { FIELD, FIELD_MAP, FIELD_POND, FIELD_MONSTERS, PORTALS, fieldEdge } from '../../shared/world.js';
 import { propParts } from './props.js';
 import { toon, windToon, swayToon, basic, paint, vertexColorToon, addOutline, curveDrop, CURVE, VIEW, TREE_TALL, instancedCells, tiled, swapLod, LOD_NEAR } from './materials.js';
-import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, FAR_SEG } from './village.js';
+import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, FAR_SEG, reedClump } from './village.js';
 import { makeLabel } from './label.js';
 import { buildPortal } from './portal.js';
 
@@ -80,12 +80,10 @@ function buildPond(group) {
   }
   group.add(new THREE.Mesh(mergeGeometries(pads), vertexColorToon));
   const reeds = [];
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 15; i++) {
     const a = rand() * Math.PI * 2;
     const d = p.r + 0.1 + rand() * 0.5;
-    const h = 0.6 + rand() * 0.5;
-    reeds.push(paint(new THREE.CylinderGeometry(0.015, 0.025, h, 4).translate(p.x + Math.cos(a) * d, h / 2, p.z + Math.sin(a) * d), 0x7da653));
-    if (i % 3 === 0) reeds.push(paint(new THREE.CapsuleGeometry(0.035, 0.14, 2, 6).translate(p.x + Math.cos(a) * d, h, p.z + Math.sin(a) * d), 0x8a5a36));
+    reedClump(rand, p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, 0.6 + rand() * 0.5, reeds);
   }
   group.add(new THREE.Mesh(mergeGeometries(reeds.map((g) => g.toNonIndexed())), windToon(0xffffff, { vertexColors: true })));
 }

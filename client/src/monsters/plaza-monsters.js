@@ -472,7 +472,11 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
   const self = { x: 0, z: 0, r: BODY_R, solid: false, kind, free: false, seen: 0, duo: null, duoCool: DUO_COOL * 0.4, napping: false, h: 0 };
   ALL.add(self);
   const hitsMon = (bx, bz) => {
-    for (const o of ALL) if (o !== self && o.solid && Math.hypot(bx - o.x, bz - o.z) < o.r + BODY_R) return true;
+    for (const o of ALL) {
+      if (o === self || !o.solid) continue;
+      const R = o.r + BODY_R, dx = bx - o.x, dz = bz - o.z;
+      if (dx < R && dx > -R && dz < R && dz > -R && Math.hypot(dx, dz) < R) return true; // 가로·세로만 봐도 먼 건 hypot 없이 거름 (몬스터마다 마을·들판 145마리를 다 봄)
+    }
     return false;
   };
   const wall = (bx, bz) => blockedAt(bx, bz, BODY_R);
@@ -2316,9 +2320,10 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       if (self.solid) {
         for (const o of ALL) {
           if (o === self || !o.solid) continue;
-          const dx = px - o.x, dz = pz - o.z;
+          const dx = px - o.x, dz = pz - o.z, R = o.r + BODY_R;
+          if (dx >= R || dx <= -R || dz >= R || dz <= -R) continue; // 가로·세로만 봐도 안 닿음 (hypot 은 느림)
           const d = Math.hypot(dx, dz);
-          const over = o.r + BODY_R - d;
+          const over = R - d;
           if (over <= 0) continue;
           const k = Math.min(over, over * PUSH * dt + 0.002);
           const a = d > 1e-4 ? Math.atan2(dx, dz) : heading + Math.PI; // 완전히 같은 자리면 뒤로

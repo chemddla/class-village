@@ -7,7 +7,7 @@ import { WebSocketTransport } from '@colyseus/ws-transport';
 import { schema, MapSchema, ArraySchema, StateView } from '@colyseus/schema';
 import {
   ANIM, ANIM_MAX, TOOLS, ARROW, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook,
-  WORLD, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind,
+  WORLD, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind,
   FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, SEEDS, HALF, FIELD, inField,
   PORTALS, PORTAL, portalArrive, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, JOB_LEVEL, canWield,
 } from '../shared/world.js';
@@ -619,7 +619,7 @@ class VillageRoom extends Room {
       const dr = new Drop();
       dr.x = toCm(x);
       dr.z = toCm(z);
-      dr.f = Math.random() < 0.15 ? 'shinystone' : 'stone';
+      dr.f = Math.random() < 0.15 ? 'shinystone' : rockStone(i).id;
       dr.k = -1;
       const id = String(++this.dropId);
       this.state.drops.set(id, dr);
@@ -1218,7 +1218,7 @@ const TEACHER_API = {
   // 마을 공동 건설: 상태 보기 · 공사 열고 닫기 · 다음 시대로 넘기기 (선생님 판단)
   village: (c) => ({ village: villageOf(c.code).v }),
   openBuild: (c, b) => changeVillage(c.code, (v) => {
-    if (!Object.hasOwn(BUILDINGS, b.id) || (ALWAYS_OPEN.includes(b.id) && !b.on)) return; // 상점·작업장은 닫을 수 없다
+    if (!Object.hasOwn(BUILDINGS, b.id) || (ALWAYS_OPEN.includes(b.id) && !b.on)) return; // 마을회관·상점·작업장은 닫을 수 없다
     v.open = v.open.filter((id) => id !== b.id);
     if (b.on) v.open.push(b.id);
   }),

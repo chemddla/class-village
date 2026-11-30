@@ -418,7 +418,6 @@ function hitFx(char, action) {
   const burst = (kind, n, [x, y, z], opts = {}) => FX.burst(kind, n, x, y, z, { floor: gy, dir, spread: 1.4, ...opts });
   const spotIdx = (kind, x, z, reach) => LIFE_SPOTS.findIndex((s) => lifeSpots.length && s.kind === kind && Math.hypot(s.x - x, s.z - z) < reach);
   const shakeSpot = (i) => { const o = lifeSpotsMesh?.children[i]; if (o) FX.shake(o, fx, fz); };
-  let strong = false;
 
   if (action === 'clubSmash' || action === 'chop') {
     // 몽둥이: 사람 → 바위 → 나무 → 땅 순서로 맞은 것을 찾는다 · 도끼: 나무
@@ -426,7 +425,7 @@ function hitFx(char, action) {
     const hx = char.x + fx * reach;
     const hz = char.z + fz * reach;
     const hits = strike ? inStrike : thrust ? inThrust : dive ? inDive : inSwing;
-    const victims = action === 'clubSmash' ? [me, ...[...others.values()].map((o) => o.char)].filter((c) => c && c !== char && hits(char.x, char.z, char.targetRot, c.x, c.z)) : [];
+    // 친구는 잠자리채로만 때릴 수 있다 (checkNetBonks): 몽둥이는 사람을 지나간다
     const rock = action === 'clubSmash' ? village.nearRock(hx, hz, 0.7) : -1;
     const tree = village.nearTree(hx, hz, action === 'chop' ? 1.2 : 0.7);
     const spot = spotIdx('tree', hx, hz, 1.3);
@@ -441,14 +440,7 @@ function hitFx(char, action) {
     }).filter(Boolean) : [];
     // 곤충: 휘두른 범위 안에 있으면 놀라 날아간다 (내가 휘둘렀을 때만 서버에 알림)
     if (action === 'clubSmash' && char === me) spookBugs((b) => b.y - gy < 2.2 && hits(char.x, char.z, char.targetRot, b.x, b.z));
-    if (victims.length || monHits.length) {
-      for (const v of victims) {
-        v.shake();
-        if (v !== me) predictOuch(v); // 사람끼리는 데미지 없이 움찔만
-        burst('star', 9, at(v.x, v.z, 1.35), { spread: Math.PI, power: 0.9 });
-        burst('dust', 4, at(v.x, v.z, 0.9), { spread: Math.PI, power: 0.5 });
-        if (v === me) strong = true;
-      }
+    if (monHits.length) {
       // 깃털이 빠지고 찌부되는 건 몬스터가 직접 하고, 여기서는 맞은 자리마다 별만 튀긴다
       for (const m of monHits) { if (m.k) burst('star', 8, at(m.x, m.z, m.y), { spread: Math.PI, power: 0.8 }); showDamage(m.dmg, m.k, m.x, gy + m.y + 0.5, m.z); }
     } else if (rock >= 0) {
@@ -574,7 +566,7 @@ function hitFx(char, action) {
     burst('stone', 6, at(char.x + fx * 0.6, char.z + fz * 0.6, 0.05), { spread: Math.PI, power: 0.9 });
   }
   // 멈칫(히트스톱)은 무언가를 세게 때리는 동작(몽둥이·목검·도끼·곡괭이)에만: 잠자리채·낚시·채집·줍기에 넣으면 렉처럼 보인다
-  if ((char === me || strong) && (action === 'clubSmash' || action === 'chop' || action === 'mine')) FX.hitstop(strike ? 0.11 : slam ? 0.08 : 0.05);
+  if (char === me && (action === 'clubSmash' || action === 'chop' || action === 'mine')) FX.hitstop(strike ? 0.11 : slam ? 0.08 : 0.05);
 }
 Character.onHit = (char, action) => hitFx(char, action);
 
@@ -600,16 +592,7 @@ function arrowHit(a, from, mine) {
   const burst = (kind, n, px, py, pz, opts = {}) => FX.burst(kind, n, px, py, pz, { floor: py - 1, dir: [a.dir.x, a.dir.z], spread: Math.PI, ...opts });
   // 꿰뚫는 화살(활 강타)은 맞힌 대상을 기억해 두고 그대로 날아가, 꿰뚫는 횟수를 다 쓴 다음 대상에서 멈춘다
   const done = () => { if (a.pierce > 0) { a.pierce--; return false; } return true; };
-  for (const c of [me, ...[...others.values()].map((o) => o.char)]) {
-    if (!c || c === from || a.struck.has(c) || Math.hypot(c.x - x, c.z - z) > ARROW_HIT_R || y > c.groundY + 1.7) continue;
-    a.struck.add(c);
-    c.shake();
-    burst('star', 8, c.x, c.groundY + 1.3, c.z, { power: 0.8 });
-    // 사람끼리는 데미지 없이 움찔만 (체력은 그대로)
-    if (c !== me) predictOuch(c);
-    else if (local.dodge <= 0 && local.hurt <= 0) { ouch(bx, bz, from); FX.hitstop(0.05); } // 구르는 중에는 피한다
-    return done();
-  }
+  // 친구는 잠자리채로만 때릴 수 있어 화살은 사람을 지나간다
   const dmg = atkOf(mine, 'bow') * a.dmg;
   let m = null;
   let k = 0;
@@ -634,19 +617,13 @@ function arrowHit(a, from, mine) {
 // 마법 볼이 사람·몬스터에 닿았는지만 본다 (몬스터는 맞는지 묻기만 하고 맞히지는 않는다: hits 가 늘 false)
 function boltTouches(a, from) {
   const { x, y, z } = a.tip;
-  for (const c of [me, ...[...others.values()].map((o) => o.char)]) {
-    if (c && c !== from && Math.hypot(c.x - x, c.z - z) <= ARROW_HIT_R * a.size && y <= c.groundY + 1.7) return true;
-  }
   let touched = false;
   for (const mon of hereMonsters()) mon.tryHit(x, z, (mx, mz) => { touched ||= Math.hypot(mx - x, mz - z) < ARROW_HIT_R * a.size; return false; });
   return touched;
 }
 // 조준선이 멈출 자리: 화살촉이 (x, y, z) 에 오면 무엇에 맞는지만 본다 (arrowHit 과 같은 둘레, 맞히지는 않음)
-// 'person'(나 빼고 다른 학생) · 'monster' · 없으면 null
+// 'monster' · 없으면 null (사람은 화살이 지나간다)
 function arrowWouldHit(x, y, z) {
-  for (const { char: c } of others.values()) {
-    if (Math.hypot(c.x - x, c.z - z) <= ARROW_HIT_R && y <= c.groundY + 1.7) return 'person';
-  }
   let touched = false;
   for (const mon of hereMonsters()) mon.tryHit(x, z, (mx, mz) => { touched ||= Math.hypot(mx - x, mz - z) < ARROW_HIT_R; return false; });
   return touched ? 'monster' : null;
@@ -658,14 +635,6 @@ function boltBurst(a, at) {
   const R = BOLT.splash * a.size; // 다 모아 쏜 큰 볼은 터지는 둘레도 크다
   if (mine) spookBugs((b) => Math.hypot(b.x - at.x, b.y - at.y, b.z - at.z) < R + 0.3); // 터진 둘레의 곤충도 놀라 날아감
   const star = (px, py, pz, dx, dz) => FX.burst('star', 8, px, py, pz, { floor: py - 1, dir: [dx, dz], spread: Math.PI, power: 0.8 });
-  for (const c of [me, ...[...others.values()].map((o) => o.char)]) {
-    if (!c || c === from || Math.hypot(c.x - at.x, c.z - at.z) > R || at.y > c.groundY + 1.7 + R) continue;
-    c.shake();
-    star(c.x, c.groundY + 1.3, c.z, c.x - at.x, c.z - at.z);
-    // 사람끼리는 데미지 없이 움찔만 (체력은 그대로)
-    if (c !== me) predictOuch(c);
-    else if (local.dodge <= 0 && local.hurt <= 0) { ouch(at.x, at.z, from); FX.hitstop(0.05); } // 구르는 중에는 피한다
-  }
   let any = false;
   for (const mon of hereMonsters()) {
     if (!mine && mon.id) continue; // 남의 마법 볼: 함께 잡는 몬스터는 쏜 학생이 보낸 피해로 (monHit)
@@ -1243,7 +1212,7 @@ function renderInv() {
 const buildPanel = $id('build-panel');
 function renderBuild() {
   if (!buildOpen || !villageBuild) return;
-  renderBuildPanel(buildPanel, { v: villageBuild, id: buildOpen, bag, send: (t, m) => { if (t === 'give') { tutFlags.gave = true; setTimeout(renderTut, 300); } room?.send(t, m); } }); // 튜토리얼: 공사에 재료를 냈다
+  renderBuildPanel(buildPanel, { v: villageBuild, id: buildOpen, bag, send: (t, m) => { if (t === 'give') { tutFlags[m[0] === 'townhall' ? 'hall' : 'gave'] = true; setTimeout(renderTut, 300); } room?.send(t, m); } }); // 튜토리얼: 공사에 재료를 냈다
 }
 function openBuild(id) {
   buildOpen = id;
@@ -1315,14 +1284,14 @@ function closeShop() {
 let tutSkipped = store.get(sessionStorage, 'tutSkip') === '1'; // 숨기기는 이 탭에서만 (다시 들어오면 또 안내)
 let tutStep = 0;
 let tutSaved = -1; // 서버가 알려 준 값 (-1 = 아직 모름)
-const tutFlags = { gave: false, hunted: false, chopped: false, ack: false }; // 상태로 알 수 없는 것: 공사에 재료를 냈다 · 몬스터를 쓰러뜨렸다 · 마지막 안내를 읽었다
+const tutFlags = { hall: false, gave: false, hunted: false, chopped: false, ack: false }; // 상태로 알 수 없는 것: 마을회관 · 다른 공사에 재료를 냈다 · 몬스터를 쓰러뜨렸다 · 마지막 안내를 읽었다
 const tut = createTutorial($id('tutorial'), {
   onSkip: () => { tutSkipped = true; store.set(sessionStorage, 'tutSkip', '1'); renderTut(); },
   onAck: () => { tutFlags.ack = true; renderTut(); },
 });
 function renderTut() {
   if (!me || tutSaved < 0) return;
-  const next = tutAdvance(Math.max(tutStep, tutSaved), { bag, money, own: ownTools, dex, lv: levelOf(myXp).lv, job: myJob, flags: tutFlags, shopLv: buildLevel(villageBuild, 'shop'), smithLv: buildLevel(villageBuild, 'smithy') });
+  const next = tutAdvance(Math.max(tutStep, tutSaved), { bag, money, own: ownTools, dex, lv: levelOf(myXp).lv, job: myJob, flags: tutFlags, shopLv: buildLevel(villageBuild, 'shop'), smithLv: buildLevel(villageBuild, 'smithy'), hallLv: buildLevel(villageBuild, 'townhall') });
   if (next > tutStep && next > tutSaved) room?.send('tut', next);
   if (next > tutStep && tutStep >= tutSaved && next < TUT.length) toast(`✅ 잘했어요! 다음: ${TUT[next].title}`);
   if (next >= TUT.length && tutStep < TUT.length && tutStep >= tutSaved) toast('🎉 마을 생활 안내를 모두 마쳤어요!');
@@ -3165,20 +3134,9 @@ function updateOthers(now) {
       char.setPose(a.x, a.z, a.r);
       char.setAnim(a.a);
     }
-    // 휘두르기 시작을 보면 내려찍는 순간에 내가 앞에 있는지 확인
-    if (HIT_DELAY[char.anim] && char.anim !== prevAnim) { o.hitAt = now + HIT_DELAY[char.anim]; o.hitAnim = char.anim; }
     // 강타 기 모으기 연출 (활 강타는 화살이 맞히므로 휘두르기 맞음 검사는 없다)
     if (STRIKE_CHARGE[char.anim] && char.anim !== prevAnim) { o.chargeAt = now + STRIKE_CHARGE[char.anim].at * 1000; o.chargeAnim = char.anim; }
     if (o.chargeAt && now >= o.chargeAt) { o.chargeAt = 0; if (char.anim === o.chargeAnim) chargeFx(char, o.chargeAnim); }
-    if (o.hitAt && char.anim !== o.hitAnim) o.hitAt = 0; // 내려찍기 전에 구르기 등으로 끊었으면 맞히지 않는다
-    if (o.hitAt && now >= o.hitAt) {
-      o.hitAt = 0;
-      const strike = STRIKE_ANIMS.has(o.hitAnim); // 강타: 더 넓게 맞고 더 아프다
-      const test = strike ? inStrike
-        : o.hitAnim === ANIM.SLASH3 ? inThrust : o.hitAnim === ANIM.DAGGER_SLAM ? inDive : inSwing;
-      // 다른 학생에게 맞으면 데미지 없이 움찔만 (체력은 그대로)
-      if (me && local.dodge <= 0 && local.hurt <= 0 && test(char.x, char.z, char.targetRot, me.x, me.z)) ouch(char.x, char.z, char);
-    }
   }
 }
 

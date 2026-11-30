@@ -49,21 +49,21 @@ export const itemName = (id) => FISH_BY_ID[id]?.name ?? BUG_BY_ID[id]?.name ?? W
 export const GOODS = SEEDS.map((sd) => ({ id: sd.id, item: sd.id, name: sd.name, price: sd.price, note: '구덩이에 심으면 꽃이 자라요' }));
 export const GOOD_BY_ID = Object.fromEntries(GOODS.map((g) => [g.id, g]));
 
-// 작업대에서 만드는 것: 재료는 shared/ages.js 의 묶음 ('목재' = 흔한 목재 아무거나)
+// 작업대에서 만드는 것: 재료는 shared/ages.js 의 묶음 ('목재' = 흔한 목재 아무거나, '참나무 목재' = 참나무만). 도끼·곡괭이는 처음 흔든 나무가 무엇이든 만들게 아무 목재
 // job: 이 직업으로 전직(Lv10)해야 만들 수 있는 무기 (없으면 누구나)
 // lv: 작업장 건물 레벨이 이만큼 되어야 만든다 (0 = 빈 터의 작업대에서도). Lv1 몽둥이 · Lv2 삽 · Lv3 잠자리채 · Lv4 낚싯대 · Lv5 직업 무기·화살
 export const RECIPES = [
-  { id: 'club', tool: 'club', name: '나무 몽둥이', lv: 1, cost: { wood: 4, stone: 2 }, note: '누구나 쓰는 무기. 들고 Z로 몬스터를 때려요' },
+  { id: 'club', tool: 'club', name: '나무 몽둥이', lv: 1, cost: { oak: 4, graystone: 2 }, note: '누구나 쓰는 무기. 들고 Z로 몬스터를 때려요' },
   { id: 'axe', tool: 'axe', name: '나무 도끼', lv: 0, cost: { wood: 3 }, note: '나무를 찍어 목재·원목을 얻어요. 목재는 나무를 F로 흔들면 떨어져요' },
   { id: 'pickaxe', tool: 'pickaxe', name: '나무 곡괭이', lv: 0, cost: { wood: 4 }, note: '바위를 찍어 돌멩이를 얻어요' },
-  { id: 'shovel', tool: 'shovel', name: '나무 삽', lv: 2, cost: { wood: 4, stone: 1 }, note: '땅을 파요' },
-  { id: 'net', tool: 'net', name: '잠자리채', lv: 3, cost: { wood: 2, fluff: 3 }, note: '날개콩 솜털로 그물을 짜요' },
-  { id: 'rod', tool: 'rod', name: '나무 낚싯대', lv: 4, cost: { wood: 3, spring: 2 }, note: '볼펜 용수철로 릴을 달아요' },
-  { id: 'woodSword', tool: 'woodSword', name: '목검', lv: 5, cost: { wood: 6, hardwood: 2, stone: 2, eraser: 3 }, job: 'warrior', note: '전사 무기' },
-  { id: 'bow', tool: 'bow', name: '나무 활', lv: 5, cost: { wood: 4, branch: 6, feather: 3, whisker: 2 }, job: 'archer', note: '궁수 무기' },
-  { id: 'staff', tool: 'staff', name: '나무 지팡이', lv: 5, cost: { wood: 4, hardwood: 1, crayon: 3 }, job: 'mage', note: '마법사 무기' },
+  { id: 'shovel', tool: 'shovel', name: '나무 삽', lv: 2, cost: { birch: 4, redstone: 1 }, note: '땅을 파요' },
+  { id: 'net', tool: 'net', name: '잠자리채', lv: 3, cost: { pine: 2, fluff: 3 }, note: '날개콩 솜털로 그물을 짜요' },
+  { id: 'rod', tool: 'rod', name: '나무 낚싯대', lv: 4, cost: { birch: 3, spring: 2 }, note: '볼펜 용수철로 릴을 달아요' },
+  { id: 'woodSword', tool: 'woodSword', name: '목검', lv: 5, cost: { oak: 6, hardwood: 2, darkstone: 2, eraser: 3 }, job: 'warrior', note: '전사 무기' },
+  { id: 'bow', tool: 'bow', name: '나무 활', lv: 5, cost: { pine: 4, branch: 6, feather: 3, whisker: 2 }, job: 'archer', note: '궁수 무기' },
+  { id: 'staff', tool: 'staff', name: '나무 지팡이', lv: 5, cost: { peachwood: 4, hardwood: 1, crayon: 3 }, job: 'mage', note: '마법사 무기' },
   { id: 'arrows', item: 'arrows', n: 10, needs: 'bow', name: '화살 10개', lv: 5, cost: { branch: 3, feather: 1 }, note: '나무 활로 쏘는 화살. 화살통에는 30개까지 들어가요' },
-  { id: 'dagger', tool: 'dagger', name: '나무 단검', lv: 5, cost: { wood: 2, stone: 2, lead: 3 }, job: 'thief', note: '도적 무기' },
+  { id: 'dagger', tool: 'dagger', name: '나무 단검', lv: 5, cost: { birch: 2, darkstone: 2, lead: 3 }, job: 'thief', note: '도적 무기' },
 ].filter((r) => !r.tool || TOOLS.includes(r.tool));
 export const RECIPE_BY_ID = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
 // 이름 뒤에 받침에 맞는 '이/가' (목재가 · 돌멩이가 · 원목이)

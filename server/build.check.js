@@ -27,7 +27,7 @@ const give = (id, mat, n) => { client.userData.giveAt = 0; handlers.give(client,
 setupBuild(room, { all: false });
 const v = room.village;
 assert.equal(v.age, 1);
-assert.deepEqual(v.open, ['shop', 'smithy', 'bridgeW', 'bridgeE'], '상점·작업장 공사는 처음부터 열려 있음');
+assert.deepEqual(v.open, ['townhall', 'shop', 'smithy', 'bridgeW', 'bridgeE'], '마을회관·상점·작업장 공사는 처음부터 열려 있음');
 assert.ok(!v.built.shop, '상점은 반이 지어야 생김');
 
 // 열리지 않은 공사 · 멀리서 내기는 안 됨
@@ -40,31 +40,43 @@ p.x = 0; p.z = 0;
 give('workshop', 'wood', 10);
 assert.match(said.at(-1)[1], /가까이/);
 
-// 낸 만큼 빠지고, 필요한 만큼만 받는다 (목재는 아무 나무 목재나, 많은 것부터)
+// 마을회관 Lv1 전에는 다른 건물에 못 낸다
+at('shop');
+give('shop', 'wood', 1);
+assert.match(said.at(-1)[1], /마을회관을 먼저/);
+assert.ok(!v.work.shop);
+
+// 낸 만큼 빠지고, 필요한 만큼만 받는다 (나무 종류마다 따로 · 회색 돌멩이는 물건 id 'stone')
 at('townhall');
 p.bag.set('pine', 300);
-give('townhall', 'wood', 999);
-assert.equal(v.work.townhall.got.wood, 60, 'Lv1 은 목재 60');
+give('townhall', 'oak', 999);
+give('townhall', 'pine', 999);
+assert.equal(v.work.townhall.got.oak, 30, 'Lv1 은 참나무 30');
 assert.equal(p.bag.get('pine') + p.bag.get('oak'), 290);
 assert.equal(p.xp, 60);
+give('townhall', 'wood', 5);
+assert.match(said.at(-1)[1], /필요 없/, '아무 목재는 마을회관에 안 씀');
 give('townhall', 'plank', 5);
 assert.match(said.at(-1)[1], /필요 없/);
 
 // 나무 시대: 레벨마다 재료를 다 채우면 한 레벨씩 오르고, Lv5 면 나무 시대 건물 완성
 p.bag.set('stone', 100);
-give('townhall', 'stone', 100);
+give('townhall', 'graystone', 100);
+assert.equal(p.bag.get('stone'), 70);
 assert.equal(buildLevel(v, 'townhall'), 1, 'Lv1');
 assert.ok(sent.some(([t, m]) => t === 'built' && m[0] === 'townhall' && m[1] === 1 && m[2] === 1), 'Lv1 알림');
-give('townhall', 'wood', 999); // Lv2: 목재 100 · 돌멩이 60
-give('townhall', 'stone', 999);
+p.bag.set('oak', 200);
+p.bag.set('birch', 100);
+p.bag.set('redstone', 100);
+for (const m of ['oak', 'birch', 'graystone', 'redstone']) give('townhall', m, 999); // Lv2
 assert.equal(buildLevel(v, 'townhall'), 2);
 p.bag.set('oakHard', 30);
-give('townhall', 'wood', 999); // Lv3: 목재 120 · 단단한 원목 20
-give('townhall', 'hardwood', 999);
+p.bag.set('peachwood', 50);
+for (const m of ['oak', 'pine', 'birch', 'peachwood', 'hardwood']) give('townhall', m, 999); // Lv3
 assert.equal(buildLevel(v, 'townhall'), 3);
-p.bag.set('stone', 100);
+p.bag.set('darkstone', 50);
 p.bag.set('loot_pigeon', 40);
-give('townhall', 'stone', 999); // Lv4: 돌멩이 100 · 깃털 20
+for (const m of ['graystone', 'redstone', 'darkstone']) give('townhall', m, 999); // Lv4
 give('townhall', 'feather', 20);
 assert.equal(buildLevel(v, 'townhall'), 4);
 assert.ok(!v.built.townhall, 'Lv4 는 아직 완성 아님');
@@ -76,7 +88,7 @@ give('townhall', 'feather', 20);
 assert.equal(v.built.townhall, 1, '마을회관 나무 건물 완성 (Lv5)');
 assert.equal(buildLevel(v, 'townhall'), 5);
 assert.ok(!v.work.townhall);
-assert.equal(v.thanks.townhall['시험'], 60 + 30 + 100 + 60 + 120 + 20 + 100 + 20 + 5 + 30 + 20);
+assert.equal(v.thanks.townhall['시험'], 90 + 160 + 140 + 120 + 55);
 assert.equal(v.age, 1, '보스 전에는 1시대');
 
 // 다음 시대 건물은 아직 못 짓는다 · 판자 다듬기도 못 한다
@@ -93,7 +105,7 @@ assert.ok(sent.some(([t, m]) => t === 'age' && m[0] === 2));
 // 2시대: 마을회관 먼저, 다른 건물은 그다음 · 작업장이 없으면 다듬기 안 됨
 at('workshop');
 p.bag.set('stone', 99);
-give('workshop', 'wood', 1);
+give('workshop', 'birch', 1);
 assert.ok(v.work.workshop, '1시대 공방은 2시대에도 지을 수 있음');
 v.built.shop = 1;
 at('shop');

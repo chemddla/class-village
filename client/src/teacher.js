@@ -246,7 +246,7 @@ function renderVillage() {
     btn.type = 'button';
     btn.className = `small${open ? ' bad' : ''}`;
     btn.textContent = open ? '공사 닫기' : '공사 열기';
-    btn.disabled = !st || (open && ALWAYS_OPEN.includes(id)); // 상점·작업장은 늘 열려 있다
+    btn.disabled = !st || (open && ALWAYS_OPEN.includes(id)); // 마을회관·상점·작업장은 늘 열려 있다
     btn.onclick = async () => {
       const r = await api('openBuild', { id, on: !open });
       if (r.village) { village = { ...r.village, code: cls.code }; renderVillage(); }

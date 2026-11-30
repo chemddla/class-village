@@ -1072,12 +1072,18 @@ export const DIG_AHEAD = 0.9; // 삽날이 땅에 닿는 자리: 몸 앞으로 �
 export const ROCK_HP = 4; // 곡괭이로 이만큼 찍으면 바위가 깨진다 (찍을 때마다 돌이 하나씩 나온다)
 export const MINE_REACH = 1.6; // 바위 둘레에서 이만큼 안이면 곡괭이가 닿는다 (m)
 export const ROCK_REGROW = 240; // 깨진 바위가 다시 생기는 시간 (초)
-// 곡괭이로 바위를 찍으면 나오는 돌 (작업장 재료): 대부분 돌멩이, 가끔 반짝이는 돌
+// 곡괭이로 바위를 찍으면 나오는 돌 (작업장 재료): 대부분 그 바위의 돌멩이, 가끔 반짝이는 돌 (어느 바위에서나)
+// tint: 바위 색 (village.js 바위 그림에 곱한다. 어느 바위에서 무슨 돌이 나오는지 보이게)
 export const STONES = [
-  { id: 'stone', name: '돌멩이', rarity: 'common', color: 0xb3ada2, price: 4 },
+  { id: 'stone', name: '회색 돌멩이', rarity: 'common', color: 0xb3ada2, tint: [1, 1, 1], price: 4 },
+  { id: 'redstone', name: '붉은 돌멩이', rarity: 'common', color: 0xc48a68, tint: [1.12, 0.82, 0.68], price: 4 },
+  { id: 'darkstone', name: '검은 돌멩이', rarity: 'common', color: 0x6c6763, tint: [0.6, 0.58, 0.58], price: 4 },
   { id: 'shinystone', name: '반짝이는 돌', rarity: 'uncommon', color: 0x9fd3e6, price: 30 },
 ];
 export const STONE_BY_ID = Object.fromEntries(STONES.map((s) => [s.id, s]));
+// 바위 번호 → 그 바위에서 나오는 흔한 돌멩이
+const ROCK_STONES = STONES.filter((s) => s.rarity === 'common');
+export const rockStone = (i) => ROCK_STONES[i % ROCK_STONES.length];
 // 화석: 땅에 금(✱)이 간 자리(화석 자리)를 파면 나온다. 희귀할수록 덜 나오고(RARITY weight) 상점에서 비싸게 판다
 // shape: 땅에 놓인 모양 (bone 뼈 · shell 조개·소용돌이 · slab 납작한 돌판 · amber 호박 · egg 알)
 // 화석 자리: 마을·들판에 늘 이만큼 있고, 파낸 자리는 respawn 초 뒤 다른 곳에 새로 생긴다. reach: 이만큼 가까이 파야 나온다 (m)

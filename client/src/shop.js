@@ -97,7 +97,7 @@ export function renderMakePanel(el, { bag, own, lv, job, smith = 0, arrows = 0, 
   if (smith < 5) h += `<p class="inv-help">작업장 레벨이 오를 때마다 만들 수 있는 도구가 하나씩 늘어요 (Lv1 몽둥이 · Lv2 삽 · Lv3 잠자리채 · Lv4 낚싯대 · Lv5 직업 무기). 작업장 터 표지판 앞에서 F로 반 친구들과 레벨을 올려요.</p>`;
   // 가방의 재료: 목재·돌은 늘 보이고, 몬스터 부산물은 가진 것만
   const loot = [...new Set(LOOT.map((l) => l.mat))].filter((m) => countMat(bag, m) > 0);
-  const mats = ['wood', 'branch', 'hardwood', 'stone', 'shinystone', ...loot].map((m) => `${MATS[m].name} ${countMat(bag, m)}`).join(' · ');
+  const mats = ['oak', 'pine', 'birch', 'peachwood', 'branch', 'hardwood', 'graystone', 'redstone', 'darkstone', 'shinystone', ...loot].map((m) => `${MATS[m].name} ${countMat(bag, m)}`).join(' · ');
   h += `<p class="inv-help">가방: ${mats}</p>`;
   // 작업장 레벨 순서로 (지금 만들 수 있는 것이 위에)
   for (const r of [...RECIPES].sort((x, y) => (x.lv ?? 0) - (y.lv ?? 0))) {
@@ -111,12 +111,12 @@ export function renderMakePanel(el, { bag, own, lv, job, smith = 0, arrows = 0, 
           : `<div class="btns"><button type="button" data-make="${r.id}" ${why ? 'disabled' : ''}>만들기</button>${why ? `<span class="note">${esc(why)}</span>` : ''}</div>`)
       + '</div>';
   }
-  h += `<p class="inv-help">목재는 도끼로 나무를, 돌멩이는 곡괭이로 바위를 찍어 얻어요. 깃털·솜털·연필심 같은 부산물은 몬스터를 쓰러뜨리면 떨어져요. Lv ${JOB_LEVEL}에 전직하면 그 직업 무기를 만들 수 있어요.</p>`;
+  h += `<p class="inv-help">목재는 도끼로 나무를, 돌멩이는 곡괭이로 바위를 찍어 얻어요. 나무마다 다른 목재가, 바위 색마다 다른 돌멩이(회색·붉은·검은)가 나와요. 깃털·솜털·연필심 같은 부산물은 몬스터를 쓰러뜨리면 떨어져요. Lv ${JOB_LEVEL}에 전직하면 그 직업 무기를 만들 수 있어요.</p>`;
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-make]')) b.onclick = () => send('make', b.dataset.make);
 }
 
-// ── 튜토리얼: 마을 생활을 하나씩. done(c): 이 단계를 했는지 (c = { bag, money, own, dex, lv, job, flags, shopLv, smithLv: 상점·작업장 건물 레벨 }) ──
+// ── 튜토리얼: 마을 생활을 하나씩. done(c): 이 단계를 했는지 (c = { bag, money, own, dex, lv, job, flags, shopLv, smithLv, hallLv: 상점·작업장·마을회관 건물 레벨 }) ──
 const hasItem = (bag, test) => [...bag].some(([id, n]) => n > 0 && test(id));
 export const TUT = [
   { icon: '🌳', title: '나무 흔들기', say: {},
@@ -131,11 +131,14 @@ export const TUT = [
   { icon: '🪨', title: '바위 캐기', say: {},
     text: '<b>R</b>로 곡괭이를 들고 바위 앞에서 <b>G</b>로 찍어요. 깨진 바위에서 나온 돌멩이를 <b>F</b>로 주워요. 돌도 <b>건축·제작 재료</b>예요.',
     done: (c) => hasItem(c.bag, (id) => STONE_BY_ID[id]) },
-  { icon: '🏗️', title: '마을 건물 함께 짓기', say: {},
-    text: '<b>건물 터 표지판</b> 앞에서 <b>F</b>를 누르고, 목재나 돌을 공사에 내요. 건물은 <b>Lv1~5</b>까지 올라가고, 레벨이 오를 때마다 기능이 하나씩 열려요. <b>작업장</b>(동쪽 큰길)은 만들 수 있는 도구가, <b>상점</b>(서쪽 큰길)은 팔 수 있는 물건이 늘어나요.',
+  { icon: '🏛️', title: '마을회관 함께 짓기', say: {},
+    text: '광장 <b>남쪽(아래쪽) 큰길</b> <b>마을회관 터 표지판</b> 앞에서 <b>F</b>를 누르고, 목재와 돌을 공사에 내요. 마을회관이 <b>Lv1</b>이 되어야 다른 건물을 짓거나 레벨을 올릴 수 있어요. 반 친구들과 함께 채워요!',
+    done: (c) => c.flags.hall || c.hallLv >= 1 },
+  { icon: '🏗️', title: '작업장·상점 짓기', say: {},
+    text: '마을회관이 <b>Lv1</b>이 되면(아직이면 친구들과 마을회관을 더 채워요) <b>작업장</b>(동쪽 큰길)과 <b>상점</b>(서쪽 큰길) 표지판에도 재료를 내요. 건물은 <b>Lv1~5</b>까지 올라가고, 레벨이 오를 때마다 기능이 하나씩 열려요. 작업장은 만들 수 있는 도구가, 상점은 팔 수 있는 물건이 늘어나요.',
     done: (c) => c.flags.gave },
   { icon: '🏏', title: '몽둥이 만들기', say: {},
-    text: '<b>작업장</b>이 Lv1이 되면 작업대에서 <b>나무 몽둥이</b>(목재 4 · 돌멩이 2)를 만들어요. 무기가 생기면 오른쪽에 <b>Z 공격</b>·<b>A 강타</b> 버튼이 나타나요.',
+    text: '<b>작업장</b>이 Lv1이 되면 작업대에서 <b>나무 몽둥이</b>(참나무 목재 4 · 회색 돌멩이 2)를 만들어요. 무기가 생기면 오른쪽에 <b>Z 공격</b>·<b>A 강타</b> 버튼이 나타나요.',
     done: (c) => c.own.includes('club') || c.smithLv < 1 }, // 작업장이 아직 Lv1 이 아니면 넘어간다
   { icon: '⚔️', title: '사냥하기', say: {},
     text: '가방(<b>I</b>)에서 몽둥이를 퀵슬롯에 넣고 <b>Q</b>로 들어요. 숲속 몬스터나 광장 포탈 너머 들판 몬스터를 <b>Z</b>로 때려 쓰러뜨려요. 몬스터마다 <b>전용 부산물</b>(깃털·연필심 등)이 떨어지는데, 도구·무기를 만들고 건물을 짓는 재료예요.',

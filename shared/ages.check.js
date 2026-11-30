@@ -35,7 +35,10 @@ assert.deepEqual(standing({ built: { townhall: 1 }, work: { shop: { s: 1, got: {
 
 // 열림 규칙
 const v = { age: 1, built: {}, bossDown: [] };
-assert.ok(canBuild(v, 'townhall') && canBuild(v, 'shop'));
+assert.ok(canBuild(v, 'townhall') && canBuild(v, 'bridgeW'));
+assert.ok(!canBuild(v, 'shop'), '1시대도 마을회관 Lv1 전에는 다른 건물을 못 지음');
+v.work = { townhall: { s: 1, got: {} } };
+assert.ok(canBuild(v, 'shop'), '마을회관 Lv1 이면 지을 수 있음');
 assert.ok(!matOpen(v, 'plank') && matOpen(v, 'wood'));
 v.built.townhall = 1; v.built.shop = 1;
 assert.ok(!canBuild(v, 'townhall'), '1시대에는 2시대 공사를 못 함');

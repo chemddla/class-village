@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import {
   WORLD, HALF, LAKES, lakeEdge, lakeDist, MEADOWS, terrainH, PLOTS, plotSign, HOUSE_LOTS, HOUSE_LOT, ROADS, onRoad, inPlaza, BRIDGE, SPAWN, PLAZA, PLAZA_PAVED, RIVER_HALF_WIDTH, RIVER_BANK_CLEAR, riverCenterZ,
   islandN, shoreN, islandRadius, BEACH, FISH, FISH_APPROACH, LURE_HESITATE, NIBBLE_MS, shadowLen, rollFish, NOTICE,
-  fruitOf, FIELD_POND, inField, FRUIT_MAX, PORTALS, WOOD_BY_ID, LIFE_SPOTS, STONE_BY_ID, DIG_HOLE, ROCKS_GONE, TREES_DOWN,
+  fruitOf, FIELD_POND, inField, FRUIT_MAX, PORTALS, WOOD_BY_ID, LIFE_SPOTS, STONE_BY_ID, rockStone, DIG_HOLE, ROCKS_GONE, TREES_DOWN,
   FOSSIL_BY_ID, FLOWER_BY_ID, SEED_BY_ID,
 } from '../../shared/world.js';
 import { buildPortal } from './portal.js';
@@ -783,14 +783,18 @@ function buildRocks(group) {
   const Y = new THREE.Vector3(0, 1, 0);
   const sc = new THREE.Vector3();
   const pos = new THREE.Vector3();
+  const tintCol = new THREE.Color();
   const put = (mesh, j, i, ox = 0, oz = 0) => {
     const r = WORLD.rocks[i];
     q.setFromAxisAngle(Y, r.rot);
     mesh.setMatrixAt(j, m.compose(pos.set(r.x + ox, 0, r.z + oz), q, sc.setScalar(r.s)));
     mesh.instanceMatrix.needsUpdate = true;
+    if (!mesh.instanceColor || ox || oz) return; // 흔들 때는 색 그대로
+    mesh.setColorAt(j, tintCol.setRGB(...rockStone(i).tint)); // 바위 종류마다 나오는 돌멩이 색
+    mesh.instanceColor.needsUpdate = true;
   };
   // 칸으로 나눠 화면에 드는 칸만 그린다
-  const at = instancedCells(group, WORLD.rocks, (n) => addOutline(new THREE.InstancedMesh(geo, rockMat, n)), put, { tall: 2 });
+  const at = instancedCells(group, WORLD.rocks, (n) => { const mesh = new THREE.InstancedMesh(geo, rockMat, n); mesh.setColorAt(0, new THREE.Color()); return addOutline(mesh); }, put, { tall: 2 });
   const place = (i, ox, oz) => put(at[i].mesh, at[i].j, i, ox, oz);
   const active = new Map();
   const gone = new Set();
@@ -954,6 +958,23 @@ function buildPlaza(group) {
   group.add(new THREE.Mesh(mergeGeometries(stone), vertexColorToon));
 }
 
+// 물가 부들 한 포기: 칼처럼 넓적한 잎 몇 장이 벌어지고, 반쯤은 갈색 이삭 대가 솟음 (뿌리 y=0, out 에 도형을 담음)
+export function reedClump(rand, x, z, h, out) {
+  const n = 4 + Math.floor(rand() * 3);
+  for (let k = 0; k < n; k++) {
+    const lh = h * (0.5 + rand() * 0.5);
+    out.push(paint(new THREE.ConeGeometry(0.05, lh, 3).scale(1, 1, 0.3).translate(0, lh / 2, 0)
+      .rotateZ(0.1 + rand() * 0.35).rotateY(rand() * Math.PI * 2)
+      .translate(x + (rand() - 0.5) * 0.12, 0, z + (rand() - 0.5) * 0.12), k % 2 ? 0x7da653 : 0x93bd5f));
+  }
+  if (rand() < 0.5) {
+    const sh = h * 1.15;
+    out.push(paint(new THREE.CylinderGeometry(0.01, 0.016, sh, 4).translate(x, sh / 2, z), 0x6f9446));
+    out.push(paint(new THREE.CapsuleGeometry(0.045, 0.18, 2, 6).translate(x, sh - 0.08, z), 0x8a5a36));
+    out.push(paint(new THREE.ConeGeometry(0.008, 0.1, 3).translate(x, sh + 0.09, z), 0x6f9446)); // 이삭 위 가는 끝
+  }
+}
+
 // 숲속 호수: 물결치는 가장자리를 따른 물 + 연잎 + 물가 갈대 (들판 연못과 같은 모양)
 function buildLakes(group) {
   const rand = seeded(91);
@@ -980,16 +1001,12 @@ function buildLakes(group) {
         .translate(l.x + Math.cos(a) * d, -0.05, l.z + Math.sin(a) * d), i % 2 ? 0x6fb555 : 0x82c464));
       if (i % 4 === 0) pads.push(paint(new THREE.SphereGeometry(0.09, 8, 5).scale(1, 0.6, 1).translate(l.x + Math.cos(a) * d, 0.0, l.z + Math.sin(a) * d), 0xffc2d6)); // 연꽃
     }
-    const reedN = Math.round(l.r * 7);
+    const reedN = Math.round(l.r * 4);
     for (let i = 0; i < reedN; i++) {
       const a = rand() * Math.PI * 2;
       if (Math.sin(a * 2 + l.x) > 0.55) continue; // 갈대 없는 물가도 남겨 낚시 자리로
       const d = lakeEdge(l, a) + 0.05 + rand() * 0.5;
-      const h = 0.6 + rand() * 0.6;
-      const x = l.x + Math.cos(a) * d;
-      const z = l.z + Math.sin(a) * d;
-      reeds.push(paint(new THREE.CylinderGeometry(0.015, 0.025, h, 4).translate(x, h / 2, z), 0x7da653));
-      if (i % 3 === 0) reeds.push(paint(new THREE.CapsuleGeometry(0.035, 0.14, 2, 6).translate(x, h, z), 0x8a5a36));
+      reedClump(rand, l.x + Math.cos(a) * d, l.z + Math.sin(a) * d, 0.6 + rand() * 0.6, reeds);
     }
   }
   group.add(new THREE.Mesh(mergeGeometries(pads.map((g) => g.toNonIndexed())), vertexColorToon));
