@@ -39,6 +39,8 @@ export const MATS = {
   // 2시대: 작업장에서 다듬는다 (목재 3 → 판자 1, 돌멩이 3 → 돌블록 1). 1시대에는 만들 수도 쓸 수도 없다
   plank: { name: '판자', age: 2, has: (id) => id === 'plank', from: { wood: 3 } },
   stoneblock: { name: '돌블록', age: 2, has: (id) => id === 'stoneblock', from: { stone: 3 } },
+  // 돈 (가방이 아니라 Player.c 에서 낸다): 상점이 서면 공사 단계마다 함께 낸다 (siteStep)
+  coin: { name: '돈', age: 1, has: () => false },
 };
 // 작업장에서 다듬어 만드는 물건 (가방에 들어간다)
 export const CRAFTED = [
@@ -165,12 +167,19 @@ export function cleanVillage(v, all = false) {
   return out;
 }
 // 지금 짓고 있는 단계: { age: 짓는 시대, s: 단계 번호, need: { 묶음: 필요한 양 }, got: { 묶음: 모인 양 } } (지을 게 없으면 null)
+// 상점이 Lv1 로 서면(팔아서 돈을 벌 수 있으면) 공사 단계마다 돈도 낸다: 그 단계 재료 1개에 BUILD_COIN C
+// 상점보다 먼저 열리는 건물(마을회관·상점·작업장·다리)의 첫 Lv1 은 늘 공짜, 레벨 올리기와 나중에 여는 건물은 돈이 든다
+export const BUILD_COIN = 2;
+const FREE_LV1 = ['townhall', 'shop', 'smithy', 'bridgeW', 'bridgeE'];
+const needsCoin = (v, id, age, s) => buildLevel(v, 'shop') >= 1 && !(age === 1 && s === 0 && FREE_LV1.includes(id));
 export function siteStep(v, id) {
   const b = BUILDINGS[id];
   const age = builtAge(v, id) + 1;
   if (!b || age > b.ages.length) return null;
   const w = v.work?.[id] ?? { s: 0, got: {} };
-  return { age, s: w.s, need: b.ages[age - 1].steps[w.s], got: w.got };
+  const step = b.ages[age - 1].steps[w.s];
+  const need = needsCoin(v, id, age, w.s) ? { ...step, coin: BUILD_COIN * Object.values(step).reduce((s, n) => s + n, 0) } : step;
+  return { age, s: w.s, need, got: w.got };
 }
 // 가방(Map 또는 [id, 개수] 목록)에서 이 묶음에 드는 물건을 가장 많은 것부터 n 개까지 고른다: [[물건 id, 개수], …]
 export function pickMat(bag, mat, n) {

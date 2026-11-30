@@ -7,7 +7,7 @@ import { WebSocketTransport } from '@colyseus/ws-transport';
 import { schema, MapSchema, ArraySchema, StateView } from '@colyseus/schema';
 import {
   ANIM, ANIM_MAX, TOOLS, ARROW, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook,
-  WORLD, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind,
+  WORLD, FRUITS, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind,
   FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, SEEDS, HALF, FIELD, inField,
   PORTALS, PORTAL, portalArrive, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, canWield,
 } from '../shared/world.js';
@@ -666,6 +666,17 @@ class VillageRoom extends Room {
       this.dropAt.delete(String(id));
       p.bag.set(d.f, have + 1);
       p.xp += XP.grab;
+    });
+
+    // 과일 먹기: [과일 이름]. 가방에서 하나 뺀다 (체력은 화면이 세므로 화면이 채운다)
+    this.onMessage('eat', (client, item) => {
+      const p = this.state.players.get(client.sessionId);
+      if (!p || !FRUITS.includes(item) || !(p.bag.get(item) > 0)) return;
+      const now = Date.now();
+      if (now - (client.userData?.eatAt ?? 0) < 400) return;
+      client.userData = { ...client.userData, eatAt: now };
+      const n = p.bag.get(item) - 1;
+      if (n > 0) p.bag.set(item, n); else p.bag.delete(item);
     });
 
     // 가방 물건 버리기: [물건 id]. 하나를 내 발 옆 땅에 놓는다 (누구나 주울 수 있고 DROP_LIFE 뒤 사라짐)

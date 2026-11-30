@@ -72,19 +72,26 @@ export function setupBuild(room, { all }) {
     const st = siteStep(v, id);
     const left = (st.need[mat] ?? 0) - (st.got[mat] ?? 0);
     if (left <= 0) return no(`이 단계에는 ${MATS[mat].name}이(가) 더 필요 없어요`);
-    const take = pickMat(p.bag, mat, Math.min(n, left));
-    const k = take.reduce((s, [, t]) => s + t, 0);
-    if (!k) return no(`가방에 ${MATS[mat].name}이(가) 없어요`);
-    for (const [item, t] of take) {
-      const have = (p.bag.get(item) ?? 0) - t;
-      if (have > 0) p.bag.set(item, have); else p.bag.delete(item);
+    let k;
+    if (mat === 'coin') { // 돈은 가방이 아니라 가진 C 에서 (경험치는 주지 않는다)
+      k = Math.min(n, left, p.c ?? 0);
+      if (!k) return no('가진 돈(C)이 없어요. 상점에서 모은 것을 팔아 벌어요');
+      p.c -= k;
+    } else {
+      const take = pickMat(p.bag, mat, Math.min(n, left));
+      k = take.reduce((s, [, t]) => s + t, 0);
+      if (!k) return no(`가방에 ${MATS[mat].name}이(가) 없어요`);
+      for (const [item, t] of take) {
+        const have = (p.bag.get(item) ?? 0) - t;
+        if (have > 0) p.bag.set(item, have); else p.bag.delete(item);
+      }
     }
     const w = (v.work[id] ??= { s: 0, got: {} });
     w.got[mat] = (w.got[mat] ?? 0) + k;
     const name = p.name.slice(0, 12);
     const t = (v.thanks[id] ??= {});
-    t[name] = (t[name] ?? 0) + k;
-    p.xp += k; // 재료 1개당 경험치 1
+    if (mat !== 'coin') t[name] = (t[name] ?? 0) + k;
+    if (mat !== 'coin') p.xp += k; // 재료 1개당 경험치 1
     // 이 단계 재료가 다 찼으면 다음 단계로 (나무 시대는 레벨이 하나 오른다). 마지막 단계까지 채우면 그 시대 건물 완성
     const steps = BUILDINGS[id].ages[st.age - 1].steps.length;
     if (Object.entries(st.need).every(([mm, q]) => (w.got[mm] ?? 0) >= q)) {

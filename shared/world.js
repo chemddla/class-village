@@ -75,6 +75,7 @@ export const LIFE_SPOTS = []; // 광장 가운데 체험용 나무는 없앴다 
 // 과일 나무 종류. 마을마다 '주된 과일' 하나가 정해져 마을 과일나무에 열린다 (다른 과일은 나중에 상점에서 산다)
 export const FRUITS = ['peach', 'apple', 'orange', 'pear'];
 export const FRUIT_NAMES = { peach: '복숭아', apple: '사과', orange: '오렌지', pear: '배' };
+export const FRUIT_HEAL = 30; // 과일 하나를 먹으면 차는 체력
 export const VILLAGE_FRUIT = 'peach'; // 마을 과일나무에 열리는 과일
 export const FIELD_FRUIT = 'apple'; // 들판 과일나무에 열리는 과일
 export const FRUIT_MAX = 5; // 과일나무 한 그루에 열리는 개수

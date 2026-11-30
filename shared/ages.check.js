@@ -1,7 +1,8 @@
 // 마을 시대 규칙 자가 점검: node shared/ages.check.js
 import assert from 'node:assert/strict';
 import { PLOTS } from './world.js';
-import { AGES, MATS, BUILDINGS, BUILD_STEPS, WOOD_LEVELS, HOUSE_STAGES, matOf, canBuild, canAdvance, matOpen, buildLevel, standing } from './ages.js';
+import { AGES, MATS, BUILDINGS, BUILD_STEPS, WOOD_LEVELS, HOUSE_STAGES, matOf, canBuild, canAdvance, matOpen, buildLevel, standing, siteStep, BUILD_COIN, newVillage } from './ages.js';
+import { RECIPE_BY_ID, cannotMake } from './shop.js';
 
 // 건물 터마다 공사가 있고, 나무 시대는 Lv1~5 (레벨마다 열리는 것 하나씩), 돌 시대는 세 단계. 그 시대에 쓸 수 있는 재료만 쓴다
 for (const p of PLOTS) assert.ok(BUILDINGS[p.id], `${p.name} 공사 없음`);
@@ -54,4 +55,22 @@ assert.ok(canBuild(v, 'smithy'), '1시대 건물은 시대가 바뀌어도 지�
 v.built.townhall = 2;
 assert.ok(canBuild(v, 'shop'));
 assert.ok(!canAdvance(v), '마지막 시대');
+// 상점이 Lv1 로 서기 전에는 돈이 안 들고, 선 뒤로는 공사·제작에 돈이 든다
+{
+  const w = newVillage();
+  assert.equal(siteStep(w, 'townhall').need.coin, undefined);
+  w.work.shop = { s: 1, got: {} }; // 상점 Lv1
+  assert.equal(siteStep(w, 'townhall').need.coin, undefined, '상점보다 먼저 여는 건물의 Lv1 은 공짜');
+  assert.equal(siteStep(w, 'bridgeW').need.coin, undefined);
+  assert.equal(siteStep(w, 'board').need.coin, BUILD_COIN * 10, '나중에 여는 건물은 Lv1 도 돈');
+  w.work.townhall = { s: 1, got: {} }; // 마을회관 Lv2 올리기
+  assert.equal(siteStep(w, 'townhall').need.coin, BUILD_COIN * 160);
+  assert.equal(siteStep(w, 'shop').need.coin, BUILD_COIN * 80, '상점 Lv2 올리기도 돈');
+  const c = { bag: new Map([['oak', 9]]), own: [], lv: 1, job: '', smith: 0 };
+  const g = { ...c, bag: new Map([['oak', 9], ['stone', 9]]), smith: 1 };
+  assert.equal(cannotMake(RECIPE_BY_ID.club, g), '');
+  assert.match(cannotMake(RECIPE_BY_ID.club, { ...g, shop: 1, money: 29 }), /돈이 모자라요/);
+  assert.equal(cannotMake(RECIPE_BY_ID.club, { ...g, shop: 1, money: 30 }), '');
+  assert.equal(cannotMake(RECIPE_BY_ID.axe, { ...c, shop: 1, money: 0 }), '', '도끼는 늘 공짜');
+}
 console.log('ages.check: ok');

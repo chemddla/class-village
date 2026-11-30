@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Client, getStateCallbacks } from 'colyseus.js';
 import {
   ANIM, COLORS, TOOLS, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
-  ARROW, BOLT, PORTALS, PORTAL, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FRUIT_NAMES, fruitOf, BAG_MAX, GRAB_REACH, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, statsOf, abilitiesOf, defCut, dmgRoll, MON_CRIT_MULT, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS,
+  ARROW, BOLT, PORTALS, PORTAL, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FRUIT_NAMES, FRUIT_HEAL, fruitOf, BAG_MAX, GRAB_REACH, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, statsOf, abilitiesOf, defCut, dmgRoll, MON_CRIT_MULT, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS,
   SKILLS, SKILL_TYPES, SKILL_QUESTS, inStrike, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, PICK_FLOWER_REACH, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
   BUILT_HOOK, PLOTS,
 } from '../../shared/world.js';
@@ -1117,9 +1117,23 @@ function renderInv() {
     };
     return b;
   };
+  // 과일: 구덩이 옆이면 심고, 아니면 먹어서 체력을 채운다
   for (const f of FRUITS.filter((x) => bag.get(x) > 0)) {
-    add(`f:${f}`, plantable(cell(FRUIT_ICON[f], { count: bag.get(f), title: `${FRUIT_NAMES[f]} ×${bag.get(f)}` }), f, FRUIT_NAMES[f],
-      `${FRUIT_NAMES[f]} ×${bag.get(f)}: 상점이 열리면 팔 수 있어요. 심으면 어린 과일나무로 자라요`));
+    const b = cell(FRUIT_ICON[f], { count: bag.get(f), title: `${FRUIT_NAMES[f]} ×${bag.get(f)}` });
+    b.onclick = () => {
+      const name = FRUIT_NAMES[f];
+      if (plantItem(f, name)) invInfo = `${eul(name)} 구덩이에 심었어요`;
+      else if (!me || stats.hp >= ab.hpMax) invInfo = `${name} ×${bag.get(f)}: 누르면 먹어서 체력이 ${FRUIT_HEAL} 차요 (지금은 체력이 가득해요). 구덩이 옆에서 누르면 심고, 상점에서 팔 수도 있어요`;
+      else {
+        room?.send('eat', f);
+        const heal = Math.min(FRUIT_HEAL, ab.hpMax - stats.hp);
+        stats.hp += heal;
+        FX.damage(`+${Math.round(heal)} HP`, me.x, me.groundY + 2.2, me.z, '#6fdc7a');
+        invInfo = `${FRUIT_ICON[f]} ${eul(name)} 먹었어요! 체력 +${Math.round(heal)}`;
+      }
+      renderInv();
+    };
+    add(`f:${f}`, b);
   }
   for (const fl of FLOWER_ITEMS.filter((x) => bag.get(x.id) > 0)) {
     add(`flower:${fl.id}`, info(cell('🌸', { count: bag.get(fl.id), title: `${fl.name} ×${bag.get(fl.id)}`, color: `#${fl.color.toString(16).padStart(6, '0')}` }),
@@ -1207,7 +1221,7 @@ function renderInv() {
 
   const help = document.createElement('p');
   help.className = 'inv-help inv-info';
-  help.textContent = invInfo || '무기를 누르거나 퀵슬롯 칸으로 끌어다 놓아 넣어요. 가방 칸끼리 끌어다 놓으면 자리를 옮겨요. 과일은 나무를 F로 흔들어, 물고기는 물가에서 G로 낚시해, 곤충은 잠자리채(R)를 들고 G로 잡아, 목재는 도끼로 나무를, 돌은 곡괭이로 바위를 찍어 떨어진 것을 F로 주워 모아요(작업장 재료). 생활 도구는 많이 쓰면 부서져요.';
+  help.textContent = invInfo || '무기를 누르거나 퀵슬롯 칸으로 끌어다 놓아 넣어요. 가방 칸끼리 끌어다 놓으면 자리를 옮겨요. 과일은 나무를 F로 흔들어 모으고 누르면 먹어 체력이 차요, 물고기는 물가에서 G로 낚시해, 곤충은 잠자리채(R)를 들고 G로 잡아, 목재는 도끼로 나무를, 돌은 곡괭이로 바위를 찍어 떨어진 것을 F로 주워 모아요(작업장 재료). 생활 도구는 많이 쓰면 부서져요.';
   ui.inv.appendChild(help);
 }
 
@@ -1215,7 +1229,7 @@ function renderInv() {
 const buildPanel = $id('build-panel');
 function renderBuild() {
   if (!buildOpen || !villageBuild) return;
-  renderBuildPanel(buildPanel, { v: villageBuild, id: buildOpen, bag, send: (t, m) => { if (t === 'give') { tutFlags[m[0] === 'townhall' ? 'hall' : 'gave'] = true; setTimeout(renderTut, 300); } room?.send(t, m); } }); // 튜토리얼: 공사에 재료를 냈다
+  renderBuildPanel(buildPanel, { v: villageBuild, id: buildOpen, bag, money, send: (t, m) => { if (t === 'give') { tutFlags[m[0] === 'townhall' ? 'hall' : 'gave'] = true; setTimeout(renderTut, 300); } room?.send(t, m); } }); // 튜토리얼: 공사에 재료를 냈다
 }
 function openBuild(id) {
   buildOpen = id;
@@ -1263,12 +1277,13 @@ function setMoney(v, prev) {
   moneyEl.querySelector('em').textContent = fmtC(v);
   if (prev !== undefined && v > prev) { moneyEl.classList.remove('gain'); void moneyEl.offsetWidth; moneyEl.classList.add('gain'); }
   renderShop();
+  renderBuild();
   renderTut();
 }
 function renderShop() {
   const send = (t, m) => room?.send(t, m);
   if (shopOpen === 'shop') renderShopPanel(shopPanel, { tab: shopTab, bag, money, own: ownTools, shopLv: buildLevel(villageBuild, 'shop'), send, setTab: (t) => { shopTab = t; renderShop(); } });
-  else if (shopOpen === 'make') renderMakePanel(shopPanel, { bag, own: ownTools, lv: levelOf(myXp).lv, job: myJob, smith: buildLevel(villageBuild, 'smithy'), arrows: local.arrows, send });
+  else if (shopOpen === 'make') renderMakePanel(shopPanel, { bag, own: ownTools, lv: levelOf(myXp).lv, job: myJob, smith: buildLevel(villageBuild, 'smithy'), shop: buildLevel(villageBuild, 'shop'), money, arrows: local.arrows, send });
 }
 function openShop(which = 'shop') {
   shopOpen = which;

@@ -369,7 +369,7 @@ export function createBuildSites(scene) {
 
 // ── 공사 창 ──
 // 가방(bag: Map 물건 id → 개수)에서 묶음마다 몇 개 있는지 세어, 낼 수 있는 버튼을 보여 준다
-export function renderBuildPanel(el, { v, id, bag, send }) {
+export function renderBuildPanel(el, { v, id, bag, money = 0, send }) {
   const b = BUILDINGS[id];
   const done = builtAge(v, id);
   const st = siteStep(v, id);
@@ -392,15 +392,17 @@ export function renderBuildPanel(el, { v, id, bag, send }) {
       + stepNames(st.age, id).map((n, i) => `<span class="${i < st.s ? 'done' : i === st.s ? 'now' : ''}">${i < st.s ? '✔ ' : ''}${n}</span>`).join('') + '</div>';
     for (const [m, need] of Object.entries(st.need)) {
       const got = Math.min(need, st.got[m] ?? 0);
-      const have = countMat(bag, m);
+      const coin = m === 'coin'; // 돈은 가방이 아니라 가진 C 에서 낸다
+      const have = coin ? money : countMat(bag, m);
       const full = got >= need;
-      h += `<div class="build-mat${full ? ' full' : ''}"><div class="nm">${MATS[m].name} <small>${got} / ${need}</small> <span class="have">가방 ${have}</span></div>`
+      h += `<div class="build-mat${full ? ' full' : ''}"><div class="nm">${coin ? '💰 돈' : MATS[m].name} <small>${got} / ${need}${coin ? ' C' : ''}</small> <span class="have">${coin ? `가진 돈 ${have} C` : `가방 ${have}`}</span></div>`
         + `<div class="bar"><i style="width:${(got / need) * 100}%"></i></div>`
-        + (full ? '' : `<div class="btns">${[1, 10].map((n) => `<button type="button" data-m="${m}" data-n="${n}" ${have ? '' : 'disabled'}>${n}개</button>`).join('')}`
+        + (full ? '' : `<div class="btns">${(coin ? [10, 100] : [1, 10]).map((n) => `<button type="button" data-m="${m}" data-n="${n}" ${have ? '' : 'disabled'}>${n}${coin ? ' C' : '개'}</button>`).join('')}`
           + `<button type="button" data-m="${m}" data-n="999" ${have ? '' : 'disabled'}>전부</button></div>`)
         + '</div>';
     }
-    h += '<p class="inv-help">재료 1개를 낼 때마다 경험치 1을 받아요. \'목재\'는 어느 나무 목재든 돼요.</p>';
+    h += '<p class="inv-help">재료 1개를 낼 때마다 경험치 1을 받아요. \'목재\'는 어느 나무 목재든 돼요.'
+      + (st.need.coin ? '<br>💰 상점이 생긴 뒤로는 공사에 돈도 들어요. 상점에서 모은 것을 팔아 벌어요.' : '') + '</p>';
   }
   // 작업장: 다듬기 (2시대부터)
   if (id === 'smithy' && done) {
@@ -450,7 +452,7 @@ export function renderProgress(el, v) {
     const state = done ? `${ageOf(done).name} 완성` : lv ? `Lv${lv}` : '빈 터';
     let need = 0;
     let got = 0;
-    for (const [m, n] of Object.entries(st?.need ?? {})) { need += n; got += Math.min(n, st.got[m] ?? 0); }
+    for (const [m, n] of Object.entries(st?.need ?? {})) { if (m === 'coin') continue; need += n; got += Math.min(n, st.got[m] ?? 0); }
     const note = !st ? '다 지었어요 🎉' : !v.open.includes(id) ? '아직 안 열림' : `${stepNames(st.age, id)[st.s]} 재료 ${got}/${need}`;
     const pct = st && need ? (got / need) * 100 : st ? 0 : 100;
     return `<li><div class="nm"><b>${b.name}</b> <small>${state}</small><span>${note}</span></div><div class="bar"><i style="width:${pct}%"></i></div></li>`;

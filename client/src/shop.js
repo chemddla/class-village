@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { toon, addOutline } from './materials.js';
 import { WOOD_BY_ID, STONE_BY_ID, FRUIT_NAMES, FLOWER_BY_ID, JOB_LEVEL, ARROW, SKILLS, SKILL_QUESTS } from '../../shared/world.js';
-import { SHOP_COUNTER, WORKBENCH, MONEY, SHOP_REACH, GOODS, RECIPES, sellPrice, itemName, costText, cannotMake, cannotSell, BUY_LEVEL, lvGa } from '../../shared/shop.js';
+import { SHOP_COUNTER, WORKBENCH, MONEY, SHOP_REACH, GOODS, RECIPES, sellPrice, itemName, costText, cannotMake, makePrice, cannotSell, BUY_LEVEL, lvGa } from '../../shared/shop.js';
 import { MATS, countMat } from '../../shared/ages.js';
 import { LOOT } from '../../shared/loot.js';
 
@@ -92,19 +92,20 @@ export function renderShopPanel(el, { tab, bag, money, own, shopLv = 1, send, se
 }
 
 // ── 작업대 창: 목재·돌로 몽둥이·생활 도구, 전직하면 제 직업 무기 ──
-export function renderMakePanel(el, { bag, own, lv, job, smith = 0, arrows = 0, send }) {
+export function renderMakePanel(el, { bag, own, lv, job, smith = 0, shop = 0, money = 0, arrows = 0, send }) {
   let h = `<h3>🔨 ${smith ? `작업장 Lv${smith}` : '작업대'} <small>목재·돌·부산물로 만들어요</small></h3>`;
   if (smith < 5) h += '<p class="inv-help">작업장 레벨이 오르면 만들 수 있는 것이 늘어요.<br>작업장 표지판에서 <b>F</b>로 함께 레벨을 올려요.</p>';
   // 가방의 재료: 목재·돌은 늘 보이고, 몬스터 부산물은 가진 것만
   const loot = [...new Set(LOOT.map((l) => l.mat))].filter((m) => countMat(bag, m) > 0);
   const mats = ['oak', 'pine', 'birch', 'peachwood', 'branch', 'hardwood', 'graystone', 'redstone', 'darkstone', 'shinystone', ...loot].map((m) => `${MATS[m].name} ${countMat(bag, m)}`).join(' · ');
-  h += `<p class="inv-help">가방: ${mats}</p>`;
+  h += `<p class="inv-help">가방: ${mats}${shop ? ` · 가진 돈 ${fmtC(money)}` : ''}</p>`;
   // 작업장 레벨 순서로 (지금 만들 수 있는 것이 위에)
   for (const r of [...RECIPES].sort((x, y) => (x.lv ?? 0) - (y.lv ?? 0))) {
     const owned = own.includes(r.tool);
-    const why = cannotMake(r, { bag, own, lv, job, smith }) || (r.item === 'arrows' && arrows + r.n > ARROW.max ? `화살통이 가득 찼어요 (${arrows}/${ARROW.max})` : '');
+    const price = makePrice(r, shop);
+    const why = cannotMake(r, { bag, own, lv, job, smith, shop, money }) || (r.item === 'arrows' && arrows + r.n > ARROW.max ? `화살통이 가득 찼어요 (${arrows}/${ARROW.max})` : '');
     const locked = (r.job && why.startsWith('Lv')) || (r.lv ?? 0) > smith;
-    h += `<div class="shop-row${owned || locked ? ' owned' : ''}"><div class="nm">${esc(r.name)}<span class="pr">${esc(costText(r.cost))}</span></div>`
+    h += `<div class="shop-row${owned || locked ? ' owned' : ''}"><div class="nm">${esc(r.name)}<span class="pr">${esc(costText(r.cost))}${price ? ` · ${fmtC(price)}` : ''}</span></div>`
       + `<p class="note">${esc(r.note)}</p>`
       + (owned ? '<p class="note ok">✔ 가지고 있어요</p>'
         : locked ? `<p class="note">🔒 ${esc(why)}</p>`

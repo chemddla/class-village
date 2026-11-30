@@ -4,7 +4,7 @@
 //                tut: 튜토리얼에서 다 한 단계 수 (저장만 한다)
 //   서버 → 학생  sold: [물건 id, 개수, 받은 C] · bought: [상품 id, 개수, 쓴 C] · made: 만든 것 id · shopNo: 못 한 까닭
 import { fromCm, BAG_MAX, levelOf, SKILLS, SKILL_QUESTS, monsterStats, MONSTERS } from '../shared/world.js';
-import { SHOP_COUNTER, WORKBENCH, SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, cannotSell, BUY_LEVEL, lvGa, ownList, ownText } from '../shared/shop.js';
+import { SHOP_COUNTER, WORKBENCH, SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotSell, BUY_LEVEL, lvGa, ownList, ownText } from '../shared/shop.js';
 import { pickMat, buildLevel } from '../shared/ages.js';
 
 export const TUT_MAX = 30; // 튜토리얼 단계 수의 넉넉한 끝 (저장 값 검사용)
@@ -93,8 +93,10 @@ export function setupShop(room) {
     if (!nearTo(p, WORKBENCH)) { client.send('shopNo', '작업대에 더 가까이 가야 해요'); return; }
     const r = RECIPE_BY_ID[id];
     const own = ownList(p.own);
-    const why = cannotMake(r, { bag: p.bag, own, lv: levelOf(p.xp).lv, job: p.job, smith: buildLevel(room.village, 'smithy') });
+    const shop = buildLevel(room.village, 'shop');
+    const why = cannotMake(r, { bag: p.bag, own, lv: levelOf(p.xp).lv, job: p.job, smith: buildLevel(room.village, 'smithy'), shop, money: p.c ?? 0 });
     if (why) { client.send('shopNo', why); return; }
+    p.c -= makePrice(r, shop);
     for (const [m, n] of Object.entries(r.cost)) {
       for (const [k, t] of pickMat(p.bag, m, n)) {
         const left = (p.bag.get(k) ?? 0) - t;
