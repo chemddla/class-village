@@ -4,7 +4,7 @@
 //   다음 사냥터가 열리고, 작업장에서 판자·돌블록을 다듬을 수 있고, 마을회관부터 2시대 건물로 올릴 수 있다.
 //   마을회관이 2시대로 올라가면 다른 건물도 차례로 올릴 수 있다.
 // (건설 기능 자체는 아직 없다: 이 파일은 그 기능이 따를 규칙과 첫 재료 양이다. docs/마을_건설_설계.md 2장)
-import { WOODS, WOOD_BY_ID, STONES, STONE_BY_ID, FLOWER_BY_ID, FRUITS, FISH_BY_ID, BUG_BY_ID, FOSSIL_BY_ID, PLOTS, plotSign, SHOP_COUNTER, BRIDGE, riverCenterZ, RIVER_HALF_WIDTH } from './world.js';
+import { WOODS, WOOD_BY_ID, STONES, STONE_BY_ID, FLOWER_BY_ID, FRUITS, FISH_BY_ID, BUG_BY_ID, FOSSIL_BY_ID, PLOTS, plotSign, SHOP_COUNTER, BRIDGE, riverCenterZ, RIVER_HALF_WIDTH, MONSTERS, MON_MAX_LV } from './world.js';
 import { LOOT } from './loot.js';
 
 // 시대 목록. field: 그 시대의 사냥터 · lv: 사냥터 몬스터 레벨 · boss: 이 시대를 끝내려면 반이 잡아야 하는 보스
@@ -89,12 +89,13 @@ export const BUILDINGS = {
   ] },
   townhall: { name: '마을회관', ages: [
     { look: '큰 통나무집 (모닥불 마당)', steps: [{ oak: 30, pine: 30, graystone: 30 }, { oak: 60, birch: 60, graystone: 40, redstone: 40, fluff: 15 }, { oak: 50, pine: 50, birch: 50, peachwood: 50, hardwood: 30, lead: 20, fossil: 5 }, { graystone: 70, redstone: 70, darkstone: 70, hardwood: 30, feather: 40, eraser: 20, bug: 15 }, { wood: 150, oldwood: 8, shinystone: 15, flower: 60, fruit: 40, feather: 40, whisker: 20, fossil: 8, fish: 20 }],
-      opens: ['선생님 공지 보기 (준비 중)', '공동 건설 현황판 (준비 중)', '고마운 친구들 순위 (준비 중)', '집 터 나눠 주기 (준비 중)', '다음 시대 열기 (필드보스도 잡아야 해요)'] },
+      opens: ['선생님 공지 보기 (준비 중)', '공동 건설 현황판 (준비 중)', '고마운 친구들 순위 (준비 중)', '이번 주 예쁜 집 (준비 중)', '다음 시대 열기 (필드보스도 잡아야 해요)'] },
     { look: '판자 벽 + 돌 기초 회관 (종탑)', steps: [{ stoneblock: 100 }, { plank: 150 }, { shinystone: 15, oldwood: 5, flower: 30 }] },
   ] },
   workshop: { name: '가구 공방', ages: [
     { look: '통나무 오두막 공방', steps: [{ birch: 40, pine: 20 }, { birch: 40, pine: 40, branch: 30, lead: 10 }, { birch: 50, peachwood: 50, hardwood: 20, spring: 15, fossil: 3 }, { oak: 50, peachwood: 50, spring: 15, crayon: 15, eraser: 20, bug: 10 }, { wood: 120, hardwood: 30, oldwood: 6, eraser: 20, whisker: 10, fish: 10 }],
-      opens: ['나무 의자 (준비 중)', '나무 책상 (준비 중)', '침대 (준비 중)', '옷장·책장 (준비 중)', '나무 종류별 가구 (준비 중)'] },
+      // 우리 집 (shared/house.js): 공방 레벨마다 짓는 자리가 넓어지고 부품·가구가 열린다 (docs/우리집_짓기_설계.md 6장)
+      opens: ['집 터 받기 · 첫 오두막 · 의자 (준비 중)', '창문 · 책상 · 꽃 화분 · 집 넓히기 (준비 중)', '침대 · 화석 진열대 · 통나무 지붕 · 집 넓히기 (준비 중)', '옷장 · 곤충 표본 · 마당 꾸미기 · 집 넓히기 (준비 중)', '어항 · 반짝이 조명 · 원목 벽 · 집 다 넓히기 (준비 중)'] },
     { look: '판자 공방 (큰 작업대)', steps: [{ stoneblock: 40 }, { plank: 150 }, { oldwood: 10 }] },
   ] },
   board: { name: '마을 게시판', ages: [
@@ -117,6 +118,11 @@ export const BUILDINGS = {
       opens: ['물고기 기증 (준비 중)', '곤충 기증 (준비 중)', '화석 기증 (준비 중)', '몬스터 부산물 전시 (준비 중)', '보스 전시관 (준비 중)'] },
     { look: '돌블록 박물관 (기둥 입구)', steps: [{ stoneblock: 200 }, { plank: 200 }, { shinystone: 20 }] },
   ] },
+  ranch: { name: '사육장', ages: [
+    { look: '통나무 울타리 사육장', steps: [{ oak: 30, branch: 30 }, { oak: 40, pine: 40, graystone: 30, fluff: 15 }, { birch: 50, pine: 50, hardwood: 20, fruit: 20, crayon: 10 }, { oak: 60, peachwood: 60, redstone: 40, flower: 30, spring: 15, bug: 10 }, { wood: 120, hardwood: 30, oldwood: 4, fruit: 40, whisker: 15, fossil: 5, fish: 15 }],
+      opens: null }, // 아래 RANCH 에서 채운다
+    { look: '돌담 사육장 + 여물통', steps: [{ stoneblock: 60 }, { plank: 80 }, { fruit: 40, shinystone: 10 }] },
+  ] },
   dock: { name: '부두', ages: [
     { look: '통나무 뗏목 부두', steps: [{ pine: 30 }, { pine: 35, oak: 35, hardwood: 10, spring: 5 }, { hardwood: 30, branch: 40, darkstone: 30, fossil: 3 }, { oak: 40, birch: 40, branch: 40, spring: 15, bug: 10 }, { wood: 80, hardwood: 30, oldwood: 3, spring: 15, fish: 40 }],
       opens: ['바다 쪽 낚시 자리 (준비 중)', '큰 물고기 (준비 중)', '뗏목 (준비 중)', '낚시 대회 (준비 중)', '전설의 물고기 (준비 중)'] },
@@ -128,6 +134,39 @@ export const BUILDINGS = {
     { look: '돌블록 등대', steps: [{ stoneblock: 400 }, { shinystone: 60 }, { goldwood: 3, ironcase: 5 }] },
   ] },
 };
+
+// ── 사육장: 작업대에서 만든 나무 그물(1회용)을 체력이 적은 몬스터에게 던져 잡고, 사육장에 풀어 기른다 (풀어 놓은 몬스터는 울타리 밖으로 못 나간다) ──
+// 사육장 레벨마다 기를 수 있는 수(max)가 늘고 몬스터 종류(kinds, 앞 레벨 것에 더해)가 열린다. 몬스터 기본 레벨 순서
+export const RANCH = [
+  { max: 3, kinds: ['nalgae', 'gugu', 'jjaek'] },
+  { max: 5, kinds: ['mongdang', 'ttok'] },
+  { max: 7, kinds: ['kkreyong'] },
+  { max: 9, kinds: ['banjjok', 'kkakkak'] },
+  { max: 12, kinds: ['haak'] },
+];
+console.assert(RANCH.length === WOOD_LEVELS && RANCH.every((r) => r.kinds.every((k) => MONSTERS[k])), 'ages: 사육장 레벨·몬스터 종류');
+export const ranchMax = (lv) => (lv >= 1 ? RANCH[Math.min(lv, RANCH.length) - 1].max : 0);
+export const ranchKinds = (lv) => RANCH.slice(0, Math.max(0, lv)).flatMap((r) => r.kinds);
+BUILDINGS.ranch.ages[0].opens = RANCH.map((r, i) => `몬스터 ${r.max}마리 · ${r.kinds.map((k) => MONSTERS[k].name).join('·')}${i ? ' 더' : ''}`);
+// 가방에 든 잡은 몬스터: 'pet:종류:레벨' (같은 종류·레벨끼리 쌓인다) → { kind, lv } (아니면 null)
+export const petKey = (kind, lv) => `pet:${kind}:${lv}`;
+export function petOf(key) {
+  const [p, kind, l] = String(key).split(':');
+  const lv = Number(l);
+  return p === 'pet' && ranchKinds(RANCH.length).includes(kind) && Number.isInteger(lv) && lv >= 1 && lv <= MON_MAX_LV ? { kind, lv } : null;
+}
+// 나무 그물로 잡을 확률: 체력이 NET_HP(절반) 넘게 남았으면 못 잡고, 적게 남을수록 잘 잡힌다 (절반 30% → 거의 0 이면 95%)
+// 몬스터가 내 레벨보다 높으면 한 레벨마다 0.75배
+export const NET_HP = 0.5;
+export function catchChance(hpRatio, monLv, myLv) {
+  if (!(hpRatio >= 0) || hpRatio > NET_HP) return 0;
+  const base = Math.min(0.95, 0.3 + 0.7 * (1 - hpRatio / NET_HP));
+  return base * 0.75 ** Math.max(0, monLv - myLv);
+}
+// 사육장 안 n 번째 몬스터의 자리 (4 × 3 칸) · 울타리 안인지 (반지름 r 인 몸이)
+const RANCH_PLOT = PLOTS.find((p) => p.id === 'ranch');
+export const ranchSpot = (i) => ({ x: RANCH_PLOT.x - 3.6 + (i % 4) * 2.4, z: RANCH_PLOT.z - 2.4 + Math.floor(i / 4) % 3 * 2.4 });
+export const inRanch = (x, z, r = 0, margin = 0) => Math.abs(x - RANCH_PLOT.x) < RANCH_PLOT.w / 2 - 0.4 - r + margin && Math.abs(z - RANCH_PLOT.z) < RANCH_PLOT.d / 2 - 0.4 - r + margin;
 
 // 집 (자기 가방 재료로만): 1시대는 나무 집까지, 2시대가 열리면 판자·돌 집으로 올릴 수 있다
 export const HOUSE_STAGES = [
@@ -144,7 +183,7 @@ export const BUILD_REACH = 3.5; // 공사 표지판에서 이만큼(m) 안이어
 // 늘 열려 있는 공사 (선생님이 닫을 수 없다): 마을회관 (이게 서야 다른 건물을 짓는다) · 상점 (사람 상인 없이 반이 지은 상점 계산대에서 사고판다) · 작업장 (지어야 도끼·곡괭이 말고 다른 것도 만든다)
 export const ALWAYS_OPEN = ['townhall', 'shop', 'smithy'];
 export function newVillage(all = false) {
-  return { age: 1, built: {}, bossDown: [], open: all ? Object.keys(BUILDINGS) : [...ALWAYS_OPEN, 'bridgeW', 'bridgeE'], work: {}, thanks: {} };
+  return { age: 1, built: {}, bossDown: [], open: all ? Object.keys(BUILDINGS) : [...ALWAYS_OPEN, 'bridgeW', 'bridgeE'], work: {}, thanks: {}, ranch: [] };
 }
 // 저장해 둔 마을을 다시 검사해서 되돌림 (모르는 값은 버린다)
 export function cleanVillage(v, all = false) {
@@ -153,6 +192,8 @@ export function cleanVillage(v, all = false) {
   const n = (x, max) => Math.max(0, Math.min(max, Math.floor(Number(x)) || 0));
   out.age = Math.max(1, n(v.age, AGE_MAX));
   out.bossDown = Array.isArray(v.bossDown) ? [...new Set(v.bossDown.map((a) => n(a, AGE_MAX)).filter(Boolean))] : [];
+  // 사육장에 풀어 놓은 몬스터 [[종류, 레벨, 풀어 준 학생 이름], …]
+  if (Array.isArray(v.ranch)) out.ranch = v.ranch.filter((e) => Array.isArray(e) && petOf(petKey(e[0], e[1]))).slice(0, RANCH.at(-1).max).map(([k, lv, who]) => [k, lv, String(who ?? '').slice(0, 12)]);
   if (Array.isArray(v.open)) out.open = [...new Set([...ALWAYS_OPEN, ...v.open.filter((id) => BUILDINGS[id])])];
   for (const id of Object.keys(BUILDINGS)) {
     const a = n(v.built?.[id], BUILDINGS[id].ages.length);
@@ -216,7 +257,7 @@ export function onNewBridge(x, z, built, radius = 0.3) {
 // 나무 시대 레벨마다 집 크기 (터 안쪽 너비에 대한 비율, Lv1~5). 그리기(client/src/build.js)와 부딪히기(inBuilt)가 같이 쓴다
 export const GROW = [0.62, 0.72, 0.82, 0.91, 1];
 // 건물이 막는 네모 (터보다 조금 안쪽, 레벨이 낮으면 집이 작은 만큼 작게). 과수원·부두·게시판·다리는 막지 않는다 (울타리·발판·얇은 판)
-const OPEN_PLOTS = new Set(['orchard', 'dock', 'board', ...BRIDGE_PLOTS]);
+const OPEN_PLOTS = new Set(['orchard', 'ranch', 'dock', 'board', ...BRIDGE_PLOTS]); // 사육장도 울타리라 학생은 드나든다 (몬스터만 못 나감)
 export function inBuilt(x, z, built, radius = 0.3) {
   for (const p of PLOTS) {
     if (OPEN_PLOTS.has(p.id) || !(built?.[p.id] > 0)) continue;

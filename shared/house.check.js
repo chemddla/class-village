@@ -1,0 +1,98 @@
+// 우리 집 규칙 자가 점검: node shared/house.check.js
+import assert from 'node:assert/strict';
+import { MATS, BUILDINGS, WOOD_LEVELS } from './ages.js';
+import { PARTS, FURNITURE, HOUSE_ITEMS, COLS, ROWS, cellOpen, craftCost, newHome, putPart, takePart, putRoof, takeRoof, putFurn, takeFurn, cleanHome, hasDoor, floors } from './house.js';
+
+// 재료는 나무 시대 것만, 레벨은 공방 Lv1~5, 이름이 나무마다 붙는다
+for (const d of [...PARTS, ...FURNITURE]) {
+  assert.ok(d.lv >= 1 && d.lv <= WOOD_LEVELS, d.id);
+  for (const m of Object.keys(d.cost)) assert.ok(m === 'tree' || MATS[m].age === 1, `${d.id}: ${m}`);
+  assert.ok(d.lv === 1 || d.price > 0, `${d.id}: Lv2 부터는 돈이 든다`);
+}
+assert.equal(HOUSE_ITEMS.wall_oak.name, '참나무 통나무 벽');
+assert.deepEqual(craftCost('door_birch'), { birch: 3, stone: 1 });
+assert.deepEqual(craftCost('roof_grass'), { branch: 3 });
+assert.equal(craftCost('nothing'), null);
+for (const id of Object.keys(HOUSE_ITEMS)) assert.ok(id.length <= 40, '가방 물건 id 길이');
+assert.equal(BUILDINGS.workshop.ages[0].opens.length, WOOD_LEVELS);
+
+// 짓는 자리: Lv1 2×2 → Lv2 2×3 → Lv3 4×3 → Lv4 4×4 → Lv5 6×4, 레벨이 오르면 칸이 늘기만 한다
+const open = (lv) => { const out = []; for (let z = 0; z < ROWS; z++) for (let x = 0; x < COLS; x++) if (cellOpen(x, z, lv)) out.push([x, z]); return out; };
+assert.deepEqual([1, 2, 3, 4, 5].map((lv) => open(lv).length), [4, 6, 12, 16, 24]);
+for (let lv = 1; lv < 5; lv++) for (const c of open(lv)) assert.ok(cellOpen(...c, lv + 1));
+
+// 첫 오두막 (공방 Lv1): 바닥 2×2, 둘레 8선 = 벽 7 + 문 1
+const h = newHome();
+const ok = (r) => assert.equal(r.err, '', r.err);
+assert.match(putPart(h, 1, 'floor_oak', 0, 0, -1).err, /Lv5/); // 아직 안 열린 칸
+ok(putPart(h, 1, 'floor_oak', 2, 1, -1));
+assert.match(putPart(h, 1, 'floor_oak', 3, 3, -1).err, /Lv2/);
+assert.match(putPart(h, 2, 'floor_oak', 3, 3, -1).err, /이어/); // 떨어진 칸
+for (const [x, z] of [[3, 1], [2, 2], [3, 2]]) ok(putPart(h, 1, 'floor_oak', x, z, -1));
+ok(putPart(h, 1, 'wall_oak', 3, 1, 1)); // 집 안쪽 선에도 벽은 된다 (방 나누기)
+assert.deepEqual(takePart(h, 3, 1, 1).back, { wall_oak: 1 });
+assert.match(putPart(h, 1, 'door_oak', 3, 2, 1).err, /바깥쪽/); // 안쪽 선에 문은 안 됨
+assert.match(putPart(h, 1, 'wall_oak', 0, 0, 0).err, /바닥 가장자리/);
+const outer = [[2, 1, 0], [3, 1, 0], [2, 1, 1], [2, 2, 1], [4, 1, 1], [4, 2, 1], [2, 3, 0]];
+for (const [x, z, s] of outer) ok(putPart(h, 1, 'wall_oak', x, z, s));
+assert.ok(!hasDoor(h));
+assert.match(putPart(h, 1, 'door_oak', 2, 1, 0).err, /먼저 떼어요/);
+ok(putPart(h, 1, 'door_oak', 3, 3, 0));
+assert.ok(hasDoor(h));
+assert.match(putPart(h, 2, 'floor_oak', 3, 3, -1).err, /문 앞/); // 문을 막는 바닥
+assert.match(putRoof(h, 'roof_grass', 3).err, /4개/);
+const r = putRoof(h, 'roof_grass', 4);
+assert.equal(r.use, 4);
+// 바닥을 넓히면 지붕이 내려와 조각이 돌아온다
+assert.deepEqual(putPart(h, 2, 'floor_oak', 2, 3, -1).back, { roof_grass: 4 });
+assert.equal(h.roof, null);
+
+// 가구: 바닥 위, 겹침, 문 앞, 벽 가구는 벽에만
+assert.equal(putFurn(h, 'chair_pine', 8, 4, 0), '');
+assert.match(putFurn(h, 'chair_pine', 8, 4, 0), /겹쳐요/);
+assert.match(putFurn(h, 'chair_pine', 0, 0, 0), /바닥 위/);
+assert.match(putFurn(h, 'chair_pine', 12, 11, 0), /문 앞/); // 문(3,3 앞 선)의 안쪽 줄 = 칸 (3,2) 의 맨 뒤 줄
+assert.equal(putFurn(h, 'bed_oak', 9, 5, 1), ''); // 2×4 를 돌려 4×2
+assert.match(putFurn(h, 'fossilcase_oak', 8, 8, 0), /넣을 것/);
+assert.equal(putFurn(h, 'fossilcase_oak', 8, 8, 0, 'shellfossil'), '');
+assert.match(putFurn(h, 'frame', 10, 8, 0), /벽에 걸어요/); // 방 가운데
+assert.equal(putFurn(h, 'frame', 8, 4, 0), ''); // 칸 (2,1) 앞 벽 (의자와 같은 칸이어도 벽 가구는 따로)
+assert.match(takePart(h, 2, 1, 0).err, /벽에 건/);
+assert.deepEqual(takeFurn(h, 8, 4).back, { frame: 1 }); // 벽 가구를 먼저 든다
+assert.deepEqual(takeFurn(h, 8, 8).back, { fossilcase_oak: 1, shellfossil: 1 });
+assert.match(takePart(h, 2, 1, -1).err, /가구를 먼저/);
+
+// 바닥 떼기: 둘로 나뉘면 안 됨, 떨어진 벽은 돌아온다
+const g = newHome();
+for (const x of [1, 2, 3]) ok(putPart(g, 3, 'floor_oak', x, 1, -1));
+ok(putPart(g, 3, 'wall_oak', 1, 1, 1));
+ok(putPart(g, 3, 'door_oak', 3, 1, 0));
+assert.match(takePart(g, 2, 1, -1).err, /둘로/);
+assert.deepEqual(takePart(g, 1, 1, -1).back, { floor_oak: 1, wall_oak: 1 });
+assert.deepEqual(takePart(g, 3, 1, -1).back, { floor_oak: 1, door_oak: 1 });
+assert.equal(floors(g).length, 1);
+ok(putRoof(g, 'roof_log_pine', 1));
+assert.deepEqual(takeRoof(g).back, { roof_log_pine: 1 });
+
+// 마당 장식은 마당에만
+assert.match(putPart(g, 4, 'fence', 0, 0, -1).err, /마당/);
+ok(putPart(g, 4, 'fence', 0, -1, -1));
+
+// 저장 → 되살리기: 같은 집, 망가진 값은 버린다
+ok(putRoof(h, 'roof_grass', 5));
+const back = cleanHome(JSON.parse(JSON.stringify({ ...h, parts: [...h.parts].reverse() })));
+assert.equal(floors(back).length, floors(h).length);
+assert.equal(back.parts.length, h.parts.length);
+assert.deepEqual(back.roof, h.roof);
+assert.equal(back.furn.length, h.furn.length);
+const bad = cleanHome({ parts: [['floor_oak', 99, 0, -1], ['gold', 1, 1, -1], 'x'], roof: ['roof_grass', 9], furn: [['bed_oak', -5, 0, 0]], door: 7 });
+assert.deepEqual(bad, newHome());
+assert.deepEqual(cleanHome(null), newHome());
+
+// 첫 오두막 재료 (문서 6-2 의 '목재 약 32 · 나뭇가지 12')
+const hut = { floor_oak: 4, wall_oak: 7, door_oak: 1, roof_grass: 4 };
+const sum = {};
+for (const [id, n] of Object.entries(hut)) for (const [m, k] of Object.entries(craftCost(id))) sum[m] = (sum[m] ?? 0) + k * n;
+assert.deepEqual(sum, { oak: 32, stone: 1, branch: 12 });
+
+console.log('house: 모두 통과');

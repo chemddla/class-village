@@ -457,11 +457,12 @@ const TAU = Math.PI * 2;
 // perches(): 구구가 앉을 만한 자리 [{ x, z, get() → { x, y, z } (월드, 못 앉게 되면 null) }] — 구구만 씀
 // prey(): 곤충 번호 → { x, y, z } (Map) · onSwat(id, x, z): 이 몬스터가 곤충을 툭툭 쳤을 때 불림 (몬스터 자리) — 둘 다 hunts 인 종류만 씀
 // id: 모두의 화면에서 같은 몬스터를 가리키는 이름 (피해를 서버로 나눠 맞추고 기여도를 셀 때 씀, 없으면 내 화면에서만 셈)
-export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z, r: R = 3.0, phase = 0, kind = 'nalgae', lv, temper, onAttack, prey, onSwat, perches = null, blocked: blockedAt = () => false } = {}) {
+// pen: 사육장에서 기르는 몬스터 (늘 순하고, 나들이·합동 모션을 하지 않아 울타리 안 제자리에 머문다)
+export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z, r: R = 3.0, phase = 0, kind = 'nalgae', lv, temper, onAttack, prey, onSwat, perches = null, blocked: blockedAt = () => false, pen = false } = {}) {
   const f = { x, z };
   const K = KINDS[kind];
   const STATS = monsterStats(kind, lv); // 레벨·체력·공격력·방어력·회피·치명타 (lv 가 없으면 그 종류의 기본 레벨)
-  const TEMPER = temper ?? K.temper;
+  const TEMPER = pen ? 'neutral' : temper ?? K.temper;
   const RUN = K.run ?? 1; // 도망·쫓을 때 빠르기 배수 (하악냥은 더 빨리 달림)
   // 나는 종류(구구·깍깍이)의 나들이: 빠르기 · 1초마다 떠날 확률 · 다녀온 뒤 쉬는 시간 · 멀리 가는 비율·거리·높이 · 가까운 곳 갈 때 높이
   const FLY = K.flies && { speed: GUGU_FLY, chance: GUGU_TRIP_CHANCE, cool: GUGU_TRIP_COOL, far: GUGU_FAR, farDist: GUGU_FAR_DIST, farArc: 3, nearArc: 0.8, ...K.flies };
@@ -1089,6 +1090,8 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
     },
     // 휘두르기에 맞았는지 보고, 맞았으면 맞는 동작. hits(때린 사람 자리·방향, 맞을 자리) → 맞았으면 맞은 자리를 돌려줌
     stats: STATS, // 이 몬스터의 능력치 (빗나감 굴리기에 씀)
+    kind,
+    get hp() { return px === null || mon.state === 'gone' || mon.state === 'die' || mon.state === 'spawn' ? 0 : hp; }, // 남은 체력 (나무 그물로 잡을 수 있는지 볼 때 · 아직 자리를 안 잡았으면 0)
     get gone() { return mon.state === 'gone'; }, // 쓰러져 사라짐 (필드보스가 불러낸 졸개를 치울 때 봄)
     // byMe: 내 캐릭터가 때렸는지 (도망형은 나한테 맞으면 화가 나 나를 쫓아옴) · power: 방어력을 빼기 전 피해 (0 = 빗나감)
     // 돌려주는 dmg: 방어력만큼 줄어 실제로 깎인 체력
@@ -1307,9 +1310,9 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       if (mode !== 'duo' && (mon.state === 'doodle' || mon.state === 'scrub' || mon.state === 'panic' || mon.state === 'paint' || mon.state === 'pressed' || mon.state === 'capOpen')) mon.play('idle'); // 끝없이 도는 합동 동작은 그만두면 바로 멈춤
       // 한가한지: 제 길 가까이에서 걷거나 쉬는 중 (짝이 될 수 있음. 같은 길을 줄지어 따라가며 조금 처질 때도 있어 넉넉히)
       const onRoute = mode === 'route' && !busy && Math.hypot(tx - px, tz - pz) < 0.6 && (mon.state === 'idle' || mon.state === 'walk');
-      self.free = onRoute && !self.duo && self.duoCool <= 0;
+      self.free = onRoute && !self.duo && self.duoCool <= 0 && !pen;
       if (!follow && onRoute && sinceHit > 2) hp = Math.min(STATS.hp, hp + STATS.hp * 0.25 * dt); // 제 길로 돌아오면 체력이 빠르게 참 (2초 안에 또 맞으면 안 참: 멀리서 쏘는 동안은 그대로)
-      self.napping = mode === 'route' && !busy && mon.state === 'sleep' && Math.hypot(tx - px, tz - pz) < 0.6 && !self.duo && self.duoCool <= 0; // 낮잠 자는 하악냥 (반쪽이가 다가옴)
+      self.napping = !pen && mode === 'route' && !busy && mon.state === 'sleep' && Math.hypot(tx - px, tz - pz) < 0.6 && !self.duo && self.duoCool <= 0; // 낮잠 자는 하악냥 (반쪽이가 다가옴)
       self.seen = Date.now();
       self.duoCool -= dt;
       // 구구: 1초마다 주사위를 굴려 나들이를 떠남 (같은 서버 사람들 화면에서 거의 같이)

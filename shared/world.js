@@ -438,6 +438,7 @@ export const PLOTS = [
   { id: 'seed', name: '꽃집 터', x: 7.5, z: 19, w: 8, d: 6, door: 'w' },
   { id: 'townhall', name: '마을회관 터', x: -9, z: 23.5, w: 12, d: 9, door: 'e' },
   { id: 'orchard', name: '공동 과수원 터', x: 42, z: 14, w: 16, d: 12, door: 'n' },
+  { id: 'ranch', name: '사육장 터', x: 26, z: 12.5, w: 10, d: 8, door: 'n' }, // 나무 그물로 잡은 몬스터를 풀어 기른다 (shared/ages.js RANCH)
   { id: 'museum', name: '박물관 터', x: -10, z: -27, w: 10, d: 7, door: 'e' },
   { id: 'bridgeW', name: '서쪽 다리 터', x: -49, z: -7.5, w: 3, d: 2, door: 's', signDx: 2.4 }, // 표지판은 다리로 가는 길 옆에
   { id: 'bridgeE', name: '동쪽 다리 터', x: 50, z: -6.5, w: 3, d: 2, door: 's', signDx: 2.4 },
@@ -464,6 +465,8 @@ export const SHOP_COUNTER = { x: -16, z: 1.4, name: '상점' };
 // 작업장 터의 작업대: 처음부터 놓여 있어 F로 목재·돌·부산물로 몽둥이·도구를 만든다 (작업장 건물은 반이 함께 짓는다). 표지판 오른쪽
 // 마을 사람(NPC)은 두지 않는다. 상점 계산대·작업대 모두 사람 없이 물건만
 export const WORKBENCH = { x: 18.8, z: 0.3, name: '작업대' };
+// 가구 공방 터의 작업대: 집 부품·가구를 만든다 (shared/house.js). 작업장 작업대처럼 표지판 옆 터 앞쪽 끝 (공방 문은 북쪽)
+export const FURN_BENCH = { x: -13.2, z: 6.2, name: '공방 작업대' };
 
 // 집 터 30칸 (주택 마을): 동서로 난 길 세 줄(1·2·3번 길) 양쪽에 5칸씩. 한 칸 7m × 6.5m, 문은 길 쪽
 // 번호: 1번 길 북쪽 1~5 · 남쪽 6~10 · 2번 길 북쪽 11~15 · 남쪽 16~20 · 3번 길 북쪽 21~25 · 남쪽 26~30 (동쪽 → 서쪽)
@@ -585,7 +588,7 @@ export function generateWorld(seed = 20261118) {
   const colliders = [...trees.map((o, i) => ({ x: o.x, z: o.z, r: o.r, tree: i, s: o.s })), ...rocks.map((o, i) => ({ x: o.x, z: o.z, r: o.r, rock: i })), ...propCircles];
   // 건물 터 표지판 기둥·판 (길 쪽)
   for (const p of PLOTS) { const g = plotSign(p); colliders.push({ x: g.x + g.nx * 0.05, z: g.z + g.nz * 0.05, r: 0.35 }); }
-  colliders.push({ x: WORKBENCH.x - 0.3, z: WORKBENCH.z, r: 0.45 }, { x: WORKBENCH.x + 0.3, z: WORKBENCH.z, r: 0.45 }); // 작업장 터의 작업대
+  for (const b of [WORKBENCH, FURN_BENCH]) colliders.push({ x: b.x - 0.3, z: b.z, r: 0.45 }, { x: b.x + 0.3, z: b.z, r: 0.45 }); // 작업장·가구 공방 터의 작업대
   // 과일나무: 광장에서 조금 떨어진 둥근 나무 중 가까운 8그루 (번호 목록)
   const fruitTrees = trees
     .map((t, i) => ({ i, d: Math.hypot(t.x - SPAWN.x, t.z - SPAWN.z), k: t.kind }))

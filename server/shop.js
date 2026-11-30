@@ -3,8 +3,8 @@
 //   학생 → 서버  sell: [물건 id, 개수] · buy: [상품 id, 개수] · make: 만들 것 id (작업장 터의 작업대) · toolBroke: 도구 이름 (다 닳아 부서짐)
 //                tut: 튜토리얼에서 다 한 단계 수 (저장만 한다)
 //   서버 → 학생  sold: [물건 id, 개수, 받은 C] · bought: [상품 id, 개수, 쓴 C] · made: 만든 것 id · shopNo: 못 한 까닭
-import { fromCm, BAG_MAX, levelOf, SKILLS, SKILL_QUESTS, monsterStats, MONSTERS } from '../shared/world.js';
-import { SHOP_COUNTER, WORKBENCH, SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotSell, BUY_LEVEL, lvGa, ownList, ownText } from '../shared/shop.js';
+import { fromCm, levelOf, SKILLS, SKILL_QUESTS, monsterStats, MONSTERS } from '../shared/world.js';
+import { SHOP_COUNTER, WORKBENCH, SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText } from '../shared/shop.js';
 import { pickMat, buildLevel } from '../shared/ages.js';
 
 export const TUT_MAX = 30; // 튜토리얼 단계 수의 넉넉한 끝 (저장 값 검사용)
@@ -75,8 +75,9 @@ export function setupShop(room) {
       if (own.includes(g.tool)) { client.send('shopNo', `${g.name}은(는) 이미 가지고 있어요`); return; }
     } else {
       const have = p.bag.get(g.item) ?? 0;
-      n = Math.max(1, Math.min(BAG_MAX - have, Math.floor(Number(m[1])) || 1));
-      if (have >= BAG_MAX) { client.send('shopNo', '가방에 더 넣을 수 없어요'); return; }
+      const room1 = bagRoom(p.bag, g.item, p.bl);
+      n = Math.max(1, Math.min(room1, Math.floor(Number(m[1])) || 1));
+      if (room1 <= 0) { client.send('shopNo', fullText(p.bag, g.item, g.name)); return; }
     }
     const cost = g.price * n;
     if ((p.c ?? 0) < cost) { client.send('shopNo', `C가 모자라요 (${cost} C 필요)`); return; }
@@ -94,8 +95,9 @@ export function setupShop(room) {
     const r = RECIPE_BY_ID[id];
     const own = ownList(p.own);
     const shop = buildLevel(room.village, 'shop');
-    const why = cannotMake(r, { bag: p.bag, own, lv: levelOf(p.xp).lv, job: p.job, smith: buildLevel(room.village, 'smithy'), shop, money: p.c ?? 0 });
+    const why = cannotMake(r, { bag: p.bag, own, lv: levelOf(p.xp).lv, job: p.job, smith: buildLevel(room.village, 'smithy'), shop, money: p.c ?? 0, bl: p.bl });
     if (why) { client.send('shopNo', why); return; }
+    if (r.stock && !bagRoom(p.bag, r.stock, p.bl)) { client.send('shopNo', fullText(p.bag, r.stock, r.name)); return; }
     p.c -= makePrice(r, shop);
     for (const [m, n] of Object.entries(r.cost)) {
       for (const [k, t] of pickMat(p.bag, m, n)) {
@@ -109,6 +111,8 @@ export function setupShop(room) {
       own.splice(0, own.length, ...own.filter((t) => t !== 'club'));
       p.sk = skillList(p.sk).filter((k) => SKILLS[k].job).join(',');
     }
+    if (r.bag) p.bl = r.bag; // 가방: 바로 칸이 는다
+    if (r.stock) p.bag.set(r.stock, (p.bag.get(r.stock) ?? 0) + 1); // 나무 그물처럼 가방에 드는 1회용
     if (r.tool) p.own = ownText([...own, r.tool]); // 화살처럼 도구가 아닌 것은 화면이 받아 넣는다 (화살은 아직 브라우저에 저장)
     checkQuest(p); // 몽둥이를 만들어 강타 퀘스트가 끝날 수도 있다
     client.send('made', id);

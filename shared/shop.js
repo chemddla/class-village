@@ -5,10 +5,11 @@
 // 처음 들어온 학생은 아무 장비도 없이 시작해 튜토리얼(client/src/shop.js)을 따라 하나씩 해 본다
 import {
   TOOLS, FISH_BY_ID, BUG_BY_ID, WOOD_BY_ID, STONE_BY_ID, FOSSIL_BY_ID, FLOWER_BY_ID, SEED_BY_ID, SEEDS, FRUIT_NAMES, SHOP_COUNTER, WORKBENCH,
-  JOBS, JOB_LEVEL,
+  JOBS, JOB_LEVEL, BAG_MAX, MONSTERS,
 } from './world.js';
-import { MATS, countMat } from './ages.js';
+import { MATS, countMat, petOf } from './ages.js';
 import { LOOT_BY_ID } from './loot.js';
+import { houseItem } from './house.js';
 
 export { SHOP_COUNTER, WORKBENCH };
 export const MONEY = 'C'; // 돈의 단위
@@ -42,8 +43,8 @@ export function sellLevel(id) {
 // 팔 수 없는 까닭 (팔 수 있으면 ''): shopLv = 상점 건물 레벨
 export const cannotSell = (id, shopLv) => (shopLv < sellLevel(id) ? `상점이 ${lvGa(sellLevel(id))} 되면 팔 수 있어요` : '');
 // 가방 물건 이름
-export const itemName = (id) => FISH_BY_ID[id]?.name ?? BUG_BY_ID[id]?.name ?? WOOD_BY_ID[id]?.name ?? STONE_BY_ID[id]?.name
-  ?? FOSSIL_BY_ID[id]?.name ?? LOOT_BY_ID[id]?.name ?? FLOWER_BY_ID[id]?.name ?? SEED_BY_ID[id]?.name ?? FRUIT_NAMES[id] ?? id;
+export const itemName = (id) => (id === 'woodnet' ? '나무 그물' : petOf(id) ? `${MONSTERS[petOf(id).kind].name} Lv${petOf(id).lv}` : null) ?? FISH_BY_ID[id]?.name ?? BUG_BY_ID[id]?.name ?? WOOD_BY_ID[id]?.name ?? STONE_BY_ID[id]?.name
+  ?? FOSSIL_BY_ID[id]?.name ?? LOOT_BY_ID[id]?.name ?? FLOWER_BY_ID[id]?.name ?? SEED_BY_ID[id]?.name ?? FRUIT_NAMES[id] ?? houseItem(id)?.name ?? id;
 
 // 상점에서 사는 것: 꽃씨뿐 (도구는 팔지 않는다. 도구·무기는 모두 작업장 터의 작업대에서 만든다)
 export const GOODS = SEEDS.map((sd) => ({ id: sd.id, item: sd.id, name: sd.name, price: sd.price, note: '구덩이에 심으면 꽃이 자라요' }));
@@ -57,6 +58,8 @@ export const RECIPES = [
   { id: 'club', tool: 'club', name: '나무 몽둥이', lv: 1, price: 30, cost: { oak: 4, graystone: 2 }, note: '누구나 쓰는 무기. 들고 Z로 몬스터를 때려요' },
   { id: 'axe', tool: 'axe', name: '나무 도끼', lv: 0, cost: { wood: 3 }, note: '나무를 찍어 목재·원목을 얻어요. 목재는 나무를 F로 흔들면 떨어져요' },
   { id: 'pickaxe', tool: 'pickaxe', name: '나무 곡괭이', lv: 0, cost: { wood: 4 }, note: '바위를 찍어 돌멩이를 얻어요' },
+  // 나무 그물: 가방에 드는 1회용 (stock). 체력이 절반 아래인 몬스터에게 던지면 잡을 수 있다 (shared/ages.js catchChance) → 사육장에 풀어 준다
+  { id: 'woodnet', stock: 'woodnet', name: '나무 그물', lv: 1, price: 10, cost: { pine: 2, branch: 3, fluff: 1 }, note: '1번 쓰는 그물. 체력이 절반 아래인 몬스터 가까이에서 가방(I)의 그물을 눌러 던져요' },
   { id: 'shovel', tool: 'shovel', name: '나무 삽', lv: 2, price: 30, cost: { birch: 4, redstone: 1 }, note: '땅을 파요' },
   { id: 'net', tool: 'net', name: '잠자리채', lv: 3, price: 40, cost: { pine: 2, fluff: 3 }, note: '날개콩 솜털로 그물을 짜요' },
   { id: 'rod', tool: 'rod', name: '나무 낚싯대', lv: 4, price: 50, cost: { birch: 3, spring: 2 }, note: '볼펜 용수철로 릴을 달아요' },
@@ -66,8 +69,26 @@ export const RECIPES = [
   { id: 'staff', tool: 'staff', name: '나무 지팡이', lv: 5, price: 150, cost: { peachwood: 10, hardwood: 4, shinystone: 2, crayon: 8 }, job: 'mage', note: '만들면 마법사로 전직해요 (끄레용 크레파스 가루)' },
   { id: 'arrows', item: 'arrows', n: 10, needs: 'bow', name: '화살 10개', lv: 5, price: 10, cost: { branch: 3, feather: 1 }, note: '나무 활로 쏘는 화살. 화살통에는 30개까지 들어가요' },
   { id: 'dagger', tool: 'dagger', name: '나무 단검', lv: 5, price: 150, cost: { birch: 8, darkstone: 6, redstone: 4, lead: 8 }, job: 'thief', note: '만들면 도적으로 전직해요 (몽당연필 연필심)' },
+  // 인벤토리 가방 (bag: 가방 Lv): 만들면 바로 가방 칸이 slots 만큼 늘고 Player.bl 이 그 Lv 가 된다. 한 Lv 씩 차례로, 높을수록 작업장·학생 레벨·재료가 올라간다
+  { id: 'bag1', bag: 1, slots: 3, name: '천 가방 Lv1', lv: 1, minLv: 1, price: 30, cost: { wood: 6, fluff: 4 }, note: '만들면 바로 가방 칸이 3칸 늘어요' },
+  { id: 'bag2', bag: 2, slots: 3, name: '튼튼한 천 가방 Lv2', lv: 2, minLv: 3, price: 80, cost: { birch: 8, fluff: 8, graystone: 4 }, note: '가방 칸이 3칸 더 늘어요' },
+  { id: 'bag3', bag: 3, slots: 3, name: '가죽 가방 Lv3', lv: 3, minLv: 5, price: 150, cost: { pine: 10, hardwood: 3, spring: 6, redstone: 6 }, note: '가방 칸이 3칸 더 늘어요' },
+  { id: 'bag4', bag: 4, slots: 3, name: '여행 가방 Lv4', lv: 4, minLv: 7, price: 300, cost: { oak: 12, hardwood: 6, feather: 10, whisker: 6 }, note: '가방 칸이 3칸 더 늘어요' },
+  { id: 'bag5', bag: 5, slots: 5, name: '모험가 배낭 Lv5', lv: 5, minLv: 10, price: 500, cost: { peachwood: 12, oldwood: 2, eraser: 8, crayon: 8, shinystone: 3 }, note: '가방 칸이 5칸 더 늘어요' },
 ].filter((r) => !r.tool || TOOLS.includes(r.tool));
 export const RECIPE_BY_ID = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
+// 가방 칸: 물건 한 종류가 한 칸 (한 칸에 BAG_MAX 개까지). 처음 BAG_SLOTS 칸, 가방 Lv(bl) 마다 늘어난다. 도구는 칸을 쓰지 않는다
+export const BAG_SLOTS = 20;
+export const bagSlots = (bl = 0) => BAG_SLOTS + RECIPES.reduce((s, r) => s + (r.bag && r.bag <= bl ? r.slots : 0), 0);
+export const bagUsed = (bag) => [...bag.values()].filter((n) => n > 0).length;
+// 그 물건을 더 넣을 수 있는 개수: 처음 넣는 종류인데 칸이 다 찼으면 0
+export function bagRoom(bag, id, bl = 0) {
+  const have = bag.get(id) ?? 0;
+  if (have <= 0 && bagUsed(bag) >= bagSlots(bl)) return 0;
+  return Math.max(0, BAG_MAX - have);
+}
+// 가득 찬 까닭 (칸이 모자란지, 그 종류가 BAG_MAX 인지)
+export const fullText = (bag, id, name = '이것') => ((bag.get(id) ?? 0) > 0 ? `가방에 ${name}이(가) 가득 찼어요` : '가방 칸이 가득 찼어요 (작업장에서 가방을 만들면 늘어요)');
 // 이름 뒤에 받침에 맞는 '이/가' (목재가 · 돌멩이가 · 원목이)
 const iga = (name) => { const c = name.charCodeAt(name.length - 1) - 0xac00; return `${name}${c >= 0 && c <= 11171 && c % 28 ? '이' : '가'}`; };
 // 이름 뒤에 받침에 맞는 '로/으로' (전사로 · 도적으로)
@@ -78,10 +99,13 @@ export const makePrice = (r, shopLv = 0) => (shopLv >= 1 ? r.price ?? 0 : 0);
 // 만들 수 없는 까닭 (만들 수 있으면 ''): { bag, own, lv: 학생 레벨, job, smith: 작업장 건물 레벨 0~5, shop: 상점 레벨, money: 가진 C }
 // 빈 터의 작업대에서는 나무 도끼·곡괭이(lv 0)만. 나머지는 반이 재료를 모아 작업장 레벨을 올려야 하나씩 열린다
 export const needSmith = (r) => `작업장이 ${lvGa(r.lv)} 되면 만들 수 있어요`;
-export function cannotMake(r, { bag, own, lv, job, smith = 0, shop = 0, money = 0 }) {
+export function cannotMake(r, { bag, own, lv, job, smith = 0, shop = 0, money = 0, bl = 0 }) {
   if (r.tool && own.includes(r.tool)) return '이미 가지고 있어요';
+  if (r.bag && bl >= r.bag) return '이미 가지고 있어요';
   if (r.id === 'club' && job) return '전직하면 몽둥이는 쓰지 않아요';
   if ((r.lv ?? 0) > smith) return needSmith(r);
+  if (r.bag && bl < r.bag - 1) return `먼저 가방 Lv${r.bag - 1}부터 만들어요`;
+  if (r.minLv && lv < r.minLv) return `내 레벨이 ${lvGa(r.minLv)} 되면 만들 수 있어요`;
   if (r.needs && !own.includes(r.needs)) return '나무 활이 있어야 만들 수 있어요';
   if (r.job && lv < JOB_LEVEL) return `Lv ${JOB_LEVEL}에 전직 퀘스트가 열리면 만들 수 있어요 (만들면 ${ro(JOBS[r.job].name)} 전직)`;
   if (r.job && job && job !== r.job) return '전직한 뒤에는 다른 직업 무기를 만들 수 없어요';

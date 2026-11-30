@@ -2,9 +2,9 @@
 // 서버가 보내는 'village' 상태를 그대로 따른다 (규칙은 shared/ages.js, 서버는 server/build.js)
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { PLOTS, riverCenterZ, RIVER_HALF_WIDTH, BRIDGE } from '../../shared/world.js';
+import { PLOTS, riverCenterZ, RIVER_HALF_WIDTH, BRIDGE, MONSTERS } from '../../shared/world.js';
 import {
-  AGES, ageOf, BUILDINGS, stepNames, buildLevel, MATS, CRAFTED, BUILD_REACH, siteStep, countMat, signOf, builtAge, canBuild, canAdvance, matOpen, bridgeX, BRIDGE_PLOTS, waitText, GROW,
+  AGES, ageOf, BUILDINGS, stepNames, buildLevel, MATS, CRAFTED, BUILD_REACH, siteStep, countMat, signOf, builtAge, canBuild, canAdvance, matOpen, bridgeX, BRIDGE_PLOTS, waitText, GROW, ranchMax, ranchKinds,
 } from '../../shared/ages.js';
 import { paint, vertexColorToon, addOutline } from './materials.js';
 
@@ -95,6 +95,19 @@ function flowerBox(parts, x, y, z, w = 0.8) {
 // lv: 나무 시대 건물 레벨 1~5 (레벨마다 모습이 자란다. 돌 시대 건물은 5로 본다)
 //   일반 건물: Lv1 부터 작은 통나무집 + 풀 지붕 + 문. 레벨마다 집이 커지고 꾸밈이 붙는다
 //   (Lv2 건물마다의 특징 · Lv3 창문 + 특징이 커짐 · Lv4 꽃상자·문 옆 등불 · Lv5 깃발, 터를 꽉 채움)
+// 울타리: 앞 가운데에 gap(m) 만큼 드나드는 틈 (0 이면 빙 둘러 막음). 나무 시대는 말뚝(+ Lv2 부터 가로대), 돌 시대는 돌담
+function fence(parts, W, D, age, lv, gap) {
+  const rail = age === 1 ? C.log : C.stone;
+  const ring = [[-W / 2, -D / 2, W / 2, -D / 2], [W / 2, -D / 2, W / 2, D / 2], [-W / 2, -D / 2, -W / 2, D / 2], ...(gap ? [[-W / 2, D / 2, -gap, D / 2], [gap, D / 2, W / 2, D / 2]] : [[-W / 2, D / 2, W / 2, D / 2]])];
+  for (const [x0, z0, x1, z1] of ring) {
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    const ry = Math.atan2(x1 - x0, z1 - z0);
+    if (age === 1) {
+      if (lv >= 2) for (const y of [0.35, 0.7]) parts.push(cyl(0.05, len, (x0 + x1) / 2, y, (z0 + z1) / 2, rail, { rx: Math.PI / 2, ry })); // 가로대는 Lv2 부터
+      for (let k = 0; k <= Math.round(len / 1.5); k++) { const t = k / Math.round(len / 1.5); parts.push(cyl(0.07, 0.95, x0 + (x1 - x0) * t, 0.47, z0 + (z1 - z0) * t, C.logDark)); }
+    } else parts.push(box(0.4, 0.7, len, (x0 + x1) / 2, 0.35, (z0 + z1) / 2, rail, ry));
+  }
+}
 function building(id, age, W, D, lv = 5) {
   if (age >= 2) lv = 5;
   const parts = [];
@@ -114,18 +127,20 @@ function building(id, age, W, D, lv = 5) {
     if (age === 1 && lv >= 5) flag(parts, 1.1, 2.2, 0);
     return parts;
   }
+  if (id === 'ranch') { // 울타리(늘 가로대, 몬스터가 못 나감) · Lv2 여물통 · Lv3 건초 더미 · Lv4 풀 지붕 쉼터 · Lv5 깃발·꽃상자
+    fence(parts, W, D, age, 5, 0);
+    if (age >= 2 || lv >= 2) parts.push(box(1.6, 0.35, 0.5, W / 2 - 1.4, 0.18, -D / 2 + 0.8, age === 1 ? C.logDark : C.stone), box(1.4, 0.05, 0.35, W / 2 - 1.4, 0.34, -D / 2 + 0.8, C.window));
+    if (age >= 2 || lv >= 3) for (const [x, y] of [[-0.35, 0.3], [0.35, 0.3], [0, 0.75]]) parts.push(cyl(0.38, 0.7, -W / 2 + 1.4 + x, y, -D / 2 + 1, C.thatch, { rz: Math.PI / 2, seg: 10 }));
+    if (age >= 2 || lv >= 4) {
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push(cyl(0.07, 1.6, sx * 0.9, 0.8, -D / 2 + 1.2 + sz * 0.6, C.logDark));
+      parts.push(box(2.2, 0.12, 1.7, 0, 1.65, -D / 2 + 1.2, age === 1 ? C.thatch : C.tile));
+    }
+    if (age === 1 && lv >= 5) { flag(parts, W / 2 - 0.2, 1.0, D / 2); flowerBox(parts, -2.2, 0.1, D / 2 - 0.4, 1.2); }
+    return parts;
+  }
   if (id === 'orchard') {
     // 울타리 (앞 가운데는 드나드는 틈) + 어린 과일나무
-    const rail = age === 1 ? C.log : C.stone;
-    const ring = [[-W / 2, -D / 2, W / 2, -D / 2], [W / 2, -D / 2, W / 2, D / 2], [-W / 2, -D / 2, -W / 2, D / 2], [-W / 2, D / 2, -1.2, D / 2], [1.2, D / 2, W / 2, D / 2]];
-    for (const [x0, z0, x1, z1] of ring) {
-      const len = Math.hypot(x1 - x0, z1 - z0);
-      const ry = Math.atan2(x1 - x0, z1 - z0);
-      if (age === 1) {
-        if (lv >= 2) for (const y of [0.35, 0.7]) parts.push(cyl(0.05, len, (x0 + x1) / 2, y, (z0 + z1) / 2, rail, { rx: Math.PI / 2, ry })); // 가로대는 Lv2 부터
-        for (let k = 0; k <= Math.round(len / 1.5); k++) { const t = k / Math.round(len / 1.5); parts.push(cyl(0.07, 0.95, x0 + (x1 - x0) * t, 0.47, z0 + (z1 - z0) * t, C.logDark)); }
-      } else parts.push(box(0.4, 0.7, len, (x0 + x1) / 2, 0.35, (z0 + z1) / 2, rail, ry));
-    }
+    fence(parts, W, D, age, lv, 1.2);
     // 나무 시대: Lv1 어린 나무 1그루 → Lv2 2그루 → Lv3 3그루로 크게 → Lv4 열매 → Lv5 5그루 + 꽃상자
     const all = age === 1 ? [[-3, -2], [3, -2], [0, 1.5], [-5, 1], [5, 1]] : [[-5, -3], [0, -3], [5, -3], [-3, 1], [3, 1]];
     const trees = age === 1 ? all.slice(0, [1, 2, 3, 3, 5][lv - 1]) : all;
@@ -320,7 +335,7 @@ function siteParts(p, v) {
   const st = siteStep(v, p.id);
   const started = st && v.open.includes(p.id) && Object.keys(st.got).length > 0 && st.age <= v.age; // 이번 단계에 재료가 들어오는 중
   if (BRIDGE_PLOTS.includes(p.id)) return bridge(p.id, st?.age ?? done, !done && !lv && started ? 2 : 0, done || (lv >= 1 ? 1 : 0), lv || 5); // 다리는 Lv1 부터 건넌다
-  const plain = ['board', 'orchard', 'dock', 'lighthouse'].includes(p.id); // 뼈대 없이 바로 서는 것
+  const plain = ['board', 'orchard', 'ranch', 'dock', 'lighthouse'].includes(p.id); // 뼈대 없이 바로 서는 것
   return placed(p, (W, D) => {
     const shown = done || (lv >= 1 ? 1 : 0); // Lv1 부터 건물이 제 모습으로 선다 (레벨에 따라 building 이 키우고 꾸민다)
     const parts = shown ? building(p.id, shown, W, D, done ? 5 : lv) : [];
@@ -404,6 +419,14 @@ export function renderBuildPanel(el, { v, id, bag, money = 0, send }) {
         + (open ? `<div class="btns">${[1, 10].map((n) => `<button type="button" data-c="${c.id}" data-n="${n}">${n}개</button>`).join('')}</div>` : `<p class="inv-help">${ageOf(MATS[c.id].age).name}가 열리면 만들 수 있어요</p>`)
         + '</div>';
     }
+  }
+  // 사육장: 지금 기르는 몬스터
+  if (id === 'ranch') {
+    const pets = v.ranch ?? [];
+    h += `<h4>🐾 기르는 몬스터 ${pets.length} / ${ranchMax(lv)}</h4>`
+      + (pets.length ? `<p class="build-thanks">${pets.map(([k, l, who]) => `${esc(MONSTERS[k]?.name ?? k)} Lv${l} <small>${esc(who)}</small>`).join(' · ')}</p>` : '')
+      + `<p class="inv-help">작업대에서 만든 <b>나무 그물</b>을 체력이 절반 아래인 몬스터에게 던져 잡아요 (체력이 적을수록, 내 레벨보다 낮을수록 잘 잡혀요).<br>`
+      + (lv ? `잡은 몬스터는 울타리 둘레에서 가방(I)의 몬스터를 눌러 풀어 줘요. 지금 기를 수 있는 몬스터: ${ranchKinds(lv).map((k) => MONSTERS[k].name).join('·')}` : '사육장이 Lv1 이 되면 풀어 줄 수 있어요') + '</p>';
   }
   // 다음 시대 조건
   if (id === 'townhall' && v.age < AGES.length) {

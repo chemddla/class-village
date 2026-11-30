@@ -128,6 +128,46 @@ handlers.craft(client, ['plank', 3]);
 assert.equal(p.bag.get('plank'), 3);
 assert.equal(p.bag.get('oak') + p.bag.get('pine') + p.bag.get('birch'), before - 9);
 
+// 사육장: 나무 그물로 잡기 (체력 절반 넘으면 그물을 안 씀) → 울타리 둘레에서 풀어 주기 (레벨마다 수·종류)
+{
+  const { ranchMax, catchChance, inRanch } = await import('../shared/ages.js');
+  assert.equal(catchChance(0.6, 1, 1), 0, '체력이 절반 넘으면 못 잡음');
+  assert.ok(catchChance(0.1, 1, 1) > catchChance(0.4, 1, 1), '체력이 적을수록 잘 잡힘');
+  assert.ok(catchChance(0.1, 5, 1) < catchChance(0.1, 1, 1), '내 레벨보다 높은 몬스터는 덜 잡힘');
+  const cap = (m) => { client.userData.netAt = 0; handlers.capture(client, m); };
+  p.bag.set('woodnet', 2);
+  cap(['w1', 'nalgae', 1, 900]);
+  assert.equal(p.bag.get('woodnet'), 2, '기운이 센 몬스터에게는 그물을 안 씀');
+  cap(['w1', 'chul', 15, 10]);
+  assert.equal(p.bag.get('woodnet'), 2, '보스는 못 잡음');
+  const rnd = Math.random;
+  Math.random = () => 0;
+  cap(['w1', 'nalgae', 1, 10]);
+  cap(['w2', 'haak', 4, 10]);
+  Math.random = rnd;
+  assert.ok(!p.bag.has('woodnet'), '그물은 한 번 쓰면 없어짐');
+  assert.equal(p.bag.get('pet:nalgae:1'), 1);
+  assert.deepEqual(said.at(-1).slice(0, 1).concat(said.at(-1)[1].slice(0, 4)), ['caught', 1, 'w2', 'haak', 4]);
+  const rel = (key) => handlers.release(client, key);
+  rel('pet:nalgae:1');
+  assert.match(said.at(-1)[1], /Lv1/, '사육장이 서야 풀어 줌');
+  v.work.ranch = { s: 1, got: {} };
+  p.x = 0; p.z = 0;
+  rel('pet:nalgae:1');
+  assert.match(said.at(-1)[1], /가까이/);
+  at('ranch');
+  assert.ok(inRanch(p.x / 100, p.z / 100, 0, 3), '표지판은 울타리 둘레');
+  rel('pet:haak:4');
+  assert.match(said.at(-1)[1], /Lv5/, '하악냥은 사육장 Lv5 부터');
+  rel('pet:nalgae:1');
+  assert.deepEqual(v.ranch.map((e) => e.slice(0, 2)), [['nalgae', 1]]);
+  assert.ok(!p.bag.has('pet:nalgae:1'));
+  p.bag.set('pet:nalgae:1', 5);
+  for (let i = 0; i < 5; i++) rel('pet:nalgae:1');
+  assert.equal(v.ranch.length, ranchMax(1), 'Lv1 은 3마리까지');
+  assert.match(said.at(-1)[1], /가득/);
+}
+
 console.log('build.check: ok');
 fs.rmSync(file, { force: true });
 classes.flush();

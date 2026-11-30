@@ -18,7 +18,7 @@ export function createCounter() {
 }
 const paintMesh = (geo, color) => { const m = new THREE.Mesh(geo, toon(color)); addOutline(m, 0.02); return m; };
 // 작업장 터의 작업대 (나무 받침 + 상판 + 모루 모양 돌 + 통나무): 사람 없이 앞에서 F로 만들기 창을 연다
-export function createWorkbench(scene) {
+export function createWorkbench(scene, at = WORKBENCH) { // at: 놓는 자리 (가구 공방 작업대도 같은 모양)
   const g = new THREE.Group();
   const top = paintMesh(new THREE.BoxGeometry(1.2, 0.12, 0.7), 0xb07a4a);
   top.position.y = 0.78;
@@ -33,12 +33,12 @@ export function createWorkbench(scene) {
   const log = paintMesh(new THREE.CylinderGeometry(0.08, 0.08, 0.5, 8).rotateZ(Math.PI / 2), 0x9a6a45);
   log.position.set(-0.25, 0.92, 0.05);
   g.add(anvil, log);
-  g.position.set(WORKBENCH.x, 0, WORKBENCH.z);
+  g.position.set(at.x, 0, at.z);
   scene.add(g);
   return {
     root: g,
-    near: (x, z) => Math.hypot(x - WORKBENCH.x, z - WORKBENCH.z) <= SHOP_REACH,
-    dist: (x, z) => Math.hypot(x - WORKBENCH.x, z - WORKBENCH.z),
+    near: (x, z) => Math.hypot(x - at.x, z - at.z) <= SHOP_REACH,
+    dist: (x, z) => Math.hypot(x - at.x, z - at.z),
   };
 }
 
@@ -92,7 +92,7 @@ export function renderShopPanel(el, { tab, bag, money, own, shopLv = 1, send, se
 }
 
 // ── 작업대 창: 목재·돌로 몽둥이·생활 도구, 전직하면 제 직업 무기 ──
-export function renderMakePanel(el, { bag, own, lv, job, smith = 0, shop = 0, money = 0, arrows = 0, send }) {
+export function renderMakePanel(el, { bag, own, lv, job, smith = 0, shop = 0, money = 0, arrows = 0, bl = 0, send }) {
   let h = `<h3>🔨 ${smith ? `작업장 Lv${smith}` : '작업대'} <small>목재·돌·부산물로 만들어요</small></h3>`;
   if (smith < 5) h += '<p class="inv-help">작업장 레벨이 오르면 만들 수 있는 것이 늘어요.<br>작업장 표지판에서 <b>F</b>로 함께 레벨을 올려요.</p>';
   // 가방의 재료: 목재·돌은 늘 보이고, 몬스터 부산물은 가진 것만
@@ -101,9 +101,9 @@ export function renderMakePanel(el, { bag, own, lv, job, smith = 0, shop = 0, mo
   h += `<p class="inv-help">가방: ${mats}${shop ? ` · 가진 돈 ${fmtC(money)}` : ''}</p>`;
   // 작업장 레벨 순서로 (지금 만들 수 있는 것이 위에)
   for (const r of [...RECIPES].sort((x, y) => (x.lv ?? 0) - (y.lv ?? 0))) {
-    const owned = own.includes(r.tool);
+    const owned = own.includes(r.tool) || (r.bag && bl >= r.bag);
     const price = makePrice(r, shop);
-    const why = cannotMake(r, { bag, own, lv, job, smith, shop, money }) || (r.item === 'arrows' && arrows + r.n > ARROW.max ? `화살통이 가득 찼어요 (${arrows}/${ARROW.max})` : '');
+    const why = cannotMake(r, { bag, own, lv, job, smith, shop, money, bl }) || (r.item === 'arrows' && arrows + r.n > ARROW.max ? `화살통이 가득 찼어요 (${arrows}/${ARROW.max})` : '');
     const locked = (r.job && why.startsWith('Lv')) || (r.lv ?? 0) > smith;
     h += `<div class="shop-row${owned || locked ? ' owned' : ''}"><div class="nm">${esc(r.name)}<span class="pr">${esc(costText(r.cost))}${price ? ` · ${fmtC(price)}` : ''}</span></div>`
       + `<p class="note">${esc(r.note)}</p>`

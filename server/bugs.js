@@ -1,10 +1,10 @@
 // 곤충 채집 (서버): 마을에 늘 BUG_COUNT 마리쯤의 곤충을 두고 움직이며, 다가오는 학생에 놀라 도망가거나
 // 잠자리채에 잡힌다. 위치는 상태(state.bugs)로 모두에게 같게 보이고, 잡혔는지·도망갔는지는 서버가 정한다.
 import {
-  ANIM, BUGS, BUG_SHY, RARITY, NET_CATCH, NET_ROOM, BUG_COUNT, BAG_MAX, XP,
+  ANIM, BUGS, BUG_SHY, RARITY, NET_CATCH, NET_ROOM, BUG_COUNT, XP,
   WORLD, HALF, PLAZA, riverCenterZ, RIVER_HALF_WIDTH, onGrass, toCm, fromCm, FIELD, FIELD_POND, inField,
 } from '../shared/world.js';
-import { ownList } from '../shared/shop.js';
+import { ownList, bagRoom } from '../shared/shop.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const FIELD_SHARE = 0.53; // 새로 나타나는 곤충 중 들판에 나오는 몫 (들판을 반지름 80으로 넓히며 늘림)
@@ -267,7 +267,7 @@ export function setupBugs(room, Bug, speedOf) {
     if (best) {
       const s = sims.get(best);
       const have = p.bag.get(s.sp.id) ?? 0;
-      if (have >= BAG_MAX) { client.send('netResult', { full: true }); return; }
+      if (bagRoom(p.bag, s.sp.id, p.bl) <= 0) { client.send('netResult', { full: true }); return; }
       p.bag.set(s.sp.id, have + 1);
       p.dex.set(s.sp.id, Math.min(65535, (p.dex.get(s.sp.id) ?? 0) + 1));
       p.xp += XP.bug;

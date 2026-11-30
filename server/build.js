@@ -5,10 +5,13 @@
 //   학생 → 서버  village: 마을 건설 상태 달라고 하기 (들어오거나 다시 붙을 때)
 //   서버 → 학생  village: 마을 건설 상태 전체 (바뀔 때마다 모두에게, 달라고 하면 그 학생에게) · built: [건물 id, 시대, 단계, 낸 사람 이름]
 //                age: [새 시대] · buildNo: 못 낸 까닭 (낸 학생에게만)
-import { fromCm, BAG_MAX } from '../shared/world.js';
+//   사육장: 학생 → 서버  capture: [몬스터 id, 종류, 레벨, 남은 체력 비율 ×1000] (나무 그물 던지기) · release: 가방의 'pet:종류:레벨' (사육장에 풀어 주기)
+//           서버 → 학생  caught: [잡음 1|0, 몬스터 id, 종류, 레벨, 확률 %] · released: [종류, 레벨]
+import { fromCm, levelOf, MON_MAX_LV } from '../shared/world.js';
+import { bagRoom, fullText } from '../shared/shop.js';
 import {
   BUILDINGS, MATS, CRAFT_BY_ID, BUILD_REACH, cleanVillage, newVillage, siteStep, pickMat, signOf,
-  canBuild, canAdvance, matOpen, builtAge, ageOf, waitText,
+  canBuild, canAdvance, matOpen, builtAge, ageOf, waitText, buildLevel, RANCH, ranchMax, ranchKinds, petKey, petOf, catchChance, inRanch,
 } from '../shared/ages.js';
 import * as classes from './classes.js';
 
@@ -125,15 +128,56 @@ export function setupBuild(room, { all }) {
     if (!(builtAge(v, 'smithy') > 0)) return no('작업장을 먼저 지어야 해요');
     if (!nearSign(p, 'smithy')) return no('작업장 가까이 가서 다듬어 주세요');
     const [[src, per]] = Object.entries(MATS[what].from);
-    const room1 = BAG_MAX - (p.bag.get(what) ?? 0);
+    const room1 = bagRoom(p.bag, what, p.bl);
     const can = Math.min(n, room1, Math.floor(pickMat(p.bag, src, Infinity).reduce((s, [, t]) => s + t, 0) / per));
-    if (can <= 0) return no(room1 <= 0 ? `가방에 ${CRAFT_BY_ID[what].name}이(가) 가득 찼어요` : `${MATS[src].name} ${per}개가 있어야 ${CRAFT_BY_ID[what].name} 1개를 만들어요`);
+    if (can <= 0) return no(room1 <= 0 ? fullText(p.bag, what, CRAFT_BY_ID[what].name) : `${MATS[src].name} ${per}개가 있어야 ${CRAFT_BY_ID[what].name} 1개를 만들어요`);
     for (const [item, t] of pickMat(p.bag, src, can * per)) {
       const have = (p.bag.get(item) ?? 0) - t;
       if (have > 0) p.bag.set(item, have); else p.bag.delete(item);
     }
     p.bag.set(what, (p.bag.get(what) ?? 0) + can);
     client.send('crafted', [what, can]);
+  });
+
+  // ── 사육장 ──
+  // 나무 그물 던지기: 몬스터 체력은 화면이 세므로 남은 비율을 받아 서버가 확률을 굴린다 (그물은 던지면 성공·실패 상관없이 하나 쓴다)
+  room.onMessage('capture', (client, m) => {
+    const p = room.state.players.get(client.sessionId);
+    if (!p || !Array.isArray(m)) return;
+    const [id, kind] = m;
+    const lv = Math.floor(Number(m[2]));
+    const ratio = Number(m[3]) / 1000;
+    if (typeof id !== 'string' || id.length > 8 || !ranchKinds(RANCH.length).includes(kind) || !(lv >= 1 && lv <= MON_MAX_LV) || !(ratio >= 0 && ratio <= 1)) return;
+    const now = Date.now();
+    if (now - (client.userData?.netAt ?? 0) < 800) return;
+    client.userData = { ...client.userData, netAt: now };
+    const nets = p.bag.get('woodnet') ?? 0;
+    if (nets <= 0) return;
+    const chance = catchChance(ratio, lv, levelOf(p.xp).lv);
+    if (!chance) return client.send('buildNo', '아직 기운이 너무 세요. 체력을 절반 아래로 줄인 뒤에 던져요');
+    const key = petKey(kind, lv);
+    if (!bagRoom(p.bag, key, p.bl)) return client.send('buildNo', fullText(p.bag, key, '잡은 몬스터'));
+    if (nets > 1) p.bag.set('woodnet', nets - 1); else p.bag.delete('woodnet');
+    const ok = Math.random() < chance;
+    if (ok) p.bag.set(key, (p.bag.get(key) ?? 0) + 1);
+    client.send('caught', [ok ? 1 : 0, id, kind, lv, Math.round(chance * 100)]);
+  });
+  // 사육장에 풀어 주기: 사육장 울타리 둘레에서, 그 레벨에 기를 수 있는 종류·수만큼
+  room.onMessage('release', (client, key) => {
+    const p = room.state.players.get(client.sessionId);
+    const pet = petOf(key);
+    if (!p || !pet || !(p.bag.get(key) > 0)) return;
+    const no = (why) => client.send('buildNo', why);
+    const lv = buildLevel(v, 'ranch');
+    if (lv < 1) return no('사육장이 Lv1 이 되어야 몬스터를 풀어 줄 수 있어요');
+    if (!inRanch(fromCm(p.x), fromCm(p.z), 0, 3)) return no('사육장 울타리 가까이 가서 풀어 주세요');
+    if (v.ranch.length >= ranchMax(lv)) return no(`사육장이 가득 찼어요 (${ranchMax(lv)}마리). 사육장 레벨을 올리면 더 기를 수 있어요`);
+    if (!ranchKinds(lv).includes(pet.kind)) return no(`사육장이 Lv${RANCH.findIndex((r) => r.kinds.includes(pet.kind)) + 1} 이 되어야 이 몬스터를 기를 수 있어요`);
+    const n = p.bag.get(key) - 1;
+    if (n > 0) p.bag.set(key, n); else p.bag.delete(key);
+    v.ranch.push([pet.kind, pet.lv, p.name.slice(0, 12)]);
+    client.send('released', [pet.kind, pet.lv]);
+    share();
   });
 
   return { reset: () => { Object.assign(v, newVillage(all)); share(); } };
