@@ -9,7 +9,7 @@ import {
   ANIM, ANIM_MAX, TOOLS, ARROW, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook,
   WORLD, FRUITS, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind,
   FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, SEEDS, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
-  PORTALS, PORTAL, portalArrive, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, canWield,
+  PORTALS, PORTAL, portalArrive, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS,
 } from '../shared/world.js';
 import { setupBugs } from './bugs.js';
 import { setupBuild } from './build.js';
@@ -84,6 +84,7 @@ const Player = schema({
   job: 'string', // 직업 (JOBS 열쇠, 비어 있으면 모험가). 스텟은 레벨·직업으로 계산
   c: 'uint32', // 가진 돈 (C). 상점 계산대에서 물건을 팔아 번다 (server/shop.js)
   own: 'string', // 가진 도구 이름을 쉼표로 ('axe,net'). 처음에는 아무것도 없고 상점에서 사거나 작업대에서 만든다
+  up: 'string', // 돌로 바꾼 도구·무기 종류를 쉼표로 ('axe,woodSword'). 손에 든 모양이 돌이 되고 더 좋아진다 (shared/world.js STONE_UP)
   sk: 'string', // 배운 스킬 id 를 쉼표로 ('strike'). 스킬 퀘스트를 깨면 배우고, 모험가 스킬은 전직하면 사라진다 (server/shop.js)
   bl: 'uint8', // 인벤토리 가방 Lv (0 = 처음 가방). 작업장에서 다음 Lv 가방을 만들면 오르고 가방 칸이 는다 (shared/shop.js bagSlots)
   qk: 'uint8', // 강타 스킬 퀘스트: 퀘스트 레벨 몬스터를 쓰러뜨린 수 (SKILL_QUESTS)
@@ -429,7 +430,7 @@ class VillageRoom extends Room {
       const d = new Drop();
       d.x = toCm(x);
       d.z = toCm(z);
-      d.f = rollWood(i);
+      d.f = rollWood(i, Math.random, upList(p.up).includes('axe') ? STONE_WOOD_ODDS : WOOD_ODDS); // 돌 도끼는 좋은 목재가 더 잘 나온다
       d.k = -1;
       d.t = i >= 0 ? i + 1 : i;
       this.state.drops.set(id, d);
@@ -469,7 +470,7 @@ class VillageRoom extends Room {
       if (!shovelReady(client)) return;
       this.state.stumpsGone.set(String(i), 1);
       STUMPS_GONE.add(i);
-      const wood = rollWood(i);
+      const wood = rollWood(i, Math.random, upList(p.up).includes('shovel') ? STONE_WOOD_ODDS : WOOD_ODDS); // 돌 삽은 좋은 목재가 더 잘 나온다
       const have = p.bag.get(wood) ?? 0;
       if (bagRoom(p.bag, wood, p.bl) > 0) p.bag.set(wood, have + 1);
       p.xp += XP.grab;
@@ -718,7 +719,7 @@ class VillageRoom extends Room {
       const dr = new Drop();
       dr.x = toCm(x);
       dr.z = toCm(z);
-      dr.f = Math.random() < 0.15 ? 'shinystone' : rockStone(i).id;
+      dr.f = Math.random() < SHINY_ODDS[upList(p.up).includes('pickaxe') ? 'stone' : 'wood'] ? 'shinystone' : rockStone(i).id; // 돌 곡괭이는 반짝이는 돌이 두 배
       dr.k = -1;
       const id = String(++this.dropId);
       this.state.drops.set(id, dr);
@@ -1197,6 +1198,19 @@ class VillageRoom extends Room {
     return who;
   }
 
+  // 땅에 물건 하나 놓기 (누구나 주울 수 있고 life 초 뒤 사라짐) → 번호
+  putDrop(x, z, f, k = -1, life = DROP_LIFE) {
+    const d = new Drop();
+    d.x = toCm(x);
+    d.z = toCm(z);
+    d.f = f;
+    d.k = k;
+    const id = String(++this.dropId);
+    this.state.drops.set(id, d);
+    this.dropAt.set(id, Date.now() + life * 1000);
+    return id;
+  }
+
   // 몬스터 부산물 (shared/loot.js): 쓰러뜨린 몬스터 종류의 부산물을 가방에 넣고 그 학생에게 알린다 (loot: [부산물 id, 개수])
   giveLoot(sid, kind) {
     const p = this.state.players.get(sid);
@@ -1216,7 +1230,7 @@ class VillageRoom extends Room {
     const who = p && this.who?.get(sessionId);
     if (!who) return;
     classes.storeSave(this.classCode || '_guest', who.id, {
-      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, tut: p.tut, sk: p.sk, qk: p.qk, bl: p.bl, home: who.home, lot: who.lot,
+      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, up: p.up, tut: p.tut, sk: p.sk, qk: p.qk, bl: p.bl, home: who.home, lot: who.lot,
     });
   }
   saveAll() {
@@ -1232,6 +1246,7 @@ class VillageRoom extends Room {
     if (typeof save.job === 'string' && (save.job === '' || JOBS[save.job]?.main)) p.job = save.job;
     p.c = n(save.c, MONEY_MAX);
     p.own = ownText(ownList(save.own));
+    p.up = upList(save.up).join(',');
     p.tut = n(save.tut, TUT_MAX);
     p.sk = skillList(save.sk).join(',');
     p.qk = n(save.qk, 255);
@@ -1278,6 +1293,7 @@ class VillageRoom extends Room {
     p.job = '';
     p.c = 0; // 처음에는 돈도 장비도 없다
     p.own = '';
+    p.up = '';
     p.tut = 0;
     p.sk = '';
     p.qk = 0;

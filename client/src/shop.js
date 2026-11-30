@@ -3,7 +3,7 @@
 // 값·상품·만드는 법은 shared/shop.js, 실제 사고팔기·만들기는 서버(server/shop.js)가 정한다
 import * as THREE from 'three';
 import { toon, addOutline } from './materials.js';
-import { WOOD_BY_ID, STONE_BY_ID, FRUIT_NAMES, FLOWER_BY_ID, JOB_LEVEL, ARROW, SKILLS, SKILL_QUESTS, XP, TUT_STEPS } from '../../shared/world.js';
+import { WOOD_BY_ID, STONE_BY_ID, FRUIT_NAMES, FLOWER_BY_ID, JOB_LEVEL, ARROW, SKILLS, SKILL_QUESTS, XP, TUT_STEPS, STONE_UP } from '../../shared/world.js';
 import { SHOP_COUNTER, WORKBENCH, MONEY, SHOP_REACH, GOODS, RECIPES, sellPrice, itemName, costText, cannotMake, makePrice, cannotSell, BUY_LEVEL, lvGa } from '../../shared/shop.js';
 import { MATS, countMat } from '../../shared/ages.js';
 import { LOOT } from '../../shared/loot.js';
@@ -73,7 +73,7 @@ export function renderShopPanel(el, { tab, bag, money, own, shopLv = 1, send, se
       const can = !owned && money >= g.price;
       h += `<div class="shop-row${owned ? ' owned' : ''}"><div class="nm">${esc(g.name)}${g.item && have ? ` <small>가방 ${have}</small>` : ''}<span class="pr">${fmtC(g.price)}</span></div>`
         + `<p class="note">${esc(g.note)}</p>`
-        + (owned ? '<p class="note ok">✔ 가지고 있어요</p>'
+        + (owned ? `<p class="note ok">✔ ${better ? esc(why) : '가지고 있어요'}</p>`
           : `<div class="btns"><button type="button" data-buy="${g.id}" data-n="1" ${can ? '' : 'disabled'}>사기</button>`
           + (g.item ? `<button type="button" data-buy="${g.id}" data-n="5" ${money >= g.price * 5 ? '' : 'disabled'}>5개</button>` : '') + '</div>')
         + '</div>';
@@ -93,19 +93,20 @@ export function renderShopPanel(el, { tab, bag, money, own, shopLv = 1, send, se
 }
 
 // ── 작업대 창: 목재·돌로 몽둥이·생활 도구, 전직하면 제 직업 무기 ──
-export function renderMakePanel(el, { bag, own, lv, job, smith = 0, shop = 0, money = 0, arrows = 0, bl = 0, send }) {
+export function renderMakePanel(el, { bag, own, lv, job, smith = 0, shop = 0, money = 0, arrows = 0, bl = 0, up = [], send }) {
   let h = `<h3>🔨 ${smith ? `작업장 Lv${smith}` : '작업대'} <small>목재·돌·몬스터 재료로 만들어요</small></h3>`;
   if (smith < 5) h += '<p class="inv-help">작업장 레벨이 오르면 만들 수 있는 것이 늘어나요.<br>작업장 표지판 앞에서 <b>F</b>를 눌러 친구들과 함께 레벨을 올려요.</p>';
   // 가방의 재료: 목재·돌은 늘 보이고, 몬스터 부산물은 가진 것만
   const loot = [...new Set(LOOT.map((l) => l.mat))].filter((m) => countMat(bag, m) > 0);
-  const mats = ['oak', 'pine', 'birch', 'peachwood', 'branch', 'hardwood', 'graystone', 'redstone', 'darkstone', 'shinystone', ...loot].map((m) => `${MATS[m].name} ${countMat(bag, m)}`).join(' · ');
+  const mats = ['oak', 'pine', 'birch', 'peachwood', 'maple', 'branch', 'hardwood', 'graystone', 'redstone', 'darkstone', 'flint', 'shinystone', ...loot].map((m) => `${MATS[m].name} ${countMat(bag, m)}`).join(' · ');
   h += `<p class="inv-help">가방: ${mats}${shop ? ` · 가진 돈 ${fmtC(money)}` : ''}</p>`;
   // 작업장 레벨 순서로 (지금 만들 수 있는 것이 위에)
-  for (const r of [...RECIPES].sort((x, y) => (x.lv ?? 0) - (y.lv ?? 0)).filter((x) => !x.bag || (x.bag >= bl && x.bag <= bl + 1))) { // 가방은 지금 가진 Lv 와 바로 다음 Lv 만 (앞 Lv 를 만들어야 다음 Lv 가 보인다)
-    const owned = own.includes(r.tool) || (r.bag && bl >= r.bag);
+  for (const r of [...RECIPES].sort((x, y) => (x.lv ?? 0) - (y.lv ?? 0)).filter((x) => (!x.bag || (x.bag >= bl && x.bag <= bl + 1)) && (!x.forJob || x.forJob === job))) { // 돌 무기는 제 직업 것만 보인다 // 가방은 지금 가진 Lv 와 바로 다음 Lv 만 (앞 Lv 를 만들어야 다음 Lv 가 보인다)
+    const owned = own.includes(r.tool) || (r.bag && bl >= r.bag) || (r.up && up.includes(r.up));
+    const better = r.tool && up.includes(r.tool); // 나무 도구인데 이미 돌로 바꿨다
     const price = makePrice(r, shop);
-    const why = cannotMake(r, { bag, own, lv, job, smith, shop, money, bl }) || (r.item === 'arrows' && arrows + r.n > ARROW.max ? `화살통이 꽉 찼어요 (${arrows}/${ARROW.max}). 화살을 쓰고 다시 만들어요` : '');
-    const locked = (r.job && why.startsWith('Lv')) || (r.lv ?? 0) > smith;
+    const why = cannotMake(r, { bag, own, lv, job, smith, shop, money, bl, up }) || (r.item === 'arrows' && arrows + r.n > ARROW.max ? `화살통이 꽉 찼어요 (${arrows}/${ARROW.max}). 화살을 쓰고 다시 만들어요` : '');
+    const locked = (r.job && why.startsWith('Lv')) || (r.lv ?? 0) > smith || (r.up && lv < STONE_UP[r.up].lv);
     h += `<div class="shop-row${owned || locked ? ' owned' : ''}"><div class="nm">${esc(r.name)}<span class="pr">${esc(costText(r.cost))}${price ? ` · ${fmtC(price)}` : ''}</span></div>`
       + `<p class="note">${esc(r.note)}</p>`
       + (owned ? '<p class="note ok">✔ 가지고 있어요</p>'
@@ -113,7 +114,7 @@ export function renderMakePanel(el, { bag, own, lv, job, smith = 0, shop = 0, mo
           : `<div class="btns"><button type="button" data-make="${r.id}" ${why ? 'disabled' : ''}>만들기</button>${why ? `<span class="note">${esc(why)}</span>` : ''}</div>`)
       + '</div>';
   }
-  h += `<p class="inv-help">🪓 목재는 나무에서, ⛏️ 돌멩이는 바위에서, 🪶 몬스터 재료는 몬스터를 쓰러뜨려서 얻어요.<br>⭐ 직업 무기는 Lv ${JOB_LEVEL}부터 만들 수 있어요. 딱 하나만 고를 수 있어요.</p>`;
+  h += `<p class="inv-help">🪓 목재는 나무에서, ⛏️ 돌멩이는 바위에서, 🪶 몬스터 재료는 몬스터를 쓰러뜨려서 얻어요.<br>⭐ 직업 무기는 Lv ${JOB_LEVEL}부터 만들 수 있어요. 딱 하나만 고를 수 있어요.<br>🪨 Lv ${STONE_UP.axe.lv}부터 더 좋은 돌 생활 도구를, Lv ${STONE_UP.woodSword.lv}부터 내 직업의 돌 무기를 만들 수 있어요.</p>`;
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-make]')) b.onclick = () => send('make', b.dataset.make);
 }

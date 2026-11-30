@@ -1541,7 +1541,7 @@ export function createVillager(options = {}, { texScale = 1, hairSegs = 720, seg
   root.name = '주민';
   root.userData.rest = root.position.clone();
   // action·equipment는 읽기 전용으로 보고, 바꿀 때는 setAction / equip 을 쓴다
-  const state = { action: 'idle', expression: 'smile', equipment: 'none' };
+  const state = { action: 'idle', expression: 'smile', equipment: 'none', stone: new Set() }; // stone: 돌로 바꾼 도구·무기 종류 (shared/world.js STONE_UP)
   let baseExpression = null; // 액션이 표정을 잠깐 바꿨을 때 돌아갈 표정
   // 표정용 실시간 텍스처: 몸을 다시 만들어도 같은 텍스처를 계속 쓴다
   const E = 1024 * texScale;
@@ -1569,7 +1569,7 @@ export function createVillager(options = {}, { texScale = 1, hairSegs = 720, seg
     rig = buildBody(root, o, live, detail);
     SEG = 1;
     rig.root = root;
-    attachEquipment(rig, state.equipment);
+    attachEquipment(rig, state.equipment, state.stone.has(state.equipment));
   }
 
   // 커스터마이징: 바뀐 값만 넘기면 된다. 예) set({ hair: 'pony', hairColor: '#3a2a22', glasses: true })
@@ -1586,9 +1586,17 @@ export function createVillager(options = {}, { texScale = 1, hairSegs = 720, seg
     api.onChange?.();
   }
 
+  // 돌로 바꾼 도구·무기 종류 목록: 지금 든 것이 바뀌었으면 돌 모양으로 다시 쥔다
+  function setStone(list) {
+    const next = new Set(list);
+    if (next.size === state.stone.size && [...next].every((k) => state.stone.has(k))) return;
+    state.stone = next;
+    attachEquipment(rig, state.equipment, state.stone.has(state.equipment));
+  }
+
   function equip(id) {
     state.equipment = EQUIPMENT[id] ? id : 'none';
-    attachEquipment(rig, state.equipment);
+    attachEquipment(rig, state.equipment, state.stone.has(state.equipment));
     api.onChange?.();
   }
 
@@ -1646,6 +1654,6 @@ export function createVillager(options = {}, { texScale = 1, hairSegs = 720, seg
     live.eyes.forEach((t) => t.dispose());
     root.removeFromParent();
   }
-  const api = { root, get rig() { return rig; }, get progress() { return player.progress; }, get trailOn() { return trailOn; }, options: o, state, set, setExpression, setAction, equip, update, dispose, onChange: null };
+  const api = { root, get rig() { return rig; }, get progress() { return player.progress; }, get trailOn() { return trailOn; }, options: o, state, set, setExpression, setAction, equip, setStone, update, dispose, onChange: null };
   return api;
 }

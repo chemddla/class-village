@@ -5,7 +5,7 @@
 // 처음 들어온 학생은 아무 장비도 없이 시작해 튜토리얼(client/src/shop.js)을 따라 하나씩 해 본다
 import {
   TOOLS, FISH_BY_ID, BUG_BY_ID, WOOD_BY_ID, STONE_BY_ID, FOSSIL_BY_ID, FLOWER_BY_ID, SEED_BY_ID, SEEDS, FRUIT_NAMES, SHOP_COUNTER, WORKBENCH,
-  JOBS, JOB_LEVEL, BAG_MAX, MONSTERS,
+  JOBS, JOB_LEVEL, BAG_MAX, MONSTERS, STONE_UP,
 } from './world.js';
 import { MATS, countMat, petOf } from './ages.js';
 import { LOOT_BY_ID } from './loot.js';
@@ -66,11 +66,21 @@ export const RECIPES = [
   { id: 'net', tool: 'net', name: '잠자리채', lv: 3, price: 40, cost: { pine: 2, fluff: 3 }, note: '곤충을 잡는 채예요. 날개콩 솜털로 그물을 짜요' },
   { id: 'rod', tool: 'rod', name: '나무 낚싯대', lv: 4, price: 50, cost: { birch: 3, spring: 2 }, note: '물고기를 낚아요. 볼펜 용수철로 줄 감개를 달아요' },
   // 직업 무기 = 전직 퀘스트 (Lv10): 만들면 그 직업으로 전직한다. 부산물은 Lv8~12 들판 몬스터 것으로 열 마리 넘게 잡아야 모인다 (부산물 확률 60%)
-  { id: 'woodSword', tool: 'woodSword', name: '목검', lv: 5, price: 150, cost: { oak: 12, hardwood: 4, darkstone: 6, eraser: 8 }, job: 'warrior', note: '만들면 전사가 돼요. 지우개 조각은 반쪽이를 잡으면 나와요' },
-  { id: 'bow', tool: 'bow', name: '나무 활', lv: 5, price: 150, cost: { pine: 10, branch: 12, feather: 8, whisker: 6 }, job: 'archer', note: '만들면 궁수가 돼요. 깃털은 구구, 수염은 하악냥을 잡으면 나와요' },
-  { id: 'staff', tool: 'staff', name: '나무 지팡이', lv: 5, price: 150, cost: { peachwood: 10, hardwood: 4, shinystone: 2, crayon: 8 }, job: 'mage', note: '만들면 마법사가 돼요. 크레파스 가루는 끄레용을 잡으면 나와요' },
+// 직업 무기마다 들판 전용 재료가 든다: 목검·단검은 부싯돌, 활·지팡이는 단풍나무 목재
+  { id: 'woodSword', tool: 'woodSword', name: '목검', lv: 5, price: 150, cost: { oak: 12, hardwood: 4, flint: 8, eraser: 8 }, job: 'warrior', note: '만들면 전사가 돼요. 부싯돌은 들판의 푸른 바위를 곡괭이로 캐요. 지우개 조각은 반쪽이를 잡으면 나와요' },
+  { id: 'bow', tool: 'bow', name: '나무 활', lv: 5, price: 150, cost: { maple: 10, branch: 12, feather: 8, whisker: 6 }, job: 'archer', note: '만들면 궁수가 돼요. 단풍나무 목재는 들판의 빨간 단풍나무에서 나와요. 깃털은 구구, 수염은 하악냥을 잡으면 나와요' },
+  { id: 'staff', tool: 'staff', name: '나무 지팡이', lv: 5, price: 150, cost: { peachwood: 6, maple: 6, hardwood: 4, shinystone: 2, crayon: 8 }, job: 'mage', note: '만들면 마법사가 돼요. 단풍나무 목재는 들판의 빨간 단풍나무에서 나와요. 크레파스 가루는 끄레용을 잡으면 나와요' },
   { id: 'arrows', item: 'arrows', n: 10, needs: 'bow', name: '화살 10개', lv: 5, price: 10, cost: { branch: 3, feather: 1 }, note: '나무 활로 쏘는 화살이에요. 화살통에는 30개까지 들어가요' },
-  { id: 'dagger', tool: 'dagger', name: '나무 단검', lv: 5, price: 150, cost: { birch: 8, darkstone: 6, redstone: 4, lead: 8 }, job: 'thief', note: '만들면 도적이 돼요. 연필심 조각은 몽당연필을 잡으면 나와요' },
+  { id: 'dagger', tool: 'dagger', name: '나무 단검', lv: 5, price: 150, cost: { birch: 8, flint: 6, redstone: 4, lead: 8 }, job: 'thief', note: '만들면 도적이 돼요. 부싯돌은 들판의 푸른 바위를 곡괭이로 캐요. 연필심 조각은 몽당연필을 잡으면 나와요' },
+  // 돌 도구·돌 무기 (up: 돌로 바꾸는 종류, shared/world.js STONE_UP): 나무 것보다 한 단계 좋다. 학생 레벨 Lv10 에 돌 생활 도구, Lv15 에 제 직업의 돌 무기
+  // 돌 생활 도구는 나무 것이 없어도 바로 만든다 (만들면 그 도구를 갖게 된다). 돌 무기는 그 직업만 (forJob)
+  { id: 'stoneAxe', up: 'axe', name: '돌 도끼', lv: 1, price: 100, cost: { oak: 6, darkstone: 8, flint: 4, fluff: 3 }, note: '나무 도끼보다 튼튼하고(100번), 좋은 목재가 더 잘 나와요. 부싯돌은 들판의 푸른 바위에서 캐요' },
+  { id: 'stonePickaxe', up: 'pickaxe', name: '돌 곡괭이', lv: 1, price: 100, cost: { pine: 6, graystone: 8, flint: 4, fluff: 3 }, note: '나무 곡괭이보다 튼튼하고(100번), 반짝이는 돌이 두 배 잘 나와요' },
+  { id: 'stoneShovel', up: 'shovel', name: '돌 삽', lv: 2, price: 100, cost: { birch: 6, redstone: 8, flint: 3, fluff: 3 }, note: '나무 삽보다 튼튼해요(100번). 밑동을 파면 좋은 목재가 더 잘 나와요' },
+  { id: 'stoneSword', up: 'woodSword', forJob: 'warrior', name: '돌검', lv: 5, price: 400, cost: { hardwood: 6, flint: 15, darkstone: 10, eraser: 10 }, note: '목검 날에 갈아 낸 돌을 붙였어요. 공격력이 1.25배가 돼요' },
+  { id: 'stoneBow', up: 'bow', forJob: 'archer', name: '돌촉 활', lv: 5, price: 400, cost: { maple: 10, flint: 12, graystone: 8, feather: 10 }, note: '활 끝에 돌을 묶고 돌 화살촉을 써요. 공격력이 1.25배가 돼요' },
+  { id: 'stoneStaff', up: 'staff', forJob: 'mage', name: '돌 지팡이', lv: 5, price: 400, cost: { peachwood: 8, shinystone: 6, flint: 8, crayon: 10 }, note: '지팡이 끝에 돌을 달았어요. 공격력이 1.25배가 돼요' },
+  { id: 'stoneDagger', up: 'dagger', forJob: 'thief', name: '돌 단검', lv: 5, price: 400, cost: { birch: 8, flint: 15, redstone: 8, lead: 10 }, note: '단검 날에 갈아 낸 돌을 붙였어요. 공격력이 1.25배가 돼요' },
   // 인벤토리 가방 (bag: 가방 Lv): 만들면 바로 가방 칸이 slots 만큼 늘고 Player.bl 이 그 Lv 가 된다. 한 Lv 씩 차례로, 높을수록 작업장·학생 레벨·재료가 올라간다
   { id: 'bag1', bag: 1, slots: 3, name: '천 가방 Lv1', lv: 1, minLv: 1, price: 30, cost: { wood: 6, fluff: 4 }, note: '만들면 바로 가방 칸이 3칸 늘어요' },
   { id: 'bag2', bag: 2, slots: 3, name: '튼튼한 천 가방 Lv2', lv: 2, minLv: 3, price: 80, cost: { birch: 8, fluff: 8, graystone: 4 }, note: '가방 칸이 3칸 더 늘어요' },
@@ -93,6 +103,8 @@ export function bagRoom(bag, id, bl = 0) {
 export const fullText = (bag, id, name = '이것') => ((bag.get(id) ?? 0) > 0 ? `가방에 ${name}이(가) 가득 찼어요` : '가방 칸이 다 찼어요. 작업장에서 가방을 만들면 칸이 늘어요');
 // 이름 뒤에 받침에 맞는 '이/가' (목재가 · 돌멩이가 · 원목이)
 const iga = (name) => { const c = name.charCodeAt(name.length - 1) - 0xac00; return `${name}${c >= 0 && c <= 11171 && c % 28 ? '이' : '가'}`; };
+// 이름 뒤에 받침에 맞는 '을/를' (돌 삽을 · 돌 도끼를)
+const eul = (name) => { const c = name.charCodeAt(name.length - 1) - 0xac00; return `${name}${c >= 0 && c <= 11171 && c % 28 ? '을' : '를'}`; };
 // 이름 뒤에 받침에 맞는 '로/으로' (전사로 · 도적으로)
 export const costText = (cost) => Object.entries(cost).map(([m, n]) => `${MATS[m].name} ${n}`).join(' · ');
 // 만들 때 내는 돈: 상점(shopLv)이 아직 Lv1 이 아니면 0
@@ -100,13 +112,16 @@ export const makePrice = (r, shopLv = 0) => (shopLv >= 1 ? r.price ?? 0 : 0);
 // 만들 수 없는 까닭 (만들 수 있으면 ''): { bag, own, lv: 학생 레벨, job, smith: 작업장 건물 레벨 0~5, shop: 상점 레벨, money: 가진 C }
 // 작업장 Lv1(흔들어 모은 목재로 짓는다)에 도끼·곡괭이·몽둥이. 나머지는 반이 재료를 모아 작업장 레벨을 올려야 하나씩 열린다
 export const needSmith = (r) => `작업장이 ${lvGa(r.lv)} 되면 만들 수 있어요`;
-export function cannotMake(r, { bag, own, lv, job, smith = 0, shop = 0, money = 0, bl = 0 }) {
-  if (r.tool && own.includes(r.tool)) return '이미 가지고 있어요';
+export function cannotMake(r, { bag, own, lv, job, smith = 0, shop = 0, money = 0, bl = 0, up = [] }) {
+  if (r.tool && own.includes(r.tool)) return up.includes(r.tool) ? `${eul(STONE_UP[r.tool].name)} 가지고 있어요` : '이미 가지고 있어요';
+  if (r.up && up.includes(r.up)) return '이미 가지고 있어요';
+  if (r.forJob && job !== r.forJob) return `${JOBS[r.forJob].name}만 만들 수 있어요`;
   if (r.bag && bl >= r.bag) return '이미 가지고 있어요';
   if (r.bag && bl < r.bag - 1) return `가방 Lv${r.bag - 1}부터 먼저 만들어요`; // 작업장 레벨보다 먼저 알려 준다
   if (r.id === 'club' && job) return '전직하면 몽둥이는 쓰지 않아요';
   if ((r.lv ?? 0) > smith) return needSmith(r);
   if (r.minLv && lv < r.minLv) return `내 레벨이 ${lvGa(r.minLv)} 되면 만들 수 있어요`;
+  if (r.up && lv < STONE_UP[r.up].lv) return `내 레벨이 ${lvGa(STONE_UP[r.up].lv)} 되면 만들 수 있어요`;
   if (r.needs && !own.includes(r.needs)) return '나무 활이 있어야 만들 수 있어요. 활을 먼저 만들어요';
   if (r.job && lv < JOB_LEVEL) return `내 레벨이 Lv ${JOB_LEVEL}이 되면 만들 수 있어요. 만들면 ${iga(JOBS[r.job].name)} 돼요`;
   if (r.job && job && job !== r.job) return '직업을 이미 골랐어요. 다른 직업 무기는 만들 수 없어요';

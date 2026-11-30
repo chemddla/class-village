@@ -12,7 +12,9 @@ import { bagRoom, fullText } from '../shared/shop.js';
 import {
   BUILDINGS, MATS, CRAFT_BY_ID, BUILD_REACH, cleanVillage, newVillage, siteStep, pickMat, signOf,
   canBuild, canAdvance, matOpen, builtAge, ageOf, waitText, buildLevel, RANCH, ranchMax, ranchKinds, petKey, petOf, catchChance, inRanch,
+  ranchSpot, RANCH_DROP, ranchDropK,
 } from '../shared/ages.js';
+import { LOOT_OF } from '../shared/loot.js';
 import * as classes from './classes.js';
 
 const GIVE_GAP = 250; // 너무 빠른 연속 내기는 무시 (ms)
@@ -179,6 +181,26 @@ export function setupBuild(room, { all }) {
     client.send('released', [pet.kind, pet.lv]);
     share();
   });
+  // 사육장 몬스터의 부산물: 가끔 제 자리(ranchSpot) 둘레 울타리 안 땅에 떨어뜨린다 (k 로 어느 몬스터가 떨어뜨렸는지 알림)
+  const ranchDrops = new Set(); // 땅에 남아 있는 사육장 부산물 번호
+  const ranchDrop = (rand = Math.random) => {
+    for (const id of ranchDrops) if (!room.state.drops?.has(id)) ranchDrops.delete(id);
+    if (buildLevel(v, 'ranch') < 1) return;
+    v.ranch.forEach(([kind], i) => {
+      const loot = LOOT_OF[kind];
+      if (!loot || ranchDrops.size >= v.ranch.length || rand() >= RANCH_DROP.chance) return;
+      const at = ranchSpot(i);
+      let x = at.x;
+      let z = at.z;
+      for (let tries = 0; tries < 8; tries++) {
+        const tx = at.x + (rand() - 0.5) * 1.6;
+        const tz = at.z + (rand() - 0.5) * 1.6;
+        if (inRanch(tx, tz, 0.2)) { x = tx; z = tz; break; }
+      }
+      ranchDrops.add(room.putDrop(x, z, loot.id, ranchDropK(i), RANCH_DROP.life));
+    });
+  };
+  room.clock.setInterval(() => ranchDrop(), RANCH_DROP.every * 1000);
 
-  return { reset: () => { Object.assign(v, newVillage(all)); share(); } };
+  return { reset: () => { Object.assign(v, newVillage(all)); share(); }, ranchDrop };
 }

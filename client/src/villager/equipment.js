@@ -601,9 +601,105 @@ export function disposeEquipment(rig) {
   rig?.equipCache?.clear();
 }
 
-export function attachEquipment(rig, id) {
+// ── 돌 도구·돌 무기 (shared/world.js STONE_UP): 나무 것과 같은 모양에 머리·날 부품만 돌로 바꾼다 ──
+// stone: 거친 회색 돌 · edge: 갈아서 밝은 돌 날 (부품 이름은 위 모델 함수의 part 이름)
+const STONE_PARTS = {
+  axe: { stone: ['도끼머리', '도끼날', '도끼등'], edge: ['날끝'] },
+  pickaxe: { stone: ['곡괭이목', '곡괭이끝', '끌끝'], edge: ['날끝', '끌날'] },
+  shovel: { stone: ['쇠목', '쇠목끝', '발판', '삽날테'], edge: ['삽날'] },
+  woodSword: { stone: ['판코등이'], edge: ['목검날'] },
+  dagger: { stone: ['코등이', '자루끝'], edge: ['단검날'] },
+  staff: { stone: ['끝마개'], edge: [] },
+  bow: { stone: ['화살촉'], edge: [] },
+};
+const STONE_COLOR = { stone: '#7d8288', edge: '#a3a8ad' }; // 너무 밝으면 쇠처럼 보인다
+function toStone(root, id) {
+  const { stone, edge } = STONE_PARTS[id];
+  root.traverse((m) => {
+    if (!m.isMesh) return;
+    const k = stone.includes(m.name) ? 'stone' : edge.includes(m.name) ? 'edge' : null;
+    if (!k) return;
+    m.material = m.material.clone(); // 빛나는 끝마개(지팡이)처럼 다른 성질은 그대로 두고 색·결만 돌로
+    m.material.color.set(STONE_COLOR[k]);
+    m.material.metalness = 0;
+    m.material.roughness = k === 'stone' ? 0.9 : 0.55;
+  });
+  const g = root.children[0];
+  // 무기에는 묶어 단 돌 장식: 활은 위아래 끝, 지팡이는 끝마개 아래, 검·단검은 코등이 옆
+  const gem = (r, at) => part(new THREE.IcosahedronGeometry(r, 0), mat(STONE_COLOR.stone, { roughness: 0.9 }), g, '돌장식', at);
+  if (id === 'bow') stoneBow(g);
+  if (id === 'staff') stoneStaff(g);
+  if (id === 'woodSword') { gem(0.009, [0.026, 0.045, 0]); gem(0.009, [-0.026, 0.045, 0]); }
+  if (id === 'dagger') { gem(0.008, [0, -0.043, 0.034]); gem(0.008, [0, -0.043, -0.034]); }
+  return root;
+}
+// 돌촉 활: 활 두 끝에 뾰족하게 깎은 돌 끝(끈으로 묶음) + 줌통 위아래에 덧댄 납작한 돌판 (화살촉은 위 STONE_PARTS 로 돌)
+function stoneBow(g) {
+  const { top, bottom } = g.userData.bow;
+  const ctrl = V(0, 0, 0.06); // 활대 곡선의 가운데 조절점 (bow 와 같게)
+  for (const end of [top, bottom]) {
+    const dir = end.clone().sub(ctrl).normalize(); // 활 끝이 뻗는 쪽
+    const q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), dir);
+    const tip = part(new THREE.ConeGeometry(0.0085, 0.042, 6), mat(STONE_COLOR.edge, { roughness: 0.6 }), g, '돌끝', end.clone().addScaledVector(dir, 0.012).toArray());
+    tip.quaternion.copy(q);
+    const base = part(new THREE.CylinderGeometry(0.0085, 0.0075, 0.012, 6), mat(STONE_COLOR.stone, { roughness: 0.9 }), g, '돌끝받침', end.clone().addScaledVector(dir, -0.003).toArray());
+    base.quaternion.copy(q);
+    const rope = part(new THREE.CylinderGeometry(0.0072, 0.0072, 0.01, 8), ROPE(), g, '묶은끈', end.clone().addScaledVector(dir, -0.016).toArray());
+    rope.quaternion.copy(q);
+  }
+  // 줌통 위아래: 활대를 감싸는 각진 돌 토시 (활대 곡선을 그대로 따라간다) + 양 끝을 묶은 끈
+  const curve = new THREE.QuadraticBezierCurve3(top, ctrl, bottom);
+  for (const [t0, t1] of [[0.3, 0.43], [0.57, 0.7]]) {
+    const pts = Array.from({ length: 6 }, (_, i) => curve.getPoint(t0 + ((t1 - t0) * i) / 5));
+    part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 8, 0.0135, 6, false), mat(STONE_COLOR.stone, { roughness: 0.9, flatShading: true }), g, '돌토시');
+    for (const t of [t0, t1]) {
+      const r = part(new THREE.CylinderGeometry(0.0148, 0.0148, 0.006, 8), ROPE(), g, '묶은끈', curve.getPoint(t).toArray());
+      r.quaternion.setFromUnitVectors(V(0, 1, 0), curve.getTangent(t));
+    }
+  }
+  g.traverse((m) => { if (m.isMesh && m.userData.outlineWidth == null) m.userData.outlineWidth = 0.0045; });
+}
+// 돌 지팡이: 끝으로 갈수록 가늘어지는 완드 대신 고른 굵기의 나무 막대를 스틱으로 쓰고, 그 끝에 돌 장식을 단다
+// (돌 받침 컵에 길쭉한 팔면체 돌을 꽂고 받침 밑을 끈으로 감음). 끝의 돌은 끝마개라서 마법을 쓸 때 빛나며 돌아간다 (아래 staff 갱신)
+function stoneStaff(g) {
+  const stick = g.getObjectByName('지팡이대');
+  const R = 0.0078, BOTTOM = -0.04, TOP = WAND_TOP - 0.018; // 막대: 밑동부터 돌 받침 밑까지
+  stick.geometry.dispose();
+  stick.geometry = new THREE.CylinderGeometry(R, R * 1.08, TOP - BOTTOM, 10).translate(0, (TOP + BOTTOM) / 2, 0);
+  part(new THREE.SphereGeometry(R * 1.08, 10, 6, 0, PI * 2, PI / 2, PI / 2), stick.material, g, '막대끝', [0, BOTTOM, 0]); // 밑동을 둥글게 막음
+  const STONE = mat(STONE_COLOR.stone, { roughness: 0.9, flatShading: true });
+  for (const y of [TOP - 0.022, TOP - 0.012]) part(new THREE.CylinderGeometry(R * 1.2, R * 1.2, 0.006, 10), ROPE(), g, '묶은끈', [0, y, 0]);
+  part(new THREE.CylinderGeometry(0.0135, R * 1.05, 0.02, 6), STONE, g, '돌받침', [0, TOP + 0.004, 0]);
+  const { crystal } = g.userData.staff;
+  crystal.geometry.dispose();
+  crystal.geometry = new THREE.OctahedronGeometry(0.017, 0).scale(1, 1.7, 1);
+  crystal.position.y = WAND_TOP + 0.016;
+  crystal.material.emissive.set('#3d6f9a'); // 돌 속에서 파랗게 빛난다
+  g.userData.staff.orb.position.y = crystal.position.y;
+  g.traverse((m) => { if (m.isMesh) m.userData.outlineWidth = 0.003; });
+}
+// 나무 모델 함수 → 돌 모델 함수 (같은 함수를 돌려줘야 쥔 것을 다시 쓰는 takeOut 캐시가 맞는다)
+const stoneMakers = new Map();
+function stoneMake(id, make) {
+  if (!make || !STONE_PARTS[id]) return make;
+  if (!stoneMakers.has(make)) stoneMakers.set(make, () => toStone(make(), id));
+  return stoneMakers.get(make);
+}
+
+// 손에 들리지 않은 모델 하나 (비교 화면용): 오른손 것, 없으면 왼손 것(활). stone: 돌 모양
+export function makeEquipment(id, stone = false) {
+  const e = EQUIPMENT[id];
+  const make = e?.right ?? e?.left;
+  if (!make) return null;
+  return (stone ? stoneMake(id, make) : make)();
+}
+
+// stone: 돌로 바꾼 도구·무기면 true
+export function attachEquipment(rig, id, stone = false) {
   const e = EQUIPMENT[id] ?? EQUIPMENT.none;
-  for (const [slot, sock, make] of [['R', rig.rightSocket, e.right], ['L', rig.leftSocket, e.left]]) {
+  const R = stone ? stoneMake(id, e.right) : e.right;
+  const L = stone ? stoneMake(id, e.left) : e.left;
+  for (const [slot, sock, make] of [['R', rig.rightSocket, R], ['L', rig.leftSocket, L]]) {
     if (make && sock.children.length === 1 && sock.children[0].userData.make === make) continue; // 이미 쥐고 있다
     for (const c of [...sock.children]) {
       sock.remove(c);

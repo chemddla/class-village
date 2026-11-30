@@ -19,12 +19,16 @@ const room = {
   state: { players: new Map([['s1', p]]) },
   onMessage: (t, fn) => { handlers[t] = fn; },
   broadcast: (t, m) => sent.push([t, m]),
+  clock: { setInterval: () => {} },
+  put: [], // 땅에 놓은 물건 [x, z, 물건, k]
+  putDrop(x, z, f, k) { this.put.push([x, z, f, k]); this.state.drops.set(String(this.put.length), 1); return String(this.put.length); },
 };
+room.state.drops = new Map();
 const client = { sessionId: 's1', userData: {}, send: (t, m) => said.push([t, m]) };
 const at = (id) => { const g = signOf(id); p.x = toCm(g.x); p.z = toCm(g.z); };
 const give = (id, mat, n) => { client.userData.giveAt = 0; handlers.give(client, [id, mat, n]); };
 
-setupBuild(room, { all: false });
+const { ranchDrop } = setupBuild(room, { all: false });
 const v = room.village;
 assert.equal(v.age, 1);
 assert.deepEqual(v.open, ['townhall', 'shop', 'smithy', 'bridgeW', 'bridgeE'], '마을회관·상점·작업장 공사는 처음부터 열려 있음');
@@ -166,6 +170,17 @@ assert.equal(p.bag.get('oak') + p.bag.get('pine') + p.bag.get('birch'), before -
   for (let i = 0; i < 5; i++) rel('pet:nalgae:1');
   assert.equal(v.ranch.length, ranchMax(1), 'Lv1 은 3마리까지');
   assert.match(said.at(-1)[1], /꽉 찼/);
+  // 기르는 몬스터는 가끔 자기 부산물을 울타리 안에 떨어뜨린다 (땅에는 기르는 마리 수까지만)
+  const { ranchDropOf } = await import('../shared/ages.js');
+  ranchDrop(() => 0.99);
+  assert.equal(room.put.length, 0, '확률에 안 걸리면 안 떨어뜨림');
+  ranchDrop(() => 0);
+  ranchDrop(() => 0);
+  assert.equal(room.put.length, ranchMax(1), '땅에는 기르는 마리 수까지만');
+  assert.ok(room.put.every(([x, z, f, k]) => f === 'loot_fluff' && inRanch(x, z) && ranchDropOf(k) >= 0), '날개콩 솜털이 울타리 안에');
+  room.state.drops.clear();
+  ranchDrop(() => 0);
+  assert.equal(room.put.length, ranchMax(1) * 2, '주워 가면 다시 떨어뜨림');
 }
 
 console.log('build.check: ok');

@@ -752,10 +752,13 @@ function generateField(seed = 20261123) {
   // 사과나무: 가운데 공터에서 가까운 둥근 나무 4그루 (FIELD_MAP.trees 번호)
   const fruitTrees = trees.map((t, i) => ({ i, d: Math.hypot(t.x - FIELD.x, t.z - FIELD.z), k: t.kind }))
     .filter((o) => o.k === 0 && o.d > 6).sort((a, b) => a.d - b.d).slice(0, 4).map((o) => o.i);
+  // 들판에만 있는 것: 둥근 나무 둘에 하나는 단풍나무(kind 2, 붉은 잎) · 바위 다섯에 둘은 부싯돌 바위 (stone: 'flint', 푸르스름한 회색)
+  // (무작위 수를 더 뽑지 않고 번호로 정한다: 다른 나무·바위·꽃 자리가 그대로 남게)
+  trees.forEach((t, i) => { if (t.kind === 0 && !fruitTrees.includes(i) && i % 2 === 0) t.kind = 2; });
+  rocks.forEach((o, k) => { if (k % 5 < 2) o.stone = 'flint'; });
   const colliders = [...trees, ...rocks].map((o) => ({ x: o.x, z: o.z, r: o.r }));
   rocks.forEach((_, k) => { colliders[trees.length + k].rock = k; }); // 마을 목록에 합칠 때 번호를 고친다 (아래)
   colliders.push(...portalPillars(gate));
-  colliders.push({ x: gate.x + 2.6, z: gate.z - 1.2, r: 0.2 }); // 들판 표지판
   colliders.push(...propCircles);
   return { trees, rocks, colliders, props, propCircles, flowers: flowers.filter((_, i) => i % 4 === 0), fruitTrees }; // 들판 민들레도 드문드문
 }
@@ -980,6 +983,7 @@ export function onGrass(x, z) {
 // 찍은 나무의 종류에서만 나온다: 흔함은 그 나무 목재, 보통은 단단한 원목, 희귀는 오래된 고목(같은 나무의 좋은 부분).
 // 나뭇가지는 어느 나무에서나, 황금 나무(전설)는 어느 나무에서나 아주 드물게 나오는 신기한 나무다.
 // tree: oak 둥근 나무(참나무) · pine 침엽수(소나무) · birch 키 큰 달걀꼴 나무(자작나무) · fruit 과일나무(복숭아나무), 없으면 어느 나무에서나
+//   maple 단풍나무(붉은 잎 둥근 나무)는 들판에만 있다 (field: true). 단풍나무 목재는 '목재' 묶음에 안 들어가는 들판 전용 재료
 // shape: log 통나무 · branch 나뭇가지 · bark 껍질 색 · inner 자른 면 색 · price 값 (희귀할수록 좋은 재료)
 const TREE_WOOD = [
   // [tree, id 앞부분, 이름, 껍질·자른 면 색 (흔함 · 보통 · 희귀)]
@@ -987,11 +991,12 @@ const TREE_WOOD = [
   ['pine', 'pine', '소나무', [0x9a6a45, 0xf1d39c], [0x84562f, 0xe7b86a], [0x6b3f22, 0xd99a4a]],
   ['birch', 'birch', '자작나무', [0xe9e3d6, 0xf3e2c0], [0xdcd4c4, 0xf0d6a8], [0xcdc3b0, 0xe8c48c]], // 하얀 껍질에 검은 가로 무늬 (village.js)
   ['fruit', 'peachwood', '복숭아나무', [0xa0614e, 0xf0c2a2], [0x8a4c3c, 0xe8a888], [0x6f3a2e, 0xd98a6e]],
+  ['maple', 'maple', '단풍나무', [0x7a4a3a, 0xf2b07a], [0x633628, 0xe39058], [0x4a2418, 0xc8703c], true],
 ];
 export const WOODS = [
   { id: 'branch', name: '나뭇가지', rarity: 'common', shape: 'branch', bark: 0x8a5a36, inner: 0xd9a86c, price: 5 },
-  ...TREE_WOOD.flatMap(([tree, id, name, c, u, r]) => [
-    { id, name: `${name} 목재`, rarity: 'common', tree, shape: 'log', bark: c[0], inner: c[1], price: tree === 'fruit' ? 18 : 15 },
+  ...TREE_WOOD.flatMap(([tree, id, name, c, u, r, field = false]) => [
+    { id, name: `${name} 목재`, rarity: 'common', tree, field, shape: 'log', bark: c[0], inner: c[1], price: field ? 25 : tree === 'fruit' ? 18 : 15 },
     { id: `${id}Hard`, name: `단단한 ${name} 원목`, rarity: 'uncommon', tree, shape: 'log', bark: u[0], inner: u[1], price: 45 },
     { id: `${id}Old`, name: `오래된 ${name} 고목`, rarity: 'rare', tree, shape: 'log', bark: r[0], inner: r[1], price: 140 },
   ]),
@@ -1003,13 +1008,31 @@ export const WOOD_STOCK = 5; // 나무 한 그루에서 연달아 나오는 목�
 export const WOOD_REGROW = 40; // 쉰 나무에 목재가 하나씩 다시 차는 시간 (초)
 export const TREE_REGROW = 180; // 목재를 다 베어 쓰러진 나무가 밑동에서 다시 자라기까지 (초)
 // 생활 도구 내구도: 이만큼 쓰면 부서진다 (작업장에서 새로 만든다). 도끼는 한 번 찍을 때 · 낚싯대는 한 번 던질 때 · 잠자리채는 한 번 휘두를 때 1씩 닳는다
-export const TOOL_DURABILITY = { axe: 40, rod: 30, net: 50, shovel: 40, pickaxe: 40, can: 60 }; // 기본 도구라 금방 닳는다 (작업장에서 더 튼튼한 도구로 바꾼다)
+export const TOOL_DURABILITY = { axe: 40, rod: 30, net: 50, shovel: 40, pickaxe: 40, can: 60 }; // 나무 도구는 금방 닳는다 (Lv10 에 더 튼튼한 돌 도구로 바꾼다)
+// ── 돌 도구·돌 무기: 나무 것보다 한 단계 좋은 것 (작업대에서 만든다) ──
+// 손에 드는 번호(TOOLS)는 나무 것과 같고, 학생마다 '돌로 바꾼 종류'를 Player.up 에 쉼표로 적는다 ('axe,woodSword').
+// 그래서 하는 일·동작은 나무 것과 같고, 손에 든 모양(돌 머리·돌 날)과 아래 좋아진 점만 다르다
+// lv: 만들 수 있는 학생 레벨 · dura: 돌 도구 내구도 (나무 것 TOOL_DURABILITY 대신) · mult: 돌 무기 피해 배수
+export const STONE_UP = {
+  axe: { name: '돌 도끼', lv: 10, dura: 100 },
+  pickaxe: { name: '돌 곡괭이', lv: 10, dura: 100 },
+  shovel: { name: '돌 삽', lv: 10, dura: 100 },
+  woodSword: { name: '돌검', lv: 15, mult: 1.25 },
+  bow: { name: '돌촉 활', lv: 15, mult: 1.25 },
+  staff: { name: '돌 지팡이', lv: 15, mult: 1.25 },
+  dagger: { name: '돌 단검', lv: 15, mult: 1.25 },
+};
+export const upList = (s) => String(s ?? '').split(',').filter((t) => Object.hasOwn(STONE_UP, t));
+// 돌 도끼로 찍으면 좋은 목재가 더 잘 나온다 (WOOD_ODDS 대신) · 곡괭이로 캐면 반짝이는 돌이 나오는 확률 (돌 곡괭이는 두 배)
+export const STONE_WOOD_ODDS = { common: 58, uncommon: 28, rare: 12, legend: 2 };
+export const SHINY_ODDS = { wood: 0.15, stone: 0.3 };
 export const CHOP_REACH = 2.2; // 나무 둘레에서 이만큼 안이면 목재가 나온다 (m)
 // 나무 번호 → 보이는 모양 (village.js 의 나무 종류와 같게). 광장 체험용 나무(번호 < 0)는 둥근 나무
 export function treeWoodKind(i) {
   if (i < 0) return 'oak';
   if (WORLD.fruitTrees.includes(i)) return 'fruit';
-  return WORLD.trees[i].kind === 1 ? 'pine' : i % 3 === 2 ? 'birch' : 'oak';
+  const k = WORLD.trees[i].kind;
+  return k === 1 ? 'pine' : k === 2 ? 'maple' : i % 3 === 2 ? 'birch' : 'oak';
 }
 // 흔들었을 때 떨어지는 목재 id: 그 나무의 흔한 목재 (과일나무는 복숭아나무 목재). 희귀한 것은 도끼로 찍어야 나온다
 export function shakeWood(i) {
@@ -1017,10 +1040,10 @@ export function shakeWood(i) {
   return WOODS.find((w) => w.rarity === 'common' && w.tree === kind)?.id ?? 'oak';
 }
 // 한 번 찍었을 때 나오는 목재 id: 그 나무에서 나올 수 있는 것 중 희귀도를 뽑는다 (흔한 것은 절반쯤 나뭇가지)
-export function rollWood(i, rnd = Math.random) {
+export function rollWood(i, rnd = Math.random, odds = WOOD_ODDS) {
   let r = rnd() * 100;
   let rarity = 'common';
-  for (const [k, p] of Object.entries(WOOD_ODDS)) { if (r < p) { rarity = k; break; } r -= p; }
+  for (const [k, p] of Object.entries(odds)) { if (r < p) { rarity = k; break; } r -= p; }
   const kind = treeWoodKind(i);
   if (rarity === 'common' && rnd() < 0.45) return 'branch';
   const pool = WOODS.filter((w) => w.rarity === rarity && w.id !== 'branch' && (!w.tree || w.tree === kind));
@@ -1055,7 +1078,6 @@ export const VILLAGE_SOLIDS = buildSolids(WORLD.trees.slice(0, FIELD_MAP.base.tr
 ]);
 export const FIELD_SOLIDS = buildSolids(FIELD_MAP.trees, FIELD_MAP.rocks, [
   ...pillarSolids(PORTALS[1]),
-  { x: PORTALS[1].x + 2.6, z: PORTALS[1].z - 1.2, r: 0.2, h: 1.4, kind: 'sign' }, // 들판 표지판
   ...FIELD_MAP.propCircles.map((c) => ({ ...c, kind: 'prop' })), // 통나무·덤불·건초더미 등
 ], FIELD_MAP.base.trees, FIELD_MAP.base.rocks);
 // 땅 위 자리에서 단단한 것까지의 거리 (둥근 기둥은 가운데에서, 길쭉한 것은 선분에서)
@@ -1094,11 +1116,13 @@ export const STONES = [
   { id: 'redstone', name: '붉은 돌멩이', rarity: 'common', color: 0xc48a68, tint: [1.12, 0.82, 0.68], price: 4 },
   { id: 'darkstone', name: '검은 돌멩이', rarity: 'common', color: 0x6c6763, tint: [0.6, 0.58, 0.58], price: 4 },
   { id: 'shinystone', name: '반짝이는 돌', rarity: 'uncommon', color: 0x9fd3e6, price: 30 },
+  // 들판 전용: 들판 부싯돌 바위에서만 나온다 ('돌멩이' 묶음에 안 들어감). 단단하고 날카로워 직업 무기·건물에 쓴다
+  { id: 'flint', name: '부싯돌', rarity: 'common', field: true, color: 0x5a6f8e, tint: [0.42, 0.6, 1.2], price: 10 },
 ];
 export const STONE_BY_ID = Object.fromEntries(STONES.map((s) => [s.id, s]));
-// 바위 번호 → 그 바위에서 나오는 흔한 돌멩이
-const ROCK_STONES = STONES.filter((s) => s.rarity === 'common');
-export const rockStone = (i) => ROCK_STONES[i % ROCK_STONES.length];
+// 바위 번호 → 그 바위에서 나오는 흔한 돌멩이 (들판 부싯돌 바위는 부싯돌, 나머지는 번호 차례로 회색·붉은·검은)
+const ROCK_STONES = STONES.filter((s) => s.rarity === 'common' && !s.field);
+export const rockStone = (i) => STONE_BY_ID[WORLD.rocks[i]?.stone] ?? ROCK_STONES[i % ROCK_STONES.length];
 // 화석: 땅에 금(✱)이 간 자리(화석 자리)를 파면 나온다. 희귀할수록 덜 나오고(RARITY weight) 상점에서 비싸게 판다
 // shape: 땅에 놓인 모양 (bone 뼈 · shell 조개·소용돌이 · slab 납작한 돌판 · amber 호박 · egg 알)
 // 화석 자리: 마을·들판에 늘 이만큼 있고, 파낸 자리는 respawn 초 뒤 다른 곳에 새로 생긴다. reach: 이만큼 가까이 파야 나온다 (m)

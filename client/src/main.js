@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Client, getStateCallbacks } from 'colyseus.js';
 import {
-  ANIM, COLORS, TOOLS, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
+  ANIM, COLORS, TOOLS, STONE_UP, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
   ARROW, BOLT, PORTALS, PORTAL, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FRUIT_NAMES, FRUIT_HEAL, fruitOf, GRAB_REACH, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, statsOf, abilitiesOf, defCut, dmgRoll, MON_CRIT_MULT, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS,
   SKILLS, SKILL_TYPES, SKILL_QUESTS, inStrike, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, PICK_FLOWER_REACH, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
   BUILT_HOOK, PLOTS, FURN_BENCH, MONSTERS,
@@ -325,7 +325,7 @@ function rollHit(mine = false, mon = null) {
   return r < miss ? 0 : r < miss + a.crit ? a.critMult : 1;
 }
 // 몬스터를 칠 때 한 대 공격력: 무기가 쓰는 스텟의 공격력 × 무기 배수(WEAPON_MULT). 남이 친 것은 기본값 × 무기 배수
-const atkOf = (mine, weapon) => (mine ? ab.attack[WEAPON_STAT[weapon] ?? 'str'] : STAT.hit) * (WEAPON_MULT[weapon] ?? 1);
+const atkOf = (mine, weapon) => (mine ? ab.attack[WEAPON_STAT[weapon] ?? 'str'] : STAT.hit) * (WEAPON_MULT[weapon] ?? 1) * (mine && myUp.includes(weapon) ? STONE_UP[weapon].mult ?? 1 : 1); // 돌 무기는 더 세다
 // 피해 숫자: 하얀색, 빗나가면 '빗나감', 치명타(k > 1)면 노란색 큰 숫자에 '!' · dmg: 실제로 깎인 체력 (방어력까지 뺀 것)
 function showDamage(dmg, k, x, y, z) {
   if (!k) FX.damage('빗나감', x, y, z, '#d8d0c4');
@@ -732,12 +732,17 @@ local.dura = (() => {
   try { saved = JSON.parse(store.get(localStorage, 'dura') ?? '{}') ?? {}; } catch { /* 처음 */ }
   return Object.fromEntries(WEAR_TOOLS.map((k) => {
     const n = saved[k];
-    return [k, Number.isInteger(n) && n >= 0 && n <= TOOL_DURABILITY[k] ? n : TOOL_DURABILITY[k]];
+    return [k, Number.isInteger(n) && n >= 0 && n <= Math.max(TOOL_DURABILITY[k], STONE_UP[k]?.dura ?? 0) ? n : TOOL_DURABILITY[k]];
   }));
 })();
 const saveDura = () => store.set(localStorage, 'dura', JSON.stringify(local.dura));
+let myUp = []; // 돌로 바꾼 도구·무기 종류 (서버 Player.up, shared/world.js STONE_UP)
+// 이 도구가 새것일 때 쓸 수 있는 횟수 (돌 도구는 더 많다)
+const maxDura = (name) => (myUp.includes(name) && STONE_UP[name]?.dura) || TOOL_DURABILITY[name];
+// 손에 드는 것의 이름 (돌로 바꿨으면 '돌 도끼'처럼)
+const toolLabel = (name) => (myUp.includes(name) ? STONE_UP[name].name : EQUIPMENT[name].label);
 const toolBroken = (name) => WEAR_TOOLS.includes(name) && local.dura[name] <= 0;
-const wearWarn = (name) => Math.ceil(TOOL_DURABILITY[name] * 0.2); // 이만큼 남으면 한 번 알려 준다
+const wearWarn = (name) => Math.ceil(maxDura(name) * 0.2); // 이만큼 남으면 한 번 알려 준다
 // 이름 뒤에 받침에 맞는 '이/가'
 const iga = (name) => { const c = name.charCodeAt(name.length - 1) - 0xac00; return `${name}${c >= 0 && c <= 11171 && c % 28 ? '이' : '가'}`; };
 // 가방에 든 장비 목록 정하기 (부서진 도구는 뺀다)
@@ -750,7 +755,7 @@ function wearTool(name) {
   if (!WEAR_TOOLS.includes(name) || local.dura[name] <= 0) return;
   local.dura[name] -= 1;
   saveDura();
-  const label = EQUIPMENT[name].label;
+  const label = toolLabel(name);
   if (local.dura[name] === wearWarn(name)) toast(`⚠️ ${iga(label)} 많이 닳았어요! ${wearWarn(name)}번 더 쓰면 부서져요`);
   if (local.dura[name] > 0 || (name === 'rod' && local.fishing)) { renderQuick(); return; }
   breakTool(name);
@@ -759,7 +764,7 @@ function wearTool(name) {
 function breakTool(name) {
   FX.burst('wood', 14, me.x + Math.sin(me.targetRot) * 0.5, me.groundY + 0.9, me.z + Math.cos(me.targetRot) * 0.5, { floor: me.groundY, spread: Math.PI, power: 1.1 });
   FX.burst('star', 8, me.x, me.groundY + 1.4, me.z, { floor: me.groundY, spread: Math.PI, power: 0.8 });
-  toast(`💥 ${iga(EQUIPMENT[name].label)} 부서졌어요. 작업장 작업대에서 새로 만들어 봐요`);
+  toast(`💥 ${iga(toolLabel(name))} 부서졌어요. 작업장 작업대에서 새로 만들어 봐요`);
   room?.send('toolBroke', name); // 서버의 가진 도구에서 뺀다 (다시 사야 한다)
   ownTools = ownTools.filter((t) => t !== name);
   setInvItems(invItems);
@@ -1037,10 +1042,10 @@ function nextLifeTool() {
 function durabilityBar(t) {
   const name = TOOLS[t];
   if (!WEAR_TOOLS.includes(name)) return '';
-  const k = local.dura[name] / TOOL_DURABILITY[name];
+  const k = Math.min(1, local.dura[name] / maxDura(name));
   return `<span class="dura${local.dura[name] <= wearWarn(name) ? ' low' : ''}"><i style="width:${Math.round(k * 100)}%"></i></span>`;
 }
-const duraText = (t) => (WEAR_TOOLS.includes(TOOLS[t]) ? ` · 남은 횟수 ${local.dura[TOOLS[t]]}/${TOOL_DURABILITY[TOOLS[t]]}` : '');
+const duraText = (t) => (WEAR_TOOLS.includes(TOOLS[t]) ? ` · 남은 횟수 ${local.dura[TOOLS[t]]}/${maxDura(TOOLS[t])}` : '');
 function renderQuick() {
   ui.quick.innerHTML = '';
   // 왼쪽: 생활 도구 칸 (R) — 누르면 들고, 든 것을 다시 누르면 내려놓는다
@@ -1050,7 +1055,7 @@ function renderQuick() {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = t === local.equip ? 'on' : '';
-    b.title = `${EQUIPMENT[TOOLS[t]].label} (생활 도구)`;
+    b.title = `${toolLabel(TOOLS[t])} (생활 도구)`;
     b.innerHTML = TOOL_ICON[TOOLS[t]] + durabilityBar(t);
     b.title += duraText(t);
     b.onclick = () => equipTool(t === local.equip ? 0 : t);
@@ -1067,7 +1072,7 @@ function renderQuick() {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = t !== null && t === local.equip ? 'on' : t === null ? 'empty' : '';
-    b.title = t === null ? '빈칸이에요. 가방에서 무기를 넣어 봐요' : EQUIPMENT[TOOLS[t]].label;
+    b.title = t === null ? '빈칸이에요. 가방에서 무기를 넣어 봐요' : toolLabel(TOOLS[t]);
     b.innerHTML = `<small>${i + 1}</small>${t === null ? '' : TOOL_ICON[TOOLS[t]]}`
       + (t === BOW ? `<em class="ammo${local.arrows ? '' : ' out'}">${local.arrows}</em>` : ''); // 활 칸에는 남은 화살 개수
     // 든 장비 칸을 다시 누르면 내려놓고 맨손이 된다
@@ -1126,12 +1131,12 @@ function renderInv() {
     const t = slotItem(i);
     const b = t === null
       ? cell('', { cls: 'empty', badge: i + 1, title: '빈칸: 아래 무기를 눌러 넣어요' })
-      : cell(TOOL_ICON[TOOLS[t]], { cls: t === local.equip ? 'on' : '', badge: i + 1, title: `${EQUIPMENT[TOOLS[t]].label} (눌러서 빼기)` });
+      : cell(TOOL_ICON[TOOLS[t]], { cls: t === local.equip ? 'on' : '', badge: i + 1, title: `${toolLabel(TOOLS[t])} (눌러서 빼기)` });
     b.onclick = () => {
       if (t === null) return;
       quick[i] = null;
       if (local.equip === t) equipTool(0);
-      invInfo = `${EQUIPMENT[TOOLS[t]].label}을(를) 빠른 칸에서 뺐어요`;
+      invInfo = `${toolLabel(TOOLS[t])}을(를) 빠른 칸에서 뺐어요`;
       saveQuick();
       renderQuick();
       renderInv();
@@ -1162,7 +1167,7 @@ function renderInv() {
   // 무기: 퀵슬롯에 넣거나 뺀다
   for (const t of invItems.filter((x) => !isLifeItem(x))) {
     const slot = quick.findIndex((v, i) => v === t && slotItem(i) === t);
-    const name = EQUIPMENT[TOOLS[t]].label;
+    const name = toolLabel(TOOLS[t]);
     const b = cell(TOOL_ICON[TOOLS[t]], { cls: slot >= 0 ? 'in-quick' : '', badge: slot >= 0 ? slot + 1 : undefined, title: name });
     b.onclick = () => {
       if (slot >= 0) {
@@ -1183,7 +1188,7 @@ function renderInv() {
   }
   // 생활 도구: 누르면 들고, 든 것을 다시 누르면 내려놓는다
   for (const t of LIFE_ITEMS.filter((x) => invItems.includes(x))) {
-    const name = EQUIPMENT[TOOLS[t]].label;
+    const name = toolLabel(TOOLS[t]);
     const dura = duraText(t);
     const b = cell(TOOL_ICON[TOOLS[t]] + durabilityBar(t), { cls: `life${t === local.equip ? ' on' : ''}`, title: `${name} (생활 도구, R)${dura}` });
     b.onclick = () => {
@@ -1426,7 +1431,7 @@ function renderShop() {
   else if (shopOpen === 'deco') renderDecoPanel(shopPanel, { lot: myLot, home: homeList.get(myLot)?.home ?? newHome(), bag, send });
   else if (shopOpen === 'home') renderHomePanel(shopPanel, { lot: myLot, home: homeList.get(myLot)?.home ?? newHome(), bag, lv: buildLevel(villageBuild, 'workshop'), send });
   else if (shopOpen === 'furn') renderFurnPanel(shopPanel, { bag, lv: buildLevel(villageBuild, 'workshop'), shop: buildLevel(villageBuild, 'shop'), money, tree: furnTree, setTree: (t) => { furnTree = t; renderShop(); }, send });
-  else if (shopOpen === 'make') renderMakePanel(shopPanel, { bag, own: ownTools, lv: levelOf(myXp).lv, job: myJob, smith: buildLevel(villageBuild, 'smithy'), shop: buildLevel(villageBuild, 'shop'), money, arrows: local.arrows, bl: myBl, send });
+  else if (shopOpen === 'make') renderMakePanel(shopPanel, { bag, own: ownTools, lv: levelOf(myXp).lv, job: myJob, smith: buildLevel(villageBuild, 'smithy'), shop: buildLevel(villageBuild, 'shop'), money, arrows: local.arrows, bl: myBl, up: myUp, send });
 }
 function openShop(which = 'shop') {
   shopOpen = which;
@@ -2498,6 +2503,7 @@ function attach(r) {
       me.key = charKey(p);
       me.setTool(local.tool);
       me.setArrows(local.arrows);
+      me.setStone(myUp);
       me.setPose(fromCm(p.x), fromCm(p.z), byteToAngle(p.r));
       me.root.rotation.y = me.targetRot;
       scene.add(me.root);
@@ -2545,6 +2551,7 @@ function attach(r) {
       $(p).listen('xp', (v, prev) => { showXp(v, prev); showCombatBtns(); renderQuests(); });
       $(p).listen('c', (v, prev) => setMoney(v ?? 0, prev));
       $(p).listen('own', (v) => { ownTools = ownList(v); applyOwn(); });
+      $(p).listen('up', (v) => { myUp = upList(v); me?.setStone(myUp); renderQuick(); renderInv(); renderShop(); renderInfo(); });
       $(p).listen('sk', (v, prev) => {
         mySkills = String(v ?? '').split(',').filter((k) => SKILLS[k]);
         if (prev !== undefined && mySkills.length > String(prev ?? '').split(',').filter((k) => SKILLS[k]).length) toast('📜 스킬 퀘스트 완료! 강타(A)를 배웠어요');
@@ -2586,6 +2593,7 @@ function attach(r) {
       if (noLines) char.setOutline(false);
       char.setTool(p.t);
       char.setArrows(p.q);
+      char.setStone(upList(p.up));
       char.setPose(fromCm(p.x), fromCm(p.z), byteToAngle(p.r));
       char.root.rotation.y = char.targetRot;
       scene.add(char.root);
@@ -2613,6 +2621,7 @@ function attach(r) {
         }
         char.setTool(p.t);
         char.setArrows(p.q);
+        char.setStone(upList(p.up));
       };
       push();
       $(p).onChange(push);
@@ -2640,7 +2649,7 @@ function attach(r) {
     freeServer = free;
     lookEditor.show(free);
     lifeSpots = free ? LIFE_SPOTS : [];
-    if (free) { for (const k of WEAR_TOOLS) local.dura[k] = TOOL_DURABILITY[k]; saveDura(); } // 테스트 서버: 들어올 때마다 새 생활 도구 (아직 작업장이 없음)
+    if (free) { for (const k of WEAR_TOOLS) local.dura[k] = maxDura(k); saveDura(); } // 테스트 서버: 들어올 때마다 새 생활 도구 (아직 작업장이 없음)
     applyOwn(); // 가진 장비는 서버가 정한다 (상점에서 산 것)
     // 활을 처음 받으면 빈 퀵슬롯에 넣어 준다 (한 번만). 화살은 처음에 없고, 테스트 서버에서도 채워 주지 않는다
     if (free && !store.get(localStorage, 'bowGiven')) {
@@ -2903,6 +2912,8 @@ function attach(r) {
     if (rc?.bag) { toast(`🎒 ${eul(rc.name)} 만들었어요! 가방 칸이 ${bagSlots(rc.bag)}칸이 됐어요`); return; }
     if (rc?.item === 'arrows') { setArrows(local.arrows + rc.n); renderShop(); toast(`🏹 화살 ${rc.n}개를 만들었어요! (화살통 ${local.arrows}/${ARROW.max})`); return; }
     if (rc && WEAR_TOOLS.includes(rc.tool)) { local.dura[rc.tool] = TOOL_DURABILITY[rc.tool]; saveDura(); } // 새 도구는 새것
+    if (rc?.up && STONE_UP[rc.up].dura) { local.dura[rc.up] = STONE_UP[rc.up].dura; saveDura(); } // 새 돌 도구도 새것
+    if (rc?.up) { toast(`🪨 ${eul(rc.name)} 만들었어요! ${STONE_UP[rc.up].dura ? 'R로 들고 G로 써요' : '손에 든 무기가 돌 무기로 바뀌었어요'}`); return; }
     if (rc?.stock) { toast(`🔨 ${eul(rc.name)} 만들었어요! 가방(I)에서 눌러 써요`); return; }
     if (rc) toast(`🔨 ${eul(rc.name)} 만들었어요! ${isLifeItem(TOOLS.indexOf(rc.tool)) ? 'R로 들고 G로 써요' : '가방(I)에서 빠른 칸에 넣고 Q로 들어요'}`);
   });

@@ -227,6 +227,9 @@ export class Character {
   // 화살통에 든 화살 개수 (등의 화살통에 그만큼 보인다)
   setArrows(n) { this.villager.state.arrows = n; }
 
+  // 돌로 바꾼 도구·무기 종류 (shared/world.js STONE_UP): 그 도구를 들면 돌 모양으로 보인다
+  setStone(list) { this.villager.setStone(list); }
+
   // 머리 위 말풍선: secs 초 동안 보였다가 흐려지며 사라진다 (새로 말하면 바꿔 끼움)
   say(text, secs = 4) {
     this.unsay();

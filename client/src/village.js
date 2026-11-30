@@ -539,9 +539,9 @@ export function trunkGeometry(far = false) {
   return mergeGeometries(parts); // 번호(index)를 남겨 맞닿은 꼭짓점을 한 번만 계산 (나무 수백 그루)
 }
 
-// 보이는 나무 종류: 0 둥근 나무 · 1 침엽수 · 2 키 큰 달걀꼴 나무 · 3 과일나무
+// 보이는 나무 종류: 0 둥근 나무 · 1 침엽수 · 2 키 큰 달걀꼴 나무 · 3 과일나무 (들판 단풍나무 t.kind 2 는 둥근 나무 모양에 붉은 잎)
 const FRUIT_TREE = new Set(WORLD.fruitTrees);
-const looksLike = (t, i) => (FRUIT_TREE.has(i) ? 3 : t.kind === 1 ? 1 : i % 3 === 2 ? 2 : 0);
+const looksLike = (t, i) => (FRUIT_TREE.has(i) ? 3 : t.kind === 1 ? 1 : t.kind === 2 ? 0 : i % 3 === 2 ? 2 : 0);
 
 // 나무 위 앉을 자리: 마을 둥근 나무의 잎 덩어리(공 여러 개) 겉면 중에서 평평한 곳만 고른다 (나무 기준 좌표, 크기 1)
 // 꼭대기 한가운데는 빼고(너무 눈에 띔), 기울기가 완만해 발을 딛기 좋은 둘레 자리들. 게임에서는 이 중 하나를 골라 날아가면 된다
@@ -597,8 +597,9 @@ function buildTrees(group) {
   const trunkAt = instancedCells(group, WORLD.trees, (n) => addOutline(new THREE.InstancedMesh(trunkGeo, trunkMat, n), 0.03),
     (mesh, j, i) => mesh.setMatrixAt(j, m.compose(base[i].pos, base[i].q, s.setScalar(base[i].s))), { tall: TREE_TALL, lo: [trunkGeometry(true), trunkGeometry(2)] });
 
-  // 잎 색: 나무마다 조금씩 다른 초록 (연두 ~ 짙은 초록), 과일나무는 잎 색을 미리 칠해 두어 흰색
-  const tintOf = (k, h, h2) => {
+  // 잎 색: 나무마다 조금씩 다른 초록 (연두 ~ 짙은 초록), 과일나무는 잎 색을 미리 칠해 두어 흰색, 단풍나무는 빨강 ~ 주황
+  const tintOf = (k, h, h2, t) => {
+    if (t?.kind === 2) return col.setHSL(0.02 + h * 0.06, 1, 0.47 + h2 * 0.06);
     if (k === 0) return col.setHSL(0.22 + h * 0.1, 0.5 + h2 * 0.15, 0.46 + h2 * 0.1);
     if (k === 1) return col.setHSL(0.4 + h * 0.04, 0.4, 0.33 + h2 * 0.06);
     if (k === 2) return col.setHSL(0.3 + h * 0.06, 0.48, 0.4 + h2 * 0.06);
@@ -620,7 +621,7 @@ function buildTrees(group) {
       mesh.setMatrixAt(j, m.compose(b.pos, b.q, s.setScalar(t.s)));
       const h = ((t.x * 7.1) % 1 + 1) % 1;
       const h2 = ((t.z * 3.7) % 1 + 1) % 1;
-      mesh.setColorAt(j, tintOf(k, h, h2));
+      mesh.setColorAt(j, tintOf(k, h, h2, t));
     }, { tall: TREE_TALL, lo: far[k] });
   });
   // 과일나무: 한 그루씩 따로 그려, 남은 과일 수에 맞는 모양으로 바꿔 끼운다 (잎 색은 미리 칠해 둠)

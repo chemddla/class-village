@@ -239,25 +239,6 @@ function buildMeadow(group, low) {
   }, { tall: 0 });
 }
 
-// 포탈 옆 나무 표지판 + 길가 울타리 몇 칸
-function buildSign(group) {
-  const sx = GATE.x + 2.6;
-  const sz = GATE.z - 1.2;
-  const parts = [
-    paint(new THREE.BoxGeometry(0.12, 1.1, 0.12).translate(sx, 0.55, sz), 0xa8764a),
-    paint(new THREE.BoxGeometry(1.3, 0.6, 0.08).translate(sx, 1.1, sz), 0xe8c48a),
-  ];
-  // 길 양옆 낮은 울타리 (포탈 앞 몇 m 만, 부딪히지 않는 장식)
-  for (const k of [-1, 1]) {
-    for (let z = GATE.z - 3.5; z > GATE.z - 9; z -= 1.4) {
-      const x = pathX(z) + k * 1.7;
-      parts.push(paint(new THREE.BoxGeometry(0.1, 0.55, 0.1).translate(x, 0.27, z), 0xb98a58));
-      parts.push(paint(new THREE.BoxGeometry(0.06, 0.08, 1.4).translate(x, 0.42, z - 0.7), 0xc99a68));
-    }
-  }
-  group.add(addOutline(new THREE.Mesh(mergeGeometries(parts), vertexColorToon), 0.02));
-}
-
 export function buildField(scene, { low = false } = {}) {
   const group = new THREE.Group();
   const labels = [];
@@ -266,7 +247,6 @@ export function buildField(scene, { low = false } = {}) {
   const cullTrees = buildTrees(group, low);
   buildProps(group);
   buildMeadow(group, low);
-  buildSign(group);
   const portal = buildPortal(GATE);
   group.add(portal.group, portal.label);
   labels.push(portal.label);
