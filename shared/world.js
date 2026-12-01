@@ -1036,6 +1036,8 @@ export const upList = (s) => String(s ?? '').split(',').filter((t) => Object.has
 // 돌 도끼로 찍으면 좋은 목재가 더 잘 나온다 (WOOD_ODDS 대신) · 곡괭이로 캐면 반짝이는 돌이 나오는 확률 (돌 곡괭이는 두 배)
 export const STONE_WOOD_ODDS = { common: 58, uncommon: 28, rare: 12, legend: 2 };
 export const SHINY_ODDS = { wood: 0.15, stone: 0.3 };
+// 곡괭이로 한 번 찍을 때 광석이 나올 확률 (나무 곡괭이 · 돌 곡괭이). 광석이 아니면 반짝이는 돌(SHINY_ODDS)이나 그 바위 돌멩이
+export const ORE_ODDS = { wood: { goldore: 0.04, ironore: 0.16 }, stone: { goldore: 0.07, ironore: 0.24 } };
 export const CHOP_REACH = 2.2; // 나무 둘레에서 이만큼 안이면 목재가 나온다 (m)
 // 나무 번호 → 보이는 모양 (village.js 의 나무 종류와 같게). 광장 체험용 나무(번호 < 0)는 둥근 나무
 export function treeWoodKind(i) {
@@ -1116,7 +1118,7 @@ export function solidAt(x, y, z, extra = [], pad = 0) {
 // ── 삽: 풀밭·모래를 파서 구덩이를 만들고(다시 누르면 덮는다) · 곡괭이: 바위를 찍어 돌을 캔다 ──
 export const DIG_HOLE = { r: 0.42, max: 80, reach: 2.4 }; // 구덩이 반지름 · 마을에 있을 수 있는 최대 수(넘으면 오래된 것부터 메워짐) · 팔 수 있는 거리
 export const DIG_AHEAD = 0.9; // 삽날이 땅에 닿는 자리: 몸 앞으로 이만큼 (m, actions.js dig 를 재어 둔 값)
-export const ROCK_HP = 4; // 곡괭이로 이만큼 찍으면 바위가 깨진다 (찍을 때마다 돌이 하나씩 나온다)
+export const ROCK_HP = 5; // 곡괭이로 이만큼 찍으면 바위가 깨져 없어진다 (찍을 때마다 돌·광석이 하나씩 나온다, 나무 목재처럼)
 export const MINE_REACH = 1.6; // 바위 둘레에서 이만큼 안이면 곡괭이가 닿는다 (m)
 export const ROCK_REGROW = 240; // 깨진 바위가 다시 생기는 시간 (초)
 // 곡괭이로 바위를 찍으면 나오는 돌 (작업장 재료): 대부분 그 바위의 돌멩이, 가끔 반짝이는 돌 (어느 바위에서나)
@@ -1126,6 +1128,9 @@ export const STONES = [
   { id: 'redstone', name: '붉은 돌멩이', rarity: 'common', color: 0xc48a68, tint: [1.12, 0.82, 0.68], price: 4 },
   { id: 'darkstone', name: '검은 돌멩이', rarity: 'common', color: 0x6c6763, tint: [0.6, 0.58, 0.58], price: 4 },
   { id: 'shinystone', name: '반짝이는 돌', rarity: 'uncommon', color: 0x9fd3e6, price: 30 },
+  // 광석: 어느 바위에서나 가끔 (ORE_ODDS). 나중에 대장간에서 쇠·금 도구를 만드는 재료. fleck: 돌에 박힌 광석 알갱이 색
+  { id: 'ironore', name: '철광석', rarity: 'uncommon', ore: true, color: 0x8a6a58, fleck: 0xc9ccd2, price: 40 },
+  { id: 'goldore', name: '금광석', rarity: 'rare', ore: true, color: 0x8f8a80, fleck: 0xffd23f, price: 150 },
   // 들판 전용: 들판 부싯돌 바위에서만 나온다 ('돌멩이' 묶음에 안 들어감). 단단하고 날카로워 직업 무기·건물에 쓴다
   { id: 'flint', name: '부싯돌', rarity: 'common', field: true, color: 0x5a6f8e, tint: [0.42, 0.6, 1.2], price: 10 },
 ];

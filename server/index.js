@@ -9,7 +9,7 @@ import {
   ANIM, ANIM_MAX, TOOLS, ARROW, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook, BALLOON, balloonPath, balloonAt, rollGift,
   WORLD, WOODS, STONES, FRUITS, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind,
   FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, SEEDS, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
-  PORTALS, PORTAL, portalArrive, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS,
+  PORTALS, PORTAL, portalArrive, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
 } from '../shared/world.js';
 import { setupBugs } from './bugs.js';
 import { setupBuild } from './build.js';
@@ -773,7 +773,11 @@ class VillageRoom extends Room {
       const dr = new Drop();
       dr.x = toCm(x);
       dr.z = toCm(z);
-      dr.f = Math.random() < SHINY_ODDS[upList(p.up).includes('pickaxe') ? 'stone' : 'wood'] ? 'shinystone' : rockStone(i).id; // 돌 곡괭이는 반짝이는 돌이 두 배
+      // 찍을 때마다 하나: 금광석 · 철광석 (ORE_ODDS) → 반짝이는 돌 → 그 바위 돌멩이. 돌 곡괭이는 광석·반짝이는 돌이 더 잘 나온다
+      const grade = upList(p.up).includes('pickaxe') ? 'stone' : 'wood';
+      const roll = Math.random();
+      const ore = ORE_ODDS[grade];
+      dr.f = roll < ore.goldore ? 'goldore' : roll < ore.goldore + ore.ironore ? 'ironore' : Math.random() < SHINY_ODDS[grade] ? 'shinystone' : rockStone(i).id;
       dr.k = -1;
       const id = String(++this.dropId);
       this.state.drops.set(id, dr);
