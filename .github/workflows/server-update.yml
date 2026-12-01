@@ -27,7 +27,7 @@ jobs:
           ssh -i ~/.ssh/key -o BatchMode=yes ubuntu@161.33.17.35 "FORCE=${{ inputs.force }} bash -s" <<'EOF'
           set -euo pipefail
           for p in 2567 2577; do
-            n=$(curl -s -m 3 http://localhost:$p/online | tr -dc '0-9'); n=${n:-0}
+            n=$( (curl -s -m 3 http://localhost:$p/online || true) | tr -dc '0-9'); n=${n:-0}
             if [ "$n" -ge 3 ] && [ "$FORCE" != true ]; then echo "▶ 포트 $p 에 ${n}명 접속 중이라 멈춥니다"; exit 3; fi
           done
           echo "▶ 전: node $(node --version), $(git --version)"
