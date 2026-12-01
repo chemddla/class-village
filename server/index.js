@@ -15,11 +15,11 @@ import { setupBugs } from './bugs.js';
 import { setupBuild } from './build.js';
 import { setupHome } from './home.js';
 import { setupShop, hasTool, TUT_MAX, questKill, skillList } from './shop.js';
-import { MONEY_MAX, ownList, ownText, bagRoom } from '../shared/shop.js';
+import { MONEY_MAX, ownList, ownText, bagRoom, BAG_INF } from '../shared/shop.js';
 import { rollLoot, LOOT } from '../shared/loot.js';
 import { BUILDINGS, ALWAYS_OPEN, AGE_MAX, cleanVillage, onNewBridge, standing, inBuilt, CRAFTED } from '../shared/ages.js';
 import * as classes from './classes.js';
-import { houseSolid, inRooms, mapKey } from '../shared/house.js';
+import { houseSolid, inRooms, mapKey, HOUSE_ITEMS } from '../shared/house.js';
 import { verifyGoogle, FIREBASE_PROJECT } from './google-auth.js';
 
 const PORT = Number(process.env.GAME_PORT || 2567);
@@ -116,6 +116,7 @@ const Drop = schema({
   f: 'string', // 과일 이름 (FRUITS) 또는 목재 id (WOODS)
   k: 'int8', // 떨어진 과일나무 번호 (떨어지는 연출용)
   t: 'int16', // 목재: 찍은 나무 번호 + 1 (광장 체험용 나무는 음수, 0 이면 없음 · 떨어지는 연출용)
+  n: 'uint16', // 몇 개짜리인지 (가방에서 여러 개를 한꺼번에 버린 것. 0 이면 1개)
 }, 'Drop');
 
 // 마을의 곤충 (누구나 잠자리채로 잡을 수 있음, 움직임은 서버가 정함: server/bugs.js)
@@ -188,6 +189,21 @@ function watchClose(client) {
   const ws = client.ref;
   if (!ws?.prependListener || ws.__watched) return;
   ws.__watched = true;
+  // 인터넷 왕복 시간: 서버가 5초마다 보내는 연결 확인 신호(ping)에 답(pong)이 오기까지. 답은 브라우저가 게임 코드와 상관없이
+  // 바로 보내므로 학생 기기가 바빠도(화면 멈춤) 늘지 않는다 → 이 값이 크면 학교 인터넷(와이파이)이 느린 것. 답이 안 오고 다음 신호를 보내면 '놓침'
+  const ping = ws.ping.bind(ws);
+  ws.__rtt = [];
+  ws.__miss = 0;
+  ws.ping = (...a) => {
+    if (ws.__pingAt) ws.__miss++;
+    ws.__pingAt = Date.now();
+    return ping(...a);
+  };
+  ws.on('pong', () => {
+    if (!ws.__pingAt) return;
+    ws.__rtt.push(Date.now() - ws.__pingAt);
+    ws.__pingAt = 0;
+  });
   ws.prependListener('close', (code) => {
     ws.__closeCode = code;
     ws.__noAnswer = ws.pingCount >= PING_RETRIES; // 서버가 확인을 보냈는데 답이 없어 끊음 = 와이파이 끊김·기기 잠듦
@@ -275,6 +291,7 @@ class VillageRoom extends Room {
     });
     this.regrow = []; // 다시 열릴 과일: { k: 나무 번호, at: 시각(ms) }
     this.dropAt = new Map(); // 떨어진 과일 번호 → 사라질 시각(ms)
+    this.tossed = new Set(); // 학생이 가방에서 버린 물건 번호 (주워도 경험치 없음)
     this.dropId = 0;
     // 떨어뜨린 과일은 FRUIT_REGROW 초 뒤에 하나씩 다시 열리고, 오래 안 주운 과일은 사라진다
     this.clock.setInterval(() => {
@@ -287,6 +304,7 @@ class VillageRoom extends Room {
       for (const [id, at] of this.dropAt) {
         if (at > now) continue;
         this.dropAt.delete(id);
+        this.tossed.delete(id);
         this.state.drops.delete(id);
       }
     }, 1000);
@@ -809,11 +827,17 @@ class VillageRoom extends Room {
         return;
       }
       const have = p.bag.get(d.f) ?? 0;
-      if (bagRoom(p.bag, d.f, p.bl) <= 0) return;
-      this.state.drops.delete(String(id));
-      this.dropAt.delete(String(id));
-      p.bag.set(d.f, have + 1);
-      p.xp += XP.grab;
+      const count = d.n || 1;
+      const take = Math.min(count, bagRoom(p.bag, d.f, p.bl)); // 가방에 들어가는 만큼만, 나머지는 땅에 남는다
+      if (take <= 0) return;
+      const key = String(id);
+      const tossed = this.tossed.has(key);
+      if (take < count) d.n = count - take;
+      else { this.state.drops.delete(key); this.dropAt.delete(key); this.tossed.delete(key); }
+      p.bag.set(d.f, have + take);
+      // 누가 가방에서 버린 것을 주우면 경험치가 없다: 버렸다 주웠다 되풀이하면 경험치가 끝없이 올랐다 (2026-12-01)
+      // 과일도 주울 때는 경험치가 없다 (2026-12-01 선생님 요청)
+      if (!tossed && !FRUITS.includes(d.f)) p.xp += XP.grab;
     });
 
     // 선물 풍선 터뜨리기: [풍선 번호]. 새총을 가진 학생이 풍선 아래 땅에서 BALLOON.range 안에 있으면 팡! 선물 상자가 그 아래로 떨어진다
@@ -853,10 +877,13 @@ class VillageRoom extends Room {
       if (n > 0) p.bag.set(item, n); else p.bag.delete(item);
     });
 
-    // 가방 물건 버리기: [물건 id]. 하나를 내 발 옆 땅에 놓는다 (누구나 주울 수 있고 DROP_LIFE 뒤 사라짐)
-    this.onMessage('toss', (client, item) => {
+    // 가방 물건 버리기: 물건 id 또는 [물건 id, 개수]. 그만큼을 한 덩이로 내 발 옆 땅에 놓는다 (모양은 한 개일 때와 같고, 주우면 개수만큼 들어온다.
+    // 누구나 주울 수 있고 DROP_LIFE 뒤 사라짐). 버린 것을 주우면 경험치는 없다 (tossed)
+    this.onMessage('toss', (client, msg) => {
       const p = this.state.players.get(client.sessionId);
+      const item = Array.isArray(msg) ? msg[0] : msg;
       if (!p || typeof item !== 'string' || !(p.bag.get(item) > 0)) return;
+      const count = Math.max(1, Math.min(p.bag.get(item), Array.isArray(msg) ? Math.floor(Number(msg[1])) || 1 : 1));
       const now = Date.now();
       if (now - (client.userData?.tossAt ?? 0) < 200) return;
       client.userData = { ...client.userData, tossAt: now };
@@ -870,16 +897,18 @@ class VillageRoom extends Room {
         const tz = pz + Math.cos(a) * 0.6;
         if (!isBlocked(tx, tz, 0.15)) { x = tx; z = tz; break; }
       }
-      const n = p.bag.get(item) - 1;
+      const n = p.bag.get(item) - count;
       if (n > 0) p.bag.set(item, n); else p.bag.delete(item);
       const d = new Drop();
       d.x = toCm(x);
       d.z = toCm(z);
       d.f = item;
       d.k = -1;
+      if (count > 1) d.n = count;
       const id = String(++this.dropId);
       this.state.drops.set(id, d);
       this.dropAt.set(id, now + DROP_LIFE * 1000);
+      this.tossed.add(id);
     });
 
     // 전직은 Lv10 전직 퀘스트: 작업대에서 직업 무기를 만들면 그 직업이 된다 (server/shop.js make). 한 번 정하면 바꿀 수 없다
@@ -1062,12 +1091,18 @@ class VillageRoom extends Room {
       if (!p || typeof text !== 'string') return;
       const t = text.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40); // 줄바꿈 등 제어 문자는 뺀다
       if (!t) return;
-      // 실험용 명령 (테스트 서버에서만, 다른 사람에게는 안 보임): /teacher = 돈·재료 가득, /level n = 레벨 n 으로
+      // 실험용 명령 (테스트 서버에서만, 다른 사람에게는 안 보임): /teacher = 돈·재료 가득·가방 칸 끝없이, /building = 집 부품·가구 가득, /eliminate = 가방 비우기, /level n = 레벨 n 으로
       if (FREE_LOOK && t === '/teacher') {
         p.c = MONEY_MAX;
+        p.bl = BAG_INF;
         for (const { id } of [...WOODS, ...STONES, ...LOOT, ...CRAFTED]) p.bag.set(id, BAG_MAX);
         return;
       }
+      if (FREE_LOOK && t === '/building') { // 집 부품(건축재료)·가구를 나무 종류까지 모두 BAG_MAX 개씩
+        for (const id of Object.keys(HOUSE_ITEMS)) p.bag.set(id, BAG_MAX);
+        return;
+      }
+      if (FREE_LOOK && t === '/eliminate') { p.bag.clear(); return; } // 가방에 든 물건 모두 버림 (도구는 남긴다)
       const lvCmd = FREE_LOOK && t.match(/^\/level (\d+)$/);
       if (lvCmd) { const n = Math.min(99, Math.max(1, +lvCmd[1])); p.xp = 100 * n * (n - 1); return; } // levelOf 가 n 이 되는 첫 경험치
       const now = Date.now();
@@ -1200,8 +1235,10 @@ class VillageRoom extends Room {
       p.pa = m.slice(15, 19).map((v) => Math.max(0, Math.min(99999, Number(v) | 0))).join(',');
       p.pl = typeof m[14] === 'string' ? m[14].replace(/[^\w.:;|@?$-]/g, '').slice(0, 200) : '';
       // 선생님 기록 (관찰 도구 없이도 서버 기록에 남는다): 1분마다 학생별 FPS 를 모으고, 0.3초 넘게 멈춘 장면은 바로 한 줄로
-      const s = this.perfLog.get(p.name) ?? { fps: [], low: 255, worst: 0, gq: 0 };
+      const s = this.perfLog.get(p.name) ?? { fps: [], low: 255, worst: 0, gq: 0, rtt: [], miss: 0 };
       s.fps.push(fps); s.low = Math.min(s.low, low); s.worst = Math.max(s.worst, hitch); s.gq = gq;
+      const ws = client.ref; // 그동안 잰 인터넷 왕복 시간 (watchClose)
+      if (ws?.__rtt) { s.rtt.push(...ws.__rtt); s.miss += ws.__miss; ws.__rtt = []; ws.__miss = 0; }
       this.perfLog.set(p.name, s);
       // 로딩 화면 동안 셰이더를 모두 미리 준비하는데(main.js warmStep), 그 뒤에 새로 생긴 셰이더가 있으면 한 줄로 (아직 못 챙긴 것이 있다는 뜻)
       const late = Math.max(0, Math.min(9999, Number(m[20]) | 0));
@@ -1232,11 +1269,19 @@ class VillageRoom extends Room {
     this.lateShaders = new WeakMap(); // 학생 연결 → 마지막으로 알려 온 늦은 셰이더 수
     this.clock.setInterval(() => { // 방이 닫히면 함께 멈춘다
       if (!this.perfLog.size) return;
+      const all = []; // 모두의 인터넷 왕복 시간 (ms)
+      let missAll = 0;
       const rows = [...this.perfLog].map(([name, s]) => {
         const avg = Math.round(s.fps.reduce((a, b) => a + b, 0) / s.fps.length);
-        return { name, avg, text: `${name}${s.gq & 1 ? '*' : ''} ${avg}/${Math.round(s.low)}/${(s.worst / 100).toFixed(1)}s` };
+        all.push(...s.rtt);
+        missAll += s.miss;
+        const net = s.rtt.length ? ` 망${Math.round(s.rtt.reduce((a, b) => a + b, 0) / s.rtt.length)}~${Math.max(...s.rtt)}ms${s.miss ? ` 놓침${s.miss}` : ''}` : '';
+        return { name, avg, text: `${name}${s.gq & 1 ? '*' : ''} ${avg}/${Math.round(s.low)}/${(s.worst / 100).toFixed(1)}s${net}` };
       }).sort((a, b) => a.avg - b.avg);
-      console.log(`[FPS 1분] ${rows.length}명 (평균/가장 낮은/가장 긴 멈춤, *가벼운): ${rows.map((r) => r.text).join(' · ')}`);
+      // 인터넷 한 줄 요약: 가운데 값이 작은데 화면이 멈췄으면 기기 쪽, 가운데 값·가장 느린 값이 크거나 놓침이 많으면 학교 인터넷 쪽
+      all.sort((a, b) => a - b);
+      const netSum = all.length ? ` | 인터넷 왕복 가운데 ${all[all.length >> 1]}ms · 가장 느린 ${all[all.length - 1]}ms · 놓침 ${missAll}번` : '';
+      console.log(`[FPS 1분] ${rows.length}명 (평균/가장 낮은/가장 긴 멈춤, *가벼운, 망=인터넷 왕복 평균~가장 느린)${netSum}: ${rows.map((r) => r.text).join(' · ')}`);
       this.perfLog.clear();
     }, 60000);
 
@@ -1375,7 +1420,7 @@ class VillageRoom extends Room {
     p.tut = n(save.tut, TUT_MAX);
     p.sk = skillList(save.sk).join(',');
     p.qk = n(save.qk, 255);
-    p.bl = n(save.bl, 5);
+    p.bl = FREE_LOOK && save.bl === BAG_INF ? BAG_INF : n(save.bl, 5); // 끝없는 가방은 테스트 서버에서만
     // 색은 들어올 때 입장 화면에서 고른 것을 그대로 쓴다 (저장한 색은 나중에 다른 기기에서 처음 들어올 때 쓰려고 남겨 둠)
     if (FREE_LOOK && typeof save.look === 'string' && save.look.length > 2 && !p.look.length) p.look = cleanLook(safeJson(save.look));
   }

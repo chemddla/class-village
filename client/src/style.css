@@ -192,6 +192,13 @@ button, input, textarea, select { font-family: inherit; }
   font-weight: 700; font-size: 15px; opacity: 0; transition: opacity 0.2s; max-width: calc(100% - 32px); text-align: center;
 }
 #toast.show { opacity: 1; }
+/* 여러 개 버리기 (가방에서 Shift + 누르기): 누른 칸 바로 아래에 뜬다 */
+#toss-box { position: fixed; z-index: 20; width: auto; padding: 10px 12px; border-radius: 14px; font-size: 13px; }
+#toss-box p { margin: 0 0 6px; }
+#toss-box div { display: flex; gap: 6px; }
+#toss-box input { width: 70px; padding: 5px 8px; border: 2px solid #e6d9bf; border-radius: 10px; font-size: 14px; font-weight: 800; }
+#toss-box button { border: none; border-radius: 10px; padding: 5px 12px; font-weight: 800; cursor: pointer; background: #f3ead8; color: var(--ink); }
+#toss-box button[type="submit"] { background: var(--accent); color: #fff; }
 
 /* 오른쪽 메뉴: ☰ 메뉴를 누르면 버튼들이 아래로 한 줄씩 펼쳐진다 */
 #menu {
