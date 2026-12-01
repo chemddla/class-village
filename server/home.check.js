@@ -1,7 +1,7 @@
 // 우리 집 서버 자가 점검: node server/home.check.js (가짜 방에서 공방 작업대 만들기)
 import assert from 'node:assert/strict';
 import { toCm, fromCm, FURN_BENCH, HOUSE_LOTS } from '../shared/world.js';
-import { putPart, doors, roomAt, roomOrigin, roomCell } from '../shared/house.js';
+import { putPart, doors, roomAt, roomOrigin, furnWorld } from '../shared/house.js';
 import { newVillage, BUILDINGS } from '../shared/ages.js';
 import { setupHome } from './home.js';
 
@@ -84,15 +84,15 @@ assert.ok(room.roomBlockedAt(...roomOrigin(k.lot === 30 ? 29 : k.lot + 1), 0.2),
 room.who.set('s1', k);
 p.bag.set('chair_oak', 1);
 p.x = 0; p.z = 0;
-assert.match(act('homeFurn', ['chair_oak', 9, 5, 0])[1], /내 집 안/); // 아직 밖
+assert.match(act('homeFurn', ['chair_oak', 1, 1, 0])[1], /내 집 안/); // 아직 밖
 p.x = toCm(door.in[0]); p.z = toCm(door.in[1]);
 const before = sync.length;
-act('homeFurn', ['chair_oak', 9, 5, 0]);
+act('homeFurn', ['chair_oak', 1, 1, 0]);
 assert.equal(sync.length, before + 1, '모두에게 알림');
 assert.equal(k.home.furn.length, 1);
 assert.ok(!p.bag.has('chair_oak'));
-assert.match(act('homeFurn', ['chair_oak', 10, 5, 0])[1], /가방에/);
-act('homeFurnOff', [9, 5]);
+assert.match(act('homeFurn', ['chair_oak', 2, 1, 0])[1], /가방에/);
+act('homeFurnOff', [1, 1]);
 assert.equal(k.home.furn.length, 0);
 assert.equal(p.bag.get('chair_oak'), 1);
 assert.deepEqual(act('homeOut'), ['fix', [toCm(door.out[0]), toCm(door.out[1])]]);
@@ -132,8 +132,11 @@ p.bag.set('roof_grass', 2);
 act('homeRoof', 'roof_grass');
 assert.ok(k.home.roof && inside(q), '지붕은 방 모양이 아님');
 act('homePut', ['wall_oak', 3, 1, 0]);
-assert.ok(!inside(q), '벽이 바뀌면 나간다');
-assert.match(said2.at(-1)[1], /모양이 바뀌어서/);
+assert.ok(inside(q), '바깥 벽은 집 안과 상관없다');
+p.bag.set('door_oak', 1);
+act('homePut', ['door_oak', 4, 1, 1]);
+assert.ok(!inside(q), '문이 바뀌면 나간다');
+assert.match(said2.at(-1)[1], /문이 바뀌어서/);
 // 집 안 끼임 탈출 = 문 밖으로
 visit('homeIn', k.lot);
 assert.ok(room.homeEscape(client2, q) && !inside(q));
@@ -150,9 +153,9 @@ assert.match(craft('chair_oak', 1)[1], /가방 칸/);
 p.bag.delete('junk1'); p.bag.set('chair_oak', 1);
 const [door2] = doors(k.lot, k.home);
 p.x = toCm(door2.in[0]); p.z = toCm(door2.in[1]);
-const [sx, sz] = roomCell(k.lot, 3, 1);
+const [sx, sz] = furnWorld(k.lot, k.home, 5, 3);
 q.x = toCm(sx); q.z = toCm(sz);
-act('homeFurn', ['chair_oak', 14, 6, 0]);
+act('homeFurn', ['chair_oak', 5, 3, 0]);
 assert.equal(k.home.furn.length, 1);
 assert.deepEqual(said2.at(-1), ['fix', [toCm(door2.in[0]), toCm(door2.in[1])]]);
 assert.ok(room.roomBlockedAt(sx, sz, 0.2), '의자 자리는 막힘');
@@ -161,4 +164,20 @@ assert.equal(k.hq & 1, 1);
 assert.equal(said.filter(([t, m]) => t === 'homeQuest' && m[0] === 0).length, 1);
 assert.ok(p.xp >= 30);
 assert.equal(room.homeJoin('n:새로', '새로', undefined, { hq: 5 }).hq, 5, '저장한 보상 비트');
+// 집 레벨 올리기: 재료·돈을 내면 집 안이 넓어지고 가구는 제자리 (칸 번호만 밀림)
+const chairAt = furnWorld(k.lot, k.home, k.home.furn[0][1], k.home.furn[0][2]);
+p.bag.set('oak', 30); p.bag.set('stone', 10); p.c = 50;
+act('homeUp');
+assert.equal(k.home.lv, 2);
+assert.equal(p.c, 20);
+assert.equal(p.bag.get('oak'), 10);
+assert.ok(!p.bag.has('stone'));
+assert.deepEqual(furnWorld(k.lot, k.home, k.home.furn[0][1], k.home.furn[0][2]), chairAt);
+assert.match(act('homeUp')[1], /가구 공방이 Lv3/);
+// 예전 저장에서 자리가 없던 가구는 주인이 들어올 때 가방으로
+k.home.spill = [['bed_oak', 0, 0, 0]];
+p.bag.delete('junk2');
+handlers.homes(client);
+assert.equal(p.bag.get('bed_oak'), 1);
+assert.equal(k.home.spill, undefined);
 console.log('home.check: ok');

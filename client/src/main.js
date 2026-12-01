@@ -1389,9 +1389,9 @@ function showRoom(lot) {
 }
 // 가까운 문: { in: 들어갈 집 터 } (바깥 문 앞) · { out: 집 터 } (집 안 문 앞) · null
 function doorNear(x, z) {
-  const close = (p) => Math.hypot(x - p[0], z - p[1]) < 1.4;
+  const close = (p, r = 1.4) => Math.hypot(x - p[0], z - p[1]) < r;
   const r = roomAt(x, z);
-  if (r) return homeList.get(r) && doors(r, homeList.get(r).home).some((d) => close(d.in)) ? { out: r } : null;
+  if (r) return homeList.get(r) && doors(r, homeList.get(r).home).some((d) => close(d.in, 0.9)) ? { out: r } : null; // 집 안은 좁아서 문 가까이만
   for (const [lot, e] of homeList) if (nearLot(lot, x, z, 2) && doors(lot, e.home).some((d) => close(d.out))) return { in: lot };
   return null;
 }
@@ -1431,8 +1431,8 @@ function setMoney(v, prev) {
 function renderShop() {
   const send = (t, m) => room?.send(t, m);
   if (shopOpen === 'shop') renderShopPanel(shopPanel, { tab: shopTab, bag, money, own: ownTools, shopLv: buildLevel(villageBuild, 'shop'), send, setTab: (t) => { shopTab = t; renderShop(); } });
-  else if (shopOpen === 'deco') renderDecoPanel(shopPanel, { lot: myLot, home: homeList.get(myLot)?.home ?? newHome(), bag, send });
-  else if (shopOpen === 'home') renderHomePanel(shopPanel, { lot: myLot, home: homeList.get(myLot)?.home ?? newHome(), bag, lv: buildLevel(villageBuild, 'workshop'), send });
+  else if (shopOpen === 'deco') renderDecoPanel(shopPanel, { lot: myLot, home: homeList.get(myLot)?.home ?? newHome(), bag, lv: buildLevel(villageBuild, 'workshop'), shop: buildLevel(villageBuild, 'shop'), money, send });
+  else if (shopOpen === 'home') renderHomePanel(shopPanel, { lot: myLot, home: homeList.get(myLot)?.home ?? newHome(), bag, lv: buildLevel(villageBuild, 'workshop'), shop: buildLevel(villageBuild, 'shop'), money, send });
   else if (shopOpen === 'furn') renderFurnPanel(shopPanel, { bag, lv: buildLevel(villageBuild, 'workshop'), shop: buildLevel(villageBuild, 'shop'), money, tree: furnTree, setTree: (t) => { furnTree = t; renderShop(); }, send });
   else if (shopOpen === 'make') renderMakePanel(shopPanel, { bag, own: ownTools, lv: levelOf(myXp).lv, job: myJob, smith: buildLevel(villageBuild, 'smithy'), shop: buildLevel(villageBuild, 'shop'), money, arrows: local.arrows, bl: myBl, up: myUp, send });
 }

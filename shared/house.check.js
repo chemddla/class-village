@@ -1,7 +1,7 @@
 // 우리 집 규칙 자가 점검: node shared/house.check.js
 import assert from 'node:assert/strict';
 import { MATS, BUILDINGS, WOOD_LEVELS } from './ages.js';
-import { PARTS, FURNITURE, HOUSE_ITEMS, COLS, ROWS, cellOpen, craftCost, newHome, putPart, takePart, putRoof, takeRoof, putFurn, takeFurn, cleanHome, hasDoor, floors, cellAt, edgeAt, nearLot, houseSolid, lotOk, roomOrigin, roomAt, inRooms, mapKey, roomCell, roomBlocked, doors, homeQuestsNew } from './house.js';
+import { PARTS, FURNITURE, HOUSE_ITEMS, COLS, ROWS, cellOpen, craftCost, newHome, putPart, takePart, putRoof, takeRoof, putFurn, takeFurn, cleanHome, hasDoor, floors, cellAt, edgeAt, nearLot, houseSolid, lotOk, roomOrigin, roomAt, inRooms, mapKey, roomBlocked, doors, homeQuestsNew, furnWorld, upHouse, roomSize, cannotUpHouse, ROOM_SIZE, FC } from './house.js';
 
 // 재료는 나무 시대 것만, 레벨은 공방 Lv1~5, 이름이 나무마다 붙는다
 for (const d of [...PARTS, ...FURNITURE]) {
@@ -47,20 +47,22 @@ assert.equal(r.use, 4);
 assert.deepEqual(putPart(h, 2, 'floor_oak', 2, 3, -1).back, { roof_grass: 4 });
 assert.equal(h.roof, null);
 
-// 가구: 바닥 위, 겹침, 문 앞, 벽 가구는 벽에만
-assert.equal(putFurn(h, 'chair_pine', 8, 4, 0), '');
-assert.match(putFurn(h, 'chair_pine', 8, 4, 0), /겹쳐요/);
-assert.match(putFurn(h, 'chair_pine', 0, 0, 0), /바닥 위/);
-assert.match(putFurn(h, 'chair_pine', 12, 11, 0), /문 앞/); // 문(3,3 앞 선)의 안쪽 줄 = 칸 (3,2) 의 맨 뒤 줄
-assert.equal(putFurn(h, 'bed_oak', 9, 5, 1), ''); // 2×4 를 돌려 4×2
-assert.match(putFurn(h, 'fossilcase_oak', 8, 8, 0), /넣을 것/);
-assert.equal(putFurn(h, 'fossilcase_oak', 8, 8, 0, 'shellfossil'), '');
-assert.match(putFurn(h, 'frame', 10, 8, 0), /벽에 걸어요/); // 방 가운데
-assert.equal(putFurn(h, 'frame', 8, 4, 0), ''); // 칸 (2,1) 앞 벽 (의자와 같은 칸이어도 벽 가구는 따로)
-assert.match(takePart(h, 2, 1, 0).err, /벽에 건/);
-assert.deepEqual(takeFurn(h, 8, 4).back, { frame: 1 }); // 벽 가구를 먼저 든다
-assert.deepEqual(takeFurn(h, 8, 8).back, { fossilcase_oak: 1, shellfossil: 1 });
-assert.match(takePart(h, 2, 1, -1).err, /가구를 먼저/);
+// 가구: 방(Lv1 = 8 × 8칸) 안, 겹침, 문 앞(앞 벽 가운데 두 칸), 벽 가구는 벽에만
+assert.equal(putFurn(h, 'chair_pine', 1, 1, 0), '');
+assert.match(putFurn(h, 'chair_pine', 1, 1, 0), /겹쳐요/);
+assert.match(putFurn(h, 'chair_pine', 8, 1, 0), /방 안/);
+assert.match(putFurn(h, 'chair_pine', 4, 0, 0), /문 앞/);
+assert.equal(putFurn(h, 'bed_oak', 2, 3, 1), ''); // 2×4 를 돌려 4×2
+assert.match(putFurn(h, 'fossilcase_oak', 0, 6, 0), /넣을 것/);
+assert.equal(putFurn(h, 'fossilcase_oak', 0, 6, 0, 'shellfossil'), '');
+assert.match(putFurn(h, 'frame', 4, 4, 0), /벽에 붙여/); // 방 가운데
+assert.match(putFurn(h, 'frame', 3, 0, 0), /벽에 붙여/); // 앞 벽 문 자리
+assert.equal(putFurn(h, 'frame', 1, 0, 0), ''); // 앞 벽 (의자 앞이어도 벽 가구는 따로)
+assert.equal(putFurn(h, 'frame', 0, 1, 1), ''); // 왼쪽 벽
+assert.deepEqual(takeFurn(h, 1, 0).back, { frame: 1 }); // 벽 가구를 먼저 든다
+assert.deepEqual(takeFurn(h, 0, 6).back, { fossilcase_oak: 1, shellfossil: 1 });
+ok(putPart(h, 2, 'wall_oak', 3, 2, 1)); // 집 안 가구는 바깥 벽·바닥과 상관없다
+assert.deepEqual(takePart(h, 3, 2, 1).back, { wall_oak: 1 });
 
 // 바닥 떼기: 둘로 나뉘면 안 됨, 떨어진 벽은 돌아온다
 const g = newHome();
@@ -85,9 +87,16 @@ assert.equal(floors(back).length, floors(h).length);
 assert.equal(back.parts.length, h.parts.length);
 assert.deepEqual(back.roof, h.roof);
 assert.equal(back.furn.length, h.furn.length);
-const bad = cleanHome({ parts: [['floor_oak', 99, 0, -1], ['gold', 1, 1, -1], 'x'], roof: ['roof_grass', 9], furn: [['bed_oak', -5, 0, 0]], door: 7 });
+const bad = cleanHome({ parts: [['floor_oak', 99, 0, -1], ['gold', 1, 1, -1], 'x'], roof: ['roof_grass', 9], furn: [['bed_oak', -5, 0, 0]], door: 7, lv: 9 });
 assert.deepEqual(bad, newHome());
 assert.deepEqual(cleanHome(null), newHome());
+// 예전 저장 (lv 없음, 집 안이 바닥 모양이던 때): 안 맞는 가구는 빈 자리로 옮기고, 자리가 없으면 spill 로 (주인 가방으로)
+const moved = cleanHome({ ...JSON.parse(JSON.stringify(h)), lv: undefined, furn: [['bed_oak', 9, 5, 1], ['chair_oak', 20, 14, 0], ['frame', 8, 4, 0]] });
+assert.equal(moved.furn.length, 3);
+assert.equal(moved.spill, undefined);
+const crowd = cleanHome({ ...JSON.parse(JSON.stringify(h)), lv: undefined, furn: Array.from({ length: 12 }, (_, i) => ['bed_oak', 30 + i, 0, 0]) });
+assert.ok(crowd.furn.length >= 6 && crowd.furn.length + crowd.spill.length === 12, '침대 12개 중 들어가는 만큼');
+assert.equal(cleanHome(JSON.parse(JSON.stringify(crowd))).spill.length, crowd.spill.length, 'spill 은 저장에 남는다');
 
 // 첫 오두막 재료 (문서 6-2 의 '목재 약 32 · 나뭇가지 12')
 const hut = { floor_oak: 4, wall_oak: 7, door_oak: 1, roof_grass: 4 };
@@ -121,22 +130,36 @@ import('./world.js').then(({ HOUSE_LOTS, HOUSE_LOT }) => {
   assert.equal(roomAt(0, 0), 0);
   assert.equal(mapKey(0, 0, true), 'f');
   assert.notEqual(mapKey(...roomOrigin(3), false), mapKey(...roomOrigin(4), false));
-  // h: 바닥 (2,1)(3,1)(2,2)(3,2)(2,3), 문은 (3,3) 앞 선 = 칸 (3,2) 의 뒤
-  const [cx, cz] = roomCell(7, 2, 1);
-  assert.ok(roomBlocked(7, h, cx, cz), '침대 위는 못 간다');
+  // 집 안 = 네모 방 (Lv1 4 × 4m, 가운데 = roomOrigin). 벽 안만 걷고, 가구는 막고 (방석·벽 가구는 지나감)
+  const [ox7, oz7] = roomOrigin(7);
   const bare = { ...h, furn: [] };
-  assert.ok(!roomBlocked(7, bare, cx, cz), '바닥 가운데');
-  assert.ok(roomBlocked(7, bare, ...roomCell(7, 0, 0)), '바닥 밖');
-  assert.ok(roomBlocked(7, bare, cx, cz + 0.9), '앞 벽 (2,1,0)');
-  assert.ok(!roomBlocked(7, bare, cx + 1, cz), '벽 없는 칸 사이는 지나간다');
-  const soft = { ...bare, furn: [['cushion', 10, 6, 0], ['frame', 8, 4, 0]] };
-  assert.ok(!roomBlocked(7, soft, cx, cz) && !roomBlocked(7, soft, cx - 0.6, cz + 0.55, 0.2), '방석·벽 가구는 밟고 지나간다');
+  assert.ok(!roomBlocked(7, bare, ox7, oz7), '방 가운데');
+  assert.ok(roomBlocked(7, bare, ox7 + 2.1, oz7), '옆 벽 밖');
+  assert.ok(roomBlocked(7, bare, ox7, oz7 + 1.9), '앞 벽');
+  assert.ok(roomBlocked(7, h, ...furnWorld(7, h, 3, 3)), '침대 위는 못 간다');
+  const soft = { ...bare, furn: [['cushion', 4, 4, 0], ['frame', 0, 4, 1]] };
+  assert.ok(!roomBlocked(7, soft, ...furnWorld(7, soft, 4, 4)) && !roomBlocked(7, soft, ...furnWorld(7, soft, 1, 4), 0.2), '방석·벽 가구는 밟고 지나간다');
   // 문 앞 한 줄 바로 뒤에 가구가 있어도 집 안 문 앞 자리는 비어 있다
   const fd = doors(7, bare)[0];
-  const back = { ...bare, furn: [] };
-  for (let fx = 12; fx < 16; fx++) putFurn(back, 'box_oak', fx, 10, 0);
-  assert.equal(back.furn.length, 4);
-  assert.ok(!roomBlocked(7, back, ...fd.in, 0.2), '문 앞 자리');
+  const row = { ...bare, furn: [] };
+  for (let fx = 2; fx < 6; fx++) putFurn(row, 'box_oak', fx, 1, 0);
+  assert.equal(row.furn.length, 4);
+  assert.ok(!roomBlocked(7, row, ...fd.in, 0.2), '문 앞 자리');
+  // 집 레벨: 방이 사방으로 커지고 가구는 세상 자리 그대로. Lv5 도 20m 간격 안
+  const up = structuredClone(h);
+  const was = furnWorld(7, up, up.furn[0][1], up.furn[0][2]);
+  upHouse(up);
+  assert.equal(up.lv, 2);
+  assert.deepEqual(roomSize(up), [12, 8]);
+  assert.deepEqual(furnWorld(7, up, up.furn[0][1], up.furn[0][2]), was);
+  assert.ok(ROOM_SIZE.every(([w, dd]) => w * FC < 19 && dd * FC < 19 && w % 2 === 0));
+  assert.match(cannotUpHouse(newHome(), { bag: new Map(), lv: 5 }), /문 있는/);
+  assert.match(cannotUpHouse(h, { bag: new Map(), lv: 1 }), /가구 공방이 Lv2/);
+  assert.match(cannotUpHouse(h, { bag: new Map(), lv: 2 }), /목재 20 · 돌멩이 10 더/);
+  const rich = new Map([['oak', 20], ['stone', 10]]);
+  assert.match(cannotUpHouse(h, { bag: rich, lv: 2, shop: 1, money: 0 }), /돈이/);
+  assert.equal(cannotUpHouse(h, { bag: rich, lv: 2, shop: 1, money: 30 }), '');
+  assert.equal(cannotUpHouse(h, { bag: rich, lv: 2 }), '', '상점 전에는 돈이 안 든다');
   const d = doors(7, h);
   assert.equal(d.length, 1);
   assert.ok(!roomBlocked(7, h, ...d[0].in), '집 안 문 앞');

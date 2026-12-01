@@ -1,5 +1,5 @@
 // 우리 집 짓기 · 방꾸미기 규칙 (docs/우리집_짓기_설계.md). 서버 검사와 화면 미리보기가 같은 함수를 쓴다
-// 집 = 가구 공방에서 만든 부품을 내 집 터의 1m 칸에 끼워 맞춘 것. 집 안은 바닥 모양 그대로의 방 (바깥 1칸 = 안 2m = 가구 칸 4 × 4)
+// 집 = 가구 공방에서 만든 부품을 내 집 터의 1m 칸에 끼워 맞춘 것. 집 안은 바깥 모양과 따로인 네모 방 (집 레벨마다 커짐, 가구 칸 50cm)
 //
 // 좌표 (집 터 기준, 길에서 집을 바라본 쪽): x 0~5 왼쪽 → 오른쪽 · z 0~3 앞(마당 쪽) → 뒤. 마당 칸은 z -2 · -1
 // 칸 가장자리 [x, z, 선]: 선 0 = 칸 (x, z) 의 앞 선 ((x, z-1) 과 (x, z) 사이) · 선 1 = 왼쪽 선 ((x-1, z) 와 (x, z) 사이)
@@ -8,6 +8,7 @@
 //   parts: [[물건 id, x, z, 선], ...]  바닥·마당 장식은 선 -1
 //   roof: [물건 id, 쓴 조각 수] | null    trim: 물건 id | null (돌 주춧돌 테두리)
 //   furn: [[물건 id, 가구 칸 x, 가구 칸 z, 방향 0~3, 넣은 물건 id?], ...]   door: 0 열림 · 1 주인이 집에 있을 때만 · 2 닫힘
+//   lv: 집 레벨 1~5 (집 안 크기)
 // }
 import { WOOD_BY_ID, FOSSIL_BY_ID, BUG_BY_ID, FISH_BY_ID, HOUSE_LOTS, HOUSE_LOT, ROOMS_Z } from './world.js';
 import { MATS, countMat } from './ages.js';
@@ -16,7 +17,6 @@ import { lvGa } from './shop.js'; // shop.js 도 이 파일을 부르지만 둘 
 export const COLS = 6;
 export const ROWS = 4;
 export const YARD = 2; // 마당 줄 수 (z -2, -1)
-export const CELL = 4; // 바깥 칸 하나 = 가구 칸 4 × 4 (집 안 50cm 칸)
 export const FURN_MAX = 40;
 // 칸마다 열리는 가구 공방 레벨 (줄 = z 0 앞 → 3 뒤, 글자 = x 0 → 5). 넓어지는 칸은 늘 바깥쪽이라 지은 집이 깨지지 않는다
 // Lv1 2×2 → Lv2 2×3 → Lv3 4×3 → Lv4 4×4 → Lv5 6×4
@@ -127,7 +127,7 @@ export function houseSolid(x, z, homes, r = 0.3) {
   return false;
 }
 
-// ── 집 안 ── 섬 북쪽 바다 너머에 집 터 번호마다 방 하나 (6 × 5, 20m 간격). 바깥 1m 칸 = 집 안 2m 칸, 앞(문 쪽)이 +z
+// ── 집 안 ── 섬 북쪽 바다 너머에 집 터 번호마다 방 하나 (6 × 5, 20m 간격). 방 가운데 = roomOrigin, 앞(문 쪽)이 +z
 // 같은 방 안의 친구만 보인다 (서버 updateViews 의 mapKey)
 const ROOM_GAP = 20;
 export const inRooms = (x, z) => z < ROOMS_Z;
@@ -141,45 +141,75 @@ export function roomAt(x, z) {
 }
 // 어느 맵인지: 'f' 들판 · 'r번호' 집 안 · 'v' 마을 (보이는 친구·순간이동 판단)
 export const mapKey = (x, z, inField) => (inField ? 'f' : roomAt(x, z) ? `r${roomAt(x, z)}` : 'v');
-export const roomCell = (lot, x, z) => { const [ox, oz] = roomOrigin(lot); return [ox + (x - COLS / 2 + 0.5) * 2, oz - (z - ROWS / 2 + 0.5) * 2]; };
-export function roomEdge(lot, x, z, s) {
-  const [cx, cz] = roomCell(lot, x, z);
-  return s === 0 ? [cx, cz + 1] : [cx - 1, cz];
+
+// 집 안 크기 (가구 칸 [가로, 세로], 한 칸 50cm): 집 레벨마다. Lv1 4 × 4m → Lv5 12 × 9m (20m 간격 안에 들어감)
+export const ROOM_SIZE = [[8, 8], [12, 8], [16, 10], [20, 14], [24, 18]];
+export const HOUSE_LV_MAX = ROOM_SIZE.length;
+export const FC = 0.5; // 가구 칸 한 변 (m)
+export const roomSize = (h) => ROOM_SIZE[(h.lv ?? 1) - 1] ?? ROOM_SIZE[0];
+// 가구 칸 (0,0) = 앞(문 쪽) 왼쪽. 가구 칸 → 세상 좌표 (칸 가운데)
+export function furnWorld(lot, h, fx, fz) {
+  const [ox, oz] = roomOrigin(lot);
+  const [W, D] = roomSize(h);
+  return [ox + (fx + 0.5 - W / 2) * FC, oz + (D / 2 - fz - 0.5) * FC];
 }
-// 집 안에서 막힌 곳: 바닥 밖 · 벽·창문·문 (문으로는 F 로 나간다) · 바닥에 놓인 가구 (방석처럼 납작한 것 빼고)
-// 가구는 몸 가운데 둘레 FURN_PAD 만 본다: 문 앞 한 줄(50cm)은 늘 비어 있으니 집 안 문 앞 자리(벽에서 0.4m)가 막히지 않는다
+// 문은 앞 벽 가운데 (폭 1m = 가구 칸 둘). 그 안쪽 한 줄은 늘 비워 둔다
+export const roomDoorCells = (h) => { const [W] = roomSize(h); return [[W / 2 - 1, 0], [W / 2, 0]]; };
+// 집 안 문 앞 자리 (앞 벽에서 0.4m: 문 앞 한 줄 안)
+export const roomDoorIn = (lot, h) => { const [ox, oz] = roomOrigin(lot); return [ox, oz + (roomSize(h)[1] / 2) * FC - 0.4]; };
+// 집 안에서 막힌 곳: 네 벽 · 바닥에 놓인 가구 (방석처럼 납작한 것 빼고)
+// 가구는 몸 가운데 둘레 FURN_PAD 만 본다: 문 앞 한 줄(50cm)은 늘 비어 있으니 집 안 문 앞 자리가 막히지 않는다
 const FURN_PAD = 0.08;
 export function roomBlocked(lot, h, x, z, r = 0.3) {
   const [ox, oz] = roomOrigin(lot);
-  const on = (px, pz) => floorAt(h, Math.floor((px - ox) / 2 + COLS / 2), Math.floor((oz - pz) / 2 + ROWS / 2));
-  if (![[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([dx, dz]) => on(x + dx, z + dz))) return true;
-  for (const [id, ex, ez, s] of h.parts) {
-    if (!EDGE_KINDS.has(kindOf(id))) continue;
-    const [wx, wz] = roomEdge(lot, ex, ez, s);
-    const [a, b] = s === 0 ? [x - wx, z - wz] : [z - wz, x - wx]; // a: 벽을 따라 · b: 벽에서 떨어진 거리
-    if (Math.abs(a) < 1 + r && Math.abs(b) < r + 0.1) return true;
-  }
+  const [W, D] = roomSize(h);
+  if (Math.abs(x - ox) > (W / 2) * FC - r - 0.1 || Math.abs(z - oz) > (D / 2) * FC - r - 0.1) return true;
   if (!h.furn.length) return false;
   const solid = new Set(h.furn.filter(([id]) => !furnDef(id).wall && !furnDef(id).flat).flatMap(furnCells).map(String));
-  const cell = (px, pz) => `${Math.floor(((px - ox) / 2 + COLS / 2) * CELL)},${Math.floor(((oz - pz) / 2 + ROWS / 2) * CELL)}`;
+  const cell = (px, pz) => `${Math.floor((px - ox) / FC + W / 2)},${Math.floor(D / 2 - (pz - oz) / FC)}`;
   return [[0, 0], [FURN_PAD, 0], [-FURN_PAD, 0], [0, FURN_PAD], [0, -FURN_PAD]].some(([dx, dz]) => solid.has(cell(x + dx, z + dz)));
 }
-// 문마다 드나드는 자리: { out: 바깥 문 앞 [x, z], in: 집 안 문 앞 [x, z] }
+// 문마다 드나드는 자리: { out: 바깥 문 앞 [x, z], in: 집 안 문 앞 [x, z] (문이 여럿이어도 집 안 문은 하나) }
 export function doors(lot, h) {
   const out = [];
   for (const [id, x, z, s] of h.parts) {
     if (kindOf(id) !== 'door') continue;
-    const [inC, outC] = sides(x, z, s).sort(([a, b]) => (floorAt(h, a, b) ? -1 : 1));
+    const outC = sides(x, z, s).find(([a, b]) => !floorAt(h, a, b));
     const [ex, ez] = edgeAt(lot, x, z, s);
     const [ox, oz] = cellAt(lot, ...outC);
-    const [rx, rz] = roomEdge(lot, x, z, s);
-    const [ix, iz] = roomCell(lot, ...inC);
-    out.push({ out: [ex + (ox - ex) * 1.4, ez + (oz - ez) * 1.4], in: [rx + (ix - rx) * 0.4, rz + (iz - rz) * 0.4] }); // 집 안 문 앞: 벽에서 0.4m (문 앞 한 줄 안)
+    out.push({ out: [ex + (ox - ex) * 1.4, ez + (oz - ez) * 1.4], in: roomDoorIn(lot, h) });
   }
   return out;
 }
 
-export const newHome = () => ({ parts: [], roof: null, trim: null, furn: [], door: 0 });
+// 집 레벨 올리기 (지금 Lv → +1): 재료(MATS 묶음)와 돈 (상점 Lv1 부터). 가구 공방 레벨까지만, 한 Lv 씩
+export const HOUSE_UP = [
+  { cost: { wood: 20, stone: 10 }, price: 30 }, // → Lv2
+  { cost: { wood: 40, stone: 20, branch: 20 }, price: 60 }, // → Lv3
+  { cost: { wood: 60, hardwood: 10, stone: 30, fluff: 10 }, price: 100 }, // → Lv4
+  { cost: { wood: 80, hardwood: 20, oldwood: 2, stone: 40, flower: 20 }, price: 150 }, // → Lv5
+];
+export const houseUpPrice = (h, shop = 0) => (shop >= 1 ? HOUSE_UP[(h.lv ?? 1) - 1]?.price ?? 0 : 0);
+// 못 올리는 까닭 ('' = 올릴 수 있음) · lv: 가구 공방 레벨
+export function cannotUpHouse(h, { bag, lv = 0, shop = 0, money = 0 }) {
+  const now = h.lv ?? 1;
+  if (!hasDoor(h)) return '문 있는 집을 먼저 지어요';
+  if (now >= HOUSE_LV_MAX) return '집이 가장 넓어요';
+  if (lv <= now) return `가구 공방이 ${lvGa(now + 1)} 되면 집을 넓힐 수 있어요`;
+  const short = Object.entries(HOUSE_UP[now - 1].cost).filter(([m, k]) => countMat(bag, m) < k);
+  if (short.length) return `재료가 모자라요. ${short.map(([m, k]) => `${MATS[m].name} ${k - countMat(bag, m)}`).join(' · ')} 더 모아 봐요`;
+  if (money < houseUpPrice(h, shop)) return '돈이 모자라요';
+  return '';
+}
+// 레벨을 올리며 방이 사방으로 커진다: 가구는 세상 자리 그대로 (칸 번호만 민다)
+export function upHouse(h) {
+  const [W, D] = roomSize(h);
+  h.lv = (h.lv ?? 1) + 1;
+  const [W2, D2] = roomSize(h);
+  for (const f of h.furn) { f[1] += (W2 - W) / 2; f[2] += (D2 - D) / 2; }
+}
+
+export const newHome = () => ({ parts: [], roof: null, trim: null, furn: [], door: 0, lv: 1 });
 
 // ── 바깥 ──
 const kindOf = (id) => (HOUSE_ITEMS[id]?.furn ? null : HOUSE_ITEMS[id]?.def.kind);
@@ -251,7 +281,6 @@ export function putPart(h, lv, id, x, z, s) {
     const n = floorSides(h, x, z, s);
     if (!n) return no('바닥 가장자리에 끼워요');
     if (kind === 'door' && n !== 1) return no('문은 집 바깥쪽에 달아요');
-    if (kind === 'door' && furnInDoorway(h, x, z, s)) return no('문 앞 가구를 먼저 치워요');
   }
   h.parts.push([id, x, z, s]);
   return { err: '', back };
@@ -264,10 +293,8 @@ export function takePart(h, x, z, s) {
   const [id] = h.parts[i];
   const kind = kindOf(id);
   if (kind === 'floor') {
-    if (h.furn.some((f) => furnCells(f).some(([fx, fz]) => Math.floor(fx / CELL) === x && Math.floor(fz / CELL) === z))) return { err: '집 안 가구를 먼저 치워요', back: {} };
     if (!joined(floors(h).filter(([, px, pz]) => px !== x || pz !== z).map(([, px, pz]) => [px, pz]))) return { err: '떼면 집이 둘로 나뉘어요', back: {} };
   }
-  if (EDGE_KINDS.has(kind) && h.furn.some((f) => wallOf(f)?.join() === [x, z, s].join())) return { err: '벽에 건 가구를 먼저 떼어요', back: {} };
   const back = { [id]: 1 };
   h.parts.splice(i, 1);
   if (kind === 'floor') {
@@ -307,7 +334,7 @@ export function putTrim(h, id) {
   return { err: '', back };
 }
 
-// ── 집 안 (가구 칸: x 0 ~ COLS*CELL-1, z 0 ~ ROWS*CELL-1) ──
+// ── 집 안 가구 (가구 칸: x 0 ~ 가로-1, z 0 ~ 세로-1, roomSize) ──
 const furnDef = (id) => (HOUSE_ITEMS[id]?.furn ? HOUSE_ITEMS[id].def : null);
 // 가구가 차지하는 가구 칸들
 export function furnCells([id, fx, fz, rot]) {
@@ -318,36 +345,12 @@ export function furnCells([id, fx, fz, rot]) {
   for (let i = 0; i < w; i++) for (let j = 0; j < l; j++) out.push([fx + i, fz + j]);
   return out;
 }
-// 벽에 거는 가구가 걸린 선 [x, z, 선] (방향 0 앞 · 1 왼쪽 · 2 뒤 · 3 오른쪽 벽). 칸마다 같은 선이어야 한다
-function wallOf(f) {
-  if (!furnDef(f[0])?.wall) return null;
-  const rot = f[3];
-  const edges = furnCells(f).map(([fx, fz]) => {
-    const bx = Math.floor(fx / CELL);
-    const bz = Math.floor(fz / CELL);
-    if (rot === 0 && fz % CELL === 0) return [bx, bz, 0];
-    if (rot === 1 && fx % CELL === 0) return [bx, bz, 1];
-    if (rot === 2 && fz % CELL === CELL - 1) return [bx, bz + 1, 0];
-    if (rot === 3 && fx % CELL === CELL - 1) return [bx + 1, bz, 1];
-    return null;
-  });
-  return edges.every((e) => e && e.join() === edges[0].join()) ? edges[0] : null;
+// 벽에 거는 가구가 그 방향 벽(0 앞 · 1 왼쪽 · 2 뒤 · 3 오른쪽)에 붙어 있나. 앞 벽 문 자리에는 못 건다
+function onWall(h, f) {
+  const [W, D] = roomSize(h);
+  const door = new Set(roomDoorCells(h).map(String));
+  return furnCells(f).every(([fx, fz]) => [fz === 0 && !door.has(`${fx},${fz}`), fx === 0, fz === D - 1, fx === W - 1][f[3]]);
 }
-// 문 안쪽 바로 앞 한 줄 (가구 칸 4개)
-function doorway(h, x, z, s) {
-  const [a, b] = sides(x, z, s).find(([cx, cz]) => floorAt(h, cx, cz)) ?? [];
-  if (a === undefined) return [];
-  const out = [];
-  for (let k = 0; k < CELL; k++) {
-    if (s === 0) out.push([a * CELL + k, b === z ? b * CELL : b * CELL + CELL - 1]);
-    else out.push([a === x ? a * CELL : a * CELL + CELL - 1, b * CELL + k]);
-  }
-  return out;
-}
-const furnInDoorway = (h, x, z, s) => {
-  const door = new Set(doorway(h, x, z, s).map(String));
-  return h.furn.some((f) => !furnDef(f[0])?.wall && furnCells(f).some((c) => door.has(String(c))));
-};
 
 // 가구 놓기: held = 수집 가구에 넣을 물건 id (어항 → 물고기). 가방에서 가구·held 를 빼는 건 부르는 쪽이 → 못 놓는 까닭 ('' = 놓음)
 export function putFurn(h, id, fx, fz, rot, held = null) {
@@ -359,20 +362,25 @@ export function putFurn(h, id, fx, fz, rot, held = null) {
   const f = [id, fx, fz, rot];
   if (held != null) f.push(held);
   const cells = furnCells(f);
-  if (!cells.every(([cx, cz]) => floorAt(h, Math.floor(cx / CELL), Math.floor(cz / CELL)) && cx >= 0 && cz >= 0)) return '방 바닥 위에 놓아요';
+  const [W, D] = roomSize(h);
+  if (!cells.every(([cx, cz]) => cx >= 0 && cz >= 0 && cx < W && cz < D)) return '방 안에 놓아요';
   if (d.wall) {
-    const e = wallOf(f);
-    const i = e ? partAt(h, ...e) : -1;
-    if (i < 0 || kindOf(h.parts[i][0]) !== 'wall') return '벽에 걸어요. 창문과 문에는 걸 수 없어요';
+    if (!onWall(h, f)) return '벽에 붙여 걸어요';
     if (h.furn.some((g) => furnDef(g[0]).wall && g[3] === rot && furnCells(g).some((c) => cells.some((k) => k.join() === c.join())))) return '이미 걸린 게 있어요';
   } else {
     const used = new Set(h.furn.filter((g) => !furnDef(g[0]).wall).flatMap(furnCells).map(String));
     if (cells.some((c) => used.has(String(c)))) return '다른 가구와 겹쳐요. 조금 옮겨 봐요';
-    const door = new Set(h.parts.filter(([pid]) => kindOf(pid) === 'door').flatMap(([, x, z, s]) => doorway(h, x, z, s)).map(String));
+    const door = new Set(roomDoorCells(h).map(String));
     if (cells.some((c) => door.has(String(c)))) return '문 앞은 비워 둬요';
   }
   h.furn.push(f);
   return '';
+}
+// 빈 자리를 찾아 놓기 (예전 저장을 새 방으로 옮길 때): 놓으면 true
+function putFurnAnywhere(h, [id, , , rot, held]) {
+  const [W, D] = roomSize(h);
+  for (const r of [rot, 0, 1, 2, 3]) for (let fz = D - 1; fz >= 0; fz--) for (let fx = 0; fx < W; fx++) if (putFurn(h, id, fx, fz, r, held ?? null) === '') return true;
+  return false;
 }
 // 가구 들기: 그 칸을 차지한 가구 (벽 가구가 먼저) → { err, back: 가구와 넣어 둔 물건 }
 export function takeFurn(h, fx, fz) {
@@ -404,7 +412,15 @@ export function cleanHome(raw) {
   for (const p of parts) if (kindOf(p[0]) !== 'floor') putPart(h, 5, p[0], p[1], p[2], p[3]);
   if (Array.isArray(raw.roof) && kindOf(raw.roof[0]) === 'roof' && raw.roof[1] === floors(h).length) h.roof = [raw.roof[0], raw.roof[1]];
   if (kindOf(raw.trim) === 'trim') h.trim = raw.trim;
-  for (const f of Array.isArray(raw.furn) ? raw.furn.slice(0, FURN_MAX) : []) if (Array.isArray(f)) putFurn(h, f[0], f[1], f[2], f[3], f[4] ?? null);
+  h.lv = Number.isInteger(raw.lv) && raw.lv >= 1 && raw.lv <= HOUSE_LV_MAX ? raw.lv : 1;
+  // 예전 저장(lv 없음)은 집 안이 바닥 모양이었다: 그 자리에 안 맞는 가구는 빈 자리로 옮기고, 그래도 안 되면 spill 에 두어 주인 가방으로 돌려준다 (server/home.js)
+  const old = raw.lv === undefined;
+  const spill = Array.isArray(raw.spill) ? raw.spill.filter((f) => Array.isArray(f) && furnDef(f[0])) : [];
+  for (const f of Array.isArray(raw.furn) ? raw.furn.slice(0, FURN_MAX) : []) {
+    if (!Array.isArray(f) || !furnDef(f[0]) || putFurn(h, f[0], f[1], f[2], f[3], f[4] ?? null) === '') continue;
+    if (old && !putFurnAnywhere(h, f)) spill.push(f);
+  }
+  if (spill.length) h.spill = spill.slice(0, FURN_MAX);
   h.door = [0, 1, 2].includes(raw.door) ? raw.door : 0;
   return h;
 }

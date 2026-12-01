@@ -5,14 +5,14 @@
 //                homes: (빈 값) 모든 집 보내 줘 · homePut: [부품, x, z, 선] · homeTake: [x, z, 선]
 //                homeRoof: 지붕 조각 id · homeRoofOff · homeTrim: 주춧돌 테두리 id
 //                homeFurn: [가구, 가구 칸 x, z, 방향 0~3, 넣을 수집품 id?] · homeFurnOff: [가구 칸 x, z] (내 집 안에서)
-//                homeDoor: 0 열림 · 1 내가 집에 있을 때만 · 2 닫힘 (문 앞 표지)
+//                homeDoor: 0 열림 · 1 내가 집에 있을 때만 · 2 닫힘 (문 앞 표지) · homeUp: 집 레벨 올리기 (집 안이 넓어짐)
 //                homeIn: 집 터 번호 (바깥 문 앞에서 들어가기) · homeOut (집 안 문 앞에서 나가기) → 서버가 옮기고 'fix' 로 알린다
 //   서버 → 학생  homeMade: [물건 id, 개수, 쓴 C] · homes: { mine: 내 집 터 번호 (0 = 없음), list: [[집 터, 이름, home], ...] }
 //                homeSync: [집 터, 이름, home] (모두에게) · homeNo: 못 한 까닭 · shopNo: 만들기를 못 한 까닭
 import { fromCm, toCm, BAG_MAX, FURN_BENCH, HOUSE_LOTS } from '../shared/world.js';
 import { SHOP_REACH, MONEY_MAX, bagRoom, bagUsed, bagSlots, fullText } from '../shared/shop.js';
 import { pickMat, buildLevel } from '../shared/ages.js';
-import { HOUSE_ITEMS, HOME_QUESTS, HOME_QUEST_XP, homeQuestsNew, CRAFT_MAX, cannotCraft, craftCost, craftPrice, cleanHome, lotOk, nearLot, putPart, takePart, putRoof, takeRoof, putTrim, putFurn, takeFurn, roomAt, roomBlocked, doors, cellAt } from '../shared/house.js';
+import { cannotUpHouse, upHouse, houseUpPrice, HOUSE_UP, HOUSE_ITEMS, HOME_QUESTS, HOME_QUEST_XP, homeQuestsNew, CRAFT_MAX, cannotCraft, craftCost, craftPrice, cleanHome, lotOk, nearLot, putPart, takePart, putRoof, takeRoof, putTrim, putFurn, takeFurn, roomAt, roomBlocked, doors, cellAt } from '../shared/house.js';
 import * as classes from './classes.js';
 import { checkQuest } from './shop.js';
 
@@ -95,7 +95,15 @@ export function setupHome(room) {
   };
   room.onMessage('homes', (client) => {
     const p = room.state.players.get(client.sessionId);
-    if (p) award(client, p, room.who?.get(client.sessionId)); // 퀘스트가 생기기 전에 이미 꾸며 둔 집
+    const w = room.who?.get(client.sessionId);
+    if (p) award(client, p, w); // 퀘스트가 생기기 전에 이미 꾸며 둔 집
+    // 집 안이 네모 방으로 바뀔 때 놓을 자리가 없던 가구 (shared/house.js cleanHome) → 주인 가방으로
+    // shortcut: 가방 칸 수는 보지 않는다 (예전 저장을 옮길 때 한 번뿐이라)
+    if (p && w?.home?.spill?.length) {
+      for (const [id, , , , held] of w.home.spill) for (const k of held ? [id, held] : [id]) p.bag.set(k, Math.min(BAG_MAX, (p.bag.get(k) ?? 0) + 1));
+      client.send('homeNo', `집 안이 새로 바뀌며 놓을 자리가 없던 가구 ${w.home.spill.length}개를 가방에 돌려줬어요`);
+      delete w.home.spill;
+    }
     client.send('homes', { mine: room.who?.get(client.sessionId)?.lot ?? 0, hq: room.who?.get(client.sessionId)?.hq ?? 0, list: [...room.homes].map(([lot, e]) => [lot, e.name, e.home]) });
   });
 
@@ -111,7 +119,7 @@ export function setupHome(room) {
     if (buildLevel(room.village, 'workshop') < 1) return no('가구 공방이 Lv1이 되면 집을 지을 수 있어요');
     if (inside ? roomAt(fromCm(p.x), fromCm(p.z)) !== w.lot : !nearLot(w.lot, fromCm(p.x), fromCm(p.z), BUILD_REACH)) return no(inside ? '내 집 안에 들어가서 꾸며 봐요' : `내 집 터(${w.lot}번)에 더 가까이 가 봐요`);
     const h = structuredClone(w.home);
-    const shape = shapeOf(h);
+    const shape = doorsOf(h);
     const r = fn(h, p);
     if (r.err) return no(r.err);
     const use = r.use ?? {};
@@ -135,18 +143,17 @@ export function setupHome(room) {
       }
       return;
     }
-    if (shapeOf(w.home) === shape) return; // 지붕·테두리·마당 장식은 방 모양을 안 바꾼다
-    // 집 모양이 바뀌면 그 집 안에 있던 친구는 문 앞으로 내보낸다 (없어진 바닥·새 벽에 갇히지 않게)
+    if (doorsOf(w.home) === shape) return; // 집 안은 바깥 모양과 따로라, 바깥 문이 바뀔 때만
+    // 바깥 문이 바뀌면 그 집 안에 있던 친구는 문 밖으로 내보낸다 (나갈 문이 없어지지 않게)
     for (const [sid, q] of room.state.players) {
       if (roomAt(fromCm(q.x), fromCm(q.z)) !== w.lot) continue;
       const c = room.clients.find((k) => k.sessionId === sid);
       if (!c) continue;
       warp(c, q, doors(w.lot, w.home)[0]?.out ?? cellAt(w.lot, 2, -2));
-      if (c !== client) c.send('homeNo', '집 모양이 바뀌어서 밖으로 나왔어요');
+      if (c !== client) c.send('homeNo', '집 문이 바뀌어서 밖으로 나왔어요');
     }
   };
-  const ROOM_KINDS = new Set(['floor', 'wall', 'window', 'door']);
-  const shapeOf = (h) => JSON.stringify(h.parts.filter(([id]) => ROOM_KINDS.has(HOUSE_ITEMS[id]?.def.kind)));
+  const doorsOf = (h) => JSON.stringify(h.parts.filter(([id]) => HOUSE_ITEMS[id]?.def.kind === 'door'));
   const ints = (m, k) => Array.isArray(m) && m.length >= k && m.slice(0, k).every(Number.isInteger);
   const lv = () => buildLevel(room.village, 'workshop');
   room.onMessage('homePut', (client, m) => {
@@ -234,6 +241,26 @@ export function setupHome(room) {
   };
   // '내가 있을 때만' 집: 주인이 문 말고 다른 길(쓰러짐·끼임 탈출·새 탭으로 다시 들어오기)로 떠나도 손님이 남지 않게 가끔 살핀다
   room.clock?.setInterval(() => { for (const [lot, e] of room.homes) if (e.home.door === 1) sweep(lot); }, 3000);
+  room.onMessage('homeUp', (client) => {
+    const p = room.state.players.get(client.sessionId);
+    const w = room.who?.get(client.sessionId);
+    if (!p || !w?.lot || !ready(client)) return;
+    const no = (why) => client.send('homeNo', why);
+    if (roomAt(fromCm(p.x), fromCm(p.z)) !== w.lot && !nearLot(w.lot, fromCm(p.x), fromCm(p.z), BUILD_REACH)) return no(`내 집 터(${w.lot}번)에서 올려요`);
+    const shop = buildLevel(room.village, 'shop');
+    const why = cannotUpHouse(w.home, { bag: p.bag, lv: buildLevel(room.village, 'workshop'), shop, money: p.c ?? 0 });
+    if (why) return no(why);
+    p.c = Math.max(0, (p.c ?? 0) - houseUpPrice(w.home, shop));
+    for (const [mat, k] of Object.entries(HOUSE_UP[w.home.lv - 1].cost)) {
+      for (const [item, t] of pickMat(p.bag, mat, k)) {
+        const left = (p.bag.get(item) ?? 0) - t;
+        if (left > 0) p.bag.set(item, left); else p.bag.delete(item);
+      }
+    }
+    upHouse(w.home);
+    room.broadcast('homeSync', [w.lot, room.homes.get(w.lot).name, w.home]);
+    client.send('homeNo', `🎉 집 Lv${w.home.lv}! 집 안이 넓어졌어요`);
+  });
   room.onMessage('homeDoor', (client, n) => {
     const p = room.state.players.get(client.sessionId);
     const w = room.who?.get(client.sessionId);

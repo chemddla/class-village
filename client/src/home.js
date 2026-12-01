@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { WOOD_BY_ID } from '../../shared/world.js';
 import { MATS, countMat } from '../../shared/ages.js';
-import { PARTS, FURNITURE, TREES, HOUSE_ITEMS, COLS, ROWS, craftCost, craftPrice, cannotCraft, cellAt, edgeAt, floors, cellOpen, houseItem, roomOrigin, roomCell, roomEdge, CELL, HOLDS, putFurn, furnCells, doors } from '../../shared/house.js';
+import { PARTS, FURNITURE, TREES, HOUSE_ITEMS, COLS, ROWS, craftCost, craftPrice, cannotCraft, cellAt, edgeAt, floors, cellOpen, houseItem, roomOrigin, HOLDS, putFurn, furnCells, doors, furnWorld, roomSize, roomDoorCells, FC, HOUSE_UP, HOUSE_LV_MAX, cannotUpHouse, houseUpPrice } from '../../shared/house.js';
 import { makeLabel } from './label.js';
 import { itemName } from '../../shared/shop.js';
 import { fmtC } from './shop.js';
@@ -182,37 +182,40 @@ function furnShape(id, W, L) {
     default: return [box(W * 0.8, 0.4, L * 0.8, 0, 0.2, 0, inner)];
   }
 }
-// 가구 칸 → 집 안 세상 좌표 (가구 칸 0.5m, 큰 z 가 북쪽)
-const furnWorld = (lot, fx, fz) => { const [ox, oz] = roomOrigin(lot); return [ox + ((fx + 0.5) / CELL - COLS / 2) * 2, oz - ((fz + 0.5) / CELL - ROWS / 2) * 2]; };
-function furnGeometry(lot, f) {
+function furnGeometry(lot, h, f) {
   const d = houseItem(f[0]).def;
   const cells = furnCells(f);
-  const [ax, az] = furnWorld(lot, cells[0][0], cells[0][1]);
-  const [bx, bz] = furnWorld(lot, cells.at(-1)[0], cells.at(-1)[1]);
+  const [ax, az] = furnWorld(lot, h, cells[0][0], cells[0][1]);
+  const [bx, bz] = furnWorld(lot, h, cells.at(-1)[0], cells.at(-1)[1]);
   // 방향 r: 등이 0 앞(+z) · 1 왼쪽(-x) · 2 뒤(-z) · 3 오른쪽(+x)
   return furnShape(f[0], d.size[0] * 0.5, d.size[1] * 0.5).map((g) => g.rotateY((-f[3] * Math.PI) / 2).translate((ax + bx) / 2, 0.1, (az + bz) / 2));
 }
 
-// ── 집 안 (들어간 집 하나만 그린다) ── 바깥 1m 칸 = 2m. 카메라 쪽(앞) 벽은 낮게 그려 방 안이 보이게
+// ── 집 안 (들어간 집 하나만 그린다) ── 집 레벨 크기의 네모 방. 마루·벽 나무는 바깥에 쓴 바닥·벽 나무 색. 카메라 쪽(앞) 벽은 낮게
+const ROOM_H = 2.4;
 function roomGeometry(lot, h) {
   const [ox, oz] = roomOrigin(lot);
+  const [W, D] = roomSize(h).map((n) => n * FC);
+  const floorWood = woodOf(floors(h)[0]?.[0] ?? 'floor_oak').inner;
+  const wallWood = woodOf(h.parts.find(([id]) => houseItem(id)?.def.kind === 'wall')?.[0] ?? 'wall_oak').bark;
   const parts = [box(40, 0.1, 30, ox, -0.12, oz, 0x2e2a26)]; // 방 밖은 어두운 바닥
-  const fl = floors(h);
-  const has = (x, z) => fl.some(([, a, b]) => a === x && b === z);
-  for (const [id, x, z] of fl) {
-    const [cx, cz] = roomCell(lot, x, z);
-    const { inner } = woodOf(id);
-    for (let k = 0; k < 4; k++) parts.push(box(2, 0.1, 0.48, cx, 0.05, cz - 0.75 + k * 0.5, k % 2 ? dark(inner, 0.92) : inner)); // 마루 널빤지
-  }
-  for (const [id, x, z, s] of h.parts) {
-    const kind = houseItem(id)?.def.kind;
-    if (!['wall', 'window', 'door'].includes(kind)) continue;
-    const [wx, wz] = roomEdge(lot, x, z, s);
-    const low = s === 0 && has(x, z) && kind !== 'door'; // 방 앞쪽(카메라 쪽) 벽
-    const pieces = low ? [box(1, 0.5, 0.16, 0, 0.25, 0, woodOf(id).bark)] : edgeParts(id, kind).map((g) => g.scale(1, 2.4 / H, 1));
-    for (const g of pieces) parts.push((s === 1 ? g.scale(2, 1, 1).rotateY(Math.PI / 2) : g.scale(2, 1, 1)).translate(wx, 0.1, wz));
-  }
-  for (const f of h.furn) parts.push(...furnGeometry(lot, f));
+  for (let k = 0; k < D / 0.5; k++) parts.push(box(W, 0.1, 0.48, ox, 0.05, oz - D / 2 + 0.25 + k * 0.5, k % 2 ? dark(floorWood, 0.92) : floorWood)); // 마루 널빤지
+  // 통나무 벽: 길이 len, 가운데 (x, z), 옆벽이면 돌려서. 높이 hgt 까지 통나무를 쌓는다
+  const wall = (len, x, z, side, hgt) => {
+    for (let y = 0, k = 0; y < hgt - 0.01; y += 0.48, k++) {
+      const t = Math.min(0.48, hgt - y);
+      const g = box(len, t - 0.02, 0.18, 0, 0.1 + y + t / 2, 0, k % 2 ? dark(wallWood, 0.88) : wallWood);
+      parts.push((side ? g.rotateY(Math.PI / 2) : g).translate(x, 0, z));
+    }
+  };
+  wall(W + 0.18, ox, oz - D / 2, false, ROOM_H); // 뒤
+  wall(D, ox - W / 2, oz, true, ROOM_H); // 왼쪽
+  wall(D, ox + W / 2, oz, true, ROOM_H); // 오른쪽
+  const side = (W - 1) / 2; // 앞 벽: 가운데 1m 는 문
+  wall(side + 0.09, ox - W / 2 + side / 2 - 0.045, oz + D / 2, false, 0.5);
+  wall(side + 0.09, ox + W / 2 - side / 2 + 0.045, oz + D / 2, false, 0.5);
+  parts.push(box(1, 0.04, 0.5, ox, 0.12, oz + D / 2 - 0.25, 0x8a5a3a)); // 문 앞 깔개
+  for (const f of h.furn) parts.push(...furnGeometry(lot, h, f));
   return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
 }
 export function createRoomView(scene) {
@@ -233,13 +236,26 @@ export function createRoomView(scene) {
 // 문 앞 표지 (home.door): 0 열림 · 1 내가 집에 있을 때만 · 2 닫힘
 export const DOOR_SIGN = [{ icon: '🟢', name: '열림' }, { icon: '🟡', name: '내가 있을 때만', sign: '주인이 있을 때만' }, { icon: '🔒', name: '닫힘' }];
 const doorSignHtml = (home) => hasDoorPart(home) ? `<p class="inv-help">🚪 <b>문 표지</b>: 친구가 우리 집에 들어올 수 있는지 골라요</p><div class="btns">${DOOR_SIGN.map((d, i) => `<button type="button" data-door="${i}" class="${home.door === i ? 'on' : ''}">${d.icon} ${d.name}</button>`).join('')}</div>` : '';
+// 집 레벨 (집 안 크기) · 넓히기 버튼
+function houseLvHtml(home, { bag, lv, shop, money }) {
+  const now = home.lv ?? 1;
+  const [W, D] = roomSize(home).map((n) => n * FC);
+  let h = `<p class="inv-help">🏠 <b>집 Lv${now}</b> · 집 안 ${W} × ${D}m</p>`;
+  if (!hasDoorPart(home) || now >= HOUSE_LV_MAX) return h;
+  const up = HOUSE_UP[now - 1];
+  const price = houseUpPrice(home, shop);
+  const why = cannotUpHouse(home, { bag, lv, shop, money });
+  const need = Object.entries(up.cost).map(([m, k]) => `${MATS[m].name} ${Math.min(countMat(bag, m), k)}/${k}`).join(' · ') + (price ? ` · ${fmtC(price)}` : '');
+  return `${h}<div class="btns"><button type="button" data-homeup="1" ${why ? 'disabled' : ''}>⬆️ 집 넓히기 → Lv${now + 1}</button></div><p class="inv-help">${need}${why ? `<br>${esc(why)}` : ''}</p>`;
+}
+const bindHouseLv = (el, send) => el.querySelector('button[data-homeup]')?.addEventListener('click', () => send('homeUp'));
 const hasDoorPart = (home) => home.parts.some(([id]) => houseItem(id)?.def.kind === 'door');
 const bindDoorSign = (el, send) => { for (const b of el.querySelectorAll('button[data-door]')) b.onclick = () => send('homeDoor', Number(b.dataset.door)); };
 
 // ── 짓기 창 (내 집 터 가까이에서 F): 창 안의 칸 격자를 눌러 끼우고 뗀다 ──
 // 격자는 길에서 집을 바라본 모습: 아래가 앞(마당·길), 칸 사이 가는 줄이 벽 자리
 let pick = null; // 고른 부품 id
-export function renderHomePanel(el, { lot, home, bag, lv = 0, send }) {
+export function renderHomePanel(el, { lot, home, bag, lv = 0, shop = 0, money = 0, send }) {
   let h = `<h3>🏠 내 집 터 ${lot}번 <small>${lv ? `가구 공방 Lv${lv}${lv < 5 ? ' · 레벨이 오르면 땅이 넓어져요' : ''}` : ''}</small></h3>`;
   if (!lot) { el.innerHTML = `${h}<p class="inv-help">아직 내 집 터가 없어요. 선생님께 여쭤봐요.</p>`; return; }
   if (!lv) { el.innerHTML = `${h}<p class="inv-help">🔒 가구 공방이 <b>Lv1</b>이 되면 집을 지을 수 있어요.</p>`; return; }
@@ -279,10 +295,12 @@ export function renderHomePanel(el, { lot, home, bag, lv = 0, send }) {
   for (const [id] of [...bag].filter(([i, k]) => k > 0 && houseItem(i)?.def.kind === 'trim')) h += `<button type="button" data-trim="${id}">🪨 주춧돌 테두리 두르기</button>`;
   h += '</div>';
   if (!home.roof && !roofs.length) h += `<p class="inv-help">지붕 조각이 바닥 칸 수(${n})만큼 있으면 지붕을 올릴 수 있어요. 바닥을 넓히면 지붕이 내려와요.</p>`;
+  h += houseLvHtml(home, { bag, lv, shop, money });
   h += doorSignHtml(home);
   el.innerHTML = h;
   bindDoorSign(el, send);
-  const rerender = () => renderHomePanel(el, { lot, home, bag, lv, send });
+  bindHouseLv(el, send);
+  const rerender = () => renderHomePanel(el, { lot, home, bag, lv, shop, money, send });
   for (const b of el.querySelectorAll('button[data-pick]')) b.onclick = () => { pick = pick === b.dataset.pick ? null : b.dataset.pick; rerender(); };
   for (const b of el.querySelectorAll('.home-grid button')) {
     b.onclick = () => {
@@ -298,7 +316,7 @@ export function renderHomePanel(el, { lot, home, bag, lv = 0, send }) {
 
 // ── 꾸미기 창 (내 집 안에서 F): 가방의 가구 고르기 → 바닥 칸 누르기 = 놓기, 가구 누르기 = 들기 ──
 let deco = { pick: null, rot: 0, held: null };
-export function renderDecoPanel(el, { lot, home, bag, send }) {
+export function renderDecoPanel(el, { lot, home, bag, lv = 0, shop = 0, money = 0, send }) {
   const mine = [...bag].filter(([id, n]) => n > 0 && houseItem(id)?.furn);
   if (deco.pick && !mine.some(([id]) => id === deco.pick)) deco.pick = null;
   const d = deco.pick && houseItem(deco.pick).def;
@@ -315,33 +333,31 @@ export function renderDecoPanel(el, { lot, home, bag, send }) {
       : `<p class="inv-help">${esc(d.name)}에 넣을 물건이 가방에 없어요. 먼저 모아 와요.</p>`;
   }
   if (d && !d.wall) h += `<div class="btns"><button type="button" data-rot="1">🔄 돌리기 (바라보는 쪽 ${['▲', '▶', '▼', '◀'][deco.rot]})</button></div>`;
-  h += `<p class="inv-help">${d ? `<b>${esc(houseItem(deco.pick).name)}</b>: ${d.wall ? '벽 옆 칸' : '바닥 칸'}을 눌러 놓아요. 누른 칸이 가구의 왼쪽 아래가 돼요.` : '먼저 가구를 고르고, 바닥 칸을 눌러요.'} 놓은 가구를 다시 누르면 가방으로 돌아와요. ▲ 뒤 · ▼ 앞(마당 쪽)</p>`;
-  // 격자: 바닥이 깔린 범위만. 위가 뒤(큰 z)
-  const fl = floors(home);
-  const xs = fl.map(([, x]) => x);
-  const zs = fl.map(([, , z]) => z);
-  if (!fl.length) { el.innerHTML = `${h}<p class="inv-help">아직 바닥이 없어요. 짓기 창에서 바닥부터 깔아 봐요.</p>`; return; }
-  const [x0, x1, z0, z1] = [Math.min(...xs) * CELL, (Math.max(...xs) + 1) * CELL - 1, Math.min(...zs) * CELL, (Math.max(...zs) + 1) * CELL - 1];
-  const floorAt = new Map(fl.map(([id, x, z]) => [`${x},${z}`, id]));
+  h += `<p class="inv-help">${d ? `<b>${esc(houseItem(deco.pick).name)}</b>: ${d.wall ? '벽 바로 옆 칸' : '바닥 칸'}을 눌러 놓아요. 누른 칸이 가구의 왼쪽 아래가 돼요.` : '먼저 가구를 고르고, 바닥 칸을 눌러요.'} 놓은 가구를 다시 누르면 가방으로 돌아와요. ▲ 뒤 · ▼ 앞(마당 쪽)</p>`;
+  // 격자: 집 안 네모 방 전체. 위가 뒤(큰 z), 아래 가운데 두 칸이 문
+  const [W, D] = roomSize(home);
+  const door = new Set(roomDoorCells(home).map(String));
+  const floorWood = woodOf(floors(home)[0]?.[0] ?? 'floor_oak').inner;
   const owner = new Map(); // 가구 칸 → 가구 (벽 가구가 위)
   for (const f of [...home.furn].sort((a, b) => !!houseItem(a[0]).def.wall - !!houseItem(b[0]).def.wall)) for (const c of furnCells(f)) owner.set(String(c), f);
   let g = '';
-  for (let fz = z1; fz >= z0; fz--) {
-    for (let fx = x0; fx <= x1; fx++) {
-      const on = floorAt.get(`${Math.floor(fx / CELL)},${Math.floor(fz / CELL)}`);
+  for (let fz = D - 1; fz >= 0; fz--) {
+    for (let fx = 0; fx < W; fx++) {
       const f = owner.get(`${fx},${fz}`);
       const it = f && houseItem(f[0]);
       const first = f && furnCells(f)[0].join() === `${fx},${fz}`;
-      const bg = f ? (it.tree ? treeColor(it.tree) : '#e8c98a') : on ? hex(dark(woodOf(on).inner, (fx + fz) % 2 ? 0.93 : 1)) : '';
-      const edge = `${fx % CELL === 0 ? 'border-left:2px solid #7a5638;' : ''}${fz % CELL === CELL - 1 ? 'border-top:2px solid #7a5638;' : ''}`;
-      g += `<button type="button" ${on ? '' : 'disabled'} class="${f ? 'full' : ''}" style="${bg ? `background:${bg};` : ''}${edge}" data-x="${fx}" data-z="${fz}" title="${f ? esc(it.name) : ''}">${first ? it.def.icon : ''}</button>`;
+      const isDoor = door.has(`${fx},${fz}`);
+      const bg = f ? (it.tree ? treeColor(it.tree) : '#e8c98a') : isDoor ? '#8a5a3a' : hex(dark(floorWood, (fx + fz) % 2 ? 0.93 : 1));
+      g += `<button type="button" ${isDoor ? 'disabled' : ''} class="${f ? 'full' : ''}" style="background:${bg}" data-x="${fx}" data-z="${fz}" title="${f ? esc(it.name) : isDoor ? '문' : ''}">${first ? it.def.icon : isDoor && fx === W / 2 - 1 ? '🚪' : ''}</button>`;
     }
   }
-  h += `<div class="deco-grid" style="grid-template-columns:repeat(${x1 - x0 + 1},1fr);max-width:${(x1 - x0 + 1) * 20}px">${g}</div>`;
+  h += `<div class="deco-grid" style="grid-template-columns:repeat(${W},1fr);max-width:${Math.min(288, W * 20)}px">${g}</div>`;
+  h += houseLvHtml(home, { bag, lv, shop, money });
   h += doorSignHtml(home);
   el.innerHTML = h;
   bindDoorSign(el, send);
-  const rerender = () => renderDecoPanel(el, { lot, home, bag, send });
+  bindHouseLv(el, send);
+  const rerender = () => renderDecoPanel(el, { lot, home, bag, lv, shop, money, send });
   for (const b of el.querySelectorAll('button[data-pick]')) b.onclick = () => { deco.pick = deco.pick === b.dataset.pick ? null : b.dataset.pick; rerender(); };
   for (const b of el.querySelectorAll('button[data-held]')) b.onclick = () => { deco.held = b.dataset.held; rerender(); };
   el.querySelector('button[data-rot]')?.addEventListener('click', () => { deco.rot = (deco.rot + 1) % 4; rerender(); });
