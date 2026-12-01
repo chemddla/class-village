@@ -12,7 +12,7 @@ import { CRAFT_BY_ID } from '../../shared/ages.js';
 import { buildPortal } from './portal.js';
 import { drawFossil } from './fossil-art.js';
 import {
-  toon, windToon, swayToon, reedToon, basic, paint, vertexColorToon, addOutline, TIME, instancedCells, cullCells, cullMesh, tiled, gridGeometry, curveDrop, TREE_TALL, CURVE, VIEW,
+  toon, windToon, swayToon, reedToon, basic, paint, vertexColorToon, addOutline, TIME, instancedCells, cullCells, cullMesh, tiled, gridGeometry, indexedNormals, curveDrop, TREE_TALL, CURVE, VIEW,
 } from './materials.js';
 import { propParts, stoneGeometry, shadeFacets } from './props.js';
 import { makeLabel } from './label.js';
@@ -83,7 +83,7 @@ function buildGround() {
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   // 언덕 높이는 셰이더가 더한다(materials.js). 빛을 언덕 모양대로 받게 법선만 높이를 넣은 모양으로 구해 둔다
   for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) + heights[i]);
-  geo.computeVertexNormals();
+  indexedNormals(geo);
   for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) - heights[i]);
   return tiled(geo, seg, vertexColorToon);
 }
