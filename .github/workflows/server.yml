@@ -1,0 +1,43 @@
+# 서버 끄기·켜기·상태 보기: GitHub 저장소 → Actions → "서버 끄기·켜기" → Run workflow
+# 이 컴퓨터에서 SSH가 막혀 있어도 GitHub에서 서버로 들어가 처리한다. 필요한 비밀 값은 deploy.yml과 같은 DEPLOY_KEY.
+name: 서버 끄기·켜기
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: '할 일 (status: 상태·최근 로그 보기, stop: 끄기, start: 켜기)'
+        type: choice
+        options: [status, stop, start]
+        default: status
+      target:
+        description: '대상 (main: 수업 서버, test: 테스트판)'
+        type: choice
+        options: [main, test]
+        default: main
+
+concurrency: deploy-class-server
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - name: SSH 키 준비
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.DEPLOY_KEY }}" > ~/.ssh/class-village.key
+          chmod 600 ~/.ssh/class-village.key
+          ssh-keyscan 161.33.17.35 >> ~/.ssh/known_hosts
+      - name: ${{ inputs.action }} ${{ inputs.target }}
+        run: |
+          SERVICE=${{ inputs.target == 'test' && 'class-village-test' || 'class-village' }}
+          ssh -i ~/.ssh/class-village.key -o BatchMode=yes ubuntu@161.33.17.35 "
+            case ${{ inputs.action }} in
+              stop)  sudo systemctl stop $SERVICE ;;
+              start) sudo systemctl start $SERVICE ;;
+            esac
+            echo \"$SERVICE: \$(systemctl is-active $SERVICE)\"
+            uptime; free -m
+            ps -eo pid,etime,pcpu,pmem,rss,cmd --sort=-pcpu | head -8
+            for s in class-village class-village-test; do echo \"--- \$s \$(systemctl is-active \$s)\"; sudo journalctl -u \$s -n 15 --no-pager | grep -E '전송량|rror' | tail -6; done
+          "
