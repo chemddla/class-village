@@ -1,6 +1,6 @@
 // 만화풍 재질과 "둥근 지평선" 효과
 import * as THREE from 'three';
-import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { weld } from './weld.js';
 import { TERRAIN, terrainData, terrainH } from '../../shared/world.js';
 
 // 땅 높이(언덕): 1m 격자를 텍스처로 올려 셰이더가 정점마다 읽는다 (반정밀도 + 선형 보간이라 한 번만 읽음)
@@ -255,7 +255,7 @@ function hullGeometry(geo) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', geo.attributes.position);
     if (geo.index) g.setIndex(geo.index);
-    const h = mergeVertices(g, 1e-4);
+    const h = weld(g); // mergeVertices 와 같은 결과, 6배 빠름 (소품 수백 개의 껍질을 만드느라 들어올 때 느렸다)
     h.computeVertexNormals();
     hullCache.set(geo, h);
   }
@@ -354,17 +354,15 @@ export function tiled(geo, seg, material) {
   const v = new THREE.Vector3();
   for (let ty = 0; ty < seg; ty += TILE) {
     for (let tx = 0; tx < seg; tx += TILE) {
-      const idx = [];
+      // 삼각형 번호는 줄마다 통째로 베끼고, 둘레는 조각의 꼭짓점만 본다 (번호를 하나씩 옮기며 꼭짓점을 6번씩 읽으면 마을 땅에서 310만 번 돌아 들어올 때 느렸다)
+      const w = Math.min(seg, tx + TILE) - tx, h = Math.min(seg, ty + TILE) - ty;
+      const idx = new all.constructor(w * h * 6);
+      for (let y = 0; y < h; y++) idx.set(all.subarray(((ty + y) * seg + tx) * 6, ((ty + y) * seg + tx + w) * 6), y * w * 6);
       const box = new THREE.Box3();
-      for (let y = ty; y < Math.min(seg, ty + TILE); y++) {
-        for (let i = (y * seg + tx) * 6; i < (y * seg + Math.min(seg, tx + TILE)) * 6; i++) {
-          idx.push(all[i]);
-          box.expandByPoint(v.fromBufferAttribute(pos, all[i]));
-        }
-      }
+      for (let y = ty; y <= ty + h; y++) for (let x = tx; x <= tx + w; x++) box.expandByPoint(v.fromBufferAttribute(pos, y * (seg + 1) + x));
       const g = new THREE.BufferGeometry();
       for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]);
-      g.setIndex(idx);
+      g.setIndex(new THREE.BufferAttribute(idx, 1));
       g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
       cullCurved(g.boundingSphere);
       const mesh = new THREE.Mesh(g, material);

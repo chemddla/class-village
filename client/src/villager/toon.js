@@ -1,6 +1,7 @@
 // 카툰 모드 (쇼룸·마을 공용): 역법선(Inverted Hull) 외곽선 + 반-툰 명암
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { weld } from '../weld.js';
 import { OUTLINE_MIN, LINES, lineMat } from '../materials.js';
 
 export const OUTLINE_COLOR = 0x4a3525; // 검정 대신 따뜻한 짙은 갈색
@@ -31,8 +32,9 @@ export function outlineMaterial(thickness, color, seam = null, skinned = false) 
       // noLine: 정점마다 외곽선을 줄이는 정도(0~1). 이 속성이 없는 메시는 0으로 읽혀 평소 두께 그대로다
       // armSeam: 어깨 관절 둘레 몸통 쪽 이음새 (오른쪽 음수, 왼쪽 양수). 팔을 내리고 있을 때만(seamHide) 외곽선을 지운다
       sh.uniforms.seamHide = { value: seam ?? NO_SEAM };
+      sh.uniforms.uLine = { value: thickness }; // 두께는 셰이더 밖 값으로: 숫자를 셰이더에 박으면 두께마다(수십 가지) 셰이더를 따로 컴파일해 처음 볼 때마다 멈춘다
       sh.uniforms.uOutlineMin = OUTLINE_MIN; // 가벼운 모드: 화면에서 1픽셀보다 얇아지지 않게 (materials.js)
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float noLine;\nattribute float armSeam;\nuniform vec2 seamHide;\nuniform float uOutlineMin;')
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float noLine;\nattribute float armSeam;\nuniform vec2 seamHide;\nuniform float uOutlineMin;\nuniform float uLine;')
         .replace('#include <begin_vertex>',
           `#include <begin_vertex>
   float seamCut = abs(armSeam) * (armSeam < 0.0 ? seamHide.x : seamHide.y);
@@ -42,10 +44,10 @@ export function outlineMaterial(thickness, color, seam = null, skinned = false) 
     olM = olM * instanceMatrix;
 #endif
     float olD = -(viewMatrix * olM * vec4(transformed, 1.0)).z;
-    transformed += normalize(normal) * max(${thickness.toFixed(4)}, uOutlineMin * olD / length(olM[0].xyz)) * (1.0 - noLine) * (1.0 - seamCut);
+    transformed += normalize(normal) * max(uLine, uOutlineMin * olD / length(olM[0].xyz)) * (1.0 - noLine) * (1.0 - seamCut);
   }`); // 앞뒤 면이 맞붙어 법선이 0이 된 꼭짓점은 그대로
     };
-    m.customProgramCacheKey = () => `outline:${key}`;
+    m.customProgramCacheKey = () => 'outline'; // 두께·색이 달라도 셰이더는 하나 (휘는 메시용은 three 가 알아서 가른다)
     cache.set(key, m);
   }
   return cache.get(key);
@@ -56,52 +58,7 @@ const seamOf = (list) => list.map((m) => m.material.userData.seam).find(Boolean)
 
 // 각진 모서리·UV 이음새는 같은 자리 꼭짓점의 법선이 갈라져 있어 껍질을 밀면 틈이 벌어진다(시점 따라 뚫리거나 떠 보임):
 // 같은 자리 꼭짓점을 합쳐 매끈한 법선으로 다시 계산한 껍질을 쓴다 (뼈 가중치·noLine 은 그대로 남김)
-// three 의 mergeVertices 와 같은 결과(같은 반올림·같은 순서)를 내되, 꼭짓점을 글자로 이어 붙여 견주지 않고 정수로 견준다:
-// 학생 한 명이 들어올 때마다 껍질 만드느라 30ms 멈추던 것을 줄인다
-export function weld(geo, tol = 1e-4) {
-  const names = Object.keys(geo.attributes);
-  const attrs = names.map((k) => geo.attributes[k]);
-  const stride = attrs.reduce((s, a) => s + a.itemSize, 0);
-  const idx = geo.index;
-  const vc = attrs[0].count;
-  const n = idx ? idx.count : vc;
-  const mul = 10 ** Math.log10(1 / tol), add = tol * 0.5 * mul;
-  // 1) 꼭짓점마다 반올림한 값이 같은 것끼리 한 무리로 (cls: 꼭짓점 → 무리 번호)
-  const rows = new Int32Array(vc * stride); // 무리마다 반올림한 값 한 줄
-  const next = new Int32Array(vc); // 같은 해시의 다음 무리 (-1 끝)
-  const cls = new Int32Array(vc);
-  const head = new Map();
-  let groups = 0;
-  for (let v = 0; v < vc; v++) {
-    const at = groups * stride;
-    let h = 0, c = at;
-    for (const a of attrs) for (let k = 0; k < a.itemSize; k++) { const q = ~~(a.getComponent(v, k) * mul + add); rows[c++] = q; h = (Math.imul(h, 31) + q) | 0; }
-    const first = head.get(h) ?? -1;
-    let j = first;
-    for (; j >= 0; j = next[j]) { let k = 0; while (k < stride && rows[j * stride + k] === rows[at + k]) k++; if (k === stride) break; }
-    if (j < 0) { j = groups++; next[j] = first; head.set(h, j); }
-    cls[v] = j;
-  }
-  // 2) 삼각형 순서대로 처음 나온 무리부터 새 번호를 매긴다 (mergeVertices 와 같은 순서, 값도 처음 나온 꼭짓점 것)
-  const id = new Int32Array(groups).fill(-1);
-  const from = new Uint32Array(groups); // 새 꼭짓점 → 원래 꼭짓점
-  const out = new Uint32Array(n);
-  let count = 0;
-  for (let i = 0; i < n; i++) {
-    const v = idx ? idx.getX(i) : i;
-    let j = id[cls[v]];
-    if (j < 0) { j = id[cls[v]] = count++; from[j] = v; }
-    out[i] = j;
-  }
-  const g = new THREE.BufferGeometry();
-  names.forEach((name, t) => {
-    const a = attrs[t], s = a.itemSize, arr = new a.array.constructor(count * s);
-    for (let j = 0; j < count; j++) for (let k = 0; k < s; k++) arr[j * s + k] = a.array[from[j] * s + k];
-    g.setAttribute(name, new a.constructor(arr, s, a.normalized));
-  });
-  g.setIndex(new THREE.BufferAttribute(count > 65535 ? out : new Uint16Array(out), 1));
-  return g;
-}
+export { weld };
 
 const hullCache = new WeakMap();
 function hullGeometry(geo) {
