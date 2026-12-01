@@ -3829,15 +3829,13 @@ function frame() {
     if (m) { // 마을 몬스터 만들기는 아무것도 돌려주지 않는다
       m.root.visible = onField;
       fieldMonsters.push(m);
+      // 들판 것의 셰이더를 그리기를 막지 않고 미리 준비한다. 안 하면 들판 몬스터·풀숲이 처음 화면에 들어오는 순간
+      // 셰이더 20~30개를 한꺼번에 준비하느라 느린 기기에서 0.3~1초씩 멈췄다 (학생 기기 진단값).
+      // 몬스터를 하나 만들 때마다 그 몬스터 것만 준비한다: 다 만든 뒤 장면 전체를 한꺼번에 넘기면 그 호출이 마을·들판 물체 수천 개를
+      // 훑느라 들어온 지 몇 초 뒤 화면이 0.6~0.7초 멈췄다 (2026-12-01 기록 '그린 뒤 592~698ms'). compile 은 숨긴 것도 본다
+      renderer.compileAsync(m.root, camera, scene).catch(() => {});
     }
-    // 들판을 다 만들었으면 들판 것의 셰이더를 그리기를 막지 않고 미리 준비한다. 안 하면 들판 몬스터·풀숲이 처음 화면에 들어오는 순간
-    // 셰이더 20~30개를 한꺼번에 준비하느라 느린 기기에서 0.3~1초씩 멈췄다 (학생 기기 진단값). compile 은 보이는 것만 보므로 잠깐 다 켰다 되돌린다
-    if (!fieldJobs.length) {
-      const was = onField;
-      showMap(true);
-      renderer.compileAsync(scene, camera).catch(() => {});
-      showMap(was);
-    }
+    if (!fieldJobs.length) renderer.compileAsync(field.group, camera, scene).catch(() => {}); // 들판 풍경(나무·풀·땅)
   }
   buildPending();
   warmNextTool();
