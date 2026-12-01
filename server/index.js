@@ -791,7 +791,8 @@ class VillageRoom extends Room {
       else { this.state.drops.delete(key); this.dropAt.delete(key); this.tossed.delete(key); }
       p.bag.set(d.f, have + take);
       // 누가 가방에서 버린 것을 주우면 경험치가 없다: 버렸다 주웠다 되풀이하면 경험치가 끝없이 올랐다 (2026-12-01)
-      if (!tossed) p.xp += XP.grab;
+      // 과일도 주울 때는 경험치가 없다 (2026-12-01 선생님 요청)
+      if (!tossed && !FRUITS.includes(d.f)) p.xp += XP.grab;
     });
 
     // 과일 먹기: [과일 이름]. 가방에서 하나 뺀다 (체력은 화면이 세므로 화면이 채운다)
