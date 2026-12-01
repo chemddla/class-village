@@ -2525,7 +2525,20 @@ function clearPlayers(keep = false) {
     me = null;
   }
 }
-let toolsWarmed = false; // 도구 미리 그리기는 이 화면에서 한 번만 (셰이더·텍스처는 다시 접속해도 그대로 남아 있다)
+let toolsWarmed = false; // 도구 미리 준비는 이 화면에서 한 번만 (셰이더는 다시 접속해도 그대로 남아 있다)
+let warmTool = 0; // 다음에 준비할 도구 번호 (0 = 할 것 없음)
+// 도구마다 한 번씩 쥐어 보고 셰이더를 미리 준비한다: 안 하면 누가 그 도구를 처음 쥐는 순간마다 화면이 0.1초쯤 멈춘다.
+// 예전에는 들어오는 순간(처음 받는 상태 처리 안에서) 도구 9개를 한꺼번에 그려 준비해, 느린 기기에서 그 처리가 1초 가까이 걸렸다
+// (2026-12-01 기록 '통신 fullState'). 이제 장면마다 하나씩, 그리기를 막지 않는 compileAsync 로 준비하고 같은 장면 안에 원래 도구로 되돌린다
+function warmNextTool() {
+  if (!warmTool || !me || me.actLeft > 0) return; // 동작 중에는 쥔 것을 건드리지 않는다
+  const held = me.villager.state.equipment;
+  me.villager.equip(TOOLS[warmTool]);
+  me.root.updateMatrixWorld(true);
+  renderer.compileAsync(me.root, camera, scene).catch(() => {});
+  me.villager.equip(held);
+  warmTool = warmTool + 1 < TOOLS.length ? warmTool + 1 : 0;
+}
 
 // 통신 처리 중 가장 오래 걸린 것을 10초마다 perf 로 함께 보낸다 (서버 기록 [멈춤] '통신 종류:ms'): 학생 화면이 1초씩 멈출 때
 // '통신 처리'라고만 나와서 어떤 소식인지 몰랐다. state = 상태 바뀜(친구 들어옴·움직임과 그에 딸린 화면 고치기), 그 밖은 메시지 이름
@@ -2562,22 +2575,8 @@ function attach(r) {
       me.setPose(fromCm(p.x), fromCm(p.z), byteToAngle(p.r));
       me.root.rotation.y = me.targetRot;
       scene.add(me.root);
-      // 도구마다 한 번씩 쥐고 화면 한 점에만 미리 그려 둔다 (들어올 때 한 번): 셰이더 컴파일·텍스처 올리기를 여기서 끝내지 않으면
-      // 누가 그 도구를 처음 쥐는 순간마다 화면이 0.1초쯤 멈춘다 (카메라는 매 장면 다시 놓으므로 여기서 옮겨도 된다.
-      // 따로 만든 그림판에 그리면 색 공간이 달라 다른 셰이더가 컴파일되므로 화면에 직접 그린다)
-      camera.position.set(me.x, 3, me.z + 5);
-      camera.lookAt(me.x, 1, me.z);
-      // 나만 남기고 그린다 (빛은 셰이더가 달라지지 않게 둔다): 장면 전체를 도구 수(9)만큼 그리면 느린 기기에서 들어올 때마다 1~1.5초 멈췄다
-      if (!toolsWarmed) {
-        toolsWarmed = true;
-        const hidden = scene.children.filter((o) => o !== me.root && !o.isLight && o.visible);
-        for (const o of hidden) o.visible = false;
-        renderer.setScissorTest(true);
-        renderer.setScissor(0, 0, 1, 1);
-        for (let t = 1; t < TOOLS.length; t++) { me.villager.equip(TOOLS[t]); me.root.updateMatrixWorld(true); renderer.render(scene, camera); }
-        renderer.setScissorTest(false);
-        for (const o of hidden) o.visible = true;
-      }
+      // 도구 셰이더 미리 준비는 들어온 뒤 장면마다 하나씩 (warmNextTool)
+      if (!toolsWarmed) { toolsWarmed = true; warmTool = 1; }
       me.villager.equip(TOOLS[local.tool]);
       camTarget.set(me.x, 0, me.z);
       local.last = null;
@@ -3829,6 +3828,7 @@ function frame() {
     }
   }
   buildPending();
+  warmNextTool();
   if (me) minimap.draw(me, [...others.values()].map((o) => o.char), cam.yaw);
 
   trackPerf(rawDt);
