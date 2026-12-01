@@ -61,10 +61,11 @@ export const ANIM = {
   MINE: 70, MINE2: 71, MINE3: 72, // 곡괭이질: 머리 위로 들었다가 앞 바위에 내리찍기 · 박힌 곡괭이를 뽑아 이어 찍기 (같은 동작, 번갈아 재생)
   NET_THROW: 73, // 나무 그물 던지기: 오른손을 머리 뒤로 젖혔다가 한 발 내딛으며 앞으로 휙 (놓는 순간 그물이 날아간다)
   WATER: 74, // 물뿌리개로 꽃에 물 주기: 앞으로 내밀어 기울이면 물줄기가 쏟아진다
+  SLING: 75, // 새총 쏘기: 하늘을 겨눠 고무줄을 당겼다가 놓는다 (하늘의 선물 풍선 맞히기)
 };
 export const ANIM_MAX = Math.max(...Object.values(ANIM));
 // 손에 드는 도구 (번호로 주고받음). 맨손은 채집
-export const TOOLS = ['none', 'axe', 'rod', 'club', 'woodSword', 'bow', 'net', 'staff', 'dagger', 'shovel', 'pickaxe', 'can']; // can: 물뿌리개, net: 잠자리채(+ 왼손 채집통), dagger: 나무 단검, shovel: 삽, pickaxe: 곡괭이
+export const TOOLS = ['none', 'axe', 'rod', 'club', 'woodSword', 'bow', 'net', 'staff', 'dagger', 'shovel', 'pickaxe', 'can', 'slingshot']; // slingshot: 새총(선물 풍선 맞히기), can: 물뿌리개, net: 잠자리채(+ 왼손 채집통), dagger: 나무 단검, shovel: 삽, pickaxe: 곡괭이
 // 활: 화살통에 넣고 다니는 화살 최대 개수 · 날아가는 빠르기(m/초) · 날아가는 거리(m)
 export const ARROW = { max: 30, speed: 24, range: 20 };
 // 마법 지팡이: 에너지 볼 한 발에 드는 마나 · 날아가는 빠르기(m/초) · 날아가는 거리(m)
@@ -1017,7 +1018,7 @@ export const WOOD_STOCK = 5; // 나무 한 그루에서 연달아 나오는 목�
 export const WOOD_REGROW = 40; // 쉰 나무에 목재가 하나씩 다시 차는 시간 (초)
 export const TREE_REGROW = 180; // 목재를 다 베어 쓰러진 나무가 밑동에서 다시 자라기까지 (초)
 // 생활 도구 내구도: 이만큼 쓰면 부서진다 (작업장에서 새로 만든다). 도끼는 한 번 찍을 때 · 낚싯대는 한 번 던질 때 · 잠자리채는 한 번 휘두를 때 1씩 닳는다
-export const TOOL_DURABILITY = { axe: 40, rod: 30, net: 50, shovel: 40, pickaxe: 40, can: 60 }; // 나무 도구는 금방 닳는다 (Lv10 에 더 튼튼한 돌 도구로 바꾼다)
+export const TOOL_DURABILITY = { axe: 40, rod: 30, net: 50, shovel: 40, pickaxe: 40, can: 60, slingshot: 50 }; // 나무 도구는 금방 닳는다 (Lv10 에 더 튼튼한 돌 도구로 바꾼다)
 // ── 돌 도구·돌 무기: 나무 것보다 한 단계 좋은 것 (작업대에서 만든다) ──
 // 손에 드는 번호(TOOLS)는 나무 것과 같고, 학생마다 '돌로 바꾼 종류'를 Player.up 에 쉼표로 적는다 ('axe,woodSword').
 // 그래서 하는 일·동작은 나무 것과 같고, 손에 든 모양(돌 머리·돌 날)과 아래 좋아진 점만 다르다
@@ -1335,4 +1336,40 @@ export function terrainH(x, z) {
     }
   }
   WORLD.flowers.splice(villageN, 0, ...add);
+}
+
+// ── 선물 풍선 ── 마을 하늘에 every 초마다 선물 상자를 매단 풍선이 한 개씩 떠서 천천히 가로질러 간다 (life 초 동안).
+// 새총(G)으로 맞히면 팡 터지고 선물 상자가 떨어진다. 상자를 주우면 돈·과일·목재 중 하나 (가구는 나중에 GIFTS 에 더한다)
+// 실제 수업 서버는 real, 테스트 서버는 test. range: 풍선 아래 땅에서 이만큼(m) 안이면 새총이 닿는다
+export const BALLOON = { every: { real: 15 * 60, test: 60 }, life: { real: 150, test: 120 }, height: 7, range: 18 };
+// 풍선 길: 광장 가까이를 지나도록 한쪽 끝(a, 광장 기준 각)에서 반대쪽으로, 옆으로 off(m) 비켜서
+export function balloonPath(a, off) {
+  const span = 55;
+  const dx = Math.sin(a);
+  const dz = Math.cos(a);
+  const sx = -dz * off;
+  const sz = dx * off;
+  return { x0: PLAZA.x - dx * span + sx, z0: PLAZA.z - dz * span + sz, x1: PLAZA.x + dx * span + sx, z1: PLAZA.z + dz * span + sz };
+}
+// u (0 → 1, 지나온 정도) 일 때 풍선 자리. 위아래로 살랑, 옆으로 살짝 흔들린다
+export function balloonAt(b, u, t = 0) {
+  const x = b.x0 + (b.x1 - b.x0) * u;
+  const z = b.z0 + (b.z1 - b.z0) * u;
+  return { x: x + Math.sin(u * 23 + t * 0.7) * 0.6, y: BALLOON.height + Math.sin(u * 31 + t * 1.3) * 0.35, z };
+}
+// 선물 상자 안에 든 것 (주울 때 하나 고름): money 돈 · fruit 과일 · wood 목재 (가구는 디자인되면 kind: 'furniture' 로 더한다)
+export const GIFTS = [
+  { kind: 'money', weight: 35, min: 40, max: 150 },
+  { kind: 'fruit', weight: 35, min: 2, max: 4 },
+  { kind: 'wood', weight: 30, min: 2, max: 3 },
+];
+export function rollGift(rand = Math.random) {
+  const total = GIFTS.reduce((a, g) => a + g.weight, 0);
+  let r = rand() * total;
+  const g = GIFTS.find((x) => (r -= x.weight) < 0) ?? GIFTS[0];
+  const n = g.min + Math.floor(rand() * (g.max - g.min + 1));
+  if (g.kind === 'money') return { kind: 'money', item: 'C', n };
+  if (g.kind === 'fruit') return { kind: 'fruit', item: VILLAGE_FRUIT, n };
+  const woods = WOODS.filter((w) => w.rarity === 'common' && !w.field && w.shape === 'log');
+  return { kind: 'wood', item: woods[Math.floor(rand() * woods.length)].id, n };
 }

@@ -268,6 +268,22 @@ function bugCase() {
   return g;
 }
 
+// 새총: Y자 나뭇가지 손잡이 + 두 갈래 끝을 잇는 고무줄과 가운데 가죽 주머니 (도구 공간 +Y 가 갈래 쪽)
+function slingshot() {
+  const g = new THREE.Group();
+  g.name = '새총';
+  const W = WOOD();
+  part(new THREE.CylinderGeometry(0.011, 0.013, 0.09, 8), W, g, '새총손잡이', [0, 0.02, 0]);
+  for (const k of [-1, 1]) {
+    const arm = part(new THREE.CylinderGeometry(0.009, 0.011, 0.075, 8), W, g, '새총갈래', [k * 0.022, 0.095, 0]);
+    arm.rotation.z = -k * 0.5;
+    part(new THREE.SphereGeometry(0.011, 8, 6), W, g, '갈래끝', [k * 0.04, 0.128, 0]);
+  }
+  part(new THREE.CylinderGeometry(0.0035, 0.0035, 0.08, 5).rotateZ(Math.PI / 2), mat('#d0463a', { roughness: 0.5 }), g, '고무줄', [0, 0.126, -0.004]);
+  part(new THREE.BoxGeometry(0.022, 0.012, 0.012), LEATHER(), g, '주머니', [0, 0.126, -0.006]);
+  return grip(g);
+}
+
 // 물뿌리개: 오른손으로 위쪽 손잡이를 쥐고 드는 하늘색 통 (손 아래 -y 로 매달린다). 앞(+Z)으로 가는 주둥이 끝에 하얀 꽃잎 모양 물뿌리개 머리.
 // 물을 줄 때는 손목을 앞으로 꺾어 주둥이를 아래로 기울인다 (actions.js water)
 function wateringCan() {
@@ -565,6 +581,7 @@ export const EQUIPMENT = {
   shovel: { label: '삽', right: shovel, carry: [-0.9, 0], twoHand: -0.17 }, // 왼손은 D자 손잡이 쪽
   pickaxe: { label: '곡괭이', right: pickaxe, carry: [-0.9, 0], twoHand: -0.08 },
   can: { label: '물뿌리개', right: wateringCan, carry: [0, 0] }, // 손잡이를 쥐고 아래로 든다
+  slingshot: { label: '새총', right: slingshot, carry: [-0.5, 0] },
   net: { label: '잠자리채', right: bugNet, left: bugCase, carry: [-1.0, 0] }, // 오른손 잠자리채 + 왼손 채집통
   swordShield: { label: '검 + 방패', right: sword, left: shield, carry: [-0.5, 0] },
   woodSword: { label: '목검', right: woodSword, carry: [-0.5, 0] },
