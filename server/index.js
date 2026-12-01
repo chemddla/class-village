@@ -1020,7 +1020,7 @@ class VillageRoom extends Room {
       if (!p || typeof text !== 'string') return;
       const t = text.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40); // 줄바꿈 등 제어 문자는 뺀다
       if (!t) return;
-      // 실험용 명령 (테스트 서버에서만, 다른 사람에게는 안 보임): /teacher = 돈·재료 가득·가방 칸 끝없이, /building = 집 부품·가구 가득, /level n = 레벨 n 으로
+      // 실험용 명령 (테스트 서버에서만, 다른 사람에게는 안 보임): /teacher = 돈·재료 가득·가방 칸 끝없이, /building = 집 부품·가구 가득, /eliminate = 가방 비우기, /level n = 레벨 n 으로
       if (FREE_LOOK && t === '/teacher') {
         p.c = MONEY_MAX;
         p.bl = BAG_INF;
@@ -1031,6 +1031,7 @@ class VillageRoom extends Room {
         for (const id of Object.keys(HOUSE_ITEMS)) p.bag.set(id, BAG_MAX);
         return;
       }
+      if (FREE_LOOK && t === '/eliminate') { p.bag.clear(); return; } // 가방에 든 물건 모두 버림 (도구는 남긴다)
       const lvCmd = FREE_LOOK && t.match(/^\/level (\d+)$/);
       if (lvCmd) { const n = Math.min(99, Math.max(1, +lvCmd[1])); p.xp = 100 * n * (n - 1); return; } // levelOf 가 n 이 되는 첫 경험치
       const now = Date.now();
