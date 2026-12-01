@@ -521,7 +521,7 @@ export function generateWorld(seed = 20261118) {
     for (const m of VILLAGE_MONSTERS) if (Math.hypot(x - m.x, z - m.z) < m.r + 1.6 + margin) return false; // 몬스터가 도는 길
     for (const p of PORTALS) if (Math.hypot(x - p.x, z - p.z) < 2.5 + margin) return false;
     if (lakeDist(x, z) < 1.2 + margin) return false; // 호숫가 둘레는 비워 둔다 (낚시 자리)
-    for (const o of list) if (Math.hypot(x - o.x, z - o.z) < o.r + margin) return false;
+    for (const o of list) { const dx = x - o.x, dz = z - o.z, r = o.r + margin; if (r > 0 && dx * dx + dz * dz < r * r) return false; } // 제곱으로 견줌: hypot 은 느리고, 놓을 때마다 이미 놓은 수천 개와 견준다 (자리는 예전과 같음을 체크섬으로 확인)
     return true;
   };
 
@@ -709,7 +709,7 @@ function generateField(seed = 20261123) {
     if (Math.abs(x - FIELD.x) < 2 + margin && z > FIELD.z - 2 && z < gate.z + 2) return false; // 포탈 → 가운데 흙길
     if (Math.hypot(x - FIELD_POND.x, z - FIELD_POND.z) < FIELD_POND.r + 1 + margin) return false;
     for (const m of FIELD_MONSTERS) if (Math.hypot(x - m.x, z - m.z) < m.r + 1.4 + margin) return false;
-    for (const o of list) if (Math.hypot(x - o.x, z - o.z) < o.r + margin) return false;
+    for (const o of list) { const dx = x - o.x, dz = z - o.z, r = o.r + margin; if (r > 0 && dx * dx + dz * dz < r * r) return false; } // 제곱으로 견줌: hypot 은 느리고, 놓을 때마다 이미 놓은 수천 개와 견준다 (자리는 예전과 같음을 체크섬으로 확인)
     return true;
   };
   const rnd = () => (rand() * 2 - 1) * FIELD.r;

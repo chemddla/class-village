@@ -553,7 +553,9 @@ const looksLike = (t, i) => (FRUIT_TREE.has(i) ? 3 : t.kind === 1 ? 1 : t.kind =
 
 // 나무 위 앉을 자리: 마을 둥근 나무의 잎 덩어리(공 여러 개) 겉면 중에서 평평한 곳만 고른다 (나무 기준 좌표, 크기 1)
 // 꼭대기 한가운데는 빼고(너무 눈에 띔), 기울기가 완만해 발을 딛기 좋은 둘레 자리들. 게임에서는 이 중 하나를 골라 날아가면 된다
+const perchCache = new Map(); // 잎 덩어리 → 앉을 자리: 나무 모양은 몇 가지뿐인데 나무마다(2천 그루) 다시 구해 들어올 때 0.08초가 들었다
 export function canopyPerches(blobs = ROUND_BLOBS) {
+  if (perchCache.has(blobs)) return perchCache.get(blobs).slice(); // 받은 쪽이 줄을 세워도(sort) 원본은 그대로
   const height = (x, z) => {
     let h = -Infinity;
     for (const [bx, by, bz, r] of blobs) {
@@ -572,7 +574,8 @@ export function canopyPerches(blobs = ROUND_BLOBS) {
       if (Number.isFinite(slope) && slope < 0.75) out.push({ p: new THREE.Vector3(x, h, z), slope });
     }
   }
-  return out;
+  perchCache.set(blobs, out);
+  return out.slice();
 }
 
 // 구구(비둘기)가 앉을 나무 자리 (월드 좌표, 땅 휘어짐 전): 둥근·달걀꼴 나무만, 나무마다 정해진 한 곳 (모두의 화면에서 같은 자리)
