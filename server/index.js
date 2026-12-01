@@ -1136,6 +1136,16 @@ class VillageRoom extends Room {
           + ` · 새 셰이더 ${prog} 새 텍스처 ${tex} · 그리기 ${calls}번 · ${field ? '들판' : '마을'} · 메모리 ${heap}MB · FPS ${fps} · ${gq & 1 ? '가벼운' : '고화질'}${gq >> 1 ? `-${gq >> 1}` : ''}${msg ? ` · 통신 ${msg}` : ''}${p.pl ? ` · 코드 ${p.pl}` : ''}`);
       }
     });
+    // 멈춘 화면을 새로 고치기 직전 기록 (화면이 탭에 적어 두었다가 다시 들어와 보낸다: main.js 'freeze')
+    this.onMessage('freeze', (client, m) => {
+      const p = this.state.players.get(client.sessionId);
+      if (!p || !Array.isArray(m)) return;
+      const n = (v) => Math.max(0, Math.min(999999, Number(v) | 0));
+      const [logic, render, after, outside] = m.slice(3, 7).map(n);
+      const code = typeof m[2] === 'string' ? m[2].replace(/[^\w.:;|@?$-]/g, '').slice(0, 200) : '';
+      console.log(`[새로고침 전 멈춤] ${p.name} 마지막 장면 뒤 ${(n(m[0]) / 1000).toFixed(1)}초 · 가장 긴 장면 ${(n(m[1]) / 1000).toFixed(1)}초`
+        + ` · 계산 ${logic} 그리기 ${render} 그린 뒤 ${after} 장면 밖 ${outside}ms${code ? ` · 코드 ${code}` : ''}`);
+    });
     // 1분마다 학생별 FPS 한 줄 (이름 평균/가장 낮은 0.5초/가장 긴 장면 초, 가벼운 모드는 *)
     this.perfLog = new Map();
     this.clock.setInterval(() => { // 방이 닫히면 함께 멈춘다

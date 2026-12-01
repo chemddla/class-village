@@ -39,5 +39,6 @@ jobs:
             echo \"$SERVICE: \$(systemctl is-active $SERVICE)\"
             uptime; free -m
             ps -eo pid,etime,pcpu,pmem,rss,cmd --sort=-pcpu | head -8
-            for s in class-village class-village-test; do echo \"--- \$s \$(systemctl is-active \$s)\"; sudo journalctl -u \$s --since '-30min' --no-pager | grep -E '전송량|FPS 1분|멈춤|입장|퇴장|재접속|rror' | tail -80; done
+            for s in class-village class-village-test; do echo \"--- \$s \$(systemctl is-active \$s)\"; done
           "
+          # 저장소가 공개라 실행 기록도 공개다: 학생 이름이 든 게임 로그는 여기서 찍지 않는다 (렉 기록은 server-status.yml)

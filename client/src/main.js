@@ -3638,7 +3638,17 @@ try {
     for (const e of l.getEntries()) if (!perf.loaf || e.duration > perf.loaf.duration) perf.loaf = e;
   }).observe({ type: 'long-animation-frame' });
 } catch { /* 크롬이 아니면 없음 */ }
+const loafText = (lf) => (lf ? `${Math.round(lf.duration)}|${Math.round(lf.blockingDuration)}|${lf.scripts.map((sc) => `${sc.invoker}:${sc.sourceFunctionName || '?'}@${(sc.sourceURL || '').split('/').pop()}:${sc.sourceCharPosition}:${Math.round(sc.duration)}`).sort((x, y) => +y.split(':').pop() - +x.split(':').pop()).slice(0, 2).join(';')}` : '');
+// 멈춘 화면을 학생이 새로 고치면 10초마다 가는 perf 보다 먼저 화면이 닫혀 그 멈춤이 기록에 남지 않는다 (2026-12-01 수업: 몇 명이 한꺼번에 새로 고쳤는데 멈춤 기록이 없음).
+// 닫힐 때 [마지막 장면 뒤 지난 ms, 가장 긴 장면 ms, 긴 장면 코드, 그 장면 진단값…] 을 이 탭에 적어 두고, 다시 들어와 처음 perf 를 보낼 때 'freeze' 로 함께 보낸다
+let lastFrameAt = performance.now();
+addEventListener('pagehide', () => {
+  const stall = performance.now() - lastFrameAt;
+  if (byeWhy || (stall < 500 && perf.worst < 0.5)) return; // 화면이 스스로 새로 고친 것 · 멀쩡할 때 닫은 것
+  store.set(sessionStorage, 'freeze', JSON.stringify([Math.round(stall), Math.round(perf.worst * 1000), loafText(perf.loaf), ...(perf.wd ?? [])]));
+});
 function trackPerf(rawDt) {
+  lastFrameAt = performance.now();
   if (rawDt > 3) return; // 탭을 내렸다 돌아온 것: 버벅임이 아니다
   perf.frames++; perf.time += rawDt; perf.wFrames++; perf.wTime += rawDt;
   perf.sum[0] += pf.logic; perf.sum[1] += pf.render; perf.sum[2] += pf.after; perf.sum[3] += rawDt * 1000 - pf.total;
@@ -3649,8 +3659,9 @@ function trackPerf(rawDt) {
   if (perf.wTime >= 0.5) { perf.low = Math.min(perf.low, perf.wFrames / perf.wTime); perf.wFrames = perf.wTime = 0; }
   if (perf.time < 10) return;
   const heap = Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1e6); // MB (크롬만)
-  const lf = perf.loaf;
-  const loaf = lf ? `${Math.round(lf.duration)}|${Math.round(lf.blockingDuration)}|${lf.scripts.map((sc) => `${sc.invoker}:${sc.sourceFunctionName || '?'}@${(sc.sourceURL || '').split('/').pop()}:${sc.sourceCharPosition}:${Math.round(sc.duration)}`).sort((x, y) => +y.split(':').pop() - +x.split(':').pop()).slice(0, 2).join(';')}` : '';
+  const loaf = loafText(perf.loaf);
+  const fz = room && store.get(sessionStorage, 'freeze');
+  if (fz) { store.del(sessionStorage, 'freeze'); try { room.send('freeze', JSON.parse(fz)); } catch { /* 깨진 기록 */ } }
   room?.send('perf', [Math.round(perf.frames / perf.time), Math.round(Math.min(perf.low, 255)), Math.min(255, Math.round(perf.worst * 100)), (LOW ? 1 : 0) + qStep * 2, ...(perf.wd ?? [0, 0, 0, 0, 0, 0, 0, 0, 0]), heap, loaf,
     // 평소 장면 평균 (0.1ms 단위): 장면 밖이 크면 자바스크립트가 아니라 GPU·브라우저를 기다린 것
     ...perf.sum.map((v) => Math.max(0, Math.round((v / perf.frames) * 10))),
