@@ -1468,10 +1468,17 @@ function groundItem(f) {
   if (st) {
     // 돌멩이: 납작하고 각진 돌 두 개 (반짝이는 돌은 푸른빛)
     if (!groundItemCache.has(f)) {
-      const g = mergeGeometries([
+      const parts = [
         shadeFacets(tint(stoneGeometry(0.1, 21, 0).scale(1.2, 0.7, 1), st.color, (c, x, y) => c.multiplyScalar(0.85 + y * 1.5)), 1),
         shadeFacets(tint(stoneGeometry(0.06, 22, 0).scale(1, 0.75, 1).translate(0.1, -0.02, 0.05), st.color, (c) => c.multiplyScalar(0.92)), 2),
-      ]);
+      ];
+      // 광석: 큰 돌 겉에 반짝이는 광석 알갱이가 군데군데 박혀 있다 (철 = 은빛, 금 = 노란빛)
+      if (st.fleck) {
+        for (const [x, y, z, r] of [[0.05, 0.05, 0.04, 0.026], [-0.06, 0.045, 0.02, 0.022], [0.0, 0.065, -0.05, 0.02], [-0.02, 0.03, 0.08, 0.018], [0.09, 0.02, -0.03, 0.016]]) {
+          parts.push(shadeFacets(tint(stoneGeometry(r, 30 + Math.round(r * 1000), 0).translate(x, y, z), st.fleck, (c, X, Y) => c.multiplyScalar(0.9 + Y * 2)), 1));
+        }
+      }
+      const g = mergeGeometries(parts);
       g.computeBoundingBox();
       g.translate(0, -g.boundingBox.min.y, 0);
       groundItemCache.set(f, g);

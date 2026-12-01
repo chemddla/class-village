@@ -705,7 +705,18 @@ const SHOVEL_ICON = `<svg class="ico" viewBox="0 0 32 32" aria-hidden="true">
 <path d="M19 17.5 L23.5 13 Q29.5 15.5 29 22 Q28.5 28.5 22 29 Q15.5 29.5 13 23.5 L17.5 19 Z" fill="#b9c2ca" stroke="#6f7c86" stroke-width="1.4" stroke-linejoin="round"/>
 <path d="M21 21 L26 26" stroke="#e7edf2" stroke-width="1.6" stroke-linecap="round"/>
 </svg>`;
-const TOOL_ICON = { none: '✋', axe: '🪓', rod: '🎣', club: '🏏', woodSword: '🗡️', bow: '🏹', net: NET_ICON, staff: '🪄', dagger: '🔪', shovel: SHOVEL_ICON, pickaxe: '⛏️', can: '🚿', slingshot: '🎯' };
+// 물뿌리개 아이콘 (샤워기 그림 문자 대신 직접 그림): 하늘색 통 + 위 손잡이 + 오른쪽 위로 뻗은 주둥이 끝 물뿌리개 머리 + 물방울
+const CAN_ICON = `<svg class="ico" viewBox="0 0 32 32" aria-hidden="true">
+<path d="M9 13 Q9 7.5 14 7.5 Q19 7.5 19 13" fill="none" stroke="#5fb3d6" stroke-width="2.4" stroke-linecap="round"/>
+<path d="M5.5 13 H20.5 L19.5 27 Q19.4 28.5 18 28.5 H8 Q6.6 28.5 6.5 27 Z" fill="#8fd3ee" stroke="#3f8fb3" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M5.5 15.5 H20.4" stroke="#5fb3d6" stroke-width="1.6"/>
+<path d="M19.8 22 L26.5 13.5" stroke="#3f8fb3" stroke-width="3.2" stroke-linecap="round"/>
+<path d="M19.8 22 L26.5 13.5" stroke="#8fd3ee" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M25 11.2 L29.5 15.2 L27.6 16.8 L23.6 12.8 Z" fill="#ffffff" stroke="#3f8fb3" stroke-width="1.2" stroke-linejoin="round"/>
+<circle cx="29.6" cy="19.5" r="1.2" fill="#5fb3d6"/><circle cx="27.5" cy="21.8" r="1" fill="#5fb3d6"/>
+<circle cx="11" cy="21" r="1.6" fill="#ffffff"/>
+</svg>`;
+const TOOL_ICON = { none: '✋', axe: '🪓', rod: '🎣', club: '🏏', woodSword: '🗡️', bow: '🏹', net: NET_ICON, staff: '🪄', dagger: '🔪', shovel: SHOVEL_ICON, pickaxe: '⛏️', can: CAN_ICON, slingshot: '🎯' };
 const LIFE_ICON = { none: '🌼', axe: '🌳', rod: '🐟', net: NET_ICON, shovel: SHOVEL_ICON, pickaxe: '🪨', can: '💧', slingshot: '🎈' };
 const LIFE_LABEL = { none: '채집', axe: '벌목', rod: '낚시', net: '곤충', shovel: '삽질', pickaxe: '채광', can: '물주기', slingshot: '풍선' };
 const QUICK_SLOTS = 4;
