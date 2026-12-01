@@ -242,9 +242,16 @@ if (dot(normal, normal) > 1e-12) {
 #endif
   float olS = length(olM[0].xyz);
   float olD = -(viewMatrix * olM * vec4(transformed, 1.0)).z;
-  transformed += normalize(normal) * max(${t.toFixed(4)}, uOutlineMin * olD / olS);
+  transformed += normalize(normal) * max(uLine, uOutlineMin * olD / olS);
 }`;
-    outlineMats.set(key, addCurve(m, pre, `curved-outline:${key}`));
+    // 두께는 셰이더 밖 값(uLine)으로: 숫자를 셰이더에 박으면 두께마다 셰이더를 따로 컴파일한다 (캐릭터 외곽선 toon.js 와 같은 까닭)
+    const curved = addCurve(m, pre, `curved-outline:${sway}`).onBeforeCompile;
+    m.onBeforeCompile = (sh) => {
+      curved(sh);
+      sh.uniforms.uLine = { value: t };
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uLine;');
+    };
+    outlineMats.set(key, m);
   }
   return outlineMats.get(key);
 }

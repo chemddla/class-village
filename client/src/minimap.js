@@ -86,18 +86,24 @@ function drawFieldBackground() {
 }
 
 export function createMinimap(canvas) {
-  const maps = {
-    village: { bg: drawBackground(), x: 0, z: 0, range: RANGE },
-    field: { bg: drawFieldBackground(), x: FIELD.x, z: FIELD.z, range: FIELD_RANGE },
-  };
-  { // 광장 포탈 자리
-    const g = maps.village.bg.getContext('2d');
+  const villageBg = () => {
+    const bg = drawBackground();
+    const g = bg.getContext('2d'); // 광장 포탈 자리
     g.fillStyle = '#a98cff';
     const s = RES / (RANGE * 2);
     g.beginPath();
     g.arc((PORTALS[0].x + RANGE) * s, (PORTALS[0].z + RANGE) * s, 2.5, 0, Math.PI * 2);
     g.fill();
-  }
+    return bg;
+  };
+  // 배경 그림은 만들 때 그리지 않는다 (점 10만 개를 칠하느라 들어올 때 0.1초): 한가할 때 미리 그리고, 그 전에 필요하면 그때 그린다
+  const maps = {
+    village: { make: villageBg, x: 0, z: 0, range: RANGE },
+    field: { make: drawFieldBackground, x: FIELD.x, z: FIELD.z, range: FIELD_RANGE },
+  };
+  const bgOf = (m) => (m.bg ??= m.make());
+  const idle = window.requestIdleCallback ?? setTimeout;
+  idle(() => { bgOf(maps.village); idle(() => bgOf(maps.field)); });
   const ctx = canvas.getContext('2d');
 
   // me: 내 캐릭터, others: 다른 학생 캐릭터 목록, yaw: 카메라 방향
@@ -113,7 +119,7 @@ export function createMinimap(canvas) {
     ctx.save();
     ctx.translate(half, half);
     ctx.rotate(yaw); // 화면 위쪽 = 카메라가 보는 쪽
-    ctx.drawImage(map.bg, -half, -half, canvas.width, canvas.height);
+    ctx.drawImage(bgOf(map), -half, -half, canvas.width, canvas.height);
     ctx.lineWidth = 1.5 * dpr;
     ctx.strokeStyle = '#fff';
     for (const c of others) {
