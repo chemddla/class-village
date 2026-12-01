@@ -5,7 +5,7 @@ import {
   ANIM, COLORS, TOOLS, STONE_UP, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
   ARROW, BOLT, PORTALS, PORTAL, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FRUIT_NAMES, FRUIT_HEAL, fruitOf, GRAB_REACH, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, statsOf, abilitiesOf, defCut, dmgRoll, MON_CRIT_MULT, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS,
   SKILLS, SKILL_TYPES, SKILL_QUESTS, inStrike, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, PICK_FLOWER_REACH, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
-  BUILT_HOOK, PLOTS, FURN_BENCH, MONSTERS,
+  BUILT_HOOK, PLOTS, FURN_BENCH, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
 } from '../../shared/world.js';
 import { BUILDINGS, CRAFTED, CRAFT_BY_ID, onNewBridge, inBuilt, ageOf, stepNames, BUILD_REACH, signOf, buildLevel, standing, petOf, petKey, NET_HP, inRanch, ranchSpot, ranchDropOf } from '../../shared/ages.js';
 import { createBuildSites, renderBuildPanel, renderProgress, nearSite } from './build.js';
@@ -26,6 +26,7 @@ import { createInput } from './input.js';
 import { fossilIconHtml } from './fossil-art.js';
 import { setCurveCenter, curveDrop, terrainH, HOLE, VIEW, viewReach, setLines } from './materials.js';
 import { FX } from './fx.js';
+import { canvasTexture } from './villager/textures.js';
 import { createPlazaMonsters } from './monsters/plaza-monsters.js';
 import { createChulBoss } from './monsters/chul.js';
 import { createArrows } from './arrows.js';
@@ -2539,19 +2540,108 @@ function clearPlayers(keep = false) {
     me = null;
   }
 }
-let toolsWarmed = false; // 도구 미리 준비는 이 화면에서 한 번만 (셰이더는 다시 접속해도 그대로 남아 있다)
-let warmTool = 0; // 다음에 준비할 도구 번호 (0 = 할 것 없음)
-// 도구마다 한 번씩 쥐어 보고 셰이더를 미리 준비한다: 안 하면 누가 그 도구를 처음 쥐는 순간마다 화면이 0.1초쯤 멈춘다.
-// 예전에는 들어오는 순간(처음 받는 상태 처리 안에서) 도구 9개를 한꺼번에 그려 준비해, 느린 기기에서 그 처리가 1초 가까이 걸렸다
-// (2026-12-01 기록 '통신 fullState'). 이제 장면마다 하나씩, 그리기를 막지 않는 compileAsync 로 준비하고 같은 장면 안에 원래 도구로 되돌린다
-function warmNextTool() {
-  if (!warmTool || !me || me.actLeft > 0) return; // 동작 중에는 쥔 것을 건드리지 않는다
-  const held = me.villager.state.equipment;
-  me.villager.equip(TOOLS[warmTool]);
-  me.root.updateMatrixWorld(true);
-  renderer.compileAsync(me.root, camera, scene).catch(() => {});
-  me.villager.equip(held);
-  warmTool = warmTool + 1 < TOOLS.length ? warmTool + 1 : 0;
+// ── 셰이더 미리 준비: 로딩 화면이 떠 있는 동안 게임 중에 처음 나올 수 있는 것의 셰이더를 모두 만들어 둔다 ──
+// 2026-12-01 수업: 학생 화면이 30~40초마다 몇 초씩 굳어 새로 고쳤다. 새로 고치기 직전 기록은 '마지막 장면 뒤 2~4초, 오래 걸린 계산 없음'
+// = 자바스크립트가 아니라 그래픽(GPU)이 셰이더를 만드느라 장면을 못 내보낸 것. compileAsync 는 자바스크립트만 안 막을 뿐,
+// 느린 기기 GPU 는 그동안 그리지 못한다. 그래서 예전처럼 게임 중에 장면마다 하나씩 준비하지 않고(들판 몬스터·도구),
+// 로딩 화면 동안 다 준비한 뒤 로딩 화면을 걷는다: 들판 몬스터·풍경 → 친구 꾸미기 견본·도구 → 장면 전체 한 번
+const warm = { jobs: 0, done: false, finalQueued: false, late: 0, progs: 0 };
+function warmCompile(root) {
+  warm.jobs++;
+  const end = () => { warm.jobs--; };
+  root.updateMatrixWorld(true);
+  renderer.compileAsync(root, camera, scene).then(end, end);
+  uploadTextures(root);
+}
+// 꾸미기 견본: 옷마다 하나씩, 머리·모자·안경·왕관·가방을 돌려 가며 (꾸미기 전부를 만들어 재 보니 셰이더가 갈리는 것은 옷·안경뿐이었다)
+// 버리지 않고 붙잡아 둔다: 재질을 버리면 three 가 셰이더도 지워, 그 꾸미기를 한 친구가 다시 오면 또 만든다
+const warmChars = [];
+const WARM_LOOKS = LOOK_OUTFITS.map((outfit, i) => ({
+  base: LOOK_BASES[i % LOOK_BASES.length], hair: LOOK_HAIRS[i % LOOK_HAIRS.length], outfit, hat: LOOK_HATS[i % LOOK_HATS.length],
+  glasses: true, crown: i % 2 === 0, backpack: i % 2 === 1,
+}));
+const warmJobs = [
+  ...WARM_LOOKS.map((look) => () => {
+    const c = new Character('', 0, look);
+    warmChars.push(c);
+    warmCompile(c.root);
+  }),
+  // 도구마다 한 번씩 쥐어 본다 (도구 재질은 누가 쥐든 같아 한 번이면 된다): 안 하면 누가 그 도구를 처음 쥐는 순간마다 화면이 멈춘다
+  ...TOOLS.map((tool) => () => {
+    const c = warmChars[0];
+    c.villager.equip(tool);
+    warmCompile(c.root);
+  }),
+  // 몬스터 기술 낙서(똑딱이 볼펜 낙서 monsters/ttok.js · 크레용 낙서 kkreyong.js · 연필 점 낙서 plaza-monsters.js createMarks)는
+  // 기술을 쓸 때 재질을 새로 만들고 흐려지면 버린다. 같은 꼴 재질로 셰이더를 미리 만들어 둔다 (셰이더가 갈리는 것만 맞추면 된다: 그림 유무·양면·여럿 그리기)
+  () => {
+    const g = new THREE.Group();
+    const geo = new THREE.PlaneGeometry(0.01, 0.01);
+    for (const map of [null, canvasTexture('crayonStroke', 256, 64, () => {})]) {
+      const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ roughness: 0.9, map, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+      m.receiveShadow = true;
+      g.add(m);
+    }
+    g.add(new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true }), 1));
+    warmChars.push({ root: g }); // 붙잡아 둔다
+    warmCompile(g);
+  },
+];
+// 한 번 만든 셰이더는 지우지 않게 붙잡는다: three 는 그 셰이더를 쓰는 재질이 모두 버려지면 셰이더도 지운다.
+// 몬스터 기술 효과·말풍선·나간 친구 캐릭터처럼 만들었다 버리는 것은 다음에 또 나올 때마다 셰이더를 새로 만들어 화면이 멈췄다
+// (2026-12-01 로컬 기록: 똑딱이·연필 낙서가 나올 때마다 셰이더 번호가 새로 붙음). 셰이더는 70개 남짓이라 붙잡아 둬도 메모리는 얼마 안 된다
+const pinned = new WeakSet();
+function pinPrograms() {
+  for (const p of renderer.info.programs ?? []) if (!pinned.has(p)) { pinned.add(p); p.usedTimes++; }
+}
+// 다음 준비 하나를 한다. 할 것이 남았으면 true
+function warmStep() {
+  if (fieldJobs.length) {
+    const m = fieldJobs.shift()();
+    if (m) { // 마을 몬스터 만들기는 아무것도 돌려주지 않는다
+      m.root.visible = onField;
+      fieldMonsters.push(m);
+      warmCompile(m.root); // compile 은 숨긴 것도 본다
+    }
+    if (!fieldJobs.length) warmCompile(field.group); // 들판 풍경(나무·풀·땅)
+    return true;
+  }
+  if (warmJobs.length) { warmJobs.shift()(); return true; }
+  if (warm.done) return false;
+  if (warm.jobs) return false; // 앞의 것이 GPU 에서 다 만들어지기를 기다린다
+  if (!warm.finalQueued) {
+    // 마지막으로 장면 전체를 한 번: 위에서 빠진 것(숨겨 둔 마을 소품 등)까지. 물체 수천 개를 훑어 느린 기기에서 0.6초쯤 걸리지만 로딩 화면 뒤라 괜찮다
+    warm.finalQueued = true;
+    warmCompile(scene);
+    return true;
+  }
+  warm.done = true;
+  pinPrograms();
+  warm.progs = renderer.info.programs?.length ?? 0;
+  for (const c of warmChars) c.root.removeFromParent();
+  performance.mark('warm-done'); // 점검용: 셰이더 미리 준비가 끝난 때
+  return false;
+}
+// 미리 준비한 뒤 새로 생긴 셰이더를 센다 (perf 로 서버에 보내 [늦은 셰이더] 기록): 0 이 아니면 아직 미리 준비하지 못한 것이 있다는 뜻
+function countLate() {
+  const n = renderer.info.programs?.length ?? 0;
+  if (n <= warm.progs) { warm.progs = n; return; } // 친구가 나가며 재질을 버려 줄어든 것
+  warm.late += n - warm.progs;
+  if (import.meta.env.DEV) { // 점검용: 무엇이 늦었는지 콘솔에
+    const fresh = new Set(renderer.info.programs.slice(warm.progs));
+    scene.traverse((o) => {
+      for (const m of [].concat(o.material ?? [])) {
+        if (!fresh.has(renderer.properties.get(m).currentProgram)) continue;
+        fresh.delete(renderer.properties.get(m).currentProgram);
+        const path = [];
+        for (let x = o; x && x !== scene && path.length < 5; x = x.parent) path.push(x.name || x.type);
+        console.warn('[늦은 셰이더]', path.join(' < '), m.type);
+      }
+    });
+    for (const p of fresh) console.warn('[늦은 셰이더] 장면 밖 (아이콘 그리기 등)', p.cacheKey.slice(0, 80));
+  }
+  pinPrograms(); // 늦게 만든 것도 붙잡아 두 번째부터는 멈추지 않게
+  warm.progs = n;
 }
 
 // 통신 처리 중 가장 오래 걸린 것을 10초마다 perf 로 함께 보낸다 (서버 기록 [멈춤] '통신 종류:ms'): 학생 화면이 1초씩 멈출 때
@@ -2589,8 +2679,6 @@ function attach(r) {
       me.setPose(fromCm(p.x), fromCm(p.z), byteToAngle(p.r));
       me.root.rotation.y = me.targetRot;
       scene.add(me.root);
-      // 도구 셰이더 미리 준비는 들어온 뒤 장면마다 하나씩 (warmNextTool)
-      if (!toolsWarmed) { toolsWarmed = true; warmTool = 1; }
       me.villager.equip(TOOLS[local.tool]);
       camTarget.set(me.x, 0, me.z);
       local.last = null;
@@ -3686,7 +3774,8 @@ function trackPerf(rawDt) {
   room?.send('perf', [Math.round(perf.frames / perf.time), Math.round(Math.min(perf.low, 255)), Math.min(255, Math.round(perf.worst * 100)), (LOW ? 1 : 0) + qStep * 2, ...(perf.wd ?? [0, 0, 0, 0, 0, 0, 0, 0, 0]), heap, loaf,
     // 평소 장면 평균 (0.1ms 단위): 장면 밖이 크면 자바스크립트가 아니라 GPU·브라우저를 기다린 것
     ...perf.sum.map((v) => Math.max(0, Math.round((v / perf.frames) * 10))),
-    perf.msg ? `${perf.msg.name}:${Math.round(perf.msg.ms)}` : '']);
+    perf.msg ? `${perf.msg.name}:${Math.round(perf.msg.ms)}` : '',
+    warm.late]); // 미리 준비한 뒤 새로 생긴 셰이더 수 (모두)
   Object.assign(perf, { frames: 0, time: 0, low: 255, worst: 0, wd: null, loaf: null, msg: null, sum: [0, 0, 0, 0] });
 }
 
@@ -3844,26 +3933,17 @@ function frame() {
   if (!firstDrawn) {
     firstDrawn = true;
     performance.measure('first-frame', { start: now }); // 점검용: 첫 장면(셰이더 컴파일·도형 올리기)에 걸린 시간
-  } else if (fieldJobs.length) {
-    const m = fieldJobs.shift()();
-    if (m) { // 마을 몬스터 만들기는 아무것도 돌려주지 않는다
-      m.root.visible = onField;
-      fieldMonsters.push(m);
-      // 들판 것의 셰이더를 그리기를 막지 않고 미리 준비한다. 안 하면 들판 몬스터·풀숲이 처음 화면에 들어오는 순간
-      // 셰이더 20~30개를 한꺼번에 준비하느라 느린 기기에서 0.3~1초씩 멈췄다 (학생 기기 진단값).
-      // 몬스터를 하나 만들 때마다 그 몬스터 것만 준비한다: 다 만든 뒤 장면 전체를 한꺼번에 넘기면 그 호출이 마을·들판 물체 수천 개를
-      // 훑느라 들어온 지 몇 초 뒤 화면이 0.6~0.7초 멈췄다 (2026-12-01 기록 '그린 뒤 592~698ms'). compile 은 숨긴 것도 본다
-      renderer.compileAsync(m.root, camera, scene).catch(() => {});
-      uploadTextures(m.root);
-    }
-    if (!fieldJobs.length) renderer.compileAsync(field.group, camera, scene).catch(() => {}); // 들판 풍경(나무·풀·땅)
+  } else {
+    // 로딩 화면이 떠 있는 동안은 한 장면에 여러 개(40ms 까지) 만든다: 어차피 가려져 있으니 빨리 끝내는 게 낫다. 게임 중이면 한 장면에 하나만
+    const until = performance.now() + (loading.isConnected ? 40 : 0);
+    while (warmStep() && performance.now() < until);
   }
   buildPending();
-  warmNextTool();
-  // 첫 장면까지 그렸으면 로딩 화면을 걷는다. 새로 고쳐 자동으로 돌아오는 중이면 내 캐릭터와 둘레 친구들까지 그린 뒤에:
+  // 로딩 화면은 셰이더 미리 준비(warmStep)가 다 끝난 뒤에 걷는다. 새로 고쳐 자동으로 돌아오는 중이면 내 캐릭터와 둘레 친구들까지 그린 뒤에:
   // 안 그러면 로딩 화면이 걷히자마자 입장 처리(0.2~0.4초)와 내 캐릭터 첫 그리기(0.4~0.6초)로 화면이 두 번 멈췄다 (2026-12-01 기록)
-  // shortcut: 8초가 지나면 그냥 걷는다 (서버가 꺼져 있으면 "연결이 끊겼어요" 안내가 보여야 한다)
-  if (loading.isConnected && (!autoResume || (me && !pendingChars.size) || now > 8000)) loading.remove();
+  // shortcut: 25초가 지나면 그냥 걷는다 (아주 느린 기기). 새로 고쳐 돌아오는데 8초가 지나도 서버에 못 붙었으면 바로 걷는다 ("연결이 끊겼어요" 안내가 보여야 한다)
+  if (loading.isConnected && ((warm.done && (!autoResume || (me && !pendingChars.size))) || now > 25000 || (autoResume && !room && now > 8000))) loading.remove();
+  if (warm.done) countLate(); // 미리 준비한 뒤 새로 생긴 셰이더 (서버 기록 [늦은 셰이더])
   if (me) minimap.draw(me, [...others.values()].map((o) => o.char), cam.yaw);
 
   trackPerf(rawDt);

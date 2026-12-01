@@ -1129,6 +1129,11 @@ class VillageRoom extends Room {
       const s = this.perfLog.get(p.name) ?? { fps: [], low: 255, worst: 0, gq: 0 };
       s.fps.push(fps); s.low = Math.min(s.low, low); s.worst = Math.max(s.worst, hitch); s.gq = gq;
       this.perfLog.set(p.name, s);
+      // 로딩 화면 동안 셰이더를 모두 미리 준비하는데(main.js warmStep), 그 뒤에 새로 생긴 셰이더가 있으면 한 줄로 (아직 못 챙긴 것이 있다는 뜻)
+      const late = Math.max(0, Math.min(9999, Number(m[20]) | 0));
+      const was = this.lateShaders.get(client) ?? 0;
+      if (late > was) console.log(`[늦은 셰이더] ${p.name} +${late - was} (모두 ${late}) · ${p.pd.split(',')[8] === '1' ? '들판' : '마을'}`);
+      this.lateShaders.set(client, late);
       if (hitch >= 30) {
         const [logic, render, after, outside, prog, tex, , calls, field, heap] = p.pd.split(',').map(Number);
         const msg = typeof m[19] === 'string' ? m[19].replace(/[^\w:.-]/g, '').slice(0, 40) : ''; // 10초 중 가장 오래 걸린 통신 처리 (종류:ms)
@@ -1150,6 +1155,7 @@ class VillageRoom extends Room {
     });
     // 1분마다 학생별 FPS 한 줄 (이름 평균/가장 낮은 0.5초/가장 긴 장면 초, 가벼운 모드는 *)
     this.perfLog = new Map();
+    this.lateShaders = new WeakMap(); // 학생 연결 → 마지막으로 알려 온 늦은 셰이더 수
     this.clock.setInterval(() => { // 방이 닫히면 함께 멈춘다
       if (!this.perfLog.size) return;
       const rows = [...this.perfLog].map(([name, s]) => {
