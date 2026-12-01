@@ -181,6 +181,21 @@ function watchClose(client) {
   const ws = client.ref;
   if (!ws?.prependListener || ws.__watched) return;
   ws.__watched = true;
+  // 인터넷 왕복 시간: 서버가 5초마다 보내는 연결 확인 신호(ping)에 답(pong)이 오기까지. 답은 브라우저가 게임 코드와 상관없이
+  // 바로 보내므로 학생 기기가 바빠도(화면 멈춤) 늘지 않는다 → 이 값이 크면 학교 인터넷(와이파이)이 느린 것. 답이 안 오고 다음 신호를 보내면 '놓침'
+  const ping = ws.ping.bind(ws);
+  ws.__rtt = [];
+  ws.__miss = 0;
+  ws.ping = (...a) => {
+    if (ws.__pingAt) ws.__miss++;
+    ws.__pingAt = Date.now();
+    return ping(...a);
+  };
+  ws.on('pong', () => {
+    if (!ws.__pingAt) return;
+    ws.__rtt.push(Date.now() - ws.__pingAt);
+    ws.__pingAt = 0;
+  });
   ws.prependListener('close', (code) => {
     ws.__closeCode = code;
     ws.__noAnswer = ws.pingCount >= PING_RETRIES; // 서버가 확인을 보냈는데 답이 없어 끊음 = 와이파이 끊김·기기 잠듦
@@ -1129,8 +1144,10 @@ class VillageRoom extends Room {
       p.pa = m.slice(15, 19).map((v) => Math.max(0, Math.min(99999, Number(v) | 0))).join(',');
       p.pl = typeof m[14] === 'string' ? m[14].replace(/[^\w.:;|@?$-]/g, '').slice(0, 200) : '';
       // 선생님 기록 (관찰 도구 없이도 서버 기록에 남는다): 1분마다 학생별 FPS 를 모으고, 0.3초 넘게 멈춘 장면은 바로 한 줄로
-      const s = this.perfLog.get(p.name) ?? { fps: [], low: 255, worst: 0, gq: 0 };
+      const s = this.perfLog.get(p.name) ?? { fps: [], low: 255, worst: 0, gq: 0, rtt: [], miss: 0 };
       s.fps.push(fps); s.low = Math.min(s.low, low); s.worst = Math.max(s.worst, hitch); s.gq = gq;
+      const ws = client.ref; // 그동안 잰 인터넷 왕복 시간 (watchClose)
+      if (ws?.__rtt) { s.rtt.push(...ws.__rtt); s.miss += ws.__miss; ws.__rtt = []; ws.__miss = 0; }
       this.perfLog.set(p.name, s);
       // 로딩 화면 동안 셰이더를 모두 미리 준비하는데(main.js warmStep), 그 뒤에 새로 생긴 셰이더가 있으면 한 줄로 (아직 못 챙긴 것이 있다는 뜻)
       const late = Math.max(0, Math.min(9999, Number(m[20]) | 0));
@@ -1161,11 +1178,19 @@ class VillageRoom extends Room {
     this.lateShaders = new WeakMap(); // 학생 연결 → 마지막으로 알려 온 늦은 셰이더 수
     this.clock.setInterval(() => { // 방이 닫히면 함께 멈춘다
       if (!this.perfLog.size) return;
+      const all = []; // 모두의 인터넷 왕복 시간 (ms)
+      let missAll = 0;
       const rows = [...this.perfLog].map(([name, s]) => {
         const avg = Math.round(s.fps.reduce((a, b) => a + b, 0) / s.fps.length);
-        return { name, avg, text: `${name}${s.gq & 1 ? '*' : ''} ${avg}/${Math.round(s.low)}/${(s.worst / 100).toFixed(1)}s` };
+        all.push(...s.rtt);
+        missAll += s.miss;
+        const net = s.rtt.length ? ` 망${Math.round(s.rtt.reduce((a, b) => a + b, 0) / s.rtt.length)}~${Math.max(...s.rtt)}ms${s.miss ? ` 놓침${s.miss}` : ''}` : '';
+        return { name, avg, text: `${name}${s.gq & 1 ? '*' : ''} ${avg}/${Math.round(s.low)}/${(s.worst / 100).toFixed(1)}s${net}` };
       }).sort((a, b) => a.avg - b.avg);
-      console.log(`[FPS 1분] ${rows.length}명 (평균/가장 낮은/가장 긴 멈춤, *가벼운): ${rows.map((r) => r.text).join(' · ')}`);
+      // 인터넷 한 줄 요약: 가운데 값이 작은데 화면이 멈췄으면 기기 쪽, 가운데 값·가장 느린 값이 크거나 놓침이 많으면 학교 인터넷 쪽
+      all.sort((a, b) => a - b);
+      const netSum = all.length ? ` | 인터넷 왕복 가운데 ${all[all.length >> 1]}ms · 가장 느린 ${all[all.length - 1]}ms · 놓침 ${missAll}번` : '';
+      console.log(`[FPS 1분] ${rows.length}명 (평균/가장 낮은/가장 긴 멈춤, *가벼운, 망=인터넷 왕복 평균~가장 느린)${netSum}: ${rows.map((r) => r.text).join(' · ')}`);
       this.perfLog.clear();
     }, 60000);
 
