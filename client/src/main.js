@@ -1205,6 +1205,12 @@ function renderInv() {
     add('arrow', info(cell('➶', { cls: activeArrow === 'arrow' ? 'active' : '', count: local.arrows, title: `화살 ×${local.arrows}` }),
       local.arrows ? `화살 ×${local.arrows}: 활을 들면 등의 화살통에 들어가요 (한 발에 하나씩 써요)` : '화살을 다 썼어요. 작업대에서 화살을 새로 만들어 봐요'));
   }
+  // 나무 그물 (1회용): 누르면 가까운 몬스터에게 던진다. 재료가 많아도 스크롤 없이 보이게 도구 바로 뒤에 둔다
+  if (bag.get('woodnet') > 0) {
+    const b = cell('🕸️', { count: bag.get('woodnet'), title: `나무 그물 ×${bag.get('woodnet')}` });
+    b.onclick = () => { invInfo = throwNet(); renderInv(); };
+    add('net:woodnet', b);
+  }
   // 심을 수 있는 것 (과일·꽃): 구덩이 옆에서 누르면 심는다
   const plantable = (b, item, name, text) => {
     b.onclick = () => {
@@ -1283,12 +1289,7 @@ function renderInv() {
     add(`bug:${b.id}`, info(cell('🦋', { count: bag.get(b.id), title: `${b.name} ×${bag.get(b.id)}` }),
       `${b.name} ×${bag.get(b.id)} (${RARITY[b.rarity].name}): 희귀할수록 비싸게 팔 수 있어요`));
   }
-  // 나무 그물 (1회용): 누르면 가까운 몬스터에게 던진다 · 잡은 몬스터: 사육장 울타리 둘레에서 누르면 풀어 준다
-  if (bag.get('woodnet') > 0) {
-    const b = cell('🕸️', { count: bag.get('woodnet'), title: `나무 그물 ×${bag.get('woodnet')}` });
-    b.onclick = () => { invInfo = throwNet(); renderInv(); };
-    add('net:woodnet', b);
-  }
+  // 잡은 몬스터: 사육장 울타리 둘레에서 누르면 풀어 준다
   for (const [key, n] of bag) {
     const pet = n > 0 && petOf(key);
     if (!pet) continue;

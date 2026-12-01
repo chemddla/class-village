@@ -97,7 +97,11 @@ export function setupShop(room) {
     const shop = buildLevel(room.village, 'shop');
     const why = cannotMake(r, { bag: p.bag, own, lv: levelOf(p.xp).lv, job: p.job, smith: buildLevel(room.village, 'smithy'), shop, money: p.c ?? 0, bl: p.bl, up: upList(p.up) });
     if (why) { client.send('shopNo', why); return; }
-    if (r.stock && !bagRoom(p.bag, r.stock, p.bl)) { client.send('shopNo', fullText(p.bag, r.stock, r.name)); return; }
+    if (r.stock) { // 재료를 다 써서 칸이 비면 그 칸에 넣을 수 있다 (가방이 꽉 차도 솜털 1개를 쓰면 그물이 들어감)
+      const after = new Map(p.bag);
+      for (const [m, n] of Object.entries(r.cost)) for (const [k, t] of pickMat(after, m, n)) after.set(k, after.get(k) - t);
+      if (!bagRoom(after, r.stock, p.bl)) { client.send('shopNo', fullText(p.bag, r.stock, r.name)); return; }
+    }
     p.c -= makePrice(r, shop);
     for (const [m, n] of Object.entries(r.cost)) {
       for (const [k, t] of pickMat(p.bag, m, n)) {
