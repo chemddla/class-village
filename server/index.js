@@ -6,7 +6,7 @@ import { Server, Room, ServerError } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { schema, MapSchema, ArraySchema, StateView } from '@colyseus/schema';
 import {
-  ANIM, ANIM_MAX, TOOLS, ARROW, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook,
+  ANIM, ANIM_MAX, TOOLS, ARROW, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook, BALLOON, balloonPath, balloonAt, rollGift,
   WORLD, WOODS, STONES, FRUITS, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind,
   FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, SEEDS, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
   PORTALS, PORTAL, portalArrive, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS,
@@ -104,6 +104,12 @@ const Player = schema({
 }, 'Player');
 
 // 땅에 떨어진 과일 (누구나 주울 수 있음)
+// 하늘의 선물 풍선: 지나가는 길(시작·끝, cm)과 지나온 정도 u (0~10000). 새총으로 맞히면 팡 터지고 선물 상자가 떨어진다
+const Balloon = schema({
+  x0: 'int16', z0: 'int16', x1: 'int16', z1: 'int16',
+  u: 'uint16',
+}, 'Balloon');
+
 const Drop = schema({
   x: 'int16', // cm
   z: 'int16', // cm
@@ -155,6 +161,7 @@ const VillageState = schema({
   rocksGone: { map: 'uint8' }, // 곡괭이로 깨뜨려 지금 없는 바위: 바위 번호 → 1
   treesDown: { map: 'uint8' }, // 도끼로 다 베어 쓰러진 나무(밑동만 남음): 나무 번호 → 쓰러진 방향(angleToByte)
   stumpsGone: { map: 'uint8' }, // 삽으로 밑동까지 파낸 나무: 나무 번호 → 1 (다시 자랄 때 함께 사라짐)
+  balloons: { map: Balloon }, // 하늘을 지나가는 선물 풍선 (한 번에 하나)
   plants: { map: Plant }, // 구덩이에 심은 과일·꽃: 번호 → 자리·단계
   fossils: { map: FossilSpot }, // 화석 자리: 번호 → 자리
 }, 'VillageState');
@@ -224,6 +231,29 @@ class VillageRoom extends Room {
     this.state.rocksGone = new MapSchema();
     this.state.treesDown = new MapSchema();
     this.state.stumpsGone = new MapSchema();
+    this.state.balloons = new MapSchema();
+    // 선물 풍선: BALLOON.every 초마다 하나 띄워 life 초 동안 하늘을 가로지르게 한다 (지나온 정도를 1초마다 알림)
+    {
+      const speed = FREE_LOOK ? 'test' : 'real';
+      let nextAt = Date.now() + (FREE_LOOK ? 10 : BALLOON.every[speed]) * 1000; // 테스트 서버는 켜고 10초 뒤 첫 풍선
+      let balloonId = 0;
+      this.clock.setInterval(() => {
+        const now = Date.now();
+        for (const [id, b] of this.state.balloons) {
+          const u = b.u + 10000 / BALLOON.life[speed];
+          if (u >= 10000) this.state.balloons.delete(id); // 끝까지 갔으면 날아가 버림
+          else b.u = Math.round(u);
+        }
+        if (now >= nextAt && this.state.balloons.size === 0) {
+          nextAt = now + BALLOON.every[speed] * 1000;
+          const path = balloonPath(Math.random() * Math.PI * 2, (Math.random() - 0.5) * 30);
+          const b = new Balloon();
+          b.x0 = toCm(path.x0); b.z0 = toCm(path.z0); b.x1 = toCm(path.x1); b.z1 = toCm(path.z1);
+          b.u = 0;
+          this.state.balloons.set(String(++balloonId), b);
+        }
+      }, 1000);
+    }
     TREES_DOWN.clear();
     STUMPS_GONE.clear();
     this.state.plants = new MapSchema();
@@ -763,12 +793,53 @@ class VillageRoom extends Room {
       const d = this.state.drops.get(String(id));
       if (!p || !d) return;
       if (Math.hypot(fromCm(p.x) - fromCm(d.x), fromCm(p.z) - fromCm(d.z)) > GRAB_REACH + 0.4) return;
+      if (d.f === 'gift') { // 선물 상자: 열어서 돈·과일·목재 중 하나 (rollGift)
+        const g = rollGift();
+        let n = g.n;
+        if (g.kind === 'money') p.c = Math.min(MONEY_MAX, (p.c ?? 0) + n);
+        else {
+          n = Math.min(n, bagRoom(p.bag, g.item, p.bl));
+          if (n <= 0) { client.send('gift', ['full', g.item, 0]); return; }
+          p.bag.set(g.item, (p.bag.get(g.item) ?? 0) + n);
+        }
+        this.state.drops.delete(String(id));
+        this.dropAt.delete(String(id));
+        p.xp += XP.grab;
+        client.send('gift', [g.kind, g.item, n]);
+        return;
+      }
       const have = p.bag.get(d.f) ?? 0;
       if (bagRoom(p.bag, d.f, p.bl) <= 0) return;
       this.state.drops.delete(String(id));
       this.dropAt.delete(String(id));
       p.bag.set(d.f, have + 1);
       p.xp += XP.grab;
+    });
+
+    // 선물 풍선 터뜨리기: [풍선 번호]. 새총을 가진 학생이 풍선 아래 땅에서 BALLOON.range 안에 있으면 팡! 선물 상자가 그 아래로 떨어진다
+    this.onMessage('pop', (client, id) => {
+      const p = this.state.players.get(client.sessionId);
+      const b = this.state.balloons.get(String(id));
+      if (!p || !b || !hasTool(p, 'slingshot')) return;
+      const now = Date.now();
+      if (now - (client.userData?.popAt ?? 0) < 500) return;
+      client.userData = { ...client.userData, popAt: now };
+      const at = balloonAt({ x0: fromCm(b.x0), z0: fromCm(b.z0), x1: fromCm(b.x1), z1: fromCm(b.z1) }, b.u / 10000);
+      if (Math.hypot(at.x - fromCm(p.x), at.z - fromCm(p.z)) > BALLOON.range + 3) return;
+      this.state.balloons.delete(String(id));
+      // 상자가 떨어질 자리: 풍선 바로 아래가 물·나무 같은 막힌 곳이면 쏜 학생 쪽으로 조금씩 당긴다
+      let gx = at.x;
+      let gz = at.z;
+      for (let k = 0; k < 20 && isBlocked(gx, gz, 0.3); k++) { gx += (fromCm(p.x) - gx) * 0.15; gz += (fromCm(p.z) - gz) * 0.15; }
+      const d = new Drop();
+      d.x = toCm(gx);
+      d.z = toCm(gz);
+      d.f = 'gift';
+      d.k = -1;
+      const did = String(++this.dropId);
+      this.state.drops.set(did, d);
+      this.dropAt.set(did, now + DROP_LIFE * 1000 * 3); // 선물은 오래 남겨 둔다
+      this.broadcast('pop', [String(id), toCm(at.x), toCm(at.y), toCm(at.z), client.sessionId]);
     });
 
     // 과일 먹기: [과일 이름]. 가방에서 하나 뺀다 (체력은 화면이 세므로 화면이 채운다)

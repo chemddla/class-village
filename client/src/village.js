@@ -5,7 +5,7 @@ import {
   WORLD, HALF, LAKES, lakeEdge, lakeDist, MEADOWS, terrainH, PLOTS, plotSign, HOUSE_LOTS, HOUSE_LOT, ROADS, onRoad, inPlaza, BRIDGE, SPAWN, PLAZA, PLAZA_PAVED, RIVER_HALF_WIDTH, RIVER_BANK_CLEAR, riverCenterZ,
   islandN, shoreN, islandRadius, BEACH, FISH, FISH_APPROACH, LURE_HESITATE, NIBBLE_MS, shadowLen, rollFish, NOTICE,
   fruitOf, FIELD_POND, inField, FRUIT_MAX, PORTALS, WOOD_BY_ID, LIFE_SPOTS, STONE_BY_ID, rockStone, DIG_HOLE, ROCKS_GONE, TREES_DOWN,
-  FOSSIL_BY_ID, FLOWER_BY_ID, SEED_BY_ID, FLOWER_COLORS, WILD_ROSE_COLORS, BUG_BY_ID,
+  FOSSIL_BY_ID, FLOWER_BY_ID, SEED_BY_ID, FLOWER_COLORS, WILD_ROSE_COLORS, balloonAt, BUG_BY_ID,
 } from '../../shared/world.js';
 import { LOOT_BY_ID } from '../../shared/loot.js';
 import { CRAFT_BY_ID } from '../../shared/ages.js';
@@ -1437,7 +1437,23 @@ function fossilParts(fo) {
         (c, x, y, z) => c.multiplyScalar(Math.abs(Math.sin(Math.atan2(z, x) * 5 + y * 30)) < 0.12 ? 0.75 : 1))];
   }
 }
+// 선물 상자: 리본을 십자로 두르고 위에 나비 리본 (풍선에 매달려 오던 것과 같은 모양)
+function giftParts(c = 0xff8fb1, rib = 0xfff1a8, k = 1) {
+  const s = 0.11 * k;
+  return [
+    tint(new THREE.BoxGeometry(s * 2, s * 1.7, s * 2).translate(0, s * 0.85, 0), c, (cc, x, y) => cc.multiplyScalar(0.9 + y * 0.8 / k)),
+    tint(new THREE.BoxGeometry(s * 2.18, s * 0.4, s * 2.18).translate(0, s * 1.7, 0), c, (cc) => cc.multiplyScalar(1.05)), // 뚜껑
+    tint(new THREE.BoxGeometry(s * 0.42, s * 1.9, s * 2.22).translate(0, s * 0.95, 0), rib),
+    tint(new THREE.BoxGeometry(s * 2.22, s * 1.9, s * 0.42).translate(0, s * 0.95, 0), rib),
+    tint(new THREE.TorusGeometry(s * 0.35, s * 0.13, 6, 10).scale(1, 0.8, 0.6).rotateZ(0.6).translate(-s * 0.3, s * 2.05, 0), rib),
+    tint(new THREE.TorusGeometry(s * 0.35, s * 0.13, 6, 10).scale(1, 0.8, 0.6).rotateZ(-0.6).translate(s * 0.3, s * 2.05, 0), rib),
+  ];
+}
 function groundItem(f) {
+  if (f === 'gift') {
+    if (!groundItemCache.has(f)) groundItemCache.set(f, mergeGeometries(giftParts(0xff8fb1, 0xfff1a8, 1.2)));
+    return groundItemCache.get(f);
+  }
   const fo = FOSSIL_BY_ID[f];
   if (fo) {
     if (!groundItemCache.has(f)) {
@@ -1793,6 +1809,107 @@ function fossilMarkTexture() {
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
   return map;
+}
+// ── 선물 풍선: 알록달록 풍선 세 개가 선물 상자를 매달고 하늘을 천천히 가로지른다 (자리는 shared/world.js balloonAt) ──
+// 서버가 1초마다 알려 주는 지나온 정도(u)를 사이사이 부드럽게 이어 그린다. pop: 팡 터지면 풍선이 사라진다 (상자는 떨어지는 물건으로 따로)
+const BALLOON_COLORS = [0xff7fa6, 0xffd54f, 0x7ec8ff, 0xb39dff, 0x8be0a4];
+function balloonMesh(id) {
+  const g = new THREE.Group();
+  const mat = toon(0xffffff, { vertexColors: true });
+  const parts = [];
+  const c0 = Number(id) % BALLOON_COLORS.length;
+  const top = 1.25; // 상자 위로 풍선이 떠 있는 높이 (m)
+  for (const [k, [x, y, z]] of [[0, [0, top + 0.25, 0]], [1, [-0.32, top, 0.12]], [2, [0.3, top - 0.05, -0.1]]]) {
+    const col = BALLOON_COLORS[(c0 + k) % BALLOON_COLORS.length];
+    // 물방울 모양 풍선 + 왼쪽 위 반짝 + 아래 매듭
+    parts.push(tint(new THREE.SphereGeometry(0.34, 16, 12).scale(1, 1.18, 1).translate(x, y, z), col,
+      (c, X, Y, Z) => { c.multiplyScalar(0.85 + (Y - y) * 0.5); if (Math.hypot(X - x + 0.12, Y - y - 0.18, Z - z - 0.22) < 0.09) c.lerp(new THREE.Color(0xffffff), 0.7); }));
+    parts.push(tint(new THREE.ConeGeometry(0.05, 0.07, 8).rotateX(Math.PI).translate(x, y - 0.42, z), col));
+    // 끈: 매듭에서 상자 위까지
+    const from = new THREE.Vector3(x, y - 0.45, z);
+    const to = new THREE.Vector3(0, 0.25, 0);
+    const len = from.distanceTo(to);
+    const str = new THREE.CylinderGeometry(0.006, 0.006, len, 4).translate(0, len / 2, 0).rotateX(Math.PI / 2); // 끈이 +Z 를 따라 놓이게 한 뒤
+    str.lookAt(from.clone().sub(to)); // 매듭 쪽으로 돌린다
+    parts.push(tint(str.translate(to.x, to.y, to.z), 0xf5f0e6));
+  }
+  parts.push(...giftParts(BALLOON_COLORS[(c0 + 3) % BALLOON_COLORS.length], 0xffffff, 1));
+  const mesh = new THREE.Mesh(mergeGeometries(parts.map((q) => (q.index ? q.toNonIndexed() : q))), mat);
+  addOutline(mesh, 0.02);
+  g.add(mesh);
+  return g;
+}
+function buildBalloons(group) {
+  const list = new Map(); // 번호 → { g, path, u, shown, rate, at }
+  let t = 0;
+  return {
+    add(id, path, u) {
+      const g = balloonMesh(id);
+      group.add(g);
+      list.set(id, { g, path, u, shown: u, rate: 0, at: t, gone: -1 });
+    },
+    // 서버가 알려 준 지나온 정도: 앞의 값과의 차이로 빠르기를 어림해 사이를 부드럽게 잇는다
+    sync(id, u) {
+      const b = list.get(id);
+      if (!b) return;
+      const dt = t - b.at;
+      if (dt > 0.2) b.rate = Math.max(0, (u - b.u) / dt);
+      b.u = u;
+      b.at = t;
+    },
+    // 팡(pop) 이면 바로 없애고, 끝까지 가서 사라지면 위로 날아가며 작아진다
+    remove(id, pop) {
+      const b = list.get(id);
+      if (!b) return;
+      if (pop) { group.remove(b.g); list.delete(id); } else b.gone = 0;
+    },
+    // 지금 하늘의 풍선 자리 { id: { x, y, z } } (새총 겨누기·맞히기용)
+    where(id) { const b = list.get(id); return b ? b.pos : null; },
+    all() { return [...list].filter(([, b]) => b.gone < 0).map(([id, b]) => [id, b.pos]); },
+    update(dt) {
+      t += dt;
+      for (const [id, b] of list) {
+        const want = Math.min(1, b.u + b.rate * (t - b.at));
+        b.shown += (want - b.shown) * Math.min(1, dt * 3);
+        const p = balloonAt(b.path, b.shown, t);
+        if (b.gone >= 0) {
+          b.gone += dt;
+          p.y += b.gone * 3;
+          b.g.scale.setScalar(Math.max(0, 1 - b.gone / 1.5));
+          if (b.gone > 1.5) { group.remove(b.g); list.delete(id); continue; }
+        }
+        b.pos = p;
+        b.g.position.set(p.x, p.y - 1.4, p.z); // 상자가 아래, 풍선이 위 (balloonAt 은 풍선 높이)
+        b.g.rotation.z = Math.sin(t * 1.1 + Number(id)) * 0.06;
+        b.g.rotation.x = Math.sin(t * 0.9 + Number(id) * 2) * 0.05;
+      }
+    },
+  };
+}
+// 새총 돌멩이: from 에서 맞힐 곳(target(): 움직이는 풍선이면 매번 새 자리)까지 살짝 휘며 날아가 닿으면 hit()
+function buildShots(group) {
+  const geo = new THREE.SphereGeometry(0.06, 8, 6);
+  const mat = toon(0xb8a990);
+  const list = [];
+  return {
+    shoot(from, target, hit, speed = 24) {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.copy(from);
+      group.add(m);
+      list.push({ m, from: from.clone(), target, hit, t: 0, dur: Math.max(0.15, from.distanceTo(target()) / speed) });
+    },
+    update(dt) {
+      for (let i = list.length - 1; i >= 0; i--) {
+        const s = list[i];
+        s.t += dt;
+        const k = Math.min(1, s.t / s.dur);
+        const to = s.target();
+        s.m.position.lerpVectors(s.from, to, k);
+        s.m.position.y += Math.sin(k * Math.PI) * 0.6; // 살짝 휘어 날아감
+        if (k >= 1) { group.remove(s.m); list.splice(i, 1); s.hit?.(to); }
+      }
+    },
+  };
 }
 function buildFossilMarks(group) {
   const geo = fossilMarkGeometry();
@@ -2470,6 +2587,8 @@ export function buildVillage(scene, { low = false } = {}) {
   const holes = buildHoles(live);
   const plants = buildPlants(live);
   const fossilMarks = buildFossilMarks(live);
+  const balloons = buildBalloons(live);
+  const shots = buildShots(live);
   buildMeadow(into, { low });
   const plotLabels = {}; // 건물 터 id → 이름표
   buildPlots(group, labels, plotLabels);
@@ -2537,6 +2656,8 @@ export function buildVillage(scene, { low = false } = {}) {
     holes, // 삽으로 판 구덩이 (서버 상태를 따라 그림)
     plants, // 구덩이에 심은 과일·꽃 (서버 상태를 따라 그림)
     fossilMarks, // 화석 자리 (땅의 금)
+    balloons, // 하늘의 선물 풍선
+    shots, // 새총 돌멩이
     // 매 장면: 시간(풀잎·구름·물결), 강물 흐름, 맞은 나무·바위 흔들림
     update(dt, t, frustum) {
       TIME.value = t;
@@ -2545,6 +2666,8 @@ export function buildVillage(scene, { low = false } = {}) {
       clouds(dt);
       sea(t);
       fishShadows.update(dt, t);
+      balloons.update(dt);
+      shots.update(dt);
       lure.update(dt);
       bugs.update(dt, t);
       drops.update(dt);

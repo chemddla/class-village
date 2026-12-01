@@ -1424,6 +1424,21 @@ function fossilShow(u, P) {
 
 // 물 주기: 물뿌리개를 앞으로 내밀어 손목을 꺾어 기울이고 → 좌우로 살랑살랑 흔들며 물을 뿌리고 → 바로 세워 내린다
 // (물이 나오기 시작하는 때가 hitAt: main.js 가 서버에 알리고 물방울을 뿌린다)
+// 새총 쏘기: 오른손으로 새총을 하늘로 쳐들고, 왼손으로 고무줄을 턱 앞까지 당겼다가(조준) 탁 놓는다 (놓는 때가 hitAt) → 내린다
+function sling(u, P) {
+  const up = kf(u, [0, 0], [0.2, 1, 'out'], [0.8, 1], [1, 0]);
+  const pull = kf(u, [0.12, 0], [0.42, 1], [0.5, 1], [0.54, 0, 'out'], [1, 0]); // 당김 → 탁 놓음
+  P['shoulderR.rx'] = -2.0 * up;
+  P['shoulderR.rz'] = -0.15 * up;
+  P['elbowR.rx'] = -0.1 * up;
+  P['shoulderL.rx'] = -1.4 * up - 0.3 * pull;
+  P['shoulderL.rz'] = 0.25 * up;
+  P['elbowL.rx'] = -0.6 * up - 1.1 * pull; // 당길 때 팔꿈치를 접어 손이 턱 앞으로
+  P['spine.rx'] = -0.12 * up; // 하늘을 보려 살짝 젖힘
+  P['head.rx'] = -0.35 * up;
+  P['root.py'] = kf(u, [0.5, 0], [0.56, 0.01], [0.66, 0]); // 놓는 순간 살짝 들썩
+}
+
 function water(u, P) {
   const up = kf(u, [0, 0], [0.2, 1, 'out'], [0.78, 1], [1, 0]);
   const pour = kf(u, [0.12, 0], [0.26, 1], [0.72, 1], [0.86, 0]);
@@ -1979,6 +1994,7 @@ Object.assign(ACTIONS, {
   fishCatch: { duration: 1.3, hitAt: 0.3, equip: 'rod', expression: 'grin', fn: fishCatch },
   fossilShow: { duration: 2.6, equip: 'none', expression: 'grin', fn: fossilShow },
   water: { duration: 1.8, hitAt: 0.24, equip: 'can', expression: 'grin', fn: water },
+  slingshot: { duration: 1.1, hitAt: 0.52, equip: 'slingshot', fn: sling },
   // 던지기 → 입질 대기 → 낚아채기를 한 번에 (5초)
   fish: {
     duration: 5, hitAt: 0.84, equip: 'rod',
