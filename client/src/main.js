@@ -2259,38 +2259,66 @@ for (const [panel, close] of [[ui.inv], [dexPanel], [infoPanel], [skillPanel], [
   attach();
   new MutationObserver(attach).observe(panel, { childList: true });
 }
-for (const panel of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, $id('look-panel'), $id('build-panel')]) { // 인벤토리·도감·꾸미기 창: 제목줄을 잡고 끌면 옮겨진다 (칸 안 물건 끌기와 안 겹치게 제목줄만)
+// 창 끌어 옮기기: 메뉴에서 여는 창(가방·도감·내 정보·스킬·퀘스트·꾸미기·진행상황·조작키)과 공사 창.
+// 제목줄은 잡자마자 끌린다. 창의 빈 곳(버튼·입력칸·칸 안 물건이 아닌 곳)도 잡고 6px 넘게 움직이면 끌린다:
+// 조금도 안 움직이고 떼면 그냥 누른 것이라 창 안 단추·칸 누르기와 안 겹친다. 손가락으로 창 안을 쓸면 창 안 스크롤이 먼저다
+// fixed: 메뉴 옆에 붙어 펼쳐지는 칸(진행상황·조작키)은 한 번 옮기면 화면 기준 자리로 바꾼다
+const NO_DRAG = 'button, input, select, textarea, a, summary, label, [draggable="true"], .win-x';
+function makeDraggable(panel, { fixed = false } = {}) {
   let drag = null;
   const key = `panelPos:${panel.id}`;
-  const saved = store.get(localStorage, key)?.split(',').map(Number);
-  if (saved?.length === 2 && saved.every(Number.isFinite)) { // 화면이 작아졌어도 제목줄은 보이게
-    panel.style.left = `${Math.max(0, Math.min(innerWidth - 80, saved[0]))}px`;
-    panel.style.top = `${Math.max(0, Math.min(innerHeight - 40, saved[1]))}px`;
-    panel.style.right = 'auto';
-  }
-  panel.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('h3') !== panel.querySelector('h3')) return; // 맨 위 제목줄만
-    e.preventDefault();
-    e.stopPropagation();
-    panel.setPointerCapture(e.pointerId);
-    const r = panel.getBoundingClientRect();
-    drag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
-  });
-  panel.addEventListener('pointermove', (e) => {
-    if (!drag) return;
+  const place = (x, y) => {
     const s = panel.style;
-    s.left = `${Math.max(0, Math.min(innerWidth - panel.offsetWidth, e.clientX - drag.dx))}px`;
-    s.top = `${Math.max(0, Math.min(innerHeight - 40, e.clientY - drag.dy))}px`;
+    if (fixed) s.position = 'fixed';
+    s.left = `${Math.max(0, Math.min(innerWidth - Math.min(panel.offsetWidth || 80, innerWidth), x))}px`;
+    s.top = `${Math.max(0, Math.min(innerHeight - 40, y))}px`; // 화면이 작아졌어도 제목줄은 보이게
     s.right = 'auto';
-  });
-  const end = () => {
-    if (!drag) return;
-    drag = null;
-    if (panel.style.left) store.set(localStorage, key, `${parseFloat(panel.style.left)},${parseFloat(panel.style.top)}`);
   };
-  panel.addEventListener('pointerup', end);
-  panel.addEventListener('pointercancel', end);
+  const saved = store.get(localStorage, key)?.split(',').map(Number);
+  if (saved?.length === 2 && saved.every(Number.isFinite)) place(saved[0], saved[1]);
+  panel.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    const title = panel.querySelector('h3');
+    const onTitle = title && e.target.closest('h3') === title && !e.target.closest('.win-x');
+    if (!onTitle) {
+      if (e.target.closest(NO_DRAG)) return;
+      if (e.target === panel && e.offsetX > panel.clientWidth) return; // 스크롤 막대
+    }
+    const r = panel.getBoundingClientRect();
+    drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, x: e.clientX, y: e.clientY, on: onTitle, id: e.pointerId };
+    if (onTitle) {
+      e.preventDefault();
+      e.stopPropagation();
+      panel.setPointerCapture(e.pointerId);
+    }
+  });
+  // 움직임·떼기는 창 밖에서도 받는다: 빈 곳을 잡고 빠르게 끌면 손이 첫 움직임 전에 창 밖으로 나간다
+  addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.on) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+      drag.on = true;
+      panel.setPointerCapture(e.pointerId);
+    }
+    e.preventDefault();
+    place(e.clientX - drag.dx, e.clientY - drag.dy);
+  });
+  const end = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const moved = drag.on;
+    drag = null;
+    if (!moved) return;
+    if (panel.style.left) store.set(localStorage, key, `${parseFloat(panel.style.left)},${parseFloat(panel.style.top)}`);
+    // 끌고 나서 손을 뗄 때 따라오는 누르기(click)는 버린다: 그 자리 단추가 눌리지 않게 (click 은 손을 뗀 바로 뒤에 온다)
+    const eat = (c) => { c.stopPropagation(); c.preventDefault(); };
+    addEventListener('click', eat, { capture: true, once: true });
+    setTimeout(() => removeEventListener('click', eat, { capture: true }), 0);
+  };
+  addEventListener('pointerup', end);
+  addEventListener('pointercancel', end);
 }
+for (const panel of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, $id('look-panel'), $id('build-panel')]) makeDraggable(panel);
+for (const panel of [$id('progress-list'), $id('keys-list')]) makeDraggable(panel, { fixed: true });
 addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.isComposing || document.activeElement === chatInput) return;
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
