@@ -217,6 +217,9 @@ function deployTest(target) {
     if (code === 0) {
       fs.writeFileSync(DEPLOYED_FILE, target);
       console.log(`[live] ${stamp()} 테스트판에 올림: ${target.slice(0, 7)} → https://test.class-village.duckdns.org`);
+    } else if (code === 3) { // 테스트판에 학생이 여럿 있음 (deploy.sh): 수업이 끝날 때까지 1분마다 다시 본다
+      deployFailAt = Date.now();
+      console.log(`[live] ${stamp()} 테스트판에 학생이 들어와 있어 나중에 올림: ${target.slice(0, 7)}`);
     } else {
       deployFailAt = Date.now(); // 1분 뒤 다시 시도 (서버가 잠깐 안 될 때 계속 두드리지 않게)
       console.warn(`[live] ${stamp()} 테스트판에 올리기 실패 (코드 ${code}, 1분 뒤 다시):\n${out.trim().split('\n').slice(-6).join('\n')}`);

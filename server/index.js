@@ -210,6 +210,9 @@ class VillageRoom extends Room {
     this.classCode = classes.cleanCode(options.classCode);
     if (this.classCode && !classes.classExists(this.classCode)) throw new ServerError(4004, '이 학급 코드는 없어요. 선생님께 다시 물어봐요');
     rooms.add(this);
+    // 입장 예약(자리 잡기) 뒤 실제로 붙기까지 기다리는 시간: 기본 15초는 느린 기기가 마을을 만드느라 늦게 붙으면 넘겨
+    // 'seat reservation expired' 로 한 번 튕겼다 (2026-12-01 수업 기록)
+    this.setSeatReservationTime(30);
     this.replaced = new Set(); // 같은 학생이 다른 기기로 들어와 밀려난 자리 (기다리지 않고 지운다)
     this.clock.setInterval(() => this.saveAll(), SAVE_EVERY);
     this.setState(new VillageState());
@@ -1528,6 +1531,11 @@ const httpServer = http.createServer((req, res) => {
   if (req.url === '/' || req.url === '/health') {
     res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
     res.end('마을 서버 동작 중');
+  }
+  // 지금 접속한 수 (숫자만): tools/deploy.sh 가 테스트판을 올리기 전에 서버 안에서만 묻는다 (수업 중이면 다시 켜지 않으려고)
+  if (req.url === '/online') {
+    res.writeHead(200, { 'content-type': 'text/plain' });
+    res.end(String(connectedCount()));
   }
 });
 
