@@ -43,6 +43,12 @@ jobs:
             done
             echo "-- 0.3초 넘게 멈춤: $(grep -c '\[멈춤\]' <<<"$L")번, 이름 지움 (최근 20줄)"
             grep '\[멈춤\]' <<<"$L" | tail -20 | sed -E 's/^\[멈춤\] .* ([0-9.]+초 · 계산)/\1/'
+            echo "-- 멈춤 때 가장 오래 돈 코드 (많은 순)"
+            grep '\[멈춤\]' <<<"$L" | grep -oE '코드 [0-9]+\|[0-9]+\|[^;]*' | sed -E 's/^코드 [0-9]+\|[0-9]+\|//; s/:-?[0-9]+:[0-9]+$//' | sort | uniq -c | sort -rn | head -10
+            J=$(journalctl -u $S --since "-${H}h" -o short-iso 2>/dev/null)
+            echo "-- 들어온 횟수, 분마다 (최근 30분)"; grep ' 입장: ' <<<"$J" | cut -c12-16 | uniq -c | tail -30
+            echo "-- 재접속 이유"; grep -oE '재접속: .*' <<<"$J" | sed -E 's/^재접속: .* · (.*) · [0-9.]+초 만에$/\1/' | sort | uniq -c | sort -rn
+            echo "-- 나간 이유"; grep -oE '퇴장: .*' <<<"$J" | sed -E 's/^퇴장: .*\(현재 [0-9]+명\)( · )?//' | sort | uniq -c | sort -rn
             echo "-- 에러 (최근 30줄)"
             journalctl -u $S --since "-${H}h" -p err -o short-iso --no-pager 2>/dev/null | tail -30 | cut -c1-300
           done
