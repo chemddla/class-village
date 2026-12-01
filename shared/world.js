@@ -432,7 +432,14 @@ export const ROADS = [
   [49, 51, -5.5, 1.5], // 동쪽 큰길 → 동쪽 다리 터
   [-3, -1.5, 22.5, 24.5], // 남쪽 큰길 → 마을회관 앞
 ];
-export const onRoad = (x, z, margin = 0) => ROADS.some(([x0, x1, z0, z1]) => x > x0 - margin && x < x1 + margin && z > z0 - margin && z < z1 + margin);
+// (some + 배열 풀어 쓰기는 느리다: 마을 땅을 만들 때 꼭짓점 36만 개마다 불려 0.24초가 들었다)
+export function onRoad(x, z, margin = 0) {
+  for (let i = 0; i < ROADS.length; i++) {
+    const r = ROADS[i];
+    if (x > r[0] - margin && x < r[1] + margin && z > r[2] - margin && z < r[3] + margin) return true;
+  }
+  return false;
+}
 
 // 건물 터 (학생들이 재료를 모아 함께 짓는 자리, 위치 고정). door: 길이 있는 쪽 (표지판이 그쪽에 선다) 'n' -z · 's' +z · 'w' -x · 'e' +x
 export const PLOTS = [

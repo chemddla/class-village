@@ -351,6 +351,25 @@ export function cullMesh(mesh, tall = 3) {
   return mesh;
 }
 
+// 땅 격자 (xz 평면, 한 변 size m 를 seg 칸으로): new PlaneGeometry(size, size, seg, seg).rotateX(-90°) 와 꼭짓점 자리·삼각형 순서가 같다.
+// PlaneGeometry 는 숫자를 하나씩 일반 배열에 모았다가 옮기고 돌리기까지 해서, 36만 꼭짓점 마을 땅에서 0.1초가 들었다 (uv·법선은 만들지 않는다: 법선은 부른 쪽이 구한다)
+export function gridGeometry(size, seg) {
+  const n = seg + 1, half = size / 2, step = size / seg;
+  const pos = new Float32Array(n * n * 3);
+  for (let iy = 0, k = 0; iy < n; iy++) for (let ix = 0; ix < n; ix++, k += 3) { pos[k] = ix * step - half; pos[k + 2] = iy * step - half; }
+  const idx = new (n * n > 65535 ? Uint32Array : Uint16Array)(seg * seg * 6);
+  for (let iy = 0, k = 0; iy < seg; iy++) {
+    for (let ix = 0; ix < seg; ix++, k += 6) {
+      const a = ix + n * iy, b = ix + n * (iy + 1);
+      idx[k] = a; idx[k + 1] = b; idx[k + 2] = a + 1; idx[k + 3] = b; idx[k + 4] = b + 1; idx[k + 5] = a + 1;
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  return geo;
+}
+
 // 넓은 땅(PlaneGeometry, 한 변 seg 칸)을 한 장으로 두면 화면 밖까지 늘 다 그린다 (마을 땅 26만 삼각형):
 // 꼭짓점은 함께 쓰고 삼각형만 TILE 칸(30m)씩 나눈 조각으로 그려 화면 밖 조각은 빠지게 한다
 export function tiled(geo, seg, material) {

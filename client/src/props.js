@@ -37,11 +37,15 @@ export function shadeFacets(geo, seed = 0) {
   return geo;
 }
 
+// 종류 → 자리 잡기 전 조각들: 같은 종류는 모양이 같으니 한 번만 만들고 베껴 쓴다 (소품 수백 개를 하나하나 새로 빚느라 들어올 때 느렸다)
+const kindParts = new Map();
 export function propParts(o) {
   const at = (g) => g.rotateY(o.rot).scale(o.s, o.s, o.s).translate(o.x, 0, o.z);
-  const local = [];
+  let local = kindParts.get(o.kind);
+  const fresh = !local;
+  if (fresh) kindParts.set(o.kind, (local = []));
   const p = (g, col) => local.push(paint(ni(g), col));
-  switch (o.kind) {
+  if (fresh) switch (o.kind) {
     case 'log': // 쓰러진 통나무: 옆으로 누운 줄기 + 밝은 나이테 마구리 + 이끼 한 줌
       p(new THREE.CylinderGeometry(0.28, 0.3, 2.2, 10).rotateZ(Math.PI / 2).translate(0, 0.27, 0), 0x9a6a45);
       for (const k of [-1, 1]) p(new THREE.CircleGeometry(0.26, 10).rotateY(k * Math.PI / 2).translate(k * 1.105, 0.27, 0), 0xe8c48a);
@@ -82,7 +86,7 @@ export function propParts(o) {
       break;
     default: break;
   }
-  const parts = local.map(at);
+  const parts = local.map((g) => at(g.clone()));
   // 바위 언덕: 큰 각진 덩이 여럿 (자리는 outcropStones, 부딪힘과 같게)
   if (o.kind === 'outcrop') {
     for (const [k, b] of outcropStones(o).entries()) {

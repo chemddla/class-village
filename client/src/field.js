@@ -183,7 +183,8 @@ function buildProps(group) {
 function grassy(x, z) {
   if (toEdge(x, z) < 0.5 || dirt(x, z) > -0.4) return false;
   if (Math.hypot(x - FIELD_POND.x, z - FIELD_POND.z) < FIELD_POND.r + 0.8) return false;
-  for (const o of FIELD_MAP.colliders) if (Math.hypot(x - o.x, z - o.z) < o.r + 0.2) return false;
+  // 제곱으로 견준다 (hypot 은 느리다: 풀 자리 후보 수만 개 × 부딪힘 수백 개)
+  for (const o of FIELD_MAP.colliders) { const dx = x - o.x, dz = z - o.z, r = o.r + 0.2; if (dx * dx + dz * dz < r * r) return false; }
   return true;
 }
 

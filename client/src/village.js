@@ -12,7 +12,7 @@ import { CRAFT_BY_ID } from '../../shared/ages.js';
 import { buildPortal } from './portal.js';
 import { drawFossil } from './fossil-art.js';
 import {
-  toon, windToon, swayToon, reedToon, basic, paint, vertexColorToon, addOutline, TIME, instancedCells, cullCells, cullMesh, tiled, curveDrop, TREE_TALL, CURVE, VIEW,
+  toon, windToon, swayToon, reedToon, basic, paint, vertexColorToon, addOutline, TIME, instancedCells, cullCells, cullMesh, tiled, gridGeometry, curveDrop, TREE_TALL, CURVE, VIEW,
 } from './materials.js';
 import { propParts, stoneGeometry, shadeFacets } from './props.js';
 import { makeLabel } from './label.js';
@@ -37,7 +37,7 @@ function noise(x, z) {
 function buildGround() {
   const size = 2 * HALF + 60; // 섬 모서리(가운데에서 약 HALF + 55m)까지 덮게
   const seg = Math.round(size / 0.5); // 0.5m 간격
-  const geo = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2);
+  const geo = gridGeometry(size, seg);
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
   const c = new THREE.Color();
@@ -838,8 +838,9 @@ function grassy(x, z) {
   if (lakeDist(x, z) < 1.5) return false; // 호숫가도
   for (const p of PLOTS) if (Math.abs(x - p.x) < p.w / 2 + 0.6 && Math.abs(z - p.z) < p.d / 2 + 0.6) return false;
   for (const l of HOUSE_LOTS) if (Math.abs(x - l.x) < HOUSE_LOT.w / 2 + 0.2 && Math.abs(z - l.z) < HOUSE_LOT.d / 2 + 0.2) return false;
-  for (const t of WORLD.trees) if (Math.hypot(x - t.x, z - t.z) < t.r * 0.6) return false;
-  for (const r of WORLD.rocks) if (Math.hypot(x - r.x, z - r.z) < r.r * 0.9) return false;
+  // 제곱으로 견준다 (hypot 은 느리다: 꽃 자리 후보 수만 개 × 나무·바위 수백 개)
+  for (const t of WORLD.trees) { const dx = x - t.x, dz = z - t.z, r = t.r * 0.6; if (dx * dx + dz * dz < r * r) return false; }
+  for (const k of WORLD.rocks) { const dx = x - k.x, dz = z - k.z, r = k.r * 0.9; if (dx * dx + dz * dz < r * r) return false; }
   return true;
 }
 
