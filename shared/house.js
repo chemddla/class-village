@@ -201,12 +201,17 @@ export function cannotUpHouse(h, { bag, lv = 0, shop = 0, money = 0 }) {
   if (money < houseUpPrice(h, shop)) return '돈이 모자라요';
   return '';
 }
-// 레벨을 올리며 방이 사방으로 커진다: 가구는 세상 자리 그대로 (칸 번호만 민다)
+// 레벨을 올리며 방이 사방으로 커진다: 바닥 가구는 세상 자리 그대로 (칸 번호만 민다), 벽 가구는 제 벽을 따라 나간다
 export function upHouse(h) {
   const [W, D] = roomSize(h);
   h.lv = (h.lv ?? 1) + 1;
   const [W2, D2] = roomSize(h);
-  for (const f of h.furn) { f[1] += (W2 - W) / 2; f[2] += (D2 - D) / 2; }
+  const [dx, dz] = [(W2 - W) / 2, (D2 - D) / 2];
+  for (const f of h.furn) {
+    const wall = furnDef(f[0])?.wall;
+    f[1] += wall && f[3] === 1 ? 0 : wall && f[3] === 3 ? 2 * dx : dx; // 왼쪽 벽은 x 0 그대로 · 오른쪽 벽은 끝까지
+    f[2] += wall && f[3] === 0 ? 0 : wall && f[3] === 2 ? 2 * dz : dz; // 앞 벽은 z 0 그대로 · 뒤 벽은 끝까지
+  }
 }
 
 export const newHome = () => ({ parts: [], roof: null, trim: null, furn: [], door: 0, lv: 1 });

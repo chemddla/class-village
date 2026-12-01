@@ -152,6 +152,14 @@ import('./world.js').then(({ HOUSE_LOTS, HOUSE_LOT }) => {
   assert.equal(up.lv, 2);
   assert.deepEqual(roomSize(up), [12, 8]);
   assert.deepEqual(furnWorld(7, up, up.furn[0][1], up.furn[0][2]), was);
+  // 벽 가구는 넓어진 방의 제 벽에 그대로 붙는다 (앞 · 왼쪽 · 뒤 · 오른쪽)
+  const hung = { ...structuredClone(bare), furn: [] };
+  for (const [x, z, r] of [[1, 0, 0], [0, 3, 1], [2, 7, 2], [7, 3, 3]]) assert.equal(putFurn(hung, 'frame', x, z, r), '');
+  for (let i = 0; i < 4; i++) {
+    upHouse(hung);
+    const again = { ...structuredClone(hung), furn: [] };
+    for (const f of hung.furn) assert.equal(putFurn(again, ...f.slice(0, 4)), '', `Lv${hung.lv} 벽 가구 ${f}`);
+  }
   assert.ok(ROOM_SIZE.every(([w, dd]) => w * FC < 19 && dd * FC < 19 && w % 2 === 0));
   assert.match(cannotUpHouse(newHome(), { bag: new Map(), lv: 5 }), /문 있는/);
   assert.match(cannotUpHouse(h, { bag: new Map(), lv: 1 }), /가구 공방이 Lv2/);
