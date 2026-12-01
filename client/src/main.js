@@ -2473,6 +2473,12 @@ const pendingChars = new Map(); // 학생 id → { p, done, char, toned, ready }
 const spareChars = new Map(); // 이름|색|외형 → { char, at }
 const SPARE_MS = 60000;
 const charKey = (p) => `${p.name}|${p.color}|${p.look}`;
+// 텍스처를 화면에 처음 나올 때가 아니라 만들 때 미리 올린다 (compileAsync 는 셰이더만 준비한다).
+// 안 하면 모여 있는 친구들이 한꺼번에 화면에 들어오는 순간(카메라를 돌림) 텍스처 200여 장을 한 장면에 올리느라 0.3초 멈췄다
+// (2026-12-01 기록 '새 텍스처 216 · 그리기 193ms'). 이미 올린 것은 건너뛴다
+function uploadTextures(root) {
+  root.traverse((o) => { for (const m of [].concat(o.material ?? [])) for (const k in m) if (m[k]?.isTexture) renderer.initTexture(m[k]); });
+}
 function buildPending() {
   const now = performance.now();
   for (const [k, s] of spareChars) if (now - s.at > SPARE_MS) { s.char.dispose(); spareChars.delete(k); }
@@ -2489,6 +2495,7 @@ function buildPending() {
       b.toned = true;
       const ok = () => { b.ready = true; };
       renderer.compileAsync(b.char.root, camera, scene).then(ok, ok);
+      uploadTextures(b.char.root);
       return;
     }
     if (!b.ready) continue; // 셰이더 준비를 기다리는 동안 다음 학생 것을 만든다
@@ -3207,9 +3214,11 @@ addEventListener('pagehide', () => { try { room?.send('bye', byeWhy); } catch { 
 
 // 새로고침·화면 꺼짐·서버 재시작 뒤에는 입장 화면 없이 자동으로 원래 자리로 돌아감 (이 탭에서 한 번 들어왔으면)
 // (새로고침 때는 위에서 자리를 비우므로, 기억해 둔 이름·외형·위치로 새로 들어간다)
+let autoResume = false; // 자동으로 돌아오는 중: 로딩 화면을 내 캐릭터가 나올 때까지 둔다
 if (store.get(sessionStorage, 'joined') && join.canResume()) {
   ui.join.classList.add('hidden');
-  resume().then((how) => (how === 'denied' ? backToJoin('개인 코드가 바뀌었거나 학급이 없어졌어요. 선생님께 확인하고 다시 넣어 주세요', true) : resumed()));
+  autoResume = true;
+  resume().then((how) => (how === 'denied' ? (autoResume = false, backToJoin('개인 코드가 바뀌었거나 학급이 없어졌어요. 선생님께 확인하고 다시 넣어 주세요', true)) : resumed()));
 }
 
 // ── 내 캐릭터 움직이기 ──
@@ -3601,6 +3610,7 @@ function setMapSize(px) {
 }
 const viewFrustum = new THREE.Frustum();
 const loading = document.getElementById('loading');
+let firstDrawn = false;
 const viewMatrix = new THREE.Matrix4();
 const viewSphere = new THREE.Sphere(new THREE.Vector3(), 3); // 캐릭터 + 머리 위 이름·든 물건·휘두른 궤적
 const FAR_ANIM = 9;
@@ -3652,8 +3662,12 @@ let lastFrameAt = performance.now();
 addEventListener('pagehide', () => {
   const stall = performance.now() - lastFrameAt;
   if (byeWhy || (stall < 500 && perf.worst < 0.5)) return; // 화면이 스스로 새로 고친 것 · 멀쩡할 때 닫은 것
-  store.set(sessionStorage, 'freeze', JSON.stringify([Math.round(stall), Math.round(perf.worst * 1000), loafText(perf.loaf), ...(perf.wd ?? [])]));
+  // 끝의 둘: 탭이 가려진 지 ms (0 = 보이는 채로 멈춤 → 진짜 멈춤, 크면 다른 탭에 갔다 온 것), 화면을 연 지 초
+  store.set(sessionStorage, 'freeze', JSON.stringify([Math.round(stall), Math.round(perf.worst * 1000), loafText(perf.loaf), ...(perf.wd ?? Array(9).fill(0)),
+    hiddenAt ? Math.round(performance.now() - hiddenAt) : 0, Math.round(performance.now() / 1000)]));
 });
+let hiddenAt = 0; // 탭이 가려진 때 (보이면 0)
+document.addEventListener('visibilitychange', () => { hiddenAt = document.hidden ? performance.now() : 0; });
 function trackPerf(rawDt) {
   lastFrameAt = performance.now();
   if (rawDt > 3) return; // 탭을 내렸다 돌아온 것: 버벅임이 아니다
@@ -3827,8 +3841,8 @@ function frame() {
   for (const o of scene.children) if (o.visible) o.updateMatrixWorld(true); // 숨긴 것 아래는 건너뜀 (scene.matrixWorldAutoUpdate 끔)
   renderer.render(scene, camera);
   const rT1 = performance.now();
-  if (loading.isConnected) { // 첫 장면까지 그렸으면 로딩 화면을 걷는다
-    loading.remove();
+  if (!firstDrawn) {
+    firstDrawn = true;
     performance.measure('first-frame', { start: now }); // 점검용: 첫 장면(셰이더 컴파일·도형 올리기)에 걸린 시간
   } else if (fieldJobs.length) {
     const m = fieldJobs.shift()();
@@ -3840,11 +3854,16 @@ function frame() {
       // 몬스터를 하나 만들 때마다 그 몬스터 것만 준비한다: 다 만든 뒤 장면 전체를 한꺼번에 넘기면 그 호출이 마을·들판 물체 수천 개를
       // 훑느라 들어온 지 몇 초 뒤 화면이 0.6~0.7초 멈췄다 (2026-12-01 기록 '그린 뒤 592~698ms'). compile 은 숨긴 것도 본다
       renderer.compileAsync(m.root, camera, scene).catch(() => {});
+      uploadTextures(m.root);
     }
     if (!fieldJobs.length) renderer.compileAsync(field.group, camera, scene).catch(() => {}); // 들판 풍경(나무·풀·땅)
   }
   buildPending();
   warmNextTool();
+  // 첫 장면까지 그렸으면 로딩 화면을 걷는다. 새로 고쳐 자동으로 돌아오는 중이면 내 캐릭터와 둘레 친구들까지 그린 뒤에:
+  // 안 그러면 로딩 화면이 걷히자마자 입장 처리(0.2~0.4초)와 내 캐릭터 첫 그리기(0.4~0.6초)로 화면이 두 번 멈췄다 (2026-12-01 기록)
+  // shortcut: 8초가 지나면 그냥 걷는다 (서버가 꺼져 있으면 "연결이 끊겼어요" 안내가 보여야 한다)
+  if (loading.isConnected && (!autoResume || (me && !pendingChars.size) || now > 8000)) loading.remove();
   if (me) minimap.draw(me, [...others.values()].map((o) => o.char), cam.yaw);
 
   trackPerf(rawDt);
