@@ -120,6 +120,11 @@ export const BUILDINGS = {
       opens: ['물고기 기증 (준비 중)', '곤충 기증 (준비 중)', '화석 기증 (준비 중)', '몬스터 부산물 전시 (준비 중)', '보스 전시관 (준비 중)'] },
     { look: '돌블록 박물관 (기둥 입구)', steps: [{ stoneblock: 200 }, { plank: 200 }, { shinystone: 20 }] },
   ] },
+  salon: { name: '미용실', ages: [
+    { look: '통나무 미용실 (큰 거울)', steps: [{ birch: 30, graystone: 15 }, { birch: 40, peachwood: 30, flower: 20, fluff: 10 }, { peachwood: 40, pine: 40, redstone: 30, flower: 30, crayon: 10 }, { birch: 50, maple: 20, shinystone: 5, flower: 40, feather: 15, bug: 10 }, { wood: 100, hardwood: 20, shinystone: 10, flower: 60, feather: 20, fish: 10 }],
+      opens: ['미용실 의자: 머리 모양·머리색 · 눈·코·입 바꾸기', '의자 둘 (준비 중)', '머리 장식 (준비 중)', '새 머리 모양 (준비 중)', '반짝 염색 (준비 중)'] },
+    { look: '판자 미용실 (회전 간판)', steps: [{ stoneblock: 40 }, { plank: 80 }, { shinystone: 15, flower: 40 }] },
+  ] },
   ranch: { name: '사육장', ages: [
     { look: '통나무 울타리 사육장', steps: [{ oak: 30, branch: 30 }, { oak: 40, pine: 40, graystone: 30, fluff: 15 }, { birch: 50, pine: 50, maple: 20, hardwood: 20, fruit: 20, crayon: 10 }, { oak: 60, peachwood: 60, redstone: 40, flower: 30, spring: 15, bug: 10 }, { wood: 120, hardwood: 30, oldwood: 4, fruit: 40, whisker: 15, fossil: 5, fish: 15 }],
       opens: null }, // 아래 RANCH 에서 채운다
@@ -180,7 +185,7 @@ export const ranchDropOf = (k) => (k <= -2 ? -2 - k : -1);
 export const BUILD_REACH = 3.5; // 공사 표지판에서 이만큼(m) 안이어야 재료를 낼 수 있다
 // 새 마을: 1시대, 아무것도 안 지음. open: 선생님이 연 공사 (학급 마을은 다리 둘부터, 체험 마을은 모두)
 // 늘 열려 있는 공사 (선생님이 닫을 수 없다): 마을회관 (이게 서야 다른 건물을 짓는다) · 상점 (사람 상인 없이 반이 지은 상점 계산대에서 사고판다) · 작업장 (지어야 도끼·곡괭이 말고 다른 것도 만든다)
-export const ALWAYS_OPEN = ['townhall', 'shop', 'smithy'];
+export const ALWAYS_OPEN = ['townhall', 'shop', 'smithy', 'salon']; // 미용실도 처음부터 지을 수 있다
 export function newVillage(all = false) {
   return { age: 1, built: {}, bossDown: [], open: all ? Object.keys(BUILDINGS) : [...ALWAYS_OPEN, 'bridgeW', 'bridgeE'], work: {}, thanks: {}, ranch: [] };
 }

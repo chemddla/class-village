@@ -722,6 +722,32 @@ function building(id, age, W, D, lv = 5) {
       parts.push(box(0.85, 0.55, 0.07, bw / 2 + 0.75, H - 0.65, front + 0.1, C.plank), box(0.95, 0.07, 0.08, bw / 2 + 0.75, H - 0.36, front + 0.1, C.logDark), box(0.95, 0.07, 0.08, bw / 2 + 0.75, H - 0.94, front + 0.1, C.logDark));
       parts.push(cyl(0.18, 0.04, bw / 2 + 0.75, H - 0.65, front + 0.16, 0xf2c94c, { rx: Math.PI / 2, seg: 12 }), cyl(0.1, 0.05, bw / 2 + 0.75, H - 0.65, front + 0.17, 0xd9a92e, { rx: Math.PI / 2, seg: 10 }));
     }
+  } else if (id === 'salon') { // 미용실: 분홍 통나무 벽 + 박공지붕 · 문 옆 빙글 기둥 (빨강·흰색·파랑 줄) · Lv2 가위 간판 · Lv3 창 · Lv4 등불·꽃상자
+    const rise = Math.min(1.6, bw * 0.36);
+    if (stone) plankWalls(parts, bw, bd, H, { wall: 0xf4d0d8, line: 0xe2aebb });
+    else { stoneBase(parts, bw + 0.5, bd + 0.5, 1.1); logWalls(parts, bw, bd, H, { a: 0xd99aa5, b: 0xeab3bc }); }
+    const t = [];
+    gableRoof(t, bd, bw, H, rise, stone ? 0x7c9ccf : 0x9a6a8a, stone ? 0x6886bb : 0x83577a, stone ? 0xf4d0d8 : 0xeab3bc, wood ? { lines: 0x83577a, alt: 0xab7b9b, ridge: 0x6a4462, fillLine: 0xd18f9c, step: 0.36 } : {});
+    parts.push(...moved(t, { ry: Math.PI / 2 }));
+    // 문 옆 빙글 기둥: 받침 + 줄무늬 통 + 둥근 머리
+    const px = 1.05, pz = front + 0.25;
+    parts.push(cyl(0.13, 0.12, px, 0.06, pz, 0x9aa3ad, { seg: 12 }), ball(0.12, px, 1.66, pz, 0xf2f2f2));
+    for (let k = 0; k < 9; k++) parts.push(cyl(0.085, 0.16, px, 0.2 + k * 0.16, pz, [0xe0434f, 0xffffff, 0x3f7fd9][k % 3], { seg: 12 }));
+    if (f2) { // 문 위 가위 간판: 판자 + 가위 (손잡이 고리 둘 + 엇갈린 날)
+      const y = H + 0.25, z = front + 0.1;
+      parts.push(box(1.1, 0.42, 0.06, 0, y, z, C.plank), box(1.2, 0.06, 0.08, 0, y + 0.22, z + 0.01, C.logDark), box(1.2, 0.06, 0.08, 0, y - 0.22, z + 0.01, C.logDark));
+      for (const s of [-1, 1]) {
+        parts.push(paint(new THREE.TorusGeometry(0.07, 0.02, 6, 12).translate(-0.28, y + s * 0.07, z + 0.05), 0xd9505f));
+        parts.push(paint(new THREE.BoxGeometry(0.42, 0.035, 0.02).rotateZ(-s * 0.18).translate(0.0, y - s * 0.0, z + 0.05), 0xb8bcc4));
+      }
+    }
+    if (f3) for (const s of [-1, 1]) { // 문 양옆 꽃 화분
+      const x = s * 1.6;
+      if (Math.abs(x - px) < 0.4) continue;
+      parts.push(cyl(0.15, 0.3, x, 0.15, front + 0.45, 0xc97a4f, { r2: 0.2, seg: 10 }));
+      flower(parts, x, 0.32, front + 0.45, FLOWERS[s > 0 ? 1 : 3], 0.22, 0.25);
+    }
+    lamps = [-0.85]; // 오른쪽은 빙글 기둥 자리
   } else if (id === 'smithy') {
     const rise = Math.min(1.6, bd * 0.36);
     if (stone) stoneWalls(parts, bw, bd, H, { color: 0x9c958a, dark: 0x7a746a });

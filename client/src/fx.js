@@ -164,6 +164,7 @@ const KINDS = {
   petal: { colors: [0xff9fb8, 0xfff07a, 0xffffff, 0xc7a8ff], size: [0.04, 0.06], g: 1.6, drag: 3.5, life: [0.8, 1.2], speed: [0.6, 1.5], up: [1, 2.2], flat: true },
   splash: { colors: [0xbfe8ff, 0xffffff, 0x8fd3f7], size: [0.04, 0.075], g: 12, drag: 1.2, life: [0.45, 0.7], speed: [0.8, 2], up: [2.5, 4.2] },
   star: { colors: [0xfff27a, 0xffe14d, 0xffffff], glow: true, size: [0.07, 0.12], g: 3, drag: 2.5, life: [0.45, 0.7], speed: [1.6, 3], up: [0.8, 2.2] },
+  cloud: { colors: [0xffffff, 0xfff6fa, 0xffeef4], puff: true, size: [0.2, 0.32], g: -0.3, drag: 5, life: [0.8, 1.1], speed: [0.9, 1.8], up: [0.1, 0.6] }, // 미용실 펑 구름 (크고 오래)
   sparkle: { colors: [0xffffff, 0xfff6c2, 0xd8f4ff], glow: true, size: [0.05, 0.09], g: -0.8, drag: 3, life: [0.5, 0.8], speed: [0.4, 1.2], up: [0.4, 1.4] },
 };
 

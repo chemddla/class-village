@@ -1,4 +1,5 @@
-// 테스트 서버 전용 외형 꾸미기 창: 고른 값만 담은 look 객체를 onChange 로 넘긴다
+// 외형 창: 고른 값만 담은 look 객체를 onChange 로 넘긴다
+// salon: false 면 테스트 서버 꾸미기 창 (머리·얼굴 빼고), true 면 미용실 의자 창의 눈·코·입 (머리는 미용실 질문으로만: salon.js)
 import { COLORS, LOOK_BASES, LOOK_OUTFITS } from '../../shared/world.js';
 import { HAIRSTYLES, OUTFITS, HATS, NOSE_STYLES } from './villager/villager.js';
 import { EYE_STYLES, MOUTH_STYLES } from './villager/textures.js';
@@ -9,10 +10,11 @@ const SKINS = ['#ffe2cc', '#ffd3b4', '#e3ad84', '#a8714f'];
 const BASE_LABEL = { boy: '남자', girl: '여자' };
 const TOGGLES = { glasses: '안경', crown: '왕관', backpack: '가방' };
 
-export function createLookEditor({ panel, button, getColor, onChange }) {
+export function createLookEditor({ panel, button = null, getColor, onChange, salon = false }) {
   let look = {};
   const groups = [];
-  const row = (title) => {
+  const row = (title, forSalon = false) => {
+    if (forSalon !== salon) return null; // 이 창에 없는 줄 (null: 어느 창에도 없음)
     const h = document.createElement('h3');
     h.textContent = title;
     const d = document.createElement('div');
@@ -21,6 +23,7 @@ export function createLookEditor({ panel, button, getColor, onChange }) {
     return d;
   };
   const add = (parent, { label, color, patch, isOn }) => {
+    if (!parent) return;
     const b = document.createElement('button');
     b.type = 'button';
     if (color) { b.className = 'swatch'; b.style.background = color; b.setAttribute('aria-label', label); } else b.textContent = label;
@@ -32,9 +35,9 @@ export function createLookEditor({ panel, button, getColor, onChange }) {
 
   const bases = row('체형');
   for (const k of LOOK_BASES) add(bases, { label: BASE_LABEL[k], patch: { base: k }, isOn: () => (look.base ?? null) === k });
-  const hairs = row('머리 모양');
+  const hairs = row('머리 모양', null);
   for (const [k, h] of Object.entries(HAIRSTYLES)) add(hairs, { label: h.label, patch: { hair: k }, isOn: () => cur().hair === k });
-  const hc = row('머리색');
+  const hc = row('머리색', null);
   for (const c of HAIR_COLORS) add(hc, { label: c, color: c, patch: { hairColor: c }, isOn: () => cur().hairColor === c });
   const top = row('윗옷');
   for (const c of COLORS.map(hex)) add(top, { label: c, color: c, patch: { top: c }, isOn: () => cur().top === c });
@@ -45,17 +48,24 @@ export function createLookEditor({ panel, button, getColor, onChange }) {
   const skin = row('피부');
   for (const c of SKINS) add(skin, { label: c, color: c, patch: { skin: c }, isOn: () => cur().skin === c });
   for (const [title, key, list] of [['눈', 'eyeStyle', EYE_STYLES], ['코', 'noseStyle', NOSE_STYLES], ['입', 'mouthStyle', MOUTH_STYLES]]) {
-    const r = row(title);
+    const r = row(title, true);
     for (const [k, e] of Object.entries(list)) add(r, { label: e.label, patch: { [key]: k }, isOn: () => (cur()[key] ?? 'classic') === k });
   }
   const acc = row('소품');
   for (const [k, label] of Object.entries(TOGGLES)) add(acc, { label, patch: () => ({ [k]: !cur()[k] }), isOn: () => !!cur()[k] });
 
   function refresh() { for (const g of groups) g.b.classList.toggle('on', g.isOn()); }
-  button.onclick = () => { panel.classList.toggle('hidden'); refresh(); };
+  if (salon) {
+    const h = document.createElement('h3');
+    h.textContent = '💇 미용실';
+    panel.prepend(h);
+  }
+  if (button) button.onclick = () => { panel.classList.toggle('hidden'); refresh(); };
 
   return {
-    show(v) { button.classList.toggle('hidden', !v); if (!v) panel.classList.add('hidden'); },
+    show(v) { button?.classList.toggle('hidden', !v); if (!v) panel.classList.add('hidden'); },
+    open(v) { panel.classList.toggle('hidden', !v); refresh(); },
+    get opened() { return !panel.classList.contains('hidden'); },
     set(v) { look = v; refresh(); },
     get look() { return look; },
   };

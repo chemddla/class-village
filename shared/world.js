@@ -457,6 +457,8 @@ export const PLOTS = [
   { id: 'bridgeE', name: '동쪽 다리 터', x: 50, z: -6.5, w: 3, d: 2, door: 's', signDx: 2.4 },
   { id: 'dock', name: '부두 터', x: 0, z: 117, w: 6, d: 5, door: 'n' },
   { id: 'lighthouse', name: '등대 터', x: 0, z: -116, w: 6, d: 6, door: 's' },
+  // 미용실: 남쪽 큰길(부두 가는 길) 옆 빈터. late: 나중에 더한 터라 숲 만들기(generateWorld)에서는 빼서 나무·바위 자리가 예전과 같다 (빈터를 골랐다)
+  { id: 'salon', name: '미용실 터', x: 6, z: 60, w: 8, d: 6, door: 'w', signDx: 2.2, late: true }, // 표지판은 문 옆에
 ];
 // 표지판 자리: 터의 길 쪽 가장자리 가운데에서 0.2m 바깥 · 판이 길게 놓이는 방향 (ax, az) · 바깥 방향 (nx, nz)
 // signDx: 표지판을 가장자리를 따라 옆으로 비켜 세우는 거리 (다리처럼 길 한가운데를 막으면 안 될 때)
@@ -498,6 +500,7 @@ export const inLot = (x, z, margin = 0) => HOUSE_LOTS.some((l) => Math.abs(x - l
 
 function inPlot(x, z, margin) {
   for (const p of PLOTS) {
+    if (p.late) continue;
     if (Math.abs(x - p.x) < p.w / 2 + margin && Math.abs(z - p.z) < p.d / 2 + margin) return true;
   }
   return false;
@@ -936,6 +939,44 @@ const LOOK_RULES = {
   hairColor: (v) => HEX.test(v), top: (v) => HEX.test(v), skin: (v) => HEX.test(v),
   glasses: (v) => typeof v === 'boolean', crown: (v) => typeof v === 'boolean', backpack: (v) => typeof v === 'boolean',
 };
+// 미용실 의자에서만 바꾸는 것: 머리 모양·머리색·눈·코·입 (꾸미기 창에는 없다)
+export const SALON_KEYS = ['hair', 'hairColor', 'eyeStyle', 'noseStyle', 'mouthStyle'];
+export const SALON_FACE = ['eyeStyle', 'noseStyle', 'mouthStyle']; // 의자에서 바로 고르는 것 (공짜)
+// 머리 하기: 돈을 내고 질문에 답하면 답에 맞는 머리 모양·머리색 가운데 하나가 무작위로 나온다
+export const SALON_PRICE = 100;
+// 질문은 일부러 머리와 상관없어 보이게 (답이 무엇을 정하는지는 해 봐야 안다)
+export const SALON_QUIZ = [
+  { q: '지금 딱 먹고 싶은 건?', a: ['🍠 호호 불어 먹는 군고구마', '🍧 머리가 띵한 팥빙수'] }, // 머리색: 따뜻한 · 차가운
+  { q: '쉬는 날에 나는...', a: ['⚽ 밖에서 뛰어놀아야 해!', '🛌 이불 밖은 위험해'] }, // 길이: 짧게 · 길게
+  { q: '비밀이 하나 생겼다!', a: ['📢 참을 수 없어, 바로 말해', '🤫 아무도 몰라야 해'] }, // 앞머리: 이마 드러내기 · 내리기
+  { q: '내가 동물이라면?', a: ['🐢 느릿느릿 거북이', '🐿️ 후다닥 다람쥐'] }, // 기분: 차분 · 톡톡
+];
+// [길이][앞머리] → 잘 어울리는 머리 (조금 낮은 확률로 다른 것도 나온다)
+const QUIZ_HAIR = [[['short', 'side'], ['side', 'short']], [['pony', 'bob'], ['bob', 'pony']]];
+// [느낌][기분] → 머리색 후보
+const QUIZ_COLOR = [
+  [['#a65a2e', '#c99a5b', '#6b4a32'], ['#e4b660', '#d9604a', '#f08aa0']], // 따뜻: 차분 · 톡톡
+  [['#2f2622', '#3a2a22', '#2c3448'], ['#9aa1a8', '#9b86c9', '#6b8fc9']], // 차가움: 차분 · 톡톡
+];
+// answers: 질문마다 0 또는 1. 맞지 않으면 null
+export function salonHair(answers, rand = Math.random) {
+  if (!Array.isArray(answers) || answers.length !== SALON_QUIZ.length || !answers.every((x) => x === 0 || x === 1)) return null;
+  const [feel, len, bang, mood] = answers;
+  const [best, next] = QUIZ_HAIR[len][bang];
+  const others = LOOK_HAIRS.filter((h) => h !== best && h !== next);
+  const r = rand();
+  const hair = r < 0.6 ? best : r < 0.85 ? next : others[Math.floor(rand() * others.length)];
+  const colors = QUIZ_COLOR[feel][mood];
+  return { hair, hairColor: colors[Math.floor(rand() * colors.length)] };
+}
+// base 의 미용실 것을 빼고 salon 의 미용실 것을 더한 외형 (JSON 문자열). base·salon: 객체 또는 JSON 문자열
+export function mergeLook(base, salon, keepBase = false) {
+  const obj = (v) => { if (typeof v !== 'string') return v && typeof v === 'object' ? v : {}; try { return JSON.parse(v || '{}') ?? {}; } catch { return {}; } };
+  const out = { ...obj(base) };
+  const s = JSON.parse(cleanLook(obj(salon))); // 틀린 값은 버린다 (원래 머리가 지워지지 않게)
+  for (const k of SALON_KEYS) if (k in s) out[k] = s[k]; else if (!keepBase) delete out[k];
+  return cleanLook(out);
+}
 export function cleanLook(look) {
   const out = {};
   if (look && typeof look === 'object') {

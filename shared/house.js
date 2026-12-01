@@ -10,7 +10,7 @@
 //   furn: [[물건 id, 가구 칸 x, 가구 칸 z, 방향 0~3, 넣은 물건 id?], ...]   door: 0 열림 · 1 주인이 집에 있을 때만 · 2 닫힘
 //   lv: 집 레벨 1~5 (집 안 크기)
 // }
-import { WOOD_BY_ID, FOSSIL_BY_ID, BUG_BY_ID, FISH_BY_ID, HOUSE_LOTS, HOUSE_LOT, ROOMS_Z } from './world.js';
+import { WOOD_BY_ID, FOSSIL_BY_ID, BUG_BY_ID, FISH_BY_ID, HOUSE_LOTS, HOUSE_LOT, ROOMS_Z, PLOTS } from './world.js';
 import { MATS, countMat } from './ages.js';
 import { lvGa } from './shop.js'; // shop.js 도 이 파일을 부르지만 둘 다 함수 안에서만 써서 괜찮다
 
@@ -132,12 +132,30 @@ export function houseSolid(x, z, homes, r = 0.3) {
 const ROOM_GAP = 20;
 export const inRooms = (x, z) => z < ROOMS_Z;
 export const roomOrigin = (lot) => [(((lot - 1) % 6) - 2.5) * ROOM_GAP, -200 - Math.floor((lot - 1) / 6) * ROOM_GAP];
-// 이 자리가 몇 번 집 안인지 (0 = 집 안이 아님)
+// 이 자리가 몇 번 집 안인지 (0 = 집 안이 아님 · SALON_LOT = 미용실 안)
 export function roomAt(x, z) {
   if (!inRooms(x, z)) return 0;
+  if (Math.abs(x - SALON_ROOM.x) < 10 && Math.abs(z - SALON_ROOM.z) < 10) return SALON_LOT;
   const col = Math.round(x / ROOM_GAP + 2.5);
   const row = Math.round((-200 - z) / ROOM_GAP);
   return col >= 0 && col < 6 && row >= 0 && row < 5 ? row * 6 + col + 1 : 0;
+}
+// ── 미용실 안 ── 집 안들보다 더 북쪽에 방 하나 (마을 PLOTS 의 salon 이 Lv1 로 서면 들어간다). 앞(문 쪽)이 +z
+// 의자는 오른쪽(+x) 벽 거울을 보고 앉는다 (기본 카메라에서 옆얼굴·머리가 보이게) · 그 벽에 거울 달린 긴 선반 (막힘)
+export const SALON_LOT = 99;
+export const SALON_ROOM = { x: 0, z: -310, w: 7, d: 6 }; // 자리는 cm 16비트(±327m) 안이어야 한다
+export const SALON_CHAIRS = [[1.1, -311.4], [1.1, -309.4]]; // 오른쪽 벽 거울을 본다 (+x). 벽에서 떨어뜨려 카메라를 돌려도 벽에 가려 흐려지지 않게
+export const SALON_SHELF = 0.6; // 오른쪽 벽 선반 깊이 (m)
+export const SALON_IN = [0, SALON_ROOM.z + SALON_ROOM.d / 2 - 0.5]; // 미용실 안 문 앞
+const salonPlot = PLOTS.find((p) => p.id === 'salon');
+export const SALON_OUT = [salonPlot.x - salonPlot.w / 2 - 0.3, salonPlot.z]; // 바깥 문 앞 (터의 길 쪽 가장자리, 문은 서쪽)
+export const SALON_CHAIR_R = 0.35; // 의자가 막는 둘레 (m)
+export const SALON_SIT = 0.9; // 의자에서 이만큼(m) 안이면 앉을 수 있다
+export const salonChairNear = (x, z, reach = SALON_SIT) => SALON_CHAIRS.findIndex(([cx, cz]) => Math.hypot(x - cx, z - cz) < reach);
+export function salonBlocked(x, z, r = 0.3) {
+  const R = SALON_ROOM;
+  if (R.x - x > R.w / 2 - r - 0.1 || x - R.x > R.w / 2 - SALON_SHELF - r || Math.abs(z - R.z) > R.d / 2 - r - 0.1) return true;
+  return salonChairNear(x, z, SALON_CHAIR_R + r) >= 0; // 의자에 부딪힌다 (방향키를 꾹 밀면 앉는다 · 앉은 자리는 서버가 따로 봐준다)
 }
 // 어느 맵인지: 'f' 들판 · 'r번호' 집 안 · 'v' 마을 (보이는 친구·순간이동 판단)
 export const mapKey = (x, z, inField) => (inField ? 'f' : roomAt(x, z) ? `r${roomAt(x, z)}` : 'v');
