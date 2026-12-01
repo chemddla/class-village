@@ -110,6 +110,7 @@ const Drop = schema({
   f: 'string', // 과일 이름 (FRUITS) 또는 목재 id (WOODS)
   k: 'int8', // 떨어진 과일나무 번호 (떨어지는 연출용)
   t: 'int16', // 목재: 찍은 나무 번호 + 1 (광장 체험용 나무는 음수, 0 이면 없음 · 떨어지는 연출용)
+  n: 'uint16', // 몇 개짜리인지 (가방에서 여러 개를 한꺼번에 버린 것. 0 이면 1개)
 }, 'Drop');
 
 // 마을의 곤충 (누구나 잠자리채로 잡을 수 있음, 움직임은 서버가 정함: server/bugs.js)
@@ -260,6 +261,7 @@ class VillageRoom extends Room {
     });
     this.regrow = []; // 다시 열릴 과일: { k: 나무 번호, at: 시각(ms) }
     this.dropAt = new Map(); // 떨어진 과일 번호 → 사라질 시각(ms)
+    this.tossed = new Set(); // 학생이 가방에서 버린 물건 번호 (주워도 경험치 없음)
     this.dropId = 0;
     // 떨어뜨린 과일은 FRUIT_REGROW 초 뒤에 하나씩 다시 열리고, 오래 안 주운 과일은 사라진다
     this.clock.setInterval(() => {
@@ -272,6 +274,7 @@ class VillageRoom extends Room {
       for (const [id, at] of this.dropAt) {
         if (at > now) continue;
         this.dropAt.delete(id);
+        this.tossed.delete(id);
         this.state.drops.delete(id);
       }
     }, 1000);
@@ -779,11 +782,16 @@ class VillageRoom extends Room {
       if (!p || !d) return;
       if (Math.hypot(fromCm(p.x) - fromCm(d.x), fromCm(p.z) - fromCm(d.z)) > GRAB_REACH + 0.4) return;
       const have = p.bag.get(d.f) ?? 0;
-      if (bagRoom(p.bag, d.f, p.bl) <= 0) return;
-      this.state.drops.delete(String(id));
-      this.dropAt.delete(String(id));
-      p.bag.set(d.f, have + 1);
-      p.xp += XP.grab;
+      const count = d.n || 1;
+      const take = Math.min(count, bagRoom(p.bag, d.f, p.bl)); // 가방에 들어가는 만큼만, 나머지는 땅에 남는다
+      if (take <= 0) return;
+      const key = String(id);
+      const tossed = this.tossed.has(key);
+      if (take < count) d.n = count - take;
+      else { this.state.drops.delete(key); this.dropAt.delete(key); this.tossed.delete(key); }
+      p.bag.set(d.f, have + take);
+      // 누가 가방에서 버린 것을 주우면 경험치가 없다: 버렸다 주웠다 되풀이하면 경험치가 끝없이 올랐다 (2026-12-01)
+      if (!tossed) p.xp += XP.grab;
     });
 
     // 과일 먹기: [과일 이름]. 가방에서 하나 뺀다 (체력은 화면이 세므로 화면이 채운다)
@@ -797,10 +805,13 @@ class VillageRoom extends Room {
       if (n > 0) p.bag.set(item, n); else p.bag.delete(item);
     });
 
-    // 가방 물건 버리기: [물건 id]. 하나를 내 발 옆 땅에 놓는다 (누구나 주울 수 있고 DROP_LIFE 뒤 사라짐)
-    this.onMessage('toss', (client, item) => {
+    // 가방 물건 버리기: 물건 id 또는 [물건 id, 개수]. 그만큼을 한 덩이로 내 발 옆 땅에 놓는다 (모양은 한 개일 때와 같고, 주우면 개수만큼 들어온다.
+    // 누구나 주울 수 있고 DROP_LIFE 뒤 사라짐). 버린 것을 주우면 경험치는 없다 (tossed)
+    this.onMessage('toss', (client, msg) => {
       const p = this.state.players.get(client.sessionId);
+      const item = Array.isArray(msg) ? msg[0] : msg;
       if (!p || typeof item !== 'string' || !(p.bag.get(item) > 0)) return;
+      const count = Math.max(1, Math.min(p.bag.get(item), Array.isArray(msg) ? Math.floor(Number(msg[1])) || 1 : 1));
       const now = Date.now();
       if (now - (client.userData?.tossAt ?? 0) < 200) return;
       client.userData = { ...client.userData, tossAt: now };
@@ -814,16 +825,18 @@ class VillageRoom extends Room {
         const tz = pz + Math.cos(a) * 0.6;
         if (!isBlocked(tx, tz, 0.15)) { x = tx; z = tz; break; }
       }
-      const n = p.bag.get(item) - 1;
+      const n = p.bag.get(item) - count;
       if (n > 0) p.bag.set(item, n); else p.bag.delete(item);
       const d = new Drop();
       d.x = toCm(x);
       d.z = toCm(z);
       d.f = item;
       d.k = -1;
+      if (count > 1) d.n = count;
       const id = String(++this.dropId);
       this.state.drops.set(id, d);
       this.dropAt.set(id, now + DROP_LIFE * 1000);
+      this.tossed.add(id);
     });
 
     // 전직은 Lv10 전직 퀘스트: 작업대에서 직업 무기를 만들면 그 직업이 된다 (server/shop.js make). 한 번 정하면 바꿀 수 없다

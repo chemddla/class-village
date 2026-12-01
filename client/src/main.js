@@ -563,9 +563,11 @@ function hitFx(char, action) {
     if (pend) {
       local.picked = null;
       const f = drops.get(pend.grab)?.f;
+      const many = drops.get(pend.grab)?.d?.n ?? 0; // 누가 여러 개를 한꺼번에 버린 것
       const w = WOOD_BY_ID[f] ?? STONE_BY_ID[f] ?? FOSSIL_BY_ID[f];
       room?.send('grab', pend.grab);
-      if (w) toast(`${FOSSIL_BY_ID[f] ? '🦕' : STONE_BY_ID[f] ? '🪨' : '🪵'} ${eul(w.name)} 주웠어요! ${stars(w.rarity)} ${RARITY[w.rarity].name}`);
+      if (many > 1) toast(`${eul(tossName(f))} ${many}개 주웠어요!`);
+      else if (w) toast(`${FOSSIL_BY_ID[f] ? '🦕' : STONE_BY_ID[f] ? '🪨' : '🪵'} ${eul(w.name)} 주웠어요! ${stars(w.rarity)} ${RARITY[w.rarity].name}`);
     }
     burst('sparkle', 8, at(char.x + fx * 0.45, char.z + fz * 0.45, 0.25), { spread: Math.PI });
   } else if (action === 'gather') {
@@ -1350,7 +1352,7 @@ function renderInv() {
 
   const help = document.createElement('p');
   help.className = 'inv-help inv-info';
-  help.textContent = invInfo || '무기를 누르거나 빠른 칸으로 끌어 놓으면 넣어져요. 가방 칸끼리 끌어 놓으면 자리가 바뀌어요. 과일: 나무를 F로 흔들어 모아요. 누르면 먹고 체력이 차요. 물고기: 물가에서 G로 낚아요. 곤충: 잠자리채(R)를 들고 G로 잡아요. 목재·돌: 도끼로 나무를, 곡괭이로 바위를 찍어요. 떨어진 것은 F로 주워요. 생활 도구는 많이 쓰면 부서져요.';
+  help.textContent = invInfo || '무기를 누르거나 빠른 칸으로 끌어 놓으면 넣어져요. 가방 칸끼리 끌어 놓으면 자리가 바뀌어요. 땅으로 끌어 놓으면 하나를 버리고, Shift를 누른 채 누르면 몇 개 버릴지 적을 수 있어요. 과일: 나무를 F로 흔들어 모아요. 누르면 먹고 체력이 차요. 물고기: 물가에서 G로 낚아요. 곤충: 잠자리채(R)를 들고 G로 잡아요. 목재·돌: 도끼로 나무를, 곡괭이로 바위를 찍어요. 떨어진 것은 F로 주워요. 생활 도구는 많이 쓰면 부서져요.';
   ui.inv.appendChild(help);
 }
 
@@ -2231,7 +2233,7 @@ $id('chat-min').addEventListener('click', () => {
 if (chatBox.classList.contains('min')) $id('chat-min').textContent = '＋';
 $id('unstuck-btn').addEventListener('click', () => room?.send('unstuck')); // 끼임 탈출 (서버가 빈 자리를 찾아 'fix'로 옮겨 줌)
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { for (const p of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, $id('look-panel')]) p.classList.add('hidden'); closeBuild(); }
+  if (e.key === 'Escape') { for (const p of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, $id('look-panel')]) p.classList.add('hidden'); closeBuild(); tossBox?.classList.add('hidden'); }
 });
 // 가방 칸을 게임 화면(땅)으로 끌어다 놓으면 하나를 발 옆에 버린다. 다른 친구도 주울 수 있고 3분 뒤 사라진다 (도구·화살은 못 버림)
 canvas.addEventListener('dragover', (e) => e.preventDefault());
@@ -2241,9 +2243,55 @@ canvas.addEventListener('drop', (e) => {
   const m = /^(?:f|flower|seed|dug|fossil|fish|stone|craft|wood|loot|bug):(.+)$/.exec(key);
   if (!m || !(bag.get(m[1]) > 0)) return;
   room?.send('toss', m[1]);
-  const name = m[1].includes('@') ? plantLabel(m[1]) : CRAFT_BY_ID[m[1]]?.name ?? itemName(m[1]);
-  toast(`${eul(name)} 땅에 버렸어요`);
+  toast(`${eul(tossName(m[1]))} 땅에 버렸어요`);
 });
+const TOSSABLE = /^(?:f|flower|seed|dug|fossil|fish|stone|craft|wood|loot|bug):(.+)$/; // 버릴 수 있는 가방 칸 (도구·화살·몬스터는 못 버림)
+const tossName = (id) => (id.includes('@') ? plantLabel(id) : CRAFT_BY_ID[id]?.name ?? itemName(id));
+// Shift 를 누른 채 가방 물건을 누르면 몇 개 버릴지 적는 칸이 뜬다. 버린 만큼이 한 덩이로 발 옆에 떨어지고 (모양은 한 개일 때와 같다),
+// 주우면 그 개수만큼 가방에 들어온다 (서버 'toss' [물건, 개수] · 'grab'). 버린 것을 주우면 경험치는 없다
+const tossBox = document.createElement('form');
+tossBox.id = 'toss-box';
+tossBox.className = 'card hidden';
+tossBox.innerHTML = '<p></p><div><input type="number" min="1" step="1" inputmode="numeric" aria-label="버릴 개수"><button type="submit">버리기</button><button type="button">그만</button></div>';
+document.body.appendChild(tossBox);
+const tossInput = tossBox.querySelector('input');
+let tossItem = null;
+const closeToss = () => { tossItem = null; tossBox.classList.add('hidden'); };
+function openToss(item, at) {
+  const have = bag.get(item) ?? 0;
+  if (have <= 0) return;
+  tossItem = item;
+  tossBox.querySelector('p').textContent = `${tossName(item)} 몇 개 버릴까요? (가진 것 ${have}개)`;
+  tossInput.max = String(have);
+  tossInput.value = String(have);
+  tossBox.classList.remove('hidden');
+  const r = at.getBoundingClientRect();
+  tossBox.style.left = `${Math.max(8, Math.min(innerWidth - tossBox.offsetWidth - 8, r.left))}px`;
+  tossBox.style.top = `${Math.max(8, Math.min(innerHeight - tossBox.offsetHeight - 8, r.bottom + 6))}px`;
+  tossInput.focus();
+  tossInput.select();
+}
+tossBox.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const item = tossItem;
+  const have = item ? bag.get(item) ?? 0 : 0;
+  const n = Math.min(have, Math.floor(Number(tossInput.value)));
+  closeToss();
+  if (!item || !(n > 0)) return;
+  room?.send('toss', [item, n]);
+  toast(`${eul(tossName(item))} ${n}개 땅에 버렸어요`);
+});
+tossBox.querySelector('button[type="button"]').addEventListener('click', closeToss);
+tossInput.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeToss(); });
+ui.inv.addEventListener('click', (e) => {
+  if (!e.shiftKey) return;
+  const c = e.target.closest('.inv-grid [data-key]');
+  const m = c && TOSSABLE.exec(c.dataset.key);
+  if (!m || !(bag.get(m[1]) > 0)) return;
+  e.preventDefault();
+  e.stopPropagation(); // 그 칸을 그냥 누른 것(먹기·들기 등)은 하지 않는다
+  openToss(m[1], c);
+}, { capture: true });
 // 펼치는 칸(우리반 진행상황·조작키)의 ✕: 접는다
 for (const b of document.querySelectorAll('details > .win-x')) b.addEventListener('click', () => { b.parentNode.open = false; });
 // 창마다 오른쪽 위 ✕ 닫기 버튼. 창 내용을 innerHTML 로 다시 그리면 버튼이 지워지므로 그때마다 다시 붙인다
@@ -2872,7 +2920,7 @@ function attach(r) {
   $(r.state).drops.onAdd((d, id) => {
     const x = fromCm(d.x);
     const z = fromCm(d.z);
-    drops.set(id, { x, z, f: d.f });
+    drops.set(id, { x, z, f: d.f, d }); // d: 서버 상태 그대로 (개수 n 은 일부만 주우면 줄어든다)
     const fossil = FOSSIL_BY_ID[d.f];
     let from = null;
     if (fossil && dropsReady) { // 화석: 방금 판 구덩이에서 툭 튀어나온다
