@@ -15,11 +15,11 @@ import { setupBugs } from './bugs.js';
 import { setupBuild } from './build.js';
 import { setupHome } from './home.js';
 import { setupShop, hasTool, TUT_MAX, questKill, skillList } from './shop.js';
-import { MONEY_MAX, ownList, ownText, bagRoom } from '../shared/shop.js';
+import { MONEY_MAX, ownList, ownText, bagRoom, BAG_INF } from '../shared/shop.js';
 import { rollLoot, LOOT } from '../shared/loot.js';
 import { BUILDINGS, ALWAYS_OPEN, AGE_MAX, cleanVillage, onNewBridge, standing, inBuilt, CRAFTED } from '../shared/ages.js';
 import * as classes from './classes.js';
-import { houseSolid, inRooms, mapKey } from '../shared/house.js';
+import { houseSolid, inRooms, mapKey, HOUSE_ITEMS } from '../shared/house.js';
 import { verifyGoogle, FIREBASE_PROJECT } from './google-auth.js';
 
 const PORT = Number(process.env.GAME_PORT || 2567);
@@ -1020,10 +1020,15 @@ class VillageRoom extends Room {
       if (!p || typeof text !== 'string') return;
       const t = text.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40); // 줄바꿈 등 제어 문자는 뺀다
       if (!t) return;
-      // 실험용 명령 (테스트 서버에서만, 다른 사람에게는 안 보임): /teacher = 돈·재료 가득, /level n = 레벨 n 으로
+      // 실험용 명령 (테스트 서버에서만, 다른 사람에게는 안 보임): /teacher = 돈·재료 가득·가방 칸 끝없이, /building = 집 부품·가구 가득, /level n = 레벨 n 으로
       if (FREE_LOOK && t === '/teacher') {
         p.c = MONEY_MAX;
+        p.bl = BAG_INF;
         for (const { id } of [...WOODS, ...STONES, ...LOOT, ...CRAFTED]) p.bag.set(id, BAG_MAX);
+        return;
+      }
+      if (FREE_LOOK && t === '/building') { // 집 부품(건축재료)·가구를 나무 종류까지 모두 BAG_MAX 개씩
+        for (const id of Object.keys(HOUSE_ITEMS)) p.bag.set(id, BAG_MAX);
         return;
       }
       const lvCmd = FREE_LOOK && t.match(/^\/level (\d+)$/);
@@ -1343,7 +1348,7 @@ class VillageRoom extends Room {
     p.tut = n(save.tut, TUT_MAX);
     p.sk = skillList(save.sk).join(',');
     p.qk = n(save.qk, 255);
-    p.bl = n(save.bl, 5);
+    p.bl = FREE_LOOK && save.bl === BAG_INF ? BAG_INF : n(save.bl, 5); // 끝없는 가방은 테스트 서버에서만
     // 색은 들어올 때 입장 화면에서 고른 것을 그대로 쓴다 (저장한 색은 나중에 다른 기기에서 처음 들어올 때 쓰려고 남겨 둠)
     if (FREE_LOOK && typeof save.look === 'string' && save.look.length > 2 && !p.look.length) p.look = cleanLook(safeJson(save.look));
   }

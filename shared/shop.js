@@ -91,7 +91,8 @@ export const RECIPES = [
 export const RECIPE_BY_ID = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
 // 가방 칸: 물건 한 종류가 한 칸 (한 칸에 BAG_MAX 개까지). 처음 BAG_SLOTS 칸, 가방 Lv(bl) 마다 늘어난다. 도구는 칸을 쓰지 않는다
 export const BAG_SLOTS = 20;
-export const bagSlots = (bl = 0) => BAG_SLOTS + RECIPES.reduce((s, r) => s + (r.bag && r.bag <= bl ? r.slots : 0), 0);
+export const BAG_INF = 255; // 테스트 서버 /teacher 로 받는 끝없는 가방 (Player.bl 이 이 값이면 칸 제한 없음)
+export const bagSlots = (bl = 0) => bl >= BAG_INF ? Infinity : BAG_SLOTS + RECIPES.reduce((s, r) => s + (r.bag && r.bag <= bl ? r.slots : 0), 0);
 export const bagUsed = (bag) => [...bag.values()].filter((n) => n > 0).length;
 // 그 물건을 더 넣을 수 있는 개수: 처음 넣는 종류인데 칸이 다 찼으면 0
 export function bagRoom(bag, id, bl = 0) {

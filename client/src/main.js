@@ -12,7 +12,7 @@ import { createBuildSites, renderBuildPanel, renderProgress, nearSite } from './
 import { createCounter, createWorkbench, renderShopPanel, renderMakePanel, createTutorial, tutAdvance, TUT, TUT_XP, fmtC } from './shop.js';
 import { renderFurnPanel, houseIcon, createHomes, renderHomePanel, createRoomView, renderDecoPanel } from './home.js';
 import { HOUSE_ITEMS, TREES, nearLot, houseSolid, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestOpen } from '../../shared/house.js';
-import { ownList, SHOP_REACH, GOOD_BY_ID, RECIPE_BY_ID, itemName, bagRoom, bagSlots, bagUsed, fullText } from '../../shared/shop.js';
+import { ownList, SHOP_REACH, GOOD_BY_ID, RECIPE_BY_ID, itemName, bagRoom, bagSlots, bagUsed, fullText, BAG_INF } from '../../shared/shop.js';
 import { LOOT, LOOT_BY_ID } from '../../shared/loot.js';
 import { buildVillage, fishModel, bugModel, treePerch } from './village.js';
 import { buildField } from './field.js';
@@ -1168,7 +1168,7 @@ function renderInv() {
   // 가방 칸
   const gTitle = document.createElement('p');
   gTitle.className = 'inv-label';
-  gTitle.textContent = `가방${myBl ? ` Lv${myBl}` : ''} · ${bagUsed(bag)}/${bagSlots(myBl)}칸`;
+  gTitle.textContent = myBl >= BAG_INF ? `끝없는 가방 · ${bagUsed(bag)}칸` : `가방${myBl ? ` Lv${myBl}` : ''} · ${bagUsed(bag)}/${bagSlots(myBl)}칸`;
   ui.inv.appendChild(gTitle);
   const grid = document.createElement('div');
   grid.className = 'inv-grid';
@@ -1320,7 +1320,7 @@ function renderInv() {
     while (at[free]) free++;
     at[free] = c;
   }
-  const shown = Math.max(at.length, cells.length - bagUsed(bag) + bagSlots(myBl)); // 도구·화살 칸 + 가방 칸 수 (빈칸까지 보여 남은 칸을 알게)
+  const shown = Math.max(at.length, cells.length - bagUsed(bag) + (myBl >= BAG_INF ? INV_COLS : bagSlots(myBl))); // 도구·화살 칸 + 가방 칸 수 (빈칸까지 보여 남은 칸을 알게, 끝없는 가방은 빈 줄 하나만)
   const total = Math.max(INV_MIN_CELLS, Math.ceil(shown / INV_COLS) * INV_COLS);
   for (let i = 0; i < total; i++) {
     const c = at[i] ?? cell('', { cls: 'empty' });
