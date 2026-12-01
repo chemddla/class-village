@@ -114,6 +114,8 @@ cam.zoom = THREE.MathUtils.clamp(cam.zoom, ZOOM_MIN, ZOOM_MAX); // 예전에 더
 // 마우스 끌기·휠은 여기(목표)만 바꾸고 cam 은 장면마다 스르르 따라간다: 마우스 신호는 장면과 박자가 안 맞아 바로 넣으면 툭툭 끊긴다
 const camGoal = { yaw: cam.yaw, pitch: cam.pitch, zoom: cam.zoom };
 const CAM_EASE = 14; // 클수록 손을 바로 따라옴 (1/s)
+// 시점 기울기: 0.3 아래로 내리면 카메라가 땅 가까이 내려가고, 바라보는 곳도 위로 들려 하늘·먼 산까지 올려다본다
+const CAM_PITCH_MIN = 0.06, CAM_LOOKUP_FROM = 0.3, CAM_LOOKUP_GAIN = 0.6;
 const saveCam = () => store.set(sessionStorage, 'cam', JSON.stringify(camGoal));
 const camOffset = new THREE.Vector3();
 const camWant = new THREE.Vector3();
@@ -2557,7 +2559,7 @@ const input = createInput({
     local.recenter = null; // 손으로 돌리면 V 로 돌아가던 것은 그만
     local.yawVel = 0; // V 의 남은 회전이 매 장면 목표를 덮어써 끌기가 안 먹던 것
     camGoal.yaw -= dx * 0.006;
-    camGoal.pitch = THREE.MathUtils.clamp(camGoal.pitch + dy * 0.004, 0.3, 1.3);
+    camGoal.pitch = THREE.MathUtils.clamp(camGoal.pitch + dy * 0.004, CAM_PITCH_MIN, 1.3);
     saveCam();
   },
   onZoom(dy) {
@@ -2718,12 +2720,14 @@ function warmCompile(root) {
   renderer.compileAsync(root, camera, scene).then(end, end);
   uploadTextures(root);
 }
-// 꾸미기 견본: 옷마다 하나씩, 머리·모자·안경·왕관·가방을 돌려 가며 (꾸미기 전부를 만들어 재 보니 셰이더가 갈리는 것은 옷·안경뿐이었다)
+// 꾸미기 견본: 몸(남·여) × 옷마다 하나씩, 머리·모자·왕관·가방을 돌려 가며 (셰이더가 갈리는 것은 몸×옷·안경뿐이었다)
+// 몸도 옷과 엮어야 한다: 여자 몸에 바지 없는 옷을 입으면 치마(무늬 있는 양면 조각)가 생겨 셰이더가 하나 더 든다.
+// 예전에는 옷마다 몸을 하나만 골라 이 조합이 빠졌고, 그런 학생이 들어오면 로딩 뒤에 셰이더를 새로 만들었다 (2026-12-01 로컬 점검)
 // 버리지 않고 붙잡아 둔다: 재질을 버리면 three 가 셰이더도 지워, 그 꾸미기를 한 친구가 다시 오면 또 만든다
 const warmChars = [];
-const WARM_LOOKS = LOOK_OUTFITS.map((outfit, i) => ({
-  base: LOOK_BASES[i % LOOK_BASES.length], hair: LOOK_HAIRS[i % LOOK_HAIRS.length], outfit, hat: LOOK_HATS[i % LOOK_HATS.length],
-  glasses: true, crown: i % 2 === 0, backpack: i % 2 === 1,
+const WARM_LOOKS = LOOK_OUTFITS.flatMap((outfit, i) => LOOK_BASES.map((base, b) => {
+  const j = i * LOOK_BASES.length + b;
+  return { base, hair: LOOK_HAIRS[j % LOOK_HAIRS.length], outfit, hat: LOOK_HATS[j % LOOK_HATS.length], glasses: b === 0, crown: i % 2 === 0, backpack: i % 2 === 1 };
 }));
 const warmJobs = [
   ...WARM_LOOKS.map((look) => () => {
@@ -3930,6 +3934,7 @@ let frameNo = 0;
 let slowFrames = 0;
 let slowTime = 0;
 let slowFor = 0;
+let wasLoading = true; // 바로 앞 장면에 로딩 화면이 떠 있었나 (frame)
 let qStep = 0; // 가벼운 모드에서 화질을 더 낮춘 횟수 (기억하지 않는다: 새로 고치면 처음 화질로)
 let noLines = LOW; // 다른 학생의 외곽선을 끈 상태인지 (자동 화질 2단계 · 가벼운 모드는 처음부터)
 // FPS 를 누르면 처음 화질로 되돌린다 (어쩌다 한 번 느렸던 기기가 계속 낮은 화질에 머물지 않게)
@@ -3962,6 +3967,7 @@ const pf = { logic: 0, render: 0, after: 0, total: 0, prog: 0, tex: 0, geo: 0, c
 // 10초 중 가장 긴 '긴 장면'(브라우저가 알려 줌): 그동안 돈 코드(통신 처리·타이머·장면)를 함께 보내 장면 밖 멈춤의 범인을 가린다. 코드가 없으면 메모리 정리·GPU 쪽
 try {
   new PerformanceObserver((l) => {
+    if (loading.isConnected) return; // 로딩 화면 뒤 긴 장면은 빼고 (trackPerf 와 같은 까닭)
     for (const e of l.getEntries()) if (!perf.loaf || e.duration > perf.loaf.duration) perf.loaf = e;
   }).observe({ type: 'long-animation-frame' });
 } catch { /* 크롬이 아니면 없음 */ }
@@ -3978,9 +3984,10 @@ addEventListener('pagehide', () => {
 });
 let hiddenAt = 0; // 탭이 가려진 때 (보이면 0)
 document.addEventListener('visibilitychange', () => { hiddenAt = document.hidden ? performance.now() : 0; });
-function trackPerf(rawDt) {
+function trackPerf(rawDt, behindLoading) {
   lastFrameAt = performance.now();
   if (rawDt > 3) return; // 탭을 내렸다 돌아온 것: 버벅임이 아니다
+  if (behindLoading) return; // 로딩 화면 뒤 장면은 학생 눈에 안 보인다 (frame 의 behindLoading 참고)
   perf.frames++; perf.time += rawDt; perf.wFrames++; perf.wTime += rawDt;
   perf.sum[0] += pf.logic; perf.sum[1] += pf.render; perf.sum[2] += pf.after; perf.sum[3] += rawDt * 1000 - pf.total;
   if (rawDt > perf.worst) {
@@ -4017,7 +4024,12 @@ function updateHole() {
 function frame() {
   const rawDt = clock.getDelta();
   const realDt = Math.min(rawDt, 0.05);
-  if (rawDt < 0.12) { slowFrames++; slowTime += rawDt; } // 창이 가려져 장면이 드문드문 오는 때는 세지 않는다
+  // 로딩 화면 뒤 장면 (걷힌 직후 첫 장면도: 그 간격에 로딩 중 일이 들어 있다): 학생 눈에 안 보이니 FPS·멈춤 기록과 자동 화질에서 뺀다.
+  // 예전에는 셰이더 미리 준비(한 장면 40ms)와 첫 장면 그리기까지 세어, 서버 기록의 멈춤에 로딩 중 것이 섞였고(2026-12-01 기록 '새 셰이더 24 · 0.7초'),
+  // 자동 화질이 로딩만으로 2초 넘게 느리다고 보고 가벼운 모드로 떨어뜨릴 수 있었다
+  const behindLoading = loading.isConnected || wasLoading;
+  wasLoading = loading.isConnected;
+  if (rawDt < 0.12 && !behindLoading) { slowFrames++; slowTime += rawDt; } // 창이 가려져 장면이 드문드문 오는 때는 세지 않는다
   const now = performance.now();
   // 히트스톱: 맞는 순간 아주 잠깐 캐릭터·파티클을 멈춰 '퍽' 하는 손맛을 준다 (카메라·풍경은 계속)
   const dt = FX.simDt(realDt);
@@ -4067,7 +4079,9 @@ function frame() {
     camera.position.addScaledVector(camOffset, -d * 0.06 * k);
     camera.position.y += Math.sin(now * 0.08) * 0.05 * k;
   }
-  camera.lookAt(camTarget.x, 0.8 + camLift, camTarget.z);
+  // 낮게 내릴수록 바라보는 점을 위로 올려 고개를 든다 (0.3 이상에선 예전 그대로)
+  const lookUp = Math.max(0, CAM_LOOKUP_FROM - cam.pitch) * CAM_LOOKUP_GAIN;
+  camera.lookAt(camTarget.x, 0.8 + camLift + Math.tan(lookUp) * d, camTarget.z);
   // 멀리 볼수록 안개를 옅게 (멀리 빼도 내 주변이 뿌옇게 되지 않게)
   scene.fog.density = FOG_DENSITY / Math.max(1, cam.zoom * camScale);
   setCurveCenter(camTarget.x, camTarget.z, cam.yaw);
@@ -4170,7 +4184,7 @@ function frame() {
   if (warm.done) countLate(); // 미리 준비한 뒤 새로 생긴 셰이더 (서버 기록 [늦은 셰이더])
   if (me) minimap.draw(me, [...others.values()].map((o) => o.char), cam.yaw);
 
-  trackPerf(rawDt);
+  trackPerf(rawDt, behindLoading);
   const fEnd = performance.now();
   Object.assign(pf, { logic: rT0 - now, render: rT1 - rT0, after: fEnd - rT1, total: fEnd - now,
     prog: (renderer.info.programs?.length ?? 0) - progs0, tex: renderer.info.memory.textures - tex0,

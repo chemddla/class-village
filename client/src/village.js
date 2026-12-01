@@ -1922,6 +1922,10 @@ function buildFossilMarks(group) {
   const geo = fossilMarkGeometry();
   const mat = toon(0xffffff, { map: fossilMarkTexture(), transparent: true, depthWrite: false });
   const list = new Map();
+  // 숨긴 견본 하나: 화석 자리는 서버가 알려 준 뒤에야 생겨, 없으면 로딩 화면의 셰이더 미리 준비(main.js warmStep)가 이 재질을 못 본다
+  const sample = new THREE.Mesh(geo, mat);
+  sample.visible = false;
+  group.add(sample);
   return {
     add(id, x, z) {
       const m = new THREE.Mesh(geo, mat);
@@ -2520,6 +2524,12 @@ export function bugModel(b) {
 // 나무에 붙은 곤충은 줄기에 배를 대고 머리를 위로. 놀라 날아갈 때(flee)는 위로 휙 날아가며 사라진다
 function buildBugs(group) {
   const list = new Map(); // 번호 → { m, b, x, y, z, tx, ty, tz, r, fly, tree, gone }
+  // 곤충마다 숨긴 견본 하나: 곤충은 서버가 알려 준 뒤에야 생겨, 없으면 로딩 화면의 셰이더 미리 준비(main.js warmStep)가 날개 재질을 못 본다
+  // (2026-12-01 로컬 점검: 꿀벌 반투명 날개가 들어온 뒤에 셰이더를 새로 만듦)
+  const samples = new THREE.Group();
+  samples.visible = false;
+  for (const b of Object.values(BUG_BY_ID)) samples.add(bugModel(b));
+  group.add(samples);
   return {
     add(id, b, x, y, z, r, fly) {
       const m = bugModel(b);
