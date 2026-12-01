@@ -136,7 +136,7 @@ function buildTrees(group, low) {
   const cull = (mesh, lo) => {
     mesh.computeBoundingSphere();
     spheres.push({ mesh, s: mesh.boundingSphere, y: mesh.boundingSphere.center.y, r: mesh.boundingSphere.radius, lods: lo && [mesh.geometry, lo] });
-    mesh.children[0].boundingSphere = mesh.boundingSphere; // 외곽선도 같은 공으로
+    if (mesh.children[0]) mesh.children[0].boundingSphere = mesh.boundingSphere; // 외곽선도 같은 공으로 (가벼운 모드는 외곽선 없음)
   };
   for (const here of cells.values()) {
     const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, here.length);
@@ -188,7 +188,7 @@ function grassy(x, z) {
 }
 
 // 키 큰 풀숲(뾰족한 풀잎 다발)과 들꽃. 풀숲은 무리 지어 자라 사이사이로 길이 난 것처럼 보인다
-function buildMeadow(group, low) {
+function buildMeadow(group, low, thin) {
   const rand = seeded(20261125);
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -213,7 +213,7 @@ function buildMeadow(group, low) {
   const tuftMat = windToon(0xffffff);
   const col = new THREE.Color();
   for (const t of tufts) Object.assign(t, { rot: rand() * Math.PI * 2, tall: 0.9 + rand() * 0.5, hue: 0.24 + rand() * 0.06, light: 0.42 + rand() * 0.1 }); // 칸 순서와 상관없이 늘 같은 모양
-  instancedCells(group, tufts, (n) => new THREE.InstancedMesh(tuftGeo, tuftMat, n), (mesh, j, i) => {
+  instancedCells(group, tufts, (n) => thin(new THREE.InstancedMesh(tuftGeo, tuftMat, n)), (mesh, j, i) => {
     const t = tufts[i];
     mesh.setMatrixAt(j, m.compose(p.set(t.x, 0, t.z), q.setFromEuler(e.set(0, t.rot, 0)), s.set(t.s, t.s * t.tall, t.s)));
     mesh.setColorAt(j, col.setHSL(t.hue, 0.5, t.light));
@@ -232,8 +232,8 @@ function buildMeadow(group, low) {
   const stemMat = windToon(0x6aa84f);
   const headMat = windToon(0xffffff, { vertexColors: true });
   const pose = (i) => m.compose(p.set(flowers[i].x, 0, flowers[i].z), q.identity(), s.setScalar(flowers[i].s));
-  instancedCells(group, flowers, (n) => new THREE.InstancedMesh(stem, stemMat, n), (mesh, j, i) => mesh.setMatrixAt(j, pose(i)), { tall: 0 });
-  instancedCells(group, flowers, (n) => new THREE.InstancedMesh(head, headMat, n), (mesh, j, i) => {
+  instancedCells(group, flowers, (n) => thin(new THREE.InstancedMesh(stem, stemMat, n)), (mesh, j, i) => mesh.setMatrixAt(j, pose(i)), { tall: 0 });
+  instancedCells(group, flowers, (n) => thin(new THREE.InstancedMesh(head, headMat, n)), (mesh, j, i) => {
     mesh.setMatrixAt(j, pose(i));
     mesh.setColorAt(j, palette[flowers[i].c]);
   }, { tall: 0 });
@@ -246,7 +246,10 @@ export function buildField(scene, { low = false } = {}) {
   buildPond(group);
   const cullTrees = buildTrees(group, low);
   buildProps(group);
-  buildMeadow(group, low);
+  // 게임 중에 가벼운 모드로 바꾸면(main.js) 풀·꽃을 반만 그린다: 칸마다 마구 뿌린 순서라 앞쪽 절반만 그려도 고르게 성기다
+  // shortcut: 둘레 숲 나무 수는 처음 만들 때만 줄어든다 (새로 고치면 가벼운 채로 시작)
+  const thinned = [];
+  buildMeadow(group, low, (mesh) => { thinned.push(mesh); return mesh; });
   const portal = buildPortal(GATE);
   group.add(portal.group, portal.label);
   labels.push(portal.label);
@@ -257,5 +260,6 @@ export function buildField(scene, { low = false } = {}) {
     labels,
     monsterSpots: FIELD_MONSTERS,
     update(t) { if (group.visible) { portal.update(t); cullTrees(); } },
+    setLow() { for (const m of thinned) m.count = Math.ceil(m.count / 2); thinned.length = 0; },
   };
 }

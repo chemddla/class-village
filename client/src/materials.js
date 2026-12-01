@@ -219,13 +219,20 @@ export function basic(color, opts = {}) {
   return addCurve(new THREE.MeshBasicMaterial({ forceSinglePass: true, color, ...opts }));
 }
 
+// ── 가벼운 모드: 외곽선을 모두 끈다 (외곽선은 한 번 더 그리는 것이라 그리기 횟수가 거의 절반이 된다) ──
+// 함께 쓰는 외곽선 재질을 모아 두었다가 한꺼번에 숨긴다. 꺼진 뒤에는 나무·바위·소품 외곽선을 아예 만들지 않는다 (들어올 때 시간도 준다)
+export const LINES = { on: true };
+const lineMats = new Set();
+export function lineMat(m) { m.visible = LINES.on; lineMats.add(m); return m; }
+export function setLines(on) { LINES.on = on; for (const m of lineMats) m.visible = on; }
+
 // ── 외곽선: 법선 방향으로 부풀린 뒷면 껍질 (캐릭터와 같은 갈색, 둥근 지평선도 똑같이 적용) ──
 const OUTLINE_COLOR = 0x4a3525;
 const outlineMats = new Map();
 function outlineMaterial(t, sway = false) {
   const key = `${t}:${sway}`;
   if (!outlineMats.has(key)) {
-    const m = new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, side: THREE.BackSide });
+    const m = lineMat(new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, side: THREE.BackSide }));
     // 법선 0인 꼭짓점은 NaN 대신 제자리 · 두께는 도형 안 단위라 월드 크기(olS)로 나눠 최소 두께(uOutlineMin × 카메라 거리)와 견준다
     const pre = `${sway ? SWAY_GLSL : ''}
 if (dot(normal, normal) > 1e-12) {
@@ -256,6 +263,7 @@ function hullGeometry(geo) {
 }
 // sway: 흔들리는 나무 잎(swayToon)에 두를 때 true — 외곽선도 함께 흔들린다
 export function addOutline(mesh, thickness = 0.035, { sway = false } = {}) {
+  if (!LINES.on) return mesh;
   const geo = hullGeometry(mesh.geometry);
   const mat = outlineMaterial(thickness, sway);
   let o;

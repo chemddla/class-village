@@ -41,6 +41,10 @@ function buildGround() {
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
   const c = new THREE.Color();
+  const heights = new Float32Array(pos.count);
+  // 꼭짓점이 36만 개라 들어올 때 이 반복이 가장 오래 걸렸다 (새로 고칠 때마다 멈춤): 결과는 그대로 두고 먼 호수·길은 건너뛴다
+  // 호숫가 색·호수 바닥은 호숫가에서 1.1m 안쪽만 바뀐다 → 호수 둘레(가장 튀어나온 곳 r×1.19)에서 1.2m 넘게 먼 곳은 lakeDist 를 부르지 않는다
+  const nearLake = (x, z) => LAKES.some((l) => (x - l.x) ** 2 + (z - l.z) ** 2 < (l.r * 1.19 + 1.2) ** 2);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const z = pos.getZ(i);
@@ -49,9 +53,11 @@ function buildGround() {
     const dPlaza = Math.hypot(x - PLAZA.x, z - PLAZA.z);
     if (dPlaza < PLAZA.r - 0.3) c.copy(SAND);
     else if (dPlaza < PLAZA.r + 0.4) c.lerp(SAND, 0.5);
-    // 흙길: 가장자리는 풀밭과 섞여 부드럽게
-    if (onRoad(x, z, -0.3)) c.copy(ROAD);
-    else if (onRoad(x, z, 0.25)) c.lerp(ROAD, 0.55);
+    // 흙길: 가장자리는 풀밭과 섞여 부드럽게 (안쪽 길은 가장자리 안에 드니 가장자리부터 본다)
+    if (onRoad(x, z, 0.25)) {
+      if (onRoad(x, z, -0.3)) c.copy(ROAD);
+      else c.lerp(ROAD, 0.55);
+    }
     // 강가 모래: 강에서 멀어질수록 풀밭 색으로 부드럽게 (한 점씩 끊으면 격자 모양 계단이 생긴다)
     const dr = Math.abs(z - riverCenterZ(x));
     c.lerp(BANK, THREE.MathUtils.clamp((RIVER_HALF_WIDTH + 0.85 - dr) / 0.4, 0, 1));
@@ -60,10 +66,13 @@ function buildGround() {
     c.lerp(BEACH_SAND, THREE.MathUtils.clamp((BEACH.grass + 1.2 - toShore) / 1.2, 0, 1));
     c.lerp(WET_SAND, THREE.MathUtils.clamp((BEACH.wet - toShore) / 0.6, 0, 1));
     // 언덕: 높을수록 밝은 연두 · 호숫가: 젖은 흙
-    c.lerp(HILL, THREE.MathUtils.clamp(terrainH(x, z) / 5, 0, 1) * 0.55);
-    const dl = lakeDist(x, z);
+    const h = (heights[i] = terrainH(x, z)); // 색은 줄이기 전 값으로 (예전과 똑같이)
+    c.lerp(HILL, THREE.MathUtils.clamp(h / 5, 0, 1) * 0.55);
+    const dl = nearLake(x, z) ? lakeDist(x, z) : Infinity;
     c.lerp(LAKE_BANK, THREE.MathUtils.smoothstep(-dl, -1.1, -0.3));
-    colors.set([c.r, c.g, c.b], i * 3);
+    colors[i * 3] = c.r;
+    colors[i * 3 + 1] = c.g;
+    colors[i * 3 + 2] = c.b;
     // 강바닥: 둑에서 가운데로 비스듬히 내려가게. 물(높이 -0.06)과 땅이 만나는 선이 격자가 아닌 강 모양을 따른다
     const riverY = -0.3 * THREE.MathUtils.clamp((RIVER_HALF_WIDTH + 0.3 - dr) / 1.2, 0, 1);
     // 바다 밑: 해안선 조금 안쪽부터 바다 쪽으로 완만하게 내려간다 (바닷물과 만나는 선이 곧 해안선)
@@ -73,8 +82,7 @@ function buildGround() {
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   // 언덕 높이는 셰이더가 더한다(materials.js). 빛을 언덕 모양대로 받게 법선만 높이를 넣은 모양으로 구해 둔다
-  const heights = new Float32Array(pos.count);
-  for (let i = 0; i < pos.count; i++) { heights[i] = terrainH(pos.getX(i), pos.getZ(i)); pos.setY(i, pos.getY(i) + heights[i]); }
+  for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) + heights[i]);
   geo.computeVertexNormals();
   for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) - heights[i]);
   return tiled(geo, seg, vertexColorToon);

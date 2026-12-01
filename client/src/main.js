@@ -24,7 +24,7 @@ import { createMinimap } from './minimap.js';
 import { EQUIPMENT } from './villager/equipment.js';
 import { createInput } from './input.js';
 import { fossilIconHtml } from './fossil-art.js';
-import { setCurveCenter, curveDrop, terrainH, HOLE, VIEW, viewReach, OUTLINE_MIN } from './materials.js';
+import { setCurveCenter, curveDrop, terrainH, HOLE, VIEW, viewReach, setLines } from './materials.js';
 import { FX } from './fx.js';
 import { createPlazaMonsters } from './monsters/plaza-monsters.js';
 import { createChulBoss } from './monsters/chul.js';
@@ -51,12 +51,14 @@ const store = {
   set(s, k, v) { try { s.setItem(k, v); } catch { /* 무시 */ } },
   del(s, k) { try { s.removeItem(k); } catch { /* 무시 */ } },
 };
-// 가벼운 모드: ?q=low 이거나, 이 탭에서 고화질이 끊겨 저절로 바꾼 적이 있을 때 (아래 자동 화질). ?q=high 는 늘 고화질로 시작
-// 이 탭에서는 새로 고쳐도 가벼운 채로 (새로 고칠 때마다 고화질로 버벅이다 또 새로 고치지 않게), 새 탭은 고화질부터
-const AUTO_LOW = params.get('q') !== 'low' && params.get('q') !== 'high' && store.get(sessionStorage, 'autoLow') === '1';
+// 가벼운 모드: ?q=low 이거나, 이 탭에서 고화질이 끊겨 저절로 바꾼 적이 있을 때 (아래 자동 화질, 새로 고치지 않고 바로 바꾼다). ?q=high 는 늘 고화질로 시작
+// 이 탭에서는 새로 고쳐도 가벼운 채로 (새로 고칠 때마다 고화질로 버벅이다 또 바꾸지 않게), 새 탭은 고화질부터
+// 가벼운 모드: 해상도 0.75배 · 외곽선 모두 끔 · 들판 풀·꽃 절반 · 안티에일리어싱 끔(이것만 새로 고친 뒤부터)
+let AUTO_LOW = params.get('q') !== 'low' && params.get('q') !== 'high' && store.get(sessionStorage, 'autoLow') === '1';
 store.del(localStorage, 'autoLow'); // 예전 판이 기기에 기억해 둔 것
 store.del(localStorage, 'quality');
-const LOW = params.get('q') === 'low' || AUTO_LOW;
+let LOW = params.get('q') === 'low' || AUTO_LOW;
+if (LOW) setLines(false); // 마을을 만들기 전에: 외곽선을 아예 만들지 않아 들어올 때도 빨라진다
 
 // ── 3D 기본 설정 ──
 const canvas = document.getElementById('game');
@@ -2525,8 +2527,25 @@ function clearPlayers(keep = false) {
 }
 let toolsWarmed = false; // 도구 미리 그리기는 이 화면에서 한 번만 (셰이더·텍스처는 다시 접속해도 그대로 남아 있다)
 
+// 통신 처리 중 가장 오래 걸린 것을 10초마다 perf 로 함께 보낸다 (서버 기록 [멈춤] '통신 종류:ms'): 학생 화면이 1초씩 멈출 때
+// '통신 처리'라고만 나와서 어떤 소식인지 몰랐다. state = 상태 바뀜(친구 들어옴·움직임과 그에 딸린 화면 고치기), 그 밖은 메시지 이름
+function timeMessages(r) {
+  const timed = (name, fn) => function (...a) {
+    const t = performance.now();
+    try { return fn.apply(this, a); } finally {
+      const ms = performance.now() - t;
+      if (ms > (perf.msg?.ms ?? 0)) perf.msg = { name: typeof name === 'function' ? name(a) : name, ms };
+    }
+  };
+  const s = r.serializer;
+  if (s?.patch) s.patch = timed('state', s.patch);
+  if (s?.setState) s.setState = timed('fullState', s.setState);
+  r.dispatchMessage = timed((a) => String(a[0]), r.dispatchMessage);
+}
+
 function attach(r) {
   room = r;
+  timeMessages(r);
   store.set(sessionStorage, 'reconnect', r.reconnectionToken);
   const $ = getStateCallbacks(r);
 
@@ -2534,6 +2553,7 @@ function attach(r) {
     if (id === r.sessionId) {
       if (spareMe?.key === charKey(p)) me = spareMe.char; // 잠깐 끊겼다 다시 붙음: 내 캐릭터도 그대로
       else { spareMe?.char.dispose(); me = new Character(p.name, p.color, parseLook(p.look)); }
+      if (LOW) me.setOutline(false);
       spareMe = null;
       me.key = charKey(p);
       me.setTool(local.tool);
@@ -3532,7 +3552,7 @@ function updateOthers(now) {
 
 // 개발 중 점검용 (그리기 횟수 등 확인)
 // step: 화면이 가려져 그리기가 멈춘 동안에도 내 캐릭터만 정해진 시간만큼 움직여 보는 점검용
-if (import.meta.env.DEV) window.__game = { field, village, renderer, scene, camera, others, cam, local, input, FX, arrows, setArrows, hereMonsters, stats, get me() { return me; }, get room() { return room; }, step(dt) { updateMe(dt); me?.update(dt); } };
+if (import.meta.env.DEV) window.__game = { field, village, renderer, scene, camera, others, cam, local, input, FX, goLow, arrows, setArrows, hereMonsters, stats, get me() { return me; }, get room() { return room; }, step(dt) { updateMe(dt); me?.update(dt); } };
 
 // ── 매 장면 ──
 const clock = new THREE.Clock();
@@ -3585,7 +3605,7 @@ let slowFrames = 0;
 let slowTime = 0;
 let slowFor = 0;
 let qStep = 0; // 가벼운 모드에서 화질을 더 낮춘 횟수 (기억하지 않는다: 새로 고치면 처음 화질로)
-let noLines = false; // 다른 학생의 외곽선을 끈 상태인지 (자동 화질 2단계) · ?q=low 도 캐릭터·몬스터는 고화질로 두어 켜 둔다
+let noLines = LOW; // 다른 학생의 외곽선을 끈 상태인지 (자동 화질 2단계 · 가벼운 모드는 처음부터)
 // FPS 를 누르면 처음 화질로 되돌린다 (어쩌다 한 번 느렸던 기기가 계속 낮은 화질에 머물지 않게)
 ui.fps.style.cssText += ';pointer-events:auto;cursor:pointer';
 ui.fps.onclick = () => {
@@ -3596,6 +3616,18 @@ ui.fps.onclick = () => {
 };
 let fpsFrames = 0;
 let fpsTime = 0;
+// 게임 중에 가벼운 모드로 바꾼다 (새로 고치지 않고). 안티에일리어싱만 그림판을 새로 만들어야 해서 다음에 새로 고칠 때부터 꺼진다
+function goLow() {
+  LOW = AUTO_LOW = true;
+  store.set(sessionStorage, 'autoLow', '1');
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 0.75));
+  setLines(false);
+  noLines = true;
+  me?.setOutline(false);
+  for (const o of others.values()) o.char.setOutline(false);
+  field.setLow();
+  toast('화면이 느려서 가벼운 모드로 바꿨어요');
+}
 // 선생님 관찰용 (tools/observe.js): 10초마다 [평균 FPS, 가장 느린 0.5초의 FPS, 가장 긴 장면 ×10ms, 화질(0 보통 · 1 가벼운 + 화질 낮춘 단계 ×2)] 을 서버로
 // 가장 긴 장면의 진단값도 함께 보낸다: 그 앞 장면에서 [계산 ms, 그리기 ms, 그리기 뒤 ms(캐릭터 만들기 등), 장면 밖 ms(통신 처리·메모리 정리·GPU 기다림),
 // 새로 만든 셰이더 수, 새 텍스처 수, 새 도형 수, 그리기 횟수, 들판(1)]
@@ -3622,8 +3654,9 @@ function trackPerf(rawDt) {
   const loaf = lf ? `${Math.round(lf.duration)}|${Math.round(lf.blockingDuration)}|${lf.scripts.map((sc) => `${sc.invoker}:${sc.sourceFunctionName || '?'}@${(sc.sourceURL || '').split('/').pop()}:${sc.sourceCharPosition}:${Math.round(sc.duration)}`).sort((x, y) => +y.split(':').pop() - +x.split(':').pop()).slice(0, 2).join(';')}` : '';
   room?.send('perf', [Math.round(perf.frames / perf.time), Math.round(Math.min(perf.low, 255)), Math.min(255, Math.round(perf.worst * 100)), (LOW ? 1 : 0) + qStep * 2, ...(perf.wd ?? [0, 0, 0, 0, 0, 0, 0, 0, 0]), heap, loaf,
     // 평소 장면 평균 (0.1ms 단위): 장면 밖이 크면 자바스크립트가 아니라 GPU·브라우저를 기다린 것
-    ...perf.sum.map((v) => Math.max(0, Math.round((v / perf.frames) * 10)))]);
-  Object.assign(perf, { frames: 0, time: 0, low: 255, worst: 0, wd: null, loaf: null, sum: [0, 0, 0, 0] });
+    ...perf.sum.map((v) => Math.max(0, Math.round((v / perf.frames) * 10))),
+    perf.msg ? `${perf.msg.name}:${Math.round(perf.msg.ms)}` : '']);
+  Object.assign(perf, { frames: 0, time: 0, low: 255, worst: 0, wd: null, loaf: null, msg: null, sum: [0, 0, 0, 0] });
 }
 
 // 나무·건물이 내 캐릭터를 가리면 그 부분을 비쳐 보이게 (materials.js HOLE)
@@ -3770,8 +3803,6 @@ function frame() {
     label.position.set(b.x, b.y - curveDrop(b.x, b.z), b.z);
   }
 
-  // 가벼운 모드(해상도 0.75배, 안티에일리어싱 끔): 캐릭터·몬스터·나무·바위 윤곽선이 화면에서 1.2픽셀보다 얇아지지 않게 (먼 윤곽선이 끊겨 보이지 않게)
-  if (LOW) OUTLINE_MIN.value = (1.2 * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / renderer.domElement.height;
   const rT0 = performance.now();
   const progs0 = renderer.info.programs?.length ?? 0;
   const tex0 = renderer.info.memory.textures;
@@ -3817,14 +3848,9 @@ function frame() {
     slowFor = slowFrames > 5 && slowTime / slowFrames > 1 / 27 ? slowFor + 1 : 0;
     slowFrames = slowTime = 0;
     if (slowFor >= 4 && !LOW && params.get('q') !== 'high') { // ?q=high 는 새로 고쳐도 고화질이라 되풀이되므로 아래 단계로
-      store.set(sessionStorage, 'autoLow', '1');
-      // 새로 고쳐 마을을 다시 만드는 몇 초 동안 화면이 멈춰 보이지 않게 로딩 화면부터 띄운다 (띄운 걸 한 번 그린 뒤 새로 고침)
-      const cover = loading.cloneNode(true); // 원래 것은 첫 장면에서 걷어 내는 표시라 복사본으로
-      cover.querySelector('p').textContent = '가벼운 모드로 바꾸고 있어요…';
-      document.body.append(cover);
-      slowFor = -Infinity; // 새로 고칠 때까지 다시 들어오지 않게
-      byeWhy = 'low';
-      setTimeout(() => location.reload(), 100);
+      // 예전에는 새로 고쳐 바꿨다: 그때마다 마을을 다시 만드느라 3~4초 멈췄다 (2026-12-01 수업: 3시간에 27번)
+      goLow();
+      slowFor = -4; // 낮춘 효과가 보일 때까지 잠깐 기다린다
     } else if (slowFor >= 4 && (renderer.getPixelRatio() > 0.5 || !noLines)) {
       if (!noLines) {
         noLines = true;

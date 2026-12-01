@@ -6,6 +6,7 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { canvasTexture } from '../villager/textures.js';
 import { syncToon, addOutline, OUTLINE_COLOR } from '../villager/toon.js';
 import { angerMark, angerPulse } from './anger.js';
+import { LINES } from '../materials.js';
 
 const PI = Math.PI;
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
@@ -157,7 +158,7 @@ export function createNalgaekong({ fxParent = null, onDone = null, outlineScale 
   // 부리 외곽선: 부리가 몸에 반쯤 묻혀 있어 보통 외곽선 껍질은 뒤쪽이 몸에 가려 테두리가 떠 보인다.
   // 그래서 부리 껍질만 화면 위치는 그대로 두고 카메라 쪽으로 12mm 당겨 그려, 몸에 가려지지 않게 한다
   // (몸 반대편으로 돌아가면 몸 두께가 그보다 훨씬 두꺼워 비쳐 보이지 않음)
-  const beakLineMat = new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, side: THREE.BackSide });
+  const beakLineMat = new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, side: THREE.BackSide, visible: LINES.on }); // 가벼운 모드면 숨김 (몬스터마다 새로 만들어 모아 두지 않는다)
   beakLineMat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
       .replace('#include <begin_vertex>', `#include <begin_vertex>

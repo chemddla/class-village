@@ -1131,8 +1131,9 @@ class VillageRoom extends Room {
       this.perfLog.set(p.name, s);
       if (hitch >= 30) {
         const [logic, render, after, outside, prog, tex, , calls, field, heap] = p.pd.split(',').map(Number);
+        const msg = typeof m[19] === 'string' ? m[19].replace(/[^\w:.-]/g, '').slice(0, 40) : ''; // 10초 중 가장 오래 걸린 통신 처리 (종류:ms)
         console.log(`[멈춤] ${p.name} ${(hitch / 100).toFixed(1)}초 · 계산 ${logic} 그리기 ${render} 그린 뒤 ${after} 장면 밖 ${outside}ms`
-          + ` · 새 셰이더 ${prog} 새 텍스처 ${tex} · 그리기 ${calls}번 · ${field ? '들판' : '마을'} · 메모리 ${heap}MB · FPS ${fps} · ${gq & 1 ? '가벼운' : '고화질'}${gq >> 1 ? `-${gq >> 1}` : ''}${p.pl ? ` · 코드 ${p.pl}` : ''}`);
+          + ` · 새 셰이더 ${prog} 새 텍스처 ${tex} · 그리기 ${calls}번 · ${field ? '들판' : '마을'} · 메모리 ${heap}MB · FPS ${fps} · ${gq & 1 ? '가벼운' : '고화질'}${gq >> 1 ? `-${gq >> 1}` : ''}${msg ? ` · 통신 ${msg}` : ''}${p.pl ? ` · 코드 ${p.pl}` : ''}`);
       }
     });
     // 1분마다 학생별 FPS 한 줄 (이름 평균/가장 낮은 0.5초/가장 긴 장면 초, 가벼운 모드는 *)

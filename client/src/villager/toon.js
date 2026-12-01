@@ -1,7 +1,7 @@
 // 카툰 모드 (쇼룸·마을 공용): 역법선(Inverted Hull) 외곽선 + 반-툰 명암
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { OUTLINE_MIN } from '../materials.js';
+import { OUTLINE_MIN, LINES, lineMat } from '../materials.js';
 
 export const OUTLINE_COLOR = 0x4a3525; // 검정 대신 따뜻한 짙은 갈색
 // 눈·렌즈 같은 평면 데칼과 그물·발목 입구처럼 얇은 면에는 외곽선을 두르지 않음
@@ -24,6 +24,8 @@ export function outlineMaterial(thickness, color, seam = null, skinned = false) 
   const cache = seam ? (seamMats.get(seam) ?? seamMats.set(seam, new Map()).get(seam)) : outlineMats;
   if (!cache.has(key)) {
     const m = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide });
+    // 가벼운 모드(materials.js LINES): 함께 쓰는 재질은 모아서 숨기고, 캐릭터마다의 재질은 캐릭터 setOutline 이 끈다
+    if (seam) m.visible = LINES.on; else lineMat(m);
     m.userData.seam = seam;
     m.onBeforeCompile = (sh) => {
       // noLine: 정점마다 외곽선을 줄이는 정도(0~1). 이 속성이 없는 메시는 0으로 읽혀 평소 두께 그대로다
