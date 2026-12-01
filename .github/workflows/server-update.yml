@@ -1,0 +1,44 @@
+# 수업 서버(Oracle)의 Node.js·Git 보안 업데이트: GitHub 저장소 → Actions → "서버 Node·Git 업데이트" → Run workflow
+# 게임 서버를 다시 켜므로 접속한 학생 화면이 새로 고쳐진다. 수업·테스트판에 3명 이상 있으면 멈춘다 (force 로 무시).
+name: 서버 Node·Git 업데이트
+
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: '접속자가 있어도 진행'
+        type: boolean
+        default: false
+
+concurrency: deploy-class-server
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: SSH 키 준비
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.DEPLOY_KEY }}" > ~/.ssh/key
+          chmod 600 ~/.ssh/key
+          ssh-keyscan 161.33.17.35 >> ~/.ssh/known_hosts
+      - name: 업데이트
+        run: |
+          ssh -i ~/.ssh/key -o BatchMode=yes ubuntu@161.33.17.35 "FORCE=${{ inputs.force }} bash -s" <<'EOF'
+          set -euo pipefail
+          for p in 2567 2577; do
+            n=$(curl -s -m 3 http://localhost:$p/online | tr -dc '0-9'); n=${n:-0}
+            if [ "$n" -ge 3 ] && [ "$FORCE" != true ]; then echo "▶ 포트 $p 에 ${n}명 접속 중이라 멈춥니다"; exit 3; fi
+          done
+          echo "▶ 전: node $(node --version), $(git --version)"
+          NODE_BIN=$(readlink -f "$(command -v node)")
+          if ! dpkg -S "$NODE_BIN" >/dev/null 2>&1; then echo "▶ node($NODE_BIN)가 apt 로 설치되지 않아 자동 업데이트 불가"; exit 4; fi
+          sudo apt-get update -q
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q --only-upgrade nodejs git
+          echo "▶ 후: node $(node --version), $(git --version)"
+          apt-cache policy nodejs git | grep -E '^\S|Installed|Candidate'
+          for s in class-village class-village-test; do
+            systemctl cat "$s" >/dev/null 2>&1 || continue
+            sudo systemctl restart "$s"; sleep 2; echo "▶ $s: $(systemctl is-active "$s")"
+          done
+          EOF
