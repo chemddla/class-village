@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Client, getStateCallbacks } from 'colyseus.js';
 import {
-  ANIM, COLORS, TOOLS, STONE_UP, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
+  ANIM, COLORS, TOOLS, STONE_UP, mergeLook, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
   ARROW, BOLT, PORTALS, PORTAL, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FRUIT_NAMES, FRUIT_HEAL, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, statsOf, abilitiesOf, defCut, dmgRoll, MON_CRIT_MULT, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS,
   SKILLS, SKILL_TYPES, SKILL_QUESTS, inStrike, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, PICK_FLOWER_REACH, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
   BUILT_HOOK, PLOTS, FURN_BENCH, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
@@ -11,7 +11,8 @@ import { BUILDINGS, CRAFTED, CRAFT_BY_ID, onNewBridge, inBuilt, ageOf, stepNames
 import { createBuildSites, renderBuildPanel, renderProgress, nearSite } from './build.js';
 import { createCounter, createWorkbench, renderShopPanel, renderMakePanel, createTutorial, tutAdvance, TUT, TUT_XP, fmtC } from './shop.js';
 import { renderFurnPanel, houseIcon, createHomes, renderHomePanel, createRoomView, renderDecoPanel } from './home.js';
-import { HOUSE_ITEMS, TREES, nearLot, houseSolid, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestOpen } from '../../shared/house.js';
+import { HOUSE_ITEMS, TREES, nearLot, houseSolid, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestOpen, SALON_LOT, SALON_IN, SALON_OUT, SALON_CHAIRS, SALON_CHAIR_R, salonBlocked, salonChairNear } from '../../shared/house.js';
+import { createSalonView, createSalonQuiz } from './salon.js';
 import { ownList, SHOP_REACH, GOOD_BY_ID, RECIPE_BY_ID, itemName, bagRoom, bagSlots, bagUsed, fullText, BAG_INF } from '../../shared/shop.js';
 import { LOOT, LOOT_BY_ID } from '../../shared/loot.js';
 import { buildVillage, fishModel, bugModel, treePerch } from './village.js';
@@ -141,7 +142,7 @@ const homeList = new Map();
 let homeArr = [];
 let myLot = 0;
 BUILT_HOOK.solid = (x, z, r) => (!!villageBuild && inBuilt(x, z, villageStanding, r)) || houseSolid(x, z, homeArr, r);
-BUILT_HOOK.room = (x, z, r) => { const lot = roomAt(x, z); const e = homeList.get(lot); return !e || roomBlocked(lot, e.home, x, z, r); }; // 집 안: 그 집 바닥·벽
+BUILT_HOOK.room = (x, z, r) => { const lot = roomAt(x, z); if (lot === SALON_LOT) return salonBlocked(x, z, r); const e = homeList.get(lot); return !e || roomBlocked(lot, e.home, x, z, r); }; // 집 안: 그 집 바닥·벽
 const field = buildField(scene, { low: LOW }); // 들판: 마을과 멀리 떨어진 곳, 포탈로 오간다
 
 // ── 화면 요소 ──
@@ -1410,18 +1411,22 @@ const furnBench = createWorkbench(scene, FURN_BENCH, () => buildLevel(villageBui
 let furnTree = TREES[0]; // 공방 작업대에서 고른 나무
 const homes = createHomes(scene); // 마을에 서 있는 학생들 집
 const roomView = createRoomView(scene); // 들어간 집 안 (하나만)
+const salonView = createSalonView(scene); // 미용실 안 (들어갔을 때만 보인다)
 let inRoom = 0; // 지금 들어가 있는 집 터 번호 (0 = 집 밖)
 let myHq = 0; // 보상을 받은 꾸미기 퀘스트 (비트)
 function showRoom(lot) {
   inRoom = lot;
   village.group.visible = !onField && !lot; // 집 안에서는 마을을 숨긴다 (바다 너머라 멀리 보이지 않게)
   roomView.show(lot, homeList.get(lot)?.home);
+  salonView.show(lot === SALON_LOT);
   $id('minimap').classList.toggle('hidden', !!lot); // 집 안은 마을 지도 밖
 }
 // 가까운 문: { in: 들어갈 집 터 } (바깥 문 앞) · { out: 집 터 } (집 안 문 앞) · null
 function doorNear(x, z) {
   const close = (p, r = 1.4) => Math.hypot(x - p[0], z - p[1]) < r;
   const r = roomAt(x, z);
+  if (r === SALON_LOT) return close(SALON_IN, 0.9) ? { salon: 'salonOut' } : null;
+  if (villageBuild && buildLevel(villageBuild, 'salon') >= 1 && close(SALON_OUT, 2.4)) return { salon: 'salonIn' }; // 미용실 문 앞
   if (r) return homeList.get(r) && doors(r, homeList.get(r).home).some((d) => close(d.in, 0.9)) ? { out: r } : null; // 집 안은 좁아서 문 가까이만
   for (const [lot, e] of homeList) if (nearLot(lot, x, z, 2) && doors(lot, e.home).some((d) => close(d.out))) return { in: lot };
   return null;
@@ -1454,6 +1459,7 @@ function applyOwn() {
 function setMoney(v, prev) {
   money = v;
   moneyEl.querySelector('em').textContent = fmtC(v);
+  if (!$id('salon-panel').classList.contains('hidden')) salonQuiz.refresh(); // 머리 하기 버튼 (돈이 모자라면 못 누름)
   if (prev !== undefined && v > prev) { moneyEl.classList.remove('gain'); void moneyEl.offsetWidth; moneyEl.classList.add('gain'); }
   renderShop();
   renderBuild();
@@ -2111,7 +2117,25 @@ function sitOn(i) {
   // armed: 앉으려고 누르던 방향키를 한 번 뗀 뒤부터 방향키로 일어난다
   local.sitting = { i, t: 0, from: [me.x, me.z], to: [t.x + Math.sin(rot) * f, t.z + Math.cos(rot) * f], rot, armed: false };
 }
+const CHAIR_SEAT = 0.1; // 앉았을 때 몸 기준점이 자리 가운데보다 앞에 나오는 거리 (m)
+// 미용실 의자에 앉기: 오른쪽 벽 거울을 보고 앉고 머리·얼굴 창을 연다. 방향키를 누르면 일어나 창을 닫는다
+function sitChair(i) {
+  const [cx, cz] = SALON_CHAIRS[i];
+  me.setPose(me.x, me.z, Math.PI / 2);
+  // 거울(+x)을 보고 앉는다. 엉덩이가 자리 가운데 오도록 몸 기준점은 자리보다 조금 앞(거울 쪽)에 (밑동 앉기의 SIT_KNEE 와 같은 셈)
+  local.sitting = { chair: i, t: 0, from: [me.x, me.z], to: [cx + CHAIR_SEAT, cz], rot: Math.PI / 2, armed: false };
+  salonEditor.set(parseLook(room?.state.players.get(room?.sessionId)?.look));
+  salonQuiz.reset();
+  salonEditor.open(true);
+}
 function standUp() {
+  if (local.sitting.chair !== undefined) {
+    const [cx, cz] = SALON_CHAIRS[local.sitting.chair];
+    local.sitting = null;
+    salonEditor.open(false);
+    if (inRoom === SALON_LOT) me.setPose(cx - 0.7, cz, -Math.PI / 2); // 의자 뒤(방 가운데 쪽)로 한 걸음
+    return;
+  }
   const i = local.sitting.i;
   local.sitting = null;
   const t = WORLD.trees[i];
@@ -2252,7 +2276,7 @@ $id('chat-min').addEventListener('click', () => {
 if (chatBox.classList.contains('min')) $id('chat-min').textContent = '＋';
 $id('unstuck-btn').addEventListener('click', () => room?.send('unstuck')); // 끼임 탈출 (서버가 빈 자리를 찾아 'fix'로 옮겨 줌)
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { for (const p of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, $id('look-panel')]) p.classList.add('hidden'); closeBuild(); tossBox?.classList.add('hidden'); }
+  if (e.key === 'Escape') { for (const p of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, $id('look-panel')]) p.classList.add('hidden'); if (local.sitting?.chair !== undefined) standUp(); closeBuild(); tossBox?.classList.add('hidden'); }
 });
 // 가방 칸을 게임 화면(땅)으로 끌어다 놓으면 하나를 발 옆에 버린다. 다른 친구도 주울 수 있고 3분 뒤 사라진다 (도구·화살은 못 버림)
 canvas.addEventListener('dragover', (e) => e.preventDefault());
@@ -2384,7 +2408,7 @@ function makeDraggable(panel, { fixed = false } = {}) {
   addEventListener('pointerup', end);
   addEventListener('pointercancel', end);
 }
-for (const panel of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, $id('look-panel'), $id('build-panel')]) makeDraggable(panel);
+for (const panel of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, $id('look-panel'), $id('salon-panel'), $id('build-panel')]) makeDraggable(panel);
 for (const panel of [$id('progress-list'), $id('keys-list')]) makeDraggable(panel, { fixed: true });
 addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.isComposing || document.activeElement === chatInput) return;
@@ -2485,7 +2509,9 @@ const input = createInput({
       const d = local.clickDrop ?? nearDrop(me.x, me.z); // 마우스로 콕 누른 것이 있으면 그것부터
       local.clickDrop = null;
       const door = !d && !onField && doorNear(me.x, me.z); // 집 문 앞: 들어가기 · 나가기
-      if (door) { room?.send(door.in ? 'homeIn' : 'homeOut', door.in); return; }
+      if (door) { if (door.salon) room?.send(door.salon); else room?.send(door.in ? 'homeIn' : 'homeOut', door.in); return; }
+      const chair = !d && inRoom === SALON_LOT ? salonChairNear(me.x, me.z) : -1; // 미용실 의자 앞: 앉으면 머리·얼굴 창
+      if (chair >= 0) { sitChair(chair); return; }
       const npcAt = !d && !onField ? (counter.near(me.x, me.z) ? 'shop' : bench.near(me.x, me.z) ? 'make' : furnBench.near(me.x, me.z) ? 'furn' : myLot && nearLot(myLot, me.x, me.z, 0.8) ? 'home' : myLot && inRoom === myLot ? 'deco' : null) : null; // 계산대 앞: 상점 창 · 작업대 앞: 만들기 창 · 공방 작업대 앞: 집 부품·가구 · 내 집 터: 짓기
       if (npcAt) { if (shopOpen === npcAt) closeShop(); else openShop(npcAt); return; }
       const site = !d && !onField && nearSite(me.x, me.z); // 공사 표지판 앞: 공사 창을 열고 닫는다
@@ -2547,12 +2573,55 @@ const lookEditor = createLookEditor({
   getColor: () => me?.colorIndex ?? chosenColor,
   onChange(look) {
     store.set(localStorage, 'look', JSON.stringify(look));
-    me?.setLook(look);
+    me?.setLook(parseLook(mergeLook(look, room?.state.players.get(room?.sessionId)?.look ?? look))); // 머리·얼굴은 서버가 아는 것 (미용실에서만 바뀐다)
     // 여러 번 연달아 고르면 마지막 것만 보냄 (서버는 너무 잦은 변경을 무시)
     clearTimeout(lookSendTimer);
     lookSendTimer = setTimeout(() => room?.send('look', look), 300);
   },
 });
+// 미용실 의자 창: 머리 모양·머리색·눈·코·입. 서버에는 salonLook 으로 (의자에 앉아 있을 때만 받아 준다)
+let salonSendTimer = 0;
+const salonEditor = createLookEditor({
+  panel: $id('salon-panel'),
+  salon: true,
+  getColor: () => me?.colorIndex ?? chosenColor,
+  onChange(look) {
+    me?.setLook(look);
+    const free = parseLook(mergeLook(lookEditor.look, look)); // 꾸미기 창(테스트 서버)도 같은 머리·얼굴로
+    lookEditor.set(free);
+    store.set(localStorage, 'look', JSON.stringify(free));
+    clearTimeout(salonSendTimer);
+    salonSendTimer = setTimeout(() => room?.send('salonLook', look), 300);
+  },
+});
+// 머리 하기 질문 (미용실 창 맨 위, 제목 아래)
+const salonQuizEl = document.createElement('div');
+$id('salon-panel').firstElementChild.after(salonQuizEl);
+const salonQuiz = createSalonQuiz(salonQuizEl, { send: (t, m) => room?.send(t, m), money: () => money });
+// 머리 바뀌는 효과: 분홍 빛줄기가 머리로 모여들고 (0.8초) → 하얀 구름이 펑 · 별·꽃잎 색종이가 터지며 새 머리 (reveal)
+const SALON_FX_GATHER = 0.8;
+function salonFx(char, reveal) {
+  if (!char) { reveal(); return; }
+  const head = (out) => out.set(char.x, 0.95, char.z);
+  let on = true;
+  FX.gather(head, { dur: SALON_FX_GATHER, rate: 90, life: 0.18, radius: [0.7, 1.4], colors: [0xff9fb8, 0xffffff, 0xc7a8ff, 0xfff27a], alive: () => on });
+  for (const k of [0.25, 0.5]) setTimeout(() => FX.burst('sparkle', 6, char.x, 1.0, char.z, { spread: Math.PI, power: 0.8 }), k * 1000); // 모이는 동안 반짝
+  setTimeout(() => {
+    on = false;
+    for (let k = 0; k < 3; k++) FX.burst('cloud', 16, char.x, 0.5 + k * 0.32, char.z, { ring: true, power: 1, floor: 0 }); // 하얀 구름이 몸을 감싼다
+    FX.burst('star', 16, char.x, 1.1, char.z, { ring: true, power: 1.3, floor: 0 });
+    FX.burst('petal', 26, char.x, 1.3, char.z, { power: 1.5, floor: 0 }); // 색종이
+    reveal();
+  }, SALON_FX_GATHER * 1000);
+}
+// 화면이 하얗게 번쩍
+function flashScreen() {
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;inset:0;background:#fff;opacity:0.7;pointer-events:none;z-index:50;transition:opacity 0.6s ease-out';
+  document.body.appendChild(d);
+  requestAnimationFrame(() => requestAnimationFrame(() => { d.style.opacity = '0'; }));
+  setTimeout(() => d.remove(), 700);
+}
 function parseLook(v) { try { return JSON.parse(v || '{}'); } catch { return {}; } }
 lookEditor.set(parseLook(store.get(localStorage, 'look')));
 
@@ -2877,7 +2946,7 @@ function attach(r) {
       };
       push();
       $(p).onChange(push);
-      $(p).listen('look', (v, prev) => { o.key = charKey(p); if (prev !== undefined) char.setLook(parseLook(v)); });
+      $(p).listen('look', (v, prev) => { o.key = charKey(p); if (o.holdLook) o.heldLook = v; else if (prev !== undefined) char.setLook(parseLook(v)); }); // 미용실 효과 중이면 구름이 펑 할 때 바꾼다
     }
   }
 
@@ -3264,6 +3333,20 @@ function attach(r) {
   // 서버가 이상한 이동이라고 판단하면 되돌림
   r.onMessage('unstuck', (left) => toast(left === 0 ? '🆘 가까운 빈 자리로 옮겼어요' : left < 0 ? '근처에 옮길 빈 자리가 없어요. 조금 걸어간 뒤 다시 해 봐요'
     : `끼임 탈출은 1분에 한 번만 돼요. ${left}초 뒤에 다시 해 봐요`));
+  r.onMessage('salonFx', (sid) => { // 친구가 미용실에서 머리를 했다: 그 친구에게도 같은 효과
+    const o = others.get(sid);
+    if (!o) return;
+    o.holdLook = true;
+    salonFx(o.char, () => { o.holdLook = false; if (o.heldLook !== undefined) o.char.setLook(parseLook(o.heldLook)); o.heldLook = undefined; });
+  });
+  r.onMessage('salonDone', (got) => {
+    const look = parseLook(mergeLook(room?.state.players.get(room?.sessionId)?.look, got, true));
+    salonFx(me, () => { me?.setLook(look); salonQuiz.done(got); flashScreen(); toast('✂️ 짜잔! 새 머리가 됐어요'); });
+    salonEditor.set(look); // 눈·코·입을 고를 때 예전 머리로 돌아가지 않게
+    const free = parseLook(mergeLook(lookEditor.look, look)); // 꾸미기 창(테스트 서버)도 같은 머리로
+    lookEditor.set(free);
+    store.set(localStorage, 'look', JSON.stringify(free));
+  });
   r.onMessage('fix', ([x, z]) => {
     if (!me) return;
     const nx = fromCm(x);
@@ -3279,10 +3362,11 @@ function attach(r) {
     } else if (roomAt(nx, nz) !== roomAt(me.x, me.z)) { // 집 문으로 들어가고 나옴
       if (local.fishing) stopFishing();
       const lot = roomAt(nx, nz);
+      const fromSalon = roomAt(me.x, me.z) === SALON_LOT;
       me.setPose(nx, nz, me.targetRot);
       camTarget.set(nx, 0, nz);
-      if (lot) { tutFlags.homeIn = true; renderTut(); }
-      toast(lot ? `🏠 ${lot === myLot ? '우리' : `${homeList.get(lot)?.name ?? ''} 친구`} 집에 들어왔어요! 문 앞에서 F로 나가요` : '🚪 밖으로 나왔어요');
+      if (lot && lot !== SALON_LOT) { tutFlags.homeIn = true; renderTut(); }
+      toast(lot === SALON_LOT ? '💇 미용실에 들어왔어요! 의자 앞에서 F로 앉으면 머리·얼굴을 바꿀 수 있어요' : fromSalon ? '🚪 미용실에서 나왔어요' : lot ? `🏠 ${lot === myLot ? '우리' : `${homeList.get(lot)?.name ?? ''} 친구`} 집에 들어왔어요! 문 앞에서 F로 나가요` : '🚪 밖으로 나왔어요');
     } else me.setPose(nx, nz, me.targetRot);
     if (local.revive) toast('💫 마을에서 다시 깨어났어요! (경험치가 조금 줄었어요)');
     local.revive = false;
@@ -3463,7 +3547,7 @@ function updateMe(dt) {
   if (local.sitting) {
     const st = local.sitting;
     if (inp.mag === 0) st.armed = true;
-    if ((st.armed && inp.mag > 0) || !TREES_DOWN.has(st.i) || STUMPS_GONE.has(st.i)) standUp();
+    if ((st.armed && inp.mag > 0) || (st.chair === undefined && (!TREES_DOWN.has(st.i) || STUMPS_GONE.has(st.i))) || (st.chair !== undefined && inRoom !== SALON_LOT)) standUp();
     else {
       st.t += dt;
       const k = THREE.MathUtils.smoothstep(Math.min(1, st.t / SIT_TIME), 0, 1); // 밑동 위로 천천히 옮겨 앉음
@@ -3475,6 +3559,11 @@ function updateMe(dt) {
       sendMove(sa, dt);
       return;
     }
+  }
+  // 앉지 않았는데 미용실 의자 안에 있으면 (앉은 채 다시 들어옴 등) 의자 뒤로 한 걸음 빼 준다 (의자는 막힌 곳)
+  if (inRoom === SALON_LOT && !local.sitting) {
+    const c = salonChairNear(me.x, me.z, SALON_CHAIR_R + PLAYER_RADIUS - 0.1);
+    if (c >= 0) me.setPose(SALON_CHAIRS[c][0] - 0.7, SALON_CHAIRS[c][1], me.targetRot);
   }
   // 잠자리채: 휘두르기 전에 곤충과의 거리를 맞추는 한 발
   if (local.netStep?.left > 0) {
@@ -3576,10 +3665,19 @@ function updateMe(dt) {
       }
     }
     local.stumpPush = pushStump >= 0 ? (local.stumpPush ?? 0) + dt : 0;
+    // 미용실 의자도 그쪽으로 방향키를 꾹 누르고 있으면 앉는다 (F 와 같음)
+    let pushChair = -1;
+    if (!airborne && inRoom === SALON_LOT) SALON_CHAIRS.forEach(([cx, cz], i) => {
+      const dx = cx - me.x, dz = cz - me.z, d = Math.hypot(dx, dz);
+      const front = dx < 0 && Math.abs(dz) <= -dx; // 의자 앞(+x 거울 쪽)에서 밀 때만 앉는다 (팔걸이·등받이 쪽은 안 됨)
+      if (front && d < SALON_CHAIR_R + PLAYER_RADIUS + 0.15 && (dx * wx + dz * wz) / (d * wl) > 0.5) pushChair = i;
+    });
+    local.chairPush = pushChair >= 0 ? (local.chairPush ?? 0) + dt : 0;
     me.setPose(nx, nz, Math.atan2(wx, wz));
     anim = inp.run ? ANIM.RUN : ANIM.WALK;
     if (local.holePush > HOLE_JUMP_AFTER && local.actLeft <= 0) { local.holePush = 0; startAct(ANIM.JUMP); }
     if (local.stumpPush > SIT_AFTER && pushStump >= 0 && local.actLeft <= 0) { local.stumpPush = 0; sitOn(pushStump); }
+    if (local.chairPush > SIT_AFTER && pushChair >= 0 && local.actLeft <= 0) { local.chairPush = 0; sitChair(pushChair); }
     if (local.fishing && local.fishing.phase !== 'reeling') stopFishing(); // 움직이면 낚시를 그만둠
     if (!AIRBORNE.has(local.act)) local.actLeft = 0; // 움직이면 감정 표현·생활 행동은 멈춤 (점프는 뛰면서도 가능)
     else if (local.actLeft > 0) {
@@ -3717,7 +3815,9 @@ function updateMe(dt) {
     ui.pickBtn.classList.toggle('hidden', !grab && !shake && !site && !shopNear && !door);
     if (shopOpen && (onField || (shopOpen === 'deco' ? inRoom !== myLot : shopOpen === 'home' ? !nearLot(myLot, me.x, me.z, 3) : ({ shop: counter, make: bench, furn: furnBench }[shopOpen]).dist(me.x, me.z) > SHOP_REACH + 1.5))) closeShop(); // 계산대·작업대에서 멀어지면 닫는다
     const shut = door?.in && door.in !== myLot && homeList.get(door.in).home.door; // 남의 집 문 표지
-    const label = door ? (shut === 2 ? '🔒<span>닫힘</span>' : `🚪<span>F ${door.in ? '들어가기' : '나가기'}</span>`) : shopNear === 'shop' ? '🛒<span>F 상점</span>' : shopNear === 'make' ? '🔨<span>F 작업대</span>' : shopNear === 'furn' ? '🪑<span>F 공방 작업대</span>' : shopNear === 'home' ? '🏠<span>F 내 집 짓기</span>' : shopNear === 'deco' ? '🪑<span>F 꾸미기</span>' : grab ? `${FRUIT_ICON[drops.get(grab.id)?.f] ?? (WOOD_BY_ID[drops.get(grab.id)?.f] ? '🪵' : '🪨')}<span>F 줍기</span>` : site ? '🔨<span>F 공사</span>' : '🌳<span>F 흔들기</span>';
+    const chairNear = !grab && !door && inRoom === SALON_LOT && !local.sitting && salonChairNear(me.x, me.z) >= 0;
+    if (chairNear) ui.pickBtn.classList.remove('hidden');
+    const label = door?.salon ? `${door.salon === 'salonIn' ? '💇' : '🚪'}<span>F ${door.salon === 'salonIn' ? '미용실 들어가기' : '나가기'}</span>` : chairNear ? '💇<span>F 의자에 앉기</span>' : door ? (shut === 2 ? '🔒<span>닫힘</span>' : `🚪<span>F ${door.in ? '들어가기' : '나가기'}</span>`) : shopNear === 'shop' ? '🛒<span>F 상점</span>' : shopNear === 'make' ? '🔨<span>F 작업대</span>' : shopNear === 'furn' ? '🪑<span>F 공방 작업대</span>' : shopNear === 'home' ? '🏠<span>F 내 집 짓기</span>' : shopNear === 'deco' ? '🪑<span>F 꾸미기</span>' : grab ? `${FRUIT_ICON[drops.get(grab.id)?.f] ?? (WOOD_BY_ID[drops.get(grab.id)?.f] ? '🪵' : '🪨')}<span>F 줍기</span>` : site ? '🔨<span>F 공사</span>' : '🌳<span>F 흔들기</span>';
     // 공사 창을 연 채 표지판에서 멀어지면 닫는다
     if (buildOpen) { const g = signOf(buildOpen); if (onField || Math.hypot(me.x - g.x, me.z - g.z) > BUILD_REACH + 1.5) closeBuild(); }
     if (ui.pickBtn.dataset.label !== label) { ui.pickBtn.dataset.label = label; ui.pickBtn.innerHTML = label; }

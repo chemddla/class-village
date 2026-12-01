@@ -31,7 +31,7 @@ const give = (id, mat, n) => { client.userData.giveAt = 0; handlers.give(client,
 const { ranchDrop } = setupBuild(room, { all: false });
 const v = room.village;
 assert.equal(v.age, 1);
-assert.deepEqual(v.open, ['townhall', 'shop', 'smithy', 'bridgeW', 'bridgeE'], '마을회관·상점·작업장 공사는 처음부터 열려 있음');
+assert.deepEqual(v.open, ['townhall', 'shop', 'smithy', 'salon', 'bridgeW', 'bridgeE'], '마을회관·상점·작업장·미용실 공사는 처음부터 열려 있음');
 assert.ok(!v.built.shop, '상점은 반이 지어야 생김');
 
 // 열리지 않은 공사 · 멀리서 내기는 안 됨

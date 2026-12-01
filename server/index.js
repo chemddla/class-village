@@ -6,7 +6,7 @@ import { Server, Room, ServerError } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { schema, MapSchema, ArraySchema, StateView } from '@colyseus/schema';
 import {
-  ANIM, ANIM_MAX, TOOLS, ARROW, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook, BALLOON, balloonPath, balloonAt, rollGift,
+  ANIM, ANIM_MAX, TOOLS, ARROW, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook, mergeLook, BALLOON, balloonPath, balloonAt, rollGift,
   WORLD, WOODS, STONES, FRUITS, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind,
   FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, SEEDS, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
   PORTALS, PORTAL, portalArrive, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
@@ -19,7 +19,7 @@ import { MONEY_MAX, ownList, ownText, bagRoom, BAG_INF } from '../shared/shop.js
 import { rollLoot, LOOT } from '../shared/loot.js';
 import { BUILDINGS, ALWAYS_OPEN, AGE_MAX, cleanVillage, onNewBridge, standing, inBuilt, CRAFTED } from '../shared/ages.js';
 import * as classes from './classes.js';
-import { houseSolid, inRooms, mapKey, HOUSE_ITEMS } from '../shared/house.js';
+import { houseSolid, inRooms, mapKey, HOUSE_ITEMS, roomAt, SALON_LOT, salonChairNear } from '../shared/house.js';
 import { verifyGoogle, FIREBASE_PROJECT } from './google-auth.js';
 
 const PORT = Number(process.env.GAME_PORT || 2567);
@@ -1213,7 +1213,8 @@ class VillageRoom extends Room {
       const cuffed = p.cuff; // 수갑 찬 동안은 제자리 (동작 번호만 받는다)
       // 밑동에 걸터앉은 자리는 밑동 둘레 안쪽이라 막힌 곳이지만 앉아 있을 때는 괜찮다
       const seated = a === ANIM.SIT && [...TREES_DOWN].some((i) => !STUMPS_GONE.has(i) && Math.hypot(x - WORLD.trees[i].x, z - WORLD.trees[i].z) < STUMP_R * WORLD.trees[i].s + 0.6); // 앉으러 밑동 위로 옮겨 가는 중도
-      if (dist > (cuffed ? 0.05 : budget + 0.4) || (!seated && (inRooms(x, z) ? this.roomBlockedAt(x, z, 0.2) : isBlocked(x, z, 0.2) && !onNewBridge(x, z, standing(this.village), 0.2)))) {
+      const chairSeat = roomAt(x, z) === SALON_LOT && salonChairNear(x, z, 0.6) >= 0 && (a === ANIM.SIT || a === ANIM.SIT_DOWN || salonChairNear(fromCm(p.x), fromCm(p.z), 0.6) >= 0); // 미용실 의자에 앉은 자리 · 거기서 일어나 나오는 길 (의자는 막힌 곳)
+      if (dist > (cuffed ? 0.05 : budget + 0.4) || (!seated && !chairSeat && (inRooms(x, z) ? this.roomBlockedAt(x, z, 0.2) : isBlocked(x, z, 0.2) && !onNewBridge(x, z, standing(this.village), 0.2)))) {
         // 이상한 이동 → 마지막 정상 위치로 되돌림
         client.send('fix', [toCm(prev.x), toCm(prev.z)]);
         return;
@@ -1296,7 +1297,7 @@ class VillageRoom extends Room {
       const now = Date.now();
       if (!FREE_LOOK || !p || now - (client.userData?.lookAt ?? 0) < 250) return;
       client.userData = { ...client.userData, lookAt: now };
-      p.look = cleanLook(look);
+      p.look = mergeLook(look, p.look); // 머리·얼굴은 미용실에서만 바꾼다 (salonLook)
     });
   }
 
@@ -1427,6 +1428,7 @@ class VillageRoom extends Room {
     p.bl = FREE_LOOK && save.bl === BAG_INF ? BAG_INF : n(save.bl, 5); // 끝없는 가방은 테스트 서버에서만
     // 색은 들어올 때 입장 화면에서 고른 것을 그대로 쓴다 (저장한 색은 나중에 다른 기기에서 처음 들어올 때 쓰려고 남겨 둠)
     if (FREE_LOOK && typeof save.look === 'string' && save.look.length > 2 && !p.look.length) p.look = cleanLook(safeJson(save.look));
+    else if (!FREE_LOOK && typeof save.look === 'string') p.look = mergeLook('', save.look); // 수업 서버: 미용실에서 바꾼 머리·얼굴만 남긴다
   }
 
   onJoin(client, options = {}, auth = {}) {

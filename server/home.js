@@ -9,10 +9,10 @@
 //                homeIn: 집 터 번호 (바깥 문 앞에서 들어가기) · homeOut (집 안 문 앞에서 나가기) → 서버가 옮기고 'fix' 로 알린다
 //   서버 → 학생  homeMade: [물건 id, 개수, 쓴 C] · homes: { mine: 내 집 터 번호 (0 = 없음), list: [[집 터, 이름, home], ...] }
 //                homeSync: [집 터, 이름, home] (모두에게) · homeNo: 못 한 까닭 · shopNo: 만들기를 못 한 까닭
-import { fromCm, toCm, BAG_MAX, FURN_BENCH, HOUSE_LOTS } from '../shared/world.js';
+import { fromCm, toCm, BAG_MAX, FURN_BENCH, HOUSE_LOTS, mergeLook, SALON_FACE, SALON_PRICE, salonHair } from '../shared/world.js';
 import { SHOP_REACH, MONEY_MAX, bagRoom, bagUsed, bagSlots, fullText } from '../shared/shop.js';
 import { pickMat, buildLevel } from '../shared/ages.js';
-import { cannotUpHouse, upHouse, houseUpPrice, HOUSE_UP, HOUSE_ITEMS, HOME_QUESTS, HOME_QUEST_XP, homeQuestsNew, CRAFT_MAX, cannotCraft, craftCost, craftPrice, cleanHome, lotOk, nearLot, putPart, takePart, putRoof, takeRoof, putTrim, putFurn, takeFurn, roomAt, roomBlocked, doors, cellAt } from '../shared/house.js';
+import { cannotUpHouse, upHouse, houseUpPrice, HOUSE_UP, HOUSE_ITEMS, HOME_QUESTS, HOME_QUEST_XP, homeQuestsNew, CRAFT_MAX, cannotCraft, craftCost, craftPrice, cleanHome, lotOk, nearLot, putPart, takePart, putRoof, takeRoof, putTrim, putFurn, takeFurn, roomAt, roomBlocked, doors, cellAt, SALON_LOT, SALON_IN, SALON_OUT, salonBlocked, salonChairNear } from '../shared/house.js';
 import * as classes from './classes.js';
 import { checkQuest } from './shop.js';
 
@@ -180,7 +180,7 @@ export function setupHome(room) {
   // ── 집 안 드나들기 ──
   const DOOR_REACH = 1.6;
   // 서버 이동 검사: 집 안에서는 그 집 바닥·벽으로 (index.js 이동 검사가 부른다)
-  room.roomBlockedAt = (x, z, r) => { const lot = roomAt(x, z); const e = room.homes.get(lot); return !e || roomBlocked(lot, e.home, x, z, r); };
+  room.roomBlockedAt = (x, z, r) => { const lot = roomAt(x, z); if (lot === SALON_LOT) return salonBlocked(x, z, r); const e = room.homes.get(lot); return !e || roomBlocked(lot, e.home, x, z, r); };
   const warp = (client, p, [x, z]) => {
     room.stopFishing?.(client.sessionId);
     p.x = toCm(x);
@@ -231,9 +231,49 @@ export function setupHome(room) {
     warp(client, p, d.out);
     if (room.who?.get(client.sessionId)?.lot === lot) sweep(lot); // 주인이 나가면
   });
+  // ── 미용실 (마을 건물, Lv1 부터 들어간다): 문 앞에서 salonIn · 안 문 앞에서 salonOut · 의자에 앉아 salonLook (머리·얼굴만) ──
+  room.onMessage('salonIn', (client) => {
+    const p = room.state.players.get(client.sessionId);
+    if (!p) return;
+    if (buildLevel(room.village, 'salon') < 1) { client.send('homeNo', '미용실을 먼저 지어야 들어갈 수 있어요'); return; }
+    if (Math.hypot(fromCm(p.x) - SALON_OUT[0], fromCm(p.z) - SALON_OUT[1]) > DOOR_REACH + 0.8) { client.send('homeNo', '미용실 문 앞에서 들어가 봐요'); return; }
+    warp(client, p, SALON_IN);
+  });
+  room.onMessage('salonOut', (client) => {
+    const p = room.state.players.get(client.sessionId);
+    if (!p || roomAt(fromCm(p.x), fromCm(p.z)) !== SALON_LOT) return;
+    if (!near(p, SALON_IN)) { client.send('homeNo', '문 앞에서 나가 봐요'); return; }
+    warp(client, p, SALON_OUT);
+  });
+  const inChair = (p) => roomAt(fromCm(p.x), fromCm(p.z)) === SALON_LOT && salonChairNear(fromCm(p.x), fromCm(p.z)) >= 0; // 미용실 의자에서만
+  // 눈·코·입: 의자에서 바로 고른다 (공짜)
+  room.onMessage('salonLook', (client, look) => {
+    const p = room.state.players.get(client.sessionId);
+    const now = Date.now();
+    if (!p || now - (client.userData?.lookAt ?? 0) < 250 || !inChair(p) || !look || typeof look !== 'object') return;
+    client.userData = { ...client.userData, lookAt: now };
+    const face = {};
+    for (const k of SALON_FACE) if (k in look) face[k] = look[k];
+    p.look = mergeLook(p.look, face, true); // 보낸 것 가운데 맞는 값만 바꾼다
+  });
+  // 머리 하기: SALON_PRICE C 를 내고 질문 답(0·1 배열)에 맞춰 머리 모양·머리색을 무작위로 → salonDone: { hair, hairColor }
+  room.onMessage('salonHair', (client, answers) => {
+    const p = room.state.players.get(client.sessionId);
+    const now = Date.now();
+    if (!p || now - (client.userData?.lookAt ?? 0) < 1000 || !inChair(p)) return;
+    const got = salonHair(answers);
+    if (!got) return;
+    if ((p.c ?? 0) < SALON_PRICE) { client.send('homeNo', `머리를 하려면 ${SALON_PRICE} C 가 있어야 해요`); return; }
+    client.userData = { ...client.userData, lookAt: now };
+    p.c -= SALON_PRICE;
+    p.look = mergeLook(p.look, got, true);
+    client.send('salonDone', got);
+    room.broadcast('salonFx', client.sessionId, { except: client }); // 둘레 친구 화면에도 펑 효과
+  });
   // 집 안에서 끼임 탈출: 그 집 문 밖으로 (문이 없거나 집이 없으면 false → 부르는 쪽이 광장으로)
   room.homeEscape = (client, p) => {
     const lot = roomAt(fromCm(p.x), fromCm(p.z));
+    if (lot === SALON_LOT) { warp(client, p, SALON_OUT); return true; }
     const d = room.homes.get(lot) && doors(lot, room.homes.get(lot).home)[0];
     if (!d) return false;
     warp(client, p, d.out);
