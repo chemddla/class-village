@@ -920,17 +920,17 @@ function buildMeadow(group, { low = false } = {}) {
 
   // 장미: 낮은 잎 덤불(초록) + 크기가 다른 꽃송이 세 개 (흰색으로 그려 두고 인스턴스 색으로 물들임)
   const roseBush = (() => { const parts = []; bushParts(parts, 'rose', 6, 0.075, 0.03, 0.055); return mergeGeometries(parts).scale(1.5, 1.5, 1.5); })();
-  const roseHeads = (() => { const parts = []; for (const [x, y, z, k] of BLOOMS) bloomParts(parts, 'rose', new THREE.Color(0xffffff), x, y, z, k); return mergeGeometries(parts).scale(1.5, 1.5, 1.5); })();
+  const roseHeads = (lod) => { const parts = []; for (const [x, y, z, k] of BLOOMS) bloomParts(parts, 'rose', new THREE.Color(0xffffff), x, y, z, k, 0, lod); return mergeGeometries(parts).scale(1.5, 1.5, 1.5); };
   const roseMat = toon(0xffffff, { vertexColors: true });
   const rTurn = roses.map(() => rand() * Math.PI * 2);
   const rPose = (i) => m.compose(p.set(roses[i].x, 0, roses[i].z), q.setFromEuler(e.set(0, rTurn[i], 0)), s.setScalar(roses[i].s));
   const roseColor = [0, ...WILD_ROSE_COLORS.map((c) => new THREE.Color(FLOWER_COLORS[c].color))];
   const bushMat = toon(0xffffff, { vertexColors: true }); // 잎은 인스턴스 색 없이 (꽃송이와 재질을 나눠 둔다)
   instancedCells(group, roses, (n) => addOutline(new THREE.InstancedMesh(roseBush, bushMat, n), 0.012), (mesh, j, i) => mesh.setMatrixAt(j, rPose(i)), { tall: 0 });
-  instancedCells(group, roses, (n) => addOutline(new THREE.InstancedMesh(roseHeads, roseMat, n), 0.012), (mesh, j, i) => {
+  instancedCells(group, roses, (n) => addOutline(new THREE.InstancedMesh(roseHeads(1), roseMat, n), 0.012), (mesh, j, i) => {
     mesh.setMatrixAt(j, rPose(i));
     mesh.setColorAt(j, roseColor[roses[i].c]);
-  }, { tall: 0 });
+  }, { tall: 0, lo: [roseHeads(2), roseHeads(3)], near: 5 }); // 손바닥만 한 꽃이라 바로 곁 칸만 곱게
 }
 
 
@@ -1605,7 +1605,8 @@ function pinchTop(geo, amt) {
   for (let i = 0; i < pos.count; i++) { const t = Math.max(0, pos.getY(i) / top); pos.setX(i, pos.getX(i) * (1 - amt * t * t)); }
   return geo;
 }
-function bloomParts(parts, species, base, x, y, z, k, turn = 0) {
+// lod: 장미만. 0 = 심은 꽃(가장 곱게) · 1~3 = 마을 야생 장미의 가까이·멀리·아주 멀리 (칸 수를 줄이고, 2부터 소용돌이, 3은 꽃잎도 빼고 봉오리만 크게). 꽃송이 하나가 삼각형 3천 개라 마을 야생 장미만으로 장면의 대부분이었다
+function bloomParts(parts, species, base, x, y, z, k, turn = 0, lod = 0) {
   const deep = base.clone().multiplyScalar(0.72);
   const green = new THREE.Color(0x7cb84a);
   const local = [];
@@ -1649,16 +1650,16 @@ function bloomParts(parts, species, base, x, y, z, k, turn = 0) {
     // 장미 (기본): 동그란 공 모양 봉오리를 둥근 꽃잎 두 겹이 꼭 끌어안고, 꼭대기에 짙은 소용돌이 (활짝 눕지 않아 연꽃과 다르다)
     const ring = (n, r, w, h, tilt, y, spin, dark) => {
       for (let i = 0; i < n; i++) {
-        put(new THREE.SphereGeometry(1, 12, 8).scale(w, h, w * 0.3).rotateX(tilt).translate(0, y, r).rotateY((i / n) * Math.PI * 2 + spin),
+        put(new THREE.SphereGeometry(1, ...[[12, 8], [8, 5], [5, 3]][lod]).scale(w, h, w * 0.3).rotateX(tilt).translate(0, y, r).rotateY((i / n) * Math.PI * 2 + spin),
           (c, X, Y) => c.copy(base).lerp(deep, dark).multiplyScalar(0.8 + Math.min(1, Y / 0.05) * 0.3));
       }
     };
-    put(new THREE.SphereGeometry(0.022, 14, 10).translate(0, 0.03, 0), (c, X, Y) => c.copy(base).lerp(deep, 0.25).multiplyScalar(0.85 + Math.min(1, Y / 0.05) * 0.2)); // 공 봉오리
-    ring(6, 0.03, 0.03, 0.02, 0.95, 0.008, 0.5, 0); // 맨 바깥: 크게 벌어진 받침 꽃잎
-    ring(5, 0.022, 0.03, 0.024, 0.45, 0.02, 0.2, 0.06); // 바깥 꽃잎: 공을 감싸고 위가 살짝 벌어짐 (꽃잎 끝이 공 꼭대기보다 낮다)
-    ring(4, 0.016, 0.024, 0.02, 0.15, 0.03, 0.9, 0.12); // 안쪽 꽃잎
-    for (const [r, a] of [[0.006, 0], [0.012, 2.1], [0.018, 4.2]]) { // 꼭대기 소용돌이
-      put(new THREE.TorusGeometry(r, 0.0026, 4, 14, Math.PI * 1.5).rotateX(-Math.PI / 2).rotateY(a).translate(0, 0.055 - r * 0.35, 0), (c) => c.copy(deep).multiplyScalar(0.72));
+    put(new THREE.SphereGeometry(lod === 3 ? 0.04 : 0.022, ...[[14, 10], [10, 7], [6, 4], [6, 4]][lod]).translate(0, 0.03, 0), (c, X, Y) => c.copy(base).lerp(deep, 0.25).multiplyScalar(0.85 + Math.min(1, Y / 0.05) * 0.2)); // 공 봉오리
+    if (lod < 3) ring(6, 0.03, 0.03, 0.02, 0.95, 0.008, 0.5, 0); // 맨 바깥: 크게 벌어진 받침 꽃잎
+    if (lod < 3) ring(5, 0.022, 0.03, 0.024, 0.45, 0.02, 0.2, 0.06); // 바깥 꽃잎: 공을 감싸고 위가 살짝 벌어짐 (꽃잎 끝이 공 꼭대기보다 낮다)
+    if (lod < 3) ring(4, 0.016, 0.024, 0.02, 0.15, 0.03, 0.9, 0.12); // 안쪽 꽃잎
+    for (const [r, a] of lod < 2 ? [[0.006, 0], [0.012, 2.1], [0.018, 4.2]] : []) { // 꼭대기 소용돌이
+      put(new THREE.TorusGeometry(r, 0.0026, lod ? 3 : 4, lod ? 8 : 14, Math.PI * 1.5).rotateX(-Math.PI / 2).rotateY(a).translate(0, 0.055 - r * 0.35, 0), (c) => c.copy(deep).multiplyScalar(0.72));
     }
   }
   for (const g of local) parts.push(g.rotateY(turn).scale(k, k, k).translate(x, y, z));
