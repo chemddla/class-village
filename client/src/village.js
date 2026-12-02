@@ -2263,8 +2263,10 @@ function buildFishShadows(group) {
     // 낚시가 끝나면 그 물고기는 잠시 뒤 다른 곳에서 다시 나타난다
     release(f) { f.taken = false; f.away = 4; spawn(f); showFish(f, false); },
     update(dt, t) {
+      const { x: cx, y: cz } = CURVE.center;
       for (const f of fish) {
         if (f.taken) continue;
+        if ((f.x - cx) ** 2 + (f.z - cz) ** 2 > FISH_FAR * FISH_FAR) continue; // 안 보이는 먼 물고기는 멈춰 둔다 (맵 전체 물고기를 매 장면 움직이던 것)
         if (f.away > 0) { f.away -= dt; if (f.away <= 0) showFish(f, true); continue; }
         // 휙 → 스르르: 빠르기가 박자에 맞춰 오르내린다
         const burst = 0.45 + 0.8 * Math.max(0, Math.sin(t * 1.1 + f.ph)) ** 2;
@@ -2531,6 +2533,7 @@ export function bugModel(b) {
 
 // 마을의 곤충들: 서버가 보내는 자리로 부드럽게 따라가고, 날 때는 날개를 펄럭인다.
 // 나무에 붙은 곤충은 줄기에 배를 대고 머리를 위로. 놀라 날아갈 때(flee)는 위로 휙 날아가며 사라진다
+const FISH_FAR = 70; // m: 보는 자리에서 이보다 먼 물고기는 움직이지 않는다 (보이는 거리 밖)
 const BUG_FAR = 30; // m: 보는 자리에서 이보다 먼 곤충은 숨긴다
 function buildBugs(group) {
   const list = new Map(); // 번호 → { m, b, x, y, z, tx, ty, tz, r, fly, tree, gone }

@@ -4131,7 +4131,8 @@ function frame() {
     m.root.visible = seen;
     for (const b of m.root.userData.batches) b.visible = seen && !(b.userData.isOutline && far > LINE_FAR); // 먼 몬스터는 학생처럼 외곽선을 뺀다 (한 마리 삼각형의 절반)
     // 화면 밖이거나 MON_FAR_ANIM(m)보다 멀면 두 장면에 한 번만 (들판 97마리 중 화면 안 25마리도 대부분 30m 넘게 떨어져 손톱만 하다)
-    if ((!seen || far > MON_FAR_ANIM) && (frameNo + mi++) % 2) continue;
+    // 보이는 거리 밖(둥근 지평선 너머, 들판 97마리 중 70마리)은 네 장면에 한 번만: 움직임 계산이 들판 한 장면 시간의 3분의 1이었다
+    if ((frameNo + mi++) % (far >= monFar ? 4 : !seen || far > MON_FAR_ANIM ? 2 : 1)) continue;
     m.update(Math.min(m.lag, 0.1), me, ctx);
     m.lag = 0;
   }
