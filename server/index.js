@@ -1267,7 +1267,25 @@ class VillageRoom extends Room {
       console.log(`[새로고침 전 멈춤] ${p.name} 마지막 장면 뒤 ${(n(m[0]) / 1000).toFixed(1)}초 · 가장 긴 장면 ${(n(m[1]) / 1000).toFixed(1)}초`
         + ` · 계산 ${logic} 그리기 ${render} 그린 뒤 ${after} 장면 밖 ${outside}ms${code ? ` · 코드 ${code}` : ''}`
         // 탭이 보이는 채로 멈췄으면 진짜 멈춤, 가려져 있었으면 다른 탭에 갔다 와서 새로 고친 것 (예전 화면은 이 값을 안 보낸다)
-        + (m.length > 13 ? ` · ${n(m[12]) ? `탭 가려진 지 ${(n(m[12]) / 1000).toFixed(1)}초` : '탭 보이는 중'} · 화면 연 지 ${n(m[13])}초` : ''));
+        + (m.length > 13 ? ` · ${n(m[12]) ? `탭 가려진 지 ${(n(m[12]) / 1000).toFixed(1)}초` : '탭 보이는 중'} · 화면 연 지 ${n(m[13])}초` : '')
+        + (m.length > 14 ? ` · 그래픽 끊김 ${n(m[14])}번` : ''));
+    });
+    // 그래픽 끊김·기기 정보 (main.js 'gpu'): 화면이 몇 초씩 굳는 것이 그래픽 장치 탓인지, 특정 기기만 그런지 가린다
+    // 줄 모양은 서버 상태 보기 워크플로가 이름을 지우고 모을 수 있게 '[종류] 이름 · 고정 낱말 …' 로 둔다
+    this.onMessage('gpu', (client, m) => {
+      const p = this.state.players.get(client.sessionId);
+      if (!p || !m || typeof m !== 'object') return;
+      const n = (v) => Math.max(0, Math.min(999999, Number(v) || 0));
+      const s = (v, len) => String(v ?? '').replace(/[^\w ().,/:+-]/g, '').slice(0, len);
+      if (m.ev === 'device') {
+        console.log(`[기기] ${p.name} · 그래픽 ${s(m.name, 120) || '알 수 없음'} · ${s(m.os, 10)} · 화면 ${n(m.w)}x${n(m.h)}x${n(m.dpr).toFixed(2)}`
+          + ` · 코어 ${n(m.cores)} · 메모리 ${n(m.mem)}GB${m.low ? ' · 가벼운' : ''}`);
+      } else if (m.ev === 'lost') {
+        console.log(`[그래픽 끊김] ${p.name} · 화면 연 지 ${n(m.open)}초 · ${m.field ? '들판' : '마을'} · ${m.hidden ? '탭 가려짐' : '탭 보이는 중'}`
+          + ` · 그리기 ${n(m.calls)}번 텍스처 ${n(m.tex)} 도형 ${n(m.geo)}${m.low ? ' · 가벼운' : ''}`);
+      } else if (m.ev === 'restored') {
+        console.log(`[그래픽 되찾음] ${p.name} · ${(n(m.ms) / 1000).toFixed(1)}초 만에`);
+      }
     });
     // 화면을 그리다 난 오류 (main.js 장면 반복): 예전에는 이때 화면이 굳었다
     this.onMessage('err', (client, m) => {

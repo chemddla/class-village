@@ -66,6 +66,29 @@ if (LOW) setLines(false); // 마을을 만들기 전에: 외곽선을 아예 만
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW, powerPreference: 'high-performance', stencil: true }); // stencil: 삽으로 판 구덩이 속을 땅 아래로 그리기
 renderer.setPixelRatio(Math.min(devicePixelRatio, LOW ? 0.75 : 1)); // 렉을 줄이려 작게 그려 늘려 보인다 (보통 최대 1배, 가벼운 모드 0.75배)
+// 그래픽 끊김 기록: 2026-12-01 수업에 화면이 2.5~4초 굳어 새로 고친 19번은 오래 돈 자바스크립트가 없었다 (= 그래픽 장치·브라우저 쪽).
+// 그래픽 장치가 넘쳐 브라우저가 그림판을 잃었다 되찾는 것(context lost)인지, 특정 기기에서만 그러는지 가리려고 서버에 알린다 ('gpu')
+const gpu = { lost: 0, lostAt: 0 };
+canvas.addEventListener('webglcontextlost', () => {
+  gpu.lost++;
+  gpu.lostAt = performance.now();
+  try {
+    room?.send('gpu', { ev: 'lost', open: Math.round(performance.now() / 1000), field: onField ? 1 : 0, hidden: document.hidden ? 1 : 0,
+      calls: renderer.info.render.calls, tex: renderer.info.memory.textures, geo: renderer.info.memory.geometries, low: LOW ? 1 : 0 });
+  } catch { /* 연결도 끊김 */ }
+});
+canvas.addEventListener('webglcontextrestored', () => {
+  try { room?.send('gpu', { ev: 'restored', ms: Math.round(performance.now() - gpu.lostAt) }); } catch { /* 연결도 끊김 */ }
+});
+// 기기 정보 (들어올 때 한 번): 그래픽 장치 이름·화면 크기·코어 수·메모리. 이름·위치 같은 개인 정보는 없다
+function sendDevice() {
+  const gl = renderer.getContext();
+  const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+  const name = String(gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? '');
+  const ua = navigator.userAgent;
+  const os = /CrOS/.test(ua) ? 'ChromeOS' : /Android/.test(ua) ? 'Android' : /iPad|iPhone|Macintosh.*Mobile/.test(ua) ? 'iOS' : /Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : 'Linux';
+  room?.send('gpu', { ev: 'device', name, os, w: innerWidth, h: innerHeight, dpr: devicePixelRatio, cores: navigator.hardwareConcurrency ?? 0, mem: navigator.deviceMemory ?? 0, low: LOW ? 1 : 0 });
+}
 const scene = new THREE.Scene();
 // 자리(행렬) 계산은 frame 이 그리기 직전에 보이는 것만 한다: 장면 1만 4천 개 중 1만 개가 숨긴 몬스터·다른 맵 아래라, three 가 다 하면 장면마다 4ms
 scene.matrixWorldAutoUpdate = false;
@@ -2837,6 +2860,7 @@ function timeMessages(r) {
 function attach(r) {
   room = r;
   timeMessages(r);
+  try { sendDevice(); } catch { /* 기기 정보를 못 읽어도 게임은 그대로 */ }
   store.set(sessionStorage, 'reconnect', r.reconnectionToken);
   const $ = getStateCallbacks(r);
 
@@ -3983,9 +4007,9 @@ let lastFrameAt = performance.now();
 addEventListener('pagehide', () => {
   const stall = performance.now() - lastFrameAt;
   if (byeWhy || (stall < 500 && perf.worst < 0.5)) return; // 화면이 스스로 새로 고친 것 · 멀쩡할 때 닫은 것
-  // 끝의 둘: 탭이 가려진 지 ms (0 = 보이는 채로 멈춤 → 진짜 멈춤, 크면 다른 탭에 갔다 온 것), 화면을 연 지 초
+  // 끝의 셋: 탭이 가려진 지 ms (0 = 보이는 채로 멈춤 → 진짜 멈춤, 크면 다른 탭에 갔다 온 것), 화면을 연 지 초, 그래픽 끊김 수 (gpu)
   store.set(sessionStorage, 'freeze', JSON.stringify([Math.round(stall), Math.round(perf.worst * 1000), loafText(perf.loaf), ...(perf.wd ?? Array(9).fill(0)),
-    hiddenAt ? Math.round(performance.now() - hiddenAt) : 0, Math.round(performance.now() / 1000)]));
+    hiddenAt ? Math.round(performance.now() - hiddenAt) : 0, Math.round(performance.now() / 1000), gpu.lost]));
 });
 let hiddenAt = 0; // 탭이 가려진 때 (보이면 0)
 document.addEventListener('visibilitychange', () => { hiddenAt = document.hidden ? performance.now() : 0; });
