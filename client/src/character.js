@@ -5,7 +5,7 @@ import { blobGeometry, curveDrop } from './materials.js';
 import { makeLabel, makeBubble } from './label.js';
 import { createVillager, PRESETS } from './villager/villager.js';
 import { ACTIONS, SHAKE, BOBBER, bowDrawn, DIVE } from './villager/actions.js';
-import { syncToon, mergeOutlines, mergeMeshes, mergeSkinned, addOutline } from './villager/toon.js';
+import { syncToon, mergeOutlines, mergeMeshes, mergeSkinned, batchRigid, addOutline } from './villager/toon.js';
 import { FX } from './fx.js';
 import { drawFossil } from './fossil-art.js';
 
@@ -194,6 +194,7 @@ export class Character {
 
   setLook(look) {
     this.villager.set(lookFor(this.colorIndex, look));
+    this.batched = false; // 몸을 새로 만들었으니 다시 묶는다
     this.toon(); // 다시 만든 몸에도 툰·외곽선
   }
 
@@ -209,6 +210,8 @@ export class Character {
     mergeOutlines(this.villager.root, held, isJoint);
     mergeMeshes(this.villager.root, held, isJoint);
     mergeSkinned(this.villager.root, held);
+    // 관절마다 따로 남은 굳은 부품(머리·손·발과 그 외곽선)도 재질마다 한 메시로: 한 명 그리기 횟수를 줄인다 (학생이 모이면 그리기 횟수가 렉의 가장 큰 몫)
+    if (!this.batched) { batchRigid(this.villager.root, held); this.batched = true; }
     if (this.noLine) this.setOutline(false); // 바꿔 쥔 도구에 새로 생긴 외곽선도 끈다
   }
 
