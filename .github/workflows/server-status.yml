@@ -53,6 +53,7 @@ jobs:
             echo "-- 들어온 횟수, 분마다 (최근 30분)"; grep ' 입장: ' <<<"$J" | cut -c12-16 | uniq -c | tail -30
             echo "-- 재접속 이유"; grep -oE '재접속: .*' <<<"$J" | sed -E 's/^재접속: .* · (.*) · [0-9.]+초 만에$/\1/' | sort | uniq -c | sort -rn
             echo "-- 나간 이유"; grep -oE '퇴장: .*' <<<"$J" | sed -E 's/^퇴장: .*\(현재 [0-9]+명\)( · )?//' | sort | uniq -c | sort -rn
+            echo "-- 화면 오류, 이름 지움 (최근 10줄)"; grep -oE '\[화면 오류\] .*' <<<"$J" | sed -E 's/^\[화면 오류\] [^ ]+ //' | tail -10 | cut -c1-600
             echo "-- 에러 (최근 30줄)"
             journalctl -u $S --since "-${H}h" -p err -o short-iso --no-pager 2>/dev/null | tail -30 | cut -c1-300
           done

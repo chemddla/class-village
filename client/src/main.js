@@ -2713,7 +2713,7 @@ function clearPlayers(keep = false) {
 // = 자바스크립트가 아니라 그래픽(GPU)이 셰이더를 만드느라 장면을 못 내보낸 것. compileAsync 는 자바스크립트만 안 막을 뿐,
 // 느린 기기 GPU 는 그동안 그리지 못한다. 그래서 예전처럼 게임 중에 장면마다 하나씩 준비하지 않고(들판 몬스터·도구),
 // 로딩 화면 동안 다 준비한 뒤 로딩 화면을 걷는다: 들판 몬스터·풍경 → 친구 꾸미기 견본·도구 → 장면 전체 한 번
-const warm = { jobs: 0, done: false, finalQueued: false, late: 0, progs: 0 };
+const warm = { jobs: 0, done: false, finalQueued: false, late: 0, progs: 0, used: new WeakSet() };
 function warmCompile(root) {
   warm.jobs++;
   const end = () => { warm.jobs--; };
@@ -2785,6 +2785,10 @@ function warmStep() {
     warmCompile(scene);
     return true;
   }
+  // 미리 만들어 둔 셰이더도 처음 쓰는 장면에서 GPU 가 마무리하느라 멈춘다 (2026-12-02 로컬 측정: 하나에 0.15초, 들판에서 몬스터를 처음 볼 때마다 = 들판 멈춤).
+  // 로딩 화면 뒤에서 한 장면에 하나씩 미리 써 둔다 (getUniforms 가 three 의 '처음 쓰기'를 지금 하게 한다)
+  const cold = renderer.info.programs?.find((p) => !warm.used.has(p));
+  if (cold) { warm.used.add(cold); cold.getUniforms(); return true; }
   warm.done = true;
   pinPrograms();
   warm.progs = renderer.info.programs?.length ?? 0;
@@ -4219,5 +4223,11 @@ function frame() {
   }
 }
 performance.mark('main-ready'); // 점검용: 마을·들판을 다 만든 때
-renderer.setAnimationLoop(frame);
+// three 는 장면 함수가 오류를 던지면 다음 장면을 예약하지 않아 화면이 그대로 굳는다 (새로 고칠 때까지). 오류가 나도 다음 장면은 그리고, 무슨 오류인지 서버 기록에 남긴다
+let frameErrs = 0;
+renderer.setAnimationLoop((t, f) => {
+  try { frame(t, f); } catch (e) {
+    if (frameErrs++ < 3) { console.error(e); room?.send('err', String(e?.stack ?? e).slice(0, 600)); }
+  }
+});
 if (import.meta.env.DEV) window.__game.frame = frame; // 점검용: 창이 가려져 있어도 한 장면에 드는 시간을 잴 수 있게
