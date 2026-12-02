@@ -1995,6 +1995,9 @@ Object.assign(ACTIONS, {
   fossilShow: { duration: 2.6, equip: 'none', expression: 'grin', fn: fossilShow },
   water: { duration: 1.8, hitAt: 0.24, equip: 'can', expression: 'grin', fn: water },
   slingshot: { duration: 1.1, hitAt: 0.52, equip: 'slingshot', fn: sling },
+  // 새총 겨누기(G를 누르고 있는 동안): 쳐들고 고무줄을 턱 앞까지 당긴 채 버틴다 · 떼면 탁 놓고(hitAt) 내린다
+  slingAim: { duration: 0.55, hold: true, equip: 'slingshot', fn: (u, P) => sling(u * 0.5, P) },
+  slingRelease: { duration: 0.6, hitAt: 0.08, equip: 'slingshot', fn: (u, P) => sling(0.5 + u * 0.5, P) },
   // 던지기 → 입질 대기 → 낚아채기를 한 번에 (5초)
   fish: {
     duration: 5, hitAt: 0.84, equip: 'rod',

@@ -1837,7 +1837,8 @@ function balloonMesh(id, tier = 0) {
   const parts = [];
   const c0 = Number(id) % BALLOON_COLORS.length;
   const top = 1.25; // 상자 위로 풍선이 떠 있는 높이 (m)
-  for (const [k, [x, y, z]] of [[0, [0, top + 0.25, 0]], [1, [-0.32, top, 0.12]], [2, [0.3, top - 0.05, -0.1]]]) {
+  // 세 풍선이 서로 겹치지 않게 벌려 둔다 (풍선 반지름 0.34m: 가운데끼리 0.75m 넘게 떨어짐)
+  for (const [k, [x, y, z]] of [[0, [0, top + 0.4, 0]], [1, [-0.62, top - 0.05, 0.1]], [2, [0.62, top - 0.1, -0.1]]]) {
     const col = BALLOON_COLORS[(c0 + k) % BALLOON_COLORS.length];
     // 물방울 모양 풍선 + 왼쪽 위 반짝 + 아래 매듭
     parts.push(tint(new THREE.SphereGeometry(0.34, 16, 12).scale(1, 1.18, 1).translate(x, y, z), col,
@@ -1911,11 +1912,13 @@ function buildShots(group) {
   const mat = toon(0xb8a990);
   const list = [];
   return {
-    shoot(from, target, hit, speed = 24) {
+    // step(앞 자리, 지금 자리): 날아가는 동안 매 장면 불러 true 면 그 자리에서 멈춘다 (겨눠 쏜 돌멩이가 풍선에 닿았는지 보기)
+    // straight: 휘지 않고 곧게 날아간다 (조준선 그대로)
+    shoot(from, target, hit, speed = 24, { step = null, straight = false } = {}) {
       const m = new THREE.Mesh(geo, mat);
       m.position.copy(from);
       group.add(m);
-      list.push({ m, from: from.clone(), target, hit, t: 0, dur: Math.max(0.15, from.distanceTo(target()) / speed) });
+      list.push({ m, from: from.clone(), prev: from.clone(), target, hit, step, straight, t: 0, dur: Math.max(0.15, from.distanceTo(target()) / speed) });
     },
     update(dt) {
       for (let i = list.length - 1; i >= 0; i--) {
@@ -1923,8 +1926,10 @@ function buildShots(group) {
         s.t += dt;
         const k = Math.min(1, s.t / s.dur);
         const to = s.target();
+        s.prev.copy(s.m.position);
         s.m.position.lerpVectors(s.from, to, k);
-        s.m.position.y += Math.sin(k * Math.PI) * 0.6; // 살짝 휘어 날아감
+        if (!s.straight) s.m.position.y += Math.sin(k * Math.PI) * 0.6; // 살짝 휘어 날아감
+        if (s.step?.(s.prev, s.m.position)) { group.remove(s.m); list.splice(i, 1); continue; }
         if (k >= 1) { group.remove(s.m); list.splice(i, 1); s.hit?.(to); }
       }
     },

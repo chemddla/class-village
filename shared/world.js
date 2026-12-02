@@ -62,6 +62,7 @@ export const ANIM = {
   NET_THROW: 73, // 나무 그물 던지기: 오른손을 머리 뒤로 젖혔다가 한 발 내딛으며 앞으로 휙 (놓는 순간 그물이 날아간다)
   WATER: 74, // 물뿌리개로 꽃에 물 주기: 앞으로 내밀어 기울이면 물줄기가 쏟아진다
   SLING: 75, // 새총 쏘기: 하늘을 겨눠 고무줄을 당겼다가 놓는다 (하늘의 선물 풍선 맞히기)
+  SLING_AIM: 76, SLING_SHOT: 77, // 새총: G를 누르고 있는 동안 고무줄을 당겨 겨누기 · 떼면 놓아 쏘기 (활처럼 맞혀야 터진다)
 };
 export const ANIM_MAX = Math.max(...Object.values(ANIM));
 // 손에 드는 도구 (번호로 주고받음). 맨손은 채집
@@ -1387,7 +1388,7 @@ export function terrainH(x, z) {
 // ── 선물 풍선 ── 마을 하늘에 every 초마다 선물 상자를 매단 풍선이 한 개씩 떠서 천천히 가로질러 간다 (life 초 동안).
 // 새총(G)으로 맞히면 팡 터지고 선물 상자가 떨어진다. 상자 색(GIFT_TIERS)마다 든 것이 다르다 (GIFT_REWARDS)
 // 실제 수업 서버는 real, 테스트 서버는 test. range: 풍선 아래 땅에서 이만큼(m) 안이면 새총이 닿는다
-export const BALLOON = { every: { real: 15 * 60, test: 60 }, life: { real: 150, test: 120 }, height: 7, range: 18 };
+export const BALLOON = { every: { real: 75 * 60, test: 5 * 60 }, life: { real: 150, test: 120 }, height: 7, range: 18 };
 // 풍선 길: 광장 가까이를 지나도록 한쪽 끝(a, 광장 기준 각)에서 반대쪽으로, 옆으로 off(m) 비켜서
 export function balloonPath(a, off) {
   const span = 55;
@@ -1469,7 +1470,9 @@ export function rollGift(tier = 0, rand = Math.random) {
   let r = rand() * list.reduce((a, g) => a + g.weight, 0);
   const g = list.find((x) => (r -= x.weight) < 0) ?? list[0];
   const [lo, hi] = g.money ?? g.n;
-  const n = (lo + Math.floor(rand() * (hi - lo + 1)));
+  const n = (lo + Math.floor(rand() * (hi - lo + 1))) * GIFT_BONUS;
   if (g.money) return { kind: 'money', item: 'C', n: Math.round(n / 10) * 10 };
   return { kind: 'item', item: g.items[Math.floor(rand() * g.items.length)], n };
 }
+// 풍선이 드물게 뜨는 만큼 상자 하나에 든 것(돈·개수)을 GIFT_REWARDS 의 이만큼 배로 준다
+export const GIFT_BONUS = 2;

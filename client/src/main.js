@@ -542,6 +542,8 @@ function hitFx(char, action) {
     const last = new THREE.Vector3(char.x + fx * 3, gy + 6, char.z + fz * 3); // 풍선이 없으면 앞 하늘로
     const target = () => { const b = id != null ? village.balloons.where(id) : null; if (b) last.set(b.x, b.y - curveDrop(b.x, b.z), b.z); return last; };
     village.shots.shoot(from, target, () => { if (char === me && id != null && village.balloons.where(id)) room?.send('pop', id); });
+  } else if (action === 'slingRelease') {
+    slingShoot(char, new THREE.Vector3(char.x + fx * 0.25, gy + 1.85, char.z + fz * 0.25));
   } else if (action === 'water') {
     // 물뿌리개에서 물이 나오기 시작하는 순간: (내 캐릭터면) 서버에 물 준 꽃을 알린다. 꽃 위로 물방울이 몇 번 쏟아진다
     const id = char === me ? local.water : null;
@@ -742,7 +744,16 @@ const CAN_ICON = `<svg class="ico" viewBox="0 0 32 32" aria-hidden="true">
 <circle cx="29.6" cy="19.5" r="1.2" fill="#5fb3d6"/><circle cx="27.5" cy="21.8" r="1" fill="#5fb3d6"/>
 <circle cx="11" cy="21" r="1.6" fill="#ffffff"/>
 </svg>`;
-const TOOL_ICON = { none: '✋', axe: '🪓', rod: '🎣', club: '🏏', woodSword: '🗡️', bow: '🏹', net: NET_ICON, staff: '🪄', dagger: '🔪', shovel: SHOVEL_ICON, pickaxe: '⛏️', can: CAN_ICON, slingshot: '🎯' };
+// 새총 아이콘 (그림 문자에 없어서 직접 그림): Y자 나뭇가지 손잡이 + 두 갈래 끝을 잇는 빨간 고무줄 + 가운데 가죽 주머니에 담긴 돌멩이
+const SLING_ICON = `<svg class="ico" viewBox="0 0 32 32" aria-hidden="true">
+<path d="M16 30 L16 18 M16 18.5 Q10 16 8 5 M16 18.5 Q22 16 24 5" fill="none" stroke="#6e4526" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M16 30 L16 18 M16 18.5 Q10 16 8 5 M16 18.5 Q22 16 24 5" fill="none" stroke="#c08a52" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M14.3 23 H17.7 M14.3 26 H17.7" stroke="#6e4526" stroke-width="1.1"/>
+<path d="M8.2 6.5 Q11 11 13.4 11.5 M23.8 6.5 Q21 11 18.6 11.5" fill="none" stroke="#e5484d" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M12.6 10.4 Q16 14.6 19.4 10.4 Q16 9 12.6 10.4 Z" fill="#8a5a33" stroke="#5a3a20" stroke-width="0.9" stroke-linejoin="round"/>
+<circle cx="16" cy="10.6" r="1.7" fill="#a8adb3" stroke="#6f7c86" stroke-width="0.7"/>
+</svg>`;
+const TOOL_ICON = { none: '✋', axe: '🪓', rod: '🎣', club: '🏏', woodSword: '🗡️', bow: '🏹', net: NET_ICON, staff: '🪄', dagger: '🔪', shovel: SHOVEL_ICON, pickaxe: '⛏️', can: CAN_ICON, slingshot: SLING_ICON };
 const LIFE_ICON = { none: '🌼', axe: '🌳', rod: '🐟', net: NET_ICON, shovel: SHOVEL_ICON, pickaxe: '🪨', can: '💧', slingshot: '🎈' };
 const LIFE_LABEL = { none: '채집', axe: '벌목', rod: '낚시', net: '곤충', shovel: '삽질', pickaxe: '채광', can: '물주기', slingshot: '풍선' };
 const QUICK_SLOTS = 4;
@@ -2102,6 +2113,152 @@ function drawBow() {
   local.actLeft = actTime(ANIM.BOW_AIM);
 }
 
+// ── 새총: G를 누르고 있는 동안 겨누고(SLING_AIM), 떼면 쏜다(SLING_SHOT). 활처럼 화면 가운데 조준점에 풍선을 맞춰 쏴야 터진다 ──
+// 누르는 순간 카메라가 어깨 뒤로 와서 가장 가까운 풍선 쪽을 올려다본다. 그 뒤로는 방향키·마우스 끌기로 겨누는 곳을 옮긴다
+// minDraw: 이만큼(초)은 당겨야 쏜다 · turn: 방향키로 돌리는 빠르기(라디안/초) · drag: 마우스 1px 에 돌아가는 양
+// back·side·lift: 카메라가 눈에서 뒤·오른쪽·위로 떨어진 거리(m) · speed: 돌멩이 빠르기(m/초) · reach: 돌멩이가 날아가는 거리(m)
+// hitR: 풍선 다발 가운데에서 이만큼(m) 안을 지나면 맞음 · camIn/camOut: 카메라가 들어오고 돌아가는 시간(초) · holdCam: 쏜 뒤 조준 시점을 더 두는 시간(초)
+const SLING = { minDraw: 0.3, turn: 1.1, drag: 0.004, pitchMin: -0.2, pitchMax: 1.35, back: 3.2, side: 0.6, lift: 0.3, speed: 34, reach: 32, hitR: 0.95, camIn: 0.3, camOut: 0.45, holdCam: 0.5 };
+const SLINGS = new Set([ANIM.SLING_AIM, ANIM.SLING_SHOT]);
+const SLING_TOOL = TOOLS.indexOf('slingshot');
+// 화면 가운데 조준점
+const slingCross = document.createElement('div');
+slingCross.innerHTML = `<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">
+<g fill="none" stroke="#2b2b2b" stroke-width="4" stroke-linecap="round"><circle cx="20" cy="20" r="9"/><path d="M20 3v8M20 29v8M3 20h8M29 20h8"/></g>
+<g fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="20" cy="20" r="9"/><path d="M20 3v8M20 29v8M3 20h8M29 20h8"/></g>
+<circle cx="20" cy="20" r="1.8" fill="#ff5a5f"/></svg>`;
+slingCross.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:5;display:none';
+document.body.appendChild(slingCross);
+// 하늘 풍선이 화면에 그려진 자리 (둥근 지평선만큼 내려 그린다)
+const balloonVis = (p) => new THREE.Vector3(p.x, p.y - curveDrop(p.x, p.z), p.z);
+const wrapAng = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+// 겨누는 방향(yaw: 바라보는 쪽, pitch: 올려다보는 각)의 앞·오른쪽 방향
+const slingFwd = (a, v = new THREE.Vector3()) => v.set(Math.sin(a.yaw) * Math.cos(a.pitch), Math.sin(a.pitch), Math.cos(a.yaw) * Math.cos(a.pitch));
+// 조준선이 지나는 어깨 위 점 (카메라는 이 점에서 겨누는 방향 뒤쪽에 있어, 화면 가운데가 늘 이 점을 지나는 곧은 선이다)
+function slingPivot(a, v = new THREE.Vector3()) {
+  return v.set(me.x - Math.cos(a.yaw) * SLING.side, me.groundY + 1.55 + SLING.lift, me.z + Math.sin(a.yaw) * SLING.side);
+}
+function startSlingAim() {
+  if (toolBroken('slingshot')) { toast('새총이 부서졌어요. 작업장 작업대에서 새로 만들어 봐요'); return; }
+  if (local.actLeft > 0 || local.hurt > 0) return;
+  if (local.fishing) stopFishing();
+  holdTool(SLING_TOOL);
+  // 가장 가까운 풍선(새총이 닿는 거리 안) 쪽으로 시점을 돌린다. 없으면 바라보던 쪽 하늘을 조금 올려다본다
+  const a = { yaw: me.targetRot, pitch: 0.35, goal: null, t: 0 };
+  let best = BALLOON.range;
+  let near = null;
+  for (const p of balloonSpots.values()) {
+    const d = Math.hypot(p.x - me.x, p.z - me.z);
+    if (d < best) { best = d; near = p; }
+  }
+  if (near) {
+    const v = balloonVis(near);
+    const g = { yaw: Math.atan2(v.x - me.x, v.z - me.z), pitch: 0 };
+    for (let i = 0; i < 3; i++) { // 어깨 위 점이 방향에 따라 조금 옮겨 가므로 두세 번 맞춘다
+      const o = slingPivot(g);
+      g.yaw = Math.atan2(v.x - o.x, v.z - o.z);
+      g.pitch = Math.atan2(v.y - o.y, Math.hypot(v.x - o.x, v.z - o.z));
+    }
+    g.pitch = THREE.MathUtils.clamp(g.pitch, SLING.pitchMin, SLING.pitchMax);
+    a.goal = g;
+  }
+  local.slingAim = a;
+  local.slingRay = null;
+  local.act = ANIM.SLING_AIM;
+  local.actLeft = actTime(ANIM.SLING_AIM);
+}
+// 겨누는 동안: 처음엔 풍선 쪽으로 스르르 돌아가고, 방향키를 누르면 좌우·위아래로 천천히 옮긴다. 캐릭터도 그쪽으로 돌아선다
+function slingAimTurn(inp, dt) {
+  const a = local.slingAim;
+  if (!a) return;
+  a.t += dt;
+  if (a.goal && (inp.mag > 0 || a.t > 1)) a.goal = null;
+  if (a.goal) {
+    const k = 1 - Math.exp(-dt * 9);
+    a.yaw += wrapAng(a.goal.yaw - a.yaw) * k;
+    a.pitch += (a.goal.pitch - a.pitch) * k;
+  }
+  if (inp.mag > 0 && local.hurt <= 0) {
+    a.yaw -= inp.x * SLING.turn * dt;
+    a.pitch -= inp.z * SLING.turn * 0.8 * dt;
+  }
+  a.pitch = THREE.MathUtils.clamp(a.pitch, SLING.pitchMin, SLING.pitchMax);
+  me.setPose(me.x, me.z, a.yaw);
+}
+// 점 p 와 선분 a-b 사이 거리
+function segDist(a, b, p) {
+  const ab = b.clone().sub(a);
+  const t = THREE.MathUtils.clamp(p.clone().sub(a).dot(ab) / Math.max(1e-9, ab.lengthSq()), 0, 1);
+  return a.clone().addScaledVector(ab, t).distanceTo(p);
+}
+// 고무줄을 놓는 순간 돌멩이가 날아간다. 내가 쏜 것은 조준점(화면 가운데 선)을 따라 곧게 날아가 풍선을 지나면 팡 (서버에 알림)
+function slingShoot(char, from) {
+  if (char === me && local.slingRay) {
+    const { o, d } = local.slingRay;
+    local.slingRay = null;
+    wearTool('slingshot');
+    // 조준선이 가장 가까이 지나는 풍선 깊이에서 조준선과 만나도록 손에서 쏜다 (어깨 뒤 카메라와 손 위치 차이를 메움)
+    let far = 25;
+    let off = 4;
+    for (const p of balloonSpots.values()) {
+      const v = balloonVis(p);
+      const t = v.clone().sub(o).dot(d);
+      if (t <= 0) continue;
+      const e = o.clone().addScaledVector(d, t).distanceTo(v);
+      if (e < off) { off = e; far = t; }
+    }
+    const dir = o.clone().addScaledVector(d, far).sub(from).normalize();
+    const end = from.clone().addScaledVector(dir, SLING.reach);
+    village.shots.shoot(from, () => end, null, SLING.speed, {
+      straight: true,
+      step: (p0, p1) => {
+        if (Math.hypot(p1.x - me.x, p1.z - me.z) > BALLOON.range + 1) return true; // 새총이 닿는 거리 밖
+        for (const [id, p] of balloonSpots) if (segDist(p0, p1, balloonVis(p)) < SLING.hitR) { room?.send('pop', id); return true; }
+        return false;
+      },
+    });
+    return;
+  }
+  // 다른 학생이 쏜 것: 앞쪽(좌우 35도 안)에 풍선이 있으면 그쪽으로, 없으면 바라보는 쪽 하늘로 (보이기만, 맞았는지는 서버가 알려 줌)
+  let to = null;
+  let best = BALLOON.range + 2;
+  for (const p of balloonSpots.values()) {
+    const d = Math.hypot(p.x - char.x, p.z - char.z);
+    if (d < best && Math.abs(wrapAng(Math.atan2(p.x - char.x, p.z - char.z) - char.targetRot)) < 0.6) { best = d; to = balloonVis(p); }
+  }
+  if (!to) to = from.clone().add(new THREE.Vector3(Math.sin(char.targetRot) * 12, 8, Math.cos(char.targetRot) * 12));
+  const dir = to.sub(from).normalize();
+  const end = from.clone().addScaledVector(dir, SLING.reach);
+  village.shots.shoot(from, () => end, null, SLING.speed, { straight: true, step: (p0, p1) => Math.hypot(p1.x - char.x, p1.z - char.z) > BALLOON.range + 1 });
+}
+// 겨누는 동안의 카메라: 어깨 뒤에서 겨누는 쪽을 본다. k(0~1)로 보통 카메라와 섞어 스르르 들어오고 나간다
+const slingCamPos = new THREE.Vector3();
+const slingCamLook = new THREE.Vector3();
+function slingCamera(normalLook, realDt) {
+  const on = me && local.slingAim && SLINGS.has(local.act) && local.actLeft > 0;
+  if (on) local.slingHold = SLING.holdCam;
+  else local.slingHold = Math.max(0, (local.slingHold ?? 0) - realDt);
+  const want = on || local.slingHold > 0 ? 1 : 0;
+  local.slingK = THREE.MathUtils.clamp((local.slingK ?? 0) + (want ? realDt / SLING.camIn : -realDt / SLING.camOut), 0, 1);
+  slingCross.style.display = on && local.act === ANIM.SLING_AIM && local.slingK > 0.6 ? 'block' : 'none';
+  if (me) me.label.visible = local.slingK < 0.3; // 어깨 뒤 카메라에 바짝 붙은 내 이름표가 하늘을 가리지 않게
+  if (!on && !local.slingK) local.slingAim = null; // 카메라까지 다 돌아왔으면 겨누기를 잊는다
+  if (!local.slingK || !local.slingAim || !me) return false;
+  const a = local.slingAim;
+  // 겨누는 동안은 보통 카메라도 등 뒤로 데려가, 끝나고 돌아올 때 덜컥 돌지 않게 한다
+  if (on) camGoal.yaw = cam.yaw + wrapAng(a.yaw + Math.PI - cam.yaw);
+  const f = slingFwd(a);
+  const o = slingPivot(a);
+  // 많이 올려다보면 카메라가 땅 밑으로 가지 않게 뒤로 덜 뺀다 (조준선은 그대로 어깨 위 점을 지난다)
+  const back = f.y > 0.05 ? Math.min(SLING.back, (o.y - me.groundY - 0.35) / f.y) : SLING.back;
+  slingCamPos.copy(o).addScaledVector(f, -back);
+  slingCamLook.copy(o).addScaledVector(f, 12);
+  const k = THREE.MathUtils.smoothstep(local.slingK, 0, 1);
+  camera.position.lerp(slingCamPos, k);
+  camera.lookAt(normalLook.lerp(slingCamLook, k));
+  return true;
+}
+
 // ── 삽: 앞 땅(DIG_AHEAD)을 보고 할 일을 고른다. 가까이 구덩이가 있으면 덮고, 앞에 바위가 있으면 치고(여러 번 치면 깨짐),
 // 아니면 풀밭·모래를 판다. 실제 파기·덮기·치기는 삽날이 땅에 꽂히는 순간(hitFx 'dig')에 서버로 보낸다
 const holes = new Map(); // 번호 → { x, z, k } (서버가 정함)
@@ -2561,24 +2718,27 @@ const input = createInput({
       // 잠자리채를 들고 있으면 G = 바라보는 쪽으로 휘두르기 (곤충이 없어도)
       if (TOOLS[local.equip] === 'net') { swingNet(null); return; }
       if (TOOLS[local.equip] === 'shovel') { useShovel(); return; } // 삽을 들고 있으면 G = 앞 땅 파기·구덩이 덮기
+      if (TOOLS[local.equip] === 'slingshot') { startSlingAim(); return; } // 새총을 들고 있으면 G = 겨누기 (풍선이 없어도)
       const t = findLife(me.x, me.z, lifeSpots, hasLifeTool);
       const want = !t && findLife(me.x, me.z, lifeSpots); // 가까이 있지만 도구가 없어 못 하는 것
       if (want) { toast(`${iga(EQUIPMENT[want.tool].label)} 없어요. 작업장 작업대에서 만들어 봐요 (꽃은 맨손으로 G)`); return; }
       if (!t) { toast(waterNear(me.x, me.z) ? '물에 조금 더 다가가서 G를 눌러요' : '곤충·나무·바위·물가·꽃 가까이에서 G를 눌러 보세요'); return; }
       if (toolBroken(t.tool)) { toast(`${iga(EQUIPMENT[t.tool].label)} 부서졌어요. 작업장 작업대에서 새로 만들어 봐요`); return; }
       if (t.tool === 'net') { swingNet(t); return; }
+      if (t.tool === 'slingshot') { startSlingAim(); return; } // 하늘에 풍선: 새총을 꺼내 그쪽으로 겨눈다 (G를 떼면 쏜다)
       me.setPose(me.x, me.z, Math.atan2(t.x - me.x, t.z - me.z)); // 대상 쪽으로 돌아섬 (낚시도 물 쪽을 보고 던짐)
       if (t.tool === 'rod') { startFishing(); return; }
       if (t.tool === 'can') {
         if (flowerPlants.get(t.id)?.w) { toast('💧 이 꽃은 오늘 벌써 물을 줬어요. 내일 또 주세요'); return; }
         local.water = t.id;
       }
-      if (t.tool === 'slingshot') local.sling = t.id; // 겨눈 풍선
       holdTool(TOOLS.indexOf(t.tool));
       startAct(LIFE[t.tool].anim);
     }
   },
   onOrbit(dx, dy) {
+    const sa = local.act === ANIM.SLING_AIM && local.actLeft > 0 && local.slingAim;
+    if (sa) { sa.goal = null; sa.yaw -= dx * SLING.drag; sa.pitch = THREE.MathUtils.clamp(sa.pitch - dy * SLING.drag, SLING.pitchMin, SLING.pitchMax); return; }
     local.recenter = null; // 손으로 돌리면 V 로 돌아가던 것은 그만
     local.yawVel = 0; // V 의 남은 회전이 매 장면 목표를 덮어써 끌기가 안 먹던 것
     camGoal.yaw -= dx * 0.006;
@@ -3151,8 +3311,8 @@ function attach(r) {
     const path = { x0: fromCm(b.x0), z0: fromCm(b.z0), x1: fromCm(b.x1), z1: fromCm(b.z1) };
     village.balloons.add(id, path, b.u / 10000, b.g ?? 0);
     $(b).listen('u', (u) => village.balloons.sync(id, u / 10000));
-    if (dropsReady) toast(b.g === 3 ? '🌟 하늘에 황금 상자를 매단 풍선이 떴어요! 아주 드문 기회예요. 새총을 들고 G로 맞혀 보세요'
-      : `🎈 하늘에 ${GIFT_TIERS[b.g ?? 0].name}를 매단 선물 풍선이 떴어요! 새총을 들고 G로 맞혀 보세요`);
+    if (dropsReady) toast(b.g === 3 ? '🌟 하늘에 황금 상자를 매단 풍선이 떴어요! 아주 드문 기회예요. 새총을 들고 G를 꾹 눌러 겨눈 뒤 떼면 쏴요'
+      : `🎈 하늘에 ${GIFT_TIERS[b.g ?? 0].name}를 매단 선물 풍선이 떴어요! 새총을 들고 G를 꾹 눌러 겨눈 뒤 떼면 쏴요`);
   });
   $(r.state).balloons.onRemove((_, id) => { village.balloons.remove(id, popped.has(id)); balloonSpots.delete(id); });
   r.onMessage('pop', ([id, x, y, z, sid]) => {
@@ -3679,6 +3839,9 @@ function updateMe(dt) {
     // 활: 조준하는 동안 방향키를 누르면 그쪽으로 천천히 돌아선다 (걷지는 않는다)
     // 한 번에 휙 돌지 않으니 짧게 톡톡 눌러 쏘는 방향을 조금씩 맞출 수 있다. 안 누르면 바라보던 방향 그대로
     if (local.act === ANIM.BOW_AIM) aimTurn(inp, dt);
+  } else if (SLINGS.has(local.act) && local.actLeft > 0) {
+    // 새총: 겨누는 동안 방향키는 걷지 않고 겨누는 곳(좌우·위아래)만 옮긴다. 쏘고 내리는 동안은 제자리
+    if (local.act === ANIM.SLING_AIM) slingAimTurn(inp, dt);
   } else if (inp.mag > 0 && local.hurt <= 0) {
     // 화면 기준 방향을 카메라가 돈 만큼 돌려 땅 위 방향으로
     const c = Math.cos(moveYaw());
@@ -3775,6 +3938,16 @@ function updateMe(dt) {
       setArrows(local.arrows - 1);
       local.act = ANIM.BOW_SHOT;
       local.actLeft = actTime(ANIM.BOW_SHOT);
+    }
+  }
+  // 새총: G를 떼면 (고무줄을 충분히 당긴 뒤에) 쏜다. 화면 가운데 조준선을 그 순간 기억해 두었다가 놓는 순간 그 선으로 쏜다
+  if (local.act === ANIM.SLING_AIM && local.actLeft > 0) {
+    const drawn = actTime(ANIM.SLING_AIM) - local.actLeft;
+    if (local.tool !== SLING_TOOL || !local.slingAim) local.actLeft = 0;
+    else if (!input.holding('life') && drawn >= SLING.minDraw) {
+      local.slingRay = { o: camera.position.clone(), d: camera.getWorldDirection(new THREE.Vector3()) };
+      local.act = ANIM.SLING_SHOT;
+      local.actLeft = actTime(ANIM.SLING_SHOT);
     }
   }
   // 활 강타: A를 떼면 (기를 다 모은 뒤에) 쏜다. 짧게 눌렀다 떼도 다 모은 뒤에 쏜다. 활을 내려놓았으면 그만둔다
@@ -4140,7 +4313,9 @@ function frame() {
   }
   // 낮게 내릴수록 바라보는 점을 위로 올려 고개를 든다 (0.3 이상에선 예전 그대로)
   const lookUp = Math.max(0, CAM_LOOKUP_FROM - cam.pitch) * CAM_LOOKUP_GAIN;
-  camera.lookAt(camTarget.x, 0.8 + camLift + Math.tan(lookUp) * d, camTarget.z);
+  const normalLook = new THREE.Vector3(camTarget.x, 0.8 + camLift + Math.tan(lookUp) * d, camTarget.z);
+  camera.lookAt(normalLook);
+  slingCamera(normalLook, realDt); // 새총을 겨누는 동안은 어깨 뒤 조준 시점으로
   // 멀리 볼수록 안개를 옅게 (멀리 빼도 내 주변이 뿌옇게 되지 않게)
   scene.fog.density = FOG_DENSITY / Math.max(1, cam.zoom * camScale);
   setCurveCenter(camTarget.x, camTarget.z, cam.yaw);
