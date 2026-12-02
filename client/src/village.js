@@ -1090,25 +1090,33 @@ function buildClouds(group) {
   const shapes = [0, 1, 2].map(() => cloudGeometry(rand));
   const SPAN = HALF + 55; // 이 범위를 벗어나면 반대편에서 다시 나타남
   const clouds = [];
-  for (let i = 0; i < 44; i++) {
+  const N = 44;
+  // 모양(3가지)마다 한 덩어리로: 구름은 화면 밖이어도 늘 그리므로(아래 frustumCulled) 하나씩 두면 장면마다 그리기 44번이 든다
+  const meshes = shapes.map((geo, k) => new THREE.InstancedMesh(geo, mat, Math.ceil((N - k) / shapes.length)));
+  for (let i = 0; i < N; i++) {
     const a = rand() * Math.PI * 2;
     const r = HALF + 10 + rand() * 34; // 섬 바깥쪽 하늘
-    const m = new THREE.Mesh(shapes[i % shapes.length], mat);
+    const m = new THREE.Object3D();
     const s = 2.2 + rand() * 2.2;
     m.scale.set(s, s * (0.8 + rand() * 0.3), s);
     m.rotation.y = rand() * Math.PI;
     // 카메라가 가장 멀리·높이 빠졌을 때(약 28m)보다도 높게: 내려다볼 때는 화면을 가리지 않는다.
     // 멀리 있는 구름은 둥근 지평선 효과로 내려앉아, 시점을 들면 나무 위 하늘에 보인다
     m.position.set(Math.cos(a) * r, 30 + rand() * 6, Math.sin(a) * r);
-    m.frustumCulled = false; // 둥근 지평선 효과로 실제 그려지는 자리가 달라서
-    group.add(m);
-    clouds.push({ m, speed: 0.35 + rand() * 0.3 });
+    clouds.push({ m, speed: 0.35 + rand() * 0.3, mesh: meshes[i % shapes.length], j: Math.floor(i / shapes.length) });
+  }
+  for (const mesh of meshes) {
+    mesh.frustumCulled = false; // 둥근 지평선 효과로 실제 그려지는 자리가 달라서
+    group.add(mesh);
   }
   return (dt) => {
     for (const c of clouds) {
       c.m.position.x += c.speed * dt;
       if (c.m.position.x > SPAN) c.m.position.x -= SPAN * 2;
+      c.m.updateMatrix();
+      c.mesh.setMatrixAt(c.j, c.m.matrix);
     }
+    for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
   };
 }
 
@@ -2523,6 +2531,7 @@ export function bugModel(b) {
 
 // 마을의 곤충들: 서버가 보내는 자리로 부드럽게 따라가고, 날 때는 날개를 펄럭인다.
 // 나무에 붙은 곤충은 줄기에 배를 대고 머리를 위로. 놀라 날아갈 때(flee)는 위로 휙 날아가며 사라진다
+const BUG_FAR = 30; // m: 보는 자리에서 이보다 먼 곤충은 숨긴다
 function buildBugs(group) {
   const list = new Map(); // 번호 → { m, b, x, y, z, tx, ty, tz, r, fly, tree, gone }
   // 곤충마다 숨긴 견본 하나: 곤충은 서버가 알려 준 뒤에야 생겨, 없으면 로딩 화면의 셰이더 미리 준비(main.js warmStep)가 날개 재질을 못 본다
@@ -2547,7 +2556,7 @@ function buildBugs(group) {
     // 잠자리채에 막 걸린 곤충은 서버가 잡았다고 알려 오기 전까지 잠깐 숨겨 둔다 (놓쳤으면 다시 보인다)
     hide(id, on = true) {
       const e = list.get(id);
-      if (e) e.m.visible = !on;
+      if (e) e.hidden = on;
     },
     remove(id, reason) {
       const e = list.get(id);
@@ -2569,6 +2578,9 @@ function buildBugs(group) {
         e.x += (e.tx - e.x) * k;
         e.y += (e.ty - e.y) * k;
         e.z += (e.tz - e.z) * k;
+        // 멀리 있는 곤충은 안 그린다: 손가락만 한데 한 마리에 그리기가 5~6번(몸·외곽선·날개)이고, 맵 전체에 100마리쯤 흩어져 있다
+        e.m.visible = !e.hidden && (e.x - CURVE.center.x) ** 2 + (e.z - CURVE.center.y) ** 2 < BUG_FAR * BUG_FAR;
+        if (!e.m.visible) continue;
         const flying = e.fly || e.gone;
         const bob = flying && e.b.move === 'fly' ? Math.sin(t * 9 + e.ph) * 0.02 : 0;
         e.m.position.set(e.x, e.y + bob, e.z);
