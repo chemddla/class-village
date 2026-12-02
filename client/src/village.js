@@ -1457,7 +1457,213 @@ function giftParts(c = 0xff8fb1, rib = 0xfff1a8, k = 1) {
     tint(new THREE.TorusGeometry(s * 0.35, s * 0.13, 6, 10).scale(1, 0.8, 0.6).rotateZ(-0.6).translate(s * 0.3, s * 2.05, 0), rib),
   ];
 }
-function groundItem(f) {
+// ── 몬스터 부산물이 땅에 떨어진 모양 ──
+// 부산물마다 이름에 맞는 작은 모형. 한 번 만들어 같은 것끼리 함께 쓰고(groundItemCache), 재질 하나·면 수 적게 만든다
+// 가는 막대(가닥)를 dir 쪽으로 뻗게: 원뿔을 눕혀 dir을 보게 한 뒤 from에서 시작
+function spike(from, dir, r, h, color, shade, seg = 3) {
+  const g = new THREE.ConeGeometry(r, h, seg).rotateX(Math.PI / 2);
+  g.lookAt(dir);
+  return tint(g.translate(from.x + dir.x * h / 2, from.y + dir.y * h / 2, from.z + dir.z * h / 2), color, shade);
+}
+// 몽실몽실한 뭉치 (솜털·털뭉치): 가운데 큰 방울 + 둘레·위에 작은 방울을 고르게 붙여 가장자리를 보송하게.
+// clusters: [x, z, 크기, 둘레 방울 수, 무늬 씨앗] · whiten: 몸 색을 얼마나 밝게 · flat: 위아래 눌림 · stretch: 옆으로 늘림
+function puffParts(C, { whiten = 0.1, flat = 1, stretch = 1, clusters }) {
+  const light = new THREE.Color(C).lerp(new THREE.Color(0xffffff), whiten);
+  const p = [];
+  const ball = (x, y, z, r, seed, core = false) => p.push(tint((core ? new THREE.IcosahedronGeometry(r, 1) : new THREE.SphereGeometry(r, 6, 4)) // 작은 방울은 면을 적게
+    .scale(stretch, flat, 1).translate(x * stretch, y * flat, z), light, (c, X, Y) => {
+    c.lerp(new THREE.Color(0xffffff), Math.min(0.15, Math.max(0, Y - 0.02) * 3)); // 위가 살짝 밝게 (몸 색이 바래지 않게)
+    c.multiplyScalar(0.88 + 0.12 * fhash(seed, Math.round(X * 90), Math.round(Y * 90)));
+  }));
+  for (const [cx, cz, R, n, seed] of clusters) {
+    ball(cx, R * 0.85, cz, R * 0.8, seed, true);
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.39996 + seed, up = fhash(seed, i, 1);
+      const d = R * (0.75 - up * 0.25);
+      ball(cx + Math.cos(a) * d, R * (0.55 + up * 0.75), cz + Math.sin(a) * d, R * (0.42 + 0.14 * fhash(i, seed, 2)), seed * 10 + i);
+    }
+  }
+  return p;
+}
+// 깃털: 납작한 깃 위로 가운데 깃대가 끝 가까이까지 지나가고, 뿌리 쪽엔 보송한 솜깃. shade(c, t, x): t는 뿌리 0 → 끝 1
+function featherParts(len, w, color, shade) {
+  const vane = new THREE.SphereGeometry(1, 12, 6).scale(w, 0.006, len / 2);
+  const pos = vane.attributes.position;
+  for (let i = 0; i < pos.count; i++) { // 끝은 가늘고 뿌리 쪽이 넓은 깃 모양, 살짝 휘게
+    const t = pos.getZ(i) / len + 0.5;
+    pos.setX(i, pos.getX(i) * (1.1 - 0.5 * t ** 2) + Math.sin(t * Math.PI) * w * 0.15);
+  }
+  vane.computeVertexNormals();
+  vane.translate(0, 0.006, 0);
+  const soft = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.55);
+  const p = [
+    tint(vane, color, (c, x, y, z) => {
+      const t = z / len + 0.5;
+      c.multiplyScalar(0.9 + 0.12 * Math.sin(t * 60 + x * 40)); // 깃결
+      shade?.(c, t, x);
+    }),
+    // 깃대: 뿌리(아래로 조금 삐져나온 대롱)에서 끝 가까이까지, 끝으로 갈수록 가늘게
+    tint(new THREE.CylinderGeometry(0.0022, 0.005, len * 0.98, 5).rotateX(Math.PI / 2).translate(0, 0.009, -len * 0.08), new THREE.Color(color).lerp(new THREE.Color(0xf6f0e0), 0.7)),
+  ];
+  for (const [x, z, r] of [[-0.4, 0.8, 1], [0.45, 0.7, 0.9], [0, 0.6, 0.8]]) { // 뿌리 쪽 솜깃: 깃대 둘레의 보송한 덩이
+    p.push(tint(new THREE.IcosahedronGeometry(w * 0.45 * r, 0).scale(1, 0.45, 1.3).translate(x * w, 0.01, -len * (0.5 - z * 0.12)), soft));
+  }
+  return p;
+}
+const LOOT_MODEL = {
+  // 날개콩 솜털: 작은 솜방울이 여럿 뭉쳐 가장자리가 몽실몽실한 노란 솜뭉치 (날개콩 몸 색) + 곁에 떨어진 솜 부스러기
+  loot_fluff(C) {
+    return puffParts(C, { whiten: 0.12, clusters: [[0, 0, 0.075, 7, 1], [0.11, 0.06, 0.03, 2, 2], [-0.06, 0.1, 0.022, 1, 3]] });
+  },
+  // 구구 깃털: 구구 날개 색(#a5acb9)에 가운데 짙은 띠(날개 줄무늬 #3f3a44), 끝은 짙은 회색(날개 끝 #5d6470)
+  loot_pigeon(C) {
+    const sh = (c, t) => {
+      if (t > 0.5 && t < 0.6) c.set(0x3f3a44);
+      else if (t > 0.78) c.lerp(new THREE.Color(0x5d6470), Math.min(1, (t - 0.78) * 8));
+    };
+    return [...featherParts(0.32, 0.042, C, sh), ...featherParts(0.24, 0.034, C, sh).map((g) => g.rotateY(0.7).translate(0.05, 0.014, 0.02))];
+  },
+  // 짹짹이 깃털: 짹짹이 등 갈색(#9b6a42) 깃, 가운데 짙은 밤색 줄(#3b2618), 가장자리는 옅은 황갈색(#d1ab7c)
+  loot_sparrow(C) {
+    const sh = (c, t, x) => {
+      const half = 0.036 * (1.1 - 0.5 * t ** 2);
+      if (Math.abs(x) < 0.012) c.set(0x3b2618);
+      else if (Math.abs(x) > half * 0.7) c.lerp(new THREE.Color(0xd1ab7c), 0.8);
+    };
+    return [...featherParts(0.28, 0.04, C, sh), ...featherParts(0.22, 0.032, C, sh).map((g) => g.rotateY(-0.8).translate(-0.04, 0.014, 0.03))];
+  },
+  // 까치 깃털: 깍깍이 꽁지깃처럼 뿌리 청록(#1d5560) → 파랑(#2a4a8a) → 보라(#3b2c6e), 끝은 검게(#15171d)
+  loot_magpie(C) {
+    const stops = [[0, 0x1d5560], [0.4, 0x2a4a8a], [0.82, 0x3b2c6e], [1, 0x15171d]].map(([t, h]) => [t, new THREE.Color(h)]);
+    const sh = (c, t) => {
+      t = Math.min(1, Math.max(0, t));
+      let i = 0;
+      while (i < stops.length - 2 && t > stops[i + 1][0]) i++;
+      const [t0, c0] = stops[i], [t1, c1] = stops[i + 1];
+      const k = (c.r + c.g + c.b) / ((C >> 16 & 255) / 255 + (C >> 8 & 255) / 255 + (C & 255) / 255); // 깃결 밝기 무늬는 남긴다
+      c.copy(c0).lerp(c1, (t - t0) / (t1 - t0)).multiplyScalar(k);
+    };
+    return featherParts(0.3, 0.04, C, sh);
+  },
+  // 연필심 조각: 몽당연필 심 색(#4a4a52) 가늘고 매끈한 흑연 심. 긴 것 하나는 깎은 끝이 뾰족하고, 나머지는 똑 부러진 토막. 곁에 깎은 나무 부스러기
+  loot_lead(C) {
+    const gl = (c, x, y) => c.lerp(new THREE.Color(0xc4c8d0), Math.min(0.55, Math.max(0, y - 0.012) * 70)); // 윗면 은빛 광택
+    const rod = (L, r, a, x, z, point = false) => {
+      const parts = [tint(new THREE.CylinderGeometry(r, r, L, 6).rotateZ(Math.PI / 2).translate(0, r, 0), C, gl)];
+      if (point) parts.push(tint(new THREE.ConeGeometry(r, r * 4.5, 6).rotateZ(-Math.PI / 2).translate(L / 2 + r * 2.25, r, 0), C, gl));
+      return parts.map((g) => g.rotateY(a).translate(x, 0, z));
+    };
+    return [
+      ...rod(0.17, 0.011, 0.25, -0.01, 0, true),
+      ...rod(0.085, 0.011, -0.7, 0.02, 0.07),
+      ...rod(0.05, 0.011, 1.3, -0.08, -0.06),
+      ...rod(0.03, 0.011, 2.4, 0.09, -0.05),
+      ...[[-0.06, 0.08, 0.5, 1], [0.08, -0.08, 2.6, 0.8]].map(([x, z, a, k]) => // 깎은 나무 부스러기: 몽당연필 나무색(#f3d2a2), 바깥 테두리는 노란 칠(#ffd23f)
+        tint(new THREE.CylinderGeometry(0.012 * k, 0.045 * k, 0.014 * k, 10, 1, false, 0, Math.PI * 1.6).rotateY(a).translate(x, 0.007 * k, z), 0xf3d2a2, (c, X, Y) => { if (Y < 0.004 * k) c.set(0xffd23f); })),
+    ];
+  },
+  // 볼펜 용수철: 가는 쇠줄이 감긴 작은 나선, 옆으로 누워 한쪽이 살짝 들림 (위가 반짝)
+  loot_spring(C) {
+    const turns = 6, len = 0.22, r = 0.026;
+    const curve = new (class extends THREE.Curve {
+      getPoint(t, v = new THREE.Vector3()) {
+        const a = t * Math.PI * 2 * turns;
+        return v.set(t * len - len / 2, r + 0.006 + Math.sin(a) * r, Math.cos(a) * r);
+      }
+    })();
+    return [tint(new THREE.TubeGeometry(curve, turns * 10, 0.0045, 4).rotateZ(0.12), C, (c, x, y) => c.lerp(new THREE.Color(0xffffff), Math.max(0, y - 0.035) * 14).multiplyScalar(0.7 + y * 5))];
+  },
+  // 크레파스 가루: 크레파스 몸 없이, 모래처럼 소복이 솟은 가루 더미 하나 + 곁에 작은 더미 셋
+  loot_crayon(C) {
+    const mound = (x, z, r, h, seed) => {
+      const g = new THREE.SphereGeometry(1, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2);
+      const pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) { // 꼭대기가 봉긋하고 옆이 완만하게 퍼진 더미, 가장자리는 고르지 않게
+        const X = pos.getX(i), Z = pos.getZ(i);
+        const d = Math.hypot(X, Z);
+        const k = 0.8 + 0.35 * fhash(seed, Math.round(Math.atan2(Z, X) * 3), 1);
+        pos.setXYZ(i, X * r * k + x, h * (1 - d) ** 1.6, Z * r * k + z);
+      }
+      g.computeVertexNormals();
+      return tint(g, C, (c, X, Y, Z) => {
+        c.lerp(new THREE.Color(0xffffff), 0.1 + (Y / h) * 0.25);
+        c.multiplyScalar(0.88 + 0.18 * fhash(Math.round(X * 300), Math.round(Y * 300), Math.round(Z * 300))); // 알갱이 결
+      });
+    };
+    return [mound(0, 0, 0.08, 0.06, 1), mound(0.09, 0.06, 0.035, 0.022, 2), mound(-0.075, 0.07, 0.028, 0.016, 3), mound(0.07, -0.07, 0.022, 0.012, 4)];
+  },
+  // 지우개 조각: 지우개 몸 없이, 쓰고 남은 지우개 똥이 소복이 모인 작은 더미 (돌돌 말린 것·짧게 뭉친 것, 연필 자국에 군데군데 거뭇)
+  loot_eraser(C) {
+    const p = [];
+    const shade = (i) => (c) => c.lerp(new THREE.Color(0x8a8580), 0.15 + 0.3 * fhash(i, 7, 3));
+    const pieces = [ // [x, y, z, 방향, 크기, 말린 것인지]
+      [0, 0.024, 0, 0.3, 1.2, 1], [-0.03, 0.02, 0.025, 1.7, 1, 0], [0.032, 0.018, -0.02, 2.6, 1, 0], [0.01, 0.036, 0.012, 1.1, 0.9, 0],
+      [-0.035, 0.012, -0.03, 0.8, 1, 1], [0.045, 0.012, 0.035, 2, 0.9, 1], [-0.065, 0.009, 0.0, 2.9, 0.8, 0], [0.07, 0.009, -0.005, 0.5, 0.8, 0],
+      [-0.02, 0.009, 0.065, 1.4, 0.7, 1], [0.1, 0.007, 0.06, 2.2, 0.6, 0], [-0.1, 0.007, -0.05, 0.2, 0.6, 1],
+    ];
+    pieces.forEach(([x, y, z, a, k, curl], i) => {
+      const g = curl
+        ? new THREE.TorusGeometry(0.012 * k, 0.007 * k, 4, 6, Math.PI * 1.5).rotateX(Math.PI / 2) // 돌돌 말린 것
+        : new THREE.CapsuleGeometry(0.0075 * k, 0.028 * k, 2, 5).rotateZ(Math.PI / 2); // 짧게 뭉친 것
+      p.push(tint(g.rotateY(a).rotateZ((i % 3 - 1) * 0.25).translate(x, y, z), C, shade(i)));
+    });
+    return p;
+  },
+  // 고양이 털뭉치: 날개콩 솜털처럼 작은 털 방울이 몽실몽실 뭉친 덩이. 하악냥 털 색(#cfc8c0), 빗질해 모은 듯 조금 납작하고 옆으로 길쭉,
+  // 곁에 작은 털 뭉치 둘
+  loot_whisker(C) {
+    return puffParts(C, { whiten: 0.08, flat: 0.78, stretch: 1.25, clusters: [[0, 0, 0.07, 9, 4], [0.12, -0.05, 0.026, 2, 5], [-0.1, 0.07, 0.02, 1, 6]] });
+  },
+  // 철필통 조각: 찢겨 나온 철필통 뚜껑. 철필통처럼 파랗게 칠한 양철(#3d8fe0, 찌그러진 자리 #5f7590), 가운데 크림색 그림 딱지(빨간 줄 + 노란 별),
+  // 은빛 경첩(#c9ccd3), 반대쪽은 위로 꺾여 칠이 벗겨진 은빛 쇠가 톱니처럼 찢겼다. 곁에 빠진 나사
+  loot_ironcase(C) {
+    const DENT = 0x5f7590, BARE = 0xc9ccd3;
+    const paint = (c, x, y, z) => {
+      if (fhash(Math.round(x * 40), 3, Math.round(z * 40)) > 0.86) c.set(DENT); // 찌그러진 자리
+      c.multiplyScalar(0.85 + y * 3);
+    };
+    const p = [
+      tint(new THREE.BoxGeometry(0.22, 0.01, 0.14, 10, 1, 6).translate(0, 0.008, 0), C, paint), // 뚜껑 판
+      tint(new THREE.BoxGeometry(0.13, 0.004, 0.075).translate(-0.01, 0.015, 0), 0xfffaf0), // 그림 딱지
+      tint(new THREE.BoxGeometry(0.1, 0.002, 0.012).translate(-0.02, 0.018, -0.018), 0xe8443a), // 딱지의 빨간 글자 줄
+      tint(new THREE.CylinderGeometry(0.014, 0.014, 0.002, 5).translate(0.035, 0.018, 0.016), 0xffd23f), // 노란 별
+      ...[-0.07, 0.07].map((z) => tint(new THREE.CylinderGeometry(0.008, 0.008, 0.22, 6).rotateZ(Math.PI / 2).translate(0, 0.01, z), C, (c, x, y) => c.multiplyScalar(0.75 + y * 18))), // 말아 접은 테두리
+      tint(new THREE.CylinderGeometry(0.012, 0.012, 0.14, 8).rotateX(Math.PI / 2).translate(-0.115, 0.012, 0), BARE, (c, x, y, z) => c.multiplyScalar(Math.abs(z) < 0.02 ? 0.75 : 1)), // 경첩
+      tint(new THREE.BoxGeometry(0.01, 0.07, 0.14, 1, 3, 6).rotateZ(-0.35).translate(0.12, 0.035, 0), C, (c, x, y) => { if (y > 0.05) c.set(BARE); c.multiplyScalar(0.9); }), // 위로 꺾인 끝 (찢긴 위쪽은 칠이 벗겨짐)
+    ];
+    for (let i = 0; i < 5; i++) { // 찢긴 톱니 끝
+      const z = -0.056 + i * 0.028;
+      p.push(spike(new THREE.Vector3(0.132, 0.066, z), new THREE.Vector3(0.35, 1, (i - 2) * 0.12).normalize(), 0.012, 0.025 + 0.015 * fhash(i, 5, 5), 0xc9ccd3, (c) => c.multiplyScalar(0.9), 4));
+    }
+    for (const [x, z] of [[-0.09, -0.055], [-0.09, 0.055], [0.085, -0.055], [0.085, 0.055]]) { // 뚜껑 모서리 리벳
+      p.push(tint(new THREE.SphereGeometry(0.007, 6, 4).scale(1, 0.6, 1).translate(x, 0.016, z), 0xc9ccd3));
+    }
+    // 빠진 나사: 납작한 머리 + 십자 홈 + 짧은 몸통
+    const screw = [
+      tint(new THREE.CylinderGeometry(0.02, 0.02, 0.012, 8).translate(0, 0.006, 0), 0xc9ccd3, (c, x, y) => c.multiplyScalar(0.8 + y * 20)),
+      tint(new THREE.BoxGeometry(0.028, 0.003, 0.005).translate(0, 0.013, 0), 0x3e444c),
+      tint(new THREE.BoxGeometry(0.005, 0.003, 0.028).translate(0, 0.013, 0), 0x3e444c),
+      tint(new THREE.CylinderGeometry(0.007, 0.004, 0.04, 6).rotateZ(Math.PI / 2).translate(0.03, 0.007, 0), 0xc9ccd3),
+    ].map((g) => g.rotateY(0.8).translate(-0.06, 0, 0.115));
+    return [...p, ...screw].map((g) => g.scale(0.9, 0.9, 0.9));
+  },
+};
+// 부산물이 땅에 놓였을 때 가로·앞뒤 중 긴 쪽 길이 (m): 그 몬스터 몸에서 떨어져 나온 것처럼 몸의 부분 크기에 맞추되,
+// 땅에서 눈에 잘 띄고 줍기 쉽게 실제 비율보다 1.5배쯤 크게 (실제 비율로는 너무 작아 보였다)
+// 몬스터 크기(가로 × 높이 × 깊이, m)는 게임 속 몸(시안 × SCALE × size)을 재어 둔 값 (2026-12)
+const LOOT_LEN = {
+  loot_fluff: 0.27, // 날개콩 0.69 × 0.74 × 0.7: 동그란 몸을 덮은 솜털 한 줌
+  loot_pigeon: 0.38, // 구구 0.84 × 0.41 × 0.59: 날개깃 (몸길이의 1/3쯤)
+  loot_sparrow: 0.18, // 짹짹이 0.32 × 0.17 × 0.27: 작은 참새 깃
+  loot_magpie: 0.45, // 깍깍이 0.89 × 0.74 × 0.68: 긴 꽁지깃
+  loot_lead: 0.34, // 몽당연필 0.43 × 0.69 × 0.43: 연필 끝에서 부러진 심 토막
+  loot_spring: 0.34, // 똑딱이 0.19 × 0.83 × 0.2: 볼펜 몸통(굵기 0.19) 안에 들어가던 용수철
+  loot_crayon: 0.26, // 끄레용 0.32 × 0.65 × 0.32: 크레파스 끝이 닳아 생긴 가루 한 줌
+  loot_eraser: 0.26, // 반쪽이 0.53 × 0.32 × 0.3: 몸을 문지르다 나온 지우개 똥 한 줌
+  loot_whisker: 0.22, // 하악냥 0.56 × 0.67 × 0.51: 빗질하다 모인 털뭉치
+  loot_ironcase: 0.9, // 철필통(보스) 너비 약 2.4: 찢겨 나온 뚜껑 한 조각
+};
+export function groundItem(f) {
   const tier = giftTier(f);
   if (tier >= 0) { // 선물 상자: 색이 등급 (GIFT_TIERS)
     const gt = GIFT_TIERS[tier];
@@ -1468,6 +1674,20 @@ function groundItem(f) {
   if (fo) {
     if (!groundItemCache.has(f)) {
       const g = mergeGeometries(fossilParts(fo));
+      g.computeBoundingBox();
+      g.translate(0, -g.boundingBox.min.y, 0);
+      groundItemCache.set(f, g);
+    }
+    return groundItemCache.get(f);
+  }
+  const lootId = f.split('@')[0];
+  if (LOOT_MODEL[lootId] && LOOT_BY_ID[lootId]) {
+    if (!groundItemCache.has(f)) {
+      const g = mergeGeometries(LOOT_MODEL[lootId](LOOT_BY_ID[lootId].color));
+      g.computeBoundingBox();
+      const bb = g.boundingBox;
+      const k = (LOOT_LEN[lootId] ?? 0.25) / Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z); // 긴 쪽이 LOOT_LEN 이 되게
+      g.scale(k, k, k);
       g.computeBoundingBox();
       g.translate(0, -g.boundingBox.min.y, 0);
       groundItemCache.set(f, g);
@@ -1528,7 +1748,7 @@ function buildDrops(group) {
       const mesh = new THREE.Mesh(groundItem(fruit), mat);
       mesh.rotation.y = Math.random() * Math.PI * 2;
       mesh.position.set(x, 0, z);
-      addOutline(mesh, FOSSIL_BY_ID[fruit] ? 0.008 : 0.018); // 화석은 잎맥·마디 같은 잔무늬가 외곽선에 묻히지 않게 가늘게
+      addOutline(mesh, LOOT_BY_ID[fruit.split('@')[0]] ? 0.005 : FOSSIL_BY_ID[fruit] ? 0.008 : 0.018); // 부산물(작은 것이 많다)은 더 가늘게, 화석·부산물은 잎맥·마디 같은 잔무늬가 외곽선에 묻히지 않게 가늘게
       group.add(mesh);
       list.set(id, { mesh, t: from ? 0 : FALL, from, to: new THREE.Vector3(x, 0, z), gone: -1 });
     },

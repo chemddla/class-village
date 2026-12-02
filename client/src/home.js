@@ -53,7 +53,7 @@ export function renderFurnPanel(el, { bag, lv = 0, shop = 0, money = 0, tree, se
 // shortcut: 집마다 메시 하나(+외곽선)라 30채면 그리기 60번. 버벅이면 부품 종류별 InstancedMesh 로 바꾼다
 const H = 1.9; // 벽 높이
 // ── 재료가 보이게: 나무마다 결 무늬 (참나무 결 줄 · 소나무 옹이 · 자작나무 검은 가로 무늬 · 복숭아나무 붉은 결 · 단단한 원목 굵은 통나무 · 고목 이끼),
-//    돌은 회색·붉은·검은 돌멩이를 섞어 쌓고, 몬스터 부산물(솜털·깃털·용수철·수염·지우개·연필심·크레파스)은 제 색과 모양으로 ──
+//    돌은 회색·붉은·검은 돌멩이를 섞어 쌓고, 몬스터 부산물(솜털·깃털·용수철·고양이 털뭉치·지우개·연필심·크레파스)은 제 색과 모양으로 ──
 const STONE = 0x9a948a;
 const STONES3 = [0xb3ada2, 0xc48a68, 0x6c6763, 0xa59f94]; // 회색·붉은·검은 돌멩이 (shared/world.js STONES)
 const BRANCH = WOOD_BY_ID.branch;
@@ -543,7 +543,7 @@ function furnShape(id, W, L, held, rand) {
       out.push(gem(0.12, 0, 1.25, 0, SHINY, 1.7), gem(0.06, 0.09, 1.14, 0.02, mix(SHINY, 0xffffff, 0.35), 1.6, -0.5), gem(0.055, -0.08, 1.13, -0.02, mix(SHINY, 0x9fd3e6, 0.5), 1.6, 0.5));
       break;
     }
-    case 'rocker': { // 흔들의자: 단단한 원목 + 아기 고양이 수염으로 엮은 앉는 자리·등받이
+    case 'rocker': { // 흔들의자: 단단한 원목 + 고양이 털뭉치를 자아 엮은 앉는 자리·등받이
       const R = 1.2;
       for (const s of [-1, 1]) for (let i = 0; i < 6; i++) {
         const t = -0.4 + i * 0.16;
