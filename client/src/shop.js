@@ -101,7 +101,10 @@ export function renderMakePanel(el, { bag, own, lv, job, smith = 0, shop = 0, mo
   const mats = ['oak', 'pine', 'birch', 'peachwood', 'maple', 'branch', 'hardwood', 'graystone', 'redstone', 'darkstone', 'flint', 'shinystone', ...loot].map((m) => `${MATS[m].name} ${countMat(bag, m)}`).join(' · ');
   h += `<p class="inv-help">가방: ${mats}${shop ? ` · 가진 돈 ${fmtC(money)}` : ''}</p>`;
   // 작업장 레벨 순서로 (지금 만들 수 있는 것이 위에)
-  for (const r of [...RECIPES].sort((x, y) => (x.lv ?? 0) - (y.lv ?? 0)).filter((x) => (!x.bag || (x.bag >= bl && x.bag <= bl + 1)) && (!x.forJob || x.forJob === job))) { // 돌 무기는 제 직업 것만 보인다 // 가방은 지금 가진 Lv 와 바로 다음 Lv 만 (앞 Lv 를 만들어야 다음 Lv 가 보인다)
+  // 나무 직업 무기는 전직 퀘스트가 열려야(Lv JOB_LEVEL, 또는 이미 전직) 보이고, 돌 무기는 그 직업으로 전직해야 제 직업 것만 보인다
+  // 가방은 지금 가진 Lv 와 바로 다음 Lv 만 (앞 Lv 를 만들어야 다음 Lv 가 보인다)
+  const shown = (x) => (!x.bag || (x.bag >= bl && x.bag <= bl + 1)) && (!x.job || job || lv >= JOB_LEVEL) && (!x.forJob || (job && x.forJob === job));
+  for (const r of [...RECIPES].sort((x, y) => (x.lv ?? 0) - (y.lv ?? 0)).filter(shown)) {
     const owned = own.includes(r.tool) || (r.bag && bl >= r.bag) || (r.up && up.includes(r.up));
     const better = r.tool && up.includes(r.tool); // 나무 도구인데 이미 돌로 바꿨다
     const price = makePrice(r, shop);
@@ -114,7 +117,7 @@ export function renderMakePanel(el, { bag, own, lv, job, smith = 0, shop = 0, mo
           : `<div class="btns"><button type="button" data-make="${r.id}" ${why ? 'disabled' : ''}>만들기</button>${why ? `<span class="note">${esc(why)}</span>` : ''}</div>`)
       + '</div>';
   }
-  h += `<p class="inv-help">🪓 목재는 나무에서, ⛏️ 돌멩이는 바위에서, 🪶 몬스터 재료는 몬스터를 쓰러뜨려서 얻어요.<br>⭐ 직업 무기는 Lv ${JOB_LEVEL}부터 만들 수 있어요. 딱 하나만 고를 수 있어요.<br>🪨 Lv ${STONE_UP.axe.lv}부터 더 좋은 돌 생활 도구를, Lv ${STONE_UP.woodSword.lv}부터 내 직업의 돌 무기를 만들 수 있어요.</p>`;
+  h += `<p class="inv-help">🪓 목재는 나무에서, ⛏️ 돌멩이는 바위에서, 🪶 몬스터 재료는 몬스터를 쓰러뜨려서 얻어요.<br>⭐ 직업 무기는 Lv ${JOB_LEVEL}에 전직 퀘스트가 열리면 나타나요. 딱 하나만 고를 수 있어요.<br>🪨 Lv ${STONE_UP.axe.lv}부터 더 좋은 돌 생활 도구를, 전직한 뒤 Lv ${STONE_UP.woodSword.lv}부터 내 직업의 돌 무기를 만들 수 있어요.</p>`;
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-make]')) b.onclick = () => send('make', b.dataset.make);
 }
