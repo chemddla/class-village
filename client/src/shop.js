@@ -152,6 +152,13 @@ export const TUT = [
   { icon: '⚔️', title: '사냥하기', say: {},
     text: '몽둥이를 아래쪽 <b>빠른 칸</b>(퀵슬롯)에 넣고, <b>Q</b> 키로 손에 들어요.<br>몬스터 가까이 가서 <b>Z</b> 키로 때려요. 쓰러뜨리면 물건을 만들 때 쓰는 <b>부산물</b>(재료)이 떨어져요.',
     done: (c) => c.flags.hunted },
+  // 파티: 혼자 들판에 있으면 할 수 없으니 '혼자 할래요'로 넘길 수 있다 (ack: 이 단계만의 깃발 partyAck)
+  { icon: '👥', title: '친구와 파티 맺기', say: {},
+    text: '들판에서는 친구와 <b>파티</b>를 맺어 함께 사냥할 수 있어요.<br>'
+      + '① <b>메뉴 → 👥 파티 → 파티 생성</b>을 누르면 내가 <b>파티장 👑</b>이 돼요.<br>'
+      + '② 친구 곁으로 다가가 <b>P</b>를 누르면 초대해요. 친구가 초대하면 오른쪽 창에서 <b>수락</b>!<br>'
+      + '같은 파티 친구는 멀리 있어도 <b>작은 지도</b>에 금테 점으로 보이고, 가까이서 함께 사냥하면 <b>경험치</b>와 <b>부산물</b>이 더 많이 나와요. 🎁',
+    done: (c) => c.flags.party, ack: 'partyAck', ackText: '나중에 할래요' },
   { icon: '🛒', title: '상점에 팔기', say: {},
     text: `<b>서쪽 큰길</b>의 <b>상점 계산대</b> 앞에서 <b>F</b>를 눌러요.<br>과일이나 꽃을 팔면 ${MONEY}를 벌 수 있어요. 💰`,
     done: (c) => c.money > 0 || c.shopLv < 1 }, // 상점이 아직 Lv1 이 아니면 넘어가고, 지은 뒤에 팔면 된다
@@ -192,10 +199,10 @@ export function createTutorial(el, { onSkip, onAck }) {
       el.innerHTML = `<div class="tut-dots">${TUT.map((_, i) => `<i class="${i < show ? 'done' : i === show ? 'now' : ''}"></i>`).join('')}</div>`
         + `<div class="tut-label">📖 튜토리얼 <span>${show + 1} / ${TUT.length}</span><em>끝내면 경험치 +${TUT_XP}</em></div>`
         + `<h4>${t.icon} ${t.title}</h4><p>${t.text}</p>`
-        + (t.ack ? '<button type="button" class="tut-ack">알았어요</button>' : '')
+        + (t.ack ? `<button type="button" class="tut-ack">${t.ackText ?? '알았어요'}</button>` : '')
         + '<button type="button" class="tut-skip">안내 숨기기</button>';
       el.querySelector('.tut-skip').onclick = onSkip;
-      if (t.ack) el.querySelector('.tut-ack').onclick = onAck;
+      if (t.ack) el.querySelector('.tut-ack').onclick = () => onAck(ackFlag(t));
       if (prev >= 0 && show > prev) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } // 다음 단계로 넘어가면 톡 튀어나온다
       // 알림 문구(#toast)가 카드에 가리지 않게, 카드 아래 끝까지를 알려 준다 (카드 위 끝이 알림 자리 70px 와 같다)
       fit();
@@ -203,8 +210,10 @@ export function createTutorial(el, { onSkip, onAck }) {
   };
 }
 // 지금 단계에서 다 한 것은 넘긴다 (한 번에 여러 단계를 이미 해 두었으면 이어서)
+// ack: true 는 깃발 'ack', 글자면 그 이름의 깃발 (단계마다 따로: 한 단계에서 누른 '알았어요'가 다른 단계까지 넘기지 않게)
+const ackFlag = (t) => (t.ack === true ? 'ack' : t.ack);
 export function tutAdvance(step, c) {
-  while (step < TUT.length && (TUT[step].done(c) || (TUT[step].ack && c.flags.ack))) step++;
+  while (step < TUT.length && (TUT[step].done(c) || (TUT[step].ack && c.flags[ackFlag(TUT[step])]))) step++;
   return step;
 }
 export const tutSay = (step, who) => TUT[step]?.say?.[who] ?? '';

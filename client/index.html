@@ -68,6 +68,7 @@
       <button id="info-btn" class="hidden" type="button" data-key="KeyP">📋 내 정보</button>
       <button id="skills-btn" class="hidden" type="button" data-key="KeyK">⚡ 스킬</button>
       <button id="quest-btn" class="hidden" type="button" data-key="KeyJ">📜 퀘스트</button>
+      <button id="party-btn" class="hidden" type="button">👥 파티</button>
       <button id="look-btn" class="hidden" type="button">👕 꾸미기</button>
       <button id="unstuck-btn" class="hidden" type="button" title="벽이나 물건 사이에 끼었나요? 누르면 가까운 빈자리로 옮겨 줘요. 1분에 한 번 쓸 수 있어요">🆘 끼임 탈출</button>
       <details id="progress">
@@ -89,7 +90,7 @@
           <dt>V</dt><dd>보는 방향 바꾸기</dd>
           <dt>I</dt><dd>가방</dd>
           <dt>B</dt><dd>도감 (모은 것 보기)</dd>
-          <dt>P</dt><dd>내 정보</dd>
+          <dt>P</dt><dd>내 정보 (파티장이 들판에서 친구 곁에 있으면 파티 초대)</dd>
           <dt>K</dt><dd>스킬 (기술)</dd>
           <dt>J</dt><dd>퀘스트 (할 일)</dd>
           <dt>Enter</dt><dd>말하기</dd>
@@ -122,6 +123,11 @@
 
   <!-- 퀘스트 (J): 튜토리얼 · 스킬 퀘스트 · 전직 퀘스트 -->
   <div id="quest-panel" class="card hidden"></div>
+
+  <!-- 파티 (메뉴 → 파티): 생성·탈퇴·해체·추방 -->
+  <div id="party-panel" class="card hidden"></div>
+  <!-- 파티 초대 (오른쪽): 수락·거절 -->
+  <div id="party-ask" class="card hidden"></div>
 
   <!-- 외형 꾸미기 (테스트 서버 전용) -->
   <div id="look-panel" class="card hidden"></div>

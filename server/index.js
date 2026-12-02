@@ -15,6 +15,7 @@ import { setupBugs } from './bugs.js';
 import { setupBuild } from './build.js';
 import { setupHome } from './home.js';
 import { setupShop, hasTool, TUT_MAX, questKill, skillList } from './shop.js';
+import { setupParty } from './party.js';
 import { MONEY_MAX, ownList, ownText, bagRoom, BAG_INF } from '../shared/shop.js';
 import { rollLoot, LOOT } from '../shared/loot.js';
 import { BUILDINGS, ALWAYS_OPEN, AGE_MAX, cleanVillage, onNewBridge, standing, inBuilt, CRAFTED } from '../shared/ages.js';
@@ -286,6 +287,7 @@ class VillageRoom extends Room {
     setupBuild(this, { all: !this.classCode });
     setupHome(this); // 우리 집: 가구 공방 작업대에서 집 부품·가구 만들기 · 내 집 터에 짓기
     this.houseAt = (x, z) => houseSolid(x, z, [...this.homes].map(([lot, e]) => [lot, e.home])); // 지은 집 바닥 (끼임 탈출·처음 자리에서 피한다)
+    this.party = setupParty(this); // 파티: 들판에서 만들기·초대·탈퇴·해체·추방, 파티원 자리, 파티 사냥 보너스 (server/party.js)
     setupShop(this); // 상점: 팔기·사기 (처음에는 아무 장비도 없이 시작해 튜토리얼대로 번 돈으로 산다) // 마을 공동 건설 (체험 마을은 모든 공사가 열려 있다)
     // 학생마다 지금 움직이는 빠르기 (곤충이 놀라는지 볼 때 씀): 0.4초 넘게 움직임이 없으면 멈춘 것으로 본다
     this.speeds = new Map();
@@ -947,13 +949,13 @@ class VillageRoom extends Room {
         this.monFight.delete(id);
         if (f) {
           const got = shareXp((sid) => killXp(kind, lv, levelOf(this.state.players.get(sid)?.xp ?? 0).lv), f.dealt, f.taken);
-          for (const [sid, xp] of got) { const q = this.state.players.get(sid); if (q) q.xp += xp; }
+          for (const [sid, xp] of got) { const q = this.state.players.get(sid); if (q) q.xp += Math.round(xp * this.party.bonus(sid).xp); } // 둘레에 파티 친구가 있으면 더
           for (const sid of got.keys()) this.giveLoot(sid, kind); // 함께 싸운 학생마다 부산물을 따로 굴린다
           for (const sid of got.keys()) questKill(this.state.players.get(sid), kind, lv); // 스킬 퀘스트도 함께 잡은 학생 모두에게
           if (got.size) return;
         }
       }
-      p.xp += known ? killXp(kind, lv, levelOf(p.xp).lv) : XP.monster;
+      p.xp += Math.round((known ? killXp(kind, lv, levelOf(p.xp).lv) : XP.monster) * this.party.bonus(client.sessionId).xp);
       if (known) { this.giveLoot(client.sessionId, kind); questKill(p, kind, lv); }
     });
     // 몬스터 피해 나누기: 몬스터는 각자 화면이 움직이므로, 누가 때린 피해(그 화면에서 굴린 값)를 모두에게 그대로 전해
@@ -1433,7 +1435,8 @@ class VillageRoom extends Room {
   // 몬스터 부산물 (shared/loot.js): 쓰러뜨린 몬스터 종류의 부산물을 가방에 넣고 그 학생에게 알린다 (loot: [부산물 id, 개수])
   giveLoot(sid, kind) {
     const p = this.state.players.get(sid);
-    const got = p && rollLoot(kind);
+    const luck = this.party.bonus(sid).loot; // 파티 사냥이면 부산물이 더 잘 떨어진다 (보스는 늘 같은 개수)
+    const got = p && rollLoot(kind, () => Math.random() / luck);
     if (!got) return;
     const [id, n] = got;
     const have = p.bag.get(id) ?? 0;
@@ -1578,6 +1581,7 @@ class VillageRoom extends Room {
     if (!replaced) this.homeLeave(this.who.get(client.sessionId), client.sessionId);
     this.who.delete(client.sessionId);
     this.stopFishing?.(client.sessionId);
+    this.party.gone(client.sessionId);
     this.freeMonsters?.(client.sessionId);
     this.state.players.delete(client.sessionId);
     this.state.online = this.state.players.size;

@@ -536,3 +536,38 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 .deco-grid button:disabled { cursor: default; }
 .deco-grid button:not(:disabled):hover { filter: brightness(.9); }
 .home-yard { grid-column: 1 / -1; font-size: 11px; color: var(--muted); text-align: center; align-self: center; }
+
+/* 파티 창 (메뉴 → 파티): 오른쪽, 가방 창 자리 */
+#party-panel {
+  position: fixed; top: max(188px, calc(env(safe-area-inset-top) + 176px)); right: 12px;
+  width: min(290px, calc(100% - 24px)); max-height: calc(100% - 220px); overflow: auto; padding: 14px 16px;
+}
+#party-panel h3 { margin: 0 0 8px; font-size: 14px; cursor: move; user-select: none; touch-action: none; }
+#party-panel h3 small { color: var(--muted); }
+.party-list { display: flex; flex-direction: column; gap: 4px; }
+.party-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: #f6efe1; font-size: 14px; }
+.party-row i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #c9b58f; flex: none; }
+.party-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.party-row small { color: var(--muted); }
+.party-row button, .party-btns button, .party-main {
+  border: none; border-radius: 10px; padding: 5px 10px; font-weight: 800; font-size: 13px; cursor: pointer; background: #f3ead8; color: var(--ink);
+}
+.party-row button { background: #fde2dc; color: #b3412f; }
+.party-btns { display: flex; gap: 6px; margin-top: 10px; }
+.party-btns button { flex: 1; padding: 8px 10px; }
+.party-btns .danger { background: #e8584a; color: #fff; }
+.party-main { width: 100%; padding: 10px; font-size: 15px; background: var(--accent); color: #fff; margin-top: 4px; }
+.party-main:disabled { opacity: 0.5; cursor: default; }
+.party-note { margin: 8px 0 0; font-size: 12px; font-weight: 500; color: var(--muted); }
+.party-warn { margin: 6px 0 0; font-size: 12px; font-weight: 800; color: #c98a12; }
+/* 파티 초대 창: 화면 오른쪽 가운데 */
+#party-ask {
+  position: fixed; right: 12px; top: 45%; transform: translateY(-50%); z-index: 8;
+  width: min(260px, calc(100% - 24px)); padding: 14px 16px; border: 3px solid #ffc531;
+}
+#party-ask p { margin: 0 0 10px; font-size: 15px; }
+#party-ask div { display: flex; gap: 8px; }
+#party-ask button { flex: 1; border: none; border-radius: 12px; padding: 9px; font-weight: 800; font-size: 15px; cursor: pointer; }
+#party-ask .yes { background: var(--accent); color: #fff; }
+#party-ask .no { background: #f3ead8; color: var(--ink); }
+#party-ask small { display: block; margin-top: 8px; font-size: 12px; color: var(--muted); }

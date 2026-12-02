@@ -22,6 +22,7 @@ import { BOW_PITCH, BOW_STRIKE, DIVE, DASH_RATE, DAGGER_CHARGE, bowDrawn } from 
 import { LIFE, findTarget, findLife, findFruit, buildLifeSpots, fruitLeft, bugSpots, flowerPlants, balloonSpots } from './life.js';
 import { createLookEditor } from './look-editor.js';
 import { createMinimap } from './minimap.js';
+import { createParty } from './party.js';
 import { EQUIPMENT } from './villager/equipment.js';
 import { createInput } from './input.js';
 import { fossilIconHtml } from './fossil-art.js';
@@ -1526,10 +1527,10 @@ function closeShop() {
 let tutSkipped = store.get(sessionStorage, 'tutSkip') === '1'; // 숨기기는 이 탭에서만 (다시 들어오면 또 안내)
 let tutStep = 0;
 let tutSaved = -1; // 서버가 알려 준 값 (-1 = 아직 모름)
-const tutFlags = { hall: false, gave: false, hunted: false, chopped: false, homeIn: false, ack: false }; // 상태로 알 수 없는 것: 마을회관 · 다른 공사에 재료를 냈다 · 몬스터를 쓰러뜨렸다 · 마지막 안내를 읽었다
+const tutFlags = { hall: false, gave: false, hunted: false, chopped: false, homeIn: false, party: false, partyAck: false, ack: false }; // 상태로 알 수 없는 것: 마을회관 · 다른 공사에 재료를 냈다 · 몬스터를 쓰러뜨렸다 · 마지막 안내를 읽었다
 const tut = createTutorial($id('tutorial'), {
   onSkip: () => { tutSkipped = true; store.set(sessionStorage, 'tutSkip', '1'); renderTut(); },
-  onAck: () => { tutFlags.ack = true; renderTut(); },
+  onAck: (flag) => { tutFlags[flag] = true; renderTut(); },
 });
 function renderTut() {
   if (!me || tutSaved < 0) return;
@@ -2451,7 +2452,7 @@ $id('chat-min').addEventListener('click', () => {
 if (chatBox.classList.contains('min')) $id('chat-min').textContent = '＋';
 $id('unstuck-btn').addEventListener('click', () => room?.send('unstuck')); // 끼임 탈출 (서버가 빈 자리를 찾아 'fix'로 옮겨 줌)
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { for (const p of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, $id('look-panel')]) p.classList.add('hidden'); if (local.sitting?.chair !== undefined) standUp(); closeBuild(); tossBox?.classList.add('hidden'); }
+  if (e.key === 'Escape') { for (const p of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, $id('look-panel'), $id('party-panel')]) p.classList.add('hidden'); if (local.sitting?.chair !== undefined) standUp(); closeBuild(); tossBox?.classList.add('hidden'); }
 });
 // 가방 칸을 게임 화면(땅)으로 끌어다 놓으면 하나를 발 옆에 버린다. 다른 친구도 주울 수 있고 3분 뒤 사라진다 (도구·화살은 못 버림)
 canvas.addEventListener('dragover', (e) => e.preventDefault());
@@ -2513,7 +2514,7 @@ ui.inv.addEventListener('click', (e) => {
 // 펼치는 칸(우리반 진행상황·조작키)의 ✕: 접는다
 for (const b of document.querySelectorAll('details > .win-x')) b.addEventListener('click', () => { b.parentNode.open = false; });
 // 창마다 오른쪽 위 ✕ 닫기 버튼. 창 내용을 innerHTML 로 다시 그리면 버튼이 지워지므로 그때마다 다시 붙인다
-for (const [panel, close] of [[ui.inv], [dexPanel], [infoPanel], [skillPanel], [questPanel], [$id('look-panel')], [buildPanel, closeBuild], [shopPanel, closeShop]]) {
+for (const [panel, close] of [[ui.inv], [dexPanel], [infoPanel], [skillPanel], [questPanel], [$id('look-panel')], [$id('party-panel')], [buildPanel, closeBuild], [shopPanel, closeShop]]) {
   const x = document.createElement('button');
   x.type = 'button';
   x.className = 'win-x';
@@ -2583,7 +2584,7 @@ function makeDraggable(panel, { fixed = false } = {}) {
   addEventListener('pointerup', end);
   addEventListener('pointercancel', end);
 }
-for (const panel of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, $id('look-panel'), $id('salon-panel'), $id('build-panel')]) makeDraggable(panel);
+for (const panel of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, $id('look-panel'), $id('salon-panel'), $id('build-panel'), $id('party-panel')]) makeDraggable(panel);
 for (const panel of [$id('progress-list'), $id('keys-list')]) makeDraggable(panel, { fixed: true });
 addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.isComposing || document.activeElement === chatInput) return;
@@ -2636,6 +2637,7 @@ const input = createInput({
       ui.inv.classList.toggle('hidden');
       dexPanel.classList.add('hidden'); // 가방과 도감은 같은 자리에 열려서 하나만
     } else if (name === 'info') {
+      if (party.invite()) return; // 파티장이 들판에서 친구 곁에 있으면 P 는 파티 초대
       infoPanel.classList.toggle('hidden');
       skillPanel.classList.add('hidden'); // 내 정보와 스킬 창은 같은 자리에 열려서 하나만
       questPanel.classList.add('hidden');
@@ -3021,6 +3023,7 @@ function attach(r) {
   try { sendDevice(); } catch { /* 기기 정보를 못 읽어도 게임은 그대로 */ }
   store.set(sessionStorage, 'reconnect', r.reconnectionToken);
   const $ = getStateCallbacks(r);
+  party.attach(r);
 
   $(r.state).players.onAdd((p, id) => {
     if (id === r.sessionId) {
@@ -3676,6 +3679,7 @@ function enterGame() {
   $id('info-btn').classList.remove('hidden');
   $id('skills-btn').classList.remove('hidden');
   $id('quest-btn').classList.remove('hidden');
+  $id('party-btn').classList.remove('hidden');
   $id('chat').classList.remove('hidden');
   $id('unstuck-btn').classList.remove('hidden');
   ui.quick.classList.remove('hidden');
@@ -4099,6 +4103,9 @@ if (import.meta.env.DEV) window.__game = { field, village, renderer, scene, came
 // ── 매 장면 ──
 const clock = new THREE.Clock();
 const minimap = createMinimap($id('minimap'));
+// 파티: 메뉴의 파티 창 · P 로 초대 · 오른쪽 초대 창 · 작은 지도의 파티원 (client/src/party.js)
+const party = createParty({ toast, getRoom: () => room, getMe: () => me, others, onChange: (pt) => { if (pt?.members.length > 1) { tutFlags.party = true; renderTut(); } } }); // 튜토리얼: 친구와 파티를 맺었다
+$id('party-btn').addEventListener('click', () => party.toggle());
 // 미니맵 크기: 왼쪽 위 손잡이를 끌어 키우고 줄인다 (이 브라우저에 기억). 고르기 전에는 화면 크기에 맞춘 기본 크기 (style.css)
 const MAP_MIN = 90;
 const mapMax = () => Math.max(MAP_MIN, Math.min(innerWidth, innerHeight) * 0.45); // 화면 짧은 변의 45%까지
@@ -4413,7 +4420,7 @@ function frame() {
   if (loading.isConnected && ((warm.done && (!waitMe || (me && !pendingChars.size))) || (waitMeUntil ? now > waitMeUntil : now > 25000)
     || (autoResume && !room && now > 8000))) uncover();
   if (warm.done) countLate(); // 미리 준비한 뒤 새로 생긴 셰이더 (서버 기록 [늦은 셰이더])
-  if (me) minimap.draw(me, [...others.values()].map((o) => o.char), cam.yaw);
+  if (me) minimap.draw(me, [...others.values()].map((o) => o.char), cam.yaw, party.dots());
 
   trackPerf(rawDt, behindLoading);
   const fEnd = performance.now();

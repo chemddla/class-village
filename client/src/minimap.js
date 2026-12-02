@@ -107,7 +107,8 @@ export function createMinimap(canvas) {
   const ctx = canvas.getContext('2d');
 
   // me: 내 캐릭터, others: 다른 학생 캐릭터 목록, yaw: 카메라 방향
-  function draw(me, others, yaw) {
+  // party: 같은 파티 친구 [{ x, z, colorIndex }] (멀리 있어도 서버가 알려 준 자리. 같은 맵에 있을 때만 금테 두른 큰 점으로)
+  function draw(me, others, yaw, party = []) {
     const size = canvas.clientWidth;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     if (canvas.width !== Math.round(size * dpr)) canvas.width = canvas.height = Math.round(size * dpr);
@@ -129,6 +130,19 @@ export function createMinimap(canvas) {
       ctx.fill();
       ctx.stroke();
     }
+    const field = map === maps.field;
+    ctx.strokeStyle = '#ffc531';
+    ctx.lineWidth = 2.5 * dpr;
+    for (const c of party) {
+      if (inField(c.x, c.z) !== field) continue;
+      ctx.fillStyle = hex(COLORS[c.colorIndex % COLORS.length]);
+      ctx.beginPath();
+      ctx.arc((c.x - map.x) * s, (c.z - map.z) * s, 5 * dpr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.lineWidth = 1.5 * dpr;
+    ctx.strokeStyle = '#fff';
     if (me) {
       // 나: 바라보는 쪽을 가리키는 화살표
       ctx.translate((me.x - map.x) * s, (me.z - map.z) * s);
