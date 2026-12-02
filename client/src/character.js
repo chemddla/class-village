@@ -184,11 +184,11 @@ export class Character {
     this.targetRot = 0;
   }
 
-  // 같은 파티 친구면 머리 위 이름표를 푸른색으로 (client/src/party.js)
+  // 파티에 들어 있으면 (나와 같은 파티 친구, 그리고 나) 머리 위 이름표 바탕을 푸른색으로. 글자는 원래 색 그대로 (client/src/party.js)
   setParty(on) {
     if (this.inParty === on) return;
     this.inParty = on;
-    if (on) this.label.userData.setColors('rgba(218, 236, 255, 0.94)', '#1d5fb0');
+    if (on) this.label.userData.setColors('rgba(218, 236, 255, 0.94)', '#4a3b2a');
     else this.label.userData.setColors('rgba(255,255,255,0.85)', '#4a3b2a');
   }
   get x() { return this.root.position.x; }

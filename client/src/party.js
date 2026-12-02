@@ -137,6 +137,7 @@ export function createParty({ toast, getRoom, getMe, others, onChange }) {
     // 장면마다 불리므로 여기서 파티원 이름표도 푸른색으로 맞춘다 (새로 보이게 된 친구·파티에서 빠진 친구까지)
     dots() {
       for (const [sid, o] of others) o.char.setParty(!!party && party.members.some((m) => m[0] === sid));
+      getMe()?.setParty(!!party); // 내 이름표도 (혼자 만든 파티여도)
       if (!party) return [];
       const out = [];
       for (const [sid, name, color] of party.members) {
