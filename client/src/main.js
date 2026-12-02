@@ -2197,19 +2197,12 @@ function slingShoot(char, from) {
     const { o, d } = local.slingRay;
     local.slingRay = null;
     wearTool('slingshot');
-    // 조준선이 가장 가까이 지나는 풍선 깊이에서 조준선과 만나도록 손에서 쏜다 (어깨 뒤 카메라와 손 위치 차이를 메움)
-    let far = 25;
-    let off = 4;
-    for (const p of balloonSpots.values()) {
-      const v = balloonVis(p);
-      const t = v.clone().sub(o).dot(d);
-      if (t <= 0) continue;
-      const e = o.clone().addScaledVector(d, t).distanceTo(v);
-      if (e < off) { off = e; far = t; }
-    }
-    const dir = o.clone().addScaledVector(d, far).sub(from).normalize();
-    const end = from.clone().addScaledVector(dir, SLING.reach);
-    village.shots.shoot(from, () => end, null, SLING.speed, {
+    // 조준선(화면 가운데를 지나는 곧은 선) 위, 쳐든 새총 옆 어깨 위 점에서 출발해 그 선을 그대로 따라간다.
+    // 손에서 비스듬히 쏘면 화면에서 옆으로 꺾여 들어오는 것처럼 보여 조준한 곳으로 안 가는 듯 보인다
+    const t0 = local.slingAim ? Math.max(0, slingPivot(local.slingAim).sub(o).dot(d)) : SLING.back;
+    const start = o.clone().addScaledVector(d, t0);
+    const end = start.clone().addScaledVector(d, SLING.reach);
+    village.shots.shoot(start, () => end, null, SLING.speed, {
       straight: true,
       step: (p0, p1) => {
         if (Math.hypot(p1.x - me.x, p1.z - me.z) > BALLOON.range + 1) return true; // 새총이 닿는 거리 밖

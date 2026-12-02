@@ -1907,18 +1907,21 @@ function buildBalloons(group) {
   };
 }
 // 새총 돌멩이: from 에서 맞힐 곳(target(): 움직이는 풍선이면 매번 새 자리)까지 살짝 휘며 날아가 닿으면 hit()
+// from·target·step 의 자리는 모두 '화면에 그려진 자리'(둥근 지평선만큼 내려 그린 뒤)다. 돌멩이 재질도 셰이더가 멀수록
+// 아래로 내려 그리므로, 그만큼(curveDrop) 미리 올려 두어야 조준한 선 그대로 날아가 보인다 (화살 arrows.js 와 같은 방식)
 function buildShots(group) {
   const geo = new THREE.SphereGeometry(0.06, 8, 6);
   const mat = toon(0xb8a990);
   const list = [];
+  const place = (m, p) => m.position.set(p.x, p.y + curveDrop(p.x, p.z), p.z);
   return {
     // step(앞 자리, 지금 자리): 날아가는 동안 매 장면 불러 true 면 그 자리에서 멈춘다 (겨눠 쏜 돌멩이가 풍선에 닿았는지 보기)
     // straight: 휘지 않고 곧게 날아간다 (조준선 그대로)
     shoot(from, target, hit, speed = 24, { step = null, straight = false } = {}) {
       const m = new THREE.Mesh(geo, mat);
-      m.position.copy(from);
+      place(m, from);
       group.add(m);
-      list.push({ m, from: from.clone(), prev: from.clone(), target, hit, step, straight, t: 0, dur: Math.max(0.15, from.distanceTo(target()) / speed) });
+      list.push({ m, from: from.clone(), pos: from.clone(), prev: from.clone(), target, hit, step, straight, t: 0, dur: Math.max(0.15, from.distanceTo(target()) / speed) });
     },
     update(dt) {
       for (let i = list.length - 1; i >= 0; i--) {
@@ -1926,10 +1929,11 @@ function buildShots(group) {
         s.t += dt;
         const k = Math.min(1, s.t / s.dur);
         const to = s.target();
-        s.prev.copy(s.m.position);
-        s.m.position.lerpVectors(s.from, to, k);
-        if (!s.straight) s.m.position.y += Math.sin(k * Math.PI) * 0.6; // 살짝 휘어 날아감
-        if (s.step?.(s.prev, s.m.position)) { group.remove(s.m); list.splice(i, 1); continue; }
+        s.prev.copy(s.pos);
+        s.pos.lerpVectors(s.from, to, k);
+        if (!s.straight) s.pos.y += Math.sin(k * Math.PI) * 0.6; // 살짝 휘어 날아감
+        place(s.m, s.pos);
+        if (s.step?.(s.prev, s.pos)) { group.remove(s.m); list.splice(i, 1); continue; }
         if (k >= 1) { group.remove(s.m); list.splice(i, 1); s.hit?.(to); }
       }
     },
