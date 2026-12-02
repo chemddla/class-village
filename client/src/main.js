@@ -4128,7 +4128,7 @@ function frame() {
     const far = Math.hypot(m.root.position.x - camTarget.x, m.root.position.z - camTarget.z);
     const seen = far < monFar && viewFrustum.intersectsSphere(viewSphere);
     m.root.visible = seen;
-    for (const b of m.root.userData.batches) b.visible = seen;
+    for (const b of m.root.userData.batches) b.visible = seen && !(b.userData.isOutline && far > LINE_FAR); // 먼 몬스터는 학생처럼 외곽선을 뺀다 (한 마리 삼각형의 절반)
     // 화면 밖이거나 MON_FAR_ANIM(m)보다 멀면 두 장면에 한 번만 (들판 97마리 중 화면 안 25마리도 대부분 30m 넘게 떨어져 손톱만 하다)
     if ((!seen || far > MON_FAR_ANIM) && (frameNo + mi++) % 2) continue;
     m.update(Math.min(m.lag, 0.1), me, ctx);
