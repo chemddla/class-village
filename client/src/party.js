@@ -1,7 +1,7 @@
 // 파티 (화면): 메뉴의 파티 창 (생성·탈퇴·해체·추방), P 로 친구 초대, 오른쪽 초대 창 (수락·거절), 작은 지도의 파티원 자리
 // 규칙은 shared/party.js, 판정은 server/party.js
 import { COLORS, fromCm } from '../../shared/world.js';
-import { PARTY_MAX, PARTY_INVITE_REACH, PARTY_ASK_TIME, PARTY_NEAR, PARTY_XP, PARTY_LOOT, PARTY_BONUS_MAX } from '../../shared/party.js';
+import { PARTY_MAX, PARTY_INVITE_REACH, PARTY_ASK_TIME, PARTY_NEAR, PARTY_XP, PARTY_LOOT } from '../../shared/party.js';
 
 const hex = (c) => `#${c.toString(16).padStart(6, '0')}`;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -22,10 +22,10 @@ export function createParty({ toast, getRoom, getMe, others, onChange }) {
     if (panel.classList.contains('hidden')) return;
     const pct = (v) => Math.round(v * 100);
     const bonus = `<p class="party-note"><b>🎁 함께 사냥하면 좋은 점</b><br>
-        가까이 있는 파티 친구 1명마다<br>
+        파티 친구와 가까이 붙어서 사냥하면<br>
         · 경험치 +${pct(PARTY_XP)}%<br>
         · 재료가 나올 확률 +${pct(PARTY_LOOT)}%<br>
-        (${PARTY_BONUS_MAX}명까지 더해져요)</p>`;
+        (친구가 여러 명이어도 똑같아요)</p>`;
     const how = `<p class="party-note"><b>👋 친구 초대하기</b><br>
         친구 바로 옆에 가서 <b>P</b> 키를 눌러요.</p>`;
     if (!party) {
