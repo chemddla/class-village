@@ -16,6 +16,7 @@ import { setupBuild } from './build.js';
 import { setupHome } from './home.js';
 import { setupShop, hasTool, TUT_MAX, questKill, skillList } from './shop.js';
 import { setupParty } from './party.js';
+import { PARTY_SHARE } from '../shared/party.js';
 import { MONEY_MAX, ownList, ownText, bagRoom, BAG_INF } from '../shared/shop.js';
 import { rollLoot, LOOT } from '../shared/loot.js';
 import { BUILDINGS, ALWAYS_OPEN, AGE_MAX, cleanVillage, onNewBridge, standing, inBuilt, CRAFTED } from '../shared/ages.js';
@@ -952,11 +953,11 @@ class VillageRoom extends Room {
           for (const [sid, xp] of got) { const q = this.state.players.get(sid); if (q) q.xp += Math.round(xp * this.party.bonus(sid).xp); } // 둘레에 파티 친구가 있으면 더
           for (const sid of got.keys()) this.giveLoot(sid, kind); // 함께 싸운 학생마다 부산물을 따로 굴린다
           for (const sid of got.keys()) questKill(this.state.players.get(sid), kind, lv); // 스킬 퀘스트도 함께 잡은 학생 모두에게
-          if (got.size) return;
+          if (got.size) { this.partyShare(kind, lv, got.keys()); return; }
         }
       }
       p.xp += Math.round((known ? killXp(kind, lv, levelOf(p.xp).lv) : XP.monster) * this.party.bonus(client.sessionId).xp);
-      if (known) { this.giveLoot(client.sessionId, kind); questKill(p, kind, lv); }
+      if (known) { this.giveLoot(client.sessionId, kind); questKill(p, kind, lv); this.partyShare(kind, lv, [client.sessionId]); }
     });
     // 몬스터 피해 나누기: 몬스터는 각자 화면이 움직이므로, 누가 때린 피해(그 화면에서 굴린 값)를 모두에게 그대로 전해
     // 모든 화면에서 체력이 같게 깎이도록 한다. 서버는 기여도(준 피해·받은 피해)를 세어 쓰러뜨리면 경험치를 나눈다
@@ -1433,6 +1434,18 @@ class VillageRoom extends Room {
   }
 
   // 몬스터 부산물 (shared/loot.js): 쓰러뜨린 몬스터 종류의 부산물을 가방에 넣고 그 학생에게 알린다 (loot: [부산물 id, 개수])
+  // 파티 경험치 나누기: 몬스터를 함께 싸운 학생(fighters) 둘레의 같은 파티 친구 중 직접 싸우지 않은 친구도
+  // 그 몬스터를 혼자 잡았을 때 경험치의 PARTY_SHARE 만큼 받는다 (부산물·퀘스트는 직접 싸운 학생만)
+  partyShare(kind, lv, fighters) {
+    const fought = new Set(fighters);
+    const near = new Set();
+    for (const sid of fought) for (const m of this.party.mates(sid)) if (!fought.has(m)) near.add(m);
+    for (const sid of near) {
+      const q = this.state.players.get(sid);
+      if (q) q.xp += Math.max(1, Math.round(killXp(kind, lv, levelOf(q.xp).lv) * PARTY_SHARE));
+    }
+  }
+
   giveLoot(sid, kind) {
     const p = this.state.players.get(sid);
     const luck = this.party.bonus(sid).loot; // 파티 사냥이면 부산물이 더 잘 떨어진다 (보스는 늘 같은 개수)

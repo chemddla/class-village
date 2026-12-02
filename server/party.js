@@ -155,20 +155,20 @@ export function setupParty(room) {
   return {
     // 완전히 나간 학생 (다시 붙기를 기다리는 동안은 그대로 둔다)
     gone(sid) { asks.delete(sid); remove(sid); },
-    // 몬스터를 쓰러뜨릴 때 sid 둘레(같은 맵, PARTY_NEAR m 안)에 있는 같은 파티 친구 수에 따른 보너스 배수
-    bonus(sid) {
+    // sid 둘레(같은 맵, PARTY_NEAR m 안)에 있는 같은 파티 친구 sid 들 (나 빼고)
+    mates(sid) {
       const pt = parties.get(partyOf.get(sid));
       const p = players.get(sid);
-      if (!pt || !p) return partyBonus(0);
+      if (!pt || !p) return [];
       const me = where(p);
-      let n = 0;
-      for (const o of pt.members) {
+      return pt.members.filter((o) => {
         const q = o !== sid && players.get(o);
-        if (!q) continue;
+        if (!q) return false;
         const w = where(q);
-        if (w.field === me.field && Math.hypot(w.x - me.x, w.z - me.z) <= PARTY_NEAR) n++;
-      }
-      return partyBonus(n);
+        return w.field === me.field && Math.hypot(w.x - me.x, w.z - me.z) <= PARTY_NEAR;
+      });
     },
+    // 몬스터를 쓰러뜨릴 때 둘레에 파티 친구가 있는지에 따른 보너스 배수
+    bonus(sid) { return partyBonus(this.mates(sid).length); },
   };
 }

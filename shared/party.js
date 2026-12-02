@@ -13,6 +13,8 @@ export const PARTY_POS_EVERY = 500; // 파티원 자리를 이만큼(ms)마다 �
 export const PARTY_NEAR = 30;
 export const PARTY_XP = 0.1;
 export const PARTY_LOOT = 0.15;
+// 파티 경험치 나누기: 둘레의 파티 친구가 몬스터를 쓰러뜨리면, 직접 때리지 않았어도 그 몬스터 경험치의 이만큼을 받는다
+export const PARTY_SHARE = 0.3;
 
 // mates: 둘레에 있는 같은 파티 친구 수 (나 빼고) → { xp: 경험치 배수, loot: 부산물 확률 배수 }
 export function partyBonus(mates) {
