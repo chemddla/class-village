@@ -1095,7 +1095,7 @@ class VillageRoom extends Room {
       if (!p || typeof text !== 'string') return;
       const t = text.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40); // 줄바꿈 등 제어 문자는 뺀다
       if (!t) return;
-      // 실험용 명령 (테스트 서버에서만, 다른 사람에게는 안 보임): /teacher = 돈·재료 가득·가방 칸 끝없이, /building = 집 부품·가구 가득, /eliminate = 가방 비우기, /level n = 레벨 n 으로
+      // 실험용 명령 (테스트 서버에서만, 다른 사람에게는 안 보임): /teacher = 돈·재료 가득·가방 칸 끝없이, /building = 집 부품·가구 가득, /equipment = 무기 포함 도구 하나씩, /eliminate = 가방 비우기, /level n = 레벨 n 으로
       if (FREE_LOOK && t === '/teacher') {
         p.c = MONEY_MAX;
         p.bl = BAG_INF;
@@ -1106,6 +1106,7 @@ class VillageRoom extends Room {
         for (const id of Object.keys(HOUSE_ITEMS)) p.bag.set(id, BAG_MAX);
         return;
       }
+      if (FREE_LOOK && t === '/equipment') { p.own = ownText(TOOLS); client.send('equipment'); return; } // 무기를 포함한 도구를 하나씩 모두 (화면이 내구도·화살을 새것으로)
       if (FREE_LOOK && t === '/eliminate') { p.bag.clear(); return; } // 가방에 든 물건 모두 버림 (도구는 남긴다)
       const lvCmd = FREE_LOOK && t.match(/^\/level (\d+)$/);
       if (lvCmd) { const n = Math.min(99, Math.max(1, +lvCmd[1])); p.xp = 100 * n * (n - 1); return; } // levelOf 가 n 이 되는 첫 경험치
@@ -1269,6 +1270,14 @@ class VillageRoom extends Room {
         // 탭이 보이는 채로 멈췄으면 진짜 멈춤, 가려져 있었으면 다른 탭에 갔다 와서 새로 고친 것 (예전 화면은 이 값을 안 보낸다)
         + (m.length > 13 ? ` · ${n(m[12]) ? `탭 가려진 지 ${(n(m[12]) / 1000).toFixed(1)}초` : '탭 보이는 중'} · 화면 연 지 ${n(m[13])}초` : '')
         + (m.length > 14 ? ` · 그래픽 끊김 ${n(m[14])}번` : ''));
+    });
+    // 늦은 셰이더가 무엇인지 (main.js countLate 'lateWhat': [들판이면 1, 설명 …]). 셰이더 미리 준비에 견본을 더 넣을 곳을 찾는다
+    this.onMessage('lateWhat', (client, m) => {
+      const p = this.state.players.get(client.sessionId);
+      if (!p || !Array.isArray(m)) return;
+      for (const w of m.slice(1, 6)) {
+        if (typeof w === 'string') console.log(`[늦은 셰이더 무엇] ${p.name} · ${m[0] === 1 ? '들판' : '마을'} · ${w.slice(0, 100).replace(/\s+/g, ' ')}`);
+      }
     });
     // 그래픽 끊김·기기 정보 (main.js 'gpu'): 화면이 몇 초씩 굳는 것이 그래픽 장치 탓인지, 특정 기기만 그런지 가린다
     // 줄 모양은 서버 상태 보기 워크플로가 이름을 지우고 모을 수 있게 '[종류] 이름 · 고정 낱말 …' 로 둔다

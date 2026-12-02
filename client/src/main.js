@@ -2824,19 +2824,24 @@ function countLate() {
   const n = renderer.info.programs?.length ?? 0;
   if (n <= warm.progs) { warm.progs = n; return; } // 친구가 나가며 재질을 버려 줄어든 것
   warm.late += n - warm.progs;
-  if (import.meta.env.DEV) { // 점검용: 무엇이 늦었는지 콘솔에
-    const fresh = new Set(renderer.info.programs.slice(warm.progs));
-    scene.traverse((o) => {
-      for (const m of [].concat(o.material ?? [])) {
-        if (!fresh.has(renderer.properties.get(m).currentProgram)) continue;
-        fresh.delete(renderer.properties.get(m).currentProgram);
-        const path = [];
-        for (let x = o; x && x !== scene && path.length < 5; x = x.parent) path.push(x.name || x.type);
-        console.warn('[늦은 셰이더]', path.join(' < '), m.type);
-      }
-    });
-    for (const p of fresh) console.warn('[늦은 셰이더] 장면 밖 (아이콘 그리기 등)', p.cacheKey.slice(0, 80));
-  }
+  // 무엇이 늦었는지: 개발 화면은 콘솔에, 수업 화면은 서버에 ('lateWhat' → 서버 기록 [늦은 셰이더 무엇]).
+  // 예전에는 개발 화면에서만 알 수 있어, 수업 기록의 늦은 셰이더 15번이 어디서 났는지 몰랐다 (2026-12-02).
+  // 물체 이름은 부품 이름(도끼·찌·묶음 …)뿐이라 학생 이름은 들어가지 않는다. 장면을 한 번 훑지만 늦은 셰이더가 생길 때만이라 드물다
+  const fresh = new Set(renderer.info.programs.slice(warm.progs));
+  const what = [];
+  scene.traverse((o) => {
+    for (const m of [].concat(o.material ?? [])) {
+      const prog = renderer.properties.get(m).currentProgram;
+      if (!fresh.has(prog)) continue;
+      fresh.delete(prog);
+      const path = [];
+      for (let x = o; x && x !== scene && path.length < 5; x = x.parent) path.push(x.name || x.type);
+      what.push(`${path.join('<')} ${m.type}${m.map ? ' 그림' : ''}${m.transparent ? ' 투명' : ''}${m.vertexColors ? ' 꼭짓점색' : ''}${m.side ? ` 면${m.side}` : ''}`);
+    }
+  });
+  for (const p of fresh) what.push(`장면 밖 ${p.name ?? ''}`); // 아이콘 그리기 등
+  if (import.meta.env.DEV) for (const w of what) console.warn('[늦은 셰이더]', w);
+  try { if (what.length) room?.send('lateWhat', [onField ? 1 : 0, ...what.slice(0, 5).map((w) => w.slice(0, 100))]); } catch { /* 연결 끊김 */ }
   pinPrograms(); // 늦게 만든 것도 붙잡아 두 번째부터는 멈추지 않게
   warm.progs = n;
 }
@@ -3295,6 +3300,13 @@ function attach(r) {
   r.onMessage('shopNo', (why) => toast(`🛒 ${why}`));
   r.onMessage('sold', ([id, n, gain]) => toast(`💰 ${itemName(id)} ${n}개를 팔아 ${fmtC(gain)}를 받았어요`));
   r.onMessage('loot', ([id, n]) => { const l = LOOT_BY_ID[id]; if (l) toast(`${l.icon} ${l.name} ${n}개를 얻었어요! (${l.use})`); });
+  // 테스트 서버 /equipment: 도구를 모두 받았다 → 닳은 도구는 새것으로, 화살통은 가득
+  r.onMessage('equipment', () => {
+    for (const k of WEAR_TOOLS) local.dura[k] = maxDura(k);
+    saveDura();
+    setArrows(ARROW.max);
+    toast('🧰 무기를 포함한 도구를 하나씩 모두 받았어요');
+  });
   r.onMessage('made', (id) => {
     const rc = RECIPE_BY_ID[id];
     if (rc?.bag) { toast(`🎒 ${eul(rc.name)} 만들었어요! 가방 칸이 ${bagSlots(rc.bag)}칸이 됐어요`); return; }
