@@ -2637,7 +2637,7 @@ const input = createInput({
       ui.inv.classList.toggle('hidden');
       dexPanel.classList.add('hidden'); // 가방과 도감은 같은 자리에 열려서 하나만
     } else if (name === 'info') {
-      if (party.invite()) return; // 파티장이 들판에서 친구 곁에 있으면 P 는 파티 초대
+      if (party.invite()) return; // 파티장이 친구 곁에 있으면 P 는 파티 초대
       infoPanel.classList.toggle('hidden');
       skillPanel.classList.add('hidden'); // 내 정보와 스킬 창은 같은 자리에 열려서 하나만
       questPanel.classList.add('hidden');

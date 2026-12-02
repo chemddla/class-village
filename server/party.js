@@ -59,7 +59,6 @@ export function setupParty(room) {
     const p = players.get(sid);
     if (!p) return;
     if (partyOf.has(sid)) { send(sid, 'partyMsg', '이미 파티에 들어 있어요'); return; }
-    if (!where(p).field) { send(sid, 'partyMsg', '파티는 들판(사냥터)에서만 만들 수 있어요'); return; }
     const id = ++nextId;
     parties.set(id, { leader: sid, members: [sid] });
     partyOf.set(sid, id);
@@ -78,8 +77,7 @@ export function setupParty(room) {
     if (!pt || pt.leader !== sid) { send(sid, 'partyMsg', '파티장만 초대할 수 있어요'); return; }
     const a = where(p);
     const b = where(q);
-    if (!a.field || !b.field) { send(sid, 'partyMsg', '들판(사냥터)에서만 초대할 수 있어요'); return; }
-    if (Math.hypot(a.x - b.x, a.z - b.z) > PARTY_INVITE_REACH + 1) { send(sid, 'partyMsg', '친구에게 조금 더 다가가 주세요'); return; }
+    if (a.field !== b.field || Math.hypot(a.x - b.x, a.z - b.z) > PARTY_INVITE_REACH + 1) { send(sid, 'partyMsg', '친구에게 조금 더 다가가 주세요'); return; }
     if (partyOf.has(target)) { send(sid, 'partyMsg', `${q.name}님은 이미 파티에 들어 있어요`); return; }
     if (pt.members.length >= PARTY_MAX) { send(sid, 'partyMsg', `파티는 ${PARTY_MAX}명까지예요`); return; }
     const old = asks.get(target);
@@ -157,7 +155,7 @@ export function setupParty(room) {
   return {
     // 완전히 나간 학생 (다시 붙기를 기다리는 동안은 그대로 둔다)
     gone(sid) { asks.delete(sid); remove(sid); },
-    // 몬스터를 쓰러뜨릴 때 sid 둘레(같은 들판, PARTY_NEAR m 안)에 있는 같은 파티 친구 수에 따른 보너스 배수
+    // 몬스터를 쓰러뜨릴 때 sid 둘레(같은 맵, PARTY_NEAR m 안)에 있는 같은 파티 친구 수에 따른 보너스 배수
     bonus(sid) {
       const pt = parties.get(partyOf.get(sid));
       const p = players.get(sid);

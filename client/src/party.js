@@ -1,6 +1,6 @@
 // 파티 (화면): 메뉴의 파티 창 (생성·탈퇴·해체·추방), P 로 친구 초대, 오른쪽 초대 창 (수락·거절), 작은 지도의 파티원 자리
 // 규칙은 shared/party.js, 판정은 server/party.js
-import { COLORS, fromCm, inField } from '../../shared/world.js';
+import { COLORS, fromCm } from '../../shared/world.js';
 import { PARTY_MAX, PARTY_INVITE_REACH, PARTY_ASK_TIME, PARTY_NEAR, PARTY_XP, PARTY_LOOT, PARTY_BONUS_MAX } from '../../shared/party.js';
 
 const hex = (c) => `#${c.toString(16).padStart(6, '0')}`;
@@ -20,15 +20,12 @@ export function createParty({ toast, getRoom, getMe, others, onChange }) {
 
   function render() {
     if (panel.classList.contains('hidden')) return;
-    const me = getMe();
-    const field = !!me && inField(me.x, me.z);
     const pct = (v) => Math.round(v * 100);
     const bonus = `<p class="party-note">🎁 파티 사냥 보너스: 둘레 ${PARTY_NEAR}m 안의 파티 친구 한 명마다 경험치 +${pct(PARTY_XP)}%, 부산물 확률 +${pct(PARTY_LOOT)}% (${PARTY_BONUS_MAX}명까지)</p>`;
     if (!party) {
       panel.innerHTML = `<h3>👥 파티</h3>
         <p class="party-note">아직 파티가 없어요. 파티를 만들면 내가 파티장 👑 이 되고, 친구에게 다가가 <b>P</b> 를 눌러 초대할 수 있어요.</p>
-        <button type="button" class="party-main" data-act="create"${field ? '' : ' disabled'}>파티 생성</button>
-        ${field ? '' : '<p class="party-warn">파티는 들판(사냥터)에서만 만들 수 있어요</p>'}
+        <button type="button" class="party-main" data-act="create">파티 생성</button>
         ${bonus}`;
       return;
     }
@@ -40,7 +37,7 @@ export function createParty({ toast, getRoom, getMe, others, onChange }) {
       </div>`).join('');
     panel.innerHTML = `<h3>👥 파티 <small>(${party.members.length}/${PARTY_MAX})</small></h3>
       <div class="party-list">${rows}</div>
-      ${lead ? `<p class="party-note">들판에서 파티가 없는 친구에게 ${PARTY_INVITE_REACH}m 안으로 다가가 <b>P</b> 를 누르면 초대해요.</p>` : ''}
+      ${lead ? `<p class="party-note">파티가 없는 친구에게 ${PARTY_INVITE_REACH}m 안으로 다가가 <b>P</b> 를 누르면 초대해요.</p>` : ''}
       ${bonus}
       <div class="party-btns">
         <button type="button" data-act="leave">파티 탈퇴</button>
@@ -89,8 +86,6 @@ export function createParty({ toast, getRoom, getMe, others, onChange }) {
     hideAsk();
   });
 
-  setInterval(render, 1000); // 들판에 들어오고 나갈 때 '파티 생성' 단추를 켜고 끈다 (창이 닫혀 있으면 그리지 않음)
-
   return {
     // 새 방에 붙을 때마다: 파티 소식 받기 + 지금 파티를 다시 묻기
     attach(r) {
@@ -114,10 +109,10 @@ export function createParty({ toast, getRoom, getMe, others, onChange }) {
       render();
     },
     render,
-    // P: 내가 파티장이고 들판에서 파티 밖 친구 곁에 있으면 초대하고 true (아니면 false → 내 정보 창)
+    // P: 내가 파티장이고 파티 밖 친구 곁에 있으면 초대하고 true (아니면 false → 내 정보 창)
     invite() {
       const me = getMe();
-      if (!isLeader() || !me || !inField(me.x, me.z)) return false;
+      if (!isLeader() || !me) return false;
       const inParty = new Set(party.members.map((m) => m[0]));
       let best = null;
       let bestD = PARTY_INVITE_REACH;
