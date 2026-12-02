@@ -142,6 +142,13 @@ export function createArrows(scene, hit, onBurst) {
   guide.renderOrder = 1;
   guide.visible = false;
   scene.add(guide);
+  // 숨긴 견본 화살 하나 (shoot 과 똑같이 만든 것): 날아가는 화살의 깃 재질은 활을 쥘 때와 달라,
+  // 없으면 로딩 화면의 셰이더 미리 준비(main.js warmStep)가 못 보고 첫 화살을 쏠 때 셰이더를 새로 만들었다 (2026-12-02 로컬 점검)
+  const sampleArrow = makeArrow();
+  sampleArrow.scale.setScalar(SCALE);
+  syncToon(sampleArrow, true, OUTLINE_SCALE);
+  sampleArrow.visible = false;
+  scene.add(sampleArrow);
   const gPos = new THREE.Vector3();
   const gVel = new THREE.Vector3();
   const gTip = new THREE.Vector3();

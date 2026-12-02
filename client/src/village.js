@@ -1953,6 +1953,13 @@ function buildHoles(group) {
   const list = new Map(); // 번호 → { g, t, gone }
   const GROW = 0.25;
   const ball = new THREE.Sphere(new THREE.Vector3(), 2); // 구덩이 + 흙무더기 둘레 (여유 포함)
+  // 숨긴 견본 하나: 구덩이는 서버가 알려 준 뒤에야 생겨, 없으면 로딩 화면의 셰이더 미리 준비(main.js warmStep)가 구덩이 재질을 못 본다
+  // (2026-12-02 로컬 점검: 구덩이 입구 가림판·안쪽 벽이 처음 판 구덩이에서 셰이더를 새로 만듦)
+  const sample = new THREE.Group();
+  sample.visible = false;
+  const sp = holeParts('grass', 1);
+  for (const k of ['mask', 'bottom', 'wall', 'top']) sample.add(new THREE.Mesh(sp[k], holeMats[k]));
+  group.add(sample);
   return {
     add(id, x, z, kind, fresh) {
       const parts = holeParts(kind, Number(id) * 31 + 7);
