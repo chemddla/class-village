@@ -394,8 +394,8 @@ export function batchRigid(root, skip) {
     mesh.renderOrder = list[0].renderOrder;
     mesh.frustumCulled = false;
     mesh.raycast = () => {};
-    mesh.userData.batched = mesh.userData.toon = true;
-    mesh.userData.isOutline = line;
+    mesh.userData.batched = mesh.userData.toon = mesh.userData.merged = true; // merged: 캐릭터가 동작을 바꿀 때마다 도는 mergeSkinned 가 다시 묶지 않게 (꼭짓점 색을 잃어 하얗게 된다)
+    mesh.userData.isOutline = !!list[0].userData.isOutline; // 이미 합쳐 둔 외곽선(두께 값 없음)도 외곽선이다: 외곽선 끄기가 통하게
     root.add(mesh);
     const sk = new THREE.Skeleton(list, list.map(() => new THREE.Matrix4()));
     mesh.bind(sk, IDENTITY);
