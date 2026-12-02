@@ -6,7 +6,7 @@ import { Server, Room, ServerError } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { schema, MapSchema, ArraySchema, StateView } from '@colyseus/schema';
 import {
-  ANIM, ANIM_MAX, TOOLS, ARROW, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook, mergeLook, BALLOON, balloonPath, balloonAt, rollGift,
+  ANIM, ANIM_MAX, TOOLS, ARROW, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook, mergeLook, BALLOON, balloonPath, balloonAt, rollGift, rollGiftTier, giftTier, giftId,
   WORLD, WOODS, STONES, FRUITS, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind,
   FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, SEEDS, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
   PORTALS, PORTAL, portalArrive, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
@@ -108,6 +108,7 @@ const Player = schema({
 const Balloon = schema({
   x0: 'int16', z0: 'int16', x1: 'int16', z1: 'int16',
   u: 'uint16',
+  g: 'uint8', // 매단 선물 상자 등급 (GIFT_TIERS: 0 분홍 · 1 파랑 · 2 보라 · 3 황금)
 }, 'Balloon');
 
 const Drop = schema({
@@ -266,6 +267,7 @@ class VillageRoom extends Room {
           const b = new Balloon();
           b.x0 = toCm(path.x0); b.z0 = toCm(path.z0); b.x1 = toCm(path.x1); b.z1 = toCm(path.z1);
           b.u = 0;
+          b.g = rollGiftTier();
           this.state.balloons.set(String(++balloonId), b);
         }
       }, 1000);
@@ -815,8 +817,9 @@ class VillageRoom extends Room {
       const d = this.state.drops.get(String(id));
       if (!p || !d) return;
       if (Math.hypot(fromCm(p.x) - fromCm(d.x), fromCm(p.z) - fromCm(d.z)) > GRAB_REACH + 0.4) return;
-      if (d.f === 'gift') { // 선물 상자: 열어서 돈·과일·목재 중 하나 (rollGift)
-        const g = rollGift();
+      const tier = giftTier(d.f);
+      if (tier >= 0) { // 선물 상자: 열면 상자 색(등급)에 맞는 돈이나 물건 하나 (rollGift)
+        const g = rollGift(tier);
         let n = g.n;
         if (g.kind === 'money') p.c = Math.min(MONEY_MAX, (p.c ?? 0) + n);
         else {
@@ -827,7 +830,7 @@ class VillageRoom extends Room {
         this.state.drops.delete(String(id));
         this.dropAt.delete(String(id));
         p.xp += XP.grab;
-        client.send('gift', [g.kind, g.item, n]);
+        client.send('gift', [g.kind, g.item, n, tier]);
         return;
       }
       const have = p.bag.get(d.f) ?? 0;
@@ -862,7 +865,7 @@ class VillageRoom extends Room {
       const d = new Drop();
       d.x = toCm(gx);
       d.z = toCm(gz);
-      d.f = 'gift';
+      d.f = giftId(b.g);
       d.k = -1;
       const did = String(++this.dropId);
       this.state.drops.set(did, d);

@@ -1385,7 +1385,7 @@ export function terrainH(x, z) {
 }
 
 // ── 선물 풍선 ── 마을 하늘에 every 초마다 선물 상자를 매단 풍선이 한 개씩 떠서 천천히 가로질러 간다 (life 초 동안).
-// 새총(G)으로 맞히면 팡 터지고 선물 상자가 떨어진다. 상자를 주우면 돈·과일·목재 중 하나 (가구는 나중에 GIFTS 에 더한다)
+// 새총(G)으로 맞히면 팡 터지고 선물 상자가 떨어진다. 상자 색(GIFT_TIERS)마다 든 것이 다르다 (GIFT_REWARDS)
 // 실제 수업 서버는 real, 테스트 서버는 test. range: 풍선 아래 땅에서 이만큼(m) 안이면 새총이 닿는다
 export const BALLOON = { every: { real: 15 * 60, test: 60 }, life: { real: 150, test: 120 }, height: 7, range: 18 };
 // 풍선 길: 광장 가까이를 지나도록 한쪽 끝(a, 광장 기준 각)에서 반대쪽으로, 옆으로 off(m) 비켜서
@@ -1403,19 +1403,73 @@ export function balloonAt(b, u, t = 0) {
   const z = b.z0 + (b.z1 - b.z0) * u;
   return { x: x + Math.sin(u * 23 + t * 0.7) * 0.6, y: BALLOON.height + Math.sin(u * 31 + t * 1.3) * 0.35, z };
 }
-// 선물 상자 안에 든 것 (주울 때 하나 고름): money 돈 · fruit 과일 · wood 목재 (가구는 디자인되면 kind: 'furniture' 로 더한다)
-export const GIFTS = [
-  { kind: 'money', weight: 35, min: 40, max: 150 },
-  { kind: 'fruit', weight: 35, min: 2, max: 4 },
-  { kind: 'wood', weight: 30, min: 2, max: 3 },
+// 선물 상자 색(등급): 풍선이 뜰 때 정해진다. 좋은 상자일수록 드물게 뜨고 안에 든 것도 좋다
+// weight: 뜰 비율 (60 : 27 : 10 : 3) · color/rib: 상자·리본 색 · 땅에 떨어진 상자의 이름은 'gift'(분홍) · 'gift1' · 'gift2' · 'gift3'
+export const GIFT_TIERS = [
+  { name: '분홍 상자', color: 0xff8fb1, rib: 0xfff1a8, weight: 60 },
+  { name: '파란 상자', color: 0x5f9dff, rib: 0xffffff, weight: 27 },
+  { name: '보라 상자', color: 0x9b6bff, rib: 0xffe27a, weight: 10 },
+  { name: '황금 상자', color: 0xffc531, rib: 0xff4f74, weight: 3 },
 ];
-export function rollGift(rand = Math.random) {
-  const total = GIFTS.reduce((a, g) => a + g.weight, 0);
-  let r = rand() * total;
-  const g = GIFTS.find((x) => (r -= x.weight) < 0) ?? GIFTS[0];
-  const n = g.min + Math.floor(rand() * (g.max - g.min + 1));
-  if (g.kind === 'money') return { kind: 'money', item: 'C', n };
-  if (g.kind === 'fruit') return { kind: 'fruit', item: VILLAGE_FRUIT, n };
-  const woods = WOODS.filter((w) => w.rarity === 'common' && !w.field && w.shape === 'log');
-  return { kind: 'wood', item: woods[Math.floor(rand() * woods.length)].id, n };
+export const giftId = (tier) => (tier > 0 ? `gift${tier}` : 'gift');
+// 땅에 떨어진 물건 이름 → 상자 등급 (선물 상자가 아니면 -1)
+export function giftTier(f) {
+  if (f === 'gift') return 0;
+  const m = /^gift([1-3])$/.exec(f ?? '');
+  return m ? Number(m[1]) : -1;
+}
+// 풍선이 뜰 때 상자 등급 고르기 (GIFT_TIERS.weight 비율로)
+export function rollGiftTier(rand = Math.random) {
+  let r = rand() * GIFT_TIERS.reduce((a, t) => a + t.weight, 0);
+  const i = GIFT_TIERS.findIndex((t) => (r -= t.weight) < 0);
+  return i < 0 ? 0 : i;
+}
+// 상자 안에 든 것 (주울 때 하나 고름): money 돈 [최소, 최대] 또는 items 중 하나를 n [최소, 최대] 개
+const logs = (rarity) => WOODS.filter((w) => w.rarity === rarity && !w.field && w.shape === 'log').map((w) => w.id);
+const fossils = (rarity) => FOSSILS.filter((f) => f.rarity === rarity).map((f) => f.id);
+const flowers = (...colors) => FLOWER_ITEMS.filter((f) => colors.includes(f.colorId)).map((f) => f.id);
+const seeds = (...colors) => SEEDS.filter((s) => colors.includes(s.colorId)).map((s) => s.id);
+export const GIFT_REWARDS = [
+  [ // 분홍: 흔한 것을 넉넉히
+    { weight: 30, money: [40, 120] },
+    { weight: 20, items: FRUITS, n: [2, 4] },
+    { weight: 15, items: logs('common'), n: [2, 4] },
+    { weight: 10, items: ['stone', 'redstone', 'darkstone'], n: [3, 6] },
+    { weight: 15, items: seeds(...SHOP_COLORS), n: [1, 2] },
+    { weight: 10, items: flowers('red', 'yellow', 'white'), n: [1, 3] },
+  ],
+  [ // 파랑: 단단한 원목·광석·흔한 화석·분홍/주황 꽃
+    { weight: 25, money: [150, 300] },
+    { weight: 15, items: logs('uncommon'), n: [1, 2] },
+    { weight: 15, items: ['shinystone', 'ironore'], n: [2, 3] },
+    { weight: 10, items: fossils('common'), n: [1, 1] },
+    { weight: 15, items: flowers('pink', 'orange'), n: [1, 2] },
+    { weight: 10, items: seeds('pink', 'orange'), n: [1, 1] },
+    { weight: 10, items: FRUITS, n: [5, 8] },
+  ],
+  [ // 보라: 고목·금광석·보통 화석·보라/검은 꽃
+    { weight: 25, money: [400, 800] },
+    { weight: 20, items: logs('rare'), n: [1, 2] },
+    { weight: 15, items: ['goldore'], n: [1, 2] },
+    { weight: 15, items: fossils('uncommon'), n: [1, 1] },
+    { weight: 10, items: flowers('purple', 'black'), n: [1, 1] },
+    { weight: 15, items: seeds('purple', 'black'), n: [1, 1] },
+  ],
+  [ // 황금: 큰돈·황금 나무·희귀 화석·파란 꽃 (아주 가끔 전설 화석)
+    { weight: 25, money: [1500, 3000] },
+    { weight: 20, items: ['goldwood'], n: [1, 2] },
+    { weight: 25, items: fossils('rare'), n: [1, 1] },
+    { weight: 5, items: fossils('legend'), n: [1, 1] },
+    { weight: 15, items: flowers('blue'), n: [1, 1] },
+    { weight: 10, items: seeds('blue'), n: [1, 1] },
+  ],
+];
+export function rollGift(tier = 0, rand = Math.random) {
+  const list = GIFT_REWARDS[tier] ?? GIFT_REWARDS[0];
+  let r = rand() * list.reduce((a, g) => a + g.weight, 0);
+  const g = list.find((x) => (r -= x.weight) < 0) ?? list[0];
+  const [lo, hi] = g.money ?? g.n;
+  const n = (lo + Math.floor(rand() * (hi - lo + 1)));
+  if (g.money) return { kind: 'money', item: 'C', n: Math.round(n / 10) * 10 };
+  return { kind: 'item', item: g.items[Math.floor(rand() * g.items.length)], n };
 }

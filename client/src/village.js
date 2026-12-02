@@ -5,7 +5,7 @@ import {
   WORLD, HALF, LAKES, lakeEdge, lakeDist, MEADOWS, terrainH, PLOTS, plotSign, HOUSE_LOTS, HOUSE_LOT, ROADS, onRoad, inPlaza, BRIDGE, SPAWN, PLAZA, PLAZA_PAVED, RIVER_HALF_WIDTH, RIVER_BANK_CLEAR, riverCenterZ,
   islandN, shoreN, islandRadius, BEACH, FISH, FISH_APPROACH, LURE_HESITATE, NIBBLE_MS, shadowLen, rollFish, NOTICE,
   fruitOf, FIELD_POND, inField, FRUIT_MAX, PORTALS, WOOD_BY_ID, LIFE_SPOTS, STONE_BY_ID, rockStone, DIG_HOLE, ROCKS_GONE, TREES_DOWN,
-  FOSSIL_BY_ID, FLOWER_BY_ID, SEED_BY_ID, FLOWER_COLORS, WILD_ROSE_COLORS, balloonAt, BUG_BY_ID,
+  FOSSIL_BY_ID, FLOWER_BY_ID, SEED_BY_ID, FLOWER_COLORS, WILD_ROSE_COLORS, balloonAt, BUG_BY_ID, GIFT_TIERS, giftTier,
 } from '../../shared/world.js';
 import { LOOT_BY_ID } from '../../shared/loot.js';
 import { CRAFT_BY_ID } from '../../shared/ages.js';
@@ -1458,8 +1458,10 @@ function giftParts(c = 0xff8fb1, rib = 0xfff1a8, k = 1) {
   ];
 }
 function groundItem(f) {
-  if (f === 'gift') {
-    if (!groundItemCache.has(f)) groundItemCache.set(f, mergeGeometries(giftParts(0xff8fb1, 0xfff1a8, 1.2)));
+  const tier = giftTier(f);
+  if (tier >= 0) { // 선물 상자: 색이 등급 (GIFT_TIERS)
+    const gt = GIFT_TIERS[tier];
+    if (!groundItemCache.has(f)) groundItemCache.set(f, mergeGeometries(giftParts(gt.color, gt.rib, 1.2)));
     return groundItemCache.get(f);
   }
   const fo = FOSSIL_BY_ID[f];
@@ -1829,7 +1831,7 @@ function fossilMarkTexture() {
 // ── 선물 풍선: 알록달록 풍선 세 개가 선물 상자를 매달고 하늘을 천천히 가로지른다 (자리는 shared/world.js balloonAt) ──
 // 서버가 1초마다 알려 주는 지나온 정도(u)를 사이사이 부드럽게 이어 그린다. pop: 팡 터지면 풍선이 사라진다 (상자는 떨어지는 물건으로 따로)
 const BALLOON_COLORS = [0xff7fa6, 0xffd54f, 0x7ec8ff, 0xb39dff, 0x8be0a4];
-function balloonMesh(id) {
+function balloonMesh(id, tier = 0) {
   const g = new THREE.Group();
   const mat = toon(0xffffff, { vertexColors: true });
   const parts = [];
@@ -1849,7 +1851,8 @@ function balloonMesh(id) {
     str.lookAt(from.clone().sub(to)); // 매듭 쪽으로 돌린다
     parts.push(tint(str.translate(to.x, to.y, to.z), 0xf5f0e6));
   }
-  parts.push(...giftParts(BALLOON_COLORS[(c0 + 3) % BALLOON_COLORS.length], 0xffffff, 1));
+  const gt = GIFT_TIERS[tier] ?? GIFT_TIERS[0];
+  parts.push(...giftParts(gt.color, gt.rib, 1)); // 상자 색 = 등급 (땅에 떨어진 상자와 같은 색)
   const mesh = new THREE.Mesh(mergeGeometries(parts.map((q) => (q.index ? q.toNonIndexed() : q))), mat);
   addOutline(mesh, 0.02);
   g.add(mesh);
@@ -1859,8 +1862,8 @@ function buildBalloons(group) {
   const list = new Map(); // 번호 → { g, path, u, shown, rate, at }
   let t = 0;
   return {
-    add(id, path, u) {
-      const g = balloonMesh(id);
+    add(id, path, u, tier = 0) {
+      const g = balloonMesh(id, tier);
       group.add(g);
       list.set(id, { g, path, u, shown: u, rate: 0, at: t, gone: -1 });
     },

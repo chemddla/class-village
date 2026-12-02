@@ -5,7 +5,7 @@ import {
   ANIM, COLORS, TOOLS, STONE_UP, mergeLook, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
   ARROW, BOLT, PORTALS, PORTAL, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FRUIT_NAMES, FRUIT_HEAL, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, statsOf, abilitiesOf, defCut, dmgRoll, MON_CRIT_MULT, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS,
   SKILLS, SKILL_TYPES, SKILL_QUESTS, inStrike, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, PICK_FLOWER_REACH, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
-  BUILT_HOOK, PLOTS, FURN_BENCH, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
+  BUILT_HOOK, GIFT_TIERS, giftTier, PLOTS, FURN_BENCH, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
 } from '../../shared/world.js';
 import { BUILDINGS, CRAFTED, CRAFT_BY_ID, onNewBridge, inBuilt, ageOf, stepNames, BUILD_REACH, signOf, buildLevel, standing, petOf, petKey, NET_HP, inRanch, ranchSpot, ranchDropOf } from '../../shared/ages.js';
 import { createBuildSites, renderBuildPanel, renderProgress, nearSite } from './build.js';
@@ -3058,8 +3058,9 @@ function attach(r) {
       }
       if (me && Math.hypot(me.x - x, me.z - z) < 3) toast(`🦕 흙 속에서 무언가 나왔어요! 주워 보세요`);
     }
-    if (d.f === 'gift' && dropsReady) from = [x, BALLOON.height - 1.4, z]; // 터진 풍선에서 선물 상자가 툭 떨어진다
-    const pen = d.f === 'gift' ? null : ranchMons[ranchDropOf(d.k)];
+    const gift = giftTier(d.f) >= 0;
+    if (gift && dropsReady) from = [x, BALLOON.height - 1.4, z]; // 터진 풍선에서 선물 상자가 툭 떨어진다
+    const pen = gift ? null : ranchMons[ranchDropOf(d.k)];
     if (pen && dropsReady) { // 사육장 몬스터가 떨어뜨린 부산물: 몬스터가 가까이 있으면 몸에서 툭, 아니면 그 자리에서 톡
       const mp = pen.root.position;
       from = Math.hypot(mp.x - x, mp.z - z) < 2.5 ? [mp.x, 0.5, mp.z] : [x, 0.5, z];
@@ -3148,9 +3149,10 @@ function attach(r) {
   const popped = new Set();
   $(r.state).balloons.onAdd((b, id) => {
     const path = { x0: fromCm(b.x0), z0: fromCm(b.z0), x1: fromCm(b.x1), z1: fromCm(b.z1) };
-    village.balloons.add(id, path, b.u / 10000);
+    village.balloons.add(id, path, b.u / 10000, b.g ?? 0);
     $(b).listen('u', (u) => village.balloons.sync(id, u / 10000));
-    if (dropsReady) toast('🎈 하늘에 선물 풍선이 떴어요! 새총을 들고 G로 맞혀 보세요');
+    if (dropsReady) toast(b.g === 3 ? '🌟 하늘에 황금 상자를 매단 풍선이 떴어요! 아주 드문 기회예요. 새총을 들고 G로 맞혀 보세요'
+      : `🎈 하늘에 ${GIFT_TIERS[b.g ?? 0].name}를 매단 선물 풍선이 떴어요! 새총을 들고 G로 맞혀 보세요`);
   });
   $(r.state).balloons.onRemove((_, id) => { village.balloons.remove(id, popped.has(id)); balloonSpots.delete(id); });
   r.onMessage('pop', ([id, x, y, z, sid]) => {
@@ -3164,10 +3166,12 @@ function attach(r) {
     FX.burst('leaf', 16, px, py, pz, { spread: Math.PI, power: 1.2 }); // 색종이처럼 팔랑
     if (sid === r.sessionId) toast('🎈 팡! 선물 상자가 떨어졌어요. 주워 보세요');
   });
-  r.onMessage('gift', ([kind, item, n]) => {
+  r.onMessage('gift', ([kind, item, n, tier = 0]) => {
     if (kind === 'full') { toast('🎁 가방이 꽉 차서 선물 상자를 열 수 없어요'); return; }
-    if (kind === 'money') toast(`🎁 선물 상자를 열었더니 ${n}C가 들어 있었어요!`);
-    else toast(`🎁 선물 상자를 열었더니 ${FRUIT_NAMES[item] ?? WOOD_BY_ID[item]?.name ?? item} ${n}개가 들어 있었어요!`);
+    const box = GIFT_TIERS[tier]?.name ?? '선물 상자';
+    const icon = tier >= 3 ? '🌟' : tier >= 2 ? '💜' : '🎁';
+    if (kind === 'money') toast(`${icon} ${box}를 열었더니 ${n}C가 들어 있었어요!`);
+    else toast(`${icon} ${box}를 열었더니 ${itemName(item)} ${n}개가 들어 있었어요!`);
   });
   for (const i of STUMPS_GONE) village.setStumpGone(i, false);
   STUMPS_GONE.clear();
