@@ -3522,12 +3522,14 @@ ui.form.addEventListener('submit', async (e) => {
     if (!(await join.ready())) return;
     store.set(localStorage, 'color', String(chosenColor));
     store.del(sessionStorage, 'spot'); // 입장 화면에서 새로 들어가면 광장에서 시작
+    coverUntilMe();
     const r = await joinVillage();
     attach(r);
     store.set(sessionStorage, 'joined', '1');
     enterGame();
   } catch (err) {
     console.error(err);
+    uncover();
     ui.error.textContent = NO_RETRY.has(err?.code) ? err.message : '마을에 연결하지 못했어요. 잠시 뒤에 다시 해 보거나 선생님께 알려 주세요.';
   } finally {
     ui.joinBtn.disabled = false;
@@ -3953,6 +3955,18 @@ function setMapSize(px) {
 }
 const viewFrustum = new THREE.Frustum();
 const loading = document.getElementById('loading');
+// 입장 버튼을 누르면 로딩 화면을 다시 덮고, 내 캐릭터와 둘레 친구들을 다 그린 뒤에 걷는다 (새로 고쳐 돌아올 때 autoResume 과 같은 방식).
+// 마을 전체 상태를 받는 장면에서 내 캐릭터 만들기(빠른 PC에서 40ms, 처리의 약 70%)와 첫 그리기(텍스처 12~17장 올리기)가 한꺼번에 일어나,
+// 느린 기기는 게임 화면이 뜨자마자 0.4~1.2초 멈췄다 (2026-12-02 테스트 서버 기록 '통신 fullState:650~1180'). 그 멈춤을 로딩 화면 뒤로 숨긴다
+let waitMeUntil = 0; // 0 이 아니면 이때(performance.now)까지 로딩 화면을 덮어 둔다 (너무 오래 걸리면 그냥 걷는다)
+function coverUntilMe() {
+  if (!loading.isConnected) document.body.append(loading);
+  waitMeUntil = performance.now() + 10000;
+}
+function uncover() {
+  loading.remove();
+  waitMeUntil = 0;
+}
 let firstDrawn = false;
 const viewMatrix = new THREE.Matrix4();
 const viewSphere = new THREE.Sphere(new THREE.Vector3(), 3); // 캐릭터 + 머리 위 이름·든 물건·휘두른 궤적
@@ -4210,7 +4224,10 @@ function frame() {
   // 로딩 화면은 셰이더 미리 준비(warmStep)가 다 끝난 뒤에 걷는다. 새로 고쳐 자동으로 돌아오는 중이면 내 캐릭터와 둘레 친구들까지 그린 뒤에:
   // 안 그러면 로딩 화면이 걷히자마자 입장 처리(0.2~0.4초)와 내 캐릭터 첫 그리기(0.4~0.6초)로 화면이 두 번 멈췄다 (2026-12-01 기록)
   // shortcut: 25초가 지나면 그냥 걷는다 (아주 느린 기기). 새로 고쳐 돌아오는데 8초가 지나도 서버에 못 붙었으면 바로 걷는다 ("연결이 끊겼어요" 안내가 보여야 한다)
-  if (loading.isConnected && ((warm.done && (!autoResume || (me && !pendingChars.size))) || now > 25000 || (autoResume && !room && now > 8000))) loading.remove();
+  // 입장 버튼으로 들어갈 때(waitMeUntil)도 내 캐릭터와 둘레 친구들까지 그린 뒤에 걷는다 (coverUntilMe). 10초가 지나면 그냥 걷는다
+  const waitMe = autoResume || waitMeUntil > 0;
+  if (loading.isConnected && ((warm.done && (!waitMe || (me && !pendingChars.size))) || (waitMeUntil ? now > waitMeUntil : now > 25000)
+    || (autoResume && !room && now > 8000))) uncover();
   if (warm.done) countLate(); // 미리 준비한 뒤 새로 생긴 셰이더 (서버 기록 [늦은 셰이더])
   if (me) minimap.draw(me, [...others.values()].map((o) => o.char), cam.yaw);
 

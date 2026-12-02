@@ -2509,20 +2509,27 @@ function bugParts(b) {
   return { body, wings };
 }
 // 곤충 하나 (THREE.Group): 몸 + 펄럭이는 날개 (userData.wings: [mesh, 쪽]). 머리가 +x
+// 같은 종류 곤충은 몸·날개 모양과 재질을 함께 쓴다: 들어올 때 곤충 150마리를 한 장면에 만들면서 마리마다 날개 모양을 복사하고
+// 재질을 새로 만들었다 (마을 전체 상태 처리 중 곤충 몫이 빠른 PC에서 10ms, 느린 기기 0.2초쯤). 곤충은 버릴 때 모양·재질을 지우지 않아 함께 써도 된다
 export function bugModel(b) {
   if (!bugModelCache.has(b.id)) {
     const { body, wings } = bugParts(b);
-    bugModelCache.set(b.id, { body: mergeGeometries(body.map((g) => (g.index ? g.toNonIndexed() : g))), wings });
+    bugModelCache.set(b.id, {
+      body: mergeGeometries(body.map((g) => (g.index ? g.toNonIndexed() : g))),
+      bodyMat: b.model === 'goldbeetle' ? toon(0xffffff, { vertexColors: true, emissive: 0x3a2a00 }) : vertexColorToon,
+      wings: wings.map(([geo, color, opacity, side]) => [geo.clone().scale(1, 1, side),
+        basic(color.getHex(), { transparent: opacity < 1, opacity, side: THREE.DoubleSide, depthWrite: opacity >= 1 }), side]),
+    });
   }
-  const { body, wings } = bugModelCache.get(b.id);
+  const { body, bodyMat, wings } = bugModelCache.get(b.id);
   const g = new THREE.Group();
   const scale = 1.25 * b.size;
-  const bm = new THREE.Mesh(body, b.model === 'goldbeetle' ? toon(0xffffff, { vertexColors: true, emissive: 0x3a2a00 }) : vertexColorToon);
+  const bm = new THREE.Mesh(body, bodyMat);
   addOutline(bm, 0.004);
   g.add(bm);
-  g.userData.wings = wings.map(([geo, color, opacity, side]) => {
+  g.userData.wings = wings.map(([geo, mat, side]) => {
     const pivot = new THREE.Group(); // 몸 가운데 축을 따라 펄럭임
-    const m = new THREE.Mesh(geo.clone().scale(1, 1, side), basic(color.getHex(), { transparent: opacity < 1, opacity, side: THREE.DoubleSide, depthWrite: opacity >= 1 }));
+    const m = new THREE.Mesh(geo, mat);
     pivot.add(m);
     g.add(pivot);
     return [pivot, side];
