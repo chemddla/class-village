@@ -101,9 +101,11 @@ export function renderMakePanel(el, { bag, own, lv, job, smith = 0, shop = 0, mo
   const mats = ['oak', 'pine', 'birch', 'peachwood', 'maple', 'branch', 'hardwood', 'graystone', 'redstone', 'darkstone', 'flint', 'shinystone', ...loot].map((m) => `${MATS[m].name} ${countMat(bag, m)}`).join(' · ');
   h += `<p class="inv-help">가방: ${mats}${shop ? ` · 가진 돈 ${fmtC(money)}` : ''}</p>`;
   // 작업장 레벨 순서로 (지금 만들 수 있는 것이 위에)
-  // 나무 직업 무기는 전직 퀘스트가 열려야(Lv JOB_LEVEL, 또는 이미 전직) 보이고, 돌 무기는 그 직업으로 전직해야 제 직업 것만 보인다
+  // 나무 직업 무기는 전직 퀘스트가 열려야(Lv JOB_LEVEL) 보이고, 전직한 뒤에는 제 직업 것만 보인다. 돌 무기도 그 직업으로 전직해야 제 직업 것만 보인다
+  // 화살처럼 다른 도구가 있어야 하는 것(needs)은 그 도구(나무 활)를 가져야 보인다
   // 가방은 지금 가진 Lv 와 바로 다음 Lv 만 (앞 Lv 를 만들어야 다음 Lv 가 보인다)
-  const shown = (x) => (!x.bag || (x.bag >= bl && x.bag <= bl + 1)) && (!x.job || job || lv >= JOB_LEVEL) && (!x.forJob || (job && x.forJob === job));
+  const shown = (x) => (!x.bag || (x.bag >= bl && x.bag <= bl + 1)) && (!x.job || (job ? x.job === job : lv >= JOB_LEVEL))
+    && (!x.forJob || (job && x.forJob === job)) && (!x.needs || own.includes(x.needs));
   for (const r of [...RECIPES].sort((x, y) => (x.lv ?? 0) - (y.lv ?? 0)).filter(shown)) {
     const owned = own.includes(r.tool) || (r.bag && bl >= r.bag) || (r.up && up.includes(r.up));
     const better = r.tool && up.includes(r.tool); // 나무 도구인데 이미 돌로 바꿨다
