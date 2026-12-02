@@ -9,7 +9,7 @@ import {
   ANIM, ANIM_MAX, TOOLS, ARROW, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook, mergeLook, BALLOON, balloonPath, balloonAt, rollGift, rollGiftTier, giftTier, giftId,
   WORLD, WOODS, STONES, FRUITS, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind,
   FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, SEEDS, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
-  PORTALS, PORTAL, portalArrive, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
+  PORTALS, PORTAL, portalArrive, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
 } from '../shared/world.js';
 import { setupBugs } from './bugs.js';
 import { setupBuild } from './build.js';
@@ -60,6 +60,8 @@ const PING_MS = 5000;
 const PING_RETRIES = 4;
 // 테스트 서버에서는 외형을 마음대로 바꿀 수 있다 (실제 수업 서버는 NODE_ENV=production 또는 FREE_LOOK=0 으로 끔)
 const FREE_LOOK = process.env.FREE_LOOK ? process.env.FREE_LOOK === '1' : process.env.NODE_ENV !== 'production';
+// 테스트 서버의 바로 전직 명령 → 직업 (/archor 는 자주 내는 오타, /mage 도 받는다)
+const JOB_CMD = { '/warrior': 'warrior', '/archer': 'archer', '/archor': 'archer', '/wizard': 'mage', '/mage': 'mage', '/thief': 'thief' };
 // 학급 코드 없이 이름만으로 들어오기(체험): 테스트 서버에서만 (가짜 학생 시험·관찰 도구도 이렇게 들어온다). 체험은 저장하지 않는다
 const GUEST = process.env.GUEST ? process.env.GUEST === '1' : FREE_LOOK;
 // 시험판(체험 마을)에서는 광장 옆 화석 자리를 늘 같은 곳에 두고, 파낸 뒤 3초면 다시 생긴다 (화석 캐기를 되풀이해 시험하려고)
@@ -1098,7 +1100,7 @@ class VillageRoom extends Room {
       if (!p || typeof text !== 'string') return;
       const t = text.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40); // 줄바꿈 등 제어 문자는 뺀다
       if (!t) return;
-      // 실험용 명령 (테스트 서버에서만, 다른 사람에게는 안 보임): /teacher = 돈·재료 가득·가방 칸 끝없이, /building = 집 부품·가구 가득, /equipment = 무기 포함 도구 하나씩, /eliminate = 가방 비우기, /level n = 레벨 n 으로
+      // 실험용 명령 (테스트 서버에서만, 다른 사람에게는 안 보임): /teacher = 돈·재료 가득·가방 칸 끝없이, /building = 집 부품·가구 가득, /equipment = 무기 포함 도구 하나씩, /warrior·/archer·/wizard·/thief = 그 직업으로 바로 전직, /eliminate = 가방 비우기, /level n = 레벨 n 으로
       if (FREE_LOOK && t === '/teacher') {
         p.c = MONEY_MAX;
         p.bl = BAG_INF;
@@ -1110,6 +1112,13 @@ class VillageRoom extends Room {
         return;
       }
       if (FREE_LOOK && t === '/equipment') { p.own = ownText(TOOLS); client.send('equipment'); return; } // 무기를 포함한 도구를 하나씩 모두 (화면이 내구도·화살을 새것으로)
+      const jobCmd = FREE_LOOK && Object.hasOwn(JOB_CMD, t) && JOB_CMD[t];
+      if (jobCmd) { // 바로 전직 (작업대에서 직업 무기를 만든 것과 같게): 몽둥이는 거두고 그 직업 무기를 주고, 다른 직업 스킬은 뺀다. 스텟은 레벨·직업으로 다시 계산된다
+        p.job = jobCmd;
+        p.own = ownText([...ownList(p.own).filter((k) => k !== 'club'), JOBS[jobCmd].weapon]);
+        p.sk = skillList(p.sk).filter((k) => SKILLS[k]?.job === jobCmd).join(',');
+        return;
+      }
       if (FREE_LOOK && t === '/eliminate') { p.bag.clear(); return; } // 가방에 든 물건 모두 버림 (도구는 남긴다)
       const lvCmd = FREE_LOOK && t.match(/^\/level (\d+)$/);
       if (lvCmd) { const n = Math.min(99, Math.max(1, +lvCmd[1])); p.xp = 100 * n * (n - 1); return; } // levelOf 가 n 이 되는 첫 경험치
