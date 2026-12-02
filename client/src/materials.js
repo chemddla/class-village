@@ -295,6 +295,9 @@ export function swapLod(mesh, lods, far) {
   for (const o of mesh.children) if (o.isInstancedMesh) o.geometry = hullGeometry(geo);
 }
 
+// 먼 칸(LOD_NEAR 밖)은 외곽선을 아예 안 그린다: 두께 2~3cm 가 화면에서 1픽셀도 안 되는데, 외곽선은 그 칸을 한 번 더 그리는 것이라 장면 삼각형의 절반이었다
+export function farLines(mesh, far) { for (const o of mesh.children) if (o.isInstancedMesh) o.visible = !far; }
+
 // 인스턴스 수백 개를 한 덩어리로 두면 화면 밖 것까지 늘 다 그린다: CELL(m) 칸으로 나눠 칸마다 InstancedMesh 하나씩 두어 화면 밖 칸은 빠지게 한다.
 // items: [{ x, z }] · make(n): n개짜리 InstancedMesh (addOutline 을 둘러도 됨) · init(mesh, j, i): items[i] 를 mesh 의 j 번 자리에 놓기
 // 돌려주는 값: 번호 i → { mesh, j } (나중에 그 인스턴스의 자리를 바꿀 때)
@@ -338,6 +341,7 @@ export function cullCells() {
     const d = Math.hypot(s.center.x - cx, s.center.z - cz);
     mesh.visible = d - r < VIEW.reach + tall; // r: 원래 반지름 (s.radius 는 지평선만큼 아래로 늘린 것이라 멀수록 수십 m 커져 가로 거리 판정에는 맞지 않다)
     if (lods) swapLod(mesh, lods, d - r > LOD_FAR ? 2 : d - r > near ? 1 : 0);
+    farLines(mesh, d - r > LOD_NEAR);
   }
 }
 

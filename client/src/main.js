@@ -2637,6 +2637,7 @@ function setPeople() {
 // 다른 학생 캐릭터 만들기는 무거워서 (느린 기기에서 0.3초 넘게, 처음 보는 꾸미기면 셰이더 준비까지 1초 가까이) 모두의 화면이 멈칫했다.
 // 그래서 한 장면에 한 단계씩만 한다: 몸 만들기 → 툰·외곽선 → 셰이더는 그리기를 막지 않고 미리 준비(compileAsync) → 다 되면 장면에 넣기.
 // 잠깐 나갔다 들어온 학생(새로고침·와이파이 끊김)은 1분 동안 만들어 둔 캐릭터를 그대로 다시 쓴다
+const OTHER_SEG = 0.35; // 다른 학생 몸의 곡면 칸 수 배율 (내 캐릭터는 0.5): 한 명 삼각형 5.1만 → 3.2만, 바로 옆에 세워도 차이가 안 보인다
 const pendingChars = new Map(); // 학생 id → { p, done, char, toned, ready }
 const spareChars = new Map(); // 이름|색|외형 → { char, at }
 const SPARE_MS = 60000;
@@ -2655,7 +2656,7 @@ function buildPending() {
       const spare = spareChars.get(charKey(b.p));
       // 남겨 둔 캐릭터는 이미 툰·외곽선을 입혔고 셰이더도 준비돼 있다 (toned 를 빼면 다음 장면에 toon() 을 또 불러 몸을 다시 합쳤다)
       if (spare) { spareChars.delete(charKey(b.p)); b.char = spare.char; b.char.prev = null; b.toned = b.ready = true; continue; }
-      b.char = new Character(b.p.name, b.p.color, parseLook(b.p.look), { deferToon: true });
+      b.char = new Character(b.p.name, b.p.color, parseLook(b.p.look), { deferToon: true, seg: OTHER_SEG });
       return;
     }
     if (!b.toned) {
