@@ -51,6 +51,8 @@ export function makeLabel(text, { bg = 'rgba(255,255,255,0.85)', fg = '#4a3b2a',
   if (!fontReady) waiting.push(draw);
   // 글자 바꾸기 (같은 글자면 다시 그리지 않음)
   sprite.userData.setText = (t) => { if (t !== text) { text = t; draw(); } };
+  // 바탕·글자 색 바꾸기 (파티원 이름표는 푸른색)
+  sprite.userData.setColors = (b, f) => { if (b !== bg || f !== fg) { bg = b; fg = f; draw(); } };
   return sprite;
 }
 

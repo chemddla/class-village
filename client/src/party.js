@@ -134,7 +134,9 @@ export function createParty({ toast, getRoom, getMe, others, onChange }) {
       return true;
     },
     // 작은 지도에 그릴 파티원 (나 빼고): 보이는 친구는 캐릭터 자리, 멀리 있는 친구는 서버가 알려 준 자리
+    // 장면마다 불리므로 여기서 파티원 이름표도 푸른색으로 맞춘다 (새로 보이게 된 친구·파티에서 빠진 친구까지)
     dots() {
+      for (const [sid, o] of others) o.char.setParty(!!party && party.members.some((m) => m[0] === sid));
       if (!party) return [];
       const out = [];
       for (const [sid, name, color] of party.members) {

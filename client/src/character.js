@@ -174,6 +174,7 @@ export class Character {
     this.label = makeLabel(name);
     this.label.position.y = LABEL_Y;
     this.root.add(this.label);
+    this.inParty = false;
 
     this.anim = ANIM.IDLE;
     this.time = Math.random() * 10;
@@ -183,6 +184,13 @@ export class Character {
     this.targetRot = 0;
   }
 
+  // 같은 파티 친구면 머리 위 이름표를 푸른색으로 (client/src/party.js)
+  setParty(on) {
+    if (this.inParty === on) return;
+    this.inParty = on;
+    if (on) this.label.userData.setColors('rgba(218, 236, 255, 0.94)', '#1d5fb0');
+    else this.label.userData.setColors('rgba(255,255,255,0.85)', '#4a3b2a');
+  }
   get x() { return this.root.position.x; }
   get z() { return this.root.position.z; }
 
