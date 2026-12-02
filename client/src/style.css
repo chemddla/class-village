@@ -192,6 +192,7 @@ button, input, textarea, select { font-family: inherit; }
   font-weight: 700; font-size: 15px; opacity: 0; transition: opacity 0.2s; max-width: calc(100% - 32px); text-align: center;
 }
 #toast.show { opacity: 1; }
+#toast { white-space: pre-line; } /* 알림 글에 줄바꿈이 있으면 줄을 바꾼다 (파티 알림) */
 /* 여러 개 버리기 (가방에서 Shift + 누르기): 누른 칸 바로 아래에 뜬다 */
 #toss-box { position: fixed; z-index: 20; width: auto; padding: 10px 12px; border-radius: 14px; font-size: 13px; }
 #toss-box p { margin: 0 0 6px; }
@@ -558,14 +559,15 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 .party-btns .danger { background: #e8584a; color: #fff; }
 .party-main { width: 100%; padding: 10px; font-size: 15px; background: var(--accent); color: #fff; margin-top: 4px; }
 .party-main:disabled { opacity: 0.5; cursor: default; }
-.party-note { margin: 8px 0 0; font-size: 12px; font-weight: 500; color: var(--muted); }
+.party-note { margin: 10px 0 0; font-size: 13px; font-weight: 500; line-height: 1.5; color: var(--muted); }
+.party-note b { color: var(--ink); }
 .party-warn { margin: 6px 0 0; font-size: 12px; font-weight: 800; color: #c98a12; }
 /* 파티 초대 창: 화면 오른쪽 가운데 */
 #party-ask {
   position: fixed; right: 12px; top: 45%; transform: translateY(-50%); z-index: 8;
   width: min(260px, calc(100% - 24px)); padding: 14px 16px; border: 3px solid #ffc531;
 }
-#party-ask p { margin: 0 0 10px; font-size: 15px; }
+#party-ask p { margin: 0 0 10px; font-size: 15px; line-height: 1.45; }
 #party-ask div { display: flex; gap: 8px; }
 #party-ask button { flex: 1; border: none; border-radius: 12px; padding: 9px; font-weight: 800; font-size: 15px; cursor: pointer; }
 #party-ask .yes { background: var(--accent); color: #fff; }

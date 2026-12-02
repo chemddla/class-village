@@ -35,7 +35,7 @@ export function setupParty(room) {
     if (!pt.members.length) { parties.delete(id); return; }
     if (pt.leader === sid) {
       pt.leader = pt.members[0];
-      msgAll(id, `👑 ${players.get(pt.leader)?.name ?? '친구'}님이 새 파티장이 되었어요`);
+      msgAll(id, `👑 이제 ${players.get(pt.leader)?.name ?? '친구'}님이 파티장이에요`);
     }
     tell(id);
   }
@@ -64,7 +64,7 @@ export function setupParty(room) {
     partyOf.set(sid, id);
     asks.delete(sid);
     tell(id);
-    send(sid, 'partyMsg', '👑 파티를 만들었어요! 친구에게 다가가 P 를 누르면 초대해요');
+    send(sid, 'partyMsg', '👑 파티를 만들었어요!\n친구 바로 옆에서 P 를 누르면 초대해요');
   });
 
   room.onMessage('partyInvite', (client, target) => {
@@ -74,17 +74,17 @@ export function setupParty(room) {
     const id = partyOf.get(sid);
     if (!p || !q || target === sid) return;
     const pt = parties.get(id);
-    if (!pt || pt.leader !== sid) { send(sid, 'partyMsg', '파티장만 초대할 수 있어요'); return; }
+    if (!pt || pt.leader !== sid) { send(sid, 'partyMsg', '친구 초대는 파티장 👑만 할 수 있어요'); return; }
     const a = where(p);
     const b = where(q);
-    if (a.field !== b.field || Math.hypot(a.x - b.x, a.z - b.z) > PARTY_INVITE_REACH + 1) { send(sid, 'partyMsg', '친구에게 조금 더 다가가 주세요'); return; }
-    if (partyOf.has(target)) { send(sid, 'partyMsg', `${q.name}님은 이미 파티에 들어 있어요`); return; }
-    if (pt.members.length >= PARTY_MAX) { send(sid, 'partyMsg', `파티는 ${PARTY_MAX}명까지예요`); return; }
+    if (a.field !== b.field || Math.hypot(a.x - b.x, a.z - b.z) > PARTY_INVITE_REACH + 1) { send(sid, 'partyMsg', '친구 바로 옆으로 가서 다시 눌러요'); return; }
+    if (partyOf.has(target)) { send(sid, 'partyMsg', `${q.name}님은 벌써 다른 파티에 있어요`); return; }
+    if (pt.members.length >= PARTY_MAX) { send(sid, 'partyMsg', `파티에는 ${PARTY_MAX}명까지만 들어갈 수 있어요`); return; }
     const old = asks.get(target);
-    if (old && old.from === sid && old.until > Date.now()) { send(sid, 'partyMsg', `${q.name}님의 대답을 기다리고 있어요`); return; }
+    if (old && old.from === sid && old.until > Date.now()) { send(sid, 'partyMsg', `${q.name}님이 고르는 중이에요. 조금만 기다려요`); return; }
     asks.set(target, { from: sid, id, until: Date.now() + PARTY_ASK_TIME * 1000 });
     send(target, 'partyAsk', [sid, p.name]);
-    send(sid, 'partyMsg', `📨 ${q.name}님에게 파티 초대를 보냈어요`);
+    send(sid, 'partyMsg', `📨 ${q.name}님에게 초대를 보냈어요`);
   });
 
   room.onMessage('partyAnswer', (client, m) => {
@@ -95,15 +95,15 @@ export function setupParty(room) {
     asks.delete(sid);
     const pt = parties.get(a.id);
     const leader = players.get(a.from);
-    if (!pt || pt.leader !== a.from || a.until < Date.now()) { send(sid, 'partyMsg', '초대가 끝났어요'); return; }
-    if (!m[1]) { send(a.from, 'partyMsg', `${q.name}님이 파티 초대를 거절했어요`); return; }
+    if (!pt || pt.leader !== a.from || a.until < Date.now()) { send(sid, 'partyMsg', '초대 시간이 지났어요'); return; }
+    if (!m[1]) { send(a.from, 'partyMsg', `${q.name}님은 다음에 함께한대요`); return; }
     if (partyOf.has(sid)) { send(sid, 'partyMsg', '이미 파티에 들어 있어요'); return; }
-    if (pt.members.length >= PARTY_MAX) { send(sid, 'partyMsg', `파티가 꽉 찼어요 (${PARTY_MAX}명)`); return; }
+    if (pt.members.length >= PARTY_MAX) { send(sid, 'partyMsg', `파티 자리가 꽉 찼어요 (${PARTY_MAX}명)`); return; }
     pt.members.push(sid);
     partyOf.set(sid, a.id);
     tell(a.id);
     msgAll(a.id, `🎉 ${q.name}님이 파티에 들어왔어요`, sid);
-    send(sid, 'partyMsg', `🎉 ${leader?.name ?? '친구'}님의 파티에 들어갔어요`);
+    send(sid, 'partyMsg', `🎉 ${leader?.name ?? '친구'}님의 파티에 들어갔어요!`);
   });
 
   room.onMessage('partyLeave', (client) => {
@@ -122,8 +122,8 @@ export function setupParty(room) {
     const id = partyOf.get(sid);
     const pt = parties.get(id);
     if (!pt) return;
-    if (pt.leader !== sid) { send(sid, 'partyMsg', '파티 해체는 파티장만 할 수 있어요'); return; }
-    msgAll(id, '파티가 해체되었어요');
+    if (pt.leader !== sid) { send(sid, 'partyMsg', '파티 없애기는 파티장 👑만 할 수 있어요'); return; }
+    msgAll(id, '파티가 없어졌어요');
     disband(id);
   });
 
@@ -132,12 +132,12 @@ export function setupParty(room) {
     const id = partyOf.get(sid);
     const pt = parties.get(id);
     if (!pt || typeof target !== 'string' || target === sid) return;
-    if (pt.leader !== sid) { send(sid, 'partyMsg', '추방은 파티장만 할 수 있어요'); return; }
+    if (pt.leader !== sid) { send(sid, 'partyMsg', '내보내기는 파티장 👑만 할 수 있어요'); return; }
     if (partyOf.get(target) !== id) return;
     const name = players.get(target)?.name ?? '친구';
     remove(target);
     send(target, 'party', null);
-    send(target, 'partyMsg', '파티에서 내보내졌어요');
+    send(target, 'partyMsg', '파티장이 나를 파티에서 내보냈어요');
     msgAll(id, `${name}님을 파티에서 내보냈어요`);
   });
 

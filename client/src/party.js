@@ -21,11 +21,19 @@ export function createParty({ toast, getRoom, getMe, others, onChange }) {
   function render() {
     if (panel.classList.contains('hidden')) return;
     const pct = (v) => Math.round(v * 100);
-    const bonus = `<p class="party-note">🎁 파티 사냥 보너스: 둘레 ${PARTY_NEAR}m 안의 파티 친구 한 명마다 경험치 +${pct(PARTY_XP)}%, 부산물 확률 +${pct(PARTY_LOOT)}% (${PARTY_BONUS_MAX}명까지)</p>`;
+    const bonus = `<p class="party-note"><b>🎁 함께 사냥하면 좋은 점</b><br>
+        가까이 있는 파티 친구 1명마다<br>
+        · 경험치 +${pct(PARTY_XP)}%<br>
+        · 재료가 나올 확률 +${pct(PARTY_LOOT)}%<br>
+        (${PARTY_BONUS_MAX}명까지 더해져요)</p>`;
+    const how = `<p class="party-note"><b>👋 친구 초대하기</b><br>
+        친구 바로 옆에 가서 <b>P</b> 키를 눌러요.</p>`;
     if (!party) {
       panel.innerHTML = `<h3>👥 파티</h3>
-        <p class="party-note">아직 파티가 없어요. 파티를 만들면 내가 파티장 👑 이 되고, 친구에게 다가가 <b>P</b> 를 눌러 초대할 수 있어요.</p>
-        <button type="button" class="party-main" data-act="create">파티 생성</button>
+        <p class="party-note">아직 파티가 없어요.<br>
+        파티를 만들면 내가 <b>파티장 👑</b>이 돼요.</p>
+        <button type="button" class="party-main" data-act="create">파티 만들기</button>
+        ${how}
         ${bonus}`;
       return;
     }
@@ -33,17 +41,17 @@ export function createParty({ toast, getRoom, getMe, others, onChange }) {
     const rows = party.members.map(([sid, name, color]) => `<div class="party-row">
         <i style="background:${hex(COLORS[color % COLORS.length])}"></i>
         <span>${party.leader === sid ? '👑 ' : ''}${esc(name)}${sid === mySid() ? ' <small>(나)</small>' : ''}</span>
-        ${lead && sid !== mySid() ? `<button type="button" data-act="kick" data-sid="${esc(sid)}">추방</button>` : ''}
+        ${lead && sid !== mySid() ? `<button type="button" data-act="kick" data-sid="${esc(sid)}">내보내기</button>` : ''}
       </div>`).join('');
     panel.innerHTML = `<h3>👥 파티 <small>(${party.members.length}/${PARTY_MAX})</small></h3>
       <div class="party-list">${rows}</div>
-      ${lead ? `<p class="party-note">파티가 없는 친구에게 ${PARTY_INVITE_REACH}m 안으로 다가가 <b>P</b> 를 누르면 초대해요.</p>` : ''}
+      ${lead ? how : ''}
       ${bonus}
       <div class="party-btns">
-        <button type="button" data-act="leave">파티 탈퇴</button>
-        ${lead ? '<button type="button" class="danger" data-act="disband">파티 해체</button>' : ''}
+        <button type="button" data-act="leave">파티 나가기</button>
+        ${lead ? '<button type="button" class="danger" data-act="disband">파티 없애기</button>' : ''}
       </div>
-      ${lead && party.members.length > 1 ? '<p class="party-note">파티장이 탈퇴하면 다음 친구에게 파티장이 넘어가요.</p>' : ''}`;
+      ${lead && party.members.length > 1 ? '<p class="party-note">👑 파티장이 나가면<br>다음 친구가 파티장이 돼요.</p>' : ''}`;
   }
 
   panel.addEventListener('click', (e) => {
@@ -52,7 +60,7 @@ export function createParty({ toast, getRoom, getMe, others, onChange }) {
     const act = b.dataset.act;
     if (act === 'create') send('partyCreate');
     else if (act === 'leave') send('partyLeave');
-    else if (act === 'disband') { if (confirm('파티를 해체할까요? 모두 파티에서 나가요')) send('partyDisband'); }
+    else if (act === 'disband') { if (confirm('파티를 없앨까요?\n모두 파티에서 나가게 돼요.')) send('partyDisband'); }
     else if (act === 'kick') {
       const name = party?.members.find((m) => m[0] === b.dataset.sid)?.[1] ?? '친구';
       if (confirm(`${name}님을 파티에서 내보낼까요?`)) send('partyKick', b.dataset.sid);
@@ -66,14 +74,14 @@ export function createParty({ toast, getRoom, getMe, others, onChange }) {
   }
   function showAsk(from, name) {
     ask = { from, name, until: performance.now() + PARTY_ASK_TIME * 1000 };
-    askBox.innerHTML = `<p>👥 <b>${esc(name)}</b>님이 파티에 초대했어요</p>
-      <div><button type="button" class="yes">수락</button><button type="button" class="no">거절</button></div>
+    askBox.innerHTML = `<p>👥 <b>${esc(name)}</b>님이<br>같은 파티를 하재요!</p>
+      <div><button type="button" class="yes">좋아요</button><button type="button" class="no">다음에요</button></div>
       <small></small>`;
     askBox.classList.remove('hidden');
     const tick = () => {
       const left = Math.ceil((ask.until - performance.now()) / 1000);
       if (left <= 0) { hideAsk(); return; }
-      askBox.querySelector('small').textContent = `${left}초 안에 골라 주세요`;
+      askBox.querySelector('small').textContent = `${left}초 안에 골라요`;
     };
     clearInterval(askTimer);
     tick();
