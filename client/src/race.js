@@ -231,7 +231,7 @@ function buildCourse(group, C) {
   // 출발 문: 달리기가 시작되면 아래로 내려간다
   const gate = solid([box(R.half * 2, 1.4, 0.3, R.x, 0.7, R.gate, 0xe8584a), box(R.half * 2, 0.25, 0.32, R.x, 1.2, R.gate, 0xffffff)]);
   root.add(gate);
-  const out = { root, owned, signs, gate, sections, logs: [], chunks: [], punches: [], sweepers: [], ropes: [], turns: [], belt: null, apples: [], fans: [], streaks: null, seesaws: [], tiles: [], doors: [], pillars: null, acorns: [], hammers: [], spins: [], rollers: [], tops: [], clouds: [], pads: [], planks: null, moles: [], squirts: [], drops: null, bubbles: [] };
+  const out = { root, owned, signs, gate, sections, logs: [], chunks: [], punches: [], sweepers: [], ropes: [], turns: [], belt: null, apples: [], fans: [], streaks: null, seesaws: [], tiles: [], doors: [], pillars: null, acorns: [], hammers: [], spins: [], rollers: [], tops: [], clouds: [], pads: [], planks: null, moles: [], squirts: [], jets: null, drops: null, bubbles: [] };
 
   // 굴러오는 통나무 (한꺼번에 보이는 수만큼 만들어 두고 돌려쓴다)
   if (C.logs) {
@@ -494,7 +494,12 @@ function buildCourse(group, C) {
       g.add(head);
       return { head, pet };
     });
-    const D = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 8, 6), DROP_MAT, C.squirts.length * 14);
+    // 물줄기: 굽은 줄을 따라 이어 붙인 짧은 원통 (JET_SEG 마디) + 둘레에 흩날리는 물방울 몇 개
+    const J = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 8, 1, true), JET_MAT, C.squirts.length * JET_SEG);
+    J.frustumCulled = false;
+    g.add(J);
+    out.jets = J;
+    const D = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 6, 4), DROP_MAT, C.squirts.length * JET_DROPS);
     D.frustumCulled = false;
     g.add(D);
     out.drops = D;
@@ -518,7 +523,15 @@ function buildCourse(group, C) {
 const WATER_MAT = basic(0x7fc8e8);
 const POND_MAT = basic(0x6fc1ec, { transparent: true, opacity: 0.82, depthWrite: false });
 const STREAK_MAT = basic(0x6fc1ff, { transparent: true, opacity: 0.8 });
-const DROP_MAT = basic(0x6fc1ff);
+const DROP_MAT = basic(0xbfe8ff);
+const JET_MAT = basic(0x7fcfff, { transparent: true, opacity: 0.85 });
+const JET_SEG = 16; // 물줄기 마디 수
+const JET_DROPS = 8; // 물줄기 둘레 물방울 수
+const UP = new THREE.Vector3(0, 1, 0);
+const jetA = new THREE.Vector3();
+const jetB = new THREE.Vector3();
+const jetQ = new THREE.Quaternion();
+const jetS = new THREE.Vector3();
 const SHINE_MAT = basic(0xffffff, { transparent: true, opacity: 0.9 });
 const ROLLER_MATS = [['#ff9fb8', '#ffffff'], ['#ffd23f', '#ffffff'], ['#8fd3f7', '#ffffff']].map(([a, b]) => toon(0xffffff, { map: canvasTex((c) => { for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? b : a; c.fillRect(i * 16, 0, 16, 128); } }) }));
 // 이 판 그림을 치운다 (모양·이 판에서 만든 재질·안내판)
@@ -941,11 +954,28 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
         pet.scale.setScalar(u < 0.25 ? 1 - 0.4 * sm(u, 0.05, 0.25) : u < 0.65 ? 0.6 + 0.4 * sm(u, 0.25, 0.32) : 1); // 오므렸다 → 활짝 쏜다
         head.rotation.y = (q.side > 0 ? Math.PI : 0) - q.side * (shoot ? aim : 0) * 0.12;
         const x0 = RACE.x + q.side * (RACE.half + 0.6);
-        for (let j = 0; j < 14; j++) {
-          const sj = (ct * 1.6 + j / 14) % 1;
-          if (shoot) M4.makeTranslation(x0 - q.side * sj * (RACE.half * 2 + 0.6), 1.45 + 1.2 * sj * (1 - sj) - 0.9 * sj, q.z + aim * sj);
+        const at = (sj, v) => v.set(x0 - q.side * sj * (RACE.half * 2 + 0.6), 1.45 + 1.2 * sj * (1 - sj) - 0.9 * sj, q.z + aim * sj); // 꽃에서 sj 만큼 간 자리
+        // 쏘기 시작하면 물줄기 앞머리가 꽃에서 건너편으로 뻗고, 끝날 때는 꼬리가 꽃에서 떨어져 나간다
+        const headS = sm(u, 0.27, 0.32);
+        const tailS = sm(u, 0.6, 0.66);
+        const live = headS - tailS > 0.01;
+        for (let j = 0; j < JET_SEG; j++) {
+          if (live) {
+            at(tailS + ((headS - tailS) * j) / JET_SEG, jetA);
+            at(tailS + ((headS - tailS) * (j + 1)) / JET_SEG, jetB);
+            const len = jetA.distanceTo(jetB);
+            jetQ.setFromUnitVectors(UP, jetB.sub(jetA).normalize());
+            const r = 0.16 * (1 + 0.18 * Math.sin(ct * 22 + j * 1.7)); // 출렁출렁
+            M4.compose(jetA.addScaledVector(jetB, len / 2), jetQ, jetS.set(r, len * 1.04, r));
+          } else M4.makeScale(0, 0, 0);
+          course.jets.setMatrixAt(i * JET_SEG + j, M4);
+        }
+        course.jets.instanceMatrix.needsUpdate = true;
+        for (let j = 0; j < JET_DROPS; j++) {
+          const sj = tailS + (headS - tailS) * ((ct * 1.3 + j / JET_DROPS) % 1);
+          if (live) M4.makeTranslation(at(sj, jetA).x, jetA.y + Math.sin(j * 2.3 + ct * 9) * 0.22, jetA.z + Math.cos(j * 1.9 + ct * 7) * 0.22);
           else M4.makeScale(0, 0, 0);
-          course.drops.setMatrixAt(i * 14 + j, M4);
+          course.drops.setMatrixAt(i * JET_DROPS + j, M4);
         }
         course.drops.instanceMatrix.needsUpdate = true;
       });
@@ -992,8 +1022,8 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
       atPlay = d < PORTAL.reach;
     },
     // 매 장면 (내가 움직인 뒤): 대기실 창 · 출발 문 · 장애물에 맞기 · 꽝 발판 · 결승선 · 나가는 포탈
-    // airborne: 뛰어오른 중 · hurt: 넘어져 있는 중 · stun(): 넘어지게 하기
-    step(me, dt, { airborne, hurt, stun }) {
+    // airborne: 뛰어오른 중 · hurt: 넘어져 있는 중 (장애물에 맞으면 넘어지지 않고 밀려나기만 한다)
+    step(me, dt, { airborne, hurt }) {
       const here = inRace(me.x, me.z);
       if (here && !sent.here) send('raceHi'); // 들어서면 내 방을 묻는다
       sent.here = here;
@@ -1029,7 +1059,7 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
         if ((push.t -= dt) <= 0) push = null;
       }
       const ct = clock();
-      const hit = (vx, vz, t = 0.35) => { push = { vx, vz, t }; stun(); };
+      const hit = (vx, vz, t = 0.35) => { push = { vx, vz, t }; }; // 맞으면 피격 모션 없이 그 쪽으로 밀려난다
       // 빙글 원판·담장 원판 위에 서 있으면 원판과 함께 돈다 · 구름 위면 구름과 함께 옆으로 (뛰어오른 동안은 안 따라간다)
       const carry = (w, cz) => {
         const ddx = x - RACE.x;
@@ -1163,9 +1193,10 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
         // 물총 꽃: 물줄기 (가슴 높이라 점프로는 못 피한다) 에 닿으면 꽃 반대쪽으로 밀린다
         for (const q of C.squirts) {
           if (push) break;
-          const { on: shoot, aim } = squirtAt(q, ct);
+          const { u, aim } = squirtAt(q, ct);
           const sj = (q.side * (RACE.half + 0.6) - (x - RACE.x)) * q.side / (RACE.half * 2 + 0.6); // 꽃에서 건너편까지 몇 째쯤
-          if (shoot && sj > 0 && sj < 1 && Math.abs(me.z - (q.z + aim * sj)) < 0.3 + R) { hit(-q.side * SQUIRT.push, 0, 0.3); toast('🌷 촤악! 물총에 맞았어요'); }
+          const sm = THREE.MathUtils.smoothstep;
+          if (sj > sm(u, 0.6, 0.66) && sj < sm(u, 0.27, 0.32) && Math.abs(me.z - (q.z + aim * sj)) < 0.3 + R) { hit(-q.side * SQUIRT.push, 0, 0.3); toast('🌷 촤악! 물총에 맞았어요'); }
         }
         // 비눗방울: 닿으면 퐁 터지며 뒤로 튕긴다 (높이 뜬 방울은 점프하면 밑으로 지나가지 않게, 낮은 방울은 점프로 넘는다)
         for (let k = 0; C.bubbles && k < BUBBLE.n && !push; k++) {

@@ -620,8 +620,12 @@ const ROWS3 = [
         title: '⑳ 물총 꽃',
         text: '양옆 꽃 화분 넷이 번갈아 가슴 높이로 물줄기를 쏘며 앞뒤로 훑는다. 맞으면 옆으로 밀려 미끄러진다. 쏘기 전에 꽃잎을 오므려 알려준다.',
         build(g) {
-          const dropMat = basic(0x6fc1ff);
-          const dropGeo = new THREE.SphereGeometry(0.16, 8, 6);
+          const dropMat = basic(0xbfe8ff);
+          const dropGeo = new THREE.SphereGeometry(0.09, 6, 4);
+          const jetMat = basic(0x7fcfff, { transparent: true, opacity: 0.85 });
+          const jetGeo = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true);
+          const SEG = 16;
+          const A = new THREE.Vector3(), B = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
           const flowers = [[-1, -4.5], [1, -1.5], [-1, 1.5], [1, 4.5]].map(([side, z], k) => {
             const x = side * (W + 0.6);
             g.add(mesh(merge([cyl(0.55, 0.4, 0.7, x, 0.35, z, 0xd97b4a), cyl(0.06, 0.06, 0.8, x, 1.0, z, 0x7cc35a, 6)])));
@@ -633,25 +637,40 @@ const ROWS3 = [
             const pet = mesh(merge(petals), VC, 0.015);
             head.add(pet, mesh(ball(0.3, 0.1, 0, 0, 0xffd23f).scale(0.7, 1, 1), VC, 0.015));
             g.add(head);
-            const drops = Array.from({ length: 14 }, (_, i) => {
+            const drops = Array.from({ length: 8 }, (_, i) => {
               const d = new THREE.Mesh(dropGeo, dropMat);
-              d.userData.ph = i / 14;
+              d.userData.ph = i / 8;
               g.add(d);
               return d;
             });
+            const segs = Array.from({ length: SEG }, () => { const m = new THREE.Mesh(jetGeo, jetMat); g.add(m); return m; });
+            drops.segs = segs;
             return { side, x, z, k, pet, drops, head };
           });
           const P = 3.6;
           return (t) => flowers.forEach(({ side, x, z, k, pet, drops, head }) => {
             const u = ((t + k * P / 4) % P) / P;
             pet.scale.setScalar(u < 0.25 ? 1 - 0.4 * sm(u, 0.05, 0.25) : u < 0.65 ? 0.6 + 0.4 * sm(u, 0.25, 0.32) : 1); // 오므렸다 → 활짝 쏜다
-            const on = u > 0.27 && u < 0.65;
             const aim = 1.8 * Math.sin((u - 0.27) / 0.38 * PI * 2); // 쏘는 동안 앞뒤로 훑는다
             head.rotation.y = (side > 0 ? PI : 0) - side * aim * 0.12;
-            drops.forEach((d) => {
-              const s = (t * 1.6 + d.userData.ph) % 1;
-              d.visible = on;
-              d.position.set(x - side * s * (W * 2 + 0.6), 1.45 + 1.2 * s * (1 - s) - 0.9 * s, z + aim * s + Math.sin(d.userData.ph * 20) * 0.1);
+            const at = (s, v) => v.set(x - side * s * (W * 2 + 0.6), 1.45 + 1.2 * s * (1 - s) - 0.9 * s, z + aim * s);
+            const hd = sm(u, 0.27, 0.32), tl = sm(u, 0.6, 0.66); // 앞머리가 뻗어 나가고, 끝날 때 꼬리가 떨어져 나간다
+            const live = hd - tl > 0.01;
+            drops.segs.forEach((m, j) => {
+              m.visible = live;
+              if (!live) return;
+              at(tl + (hd - tl) * j / SEG, A);
+              at(tl + (hd - tl) * (j + 1) / SEG, B);
+              const len = A.distanceTo(B);
+              m.quaternion.setFromUnitVectors(UP, B.sub(A).normalize());
+              m.position.copy(A).addScaledVector(B, len / 2);
+              const r = 0.16 * (1 + 0.18 * Math.sin(t * 22 + j * 1.7));
+              m.scale.set(r, len * 1.04, r);
+            });
+            drops.forEach((d, j) => {
+              d.visible = live;
+              at(tl + (hd - tl) * ((t * 1.3 + d.userData.ph) % 1), A);
+              d.position.set(A.x, A.y + Math.sin(j * 2.3 + t * 9) * 0.22, A.z + Math.cos(j * 1.9 + t * 7) * 0.22);
             });
           });
         },
