@@ -42,6 +42,16 @@
       <button type="button" id="skill-btn" class="small skill" data-key="KeyA" title="강타: 센 공격이에요. 마나 15를 써요. 지팡이를 들면 마나가 2배 빨리 차요">💥<span>A 강타</span><b></b></button>
       <button type="button" id="jump-btn" data-key="KeyC">⤴️<span>점프</span></button>
     </div>
+    <!-- 활쏘기 대결장 버튼 (대결장에서만 보이고 위 두 줄은 숨는다): 활쏘기 조작키 그대로 -->
+    <div class="duel-btns top">
+      <button type="button" data-act="menu">☰<span>Esc 메뉴</span></button>
+      <button type="button" data-act="lifeTool">🔄<span>R 채우기</span></button>
+    </div>
+    <div class="duel-btns">
+      <button type="button" class="small" data-act="crouch">🧎<span>C 앉기</span></button>
+      <button type="button" class="small" data-act="jump">⤴️<span>Space 점프</span></button>
+      <button type="button" data-act="attack">🏹<span>클릭 쏘기</span></button>
+    </div>
   </div>
   <!-- 퀵슬롯: 가방에서 넣은 장비. Q 로 차례로 바꿔 들고, 칸을 눌러 바로 든다 -->
   <div id="quick" class="hidden"></div>

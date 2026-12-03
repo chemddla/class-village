@@ -102,6 +102,43 @@ export const ACTIONS = {
     P['elbowL.rx'] = -0.3 + dL * 0.05;
   },
 
+  // 활쏘기 대결 앉기: 한쪽 무릎 꿇기 (오른 무릎과 정강이는 바닥에, 왼발은 앞에 디디고). 상체는 조금 숙이고 숨쉬기만 살짝
+  crouch(t, P) {
+    const b = Math.sin(t * 2.2) * 0.02;
+    const L = { hip: -1.45, knee: 1.5 }; // 앞 다리: 허벅지는 앞으로 눕고 정강이는 곧게 선다
+    const R = { hip: 0.15, knee: 1.6 }; // 뒷 다리: 허벅지는 곧게 내리고 정강이는 뒤로 바닥에 눕는다
+    P['hipL.rx'] = L.hip + b; P['kneeL.rx'] = L.knee; P['footL.rx'] = -(L.hip + L.knee);
+    P['hipR.rx'] = R.hip + b; P['kneeR.rx'] = R.knee; P['footR.rx'] = 0.5; // 발끝을 세워 바닥을 짚는다
+    P['hipL.rz'] = 0.08; P['hipR.rz'] = -0.05;
+    // 허벅지·종아리(각 0.1)가 기울어진 만큼 몸을 낮춘다: 무릎 꿇은 다리(무릎이 바닥)와 앞발(발바닥이 바닥)이 함께 땅에 닿는 높이
+    P['pelvis.py'] = 0.1 * Math.cos(R.hip) - 0.2 + 0.01;
+    P['pelvis.ry'] = -0.15; // 앞 다리 쪽으로 몸이 살짝 돈다
+    P['spine.rx'] = 0.28;
+    P['spine.ry'] = 0.15; // 위는 다시 앞을 본다
+    P['head.rx'] = -0.12; // 숙인 만큼 고개는 들어 앞을 본다
+    P['shoulderR.rz'] = -ARM_REST;
+    P['shoulderL.rz'] = ARM_REST;
+    P['shoulderR.rx'] = P['shoulderL.rx'] = -0.25;
+    P['elbowR.rx'] = P['elbowL.rx'] = -0.4;
+  },
+  // 쪼그려 걷기: 앉은 높이 그대로 무릎을 번갈아 조금씩 내딛는다
+  crouchWalk(t, P) {
+    const sw = Math.sin(t * 7);
+    crouch(P, 2.1);
+    P['hipR.rx'] += sw * 0.28;
+    P['hipL.rx'] -= sw * 0.28;
+    P['kneeR.rx'] += Math.max(0, sw) * 0.25;
+    P['kneeL.rx'] += Math.max(0, -sw) * 0.25;
+    P['pelvis.ry'] = sw * 0.06;
+    P['spine.rx'] = 0.32;
+    P['head.rx'] = -0.1;
+    P['shoulderR.rz'] = -ARM_REST;
+    P['shoulderL.rz'] = ARM_REST;
+    P['shoulderR.rx'] = -0.25 + sw * 0.12;
+    P['shoulderL.rx'] = -0.25 - sw * 0.12;
+    P['elbowR.rx'] = P['elbowL.rx'] = -0.4;
+  },
+
   // 종종걸음: 짧은 다리로 잰걸음을 치며 몸이 좌우로 뒤뚱, 팔은 살짝 벌린 채 작게 흔든다
   walk(t, P) {
     const ph = t * 9;
@@ -137,7 +174,7 @@ export const ACTIONS = {
     P['elbowR.rx'] = P['elbowL.rx'] = -0.12;
     P['root.py'] = Math.abs(sw) * 0.02; // 두 다리가 벌어진 순간 살짝 뜸
     P['pelvis.ry'] = sw * 0.1;
-    P['spine.rx'] = 0.14; // 상체를 앞으로 (마을에서는 달리는 빠르기만큼 몸 전체가 더 숙여진다)
+    P['spine.rx'] = 0.32; // 상체를 앞으로 (마을에서는 달리는 빠르기만큼 몸 전체가 더 숙여진다)
     P['spine.ry'] = -sw * 0.12;
     P['spine.rz'] = -Math.cos(ph) * 0.04;
     P['head.rx'] = -0.1; // 고개는 앞을 보도록 되돌림

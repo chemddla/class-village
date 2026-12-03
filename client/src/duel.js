@@ -22,13 +22,29 @@ function coverParts({ kind, w, d, h }, x, z, seed) {
       shadeFacets(paint(stoneGeometry(1, seed + 1, 0.3).scale(w * 0.3, h * 0.28, d * 0.45).translate(x + w * 0.38, h * 0.12, z + d * 0.25), 0xa7a59b), seed + 1),
     ];
   }
-  if (kind === 'bush') {
-    const p = [];
-    const n = Math.round(w / 0.55);
+  if (kind === 'cliff') { // 큰 바위 더미: 커다란 바위 하나 + 양 옆에 기댄 바위 둘 + 발치 돌
+    const long = w >= d;
+    const side = (t) => (long ? [x + t * w, z] : [x, z + t * d]);
+    const [ax, az] = side(-0.32);
+    const [bx, bz] = side(0.34);
+    return [
+      shadeFacets(paint(stoneGeometry(1, seed, 0.2).scale(w * 0.4, h * 0.6, d * 0.58).translate(x, h * 0.42, z), 0x95958d), seed),
+      shadeFacets(paint(stoneGeometry(1, seed + 1, 0.25).scale(long ? w * 0.26 : w * 0.5, h * 0.42, long ? d * 0.5 : d * 0.26).translate(ax, h * 0.32, az), 0xa3a197), seed + 1),
+      shadeFacets(paint(stoneGeometry(1, seed + 2, 0.25).scale(long ? w * 0.24 : w * 0.48, h * 0.36, long ? d * 0.48 : d * 0.24).translate(bx, h * 0.28, bz), 0x8c8c84), seed + 2),
+      shadeFacets(paint(stoneGeometry(0.5, seed + 3, 0.3).translate(x + (long ? w * 0.1 : d * 0.5 + 0.2), 0.2, z + (long ? d * 0.5 + 0.2 : w * 0.1)), 0xa7a59b), seed + 3),
+    ];
+  }
+  if (kind === 'bush') { // 덤불: 넓적하게 둥근 수풀 덩어리 하나 + 위에 작은 혹 몇 개 (공을 한 줄로 이으면 애벌레처럼 보여서)
+    const long = w >= d;
+    const L = long ? w : d; // 긴 쪽 길이
+    const along = (t) => (long ? [x + t, z] : [x, z + t]);
+    const p = [paint(new THREE.IcosahedronGeometry(1, 1).scale(w * 0.52, h * 1.15, d * 0.55).translate(x, h * 0.5, z), 0x5a9a42)];
+    const n = Math.max(2, Math.round(L / 1.1));
     for (let i = 0; i < n; i++) {
-      const bx = x - w / 2 + (i + 0.5) * (w / n);
-      p.push(blob(0.36 + rnd(seed + i) * 0.08, bx, h * 0.55, z + (rnd(seed + i + 9) - 0.5) * d * 0.4, rnd(seed + i + 3) < 0.5 ? 0x5f9e45 : 0x6fb251, 0.75));
-      if (rnd(seed + i + 5) < 0.5) p.push(blob(0.05, bx + 0.1, h * 0.95, z - 0.15, 0xffe066)); // 작은 노란 꽃
+      const t = (i + 0.5) / n - 0.5;
+      const [bx, bz] = along(t * L * 0.75 + (rnd(seed + i) - 0.5) * 0.3);
+      const r = 0.3 + rnd(seed + i + 4) * 0.12;
+      p.push(blob(r, bx, h * 1.15 + rnd(seed + i + 7) * 0.08, bz + (long ? (rnd(seed + i + 9) - 0.5) * d * 0.3 : 0), rnd(seed + i + 3) < 0.5 ? 0x64a84c : 0x6fb251, 0.7));
     }
     return p;
   }
@@ -82,7 +98,7 @@ export function coverRay(a, b) {
   return best?.point ?? null;
 }
 
-// 대결장 6곳을 한 덩어리로: 풀밭 바닥 (밝고 어두운 풀빛 얼룩 · 풀포기 · 꽃) · 팀 쪽 끝 색 풀밭 · 둘레 덤불 울타리 · 엄폐물
+// 대결장 6곳을 한 덩어리로: 풀밭 바닥 (깨끗한 한 빛깔. 얼룩·풀포기·꽃 점은 지저분해 보여 뺐다) · 팀 쪽 끝 색 풀밭 · 둘레 나무 울타리 · 엄폐물
 function buildArenas() {
   const { hx, hz, z } = ARENA;
   const parts = [];
@@ -92,17 +108,6 @@ function buildArenas() {
     parts.push(box(hx * 2 + 1.2, 0.6, hz * 2 + 1.2, cx, -0.3, z, 0x8a6a48)); // 흙 가장자리
     parts.push(box(hx * 2 + 1, 0.02, hz * 2 + 1, cx, 0.01, z, 0x9dd17c));
     TEAM.forEach((t, i) => parts.push(box(hx * 2, 0.02, 3, cx, 0.02, z + (i ? 1 : -1) * (hz - 1.5), i ? 0xa9d6c4 : 0xd8d78a))); // 팀 쪽 끝: 빨강은 노란 풀, 파랑은 푸른 풀
-    for (let i = 0; i < 80; i++) { // 풀빛 얼룩
-      const s = k * 100 + i;
-      parts.push(paint(new THREE.CircleGeometry(0.8 + rnd(s) * 1.6, 10).rotateX(-Math.PI / 2).translate(cx + (rnd(s + 1) - 0.5) * hx * 1.9, 0.025, z + (rnd(s + 2) - 0.5) * hz * 1.9), rnd(s + 3) < 0.5 ? 0x8fc66e : 0xaedb8c));
-    }
-    for (let i = 0; i < 190; i++) { // 풀포기 · 꽃
-      const s = k * 1000 + i;
-      const px = cx + (rnd(s) - 0.5) * hx * 1.95;
-      const pz = z + (rnd(s + 1) - 0.5) * hz * 1.95;
-      if (rnd(s + 2) < 0.75) parts.push(paint(new THREE.ConeGeometry(0.07, 0.25, 4).translate(px, 0.12, pz), 0x6aa84f), paint(new THREE.ConeGeometry(0.06, 0.2, 4).translate(px + 0.08, 0.1, pz + 0.04), 0x7dbb5c));
-      else parts.push(blob(0.07, px, 0.1, pz, [0xffffff, 0xffd84d, 0xff9fb8, 0xc6a6f0][Math.floor(rnd(s + 3) * 4)]));
-    }
     // 둘레: 나무 울타리 (기둥 + 가로대 두 줄)
     const fence = (x0, z0, len, alongX) => {
       const rail = (y) => (alongX ? box(len, 0.1, 0.07, x0, y, z0, 0xb58352) : box(0.07, 0.1, len, x0, y, z0, 0xb58352));

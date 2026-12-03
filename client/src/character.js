@@ -87,7 +87,7 @@ function lerpAngle(a, b, t) {
   return a + d * t;
 }
 
-const BASE = { [ANIM.IDLE]: 'idle', [ANIM.WALK]: 'walk', [ANIM.RUN]: 'run' };
+const BASE = { [ANIM.IDLE]: 'idle', [ANIM.WALK]: 'walk', [ANIM.RUN]: 'run', [ANIM.CROUCH]: 'crouch', [ANIM.CROUCH_WALK]: 'crouchWalk' };
 // 잠깐 하는 동작: 번호 → 주민 액션 이름. 길이는 일회성은 액션 길이, 반복형은 정해 둔 시간
 const ACTS = {
   [ANIM.WAVE]: 'wave', [ANIM.JUMP]: 'jump', [ANIM.FLIP]: 'flip', [ANIM.CHEER]: 'cheer', [ANIM.SURPRISE]: 'hit', [ANIM.HURT]: 'hurt', [ANIM.DIG]: 'dig', [ANIM.FILL]: 'fill', [ANIM.ANGRY]: 'angry', [ANIM.FAINT]: 'faint', [ANIM.CUFFED]: 'cuffed', [ANIM.FOSSIL_SHOW]: 'fossilShow', [ANIM.SIT]: 'sit', [ANIM.SIT_DOWN]: 'sitDown', [ANIM.WATER]: 'water', [ANIM.SLING]: 'slingshot', [ANIM.SLING_AIM]: 'slingAim', [ANIM.SLING_SHOT]: 'slingRelease',

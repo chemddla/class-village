@@ -224,6 +224,8 @@ function showArena(on) {
   cam.yaw = camGoal.yaw = on ? Math.PI : 0;
   local.fpsPitch = 0;
   setCurveStrength(on ? 0 : CURVE_STRENGTH); // 대결장: 둥근 지평선 끔 (곧게 쏜 화살이 멀수록 아래로 내려 그려져 조준원 아래로 가던 것)
+  ui.actions.classList.toggle('duel', on); // 오른쪽 아래 버튼: 대결장에서는 활쏘기 버튼만
+  ui.quick.style.display = on ? 'none' : ''; // 퀵슬롯도 숨김 (대결장에서는 활만 쓴다)
   input.setFps(on); // 대결장: WASD 이동 · 마우스 왼쪽 클릭 쏘기 · 스페이스 점프
   if (on) openFpsMenu('first'); else closeFpsMenu();
   renderTut();
@@ -231,7 +233,8 @@ function showArena(on) {
 // 대결장 1인칭: 눈높이에서 cam.yaw 반대쪽(+π)을 본다. 마우스 커서가 조준선, 왼쪽 클릭(꾹 누르면 연속)으로 바로 쏜다
 // eye: 눈 높이(m) · turn: 마우스 1px 에 도는 양 · pitchMax: 위아래로 보는 한계 · gap: 다음 화살까지 (초, 서버 DUEL_HIT_GAP 보다 길게)
 // arrowSpeed: 1인칭으로 쏜 화살 속도 (m/초): 서든어택 활처럼 거의 바로 닿는다 (사거리 20m 를 0.25초)
-const FPS = { eye: 1.3, turn: 0.0032, pitchMax: 1.2, gap: 0.15, arrowSpeed: 80 };
+// crouchEye: 앉으면(한쪽 무릎 꿇기) 눈높이가 이만큼(m) 내려간다 (머리가 실제로 내려가는 만큼) · crouchSpeed: 앉아 걷는 빠르기 (걷기의 몇 배)
+const FPS = { eye: 1.3, turn: 0.0032, pitchMax: 1.2, gap: 0.15, arrowSpeed: 80, crouchEye: 0.16, crouchSpeed: 0.5 };
 const fpsOn = () => onArena && !!me && !duel.down();
 const fpsBow = createFpsBow(scene, camera); // 1인칭으로 든 활 (client/src/fps-bow.js)
 const lookYaw = () => cam.yaw + Math.PI;
@@ -240,7 +243,7 @@ const fpsEye = new THREE.Vector3();
 function fpsAim() {
   const p = local.fpsPitch ?? 0;
   const yaw = lookYaw();
-  const eye = new THREE.Vector3(me.x, me.villager.root.getWorldPosition(fpsEye).y + FPS.eye, me.z);
+  const eye = new THREE.Vector3(me.x, me.villager.root.getWorldPosition(fpsEye).y + FPS.eye - (local.crouchK ?? 0) * FPS.crouchEye, me.z);
   const fwd = new THREE.Vector3(Math.sin(yaw) * Math.cos(p), Math.sin(p), Math.cos(yaw) * Math.cos(p));
   const right = new THREE.Vector3(-Math.cos(yaw), 0, Math.sin(yaw));
   const up = new THREE.Vector3().crossVectors(right, fwd);
@@ -272,7 +275,7 @@ fpsMenu.className = 'card hidden';
 document.body.appendChild(fpsMenu);
 const FPS_KEYS = [
   ['W A S D', '움직이기'], ['마우스', '둘러보기 · 조준'], ['왼쪽 버튼 꾹', '시위 당기기 (조준원이 작아져요)'], ['왼쪽 버튼 떼기', '쏘기 (조준원 안으로 날아가요)'],
-  ['스페이스바', '점프'], ['R', '화살 채우기'], ['Esc', '메뉴 (마우스 풀기)'],
+  ['스페이스바', '점프'], ['C 꾹', '앉기 (몸이 낮아져 숨기 좋아요)'], ['R', '화살 채우기'], ['Esc', '메뉴 (마우스 풀기)'],
 ];
 const fpsMenuOpen = () => !fpsMenu.classList.contains('hidden');
 // view: 'main' 메뉴 · 'keys' 조작키 · 'first' 처음 들어왔을 때 조작키 · 'quit' 기권 확인
@@ -586,20 +589,7 @@ function hitFx(char, action) {
   // 활: 시위를 놓는 순간 화살이 날아간다 (맞는 건 arrowHit). 점프·더블 점프 공격은 대각선 아래로
   // 조준했다 쏘는 화살(bowRelease)만 시위를 당긴 정도를 따른다: 덜 당기면 가다가 떨어지고 덜 정확하다 (점프·달리기 공격은 늘 끝까지 당겨 쏜다)
   if (action === 'bowRelease2') action = 'bowRelease'; // 대결장 이어 쏘기: 같은 쏘기
-  if (action === 'bowRelease' && char === me && fpsOn()) { // 대결장 1인칭 (서든어택 활처럼): 눈에서 조준원 안 한 곳으로 아주 빠르게 곧게 날아가 닿은 자리에 꽂힌다
-    // 눈 자리·보는 쪽은 카메라가 아니라 조준 값(lookYaw·fpsPitch)으로 구한다: 쏘는 순간은 장면 중간이라 카메라가 3인칭 쪽을 보고 있을 수 있다
-    // (그 카메라로 구하면 화살이 늘 발 앞 땅으로 꽂혔다)
-    const { eye, fwd, right, up } = fpsAim();
-    // 조준원 안 아무 곳 (원 안에 고르게): 가운데에서 spread 각도만큼 벗어난 쪽
-    const off = (local.fpsShotSpread ?? 0) * Math.sqrt(Math.random());
-    const th = Math.random() * Math.PI * 2;
-    const dir = fwd.multiplyScalar(Math.cos(off)).addScaledVector(right, Math.sin(off) * Math.cos(th)).addScaledVector(up, Math.sin(off) * Math.sin(th)).normalize();
-    const at = eye.addScaledVector(dir, 0.3); // 화살 꼬리 (눈 바로 앞, 조준선 위)
-    arrows.shoot(me, true, 0, false, 1, { at, dir, straight: true, view: true, speed: FPS.arrowSpeed });
-    room?.send('duelShot', [at.x, at.y, at.z, dir.x, dir.y, dir.z].map((n) => Math.round(n * 1000) / 1000)); // 친구 화면에도 같은 길로
-    fpsBow.shot();
-    return;
-  }
+  if (action === 'bowRelease' && char === me && fpsOn()) return; // 대결장 1인칭: 화살은 떼는 순간 이미 쐈다 (fpsShoot). 쏘기 동작은 보이기만
   // 대결장: 친구가 쏜 화살은 그 친구가 보낸 길(duelShot)로 날린다 (동작만으로는 겨눈 위아래·출발 자리를 몰라 엉뚱하게 날아가서)
   if ((action === 'bowRelease') && char !== me && onArena) return;
   if (action === 'bowRelease' || action === 'bowAir' || action === 'bowSlam' || action === 'bowBack') { arrows.shoot(char, char === me, BOW_PITCH[action] ?? 0, false, action === 'bowRelease' ? char.bowPower ?? 1 : 1); return; }
@@ -2304,12 +2294,29 @@ function fpsAimStep() {
   if (!fpsOn() || local.reloadAt || local.arrows <= 0) { local.fpsAimAt = 0; return; }
   if (input.holding('attack')) return;
   const shot = local.act === ANIM.BOW_SHOT || local.act === ANIM.BOW_SHOT2;
-  if ((local.actLeft > 0 && (!shot || actTime(ANIM.BOW_SHOT) - local.actLeft < FPS.gap)) || local.hurt > 0) return;
+  if ((local.actLeft > 0 && !shot) || local.hurt > 0 || performance.now() - (local.fpsShotAt ?? 0) < FPS.gap * 1000) return;
   local.fpsShotSpread = fpsSpread();
   local.fpsAimAt = 0;
   if (!takeArrow()) return;
-  local.act = local.act === ANIM.BOW_SHOT && local.actLeft > 0 ? ANIM.BOW_SHOT2 : ANIM.BOW_SHOT; // 이어 쏘면 번갈아 (같은 동작이면 새로 쏜 줄 모른다)
+  local.fpsShotAt = performance.now();
+  fpsShoot();
+  local.act = local.act === ANIM.BOW_SHOT && local.actLeft > 0 ? ANIM.BOW_SHOT2 : ANIM.BOW_SHOT; // 쏘기 동작 (친구 화면에 보이게. 이어 쏘면 번갈아: 같은 동작이면 새로 쏜 줄 모른다)
   local.actLeft = actTime(ANIM.BOW_SHOT);
+}
+// 대결장 1인칭 쏘기 (서든어택 활처럼): 눈에서 조준원 안 한 곳으로 아주 빠르게 곧게 날아가 닿은 자리에 꽂힌다
+// 떼는 순간 바로 쏜다: 쏘기 동작의 타격 시점에 쏘면, 걸으면서 쏠 때 걷기가 동작을 바로 끊어 화살만 줄고 안 나갔다
+function fpsShoot() {
+  // 눈 자리·보는 쪽은 카메라가 아니라 조준 값(lookYaw·fpsPitch)으로 구한다: 쏘는 순간은 장면 중간이라 카메라가 3인칭 쪽을 보고 있을 수 있다
+  // (그 카메라로 구하면 화살이 늘 발 앞 땅으로 꽂혔다)
+  const { eye, fwd, right, up } = fpsAim();
+  // 조준원 안 아무 곳 (원 안에 고르게): 가운데에서 spread 각도만큼 벗어난 쪽
+  const off = (local.fpsShotSpread ?? 0) * Math.sqrt(Math.random());
+  const th = Math.random() * Math.PI * 2;
+  const dir = fwd.multiplyScalar(Math.cos(off)).addScaledVector(right, Math.sin(off) * Math.cos(th)).addScaledVector(up, Math.sin(off) * Math.sin(th)).normalize();
+  const at = eye.addScaledVector(dir, 0.3); // 화살 꼬리 (눈 바로 앞, 조준선 위)
+  arrows.shoot(me, true, 0, false, 1, { at, dir, straight: true, view: true, speed: FPS.arrowSpeed });
+  room?.send('duelShot', [at.x, at.y, at.z, dir.x, dir.y, dir.z].map((n) => Math.round(n * 1000) / 1000)); // 친구 화면에도 같은 길로
+  fpsBow.shot();
 }
 function drawBow() {
   // 대결장 1인칭: 누르면 당기기 시작 (쏘는 것은 뗄 때, fpsAimStep)
@@ -2835,12 +2842,14 @@ const input = createInput({
     if (!me) return;
     if (name === 'attack') name = clickAction();
     if (!name) return;
+    if (name === 'menu') { if (onArena) openFpsMenu('main'); return; } // 대결장 메뉴 버튼 (Esc 와 같음)
+    if (name === 'crouch') return; // 대결장 앉기: 누르고 있는 동안 (updateMe 가 본다)
     if (name === 'skill1') { useSkill('strike'); return; } // A: 강타
     if (name === 'skills') { toggleSkillPanel(); return; } // K: 스킬 창
     if (name === 'quests') { toggleQuestPanel(); return; } // J: 퀘스트 창
     if (name === 'behind') { local.recenter = me.targetRot + Math.PI; return; } // V: 누른 순간 보던 쪽의 등 뒤로 스르르 (그 뒤에 돌아도 따라가지 않음)
     if (name === 'jump') {
-      if (onArena) { if (!inAir() && local.hurt <= 0) startAct(ANIM.JUMP); return; } // 대결장: 점프만 (공중제비 없음)
+      if (onArena) { if (!inAir() && local.hurt <= 0 && !local.crouch) startAct(ANIM.JUMP); return; } // 대결장: 점프만 (공중제비 없음, 앉아서는 못 뜀)
       // 더블 점프: 떠 있는 동안 한 번 더 누르면 앞으로 공중제비
       const up = actTime(ANIM.JUMP) - local.actLeft;
       if (local.act === ANIM.JUMP && local.actLeft > 0 && up > 0.12 && up < 0.7) {
@@ -3994,6 +4003,8 @@ function aimTurn(inp, dt) {
 function updateMe(dt) {
   const inp = input.read();
   let anim = ANIM.IDLE;
+  // 대결장 앉기: C 를 꾹 누르는 동안 (떠 있을 때·맞는 중에는 안 됨). 느리게 걷고 달리지 못하며, 눈높이·몸이 낮아진다
+  local.crouch = fpsOn() && input.holding('crouch') && !inAir() && local.hurt <= 0;
   if (local.hurt > 0) local.hurt -= dt;
   updateStats(dt);
   updateSkills(dt);
@@ -4104,7 +4115,7 @@ function updateMe(dt) {
     const sn = Math.sin(moveYaw());
     const wx = inp.x * c + inp.z * sn;
     const wz = -inp.x * sn + inp.z * c;
-    const speed = (inp.run ? RUN_SPEED : WALK_SPEED * Math.max(0.45, inp.mag)) * race.slow(); // 경주장에서 친구에게 잡히면 느려진다
+    const speed = local.crouch ? WALK_SPEED * FPS.crouchSpeed : (inp.run ? RUN_SPEED : WALK_SPEED * Math.max(0.45, inp.mag)) * race.slow(); // 경주장에서 친구에게 잡히면 느려진다
     const extra = lifeSpots.length ? [...LIFE_COLLIDERS] : [];
     for (const m of hereMonsters()) extra.push(...m.colliders()); // 날개콩은 지나갈 수 없음
     for (const { char } of others.values()) extra.push({ x: char.x, z: char.z, r: PLAYER_RADIUS });
@@ -4144,7 +4155,7 @@ function updateMe(dt) {
     });
     local.chairPush = pushChair >= 0 ? (local.chairPush ?? 0) + dt : 0;
     me.setPose(nx, nz, Math.atan2(wx, wz));
-    anim = inp.run ? ANIM.RUN : ANIM.WALK;
+    anim = local.crouch ? ANIM.CROUCH_WALK : inp.run ? ANIM.RUN : ANIM.WALK;
     if (local.holePush > HOLE_JUMP_AFTER && local.actLeft <= 0) { local.holePush = 0; startAct(ANIM.JUMP); }
     if (local.stumpPush > SIT_AFTER && pushStump >= 0 && local.actLeft <= 0) { local.stumpPush = 0; sitOn(pushStump); }
     if (local.chairPush > SIT_AFTER && pushChair >= 0 && local.actLeft <= 0) { local.chairPush = 0; sitChair(pushChair); }
@@ -4303,6 +4314,7 @@ function updateMe(dt) {
     if (buildOpen) { const g = signOf(buildOpen); if (onField || Math.hypot(me.x - g.x, me.z - g.z) > BUILD_REACH + 1.5) closeBuild(); }
     if (ui.pickBtn.dataset.label !== label) { ui.pickBtn.dataset.label = label; ui.pickBtn.innerHTML = label; }
   }
+  if (local.crouch && anim === ANIM.IDLE) anim = ANIM.CROUCH;
   if (local.actLeft > 0) {
     local.actLeft -= dt;
     anim = local.act;
@@ -4621,6 +4633,7 @@ function frame() {
   }
   const hideCursor = fps && !fpsMenuOpen();
   if (canvas.style.cursor !== (hideCursor ? 'none' : '')) canvas.style.cursor = hideCursor ? 'none' : ''; // 1인칭: 커서 대신 가운데 조준선
+  local.crouchK = (local.crouchK ?? 0) + ((local.crouch ? 1 : 0) - (local.crouchK ?? 0)) * Math.min(1, realDt * 12); // 앉고 일어설 때 눈높이가 부드럽게
   fpsBow.update(realDt, { on: fps, moving: fps && input.read().mag > 0, ready: local.arrows > 0 && !local.reloadAt, draw: fpsDraw() });
   // 멀리 볼수록 안개를 옅게 (멀리 빼도 내 주변이 뿌옇게 되지 않게)
   scene.fog.density = FOG_DENSITY / Math.max(1, cam.zoom * camScale);

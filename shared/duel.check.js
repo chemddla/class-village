@@ -14,7 +14,7 @@ DUEL_SLOT_X.forEach((x, k) => {
   for (const [dx, dz] of [[-ARENA.hx, -ARENA.hz], [ARENA.hx, ARENA.hz]]) assert.ok(Math.abs(toCm(x + dx)) < 32767 && Math.abs(toCm(ARENA.z + dz)) < 32767);
   // 시작 자리는 걸을 수 있고, 울타리 밖·포탈 기둥은 막힌다
   for (const team of [0, 1]) for (let i = 0; i < 2; i++) { const s = duelSpawn(k, team, i, 2); assert.ok(!isBlocked(s.x, s.z), `${k} ${team} ${i}`); }
-  assert.ok(!isBlocked(x, ARENA.z + 2.5)); // 가운데 바위 앞 빈 곳
+  assert.ok(!isBlocked(x, ARENA.z + 6)); // 가운데 바위 더미 앞 빈 곳
   assert.ok(isBlocked(x + ARENA.hx + 0.1, ARENA.z) && isBlocked(x, ARENA.z - ARENA.hz - 0.1));
   // 엄폐물: 걸어서는 못 지나가고, 화살은 엄폐물 높이까지만 막힌다
   for (const c of COVERS) {
@@ -22,7 +22,7 @@ DUEL_SLOT_X.forEach((x, k) => {
     assert.ok(arenaShotBlocked(x + c.x, ARENA.z + c.z, c.h - 0.1) && !arenaShotBlocked(x + c.x, ARENA.z + c.z, c.h + 0.1));
     assert.equal(arenaShotBlocked(x + c.x, ARENA.z + c.z, 0.7), c.kind !== 'bush', c.kind); // 조준해 쏜 화살 높이 (약 0.7m): 덤불만 넘어간다
   }
-  assert.ok(!arenaShotBlocked(x + 2.5, ARENA.z, 1.4) && arenaShotBlocked(x + ARENA.hx + 0.5, ARENA.z, 0.3));
+  assert.ok(!arenaShotBlocked(x + 4.5, ARENA.z, 1.4) && arenaShotBlocked(x + ARENA.hx + 0.5, ARENA.z, 0.3));
   // 다음 방 대결장과 겹치지 않는다 (자리 간격 60m)
   assert.ok(duelSlot(x + ARENA.hx, ARENA.z) === k && duelSlot(x - ARENA.hx, ARENA.z) === k);
   const e = duelExit(k);

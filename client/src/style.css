@@ -151,10 +151,12 @@ button, input, textarea, select { font-family: inherit; }
 }
 #actions button span { font-size: 12px; font-weight: 800; white-space: nowrap; }
 #actions button:active { transform: translateY(3px); box-shadow: 0 3px 0 rgba(74, 59, 42, 0.15); }
-.emotes, .main-btns { display: flex; gap: 8px; align-items: flex-end; }
-.emotes button { width: 58px; height: 58px; font-size: 22px; }
-.main-btns button { width: 84px; height: 84px; font-size: 30px; }
-.main-btns button.small { width: 66px; height: 66px; font-size: 24px; }
+.emotes, .main-btns, .duel-btns { display: flex; gap: 8px; align-items: flex-end; }
+.emotes button, #actions .duel-btns.top button { width: 58px; height: 58px; font-size: 22px; }
+.main-btns button, .duel-btns button { width: 84px; height: 84px; font-size: 30px; }
+.main-btns button.small, .duel-btns button.small { width: 66px; height: 66px; font-size: 24px; }
+/* 활쏘기 대결장: 마을 버튼 대신 활쏘기 버튼만 */
+#actions.duel .emotes, #actions.duel .main-btns, #actions:not(.duel) .duel-btns { display: none; }
 
 #actions button.dim { opacity: 0.7; }
 
