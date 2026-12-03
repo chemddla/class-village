@@ -588,6 +588,19 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 #aim-ring { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; border: 2px solid rgba(255, 255, 255, 0.85); border-radius: 50%;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25), inset 0 0 0 1px rgba(0, 0, 0, 0.25); pointer-events: none; z-index: 5; display: none; }
 #aim-ring.drawn { border-color: #ffe14d; }
+/* 활쏘기 대결 메뉴 (Esc) · 처음 들어올 때 조작법: 화면 가운데 */
+#fps-menu { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 40; width: min(340px, calc(100% - 32px));
+  display: flex; flex-direction: column; gap: 8px; text-align: center; }
+#fps-menu.hidden { display: none; }
+#fps-menu h3 { margin: 0 0 4px; }
+#fps-menu button { padding: 10px; font-size: 16px; }
+#fps-menu .quit { background: #e8584a; color: #fff; }
+#fps-menu .party-btns { display: flex; gap: 8px; }
+#fps-menu .party-btns button { flex: 1; }
+.fps-keys { border-collapse: collapse; width: 100%; text-align: left; font-size: 15px; }
+.fps-keys th { padding: 4px 10px 4px 0; white-space: nowrap; width: 1%; }
+.fps-keys td { padding: 4px 0; }
+.fps-keys kbd { display: inline-block; padding: 2px 8px; border-radius: 6px; background: #fff; border: 1px solid #ccc; border-bottom-width: 3px; font-family: inherit; font-weight: 600; font-size: 13px; line-height: 1.4; }
 #duel-hit { position: fixed; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px; pointer-events: none; opacity: 0; z-index: 30; }
 #duel-hit::before, #duel-hit::after { content: ''; position: absolute; left: 50%; top: 0; width: 4px; height: 100%; margin-left: -2px; border-radius: 2px; background: #fff; box-shadow: 0 0 3px #0009; transform: rotate(45deg); }
 #duel-hit::after { transform: rotate(-45deg); }

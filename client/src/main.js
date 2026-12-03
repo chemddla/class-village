@@ -32,7 +32,7 @@ import { bodyHit } from './duel-hit.js';
 import { EQUIPMENT } from './villager/equipment.js';
 import { createInput } from './input.js';
 import { fossilIconHtml } from './fossil-art.js';
-import { setCurveCenter, curveDrop, terrainH, HOLE, VIEW, viewReach, setLines } from './materials.js';
+import { setCurveCenter, setCurveStrength, CURVE_STRENGTH, curveDrop, terrainH, HOLE, VIEW, viewReach, setLines } from './materials.js';
 import { FX } from './fx.js';
 import { canvasTexture } from './villager/textures.js';
 import { createPlazaMonsters } from './monsters/plaza-monsters.js';
@@ -218,16 +218,19 @@ function showArena(on) {
   document.getElementById('minimap').classList.toggle('hidden', on || !!inRoom);
   cam.yaw = camGoal.yaw = on ? Math.PI : 0;
   local.fpsPitch = 0;
-  input.setFps(on); // 대결장: WASD 이동 · 마우스 왼쪽 클릭 쏘기
-  if (on) toast('🏹 WASD 로 움직이고 마우스로 조준해요. 왼쪽을 꾹 누르면 시위를 당겨 조준원이 작아지고, 떼면 쏴요 · R 화살 채우기 · Esc 마우스 풀기');
+  setCurveStrength(on ? 0 : CURVE_STRENGTH); // 대결장: 둥근 지평선 끔 (곧게 쏜 화살이 멀수록 아래로 내려 그려져 조준원 아래로 가던 것)
+  input.setFps(on); // 대결장: WASD 이동 · 마우스 왼쪽 클릭 쏘기 · 스페이스 점프
+  if (on) openFpsMenu('first'); else closeFpsMenu();
   renderTut();
 }
 // 대결장 1인칭: 눈높이에서 cam.yaw 반대쪽(+π)을 본다. 마우스 커서가 조준선, 왼쪽 클릭(꾹 누르면 연속)으로 바로 쏜다
 // eye: 눈 높이(m) · turn: 마우스 1px 에 도는 양 · pitchMax: 위아래로 보는 한계 · gap: 다음 화살까지 (초, 서버 DUEL_HIT_GAP 보다 길게)
-const FPS = { eye: 1.3, turn: 0.0032, pitchMax: 1.2, gap: 0.15 };
+// arrowSpeed: 1인칭으로 쏜 화살 속도 (m/초). 보통 화살(24)이면 눈 깜짝할 새 박혀서, 날아가는 모습이 보이게 느리게
+const FPS = { eye: 1.3, turn: 0.0032, pitchMax: 1.2, gap: 0.15, arrowSpeed: 11 };
 const fpsOn = () => onArena && !!me && !duel.down();
 const fpsBow = createFpsBow(scene, camera); // 1인칭으로 든 활 (client/src/fps-bow.js)
 const lookYaw = () => cam.yaw + Math.PI;
+const fpsEye = new THREE.Vector3();
 function fpsTurn(dx, dy) {
   camGoal.yaw = cam.yaw -= dx * FPS.turn;
   local.fpsPitch = THREE.MathUtils.clamp((local.fpsPitch ?? 0) - dy * FPS.turn, -FPS.pitchMax, FPS.pitchMax);
@@ -235,14 +238,73 @@ function fpsTurn(dx, dy) {
 // 마우스가 곧 조준선: 커서는 감추고 마우스를 움직인 만큼 바로 시점이 돈다 (조준선은 늘 화면 가운데라 쏘는 쪽이 마우스를 그대로 따른다)
 // 화면을 누르면 (쏘면서) 마우스를 잡아 화면 끝에 걸리지 않고 끝없이 돈다. Esc 로 풀기. 터치 화면은 끌어서 돈다
 let fpsMouseAt = 0;
+const lockMouse = () => { try { canvas.requestPointerLock?.()?.catch?.(() => {}); } catch { /* 잡기를 못 하는 브라우저 */ } };
 canvas.addEventListener('pointerdown', (e) => {
-  if (e.pointerType !== 'mouse' || !fpsOn() || document.pointerLockElement) return;
-  canvas.requestPointerLock?.()?.catch?.(() => {});
+  if (e.pointerType !== 'mouse' || !fpsOn()) return;
+  if (fpsMenuOpen()) { e.stopImmediatePropagation(); closeFpsMenu(); lockMouse(); return; } // 메뉴가 열려 있으면 화면을 눌러도 쏘지 않고 메뉴만 닫는다
+  if (!document.pointerLockElement) lockMouse();
 }, { capture: true });
 document.addEventListener('mousemove', (e) => {
-  if (!fpsOn() || (document.pointerLockElement !== canvas && e.target !== canvas)) return;
+  if (!fpsOn() || fpsMenuOpen() || (document.pointerLockElement !== canvas && e.target !== canvas)) return;
   fpsMouseAt = performance.now();
   fpsTurn(e.movementX, e.movementY);
+});
+// 대결장 메뉴 (Esc): 마우스를 풀어 보통 포인터로 돌아오고 계속하기 · 조작키 설명 · 기권하기. 처음 들어오면 조작키 설명부터 보여 준다
+// 마우스가 잡혀 있을 때 Esc 는 브라우저가 먼저 마우스를 풀어 버려(키가 안 올 때도 있다), 잡기가 풀린 것으로 메뉴를 연다
+const fpsMenu = document.createElement('div');
+fpsMenu.id = 'fps-menu';
+fpsMenu.className = 'card hidden';
+document.body.appendChild(fpsMenu);
+const FPS_KEYS = [
+  ['W A S D', '움직이기'], ['마우스', '둘러보기 · 조준'], ['왼쪽 버튼 꾹', '시위 당기기 (조준원이 작아져요)'], ['왼쪽 버튼 떼기', '쏘기 (조준원 안으로 날아가요)'],
+  ['스페이스바', '점프'], ['R', '화살 채우기'], ['Esc', '메뉴 (마우스 풀기)'],
+];
+const fpsMenuOpen = () => !fpsMenu.classList.contains('hidden');
+// view: 'main' 메뉴 · 'keys' 조작키 · 'first' 처음 들어왔을 때 조작키 · 'quit' 기권 확인
+function openFpsMenu(view = 'main') {
+  const keys = `<table class="fps-keys">${FPS_KEYS.map(([k, t]) => `<tr><th><kbd>${k}</kbd></th><td>${t}</td></tr>`).join('')}</table>`;
+  fpsMenu.innerHTML = view === 'first'
+    ? `<h3>🏹 활쏘기 대결 조작법</h3>${keys}<p class="party-note">화면을 누르면 마우스가 잡혀 시점을 돌릴 수 있어요</p>
+       <button type="button" class="party-main" data-act="resume">알겠어요!</button>`
+    : view === 'keys'
+      ? `<h3>⌨️ 조작키</h3>${keys}<div class="party-btns"><button type="button" data-act="main">← 뒤로</button><button type="button" class="party-main" data-act="resume">계속하기</button></div>`
+      : view === 'quit'
+        ? `<h3>🏳️ 기권할까요?</h3><p class="party-note">방에서 나가 광장으로 돌아가요.<br>대결 중이면 상대 팀이 이길 수 있어요</p>
+           <div class="party-btns"><button type="button" data-act="main">아니요</button><button type="button" class="party-main quit" data-act="quit">기권하기</button></div>`
+        : `<h3>⏸ 메뉴</h3>
+           <button type="button" class="party-main" data-act="resume">▶ 계속하기</button>
+           <button type="button" data-act="keys">⌨️ 조작키 설명</button>
+           <button type="button" data-act="ask">🏳️ 기권하기</button>`;
+  if (!fpsMenuOpen()) {
+    fpsMenu.classList.remove('hidden');
+    local.fpsAimAt = 0; // 당기던 시위는 푼다
+    input.enable(false);
+  }
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+function closeFpsMenu() {
+  if (!fpsMenuOpen()) return;
+  fpsMenu.classList.add('hidden');
+  if (document.activeElement !== chatInput) input.enable(true);
+}
+fpsMenu.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  const act = b.dataset.act;
+  if (act === 'resume') { closeFpsMenu(); if (fpsOn()) lockMouse(); }
+  else if (act === 'keys' || act === 'main') openFpsMenu(act);
+  else if (act === 'ask') openFpsMenu('quit');
+  else if (act === 'quit') { closeFpsMenu(); room?.send('duelLeave'); }
+});
+let fpsUnlockAt = 0;
+document.addEventListener('pointerlockchange', () => {
+  if (document.pointerLockElement || !onArena) return;
+  fpsUnlockAt = performance.now();
+  if (fpsOn() && !fpsMenuOpen()) openFpsMenu();
+});
+addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !fpsOn() || document.pointerLockElement || performance.now() - fpsUnlockAt < 400) return; // 잡기가 풀리며 같이 온 Esc 는 무시
+  if (fpsMenuOpen()) closeFpsMenu(); else openFpsMenu();
 });
 
 // ── 화면 요소 ──
@@ -515,7 +577,7 @@ function hitFx(char, action) {
     const r = Math.tan((local.fpsShotSpread ?? 0) * Math.sqrt(Math.random())) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const th = Math.random() * Math.PI * 2;
     const ray = new THREE.Vector3(r * Math.cos(th) / camera.aspect, r * Math.sin(th), 0.5).unproject(camera).sub(camera.position).normalize();
-    arrows.shoot(me, true, -p, false, 1, { at: camera.position.clone().addScaledVector(ray, 0.3), dir: ray, straight: true, view: fpsBow.tail() });
+    arrows.shoot(me, true, -p, false, 1, { at: camera.position.clone().addScaledVector(ray, 0.3), dir: ray, straight: true, view: fpsBow.tail(), speed: FPS.arrowSpeed });
     fpsBow.shot();
     return;
   }
@@ -2756,6 +2818,7 @@ const input = createInput({
     if (name === 'quests') { toggleQuestPanel(); return; } // J: 퀘스트 창
     if (name === 'behind') { local.recenter = me.targetRot + Math.PI; return; } // V: 누른 순간 보던 쪽의 등 뒤로 스르르 (그 뒤에 돌아도 따라가지 않음)
     if (name === 'jump') {
+      if (onArena) { if (!inAir() && local.hurt <= 0) startAct(ANIM.JUMP); return; } // 대결장: 점프만 (공중제비 없음)
       // 더블 점프: 떠 있는 동안 한 번 더 누르면 앞으로 공중제비
       const up = actTime(ANIM.JUMP) - local.actLeft;
       if (local.act === ANIM.JUMP && local.actLeft > 0 && up > 0.12 && up < 0.7) {
@@ -2764,6 +2827,7 @@ const input = createInput({
       } else startAct(ANIM.JUMP);
     }
     else if (name === 'dodge') {
+      if (onArena) return; // 대결장: 구르기 없음 (스페이스바는 점프)
       // 맞는 중·쿨타임·떠 있는 동안(점프·공중 공격·내리찍기 착지 전)에는 못 한다.
       // 땅에서 하는 공격은 휘두르는 도중이라도 끊고 바로 구른다 (끊긴 공격은 맞히지 않는다)
       // 방향키(조이스틱)를 누르고 있으면 그쪽으로, 아니면 보던 쪽(정면)으로
@@ -4521,7 +4585,7 @@ function frame() {
   }
   if (fps) {
     const p = local.fpsPitch ?? 0;
-    const y = me.root.position.y + FPS.eye;
+    const y = me.villager.root.getWorldPosition(fpsEye).y + FPS.eye; // 점프하면 뛰어오른 만큼 눈도 올라간다
     camera.position.set(me.x, y, me.z);
     camera.lookAt(me.x + Math.sin(lookYaw()) * Math.cos(p), y + Math.sin(p), me.z + Math.cos(lookYaw()) * Math.cos(p));
     me.label.visible = false;
@@ -4534,7 +4598,8 @@ function frame() {
     if (aimRing.style.width !== `${d}px`) aimRing.style.width = aimRing.style.height = `${d}px`;
     aimRing.classList.toggle('drawn', fpsDraw() >= 1);
   }
-  if (canvas.style.cursor !== (fps ? 'none' : '')) canvas.style.cursor = fps ? 'none' : ''; // 1인칭: 커서 대신 가운데 조준선
+  const hideCursor = fps && !fpsMenuOpen();
+  if (canvas.style.cursor !== (hideCursor ? 'none' : '')) canvas.style.cursor = hideCursor ? 'none' : ''; // 1인칭: 커서 대신 가운데 조준선
   fpsBow.update(realDt, { on: fps, moving: fps && input.read().mag > 0, ready: local.arrows > 0 && !local.reloadAt, draw: fpsDraw() });
   // 멀리 볼수록 안개를 옅게 (멀리 빼도 내 주변이 뿌옇게 되지 않게)
   scene.fog.density = FOG_DENSITY / Math.max(1, cam.zoom * camScale);

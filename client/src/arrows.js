@@ -11,7 +11,7 @@ const SCALE = 1.7; // 캐릭터 크기 배율 (character.js 와 같게)
 const OUTLINE_SCALE = 0.65;
 // 1인칭으로 쏜 내 화살 (opts.view): 활에 메긴 화살과 같은 크기(from)로 떠나 멀어질수록 to 배까지 커진다 (dist m 에서 다 큼)
 // 뒤에서 보면 작은 점이라 날아가는 모습이 안 보여서. 윤곽선은 없다 (눈앞이라 굵게 보인다). 맞는 판정은 크기와 상관없다
-const VIEW = { from: 1.15, to: SCALE * 2.5, dist: 5, merge: 2 }; // merge: 활 자리(opts.from)에서 이만큼 날아가면 조준선 위로 붙는다 (m)
+const VIEW = { from: 1.15, to: SCALE * 2.5, dist: 5, merge: 3 }; // merge: 활 자리(opts.from)에서 이만큼 날아가면 조준선 위로 붙는다 (m)
 const GRAVITY = 1.2; // 아주 살짝만 떨어진다 (m/초²): 사거리(20m) 끝까지 거의 땅과 나란히 날아간다
 // 시위를 덜 당겨 쏜 화살 (power: 당긴 정도 0~1, 끝까지 당기면 1)
 //  느리게 나가고 빨리 떨어져 사거리 안에서 땅에 꽂힌다: 거의 안 당기면 3m 쯤, 반쯤 당기면 6m 쯤, 80% 당기면 13m 쯤
@@ -216,8 +216,9 @@ export function createArrows(scene, hit, onBurst, coverRay = null) {
     // power: 화살 시위를 당긴 정도 0~1 (WEAK 참고), 볼은 크기 배수 (다 모아 쏘면 BOLT.big: 터지는 둘레도 그만큼)
     // opts.at: 출발 자리 (안 주면 활 손잡이) · opts.dir: 날아갈 방향 (주면 pitch·바라보는 쪽 대신) · opts.straight: 떨어지지 않고 곧게 (대결장 1인칭 조준점)
     // opts.pierce: 맞힌 뒤에도 사라지지 않고 꿰뚫고 지나가는 횟수 · opts.dmg: 피해 배수 (활 강타)
+    // opts.speed: 날아가는 속도 (m/초, 안 주면 ARROW.speed. 대결장 1인칭은 눈에 보이게 느리게)
     // opts.view: 1인칭 내 화살: 그림은 view(활에 메긴 꼬리 자리)에서 떠나 VIEW.merge m 안에 opts.at→dir 길(조준선)로 붙고, 멀어질수록 크게 그린다
-    shoot(char, mine, pitch = 0, bolt = false, power = 1, { pierce = 0, dmg = 1, at: from = null, dir: aim = null, straight = false, view = null } = {}) {
+    shoot(char, mine, pitch = 0, bolt = false, power = 1, { pierce = 0, dmg = 1, at: from = null, dir: aim = null, straight = false, view = null, speed = 0 } = {}) {
       const mesh = bolt ? makeBolt() : makeArrow();
       if (bolt) mesh.scale.setScalar(power);
       if (!bolt && !view) {
@@ -246,7 +247,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null) {
         pos.z -= off.z;
       }
       pos.y += curveDrop(at.x, at.z);
-      const a = { mesh, pos, vel: dir.clone().multiplyScalar(bolt ? BOLT.speed : ARROW.speed * (1 - (1 - WEAK.speed) * weak)), dir: dir.clone().setY(0).normalize(), from: char, mine, flown: 0, stuck: -1, bolt, size: bolt ? power : 1, power: bolt ? 1 : power, off, age: 0,
+      const a = { mesh, pos, vel: dir.clone().multiplyScalar(bolt ? BOLT.speed : (speed || ARROW.speed) * (1 - (1 - WEAK.speed) * weak)), dir: dir.clone().setY(0).normalize(), from: char, mine, flown: 0, stuck: -1, bolt, size: bolt ? power : 1, power: bolt ? 1 : power, off, age: 0,
         gravity: straight ? 0 : GRAVITY + WEAK.gravity * weak ** 1.5, // 거의 다 당겼으면 조금만 더 떨어진다
         pierce, dmg, struck: new Set(), view: !!view, viewOff: view ? view.clone().sub(pos) : null }; // struck: 이미 맞힌 대상 (꿰뚫고 지나가는 동안 다시 맞지 않게)
       place(a);

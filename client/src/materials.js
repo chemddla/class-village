@@ -66,6 +66,12 @@ export const TREE_TALL = 22; // 나무(키 5~6m)는 보이는 거리에 이만�
 // × 0.7: 다 보이는 거리보다 줄여 그린다 (안개 속 먼 것만 빠져 거의 티가 안 나는데, 마을에서 그리기 횟수·삼각형 약 −20%, 그리기 시간 −22%)
 const VIEW_SCALE = 0.7;
 export const viewReach = (zoom, aspect) => (35 + 25 * zoom) * Math.sqrt(Math.max(1, aspect / 1.33)) * VIEW_SCALE;
+// 둥근 지평선 세기 바꾸기 (대결장 1인칭은 0: 눈높이에서 곧게 쏜 화살이 멀어질수록 아래로 내려 그려지지 않게)
+export const CURVE_STRENGTH = CURVE.strength;
+export function setCurveStrength(s) {
+  CURVE.strength = s;
+  uniforms.uCurve.value = s;
+}
 export function setCurveCenter(x, z, yaw = 0) {
   CURVE.center.set(x, z);
   CURVE.yaw.set(Math.sin(yaw), Math.cos(yaw));

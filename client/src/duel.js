@@ -86,6 +86,8 @@ export function coverRay(a, b) {
 function buildArenas() {
   const { hx, hz, z } = ARENA;
   const parts = [];
+  // 대결장들 밑 넓은 풀밭: 없으면 울타리 너머가 하늘이라 바닥이 뚫린 것처럼 보였다 (양쪽 대결장 세 곳씩 한 장)
+  for (const sx of [-1, 1]) parts.push(box(400, 0.1, 360, sx * 230, -0.08, z, 0x8cc46c));
   DUEL_SLOT_X.forEach((cx, k) => {
     parts.push(box(hx * 2 + 1.2, 0.6, hz * 2 + 1.2, cx, -0.3, z, 0x8a6a48)); // 흙 가장자리
     parts.push(box(hx * 2 + 1, 0.02, hz * 2 + 1, cx, 0.01, z, 0x9dd17c));
@@ -101,12 +103,28 @@ function buildArenas() {
       if (rnd(s + 2) < 0.75) parts.push(paint(new THREE.ConeGeometry(0.07, 0.25, 4).translate(px, 0.12, pz), 0x6aa84f), paint(new THREE.ConeGeometry(0.06, 0.2, 4).translate(px + 0.08, 0.1, pz + 0.04), 0x7dbb5c));
       else parts.push(blob(0.07, px, 0.1, pz, [0xffffff, 0xffd84d, 0xff9fb8, 0xc6a6f0][Math.floor(rnd(s + 3) * 4)]));
     }
-    // 둘레: 낮은 덤불 울타리
-    const hedge = (x0, z0, len, alongX) => {
-      parts.push(alongX ? box(len, 0.35, 0.5, x0, 0.18, z0, 0x4f8f3d) : box(0.5, 0.35, len, x0, 0.18, z0, 0x4f8f3d));
-      for (let t = -len / 2 + 0.4; t < len / 2; t += 0.8) parts.push(blob(0.34, alongX ? x0 + t : x0, 0.4, alongX ? z0 : z0 + t, 0x5a9c44, 0.8));
+    // 둘레: 나무 울타리 (기둥 + 가로대 두 줄)
+    const fence = (x0, z0, len, alongX) => {
+      const rail = (y) => (alongX ? box(len, 0.1, 0.07, x0, y, z0, 0xb58352) : box(0.07, 0.1, len, x0, y, z0, 0xb58352));
+      parts.push(rail(0.42), rail(0.78));
+      const n = Math.round(len / 2);
+      for (let i = 0; i <= n; i++) {
+        const t = -len / 2 + (i * len) / n;
+        parts.push(box(0.16, 1, 0.16, alongX ? x0 + t : x0, 0.5, alongX ? z0 : z0 + t, 0x8a5f3b));
+        parts.push(paint(new THREE.ConeGeometry(0.115, 0.12, 4).rotateY(Math.PI / 4).translate(alongX ? x0 + t : x0, 1.06, alongX ? z0 : z0 + t), 0x8a5f3b)); // 뾰족한 기둥 머리
+      }
     };
-    for (const s of [-1, 1]) { hedge(cx, z + s * (hz + 0.35), hx * 2 + 1, true); hedge(cx + s * (hx + 0.35), z, hz * 2, false); }
+    for (const s of [-1, 1]) { fence(cx, z + s * (hz + 0.35), hx * 2 + 0.7, true); fence(cx + s * (hx + 0.35), z, hz * 2 + 0.7, false); }
+    // 울타리 밖: 나무 몇 그루 (들어갈 수는 없고 보기만)
+    for (let i = 0; i < 14; i++) {
+      const s = k * 500 + i;
+      const side = i % 4;
+      const out = 4 + rnd(s) * 9;
+      const along = (rnd(s + 1) - 0.5) * 2;
+      const tx = side < 2 ? cx + along * (hx + 8) : cx + (side === 2 ? -1 : 1) * (hx + out);
+      const tz = side < 2 ? z + (side ? 1 : -1) * (hz + out) : z + along * (hz + 8);
+      parts.push(...coverParts({ kind: 'tree', w: 0.7 + rnd(s + 2) * 0.3 }, tx, tz, s));
+    }
     COVERS.forEach((c, i) => parts.push(...coverParts(c, cx + c.x, z + c.z, k * 31 + i)));
   });
   return addOutline(new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), vertexColorToon), 0.02);

@@ -1,6 +1,6 @@
 // 조작: 화면 조이스틱(태블릿) + 방향키(컴퓨터, 같은 방향 두 번 연타 후 누르고 있으면 달리기)
 // Space 회피 구르기(방향키 쪽으로, 안 누르면 정면으로) · C 점프 · Ctrl+1~4 감정 표현 · Q 무기 바꾸기 · R 생활 도구(도끼·곡괭이·낚싯대·잠자리채·삽) 들기 · G 생활 행동(필요한 도구는 알아서 듦) · F 과일나무 흔들기·떨어진 과일 줍기 · V 카메라를 등 뒤로 · I 인벤토리 · B 도감 · Z 공격(꾹 누르면 연속, 활은 누르면 조준·떼면 발사) · A 강타 스킬 · K 스킬 창 · J 퀘스트 창 · 마우스 왼쪽 끌기 시점 돌리기 · 휠 확대/축소
-// 활쏘기 대결장: W·A·S·D(방향키도) 이동 · 마우스로 둘러보기 · 마우스 왼쪽 클릭 쏘기
+// 활쏘기 대결장: W·A·S·D(방향키도) 이동 · 마우스로 둘러보기 · 마우스 왼쪽 클릭 쏘기 · Space 점프 · Esc 메뉴
 const JOY_RADIUS = 58; // 손잡이가 움직일 수 있는 최대 거리(px)
 const RUN_AT = 0.8; // 이만큼 이상 밀면 달리기
 
@@ -54,13 +54,15 @@ export function createInput({ onAction, onOrbit, onZoom }) {
         else lastTap = { dir, t: now };
       }
     }
-    const name = fps && WASD[e.code] ? null : keyAction(e);
+    let name = fps && WASD[e.code] ? null : keyAction(e);
+    if (fps && name === 'dodge') name = 'jump'; // 대결장: 스페이스바는 점프 (구르기 없음)
     if (name) { held.add(name); if (!e.repeat) onAction(name); e.preventDefault(); } // Ctrl+숫자의 브라우저 탭 넘기기도 막는다
   });
   addEventListener('keyup', (e) => {
     const dir = dirOf(e.code) ?? WASD[e.code]; // 누르는 동안 대결장을 나가도 떼면 풀리게
     if (dir) { keys.delete(dir); if (!keys.size) runDir = null; } // 방향키를 다 뗐다 → 멈췄으니 달리기 풀림
     if (ACTION_KEYS[e.code]) held.delete(ACTION_KEYS[e.code]);
+    if (e.code === 'Space') held.delete('jump');
   });
   addEventListener('blur', () => { keys.clear(); held.clear(); runDir = null; });
 
