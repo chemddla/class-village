@@ -2963,6 +2963,8 @@ function warmStep() {
   if (fieldJobs.length) {
     const m = fieldJobs.shift()();
     if (m) { // 마을 몬스터 만들기는 아무것도 돌려주지 않는다
+      // 구구 배 색칠(plaza-monsters.js paintMaterial): 끄레용이 칠하기 시작할 때 만드는 그림 있는 투명 기본 재질
+      if (map) g.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true })));
       m.root.visible = onField;
       fieldMonsters.push(m);
       warmCompile(m.root); // compile 은 숨긴 것도 본다
