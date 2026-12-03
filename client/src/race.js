@@ -5,7 +5,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { PLAYER_RADIUS, PORTAL, resolveMove } from '../../shared/world.js';
 import {
   GRAB, RACE, LOG, SWEEPERS, SWEEP_POST, TILES, HAMMERS, PLAY_PORTAL, RACE_EXITS, PLAYS, FAKE_SHAKE,
+  PUNCHES, ROPE, TURNS, TURN_R, BELT, FANS, FAN, SEESAWS, SEESAW, PILLARS, PILLAR, WATERS, DOORS, DOOR_POSTS, ACORN,
   inRace, raceSlot, slotOff, logsAt, sweepAngle, hammerX, tilesOf, tileAt, tileCenter, tileKind,
+  punchAt, ropeAngle, ropeAt, turnAngle, applesAt, fanOn, seesawTilt, pillarY, groundAt, doorsOf, doorAt, acornAt,
 } from '../../shared/race.js';
 import { paint, vertexColorToon, toon, basic, addOutline } from './materials.js';
 import { makeLabel } from './label.js';
@@ -103,6 +105,12 @@ const CRACK_MAT = basic(0xffffff, { transparent: true, depthWrite: false, map: c
   c.strokeStyle = '#4a3525'; c.lineWidth = 4; c.lineCap = 'round';
   for (const [a, b] of [[[64, 64], [20, 30]], [[64, 64], [110, 40]], [[64, 64], [40, 115]], [[64, 64], [100, 100]], [[30, 40], [10, 70]]]) { c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke(); }
 }) });
+// 종이 문: 크림색 창호지 + 나무 문살
+const PAPER_MAT = toon(0xffffff, { map: canvasTex((c) => {
+  c.fillStyle = '#fff6e2'; c.fillRect(0, 0, 128, 128);
+  c.strokeStyle = '#a0703f'; c.lineWidth = 5; c.strokeRect(3, 3, 122, 122);
+  c.lineWidth = 3; for (const v of [43, 86]) { c.beginPath(); c.moveTo(v, 0); c.lineTo(v, 128); c.moveTo(0, v); c.lineTo(128, v); c.stroke(); }
+}) });
 const JELLY = [0xff9fb8, 0xffd23f, 0x9be38a, 0x8fd3f7, 0xc6a6f0];
 
 function buildCourse(group, labels) {
@@ -114,44 +122,78 @@ function buildCourse(group, labels) {
     group.add(l);
     labels.push(l);
   };
+  // 구간 묶음: 내 앞뒤 가까운 구간만 그리고 움직인다 (먼 구간은 숨겨서 그래픽 부하를 줄인다)
+  const sections = [];
+  const sec = (z0, z1) => { const g = new THREE.Group(); g.userData = { z0, z1 }; group.add(g); sections.push(g); return g; };
   const tilesEnd = TILES.z0 + TILES.rows * TILES.size;
-  const sweepEnd = SWEEPERS.at(-1).z + SWEEPERS.at(-1).disc.r + 0.5;
-  // 바닥: 구간마다 색을 달리 (꽝 발판 자리는 비워 둔다: 발판은 따로)
+  const disc = SWEEPERS.find((s) => s.disc);
+  // 바닥: 구간마다 색을 달리 (꽝 발판·물 구간은 비워 둔다)
   const floor = [];
   const strip = (z0, z1, c) => floor.push(box(R.half * 2, 0.5, z1 - z0, R.x, -0.25, (z0 + z1) / 2, c));
+  const [W1, W2] = WATERS;
   strip(R.z0, R.gate, 0xf3e3c3); // 대기실
-  strip(R.gate, -30, 0xa8d8a0); // ① 통나무
-  strip(-30, sweepEnd, 0xb5c9ef); // ② 빙글 막대
-  strip(sweepEnd, TILES.z0, 0xf3e3c3);
-  strip(tilesEnd, tilesEnd + 2, 0xf3e3c3);
-  strip(tilesEnd + 2, R.finish, 0xf0b9b0); // ④ 흔들 망치
+  strip(R.gate, -103, 0xa8d8a0); // 통나무
+  strip(-103, -84, 0xf5d6a8); // 쿠션 주먹
+  strip(-84, -70, 0xb5c9ef); // 노란 막대
+  strip(-70, -61, 0xd8ecc0); // 줄넘기
+  strip(-61, BELT.z0, 0xe3d6f5); // 회전문
+  strip(BELT.z0, BELT.z1, 0x6f7fb8); // 거꾸로 길 (위에 흐르는 띠)
+  strip(BELT.z1, -16, 0xb5c9ef); // 십자 막대
+  strip(-16, W1.z0, 0xcdeee3); // 선풍기
+  strip(W1.z1, disc.z - disc.disc.r - 0.4, 0xf3e3c3);
+  strip(disc.z - disc.disc.r - 0.4, TILES.z0, 0xb5c9ef); // 원판
+  strip(tilesEnd, W2.z0, 0xf3e3c3); // 종이 문
+  strip(W2.z1, 84, 0xd8ecc0); // 도토리
+  strip(84, R.finish, 0xf0b9b0); // 흔들 망치
   strip(R.finish, R.z1, 0xf3e3c3); // 결승선 뒤
-  // 결승선: 흰·빨강 체크 무늬 띠
   for (let i = 0; i < 12; i++) for (let j = 0; j < 2; j++) floor.push(box(1, 0.52, 0.5, L + 0.5 + i, -0.25, R.finish + 0.25 + j * 0.5, (i + j) % 2 ? 0xffffff : 0xe8584a));
-  // 양옆 낮은 난간 · 앞뒤 벽
-  for (const k of [-1, 1]) floor.push(box(0.3, 0.7, R.z1 - R.z0, R.x + k * (R.half + 0.15), 0.35, (R.z0 + R.z1) / 2, 0xffc531));
+  // 양옆 낮은 난간 (물 구간은 가장자리 기둥만) · 앞뒤 벽
+  const rail = (z0, z1) => { for (const k of [-1, 1]) floor.push(box(0.3, 0.7, z1 - z0, R.x + k * (R.half + 0.15), 0.35, (z0 + z1) / 2, 0xffc531)); };
+  rail(R.z0, W1.z0); rail(W1.z1, W2.z0); rail(W2.z1, R.z1);
   for (const z of [R.z0 - 0.15, R.z1 + 0.15]) floor.push(box(R.half * 2 + 0.6, 0.7, 0.3, R.x, 0.35, z, 0xffc531));
   // 결승선 아치
   for (const k of [-1, 1]) floor.push(box(0.4, 4, 0.4, R.x + k * (R.half + 0.2), 2, R.finish, 0xe8584a));
   floor.push(box(R.half * 2 + 0.8, 0.6, 0.5, R.x, 4.2, R.finish, 0xffffff));
-  // 빙글 막대 가운데 기둥 · 흔들 망치 틀 (양옆 기둥 + 가로대, 망치마다 색)
+  // 움직이지 않는 틀은 모두 바닥과 한 덩어리로 (그리는 횟수를 줄인다)
   for (const s of SWEEPERS) floor.push(...sweeperParts(s).post.map((g) => g.translate(R.x, 0, s.z)));
   for (const h of HAMMERS) {
     const c = HAMMER_FRAME[h.kind];
     for (const k of [-1, 1]) floor.push(box(0.35, HAMMER_Y + HAMMER_ARM + 0.4, 0.35, R.x + k * (R.half + 0.2), (HAMMER_Y + HAMMER_ARM + 0.4) / 2, h.z, c));
     floor.push(box(R.half * 2 + 0.8, 0.35, 0.35, R.x, HAMMER_Y + HAMMER_ARM + 0.2, h.z, c));
   }
+  for (const p of PUNCHES) floor.push(box(0.5, 1.6, 1.8, R.x + p.side * (R.half + 0.4), 0.8, p.z, 0x8fd3f7)); // 쿠션 주먹 받침
+  for (const k of [-1, 1]) { // 줄넘기 허수아비
+    const x = R.x + k * (R.half + 0.4);
+    floor.push(paint(new THREE.CylinderGeometry(0.12, 0.12, 2, 8).translate(x, 1, ROPE.z), 0x8c6a4f), box(0.12, 0.12, 1.4, x, 1.5, ROPE.z, 0x8c6a4f));
+    floor.push(paint(new THREE.SphereGeometry(0.45, 12, 10).translate(x, 2.3, ROPE.z), 0xf3d9a4), paint(new THREE.CylinderGeometry(0.6, 0.5, 0.3, 12).translate(x, 2.75, ROPE.z), 0xe8a33a));
+  }
+  for (const z of [BELT.z0, BELT.z1]) floor.push(paint(new THREE.CylinderGeometry(0.35, 0.35, R.half * 2, 12).rotateZ(Math.PI / 2).translate(R.x, 0.05, z), 0x6f7fb8)); // 거꾸로 길 양끝 굴대
+  for (const z of FANS) floor.push(box(0.5, 1.4, 0.5, L - 0.6, 0.7, z, 0x8c6a4f), paint(new THREE.TorusGeometry(1.25, 0.08, 6, 24).rotateY(Math.PI / 2).translate(L - 0.3, 1.6, z), 0xffffff));
+  for (const s of SEESAWS) floor.push(box(0.7, 4.2, 2.2, R.x, -2, s.z, 0x8c6a4f)); // 시소 받침 (물속에서 올라온다)
+  for (const x of [...DOOR_POSTS, L, L + R.half * 2]) floor.push(box(0.3, 2.7, 0.4, x, 1.35, DOORS.z, 0x8c6a4f)); // 종이 문 틀
+  floor.push(box(R.half * 2 + 0.4, 0.35, 0.45, R.x, 2.8, DOORS.z, 0x6f4a26));
   group.add(solid(floor));
-  // 아래 멀리 물 (꽝 발판 틈으로 보인다)
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(240, 360).rotateX(-Math.PI / 2), basic(0x7fc8e8));
+  // 아래 멀리 물 (꽝 발판·물 구간 틈으로 보인다)
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(240, 420).rotateX(-Math.PI / 2), basic(0x7fc8e8));
   water.position.set(R.x, -4, (R.z0 + R.z1) / 2);
   group.add(water);
 
   sign('⏳ 출발 대기실', R.gate - 3);
-  sign('① 굴러오는 통나무: 옆으로 피하거나 점프!', -31);
-  sign('② 빙글 막대: 점프로 넘어요 (원판 위에서는 몸이 돌아가요)', -28.5);
-  sign('③ 꽝 발판: 진짜 발판을 찾아요', TILES.z0 - 1.5);
-  sign('④ 흔들 망치: 때를 보고 지나가요', tilesEnd + 2.5);
+  sign('🪵 굴러오는 통나무: 옆으로 피하거나 점프!', R.gate + 4);
+  sign('🥊 쿠션 주먹: 움츠리면 곧 튀어나와요', -102);
+  sign('🌀 빙글 막대: 다가올 때 점프!', -83);
+  sign('🪢 줄넘기: 줄이 발밑에 올 때 점프!', -69.5);
+  sign('🚪 회전문: 빈칸으로 쏙!', -59.5);
+  sign('↩️ 거꾸로 길: 사과를 피하며 힘껏!', BELT.z0 - 0.5);
+  sign('🌀 십자 막대: 끝 공도 조심!', -29.5);
+  sign('🌸 선풍기: 바람이 옆으로 밀어요', -15.5);
+  sign('⚖️ 시소: 가운데로 건너요', W1.z0 - 1);
+  sign('💿 빙글 원판: 서면 몸이 돌아가요', disc.z - disc.disc.r - 0.5);
+  sign('❓ 꽝 발판: 진짜 발판을 찾아요', TILES.z0 - 1.5);
+  sign('📜 종이 문: 진짜 종이 문을 찾아요', DOORS.z - 3.5);
+  sign('🏛️ 오르락 기둥: 올라온 기둥으로!', W2.z0 - 1);
+  sign('🌰 도토리: 그림자를 피해요', W2.z1 + 1.5);
+  sign('🔨 흔들 망치: 때를 보고 지나가요', 84.5);
   const finish = makeLabel('🏁 결승선', { bg: 'rgba(255,240,240,0.95)', size: 1 });
   finish.userData.base = new THREE.Vector3(R.x, 5.2, R.finish);
   group.add(finish);
@@ -162,39 +204,96 @@ function buildCourse(group, labels) {
   group.add(gate);
 
   // 굴러오는 통나무 (한꺼번에 보이는 수만큼 만들어 두고 돌려쓴다)
+  const logSec = sec(R.gate, -103);
   const logGeo = logGeometry(LOG_LEN);
   const logs = Array.from({ length: Math.ceil((LOG.from - LOG.to) / LOG.speed / LOG.every) + 1 }, () => {
     const m = addOutline(new THREE.Mesh(logGeo, vertexColorToon), 0.02);
-    group.add(m);
+    logSec.add(m);
     return m;
   });
-  // 끝에서 부서진 통나무 토막 (부서지는 중인 통나무 수만큼 묶음)
   const chunkGeo = logGeometry(LOG_LEN / CHUNKS - 0.08);
   const chunks = Array.from({ length: Math.ceil(LOG_BREAK / LOG.every) + 1 }, () => Array.from({ length: CHUNKS }, () => {
     const m = addOutline(new THREE.Mesh(chunkGeo, vertexColorToon), 0.02);
     m.visible = false;
-    group.add(m);
+    logSec.add(m);
     return m;
   }));
-  // 빙글 막대: 도는 부분 (+ 원판)
+  // 쿠션 주먹: 받침에서 안쪽(+x 가 길 가운데)으로 막대가 늘어나고 끝에 쿠션
+  const punchSec = sec(-103, -84);
+  const punches = PUNCHES.map((p) => {
+    const g = new THREE.Group();
+    g.position.set(R.x + p.side * R.half, 0, p.z);
+    g.rotation.y = p.side > 0 ? Math.PI : 0;
+    const rod = addOutline(new THREE.Mesh(merged(stripes(0.12, 1, 4, 0xffffff, 0x6fc1ff).map((s) => s.rotateZ(Math.PI / 2).translate(0.5, 0.8, 0))), vertexColorToon), 0.015);
+    const fist = addOutline(new THREE.Mesh(ball(0.8, 0, 0.8, 0, p.i % 2 ? 0xffd23f : 0xff8fb1).scale(0.6, 1, 1.25), vertexColorToon), 0.02);
+    g.add(rod, fist);
+    punchSec.add(g);
+    return { rod, fist };
+  });
+  // 빙글 막대: 도는 부분 (+ 원판). 막대마다 구간
   const sweepers = SWEEPERS.map((s) => {
+    const r = (s.disc?.r ?? s.len + (s.tip ?? 0)) + 1;
+    const g = sec(s.z - r, s.z + r);
     const p = sweeperParts(s);
     const spin = new THREE.Group();
     spin.position.set(R.x, 0, s.z);
     spin.add(...p.spin);
-    group.add(spin);
-    if (p.disc) { p.disc.position.set(R.x, 0, s.z); group.add(p.disc); }
+    g.add(spin);
+    if (p.disc) { p.disc.position.set(R.x, 0, s.z); g.add(p.disc); }
     return { spin, disc: p.disc, tips: p.tips ?? [] };
   });
-  // 흔들 망치: 가로대에 매달린 자루 + 머리
-  const hammers = HAMMERS.map((h) => {
-    const g = new THREE.Group();
-    g.position.set(R.x, HAMMER_Y + HAMMER_ARM, h.z);
-    g.add(solid(hammerParts(h)));
-    group.add(g);
-    return g;
+  // 줄넘기 줄: 축(높이 ROPE.y)을 따라 처진 줄이 돈다
+  const ropeSec = sec(ROPE.z - 3, ROPE.z + 3);
+  const pts = [];
+  for (let i = 0; i <= 24; i++) { const x = -R.half - 0.4 + (i / 24) * (R.half * 2 + 0.8); pts.push(new THREE.Vector3(x, -ROPE.r * (1 - (x / (R.half + 0.4)) ** 2), 0)); }
+  const rope = addOutline(new THREE.Mesh(paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.07, 6), 0xe8584a), vertexColorToon), 0.01);
+  rope.position.set(R.x, ROPE.y, ROPE.z);
+  ropeSec.add(rope);
+  // 회전문
+  const turnSec = sec(-60, -48);
+  const turns = TURNS.map((d, i) => {
+    const parts = [paint(new THREE.CylinderGeometry(0.2, 0.2, 1.7, 10).translate(0, 0.85, 0), 0xffffff), ball(0.3, 0, 1.8, 0, 0xffd23f)];
+    for (let k = 0; k < 4; k++) parts.push(box(TURN_R - 0.2, 1.1, 0.14, (TURN_R - 0.2) / 2 + 0.15, 0.7, 0, i % 2 ? 0x9be38a : 0xc6a6f0).rotateY(k * Math.PI / 2));
+    const m = solid(parts);
+    m.position.set(d.x, 0, d.z);
+    turnSec.add(m);
+    return m;
+  });
+  // 거꾸로 길: 흐르는 무늬 띠 + 굴러오는 사과
+  const beltSec = sec(BELT.z0, BELT.z1);
+  const beltTex = canvasTex((c) => {
+    c.fillStyle = '#ffe9a8'; c.fillRect(0, 0, 128, 128);
+    c.strokeStyle = '#f0a04b'; c.lineWidth = 16; c.lineJoin = 'round';
+    c.beginPath(); c.moveTo(14, 90); c.lineTo(64, 40); c.lineTo(114, 90); c.stroke(); // 출발 쪽(-z)을 가리키는 꺾쇠
+  });
+  beltTex.wrapS = beltTex.wrapT = THREE.RepeatWrapping;
+  beltTex.repeat.set(3, (BELT.z1 - BELT.z0) / 4);
+  const belt = new THREE.Mesh(new THREE.PlaneGeometry(R.half * 2 - 0.2, BELT.z1 - BELT.z0).rotateX(-Math.PI / 2), toon(0xffffff, { map: beltTex }));
+  belt.position.set(R.x, 0.01, (BELT.z0 + BELT.z1) / 2);
+  beltSec.add(belt);
+  const appleGeo = merged([ball(BELT.apple, 0, 0, 0, 0xe8584a), paint(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 6).translate(0, 0.6, 0), 0x6f4a26), paint(new THREE.SphereGeometry(0.18, 8, 6).scale(1.4, 0.4, 0.8).translate(0.2, 0.68, 0), 0x7cc35a)]);
+  const apples = BELT.lanes.map(() => { const m = addOutline(new THREE.Mesh(appleGeo, vertexColorToon), 0.02); beltSec.add(m); return m; });
+  // 꽃 선풍기: 꽃잎 날개 + 바람 줄기 (줄기는 한 번에 그리는 InstancedMesh)
+  const fanSec = sec(-16, 0);
+  const fanGeo = [paint(new THREE.SphereGeometry(0.32, 12, 8).scale(0.6, 1, 1), 0xffd23f)];
+  for (let k = 0; k < 5; k++) fanGeo.push(paint(new THREE.SphereGeometry(0.5, 10, 8).scale(0.25, 1, 0.55).translate(0, 0.65, 0).rotateX(k * 2 * Math.PI / 5), 0xff9fb8));
+  const fanMerged = merged(fanGeo);
+  const fans = FANS.map((z) => { const m = addOutline(new THREE.Mesh(fanMerged, vertexColorToon), 0.015); m.position.set(L - 0.3, 1.6, z); fanSec.add(m); return m; });
+  const STREAKS = 18;
+  const streaks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.9, 0.07, 0.07), basic(0x6fc1ff, { transparent: true, opacity: 0.8 }), STREAKS);
+  streaks.frustumCulled = false;
+  streaks.userData.seed = Array.from({ length: STREAKS }, (_, i) => ({ ph: (i * 0.37) % 1, y: 0.5 + ((i * 0.61) % 1) * 1.8, z: FANS[i % 2] + (((i * 0.83) % 1) - 0.5) * 2.4 }));
+  fanSec.add(streaks);
+  // 시소 널빤지
+  const seeSec = sec(W1.z0, W1.z1);
+  const seesaws = SEESAWS.map((s) => {
+    const m = solid([box(SEESAW.half * 2, 0.35, SEESAW.depth, 0, 0, 0, s.k % 2 ? 0xffc531 : 0x8fd3f7), box(0.5, 0.37, SEESAW.depth + 0.02, 0, 0, 0, 0xffffff)]);
+    m.position.set(R.x, 0.2, s.z);
+    seeSec.add(m);
+    return m;
   });
   // 꽝 발판 (진짜·꽝은 똑같이 보인다). 줄마다 모양: 색 발판 · 물음표 흔들 발판 · 젤리
+  const tileSec = sec(TILES.z0, tilesEnd);
   const tileGeo = paint(new THREE.BoxGeometry(TILES.size - 0.15, 0.4, TILES.size - 0.15), 0xffffff);
   const jellyGeo = paint(new THREE.CapsuleGeometry(0.6, 2.4, 4, 12).rotateZ(Math.PI / 2).scale(1, 0.55, 2.7), 0xffffff);
   const tiles = Array.from({ length: TILES.cols * TILES.rows }, (_, i) => {
@@ -217,10 +316,50 @@ function buildCourse(group, labels) {
       m.add(q, crack);
       m.userData.crack = crack;
     }
-    group.add(m);
+    tileSec.add(m);
     return m;
   });
-  return { gate, logs, chunks, sweepers, hammers, tiles };
+  // 종이 문 다섯 (진짜·가짜 똑같이 보인다). 아래 경첩으로 뒤로 넘어간다
+  const doorSec = sec(DOORS.z - 3, DOORS.z + 3);
+  const doorGeo = new THREE.BoxGeometry(DOORS.w - 0.1, 2.45, 0.08).translate(0, 1.23, 0);
+  const doors = DOORS.xs.map((x) => {
+    const d = addOutline(new THREE.Mesh(doorGeo, PAPER_MAT), 0.015);
+    d.position.set(x, 0, DOORS.z);
+    doorSec.add(d);
+    return d;
+  });
+  // 오르락 기둥 3 × 3: 한 번에 그리는 InstancedMesh (기둥마다 색만 다르게)
+  const pilSec = sec(W2.z0, W2.z1);
+  const pillarGeo = merged([paint(new THREE.CylinderGeometry(PILLAR.r, PILLAR.r, 5, 20).translate(0, -2.5, 0), 0xffffff), paint(new THREE.CylinderGeometry(PILLAR.r + 0.02, PILLAR.r + 0.02, 0.3, 20).translate(0, -0.15, 0), 0xdddddd)]);
+  const pillars = new THREE.InstancedMesh(pillarGeo, vertexColorToon, PILLARS.length);
+  const PCOL = [0xff9fb8, 0xffd23f, 0x9be38a, 0x8fd3f7, 0xc6a6f0];
+  PILLARS.forEach((p, i) => pillars.setColorAt(i, new THREE.Color(PCOL[(p.r + p.c) % PCOL.length]).lerp(new THREE.Color(0xffffff), 0.35)));
+  pillars.frustumCulled = false;
+  addOutline(pillars, 0.02);
+  pilSec.add(pillars);
+  // 하늘에서 도토리 + 그림자
+  const acornSec = sec(W2.z1, 84);
+  const acornGeo = merged([
+    paint(new THREE.SphereGeometry(0.7, 14, 10).scale(1, 1.2, 1), 0xb5793f),
+    paint(new THREE.SphereGeometry(0.78, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.6, 1).translate(0, 0.45, 0), 0xd8a868),
+    paint(new THREE.CylinderGeometry(0.07, 0.07, 0.35, 6).translate(0, 1.0, 0), 0x6f4a26),
+  ]);
+  const acorns = Array.from({ length: ACORN.n }, () => {
+    const n = addOutline(new THREE.Mesh(acornGeo, vertexColorToon), 0.02);
+    const sh = new THREE.Mesh(new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2), basic(0x3b2a1d, { transparent: true, opacity: 0, depthWrite: false }));
+    sh.position.y = 0.02;
+    acornSec.add(n, sh);
+    return { n, sh, landed: -1 };
+  });
+  // 흔들 망치: 가로대에 매달린 자루 + 머리 (망치마다 구간)
+  const hammers = HAMMERS.map((h) => {
+    const g = new THREE.Group();
+    g.position.set(R.x, HAMMER_Y + HAMMER_ARM, h.z);
+    g.add(solid(hammerParts(h)));
+    sec(h.z - 2, h.z + 2).add(g);
+    return g;
+  });
+  return { gate, sections, logs, chunks, punches, sweepers, rope, turns, belt: beltTex, apples, fans, streaks, seesaws, tiles, doors, pillars, acorns, hammers };
 }
 
 // toast(글) · getRoom() · villageGroup / villageLabels: 광장 포탈을 마을과 함께 보이고 숨기려고
@@ -254,6 +393,7 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
   const panel = document.getElementById('play-panel');
   const roomBox = document.getElementById('race-room');
   const hud = document.getElementById('race-hud');
+  let st0seed = -1;
   let st = null; // 내 방 (server/race.js 'race'). 방이 없으면 null
   let rooms = []; // 방 목록
   let listOpen = false; // 방 목록 창을 보는 중
@@ -272,6 +412,14 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
   const brokeAt = new Map(); // 꽝 발판 번호 → 깨진 게 보인 때 (performance.now ms)
   let shakeTile = -1; // 내가 밟고 흔들리는 중인 발판
   let shakeStart = 0;
+  let lastT = 0;
+  let viewZ = RACE.z0; // 내 z (이 앞뒤 구간만 그린다)
+  const M4 = new THREE.Matrix4();
+  let realDoors = doorsOf(1); // 종이 문마다 진짜면 true
+  const openLocal = new Set(); // 내가 방금 찢은 문 (서버 알림 전에도 열어 둔다)
+  const doorOpenAt = new Map(); // 문 번호 → 넘어가기 시작한 때 (ms)
+  const doorBump = new Map(); // 가짜 문 번호 → 튕긴 때 (ms)
+  const doorOpen = (i) => !!st?.doors?.includes(i) || openLocal.has(i);
   const send = (type, msg) => getRoom()?.send(type, msg);
   const mySid = () => getRoom()?.sessionId;
   const clock = () => (Date.now() + offset) / 1000;
@@ -363,6 +511,83 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
     return `🏆 경주 끝!<br>${rows || '<small>아무도 들어오지 못했어요</small>'}`;
   }
 
+  // 통나무: 하늘에서 떨어져 구르다 끝에서 부서진다
+  function updateLogs(ct) {
+    const logs = logsAt(ct);
+    course.logs.forEach((m, i) => {
+      const l = logs[i];
+      m.visible = !!l;
+      if (!l) return;
+      // 하늘에서 떨어져 쿵 닿고, 그다음 바닥을 따라 굴러온다 (바닥에 닿은 뒤 굴러간 거리 ÷ 반지름 만큼 돈다: 앞쪽(-z)으로 구르게)
+      const age = (LOG.from - l.z) / LOG.speed;
+      m.position.set((l.x0 + l.x1) / 2, LOG.r + logLift(age), l.z);
+      m.rotation.x = Math.min(0, l.z - LOG.from + LOG_DROP * LOG.speed) / LOG.r;
+      if (age >= LOG_DROP && l.k > landK) { // 바닥에 닿는 순간 한 번: 먼지
+        landK = l.k;
+        FX.burst('dust', 12, m.position.x + group.position.x, 0.15, l.z, { ring: true, floor: 0 });
+      }
+    });
+    // 끝(LOG.to)에 닿은 통나무: 토막 넷으로 쪼개져 튀어 올랐다가 떨어지며 작아진다 + 나무 부스러기 · 먼지
+    const life = (LOG.from - LOG.to) / LOG.speed;
+    const spin = (LOG.to - LOG.from + LOG_DROP * LOG.speed) / LOG.r; // 부서지는 순간 통나무가 돌아가 있던 각
+    for (const set of course.chunks) for (const m of set) m.visible = false;
+    let used = 0;
+    for (let k = Math.floor((ct - life - LOG_BREAK) / LOG.every); k <= Math.floor((ct - life) / LOG.every); k++) {
+      const tb = ct - k * LOG.every - life; // 부서진 지 몇 초
+      if (tb < 0 || tb >= LOG_BREAK || used >= course.chunks.length) continue;
+      const left = ((k % 2) + 2) % 2 === 0;
+      const cx = left ? RACE.x - RACE.half / 2 : RACE.x + RACE.half / 2;
+      if (k > burstK && tb < 0.2) { // 부서지는 순간 한 번
+        burstK = k;
+        const wx = cx + group.position.x;
+        FX.burst('wood', 18, wx, LOG.r, LOG.to, { dir: [0, 1], spread: 1.2, power: 0.8 }); // 출발 문(-z) 쪽이 아니라 길 안쪽으로 튄다
+        FX.burst('dust', 10, wx, 0.2, LOG.to, { ring: true, floor: 0 });
+      }
+      const shrink = 1 - THREE.MathUtils.smoothstep(tb, LOG_BREAK * 0.55, LOG_BREAK);
+      course.chunks[used++].forEach((m, j) => {
+        const side = j - (CHUNKS - 1) / 2; // 가운데에서 몇 번째 토막인지 (-1.5 … 1.5)
+        const seg = LOG_LEN / CHUNKS;
+        m.visible = shrink > 0.01;
+        const reach = RACE.half - seg / 2 - LOG.r * 0.5; // 토막 끝이 양옆 난간 안쪽에 머물게
+        m.position.set(
+          THREE.MathUtils.clamp(cx + side * seg + side * 1.6 * tb, RACE.x - reach, RACE.x + reach), // 옆으로 벌어지며 (난간에서 멈춘다)
+          Math.max(LOG.r * shrink, LOG.r + (2.6 + (j % 2) * 1.2) * tb - 7 * tb * tb), // 튀어 올랐다 떨어진다
+          Math.max(RACE.gate + 0.15 + LOG.r + 0.1, LOG.to - LOG.speed * 0.7 * tb), // 굴러오던 쪽으로 조금 더 (출발 문은 넘지 않게)
+        );
+        m.rotation.set(spin - tb * (6 + j * 2), side * tb * 3, side * tb * 2.5);
+        m.scale.setScalar(Math.max(0.01, shrink));
+      });
+    }
+  }
+
+  // 종이 문: 찢어지면 아래 경첩으로 뒤로 털썩 넘어가고, 가짜 문은 부딪히면 통 흔들린다
+  function doorLook(d, i) {
+    const now = performance.now();
+    if (!doorOpen(i)) doorOpenAt.delete(i);
+    else if (!doorOpenAt.has(i)) {
+      doorOpenAt.set(i, now);
+      FX.burst('cloud', 8, d.position.x + group.position.x, 1.3, DOORS.z, { dir: [0, 1], power: 0.6 });
+    }
+    const tb = doorOpenAt.has(i) ? (now - doorOpenAt.get(i)) / 1000 : -1;
+    const wb = doorBump.has(i) ? (now - doorBump.get(i)) / 1000 : 9;
+    d.rotation.x = tb >= 0 ? (Math.PI / 2) * THREE.MathUtils.smoothstep(tb, 0, 0.45) : wb < 0.6 ? -Math.sin(wb * 30) * Math.exp(-wb * 6) * 0.12 : 0;
+  }
+  // 도토리: 그림자가 진해지다 쿵 떨어져 통통 튀고 작아지며 사라진다
+  function acornLook(a, k, ct) {
+    const { x, z, u } = acornAt(k, ct);
+    a.sh.position.set(x, 0.02, z);
+    a.sh.material.opacity = u < 0.5 ? 0.45 * THREE.MathUtils.smoothstep(u, 0, 0.5) : 0.45 * (1 - THREE.MathUtils.smoothstep(u, 0.6, 0.9));
+    a.sh.scale.setScalar(0.4 + 0.6 * THREE.MathUtils.smoothstep(u, 0, 0.5));
+    const fall = THREE.MathUtils.smoothstep(u, 0.3, 0.5) ** 2;
+    const land = u - 0.5;
+    a.n.position.set(x, u < 0.5 ? 14 - 13.15 * fall : 0.85 + Math.abs(Math.sin(land * 12)) * 0.6 * Math.exp(-land * 8), z);
+    const sq = u > 0.5 && u < 0.58 ? 0.7 : 1; // 쿵: 납작
+    a.n.scale.set(1 / sq, sq * Math.max(0.01, 1 - THREE.MathUtils.smoothstep(u, 0.8, 1)), 1 / sq);
+    a.n.visible = u > 0.28 && u < 0.99;
+    const cycle = Math.floor((ct + (k * ACORN.period) / ACORN.n) / ACORN.period);
+    if (u >= 0.5 && u < 0.6 && a.landed !== cycle) { a.landed = cycle; FX.burst('dust', 10, x + group.position.x, 0.2, z, { ring: true, floor: 0 }); }
+  }
+
   // 꽝 발판이 깨지는 모습: 색 발판은 기울며 물로 떨어지며 흐려지고, 젤리는 꾹 눌렸다가 퐁 터지고, 물음표 발판은 덜덜 떨다 쑥 빠진다
   function breakTile(m, i, now) {
     const u = m.userData;
@@ -414,7 +639,9 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
         if (!m) return;
         endAt = performance.now() + m.left;
         offset = m.now - Date.now();
+        if (m.seed !== st0seed) { st0seed = m.seed; openLocal.clear(); }
         real = tilesOf(m.seed);
+        realDoors = doorsOf(m.seed);
         if (m.ph !== 'run') sent.finish = false;
         if (m.ph === 'run' && !wasRun && racer()) toast('🏃 출발! 결승선까지 달려요!');
       });
@@ -426,61 +653,65 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
       if (!group.visible) return;
       for (const p of exits) p.update(t);
       const ct = clock();
+      const dt = Math.min(0.1, Math.max(0, t - lastT));
+      lastT = t;
       course.gate.position.y += ((ph() === 'run' ? -1.6 : 0) - course.gate.position.y) * 0.15;
-      const logs = logsAt(ct);
-      course.logs.forEach((m, i) => {
-        const l = logs[i];
-        m.visible = !!l;
-        if (!l) return;
-        // 하늘에서 떨어져 쿵 닿고, 그다음 바닥을 따라 굴러온다 (바닥에 닿은 뒤 굴러간 거리 ÷ 반지름 만큼 돈다: 앞쪽(-z)으로 구르게)
-        const age = (LOG.from - l.z) / LOG.speed;
-        m.position.set((l.x0 + l.x1) / 2, LOG.r + logLift(age), l.z);
-        m.rotation.x = Math.min(0, l.z - LOG.from + LOG_DROP * LOG.speed) / LOG.r;
-        if (age >= LOG_DROP && l.k > landK) { // 바닥에 닿는 순간 한 번: 먼지
-          landK = l.k;
-          FX.burst('dust', 12, m.position.x + group.position.x, 0.15, l.z, { ring: true, floor: 0 });
-        }
+      // 내 뒤 15m ~ 앞 70m 구간만 그리고 움직인다 (카메라가 뒤에서 앞을 본다)
+      for (const g of course.sections) g.visible = g.userData.z1 > viewZ - 15 && g.userData.z0 < viewZ + 70;
+      const on = (m) => m.parent.visible;
+      if (on(course.logs[0])) updateLogs(ct);
+      if (on(course.punches[0].rod.parent)) PUNCHES.forEach((p, i) => {
+        const { ext } = punchAt(p, ct);
+        const { rod, fist } = course.punches[i];
+        rod.scale.x = Math.max(0.05, ext);
+        fist.position.x = ext + 0.3;
+        const sq = ext > 3 && (ct * 0.6 + i * 0.25) % 1 < 0.3 ? 0.75 : 1; // 내미는 순간 납작
+        fist.scale.set(sq, 1, 1 / sq);
       });
-      // 끝(LOG.to)에 닿은 통나무: 토막 넷으로 쪼개져 튀어 올랐다가 떨어지며 작아진다 + 나무 부스러기 · 먼지
-      const life = (LOG.from - LOG.to) / LOG.speed;
-      const spin = (LOG.to - LOG.from + LOG_DROP * LOG.speed) / LOG.r; // 부서지는 순간 통나무가 돌아가 있던 각
-      for (const set of course.chunks) for (const m of set) m.visible = false;
-      let used = 0;
-      for (let k = Math.floor((ct - life - LOG_BREAK) / LOG.every); k <= Math.floor((ct - life) / LOG.every); k++) {
-        const tb = ct - k * LOG.every - life; // 부서진 지 몇 초
-        if (tb < 0 || tb >= LOG_BREAK || used >= course.chunks.length) continue;
-        const left = ((k % 2) + 2) % 2 === 0;
-        const cx = left ? RACE.x - RACE.half / 2 : RACE.x + RACE.half / 2;
-        if (k > burstK && tb < 0.2) { // 부서지는 순간 한 번
-          burstK = k;
-          const wx = cx + group.position.x;
-          FX.burst('wood', 18, wx, LOG.r, LOG.to, { dir: [0, 1], spread: 1.2, power: 0.8 }); // 출발 문(-z) 쪽이 아니라 길 안쪽으로 튄다
-          FX.burst('dust', 10, wx, 0.2, LOG.to, { ring: true, floor: 0 });
-        }
-        const shrink = 1 - THREE.MathUtils.smoothstep(tb, LOG_BREAK * 0.55, LOG_BREAK);
-        course.chunks[used++].forEach((m, j) => {
-          const side = j - (CHUNKS - 1) / 2; // 가운데에서 몇 번째 토막인지 (-1.5 … 1.5)
-          const seg = LOG_LEN / CHUNKS;
-          m.visible = shrink > 0.01;
-          const reach = RACE.half - seg / 2 - LOG.r * 0.5; // 토막 끝이 양옆 난간 안쪽에 머물게
-          m.position.set(
-            THREE.MathUtils.clamp(cx + side * seg + side * 1.6 * tb, RACE.x - reach, RACE.x + reach), // 옆으로 벌어지며 (난간에서 멈춘다)
-            Math.max(LOG.r * shrink, LOG.r + (2.6 + (j % 2) * 1.2) * tb - 7 * tb * tb), // 튀어 올랐다 떨어진다
-            Math.max(RACE.gate + 0.15 + LOG.r + 0.1, LOG.to - LOG.speed * 0.7 * tb), // 굴러오던 쪽으로 조금 더 (출발 문은 넘지 않게)
-          );
-          m.rotation.set(spin - tb * (6 + j * 2), side * tb * 3, side * tb * 2.5);
-          m.scale.setScalar(Math.max(0.01, shrink));
-        });
-      }
       SWEEPERS.forEach((s, i) => {
         const v = course.sweepers[i];
+        if (!on(v.spin)) return;
         v.spin.rotation.y = -sweepAngle(s, ct);
         if (v.disc) v.disc.rotation.y = -s.disc.w * ct;
         v.tips.forEach((m, k) => { const q = 1 + 0.12 * Math.sin(ct * 9 + k * 1.6); m.scale.set(q, 1 / q, q); }); // 말랑한 공이 말랑말랑
       });
-      HAMMERS.forEach((h, i) => { course.hammers[i].rotation.z = Math.asin((hammerX(h, ct) - RACE.x) / HAMMER_ARM); });
-      const now = performance.now();
-      course.tiles.forEach((m, i) => breakTile(m, i, now));
+      if (on(course.rope)) course.rope.rotation.x = -ropeAngle(ct);
+      if (on(course.turns[0])) TURNS.forEach((d, i) => { course.turns[i].rotation.y = turnAngle(d, ct); });
+      if (on(course.apples[0])) {
+        course.belt.offset.y = -((ct * BELT.speed / 4) % 1); // 띠 무늬 한 칸 = 4m
+        applesAt(ct).forEach((a, i) => {
+          const m = course.apples[i];
+          m.position.set(a.x, BELT.apple, a.z);
+          m.rotation.x = (a.z - BELT.z1) / BELT.apple;
+          m.visible = a.u < 0.97;
+        });
+      }
+      if (on(course.fans[0])) {
+        const blow = fanOn(ct);
+        for (const f of course.fans) f.rotation.x += (blow ? 20 : 2) * dt;
+        const S = course.streaks;
+        S.visible = blow;
+        S.userData.seed.forEach((d, i) => {
+          const u = (ct * 0.9 + d.ph) % 1;
+          M4.makeScale(Math.sin(u * Math.PI) * 1.2 + 0.1, 1, 1).setPosition(RACE.x - RACE.half + u * 11.5, d.y, d.z);
+          S.setMatrixAt(i, M4);
+        });
+        S.instanceMatrix.needsUpdate = true;
+      }
+      if (on(course.seesaws[0])) SEESAWS.forEach((sw, i) => { course.seesaws[i].rotation.z = seesawTilt(sw, ct); });
+      if (on(course.pillars)) {
+        PILLARS.forEach((p, i) => { M4.makeTranslation(p.x, pillarY(p, ct), p.z); course.pillars.setMatrixAt(i, M4); });
+        course.pillars.instanceMatrix.needsUpdate = true;
+      }
+      if (on(course.doors[0])) course.doors.forEach((d, i) => doorLook(d, i));
+      if (on(course.acorns[0].n)) course.acorns.forEach((a, k) => acornLook(a, k, ct));
+      HAMMERS.forEach((h, i) => { if (on(course.hammers[i])) course.hammers[i].rotation.z = Math.asin((hammerX(h, ct) - RACE.x) / HAMMER_ARM); });
+      if (on(course.tiles[0])) { const now = performance.now(); course.tiles.forEach((m, i) => breakTile(m, i, now)); }
+    },
+    // 서 있는 높이 (시소·기둥 위): character.js 가 캐릭터마다 쓴다 (경주장 밖이면 0)
+    ground(wx, z) {
+      if (!group.visible) return 0;
+      return groundAt(wx - group.position.x, z, clock()) ?? 0;
     },
     // 잡기: 경주장에서 곁에 있는 가장 가까운 친구 { sid, char } (없으면 null). others: sid → { char }
     catchable(me, others) {
@@ -521,6 +752,7 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
       setSlot(raceSlot(me.x, me.z));
       const off = slotOff(slot);
       const x = me.x - off; // 아래는 모두 자리 0 좌표로 잰다
+      viewZ = me.z;
       // 출발 문: 달리는 친구에게만 열린다
       if (!(ph() === 'run' && racer()) && me.z > RACE.gate - PLAYER_RADIUS && me.z < RACE.gate + 1) me.setPose(me.x, RACE.gate - PLAYER_RADIUS, me.targetRot);
       if (push) {
@@ -540,9 +772,65 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
           me.setPose(nx, nz, me.targetRot);
         }
       }
+      // 저절로 밀리는 곳: 거꾸로 길(출발 쪽으로) · 선풍기 바람(오른쪽으로) · 기운 시소(낮은 쪽으로)
+      let dx = 0;
+      let dz = 0;
+      if (!airborne && me.z > BELT.z0 && me.z < BELT.z1) dz -= BELT.speed;
+      if (fanOn(ct) && FANS.some((fz) => Math.abs(me.z - fz) < FAN.reach)) dx += FAN.push;
+      if (!airborne) for (const sw of SEESAWS) if (Math.abs(me.z - sw.z) < SEESAW.depth / 2 && Math.abs(x - RACE.x) < SEESAW.half) dx -= 7 * Math.sin(seesawTilt(sw, ct));
+      if (dx || dz) {
+        const [nx, nz] = resolveMove(me.x, me.z, me.x + dx * dt, me.z + dz * dt);
+        me.setPose(nx, nz, me.targetRot);
+      }
+      // 종이 문: 진짜는 찢고 지나가고 (방 친구들에게도 열린다), 가짜는 단단해서 튕겨 나온다
+      if (me.z > DOORS.z - PLAYER_RADIUS - 0.1 && me.z < DOORS.z + 0.5) {
+        const di = doorAt(x);
+        if (di >= 0 && !doorOpen(di)) {
+          if (realDoors[di]) { openLocal.add(di); send('raceDoor', di); toast('📜 부욱! 진짜 종이 문이에요'); }
+          else {
+            me.setPose(me.x, DOORS.z - PLAYER_RADIUS - 0.15, me.targetRot);
+            if (!push) { hit(0, -6); doorBump.set(di, performance.now()); toast('🚪 통! 단단한 가짜 문이에요. 다른 문으로!'); }
+          }
+        }
+      }
       if (!push && !hurt) {
         const R = PLAYER_RADIUS;
-        if (!airborne) {
+        // 쿠션 주먹: 튀어나온 주먹에 닿으면 길 가운데 쪽으로 밀려난다
+        for (const p of PUNCHES) {
+          const f = punchAt(p, ct);
+          if (!push && f.ext > 0.6 && Math.abs(x - f.x) < 0.5 + R && Math.abs(me.z - p.z) < 1.0 + R) { hit(-p.side * (f.punching ? 11 : 5), 0); toast('🥊 퐁! 쿠션 주먹에 맞았어요'); }
+        }
+        // 줄넘기: 줄이 발 높이로 지나갈 때 서 있으면 걸린다
+        if (!airborne && !push) {
+          const r = ropeAt(x, ct);
+          if (r.y < 0.8 && Math.abs(me.z - r.z) < R + 0.1) { hit(0, -6); toast('🪢 줄에 걸렸어요! 줄이 발밑에 올 때 점프!'); }
+        }
+        // 회전문: 문짝에 닿으면 문짝이 도는 쪽으로 밀려난다
+        for (const d of TURNS) {
+          if (push) break;
+          const ddx = x - d.x;
+          const ddz = me.z - d.z;
+          const dist = Math.hypot(ddx, ddz);
+          if (dist > TURN_R + R || dist < 0.2) continue;
+          const phi = Math.atan2(ddz, ddx);
+          let diff = (phi + turnAngle(d, ct)) % (Math.PI / 2);
+          if (diff < 0) diff += Math.PI / 2;
+          if (diff > Math.PI / 4) diff -= Math.PI / 2; // 가장 가까운 문짝까지 각
+          if (dist * Math.abs(Math.sin(diff)) < 0.1 + R) {
+            const k = -d.dir * 6; // 문짝이 도는 쪽 (atan2 각으로 -dir)
+            hit(-Math.sin(phi) * k, Math.cos(phi) * k, 0.25);
+            toast('🚪 회전문에 밀렸어요! 빈칸으로 쏙 들어가요');
+          }
+        }
+        // 굴러오는 사과
+        if (!airborne && !push) for (const a of applesAt(ct)) if (Math.abs(x - a.x) < BELT.apple + R && Math.abs(me.z - a.z) < BELT.apple + R && a.u < 0.97) { hit(0, -7); toast('🍎 데굴! 사과에 맞았어요'); break; }
+        // 도토리: 떨어지는 순간 그 자리에 있으면
+        for (let k = 0; k < ACORN.n && !push; k++) {
+          const a = acornAt(k, ct);
+          const d = Math.hypot(x - a.x, me.z - a.z);
+          if (a.u > 0.49 && a.u < 0.57 && d < ACORN.r + R) { hit(((x - a.x) / (d || 1)) * 8, ((me.z - a.z) / (d || 1)) * 8); toast('🌰 쿵! 도토리에 맞았어요. 그림자를 피해요'); }
+        }
+        if (!airborne && !push) {
           for (const l of logsAt(ct)) if (logLift((LOG.from - l.z) / LOG.speed) < 0.8 && x > l.x0 - R && x < l.x1 + R && Math.abs(me.z - l.z) < LOG.r + R) { hit(0, -7); toast('🪵 쿵! 통나무에 맞았어요 (점프로 넘을 수 있어요)'); break; }
         }
         for (const s of SWEEPERS) {
@@ -584,6 +872,14 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
         push = null;
         send('raceFall', i);
         toast('💦 퐁당! 꽝 발판이었어요. 발판 앞에서 다시 해요');
+      }
+      // 물 구간 (시소·기둥): 발판 밖이나 가라앉은 기둥에 서 있으면 퐁당 → 그 구간 앞에서 다시
+      if (ph() === 'run' && !airborne && groundAt(x, me.z, ct) === null && performance.now() - sent.fall > 1500) {
+        sent.fall = performance.now();
+        push = null;
+        send('raceFall', -1);
+        FX.burst('splash', 16, me.x, 0, me.z, { ring: true, floor: -0.5 });
+        toast('💦 퐁당! 물에 빠졌어요. 앞에서 다시 해요');
       }
       if (ph() === 'run' && racer() && !sent.finish && myDone() < 0 && me.z > RACE.finish) { sent.finish = true; send('raceFinish'); }
       const atExit = RACE_EXITS.some((p) => Math.hypot(x - p.x, me.z - p.z) < PORTAL.reach);

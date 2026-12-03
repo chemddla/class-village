@@ -324,7 +324,7 @@ export class Character {
     this.shadow.scale.setScalar(0.8 / (1 + this.villager.root.position.y * 0.9));
 
     // 둥근 지평선: 캐릭터 전체를 땅과 같은 만큼 내린다 (주민 재질에는 휘는 셰이더가 없음)
-    this.root.position.y = -curveDrop(this.root.position.x, this.root.position.z);
+    this.root.position.y = -curveDrop(this.root.position.x, this.root.position.z) + (Character.ground?.(this.root.position.x, this.root.position.z) ?? 0); // 경주장 시소·기둥 위면 그 높이
     this.actSec += dt;
     this.juice(dt);
     // 이름표·말풍선도 뛰어오른 만큼 함께 올라간다 (몸이 늘어나고 눌리는 것까지는 따라가지 않아 흔들리지 않게)

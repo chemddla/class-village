@@ -174,6 +174,7 @@ BUILT_HOOK.room = (x, z, r) => { const lot = roomAt(x, z); if (lot === SALON_LOT
 const field = buildField(scene, { low: LOW }); // 들판: 마을과 멀리 떨어진 곳, 포탈로 오간다
 // 놀이터: 광장의 놀이터 포탈 · 놀이 고르기 창 · 섬 동쪽 하늘의 장애물 달리기 경주장 (client/src/race.js)
 const race = createRace({ scene, toast, getRoom: () => room, villageGroup: village.group, villageLabels: village.labels });
+Character.ground = (x, z) => race.ground(x, z);
 let onRace = false;
 function showRace(on) {
   onRace = on;

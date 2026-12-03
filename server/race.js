@@ -3,13 +3,13 @@
 // 화면으로 보내는 것:
 //   'raceRooms' [{ id, name, n, max, ph }…] (방 목록: 바뀔 때마다 모두에게, 'raceList' 로 물으면 그 사람에게)
 //   'race' 내 방 { id, slot, name, host, ph: 'lobby'|'ready'|'run'|'end', left: 이 단계 남은 ms, now: 서버 시각 ms, seed,
-//          members: [[sid, 이름, 준비했으면 1]…], racers: [sid…], done: [[sid, 이름, 코인]…] (들어온 차례), broke: [꽝 발판 번호…] } · 방이 없으면 null
+//          members: [[sid, 이름, 준비했으면 1]…], racers: [sid…], done: [[sid, 이름, 코인]…] (들어온 차례), broke: [꽝 발판 번호…], doors: [찢어진 종이 문 번호…] } · 방이 없으면 null
 //   'raceGrabbed' 나를 잡은 친구 이름 · 'raceMsg' 알림 글
 import { fromCm, toCm, portalArrive, PORTAL } from '../shared/world.js';
 import { MONEY_MAX } from '../shared/shop.js';
 import {
-  GRAB, RACE, RACE_TIME, RACE_SLOTS, RACE_ROOM_MAX, RACE_START, RACE_RESPAWN, PLAY_PORTAL,
-  raceSlot, slotOff, localX, tilesOf, tileAt, racePrize,
+  GRAB, RACE, RACE_TIME, RACE_SLOTS, RACE_ROOM_MAX, RACE_START, PLAY_PORTAL, DOORS,
+  raceSlot, slotOff, localX, tilesOf, tileAt, racePrize, respawnZ, inWater, doorsOf, doorAt,
 } from '../shared/race.js';
 
 export function setupRace(room) {
@@ -23,7 +23,7 @@ export function setupRace(room) {
   const roomOf = (sid) => [...rooms.values()].find((r) => r.members.includes(sid));
   const view = (r) => r ? {
     id: r.id, slot: r.slot, name: r.name, host: r.host, ph: r.ph, left: Math.max(0, r.until - Date.now()), now: Date.now(), seed: r.seed,
-    members: r.members.map((sid) => [sid, players.get(sid)?.name ?? '?', r.ready.has(sid) ? 1 : 0]), racers: r.racers, done: r.done, broke: [...r.broke],
+    members: r.members.map((sid) => [sid, players.get(sid)?.name ?? '?', r.ready.has(sid) ? 1 : 0]), racers: r.racers, done: r.done, broke: [...r.broke], doors: [...r.doors],
   } : null;
   const list = () => [...rooms.values()].map((r) => ({ id: r.id, name: r.name, n: r.members.length, max: RACE_ROOM_MAX, ph: r.ph }));
   const tell = (r) => { for (const sid of r.members) clientOf(sid)?.send('race', view(r)); };
@@ -89,7 +89,7 @@ export function setupRace(room) {
     const used = new Set([...rooms.values()].map((r) => r.slot));
     const slot = [...Array(RACE_SLOTS).keys()].find((k) => !used.has(k));
     if (slot === undefined) { client.send('raceMsg', '방이 꽉 찼어요. 다른 친구 방에 들어가 봐요'); return; }
-    const r = { id: nextId++, slot, name: `${p.name}의 방`, host: sid, members: [sid], ready: new Set(), ph: 'lobby', until: 0, seed: 1, racers: [], done: [], broke: new Set() };
+    const r = { id: nextId++, slot, name: `${p.name}의 방`, host: sid, members: [sid], ready: new Set(), ph: 'lobby', until: 0, seed: 1, racers: [], done: [], broke: new Set(), doors: new Set() };
     rooms.set(r.id, r);
     toWait(client, p, slot);
     tell(r);
@@ -125,6 +125,7 @@ export function setupRace(room) {
     r.racers = [...r.members];
     r.done = [];
     r.broke = new Set();
+    r.doors = new Set();
     r.seed = (Math.random() * 2 ** 31) | 0;
     go(r, 'ready', RACE_TIME.ready);
   });
@@ -139,15 +140,30 @@ export function setupRace(room) {
     const to = portalArrive(PLAY_PORTAL);
     warp(client, p, to.x, to.z);
   });
-  // 꽝 발판을 밟았다: 그 발판은 방 친구들에게 깨져 보이고, 밟은 친구는 발판 앞에서 다시
+  // 꽝 발판을 밟았다 (i: 발판 번호) · 물에 빠졌다 (i: -1): 꽝 발판은 방 친구들에게 깨져 보이고, 빠진 친구는 그 구간 앞에서 다시
   room.onMessage('raceFall', (client, i) => {
     const p = players.get(client.sessionId);
     const r = roomOf(client.sessionId);
     if (!p || !r || r.ph !== 'run') return;
     const w = where(p);
-    if (tileAt(localX(w.x), w.z) !== Number(i) || tilesOf(r.seed)[i]) return;
-    if (!r.broke.has(i)) { r.broke.add(i); tell(r); }
-    warp(client, p, RACE_RESPAWN.x + slotOff(r.slot), RACE_RESPAWN.z);
+    i = Number(i);
+    if (i === -1) { if (!inWater(w.z)) return; } // 물 위 발판(시소·기둥)은 시계로 움직여서 자리만 본다
+    else {
+      if (tileAt(localX(w.x), w.z) !== i || tilesOf(r.seed)[i]) return;
+      if (!r.broke.has(i)) { r.broke.add(i); tell(r); }
+    }
+    warp(client, p, RACE.x + slotOff(r.slot), respawnZ(w.z));
+  });
+  // 진짜 종이 문에 부딪혔다: 방 친구들에게 찢어져 열린다
+  room.onMessage('raceDoor', (client, i) => {
+    const p = players.get(client.sessionId);
+    const r = roomOf(client.sessionId);
+    if (!p || !r || r.ph !== 'run') return;
+    const w = where(p);
+    i = Number(i);
+    if (doorAt(localX(w.x)) !== i || Math.abs(w.z - DOORS.z) > 2.5 || !doorsOf(r.seed)[i] || r.doors.has(i)) return;
+    r.doors.add(i);
+    tell(r);
   });
   // 결승선을 넘었다
   room.onMessage('raceFinish', (client) => {

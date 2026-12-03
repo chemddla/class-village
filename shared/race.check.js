@@ -1,6 +1,6 @@
 // 장애물 달리기 규칙 점검: node shared/race.check.js
 import assert from 'node:assert';
-import { TILES, tilesOf, tileAt, tileCenter, raceBlocked, RACE_START, RACE_RESPAWN, racePrize, RACE_SLOTS, slotOff, raceSlot, localX, SLOT_X, RACE } from './race.js';
+import { doorsOf, groundAt, respawnZ, RESPAWN_Z, inWater, TILES, tilesOf, tileAt, tileCenter, raceBlocked, RACE_START, RACE_RESPAWN, racePrize, RACE_SLOTS, slotOff, raceSlot, localX, SLOT_X, RACE } from './race.js';
 
 // 꽝 발판: 어느 판이든 앞줄에서 끝줄까지 진짜 발판만 밟고 갈 수 있다 (옆 칸·앞 칸으로만 걷는다)
 for (let seed = 0; seed < 2000; seed++) {
@@ -28,4 +28,13 @@ for (let k = 0; k < RACE_SLOTS; k++) {
 for (const x of SLOT_X) assert.ok(Math.abs(x) + 25 < 327 && Math.abs(x) - 25 > 135, `자리 x ${x}`);
 assert.ok(RACE.z1 + 20 < 134 && RACE.z0 - 20 > -170, '들판(z 134~)·집 안(z -170 아래)과 안 겹침');
 assert.strictEqual(raceSlot(0, 0), -1, '마을은 경주장이 아님');
+// 종이 문: 판마다 진짜는 꼭 둘
+for (let seed = 0; seed < 500; seed++) assert.strictEqual(doorsOf(seed).filter(Boolean).length, 2);
+// 다시 서는 자리는 물 밖, 막힌 곳 아님 · 물에 빠지면 그 구간 앞에서
+for (const z of RESPAWN_Z) assert.ok(!inWater(z) && !raceBlocked(RACE.x + slotOff(0), z, 0.35) && groundAt(RACE.x, z, 0) === 0, `다시 서는 자리 ${z}`);
+assert.strictEqual(respawnZ(5), -1.5);
+assert.strictEqual(respawnZ(40), 28.5);
+assert.strictEqual(respawnZ(65), 57.5);
+// 시소 사이 틈은 물
+assert.strictEqual(groundAt(RACE.x, 4.25, 0), null);
 console.log('race.check: ok');

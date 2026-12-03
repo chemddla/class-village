@@ -1,4 +1,5 @@
-// 장애물 달리기 · 장애물 시안: 빙글 막대 · 꽝 발판 · 흔들 망치를 줄마다, ① 지금 모양과 ②③ 다른 시안을 나란히 반복해서 보여 준다
+// 장애물 달리기 · 장애물 시안. 시안 1 (?set=1): 빙글 막대 · 꽝 발판 · 흔들 망치의 모양 갈래
+// 시안 2 (?set=2): 새 장애물 9종 (밀어내기 · 움직이는 바닥 · 때 맞추기)
 // (게임 경주장은 client/src/race.js. 이 화면은 고르기 위한 그림만: 판정은 바꾸지 않는다)
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -50,9 +51,9 @@ function stripes(r, len, n, c1, c2) {
 }
 
 // ── 시안 ── build(g): 칸 장면 g 에 만들고 update(t) 를 돌려준다. 바닥(길 한 토막)은 공통
-const ROWS = [
+const ROWS1 = [
   {
-    name: '빙글 막대',
+    name: '빙글 막대', floor: 0xb5c9ef,
     items: [
       {
         title: '① 지금: 노란 막대', now: true,
@@ -106,7 +107,7 @@ const ROWS = [
     ],
   },
   {
-    name: '꽝 발판',
+    name: '꽝 발판', floor: 'water',
     items: [
       {
         title: '① 지금: 색 발판', now: true,
@@ -164,7 +165,7 @@ const ROWS = [
     ],
   },
   {
-    name: '흔들 망치',
+    name: '흔들 망치', floor: 0xf0b9b0,
     items: [
       {
         title: '① 지금: 빨간 망치', now: true,
@@ -194,6 +195,259 @@ const ROWS = [
     ],
   },
 ];
+
+// ── 시안 2: 새 장애물 9종 (줄마다 한 갈래) ──
+const ROWS2 = [
+  {
+    name: '밀어내기', floor: 0xf5d6a8,
+    items: [
+      {
+        title: '④ 통통 쿠션 벽', who: [0, 6.4],
+        text: '양옆 난간에서 커다란 쿠션 주먹이 차례로 "퐁!" 튀어나와 길 가운데로 밀어낸다. 튀어나오기 전에 살짝 움츠려서 때를 알 수 있다.',
+        build(g) {
+          const ps = [[-1, -4.5], [1, -1.5], [-1, 1.5], [1, 4.5]].map(([side, z], k) => {
+            g.add(mesh(box(0.5, 1.6, 1.8, side * (W + 0.4), 0.8, z, 0x8fd3f7)));
+            const p = new THREE.Group();
+            p.position.set(side * W, 0, z);
+            p.rotation.y = side > 0 ? PI : 0; // 안쪽(길 가운데)이 +x
+            const rod = mesh(stripes(0.12, 1, 4, 0xffffff, 0x6fc1ff).rotateZ(PI / 2).translate(0.5, 0.8, 0), VC, 0.015);
+            const fist = mesh(ball(0.8, 0, 0.8, 0, k % 2 ? 0xffd23f : 0xff8fb1).scale(0.6, 1, 1.25));
+            p.add(rod, fist);
+            g.add(p);
+            return { rod, fist, k };
+          });
+          return (t) => ps.forEach(({ rod, fist, k }) => {
+            const u = (t * 0.6 + k * 0.25) % 1;
+            const e = u < 0.15 ? 0.35 - 0.25 * sm(u, 0, 0.15) : u < 0.22 ? 0.1 + 3.3 * sm(u, 0.15, 0.22) : u < 0.35 ? 3.4 : 3.4 - 3.05 * sm(u, 0.35, 0.85);
+            rod.scale.x = Math.max(0.05, e);
+            fist.position.x = e + 0.3;
+            const sq = u > 0.2 && u < 0.3 ? 0.75 : 1; // 내미는 순간 납작
+            fist.scale.set(sq, 1, 1 / sq);
+          });
+        },
+      },
+      {
+        title: '⑤ 빙글 회전문',
+        text: '길을 막은 회전문 다섯 개가 서로 반대로 돈다. 문짝 사이 빈칸으로 쏙 들어가 같이 돌다 빠져나와야 한다. 문짝에 부딪히면 밀려남.',
+        build(g) {
+          const doors = [[-4, -3, 1], [0, -3, -1], [4, -3, 1], [-2, 2.5, -1], [2, 2.5, 1]].map(([x, z, dir], i) => {
+            const parts = [cyl(0.2, 0.2, 1.7, 0, 0.85, 0, 0xffffff), ball(0.3, 0, 1.8, 0, 0xffd23f)];
+            for (let k = 0; k < 4; k++) parts.push(box(1.6, 1.1, 0.14, 0.95, 0.7, 0, i % 2 ? 0x9be38a : 0xc6a6f0).rotateY(k * PI / 2));
+            const d = mesh(merge(parts));
+            d.position.set(x, 0, z);
+            g.add(d);
+            return { d, dir };
+          });
+          return (t) => doors.forEach(({ d, dir }) => { d.rotation.y = dir * t * 1.1; });
+        },
+      },
+      {
+        title: '⑥ 꽃 선풍기',
+        text: '왼쪽 난간의 커다란 꽃 선풍기가 바람을 불어 몸을 오른쪽으로 민다. 바람 줄기가 보이는 곳은 비스듬히 버티며 지나가야 한다. 가끔 쉰다.',
+        build(g) {
+          const fans = [-3, 3].map((z) => {
+            g.add(mesh(merge([box(0.5, 1.4, 0.5, -W - 0.6, 0.7, z, 0x8c6a4f), paint(new THREE.TorusGeometry(1.25, 0.08, 6, 24).rotateY(PI / 2).translate(-W - 0.3, 1.6, z), 0xffffff)])));
+            const parts = [paint(new THREE.SphereGeometry(0.32, 12, 8).scale(0.6, 1, 1), 0xffd23f)];
+            for (let k = 0; k < 5; k++) parts.push(paint(new THREE.SphereGeometry(0.5, 10, 8).scale(0.25, 1, 0.55).translate(0, 0.65, 0).rotateX(k * 2 * PI / 5), 0xff9fb8));
+            const f = mesh(merge(parts), VC, 0.015);
+            f.position.set(-W - 0.3, 1.6, z);
+            g.add(f);
+            return f;
+          });
+          const windMat = basic(0x6fc1ff, { transparent: true, opacity: 0.8 });
+          const streaks = Array.from({ length: 18 }, (_, i) => {
+            const m = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.07, 0.07), windMat);
+            m.userData = { ph: (i * 0.37) % 1, y: 0.5 + ((i * 0.61) % 1) * 1.8, z: (i % 2 ? 3 : -3) + (((i * 0.83) % 1) - 0.5) * 2.4 };
+            g.add(m);
+            return m;
+          });
+          return (t) => {
+            const on = t % 6 < 4.5; // 4.5초 불고 1.5초 쉰다
+            fans.forEach((f) => { f.rotation.x += on ? 0.35 : 0.04; });
+            streaks.forEach((m) => {
+              const u = (t * 0.9 + m.userData.ph) % 1;
+              m.visible = on;
+              m.position.set(-W + u * 11.5, m.userData.y, m.userData.z);
+              m.scale.x = Math.sin(u * PI) * 1.2 + 0.1;
+            });
+          };
+        },
+      },
+    ],
+  },
+  {
+    name: '움직이는 바닥', floor: 'water',
+    items: [
+      {
+        title: '⑦ 시소 발판', who: [-4, 6.6],
+        text: '물 위 긴 널빤지 세 개가 시소처럼 천천히 기운다. 기운 쪽으로 미끄러지니 가운데(받침 위)를 따라 건너야 한다.',
+        build(g) {
+          const planks = [-4.6, -0.6, 3.4].map((z, k) => {
+            g.add(mesh(box(0.7, 4.2, 2.2, 0, -2, z, 0x8c6a4f)));
+            const p = mesh(merge([box(10.4, 0.35, 3.2, 0, 0, 0, k % 2 ? 0xffc531 : 0x8fd3f7), box(0.5, 0.37, 3.22, 0, 0, 0, 0xffffff)]));
+            p.position.set(0, 0.2, z);
+            g.add(p);
+            return p;
+          });
+          return (t) => planks.forEach((p, k) => { p.rotation.z = 0.26 * Math.sin(t * 1.1 + k * 2.1); });
+        },
+      },
+      {
+        title: '⑧ 거꾸로 길',
+        text: '바닥이 뒤로 흘러가는 줄무늬 길. 가만히 있으면 출발 쪽으로 밀려간다. 앞에서 사과가 데굴데굴 굴러와 피해야 한다.',
+        build(g) {
+          const tex = canvasTex((c) => {
+            c.fillStyle = '#ffe9a8'; c.fillRect(0, 0, 128, 128);
+            c.strokeStyle = '#f0a04b'; c.lineWidth = 16; c.lineJoin = 'round';
+            c.beginPath(); c.moveTo(14, 40); c.lineTo(64, 90); c.lineTo(114, 40); c.stroke(); // ∨: 뒤쪽(화면 아래)으로 흐른다
+          });
+          tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+          tex.repeat.set(3, 3.5);
+          const belt = new THREE.Mesh(new THREE.PlaneGeometry(W * 2 - 0.2, 14).rotateX(-PI / 2), toon(0xffffff, { map: tex }));
+          belt.position.y = 0.01;
+          g.add(belt);
+          for (const z of [-7, 7]) g.add(mesh(cyl(0.35, 0.35, W * 2, 0, 0.05, z, 0x6f7fb8).rotateZ(PI / 2).translate(0, 0, 0)));
+          const apples = [-3.5, 0.5, 3].map((x, i) => {
+            const a = mesh(merge([ball(0.55, 0, 0, 0, 0xe8584a), cyl(0.05, 0.05, 0.3, 0, 0.6, 0, 0x6f4a26, 6), paint(new THREE.SphereGeometry(0.18, 8, 6).scale(1.4, 0.4, 0.8).translate(0.2, 0.68, 0), 0x7cc35a)]));
+            a.userData = { x, ph: i / 3 };
+            g.add(a);
+            return a;
+          });
+          return (t) => {
+            tex.offset.y = (t * 0.5) % 1;
+            apples.forEach((a) => {
+              const u = (t * 0.22 + a.userData.ph) % 1;
+              a.position.set(a.userData.x, 0.55, -7 + u * 14);
+              a.rotation.x = (u * 14) / 0.55;
+              a.visible = u < 0.95;
+            });
+          };
+        },
+      },
+      {
+        title: '⑨ 오르락 기둥', who: [-4, 6.6],
+        text: '물 위 둥근 기둥들이 물결처럼 차례로 오르내린다. 내려간 기둥은 물에 잠겨 꽝! 올라오는 기둥으로 박자 맞춰 건너뛴다.',
+        build(g) {
+          const COLS = [0xff9fb8, 0xffd23f, 0x9be38a, 0x8fd3f7, 0xc6a6f0];
+          const pillars = [];
+          for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+            const p = mesh(merge([cyl(1.5, 1.5, 5, 0, -2.5, 0, 0xffffff, 20), cyl(1.52, 1.52, 0.3, 0, -0.15, 0, COLS[(r + c) % COLS.length], 20)]));
+            p.userData = { r, c };
+            p.position.set((c - 1) * 4, 0, -5 + r * 3.6);
+            g.add(p);
+            pillars.push(p);
+          }
+          return (t) => pillars.forEach((p) => { p.position.y = -1.3 + 1.3 * (0.5 + 0.5 * Math.sin(t * 1.6 + p.userData.r * 1.2 - p.userData.c * 0.6)); });
+        },
+      },
+    ],
+  },
+  {
+    name: '때 맞추기', floor: 0xd8ecc0,
+    items: [
+      {
+        title: '⑩ 허수아비 줄넘기',
+        text: '양옆 허수아비 둘이 길을 가로지르는 긴 줄을 돌린다. 줄이 발밑에 올 때 점프! 돌수록 점점 빨라지고, 걸리면 넘어진다.',
+        build(g) {
+          for (const k of [-1, 1]) {
+            g.add(mesh(merge([cyl(0.12, 0.12, 2, k * (W + 0.4), 1, 0, 0x8c6a4f, 8), box(1.4, 0.12, 0.12, k * (W + 0.4), 1.5, 0, 0x8c6a4f), ball(0.45, k * (W + 0.4), 2.3, 0, 0xf3d9a4), cyl(0.6, 0.5, 0.3, k * (W + 0.4), 2.75, 0, 0xe8a33a)])));
+          }
+          const pts = [];
+          for (let i = 0; i <= 24; i++) { const x = -W - 0.4 + (i / 24) * (W * 2 + 0.8); pts.push(new THREE.Vector3(x, -1.72 * (1 - (x / (W + 0.4)) ** 2), 0)); }
+          const rope = new THREE.Group();
+          rope.position.y = 1.78;
+          rope.add(mesh(paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.07, 6), 0xe8584a), VC, 0.01));
+          g.add(rope);
+          return (t) => { const u = t % 12; rope.rotation.x = -(2.6 * u + 0.12 * u * u); };
+        },
+      },
+      {
+        title: '⑪ 종이 문 고르기',
+        text: '길을 막은 벽에 똑같은 문 다섯. 진짜 종이 문은 부딪히면 "부욱" 찢어지며 넘어지고, 가짜 나무 문은 단단해서 "통" 튕겨 나온다.',
+        build(g) {
+          const posts = [];
+          for (const x of [-6, -3.6, -1.2, 1.2, 3.6, 6]) posts.push(box(0.3, 2.7, 0.4, x, 1.35, -1, 0x8c6a4f));
+          posts.push(box(12.4, 0.35, 0.45, 0, 2.8, -1, 0x6f4a26));
+          g.add(mesh(merge(posts)));
+          const paper = toon(0xffffff, { map: canvasTex((c) => {
+            c.fillStyle = '#fff6e2'; c.fillRect(0, 0, 128, 128);
+            c.strokeStyle = '#a0703f'; c.lineWidth = 5; c.strokeRect(3, 3, 122, 122);
+            c.lineWidth = 3; for (const v of [43, 86]) { c.beginPath(); c.moveTo(v, 0); c.lineTo(v, 128); c.moveTo(0, v); c.lineTo(128, v); c.stroke(); }
+          }) });
+          const doorGeo = new THREE.BoxGeometry(2.1, 2.45, 0.08).translate(0, 1.23, 0);
+          const doors = [-4.8, -2.4, 0, 2.4, 4.8].map((x) => {
+            const d = mesh(doorGeo, paper, 0.015);
+            d.position.set(x, 0, -1);
+            g.add(d);
+            return d;
+          });
+          const bits = Array.from({ length: 10 }, (_, i) => {
+            const b = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 0.25), basic(0xfff6e2, { side: THREE.DoubleSide }));
+            b.userData = { a: i * 0.63, s: 1 + (i % 3) * 0.5 };
+            g.add(b);
+            return b;
+          });
+          return (t) => {
+            const u = t % 4;
+            doors.forEach((d) => { d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1); d.visible = true; });
+            // 진짜(두 번째 문): 1초에 찢어지며 뒤로 넘어간다
+            const real = doors[1];
+            const f = sm(u, 1, 1.45);
+            real.rotation.x = -f * PI / 2;
+            real.visible = u < 3.2;
+            bits.forEach((b) => {
+              const k = u - 1;
+              b.visible = k > 0 && k < 1;
+              b.position.set(-2.4 + Math.cos(b.userData.a * 6) * k * b.userData.s * 1.5, 1.4 + 2.5 * k - 4 * k * k, -1.2 - k * 1.5);
+              b.rotation.set(k * 6 + b.userData.a, k * 4, 0);
+            });
+            // 가짜(네 번째 문): 2.5초에 부딪혀 통 흔들린다
+            const fake = doors[3];
+            const w = u > 2.5 && u < 3.1 ? Math.sin((u - 2.5) * 30) * Math.exp(-(u - 2.5) * 6) : 0;
+            fake.rotation.x = w * 0.12;
+            fake.scale.set(1 + w * 0.05, 1, 1);
+          };
+        },
+      },
+      {
+        title: '⑫ 하늘에서 도토리',
+        text: '바닥에 그림자 동그라미가 점점 진해지면 그 자리로 커다란 도토리가 "쿵" 떨어진다. 그림자를 보고 비켜 서기!',
+        build(g) {
+          const SPOTS = [[-3, -3], [2, -4], [-1, 1], [3.5, 1.5], [-4, 3.5], [1, -1], [-2, -5.5], [0.5, 4]];
+          const geo = merge([
+            paint(new THREE.SphereGeometry(0.7, 16, 12).scale(1, 1.2, 1), 0xb5793f),
+            paint(new THREE.SphereGeometry(0.78, 16, 8, 0, PI * 2, 0, PI / 2).scale(1, 0.6, 1).translate(0, 0.45, 0), 0xd8a868),
+            cyl(0.07, 0.07, 0.35, 0, 1.0, 0, 0x6f4a26, 6),
+          ]);
+          const nuts = [0, 1, 2].map((k) => {
+            const n = mesh(geo);
+            const sh = new THREE.Mesh(new THREE.CircleGeometry(1, 24).rotateX(-PI / 2), basic(0x3b2a1d, { transparent: true, opacity: 0, depthWrite: false }));
+            sh.position.y = 0.02;
+            g.add(n, sh);
+            return { n, sh, k };
+          });
+          const P = 2.4;
+          return (t) => nuts.forEach(({ n, sh, k }) => {
+            const tt = t + k * P / 3;
+            const u = (tt % P) / P;
+            const [x, z] = SPOTS[(Math.floor(tt / P) * 3 + k) % SPOTS.length];
+            sh.position.x = x; sh.position.z = z;
+            sh.material.opacity = u < 0.5 ? 0.45 * sm(u, 0, 0.5) : 0.45 * (1 - sm(u, 0.6, 0.9));
+            sh.scale.setScalar(0.4 + 0.6 * sm(u, 0, 0.5));
+            const fall = sm(u, 0.3, 0.5) ** 2;
+            const land = u - 0.5;
+            n.position.set(x, u < 0.5 ? 14 - 13.15 * fall : 0.85 + Math.abs(Math.sin(land * 12)) * 0.6 * Math.exp(-land * 8), z);
+            const sq = u > 0.5 && u < 0.58 ? 0.7 : 1; // 쿵: 납작
+            n.scale.set(1 / sq, sq * (1 - sm(u, 0.8, 1)), 1 / sq).multiplyScalar(1);
+            n.visible = u > 0.28 && u < 0.99;
+          });
+        },
+      },
+    ],
+  },
+];
+const SET = new URLSearchParams(location.search).get('set') === '2' ? 2 : 1;
+const ROWS = SET === 2 ? ROWS2 : ROWS1;
 
 // 꽝 발판 3 × 3 (가운데 4번이 꽝 역할) · qmark: 물음표 무늬 · jelly: 둥근 젤리
 function tileGrid(color, qmark = false, jelly = false) {
@@ -251,14 +505,19 @@ ROWS.forEach((row, r) => row.items.forEach((it, c) => {
   const g = new THREE.Group();
   g.position.set(c * GAP, 0, r * GAP);
   scene.add(g);
-  // 길 한 토막 (바닥 · 양옆 노란 난간). 꽝 발판 줄은 바닥 대신 물이 보이게
-  if (row.name !== '꽝 발판') g.add(mesh(box(W * 2, 0.5, 14, 0, -0.25, 0, r === 0 ? 0xb5c9ef : 0xf0b9b0), VC, 0.005));
-  else { const water = new THREE.Mesh(new THREE.PlaneGeometry(30, 30).rotateX(-PI / 2), basic(0x7fc8e8)); water.position.y = -4; g.add(water); }
+  // 길 한 토막 (바닥 · 양옆 노란 난간). 물 줄은 바닥 대신 물이 보이게
+  if (row.floor !== 'water') g.add(mesh(box(W * 2, 0.5, 14, 0, -0.25, 0, row.floor), VC, 0.005));
+  else {
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(30, 30).rotateX(-PI / 2), basic(0x7fc8e8));
+    water.position.y = -4;
+    g.add(water);
+    if (it.who) g.add(mesh(box(W * 2, 0.5, 1.4, 0, -0.25, 6.6, 0xf3e3c3), VC, 0.005)); // 주민이 서는 출발 발판
+  }
   for (const k of [-1, 1]) g.add(mesh(box(0.3, 0.7, 14, k * (W + 0.15), 0.35, 0, 0xffc531), VC, 0.01));
   const update = it.build(g);
   // 크기를 가늠하게 주민 하나 (막대·망치가 지나가는 자리 옆)
   const v = createVillager(PRESETS[(r + c) % 2 ? 'girl' : 'boy'], { texScale: 0.5, hairSegs: 240 });
-  v.root.position.set(row.name === '꽝 발판' ? -4 : 4.2, 0, 5.4); // 막대가 도는 원(5.7m)·망치 길 밖에 세운다
+  v.root.position.set(...(it.who ? [it.who[0], 0, it.who[1]] : [row.floor === 'water' ? -4 : 4.2, 0, 5.4])); // 막대가 도는 원(5.7m)·망치 길 밖에 세운다
   v.root.rotation.y = PI;
   v.root.scale.setScalar(1.7); // 게임 캐릭터 크기 (character.js SCALE)
   g.add(v.root);
@@ -281,13 +540,16 @@ ROWS.forEach((row, r) => row.items.forEach((it, c) => {
 
 function resize() {
   renderer.setSize(innerWidth, innerHeight, false);
-  for (const c of cells) { c.cam.aspect = (innerWidth / 3) / (innerHeight / 3); c.cam.updateProjectionMatrix(); }
+  const aspect = innerWidth / innerHeight;
+  const fov = Math.max(38, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(27)) / aspect))); // 칸이 좁아도 길 양옆(난간 밖 선풍기·허수아비)까지 보이게
+  for (const c of cells) { c.cam.aspect = aspect; c.cam.fov = fov; c.cam.updateProjectionMatrix(); }
 }
 addEventListener('resize', resize);
 resize();
 
 let speed = 1, paused = false, t = 0;
 for (const b of document.querySelectorAll('[data-speed]')) b.onclick = () => { speed = +b.dataset.speed; document.querySelectorAll('[data-speed]').forEach((x) => x.classList.toggle('on', x === b)); };
+for (const b of document.querySelectorAll('[data-set]')) { b.classList.toggle('on', +b.dataset.set === SET); b.onclick = () => { location.search = `?set=${b.dataset.set}`; }; }
 const pauseBtn = document.getElementById('pause');
 pauseBtn.onclick = () => { paused = !paused; pauseBtn.classList.toggle('on', paused); pauseBtn.textContent = paused ? '이어 보기' : '멈춤'; };
 const clock = new THREE.Clock();
