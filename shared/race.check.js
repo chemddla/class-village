@@ -29,7 +29,7 @@ for (const x of SLOT_X) assert.ok(Math.abs(x) + 25 < 327 && Math.abs(x) - 25 > 1
 assert.ok(RACE.z1 + 20 < 134 && RACE.z0 - 20 > -170, '들판(z 134~)·집 안(z -170 아래)과 안 겹침');
 assert.strictEqual(raceSlot(0, 0), -1, '마을은 경주장이 아님');
 // 종이 문: 판마다 진짜는 꼭 둘
-for (let seed = 0; seed < 500; seed++) assert.strictEqual(doorsOf(seed).filter(Boolean).length, 2);
+for (let seed = 0; seed < 500; seed++) { const d = doorsOf(seed); assert.ok(d.length === 10 && d.slice(0, 5).filter(Boolean).length === 2 && d.slice(5).filter(Boolean).length === 2); }
 // 다시 서는 자리는 물 밖, 막힌 곳 아님 · 물에 빠지면 그 구간 앞에서
 for (const z of RESPAWN_Z) assert.ok(!inWater(z) && !raceBlocked(RACE.x + slotOff(0), z, 0.35) && groundAt(RACE.x, z, 0) === 0, `다시 서는 자리 ${z}`);
 assert.strictEqual(respawnZ(5), -1.5);

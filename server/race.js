@@ -161,7 +161,8 @@ export function setupRace(room) {
     if (!p || !r || r.ph !== 'run') return;
     const w = where(p);
     i = Number(i);
-    if (doorAt(localX(w.x)) !== i || Math.abs(w.z - DOORS.z) > 2.5 || !doorsOf(r.seed)[i] || r.doors.has(i)) return;
+    const wall = Math.floor(i / 5);
+    if (!(wall >= 0 && wall < DOORS.zs.length) || doorAt(localX(w.x)) !== i % 5 || Math.abs(w.z - DOORS.zs[wall]) > 2 || !doorsOf(r.seed)[i] || r.doors.has(i)) return;
     r.doors.add(i);
     tell(r);
   });

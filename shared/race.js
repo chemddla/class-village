@@ -78,20 +78,24 @@ export const HAMMERS = [
 
 // 쿠션 주먹 벽: 난간(side -1 왼쪽 · 1 오른쪽)에서 주먹이 길 안쪽으로 튀어나온다. 주먹 가운데 = 난간에서 안쪽으로 ext + 0.3 m
 export const PUNCHES = [[-1, -100], [1, -96], [-1, -92], [1, -88]].map(([side, z], i) => ({ side, z, i }));
+// reach: 주먹이 뻗는 길이 (m) · size: 주먹 크기 배수 · push / time: 맞으면 밀려나는 빠르기와 시간
+export const PUNCH = { reach: 5, size: 1.3, push: 14, time: 0.55 };
 export function punchAt(p, t) {
   const u = (t * 0.6 + p.i * 0.25) % 1;
   const sm = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
-  const ext = u < 0.15 ? 0.35 - 0.25 * sm(0, 0.15, u) : u < 0.22 ? 0.1 + 3.3 * sm(0.15, 0.22, u) : u < 0.35 ? 3.4 : 3.4 - 3.05 * sm(0.35, 0.85, u); // 움츠렸다 → 퐁! → 잠깐 → 천천히 돌아감
-  return { ext, x: RACE.x + p.side * (RACE.half - ext - 0.3), punching: u > 0.15 && u < 0.35 };
+  const M = PUNCH.reach;
+  const ext = u < 0.15 ? 0.35 - 0.25 * sm(0, 0.15, u) : u < 0.22 ? 0.1 + (M - 0.1) * sm(0.15, 0.22, u) : u < 0.35 ? M : M - (M - 0.35) * sm(0.35, 0.85, u); // 움츠렸다 → 퐁! → 잠깐 → 천천히 돌아감
+  return { ext, x: RACE.x + p.side * (RACE.half - ext - 0.3 * PUNCH.size), punching: u > 0.15 && u < 0.35 };
 }
-// 허수아비 줄넘기: 줄이 z 자리를 축(높이 ROPE.y)으로 돈다. 빨라졌다 느려졌다
-export const ROPE = { z: -66, y: 1.78, r: 1.72 };
-export const ropeAngle = (t) => 3.6 * t - 2.4 * Math.cos(0.5 * t);
+// 허수아비 줄넘기 둘: 줄이 z 자리를 축(높이 ROPE.y)으로 돈다. 빨라졌다 느려졌다 (줄마다 박자 ph · 빠르기 w 가 달라 같이 넘기 어렵다)
+export const ROPE = { y: 1.78, r: 1.72 };
+export const ROPES = [{ z: -68, ph: 0, w: 1 }, { z: -63.5, ph: 2.2, w: 1.18 }];
+export const ropeAngle = (rp, t) => rp.w * 3.6 * t - 2.4 * Math.cos(0.5 * t) + rp.ph;
 // 줄의 (기준 x) 자리 높이·z: 가운데가 가장 크게 돈다
-export function ropeAt(x, t) {
+export function ropeAt(rp, x, t) {
   const r = ROPE.r * Math.max(0, 1 - ((x - RACE.x) / (RACE.half + 0.4)) ** 2);
-  const a = ropeAngle(t);
-  return { y: ROPE.y - r * Math.cos(a), z: ROPE.z + r * Math.sin(a) };
+  const a = ropeAngle(rp, t);
+  return { y: ROPE.y - r * Math.cos(a), z: rp.z + r * Math.sin(a) };
 }
 // 빙글 회전문: 기둥(x 는 가운데에서 떨어진 m) 둘레로 문짝 네 장 (반지름 TURN_R) 이 dir 쪽으로 돈다
 export const TURNS = [[-4, -56, 1], [0, -56, -1], [4, -56, 1], [-2, -50.5, -1], [2, -50.5, 1]].map(([x, z, dir]) => ({ x: RACE.x + x, z, dir }));
@@ -107,12 +111,12 @@ export function applesAt(t) {
 }
 // 꽃 선풍기: 왼쪽 난간에서 오른쪽(+x)으로 바람. 6초 중 4.5초 분다
 export const FANS = [-12, -6];
-export const FAN = { reach: 2, push: 3.2 };
+export const FAN = { reach: 2.4, push: 5.5 };
 export const fanOn = (t) => t % 6 < 4.5;
 // 시소 발판: 물 위 널빤지 (가운데 받침을 축으로 좌우로 기운다)
 export const SEESAWS = [2, 6.5, 11].map((z, k) => ({ z, k }));
 export const SEESAW = { half: 5.2, depth: 3.2 };
-export const seesawTilt = (s, t) => 0.12 * Math.sin(t * 1.1 + s.k * 2.1);
+export const seesawTilt = (s, t) => 0.24 * Math.sin(t * 1.1 + s.k * 2.1);
 // 오르락 기둥: 물 위 3 × 3 기둥 (반지름 PILLAR.r). 꼭대기 높이가 물결처럼 오르내리고, PILLAR.sunk 보다 낮으면 물에 잠긴 것
 export const PILLARS = [];
 for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) PILLARS.push({ r, c, x: RACE.x + (c - 1) * 4, z: 61 + r * 3.6 });
@@ -128,12 +132,13 @@ export function groundAt(x, z, t) {
   for (const p of PILLARS) if (Math.hypot(x - p.x, z - p.z) < PILLAR.r) { const y = pillarY(p, t); return y > PILLAR.sunk ? y : null; }
   return null;
 }
-// 종이 문: z 자리 벽에 문 다섯 (가운데 x). 판마다 seed 로 둘만 진짜 종이 문
-export const DOORS = { z: 55, xs: [-4.8, -2.4, 0, 2.4, 4.8].map((x) => RACE.x + x), w: 2.2 };
+// 종이 문: 벽 둘(zs)에 문이 다섯씩 (가운데 x). 판마다 seed 로 벽마다 둘만 진짜 종이 문. 문 번호 = 벽 × 5 + 칸
+export const DOORS = { zs: [52.5, 56.5], xs: [-4.8, -2.4, 0, 2.4, 4.8].map((x) => RACE.x + x), w: 2.2 };
 export const DOOR_POSTS = [-3.6, -1.2, 1.2, 3.6].map((x) => RACE.x + x);
 export const doorAt = (x) => DOORS.xs.findIndex((dx) => Math.abs(x - dx) < DOORS.w / 2);
 // 하늘에서 도토리: 그림자가 진해지다 u 0.5 에 떨어진다 (k 번째 도토리, 같은 시계)
-export const ACORN = { n: 3, period: 2.4, r: 0.9, spots: [[-3, 75], [2, 74], [-1, 78], [3.5, 79], [-4, 82], [1, 80.5], [-2, 76.5], [4, 83], [0, 82.5]] };
+// size: 도토리 크기 배수 · r: 맞는 반지름 (그림자 크기)
+export const ACORN = { n: 5, period: 2.4, size: 1.6, r: 1.4, spots: [[-3, 75], [2, 74], [-1, 78], [3.5, 79], [-4, 82], [1, 80.5], [-2, 76.5], [4, 83], [0, 82.5], [-4, 78.5], [3, 76], [-1.5, 81]] };
 export function acornAt(k, t) {
   const tt = t + (k * ACORN.period) / ACORN.n;
   const u = (tt % ACORN.period) / ACORN.period;
@@ -148,7 +153,7 @@ export function raceBlocked(wx, z, radius) {
   if (Math.abs(x - RACE.x) > RACE.half - radius || z < RACE.z0 + radius || z > RACE.z1 - radius) return true;
   if (SWEEPERS.some((s) => Math.hypot(x - RACE.x, z - s.z) < SWEEP_POST + radius)) return true;
   if (TURNS.some((d) => Math.hypot(x - d.x, z - d.z) < 0.2 + radius)) return true;
-  return Math.abs(z - DOORS.z) < 0.2 + radius && DOOR_POSTS.some((px) => Math.abs(x - px) < 0.15 + radius);
+  return DOORS.zs.some((dz) => Math.abs(z - dz) < 0.2 + radius) && DOOR_POSTS.some((px) => Math.abs(x - px) < 0.15 + radius);
 }
 
 // t: 모두 같은 시계 (서버 시각, 초). 지금 굴러오는 통나무들 [{ k: 몇 번째 통나무, x0, x1, z }]
@@ -169,12 +174,14 @@ export const hammerX = (h, t) => RACE.x + h.amp * Math.sin(h.w * t + h.ph);
 // 꽝 발판 배치: seed 로 정한다 (서버가 판마다 seed 를 정해 알린다). 돌려주는 것: 칸 번호(줄 × 3 + 칸)마다 진짜면 true
 // 진짜 길 하나는 꼭 이어진다: 줄마다 한 칸씩, 옆으로 한 칸까지만 옮기고, 옮길 때는 그 줄의 옮길 칸도 진짜
 const rng = (seed) => { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
-// 종이 문 중 진짜 둘 (문 번호마다 진짜면 true)
+// 종이 문마다 진짜면 true (벽마다 진짜 둘)
 export function doorsOf(seed) {
-  const rnd = rng(seed ^ 0x5bd1e995);
-  const a = Math.floor(rnd() * 5);
-  const b = (a + 1 + Math.floor(rnd() * 4)) % 5;
-  return [0, 1, 2, 3, 4].map((i) => i === a || i === b);
+  return DOORS.zs.flatMap((_, w) => {
+    const rnd = rng((seed ^ 0x5bd1e995) + w * 7919);
+    const a = Math.floor(rnd() * 5);
+    const b = (a + 1 + Math.floor(rnd() * 4)) % 5;
+    return [0, 1, 2, 3, 4].map((i) => i === a || i === b);
+  });
 }
 export function tilesOf(seed) {
   const rnd = rng(seed);
