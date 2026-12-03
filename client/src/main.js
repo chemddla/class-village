@@ -3431,11 +3431,11 @@ function attach(r) {
     announced.add(id);
     toast(`🦋 ${eul(sp.name)} 잡았어요! ${stars(sp.rarity)} ${RARITY[sp.rarity].name}${first ? ' · 도감에 새로 등록!' : ''}`);
   });
-  r.onMessage('say', ([sid, text]) => {
+  r.onMessage('say', ([sid, text, name]) => {
     const char = sid === r.sessionId ? me : others.get(sid)?.char;
     if (char && typeof text === 'string') char.say(text, Math.min(7, 2.5 + text.length * 0.12));
     // 맞을 때 저절로 외치는 말은 채팅창에 쌓지 않는다
-    if (typeof text === 'string' && text !== OUCH_LINE && text !== ANGRY_LINE) logChat(r.state.players.get(sid)?.name ?? '?', text);
+    if (typeof text === 'string' && text !== OUCH_LINE && text !== ANGRY_LINE) logChat(name ?? r.state.players.get(sid)?.name ?? '?', text);
   });
   // 혼자 잇달아 너무 많이 말하면 서버가 잠깐 채팅을 막는다: [남은 초]
   r.onMessage('muted', (sec) => {

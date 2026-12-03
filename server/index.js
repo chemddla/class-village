@@ -1099,7 +1099,7 @@ class VillageRoom extends Room {
 
     this.muteUntil = new Map(); // 이름 → 채팅 금지가 풀리는 시각 (다시 들어와도 이어지게 이름으로)
     this.lastSay = { name: '', n: 0 }; // 마지막으로 말한 사람과 그 사람이 잇달아 말한 수
-    // 말풍선 대화: [글자]. 40자까지, 너무 잦으면(0.7초) 무시. 모두에게 ['say', 학생 번호, 글자] (선생님이 볼 수 있게 서버 기록에도 남김)
+    // 말풍선 대화: [글자]. 40자까지, 너무 잦으면(0.7초) 무시. 모두에게 ['say', 학생 번호, 글자, 이름] (이름은 시야 밖 친구도 채팅에 보이게) (선생님이 볼 수 있게 서버 기록에도 남김)
     this.onMessage('say', (client, text) => {
       const p = this.state.players.get(client.sessionId);
       if (!p || typeof text !== 'string') return;
@@ -1143,7 +1143,7 @@ class VillageRoom extends Room {
         return;
       }
       if (!auto) this.lastSay = { name: p.name, n: run };
-      this.broadcast('say', [client.sessionId, t]);
+      this.broadcast('say', [client.sessionId, t, p.name]);
       console.log(`[대화] ${p.name}: ${t}`);
     });
 
