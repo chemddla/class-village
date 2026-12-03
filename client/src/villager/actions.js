@@ -2080,6 +2080,7 @@ Object.assign(ACTIONS, {
   // bowShot 의 당기는 구간(0 → 0.6)과 놓는 구간(0.66 → 1)을 그대로 나눠 쓴다
   bowAim: { duration: 0.7, hold: true, equip: 'bow', fn: (u, P, fx) => bowPose(u * 0.6, P, fx) },
   bowRelease: { duration: 0.6, hitAt: 0.01, equip: 'bow', fn: (u, P, fx) => bowPose(0.66 + u * 0.34, P, fx) },
+  bowRelease2: { duration: 0.6, hitAt: 0.01, equip: 'bow', fn: (u, P, fx) => bowPose(0.66 + u * 0.34, P, fx) }, // 대결장 이어 쏘기 (bowRelease 와 번갈아: 이름이 같으면 새로 쏜 줄 모른다)
   // 점프 공격: 뛰어오른 높이를 이어받아, 공중에서 재빨리 당겨 대각선 아래로 쏜다
   bowAir: {
     duration: 0.95, equip: 'bow', rootRate: 120, hitAfter: 0.2, offset: 0.15,

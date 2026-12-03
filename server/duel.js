@@ -157,12 +157,12 @@ export function setupDuel(room) {
     r.win = -1;
     startRound(r);
   });
-  // 맞혔다: [맞은 sid, 당긴 정도 0~1, 머리면 1]. 싸우는 중 · 같은 방 다른 팀 · 둘 다 살아 있음 · 사거리 안 · 너무 잦지 않음
+  // 맞혔다: [맞은 sid, 당긴 정도 0~1, 머리면 1, 몸통 가운데에 가까운 정도 1~0]. 싸우는 중 · 같은 방 다른 팀 · 둘 다 살아 있음 · 사거리 안 · 너무 잦지 않음
   // shortcut: 머리인지·맞았는지는 쏜 사람 화면을 믿는다 (서버는 화살 길을 모름). 속이는 학생이 생기면 서버에서 화살 길을 다시 잰다
   room.onMessage('duelHit', (client, msg) => {
     const sid = client.sessionId;
     if (!Array.isArray(msg)) return;
-    const [to, power, head] = msg;
+    const [to, power, head, k] = msg;
     const r = roomOf(sid);
     if (!r || r.ph !== 'fight' || !r.members.includes(String(to)) || r.team.get(sid) === r.team.get(String(to))) return;
     if (!(r.hp.get(sid) > 0) || !(r.hp.get(String(to)) > 0) || Date.now() - (hitAt.get(sid) ?? 0) < DUEL_HIT_GAP * 1000) return;
@@ -170,7 +170,7 @@ export function setupDuel(room) {
     const q = players.get(String(to));
     if (!p || !q || Math.hypot(fromCm(p.x - q.x), fromCm(p.z - q.z)) > ARROW.range + 2) return;
     hitAt.set(sid, Date.now());
-    const dmg = duelDamage(Number(power) || 0, !!head);
+    const dmg = duelDamage(power, !!head, k ?? 1);
     const hp = Math.max(0, r.hp.get(String(to)) - dmg);
     r.hp.set(String(to), hp);
     clientOf(String(to))?.send('duelHurt', [dmg, head ? 1 : 0]);

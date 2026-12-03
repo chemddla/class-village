@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PORTAL } from '../../shared/world.js';
-import { ARENA, COVERS, DUEL_SLOT_X, DUEL_WIN, DUEL_AMMO, DUEL_PRIZE, TEAM, duelSlot, duelExit, arenaSight } from '../../shared/duel.js';
+import { ARENA, COVERS, DUEL_SLOT_X, DUEL_WIN, DUEL_AMMO, DUEL_PRIZE, TEAM, duelSlot, duelExit } from '../../shared/duel.js';
 import { paint, vertexColorToon, addOutline } from './materials.js';
 import { buildPortal } from './portal.js';
 import { stoneGeometry, shadeFacets } from './props.js';
@@ -14,7 +14,7 @@ const box = (w, h, d, x, y, z, c) => paint(new THREE.BoxGeometry(w, h, d).transl
 const rnd = (i) => { const h = Math.sin(i * 12.9898) * 43758.5453; return h - Math.floor(h); }; // 자리로 정하는 0~1 (모든 화면이 같은 모양)
 const blob = (r, x, y, z, c, sy = 1) => paint(new THREE.IcosahedronGeometry(r, 1).scale(1, sy, 1).translate(x, y, z), c);
 
-// 엄폐물 하나 (가운데 x·z): 큰 바위 (울퉁불퉁 둘) · 덤불 (둥근 잎 뭉치 + 작은 꽃) · 쓰러진 통나무 (나이테 + 이끼)
+// 엄폐물 하나 (가운데 x·z): 큰 바위 (울퉁불퉁 둘) · 덤불 (둥근 잎 뭉치 + 작은 꽃) · 나무 · 그루터기 · 쓰러진 통나무 (나이테 + 이끼)
 function coverParts({ kind, w, d, h }, x, z, seed) {
   if (kind === 'rock') {
     return [
@@ -32,12 +32,54 @@ function coverParts({ kind, w, d, h }, x, z, seed) {
     }
     return p;
   }
+  if (kind === 'tree') { // 몸통 + 둥근 잎 뭉치 셋 (잎은 높이 있어 막지 않는다)
+    const leaf = (rr, lx, ly, lz, i) => blob(rr, x + lx, ly, z + lz, rnd(seed + i) < 0.5 ? 0x4f9a3f : 0x5fae4a);
+    return [
+      paint(new THREE.CylinderGeometry(w * 0.32, w * 0.45, 3.2, 10).translate(x, 1.6, z), 0x8a5f3b),
+      leaf(1.5, 0, 3.6, 0, 1), leaf(1.05, 0.8, 3.1, 0.4, 2), leaf(1.0, -0.7, 3.2, -0.5, 3),
+    ];
+  }
+  if (kind === 'stump') { // 그루터기: 몸통 + 나이테 윗면 + 이끼 조금
+    return [
+      paint(new THREE.CylinderGeometry(w * 0.45, w * 0.55, h, 12).translate(x, h / 2, z), 0x8a5f3b),
+      paint(new THREE.CylinderGeometry(w * 0.42, w * 0.42, 0.03, 12).translate(x, h + 0.01, z), 0xe3c08a),
+      blob(0.22, x + w * 0.35, h * 0.4, z + 0.1, 0x7aa34e, 0.5),
+    ];
+  }
   const r = h / 2;
   return [
     paint(new THREE.CylinderGeometry(r, r * 1.05, w, 14).rotateZ(Math.PI / 2).translate(x, r, z), 0x8a5f3b),
     ...[-1, 1].map((s) => paint(new THREE.CylinderGeometry(r * 0.88, r * 0.88, 0.04, 14).rotateZ(Math.PI / 2).translate(x + s * (w / 2 + 0.01), r, z), 0xe3c08a)), // 나이테 면
     blob(0.32, x - w * 0.2, h * 0.92, z, 0x7aa34e, 0.35), blob(0.26, x + w * 0.25, h * 0.9, z + 0.1, 0x86b05a, 0.35), // 이끼
   ];
+}
+
+// 화살이 a→b (평평한 땅 기준 자리) 로 지나가며 엄폐물 그린 모양에 닿은 자리 (없으면 null).
+// 끝자리 b 가까이 있는 엄폐물만 그 모양(처음 물을 때 한 번 만들어 둔다)과 부딪혀 본다
+const coverMeshes = new Map();
+const rayTool = new THREE.Raycaster();
+const rayDir = new THREE.Vector3();
+export function coverRay(a, b) {
+  const k = duelSlot(b.x, b.z);
+  if (k < 0) return null;
+  const cx = DUEL_SLOT_X[k];
+  const len = a.distanceTo(b);
+  if (len < 1e-6) return null;
+  rayTool.set(a, rayDir.subVectors(b, a).divideScalar(len));
+  rayTool.far = len;
+  let best = null;
+  COVERS.forEach((c, i) => {
+    if (Math.abs(b.x - cx - c.x) > c.w / 2 + 1.5 || Math.abs(b.z - ARENA.z - c.z) > c.d / 2 + 1.5 || b.y > c.h + 2) return;
+    const key = k * 100 + i;
+    if (!coverMeshes.has(key)) {
+      const geo = mergeGeometries(coverParts(c, cx + c.x, ARENA.z + c.z, k * 31 + i).map((g) => (g.index ? g.toNonIndexed() : g)));
+      geo.computeBoundingSphere();
+      coverMeshes.set(key, new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })));
+    }
+    const hit = rayTool.intersectObject(coverMeshes.get(key), false)[0];
+    if (hit && (!best || hit.distance < best.distance)) best = hit;
+  });
+  return best?.point ?? null;
 }
 
 // 대결장 6곳을 한 덩어리로: 풀밭 바닥 (밝고 어두운 풀빛 얼룩 · 풀포기 · 꽃) · 팀 쪽 끝 색 풀밭 · 둘레 덤불 울타리 · 엄폐물
@@ -48,11 +90,11 @@ function buildArenas() {
     parts.push(box(hx * 2 + 1.2, 0.6, hz * 2 + 1.2, cx, -0.3, z, 0x8a6a48)); // 흙 가장자리
     parts.push(box(hx * 2 + 1, 0.02, hz * 2 + 1, cx, 0.01, z, 0x9dd17c));
     TEAM.forEach((t, i) => parts.push(box(hx * 2, 0.02, 3, cx, 0.02, z + (i ? 1 : -1) * (hz - 1.5), i ? 0xa9d6c4 : 0xd8d78a))); // 팀 쪽 끝: 빨강은 노란 풀, 파랑은 푸른 풀
-    for (let i = 0; i < 26; i++) { // 풀빛 얼룩
+    for (let i = 0; i < 80; i++) { // 풀빛 얼룩
       const s = k * 100 + i;
       parts.push(paint(new THREE.CircleGeometry(0.8 + rnd(s) * 1.6, 10).rotateX(-Math.PI / 2).translate(cx + (rnd(s + 1) - 0.5) * hx * 1.9, 0.025, z + (rnd(s + 2) - 0.5) * hz * 1.9), rnd(s + 3) < 0.5 ? 0x8fc66e : 0xaedb8c));
     }
-    for (let i = 0; i < 60; i++) { // 풀포기 · 꽃
+    for (let i = 0; i < 190; i++) { // 풀포기 · 꽃
       const s = k * 1000 + i;
       const px = cx + (rnd(s) - 0.5) * hx * 1.95;
       const pz = z + (rnd(s + 1) - 0.5) * hz * 1.95;
@@ -70,7 +112,7 @@ function buildArenas() {
   return addOutline(new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), vertexColorToon), 0.02);
 }
 
-// setYaw(yaw): 카메라 방향 (라운드 시작에 내 팀이 상대 쪽을 보게) · onHurt(피해, 머리): 내가 맞음 · ammo(): 내 화살통에 남은 화살
+// setYaw(yaw): 카메라 방향 (라운드 시작에 내 팀이 상대 쪽을 보게) · onHurt(피해, 머리): 내가 맞음 · ammo(): 내 화살통에 남은 화살 (-1: 채우는 중)
 export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo }) {
   const group = new THREE.Group();
   group.visible = false;
@@ -185,7 +227,7 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo }) {
     const team = (t) => st.members.filter((m) => m[2] === t).map(hp).join(' · ');
     const hps = `<small>${TEAM[0].icon} ${team(0)} &nbsp; ${TEAM[1].icon} ${team(1)}</small>`;
     if (st.ph === 'ready') return `${board}<br><b class="big">${sec || '시작!'}</b>`;
-    const quiver = ammo() > 0 ? `🏹 ${'➶'.repeat(ammo())}${'·'.repeat(Math.max(0, DUEL_AMMO.n - ammo()))}` : '🏹 화살 채우는 중…';
+    const quiver = ammo() >= 0 ? `🏹 ${ammo()} / ${DUEL_AMMO.n} · R 채우기` : '🏹 화살 채우는 중…';
     const mate = memberOf(watch());
     const downText = `💤 쓰러졌어요${mate ? ` · ${esc(mate[1])} 보는 중` : ''}`;
     if (st.ph === 'fight') return `${board}<br>⏱ <b>${sec}</b>초 &nbsp; ${(mine()?.[4] ?? 1) > 0 ? quiver : downText}<br>${hps}`;
@@ -237,13 +279,6 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo }) {
       const A = memberOf(a);
       const B = memberOf(b);
       return st?.ph === 'fight' && !!A && !!B && A[2] !== B[2] && B[4] > 0;
-    },
-    // 그 친구가 내게 보이는지: 3·2·1 과 싸우는 동안 상대 팀은 나무 상자에 가리면 안 보인다
-    seen(me, sid, char) {
-      if (st?.ph !== 'ready' && st?.ph !== 'fight') return true;
-      const A = mine();
-      const B = memberOf(sid);
-      return !A || !B || A[2] === B[2] || arenaSight(me.x, me.z, char.x, char.z);
     },
     // 내가 쓰러져 있는지 (싸우는 중 · 라운드 끝 알림 동안)
     down,

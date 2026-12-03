@@ -9,22 +9,22 @@
 //    시간이 다 되면 남은 체력 합이 많은 팀이 이긴다 (같으면 그 라운드는 다시)
 // 5. DUEL_WIN 라운드를 먼저 이긴 팀이 승리 → 이긴 팀 DUEL_PRIZE.win, 진 팀 DUEL_PRIZE.lose 코인 → 모두 대기로
 // 6. 싸우는 중에 한 팀이 다 나가면 남은 팀이 이긴다
-// 7. 대결장에서는 가방과 상관없이 나무 활을 들고, 화살통은 DUEL_AMMO.n 발 (다 쓰면 DUEL_AMMO.reload 초 뒤 다시 참). 스킬은 못 쓴다
+// 7. 대결장에서는 가방과 상관없이 나무 활을 들고, 화살통은 DUEL_AMMO.n 발 (다 쓰거나 R 을 누르면 DUEL_AMMO.reload 초 뒤 다시 참). 스킬은 못 쓴다
 // 8. 맞히기: 쏜 사람 화면이 상대 팀 친구 몸에 닿았는지 보고 'duelHit' 으로 알린다. 체력은 서버가 센다 (duelDamage)
-//    머리(DUEL_BODY.head m 위)에 맞으면 DUEL_DMG.head 배. 같은 팀은 화살이 지나간다
-// 9. 시야: 싸우는 동안 상대 팀 친구는 큰 바위에 가려지면 보이지 않는다 (arenaSight). 같은 팀은 늘 보인다
+//    맞는 곳은 그린 몸 그대로 (머리·몸통·팔·다리, client/src/duel-hit.js): 엄폐물 밖으로 조금이라도 나온 곳에 맞으면 맞음
+//    머리에 맞으면 바로 쓰러진다. 몸은 몸통 가운데에 가까울수록 세고 팔·다리 끝으로 갈수록 약하다 (k). 같은 팀은 화살이 지나간다
+// 9. 숨기: 큰 바위는 키보다 훨씬 크고 넓어서 뒤에 서면 몸이 가려진다 (사라지는 판정은 없다. 바위에 그대로 가려 안 보일 뿐)
 
 export const DUEL_SLOT_X = [170, 230, 290, -170, -230, -290]; // 방마다 대결장 가운데 x (m)
 // 대결장: 섬 남쪽 바다 너머 (집 방들은 |x| < 60 이라 겹치지 않는다). 가운데 z · 반폭 hx · 반길이 hz (두 팀은 z 양 끝에서 마주 본다)
-export const ARENA = { z: -230, hx: 9, hz: 11 }; // 시작 자리끼리 18m: 기본 카메라로 상대가 보이고 화살 사거리(20m) 안
-export const DUEL_TIME = { ready: 3, round: 60, between: 3, end: 6 }; // 초
+export const ARENA = { z: -230, hx: 16, hz: 20 }; // 32 × 40m. 시작 자리끼리 36m: 화살 사거리(20m)보다 멀어 앞으로 나가야 맞힐 수 있다 (자리 간격 60m 안)
+export const DUEL_TIME = { ready: 3, round: 90, between: 3, end: 6 }; // 초
 export const DUEL_WIN = 3;
 export const DUEL_HP = 100;
 export const DUEL_PRIZE = { win: 20, lose: 5 };
-export const DUEL_AMMO = { n: 6, reload: 2 };
-export const DUEL_DMG = { min: 12, max: 34, head: 1.5 }; // 덜 당기면 min, 끝까지 당기면 max (몸통 3발에 쓰러짐)
-export const DUEL_BODY = { r: 0.45, h: 1.55, head: 0.9 }; // 맞는 둘레 반지름 · 키 · 이 높이 위가 머리 (m)
-export const DUEL_HIT_GAP = 0.3; // 한 사람이 맞힐 수 있는 가장 짧은 간격 (초)
+export const DUEL_AMMO = { n: 30, reload: 2 }; // 화살통 발 수 · 다시 채우는 초 (다 쓰거나 R)
+export const DUEL_DMG = { min: 12, max: 34, far: 0.35 }; // 덜 당기면 min, 끝까지 당기면 max (몸통 3발에 쓰러짐) · far: 팔다리 끝에 맞으면 이 배
+export const DUEL_HIT_GAP = 0.12; // 한 사람이 맞힐 수 있는 가장 짧은 간격 (초)
 export const DUEL_MODES = [1, 2]; // 팀 인원 (1:1 · 2:2)
 export const TEAM = [{ name: '빨강', icon: '🔴', color: 0xe8584a }, { name: '파랑', icon: '🔵', color: 0x4a8fe8 }];
 // 대결장에서 마을로 나가는 포탈 (가운데 x 에서 떨어진 자리): 서쪽 벽, 안쪽(+x)을 바라봄
@@ -41,14 +41,27 @@ export const duelSpawn = (slot, team, i, n) => ({
 
 // 엄폐물 (대결장 가운데에서 떨어진 자리 x·z, 크기 w(x)·d(z)·높이 h, m). 좌우·앞뒤로 똑같이 놓아 두 팀이 같은 조건
 // 캐릭터 키 약 1.55m, 조준해 쏜 화살은 약 0.7m 높이로 날아간다
-//   rock 큰 바위 (키보다 높아 몸을 다 숨긴다) · bush 덤불 (무릎 높이: 걸어서는 돌아가야 하고, 화살은 넘어간다. 덜 당겨 낮게 날면 박힌다)
+//   rock 큰 바위 (키의 두 배 가까이 크고 넓어 뒤에 서면 몸이 다 가려진다) · bush 덤불 (무릎 높이: 걸어서는 돌아가야 하고, 화살은 넘어간다. 덜 당겨 낮게 날면 박힌다)
 //   log 쓰러진 통나무 (시작 자리 앞: 서서 쏜 화살은 막고 머리는 보인다. 점프해서 쏘면 넘어간다)
-const COVER_KIND = { rock: 1.8, bush: 0.5, log: 1.0 };
+//   tree 나무 (몸통이 가늘어 옆으로 비켜 쏘기 좋다. 잎은 높이 있어 그림만) · stump 그루터기 (통나무처럼 허리 높이)
+const COVER_KIND = { rock: 2.8, bush: 0.5, log: 1.0, tree: 4, stump: 0.9 };
 export const COVERS = [
-  ['rock', 0, 0, 2.4, 1.2],
-  ...[-1, 1].map((s) => ['rock', s * 5.5, 0, 1.4, 1.4]),
-  ...[-1, 1].flatMap((s) => [-1, 1].map((t) => ['bush', s * 3, t * 4.5, 2.6, 0.9])),
-  ...[-1, 1].map((t) => ['log', 0, t * 6.5, 3, 1]),
+  ['rock', 0, 0, 4.4, 2.4],
+  ...[-1, 1].map((s) => ['rock', s * 8, 0, 3, 2.6]),
+  ...[-1, 1].flatMap((s) => [-1, 1].map((t) => ['rock', s * 11, t * 10, 3.4, 2.4])),
+  ...[-1, 1].flatMap((s) => [-1, 1].map((t) => ['bush', s * 4, t * 6, 2.8, 1])),
+  ...[-1, 1].flatMap((s) => [-1, 1].map((t) => ['bush', s * 13, t * 5, 2.4, 1])),
+  ...[-1, 1].flatMap((s) => [-1, 1].map((t) => ['bush', s * 8, t * 15, 2.6, 1])),
+  ...[-1, 1].map((t) => ['log', 0, t * 12, 3.6, 1]),
+  ...[-1, 1].flatMap((s) => [-1, 1].map((t) => ['log', s * 12, t * 16, 3, 1])),
+  ...[-1, 1].flatMap((s) => [-1, 1].map((t) => ['tree', s * 5, t * 3, 0.9, 0.9])),
+  ...[-1, 1].flatMap((s) => [-1, 1].map((t) => ['tree', s * 14, t * 12, 0.9, 0.9])),
+  ...[-1, 1].flatMap((s) => [-1, 1].map((t) => ['tree', s * 5.5, t * 14, 0.9, 0.9])),
+  ...[-1, 1].flatMap((s) => [-1, 1].map((t) => ['stump', s * 6.5, t * 9, 1, 1])),
+  ...[-1, 1].flatMap((s) => [-1, 1].map((t) => ['stump', s * 2, t * 8.5, 1, 1])),
+  ...[-1, 1].flatMap((s) => [-1, 1].map((t) => ['rock', s * 7, t * 18, 2, 1.6])),
+  ...[-1, 1].map((t) => ['bush', 0, t * 6.5, 2.4, 1]),
+  ...[-1, 1].map((s) => ['bush', s * 10.5, 0, 1, 2.6]),
 ].map(([kind, x, z, w, d]) => ({ kind, x, z, w, d, h: COVER_KIND[kind] }));
 const coverAt = (k, x, z, r) => COVERS.find((c) => Math.abs(x - DUEL_SLOT_X[k] - c.x) < c.w / 2 + r && Math.abs(z - ARENA.z - c.z) < c.d / 2 + r);
 
@@ -63,23 +76,18 @@ export function arenaBlocked(x, z, radius) {
 }
 
 // 화살이 막히는지 (높이 y, m): 엄폐물은 그 높이까지, 울타리(0.5m)는 밖으로 나가는 화살
-export function arenaShotBlocked(x, z, y) {
+// covers: false 면 울타리만 (화면은 엄폐물 그린 모양으로 따로 본다: client/src/duel.js coverRay)
+export function arenaShotBlocked(x, z, y, covers = true) {
   const k = duelSlot(x, z);
   if (Math.abs(x - DUEL_SLOT_X[k]) > ARENA.hx + 0.2 || Math.abs(z - ARENA.z) > ARENA.hz + 0.2) return y < 0.5;
-  return y < (coverAt(k, x, z, 0)?.h ?? 0);
+  return covers && y < (coverAt(k, x, z, 0)?.h ?? 0);
 }
 
-// 한 발 피해 (power: 시위를 당긴 정도 0~1)
-export const duelDamage = (power, head) => Math.round((DUEL_DMG.min + (DUEL_DMG.max - DUEL_DMG.min) * Math.min(1, Math.max(0, power))) * (head ? DUEL_DMG.head : 1));
+// 한 발 피해 (power: 시위를 당긴 정도 0~1 · head: 머리면 바로 쓰러짐 · k: 몸통 가운데에 가까운 정도 1~0)
+const clamp01 = (n) => Math.min(1, Math.max(0, Number(n) || 0));
+export const duelDamage = (power, head, k = 1) => (head ? DUEL_HP
+  : Math.round((DUEL_DMG.min + (DUEL_DMG.max - DUEL_DMG.min) * clamp01(power)) * (DUEL_DMG.far + (1 - DUEL_DMG.far) * clamp01(k))));
 
-// 시야: 두 자리 사이를 몸보다 높은 엄폐물(큰 바위)이 가리지 않으면 true (0.25m 마다 본다)
-export function arenaSight(ax, az, bx, bz) {
-  const k = duelSlot(ax, az);
-  if (k < 0) return true;
-  const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.25);
-  for (let i = 1; i < n; i++) if ((coverAt(k, ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n, 0)?.h ?? 0) >= DUEL_BODY.h) return false;
-  return true;
-}
 
 // 라운드 승자: hp = [[팀, 체력]…] (싸우는 사람), timeUp: 시간이 다 됐는지 → 0 · 1 (이긴 팀) · -1 (비김, 다시) · null (아직)
 export function roundWinner(hp, timeUp) {

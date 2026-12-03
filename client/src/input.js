@@ -1,5 +1,6 @@
 // 조작: 화면 조이스틱(태블릿) + 방향키(컴퓨터, 같은 방향 두 번 연타 후 누르고 있으면 달리기)
 // Space 회피 구르기(방향키 쪽으로, 안 누르면 정면으로) · C 점프 · Ctrl+1~4 감정 표현 · Q 무기 바꾸기 · R 생활 도구(도끼·곡괭이·낚싯대·잠자리채·삽) 들기 · G 생활 행동(필요한 도구는 알아서 듦) · F 과일나무 흔들기·떨어진 과일 줍기 · V 카메라를 등 뒤로 · I 인벤토리 · B 도감 · Z 공격(꾹 누르면 연속, 활은 누르면 조준·떼면 발사) · A 강타 스킬 · K 스킬 창 · J 퀘스트 창 · 마우스 왼쪽 끌기 시점 돌리기 · 휠 확대/축소
+// 활쏘기 대결장: W·A·S·D(방향키도) 이동 · 마우스로 둘러보기 · 마우스 왼쪽 클릭 쏘기
 const JOY_RADIUS = 58; // 손잡이가 움직일 수 있는 최대 거리(px)
 const RUN_AT = 0.8; // 이만큼 이상 밀면 달리기
 
@@ -33,13 +34,17 @@ export function createInput({ onAction, onOrbit, onZoom }) {
   };
   // 같은 방향키를 빠르게 두 번 누르면 달리기 시작, 방향키를 하나라도 누르고 있는 동안 계속 달린다
   // 한 번이라도 멈추면(방향키를 다 떼거나, 맞선 키가 서로 지워 제자리) 바로 달리기가 풀린다
+  // 대결장(setFps): W·A·S·D 도 방향키로 쓰고 (그 키의 원래 행동은 끔), 마우스 왼쪽 누르기는 공격
+  const WASD = { KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right' };
+  let fps = false;
+  const dirOf = (code) => KEYMAP[code] ?? (fps ? WASD[code] : undefined);
   const TAP_MS = 300;
   let lastTap = { dir: null, t: 0 };
   let runDir = null;
   addEventListener('keydown', (e) => {
     if (!enabled) return;
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return; // 대화 칸 등에 글자를 쓰는 중
-    const dir = KEYMAP[e.code];
+    const dir = dirOf(e.code);
     if (dir) {
       const now = performance.now();
       keys.add(dir);
@@ -49,11 +54,11 @@ export function createInput({ onAction, onOrbit, onZoom }) {
         else lastTap = { dir, t: now };
       }
     }
-    const name = keyAction(e);
+    const name = fps && WASD[e.code] ? null : keyAction(e);
     if (name) { held.add(name); if (!e.repeat) onAction(name); e.preventDefault(); } // Ctrl+숫자의 브라우저 탭 넘기기도 막는다
   });
   addEventListener('keyup', (e) => {
-    const dir = KEYMAP[e.code];
+    const dir = dirOf(e.code) ?? WASD[e.code]; // 누르는 동안 대결장을 나가도 떼면 풀리게
     if (dir) { keys.delete(dir); if (!keys.size) runDir = null; } // 방향키를 다 뗐다 → 멈췄으니 달리기 풀림
     if (ACTION_KEYS[e.code]) held.delete(ACTION_KEYS[e.code]);
   });
@@ -68,6 +73,8 @@ export function createInput({ onAction, onOrbit, onZoom }) {
   // ── 떠 있는 조이스틱: 화면 왼쪽 아무 곳이나 누르면 그 자리에 생김 (터치·펜) ──
   canvas.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse') {
+      // 대결장: 왼쪽 누르기 = 쏘기 (둘러보기는 마우스 움직임). 마우스 잡기(main.js)가 안 되는 브라우저도 있어 잡혔든 아니든 늘 쏜다
+      if (fps && e.button === 0) { if (enabled) { held.add('attack'); onAction('attack'); } return; }
       if (e.button !== 0 || drag.id !== null) return;
       drag.id = e.pointerId;
       drag.x = e.clientX;
@@ -104,6 +111,7 @@ export function createInput({ onAction, onOrbit, onZoom }) {
     knob.style.transform = `translate(${dx}px, ${dy}px)`;
   });
   const end = (e) => {
+    if (e.pointerType === 'mouse') held.delete('attack');
     if (e.pointerId === drag.id) drag.id = null;
     if (e.pointerId !== joy.id) return;
     joy.id = null;
@@ -128,6 +136,7 @@ export function createInput({ onAction, onOrbit, onZoom }) {
 
   return {
     holding(name) { return enabled && held.has(name); },
+    setFps(v) { if (fps !== v) { fps = v; keys.clear(); runDir = null; } },
     stopRun() { runDir = null; joy.noRun = joy.id !== null; }, // 대시 공격 뒤 걷기로: 스틱은 한 번 덜 밀었다가 다시 끝까지 밀어야 달린다
     enable(v) { enabled = v; if (!v) { keys.clear(); held.clear(); runDir = null; joy.id = null; joy.x = joy.y = 0; base.classList.add('hidden'); } },
     // 화면 기준 이동 방향: x(오른쪽+), z(아래쪽+), 세기 0~1, 달리기 여부

@@ -25,8 +25,10 @@ import { createMinimap } from './minimap.js';
 import { createParty } from './party.js';
 import { createRace } from './race.js';
 import { inRace } from '../../shared/race.js';
-import { createDuel } from './duel.js';
-import { inArena, DUEL_AMMO, DUEL_DMG, DUEL_BODY, duelDamage } from '../../shared/duel.js';
+import { createDuel, coverRay } from './duel.js';
+import { createFpsBow } from './fps-bow.js';
+import { inArena, DUEL_AMMO, duelDamage } from '../../shared/duel.js';
+import { bodyHit } from './duel-hit.js';
 import { EQUIPMENT } from './villager/equipment.js';
 import { createInput } from './input.js';
 import { fossilIconHtml } from './fossil-art.js';
@@ -188,15 +190,16 @@ function showRace(on) {
 }
 // 놀이터 · 활쏘기 대결장 (client/src/duel.js): 섬 남쪽 바다 너머
 const duel = createDuel({
-  scene, toast, getRoom: () => room, setYaw: (y) => { cam.yaw = camGoal.yaw = y; },
-  onHurt: (dmg, head) => { if (me) { showDamage(dmg, head ? DUEL_DMG.head : 1, me.x, me.groundY + 1.9, me.z); me.shake(); } },
-  ammo: () => local.arrows,
+  scene, toast, getRoom: () => room, setYaw: (y) => { cam.yaw = camGoal.yaw = y; local.fpsPitch = 0; },
+  onHurt: (dmg, head) => { if (me) { showDamage(dmg, head ? 2 : 1, me.x, me.groundY + 1.9, me.z); me.shake(); } },
+  ammo: () => (local.reloadAt ? -1 : local.arrows), // -1: 채우는 중
 });
 let onArena = false;
 // 대결장에 들어서면 가방과 상관없이 나무 활 + 대결 화살통 (DUEL_AMMO). 나오면 들고 있던 것·화살 수로 돌아간다
 // 대결장 안에서는 화살 수를 저장하지 않으니 (setArrows), 대결장에서 창을 닫아도 원래 화살 수가 남는다
 function showArena(on) {
   onArena = on;
+  local.reloadAt = 0;
   if (on) {
     local.duelSave = { equip: local.equip, arrows: local.arrows };
     local.equip = BOW;
@@ -207,14 +210,40 @@ function showArena(on) {
     holdTool(local.equip);
     setArrows(local.duelSave.arrows);
     local.duelSave = null;
+    if (document.pointerLockElement) document.exitPointerLock();
   }
   showTool();
   duel.group.visible = on;
   village.group.visible = !onField && !inRoom && !onRace && !on;
   document.getElementById('minimap').classList.toggle('hidden', on || !!inRoom);
   cam.yaw = camGoal.yaw = on ? Math.PI : 0;
+  local.fpsPitch = 0;
+  input.setFps(on); // 대결장: WASD 이동 · 마우스 왼쪽 클릭 쏘기
+  if (on) toast('🏹 WASD 로 움직이고 마우스로 조준해요. 왼쪽을 꾹 누르면 시위를 당겨 조준원이 작아지고, 떼면 쏴요 · R 화살 채우기 · Esc 마우스 풀기');
   renderTut();
 }
+// 대결장 1인칭: 눈높이에서 cam.yaw 반대쪽(+π)을 본다. 마우스 커서가 조준선, 왼쪽 클릭(꾹 누르면 연속)으로 바로 쏜다
+// eye: 눈 높이(m) · turn: 마우스 1px 에 도는 양 · pitchMax: 위아래로 보는 한계 · gap: 다음 화살까지 (초, 서버 DUEL_HIT_GAP 보다 길게)
+const FPS = { eye: 1.3, turn: 0.0032, pitchMax: 1.2, gap: 0.15 };
+const fpsOn = () => onArena && !!me && !duel.down();
+const fpsBow = createFpsBow(scene, camera); // 1인칭으로 든 활 (client/src/fps-bow.js)
+const lookYaw = () => cam.yaw + Math.PI;
+function fpsTurn(dx, dy) {
+  camGoal.yaw = cam.yaw -= dx * FPS.turn;
+  local.fpsPitch = THREE.MathUtils.clamp((local.fpsPitch ?? 0) - dy * FPS.turn, -FPS.pitchMax, FPS.pitchMax);
+}
+// 마우스가 곧 조준선: 커서는 감추고 마우스를 움직인 만큼 바로 시점이 돈다 (조준선은 늘 화면 가운데라 쏘는 쪽이 마우스를 그대로 따른다)
+// 화면을 누르면 (쏘면서) 마우스를 잡아 화면 끝에 걸리지 않고 끝없이 돈다. Esc 로 풀기. 터치 화면은 끌어서 돈다
+let fpsMouseAt = 0;
+canvas.addEventListener('pointerdown', (e) => {
+  if (e.pointerType !== 'mouse' || !fpsOn() || document.pointerLockElement) return;
+  canvas.requestPointerLock?.()?.catch?.(() => {});
+}, { capture: true });
+document.addEventListener('mousemove', (e) => {
+  if (!fpsOn() || (document.pointerLockElement !== canvas && e.target !== canvas)) return;
+  fpsMouseAt = performance.now();
+  fpsTurn(e.movementX, e.movementY);
+});
 
 // ── 화면 요소 ──
 const $id = (id) => document.getElementById(id);
@@ -479,6 +508,17 @@ function hitFx(char, action) {
   if (action === 'netThrow') { launchNet(char); return; } // 나무 그물: 손을 놓는 순간 날아감
   // 활: 시위를 놓는 순간 화살이 날아간다 (맞는 건 arrowHit). 점프·더블 점프 공격은 대각선 아래로
   // 조준했다 쏘는 화살(bowRelease)만 시위를 당긴 정도를 따른다: 덜 당기면 가다가 떨어지고 덜 정확하다 (점프·달리기 공격은 늘 끝까지 당겨 쏜다)
+  if (action === 'bowRelease2') action = 'bowRelease'; // 대결장 이어 쏘기: 같은 쏘기
+  if (action === 'bowRelease' && char === me && fpsOn()) { // 대결장 1인칭: 눈에서 조준원 안 한 곳으로 곧게 (맞는 길). 화살 그림은 메긴 자리에서 떠나 그 길로 붙는다
+    const p = local.fpsPitch ?? 0;
+    // 조준원 안 아무 곳 (원 안에 고르게): 화면 가운데에서 spread 각도만큼 벗어난 자리
+    const r = Math.tan((local.fpsShotSpread ?? 0) * Math.sqrt(Math.random())) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const th = Math.random() * Math.PI * 2;
+    const ray = new THREE.Vector3(r * Math.cos(th) / camera.aspect, r * Math.sin(th), 0.5).unproject(camera).sub(camera.position).normalize();
+    arrows.shoot(me, true, -p, false, 1, { at: camera.position.clone().addScaledVector(ray, 0.3), dir: ray, straight: true, view: fpsBow.tail() });
+    fpsBow.shot();
+    return;
+  }
   if (action === 'bowRelease' || action === 'bowAir' || action === 'bowSlam' || action === 'bowBack') { arrows.shoot(char, char === me, BOW_PITCH[action] ?? 0, false, action === 'bowRelease' ? char.bowPower ?? 1 : 1); return; }
   if (action === 'bowStrikeShot') { // 활 강타: 끝까지 당겨 곧게 쏘고, 더 아프며 하나를 꿰뚫는다
     arrows.shoot(char, char === me, 0, false, 1, { pierce: SKILLS.strike.pierce, dmg: SKILLS.strike.power });
@@ -693,24 +733,27 @@ function spookBugs(test) {
 
 // 날아가는 화살이 무언가에 맞았는지: 사람(쏜 사람 빼고) → 몬스터 순서. 맞았으면 true (화살은 사라진다)
 const ARROW_HIT_R = 0.4; // 화살촉이 이만큼(m) 안으로 들어오면 맞음 (사람·몬스터 몸 둘레)
-// 활쏘기 대결장: (x, y, z) 에 닿은 상대 팀 친구 { sid, char, head } (쏜 사람 fromSid 와 다른 팀 · 서 있는 친구만. 없으면 null)
-function duelTouch(x, y, z, fromSid) {
+// 활쏘기 대결장: 화살촉이 이번에 지나간 길 a→b 에 먼저 닿은 상대 팀 친구 { sid, char, head, k } (쏜 사람 fromSid 와 다른 팀. 없으면 null)
+// 그린 몸 그대로 (duel-hit.js): 엄폐물 밖으로 나온 곳만 화살이 닿는다 (엄폐물에 먼저 박히면 거기서 멈춘다)
+function duelTouch(a, b, fromSid) {
+  let best = null;
   for (const [sid, char] of [[room?.sessionId, me], ...[...others].map(([id, o]) => [id, o.char])]) {
-    if (!char || !duel.foe(fromSid, sid) || Math.hypot(char.x - x, char.z - z) > DUEL_BODY.r) continue;
-    const hy = y - char.root.position.y; // 화살촉은 그린 높이 (둥근 지평선만큼 내림): 캐릭터도 같이 내려 그린다
-    if (hy > 0 && hy < DUEL_BODY.h) return { sid, char, head: hy > DUEL_BODY.head };
+    if (!char || !duel.foe(fromSid, sid) || Math.hypot(char.x - b.x, char.z - b.z) > 1.5) continue;
+    const h = bodyHit(char.villager.rig, a, b);
+    if (h && (!best || h.s < best.s)) best = { sid, char, ...h };
   }
-  return null;
+  return best;
 }
 const sidOf = (char) => (char === me ? room?.sessionId : [...others].find(([, o]) => o.char === char)?.[0]);
 function arrowHit(a, from, mine) {
   const { x, y, z } = a.tip;
   if (onArena && !a.bolt) { // 대결장: 맞으면 화살이 멈추고, 내 화살이면 서버에 알린다 (체력은 서버가 센다)
-    const t = duelTouch(x, y, z, sidOf(from));
+    const t = duelTouch(a.last ?? a.tip, a.tip, sidOf(from));
     if (!t) return false;
     if (mine) {
-      room?.send('duelHit', [t.sid, a.power, t.head ? 1 : 0]);
-      showDamage(duelDamage(a.power, t.head), t.head ? DUEL_DMG.head : 1, t.char.x, t.char.groundY + 1.9, t.char.z);
+      const k = Math.round(t.k * 100) / 100;
+      room?.send('duelHit', [t.sid, a.power, t.head ? 1 : 0, k]);
+      showDamage(duelDamage(a.power, t.head, k), t.head ? 2 : 1, t.char.x, t.char.groundY + 1.9, t.char.z);
       duel.hitMark(t.head);
       FX.burst('star', t.head ? 12 : 7, x, y, z, { floor: y - 1, dir: [a.dir.x, a.dir.z], spread: Math.PI, power: 0.8 });
     }
@@ -778,7 +821,7 @@ function boltBurst(a, at) {
   }
   if (any && mine) FX.hitstop(0.04);
 }
-const arrows = createArrows(scene, arrowHit, boltBurst);
+const arrows = createArrows(scene, arrowHit, boltBurst, coverRay);
 const nets = createNets(scene); // 나무 그물 (net-throw.js)
 
 const EMOTES = { emote1: ANIM.WAVE, emote2: ANIM.CHEER, emote3: ANIM.SURPRISE, emote4: ANIM.FAINT };
@@ -2157,7 +2200,39 @@ function takeArrow() {
   setArrows(local.arrows - 1);
   return true;
 }
+// 대결장 화살 채우기 시작 (가득이거나 이미 채우는 중이면 그대로)
+function duelReload() {
+  if (local.reloadAt || local.arrows >= DUEL_AMMO.n) return;
+  local.reloadAt = performance.now() + DUEL_AMMO.reload * 1000;
+  local.fpsAimAt = 0;
+}
+// 대결장 1인칭 조준: 화살은 메긴 채 시위는 놓고 있다가, 왼쪽을 꾹 누르면 시위를 뒤로 당기며 조준원(AIM_SPREAD)이 점점 작아지고,
+// 떼면 그 원 안 아무 곳으로 화살이 날아간다 (바로 떼면 큰 원 안 아무 곳)
+// max: 바로 쏠 때 퍼짐 (rad) · minPx: 끝까지 당겼을 때 조준원 반지름 (화면 px, 조준선 흰 원과 같은 크기) · time: 끝까지 당기는 초
+const AIM_SPREAD = { max: 0.1, minPx: 10, time: 0.8 };
+const tanHalf = () => Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+const pxToSpread = (px) => Math.atan(px / (innerHeight / 2) * tanHalf()); // 화면 가운데에서 px 만큼 → 각도
+const fpsDraw = () => (local.fpsAimAt ? THREE.MathUtils.smoothstep((performance.now() - local.fpsAimAt) / 1000, 0, AIM_SPREAD.time) : 0); // 당긴 정도 0~1
+const fpsSpread = () => THREE.MathUtils.lerp(AIM_SPREAD.max, pxToSpread(AIM_SPREAD.minPx), fpsDraw());
+// 매 장면: 떼었으면 쏜다 (앞 화살과 FPS.gap 은 띄운다. 채우는 중·쓰러짐이면 당기던 것을 푼다)
+function fpsAimStep() {
+  if (!local.fpsAimAt) return;
+  if (!fpsOn() || local.reloadAt || local.arrows <= 0) { local.fpsAimAt = 0; return; }
+  if (input.holding('attack')) return;
+  const shot = local.act === ANIM.BOW_SHOT || local.act === ANIM.BOW_SHOT2;
+  if ((local.actLeft > 0 && (!shot || actTime(ANIM.BOW_SHOT) - local.actLeft < FPS.gap)) || local.hurt > 0) return;
+  local.fpsShotSpread = fpsSpread();
+  local.fpsAimAt = 0;
+  if (!takeArrow()) return;
+  local.act = local.act === ANIM.BOW_SHOT && local.actLeft > 0 ? ANIM.BOW_SHOT2 : ANIM.BOW_SHOT; // 이어 쏘면 번갈아 (같은 동작이면 새로 쏜 줄 모른다)
+  local.actLeft = actTime(ANIM.BOW_SHOT);
+}
 function drawBow() {
+  // 대결장 1인칭: 누르면 당기기 시작 (쏘는 것은 뗄 때, fpsAimStep)
+  if (fpsOn()) {
+    if (!local.reloadAt && local.arrows > 0 && !local.fpsAimAt) local.fpsAimAt = performance.now();
+    return;
+  }
   // 점프 중이면 공중에서 대각선 아래로, 더블 점프 중이면 공중제비를 마치고 가파르게 아래로, 달리는 중이면 뒤돌아 쏜다 (모두 누르자마자 바로 쏜다)
   // 공격은 마우스 쪽이 아니라 캐릭터가 바라보는 방향 그대로 한다
   const el = actTime(local.act) - local.actLeft;
@@ -2205,6 +2280,9 @@ slingCross.innerHTML = `<svg viewBox="0 0 40 40" width="40" height="40" aria-hid
 <circle cx="20" cy="20" r="1.8" fill="#ff5a5f"/></svg>`;
 slingCross.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:5;display:none';
 document.body.appendChild(slingCross);
+const aimRing = document.createElement('div'); // 대결장 1인칭 조준원 (style.css #aim-ring)
+aimRing.id = 'aim-ring';
+document.body.appendChild(aimRing);
 // 하늘 풍선이 화면에 그려진 자리 (둥근 지평선만큼 내려 그린다)
 const balloonVis = (p) => new THREE.Vector3(p.x, p.y - curveDrop(p.x, p.z), p.z);
 const wrapAng = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -2706,6 +2784,7 @@ const input = createInput({
     else if (name === 'tool') {
       nextQuick();
     } else if (name === 'lifeTool') {
+      if (onArena) { duelReload(); return; } // 대결장: R 은 화살 채우기
       if (local.fishing) stopFishing();
       nextLifeTool();
     } else if (name === 'inv') {
@@ -2809,6 +2888,7 @@ const input = createInput({
     }
   },
   onOrbit(dx, dy) {
+    if (fpsOn()) { if (performance.now() - fpsMouseAt > 500) fpsTurn(dx, dy); return; } // 1인칭: 마우스는 움직임으로 (위 mousemove), 터치는 끌어서
     const sa = local.act === ANIM.SLING_AIM && local.actLeft > 0 && local.slingAim;
     if (sa) { sa.goal = null; sa.yaw -= dx * SLING.drag; sa.pitch = THREE.MathUtils.clamp(sa.pitch - dy * SLING.drag, SLING.pitchMin, SLING.pitchMax); return; }
     local.recenter = null; // 손으로 돌리면 V 로 돌아가던 것은 그만
@@ -3925,7 +4005,7 @@ function updateMe(dt) {
       const [nx, nz] = resolveMove(me.x, me.z, me.x + Math.sin(moveRot) * speed * dt, me.z + Math.cos(moveRot) * speed * dt, extra);
       me.setPose(nx, nz, me.targetRot);
     }
-  } else if (BOWS.has(local.act) && local.actLeft > 0) {
+  } else if (BOWS.has(local.act) && local.actLeft > 0 && !fpsOn()) {
     // 활: 조준하는 동안 방향키를 누르면 그쪽으로 천천히 돌아선다 (걷지는 않는다)
     // 한 번에 휙 돌지 않으니 짧게 톡톡 눌러 쏘는 방향을 조금씩 맞출 수 있다. 안 누르면 바라보던 방향 그대로
     if (local.act === ANIM.BOW_AIM) aimTurn(inp, dt);
@@ -4155,11 +4235,12 @@ function updateMe(dt) {
     if (down) { if (local.act !== ANIM.FAINT) local.act = ANIM.FAINT; local.actLeft = local.hurt = Math.max(local.hurt, 0.5); }
     else if (local.duelDown) local.actLeft = local.hurt = 0;
     local.duelDown = down;
-    // 화살통: 다 쓰면 DUEL_AMMO.reload 초 뒤 다시 참. 새 라운드 3·2·1 에도 가득
-    if (duel.phase() === 'ready' && local.arrows < DUEL_AMMO.n) setArrows(DUEL_AMMO.n);
-    if (local.arrows > 0) local.reloadAt = 0;
-    else if (!local.reloadAt) local.reloadAt = performance.now() + DUEL_AMMO.reload * 1000;
-    else if (performance.now() >= local.reloadAt) { local.reloadAt = 0; setArrows(DUEL_AMMO.n); }
+    if (fpsOn() && duel.phase() !== 'ready') me.setPose(me.x, me.z, lookYaw()); // 1인칭: 몸은 늘 보는 쪽 (3·2·1 동안은 duel.step 이 제자리에 세운다)
+    // 화살통: 다 쓰거나 R 을 누르면 DUEL_AMMO.reload 초 뒤 다시 참 (채우는 동안은 못 쏜다). 새 라운드 3·2·1 에도 가득
+    if (duel.phase() === 'ready' && local.arrows < DUEL_AMMO.n) { local.reloadAt = 0; setArrows(DUEL_AMMO.n); }
+    if (local.reloadAt && performance.now() >= local.reloadAt) { local.reloadAt = 0; setArrows(DUEL_AMMO.n); }
+    else if (!local.reloadAt && local.arrows <= 0) duelReload();
+    fpsAimStep();
   }
   race.step(me, dt, { airborne: AIRBORNE.has(local.act) && local.actLeft > 0, hurt: local.hurt > 0, stun: () => { local.act = ANIM.HURT; local.actLeft = local.hurt = actTime(ANIM.HURT); } });
 
@@ -4207,7 +4288,7 @@ function updateOthers(now) {
 
 // 개발 중 점검용 (그리기 횟수 등 확인)
 // step: 화면이 가려져 그리기가 멈춘 동안에도 내 캐릭터만 정해진 시간만큼 움직여 보는 점검용
-if (import.meta.env.DEV) window.__game = { field, village, renderer, scene, camera, others, cam, local, input, FX, goLow, arrows, setArrows, hereMonsters, stats, get me() { return me; }, get room() { return room; }, step(dt) { updateMe(dt); me?.update(dt); } };
+if (import.meta.env.DEV) window.__game = { fpsBow, field, village, renderer, scene, camera, others, cam, local, input, FX, goLow, arrows, setArrows, hereMonsters, stats, get me() { return me; }, get room() { return room; }, step(dt) { updateMe(dt); me?.update(dt); } };
 
 // ── 매 장면 ──
 const clock = new THREE.Clock();
@@ -4390,7 +4471,8 @@ function frame() {
 
   // 카메라는 부드럽게 따라감. exp 로 줄여야 장면 빠르기가 출렁여도 캐릭터가 화면에서 앞뒤로 떨리지 않는다
   const eye = (onArena && others.get(duel.watch())?.char) || me; // 대결장에서 쓰러지면 살아 있는 팀원을 따라 본다
-  if (me) camTarget.lerp(camWant.set(eye.x, 0, eye.z), 1 - Math.exp(-dt * 5));
+  if (me && fpsOn()) camTarget.set(me.x, 0, me.z); // 1인칭은 미끄러지지 않고 바로
+  else if (me) camTarget.lerp(camWant.set(eye.x, 0, eye.z), 1 - Math.exp(-dt * 5));
   else camTarget.set(Math.sin(now / 6000) * 6, 0, 3 + Math.cos(now / 6000) * 4); // 입장 전: 천천히 둘러보기
   // 언덕: 카메라도 발밑 땅 높이를 스르르 따라 오르내린다 (한 걸음마다 덜컹이지 않게 부드럽게)
   camLift += (terrainH(camTarget.x, camTarget.z) - camLift) * (1 - Math.exp(-dt * 4));
@@ -4430,6 +4512,30 @@ function frame() {
   const normalLook = new THREE.Vector3(camTarget.x, 0.8 + camLift + Math.tan(lookUp) * d, camTarget.z);
   camera.lookAt(normalLook);
   slingCamera(normalLook, realDt); // 새총을 겨누는 동안은 어깨 뒤 조준 시점으로
+  const fps = fpsOn();
+  if (me) me.root.visible = !fps; // 1인칭: 내 몸은 안 그린다
+  if ((camera.fov === 38) === fps) { // 1인칭은 넓게 보고, 바위에 바짝 붙어도 잘리지 않게 가까이까지 그린다
+    camera.fov = fps ? 70 : 38;
+    camera.near = fps ? 0.1 : 0.5;
+    camera.updateProjectionMatrix();
+  }
+  if (fps) {
+    const p = local.fpsPitch ?? 0;
+    const y = me.root.position.y + FPS.eye;
+    camera.position.set(me.x, y, me.z);
+    camera.lookAt(me.x + Math.sin(lookYaw()) * Math.cos(p), y + Math.sin(p), me.z + Math.cos(lookYaw()) * Math.cos(p));
+    me.label.visible = false;
+    slingCross.style.display = 'block';
+  }
+  // 조준원: 지금 쏘면 화살이 날아갈 수 있는 범위 (당길수록 작아진다)
+  aimRing.style.display = fps ? 'block' : 'none';
+  if (fps) {
+    const d = Math.round(2 * Math.tan(fpsSpread()) / tanHalf() * innerHeight / 2);
+    if (aimRing.style.width !== `${d}px`) aimRing.style.width = aimRing.style.height = `${d}px`;
+    aimRing.classList.toggle('drawn', fpsDraw() >= 1);
+  }
+  if (canvas.style.cursor !== (fps ? 'none' : '')) canvas.style.cursor = fps ? 'none' : ''; // 1인칭: 커서 대신 가운데 조준선
+  fpsBow.update(realDt, { on: fps, moving: fps && input.read().mag > 0, ready: local.arrows > 0 && !local.reloadAt, draw: fpsDraw() });
   // 멀리 볼수록 안개를 옅게 (멀리 빼도 내 주변이 뿌옇게 되지 않게)
   scene.fog.density = FOG_DENSITY / Math.max(1, cam.zoom * camScale);
   setCurveCenter(camTarget.x, camTarget.z, cam.yaw);
@@ -4451,7 +4557,7 @@ function frame() {
   let nth = 0;
   for (const [sid, { char }] of others) {
     viewSphere.center.set(char.x, 1, char.z);
-    char.root.visible = viewFrustum.intersectsSphere(viewSphere) && (!onArena || !me || duel.seen(eye, sid, char)); // 대결장: 바위에 가린 상대는 안 보인다
+    char.root.visible = viewFrustum.intersectsSphere(viewSphere);
     char.lag = (char.lag ?? 0) + dt;
     if (!char.root.visible && char.actLeft <= 0) continue;
     const far = Math.hypot(char.x - camTarget.x, char.z - camTarget.z);

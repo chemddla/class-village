@@ -584,7 +584,11 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 }
 #race-hud small, #duel-hud small { color: var(--muted); font-weight: 500; }
 #race-hud .big, #duel-hud .big { font-size: 44px; color: #e8584a; }
-#duel-hit { position: fixed; left: 50%; top: 45%; width: 26px; height: 26px; margin: -13px; pointer-events: none; opacity: 0; z-index: 30; }
+/* 활쏘기 대결 1인칭 조준원: 화살이 날아갈 수 있는 범위 (꾹 누를수록 작아지고, 끝까지 당기면 노랗게) */
+#aim-ring { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; border: 2px solid rgba(255, 255, 255, 0.85); border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25), inset 0 0 0 1px rgba(0, 0, 0, 0.25); pointer-events: none; z-index: 5; display: none; }
+#aim-ring.drawn { border-color: #ffe14d; }
+#duel-hit { position: fixed; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px; pointer-events: none; opacity: 0; z-index: 30; }
 #duel-hit::before, #duel-hit::after { content: ''; position: absolute; left: 50%; top: 0; width: 4px; height: 100%; margin-left: -2px; border-radius: 2px; background: #fff; box-shadow: 0 0 3px #0009; transform: rotate(45deg); }
 #duel-hit::after { transform: rotate(-45deg); }
 #duel-hit.head::before, #duel-hit.head::after { background: #ffe14d; }
