@@ -8,8 +8,8 @@
 import { fromCm, toCm, portalArrive, PORTAL } from '../shared/world.js';
 import { MONEY_MAX } from '../shared/shop.js';
 import {
-  GRAB, RACE, RACE_TIME, RACE_SLOTS, RACE_ROOM_MAX, RACE_START, PLAY_PORTAL, DOORS,
-  raceSlot, slotOff, localX, tilesOf, tileAt, racePrize, respawnZ, inWater, doorsOf, doorAt,
+  GRAB, RACE, RACE_TIME, RACE_SLOTS, RACE_ROOM_MAX, RACE_START, PLAY_PORTAL,
+  raceSlot, slotOff, localX, tilesOf, tileAt, racePrize, respawnZ, inWater, doorsOf, doorAt, courseOf, setCourse,
 } from '../shared/race.js';
 
 export function setupRace(room) {
@@ -91,6 +91,7 @@ export function setupRace(room) {
     if (slot === undefined) { client.send('raceMsg', '방이 꽉 찼어요. 다른 친구 방에 들어가 봐요'); return; }
     const r = { id: nextId++, slot, name: `${p.name}의 방`, host: sid, members: [sid], ready: new Set(), ph: 'lobby', until: 0, seed: 1, racers: [], done: [], broke: new Set(), doors: new Set() };
     rooms.set(r.id, r);
+    setCourse(slot, r.seed); // 막힌 곳 판정(isBlocked)이 이 자리 경주장을 쓴다
     toWait(client, p, slot);
     tell(r);
     tellList();
@@ -126,7 +127,8 @@ export function setupRace(room) {
     r.done = [];
     r.broke = new Set();
     r.doors = new Set();
-    r.seed = (Math.random() * 2 ** 31) | 0;
+    r.seed = (Math.random() * 2 ** 31) | 0; // 장애물 순서·꽝 발판·종이 문이 판마다 바뀐다
+    setCourse(r.slot, r.seed);
     go(r, 'ready', RACE_TIME.ready);
   });
   // 경주장에 들어선 화면이 내 방을 묻는다 (다시 접속한 때 등)
@@ -146,13 +148,14 @@ export function setupRace(room) {
     const r = roomOf(client.sessionId);
     if (!p || !r || r.ph !== 'run') return;
     const w = where(p);
+    const C = courseOf(r.seed);
     i = Number(i);
-    if (i === -1) { if (!inWater(w.z)) return; } // 물 위 발판(시소·기둥)은 시계로 움직여서 자리만 본다
+    if (i === -1) { if (!inWater(C, w.z)) return; } // 물 위 발판(시소·기둥)은 시계로 움직여서 자리만 본다
     else {
-      if (tileAt(localX(w.x), w.z) !== i || tilesOf(r.seed)[i]) return;
+      if (tileAt(C, localX(w.x), w.z) !== i || tilesOf(r.seed)[i]) return;
       if (!r.broke.has(i)) { r.broke.add(i); tell(r); }
     }
-    warp(client, p, RACE.x + slotOff(r.slot), respawnZ(w.z));
+    warp(client, p, RACE.x + slotOff(r.slot), respawnZ(C, w.z));
   });
   // 진짜 종이 문에 부딪혔다: 방 친구들에게 찢어져 열린다
   room.onMessage('raceDoor', (client, i) => {
@@ -161,8 +164,9 @@ export function setupRace(room) {
     if (!p || !r || r.ph !== 'run') return;
     const w = where(p);
     i = Number(i);
+    const zs = courseOf(r.seed).doors?.zs;
     const wall = Math.floor(i / 5);
-    if (!(wall >= 0 && wall < DOORS.zs.length) || doorAt(localX(w.x)) !== i % 5 || Math.abs(w.z - DOORS.zs[wall]) > 2 || !doorsOf(r.seed)[i] || r.doors.has(i)) return;
+    if (!zs || !(wall >= 0 && wall < zs.length) || doorAt(localX(w.x)) !== i % 5 || Math.abs(w.z - zs[wall]) > 2 || !doorsOf(r.seed)[i] || r.doors.has(i)) return;
     r.doors.add(i);
     tell(r);
   });

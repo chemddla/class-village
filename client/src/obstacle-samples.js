@@ -1,5 +1,6 @@
 // 장애물 달리기 · 장애물 시안. 시안 1 (?set=1): 빙글 막대 · 꽝 발판 · 흔들 망치의 모양 갈래
 // 시안 2 (?set=2): 새 장애물 9종 (밀어내기 · 움직이는 바닥 · 때 맞추기)
+// 시안 3 (?set=3): 새 장애물 9종 더 (돌고 도는 · 물 건너기 · 피하기)
 // (게임 경주장은 client/src/race.js. 이 화면은 고르기 위한 그림만: 판정은 바꾸지 않는다)
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -446,8 +447,248 @@ const ROWS2 = [
     ],
   },
 ];
-const SET = new URLSearchParams(location.search).get('set') === '2' ? 2 : 1;
-const ROWS = SET === 2 ? ROWS2 : ROWS1;
+// 시안 3 (?set=3): 새 장애물 9종 더 (돌고 도는 · 물 건너기 · 피하기)
+const ROWS3 = [
+  {
+    name: '돌고 도는', floor: 0xdcd0f2,
+    items: [
+      {
+        title: '⑬ 빙글 원판', who: [0, 6.3],
+        text: '길 가운데 커다란 원판이 빙글빙글 돈다. 올라서면 같이 돌아가고, 원판 위 담장이 몸을 밀어 낸다. 가끔 멈칫하더니 거꾸로 돌기 시작한다!',
+        build(g) {
+          const C = [0xff9fb8, 0xffd23f, 0x9be38a, 0x8fd3f7, 0xc6a6f0, 0xffb36b];
+          const parts = C.map((c, k) => paint(new THREE.CylinderGeometry(5, 5, 0.4, 8, 1, false, k * PI / 3, PI / 3).translate(0, 0.2, 0), c));
+          parts.push(cyl(0.6, 0.8, 0.8, 0, 0.6, 0, 0xffffff));
+          for (let k = 0; k < 3; k++) parts.push(box(4.2, 0.7, 0.3, 2.9, 0.75, 0, 0xffffff).rotateY(k * 2 * PI / 3));
+          const d = mesh(merge(parts));
+          g.add(d);
+          return (t) => { d.rotation.y = 7 * Math.sin(t * 0.24); }; // 가장 빠를 때 1.7rad/s, 멈췄다 거꾸로
+        },
+      },
+      {
+        title: '⑭ 솜사탕 롤러',
+        text: '길을 가로질러 누운 폭신한 롤러 셋이 출발 쪽으로 굴러간다. 그냥 올라타면 뒤로 밀려 떨어지니 앞에서 높이 뛰어 넘어야 한다. 롤러마다 빠르기가 달라 쉴 틈이 짧다.',
+        build(g) {
+          const tex = (a, b) => canvasTex((c) => { for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? b : a; c.fillRect(i * 16, 0, 16, 128); } });
+          g.add(mesh(merge([-4, 0, 4].flatMap((z) => [-1, 1].map((k) => box(0.35, 1.4, 0.35, k * (W + 0.3), 0.7, z, 0x8c6a4f))))));
+          const rolls = [[-4, tex('#ff9fb8', '#ffffff'), 2.6], [0, tex('#ffd23f', '#ffffff'), 4.2], [4, tex('#8fd3f7', '#ffffff'), 3.4]].map(([z, map, sp]) => {
+            const m = mesh(new THREE.CylinderGeometry(0.95, 0.95, W * 2 - 0.3, 24).rotateZ(PI / 2), toon(0xffffff, { map }));
+            m.position.set(0, 1.0, z);
+            g.add(m);
+            return { m, sp };
+          });
+          return (t) => rolls.forEach(({ m, sp }) => { m.rotation.x = t * sp; }); // 윗면이 출발 쪽(+z)으로 흐른다
+        },
+      },
+      {
+        title: '⑮ 팽이 범퍼',
+        text: '알록달록 커다란 팽이 넷이 길 위를 빠르게 돌아다닌다. 팽이에 닿으면 "핑" 하고 멀리 튕겨 나간다. 팽이가 지나갈 길을 읽고 빈틈으로!',
+        build(g) {
+          const tops = [[0xff8fb1, 0xffd23f], [0x6fb7f0, 0xfff6e2], [0x7cc35a, 0xc6a6f0], [0xffb36b, 0x8fd3f7]].map(([a, b], k) => {
+            const o = new THREE.Group();
+            const m = mesh(merge([
+              paint(new THREE.ConeGeometry(1.2, 1.4, 18).rotateX(PI).translate(0, 0.7, 0), a),
+              cyl(1.2, 1.2, 0.25, 0, 1.52, 0, b, 18),
+              cyl(0.75, 0.75, 0.12, 0, 1.68, 0, a, 18),
+              cyl(0.12, 0.12, 0.6, 0, 1.95, 0, 0xffffff, 8),
+              ball(0.18, 0, 2.3, 0, b),
+            ]));
+            o.add(m);
+            g.add(o);
+            return { o, m, k };
+          });
+          return (t) => tops.forEach(({ o, m, k }) => {
+            o.position.set(4 * Math.sin(t * (1 + k * 0.12) + k * 2.1), 0, 4.8 * Math.sin(t * (0.66 + k * 0.08) + k * 1.7));
+            m.rotation.y = t * 9;
+            o.rotation.set(0.1 * Math.cos(t * 3 + k), 0, 0.1 * Math.sin(t * 3 + k)); // 살짝 비틀거리며 돈다
+          });
+        },
+      },
+    ],
+  },
+  {
+    name: '물 건너기', floor: 'water',
+    items: [
+      {
+        title: '⑯ 둥실 구름', who: [0, 6.6],
+        text: '물 위 구름 발판 셋이 저마다 다른 빠르기로 좌우를 오가며 둥실거린다. 구름끼리 나란히 올 때 다음 구름으로 폴짝! 늦으면 물로 풍덩.',
+        build(g) {
+          const cloud = merge([ball(0.9, -1, 0, 0, 0xffffff), ball(1.1, 0, 0.15, 0, 0xffffff), ball(0.9, 1, 0, 0, 0xffffff), ball(0.8, 0.3, 0, 0.6, 0xf4f8ff), ball(0.8, -0.3, 0, -0.6, 0xf4f8ff)]).scale(1, 0.55, 1);
+          const clouds = [[-4, 1.1], [0, 1.5], [4, 1.25]].map(([z, sp], k) => {
+            const c = mesh(cloud);
+            g.add(c);
+            return { c, z, sp, k };
+          });
+          return (t) => clouds.forEach(({ c, z, sp, k }) => {
+            c.position.set(3.6 * Math.sin(t * sp + k * 2), 0.1 + 0.15 * Math.sin(t * 2.3 + k), z);
+            c.rotation.z = 0.06 * Math.sin(t * 1.7 + k);
+          });
+        },
+      },
+      {
+        title: '⑰ 연잎 징검다리', who: [0, 6.6],
+        text: '연못 위 연잎을 밟고 건넌다. 연잎은 차례로 부르르 떨다가 물속으로 쑥 가라앉았다가 다시 떠오른다. 떨기 시작하면 얼른 옆 잎으로!',
+        build(g) {
+          const pond = new THREE.Mesh(new THREE.PlaneGeometry(W * 2, 12).rotateX(-PI / 2), basic(0x6fc1ec, { transparent: true, opacity: 0.85, depthWrite: false }));
+          pond.position.set(0, -0.3, -0.6);
+          g.add(pond);
+          const SPOTS = [[-3.5, 4], [0.5, 3.6], [3.8, 2], [-1.5, 1.2], [2, -0.8], [-3.8, -1.5], [0, -3], [3.5, -4], [-2.5, -4.8]];
+          const pads = SPOTS.map(([x, z], k) => {
+            const parts = [paint(new THREE.CylinderGeometry(1.25, 1.25, 0.15, 20, 1, false, 0.35, 2 * PI - 0.7), k % 2 ? 0x7cc35a : 0x93d36a)];
+            if (k % 3 === 0) parts.push(ball(0.22, 0.4, 0.15, 0.4, 0xff9fb8));
+            const p = mesh(merge(parts), VC, 0.015);
+            p.rotation.y = k * 1.9;
+            g.add(p);
+            return { p, x, z, k };
+          });
+          const P = 3.6;
+          return (t) => pads.forEach(({ p, x, z, k }) => {
+            const u = ((t + k * 0.71) % P) / P;
+            const shake = u > 0.45 && u < 0.58 ? Math.sin(t * 40) * 0.07 : 0;
+            const down = u < 0.58 ? 0 : u < 0.64 ? sm(u, 0.58, 0.64) : u < 0.9 ? 1 : 1 - sm(u, 0.9, 0.98);
+            p.position.set(x + shake, -0.2 + 0.03 * Math.sin(t * 2 + k) - 0.9 * down, z);
+          });
+        },
+      },
+      {
+        title: '⑱ 무너지는 다리', who: [-2.6, 6.6],
+        text: '물 위 좁은 나무다리 두 개. 판자가 출발 쪽부터 차례로 흔들리다 와르르 떨어지니 쉬지 말고 달려야 한다. 두 다리는 무너지는 때가 다르다.',
+        build(g) {
+          const N = 12;
+          const rails = [];
+          const bridges = [-2.6, 2.6].map((bx, b) => {
+            for (const k of [-1, 1]) rails.push(cyl(0.05, 0.05, 12.4, 0, 0, 0, 0xe8d2a8, 6).rotateX(PI / 2).translate(bx + k * 1.25, 0.9, -0.4), cyl(0.08, 0.08, 4.9, bx + k * 1.25, -1.55, 5.7, 0x8c6a4f, 6), cyl(0.08, 0.08, 4.9, bx + k * 1.25, -1.55, -6.5, 0x8c6a4f, 6));
+            const planks = Array.from({ length: N }, (_, k) => {
+              const p = mesh(box(2.4, 0.18, 0.85, 0, 0, 0, k % 2 ? 0xc89a62 : 0xb5834d), VC, 0.015);
+              p.userData = { x: bx, z: 5.5 - k * 1.0 };
+              g.add(p);
+              return p;
+            });
+            return { planks, b };
+          });
+          g.add(mesh(merge(rails), VC, 0.01));
+          return (t) => bridges.forEach(({ planks, b }) => {
+            const f = ((t * 0.24 + b * 0.5) % 1) * (N + 6) - 3; // 무너지는 앞머리 (판자 번호)
+            planks.forEach((p, k) => {
+              const d = f - k;
+              const y = d < -1 ? 0 : d < 0 ? Math.sin(t * 50 + k) * 0.05 : -3 * d * d;
+              p.position.set(p.userData.x, y, p.userData.z);
+              p.rotation.x = d > 0 ? d * 0.8 * (k % 2 ? 1 : -1) : 0;
+              p.visible = y > -5;
+            });
+          });
+        },
+      },
+    ],
+  },
+  {
+    name: '피하기', floor: 0xfde2c4,
+    items: [
+      {
+        title: '⑲ 두더지 뿅',
+        text: '바닥 구멍에서 두더지가 "뿅" 솟아오른다. 솟을 때 위에 서 있으면 하늘로 붕 날아가 뒤로 떨어진다. 구멍 테두리가 들썩이면 곧 나온다.',
+        build(g) {
+          const HOLES = [];
+          for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) HOLES.push([(c - 1) * 3.8, (r - 1) * 4]);
+          g.add(mesh(merge(HOLES.map(([x, z]) => paint(new THREE.CircleGeometry(0.85, 20).rotateX(-PI / 2).translate(x, 0.01, z), 0x3b2a1d))), VC, 0));
+          const ORDER = [0, 4, 8, 2, 6, 1, 5, 3, 7];
+          const mole = merge([
+            paint(new THREE.CapsuleGeometry(0.55, 0.6, 4, 12), 0x9a6b4a),
+            ball(0.18, 0, 0.35, 0.52, 0xff9fb8),
+            ball(0.08, -0.2, 0.6, 0.45, 0x2a1d14), ball(0.08, 0.2, 0.6, 0.45, 0x2a1d14),
+            paint(new THREE.SphereGeometry(0.6, 16, 8, 0, PI * 2, 0, PI / 2).translate(0, 0.62, 0), 0xffd23f),
+          ]);
+          const ms = HOLES.map(([x, z], k) => {
+            const rim = mesh(paint(new THREE.TorusGeometry(0.85, 0.13, 6, 20).rotateX(PI / 2), 0x8c6a4f), VC, 0.015);
+            rim.position.set(x, 0.05, z);
+            const m = mesh(mole);
+            m.position.set(x, -1.3, z);
+            g.add(rim, m);
+            return { rim, m, off: (ORDER[k] % 5) / 5 }; // 두 마리씩 함께
+          });
+          const P = 2.2;
+          return (t) => ms.forEach(({ rim, m, off }) => {
+            const u = (t / P + off) % 1;
+            rim.position.y = 0.05 + (u > 0.6 && u < 0.8 ? Math.abs(Math.sin(t * 30)) * 0.12 : 0);
+            m.position.y = u < 0.8 ? -1.3 : u < 0.84 ? -1.3 + 2.1 * sm(u, 0.8, 0.84) : u < 0.95 ? 0.8 : 0.8 - 2.1 * sm(u, 0.95, 1);
+            m.scale.set(1, u > 0.82 && u < 0.88 ? 1.2 : 1, 1); // 뿅: 길쭉
+            m.visible = m.position.y > -1;
+          });
+        },
+      },
+      {
+        title: '⑳ 물총 꽃',
+        text: '양옆 꽃 화분 넷이 번갈아 가슴 높이로 물줄기를 쏘며 앞뒤로 훑는다. 맞으면 옆으로 밀려 미끄러진다. 쏘기 전에 꽃잎을 오므려 알려준다.',
+        build(g) {
+          const dropMat = basic(0x6fc1ff);
+          const dropGeo = new THREE.SphereGeometry(0.16, 8, 6);
+          const flowers = [[-1, -4.5], [1, -1.5], [-1, 1.5], [1, 4.5]].map(([side, z], k) => {
+            const x = side * (W + 0.6);
+            g.add(mesh(merge([cyl(0.55, 0.4, 0.7, x, 0.35, z, 0xd97b4a), cyl(0.06, 0.06, 0.8, x, 1.0, z, 0x7cc35a, 6)])));
+            const head = new THREE.Group();
+            head.position.set(x, 1.45, z);
+            head.rotation.y = side > 0 ? PI : 0; // 꽃 얼굴이 길 쪽(+x)을 본다
+            const petals = [];
+            for (let i = 0; i < 6; i++) petals.push(paint(new THREE.SphereGeometry(0.42, 10, 8).scale(0.25, 1, 0.55).translate(0, 0.55, 0).rotateX(i * PI / 3), 0xff8fb1));
+            const pet = mesh(merge(petals), VC, 0.015);
+            head.add(pet, mesh(ball(0.3, 0.1, 0, 0, 0xffd23f).scale(0.7, 1, 1), VC, 0.015));
+            g.add(head);
+            const drops = Array.from({ length: 14 }, (_, i) => {
+              const d = new THREE.Mesh(dropGeo, dropMat);
+              d.userData.ph = i / 14;
+              g.add(d);
+              return d;
+            });
+            return { side, x, z, k, pet, drops, head };
+          });
+          const P = 3.6;
+          return (t) => flowers.forEach(({ side, x, z, k, pet, drops, head }) => {
+            const u = ((t + k * P / 4) % P) / P;
+            pet.scale.setScalar(u < 0.25 ? 1 - 0.4 * sm(u, 0.05, 0.25) : u < 0.65 ? 0.6 + 0.4 * sm(u, 0.25, 0.32) : 1); // 오므렸다 → 활짝 쏜다
+            const on = u > 0.27 && u < 0.65;
+            const aim = 1.8 * Math.sin((u - 0.27) / 0.38 * PI * 2); // 쏘는 동안 앞뒤로 훑는다
+            head.rotation.y = (side > 0 ? PI : 0) - side * aim * 0.12;
+            drops.forEach((d) => {
+              const s = (t * 1.6 + d.userData.ph) % 1;
+              d.visible = on;
+              d.position.set(x - side * s * (W * 2 + 0.6), 1.45 + 1.2 * s * (1 - s) - 0.9 * s, z + aim * s + Math.sin(d.userData.ph * 20) * 0.1);
+            });
+          });
+        },
+      },
+      {
+        title: '㉑ 둥실 비눗방울',
+        text: '왼쪽 비눗방울 기계에서 커다란 방울이 둥실둥실 떠온다. 방울에 닿으면 "퐁" 터지면서 몸이 뒤로 튕긴다. 낮게 오는 방울은 뛰어 넘기!',
+        build(g) {
+          g.add(mesh(merge([box(1, 1.2, 1.6, -W - 0.9, 0.6, -0.5, 0x8fd3f7), cyl(0.12, 0.12, 0.6, -W - 0.9, 1.5, -0.5, 0xffffff, 8), paint(new THREE.TorusGeometry(0.55, 0.08, 6, 20).rotateY(PI / 2).translate(-W - 0.4, 1.4, -0.5), 0xff8fb1)])));
+          const bubbles = Array.from({ length: 9 }, (_, k) => {
+            const mat = basic(0xbfe8ff, { transparent: true, opacity: 0.4, depthWrite: false });
+            const b = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), mat);
+            const shine = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), basic(0xffffff, { transparent: true, opacity: 0.9 }));
+            shine.position.set(-0.4, 0.45, 0.6);
+            b.add(shine);
+            b.userData = { k, r: 0.7 + (k % 3) * 0.3, y: k % 3 === 2 ? 1.4 : 0.55, z: -5.5 + ((k * 0.53) % 1) * 11 };
+            g.add(b);
+            return b;
+          });
+          const P = 4.5;
+          return (t) => bubbles.forEach((b) => {
+            const { k, r, y, z } = b.userData;
+            const u = ((t + k * P / 9) % P) / P;
+            const pop = sm(u, 0.9, 0.97);
+            b.position.set(-W + u * (W * 2 + 0.5), y + r * 0.6 + 0.35 * Math.sin(t * 2 + k), z + 0.6 * Math.sin(t * 0.8 + k));
+            const w = 0.06 * Math.sin(t * 5 + k);
+            b.scale.set(r * (1 + w + pop * 0.3), r * (1 - w + pop * 0.3), r * (1 + pop * 0.3));
+            b.material.opacity = 0.4 * (1 - pop);
+            b.visible = u < 0.97;
+          });
+        },
+      },
+    ],
+  },
+];
+const SET = { 2: 2, 3: 3 }[new URLSearchParams(location.search).get('set')] ?? 1;
+const ROWS = [ROWS1, ROWS2, ROWS3][SET - 1];
 
 // 꽝 발판 3 × 3 (가운데 4번이 꽝 역할) · qmark: 물음표 무늬 · jelly: 둥근 젤리
 function tileGrid(color, qmark = false, jelly = false) {
@@ -501,6 +742,7 @@ scene.add(new THREE.HemisphereLight(0xfff6ec, 0x9cc98a, 0.55));
 const GAP = 40; // 칸마다 멀리 떨어뜨려 놓고 칸마다 카메라를 따로 둔다
 const grid = document.getElementById('grid');
 const cells = [];
+let focus = -1; // 누른 칸 하나만 크게 (다시 누르면 9칸)
 ROWS.forEach((row, r) => row.items.forEach((it, c) => {
   const g = new THREE.Group();
   g.position.set(c * GAP, 0, r * GAP);
@@ -534,6 +776,8 @@ ROWS.forEach((row, r) => row.items.forEach((it, c) => {
   const el = document.createElement('div');
   el.className = `cell${it.now ? ' now' : ''}`;
   el.innerHTML = `<h2>${row.name} · ${it.title}</h2><p>${it.text}</p>`;
+  const i = cells.length;
+  el.onclick = () => { focus = focus === i ? -1 : i; grid.classList.toggle('one', focus >= 0); grid.querySelectorAll('.cell').forEach((e, k) => e.classList.toggle('big', k === focus)); };
   grid.appendChild(el);
   cells.push({ update, v, cam });
 }));
@@ -562,8 +806,9 @@ renderer.setAnimationLoop(() => {
     c.update(t);
     syncToon(c.v.root, true, 0.65);
     if (dt > 0) c.v.update(t, dt);
-    const cw = Wd / 3, ch = H / 3;
-    const x = (i % 3) * cw, y = H - (Math.floor(i / 3) + 1) * ch;
+    if (focus >= 0 && i !== focus) return;
+    const cw = focus >= 0 ? Wd : Wd / 3, ch = focus >= 0 ? H : H / 3;
+    const x = focus >= 0 ? 0 : (i % 3) * cw, y = focus >= 0 ? 0 : H - (Math.floor(i / 3) + 1) * ch;
     renderer.setViewport(x, y, cw, ch);
     renderer.setScissor(x, y, cw, ch);
     renderer.render(scene, c.cam);
