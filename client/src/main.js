@@ -216,6 +216,7 @@ function showArena(on) {
     setArrows(local.duelSave.arrows);
     local.duelSave = null;
     if (document.pointerLockElement) document.exitPointerLock();
+    unlockKeys(); // 대결장을 나가면 전체 화면·키보드 잠금도 푼다
   }
   showTool();
   duel.group.visible = on;
@@ -256,7 +257,16 @@ function fpsTurn(dx, dy) {
 // 마우스가 곧 조준선: 커서는 감추고 마우스를 움직인 만큼 바로 시점이 돈다 (조준선은 늘 화면 가운데라 쏘는 쪽이 마우스를 그대로 따른다)
 // 화면을 누르면 (쏘면서) 마우스를 잡아 화면 끝에 걸리지 않고 끝없이 돈다. Esc 로 풀기. 터치 화면은 끌어서 돈다
 let fpsMouseAt = 0;
-const lockMouse = () => { try { canvas.requestPointerLock?.()?.catch?.(() => {}); } catch { /* 잡기를 못 하는 브라우저 */ } };
+const lockMouse = () => {
+  try { canvas.requestPointerLock?.()?.catch?.(() => {}); } catch { /* 잡기를 못 하는 브라우저 */ }
+  // 대결 중 Ctrl+W 봉인: 앉기(Ctrl)를 누른 채 W 로 걸으면 브라우저가 탭을 닫는다. 웹 페이지는 이 단축키를 막을 수 없지만,
+  // 크롬·엣지는 전체 화면에서 키보드 잠금(W)을 하면 Ctrl+W 도 게임으로 온다. Esc 로 메뉴를 열면 전체 화면도 풀리고, 계속하기를 누르면 다시 잠근다
+  // (잠금을 못 하는 브라우저는 아래 beforeunload 가 닫기 전에 묻는다)
+  if (onArena && navigator.keyboard?.lock && !document.fullscreenElement) {
+    document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.then(() => navigator.keyboard.lock(['KeyW'])).catch(() => {});
+  }
+};
+const unlockKeys = () => { navigator.keyboard?.unlock?.(); if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); };
 canvas.addEventListener('pointerdown', (e) => {
   if (e.pointerType !== 'mouse' || !fpsOn()) return;
   if (fpsMenuOpen()) { e.stopImmediatePropagation(); closeFpsMenu(); lockMouse(); return; } // 메뉴가 열려 있으면 화면을 눌러도 쏘지 않고 메뉴만 닫는다
@@ -275,7 +285,7 @@ fpsMenu.className = 'card hidden';
 document.body.appendChild(fpsMenu);
 const FPS_KEYS = [
   ['W A S D', '움직이기'], ['마우스', '둘러보기 · 조준'], ['왼쪽 버튼 꾹', '시위 당기기 (조준원이 작아져요)'], ['왼쪽 버튼 떼기', '쏘기 (조준원 안으로 날아가요)'],
-  ['스페이스바', '점프'], ['C 꾹', '앉기 (몸이 낮아져 숨기 좋아요)'], ['R', '화살 채우기'], ['Esc', '메뉴 (마우스 풀기)'],
+  ['스페이스바', '점프'], ['Ctrl 꾹', '앉기 (무릎 꿇어 숨기 좋아요)'], ['R', '화살 채우기'], ['Esc', '메뉴 (마우스 풀기)'],
 ];
 const fpsMenuOpen = () => !fpsMenu.classList.contains('hidden');
 // view: 'main' 메뉴 · 'keys' 조작키 · 'first' 처음 들어왔을 때 조작키 · 'quit' 기권 확인
@@ -588,7 +598,7 @@ function hitFx(char, action) {
   if (action === 'netThrow') { launchNet(char); return; } // 나무 그물: 손을 놓는 순간 날아감
   // 활: 시위를 놓는 순간 화살이 날아간다 (맞는 건 arrowHit). 점프·더블 점프 공격은 대각선 아래로
   // 조준했다 쏘는 화살(bowRelease)만 시위를 당긴 정도를 따른다: 덜 당기면 가다가 떨어지고 덜 정확하다 (점프·달리기 공격은 늘 끝까지 당겨 쏜다)
-  if (action === 'bowRelease2') action = 'bowRelease'; // 대결장 이어 쏘기: 같은 쏘기
+  if (action === 'bowRelease2' || action === 'kneelRelease' || action === 'kneelRelease2') action = 'bowRelease'; // 대결장 이어 쏘기·앉아 쏘기: 같은 쏘기
   if (action === 'bowRelease' && char === me && fpsOn()) return; // 대결장 1인칭: 화살은 떼는 순간 이미 쐈다 (fpsShoot). 쏘기 동작은 보이기만
   // 대결장: 친구가 쏜 화살은 그 친구가 보낸 길(duelShot)로 날린다 (동작만으로는 겨눈 위아래·출발 자리를 몰라 엉뚱하게 날아가서)
   if ((action === 'bowRelease') && char !== me && onArena) return;
@@ -2289,18 +2299,21 @@ const pxToSpread = (px) => Math.atan(px / (innerHeight / 2) * tanHalf()); // 화
 const fpsDraw = () => (local.fpsAimAt ? THREE.MathUtils.smoothstep((performance.now() - local.fpsAimAt) / 1000, 0, AIM_SPREAD.time) : 0); // 당긴 정도 0~1
 const fpsSpread = () => THREE.MathUtils.lerp(AIM_SPREAD.max, pxToSpread(AIM_SPREAD.minPx), fpsDraw());
 // 매 장면: 떼었으면 쏜다 (앞 화살과 FPS.gap 은 띄운다. 채우는 중·쓰러짐이면 당기던 것을 푼다)
+const FPS_SHOTS = [ANIM.BOW_SHOT, ANIM.BOW_SHOT2, ANIM.CROUCH_SHOT, ANIM.CROUCH_SHOT2];
 function fpsAimStep() {
   if (!local.fpsAimAt) return;
   if (!fpsOn() || local.reloadAt || local.arrows <= 0) { local.fpsAimAt = 0; return; }
   if (input.holding('attack')) return;
-  const shot = local.act === ANIM.BOW_SHOT || local.act === ANIM.BOW_SHOT2;
+  const shot = FPS_SHOTS.includes(local.act);
   if ((local.actLeft > 0 && !shot) || local.hurt > 0 || performance.now() - (local.fpsShotAt ?? 0) < FPS.gap * 1000) return;
   local.fpsShotSpread = fpsSpread();
   local.fpsAimAt = 0;
   if (!takeArrow()) return;
   local.fpsShotAt = performance.now();
   fpsShoot();
-  local.act = local.act === ANIM.BOW_SHOT && local.actLeft > 0 ? ANIM.BOW_SHOT2 : ANIM.BOW_SHOT; // 쏘기 동작 (친구 화면에 보이게. 이어 쏘면 번갈아: 같은 동작이면 새로 쏜 줄 모른다)
+  // 쏘기 동작 (친구 화면에 보이게. 이어 쏘면 번갈아: 같은 동작이면 새로 쏜 줄 모른다). 앉아 있으면 무릎 꿇은 채 쏜다 (화살은 이미 낮은 눈높이에서 나갔다)
+  const [a, b] = local.crouch ? [ANIM.CROUCH_SHOT, ANIM.CROUCH_SHOT2] : [ANIM.BOW_SHOT, ANIM.BOW_SHOT2];
+  local.act = local.act === a && local.actLeft > 0 ? b : a;
   local.actLeft = actTime(ANIM.BOW_SHOT);
 }
 // 대결장 1인칭 쏘기 (서든어택 활처럼): 눈에서 조준원 안 한 곳으로 아주 빠르게 곧게 날아가 닿은 자리에 꽂힌다
@@ -3980,6 +3993,8 @@ ui.form.addEventListener('submit', async (e) => {
 // 화면을 닫거나 다른 곳으로 갈 때: 서버에 알려 내 캐릭터가 오래 남아 있지 않게 (새로고침이면 곧바로 돌아온다)
 // 까닭(byeWhy)도 함께 보내 서버 기록에서 학생이 직접 새로 고친 것과 화면이 스스로 새로 고친 것을 가른다 (없으면 학생이 직접)
 let byeWhy = '';
+// 대결장에서 탭을 닫으려 하면 묻는다: 앉기(Ctrl)를 누른 채 W 를 누르면 브라우저가 Ctrl+W 로 탭을 닫는데, 웹 페이지는 이 단축키를 막을 수 없다
+addEventListener('beforeunload', (e) => { if (onArena && !byeWhy) { e.preventDefault(); e.returnValue = ''; } });
 addEventListener('pagehide', () => { try { room?.send('bye', byeWhy); } catch { /* 이미 끊김 */ } });
 
 // 새로고침·화면 꺼짐·서버 재시작 뒤에는 입장 화면 없이 자동으로 원래 자리로 돌아감 (이 탭에서 한 번 들어왔으면)
@@ -4003,7 +4018,7 @@ function aimTurn(inp, dt) {
 function updateMe(dt) {
   const inp = input.read();
   let anim = ANIM.IDLE;
-  // 대결장 앉기: C 를 꾹 누르는 동안 (떠 있을 때·맞는 중에는 안 됨). 느리게 걷고 달리지 못하며, 눈높이·몸이 낮아진다
+  // 대결장 앉기: Ctrl 을 꾹 누르는 동안 (떠 있을 때·맞는 중에는 안 됨). 느리게 걷고 달리지 못하며, 눈높이·몸이 낮아진다
   local.crouch = fpsOn() && input.holding('crouch') && !inAir() && local.hurt <= 0;
   if (local.hurt > 0) local.hurt -= dt;
   updateStats(dt);
