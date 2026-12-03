@@ -42,6 +42,7 @@ export const RACE_EXITS = [
 // 놀이 목록 (포탈 창에 보이는 것). 놀이가 늘면 여기에 붙인다
 export const PLAYS = [
   { id: 'race', icon: '🏃', name: '장애물 달리기', about: '친구들과 함께 출발해서 장애물을 피해 결승선까지 달려요!' },
+  { id: 'duel', icon: '🏹', name: '활쏘기 대결', about: '1:1 이나 2:2 로 나무 활을 쏘며 겨뤄요. 3라운드를 먼저 이기면 승리!' },
 ];
 
 // 방 자리: 자리 k 경주장은 기준 길(x RACE.x)을 slotOff(k) 만큼 옮긴 같은 모양. 아래 판정들은 모두 기준 길 좌표(localX)로 한다

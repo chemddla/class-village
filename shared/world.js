@@ -1,6 +1,7 @@
 // 마을 지도 데이터 (화면과 서버가 함께 사용)
 // 같은 시드로 만들기 때문에 지도 자체를 네트워크로 보낼 필요가 없다.
 import { inRace, raceBlocked, PLAY_PORTAL } from './race.js';
+import { inArena, arenaBlocked } from './duel.js';
 
 export const WORLD_SIZE = 240; // 한 변 240m (넓이는 처음 60m 마을의 16배). 바닷가가 가운데에서 약 HALF + 11m 라 들판(z 137m~)과 겹치지 않는 가장 큰 크기
 export const HALF = WORLD_SIZE / 2;
@@ -845,6 +846,7 @@ export const BUILT_HOOK = { bridge: null, solid: null, room: null };
 export const ROOMS_Z = -170;
 // 막힌 곳인지 판정 (화면과 서버가 똑같이 사용)
 export function isBlocked(x, z, radius = PLAYER_RADIUS) {
+  if (inArena(x, z)) return arenaBlocked(x, z, radius); // 활쏘기 대결장 (집 방들과 같은 바다 너머 남쪽이라 먼저 본다)
   if (z < ROOMS_Z) return BUILT_HOOK.room ? BUILT_HOOK.room(x, z, radius) : true;
   if (inRace(x, z)) return raceBlocked(x, z, radius);
   if (inField(x, z)) return fieldBlocked(x, z, radius);

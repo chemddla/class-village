@@ -5,6 +5,7 @@ import { makeArrow, ARROW_LEN, WAND_TOP } from './villager/equipment.js';
 import { syncToon } from './villager/toon.js';
 import { curveDrop } from './materials.js';
 import { ARROW, BOLT, WORLD, inField, isBlocked } from '../../shared/world.js';
+import { inArena, arenaShotBlocked } from '../../shared/duel.js';
 
 const SCALE = 1.7; // 캐릭터 크기 배율 (character.js 와 같게)
 const OUTLINE_SCALE = 0.65;
@@ -82,8 +83,8 @@ export function makeBurst(at, size = 1) {
   };
 }
 
-// 화살이 날아가다 막히는 곳: 마을은 나무·바위·건물 둘레(강·바다 위는 지나간다), 들판은 들판 벽
-const blocked = (x, z) => (inField(x, z) ? isBlocked(x, z, 0) : WORLD.colliders.some((c) => Math.hypot(x - c.x, z - c.z) < c.r));
+// 화살이 날아가다 막히는 곳: 마을은 나무·바위·건물 둘레(강·바다 위는 지나간다), 들판은 들판 벽, 대결장은 엄폐물 높이까지 (y: 높이)
+const blocked = (x, z, y) => (inArena(x, z) ? arenaShotBlocked(x, z, y) : inField(x, z) ? isBlocked(x, z, 0) : WORLD.colliders.some((c) => Math.hypot(x - c.x, z - c.z) < c.r));
 
 // hit(화살, 쏜 캐릭터, 내 화살인지) → 맞았으면 true (화살은 사라진다)
 // onBurst(볼, 터진 자리): 볼이 터질 때 (둘레의 대상을 맞히는 것은 main.js)
@@ -176,7 +177,7 @@ export function createArrows(scene, hit, onBurst) {
       gTip.copy(gVel).normalize().multiplyScalar(ARROW_LEN * SCALE).add(gPos);
       const drawY = Math.max(0.03, gTip.y) - curveDrop(gTip.x, gTip.z);
       target = touches?.(gTip.x, drawY, gTip.z) ?? null;
-      const end = gTip.y <= 0.01 || blocked(gTip.x, gTip.z) || flown > ARROW.range || !!target;
+      const end = gTip.y <= 0.01 || blocked(gTip.x, gTip.z, gTip.y) || flown > ARROW.range || !!target;
       if (flown >= next || end) {
         pts.push([gTip.x, drawY, gTip.z]);
         next += GUIDE.gap;
@@ -237,7 +238,7 @@ export function createArrows(scene, hit, onBurst) {
         pos.z -= off.z;
       }
       pos.y += curveDrop(at.x, at.z);
-      const a = { mesh, pos, vel: dir.clone().multiplyScalar(bolt ? BOLT.speed : ARROW.speed * (1 - (1 - WEAK.speed) * weak)), dir: dir.clone().setY(0).normalize(), from: char, mine, flown: 0, stuck: -1, bolt, size: bolt ? power : 1, off, age: 0,
+      const a = { mesh, pos, vel: dir.clone().multiplyScalar(bolt ? BOLT.speed : ARROW.speed * (1 - (1 - WEAK.speed) * weak)), dir: dir.clone().setY(0).normalize(), from: char, mine, flown: 0, stuck: -1, bolt, size: bolt ? power : 1, power: bolt ? 1 : power, off, age: 0,
         gravity: GRAVITY + WEAK.gravity * weak ** 1.5, // 거의 다 당겼으면 조금만 더 떨어진다
         pierce, dmg, struck: new Set() }; // struck: 이미 맞힌 대상 (꿰뚫고 지나가는 동안 다시 맞지 않게)
       place(a);
@@ -267,8 +268,8 @@ export function createArrows(scene, hit, onBurst) {
           const tip = a.bolt ? boltAt(a, v) : v.copy(a.vel).normalize().multiplyScalar(ARROW_LEN * SCALE).add(a.pos);
           a.tip = tip.clone().setY(tip.y - curveDrop(tip.x, tip.z)); // 맞았는지는 화면에 그린 자리로 (캐릭터도 내려 그림)
           if (hit(a, a.from, a.mine)) { remove(a); done = true; break; }
-          if (a.bolt && (tip.y <= 0.01 || blocked(tip.x, tip.z) || a.flown > BOLT.range)) { remove(a); done = true; } // 볼은 펑 사라진다
-          else if (tip.y <= 0.01 || blocked(tip.x, tip.z)) { // 평평한 땅 기준이라 땅 높이는 0
+          if (a.bolt && (tip.y <= 0.01 || blocked(tip.x, tip.z, tip.y) || a.flown > BOLT.range)) { remove(a); done = true; } // 볼은 펑 사라진다
+          else if (tip.y <= 0.01 || blocked(tip.x, tip.z, tip.y)) { // 평평한 땅 기준이라 땅 높이는 0
             // 땅·나무에 꽂혀 잠시 남는다 (촉이 조금 박히게)
             a.pos.addScaledVector(a.vel.clone().normalize(), 0.08);
             a.stuck = 0;

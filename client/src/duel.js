@@ -1,0 +1,257 @@
+// 놀이터 · 활쏘기 대결 (화면): 대결장 그림 · 방 목록 (놀이터 포탈 창의 '활쏘기 대결') · 대기 창(팀·준비·출발) · 위쪽 점수판
+// 규칙·맵은 shared/duel.js, 판 진행은 server/duel.js. 놀이 고르기 창(#play-panel)은 race.js 와 함께 쓴다
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { PORTAL } from '../../shared/world.js';
+import { ARENA, COVERS, DUEL_SLOT_X, DUEL_WIN, DUEL_AMMO, DUEL_PRIZE, TEAM, duelSlot, duelExit, arenaSight } from '../../shared/duel.js';
+import { paint, vertexColorToon, addOutline } from './materials.js';
+import { buildPortal } from './portal.js';
+import { stoneGeometry, shadeFacets } from './props.js';
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const box = (w, h, d, x, y, z, c) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c);
+
+const rnd = (i) => { const h = Math.sin(i * 12.9898) * 43758.5453; return h - Math.floor(h); }; // 자리로 정하는 0~1 (모든 화면이 같은 모양)
+const blob = (r, x, y, z, c, sy = 1) => paint(new THREE.IcosahedronGeometry(r, 1).scale(1, sy, 1).translate(x, y, z), c);
+
+// 엄폐물 하나 (가운데 x·z): 큰 바위 (울퉁불퉁 둘) · 덤불 (둥근 잎 뭉치 + 작은 꽃) · 쓰러진 통나무 (나이테 + 이끼)
+function coverParts({ kind, w, d, h }, x, z, seed) {
+  if (kind === 'rock') {
+    return [
+      shadeFacets(paint(stoneGeometry(1, seed, 0).scale(w * 0.52, h * 0.55, d * 0.62).translate(x, h * 0.45, z), 0x9a9a92), seed),
+      shadeFacets(paint(stoneGeometry(1, seed + 1, 0.3).scale(w * 0.3, h * 0.28, d * 0.45).translate(x + w * 0.38, h * 0.12, z + d * 0.25), 0xa7a59b), seed + 1),
+    ];
+  }
+  if (kind === 'bush') {
+    const p = [];
+    const n = Math.round(w / 0.55);
+    for (let i = 0; i < n; i++) {
+      const bx = x - w / 2 + (i + 0.5) * (w / n);
+      p.push(blob(0.36 + rnd(seed + i) * 0.08, bx, h * 0.55, z + (rnd(seed + i + 9) - 0.5) * d * 0.4, rnd(seed + i + 3) < 0.5 ? 0x5f9e45 : 0x6fb251, 0.75));
+      if (rnd(seed + i + 5) < 0.5) p.push(blob(0.05, bx + 0.1, h * 0.95, z - 0.15, 0xffe066)); // 작은 노란 꽃
+    }
+    return p;
+  }
+  const r = h / 2;
+  return [
+    paint(new THREE.CylinderGeometry(r, r * 1.05, w, 14).rotateZ(Math.PI / 2).translate(x, r, z), 0x8a5f3b),
+    ...[-1, 1].map((s) => paint(new THREE.CylinderGeometry(r * 0.88, r * 0.88, 0.04, 14).rotateZ(Math.PI / 2).translate(x + s * (w / 2 + 0.01), r, z), 0xe3c08a)), // 나이테 면
+    blob(0.32, x - w * 0.2, h * 0.92, z, 0x7aa34e, 0.35), blob(0.26, x + w * 0.25, h * 0.9, z + 0.1, 0x86b05a, 0.35), // 이끼
+  ];
+}
+
+// 대결장 6곳을 한 덩어리로: 풀밭 바닥 (밝고 어두운 풀빛 얼룩 · 풀포기 · 꽃) · 팀 쪽 끝 색 풀밭 · 둘레 덤불 울타리 · 엄폐물
+function buildArenas() {
+  const { hx, hz, z } = ARENA;
+  const parts = [];
+  DUEL_SLOT_X.forEach((cx, k) => {
+    parts.push(box(hx * 2 + 1.2, 0.6, hz * 2 + 1.2, cx, -0.3, z, 0x8a6a48)); // 흙 가장자리
+    parts.push(box(hx * 2 + 1, 0.02, hz * 2 + 1, cx, 0.01, z, 0x9dd17c));
+    TEAM.forEach((t, i) => parts.push(box(hx * 2, 0.02, 3, cx, 0.02, z + (i ? 1 : -1) * (hz - 1.5), i ? 0xa9d6c4 : 0xd8d78a))); // 팀 쪽 끝: 빨강은 노란 풀, 파랑은 푸른 풀
+    for (let i = 0; i < 26; i++) { // 풀빛 얼룩
+      const s = k * 100 + i;
+      parts.push(paint(new THREE.CircleGeometry(0.8 + rnd(s) * 1.6, 10).rotateX(-Math.PI / 2).translate(cx + (rnd(s + 1) - 0.5) * hx * 1.9, 0.025, z + (rnd(s + 2) - 0.5) * hz * 1.9), rnd(s + 3) < 0.5 ? 0x8fc66e : 0xaedb8c));
+    }
+    for (let i = 0; i < 60; i++) { // 풀포기 · 꽃
+      const s = k * 1000 + i;
+      const px = cx + (rnd(s) - 0.5) * hx * 1.95;
+      const pz = z + (rnd(s + 1) - 0.5) * hz * 1.95;
+      if (rnd(s + 2) < 0.75) parts.push(paint(new THREE.ConeGeometry(0.07, 0.25, 4).translate(px, 0.12, pz), 0x6aa84f), paint(new THREE.ConeGeometry(0.06, 0.2, 4).translate(px + 0.08, 0.1, pz + 0.04), 0x7dbb5c));
+      else parts.push(blob(0.07, px, 0.1, pz, [0xffffff, 0xffd84d, 0xff9fb8, 0xc6a6f0][Math.floor(rnd(s + 3) * 4)]));
+    }
+    // 둘레: 낮은 덤불 울타리
+    const hedge = (x0, z0, len, alongX) => {
+      parts.push(alongX ? box(len, 0.35, 0.5, x0, 0.18, z0, 0x4f8f3d) : box(0.5, 0.35, len, x0, 0.18, z0, 0x4f8f3d));
+      for (let t = -len / 2 + 0.4; t < len / 2; t += 0.8) parts.push(blob(0.34, alongX ? x0 + t : x0, 0.4, alongX ? z0 : z0 + t, 0x5a9c44, 0.8));
+    };
+    for (const s of [-1, 1]) { hedge(cx, z + s * (hz + 0.35), hx * 2 + 1, true); hedge(cx + s * (hx + 0.35), z, hz * 2, false); }
+    COVERS.forEach((c, i) => parts.push(...coverParts(c, cx + c.x, z + c.z, k * 31 + i)));
+  });
+  return addOutline(new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), vertexColorToon), 0.02);
+}
+
+// setYaw(yaw): 카메라 방향 (라운드 시작에 내 팀이 상대 쪽을 보게) · onHurt(피해, 머리): 내가 맞음 · ammo(): 내 화살통에 남은 화살
+export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo }) {
+  const group = new THREE.Group();
+  group.visible = false;
+  group.add(buildArenas());
+  const labels = [];
+  const exits = DUEL_SLOT_X.map((_, k) => {
+    const portal = buildPortal(duelExit(k));
+    group.add(portal.group, portal.label);
+    labels.push(portal.label);
+    return portal;
+  });
+  scene.add(group);
+
+  const panel = document.getElementById('play-panel');
+  const roomBox = document.getElementById('duel-room');
+  const hud = document.getElementById('duel-hud');
+  const mark = document.createElement('div'); // 맞히면 화면 가운데 ✕ (머리면 노랑)
+  mark.id = 'duel-hit';
+  document.body.append(mark);
+  let st = null; // 내 방 (server/duel.js 'duel')
+  let rooms = [];
+  let endAt = 0;
+  let hold = null; // 3·2·1 동안 서 있는 자리
+  let shown = '';
+  let roomShown = '';
+  const sent = { here: false, exit: false };
+  const send = (type, msg) => getRoom()?.send(type, msg);
+  const mySid = () => getRoom()?.sessionId;
+  const memberOf = (sid) => st?.members.find((m) => m[0] === sid);
+  const mine = () => memberOf(mySid());
+  const listOpen = () => panel.dataset.view === 'duel' && !panel.classList.contains('hidden');
+
+  function renderList() {
+    if (!listOpen()) return;
+    const row = (r) => `<div class="party-row">
+        <span>${esc(r.name)} <small>${r.mode}:${r.mode} · ${r.n}/${r.max}명</small></span>
+        ${r.ph !== 'lobby' ? '<small>🏹 대결 중</small>' : r.n >= r.max ? '<small>꽉 찼어요</small>' : `<button type="button" class="join" data-act="djoin" data-id="${r.id}">들어가기</button>`}
+      </div>`;
+    panel.innerHTML = `<h3>🏹 활쏘기 대결</h3>
+      <p class="party-note">친구 방에 들어가거나, 새 방을 만들어요.<br>${DUEL_WIN}라운드를 먼저 이기는 팀이 승리!</p>
+      <div class="party-list race-list">${rooms.length ? rooms.map(row).join('') : '<p class="party-note">아직 방이 없어요. 첫 방을 만들어 봐요!</p>'}</div>
+      <button type="button" class="party-main" data-act="dmake" data-mode="1">＋ 1:1 방 만들기</button>
+      <button type="button" class="party-main" data-act="dmake" data-mode="2">＋ 2:2 방 만들기</button>
+      <div class="party-btns"><button type="button" data-act="back">← 놀이 고르기</button><button type="button" data-act="close">닫기</button></div>`;
+  }
+  // 놀이 고르기 창 (race.js 가 그린다) 에서 '활쏘기 대결' · 방 목록의 단추들. 뒤로·닫기는 race.js 가 맡는다
+  panel.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-act]');
+    if (!b) return;
+    const act = b.dataset.act;
+    if (act === 'play' && b.dataset.id === 'duel') { panel.dataset.view = 'duel'; renderList(); send('duelList'); }
+    else if (act === 'dmake' || act === 'djoin') {
+      send(act === 'dmake' ? 'duelMake' : 'duelJoin', Number(b.dataset[act === 'dmake' ? 'mode' : 'id']));
+      panel.classList.add('hidden');
+    }
+  });
+
+  // 대기 창: 두 팀 · 팀 바꾸기 · 준비 · (방장) 출발 · 나가기
+  function renderRoom(here) {
+    let html = '';
+    if (here && st?.ph === 'lobby') {
+      const me = mySid();
+      const host = st.host === me;
+      const full = [0, 1].every((t) => st.members.filter((m) => m[2] === t).length === st.mode);
+      const waiting = st.members.filter(([sid, , , ready]) => sid !== st.host && !ready).length;
+      const meReady = !!mine()?.[3];
+      const team = (t) => `<p class="party-note">${TEAM[t].icon} ${TEAM[t].name} 팀</p>
+        ${[...Array(st.mode).keys()].map((i) => {
+          const m = st.members.filter((x) => x[2] === t)[i];
+          return m ? `<div class="party-row"><span>${m[0] === st.host ? '👑 ' : ''}${esc(m[1])}${m[0] === me ? ' <small>(나)</small>' : ''}</span>
+            <small>${m[0] === st.host ? '방장' : m[3] ? '✅ 준비' : '⏳'}</small></div>` : '<div class="party-row"><small>빈 자리</small></div>';
+        }).join('')}`;
+      const other = 1 - (mine()?.[2] ?? 0);
+      const canSwap = st.members.filter((m) => m[2] === other).length < st.mode;
+      html = `<h3>🏹 ${esc(st.name)} <small>(${st.mode}:${st.mode})</small></h3>
+        <div class="party-list">${team(0)}${team(1)}</div>
+        ${canSwap ? `<button type="button" data-act="team">${TEAM[other].icon} ${TEAM[other].name} 팀으로</button>` : ''}
+        ${host
+          ? `<button type="button" class="party-main" data-act="go" ${!full || waiting ? 'disabled' : ''}>🏹 시작!</button>
+             <p class="party-note">${!full ? '두 팀이 다 차야 시작할 수 있어요' : waiting ? `친구 ${waiting}명이 아직 준비 중이에요` : '모두 준비됐어요! 시작을 눌러요'}</p>`
+          : `<button type="button" class="party-main${meReady ? ' off' : ''}" data-act="ready">${meReady ? '준비 취소' : '✅ 준비 완료'}</button>
+             <p class="party-note">모두 준비하면 방장 👑 이 시작을 눌러요</p>`}
+        <div class="party-btns"><button type="button" data-act="leave">방 나가기</button></div>`;
+    }
+    if (html === roomShown) return;
+    roomShown = html;
+    roomBox.innerHTML = html;
+    roomBox.classList.toggle('hidden', !html);
+  }
+  roomBox.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-act]');
+    if (!b || b.disabled) return;
+    const act = b.dataset.act;
+    if (act === 'go') send('duelGo');
+    else if (act === 'ready') send('duelReady', !mine()?.[3]);
+    else if (act === 'team') send('duelTeam');
+    else if (act === 'leave') send('duelLeave');
+  });
+
+  const down = () => (st?.ph === 'fight' || st?.ph === 'round') && (mine()?.[4] ?? 1) <= 0;
+  // 쓰러져 있을 때 따라 볼 살아 있는 팀원 sid (없으면 undefined)
+  const watch = () => (down() ? st.members.find((m) => m[2] === mine()[2] && m[0] !== mySid() && m[4] > 0)?.[0] : undefined);
+
+  function hudText() {
+    if (!st) return '🏹 활쏘기 대결<br><small>방이 없어요. 포탈로 마을에 돌아가요</small>';
+    if (st.ph === 'lobby') return '';
+    const sec = Math.max(0, Math.ceil((endAt - performance.now()) / 1000));
+    const dots = (t) => [...Array(DUEL_WIN).keys()].map((i) => (i < st.score[t] ? '●' : '○')).join('');
+    const board = `${TEAM[0].icon} ${dots(0)} <small>${st.round}라운드</small> ${dots(1)} ${TEAM[1].icon}`;
+    const myTeam = mine()?.[2];
+    const hp = (m) => `${esc(m[1])} ${m[4] > 0 ? `❤️${m[4]}` : '💤'}`;
+    const team = (t) => st.members.filter((m) => m[2] === t).map(hp).join(' · ');
+    const hps = `<small>${TEAM[0].icon} ${team(0)} &nbsp; ${TEAM[1].icon} ${team(1)}</small>`;
+    if (st.ph === 'ready') return `${board}<br><b class="big">${sec || '시작!'}</b>`;
+    const quiver = ammo() > 0 ? `🏹 ${'➶'.repeat(ammo())}${'·'.repeat(Math.max(0, DUEL_AMMO.n - ammo()))}` : '🏹 화살 채우는 중…';
+    const mate = memberOf(watch());
+    const downText = `💤 쓰러졌어요${mate ? ` · ${esc(mate[1])} 보는 중` : ''}`;
+    if (st.ph === 'fight') return `${board}<br>⏱ <b>${sec}</b>초 &nbsp; ${(mine()?.[4] ?? 1) > 0 ? quiver : downText}<br>${hps}`;
+    const w = st.win;
+    const who = w < 0 ? '비겼어요! 다시 해요' : `${TEAM[w].icon} ${TEAM[w].name} 팀 ${w === myTeam ? '(우리 팀!) ' : ''}`;
+    if (st.ph === 'round') return `${board}<br>${w < 0 ? who : `${who}라운드 승리!`}`;
+    return `${board}<br>🏆 ${who}승리!<br><small>${w === myTeam ? '이겼어요' : '수고했어요'} 🪙 +${w === myTeam ? DUEL_PRIZE.win : DUEL_PRIZE.lose}코인 · 곧 대기로 돌아가요</small>`;
+  }
+
+  return {
+    group,
+    labels,
+    attach(r) {
+      sent.here = false;
+      r.onMessage('duelMsg', (text) => toast(text));
+      r.onMessage('duelHurt', ([dmg, head]) => onHurt(dmg, !!head));
+      r.onMessage('duelRooms', (list) => { rooms = list; renderList(); });
+      r.onMessage('duel', (m) => {
+        const was = st?.ph;
+        st = m;
+        if (!m) return;
+        endAt = performance.now() + m.left;
+        if (m.ph === 'ready' && was !== 'ready') { hold = null; setYaw(mine()?.[2] ? 0 : Math.PI); } // 빨강(-z 끝)은 +z 쪽을 본다
+        if (m.ph === 'fight' && was !== 'fight') toast('🏹 시작! 상대 팀을 맞혀요!');
+      });
+    },
+    update(t) {
+      if (group.visible) for (const p of exits) p.update(t);
+    },
+    // 매 장면 (내가 움직인 뒤): 대기 창 · 점수판 · 3·2·1 동안 제자리 · 나가는 포탈
+    step(me) {
+      const here = duelSlot(me.x, me.z) >= 0;
+      if (here && !sent.here) send('duelHi');
+      sent.here = here;
+      renderRoom(here);
+      const text = here ? hudText() : '';
+      hud.classList.toggle('hidden', !text);
+      if (text !== shown) { hud.innerHTML = text; shown = text; }
+      if (!here) { sent.exit = false; return; }
+      if (st?.ph === 'ready') { hold ??= { x: me.x, z: me.z }; me.setPose(hold.x, hold.z, me.targetRot); }
+      const e = duelExit(duelSlot(me.x, me.z));
+      const atExit = Math.hypot(me.x - e.x, me.z - e.z) < PORTAL.reach;
+      if (atExit && !sent.exit) send('duelLeave');
+      sent.exit = atExit;
+    },
+    phase: () => (st ? st.ph : null),
+    // 화살이 맞을 수 있는 상대: 싸우는 중 · 쏜 사람(a)과 다른 팀 · 아직 서 있음 (b)
+    foe(a, b) {
+      const A = memberOf(a);
+      const B = memberOf(b);
+      return st?.ph === 'fight' && !!A && !!B && A[2] !== B[2] && B[4] > 0;
+    },
+    // 그 친구가 내게 보이는지: 3·2·1 과 싸우는 동안 상대 팀은 나무 상자에 가리면 안 보인다
+    seen(me, sid, char) {
+      if (st?.ph !== 'ready' && st?.ph !== 'fight') return true;
+      const A = mine();
+      const B = memberOf(sid);
+      return !A || !B || A[2] === B[2] || arenaSight(me.x, me.z, char.x, char.z);
+    },
+    // 내가 쓰러져 있는지 (싸우는 중 · 라운드 끝 알림 동안)
+    down,
+    watch,
+    hitMark(head) {
+      mark.className = head ? 'head' : '';
+      void mark.offsetWidth; // 연달아 맞혀도 애니메이션을 처음부터
+      mark.classList.add('on');
+    },
+  };
+}
