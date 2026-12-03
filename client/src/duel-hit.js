@@ -28,27 +28,29 @@ export function segSeg(a, b, c, d) {
   return { d2: q1.distanceToSquared(q2), s };
 }
 
-// 화살이 이번에 지나간 길 a→b 가 캐릭터(rig)에 닿았는지 → { s: 길 위 자리, head, k } 또는 null
+// 화살이 이번에 지나간 길 a→b 가 캐릭터(rig)에 닿았는지 → { s: 길 위 자리, head, k, at: 길 위 맞은 자리, bone: 맞은 부위 관절 (화살을 꽂아 붙일 곳) } 또는 null
 export function bodyHit(rig, a, b) {
   const hd = w(rig.head, 0.02);
   const neck = w(rig.spine, 0.2);
   const hip = w(rig.pelvis, -0.05);
-  const parts = [['head', hd, hd, R.head], ['torso', hip, neck, R.torso]];
+  const parts = [['head', hd, hd, R.head, rig.head], ['torso', hip, neck, R.torso, rig.spine]];
   for (const s of ['R', 'L']) {
     const sh = w(rig[`shoulder${s}`]), el = w(rig[`elbow${s}`]), hn = w(rig[`hand${s}`]);
     const hp = w(rig[`hip${s}`]), kn = w(rig[`knee${s}`]), ft = w(rig[`foot${s}`]);
-    parts.push(['limb', sh, el, R.arm], ['limb', el, hn, R.fore], ['limb', hn, hn, R.hand], ['limb', hp, kn, R.thigh], ['limb', kn, ft, R.shin]);
+    const [S, E, H, K] = [rig[`shoulder${s}`], rig[`elbow${s}`], rig[`hip${s}`], rig[`knee${s}`]];
+    parts.push(['limb', sh, el, R.arm, S], ['limb', el, hn, R.fore, E], ['limb', hn, hn, R.hand, E], ['limb', hp, kn, R.thigh, H], ['limb', kn, ft, R.shin, K]); // 손은 손 자리(도구를 쥐는 곳) 대신 아래팔에 붙인다
   }
   let best = null;
-  for (const [kind, c, d, r] of parts) {
+  for (const [kind, c, d, r, bone] of parts) {
     const h = segSeg(a, b, c, d);
     if (h.d2 > r * r || (best && h.s >= best.s)) continue;
-    best = { s: h.s, kind, at: q1.clone() };
+    best = { s: h.s, kind, at: q1.clone(), bone };
   }
   if (!best) return null;
-  if (best.kind === 'head') return { s: best.s, head: true, k: 1 };
-  if (best.kind === 'torso') return { s: best.s, head: false, k: 1 };
+  const { at, bone } = best;
+  if (best.kind === 'head') return { s: best.s, head: true, k: 1, at, bone };
+  if (best.kind === 'torso') return { s: best.s, head: false, k: 1, at, bone };
   // 팔·다리: 몸통 가운데 축에서 맞은 자리까지 멀수록 약하다 (FAR 만큼 멀면 0)
   const off = Math.sqrt(segSeg(best.at, best.at, hip, neck).d2);
-  return { s: best.s, head: false, k: THREE.MathUtils.clamp(1 - off / FAR, 0, 1) };
+  return { s: best.s, head: false, k: THREE.MathUtils.clamp(1 - off / FAR, 0, 1), at, bone };
 }

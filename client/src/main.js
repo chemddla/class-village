@@ -193,6 +193,11 @@ const duel = createDuel({
   scene, toast, getRoom: () => room, setYaw: (y) => { cam.yaw = camGoal.yaw = y; local.fpsPitch = 0; },
   onHurt: (dmg, head) => { if (me) { showDamage(dmg, head ? 2 : 1, me.x, me.groundY + 1.9, me.z); me.shake(); } },
   ammo: () => (local.reloadAt ? -1 : local.arrows), // -1: 채우는 중
+  onShot: (sid, [x, y, z, dx, dy, dz]) => { // 친구가 1인칭으로 쏜 화살: 그 친구 화면과 같은 길 · 같은 빠르기로
+    const o = others.get(sid);
+    if (!o || !onArena) return;
+    arrows.shoot(o.char, false, 0, false, 1, { at: new THREE.Vector3(x, y, z), dir: new THREE.Vector3(dx, dy, dz), straight: true, speed: FPS.arrowSpeed });
+  },
 });
 let onArena = false;
 // 대결장에 들어서면 가방과 상관없이 나무 활 + 대결 화살통 (DUEL_AMMO). 나오면 들고 있던 것·화살 수로 돌아간다
@@ -225,12 +230,22 @@ function showArena(on) {
 }
 // 대결장 1인칭: 눈높이에서 cam.yaw 반대쪽(+π)을 본다. 마우스 커서가 조준선, 왼쪽 클릭(꾹 누르면 연속)으로 바로 쏜다
 // eye: 눈 높이(m) · turn: 마우스 1px 에 도는 양 · pitchMax: 위아래로 보는 한계 · gap: 다음 화살까지 (초, 서버 DUEL_HIT_GAP 보다 길게)
-// arrowSpeed: 1인칭으로 쏜 화살 속도 (m/초). 보통 화살(24)이면 눈 깜짝할 새 박혀서, 날아가는 모습이 보이게 느리게
-const FPS = { eye: 1.3, turn: 0.0032, pitchMax: 1.2, gap: 0.15, arrowSpeed: 11 };
+// arrowSpeed: 1인칭으로 쏜 화살 속도 (m/초): 서든어택 활처럼 거의 바로 닿는다 (사거리 20m 를 0.25초)
+const FPS = { eye: 1.3, turn: 0.0032, pitchMax: 1.2, gap: 0.15, arrowSpeed: 80 };
 const fpsOn = () => onArena && !!me && !duel.down();
 const fpsBow = createFpsBow(scene, camera); // 1인칭으로 든 활 (client/src/fps-bow.js)
 const lookYaw = () => cam.yaw + Math.PI;
 const fpsEye = new THREE.Vector3();
+// 1인칭 눈 자리와 보는 쪽 (앞 fwd · 화면 오른쪽 right · 화면 위 up). 점프하면 뛰어오른 만큼 눈도 올라간다
+function fpsAim() {
+  const p = local.fpsPitch ?? 0;
+  const yaw = lookYaw();
+  const eye = new THREE.Vector3(me.x, me.villager.root.getWorldPosition(fpsEye).y + FPS.eye, me.z);
+  const fwd = new THREE.Vector3(Math.sin(yaw) * Math.cos(p), Math.sin(p), Math.cos(yaw) * Math.cos(p));
+  const right = new THREE.Vector3(-Math.cos(yaw), 0, Math.sin(yaw));
+  const up = new THREE.Vector3().crossVectors(right, fwd);
+  return { eye, fwd, right, up };
+}
 function fpsTurn(dx, dy) {
   camGoal.yaw = cam.yaw -= dx * FPS.turn;
   local.fpsPitch = THREE.MathUtils.clamp((local.fpsPitch ?? 0) - dy * FPS.turn, -FPS.pitchMax, FPS.pitchMax);
@@ -571,16 +586,22 @@ function hitFx(char, action) {
   // 활: 시위를 놓는 순간 화살이 날아간다 (맞는 건 arrowHit). 점프·더블 점프 공격은 대각선 아래로
   // 조준했다 쏘는 화살(bowRelease)만 시위를 당긴 정도를 따른다: 덜 당기면 가다가 떨어지고 덜 정확하다 (점프·달리기 공격은 늘 끝까지 당겨 쏜다)
   if (action === 'bowRelease2') action = 'bowRelease'; // 대결장 이어 쏘기: 같은 쏘기
-  if (action === 'bowRelease' && char === me && fpsOn()) { // 대결장 1인칭: 눈에서 조준원 안 한 곳으로 곧게 (맞는 길). 화살 그림은 메긴 자리에서 떠나 그 길로 붙는다
-    const p = local.fpsPitch ?? 0;
-    // 조준원 안 아무 곳 (원 안에 고르게): 화면 가운데에서 spread 각도만큼 벗어난 자리
-    const r = Math.tan((local.fpsShotSpread ?? 0) * Math.sqrt(Math.random())) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  if (action === 'bowRelease' && char === me && fpsOn()) { // 대결장 1인칭 (서든어택 활처럼): 눈에서 조준원 안 한 곳으로 아주 빠르게 곧게 날아가 닿은 자리에 꽂힌다
+    // 눈 자리·보는 쪽은 카메라가 아니라 조준 값(lookYaw·fpsPitch)으로 구한다: 쏘는 순간은 장면 중간이라 카메라가 3인칭 쪽을 보고 있을 수 있다
+    // (그 카메라로 구하면 화살이 늘 발 앞 땅으로 꽂혔다)
+    const { eye, fwd, right, up } = fpsAim();
+    // 조준원 안 아무 곳 (원 안에 고르게): 가운데에서 spread 각도만큼 벗어난 쪽
+    const off = (local.fpsShotSpread ?? 0) * Math.sqrt(Math.random());
     const th = Math.random() * Math.PI * 2;
-    const ray = new THREE.Vector3(r * Math.cos(th) / camera.aspect, r * Math.sin(th), 0.5).unproject(camera).sub(camera.position).normalize();
-    arrows.shoot(me, true, -p, false, 1, { at: camera.position.clone().addScaledVector(ray, 0.3), dir: ray, straight: true, view: fpsBow.tail(), speed: FPS.arrowSpeed });
+    const dir = fwd.multiplyScalar(Math.cos(off)).addScaledVector(right, Math.sin(off) * Math.cos(th)).addScaledVector(up, Math.sin(off) * Math.sin(th)).normalize();
+    const at = eye.addScaledVector(dir, 0.3); // 화살 꼬리 (눈 바로 앞, 조준선 위)
+    arrows.shoot(me, true, 0, false, 1, { at, dir, straight: true, view: true, speed: FPS.arrowSpeed });
+    room?.send('duelShot', [at.x, at.y, at.z, dir.x, dir.y, dir.z].map((n) => Math.round(n * 1000) / 1000)); // 친구 화면에도 같은 길로
     fpsBow.shot();
     return;
   }
+  // 대결장: 친구가 쏜 화살은 그 친구가 보낸 길(duelShot)로 날린다 (동작만으로는 겨눈 위아래·출발 자리를 몰라 엉뚱하게 날아가서)
+  if ((action === 'bowRelease') && char !== me && onArena) return;
   if (action === 'bowRelease' || action === 'bowAir' || action === 'bowSlam' || action === 'bowBack') { arrows.shoot(char, char === me, BOW_PITCH[action] ?? 0, false, action === 'bowRelease' ? char.bowPower ?? 1 : 1); return; }
   if (action === 'bowStrikeShot') { // 활 강타: 끝까지 당겨 곧게 쏘고, 더 아프며 하나를 꿰뚫는다
     arrows.shoot(char, char === me, 0, false, 1, { pierce: SKILLS.strike.pierce, dmg: SKILLS.strike.power });
@@ -812,6 +833,7 @@ function arrowHit(a, from, mine) {
   if (onArena && !a.bolt) { // 대결장: 맞으면 화살이 멈추고, 내 화살이면 서버에 알린다 (체력은 서버가 센다)
     const t = duelTouch(a.last ?? a.tip, a.tip, sidOf(from));
     if (!t) return false;
+    if (t.bone) a.stickTo = { bone: t.bone, at: t.at }; // 맞은 몸 부위에 꽂혀 따라다닌다 (arrows.js stickBody)
     if (mine) {
       const k = Math.round(t.k * 100) / 100;
       room?.send('duelHit', [t.sid, a.power, t.head ? 1 : 0, k]);
@@ -4584,10 +4606,9 @@ function frame() {
     camera.updateProjectionMatrix();
   }
   if (fps) {
-    const p = local.fpsPitch ?? 0;
-    const y = me.villager.root.getWorldPosition(fpsEye).y + FPS.eye; // 점프하면 뛰어오른 만큼 눈도 올라간다
-    camera.position.set(me.x, y, me.z);
-    camera.lookAt(me.x + Math.sin(lookYaw()) * Math.cos(p), y + Math.sin(p), me.z + Math.cos(lookYaw()) * Math.cos(p));
+    const { eye, fwd } = fpsAim();
+    camera.position.copy(eye);
+    camera.lookAt(eye.add(fwd));
     me.label.visible = false;
     slingCross.style.display = 'block';
   }

@@ -131,7 +131,8 @@ function buildArenas() {
 }
 
 // setYaw(yaw): 카메라 방향 (라운드 시작에 내 팀이 상대 쪽을 보게) · onHurt(피해, 머리): 내가 맞음 · ammo(): 내 화살통에 남은 화살 (-1: 채우는 중)
-export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo }) {
+// onShot(sid, [출발 x·y·z, 방향 x·y·z]): 친구가 1인칭으로 쏜 화살 길
+export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot }) {
   const group = new THREE.Group();
   group.visible = false;
   group.add(buildArenas());
@@ -262,6 +263,7 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo }) {
       sent.here = false;
       r.onMessage('duelMsg', (text) => toast(text));
       r.onMessage('duelHurt', ([dmg, head]) => onHurt(dmg, !!head));
+      r.onMessage('duelShot', ([sid, ...v]) => onShot(sid, v));
       r.onMessage('duelRooms', (list) => { rooms = list; renderList(); });
       r.onMessage('duel', (m) => {
         const was = st?.ph;

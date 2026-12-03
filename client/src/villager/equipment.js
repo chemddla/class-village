@@ -2,7 +2,7 @@
 // 도구 공간: 쥐는 곳이 원점, 손잡이→머리 방향이 +Y. grip()으로 감싸면 +Y가 손의 +Z(팔을 내렸을 때 앞쪽)가 된다.
 // 날(도끼·검)은 휘두르는 방향인 도구 +Z 쪽을 향한다.
 import * as THREE from 'three';
-import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeVertices, mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pointHit, forearmHit } from './collision.js';
 
 const PI = Math.PI;
@@ -433,11 +433,19 @@ function fletchGeometry() {
 
 // 화살: +Z 방향으로 뻗음 (꼬리가 원점, 길이 ARROW_LEN). 활에 메긴 화살·화살통에 꽂힌 화살·날아가는 화살이 모두 이것
 export const ARROW_LEN = 0.345;
+// 화살촉: 대 끝에 끼운 쇠고리(대 굵기 0.0035 에서 살짝 굵어졌다 가늘어짐)에서 버들잎 모양 날 두 장이 열십자로 뻗어 뾰족하게 끝난다
+// (원뿔 하나만 붙이면 가는 대 끝에 큰 삼각형이 툭 얹힌 것처럼, 돌려 깎은 둥근 촉은 뒤에서 구슬처럼 보여서)
+const ARROWHEAD = (() => {
+  const lathe = (pts, n) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), n);
+  const sleeve = lathe([[0.0035, 0], [0.0047, 0.003], [0.0047, 0.012], [0.003, 0.017]], 6);
+  const blade = () => lathe([[0.0002, 0.006], [0.011, 0.016], [0.0125, 0.021], [0.008, 0.031], [0.0002, 0.045]], 8).scale(0.22, 1, 1); // 납작하게 눌러 날로
+  return mergeGeometries([sleeve, blade(), blade().rotateY(PI / 2)]).rotateX(PI / 2);
+})();
 export function makeArrow() {
   const arrow = new THREE.Group();
   arrow.name = '화살';
   part(new THREE.CylinderGeometry(0.0035, 0.0035, 0.3, 6).rotateX(PI / 2), mat('#e7c39b'), arrow, '화살대', [0, 0, 0.15]);
-  part(new THREE.ConeGeometry(0.014, 0.045, 8).rotateX(PI / 2), METAL(), arrow, '화살촉', [0, 0, 0.3225]); // 굵은 촉 (대 끝 0.3 ~ 0.345)
+  part(ARROWHEAD, METAL(), arrow, '화살촉', [0, 0, 0.3]); // 촉 (대 끝 0.3 ~ 0.345): 대에서 이어져 버들잎처럼 부풀었다 뾰족하게
   for (const r of [0, PI / 2]) {
     const f = part(fletchGeometry(), new THREE.MeshStandardMaterial({ color: '#ffffff', side: THREE.DoubleSide }), arrow, '깃');
     f.rotation.z = r;

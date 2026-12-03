@@ -5,7 +5,7 @@
 //   'duelRooms' [{ id, name, mode, n, max, ph }…]
 //   'duel' 내 방 { id, slot, name, host, mode, ph: 'lobby'|'ready'|'fight'|'round'|'end', left: 남은 ms, round, score: [빨강, 파랑],
 //          win: 방금 라운드·경기를 이긴 팀 (0·1, 비기면 -1), members: [[sid, 이름, 팀, 준비했으면 1, 체력]…] } · 방이 없으면 null
-//   'duelMsg' 알림 글 · 'duelHurt' [피해, 머리면 1] (맞은 사람에게)
+//   'duelMsg' 알림 글 · 'duelHurt' [피해, 머리면 1] (맞은 사람에게) · 'duelShot' [쏜 sid, 출발 x·y·z, 방향 x·y·z] (같은 방 다른 사람에게: 화살을 같은 길로 날려 보게)
 import { fromCm, toCm, portalArrive, PORTAL, ARROW } from '../shared/world.js';
 import { MONEY_MAX } from '../shared/shop.js';
 import { PLAY_PORTAL } from '../shared/race.js';
@@ -176,6 +176,13 @@ export function setupDuel(room) {
     clientOf(String(to))?.send('duelHurt', [dmg, head ? 1 : 0]);
     if (!hp) for (const m of r.members) clientOf(m)?.send('duelMsg', `🏹 ${p.name} 친구가 ${q.name} 친구를 쓰러뜨렸어요!`);
     tell(r);
+  });
+  // 1인칭으로 쏜 화살 길: 같은 방 다른 사람 화면에 그대로 날린다 (그림뿐. 맞았는지는 쏜 사람 화면이 duelHit 으로)
+  room.onMessage('duelShot', (client, msg) => {
+    const sid = client.sessionId;
+    const r = roomOf(sid);
+    if (!r || !Array.isArray(msg) || msg.length !== 6 || !msg.every(Number.isFinite)) return;
+    for (const m of r.members) if (m !== sid) clientOf(m)?.send('duelShot', [sid, ...msg]);
   });
   room.onMessage('duelHi', (client) => client.send('duel', view(roomOf(client.sessionId))));
   // 방 나가기 → 광장 놀이터 포탈 앞

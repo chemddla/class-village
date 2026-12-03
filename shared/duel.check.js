@@ -40,7 +40,8 @@ assert.equal(roundWinner([[0, 40], [1, 40]], true), -1);
 assert.equal(roundWinner([[0, 0], [1, 0]], false), -1);
 assert.equal(duelDamage(1, false), 34);
 assert.equal(duelDamage(0, false), 12);
-assert.equal(duelDamage(0.3, true, 0), 100); // 머리는 바로 쓰러짐
+assert.equal(duelDamage(1, true, 0), 51); // 머리는 몸통 한가운데의 1.5배 (끝까지 당기면 두 방)
+assert.equal(duelDamage(0, true, 1), 18);
 assert.equal(duelDamage(5, false), 34);
 assert.equal(duelDamage(1, false, 0), 12); // 팔다리 끝
 assert.ok(duelDamage(1, false, 0.5) > 12 && duelDamage(1, false, 0.5) < 34);

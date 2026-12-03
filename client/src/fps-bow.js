@@ -28,18 +28,8 @@ export function createFpsBow(scene, camera) {
   bow.add(new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.07, 12), new THREE.MeshStandardMaterial({ color: 0xe0a93a, roughness: 0.7 })));
   // 메긴 화살: 날아가는 화살과 같은 모형 (대 · 촉 · 하얀 깃 두 장, 꼬리가 원점이고 +Z 로 뻗음). 길이는 그대로
   const arrow = makeArrow();
-  // 촉: 뒤에서 보면 원뿔은 동그라미로만 보여서, 납작한 마름모 촉 두 장을 열십자로 (어느 쪽에서 봐도 촉 모양)
-  const cone = arrow.getObjectByName('화살촉');
-  const tipShape = new THREE.Shape([[0, 0.05], [0.017, 0.004], [0.006, -0.006], [-0.006, -0.006], [-0.017, 0.004]].map(([x, y]) => new THREE.Vector2(x, y)));
-  const tipGeo = new THREE.ShapeGeometry(tipShape).rotateX(Math.PI / 2);
-  const tipMat = new THREE.MeshStandardMaterial({ color: 0xb9c3cd, metalness: 0.4, roughness: 0.35, side: THREE.DoubleSide, emissive: 0x3a4048 });
-  for (const r of [0, Math.PI / 2]) {
-    const t = new THREE.Mesh(tipGeo, tipMat);
-    t.position.z = cone.position.z - 0.02;
-    t.rotation.z = r;
-    arrow.add(t);
-  }
-  cone.removeFromParent();
+  // 촉: 날아가는 화살과 같은 버들잎 촉 (대에서 이어짐). 눈앞이라 조금 밝은 쇠빛으로 (어두운 그늘에서도 촉이 보이게)
+  arrow.getObjectByName('화살촉').material = new THREE.MeshStandardMaterial({ color: 0xb9c3cd, metalness: 0.4, roughness: 0.35, emissive: 0x3a4048 });
   syncToon(holder, true, 0.65);
   bow.add(arrow); // 윤곽선을 붙이지 않는다 (눈앞이라 굵은 검은 테두리로 보인다)
   holder.visible = false;

@@ -12,7 +12,7 @@
 // 7. 대결장에서는 가방과 상관없이 나무 활을 들고, 화살통은 DUEL_AMMO.n 발 (다 쓰거나 R 을 누르면 DUEL_AMMO.reload 초 뒤 다시 참). 스킬은 못 쓴다
 // 8. 맞히기: 쏜 사람 화면이 상대 팀 친구 몸에 닿았는지 보고 'duelHit' 으로 알린다. 체력은 서버가 센다 (duelDamage)
 //    맞는 곳은 그린 몸 그대로 (머리·몸통·팔·다리, client/src/duel-hit.js): 엄폐물 밖으로 조금이라도 나온 곳에 맞으면 맞음
-//    머리에 맞으면 바로 쓰러진다. 몸은 몸통 가운데에 가까울수록 세고 팔·다리 끝으로 갈수록 약하다 (k). 같은 팀은 화살이 지나간다
+//    머리에 맞으면 몸통 한가운데보다 DUEL_DMG.head 배 (끝까지 당기면 두 방에 쓰러짐. 머리가 커서 한 방이면 너무 쉬웠다). 몸은 몸통 가운데에 가까울수록 세고 팔·다리 끝으로 갈수록 약하다 (k). 같은 팀은 화살이 지나간다
 // 9. 숨기: 큰 바위는 키보다 훨씬 크고 넓어서 뒤에 서면 몸이 가려진다 (사라지는 판정은 없다. 바위에 그대로 가려 안 보일 뿐)
 
 export const DUEL_SLOT_X = [170, 230, 290, -170, -230, -290]; // 방마다 대결장 가운데 x (m)
@@ -23,7 +23,7 @@ export const DUEL_WIN = 3;
 export const DUEL_HP = 100;
 export const DUEL_PRIZE = { win: 20, lose: 5 };
 export const DUEL_AMMO = { n: 30, reload: 2 }; // 화살통 발 수 · 다시 채우는 초 (다 쓰거나 R)
-export const DUEL_DMG = { min: 12, max: 34, far: 0.35 }; // 덜 당기면 min, 끝까지 당기면 max (몸통 3발에 쓰러짐) · far: 팔다리 끝에 맞으면 이 배
+export const DUEL_DMG = { min: 12, max: 34, far: 0.35, head: 1.5 }; // 덜 당기면 min, 끝까지 당기면 max (몸통 3발에 쓰러짐) · far: 팔다리 끝에 맞으면 이 배 · head: 머리는 이 배 (끝까지 당기면 51, 2발)
 export const DUEL_HIT_GAP = 0.12; // 한 사람이 맞힐 수 있는 가장 짧은 간격 (초)
 export const DUEL_MODES = [1, 2]; // 팀 인원 (1:1 · 2:2)
 export const TEAM = [{ name: '빨강', icon: '🔴', color: 0xe8584a }, { name: '파랑', icon: '🔵', color: 0x4a8fe8 }];
@@ -83,10 +83,12 @@ export function arenaShotBlocked(x, z, y, covers = true) {
   return covers && y < (coverAt(k, x, z, 0)?.h ?? 0);
 }
 
-// 한 발 피해 (power: 시위를 당긴 정도 0~1 · head: 머리면 바로 쓰러짐 · k: 몸통 가운데에 가까운 정도 1~0)
+// 한 발 피해 (power: 시위를 당긴 정도 0~1 · head: 머리면 DUEL_DMG.head 배 · k: 몸통 가운데에 가까운 정도 1~0)
 const clamp01 = (n) => Math.min(1, Math.max(0, Number(n) || 0));
-export const duelDamage = (power, head, k = 1) => (head ? DUEL_HP
-  : Math.round((DUEL_DMG.min + (DUEL_DMG.max - DUEL_DMG.min) * clamp01(power)) * (DUEL_DMG.far + (1 - DUEL_DMG.far) * clamp01(k))));
+export const duelDamage = (power, head, k = 1) => {
+  const base = DUEL_DMG.min + (DUEL_DMG.max - DUEL_DMG.min) * clamp01(power);
+  return Math.round(head ? base * DUEL_DMG.head : base * (DUEL_DMG.far + (1 - DUEL_DMG.far) * clamp01(k)));
+};
 
 
 // 라운드 승자: hp = [[팀, 체력]…] (싸우는 사람), timeUp: 시간이 다 됐는지 → 0 · 1 (이긴 팀) · -1 (비김, 다시) · null (아직)
