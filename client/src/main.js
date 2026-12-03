@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Client, getStateCallbacks } from 'colyseus.js';
 import {
   ANIM, COLORS, TOOLS, STONE_UP, mergeLook, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
-  ARROW, BOLT, PORTALS, PORTAL, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FRUIT_NAMES, FRUIT_HEAL, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, statsOf, abilitiesOf, defCut, dmgRoll, MON_CRIT_MULT, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS,
+  ARROW, BOLT, PORTALS, PORTAL, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FRUIT_NAMES, FRUIT_HEAL, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, statsOf, abilitiesOf, defCut, dmgRoll, MON_CRIT_MULT, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS,
   SKILLS, SKILL_TYPES, SKILL_QUESTS, inStrike, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, PICK_FLOWER_REACH, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
   BUILT_HOOK, GIFT_TIERS, giftTier, PLOTS, FURN_BENCH, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
 } from '../../shared/world.js';
@@ -1932,6 +1932,10 @@ function swingNet(target) {
   local.netCaught = null; // 이번 휘두르기에 그물에 걸린 곤충 (잡는 순간 연출용)
   local.netBlocked = false; // 그물이 나무·분수 같은 단단한 것에 턱 막혔는지
   local.netSent = false; // 그물이 지나간 길을 서버에 이미 보냈는지 (막히면 그 자리에서 바로 보낸다)
+  local.netSeen = 0; // 이미 검사한 채 마디 수 (새 마디가 생긴 장면에만 검사한다)
+  // 채가 닿을 수 있는 근처(4m)의 단단한 것만 한 번 골라 둔다: 매 장면 마을 전체(2천여 개)를 20번씩 훑으면 버벅인다
+  const near = (s) => Math.hypot(s.x - me.x, s.z - me.z) < 4 + (s.r ?? 0) + (s.seg ? 1 : 0);
+  local.netSolids = [...(inField(me.x, me.z) ? FIELD_SOLIDS : VILLAGE_SOLIDS), ...spotSolids()].filter(near);
 }
 const NET_LOW_Y = 0.5; // 이보다 낮은 곤충은 발 앞을 위에서 덮고
 const NET_HIGH_Y = 1.6; // 이보다 높으면 머리 위로 쓴다
@@ -2043,17 +2047,18 @@ function checkNetCatch() {
   // 채 전체(자루 가운데 → 그물 테 끝)를, 지난 장면에서 이번 장면까지 몇 걸음으로 나눠 본다
   // (빠르게 휘두르면 한 장면에 많이 움직여 끝 한 점만 보면 얇은 기둥을 뚫고 지나간다)
   const segs = me.netSegs;
+  if (segs?.length === local.netSeen) return; // 이번 장면에 채가 새로 지나간 마디가 없다
+  local.netSeen = segs?.length ?? 0;
   if (segs?.length) {
     const s1 = segs[segs.length - 1];
     const s0 = segs[segs.length - 2] ?? s1;
-    const extra = spotSolids();
     const lerp = (p, q, t) => p.map((v, n) => v + (q[n] - v) * t);
     for (let k = 1; k <= 4; k++) {
       const base = lerp(s0[0], s1[0], k / 4);
       const tip = lerp(s0[1], s1[1], k / 4);
       for (const f of [0.45, 0.6, 0.75, 0.9, 1]) { // 자루 가운데부터 그물 테 끝까지 (손 가까이는 몸이라 빼고)
         const p = lerp(base, tip, f);
-        const s = solidAt(p[0], p[1] - me.groundY, p[2], extra, f > 0.8 ? NET_HOOP : 0.02);
+        const s = solidAt(p[0], p[1] - me.groundY, p[2], [], f > 0.8 ? NET_HOOP : 0.02, local.netSolids ?? undefined);
         if (s) { netBlocked(p, s); return; }
       }
     }

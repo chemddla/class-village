@@ -1146,8 +1146,9 @@ function solidDist(s, x, z) {
   return Math.hypot(x - (x1 + dx * t), z - (z1 + dz * t));
 }
 // (x, y, z) 자리(y는 땅에서 높이)가 단단한 것에 pad 만큼 가까우면 그것, 아니면 null. extra: 화면에서만 있는 것 (광장 체험용 나무 등)
-export function solidAt(x, y, z, extra = [], pad = 0) {
-  for (const list of [inField(x, z) ? FIELD_SOLIDS : VILLAGE_SOLIDS, extra]) {
+// base: 훑을 목록 (주면 마을 전체 대신 이것만 본다 — 매 장면 여러 번 부를 때 근처만 골라 넘기려고)
+export function solidAt(x, y, z, extra = [], pad = 0, base = inField(x, z) ? FIELD_SOLIDS : VILLAGE_SOLIDS) {
+  for (const list of [base, extra]) {
     for (const s of list) {
       if (s.kind === 'rock' && ROCKS_GONE.has(s.i)) continue; // 깨뜨린 바위
       if (s.kind === 'tree' && STUMPS_GONE.has(s.i)) continue; // 밑동까지 파낸 나무
