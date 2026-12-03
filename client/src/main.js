@@ -23,6 +23,8 @@ import { LIFE, findTarget, findLife, findFruit, buildLifeSpots, fruitLeft, bugSp
 import { createLookEditor } from './look-editor.js';
 import { createMinimap } from './minimap.js';
 import { createParty } from './party.js';
+import { createRace } from './race.js';
+import { inRace } from '../../shared/race.js';
 import { EQUIPMENT } from './villager/equipment.js';
 import { createInput } from './input.js';
 import { fossilIconHtml } from './fossil-art.js';
@@ -170,6 +172,17 @@ let myLot = 0;
 BUILT_HOOK.solid = (x, z, r) => (!!villageBuild && inBuilt(x, z, villageStanding, r)) || houseSolid(x, z, homeArr, r);
 BUILT_HOOK.room = (x, z, r) => { const lot = roomAt(x, z); if (lot === SALON_LOT) return salonBlocked(x, z, r); const e = homeList.get(lot); return !e || roomBlocked(lot, e.home, x, z, r); }; // 집 안: 그 집 바닥·벽
 const field = buildField(scene, { low: LOW }); // 들판: 마을과 멀리 떨어진 곳, 포탈로 오간다
+// 놀이터: 광장의 놀이터 포탈 · 놀이 고르기 창 · 섬 동쪽 하늘의 장애물 달리기 경주장 (client/src/race.js)
+const race = createRace({ scene, toast, getRoom: () => room, villageGroup: village.group, villageLabels: village.labels });
+let onRace = false;
+function showRace(on) {
+  onRace = on;
+  race.group.visible = on;
+  village.group.visible = !onField && !inRoom && !on; // 경주장에서는 마을을 숨긴다 (바다 너머라 멀리 보이지 않게)
+  document.getElementById('minimap').classList.toggle('hidden', on || !!inRoom);
+  cam.yaw = camGoal.yaw = on ? Math.PI : 0; // 경주장: 결승선(+z)이 화면 위쪽이 되게 뒤에서 본다
+  renderTut();
+}
 
 // ── 화면 요소 ──
 const $id = (id) => document.getElementById(id);
@@ -1539,7 +1552,7 @@ function renderTut() {
   if (next > tutStep && tutStep >= tutSaved && next < TUT.length) toast(`✅ 잘했어요! 경험치 +${TUT_XP * (next - tutStep)} · 다음 튜토리얼: ${TUT[next].title}`);
   if (next >= TUT.length && tutStep < TUT.length && tutStep >= tutSaved) toast(`🎉 튜토리얼을 모두 마쳤어요! 경험치 +${TUT_XP * (next - tutStep)}`);
   tutStep = next;
-  tut.show(tutStep, tutSkipped);
+  tut.show(tutStep, tutSkipped || onRace); // 경주장에서는 튜토리얼 안내를 숨긴다
   renderQuests();
 }
 
@@ -2683,6 +2696,8 @@ const input = createInput({
     } else if (name === 'pick') {
       // F: 떨어진 과일이 가까이 있으면 줍고, 없으면 과일나무를 흔들어 과일을 떨어뜨린다
       if (local.actLeft > 0) return;
+      const caught = race.grab(me, others); // 경주장: 곁의 친구를 두 손으로 붙잡는다
+      if (caught) { me.setPose(me.x, me.z, Math.atan2(caught.x - me.x, caught.z - me.z)); startAct(ANIM.TREE_SHAKE); return; }
       const d = local.clickDrop ?? nearDrop(me.x, me.z); // 마우스로 콕 누른 것이 있으면 그것부터
       local.clickDrop = null;
       const door = !d && !onField && doorNear(me.x, me.z); // 집 문 앞: 들어가기 · 나가기
@@ -3024,6 +3039,7 @@ function attach(r) {
   store.set(sessionStorage, 'reconnect', r.reconnectionToken);
   const $ = getStateCallbacks(r);
   party.attach(r);
+  race.attach(r);
 
   $(r.state).players.onAdd((p, id) => {
     if (id === r.sessionId) {
@@ -3557,7 +3573,13 @@ function attach(r) {
     const nx = fromCm(x);
     const nz = fromCm(z);
     const warp = inField(nx, nz) !== inField(me.x, me.z); // 포탈을 탔다
-    if (warp) {
+    const raceWarp = inRace(nx, nz) !== inRace(me.x, me.z) || (inRace(nx, nz) && Math.hypot(nx - me.x, nz - me.z) > 6); // 놀이터 포탈 · 꽝 발판에서 퐁당 · 경주 끝
+    if (raceWarp) {
+      if (local.fishing) stopFishing();
+      me.setPose(nx, nz, inRace(nx, nz) ? 0 : me.targetRot);
+      camTarget.set(nx, 0, nz);
+      if (inRace(nx, nz) !== inRace(me.x, me.z)) toast(inRace(nx, nz) ? '🏃 장애물 달리기 대기실에 왔어요!' : '🌀 마을 광장으로 돌아왔어요!');
+    } else if (warp) {
       const to = PORTALS.find((p) => inField(p.x, p.z) !== inField(me.x, me.z));
       if (local.fishing) stopFishing();
       me.setPose(nx, nz, to.rot);
@@ -3845,7 +3867,7 @@ function updateMe(dt) {
     const sn = Math.sin(moveYaw());
     const wx = inp.x * c + inp.z * sn;
     const wz = -inp.x * sn + inp.z * c;
-    const speed = inp.run ? RUN_SPEED : WALK_SPEED * Math.max(0.45, inp.mag);
+    const speed = (inp.run ? RUN_SPEED : WALK_SPEED * Math.max(0.45, inp.mag)) * race.slow(); // 경주장에서 친구에게 잡히면 느려진다
     const extra = lifeSpots.length ? [...LIFE_COLLIDERS] : [];
     for (const m of hereMonsters()) extra.push(...m.colliders()); // 날개콩은 지나갈 수 없음
     for (const { char } of others.values()) extra.push({ x: char.x, z: char.z, r: PLAYER_RADIUS });
@@ -4033,12 +4055,13 @@ function updateMe(dt) {
     const shopNear = !grab && !door && !onField && (counter.near(me.x, me.z) ? 'shop' : bench.near(me.x, me.z) ? 'make' : furnBench.near(me.x, me.z) ? 'furn' : myLot && nearLot(myLot, me.x, me.z, 0.8) ? 'home' : myLot && inRoom === myLot ? 'deco' : null);
     const site = !grab && !shopNear && !onField && nearSite(me.x, me.z);
     const shake = !grab && !site && !shopNear && findFruit(me.x, me.z);
-    ui.pickBtn.classList.toggle('hidden', !grab && !shake && !site && !shopNear && !door);
+    const catchable = onRace && race.catchable(me, others); // 경주장: 곁의 친구 잡기
+    ui.pickBtn.classList.toggle('hidden', !grab && !shake && !site && !shopNear && !door && !catchable);
     if (shopOpen && (onField || (shopOpen === 'deco' ? inRoom !== myLot : shopOpen === 'home' ? !nearLot(myLot, me.x, me.z, 3) : ({ shop: counter, make: bench, furn: furnBench }[shopOpen]).dist(me.x, me.z) > SHOP_REACH + 1.5))) closeShop(); // 계산대·작업대에서 멀어지면 닫는다
     const shut = door?.in && door.in !== myLot && homeList.get(door.in).home.door; // 남의 집 문 표지
     const chairNear = !grab && !door && inRoom === SALON_LOT && !local.sitting && salonChairNear(me.x, me.z) >= 0;
     if (chairNear) ui.pickBtn.classList.remove('hidden');
-    const label = door?.salon ? `${door.salon === 'salonIn' ? '💇' : '🚪'}<span>F ${door.salon === 'salonIn' ? '미용실 들어가기' : '나가기'}</span>` : chairNear ? '💇<span>F 의자에 앉기</span>' : door ? (shut === 2 ? '🔒<span>닫힘</span>' : `🚪<span>F ${door.in ? '들어가기' : '나가기'}</span>`) : shopNear === 'shop' ? '🛒<span>F 상점</span>' : shopNear === 'make' ? '🔨<span>F 작업대</span>' : shopNear === 'furn' ? '🪑<span>F 공방 작업대</span>' : shopNear === 'home' ? '🏠<span>F 내 집 짓기</span>' : shopNear === 'deco' ? '🪑<span>F 꾸미기</span>' : grab ? `${FRUIT_ICON[drops.get(grab.id)?.f] ?? (WOOD_BY_ID[drops.get(grab.id)?.f] ? '🪵' : '🪨')}<span>F 줍기</span>` : site ? '🔨<span>F 공사</span>' : '🌳<span>F 흔들기</span>';
+    const label = catchable ? '🤲<span>F 잡기</span>' : door?.salon ? `${door.salon === 'salonIn' ? '💇' : '🚪'}<span>F ${door.salon === 'salonIn' ? '미용실 들어가기' : '나가기'}</span>` : chairNear ? '💇<span>F 의자에 앉기</span>' : door ? (shut === 2 ? '🔒<span>닫힘</span>' : `🚪<span>F ${door.in ? '들어가기' : '나가기'}</span>`) : shopNear === 'shop' ? '🛒<span>F 상점</span>' : shopNear === 'make' ? '🔨<span>F 작업대</span>' : shopNear === 'furn' ? '🪑<span>F 공방 작업대</span>' : shopNear === 'home' ? '🏠<span>F 내 집 짓기</span>' : shopNear === 'deco' ? '🪑<span>F 꾸미기</span>' : grab ? `${FRUIT_ICON[drops.get(grab.id)?.f] ?? (WOOD_BY_ID[drops.get(grab.id)?.f] ? '🪵' : '🪨')}<span>F 줍기</span>` : site ? '🔨<span>F 공사</span>' : '🌳<span>F 흔들기</span>';
     // 공사 창을 연 채 표지판에서 멀어지면 닫는다
     if (buildOpen) { const g = signOf(buildOpen); if (onField || Math.hypot(me.x - g.x, me.z - g.z) > BUILD_REACH + 1.5) closeBuild(); }
     if (ui.pickBtn.dataset.label !== label) { ui.pickBtn.dataset.label = label; ui.pickBtn.innerHTML = label; }
@@ -4053,6 +4076,8 @@ function updateMe(dt) {
   const gate = PORTALS.findIndex((p) => Math.hypot(me.x - p.x, me.z - p.z) < PORTAL.reach);
   if (gate >= 0 && local.gate !== gate && room) room.send('portal', gate);
   local.gate = gate;
+  race.checkPlay(me);
+  race.step(me, dt, { airborne: AIRBORNE.has(local.act) && local.actLeft > 0, hurt: local.hurt > 0, stun: () => { local.act = ANIM.HURT; local.actLeft = local.hurt = actTime(ANIM.HURT); } });
 
   sendMove(anim, dt);
 }
@@ -4271,6 +4296,8 @@ function frame() {
   field.update(now / 1000);
   if (me && inField(me.x, me.z) !== onField) showMap(!onField);
   if (me && roomAt(me.x, me.z) !== inRoom) showRoom(roomAt(me.x, me.z));
+  race.update(now / 1000);
+  if (me && inRace(me.x, me.z) !== onRace) showRace(!onRace);
 
   if (me) updateMe(dt);
   updateOthers(now);
@@ -4391,7 +4418,7 @@ function frame() {
   FX.update(dt);
   updateShows(dt);
 
-  for (const label of onField ? field.labels : [...village.labels, ...homes.labels]) {
+  for (const label of onField ? field.labels : [...village.labels, ...homes.labels, ...race.labels]) {
     const b = label.userData.base;
     label.position.set(b.x, b.y - curveDrop(b.x, b.z), b.z);
   }

@@ -1,5 +1,6 @@
 // 마을 지도 데이터 (화면과 서버가 함께 사용)
 // 같은 시드로 만들기 때문에 지도 자체를 네트워크로 보낼 필요가 없다.
+import { inRace, raceBlocked, PLAY_PORTAL } from './race.js';
 
 export const WORLD_SIZE = 240; // 한 변 240m (넓이는 처음 60m 마을의 16배). 바닷가가 가운데에서 약 HALF + 11m 라 들판(z 137m~)과 겹치지 않는 가장 큰 크기
 export const HALF = WORLD_SIZE / 2;
@@ -797,7 +798,7 @@ export function outcropStones(o) {
 
 // 한 번만 만들어 두고 함께 쓴다
 export const WORLD = generateWorld();
-WORLD.colliders.push(...portalPillars(PORTALS[0]));
+WORLD.colliders.push(...portalPillars(PORTALS[0]), ...portalPillars(PLAY_PORTAL));
 // 마을 부딪힘 원을 4m 칸에 나눠 둔다: 나무·바위가 2천 개 가까이라 걸을 때마다 다 훑지 않고 둘레 칸만 본다
 const CELL = 4;
 const cellKey = (cx, cz) => cx * 4096 + cz;
@@ -845,6 +846,7 @@ export const ROOMS_Z = -170;
 // 막힌 곳인지 판정 (화면과 서버가 똑같이 사용)
 export function isBlocked(x, z, radius = PLAYER_RADIUS) {
   if (z < ROOMS_Z) return BUILT_HOOK.room ? BUILT_HOOK.room(x, z, radius) : true;
+  if (inRace(x, z)) return raceBlocked(x, z, radius);
   if (inField(x, z)) return fieldBlocked(x, z, radius);
   if (islandN(x, z) > shoreN(x, z) - BEACH.walk) return true; // 바다
   if (lakeDist(x, z) < radius * 0.3) return true; // 호수

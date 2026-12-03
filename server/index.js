@@ -16,6 +16,7 @@ import { setupBuild } from './build.js';
 import { setupHome } from './home.js';
 import { setupShop, hasTool, TUT_MAX, questKill, skillList } from './shop.js';
 import { setupParty } from './party.js';
+import { setupRace } from './race.js';
 import { PARTY_SHARE } from '../shared/party.js';
 import { MONEY_MAX, ownList, ownText, bagRoom, BAG_INF } from '../shared/shop.js';
 import { rollLoot, LOOT } from '../shared/loot.js';
@@ -288,6 +289,7 @@ class VillageRoom extends Room {
     setupBuild(this, { all: !this.classCode });
     setupHome(this); // 우리 집: 가구 공방 작업대에서 집 부품·가구 만들기 · 내 집 터에 짓기
     this.houseAt = (x, z) => houseSolid(x, z, [...this.homes].map(([lot, e]) => [lot, e.home])); // 지은 집 바닥 (끼임 탈출·처음 자리에서 피한다)
+    this.race = setupRace(this); // 놀이터 · 장애물 달리기 (server/race.js)
     this.party = setupParty(this); // 파티: 들판에서 만들기·초대·탈퇴·해체·추방, 파티원 자리, 파티 사냥 보너스 (server/party.js)
     setupShop(this); // 상점: 팔기·사기 (처음에는 아무 장비도 없이 시작해 튜토리얼대로 번 돈으로 산다) // 마을 공동 건설 (체험 마을은 모든 공사가 열려 있다)
     // 학생마다 지금 움직이는 빠르기 (곤충이 놀라는지 볼 때 씀): 0.4초 넘게 움직임이 없으면 멈춘 것으로 본다
@@ -1595,6 +1597,7 @@ class VillageRoom extends Room {
     this.who.delete(client.sessionId);
     this.stopFishing?.(client.sessionId);
     this.party.gone(client.sessionId);
+    this.race.gone(client.sessionId);
     this.freeMonsters?.(client.sessionId);
     this.state.players.delete(client.sessionId);
     this.state.online = this.state.players.size;

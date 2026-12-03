@@ -12,6 +12,7 @@
 // }
 import { WOOD_BY_ID, FOSSIL_BY_ID, BUG_BY_ID, FISH_BY_ID, HOUSE_LOTS, HOUSE_LOT, ROOMS_Z, PLOTS } from './world.js';
 import { MATS, countMat } from './ages.js';
+import { raceSlot } from './race.js';
 import { lvGa } from './shop.js'; // shop.js 도 이 파일을 부르지만 둘 다 함수 안에서만 써서 괜찮다
 
 export const COLS = 6;
@@ -158,7 +159,7 @@ export function salonBlocked(x, z, r = 0.3) {
   return salonChairNear(x, z, SALON_CHAIR_R + r) >= 0; // 의자에 부딪힌다 (방향키를 꾹 밀면 앉는다 · 앉은 자리는 서버가 따로 봐준다)
 }
 // 어느 맵인지: 'f' 들판 · 'r번호' 집 안 · 'v' 마을 (보이는 친구·순간이동 판단)
-export const mapKey = (x, z, inField) => (inField ? 'f' : roomAt(x, z) ? `r${roomAt(x, z)}` : 'v');
+export const mapKey = (x, z, inField) => (inField ? 'f' : raceSlot(x, z) >= 0 ? `k${raceSlot(x, z)}` : roomAt(x, z) ? `r${roomAt(x, z)}` : 'v'); // k: 경주방 자리마다 따로
 
 // 집 안 크기 (가구 칸 [가로, 세로], 한 칸 50cm): 집 레벨마다. Lv1 4 × 4m → Lv5 12 × 9m (20m 간격 안에 들어감)
 export const ROOM_SIZE = [[8, 8], [12, 8], [16, 10], [20, 14], [24, 18]];
