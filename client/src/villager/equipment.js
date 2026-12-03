@@ -1144,11 +1144,10 @@ function elbowPole(rig, grip, hq, poleW) {
   const hd = V(0, -1, 0).applyQuaternion(hq);
   const up = V(0, 1, 0).applyQuaternion(rig.shoulderR.parent.getWorldQuaternion(new THREE.Quaternion()));
   const prev = rig.elbowPrev;
-  let best = null, bestCost = Infinity;
   const p = V(), E = V(), f = V();
-  for (let i = 0; i < ELBOW_STEPS; i++) {
-    const t = (i / ELBOW_STEPS) * Math.PI * 2;
-    p.copy(u).multiplyScalar(Math.cos(t)).addScaledVector(v, Math.sin(t));
+  const dirAt = (t) => p.copy(u).multiplyScalar(Math.cos(t)).addScaledVector(v, Math.sin(t));
+  const costAt = (t) => {
+    dirAt(t);
     E.copy(C).addScaledVector(p, rho);
     f.copy(W).sub(E).normalize();
     const side = f.dot(hx); // 손등·손바닥 쪽으로 비껴 들어오는 정도
@@ -1156,8 +1155,20 @@ function elbowPole(rig, grip, hq, poleW) {
     if (prev) cost += (1 - p.dot(prev)) * 0.6;
     const lift = p.dot(up) - 0.3;
     if (lift > 0) cost += lift * 2;
-    if (cost < bestCost) { bestCost = cost; best = p.clone(); }
+    return cost;
+  };
+  const step = (Math.PI * 2) / ELBOW_STEPS;
+  let bi = 0, bestCost = Infinity;
+  for (let i = 0; i < ELBOW_STEPS; i++) {
+    const cost = costAt(i * step);
+    if (cost < bestCost) { bestCost = cost; bi = i; }
   }
+  // 칸(7.5도) 하나만 고르면 고른 칸이 바뀌는 장면마다 팔꿈치가 툭 튀어 떨려 보인다 (잠자리채 젖히기):
+  // 양옆 칸과 포물선으로 이어 칸 사이의 가장 낮은 자리를 쓴다
+  const c0 = costAt((bi - 1) * step), c2 = costAt((bi + 1) * step);
+  const den = c0 - 2 * bestCost + c2;
+  const off = den > 1e-9 ? THREE.MathUtils.clamp((c0 - c2) / (2 * den), -0.5, 0.5) : 0;
+  const best = dirAt((bi + off) * step).clone();
   rig.elbowPrev = best;
   return best;
 }
