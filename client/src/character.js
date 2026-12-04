@@ -96,7 +96,7 @@ const ACTS = {
   [ANIM.TREE_SHAKE]: 'treeShake', [ANIM.POCKET]: 'pocket', [ANIM.NET_THROW]: 'netThrow',
   [ANIM.NET_SWING]: 'netSwing', [ANIM.NET_HIGH]: 'netHigh', [ANIM.NET_LOW]: 'netLow', [ANIM.FISH_CAST]: 'fishCast', [ANIM.FISH_WAIT]: 'fishWait', [ANIM.FISH_CATCH]: 'fishCatch', [ANIM.SLASH1]: 'swordSlash1', [ANIM.SLASH2]: 'swordSlash2', [ANIM.SLASH3]: 'swordSlash3', [ANIM.SLASH4]: 'swordSlash4',
   [ANIM.SLASH_AIR]: 'swordAir', [ANIM.SLASH_SLAM]: 'swordSlam', [ANIM.SLASH_DASH]: 'swordDash', [ANIM.ROLL]: 'roll',
-  [ANIM.BOW_AIM]: 'bowAim', [ANIM.BOW_SHOT]: 'bowRelease', [ANIM.BOW_SHOT2]: 'bowRelease2', [ANIM.CROUCH_SHOT]: 'kneelRelease', [ANIM.CROUCH_SHOT2]: 'kneelRelease2', [ANIM.BOW_AIR]: 'bowAir', [ANIM.BOW_SLAM]: 'bowSlam', [ANIM.BOW_BACK]: 'bowBack',
+  [ANIM.BOW_AIM]: 'bowAim', [ANIM.BOW_SHOT]: 'bowRelease', [ANIM.BOW_SHOT2]: 'bowRelease2', [ANIM.CROUCH_AIM]: 'kneelAim', [ANIM.CROUCH_SHOT]: 'kneelRelease', [ANIM.CROUCH_SHOT2]: 'kneelRelease2', [ANIM.BOW_AIR]: 'bowAir', [ANIM.BOW_SLAM]: 'bowSlam', [ANIM.BOW_BACK]: 'bowBack',
   [ANIM.STAFF_CAST]: 'staffBolt', [ANIM.STAFF_CHARGE]: 'staffCharge', [ANIM.STAFF_FIRE]: 'staffFire', [ANIM.STAFF_BIG]: 'staffBig',
   [ANIM.DAGGER1]: 'daggerStab1', [ANIM.DAGGER2]: 'daggerStab2', [ANIM.DAGGER3]: 'daggerStab3', [ANIM.DAGGER4]: 'daggerStab4',
   [ANIM.DAGGER_AIR]: 'daggerAir', [ANIM.DAGGER_SLAM]: 'daggerSlam', [ANIM.DAGGER_DASH]: 'daggerDash', [ANIM.DAGGER_AIR2]: 'daggerAir2', [ANIM.DAGGER5]: 'daggerStab5', [ANIM.DAGGER_DASH2]: 'daggerDash2',
@@ -107,7 +107,7 @@ const CONTINUES = { [ANIM.SMASH_AIR]: ANIM.JUMP, [ANIM.SMASH_SLAM]: ANIM.FLIP, [
   [ANIM.BOW_AIR]: ANIM.JUMP, [ANIM.BOW_SLAM]: ANIM.FLIP };
 // 반복형은 정해 둔 시간, 쓰러지기는 누운 채 잠시 있다가 일어남
 // 입질 기다리기는 낚시가 끝날 때까지 (main.js 가 다시 이어 줌), 활 조준은 공격키를 뗄 때까지 (main.js 가 끝낸다)
-const LOOP_TIME = { sit: 600, wave: 1.6, cheer: 1.6, faint: 3.5, fishWait: 60, bowAim: 60, slingAim: 60, staffCharge: 60, bowStrike: 60, staffMeditate: 600, cuffed: 600 }; // 기 모으기도 떼거나 다 모을 때까지 (main.js 가 끝낸다)
+const LOOP_TIME = { sit: 600, wave: 1.6, cheer: 1.6, faint: 3.5, fishWait: 60, bowAim: 60, kneelAim: 60, slingAim: 60, staffCharge: 60, bowStrike: 60, staffMeditate: 600, cuffed: 600 }; // 기 모으기도 떼거나 다 모을 때까지 (main.js 가 끝낸다)
 // 뛰어오른 뒤 발이 땅에 닿는 시각(초): 액션의 높이 곡선이 0이 되는 때 (jump: 진행도 0.78, flip: 0.74)
 export const BOW_SLAM_LAND = 0.85; // 활 더블 점프 공격은 쏠 틈을 두려고 조금 더 떠 있다가 내려앉는다
 export const LAND = { jump: 0.78 * ACTIONS.jump.duration + 0.015, flip: 0.74 * ACTIONS.flip.duration };
@@ -304,7 +304,7 @@ export class Character {
     if (this.actLeft > 0) this.actLeft -= dt;
     // 붙잡고 있는 동작(입질 기다리기·조준·기 모으기 등, 60초 이상)은 스스로 끝내지 않는다: 보낸 쪽이 끝낼 때까지.
     // 화면마다 이 동작을 받은 때가 달라(늦게 들어옴·맞아서 끊김) 60초를 따로 세면, 내 화면과 친구 화면 모습이 어긋났다
-    const held = LOOP_TIME[ACTS[this.anim]] >= 60;
+    const held = LOOP_TIME[ACTS[this.anim]] >= 60 || this.anim === ANIM.FAINT; // 쓰러짐도 보낸 쪽이 일어날 때까지 누워 있다 (대결장: 다음 라운드·부활까지. 끝나면 대기 자세로 일어서던 것)
     const want = ACTS[this.anim] && (this.actLeft > 0 || held) ? ACTS[this.anim] : BASE[this.anim] ?? 'idle';
     if (want !== this.current) {
       this.current = want;

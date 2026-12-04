@@ -198,6 +198,7 @@ const duel = createDuel({
     if (!o || !onArena) return;
     arrows.shoot(o.char, false, 0, false, 1, { at: new THREE.Vector3(x, y, z), dir: new THREE.Vector3(dx, dy, dz), straight: true, speed: FPS.arrowSpeed });
   },
+  onRevive: (sid) => { const c = sid === room?.sessionId ? me : others.get(sid)?.char; if (c) arrows.unstick(c.root); }, // 다시 일어나면 몸에 꽂힌 화살이 빠진다
 });
 let onArena = false;
 // 대결장에 들어서면 가방과 상관없이 나무 활 + 대결 화살통 (DUEL_AMMO). 나오면 들고 있던 것·화살 수로 돌아간다
@@ -4339,7 +4340,7 @@ function updateMe(dt) {
   if (local.actLeft > 0) {
     local.actLeft -= dt;
     anim = local.act;
-  }
+  } else if (local.fpsAimAt && fpsOn()) anim = local.crouch ? ANIM.CROUCH_AIM : ANIM.BOW_AIM; // 대결장: 시위를 당기는 동안 친구 화면에 겨누는 모습 (내 몸은 1인칭이라 안 보임)
   me.setAnim(anim);
 
   // 포탈: 문 가운데로 들어서는 순간 한 번 서버에 알린다 (서버가 옮겨 주면 'fix'로 받는다)

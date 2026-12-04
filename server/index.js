@@ -18,7 +18,7 @@ import { setupShop, hasTool, TUT_MAX, questKill, skillList } from './shop.js';
 import { setupParty } from './party.js';
 import { setupRace } from './race.js';
 import { setupDuel } from './duel.js';
-import { inArena } from '../shared/duel.js';
+import { inArena, duelSlot } from '../shared/duel.js';
 import { PARTY_SHARE } from '../shared/party.js';
 import { MONEY_MAX, ownList, ownText, bagRoom, BAG_INF } from '../shared/shop.js';
 import { rollLoot, LOOT } from '../shared/loot.js';
@@ -1367,6 +1367,7 @@ class VillageRoom extends Room {
       const mx = fromCm(me.x);
       const mz = fromCm(me.z);
       const field = mapKey(mx, mz, inField(mx, mz)); // 같은 맵: 마을 · 들판 · 같은 집 안
+      const slot = duelSlot(mx, mz); // 같은 활쏘기 대결장 안이면 거리와 상관없이 본다 (대결장 120m 를 화살이 80m 날아가는데 보이는 거리는 45m 남짓이었다)
       for (const [sid, p] of all) {
         if (sid === client.sessionId) continue;
         const x = fromCm(p.x);
@@ -1374,7 +1375,7 @@ class VillageRoom extends Room {
         const d = Math.hypot(x - mx, z - mz);
         const sameMap = mapKey(x, z, inField(x, z)) === field;
         const was = shown.has(sid);
-        const see = this.watchers.has(client.sessionId) || (sameMap && d < reach + (was ? VIEW_OUT : VIEW_IN));
+        const see = this.watchers.has(client.sessionId) || (sameMap && d < reach + (was ? VIEW_OUT : VIEW_IN)) || (slot >= 0 && duelSlot(x, z) === slot);
         if (see && !was) { view.add(p); shown.add(sid); }
         else if (!see && was) { view.remove(p); shown.delete(sid); }
       }

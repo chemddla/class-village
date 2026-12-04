@@ -247,8 +247,18 @@ export function createArrows(scene, hit, onBurst, coverRay = null) {
     a.onBody = true;
   }
 
+  const xz = (v) => [v.x, v.z];
   return {
     aimGuide,
+    // 이 몸(root)에 꽂힌 화살을 모두 뺀다 (대결장에서 다시 일어날 때)
+    unstick(root) {
+      for (const a of [...list]) {
+        if (!a.onBody) continue;
+        let o = a.mesh.parent;
+        while (o && o !== root) o = o.parent;
+        if (o) remove(a, false);
+      }
+    },
     // char: 쏜 캐릭터 (Character), mine: 내 캐릭터가 쐈는지, pitch: 아래로 기울여 쏘는 각 (점프 공격)
     // bolt: 화살 대신 지팡이 끝에서 마법 에너지 볼 (떨어지지 않고 곧게 날아가며, 막히면 꽂히지 않고 사라진다)
     // power: 화살 시위를 당긴 정도 0~1 (WEAK 참고), 볼은 크기 배수 (다 모아 쏘면 BOLT.big: 터지는 둘레도 그만큼)
@@ -300,6 +310,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null) {
         if (a.stuck >= 0) {
           a.stuck += dt;
           if (a.stuck > (a.arena ? ARENA_STUCK_TIME : STUCK_TIME)) remove(a);
+          else if (a.onBody && !inArena(...xz(a.mesh.getWorldPosition(here)))) remove(a); // 꽂힌 사람이 대결장을 나가면 빠진다
           else if (!a.onBody) place(a); // 화면이 움직이면 땅이 내려가는 정도도 바뀌므로 꽂힌 화살도 매번 다시 놓는다 (몸에 꽂힌 것은 관절을 따른다)
           continue;
         }

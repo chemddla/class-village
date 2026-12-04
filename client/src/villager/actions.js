@@ -2123,6 +2123,7 @@ Object.assign(ACTIONS, {
   bowRelease: { duration: 0.6, hitAt: 0.01, equip: 'bow', fn: (u, P, fx) => bowPose(0.66 + u * 0.34, P, fx) },
   bowRelease2: { duration: 0.6, hitAt: 0.01, equip: 'bow', fn: (u, P, fx) => bowPose(0.66 + u * 0.34, P, fx) }, // 대결장 이어 쏘기 (bowRelease 와 번갈아: 이름이 같으면 새로 쏜 줄 모른다)
   // 대결장 앉아 쏘기: 무릎 꿇은 다리 그대로 위만 놓아 쏘는 동작 (일어서면 친구 화면에서 몸이 드러나 앉은 보람이 없다)
+  kneelAim: { duration: 0.7, hold: true, equip: 'bow', fn: (u, P, fx) => { bowPose(u * 0.6, P, fx, { legs: false }); kneel(P); } }, // 앉은 채 겨누기 (bowAim 과 같이 당겨 버팀)
   kneelRelease: { duration: 0.6, hitAt: 0.01, equip: 'bow', fn: (u, P, fx) => { bowPose(0.66 + u * 0.34, P, fx, { legs: false }); kneel(P); } },
   kneelRelease2: { duration: 0.6, hitAt: 0.01, equip: 'bow', fn: (u, P, fx) => { bowPose(0.66 + u * 0.34, P, fx, { legs: false }); kneel(P); } },
   // 점프 공격: 뛰어오른 높이를 이어받아, 공중에서 재빨리 당겨 대각선 아래로 쏜다

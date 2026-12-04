@@ -11,7 +11,7 @@ import { stoneGeometry, shadeFacets } from './props.js';
 // 게임 방식 설명 (방 목록 · 대기 창)
 const KIND_NOTE = {
   round: `라운드 대결: 상대 팀을 모두 쓰러뜨리면 그 판을 이겨요. ${DUEL_WIN}판을 먼저 이기는 팀이 우승!`,
-  tdm: `점수 대결: ${DUEL_TDM.time / 60}분 동안 상대를 맞혀 쓰러뜨릴 때마다 1점! 점수가 많은 팀이 우승! 쓰러져도 ${DUEL_TDM.respawn}초 뒤 다시 일어나요`,
+  tdm: `점수 대결: ${DUEL_TDM.time / 60}분 동안 상대를 맞혀 쓰러뜨릴 때마다 1점! 점수가 많은 팀이 우승! 쓰러져도 ${DUEL_TDM.respawn}초 뒤 다시 일어나고, 일어난 뒤 ${DUEL_TDM.safe}초는 안 맞아요`,
 };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const box = (w, h, d, x, y, z, c) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c);
@@ -326,7 +326,7 @@ function buildGrass(cx, k) {
 
 // setYaw(yaw): 카메라 방향 (라운드 시작에 내 팀이 상대 쪽을 보게) · onHurt(피해, 머리): 내가 맞음 · ammo(): 내 화살통에 남은 화살 (-1: 채우는 중)
 // onShot(sid, [출발 x·y·z, 방향 x·y·z]): 친구가 1인칭으로 쏜 화살 길
-export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot }) {
+export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot, onRevive }) {
   const group = new THREE.Group();
   group.visible = false;
   const arenas = buildArenas();
@@ -350,6 +350,7 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
   let rooms = [];
   let endAt = 0;
   let respawnAt = 0; // 데스매치: 내가 다시 살아나는 때 (performance.now)
+  const safeUntil = new Map(); // 데스매치: 막 살아나 안 맞는 친구 → 끝나는 때 (performance.now)
   let hold = null; // 3·2·1 동안 서 있는 자리
   let shown = '';
   let roomShown = '';
@@ -472,7 +473,8 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
       const back = Math.max(1, Math.ceil((respawnAt - performance.now()) / 1000));
       const mate = memberOf(watch());
       const quiver = ammo() >= 0 ? `🏹 ${ammo()} / ${DUEL_AMMO.n} · R 채우기` : '🏹 화살 채우는 중…';
-      const state = (mine()?.[4] ?? 1) > 0 ? quiver : `💤 ${back}초 뒤 다시 일어나요${mate ? ` · ${esc(mate[1])} 보는 중` : ''}`;
+      const safe = Math.ceil(((safeUntil.get(mySid()) ?? 0) - performance.now()) / 1000);
+      const state = (mine()?.[4] ?? 1) > 0 ? (safe > 0 ? `🛡 ${safe}초 동안 안 맞아요 · ` : '') + quiver : `💤 ${back}초 뒤 다시 일어나요${mate ? ` · ${esc(mate[1])} 보는 중` : ''}`;
       return `${board}<br>⏱ <b>${mm}</b> &nbsp; ${state}<br><small>상대를 쓰러뜨리면 1점! 점수가 많은 팀이 우승</small>`;
     }
     const w = st.win;
@@ -492,10 +494,13 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
       r.onMessage('duel', (m) => {
         const was = st?.ph;
         const wasDown = down();
+        for (const [sid, , , , hp] of m?.members ?? []) if (hp > (memberOf(sid)?.[4] ?? hp)) onRevive(sid); // 체력이 다시 찼다 (다시 일어남 · 새 라운드)
         st = m;
         if (!m) return;
         endAt = performance.now() + m.left;
         respawnAt = performance.now() + (mine()?.[5] ?? 0);
+        safeUntil.clear();
+        for (const mm of m.members) if (mm[6] > 0) safeUntil.set(mm[0], performance.now() + mm[6]);
         if (m.kind === 'tdm' && m.ph === 'fight' && wasDown && !down()) setYaw(mine()?.[2] ? 0 : Math.PI); // 데스매치: 다시 살아나면 상대 쪽을 본다
         if (m.ph === 'ready' && was !== 'ready') { hold = null; setYaw(mine()?.[2] ? 0 : Math.PI); } // 빨강(-z 끝)은 +z 쪽을 본다
         if (m.ph === 'fight' && was !== 'fight') toast('🏹 시작! 상대 팀을 맞혀요!');
@@ -528,7 +533,7 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
     foe(a, b) {
       const A = memberOf(a);
       const B = memberOf(b);
-      return st?.ph === 'fight' && !!A && !!B && A[2] !== B[2] && B[4] > 0;
+      return st?.ph === 'fight' && !!A && !!B && A[2] !== B[2] && B[4] > 0 && !((safeUntil.get(b) ?? 0) > performance.now()); // 막 살아나 무적이면 화살이 지나간다
     },
     // 내가 쓰러져 있는지 (싸우는 중 · 라운드 끝 알림 동안)
     down,

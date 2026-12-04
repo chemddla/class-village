@@ -22,7 +22,7 @@ export function setupDuel(room) {
   const teamOf = (r, t) => r.members.filter((sid) => r.team.get(sid) === t);
   const view = (r) => r ? {
     id: r.id, slot: r.slot, name: r.name, host: r.host, kind: r.kind, max: DUEL_TEAM_MAX, ph: r.ph, left: Math.max(0, r.until - Date.now()), round: r.round, score: r.score, win: r.win,
-    members: r.members.map((sid) => [sid, players.get(sid)?.name ?? '?', r.team.get(sid), r.ready.has(sid) ? 1 : 0, r.hp.get(sid) ?? DUEL_HP, Math.max(0, (r.dead.get(sid) ?? 0) - Date.now())]),
+    members: r.members.map((sid) => [sid, players.get(sid)?.name ?? '?', r.team.get(sid), r.ready.has(sid) ? 1 : 0, r.hp.get(sid) ?? DUEL_HP, Math.max(0, (r.dead.get(sid) ?? 0) - Date.now()), Math.max(0, (r.safe.get(sid) ?? 0) - Date.now())]),
   } : null;
   const list = () => [...rooms.values()].map((r) => ({ id: r.id, name: r.name, kind: r.kind, n: r.members.length, max: DUEL_TEAM_MAX * 2, ph: r.ph, t: [teamOf(r, 0).length, teamOf(r, 1).length] }));
   const tell = (r) => { for (const sid of r.members) clientOf(sid)?.send('duel', view(r)); };
