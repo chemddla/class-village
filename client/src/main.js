@@ -191,7 +191,13 @@ function showRace(on) {
 // 놀이터 · 활쏘기 대결장 (client/src/duel.js): 섬 남쪽 바다 너머
 const duel = createDuel({
   scene, toast, getRoom: () => room, setYaw: (y) => { cam.yaw = camGoal.yaw = y; local.fpsPitch = 0; },
-  onHurt: (dmg, head) => { if (me) { showDamage(dmg, head ? 2 : 1, me.x, me.groundY + 1.9, me.z); me.shake(); } },
+  onHurt: (dmg, head) => {
+    if (!me) return;
+    showDamage(dmg, head ? 2 : 1, me.x, me.groundY + 1.9, me.z);
+    me.shake();
+    hitShake = { t: 0, k: head ? 1.6 : 1 }; // 1인칭 화면이 살짝 흔들린다 (머리는 더 세게)
+    navigator.vibrate?.(head ? 90 : 50); // 진동이 되는 태블릿·폰은 기기도 짧게
+  },
   ammo: () => (local.reloadAt ? -1 : local.arrows), // -1: 채우는 중
   onShot: (sid, [x, y, z, dx, dy, dz]) => { // 친구가 1인칭으로 쏜 화살: 그 친구 화면과 같은 길 · 같은 빠르기로
     const o = others.get(sid);
@@ -201,6 +207,8 @@ const duel = createDuel({
   onRevive: (sid) => { const c = sid === room?.sessionId ? me : others.get(sid)?.char; if (c) arrows.unstick(c.root); }, // 다시 일어나면 몸에 꽂힌 화살이 빠진다
 });
 let onArena = false;
+let hitShake = null; // 대결장에서 화살에 맞은 흔들림 { t: 지난 초, k: 세기 }
+const HIT_SHAKE = { time: 0.3, freq: 55, rot: 0.012, roll: 0.02 }; // 초 · 떨림 빠르기 · 고개 흔들림(rad) · 기울어짐(rad)
 // 대결장에 들어서면 가방과 상관없이 나무 활 + 대결 화살통 (DUEL_AMMO). 나오면 들고 있던 것·화살 수로 돌아간다
 // 대결장 안에서는 화살 수를 저장하지 않으니 (setArrows), 대결장에서 창을 닫아도 원래 화살 수가 남는다
 function showArena(on) {
@@ -4643,6 +4651,15 @@ function frame() {
     const { eye, fwd } = fpsAim();
     camera.position.copy(eye);
     camera.lookAt(eye.add(fwd));
+    if (hitShake) { // 맞았을 때 흔들림: 0.3초 동안 잦아든다 (그림만, 조준은 fpsAim 이라 그대로)
+      hitShake.t += realDt;
+      const fade = Math.max(0, 1 - hitShake.t / HIT_SHAKE.time) ** 2 * hitShake.k;
+      const w = hitShake.t * HIT_SHAKE.freq;
+      camera.rotateX(Math.sin(w * 1.3) * HIT_SHAKE.rot * fade);
+      camera.rotateY(Math.sin(w) * HIT_SHAKE.rot * fade);
+      camera.rotateZ(Math.sin(w * 0.7) * HIT_SHAKE.roll * fade);
+      if (fade <= 0) hitShake = null;
+    }
     me.label.visible = false;
     slingCross.style.display = 'block';
   }
