@@ -27,6 +27,7 @@ import { createRace } from './race.js';
 import { inRace } from '../../shared/race.js';
 import { createDuel, coverRay } from './duel.js';
 import { createFpsBow } from './fps-bow.js';
+import { createClouds } from './clouds.js';
 import { inArena, DUEL_AMMO, duelDamage, CLIMB, climbHeight } from '../../shared/duel.js';
 import { bodyHit } from './duel-hit.js';
 import { EQUIPMENT } from './villager/equipment.js';
@@ -119,6 +120,7 @@ scene.background = (() => {
 })();
 // 거리 안개: 가까운 곳은 또렷하고 맵 가장자리로 갈수록 하늘과 자연스럽게 섞임
 scene.fog = new THREE.FogExp2(FOG_COLOR, FOG_DENSITY);
+const clouds = createClouds(scene); // 하늘 구름 (client/src/clouds.js)
 scene.add(new THREE.HemisphereLight(0xfff6ec, 0x9cc98a, 1.65));
 const sun = new THREE.DirectionalLight(0xfff3dc, 2.0); // 살짝 따뜻한 햇빛
 sun.position.set(8, 15, 6);
@@ -260,8 +262,8 @@ function showArena(on) {
 // 대결장 1인칭: 눈높이에서 cam.yaw 반대쪽(+π)을 본다. 마우스 커서가 조준선, 왼쪽 클릭(꾹 누르면 연속)으로 바로 쏜다
 // eye: 눈 높이(m) · turn: 마우스 1px 에 도는 양 · pitchMax: 위아래로 보는 한계 · gap: 다음 화살까지 (초, 서버 DUEL_HIT_GAP 보다 길게)
 // arrowSpeed: 1인칭으로 쏜 화살 속도 (m/초): 서든어택 활처럼 거의 바로 닿는다 (사거리 DUEL_RANGE 80m 를 1초)
-// crouchEye: 앉으면(한쪽 무릎 꿇기) 눈높이가 이만큼(m) 내려간다 (머리가 실제로 내려가는 만큼) · crouchSpeed: 앉아 걷는 빠르기 (걷기의 몇 배)
-const FPS = { eye: 1.3, turn: 0.0032, pitchMax: 1.2, gap: 0.15, arrowSpeed: 80, crouchEye: 0.16, crouchSpeed: 0.5 };
+// crouchEye: 앉으면(한쪽 무릎 꿇기) 눈높이가 이만큼(m) 내려간다 (머리가 실제로 내려가는 만큼: 앉아 있기 0.30 · 앉아 조준 0.21 사이) · crouchSpeed: 앉아 걷는 빠르기 (걷기의 몇 배)
+const FPS = { eye: 1.3, turn: 0.0032, pitchMax: 1.2, gap: 0.15, arrowSpeed: 80, crouchEye: 0.26, crouchSpeed: 0.5 };
 const fpsOn = () => onArena && !!me && !duel.down();
 const fpsBow = createFpsBow(scene, camera); // 1인칭으로 든 활 (client/src/fps-bow.js)
 const lookYaw = () => cam.yaw + Math.PI;
@@ -2325,11 +2327,18 @@ function duelReload() {
 // 대결장 1인칭 조준: 화살은 메긴 채 시위는 놓고 있다가, 왼쪽을 꾹 누르면 시위를 뒤로 당기며 조준원(AIM_SPREAD)이 점점 작아지고,
 // 떼면 그 원 안 아무 곳으로 화살이 날아간다 (바로 떼면 큰 원 안 아무 곳)
 // max: 바로 쏠 때 퍼짐 (rad) · minPx: 끝까지 당겼을 때 조준원 반지름 (화면 px, 조준선 흰 원과 같은 크기) · time: 끝까지 당기는 초
-const AIM_SPREAD = { max: 0.1, minPx: 10, time: 0.8 };
+// walk·run·jump: 움직이면 조준원에 더하는 퍼짐 (rad. 앉아 걸으면 walk 의 반, 뛰어오른 동안은 jump). 끝까지 당겨도 더해진다
+const AIM_SPREAD = { max: 0.1, minPx: 10, time: 0.8, walk: 0.035, run: 0.09, jump: 0.12 };
 const tanHalf = () => Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
 const pxToSpread = (px) => Math.atan(px / (innerHeight / 2) * tanHalf()); // 화면 가운데에서 px 만큼 → 각도
 const fpsDraw = () => (local.fpsAimAt ? THREE.MathUtils.smoothstep((performance.now() - local.fpsAimAt) / 1000, 0, AIM_SPREAD.time) : 0); // 당긴 정도 0~1
-const fpsSpread = () => THREE.MathUtils.lerp(AIM_SPREAD.max, pxToSpread(AIM_SPREAD.minPx), fpsDraw());
+const fpsSpread = () => THREE.MathUtils.lerp(AIM_SPREAD.max, pxToSpread(AIM_SPREAD.minPx), fpsDraw()) + (local.aimMove ?? 0);
+// 지금 움직이는 만큼의 퍼짐 (매 장면 부드럽게 따라간다: 멈추면 금방 다시 작아진다)
+function aimMoveStep(dt) {
+  const inp = input.read();
+  const want = jumpLift() > 0 ? AIM_SPREAD.jump : inp.mag <= 0 ? 0 : local.crouch ? AIM_SPREAD.walk / 2 : inp.run ? AIM_SPREAD.run : AIM_SPREAD.walk;
+  local.aimMove = (local.aimMove ?? 0) + (want - (local.aimMove ?? 0)) * Math.min(1, dt * 8);
+}
 // 매 장면: 떼었으면 쏜다 (앞 화살과 FPS.gap 은 띄운다. 채우는 중·쓰러짐이면 당기던 것을 푼다)
 const FPS_SHOTS = [ANIM.BOW_SHOT, ANIM.BOW_SHOT2, ANIM.CROUCH_SHOT, ANIM.CROUCH_SHOT2];
 function fpsAimStep() {
@@ -4691,6 +4700,7 @@ function frame() {
   // 조준원: 지금 쏘면 화살이 날아갈 수 있는 범위 (당길수록 작아진다)
   aimRing.style.display = fps ? 'block' : 'none';
   if (fps) {
+    aimMoveStep(realDt);
     const d = Math.round(2 * Math.tan(fpsSpread()) / tanHalf() * innerHeight / 2);
     if (aimRing.style.width !== `${d}px`) aimRing.style.width = aimRing.style.height = `${d}px`;
     aimRing.classList.toggle('drawn', fpsDraw() >= 1);
@@ -4784,6 +4794,7 @@ function frame() {
   const tex0 = renderer.info.memory.textures;
   const geo0 = renderer.info.memory.geometries;
   for (const o of scene.children) if (o.visible) o.updateMatrixWorld(true); // 숨긴 것 아래는 건너뜀 (scene.matrixWorldAutoUpdate 끔)
+  clouds.update(now / 1000, camera);
   renderer.render(scene, camera);
   const rT1 = performance.now();
   if (!firstDrawn) {
@@ -4803,6 +4814,10 @@ function frame() {
   if (loading.isConnected && ((warm.done && (!waitMe || (me && !pendingChars.size))) || (waitMeUntil ? now > waitMeUntil : now > 25000)
     || (autoResume && !room && now > 8000))) uncover();
   if (warm.done) countLate(); // 미리 준비한 뒤 새로 생긴 셰이더 (서버 기록 [늦은 셰이더])
+  if (me && onArena) { // 대결장 이름표: 우리 팀 푸른색 · 상대 팀 붉은색 (마을로 나가면 party.dots 가 파티 색으로 되돌린다)
+    for (const [sid, o] of others) o.char.setParty(duel.tag(sid));
+    me.setParty(duel.tag(room?.sessionId));
+  }
   if (me) minimap.draw(me, [...others].filter(([sid]) => !onArena || duel.ally(sid)).map(([, o]) => o.char), cam.yaw, onArena ? [] : party.dots()); // 대결장: 상대 팀은 미니맵에 안 보인다
 
   trackPerf(rawDt, behindLoading);

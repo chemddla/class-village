@@ -35,14 +35,17 @@ function crouch(P, c) {
 }
 
 // 한쪽 무릎 꿇기 다리 (활쏘기 대결 앉기·앉아 쏘기): 오른 무릎과 정강이는 바닥, 왼발은 앞에 디딘다. b: 숨쉬기 흔들림
+const KNEEL_H = 0.065; // 엉덩이 높이 (허벅지·종아리 길이 0.1 단위). 낮을수록 뒤꿈치 쪽으로 깊이 앉는다
 function kneel(P, b = 0) {
-  const L = { hip: -1.45, knee: 1.5 }; // 앞 다리: 허벅지는 앞으로 눕고 정강이는 곧게 선다
-  const R = { hip: 0.15, knee: 1.6 }; // 뒷 다리: 허벅지는 곧게 내리고 정강이는 뒤로 바닥에 눕는다
+  const fh = Math.acos((KNEEL_H - 0.1) / 0.1); // 앞 다리: 정강이는 곧게 서고 허벅지는 엉덩이보다 무릎이 높게 든다
+  const rh = Math.acos(KNEEL_H / 0.1); // 뒷 다리: 허벅지를 뒤로 눕혀 엉덩이를 뒤꿈치 쪽으로 내린다
+  const L = { hip: -fh, knee: fh + 0.05 };
+  const R = { hip: rh, knee: 1.75 - rh }; // 정강이는 뒤로 바닥에 눕는다
   P['hipL.rx'] = L.hip + b; P['kneeL.rx'] = L.knee; P['footL.rx'] = -(L.hip + L.knee);
   P['hipR.rx'] = R.hip + b; P['kneeR.rx'] = R.knee; P['footR.rx'] = 0.5; // 발끝을 세워 바닥을 짚는다
   P['hipL.rz'] = 0.08; P['hipR.rz'] = -0.05;
   // 허벅지·종아리(각 0.1)가 기울어진 만큼 몸을 낮춘다: 무릎 꿇은 다리(무릎이 바닥)와 앞발(발바닥이 바닥)이 함께 땅에 닿는 높이
-  P['pelvis.py'] = 0.1 * Math.cos(R.hip) - 0.2 + 0.01;
+  P['pelvis.py'] = KNEEL_H - 0.2 + 0.01;
 }
 
 // 키프레임: kf(u, [u0, v0], [u1, v1], ...) — 구간마다 smoothstep으로 이어 붙인 값
@@ -117,9 +120,9 @@ export const ACTIONS = {
   crouch(t, P) {
     kneel(P, Math.sin(t * 2.2) * 0.02);
     P['pelvis.ry'] = -0.15; // 앞 다리 쪽으로 몸이 살짝 돈다
-    P['spine.rx'] = 0.28;
+    P['spine.rx'] = 0.5; // 몸을 앞으로 숙여 엄폐물 뒤로 낮게
     P['spine.ry'] = 0.15; // 위는 다시 앞을 본다
-    P['head.rx'] = -0.12; // 숙인 만큼 고개는 들어 앞을 본다
+    P['head.rx'] = -0.4; // 숙인 만큼 고개는 들어 앞을 본다
     P['shoulderR.rz'] = -ARM_REST;
     P['shoulderL.rz'] = ARM_REST;
     P['shoulderR.rx'] = P['shoulderL.rx'] = -0.25;

@@ -329,10 +329,14 @@ function buildGrass(cx, k) {
   }
   const spots = [];
   {
-    for (let i = 0, n = 0; n < 650 && i < 3000; i++) {
-      const s = 9000 + k * 3000 + i;
-      const x = (rnd(s) * 2 - 1) * (hx - 0.6);
-      const zz = (rnd(s + 0.5) * 2 - 1) * (hz - 0.6);
+    // 1600포기 (한 번에 그리는 InstancedMesh 하나 · 약 2.4만 삼각형, 내가 있는 대결장만 그린다). 반은 고르게, 반은 덤불처럼 몇 포기씩 모여 난다
+    for (let i = 0, n = 0; n < 1600 && i < 8000; i++) {
+      const s = 9000 + k * 9000 + i;
+      const g = 50000 + k * 9000 + Math.floor(i / 6); // 모여 나는 무리 (6번씩 같은 가운데)
+      const clump = rnd(s + 7) < 0.5;
+      const x = clump ? (rnd(g) * 2 - 1) * (hx - 1.5) + (rnd(s) - 0.5) * 2.4 : (rnd(s) * 2 - 1) * (hx - 0.6);
+      const zz = clump ? (rnd(g + 0.5) * 2 - 1) * (hz - 1.5) + (rnd(s + 0.5) - 0.5) * 2.4 : (rnd(s + 0.5) * 2 - 1) * (hz - 0.6);
+      if (Math.abs(x) > hx - 0.6 || Math.abs(zz) > hz - 0.6) continue;
       if (COVERS.some((c) => Math.abs(x - c.x) < c.w / 2 + 0.4 && Math.abs(zz - c.z) < c.d / 2 + 0.4)) continue;
       spots.push([cx + x, z + zz, s]);
       n++;
@@ -582,6 +586,8 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
     // 체력이 가득인지 (대결장 친구가 아니면 false)
     fullHp: (sid) => (memberOf(sid)?.[4] ?? 0) >= DUEL_HP,
     ally: (sid) => !!st && memberOf(sid)?.[2] === mine()?.[2], // 같은 팀 (미니맵에 보일 친구)
+    // 이름표 바탕: 같은 팀 true (파티처럼 푸른색) · 상대 팀 'foe' (붉은색) · 방 밖 false
+    tag: (sid) => (!st || !memberOf(sid) || !mine() ? false : memberOf(sid)[2] === mine()[2] ? true : 'foe'),
     watch,
     hitMark(head) {
       mark.className = head ? 'head' : '';

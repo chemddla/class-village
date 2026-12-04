@@ -1,6 +1,6 @@
 // 활쏘기 대결 규칙 점검: node shared/duel.check.js
 import assert from 'node:assert';
-import { DUEL_SLOT_X, DUEL_TEAM_MAX, ARENA, COVERS, duelSlot, duelSpawn, duelExit, arenaBlocked, arenaShotBlocked, roundWinner, duelDamage, tdmWinner, duelTeamOk, CLIMB, CLIMB_KINDS, climbHeight } from './duel.js';
+import { DUEL_SLOT_X, DUEL_TEAM_MAX, ARENA, COVERS, duelSlot, duelSpawn, duelExit, arenaBlocked, arenaShotBlocked, roundWinner, duelDamage, tdmWinner, duelTeamOk, CLIMB, CLIMB_KINDS, CLIMB_STEP, climbHeight } from './duel.js';
 import { raceSlot } from './race.js';
 import { isBlocked, toCm } from './world.js';
 import { mapKey, roomAt, inRooms } from './house.js';
@@ -81,8 +81,11 @@ assert.ok(!duelTeamOk(0, [DUEL_TEAM_MAX, DUEL_TEAM_MAX]));
 console.log('duel ok');
 
 // 망루는 땅에서 한 번 점프(발 0.85m)로는 못 오르고, 짚단(0.55m) 위에서 점프하면 오른다
+// 모래주머니 · 통나무 · 나무통 · 그루터기는 땅에서 바로, 상자는 나무통·모래주머니 위에서 오른다
 {
-  const deck = COVERS.find((c) => c.kind === 'deck');
-  const step = COVERS.find((c) => c.kind === 'step');
-  assert.ok(0.85 < deck.h - 0.12 && step.h - 0.12 < 0.85 && step.h + 0.85 >= deck.h - 0.12);
+  const h = (k) => COVERS.find((c) => c.kind === k).h;
+  const up = (from, k) => from + 0.85 >= h(k) - CLIMB_STEP;
+  assert.ok(!up(0, 'deck') && up(h('step'), 'deck') && up(0, 'step'));
+  for (const k of ['low', 'log', 'barrel', 'stump']) assert.ok(up(0, k), k);
+  assert.ok(!up(0, 'crate') && up(h('barrel'), 'crate') && up(h('low'), 'crate'));
 }

@@ -185,11 +185,12 @@ export class Character {
   }
 
   // 파티에 들어 있으면 (나와 같은 파티 친구, 그리고 나) 머리 위 이름표 바탕을 푸른색으로. 글자는 원래 색 그대로 (client/src/party.js)
+  // on: true 푸른색 · 'foe' 붉은색 (활쏘기 대결 상대 팀) · false 흰색
   setParty(on) {
     if (this.inParty === on) return;
     this.inParty = on;
-    if (on) this.label.userData.setColors('rgba(218, 236, 255, 0.94)', '#4a3b2a');
-    else this.label.userData.setColors('rgba(255,255,255,0.85)', '#4a3b2a');
+    const bg = on === 'foe' ? 'rgba(255, 214, 208, 0.94)' : on ? 'rgba(218, 236, 255, 0.94)' : 'rgba(255,255,255,0.85)';
+    this.label.userData.setColors(bg, '#4a3b2a');
   }
   get x() { return this.root.position.x; }
   get z() { return this.root.position.z; }
