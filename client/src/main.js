@@ -221,7 +221,7 @@ function showArena(on) {
   showTool();
   duel.group.visible = on;
   village.group.visible = !onField && !inRoom && !onRace && !on;
-  document.getElementById('minimap').classList.toggle('hidden', on || !!inRoom);
+  document.getElementById('minimap').classList.toggle('hidden', !!inRoom); // 대결장에서도 미니맵 (엄폐물 자리와 같은 팀만)
   cam.yaw = camGoal.yaw = on ? Math.PI : 0;
   local.fpsPitch = 0;
   setCurveStrength(on ? 0 : CURVE_STRENGTH); // 대결장: 둥근 지평선 끔 (곧게 쏜 화살이 멀수록 아래로 내려 그려져 조준원 아래로 가던 것)
@@ -4754,7 +4754,7 @@ function frame() {
   if (loading.isConnected && ((warm.done && (!waitMe || (me && !pendingChars.size))) || (waitMeUntil ? now > waitMeUntil : now > 25000)
     || (autoResume && !room && now > 8000))) uncover();
   if (warm.done) countLate(); // 미리 준비한 뒤 새로 생긴 셰이더 (서버 기록 [늦은 셰이더])
-  if (me) minimap.draw(me, [...others.values()].map((o) => o.char), cam.yaw, party.dots());
+  if (me) minimap.draw(me, [...others].filter(([sid]) => !onArena || duel.ally(sid)).map(([, o]) => o.char), cam.yaw, onArena ? [] : party.dots()); // 대결장: 상대 팀은 미니맵에 안 보인다
 
   trackPerf(rawDt, behindLoading);
   const fEnd = performance.now();

@@ -15,8 +15,7 @@ const rnd = (i) => { const h = Math.sin(i * 12.9898) * 43758.5453; return h - Ma
 const blob = (r, x, y, z, c, sy = 1) => paint(new THREE.IcosahedronGeometry(r, 1).scale(1, sy, 1).translate(x, y, z), c);
 
 // 엄폐물 하나 (가운데 x·z): 큰 바위 (울퉁불퉁 둘) · 덤불 (둥근 잎 뭉치 + 작은 꽃) · 나무 · 그루터기 · 쓰러진 통나무 (나이테 + 이끼)
-// 지형: 벽 (회벽 + 아래 돌띠 + 붉은 기와 갓) · 모래주머니 (두 줄로 쌓은 자루) · 나무 상자 (테두리 판) · 쌓은 상자 · 컨테이너 (색 + 세로 골)
-const BOX_COLORS = [0xc8553d, 0x3d7ec8, 0x4f9a5a, 0xe0a33a];
+// 지형: 나무 울타리 (목책) · 모래주머니 (두 줄로 쌓은 자루) · 나무 상자 (테두리 판) · 쌓은 상자 · 장작 더미 · 돌기둥 · 나무통 · 담장 · 건초 수레
 function crateParts(w, h, d, x, y, z) {
   const c = 0x6e4a2a;
   return [
@@ -26,12 +25,23 @@ function crateParts(w, h, d, x, y, z) {
   ];
 }
 function coverParts({ kind, w, d, h }, x, z, seed) {
-  if (kind === 'wall') {
-    return [
-      box(w, h, d, x, h / 2, z, 0xe6d8b8),
-      box(w + 0.06, 0.45, d + 0.06, x, 0.22, z, 0x9a948a),
-      box(w + 0.16, 0.2, d + 0.16, x, h + 0.1, z, 0xb0583f),
-    ];
+  if (kind === 'wall' || kind === 'sill') { // 나무 울타리 (목책): 세운 통나무 + 뾰족한 머리 + 가로 띠 둘. sill: 허리 높이 목책 (창 자리: 넘겨 쏜다)
+    const long = w >= d;
+    const L = long ? w : d;
+    const T = long ? d : w;
+    const r = Math.min(0.2, T / 2);
+    const n = Math.max(1, Math.round(L / (r * 2)));
+    const along = (t) => (long ? [x + t, z] : [x, z + t]);
+    const bar = (y, hh, th, c) => (long ? box(L, hh, th, x, y, z, c) : box(th, hh, L, x, y, z, c));
+    const p = [bar(h * 0.45, h * 0.9, r, 0x6e4a2a)]; // 안쪽 판: 둥근 통나무 사이 틈으로 화살이 새지 않게
+    for (let i = 0; i < n; i++) {
+      const [px, pz] = along(((i + 0.5) / n - 0.5) * L);
+      const hh = h - 0.25 - rnd(seed + i) * 0.22;
+      p.push(paint(new THREE.CylinderGeometry(r * 0.96, r, hh, 6).translate(px, hh / 2, pz), i % 2 ? 0xa8784a : 0x9a6a3e));
+      p.push(paint(new THREE.ConeGeometry(r * 0.96, 0.32, 6).translate(px, hh + 0.16, pz), 0xc89a62));
+    }
+    for (const y of h > 2 ? [0.6, h - 0.9] : [0.35]) p.push(bar(y, 0.12, r * 2 + 0.06, 0x6e4a2a)); // 가로 띠
+    return p;
   }
   if (kind === 'low') { // 모래주머니: 긴 쪽으로 자루를 두 줄 엇갈려 쌓는다
     const long = w >= d;
@@ -50,21 +60,95 @@ function coverParts({ kind, w, d, h }, x, z, seed) {
     }
     return p;
   }
+  if (kind === 'pillar') { // 돌기둥: 다듬은 돌덩이 넷을 조금씩 비틀어 쌓음 + 이끼 조금
+    const n = 4;
+    const bh = h / n;
+    const p = [];
+    for (let i = 0; i < n; i++) {
+      const k = 1 - i * 0.04 + (rnd(seed + i) - 0.5) * 0.08;
+      p.push(shadeFacets(paint(new THREE.BoxGeometry(w * k, bh - 0.05, d * k).toNonIndexed().rotateY((rnd(seed + i + 9) - 0.5) * 0.25).translate(x, bh * (i + 0.5), z), [0xb3ada2, 0xa49e93, 0xbab4a8][i % 3]), seed + i));
+    }
+    p.push(box(w * 0.86, h, d * 0.86, x, h / 2, z, 0x8f8a80)); // 속 (돌 사이 줄눈: 틈으로 화살이 새지 않게)
+    p.push(blob(0.2, x + w * 0.45, 0.25, z + 0.1, 0x7aa34e, 0.5));
+    return p;
+  }
+  if (kind === 'barrel') { // 나무통: 가운데가 불룩한 나무 통 + 쇠테 셋 + 뚜껑
+    const r = Math.min(w, d) * 0.48;
+    const ring = (y, rr) => paint(new THREE.CylinderGeometry(rr + 0.03, rr + 0.03, 0.06, 14).translate(x, y, z), 0x5a5048);
+    return [
+      paint(new THREE.CylinderGeometry(r * 0.86, r, h / 2, 14).translate(x, h * 0.75, z), rnd(seed + 5) < 0.5 ? 0xa8784a : 0x9a6a3e),
+      paint(new THREE.CylinderGeometry(r, r * 0.86, h / 2, 14).translate(x, h * 0.25, z), rnd(seed + 5) < 0.5 ? 0xa8784a : 0x9a6a3e),
+      ring(h * 0.12, r * 0.9), ring(h * 0.5, r), ring(h * 0.88, r * 0.9),
+      paint(new THREE.CylinderGeometry(r * 0.82, r * 0.82, 0.03, 14).translate(x, h + 0.01, z), 0xc89a62),
+    ];
+  }
+  if (kind === 'fence') { // 나무 담장: 세로 널빤지 (높이가 조금씩 다름) + 가로대 둘
+    const long = w >= d;
+    const L = long ? w : d;
+    const n = Math.max(2, Math.round(L / 0.24));
+    const p = [];
+    for (let i = 0; i < n; i++) {
+      const t = ((i + 0.5) / n - 0.5) * L;
+      const hh = h - rnd(seed + i) * 0.15;
+      const bw = (L / n) * 0.9;
+      p.push(long ? box(bw, hh, 0.08, x + t, hh / 2, z, i % 2 ? 0xb58352 : 0xa8784a) : box(0.08, hh, bw, x, hh / 2, z + t, i % 2 ? 0xb58352 : 0xa8784a));
+    }
+    for (const y of [0.4, h - 0.35]) p.push(long ? box(L, 0.1, 0.12, x, y, z + 0.08, 0x8a5f3b) : box(0.12, 0.1, L, x + 0.08, y, z, 0x8a5f3b));
+    return p;
+  }
+  if (kind === 'cart') { // 건초 수레: 나무 짐칸 (옆판·뒷판) + 큰 나무 바퀴 둘 + 끌채 + 받침 다리 + 건초 더미 (긴 쪽이 앞뒤)
+    const long = w >= d;
+    const L = long ? w : d;
+    const S = long ? d : w;
+    const pos = (t, s2) => (long ? [x + t, z + s2] : [x + s2, z + t]);
+    const at = (t, s2, y, a, b, c, color) => { const [px, pz] = pos(t, s2); return long ? box(a, b, c, px, y, pz, color) : box(c, b, a, px, y, pz, color); };
+    const p = [
+      at(0, 0, 0.75, L * 0.86, 0.12, S * 0.9, 0x9a6a3e), // 짐칸 바닥
+      ...[-1, 1].map((k) => at(0, k * (S * 0.45 - 0.04), 0.96, L * 0.86, 0.3, 0.08, 0xb58352)), // 옆판
+      at(-L * 0.43 + 0.04, 0, 0.96, 0.08, 0.3, S * 0.9, 0xb58352), // 뒷판
+      ...[-1, 1].map((k) => at(L * 0.4, k * S * 0.28, 0.66, L * 0.2, 0.08, 0.08, 0x8a5f3b)), // 끌채
+      at(L * 0.46, 0, 0.33, 0.1, 0.66, 0.1, 0x8a5f3b), // 받침 다리
+    ];
+    for (const k of [-1, 1]) { // 바퀴: 둥근 테 + 가운데 굴대
+      const [px, pz] = pos(-L * 0.08, k * (S * 0.45 + 0.07));
+      const turn = (g) => (long ? g.rotateX(Math.PI / 2) : g.rotateZ(Math.PI / 2));
+      p.push(paint(turn(new THREE.CylinderGeometry(0.58, 0.58, 0.1, 14)).translate(px, 0.58, pz), 0x8a5f3b));
+      p.push(paint(turn(new THREE.CylinderGeometry(0.14, 0.14, 0.16, 8)).translate(px, 0.58, pz), 0x5e3f24));
+    }
+    const [hx, hz] = pos(-L * 0.04, 0); // 건초 더미 (둥근 덩어리 + 작은 혹)
+    p.push(paint(new THREE.IcosahedronGeometry(1, 1).scale(long ? L * 0.36 : S * 0.38, 0.42, long ? S * 0.38 : L * 0.36).translate(hx, 1.12, hz), 0xe3c66a));
+    for (let i = 0; i < 3; i++) {
+      const [bx, bz] = pos((i - 1) * L * 0.2, (rnd(seed + i) - 0.5) * S * 0.3);
+      p.push(blob(0.32, bx, 1.35 + rnd(seed + i + 4) * 0.1, bz, i % 2 ? 0xd9b95a : 0xecd27a, 0.7));
+    }
+    return p;
+  }
   if (kind === 'crate') return crateParts(w, h, d, x, 0, z);
   if (kind === 'crates') { // 아래 큰 상자 + 위에 조금 비켜 얹은 상자
     const o = (rnd(seed) - 0.5) * 0.3;
     return [...crateParts(w, h / 2, d, x, 0, z), ...crateParts(w * 0.82, h / 2, d * 0.82, x + o, h / 2, z - o)];
   }
-  if (kind === 'box') { // 컨테이너: 긴 쪽 옆면에 세로 골, 양 끝에 문틀
+  if (kind === 'box') { // 장작 더미: 긴 쪽으로 눕힌 통나무를 층층이 (마구리는 밝은 나이테) + 안쪽 심
     const long = w >= d;
     const L = long ? w : d;
-    const col = BOX_COLORS[Math.floor(rnd(seed) * BOX_COLORS.length)];
-    const dark = new THREE.Color(col).multiplyScalar(0.72).getHex();
-    const p = [box(w, h, d, x, h / 2, z, col), box(w + 0.06, 0.12, d + 0.06, x, h - 0.06, z, dark)];
-    const n = Math.round(L / 0.55);
-    for (let i = 1; i < n; i++) {
-      const t = (i / n - 0.5) * L;
-      p.push(long ? box(0.1, h - 0.3, d + 0.08, x + t, h / 2, z, dark) : box(w + 0.08, h - 0.3, 0.1, x, h / 2, z + t, dark));
+    const S = long ? d : w;
+    const r = 0.3;
+    const cols = Math.max(2, Math.round(S / (r * 2)));
+    const rows = Math.max(2, Math.round(h / (r * 1.8)));
+    const turn = (g) => (long ? g.rotateZ(Math.PI / 2) : g.rotateX(Math.PI / 2)); // 통나무 축을 긴 쪽으로
+    const at = (g, t, s2, y) => (long ? g.translate(x + t, y, z + s2) : g.translate(x + s2, y, z + t));
+    const p = [long ? box(L * 0.92, h * 0.9, S * 0.7, x, h * 0.45, z, 0x5e3f24) : box(S * 0.7, h * 0.9, L * 0.92, x, h * 0.45, z, 0x5e3f24)];
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        const k = seed * 7 + row * cols + col;
+        const rr = r * (0.88 + rnd(k) * 0.14);
+        const len = L * (0.93 + rnd(k + 3) * 0.07);
+        const s2 = ((col + 0.5) / cols - 0.5) * S;
+        const y = r + row * r * 1.8;
+        const dt = (rnd(k + 5) - 0.5) * 0.15;
+        p.push(paint(at(turn(new THREE.CylinderGeometry(rr, rr, len, 8)), dt, s2, y), rnd(k + 1) < 0.5 ? 0x8a5f3b : 0x7a5232));
+        for (const e of [-1, 1]) p.push(paint(at(turn(new THREE.CylinderGeometry(rr * 0.82, rr * 0.82, 0.03, 8)), dt + e * (len / 2 + 0.01), s2, y), 0xe3c08a));
+      }
     }
     return p;
   }
@@ -298,9 +382,11 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
     const dots = (t) => [...Array(DUEL_WIN).keys()].map((i) => (i < st.score[t] ? '●' : '○')).join('');
     const board = `${TEAM[0].icon} ${dots(0)} <small>${st.round}라운드</small> ${dots(1)} ${TEAM[1].icon}`;
     const myTeam = mine()?.[2];
+    // 5:5 면 이름이 너무 길어서: 두 팀은 살아 있는 수만, 우리 팀은 이름과 체력
+    const alive = (t) => { const ms = st.members.filter((m) => m[2] === t); return `${TEAM[t].icon} ${ms.filter((m) => m[4] > 0).length}/${ms.length}`; };
     const hp = (m) => `${esc(m[1])} ${m[4] > 0 ? `❤️${m[4]}` : '💤'}`;
-    const team = (t) => st.members.filter((m) => m[2] === t).map(hp).join(' · ');
-    const hps = `<small>${TEAM[0].icon} ${team(0)} &nbsp; ${TEAM[1].icon} ${team(1)}</small>`;
+    const ours = st.members.filter((m) => m[2] === myTeam).map(hp).join(' · ');
+    const hps = `<small>생존 ${alive(0)} : ${alive(1)}${ours ? `<br>우리 팀 ${ours}` : ''}</small>`;
     if (st.ph === 'ready') return `${board}<br><b class="big">${sec || '시작!'}</b>`;
     const quiver = ammo() >= 0 ? `🏹 ${ammo()} / ${DUEL_AMMO.n} · R 채우기` : '🏹 화살 채우는 중…';
     const mate = memberOf(watch());
@@ -358,6 +444,7 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
     },
     // 내가 쓰러져 있는지 (싸우는 중 · 라운드 끝 알림 동안)
     down,
+    ally: (sid) => !!st && memberOf(sid)?.[2] === mine()?.[2], // 같은 팀 (미니맵에 보일 친구)
     watch,
     hitMark(head) {
       mark.className = head ? 'head' : '';
