@@ -350,7 +350,7 @@ export function cullCells() {
   for (const { mesh, s, tall, r, lods, near } of farCells) {
     const d = Math.hypot(s.center.x - cx, s.center.z - cz);
     mesh.visible = d - r < VIEW.reach + tall; // r: 원래 반지름 (s.radius 는 지평선만큼 아래로 늘린 것이라 멀수록 수십 m 커져 가로 거리 판정에는 맞지 않다)
-    if (lods) swapLod(mesh, lods, d - r > LOD_FAR ? 2 : d - r > near ? 1 : 0);
+    if (lods) swapLod(mesh, lods, d - r > LOD_FAR ? 2 : !LINES.on || d - r > near ? 1 : 0); // 가벼운 모드(외곽선 끔): 가까운 칸도 한 단계 거친 모양 (가까운 나무 잎이 마을 삼각형의 1/4 이었다)
     farLines(mesh, d - r > LOD_NEAR);
   }
 }

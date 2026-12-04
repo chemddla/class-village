@@ -1,6 +1,6 @@
 // 활쏘기 대결 규칙 점검: node shared/duel.check.js
 import assert from 'node:assert';
-import { DUEL_SLOT_X, DUEL_TEAM_MAX, ARENA, COVERS, duelSlot, duelSpawn, duelExit, arenaBlocked, arenaShotBlocked, roundWinner, duelDamage } from './duel.js';
+import { DUEL_SLOT_X, DUEL_TEAM_MAX, ARENA, COVERS, duelSlot, duelSpawn, duelExit, arenaBlocked, arenaShotBlocked, roundWinner, duelDamage, tdmWinner, duelTeamOk } from './duel.js';
 import { raceSlot } from './race.js';
 import { isBlocked, toCm } from './world.js';
 import { mapKey, roomAt, inRooms } from './house.js';
@@ -67,4 +67,9 @@ assert.equal(duelDamage(5, false), 34);
 assert.equal(duelDamage(1, false, 0), 12); // 팔다리 끝
 assert.ok(duelDamage(1, false, 0.5) > 12 && duelDamage(1, false, 0.5) < 34);
 assert.equal(duelDamage(1, false, 'x'), 12);
+assert.equal(tdmWinner([5, 3]), 0);
+assert.equal(tdmWinner([2, 7]), 1);
+assert.equal(tdmWinner([4, 4]), -1);
+assert.ok(duelTeamOk(0, [2, 2]) && duelTeamOk(0, [2, 3]) && !duelTeamOk(1, [2, 3]) && !duelTeamOk(0, [3, 1]) && duelTeamOk(1, [3, 1]));
+assert.ok(!duelTeamOk(0, [DUEL_TEAM_MAX, DUEL_TEAM_MAX]));
 console.log('duel ok');

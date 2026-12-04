@@ -1,4 +1,4 @@
-// 조작: 화면 조이스틱(태블릿) + 방향키(컴퓨터, 같은 방향 두 번 연타 후 누르고 있으면 달리기)
+// 조작: 화면 조이스틱(태블릿, 끝까지 밀면 달리기) + 방향키(컴퓨터, Shift 를 누른 채 방향키를 누르면 달리기)
 // Space 회피 구르기(방향키 쪽으로, 안 누르면 정면으로) · C 점프 · Ctrl+1~4 감정 표현 · Q 무기 바꾸기 · R 생활 도구(도끼·곡괭이·낚싯대·잠자리채·삽) 들기 · G 생활 행동(필요한 도구는 알아서 듦) · F 과일나무 흔들기·떨어진 과일 줍기 · V 카메라를 등 뒤로 · I 인벤토리 · B 도감 · Z 공격(꾹 누르면 연속, 활은 누르면 조준·떼면 발사) · A 강타 스킬 · K 스킬 창 · J 퀘스트 창 · 마우스 왼쪽 끌기 시점 돌리기 · 휠 확대/축소
 // 활쏘기 대결장: W·A·S·D(방향키도) 이동 · 마우스로 둘러보기 · 마우스 왼쪽 클릭 쏘기 · Space 점프 · Ctrl 꾹 앉기 · Esc 메뉴
 const JOY_RADIUS = 58; // 손잡이가 움직일 수 있는 최대 거리(px)
@@ -32,27 +32,24 @@ export function createInput({ onAction, onOrbit, onZoom }) {
     ArrowUp: 'up', ArrowDown: 'down',
     ArrowLeft: 'left', ArrowRight: 'right',
   };
-  // 같은 방향키를 빠르게 두 번 누르면 달리기 시작, 방향키를 하나라도 누르고 있는 동안 계속 달린다
-  // 한 번이라도 멈추면(방향키를 다 떼거나, 맞선 키가 서로 지워 제자리) 바로 달리기가 풀린다
+  // Shift 를 누르고 있는 동안 방향키로 움직이면 달린다 (Shift 를 떼면 바로 걷기)
+  // 대시 공격 뒤(stopRun)에는 Shift 나 방향키를 한 번 뗐다 눌러야 다시 달린다
   // 대결장(setFps): W·A·S·D 도 방향키로 쓰고 (그 키의 원래 행동은 끔), 마우스 왼쪽 누르기는 공격
   const WASD = { KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right' };
   let fps = false;
   const dirOf = (code) => KEYMAP[code] ?? (fps ? WASD[code] : undefined);
-  const TAP_MS = 300;
-  let lastTap = { dir: null, t: 0 };
-  let runDir = null;
+  let shift = false;
+  let runBlock = false;
+  const isShift = (code) => code === 'ShiftLeft' || code === 'ShiftRight';
   addEventListener('keydown', (e) => {
+    if (isShift(e.code)) shift = true; // 대화 칸에서 눌러도 누른 상태는 따라간다
     if (!enabled) return;
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return; // 대화 칸 등에 글자를 쓰는 중
     const dir = dirOf(e.code);
     if (dir) {
-      const now = performance.now();
       keys.add(dir);
+      shift = e.shiftKey;
       e.preventDefault();
-      if (!e.repeat) {
-        if (lastTap.dir === dir && now - lastTap.t < TAP_MS) { runDir = dir; lastTap.dir = null; }
-        else lastTap = { dir, t: now };
-      }
     }
     // 대결장: Ctrl 을 누른 채로도 R·Space 가 먹게 Ctrl 조합을 따지지 않는다 (감정 표현은 없음)
     let name = fps ? (WASD[e.code] || e.code === 'KeyC' || isEmote(ACTION_KEYS[e.code] ?? '') ? null : ACTION_KEYS[e.code] ?? null) : keyAction(e);
@@ -63,12 +60,13 @@ export function createInput({ onAction, onOrbit, onZoom }) {
   });
   addEventListener('keyup', (e) => {
     const dir = dirOf(e.code) ?? WASD[e.code]; // 누르는 동안 대결장을 나가도 떼면 풀리게
-    if (dir) { keys.delete(dir); if (!keys.size) runDir = null; } // 방향키를 다 뗐다 → 멈췄으니 달리기 풀림
+    if (dir) { keys.delete(dir); if (!keys.size) runBlock = false; }
+    if (isShift(e.code)) { shift = false; runBlock = false; }
     if (ACTION_KEYS[e.code]) held.delete(ACTION_KEYS[e.code]);
     if (e.code === 'Space') held.delete('jump');
     if (e.code === 'ControlLeft' || e.code === 'ControlRight') held.delete('crouch');
   });
-  addEventListener('blur', () => { keys.clear(); held.clear(); runDir = null; });
+  addEventListener('blur', () => { keys.clear(); held.clear(); shift = false; runBlock = false; });
 
   // ── 마우스: 왼쪽 버튼으로 끌면 시점 회전, 휠로 확대/축소 ──
   const canvas = document.getElementById('game');
@@ -142,21 +140,21 @@ export function createInput({ onAction, onOrbit, onZoom }) {
 
   return {
     holding(name) { return enabled && held.has(name); },
-    setFps(v) { if (fps !== v) { fps = v; keys.clear(); runDir = null; } },
-    stopRun() { runDir = null; joy.noRun = joy.id !== null; }, // 대시 공격 뒤 걷기로: 스틱은 한 번 덜 밀었다가 다시 끝까지 밀어야 달린다
-    enable(v) { enabled = v; if (!v) { keys.clear(); held.clear(); runDir = null; joy.id = null; joy.x = joy.y = 0; base.classList.add('hidden'); } },
+    setFps(v) { if (fps !== v) { fps = v; keys.clear(); } },
+    stopRun() { runBlock = true; joy.noRun = joy.id !== null; }, // 대시 공격 뒤 걷기로: 스틱은 한 번 덜 밀었다가 다시 끝까지 밀어야 달린다
+    enable(v) { enabled = v; if (!v) { keys.clear(); held.clear(); joy.id = null; joy.x = joy.y = 0; base.classList.add('hidden'); } },
     // 화면 기준 이동 방향: x(오른쪽+), z(아래쪽+), 세기 0~1, 달리기 여부
     read() {
       let x = 0;
       let z = 0;
-      let run = runDir !== null && keys.size > 0;
+      let run = shift && !runBlock && keys.size > 0;
       if (keys.has('left')) x -= 1;
       if (keys.has('right')) x += 1;
       if (keys.has('up')) z -= 1;
       if (keys.has('down')) z += 1;
       let mag = Math.hypot(x, z);
       if (mag > 0) { x /= mag; z /= mag; mag = 1; }
-      else if (keys.size) { runDir = null; run = false; } // 맞선 키를 함께 눌러 제자리에 섰다 → 달리기 풀림
+      else run = false; // 맞선 키를 함께 눌러 제자리
       if (joy.id !== null) {
         const jm = Math.hypot(joy.x, joy.y);
         if (jm > 0.15) {

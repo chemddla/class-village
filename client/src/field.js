@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FIELD, FIELD_MAP, FIELD_POND, FIELD_MONSTERS, PORTALS, fieldEdge } from '../../shared/world.js';
 import { propParts } from './props.js';
-import { toon, windToon, swayToon, reedToon, basic, paint, vertexColorToon, addOutline, curveDrop, CURVE, VIEW, TREE_TALL, instancedCells, tiled, swapLod, farLines, LOD_NEAR } from './materials.js';
+import { toon, windToon, swayToon, reedToon, basic, paint, vertexColorToon, addOutline, curveDrop, CURVE, VIEW, TREE_TALL, instancedCells, tiled, swapLod, farLines, LOD_NEAR, LINES } from './materials.js';
 import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, FAR_SEG, reedClump } from './village.js';
 import { buildPortal } from './portal.js';
 
@@ -167,7 +167,7 @@ function buildTrees(group, low) {
       s.radius = r + drop / 2;
       const d = Math.hypot(x - cx, z - cz) - r;
       mesh.visible = d < VIEW.reach + TREE_TALL; // 둥근 지평선 아래로 넘어가 안 보이는 먼 칸은 뺀다
-      if (lods) swapLod(mesh, lods, d > LOD_NEAR);
+      if (lods) swapLod(mesh, lods, !LINES.on || d > LOD_NEAR); // 가벼운 모드: 가까운 칸도 거친 모양
       farLines(mesh, d > LOD_NEAR);
     }
   };

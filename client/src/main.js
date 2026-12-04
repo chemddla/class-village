@@ -277,32 +277,38 @@ document.addEventListener('mousemove', (e) => {
   fpsMouseAt = performance.now();
   fpsTurn(e.movementX, e.movementY);
 });
-// 대결장 메뉴 (Esc): 마우스를 풀어 보통 포인터로 돌아오고 계속하기 · 조작키 설명 · 기권하기. 처음 들어오면 조작키 설명부터 보여 준다
+// 대결장 메뉴 (Esc): 마우스를 풀어 보통 포인터로 돌아오고 계속하기 · 조작키 설명 · 방 나가기. 처음 들어오면 조작키 설명부터 보여 준다
 // 마우스가 잡혀 있을 때 Esc 는 브라우저가 먼저 마우스를 풀어 버려(키가 안 올 때도 있다), 잡기가 풀린 것으로 메뉴를 연다
 const fpsMenu = document.createElement('div');
 fpsMenu.id = 'fps-menu';
 fpsMenu.className = 'card hidden';
 document.body.appendChild(fpsMenu);
+// 조작키: 묶음마다 [키, 하는 일] (초등학생이 읽기 쉬운 말로)
 const FPS_KEYS = [
-  ['W A S D', '움직이기'], ['마우스', '둘러보기 · 조준'], ['왼쪽 버튼 꾹', '시위 당기기 (조준원이 작아져요)'], ['왼쪽 버튼 떼기', '쏘기 (조준원 안으로 날아가요)'],
-  ['스페이스바', '점프'], ['Ctrl 꾹', '앉기 (무릎 꿇어 숨기 좋아요)'], ['R', '화살 채우기'], ['Esc', '메뉴 (마우스 풀기)'],
+  ['🏃 움직이기', [['W A S D', '걷기'], ['Shift + 걷기', '달리기'], ['스페이스바', '점프'], ['Ctrl 꾹', '앉기 (숨기 좋아요)']]],
+  ['🏹 활 쏘기', [['마우스', '둘러보기 · 겨누기'], ['왼쪽 버튼 꾹', '시위 당기기 (동그라미가 작아져요)'], ['왼쪽 버튼 떼기', '쏘기'], ['R', '화살 채우기']]],
+  ['⏸ 그 밖에', [['Esc', '메뉴 열기 (마우스 풀기)']]],
 ];
+const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`); // 방 이름(학생 이름)을 그대로 넣지 않게
 const fpsMenuOpen = () => !fpsMenu.classList.contains('hidden');
 // view: 'main' 메뉴 · 'keys' 조작키 · 'first' 처음 들어왔을 때 조작키 · 'quit' 기권 확인
 function openFpsMenu(view = 'main') {
-  const keys = `<table class="fps-keys">${FPS_KEYS.map(([k, t]) => `<tr><th><kbd>${k}</kbd></th><td>${t}</td></tr>`).join('')}</table>`;
+  const keys = FPS_KEYS.map(([title, rows]) => `<section class="fps-keys"><h4>${title}</h4>${rows.map(([k, t]) => `<div><kbd>${k}</kbd><span>${t}</span></div>`).join('')}</section>`).join('');
+  const info = duel.info();
+  const where = info ? `<p class="fps-where">🏹 ${escHtml(info.name)} · <b>${info.kind}</b></p>` : '';
+  fpsMenu.dataset.view = view;
   fpsMenu.innerHTML = view === 'first'
-    ? `<h3>🏹 활쏘기 대결 조작법</h3>${keys}<p class="party-note">화면을 누르면 마우스가 잡혀 시점을 돌릴 수 있어요</p>
+    ? `<h3>🏹 활쏘기 대결 조작법</h3>${keys}<p class="party-note">화면을 한 번 누르면 마우스로 둘러볼 수 있어요</p>
        <button type="button" class="party-main" data-act="resume">알겠어요!</button>`
     : view === 'keys'
       ? `<h3>⌨️ 조작키</h3>${keys}<div class="party-btns"><button type="button" data-act="main">← 뒤로</button><button type="button" class="party-main" data-act="resume">계속하기</button></div>`
       : view === 'quit'
-        ? `<h3>🏳️ 기권할까요?</h3><p class="party-note">방에서 나가 광장으로 돌아가요.<br>대결 중이면 상대 팀이 이길 수 있어요</p>
-           <div class="party-btns"><button type="button" data-act="main">아니요</button><button type="button" class="party-main quit" data-act="quit">기권하기</button></div>`
-        : `<h3>⏸ 메뉴</h3>
+        ? `<h3>🚪 방에서 나갈까요?</h3><p class="party-note">광장으로 돌아가요.<br>대결 중이면 우리 팀 친구가 한 명 줄어요</p>
+           <div class="party-btns"><button type="button" data-act="main">아니요</button><button type="button" class="party-main quit" data-act="quit">나가기</button></div>`
+        : `<h3>⏸ 메뉴</h3>${where}
            <button type="button" class="party-main" data-act="resume">▶ 계속하기</button>
-           <button type="button" data-act="keys">⌨️ 조작키 설명</button>
-           <button type="button" data-act="ask">🏳️ 기권하기</button>`;
+           <button type="button" data-act="keys">⌨️ 조작키 보기</button>
+           <button type="button" class="out" data-act="ask">🚪 방 나가기</button>`;
   if (!fpsMenuOpen()) {
     fpsMenu.classList.remove('hidden');
     local.fpsAimAt = 0; // 당기던 시위는 푼다
@@ -4346,7 +4352,7 @@ function updateMe(dt) {
     // 쓰러짐: 라운드가 끝날 때까지 벌러덩 (움직이지도 쏘지도 못한다). 다시 서면 그만
     const down = duel.down();
     if (down) { if (local.act !== ANIM.FAINT) local.act = ANIM.FAINT; local.actLeft = local.hurt = Math.max(local.hurt, 0.5); }
-    else if (local.duelDown) local.actLeft = local.hurt = 0;
+    else if (local.duelDown) { local.actLeft = local.hurt = 0; local.reloadAt = 0; setArrows(DUEL_AMMO.n); } // 다시 서면 (새 라운드 · 데스매치 다시 살아남) 화살통도 가득
     local.duelDown = down;
     if (fpsOn() && duel.phase() !== 'ready') me.setPose(me.x, me.z, lookYaw()); // 1인칭: 몸은 늘 보는 쪽 (3·2·1 동안은 duel.step 이 제자리에 세운다)
     // 화살통: 다 쓰거나 R 을 누르면 DUEL_AMMO.reload 초 뒤 다시 참 (채우는 동안은 못 쏜다). 새 라운드 3·2·1 에도 가득
