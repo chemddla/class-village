@@ -27,7 +27,7 @@ import { createRace } from './race.js';
 import { inRace } from '../../shared/race.js';
 import { createDuel, coverRay } from './duel.js';
 import { createFpsBow } from './fps-bow.js';
-import { inArena, DUEL_AMMO, duelDamage } from '../../shared/duel.js';
+import { inArena, DUEL_AMMO, duelDamage, CLIMB, climbHeight } from '../../shared/duel.js';
 import { bodyHit } from './duel-hit.js';
 import { EQUIPMENT } from './villager/equipment.js';
 import { createInput } from './input.js';
@@ -178,7 +178,24 @@ BUILT_HOOK.room = (x, z, r) => { const lot = roomAt(x, z); if (lot === SALON_LOT
 const field = buildField(scene, { low: LOW }); // 들판: 마을과 멀리 떨어진 곳, 포탈로 오간다
 // 놀이터: 광장의 놀이터 포탈 · 놀이 고르기 창 · 섬 동쪽 하늘의 장애물 달리기 경주장 (client/src/race.js)
 const race = createRace({ scene, toast, getRoom: () => room, villageGroup: village.group, villageLabels: village.labels });
-Character.ground = (x, z, char) => race.ground(x, z, char);
+// 땅 높이: 경주장 시소·기둥 · 대결장 올라서는 곳 (짚단·망루). 대결장은 오르내릴 때 툭 튀지 않게 잠깐 부드럽게 따라간다
+Character.ground = (x, z, char) => race.ground(x, z, char) || climbY(char, inArena(x, z) ? climbHeight(x, z) : 0);
+function climbY(char, want) {
+  const now = performance.now();
+  const dt = Math.min(0.1, (now - (char.climbAt ?? now)) / 1000);
+  char.climbAt = now;
+  char.climbY = (char.climbY ?? want) + (want - (char.climbY ?? want)) * (1 - Math.exp(-dt * 16));
+  if (Math.abs(char.climbY - want) < 0.005) char.climbY = want;
+  return char.climbY;
+}
+// 점프한 발 높이 (m): actions.js jump 의 포물선 (0.5 × 캐릭터 1.7배)
+const JUMP_LIFT = 0.85;
+function jumpLift() {
+  if (local.act !== ANIM.JUMP || local.actLeft <= 0) return 0;
+  const u = (actTime(ANIM.JUMP) - local.actLeft) / actTime(ANIM.JUMP);
+  const s = THREE.MathUtils.clamp((u - 0.08) / 0.7, 0, 1);
+  return JUMP_LIFT * 4 * s * (1 - s);
+}
 let onRace = false;
 function showRace(on) {
   onRace = on;
@@ -2322,6 +2339,7 @@ function fpsAimStep() {
   const shot = FPS_SHOTS.includes(local.act);
   if ((local.actLeft > 0 && !shot) || local.hurt > 0 || performance.now() - (local.fpsShotAt ?? 0) < FPS.gap * 1000) return;
   local.fpsShotSpread = fpsSpread();
+  local.fpsShotPower = fpsDraw(); // 덜 당기고 쏘면 피해도 적다 (duelDamage)
   local.fpsAimAt = 0;
   if (!takeArrow()) return;
   local.fpsShotAt = performance.now();
@@ -2342,7 +2360,7 @@ function fpsShoot() {
   const th = Math.random() * Math.PI * 2;
   const dir = fwd.multiplyScalar(Math.cos(off)).addScaledVector(right, Math.sin(off) * Math.cos(th)).addScaledVector(up, Math.sin(off) * Math.sin(th)).normalize();
   const at = eye.addScaledVector(dir, 0.3); // 화살 꼬리 (눈 바로 앞, 조준선 위)
-  arrows.shoot(me, true, 0, false, 1, { at, dir, straight: true, view: true, speed: FPS.arrowSpeed });
+  arrows.shoot(me, true, 0, false, local.fpsShotPower ?? 1, { at, dir, straight: true, view: true, speed: FPS.arrowSpeed });
   room?.send('duelShot', [at.x, at.y, at.z, dir.x, dir.y, dir.z].map((n) => Math.round(n * 1000) / 1000)); // 친구 화면에도 같은 길로
   fpsBow.shot();
 }
@@ -4032,6 +4050,11 @@ function aimTurn(inp, dt) {
 }
 function updateMe(dt) {
   const inp = input.read();
+  // 대결장: 발 높이보다 낮은 짚단·망루는 넘어간다 (shared/duel.js). 점프 중 발 높이는 뛴 자리 높이 + 포물선 (공중에서 짚단에 닿아도 더 오르지 않는다)
+  const lift = jumpLift();
+  if (!lift) local.jumpFrom = null;
+  else local.jumpFrom ??= climbHeight(me?.x ?? 0, me?.z ?? 0);
+  CLIMB.feet = onArena && me ? (lift ? Math.max(climbHeight(me.x, me.z), local.jumpFrom + lift) : climbHeight(me.x, me.z)) : null;
   let anim = ANIM.IDLE;
   // 대결장 앉기: Ctrl 을 꾹 누르는 동안 (떠 있을 때·맞는 중에는 안 됨). 느리게 걷고 달리지 못하며, 눈높이·몸이 낮아진다
   local.crouch = fpsOn() && input.holding('crouch') && !inAir() && local.hurt <= 0;
@@ -4592,6 +4615,8 @@ function frame() {
   race.update(now / 1000);
   if (me && inRace(me.x, me.z) !== onRace) showRace(!onRace);
   duel.update(now / 1000);
+  // 체력이 가득한데 꽂힌 지 1.5초 넘은 화살은 뺀다: 다시 일어날 때 알림을 놓쳐도 (맞으면 체력은 금방 준다)
+  if (onArena && me) for (const [sid, c] of [[room?.sessionId, me], ...[...others].map(([id, o]) => [id, o.char])]) if (duel.fullHp(sid)) arrows.unstick(c.root, 1500);
   if (me && inArena(me.x, me.z) !== onArena) showArena(!onArena);
 
   if (me) updateMe(dt);

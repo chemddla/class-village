@@ -245,15 +245,16 @@ export function createArrows(scene, hit, onBurst, coverRay = null) {
     bone.attach(a.mesh); // 세상 자리 그대로 관절 아래로
     a.stuck = 0;
     a.onBody = true;
+    a.bodyAt = performance.now();
   }
 
   const xz = (v) => [v.x, v.z];
   return {
     aimGuide,
-    // 이 몸(root)에 꽂힌 화살을 모두 뺀다 (대결장에서 다시 일어날 때)
-    unstick(root) {
+    // 이 몸(root)에 꽂힌 화살을 모두 뺀다 (대결장에서 다시 일어날 때). age: 꽂힌 지 이만큼(ms) 지난 것만
+    unstick(root, age = 0) {
       for (const a of [...list]) {
-        if (!a.onBody) continue;
+        if (!a.onBody || performance.now() - a.bodyAt < age) continue;
         let o = a.mesh.parent;
         while (o && o !== root) o = o.parent;
         if (o) remove(a, false);

@@ -2,8 +2,8 @@
 // 규칙·맵은 shared/duel.js, 판 진행은 server/duel.js. 놀이 고르기 창(#play-panel)은 race.js 와 함께 쓴다
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { PORTAL } from '../../shared/world.js';
-import { ARENA, COVERS, DUEL_SLOT_X, DUEL_TEAM_MAX, DUEL_KINDS, DUEL_TDM, duelTeamOk, DUEL_WIN, DUEL_AMMO, DUEL_PRIZE, TEAM, duelSlot, duelExit } from '../../shared/duel.js';
+import { PORTAL, HALF } from '../../shared/world.js';
+import { ARENA, COVERS, DUEL_SLOT_X, DUEL_TEAM_MAX, DUEL_KINDS, DUEL_TDM, duelTeamOk, DUEL_WIN, DUEL_AMMO, DUEL_PRIZE, DUEL_HP, TEAM, duelSlot, duelExit } from '../../shared/duel.js';
 import { paint, vertexColorToon, addOutline, windToon } from './materials.js';
 import { buildPortal } from './portal.js';
 import { stoneGeometry, shadeFacets } from './props.js';
@@ -137,6 +137,32 @@ function coverParts({ kind, w, d, h }, x, z, seed) {
     const bw = S * 0.38;
     for (let i = -1; i <= 1; i++) for (const b of [-1, 1]) bale(-L * 0.04 + i * (bl + 0.06) + (rnd(seed + i + 3 * b) - 0.5) * 0.08, b * (bw / 2 + 0.03), 0.81, bl, bw, i * 2 + b, false);
     for (const i of [-1, 1]) bale(-L * 0.04 + i * (bw / 2 + 0.03) + (rnd(seed + 9 + i) - 0.5) * 0.1, (rnd(seed + 7 + i) - 0.5) * 0.15, 1.14, bl, bw, 10 + i, true);
+    return p;
+  }
+  if (kind === 'step') { // 짚단 디딤돌: 노끈으로 묶은 네모 짚단을 긴 쪽으로 나란히 (점프해서 올라선다)
+    const long = w >= d;
+    const L = long ? w : d;
+    const S = long ? d : w;
+    const n = Math.max(1, Math.round(L / 1.1));
+    const p = [];
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.5) * (L / n) - L / 2;
+      const bl = L / n - 0.05;
+      const [px, pz, bw, bd] = long ? [x + t, z, bl, S] : [x, z + t, S, bl];
+      p.push(box(bw, h, bd, px, h / 2, pz, rnd(seed + i) < 0.5 ? 0xe3c66a : 0xd4b257));
+      p.push(box(bw * 0.9, 0.02, bd * 0.9, px, h + 0.005, pz, 0xf0da8a)); // 윗면 밝은 짚
+      for (const f of [-0.25, 0.25]) p.push(long ? box(0.06, h + 0.02, bd + 0.02, px + f * bw, h / 2, pz, 0x8a6a2e) : box(bw + 0.02, h + 0.02, 0.06, px, h / 2, pz + f * bd, 0x8a6a2e)); // 노끈
+    }
+    return p;
+  }
+  if (kind === 'deck') { // 나무 망루: 판자를 세워 두른 단단한 나무 단 + 판자 깐 윗면 + 모서리 기둥 (디딤돌에서 점프해 오른다)
+    const p = [box(w - 0.1, h - 0.06, d - 0.1, x, (h - 0.06) / 2, z, 0x8a5f3b)];
+    const planks = Math.max(3, Math.round(w / 0.45));
+    for (let i = 0; i < planks; i++) p.push(box(w / planks - 0.04, 0.07, d, x - w / 2 + (i + 0.5) * (w / planks), h - 0.035, z, i % 2 ? 0xc08a4e : 0xb07a42)); // 윗면 판자
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) p.push(box(0.18, h, 0.18, x + sx * (w / 2 - 0.09), h / 2, z + sz * (d / 2 - 0.09), 0x6e4a2a)); // 모서리 기둥
+    for (const y of [0.25, h - 0.3]) { // 둘레 가로대
+      for (const s of [-1, 1]) { p.push(box(w, 0.1, 0.06, x, y, z + s * (d / 2 - 0.02), 0x6e4a2a)); p.push(box(0.06, 0.1, d, x + s * (w / 2 - 0.02), y, z, 0x6e4a2a)); }
+    }
     return p;
   }
   if (kind === 'crate') return crateParts(w, h, d, x, 0, z);
@@ -343,6 +369,16 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
   const panel = document.getElementById('play-panel');
   const roomBox = document.getElementById('duel-room');
   const hud = document.getElementById('duel-hud');
+  // 마을 어디서나: 점수 대결이 벌어지고 있으면 화면 아래(단축칸 위)에 '들어가기' 띠 (아이들이 놀이 포탈까지 가서 방 목록을 찾지 않아도 되게)
+  const live = document.createElement('div');
+  live.id = 'duel-live';
+  live.className = 'hidden';
+  document.body.append(live);
+  let liveShown = '';
+  live.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-team]');
+    if (b) send('duelJoin', { id: Number(b.dataset.id), team: Number(b.dataset.team) });
+  });
   const mark = document.createElement('div'); // 맞히면 화면 가운데 ✕ (머리면 노랑)
   mark.id = 'duel-hit';
   document.body.append(mark);
@@ -491,6 +527,7 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
       r.onMessage('duelHurt', ([dmg, head]) => onHurt(dmg, !!head));
       r.onMessage('duelShot', ([sid, ...v]) => onShot(sid, v));
       r.onMessage('duelRooms', (list) => { rooms = list; renderList(); });
+      r.send('duelList'); // 마을 '들어가기' 띠: 들어오자마자 벌어지는 대결을 안다 (그 뒤로는 서버가 바뀔 때마다 모두에게 보낸다)
       r.onMessage('duel', (m) => {
         const was = st?.ph;
         const wasDown = down();
@@ -513,6 +550,11 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
     step(me) {
       const k = duelSlot(me.x, me.z);
       const here = k >= 0;
+      const lr = !here && !st && Math.max(Math.abs(me.x), Math.abs(me.z)) < HALF + 12 // 마을 섬 안 (집 방·경주장·들판 빼고)
+        ? rooms.find((r) => r.kind === 'tdm' && (r.ph === 'ready' || r.ph === 'fight') && r.n < r.max && r.t) : null;
+      const lt = lr ? `🏹 <b>점수 대결</b> 하는 중! 팀을 골라 들어가요 ${TEAM.map((t, i) => `<button type="button" class="t${i}" data-id="${lr.id}" data-team="${i}" ${duelTeamOk(i, lr.t) ? '' : 'disabled'}>${t.icon} ${t.name} ${lr.t[i]}명</button>`).join('')}` : '';
+      live.classList.toggle('hidden', !lt);
+      if (lt !== liveShown) { live.innerHTML = lt; liveShown = lt; }
       arenas.slots.forEach((g, i) => { g.visible = i === k; }); // 내가 있는 대결장만 그린다 (다른 대결장은 100m 넘게 떨어져 안 보인다)
       if (here && !sent.here) send('duelHi');
       sent.here = here;
@@ -537,6 +579,8 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
     },
     // 내가 쓰러져 있는지 (싸우는 중 · 라운드 끝 알림 동안)
     down,
+    // 체력이 가득인지 (대결장 친구가 아니면 false)
+    fullHp: (sid) => (memberOf(sid)?.[4] ?? 0) >= DUEL_HP,
     ally: (sid) => !!st && memberOf(sid)?.[2] === mine()?.[2], // 같은 팀 (미니맵에 보일 친구)
     watch,
     hitMark(head) {

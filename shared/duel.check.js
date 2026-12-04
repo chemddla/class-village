@@ -1,6 +1,6 @@
 // 활쏘기 대결 규칙 점검: node shared/duel.check.js
 import assert from 'node:assert';
-import { DUEL_SLOT_X, DUEL_TEAM_MAX, ARENA, COVERS, duelSlot, duelSpawn, duelExit, arenaBlocked, arenaShotBlocked, roundWinner, duelDamage, tdmWinner, duelTeamOk } from './duel.js';
+import { DUEL_SLOT_X, DUEL_TEAM_MAX, ARENA, COVERS, duelSlot, duelSpawn, duelExit, arenaBlocked, arenaShotBlocked, roundWinner, duelDamage, tdmWinner, duelTeamOk, CLIMB, CLIMB_KINDS, climbHeight } from './duel.js';
 import { raceSlot } from './race.js';
 import { isBlocked, toCm } from './world.js';
 import { mapKey, roomAt, inRooms } from './house.js';
@@ -18,9 +18,15 @@ DUEL_SLOT_X.forEach((x, k) => {
   assert.ok(isBlocked(x + ARENA.hx + 0.1, ARENA.z) && isBlocked(x, ARENA.z - ARENA.hz - 0.1));
   // 엄폐물: 걸어서는 못 지나가고, 화살은 엄폐물 높이까지만 막힌다
   for (const c of COVERS) {
-    assert.ok(isBlocked(x + c.x, ARENA.z + c.z), c.kind);
+    if (CLIMB_KINDS.has(c.kind)) { // 올라서는 곳: 서버(발 높이 모름)는 막지 않고, 화면은 발이 낮으면 막고 윗면 높이면 지나간다 · 위에 서면 그 높이
+      assert.ok(!isBlocked(x + c.x, ARENA.z + c.z), c.kind);
+      CLIMB.feet = 0; assert.ok(isBlocked(x + c.x, ARENA.z + c.z), c.kind);
+      CLIMB.feet = c.h; assert.ok(!isBlocked(x + c.x, ARENA.z + c.z), c.kind);
+      CLIMB.feet = null;
+      assert.ok(climbHeight(x + c.x, ARENA.z + c.z) >= c.h);
+    } else assert.ok(isBlocked(x + c.x, ARENA.z + c.z), c.kind);
     assert.ok(arenaShotBlocked(x + c.x, ARENA.z + c.z, c.h - 0.1) && !arenaShotBlocked(x + c.x, ARENA.z + c.z, c.h + 0.1));
-    assert.equal(arenaShotBlocked(x + c.x, ARENA.z + c.z, 0.7), c.kind !== 'bush', c.kind); // 조준해 쏜 화살 높이 (약 0.7m): 덤불만 넘어간다
+    assert.equal(arenaShotBlocked(x + c.x, ARENA.z + c.z, 0.7), c.h > 0.7, c.kind); // 조준해 쏜 화살 높이 (약 0.7m): 덤불·짚단 디딤돌만 넘어간다
   }
   assert.ok(!arenaShotBlocked(x + 4.5, ARENA.z, 1.4) && arenaShotBlocked(x + ARENA.hx + 0.5, ARENA.z, 0.3));
   // 다음 방 대결장과 겹치지 않는다 (자리 간격 100m)
@@ -73,3 +79,10 @@ assert.equal(tdmWinner([4, 4]), -1);
 assert.ok(duelTeamOk(0, [2, 2]) && duelTeamOk(0, [2, 3]) && !duelTeamOk(1, [2, 3]) && !duelTeamOk(0, [3, 1]) && duelTeamOk(1, [3, 1]));
 assert.ok(!duelTeamOk(0, [DUEL_TEAM_MAX, DUEL_TEAM_MAX]));
 console.log('duel ok');
+
+// 망루는 땅에서 한 번 점프(발 0.85m)로는 못 오르고, 짚단(0.55m) 위에서 점프하면 오른다
+{
+  const deck = COVERS.find((c) => c.kind === 'deck');
+  const step = COVERS.find((c) => c.kind === 'step');
+  assert.ok(0.85 < deck.h - 0.12 && step.h - 0.12 < 0.85 && step.h + 0.85 >= deck.h - 0.12);
+}

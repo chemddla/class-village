@@ -89,7 +89,7 @@ function drawFieldBackground() {
 // 활쏘기 대결장 미니맵 (가운데가 대결장 가운데, 모든 대결장이 같은 모양): 풀밭 · 팀 쪽 끝 · 엄폐물 네모 · 나가는 포탈
 // 서든어택 레이더처럼 위에서 본 엄폐물 자리만 (상대 팀은 보이지 않는다: main.js 가 같은 팀만 넘긴다)
 const ARENA_RANGE = Math.hypot(ARENA.hx, ARENA.hz) + 2; // 모서리까지 둥근 지도 안에
-const COVER_COLOR = { wall: '#7a5232', sill: '#a8784a', pillar: '#a8a39a', box: '#8a5f3b', crate: '#b07a45', crates: '#8f6236', low: '#d3bf8a', barrel: '#9a6a3e',
+const COVER_COLOR = { step: '#e3c66a', deck: '#6e4a2a', wall: '#7a5232', sill: '#a8784a', pillar: '#a8a39a', box: '#8a5f3b', crate: '#b07a45', crates: '#8f6236', low: '#d3bf8a', barrel: '#9a6a3e',
   fence: '#a8784a', cart: '#d9b95a', rock: '#9a9a92', cliff: '#8c8c84', tree: '#4f8a3f', bush: '#6fae55', log: '#8a5f3b', stump: '#8a5f3b' };
 function drawArenaBackground() {
   const bg = document.createElement('canvas');

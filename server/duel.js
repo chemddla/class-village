@@ -6,7 +6,7 @@
 //   'duel' 내 방 { id, slot, name, host, kind: 'round'|'tdm', max: 팀마다 최대 인원, ph: 'lobby'|'ready'|'fight'|'round'|'end', left: 남은 ms, round, score: [빨강, 파랑] (데스매치는 쓰러뜨린 수),
 //          win: 방금 라운드·경기를 이긴 팀 (0·1, 비기면 -1), members: [[sid, 이름, 팀, 준비했으면 1, 체력, 다시 살아나기까지 ms (데스매치)]…] } · 방이 없으면 null
 //   'duelMsg' 알림 글 · 'duelHurt' [피해, 머리면 1] (맞은 사람에게) · 'duelShot' [쏜 sid, 출발 x·y·z, 방향 x·y·z] (같은 방 다른 사람에게: 화살을 같은 길로 날려 보게)
-import { fromCm, toCm, portalArrive, PORTAL } from '../shared/world.js';
+import { fromCm, toCm, portalArrive, PORTAL, HALF } from '../shared/world.js';
 import { MONEY_MAX } from '../shared/shop.js';
 import { PLAY_PORTAL } from '../shared/race.js';
 import { ARENA, DUEL_SLOT_X, DUEL_TIME, DUEL_WIN, DUEL_HP, DUEL_PRIZE, DUEL_TEAM_MAX, DUEL_RANGE, DUEL_KINDS, DUEL_TDM, duelSlot, duelSpawn, roundWinner, tdmWinner, duelTeamOk, duelDamage, DUEL_HIT_GAP } from '../shared/duel.js';
@@ -36,6 +36,7 @@ export function setupDuel(room) {
     client.send('fix', [p.x, p.z]);
   }
   const nearPlay = (p) => Math.hypot(fromCm(p.x) - PLAY_PORTAL.x, fromCm(p.z) - PLAY_PORTAL.z) < PORTAL.reach + 2.5;
+  const inTown = (p) => Math.max(Math.abs(fromCm(p.x)), Math.abs(fromCm(p.z))) < HALF + 12; // 마을 섬 안 (집 방·경주장·대결장·들판 밖)
   // 대기 자리: 내 팀 쪽 끝 근처 아무 데나
   const toWait = (client, p, r) => { const s = duelSpawn(r.slot, r.team.get(client.sessionId), 0, 1); warp(client, p, s.x + (Math.random() - 0.5) * 8, s.z + (s.z < ARENA.z ? 1 : -1) * Math.random() * 3); };
 
@@ -145,7 +146,8 @@ export function setupDuel(room) {
     const sid = client.sessionId;
     const p = players.get(sid);
     const r = rooms.get(Number(id));
-    if (!p || !nearPlay(p) || roomOf(sid)) return;
+    const live = r?.kind === 'tdm' && (r.ph === 'ready' || r.ph === 'fight'); // 벌어지는 점수 대결은 마을 어디서나 '들어가기' 띠로 들어온다
+    if (!p || !(nearPlay(p) || (live && inTown(p))) || roomOf(sid)) return;
     if (!r || r.members.length >= DUEL_TEAM_MAX * 2) {
       client.send('duelMsg', !r ? '방이 없어졌어요' : '방이 꽉 찼어요');
       client.send('duelRooms', list());
