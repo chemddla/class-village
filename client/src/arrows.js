@@ -5,7 +5,7 @@ import { makeArrow, ARROW_LEN, WAND_TOP } from './villager/equipment.js';
 import { syncToon } from './villager/toon.js';
 import { curveDrop } from './materials.js';
 import { ARROW, BOLT, WORLD, inField, isBlocked } from '../../shared/world.js';
-import { inArena, arenaShotBlocked } from '../../shared/duel.js';
+import { inArena, arenaShotBlocked, DUEL_RANGE } from '../../shared/duel.js';
 
 const SCALE = 1.7; // 캐릭터 크기 배율 (character.js 와 같게)
 const OUTLINE_SCALE = 0.65;
@@ -330,7 +330,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null) {
             // 땅·나무에 꽂혀 잠시 남는다 (촉이 조금 박히게)
             stick(a, a.pos.clone().addScaledVector(a.vel.clone().normalize(), ARROW_LEN * SCALE + 0.08), false, tip.y <= 0.01);
             done = true;
-          } else if (a.flown > ARROW.range) { remove(a); done = true; } // 멀리 가면 사라진다
+          } else if (a.flown > (a.arena ? DUEL_RANGE : ARROW.range)) { remove(a); done = true; } // 멀리 가면 사라진다 (대결장은 맵이 넓어 더 멀리)
         }
         if (list.includes(a) && !a.onBody) place(a);
       }

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PORTAL } from '../../shared/world.js';
-import { ARENA, COVERS, DUEL_SLOT_X, DUEL_WIN, DUEL_AMMO, DUEL_PRIZE, TEAM, duelSlot, duelExit } from '../../shared/duel.js';
+import { ARENA, COVERS, DUEL_SLOT_X, DUEL_TEAM_MAX, DUEL_WIN, DUEL_AMMO, DUEL_PRIZE, TEAM, duelSlot, duelExit } from '../../shared/duel.js';
 import { paint, vertexColorToon, addOutline } from './materials.js';
 import { buildPortal } from './portal.js';
 import { stoneGeometry, shadeFacets } from './props.js';
@@ -15,7 +15,59 @@ const rnd = (i) => { const h = Math.sin(i * 12.9898) * 43758.5453; return h - Ma
 const blob = (r, x, y, z, c, sy = 1) => paint(new THREE.IcosahedronGeometry(r, 1).scale(1, sy, 1).translate(x, y, z), c);
 
 // 엄폐물 하나 (가운데 x·z): 큰 바위 (울퉁불퉁 둘) · 덤불 (둥근 잎 뭉치 + 작은 꽃) · 나무 · 그루터기 · 쓰러진 통나무 (나이테 + 이끼)
+// 지형: 벽 (회벽 + 아래 돌띠 + 붉은 기와 갓) · 모래주머니 (두 줄로 쌓은 자루) · 나무 상자 (테두리 판) · 쌓은 상자 · 컨테이너 (색 + 세로 골)
+const BOX_COLORS = [0xc8553d, 0x3d7ec8, 0x4f9a5a, 0xe0a33a];
+function crateParts(w, h, d, x, y, z) {
+  const c = 0x6e4a2a;
+  return [
+    box(w, h, d, x, y + h / 2, z, 0xc08a4e),
+    box(w + 0.04, 0.12, d + 0.04, x, y + 0.06, z, c), box(w + 0.04, 0.12, d + 0.04, x, y + h - 0.06, z, c),
+    ...[-1, 1].flatMap((sx) => [-1, 1].map((sz) => box(0.12, h, 0.12, x + sx * (w / 2 - 0.04), y + h / 2, z + sz * (d / 2 - 0.04), c))),
+  ];
+}
 function coverParts({ kind, w, d, h }, x, z, seed) {
+  if (kind === 'wall') {
+    return [
+      box(w, h, d, x, h / 2, z, 0xe6d8b8),
+      box(w + 0.06, 0.45, d + 0.06, x, 0.22, z, 0x9a948a),
+      box(w + 0.16, 0.2, d + 0.16, x, h + 0.1, z, 0xb0583f),
+    ];
+  }
+  if (kind === 'low') { // 모래주머니: 긴 쪽으로 자루를 두 줄 엇갈려 쌓는다
+    const long = w >= d;
+    const L = long ? w : d;
+    const n = Math.max(2, Math.round(L / 0.7));
+    const p = [];
+    for (let row = 0; row < 2; row++) {
+      const m = n - row;
+      for (let i = 0; i < m; i++) {
+        const t = ((i + 0.5 + row * 0.5) / n - 0.5) * L;
+        const step = (L / n) * 0.56;
+        const across = (long ? d : w) * 0.55;
+        const [sx, sz] = long ? [step, across] : [across, step];
+        p.push(paint(new THREE.IcosahedronGeometry(1, 1).scale(sx, h * 0.3, sz).translate(long ? x + t : x, h * (0.25 + row * 0.5), long ? z : z + t), rnd(seed + i + row * 9) < 0.5 ? 0xcdb98a : 0xbfa97a));
+      }
+    }
+    return p;
+  }
+  if (kind === 'crate') return crateParts(w, h, d, x, 0, z);
+  if (kind === 'crates') { // 아래 큰 상자 + 위에 조금 비켜 얹은 상자
+    const o = (rnd(seed) - 0.5) * 0.3;
+    return [...crateParts(w, h / 2, d, x, 0, z), ...crateParts(w * 0.82, h / 2, d * 0.82, x + o, h / 2, z - o)];
+  }
+  if (kind === 'box') { // 컨테이너: 긴 쪽 옆면에 세로 골, 양 끝에 문틀
+    const long = w >= d;
+    const L = long ? w : d;
+    const col = BOX_COLORS[Math.floor(rnd(seed) * BOX_COLORS.length)];
+    const dark = new THREE.Color(col).multiplyScalar(0.72).getHex();
+    const p = [box(w, h, d, x, h / 2, z, col), box(w + 0.06, 0.12, d + 0.06, x, h - 0.06, z, dark)];
+    const n = Math.round(L / 0.55);
+    for (let i = 1; i < n; i++) {
+      const t = (i / n - 0.5) * L;
+      p.push(long ? box(0.1, h - 0.3, d + 0.08, x + t, h / 2, z, dark) : box(w + 0.08, h - 0.3, 0.1, x, h / 2, z + t, dark));
+    }
+    return p;
+  }
   if (kind === 'rock') {
     return [
       shadeFacets(paint(stoneGeometry(1, seed, 0).scale(w * 0.52, h * 0.55, d * 0.62).translate(x, h * 0.45, z), 0x9a9a92), seed),
@@ -103,7 +155,7 @@ function buildArenas() {
   const { hx, hz, z } = ARENA;
   const parts = [];
   // 대결장들 밑 넓은 풀밭: 없으면 울타리 너머가 하늘이라 바닥이 뚫린 것처럼 보였다 (양쪽 대결장 세 곳씩 한 장)
-  for (const sx of [-1, 1]) parts.push(box(400, 0.1, 360, sx * 230, -0.08, z, 0x8cc46c));
+  for (const sx of [-1, 1]) parts.push(box(260, 0.1, hz * 2 + 120, sx * 180, -0.08, z, 0x8cc46c));
   DUEL_SLOT_X.forEach((cx, k) => {
     parts.push(box(hx * 2 + 1.2, 0.6, hz * 2 + 1.2, cx, -0.3, z, 0x8a6a48)); // 흙 가장자리
     parts.push(box(hx * 2 + 1, 0.02, hz * 2 + 1, cx, 0.01, z, 0x9dd17c));
@@ -121,7 +173,7 @@ function buildArenas() {
     };
     for (const s of [-1, 1]) { fence(cx, z + s * (hz + 0.35), hx * 2 + 0.7, true); fence(cx + s * (hx + 0.35), z, hz * 2 + 0.7, false); }
     // 울타리 밖: 나무 몇 그루 (들어갈 수는 없고 보기만)
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 40; i++) {
       const s = k * 500 + i;
       const side = i % 4;
       const out = 4 + rnd(s) * 9;
@@ -172,14 +224,13 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
   function renderList() {
     if (!listOpen()) return;
     const row = (r) => `<div class="party-row">
-        <span>${esc(r.name)} <small>${r.mode}:${r.mode} · ${r.n}/${r.max}명</small></span>
-        ${r.ph !== 'lobby' ? '<small>🏹 대결 중</small>' : r.n >= r.max ? '<small>꽉 찼어요</small>' : `<button type="button" class="join" data-act="djoin" data-id="${r.id}">들어가기</button>`}
+        <span>${esc(r.name)} <small>${r.n}/${r.max}명${r.ph !== 'lobby' ? ' · 🏹 대결 중' : ''}</small></span>
+        ${r.n >= r.max ? '<small>꽉 찼어요</small>' : `<button type="button" class="join" data-act="djoin" data-id="${r.id}">들어가기</button>`}
       </div>`;
     panel.innerHTML = `<h3>🏹 활쏘기 대결</h3>
-      <p class="party-note">친구 방에 들어가거나, 새 방을 만들어요.<br>${DUEL_WIN}라운드를 먼저 이기는 팀이 승리!</p>
+      <p class="party-note">친구 방에 들어가거나, 새 방을 만들어요.<br>최대 ${DUEL_TEAM_MAX}:${DUEL_TEAM_MAX} · 모이는 대로 시작! 대결 중에도 들어가 다음 라운드부터 싸워요.<br>${DUEL_WIN}라운드를 먼저 이기는 팀이 승리!</p>
       <div class="party-list race-list">${rooms.length ? rooms.map(row).join('') : '<p class="party-note">아직 방이 없어요. 첫 방을 만들어 봐요!</p>'}</div>
-      <button type="button" class="party-main" data-act="dmake" data-mode="1">＋ 1:1 방 만들기</button>
-      <button type="button" class="party-main" data-act="dmake" data-mode="2">＋ 2:2 방 만들기</button>
+      <button type="button" class="party-main" data-act="dmake">＋ 방 만들기</button>
       <div class="party-btns"><button type="button" data-act="back">← 놀이 고르기</button><button type="button" data-act="close">닫기</button></div>`;
   }
   // 놀이 고르기 창 (race.js 가 그린다) 에서 '활쏘기 대결' · 방 목록의 단추들. 뒤로·닫기는 race.js 가 맡는다
@@ -189,7 +240,7 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
     const act = b.dataset.act;
     if (act === 'play' && b.dataset.id === 'duel') { panel.dataset.view = 'duel'; renderList(); send('duelList'); }
     else if (act === 'dmake' || act === 'djoin') {
-      send(act === 'dmake' ? 'duelMake' : 'duelJoin', Number(b.dataset[act === 'dmake' ? 'mode' : 'id']));
+      if (act === 'dmake') send('duelMake'); else send('duelJoin', Number(b.dataset.id));
       panel.classList.add('hidden');
     }
   });
@@ -200,23 +251,23 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
     if (here && st?.ph === 'lobby') {
       const me = mySid();
       const host = st.host === me;
-      const full = [0, 1].every((t) => st.members.filter((m) => m[2] === t).length === st.mode);
+      const full = [0, 1].every((t) => st.members.some((m) => m[2] === t)); // 두 팀에 한 명 이상
       const waiting = st.members.filter(([sid, , , ready]) => sid !== st.host && !ready).length;
       const meReady = !!mine()?.[3];
-      const team = (t) => `<p class="party-note">${TEAM[t].icon} ${TEAM[t].name} 팀</p>
-        ${[...Array(st.mode).keys()].map((i) => {
-          const m = st.members.filter((x) => x[2] === t)[i];
-          return m ? `<div class="party-row"><span>${m[0] === st.host ? '👑 ' : ''}${esc(m[1])}${m[0] === me ? ' <small>(나)</small>' : ''}</span>
-            <small>${m[0] === st.host ? '방장' : m[3] ? '✅ 준비' : '⏳'}</small></div>` : '<div class="party-row"><small>빈 자리</small></div>';
-        }).join('')}`;
+      const team = (t) => {
+        const ms = st.members.filter((x) => x[2] === t);
+        return `<p class="party-note">${TEAM[t].icon} ${TEAM[t].name} 팀 <small>${ms.length}/${st.max}</small></p>
+        ${ms.map((m) => `<div class="party-row"><span>${m[0] === st.host ? '👑 ' : ''}${esc(m[1])}${m[0] === me ? ' <small>(나)</small>' : ''}</span>
+            <small>${m[0] === st.host ? '방장' : m[3] ? '✅ 준비' : '⏳'}</small></div>`).join('') || '<div class="party-row"><small>아직 아무도 없어요</small></div>'}`;
+      };
       const other = 1 - (mine()?.[2] ?? 0);
-      const canSwap = st.members.filter((m) => m[2] === other).length < st.mode;
-      html = `<h3>🏹 ${esc(st.name)} <small>(${st.mode}:${st.mode})</small></h3>
+      const canSwap = st.members.filter((m) => m[2] === other).length < st.max;
+      html = `<h3>🏹 ${esc(st.name)} <small>(최대 ${st.max}:${st.max})</small></h3>
         <div class="party-list">${team(0)}${team(1)}</div>
         ${canSwap ? `<button type="button" data-act="team">${TEAM[other].icon} ${TEAM[other].name} 팀으로</button>` : ''}
         ${host
           ? `<button type="button" class="party-main" data-act="go" ${!full || waiting ? 'disabled' : ''}>🏹 시작!</button>
-             <p class="party-note">${!full ? '두 팀이 다 차야 시작할 수 있어요' : waiting ? `친구 ${waiting}명이 아직 준비 중이에요` : '모두 준비됐어요! 시작을 눌러요'}</p>`
+             <p class="party-note">${!full ? '두 팀에 한 명씩은 있어야 시작할 수 있어요' : waiting ? `친구 ${waiting}명이 아직 준비 중이에요` : '모두 준비됐어요! 시작을 눌러요'}</p>`
           : `<button type="button" class="party-main${meReady ? ' off' : ''}" data-act="ready">${meReady ? '준비 취소' : '✅ 준비 완료'}</button>
              <p class="party-note">모두 준비하면 방장 👑 이 시작을 눌러요</p>`}
         <div class="party-btns"><button type="button" data-act="leave">방 나가기</button></div>`;

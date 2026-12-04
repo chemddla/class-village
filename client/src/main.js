@@ -233,7 +233,7 @@ function showArena(on) {
 }
 // 대결장 1인칭: 눈높이에서 cam.yaw 반대쪽(+π)을 본다. 마우스 커서가 조준선, 왼쪽 클릭(꾹 누르면 연속)으로 바로 쏜다
 // eye: 눈 높이(m) · turn: 마우스 1px 에 도는 양 · pitchMax: 위아래로 보는 한계 · gap: 다음 화살까지 (초, 서버 DUEL_HIT_GAP 보다 길게)
-// arrowSpeed: 1인칭으로 쏜 화살 속도 (m/초): 서든어택 활처럼 거의 바로 닿는다 (사거리 20m 를 0.25초)
+// arrowSpeed: 1인칭으로 쏜 화살 속도 (m/초): 서든어택 활처럼 거의 바로 닿는다 (사거리 DUEL_RANGE 80m 를 1초)
 // crouchEye: 앉으면(한쪽 무릎 꿇기) 눈높이가 이만큼(m) 내려간다 (머리가 실제로 내려가는 만큼) · crouchSpeed: 앉아 걷는 빠르기 (걷기의 몇 배)
 const FPS = { eye: 1.3, turn: 0.0032, pitchMax: 1.2, gap: 0.15, arrowSpeed: 80, crouchEye: 0.16, crouchSpeed: 0.5 };
 const fpsOn = () => onArena && !!me && !duel.down();
@@ -4651,7 +4651,7 @@ function frame() {
   local.crouchK = (local.crouchK ?? 0) + ((local.crouch ? 1 : 0) - (local.crouchK ?? 0)) * Math.min(1, realDt * 12); // 앉고 일어설 때 눈높이가 부드럽게
   fpsBow.update(realDt, { on: fps, moving: fps && input.read().mag > 0, ready: local.arrows > 0 && !local.reloadAt, draw: fpsDraw() });
   // 멀리 볼수록 안개를 옅게 (멀리 빼도 내 주변이 뿌옇게 되지 않게)
-  scene.fog.density = FOG_DENSITY / Math.max(1, cam.zoom * camScale);
+  scene.fog.density = FOG_DENSITY / Math.max(1, cam.zoom * camScale) * (onArena ? 0.35 : 1); // 대결장: 맵이 넓어 멀리까지 보이게
   setCurveCenter(camTarget.x, camTarget.z, cam.yaw);
   // 둥근 지평선의 중심을 정한 뒤에 캐릭터를 내린다 (한 프레임 늦으면 걸을 때 발이 땅과 어긋남)
   // 그물이 턱 막히면 내 캐릭터만 잠깐 그 자세로 멈췄다가 휘두르기를 그만둔다 (세상과 카메라는 그대로 흘러 렉처럼 보이지 않는다)

@@ -2,14 +2,14 @@
 // 장애물 달리기(server/race.js)와 같은 짜임. 방은 메모리에만 두고, 방마다 대결장 자리(slot)가 하나씩: 그 자리에 있는 사람이 그 방 사람
 // 체력은 서버가 센다 (사람끼리 맞히는 놀이라 화면을 믿지 않는다). 맞혔는지는 쏜 사람 화면이 'duelHit' 으로 알린다
 // 화면으로 보내는 것:
-//   'duelRooms' [{ id, name, mode, n, max, ph }…]
-//   'duel' 내 방 { id, slot, name, host, mode, ph: 'lobby'|'ready'|'fight'|'round'|'end', left: 남은 ms, round, score: [빨강, 파랑],
+//   'duelRooms' [{ id, name, n, max, ph }…]
+//   'duel' 내 방 { id, slot, name, host, max: 팀마다 최대 인원, ph: 'lobby'|'ready'|'fight'|'round'|'end', left: 남은 ms, round, score: [빨강, 파랑],
 //          win: 방금 라운드·경기를 이긴 팀 (0·1, 비기면 -1), members: [[sid, 이름, 팀, 준비했으면 1, 체력]…] } · 방이 없으면 null
 //   'duelMsg' 알림 글 · 'duelHurt' [피해, 머리면 1] (맞은 사람에게) · 'duelShot' [쏜 sid, 출발 x·y·z, 방향 x·y·z] (같은 방 다른 사람에게: 화살을 같은 길로 날려 보게)
-import { fromCm, toCm, portalArrive, PORTAL, ARROW } from '../shared/world.js';
+import { fromCm, toCm, portalArrive, PORTAL } from '../shared/world.js';
 import { MONEY_MAX } from '../shared/shop.js';
 import { PLAY_PORTAL } from '../shared/race.js';
-import { ARENA, DUEL_SLOT_X, DUEL_TIME, DUEL_WIN, DUEL_HP, DUEL_PRIZE, DUEL_MODES, duelSlot, duelSpawn, roundWinner, duelDamage, DUEL_HIT_GAP } from '../shared/duel.js';
+import { ARENA, DUEL_SLOT_X, DUEL_TIME, DUEL_WIN, DUEL_HP, DUEL_PRIZE, DUEL_TEAM_MAX, DUEL_RANGE, duelSlot, duelSpawn, roundWinner, duelDamage, DUEL_HIT_GAP } from '../shared/duel.js';
 
 export function setupDuel(room) {
   const players = room.state.players;
@@ -21,10 +21,10 @@ export function setupDuel(room) {
   const roomOf = (sid) => [...rooms.values()].find((r) => r.members.includes(sid));
   const teamOf = (r, t) => r.members.filter((sid) => r.team.get(sid) === t);
   const view = (r) => r ? {
-    id: r.id, slot: r.slot, name: r.name, host: r.host, mode: r.mode, ph: r.ph, left: Math.max(0, r.until - Date.now()), round: r.round, score: r.score, win: r.win,
+    id: r.id, slot: r.slot, name: r.name, host: r.host, max: DUEL_TEAM_MAX, ph: r.ph, left: Math.max(0, r.until - Date.now()), round: r.round, score: r.score, win: r.win,
     members: r.members.map((sid) => [sid, players.get(sid)?.name ?? '?', r.team.get(sid), r.ready.has(sid) ? 1 : 0, r.hp.get(sid) ?? DUEL_HP]),
   } : null;
-  const list = () => [...rooms.values()].map((r) => ({ id: r.id, name: r.name, mode: r.mode, n: r.members.length, max: r.mode * 2, ph: r.ph }));
+  const list = () => [...rooms.values()].map((r) => ({ id: r.id, name: r.name, n: r.members.length, max: DUEL_TEAM_MAX * 2, ph: r.ph }));
   const tell = (r) => { for (const sid of r.members) clientOf(sid)?.send('duel', view(r)); };
   const tellList = () => room.broadcast('duelRooms', list());
   const go = (r, ph, sec) => { r.ph = ph; r.until = Date.now() + sec * 1000; tell(r); tellList(); };
@@ -97,16 +97,15 @@ export function setupDuel(room) {
   room.clock.setInterval(tick, 250);
 
   room.onMessage('duelList', (client) => client.send('duelRooms', list()));
-  // 방 만들기 (mode: 팀 인원 1 · 2)
-  room.onMessage('duelMake', (client, mode) => {
+  // 방 만들기 (한 가지: 최대 5:5)
+  room.onMessage('duelMake', (client) => {
     const sid = client.sessionId;
     const p = players.get(sid);
-    mode = Number(mode);
-    if (!p || !nearPlay(p) || roomOf(sid) || !DUEL_MODES.includes(mode)) return;
+    if (!p || !nearPlay(p) || roomOf(sid)) return;
     const used = new Set([...rooms.values()].map((r) => r.slot));
     const slot = DUEL_SLOT_X.findIndex((_, k) => !used.has(k));
     if (slot < 0) { client.send('duelMsg', '대결장이 꽉 찼어요. 다른 친구 방에 들어가 봐요'); return; }
-    const r = { id: nextId++, slot, mode, name: `${p.name}의 방`, host: sid, members: [sid], team: new Map([[sid, 0]]), ready: new Set(), hp: new Map(), ph: 'lobby', until: 0, round: 0, score: [0, 0], win: -1 };
+    const r = { id: nextId++, slot, name: `${p.name}의 방`, host: sid, members: [sid], team: new Map([[sid, 0]]), ready: new Set(), hp: new Map(), ph: 'lobby', until: 0, round: 0, score: [0, 0], win: -1 };
     rooms.set(r.id, r);
     toWait(client, p, r);
     tell(r);
@@ -117,13 +116,15 @@ export function setupDuel(room) {
     const p = players.get(sid);
     const r = rooms.get(Number(id));
     if (!p || !nearPlay(p) || roomOf(sid)) return;
-    if (!r || r.ph !== 'lobby' || r.members.length >= r.mode * 2) {
-      client.send('duelMsg', !r ? '방이 없어졌어요' : r.ph !== 'lobby' ? '지금 대결 중인 방이에요. 끝나면 들어갈 수 있어요' : '방이 꽉 찼어요');
+    if (!r || r.members.length >= DUEL_TEAM_MAX * 2) {
+      client.send('duelMsg', !r ? '방이 없어졌어요' : '방이 꽉 찼어요');
       client.send('duelRooms', list());
       return;
     }
     r.members.push(sid);
     r.team.set(sid, teamOf(r, 0).length <= teamOf(r, 1).length ? 0 : 1); // 사람이 적은 팀
+    // 대결 중에 들어오면 다음 라운드부터 (그때까지 쓰러진 셈: 팀원을 따라 본다). 라운드 사이('round')면 곧 시작 자리로 간다
+    if (r.ph === 'ready' || r.ph === 'fight') { r.hp.set(sid, 0); client.send('duelMsg', '🏹 대결 중이에요. 다음 라운드부터 함께 싸워요!'); }
     toWait(client, p, r);
     tell(r);
     tellList();
@@ -134,7 +135,7 @@ export function setupDuel(room) {
     const r = roomOf(sid);
     if (!r || r.ph !== 'lobby') return;
     const t = 1 - r.team.get(sid);
-    if (teamOf(r, t).length >= r.mode) return;
+    if (teamOf(r, t).length >= DUEL_TEAM_MAX) return;
     r.team.set(sid, t);
     r.ready.delete(sid);
     const p = players.get(sid);
@@ -147,11 +148,11 @@ export function setupDuel(room) {
     if (on) r.ready.add(client.sessionId); else r.ready.delete(client.sessionId);
     tell(r);
   });
-  // 방장이 출발: 두 팀이 다 차고, 방장 말고 모두 준비했을 때만
+  // 방장이 출발: 두 팀에 한 명 이상씩, 방장 말고 모두 준비했을 때만 (사람 수가 달라도 된다)
   room.onMessage('duelGo', (client) => {
     const r = roomOf(client.sessionId);
     if (!r || r.ph !== 'lobby' || r.host !== client.sessionId) return;
-    if ([0, 1].some((t) => teamOf(r, t).length !== r.mode) || r.members.some((sid) => sid !== r.host && !r.ready.has(sid))) return;
+    if ([0, 1].some((t) => !teamOf(r, t).length) || r.members.some((sid) => sid !== r.host && !r.ready.has(sid))) return;
     r.score = [0, 0];
     r.round = 0;
     r.win = -1;
@@ -168,7 +169,7 @@ export function setupDuel(room) {
     if (!(r.hp.get(sid) > 0) || !(r.hp.get(String(to)) > 0) || Date.now() - (hitAt.get(sid) ?? 0) < DUEL_HIT_GAP * 1000) return;
     const p = players.get(sid);
     const q = players.get(String(to));
-    if (!p || !q || Math.hypot(fromCm(p.x - q.x), fromCm(p.z - q.z)) > ARROW.range + 2) return;
+    if (!p || !q || Math.hypot(fromCm(p.x - q.x), fromCm(p.z - q.z)) > DUEL_RANGE + 2) return;
     hitAt.set(sid, Date.now());
     const dmg = duelDamage(power, !!head, k ?? 1);
     const hp = Math.max(0, r.hp.get(String(to)) - dmg);
