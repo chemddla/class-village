@@ -2328,11 +2328,11 @@ function duelReload() {
 // 떼면 그 원 안 아무 곳으로 화살이 날아간다 (바로 떼면 큰 원 안 아무 곳)
 // max: 바로 쏠 때 퍼짐 (rad) · minPx: 끝까지 당겼을 때 조준원 반지름 (화면 px, 조준선 흰 원과 같은 크기) · time: 끝까지 당기는 초
 // walk·run·jump: 움직이면 조준원에 더하는 퍼짐 (rad. 앉아 걸으면 walk 의 반, 뛰어오른 동안은 jump). 끝까지 당겨도 더해진다
-const AIM_SPREAD = { max: 0.1, minPx: 10, time: 0.8, walk: 0.035, run: 0.09, jump: 0.12 };
+const AIM_SPREAD = { max: 0.1, minPx: 10, time: 0.8, walk: 0.035, run: 0.09, jump: 0.12, drawn: 0.4 }; // drawn: 끝까지 당기면 움직임으로 커지는 몫이 이 배
 const tanHalf = () => Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
 const pxToSpread = (px) => Math.atan(px / (innerHeight / 2) * tanHalf()); // 화면 가운데에서 px 만큼 → 각도
 const fpsDraw = () => (local.fpsAimAt ? THREE.MathUtils.smoothstep((performance.now() - local.fpsAimAt) / 1000, 0, AIM_SPREAD.time) : 0); // 당긴 정도 0~1
-const fpsSpread = () => THREE.MathUtils.lerp(AIM_SPREAD.max, pxToSpread(AIM_SPREAD.minPx), fpsDraw()) + (local.aimMove ?? 0);
+const fpsSpread = () => THREE.MathUtils.lerp(AIM_SPREAD.max, pxToSpread(AIM_SPREAD.minPx), fpsDraw()) + (local.aimMove ?? 0) * THREE.MathUtils.lerp(1, AIM_SPREAD.drawn, fpsDraw());
 // 지금 움직이는 만큼의 퍼짐 (매 장면 부드럽게 따라간다: 멈추면 금방 다시 작아진다)
 function aimMoveStep(dt) {
   const inp = input.read();

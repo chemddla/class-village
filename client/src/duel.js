@@ -324,9 +324,15 @@ function buildGrass(cx, k) {
   const blades = [];
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2;
-    const bh = 0.28 + (i % 3) * 0.1;
-    blades.push(new THREE.ConeGeometry(0.045, bh, 3, 1, true).translate(0, bh / 2, 0).rotateZ(0.3).rotateY(a).translate(Math.cos(a) * 0.05, 0, Math.sin(a) * 0.05));
+    const bh = 0.3 + (i % 3) * 0.1;
+    blades.push(new THREE.ConeGeometry(0.06, bh, 3, 1, true).translate(0, bh / 2, 0).rotateZ(0.3).rotateY(a).translate(Math.cos(a) * 0.05, 0, Math.sin(a) * 0.05));
   }
+  // 뿌리는 어둡고 끝은 밝게: 땅색과 섞여 흐린 얼룩(곰팡이)처럼 보이지 않고 풀잎으로 읽힌다
+  const geo = mergeGeometries(blades);
+  const pos = geo.attributes.position;
+  const shade = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) shade.fill(THREE.MathUtils.lerp(0.55, 1.15, Math.min(1, pos.getY(i) / 0.45)), i * 3, i * 3 + 3);
+  geo.setAttribute('color', new THREE.BufferAttribute(shade, 3));
   const spots = [];
   {
     // 1600포기 (한 번에 그리는 InstancedMesh 하나 · 약 2.4만 삼각형, 내가 있는 대결장만 그린다). 반은 고르게, 반은 덤불처럼 몇 포기씩 모여 난다
@@ -342,14 +348,14 @@ function buildGrass(cx, k) {
       n++;
     }
   }
-  const mesh = new THREE.InstancedMesh(mergeGeometries(blades), windToon(0xffffff), spots.length);
+  const mesh = new THREE.InstancedMesh(geo, windToon(0xffffff, { vertexColors: true }), spots.length);
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const col = new THREE.Color();
   spots.forEach(([x, zz, s], i) => {
     const sc = 0.8 + rnd(s + 1) * 0.7;
     mesh.setMatrixAt(i, m.compose(new THREE.Vector3(x, 0, zz), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd(s + 2) * 6.28), new THREE.Vector3(sc, sc * (0.9 + rnd(s + 3) * 0.5), sc)));
-    mesh.setColorAt(i, col.setHSL(0.24 + rnd(s + 4) * 0.06, 0.5, 0.38 + rnd(s + 5) * 0.1));
+    mesh.setColorAt(i, col.setHSL(0.27 + rnd(s + 4) * 0.04, 0.62, 0.34 + rnd(s + 5) * 0.06));
   });
   return mesh;
 }
