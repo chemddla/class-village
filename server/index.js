@@ -19,6 +19,8 @@ import { setupShop, hasTool, TUT_MAX, questKill, questRun, questClearAll, skillL
 import { setupParty } from './party.js';
 import { setupRace } from './race.js';
 import { setupDuel } from './duel.js';
+import { setupDungeon } from './dungeon.js';
+import { inDungeon } from '../shared/dungeon.js';
 import { inArena, duelSlot } from '../shared/duel.js';
 import { PARTY_SHARE } from '../shared/party.js';
 import { MONEY_MAX, ownList, ownText, bagRoom, BAG_INF } from '../shared/shop.js';
@@ -297,6 +299,7 @@ class VillageRoom extends Room {
     this.race = setupRace(this); // 놀이터 · 장애물 달리기 (server/race.js)
     this.duel = setupDuel(this); // 놀이터 · 활쏘기 대결 (server/duel.js)
     this.party = setupParty(this); // 파티: 들판에서 만들기·초대·탈퇴·해체·추방, 파티원 자리, 파티 사냥 보너스 (server/party.js)
+    this.dungeon = setupDungeon(this); // 들판 던전 · 애기곰의 숲길 (server/dungeon.js)
     setupShop(this); // 상점: 팔기·사기 (처음에는 아무 장비도 없이 시작해 튜토리얼대로 번 돈으로 산다) // 마을 공동 건설 (체험 마을은 모든 공사가 열려 있다)
     // 학생마다 지금 움직이는 빠르기 (곤충이 놀라는지 볼 때 씀): 0.4초 넘게 움직임이 없으면 멈춘 것으로 본다
     this.speeds = new Map();
@@ -956,6 +959,7 @@ class VillageRoom extends Room {
       const near = Number.isFinite(mx) && Number.isFinite(mz) && Math.hypot(mx - fromCm(p.x), mz - fromCm(p.z)) < 15;
       const at = near ? { x: mx, z: mz } : { x: fromCm(p.x), z: fromCm(p.z) };
       if (id === 'b0' && known) this.bossDown(kind); // 들판 필드보스: 시대를 넘기는 조건 (server/build.js)
+      if (id?.[0] === 'd' && known && !(this.monKilled.get(id) > now - MON_KILL_DUP)) this.dungeon.kill(id); // 던전 몬스터: 구역을 다 잡으면 다음 문이 열린다 (server/dungeon.js)
       if (id && known) {
         if (this.monKilled.get(id) > now - MON_KILL_DUP) return; // 둘이 거의 같이 막타를 쳤다: 한 번만 나눈다
         this.monKilled.set(id, now);
@@ -1229,11 +1233,11 @@ class VillageRoom extends Room {
       this.last.set(client.sessionId, { x: to.x, z: to.z, t: Date.now() });
       client.send('fix', [p.x, p.z]);
     });
-    // 쓰러짐: 마을 포탈 앞(광장)에서 다시 일어난다. 체력은 화면이 세므로 서버는 옮기기만 한다
+    // 쓰러짐: 마을 포탈 앞(광장)에서 다시 일어난다 (던전에서는 그 던전 입구 구역). 체력은 화면이 세므로 서버는 옮기기만 한다
     this.onMessage('revive', (client) => {
       const p = this.state.players.get(client.sessionId);
       if (!p) return;
-      const to = portalArrive(PORTALS[0]);
+      const to = this.dungeon.revive(p) ?? portalArrive(PORTALS[0]);
       this.stopFishing(client.sessionId);
       p.xp = afterDeath(p.xp);
       p.x = toCm(to.x);
@@ -1259,6 +1263,7 @@ class VillageRoom extends Room {
       const cuffed = p.cuff; // 수갑 찬 동안은 제자리 (동작 번호만 받는다)
       // 밑동에 걸터앉은 자리는 밑동 둘레 안쪽이라 막힌 곳이지만 앉아 있을 때는 괜찮다
       const seated = a === ANIM.SIT && [...TREES_DOWN].some((i) => !STUMPS_GONE.has(i) && Math.hypot(x - WORLD.trees[i].x, z - WORLD.trees[i].z) < STUMP_R * WORLD.trees[i].s + 0.6); // 앉으러 밑동 위로 옮겨 가는 중도
+      this.dungeon.useAt(x, z); // 던전 가시덤불: 이 학급 방의 판 상태로 막힌 곳을 본다
       const chairSeat = roomAt(x, z) === SALON_LOT && salonChairNear(x, z, 0.6) >= 0 && (a === ANIM.SIT || a === ANIM.SIT_DOWN || salonChairNear(fromCm(p.x), fromCm(p.z), 0.6) >= 0); // 미용실 의자에 앉은 자리 · 거기서 일어나 나오는 길 (의자는 막힌 곳)
       if (dist > (cuffed ? 0.05 : budget + 0.4) || (!seated && !chairSeat && (inRooms(x, z) ? this.roomBlockedAt(x, z, 0.2) : isBlocked(x, z, 0.2) && !onNewBridge(x, z, standing(this.village), 0.2)))) {
         // 이상한 이동 → 마지막 정상 위치로 되돌림
@@ -1554,7 +1559,7 @@ class VillageRoom extends Room {
     let r = 0;
     const spot = options.spot;
     if (FREE_LOOK && spot && Number.isFinite(spot.x) && Number.isFinite(spot.z)
-      && !blocked(spot.x, spot.z)) { // 바다·나무 등 갈 수 없는 곳이면 광장에서 시작
+      && !inDungeon(spot.x, spot.z) && !blocked(spot.x, spot.z)) { // 던전 안은 판이 끝나 문이 닫혔을 수 있어 광장에서 // 바다·나무 등 갈 수 없는 곳이면 광장에서 시작
       x = spot.x;
       z = spot.z;
       r = Math.max(0, Math.min(255, Number(spot.r) | 0));

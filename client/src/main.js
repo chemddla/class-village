@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Client, getStateCallbacks } from 'colyseus.js';
 import {
   ANIM, COLORS, TOOLS, STONE_UP, mergeLook, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
-  ARROW, BOLT, PORTALS, PORTAL, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FRUIT_NAMES, FRUIT_HEAL, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, statsOf, abilitiesOf, defCut, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS,
+  ARROW, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FRUIT_NAMES, FRUIT_HEAL, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, statsOf, abilitiesOf, defCut, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS,
   SKILLS, SKILL_TYPES, SKILL_QUESTS, PASSIVE_LV, passiveId, skillOf, strikeQuest, inStrike, inWhirl, inGale, knowsSkill as knowsSkillOf, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, PICK_FLOWER_REACH, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
   BUILT_HOOK, GIFT_TIERS, giftTier, PLOTS, FURN_BENCH, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
 } from '../../shared/world.js';
@@ -25,6 +25,8 @@ import { createMinimap } from './minimap.js';
 import { createParty } from './party.js';
 import { createRace } from './race.js';
 import { inRace } from '../../shared/race.js';
+import { createDungeon } from './dungeon.js';
+import { inDungeon, dgSlot, DG_MOBS, DG_GATES, dgMobId, dgMobLv, dgWorld, dgExitPortal, DG_PORTAL } from '../../shared/dungeon.js';
 import { createDuel, coverRay } from './duel.js';
 import { createFpsBow } from './fps-bow.js';
 import { createClouds } from './clouds.js';
@@ -180,6 +182,7 @@ let myLot = 0;
 BUILT_HOOK.solid = (x, z, r) => (!!villageBuild && (inBuilt(x, z, villageStanding, r) || decorSolid(x, z, villageBuild.decor, r))) || houseSolid(x, z, homeArr, r); // 마을 꾸밈(의자·가로등 …)도 막는다
 BUILT_HOOK.room = (x, z, r) => { const lot = roomAt(x, z); if (lot === SALON_LOT) return salonBlocked(x, z, r); const e = homeList.get(lot); return !e || roomBlocked(lot, e.home, x, z, r); }; // 집 안: 그 집 바닥·벽
 const field = buildField(scene, { low: LOW }); // 들판: 마을과 멀리 떨어진 곳, 포탈로 오간다
+const dungeon = createDungeon({ scene, field, onPick: (d) => room?.send('dgEnter', d) }); // 들판 던전 · 애기곰의 숲길 (들판 북동쪽 끝 포탈, 난이도 고르기, client/src/dungeon.js)
 // 놀이터: 광장의 놀이터 포탈 · 놀이 고르기 창 · 섬 동쪽 하늘의 장애물 달리기 경주장 (client/src/race.js)
 const race = createRace({ scene, toast, getRoom: () => room, villageGroup: village.group, villageLabels: village.labels });
 // 땅 높이: 경주장 시소·기둥 · 대결장 올라서는 곳 (짚단·망루). 대결장은 오르내릴 때 툭 튀지 않게 잠깐 부드럽게 따라간다
@@ -1195,6 +1198,39 @@ fieldJobs.push(() => (boss = createChulBoss(scene, { id: 'b0', // 모두의 화�
     m.root.removeFromParent();
   },
 })));
+// 던전 몬스터 (shared/dungeon.js DG_MOBS): 던전 칸에 들어가 판 상태(dg: 난이도·쓰러진 몬스터)를 받으면 장면마다 두 마리씩 만든다
+// 모두 공격형이고 다시 나타나지 않는다: 쓰러져 사라지면(gone) 바로 뺀다 (몬스터 자체는 8초 뒤 다시 나타나려 하므로)
+// 던전을 나가면 모두 뺀다. 판 상태가 바뀌면 이미 쓰러진 것·다른 칸·다른 난이도 것은 빼고, 없는 것은 만든다
+const dungeonMonsters = [];
+const dgQueue = []; // 만들 몬스터 차례
+let dgDead = new Set();
+// 빼기: 살아 있으면 먼저 조용히 쓰러뜨려 몬스터끼리 부딪힘 목록에서 몸을 치운다 (그대로 빼면 옛 몸이 남아 같은 자리의 새 몬스터를 막는다)
+function dgRemove(m) {
+  if (!m.gone) { m.applyHit(m.root.position.x, m.root.position.z, 1e9); m.update(0.001, null); }
+  const i = dungeonMonsters.indexOf(m);
+  if (i >= 0) dungeonMonsters.splice(i, 1);
+  m.root.removeFromParent();
+}
+function dgFill() {
+  const k = dungeon.slot;
+  const d = dungeon.diff;
+  for (const m of [...dungeonMonsters]) if (m.dgSlot !== k || m.dgDiff !== d || dgDead.has(m.dgI)) dgRemove(m);
+  dgQueue.length = 0;
+  if (!onDungeon || k < 0 || d < 0) return;
+  const have = new Set(dungeonMonsters.map((m) => m.dgI));
+  DG_MOBS.forEach((_, i) => { if (!dgDead.has(i) && !have.has(i)) dgQueue.push(i); });
+}
+function dgMake(i) {
+  const k = dungeon.slot;
+  const diff = dungeon.diff;
+  if (k < 0 || diff < 0) return;
+  const d = DG_MOBS[i];
+  const at = dgWorld(k, d.dx, d.dz);
+  const m = createPlazaMonsters(scene, { ...monsterOpts, id: dgMobId(k, i), x: at.x, z: at.z, r: d.r, kind: d.kind, lv: dgMobLv(i, diff), temper: 'aggro', phase: i * 7.3 + 5 });
+  Object.assign(m, { dgI: i, dgSlot: k, dgDiff: diff });
+  m.root.visible = onDungeon;
+  dungeonMonsters.push(m);
+}
 // 마을 몬스터: 마을 곳곳 풀밭에 드문드문 한 마리씩 (shared/world.js VILLAGE_MOBS). 들판 몬스터처럼 첫 화면 뒤에 한 마리씩 만든다
 const villageMonsters = [];
 VILLAGE_MOBS.forEach((m, i) => fieldJobs.push(() => {
@@ -1273,7 +1309,7 @@ function launchNet(char) {
 const MON_CLAIM = 30; // 이만큼(m) 안의 몬스터만 알림 (서버 MON_CLAIM 과 같게)
 const ownedMons = new Set(); // 서버가 이 화면에 맡긴 몬스터 id
 let monNearAt = 0;
-const monById = (id) => plazaMonsters.find((m) => m.id === id) ?? fieldMonsters.find((m) => m.id === id) ?? villageMonsters.find((m) => m.id === id);
+const monById = (id) => plazaMonsters.find((m) => m.id === id) ?? fieldMonsters.find((m) => m.id === id) ?? villageMonsters.find((m) => m.id === id) ?? dungeonMonsters.find((m) => m.id === id);
 // 몬스터가 상대할 수 있는 학생: 나와 같은 맵에 있는 학생들 (다른 학생은 화면에 그리는 자리로)
 const monCtx = { sid: null, people: [] };
 function monPeople() {
@@ -1312,19 +1348,29 @@ function syncMonsters(now) {
   }
 }
 let onField = false; // 지금 들판에 있는지 (내 자리로 정함)
+let onDungeon = false; // 지금 들판 던전에 있는지 (던전도 들판으로 친다: onField 도 참)
 // 지금 있는 맵의 날개콩만 (다른 맵 몬스터는 숨기고 움직이지 않는다)
-const hereMonsters = () => (onField ? fieldMonsters : plazaMonsters.length ? [...plazaMonsters, ...villageMonsters] : villageMonsters);
+const hereMonsters = () => (onDungeon ? dungeonMonsters : onField ? fieldMonsters : plazaMonsters.length ? [...plazaMonsters, ...villageMonsters] : villageMonsters);
 function showMap(f) {
   onField = f;
   village.group.visible = !f;
-  village.fieldPart.visible = f;
-  field.group.visible = f;
+  village.fieldPart.visible = f && !onDungeon;
+  field.group.visible = f && !onDungeon;
   for (const m of plazaMonsters) m.root.visible = !f;
   for (const m of villageMonsters) m.root.visible = !f;
-  for (const m of fieldMonsters) m.root.visible = f;
-  boss?.setShown(f); // 싸움터 둘레도
+  for (const m of fieldMonsters) m.root.visible = f && !onDungeon;
+  boss?.setShown(f && !onDungeon); // 싸움터 둘레도
 }
 showMap(false);
+// 던전에 들어가고 나옴: 던전 땅·숲만 보이고 들판(나무·몬스터·보스)은 숨긴다. 들어가면 서버에 판 상태를 묻는다
+function showDungeon(on) {
+  onDungeon = on;
+  dungeon.enter(on && me ? dgSlot(me.x, me.z) : -1);
+  showMap(onField);
+  $id('minimap').classList.toggle('hidden', on || !!inRoom); // 던전 지도는 아직 없다
+  if (on) room?.send('dg');
+  dgFill(); // 나가면 모두 뺀다
+}
 // 퀵슬롯: 칸마다 장비 번호 또는 null. Q 를 누르면 맨손 → 1칸 → 2칸 → … 차례로 바꿔 든다
 const quick = (() => {
   try {
@@ -3858,6 +3904,10 @@ function attach(r) {
   });
   // 보스가 졸개를 쏟음 (누구 화면의 보스가 쏟으려 했든 서버가 정한 같은 종류·이름으로 모두 같이)
   r.onMessage('bossSpill', ([id, kinds, ids]) => { if (id === 'b0') boss?.spill(kinds, ids); });
+  // 던전 판 상태: [칸, 열린 문 수, 쓰러뜨린 몬스터 차례…] · 문이 막 열림
+  r.onMessage('dg', (st) => { if (Array.isArray(st)) { dgDead = dungeon.setState(st); dgFill(); } });
+  r.onMessage('dgNo', (text) => toast(text));
+  r.onMessage('dgOpen', ([k, open]) => { if (k === dungeon.slot && onDungeon) toast(open >= DG_GATES ? '🌿 가시덤불이 걷혔어요! 곰굴로 가는 길이 열렸어요' : `🌿 가시덤불이 걷혔어요! ${open}구역으로 가요`); });
   // 화석 자리를 팠다: 삽질이 끝나면 화석 돌을 두 손으로 번쩍 들고 좋아한다 (화석은 이미 가방에 들어 있다)
   r.onMessage('fossilDug', (id) => {
     const fo = FOSSIL_BY_ID[id];
@@ -4057,9 +4107,18 @@ function attach(r) {
     const nx = fromCm(x);
     const nz = fromCm(z);
     const warp = inField(nx, nz) !== inField(me.x, me.z); // 포탈을 탔다
+    const dgWarp = inDungeon(nx, nz) !== inDungeon(me.x, me.z) || (inDungeon(nx, nz) && Math.hypot(nx - me.x, nz - me.z) > 6); // 던전 포탈 · 던전에서 쓰러져 입구로
     const raceWarp = inRace(nx, nz) !== inRace(me.x, me.z) || (inRace(nx, nz) && Math.hypot(nx - me.x, nz - me.z) > 6); // 놀이터 포탈 · 꽝 발판에서 퐁당 · 경주 끝
     const arenaWarp = inArena(nx, nz) !== inArena(me.x, me.z) || (inArena(nx, nz) && Math.hypot(nx - me.x, nz - me.z) > 3); // 놀이터 포탈 · 라운드 시작 자리로
-    if (arenaWarp) {
+    if (dgWarp) {
+      if (local.fishing) stopFishing();
+      const into = inDungeon(nx, nz);
+      me.setPose(nx, nz, into ? dgExitPortal(dgSlot(nx, nz)).rot : me.targetRot);
+      camTarget.set(nx, 0, nz);
+      if (local.revive) toast('💫 숲길 입구에서 다시 깨어났어요! (경험치가 조금 줄었어요)');
+      else toast(into ? '🌲 애기곰의 숲길에 들어왔어요! 구역의 몬스터를 모두 쓰러뜨리면 다음 길이 열려요' : '🌀 들판으로 나왔어요!');
+      local.revive = false;
+    } else if (arenaWarp) {
       if (local.fishing) stopFishing();
       me.setPose(nx, nz, me.targetRot);
       camTarget.set(nx, 0, nz);
@@ -4596,6 +4655,16 @@ function updateMe(dt) {
   const gate = PORTALS.findIndex((p) => Math.hypot(me.x - p.x, me.z - p.z) < PORTAL.reach);
   if (gate >= 0 && local.gate !== gate && room) room.send('portal', gate);
   local.gate = gate;
+  // 던전 포탈: 들판의 '애기곰의 숲길'에 들어서면 난이도 고르기 창(멀어지면 닫힘) · 던전 입구 구역의 '들판'은 나가기
+  const dgP = onDungeon ? dgExitPortal(dungeon.slot) : onField ? FIELD_DG_GATE : null;
+  const dgD = dgP ? Math.hypot(me.x - dgP.x, me.z - dgP.z) : 99;
+  const dgGate = dgD < DG_PORTAL.reach ? (onDungeon ? 1 : 0) : -1;
+  if (dgGate >= 0 && local.dgGate !== dgGate && room) {
+    if (dgGate === 1) room.send('dgPortal', 1);
+    else dungeon.picker.open(levelOf(myXp).lv);
+  }
+  local.dgGate = dgGate;
+  if (dungeon.picker.shown && (onDungeon || dgD > 2.5)) dungeon.picker.close();
   race.checkPlay(me);
   duel.step(me);
   if (onArena) {
@@ -4829,6 +4898,12 @@ function frame() {
   for (const [id, p] of village.balloons.all()) if (p) balloonSpots.set(id, p); // viewFrustum 은 앞 장면 것 (구덩이 가림용, 여유를 두고 견준다)
   field.update(now / 1000);
   if (me && inField(me.x, me.z) !== onField) showMap(!onField);
+  if (me && inDungeon(me.x, me.z) !== onDungeon) showDungeon(!onDungeon);
+  dungeon.update(now / 1000, realDt);
+  if (onDungeon) {
+    for (let n = 0; n < 2 && dgQueue.length; n++) dgMake(dgQueue.shift());
+    for (const m of [...dungeonMonsters]) if (m.gone) dgRemove(m); // 쓰러져 사라짐: 다시 나타나지 않는다
+  }
   if (me && roomAt(me.x, me.z) !== inRoom) showRoom(roomAt(me.x, me.z));
   race.update(now / 1000);
   if (me && inRace(me.x, me.z) !== onRace) showRace(!onRace);
@@ -4994,7 +5069,7 @@ function frame() {
   FX.update(dt);
   updateShows(dt);
 
-  for (const label of onField ? field.labels : [...village.labels, ...homes.labels, ...race.labels, ...duel.labels]) {
+  for (const label of onDungeon ? dungeon.labels : onField ? field.labels : [...village.labels, ...homes.labels, ...race.labels, ...duel.labels]) {
     const b = label.userData.base;
     label.position.set(b.x, b.y - curveDrop(b.x, b.z), b.z);
   }

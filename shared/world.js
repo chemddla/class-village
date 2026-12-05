@@ -2,6 +2,7 @@
 // 같은 시드로 만들기 때문에 지도 자체를 네트워크로 보낼 필요가 없다.
 import { inRace, raceBlocked, PLAY_PORTAL } from './race.js';
 import { inArena, arenaBlocked } from './duel.js';
+import { inDungeon, dungeonBlocked, DG_GATE } from './dungeon.js';
 
 export const WORLD_SIZE = 240; // 한 변 240m (넓이는 처음 60m 마을의 16배). 바닷가가 가운데에서 약 HALF + 11m 라 들판(z 137m~)과 겹치지 않는 가장 큰 크기
 export const HALF = WORLD_SIZE / 2;
@@ -229,10 +230,11 @@ export const MONSTERS = {
 // 같은 레벨 학생이 몽둥이로 치면 레벨이 올라가도 날개콩은 열 대쯤, 단단한 반쪽이는 열일고여덟 대쯤에 쓰러지고, 한 대에 체력의 10~30%쯤 아프게 맞춘 값
 // (학생은 레벨마다 공격력이 Lv1 값의 +18%씩 (주스텟 +3 × 6%), 체력 약 +9~10, 방어력 +0.6~2 가 오른다)
 export const MON_GROW = { hp: 0.16, atk: 0.13, def: 0.6, xp: 0.2 };
-export const MON_MAX_LV = 20;
+export const MON_MAX_LV = 20; // 들판·마을 몬스터와 목장 펫의 가장 높은 레벨
+export const MON_TOP_LV = 25; // 능력치를 셈하는 가장 높은 레벨 (들판 던전 '매우 어려움'은 Lv20~24, shared/dungeon.js)
 export function monsterStats(kind, lv) {
   const b = MONSTERS[kind];
-  const L = Math.max(1, Math.min(MON_MAX_LV, Math.round(lv ?? b.lv)));
+  const L = Math.max(1, Math.min(MON_TOP_LV, Math.round(lv ?? b.lv)));
   const g = Math.max(-0.8, L - b.lv); // 기본 레벨보다 낮아도 너무 약해지지는 않게
   return {
     ...b,
@@ -844,6 +846,8 @@ export const PORTALS = [
 ];
 export const portalArrive = (p) => ({ x: p.x + Math.sin(p.rot) * PORTAL.arrive, z: p.z + Math.cos(p.rot) * PORTAL.arrive, rot: p.rot });
 const portalPillars = (p) => [-1, 1].map((k) => ({ x: p.x + Math.cos(p.rot) * PORTAL.half * k, z: p.z - Math.sin(p.rot) * PORTAL.half * k, r: PORTAL.pillar }));
+// 들판 던전 '애기곰의 숲길' 들어가는 포탈 (shared/dungeon.js): 들판 북동쪽 끝 숲 가장자리, 들판 가운데를 바라봄
+export const FIELD_DG_GATE = { name: DG_GATE.name, x: FIELD.x + DG_GATE.dx, z: FIELD.z + DG_GATE.dz, rot: Math.atan2(-DG_GATE.dx, -DG_GATE.dz) };
 
 function generateField(seed = 20261123) {
   const rand = mulberry32(seed);
@@ -964,6 +968,7 @@ WORLD.fruitTrees.push(...FIELD_MAP.fruitTrees.map((k) => FIELD_MAP.base.trees + 
 WORLD.trees.push(...FIELD_MAP.trees);
 WORLD.rocks.push(...FIELD_MAP.rocks);
 WORLD.flowers.push(...FIELD_MAP.flowers);
+FIELD_MAP.colliders.push(...portalPillars(FIELD_DG_GATE)); // 던전 포탈 기둥 (들판 지도를 만든 뒤에 붙여 나무·바위 자리와 번호는 그대로)
 // 과일나무 k(WORLD.fruitTrees 순서)에 열리는 과일
 export const fruitOf = (k) => (k >= FIELD_MAP.base.fruit ? FIELD_FRUIT : VILLAGE_FRUIT);
 
@@ -988,6 +993,7 @@ export function isBlocked(x, z, radius = PLAYER_RADIUS) {
   if (inArena(x, z)) return arenaBlocked(x, z, radius); // 활쏘기 대결장 (집 방들과 같은 바다 너머 남쪽이라 먼저 본다)
   if (z < ROOMS_Z) return BUILT_HOOK.room ? BUILT_HOOK.room(x, z, radius) : true;
   if (inRace(x, z)) return raceBlocked(x, z, radius);
+  if (inDungeon(x, z)) return dungeonBlocked(x, z, radius); // 들판 던전 (들판과 z 가 같아 들판보다 먼저 본다)
   if (inField(x, z)) return fieldBlocked(x, z, radius);
   if (islandN(x, z) > shoreN(x, z) - BEACH.walk) return true; // 바다
   if (lakeDist(x, z) < radius * 0.3) return true; // 호수
@@ -1278,6 +1284,7 @@ export const VILLAGE_SOLIDS = buildSolids(WORLD.trees.slice(0, FIELD_MAP.base.tr
 ]);
 export const FIELD_SOLIDS = buildSolids(FIELD_MAP.trees, FIELD_MAP.rocks, [
   ...pillarSolids(PORTALS[1]),
+  ...pillarSolids(FIELD_DG_GATE),
   ...FIELD_MAP.propCircles.map((c) => ({ ...c, kind: 'prop' })), // 통나무·덤불·건초더미 등
 ], FIELD_MAP.base.trees, FIELD_MAP.base.rocks);
 // 땅 위 자리에서 단단한 것까지의 거리 (둥근 기둥은 가운데에서, 길쭉한 것은 선분에서)
