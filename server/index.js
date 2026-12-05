@@ -1155,7 +1155,7 @@ class VillageRoom extends Room {
       }
       if (FREE_LOOK && t === '/eliminate') { p.bag.clear(); return; } // 가방에 든 물건 모두 버림 (도구는 남긴다)
       const lvCmd = FREE_LOOK && t.match(/^\/level (\d+)$/);
-      if (lvCmd) { const n = Math.min(99, Math.max(1, +lvCmd[1])); p.xp = 100 * n * (n - 1); return; } // levelOf 가 n 이 되는 첫 경험치
+      if (lvCmd) { const n = Math.min(99, Math.max(1, +lvCmd[1])); p.xp = 50 * n * (n - 1); return; } // levelOf 가 n 이 되는 첫 경험치
       const now = Date.now();
       const auto = AUTO_SAY.has(t);
       const muted = this.muteUntil.get(p.name) ?? 0;

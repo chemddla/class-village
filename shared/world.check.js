@@ -63,11 +63,11 @@ console.log('world.check (마을 몬스터): ok');
 
 // 레벨: 경계에서 정확히 오르고, 남은 경험치가 다음 레벨 몫으로 넘어간다
 import { levelOf, afterDeath, statsOf, abilitiesOf, passiveId, defenseOf, defCut, DEF_HALF, MONSTERS, dmgRoll, DMG_SPREAD, shareXp } from './world.js';
-assert.deepEqual(levelOf(0), { lv: 1, xp: 0, need: 200 });
-assert.deepEqual(levelOf(199), { lv: 1, xp: 199, need: 200 });
-assert.deepEqual(levelOf(200), { lv: 2, xp: 0, need: 400 });
-assert.deepEqual(levelOf(700), { lv: 3, xp: 100, need: 600 });
-assert.equal(afterDeath(700), 640); // Lv3 칸(600)의 10% = 60
+assert.deepEqual(levelOf(0), { lv: 1, xp: 0, need: 100 });
+assert.deepEqual(levelOf(99), { lv: 1, xp: 99, need: 100 });
+assert.deepEqual(levelOf(100), { lv: 2, xp: 0, need: 200 });
+assert.deepEqual(levelOf(350), { lv: 3, xp: 50, need: 300 });
+assert.equal(afterDeath(700), 660); // Lv4 칸(400)의 10% = 40
 assert.equal(afterDeath(620), 600); // 모은 만큼까지만: 레벨은 그대로
 assert.equal(afterDeath(0), 0);
 console.log('world.check (레벨): ok');

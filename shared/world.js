@@ -98,7 +98,7 @@ export const BAG_MAX = 99; // 가방에 넣을 수 있는 과일 한 종류의 �
 // 레벨: 생활(줍기·곤충·물고기)과 몬스터 잡기로 경험치를 얻는다. 물고기는 별 개수(RARITY.stars)만큼 곱한다
 export const XP = { grab: 1, bug: 4, fish: 3, monster: 8, tut: 20 }; // tut: 튜토리얼 한 단계를 마칠 때마다
 export const TUT_STEPS = 15; // 튜토리얼 단계 수 (client/src/shop.js 의 TUT 길이와 같아야 한다 · 경험치를 이만큼까지만 준다)
-export const xpNeed = (lv) => lv * 200; // lv → lv+1 에 필요한 경험치
+export const xpNeed = (lv) => lv * 100; // lv → lv+1 에 필요한 경험치 (2026-12-05 200 → 100: 학생들이 두 수업에 Lv2~4 에 머물러 전직(Lv10)이 너무 멀었다)
 // 모은 경험치 → { lv, xp: 이번 레벨에서 모은 만큼, need: 다음 레벨까지 필요한 만큼 }
 export function levelOf(total) {
   let lv = 1;
