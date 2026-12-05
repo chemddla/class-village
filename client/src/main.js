@@ -579,7 +579,7 @@ const elemOn = (mon, el = 'neutral') => elemMult(el, mon?.stats?.el ?? 'neutral'
 // 모든 화면에서 체력이 같게 깎이게 하고, 서버는 그걸로 기여도를 센다. 쓰러뜨렸으면 서버가 기여도대로 경험치를 나눈다
 function reportHit(mon, h, ax, az, k) {
   if (mon.id) room?.send('monHit', [mon.id, toCm(ax), toCm(az), Math.round((h.dmg ?? 0) * 10), k > 1 ? 2 : k ? 1 : 0]);
-  if (h.dead) { room?.send('kill', { kind: h.kind, lv: h.lv, id: mon.id ?? undefined }); tutFlags.hunted = true; renderTut(); } // 튜토리얼: 사냥했다
+  if (h.dead) { room?.send('kill', { kind: h.kind, lv: h.lv, id: mon.id ?? undefined, x: toCm(mon.root.position.x), z: toCm(mon.root.position.z) }); tutFlags.hunted = true; renderTut(); } // 튜토리얼: 사냥했다 · x·z: 부산물이 떨어질 자리
 }
 // 다른 학생이 함께 잡는 몬스터를 때렸다 (서버가 전해 줌): 그 학생 화면에서 굴린 피해 그대로 맞는다
 function monHitFrom(sid, id, ax, az, dmg, k) {
@@ -834,8 +834,10 @@ function hitFx(char, action) {
       const f = drops.get(pend.grab)?.f;
       const many = drops.get(pend.grab)?.d?.n ?? 0; // 누가 여러 개를 한꺼번에 버린 것
       const w = WOOD_BY_ID[f] ?? STONE_BY_ID[f] ?? FOSSIL_BY_ID[f];
+      const l = LOOT_BY_ID[f];
       room?.send('grab', pend.grab);
-      if (many > 1) toast(`${eul(tossName(f))} ${many}개 주웠어요!`);
+      if (l) toast(`${l.icon} ${l.name} ${Math.max(1, many)}개 주웠어요! (${l.use})`);
+      else if (many > 1) toast(`${eul(tossName(f))} ${many}개 주웠어요!`);
       else if (w) toast(`${FOSSIL_BY_ID[f] ? '🦕' : STONE_BY_ID[f] ? '🪨' : '🪵'} ${eul(w.name)} 주웠어요! ${stars(w.rarity)} ${RARITY[w.rarity].name}`);
     }
     burst('sparkle', 8, at(char.x + fx * 0.45, char.z + fz * 0.45, 0.25), { spread: Math.PI });
@@ -1045,11 +1047,14 @@ const bag = new Map(); // 내 가방에 든 과일: 이름 → 개수 (서버가
 const drops = new Map(); // 땅에 떨어진 과일: 번호 → { x, z, f } (서버가 정함)
 const dex = new Map(); // 내 도감: 물고기 id → 잡은 마릿수 (서버가 정함)
 const announced = new Set(); // '도감에 새로 등록!'을 이미 알린 물고기
-// 손이 닿는 가장 가까운 떨어진 과일 { id, x, z } 또는 null
-function nearDrop(x, z) {
+// 내가 주울 수 있는지: 몬스터 부산물은 그 몬스터를 한 번이라도 때린 학생만 (서버 Drop.o: 세션 번호를 쉼표로)
+const mayGrab = (d) => !d?.d?.o || d.d.o.split(',').includes(room?.sessionId);
+// 손이 닿는 가장 가까운 떨어진 과일 { id, x, z } 또는 null (any: 남의 몬스터 부산물도)
+function nearDrop(x, z, any = false) {
   let best = null;
   let bestD = GRAB_REACH;
   for (const [id, d] of drops) {
+    if (!any && !mayGrab(d)) continue;
     const dist = Math.hypot(d.x - x, d.z - z);
     if (dist < bestD) { bestD = dist; best = { id, x: d.x, z: d.z }; }
   }
@@ -3169,9 +3174,10 @@ const input = createInput({
       const site = !d && !onField && nearSite(me.x, me.z); // 공사 표지판 앞: 공사 창을 열고 닫는다
       if (site) { if (buildOpen === site) closeBuild(); else openBuild(site); return; }
       const t = d ? null : findFruit(me.x, me.z);
+      if (!d && !t && nearDrop(me.x, me.z, true)) { toast('이 부산물은 그 몬스터를 때린 친구만 주울 수 있어요'); return; }
       if (!d && !t) { toast('나무에 바짝 붙어서 X를 눌러 봐요. 흔들면 목재가 떨어져요 (과일나무는 과일도)'); return; }
       const item = d && drops.get(d.id)?.f;
-      if (d && bagRoom(bag, item, myBl) <= 0) { toast(fullText(bag, item, WOOD_BY_ID[item]?.name ?? STONE_BY_ID[item]?.name ?? FOSSIL_BY_ID[item]?.name ?? FRUIT_NAMES[item])); return; }
+      if (d && bagRoom(bag, item, myBl) <= 0) { toast(fullText(bag, item, WOOD_BY_ID[item]?.name ?? STONE_BY_ID[item]?.name ?? FOSSIL_BY_ID[item]?.name ?? LOOT_BY_ID[item]?.name ?? FRUIT_NAMES[item])); return; }
       const aim = d ?? t;
       local.picked = d ? { grab: d.id, x: d.x, z: d.z } : { shake: t.pick, x: t.x, z: t.z };
       holdTool(0);
@@ -3707,6 +3713,11 @@ function attach(r) {
       const l = LOOT_BY_ID[d.f];
       if (l && me && Math.hypot(me.x - x, me.z - z) < 8) toast(`🐾 ${pen.stats.name}이(가) ${l.icon} ${l.name}을(를) 떨어뜨렸어요! 주워 보세요`);
     }
+    if (d.o && dropsReady) { // 쓰러뜨린 몬스터의 부산물: 몸 높이에서 툭 떨어진다 (때린 학생에게만 알림)
+      from = [x, 0.6, z];
+      const l = LOOT_BY_ID[d.f];
+      if (l && mayGrab({ d })) toast(`${l.icon} ${iga(l.name)} 떨어졌어요! X로 주워요`);
+    }
     village.addDrop(id, d.f, x, z, d.k, dropsReady, d.t, from);
     if (dropsReady && d.k >= 0) {
       const t = WORLD.trees[WORLD.fruitTrees[d.k]];
@@ -3946,7 +3957,6 @@ function attach(r) {
   r.onMessage('released', ([kind, lv]) => toast(`🐾 ${MONSTERS[kind]?.name ?? kind} Lv${lv}을(를) 사육장에 풀어 줬어요`));
   r.onMessage('shopNo', (why) => toast(`🛒 ${why}`));
   r.onMessage('sold', ([id, n, gain]) => toast(`💰 ${itemName(id)} ${n}개를 팔아 ${fmtC(gain)}를 받았어요`));
-  r.onMessage('loot', ([id, n]) => { const l = LOOT_BY_ID[id]; if (l) toast(`${l.icon} ${l.name} ${n}개를 얻었어요! (${l.use})`); });
   // 테스트 서버 /equipment: 도구를 모두 받았다 → 닳은 도구는 새것으로, 화살통은 가득
   r.onMessage('equipment', () => {
     for (const k of WEAR_TOOLS) local.dura[k] = maxDura(k);
@@ -4570,7 +4580,7 @@ function updateMe(dt) {
     const seatHere = !grab && !door && !onField && !inRoom && !local.sitting && !!villageBuild && !!seatNear(me.x, me.z, villageBuild.decor, takenSeats()); // 마을 꾸밈 의자 앞
     if (seatHere) ui.pickBtn.classList.remove('hidden');
     if (chairNear) ui.pickBtn.classList.remove('hidden');
-    const label = catchable ? '🤲<span>X 잡기</span>' : door?.salon ? `${door.salon === 'salonIn' ? '💇' : '🚪'}<span>F ${door.salon === 'salonIn' ? '미용실 들어가기' : '나가기'}</span>` : chairNear ? '💇<span>X 의자에 앉기</span>' : seatHere ? '🪑<span>X 앉기</span>' : door ? (shut === 2 ? '🔒<span>닫힘</span>' : `🚪<span>F ${door.in ? '들어가기' : '나가기'}</span>`) : shopNear === 'shop' ? '🛒<span>X 상점</span>' : shopNear === 'make' ? '🔨<span>X 작업대</span>' : shopNear === 'furn' ? '🪑<span>X 공방 작업대</span>' : shopNear === 'town' ? '🎨<span>X 꾸미기 작업대</span>' : shopNear === 'home' ? '🏠<span>X 내 집 짓기</span>' : shopNear === 'deco' ? '🪑<span>X 꾸미기</span>' : grab ? `${FRUIT_ICON[drops.get(grab.id)?.f] ?? (WOOD_BY_ID[drops.get(grab.id)?.f] ? '🪵' : '🪨')}<span>X 줍기</span>` : site ? '🔨<span>X 공사</span>' : '🌳<span>X 흔들기</span>';
+    const label = catchable ? '🤲<span>X 잡기</span>' : door?.salon ? `${door.salon === 'salonIn' ? '💇' : '🚪'}<span>F ${door.salon === 'salonIn' ? '미용실 들어가기' : '나가기'}</span>` : chairNear ? '💇<span>X 의자에 앉기</span>' : seatHere ? '🪑<span>X 앉기</span>' : door ? (shut === 2 ? '🔒<span>닫힘</span>' : `🚪<span>F ${door.in ? '들어가기' : '나가기'}</span>`) : shopNear === 'shop' ? '🛒<span>X 상점</span>' : shopNear === 'make' ? '🔨<span>X 작업대</span>' : shopNear === 'furn' ? '🪑<span>X 공방 작업대</span>' : shopNear === 'town' ? '🎨<span>X 꾸미기 작업대</span>' : shopNear === 'home' ? '🏠<span>X 내 집 짓기</span>' : shopNear === 'deco' ? '🪑<span>X 꾸미기</span>' : grab ? `${FRUIT_ICON[drops.get(grab.id)?.f] ?? LOOT_BY_ID[drops.get(grab.id)?.f]?.icon ?? (WOOD_BY_ID[drops.get(grab.id)?.f] ? '🪵' : '🪨')}<span>X 줍기</span>` : site ? '🔨<span>X 공사</span>' : '🌳<span>X 흔들기</span>';
     // 공사 창을 연 채 표지판에서 멀어지면 닫는다
     if (buildOpen) { const g = signOf(buildOpen); if (onField || Math.hypot(me.x - g.x, me.z - g.z) > BUILD_REACH + 1.5) closeBuild(); }
     if (ui.pickBtn.dataset.label !== label) { ui.pickBtn.dataset.label = label; ui.pickBtn.innerHTML = label; }
