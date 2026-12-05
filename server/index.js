@@ -20,7 +20,7 @@ import { setupParty } from './party.js';
 import { setupRace } from './race.js';
 import { setupDuel } from './duel.js';
 import { setupDungeon } from './dungeon.js';
-import { inDungeon } from '../shared/dungeon.js';
+import { inDungeon, dgMobOf } from '../shared/dungeon.js';
 import { inArena, duelSlot } from '../shared/duel.js';
 import { PARTY_SHARE } from '../shared/party.js';
 import { MONEY_MAX, ownList, ownText, bagRoom, BAG_INF } from '../shared/shop.js';
@@ -44,7 +44,7 @@ const PVP_CUFF = 60 * 1000;
 const MON_FORGET = 12000;
 const BOSS_FORGET = 90000; // 보스(id 가 b 로 시작)는 싸움이 길고 체력이 서서히 차므로 오래 기억
 const BOSS_SPILL_GAP = 10000; // 보스 졸개 소환 사이 최소 간격 (ms)
-const forgetOf = (id) => (id[0] === 'b' ? BOSS_FORGET : MON_FORGET);
+const forgetOf = (id) => (id[0] === 'b' || dgMobOf(id)?.mob.boss ? BOSS_FORGET : MON_FORGET); // 필드보스·던전 보스(애기곰)는 기여도를 오래 기억
 const MON_KILL_DUP = 3000;
 // 몬스터 맡기기 (monNear·monOwn·monSync): 이만큼(m) 안의 몬스터만 맡음 · 맡은 학생보다 이만큼(m) 더 가까워야 넘김 · 이만큼(ms) 소식이 없으면 풀어 줌
 const MON_CLAIM = 30;

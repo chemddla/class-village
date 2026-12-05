@@ -221,6 +221,7 @@ export const MONSTERS = {
   banjjok: { name: '반쪽이', lv: 3, hp: 165, atk: 29, def: 10, eva: 0, crit: 0.05, xp: 40, el: 'ground' }, // 납작한 몸통: 맷집이 가장 좋지만 피하지는 못함
   kkakkak: { name: '깍깍이', lv: 3, hp: 110, atk: 32, def: 2, eva: 0.12, crit: 0.1, xp: 33, el: 'neutral' }, // 까치 깡패: 부리가 매섭고 날쌤
   chul: { name: '철필통대장', lv: 15, hp: 520, atk: 60, def: 10, eva: 0, crit: 0.1, xp: 300, el: 'ground' }, // 필드보스 (들판 북서쪽 끝 FIELD_BOSS 자리에 Lv20 으로): 크고 단단, 피하지는 못함
+  aegom: { name: '애기곰', lv: 10, hp: 900, atk: 52, def: 6, eva: 0.03, crit: 0.1, xp: 220, el: 'ground' }, // 들판 던전 '애기곰의 숲길' 보스 (난이도마다 Lv10·15·20·25): 철필통대장보다 체력이 훨씬 많음
   haak: { name: '하악냥', lv: 4, hp: 125, atk: 36, def: 3, eva: 0.15, crit: 0.15, xp: 40, el: 'fire' }, // 고양이: 가장 날쌔고 할퀴기가 매서움
 };
 // 레벨이 다른 몬스터: 위 값은 그 종류의 기본 레벨(lv) 값이고, 레벨이 그보다 1 높을 때마다

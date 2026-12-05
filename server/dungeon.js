@@ -168,6 +168,7 @@ export function setupDungeon(room) {
       const r = runs[m.slot];
       if (r.diff < 0 || !r.started || r.dead.has(m.i) || m.mob.zone > r.open) return;
       r.dead.add(m.i);
+      if (m.mob.boss) tell(m.slot, 'dgMsg', '🏆 애기곰을 쓰러뜨렸어요! 입구 포탈로 나가요');
       const open = dgOpenCount(r.dead, true);
       if (open !== r.open) {
         r.open = open;

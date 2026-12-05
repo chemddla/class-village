@@ -29,7 +29,7 @@ import { createParty } from './party.js';
 import { createRace } from './race.js';
 import { inRace } from '../../shared/race.js';
 import { createDungeon } from './dungeon.js';
-import { inDungeon, dgSlot, DG_MOBS, DG_GATES, DG_ELITE, dgMobId, dgMobLv, dgMobMul, dgWorld, dgExitPortal, DG_PORTAL } from '../../shared/dungeon.js';
+import { inDungeon, dgSlot, DG_MOBS, DG_ZONES, DG_GATES, DG_ELITE, dgMobId, dgMobLv, dgMobMul, dgWorld, dgExitPortal, DG_PORTAL } from '../../shared/dungeon.js';
 import { createDuel, coverRay } from './duel.js';
 import { createFpsBow } from './fps-bow.js';
 import { createClouds } from './clouds.js';
@@ -45,6 +45,7 @@ import { FX } from './fx.js';
 import { canvasTexture } from './villager/textures.js';
 import { createPlazaMonsters } from './monsters/plaza-monsters.js';
 import { createChulBoss } from './monsters/chul.js';
+import { createAegomBoss } from './monsters/aegom.js';
 import { createArrows } from './arrows.js';
 import { createNets } from './net-throw.js';
 import { setupJoin } from './join.js';
@@ -1221,6 +1222,7 @@ function dgRemove(m) {
   const i = dungeonMonsters.indexOf(m);
   if (i >= 0) dungeonMonsters.splice(i, 1);
   m.root.removeFromParent();
+  m.dispose?.(); // 보스: 땅에 그린 꿀 웅덩이·예고까지
 }
 function dgFill() {
   const k = dungeon.slot;
@@ -1239,11 +1241,27 @@ function dgMake(i) {
   if (k < 0 || diff < 0) return;
   const d = DG_MOBS[i];
   const at = dgWorld(k, d.dx, d.dz);
+  if (d.boss) { // 곰굴 보스 애기곰: 굴 안쪽에서 입구 쪽(+z)을 보고 잠. 곰굴 빈터가 싸움터
+    const zn = DG_ZONES[d.zone];
+    const b = createAegomBoss(scene, { ...monsterOpts, id: dgMobId(k, i), x: at.x, z: at.z, heading: 0, arena: { ...dgWorld(k, zn.dx, zn.dz), r: zn.r }, lv: dgMobLv(i, diff), hpMul: dgMobMul(i, n),
+      onSlow: honeySlow });
+    Object.assign(b, { dgI: i, dgSlot: k, dgDiff: diff, dgN: n });
+    b.root.visible = onDungeon;
+    dungeonMonsters.push(b);
+    return;
+  }
   const m = createPlazaMonsters(scene, { ...monsterOpts, id: dgMobId(k, i), x: at.x, z: at.z, r: d.r, kind: d.kind, lv: dgMobLv(i, diff), temper: 'aggro', phase: i * 7.3 + 5,
     stay: true, hpMul: dgMobMul(i, n), grow: d.elite ? DG_ELITE.size : 1 });
   Object.assign(m, { dgI: i, dgSlot: k, dgDiff: diff, dgN: n });
   m.root.visible = onDungeon;
   dungeonMonsters.push(m);
+}
+// 애기곰의 꿀 웅덩이를 밟음: sec 초 동안 걸음이 느려진다 (처음 밟을 때만 알림)
+const HONEY_SLOW = 0.5;
+function honeySlow(sec) {
+  const now = performance.now();
+  if (!(local.slowUntil > now)) toast('🍯 끈적끈적 꿀을 밟았어요! 잠깐 느려져요');
+  local.slowUntil = now + sec * 1000;
 }
 // 마을 몬스터: 마을 곳곳 풀밭에 드문드문 한 마리씩 (shared/world.js VILLAGE_MOBS). 들판 몬스터처럼 첫 화면 뒤에 한 마리씩 만든다
 const villageMonsters = [];
@@ -4705,7 +4723,7 @@ function updateMe(dt) {
     const sn = Math.sin(moveYaw());
     const wx = inp.x * c + inp.z * sn;
     const wz = -inp.x * sn + inp.z * c;
-    const speed = local.crouch ? WALK_SPEED * FPS.crouchSpeed : (inp.run ? RUN_SPEED : WALK_SPEED * Math.max(0.45, inp.mag)) * race.slow() * (onRace || onArena ? 1 : ab.move); // 경주장에서 친구에게 잡히면 느려진다 · 도적 패시브(바람 걸음)는 경주장·대결장 밖에서만
+    const speed = local.crouch ? WALK_SPEED * FPS.crouchSpeed : (inp.run ? RUN_SPEED : WALK_SPEED * Math.max(0.45, inp.mag)) * race.slow() * (onRace || onArena ? 1 : ab.move) * (local.slowUntil > performance.now() ? HONEY_SLOW : 1); // 경주장에서 친구에게 잡히면 느려진다 · 도적 패시브(바람 걸음)는 경주장·대결장 밖에서만
     const extra = lifeSpots.length ? [...LIFE_COLLIDERS] : [];
     for (const m of hereMonsters()) extra.push(...m.colliders()); // 날개콩은 지나갈 수 없음
     for (const { char } of others.values()) extra.push({ x: char.x, z: char.z, r: PLAYER_RADIUS });

@@ -13,6 +13,7 @@ import { eraserChunk, eraserSleeve } from './monsters/banjjok.js';
 import { PINK, csm, bump, hBlink, catEars, catFace, catTail, makeHaak, HAAK_MOTIONS, HAAK_EYES } from './monsters/haaknyang.js';
 import { makePigeon, GUGU_MOTIONS, STAND_Y, foldWings, waddle, gBlink, gease, gseg, poseSmoother } from './monsters/gugu.js';
 import { makeChulBody, CHUL_MOTIONS } from './monsters/chul.js';
+import { makeAegomBody, AEGOM_MOTIONS, AEGOM_LINE, AEGOM_BABY, POT_STYLES } from './monsters/aegom.js';
 import { makeJjaek, JJAEK_MOTIONS, jReset, jStand } from './monsters/jjaek.js';
 import { makeMagpie, caw, makeKkakkak, KKAK_MOTIONS, kReset, kPhase, kStand, kPuff, createKkakkak, KKAK_STATES } from './monsters/kkakkak.js';
 
@@ -5387,6 +5388,17 @@ const chul = CHUL_MOTIONS.map((m) => () => {
   return { g: P.g, name: m.name, desc: m.desc, update(t) { P.reset(); m.fn(P, m.loop ? t : t % m.period); P.drawFace(); } };
 });
 
+// ── 애기곰 모션 시안 (monsters.html?set=aegom): 들판 던전 보스. 게임에 쓸 몸·동작(monsters/aegom.js)을 하나씩 반복 ──
+const aegom = AEGOM_MOTIONS.map((m) => () => {
+  const P = makeAegomBody({ line: AEGOM_LINE / AEGOM_BABY }); // 애기곰 크기로 줄여도 윤곽선 굵기는 그대로
+  return { g: P.g, name: m.name, desc: m.desc, update(t) { P.reset(); m.fn(P, m.loop ? t : t % m.period); P.drawFace(); } };
+});
+
+// ── 애기곰 꿀단지 시안 (monsters.html?set=aegomPot): 꿀단지 모양 고르기. 곰이 서 있고 옆 땅에 꿀단지 ──
+const aegomPot = POT_STYLES.map((st) => () => {
+  const P = makeAegomBody({ line: AEGOM_LINE / AEGOM_BABY, potStyle: st.key });
+  return { g: P.g, name: st.name, desc: st.desc, update(t) { P.reset(); P.potGround(0.06, 0.2); P.pot.rotation.y = -0.4; P.blink(t % 3.2 > 3.05 ? 1 : 0); P.drawFace(); } };
+});
 // ── 짹짹이 어울림 시안 (monsters.html?set=jjaekWith): 들판 입구의 하찮은 참새가 다른 몬스터들과 어울리는 합동 모션 ──
 // 날개콩 귀찮게 하기 · 하악냥 따돌리기 · 반쪽이 파먹기 · 깍깍이에게 쫓겨나기 · 끄레용이 갈색 칠해 주기 · 구구 타고 날기 · 똑딱이 꼭지 쿡쿡
 const jjaekWith = [];
@@ -6002,6 +6014,8 @@ const SETS = {
   crayon: { list: crayon, title: '크레파스 몬스터 시안', link: '?set=crayon', dist: 2.6 }, // 한 줄로 앞에서 봐야 얼굴·자세가 보임
   pilbox: { list: pilbox, title: '필통대장 시안', link: '?set=pilbox', cols: 3, scale: 2.4, spacing: 1.4, rowGap: 1.5, dist: 5 }, // 들판 필드보스 후보: 크게 두 줄
   chul: { list: chul, title: '철필통대장 모션 시안', link: '?set=chul', cols: 4, spacing: 1.0, rowGap: 1.25, dist: 5.2 }, // 보스라 크게 세 줄
+  aegomPot: { list: aegomPot, title: '애기곰 꿀단지 시안', link: '?set=aegomPot', sizeK: AEGOM_BABY, cols: 3, spacing: 1.3, rowGap: 1.6, dist: 5 },
+  aegom: { list: aegom, title: '애기곰 모션 시안', link: '?set=aegom', sizeK: AEGOM_BABY, cols: 5, spacing: 1.3, rowGap: 1.6, dist: 8, onlyFront: true, onlySpacing: 2.2 }, // &only 때는 앞모습으로 나란히 (몸 모양 보기) // 던전 보스: 키가 학생의 약 1.8배 (구르기·던지기가 앞으로 나가 넓게)
   guguHaak: { list: guguHaak.map(pigeonLine), title: '구구·하악냥 어울림 시안', link: '?set=guguHaak', spacing: 0.9 }, // 둘이 같이 뛰노는 자리가 넓어 띄워 놓음
   jjaek: { list: jjaek.map(pigeonLine), title: '짹짹이 시안', link: '?set=jjaek', cols: 5 },
   jjaekWith: { list: jjaekWith.map(pigeonLine), title: '짹짹이 어울림 시안', link: '?set=jjaekWith', cols: 4, scale: 1.3, spacing: 1.15, rowGap: 1.25, dist: 5.2 }, // 상대가 달리고 날아다녀 작게·넓게 두 줄 (하악냥이 쫓는 원이 옆 장면에 안 들어가게) (하나씩 크게 보려면 &only=이름)
@@ -6018,6 +6032,7 @@ const GROUPS = [
   ['깍깍이', ['kkakkak', 'kkakkakLook', 'kkakkakWith', 'kkakkakGame']],
   ['짹짹이', ['jjaek', 'jjaekLook', 'jjaekWith']],
   ['철필통대장', ['chul']],
+  ['애기곰', ['aegom', 'aegomPot']],
   ['후보', ['basic', 'field', 'stationery', 'school', 'eraser', 'crayon', 'cat', 'pigeon', 'magpie', 'pilbox']],
 ];
 const setLink = (k) => (k === cur ? `<b>${SETS[k].title.replace(' 시안', '')}</b>` : `<a href="${SETS[k].link}">${SETS[k].title.replace(' 시안', '')}</a>`);
@@ -6029,7 +6044,7 @@ const built = SETS[cur].list.map((make) => make()).filter((m) => !ONLY || ONLY.i
 const COLS = ONLY ? built.length : SETS[cur].cols ?? built.length; // 한 줄에 몇 마리
 const ROWS = Math.ceil(built.length / COLS);
 const GRID = ROWS > 1;
-const SPACING = SETS[cur].spacing ?? (GRID ? 0.6 : 0.36);
+const SPACING = (ONLY && SETS[cur].onlySpacing) || (SETS[cur].spacing ?? (GRID ? 0.6 : 0.36));
 const MON_SCALE = SETS[cur].scale ?? (GRID ? 2.4 : 1.5); // 한 줄일 땐 주민 무릎 높이쯤
 const ROW_GAP = SETS[cur].rowGap ?? 1.1;
 const startX = -(COLS * SPACING) / 2;
@@ -6045,8 +6060,8 @@ built.forEach((m, i) => {
   const row = Math.floor(i / COLS), col = i % COLS;
   m.g.position.x = startX + col * SPACING + (GRID ? SPACING / 2 : 0);
   m.g.position.z = GRID ? (row - (ROWS - 1) / 2) * ROW_GAP : 0;
-  m.g.scale.setScalar(ONLY ? 3.2 : MON_SCALE);
-  if (ONLY || SETS[cur].side) m.g.rotation.y = -1.35; // 다리 움직임·몸 비율이 잘 보이게 거의 옆모습으로
+  m.g.scale.setScalar((ONLY ? 3.2 : MON_SCALE) * (SETS[cur].sizeK ?? 1)); // sizeK: 세트마다 몸 크기 배율 (애기곰은 작게)
+  if ((ONLY && !SETS[cur].onlyFront) || SETS[cur].side) m.g.rotation.y = -1.35; // 다리 움직임·몸 비율이 잘 보이게 거의 옆모습으로
   m.g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   scene.add(m.g);
 });
@@ -6085,7 +6100,7 @@ function resize() {
   // 좁은 화면에서도 모두 들어오게 뒤로 물러남
   const near = Number(new URLSearchParams(location.search).get('dist')) || (SETS[cur].dist ?? 3.6); // &dist=1 처럼 가까이서 보기
   const dist = Math.max(near, near * (1.7 / camera.aspect));
-  controls.maxDistance = Math.max(6, dist); // 넓은 시안은 더 물러날 수 있게
+  controls.maxDistance = Math.max(14, dist * 2); // 마음껏 물러나 여러 마리를 한눈에 볼 수 있게
   camera.position.sub(controls.target).setLength(dist).add(controls.target);
   camera.updateProjectionMatrix();
 }

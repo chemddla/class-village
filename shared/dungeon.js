@@ -16,7 +16,8 @@
 // 8. 칸(DG_SLOTS)마다 판이 하나, 판마다 함께하는 사람(파티)이 정해진다. 들어가면 빈 칸을 새로 맡는다 (칸이 다 차면 못 들어감)
 // 9. 파티: 파티원이 들어가면 둘레(DG_ASK_NEAR m)의 파티원에게 '함께 갈까요?'를 묻는다. 출발 전이면 파티원은 그 판에 함께 들어간다
 //    (포탈에 들어서도 출발 전인 파티원의 판이 있으면 그리로). 한 판은 DG_MAX 명까지. 출발하면 더는 못 들어온다
-// 다음 단계: 보스 애기곰 (설계 문서 6장)
+// 10. 곰굴(마지막 구역)의 보스 애기곰 (DG_BOSS): 쓰러뜨리면 판을 깬 것. 곰굴을 벗어나면 보스는 제자리로 돌아가 체력이 찬다
+//     보스 몸·동작·싸움은 client/src/monsters/aegom.js (맡은 화면 하나가 패턴을 고르고 다른 화면은 따라 그린다)
 //
 // 좌표: 던전 칸(DG_SLOTS)마다 같은 모양을 x 만 옮겨 놓는다. 구역·몬스터 자리는 칸 가운데(slot x, DG.z)에서 잰 값
 // 들판(inField: z > 134)과 z 범위가 같아 던전 안도 '들판'으로 친다 (파티·들판 걸음 퀘스트가 그대로 된다). 들판 숲은 x 101m 안쪽이라 겹치지 않는다
@@ -58,13 +59,16 @@ export const DG_ZONES = [
   { name: '꿀나무 언덕', dx: 6, dz: -40, r: 10, mobs: [
     [-5, 0, 1.6, ['kkakkak', 4], ['kkakkak', 4]], [4, -4, 1.6, ['haak', 4], ['haak', 4]], [3, 4, 1.6, ['banjjok', 4], ['banjjok', 4]],
   ] },
-  { name: '곰굴', dx: -2, dz: -70, r: 12, mobs: [] }, // 보스방 (애기곰은 4단계에서)
+  { name: '곰굴', dx: -2, dz: -70, r: 12, mobs: [[0, -3, 0, ['aegom', 5, 'boss']]] }, // 보스방: 애기곰이 굴 안쪽에서 꿀단지를 안고 잔다 (레벨 = 입장 레벨 + 5)
 ];
 export const DG_GATES = DG_ZONES.length - 1; // 문 수 (구역 사이마다 하나)
 
 // 몬스터 한 마리씩 (칸과 상관없이 같은 차례): 구역 · 종류 · 레벨 더하기 up · 도는 가운데 dx, dz (칸 가운데에서) · 반지름 r
 export const DG_MOBS = DG_ZONES.flatMap((zn, zone) => zn.mobs.flatMap(([x, z, r, ...mobs]) =>
-  mobs.map(([kind, up, tag], k) => ({ zone, kind, up, elite: tag === 'elite', dx: zn.dx + x, dz: zn.dz + z, r: k ? r / 2 : r }))));
+  mobs.map(([kind, up, tag], k) => ({ zone, kind, up, elite: tag === 'elite', boss: tag === 'boss', dx: zn.dx + x, dz: zn.dz + z, r: k ? r / 2 : r }))));
+// 보스 애기곰의 차례 (곰굴 구역) · 보스 싸움터 = 곰굴 빈터 (벗어나면 보스가 제자리로 돌아가 체력이 참)
+export const DG_BOSS = DG_MOBS.findIndex((m) => m.boss);
+export const DG_BOSS_ZONE = DG_ZONES.length - 1;
 // i 번 몬스터의 체력·경험치 배수 (정예 · 함께 들어간 사람 수 n)
 export const dgMobMul = (i, n) => (DG_MOBS[i].elite ? DG_ELITE.hp : 1) * dgCrowd(n);
 // 그 난이도에서 i 번 몬스터 레벨

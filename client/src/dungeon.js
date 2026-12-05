@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FIELD_DG_GATE } from '../../shared/world.js';
-import { DG, DG_SLOTS, DG_ZONES, DG_LINKS, DG_GATES, DG_PATH, DG_LONG, DG_MOBS, DG_DIFFS, dgMobLv, dgExitPortal, dungeonBlocked, DG_OPEN } from '../../shared/dungeon.js';
+import { DG, DG_SLOTS, DG_ZONES, DG_LINKS, DG_GATES, DG_PATH, DG_LONG, DG_MOBS, DG_DIFFS, DG_BOSS, dgMobLv, dgExitPortal, dungeonBlocked, DG_OPEN } from '../../shared/dungeon.js';
 import { toon, swayToon, paint, vertexColorToon, addOutline, tiled, instancedCells } from './materials.js';
 import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry } from './village.js';
 import { propParts } from './props.js';
@@ -288,7 +288,8 @@ export function createDungeon({ scene, field, onPick, onGo, onJoin, onLeave }) {
       const tag = `<i>${D.icon} ${D.name}</i>`;
       const time = `&nbsp;&nbsp;⏱ ${mmss(Math.max(0, endAt - performance.now()))}`;
       if (!started) text = `${tag} 입구 · 함께 <b>${n}</b>명 · 출발하면 1구역 길이 열려요${time}`;
-      else if (open >= DG_GATES) text = `${tag} 🐻 ${DG_ZONES.at(-1).name} · 애기곰은 아직 굴 속에서 자고 있어요 (곧 만나요!)${time}`;
+      else if (dead.has(DG_BOSS)) text = `${tag} 🏆 애기곰을 쓰러뜨렸어요! 입구 포탈로 나가요${time}`;
+      else if (open >= DG_GATES) text = `${tag} 🐻 ${DG_ZONES.at(-1).name} · 보스 <b>애기곰</b> Lv ${dgMobLv(DG_BOSS, d)}${time}`;
       else text = `${tag} ${open}구역 · ${DG_ZONES[open].name}&nbsp;&nbsp;남은 몬스터 <b>${zoneLeft(open, dead)}</b> / ${zoneAll(open)}${time}`;
     } else if (on) text = `🌲 ${DG.name}`;
     if (text !== hudText) { hudText = text; hud.innerHTML = text; }

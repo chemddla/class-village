@@ -165,3 +165,18 @@ assert.equal(DG_MOBS[elites[0]].zone, 3, '정예는 3구역');
 assert.equal(dgMobMul(elites[0], 2), DG_ELITE.hp * 1.5);
 assert.equal(dgMobMul(0, 1), 1);
 console.log('dungeon.check (출발·정예·사람 수): ok');
+
+// 보스: 곰굴에 애기곰 하나 · 난이도마다 Lv 10·15·20·25 · 보스는 문 수를 세지 않는다 (곰굴은 마지막 구역)
+import { DG_BOSS, DG_BOSS_ZONE } from './dungeon.js';
+assert.equal(DG_MOBS.filter((m) => m.boss).length, 1, '보스는 하나');
+assert.equal(DG_MOBS[DG_BOSS].kind, 'aegom');
+assert.equal(DG_MOBS[DG_BOSS].zone, DG_BOSS_ZONE);
+assert.equal(DG_BOSS_ZONE, DG_GATES, '곰굴은 마지막 구역 (뒤에 문이 없다)');
+assert.deepEqual(DG_DIFFS.map((_, d) => dgMobLv(DG_BOSS, d)), [10, 15, 20, 25]);
+assert.equal(monsterStats('aegom', 25).hp, 3060, '매우 어려움 애기곰 체력 (설계 문서 4장)');
+assert.ok(monsterStats('aegom', 20).hp > monsterStats('chul', 20).hp * 2, '같은 Lv20 이면 철필통대장보다 훨씬 단단');
+{
+  const all = new Set(DG_MOBS.map((_, i) => i).filter((i) => i !== DG_BOSS));
+  assert.equal(dgOpenCount(all), DG_GATES, '구역 몬스터를 다 잡으면 곰굴까지 열림 (보스는 세지 않음)');
+}
+console.log('dungeon.check (보스): ok');
