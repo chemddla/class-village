@@ -120,3 +120,16 @@ assert.ok(abilitiesOf(statsOf(10, 'archer'), 10, 'archer').spread < abilitiesOf(
   assert.equal(shareXp(() => 20, new Map(), new Map()).size, 0);
 }
 console.log('world.check (스텟): ok');
+// 속성: 앞이 뒤에 강하다 (물 → 불 → 풀·얼음, 풀 → 땅 → 전기 → 물, 얼음 → 용 → 어둠 → 무속성)
+{
+  const { elemMult, ELEMENTS, ELEM_BEATS, MONSTERS: M } = await import('./world.js');
+  assert.equal(elemMult('fire', 'grass'), 2); assert.equal(elemMult('fire', 'ice'), 2); assert.equal(elemMult('fire', 'water'), 0.5);
+  assert.equal(elemMult('water', 'fire'), 2); assert.equal(elemMult('electric', 'water'), 2); assert.equal(elemMult('ground', 'electric'), 2);
+  assert.equal(elemMult('grass', 'ground'), 2); assert.equal(elemMult('ice', 'dragon'), 2); assert.equal(elemMult('dragon', 'dark'), 2);
+  assert.equal(elemMult('dark', 'neutral'), 2); assert.equal(elemMult('neutral', 'dark'), 0.5);
+  assert.equal(elemMult('neutral', 'neutral'), 1); assert.equal(elemMult('fire', 'fire'), 1); assert.equal(elemMult('fire', 'ground'), 1);
+  assert.equal(elemMult(), 1);
+  for (const [a, list] of Object.entries(ELEM_BEATS)) { assert.ok(ELEMENTS[a]); for (const d of list) assert.ok(ELEMENTS[d]); }
+  for (const [k, m] of Object.entries(M)) assert.ok(ELEMENTS[m.el], `${k} 속성`);
+  console.log('world.check (속성): ok');
+}

@@ -96,7 +96,7 @@ const Player = schema({
   c: 'uint32', // 가진 돈 (C). 상점 계산대에서 물건을 팔아 번다 (server/shop.js)
   own: 'string', // 가진 도구 이름을 쉼표로 ('axe,net'). 처음에는 아무것도 없고 상점에서 사거나 작업대에서 만든다
   up: 'string', // 돌로 바꾼 도구·무기 종류를 쉼표로 ('axe,woodSword'). 손에 든 모양이 돌이 되고 더 좋아진다 (shared/world.js STONE_UP)
-  sk: 'string', // 배운 스킬 id 를 쉼표로 ('strike'). 스킬 퀘스트를 깨면 배우고, 모험가 스킬은 전직하면 사라진다 (server/shop.js)
+  sk: 'string', // 배운 스킬 id 를 쉼표로 ('strike'). 스킬 퀘스트를 깨면 배우고, 강타는 전직하면 직업 강타로 바뀐다 (server/shop.js · shared/world.js skillOf)
   bl: 'uint8', // 인벤토리 가방 Lv (0 = 처음 가방). 작업장에서 다음 Lv 가방을 만들면 오르고 가방 칸이 는다 (shared/shop.js bagSlots)
   qk: 'uint8', // 강타 스킬 퀘스트: 퀘스트 레벨 몬스터를 쓰러뜨린 수 (SKILL_QUESTS)
   pk: 'uint16', // 직업 패시브 스킬 퀘스트: 쌓은 양 (PASSIVE_QUESTS: 받은 피해·치명타 횟수·준 피해·들판에서 움직인 거리, 전직한 뒤 Lv 15부터 셈)
@@ -1128,7 +1128,7 @@ class VillageRoom extends Room {
       const becomeJob = (job) => {
         p.job = job;
         p.own = ownText([...ownList(p.own).filter((k) => k !== 'club'), JOBS[job].weapon]);
-        p.sk = skillList(p.sk).filter((k) => SKILLS[k]?.job === job).join(',');
+        p.sk = skillList(p.sk).filter((k) => k === 'strike' || SKILLS[k]?.job === job).join(','); // 강타는 직업 강타로 바뀌어 남는다
         p.pk = 0; // 패시브 퀘스트는 직업마다 처음부터
       };
       const jobCmd = FREE_LOOK && Object.hasOwn(JOB_CMD, t) && JOB_CMD[t];

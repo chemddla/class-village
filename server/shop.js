@@ -3,7 +3,7 @@
 //   학생 → 서버  sell: [물건 id, 개수] · buy: [상품 id, 개수] · make: 만들 것 id (작업장 터의 작업대) · toolBroke: 도구 이름 (다 닳아 부서짐)
 //                tut: 튜토리얼에서 다 한 단계 수 (저장만 한다)
 //   서버 → 학생  sold: [물건 id, 개수, 받은 C] · bought: [상품 id, 개수, 쓴 C] · made: 만든 것 id · shopNo: 못 한 까닭
-import { fromCm, levelOf, SKILLS, SKILL_QUESTS, PASSIVE_LV, JOB_LEVEL, passiveId, monsterStats, MONSTERS, XP, TUT_STEPS, upList } from '../shared/world.js';
+import { fromCm, levelOf, SKILLS, SKILL_QUESTS, strikeQuest, skillOf, PASSIVE_LV, JOB_LEVEL, passiveId, monsterStats, MONSTERS, XP, TUT_STEPS, upList } from '../shared/world.js';
 import { SHOP_COUNTER, WORKBENCH, SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText } from '../shared/shop.js';
 import { pickMat, buildLevel } from '../shared/ages.js';
 
@@ -14,13 +14,13 @@ const SHOP_GAP = 200; // 너무 빠른 연속 사고팔기는 무시 (ms)
 // 배운 스킬: 서버 Player.sk 는 쉼표로 이은 스킬 id ('strike')
 export const skillList = (s) => String(s ?? '').split(',').filter((k) => Object.hasOwn(SKILLS, k));
 // 스킬 퀘스트: 레벨이 되고 아직 안 배웠으면 열려 있다
-//   강타 (Player.qk 가 쓰러뜨린 수): 모험가만
+//   강타 (Player.qk 가 쓰러뜨린 수): 누구나 (전직했으면 직업 강타로 배운다: 몽둥이 대신 그 직업 무기를 가져야 한다, strikeQuest)
 //   직업 패시브 (Player.pk 가 쌓은 양, PASSIVE_QUESTS): 전직한 뒤 PASSIVE_LV 부터, 지금 직업의 패시브
-const questOpen = (p, id) => !!id && (SKILLS[id].job === '' ? !p.job : p.job === SKILLS[id].job) && levelOf(p.xp).lv >= SKILLS[id].lv && !skillList(p.sk).includes(id);
+const questOpen = (p, id) => !!id && (SKILLS[id].job === '' || p.job === SKILLS[id].job) && levelOf(p.xp).lv >= SKILLS[id].lv && !skillList(p.sk).includes(id);
 const learn = (p, id) => { p.sk = [...skillList(p.sk), id].join(','); };
 // 다 했고 필요한 도구도 가졌으면 배운다 (몬스터를 쓰러뜨릴 때와 도구를 만들 때, 경험치가 오를 때 본다)
 export function checkQuest(p) {
-  const q = SKILL_QUESTS.strike;
+  const q = strikeQuest(p.job);
   if (questOpen(p, 'strike') && p.qk >= q.n && hasTool(p, q.need)) learn(p, 'strike');
   const id = passiveId(p.job);
   if (questOpen(p, id) && p.pk >= SKILL_QUESTS[id].n) learn(p, id);
@@ -65,7 +65,7 @@ export function questClearAll(p, becomeJob, pickJob) {
     p.tut = TUT_STEPS;
     done.push('튜토리얼');
   }
-  if (questOpen(p, 'strike')) { p.qk = SKILL_QUESTS.strike.n; learn(p, 'strike'); done.push('강타 스킬'); }
+  if (questOpen(p, 'strike')) { p.qk = SKILL_QUESTS.strike.n; learn(p, 'strike'); done.push(`${skillOf('strike', p.job).name} 스킬`); }
   if (!p.job && lv() >= JOB_LEVEL && pickJob) { becomeJob(pickJob); done.push('전직'); }
   const id = passiveId(p.job);
   if (questOpen(p, id)) { p.pk = SKILL_QUESTS[id].n; learn(p, id); done.push(`${SKILLS[id].name} 스킬`); }
@@ -153,10 +153,9 @@ export function setupShop(room) {
       }
     }
     if (r.job && !p.job) {
-      // 전직 퀘스트: 직업 무기를 처음 만들면 그 직업이 된다. 몽둥이는 거둬 가고, 모험가 스킬(강타)은 사라진다
+      // 전직 퀘스트: 직업 무기를 처음 만들면 그 직업이 된다. 몽둥이는 거둬 가고, 배운 강타는 직업 강타(강베기·관통 화살·명상·올려베기)로 바뀐다 (skillOf)
       p.job = r.job;
       own.splice(0, own.length, ...own.filter((t) => t !== 'club'));
-      p.sk = skillList(p.sk).filter((k) => SKILLS[k].job).join(',');
     }
     if (r.bag) p.bl = r.bag; // 가방: 바로 칸이 는다
     if (r.stock) p.bag.set(r.stock, (p.bag.get(r.stock) ?? 0) + 1); // 나무 그물처럼 가방에 드는 1회용
@@ -165,7 +164,7 @@ export function setupShop(room) {
       if (!own.includes(r.up)) p.own = ownText([...own, r.up]);
     }
     if (r.tool) p.own = ownText([...own, r.tool]); // 화살처럼 도구가 아닌 것은 화면이 받아 넣는다 (화살은 아직 브라우저에 저장)
-    checkQuest(p); // 몽둥이를 만들어 강타 퀘스트가 끝날 수도 있다
+    checkQuest(p); // 몽둥이(전직했으면 직업 무기)를 만들어 강타 퀘스트가 끝날 수도 있다
     client.send('made', id);
   });
 

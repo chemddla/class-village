@@ -454,6 +454,24 @@ function fireFromRaised(size) {
 }
 // 활 강타(스킬): draw 초 동안 끝까지 당기고, rel 초에 기를 다 모은다 (그 뒤로는 A를 뗄 때까지 버틴다). 놓은 뒤 back 초 동안 팔을 내린다
 export const BOW_STRIKE = { draw: 0.3, rel: 0.95, back: 0.4 };
+// 연사(스킬): 처음 draw 초 동안 끝까지 당기고, shots 초마다 놓는다. 놓은 뒤 다음 화살은 back 초 만에 손을 시위로 되돌려(re) 다시 당긴다
+// 마지막 화살을 놓은 뒤 end 초 동안 팔을 내린다
+export const VOLLEY = { draw: 0.22, shots: [0.24, 0.5, 0.76], re: 0.12, end: 0.4 };
+VOLLEY.dur = VOLLEY.shots[VOLLEY.shots.length - 1] + VOLLEY.end;
+// 연사 t초의 bowPose 진행도: 몸은 겨눈 자세 그대로, 오른손만 놓기(0.66 → 0.72) → 시위로 되돌아오기(→ 0.3) → 다시 당기기(→ 0.6)를 되풀이
+function volleyBow(t) {
+  const S = VOLLEY.shots;
+  if (t < S[0]) return 0.6 * Math.min(1, t / VOLLEY.draw);
+  let i = 0;
+  while (i + 1 < S.length && t >= S[i + 1]) i++;
+  const d = t - S[i];
+  if (i === S.length - 1) return 0.66 + 0.34 * Math.min(1, d / VOLLEY.end);
+  const gap = S[i + 1] - S[i] - 0.02; // 놓기 직전 0.02초는 다 당긴 채 버틴다
+  if (d < 0.05) return 0.66 + 0.06 * (d / 0.05);
+  if (d < 0.05 + VOLLEY.re * 0.5) return 0.72 - 0.42 * ((d - 0.05) / (VOLLEY.re * 0.5));
+  if (d < gap) return 0.3 + 0.3 * Math.min(1, (d - 0.05 - VOLLEY.re * 0.5) / (gap - 0.05 - VOLLEY.re * 0.5));
+  return 0.6;
+}
 export const BOW_PITCH ={ bowAir: 0.3, bowSlam: 0.5 }; // 점프 공격·더블 점프 공격이 화살을 아래로 기울이는 각 (약 17°·29°: 발밑이 아니라 앞쪽 멀리 꽂히게)
 
 // 두 점 사이 섞기 / 두 방향 사이를 원호로 섞기 (방향은 길이 1)
@@ -2161,6 +2179,8 @@ Object.assign(ACTIONS, {
   // bowShot 의 당기는 구간(0 → 0.6)과 놓는 구간(0.66 → 1)을 그대로 나눠 쓴다
   bowAim: { duration: 0.7, hold: true, equip: 'bow', fn: (u, P, fx) => bowPose(u * 0.6, P, fx) },
   bowRelease: { duration: 0.6, hitAt: 0.01, equip: 'bow', fn: (u, P, fx) => bowPose(0.66 + u * 0.34, P, fx) },
+  // 연사(궁수 스킬): 겨눈 채로 세 번 잇달아 쏜다 (hitAt 마다 화살 한 발)
+  bowVolley: { duration: VOLLEY.dur, hitAt: VOLLEY.shots.map((t) => t / VOLLEY.dur), equip: 'bow', fn: (u, P, fx) => bowPose(volleyBow(u * VOLLEY.dur), P, fx) },
   bowRelease2: { duration: 0.6, hitAt: 0.01, equip: 'bow', fn: (u, P, fx) => bowPose(0.66 + u * 0.34, P, fx) }, // 대결장 이어 쏘기 (bowRelease 와 번갈아: 이름이 같으면 새로 쏜 줄 모른다)
   // 대결장 앉아 쏘기: 무릎 꿇은 다리 그대로 위만 놓아 쏘는 동작 (일어서면 친구 화면에서 몸이 드러나 앉은 보람이 없다)
   kneelAim: { duration: 0.7, hold: true, equip: 'bow', fn: (u, P, fx) => { bowPose(u * 0.6, P, fx, { legs: false }); kneel(P); } }, // 앉은 채 겨누기 (bowAim 과 같이 당겨 버팀)
@@ -2238,6 +2258,15 @@ Object.assign(ACTIONS, {
     },
   },
   // 일반 공격: 지팡이를 머리 오른쪽 위로 대각선으로 들어 끝에 에너지를 모았다가(끝이 점점 밝아지며 살짝 떨림) 몸 가운데 정면으로 찔러 에너지 볼을 날린다
+  // 파이어볼(마법사 스킬): 마법 볼 쏘기와 같은 몸짓으로 조금 더 오래 모아(부르르 + 끝에 불빛) 화염 구체를 찔러 날린다
+  staffFireball: {
+    duration: 0.95 * 1.25, hitAt: 0.76, equip: 'staff',
+    fn(u, P, fx) {
+      ACTIONS.staffBolt.fn(u, P, fx);
+      fx.charge = u < 0.76 ? 0.9 * sm(u, 0.25, 0.6) : 0; // 지팡이 끝에 모이는 구체 (날아가는 볼과 같은 자리)
+      fx.fire = true;
+    },
+  },
   staffBolt: {
     duration: 0.95, hitAt: 0.76, equip: 'staff', // 쏘는 때: 관절이 따라와 완드가 앞으로 다 뻗은 뒤 (끝이 몸 가운데 정면)
     fn(u, P, fx) {
