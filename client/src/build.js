@@ -96,7 +96,7 @@ function fireRing(parts, cx, cz, R = 0.6) {
   }
   parts.push(paint(new THREE.CircleGeometry(R - 0.08, 16).rotateX(-Math.PI / 2).translate(cx, 0.012, cz), 0x4a3a30)); // 그을린 바닥
 }
-export { fireRing };
+export { fireRing, flower, rock, leafCluster, FLOWERS }; // 마을 꾸밈(client/src/decor.js)도 같은 모양을 쓴다
 function stoneBase(parts, W, D, dw = 0) {
   parts.push(box(W, 0.1, D, 0, 0.05, 0, 0x8f887d));
   let k = 0;

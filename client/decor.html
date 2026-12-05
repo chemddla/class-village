@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>마을 꾸밈 시안</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: 'Pretendard', 'Malgun Gothic', sans-serif; }
+  #c { width: 100%; height: 100%; display: block; }
+  .tag { position: absolute; transform: translate(-50%, 0); pointer-events: none; background: rgba(255,255,255,.88);
+    border: 2px solid #4a3525; border-radius: 10px; padding: 2px 8px; color: #4a3525; font-size: 12px; white-space: nowrap; }
+  #title { position: absolute; left: 16px; top: 12px; color: #4a3525; font-size: 20px; font-weight: 800; }
+  #title span { display: block; font-size: 13px; font-weight: 400; color: #8a6a55; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="title">마을 꾸밈 시안<span>마을회관 꾸미기 작업대에서 만드는 꾸밈 (줄마다 마을회관 Lv1 ~ Lv5) · 마우스로 돌려 보기 · 휠로 확대<br>한 줄씩 가까이: <a href="?row=0">Lv1</a> · <a href="?row=1">Lv2</a> · <a href="?row=2">Lv3</a> · <a href="?row=3">Lv4</a> · <a href="?row=4">Lv5</a> · <a href="?">전체</a></span></div>
+<script type="module" src="/src/decor-sketch.js"></script>
+</body>
+</html>

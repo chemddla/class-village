@@ -22,7 +22,7 @@ const treeName = (t) => WOOD_BY_ID[t].name.replace(' 목재', '');
 // ── 공방 작업대 창 ── tree: 고른 나무 · setTree(나무) · lv: 가구 공방 레벨 · shop: 상점 레벨
 export function renderFurnPanel(el, { bag, lv = 0, shop = 0, money = 0, tree, setTree, send }) {
   let h = `<h3>🪑 ${lv ? `가구 공방 Lv${lv}` : '공방 작업대'} <small>집 부품과 가구를 만들어요</small></h3>`;
-  if (!lv) h += '<p class="inv-help">🔒 가구 공방이 <b>Lv1</b>이 되면 집 부품을 만들 수 있어요.<br>가구 공방 표지판 앞에서 <b>F</b>를 눌러 친구들과 함께 지어요.</p>';
+  if (!lv) h += '<p class="inv-help">🔒 가구 공방이 <b>Lv1</b>이 되면 집 부품을 만들 수 있어요.<br>가구 공방 표지판 앞에서 <b>X</b>를 눌러 친구들과 함께 지어요.</p>';
   else if (lv < 5) h += '<p class="inv-help">가구 공방 레벨이 오르면 만들 수 있는 것이 늘어요. <b>내 집 터</b>도 넓어져요.</p>';
   h += '<div class="shop-tabs">' + TREES.map((t) => `<button type="button" data-tree="${t}" class="${t === tree ? 'on' : ''}" style="border-bottom:3px solid ${treeColor(t)}">${esc(treeName(t))} ${countMat(bag, t)}</button>`).join('') + '</div>';
   h += '<p class="inv-help">위에서 고른 나무 색으로 만들어져요. 가방: ' + ['branch', 'stone', 'hardwood', 'oldwood', 'flower'].map((m) => `${MATS[m].name} ${countMat(bag, m)}`).join(' · ') + (shop ? ` · 가진 돈 ${fmtC(money)}` : '') + '</p>';
@@ -43,7 +43,7 @@ export function renderFurnPanel(el, { bag, lv = 0, shop = 0, money = 0, tree, se
   const byLv = (a, b) => a.lv - b.lv;
   h += '<p class="inv-label">🏠 집 부품</p>' + [...PARTS].sort(byLv).map(row).join('');
   h += '<p class="inv-label">🛋️ 가구</p>' + [...FURNITURE].sort(byLv).map(row).join('');
-  h += '<p class="inv-help">첫 오두막에는 바닥 4 · 벽 7 · 문 1 · 풀 지붕 조각 4가 필요해요. 다 만들면 내 집 터 앞에서 <b>F</b>를 눌러 지어요. 🏠</p>';
+  h += '<p class="inv-help">첫 오두막에는 바닥 4 · 벽 7 · 문 1 · 풀 지붕 조각 4가 필요해요. 다 만들면 내 집 터 앞에서 <b>X</b>를 눌러 지어요. 🏠</p>';
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-tree]')) b.onclick = () => setTree(b.dataset.tree);
   for (const b of el.querySelectorAll('button[data-craft]')) b.onclick = () => send('homeCraft', [b.dataset.craft, Number(b.dataset.n)]);
@@ -698,7 +698,7 @@ const bindHouseLv = (el, send) => el.querySelector('button[data-homeup]')?.addEv
 const hasDoorPart = (home) => home.parts.some(([id]) => houseItem(id)?.def.kind === 'door');
 const bindDoorSign = (el, send) => { for (const b of el.querySelectorAll('button[data-door]')) b.onclick = () => send('homeDoor', Number(b.dataset.door)); };
 
-// ── 짓기 창 (내 집 터 가까이에서 F): 창 안의 칸 격자를 눌러 끼우고 뗀다 ──
+// ── 짓기 창 (내 집 터 가까이에서 X): 창 안의 칸 격자를 눌러 끼우고 뗀다 ──
 // 격자는 길에서 집을 바라본 모습: 아래가 앞(마당·길), 칸 사이 가는 줄이 벽 자리
 let pick = null; // 고른 부품 id
 export function renderHomePanel(el, { lot, home, bag, lv = 0, shop = 0, money = 0, send }) {
@@ -760,7 +760,7 @@ export function renderHomePanel(el, { lot, home, bag, lv = 0, shop = 0, money = 
   for (const b of el.querySelectorAll('button[data-trim]')) b.onclick = () => send('homeTrim', b.dataset.trim);
 }
 
-// ── 꾸미기 창 (내 집 안에서 F): 가방의 가구 고르기 → 바닥 칸 누르기 = 놓기, 가구 누르기 = 들기 ──
+// ── 꾸미기 창 (내 집 안에서 X): 가방의 가구 고르기 → 바닥 칸 누르기 = 놓기, 가구 누르기 = 들기 ──
 let deco = { pick: null, rot: 0, held: null };
 export function renderDecoPanel(el, { lot, home, bag, lv = 0, shop = 0, money = 0, send }) {
   const mine = [...bag].filter(([id, n]) => n > 0 && houseItem(id)?.furn);

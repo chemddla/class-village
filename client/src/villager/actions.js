@@ -1088,6 +1088,14 @@ const SWORD_SLAM_KEYS = [PLANE_SLAM(-0.12, 140, 0.2), PLANE_SLAM(0.02, 0, REACH,
 const SWORD_DASH_KEYS = [SWORD_READY_KEY, PLANE_DASH(0.3, 150, 0.212), // 당길 때 팔을 오른쪽 뒤로 길게 뻗는다 (팔꿈치를 덜 접는다)
   PLANE_DASH(0.48, 10, REACH, 'in'), PLANE_DASH(0.66, -15, REACH, 'out'), PLANE_DASH(0.78, -15, REACH),
   { ...SWORD_REST, u: 1 }]; // 평소 들고 다니는 자세로 곧장 돌아간다 (가슴 높이 준비 자세를 거치면 손을 놓을 때 주먹이 크게 돌아 꼬인다)
+// 회전베기 (전사 스킬): dur 길이(초) · spin 도는 구간(진행도) · turns 바퀴 수 · hits 베는 때(진행도, 도는 구간에 고르게 다섯 번)
+const TAU = PI * 2;
+export const WHIRL = { dur: 1.6, spin: [0.15, 0.82], turns: 3 };
+WHIRL.hits = [0.1, 0.3, 0.5, 0.7, 0.9].map((w) => WHIRL.spin[0] + (WHIRL.spin[1] - WHIRL.spin[0]) * w);
+// 대시 베기 면을 그대로 쓴다: 오른쪽 뒤로 당겼다가(φ 150) 칼을 오른쪽 옆으로 쭉 뻗은 채(φ 75) 돌고, 다 돌면 앞 → 왼쪽으로 한 번 더 베어 끝낸다
+const WHIRL_KEYS = [SWORD_READY_KEY, PLANE_DASH(WHIRL.spin[0], 150, 0.212),
+  PLANE_DASH(WHIRL.spin[0] + 0.06, 75, REACH, 'in'), PLANE_DASH(WHIRL.spin[1], 75, REACH),
+  PLANE_DASH(WHIRL.spin[1] + 0.06, -15, REACH, 'out'), PLANE_DASH(0.86, -15, REACH), { ...SWORD_REST, u: 0.97 }];
 
 // 허리와 어깨를 감으며 몽둥이를 젖혔다가(예비 동작) 번개처럼 휘두르고(가속), 관성으로 조금 더 나간 뒤(잔여 동작) 돌아온다.
 // 두 손이 쥔 자리와 몽둥이 방향은 fx.grip 으로 직접 정한다 (몸통 기준이라 허리를 틀면 함께 돈다).
@@ -1848,6 +1856,35 @@ Object.assign(ACTIONS, {
       const back = kf(u, [0.78, 0], [1, 1]);
       swordLeftArm(P, kf(u, [0, 0.6], [0.3, 1.2], [0.48, 0.9], [0.66, 0.4]), kf(u, [0, -0.3], [0.3, -0.55], [0.48, -0.1], [0.66, 0.2]),
         kf(u, [0, -0.5], [0.3, -0.75], [0.48, -1.2, 'in'], [0.66, -0.95]), back);
+    },
+  },
+  // 회전베기 (전사 스킬): 오른 어깨를 뒤로 감아 칼을 오른쪽 뒤로 당겼다가, 칼을 옆으로 쭉 뻗은 채 팽이처럼 세 바퀴 돌고(몸 전체 root.ry),
+  // 다 돌면 무릎을 굽혀 버틴 뒤 일어선다. 도는 동안 다섯 번 벤다 (hitAt: main.js 가 둘레를 맞힌다).
+  // 오른손이 앞으로 나가는 쪽(위에서 보아 시계 반대, +ry)으로 돈다. 다 돌면 딱 세 바퀴라 끝난 뒤 대기 자세로 돌아갈 때 몸이 다시 돌지 않는다
+  swordWhirl: {
+    duration: WHIRL.dur, hitAt: WHIRL.hits, equip: 'woodSword', rate: 36, rootRate: 40,
+    fn(u, P, fx) {
+      fx.carry = true;
+      const [s0, s1] = WHIRL.spin;
+      const w = Math.min(1, Math.max(0, (u - s0) / (s1 - s0)));
+      // 돌기: 처음과 끝은 조금 느리게 (빨라졌다 느려짐), 늘 한쪽으로만 돈다
+      P['root.ry'] = WHIRL.turns * TAU * (w - 0.25 * Math.sin(TAU * w) / TAU);
+      if (u < 0.95) swordAim(fx, WHIRL_KEYS, u, kf(u, [0, 0], [s0, SWING_TILT], [s1, SWING_TILT], [0.95, 0]), kf(u, [s1, 0.15], [0.93, WRIST_ONE]));
+      fx.trail = u > s0 + 0.02 && u < s1;
+      // 당길 때 오른 어깨를 뒤로 감고, 도는 동안은 어깨가 조금 앞서 나간다
+      const tw = kf(u, [0, 0], [s0, -1.2], [s0 + 0.08, 0.35, 'in'], [s1, 0.35], [s1 + 0.06, -0.2], [1, 0]);
+      P['pelvis.ry'] = tw * 0.4;
+      P['spine.ry'] = tw * 0.6;
+      P['head.ry'] = -tw * 0.75;
+      crouch(P, kf(u, [0, 0.1], [s0, 0.45], [s0 + 0.08, 0.3], [s1, 0.3], [s1 + 0.05, 0.6], [0.9, 0.5], [1, 0]));
+      wideStance(P, kf(u, [0, 0], [s0, 0.9], [s1 + 0.05, 1], [1, 0]));
+      P['spine.rx'] += kf(u, [0, 0], [s0, 0.2], [s0 + 0.08, 0.1], [s1, 0.1], [s1 + 0.05, 0.4], [0.9, 0.35], [1, 0]);
+      P['spine.rz'] = kf(u, [0, 0], [s0 + 0.08, 0.12], [s1, 0.12], [s1 + 0.06, 0]); // 칼 쪽 반대로 몸을 살짝 기울여 버틴다
+      P['head.rx'] = -0.5 * P['spine.rx'];
+      // 왼팔은 칼 반대쪽으로 쭉 벌려 도는 몸의 균형을 잡는다
+      const back = kf(u, [s1 + 0.04, 0], [1, 1]);
+      swordLeftArm(P, kf(u, [0, 0.6], [s0, 1.0], [s0 + 0.08, 1.4], [s1, 1.4]), kf(u, [0, -0.2], [s0, 0.3], [s0 + 0.08, -0.1], [s1, -0.1]),
+        kf(u, [0, -0.5], [s0, -0.9], [s0 + 0.08, -0.25], [s1, -0.25]), back);
     },
   },
   // ── 나무 단검 공중·대시 공격 (역수, 한 손) ──

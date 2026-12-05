@@ -1,7 +1,7 @@
 // 강타 스킬 퀘스트 검사: node server/quest.check.js
 import assert from 'node:assert/strict';
-import { questKill, checkQuest } from './shop.js';
-import { levelOf, SKILL_QUESTS } from '../shared/world.js';
+import { questKill, questRun, checkQuest } from './shop.js';
+import { levelOf, SKILL_QUESTS, PASSIVE_QUESTS } from '../shared/world.js';
 import { cannotMake, RECIPE_BY_ID } from '../shared/shop.js';
 
 const xpAt = (lv) => { let x = 0; while (levelOf(x).lv < lv) x += 10; return x; };
@@ -18,6 +18,39 @@ assert.equal(p.sk, '', '몽둥이가 없으면 아직 못 배움');
 p.own = 'club';
 checkQuest(p);
 assert.equal(p.sk, 'strike');
+// 직업 패시브 퀘스트: 전직하고 Lv 15에 열리고, 직업마다 효과에 맞는 것을 쌓는다 (강타는 전직하면 안 셈)
+const w = { xp: xpAt(14), job: 'warrior', own: 'woodSword', sk: '', qk: 0, pk: 0 };
+questKill(w, 'haak', 15, { taken: 100 });
+assert.equal(w.pk, 0, 'Lv14 에는 아직 안 열림');
+w.xp = xpAt(15);
+questKill(w, 'haak', 12, { taken: 100 });
+assert.equal(w.pk, 0, '레벨이 안 맞는 몬스터는 안 셈');
+questKill(w, 'haak', 15, { dealt: 500, crit: 3 });
+assert.equal(w.pk, 0, '전사는 받은 피해만 셈');
+questRun(w, 100);
+assert.equal(w.pk, 0, '전사는 달린 거리를 안 셈');
+questKill(w, 'haak', 15, { taken: PASSIVE_QUESTS.ironSkin.n - 1 });
+assert.equal(w.sk, '', '아직 하나 모자람');
+questKill(w, 'banjjok', 18, { taken: 50 });
+assert.equal(w.pk, PASSIVE_QUESTS.ironSkin.n, '넘쳐도 목표까지만');
+assert.equal(w.sk, 'ironSkin');
+assert.equal(w.qk, 0, '전직하면 강타 퀘스트는 안 셈');
+const a = { xp: xpAt(15), job: 'archer', sk: '', pk: 0 };
+questKill(a, 'haak', 16, { dealt: 900, taken: 300, crit: 4 });
+assert.equal(a.pk, 4, '궁수는 치명타 횟수');
+const g = { xp: xpAt(15), job: 'mage', sk: '', pk: 0 };
+questKill(g, 'haak', 16, { dealt: 412.7, crit: 4 });
+assert.equal(g.pk, 412, '마법사는 준 피해');
+const t = { xp: xpAt(15), job: 'thief', sk: '', pk: 0 };
+questKill(t, 'haak', 16, { dealt: 900, crit: 4 });
+assert.equal(t.pk, 0, '도적은 사냥으로는 안 셈');
+for (let i = 0; i < 10; i++) questRun(t, 0.35);
+assert.equal(t.pk, 3, '조금씩 움직인 거리도 모아서 셈');
+questRun(t, PASSIVE_QUESTS.windStep.n);
+assert.equal(t.sk, 'windStep');
+const m = { xp: xpAt(15), job: '', own: 'club', sk: 'strike', qk: 20, pk: 0 };
+questKill(m, 'haak', 15, { taken: 100 });
+assert.equal(m.pk, 0, '모험가는 패시브 퀘스트가 없음');
 // 전직 뒤: 몽둥이·다른 직업 무기는 못 만듦
 const c = { bag: new Map(), own: [], lv: 10, job: 'archer', smith: 5 };
 assert.equal(cannotMake(RECIPE_BY_ID.club, c), '전직하면 몽둥이는 쓰지 않아요');

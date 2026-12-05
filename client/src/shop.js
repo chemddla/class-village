@@ -1,4 +1,4 @@
-// 상점·작업대 (화면): 상점 건물 계산대와 작업장 터의 작업대(둘 다 사람 없이 물건만), 앞에서 F로 여는 창(팔기·사기 / 만들기),
+// 상점·작업대 (화면): 상점 건물 계산대와 작업장 터의 작업대(둘 다 사람 없이 물건만), 앞에서 X로 여는 창(팔기·사기 / 만들기),
 // 처음 들어온 학생에게 마을 생활을 하나씩 안내하는 튜토리얼
 // 값·상품·만드는 법은 shared/shop.js, 실제 사고팔기·만들기는 서버(server/shop.js)가 정한다
 import * as THREE from 'three';
@@ -11,13 +11,13 @@ import { LOOT } from '../../shared/loot.js';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const fmtC = (n) => `${Number(n || 0).toLocaleString('ko-KR')} ${MONEY}`;
 
-// ── 상점 계산대: 상점 건물(처음부터 지어져 있음, client/src/build.js) 앞에서 F로 상점 창을 연다. 사람 상인은 두지 않는다 ──
+// ── 상점 계산대: 상점 건물(처음부터 지어져 있음, client/src/build.js) 앞에서 X로 상점 창을 연다. 사람 상인은 두지 않는다 ──
 export function createCounter() {
   const dist = (x, z) => Math.hypot(x - SHOP_COUNTER.x, z - SHOP_COUNTER.z);
   return { dist, near: (x, z) => dist(x, z) <= SHOP_REACH };
 }
 const paintMesh = (geo, color) => { const m = new THREE.Mesh(geo, toon(color)); addOutline(m, 0.02); return m; };
-// 작업대 (나무 받침 + 상판 + 모루 모양 돌 + 통나무): 사람 없이 앞에서 F로 만들기 창을 연다. 건물(작업장·가구 공방)이 Lv1 로 서야 생긴다
+// 작업대 (나무 받침 + 상판 + 모루 모양 돌 + 통나무): 사람 없이 앞에서 X로 만들기 창을 연다. 건물(작업장·가구 공방)이 Lv1 로 서야 생긴다
 export function createWorkbench(scene, at = WORKBENCH, ready = () => true) { // at: 놓는 자리 (가구 공방 작업대도 같은 모양) · ready(): 지금 있나
   const g = new THREE.Group();
   const top = paintMesh(new THREE.BoxGeometry(1.2, 0.12, 0.7), 0xb07a4a);
@@ -65,7 +65,7 @@ export function renderShopPanel(el, { tab, bag, money, own, shopLv = 1, send, se
     if (items.length) h += `<button type="button" class="shop-all" data-sellall="1">모두 팔기 · ${fmtC(items.reduce((a, [id, n]) => a + sellPrice(id) * n, 0))}</button>`;
     h += '<p class="inv-help">목재와 돌은 팔 수 없어요. 건물을 짓고 도구를 만들 때 쓰는 소중한 재료예요.</p>';
   } else if (shopLv < BUY_LEVEL) {
-    h += `<p class="inv-help">🔒 상점이 ${lvGa(BUY_LEVEL)} 되면 꽃씨를 살 수 있어요. 상점 표지판 앞에서 F를 눌러 친구들과 함께 레벨을 올려요.</p>`;
+    h += `<p class="inv-help">🔒 상점이 ${lvGa(BUY_LEVEL)} 되면 꽃씨를 살 수 있어요. 상점 표지판 앞에서 X를 눌러 친구들과 함께 레벨을 올려요.</p>`;
   } else {
     for (const g of GOODS) {
       const owned = g.tool && own.includes(g.tool);
@@ -95,7 +95,7 @@ export function renderShopPanel(el, { tab, bag, money, own, shopLv = 1, send, se
 // ── 작업대 창: 목재·돌로 몽둥이·생활 도구, 전직하면 제 직업 무기 ──
 export function renderMakePanel(el, { bag, own, lv, job, smith = 0, shop = 0, money = 0, arrows = 0, bl = 0, up = [], send }) {
   let h = `<h3>🔨 ${smith ? `작업장 Lv${smith}` : '작업대'} <small>목재·돌·몬스터 재료로 만들어요</small></h3>`;
-  if (smith < 5) h += '<p class="inv-help">작업장 레벨이 오르면 만들 수 있는 것이 늘어나요.<br>작업장 표지판 앞에서 <b>F</b>를 눌러 친구들과 함께 레벨을 올려요.</p>';
+  if (smith < 5) h += '<p class="inv-help">작업장 레벨이 오르면 만들 수 있는 것이 늘어나요.<br>작업장 표지판 앞에서 <b>X</b>를 눌러 친구들과 함께 레벨을 올려요.</p>';
   // 가방의 재료: 목재·돌은 늘 보이고, 몬스터 부산물은 가진 것만
   const loot = [...new Set(LOOT.map((l) => l.mat))].filter((m) => countMat(bag, m) > 0);
   const mats = ['oak', 'pine', 'birch', 'peachwood', 'maple', 'branch', 'hardwood', 'graystone', 'redstone', 'darkstone', 'flint', 'shinystone', ...loot].map((m) => `${MATS[m].name} ${countMat(bag, m)}`).join(' · ');
@@ -129,19 +129,19 @@ export function renderMakePanel(el, { bag, own, lv, job, smith = 0, shop = 0, mo
 const hasItem = (bag, test) => [...bag].some(([id, n]) => n > 0 && test(id));
 export const TUT = [
   { icon: '🌳', title: '나무 흔들기', say: {},
-    text: '먼저 나무 가까이 가 볼까요? 🌳<br>나무에 딱 붙어서 <b>F</b> 키를 누르면 나무가 흔들려요. 땅에 떨어진 <b>목재</b>도 <b>F</b>로 주워요.',
+    text: '먼저 나무 가까이 가 볼까요? 🌳<br>나무에 딱 붙어서 <b>X</b> 키를 누르면 나무가 흔들려요. 땅에 떨어진 <b>목재</b>도 <b>X</b>로 주워요.',
     done: (c) => hasItem(c.bag, (id) => WOOD_BY_ID[id]) || c.own.length > 0 },
   { icon: '🔨', title: '도끼와 곡괭이 만들기', say: {},
-    text: '<b>동쪽 큰길</b>에 있는 <b>작업장 표지판</b> 앞에서 <b>F</b>를 눌러요. 모은 <b>목재</b>를 내면 친구들과 함께 <b>작업장</b>을 지을 수 있어요.<br>작업장이 다 지어지면 앞에 <b>작업대</b>가 생겨요. 거기서 <b>나무 도끼</b>와 <b>나무 곡괭이</b>를 만들어 봐요!',
+    text: '<b>동쪽 큰길</b>에 있는 <b>작업장 표지판</b> 앞에서 <b>X</b>를 눌러요. 모은 <b>목재</b>를 내면 친구들과 함께 <b>작업장</b>을 지을 수 있어요.<br>작업장이 다 지어지면 앞에 <b>작업대</b>가 생겨요. 거기서 <b>나무 도끼</b>와 <b>나무 곡괭이</b>를 만들어 봐요!',
     done: (c) => c.own.includes('axe') && c.own.includes('pickaxe') },
   { icon: '🪓', title: '나무 베기', say: {},
     text: '<b>R</b> 키로 도끼를 손에 들어요.<br>나무 앞에 서서 <b>G</b> 키로 쿵쿵 찍어 봐요. 🪓',
     done: (c) => c.flags.chopped },
   { icon: '🪨', title: '바위 캐기', say: {},
-    text: '<b>R</b> 키로 곡괭이로 바꿔 들어요.<br>바위 앞에서 <b>G</b> 키로 찍으면 <b>돌멩이</b>가 나와요. 떨어진 돌멩이는 <b>F</b>로 주워요.',
+    text: '<b>R</b> 키로 곡괭이로 바꿔 들어요.<br>바위 앞에서 <b>G</b> 키로 찍으면 <b>돌멩이</b>가 나와요. 떨어진 돌멩이는 <b>X</b>로 주워요.',
     done: (c) => hasItem(c.bag, (id) => STONE_BY_ID[id]) },
   { icon: '🏛️', title: '마을회관 함께 짓기', say: {},
-    text: '<b>남쪽 큰길</b>의 <b>마을회관 표지판</b> 앞에서 <b>F</b>를 누르고, 목재와 돌을 내요.<br>마을회관은 우리 마을의 중심이에요. 마을회관이 <b>Lv1</b>이 되어야 다른 건물도 더 지을 수 있어요. 친구들과 힘을 모아 봐요! 🤝',
+    text: '<b>남쪽 큰길</b>의 <b>마을회관 표지판</b> 앞에서 <b>X</b>를 누르고, 목재와 돌을 내요.<br>마을회관은 우리 마을의 중심이에요. 마을회관이 <b>Lv1</b>이 되어야 다른 건물도 더 지을 수 있어요. 친구들과 힘을 모아 봐요! 🤝',
     done: (c) => c.flags.hall || c.hallLv >= 1 },
   { icon: '🏗️', title: '작업장·상점 짓기', say: {},
     text: '마을회관이 <b>Lv1</b>이 되었다면, <b>서쪽</b>의 <b>상점 표지판</b>에도 재료를 내 봐요.<br>작업장과 상점은 마을회관 레벨만큼 높일 수 있어요. 레벨이 오르면 새로운 것을 할 수 있게 돼요. ✨',
@@ -164,16 +164,16 @@ export const TUT = [
       + '🤝 내가 안 때려도 곁의 친구가 잡으면 경험치를 조금 받아요.',
     done: (c) => c.flags.party, ack: 'partyAck', ackText: '나중에 할래요' },
   { icon: '🛒', title: '상점에 팔기', say: {},
-    text: `<b>서쪽 큰길</b>의 <b>상점 계산대</b> 앞에서 <b>F</b>를 눌러요.<br>과일이나 꽃을 팔면 ${MONEY}를 벌 수 있어요. 💰`,
+    text: `<b>서쪽 큰길</b>의 <b>상점 계산대</b> 앞에서 <b>X</b>를 눌러요.<br>과일이나 꽃을 팔면 ${MONEY}를 벌 수 있어요. 💰`,
     done: (c) => c.money > 0 || c.shopLv < 1 }, // 상점이 아직 Lv1 이 아니면 넘어가고, 지은 뒤에 팔면 된다
   { icon: '🦋', title: '다른 생활도 해 보기', say: {},
     text: '작업장 레벨이 오르면 <b>삽</b>, <b>잠자리채</b>, <b>낚싯대</b>도 만들 수 있어요.<br>곤충·물고기·화석을 모으면 <b>B</b> 키로 여는 <b>도감</b>에 차곡차곡 쌓여요. 📖',
     done: (c) => c.dex.size > 0 || c.smithLv < 3 },
   { icon: '🏠', title: '첫 오두막 짓기', say: {},
-    text: '<b>가구 공방 작업대</b>에서 바닥·벽·문·지붕을 만들어요.<br>그다음 <b>내 집 터</b> 앞에서 <b>F</b>를 누르고, 만든 부품을 하나씩 끼워 나만의 집을 지어요! 🏠',
+    text: '<b>가구 공방 작업대</b>에서 바닥·벽·문·지붕을 만들어요.<br>그다음 <b>내 집 터</b> 앞에서 <b>X</b>를 누르고, 만든 부품을 하나씩 끼워 나만의 집을 지어요! 🏠',
     done: (c) => c.hasDoor || c.workLv < 1 }, // 가구 공방이 아직 Lv1 이 아니면 넘어간다
   { icon: '🚪', title: '우리 집 들어가기', say: {},
-    text: '집 <b>문 앞</b>에서 <b>F</b>를 누르면 집 안으로 들어가요.<br>나올 때도 문 앞에서 <b>F</b>를 눌러요.',
+    text: '집 <b>문 앞</b>에서 <b>X</b>를 누르면 집 안으로 들어가요.<br>나올 때도 문 앞에서 <b>X</b>를 눌러요.',
     done: (c) => c.flags.homeIn || c.workLv < 1 },
   { icon: '💥', title: `Lv ${SKILLS.strike.lv} 강타 스킬 퀘스트`, say: {},
     text: `<b>Lv ${SKILL_QUESTS.strike.mon[0]}~${SKILL_QUESTS.strike.mon[1]} 몬스터</b>를 <b>${SKILL_QUESTS.strike.n}마리</b> 쓰러뜨려요. 몽둥이를 가지고 있으면 힘센 기술 <b>강타(A)</b>를 배울 수 있어요! 💪<br>얼마나 했는지는 <b>K</b> 키로 여는 스킬 창에서 볼 수 있어요.`,

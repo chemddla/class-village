@@ -37,9 +37,13 @@
     </div>
     <div class="main-btns">
       <button type="button" id="tool-btn" class="small" data-key="KeyQ"></button>
-      <button type="button" id="pick-btn" class="hidden" data-key="KeyF">🌳<span>F 흔들기</span></button>
+      <button type="button" id="pick-btn" class="hidden" data-key="KeyX">🌳<span>X 흔들기</span></button>
       <button type="button" id="life-btn" data-key="KeyG"></button>
-      <button type="button" id="skill-btn" class="small skill" data-key="KeyA" title="강타: 센 공격이에요. 마나 15를 써요. 지팡이를 들면 마나가 2배 빨리 차요">💥<span>A 강타</span><b></b></button>
+      <!-- 스킬 칸 A·S·D·F: 넣을 스킬은 스킬 창(K)에서 고른다. 비었거나 아직 못 쓰는 칸은 숨긴다 (main.js showCombatBtns) -->
+      <button type="button" id="slot-btn-0" class="small skill hidden" data-key="KeyA"></button>
+      <button type="button" id="slot-btn-1" class="small skill hidden" data-key="KeyS"></button>
+      <button type="button" id="slot-btn-2" class="small skill hidden" data-key="KeyD"></button>
+      <button type="button" id="slot-btn-3" class="small skill hidden" data-key="KeyF"></button>
       <button type="button" id="jump-btn" data-key="KeyC">⤴️<span>점프</span></button>
     </div>
     <!-- 활쏘기 대결장 버튼 (대결장에서만 보이고 위 두 줄은 숨는다): 활쏘기 조작키 그대로 -->
@@ -90,13 +94,13 @@
         <dl id="keys-list">
           <dt>← ↑ → ↓</dt><dd>걷기 (두 번 톡톡 누르면 달리기)</dd>
           <dt>Z</dt><dd>공격 (꾹 누르면 계속 공격)</dd>
-          <dt>A</dt><dd>강타 (센 공격 기술)</dd>
+          <dt>A S D F</dt><dd>스킬 (K 스킬 창에서 칸마다 넣을 스킬을 골라요)</dd>
           <dt>C</dt><dd>점프</dd>
           <dt>Space</dt><dd>구르기 (공격 피하기)</dd>
           <dt>Q</dt><dd>무기 바꾸기 (아래쪽 빠른 칸)</dd>
           <dt>R</dt><dd>생활 도구 바꾸기</dd>
           <dt>G</dt><dd>생활 도구 쓰기</dd>
-          <dt>F</dt><dd>흔들기·줍기</dd>
+          <dt>X</dt><dd>흔들기·줍기·문·상점</dd>
           <dt>V</dt><dd>보는 방향 바꾸기</dd>
           <dt>I</dt><dd>가방</dd>
           <dt>B</dt><dd>도감 (모은 것 보기)</dd>

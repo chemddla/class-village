@@ -1,0 +1,83 @@
+// 마을 꾸미기 점검: node shared/decor.check.js
+// 꾸밈 자리가 나무·바위·길·건물 터·집 터·포탈·몬스터 길·강·호수와 겹치지 않는지, 규칙(만들기·빈자리·부딪힘·앉기)이 맞는지
+import assert from 'node:assert/strict';
+import { WORLD, PLOTS, plotSign, HOUSE_LOTS, HOUSE_LOT, PORTALS, VILLAGE_MOBS, onRoad, isBlocked, SPAWN, PLAZA, inPlaza } from './world.js';
+import { PLAY_PORTAL } from './race.js';
+import { MATS } from './ages.js';
+import { DECOR, DECOR_BY_ID, DECOR_SPOTS, DECOR_CATS, DECOR_BENCH, cleanDecor, freeSpot, cannotDecor, decorSolid, decorSeats, seatNear, spotPoint } from './decor.js';
+
+// 종류: 분류·재료 이름이 맞고, 분류마다 자리가 있다
+for (const k of DECOR) {
+  assert.ok(DECOR_CATS[k.cat], `${k.id} 분류`);
+  for (const m of Object.keys(k.cost)) assert.ok(MATS[m] && MATS[m].age === 1, `${k.id} 재료 ${m}`);
+  assert.ok(DECOR_SPOTS.some((s) => s.cat === k.cat), `${k.cat} 자리가 없음`);
+  assert.ok(k.lv >= 1 && k.lv <= 5);
+}
+assert.equal(new Set(DECOR_SPOTS.map((s) => s.id)).size, DECOR_SPOTS.length, '자리 id 는 하나씩');
+
+// 자리마다 차지하는 둘레: 그 분류에서 가장 큰 꾸밈
+const reach = (s) => Math.max(...DECOR.filter((k) => k.cat === s.cat).map((k) => Math.max(k.r, ...(k.seats ?? []).map(([x, z]) => Math.hypot(x, z) + 0.3))));
+const bad = [];
+for (const s of DECOR_SPOTS) {
+  const r = s.cat === 'arch' ? 0.3 : reach(s);
+  const why = [];
+  for (const c of WORLD.colliders) if (Math.hypot(s.x - c.x, s.z - c.z) < r + c.r + 0.3) why.push(`나무·바위 (${c.x.toFixed(1)}, ${c.z.toFixed(1)})`);
+  if (s.cat !== 'arch' && onRoad(s.x, s.z, r - 0.3)) why.push('길 위');
+  for (const p of PLOTS) {
+    if (Math.abs(s.x - p.x) < p.w / 2 + r && Math.abs(s.z - p.z) < p.d / 2 + r) why.push(`${p.name}`);
+    const g = plotSign(p);
+    if (Math.hypot(s.x - g.x, s.z - g.z) < r + 0.8) why.push(`${p.name} 표지판`);
+  }
+  for (const l of HOUSE_LOTS) if (Math.abs(s.x - l.x) < HOUSE_LOT.w / 2 + r && Math.abs(s.z - l.z) < HOUSE_LOT.d / 2 + r) why.push(`집 터 ${l.id}`);
+  for (const p of [...PORTALS, PLAY_PORTAL]) if (Math.hypot(s.x - p.x, s.z - p.z) < r + 2.2) why.push(`${p.name} 포탈`);
+  for (const m of VILLAGE_MOBS ?? []) if (Math.hypot(s.x - m.x, s.z - m.z) < r + (m.r ?? 2.2) + 1.5) why.push('몬스터 길');
+  for (let a = 0; a < 8; a++) if (isBlocked(s.x + Math.sin(a * Math.PI / 4) * r, s.z + Math.cos(a * Math.PI / 4) * r, 0.05)) { why.push('막힌 땅(물·강·바다·지형)'); break; }
+  if (Math.hypot(s.x - DECOR_BENCH.x, s.z - DECOR_BENCH.z) < r + 1) why.push('꾸미기 작업대');
+  for (const o of DECOR_SPOTS) if (o !== s && Math.hypot(s.x - o.x, s.z - o.z) < r + (o.cat === 'arch' ? 0.3 : reach(o)) + 0.3) why.push(`자리 ${o.id}`);
+  if (why.length) bad.push(`${s.id} (${s.x}, ${s.z}): ${[...new Set(why)].join(' · ')}`);
+}
+assert.deepEqual(bad, [], `꾸밈 자리가 겹침:\n${bad.join('\n')}`);
+assert.ok(!onRoad(DECOR_BENCH.x, DECOR_BENCH.z, 0.4) && !isBlocked(DECOR_BENCH.x + 0.9, DECOR_BENCH.z), '꾸미기 작업대 자리');
+
+// 처음 나타나는 자리: 광장 안, 광장 가운데(꾸밈 자리)에서 조금 비켜
+assert.ok(inPlaza(SPAWN.x, SPAWN.z) && Math.hypot(SPAWN.x - PLAZA.x, SPAWN.z - PLAZA.z) > 2, '처음 나타나는 자리는 광장 가운데에서 비킴');
+assert.ok(!decorSolid(SPAWN.x, SPAWN.z, Object.fromEntries(DECOR_SPOTS.map((s) => [s.id, [DECOR.find((k) => k.cat === s.cat).id, '']]))), '꾸밈이 다 차도 처음 자리는 비어 있음');
+
+// 저장 정리
+assert.deepEqual(cleanDecor({ pS1: ['bench_log', '가나'], pL1: ['bench_log', '가'], zz: ['well', ''], pC: ['nope', ''] }), { pS1: ['bench_log', '가나'] }, '분류가 안 맞거나 모르는 것은 버림');
+assert.deepEqual(cleanDecor(null), {});
+
+// 빈자리: 광장 의자 자리부터 차례로
+let d = {};
+assert.equal(freeSpot(d, 'bench_log').id, 'pS1');
+d.pS1 = ['bench_log', '가'];
+assert.equal(freeSpot(d, 'stool_stump').id, 'pS2', '같은 분류 다른 모양도 다음 빈자리로');
+const seats = DECOR_SPOTS.filter((s) => s.cat === 'seat');
+for (const s of seats) d[s.id] = ['bench_log', '가'];
+assert.equal(freeSpot(d, 'bench_back'), null);
+
+// 만들 수 있나
+const bag = new Map([['oak', 10], ['branch', 10]]);
+assert.equal(cannotDecor('bench_log', { bag, hall: 1, shop: 1, money: 20, decor: {} }), '');
+assert.match(cannotDecor('bench_log', { bag, hall: 0, shop: 1, money: 20, decor: {} }), /마을회관이 Lv1이/);
+assert.match(cannotDecor('bench_log', { bag, hall: 1, shop: 1, money: 19, decor: {} }), /돈이 모자라요/);
+assert.equal(cannotDecor('bench_log', { bag, hall: 1, shop: 0, money: 0, decor: {} }), '', '상점이 서기 전에는 돈이 안 듦');
+assert.match(cannotDecor('bench_log', { bag: new Map([['oak', 2]]), hall: 1, shop: 1, money: 99, decor: {} }), /참나무 목재 4 · 나뭇가지 4/);
+assert.match(cannotDecor('bench_log', { bag, hall: 1, shop: 1, money: 99, decor: d }), /의자 자리가 다 찼어요/);
+assert.match(cannotDecor('lamp_torch', { bag, hall: 1, shop: 1, money: 99, decor: {} }), /Lv2가/);
+
+// 부딪힘 · 앉기
+const s1 = DECOR_SPOTS[0];
+assert.ok(decorSolid(s1.x, s1.z, { pS1: ['bench_log', ''] }));
+assert.ok(!decorSolid(s1.x, s1.z, {}));
+assert.ok(!decorSolid(0, -21, { nA1: ['arch_flower', ''] }), '꽃 아치는 지나감');
+const st = decorSeats({ pS1: ['bench_log', ''] });
+assert.equal(st.length, 2);
+for (const p of st) assert.ok(Math.hypot(p.x - s1.x, p.z - s1.z) < 0.6, '앉는 자리는 벤치 위');
+const [fx, fz] = spotPoint(s1, 0, 1);
+assert.ok(Math.hypot(fx - s1.x - Math.sin(s1.rot), fz - s1.z - Math.cos(s1.rot)) < 1e-9, '앞 = (sin rot, cos rot)');
+assert.ok(seatNear(fx, fz, { pS1: ['bench_log', ''] }));
+assert.equal(seatNear(fx, fz, { pS1: ['bench_log', ''] }, new Set(['pS1:0', 'pS1:1'])), null, '친구가 앉은 자리는 못 앉음');
+assert.ok(DECOR_BY_ID.campfire.seats.length === 4);
+
+console.log(`decor.check: ok (꾸밈 ${DECOR.length}종 · 자리 ${DECOR_SPOTS.length}곳)`);

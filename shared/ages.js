@@ -4,7 +4,7 @@
 //   다음 사냥터가 열리고, 작업장에서 판자·돌블록을 다듬을 수 있고, 마을회관부터 2시대 건물로 올릴 수 있다.
 //   마을회관이 2시대로 올라가면 다른 건물도 차례로 올릴 수 있다.
 // (건설 기능 자체는 아직 없다: 이 파일은 그 기능이 따를 규칙과 첫 재료 양이다. docs/마을_건설_설계.md 2장)
-import { WOODS, WOOD_BY_ID, STONES, STONE_BY_ID, FLOWER_BY_ID, FRUITS, FISH_BY_ID, BUG_BY_ID, FOSSIL_BY_ID, PLOTS, plotSign, SHOP_COUNTER, WORKBENCH, FURN_BENCH, BRIDGE, riverCenterZ, RIVER_HALF_WIDTH, MONSTERS, MON_MAX_LV } from './world.js';
+import { WOODS, WOOD_BY_ID, STONES, STONE_BY_ID, FLOWER_BY_ID, FRUITS, FISH_BY_ID, BUG_BY_ID, FOSSIL_BY_ID, PLOTS, plotSign, SHOP_COUNTER, WORKBENCH, FURN_BENCH, DECOR_BENCH, BRIDGE, riverCenterZ, RIVER_HALF_WIDTH, MONSTERS, MON_MAX_LV } from './world.js';
 import { LOOT } from './loot.js';
 
 // 시대 목록. field: 그 시대의 사냥터 · lv: 사냥터 몬스터 레벨 · boss: 이 시대를 끝내려면 반이 잡아야 하는 보스
@@ -91,7 +91,7 @@ export const BUILDINGS = {
   ] },
   townhall: { name: '마을회관', ages: [
     { look: '큰 통나무집 (모닥불 마당)', steps: [{ oak: 30, pine: 30, graystone: 30 }, { oak: 60, birch: 60, graystone: 40, redstone: 40, fluff: 15 }, { oak: 50, pine: 50, birch: 50, peachwood: 50, maple: 30, hardwood: 30, lead: 20, fossil: 5 }, { graystone: 70, redstone: 70, darkstone: 70, flint: 40, hardwood: 30, feather: 40, eraser: 20, bug: 15 }, { wood: 150, oldwood: 8, shinystone: 15, flower: 60, fruit: 40, feather: 40, whisker: 20, fossil: 8, fish: 20 }],
-      opens: ['선생님 공지 보기 (준비 중)', '공동 건설 현황판 (준비 중)', '고마운 친구들 순위 (준비 중)', '이번 주 예쁜 집 (준비 중)', '다음 시대 열기 (들판 대장 몬스터도 잡아야 해요)'] },
+      opens: ['꾸미기 작업대: 통나무 벤치·그루터기 의자·꽃상자·이정표', '가로등(횃불·통나무 등불) · 등받이 벤치 · 둥근 돌 화단', '우물 · 모닥불 자리 · 꽃 벤치', '그네 · 시소 · 허수아비 · 꽃 아치 · 반딧불 등불', '해시계 · 반 깃발대 · 반짝이 등불 · 다음 시대 열기 (들판 대장 몬스터도 잡아야 해요)'] }, // 꾸밈은 shared/decor.js
     { look: '판자 벽 + 돌 기초 회관 (종탑)', steps: [{ stoneblock: 100 }, { plank: 150 }, { shinystone: 15, oldwood: 5, flower: 30 }] },
   ] },
   workshop: { name: '가구 공방', ages: [
@@ -272,8 +272,8 @@ export function inBuilt(x, z, built, radius = 0.3) {
   }
   // 상점 건물 앞 계산대 판 (터 바깥으로 나와 있다. client/src/build.js 상점 모양)
   if (built?.shop > 0 && Math.abs(x - SHOP_COUNTER.x) < 2.3 + radius && Math.abs(z - 0.6) < 0.3 + radius) return true;
-  // 작업대 (작업장·가구 공방이 Lv1 로 서면 건물 앞에 생긴다)
-  for (const [id, b] of [['smithy', WORKBENCH], ['workshop', FURN_BENCH]]) if (built?.[id] > 0 && Math.abs(x - b.x) < 0.75 + radius && Math.abs(z - b.z) < 0.35 + radius) return true;
+  // 작업대 (작업장·가구 공방·마을회관이 Lv1 로 서면 건물 앞에 생긴다)
+  for (const [id, b] of [['smithy', WORKBENCH], ['workshop', FURN_BENCH], ['townhall', DECOR_BENCH]]) if (built?.[id] > 0 && Math.abs(x - b.x) < 0.75 + radius && Math.abs(z - b.z) < 0.35 + radius) return true;
   return false;
 }
 // v: 마을 상태 { age: 지금 시대(1~), built: { [건물 id]: 다 지은 시대 수 (0 = 아직) }, bossDown: [잡은 시대 번호…] }

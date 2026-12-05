@@ -14,7 +14,8 @@ import {
 import { setupBugs } from './bugs.js';
 import { setupBuild } from './build.js';
 import { setupHome } from './home.js';
-import { setupShop, hasTool, TUT_MAX, questKill, skillList } from './shop.js';
+import { decorSolid } from '../shared/decor.js'; // 마을 꾸밈도 막힌 곳 (처음 자리·끼임 탈출)
+import { setupShop, hasTool, TUT_MAX, questKill, questRun, skillList } from './shop.js';
 import { setupParty } from './party.js';
 import { setupRace } from './race.js';
 import { setupDuel } from './duel.js';
@@ -98,6 +99,7 @@ const Player = schema({
   sk: 'string', // 배운 스킬 id 를 쉼표로 ('strike'). 스킬 퀘스트를 깨면 배우고, 모험가 스킬은 전직하면 사라진다 (server/shop.js)
   bl: 'uint8', // 인벤토리 가방 Lv (0 = 처음 가방). 작업장에서 다음 Lv 가방을 만들면 오르고 가방 칸이 는다 (shared/shop.js bagSlots)
   qk: 'uint8', // 강타 스킬 퀘스트: 퀘스트 레벨 몬스터를 쓰러뜨린 수 (SKILL_QUESTS)
+  pk: 'uint16', // 직업 패시브 스킬 퀘스트: 쌓은 양 (PASSIVE_QUESTS: 받은 피해·치명타 횟수·준 피해·들판에서 움직인 거리, 전직한 뒤 Lv 15부터 셈)
   tut: 'uint8', // 튜토리얼에서 다 한 단계 수 (client/src/shop.js TUT)
   fps: 'uint8', // 선생님 관찰용 (tools/observe.js): 화면이 10초마다 알려 주는 평균 FPS · 가장 느린 0.5초의 FPS · 가장 긴 장면(×10ms) · 화질
   fpsLow: 'uint8',
@@ -957,7 +959,8 @@ class VillageRoom extends Room {
           const got = shareXp((sid) => killXp(kind, lv, levelOf(this.state.players.get(sid)?.xp ?? 0).lv), f.dealt, f.taken);
           for (const [sid, xp] of got) { const q = this.state.players.get(sid); if (q) q.xp += Math.round(xp * this.party.bonus(sid).xp); } // 둘레에 파티 친구가 있으면 더
           for (const sid of got.keys()) this.giveLoot(sid, kind); // 함께 싸운 학생마다 부산물을 따로 굴린다
-          for (const sid of got.keys()) questKill(this.state.players.get(sid), kind, lv); // 스킬 퀘스트도 함께 잡은 학생 모두에게
+          // 스킬 퀘스트도 함께 잡은 학생 모두에게 (패시브 퀘스트는 그 몬스터와 싸우며 자기가 주고받은 몫만큼)
+          for (const sid of got.keys()) questKill(this.state.players.get(sid), kind, lv, { dealt: f.dealt.get(sid) ?? 0, taken: f.taken.get(sid) ?? 0, crit: f.crits.get(sid) ?? 0 });
           if (got.size) { this.partyShare(kind, lv, got.keys()); return; }
         }
       }
@@ -967,11 +970,11 @@ class VillageRoom extends Room {
     // 몬스터 피해 나누기: 몬스터는 각자 화면이 움직이므로, 누가 때린 피해(그 화면에서 굴린 값)를 모두에게 그대로 전해
     // 모든 화면에서 체력이 같게 깎이도록 한다. 서버는 기여도(준 피해·받은 피해)를 세어 쓰러뜨리면 경험치를 나눈다
     // monHit: [몬스터 id, 때린 자리 x, z(cm), 피해 ×10, 맞힘(0 빗나감 · 1 보통 · 2 치명타)] · monHurt: [몬스터 id, 받은 피해 ×10]
-    this.monFight = new Map(); // 몬스터 id → { dealt: Map(sid → 피해), taken: Map(sid → 피해), at: 마지막으로 맞은 시각 }
+    this.monFight = new Map(); // 몬스터 id → { dealt: Map(sid → 피해), taken: Map(sid → 피해), crits: Map(sid → 치명타 횟수), at: 마지막으로 맞은 시각 }
     this.monKilled = new Map(); // 몬스터 id → 쓰러뜨린 시각 (같은 몬스터를 두 번 나누지 않게)
     const fightOf = (id, now) => {
       let f = this.monFight.get(id);
-      if (!f || now - f.at > forgetOf(id)) { f = { dealt: new Map(), taken: new Map(), at: now }; this.monFight.set(id, f); } // 오래 안 맞으면 몬스터 체력도 다시 차므로 처음부터
+      if (!f || now - f.at > forgetOf(id)) { f = { dealt: new Map(), taken: new Map(), crits: new Map(), at: now }; this.monFight.set(id, f); } // 오래 안 맞으면 몬스터 체력도 다시 차므로 처음부터
       return f;
     };
     this.onMessage('monHit', (client, m) => {
@@ -984,6 +987,7 @@ class VillageRoom extends Room {
       const f = fightOf(id, now);
       f.at = now;
       if (dmg > 0) f.dealt.set(client.sessionId, (f.dealt.get(client.sessionId) ?? 0) + dmg);
+      if (dmg > 0 && k === 2) f.crits.set(client.sessionId, (f.crits.get(client.sessionId) ?? 0) + 1); // 궁수 패시브 퀘스트(매의 눈)
       this.broadcast('monHit', [client.sessionId, id, Math.round(x), Math.round(z), Math.round(dmg * 10), k === 2 ? 2 : k ? 1 : 0], { except: client });
     });
     this.onMessage('monHurt', (client, m) => {
@@ -1125,6 +1129,7 @@ class VillageRoom extends Room {
         p.job = jobCmd;
         p.own = ownText([...ownList(p.own).filter((k) => k !== 'club'), JOBS[jobCmd].weapon]);
         p.sk = skillList(p.sk).filter((k) => SKILLS[k]?.job === jobCmd).join(',');
+        p.pk = 0; // 패시브 퀘스트는 직업마다 처음부터
         return;
       }
       if (FREE_LOOK && t === '/eliminate') { p.bag.clear(); return; } // 가방에 든 물건 모두 버림 (도구는 남긴다)
@@ -1156,7 +1161,7 @@ class VillageRoom extends Room {
     const UNSTUCK_GAP = 60 * 1000;
     this.unstuckAt = new Map(); // 이름 → 마지막으로 쓴 시각 (다시 들어와도 이어지게 이름으로)
     // 서버의 isBlocked 는 건물을 모른다 (학급마다 마을이 달라서) → 이 마을에 서 있는 건물(Lv1~)도 막힌 곳으로
-    const free = (x, z, built) => !isBlocked(x, z) && !inBuilt(x, z, built) && !this.houseAt(x, z);
+    const free = (x, z, built) => !isBlocked(x, z) && !inBuilt(x, z, built) && !decorSolid(x, z, this.village.decor) && !this.houseAt(x, z);
     const roomy = (x, z, inF, built) => free(x, z, built) && inField(x, z) === inF
       && [0, 1, 2, 3].every((k) => free(x + Math.sin(k * Math.PI / 2), z + Math.cos(k * Math.PI / 2), built));
     this.onMessage('unstuck', (client) => {
@@ -1241,6 +1246,7 @@ class VillageRoom extends Room {
         return;
       }
       this.last.set(client.sessionId, { x, z, t: now, b: Math.max(0, budget - dist) });
+      if (!cuffed && inField(x, z) && inField(prev.x, prev.z)) questRun(p, dist); // 도적 패시브 퀘스트(바람 걸음): 들판에서 움직인 거리
       if (dt > 0.03) this.speeds.set(client.sessionId, { v: dist / dt, t: now });
       p.x = cx;
       p.z = cz;
@@ -1471,7 +1477,7 @@ class VillageRoom extends Room {
     const who = p && this.who?.get(sessionId);
     if (!who) return;
     classes.storeSave(this.classCode || '_guest', who.id, {
-      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, up: p.up, tut: p.tut, sk: p.sk, qk: p.qk, bl: p.bl, home: who.home, lot: who.lot, hq: who.hq,
+      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, up: p.up, tut: p.tut, sk: p.sk, qk: p.qk, pk: p.pk, bl: p.bl, home: who.home, lot: who.lot, hq: who.hq,
     });
   }
   saveAll() {
@@ -1491,6 +1497,7 @@ class VillageRoom extends Room {
     p.tut = n(save.tut, TUT_MAX);
     p.sk = skillList(save.sk).join(',');
     p.qk = n(save.qk, 255);
+    p.pk = n(save.pk, 65535);
     p.bl = FREE_LOOK && save.bl === BAG_INF ? BAG_INF : n(save.bl, 5); // 끝없는 가방은 테스트 서버에서만
     // 색은 들어올 때 입장 화면에서 고른 것을 그대로 쓴다 (저장한 색은 나중에 다른 기기에서 처음 들어올 때 쓰려고 남겨 둠)
     if (FREE_LOOK && typeof save.look === 'string' && save.look.length > 2 && !p.look.length) p.look = cleanLook(safeJson(save.look));
@@ -1502,7 +1509,7 @@ class VillageRoom extends Room {
     watchClose(client);
     // 처음 위치: 광장 근처의 빈자리
     const built = standing(this.village); // 건물(Lv1~) 안에서 시작하면 갇힌다
-    const blocked = (tx, tz) => isBlocked(tx, tz) || inBuilt(tx, tz, built) || this.houseAt(tx, tz);
+    const blocked = (tx, tz) => isBlocked(tx, tz) || inBuilt(tx, tz, built) || decorSolid(tx, tz, this.village.decor) || this.houseAt(tx, tz);
     let x = SPAWN.x;
     let z = SPAWN.z;
     for (let i = 0; i < 30; i++) {
@@ -1539,6 +1546,7 @@ class VillageRoom extends Room {
     p.tut = 0;
     p.sk = '';
     p.qk = 0;
+    p.pk = 0;
     p.bl = 0;
     { // 체험 학생은 이름이 곧 저장 열쇠
       const id = auth.guest ? `n:${p.name}` : auth.id;

@@ -430,6 +430,11 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 .skill-name { font-weight: 800; font-size: 14px; }
 .skill-name small { color: var(--muted); font-weight: 700; font-size: 11px; margin-left: 2px; }
 .skill-desc { font-size: 12px; margin: 3px 0; line-height: 1.4; }
+/* 스킬 창: 액티브 스킬을 넣을 키(A·S·D·F) 고르기 */
+.skill-slots { display: flex; align-items: center; gap: 4px; margin-top: 5px; font-size: 11px; font-weight: 700; color: var(--muted); }
+.skill-slots span { margin-right: 2px; }
+.skill-slots button { min-width: 28px; height: 26px; padding: 0 6px; border: 0; border-radius: 7px; background: #fff; box-shadow: inset 0 0 0 2px #eee3cf; font: 800 12px/1 inherit; color: #6b5a44; cursor: pointer; }
+.skill-slots button.on { background: var(--accent-dark, #c98a12); color: #fff; box-shadow: none; }
 .skill-meta { display: flex; flex-wrap: wrap; gap: 4px; }
 .skill-meta span { font-size: 11px; font-weight: 800; color: #7a6a55; background: #f1e6d1; border-radius: 6px; padding: 1px 6px; }
 
@@ -482,6 +487,7 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 .shop-row .note { margin: 2px 0; font-size: 11px; color: var(--muted); }
 .shop-row .note.ok { color: #4d7a2c; font-weight: 800; }
 .shop-row.owned { opacity: 0.7; }
+.shop-row .pr .lack { color: #d0453a; font-weight: 800; } /* 꾸미기 작업대: 모자란 재료 */
 .shop-row .btns, #shop-panel .shop-all { margin-top: 4px; }
 .shop-row .btns { display: flex; gap: 6px; }
 .shop-row button, #shop-panel .shop-all { padding: 4px 10px; border-radius: 8px; border: 0; background: #ffd27a; font-weight: 800; cursor: pointer; }

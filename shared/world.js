@@ -68,6 +68,7 @@ export const ANIM = {
   CROUCH_AIM: 83, // 앉은 채 시위 당겨 겨누기 (활쏘기 대결: 친구 화면에 겨누는 모습이 보이게)
   CROUCH_SHOT: 81, CROUCH_SHOT2: 82, // 앉은 채 쏘기 (무릎 꿇은 다리는 그대로, 위만 쏘기 동작. 번갈아 쓰는 까닭은 BOW_SHOT2 와 같음)
   CROUCH: 79, CROUCH_WALK: 80, // 활쏘기 대결 앉기 (Ctrl 을 꾹): 한쪽 무릎 꿇기 · 쪼그려 걷기 (몸이 낮아져 엄폐물 뒤에 숨는다. 맞는 곳도 그린 몸 그대로 낮아진다)
+  WHIRL: 84, // 회전베기 (전사 Lv 20 스킬): 목검을 옆으로 쭉 뻗고 팽이처럼 세 바퀴 돌며 둘레를 여러 번 벤다
   BOW_SHOT2: 78, // 활쏘기 대결 연사: BOW_SHOT 과 번갈아 (같은 동작이 이어지면 새로 쏜 줄 모르므로, 내 화면·친구 화면 모두 한 발마다 화살이 나가게)
 };
 export const ANIM_MAX = Math.max(...Object.values(ANIM));
@@ -147,13 +148,18 @@ export const WEAPON_STAT = { club: 'str', woodSword: 'str', axe: 'str', bow: 'de
 // 목표: 근접 직업 모험가의 100~110% · 궁수 80~90%(멀리서 안전) · 마법사 70~80%(멀리서 + 터지면 여럿)
 export const WEAPON_MULT = { club: 1, woodSword: 1, axe: 1, bow: 1.1, staff: 1.45, dagger: 0.6 }; // 목검은 조금 빠르고 전사 부스텟 덕에 1로도 모험가보다 약간 셈
 // 능력치: 스텟 → 실제로 쓰는 값. Lv1(모두 1)이면 지금까지 쓰던 기본값 그대로. 몬스터와 싸울 때만 쓰고, 학생끼리는 기본값
-// lv·job: 방어력 계산용 (없으면 Lv1 모험가)
-export function abilitiesOf(s, lv = 1, job = '') {
+// lv·job: 방어력 계산용 (없으면 Lv1 모험가) · sk: 배운 스킬 id 목록 (패시브 효과용)
+export function abilitiesOf(s, lv = 1, job = '', sk = []) {
   const b = (k) => s[k] - 1;
   const attack = {};
   // 스텟 1당 +6%: 몬스터 체력(+16%)·방어력(+0.6)이 오르는 만큼 따라가서, 몇 레벨이든 같은 레벨 몬스터는 거의 같은 타수로 잡힌다
   for (const k in STAT_NAMES) attack[k] = 10 * (1 + 0.06 * b(k));
+  const pas = passiveOf(job, sk);
   return {
+    passive: pas, // 배운 패시브 스킬 (없으면 null)
+    hurt: pas?.hurt ?? 1, // 몬스터에게 받는 피해 배수 (방어력에 더해 곱함)
+    dmg: pas?.dmg ?? 1, // 몬스터에게 주는 피해 배수
+    move: pas?.move ?? 1, // 걷고 달리는 빠르기 배수 (경주장·대결장에서는 쓰지 않음)
     def: defenseOf(lv, job),
     spread: (JOBS[job] ?? JOBS['']).spread, // 피해 흔들림 범위 (dmgRoll)
     hpMax: 100 + 3 * b('str') + b('dex') + b('int') + b('luk'),
@@ -161,7 +167,7 @@ export function abilitiesOf(s, lv = 1, job = '') {
     hpRegen: 2 * Math.min(2, 1 + 0.02 * b('str')),
     mpRegen: 3 * Math.min(2, 1 + 0.02 * b('int')),
     attack, // 스텟 → 공격력 (그 스텟을 쓰는 무기로 칠 때)
-    crit: Math.min(0.3, 0.1 + 0.005 * b('luk') + 0.002 * b('dex')),
+    crit: Math.min(0.3, 0.1 + 0.005 * b('luk') + 0.002 * b('dex')) + (pas?.crit ?? 0), // 패시브(매의 눈)는 30% 한도 위로 더한다
     critMult: Math.min(2, 1.5 + 0.01 * b('luk')),
     miss: Math.max(0.01, 0.05 - 0.001 * b('dex')),
     dodgeCool: 0.3 * Math.max(0.5, 1 - 0.01 * b('luk') - 0.005 * b('dex')),
@@ -239,9 +245,51 @@ export const SKILLS = {
     pierce: 1, // 활 강타: 화살이 이만큼 꿰뚫고 지나가 다음 대상까지 맞는다
     meditate: 2, // 지팡이 강타: 마나는 들지 않고, 모으는 동안 마나가 차는 빠르기가 이만큼 배가 된다
     desc: '몽둥이를 온몸으로 크게 휘둘러 세게 쳐요. 다른 공격을 하는 중에도 바로 쓸 수 있어요. 모험가 스킬이라 직업을 고르면 없어져요' }, // 목검·단검·활·지팡이 동작은 테스트 서버(모든 무기를 쥘 수 있음)에서만 쓰인다
+  // 직업 액티브: 그 직업으로 lv 가 되면 저절로 배운다 (퀘스트 없음, knowsSkill)
+  // 회전베기: 세 바퀴 도는 동안 둘레 radius m 안을 hits 번 벤다 (한 번에 power 배). 다 맞으면 강타(2.2배)보다 조금 센 3.75배 + 여럿을 한꺼번에
+  whirl: { name: '회전베기', icon: '🌀', type: 'active', job: 'warrior', lv: 20, mp: 30, cool: 8, power: 0.75, hits: 5, radius: 2.0, key: 'S',
+    weapons: { woodSword: ANIM.WHIRL },
+    desc: '목검을 쭉 뻗고 팽이처럼 빙글빙글 세 바퀴 돌며 둘레의 몬스터를 다섯 번 베어요. 도는 동안 방향키로 천천히 움직일 수 있어요. 전사 Lv 20이 되면 저절로 배워요' },
+  // 직업 패시브: 전직한 직업으로 PASSIVE_LV 가 되면 패시브 스킬 퀘스트가 열리고, 깨면 배운다 (abilitiesOf 가 효과를 넣는다, 몬스터와 싸울 때만)
+  // 목표: 직업마다 사냥이 6~15% 쯤 편해지게. 궁수 치명타 +12%p 는 치명타 피해(1.6배쯤)를 생각하면 초당 피해 +7% 쯤
+  ironSkin: { name: '강철 피부', icon: '🛡️', type: 'passive', job: 'warrior', lv: 15, hurt: 0.85, effect: '받는 피해 −15%',
+    desc: '단련된 몸으로 버텨요. 몬스터에게 맞을 때 방어력에 더해 피해를 15% 덜 받아요' },
+  hawkEye: { name: '매의 눈', icon: '🦅', type: 'passive', job: 'archer', lv: 15, crit: 0.12, effect: '치명타 확률 +12%p',
+    desc: '급소를 꿰뚫어 봐요. 치명타 확률이 12%p 올라요 (치명타 한도 30%를 넘어 42%까지)' },
+  manaSurge: { name: '마력 증폭', icon: '🔮', type: 'passive', job: 'mage', lv: 15, dmg: 1.12, effect: '주는 피해 +12%',
+    desc: '마력을 한껏 끌어올려요. 몬스터에게 주는 피해가 12% 늘어요' },
+  windStep: { name: '바람 걸음', icon: '💨', type: 'passive', job: 'thief', lv: 15, move: 1.12, effect: '이동 속도 +12%',
+    desc: '바람처럼 가볍게 움직여요. 걷고 달리는 빠르기가 12% 빨라져요 (경주장·활쏘기 대결장에서는 모두 같은 빠르기)' },
 };
+export const PASSIVE_LV = 15;
+// 그 직업의 패시브 스킬 id (모험가는 null)
+export const passiveId = (job) => (job && Object.keys(SKILLS).find((k) => SKILLS[k].type === 'passive' && SKILLS[k].job === job)) || null;
+// 켜져 있는 패시브 스킬: 지금 직업의 패시브를 배웠으면 그 스킬, 아니면 null
+export function passiveOf(job, sk = []) {
+  const id = passiveId(job);
+  return id && sk.includes(id) ? SKILLS[id] : null;
+}
 // 스킬 퀘스트: 스킬의 lv 가 되면 열리고, mon 레벨 몬스터를 n 마리 쓰러뜨린 뒤 need 도구를 가지고 있으면 배운다 (서버가 센다)
-export const SKILL_QUESTS = { strike: { mon: [4, 7], n: 20, need: 'club', needName: '나무 몽둥이' } };
+// 패시브 스킬 퀘스트: 전직한 뒤 Lv 15에 열리고, 그 패시브 효과를 몸으로 익히는 일을 n 만큼 하면 배운다 (Player.pk 가 센다, 필요한 도구 없음)
+//   by: 무엇을 세는지 · taken 받은 피해 · crit 치명타 횟수 · dealt 준 피해 (셋 다 mon 레벨 몬스터를 쓰러뜨렸을 때 그 몬스터 몫만, 함께 잡아도 내 몫만) · run 들판에서 움직인 거리(m)
+//   mon: Lv 14~18 은 들판 안쪽 사냥터 (Lv 15면 셋이 함께, 17~18이면 혼자서도 잡을 만함). 어느 것이든 30마리 안팎 사냥하는 만큼 (도적은 12분쯤 달리기)
+//   전사: Lv 15 전사는 Lv 15 몬스터에게 한 대에 50~60쯤 맞는다 → 1500 이면 30대쯤 버티기
+//   궁수: 치명타 25%쯤 · 한 마리에 10대쯤 → 60번이면 24마리쯤
+//   마법사: Lv 14~18 몬스터 체력 250~550 → 9000 이면 혼자 25마리쯤
+export const PASSIVE_QUESTS = {
+  ironSkin: { by: 'taken', mon: [14, 18], n: 1500, what: '몬스터에게 맞으며 버틴 피해', tip: '앞장서서 맞으며 버티고 그 몬스터를 쓰러뜨리면 받은 피해만큼 쌓여요' },
+  hawkEye: { by: 'crit', mon: [14, 18], n: 60, what: '치명타로 맞힌 횟수', tip: '치명타로 맞히고 그 몬스터를 쓰러뜨리면 쌓여요' },
+  manaSurge: { by: 'dealt', mon: [14, 18], n: 9000, what: '몬스터에게 준 피해', tip: '마법으로 피해를 주고 그 몬스터를 쓰러뜨리면 준 피해만큼 쌓여요' },
+  windStep: { by: 'run', n: 3000, unit: 'm', what: '들판을 누빈 거리', tip: '들판(사냥터)에서 걷고 달린 만큼 쌓여요' },
+};
+export const SKILL_QUESTS = {
+  strike: { mon: [4, 7], n: 20, need: 'club', needName: '나무 몽둥이' },
+  ...PASSIVE_QUESTS,
+};
+// 회전베기에 맞는지: 도는 사람 둘레 SKILLS.whirl.radius m 안이면 어느 쪽이든 맞는다
+export const inWhirl = (ax, az, bx, bz) => Math.hypot(bx - ax, bz - az) <= SKILLS.whirl.radius;
+// 스킬을 아는지: 퀘스트로 배운 것(sk) 이거나, 퀘스트가 없는 직업 스킬이면 그 직업으로 그 레벨이 됐는지
+export const knowsSkill = (id, sk, job, lv) => sk.includes(id) || (!SKILL_QUESTS[id] && !!SKILLS[id]?.job && SKILLS[id].job === job && lv >= SKILLS[id].lv);
 // 강타에 맞는지: 보통 휘두르기보다 멀리·넓게 (앞쪽 1.8m · 좌우 약 69°)
 export function inStrike(ax, az, rot, bx, bz) {
   const dx = bx - ax;
@@ -417,13 +465,13 @@ export const HILLS = [
 export const BRIDGE = { x: 0, halfWidth: 1.3 };
 
 // 처음 나타나는 곳 (마을 광장 한가운데)
-export const SPAWN = { x: 0, z: 3 };
+export const SPAWN = { x: 0, z: 0 }; // 광장 가운데(0, 3)에서 북쪽으로 3m 비킴: 가운데는 꾸밈 자리 (shared/decor.js, 2026-12-05)
 
 // ── 마을 배치 (2026-11-29 새로 짬) ──
 // 광장을 가운데 두고 큰길 네 갈래: 북쪽(다리 → 박물관 → 등대) · 남쪽(꽃집·마을회관 → 부두) · 서쪽(상점·공방 → 주택 마을) · 동쪽(작업장 → 과수원)
 // 강 남쪽 서편은 사는 곳(집 터 30칸), 동편은 일하는 곳, 강 북쪽은 문화 구역, 나머지 숲은 재료를 캐는 곳
 // 광장: 돌만 깔린 빈 마당. 분수·의자·가로등은 나중에 학생들이 지을 것이라 지금은 없다
-export const PLAZA = { x: SPAWN.x, z: SPAWN.z, r: 8 };
+export const PLAZA = { x: 0, z: 3, r: 8 }; // 처음 나타나는 자리(SPAWN)와 따로: 광장·길·숲 자리는 그대로
 export const PLAZA_PAVED = false; // 광장 돌바닥: 일단 꺼 둠 (모래 마당만). 다시 깔려면 true
 export const inPlaza = (x, z, margin = 0) => Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r + margin;
 
@@ -490,6 +538,8 @@ export const SHOP_COUNTER = { x: -16, z: 1.4, name: '상점' };
 export const WORKBENCH = { x: 18.8, z: 0.3, name: '작업대' };
 // 가구 공방 작업대: 가구 공방이 Lv1 로 서면 생겨 집 부품·가구를 만든다 (shared/house.js). 터 앞쪽 끝 (공방 문은 북쪽)
 export const FURN_BENCH = { x: -13.2, z: 6.2, name: '공방 작업대' };
+// 마을회관 꾸미기 작업대: 마을회관이 Lv1 로 서면 생겨 마을 꾸밈(의자·가로등 …)을 만든다 (shared/decor.js). 남쪽 큰길 서쪽, 마을회관 터 동쪽 가장자리 바깥
+export const DECOR_BENCH = { x: -2.35, z: 27.2, name: '꾸미기 작업대' };
 
 // 집 터 30칸 (주택 마을): 동서로 난 길 세 줄(1·2·3번 길) 양쪽에 5칸씩. 한 칸 7m × 6.5m, 문은 길 쪽
 // 번호: 1번 길 북쪽 1~5 · 남쪽 6~10 · 2번 길 북쪽 11~15 · 남쪽 16~20 · 3번 길 북쪽 21~25 · 남쪽 26~30 (동쪽 → 서쪽)
@@ -614,7 +664,7 @@ export function generateWorld(seed = 20261118) {
   for (const p of PLOTS) { const g = plotSign(p); colliders.push({ x: g.x + g.nx * 0.05, z: g.z + g.nz * 0.05, r: 0.35 }); }
   // 과일나무: 광장에서 조금 떨어진 둥근 나무 중 가까운 8그루 (번호 목록)
   const fruitTrees = trees
-    .map((t, i) => ({ i, d: Math.hypot(t.x - SPAWN.x, t.z - SPAWN.z), k: t.kind }))
+    .map((t, i) => ({ i, d: Math.hypot(t.x - PLAZA.x, t.z - PLAZA.z), k: t.kind }))
     .filter((o) => o.k === 0 && o.d > 10 && o.d < 40)
     .sort((a, b) => a.d - b.d)
     .slice(0, 8)
@@ -705,7 +755,7 @@ export const VILLAGE_MOBS = VILLAGE_MONSTERS.flatMap((s) => s.mobs.map((m, k) =>
 // rot: 포탈이 바라보는 쪽 (나오는 사람이 걸어가는 쪽). 문 양쪽 기둥은 부딪힌다
 export const PORTAL = { reach: 0.7, arrive: 2.0, half: 0.85, pillar: 0.22 };
 export const PORTALS = [
-  { name: '들판', x: 5.4, z: 8.4, rot: Math.atan2(SPAWN.x - 5.4, SPAWN.z - 8.4), to: 1 }, // 광장 남동쪽, 분수를 바라봄
+  { name: '들판', x: 5.4, z: 8.4, rot: Math.atan2(PLAZA.x - 5.4, PLAZA.z - 8.4), to: 1 }, // 광장 남동쪽, 분수를 바라봄
   { name: '마을', x: FIELD.x, z: FIELD.z + 62, rot: Math.PI, to: 0 }, // 들판 남쪽 끝, 들판 안쪽(-z)을 바라봄
 ];
 export const portalArrive = (p) => ({ x: p.x + Math.sin(p.rot) * PORTAL.arrive, z: p.z + Math.cos(p.rot) * PORTAL.arrive, rot: p.rot });

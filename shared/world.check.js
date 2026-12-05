@@ -62,7 +62,7 @@ import { VILLAGE_MONSTERS, VILLAGE_MOBS, SPAWN, groundKind, inField } from './wo
 console.log('world.check (마을 몬스터): ok');
 
 // 레벨: 경계에서 정확히 오르고, 남은 경험치가 다음 레벨 몫으로 넘어간다
-import { levelOf, afterDeath, statsOf, abilitiesOf, defenseOf, defCut, DEF_HALF, MONSTERS, dmgRoll, DMG_SPREAD, shareXp } from './world.js';
+import { levelOf, afterDeath, statsOf, abilitiesOf, passiveId, defenseOf, defCut, DEF_HALF, MONSTERS, dmgRoll, DMG_SPREAD, shareXp } from './world.js';
 assert.deepEqual(levelOf(0), { lv: 1, xp: 0, need: 200 });
 assert.deepEqual(levelOf(199), { lv: 1, xp: 199, need: 200 });
 assert.deepEqual(levelOf(200), { lv: 2, xp: 0, need: 400 });
@@ -100,6 +100,15 @@ for (const [k, m] of Object.entries(MONSTERS)) assert.ok(m.name && m.lv >= 1 && 
   assert.ok(killXp('nalgae', 1, 19) >= 1);
 }
 assert.equal(dmgRoll(DMG_SPREAD, () => 0), 1 - DMG_SPREAD); assert.equal(dmgRoll(0.3, () => 0.5), 1); assert.ok(Math.abs(dmgRoll(0.3, () => 1) - 1.3) < 1e-9);
+// 직업 패시브: 퀘스트로 배운(sk 에 든) 지금 직업의 패시브만 켜진다
+{
+  const ab = (lv, job, sk = [passiveId(job)]) => abilitiesOf(statsOf(lv, job), lv, job, sk);
+  assert.equal(ab(15, 'warrior', []).passive, null, '안 배웠으면 없음'); assert.equal(ab(20, '').passive, null);
+  assert.equal(ab(15, 'archer', ['ironSkin']).passive, null, '다른 직업 패시브는 안 켜짐');
+  assert.equal(ab(15, 'warrior').hurt, 0.85); assert.equal(ab(15, 'mage').dmg, 1.12); assert.equal(ab(15, 'thief').move, 1.12);
+  assert.ok(Math.abs(ab(15, 'archer').crit - ab(15, 'archer', []).crit - 0.12) < 1e-9, '매의 눈: 치명타 +12%p');
+  assert.equal(ab(15, 'archer').hurt, 1); assert.equal(ab(15, 'warrior').move, 1);
+}
 assert.ok(abilitiesOf(statsOf(10, 'archer'), 10, 'archer').spread < abilitiesOf(statsOf(10, 'thief'), 10, 'thief').spread, '흔들림: 궁수 < 도적');
 { // 경험치 나누기: 혼자면 그대로, 둘이 반반이면 각자 (1.1배의) 반, 맞아 준 것도 기여
   const one = shareXp(() => 20, new Map([['a', 90]]), new Map());
