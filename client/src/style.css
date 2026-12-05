@@ -551,6 +551,10 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 #tutorial .tut-dots i.done { background: #9fd27a; }
 #tutorial .tut-dots i.now { background: #ffc14d; }
 #tutorial .tut-skip { margin-top: 6px; float: right; border: 0; background: none; color: var(--muted); font-size: 11px; cursor: pointer; text-decoration: underline; }
+#tutorial .tut-guide { margin-top: 6px; padding: 4px 10px; border: 2px solid #ffc14d; border-radius: 10px; background: #fff; color: #b5772a; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+#tutorial .tut-guide.on { background: #ffd23f; border-color: #e0a100; color: #6b4a00; }
+.quest-card button.guide-btn { background: #fff; color: #b5772a; border: 2px solid #ffc14d; padding: 3px 9px; }
+.quest-card button.guide-btn.on { background: #ffd23f; border-color: #e0a100; color: #6b4a00; }
 #tutorial.pop { animation: tut-pop 0.45s ease-out; }
 @keyframes tut-pop { 0% { transform: translateX(-50%) scale(0.85); } 60% { transform: translateX(-50%) scale(1.04); } }
 /* 창 오른쪽 위 닫기 버튼 (main.js 에서 창마다 붙임) */

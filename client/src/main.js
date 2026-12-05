@@ -5,17 +5,17 @@ import {
   ANIM, COLORS, TOOLS, STONE_UP, mergeLook, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
   ARROW, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FRUIT_NAMES, FRUIT_HEAL, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, statsOf, abilitiesOf, defCut, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS,
   SKILLS, SKILL_TYPES, SKILL_QUESTS, PASSIVE_LV, passiveId, skillOf, strikeQuest, inStrike, inWhirl, inGale, knowsSkill as knowsSkillOf, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, PICK_FLOWER_REACH, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
-  BUILT_HOOK, GIFT_TIERS, giftTier, PLOTS, FURN_BENCH, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
+  BUILT_HOOK, GIFT_TIERS, giftTier, PLOTS, FURN_BENCH, HOUSE_LOTS, HOUSE_LOT, FIELD, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
 } from '../../shared/world.js';
 import { BUILDINGS, CRAFTED, CRAFT_BY_ID, onNewBridge, inBuilt, ageOf, stepNames, BUILD_REACH, signOf, buildLevel, standing, petOf, petKey, NET_HP, inRanch, ranchSpot, ranchDropOf } from '../../shared/ages.js';
 import { createBuildSites, renderBuildPanel, renderProgress, nearSite } from './build.js';
-import { createCounter, createWorkbench, renderShopPanel, renderMakePanel, createTutorial, tutAdvance, TUT, TUT_XP, fmtC } from './shop.js';
+import { createCounter, createWorkbench, renderShopPanel, renderMakePanel, createTutorial, tutAdvance, tutGo, TUT, TUT_XP, fmtC } from './shop.js';
 import { renderFurnPanel, houseIcon, createHomes, renderHomePanel, createRoomView, renderDecoPanel } from './home.js';
 import { HOUSE_ITEMS, TREES, nearLot, houseSolid, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestOpen, SALON_LOT, SALON_CHAIRS, SALON_CHAIR_R, salonChairNear, CLOTHES_LOT, VISITS, visitOf, inFitting, FITTING, FIT_AT, FIT_DOOR, displayNear, nearFurn } from '../../shared/house.js';
 import { CLOTH_BY_ID, clothesDay, clothesStock, clothList, wearLook } from '../../shared/clothes.js';
 import { createClothesView, renderMannequin, renderFitting, renderWardrobe } from './clothes.js';
 import { createSalonView, createSalonQuiz } from './salon.js';
-import { ownList, SHOP_REACH, GOOD_BY_ID, RECIPE_BY_ID, itemName, bagRoom, bagSlots, bagUsed, fullText, BAG_INF } from '../../shared/shop.js';
+import { ownList, SHOP_REACH, SHOP_COUNTER, WORKBENCH, GOOD_BY_ID, RECIPE_BY_ID, itemName, bagRoom, bagSlots, bagUsed, fullText, BAG_INF } from '../../shared/shop.js';
 import { LOOT, LOOT_BY_ID } from '../../shared/loot.js';
 import { buildVillage, fishModel, bugModel, treePerch } from './village.js';
 import { buildField } from './field.js';
@@ -24,6 +24,7 @@ import { BOW_PITCH, BOW_STRIKE, DIVE, DASH_RATE, DAGGER_CHARGE, WHIRL, GALE, bow
 import { LIFE, findTarget, findLife, findFruit, buildLifeSpots, fruitLeft, bugSpots, flowerPlants, balloonSpots } from './life.js';
 import { createLookEditor } from './look-editor.js';
 import { createMinimap } from './minimap.js';
+import { createGuide } from './guide.js';
 import { createParty } from './party.js';
 import { createRace } from './race.js';
 import { inRace } from '../../shared/race.js';
@@ -1234,8 +1235,8 @@ function dgFill() {
 function dgMake(i) {
   const k = dungeon.slot;
   const diff = dungeon.diff;
-  if (k < 0 || diff < 0) return;
   const n = dungeon.crowd;
+  if (k < 0 || diff < 0) return;
   const d = DG_MOBS[i];
   const at = dgWorld(k, d.dx, d.dz);
   const m = createPlazaMonsters(scene, { ...monsterOpts, id: dgMobId(k, i), x: at.x, z: at.z, r: d.r, kind: d.kind, lv: dgMobLv(i, diff), temper: 'aggro', phase: i * 7.3 + 5,
@@ -1886,10 +1887,14 @@ const tutFlags = { hall: false, gave: false, hunted: false, chopped: false, home
 const tut = createTutorial($id('tutorial'), {
   onSkip: () => { tutSkipped = true; store.set(sessionStorage, 'tutSkip', '1'); renderTut(); },
   onAck: (flag) => { tutFlags[flag] = true; renderTut(); },
+  guide: () => guideQuest === 'tut',
+  onGuide: () => setGuide(guideQuest === 'tut' ? '' : 'tut'),
 });
+// 튜토리얼 단계를 따질 때 쓰는 내 상태 (shop.js TUT 의 done · go)
+const tutCtx = () => ({ bag, money, own: ownTools, dex, lv: levelOf(myXp).lv, job: myJob, skills: mySkills, flags: tutFlags, shopLv: buildLevel(villageBuild, 'shop'), smithLv: buildLevel(villageBuild, 'smithy'), hallLv: buildLevel(villageBuild, 'townhall'), workLv: buildLevel(villageBuild, 'workshop'), hasDoor: !!myLot && !!homeList.get(myLot) && hasDoor(homeList.get(myLot).home) });
 function renderTut() {
   if (!me || tutSaved < 0) return;
-  const next = tutAdvance(Math.max(tutStep, tutSaved), { bag, money, own: ownTools, dex, lv: levelOf(myXp).lv, job: myJob, skills: mySkills, flags: tutFlags, shopLv: buildLevel(villageBuild, 'shop'), smithLv: buildLevel(villageBuild, 'smithy'), hallLv: buildLevel(villageBuild, 'townhall'), workLv: buildLevel(villageBuild, 'workshop'), hasDoor: !!myLot && !!homeList.get(myLot) && hasDoor(homeList.get(myLot).home) });
+  const next = tutAdvance(Math.max(tutStep, tutSaved), tutCtx());
   if (next > tutStep && next > tutSaved) room?.send('tut', next);
   if (next > tutStep && tutStep >= tutSaved && next < TUT.length) toast(`✅ 잘했어요! 경험치 +${TUT_XP * (next - tutStep)} · 다음 튜토리얼: ${TUT[next].title}`);
   if (next >= TUT.length && tutStep < TUT.length && tutStep >= tutSaved) toast(`🎉 튜토리얼을 모두 마쳤어요! 경험치 +${TUT_XP * (next - tutStep)}`);
@@ -2139,13 +2144,15 @@ function renderQuests() {
   if (questPanel.classList.contains('hidden')) return;
   const lv = levelOf(myXp).lv;
   const bar = (n, of) => `<div class="bar"><i style="width:${Math.min(100, (n / of) * 100)}%"></i></div>`;
-  const card = (done, title, sub, body) => `<div class="quest-card${done ? ' done' : ''}"><h4>${title}<small>${sub}</small></h4>${body}</div>`;
+  // key: 길 안내를 켤 수 있는 퀘스트면 그 이름 (지금 할 수 있을 때만 단추가 보인다)
+  const card = (done, title, sub, body, key) => `<div class="quest-card${done ? ' done' : ''}"><h4>${title}<small>${sub}</small></h4>${body}`
+    + (key && questActive(key) ? `<button type="button" class="guide-btn${guideQuest === key ? ' on' : ''}" data-guide="${key}">${guideQuest === key ? '🧭 길 안내 끄기' : '🧭 길 안내 켜기'}</button>` : '') + '</div>';
   // 튜토리얼
   const tutDone = tutStep >= TUT.length;
   const tutHtml = card(tutDone, '📖 튜토리얼', tutDone ? '완료' : `${tutStep + 1} / ${TUT.length}`,
     tutDone ? '<p>마을 생활 안내를 모두 마쳤어요!</p>'
       : `<p>지금: ${TUT[tutStep].icon} ${TUT[tutStep].title}</p>${bar(tutStep, TUT.length)}`
-        + (tutSkipped ? '<button type="button" data-tut-again>안내 다시 보기</button>' : ''));
+        + (tutSkipped ? '<button type="button" data-tut-again>안내 다시 보기</button>' : ''), 'tut');
   // 강타 스킬 퀘스트
   const q = strikeQuest(myJob);
   const ss = mySkill('strike');
@@ -2153,7 +2160,7 @@ function renderQuests() {
   const skillHtml = card(strikeOn, `${ss.icon} ${ss.name} 스킬 퀘스트`, strikeOn ? '완료' : `Lv ${SKILLS.strike.lv}`,
     strikeOn ? `<p>${eul(ss.name)} 배웠어요!${slotKey('strike') ? ` (${slotKey('strike')} 키)` : ''}${myJob ? '' : ' 전직하면 그 직업에 맞는 스킬로 바뀌어요.'}</p>`
         : lv < SKILLS.strike.lv ? `<p>🔒 Lv ${SKILLS.strike.lv}에 열려요.</p>`
-          : `<p>Lv ${q.mon[0]}~${q.mon[1]} 몬스터 ${Math.min(myQuestKills, q.n)} / ${q.n}</p>${bar(myQuestKills, q.n)}<p>${ownTools.includes(q.need) ? '✔' : '✖'} ${q.needName} 가지기</p>`);
+          : `<p>Lv ${q.mon[0]}~${q.mon[1]} 몬스터 ${Math.min(myQuestKills, q.n)} / ${q.n}</p>${bar(myQuestKills, q.n)}<p>${ownTools.includes(q.need) ? '✔' : '✖'} ${q.needName} 가지기</p>`, 'strike');
   // 직업 패시브 스킬 퀘스트 (전직한 뒤 Lv 15에 열림)
   const pid = passiveId(myJob);
   const ps = pid && SKILLS[pid];
@@ -2163,12 +2170,12 @@ function renderQuests() {
     : card(passiveOn, `${ps.icon} ${ps.name} 스킬 퀘스트`, passiveOn ? '완료' : `Lv ${PASSIVE_LV}`,
       passiveOn ? `<p>${ps.name} 스킬을 배웠어요! (${ps.effect})</p>`
         : lv < PASSIVE_LV ? `<p>🔒 Lv ${PASSIVE_LV}에 열려요. 배우면 ${ps.effect}</p>`
-          : `<p>${passiveTask(pq, myPassiveKills)}</p>${bar(myPassiveKills, pq.n)}<p class="inv-help">${pq.tip}</p><p>배우면 ${ps.effect}</p>`);
+          : `<p>${passiveTask(pq, myPassiveKills)}</p>${bar(myPassiveKills, pq.n)}<p class="inv-help">${pq.tip}</p><p>배우면 ${ps.effect}</p>`, 'passive');
   // 전직 퀘스트
   const jobHtml = card(!!myJob, '🌟 전직 퀘스트', myJob ? '완료' : `Lv ${JOB_LEVEL}`,
     myJob ? `<p>${JOBS[myJob].name} 전직을 마쳤어요!</p>`
       : lv < JOB_LEVEL ? `<p>🔒 Lv ${JOB_LEVEL}에 열려요.</p>`
-        : '<p>작업대에서 목검·활·지팡이·단검 중 하나를 만들면 그 직업으로 전직해요.</p><p>⚠️ 한 번 정하면 바꿀 수 없어요.</p>');
+        : '<p>작업대에서 목검·활·지팡이·단검 중 하나를 만들면 그 직업으로 전직해요.</p><p>⚠️ 한 번 정하면 바꿀 수 없어요.</p>', 'job');
   // 우리 집 꾸미기 퀘스트 (첫 오두막을 지으면 열림)
   const myHome = homeList.get(myLot)?.home;
   const homeOpen = !!myHome && homeQuestOpen(myHome);
@@ -2179,10 +2186,107 @@ function renderQuests() {
       : `${bar(homeDone, HOME_QUESTS.length)}<ul class="quest-steps">${HOME_QUESTS.map((q, i) => {
         const ok = myHq & (1 << i) || q.done(myHome);
         return `<li class="${ok ? 'ok' : ''}">${ok ? '✔' : workLv < q.lv ? '🔒' : '·'} ${q.icon} ${q.title}${ok ? '' : `<small>${workLv < q.lv ? `가구 공방 Lv${q.lv}에 열려요` : q.text}</small>`}</li>`;
-      }).join('')}</ul><p>단계마다 경험치 +30</p>`);
+      }).join('')}</ul><p>단계마다 경험치 +30</p>`, 'home');
   questPanel.innerHTML = `<h3>📜 퀘스트 <small>(J)</small></h3>${tutHtml}${homeHtml}${skillHtml}${jobHtml}${passiveHtml}`;
   const again = questPanel.querySelector('[data-tut-again]');
   if (again) again.onclick = () => { tutSkipped = false; store.set(sessionStorage, 'tutSkip', '0'); renderTut(); };
+  for (const b of questPanel.querySelectorAll('[data-guide]')) b.onclick = () => setGuide(guideQuest === b.dataset.guide ? '' : b.dataset.guide);
+}
+
+// ── 길 안내 (튜토리얼 카드·퀘스트 창에서 켬): 켜 둔 퀘스트에서 지금 할 일이 있는 곳을 캐릭터 둘레 노란 화살표로 가리킨다 (client/src/guide.js) ──
+// guideQuest: 'tut' · 'home' · 'strike' · 'job' · 'passive' 또는 '' (꺼짐). 이 기기에 기억한다
+// 켜 둔 퀘스트를 다 깨면 다음으로 할 수 있는 퀘스트로 저절로 넘어간다 (QUEST_ORDER 차례)
+const QUEST_ORDER = ['tut', 'home', 'strike', 'job', 'passive'];
+let guideQuest = store.get(localStorage, 'guideQuest') ?? '';
+if (!QUEST_ORDER.includes(guideQuest)) guideQuest = '';
+const guide = createGuide(scene);
+let guideAt = null; // 지금 가리키는 곳 { x, z } (자주 다시 셈하지 않게 guideTick 이 0.3초마다 정한다)
+let guideWait = 0;
+function setGuide(key) {
+  guideQuest = key;
+  store.set(localStorage, 'guideQuest', key);
+  guideWait = 0;
+  tut.guide();
+  renderQuests();
+  if (key) toast('🧭 길 안내를 켰어요. 캐릭터 둘레의 노란 화살표를 따라가 봐요!');
+}
+// 그 퀘스트를 지금 하고 있나 (열렸고 아직 다 못 깸)
+function questActive(key) {
+  const lv = levelOf(myXp).lv;
+  if (key === 'tut') return tutSaved >= 0 && tutStep < TUT.length;
+  if (key === 'strike') return lv >= SKILLS.strike.lv && !mySkills.includes('strike');
+  if (key === 'job') return lv >= JOB_LEVEL && !myJob;
+  if (key === 'passive') { const pid = passiveId(myJob); return !!pid && lv >= PASSIVE_LV && !mySkills.includes(pid); }
+  if (key === 'home') { const h = homeList.get(myLot)?.home; return !!h && homeQuestOpen(h) && HOME_QUESTS.some((q, i) => !(myHq & (1 << i)) && !q.done(h)); }
+  return false;
+}
+// 가장 가까운 것: 같은 곳(마을·들판)은 곧장, 다른 곳은 포탈까지 + 건너편 포탈에서 거기까지로 잰다
+const sideOf = (x, z) => inField(x, z);
+function trip(x, z) {
+  if (sideOf(x, z) === sideOf(me.x, me.z)) return Math.hypot(x - me.x, z - me.z);
+  const [a, b] = onField ? [PORTALS[1], PORTALS[0]] : [PORTALS[0], PORTALS[1]];
+  return Math.hypot(a.x - me.x, a.z - me.z) + Math.hypot(x - b.x, z - b.z);
+}
+function nearest(list, ok = () => true) {
+  let best = null;
+  let bd = Infinity;
+  list.forEach((p, i) => {
+    if (!ok(p, i)) return;
+    const d = trip(p.x, p.z);
+    if (d < bd) { bd = d; best = p; }
+  });
+  return best && { x: best.x, z: best.z };
+}
+const ALL_MOBS = [...VILLAGE_MOBS, ...FIELD_MOBS];
+const nearMob = (lo = 1, hi = 99) => nearest(ALL_MOBS, (m) => m.lv >= lo && m.lv <= hi);
+function lotDoor() {
+  const l = HOUSE_LOTS.find((x) => x.id === myLot);
+  return l && { x: l.x, z: l.z + (l.door === 's' ? 1 : -1) * (HOUSE_LOT.d / 2 + 0.6) };
+}
+// 이름 → 자리 (shop.js TUT 의 go 와 퀘스트별 할 일)
+function guidePlace(key) {
+  if (!key) return null;
+  if (key.startsWith('sign:')) { const g = signOf(key.slice(5)); return g && { x: g.x + g.nx * 0.8, z: g.z + g.nz * 0.8 }; }
+  if (key === 'workbench') return buildLevel(villageBuild, 'smithy') >= 1 ? { x: WORKBENCH.x, z: WORKBENCH.z + 0.8 } : guidePlace('sign:smithy');
+  if (key === 'counter') return { x: SHOP_COUNTER.x, z: SHOP_COUNTER.z };
+  if (key === 'furnBench') return { x: FURN_BENCH.x, z: FURN_BENCH.z - 0.8 };
+  if (key === 'tree') return nearest(WORLD.trees, (t, i) => !TREES_DOWN.has(i));
+  if (key === 'rock') return nearest(WORLD.rocks, (r, i) => !ROCKS_GONE.has(i));
+  if (key === 'monster') { const lv = levelOf(myXp).lv; return nearMob(1, Math.max(3, lv + 2)); }
+  if (key === 'friend') return nearest([...others.values()].map((o) => o.char).filter((c) => !inDungeon(c.x, c.z)));
+  if (key === 'myDoor') return myLot ? lotDoor() : null;
+  if (key === 'cabin') return [...bag].some(([id, n]) => n > 0 && HOUSE_ITEMS[id]) ? guidePlace('myDoor') : guidePlace('furnBench'); // 부품이 있으면 집 터로, 없으면 공방 작업대로
+  if (key === 'strike') { const q = strikeQuest(myJob); return ownTools.includes(q.need) ? nearMob(q.mon[0], q.mon[1]) : guidePlace('workbench'); }
+  return null;
+}
+// 켜 둔 퀘스트에서 지금 가야 할 곳 (월드 자리, 포탈을 건너야 하면 포탈)
+function guideTarget() {
+  if (tutSaved < 0) return null; // 아직 서버에서 내 정보를 다 못 받았다
+  if (!questActive(guideQuest)) { // 다 깼으면 다음 퀘스트로
+    const next = QUEST_ORDER.find(questActive);
+    if (!next) return null;
+    guideQuest = next;
+    store.set(localStorage, 'guideQuest', next);
+    tut.guide();
+    renderQuests();
+  }
+  if (inRoom || onRace || onArena || inDungeon(me.x, me.z)) return null; // 집 안·경주장·대결장·던전에서는 가리키지 않는다
+  let at = null;
+  if (guideQuest === 'tut') at = guidePlace(tutGo(tutStep, tutCtx()));
+  else if (guideQuest === 'strike') at = guidePlace('strike');
+  else if (guideQuest === 'job') at = guidePlace('workbench');
+  else if (guideQuest === 'passive') {
+    const q = SKILL_QUESTS[passiveId(myJob)];
+    at = q.mon ? nearMob(q.mon[0], q.mon[1]) : onField ? null : { x: FIELD.x, z: FIELD.z }; // 달리기 퀘스트는 들판으로만
+  } else if (guideQuest === 'home') at = guidePlace('myDoor');
+  if (!at) return null;
+  if (sideOf(at.x, at.z) !== sideOf(me.x, me.z)) { const p = PORTALS[onField ? 1 : 0]; return { x: p.x, z: p.z }; } // 다른 곳이면 포탈로
+  return at;
+}
+function guideTick(dt) {
+  if (!me || !guideQuest) { guide.hide(); return; }
+  if ((guideWait -= dt) <= 0) { guideWait = 0.3; guideAt = guideTarget(); }
+  guide.update(me, guideAt, dt);
 }
 
 // ── 내 정보 (P): 레벨·직업·스텟·능력치·생활 기록. 스텟과 능력치는 레벨(과 직업)로 계산한 값 ──
@@ -5269,6 +5373,7 @@ function frame() {
     for (const [sid, o] of others) o.char.setParty(duel.tag(sid));
     me.setParty(duel.tag(room?.sessionId));
   }
+  guideTick(realDt); // 길 안내 노란 화살표
   if (me) minimap.draw(me, [...others].filter(([sid]) => !onArena || duel.ally(sid)).map(([, o]) => o.char), cam.yaw, onArena ? [] : party.dots()); // 대결장: 상대 팀은 미니맵에 안 보인다
 
   trackPerf(rawDt, behindLoading);

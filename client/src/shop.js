@@ -125,35 +125,36 @@ export function renderMakePanel(el, { bag, own, lv, job, smith = 0, shop = 0, mo
   for (const b of el.querySelectorAll('button[data-make]')) b.onclick = () => send('make', b.dataset.make);
 }
 
+// go: 길 안내가 가리킬 곳 (글자 또는 c 를 받아 글자를 돌려주는 함수, null 이면 가리키지 않음 · 글자의 뜻은 main.js guidePlace)
 // ── 튜토리얼: 마을 생활을 하나씩. done(c): 이 단계를 했는지 (c = { bag, money, own, dex, lv, job, skills: 배운 스킬 id, flags, shopLv, smithLv, hallLv: 상점·작업장·마을회관 건물 레벨, workLv: 가구 공방 레벨, hasDoor: 내 집에 문이 있다 }) ──
 const hasItem = (bag, test) => [...bag].some(([id, n]) => n > 0 && test(id));
 export const TUT = [
-  { icon: '🌳', title: '나무 흔들기', say: {},
+  { icon: '🌳', title: '나무 흔들기', say: {}, go: 'tree',
     text: '먼저 나무 가까이 가 볼까요? 🌳<br>나무에 딱 붙어서 <b>X</b> 키를 누르면 나무가 흔들려요. 땅에 떨어진 <b>목재</b>도 <b>X</b>로 주워요.',
     done: (c) => hasItem(c.bag, (id) => WOOD_BY_ID[id]) || c.own.length > 0 },
-  { icon: '🔨', title: '도끼와 곡괭이 만들기', say: {},
+  { icon: '🔨', title: '도끼와 곡괭이 만들기', say: {}, go: (c) => (c.smithLv < 1 ? 'sign:smithy' : 'workbench'),
     text: '<b>동쪽 큰길</b>에 있는 <b>작업장 표지판</b> 앞에서 <b>X</b>를 눌러요. 모은 <b>목재</b>를 내면 친구들과 함께 <b>작업장</b>을 지을 수 있어요.<br>작업장이 다 지어지면 앞에 <b>작업대</b>가 생겨요. 거기서 <b>나무 도끼</b>와 <b>나무 곡괭이</b>를 만들어 봐요!',
     done: (c) => c.own.includes('axe') && c.own.includes('pickaxe') },
-  { icon: '🪓', title: '나무 베기', say: {},
+  { icon: '🪓', title: '나무 베기', say: {}, go: 'tree',
     text: '<b>R</b> 키로 도끼를 손에 들어요.<br>나무 앞에 서서 <b>G</b> 키로 쿵쿵 찍어 봐요. 🪓',
     done: (c) => c.flags.chopped },
-  { icon: '🪨', title: '바위 캐기', say: {},
+  { icon: '🪨', title: '바위 캐기', say: {}, go: 'rock',
     text: '<b>R</b> 키로 곡괭이로 바꿔 들어요.<br>바위 앞에서 <b>G</b> 키로 찍으면 <b>돌멩이</b>가 나와요. 떨어진 돌멩이는 <b>X</b>로 주워요.',
     done: (c) => hasItem(c.bag, (id) => STONE_BY_ID[id]) },
-  { icon: '🏛️', title: '마을회관 함께 짓기', say: {},
+  { icon: '🏛️', title: '마을회관 함께 짓기', say: {}, go: 'sign:townhall',
     text: '<b>남쪽 큰길</b>의 <b>마을회관 표지판</b> 앞에서 <b>X</b>를 누르고, 목재와 돌을 내요.<br>마을회관은 우리 마을의 중심이에요. 마을회관이 <b>Lv1</b>이 되어야 다른 건물도 더 지을 수 있어요. 친구들과 힘을 모아 봐요! 🤝',
     done: (c) => c.flags.hall || c.hallLv >= 1 },
-  { icon: '🏗️', title: '작업장·상점 짓기', say: {},
+  { icon: '🏗️', title: '작업장·상점 짓기', say: {}, go: 'sign:shop',
     text: '마을회관이 <b>Lv1</b>이 되었다면, <b>서쪽</b>의 <b>상점 표지판</b>에도 재료를 내 봐요.<br>작업장과 상점은 마을회관 레벨만큼 높일 수 있어요. 레벨이 오르면 새로운 것을 할 수 있게 돼요. ✨',
     done: (c) => c.flags.gave },
-  { icon: '🏏', title: '몽둥이 만들기', say: {},
+  { icon: '🏏', title: '몽둥이 만들기', say: {}, go: 'workbench',
     text: '작업장이 <b>Lv1</b>이 되면, 작업대에서 <b>나무 몽둥이</b>를 만들 수 있어요.<br>몬스터를 만났을 때 쓰는 무기예요.',
     done: (c) => c.own.includes('club') || c.smithLv < 1 }, // 작업장이 아직 Lv1 이 아니면 넘어간다
-  { icon: '⚔️', title: '사냥하기', say: {},
+  { icon: '⚔️', title: '사냥하기', say: {}, go: 'monster',
     text: '몽둥이를 아래쪽 <b>빠른 칸</b>(퀵슬롯)에 넣고, <b>Q</b> 키로 손에 들어요.<br>몬스터 가까이 가서 <b>Z</b> 키로 때려요. 쓰러뜨리면 물건을 만들 때 쓰는 <b>부산물</b>(재료)이 떨어져요.',
     done: (c) => c.flags.hunted },
   // 파티: 혼자 들판에 있으면 할 수 없으니 '혼자 할래요'로 넘길 수 있다 (ack: 이 단계만의 깃발 partyAck)
-  { icon: '👥', title: '친구와 파티 맺기', say: {},
+  { icon: '👥', title: '친구와 파티 맺기', say: {}, go: 'friend',
     text: '친구와 <b>파티</b>를 맺으면 함께 다니며 사냥할 수 있어요.<br>'
       + '① <b>메뉴 → 👥 파티 → 파티 만들기</b>를 눌러요.<br>'
       + '&nbsp;&nbsp;&nbsp;&nbsp;그러면 내가 <b>파티장 👑</b>이 돼요.<br>'
@@ -163,29 +164,31 @@ export const TUT = [
       + '🎁 함께 사냥하면 <b>경험치</b>와 <b>재료</b>가 더 많이 나와요!<br>'
       + '🤝 내가 안 때려도 곁의 친구가 잡으면 경험치를 조금 받아요.',
     done: (c) => c.flags.party, ack: 'partyAck', ackText: '나중에 할래요' },
-  { icon: '🛒', title: '상점에 팔기', say: {},
+  { icon: '🛒', title: '상점에 팔기', say: {}, go: 'counter',
     text: `<b>서쪽 큰길</b>의 <b>상점 계산대</b> 앞에서 <b>X</b>를 눌러요.<br>과일이나 꽃을 팔면 ${MONEY}를 벌 수 있어요. 💰`,
     done: (c) => c.money > 0 || c.shopLv < 1 }, // 상점이 아직 Lv1 이 아니면 넘어가고, 지은 뒤에 팔면 된다
-  { icon: '🦋', title: '다른 생활도 해 보기', say: {},
+  { icon: '🦋', title: '다른 생활도 해 보기', say: {}, go: (c) => (['net', 'rod', 'shovel'].some((t) => c.own.includes(t)) ? null : 'workbench'),
     text: '작업장 레벨이 오르면 <b>삽</b>, <b>잠자리채</b>, <b>낚싯대</b>도 만들 수 있어요.<br>곤충·물고기·화석을 모으면 <b>B</b> 키로 여는 <b>도감</b>에 차곡차곡 쌓여요. 📖',
     done: (c) => c.dex.size > 0 || c.smithLv < 3 },
-  { icon: '🏠', title: '첫 오두막 짓기', say: {},
+  { icon: '🏠', title: '첫 오두막 짓기', say: {}, go: 'cabin',
     text: '<b>가구 공방 작업대</b>에서 바닥·벽·문·지붕을 만들어요.<br>그다음 <b>내 집 터</b> 앞에서 <b>X</b>를 누르고, 만든 부품을 하나씩 끼워 나만의 집을 지어요! 🏠',
     done: (c) => c.hasDoor || c.workLv < 1 }, // 가구 공방이 아직 Lv1 이 아니면 넘어간다
-  { icon: '🚪', title: '우리 집 들어가기', say: {},
+  { icon: '🚪', title: '우리 집 들어가기', say: {}, go: 'myDoor',
     text: '집 <b>문 앞</b>에서 <b>X</b>를 누르면 집 안으로 들어가요.<br>나올 때도 문 앞에서 <b>X</b>를 눌러요.',
     done: (c) => c.flags.homeIn || c.workLv < 1 },
-  { icon: '💥', title: `Lv ${SKILLS.strike.lv} 강타 스킬 퀘스트`, say: {},
+  { icon: '💥', title: `Lv ${SKILLS.strike.lv} 강타 스킬 퀘스트`, say: {}, go: 'strike',
     text: `<b>Lv ${SKILL_QUESTS.strike.mon[0]}~${SKILL_QUESTS.strike.mon[1]} 몬스터</b>를 <b>${SKILL_QUESTS.strike.n}마리</b> 쓰러뜨려요. 몽둥이를 가지고 있으면 힘센 기술 <b>강타(A)</b>를 배울 수 있어요! 💪<br>얼마나 했는지는 <b>K</b> 키로 여는 스킬 창에서 볼 수 있어요.`,
     done: (c) => c.skills.includes('strike') || !!c.job },
-  { icon: '🌟', title: `Lv ${JOB_LEVEL} 전직 퀘스트`, say: {},
+  { icon: '🌟', title: `Lv ${JOB_LEVEL} 전직 퀘스트`, say: {}, go: 'workbench',
     text: '작업대에서 <b>목검·활·지팡이·단검</b> 가운데 하나를 만들면 그 무기의 직업을 갖게 돼요.<br>⚠️ 한 번 고르면 바꿀 수 없으니, 천천히 생각하고 골라요!',
     done: (c) => !!c.job, ack: true },
 ];
 if (TUT.length !== TUT_STEPS) console.warn(`튜토리얼 단계 수(${TUT.length})가 shared/world.js 의 TUT_STEPS(${TUT_STEPS})와 달라요`);
 export const TUT_XP = XP.tut;
-export function createTutorial(el, { onSkip, onAck }) {
+// guide(): 길 안내가 이 튜토리얼을 가리키고 있나 · onGuide(): 길 안내 켜기/끄기 단추를 눌렀다
+export function createTutorial(el, { onSkip, onAck, guide = () => false, onGuide = () => {} }) {
   let shown = -1;
+  const guideText = () => (guide() ? '🧭 길 안내 끄기' : '🧭 길 안내 켜기');
   // offsetTop·offsetHeight 는 톡 튀는 동안의 크기 변화(transform)와 상관없이 제 크기 그대로다
   const fit = () => document.documentElement.style.setProperty('--tut-h', shown < 0 ? '0px' : `${el.offsetTop + el.offsetHeight - 70 + 8}px`);
   addEventListener('resize', fit); // 화면 폭이 바뀌면 카드 높이도 바뀐다
@@ -204,12 +207,21 @@ export function createTutorial(el, { onSkip, onAck }) {
         + `<div class="tut-label">📖 튜토리얼 <span>${show + 1} / ${TUT.length}</span><em>끝내면 경험치 +${TUT_XP}</em></div>`
         + `<h4>${t.icon} ${t.title}</h4><p>${t.text}</p>`
         + (t.ack ? `<button type="button" class="tut-ack">${t.ackText ?? '알았어요'}</button>` : '')
+        + `<button type="button" class="tut-guide${guide() ? ' on' : ''}">${guideText()}</button>`
         + '<button type="button" class="tut-skip">안내 숨기기</button>';
       el.querySelector('.tut-skip').onclick = onSkip;
+      el.querySelector('.tut-guide').onclick = onGuide;
       if (t.ack) el.querySelector('.tut-ack').onclick = () => onAck(ackFlag(t));
       if (prev >= 0 && show > prev) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } // 다음 단계로 넘어가면 톡 튀어나온다
       // 알림 문구(#toast)가 카드에 가리지 않게, 카드 아래 끝까지를 알려 준다 (카드 위 끝이 알림 자리 70px 와 같다)
       fit();
+    },
+    // 길 안내를 켜고 끄면 단추 글자만 바꾼다
+    guide() {
+      const b = el.querySelector('.tut-guide');
+      if (!b) return;
+      b.textContent = guideText();
+      b.classList.toggle('on', guide());
     },
   };
 }
@@ -220,4 +232,5 @@ export function tutAdvance(step, c) {
   while (step < TUT.length && (TUT[step].done(c) || (TUT[step].ack && c.flags[ackFlag(TUT[step])]))) step++;
   return step;
 }
+export const tutGo = (step, c) => { const g = TUT[step]?.go; return typeof g === 'function' ? g(c) : g ?? null; };
 export const tutSay = (step, who) => TUT[step]?.say?.[who] ?? '';
