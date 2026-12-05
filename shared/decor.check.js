@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { WORLD, PLOTS, plotSign, HOUSE_LOTS, HOUSE_LOT, PORTALS, VILLAGE_MOBS, onRoad, isBlocked, SPAWN, PLAZA, inPlaza } from './world.js';
 import { PLAY_PORTAL } from './race.js';
 import { MATS } from './ages.js';
-import { DECOR, DECOR_BY_ID, DECOR_SPOTS, DECOR_CATS, DECOR_BENCH, cleanDecor, freeSpot, cannotDecor, decorSolid, decorSeats, seatNear, spotPoint } from './decor.js';
+import { DECOR, DECOR_BY_ID, DECOR_SPOTS, DECOR_CATS, DECOR_BENCH, cleanDecor, freeSpot, cannotDecor, decorSolid, decorSeats, seatNear, spotPoint, SPOT_BY_ID, seesawTilt, seesawRise, swingAngle, swingOffset } from './decor.js';
 
 // 종류: 분류·재료 이름이 맞고, 분류마다 자리가 있다
 for (const k of DECOR) {
@@ -79,5 +79,24 @@ assert.ok(Math.hypot(fx - s1.x - Math.sin(s1.rot), fz - s1.z - Math.cos(s1.rot))
 assert.ok(seatNear(fx, fz, { pS1: ['bench_log', ''] }));
 assert.equal(seatNear(fx, fz, { pS1: ['bench_log', ''] }, new Set(['pS1:0', 'pS1:1'])), null, '친구가 앉은 자리는 못 앉음');
 assert.ok(DECOR_BY_ID.campfire.seats.length === 4);
+
+// 그네·시소 타기
+{
+  const yp = SPOT_BY_ID.yP1;
+  const sw = decorSeats({ yP1: ['swing', ''] });
+  assert.equal(sw.length, 2, '그네 둘');
+  const [fx2, fz2] = spotPoint(yp, 0.45, 1.5); // 그네 틀 앞에 서서
+  assert.ok(!decorSolid(fx2, fz2, { yP1: ['swing', ''] }), '그네 앞은 서 있을 수 있는 곳');
+  assert.equal(seatNear(fx2, fz2, { yP1: ['swing', ''] })?.key, 'yP1:1', '틀 앞에서 그네에 앉음');
+  const ss = decorSeats({ yP1: ['seesaw', ''] });
+  assert.ok(Math.abs(Math.cos(ss[0].out - Math.atan2(ss[0].x - yp.x, ss[0].z - yp.z))) > 0.99, '시소에서는 바깥으로 일어남');
+  assert.ok(seesawRise(seesawTilt(0, true, false), -1) < 0 && seesawRise(seesawTilt(0, true, false), 1) > 0, '왼쪽에만 앉으면 왼쪽이 내려감');
+  assert.ok(seesawRise(seesawTilt(0, false, true), 1) < 0, '오른쪽에만 앉으면 오른쪽이 내려감');
+  const ups = [0.3, 1.1, 2.0].map((t) => seesawTilt(t, true, true));
+  assert.ok(Math.max(...ups) > 0 && Math.min(...ups) < 0, '둘이 타면 번갈아');
+  assert.equal(swingAngle(1, 0), 0, '아무도 안 타면 그네는 멈춤');
+  const [up, fwd] = swingOffset(0.5);
+  assert.ok(up > 0 && fwd > 0, '앞으로 흔들리면 앞·위로');
+}
 
 console.log(`decor.check: ok (꾸밈 ${DECOR.length}종 · 자리 ${DECOR_SPOTS.length}곳)`);

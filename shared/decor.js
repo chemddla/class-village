@@ -13,6 +13,7 @@ export const DECOR_CATS = {
 
 // 꾸밈 종류. lv: 마을회관 레벨 · cost: 재료 묶음(shared/ages.js MATS) → 개수 · price: 돈(C)
 // r: 막는 둥근 둘레 반지름 (0 = 지나갈 수 있음) · seats: 앉는 자리 [앞(+z 쪽) 기준 x, z, 앉아서 보는 방향(자리 방향에 더함)]
+// ride: 타는 것 ('swing' 그네 · 'seesaw' 시소, 앉으면 흔들리거나 오르내린다) · reach: 앉는 자리에서 이만큼 안이면 앉는다 (틀이 커서 멀리서도)
 export const DECOR = [
   // 의자 (Lv1)
   { id: 'bench_log', cat: 'seat', icon: '🪵', name: '통나무 벤치', lv: 1, price: 20, r: 0.5, cost: { oak: 6, branch: 4 },
@@ -38,8 +39,10 @@ export const DECOR = [
   { id: 'campfire', cat: 'rest', icon: '🏕️', name: '모닥불 자리', lv: 3, price: 60, r: 0.55, cost: { redstone: 8, wood: 8, branch: 8 },
     seats: [[0, 1.3, Math.PI], [0, -1.3, 0], [1.3, 0, -Math.PI / 2], [-1.3, 0, Math.PI / 2]], desc: '돌을 두른 모닥불. 넷이 둘러앉아요' },
   // 놀이터 (Lv4)
-  { id: 'swing', cat: 'play', icon: '🎠', name: '통나무 그네', lv: 4, price: 70, r: 1.1, cost: { oak: 8, hardwood: 3, spring: 3 }, desc: '통나무 틀에 그네 둘' },
-  { id: 'seesaw', cat: 'play', icon: '⚖️', name: '시소', lv: 4, price: 60, r: 1.2, cost: { birch: 6, graystone: 4, eraser: 2 }, desc: '가운데 돌 받침 위 긴 판' },
+  { id: 'swing', cat: 'play', icon: '🎠', name: '통나무 그네', lv: 4, price: 70, r: 1.1, cost: { oak: 8, hardwood: 3, spring: 3 }, ride: 'swing', reach: 1.7,
+    seats: [[-0.45, 0, 0], [0.45, 0, 0]], desc: '통나무 틀에 그네 둘. 앉으면 앞뒤로 흔들려요' },
+  { id: 'seesaw', cat: 'play', icon: '⚖️', name: '시소', lv: 4, price: 60, r: 1.2, cost: { birch: 6, graystone: 4, eraser: 2 }, ride: 'seesaw', reach: 1.6,
+    seats: [[-1.0, 0, Math.PI / 2], [1.0, 0, -Math.PI / 2]], desc: '가운데 돌 받침 위 긴 판. 둘이 양 끝에 앉으면 번갈아 오르내려요' },
   { id: 'scarecrow', cat: 'scare', icon: '🧑‍🌾', name: '허수아비', lv: 4, price: 40, r: 0.3, cost: { branch: 6, feather: 4, whisker: 1 }, desc: '과수원을 지키는 밀짚 허수아비' },
   { id: 'arch_flower', cat: 'arch', icon: '💐', name: '꽃 아치', lv: 4, price: 80, r: 0, cost: { birch: 8, flower: 12, branch: 6 }, desc: '길 위를 가로지르는 꽃 터널' },
   // 기념물 (Lv5)
@@ -131,24 +134,50 @@ export function decorSolid(x, z, decor, radius = 0.3) {
   }
   return false;
 }
-// 앉을 수 있는 자리 모두: [{ key: '자리id:번호', x, z, rot }]
+// 앉을 수 있는 자리 모두: [{ key: '자리id:번호', x, z, rot, reach, out: 일어날 때 걸어 나가는 방향 }]
 export function decorSeats(decor) {
   const out = [];
   for (const id in decor ?? {}) {
     const s = SPOT_BY_ID[id];
     const k = DECOR_BY_ID[decor[id][0]];
     if (!s || !k?.seats) continue;
-    k.seats.forEach(([dx, dz, turn], i) => { const [x, z] = spotPoint(s, dx, dz); out.push({ key: `${id}:${i}`, x, z, rot: s.rot + turn }); });
+    k.seats.forEach(([dx, dz, turn], i) => {
+      const [x, z] = spotPoint(s, dx, dz);
+      // 꾸밈 가운데에서 먼 자리(시소 끝·모닥불 둘레)는 바깥으로, 가까운 자리(벤치·그네)는 앞으로 일어난다
+      const out2 = Math.hypot(dx, dz) > 0.6 ? Math.atan2(x - s.x, z - s.z) : s.rot + turn;
+      out.push({ key: `${id}:${i}`, x, z, rot: s.rot + turn, reach: k.reach ?? DECOR_SIT, out: out2 });
+    });
   }
   return out;
 }
-export const DECOR_SIT = 1.1; // 앉는 자리에서 이만큼(m) 안이면 F 로 앉는다
+export const DECOR_SIT = 1.1; // 앉는 자리에서 이만큼(m) 안이면 X 로 앉는다
+
+// ── 그네·시소 타기 (움직임은 화면에서만, 학생 자리는 앉은 자리 그대로라 서버는 모른다) ──
+export const SWING = { top: 2.08, seat: 0.5, swing: 0.6, speed: 2.4 }; // 그네: 줄을 매단 높이 · 의자 높이 · 가장 크게 흔들리는 각(라디안) · 빠르기
+export const SEESAW = { pivot: 0.5, end: 1.0, tilt: 0.24, speed: 1.9 }; // 시소: 받침 높이 · 가운데에서 앉는 자리까지 · 가장 크게 기우는 각 · 빠르기
+// 그네 줄 각도 (앞으로 + ): amp 0~1 (탄 사람이 있으면 1 로 커진다), i 는 그네 번호 (둘이 엇갈리게)
+export const swingAngle = (t, amp, i = 0) => SWING.swing * amp * Math.sin(t * SWING.speed + i * 1.7);
+// 그네 의자가 앉은 자리에서 얼마나 옮겨졌나 → [위로, 앞으로] (m)
+export function swingOffset(a) {
+  const L = SWING.top - SWING.seat;
+  return [L - L * Math.cos(a), L * Math.sin(a)];
+}
+// 시소 기울기 (+ 면 오른쪽 끝이 올라간다): left·right 에 앉은 사람이 있나
+export function seesawTilt(t, left, right) {
+  if (left && right) return SEESAW.tilt * Math.sin(t * SEESAW.speed);
+  if (left) return SEESAW.tilt; // 왼쪽에만 앉으면 왼쪽이 내려간다
+  if (right) return -SEESAW.tilt;
+  return SEESAW.tilt * 0.66; // 아무도 없으면 한쪽이 바닥에 닿은 채로
+}
+// 시소 끝이 받침 높이에서 얼마나 오르내렸나 (side: -1 왼쪽 · 1 오른쪽)
+export const seesawRise = (tilt, side) => side * SEESAW.end * Math.sin(tilt);
 // 가장 가까운 앉는 자리 (taken: 친구가 앉은 자리 key 모음)
 export function seatNear(x, z, decor, taken = new Set(), reach = DECOR_SIT) {
-  let best = null, bd = reach;
+  let best = null, bd = Infinity;
   for (const s of decorSeats(decor)) {
     const d = Math.hypot(x - s.x, z - s.z);
-    if (d < bd && !taken.has(s.key)) { bd = d; best = s; }
+    const r = reach === DECOR_SIT ? s.reach : reach; // 그네·시소는 틀이 커서 조금 멀리서도 앉는다
+    if (d < Math.min(bd, r) && !taken.has(s.key)) { bd = d; best = s; }
   }
   return best;
 }
