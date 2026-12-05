@@ -212,7 +212,8 @@ export class Character {
     syncToon(this.villager.root, true, OUTLINE_SCALE);
     const { rig } = this.villager;
     const { rightSocket, leftSocket } = rig;
-    const held = (o) => o === rightSocket || o === leftSocket || o.userData.back;
+    // 대결장에서 몸에 꽂힌 화살(stuckArrow)도 뺀다: 합쳐지면 몸 그림의 일부가 되어 다시 일어나도 빠지지 않았다
+    const held = (o) => o === rightSocket || o === leftSocket || o.userData.back || o.userData.stuckArrow;
     // 리그에 이름이 올라 있는 것만 스스로 움직이는 관절이다. 그 밖의 묶음(꽃관의 꽃송이·안경·가방)은 붙어 있는 관절째로 합친다
     const joints = new Set([...Object.values(rig), ...(rig.colliders ?? []).map((c) => c.joint)].filter((o) => o?.isObject3D));
     const isJoint = (o) => joints.has(o);

@@ -243,6 +243,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null) {
     a.mesh.lookAt(at.clone().addScaledVector(d, 1));
     a.mesh.updateMatrixWorld(true);
     bone.attach(a.mesh); // 세상 자리 그대로 관절 아래로
+    a.mesh.userData.stuckArrow = true; // 몸 그림을 다시 합칠 때(Character.toon) 함께 합쳐지면 뺄 수 없게 되므로 빼 두라는 표시
     a.stuck = 0;
     a.onBody = true;
     a.bodyAt = performance.now();
