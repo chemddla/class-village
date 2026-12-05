@@ -456,9 +456,10 @@ function fireFromRaised(size) {
 export const BOW_STRIKE = { draw: 0.3, rel: 0.95, back: 0.4 };
 // 연사(스킬): 처음 draw 초 동안 끝까지 당기고, shots 초마다 놓는다. 놓은 뒤 다음 화살은 back 초 만에 손을 시위로 되돌려(re) 다시 당긴다
 // 마지막 화살을 놓은 뒤 end 초 동안 팔을 내린다
-// 질풍베기(도적 스킬): dash 초 동안 앞으로 내달리고(움직이는 것은 게임 쪽), 다 달린 순간(hit) 벤다. 몸짓은 단검 대시 베기를 빠르게 돌린 것
-//   대시 베기 동작의 0~0.36초(달려들어 베는 데까지)를 0~hit 에, 나머지(벤 뒤 팔 내리기)를 hit~dur 에 맞춘다
-export const GALE = { dash: [0.05, 0.33], hit: 0.34, dur: 0.85 };
+// 질풍베기(도적 스킬): ready 초 만에 웅크려 단검을 뒤로 빼고, dash 초 동안 앞으로 내달리며(움직이는 것은 게임 쪽) 그 내내 베어 낸다
+//   몸짓은 단검 대시 베기를 다시 맞춘 것: 0~0.27초(숙여 단검 빼기)를 0~ready 에, 베는 0.27~0.504초를 내달리는 동안(ready~hit)에 길게 늘이고,
+//   벤 뒤 팔 내리기(0.504~0.87초)를 hit~dur 에. 다 달려 벤 끝(hit)에 지나온 길 전체가 맞는다
+export const GALE = { ready: 0.08, dash: [0.06, 0.42], hit: 0.42, dur: 0.9 };
 export const VOLLEY = { draw: 0.22, shots: [0.24, 0.5, 0.76], re: 0.12, end: 0.4 };
 VOLLEY.dur = VOLLEY.shots[VOLLEY.shots.length - 1] + VOLLEY.end;
 // 연사 t초의 bowPose 진행도: 몸은 겨눈 자세 그대로, 오른손만 놓기(0.66 → 0.72) → 시위로 되돌아오기(→ 0.3) → 다시 당기기(→ 0.6)를 되풀이
@@ -2062,21 +2063,30 @@ Object.assign(ACTIONS, {
         kf(u, [0, -0.5], [0.3, -0.6], [0.6, -1.3], [0.78, -1.1]), kf(u, [0.8, 0], [1, 1]));
     },
   },
-  // 대시 공격 2타: 대시로 왼쪽 어깨 뒤까지 감아 벤 자세(대시 0.5초 자세)를 그대로 이어받아, 일반 2타처럼 팔꿈치만 펴고 어깨만 살짝 돌리며
-  // 오른쪽으로 되벤다 (equipment.js holdArm, 손목은 그대로). 숙인 몸은 그 자세에서 천천히 일으키고, 벤 뒤에는 어깨·팔꿈치를 함께 내린다
-  // 질풍베기: 단검 대시 베기처럼 깊이 숙여 단검을 허리 뒤로 뺀 채 쏜살같이 내달리고, 다 달린 순간 크게 베고 지나간다
+  // 질풍베기: 깊이 숙여 단검을 허리 뒤로 빼자마자 쏜살같이 내달리고, 내달리는 내내 오른쪽에서 왼쪽 어깨 뒤까지 크게 감아 베며 지나간다
   daggerGale: {
-    duration: GALE.dur, hitAt: GALE.hit / GALE.dur, equip: 'dagger', rate: 60, rootRate: 140, trail: [0.2 / GALE.dur, 0.5 / GALE.dur],
+    duration: GALE.dur, hitAt: GALE.hit / GALE.dur, equip: 'dagger', rate: 60, rootRate: 140, trail: [GALE.ready / GALE.dur, (GALE.hit + 0.04) / GALE.dur],
     fn(u, P, fx) {
       const t = u * GALE.dur;
-      const sec = t < GALE.hit ? 0.36 * t / GALE.hit : 0.36 + (0.87 - 0.36) * (t - GALE.hit) / (GALE.dur - GALE.hit);
+      const { ready: r, hit: h, dur: d } = GALE;
+      const sec = t < r ? 0.27 * t / r : t < h ? 0.27 + (0.504 - 0.27) * (t - r) / (h - r) : 0.504 + (0.87 - 0.504) * (t - h) / (d - h);
       ACTIONS.daggerDash.fn(sec / 0.87, P, fx);
+      // 다리: 베는 자세를 따르면 내달리는 도중에 발을 내딛고 멈춰 버리므로, 내달리는 동안은 대시 베기의 낮게 달려드는 걸음(0~0.3초)을 쓰고
+      // 다 달려 갈 무렵(hit 바로 앞)에 오른발을 내딛고 멈추는 자세로 넘긴다
+      if (t > r && t < h) {
+        const Q = {};
+        ACTIONS.daggerDash.fn(0.3 * (t - r) / (h - r) / 0.87, Q, {});
+        const w = 1 - sm(t, h - 0.1, h);
+        for (const k in Q) if (/^(hip|knee|foot)[RL]\.|^pelvis\.py$/.test(k)) P[k] = (P[k] ?? 0) + (Q[k] - (P[k] ?? 0)) * w;
+      }
       // 내달리는 동안은 대시 베기보다 더 낮게 숙인다
       const low = t < GALE.hit ? sm(t, 0, 0.12) : 1 - sm(t, GALE.hit, GALE.hit + 0.3);
       P['spine.rx'] += 0.15 * low;
       P['root.py'] = (P['root.py'] ?? 0) - 0.05 * low;
     },
   },
+  // 대시 공격 2타: 대시로 왼쪽 어깨 뒤까지 감아 벤 자세(대시 0.5초 자세)를 그대로 이어받아, 일반 2타처럼 팔꿈치만 펴고 어깨만 살짝 돌리며
+  // 오른쪽으로 되벤다 (equipment.js holdArm, 손목은 그대로). 숙인 몸은 그 자세에서 천천히 일으키고, 벤 뒤에는 어깨·팔꿈치를 함께 내린다
   daggerDash2: {
     duration: 0.65 / DASH_RATE, hitAt: 0.12 / 0.65, equip: 'dagger', rate: 48, rootRate: 120, trail: [0.02 / 0.65, 0.2 / 0.65],
     fn(u, P, fx) {
