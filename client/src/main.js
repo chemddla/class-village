@@ -4,7 +4,7 @@ import { Client, getStateCallbacks } from 'colyseus.js';
 import {
   ANIM, COLORS, TOOLS, STONE_UP, mergeLook, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
   ARROW, BOLT, PORTALS, PORTAL, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FRUIT_NAMES, FRUIT_HEAL, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, statsOf, abilitiesOf, defCut, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS,
-  SKILLS, SKILL_TYPES, SKILL_QUESTS, PASSIVE_LV, passiveId, skillOf, strikeQuest, inStrike, inWhirl, knowsSkill as knowsSkillOf, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, PICK_FLOWER_REACH, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
+  SKILLS, SKILL_TYPES, SKILL_QUESTS, PASSIVE_LV, passiveId, skillOf, strikeQuest, inStrike, inWhirl, inGale, knowsSkill as knowsSkillOf, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, PICK_FLOWER_REACH, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
   BUILT_HOOK, GIFT_TIERS, giftTier, PLOTS, FURN_BENCH, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
 } from '../../shared/world.js';
 import { BUILDINGS, CRAFTED, CRAFT_BY_ID, onNewBridge, inBuilt, ageOf, stepNames, BUILD_REACH, signOf, buildLevel, standing, petOf, petKey, NET_HP, inRanch, ranchSpot, ranchDropOf } from '../../shared/ages.js';
@@ -18,7 +18,7 @@ import { LOOT, LOOT_BY_ID } from '../../shared/loot.js';
 import { buildVillage, fishModel, bugModel, treePerch } from './village.js';
 import { buildField } from './field.js';
 import { Character, actTime, LAND, BOW_SLAM_LAND } from './character.js';
-import { BOW_PITCH, BOW_STRIKE, DIVE, DASH_RATE, DAGGER_CHARGE, WHIRL, bowDrawn } from './villager/actions.js';
+import { BOW_PITCH, BOW_STRIKE, DIVE, DASH_RATE, DAGGER_CHARGE, WHIRL, GALE, bowDrawn } from './villager/actions.js';
 import { LIFE, findTarget, findLife, findFruit, buildLifeSpots, fruitLeft, bugSpots, flowerPlants, balloonSpots } from './life.js';
 import { createLookEditor } from './look-editor.js';
 import { createMinimap } from './minimap.js';
@@ -449,7 +449,7 @@ const ATTACKS = new Set([ANIM.SMASH, ANIM.SMASH2, ANIM.SMASH3, ANIM.SMASH4, ANIM
   ANIM.SLASH1, ANIM.SLASH2, ANIM.SLASH3, ANIM.SLASH4, ANIM.SLASH_AIR, ANIM.SLASH_SLAM, ANIM.SLASH_DASH,
   ANIM.BOW_AIR, ANIM.BOW_SLAM, ANIM.BOW_BACK, ANIM.STAFF_CAST, ANIM.STAFF_CHARGE, ANIM.STAFF_FIRE, ANIM.STAFF_BIG, // 활 점프·더블 점프·달리기 공격 · 지팡이
   ANIM.DAGGER1, ANIM.DAGGER2, ANIM.DAGGER3, ANIM.DAGGER4, ANIM.DAGGER5, ANIM.DAGGER_AIR, ANIM.DAGGER_SLAM, ANIM.DAGGER_DASH, ANIM.DAGGER_AIR2, ANIM.DAGGER_DASH2,
-  ANIM.STRIKE_CLUB, ANIM.STRIKE_SWORD, ANIM.STRIKE_DAGGER, ANIM.STRIKE_BOW, ANIM.STRIKE_BOW_SHOT, ANIM.STRIKE_STAFF, ANIM.WHIRL, ANIM.VOLLEY, ANIM.FIREBALL]); // 강타 스킬 · 회전베기 · 연사 · 파이어볼
+  ANIM.STRIKE_CLUB, ANIM.STRIKE_SWORD, ANIM.STRIKE_DAGGER, ANIM.STRIKE_BOW, ANIM.STRIKE_BOW_SHOT, ANIM.STRIKE_STAFF, ANIM.WHIRL, ANIM.VOLLEY, ANIM.FIREBALL, ANIM.GALE]); // 강타 스킬 · 회전베기 · 연사 · 파이어볼 · 질풍베기
 // 강타: 휘두르는 동안 보는 쪽으로 힘차게 나아간다 ([시작, 끝](초), 가장 빠를 때 m/초. 서버 이동 검사 0.1초에 1.3m 안쪽)
 // 몽둥이 0.6m쯤 · 목검 0.65m쯤(숙이며 크게 베어 내린다) · 단검 0.5m쯤(뛰어오르며)
 const STRIKE_STEP = { [ANIM.STRIKE_CLUB]: [[0.42, 0.62], 4.5], [ANIM.STRIKE_SWORD]: [[0.42, 0.6], 5], [ANIM.STRIKE_DAGGER]: [[0.2 + DAGGER_CHARGE.sec, 0.38 + DAGGER_CHARGE.sec], 4] }; // 단검은 웅크려 기를 모으는 동안은 제자리, 일어서며 베어 올릴 때 뛰어나간다
@@ -563,14 +563,15 @@ function rollHit(mine = false, mon = null) {
 }
 // 몬스터를 칠 때 한 대 공격력: 무기가 쓰는 스텟의 공격력 × 무기 배수(WEAPON_MULT). 남이 친 것은 기본값 × 무기 배수
 const atkOf = (mine, weapon) => (mine ? ab.attack[WEAPON_STAT[weapon] ?? 'str'] * ab.dmg : STAT.hit) * (WEAPON_MULT[weapon] ?? 1) * (mine && myUp.includes(weapon) ? STONE_UP[weapon].mult ?? 1 : 1); // 돌 무기는 더 세다
-// 피해 숫자: 하얀색, 빗나가면 '빗나감', 치명타(k > 1)면 노란색 큰 숫자에 '!' · dmg: 실제로 깎인 체력 (방어력까지 뺀 것)
-// em: 속성 배수 (elemMult) · 약점을 찌르면(2배) 주황색 '약점', 상대가 강하면(반감) 잿빛 '반감'을 붙인다
-function showDamage(dmg, k, x, y, z, em = 1) {
+// 피해 숫자: 공격 속성의 색 (ELEMENTS color, 무속성은 하얀색), 치명타(k > 1)면 그 속성의 더 진한 색(deep)에 '!' · 빗나가면 '빗나감'
+// dmg: 실제로 깎인 체력 (방어력까지 뺀 것) · em: 속성 배수 (elemMult) · el: 공격 속성
+// 글은 붙이지 않고 크기로만 알린다: 약점을 찌르면(2배) 크게, 상대가 강하면(반감) 작게. 치명타도 크게
+function showDamage(dmg, k, x, y, z, em = 1, el = 'neutral') {
   const n = Math.max(1, Math.round(dmg));
-  const tag = em > 1 ? ' 약점' : em < 1 ? ' 반감' : '';
-  if (!k) FX.damage('빗나감', x, y, z, '#d8d0c4');
-  else if (k > 1) FX.damage(`${n}!${tag}`, x, y, z, em > 1 ? '#ff9a3d' : '#ffe14d', true);
-  else FX.damage(`${n}${tag}`, x, y, z, em > 1 ? '#ff9a3d' : em < 1 ? '#a9b4bf' : '#ffffff', em > 1);
+  if (!k) { FX.damage('빗나감', x, y, z, '#d8d0c4'); return; }
+  const E = ELEMENTS[el] ?? ELEMENTS.neutral;
+  const size = (k > 1 ? 1.4 : 1) * (em > 1 ? 1.4 : em < 1 ? 0.7 : 1);
+  FX.damage(k > 1 ? `${n}!` : `${n}`, x, y, z, k > 1 ? E.deep : E.color, size);
 }
 // 몬스터를 칠 때 속성 배수: 공격 속성(el, 없으면 무속성) → 몬스터 속성 (shared/world.js ELEM_BEATS)
 const elemOn = (mon, el = 'neutral') => elemMult(el, mon?.stats?.el ?? 'neutral');
@@ -606,13 +607,13 @@ function getHit(fromX, fromZ, mon = null, id = null) {
     setTimeout(() => { local.revive = true; room?.send('revive'); }, actTime(ANIM.FAINT) * 1000);
     return;
   }
-  ouch(fromX, fromZ);
+  ouch(fromX, fromZ, null, false); // 몬스터에게 맞음: 말풍선은 띄우지 않는다 (잠자리채로 맞을 때만)
 }
 // 맞았다: 때린 쪽으로 돌아보며 아파하는 표정으로 움찔. 짧은 시간에 자꾸 맞으면 발을 동동 구르며 화낸다
 // (내 동작이 다른 학생 화면에도 그대로 보여, 아파하는 얼굴·화내는 모습을 모두가 본다)
 const ANGRY_HITS = 3; // ANGRY_WINDOW 초 안에 이만큼 맞으면 화낸다
 const ANGRY_WINDOW = 8;
-function ouch(fromX, fromZ, by = null) {
+function ouch(fromX, fromZ, by = null, shout = true) {
   const now = performance.now();
   const bySid = by && [...others].find(([, o]) => o.char === by)?.[0];
   if (bySid) room?.send('pvp', bySid); // 친구에게 맞음: 서버가 때린 횟수를 센다 (자꾸 때리면 느려지는 벌)
@@ -626,9 +627,11 @@ function ouch(fromX, fromZ, by = null) {
   local.hurt = local.actLeft; // 맞는 동안은 움직여도 끊기지 않음
   me.setPose(me.x, me.z, Math.atan2(fromX - me.x, fromZ - me.z)); // 때린 쪽으로 돌아봄
   // 머리 위 말풍선으로 외친다 (모두에게 보이게 서버로도 보냄)
-  const line = angry ? ANGRY_LINE : OUCH_LINE;
-  me.say(line, angry ? 2.5 : 1.5);
-  room?.send('say', line);
+  if (shout) {
+    const line = angry ? ANGRY_LINE : OUCH_LINE;
+    me.say(line, angry ? 2.5 : 1.5);
+    room?.send('say', line);
+  }
   return angry;
 }
 const OUCH_LINE = '아야!';
@@ -669,12 +672,13 @@ function hitFx(char, action) {
   if (action === 'staffBolt' || action === 'staffFire' || action === 'staffBig') { arrows.shoot(char, char === me, 0, true, action === 'staffBig' ? BOLT.big : 1); return; } // 지팡이 끝에서 에너지 볼 (다 모아 쏘면 크게)
   const slam = action === 'clubSlam' || action === 'swordSlam';
   const meleeWeapon = /^sword/.test(action) ? 'woodSword' : /^dagger/.test(action) ? 'dagger' : 'club'; // 휘두른 무기 (동작 이름으로: 남이 친 것도 그 무기로 셈)
+  const gale = action === 'daggerGale'; // 질풍베기: 다 내달린 순간 지나온 길 전체를 한 번에 SKILLS.gale.power 배로 벤다
   const whirl = action === 'swordWhirl'; // 회전베기: 둘레 어느 쪽이든 맞고, 한 번에 SKILLS.whirl.power 배 (다섯 번)
   const strike = /^(club|sword|dagger)Strike$/.test(action) ? SKILLS.strike : null; // 강타 스킬: 더 멀리·넓게, 더 세게
-  const power = whirl ? SKILLS.whirl.power : strike?.power ?? 1;
+  const power = gale ? SKILLS.gale.power : whirl ? SKILLS.whirl.power : strike?.power ?? 1;
   const thrust = action === 'swordSlash3'; // 찌르기는 앞으로 길고 좁게 맞는다
   const dive = action === 'daggerSlam'; // 단검 더블 점프 공격: 내려온 길 전체가 맞는다
-  if (/^clubSmash\d|^clubAir$|^clubSlam$|^clubDash$|^swordSlash\d$|^swordAir$|^swordSlam$|^swordDash$|^daggerStab\d$|^daggerAir2?$|^daggerSlam$|^daggerDash2?$|Strike$|^swordWhirl$/.test(action)) action = 'clubSmash'; // 이어 치는 타·공중·대시 공격·목검도 타격 연출은 같다
+  if (/^clubSmash\d|^clubAir$|^clubSlam$|^clubDash$|^swordSlash\d$|^swordAir$|^swordSlam$|^swordDash$|^daggerStab\d$|^daggerAir2?$|^daggerSlam$|^daggerDash2?$|Strike$|^swordWhirl$|^daggerGale$/.test(action)) action = 'clubSmash'; // 이어 치는 타·공중·대시 공격·목검도 타격 연출은 같다
   if (action === 'chopAgain' || action === 'chopAgain2') action = 'chop';
   if (action === 'mineAgain' || action === 'mineAgain2') action = 'mine';
   const fx = Math.sin(char.targetRot);
@@ -691,7 +695,9 @@ function hitFx(char, action) {
     const reach = thrust ? 1.9 : dive ? 0.6 : strike ? 1.15 : 0.95;
     const hx = char.x + fx * reach;
     const hz = char.z + fz * reach;
-    const hits = whirl ? (ax, az, rot, bx, bz) => inWhirl(ax, az, bx, bz) : strike ? inStrike : thrust ? inThrust : dive ? inDive : inSwing;
+    // 질풍베기: 내 캐릭터는 실제로 달린 거리만큼 (나무에 막혀 덜 갔으면 덜), 친구는 다 달렸다고 보고 거슬러 잰다
+    const galeLen = char === me && local.galeFrom ? Math.hypot(char.x - local.galeFrom[0], char.z - local.galeFrom[1]) : SKILLS.gale.dist;
+    const hits = gale ? (ax, az, rot, bx, bz) => inGale(ax, az, rot, bx, bz, galeLen) : whirl ? (ax, az, rot, bx, bz) => inWhirl(ax, az, bx, bz) : strike ? inStrike : thrust ? inThrust : dive ? inDive : inSwing;
     // 친구는 잠자리채로만 때릴 수 있다 (checkNetBonks): 몽둥이는 사람을 지나간다
     const rock = action === 'clubSmash' ? village.nearRock(hx, hz, 0.7) : -1;
     const tree = village.nearTree(hx, hz, action === 'chop' ? 1.2 : 0.7);
@@ -854,6 +860,11 @@ function hitFx(char, action) {
     const r = thrust ? 1.6 : 1.0;
     burst('star', 14, at(char.x + fx * r, char.z + fz * r, 0.9), { spread: Math.PI, power: 1.3 });
   }
+  if (gale) { // 질풍베기: 지나온 길을 따라 바람 먼지가 일고, 다 달린 자리에서 별이 터진다
+    const len = char === me && local.galeFrom ? Math.hypot(char.x - local.galeFrom[0], char.z - local.galeFrom[1]) : SKILLS.gale.dist;
+    for (let d = 0.4; d < len; d += 0.7) burst('dust', 3, at(char.x - fx * d, char.z - fz * d, 0.1), { spread: Math.PI, power: 0.6 });
+    burst('star', 10, at(char.x + fx * 0.5, char.z + fz * 0.5, 0.9), { spread: Math.PI, power: 1.2 });
+  }
   if (whirl) { // 회전베기: 벨 때마다 발밑에서 바람 먼지가 둥글게 퍼지고, 둘레로 별이 튄다
     burst('dust', 10, at(char.x, char.z, 0.1), { ring: true, power: 1.1 });
     burst('star', 6, at(char.x, char.z, 0.9), { spread: Math.PI, power: 1.2 });
@@ -862,7 +873,7 @@ function hitFx(char, action) {
     burst('stone', 6, at(char.x + fx * 0.6, char.z + fz * 0.6, 0.05), { spread: Math.PI, power: 0.9 });
   }
   // 멈칫(히트스톱)은 무언가를 세게 때리는 동작(몽둥이·목검·도끼·곡괭이)에만: 잠자리채·낚시·채집·줍기에 넣으면 렉처럼 보인다
-  if (char === me && (action === 'clubSmash' || action === 'chop' || action === 'mine')) FX.hitstop(whirl ? 0.03 : strike ? 0.11 : slam ? 0.08 : 0.05); // 회전베기는 여러 번 베므로 짧게
+  if (char === me && (action === 'clubSmash' || action === 'chop' || action === 'mine')) FX.hitstop(gale ? 0.07 : whirl ? 0.03 : strike ? 0.11 : slam ? 0.08 : 0.05); // 회전베기는 여러 번 베므로 짧게
 }
 Character.onHit = (char, action) => hitFx(char, action);
 
@@ -977,7 +988,7 @@ function boltBurst(a, at) {
     const mult = fb ? (mon === direct ? fb.power : fb.splash) : a.size;
     const m = mon.tryHit(at.x, at.z, (mx, mz) => mon === direct || Math.hypot(mx - at.x, mz - at.z) < R, mine, mult * em * k * dmgRoll((mine ? ab : BASE_AB).spread) * atkOf(mine, 'staff'));
     if (m && mine) reportHit(mon, m, at.x, at.z, k);
-    if (m) { any ||= k > 0; if (k) star(m.x, from.groundY + m.y, m.z, m.x - at.x, m.z - at.z); showDamage(m.dmg, k, m.x, from.groundY + m.y + 0.5, m.z, em); }
+    if (m) { any ||= k > 0; if (k) star(m.x, from.groundY + m.y, m.z, m.x - at.x, m.z - at.z); showDamage(m.dmg, k, m.x, from.groundY + m.y + 0.5, m.z, em, fb?.el); }
   }
   if (fb && mine) FX.hitstop(any ? 0.09 : 0.03);
   else if (any && mine) FX.hitstop(0.04);
@@ -1953,6 +1964,7 @@ function useSkill(id) {
   if (local.fishing) stopFishing();
   if (!useMana(skillCost(s, anim))) return; // 활 강타는 화살을 놓을 때 꺼낸다 (updateMe)
   if (anim === ANIM.VOLLEY) setArrows(local.arrows - s.hits); // 연사: 세 발을 한꺼번에 꺼낸다
+  if (anim === ANIM.GALE) local.galeFrom = [me.x, me.z]; // 질풍베기: 달리기 시작한 자리 (벨 때 지나온 길을 잰다)
   skillCool[id] = s.cool;
   local.act = anim;
   local.actLeft = actTime(anim);
@@ -4305,6 +4317,11 @@ function updateMe(dt) {
     }
     else if (local.act === ANIM.SLASH3) speed = glide(THRUST_STEP, THRUST_SPEED);
     else if (STRIKE_STEP[local.act]) speed = glide(...STRIKE_STEP[local.act]);
+    else if (local.act === ANIM.GALE) {
+      // 질풍베기: GALE.dash 동안 SKILLS.gale.dist m 를 내달린다 (sin 한 봉우리: 넓이 = 최고 빠르기 × 길이 × 2/π)
+      const [g0, g1] = GALE.dash;
+      speed = glide(GALE.dash, SKILLS.gale.dist * Math.PI / (2 * (g1 - g0)));
+    }
     else if (local.act === ANIM.WHIRL) {
       // 회전베기: 도는 동안 방향키를 누르면 그쪽으로 천천히 미끄러져 간다 (보는 쪽은 그대로, 몸만 팽이처럼 돈다)
       const u = sec / actTime(local.act);
@@ -4332,12 +4349,17 @@ function updateMe(dt) {
     else if (local.act === ANIM.BOW_BACK) { speed = RUN_SPEED * (1 - THREE.MathUtils.smoothstep(sec / actTime(local.act), 0.05, 0.7)); moveRot = local.backRot; }
     if (local.act === ANIM.STAFF_CHARGE) aimTurn(inp, dt); // 지팡이 기 모으기: 활 조준처럼 방향키로 천천히 돌아선다
     if (local.act === ANIM.STRIKE_BOW || local.act === ANIM.VOLLEY) aimTurn(inp, dt); // 활 강타: 기를 모으는 동안 · 연사: 쏘는 동안 쏠 쪽을 맞춘다
-    if (speed > 0 && local.hurt <= 0) {
+    const gale = local.act === ANIM.GALE;
+    if (speed > 0 && (local.hurt <= 0 || gale)) {
       const extra = lifeSpots.length ? [...LIFE_COLLIDERS] : [];
-      for (const m of hereMonsters()) extra.push(...m.colliders()); // 날개콩은 지나갈 수 없음
+      if (!gale) for (const m of hereMonsters()) extra.push(...m.colliders()); // 날개콩은 지나갈 수 없음 (질풍베기는 몬스터를 뚫고 지나간다)
       for (const { char } of others.values()) extra.push({ x: char.x, z: char.z, r: PLAYER_RADIUS });
-      const [nx, nz] = resolveMove(me.x, me.z, me.x + Math.sin(moveRot) * speed * dt, me.z + Math.cos(moveRot) * speed * dt, extra);
-      me.setPose(nx, nz, me.targetRot);
+      // 아주 빠르게 움직일 때는 잘게 나눠 움직여 얇은 나무·울타리를 건너뛰지 않게 한다
+      const n = Math.max(1, Math.ceil(speed * dt / 0.25));
+      for (let i = 0; i < n; i++) {
+        const [nx, nz] = resolveMove(me.x, me.z, me.x + Math.sin(moveRot) * speed * dt / n, me.z + Math.cos(moveRot) * speed * dt / n, extra);
+        me.setPose(nx, nz, me.targetRot);
+      }
     }
   } else if (BOWS.has(local.act) && local.actLeft > 0 && !fpsOn()) {
     // 활: 조준하는 동안 방향키를 누르면 그쪽으로 천천히 돌아선다 (걷지는 않는다)

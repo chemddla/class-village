@@ -68,6 +68,7 @@ export const ANIM = {
   CROUCH_AIM: 83, // 앉은 채 시위 당겨 겨누기 (활쏘기 대결: 친구 화면에 겨누는 모습이 보이게)
   CROUCH_SHOT: 81, CROUCH_SHOT2: 82, // 앉은 채 쏘기 (무릎 꿇은 다리는 그대로, 위만 쏘기 동작. 번갈아 쓰는 까닭은 BOW_SHOT2 와 같음)
   CROUCH: 79, CROUCH_WALK: 80, // 활쏘기 대결 앉기 (Ctrl 을 꾹): 한쪽 무릎 꿇기 · 쪼그려 걷기 (몸이 낮아져 엄폐물 뒤에 숨는다. 맞는 곳도 그린 몸 그대로 낮아진다)
+  GALE: 87, // 질풍베기 (도적 Lv 20 스킬): 몸을 낮춰 앞으로 쏜살같이 내달리며 단검으로 베고 지나간다 (몬스터를 뚫고 지나간다)
   FIREBALL: 86, // 파이어볼 (마법사 Lv 20 스킬): 지팡이를 들어 화염 구체를 모았다가 찔러 날린다
   VOLLEY: 85, // 연사 (궁수 Lv 20 스킬): 활을 겨눈 채 시위를 세 번 빠르게 당겼다 놓아 화살 세 발을 잇달아 쏜다
   WHIRL: 84, // 회전베기 (전사 Lv 20 스킬): 목검을 옆으로 쭉 뻗고 팽이처럼 세 바퀴 돌며 둘레를 여러 번 벤다
@@ -185,15 +186,16 @@ export const MON_CRIT_MULT = 1.5;
 // ELEM_BEATS: 앞 속성이 뒤 속성에 강하다 (물 → 불 → 풀·얼음, 풀 → 땅 → 전기 → 물, 얼음 → 용 → 어둠 → 무속성)
 // 내 공격 속성이 몬스터 속성에 강하면(몬스터의 약점) 2배, 몬스터 속성이 내 공격 속성에 강하면 반만 (몬스터와 싸울 때만, 학생끼리는 그대로)
 export const ELEMENTS = {
-  neutral: { name: '무속성', icon: '⚪' },
-  fire: { name: '불', icon: '🔥' },
-  water: { name: '물', icon: '💧' },
-  grass: { name: '풀', icon: '🌿' },
-  ground: { name: '땅', icon: '🪨' },
-  electric: { name: '전기', icon: '⚡' },
-  ice: { name: '얼음', icon: '❄️' },
-  dragon: { name: '용', icon: '🐉' },
-  dark: { name: '어둠', icon: '🌑' },
+  // color: 피해 숫자 색 · deep: 치명타일 때 더 진한 색
+  neutral: { name: '무속성', icon: '⚪', color: '#ffffff', deep: '#ffe14d' },
+  fire: { name: '불', icon: '🔥', color: '#ff9a52', deep: '#e8480c' },
+  water: { name: '물', icon: '💧', color: '#6cc4ff', deep: '#1f78e0' },
+  grass: { name: '풀', icon: '🌿', color: '#8ee07a', deep: '#2f9e2f' },
+  ground: { name: '땅', icon: '🪨', color: '#d9b27a', deep: '#a0642a' },
+  electric: { name: '전기', icon: '⚡', color: '#fff27a', deep: '#f2b600' },
+  ice: { name: '얼음', icon: '❄️', color: '#bff0ff', deep: '#3fb8e0' },
+  dragon: { name: '용', icon: '🐉', color: '#c79bff', deep: '#7a3fe0' },
+  dark: { name: '어둠', icon: '🌑', color: '#b9a3d6', deep: '#6a4a96' },
 };
 export const ELEM_BEATS = { water: ['fire'], fire: ['grass', 'ice'], grass: ['ground'], ground: ['electric'], electric: ['water'], ice: ['dragon'], dragon: ['dark'], dark: ['neutral'] };
 export const ELEM_STRONG = 2; // 약점을 찔렀을 때
@@ -286,6 +288,11 @@ export const SKILLS = {
   fireball: { name: '파이어볼', icon: '☄️', type: 'active', job: 'mage', lv: 20, mp: 30, cool: 7, power: 1.8, splash: 0.9, radius: 2.5, el: 'fire', key: 'S',
     weapons: { staff: ANIM.FIREBALL },
     desc: '지팡이 끝에 화염 구체를 모아 날려요. 몬스터에 맞으면 둘레 2.5m가 화염 폭발해요. 불 속성이라 풀·얼음 몬스터에게는 2배, 물 몬스터에게는 반만 아파요. 마법사 Lv 20이 되면 저절로 배워요' },
+  // 질풍베기: 보는 쪽으로 dist m 를 단숨에 내달리며(몬스터는 뚫고 지나간다) 지나온 길 옆 width m 안의 몬스터를 모두 한 번에 power 배로 벤다
+  //   한 마리만 맞혀도 강타(2.2배)보다 세고, 줄지어 선 몬스터를 한꺼번에 베며 몬스터 무리를 빠져나가는 데도 쓴다
+  gale: { name: '질풍베기', icon: '⚡', type: 'active', job: 'thief', lv: 20, mp: 25, cool: 6, power: 3.0, dist: 4.5, width: 0.8, key: 'S',
+    weapons: { dagger: ANIM.GALE },
+    desc: '몸을 낮추고 바람처럼 앞으로 4.5m를 단숨에 내달리며 단검으로 베어요. 몬스터를 뚫고 지나가며 지나온 길의 몬스터를 모두 3배로 베어요. 나무·바위·벽은 뚫지 못해요. 도적 Lv 20이 되면 저절로 배워요' },
   // 직업 패시브: 전직한 직업으로 PASSIVE_LV 가 되면 패시브 스킬 퀘스트가 열리고, 깨면 배운다 (abilitiesOf 가 효과를 넣는다, 몬스터와 싸울 때만)
   // 목표: 직업마다 사냥이 6~15% 쯤 편해지게. 궁수 치명타 +12%p 는 치명타 피해(1.6배쯤)를 생각하면 초당 피해 +7% 쯤
   ironSkin: { name: '강철 피부', icon: '🛡️', type: 'passive', job: 'warrior', lv: 15, hurt: 0.85, effect: '받는 피해 −15%',
@@ -351,6 +358,14 @@ export function strikeQuest(job) {
 }
 // 회전베기에 맞는지: 도는 사람 둘레 SKILLS.whirl.radius m 안이면 어느 쪽이든 맞는다
 export const inWhirl = (ax, az, bx, bz) => Math.hypot(bx - ax, bz - az) <= SKILLS.whirl.radius;
+// 질풍베기에 맞았는지: 다 내달린 자리(a, 보는 쪽 rot)에서 지나온 길 len m 를 거슬러, 길 옆 SKILLS.gale.width m 안 (앞으로는 0.9m 더)
+export function inGale(ax, az, rot, bx, bz, len = SKILLS.gale.dist) {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const ahead = dx * Math.sin(rot) + dz * Math.cos(rot);
+  const side = dx * Math.cos(rot) - dz * Math.sin(rot);
+  return ahead > -len - 0.3 && ahead < 0.9 && Math.abs(side) < SKILLS.gale.width;
+}
 // 스킬을 아는지: 퀘스트로 배운 것(sk) 이거나, 퀘스트가 없는 직업 스킬이면 그 직업으로 그 레벨이 됐는지
 export const knowsSkill = (id, sk, job, lv) => sk.includes(id) || (!SKILL_QUESTS[id] && !!SKILLS[id]?.job && SKILLS[id].job === job && lv >= SKILLS[id].lv);
 // 강타에 맞는지: 보통 휘두르기보다 멀리·넓게 (앞쪽 1.8m · 좌우 약 69°)

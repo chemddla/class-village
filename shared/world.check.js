@@ -133,3 +133,18 @@ console.log('world.check (스텟): ok');
   for (const [k, m] of Object.entries(M)) assert.ok(ELEMENTS[m.el], `${k} 속성`);
   console.log('world.check (속성): ok');
 }
+
+// 질풍베기: 다 달린 자리에서 지나온 길(뒤로 4.5m)과 앞 0.9m, 옆 0.8m 안만 맞는다
+import { inGale, SKILLS as SK, ANIM as AN } from './world.js';
+{
+  assert.equal(SK.gale.job, 'thief');
+  assert.equal(SK.gale.weapons.dagger, AN.GALE);
+  // 북쪽(+z)을 보고 (0,0)에서 다 달렸다
+  assert.ok(inGale(0, 0, 0, 0, -2, 4.5)); // 지나온 길 한가운데
+  assert.ok(inGale(0, 0, 0, 0.7, -4.6, 4.5)); // 출발점 바로 옆
+  assert.ok(inGale(0, 0, 0, 0, 0.8, 4.5)); // 바로 앞
+  assert.ok(!inGale(0, 0, 0, 0, -5.2, 4.5)); // 출발점보다 뒤
+  assert.ok(!inGale(0, 0, 0, 1.0, -2, 4.5)); // 길에서 옆으로 멀리
+  assert.ok(!inGale(0, 0, 0, 0, -3, 2)); // 나무에 막혀 2m만 달렸으면 그 뒤는 안 맞는다
+  console.log('world.check (질풍베기): ok');
+}

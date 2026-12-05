@@ -294,7 +294,7 @@ export const FX = {
 
   // 데미지 숫자: (x,y,z)에서 톡 튀어 커졌다가 위로 떠오르며 사라진다 (테두리 두른 굵은 글씨, 벽에 안 가림)
   nums: [],
-  // big: 치명타 (더 크게 튄다)
+  // big: 크기 배수 (치명타·약점은 크게, 반감은 작게). true 는 1.4배
   damage(n, x, y, z, color = '#fff27a', big = false) {
     if (!this.scene) return;
     const c = document.createElement('canvas');
@@ -315,7 +315,7 @@ export const FX = {
     sp.renderOrder = 12;
     sp.position.set(x + rnd(-0.15, 0.15), y, z + rnd(-0.15, 0.15));
     this.scene.add(sp);
-    this.nums.push({ sp, t: 0, y: sp.position.y, s: big ? 1.4 : 1 });
+    this.nums.push({ sp, t: 0, y: sp.position.y, s: big === true ? 1.4 : big || 1 });
   },
 
   update(dt) {
