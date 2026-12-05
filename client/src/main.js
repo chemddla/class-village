@@ -2681,7 +2681,19 @@ const CHAIR_SEAT = 0.1; // 앉았을 때 몸 기준점이 자리 가운데보다
 // 마을 꾸밈 의자(벤치·그루터기·모닥불 둘레)에 앉기 (shared/decor.js decorSeats): 자리 방향을 보고 앉는다. 방향키를 누르면 일어난다
 function sitDecor(seat) {
   me.setPose(me.x, me.z, seat.rot);
-  local.sitting = { seat: seat.key, t: 0, from: [me.x, me.z], to: [seat.x + Math.sin(seat.rot) * CHAIR_SEAT, seat.z + Math.cos(seat.rot) * CHAIR_SEAT], rot: seat.rot, armed: false };
+  local.sitting = { seat: seat.key, t: 0, from: [me.x, me.z], to: [seat.x + Math.sin(seat.rot) * CHAIR_SEAT, seat.z + Math.cos(seat.rot) * CHAIR_SEAT], rot: seat.rot, out: seat.out, armed: false };
+}
+// 꾸밈 의자에 앉은 사람 (나 · 친구): 앉는 자리 key → 캐릭터. 그네·시소가 이것을 보고 흔들리고 탄 몸을 옮긴다
+function decorRiders() {
+  const out = new Map();
+  if (!villageBuild?.decor || onField || inRoom) return out;
+  if (me && local.sitting?.seat !== undefined) out.set(local.sitting.seat, me);
+  for (const { char } of others.values()) {
+    if (char.anim !== ANIM.SIT && char.anim !== ANIM.SIT_DOWN) continue;
+    const s = seatNear(char.x, char.z, villageBuild.decor, new Set(out.keys()), 0.35);
+    if (s) out.set(s.key, char);
+  }
+  return out;
 }
 // 친구가 앉아 있는 꾸밈 의자 자리 (같은 자리에 겹쳐 앉지 않게)
 function takenSeats() {
@@ -2706,11 +2718,11 @@ function sitChair(i) {
 }
 function standUp() {
   if (local.sitting.seat !== undefined) {
-    const { to, rot } = local.sitting;
+    const { to, rot, out = rot } = local.sitting; // out: 걸어 나가는 쪽 (벤치·그네는 앞, 시소 끝·모닥불 둘레는 바깥)
     local.sitting = null;
     let [x, z] = to;
-    for (let k = 0; k < 20 && villageBuild && decorSolid(x, z, villageBuild.decor, PLAYER_RADIUS); k++) { x += Math.sin(rot) * 0.1; z += Math.cos(rot) * 0.1; }
-    me.setPose(x, z, rot);
+    for (let k = 0; k < 25 && villageBuild && decorSolid(x, z, villageBuild.decor, PLAYER_RADIUS); k++) { x += Math.sin(out) * 0.1; z += Math.cos(out) * 0.1; }
+    me.setPose(x, z, out);
     return;
   }
   if (local.sitting.chair !== undefined) {
@@ -4938,7 +4950,7 @@ function frame() {
   const geo0 = renderer.info.memory.geometries;
   for (const o of scene.children) if (o.visible) o.updateMatrixWorld(true); // 숨긴 것 아래는 건너뜀 (scene.matrixWorldAutoUpdate 끔)
   clouds.update(now / 1000, camera);
-  decorView.tick(realDt); // 마을 꾸밈: 새로 생긴 것은 뿅 · 불빛은 둥실
+  decorView.tick(realDt, decorRiders()); // 마을 꾸밈: 새로 생긴 것은 뿅 · 불빛은 둥실 · 그네·시소는 탄 사람과 함께 움직인다
   renderer.render(scene, camera);
   const rT1 = performance.now();
   if (!firstDrawn) {

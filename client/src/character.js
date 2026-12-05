@@ -519,7 +519,7 @@ export class Character {
       this.shakeT = Math.max(0, this.shakeT - dt);
       const k = this.shakeT / 0.35;
       this.body.position.set(Math.sin(this.time * 80) * 0.06 * k, 0, Math.cos(this.time * 67) * 0.03 * k);
-    } else this.body.position.set(0, 0, 0);
+    } else this.body.position.set(0, this.ride?.y ?? 0, this.ride?.z ?? 0); // 그네·시소에 탄 몸은 함께 오르내린다 (client/src/decor.js 가 ride 를 정함)
   }
 
   dispose() {

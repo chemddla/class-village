@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { makeDecor } from './decor.js';
 import { vertexColorToon, TIME } from './materials.js';
-import { DECOR } from '../../shared/decor.js';
+import { DECOR, swingAngle, seesawTilt } from '../../shared/decor.js';
 
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -50,6 +50,10 @@ addEventListener('resize', resize); resize();
 renderer.setAnimationLoop(() => {
   controls.update();
   TIME.value = performance.now() / 1000;
+  for (const { moving } of items) for (const mv of moving) { // 그네·시소: 시안에서는 늘 누가 탄 것처럼
+    if (mv.ride === 'swing') mv.p.rotation.x = -swingAngle(TIME.value, 1, mv.i);
+    else mv.p.rotation.z = seesawTilt(TIME.value, true, true);
+  }
   for (const { bobs } of items) for (const { m, l } of bobs) { // 반딧불 둥실 · 반짝이는 돌 빙글
     const t = TIME.value;
     if (l.bob !== undefined) m.position.set(l.x + Math.sin(t * 1.3 + l.bob * 2) * 0.05, l.y + Math.sin(t * 2 + l.bob) * 0.05, l.z);
