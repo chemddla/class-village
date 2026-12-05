@@ -247,6 +247,7 @@ const DRAWN_NOSES = {
 // ── 입 모양 도안: 가운데가 (0,0), 텍스처 px 그대로. open(path, 혀 타원)은 벌린 입 공통 칠하기 ──
 const line = (g, w, f) => { g.lineWidth = w; g.beginPath(); f(); g.stroke(); };
 export const MOUTH_STYLES = {
+  none: { label: '없음', hidden: true, draw() {} }, // 옷가게 마네킹: 얼굴 없이
   classic: { label: '기존 미소' },
   small: { label: '작은 미소', draw(g) { line(g, 8, () => { g.moveTo(-26, -6); g.quadraticCurveTo(0, 20, 26, -6); }); } },
   wide: { label: '넓은 미소', draw(g) { line(g, 8, () => { g.moveTo(-64, -14); g.quadraticCurveTo(0, 30, 64, -14); }); } },
@@ -358,6 +359,7 @@ const insideWhite = (g, path, drawIris) => {
 };
 
 export const EYE_STYLES = {
+  none: { label: '없음', hidden: true, draw() {} }, // 옷가게 마네킹: 얼굴 없이
   basic: { label: '콩눈', draw(g, iris) { ovalPath(g, 0, 0, 10, 13); fillAs(g, iris); shine(g, 3.5, -5, 3); } },
   shine: { label: '반짝 큰 눈', draw(g, iris) { ovalPath(g, 0, 0, 12.5, 15.5); fillAs(g, iris); shine(g, 4, -6, 4); shine(g, -4, 6, 1.8); } },
   lash: { label: '속눈썹', draw(g, iris) { ovalPath(g, 0, 0, 10, 13); fillAs(g, iris); shine(g, 3.5, -5, 3); outerLashes(g); } },

@@ -230,11 +230,11 @@ button, input, textarea, select { font-family: inherit; }
 #menu-list { display: none; flex-direction: column; gap: 6px; }
 #menu.open #menu-list { display: flex; }
 #menu.open #menu-btn, #menu details[open] summary { background: #ffe3a3; }
-#look-panel, #salon-panel {
+#look-panel, #salon-panel, #cloth-panel {
   position: fixed; top: max(188px, calc(env(safe-area-inset-top) + 176px)); right: 12px;
   width: min(300px, calc(100% - 24px)); max-height: calc(100% - 300px); overflow: auto; padding: 14px 16px;
 }
-#look-panel h3, #salon-panel h3 { margin: 10px 0 6px; font-size: 14px; }
+#look-panel h3, #salon-panel h3, #cloth-panel h3 { margin: 10px 0 6px; font-size: 14px; }
 #inv-panel {
   position: fixed; top: max(188px, calc(env(safe-area-inset-top) + 176px)); right: 12px; /* 꾸미기 버튼 아래 */
   width: min(300px, calc(100% - 24px)); padding: 14px 16px;
@@ -265,7 +265,7 @@ button, input, textarea, select { font-family: inherit; }
 .inv-cell.drop { border-color: var(--accent); border-style: solid; background: #eef8e6; }
 .inv-cell.active, .inv-cell.active:hover { border-color: #3d8bfd; } /* 지금 쏘는 화살 */
 .inv-info { margin: 8px 0 0; min-height: 2.6em; }
-#look-panel h3:first-child, #salon-panel h3:first-child { margin-top: 0; cursor: move; user-select: none; touch-action: none; }
+#look-panel h3:first-child, #salon-panel h3:first-child, #cloth-panel h3:first-child { margin-top: 0; cursor: move; user-select: none; touch-action: none; }
 .look-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .look-row button:not(.swatch) {
   border: 2px solid transparent; background: #f3ead8; border-radius: 10px; padding: 6px 10px;
@@ -274,6 +274,14 @@ button, input, textarea, select { font-family: inherit; }
 .look-row button.on:not(.swatch) { border-color: var(--ink); }
 .look-row .swatch { width: 30px; }
 .look-row button:disabled { opacity: 0.5; cursor: default; }
+.cloth-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 0; border-bottom: 1px dashed #e8dcc4; font-size: 13px; }
+.cloth-row small { color: var(--muted); font-weight: 700; }
+.cloth-row .btns { display: flex; gap: 4px; flex-shrink: 0; }
+.cloth-row button { border: 2px solid transparent; background: #f3ead8; border-radius: 9px; padding: 4px 8px; font-weight: 700; font-size: 12px; color: var(--ink); cursor: pointer; }
+.cloth-row button.on { border-color: var(--ink); }
+.cloth-row button:disabled { opacity: 0.5; cursor: default; }
+.cloth-slot { margin: 10px 0 2px; font-weight: 800; font-size: 13px; }
+.cloth-slot button { margin-left: 6px; border: 0; background: #f3ead8; border-radius: 8px; padding: 2px 8px; font-size: 12px; cursor: pointer; }
 .salon-q { margin: 8px 0 6px; font-weight: 800; font-size: 14px; }
 .salon-done { margin: 8px 0; font-size: 14px; }
 .salon-dot { display: inline-block; width: 16px; height: 16px; border-radius: 50%; vertical-align: -3px; border: 2px solid #fff; box-shadow: 0 0 0 1px #c9b58f; }

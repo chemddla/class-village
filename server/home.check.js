@@ -1,7 +1,8 @@
 // 우리 집 서버 자가 점검: node server/home.check.js (가짜 방에서 공방 작업대 만들기)
 import assert from 'node:assert/strict';
 import { toCm, fromCm, FURN_BENCH, HOUSE_LOTS } from '../shared/world.js';
-import { putPart, doors, roomAt, roomOrigin, furnWorld } from '../shared/house.js';
+import { putPart, doors, roomAt, roomOrigin, furnWorld, CLOTHES_IN, FITTING } from '../shared/house.js';
+import { CLOTHES, CLOTH_BY_ID, clothesDay, clothesStock } from '../shared/clothes.js';
 import { newVillage, BUILDINGS } from '../shared/ages.js';
 import { setupHome } from './home.js';
 
@@ -180,4 +181,42 @@ p.bag.delete('junk2');
 handlers.homes(client);
 assert.equal(p.bag.get('bed_oak'), 1);
 assert.equal(k.home.spill, undefined);
+// 옷가게: 가게 안에서 오늘 진열된 옷만 사고, 피팅룸이나 내 집 옷장 앞에서만 갈아입는다
+const wear = (m) => { client.userData.clothAt = 0; handlers.clothWear(client, m); return said.at(-1); };
+const buy = (m) => { client.userData.clothAt = 0; handlers.clothBuy(client, m); return said.at(-1); };
+room.state.freeLook = false;
+const today = clothesStock(clothesDay());
+const cid = today[0];
+const price = CLOTH_BY_ID[cid].price;
+p.look = '{}'; p.cl = ''; p.c = 1000; p.x = 0; p.z = 0;
+buy([cid, false]);
+assert.equal(p.cl, '', '가게 밖에서는 못 산다');
+p.x = toCm(CLOTHES_IN[0]); p.z = toCm(CLOTHES_IN[1]);
+assert.deepEqual(buy([cid, false]), ['clothDone', [cid, false]]);
+assert.equal(p.cl, cid);
+assert.equal(p.c, 1000 - price);
+assert.match(buy([cid, false])[1], /이미 가진/);
+assert.match(buy([CLOTHES.find((c) => !today.includes(c.id)).id, false])[1], /진열/);
+assert.equal(p.look, '{}', '사기만 하면 안 입는다');
+assert.match(wear([CLOTH_BY_ID[cid].slot, cid])[1], /옷장/, '피팅룸 밖 가게에서는 못 갈아입는다');
+p.x = toCm((FITTING.x0 + FITTING.x1) / 2); p.z = toCm((FITTING.z0 + FITTING.z1) / 2);
+wear([CLOTH_BY_ID[cid].slot, cid]);
+assert.ok(Object.entries(CLOTH_BY_ID[cid].look).every(([key, v]) => JSON.stringify(JSON.parse(p.look)[key]) === JSON.stringify(v)), '피팅룸에서 입음');
+const cid2 = today[1];
+buy([cid2, true]);
+assert.ok(JSON.parse(p.look)[Object.keys(CLOTH_BY_ID[cid2].look)[0]] !== undefined, '피팅룸에서 사서 바로 입기');
+// 집 옷장: 내 집 안 옷장 가까이에서만
+k.home.furn = [['wardrobe_oak', 1, 1, 0]];
+const [wx, wz] = furnWorld(k.lot, k.home, 1, 1);
+p.x = toCm(wx); p.z = toCm(wz + 0.5);
+wear([CLOTH_BY_ID[cid].slot, null]);
+assert.ok(!Object.keys(CLOTH_BY_ID[cid].look).some((key) => key in JSON.parse(p.look)), '옷장 앞에서 벗기');
+wear([CLOTH_BY_ID[cid].slot, cid]);
+assert.ok(Object.keys(CLOTH_BY_ID[cid].look).every((key) => key in JSON.parse(p.look)), '옷장 앞에서 입기');
+const notMine = CLOTHES.find((c) => c.slot === 'top' && !p.cl.includes(c.id)).id;
+const was = p.look;
+wear(['top', notMine]);
+assert.equal(p.look, was, '안 산 옷은 못 입는다');
+p.x = toCm(wx + 4); p.z = toCm(wz + 3);
+assert.match(wear([CLOTH_BY_ID[cid].slot, null])[1], /옷장/, '옷장에서 멀면 안 됨');
 console.log('home.check: ok');

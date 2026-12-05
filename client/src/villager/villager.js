@@ -736,7 +736,7 @@ function buildBody(root, o, live, detail) {
 
   const outfit = OUTFITS[o.outfit] ? o.outfit : 'tee';
   const style = OUTFITS[outfit];
-  const bottom = style.pants ? 'pants' : style.bare ? 'bare' : o.bottom;
+  const bottom = style.bare ? 'bare' : o.bottomSet ? o.bottom : style.pants ? 'pants' : o.bottom; // bottomSet: 옷가게에서 산 하의 (긴바지 옷이어도 그 하의)
   hemTaper = 0; // 상의가 몸에 맞아 앞뒤로 뜨지 않으므로 더는 줄이지 않는다
   const bottomCol = style.bare ? '#f4f1ea' : o.bottomColor;
   // 바지/치마
@@ -951,7 +951,7 @@ function buildBody(root, o, live, detail) {
   P.head = head;
   const hat = HATS[o.hat] ? o.hat : null;
   buildHead(head, o, live);
-  buildHair(head, o, detail, hat);
+  if (o.hair !== 'none') buildHair(head, o, detail, hat); // 'none': 옷가게 마네킹 (머리카락 없는 동그란 머리)
   if (hat) buildHat(head, o, hat);
   else if (o.crown) buildFlowerCrown(head);
   if (o.glasses) buildGlasses(head);
@@ -1406,7 +1406,13 @@ function buildHat(head, o, hat) {
 }
 
 // covered: 긴바지 밑단이 발목을 덮는가 (그러면 신발 발목 부분은 만들지 않는다)
+// 신발 모양 (o.shoeStyle): 운동화가 기본. 옷가게에서 산 신발이 나머지를 쓴다 (shared/clothes.js)
+export const SHOE_STYLES = {
+  sneaker: { label: '운동화' }, boots: { label: '앵클 부츠' }, rain: { label: '장화' }, maryjane: { label: '메리제인 구두' }, sandals: { label: '샌들' },
+};
 function buildShoe(foot, o, covered = false) {
+  const style = SHOE_STYLES[o.shoeStyle] ? o.shoeStyle : 'sneaker';
+  if (style !== 'sneaker') { buildOtherShoe(foot, o, style, covered); return; }
   const upperMat = new THREE.MeshStandardMaterial({
     map: aoGradient('shoe2', o.shoes, [[0, 1], [0.7, 1], [1, 0.9]]), roughness: 0.3, // 발목 둘레를 어둡게 하지 않는다 (발목과 색이 이어지게)
   });
@@ -1471,6 +1477,75 @@ function buildShoe(foot, o, covered = false) {
   }
 }
 
+// 운동화가 아닌 신발: 운동화와 같은 고무창 윤곽 위에 갑피를 얹고, 모양마다 발목·끈·장식을 바꾼다
+// covered: 긴바지 (바짓부리가 신발 위를 덮어 발목 위로 올라오는 부분은 만들지 않는다)
+function buildOtherShoe(foot, o, style, covered) {
+  const dark = shade(o.shoes, 0.5);
+  const glossy = style === 'rain' || style === 'maryjane';
+  const upperMat = new THREE.MeshStandardMaterial({ map: aoGradient('shoe2', o.shoes, [[0, 1], [0.7, 1], [1, 0.9]]), roughness: glossy ? 0.14 : 0.42 });
+  const plain = (c, r = 0.4) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+  // 밑창: 운동화와 같은 윤곽 (샌들은 코르크빛으로 두툼하게, 구두는 얇게)
+  const soleGeo = lathe([[0, 0.008], [0.86, 0.008], [0.97, 0.006], [1.0, 0.0], [0.97, -0.006], [0.86, -0.008], [0, -0.008]], 48);
+  soleGeo.scale(0.0425, style === 'sandals' ? 1.4 : style === 'maryjane' ? 0.7 : 1.1, 0.0675);
+  soleGeo.computeVertexNormals();
+  const sn = soleGeo.attributes.normal;
+  for (let i = 0; i < sn.count; i++) {
+    if (sn.getY(i) >= 0) continue;
+    const h = Math.hypot(sn.getX(i), sn.getZ(i));
+    if (h < 1e-3) sn.setXYZ(i, 0, 1, 0); else sn.setXYZ(i, sn.getX(i) / h, 0, sn.getZ(i) / h);
+  }
+  const sole = mesh(soleGeo, plain(style === 'sandals' ? '#d9b48a' : dark, 0.5), foot, '밑창');
+  sole.position.set(0, -0.04, 0.018);
+  // 갑피: 샌들은 맨발(살색) · 구두는 조금 납작하게
+  const upper = mesh(ellipsoid(0.041, style === 'maryjane' ? 0.03 : 0.034, 0.065),
+    style === 'sandals' ? plain(o.skin, 0.6) : upperMat, foot, '갑피');
+  upper.position.set(0, style === 'maryjane' ? -0.016 : -0.013, 0.018);
+  // 발등을 가로지르는 끈 (반원 고리): z 자리 · 굵기
+  const strap = (z, r = 0.0055, mat = upperMat) => {
+    const k = (z - 0.018) / 0.065;
+    const top = (style === 'maryjane' ? 0.03 : 0.034) * Math.sqrt(Math.max(0, 1 - k * k));
+    const g = new THREE.TorusGeometry(0.041 * Math.sqrt(Math.max(0.2, 1 - k * k)) + 0.002, r, 6, 20, PI);
+    g.scale(1, (top + 0.002) / (0.041 * Math.sqrt(Math.max(0.2, 1 - k * k)) + 0.002), 1);
+    const m = mesh(g, mat, foot, '끈');
+    m.position.set(0, upper.position.y, z);
+    return m;
+  };
+  // 발목: 다리에서 신발로 매끈하게 (운동화 발목과 같은 꼴) · 색만 모양마다
+  const ankle = (mat) => {
+    const g = lathe([[0.0364, 0.016], [0.0385, 0.0145], [0.042, 0.011], [0.046, 0.007], [0.05, 0.003], [0.055, -0.003], [0.05, -0.012]], 32);
+    const ap = g.attributes.position;
+    for (let i = 0; i < ap.count; i++) {
+      const k = smooth(0.042, 0.055, Math.hypot(ap.getX(i), ap.getZ(i)));
+      ap.setX(i, ap.getX(i) * (1 - 0.27 * k));
+      ap.setZ(i, ap.getZ(i) * (ap.getZ(i) < 0 ? 1 - 0.27 * k : 1 + 0.15 * k));
+    }
+    g.computeVertexNormals();
+    mesh(g, mat, foot, '발목카라').position.set(0, 0, -0.002);
+  };
+  if (style === 'boots' || style === 'rain') {
+    // 목: 발목에서 위로 통 (장화는 정강이까지 높게, 끝에 밝은 테두리) · 긴바지면 바짓부리 속이라 낮게만
+    const h = covered ? 0.02 : style === 'rain' ? 0.13 : 0.06;
+    const r0 = style === 'rain' ? 0.047 : 0.0435;
+    const shaft = lathe([[r0, h], [r0 - 0.001, h * 0.5], [0.046, 0.004], [0.05, -0.006], [0.046, -0.014]], 32);
+    mesh(shaft, upperMat, foot, '신발목');
+    if (style === 'rain') {
+      if (!covered) mesh(new THREE.TorusGeometry(r0, 0.004, 6, 28).rotateX(PI / 2).translate(0, h, 0), plain(shade(o.shoes, 1.25), 0.2), foot, '장화테');
+      mesh(ellipsoid(0.034, 0.02, 0.026), plain(shade(o.shoes, 0.82), 0.14), foot, '앞코').position.set(0, -0.02, 0.064); // 둥근 앞코
+    } else {
+      mesh(ellipsoid(0.033, 0.019, 0.026), plain(shade(o.shoes, 0.8), 0.45), foot, '앞코').position.set(0, -0.02, 0.064);
+      if (!covered) mesh(new THREE.TorusGeometry(0.044, 0.004, 6, 24).rotateX(PI / 2).translate(0, 0.03, 0), plain(dark, 0.5), foot, '부츠끈'); // 발목 띠
+    }
+  } else if (style === 'maryjane') {
+    if (!covered) ankle(plain('#fffaf2', 0.7)); // 하얀 양말
+    strap(0.03, 0.005);
+    mesh(ellipsoid(0.007, 0.007, 0.005), plain('#f2c94c', 0.3), foot, '단추').position.set(0.04, -0.004, 0.03);
+  } else { // sandals
+    if (!covered) ankle(plain(o.skin, 0.6)); // 맨 발목
+    strap(0.05, 0.0065);
+    strap(0.012, 0.0065);
+  }
+}
+
 // ───────────── 만들기 + 표정 + 액션 ─────────────
 // 프리셋은 모든 커스터마이징 키를 빠짐없이 가진다 (프리셋을 바꾸면 이전 선택이 남지 않도록)
 export const PRESETS = {
@@ -1489,6 +1564,7 @@ export const PRESETS = {
 
 // 코 모양: geo가 있으면 도톰한 조각, 없으면 얼굴에 그려 넣는다 (textures.js DRAWN_NOSES)
 export const NOSE_STYLES = {
+  none: { label: '없음', hidden: true, geo: null }, // 옷가게 마네킹: 얼굴 없이 (그려 넣는 코도 없음)
   classic: { label: '기존 코', geo: () => ellipsoid(0.022, 0.012, 0.016) }, // 가로로 납작한 작은 타원
   bead: { label: '작은 구슬', geo: () => ellipsoid(0.013, 0.012, 0.013) },
   button: { label: '납작 단추', geo: () => ellipsoid(0.03, 0.013, 0.012) },

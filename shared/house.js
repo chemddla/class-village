@@ -134,10 +134,11 @@ export function houseSolid(x, z, homes, r = 0.3) {
 const ROOM_GAP = 20;
 export const inRooms = (x, z) => z < ROOMS_Z && !inArena(x, z); // 활쏘기 대결장은 집 방이 아니다
 export const roomOrigin = (lot) => [(((lot - 1) % 6) - 2.5) * ROOM_GAP, -200 - Math.floor((lot - 1) / 6) * ROOM_GAP];
-// 이 자리가 몇 번 집 안인지 (0 = 집 안이 아님 · SALON_LOT = 미용실 안)
+// 이 자리가 몇 번 집 안인지 (0 = 집 안이 아님 · SALON_LOT = 미용실 안 · CLOTHES_LOT = 옷가게 안)
 export function roomAt(x, z) {
   if (!inRooms(x, z)) return 0;
   if (Math.abs(x - SALON_ROOM.x) < 10 && Math.abs(z - SALON_ROOM.z) < 10) return SALON_LOT;
+  if (Math.abs(x - CLOTHES_ROOM.x) < 12 && Math.abs(z - CLOTHES_ROOM.z) < 10) return CLOTHES_LOT;
   const col = Math.round(x / ROOM_GAP + 2.5);
   const row = Math.round((-200 - z) / ROOM_GAP);
   return col >= 0 && col < 6 && row >= 0 && row < 5 ? row * 6 + col + 1 : 0;
@@ -159,6 +160,46 @@ export function salonBlocked(x, z, r = 0.3) {
   if (R.x - x > R.w / 2 - r - 0.1 || x - R.x > R.w / 2 - SALON_SHELF - r || Math.abs(z - R.z) > R.d / 2 - r - 0.1) return true;
   return salonChairNear(x, z, SALON_CHAIR_R + r) >= 0; // 의자에 부딪힌다 (방향키를 꾹 밀면 앉는다 · 앉은 자리는 서버가 따로 봐준다)
 }
+
+// ── 옷가게 안 ── 미용실 옆 (마을 PLOTS 의 clothes 가 Lv1 로 서면 들어간다). 앞(문 쪽)이 +z
+// 마네킹 10개가 그날 진열된 옷(shared/clothes.js clothesStock)을 입고 선다 · 오른쪽 뒤 구석은 커튼 친 피팅룸
+export const CLOTHES_LOT = 98;
+export const CLOTHES_ROOM = { x: 30, z: -310, w: 10, d: 8 };
+// 진열 자리 [x, z, 바라보는 방향]: 그날 옷 10벌 가운데 앞의 5벌은 마네킹이 입고 (뒤 셋 · 가운데 둘, 앞 +z 를 봄),
+// 나머지 5벌은 벽에 걸어 둔다 (왼쪽 벽 셋은 +x 를, 오른쪽 벽 둘은 -x 를 봄. 오른쪽 뒤는 피팅룸)
+export const MANNEQUINS = [[26.6, -313, 0], [28.6, -313, 0], [30.6, -313, 0], [28.2, -310, 0], [30.8, -310, 0]];
+export const WALL_SHOWS = [[25.22, -312.8, Math.PI / 2], [25.22, -310.9, Math.PI / 2], [25.22, -309, Math.PI / 2], [34.78, -309.8, -Math.PI / 2], [34.78, -307.9, -Math.PI / 2]];
+export const DISPLAYS = [...MANNEQUINS, ...WALL_SHOWS];
+export const MANNEQUIN_R = 0.3;
+export const FITTING = { x0: 32.1, x1: 35, z0: -314, z1: -310.8 }; // 피팅룸 안 (왼쪽은 벽, 앞은 늘 닫힌 커튼: '이용할까요?' 에 예 하면 안으로)
+export const FIT_AT = [(FITTING.x0 + FITTING.x1) / 2, FITTING.z1 - 0.5]; // 피팅룸 안에 서는 자리 (거울을 본다)
+export const FIT_DOOR = [(FITTING.x0 + FITTING.x1) / 2, FITTING.z1 + 0.55]; // 커튼 앞 (여기 서면 이용할지 묻는다)
+export const inFitting = (x, z) => x > FITTING.x0 + 0.1 && x < FITTING.x1 && z > FITTING.z0 && z < FITTING.z1 - 0.15;
+export const CLOTHES_IN = [CLOTHES_ROOM.x, CLOTHES_ROOM.z + CLOTHES_ROOM.d / 2 - 0.5];
+const clothesPlot = PLOTS.find((p) => p.id === 'clothes');
+export const CLOTHES_OUT = [clothesPlot.x - clothesPlot.w / 2 - 0.3, clothesPlot.z];
+// 가까운 진열 자리 번호 (DISPLAYS, 없으면 -1)
+export const displayNear = (x, z, reach = 1.1) => {
+  let best = -1, bd = reach;
+  DISPLAYS.forEach(([mx, mz], i) => { const d = Math.hypot(x - mx, z - mz); if (d < bd) { bd = d; best = i; } });
+  return best;
+};
+export function clothesBlocked(x, z, r = 0.3) {
+  const R = CLOTHES_ROOM;
+  if (Math.abs(x - R.x) > R.w / 2 - r - 0.1 || Math.abs(z - R.z) > R.d / 2 - r - 0.1) return true;
+  if (MANNEQUINS.some(([mx, mz]) => Math.hypot(x - mx, z - mz) < MANNEQUIN_R + r)) return true;
+  return Math.abs(x - FITTING.x0) < 0.06 + r && z < FITTING.z1 - 0.05; // 피팅룸 왼쪽 칸막이
+}
+// 들어가는 가게 (미용실·옷가게): 마을 터 id → 방 번호 · 안 문 앞 · 바깥 문 앞 · 막힌 곳
+export const VISITS = {
+  salon: { lot: SALON_LOT, in: SALON_IN, out: SALON_OUT, blocked: salonBlocked, name: '미용실' },
+  clothes: { lot: CLOTHES_LOT, in: CLOTHES_IN, out: CLOTHES_OUT, blocked: clothesBlocked, name: '옷가게' },
+};
+// 집 안에서 이 가구(종류 id, 나무는 아무거나: 'wardrobe' → 'wardrobe_oak' 등) 가까이 있나 (가구가 차지한 칸 가운데 하나에서 reach 안): 옷장 열기
+export function nearFurn(lot, h, id, x, z, reach = 1.2) {
+  return h.furn.some((f) => houseItem(f[0])?.def.id === id && furnCells(f).some(([fx, fz]) => { const [wx, wz] = furnWorld(lot, h, fx, fz); return Math.hypot(x - wx, z - wz) < reach; }));
+}
+export const visitOf = (lot) => Object.keys(VISITS).find((k) => VISITS[k].lot === lot) ?? null;
 // 어느 맵인지: 'f' 들판 · 'r번호' 집 안 · 'v' 마을 (보이는 친구·순간이동 판단)
 export const mapKey = (x, z, inField) => (inField ? 'f' : raceSlot(x, z) >= 0 ? `k${raceSlot(x, z)}` : duelSlot(x, z) >= 0 ? `d${duelSlot(x, z)}` : roomAt(x, z) ? `r${roomAt(x, z)}` : 'v'); // k: 경주방 · d: 대결방 자리마다 따로
 

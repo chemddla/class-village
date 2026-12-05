@@ -28,6 +28,7 @@ import { rollLoot, LOOT } from '../shared/loot.js';
 import { BUILDINGS, ALWAYS_OPEN, AGE_MAX, cleanVillage, onNewBridge, standing, inBuilt, CRAFTED } from '../shared/ages.js';
 import * as classes from './classes.js';
 import { houseSolid, inRooms, mapKey, HOUSE_ITEMS, roomAt, SALON_LOT, salonChairNear } from '../shared/house.js';
+import { clothList, CLOTH_KEYS } from '../shared/clothes.js';
 import { verifyGoogle, FIREBASE_PROJECT } from './google-auth.js';
 
 const PORT = Number(process.env.GAME_PORT || 2567);
@@ -96,6 +97,7 @@ const Player = schema({
   xp: 'uint32', // 지금까지 모은 경험치 (레벨은 levelOf 로 계산)
   job: 'string', // 직업 (JOBS 열쇠, 비어 있으면 모험가). 스텟은 레벨·직업으로 계산
   c: 'uint32', // 가진 돈 (C). 상점 계산대에서 물건을 팔아 번다 (server/shop.js)
+  cl: 'string', // 옷가게에서 산 옷 id 를 쉼표로 (shared/clothes.js). 집 옷장에서 갈아입는다
   own: 'string', // 가진 도구 이름을 쉼표로 ('axe,net'). 처음에는 아무것도 없고 상점에서 사거나 작업대에서 만든다
   up: 'string', // 돌로 바꾼 도구·무기 종류를 쉼표로 ('axe,woodSword'). 손에 든 모양이 돌이 되고 더 좋아진다 (shared/world.js STONE_UP)
   sk: 'string', // 배운 스킬 id 를 쉼표로 ('strike'). 스킬 퀘스트를 깨면 배우고, 강타는 전직하면 직업 강타로 바뀐다 (server/shop.js · shared/world.js skillOf)
@@ -1514,7 +1516,7 @@ class VillageRoom extends Room {
     const who = p && this.who?.get(sessionId);
     if (!who) return;
     classes.storeSave(this.classCode || '_guest', who.id, {
-      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, up: p.up, tut: p.tut, sk: p.sk, qk: p.qk, pk: p.pk, bl: p.bl, home: who.home, lot: who.lot, hq: who.hq,
+      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, up: p.up, tut: p.tut, sk: p.sk, qk: p.qk, pk: p.pk, bl: p.bl, home: who.home, lot: who.lot, hq: who.hq,
     });
   }
   saveAll() {
@@ -1530,6 +1532,7 @@ class VillageRoom extends Room {
     if (typeof save.job === 'string' && (save.job === '' || JOBS[save.job]?.main)) p.job = save.job;
     p.c = n(save.c, MONEY_MAX);
     p.own = ownText(ownList(save.own));
+    p.cl = clothList(save.cl).join(',');
     p.up = upList(save.up).join(',');
     p.tut = n(save.tut, TUT_MAX);
     p.sk = skillList(save.sk).join(',');
@@ -1538,7 +1541,10 @@ class VillageRoom extends Room {
     p.bl = FREE_LOOK && save.bl === BAG_INF ? BAG_INF : n(save.bl, 5); // 끝없는 가방은 테스트 서버에서만
     // 색은 들어올 때 입장 화면에서 고른 것을 그대로 쓴다 (저장한 색은 나중에 다른 기기에서 처음 들어올 때 쓰려고 남겨 둠)
     if (FREE_LOOK && typeof save.look === 'string' && save.look.length > 2 && !p.look.length) p.look = cleanLook(safeJson(save.look));
-    else if (!FREE_LOOK && typeof save.look === 'string') p.look = mergeLook('', save.look); // 수업 서버: 미용실에서 바꾼 머리·얼굴만 남긴다
+    else if (!FREE_LOOK && typeof save.look === 'string') { // 수업 서버: 미용실에서 바꾼 머리·얼굴과 옷가게 옷만 남긴다 (꾸미기 창이 없다)
+      const sv = safeJson(save.look) ?? {};
+      p.look = mergeLook(Object.fromEntries(CLOTH_KEYS.filter((k) => k in sv).map((k) => [k, sv[k]])), sv);
+    }
   }
 
   onJoin(client, options = {}, auth = {}) {
@@ -1579,6 +1585,7 @@ class VillageRoom extends Room {
     p.job = '';
     p.c = 0; // 처음에는 돈도 장비도 없다
     p.own = '';
+    p.cl = '';
     p.up = '';
     p.tut = 0;
     p.sk = '';
