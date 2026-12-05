@@ -15,7 +15,7 @@ import { setupBugs } from './bugs.js';
 import { setupBuild } from './build.js';
 import { setupHome } from './home.js';
 import { decorSolid } from '../shared/decor.js'; // 마을 꾸밈도 막힌 곳 (처음 자리·끼임 탈출)
-import { setupShop, hasTool, TUT_MAX, questKill, questRun, skillList } from './shop.js';
+import { setupShop, hasTool, TUT_MAX, questKill, questRun, questClearAll, skillList } from './shop.js';
 import { setupParty } from './party.js';
 import { setupRace } from './race.js';
 import { setupDuel } from './duel.js';
@@ -1112,7 +1112,7 @@ class VillageRoom extends Room {
       if (!p || typeof text !== 'string') return;
       const t = text.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40); // 줄바꿈 등 제어 문자는 뺀다
       if (!t) return;
-      // 실험용 명령 (테스트 서버에서만, 다른 사람에게는 안 보임): /teacher = 돈·재료 가득·가방 칸 끝없이, /building = 집 부품·가구 가득, /equipment = 무기 포함 도구 하나씩, /warrior·/archer·/wizard·/thief = 그 직업으로 바로 전직, /eliminate = 가방 비우기, /level n = 레벨 n 으로
+      // 실험용 명령 (테스트 서버에서만, 다른 사람에게는 안 보임): /teacher = 돈·재료 가득·가방 칸 끝없이, /building = 집 부품·가구 가득, /equipment = 무기 포함 도구 하나씩, /warrior·/archer·/wizard·/thief = 그 직업으로 바로 전직, /eliminate = 가방 비우기, /level n = 레벨 n 으로, /quest = 지금 레벨의 퀘스트 모두 깨기
       if (FREE_LOOK && t === '/teacher') {
         p.c = MONEY_MAX;
         p.bl = BAG_INF;
@@ -1124,12 +1124,23 @@ class VillageRoom extends Room {
         return;
       }
       if (FREE_LOOK && t === '/equipment') { p.own = ownText(TOOLS); client.send('equipment'); return; } // 무기를 포함한 도구를 하나씩 모두 (화면이 내구도·화살을 새것으로)
-      const jobCmd = FREE_LOOK && Object.hasOwn(JOB_CMD, t) && JOB_CMD[t];
-      if (jobCmd) { // 바로 전직 (작업대에서 직업 무기를 만든 것과 같게): 몽둥이는 거두고 그 직업 무기를 주고, 다른 직업 스킬은 뺀다. 스텟은 레벨·직업으로 다시 계산된다
-        p.job = jobCmd;
-        p.own = ownText([...ownList(p.own).filter((k) => k !== 'club'), JOBS[jobCmd].weapon]);
-        p.sk = skillList(p.sk).filter((k) => SKILLS[k]?.job === jobCmd).join(',');
+      // 바로 전직 (작업대에서 직업 무기를 만든 것과 같게): 몽둥이는 거두고 그 직업 무기를 주고, 다른 직업 스킬은 뺀다. 스텟은 레벨·직업으로 다시 계산된다
+      const becomeJob = (job) => {
+        p.job = job;
+        p.own = ownText([...ownList(p.own).filter((k) => k !== 'club'), JOBS[job].weapon]);
+        p.sk = skillList(p.sk).filter((k) => SKILLS[k]?.job === job).join(',');
         p.pk = 0; // 패시브 퀘스트는 직업마다 처음부터
+      };
+      const jobCmd = FREE_LOOK && Object.hasOwn(JOB_CMD, t) && JOB_CMD[t];
+      if (jobCmd) { becomeJob(jobCmd); return; }
+      // /quest = 지금 레벨에 열린 퀘스트를 모두 깸 (튜토리얼·강타·전직·패시브). 전직은 /quest warrior 처럼 직업을 고를 수 있고, 안 고르면 아무 직업이나
+      const questCmd = FREE_LOOK && t.match(/^\/quest(?: (\S+))?$/);
+      if (questCmd) {
+        const want = questCmd[1] && JOB_CMD[`/${questCmd[1]}`];
+        if (questCmd[1] && !want) { client.send('questAll', { bad: questCmd[1] }); return; }
+        const jobs = Object.keys(JOBS).filter((k) => k);
+        const done = questClearAll(p, becomeJob, want || jobs[Math.floor(Math.random() * jobs.length)]);
+        client.send('questAll', { done });
         return;
       }
       if (FREE_LOOK && t === '/eliminate') { p.bag.clear(); return; } // 가방에 든 물건 모두 버림 (도구는 남긴다)

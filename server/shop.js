@@ -3,7 +3,7 @@
 //   학생 → 서버  sell: [물건 id, 개수] · buy: [상품 id, 개수] · make: 만들 것 id (작업장 터의 작업대) · toolBroke: 도구 이름 (다 닳아 부서짐)
 //                tut: 튜토리얼에서 다 한 단계 수 (저장만 한다)
 //   서버 → 학생  sold: [물건 id, 개수, 받은 C] · bought: [상품 id, 개수, 쓴 C] · made: 만든 것 id · shopNo: 못 한 까닭
-import { fromCm, levelOf, SKILLS, SKILL_QUESTS, PASSIVE_LV, passiveId, monsterStats, MONSTERS, XP, TUT_STEPS, upList } from '../shared/world.js';
+import { fromCm, levelOf, SKILLS, SKILL_QUESTS, PASSIVE_LV, JOB_LEVEL, passiveId, monsterStats, MONSTERS, XP, TUT_STEPS, upList } from '../shared/world.js';
 import { SHOP_COUNTER, WORKBENCH, SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText } from '../shared/shop.js';
 import { pickMat, buildLevel } from '../shared/ages.js';
 
@@ -52,6 +52,24 @@ export function questKill(p, kind, lv, mine = {}) {
 // 움직임 (m): 들판에서 움직인 거리 → 이동 속도 패시브(바람 걸음) 퀘스트
 export function questRun(p, m) {
   if (openPassive(p)?.by === 'run') passiveAdd(p, m);
+}
+
+// 테스트 서버 /quest: 지금 레벨에 열린 퀘스트를 모두 깬다 (튜토리얼 · 강타 · 전직 · 직업 패시브)
+// becomeJob(job): 전직 (index.js 의 바로 전직과 같게) · pickJob: 아직 모험가로 Lv10 이 넘었을 때 고를 직업
+// 돌려줌: 깬 퀘스트 이름들
+export function questClearAll(p, becomeJob, pickJob) {
+  const done = [];
+  const lv = () => levelOf(p.xp).lv;
+  if ((p.tut ?? 0) < TUT_STEPS) { // 튜토리얼: 남은 단계 경험치도 받는다 (화면은 tut 을 듣고 안내를 끝낸다)
+    p.xp += (TUT_STEPS - (p.tut ?? 0)) * XP.tut;
+    p.tut = TUT_STEPS;
+    done.push('튜토리얼');
+  }
+  if (questOpen(p, 'strike')) { p.qk = SKILL_QUESTS.strike.n; learn(p, 'strike'); done.push('강타 스킬'); }
+  if (!p.job && lv() >= JOB_LEVEL && pickJob) { becomeJob(pickJob); done.push('전직'); }
+  const id = passiveId(p.job);
+  if (questOpen(p, id)) { p.pk = SKILL_QUESTS[id].n; learn(p, id); done.push(`${SKILLS[id].name} 스킬`); }
+  return done;
 }
 
 // 이 학생이 그 도구를 가졌는지 (index.js 에서 도끼질·삽질·낚시·곤충 잡기 전에 확인)

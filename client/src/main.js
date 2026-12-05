@@ -3906,6 +3906,10 @@ function attach(r) {
     setArrows(ARROW.max);
     toast('🧰 무기를 포함한 도구를 하나씩 모두 받았어요');
   });
+  r.onMessage('questAll', ({ done = [], bad } = {}) => { // 테스트 서버 /quest
+    toast(bad ? `'${bad}'는 없는 직업이에요. /quest warrior · archer · wizard · thief`
+      : done.length ? `📜 퀘스트를 깼어요: ${done.join(' · ')}` : '📜 지금 레벨에 깰 퀘스트가 없어요');
+  });
   r.onMessage('made', (id) => {
     const rc = RECIPE_BY_ID[id];
     if (rc?.bag) { toast(`🎒 ${eul(rc.name)} 만들었어요! 가방 칸이 ${bagSlots(rc.bag)}칸이 됐어요`); return; }
