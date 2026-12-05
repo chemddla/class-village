@@ -37,7 +37,7 @@ assert.equal(make('bench_log')[0], 'decorMade', '상점이 없으면 돈 없이 
 assert.deepEqual(v.decor, { pS1: ['bench_log', '시험'] }, '광장 첫 의자 자리에 생김');
 assert.equal(p.bag.get('oak'), 24);
 assert.equal(p.bag.get('branch'), 26);
-assert.equal(p.xp, 10, '재료 1개당 경험치 1');
+assert.equal(p.xp, 20, '재료 1개당 경험치 2');
 assert.deepEqual(sent.at(-1), ['village', v]);
 
 v.work.shop = { s: 1, got: {} }; // 상점 Lv1: 이제 돈도 든다

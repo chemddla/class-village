@@ -7,7 +7,7 @@
 //                age: [새 시대] · buildNo: 못 낸 까닭 (낸 학생에게만)
 //   사육장: 학생 → 서버  capture: [몬스터 id, 종류, 레벨, 남은 체력 비율 ×1000] (나무 그물 던지기) · release: 가방의 'pet:종류:레벨' (사육장에 풀어 주기)
 //           서버 → 학생  netCaught: [잡음 1|0, 몬스터 id, 종류, 레벨, 확률 %] · released: [종류, 레벨]
-import { fromCm, levelOf, MON_MAX_LV } from '../shared/world.js';
+import { fromCm, levelOf, MON_MAX_LV, XP } from '../shared/world.js';
 import { bagRoom, fullText } from '../shared/shop.js';
 import {
   BUILDINGS, MATS, CRAFT_BY_ID, BUILD_REACH, cleanVillage, newVillage, siteStep, pickMat, signOf,
@@ -100,7 +100,7 @@ export function setupBuild(room, { all }) {
     const name = p.name.slice(0, 12);
     const t = (v.thanks[id] ??= {});
     if (mat !== 'coin') t[name] = (t[name] ?? 0) + k;
-    if (mat !== 'coin') p.xp += k; // 재료 1개당 경험치 1
+    if (mat !== 'coin') p.xp += k * XP.give; // 재료 1개당 경험치
     // 이 단계 재료가 다 찼으면 다음 단계로 (나무 시대는 레벨이 하나 오른다). 마지막 단계까지 채우면 그 시대 건물 완성
     const steps = BUILDINGS[id].ages[st.age - 1].steps.length;
     if (Object.entries(st.need).every(([mm, q]) => (w.got[mm] ?? 0) >= q)) {

@@ -2,7 +2,7 @@
 // 서버가 보내는 'village' 상태를 그대로 따른다 (규칙은 shared/ages.js, 서버는 server/build.js)
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { PLOTS, riverCenterZ, RIVER_HALF_WIDTH, BRIDGE, MONSTERS } from '../../shared/world.js';
+import { PLOTS, riverCenterZ, RIVER_HALF_WIDTH, BRIDGE, MONSTERS, XP } from '../../shared/world.js';
 import {
   AGES, ageOf, BUILDINGS, stepNames, buildLevel, MATS, CRAFTED, BUILD_REACH, siteStep, countMat, signOf, builtAge, canBuild, canAdvance, matOpen, bridgeX, BRIDGE_PLOTS, waitText, GROW, ranchMax, ranchKinds,
 } from '../../shared/ages.js';
@@ -1142,7 +1142,7 @@ export function renderBuildPanel(el, { v, id, bag, money = 0, send }) {
           + `<button type="button" data-m="${m}" data-n="999" ${have ? '' : 'disabled'}>전부</button></div>`)
         + '</div>';
     }
-    h += '<p class="inv-help">재료를 1개 낼 때마다 경험치 1을 받아요. \'목재\'는 어떤 나무에서 얻은 것이든 괜찮아요.'
+    h += '<p class="inv-help">재료를 1개 낼 때마다 경험치 ' + XP.give + '를 받아요. \'목재\'는 어떤 나무에서 얻은 것이든 괜찮아요.'
       + (st.need.coin ? '<br>💰 상점이 생긴 뒤로는 공사에 돈도 필요해요. 모은 물건을 상점에 팔면 돈을 벌 수 있어요.' : '') + '</p>';
   }
   // 작업장: 다듬기 (2시대부터)

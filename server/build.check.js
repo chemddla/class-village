@@ -57,7 +57,7 @@ give('townhall', 'oak', 999);
 give('townhall', 'pine', 999);
 assert.equal(v.work.townhall.got.oak, 30, 'Lv1 은 참나무 30');
 assert.equal(p.bag.get('pine') + p.bag.get('oak'), 290);
-assert.equal(p.xp, 60);
+assert.equal(p.xp, 120); // 재료 60개 × XP.give(2)
 give('townhall', 'wood', 5);
 assert.match(said.at(-1)[1], /필요 없/, '아무 목재는 마을회관에 안 씀');
 give('townhall', 'plank', 5);

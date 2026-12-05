@@ -596,7 +596,7 @@ class VillageRoom extends Room {
         const have = p.bag.get(fossil) ?? 0;
         if (bagRoom(p.bag, fossil, p.bl) > 0) {
           p.bag.set(fossil, have + 1);
-          p.xp += XP.grab;
+          p.xp += XP.fossil;
           client.send('fossilDug', fossil);
           return;
         }
@@ -821,7 +821,6 @@ class VillageRoom extends Room {
       if (bagRoom(p.bag, item, p.bl) <= 0) return;
       client.userData = { ...client.userData, flowerAt: now };
       p.bag.set(item, have + 1);
-      p.xp += XP.grab;
     });
 
     // 떨어진 과일·목재 줍기: [번호]. 가까이 있을 때만 가방에 넣는다
@@ -843,7 +842,7 @@ class VillageRoom extends Room {
         }
         this.state.drops.delete(String(id));
         this.dropAt.delete(String(id));
-        p.xp += XP.grab;
+        p.xp += XP.gift;
         client.send('gift', [g.kind, g.item, n, tier]);
         return;
       }

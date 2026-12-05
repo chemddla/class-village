@@ -96,7 +96,11 @@ export const FRUIT_MAX = 5; // 과일나무 한 그루에 열리는 개수
 export const FRUIT_REGROW = 1800; // 딴 과일이 다시 열리기까지 (초, 30분)
 export const BAG_MAX = 99; // 가방에 넣을 수 있는 과일 한 종류의 최대 개수
 // 레벨: 생활(줍기·곤충·물고기)과 몬스터 잡기로 경험치를 얻는다. 물고기는 별 개수(RARITY.stars)만큼 곱한다
-export const XP = { grab: 1, bug: 4, fish: 3, monster: 8, tut: 20 }; // tut: 튜토리얼 한 단계를 마칠 때마다
+// 2026-12-05 조정: 학생들은 주로 나무·돌 모으기와 마을 공사를 하는데, 한 개에 1이라 사냥(한 마리 14~40)과 차이가 너무 컸다. 몬스터는 그대로
+// grab: 목재·돌·광석·밑동 줍기 · bug: 곤충 · fish: 물고기 별 하나당 · monster: 모르는 몬스터 · tut: 튜토리얼 한 단계
+// fossil: 화석 캐기 · gift: 풍선 선물 상자 · give: 마을 공사·꾸미기에 낸 재료 1개당
+// 꽃은 꺾어도 그대로 남아 0.5초마다 되풀이할 수 있어 경험치가 없다 (과일 줍기처럼)
+export const XP = { grab: 2, bug: 8, fish: 5, monster: 8, tut: 20, fossil: 10, gift: 5, give: 2 };
 export const TUT_STEPS = 15; // 튜토리얼 단계 수 (client/src/shop.js 의 TUT 길이와 같아야 한다 · 경험치를 이만큼까지만 준다)
 export const xpNeed = (lv) => lv * 100; // lv → lv+1 에 필요한 경험치 (2026-12-05 200 → 100: 학생들이 두 수업에 Lv2~4 에 머물러 전직(Lv10)이 너무 멀었다)
 // 모은 경험치 → { lv, xp: 이번 레벨에서 모은 만큼, need: 다음 레벨까지 필요한 만큼 }
