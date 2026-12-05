@@ -216,17 +216,19 @@ export const MONSTERS = {
   jjaek: { name: '짹짹이', lv: 1, hp: 50, atk: 14, def: 0, eva: 0.18, crit: 0.04, xp: 14, el: 'neutral' }, // 참새: 가장 하찮은 쪼렙, 작고 약하지만 콩콩 잘 피함
   mongdang: { name: '몽당연필', lv: 2, hp: 100, atk: 29, def: 2, eva: 0.03, crit: 0.12, xp: 25, el: 'grass' }, // 뾰족한 심: 아프게 찌르고 치명타가 잦음
   ttok: { name: '똑딱이', lv: 2, hp: 90, atk: 26, def: 1, eva: 0.06, crit: 0.12, xp: 25, el: 'electric' }, // 똑딱볼펜: 가늘어서 약하지만 볼펜심으로 콕 찌름
-  kkreyong: { name: '끄레용', lv: 2, hp: 130, atk: 24, def: 6, eva: 0.02, crit: 0.05, xp: 28, el: 'water' }, // 크레파스: 종이옷 덕에 단단, 느릿느릿
-  banjjok: { name: '반쪽이', lv: 3, hp: 165, atk: 29, def: 10, eva: 0, crit: 0.05, xp: 33, el: 'ground' }, // 납작한 몸통: 맷집이 가장 좋지만 피하지는 못함
+  kkreyong: { name: '끄레용', lv: 2, hp: 130, atk: 24, def: 6, eva: 0.02, crit: 0.05, xp: 32, el: 'water' }, // 크레파스: 종이옷 덕에 단단, 느릿느릿
+  banjjok: { name: '반쪽이', lv: 3, hp: 165, atk: 29, def: 10, eva: 0, crit: 0.05, xp: 40, el: 'ground' }, // 납작한 몸통: 맷집이 가장 좋지만 피하지는 못함
   kkakkak: { name: '깍깍이', lv: 3, hp: 110, atk: 32, def: 2, eva: 0.12, crit: 0.1, xp: 33, el: 'neutral' }, // 까치 깡패: 부리가 매섭고 날쌤
-  chul: { name: '철필통대장', lv: 15, hp: 520, atk: 60, def: 10, eva: 0, crit: 0.1, xp: 150, el: 'ground' }, // 필드보스 (들판 북서쪽 끝 FIELD_BOSS 자리에 Lv20 으로): 크고 단단, 피하지는 못함
+  chul: { name: '철필통대장', lv: 15, hp: 520, atk: 60, def: 10, eva: 0, crit: 0.1, xp: 300, el: 'ground' }, // 필드보스 (들판 북서쪽 끝 FIELD_BOSS 자리에 Lv20 으로): 크고 단단, 피하지는 못함
   haak: { name: '하악냥', lv: 4, hp: 125, atk: 36, def: 3, eva: 0.15, crit: 0.15, xp: 40, el: 'fire' }, // 고양이: 가장 날쌔고 할퀴기가 매서움
 };
 // 레벨이 다른 몬스터: 위 값은 그 종류의 기본 레벨(lv) 값이고, 레벨이 그보다 1 높을 때마다
-//   체력 +16% · 공격력 +13% · 방어력 +0.6 · 경험치 +10% (기본 값에 더해 감, 회피·치명타는 그대로)
+//   체력 +16% · 공격력 +13% · 방어력 +0.6 · 경험치 +20% (기본 값에 더해 감, 회피·치명타는 그대로)
+// 경험치 +20%: 레벨업에 필요한 경험치가 레벨마다 100씩 늘어서, +10% 일 때는 한 레벨에 잡을 마리 수가 Lv1 5마리 → Lv19 23마리로 늘었다 (2026-12-05)
+//   이제 어느 레벨이든 같은 레벨 몬스터 10~15마리쯤. 맞기만 하고 오래 걸리는 반쪽이·끄레용은 수고에 맞게 조금 더, 필드보스는 여럿이 나누니 두 배로
 // 같은 레벨 학생이 몽둥이로 치면 레벨이 올라가도 날개콩은 열 대쯤, 단단한 반쪽이는 열일고여덟 대쯤에 쓰러지고, 한 대에 체력의 10~30%쯤 아프게 맞춘 값
 // (학생은 레벨마다 공격력이 Lv1 값의 +18%씩 (주스텟 +3 × 6%), 체력 약 +9~10, 방어력 +0.6~2 가 오른다)
-export const MON_GROW = { hp: 0.16, atk: 0.13, def: 0.6, xp: 0.1 };
+export const MON_GROW = { hp: 0.16, atk: 0.13, def: 0.6, xp: 0.2 };
 export const MON_MAX_LV = 20;
 export function monsterStats(kind, lv) {
   const b = MONSTERS[kind];
