@@ -16,7 +16,7 @@ export const LOOT = [
 ];
 export const LOOT_BY_ID = Object.fromEntries(LOOT.map((l) => [l.id, l]));
 export const LOOT_OF = Object.fromEntries(LOOT.map((l) => [l.mon, l])); // 몬스터 종류 → 부산물
-export const LOOT_CHANCE = 0.6; // 보통 몬스터가 부산물을 떨어뜨릴 확률 (1개)
+export const LOOT_CHANCE = 0.2; // 보통 몬스터가 부산물을 떨어뜨릴 확률 (1개)
 export const BOSS_LOOT = 3; // 보스는 함께 싸운 학생마다 늘 이만큼
 
 // 몬스터 하나를 쓰러뜨렸을 때 한 학생이 얻는 부산물: [부산물 id, 개수] 또는 null

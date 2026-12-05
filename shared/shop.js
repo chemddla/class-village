@@ -66,7 +66,7 @@ export const RECIPES = [
   { id: 'shovel', tool: 'shovel', name: '나무 삽', lv: 2, price: 30, cost: { birch: 4, redstone: 1 }, note: '땅을 팔 수 있어요' },
   { id: 'net', tool: 'net', name: '잠자리채', lv: 3, price: 40, cost: { pine: 2, fluff: 3 }, note: '곤충을 잡는 채예요. 날개콩 솜털로 그물을 짜요' },
   { id: 'rod', tool: 'rod', name: '나무 낚싯대', lv: 4, price: 50, cost: { birch: 3, spring: 2 }, note: '물고기를 낚아요. 볼펜 용수철로 줄 감개를 달아요' },
-  // 직업 무기 = 전직 퀘스트 (Lv10): 만들면 그 직업으로 전직한다. 부산물은 Lv8~12 들판 몬스터 것으로 열 마리 넘게 잡아야 모인다 (부산물 확률 60%)
+  // 직업 무기 = 전직 퀘스트 (Lv10): 만들면 그 직업으로 전직한다. 부산물은 Lv8~12 들판 몬스터 것으로 마흔 마리쯤 잡아야 모인다 (부산물 확률 20%: 8개에 평균 40마리)
 // 직업 무기마다 들판 전용 재료가 든다: 목검·단검은 부싯돌, 활·지팡이는 단풍나무 목재
   { id: 'woodSword', tool: 'woodSword', name: '목검', lv: 5, price: 150, cost: { oak: 12, hardwood: 4, flint: 8, eraser: 8 }, job: 'warrior', note: '만들면 전사가 돼요. 부싯돌은 들판의 푸른 바위를 곡괭이로 캐요. 지우개 조각은 반쪽이를 잡으면 나와요' },
   { id: 'bow', tool: 'bow', name: '나무 활', lv: 5, price: 150, cost: { maple: 10, branch: 12, feather: 8, whisker: 6 }, job: 'archer', note: '만들면 궁수가 돼요. 단풍나무 목재는 들판의 빨간 단풍나무에서 나와요. 깃털은 구구, 고양이 털뭉치는 하악냥을 잡으면 나와요' },
