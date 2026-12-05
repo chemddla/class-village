@@ -251,10 +251,12 @@ for (const [k, h] of Object.entries(HAIRSTYLES)) {
 }
 for (const [id, key, list] of [['noseStyle', 'noseStyle', NOSE_STYLES], ['mouthStyle', 'mouthStyle', MOUTH_STYLES]]) {
   for (const [k, e] of Object.entries(list)) {
+    if (e.hidden) continue; // 마네킹 전용 '없음'
     button($(id), { label: e.label, onClick: () => villager.set({ [key]: k }), isOn: () => (o[key] ?? 'classic') === k });
   }
 }
 for (const [k, e] of Object.entries(EYE_STYLES)) {
+  if (e.hidden) continue; // 마네킹 전용 '없음'
   button($('eyeStyle'), { label: e.label, onClick: () => villager.set({ eyeStyle: k }), isOn: () => (o.eyeStyle ?? 'basic') === k });
 }
 SKINS.forEach((s, i) => button($('skin'), { label: `피부색 ${i + 1}`, color: s.skin, onClick: () => villager.set(s), isOn: () => o.skin === s.skin }));

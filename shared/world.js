@@ -515,6 +515,7 @@ export const PLOTS = [
   { id: 'lighthouse', name: '등대 터', x: 0, z: -116, w: 6, d: 6, door: 's' },
   // 미용실: 남쪽 큰길(부두 가는 길) 옆 빈터. late: 나중에 더한 터라 숲 만들기(generateWorld)에서는 빼서 나무·바위 자리가 예전과 같다 (빈터를 골랐다)
   { id: 'salon', name: '미용실 터', x: 6, z: 60, w: 8, d: 6, door: 'w', signDx: 2.2, late: true }, // 표지판은 문 옆에
+  { id: 'clothes', name: '옷가게 터', x: 6, z: 67.5, w: 8, d: 6, door: 'w', signDx: 2.2, late: true }, // 미용실 바로 남쪽 (같은 길가)
 ];
 // 표지판 자리: 터의 길 쪽 가장자리 가운데에서 0.2m 바깥 · 판이 길게 놓이는 방향 (ax, az) · 바깥 방향 (nx, nz)
 // signDx: 표지판을 가장자리를 따라 옆으로 비켜 세우는 거리 (다리처럼 길 한가운데를 막으면 안 될 때)
@@ -655,6 +656,17 @@ export function generateWorld(seed = 20261118) {
   for (const [kind, n, r, h, margin] of [['log', 34, 0.32, 0.55, 2.2], ['stump', 46, 0.38, 0.45, 1], ['bush', 80, 0.6, 0.85, 1], ['mushroom', 70, 0, 0, 0.4]]) {
     for (let i = 0, made = 0; i < 3000 && made < n; i++) {
       if (place(kind, (rand() * 2 - 1) * (HALF - 6), (rand() * 2 - 1) * (HALF - 6), r, h, margin)) made++;
+    }
+  }
+  // 나중에 더한 건물 터(late) 안에 들어간 나무·바위·지형지물은 터 밖 가장 가까운 쪽으로 밀어낸다 (번호·나머지 자리는 그대로)
+  for (const p of PLOTS) {
+    if (!p.late) continue;
+    for (const o of [...trees, ...rocks, ...props]) {
+      const m = (o.r ?? 0) + 0.3;
+      const dx = o.x - p.x, dz = o.z - p.z;
+      const ox = p.w / 2 + m - Math.abs(dx), oz = p.d / 2 + m - Math.abs(dz);
+      if (ox <= 0 || oz <= 0) continue;
+      if (ox < oz) o.x += Math.sign(dx || 1) * ox; else o.z += Math.sign(dz || 1) * oz;
     }
   }
   const propCircles = propCirclesOf(props);
@@ -998,6 +1010,9 @@ const LOOK_RULES = {
   eyeStyle: (v) => LOOK_EYES.includes(v), noseStyle: (v) => LOOK_NOSES.includes(v), mouthStyle: (v) => LOOK_MOUTHS.includes(v),
   hairColor: (v) => HEX.test(v), top: (v) => HEX.test(v), skin: (v) => HEX.test(v),
   glasses: (v) => typeof v === 'boolean', crown: (v) => typeof v === 'boolean', backpack: (v) => typeof v === 'boolean',
+  // 옷가게 옷 (shared/clothes.js): 배색 · 카라 · 하의 종류·색 · 신발 · 모자 색 · 허리에 묶은 체크 셔츠 세 가지 색
+  accent: (v) => HEX.test(v), collar: (v) => HEX.test(v), bottom: (v) => ['shorts', 'skirt', 'pants'].includes(v), bottomColor: (v) => HEX.test(v),
+  bottomSet: (v) => v === true, shoes: (v) => HEX.test(v), shoeStyle: (v) => ['sneaker', 'boots', 'rain', 'maryjane', 'sandals'].includes(v), hatColor: (v) => HEX.test(v), plaid: (v) => v === null || (Array.isArray(v) && v.length === 3 && v.every((c) => HEX.test(c))),
 };
 // 미용실 의자에서만 바꾸는 것: 머리 모양·머리색·눈·코·입 (꾸미기 창에는 없다)
 export const SALON_KEYS = ['hair', 'hairColor', 'eyeStyle', 'noseStyle', 'mouthStyle'];
