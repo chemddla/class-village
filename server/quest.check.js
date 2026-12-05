@@ -1,7 +1,7 @@
 // 강타 스킬 퀘스트 검사: node server/quest.check.js
 import assert from 'node:assert/strict';
 import { questKill, questRun, checkQuest, questClearAll } from './shop.js';
-import { levelOf, SKILL_QUESTS, PASSIVE_QUESTS, TUT_STEPS } from '../shared/world.js';
+import { levelOf, SKILL_QUESTS, PASSIVE_QUESTS, TUT_STEPS, skillOf } from '../shared/world.js';
 import { cannotMake, RECIPE_BY_ID } from '../shared/shop.js';
 
 const xpAt = (lv) => { let x = 0; while (levelOf(x).lv < lv) x += 10; return x; };
@@ -34,7 +34,20 @@ assert.equal(w.sk, '', '아직 하나 모자람');
 questKill(w, 'banjjok', 18, { taken: 50 });
 assert.equal(w.pk, PASSIVE_QUESTS.ironSkin.n, '넘쳐도 목표까지만');
 assert.equal(w.sk, 'ironSkin');
-assert.equal(w.qk, 0, '전직하면 강타 퀘스트는 안 셈');
+assert.equal(w.qk, 0, '강타 퀘스트 레벨이 아닌 몬스터는 안 셈');
+// 전직한 뒤에도 강타 퀘스트를 깰 수 있다: 몽둥이 대신 그 직업 무기가 있어야 직업 강타(강베기)를 배운다
+const wq = { xp: xpAt(10), job: 'warrior', own: 'club', sk: '', qk: 0, pk: 0 };
+for (let i = 0; i < q.n; i++) questKill(wq, 'haak', 5);
+assert.equal(wq.qk, q.n, '전직해도 강타 퀘스트를 셈');
+assert.equal(wq.sk, '', '전사는 몽둥이로는 못 배움');
+wq.own = 'woodSword';
+checkQuest(wq);
+assert.equal(wq.sk, 'strike', '목검이 있으면 강베기를 배움');
+assert.equal(skillOf('strike', 'warrior').name, '강베기');
+assert.deepEqual(Object.keys(skillOf('strike', 'archer').weapons), ['bow'], '관통 화살은 활로만');
+assert.equal(skillOf('strike', 'mage').name, '명상');
+assert.equal(skillOf('strike', 'thief').name, '올려베기');
+assert.equal(skillOf('strike', '').name, '강타');
 const a = { xp: xpAt(15), job: 'archer', sk: '', pk: 0 };
 questKill(a, 'haak', 16, { dealt: 900, taken: 300, crit: 4 });
 assert.equal(a.pk, 4, '궁수는 치명타 횟수');
@@ -57,7 +70,7 @@ assert.equal(cannotMake(RECIPE_BY_ID.club, c), '전직하면 몽둥이는 쓰지
 assert.match(cannotMake(RECIPE_BY_ID.staff, c), /다른 직업/);
 assert.match(cannotMake(RECIPE_BY_ID.staff, { ...c, job: '', lv: 9 }), /Lv 10/);
 // 테스트 서버 /quest: 지금 레벨에 열린 퀘스트를 모두 깬다
-const become = (x) => (job) => { x.job = job; x.sk = x.sk.split(',').filter((k) => k && k !== 'strike').join(','); x.pk = 0; };
+const become = (x) => (job) => { x.job = job; x.pk = 0; }; // 배운 강타는 직업 강타로 남는다
 const qa = { xp: xpAt(5), job: '', own: '', sk: '', qk: 0, pk: 0, tut: 3 };
 assert.deepEqual(questClearAll(qa, become(qa), 'warrior'), ['튜토리얼', '강타 스킬'], 'Lv5: 튜토리얼과 강타만 (전직은 아직)');
 assert.equal(qa.tut, TUT_STEPS);
@@ -66,5 +79,7 @@ assert.deepEqual(questClearAll(qa, become(qa), 'warrior'), [], '다시 하면 �
 const qb = { xp: xpAt(16), job: '', own: '', sk: '', qk: 0, pk: 0, tut: TUT_STEPS };
 assert.deepEqual(questClearAll(qb, become(qb), 'archer'), ['강타 스킬', '전직', '매의 눈 스킬'], 'Lv16 모험가: 강타 → 전직 → 패시브');
 assert.equal(qb.job, 'archer');
-assert.equal(qb.sk, 'hawkEye');
+assert.equal(qb.sk, 'strike,hawkEye', '강타(관통 화살)도 남음');
+const qc = { xp: xpAt(12), job: 'thief', own: '', sk: '', qk: 0, pk: 0, tut: TUT_STEPS };
+assert.deepEqual(questClearAll(qc, become(qc)), ['올려베기 스킬'], '전직한 도적: 올려베기 퀘스트');
 console.log('quest.check: ok');

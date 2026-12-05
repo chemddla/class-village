@@ -1429,6 +1429,13 @@ export function updateEquipment(rig, root, fx, t, dt, { equipment, action, arrow
         const c = fx.charge ?? 0;
         st.orb.visible = c > 0.01;
         if (st.orb.visible) st.orb.scale.setScalar(c * (1 + Math.sin(t * 24) * 0.06)); // 살짝 일렁인다
+        const fire = !!fx.fire; // 파이어볼: 모이는 구체가 불빛 (심은 노랗게, 껍질은 주황)
+        if (st.orb.visible && st.fire !== fire) {
+          st.fire = fire;
+          st.orb.children[0].material.color.set(fire ? '#fff1b0' : '#f4fdff');
+          st.orb.children[1].material.color.set(fire ? '#ff7a2a' : '#7dd6ff');
+          st.orb.children[1].material.opacity = fire ? 0.7 : 0.5;
+        }
       }
     });
   }

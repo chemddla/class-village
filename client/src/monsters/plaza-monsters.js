@@ -16,6 +16,7 @@ import { createTtok, TTOK_TOP } from './ttok.js';
 import { createJjaek } from './jjaek.js';
 import { canvasTexture } from '../villager/textures.js';
 import { syncToon, batchRigid } from '../villager/toon.js';
+import { findPath, lineClear } from './path.js';
 
 // 몬스터 종류: 만드는 함수 · 몸 반지름(시안 크기) · 일정의 특기 칸에 하는 동작 · 기본 성격 · size(크기 배율, 없으면 1) · shadow(발밑 그림자 좌우·앞뒤 배율, 없으면 동그랗게)
 // 성격(temper): 캐릭터를 발견했을 때 어떻게 하는지
@@ -79,6 +80,7 @@ const AGGRO_REFRESH = 3; // 이만큼마다 상대할 학생을 가장 가까운
 const ANGRY_CHASE = 1.75; // 맞아서 화나 쫓아올 때 빠르기 배수 (1.6 → 2.8 m/s: 걸어서 달아나면 겨우, 달리면 따돌림. 하악냥은 4.2 m/s로 걷기보다 빠름)
 const LEASH = 7; // 제 길에서 이보다 멀리는 가지 않음 (m)
 const ZONE = 10; // 쫓던 캐릭터가 제 자리(제 길)에서 이보다 멀어지면 포기하고 돌아감 (m): 철필통 싸움터처럼, 원 표시는 없음
+const ANGRY_MEMORY = 8; // 맞은 뒤 이만큼(초)은 때린 학생이 아무리 멀어도 쫓아감: 멀리서 쏘고 가만히 있으면 결국 다가와 때림
 const ANGRY_LEASH = 25; // 화나서 쫓거나 도망칠 때는 이만큼까지 따라감 (m): 맵 끝까지 끝없이 따라오지는 않게
 const ATTACK_REACH = 0.55; // 몸 가장자리에서 이만큼 안이면 공격 (m)
 const ATTACK_COOL = 1.6; // 공격 사이 쉬는 시간 (초)
@@ -579,6 +581,14 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
   let spotLeft = 0; // '발견!' 동작이 끝나기까지 남은 시간 (초)
   let fleeT = 0; // 이번에 도망친 시간 (초)
   let fleeRun = 0; // 이번에 달아난 거리 (m)
+  // 쫓는 길 찾기 (path.js): 나에게 곧게 가는 길이 담·건물에 막혔거나 한동안 제자리에 막혀 있으면 돌아가는 길을 찾아 따라간다
+  let path = null; // 거쳐 갈 자리 [[x, z], ...]
+  let pathT = 0; // 길을 다시 찾기까지 남은 시간 (초)
+  let pathTx = 0, pathTz = 0; // 길을 찾을 때의 목표 자리 (많이 움직이면 다시 찾는다)
+  let sightT = 0; // 곧은 길이 트였는지 다시 보기까지 남은 시간 (초)
+  let sight = true; // 나에게 곧게 가는 길이 트였는지
+  let chaseStuck = 0; // 쫓는데 거의 못 움직인 시간 (초)
+  let detour = 0; // 이 시간(초) 동안은 곧은 길이 트여 보여도 찾은 길을 따른다 (막혀 서 있었을 때)
   let fleeSide = 1; // 막혔을 때 먼저 틀어 볼 쪽 (1 왼쪽 | -1 오른쪽): 한번 정하면 그쪽으로 계속 돌아가 좌우로 갈팡질팡하지 않게
   let angry = false; // 내가 때려서 화가 났는지: 화나면 멀어질 때까지 계속 쫓아와 공격
   let targeting = false; // 나를 공격 대상으로 삼고 있는지 (처음 알아챌 때만 '화남!' 하고, 그동안은 화난 얼굴)
@@ -1247,7 +1257,8 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       // 자는 중엔 눈을 감고 있어서 아주 가까이 와야(발소리) 깸
       const sees = me && (mon.state === 'sleep' ? near < WAKE_NEAR : near < SIGHT && Math.abs(wrap(Math.atan2(me.x - px, me.z - pz) - heading)) < VIEW);
       if (busy || !me || trip) mode = 'route'; // 나들이 중엔 사람을 봐도 다녀와서 (깍깍이도 날아가는 동안은 안 덤빔)
-      else if (hostile && Math.hypot(me.x - tx, me.z - tz) < ZONE && (mode === 'chase' || mode === 'rage' || angry ? near < CHASE_LOSE : near < AGGRO_SIGHT)) {
+      // 방금 맞았으면(ANGRY_MEMORY 초 안) 멀리서 쏜 학생이라도 거리와 상관없이 쫓아감 (제 길에서 ANGRY_LEASH 넘게는 안 감)
+      else if (hostile && ((angry && sinceHit < ANGRY_MEMORY) || (Math.hypot(me.x - tx, me.z - tz) < ZONE && (mode === 'chase' || mode === 'rage' || angry ? near < CHASE_LOSE : near < AGGRO_SIGHT)))) {
         if (!targeting) {
           // 처음 공격 대상으로 알아챔: 멈춰서 '화남!' 하고 나서 쫓아옴 (쫓다가 맞은 뒤에는 바로 다시 쫓음)
           targeting = true;
@@ -1357,6 +1368,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
         }
       }
       for (const m of FADING) m.fade();
+      if (mode !== 'chase') { path = null; detour = 0; chaseStuck = 0; } // 다시 쫓기 시작하면 길을 새로 찾는다
       // 제 길에서 너무 멀어지면 그만두고 돌아감
       if (!follow && (mode === 'flee' || mode === 'chase' || mode === 'rage') && Math.hypot(tx - px, tz - pz) > (angry || mode === 'flee' ? ANGRY_LEASH : LEASH)) {
         mode = 'route';
@@ -1417,8 +1429,32 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
           // 앞이 막혔으면 옆으로 틀어 돌아서 쫓아옴 (벽·벤치에 몸을 박고 서 있지 않게)
           const rush = angry ? ANGRY_CHASE : 1; // 화났으면 더 빨리
           const step = Math.min(near - stop, CHASE_SPEED * RUN * rush * dt);
-          const dir = steer(want, near - stop) ?? want;
+          // 담·건물·나무에 가려 곧게 못 가면 돌아가는 길을 찾아 그 길의 다음 자리 쪽으로 간다
+          sightT -= dt;
+          if (sightT <= 0) { sightT = 0.25; sight = lineClear(wall, px, pz, me.x, me.z, 0.4); }
+          detour = Math.max(0, detour - dt);
+          let aim = want;
+          let aimD = near - stop;
+          if (!sight || detour > 0) {
+            pathT -= dt;
+            if (!path || pathT <= 0 || Math.hypot(me.x - pathTx, me.z - pathTz) > 1.5) {
+              path = findPath(wall, px, pz, me.x, me.z, stop);
+              pathT = path?.reached ? 0.7 : 1.5; // 못 닿는 곳(물 건너 등)이면 덜 자주 찾는다
+              pathTx = me.x;
+              pathTz = me.z;
+            }
+            while (path?.length && Math.hypot(path[0][0] - px, path[0][1] - pz) < 0.35) path.shift();
+            if (path?.length) {
+              aim = Math.atan2(path[0][0] - px, path[0][1] - pz);
+              aimD = Math.hypot(path[0][0] - px, path[0][1] - pz);
+            }
+          } else path = null;
+          const dir = steer(aim, aimD) ?? aim;
+          const ox = px, oz = pz;
           [px, pz] = move(px, pz, px + Math.sin(dir) * step, pz + Math.cos(dir) * step);
+          // 한동안 거의 못 움직였으면(막혀 서 있음) 곧은 길이 트여 보여도 길을 새로 찾아 돌아간다
+          chaseStuck = Math.hypot(px - ox, pz - oz) < step * 0.3 ? chaseStuck + dt : 0;
+          if (chaseStuck > 0.5) { chaseStuck = 0; detour = 2.5; path = null; }
           heading += wrap(dir - heading) * Math.min(1, dt * 8);
           if (mon.state !== 'walk') mon.play('walk');
           legs = 1.6 * RUN * rush; // 빨라진 만큼 다리도 빨리 놀림

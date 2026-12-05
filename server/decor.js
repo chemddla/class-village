@@ -3,14 +3,14 @@
 //   학생 → 서버  decorMake: 꾸밈 id
 //   서버 → 학생  decorMade: [꾸밈 id, 자리 id, 쓴 C] (만든 학생에게) · decorNew: [꾸밈 id, 자리 id, 만든 학생 이름] (모두에게)
 //                buildNo: 못 만든 까닭 · village: 마을 상태 전체 (v.decor 가 들어 있다)
-import { fromCm } from '../shared/world.js';
+import { fromCm, XP } from '../shared/world.js';
 import { SHOP_REACH, MONEY_MAX } from '../shared/shop.js';
 import { pickMat, buildLevel } from '../shared/ages.js';
 import { DECOR_BY_ID, DECOR_BENCH, cannotDecor, decorPrice, freeSpot } from '../shared/decor.js';
 import { checkQuest } from './shop.js';
 
 const GAP = 400; // 너무 빠른 연속 만들기는 무시 (ms)
-export const DECOR_XP = 1; // 재료 1개당 경험치 (마을 공사와 같음)
+export const DECOR_XP = XP.give; // 재료 1개당 경험치 (마을 공사와 같음)
 
 export function setupDecor(room, v, share) {
   room.onMessage('decorMake', (client, kind) => {

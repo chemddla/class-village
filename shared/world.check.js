@@ -63,11 +63,11 @@ console.log('world.check (마을 몬스터): ok');
 
 // 레벨: 경계에서 정확히 오르고, 남은 경험치가 다음 레벨 몫으로 넘어간다
 import { levelOf, afterDeath, statsOf, abilitiesOf, passiveId, defenseOf, defCut, DEF_HALF, MONSTERS, dmgRoll, DMG_SPREAD, shareXp } from './world.js';
-assert.deepEqual(levelOf(0), { lv: 1, xp: 0, need: 200 });
-assert.deepEqual(levelOf(199), { lv: 1, xp: 199, need: 200 });
-assert.deepEqual(levelOf(200), { lv: 2, xp: 0, need: 400 });
-assert.deepEqual(levelOf(700), { lv: 3, xp: 100, need: 600 });
-assert.equal(afterDeath(700), 640); // Lv3 칸(600)의 10% = 60
+assert.deepEqual(levelOf(0), { lv: 1, xp: 0, need: 100 });
+assert.deepEqual(levelOf(99), { lv: 1, xp: 99, need: 100 });
+assert.deepEqual(levelOf(100), { lv: 2, xp: 0, need: 200 });
+assert.deepEqual(levelOf(350), { lv: 3, xp: 50, need: 300 });
+assert.equal(afterDeath(700), 660); // Lv4 칸(400)의 10% = 40
 assert.equal(afterDeath(620), 600); // 모은 만큼까지만: 레벨은 그대로
 assert.equal(afterDeath(0), 0);
 console.log('world.check (레벨): ok');
@@ -94,7 +94,7 @@ for (const [k, m] of Object.entries(MONSTERS)) assert.ok(m.name && m.lv >= 1 && 
     const hi = monsterStats(k, MONSTERS[k].lv + 5);
     assert.ok(hi.hp > b.hp && hi.atk > b.atk && hi.def > b.def && hi.xp > b.xp, `레벨 오름 ${k}`);
   }
-  assert.equal(monsterStats('nalgae', 99).lv, 20);
+  assert.equal(monsterStats('nalgae', 99).lv, 25); // MON_TOP_LV (들판 던전 매우 어려움까지)
   assert.equal(killXp('nalgae', 5, 5), monsterStats('nalgae', 5).xp);
   assert.ok(killXp('nalgae', 1, 19) < killXp('nalgae', 1, 6));
   assert.ok(killXp('nalgae', 1, 19) >= 1);
@@ -120,3 +120,31 @@ assert.ok(abilitiesOf(statsOf(10, 'archer'), 10, 'archer').spread < abilitiesOf(
   assert.equal(shareXp(() => 20, new Map(), new Map()).size, 0);
 }
 console.log('world.check (스텟): ok');
+// 속성: 앞이 뒤에 강하다 (물 → 불 → 풀·얼음, 풀 → 땅 → 전기 → 물, 얼음 → 용 → 어둠 → 무속성)
+{
+  const { elemMult, ELEMENTS, ELEM_BEATS, MONSTERS: M } = await import('./world.js');
+  assert.equal(elemMult('fire', 'grass'), 2); assert.equal(elemMult('fire', 'ice'), 2); assert.equal(elemMult('fire', 'water'), 0.5);
+  assert.equal(elemMult('water', 'fire'), 2); assert.equal(elemMult('electric', 'water'), 2); assert.equal(elemMult('ground', 'electric'), 2);
+  assert.equal(elemMult('grass', 'ground'), 2); assert.equal(elemMult('ice', 'dragon'), 2); assert.equal(elemMult('dragon', 'dark'), 2);
+  assert.equal(elemMult('dark', 'neutral'), 2); assert.equal(elemMult('neutral', 'dark'), 0.5);
+  assert.equal(elemMult('neutral', 'neutral'), 1); assert.equal(elemMult('fire', 'fire'), 1); assert.equal(elemMult('fire', 'ground'), 1);
+  assert.equal(elemMult(), 1);
+  for (const [a, list] of Object.entries(ELEM_BEATS)) { assert.ok(ELEMENTS[a]); for (const d of list) assert.ok(ELEMENTS[d]); }
+  for (const [k, m] of Object.entries(M)) assert.ok(ELEMENTS[m.el], `${k} 속성`);
+  console.log('world.check (속성): ok');
+}
+
+// 질풍베기: 다 달린 자리에서 지나온 길(뒤로 4.5m)과 앞 0.9m, 옆 0.8m 안만 맞는다
+import { inGale, SKILLS as SK, ANIM as AN } from './world.js';
+{
+  assert.equal(SK.gale.job, 'thief');
+  assert.equal(SK.gale.weapons.dagger, AN.GALE);
+  // 북쪽(+z)을 보고 (0,0)에서 다 달렸다
+  assert.ok(inGale(0, 0, 0, 0, -2, 4.5)); // 지나온 길 한가운데
+  assert.ok(inGale(0, 0, 0, 0.7, -4.6, 4.5)); // 출발점 바로 옆
+  assert.ok(inGale(0, 0, 0, 0, 0.8, 4.5)); // 바로 앞
+  assert.ok(!inGale(0, 0, 0, 0, -5.2, 4.5)); // 출발점보다 뒤
+  assert.ok(!inGale(0, 0, 0, 1.0, -2, 4.5)); // 길에서 옆으로 멀리
+  assert.ok(!inGale(0, 0, 0, 0, -3, 2)); // 나무에 막혀 2m만 달렸으면 그 뒤는 안 맞는다
+  console.log('world.check (질풍베기): ok');
+}

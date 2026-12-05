@@ -42,6 +42,18 @@ export function makeBolt() {
   for (const [geo, m] of BOLT_PARTS) g.add(new THREE.Mesh(geo, m));
   return g;
 }
+// 파이어볼 (마법사 스킬): 노란 심 + 주황 껍질 + 바깥의 붉은 불꽃 껍질 (일렁임은 update 에서)
+const FIRE_PARTS = [
+  [new THREE.SphereGeometry(0.09, 12, 8), new THREE.MeshBasicMaterial({ color: '#fff1b0' })],
+  [new THREE.SphereGeometry(0.15, 12, 8), new THREE.MeshBasicMaterial({ color: '#ff8a2a', transparent: true, opacity: 0.75, depthWrite: false })],
+  [new THREE.SphereGeometry(0.21, 12, 8), new THREE.MeshBasicMaterial({ color: '#ff3d1f', transparent: true, opacity: 0.35, depthWrite: false })],
+];
+export function makeFireball() {
+  const g = new THREE.Group();
+  for (const [geo, m] of FIRE_PARTS) g.add(new THREE.Mesh(geo, m));
+  g.userData.flicker = g.children[2]; // 바깥 불꽃 껍질이 날아가며 일렁인다
+  return g;
+}
 
 // 볼이 터질 때 (맞았을 때·막혔을 때·사거리 끝): 하얀 번쩍임이 부풀며 사라지고, 파란 껍질이 조금 퍼지며 옅어지고,
 // 작은 빛 조각들이 사방으로 튀며 작아진다. update(dt) 가 false 를 돌려주면 끝 (scene 에서 빼는 것은 부른 쪽)
@@ -87,6 +99,55 @@ export function makeBurst(at, size = 1) {
     },
   };
 }
+// 화염 폭발 (파이어볼): 노란 번쩍임 → 주황 불덩이가 터지는 둘레(radius m)의 반쯤까지 부풀며 붉게 사그라들고,
+// 땅에 불의 고리가 radius 까지 번지며, 불똥이 사방으로 튀어 오른다
+const FIRE_BURST_TIME = 0.55;
+const EMBER_MAT = new THREE.MeshBasicMaterial({ color: '#ffb347' });
+const RING_GEO = new THREE.RingGeometry(0.8, 1, 40).rotateX(-Math.PI / 2);
+export function makeFireBurst(at, radius) {
+  const g = new THREE.Group();
+  g.position.copy(at);
+  const mat = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false });
+  const flash = new THREE.Mesh(FIRE_PARTS[0][0], mat('#fff1b0', 1));
+  const ball = new THREE.Mesh(FIRE_PARTS[1][0], mat('#ff8a2a', 0.85));
+  const ring = new THREE.Mesh(RING_GEO, mat('#ff6a1f', 0.6));
+  ring.position.y = 0.05 - at.y; // 땅 위에 눕힌다
+  g.add(flash, ball, ring);
+  const embers = [];
+  for (let i = 0; i < 18; i++) {
+    const s = new THREE.Mesh(SPARK_GEO, EMBER_MAT);
+    const a = Math.random() * Math.PI * 2;
+    s.userData.v = new THREE.Vector3(Math.cos(a), 0.6 + Math.random() * 1.2, Math.sin(a)).multiplyScalar(radius * (0.8 + Math.random() * 0.8));
+    s.scale.setScalar(1.6);
+    g.add(s);
+    embers.push(s);
+  }
+  let t = 0;
+  return {
+    obj: g,
+    update(dt) {
+      t += dt;
+      const k = Math.min(1, t / FIRE_BURST_TIME);
+      const out = 1 - (1 - k) ** 3;
+      flash.scale.setScalar(1 + out * 6);
+      flash.material.opacity = 1 - Math.min(1, k * 2.5);
+      ball.scale.setScalar(1 + out * (radius * 0.5 / 0.15 - 1));
+      ball.material.color.setRGB(1, 0.54 - 0.3 * k, 0.16 - 0.1 * k); // 주황 → 붉게
+      ball.material.opacity = 0.85 * (1 - k) ** 1.5;
+      ring.scale.setScalar(Math.max(0.01, out * radius));
+      ring.material.opacity = 0.6 * (1 - k);
+      for (const s of embers) {
+        s.position.addScaledVector(s.userData.v, dt);
+        s.userData.v.y -= 6 * dt;
+        s.userData.v.multiplyScalar(1 - 2.5 * dt);
+        s.scale.setScalar(1.6 * (1 - k));
+      }
+      if (k < 1) return true;
+      for (const m of [flash, ball, ring]) m.material.dispose();
+      return false;
+    },
+  };
+}
 
 // 화살이 날아가다 막히는 곳: 마을은 나무·바위·건물 둘레(강·바다 위는 지나간다), 들판은 들판 벽, 대결장은 엄폐물 높이까지 (y: 높이)
 const blocked = (x, z, y, covers = true) => (inArena(x, z) ? arenaShotBlocked(x, z, y, covers) : inField(x, z) ? isBlocked(x, z, 0) : WORLD.colliders.some((c) => Math.hypot(x - c.x, z - c.z) < c.r));
@@ -102,7 +163,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null) {
     a.mesh.removeFromParent(); // 몸에 꽂힌 화살은 그 관절 아래에 있다
     if (a.bolt && pop) { // 볼은 사라지는 자리(화면에 그린 자리)에서 펑
       const at = a.tip ?? a.mesh.position;
-      const b = makeBurst(at, a.size);
+      const b = a.fire ? makeFireBurst(at, a.fire) : makeBurst(at, a.size);
       scene.add(b.obj);
       bursts.push(b);
       onBurst?.(a, at);
@@ -268,8 +329,9 @@ export function createArrows(scene, hit, onBurst, coverRay = null) {
     // opts.pierce: 맞힌 뒤에도 사라지지 않고 꿰뚫고 지나가는 횟수 · opts.dmg: 피해 배수 (활 강타)
     // opts.speed: 날아가는 속도 (m/초, 안 주면 ARROW.speed. 대결장 1인칭은 눈에 보이게 느리게)
     // opts.view: 1인칭 내 화살 (눈 바로 앞 opts.at 에서 그대로 떠난다. 눈앞이라 윤곽선은 붙이지 않는다)
-    shoot(char, mine, pitch = 0, bolt = false, power = 1, { pierce = 0, dmg = 1, at: from = null, dir: aim = null, straight = false, view = false, speed = 0 } = {}) {
-      const mesh = bolt ? makeBolt() : makeArrow();
+    // opts.fire: 파이어볼 (볼 대신 화염 구체, 값은 터지는 둘레 m)
+    shoot(char, mine, pitch = 0, bolt = false, power = 1, { pierce = 0, dmg = 1, at: from = null, dir: aim = null, straight = false, view = false, speed = 0, fire = 0 } = {}) {
+      const mesh = fire ? makeFireball() : bolt ? makeBolt() : makeArrow();
       if (bolt) mesh.scale.setScalar(power);
       if (!bolt) {
         mesh.scale.setScalar(SCALE);
@@ -299,7 +361,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null) {
       pos.y += curveDrop(at.x, at.z);
       const a = { mesh, pos, vel: dir.clone().multiplyScalar(bolt ? BOLT.speed : (speed || ARROW.speed) * (1 - (1 - WEAK.speed) * weak)), dir: dir.clone().setY(0).normalize(), from: char, mine, flown: 0, stuck: -1, bolt, size: bolt ? power : 1, power: bolt ? 1 : power, off, age: 0,
         gravity: straight ? 0 : GRAVITY + WEAK.gravity * weak ** 1.5, // 거의 다 당겼으면 조금만 더 떨어진다
-        pierce, dmg, struck: new Set(), arena: !bolt && inArena(at.x, at.z), outlined: bolt || !view }; // struck: 이미 맞힌 대상 (꿰뚫고 지나가는 동안 다시 맞지 않게)
+        pierce, dmg, fire, struck: new Set(), arena: !bolt && inArena(at.x, at.z), outlined: bolt || !view }; // struck: 이미 맞힌 대상 (꿰뚫고 지나가는 동안 다시 맞지 않게)
       place(a);
       scene.add(mesh);
       list.push(a);
@@ -317,6 +379,8 @@ export function createArrows(scene, hit, onBurst, coverRay = null) {
           continue;
         }
         if (!a.bolt) a.vel.y -= a.gravity * dt;
+        const fl = a.mesh.userData.flicker; // 파이어볼: 바깥 불꽃이 일렁인다
+        if (fl) fl.scale.setScalar(1 + 0.18 * Math.sin(a.age * 40) + 0.1 * Math.sin(a.age * 63));
         const move = a.vel.length() * dt;
         const n = Math.max(1, Math.ceil(move / STEP));
         let done = false;

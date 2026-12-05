@@ -2,6 +2,7 @@
 // 같은 시드로 만들기 때문에 지도 자체를 네트워크로 보낼 필요가 없다.
 import { inRace, raceBlocked, PLAY_PORTAL } from './race.js';
 import { inArena, arenaBlocked } from './duel.js';
+import { inDungeon, dungeonBlocked, DG_GATE } from './dungeon.js';
 
 export const WORLD_SIZE = 240; // 한 변 240m (넓이는 처음 60m 마을의 16배). 바닷가가 가운데에서 약 HALF + 11m 라 들판(z 137m~)과 겹치지 않는 가장 큰 크기
 export const HALF = WORLD_SIZE / 2;
@@ -68,6 +69,9 @@ export const ANIM = {
   CROUCH_AIM: 83, // 앉은 채 시위 당겨 겨누기 (활쏘기 대결: 친구 화면에 겨누는 모습이 보이게)
   CROUCH_SHOT: 81, CROUCH_SHOT2: 82, // 앉은 채 쏘기 (무릎 꿇은 다리는 그대로, 위만 쏘기 동작. 번갈아 쓰는 까닭은 BOW_SHOT2 와 같음)
   CROUCH: 79, CROUCH_WALK: 80, // 활쏘기 대결 앉기 (Ctrl 을 꾹): 한쪽 무릎 꿇기 · 쪼그려 걷기 (몸이 낮아져 엄폐물 뒤에 숨는다. 맞는 곳도 그린 몸 그대로 낮아진다)
+  GALE: 87, // 질풍베기 (도적 Lv 20 스킬): 몸을 낮춰 앞으로 쏜살같이 내달리며 단검으로 베고 지나간다 (몬스터를 뚫고 지나간다)
+  FIREBALL: 86, // 파이어볼 (마법사 Lv 20 스킬): 지팡이를 들어 화염 구체를 모았다가 찔러 날린다
+  VOLLEY: 85, // 연사 (궁수 Lv 20 스킬): 활을 겨눈 채 시위를 세 번 빠르게 당겼다 놓아 화살 세 발을 잇달아 쏜다
   WHIRL: 84, // 회전베기 (전사 Lv 20 스킬): 목검을 옆으로 쭉 뻗고 팽이처럼 세 바퀴 돌며 둘레를 여러 번 벤다
   BOW_SHOT2: 78, // 활쏘기 대결 연사: BOW_SHOT 과 번갈아 (같은 동작이 이어지면 새로 쏜 줄 모르므로, 내 화면·친구 화면 모두 한 발마다 화살이 나가게)
 };
@@ -93,9 +97,13 @@ export const FRUIT_MAX = 5; // 과일나무 한 그루에 열리는 개수
 export const FRUIT_REGROW = 1800; // 딴 과일이 다시 열리기까지 (초, 30분)
 export const BAG_MAX = 99; // 가방에 넣을 수 있는 과일 한 종류의 최대 개수
 // 레벨: 생활(줍기·곤충·물고기)과 몬스터 잡기로 경험치를 얻는다. 물고기는 별 개수(RARITY.stars)만큼 곱한다
-export const XP = { grab: 1, bug: 4, fish: 3, monster: 8, tut: 20 }; // tut: 튜토리얼 한 단계를 마칠 때마다
+// 2026-12-05 조정: 학생들은 주로 나무·돌 모으기와 마을 공사를 하는데, 한 개에 1이라 사냥(한 마리 14~40)과 차이가 너무 컸다. 몬스터는 그대로
+// grab: 목재·돌·광석·밑동 줍기 · bug: 곤충 · fish: 물고기 별 하나당 · monster: 모르는 몬스터 · tut: 튜토리얼 한 단계
+// fossil: 화석 캐기 · gift: 풍선 선물 상자 · give: 마을 공사·꾸미기에 낸 재료 1개당
+// 꽃은 꺾어도 그대로 남아 0.5초마다 되풀이할 수 있어 경험치가 없다 (과일 줍기처럼)
+export const XP = { grab: 2, bug: 8, fish: 5, monster: 8, tut: 20, fossil: 10, gift: 5, give: 2 };
 export const TUT_STEPS = 15; // 튜토리얼 단계 수 (client/src/shop.js 의 TUT 길이와 같아야 한다 · 경험치를 이만큼까지만 준다)
-export const xpNeed = (lv) => lv * 200; // lv → lv+1 에 필요한 경험치
+export const xpNeed = (lv) => lv * 100; // lv → lv+1 에 필요한 경험치 (2026-12-05 200 → 100: 학생들이 두 수업에 Lv2~4 에 머물러 전직(Lv10)이 너무 멀었다)
 // 모은 경험치 → { lv, xp: 이번 레벨에서 모은 만큼, need: 다음 레벨까지 필요한 만큼 }
 export function levelOf(total) {
   let lv = 1;
@@ -179,27 +187,54 @@ export function abilitiesOf(s, lv = 1, job = '', sk = []) {
 // crit: 치명타 확률 (치명타 피해는 1.5배) · xp: 쓰러뜨리면 얻는 경험치
 // 여럿이 함께하는 게임이라 일반 몬스터도 단단하게: 같은 레벨은 혼자 잡을 만하고, 레벨이 높은 몬스터는 혼자면 쓰러지기 쉬워 둘·셋이 함께 잡는 게 좋다
 export const MON_CRIT_MULT = 1.5;
+// ── 속성 ── 공격과 몬스터에 붙는다. 속성이 없는 공격·몬스터는 무속성(neutral)
+// ELEM_BEATS: 앞 속성이 뒤 속성에 강하다 (물 → 불 → 풀·얼음, 풀 → 땅 → 전기 → 물, 얼음 → 용 → 어둠 → 무속성)
+// 내 공격 속성이 몬스터 속성에 강하면(몬스터의 약점) 2배, 몬스터 속성이 내 공격 속성에 강하면 반만 (몬스터와 싸울 때만, 학생끼리는 그대로)
+export const ELEMENTS = {
+  // color: 피해 숫자 색 · deep: 치명타일 때 더 진한 색
+  neutral: { name: '무속성', icon: '⚪', color: '#ffffff', deep: '#ffe14d' },
+  fire: { name: '불', icon: '🔥', color: '#ff9a52', deep: '#e8480c' },
+  water: { name: '물', icon: '💧', color: '#6cc4ff', deep: '#1f78e0' },
+  grass: { name: '풀', icon: '🌿', color: '#8ee07a', deep: '#2f9e2f' },
+  ground: { name: '땅', icon: '🪨', color: '#d9b27a', deep: '#a0642a' },
+  electric: { name: '전기', icon: '⚡', color: '#fff27a', deep: '#f2b600' },
+  ice: { name: '얼음', icon: '❄️', color: '#bff0ff', deep: '#3fb8e0' },
+  dragon: { name: '용', icon: '🐉', color: '#c79bff', deep: '#7a3fe0' },
+  dark: { name: '어둠', icon: '🌑', color: '#b9a3d6', deep: '#6a4a96' },
+};
+export const ELEM_BEATS = { water: ['fire'], fire: ['grass', 'ice'], grass: ['ground'], ground: ['electric'], electric: ['water'], ice: ['dragon'], dragon: ['dark'], dark: ['neutral'] };
+export const ELEM_STRONG = 2; // 약점을 찔렀을 때
+export const ELEM_RESIST = 0.5; // 상대가 강할 때
+export function elemMult(atk = 'neutral', def = 'neutral') {
+  if (ELEM_BEATS[atk]?.includes(def)) return ELEM_STRONG;
+  if (ELEM_BEATS[def]?.includes(atk)) return ELEM_RESIST;
+  return 1;
+}
+// el: 몬스터 속성 (생김새에 맞춰). 어둠은 무속성 공격을 반만 받아 모든 학생에게 단단해지므로 아직 용 속성 공격이 없는 지금은 쓰지 않는다
 export const MONSTERS = {
-  nalgae: { name: '날개콩', lv: 1, hp: 90, atk: 19, def: 0, eva: 0.08, crit: 0.05, xp: 20 }, // 작고 말랑한 콩: 파닥여서 조금 잘 피함
-  gugu: { name: '구구', lv: 1, hp: 72, atk: 17, def: 0, eva: 0.12, crit: 0.05, xp: 18 }, // 비둘기: 약하지만 푸드덕 잘 피함
-  jjaek: { name: '짹짹이', lv: 1, hp: 50, atk: 14, def: 0, eva: 0.18, crit: 0.04, xp: 14 }, // 참새: 가장 하찮은 쪼렙, 작고 약하지만 콩콩 잘 피함
-  mongdang: { name: '몽당연필', lv: 2, hp: 100, atk: 29, def: 2, eva: 0.03, crit: 0.12, xp: 25 }, // 뾰족한 심: 아프게 찌르고 치명타가 잦음
-  ttok: { name: '똑딱이', lv: 2, hp: 90, atk: 26, def: 1, eva: 0.06, crit: 0.12, xp: 25 }, // 똑딱볼펜: 가늘어서 약하지만 볼펜심으로 콕 찌름
-  kkreyong: { name: '끄레용', lv: 2, hp: 130, atk: 24, def: 6, eva: 0.02, crit: 0.05, xp: 28 }, // 크레파스: 종이옷 덕에 단단, 느릿느릿
-  banjjok: { name: '반쪽이', lv: 3, hp: 165, atk: 29, def: 10, eva: 0, crit: 0.05, xp: 33 }, // 납작한 몸통: 맷집이 가장 좋지만 피하지는 못함
-  kkakkak: { name: '깍깍이', lv: 3, hp: 110, atk: 32, def: 2, eva: 0.12, crit: 0.1, xp: 33 }, // 까치 깡패: 부리가 매섭고 날쌤
-  chul: { name: '철필통대장', lv: 15, hp: 520, atk: 60, def: 10, eva: 0, crit: 0.1, xp: 150 }, // 필드보스 (들판 북서쪽 끝 FIELD_BOSS 자리에 Lv20 으로): 크고 단단, 피하지는 못함
-  haak: { name: '하악냥', lv: 4, hp: 125, atk: 36, def: 3, eva: 0.15, crit: 0.15, xp: 40 }, // 고양이: 가장 날쌔고 할퀴기가 매서움
+  nalgae: { name: '날개콩', lv: 1, hp: 90, atk: 19, def: 0, eva: 0.08, crit: 0.05, xp: 20, el: 'grass' }, // 작고 말랑한 콩: 파닥여서 조금 잘 피함
+  gugu: { name: '구구', lv: 1, hp: 72, atk: 17, def: 0, eva: 0.12, crit: 0.05, xp: 18, el: 'neutral' }, // 비둘기: 약하지만 푸드덕 잘 피함
+  jjaek: { name: '짹짹이', lv: 1, hp: 50, atk: 14, def: 0, eva: 0.18, crit: 0.04, xp: 14, el: 'neutral' }, // 참새: 가장 하찮은 쪼렙, 작고 약하지만 콩콩 잘 피함
+  mongdang: { name: '몽당연필', lv: 2, hp: 100, atk: 29, def: 2, eva: 0.03, crit: 0.12, xp: 25, el: 'grass' }, // 뾰족한 심: 아프게 찌르고 치명타가 잦음
+  ttok: { name: '똑딱이', lv: 2, hp: 90, atk: 26, def: 1, eva: 0.06, crit: 0.12, xp: 25, el: 'electric' }, // 똑딱볼펜: 가늘어서 약하지만 볼펜심으로 콕 찌름
+  kkreyong: { name: '끄레용', lv: 2, hp: 130, atk: 24, def: 6, eva: 0.02, crit: 0.05, xp: 32, el: 'water' }, // 크레파스: 종이옷 덕에 단단, 느릿느릿
+  banjjok: { name: '반쪽이', lv: 3, hp: 165, atk: 29, def: 10, eva: 0, crit: 0.05, xp: 40, el: 'ground' }, // 납작한 몸통: 맷집이 가장 좋지만 피하지는 못함
+  kkakkak: { name: '깍깍이', lv: 3, hp: 110, atk: 32, def: 2, eva: 0.12, crit: 0.1, xp: 33, el: 'neutral' }, // 까치 깡패: 부리가 매섭고 날쌤
+  chul: { name: '철필통대장', lv: 15, hp: 520, atk: 60, def: 10, eva: 0, crit: 0.1, xp: 300, el: 'ground' }, // 필드보스 (들판 북서쪽 끝 FIELD_BOSS 자리에 Lv20 으로): 크고 단단, 피하지는 못함
+  haak: { name: '하악냥', lv: 4, hp: 125, atk: 36, def: 3, eva: 0.15, crit: 0.15, xp: 40, el: 'fire' }, // 고양이: 가장 날쌔고 할퀴기가 매서움
 };
 // 레벨이 다른 몬스터: 위 값은 그 종류의 기본 레벨(lv) 값이고, 레벨이 그보다 1 높을 때마다
-//   체력 +16% · 공격력 +13% · 방어력 +0.6 · 경험치 +10% (기본 값에 더해 감, 회피·치명타는 그대로)
+//   체력 +16% · 공격력 +13% · 방어력 +0.6 · 경험치 +20% (기본 값에 더해 감, 회피·치명타는 그대로)
+// 경험치 +20%: 레벨업에 필요한 경험치가 레벨마다 100씩 늘어서, +10% 일 때는 한 레벨에 잡을 마리 수가 Lv1 5마리 → Lv19 23마리로 늘었다 (2026-12-05)
+//   이제 어느 레벨이든 같은 레벨 몬스터 10~15마리쯤. 맞기만 하고 오래 걸리는 반쪽이·끄레용은 수고에 맞게 조금 더, 필드보스는 여럿이 나누니 두 배로
 // 같은 레벨 학생이 몽둥이로 치면 레벨이 올라가도 날개콩은 열 대쯤, 단단한 반쪽이는 열일고여덟 대쯤에 쓰러지고, 한 대에 체력의 10~30%쯤 아프게 맞춘 값
 // (학생은 레벨마다 공격력이 Lv1 값의 +18%씩 (주스텟 +3 × 6%), 체력 약 +9~10, 방어력 +0.6~2 가 오른다)
-export const MON_GROW = { hp: 0.16, atk: 0.13, def: 0.6, xp: 0.1 };
-export const MON_MAX_LV = 20;
+export const MON_GROW = { hp: 0.16, atk: 0.13, def: 0.6, xp: 0.2 };
+export const MON_MAX_LV = 20; // 들판·마을 몬스터와 목장 펫의 가장 높은 레벨
+export const MON_TOP_LV = 25; // 능력치를 셈하는 가장 높은 레벨 (들판 던전 '매우 어려움'은 Lv20~24, shared/dungeon.js)
 export function monsterStats(kind, lv) {
   const b = MONSTERS[kind];
-  const L = Math.max(1, Math.min(MON_MAX_LV, Math.round(lv ?? b.lv)));
+  const L = Math.max(1, Math.min(MON_TOP_LV, Math.round(lv ?? b.lv)));
   const g = Math.max(-0.8, L - b.lv); // 기본 레벨보다 낮아도 너무 약해지지는 않게
   return {
     ...b,
@@ -236,7 +271,7 @@ export function shareXp(base, dealt, taken) {
 }
 // ── 스킬 ──
 // type: 'active' 는 키를 눌러 쓰고 마나·대기 시간이 든다, 'passive' 는 배우면 늘 저절로 효과가 붙는다
-// job: 배우는 직업 ('' = 모험가 스킬: 전직하면 사라진다) · lv: 스킬 퀘스트가 열리는 레벨 (퀘스트를 깨야 배운다, SKILL_QUESTS)
+// job: 배우는 직업 ('' = 모험가 스킬: 강타는 전직하면 직업 강타로 바뀐다, STRIKE_JOBS) · lv: 스킬 퀘스트가 열리는 레벨 (퀘스트를 깨야 배운다, SKILL_QUESTS)
 // 액티브: mp 마나 · cool 다시 쓸 수 있기까지(초) · power 피해 배수 · weapons 들고 쓸 수 있는 무기 · key 단축키
 export const SKILL_TYPES = { active: '액티브 (눌러서 써요)', passive: '패시브 (늘 저절로 돼요)' };
 export const SKILLS = {
@@ -244,12 +279,28 @@ export const SKILLS = {
     weapons: { club: ANIM.STRIKE_CLUB, woodSword: ANIM.STRIKE_SWORD, dagger: ANIM.STRIKE_DAGGER, bow: ANIM.STRIKE_BOW, staff: ANIM.STRIKE_STAFF },
     pierce: 1, // 활 강타: 화살이 이만큼 꿰뚫고 지나가 다음 대상까지 맞는다
     meditate: 2, // 지팡이 강타: 마나는 들지 않고, 모으는 동안 마나가 차는 빠르기가 이만큼 배가 된다
-    desc: '몽둥이를 온몸으로 크게 휘둘러 세게 쳐요. 다른 공격을 하는 중에도 바로 쓸 수 있어요. 모험가 스킬이라 직업을 고르면 없어져요' }, // 목검·단검·활·지팡이 동작은 테스트 서버(모든 무기를 쥘 수 있음)에서만 쓰인다
+    desc: '몽둥이를 온몸으로 크게 휘둘러 세게 쳐요. 다른 공격을 하는 중에도 바로 쓸 수 있어요. 전직하면 그 직업에 맞는 스킬(강베기·관통 화살·명상·올려베기)로 바뀌어요' }, // 직업마다 바뀐 모습은 STRIKE_JOBS · skillOf // 목검·단검·활·지팡이 동작은 테스트 서버(모든 무기를 쥘 수 있음)에서만 쓰인다
   // 직업 액티브: 그 직업으로 lv 가 되면 저절로 배운다 (퀘스트 없음, knowsSkill)
   // 회전베기: 세 바퀴 도는 동안 둘레 radius m 안을 hits 번 벤다 (한 번에 power 배). 다 맞으면 강타(2.2배)보다 조금 센 3.75배 + 여럿을 한꺼번에
   whirl: { name: '회전베기', icon: '🌀', type: 'active', job: 'warrior', lv: 20, mp: 30, cool: 8, power: 0.75, hits: 5, radius: 2.0, key: 'S',
     weapons: { woodSword: ANIM.WHIRL },
     desc: '목검을 쭉 뻗고 팽이처럼 빙글빙글 세 바퀴 돌며 둘레의 몬스터를 다섯 번 베어요. 도는 동안 방향키로 천천히 움직일 수 있어요. 전사 Lv 20이 되면 저절로 배워요' },
+  // 연사: 0.8초 동안 화살 hits 발을 잇달아 쏜다 (한 발에 끝까지 당긴 화살의 power 배, 화살도 hits 개 든다)
+  //   다 맞으면 2.55배: 활 강타(2.2배, 1초 모아 쏨)보다 조금 세고 빠르지만, 멀리서 안전한 궁수라 회전베기(3.75배)보다는 약하게
+  volley: { name: '연사', icon: '🎯', type: 'active', job: 'archer', lv: 20, mp: 25, cool: 6, power: 0.85, hits: 3, key: 'S',
+    weapons: { bow: ANIM.VOLLEY },
+    desc: '활을 겨눈 채 시위를 빠르게 세 번 당겼다 놓아 화살 세 발을 잇달아 쏴요. 쏘는 동안 방향키로 겨눈 쪽을 조금씩 돌릴 수 있어요. 화살이 3개 있어야 해요. 궁수 Lv 20이 되면 저절로 배워요' },
+  // 파이어볼: 불 속성 화염 구체. 몬스터에 닿거나 막히면 radius m 둘레가 화염 폭발한다
+  //   맞은 몬스터는 power 배 · 둘레의 다른 몬스터는 splash 배 (지팡이 공격력 기준, 마법 볼 한 발 = 1배)
+  //   불에 약한 풀·얼음 몬스터는 2배, 불에 강한 물 몬스터는 반만 (elemMult)
+  fireball: { name: '파이어볼', icon: '☄️', type: 'active', job: 'mage', lv: 20, mp: 30, cool: 7, power: 1.8, splash: 0.9, radius: 2.5, el: 'fire', key: 'S',
+    weapons: { staff: ANIM.FIREBALL },
+    desc: '지팡이 끝에 화염 구체를 모아 날려요. 몬스터에 맞으면 둘레 2.5m가 화염 폭발해요. 불 속성이라 풀·얼음 몬스터에게는 2배, 물 몬스터에게는 반만 아파요. 마법사 Lv 20이 되면 저절로 배워요' },
+  // 질풍베기: 보는 쪽으로 dist m 를 단숨에 내달리며(몬스터는 뚫고 지나간다) 지나온 길 옆 width m 안의 몬스터를 모두 한 번에 power 배로 벤다
+  //   한 마리만 맞혀도 강타(2.2배)보다 세고, 줄지어 선 몬스터를 한꺼번에 베며 몬스터 무리를 빠져나가는 데도 쓴다
+  gale: { name: '질풍베기', icon: '⚡', type: 'active', job: 'thief', lv: 20, mp: 25, cool: 6, power: 3.0, dist: 4.5, width: 0.8, key: 'S',
+    weapons: { dagger: ANIM.GALE },
+    desc: '몸을 낮추고 바람처럼 앞으로 4.5m를 단숨에 내달리며 단검으로 베어요. 몬스터를 뚫고 지나가며 지나온 길의 몬스터를 모두 3배로 베어요. 나무·바위·벽은 뚫지 못해요. 도적 Lv 20이 되면 저절로 배워요' },
   // 직업 패시브: 전직한 직업으로 PASSIVE_LV 가 되면 패시브 스킬 퀘스트가 열리고, 깨면 배운다 (abilitiesOf 가 효과를 넣는다, 몬스터와 싸울 때만)
   // 목표: 직업마다 사냥이 6~15% 쯤 편해지게. 궁수 치명타 +12%p 는 치명타 피해(1.6배쯤)를 생각하면 초당 피해 +7% 쯤
   ironSkin: { name: '강철 피부', icon: '🛡️', type: 'passive', job: 'warrior', lv: 15, hurt: 0.85, effect: '받는 피해 −15%',
@@ -286,8 +337,43 @@ export const SKILL_QUESTS = {
   strike: { mon: [4, 7], n: 20, need: 'club', needName: '나무 몽둥이' },
   ...PASSIVE_QUESTS,
 };
+// 직업 강타: 모험가 스킬 강타는 전직하면 그 직업 무기에 맞는 스킬로 바뀐다 (스킬 id 는 그대로 'strike', 배운 것도 이어진다)
+//   전사 강베기(목검 사선 내리베기) · 궁수 관통 화살(기를 모아 꿰뚫는 화살) · 마법사 명상(기를 모아 마나 채우기) · 도적 올려베기(뛰어오르며 단검 올려 베기)
+//   전직한 뒤에 강타 퀘스트를 깨면 몽둥이 대신 그 직업 무기를 가지고 있어야 한다
+export const STRIKE_JOBS = {
+  warrior: { name: '강베기', icon: '⚔️', needName: '목검',
+    desc: '목검을 높이 들어 기를 모았다가 사선으로 크게 내리베어요. 보통 공격보다 멀리·넓게, 2.2배로 세게 베요. 다른 공격을 하는 중에도 바로 쓸 수 있어요' },
+  archer: { name: '관통 화살', icon: '🏹', needName: '나무 활',
+    desc: '키를 누르고 있는 동안 시위를 끝까지 당겨 기를 모으고, 떼면 쏴요. 화살이 2.2배로 세고, 맞힌 대상을 꿰뚫고 지나가 다음 대상까지 맞혀요' },
+  mage: { name: '명상', icon: '🧘', needName: '나무 지팡이', mp: 0,
+    desc: '키를 누르고 있는 동안 제자리에서 눈을 감고 기를 모아요. 마나가 들지 않고, 마나가 차는 빠르기가 2배가 돼요. 움직이거나 맞으면 그쳐요' },
+  thief: { name: '올려베기', icon: '🗡️', needName: '나무 단검',
+    desc: '낮게 웅크려 기를 모았다가 뛰어오르며 단검으로 크게 올려 베어요. 보통 공격보다 멀리·넓게, 2.2배로 세게 베요' },
+};
+// 그 직업에게 보이는 스킬 (강타는 직업 강타로 바꿔서, 그 직업 무기로만 쓴다)
+export function skillOf(id, job) {
+  const s = SKILLS[id];
+  const j = id === 'strike' && job && STRIKE_JOBS[job];
+  if (!j) return s;
+  const w = JOBS[job].weapon;
+  return { ...s, name: j.name, icon: j.icon, desc: j.desc, mp: j.mp ?? s.mp, weapons: { [w]: s.weapons[w] } };
+}
+// 그 직업의 강타 스킬 퀘스트 (모험가는 몽둥이, 전직했으면 그 직업 무기를 가지고 있어야 배운다)
+export function strikeQuest(job) {
+  const q = SKILL_QUESTS.strike;
+  const j = job && STRIKE_JOBS[job];
+  return j ? { ...q, need: JOBS[job].weapon, needName: j.needName } : q;
+}
 // 회전베기에 맞는지: 도는 사람 둘레 SKILLS.whirl.radius m 안이면 어느 쪽이든 맞는다
 export const inWhirl = (ax, az, bx, bz) => Math.hypot(bx - ax, bz - az) <= SKILLS.whirl.radius;
+// 질풍베기에 맞았는지: 다 내달린 자리(a, 보는 쪽 rot)에서 지나온 길 len m 를 거슬러, 길 옆 SKILLS.gale.width m 안 (앞으로는 0.9m 더)
+export function inGale(ax, az, rot, bx, bz, len = SKILLS.gale.dist) {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const ahead = dx * Math.sin(rot) + dz * Math.cos(rot);
+  const side = dx * Math.cos(rot) - dz * Math.sin(rot);
+  return ahead > -len - 0.3 && ahead < 0.9 && Math.abs(side) < SKILLS.gale.width;
+}
 // 스킬을 아는지: 퀘스트로 배운 것(sk) 이거나, 퀘스트가 없는 직업 스킬이면 그 직업으로 그 레벨이 됐는지
 export const knowsSkill = (id, sk, job, lv) => sk.includes(id) || (!SKILL_QUESTS[id] && !!SKILLS[id]?.job && SKILLS[id].job === job && lv >= SKILLS[id].lv);
 // 강타에 맞는지: 보통 휘두르기보다 멀리·넓게 (앞쪽 1.8m · 좌우 약 69°)
@@ -772,6 +858,8 @@ export const PORTALS = [
 ];
 export const portalArrive = (p) => ({ x: p.x + Math.sin(p.rot) * PORTAL.arrive, z: p.z + Math.cos(p.rot) * PORTAL.arrive, rot: p.rot });
 const portalPillars = (p) => [-1, 1].map((k) => ({ x: p.x + Math.cos(p.rot) * PORTAL.half * k, z: p.z - Math.sin(p.rot) * PORTAL.half * k, r: PORTAL.pillar }));
+// 들판 던전 '애기곰의 숲길' 들어가는 포탈 (shared/dungeon.js): 들판 북동쪽 끝 숲 가장자리, 들판 가운데를 바라봄
+export const FIELD_DG_GATE = { name: DG_GATE.name, x: FIELD.x + DG_GATE.dx, z: FIELD.z + DG_GATE.dz, rot: Math.atan2(-DG_GATE.dx, -DG_GATE.dz) };
 
 function generateField(seed = 20261123) {
   const rand = mulberry32(seed);
@@ -892,6 +980,7 @@ WORLD.fruitTrees.push(...FIELD_MAP.fruitTrees.map((k) => FIELD_MAP.base.trees + 
 WORLD.trees.push(...FIELD_MAP.trees);
 WORLD.rocks.push(...FIELD_MAP.rocks);
 WORLD.flowers.push(...FIELD_MAP.flowers);
+FIELD_MAP.colliders.push(...portalPillars(FIELD_DG_GATE)); // 던전 포탈 기둥 (들판 지도를 만든 뒤에 붙여 나무·바위 자리와 번호는 그대로)
 // 과일나무 k(WORLD.fruitTrees 순서)에 열리는 과일
 export const fruitOf = (k) => (k >= FIELD_MAP.base.fruit ? FIELD_FRUIT : VILLAGE_FRUIT);
 
@@ -916,6 +1005,7 @@ export function isBlocked(x, z, radius = PLAYER_RADIUS) {
   if (inArena(x, z)) return arenaBlocked(x, z, radius); // 활쏘기 대결장 (집 방들과 같은 바다 너머 남쪽이라 먼저 본다)
   if (z < ROOMS_Z) return BUILT_HOOK.room ? BUILT_HOOK.room(x, z, radius) : true;
   if (inRace(x, z)) return raceBlocked(x, z, radius);
+  if (inDungeon(x, z)) return dungeonBlocked(x, z, radius); // 들판 던전 (들판과 z 가 같아 들판보다 먼저 본다)
   if (inField(x, z)) return fieldBlocked(x, z, radius);
   if (islandN(x, z) > shoreN(x, z) - BEACH.walk) return true; // 바다
   if (lakeDist(x, z) < radius * 0.3) return true; // 호수
@@ -1209,6 +1299,7 @@ export const VILLAGE_SOLIDS = buildSolids(WORLD.trees.slice(0, FIELD_MAP.base.tr
 ]);
 export const FIELD_SOLIDS = buildSolids(FIELD_MAP.trees, FIELD_MAP.rocks, [
   ...pillarSolids(PORTALS[1]),
+  ...pillarSolids(FIELD_DG_GATE),
   ...FIELD_MAP.propCircles.map((c) => ({ ...c, kind: 'prop' })), // 통나무·덤불·건초더미 등
 ], FIELD_MAP.base.trees, FIELD_MAP.base.rocks);
 // 땅 위 자리에서 단단한 것까지의 거리 (둥근 기둥은 가운데에서, 길쭉한 것은 선분에서)

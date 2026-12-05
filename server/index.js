@@ -19,6 +19,8 @@ import { setupShop, hasTool, TUT_MAX, questKill, questRun, questClearAll, skillL
 import { setupParty } from './party.js';
 import { setupRace } from './race.js';
 import { setupDuel } from './duel.js';
+import { setupDungeon } from './dungeon.js';
+import { inDungeon } from '../shared/dungeon.js';
 import { inArena, duelSlot } from '../shared/duel.js';
 import { PARTY_SHARE } from '../shared/party.js';
 import { MONEY_MAX, ownList, ownText, bagRoom, BAG_INF } from '../shared/shop.js';
@@ -98,7 +100,7 @@ const Player = schema({
   cl: 'string', // 옷가게에서 산 옷 id 를 쉼표로 (shared/clothes.js). 집 옷장에서 갈아입는다
   own: 'string', // 가진 도구 이름을 쉼표로 ('axe,net'). 처음에는 아무것도 없고 상점에서 사거나 작업대에서 만든다
   up: 'string', // 돌로 바꾼 도구·무기 종류를 쉼표로 ('axe,woodSword'). 손에 든 모양이 돌이 되고 더 좋아진다 (shared/world.js STONE_UP)
-  sk: 'string', // 배운 스킬 id 를 쉼표로 ('strike'). 스킬 퀘스트를 깨면 배우고, 모험가 스킬은 전직하면 사라진다 (server/shop.js)
+  sk: 'string', // 배운 스킬 id 를 쉼표로 ('strike'). 스킬 퀘스트를 깨면 배우고, 강타는 전직하면 직업 강타로 바뀐다 (server/shop.js · shared/world.js skillOf)
   bl: 'uint8', // 인벤토리 가방 Lv (0 = 처음 가방). 작업장에서 다음 Lv 가방을 만들면 오르고 가방 칸이 는다 (shared/shop.js bagSlots)
   qk: 'uint8', // 강타 스킬 퀘스트: 퀘스트 레벨 몬스터를 쓰러뜨린 수 (SKILL_QUESTS)
   pk: 'uint16', // 직업 패시브 스킬 퀘스트: 쌓은 양 (PASSIVE_QUESTS: 받은 피해·치명타 횟수·준 피해·들판에서 움직인 거리, 전직한 뒤 Lv 15부터 셈)
@@ -129,6 +131,7 @@ const Drop = schema({
   k: 'int8', // 떨어진 과일나무 번호 (떨어지는 연출용)
   t: 'int16', // 목재: 찍은 나무 번호 + 1 (광장 체험용 나무는 음수, 0 이면 없음 · 떨어지는 연출용)
   n: 'uint16', // 몇 개짜리인지 (가방에서 여러 개를 한꺼번에 버린 것. 0 이면 1개)
+  o: 'string', // 주울 수 있는 학생들 (세션 번호를 쉼표로). 비어 있으면 누구나 · 몬스터 부산물은 그 몬스터를 때린 학생들만
 }, 'Drop');
 
 // 마을의 곤충 (누구나 잠자리채로 잡을 수 있음, 움직임은 서버가 정함: server/bugs.js)
@@ -298,6 +301,7 @@ class VillageRoom extends Room {
     this.race = setupRace(this); // 놀이터 · 장애물 달리기 (server/race.js)
     this.duel = setupDuel(this); // 놀이터 · 활쏘기 대결 (server/duel.js)
     this.party = setupParty(this); // 파티: 들판에서 만들기·초대·탈퇴·해체·추방, 파티원 자리, 파티 사냥 보너스 (server/party.js)
+    this.dungeon = setupDungeon(this); // 들판 던전 · 애기곰의 숲길 (server/dungeon.js)
     setupShop(this); // 상점: 팔기·사기 (처음에는 아무 장비도 없이 시작해 튜토리얼대로 번 돈으로 산다) // 마을 공동 건설 (체험 마을은 모든 공사가 열려 있다)
     // 학생마다 지금 움직이는 빠르기 (곤충이 놀라는지 볼 때 씀): 0.4초 넘게 움직임이 없으면 멈춘 것으로 본다
     this.speeds = new Map();
@@ -597,7 +601,7 @@ class VillageRoom extends Room {
         const have = p.bag.get(fossil) ?? 0;
         if (bagRoom(p.bag, fossil, p.bl) > 0) {
           p.bag.set(fossil, have + 1);
-          p.xp += XP.grab;
+          p.xp += XP.fossil;
           client.send('fossilDug', fossil);
           return;
         }
@@ -822,7 +826,6 @@ class VillageRoom extends Room {
       if (bagRoom(p.bag, item, p.bl) <= 0) return;
       client.userData = { ...client.userData, flowerAt: now };
       p.bag.set(item, have + 1);
-      p.xp += XP.grab;
     });
 
     // 떨어진 과일·목재 줍기: [번호]. 가까이 있을 때만 가방에 넣는다
@@ -830,6 +833,7 @@ class VillageRoom extends Room {
       const p = this.state.players.get(client.sessionId);
       const d = this.state.drops.get(String(id));
       if (!p || !d) return;
+      if (d.o && !d.o.split(',').includes(client.sessionId)) return; // 몬스터 부산물: 그 몬스터를 때린 학생만
       if (Math.hypot(fromCm(p.x) - fromCm(d.x), fromCm(p.z) - fromCm(d.z)) > GRAB_REACH + 0.4) return;
       const tier = giftTier(d.f);
       if (tier >= 0) { // 선물 상자: 열면 상자 색(등급)에 맞는 돈이나 물건 하나 (rollGift)
@@ -843,7 +847,7 @@ class VillageRoom extends Room {
         }
         this.state.drops.delete(String(id));
         this.dropAt.delete(String(id));
-        p.xp += XP.grab;
+        p.xp += XP.gift;
         client.send('gift', [g.kind, g.item, n, tier]);
         return;
       }
@@ -951,7 +955,13 @@ class VillageRoom extends Room {
       const lv = Number.isFinite(msg?.lv) ? msg.lv : undefined;
       const known = typeof kind === 'string' && Object.hasOwn(MONSTERS, kind);
       const id = monId(msg?.id);
+      // 부산물이 떨어질 자리: 화면이 알려 준 몬스터 자리 (쓰러뜨린 학생에게서 너무 멀면 그 학생 발치)
+      const mx = fromCm(Number(msg?.x));
+      const mz = fromCm(Number(msg?.z));
+      const near = Number.isFinite(mx) && Number.isFinite(mz) && Math.hypot(mx - fromCm(p.x), mz - fromCm(p.z)) < 15;
+      const at = near ? { x: mx, z: mz } : { x: fromCm(p.x), z: fromCm(p.z) };
       if (id === 'b0' && known) this.bossDown(kind); // 들판 필드보스: 시대를 넘기는 조건 (server/build.js)
+      if (id?.[0] === 'd' && known && !(this.monKilled.get(id) > now - MON_KILL_DUP)) this.dungeon.kill(id); // 던전 몬스터: 구역을 다 잡으면 다음 문이 열린다 (server/dungeon.js)
       if (id && known) {
         if (this.monKilled.get(id) > now - MON_KILL_DUP) return; // 둘이 거의 같이 막타를 쳤다: 한 번만 나눈다
         this.monKilled.set(id, now);
@@ -960,14 +970,17 @@ class VillageRoom extends Room {
         if (f) {
           const got = shareXp((sid) => killXp(kind, lv, levelOf(this.state.players.get(sid)?.xp ?? 0).lv), f.dealt, f.taken);
           for (const [sid, xp] of got) { const q = this.state.players.get(sid); if (q) q.xp += Math.round(xp * this.party.bonus(sid).xp); } // 둘레에 파티 친구가 있으면 더
-          for (const sid of got.keys()) this.giveLoot(sid, kind); // 함께 싸운 학생마다 부산물을 따로 굴린다
+          // 부산물: 그 몬스터를 한 번이라도 때린 학생(피해를 준 학생)마다 따로 굴려 땅에 떨어뜨리고, 때린 학생들만 주울 수 있다
+          const hitters = [...f.dealt.keys()].filter((sid) => f.dealt.get(sid) > 0);
+          if (!hitters.includes(client.sessionId)) hitters.push(client.sessionId);
+          this.dropLoot(kind, at, hitters);
           // 스킬 퀘스트도 함께 잡은 학생 모두에게 (패시브 퀘스트는 그 몬스터와 싸우며 자기가 주고받은 몫만큼)
           for (const sid of got.keys()) questKill(this.state.players.get(sid), kind, lv, { dealt: f.dealt.get(sid) ?? 0, taken: f.taken.get(sid) ?? 0, crit: f.crits.get(sid) ?? 0 });
           if (got.size) { this.partyShare(kind, lv, got.keys()); return; }
         }
       }
       p.xp += Math.round((known ? killXp(kind, lv, levelOf(p.xp).lv) : XP.monster) * this.party.bonus(client.sessionId).xp);
-      if (known) { this.giveLoot(client.sessionId, kind); questKill(p, kind, lv); this.partyShare(kind, lv, [client.sessionId]); }
+      if (known) { this.dropLoot(kind, at, [client.sessionId]); questKill(p, kind, lv); this.partyShare(kind, lv, [client.sessionId]); }
     });
     // 몬스터 피해 나누기: 몬스터는 각자 화면이 움직이므로, 누가 때린 피해(그 화면에서 굴린 값)를 모두에게 그대로 전해
     // 모든 화면에서 체력이 같게 깎이도록 한다. 서버는 기여도(준 피해·받은 피해)를 세어 쓰러뜨리면 경험치를 나눈다
@@ -1130,7 +1143,7 @@ class VillageRoom extends Room {
       const becomeJob = (job) => {
         p.job = job;
         p.own = ownText([...ownList(p.own).filter((k) => k !== 'club'), JOBS[job].weapon]);
-        p.sk = skillList(p.sk).filter((k) => SKILLS[k]?.job === job).join(',');
+        p.sk = skillList(p.sk).filter((k) => k === 'strike' || SKILLS[k]?.job === job).join(','); // 강타는 직업 강타로 바뀌어 남는다
         p.pk = 0; // 패시브 퀘스트는 직업마다 처음부터
       };
       const jobCmd = FREE_LOOK && Object.hasOwn(JOB_CMD, t) && JOB_CMD[t];
@@ -1147,7 +1160,7 @@ class VillageRoom extends Room {
       }
       if (FREE_LOOK && t === '/eliminate') { p.bag.clear(); return; } // 가방에 든 물건 모두 버림 (도구는 남긴다)
       const lvCmd = FREE_LOOK && t.match(/^\/level (\d+)$/);
-      if (lvCmd) { const n = Math.min(99, Math.max(1, +lvCmd[1])); p.xp = 100 * n * (n - 1); return; } // levelOf 가 n 이 되는 첫 경험치
+      if (lvCmd) { const n = Math.min(99, Math.max(1, +lvCmd[1])); p.xp = 50 * n * (n - 1); return; } // levelOf 가 n 이 되는 첫 경험치
       const now = Date.now();
       const auto = AUTO_SAY.has(t);
       const muted = this.muteUntil.get(p.name) ?? 0;
@@ -1222,11 +1235,11 @@ class VillageRoom extends Room {
       this.last.set(client.sessionId, { x: to.x, z: to.z, t: Date.now() });
       client.send('fix', [p.x, p.z]);
     });
-    // 쓰러짐: 마을 포탈 앞(광장)에서 다시 일어난다. 체력은 화면이 세므로 서버는 옮기기만 한다
+    // 쓰러짐: 마을 포탈 앞(광장)에서 다시 일어난다 (던전에서는 그 던전 입구 구역). 체력은 화면이 세므로 서버는 옮기기만 한다
     this.onMessage('revive', (client) => {
       const p = this.state.players.get(client.sessionId);
       if (!p) return;
-      const to = portalArrive(PORTALS[0]);
+      const to = this.dungeon.revive(p) ?? portalArrive(PORTALS[0]);
       this.stopFishing(client.sessionId);
       p.xp = afterDeath(p.xp);
       p.x = toCm(to.x);
@@ -1252,6 +1265,7 @@ class VillageRoom extends Room {
       const cuffed = p.cuff; // 수갑 찬 동안은 제자리 (동작 번호만 받는다)
       // 밑동에 걸터앉은 자리는 밑동 둘레 안쪽이라 막힌 곳이지만 앉아 있을 때는 괜찮다
       const seated = a === ANIM.SIT && [...TREES_DOWN].some((i) => !STUMPS_GONE.has(i) && Math.hypot(x - WORLD.trees[i].x, z - WORLD.trees[i].z) < STUMP_R * WORLD.trees[i].s + 0.6); // 앉으러 밑동 위로 옮겨 가는 중도
+      this.dungeon.useAt(x, z); // 던전 가시덤불: 이 학급 방의 판 상태로 막힌 곳을 본다
       const chairSeat = roomAt(x, z) === SALON_LOT && salonChairNear(x, z, 0.6) >= 0 && (a === ANIM.SIT || a === ANIM.SIT_DOWN || salonChairNear(fromCm(p.x), fromCm(p.z), 0.6) >= 0); // 미용실 의자에 앉은 자리 · 거기서 일어나 나오는 길 (의자는 막힌 곳)
       if (dist > (cuffed ? 0.05 : budget + 0.4) || (!seated && !chairSeat && (inRooms(x, z) ? this.roomBlockedAt(x, z, 0.2) : isBlocked(x, z, 0.2) && !onNewBridge(x, z, standing(this.village), 0.2)))) {
         // 이상한 이동 → 마지막 정상 위치로 되돌림
@@ -1458,7 +1472,6 @@ class VillageRoom extends Room {
     return id;
   }
 
-  // 몬스터 부산물 (shared/loot.js): 쓰러뜨린 몬스터 종류의 부산물을 가방에 넣고 그 학생에게 알린다 (loot: [부산물 id, 개수])
   // 파티 경험치 나누기: 몬스터를 함께 싸운 학생(fighters) 둘레의 같은 파티 친구 중 직접 싸우지 않은 친구도
   // 그 몬스터를 혼자 잡았을 때 경험치의 PARTY_SHARE 만큼 받는다 (부산물·퀘스트는 직접 싸운 학생만)
   partyShare(kind, lv, fighters) {
@@ -1471,17 +1484,30 @@ class VillageRoom extends Room {
     }
   }
 
-  giveLoot(sid, kind) {
-    const p = this.state.players.get(sid);
-    const luck = this.party.bonus(sid).loot; // 파티 사냥이면 부산물이 더 잘 떨어진다 (보스는 늘 같은 개수)
-    const got = p && rollLoot(kind, () => Math.random() / luck);
-    if (!got) return;
-    const [id, n] = got;
-    const have = p.bag.get(id) ?? 0;
-    const add = Math.min(n, bagRoom(p.bag, id, p.bl));
-    if (add <= 0) return;
-    p.bag.set(id, have + add);
-    this.clients.find((c) => c.sessionId === sid)?.send('loot', [id, add]);
+  // 몬스터 부산물 떨어뜨리기: 때린 학생(hitters)마다 따로 굴려 나온 만큼 몬스터 자리(at) 둘레 땅에 한 덩이씩 놓는다.
+  // 가방에 바로 들어가지 않고 X로 주워야 하며, 그 몬스터를 때린 학생들만 주울 수 있다 (Drop.o)
+  dropLoot(kind, at, hitters) {
+    const o = hitters.join(',');
+    for (const sid of hitters) {
+      if (!this.state.players.has(sid)) continue;
+      const luck = this.party.bonus(sid).loot; // 파티 사냥이면 부산물이 더 잘 떨어진다 (보스는 늘 같은 개수)
+      const got = rollLoot(kind, () => Math.random() / luck);
+      if (!got) continue;
+      const [f, n] = got;
+      let x = at.x;
+      let z = at.z;
+      for (let tries = 0; tries < 10; tries++) { // 몬스터 자리 둘레에 흩어진다 (갈 수 없는 곳은 피함)
+        const a = Math.random() * Math.PI * 2;
+        const d = 0.3 + Math.random() * 0.7;
+        const tx = at.x + Math.cos(a) * d;
+        const tz = at.z + Math.sin(a) * d;
+        if (!isBlocked(tx, tz, 0.15)) { x = tx; z = tz; break; }
+      }
+      const id = this.putDrop(x, z, f, -1, DROP_LIFE * 2);
+      const d = this.state.drops.get(id);
+      if (n > 1) d.n = n;
+      d.o = o;
+    }
   }
 
   // 학생 저장: 가방·도감·경험치·직업·외형·색 (체험 학생은 '_guest' 에 이름으로: 테스트 서버에서 새로 고쳐도 이어서)
@@ -1539,7 +1565,7 @@ class VillageRoom extends Room {
     let r = 0;
     const spot = options.spot;
     if (FREE_LOOK && spot && Number.isFinite(spot.x) && Number.isFinite(spot.z)
-      && !blocked(spot.x, spot.z)) { // 바다·나무 등 갈 수 없는 곳이면 광장에서 시작
+      && !inDungeon(spot.x, spot.z) && !blocked(spot.x, spot.z)) { // 던전 안은 판이 끝나 문이 닫혔을 수 있어 광장에서 // 바다·나무 등 갈 수 없는 곳이면 광장에서 시작
       x = spot.x;
       z = spot.z;
       r = Math.max(0, Math.min(255, Number(spot.r) | 0));

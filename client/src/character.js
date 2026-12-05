@@ -102,6 +102,9 @@ const ACTS = {
   [ANIM.DAGGER_AIR]: 'daggerAir', [ANIM.DAGGER_SLAM]: 'daggerSlam', [ANIM.DAGGER_DASH]: 'daggerDash', [ANIM.DAGGER_AIR2]: 'daggerAir2', [ANIM.DAGGER5]: 'daggerStab5', [ANIM.DAGGER_DASH2]: 'daggerDash2',
   [ANIM.STRIKE_CLUB]: 'clubStrike', [ANIM.STRIKE_SWORD]: 'swordStrike', [ANIM.STRIKE_DAGGER]: 'daggerStrike', [ANIM.STRIKE_BOW]: 'bowStrike', [ANIM.STRIKE_BOW_SHOT]: 'bowStrikeShot', [ANIM.STRIKE_STAFF]: 'staffMeditate', // 강타 스킬
   [ANIM.WHIRL]: 'swordWhirl', // 회전베기 (전사 스킬)
+  [ANIM.VOLLEY]: 'bowVolley', // 연사 (궁수 스킬)
+  [ANIM.GALE]: 'daggerGale', // 질풍베기 (도적 스킬)
+  [ANIM.FIREBALL]: 'staffFireball', // 파이어볼 (마법사 스킬)
 };
 // 앞 동작을 이어받는 동작: 뛰어오른 도중의 공중 공격은 점프가 흐른 만큼 지난 자리에서 시작해 높이가 끊기지 않는다
 const CONTINUES = { [ANIM.SMASH_AIR]: ANIM.JUMP, [ANIM.SMASH_SLAM]: ANIM.FLIP, [ANIM.SLASH_AIR]: ANIM.JUMP, [ANIM.SLASH_SLAM]: ANIM.FLIP, [ANIM.DAGGER_AIR]: ANIM.JUMP, [ANIM.DAGGER_SLAM]: ANIM.FLIP, [ANIM.DAGGER_AIR2]: ANIM.DAGGER_AIR,
@@ -519,7 +522,7 @@ export class Character {
       this.shakeT = Math.max(0, this.shakeT - dt);
       const k = this.shakeT / 0.35;
       this.body.position.set(Math.sin(this.time * 80) * 0.06 * k, 0, Math.cos(this.time * 67) * 0.03 * k);
-    } else this.body.position.set(0, 0, 0);
+    } else this.body.position.set(0, this.ride?.y ?? 0, this.ride?.z ?? 0); // 그네·시소에 탄 몸은 함께 오르내린다 (client/src/decor.js 가 ride 를 정함)
   }
 
   dispose() {

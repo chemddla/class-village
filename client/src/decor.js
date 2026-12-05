@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MATS, countMat } from '../../shared/ages.js';
-import { DECOR, DECOR_BY_ID, DECOR_CATS, SPOT_BY_ID, cannotDecor, decorPrice, spotCount, spotPoint } from '../../shared/decor.js';
+import { DECOR, DECOR_BY_ID, DECOR_CATS, SPOT_BY_ID, cannotDecor, decorPrice, spotCount, spotPoint, SWING, SEESAW, swingAngle, swingOffset, seesawTilt, seesawRise } from '../../shared/decor.js';
 import { paint, vertexColorToon, addOutline, basic, terrainH, TIME } from './materials.js';
 import { fireRing, flower, rock, leafCluster, FLOWERS, makeFx } from './build.js';
 import { fmtC } from './shop.js';
@@ -45,7 +45,7 @@ const glowMat = (c, o = 1) => { const k = `${c}|${o}`; if (!glowMats.has(k)) glo
 
 // 꾸밈 하나 → { parts: 굳힌 모양 조각들, fx: [{ type, x, y, z, s }] 불·연기, glow: [{ x, y, z, r, c, halo }] } (앞 +z 자기 기준)
 function decorParts(id) {
-  const parts = [], fx = [], glow = [];
+  const parts = [], fx = [], glow = [], movers = []; // movers: 따로 움직이는 조각 (그네 줄·시소 판), at 은 도는 축 자리
   switch (id) {
     case 'bench_log': // 반 가른 통나무 + 그루터기 다리 둘
       parts.push(paint(new THREE.CylinderGeometry(0.2, 0.2, 1.45, 12, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(Math.PI / 2).translate(0, 0.36, 0), C.log));
@@ -128,15 +128,21 @@ function decorParts(id) {
     case 'swing': // A 자 통나무 틀 + 그네 둘
       for (const sx of [-1.05, 1.05]) for (const sz of [-1, 1]) parts.push(cyl(0.07, 2.25, sx, 1.05, sz * 0.38, C.log, { rx: sz * 0.36 }));
       logX(parts, 2.3, 0.08, 0, 2.08, 0, C.logDark);
-      for (const sx of [-0.45, 0.45]) {
-        for (const dx of [-0.17, 0.17]) parts.push(cyl(0.012, 1.55, sx + dx, 1.28, 0, C.rope));
-        parts.push(box(0.42, 0.05, 0.2, sx, 0.5, 0, C.pine));
-      }
+      [-0.45, 0.45].forEach((sx, i) => { // 줄 둘 + 의자: 가로대(높이 SWING.top)에 매단 채 따로 흔들린다
+        const m = [];
+        const L = SWING.top - SWING.seat;
+        for (const dx of [-0.17, 0.17]) m.push(cyl(0.012, L, dx, -L / 2, 0, C.rope));
+        m.push(box(0.42, 0.05, 0.2, 0, -L, 0, C.pine), box(0.44, 0.02, 0.22, 0, -L - 0.035, 0, C.logDark));
+        movers.push({ ride: 'swing', i, at: [sx, SWING.top, 0], parts: m });
+      });
       break;
     case 'seesaw': // 가운데 돌 받침 + 살짝 기운 긴 판 + 손잡이
-      parts.push(rock(0, 0, 0, 0.3, C.stone, 4), box(0.2, 0.35, 0.36, 0, 0.3, 0, C.logDark));
-      parts.push(box(2.5, 0.07, 0.3, 0, 0.5, 0, C.birch, { rz: 0.16 }), box(2.5, 0.02, 0.06, 0, 0.54, 0, 0x8a8478, { rz: 0.16 }));
-      for (const s of [-1, 1]) parts.push(cyl(0.025, 0.3, s * 0.95, 0.66 - s * 0.15, 0, C.logDark, { rz: 0.16 }), cyl(0.025, 0.24, s * 0.95, 0.8 - s * 0.15, 0, C.logDark, { rx: Math.PI / 2, rz: 0.16 }));
+      parts.push(rock(0, 0, 0, 0.3, C.stone, 4), box(0.2, SEESAW.pivot - 0.12, 0.36, 0, (SEESAW.pivot - 0.12) / 2 + 0.1, 0, C.logDark), cyl(0.06, 0.42, 0, SEESAW.pivot - 0.04, 0, C.logDark, { rx: Math.PI / 2 }));
+      { // 판 + 손잡이: 받침(높이 SEESAW.pivot) 위에서 기운다
+        const m = [box(2.5, 0.07, 0.3, 0, 0, 0, C.birch), box(2.5, 0.02, 0.06, 0, 0.04, 0, 0x8a8478)];
+        for (const sd of [-1, 1]) m.push(cyl(0.025, 0.3, sd * 0.72, 0.17, 0, C.logDark), cyl(0.025, 0.24, sd * 0.72, 0.31, 0, C.logDark, { rx: Math.PI / 2 }));
+        movers.push({ ride: 'seesaw', at: [0, SEESAW.pivot, 0], parts: m });
+      }
       break;
     case 'scarecrow': // 기둥 + 가로대 + 옷 + 밀짚 머리 + 모자
       parts.push(cyl(0.05, 1.9, 0, 0.95, 0, C.logDark), cyl(0.04, 1.3, 0, 1.35, 0, C.logDark, { rz: Math.PI / 2 }));
@@ -166,16 +172,18 @@ function decorParts(id) {
       parts.push(box(1.1, 0.7, 0.03, 0.58, 4.15, 0, 0xe0503a), paint(new THREE.CircleGeometry(0.18, 5).translate(0.58, 4.15, 0.02), 0xffd84a), paint(new THREE.CircleGeometry(0.18, 5).rotateY(Math.PI).translate(0.58, 4.15, -0.02), 0xffd84a));
       break;
   }
-  return { parts, fx, glow };
+  return { parts, fx, glow, movers };
 }
 const shapes = new Map(); // 꾸밈 id → { geo, fx, glow } (한 번만 빚는다)
 function shapeOf(id) {
   if (!shapes.has(id)) {
-    const { parts, fx, glow } = decorParts(id);
-    shapes.set(id, { geo: mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), fx, glow });
+    const { parts, fx, glow, movers } = decorParts(id);
+    const merge = (list) => mergeGeometries(list.map((g) => (g.index ? g.toNonIndexed() : g)));
+    shapes.set(id, { geo: merge(parts), fx, glow, movers: movers.map((m) => ({ ...m, geo: merge(m.parts) })) });
   }
   return shapes.get(id);
 }
+const SIT_H = 0.42; // 걸터앉는 동작(ANIM.SIT)이 맞춰진 자리 높이 (밑동 높이). 그네·시소 의자(0.5m)와의 차이만큼 몸을 올린다
 const BALL = new THREE.IcosahedronGeometry(1, 2);
 const GEM = new THREE.OctahedronGeometry(1, 0);
 const HALO = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2);
@@ -208,13 +216,22 @@ export function makeDecor(id, s) { // 시안 화면(client/decor.html)도 쓴다
   // 불·연기는 build.js 의 것을 그대로 (자리 기준 좌표로 옮겨서)
   const fxg = sh.fx.length ? makeFx(sh.fx.map((f) => { const [x, z] = spotPoint(s, f.x, f.z); return { ...f, x: x - s.x, z: z - s.z }; })) : null;
   if (fxg) { fxg.rotation.y = -s.rot; g.add(fxg); } // 불은 몸통과 따로 돌리지 않게 (늘 카메라를 본다)
-  return { g, fxg, bobs };
+  // 그네 줄·시소 판: 축 자리에 둔 무리를 돌려 흔든다
+  const moving = sh.movers.map((m) => {
+    const p = new THREE.Group();
+    p.position.set(...m.at);
+    p.add(addOutline(new THREE.Mesh(m.geo, vertexColorToon), 0.02));
+    g.add(p);
+    return { p, ride: m.ride, i: m.i ?? 0, amp: 0, tilt: seesawTilt(0, false, false) };
+  });
+  return { g, fxg, bobs, moving };
 }
 
 export function createDecorView(parent) {
   const group = new THREE.Group();
   parent.add(group);
-  const items = new Map(); // 자리 id → { kind, g, fxg, bobs, born }
+  const items = new Map(); // 자리 id → { kind, g, fxg, bobs, moving, born }
+  const riding = new Set(); // 지난 화면에 그네·시소를 타던 캐릭터
   let first = true;
   return {
     group,
@@ -235,10 +252,27 @@ export function createDecorView(parent) {
       }
       first = false;
     },
-    // 매 화면: 새로 생긴 꾸밈은 뿅 커지고, 불빛은 둥실·반짝
-    tick(dt) {
+    // 매 화면: 새로 생긴 꾸밈은 뿅 커지고, 불빛은 둥실·반짝, 그네·시소는 탄 사람이 있으면 움직인다
+    // riders: 앉는 자리 key('자리id:번호') → 그 자리에 앉은 캐릭터 (나·친구). 탄 캐릭터의 몸을 그네·시소와 함께 옮긴다 (char.ride)
+    tick(dt, riders = new Map()) {
       const t = TIME.value;
-      for (const it of items.values()) {
+      for (const c of riding) if (![...riders.values()].includes(c)) c.ride = null; // 내린 사람
+      riding.clear();
+      for (const [id, it] of items) {
+        for (const mv of it.moving) {
+          if (mv.ride === 'swing') {
+            const c = riders.get(`${id}:${mv.i}`);
+            mv.amp += ((c ? 1 : 0) - mv.amp) * Math.min(1, dt * (c ? 0.8 : 0.5)); // 타면 차츰 커지고, 내리면 차츰 멈춘다
+            const a = swingAngle(t, mv.amp, mv.i);
+            mv.p.rotation.x = -a; // 앞(+z)으로 흔들리면 의자가 앞·위로
+            if (c) { const [up, fwd] = swingOffset(a); c.ride = { y: SWING.seat - SIT_H + up, z: fwd }; riding.add(c); }
+          } else if (mv.ride === 'seesaw') {
+            const L = riders.get(`${id}:0`), R = riders.get(`${id}:1`);
+            mv.tilt += (seesawTilt(t, !!L, !!R) - mv.tilt) * Math.min(1, dt * 4);
+            mv.p.rotation.z = mv.tilt;
+            for (const [c, side] of [[L, -1], [R, 1]]) if (c) { c.ride = { y: SEESAW.pivot + 0.035 - SIT_H + seesawRise(mv.tilt, side), z: 0 }; riding.add(c); }
+          }
+        }
         if (it.born >= 0) {
           it.born += dt;
           const k = Math.min(1, it.born / 0.5);
