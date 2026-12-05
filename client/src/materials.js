@@ -66,6 +66,12 @@ export const TREE_TALL = 22; // 나무(키 5~6m)는 보이는 거리에 이만�
 // × 0.7: 다 보이는 거리보다 줄여 그린다 (안개 속 먼 것만 빠져 거의 티가 안 나는데, 마을에서 그리기 횟수·삼각형 약 −20%, 그리기 시간 −22%)
 const VIEW_SCALE = 0.7;
 export const viewReach = (zoom, aspect) => (35 + 25 * zoom) * Math.sqrt(Math.max(1, aspect / 1.33)) * VIEW_SCALE;
+// 둥근 지평선 세기 바꾸기 (대결장 1인칭은 0: 눈높이에서 곧게 쏜 화살이 멀어질수록 아래로 내려 그려지지 않게)
+export const CURVE_STRENGTH = CURVE.strength;
+export function setCurveStrength(s) {
+  CURVE.strength = s;
+  uniforms.uCurve.value = s;
+}
 export function setCurveCenter(x, z, yaw = 0) {
   CURVE.center.set(x, z);
   CURVE.yaw.set(Math.sin(yaw), Math.cos(yaw));
@@ -295,16 +301,23 @@ export function swapLod(mesh, lods, far) {
   for (const o of mesh.children) if (o.isInstancedMesh) o.geometry = hullGeometry(geo);
 }
 
+// 먼 칸(LOD_NEAR 밖)은 외곽선을 아예 안 그린다: 두께 2~3cm 가 화면에서 1픽셀도 안 되는데, 외곽선은 그 칸을 한 번 더 그리는 것이라 장면 삼각형의 절반이었다
+export function farLines(mesh, far) {
+  if (mesh.userData.farLines === far) return; // 바뀔 때만 (칸 수백 개를 매 장면 훑으면 그것만으로 장면 시간의 2%)
+  mesh.userData.farLines = far;
+  for (const o of mesh.children) if (o.isInstancedMesh) o.visible = !far;
+}
+
 // 인스턴스 수백 개를 한 덩어리로 두면 화면 밖 것까지 늘 다 그린다: CELL(m) 칸으로 나눠 칸마다 InstancedMesh 하나씩 두어 화면 밖 칸은 빠지게 한다.
 // items: [{ x, z }] · make(n): n개짜리 InstancedMesh (addOutline 을 둘러도 됨) · init(mesh, j, i): items[i] 를 mesh 의 j 번 자리에 놓기
 // 돌려주는 값: 번호 i → { mesh, j } (나중에 그 인스턴스의 자리를 바꿀 때)
-// lo: 멀리 있는 칸에 쓸 거친 모양, 또는 [멀리, 아주 멀리(LOD_FAR)] (tall 과 함께 줄 때만 쓰임, swapLod)
+// lo: 멀리 있는 칸에 쓸 거친 모양, 또는 [멀리, 아주 멀리(LOD_FAR)] (tall 과 함께 줄 때만 쓰임, swapLod) · near(m): '멀리'의 기준 (기본 LOD_NEAR)
 // shortcut: 둘레 공은 처음 놓은 자리로 한 번만 잡는다, 인스턴스를 멀리(수 m) 옮기게 되면 다시 잡아야 한다
 const CELL = 30; // 작을수록 삼각형은 줄고 그리기 횟수는 는다 (24m: 134만·453회, 40m: 162만·397회 — 광장에서 잰 값)
 const cellSpheres = [];
 const farCells = [];
 // tall(m): 주어지면 그 칸 가장자리가 보는 자리(CURVE.center)에서 VIEW.reach + tall 보다 멀 때 칸째 안 그린다 (둥근 지평선 너머라 땅에 가려 안 보임)
-export function instancedCells(group, items, make, init, { tall, lo } = {}) {
+export function instancedCells(group, items, make, init, { tall, lo, near = LOD_NEAR } = {}) {
   const cells = new Map();
   items.forEach((t, i) => {
     const key = `${Math.floor(t.x / CELL)},${Math.floor(t.z / CELL)}`;
@@ -319,7 +332,7 @@ export function instancedCells(group, items, make, init, { tall, lo } = {}) {
     cullCurved(mesh.boundingSphere);
     for (const o of mesh.children) if (o.isInstancedMesh) o.boundingSphere = mesh.boundingSphere; // 외곽선도 같은 공으로
     group.add(mesh);
-    if (tall !== undefined) farCells.push({ mesh, s: mesh.boundingSphere, tall, r: mesh.boundingSphere.radius, lods: lo && [mesh.geometry, ...[].concat(lo)] }); // r: 지평선만큼 늘리기 전 반지름
+    if (tall !== undefined) farCells.push({ mesh, s: mesh.boundingSphere, tall, r: mesh.boundingSphere.radius, lods: lo && [mesh.geometry, ...[].concat(lo)], near }); // r: 지평선만큼 늘리기 전 반지름
   }
   return slot;
 }
@@ -334,10 +347,11 @@ export function cullCells() {
     s.radius = r + drop / 2 + TERRAIN.max / 2 + 1; // +1m: 바람에 흔들리는 잎·외곽선 두께
   }
   const { x: cx, y: cz } = CURVE.center;
-  for (const { mesh, s, tall, r, lods } of farCells) {
+  for (const { mesh, s, tall, r, lods, near } of farCells) {
     const d = Math.hypot(s.center.x - cx, s.center.z - cz);
     mesh.visible = d - r < VIEW.reach + tall; // r: 원래 반지름 (s.radius 는 지평선만큼 아래로 늘린 것이라 멀수록 수십 m 커져 가로 거리 판정에는 맞지 않다)
-    if (lods) swapLod(mesh, lods, d - r > LOD_FAR ? 2 : d - r > LOD_NEAR ? 1 : 0);
+    if (lods) swapLod(mesh, lods, d - r > LOD_FAR ? 2 : !LINES.on || d - r > near ? 1 : 0); // 가벼운 모드(외곽선 끔): 가까운 칸도 한 단계 거친 모양 (가까운 나무 잎이 마을 삼각형의 1/4 이었다)
+    farLines(mesh, d - r > LOD_NEAR);
   }
 }
 

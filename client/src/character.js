@@ -5,7 +5,7 @@ import { blobGeometry, curveDrop } from './materials.js';
 import { makeLabel, makeBubble } from './label.js';
 import { createVillager, PRESETS } from './villager/villager.js';
 import { ACTIONS, SHAKE, BOBBER, bowDrawn, DIVE } from './villager/actions.js';
-import { syncToon, mergeOutlines, mergeMeshes, mergeSkinned, addOutline } from './villager/toon.js';
+import { syncToon, mergeOutlines, mergeMeshes, mergeSkinned, batchRigid, addOutline } from './villager/toon.js';
 import { FX } from './fx.js';
 import { drawFossil } from './fossil-art.js';
 
@@ -87,27 +87,28 @@ function lerpAngle(a, b, t) {
   return a + d * t;
 }
 
-const BASE = { [ANIM.IDLE]: 'idle', [ANIM.WALK]: 'walk', [ANIM.RUN]: 'run' };
+const BASE = { [ANIM.IDLE]: 'idle', [ANIM.WALK]: 'walk', [ANIM.RUN]: 'run', [ANIM.CROUCH]: 'crouch', [ANIM.CROUCH_WALK]: 'crouchWalk' };
 // 잠깐 하는 동작: 번호 → 주민 액션 이름. 길이는 일회성은 액션 길이, 반복형은 정해 둔 시간
 const ACTS = {
-  [ANIM.WAVE]: 'wave', [ANIM.JUMP]: 'jump', [ANIM.FLIP]: 'flip', [ANIM.CHEER]: 'cheer', [ANIM.SURPRISE]: 'hit', [ANIM.HURT]: 'hurt', [ANIM.DIG]: 'dig', [ANIM.FILL]: 'fill', [ANIM.ANGRY]: 'angry', [ANIM.FAINT]: 'faint', [ANIM.CUFFED]: 'cuffed', [ANIM.FOSSIL_SHOW]: 'fossilShow', [ANIM.SIT]: 'sit', [ANIM.SIT_DOWN]: 'sitDown', [ANIM.WATER]: 'water', [ANIM.SLING]: 'slingshot',
+  [ANIM.WAVE]: 'wave', [ANIM.JUMP]: 'jump', [ANIM.FLIP]: 'flip', [ANIM.CHEER]: 'cheer', [ANIM.SURPRISE]: 'hit', [ANIM.HURT]: 'hurt', [ANIM.DIG]: 'dig', [ANIM.FILL]: 'fill', [ANIM.ANGRY]: 'angry', [ANIM.FAINT]: 'faint', [ANIM.CUFFED]: 'cuffed', [ANIM.FOSSIL_SHOW]: 'fossilShow', [ANIM.SIT]: 'sit', [ANIM.SIT_DOWN]: 'sitDown', [ANIM.WATER]: 'water', [ANIM.SLING]: 'slingshot', [ANIM.SLING_AIM]: 'slingAim', [ANIM.SLING_SHOT]: 'slingRelease',
   [ANIM.GATHER]: 'gather', [ANIM.CHOP]: 'chop', [ANIM.FISH]: 'fish', [ANIM.SMASH]: 'clubSmash', [ANIM.SMASH2]: 'clubSmash2', [ANIM.SMASH3]: 'clubSmash3', [ANIM.SMASH4]: 'clubSmash4',
   [ANIM.CHOP2]: 'chopAgain', [ANIM.CHOP3]: 'chopAgain2', [ANIM.MINE]: 'mine', [ANIM.MINE2]: 'mineAgain', [ANIM.MINE3]: 'mineAgain2', [ANIM.SMASH_AIR]: 'clubAir', [ANIM.SMASH_SLAM]: 'clubSlam', [ANIM.SMASH_DASH]: 'clubDash',
   [ANIM.TREE_SHAKE]: 'treeShake', [ANIM.POCKET]: 'pocket', [ANIM.NET_THROW]: 'netThrow',
   [ANIM.NET_SWING]: 'netSwing', [ANIM.NET_HIGH]: 'netHigh', [ANIM.NET_LOW]: 'netLow', [ANIM.FISH_CAST]: 'fishCast', [ANIM.FISH_WAIT]: 'fishWait', [ANIM.FISH_CATCH]: 'fishCatch', [ANIM.SLASH1]: 'swordSlash1', [ANIM.SLASH2]: 'swordSlash2', [ANIM.SLASH3]: 'swordSlash3', [ANIM.SLASH4]: 'swordSlash4',
   [ANIM.SLASH_AIR]: 'swordAir', [ANIM.SLASH_SLAM]: 'swordSlam', [ANIM.SLASH_DASH]: 'swordDash', [ANIM.ROLL]: 'roll',
-  [ANIM.BOW_AIM]: 'bowAim', [ANIM.BOW_SHOT]: 'bowRelease', [ANIM.BOW_AIR]: 'bowAir', [ANIM.BOW_SLAM]: 'bowSlam', [ANIM.BOW_BACK]: 'bowBack',
+  [ANIM.BOW_AIM]: 'bowAim', [ANIM.BOW_SHOT]: 'bowRelease', [ANIM.BOW_SHOT2]: 'bowRelease2', [ANIM.CROUCH_AIM]: 'kneelAim', [ANIM.CROUCH_SHOT]: 'kneelRelease', [ANIM.CROUCH_SHOT2]: 'kneelRelease2', [ANIM.BOW_AIR]: 'bowAir', [ANIM.BOW_SLAM]: 'bowSlam', [ANIM.BOW_BACK]: 'bowBack',
   [ANIM.STAFF_CAST]: 'staffBolt', [ANIM.STAFF_CHARGE]: 'staffCharge', [ANIM.STAFF_FIRE]: 'staffFire', [ANIM.STAFF_BIG]: 'staffBig',
   [ANIM.DAGGER1]: 'daggerStab1', [ANIM.DAGGER2]: 'daggerStab2', [ANIM.DAGGER3]: 'daggerStab3', [ANIM.DAGGER4]: 'daggerStab4',
   [ANIM.DAGGER_AIR]: 'daggerAir', [ANIM.DAGGER_SLAM]: 'daggerSlam', [ANIM.DAGGER_DASH]: 'daggerDash', [ANIM.DAGGER_AIR2]: 'daggerAir2', [ANIM.DAGGER5]: 'daggerStab5', [ANIM.DAGGER_DASH2]: 'daggerDash2',
   [ANIM.STRIKE_CLUB]: 'clubStrike', [ANIM.STRIKE_SWORD]: 'swordStrike', [ANIM.STRIKE_DAGGER]: 'daggerStrike', [ANIM.STRIKE_BOW]: 'bowStrike', [ANIM.STRIKE_BOW_SHOT]: 'bowStrikeShot', [ANIM.STRIKE_STAFF]: 'staffMeditate', // 강타 스킬
+  [ANIM.WHIRL]: 'swordWhirl', // 회전베기 (전사 스킬)
 };
 // 앞 동작을 이어받는 동작: 뛰어오른 도중의 공중 공격은 점프가 흐른 만큼 지난 자리에서 시작해 높이가 끊기지 않는다
 const CONTINUES = { [ANIM.SMASH_AIR]: ANIM.JUMP, [ANIM.SMASH_SLAM]: ANIM.FLIP, [ANIM.SLASH_AIR]: ANIM.JUMP, [ANIM.SLASH_SLAM]: ANIM.FLIP, [ANIM.DAGGER_AIR]: ANIM.JUMP, [ANIM.DAGGER_SLAM]: ANIM.FLIP, [ANIM.DAGGER_AIR2]: ANIM.DAGGER_AIR,
   [ANIM.BOW_AIR]: ANIM.JUMP, [ANIM.BOW_SLAM]: ANIM.FLIP };
 // 반복형은 정해 둔 시간, 쓰러지기는 누운 채 잠시 있다가 일어남
 // 입질 기다리기는 낚시가 끝날 때까지 (main.js 가 다시 이어 줌), 활 조준은 공격키를 뗄 때까지 (main.js 가 끝낸다)
-const LOOP_TIME = { sit: 600, wave: 1.6, cheer: 1.6, faint: 3.5, fishWait: 60, bowAim: 60, staffCharge: 60, bowStrike: 60, staffMeditate: 600, cuffed: 600 }; // 기 모으기도 떼거나 다 모을 때까지 (main.js 가 끝낸다)
+const LOOP_TIME = { sit: 600, wave: 1.6, cheer: 1.6, faint: 3.5, fishWait: 60, bowAim: 60, kneelAim: 60, slingAim: 60, staffCharge: 60, bowStrike: 60, staffMeditate: 600, cuffed: 600 }; // 기 모으기도 떼거나 다 모을 때까지 (main.js 가 끝낸다)
 // 뛰어오른 뒤 발이 땅에 닿는 시각(초): 액션의 높이 곡선이 0이 되는 때 (jump: 진행도 0.78, flip: 0.74)
 export const BOW_SLAM_LAND = 0.85; // 활 더블 점프 공격은 쏠 틈을 두려고 조금 더 떠 있다가 내려앉는다
 export const LAND = { jump: 0.78 * ACTIONS.jump.duration + 0.015, flip: 0.74 * ACTIONS.flip.duration };
@@ -137,11 +138,12 @@ const BUBBLE_KEEP = 24;
 
 export class Character {
   // deferToon: 툰·외곽선은 부르는 쪽이 다음 장면에 toon() 으로 (다른 학생 캐릭터를 여러 장면에 나눠 만들 때)
-  constructor(name, colorIndex, look = {}, { deferToon = false } = {}) {
+  // seg: 곡면 칸 수 배율 (다른 학생은 늘 몇 m 떨어져 보이므로 더 낮게: 삼각형이 배율의 제곱만큼 준다)
+  constructor(name, colorIndex, look = {}, { deferToon = false, seg = 0.5 } = {}) {
     this.root = new THREE.Group();
     this.colorIndex = colorIndex;
     // 여러 명이 함께 보이므로 표정 텍스처는 1/4 해상도, 머리·몸 곡면도 가볍게 (hairSegs 는 segScale 이 한 번 더 줄인다)
-    this.villager = createVillager(lookFor(colorIndex, look), { texScale: 0.25, hairSegs: 320, segScale: 0.5 });
+    this.villager = createVillager(lookFor(colorIndex, look), { texScale: 0.25, hairSegs: 320, segScale: seg });
     this.villager.root.scale.setScalar(SCALE);
     // 마을 그림체에 맞춘 툰 명암 + 쇼룸보다 35% 얇은 외곽선 (멀리서 내려다봐도 뭉개지지 않게)
     if (!deferToon) this.toon();
@@ -173,6 +175,7 @@ export class Character {
     this.label = makeLabel(name);
     this.label.position.y = LABEL_Y;
     this.root.add(this.label);
+    this.inParty = false;
 
     this.anim = ANIM.IDLE;
     this.time = Math.random() * 10;
@@ -182,6 +185,14 @@ export class Character {
     this.targetRot = 0;
   }
 
+  // 파티에 들어 있으면 (나와 같은 파티 친구, 그리고 나) 머리 위 이름표 바탕을 푸른색으로. 글자는 원래 색 그대로 (client/src/party.js)
+  // on: true 푸른색 · 'foe' 붉은색 (활쏘기 대결 상대 팀) · false 흰색
+  setParty(on) {
+    if (this.inParty === on) return;
+    this.inParty = on;
+    const bg = on === 'foe' ? 'rgba(255, 214, 208, 0.94)' : on ? 'rgba(218, 236, 255, 0.94)' : 'rgba(255,255,255,0.85)';
+    this.label.userData.setColors(bg, '#4a3b2a');
+  }
   get x() { return this.root.position.x; }
   get z() { return this.root.position.z; }
 
@@ -193,6 +204,7 @@ export class Character {
 
   setLook(look) {
     this.villager.set(lookFor(this.colorIndex, look));
+    this.batched = false; // 몸을 새로 만들었으니 다시 묶는다
     this.toon(); // 다시 만든 몸에도 툰·외곽선
   }
 
@@ -201,13 +213,16 @@ export class Character {
     syncToon(this.villager.root, true, OUTLINE_SCALE);
     const { rig } = this.villager;
     const { rightSocket, leftSocket } = rig;
-    const held = (o) => o === rightSocket || o === leftSocket || o.userData.back;
+    // 대결장에서 몸에 꽂힌 화살(stuckArrow)도 뺀다: 합쳐지면 몸 그림의 일부가 되어 다시 일어나도 빠지지 않았다
+    const held = (o) => o === rightSocket || o === leftSocket || o.userData.back || o.userData.stuckArrow;
     // 리그에 이름이 올라 있는 것만 스스로 움직이는 관절이다. 그 밖의 묶음(꽃관의 꽃송이·안경·가방)은 붙어 있는 관절째로 합친다
     const joints = new Set([...Object.values(rig), ...(rig.colliders ?? []).map((c) => c.joint)].filter((o) => o?.isObject3D));
     const isJoint = (o) => joints.has(o);
     mergeOutlines(this.villager.root, held, isJoint);
     mergeMeshes(this.villager.root, held, isJoint);
     mergeSkinned(this.villager.root, held);
+    // 관절마다 따로 남은 굳은 부품(머리·손·발과 그 외곽선)도 재질마다 한 메시로: 한 명 그리기 횟수를 줄인다 (학생이 모이면 그리기 횟수가 렉의 가장 큰 몫)
+    if (!this.batched) { batchRigid(this.villager.root, held); this.batched = true; }
     if (this.noLine) this.setOutline(false); // 바꿔 쥔 도구에 새로 생긴 외곽선도 끈다
   }
 
@@ -292,7 +307,7 @@ export class Character {
     if (this.actLeft > 0) this.actLeft -= dt;
     // 붙잡고 있는 동작(입질 기다리기·조준·기 모으기 등, 60초 이상)은 스스로 끝내지 않는다: 보낸 쪽이 끝낼 때까지.
     // 화면마다 이 동작을 받은 때가 달라(늦게 들어옴·맞아서 끊김) 60초를 따로 세면, 내 화면과 친구 화면 모습이 어긋났다
-    const held = LOOP_TIME[ACTS[this.anim]] >= 60;
+    const held = LOOP_TIME[ACTS[this.anim]] >= 60 || this.anim === ANIM.FAINT; // 쓰러짐도 보낸 쪽이 일어날 때까지 누워 있다 (대결장: 다음 라운드·부활까지. 끝나면 대기 자세로 일어서던 것)
     const want = ACTS[this.anim] && (this.actLeft > 0 || held) ? ACTS[this.anim] : BASE[this.anim] ?? 'idle';
     if (want !== this.current) {
       this.current = want;
@@ -312,7 +327,7 @@ export class Character {
     this.shadow.scale.setScalar(0.8 / (1 + this.villager.root.position.y * 0.9));
 
     // 둥근 지평선: 캐릭터 전체를 땅과 같은 만큼 내린다 (주민 재질에는 휘는 셰이더가 없음)
-    this.root.position.y = -curveDrop(this.root.position.x, this.root.position.z);
+    this.root.position.y = -curveDrop(this.root.position.x, this.root.position.z) + (Character.ground?.(this.root.position.x, this.root.position.z, this) ?? 0); // 경주장 시소·기둥 위면 그 높이
     this.actSec += dt;
     this.juice(dt);
     // 이름표·말풍선도 뛰어오른 만큼 함께 올라간다 (몸이 늘어나고 눌리는 것까지는 따라가지 않아 흔들리지 않게)

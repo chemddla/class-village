@@ -37,10 +37,24 @@
     </div>
     <div class="main-btns">
       <button type="button" id="tool-btn" class="small" data-key="KeyQ"></button>
-      <button type="button" id="pick-btn" class="hidden" data-key="KeyF">🌳<span>F 흔들기</span></button>
+      <button type="button" id="pick-btn" class="hidden" data-key="KeyX">🌳<span>X 흔들기</span></button>
       <button type="button" id="life-btn" data-key="KeyG"></button>
-      <button type="button" id="skill-btn" class="small skill" data-key="KeyA" title="강타: 센 공격이에요. 마나 15를 써요. 지팡이를 들면 마나가 2배 빨리 차요">💥<span>A 강타</span><b></b></button>
+      <!-- 스킬 칸 A·S·D·F: 넣을 스킬은 스킬 창(K)에서 고른다. 비었거나 아직 못 쓰는 칸은 숨긴다 (main.js showCombatBtns) -->
+      <button type="button" id="slot-btn-0" class="small skill hidden" data-key="KeyA"></button>
+      <button type="button" id="slot-btn-1" class="small skill hidden" data-key="KeyS"></button>
+      <button type="button" id="slot-btn-2" class="small skill hidden" data-key="KeyD"></button>
+      <button type="button" id="slot-btn-3" class="small skill hidden" data-key="KeyF"></button>
       <button type="button" id="jump-btn" data-key="KeyC">⤴️<span>점프</span></button>
+    </div>
+    <!-- 활쏘기 대결장 버튼 (대결장에서만 보이고 위 두 줄은 숨는다): 활쏘기 조작키 그대로 -->
+    <div class="duel-btns top">
+      <button type="button" data-act="menu">☰<span>Esc 메뉴</span></button>
+      <button type="button" data-act="lifeTool">🔄<span>R 채우기</span></button>
+    </div>
+    <div class="duel-btns">
+      <button type="button" class="small" data-act="crouch">🧎<span>Ctrl 앉기</span></button>
+      <button type="button" class="small" data-act="jump">⤴️<span>Space 점프</span></button>
+      <button type="button" data-act="attack">🏹<span>클릭 쏘기</span></button>
     </div>
   </div>
   <!-- 퀵슬롯: 가방에서 넣은 장비. Q 로 차례로 바꿔 들고, 칸을 눌러 바로 든다 -->
@@ -68,6 +82,7 @@
       <button id="info-btn" class="hidden" type="button" data-key="KeyP">📋 내 정보</button>
       <button id="skills-btn" class="hidden" type="button" data-key="KeyK">⚡ 스킬</button>
       <button id="quest-btn" class="hidden" type="button" data-key="KeyJ">📜 퀘스트</button>
+      <button id="party-btn" class="hidden" type="button">👥 파티</button>
       <button id="look-btn" class="hidden" type="button">👕 꾸미기</button>
       <button id="unstuck-btn" class="hidden" type="button" title="벽이나 물건 사이에 끼었나요? 누르면 가까운 빈자리로 옮겨 줘요. 1분에 한 번 쓸 수 있어요">🆘 끼임 탈출</button>
       <details id="progress">
@@ -79,17 +94,17 @@
         <dl id="keys-list">
           <dt>← ↑ → ↓</dt><dd>걷기 (두 번 톡톡 누르면 달리기)</dd>
           <dt>Z</dt><dd>공격 (꾹 누르면 계속 공격)</dd>
-          <dt>A</dt><dd>강타 (센 공격 기술)</dd>
+          <dt>A S D F</dt><dd>스킬 (K 스킬 창에서 칸마다 넣을 스킬을 골라요)</dd>
           <dt>C</dt><dd>점프</dd>
           <dt>Space</dt><dd>구르기 (공격 피하기)</dd>
           <dt>Q</dt><dd>무기 바꾸기 (아래쪽 빠른 칸)</dd>
           <dt>R</dt><dd>생활 도구 바꾸기</dd>
           <dt>G</dt><dd>생활 도구 쓰기</dd>
-          <dt>F</dt><dd>흔들기·줍기</dd>
+          <dt>X</dt><dd>흔들기·줍기·문·상점</dd>
           <dt>V</dt><dd>보는 방향 바꾸기</dd>
           <dt>I</dt><dd>가방</dd>
           <dt>B</dt><dd>도감 (모은 것 보기)</dd>
-          <dt>P</dt><dd>내 정보</dd>
+          <dt>P</dt><dd>내 정보 · 파티장은 친구 옆에서 누르면 파티 초대</dd>
           <dt>K</dt><dd>스킬 (기술)</dd>
           <dt>J</dt><dd>퀘스트 (할 일)</dd>
           <dt>Enter</dt><dd>말하기</dd>
@@ -122,6 +137,17 @@
 
   <!-- 퀘스트 (J): 튜토리얼 · 스킬 퀘스트 · 전직 퀘스트 -->
   <div id="quest-panel" class="card hidden"></div>
+
+  <!-- 파티 (메뉴 → 파티): 생성·탈퇴·해체·추방 -->
+  <div id="party-panel" class="card hidden"></div>
+  <!-- 놀이터 포탈: 놀이 고르기 창 · 장애물 달리기 안내판 (client/src/race.js) -->
+  <div id="play-panel" class="card hidden"></div>
+  <div id="race-hud" class="hidden"></div>
+  <div id="race-room" class="card hidden"></div>
+  <div id="duel-hud" class="hidden"></div>
+  <div id="duel-room" class="card hidden"></div>
+  <!-- 파티 초대 (오른쪽): 수락·거절 -->
+  <div id="party-ask" class="card hidden"></div>
 
   <!-- 외형 꾸미기 (테스트 서버 전용) -->
   <div id="look-panel" class="card hidden"></div>

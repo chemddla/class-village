@@ -1,5 +1,7 @@
 // 마을 지도 데이터 (화면과 서버가 함께 사용)
 // 같은 시드로 만들기 때문에 지도 자체를 네트워크로 보낼 필요가 없다.
+import { inRace, raceBlocked, PLAY_PORTAL } from './race.js';
+import { inArena, arenaBlocked } from './duel.js';
 
 export const WORLD_SIZE = 240; // 한 변 240m (넓이는 처음 60m 마을의 16배). 바닷가가 가운데에서 약 HALF + 11m 라 들판(z 137m~)과 겹치지 않는 가장 큰 크기
 export const HALF = WORLD_SIZE / 2;
@@ -62,6 +64,12 @@ export const ANIM = {
   NET_THROW: 73, // 나무 그물 던지기: 오른손을 머리 뒤로 젖혔다가 한 발 내딛으며 앞으로 휙 (놓는 순간 그물이 날아간다)
   WATER: 74, // 물뿌리개로 꽃에 물 주기: 앞으로 내밀어 기울이면 물줄기가 쏟아진다
   SLING: 75, // 새총 쏘기: 하늘을 겨눠 고무줄을 당겼다가 놓는다 (하늘의 선물 풍선 맞히기)
+  SLING_AIM: 76, SLING_SHOT: 77, // 새총: G를 누르고 있는 동안 고무줄을 당겨 겨누기 · 떼면 놓아 쏘기 (활처럼 맞혀야 터진다)
+  CROUCH_AIM: 83, // 앉은 채 시위 당겨 겨누기 (활쏘기 대결: 친구 화면에 겨누는 모습이 보이게)
+  CROUCH_SHOT: 81, CROUCH_SHOT2: 82, // 앉은 채 쏘기 (무릎 꿇은 다리는 그대로, 위만 쏘기 동작. 번갈아 쓰는 까닭은 BOW_SHOT2 와 같음)
+  CROUCH: 79, CROUCH_WALK: 80, // 활쏘기 대결 앉기 (Ctrl 을 꾹): 한쪽 무릎 꿇기 · 쪼그려 걷기 (몸이 낮아져 엄폐물 뒤에 숨는다. 맞는 곳도 그린 몸 그대로 낮아진다)
+  WHIRL: 84, // 회전베기 (전사 Lv 20 스킬): 목검을 옆으로 쭉 뻗고 팽이처럼 세 바퀴 돌며 둘레를 여러 번 벤다
+  BOW_SHOT2: 78, // 활쏘기 대결 연사: BOW_SHOT 과 번갈아 (같은 동작이 이어지면 새로 쏜 줄 모르므로, 내 화면·친구 화면 모두 한 발마다 화살이 나가게)
 };
 export const ANIM_MAX = Math.max(...Object.values(ANIM));
 // 손에 드는 도구 (번호로 주고받음). 맨손은 채집
@@ -86,7 +94,7 @@ export const FRUIT_REGROW = 1800; // 딴 과일이 다시 열리기까지 (초, 
 export const BAG_MAX = 99; // 가방에 넣을 수 있는 과일 한 종류의 최대 개수
 // 레벨: 생활(줍기·곤충·물고기)과 몬스터 잡기로 경험치를 얻는다. 물고기는 별 개수(RARITY.stars)만큼 곱한다
 export const XP = { grab: 1, bug: 4, fish: 3, monster: 8, tut: 20 }; // tut: 튜토리얼 한 단계를 마칠 때마다
-export const TUT_STEPS = 14; // 튜토리얼 단계 수 (client/src/shop.js 의 TUT 길이와 같아야 한다 · 경험치를 이만큼까지만 준다)
+export const TUT_STEPS = 15; // 튜토리얼 단계 수 (client/src/shop.js 의 TUT 길이와 같아야 한다 · 경험치를 이만큼까지만 준다)
 export const xpNeed = (lv) => lv * 200; // lv → lv+1 에 필요한 경험치
 // 모은 경험치 → { lv, xp: 이번 레벨에서 모은 만큼, need: 다음 레벨까지 필요한 만큼 }
 export function levelOf(total) {
@@ -140,12 +148,18 @@ export const WEAPON_STAT = { club: 'str', woodSword: 'str', axe: 'str', bow: 'de
 // 목표: 근접 직업 모험가의 100~110% · 궁수 80~90%(멀리서 안전) · 마법사 70~80%(멀리서 + 터지면 여럿)
 export const WEAPON_MULT = { club: 1, woodSword: 1, axe: 1, bow: 1.1, staff: 1.45, dagger: 0.6 }; // 목검은 조금 빠르고 전사 부스텟 덕에 1로도 모험가보다 약간 셈
 // 능력치: 스텟 → 실제로 쓰는 값. Lv1(모두 1)이면 지금까지 쓰던 기본값 그대로. 몬스터와 싸울 때만 쓰고, 학생끼리는 기본값
-// lv·job: 방어력 계산용 (없으면 Lv1 모험가)
-export function abilitiesOf(s, lv = 1, job = '') {
+// lv·job: 방어력 계산용 (없으면 Lv1 모험가) · sk: 배운 스킬 id 목록 (패시브 효과용)
+export function abilitiesOf(s, lv = 1, job = '', sk = []) {
   const b = (k) => s[k] - 1;
   const attack = {};
-  for (const k in STAT_NAMES) attack[k] = 10 * (1 + 0.03 * b(k));
+  // 스텟 1당 +6%: 몬스터 체력(+16%)·방어력(+0.6)이 오르는 만큼 따라가서, 몇 레벨이든 같은 레벨 몬스터는 거의 같은 타수로 잡힌다
+  for (const k in STAT_NAMES) attack[k] = 10 * (1 + 0.06 * b(k));
+  const pas = passiveOf(job, sk);
   return {
+    passive: pas, // 배운 패시브 스킬 (없으면 null)
+    hurt: pas?.hurt ?? 1, // 몬스터에게 받는 피해 배수 (방어력에 더해 곱함)
+    dmg: pas?.dmg ?? 1, // 몬스터에게 주는 피해 배수
+    move: pas?.move ?? 1, // 걷고 달리는 빠르기 배수 (경주장·대결장에서는 쓰지 않음)
     def: defenseOf(lv, job),
     spread: (JOBS[job] ?? JOBS['']).spread, // 피해 흔들림 범위 (dmgRoll)
     hpMax: 100 + 3 * b('str') + b('dex') + b('int') + b('luk'),
@@ -153,7 +167,7 @@ export function abilitiesOf(s, lv = 1, job = '') {
     hpRegen: 2 * Math.min(2, 1 + 0.02 * b('str')),
     mpRegen: 3 * Math.min(2, 1 + 0.02 * b('int')),
     attack, // 스텟 → 공격력 (그 스텟을 쓰는 무기로 칠 때)
-    crit: Math.min(0.3, 0.1 + 0.005 * b('luk') + 0.002 * b('dex')),
+    crit: Math.min(0.3, 0.1 + 0.005 * b('luk') + 0.002 * b('dex')) + (pas?.crit ?? 0), // 패시브(매의 눈)는 30% 한도 위로 더한다
     critMult: Math.min(2, 1.5 + 0.01 * b('luk')),
     miss: Math.max(0.01, 0.05 - 0.001 * b('dex')),
     dodgeCool: 0.3 * Math.max(0.5, 1 - 0.01 * b('luk') - 0.005 * b('dex')),
@@ -179,8 +193,8 @@ export const MONSTERS = {
 };
 // 레벨이 다른 몬스터: 위 값은 그 종류의 기본 레벨(lv) 값이고, 레벨이 그보다 1 높을 때마다
 //   체력 +16% · 공격력 +13% · 방어력 +0.6 · 경험치 +10% (기본 값에 더해 감, 회피·치명타는 그대로)
-// 같은 레벨 학생이 치면 레벨이 올라가도 대여섯 대쯤에 쓰러지고, 한 대에 체력의 15~20%쯤 아프게 맞춘 값
-// (학생은 레벨마다 공격력 약 +9~12%, 체력 약 +5~10, 방어력 +0.6~2 가 오른다)
+// 같은 레벨 학생이 몽둥이로 치면 레벨이 올라가도 날개콩은 열 대쯤, 단단한 반쪽이는 열일고여덟 대쯤에 쓰러지고, 한 대에 체력의 10~30%쯤 아프게 맞춘 값
+// (학생은 레벨마다 공격력이 Lv1 값의 +18%씩 (주스텟 +3 × 6%), 체력 약 +9~10, 방어력 +0.6~2 가 오른다)
 export const MON_GROW = { hp: 0.16, atk: 0.13, def: 0.6, xp: 0.1 };
 export const MON_MAX_LV = 20;
 export function monsterStats(kind, lv) {
@@ -231,9 +245,51 @@ export const SKILLS = {
     pierce: 1, // 활 강타: 화살이 이만큼 꿰뚫고 지나가 다음 대상까지 맞는다
     meditate: 2, // 지팡이 강타: 마나는 들지 않고, 모으는 동안 마나가 차는 빠르기가 이만큼 배가 된다
     desc: '몽둥이를 온몸으로 크게 휘둘러 세게 쳐요. 다른 공격을 하는 중에도 바로 쓸 수 있어요. 모험가 스킬이라 직업을 고르면 없어져요' }, // 목검·단검·활·지팡이 동작은 테스트 서버(모든 무기를 쥘 수 있음)에서만 쓰인다
+  // 직업 액티브: 그 직업으로 lv 가 되면 저절로 배운다 (퀘스트 없음, knowsSkill)
+  // 회전베기: 세 바퀴 도는 동안 둘레 radius m 안을 hits 번 벤다 (한 번에 power 배). 다 맞으면 강타(2.2배)보다 조금 센 3.75배 + 여럿을 한꺼번에
+  whirl: { name: '회전베기', icon: '🌀', type: 'active', job: 'warrior', lv: 20, mp: 30, cool: 8, power: 0.75, hits: 5, radius: 2.0, key: 'S',
+    weapons: { woodSword: ANIM.WHIRL },
+    desc: '목검을 쭉 뻗고 팽이처럼 빙글빙글 세 바퀴 돌며 둘레의 몬스터를 다섯 번 베어요. 도는 동안 방향키로 천천히 움직일 수 있어요. 전사 Lv 20이 되면 저절로 배워요' },
+  // 직업 패시브: 전직한 직업으로 PASSIVE_LV 가 되면 패시브 스킬 퀘스트가 열리고, 깨면 배운다 (abilitiesOf 가 효과를 넣는다, 몬스터와 싸울 때만)
+  // 목표: 직업마다 사냥이 6~15% 쯤 편해지게. 궁수 치명타 +12%p 는 치명타 피해(1.6배쯤)를 생각하면 초당 피해 +7% 쯤
+  ironSkin: { name: '강철 피부', icon: '🛡️', type: 'passive', job: 'warrior', lv: 15, hurt: 0.85, effect: '받는 피해 −15%',
+    desc: '단련된 몸으로 버텨요. 몬스터에게 맞을 때 방어력에 더해 피해를 15% 덜 받아요' },
+  hawkEye: { name: '매의 눈', icon: '🦅', type: 'passive', job: 'archer', lv: 15, crit: 0.12, effect: '치명타 확률 +12%p',
+    desc: '급소를 꿰뚫어 봐요. 치명타 확률이 12%p 올라요 (치명타 한도 30%를 넘어 42%까지)' },
+  manaSurge: { name: '마력 증폭', icon: '🔮', type: 'passive', job: 'mage', lv: 15, dmg: 1.12, effect: '주는 피해 +12%',
+    desc: '마력을 한껏 끌어올려요. 몬스터에게 주는 피해가 12% 늘어요' },
+  windStep: { name: '바람 걸음', icon: '💨', type: 'passive', job: 'thief', lv: 15, move: 1.12, effect: '이동 속도 +12%',
+    desc: '바람처럼 가볍게 움직여요. 걷고 달리는 빠르기가 12% 빨라져요 (경주장·활쏘기 대결장에서는 모두 같은 빠르기)' },
 };
+export const PASSIVE_LV = 15;
+// 그 직업의 패시브 스킬 id (모험가는 null)
+export const passiveId = (job) => (job && Object.keys(SKILLS).find((k) => SKILLS[k].type === 'passive' && SKILLS[k].job === job)) || null;
+// 켜져 있는 패시브 스킬: 지금 직업의 패시브를 배웠으면 그 스킬, 아니면 null
+export function passiveOf(job, sk = []) {
+  const id = passiveId(job);
+  return id && sk.includes(id) ? SKILLS[id] : null;
+}
 // 스킬 퀘스트: 스킬의 lv 가 되면 열리고, mon 레벨 몬스터를 n 마리 쓰러뜨린 뒤 need 도구를 가지고 있으면 배운다 (서버가 센다)
-export const SKILL_QUESTS = { strike: { mon: [4, 7], n: 20, need: 'club', needName: '나무 몽둥이' } };
+// 패시브 스킬 퀘스트: 전직한 뒤 Lv 15에 열리고, 그 패시브 효과를 몸으로 익히는 일을 n 만큼 하면 배운다 (Player.pk 가 센다, 필요한 도구 없음)
+//   by: 무엇을 세는지 · taken 받은 피해 · crit 치명타 횟수 · dealt 준 피해 (셋 다 mon 레벨 몬스터를 쓰러뜨렸을 때 그 몬스터 몫만, 함께 잡아도 내 몫만) · run 들판에서 움직인 거리(m)
+//   mon: Lv 14~18 은 들판 안쪽 사냥터 (Lv 15면 셋이 함께, 17~18이면 혼자서도 잡을 만함). 어느 것이든 30마리 안팎 사냥하는 만큼 (도적은 12분쯤 달리기)
+//   전사: Lv 15 전사는 Lv 15 몬스터에게 한 대에 50~60쯤 맞는다 → 1500 이면 30대쯤 버티기
+//   궁수: 치명타 25%쯤 · 한 마리에 10대쯤 → 60번이면 24마리쯤
+//   마법사: Lv 14~18 몬스터 체력 250~550 → 9000 이면 혼자 25마리쯤
+export const PASSIVE_QUESTS = {
+  ironSkin: { by: 'taken', mon: [14, 18], n: 1500, what: '몬스터에게 맞으며 버틴 피해', tip: '앞장서서 맞으며 버티고 그 몬스터를 쓰러뜨리면 받은 피해만큼 쌓여요' },
+  hawkEye: { by: 'crit', mon: [14, 18], n: 60, what: '치명타로 맞힌 횟수', tip: '치명타로 맞히고 그 몬스터를 쓰러뜨리면 쌓여요' },
+  manaSurge: { by: 'dealt', mon: [14, 18], n: 9000, what: '몬스터에게 준 피해', tip: '마법으로 피해를 주고 그 몬스터를 쓰러뜨리면 준 피해만큼 쌓여요' },
+  windStep: { by: 'run', n: 3000, unit: 'm', what: '들판을 누빈 거리', tip: '들판(사냥터)에서 걷고 달린 만큼 쌓여요' },
+};
+export const SKILL_QUESTS = {
+  strike: { mon: [4, 7], n: 20, need: 'club', needName: '나무 몽둥이' },
+  ...PASSIVE_QUESTS,
+};
+// 회전베기에 맞는지: 도는 사람 둘레 SKILLS.whirl.radius m 안이면 어느 쪽이든 맞는다
+export const inWhirl = (ax, az, bx, bz) => Math.hypot(bx - ax, bz - az) <= SKILLS.whirl.radius;
+// 스킬을 아는지: 퀘스트로 배운 것(sk) 이거나, 퀘스트가 없는 직업 스킬이면 그 직업으로 그 레벨이 됐는지
+export const knowsSkill = (id, sk, job, lv) => sk.includes(id) || (!SKILL_QUESTS[id] && !!SKILLS[id]?.job && SKILLS[id].job === job && lv >= SKILLS[id].lv);
 // 강타에 맞는지: 보통 휘두르기보다 멀리·넓게 (앞쪽 1.8m · 좌우 약 69°)
 export function inStrike(ax, az, rot, bx, bz) {
   const dx = bx - ax;
@@ -409,13 +465,13 @@ export const HILLS = [
 export const BRIDGE = { x: 0, halfWidth: 1.3 };
 
 // 처음 나타나는 곳 (마을 광장 한가운데)
-export const SPAWN = { x: 0, z: 3 };
+export const SPAWN = { x: 0, z: 0 }; // 광장 가운데(0, 3)에서 북쪽으로 3m 비킴: 가운데는 꾸밈 자리 (shared/decor.js, 2026-12-05)
 
 // ── 마을 배치 (2026-11-29 새로 짬) ──
 // 광장을 가운데 두고 큰길 네 갈래: 북쪽(다리 → 박물관 → 등대) · 남쪽(꽃집·마을회관 → 부두) · 서쪽(상점·공방 → 주택 마을) · 동쪽(작업장 → 과수원)
 // 강 남쪽 서편은 사는 곳(집 터 30칸), 동편은 일하는 곳, 강 북쪽은 문화 구역, 나머지 숲은 재료를 캐는 곳
 // 광장: 돌만 깔린 빈 마당. 분수·의자·가로등은 나중에 학생들이 지을 것이라 지금은 없다
-export const PLAZA = { x: SPAWN.x, z: SPAWN.z, r: 8 };
+export const PLAZA = { x: 0, z: 3, r: 8 }; // 처음 나타나는 자리(SPAWN)와 따로: 광장·길·숲 자리는 그대로
 export const PLAZA_PAVED = false; // 광장 돌바닥: 일단 꺼 둠 (모래 마당만). 다시 깔려면 true
 export const inPlaza = (x, z, margin = 0) => Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r + margin;
 
@@ -482,6 +538,8 @@ export const SHOP_COUNTER = { x: -16, z: 1.4, name: '상점' };
 export const WORKBENCH = { x: 18.8, z: 0.3, name: '작업대' };
 // 가구 공방 작업대: 가구 공방이 Lv1 로 서면 생겨 집 부품·가구를 만든다 (shared/house.js). 터 앞쪽 끝 (공방 문은 북쪽)
 export const FURN_BENCH = { x: -13.2, z: 6.2, name: '공방 작업대' };
+// 마을회관 꾸미기 작업대: 마을회관이 Lv1 로 서면 생겨 마을 꾸밈(의자·가로등 …)을 만든다 (shared/decor.js). 남쪽 큰길 서쪽, 마을회관 터 동쪽 가장자리 바깥
+export const DECOR_BENCH = { x: -2.35, z: 27.2, name: '꾸미기 작업대' };
 
 // 집 터 30칸 (주택 마을): 동서로 난 길 세 줄(1·2·3번 길) 양쪽에 5칸씩. 한 칸 7m × 6.5m, 문은 길 쪽
 // 번호: 1번 길 북쪽 1~5 · 남쪽 6~10 · 2번 길 북쪽 11~15 · 남쪽 16~20 · 3번 길 북쪽 21~25 · 남쪽 26~30 (동쪽 → 서쪽)
@@ -606,7 +664,7 @@ export function generateWorld(seed = 20261118) {
   for (const p of PLOTS) { const g = plotSign(p); colliders.push({ x: g.x + g.nx * 0.05, z: g.z + g.nz * 0.05, r: 0.35 }); }
   // 과일나무: 광장에서 조금 떨어진 둥근 나무 중 가까운 8그루 (번호 목록)
   const fruitTrees = trees
-    .map((t, i) => ({ i, d: Math.hypot(t.x - SPAWN.x, t.z - SPAWN.z), k: t.kind }))
+    .map((t, i) => ({ i, d: Math.hypot(t.x - PLAZA.x, t.z - PLAZA.z), k: t.kind }))
     .filter((o) => o.k === 0 && o.d > 10 && o.d < 40)
     .sort((a, b) => a.d - b.d)
     .slice(0, 8)
@@ -697,7 +755,7 @@ export const VILLAGE_MOBS = VILLAGE_MONSTERS.flatMap((s) => s.mobs.map((m, k) =>
 // rot: 포탈이 바라보는 쪽 (나오는 사람이 걸어가는 쪽). 문 양쪽 기둥은 부딪힌다
 export const PORTAL = { reach: 0.7, arrive: 2.0, half: 0.85, pillar: 0.22 };
 export const PORTALS = [
-  { name: '들판', x: 5.4, z: 8.4, rot: Math.atan2(SPAWN.x - 5.4, SPAWN.z - 8.4), to: 1 }, // 광장 남동쪽, 분수를 바라봄
+  { name: '들판', x: 5.4, z: 8.4, rot: Math.atan2(PLAZA.x - 5.4, PLAZA.z - 8.4), to: 1 }, // 광장 남동쪽, 분수를 바라봄
   { name: '마을', x: FIELD.x, z: FIELD.z + 62, rot: Math.PI, to: 0 }, // 들판 남쪽 끝, 들판 안쪽(-z)을 바라봄
 ];
 export const portalArrive = (p) => ({ x: p.x + Math.sin(p.rot) * PORTAL.arrive, z: p.z + Math.cos(p.rot) * PORTAL.arrive, rot: p.rot });
@@ -796,7 +854,7 @@ export function outcropStones(o) {
 
 // 한 번만 만들어 두고 함께 쓴다
 export const WORLD = generateWorld();
-WORLD.colliders.push(...portalPillars(PORTALS[0]));
+WORLD.colliders.push(...portalPillars(PORTALS[0]), ...portalPillars(PLAY_PORTAL));
 // 마을 부딪힘 원을 4m 칸에 나눠 둔다: 나무·바위가 2천 개 가까이라 걸을 때마다 다 훑지 않고 둘레 칸만 본다
 const CELL = 4;
 const cellKey = (cx, cz) => cx * 4096 + cz;
@@ -843,7 +901,9 @@ export const BUILT_HOOK = { bridge: null, solid: null, room: null };
 export const ROOMS_Z = -170;
 // 막힌 곳인지 판정 (화면과 서버가 똑같이 사용)
 export function isBlocked(x, z, radius = PLAYER_RADIUS) {
+  if (inArena(x, z)) return arenaBlocked(x, z, radius); // 활쏘기 대결장 (집 방들과 같은 바다 너머 남쪽이라 먼저 본다)
   if (z < ROOMS_Z) return BUILT_HOOK.room ? BUILT_HOOK.room(x, z, radius) : true;
+  if (inRace(x, z)) return raceBlocked(x, z, radius);
   if (inField(x, z)) return fieldBlocked(x, z, radius);
   if (islandN(x, z) > shoreN(x, z) - BEACH.walk) return true; // 바다
   if (lakeDist(x, z) < radius * 0.3) return true; // 호수
@@ -1146,8 +1206,9 @@ function solidDist(s, x, z) {
   return Math.hypot(x - (x1 + dx * t), z - (z1 + dz * t));
 }
 // (x, y, z) 자리(y는 땅에서 높이)가 단단한 것에 pad 만큼 가까우면 그것, 아니면 null. extra: 화면에서만 있는 것 (광장 체험용 나무 등)
-export function solidAt(x, y, z, extra = [], pad = 0) {
-  for (const list of [inField(x, z) ? FIELD_SOLIDS : VILLAGE_SOLIDS, extra]) {
+// base: 훑을 목록 (주면 마을 전체 대신 이것만 본다 — 매 장면 여러 번 부를 때 근처만 골라 넘기려고)
+export function solidAt(x, y, z, extra = [], pad = 0, base = inField(x, z) ? FIELD_SOLIDS : VILLAGE_SOLIDS) {
+  for (const list of [base, extra]) {
     for (const s of list) {
       if (s.kind === 'rock' && ROCKS_GONE.has(s.i)) continue; // 깨뜨린 바위
       if (s.kind === 'tree' && STUMPS_GONE.has(s.i)) continue; // 밑동까지 파낸 나무
@@ -1388,9 +1449,9 @@ export function terrainH(x, z) {
 }
 
 // ── 선물 풍선 ── 마을 하늘에 every 초마다 선물 상자를 매단 풍선이 한 개씩 떠서 천천히 가로질러 간다 (life 초 동안).
-// 새총(G)으로 맞히면 팡 터지고 선물 상자가 떨어진다. 상자를 주우면 돈·과일·목재 중 하나 (가구는 나중에 GIFTS 에 더한다)
+// 새총(G)으로 맞히면 팡 터지고 선물 상자가 떨어진다. 상자 색(GIFT_TIERS)마다 든 것이 다르다 (GIFT_REWARDS)
 // 실제 수업 서버는 real, 테스트 서버는 test. range: 풍선 아래 땅에서 이만큼(m) 안이면 새총이 닿는다
-export const BALLOON = { every: { real: 15 * 60, test: 60 }, life: { real: 150, test: 120 }, height: 7, range: 18 };
+export const BALLOON = { every: { real: 75 * 60, test: 5 * 60 }, life: { real: 150, test: 120 }, height: 7, range: 18 };
 // 풍선 길: 광장 가까이를 지나도록 한쪽 끝(a, 광장 기준 각)에서 반대쪽으로, 옆으로 off(m) 비켜서
 export function balloonPath(a, off) {
   const span = 55;
@@ -1406,19 +1467,75 @@ export function balloonAt(b, u, t = 0) {
   const z = b.z0 + (b.z1 - b.z0) * u;
   return { x: x + Math.sin(u * 23 + t * 0.7) * 0.6, y: BALLOON.height + Math.sin(u * 31 + t * 1.3) * 0.35, z };
 }
-// 선물 상자 안에 든 것 (주울 때 하나 고름): money 돈 · fruit 과일 · wood 목재 (가구는 디자인되면 kind: 'furniture' 로 더한다)
-export const GIFTS = [
-  { kind: 'money', weight: 35, min: 40, max: 150 },
-  { kind: 'fruit', weight: 35, min: 2, max: 4 },
-  { kind: 'wood', weight: 30, min: 2, max: 3 },
+// 선물 상자 색(등급): 풍선이 뜰 때 정해진다. 좋은 상자일수록 드물게 뜨고 안에 든 것도 좋다
+// weight: 뜰 비율 (60 : 27 : 10 : 3) · color/rib: 상자·리본 색 · 땅에 떨어진 상자의 이름은 'gift'(분홍) · 'gift1' · 'gift2' · 'gift3'
+export const GIFT_TIERS = [
+  { name: '분홍 상자', color: 0xff8fb1, rib: 0xfff1a8, weight: 60 },
+  { name: '파란 상자', color: 0x5f9dff, rib: 0xffffff, weight: 27 },
+  { name: '보라 상자', color: 0x9b6bff, rib: 0xffe27a, weight: 10 },
+  { name: '황금 상자', color: 0xffc531, rib: 0xff4f74, weight: 3 },
 ];
-export function rollGift(rand = Math.random) {
-  const total = GIFTS.reduce((a, g) => a + g.weight, 0);
-  let r = rand() * total;
-  const g = GIFTS.find((x) => (r -= x.weight) < 0) ?? GIFTS[0];
-  const n = g.min + Math.floor(rand() * (g.max - g.min + 1));
-  if (g.kind === 'money') return { kind: 'money', item: 'C', n };
-  if (g.kind === 'fruit') return { kind: 'fruit', item: VILLAGE_FRUIT, n };
-  const woods = WOODS.filter((w) => w.rarity === 'common' && !w.field && w.shape === 'log');
-  return { kind: 'wood', item: woods[Math.floor(rand() * woods.length)].id, n };
+export const giftId = (tier) => (tier > 0 ? `gift${tier}` : 'gift');
+// 땅에 떨어진 물건 이름 → 상자 등급 (선물 상자가 아니면 -1)
+export function giftTier(f) {
+  if (f === 'gift') return 0;
+  const m = /^gift([1-3])$/.exec(f ?? '');
+  return m ? Number(m[1]) : -1;
 }
+// 풍선이 뜰 때 상자 등급 고르기 (GIFT_TIERS.weight 비율로)
+export function rollGiftTier(rand = Math.random) {
+  let r = rand() * GIFT_TIERS.reduce((a, t) => a + t.weight, 0);
+  const i = GIFT_TIERS.findIndex((t) => (r -= t.weight) < 0);
+  return i < 0 ? 0 : i;
+}
+// 상자 안에 든 것 (주울 때 하나 고름): money 돈 [최소, 최대] 또는 items 중 하나를 n [최소, 최대] 개
+const logs = (rarity) => WOODS.filter((w) => w.rarity === rarity && !w.field && w.shape === 'log').map((w) => w.id);
+const fossils = (rarity) => FOSSILS.filter((f) => f.rarity === rarity).map((f) => f.id);
+const flowers = (...colors) => FLOWER_ITEMS.filter((f) => colors.includes(f.colorId)).map((f) => f.id);
+const seeds = (...colors) => SEEDS.filter((s) => colors.includes(s.colorId)).map((s) => s.id);
+export const GIFT_REWARDS = [
+  [ // 분홍: 흔한 것을 넉넉히
+    { weight: 30, money: [40, 120] },
+    { weight: 20, items: FRUITS, n: [2, 4] },
+    { weight: 15, items: logs('common'), n: [2, 4] },
+    { weight: 10, items: ['stone', 'redstone', 'darkstone'], n: [3, 6] },
+    { weight: 15, items: seeds(...SHOP_COLORS), n: [1, 2] },
+    { weight: 10, items: flowers('red', 'yellow', 'white'), n: [1, 3] },
+  ],
+  [ // 파랑: 단단한 원목·광석·흔한 화석·분홍/주황 꽃
+    { weight: 25, money: [150, 300] },
+    { weight: 15, items: logs('uncommon'), n: [1, 2] },
+    { weight: 15, items: ['shinystone', 'ironore'], n: [2, 3] },
+    { weight: 10, items: fossils('common'), n: [1, 1] },
+    { weight: 15, items: flowers('pink', 'orange'), n: [1, 2] },
+    { weight: 10, items: seeds('pink', 'orange'), n: [1, 1] },
+    { weight: 10, items: FRUITS, n: [5, 8] },
+  ],
+  [ // 보라: 고목·금광석·보통 화석·보라/검은 꽃
+    { weight: 25, money: [400, 800] },
+    { weight: 20, items: logs('rare'), n: [1, 2] },
+    { weight: 15, items: ['goldore'], n: [1, 2] },
+    { weight: 15, items: fossils('uncommon'), n: [1, 1] },
+    { weight: 10, items: flowers('purple', 'black'), n: [1, 1] },
+    { weight: 15, items: seeds('purple', 'black'), n: [1, 1] },
+  ],
+  [ // 황금: 큰돈·황금 나무·희귀 화석·파란 꽃 (아주 가끔 전설 화석)
+    { weight: 25, money: [1500, 3000] },
+    { weight: 20, items: ['goldwood'], n: [1, 2] },
+    { weight: 25, items: fossils('rare'), n: [1, 1] },
+    { weight: 5, items: fossils('legend'), n: [1, 1] },
+    { weight: 15, items: flowers('blue'), n: [1, 1] },
+    { weight: 10, items: seeds('blue'), n: [1, 1] },
+  ],
+];
+export function rollGift(tier = 0, rand = Math.random) {
+  const list = GIFT_REWARDS[tier] ?? GIFT_REWARDS[0];
+  let r = rand() * list.reduce((a, g) => a + g.weight, 0);
+  const g = list.find((x) => (r -= x.weight) < 0) ?? list[0];
+  const [lo, hi] = g.money ?? g.n;
+  const n = (lo + Math.floor(rand() * (hi - lo + 1))) * GIFT_BONUS;
+  if (g.money) return { kind: 'money', item: 'C', n: Math.round(n / 10) * 10 };
+  return { kind: 'item', item: g.items[Math.floor(rand() * g.items.length)], n };
+}
+// 풍선이 드물게 뜨는 만큼 상자 하나에 든 것(돈·개수)을 GIFT_REWARDS 의 이만큼 배로 준다
+export const GIFT_BONUS = 2;

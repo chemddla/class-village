@@ -122,13 +122,17 @@ const SKY = [
 ];
 const GUGU_CLEAR = 0.3; // 물체 위를 이만큼 띄워 넘어감 (m)
 // 직선으로 날 때 물체를 뚫지 않으려면 포물선 꼭대기(arc)가 얼마나 높아야 하나 (출발·도착 자리를 덮는 물체 = 앉을 나무 등은 뺌)
+const SKY_R = Math.max(...SKY.map((o) => o.r)) + 0.15;
 function clearArc(f, p, h0, h1, arc) {
-  const ends = SKY.filter((o) => Math.hypot(o.x - f.x, o.z - f.z) < o.r || Math.hypot(o.x - p.x, o.z - p.z) < o.r);
+  // 나는 길 둘레의 물체만 본다 (결과는 같다): 2천여 개를 24번씩 다 견주느라 날아오를 때마다 1ms 가까이 들었다
+  const x0 = Math.min(f.x, p.x) - SKY_R, x1 = Math.max(f.x, p.x) + SKY_R, z0 = Math.min(f.z, p.z) - SKY_R, z1 = Math.max(f.z, p.z) + SKY_R;
+  const sky = SKY.filter((o) => o.x > x0 && o.x < x1 && o.z > z0 && o.z < z1);
+  const ends = sky.filter((o) => Math.hypot(o.x - f.x, o.z - f.z) < o.r || Math.hypot(o.x - p.x, o.z - p.z) < o.r);
   for (let i = 1; i < 24; i++) {
     const k = i / 24, e = sm(k, 0, 1);
     const x = f.x + (p.x - f.x) * e, z = f.z + (p.z - f.z) * e;
     let need = 0;
-    for (const o of SKY) if (!ends.includes(o) && Math.hypot(o.x - x, o.z - z) < o.r + 0.15) need = Math.max(need, o.top + GUGU_CLEAR);
+    for (const o of sky) if (!ends.includes(o) && Math.hypot(o.x - x, o.z - z) < o.r + 0.15) need = Math.max(need, o.top + GUGU_CLEAR);
     if (need) arc = Math.max(arc, (need - (h0 + (h1 - h0) * e)) / Math.max(0.3, Math.sin(k * Math.PI)));
   }
   return Math.min(arc, 6);
@@ -1302,7 +1306,8 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       if (FLY) {
         if (busy) { if (trip) stopTrip(); if (self.duo) endDuo(self.duo); } // 맞으면 나들이·합동 그만
         if (kind === 'gugu' && self.duo?.type === 'shoo' && self.duo.go && !self.duo.fled) shooed(self.duo); // 깍깍이가 덤빔
-        mode = trip ? 'trip' : kind === 'gugu' && !angry ? 'route' : mode; // 깍깍이는 나들이가 아니면 쫓기·화남 그대로 · 구구도 맞아서 화났으면 쫓아옴
+        // 나들이가 끝났는데(trip 없음) 'trip' 으로 남으면 runTrip 이 죽어 화면이 통째로 멈춘다 (따르는 화면은 위에서 mode 를 다시 정하지 않음)
+        mode = trip ? 'trip' : mode === 'trip' || (kind === 'gugu' && !angry) ? 'route' : mode; // 깍깍이는 나들이가 아니면 쫓기·화남 그대로 · 구구도 맞아서 화났으면 쫓아옴
       } else if (self.duo) {
         if (!busy && (mode === 'route' || mode === 'duo')) mode = 'duo';
         else { endDuo(self.duo); if (mode === 'duo') mode = 'route'; }

@@ -3,9 +3,9 @@ import * as THREE from 'three';
 import { Client, getStateCallbacks } from 'colyseus.js';
 import {
   ANIM, COLORS, TOOLS, STONE_UP, mergeLook, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
-  ARROW, BOLT, PORTALS, PORTAL, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FRUIT_NAMES, FRUIT_HEAL, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, statsOf, abilitiesOf, defCut, dmgRoll, MON_CRIT_MULT, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS,
-  SKILLS, SKILL_TYPES, SKILL_QUESTS, inStrike, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, PICK_FLOWER_REACH, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
-  BUILT_HOOK, PLOTS, FURN_BENCH, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
+  ARROW, BOLT, PORTALS, PORTAL, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FRUIT_NAMES, FRUIT_HEAL, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, statsOf, abilitiesOf, defCut, dmgRoll, MON_CRIT_MULT, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS,
+  SKILLS, SKILL_TYPES, SKILL_QUESTS, PASSIVE_LV, passiveId, inStrike, inWhirl, knowsSkill as knowsSkillOf, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, PICK_FLOWER_REACH, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
+  BUILT_HOOK, GIFT_TIERS, giftTier, PLOTS, FURN_BENCH, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
 } from '../../shared/world.js';
 import { BUILDINGS, CRAFTED, CRAFT_BY_ID, onNewBridge, inBuilt, ageOf, stepNames, BUILD_REACH, signOf, buildLevel, standing, petOf, petKey, NET_HP, inRanch, ranchSpot, ranchDropOf } from '../../shared/ages.js';
 import { createBuildSites, renderBuildPanel, renderProgress, nearSite } from './build.js';
@@ -18,14 +18,24 @@ import { LOOT, LOOT_BY_ID } from '../../shared/loot.js';
 import { buildVillage, fishModel, bugModel, treePerch } from './village.js';
 import { buildField } from './field.js';
 import { Character, actTime, LAND, BOW_SLAM_LAND } from './character.js';
-import { BOW_PITCH, BOW_STRIKE, DIVE, DASH_RATE, DAGGER_CHARGE, bowDrawn } from './villager/actions.js';
+import { BOW_PITCH, BOW_STRIKE, DIVE, DASH_RATE, DAGGER_CHARGE, WHIRL, bowDrawn } from './villager/actions.js';
 import { LIFE, findTarget, findLife, findFruit, buildLifeSpots, fruitLeft, bugSpots, flowerPlants, balloonSpots } from './life.js';
 import { createLookEditor } from './look-editor.js';
 import { createMinimap } from './minimap.js';
+import { createParty } from './party.js';
+import { createRace } from './race.js';
+import { inRace } from '../../shared/race.js';
+import { createDuel, coverRay } from './duel.js';
+import { createFpsBow } from './fps-bow.js';
+import { createClouds } from './clouds.js';
+import { createDecorView, renderDecorPanel } from './decor.js';
+import { DECOR_BY_ID, DECOR_BENCH, decorSolid, seatNear, SPOT_BY_ID } from '../../shared/decor.js';
+import { inArena, DUEL_AMMO, duelDamage, CLIMB, climbHeight } from '../../shared/duel.js';
+import { bodyHit } from './duel-hit.js';
 import { EQUIPMENT } from './villager/equipment.js';
 import { createInput } from './input.js';
 import { fossilIconHtml } from './fossil-art.js';
-import { setCurveCenter, curveDrop, terrainH, HOLE, VIEW, viewReach, setLines } from './materials.js';
+import { setCurveCenter, setCurveStrength, CURVE_STRENGTH, curveDrop, terrainH, HOLE, VIEW, viewReach, setLines } from './materials.js';
 import { FX } from './fx.js';
 import { canvasTexture } from './villager/textures.js';
 import { createPlazaMonsters } from './monsters/plaza-monsters.js';
@@ -66,6 +76,29 @@ if (LOW) setLines(false); // 마을을 만들기 전에: 외곽선을 아예 만
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW, powerPreference: 'high-performance', stencil: true }); // stencil: 삽으로 판 구덩이 속을 땅 아래로 그리기
 renderer.setPixelRatio(Math.min(devicePixelRatio, LOW ? 0.75 : 1)); // 렉을 줄이려 작게 그려 늘려 보인다 (보통 최대 1배, 가벼운 모드 0.75배)
+// 그래픽 끊김 기록: 2026-12-01 수업에 화면이 2.5~4초 굳어 새로 고친 19번은 오래 돈 자바스크립트가 없었다 (= 그래픽 장치·브라우저 쪽).
+// 그래픽 장치가 넘쳐 브라우저가 그림판을 잃었다 되찾는 것(context lost)인지, 특정 기기에서만 그러는지 가리려고 서버에 알린다 ('gpu')
+const gpu = { lost: 0, lostAt: 0 };
+canvas.addEventListener('webglcontextlost', () => {
+  gpu.lost++;
+  gpu.lostAt = performance.now();
+  try {
+    room?.send('gpu', { ev: 'lost', open: Math.round(performance.now() / 1000), field: onField ? 1 : 0, hidden: document.hidden ? 1 : 0,
+      calls: renderer.info.render.calls, tex: renderer.info.memory.textures, geo: renderer.info.memory.geometries, low: LOW ? 1 : 0 });
+  } catch { /* 연결도 끊김 */ }
+});
+canvas.addEventListener('webglcontextrestored', () => {
+  try { room?.send('gpu', { ev: 'restored', ms: Math.round(performance.now() - gpu.lostAt) }); } catch { /* 연결도 끊김 */ }
+});
+// 기기 정보 (들어올 때 한 번): 그래픽 장치 이름·화면 크기·코어 수·메모리. 이름·위치 같은 개인 정보는 없다
+function sendDevice() {
+  const gl = renderer.getContext();
+  const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+  const name = String(gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? '');
+  const ua = navigator.userAgent;
+  const os = /CrOS/.test(ua) ? 'ChromeOS' : /Android/.test(ua) ? 'Android' : /iPad|iPhone|Macintosh.*Mobile/.test(ua) ? 'iOS' : /Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : 'Linux';
+  room?.send('gpu', { ev: 'device', name, os, w: innerWidth, h: innerHeight, dpr: devicePixelRatio, cores: navigator.hardwareConcurrency ?? 0, mem: navigator.deviceMemory ?? 0, low: LOW ? 1 : 0 });
+}
 const scene = new THREE.Scene();
 // 자리(행렬) 계산은 frame 이 그리기 직전에 보이는 것만 한다: 장면 1만 4천 개 중 1만 개가 숨긴 몬스터·다른 맵 아래라, three 가 다 하면 장면마다 4ms
 scene.matrixWorldAutoUpdate = false;
@@ -89,6 +122,7 @@ scene.background = (() => {
 })();
 // 거리 안개: 가까운 곳은 또렷하고 맵 가장자리로 갈수록 하늘과 자연스럽게 섞임
 scene.fog = new THREE.FogExp2(FOG_COLOR, FOG_DENSITY);
+const clouds = createClouds(scene); // 하늘 구름 (client/src/clouds.js)
 scene.add(new THREE.HemisphereLight(0xfff6ec, 0x9cc98a, 1.65));
 const sun = new THREE.DirectionalLight(0xfff3dc, 2.0); // 살짝 따뜻한 햇빛
 sun.position.set(8, 15, 6);
@@ -114,6 +148,8 @@ cam.zoom = THREE.MathUtils.clamp(cam.zoom, ZOOM_MIN, ZOOM_MAX); // 예전에 더
 // 마우스 끌기·휠은 여기(목표)만 바꾸고 cam 은 장면마다 스르르 따라간다: 마우스 신호는 장면과 박자가 안 맞아 바로 넣으면 툭툭 끊긴다
 const camGoal = { yaw: cam.yaw, pitch: cam.pitch, zoom: cam.zoom };
 const CAM_EASE = 14; // 클수록 손을 바로 따라옴 (1/s)
+// 시점 기울기: 0.3 아래로 내리면 카메라가 땅 가까이 내려가고, 바라보는 곳도 위로 들려 하늘·먼 산까지 올려다본다
+const CAM_PITCH_MIN = 0.06, CAM_LOOKUP_FROM = 0.3, CAM_LOOKUP_GAIN = 0.6;
 const saveCam = () => store.set(sessionStorage, 'cam', JSON.stringify(camGoal));
 const camOffset = new THREE.Vector3();
 const camWant = new THREE.Vector3();
@@ -141,9 +177,199 @@ BUILT_HOOK.bridge = (x, z, r) => !!villageBuild && onNewBridge(x, z, villageStan
 const homeList = new Map();
 let homeArr = [];
 let myLot = 0;
-BUILT_HOOK.solid = (x, z, r) => (!!villageBuild && inBuilt(x, z, villageStanding, r)) || houseSolid(x, z, homeArr, r);
+BUILT_HOOK.solid = (x, z, r) => (!!villageBuild && (inBuilt(x, z, villageStanding, r) || decorSolid(x, z, villageBuild.decor, r))) || houseSolid(x, z, homeArr, r); // 마을 꾸밈(의자·가로등 …)도 막는다
 BUILT_HOOK.room = (x, z, r) => { const lot = roomAt(x, z); if (lot === SALON_LOT) return salonBlocked(x, z, r); const e = homeList.get(lot); return !e || roomBlocked(lot, e.home, x, z, r); }; // 집 안: 그 집 바닥·벽
 const field = buildField(scene, { low: LOW }); // 들판: 마을과 멀리 떨어진 곳, 포탈로 오간다
+// 놀이터: 광장의 놀이터 포탈 · 놀이 고르기 창 · 섬 동쪽 하늘의 장애물 달리기 경주장 (client/src/race.js)
+const race = createRace({ scene, toast, getRoom: () => room, villageGroup: village.group, villageLabels: village.labels });
+// 땅 높이: 경주장 시소·기둥 · 대결장 올라서는 곳 (짚단·망루). 대결장은 오르내릴 때 툭 튀지 않게 잠깐 부드럽게 따라간다
+Character.ground = (x, z, char) => race.ground(x, z, char) || climbY(char, inArena(x, z) ? climbHeight(x, z) : 0);
+function climbY(char, want) {
+  const now = performance.now();
+  const dt = Math.min(0.1, (now - (char.climbAt ?? now)) / 1000);
+  char.climbAt = now;
+  char.climbY = (char.climbY ?? want) + (want - (char.climbY ?? want)) * (1 - Math.exp(-dt * 16));
+  if (Math.abs(char.climbY - want) < 0.005) char.climbY = want;
+  return char.climbY;
+}
+// 점프한 발 높이 (m): actions.js jump 의 포물선 (0.5 × 캐릭터 1.7배)
+const JUMP_LIFT = 0.85;
+function jumpLift() {
+  if (local.act !== ANIM.JUMP || local.actLeft <= 0) return 0;
+  const u = (actTime(ANIM.JUMP) - local.actLeft) / actTime(ANIM.JUMP);
+  const s = THREE.MathUtils.clamp((u - 0.08) / 0.7, 0, 1);
+  return JUMP_LIFT * 4 * s * (1 - s);
+}
+let onRace = false;
+function showRace(on) {
+  onRace = on;
+  race.group.visible = on;
+  village.group.visible = !onField && !inRoom && !on; // 경주장에서는 마을을 숨긴다 (바다 너머라 멀리 보이지 않게)
+  document.getElementById('minimap').classList.toggle('hidden', on || !!inRoom);
+  cam.yaw = camGoal.yaw = on ? Math.PI : 0; // 경주장: 결승선(+z)이 화면 위쪽이 되게 뒤에서 본다
+  renderTut();
+}
+// 놀이터 · 활쏘기 대결장 (client/src/duel.js): 섬 남쪽 바다 너머
+const duel = createDuel({
+  scene, toast, getRoom: () => room, setYaw: (y) => { cam.yaw = camGoal.yaw = y; local.fpsPitch = 0; },
+  onHurt: (dmg, head) => {
+    if (!me) return;
+    showDamage(dmg, head ? 2 : 1, me.x, me.groundY + 1.9, me.z);
+    me.shake();
+    hitShake = { t: 0, k: head ? 1.6 : 1 }; // 1인칭 화면이 살짝 흔들린다 (머리는 더 세게)
+    navigator.vibrate?.(head ? 90 : 50); // 진동이 되는 태블릿·폰은 기기도 짧게
+  },
+  ammo: () => (local.reloadAt ? -1 : local.arrows), // -1: 채우는 중
+  onShot: (sid, [x, y, z, dx, dy, dz]) => { // 친구가 1인칭으로 쏜 화살: 그 친구 화면과 같은 길 · 같은 빠르기로
+    const o = others.get(sid);
+    if (!o || !onArena) return;
+    arrows.shoot(o.char, false, 0, false, 1, { at: new THREE.Vector3(x, y, z), dir: new THREE.Vector3(dx, dy, dz), straight: true, speed: FPS.arrowSpeed });
+  },
+  onRevive: (sid) => { const c = sid === room?.sessionId ? me : others.get(sid)?.char; if (c) arrows.unstick(c.root); }, // 다시 일어나면 몸에 꽂힌 화살이 빠진다
+});
+let onArena = false;
+let hitShake = null; // 대결장에서 화살에 맞은 흔들림 { t: 지난 초, k: 세기 }
+const HIT_SHAKE = { time: 0.3, freq: 55, rot: 0.012, roll: 0.02 }; // 초 · 떨림 빠르기 · 고개 흔들림(rad) · 기울어짐(rad)
+// 대결장에 들어서면 가방과 상관없이 나무 활 + 대결 화살통 (DUEL_AMMO). 나오면 들고 있던 것·화살 수로 돌아간다
+// 대결장 안에서는 화살 수를 저장하지 않으니 (setArrows), 대결장에서 창을 닫아도 원래 화살 수가 남는다
+function showArena(on) {
+  onArena = on;
+  local.reloadAt = 0;
+  if (on) {
+    local.duelSave = { equip: local.equip, arrows: local.arrows };
+    local.equip = BOW;
+    holdTool(BOW);
+    setArrows(DUEL_AMMO.n);
+  } else if (local.duelSave) {
+    local.equip = local.duelSave.equip;
+    holdTool(local.equip);
+    setArrows(local.duelSave.arrows);
+    local.duelSave = null;
+    if (document.pointerLockElement) document.exitPointerLock();
+    unlockKeys(); // 대결장을 나가면 전체 화면·키보드 잠금도 푼다
+  }
+  showTool();
+  duel.group.visible = on;
+  village.group.visible = !onField && !inRoom && !onRace && !on;
+  document.getElementById('minimap').classList.toggle('hidden', !!inRoom); // 대결장에서도 미니맵 (엄폐물 자리와 같은 팀만)
+  cam.yaw = camGoal.yaw = on ? Math.PI : 0;
+  local.fpsPitch = 0;
+  setCurveStrength(on ? 0 : CURVE_STRENGTH); // 대결장: 둥근 지평선 끔 (곧게 쏜 화살이 멀수록 아래로 내려 그려져 조준원 아래로 가던 것)
+  ui.actions.classList.toggle('duel', on); // 오른쪽 아래 버튼: 대결장에서는 활쏘기 버튼만
+  ui.quick.style.display = on ? 'none' : ''; // 퀵슬롯도 숨김 (대결장에서는 활만 쓴다)
+  input.setFps(on); // 대결장: WASD 이동 · 마우스 왼쪽 클릭 쏘기 · 스페이스 점프
+  if (on) openFpsMenu('first'); else closeFpsMenu();
+  renderTut();
+}
+// 대결장 1인칭: 눈높이에서 cam.yaw 반대쪽(+π)을 본다. 마우스 커서가 조준선, 왼쪽 클릭(꾹 누르면 연속)으로 바로 쏜다
+// eye: 눈 높이(m) · turn: 마우스 1px 에 도는 양 · pitchMax: 위아래로 보는 한계 · gap: 다음 화살까지 (초, 서버 DUEL_HIT_GAP 보다 길게)
+// arrowSpeed: 1인칭으로 쏜 화살 속도 (m/초): 서든어택 활처럼 거의 바로 닿는다 (사거리 DUEL_RANGE 80m 를 1초)
+// crouchEye: 앉으면(한쪽 무릎 꿇기) 눈높이가 이만큼(m) 내려간다 (머리가 실제로 내려가는 만큼: 앉아 있기 0.30 · 앉아 조준 0.21 사이) · crouchSpeed: 앉아 걷는 빠르기 (걷기의 몇 배)
+const FPS = { eye: 1.3, turn: 0.0032, pitchMax: 1.2, gap: 0.15, arrowSpeed: 80, crouchEye: 0.26, crouchSpeed: 0.5 };
+const fpsOn = () => onArena && !!me && !duel.down();
+const fpsBow = createFpsBow(scene, camera); // 1인칭으로 든 활 (client/src/fps-bow.js)
+const lookYaw = () => cam.yaw + Math.PI;
+const fpsEye = new THREE.Vector3();
+// 1인칭 눈 자리와 보는 쪽 (앞 fwd · 화면 오른쪽 right · 화면 위 up). 점프하면 뛰어오른 만큼 눈도 올라간다
+function fpsAim() {
+  const p = local.fpsPitch ?? 0;
+  const yaw = lookYaw();
+  const eye = new THREE.Vector3(me.x, me.villager.root.getWorldPosition(fpsEye).y + FPS.eye - (local.crouchK ?? 0) * FPS.crouchEye, me.z);
+  const fwd = new THREE.Vector3(Math.sin(yaw) * Math.cos(p), Math.sin(p), Math.cos(yaw) * Math.cos(p));
+  const right = new THREE.Vector3(-Math.cos(yaw), 0, Math.sin(yaw));
+  const up = new THREE.Vector3().crossVectors(right, fwd);
+  return { eye, fwd, right, up };
+}
+function fpsTurn(dx, dy) {
+  camGoal.yaw = cam.yaw -= dx * FPS.turn;
+  local.fpsPitch = THREE.MathUtils.clamp((local.fpsPitch ?? 0) - dy * FPS.turn, -FPS.pitchMax, FPS.pitchMax);
+}
+// 마우스가 곧 조준선: 커서는 감추고 마우스를 움직인 만큼 바로 시점이 돈다 (조준선은 늘 화면 가운데라 쏘는 쪽이 마우스를 그대로 따른다)
+// 화면을 누르면 (쏘면서) 마우스를 잡아 화면 끝에 걸리지 않고 끝없이 돈다. Esc 로 풀기. 터치 화면은 끌어서 돈다
+let fpsMouseAt = 0;
+const lockMouse = () => {
+  try { canvas.requestPointerLock?.()?.catch?.(() => {}); } catch { /* 잡기를 못 하는 브라우저 */ }
+  // 대결 중 Ctrl+W 봉인: 앉기(Ctrl)를 누른 채 W 로 걸으면 브라우저가 탭을 닫는다. 웹 페이지는 이 단축키를 막을 수 없지만,
+  // 크롬·엣지는 전체 화면에서 키보드 잠금(W)을 하면 Ctrl+W 도 게임으로 온다. Esc 로 메뉴를 열면 전체 화면도 풀리고, 계속하기를 누르면 다시 잠근다
+  // (잠금을 못 하는 브라우저는 아래 beforeunload 가 닫기 전에 묻는다)
+  if (onArena && navigator.keyboard?.lock && !document.fullscreenElement) {
+    document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.then(() => navigator.keyboard.lock(['KeyW'])).catch(() => {});
+  }
+};
+const unlockKeys = () => { navigator.keyboard?.unlock?.(); if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); };
+canvas.addEventListener('pointerdown', (e) => {
+  if (e.pointerType !== 'mouse' || !fpsOn()) return;
+  if (fpsMenuOpen()) { e.stopImmediatePropagation(); closeFpsMenu(); lockMouse(); return; } // 메뉴가 열려 있으면 화면을 눌러도 쏘지 않고 메뉴만 닫는다
+  if (!document.pointerLockElement) lockMouse();
+}, { capture: true });
+document.addEventListener('mousemove', (e) => {
+  if (!fpsOn() || fpsMenuOpen() || (document.pointerLockElement !== canvas && e.target !== canvas)) return;
+  fpsMouseAt = performance.now();
+  fpsTurn(e.movementX, e.movementY);
+});
+// 대결장 메뉴 (Esc): 마우스를 풀어 보통 포인터로 돌아오고 계속하기 · 조작키 설명 · 방 나가기. 처음 들어오면 조작키 설명부터 보여 준다
+// 마우스가 잡혀 있을 때 Esc 는 브라우저가 먼저 마우스를 풀어 버려(키가 안 올 때도 있다), 잡기가 풀린 것으로 메뉴를 연다
+const fpsMenu = document.createElement('div');
+fpsMenu.id = 'fps-menu';
+fpsMenu.className = 'card hidden';
+document.body.appendChild(fpsMenu);
+// 조작키: 묶음마다 [키, 하는 일] (초등학생이 읽기 쉬운 말로)
+const FPS_KEYS = [
+  ['🏃 움직이기', [['W A S D', '걷기'], ['Shift + 걷기', '달리기'], ['스페이스바', '점프'], ['Ctrl 꾹', '앉기 (숨기 좋아요)']]],
+  ['🏹 활 쏘기', [['마우스', '둘러보기 · 겨누기'], ['왼쪽 버튼 꾹', '시위 당기기 (동그라미가 작아져요)'], ['왼쪽 버튼 떼기', '쏘기'], ['R', '화살 채우기']]],
+  ['⏸ 그 밖에', [['Esc', '메뉴 열기 (마우스 풀기)']]],
+];
+const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`); // 방 이름(학생 이름)을 그대로 넣지 않게
+const fpsMenuOpen = () => !fpsMenu.classList.contains('hidden');
+// view: 'main' 메뉴 · 'keys' 조작키 · 'first' 처음 들어왔을 때 조작키 · 'quit' 기권 확인
+function openFpsMenu(view = 'main') {
+  const keys = FPS_KEYS.map(([title, rows]) => `<section class="fps-keys"><h4>${title}</h4>${rows.map(([k, t]) => `<div><kbd>${k}</kbd><span>${t}</span></div>`).join('')}</section>`).join('');
+  const info = duel.info();
+  const where = info ? `<p class="fps-where">🏹 ${escHtml(info.name)} · <b>${info.kind}</b></p>` : '';
+  fpsMenu.dataset.view = view;
+  fpsMenu.innerHTML = view === 'first'
+    ? `<h3>🏹 활쏘기 대결 조작법</h3>${keys}<p class="party-note">화면을 한 번 누르면 마우스로 둘러볼 수 있어요</p>
+       <button type="button" class="party-main" data-act="resume">알겠어요!</button>`
+    : view === 'keys'
+      ? `<h3>⌨️ 조작키</h3>${keys}<div class="party-btns"><button type="button" data-act="main">← 뒤로</button><button type="button" class="party-main" data-act="resume">계속하기</button></div>`
+      : view === 'quit'
+        ? `<h3>🚪 방에서 나갈까요?</h3><p class="party-note">광장으로 돌아가요.<br>대결 중이면 우리 팀 친구가 한 명 줄어요</p>
+           <div class="party-btns"><button type="button" data-act="main">아니요</button><button type="button" class="party-main quit" data-act="quit">나가기</button></div>`
+        : `<h3>⏸ 메뉴</h3>${where}
+           <button type="button" class="party-main" data-act="resume">▶ 계속하기</button>
+           <button type="button" data-act="keys">⌨️ 조작키 보기</button>
+           <button type="button" class="out" data-act="ask">🚪 방 나가기</button>`;
+  if (!fpsMenuOpen()) {
+    fpsMenu.classList.remove('hidden');
+    local.fpsAimAt = 0; // 당기던 시위는 푼다
+    input.enable(false);
+  }
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+function closeFpsMenu() {
+  if (!fpsMenuOpen()) return;
+  fpsMenu.classList.add('hidden');
+  if (document.activeElement !== chatInput) input.enable(true);
+}
+fpsMenu.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  const act = b.dataset.act;
+  if (act === 'resume') { closeFpsMenu(); if (fpsOn()) lockMouse(); }
+  else if (act === 'keys' || act === 'main') openFpsMenu(act);
+  else if (act === 'ask') openFpsMenu('quit');
+  else if (act === 'quit') { closeFpsMenu(); room?.send('duelLeave'); }
+});
+let fpsUnlockAt = 0;
+document.addEventListener('pointerlockchange', () => {
+  if (document.pointerLockElement || !onArena) return;
+  fpsUnlockAt = performance.now();
+  if (fpsOn() && !fpsMenuOpen()) openFpsMenu();
+});
+addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !fpsOn() || document.pointerLockElement || performance.now() - fpsUnlockAt < 400) return; // 잡기가 풀리며 같이 온 Esc 는 무시
+  if (fpsMenuOpen()) closeFpsMenu(); else openFpsMenu();
+});
 
 // ── 화면 요소 ──
 const $id = (id) => document.getElementById(id);
@@ -223,7 +449,7 @@ const ATTACKS = new Set([ANIM.SMASH, ANIM.SMASH2, ANIM.SMASH3, ANIM.SMASH4, ANIM
   ANIM.SLASH1, ANIM.SLASH2, ANIM.SLASH3, ANIM.SLASH4, ANIM.SLASH_AIR, ANIM.SLASH_SLAM, ANIM.SLASH_DASH,
   ANIM.BOW_AIR, ANIM.BOW_SLAM, ANIM.BOW_BACK, ANIM.STAFF_CAST, ANIM.STAFF_CHARGE, ANIM.STAFF_FIRE, ANIM.STAFF_BIG, // 활 점프·더블 점프·달리기 공격 · 지팡이
   ANIM.DAGGER1, ANIM.DAGGER2, ANIM.DAGGER3, ANIM.DAGGER4, ANIM.DAGGER5, ANIM.DAGGER_AIR, ANIM.DAGGER_SLAM, ANIM.DAGGER_DASH, ANIM.DAGGER_AIR2, ANIM.DAGGER_DASH2,
-  ANIM.STRIKE_CLUB, ANIM.STRIKE_SWORD, ANIM.STRIKE_DAGGER, ANIM.STRIKE_BOW, ANIM.STRIKE_BOW_SHOT, ANIM.STRIKE_STAFF]); // 강타 스킬
+  ANIM.STRIKE_CLUB, ANIM.STRIKE_SWORD, ANIM.STRIKE_DAGGER, ANIM.STRIKE_BOW, ANIM.STRIKE_BOW_SHOT, ANIM.STRIKE_STAFF, ANIM.WHIRL]); // 강타 스킬 · 회전베기
 // 강타: 휘두르는 동안 보는 쪽으로 힘차게 나아간다 ([시작, 끝](초), 가장 빠를 때 m/초. 서버 이동 검사 0.1초에 1.3m 안쪽)
 // 몽둥이 0.6m쯤 · 목검 0.65m쯤(숙이며 크게 베어 내린다) · 단검 0.5m쯤(뛰어오르며)
 const STRIKE_STEP = { [ANIM.STRIKE_CLUB]: [[0.42, 0.62], 4.5], [ANIM.STRIKE_SWORD]: [[0.42, 0.6], 5], [ANIM.STRIKE_DAGGER]: [[0.2 + DAGGER_CHARGE.sec, 0.38 + DAGGER_CHARGE.sec], 4] }; // 단검은 웅크려 기를 모으는 동안은 제자리, 일어서며 베어 올릴 때 뛰어나간다
@@ -277,10 +503,15 @@ let myXp = 0;
 let myJob = ''; // 직업 (서버가 정함, 비어 있으면 모험가)
 let mySkills = []; // 배운 스킬 id (서버 Player.sk: 스킬 퀘스트를 깨면 생기고, 모험가 스킬은 전직하면 사라짐)
 let myQuestKills = 0; // 강타 스킬 퀘스트: 쓰러뜨린 수 (Player.qk)
+let myPassiveKills = 0; // 직업 패시브 스킬 퀘스트: 쌓은 양 (Player.pk · 받은 피해·치명타 횟수·준 피해·들판에서 움직인 거리)
+// 패시브 퀘스트 할 일 한 줄: "Lv 14~18 몬스터에게 준 피해 1234 / 9000"
+const passiveTask = (q, n) => `${q.mon ? `Lv ${q.mon[0]}~${q.mon[1]} ` : ''}${q.what} ${Math.min(n, q.n).toLocaleString()}${q.unit ?? ''} / ${q.n.toLocaleString()}${q.unit ?? ''}`;
+// 내 능력치를 다시 계산 (레벨·직업·배운 패시브가 바뀌면)
+const calcAb = () => { const lv = levelOf(myXp).lv; ab = abilitiesOf(statsOf(lv, myJob), lv, myJob, mySkills); };
 function showXp(total, prev) {
   const { lv, xp, need } = levelOf(total);
   myXp = total;
-  ab = abilitiesOf(statsOf(lv, myJob), lv, myJob);
+  calcAb();
   renderInfo();
   renderSkills();
   ui.xp.querySelector('i').style.width = `${(xp / need) * 100}%`;
@@ -291,7 +522,9 @@ function showXp(total, prev) {
   FX.damage(`+${total - prev} XP`, me.x, me.groundY + 2.2, me.z, '#ffd45e');
   if (lv > levelOf(prev).lv) {
     toast(lv === JOB_LEVEL && !myJob ? `🎉 Lv ${lv}! 전직 퀘스트가 열렸어요! 작업대에서 직업 무기를 만들어 봐요`
-      : lv === SKILLS.strike.lv && !myJob ? `🎉 Lv ${lv}! 강타 스킬 퀘스트가 열렸어요! K를 눌러 봐요` : `🎉 레벨 업! 이제 Lv ${lv}`);
+      : lv === SKILLS.strike.lv && !myJob ? `🎉 Lv ${lv}! 강타 스킬 퀘스트가 열렸어요! K를 눌러 봐요`
+        : lv === SKILLS.whirl.lv && myJob === SKILLS.whirl.job ? `🎉 Lv ${lv}! ${SKILLS.whirl.icon} 회전베기 스킬을 배웠어요! 목검을 들고 S를 눌러 봐요`
+        : lv === PASSIVE_LV && myJob ? `🎉 Lv ${lv}! ${SKILLS[passiveId(myJob)].icon} 패시브 스킬 퀘스트가 열렸어요! J를 눌러 봐요` : `🎉 레벨 업! 이제 Lv ${lv}`);
     FX.burst('star', 14, me.x, me.groundY + 1.6, me.z, { floor: me.groundY, spread: Math.PI, power: 1 });
   }
 }
@@ -329,7 +562,7 @@ function rollHit(mine = false, mon = null) {
   return r < miss ? 0 : r < miss + a.crit ? a.critMult : 1;
 }
 // 몬스터를 칠 때 한 대 공격력: 무기가 쓰는 스텟의 공격력 × 무기 배수(WEAPON_MULT). 남이 친 것은 기본값 × 무기 배수
-const atkOf = (mine, weapon) => (mine ? ab.attack[WEAPON_STAT[weapon] ?? 'str'] : STAT.hit) * (WEAPON_MULT[weapon] ?? 1) * (mine && myUp.includes(weapon) ? STONE_UP[weapon].mult ?? 1 : 1); // 돌 무기는 더 세다
+const atkOf = (mine, weapon) => (mine ? ab.attack[WEAPON_STAT[weapon] ?? 'str'] * ab.dmg : STAT.hit) * (WEAPON_MULT[weapon] ?? 1) * (mine && myUp.includes(weapon) ? STONE_UP[weapon].mult ?? 1 : 1); // 돌 무기는 더 세다
 // 피해 숫자: 하얀색, 빗나가면 '빗나감', 치명타(k > 1)면 노란색 큰 숫자에 '!' · dmg: 실제로 깎인 체력 (방어력까지 뺀 것)
 function showDamage(dmg, k, x, y, z) {
   if (!k) FX.damage('빗나감', x, y, z, '#d8d0c4');
@@ -356,7 +589,7 @@ function getHit(fromX, fromZ, mon = null, id = null) {
   const r = Math.random();
   const miss = BASE_AB.miss;
   const k = r < miss ? 0 : r < miss + (mon?.crit ?? BASE_AB.crit) ? (mon ? MON_CRIT_MULT : BASE_AB.critMult) : 1;
-  const dmg = (mon?.atk ?? STAT.hit) * k * dmgRoll() * defCut(ab.def); // 범위 안에서 흔들림
+  const dmg = (mon?.atk ?? STAT.hit) * k * dmgRoll() * defCut(ab.def) * ab.hurt; // 범위 안에서 흔들림 · 전사 패시브(강철 피부)면 덜 아프다
   if (me) showDamage(dmg, k, me.x, me.groundY + 1.9, me.z);
   if (!k) return; // 빗나가면 안 아프고 움찔하지도 않는다
   if (id) room?.send('monHurt', [id, Math.round(dmg * 10)]); // 몸으로 막아 준 것도 기여도
@@ -408,6 +641,10 @@ function hitFx(char, action) {
   if (action === 'netThrow') { launchNet(char); return; } // 나무 그물: 손을 놓는 순간 날아감
   // 활: 시위를 놓는 순간 화살이 날아간다 (맞는 건 arrowHit). 점프·더블 점프 공격은 대각선 아래로
   // 조준했다 쏘는 화살(bowRelease)만 시위를 당긴 정도를 따른다: 덜 당기면 가다가 떨어지고 덜 정확하다 (점프·달리기 공격은 늘 끝까지 당겨 쏜다)
+  if (action === 'bowRelease2' || action === 'kneelRelease' || action === 'kneelRelease2') action = 'bowRelease'; // 대결장 이어 쏘기·앉아 쏘기: 같은 쏘기
+  if (action === 'bowRelease' && char === me && fpsOn()) return; // 대결장 1인칭: 화살은 떼는 순간 이미 쐈다 (fpsShoot). 쏘기 동작은 보이기만
+  // 대결장: 친구가 쏜 화살은 그 친구가 보낸 길(duelShot)로 날린다 (동작만으로는 겨눈 위아래·출발 자리를 몰라 엉뚱하게 날아가서)
+  if ((action === 'bowRelease') && char !== me && onArena) return;
   if (action === 'bowRelease' || action === 'bowAir' || action === 'bowSlam' || action === 'bowBack') { arrows.shoot(char, char === me, BOW_PITCH[action] ?? 0, false, action === 'bowRelease' ? char.bowPower ?? 1 : 1); return; }
   if (action === 'bowStrikeShot') { // 활 강타: 끝까지 당겨 곧게 쏘고, 더 아프며 하나를 꿰뚫는다
     arrows.shoot(char, char === me, 0, false, 1, { pierce: SKILLS.strike.pierce, dmg: SKILLS.strike.power });
@@ -419,11 +656,12 @@ function hitFx(char, action) {
   if (action === 'staffBolt' || action === 'staffFire' || action === 'staffBig') { arrows.shoot(char, char === me, 0, true, action === 'staffBig' ? BOLT.big : 1); return; } // 지팡이 끝에서 에너지 볼 (다 모아 쏘면 크게)
   const slam = action === 'clubSlam' || action === 'swordSlam';
   const meleeWeapon = /^sword/.test(action) ? 'woodSword' : /^dagger/.test(action) ? 'dagger' : 'club'; // 휘두른 무기 (동작 이름으로: 남이 친 것도 그 무기로 셈)
+  const whirl = action === 'swordWhirl'; // 회전베기: 둘레 어느 쪽이든 맞고, 한 번에 SKILLS.whirl.power 배 (다섯 번)
   const strike = /^(club|sword|dagger)Strike$/.test(action) ? SKILLS.strike : null; // 강타 스킬: 더 멀리·넓게, 더 세게
-  const power = strike?.power ?? 1;
+  const power = whirl ? SKILLS.whirl.power : strike?.power ?? 1;
   const thrust = action === 'swordSlash3'; // 찌르기는 앞으로 길고 좁게 맞는다
   const dive = action === 'daggerSlam'; // 단검 더블 점프 공격: 내려온 길 전체가 맞는다
-  if (/^clubSmash\d|^clubAir$|^clubSlam$|^clubDash$|^swordSlash\d$|^swordAir$|^swordSlam$|^swordDash$|^daggerStab\d$|^daggerAir2?$|^daggerSlam$|^daggerDash2?$|Strike$/.test(action)) action = 'clubSmash'; // 이어 치는 타·공중·대시 공격·목검도 타격 연출은 같다
+  if (/^clubSmash\d|^clubAir$|^clubSlam$|^clubDash$|^swordSlash\d$|^swordAir$|^swordSlam$|^swordDash$|^daggerStab\d$|^daggerAir2?$|^daggerSlam$|^daggerDash2?$|Strike$|^swordWhirl$/.test(action)) action = 'clubSmash'; // 이어 치는 타·공중·대시 공격·목검도 타격 연출은 같다
   if (action === 'chopAgain' || action === 'chopAgain2') action = 'chop';
   if (action === 'mineAgain' || action === 'mineAgain2') action = 'mine';
   const fx = Math.sin(char.targetRot);
@@ -440,7 +678,7 @@ function hitFx(char, action) {
     const reach = thrust ? 1.9 : dive ? 0.6 : strike ? 1.15 : 0.95;
     const hx = char.x + fx * reach;
     const hz = char.z + fz * reach;
-    const hits = strike ? inStrike : thrust ? inThrust : dive ? inDive : inSwing;
+    const hits = whirl ? (ax, az, rot, bx, bz) => inWhirl(ax, az, bx, bz) : strike ? inStrike : thrust ? inThrust : dive ? inDive : inSwing;
     // 친구는 잠자리채로만 때릴 수 있다 (checkNetBonks): 몽둥이는 사람을 지나간다
     const rock = action === 'clubSmash' ? village.nearRock(hx, hz, 0.7) : -1;
     const tree = village.nearTree(hx, hz, action === 'chop' ? 1.2 : 0.7);
@@ -517,6 +755,8 @@ function hitFx(char, action) {
     const last = new THREE.Vector3(char.x + fx * 3, gy + 6, char.z + fz * 3); // 풍선이 없으면 앞 하늘로
     const target = () => { const b = id != null ? village.balloons.where(id) : null; if (b) last.set(b.x, b.y - curveDrop(b.x, b.z), b.z); return last; };
     village.shots.shoot(from, target, () => { if (char === me && id != null && village.balloons.where(id)) room?.send('pop', id); });
+  } else if (action === 'slingRelease') {
+    slingShoot(char, new THREE.Vector3(char.x + fx * 0.25, gy + 1.85, char.z + fz * 0.25));
   } else if (action === 'water') {
     // 물뿌리개에서 물이 나오기 시작하는 순간: (내 캐릭터면) 서버에 물 준 꽃을 알린다. 꽃 위로 물방울이 몇 번 쏟아진다
     const id = char === me ? local.water : null;
@@ -600,11 +840,15 @@ function hitFx(char, action) {
     const r = thrust ? 1.6 : 1.0;
     burst('star', 14, at(char.x + fx * r, char.z + fz * r, 0.9), { spread: Math.PI, power: 1.3 });
   }
+  if (whirl) { // 회전베기: 벨 때마다 발밑에서 바람 먼지가 둥글게 퍼지고, 둘레로 별이 튄다
+    burst('dust', 10, at(char.x, char.z, 0.1), { ring: true, power: 1.1 });
+    burst('star', 6, at(char.x, char.z, 0.9), { spread: Math.PI, power: 1.2 });
+  }
   if (slam) { // 땅을 내리찍으면 돌 조각이 튄다 (먼지는 내지 않는다)
     burst('stone', 6, at(char.x + fx * 0.6, char.z + fz * 0.6, 0.05), { spread: Math.PI, power: 0.9 });
   }
   // 멈칫(히트스톱)은 무언가를 세게 때리는 동작(몽둥이·목검·도끼·곡괭이)에만: 잠자리채·낚시·채집·줍기에 넣으면 렉처럼 보인다
-  if (char === me && (action === 'clubSmash' || action === 'chop' || action === 'mine')) FX.hitstop(strike ? 0.11 : slam ? 0.08 : 0.05);
+  if (char === me && (action === 'clubSmash' || action === 'chop' || action === 'mine')) FX.hitstop(whirl ? 0.03 : strike ? 0.11 : slam ? 0.08 : 0.05); // 회전베기는 여러 번 베므로 짧게
 }
 Character.onHit = (char, action) => hitFx(char, action);
 
@@ -620,8 +864,33 @@ function spookBugs(test) {
 
 // 날아가는 화살이 무언가에 맞았는지: 사람(쏜 사람 빼고) → 몬스터 순서. 맞았으면 true (화살은 사라진다)
 const ARROW_HIT_R = 0.4; // 화살촉이 이만큼(m) 안으로 들어오면 맞음 (사람·몬스터 몸 둘레)
+// 활쏘기 대결장: 화살촉이 이번에 지나간 길 a→b 에 먼저 닿은 상대 팀 친구 { sid, char, head, k } (쏜 사람 fromSid 와 다른 팀. 없으면 null)
+// 그린 몸 그대로 (duel-hit.js): 엄폐물 밖으로 나온 곳만 화살이 닿는다 (엄폐물에 먼저 박히면 거기서 멈춘다)
+function duelTouch(a, b, fromSid) {
+  let best = null;
+  for (const [sid, char] of [[room?.sessionId, me], ...[...others].map(([id, o]) => [id, o.char])]) {
+    if (!char || !duel.foe(fromSid, sid) || Math.hypot(char.x - b.x, char.z - b.z) > 1.5) continue;
+    const h = bodyHit(char.villager.rig, a, b);
+    if (h && (!best || h.s < best.s)) best = { sid, char, ...h };
+  }
+  return best;
+}
+const sidOf = (char) => (char === me ? room?.sessionId : [...others].find(([, o]) => o.char === char)?.[0]);
 function arrowHit(a, from, mine) {
   const { x, y, z } = a.tip;
+  if (onArena && !a.bolt) { // 대결장: 맞으면 화살이 멈추고, 내 화살이면 서버에 알린다 (체력은 서버가 센다)
+    const t = duelTouch(a.last ?? a.tip, a.tip, sidOf(from));
+    if (!t) return false;
+    if (t.bone) a.stickTo = { bone: t.bone, at: t.at }; // 맞은 몸 부위에 꽂혀 따라다닌다 (arrows.js stickBody)
+    if (mine) {
+      const k = Math.round(t.k * 100) / 100;
+      room?.send('duelHit', [t.sid, a.power, t.head ? 1 : 0, k]);
+      showDamage(duelDamage(a.power, t.head, k), t.head ? 2 : 1, t.char.x, t.char.groundY + 1.9, t.char.z);
+      duel.hitMark(t.head);
+      FX.burst('star', t.head ? 12 : 7, x, y, z, { floor: y - 1, dir: [a.dir.x, a.dir.z], spread: Math.PI, power: 0.8 });
+    }
+    return true;
+  }
   // 화살·마법 볼이 곤충 곁을 스치면 놀라 날아간다 (곤충은 작아서 화살을 멈추지는 않는다)
   if (mine) spookBugs((b) => Math.hypot(b.x - x, b.y - y, b.z - z) < (a.bolt ? 0.6 : 0.5));
   if (a.bolt) return boltTouches(a, from); // 마법 볼은 닿기만 보고, 맞히는 것은 터질 때 둘레 모두 (boltBurst)
@@ -662,6 +931,7 @@ function boltTouches(a, from) {
 // 조준선이 멈출 자리: 화살촉이 (x, y, z) 에 오면 무엇에 맞는지만 본다 (arrowHit 과 같은 둘레, 맞히지는 않음)
 // 'monster' · 없으면 null (사람은 화살이 지나간다)
 function arrowWouldHit(x, y, z) {
+  if (onArena) return duelTouch(x, y, z, room?.sessionId) ? 'monster' : null; // 대결장: 상대에게 닿으면 빨간 조준선
   let touched = false;
   for (const mon of hereMonsters()) mon.tryHit(x, z, (mx, mz) => { touched ||= Math.hypot(mx - x, mz - z) < ARROW_HIT_R; return false; });
   return touched ? 'monster' : null;
@@ -683,7 +953,7 @@ function boltBurst(a, at) {
   }
   if (any && mine) FX.hitstop(0.04);
 }
-const arrows = createArrows(scene, arrowHit, boltBurst);
+const arrows = createArrows(scene, arrowHit, boltBurst, coverRay);
 const nets = createNets(scene); // 나무 그물 (net-throw.js)
 
 const EMOTES = { emote1: ANIM.WAVE, emote2: ANIM.CHEER, emote3: ANIM.SURPRISE, emote4: ANIM.FAINT };
@@ -717,7 +987,16 @@ const CAN_ICON = `<svg class="ico" viewBox="0 0 32 32" aria-hidden="true">
 <circle cx="29.6" cy="19.5" r="1.2" fill="#5fb3d6"/><circle cx="27.5" cy="21.8" r="1" fill="#5fb3d6"/>
 <circle cx="11" cy="21" r="1.6" fill="#ffffff"/>
 </svg>`;
-const TOOL_ICON = { none: '✋', axe: '🪓', rod: '🎣', club: '🏏', woodSword: '🗡️', bow: '🏹', net: NET_ICON, staff: '🪄', dagger: '🔪', shovel: SHOVEL_ICON, pickaxe: '⛏️', can: CAN_ICON, slingshot: '🎯' };
+// 새총 아이콘 (그림 문자에 없어서 직접 그림): Y자 나뭇가지 손잡이 + 두 갈래 끝을 잇는 빨간 고무줄 + 가운데 가죽 주머니에 담긴 돌멩이
+const SLING_ICON = `<svg class="ico" viewBox="0 0 32 32" aria-hidden="true">
+<path d="M16 30 L16 18 M16 18.5 Q10 16 8 5 M16 18.5 Q22 16 24 5" fill="none" stroke="#6e4526" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M16 30 L16 18 M16 18.5 Q10 16 8 5 M16 18.5 Q22 16 24 5" fill="none" stroke="#c08a52" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M14.3 23 H17.7 M14.3 26 H17.7" stroke="#6e4526" stroke-width="1.1"/>
+<path d="M8.2 6.5 Q11 11 13.4 11.5 M23.8 6.5 Q21 11 18.6 11.5" fill="none" stroke="#e5484d" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M12.6 10.4 Q16 14.6 19.4 10.4 Q16 9 12.6 10.4 Z" fill="#8a5a33" stroke="#5a3a20" stroke-width="0.9" stroke-linejoin="round"/>
+<circle cx="16" cy="10.6" r="1.7" fill="#a8adb3" stroke="#6f7c86" stroke-width="0.7"/>
+</svg>`;
+const TOOL_ICON = { none: '✋', axe: '🪓', rod: '🎣', club: '🏏', woodSword: '🗡️', bow: '🏹', net: NET_ICON, staff: '🪄', dagger: '🔪', shovel: SHOVEL_ICON, pickaxe: '⛏️', can: CAN_ICON, slingshot: SLING_ICON };
 const LIFE_ICON = { none: '🌼', axe: '🌳', rod: '🐟', net: NET_ICON, shovel: SHOVEL_ICON, pickaxe: '🪨', can: '💧', slingshot: '🎈' };
 const LIFE_LABEL = { none: '채집', axe: '벌목', rod: '낚시', net: '곤충', shovel: '삽질', pickaxe: '채광', can: '물주기', slingshot: '풍선' };
 const QUICK_SLOTS = 4;
@@ -740,7 +1019,7 @@ function nearDrop(x, z) {
 local.arrows = (() => { const v = store.get(localStorage, 'arrows'); const n = Number(v); return v !== null && Number.isInteger(n) && n >= 0 && n <= ARROW.max ? n : 0; })(); // 처음에는 화살이 없다
 function setArrows(n) {
   local.arrows = Math.max(0, Math.min(ARROW.max, n));
-  store.set(localStorage, 'arrows', String(local.arrows));
+  if (!onArena) store.set(localStorage, 'arrows', String(local.arrows)); // 대결장 화살통은 저장하지 않는다
   me?.setArrows(local.arrows);
   renderQuick();
   renderInv();
@@ -1048,6 +1327,7 @@ const wieldable = (t) => canWield(TOOLS[t], myJob, freeServer);
 // 이름 뒤에 받침에 맞는 '은/는' (전사는 · 도적은)
 const eun = (name) => { const c = (name.charCodeAt(name.length - 1) - 0xac00) % 28; return `${name}${c > 0 ? '은' : '는'}`; };
 function equipTool(t) {
+  if (onArena) { toast('🏹 대결장에서는 나무 활만 써요'); return; }
   if (local.actLeft > 0) return;
   if (!wieldable(t)) { toast(myJob ? `${eun(JOBS[myJob].name)} 몽둥이와 ${WEAPON_NAMES[JOBS[myJob].weapon]}만 쓸 수 있어요` : '지금은 몽둥이만 쓸 수 있어요. Lv 10에 전직하면 새 무기를 써요'); return; }
   local.equip = t;
@@ -1372,11 +1652,11 @@ function renderInv() {
 
   const help = document.createElement('p');
   help.className = 'inv-help inv-info';
-  help.textContent = invInfo || '무기를 누르거나 빠른 칸으로 끌어 놓으면 넣어져요. 가방 칸끼리 끌어 놓으면 자리가 바뀌어요. 땅으로 끌어 놓으면 하나를 버리고, Shift를 누른 채 누르면 몇 개 버릴지 적을 수 있어요. 과일: 나무를 F로 흔들어 모아요. 누르면 먹고 체력이 차요. 물고기: 물가에서 G로 낚아요. 곤충: 잠자리채(R)를 들고 G로 잡아요. 목재·돌: 도끼로 나무를, 곡괭이로 바위를 찍어요. 떨어진 것은 F로 주워요. 생활 도구는 많이 쓰면 부서져요.';
+  help.textContent = invInfo || '무기를 누르거나 빠른 칸으로 끌어 놓으면 넣어져요. 가방 칸끼리 끌어 놓으면 자리가 바뀌어요. 땅으로 끌어 놓으면 하나를 버리고, Shift를 누른 채 누르면 몇 개 버릴지 적을 수 있어요. 과일: 나무를 X로 흔들어 모아요. 누르면 먹고 체력이 차요. 물고기: 물가에서 G로 낚아요. 곤충: 잠자리채(R)를 들고 G로 잡아요. 목재·돌: 도끼로 나무를, 곡괭이로 바위를 찍어요. 떨어진 것은 X로 주워요. 생활 도구는 많이 쓰면 부서져요.';
   ui.inv.appendChild(help);
 }
 
-// ── 공사 창 (공사 표지판 앞에서 F): 필요한 재료와 모인 양, 재료 내기 ──
+// ── 공사 창 (공사 표지판 앞에서 X): 필요한 재료와 모인 양, 재료 내기 ──
 const buildPanel = $id('build-panel');
 function renderBuild() {
   if (!buildOpen || !villageBuild) return;
@@ -1403,12 +1683,14 @@ function closeBuild() {
   buildPanel.classList.add('hidden');
 }
 
-// ── 상점·작업대 (상점 계산대·작업대 앞에서 F): 팔기·사기·만들기 · 돈(C) · 튜토리얼 안내 (shared/shop.js, client/src/shop.js) ──
+// ── 상점·작업대 (상점 계산대·작업대 앞에서 X): 팔기·사기·만들기 · 돈(C) · 튜토리얼 안내 (shared/shop.js, client/src/shop.js) ──
 const shopCounter = createCounter(); // 상점 건물 계산대 (사람 없이). 반이 상점을 다 지어야 쓸 수 있다
 const counter = { dist: shopCounter.dist, near: (x, z) => buildLevel(villageBuild, 'shop') >= 1 && shopCounter.near(x, z) }; // 상점은 Lv1 부터
 const bench = createWorkbench(scene, undefined, () => buildLevel(villageBuild, 'smithy') >= 1); // 작업장 작업대 (작업장 Lv1 부터)
 const furnBench = createWorkbench(scene, FURN_BENCH, () => buildLevel(villageBuild, 'workshop') >= 1); // 가구 공방 작업대: 집 부품·가구 (client/src/home.js, 공방 Lv1 부터)
 let furnTree = TREES[0]; // 공방 작업대에서 고른 나무
+const decorBench = createWorkbench(scene, DECOR_BENCH, () => buildLevel(villageBuild, 'townhall') >= 1); // 마을회관 꾸미기 작업대: 의자·가로등 … (client/src/decor.js, 마을회관 Lv1 부터)
+const decorView = createDecorView(village.group); // 마을 꾸밈 (마을이 숨으면 같이 숨는다)
 const homes = createHomes(scene); // 마을에 서 있는 학생들 집
 const roomView = createRoomView(scene); // 들어간 집 안 (하나만)
 const salonView = createSalonView(scene); // 미용실 안 (들어갔을 때만 보인다)
@@ -1444,7 +1726,7 @@ const shopPanel = $id('shop-panel'); // 상점 창과 작업대 창이 같은 �
 const moneyEl = $id('money');
 let money = 0;
 let ownTools = []; // 서버가 알려 준 가진 도구 이름 (작업대에서 만든 것)
-let shopOpen = null; // 열어 둔 창: 'shop' 상점 · 'make' 작업대 · 'furn' 공방 작업대 · 'home' 내 집 짓기 · 'deco' 집 꾸미기 · null
+let shopOpen = null; // 열어 둔 창: 'shop' 상점 · 'make' 작업대 · 'furn' 공방 작업대 · 'town' 꾸미기 작업대 · 'home' 내 집 짓기 · 'deco' 집 꾸미기 · null
 let shopTab = 'sell';
 const hasLifeTool = (tool) => tool === 'none' || invItems.includes(TOOLS.indexOf(tool));
 // 가진 도구를 가방 장비로 (다 닳은 도구는 setInvItems 가 뺀다)
@@ -1470,6 +1752,7 @@ function renderShop() {
   if (shopOpen === 'shop') renderShopPanel(shopPanel, { tab: shopTab, bag, money, own: ownTools, shopLv: buildLevel(villageBuild, 'shop'), send, setTab: (t) => { shopTab = t; renderShop(); } });
   else if (shopOpen === 'deco') renderDecoPanel(shopPanel, { lot: myLot, home: homeList.get(myLot)?.home ?? newHome(), bag, lv: buildLevel(villageBuild, 'workshop'), shop: buildLevel(villageBuild, 'shop'), money, send });
   else if (shopOpen === 'home') renderHomePanel(shopPanel, { lot: myLot, home: homeList.get(myLot)?.home ?? newHome(), bag, lv: buildLevel(villageBuild, 'workshop'), shop: buildLevel(villageBuild, 'shop'), money, send });
+  else if (shopOpen === 'town') renderDecorPanel(shopPanel, { v: villageBuild, hall: buildLevel(villageBuild, 'townhall'), shop: buildLevel(villageBuild, 'shop'), bag, money, send });
   else if (shopOpen === 'furn') renderFurnPanel(shopPanel, { bag, lv: buildLevel(villageBuild, 'workshop'), shop: buildLevel(villageBuild, 'shop'), money, tree: furnTree, setTree: (t) => { furnTree = t; renderShop(); }, send });
   else if (shopOpen === 'make') renderMakePanel(shopPanel, { bag, own: ownTools, lv: levelOf(myXp).lv, job: myJob, smith: buildLevel(villageBuild, 'smithy'), shop: buildLevel(villageBuild, 'shop'), money, arrows: local.arrows, bl: myBl, up: myUp, send });
 }
@@ -1490,10 +1773,10 @@ function closeShop() {
 let tutSkipped = store.get(sessionStorage, 'tutSkip') === '1'; // 숨기기는 이 탭에서만 (다시 들어오면 또 안내)
 let tutStep = 0;
 let tutSaved = -1; // 서버가 알려 준 값 (-1 = 아직 모름)
-const tutFlags = { hall: false, gave: false, hunted: false, chopped: false, homeIn: false, ack: false }; // 상태로 알 수 없는 것: 마을회관 · 다른 공사에 재료를 냈다 · 몬스터를 쓰러뜨렸다 · 마지막 안내를 읽었다
+const tutFlags = { hall: false, gave: false, hunted: false, chopped: false, homeIn: false, party: false, partyAck: false, ack: false }; // 상태로 알 수 없는 것: 마을회관 · 다른 공사에 재료를 냈다 · 몬스터를 쓰러뜨렸다 · 마지막 안내를 읽었다
 const tut = createTutorial($id('tutorial'), {
   onSkip: () => { tutSkipped = true; store.set(sessionStorage, 'tutSkip', '1'); renderTut(); },
-  onAck: () => { tutFlags.ack = true; renderTut(); },
+  onAck: (flag) => { tutFlags[flag] = true; renderTut(); },
 });
 function renderTut() {
   if (!me || tutSaved < 0) return;
@@ -1502,7 +1785,7 @@ function renderTut() {
   if (next > tutStep && tutStep >= tutSaved && next < TUT.length) toast(`✅ 잘했어요! 경험치 +${TUT_XP * (next - tutStep)} · 다음 튜토리얼: ${TUT[next].title}`);
   if (next >= TUT.length && tutStep < TUT.length && tutStep >= tutSaved) toast(`🎉 튜토리얼을 모두 마쳤어요! 경험치 +${TUT_XP * (next - tutStep)}`);
   tutStep = next;
-  tut.show(tutStep, tutSkipped);
+  tut.show(tutStep, tutSkipped || onRace || onArena); // 경주장에서는 튜토리얼 안내를 숨긴다
   renderQuests();
 }
 
@@ -1560,14 +1843,55 @@ renderDex();
 // 지금은 모험가 시절 액티브 스킬 '강타'(A) 하나. 이어 치는 중에 쓰면 휘두른 끝 자세에서 곧장 강타로 넘어간다
 const STRIKE_ANIMS = new Set(Object.values(SKILLS.strike.weapons));
 const skillCool = {}; // 스킬 id → 다시 쓸 수 있기까지 남은 시간(초)
-// 배운 스킬: 스킬 퀘스트를 깨서 서버가 넣어 준 것
-const knowsSkill = (s) => mySkills.some((k) => SKILLS[k] === s);
-// 오른쪽 Z 공격 버튼은 무기를 하나라도 가져야, A 강타 버튼은 무기가 있고 강타를 배웠어야 보인다 (처음에는 둘 다 없다)
+// 배운 스킬: 스킬 퀘스트를 깨서 서버가 넣어 준 것 · 퀘스트가 없는 직업 스킬(회전베기)은 그 직업으로 그 레벨이 되면 저절로
+const skillId = (s) => Object.keys(SKILLS).find((k) => SKILLS[k] === s);
+const knowsSkill = (s) => knowsSkillOf(skillId(s), mySkills, myJob, levelOf(myXp).lv);
+// 스킬 칸: A·S·D·F 네 키(화면 버튼도 넷)에 액티브 스킬을 하나씩 넣는다. 스킬 창(K)에서 고르고, 이 기기에 기억한다
+// 처음(고른 적 없음)에는 A 강타 · S 회전베기. 패시브는 칸에 넣지 않아도 배우면 늘 켜진다
+const SLOT_KEYS = ['A', 'S', 'D', 'F'];
+const slotBtns = SLOT_KEYS.map((k, i) => $id(`slot-btn-${i}`));
+const skillSlots = (() => {
+  let v = null;
+  try { v = JSON.parse(store.get(localStorage, 'skillSlots') ?? 'null'); } catch { /* 처음 */ }
+  const ok = (id) => (typeof id === 'string' && SKILLS[id]?.type === 'active' ? id : null);
+  return Array.isArray(v) ? SLOT_KEYS.map((k, i) => ok(v[i])) : ['strike', 'whirl', null, null];
+})();
+const saveSlots = () => store.set(localStorage, 'skillSlots', JSON.stringify(skillSlots));
+const slotKey = (id) => SLOT_KEYS[skillSlots.indexOf(id)] ?? null; // 그 스킬을 넣은 키 (없으면 null)
+// 스킬 창에서 칸 고르기: 같은 칸을 또 누르면 빼고, 다른 칸에 있던 같은 스킬은 옮긴다
+function setSlot(i, id) {
+  if (skillSlots[i] === id) skillSlots[i] = null;
+  else {
+    const was = skillSlots.indexOf(id);
+    if (was >= 0) skillSlots[was] = null;
+    skillSlots[i] = id;
+  }
+  saveSlots();
+  showCombatBtns();
+  renderSkills();
+}
+// 키를 누름: 그 칸의 스킬을 쓴다. 누른 키를 기억해 둔다 (활·지팡이 강타는 그 키를 떼는 것을 본다)
+function useSlot(i) {
+  const id = skillSlots[i];
+  if (!id) { toast(`${SLOT_KEYS[i]} 칸이 비어 있어요. 스킬 창(K)에서 넣을 스킬을 골라요`); return; }
+  local.skillKey = `skill${i + 1}`;
+  useSkill(id);
+}
+// 오른쪽 Z 공격 버튼은 무기를 하나라도 가져야, 스킬 칸 버튼은 무기가 있고 그 칸 스킬을 배웠어야 보인다 (처음에는 모두 없다)
 const attackBtn = document.querySelector('#actions [data-key="KeyZ"]');
+const skillBtnState = []; // 칸마다 마지막으로 그린 대기 시간 표시
 function showCombatBtns() {
   const armed = ownTools.some((t) => WEAPONS.includes(t));
   attackBtn.classList.toggle('hidden', !armed);
-  $id('skill-btn').classList.toggle('hidden', !armed || !knowsSkill(SKILLS.strike));
+  slotBtns.forEach((btn, i) => {
+    const s = SKILLS[skillSlots[i]];
+    const on = armed && !!s && knowsSkill(s);
+    btn.classList.toggle('hidden', !on);
+    if (!on) return;
+    btn.innerHTML = `${s.icon}<span>${SLOT_KEYS[i]} ${s.name}</span><b></b>`;
+    btn.title = `${s.name}: ${s.desc}`;
+    skillBtnState[i] = ''; // 대기 시간 표시를 새로 그린다
+  });
 }
 showCombatBtns();
 const WEAPON_NAMES = { club: '몽둥이', woodSword: '목검', dagger: '단검', bow: '활', staff: '지팡이' };
@@ -1577,7 +1901,8 @@ const weaponList = (s) => Object.keys(s.weapons).map((w) => WEAPON_NAMES[w]).joi
 function useSkill(id) {
   const s = SKILLS[id];
   if (!me || !s || s.type !== 'active' || local.hurt > 0) return;
-  if (!knowsSkill(s)) { toast(`${s.name}은(는) 아직 배우지 않았어요. 퀘스트(J)를 살펴봐요`); return; }
+  if (onArena) { toast('🏹 대결장에서는 스킬을 쓸 수 없어요'); return; }
+  if (!knowsSkill(s)) { toast(SKILL_QUESTS[id] ? `${s.name}은(는) 아직 배우지 않았어요. 퀘스트(J)를 살펴봐요` : `${s.name}은(는) ${JOBS[s.job].name} Lv ${s.lv}이 되면 저절로 배워요`); return; }
   const anim = s.weapons[TOOLS[local.tool]];
   if (!anim) { toast(`${s.name}은(는) ${weaponList(s)}을 들어야 쓸 수 있어요`); return; }
   if ((skillCool[id] ?? 0) > 0) { toast(`${s.name}: ${Math.ceil(skillCool[id])}초 뒤에 다시 쓸 수 있어요`); return; }
@@ -1589,7 +1914,7 @@ function useSkill(id) {
     const bowReady = bow && (local.act === ANIM.BOW_AIM || (local.act === ANIM.BOW_SHOT && el >= REDRAW_AT));
     if (!bowReady && (!NEXT_SWING[local.act] || el < COMBO_AT[local.act])) return;
   }
-  if (bow && local.arrows <= 0) { toast('화살통이 비었어요. 작업대에서 화살을 만들어 봐요'); return; }
+  if (bow && local.arrows <= 0) { toast(emptyQuiver()); return; }
   if (local.fishing) stopFishing();
   if (!useMana(skillCost(s, anim))) return; // 활은 화살을 놓을 때 꺼낸다 (updateMe)
   skillCool[id] = s.cool;
@@ -1620,21 +1945,23 @@ function chargeFx(char, anim) {
   const tip = socket.getObjectByName(C.tip) ?? socket;
   FX.gather((out) => (C.off ? tip.localToWorld(out.set(...C.off)) : tip.getWorldPosition(out)), { dur: C.dur, rate: C.rate, life: C.life ?? 0.13, radius: C.radius ?? [0.9, 1.5], colors: C.colors, alive: () => char.anim === anim });
 }
-// 매 장면: 대기 시간을 줄이고, A 버튼에 남은 시간과 지금 쓸 수 있는지를 보여 준다
-const skillBtn = $id('skill-btn');
-let skillBtnState = '';
+// 매 장면: 대기 시간을 줄이고, 스킬 칸 버튼마다 남은 시간과 지금 쓸 수 있는지를 보여 준다
 function updateSkills(dt) {
   for (const k in skillCool) skillCool[k] = Math.max(0, skillCool[k] - dt);
-  const s = SKILLS.strike;
-  const left = skillCool.strike ?? 0;
-  const anim = s.weapons[TOOLS[local.tool]];
-  const ready = !!anim && left <= 0 && (anim === ANIM.STRIKE_STAFF || stats.mp >= s.mp) && (local.tool !== BOW || local.arrows > 0);
-  const state = `${Math.ceil(left * 20)}|${ready}`;
-  if (state === skillBtnState) return;
-  skillBtnState = state;
-  skillBtn.style.setProperty('--cd', `${(left / s.cool) * 360}deg`);
-  skillBtn.classList.toggle('dim', !ready);
-  skillBtn.querySelector('b').textContent = left > 0 ? Math.ceil(left) : '';
+  for (const [i, btn] of slotBtns.entries()) {
+    const id = skillSlots[i];
+    const s = SKILLS[id];
+    if (!s || btn.classList.contains('hidden')) continue;
+    const left = skillCool[id] ?? 0;
+    const anim = s.weapons[TOOLS[local.tool]];
+    const ready = !!anim && left <= 0 && stats.mp >= skillCost(s, anim) && (local.tool !== BOW || local.arrows > 0);
+    const state = `${Math.ceil(left * 20)}|${ready}`;
+    if (state === skillBtnState[i]) continue;
+    skillBtnState[i] = state;
+    btn.style.setProperty('--cd', `${(left / s.cool) * 360}deg`);
+    btn.classList.toggle('dim', !ready);
+    btn.querySelector('b').textContent = left > 0 ? Math.ceil(left) : '';
+  }
 }
 // 스킬 창 (K): 액티브·패시브로 나눠 보여 준다
 const skillPanel = $id('skill-panel');
@@ -1651,24 +1978,38 @@ function renderSkills() {
     const id = Object.keys(SKILLS).find((k) => SKILLS[k] === s);
     const q = SKILL_QUESTS[id];
     const lv = levelOf(myXp).lv;
-    // 아직 못 배운 스킬: 퀘스트 진행을 보여 준다 (모험가 스킬은 전직하면 사라진다)
-    const quest = on || !q ? ''
+    const kills = s.type === 'passive' ? myPassiveKills : myQuestKills;
+    // 아직 못 배운 스킬: 퀘스트 진행을 보여 준다 (모험가 스킬은 전직하면 사라진다, 직업 패시브는 전직한 뒤에 열린다)
+    const quest = on ? '' : !q ? `<div class="skill-meta"><span>${JOBS[s.job].name}${myJob === s.job ? '' : '로 전직한 뒤'} Lv ${s.lv}이 되면 저절로 배워요</span></div>`
       : s.job === '' && myJob ? '<div class="skill-meta"><span>모험가 스킬이라 전직한 뒤에는 못 써요</span></div>'
-        : lv < s.lv ? `<div class="skill-meta"><span>Lv ${s.lv}에 스킬 퀘스트가 열려요</span></div>`
-          : `<div class="skill-meta"><span>📜 퀘스트: Lv ${q.mon[0]}~${q.mon[1]} 몬스터 ${Math.min(myQuestKills, q.n)} / ${q.n}</span><span>${ownTools.includes(q.need) ? '✔' : '✖'} ${q.needName} 가지기</span></div>`;
+        : s.job && myJob !== s.job ? `<div class="skill-meta"><span>${JOBS[s.job].name} 전직 뒤 Lv ${s.lv}에 스킬 퀘스트가 열려요</span></div>`
+          : lv < s.lv ? `<div class="skill-meta"><span>Lv ${s.lv}에 스킬 퀘스트가 열려요</span></div>`
+            : s.type === 'passive' ? `<div class="skill-meta"><span>📜 퀘스트: ${passiveTask(q, kills)}</span></div>`
+              : `<div class="skill-meta"><span>📜 퀘스트: Lv ${q.mon[0]}~${q.mon[1]} 몬스터 ${Math.min(kills, q.n)} / ${q.n}</span>${q.need ? `<span>${ownTools.includes(q.need) ? '✔' : '✖'} ${q.needName} 가지기</span>` : ''}</div>`;
     const meta = s.type === 'active'
-      ? `<span>마나 ${s.mp}</span><span>다시 쓰기까지 ${s.cool}초</span><span>피해 ${s.power}배</span><span>${weaponList(s)}</span>`
-      : '';
+      ? `<span>마나 ${s.mp}</span><span>다시 쓰기까지 ${s.cool}초</span><span>피해 ${s.power}배${s.hits ? ` × ${s.hits}번` : ''}</span><span>${weaponList(s)}</span>`
+      : `<span>${s.effect}</span>`;
+    // 배운 액티브 스킬: 넣을 키(A·S·D·F)를 고르는 단추 (누른 칸에 넣고, 또 누르면 뺀다)
+    const k = s.type === 'active' ? slotKey(id) : null;
+    const slots = on && s.type === 'active'
+      ? `<div class="skill-slots"><span>단축키</span>${SLOT_KEYS.map((key, i) => `<button type="button" data-slot="${i}" data-skill="${id}" class="${skillSlots[i] === id ? 'on' : ''}" title="${skillSlots[i] && skillSlots[i] !== id ? `지금은 ${SKILLS[skillSlots[i]].name}` : ''}">${key}</button>`).join('')}</div>` : '';
     return `<div class="skill-card${on ? '' : ' locked'}">
-      <div class="skill-ico">${s.icon}${s.key ? `<kbd>${s.key}</kbd>` : ''}</div>
+      <div class="skill-ico">${s.icon}${k ? `<kbd>${k}</kbd>` : ''}</div>
       <div class="skill-body"><div class="skill-name">${s.name} <small>${JOBS[s.job].name} · Lv ${s.lv}${on ? ' · 배움' : ' · 아직 못 배움'}</small></div>
-        <div class="skill-desc">${s.desc}</div>${meta ? `<div class="skill-meta">${meta}</div>` : ''}${quest}</div></div>`;
+        <div class="skill-desc">${s.desc}</div>${meta ? `<div class="skill-meta">${meta}</div>` : ''}${slots}${quest}</div></div>`;
   };
-  skillPanel.innerHTML = `<h3>⚡ 스킬 <small>(K)</small></h3>${Object.entries(SKILL_TYPES).map(([type, label]) => {
-    const list = Object.values(SKILLS).filter((s) => s.type === type);
+  skillPanel.innerHTML = `<h3>⚡ 스킬 <small>(K)</small></h3><p class="inv-help">액티브 스킬은 A·S·D·F 중 넣을 키를 골라요. 패시브 스킬은 배우면 늘 켜져 있어요.</p>${Object.entries(SKILL_TYPES).map(([type, label]) => {
+    // 직업 스킬(패시브·회전베기)은 전직했으면 내 직업 것만, 모험가면 네 직업 것을 모두 미리 보여 준다 (모험가 스킬 강타는 늘)
+    const list = Object.values(SKILLS).filter((s) => s.type === type && (s.job === '' || !myJob || s.job === myJob));
     return `<h4>${label} 스킬 <small>${type === 'active' ? '(키를 눌러 써요)' : '(배우면 늘 저절로 켜져요)'}</small></h4>${list.length ? list.map(card).join('') : '<p class="inv-help">아직 없어요</p>'}`;
   }).join('')}`;
 }
+
+// 스킬 창의 단축키 단추: 그 칸에 그 스킬을 넣는다 (또 누르면 뺀다)
+skillPanel.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-slot]');
+  if (b && SKILLS[b.dataset.skill]) setSlot(Number(b.dataset.slot), b.dataset.skill);
+});
 
 // ── 퀘스트 창 (J): 튜토리얼 · 강타 스킬 퀘스트 · 전직 퀘스트를 따로 보여 준다 ──
 const questPanel = $id('quest-panel');
@@ -1697,6 +2038,16 @@ function renderQuests() {
       : myJob ? '<p>전직하면 모험가 스킬은 쓰지 않아요.</p>'
         : lv < SKILLS.strike.lv ? `<p>🔒 Lv ${SKILLS.strike.lv}에 열려요.</p>`
           : `<p>Lv ${q.mon[0]}~${q.mon[1]} 몬스터 ${Math.min(myQuestKills, q.n)} / ${q.n}</p>${bar(myQuestKills, q.n)}<p>${ownTools.includes(q.need) ? '✔' : '✖'} ${q.needName} 가지기</p>`);
+  // 직업 패시브 스킬 퀘스트 (전직한 뒤 Lv 15에 열림)
+  const pid = passiveId(myJob);
+  const ps = pid && SKILLS[pid];
+  const pq = pid && SKILL_QUESTS[pid];
+  const passiveOn = !!pid && mySkills.includes(pid);
+  const passiveHtml = !ps ? card(false, '✨ 패시브 스킬 퀘스트', '잠김', `<p>🔒 전직한 뒤 Lv ${PASSIVE_LV}에 열려요.</p>`)
+    : card(passiveOn, `${ps.icon} ${ps.name} 스킬 퀘스트`, passiveOn ? '완료' : `Lv ${PASSIVE_LV}`,
+      passiveOn ? `<p>${ps.name} 스킬을 배웠어요! (${ps.effect})</p>`
+        : lv < PASSIVE_LV ? `<p>🔒 Lv ${PASSIVE_LV}에 열려요. 배우면 ${ps.effect}</p>`
+          : `<p>${passiveTask(pq, myPassiveKills)}</p>${bar(myPassiveKills, pq.n)}<p class="inv-help">${pq.tip}</p><p>배우면 ${ps.effect}</p>`);
   // 전직 퀘스트
   const jobHtml = card(!!myJob, '🌟 전직 퀘스트', myJob ? '완료' : `Lv ${JOB_LEVEL}`,
     myJob ? `<p>${JOBS[myJob].name} 전직을 마쳤어요!</p>`
@@ -1713,7 +2064,7 @@ function renderQuests() {
         const ok = myHq & (1 << i) || q.done(myHome);
         return `<li class="${ok ? 'ok' : ''}">${ok ? '✔' : workLv < q.lv ? '🔒' : '·'} ${q.icon} ${q.title}${ok ? '' : `<small>${workLv < q.lv ? `가구 공방 Lv${q.lv}에 열려요` : q.text}</small>`}</li>`;
       }).join('')}</ul><p>단계마다 경험치 +30</p>`);
-  questPanel.innerHTML = `<h3>📜 퀘스트 <small>(J)</small></h3>${tutHtml}${homeHtml}${skillHtml}${jobHtml}`;
+  questPanel.innerHTML = `<h3>📜 퀘스트 <small>(J)</small></h3>${tutHtml}${homeHtml}${skillHtml}${jobHtml}${passiveHtml}`;
   const again = questPanel.querySelector('[data-tut-again]');
   if (again) again.onclick = () => { tutSkipped = false; store.set(sessionStorage, 'tutSkip', '0'); renderTut(); };
 }
@@ -1743,9 +2094,10 @@ function renderInfo() {
     ${row('HP 회복', `${ab.hpRegen.toFixed(1)} / 초`)}${row('MP 회복', `${ab.mpRegen.toFixed(1)} / 초`)}
     ${row(`공격력 (${WEAPON_NAMES[job.weapon]})`, `${atkOf(true, job.weapon).toFixed(1)}${WEAPON_MULT[job.weapon] !== 1 ? ` <small>(무기 ×${WEAPON_MULT[job.weapon]})</small>` : ''}`)}
     ${row('피해 범위', `${Math.round(atkOf(true, job.weapon) * (1 - ab.spread))} ~ ${Math.round(atkOf(true, job.weapon) * (1 + ab.spread))} <small>(±${Math.round(ab.spread * 100)}%)</small>`)}
-    ${row('방어력', `${ab.def.toFixed(1)} <small>(받는 피해 −${Math.round((1 - defCut(ab.def)) * 100)}%)</small>`)}
+    ${row('방어력', `${ab.def.toFixed(1)} <small>(받는 피해 −${Math.round((1 - defCut(ab.def) * ab.hurt) * 100)}%)</small>`)}
     ${row('치명타 확률', pct(ab.crit))}${row('치명타 피해', `${ab.critMult.toFixed(2)}배`)}
     ${row('빗나감', pct(ab.miss))}${row('다시 구르기까지', `${ab.dodgeCool.toFixed(2)}초`)}
+    ${row('패시브', ab.passive ? `${ab.passive.icon} ${ab.passive.name} <small>(${ab.passive.effect})</small>` : `<small>${myJob ? `Lv ${PASSIVE_LV} 스킬 퀘스트로 배워요` : `전직한 뒤 Lv ${PASSIVE_LV} 스킬 퀘스트로 배워요`}</small>`)}
     <h4>생활</h4>
     ${row('🐟 낚은 물고기', caught(FISH))}${row('🦋 잡은 곤충', caught(BUGS))}`;
 }
@@ -1881,6 +2233,10 @@ function swingNet(target) {
   local.netCaught = null; // 이번 휘두르기에 그물에 걸린 곤충 (잡는 순간 연출용)
   local.netBlocked = false; // 그물이 나무·분수 같은 단단한 것에 턱 막혔는지
   local.netSent = false; // 그물이 지나간 길을 서버에 이미 보냈는지 (막히면 그 자리에서 바로 보낸다)
+  local.netSeen = 0; // 이미 검사한 채 마디 수 (새 마디가 생긴 장면에만 검사한다)
+  // 채가 닿을 수 있는 근처(4m)의 단단한 것만 한 번 골라 둔다: 매 장면 마을 전체(2천여 개)를 20번씩 훑으면 버벅인다
+  const near = (s) => Math.hypot(s.x - me.x, s.z - me.z) < 4 + (s.r ?? 0) + (s.seg ? 1 : 0);
+  local.netSolids = [...(inField(me.x, me.z) ? FIELD_SOLIDS : VILLAGE_SOLIDS), ...spotSolids()].filter(near);
 }
 const NET_LOW_Y = 0.5; // 이보다 낮은 곤충은 발 앞을 위에서 덮고
 const NET_HIGH_Y = 1.6; // 이보다 높으면 머리 위로 쓴다
@@ -1992,17 +2348,18 @@ function checkNetCatch() {
   // 채 전체(자루 가운데 → 그물 테 끝)를, 지난 장면에서 이번 장면까지 몇 걸음으로 나눠 본다
   // (빠르게 휘두르면 한 장면에 많이 움직여 끝 한 점만 보면 얇은 기둥을 뚫고 지나간다)
   const segs = me.netSegs;
+  if (segs?.length === local.netSeen) return; // 이번 장면에 채가 새로 지나간 마디가 없다
+  local.netSeen = segs?.length ?? 0;
   if (segs?.length) {
     const s1 = segs[segs.length - 1];
     const s0 = segs[segs.length - 2] ?? s1;
-    const extra = spotSolids();
     const lerp = (p, q, t) => p.map((v, n) => v + (q[n] - v) * t);
     for (let k = 1; k <= 4; k++) {
       const base = lerp(s0[0], s1[0], k / 4);
       const tip = lerp(s0[1], s1[1], k / 4);
       for (const f of [0.45, 0.6, 0.75, 0.9, 1]) { // 자루 가운데부터 그물 테 끝까지 (손 가까이는 몸이라 빼고)
         const p = lerp(base, tip, f);
-        const s = solidAt(p[0], p[1] - me.groundY, p[2], extra, f > 0.8 ? NET_HOOP : 0.02);
+        const s = solidAt(p[0], p[1] - me.groundY, p[2], [], f > 0.8 ? NET_HOOP : 0.02, local.netSolids ?? undefined);
         if (s) { netBlocked(p, s); return; }
       }
     }
@@ -2040,12 +2397,73 @@ renderInv();
 
 // 활: 시위를 당기기 시작한다 (공격키를 떼면 updateMe 가 쏜다). 화살이 없으면 당기지 못한다
 // 화살 하나를 꺼낸다 (없으면 알려 주고 false)
+const emptyQuiver = () => (onArena ? '🏹 화살을 다시 채우는 중이에요' : '화살통이 비었어요. 작업대에서 화살을 만들어 봐요');
 function takeArrow() {
-  if (local.arrows <= 0) { toast('화살통이 비었어요. 작업대에서 화살을 만들어 봐요'); return false; }
+  if (local.arrows <= 0) { toast(emptyQuiver()); return false; }
   setArrows(local.arrows - 1);
   return true;
 }
+// 대결장 화살 채우기 시작 (가득이거나 이미 채우는 중이면 그대로)
+function duelReload() {
+  if (local.reloadAt || local.arrows >= DUEL_AMMO.n) return;
+  local.reloadAt = performance.now() + DUEL_AMMO.reload * 1000;
+  local.fpsAimAt = 0;
+}
+// 대결장 1인칭 조준: 화살은 메긴 채 시위는 놓고 있다가, 왼쪽을 꾹 누르면 시위를 뒤로 당기며 조준원(AIM_SPREAD)이 점점 작아지고,
+// 떼면 그 원 안 아무 곳으로 화살이 날아간다 (바로 떼면 큰 원 안 아무 곳)
+// max: 바로 쏠 때 퍼짐 (rad) · minPx: 끝까지 당겼을 때 조준원 반지름 (화면 px, 조준선 흰 원과 같은 크기) · time: 끝까지 당기는 초
+// walk·run·jump: 움직이면 조준원에 더하는 퍼짐 (rad. 앉아 걸으면 walk 의 반, 뛰어오른 동안은 jump). 끝까지 당겨도 더해진다
+const AIM_SPREAD = { max: 0.1, minPx: 10, time: 0.8, walk: 0.035, run: 0.09, jump: 0.12, drawn: 0.4 }; // drawn: 끝까지 당기면 움직임으로 커지는 몫이 이 배
+const tanHalf = () => Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+const pxToSpread = (px) => Math.atan(px / (innerHeight / 2) * tanHalf()); // 화면 가운데에서 px 만큼 → 각도
+const fpsDraw = () => (local.fpsAimAt ? THREE.MathUtils.smoothstep((performance.now() - local.fpsAimAt) / 1000, 0, AIM_SPREAD.time) : 0); // 당긴 정도 0~1
+const fpsSpread = () => THREE.MathUtils.lerp(AIM_SPREAD.max, pxToSpread(AIM_SPREAD.minPx), fpsDraw()) + (local.aimMove ?? 0) * THREE.MathUtils.lerp(1, AIM_SPREAD.drawn, fpsDraw());
+// 지금 움직이는 만큼의 퍼짐 (매 장면 부드럽게 따라간다: 멈추면 금방 다시 작아진다)
+function aimMoveStep(dt) {
+  const inp = input.read();
+  const want = jumpLift() > 0 ? AIM_SPREAD.jump : inp.mag <= 0 ? 0 : local.crouch ? AIM_SPREAD.walk / 2 : inp.run ? AIM_SPREAD.run : AIM_SPREAD.walk;
+  local.aimMove = (local.aimMove ?? 0) + (want - (local.aimMove ?? 0)) * Math.min(1, dt * 8);
+}
+// 매 장면: 떼었으면 쏜다 (앞 화살과 FPS.gap 은 띄운다. 채우는 중·쓰러짐이면 당기던 것을 푼다)
+const FPS_SHOTS = [ANIM.BOW_SHOT, ANIM.BOW_SHOT2, ANIM.CROUCH_SHOT, ANIM.CROUCH_SHOT2];
+function fpsAimStep() {
+  if (!local.fpsAimAt) return;
+  if (!fpsOn() || local.reloadAt || local.arrows <= 0) { local.fpsAimAt = 0; return; }
+  if (input.holding('attack')) return;
+  const shot = FPS_SHOTS.includes(local.act);
+  if ((local.actLeft > 0 && !shot) || local.hurt > 0 || performance.now() - (local.fpsShotAt ?? 0) < FPS.gap * 1000) return;
+  local.fpsShotSpread = fpsSpread();
+  local.fpsShotPower = fpsDraw(); // 덜 당기고 쏘면 피해도 적다 (duelDamage)
+  local.fpsAimAt = 0;
+  if (!takeArrow()) return;
+  local.fpsShotAt = performance.now();
+  fpsShoot();
+  // 쏘기 동작 (친구 화면에 보이게. 이어 쏘면 번갈아: 같은 동작이면 새로 쏜 줄 모른다). 앉아 있으면 무릎 꿇은 채 쏜다 (화살은 이미 낮은 눈높이에서 나갔다)
+  const [a, b] = local.crouch ? [ANIM.CROUCH_SHOT, ANIM.CROUCH_SHOT2] : [ANIM.BOW_SHOT, ANIM.BOW_SHOT2];
+  local.act = local.act === a && local.actLeft > 0 ? b : a;
+  local.actLeft = actTime(ANIM.BOW_SHOT);
+}
+// 대결장 1인칭 쏘기 (서든어택 활처럼): 눈에서 조준원 안 한 곳으로 아주 빠르게 곧게 날아가 닿은 자리에 꽂힌다
+// 떼는 순간 바로 쏜다: 쏘기 동작의 타격 시점에 쏘면, 걸으면서 쏠 때 걷기가 동작을 바로 끊어 화살만 줄고 안 나갔다
+function fpsShoot() {
+  // 눈 자리·보는 쪽은 카메라가 아니라 조준 값(lookYaw·fpsPitch)으로 구한다: 쏘는 순간은 장면 중간이라 카메라가 3인칭 쪽을 보고 있을 수 있다
+  // (그 카메라로 구하면 화살이 늘 발 앞 땅으로 꽂혔다)
+  const { eye, fwd, right, up } = fpsAim();
+  // 조준원 안 아무 곳 (원 안에 고르게): 가운데에서 spread 각도만큼 벗어난 쪽
+  const off = (local.fpsShotSpread ?? 0) * Math.sqrt(Math.random());
+  const th = Math.random() * Math.PI * 2;
+  const dir = fwd.multiplyScalar(Math.cos(off)).addScaledVector(right, Math.sin(off) * Math.cos(th)).addScaledVector(up, Math.sin(off) * Math.sin(th)).normalize();
+  const at = eye.addScaledVector(dir, 0.3); // 화살 꼬리 (눈 바로 앞, 조준선 위)
+  arrows.shoot(me, true, 0, false, local.fpsShotPower ?? 1, { at, dir, straight: true, view: true, speed: FPS.arrowSpeed });
+  room?.send('duelShot', [at.x, at.y, at.z, dir.x, dir.y, dir.z].map((n) => Math.round(n * 1000) / 1000)); // 친구 화면에도 같은 길로
+  fpsBow.shot();
+}
 function drawBow() {
+  // 대결장 1인칭: 누르면 당기기 시작 (쏘는 것은 뗄 때, fpsAimStep)
+  if (fpsOn()) {
+    if (!local.reloadAt && local.arrows > 0 && !local.fpsAimAt) local.fpsAimAt = performance.now();
+    return;
+  }
   // 점프 중이면 공중에서 대각선 아래로, 더블 점프 중이면 공중제비를 마치고 가파르게 아래로, 달리는 중이면 뒤돌아 쏜다 (모두 누르자마자 바로 쏜다)
   // 공격은 마우스 쪽이 아니라 캐릭터가 바라보는 방향 그대로 한다
   const el = actTime(local.act) - local.actLeft;
@@ -2071,10 +2489,152 @@ function drawBow() {
   const shotAgo = local.act === ANIM.BOW_SHOT ? actTime(ANIM.BOW_SHOT) - local.actLeft : Infinity;
   if (local.actLeft > 0 && shotAgo < REDRAW_AT) return; // 방금 쏜 시위가 아직 떨리는 중 (쏜 뒤 남은 동작은 끊고 바로 다시 당긴다)
   if (local.actLeft > 0 && local.act !== ANIM.BOW_SHOT) return;
-  if (local.arrows <= 0) { toast('화살통이 비었어요. 작업대에서 화살을 만들어 봐요'); return; }
+  if (local.arrows <= 0) { toast(emptyQuiver()); return; }
   if (local.fishing) stopFishing();
   local.act = ANIM.BOW_AIM;
   local.actLeft = actTime(ANIM.BOW_AIM);
+}
+
+// ── 새총: G를 누르고 있는 동안 겨누고(SLING_AIM), 떼면 쏜다(SLING_SHOT). 활처럼 화면 가운데 조준점에 풍선을 맞춰 쏴야 터진다 ──
+// 누르는 순간 카메라가 어깨 뒤로 와서 가장 가까운 풍선 쪽을 올려다본다. 그 뒤로는 방향키·마우스 끌기로 겨누는 곳을 옮긴다
+// minDraw: 이만큼(초)은 당겨야 쏜다 · turn: 방향키로 돌리는 빠르기(라디안/초) · drag: 마우스 1px 에 돌아가는 양
+// back·side·lift: 카메라가 눈에서 뒤·오른쪽·위로 떨어진 거리(m) · speed: 돌멩이 빠르기(m/초) · reach: 돌멩이가 날아가는 거리(m)
+// hitR: 풍선 다발 가운데에서 이만큼(m) 안을 지나면 맞음 · camIn/camOut: 카메라가 들어오고 돌아가는 시간(초) · holdCam: 쏜 뒤 조준 시점을 더 두는 시간(초)
+const SLING = { minDraw: 0.3, turn: 1.1, drag: 0.004, pitchMin: -0.2, pitchMax: 1.35, back: 3.2, side: 0.6, lift: 0.3, speed: 34, reach: 32, hitR: 0.95, camIn: 0.3, camOut: 0.45, holdCam: 0.5 };
+const SLINGS = new Set([ANIM.SLING_AIM, ANIM.SLING_SHOT]);
+const SLING_TOOL = TOOLS.indexOf('slingshot');
+// 화면 가운데 조준점
+const slingCross = document.createElement('div');
+slingCross.innerHTML = `<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">
+<g fill="none" stroke="#2b2b2b" stroke-width="4" stroke-linecap="round"><circle cx="20" cy="20" r="9"/><path d="M20 3v8M20 29v8M3 20h8M29 20h8"/></g>
+<g fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="20" cy="20" r="9"/><path d="M20 3v8M20 29v8M3 20h8M29 20h8"/></g>
+<circle cx="20" cy="20" r="1.8" fill="#ff5a5f"/></svg>`;
+slingCross.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:5;display:none';
+document.body.appendChild(slingCross);
+const aimRing = document.createElement('div'); // 대결장 1인칭 조준원 (style.css #aim-ring)
+aimRing.id = 'aim-ring';
+document.body.appendChild(aimRing);
+// 하늘 풍선이 화면에 그려진 자리 (둥근 지평선만큼 내려 그린다)
+const balloonVis = (p) => new THREE.Vector3(p.x, p.y - curveDrop(p.x, p.z), p.z);
+const wrapAng = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+// 겨누는 방향(yaw: 바라보는 쪽, pitch: 올려다보는 각)의 앞·오른쪽 방향
+const slingFwd = (a, v = new THREE.Vector3()) => v.set(Math.sin(a.yaw) * Math.cos(a.pitch), Math.sin(a.pitch), Math.cos(a.yaw) * Math.cos(a.pitch));
+// 조준선이 지나는 어깨 위 점 (카메라는 이 점에서 겨누는 방향 뒤쪽에 있어, 화면 가운데가 늘 이 점을 지나는 곧은 선이다)
+function slingPivot(a, v = new THREE.Vector3()) {
+  return v.set(me.x - Math.cos(a.yaw) * SLING.side, me.groundY + 1.55 + SLING.lift, me.z + Math.sin(a.yaw) * SLING.side);
+}
+function startSlingAim() {
+  if (toolBroken('slingshot')) { toast('새총이 부서졌어요. 작업장 작업대에서 새로 만들어 봐요'); return; }
+  if (local.actLeft > 0 || local.hurt > 0) return;
+  if (local.fishing) stopFishing();
+  holdTool(SLING_TOOL);
+  // 가장 가까운 풍선(새총이 닿는 거리 안) 쪽으로 시점을 돌린다. 없으면 바라보던 쪽 하늘을 조금 올려다본다
+  const a = { yaw: me.targetRot, pitch: 0.35, goal: null, t: 0 };
+  let best = BALLOON.range;
+  let near = null;
+  for (const p of balloonSpots.values()) {
+    const d = Math.hypot(p.x - me.x, p.z - me.z);
+    if (d < best) { best = d; near = p; }
+  }
+  if (near) {
+    const v = balloonVis(near);
+    const g = { yaw: Math.atan2(v.x - me.x, v.z - me.z), pitch: 0 };
+    for (let i = 0; i < 3; i++) { // 어깨 위 점이 방향에 따라 조금 옮겨 가므로 두세 번 맞춘다
+      const o = slingPivot(g);
+      g.yaw = Math.atan2(v.x - o.x, v.z - o.z);
+      g.pitch = Math.atan2(v.y - o.y, Math.hypot(v.x - o.x, v.z - o.z));
+    }
+    g.pitch = THREE.MathUtils.clamp(g.pitch, SLING.pitchMin, SLING.pitchMax);
+    a.goal = g;
+  }
+  local.slingAim = a;
+  local.slingRay = null;
+  local.act = ANIM.SLING_AIM;
+  local.actLeft = actTime(ANIM.SLING_AIM);
+}
+// 겨누는 동안: 처음엔 풍선 쪽으로 스르르 돌아가고, 방향키를 누르면 좌우·위아래로 천천히 옮긴다. 캐릭터도 그쪽으로 돌아선다
+function slingAimTurn(inp, dt) {
+  const a = local.slingAim;
+  if (!a) return;
+  a.t += dt;
+  if (a.goal && (inp.mag > 0 || a.t > 1)) a.goal = null;
+  if (a.goal) {
+    const k = 1 - Math.exp(-dt * 9);
+    a.yaw += wrapAng(a.goal.yaw - a.yaw) * k;
+    a.pitch += (a.goal.pitch - a.pitch) * k;
+  }
+  if (inp.mag > 0 && local.hurt <= 0) {
+    a.yaw -= inp.x * SLING.turn * dt;
+    a.pitch -= inp.z * SLING.turn * 0.8 * dt;
+  }
+  a.pitch = THREE.MathUtils.clamp(a.pitch, SLING.pitchMin, SLING.pitchMax);
+  me.setPose(me.x, me.z, a.yaw);
+}
+// 점 p 와 선분 a-b 사이 거리
+function segDist(a, b, p) {
+  const ab = b.clone().sub(a);
+  const t = THREE.MathUtils.clamp(p.clone().sub(a).dot(ab) / Math.max(1e-9, ab.lengthSq()), 0, 1);
+  return a.clone().addScaledVector(ab, t).distanceTo(p);
+}
+// 고무줄을 놓는 순간 돌멩이가 날아간다. 내가 쏜 것은 조준점(화면 가운데 선)을 따라 곧게 날아가 풍선을 지나면 팡 (서버에 알림)
+function slingShoot(char, from) {
+  if (char === me && local.slingRay) {
+    const { o, d } = local.slingRay;
+    local.slingRay = null;
+    wearTool('slingshot');
+    // 조준선(화면 가운데를 지나는 곧은 선) 위, 쳐든 새총 옆 어깨 위 점에서 출발해 그 선을 그대로 따라간다.
+    // 손에서 비스듬히 쏘면 화면에서 옆으로 꺾여 들어오는 것처럼 보여 조준한 곳으로 안 가는 듯 보인다
+    const t0 = local.slingAim ? Math.max(0, slingPivot(local.slingAim).sub(o).dot(d)) : SLING.back;
+    const start = o.clone().addScaledVector(d, t0);
+    const end = start.clone().addScaledVector(d, SLING.reach);
+    village.shots.shoot(start, () => end, null, SLING.speed, {
+      straight: true,
+      step: (p0, p1) => {
+        if (Math.hypot(p1.x - me.x, p1.z - me.z) > BALLOON.range + 1) return true; // 새총이 닿는 거리 밖
+        for (const [id, p] of balloonSpots) if (segDist(p0, p1, balloonVis(p)) < SLING.hitR) { room?.send('pop', id); return true; }
+        return false;
+      },
+    });
+    return;
+  }
+  // 다른 학생이 쏜 것: 앞쪽(좌우 35도 안)에 풍선이 있으면 그쪽으로, 없으면 바라보는 쪽 하늘로 (보이기만, 맞았는지는 서버가 알려 줌)
+  let to = null;
+  let best = BALLOON.range + 2;
+  for (const p of balloonSpots.values()) {
+    const d = Math.hypot(p.x - char.x, p.z - char.z);
+    if (d < best && Math.abs(wrapAng(Math.atan2(p.x - char.x, p.z - char.z) - char.targetRot)) < 0.6) { best = d; to = balloonVis(p); }
+  }
+  if (!to) to = from.clone().add(new THREE.Vector3(Math.sin(char.targetRot) * 12, 8, Math.cos(char.targetRot) * 12));
+  const dir = to.sub(from).normalize();
+  const end = from.clone().addScaledVector(dir, SLING.reach);
+  village.shots.shoot(from, () => end, null, SLING.speed, { straight: true, step: (p0, p1) => Math.hypot(p1.x - char.x, p1.z - char.z) > BALLOON.range + 1 });
+}
+// 겨누는 동안의 카메라: 어깨 뒤에서 겨누는 쪽을 본다. k(0~1)로 보통 카메라와 섞어 스르르 들어오고 나간다
+const slingCamPos = new THREE.Vector3();
+const slingCamLook = new THREE.Vector3();
+function slingCamera(normalLook, realDt) {
+  const on = me && local.slingAim && SLINGS.has(local.act) && local.actLeft > 0;
+  if (on) local.slingHold = SLING.holdCam;
+  else local.slingHold = Math.max(0, (local.slingHold ?? 0) - realDt);
+  const want = on || local.slingHold > 0 ? 1 : 0;
+  local.slingK = THREE.MathUtils.clamp((local.slingK ?? 0) + (want ? realDt / SLING.camIn : -realDt / SLING.camOut), 0, 1);
+  slingCross.style.display = on && local.act === ANIM.SLING_AIM && local.slingK > 0.6 ? 'block' : 'none';
+  if (me) me.label.visible = local.slingK < 0.3; // 어깨 뒤 카메라에 바짝 붙은 내 이름표가 하늘을 가리지 않게
+  if (!on && !local.slingK) local.slingAim = null; // 카메라까지 다 돌아왔으면 겨누기를 잊는다
+  if (!local.slingK || !local.slingAim || !me) return false;
+  const a = local.slingAim;
+  // 겨누는 동안은 보통 카메라도 등 뒤로 데려가, 끝나고 돌아올 때 덜컥 돌지 않게 한다
+  if (on) camGoal.yaw = cam.yaw + wrapAng(a.yaw + Math.PI - cam.yaw);
+  const f = slingFwd(a);
+  const o = slingPivot(a);
+  // 많이 올려다보면 카메라가 땅 밑으로 가지 않게 뒤로 덜 뺀다 (조준선은 그대로 어깨 위 점을 지난다)
+  const back = f.y > 0.05 ? Math.min(SLING.back, (o.y - me.groundY - 0.35) / f.y) : SLING.back;
+  slingCamPos.copy(o).addScaledVector(f, -back);
+  slingCamLook.copy(o).addScaledVector(f, 12);
+  const k = THREE.MathUtils.smoothstep(local.slingK, 0, 1);
+  camera.position.lerp(slingCamPos, k);
+  camera.lookAt(normalLook.lerp(slingCamLook, k));
+  return true;
 }
 
 // ── 삽: 앞 땅(DIG_AHEAD)을 보고 할 일을 고른다. 가까이 구덩이가 있으면 덮고, 앞에 바위가 있으면 치고(여러 번 치면 깨짐),
@@ -2118,6 +2678,22 @@ function sitOn(i) {
   local.sitting = { i, t: 0, from: [me.x, me.z], to: [t.x + Math.sin(rot) * f, t.z + Math.cos(rot) * f], rot, armed: false };
 }
 const CHAIR_SEAT = 0.1; // 앉았을 때 몸 기준점이 자리 가운데보다 앞에 나오는 거리 (m)
+// 마을 꾸밈 의자(벤치·그루터기·모닥불 둘레)에 앉기 (shared/decor.js decorSeats): 자리 방향을 보고 앉는다. 방향키를 누르면 일어난다
+function sitDecor(seat) {
+  me.setPose(me.x, me.z, seat.rot);
+  local.sitting = { seat: seat.key, t: 0, from: [me.x, me.z], to: [seat.x + Math.sin(seat.rot) * CHAIR_SEAT, seat.z + Math.cos(seat.rot) * CHAIR_SEAT], rot: seat.rot, armed: false };
+}
+// 친구가 앉아 있는 꾸밈 의자 자리 (같은 자리에 겹쳐 앉지 않게)
+function takenSeats() {
+  const out = new Set();
+  if (!villageBuild?.decor) return out;
+  for (const { char } of others.values()) {
+    if (char.anim !== ANIM.SIT && char.anim !== ANIM.SIT_DOWN) continue;
+    const s = seatNear(char.x, char.z, villageBuild.decor, out, 0.35);
+    if (s) out.add(s.key);
+  }
+  return out;
+}
 // 미용실 의자에 앉기: 오른쪽 벽 거울을 보고 앉고 머리·얼굴 창을 연다. 방향키를 누르면 일어나 창을 닫는다
 function sitChair(i) {
   const [cx, cz] = SALON_CHAIRS[i];
@@ -2128,6 +2704,14 @@ function sitChair(i) {
   $id('salon-panel').classList.remove('hidden');
 }
 function standUp() {
+  if (local.sitting.seat !== undefined) {
+    const { to, rot } = local.sitting;
+    local.sitting = null;
+    let [x, z] = to;
+    for (let k = 0; k < 20 && villageBuild && decorSolid(x, z, villageBuild.decor, PLAYER_RADIUS); k++) { x += Math.sin(rot) * 0.1; z += Math.cos(rot) * 0.1; }
+    me.setPose(x, z, rot);
+    return;
+  }
   if (local.sitting.chair !== undefined) {
     const [cx, cz] = SALON_CHAIRS[local.sitting.chair];
     local.sitting = null;
@@ -2275,7 +2859,7 @@ $id('chat-min').addEventListener('click', () => {
 if (chatBox.classList.contains('min')) $id('chat-min').textContent = '＋';
 $id('unstuck-btn').addEventListener('click', () => room?.send('unstuck')); // 끼임 탈출 (서버가 빈 자리를 찾아 'fix'로 옮겨 줌)
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { for (const p of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, $id('look-panel')]) p.classList.add('hidden'); if (local.sitting?.chair !== undefined) standUp(); closeBuild(); tossBox?.classList.add('hidden'); }
+  if (e.key === 'Escape') { for (const p of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, $id('look-panel'), $id('party-panel')]) p.classList.add('hidden'); if (local.sitting?.chair !== undefined) standUp(); closeBuild(); tossBox?.classList.add('hidden'); }
 });
 // 가방 칸을 게임 화면(땅)으로 끌어다 놓으면 하나를 발 옆에 버린다. 다른 친구도 주울 수 있고 3분 뒤 사라진다 (도구·화살은 못 버림)
 canvas.addEventListener('dragover', (e) => e.preventDefault());
@@ -2337,7 +2921,7 @@ ui.inv.addEventListener('click', (e) => {
 // 펼치는 칸(우리반 진행상황·조작키)의 ✕: 접는다
 for (const b of document.querySelectorAll('details > .win-x')) b.addEventListener('click', () => { b.parentNode.open = false; });
 // 창마다 오른쪽 위 ✕ 닫기 버튼. 창 내용을 innerHTML 로 다시 그리면 버튼이 지워지므로 그때마다 다시 붙인다
-for (const [panel, close] of [[ui.inv], [dexPanel], [infoPanel], [skillPanel], [questPanel], [$id('look-panel')], [buildPanel, closeBuild], [shopPanel, closeShop]]) {
+for (const [panel, close] of [[ui.inv], [dexPanel], [infoPanel], [skillPanel], [questPanel], [$id('look-panel')], [$id('party-panel')], [buildPanel, closeBuild], [shopPanel, closeShop]]) {
   const x = document.createElement('button');
   x.type = 'button';
   x.className = 'win-x';
@@ -2407,7 +2991,7 @@ function makeDraggable(panel, { fixed = false } = {}) {
   addEventListener('pointerup', end);
   addEventListener('pointercancel', end);
 }
-for (const panel of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, $id('look-panel'), $id('salon-panel'), $id('build-panel')]) makeDraggable(panel);
+for (const panel of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, $id('look-panel'), $id('salon-panel'), $id('build-panel'), $id('party-panel')]) makeDraggable(panel);
 for (const panel of [$id('progress-list'), $id('keys-list')]) makeDraggable(panel, { fixed: true });
 addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.isComposing || document.activeElement === chatInput) return;
@@ -2421,11 +3005,14 @@ const input = createInput({
     if (!me) return;
     if (name === 'attack') name = clickAction();
     if (!name) return;
-    if (name === 'skill1') { useSkill('strike'); return; } // A: 강타
+    if (name === 'menu') { if (onArena) openFpsMenu('main'); return; } // 대결장 메뉴 버튼 (Esc 와 같음)
+    if (name === 'crouch') return; // 대결장 앉기: 누르고 있는 동안 (updateMe 가 본다)
+    if (/^skill[1-4]$/.test(name)) { useSlot(Number(name[5]) - 1); return; } // A·S·D·F: 스킬 칸
     if (name === 'skills') { toggleSkillPanel(); return; } // K: 스킬 창
     if (name === 'quests') { toggleQuestPanel(); return; } // J: 퀘스트 창
     if (name === 'behind') { local.recenter = me.targetRot + Math.PI; return; } // V: 누른 순간 보던 쪽의 등 뒤로 스르르 (그 뒤에 돌아도 따라가지 않음)
     if (name === 'jump') {
+      if (onArena) { if (!inAir() && local.hurt <= 0 && !local.crouch) startAct(ANIM.JUMP); return; } // 대결장: 점프만 (공중제비 없음, 앉아서는 못 뜀)
       // 더블 점프: 떠 있는 동안 한 번 더 누르면 앞으로 공중제비
       const up = actTime(ANIM.JUMP) - local.actLeft;
       if (local.act === ANIM.JUMP && local.actLeft > 0 && up > 0.12 && up < 0.7) {
@@ -2434,6 +3021,7 @@ const input = createInput({
       } else startAct(ANIM.JUMP);
     }
     else if (name === 'dodge') {
+      if (onArena) return; // 대결장: 구르기 없음 (스페이스바는 점프)
       // 맞는 중·쿨타임·떠 있는 동안(점프·공중 공격·내리찍기 착지 전)에는 못 한다.
       // 땅에서 하는 공격은 휘두르는 도중이라도 끊고 바로 구른다 (끊긴 공격은 맞히지 않는다)
       // 방향키(조이스틱)를 누르고 있으면 그쪽으로, 아니면 보던 쪽(정면)으로
@@ -2454,12 +3042,14 @@ const input = createInput({
     else if (name === 'tool') {
       nextQuick();
     } else if (name === 'lifeTool') {
+      if (onArena) { duelReload(); return; } // 대결장: R 은 화살 채우기
       if (local.fishing) stopFishing();
       nextLifeTool();
     } else if (name === 'inv') {
       ui.inv.classList.toggle('hidden');
       dexPanel.classList.add('hidden'); // 가방과 도감은 같은 자리에 열려서 하나만
     } else if (name === 'info') {
+      if (party.invite()) return; // 파티장이 친구 곁에 있으면 P 는 파티 초대
       infoPanel.classList.toggle('hidden');
       skillPanel.classList.add('hidden'); // 내 정보와 스킬 창은 같은 자리에 열려서 하나만
       questPanel.classList.add('hidden');
@@ -2505,18 +3095,22 @@ const input = createInput({
     } else if (name === 'pick') {
       // F: 떨어진 과일이 가까이 있으면 줍고, 없으면 과일나무를 흔들어 과일을 떨어뜨린다
       if (local.actLeft > 0) return;
+      const caught = race.grab(me, others); // 경주장: 곁의 친구를 두 손으로 붙잡는다
+      if (caught) { me.setPose(me.x, me.z, Math.atan2(caught.x - me.x, caught.z - me.z)); startAct(ANIM.TREE_SHAKE); return; }
       const d = local.clickDrop ?? nearDrop(me.x, me.z); // 마우스로 콕 누른 것이 있으면 그것부터
       local.clickDrop = null;
       const door = !d && !onField && doorNear(me.x, me.z); // 집 문 앞: 들어가기 · 나가기
       if (door) { if (door.salon) room?.send(door.salon); else room?.send(door.in ? 'homeIn' : 'homeOut', door.in); return; }
       const chair = !d && inRoom === SALON_LOT ? salonChairNear(me.x, me.z) : -1; // 미용실 의자 앞: 앉으면 머리·얼굴 창
       if (chair >= 0) { sitChair(chair); return; }
-      const npcAt = !d && !onField ? (counter.near(me.x, me.z) ? 'shop' : bench.near(me.x, me.z) ? 'make' : furnBench.near(me.x, me.z) ? 'furn' : myLot && nearLot(myLot, me.x, me.z, 0.8) ? 'home' : myLot && inRoom === myLot ? 'deco' : null) : null; // 계산대 앞: 상점 창 · 작업대 앞: 만들기 창 · 공방 작업대 앞: 집 부품·가구 · 내 집 터: 짓기
+      const seat = !d && !onField && !inRoom && villageBuild ? seatNear(me.x, me.z, villageBuild.decor, takenSeats()) : null; // 마을 꾸밈 의자·모닥불 둘레
+      if (seat) { sitDecor(seat); return; }
+      const npcAt = !d && !onField ? (counter.near(me.x, me.z) ? 'shop' : bench.near(me.x, me.z) ? 'make' : furnBench.near(me.x, me.z) ? 'furn' : decorBench.near(me.x, me.z) ? 'town' : myLot && nearLot(myLot, me.x, me.z, 0.8) ? 'home' : myLot && inRoom === myLot ? 'deco' : null) : null; // 계산대 앞: 상점 창 · 작업대 앞: 만들기 창 · 공방 작업대 앞: 집 부품·가구 · 내 집 터: 짓기
       if (npcAt) { if (shopOpen === npcAt) closeShop(); else openShop(npcAt); return; }
       const site = !d && !onField && nearSite(me.x, me.z); // 공사 표지판 앞: 공사 창을 열고 닫는다
       if (site) { if (buildOpen === site) closeBuild(); else openBuild(site); return; }
       const t = d ? null : findFruit(me.x, me.z);
-      if (!d && !t) { toast('나무에 바짝 붙어서 F를 눌러 봐요. 흔들면 목재가 떨어져요 (과일나무는 과일도)'); return; }
+      if (!d && !t) { toast('나무에 바짝 붙어서 X를 눌러 봐요. 흔들면 목재가 떨어져요 (과일나무는 과일도)'); return; }
       const item = d && drops.get(d.id)?.f;
       if (d && bagRoom(bag, item, myBl) <= 0) { toast(fullText(bag, item, WOOD_BY_ID[item]?.name ?? STONE_BY_ID[item]?.name ?? FOSSIL_BY_ID[item]?.name ?? FRUIT_NAMES[item])); return; }
       const aim = d ?? t;
@@ -2535,28 +3129,32 @@ const input = createInput({
       // 잠자리채를 들고 있으면 G = 바라보는 쪽으로 휘두르기 (곤충이 없어도)
       if (TOOLS[local.equip] === 'net') { swingNet(null); return; }
       if (TOOLS[local.equip] === 'shovel') { useShovel(); return; } // 삽을 들고 있으면 G = 앞 땅 파기·구덩이 덮기
+      if (TOOLS[local.equip] === 'slingshot') { startSlingAim(); return; } // 새총을 들고 있으면 G = 겨누기 (풍선이 없어도)
       const t = findLife(me.x, me.z, lifeSpots, hasLifeTool);
       const want = !t && findLife(me.x, me.z, lifeSpots); // 가까이 있지만 도구가 없어 못 하는 것
       if (want) { toast(`${iga(EQUIPMENT[want.tool].label)} 없어요. 작업장 작업대에서 만들어 봐요 (꽃은 맨손으로 G)`); return; }
       if (!t) { toast(waterNear(me.x, me.z) ? '물에 조금 더 다가가서 G를 눌러요' : '곤충·나무·바위·물가·꽃 가까이에서 G를 눌러 보세요'); return; }
       if (toolBroken(t.tool)) { toast(`${iga(EQUIPMENT[t.tool].label)} 부서졌어요. 작업장 작업대에서 새로 만들어 봐요`); return; }
       if (t.tool === 'net') { swingNet(t); return; }
+      if (t.tool === 'slingshot') { startSlingAim(); return; } // 하늘에 풍선: 새총을 꺼내 그쪽으로 겨눈다 (G를 떼면 쏜다)
       me.setPose(me.x, me.z, Math.atan2(t.x - me.x, t.z - me.z)); // 대상 쪽으로 돌아섬 (낚시도 물 쪽을 보고 던짐)
       if (t.tool === 'rod') { startFishing(); return; }
       if (t.tool === 'can') {
         if (flowerPlants.get(t.id)?.w) { toast('💧 이 꽃은 오늘 벌써 물을 줬어요. 내일 또 주세요'); return; }
         local.water = t.id;
       }
-      if (t.tool === 'slingshot') local.sling = t.id; // 겨눈 풍선
       holdTool(TOOLS.indexOf(t.tool));
       startAct(LIFE[t.tool].anim);
     }
   },
   onOrbit(dx, dy) {
+    if (fpsOn()) { if (performance.now() - fpsMouseAt > 500) fpsTurn(dx, dy); return; } // 1인칭: 마우스는 움직임으로 (위 mousemove), 터치는 끌어서
+    const sa = local.act === ANIM.SLING_AIM && local.actLeft > 0 && local.slingAim;
+    if (sa) { sa.goal = null; sa.yaw -= dx * SLING.drag; sa.pitch = THREE.MathUtils.clamp(sa.pitch - dy * SLING.drag, SLING.pitchMin, SLING.pitchMax); return; }
     local.recenter = null; // 손으로 돌리면 V 로 돌아가던 것은 그만
     local.yawVel = 0; // V 의 남은 회전이 매 장면 목표를 덮어써 끌기가 안 먹던 것
     camGoal.yaw -= dx * 0.006;
-    camGoal.pitch = THREE.MathUtils.clamp(camGoal.pitch + dy * 0.004, 0.3, 1.3);
+    camGoal.pitch = THREE.MathUtils.clamp(camGoal.pitch + dy * 0.004, CAM_PITCH_MIN, 1.3);
     saveCam();
   },
   onZoom(dy) {
@@ -2620,6 +3218,7 @@ function setPeople() {
 // 다른 학생 캐릭터 만들기는 무거워서 (느린 기기에서 0.3초 넘게, 처음 보는 꾸미기면 셰이더 준비까지 1초 가까이) 모두의 화면이 멈칫했다.
 // 그래서 한 장면에 한 단계씩만 한다: 몸 만들기 → 툰·외곽선 → 셰이더는 그리기를 막지 않고 미리 준비(compileAsync) → 다 되면 장면에 넣기.
 // 잠깐 나갔다 들어온 학생(새로고침·와이파이 끊김)은 1분 동안 만들어 둔 캐릭터를 그대로 다시 쓴다
+const OTHER_SEG = 0.35; // 다른 학생 몸의 곡면 칸 수 배율 (내 캐릭터는 0.5): 한 명 삼각형 5.1만 → 3.2만, 바로 옆에 세워도 차이가 안 보인다
 const pendingChars = new Map(); // 학생 id → { p, done, char, toned, ready }
 const spareChars = new Map(); // 이름|색|외형 → { char, at }
 const SPARE_MS = 60000;
@@ -2638,7 +3237,7 @@ function buildPending() {
       const spare = spareChars.get(charKey(b.p));
       // 남겨 둔 캐릭터는 이미 툰·외곽선을 입혔고 셰이더도 준비돼 있다 (toned 를 빼면 다음 장면에 toon() 을 또 불러 몸을 다시 합쳤다)
       if (spare) { spareChars.delete(charKey(b.p)); b.char = spare.char; b.char.prev = null; b.toned = b.ready = true; continue; }
-      b.char = new Character(b.p.name, b.p.color, parseLook(b.p.look), { deferToon: true });
+      b.char = new Character(b.p.name, b.p.color, parseLook(b.p.look), { deferToon: true, seg: OTHER_SEG });
       return;
     }
     if (!b.toned) {
@@ -2695,7 +3294,7 @@ function clearPlayers(keep = false) {
 // = 자바스크립트가 아니라 그래픽(GPU)이 셰이더를 만드느라 장면을 못 내보낸 것. compileAsync 는 자바스크립트만 안 막을 뿐,
 // 느린 기기 GPU 는 그동안 그리지 못한다. 그래서 예전처럼 게임 중에 장면마다 하나씩 준비하지 않고(들판 몬스터·도구),
 // 로딩 화면 동안 다 준비한 뒤 로딩 화면을 걷는다: 들판 몬스터·풍경 → 친구 꾸미기 견본·도구 → 장면 전체 한 번
-const warm = { jobs: 0, done: false, finalQueued: false, late: 0, progs: 0 };
+const warm = { jobs: 0, done: false, finalQueued: false, late: 0, progs: 0, used: new WeakSet() };
 function warmCompile(root) {
   warm.jobs++;
   const end = () => { warm.jobs--; };
@@ -2703,12 +3302,14 @@ function warmCompile(root) {
   renderer.compileAsync(root, camera, scene).then(end, end);
   uploadTextures(root);
 }
-// 꾸미기 견본: 옷마다 하나씩, 머리·모자·안경·왕관·가방을 돌려 가며 (꾸미기 전부를 만들어 재 보니 셰이더가 갈리는 것은 옷·안경뿐이었다)
+// 꾸미기 견본: 몸(남·여) × 옷마다 하나씩, 머리·모자·왕관·가방을 돌려 가며 (셰이더가 갈리는 것은 몸×옷·안경뿐이었다)
+// 몸도 옷과 엮어야 한다: 여자 몸에 바지 없는 옷을 입으면 치마(무늬 있는 양면 조각)가 생겨 셰이더가 하나 더 든다.
+// 예전에는 옷마다 몸을 하나만 골라 이 조합이 빠졌고, 그런 학생이 들어오면 로딩 뒤에 셰이더를 새로 만들었다 (2026-12-01 로컬 점검)
 // 버리지 않고 붙잡아 둔다: 재질을 버리면 three 가 셰이더도 지워, 그 꾸미기를 한 친구가 다시 오면 또 만든다
 const warmChars = [];
-const WARM_LOOKS = LOOK_OUTFITS.map((outfit, i) => ({
-  base: LOOK_BASES[i % LOOK_BASES.length], hair: LOOK_HAIRS[i % LOOK_HAIRS.length], outfit, hat: LOOK_HATS[i % LOOK_HATS.length],
-  glasses: true, crown: i % 2 === 0, backpack: i % 2 === 1,
+const WARM_LOOKS = LOOK_OUTFITS.flatMap((outfit, i) => LOOK_BASES.map((base, b) => {
+  const j = i * LOOK_BASES.length + b;
+  return { base, hair: LOOK_HAIRS[j % LOOK_HAIRS.length], outfit, hat: LOOK_HATS[j % LOOK_HATS.length], glasses: b === 0, crown: i % 2 === 0, backpack: i % 2 === 1 };
 }));
 const warmJobs = [
   ...WARM_LOOKS.map((look) => () => {
@@ -2731,6 +3332,8 @@ const warmJobs = [
       const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ roughness: 0.9, map, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
       m.receiveShadow = true;
       g.add(m);
+      // 구구 배 색칠(plaza-monsters.js paintMaterial): 끄레용이 칠하기 시작할 때 만드는 그림 있는 투명 기본 재질
+      if (map) g.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true })));
     }
     g.add(new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true }), 1));
     warmChars.push({ root: g }); // 붙잡아 둔다
@@ -2765,6 +3368,10 @@ function warmStep() {
     warmCompile(scene);
     return true;
   }
+  // 미리 만들어 둔 셰이더도 처음 쓰는 장면에서 GPU 가 마무리하느라 멈춘다 (2026-12-02 로컬 측정: 하나에 0.15초, 들판에서 몬스터를 처음 볼 때마다 = 들판 멈춤).
+  // 로딩 화면 뒤에서 한 장면에 하나씩 미리 써 둔다 (getUniforms 가 three 의 '처음 쓰기'를 지금 하게 한다)
+  const cold = renderer.info.programs?.find((p) => !warm.used.has(p));
+  if (cold) { warm.used.add(cold); cold.getUniforms(); return true; }
   warm.done = true;
   pinPrograms();
   warm.progs = renderer.info.programs?.length ?? 0;
@@ -2777,19 +3384,24 @@ function countLate() {
   const n = renderer.info.programs?.length ?? 0;
   if (n <= warm.progs) { warm.progs = n; return; } // 친구가 나가며 재질을 버려 줄어든 것
   warm.late += n - warm.progs;
-  if (import.meta.env.DEV) { // 점검용: 무엇이 늦었는지 콘솔에
-    const fresh = new Set(renderer.info.programs.slice(warm.progs));
-    scene.traverse((o) => {
-      for (const m of [].concat(o.material ?? [])) {
-        if (!fresh.has(renderer.properties.get(m).currentProgram)) continue;
-        fresh.delete(renderer.properties.get(m).currentProgram);
-        const path = [];
-        for (let x = o; x && x !== scene && path.length < 5; x = x.parent) path.push(x.name || x.type);
-        console.warn('[늦은 셰이더]', path.join(' < '), m.type);
-      }
-    });
-    for (const p of fresh) console.warn('[늦은 셰이더] 장면 밖 (아이콘 그리기 등)', p.cacheKey.slice(0, 80));
-  }
+  // 무엇이 늦었는지: 개발 화면은 콘솔에, 수업 화면은 서버에 ('lateWhat' → 서버 기록 [늦은 셰이더 무엇]).
+  // 예전에는 개발 화면에서만 알 수 있어, 수업 기록의 늦은 셰이더 15번이 어디서 났는지 몰랐다 (2026-12-02).
+  // 물체 이름은 부품 이름(도끼·찌·묶음 …)뿐이라 학생 이름은 들어가지 않는다. 장면을 한 번 훑지만 늦은 셰이더가 생길 때만이라 드물다
+  const fresh = new Set(renderer.info.programs.slice(warm.progs));
+  const what = [];
+  scene.traverse((o) => {
+    for (const m of [].concat(o.material ?? [])) {
+      const prog = renderer.properties.get(m).currentProgram;
+      if (!fresh.has(prog)) continue;
+      fresh.delete(prog);
+      const path = [];
+      for (let x = o; x && x !== scene && path.length < 5; x = x.parent) path.push(x.name || x.type);
+      what.push(`${path.join('<')} ${m.type}${m.map ? ' 그림' : ''}${m.transparent ? ' 투명' : ''}${m.vertexColors ? ' 꼭짓점색' : ''}${m.side ? ` 면${m.side}` : ''}`);
+    }
+  });
+  for (const p of fresh) what.push(`장면 밖 ${p.name ?? ''}`); // 아이콘 그리기 등
+  if (import.meta.env.DEV) for (const w of what) console.warn('[늦은 셰이더]', w);
+  try { if (what.length) room?.send('lateWhat', [onField ? 1 : 0, ...what.slice(0, 5).map((w) => w.slice(0, 100))]); } catch { /* 연결 끊김 */ }
   pinPrograms(); // 늦게 만든 것도 붙잡아 두 번째부터는 멈추지 않게
   warm.progs = n;
 }
@@ -2813,8 +3425,12 @@ function timeMessages(r) {
 function attach(r) {
   room = r;
   timeMessages(r);
+  try { sendDevice(); } catch { /* 기기 정보를 못 읽어도 게임은 그대로 */ }
   store.set(sessionStorage, 'reconnect', r.reconnectionToken);
   const $ = getStateCallbacks(r);
+  party.attach(r);
+  race.attach(r);
+  duel.attach(r);
 
   $(r.state).players.onAdd((p, id) => {
     if (id === r.sessionId) {
@@ -2859,8 +3475,13 @@ function attach(r) {
       $(p).listen('own', (v) => { ownTools = ownList(v); applyOwn(); });
       $(p).listen('up', (v) => { myUp = upList(v); me?.setStone(myUp); renderQuick(); renderInv(); renderShop(); renderInfo(); });
       $(p).listen('sk', (v, prev) => {
+        const was = String(prev ?? '').split(',');
         mySkills = String(v ?? '').split(',').filter((k) => SKILLS[k]);
-        if (prev !== undefined && mySkills.length > String(prev ?? '').split(',').filter((k) => SKILLS[k]).length) toast('📜 스킬 퀘스트 완료! 강타(A)를 배웠어요');
+        const got = prev === undefined ? null : mySkills.find((k) => !was.includes(k));
+        if (got) toast(SKILLS[got].type === 'passive' ? `📜 스킬 퀘스트 완료! ${SKILLS[got].icon} ${SKILLS[got].name} 스킬을 배웠어요 (${SKILLS[got].effect})` : `📜 스킬 퀘스트 완료! ${SKILLS[got].name}(${SKILLS[got].key})를 배웠어요`);
+        calcAb();
+        renderInfo();
+        renderQuests();
         showCombatBtns();
         renderSkills();
         renderTut();
@@ -2869,6 +3490,15 @@ function attach(r) {
         myQuestKills = v ?? 0;
         const q = SKILL_QUESTS.strike;
         if (prev !== undefined && v > prev) toast(v >= q.n && !ownTools.includes(q.need) ? `📜 강타 퀘스트 ${v}/${q.n}: 이제 ${q.needName}만 만들면 돼요` : `📜 강타 퀘스트 ${v}/${q.n}`);
+        renderSkills();
+        renderQuests();
+      });
+      $(p).listen('pk', (v, prev) => {
+        myPassiveKills = v ?? 0;
+        // 자주 조금씩 오르므로 (피해·거리) 10%를 넘을 때마다만 알린다
+        const pid = passiveId(myJob);
+        const q = pid && SKILL_QUESTS[pid];
+        if (q && prev !== undefined && v < q.n && Math.floor((v * 10) / q.n) > Math.floor((prev * 10) / q.n)) toast(`📜 ${SKILLS[pid].icon} ${SKILLS[pid].name} 퀘스트 ${Math.floor((v * 100) / q.n)}%: ${passiveTask(q, v)}`);
         renderSkills();
         renderQuests();
       });
@@ -2881,7 +3511,7 @@ function attach(r) {
       });
       $(p).listen('job', (v, prev) => {
         myJob = v ?? '';
-        ab = abilitiesOf(statsOf(levelOf(myXp).lv, myJob), levelOf(myXp).lv, myJob);
+        calcAb();
         renderInfo();
         if (!wieldable(local.equip)) equipTool(0); // 직업을 바꿔 못 쓰게 된 무기는 내려놓는다
         renderShop(); // 작업대: 전직하면 직업 무기를 만들 수 있다
@@ -3005,8 +3635,9 @@ function attach(r) {
       }
       if (me && Math.hypot(me.x - x, me.z - z) < 3) toast(`🦕 흙 속에서 무언가 나왔어요! 주워 보세요`);
     }
-    if (d.f === 'gift' && dropsReady) from = [x, BALLOON.height - 1.4, z]; // 터진 풍선에서 선물 상자가 툭 떨어진다
-    const pen = d.f === 'gift' ? null : ranchMons[ranchDropOf(d.k)];
+    const gift = giftTier(d.f) >= 0;
+    if (gift && dropsReady) from = [x, BALLOON.height - 1.4, z]; // 터진 풍선에서 선물 상자가 툭 떨어진다
+    const pen = gift ? null : ranchMons[ranchDropOf(d.k)];
     if (pen && dropsReady) { // 사육장 몬스터가 떨어뜨린 부산물: 몬스터가 가까이 있으면 몸에서 툭, 아니면 그 자리에서 톡
       const mp = pen.root.position;
       from = Math.hypot(mp.x - x, mp.z - z) < 2.5 ? [mp.x, 0.5, mp.z] : [x, 0.5, z];
@@ -3095,9 +3726,10 @@ function attach(r) {
   const popped = new Set();
   $(r.state).balloons.onAdd((b, id) => {
     const path = { x0: fromCm(b.x0), z0: fromCm(b.z0), x1: fromCm(b.x1), z1: fromCm(b.z1) };
-    village.balloons.add(id, path, b.u / 10000);
+    village.balloons.add(id, path, b.u / 10000, b.g ?? 0);
     $(b).listen('u', (u) => village.balloons.sync(id, u / 10000));
-    if (dropsReady) toast('🎈 하늘에 선물 풍선이 떴어요! 새총을 들고 G로 맞혀 보세요');
+    if (dropsReady) toast(b.g === 3 ? '🌟 하늘에 황금 상자를 매단 풍선이 떴어요! 아주 드문 기회예요. 새총을 들고 G를 꾹 눌러 겨눈 뒤 떼면 쏴요'
+      : `🎈 하늘에 ${GIFT_TIERS[b.g ?? 0].name}를 매단 선물 풍선이 떴어요! 새총을 들고 G를 꾹 눌러 겨눈 뒤 떼면 쏴요`);
   });
   $(r.state).balloons.onRemove((_, id) => { village.balloons.remove(id, popped.has(id)); balloonSpots.delete(id); });
   r.onMessage('pop', ([id, x, y, z, sid]) => {
@@ -3111,10 +3743,12 @@ function attach(r) {
     FX.burst('leaf', 16, px, py, pz, { spread: Math.PI, power: 1.2 }); // 색종이처럼 팔랑
     if (sid === r.sessionId) toast('🎈 팡! 선물 상자가 떨어졌어요. 주워 보세요');
   });
-  r.onMessage('gift', ([kind, item, n]) => {
+  r.onMessage('gift', ([kind, item, n, tier = 0]) => {
     if (kind === 'full') { toast('🎁 가방이 꽉 차서 선물 상자를 열 수 없어요'); return; }
-    if (kind === 'money') toast(`🎁 선물 상자를 열었더니 ${n}C가 들어 있었어요!`);
-    else toast(`🎁 선물 상자를 열었더니 ${FRUIT_NAMES[item] ?? WOOD_BY_ID[item]?.name ?? item} ${n}개가 들어 있었어요!`);
+    const box = GIFT_TIERS[tier]?.name ?? '선물 상자';
+    const icon = tier >= 3 ? '🌟' : tier >= 2 ? '💜' : '🎁';
+    if (kind === 'money') toast(`${icon} ${box}를 열었더니 ${n}C가 들어 있었어요!`);
+    else toast(`${icon} ${box}를 열었더니 ${itemName(item)} ${n}개가 들어 있었어요!`);
   });
   for (const i of STUMPS_GONE) village.setStumpGone(i, false);
   STUMPS_GONE.clear();
@@ -3165,7 +3799,7 @@ function attach(r) {
   });
   r.onMessage('rockHit', ([sid, i, hp]) => {
     if (sid !== r.sessionId) village.shakeRock(i, 0, 0, 1);
-    else if (hp > 0) toast(hp > 0 ? `🪨 돌이 떨어졌어요! ${hp}번 더 찍으면 바위가 깨져요` : '🪨 바위가 깨졌어요! 떨어진 돌을 F로 주워요');
+    else if (hp > 0) toast(hp > 0 ? `🪨 돌이 떨어졌어요! ${hp}번 더 찍으면 바위가 깨져요` : '🪨 바위가 깨졌어요! 떨어진 돌을 X로 주워요');
   });
 
   // 곤충: 서버가 정한 자리로 그리고, 놀라 날아가거나(bugGone) 잡히면(bugCaught) 없앤다
@@ -3201,11 +3835,11 @@ function attach(r) {
     announced.add(id);
     toast(`🦋 ${eul(sp.name)} 잡았어요! ${stars(sp.rarity)} ${RARITY[sp.rarity].name}${first ? ' · 도감에 새로 등록!' : ''}`);
   });
-  r.onMessage('say', ([sid, text]) => {
+  r.onMessage('say', ([sid, text, name]) => {
     const char = sid === r.sessionId ? me : others.get(sid)?.char;
     if (char && typeof text === 'string') char.say(text, Math.min(7, 2.5 + text.length * 0.12));
     // 맞을 때 저절로 외치는 말은 채팅창에 쌓지 않는다
-    if (typeof text === 'string' && text !== OUCH_LINE && text !== ANGRY_LINE) logChat(r.state.players.get(sid)?.name ?? '?', text);
+    if (typeof text === 'string' && text !== OUCH_LINE && text !== ANGRY_LINE) logChat(name ?? r.state.players.get(sid)?.name ?? '?', text);
   });
   // 혼자 잇달아 너무 많이 말하면 서버가 잠깐 채팅을 막는다: [남은 초]
   r.onMessage('muted', (sec) => {
@@ -3214,7 +3848,7 @@ function attach(r) {
     logChat('', msg, true);
   });
   // 마을 공동 건설 (server/build.js)
-  r.onMessage('village', (v) => { villageBuild = v; villageStanding = standing(v); syncRanch(v); renderShop(); buildSites.update(v); renderPlotNames(v); renderBuild(); renderTut(); renderProgress($id('progress-list'), v); });
+  r.onMessage('village', (v) => { villageBuild = v; villageStanding = standing(v); syncRanch(v); renderShop(); buildSites.update(v); decorView.update(v.decor); renderPlotNames(v); renderBuild(); renderTut(); renderProgress($id('progress-list'), v); });
   r.send('village'); // 받기를 걸어 둔 뒤에 달라고 한다 (들어올 때·다시 붙을 때)
   r.send('homes');
   r.onMessage('built', ([id, age, step, who]) => {
@@ -3229,6 +3863,9 @@ function attach(r) {
   r.onMessage('bossDown', () => toast('⚔️ 우리 반이 들판의 큰 보스를 쓰러뜨렸어요! 마을회관을 다 지으면 다음 시대가 열려요'));
   r.onMessage('age', ([n]) => toast(`🌅 마을이 ${ageOf(n)?.name ?? '다음 시대'}로 넘어갔어요! 마을회관부터 새 건물로 올릴 수 있어요`));
   r.onMessage('buildNo', (why) => toast(`🔨 ${why}`));
+  // 마을 꾸미기 (server/decor.js): 내가 만들었으면 쓴 돈까지, 친구가 만들었으면 누가 무엇을
+  r.onMessage('decorMade', ([kind, , cost]) => toast(`🎨 ${DECOR_BY_ID[kind]?.name ?? kind}을(를) 마을에 세웠어요!${cost ? ` (${fmtC(cost)})` : ''}`));
+  r.onMessage('decorNew', ([kind, , who]) => { if (who !== room?.state.players.get(room?.sessionId)?.name) toast(`🎨 ${who}이(가) 마을에 ${DECOR_BY_ID[kind]?.name ?? kind}을(를) 세웠어요`); });
   // 나무 그물: 잡혔으면 그 몬스터는 모두의 화면에서 쓰러진다 (경험치·부산물은 없다)
   r.onMessage('netCaught', ([ok, id, kind, lv, pct]) => {
     const name = MONSTERS[kind]?.name ?? kind;
@@ -3247,6 +3884,17 @@ function attach(r) {
   r.onMessage('shopNo', (why) => toast(`🛒 ${why}`));
   r.onMessage('sold', ([id, n, gain]) => toast(`💰 ${itemName(id)} ${n}개를 팔아 ${fmtC(gain)}를 받았어요`));
   r.onMessage('loot', ([id, n]) => { const l = LOOT_BY_ID[id]; if (l) toast(`${l.icon} ${l.name} ${n}개를 얻었어요! (${l.use})`); });
+  // 테스트 서버 /equipment: 도구를 모두 받았다 → 닳은 도구는 새것으로, 화살통은 가득
+  r.onMessage('equipment', () => {
+    for (const k of WEAR_TOOLS) local.dura[k] = maxDura(k);
+    saveDura();
+    setArrows(ARROW.max);
+    toast('🧰 무기를 포함한 도구를 하나씩 모두 받았어요');
+  });
+  r.onMessage('questAll', ({ done = [], bad } = {}) => { // 테스트 서버 /quest
+    toast(bad ? `'${bad}'는 없는 직업이에요. /quest warrior · archer · wizard · thief`
+      : done.length ? `📜 퀘스트를 깼어요: ${done.join(' · ')}` : '📜 지금 레벨에 깰 퀘스트가 없어요');
+  });
   r.onMessage('made', (id) => {
     const rc = RECIPE_BY_ID[id];
     if (rc?.bag) { toast(`🎒 ${eul(rc.name)} 만들었어요! 가방 칸이 ${bagSlots(rc.bag)}칸이 됐어요`); return; }
@@ -3336,7 +3984,19 @@ function attach(r) {
     const nx = fromCm(x);
     const nz = fromCm(z);
     const warp = inField(nx, nz) !== inField(me.x, me.z); // 포탈을 탔다
-    if (warp) {
+    const raceWarp = inRace(nx, nz) !== inRace(me.x, me.z) || (inRace(nx, nz) && Math.hypot(nx - me.x, nz - me.z) > 6); // 놀이터 포탈 · 꽝 발판에서 퐁당 · 경주 끝
+    const arenaWarp = inArena(nx, nz) !== inArena(me.x, me.z) || (inArena(nx, nz) && Math.hypot(nx - me.x, nz - me.z) > 3); // 놀이터 포탈 · 라운드 시작 자리로
+    if (arenaWarp) {
+      if (local.fishing) stopFishing();
+      me.setPose(nx, nz, me.targetRot);
+      camTarget.set(nx, 0, nz);
+      if (inArena(nx, nz) !== inArena(me.x, me.z)) toast(inArena(nx, nz) ? '🏹 활쏘기 대결장에 왔어요!' : '🌀 마을 광장으로 돌아왔어요!');
+    } else if (raceWarp) {
+      if (local.fishing) stopFishing();
+      me.setPose(nx, nz, inRace(nx, nz) ? 0 : me.targetRot);
+      camTarget.set(nx, 0, nz);
+      if (inRace(nx, nz) !== inRace(me.x, me.z)) toast(inRace(nx, nz) ? '🏃 장애물 달리기 대기실에 왔어요!' : '🌀 마을 광장으로 돌아왔어요!');
+    } else if (warp) {
       const to = PORTALS.find((p) => inField(p.x, p.z) !== inField(me.x, me.z));
       if (local.fishing) stopFishing();
       me.setPose(nx, nz, to.rot);
@@ -3350,7 +4010,7 @@ function attach(r) {
       me.setPose(nx, nz, me.targetRot);
       camTarget.set(nx, 0, nz);
       if (lot && lot !== SALON_LOT) { tutFlags.homeIn = true; renderTut(); }
-      toast(lot === SALON_LOT ? '💇 미용실에 들어왔어요! 의자 앞에서 F로 앉으면 머리·얼굴을 바꿀 수 있어요' : fromSalon ? '🚪 미용실에서 나왔어요' : lot ? `🏠 ${lot === myLot ? '우리' : `${homeList.get(lot)?.name ?? ''} 친구`} 집에 들어왔어요! 문 앞에서 F로 나가요` : '🚪 밖으로 나왔어요');
+      toast(lot === SALON_LOT ? '💇 미용실에 들어왔어요! 의자 앞에서 X로 앉으면 머리·얼굴을 바꿀 수 있어요' : fromSalon ? '🚪 미용실에서 나왔어요' : lot ? `🏠 ${lot === myLot ? '우리' : `${homeList.get(lot)?.name ?? ''} 친구`} 집에 들어왔어요! 문 앞에서 X로 나가요` : '🚪 밖으로 나왔어요');
     } else me.setPose(nx, nz, me.targetRot);
     if (local.revive) toast('💫 마을에서 다시 깨어났어요! (경험치가 조금 줄었어요)');
     local.revive = false;
@@ -3458,6 +4118,7 @@ function enterGame() {
   $id('info-btn').classList.remove('hidden');
   $id('skills-btn').classList.remove('hidden');
   $id('quest-btn').classList.remove('hidden');
+  $id('party-btn').classList.remove('hidden');
   $id('chat').classList.remove('hidden');
   $id('unstuck-btn').classList.remove('hidden');
   ui.quick.classList.remove('hidden');
@@ -3473,12 +4134,14 @@ ui.form.addEventListener('submit', async (e) => {
     if (!(await join.ready())) return;
     store.set(localStorage, 'color', String(chosenColor));
     store.del(sessionStorage, 'spot'); // 입장 화면에서 새로 들어가면 광장에서 시작
+    coverUntilMe();
     const r = await joinVillage();
     attach(r);
     store.set(sessionStorage, 'joined', '1');
     enterGame();
   } catch (err) {
     console.error(err);
+    uncover();
     ui.error.textContent = NO_RETRY.has(err?.code) ? err.message : '마을에 연결하지 못했어요. 잠시 뒤에 다시 해 보거나 선생님께 알려 주세요.';
   } finally {
     ui.joinBtn.disabled = false;
@@ -3488,6 +4151,8 @@ ui.form.addEventListener('submit', async (e) => {
 // 화면을 닫거나 다른 곳으로 갈 때: 서버에 알려 내 캐릭터가 오래 남아 있지 않게 (새로고침이면 곧바로 돌아온다)
 // 까닭(byeWhy)도 함께 보내 서버 기록에서 학생이 직접 새로 고친 것과 화면이 스스로 새로 고친 것을 가른다 (없으면 학생이 직접)
 let byeWhy = '';
+// 대결장에서 탭을 닫으려 하면 묻는다: 앉기(Ctrl)를 누른 채 W 를 누르면 브라우저가 Ctrl+W 로 탭을 닫는데, 웹 페이지는 이 단축키를 막을 수 없다
+addEventListener('beforeunload', (e) => { if (onArena && !byeWhy) { e.preventDefault(); e.returnValue = ''; } });
 addEventListener('pagehide', () => { try { room?.send('bye', byeWhy); } catch { /* 이미 끊김 */ } });
 
 // 새로고침·화면 꺼짐·서버 재시작 뒤에는 입장 화면 없이 자동으로 원래 자리로 돌아감 (이 탭에서 한 번 들어왔으면)
@@ -3510,7 +4175,14 @@ function aimTurn(inp, dt) {
 }
 function updateMe(dt) {
   const inp = input.read();
+  // 대결장: 발 높이보다 낮은 짚단·망루는 넘어간다 (shared/duel.js). 점프 중 발 높이는 뛴 자리 높이 + 포물선 (공중에서 짚단에 닿아도 더 오르지 않는다)
+  const lift = jumpLift();
+  if (!lift) local.jumpFrom = null;
+  else local.jumpFrom ??= climbHeight(me?.x ?? 0, me?.z ?? 0);
+  CLIMB.feet = onArena && me ? (lift ? Math.max(climbHeight(me.x, me.z), local.jumpFrom + lift) : climbHeight(me.x, me.z)) : null;
   let anim = ANIM.IDLE;
+  // 대결장 앉기: Ctrl 을 꾹 누르는 동안 (떠 있을 때·맞는 중에는 안 됨). 느리게 걷고 달리지 못하며, 눈높이·몸이 낮아진다
+  local.crouch = fpsOn() && input.holding('crouch') && !inAir() && local.hurt <= 0;
   if (local.hurt > 0) local.hurt -= dt;
   updateStats(dt);
   updateSkills(dt);
@@ -3531,7 +4203,7 @@ function updateMe(dt) {
   if (local.sitting) {
     const st = local.sitting;
     if (inp.mag === 0) st.armed = true;
-    if ((st.armed && inp.mag > 0) || (st.chair === undefined && (!TREES_DOWN.has(st.i) || STUMPS_GONE.has(st.i))) || (st.chair !== undefined && inRoom !== SALON_LOT)) standUp();
+    if ((st.armed && inp.mag > 0) || (st.chair === undefined && st.seat === undefined && (!TREES_DOWN.has(st.i) || STUMPS_GONE.has(st.i))) || (st.seat !== undefined && !villageBuild?.decor?.[st.seat.split(':')[0]]) || (st.chair !== undefined && inRoom !== SALON_LOT)) standUp();
     else {
       st.t += dt;
       const k = THREE.MathUtils.smoothstep(Math.min(1, st.t / SIT_TIME), 0, 1); // 밑동 위로 천천히 옮겨 앉음
@@ -3582,6 +4254,14 @@ function updateMe(dt) {
     }
     else if (local.act === ANIM.SLASH3) speed = glide(THRUST_STEP, THRUST_SPEED);
     else if (STRIKE_STEP[local.act]) speed = glide(...STRIKE_STEP[local.act]);
+    else if (local.act === ANIM.WHIRL) {
+      // 회전베기: 도는 동안 방향키를 누르면 그쪽으로 천천히 미끄러져 간다 (보는 쪽은 그대로, 몸만 팽이처럼 돈다)
+      const u = sec / actTime(local.act);
+      if (inp.mag > 0 && u > WHIRL.spin[0] && u < WHIRL.spin[1]) {
+        speed = WALK_SPEED * 0.6;
+        moveRot = Math.atan2(inp.x * Math.cos(moveYaw()) + inp.z * Math.sin(moveYaw()), -inp.x * Math.sin(moveYaw()) + inp.z * Math.cos(moveYaw()));
+      }
+    }
     else if (STEP_SWINGS.has(local.act)) {
       const h = HIT_DELAY[local.act] / 1000;
       speed = glide([h - 0.2, h + 0.05], SWING_STEP * Math.PI / (2 * 0.25)); // sin 한 봉우리의 넓이 = 최고 속도 × 길이 × 2/π
@@ -3608,17 +4288,20 @@ function updateMe(dt) {
       const [nx, nz] = resolveMove(me.x, me.z, me.x + Math.sin(moveRot) * speed * dt, me.z + Math.cos(moveRot) * speed * dt, extra);
       me.setPose(nx, nz, me.targetRot);
     }
-  } else if (BOWS.has(local.act) && local.actLeft > 0) {
+  } else if (BOWS.has(local.act) && local.actLeft > 0 && !fpsOn()) {
     // 활: 조준하는 동안 방향키를 누르면 그쪽으로 천천히 돌아선다 (걷지는 않는다)
     // 한 번에 휙 돌지 않으니 짧게 톡톡 눌러 쏘는 방향을 조금씩 맞출 수 있다. 안 누르면 바라보던 방향 그대로
     if (local.act === ANIM.BOW_AIM) aimTurn(inp, dt);
+  } else if (SLINGS.has(local.act) && local.actLeft > 0) {
+    // 새총: 겨누는 동안 방향키는 걷지 않고 겨누는 곳(좌우·위아래)만 옮긴다. 쏘고 내리는 동안은 제자리
+    if (local.act === ANIM.SLING_AIM) slingAimTurn(inp, dt);
   } else if (inp.mag > 0 && local.hurt <= 0) {
     // 화면 기준 방향을 카메라가 돈 만큼 돌려 땅 위 방향으로
     const c = Math.cos(moveYaw());
     const sn = Math.sin(moveYaw());
     const wx = inp.x * c + inp.z * sn;
     const wz = -inp.x * sn + inp.z * c;
-    const speed = inp.run ? RUN_SPEED : WALK_SPEED * Math.max(0.45, inp.mag);
+    const speed = local.crouch ? WALK_SPEED * FPS.crouchSpeed : (inp.run ? RUN_SPEED : WALK_SPEED * Math.max(0.45, inp.mag)) * race.slow() * (onRace || onArena ? 1 : ab.move); // 경주장에서 친구에게 잡히면 느려진다 · 도적 패시브(바람 걸음)는 경주장·대결장 밖에서만
     const extra = lifeSpots.length ? [...LIFE_COLLIDERS] : [];
     for (const m of hereMonsters()) extra.push(...m.colliders()); // 날개콩은 지나갈 수 없음
     for (const { char } of others.values()) extra.push({ x: char.x, z: char.z, r: PLAYER_RADIUS });
@@ -3649,7 +4332,7 @@ function updateMe(dt) {
       }
     }
     local.stumpPush = pushStump >= 0 ? (local.stumpPush ?? 0) + dt : 0;
-    // 미용실 의자도 그쪽으로 방향키를 꾹 누르고 있으면 앉는다 (F 와 같음)
+    // 미용실 의자도 그쪽으로 방향키를 꾹 누르고 있으면 앉는다 (X 와 같음)
     let pushChair = -1;
     if (!airborne && inRoom === SALON_LOT) SALON_CHAIRS.forEach(([cx, cz], i) => {
       const dx = cx - me.x, dz = cz - me.z, d = Math.hypot(dx, dz);
@@ -3658,7 +4341,7 @@ function updateMe(dt) {
     });
     local.chairPush = pushChair >= 0 ? (local.chairPush ?? 0) + dt : 0;
     me.setPose(nx, nz, Math.atan2(wx, wz));
-    anim = inp.run ? ANIM.RUN : ANIM.WALK;
+    anim = local.crouch ? ANIM.CROUCH_WALK : inp.run ? ANIM.RUN : ANIM.WALK;
     if (local.holePush > HOLE_JUMP_AFTER && local.actLeft <= 0) { local.holePush = 0; startAct(ANIM.JUMP); }
     if (local.stumpPush > SIT_AFTER && pushStump >= 0 && local.actLeft <= 0) { local.stumpPush = 0; sitOn(pushStump); }
     if (local.chairPush > SIT_AFTER && pushChair >= 0 && local.actLeft <= 0) { local.chairPush = 0; sitChair(pushChair); }
@@ -3710,11 +4393,21 @@ function updateMe(dt) {
       local.actLeft = actTime(ANIM.BOW_SHOT);
     }
   }
+  // 새총: G를 떼면 (고무줄을 충분히 당긴 뒤에) 쏜다. 화면 가운데 조준선을 그 순간 기억해 두었다가 놓는 순간 그 선으로 쏜다
+  if (local.act === ANIM.SLING_AIM && local.actLeft > 0) {
+    const drawn = actTime(ANIM.SLING_AIM) - local.actLeft;
+    if (local.tool !== SLING_TOOL || !local.slingAim) local.actLeft = 0;
+    else if (!input.holding('life') && drawn >= SLING.minDraw) {
+      local.slingRay = { o: camera.position.clone(), d: camera.getWorldDirection(new THREE.Vector3()) };
+      local.act = ANIM.SLING_SHOT;
+      local.actLeft = actTime(ANIM.SLING_SHOT);
+    }
+  }
   // 활 강타: A를 떼면 (기를 다 모은 뒤에) 쏜다. 짧게 눌렀다 떼도 다 모은 뒤에 쏜다. 활을 내려놓았으면 그만둔다
   if (local.act === ANIM.STRIKE_BOW && local.actLeft > 0) {
     const el = actTime(ANIM.STRIKE_BOW) - local.actLeft;
     if (local.tool !== BOW) local.actLeft = 0;
-    else if (!input.holding('skill1') && el >= BOW_STRIKE.rel) {
+    else if (!input.holding(local.skillKey ?? 'skill1') && el >= BOW_STRIKE.rel) {
       if (local.arrows > 0) {
         setArrows(local.arrows - 1);
         local.act = ANIM.STRIKE_BOW_SHOT;
@@ -3726,7 +4419,7 @@ function updateMe(dt) {
   // 찬 만큼은 1초마다 머리 위에 파란 숫자로 보여 준다
   if (local.act === ANIM.STRIKE_STAFF && local.actLeft > 0) {
     const el = actTime(ANIM.STRIKE_STAFF) - local.actLeft;
-    const stop = local.tool !== STAFF || local.hurt > 0 || !input.holding('skill1') || inp.mag > 0;
+    const stop = local.tool !== STAFF || local.hurt > 0 || !input.holding(local.skillKey ?? 'skill1') || inp.mag > 0;
     if (!stop && el >= STRIKE_CHARGE[ANIM.STRIKE_STAFF].at) {
       // 평소 회복(updateStats)은 이미 했으니 나머지 배수만큼 더한다. 머리 위 숫자는 모으는 동안 찬 전부(평소 회복 포함)
       const add = Math.min(ab.mpMax - stats.mp, ab.mpRegen * (SKILLS.strike.meditate - 1) * dt);
@@ -3793,29 +4486,49 @@ function updateMe(dt) {
     showLife(TOOLS[local.equip] === 'net' || TOOLS[local.equip] === 'shovel' ? TOOLS[local.equip] : findLife(me.x, me.z, lifeSpots, hasLifeTool)?.tool ?? null); // 잠자리채를 들면 G = 휘두르기
     const grab = nearDrop(me.x, me.z);
     const door = !grab && !onField && doorNear(me.x, me.z);
-    const shopNear = !grab && !door && !onField && (counter.near(me.x, me.z) ? 'shop' : bench.near(me.x, me.z) ? 'make' : furnBench.near(me.x, me.z) ? 'furn' : myLot && nearLot(myLot, me.x, me.z, 0.8) ? 'home' : myLot && inRoom === myLot ? 'deco' : null);
+    const shopNear = !grab && !door && !onField && (counter.near(me.x, me.z) ? 'shop' : bench.near(me.x, me.z) ? 'make' : furnBench.near(me.x, me.z) ? 'furn' : decorBench.near(me.x, me.z) ? 'town' : myLot && nearLot(myLot, me.x, me.z, 0.8) ? 'home' : myLot && inRoom === myLot ? 'deco' : null);
     const site = !grab && !shopNear && !onField && nearSite(me.x, me.z);
     const shake = !grab && !site && !shopNear && findFruit(me.x, me.z);
-    ui.pickBtn.classList.toggle('hidden', !grab && !shake && !site && !shopNear && !door);
-    if (shopOpen && (onField || (shopOpen === 'deco' ? inRoom !== myLot : shopOpen === 'home' ? !nearLot(myLot, me.x, me.z, 3) : ({ shop: counter, make: bench, furn: furnBench }[shopOpen]).dist(me.x, me.z) > SHOP_REACH + 1.5))) closeShop(); // 계산대·작업대에서 멀어지면 닫는다
+    const catchable = onRace && race.catchable(me, others); // 경주장: 곁의 친구 잡기
+    ui.pickBtn.classList.toggle('hidden', !grab && !shake && !site && !shopNear && !door && !catchable);
+    if (shopOpen && (onField || (shopOpen === 'deco' ? inRoom !== myLot : shopOpen === 'home' ? !nearLot(myLot, me.x, me.z, 3) : ({ shop: counter, make: bench, furn: furnBench, town: decorBench }[shopOpen]).dist(me.x, me.z) > SHOP_REACH + 1.5))) closeShop(); // 계산대·작업대에서 멀어지면 닫는다
     const shut = door?.in && door.in !== myLot && homeList.get(door.in).home.door; // 남의 집 문 표지
     const chairNear = !grab && !door && inRoom === SALON_LOT && !local.sitting && salonChairNear(me.x, me.z) >= 0;
+    const seatHere = !grab && !door && !onField && !inRoom && !local.sitting && !!villageBuild && !!seatNear(me.x, me.z, villageBuild.decor, takenSeats()); // 마을 꾸밈 의자 앞
+    if (seatHere) ui.pickBtn.classList.remove('hidden');
     if (chairNear) ui.pickBtn.classList.remove('hidden');
-    const label = door?.salon ? `${door.salon === 'salonIn' ? '💇' : '🚪'}<span>F ${door.salon === 'salonIn' ? '미용실 들어가기' : '나가기'}</span>` : chairNear ? '💇<span>F 의자에 앉기</span>' : door ? (shut === 2 ? '🔒<span>닫힘</span>' : `🚪<span>F ${door.in ? '들어가기' : '나가기'}</span>`) : shopNear === 'shop' ? '🛒<span>F 상점</span>' : shopNear === 'make' ? '🔨<span>F 작업대</span>' : shopNear === 'furn' ? '🪑<span>F 공방 작업대</span>' : shopNear === 'home' ? '🏠<span>F 내 집 짓기</span>' : shopNear === 'deco' ? '🪑<span>F 꾸미기</span>' : grab ? `${FRUIT_ICON[drops.get(grab.id)?.f] ?? (WOOD_BY_ID[drops.get(grab.id)?.f] ? '🪵' : '🪨')}<span>F 줍기</span>` : site ? '🔨<span>F 공사</span>' : '🌳<span>F 흔들기</span>';
+    const label = catchable ? '🤲<span>X 잡기</span>' : door?.salon ? `${door.salon === 'salonIn' ? '💇' : '🚪'}<span>F ${door.salon === 'salonIn' ? '미용실 들어가기' : '나가기'}</span>` : chairNear ? '💇<span>X 의자에 앉기</span>' : seatHere ? '🪑<span>X 앉기</span>' : door ? (shut === 2 ? '🔒<span>닫힘</span>' : `🚪<span>F ${door.in ? '들어가기' : '나가기'}</span>`) : shopNear === 'shop' ? '🛒<span>X 상점</span>' : shopNear === 'make' ? '🔨<span>X 작업대</span>' : shopNear === 'furn' ? '🪑<span>X 공방 작업대</span>' : shopNear === 'town' ? '🎨<span>X 꾸미기 작업대</span>' : shopNear === 'home' ? '🏠<span>X 내 집 짓기</span>' : shopNear === 'deco' ? '🪑<span>X 꾸미기</span>' : grab ? `${FRUIT_ICON[drops.get(grab.id)?.f] ?? (WOOD_BY_ID[drops.get(grab.id)?.f] ? '🪵' : '🪨')}<span>X 줍기</span>` : site ? '🔨<span>X 공사</span>' : '🌳<span>X 흔들기</span>';
     // 공사 창을 연 채 표지판에서 멀어지면 닫는다
     if (buildOpen) { const g = signOf(buildOpen); if (onField || Math.hypot(me.x - g.x, me.z - g.z) > BUILD_REACH + 1.5) closeBuild(); }
     if (ui.pickBtn.dataset.label !== label) { ui.pickBtn.dataset.label = label; ui.pickBtn.innerHTML = label; }
   }
+  if (local.crouch && anim === ANIM.IDLE) anim = ANIM.CROUCH;
   if (local.actLeft > 0) {
     local.actLeft -= dt;
     anim = local.act;
-  }
+  } else if (local.fpsAimAt && fpsOn()) anim = local.crouch ? ANIM.CROUCH_AIM : ANIM.BOW_AIM; // 대결장: 시위를 당기는 동안 친구 화면에 겨누는 모습 (내 몸은 1인칭이라 안 보임)
   me.setAnim(anim);
 
   // 포탈: 문 가운데로 들어서는 순간 한 번 서버에 알린다 (서버가 옮겨 주면 'fix'로 받는다)
   const gate = PORTALS.findIndex((p) => Math.hypot(me.x - p.x, me.z - p.z) < PORTAL.reach);
   if (gate >= 0 && local.gate !== gate && room) room.send('portal', gate);
   local.gate = gate;
+  race.checkPlay(me);
+  duel.step(me);
+  if (onArena) {
+    // 쓰러짐: 라운드가 끝날 때까지 벌러덩 (움직이지도 쏘지도 못한다). 다시 서면 그만
+    const down = duel.down();
+    if (down) { if (local.act !== ANIM.FAINT) local.act = ANIM.FAINT; local.actLeft = local.hurt = Math.max(local.hurt, 0.5); }
+    else if (local.duelDown) { local.actLeft = local.hurt = 0; local.reloadAt = 0; setArrows(DUEL_AMMO.n); } // 다시 서면 (새 라운드 · 데스매치 다시 살아남) 화살통도 가득
+    local.duelDown = down;
+    if (fpsOn() && duel.phase() !== 'ready') me.setPose(me.x, me.z, lookYaw()); // 1인칭: 몸은 늘 보는 쪽 (3·2·1 동안은 duel.step 이 제자리에 세운다)
+    // 화살통: 다 쓰거나 R 을 누르면 DUEL_AMMO.reload 초 뒤 다시 참 (채우는 동안은 못 쏜다). 새 라운드 3·2·1 에도 가득
+    if (duel.phase() === 'ready' && local.arrows < DUEL_AMMO.n) { local.reloadAt = 0; setArrows(DUEL_AMMO.n); }
+    if (local.reloadAt && performance.now() >= local.reloadAt) { local.reloadAt = 0; setArrows(DUEL_AMMO.n); }
+    else if (!local.reloadAt && local.arrows <= 0) duelReload();
+    fpsAimStep();
+  }
+  race.step(me, dt, { airborne: AIRBORNE.has(local.act) && local.actLeft > 0, hurt: local.hurt > 0, stun: () => { local.act = ANIM.HURT; local.actLeft = local.hurt = actTime(ANIM.HURT); } });
 
   sendMove(anim, dt);
 }
@@ -3861,11 +4574,14 @@ function updateOthers(now) {
 
 // 개발 중 점검용 (그리기 횟수 등 확인)
 // step: 화면이 가려져 그리기가 멈춘 동안에도 내 캐릭터만 정해진 시간만큼 움직여 보는 점검용
-if (import.meta.env.DEV) window.__game = { field, village, renderer, scene, camera, others, cam, local, input, FX, goLow, arrows, setArrows, hereMonsters, stats, get me() { return me; }, get room() { return room; }, step(dt) { updateMe(dt); me?.update(dt); } };
+if (import.meta.env.DEV) window.__game = { fpsBow, field, village, renderer, scene, camera, others, cam, local, input, FX, goLow, arrows, setArrows, hereMonsters, stats, get me() { return me; }, get room() { return room; }, step(dt) { updateMe(dt); me?.update(dt); } };
 
 // ── 매 장면 ──
 const clock = new THREE.Clock();
 const minimap = createMinimap($id('minimap'));
+// 파티: 메뉴의 파티 창 · P 로 초대 · 오른쪽 초대 창 · 작은 지도의 파티원 (client/src/party.js)
+const party = createParty({ toast, getRoom: () => room, getMe: () => me, others, onChange: (pt) => { if (pt?.members.length > 1) { tutFlags.party = true; renderTut(); } } }); // 튜토리얼: 친구와 파티를 맺었다
+$id('party-btn').addEventListener('click', () => party.toggle());
 // 미니맵 크기: 왼쪽 위 손잡이를 끌어 키우고 줄인다 (이 브라우저에 기억). 고르기 전에는 화면 크기에 맞춘 기본 크기 (style.css)
 const MAP_MIN = 90;
 const mapMax = () => Math.max(MAP_MIN, Math.min(innerWidth, innerHeight) * 0.45); // 화면 짧은 변의 45%까지
@@ -3904,6 +4620,18 @@ function setMapSize(px) {
 }
 const viewFrustum = new THREE.Frustum();
 const loading = document.getElementById('loading');
+// 입장 버튼을 누르면 로딩 화면을 다시 덮고, 내 캐릭터와 둘레 친구들을 다 그린 뒤에 걷는다 (새로 고쳐 돌아올 때 autoResume 과 같은 방식).
+// 마을 전체 상태를 받는 장면에서 내 캐릭터 만들기(빠른 PC에서 40ms, 처리의 약 70%)와 첫 그리기(텍스처 12~17장 올리기)가 한꺼번에 일어나,
+// 느린 기기는 게임 화면이 뜨자마자 0.4~1.2초 멈췄다 (2026-12-02 테스트 서버 기록 '통신 fullState:650~1180'). 그 멈춤을 로딩 화면 뒤로 숨긴다
+let waitMeUntil = 0; // 0 이 아니면 이때(performance.now)까지 로딩 화면을 덮어 둔다 (너무 오래 걸리면 그냥 걷는다)
+function coverUntilMe() {
+  if (!loading.isConnected) document.body.append(loading);
+  waitMeUntil = performance.now() + 10000;
+}
+function uncover() {
+  loading.remove();
+  waitMeUntil = 0;
+}
 let firstDrawn = false;
 const viewMatrix = new THREE.Matrix4();
 const viewSphere = new THREE.Sphere(new THREE.Vector3(), 3); // 캐릭터 + 머리 위 이름·든 물건·휘두른 궤적
@@ -3914,6 +4642,7 @@ let frameNo = 0;
 let slowFrames = 0;
 let slowTime = 0;
 let slowFor = 0;
+let wasLoading = true; // 바로 앞 장면에 로딩 화면이 떠 있었나 (frame)
 let qStep = 0; // 가벼운 모드에서 화질을 더 낮춘 횟수 (기억하지 않는다: 새로 고치면 처음 화질로)
 let noLines = LOW; // 다른 학생의 외곽선을 끈 상태인지 (자동 화질 2단계 · 가벼운 모드는 처음부터)
 // FPS 를 누르면 처음 화질로 되돌린다 (어쩌다 한 번 느렸던 기기가 계속 낮은 화질에 머물지 않게)
@@ -3946,6 +4675,7 @@ const pf = { logic: 0, render: 0, after: 0, total: 0, prog: 0, tex: 0, geo: 0, c
 // 10초 중 가장 긴 '긴 장면'(브라우저가 알려 줌): 그동안 돈 코드(통신 처리·타이머·장면)를 함께 보내 장면 밖 멈춤의 범인을 가린다. 코드가 없으면 메모리 정리·GPU 쪽
 try {
   new PerformanceObserver((l) => {
+    if (loading.isConnected) return; // 로딩 화면 뒤 긴 장면은 빼고 (trackPerf 와 같은 까닭)
     for (const e of l.getEntries()) if (!perf.loaf || e.duration > perf.loaf.duration) perf.loaf = e;
   }).observe({ type: 'long-animation-frame' });
 } catch { /* 크롬이 아니면 없음 */ }
@@ -3956,15 +4686,16 @@ let lastFrameAt = performance.now();
 addEventListener('pagehide', () => {
   const stall = performance.now() - lastFrameAt;
   if (byeWhy || (stall < 500 && perf.worst < 0.5)) return; // 화면이 스스로 새로 고친 것 · 멀쩡할 때 닫은 것
-  // 끝의 둘: 탭이 가려진 지 ms (0 = 보이는 채로 멈춤 → 진짜 멈춤, 크면 다른 탭에 갔다 온 것), 화면을 연 지 초
+  // 끝의 셋: 탭이 가려진 지 ms (0 = 보이는 채로 멈춤 → 진짜 멈춤, 크면 다른 탭에 갔다 온 것), 화면을 연 지 초, 그래픽 끊김 수 (gpu)
   store.set(sessionStorage, 'freeze', JSON.stringify([Math.round(stall), Math.round(perf.worst * 1000), loafText(perf.loaf), ...(perf.wd ?? Array(9).fill(0)),
-    hiddenAt ? Math.round(performance.now() - hiddenAt) : 0, Math.round(performance.now() / 1000)]));
+    hiddenAt ? Math.round(performance.now() - hiddenAt) : 0, Math.round(performance.now() / 1000), gpu.lost]));
 });
 let hiddenAt = 0; // 탭이 가려진 때 (보이면 0)
 document.addEventListener('visibilitychange', () => { hiddenAt = document.hidden ? performance.now() : 0; });
-function trackPerf(rawDt) {
+function trackPerf(rawDt, behindLoading) {
   lastFrameAt = performance.now();
   if (rawDt > 3) return; // 탭을 내렸다 돌아온 것: 버벅임이 아니다
+  if (behindLoading) return; // 로딩 화면 뒤 장면은 학생 눈에 안 보인다 (frame 의 behindLoading 참고)
   perf.frames++; perf.time += rawDt; perf.wFrames++; perf.wTime += rawDt;
   perf.sum[0] += pf.logic; perf.sum[1] += pf.render; perf.sum[2] += pf.after; perf.sum[3] += rawDt * 1000 - pf.total;
   if (rawDt > perf.worst) {
@@ -4001,7 +4732,12 @@ function updateHole() {
 function frame() {
   const rawDt = clock.getDelta();
   const realDt = Math.min(rawDt, 0.05);
-  if (rawDt < 0.12) { slowFrames++; slowTime += rawDt; } // 창이 가려져 장면이 드문드문 오는 때는 세지 않는다
+  // 로딩 화면 뒤 장면 (걷힌 직후 첫 장면도: 그 간격에 로딩 중 일이 들어 있다): 학생 눈에 안 보이니 FPS·멈춤 기록과 자동 화질에서 뺀다.
+  // 예전에는 셰이더 미리 준비(한 장면 40ms)와 첫 장면 그리기까지 세어, 서버 기록의 멈춤에 로딩 중 것이 섞였고(2026-12-01 기록 '새 셰이더 24 · 0.7초'),
+  // 자동 화질이 로딩만으로 2초 넘게 느리다고 보고 가벼운 모드로 떨어뜨릴 수 있었다
+  const behindLoading = loading.isConnected || wasLoading;
+  wasLoading = loading.isConnected;
+  if (rawDt < 0.12 && !behindLoading) { slowFrames++; slowTime += rawDt; } // 창이 가려져 장면이 드문드문 오는 때는 세지 않는다
   const now = performance.now();
   // 히트스톱: 맞는 순간 아주 잠깐 캐릭터·파티클을 멈춰 '퍽' 하는 손맛을 준다 (카메라·풍경은 계속)
   const dt = FX.simDt(realDt);
@@ -4011,12 +4747,20 @@ function frame() {
   field.update(now / 1000);
   if (me && inField(me.x, me.z) !== onField) showMap(!onField);
   if (me && roomAt(me.x, me.z) !== inRoom) showRoom(roomAt(me.x, me.z));
+  race.update(now / 1000);
+  if (me && inRace(me.x, me.z) !== onRace) showRace(!onRace);
+  duel.update(now / 1000);
+  // 체력이 가득한데 꽂힌 지 1.5초 넘은 화살은 뺀다: 다시 일어날 때 알림을 놓쳐도 (맞으면 체력은 금방 준다)
+  if (onArena && me) for (const [sid, c] of [[room?.sessionId, me], ...[...others].map(([id, o]) => [id, o.char])]) if (duel.fullHp(sid)) arrows.unstick(c.root, 1500);
+  if (me && inArena(me.x, me.z) !== onArena) showArena(!onArena);
 
   if (me) updateMe(dt);
   updateOthers(now);
 
   // 카메라는 부드럽게 따라감. exp 로 줄여야 장면 빠르기가 출렁여도 캐릭터가 화면에서 앞뒤로 떨리지 않는다
-  if (me) camTarget.lerp(camWant.set(me.x, 0, me.z), 1 - Math.exp(-dt * 5));
+  const eye = (onArena && others.get(duel.watch())?.char) || me; // 대결장에서 쓰러지면 살아 있는 팀원을 따라 본다
+  if (me && fpsOn()) camTarget.set(me.x, 0, me.z); // 1인칭은 미끄러지지 않고 바로
+  else if (me) camTarget.lerp(camWant.set(eye.x, 0, eye.z), 1 - Math.exp(-dt * 5));
   else camTarget.set(Math.sin(now / 6000) * 6, 0, 3 + Math.cos(now / 6000) * 4); // 입장 전: 천천히 둘러보기
   // 언덕: 카메라도 발밑 땅 높이를 스르르 따라 오르내린다 (한 걸음마다 덜컹이지 않게 부드럽게)
   camLift += (terrainH(camTarget.x, camTarget.z) - camLift) * (1 - Math.exp(-dt * 4));
@@ -4051,9 +4795,48 @@ function frame() {
     camera.position.addScaledVector(camOffset, -d * 0.06 * k);
     camera.position.y += Math.sin(now * 0.08) * 0.05 * k;
   }
-  camera.lookAt(camTarget.x, 0.8 + camLift, camTarget.z);
+  // 낮게 내릴수록 바라보는 점을 위로 올려 고개를 든다 (0.3 이상에선 예전 그대로)
+  const lookUp = Math.max(0, CAM_LOOKUP_FROM - cam.pitch) * CAM_LOOKUP_GAIN;
+  const normalLook = new THREE.Vector3(camTarget.x, 0.8 + camLift + Math.tan(lookUp) * d, camTarget.z);
+  camera.lookAt(normalLook);
+  slingCamera(normalLook, realDt); // 새총을 겨누는 동안은 어깨 뒤 조준 시점으로
+  const fps = fpsOn();
+  if (me) me.root.visible = !fps; // 1인칭: 내 몸은 안 그린다
+  if ((camera.fov === 38) === fps) { // 1인칭은 넓게 보고, 바위에 바짝 붙어도 잘리지 않게 가까이까지 그린다
+    camera.fov = fps ? 70 : 38;
+    camera.near = fps ? 0.1 : 0.5;
+    camera.updateProjectionMatrix();
+  }
+  if (fps) {
+    const { eye, fwd } = fpsAim();
+    camera.position.copy(eye);
+    camera.lookAt(eye.add(fwd));
+    if (hitShake) { // 맞았을 때 흔들림: 0.3초 동안 잦아든다 (그림만, 조준은 fpsAim 이라 그대로)
+      hitShake.t += realDt;
+      const fade = Math.max(0, 1 - hitShake.t / HIT_SHAKE.time) ** 2 * hitShake.k;
+      const w = hitShake.t * HIT_SHAKE.freq;
+      camera.rotateX(Math.sin(w * 1.3) * HIT_SHAKE.rot * fade);
+      camera.rotateY(Math.sin(w) * HIT_SHAKE.rot * fade);
+      camera.rotateZ(Math.sin(w * 0.7) * HIT_SHAKE.roll * fade);
+      if (fade <= 0) hitShake = null;
+    }
+    me.label.visible = false;
+    slingCross.style.display = 'block';
+  }
+  // 조준원: 지금 쏘면 화살이 날아갈 수 있는 범위 (당길수록 작아진다)
+  aimRing.style.display = fps ? 'block' : 'none';
+  if (fps) {
+    aimMoveStep(realDt);
+    const d = Math.round(2 * Math.tan(fpsSpread()) / tanHalf() * innerHeight / 2);
+    if (aimRing.style.width !== `${d}px`) aimRing.style.width = aimRing.style.height = `${d}px`;
+    aimRing.classList.toggle('drawn', fpsDraw() >= 1);
+  }
+  const hideCursor = fps && !fpsMenuOpen();
+  if (canvas.style.cursor !== (hideCursor ? 'none' : '')) canvas.style.cursor = hideCursor ? 'none' : ''; // 1인칭: 커서 대신 가운데 조준선
+  local.crouchK = (local.crouchK ?? 0) + ((local.crouch ? 1 : 0) - (local.crouchK ?? 0)) * Math.min(1, realDt * 12); // 앉고 일어설 때 눈높이가 부드럽게
+  fpsBow.update(realDt, { on: fps, moving: fps && input.read().mag > 0, ready: local.arrows > 0 && !local.reloadAt, draw: fpsDraw() });
   // 멀리 볼수록 안개를 옅게 (멀리 빼도 내 주변이 뿌옇게 되지 않게)
-  scene.fog.density = FOG_DENSITY / Math.max(1, cam.zoom * camScale);
+  scene.fog.density = FOG_DENSITY / Math.max(1, cam.zoom * camScale) * (onArena ? 0.35 : 1); // 대결장: 맵이 넓어 멀리까지 보이게
   setCurveCenter(camTarget.x, camTarget.z, cam.yaw);
   // 둥근 지평선의 중심을 정한 뒤에 캐릭터를 내린다 (한 프레임 늦으면 걸을 때 발이 땅과 어긋남)
   // 그물이 턱 막히면 내 캐릭터만 잠깐 그 자세로 멈췄다가 휘두르기를 그만둔다 (세상과 카메라는 그대로 흘러 렉처럼 보이지 않는다)
@@ -4071,7 +4854,7 @@ function frame() {
   // 내게서 FAR_ANIM(m)보다 먼 학생은 두 장면에 한 번만 움직인다 (그동안 흐른 시간을 모아서): 팔·도구 자세 계산이 한 명당 0.2ms 라 여럿이면 크다
   frameNo++;
   let nth = 0;
-  for (const { char } of others.values()) {
+  for (const [sid, { char }] of others) {
     viewSphere.center.set(char.x, 1, char.z);
     char.root.visible = viewFrustum.intersectsSphere(viewSphere);
     char.lag = (char.lag ?? 0) + dt;
@@ -4098,9 +4881,10 @@ function frame() {
     const far = Math.hypot(m.root.position.x - camTarget.x, m.root.position.z - camTarget.z);
     const seen = far < monFar && viewFrustum.intersectsSphere(viewSphere);
     m.root.visible = seen;
-    for (const b of m.root.userData.batches) b.visible = seen;
+    for (const b of m.root.userData.batches) b.visible = seen && !(b.userData.isOutline && far > LINE_FAR); // 먼 몬스터는 학생처럼 외곽선을 뺀다 (한 마리 삼각형의 절반)
     // 화면 밖이거나 MON_FAR_ANIM(m)보다 멀면 두 장면에 한 번만 (들판 97마리 중 화면 안 25마리도 대부분 30m 넘게 떨어져 손톱만 하다)
-    if ((!seen || far > MON_FAR_ANIM) && (frameNo + mi++) % 2) continue;
+    // 보이는 거리 밖(둥근 지평선 너머, 들판 97마리 중 70마리)은 네 장면에 한 번만: 움직임 계산이 들판 한 장면 시간의 3분의 1이었다
+    if ((frameNo + mi++) % (far >= monFar ? 4 : !seen || far > MON_FAR_ANIM ? 2 : 1)) continue;
     m.update(Math.min(m.lag, 0.1), me, ctx);
     m.lag = 0;
   }
@@ -4114,6 +4898,7 @@ function frame() {
   viewSphere.radius = 3;
   bench.root.visible = !onField && bench.ready();
   furnBench.root.visible = !onField && furnBench.ready();
+  decorBench.root.visible = !onField && decorBench.ready();
   homes.group.visible = !onField && !inRoom;
   arrows.update(dt);
   nets.update(dt);
@@ -4126,7 +4911,7 @@ function frame() {
   FX.update(dt);
   updateShows(dt);
 
-  for (const label of onField ? field.labels : [...village.labels, ...homes.labels]) {
+  for (const label of onField ? field.labels : [...village.labels, ...homes.labels, ...race.labels, ...duel.labels]) {
     const b = label.userData.base;
     label.position.set(b.x, b.y - curveDrop(b.x, b.z), b.z);
   }
@@ -4136,6 +4921,8 @@ function frame() {
   const tex0 = renderer.info.memory.textures;
   const geo0 = renderer.info.memory.geometries;
   for (const o of scene.children) if (o.visible) o.updateMatrixWorld(true); // 숨긴 것 아래는 건너뜀 (scene.matrixWorldAutoUpdate 끔)
+  clouds.update(now / 1000, camera);
+  decorView.tick(realDt); // 마을 꾸밈: 새로 생긴 것은 뿅 · 불빛은 둥실
   renderer.render(scene, camera);
   const rT1 = performance.now();
   if (!firstDrawn) {
@@ -4150,11 +4937,18 @@ function frame() {
   // 로딩 화면은 셰이더 미리 준비(warmStep)가 다 끝난 뒤에 걷는다. 새로 고쳐 자동으로 돌아오는 중이면 내 캐릭터와 둘레 친구들까지 그린 뒤에:
   // 안 그러면 로딩 화면이 걷히자마자 입장 처리(0.2~0.4초)와 내 캐릭터 첫 그리기(0.4~0.6초)로 화면이 두 번 멈췄다 (2026-12-01 기록)
   // shortcut: 25초가 지나면 그냥 걷는다 (아주 느린 기기). 새로 고쳐 돌아오는데 8초가 지나도 서버에 못 붙었으면 바로 걷는다 ("연결이 끊겼어요" 안내가 보여야 한다)
-  if (loading.isConnected && ((warm.done && (!autoResume || (me && !pendingChars.size))) || now > 25000 || (autoResume && !room && now > 8000))) loading.remove();
+  // 입장 버튼으로 들어갈 때(waitMeUntil)도 내 캐릭터와 둘레 친구들까지 그린 뒤에 걷는다 (coverUntilMe). 10초가 지나면 그냥 걷는다
+  const waitMe = autoResume || waitMeUntil > 0;
+  if (loading.isConnected && ((warm.done && (!waitMe || (me && !pendingChars.size))) || (waitMeUntil ? now > waitMeUntil : now > 25000)
+    || (autoResume && !room && now > 8000))) uncover();
   if (warm.done) countLate(); // 미리 준비한 뒤 새로 생긴 셰이더 (서버 기록 [늦은 셰이더])
-  if (me) minimap.draw(me, [...others.values()].map((o) => o.char), cam.yaw);
+  if (me && onArena) { // 대결장 이름표: 우리 팀 푸른색 · 상대 팀 붉은색 (마을로 나가면 party.dots 가 파티 색으로 되돌린다)
+    for (const [sid, o] of others) o.char.setParty(duel.tag(sid));
+    me.setParty(duel.tag(room?.sessionId));
+  }
+  if (me) minimap.draw(me, [...others].filter(([sid]) => !onArena || duel.ally(sid)).map(([, o]) => o.char), cam.yaw, onArena ? [] : party.dots()); // 대결장: 상대 팀은 미니맵에 안 보인다
 
-  trackPerf(rawDt);
+  trackPerf(rawDt, behindLoading);
   const fEnd = performance.now();
   Object.assign(pf, { logic: rT0 - now, render: rT1 - rT0, after: fEnd - rT1, total: fEnd - now,
     prog: (renderer.info.programs?.length ?? 0) - progs0, tex: renderer.info.memory.textures - tex0,
@@ -4187,5 +4981,11 @@ function frame() {
   }
 }
 performance.mark('main-ready'); // 점검용: 마을·들판을 다 만든 때
-renderer.setAnimationLoop(frame);
+// three 는 장면 함수가 오류를 던지면 다음 장면을 예약하지 않아 화면이 그대로 굳는다 (새로 고칠 때까지). 오류가 나도 다음 장면은 그리고, 무슨 오류인지 서버 기록에 남긴다
+let frameErrs = 0;
+renderer.setAnimationLoop((t, f) => {
+  try { frame(t, f); } catch (e) {
+    if (frameErrs++ < 3) { console.error(e); room?.send('err', String(e?.stack ?? e).slice(0, 600)); }
+  }
+});
 if (import.meta.env.DEV) window.__game.frame = frame; // 점검용: 창이 가려져 있어도 한 장면에 드는 시간을 잴 수 있게

@@ -26,7 +26,7 @@ export const flowerPlants = new Map();
 export const balloonSpots = new Map();
 const NET_NOTICE = 2.4; // 이만큼 안에 곤충이 있으면 G가 잠자리채 휘두르기가 된다 (m)
 
-// 나무 흔들기(F): 바로 앞에 붙어 선 가장 가까운 나무 { x, z, d, pick: 나무 번호(WORLD.trees) } 또는 null
+// 나무 흔들기(X): 바로 앞에 붙어 선 가장 가까운 나무 { x, z, d, pick: 나무 번호(WORLD.trees) } 또는 null
 // 모든 나무를 흔들 수 있다 (목재가 떨어지고, 과일나무면 과일도). 몇 번 남았는지는 서버가 정한다
 // 두 손으로 줄기를 잡아야 해서 나무에 거의 붙어 있어야 한다 (부딪히는 원 가장자리에서 SHAKE_REACH 안)
 const SHAKE_REACH = 0.75;

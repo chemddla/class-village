@@ -5,6 +5,7 @@ import { makeArrow, ARROW_LEN, WAND_TOP } from './villager/equipment.js';
 import { syncToon } from './villager/toon.js';
 import { curveDrop } from './materials.js';
 import { ARROW, BOLT, WORLD, inField, isBlocked } from '../../shared/world.js';
+import { inArena, arenaShotBlocked, DUEL_RANGE } from '../../shared/duel.js';
 
 const SCALE = 1.7; // 캐릭터 크기 배율 (character.js 와 같게)
 const OUTLINE_SCALE = 0.65;
@@ -20,6 +21,11 @@ const WEAK = {
 };
 const STEP = 0.12; // 한 번에 검사하는 거리 (m): 빠른 화살이 작은 몬스터를 건너뛰지 않게
 const STUCK_TIME = 3; // 땅·나무에 박힌 채 남아 있는 시간 (초)
+// 대결장에서 꽂힌 화살: 이 배로 크게 (진짜 활 화살만큼, 깃이 잘 보이게) 그리고 꼬리를 살짝 늘어뜨린다
+// (쏜 자리에서 보면 곧게 꽂힌 화살은 꽁무니만 보여 점처럼 보여서). droop: 꼬리가 처지는 정도 · side: 옆으로 기우는 정도
+// floor: 바닥에 꽂힐 때 바닥과 이루는 가장 작은 각 (눈높이에서 비스듬히 쏘면 거의 누워 풀에 묻혀 안 꽂힌 것처럼 보여서 세운다)
+const ARENA_STUCK = { scale: SCALE * 1.6, droop: 0.22, side: 0.14, floor: 0.6 };
+const ARENA_STUCK_TIME = 10; // 대결장: 엄폐물·바닥에 꽂힌 화살은 더 오래 남는다 (어디에 꽂혔는지 보이게)
 // 조준 길잡이 선: 선 굵기(m)·꺾는 간격(m)·활 앞 빈 거리(m)·흐린 정도·최대 마디 수
 const GUIDE = { width: 0.025, gap: 0.25, skip: 0.8, opacity: 0.5, max: 100, hitColor: [1, 0.15, 0.1] }; // hitColor: 몬스터에 닿을 때 (빨강)
 const MAX = 40; // 한꺼번에 있을 수 있는 화살 수 (넘으면 오래된 것부터 치운다)
@@ -82,17 +88,18 @@ export function makeBurst(at, size = 1) {
   };
 }
 
-// 화살이 날아가다 막히는 곳: 마을은 나무·바위·건물 둘레(강·바다 위는 지나간다), 들판은 들판 벽
-const blocked = (x, z) => (inField(x, z) ? isBlocked(x, z, 0) : WORLD.colliders.some((c) => Math.hypot(x - c.x, z - c.z) < c.r));
+// 화살이 날아가다 막히는 곳: 마을은 나무·바위·건물 둘레(강·바다 위는 지나간다), 들판은 들판 벽, 대결장은 엄폐물 높이까지 (y: 높이)
+const blocked = (x, z, y, covers = true) => (inArena(x, z) ? arenaShotBlocked(x, z, y, covers) : inField(x, z) ? isBlocked(x, z, 0) : WORLD.colliders.some((c) => Math.hypot(x - c.x, z - c.z) < c.r));
 
 // hit(화살, 쏜 캐릭터, 내 화살인지) → 맞았으면 true (화살은 사라진다)
 // onBurst(볼, 터진 자리): 볼이 터질 때 (둘레의 대상을 맞히는 것은 main.js)
-export function createArrows(scene, hit, onBurst) {
+// coverRay(a, b): 대결장에서 화살이 a→b 로 지나가며 엄폐물 그린 모양에 닿은 자리 (client/src/duel.js). 닿은 자리에 박힌다
+export function createArrows(scene, hit, onBurst, coverRay = null) {
   const list = [];
   const bursts = [];
 
   function remove(a, pop = true) {
-    scene.remove(a.mesh);
+    a.mesh.removeFromParent(); // 몸에 꽂힌 화살은 그 관절 아래에 있다
     if (a.bolt && pop) { // 볼은 사라지는 자리(화면에 그린 자리)에서 펑
       const at = a.tip ?? a.mesh.position;
       const b = makeBurst(at, a.size);
@@ -142,6 +149,13 @@ export function createArrows(scene, hit, onBurst) {
   guide.renderOrder = 1;
   guide.visible = false;
   scene.add(guide);
+  // 숨긴 견본 화살 하나 (shoot 과 똑같이 만든 것): 날아가는 화살의 깃 재질은 활을 쥘 때와 달라,
+  // 없으면 로딩 화면의 셰이더 미리 준비(main.js warmStep)가 못 보고 첫 화살을 쏠 때 셰이더를 새로 만들었다 (2026-12-02 로컬 점검)
+  const sampleArrow = makeArrow();
+  sampleArrow.scale.setScalar(SCALE);
+  syncToon(sampleArrow, true, OUTLINE_SCALE);
+  sampleArrow.visible = false;
+  scene.add(sampleArrow);
   const gPos = new THREE.Vector3();
   const gVel = new THREE.Vector3();
   const gTip = new THREE.Vector3();
@@ -169,7 +183,7 @@ export function createArrows(scene, hit, onBurst) {
       gTip.copy(gVel).normalize().multiplyScalar(ARROW_LEN * SCALE).add(gPos);
       const drawY = Math.max(0.03, gTip.y) - curveDrop(gTip.x, gTip.z);
       target = touches?.(gTip.x, drawY, gTip.z) ?? null;
-      const end = gTip.y <= 0.01 || blocked(gTip.x, gTip.z) || flown > ARROW.range || !!target;
+      const end = gTip.y <= 0.01 || blocked(gTip.x, gTip.z, gTip.y) || flown > ARROW.range || !!target;
       if (flown >= next || end) {
         pts.push([gTip.x, drawY, gTip.z]);
         next += GUIDE.gap;
@@ -195,32 +209,85 @@ export function createArrows(scene, hit, onBurst) {
     guide.visible = true;
   }
 
+  // 꽂기: 촉 끝이 tipIn 자리에 박힌 채로 멈춘다. 대결장 화살은 크게 그리고, 엄폐물에 꽂힌 것은 꼬리를 살짝 늘어뜨린다 (droop)
+  function stick(a, tipIn, droop, floor = false) {
+    const d = a.vel.clone().normalize();
+    let len = ARROW_LEN * SCALE;
+    if (a.arena) {
+      len = ARROW_LEN * ARENA_STUCK.scale;
+      a.mesh.scale.setScalar(ARENA_STUCK.scale);
+      if (!a.outlined) { syncToon(a.mesh, true, OUTLINE_SCALE); a.outlined = true; } // 1인칭 화살은 날 때 윤곽선이 없다
+      if (droop) {
+        d.y += ARENA_STUCK.droop;
+        d.x += (Math.random() - 0.5) * 2 * ARENA_STUCK.side;
+        d.z += (Math.random() - 0.5) * 2 * ARENA_STUCK.side;
+        d.normalize();
+      }
+      if (floor && d.y > -Math.sin(ARENA_STUCK.floor)) { // 바닥: 나아가던 쪽은 그대로, 세워서 꽂는다
+        const h = Math.hypot(d.x, d.z) || 1;
+        const c = Math.cos(ARENA_STUCK.floor) / h;
+        d.set(d.x * c, -Math.sin(ARENA_STUCK.floor), d.z * c);
+      }
+    }
+    a.look = d;
+    a.pos.copy(tipIn).addScaledVector(d, -len);
+    a.stuck = 0;
+  }
+
+  // 사람 몸에 꽂기 (대결장): 맞은 자리 at 에 촉이 박히게 놓고, 맞은 부위 관절(bone) 아래로 옮겨 그 사람이 움직이면 함께 따라간다
+  function stickBody(a, { bone, at }) {
+    const d = a.vel.clone().normalize();
+    a.mesh.scale.setScalar(ARENA_STUCK.scale);
+    if (!a.outlined) { syncToon(a.mesh, true, OUTLINE_SCALE); a.outlined = true; }
+    a.mesh.position.copy(at).addScaledVector(d, 0.06 - ARROW_LEN * ARENA_STUCK.scale); // 맞은 자리에서 촉이 조금 더 들어간다
+    a.mesh.lookAt(at.clone().addScaledVector(d, 1));
+    a.mesh.updateMatrixWorld(true);
+    bone.attach(a.mesh); // 세상 자리 그대로 관절 아래로
+    a.mesh.userData.stuckArrow = true; // 몸 그림을 다시 합칠 때(Character.toon) 함께 합쳐지면 뺄 수 없게 되므로 빼 두라는 표시
+    a.stuck = 0;
+    a.onBody = true;
+    a.bodyAt = performance.now();
+  }
+
+  const xz = (v) => [v.x, v.z];
   return {
     aimGuide,
+    // 이 몸(root)에 꽂힌 화살을 모두 뺀다 (대결장에서 다시 일어날 때). age: 꽂힌 지 이만큼(ms) 지난 것만
+    unstick(root, age = 0) {
+      for (const a of [...list]) {
+        if (!a.onBody || performance.now() - a.bodyAt < age) continue;
+        let o = a.mesh.parent;
+        while (o && o !== root) o = o.parent;
+        if (o) remove(a, false);
+      }
+    },
     // char: 쏜 캐릭터 (Character), mine: 내 캐릭터가 쐈는지, pitch: 아래로 기울여 쏘는 각 (점프 공격)
     // bolt: 화살 대신 지팡이 끝에서 마법 에너지 볼 (떨어지지 않고 곧게 날아가며, 막히면 꽂히지 않고 사라진다)
     // power: 화살 시위를 당긴 정도 0~1 (WEAK 참고), 볼은 크기 배수 (다 모아 쏘면 BOLT.big: 터지는 둘레도 그만큼)
+    // opts.at: 출발 자리 (안 주면 활 손잡이) · opts.dir: 날아갈 방향 (주면 pitch·바라보는 쪽 대신) · opts.straight: 떨어지지 않고 곧게 (대결장 1인칭 조준점)
     // opts.pierce: 맞힌 뒤에도 사라지지 않고 꿰뚫고 지나가는 횟수 · opts.dmg: 피해 배수 (활 강타)
-    shoot(char, mine, pitch = 0, bolt = false, power = 1, { pierce = 0, dmg = 1 } = {}) {
+    // opts.speed: 날아가는 속도 (m/초, 안 주면 ARROW.speed. 대결장 1인칭은 눈에 보이게 느리게)
+    // opts.view: 1인칭 내 화살 (눈 바로 앞 opts.at 에서 그대로 떠난다. 눈앞이라 윤곽선은 붙이지 않는다)
+    shoot(char, mine, pitch = 0, bolt = false, power = 1, { pierce = 0, dmg = 1, at: from = null, dir: aim = null, straight = false, view = false, speed = 0 } = {}) {
       const mesh = bolt ? makeBolt() : makeArrow();
       if (bolt) mesh.scale.setScalar(power);
       if (!bolt) {
         mesh.scale.setScalar(SCALE);
-        syncToon(mesh, true, OUTLINE_SCALE);
+        if (!view) syncToon(mesh, true, OUTLINE_SCALE);
       }
       const weak = bolt ? 0 : 1 - Math.min(1, Math.max(0, power));
       const rot = char.targetRot + (Math.random() * 2 - 1) * WEAK.yaw * weak;
       pitch += (Math.random() * 2 - 1) * WEAK.pitch * weak;
-      const dir = new THREE.Vector3(Math.sin(rot) * Math.cos(pitch), -Math.sin(pitch), Math.cos(rot) * Math.cos(pitch));
+      const dir = aim ? aim.clone().normalize() : new THREE.Vector3(Math.sin(rot) * Math.cos(pitch), -Math.sin(pitch), Math.cos(rot) * Math.cos(pitch));
       // 활 손잡이 자리에서 출발 (화살 꼬리가 원점이므로 반 길이만큼 뒤에서)
       const socket = char.villager.rig[bolt ? 'rightSocket' : 'leftSocket'];
       let tipMesh = null; // 볼은 손에 든 완드 끝마개 자리에서 (equipment.js staff 의 userData.staff.crystal)
       if (bolt) socket.traverse((o) => { tipMesh ??= o.userData.staff?.crystal ?? null; });
-      const at = (tipMesh ?? socket).getWorldPosition(new THREE.Vector3());
+      const at = from ?? (tipMesh ?? socket).getWorldPosition(new THREE.Vector3());
       // 활 손잡이는 조준선 위에 있다 (equipment.js bowDraw): 메긴 화살 자리 그대로 꼬리가 손잡이 조금 뒤에서 출발
       // 둥근 지평선: 땅과 캐릭터는 화면 가운데에서 멀수록 아래로 내려 그린다(curveDrop). 화살은 '평평한 땅 기준 높이'로 날리고
       // 그릴 때만 그 자리만큼 내린다 → 곧게 쏘아도 땅에서 떠오르지 않고 땅을 따라 날아간다
-      const pos = at.clone().addScaledVector(dir, bolt ? (tipMesh ? 0 : WAND_TOP * SCALE) : -0.15); // 완드를 못 찾으면 손에서 완드 길이만큼 앞
+      const pos = at.clone().addScaledVector(dir, bolt ? (tipMesh ? 0 : WAND_TOP * SCALE) : view ? 0 : -0.15); // 완드를 못 찾으면 손에서 완드 길이만큼 앞
       let off = null;
       if (bolt) { // 볼이 날아가는 길은 몸 가운데 줄(정면). 출발은 지팡이 끝이고, 벌어진 만큼(off)은 날아가며 줄어든다 (boltAt)
         const cx = char.x, cz = char.z;
@@ -230,9 +297,9 @@ export function createArrows(scene, hit, onBurst) {
         pos.z -= off.z;
       }
       pos.y += curveDrop(at.x, at.z);
-      const a = { mesh, pos, vel: dir.clone().multiplyScalar(bolt ? BOLT.speed : ARROW.speed * (1 - (1 - WEAK.speed) * weak)), dir: dir.clone().setY(0).normalize(), from: char, mine, flown: 0, stuck: -1, bolt, size: bolt ? power : 1, off, age: 0,
-        gravity: GRAVITY + WEAK.gravity * weak ** 1.5, // 거의 다 당겼으면 조금만 더 떨어진다
-        pierce, dmg, struck: new Set() }; // struck: 이미 맞힌 대상 (꿰뚫고 지나가는 동안 다시 맞지 않게)
+      const a = { mesh, pos, vel: dir.clone().multiplyScalar(bolt ? BOLT.speed : (speed || ARROW.speed) * (1 - (1 - WEAK.speed) * weak)), dir: dir.clone().setY(0).normalize(), from: char, mine, flown: 0, stuck: -1, bolt, size: bolt ? power : 1, power: bolt ? 1 : power, off, age: 0,
+        gravity: straight ? 0 : GRAVITY + WEAK.gravity * weak ** 1.5, // 거의 다 당겼으면 조금만 더 떨어진다
+        pierce, dmg, struck: new Set(), arena: !bolt && inArena(at.x, at.z), outlined: bolt || !view }; // struck: 이미 맞힌 대상 (꿰뚫고 지나가는 동안 다시 맞지 않게)
       place(a);
       scene.add(mesh);
       list.push(a);
@@ -244,8 +311,9 @@ export function createArrows(scene, hit, onBurst) {
       for (const a of [...list]) {
         if (a.stuck >= 0) {
           a.stuck += dt;
-          if (a.stuck > STUCK_TIME) remove(a);
-          else place(a); // 화면이 움직이면 땅이 내려가는 정도도 바뀌므로 꽂힌 화살도 매번 다시 놓는다
+          if (a.stuck > (a.arena ? ARENA_STUCK_TIME : STUCK_TIME)) remove(a);
+          else if (a.onBody && !inArena(...xz(a.mesh.getWorldPosition(here)))) remove(a); // 꽂힌 사람이 대결장을 나가면 빠진다
+          else if (!a.onBody) place(a); // 화면이 움직이면 땅이 내려가는 정도도 바뀌므로 꽂힌 화살도 매번 다시 놓는다 (몸에 꽂힌 것은 관절을 따른다)
           continue;
         }
         if (!a.bolt) a.vel.y -= a.gravity * dt;
@@ -258,17 +326,26 @@ export function createArrows(scene, hit, onBurst) {
           a.flown += move / n;
           // 화살촉 자리로 맞았는지 본다
           const tip = a.bolt ? boltAt(a, v) : v.copy(a.vel).normalize().multiplyScalar(ARROW_LEN * SCALE).add(a.pos);
+          a.last = a.tip; // 지난 걸음의 촉 자리: 그 사이 길로 맞았는지 본다 (대결장)
           a.tip = tip.clone().setY(tip.y - curveDrop(tip.x, tip.z)); // 맞았는지는 화면에 그린 자리로 (캐릭터도 내려 그림)
-          if (hit(a, a.from, a.mine)) { remove(a); done = true; break; }
-          if (a.bolt && (tip.y <= 0.01 || blocked(tip.x, tip.z) || a.flown > BOLT.range)) { remove(a); done = true; } // 볼은 펑 사라진다
-          else if (tip.y <= 0.01 || blocked(tip.x, tip.z)) { // 평평한 땅 기준이라 땅 높이는 0
-            // 땅·나무에 꽂혀 잠시 남는다 (촉이 조금 박히게)
-            a.pos.addScaledVector(a.vel.clone().normalize(), 0.08);
-            a.stuck = 0;
+          const flat = a.flat;
+          a.flat = tip.clone();
+          if (hit(a, a.from, a.mine)) { if (a.stickTo) stickBody(a, a.stickTo); else remove(a); done = true; break; }
+          const arena = !a.bolt && coverRay && inArena(tip.x, tip.z);
+          const into = arena && flat ? coverRay(flat, tip) : null;
+          if (into) { // 대결장 엄폐물: 그린 모양에 닿은 자리에 촉이 조금 박힌다
+            stick(a, into.clone().addScaledVector(a.vel.clone().normalize(), 0.06), true);
             done = true;
-          } else if (a.flown > ARROW.range) { remove(a); done = true; } // 멀리 가면 사라진다
+            break;
+          }
+          if (a.bolt && (tip.y <= 0.01 || blocked(tip.x, tip.z, tip.y) || a.flown > BOLT.range)) { remove(a); done = true; } // 볼은 펑 사라진다
+          else if (tip.y <= 0.01 || blocked(tip.x, tip.z, tip.y, !arena)) { // 평평한 땅 기준이라 땅 높이는 0
+            // 땅·나무에 꽂혀 잠시 남는다 (촉이 조금 박히게)
+            stick(a, a.pos.clone().addScaledVector(a.vel.clone().normalize(), ARROW_LEN * SCALE + 0.08), false, tip.y <= 0.01);
+            done = true;
+          } else if (a.flown > (a.arena ? DUEL_RANGE : ARROW.range)) { remove(a); done = true; } // 멀리 가면 사라진다 (대결장은 맵이 넓어 더 멀리)
         }
-        if (list.includes(a)) place(a);
+        if (list.includes(a) && !a.onBody) place(a);
       }
     },
   };

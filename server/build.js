@@ -16,6 +16,8 @@ import {
 } from '../shared/ages.js';
 import { LOOT_OF } from '../shared/loot.js';
 import * as classes from './classes.js';
+import { cleanDecor } from '../shared/decor.js';
+import { setupDecor } from './decor.js';
 
 const GIVE_GAP = 250; // 너무 빠른 연속 내기는 무시 (ms)
 const GIVE_MAX = 999; // 한 번에 낼 수 있는 가장 많은 개수 ('전부')
@@ -23,7 +25,9 @@ const CRAFT_MAX = 33; // 한 번에 다듬을 수 있는 가장 많은 개수
 
 export function setupBuild(room, { all }) {
   const key = room.classCode || '_guest'; // 체험 마을도 저장해 둔다 (테스트 서버에서 껐다 켜도 이어서 시험)
-  room.village = cleanVillage(classes.loadVillage(key), all);
+  const saved = classes.loadVillage(key);
+  room.village = cleanVillage(saved, all);
+  room.village.decor = cleanDecor(saved?.decor); // 마을 꾸미기 (shared/decor.js): { 자리 id: [꾸밈 id, 만든 학생] }
   if (all) room.village.open = Object.keys(BUILDINGS); // 체험 마을은 늘 모든 공사가 열려 있다
   const v = room.village;
   const save = () => classes.storeVillage(key, v);
@@ -202,5 +206,7 @@ export function setupBuild(room, { all }) {
   };
   room.clock.setInterval(() => ranchDrop(), RANCH_DROP.every * 1000);
 
-  return { reset: () => { Object.assign(v, newVillage(all)); share(); }, ranchDrop };
+  setupDecor(room, v, share); // 마을 꾸미기: 마을회관 앞 꾸미기 작업대 (server/decor.js)
+
+  return { reset: () => { Object.assign(v, newVillage(all), { decor: {} }); share(); }, ranchDrop };
 }

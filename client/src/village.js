@@ -5,7 +5,7 @@ import {
   WORLD, HALF, LAKES, lakeEdge, lakeDist, MEADOWS, terrainH, PLOTS, plotSign, HOUSE_LOTS, HOUSE_LOT, ROADS, onRoad, inPlaza, BRIDGE, SPAWN, PLAZA, PLAZA_PAVED, RIVER_HALF_WIDTH, RIVER_BANK_CLEAR, riverCenterZ,
   islandN, shoreN, islandRadius, BEACH, FISH, FISH_APPROACH, LURE_HESITATE, NIBBLE_MS, shadowLen, rollFish, NOTICE,
   fruitOf, FIELD_POND, inField, FRUIT_MAX, PORTALS, WOOD_BY_ID, LIFE_SPOTS, STONE_BY_ID, rockStone, DIG_HOLE, ROCKS_GONE, TREES_DOWN,
-  FOSSIL_BY_ID, FLOWER_BY_ID, SEED_BY_ID, FLOWER_COLORS, WILD_ROSE_COLORS, balloonAt, BUG_BY_ID,
+  FOSSIL_BY_ID, FLOWER_BY_ID, SEED_BY_ID, FLOWER_COLORS, WILD_ROSE_COLORS, balloonAt, BUG_BY_ID, GIFT_TIERS, giftTier,
 } from '../../shared/world.js';
 import { LOOT_BY_ID } from '../../shared/loot.js';
 import { CRAFT_BY_ID } from '../../shared/ages.js';
@@ -920,17 +920,17 @@ function buildMeadow(group, { low = false } = {}) {
 
   // 장미: 낮은 잎 덤불(초록) + 크기가 다른 꽃송이 세 개 (흰색으로 그려 두고 인스턴스 색으로 물들임)
   const roseBush = (() => { const parts = []; bushParts(parts, 'rose', 6, 0.075, 0.03, 0.055); return mergeGeometries(parts).scale(1.5, 1.5, 1.5); })();
-  const roseHeads = (() => { const parts = []; for (const [x, y, z, k] of BLOOMS) bloomParts(parts, 'rose', new THREE.Color(0xffffff), x, y, z, k); return mergeGeometries(parts).scale(1.5, 1.5, 1.5); })();
+  const roseHeads = (lod) => { const parts = []; for (const [x, y, z, k] of BLOOMS) bloomParts(parts, 'rose', new THREE.Color(0xffffff), x, y, z, k, 0, lod); return mergeGeometries(parts).scale(1.5, 1.5, 1.5); };
   const roseMat = toon(0xffffff, { vertexColors: true });
   const rTurn = roses.map(() => rand() * Math.PI * 2);
   const rPose = (i) => m.compose(p.set(roses[i].x, 0, roses[i].z), q.setFromEuler(e.set(0, rTurn[i], 0)), s.setScalar(roses[i].s));
   const roseColor = [0, ...WILD_ROSE_COLORS.map((c) => new THREE.Color(FLOWER_COLORS[c].color))];
   const bushMat = toon(0xffffff, { vertexColors: true }); // 잎은 인스턴스 색 없이 (꽃송이와 재질을 나눠 둔다)
   instancedCells(group, roses, (n) => addOutline(new THREE.InstancedMesh(roseBush, bushMat, n), 0.012), (mesh, j, i) => mesh.setMatrixAt(j, rPose(i)), { tall: 0 });
-  instancedCells(group, roses, (n) => addOutline(new THREE.InstancedMesh(roseHeads, roseMat, n), 0.012), (mesh, j, i) => {
+  instancedCells(group, roses, (n) => addOutline(new THREE.InstancedMesh(roseHeads(1), roseMat, n), 0.012), (mesh, j, i) => {
     mesh.setMatrixAt(j, rPose(i));
     mesh.setColorAt(j, roseColor[roses[i].c]);
-  }, { tall: 0 });
+  }, { tall: 0, lo: [roseHeads(2), roseHeads(3)], near: 5 }); // 손바닥만 한 꽃이라 바로 곁 칸만 곱게
 }
 
 
@@ -1090,25 +1090,33 @@ function buildClouds(group) {
   const shapes = [0, 1, 2].map(() => cloudGeometry(rand));
   const SPAN = HALF + 55; // 이 범위를 벗어나면 반대편에서 다시 나타남
   const clouds = [];
-  for (let i = 0; i < 44; i++) {
+  const N = 44;
+  // 모양(3가지)마다 한 덩어리로: 구름은 화면 밖이어도 늘 그리므로(아래 frustumCulled) 하나씩 두면 장면마다 그리기 44번이 든다
+  const meshes = shapes.map((geo, k) => new THREE.InstancedMesh(geo, mat, Math.ceil((N - k) / shapes.length)));
+  for (let i = 0; i < N; i++) {
     const a = rand() * Math.PI * 2;
     const r = HALF + 10 + rand() * 34; // 섬 바깥쪽 하늘
-    const m = new THREE.Mesh(shapes[i % shapes.length], mat);
+    const m = new THREE.Object3D();
     const s = 2.2 + rand() * 2.2;
     m.scale.set(s, s * (0.8 + rand() * 0.3), s);
     m.rotation.y = rand() * Math.PI;
     // 카메라가 가장 멀리·높이 빠졌을 때(약 28m)보다도 높게: 내려다볼 때는 화면을 가리지 않는다.
     // 멀리 있는 구름은 둥근 지평선 효과로 내려앉아, 시점을 들면 나무 위 하늘에 보인다
     m.position.set(Math.cos(a) * r, 30 + rand() * 6, Math.sin(a) * r);
-    m.frustumCulled = false; // 둥근 지평선 효과로 실제 그려지는 자리가 달라서
-    group.add(m);
-    clouds.push({ m, speed: 0.35 + rand() * 0.3 });
+    clouds.push({ m, speed: 0.35 + rand() * 0.3, mesh: meshes[i % shapes.length], j: Math.floor(i / shapes.length) });
+  }
+  for (const mesh of meshes) {
+    mesh.frustumCulled = false; // 둥근 지평선 효과로 실제 그려지는 자리가 달라서
+    group.add(mesh);
   }
   return (dt) => {
     for (const c of clouds) {
       c.m.position.x += c.speed * dt;
       if (c.m.position.x > SPAN) c.m.position.x -= SPAN * 2;
+      c.m.updateMatrix();
+      c.mesh.setMatrixAt(c.j, c.m.matrix);
     }
+    for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
   };
 }
 
@@ -1449,15 +1457,237 @@ function giftParts(c = 0xff8fb1, rib = 0xfff1a8, k = 1) {
     tint(new THREE.TorusGeometry(s * 0.35, s * 0.13, 6, 10).scale(1, 0.8, 0.6).rotateZ(-0.6).translate(s * 0.3, s * 2.05, 0), rib),
   ];
 }
-function groundItem(f) {
-  if (f === 'gift') {
-    if (!groundItemCache.has(f)) groundItemCache.set(f, mergeGeometries(giftParts(0xff8fb1, 0xfff1a8, 1.2)));
+// ── 몬스터 부산물이 땅에 떨어진 모양 ──
+// 부산물마다 이름에 맞는 작은 모형. 한 번 만들어 같은 것끼리 함께 쓰고(groundItemCache), 재질 하나·면 수 적게 만든다
+// 가는 막대(가닥)를 dir 쪽으로 뻗게: 원뿔을 눕혀 dir을 보게 한 뒤 from에서 시작
+function spike(from, dir, r, h, color, shade, seg = 3) {
+  const g = new THREE.ConeGeometry(r, h, seg).rotateX(Math.PI / 2);
+  g.lookAt(dir);
+  return tint(g.translate(from.x + dir.x * h / 2, from.y + dir.y * h / 2, from.z + dir.z * h / 2), color, shade);
+}
+// 몽실몽실한 뭉치 (솜털·털뭉치): 가운데 큰 방울 + 둘레·위에 작은 방울을 고르게 붙여 가장자리를 보송하게.
+// clusters: [x, z, 크기, 둘레 방울 수, 무늬 씨앗] · whiten: 몸 색을 얼마나 밝게 · flat: 위아래 눌림 · stretch: 옆으로 늘림
+function puffParts(C, { whiten = 0.1, flat = 1, stretch = 1, clusters }) {
+  const light = new THREE.Color(C).lerp(new THREE.Color(0xffffff), whiten);
+  const p = [];
+  const ball = (x, y, z, r, seed, core = false) => p.push(tint((core ? new THREE.IcosahedronGeometry(r, 1) : new THREE.SphereGeometry(r, 6, 4)) // 작은 방울은 면을 적게
+    .scale(stretch, flat, 1).translate(x * stretch, y * flat, z), light, (c, X, Y) => {
+    c.lerp(new THREE.Color(0xffffff), Math.min(0.15, Math.max(0, Y - 0.02) * 3)); // 위가 살짝 밝게 (몸 색이 바래지 않게)
+    c.multiplyScalar(0.88 + 0.12 * fhash(seed, Math.round(X * 90), Math.round(Y * 90)));
+  }));
+  for (const [cx, cz, R, n, seed] of clusters) {
+    ball(cx, R * 0.85, cz, R * 0.8, seed, true);
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.39996 + seed, up = fhash(seed, i, 1);
+      const d = R * (0.75 - up * 0.25);
+      ball(cx + Math.cos(a) * d, R * (0.55 + up * 0.75), cz + Math.sin(a) * d, R * (0.42 + 0.14 * fhash(i, seed, 2)), seed * 10 + i);
+    }
+  }
+  return p;
+}
+// 깃털: 납작한 깃 위로 가운데 깃대가 끝 가까이까지 지나가고, 뿌리 쪽엔 보송한 솜깃. shade(c, t, x): t는 뿌리 0 → 끝 1
+function featherParts(len, w, color, shade) {
+  const vane = new THREE.SphereGeometry(1, 12, 6).scale(w, 0.006, len / 2);
+  const pos = vane.attributes.position;
+  for (let i = 0; i < pos.count; i++) { // 끝은 가늘고 뿌리 쪽이 넓은 깃 모양, 살짝 휘게
+    const t = pos.getZ(i) / len + 0.5;
+    pos.setX(i, pos.getX(i) * (1.1 - 0.5 * t ** 2) + Math.sin(t * Math.PI) * w * 0.15);
+  }
+  vane.computeVertexNormals();
+  vane.translate(0, 0.006, 0);
+  const soft = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.55);
+  const p = [
+    tint(vane, color, (c, x, y, z) => {
+      const t = z / len + 0.5;
+      c.multiplyScalar(0.9 + 0.12 * Math.sin(t * 60 + x * 40)); // 깃결
+      shade?.(c, t, x);
+    }),
+    // 깃대: 뿌리(아래로 조금 삐져나온 대롱)에서 끝 가까이까지, 끝으로 갈수록 가늘게
+    tint(new THREE.CylinderGeometry(0.0022, 0.005, len * 0.98, 5).rotateX(Math.PI / 2).translate(0, 0.009, -len * 0.08), new THREE.Color(color).lerp(new THREE.Color(0xf6f0e0), 0.7)),
+  ];
+  for (const [x, z, r] of [[-0.4, 0.8, 1], [0.45, 0.7, 0.9], [0, 0.6, 0.8]]) { // 뿌리 쪽 솜깃: 깃대 둘레의 보송한 덩이
+    p.push(tint(new THREE.IcosahedronGeometry(w * 0.45 * r, 0).scale(1, 0.45, 1.3).translate(x * w, 0.01, -len * (0.5 - z * 0.12)), soft));
+  }
+  return p;
+}
+const LOOT_MODEL = {
+  // 날개콩 솜털: 작은 솜방울이 여럿 뭉쳐 가장자리가 몽실몽실한 노란 솜뭉치 (날개콩 몸 색) + 곁에 떨어진 솜 부스러기
+  loot_fluff(C) {
+    return puffParts(C, { whiten: 0.12, clusters: [[0, 0, 0.075, 7, 1], [0.11, 0.06, 0.03, 2, 2], [-0.06, 0.1, 0.022, 1, 3]] });
+  },
+  // 구구 깃털: 구구 날개 색(#a5acb9)에 가운데 짙은 띠(날개 줄무늬 #3f3a44), 끝은 짙은 회색(날개 끝 #5d6470)
+  loot_pigeon(C) {
+    const sh = (c, t) => {
+      if (t > 0.5 && t < 0.6) c.set(0x3f3a44);
+      else if (t > 0.78) c.lerp(new THREE.Color(0x5d6470), Math.min(1, (t - 0.78) * 8));
+    };
+    return [...featherParts(0.32, 0.042, C, sh), ...featherParts(0.24, 0.034, C, sh).map((g) => g.rotateY(0.7).translate(0.05, 0.014, 0.02))];
+  },
+  // 짹짹이 깃털: 짹짹이 등 갈색(#9b6a42) 깃, 가운데 짙은 밤색 줄(#3b2618), 가장자리는 옅은 황갈색(#d1ab7c)
+  loot_sparrow(C) {
+    const sh = (c, t, x) => {
+      const half = 0.036 * (1.1 - 0.5 * t ** 2);
+      if (Math.abs(x) < 0.012) c.set(0x3b2618);
+      else if (Math.abs(x) > half * 0.7) c.lerp(new THREE.Color(0xd1ab7c), 0.8);
+    };
+    return [...featherParts(0.28, 0.04, C, sh), ...featherParts(0.22, 0.032, C, sh).map((g) => g.rotateY(-0.8).translate(-0.04, 0.014, 0.03))];
+  },
+  // 까치 깃털: 깍깍이 꽁지깃처럼 뿌리 청록(#1d5560) → 파랑(#2a4a8a) → 보라(#3b2c6e), 끝은 검게(#15171d)
+  loot_magpie(C) {
+    const stops = [[0, 0x1d5560], [0.4, 0x2a4a8a], [0.82, 0x3b2c6e], [1, 0x15171d]].map(([t, h]) => [t, new THREE.Color(h)]);
+    const sh = (c, t) => {
+      t = Math.min(1, Math.max(0, t));
+      let i = 0;
+      while (i < stops.length - 2 && t > stops[i + 1][0]) i++;
+      const [t0, c0] = stops[i], [t1, c1] = stops[i + 1];
+      const k = (c.r + c.g + c.b) / ((C >> 16 & 255) / 255 + (C >> 8 & 255) / 255 + (C & 255) / 255); // 깃결 밝기 무늬는 남긴다
+      c.copy(c0).lerp(c1, (t - t0) / (t1 - t0)).multiplyScalar(k);
+    };
+    return featherParts(0.3, 0.04, C, sh);
+  },
+  // 연필심 조각: 몽당연필 심 색(#4a4a52) 가늘고 매끈한 흑연 심. 긴 것 하나는 깎은 끝이 뾰족하고, 나머지는 똑 부러진 토막. 곁에 깎은 나무 부스러기
+  loot_lead(C) {
+    const gl = (c, x, y) => c.lerp(new THREE.Color(0xc4c8d0), Math.min(0.55, Math.max(0, y - 0.012) * 70)); // 윗면 은빛 광택
+    const rod = (L, r, a, x, z, point = false) => {
+      const parts = [tint(new THREE.CylinderGeometry(r, r, L, 6).rotateZ(Math.PI / 2).translate(0, r, 0), C, gl)];
+      if (point) parts.push(tint(new THREE.ConeGeometry(r, r * 4.5, 6).rotateZ(-Math.PI / 2).translate(L / 2 + r * 2.25, r, 0), C, gl));
+      return parts.map((g) => g.rotateY(a).translate(x, 0, z));
+    };
+    return [
+      ...rod(0.17, 0.011, 0.25, -0.01, 0, true),
+      ...rod(0.085, 0.011, -0.7, 0.02, 0.07),
+      ...rod(0.05, 0.011, 1.3, -0.08, -0.06),
+      ...rod(0.03, 0.011, 2.4, 0.09, -0.05),
+      ...[[-0.06, 0.08, 0.5, 1], [0.08, -0.08, 2.6, 0.8]].map(([x, z, a, k]) => // 깎은 나무 부스러기: 몽당연필 나무색(#f3d2a2), 바깥 테두리는 노란 칠(#ffd23f)
+        tint(new THREE.CylinderGeometry(0.012 * k, 0.045 * k, 0.014 * k, 10, 1, false, 0, Math.PI * 1.6).rotateY(a).translate(x, 0.007 * k, z), 0xf3d2a2, (c, X, Y) => { if (Y < 0.004 * k) c.set(0xffd23f); })),
+    ];
+  },
+  // 볼펜 용수철: 가는 쇠줄이 감긴 작은 나선, 옆으로 누워 한쪽이 살짝 들림 (위가 반짝)
+  loot_spring(C) {
+    const turns = 6, len = 0.22, r = 0.026;
+    const curve = new (class extends THREE.Curve {
+      getPoint(t, v = new THREE.Vector3()) {
+        const a = t * Math.PI * 2 * turns;
+        return v.set(t * len - len / 2, r + 0.006 + Math.sin(a) * r, Math.cos(a) * r);
+      }
+    })();
+    return [tint(new THREE.TubeGeometry(curve, turns * 10, 0.0045, 4).rotateZ(0.12), C, (c, x, y) => c.lerp(new THREE.Color(0xffffff), Math.max(0, y - 0.035) * 14).multiplyScalar(0.7 + y * 5))];
+  },
+  // 크레파스 가루: 크레파스 몸 없이, 모래처럼 소복이 솟은 가루 더미 하나 + 곁에 작은 더미 셋
+  loot_crayon(C) {
+    const mound = (x, z, r, h, seed) => {
+      const g = new THREE.SphereGeometry(1, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2);
+      const pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) { // 꼭대기가 봉긋하고 옆이 완만하게 퍼진 더미, 가장자리는 고르지 않게
+        const X = pos.getX(i), Z = pos.getZ(i);
+        const d = Math.hypot(X, Z);
+        const k = 0.8 + 0.35 * fhash(seed, Math.round(Math.atan2(Z, X) * 3), 1);
+        pos.setXYZ(i, X * r * k + x, h * (1 - d) ** 1.6, Z * r * k + z);
+      }
+      g.computeVertexNormals();
+      return tint(g, C, (c, X, Y, Z) => {
+        c.lerp(new THREE.Color(0xffffff), 0.1 + (Y / h) * 0.25);
+        c.multiplyScalar(0.88 + 0.18 * fhash(Math.round(X * 300), Math.round(Y * 300), Math.round(Z * 300))); // 알갱이 결
+      });
+    };
+    return [mound(0, 0, 0.08, 0.06, 1), mound(0.09, 0.06, 0.035, 0.022, 2), mound(-0.075, 0.07, 0.028, 0.016, 3), mound(0.07, -0.07, 0.022, 0.012, 4)];
+  },
+  // 지우개 조각: 지우개 몸 없이, 쓰고 남은 지우개 똥이 소복이 모인 작은 더미 (돌돌 말린 것·짧게 뭉친 것, 연필 자국에 군데군데 거뭇)
+  loot_eraser(C) {
+    const p = [];
+    const shade = (i) => (c) => c.lerp(new THREE.Color(0x8a8580), 0.15 + 0.3 * fhash(i, 7, 3));
+    const pieces = [ // [x, y, z, 방향, 크기, 말린 것인지]
+      [0, 0.024, 0, 0.3, 1.2, 1], [-0.03, 0.02, 0.025, 1.7, 1, 0], [0.032, 0.018, -0.02, 2.6, 1, 0], [0.01, 0.036, 0.012, 1.1, 0.9, 0],
+      [-0.035, 0.012, -0.03, 0.8, 1, 1], [0.045, 0.012, 0.035, 2, 0.9, 1], [-0.065, 0.009, 0.0, 2.9, 0.8, 0], [0.07, 0.009, -0.005, 0.5, 0.8, 0],
+      [-0.02, 0.009, 0.065, 1.4, 0.7, 1], [0.1, 0.007, 0.06, 2.2, 0.6, 0], [-0.1, 0.007, -0.05, 0.2, 0.6, 1],
+    ];
+    pieces.forEach(([x, y, z, a, k, curl], i) => {
+      const g = curl
+        ? new THREE.TorusGeometry(0.012 * k, 0.007 * k, 4, 6, Math.PI * 1.5).rotateX(Math.PI / 2) // 돌돌 말린 것
+        : new THREE.CapsuleGeometry(0.0075 * k, 0.028 * k, 2, 5).rotateZ(Math.PI / 2); // 짧게 뭉친 것
+      p.push(tint(g.rotateY(a).rotateZ((i % 3 - 1) * 0.25).translate(x, y, z), C, shade(i)));
+    });
+    return p;
+  },
+  // 고양이 털뭉치: 날개콩 솜털처럼 작은 털 방울이 몽실몽실 뭉친 덩이. 하악냥 털 색(#cfc8c0), 빗질해 모은 듯 조금 납작하고 옆으로 길쭉,
+  // 곁에 작은 털 뭉치 둘
+  loot_whisker(C) {
+    return puffParts(C, { whiten: 0.08, flat: 0.78, stretch: 1.25, clusters: [[0, 0, 0.07, 9, 4], [0.12, -0.05, 0.026, 2, 5], [-0.1, 0.07, 0.02, 1, 6]] });
+  },
+  // 철필통 조각: 찢겨 나온 철필통 뚜껑. 철필통처럼 파랗게 칠한 양철(#3d8fe0, 찌그러진 자리 #5f7590), 가운데 크림색 그림 딱지(빨간 줄 + 노란 별),
+  // 은빛 경첩(#c9ccd3), 반대쪽은 위로 꺾여 칠이 벗겨진 은빛 쇠가 톱니처럼 찢겼다. 곁에 빠진 나사
+  loot_ironcase(C) {
+    const DENT = 0x5f7590, BARE = 0xc9ccd3;
+    const paint = (c, x, y, z) => {
+      if (fhash(Math.round(x * 40), 3, Math.round(z * 40)) > 0.86) c.set(DENT); // 찌그러진 자리
+      c.multiplyScalar(0.85 + y * 3);
+    };
+    const p = [
+      tint(new THREE.BoxGeometry(0.22, 0.01, 0.14, 10, 1, 6).translate(0, 0.008, 0), C, paint), // 뚜껑 판
+      tint(new THREE.BoxGeometry(0.13, 0.004, 0.075).translate(-0.01, 0.015, 0), 0xfffaf0), // 그림 딱지
+      tint(new THREE.BoxGeometry(0.1, 0.002, 0.012).translate(-0.02, 0.018, -0.018), 0xe8443a), // 딱지의 빨간 글자 줄
+      tint(new THREE.CylinderGeometry(0.014, 0.014, 0.002, 5).translate(0.035, 0.018, 0.016), 0xffd23f), // 노란 별
+      ...[-0.07, 0.07].map((z) => tint(new THREE.CylinderGeometry(0.008, 0.008, 0.22, 6).rotateZ(Math.PI / 2).translate(0, 0.01, z), C, (c, x, y) => c.multiplyScalar(0.75 + y * 18))), // 말아 접은 테두리
+      tint(new THREE.CylinderGeometry(0.012, 0.012, 0.14, 8).rotateX(Math.PI / 2).translate(-0.115, 0.012, 0), BARE, (c, x, y, z) => c.multiplyScalar(Math.abs(z) < 0.02 ? 0.75 : 1)), // 경첩
+      tint(new THREE.BoxGeometry(0.01, 0.07, 0.14, 1, 3, 6).rotateZ(-0.35).translate(0.12, 0.035, 0), C, (c, x, y) => { if (y > 0.05) c.set(BARE); c.multiplyScalar(0.9); }), // 위로 꺾인 끝 (찢긴 위쪽은 칠이 벗겨짐)
+    ];
+    for (let i = 0; i < 5; i++) { // 찢긴 톱니 끝
+      const z = -0.056 + i * 0.028;
+      p.push(spike(new THREE.Vector3(0.132, 0.066, z), new THREE.Vector3(0.35, 1, (i - 2) * 0.12).normalize(), 0.012, 0.025 + 0.015 * fhash(i, 5, 5), 0xc9ccd3, (c) => c.multiplyScalar(0.9), 4));
+    }
+    for (const [x, z] of [[-0.09, -0.055], [-0.09, 0.055], [0.085, -0.055], [0.085, 0.055]]) { // 뚜껑 모서리 리벳
+      p.push(tint(new THREE.SphereGeometry(0.007, 6, 4).scale(1, 0.6, 1).translate(x, 0.016, z), 0xc9ccd3));
+    }
+    // 빠진 나사: 납작한 머리 + 십자 홈 + 짧은 몸통
+    const screw = [
+      tint(new THREE.CylinderGeometry(0.02, 0.02, 0.012, 8).translate(0, 0.006, 0), 0xc9ccd3, (c, x, y) => c.multiplyScalar(0.8 + y * 20)),
+      tint(new THREE.BoxGeometry(0.028, 0.003, 0.005).translate(0, 0.013, 0), 0x3e444c),
+      tint(new THREE.BoxGeometry(0.005, 0.003, 0.028).translate(0, 0.013, 0), 0x3e444c),
+      tint(new THREE.CylinderGeometry(0.007, 0.004, 0.04, 6).rotateZ(Math.PI / 2).translate(0.03, 0.007, 0), 0xc9ccd3),
+    ].map((g) => g.rotateY(0.8).translate(-0.06, 0, 0.115));
+    return [...p, ...screw].map((g) => g.scale(0.9, 0.9, 0.9));
+  },
+};
+// 부산물이 땅에 놓였을 때 가로·앞뒤 중 긴 쪽 길이 (m): 그 몬스터 몸에서 떨어져 나온 것처럼 몸의 부분 크기에 맞추되,
+// 땅에서 눈에 잘 띄고 줍기 쉽게 실제 비율보다 1.5배쯤 크게 (실제 비율로는 너무 작아 보였다)
+// 몬스터 크기(가로 × 높이 × 깊이, m)는 게임 속 몸(시안 × SCALE × size)을 재어 둔 값 (2026-12)
+const LOOT_LEN = {
+  loot_fluff: 0.27, // 날개콩 0.69 × 0.74 × 0.7: 동그란 몸을 덮은 솜털 한 줌
+  loot_pigeon: 0.38, // 구구 0.84 × 0.41 × 0.59: 날개깃 (몸길이의 1/3쯤)
+  loot_sparrow: 0.18, // 짹짹이 0.32 × 0.17 × 0.27: 작은 참새 깃
+  loot_magpie: 0.45, // 깍깍이 0.89 × 0.74 × 0.68: 긴 꽁지깃
+  loot_lead: 0.34, // 몽당연필 0.43 × 0.69 × 0.43: 연필 끝에서 부러진 심 토막
+  loot_spring: 0.34, // 똑딱이 0.19 × 0.83 × 0.2: 볼펜 몸통(굵기 0.19) 안에 들어가던 용수철
+  loot_crayon: 0.26, // 끄레용 0.32 × 0.65 × 0.32: 크레파스 끝이 닳아 생긴 가루 한 줌
+  loot_eraser: 0.26, // 반쪽이 0.53 × 0.32 × 0.3: 몸을 문지르다 나온 지우개 똥 한 줌
+  loot_whisker: 0.22, // 하악냥 0.56 × 0.67 × 0.51: 빗질하다 모인 털뭉치
+  loot_ironcase: 0.9, // 철필통(보스) 너비 약 2.4: 찢겨 나온 뚜껑 한 조각
+};
+export function groundItem(f) {
+  const tier = giftTier(f);
+  if (tier >= 0) { // 선물 상자: 색이 등급 (GIFT_TIERS)
+    const gt = GIFT_TIERS[tier];
+    if (!groundItemCache.has(f)) groundItemCache.set(f, mergeGeometries(giftParts(gt.color, gt.rib, 1.2)));
     return groundItemCache.get(f);
   }
   const fo = FOSSIL_BY_ID[f];
   if (fo) {
     if (!groundItemCache.has(f)) {
       const g = mergeGeometries(fossilParts(fo));
+      g.computeBoundingBox();
+      g.translate(0, -g.boundingBox.min.y, 0);
+      groundItemCache.set(f, g);
+    }
+    return groundItemCache.get(f);
+  }
+  const lootId = f.split('@')[0];
+  if (LOOT_MODEL[lootId] && LOOT_BY_ID[lootId]) {
+    if (!groundItemCache.has(f)) {
+      const g = mergeGeometries(LOOT_MODEL[lootId](LOOT_BY_ID[lootId].color));
+      g.computeBoundingBox();
+      const bb = g.boundingBox;
+      const k = (LOOT_LEN[lootId] ?? 0.25) / Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z); // 긴 쪽이 LOOT_LEN 이 되게
+      g.scale(k, k, k);
       g.computeBoundingBox();
       g.translate(0, -g.boundingBox.min.y, 0);
       groundItemCache.set(f, g);
@@ -1518,7 +1748,7 @@ function buildDrops(group) {
       const mesh = new THREE.Mesh(groundItem(fruit), mat);
       mesh.rotation.y = Math.random() * Math.PI * 2;
       mesh.position.set(x, 0, z);
-      addOutline(mesh, FOSSIL_BY_ID[fruit] ? 0.008 : 0.018); // 화석은 잎맥·마디 같은 잔무늬가 외곽선에 묻히지 않게 가늘게
+      addOutline(mesh, LOOT_BY_ID[fruit.split('@')[0]] ? 0.005 : FOSSIL_BY_ID[fruit] ? 0.008 : 0.018); // 부산물(작은 것이 많다)은 더 가늘게, 화석·부산물은 잎맥·마디 같은 잔무늬가 외곽선에 묻히지 않게 가늘게
       group.add(mesh);
       list.set(id, { mesh, t: from ? 0 : FALL, from, to: new THREE.Vector3(x, 0, z), gone: -1 });
     },
@@ -1605,7 +1835,8 @@ function pinchTop(geo, amt) {
   for (let i = 0; i < pos.count; i++) { const t = Math.max(0, pos.getY(i) / top); pos.setX(i, pos.getX(i) * (1 - amt * t * t)); }
   return geo;
 }
-function bloomParts(parts, species, base, x, y, z, k, turn = 0) {
+// lod: 장미만. 0 = 심은 꽃(가장 곱게) · 1~3 = 마을 야생 장미의 가까이·멀리·아주 멀리 (칸 수를 줄이고, 2부터 소용돌이, 3은 꽃잎도 빼고 봉오리만 크게). 꽃송이 하나가 삼각형 3천 개라 마을 야생 장미만으로 장면의 대부분이었다
+function bloomParts(parts, species, base, x, y, z, k, turn = 0, lod = 0) {
   const deep = base.clone().multiplyScalar(0.72);
   const green = new THREE.Color(0x7cb84a);
   const local = [];
@@ -1649,16 +1880,16 @@ function bloomParts(parts, species, base, x, y, z, k, turn = 0) {
     // 장미 (기본): 동그란 공 모양 봉오리를 둥근 꽃잎 두 겹이 꼭 끌어안고, 꼭대기에 짙은 소용돌이 (활짝 눕지 않아 연꽃과 다르다)
     const ring = (n, r, w, h, tilt, y, spin, dark) => {
       for (let i = 0; i < n; i++) {
-        put(new THREE.SphereGeometry(1, 12, 8).scale(w, h, w * 0.3).rotateX(tilt).translate(0, y, r).rotateY((i / n) * Math.PI * 2 + spin),
+        put(new THREE.SphereGeometry(1, ...[[12, 8], [8, 5], [5, 3]][lod]).scale(w, h, w * 0.3).rotateX(tilt).translate(0, y, r).rotateY((i / n) * Math.PI * 2 + spin),
           (c, X, Y) => c.copy(base).lerp(deep, dark).multiplyScalar(0.8 + Math.min(1, Y / 0.05) * 0.3));
       }
     };
-    put(new THREE.SphereGeometry(0.022, 14, 10).translate(0, 0.03, 0), (c, X, Y) => c.copy(base).lerp(deep, 0.25).multiplyScalar(0.85 + Math.min(1, Y / 0.05) * 0.2)); // 공 봉오리
-    ring(6, 0.03, 0.03, 0.02, 0.95, 0.008, 0.5, 0); // 맨 바깥: 크게 벌어진 받침 꽃잎
-    ring(5, 0.022, 0.03, 0.024, 0.45, 0.02, 0.2, 0.06); // 바깥 꽃잎: 공을 감싸고 위가 살짝 벌어짐 (꽃잎 끝이 공 꼭대기보다 낮다)
-    ring(4, 0.016, 0.024, 0.02, 0.15, 0.03, 0.9, 0.12); // 안쪽 꽃잎
-    for (const [r, a] of [[0.006, 0], [0.012, 2.1], [0.018, 4.2]]) { // 꼭대기 소용돌이
-      put(new THREE.TorusGeometry(r, 0.0026, 4, 14, Math.PI * 1.5).rotateX(-Math.PI / 2).rotateY(a).translate(0, 0.055 - r * 0.35, 0), (c) => c.copy(deep).multiplyScalar(0.72));
+    put(new THREE.SphereGeometry(lod === 3 ? 0.04 : 0.022, ...[[14, 10], [10, 7], [6, 4], [6, 4]][lod]).translate(0, 0.03, 0), (c, X, Y) => c.copy(base).lerp(deep, 0.25).multiplyScalar(0.85 + Math.min(1, Y / 0.05) * 0.2)); // 공 봉오리
+    if (lod < 3) ring(6, 0.03, 0.03, 0.02, 0.95, 0.008, 0.5, 0); // 맨 바깥: 크게 벌어진 받침 꽃잎
+    if (lod < 3) ring(5, 0.022, 0.03, 0.024, 0.45, 0.02, 0.2, 0.06); // 바깥 꽃잎: 공을 감싸고 위가 살짝 벌어짐 (꽃잎 끝이 공 꼭대기보다 낮다)
+    if (lod < 3) ring(4, 0.016, 0.024, 0.02, 0.15, 0.03, 0.9, 0.12); // 안쪽 꽃잎
+    for (const [r, a] of lod < 2 ? [[0.006, 0], [0.012, 2.1], [0.018, 4.2]] : []) { // 꼭대기 소용돌이
+      put(new THREE.TorusGeometry(r, 0.0026, lod ? 3 : 4, lod ? 8 : 14, Math.PI * 1.5).rotateX(-Math.PI / 2).rotateY(a).translate(0, 0.055 - r * 0.35, 0), (c) => c.copy(deep).multiplyScalar(0.72));
     }
   }
   for (const g of local) parts.push(g.rotateY(turn).scale(k, k, k).translate(x, y, z));
@@ -1820,13 +2051,14 @@ function fossilMarkTexture() {
 // ── 선물 풍선: 알록달록 풍선 세 개가 선물 상자를 매달고 하늘을 천천히 가로지른다 (자리는 shared/world.js balloonAt) ──
 // 서버가 1초마다 알려 주는 지나온 정도(u)를 사이사이 부드럽게 이어 그린다. pop: 팡 터지면 풍선이 사라진다 (상자는 떨어지는 물건으로 따로)
 const BALLOON_COLORS = [0xff7fa6, 0xffd54f, 0x7ec8ff, 0xb39dff, 0x8be0a4];
-function balloonMesh(id) {
+function balloonMesh(id, tier = 0) {
   const g = new THREE.Group();
   const mat = toon(0xffffff, { vertexColors: true });
   const parts = [];
   const c0 = Number(id) % BALLOON_COLORS.length;
   const top = 1.25; // 상자 위로 풍선이 떠 있는 높이 (m)
-  for (const [k, [x, y, z]] of [[0, [0, top + 0.25, 0]], [1, [-0.32, top, 0.12]], [2, [0.3, top - 0.05, -0.1]]]) {
+  // 세 풍선이 서로 겹치지 않게 벌려 둔다 (풍선 반지름 0.34m: 가운데끼리 0.75m 넘게 떨어짐)
+  for (const [k, [x, y, z]] of [[0, [0, top + 0.4, 0]], [1, [-0.62, top - 0.05, 0.1]], [2, [0.62, top - 0.1, -0.1]]]) {
     const col = BALLOON_COLORS[(c0 + k) % BALLOON_COLORS.length];
     // 물방울 모양 풍선 + 왼쪽 위 반짝 + 아래 매듭
     parts.push(tint(new THREE.SphereGeometry(0.34, 16, 12).scale(1, 1.18, 1).translate(x, y, z), col,
@@ -1840,7 +2072,8 @@ function balloonMesh(id) {
     str.lookAt(from.clone().sub(to)); // 매듭 쪽으로 돌린다
     parts.push(tint(str.translate(to.x, to.y, to.z), 0xf5f0e6));
   }
-  parts.push(...giftParts(BALLOON_COLORS[(c0 + 3) % BALLOON_COLORS.length], 0xffffff, 1));
+  const gt = GIFT_TIERS[tier] ?? GIFT_TIERS[0];
+  parts.push(...giftParts(gt.color, gt.rib, 1)); // 상자 색 = 등급 (땅에 떨어진 상자와 같은 색)
   const mesh = new THREE.Mesh(mergeGeometries(parts.map((q) => (q.index ? q.toNonIndexed() : q))), mat);
   addOutline(mesh, 0.02);
   g.add(mesh);
@@ -1850,8 +2083,8 @@ function buildBalloons(group) {
   const list = new Map(); // 번호 → { g, path, u, shown, rate, at }
   let t = 0;
   return {
-    add(id, path, u) {
-      const g = balloonMesh(id);
+    add(id, path, u, tier = 0) {
+      const g = balloonMesh(id, tier);
       group.add(g);
       list.set(id, { g, path, u, shown: u, rate: 0, at: t, gone: -1 });
     },
@@ -1894,16 +2127,21 @@ function buildBalloons(group) {
   };
 }
 // 새총 돌멩이: from 에서 맞힐 곳(target(): 움직이는 풍선이면 매번 새 자리)까지 살짝 휘며 날아가 닿으면 hit()
+// from·target·step 의 자리는 모두 '화면에 그려진 자리'(둥근 지평선만큼 내려 그린 뒤)다. 돌멩이 재질도 셰이더가 멀수록
+// 아래로 내려 그리므로, 그만큼(curveDrop) 미리 올려 두어야 조준한 선 그대로 날아가 보인다 (화살 arrows.js 와 같은 방식)
 function buildShots(group) {
   const geo = new THREE.SphereGeometry(0.06, 8, 6);
   const mat = toon(0xb8a990);
   const list = [];
+  const place = (m, p) => m.position.set(p.x, p.y + curveDrop(p.x, p.z), p.z);
   return {
-    shoot(from, target, hit, speed = 24) {
+    // step(앞 자리, 지금 자리): 날아가는 동안 매 장면 불러 true 면 그 자리에서 멈춘다 (겨눠 쏜 돌멩이가 풍선에 닿았는지 보기)
+    // straight: 휘지 않고 곧게 날아간다 (조준선 그대로)
+    shoot(from, target, hit, speed = 24, { step = null, straight = false } = {}) {
       const m = new THREE.Mesh(geo, mat);
-      m.position.copy(from);
+      place(m, from);
       group.add(m);
-      list.push({ m, from: from.clone(), target, hit, t: 0, dur: Math.max(0.15, from.distanceTo(target()) / speed) });
+      list.push({ m, from: from.clone(), pos: from.clone(), prev: from.clone(), target, hit, step, straight, t: 0, dur: Math.max(0.15, from.distanceTo(target()) / speed) });
     },
     update(dt) {
       for (let i = list.length - 1; i >= 0; i--) {
@@ -1911,8 +2149,11 @@ function buildShots(group) {
         s.t += dt;
         const k = Math.min(1, s.t / s.dur);
         const to = s.target();
-        s.m.position.lerpVectors(s.from, to, k);
-        s.m.position.y += Math.sin(k * Math.PI) * 0.6; // 살짝 휘어 날아감
+        s.prev.copy(s.pos);
+        s.pos.lerpVectors(s.from, to, k);
+        if (!s.straight) s.pos.y += Math.sin(k * Math.PI) * 0.6; // 살짝 휘어 날아감
+        place(s.m, s.pos);
+        if (s.step?.(s.prev, s.pos)) { group.remove(s.m); list.splice(i, 1); continue; }
         if (k >= 1) { group.remove(s.m); list.splice(i, 1); s.hit?.(to); }
       }
     },
@@ -1922,6 +2163,10 @@ function buildFossilMarks(group) {
   const geo = fossilMarkGeometry();
   const mat = toon(0xffffff, { map: fossilMarkTexture(), transparent: true, depthWrite: false });
   const list = new Map();
+  // 숨긴 견본 하나: 화석 자리는 서버가 알려 준 뒤에야 생겨, 없으면 로딩 화면의 셰이더 미리 준비(main.js warmStep)가 이 재질을 못 본다
+  const sample = new THREE.Mesh(geo, mat);
+  sample.visible = false;
+  group.add(sample);
   return {
     add(id, x, z) {
       const m = new THREE.Mesh(geo, mat);
@@ -1940,6 +2185,13 @@ function buildHoles(group) {
   const list = new Map(); // 번호 → { g, t, gone }
   const GROW = 0.25;
   const ball = new THREE.Sphere(new THREE.Vector3(), 2); // 구덩이 + 흙무더기 둘레 (여유 포함)
+  // 숨긴 견본 하나: 구덩이는 서버가 알려 준 뒤에야 생겨, 없으면 로딩 화면의 셰이더 미리 준비(main.js warmStep)가 구덩이 재질을 못 본다
+  // (2026-12-02 로컬 점검: 구덩이 입구 가림판·안쪽 벽이 처음 판 구덩이에서 셰이더를 새로 만듦)
+  const sample = new THREE.Group();
+  sample.visible = false;
+  const sp = holeParts('grass', 1);
+  for (const k of ['mask', 'bottom', 'wall', 'top']) sample.add(new THREE.Mesh(sp[k], holeMats[k]));
+  group.add(sample);
   return {
     add(id, x, z, kind, fresh) {
       const parts = holeParts(kind, Number(id) * 31 + 7);
@@ -2250,8 +2502,10 @@ function buildFishShadows(group) {
     // 낚시가 끝나면 그 물고기는 잠시 뒤 다른 곳에서 다시 나타난다
     release(f) { f.taken = false; f.away = 4; spawn(f); showFish(f, false); },
     update(dt, t) {
+      const { x: cx, y: cz } = CURVE.center;
       for (const f of fish) {
         if (f.taken) continue;
+        if ((f.x - cx) ** 2 + (f.z - cz) ** 2 > FISH_FAR * FISH_FAR) continue; // 안 보이는 먼 물고기는 멈춰 둔다 (맵 전체 물고기를 매 장면 움직이던 것)
         if (f.away > 0) { f.away -= dt; if (f.away <= 0) showFish(f, true); continue; }
         // 휙 → 스르르: 빠르기가 박자에 맞춰 오르내린다
         const burst = 0.45 + 0.8 * Math.max(0, Math.sin(t * 1.1 + f.ph)) ** 2;
@@ -2494,20 +2748,27 @@ function bugParts(b) {
   return { body, wings };
 }
 // 곤충 하나 (THREE.Group): 몸 + 펄럭이는 날개 (userData.wings: [mesh, 쪽]). 머리가 +x
+// 같은 종류 곤충은 몸·날개 모양과 재질을 함께 쓴다: 들어올 때 곤충 150마리를 한 장면에 만들면서 마리마다 날개 모양을 복사하고
+// 재질을 새로 만들었다 (마을 전체 상태 처리 중 곤충 몫이 빠른 PC에서 10ms, 느린 기기 0.2초쯤). 곤충은 버릴 때 모양·재질을 지우지 않아 함께 써도 된다
 export function bugModel(b) {
   if (!bugModelCache.has(b.id)) {
     const { body, wings } = bugParts(b);
-    bugModelCache.set(b.id, { body: mergeGeometries(body.map((g) => (g.index ? g.toNonIndexed() : g))), wings });
+    bugModelCache.set(b.id, {
+      body: mergeGeometries(body.map((g) => (g.index ? g.toNonIndexed() : g))),
+      bodyMat: b.model === 'goldbeetle' ? toon(0xffffff, { vertexColors: true, emissive: 0x3a2a00 }) : vertexColorToon,
+      wings: wings.map(([geo, color, opacity, side]) => [geo.clone().scale(1, 1, side),
+        basic(color.getHex(), { transparent: opacity < 1, opacity, side: THREE.DoubleSide, depthWrite: opacity >= 1 }), side]),
+    });
   }
-  const { body, wings } = bugModelCache.get(b.id);
+  const { body, bodyMat, wings } = bugModelCache.get(b.id);
   const g = new THREE.Group();
   const scale = 1.25 * b.size;
-  const bm = new THREE.Mesh(body, b.model === 'goldbeetle' ? toon(0xffffff, { vertexColors: true, emissive: 0x3a2a00 }) : vertexColorToon);
+  const bm = new THREE.Mesh(body, bodyMat);
   addOutline(bm, 0.004);
   g.add(bm);
-  g.userData.wings = wings.map(([geo, color, opacity, side]) => {
+  g.userData.wings = wings.map(([geo, mat, side]) => {
     const pivot = new THREE.Group(); // 몸 가운데 축을 따라 펄럭임
-    const m = new THREE.Mesh(geo.clone().scale(1, 1, side), basic(color.getHex(), { transparent: opacity < 1, opacity, side: THREE.DoubleSide, depthWrite: opacity >= 1 }));
+    const m = new THREE.Mesh(geo, mat);
     pivot.add(m);
     g.add(pivot);
     return [pivot, side];
@@ -2518,8 +2779,16 @@ export function bugModel(b) {
 
 // 마을의 곤충들: 서버가 보내는 자리로 부드럽게 따라가고, 날 때는 날개를 펄럭인다.
 // 나무에 붙은 곤충은 줄기에 배를 대고 머리를 위로. 놀라 날아갈 때(flee)는 위로 휙 날아가며 사라진다
+const FISH_FAR = 70; // m: 보는 자리에서 이보다 먼 물고기는 움직이지 않는다 (보이는 거리 밖)
+const BUG_FAR = 30; // m: 보는 자리에서 이보다 먼 곤충은 숨긴다
 function buildBugs(group) {
   const list = new Map(); // 번호 → { m, b, x, y, z, tx, ty, tz, r, fly, tree, gone }
+  // 곤충마다 숨긴 견본 하나: 곤충은 서버가 알려 준 뒤에야 생겨, 없으면 로딩 화면의 셰이더 미리 준비(main.js warmStep)가 날개 재질을 못 본다
+  // (2026-12-01 로컬 점검: 꿀벌 반투명 날개가 들어온 뒤에 셰이더를 새로 만듦)
+  const samples = new THREE.Group();
+  samples.visible = false;
+  for (const b of Object.values(BUG_BY_ID)) samples.add(bugModel(b));
+  group.add(samples);
   return {
     add(id, b, x, y, z, r, fly) {
       const m = bugModel(b);
@@ -2536,7 +2805,7 @@ function buildBugs(group) {
     // 잠자리채에 막 걸린 곤충은 서버가 잡았다고 알려 오기 전까지 잠깐 숨겨 둔다 (놓쳤으면 다시 보인다)
     hide(id, on = true) {
       const e = list.get(id);
-      if (e) e.m.visible = !on;
+      if (e) e.hidden = on;
     },
     remove(id, reason) {
       const e = list.get(id);
@@ -2558,6 +2827,9 @@ function buildBugs(group) {
         e.x += (e.tx - e.x) * k;
         e.y += (e.ty - e.y) * k;
         e.z += (e.tz - e.z) * k;
+        // 멀리 있는 곤충은 안 그린다: 손가락만 한데 한 마리에 그리기가 5~6번(몸·외곽선·날개)이고, 맵 전체에 100마리쯤 흩어져 있다
+        e.m.visible = !e.hidden && (e.x - CURVE.center.x) ** 2 + (e.z - CURVE.center.y) ** 2 < BUG_FAR * BUG_FAR;
+        if (!e.m.visible) continue;
         const flying = e.fly || e.gone;
         const bob = flying && e.b.move === 'fly' ? Math.sin(t * 9 + e.ph) * 0.02 : 0;
         e.m.position.set(e.x, e.y + bob, e.z);

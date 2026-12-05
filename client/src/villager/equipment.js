@@ -2,7 +2,7 @@
 // 도구 공간: 쥐는 곳이 원점, 손잡이→머리 방향이 +Y. grip()으로 감싸면 +Y가 손의 +Z(팔을 내렸을 때 앞쪽)가 된다.
 // 날(도끼·검)은 휘두르는 방향인 도구 +Z 쪽을 향한다.
 import * as THREE from 'three';
-import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeVertices, mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pointHit, forearmHit } from './collision.js';
 
 const PI = Math.PI;
@@ -433,11 +433,19 @@ function fletchGeometry() {
 
 // 화살: +Z 방향으로 뻗음 (꼬리가 원점, 길이 ARROW_LEN). 활에 메긴 화살·화살통에 꽂힌 화살·날아가는 화살이 모두 이것
 export const ARROW_LEN = 0.345;
+// 화살촉: 대 끝에 끼운 쇠고리(대 굵기 0.0035 에서 살짝 굵어졌다 가늘어짐)에서 버들잎 모양 날 두 장이 열십자로 뻗어 뾰족하게 끝난다
+// (원뿔 하나만 붙이면 가는 대 끝에 큰 삼각형이 툭 얹힌 것처럼, 돌려 깎은 둥근 촉은 뒤에서 구슬처럼 보여서)
+const ARROWHEAD = (() => {
+  const lathe = (pts, n) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), n);
+  const sleeve = lathe([[0.0035, 0], [0.0047, 0.003], [0.0047, 0.012], [0.003, 0.017]], 6);
+  const blade = () => lathe([[0.0002, 0.006], [0.011, 0.016], [0.0125, 0.021], [0.008, 0.031], [0.0002, 0.045]], 8).scale(0.22, 1, 1); // 납작하게 눌러 날로
+  return mergeGeometries([sleeve, blade(), blade().rotateY(PI / 2)]).rotateX(PI / 2);
+})();
 export function makeArrow() {
   const arrow = new THREE.Group();
   arrow.name = '화살';
   part(new THREE.CylinderGeometry(0.0035, 0.0035, 0.3, 6).rotateX(PI / 2), mat('#e7c39b'), arrow, '화살대', [0, 0, 0.15]);
-  part(new THREE.ConeGeometry(0.014, 0.045, 8).rotateX(PI / 2), METAL(), arrow, '화살촉', [0, 0, 0.3225]); // 굵은 촉 (대 끝 0.3 ~ 0.345)
+  part(ARROWHEAD, METAL(), arrow, '화살촉', [0, 0, 0.3]); // 촉 (대 끝 0.3 ~ 0.345): 대에서 이어져 버들잎처럼 부풀었다 뾰족하게
   for (const r of [0, PI / 2]) {
     const f = part(fletchGeometry(), new THREE.MeshStandardMaterial({ color: '#ffffff', side: THREE.DoubleSide }), arrow, '깃');
     f.rotation.z = r;
@@ -1144,11 +1152,10 @@ function elbowPole(rig, grip, hq, poleW) {
   const hd = V(0, -1, 0).applyQuaternion(hq);
   const up = V(0, 1, 0).applyQuaternion(rig.shoulderR.parent.getWorldQuaternion(new THREE.Quaternion()));
   const prev = rig.elbowPrev;
-  let best = null, bestCost = Infinity;
   const p = V(), E = V(), f = V();
-  for (let i = 0; i < ELBOW_STEPS; i++) {
-    const t = (i / ELBOW_STEPS) * Math.PI * 2;
-    p.copy(u).multiplyScalar(Math.cos(t)).addScaledVector(v, Math.sin(t));
+  const dirAt = (t) => p.copy(u).multiplyScalar(Math.cos(t)).addScaledVector(v, Math.sin(t));
+  const costAt = (t) => {
+    dirAt(t);
     E.copy(C).addScaledVector(p, rho);
     f.copy(W).sub(E).normalize();
     const side = f.dot(hx); // 손등·손바닥 쪽으로 비껴 들어오는 정도
@@ -1156,8 +1163,20 @@ function elbowPole(rig, grip, hq, poleW) {
     if (prev) cost += (1 - p.dot(prev)) * 0.6;
     const lift = p.dot(up) - 0.3;
     if (lift > 0) cost += lift * 2;
-    if (cost < bestCost) { bestCost = cost; best = p.clone(); }
+    return cost;
+  };
+  const step = (Math.PI * 2) / ELBOW_STEPS;
+  let bi = 0, bestCost = Infinity;
+  for (let i = 0; i < ELBOW_STEPS; i++) {
+    const cost = costAt(i * step);
+    if (cost < bestCost) { bestCost = cost; bi = i; }
   }
+  // 칸(7.5도) 하나만 고르면 고른 칸이 바뀌는 장면마다 팔꿈치가 툭 튀어 떨려 보인다 (잠자리채 젖히기):
+  // 양옆 칸과 포물선으로 이어 칸 사이의 가장 낮은 자리를 쓴다
+  const c0 = costAt((bi - 1) * step), c2 = costAt((bi + 1) * step);
+  const den = c0 - 2 * bestCost + c2;
+  const off = den > 1e-9 ? THREE.MathUtils.clamp((c0 - c2) / (2 * den), -0.5, 0.5) : 0;
+  const best = dirAt((bi + off) * step).clone();
   rig.elbowPrev = best;
   return best;
 }

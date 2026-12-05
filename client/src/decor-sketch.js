@@ -1,0 +1,60 @@
+// 마을 꾸밈 시안 화면: 꾸미기 작업대에서 만드는 꾸밈을 마을회관 레벨 줄마다 나란히 세워 본다 (모양은 decor.js 그대로)
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { makeDecor } from './decor.js';
+import { vertexColorToon, TIME } from './materials.js';
+import { DECOR } from '../../shared/decor.js';
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xcfe9f5);
+scene.add(new THREE.HemisphereLight(0xdbeeff, 0xffe8d6, 1.1));
+const sun = new THREE.DirectionalLight(0xfff1e0, 2.0);
+sun.position.set(-20, 30, 25);
+scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshLambertMaterial({ color: 0x9fd27a }));
+ground.rotation.x = -Math.PI / 2;
+scene.add(ground);
+// 게임 재질의 둥근 지평선·언덕 높이를 끈다 (building-sketch.js 와 같음)
+const compile = vertexColorToon.onBeforeCompile;
+vertexColorToon.onBeforeCompile = (shader, r) => {
+  compile(shader, r);
+  shader.uniforms.uCurve.value = 0;
+  shader.uniforms.uTerrainInfo.value.x = 1e6;
+};
+
+const SX = 5.5, SZ = 7; // 꾸밈 사이 간격
+const rows = [1, 2, 3, 4, 5].map((lv) => DECOR.filter((k) => k.lv === lv));
+const tags = [];
+const items = [];
+rows.forEach((list, row) => list.forEach((k, col) => {
+  const x = (col - (list.length - 1) / 2) * SX, z = (row - 2) * SZ;
+  const it = makeDecor(k.id, { x, z, rot: 0 });
+  scene.add(it.g);
+  items.push(it);
+  tags.push({ text: `${k.icon} ${k.name}`, pos: new THREE.Vector3(x, -0.2, z + 1.8) });
+}));
+for (const t of tags) { const el = document.createElement('div'); el.className = 'tag'; el.textContent = t.text; document.body.append(el); t.el = el; }
+
+const camera = new THREE.PerspectiveCamera(35, 1, 0.3, 400);
+const controls = new OrbitControls(camera, canvas);
+const row = new URLSearchParams(location.search).get('row');
+if (row != null) { const z = (+row - 2) * SZ, far = Math.max(10, rows[+row].length * SX * 1.15); camera.position.set(0, far * 0.38, z + far); controls.target.set(0, 1, z); }
+else { camera.position.set(-6, 26, 34); controls.target.set(0, 0, 0); }
+controls.enableDamping = true;
+function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+renderer.setAnimationLoop(() => {
+  controls.update();
+  TIME.value = performance.now() / 1000;
+  for (const { bobs } of items) for (const { m, l } of bobs) { // 반딧불 둥실 · 반짝이는 돌 빙글
+    const t = TIME.value;
+    if (l.bob !== undefined) m.position.set(l.x + Math.sin(t * 1.3 + l.bob * 2) * 0.05, l.y + Math.sin(t * 2 + l.bob) * 0.05, l.z);
+    if (l.gem) m.rotation.y = t * 0.8;
+  }
+  renderer.render(scene, camera);
+  for (const t of tags) { const v = t.pos.clone().project(camera); t.el.style.left = `${(v.x + 1) / 2 * innerWidth}px`; t.el.style.top = `${(1 - v.y) / 2 * innerHeight}px`; t.el.style.display = v.z < 1 ? '' : 'none'; }
+});

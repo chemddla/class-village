@@ -3,7 +3,7 @@
 //   학생 → 서버  sell: [물건 id, 개수] · buy: [상품 id, 개수] · make: 만들 것 id (작업장 터의 작업대) · toolBroke: 도구 이름 (다 닳아 부서짐)
 //                tut: 튜토리얼에서 다 한 단계 수 (저장만 한다)
 //   서버 → 학생  sold: [물건 id, 개수, 받은 C] · bought: [상품 id, 개수, 쓴 C] · made: 만든 것 id · shopNo: 못 한 까닭
-import { fromCm, levelOf, SKILLS, SKILL_QUESTS, monsterStats, MONSTERS, XP, TUT_STEPS, upList } from '../shared/world.js';
+import { fromCm, levelOf, SKILLS, SKILL_QUESTS, PASSIVE_LV, JOB_LEVEL, passiveId, monsterStats, MONSTERS, XP, TUT_STEPS, upList } from '../shared/world.js';
 import { SHOP_COUNTER, WORKBENCH, SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText } from '../shared/shop.js';
 import { pickMat, buildLevel } from '../shared/ages.js';
 
@@ -13,20 +13,63 @@ const SHOP_GAP = 200; // 너무 빠른 연속 사고팔기는 무시 (ms)
 
 // 배운 스킬: 서버 Player.sk 는 쉼표로 이은 스킬 id ('strike')
 export const skillList = (s) => String(s ?? '').split(',').filter((k) => Object.hasOwn(SKILLS, k));
-// 스킬 퀘스트 (지금은 모험가 강타 하나 · Player.qk 가 쓰러뜨린 수): 레벨이 되고 아직 안 배웠으면 열려 있다
-const questOpen = (p, id) => !p.job && levelOf(p.xp).lv >= SKILLS[id].lv && !skillList(p.sk).includes(id);
-// 다 잡았고 필요한 도구도 가졌으면 배운다 (몬스터를 쓰러뜨릴 때와 도구를 만들 때 본다)
+// 스킬 퀘스트: 레벨이 되고 아직 안 배웠으면 열려 있다
+//   강타 (Player.qk 가 쓰러뜨린 수): 모험가만
+//   직업 패시브 (Player.pk 가 쌓은 양, PASSIVE_QUESTS): 전직한 뒤 PASSIVE_LV 부터, 지금 직업의 패시브
+const questOpen = (p, id) => !!id && (SKILLS[id].job === '' ? !p.job : p.job === SKILLS[id].job) && levelOf(p.xp).lv >= SKILLS[id].lv && !skillList(p.sk).includes(id);
+const learn = (p, id) => { p.sk = [...skillList(p.sk), id].join(','); };
+// 다 했고 필요한 도구도 가졌으면 배운다 (몬스터를 쓰러뜨릴 때와 도구를 만들 때, 경험치가 오를 때 본다)
 export function checkQuest(p) {
   const q = SKILL_QUESTS.strike;
-  if (questOpen(p, 'strike') && p.qk >= q.n && hasTool(p, q.need)) p.sk = [...skillList(p.sk), 'strike'].join(',');
+  if (questOpen(p, 'strike') && p.qk >= q.n && hasTool(p, q.need)) learn(p, 'strike');
+  const id = passiveId(p.job);
+  if (questOpen(p, id) && p.pk >= SKILL_QUESTS[id].n) learn(p, id);
+}
+// 지금 열린 패시브 퀘스트 (없으면 null)
+const openPassive = (p) => { const id = passiveId(p?.job); return questOpen(p, id) ? SKILL_QUESTS[id] : null; };
+// 패시브 퀘스트에 n 만큼 쌓는다 (소수점은 모아 두었다가 1이 되면 더한다: 달린 거리처럼 조금씩 오는 것)
+const crumbs = new WeakMap();
+function passiveAdd(p, n) {
+  const q = openPassive(p);
+  if (!q || !(n > 0)) return;
+  const all = (crumbs.get(p) ?? 0) + n;
+  const whole = Math.floor(all);
+  crumbs.set(p, all - whole);
+  if (whole > 0) p.pk = Math.min(q.n, p.pk + whole);
+  checkQuest(p);
 }
 // 몬스터를 쓰러뜨림 (함께 잡은 학생마다): 퀘스트 레벨에 맞는 몬스터면 센다
-export function questKill(p, kind, lv) {
-  const q = SKILL_QUESTS.strike;
-  if (!p || !Object.hasOwn(MONSTERS, kind) || !questOpen(p, 'strike')) return;
+// mine: 그 몬스터와 싸우며 이 학생이 { dealt 준 피해, taken 받은 피해, crit 치명타 횟수 } (패시브 퀘스트용, 없으면 0)
+export function questKill(p, kind, lv, mine = {}) {
+  if (!p || !Object.hasOwn(MONSTERS, kind)) return;
   const L = monsterStats(kind, lv).lv;
-  if (L >= q.mon[0] && L <= q.mon[1] && p.qk < q.n) p.qk += 1;
+  const q = SKILL_QUESTS.strike;
+  if (questOpen(p, 'strike') && L >= q.mon[0] && L <= q.mon[1] && p.qk < q.n) p.qk += 1;
+  const pq = openPassive(p);
+  if (pq?.mon && L >= pq.mon[0] && L <= pq.mon[1]) passiveAdd(p, mine[pq.by] ?? 0);
   checkQuest(p);
+}
+// 움직임 (m): 들판에서 움직인 거리 → 이동 속도 패시브(바람 걸음) 퀘스트
+export function questRun(p, m) {
+  if (openPassive(p)?.by === 'run') passiveAdd(p, m);
+}
+
+// 테스트 서버 /quest: 지금 레벨에 열린 퀘스트를 모두 깬다 (튜토리얼 · 강타 · 전직 · 직업 패시브)
+// becomeJob(job): 전직 (index.js 의 바로 전직과 같게) · pickJob: 아직 모험가로 Lv10 이 넘었을 때 고를 직업
+// 돌려줌: 깬 퀘스트 이름들
+export function questClearAll(p, becomeJob, pickJob) {
+  const done = [];
+  const lv = () => levelOf(p.xp).lv;
+  if ((p.tut ?? 0) < TUT_STEPS) { // 튜토리얼: 남은 단계 경험치도 받는다 (화면은 tut 을 듣고 안내를 끝낸다)
+    p.xp += (TUT_STEPS - (p.tut ?? 0)) * XP.tut;
+    p.tut = TUT_STEPS;
+    done.push('튜토리얼');
+  }
+  if (questOpen(p, 'strike')) { p.qk = SKILL_QUESTS.strike.n; learn(p, 'strike'); done.push('강타 스킬'); }
+  if (!p.job && lv() >= JOB_LEVEL && pickJob) { becomeJob(pickJob); done.push('전직'); }
+  const id = passiveId(p.job);
+  if (questOpen(p, id)) { p.pk = SKILL_QUESTS[id].n; learn(p, id); done.push(`${SKILLS[id].name} 스킬`); }
+  return done;
 }
 
 // 이 학생이 그 도구를 가졌는지 (index.js 에서 도끼질·삽질·낚시·곤충 잡기 전에 확인)

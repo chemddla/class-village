@@ -343,17 +343,19 @@ export function mergeSkinned(root, skip = () => false) {
 // 돌려주는 값: 묶은 메시들 (화면 밖이면 통째로 숨기라고: 묶은 메시는 스스로 화면 밖인지 가리지 못한다)
 // shortcut: 묶은 뒤에 부품의 도형·재질을 바꿔 끼우면 반영되지 않는다 (지금 몬스터는 만들 때만 바꾼다), 그런 동작이 생기면 그 부품에 userData.noBatch 를 준다
 // shortcut: 묶은 뒤 새로 붙는 부품은 묶이지 않고 따로 그린다
-export function batchRigid(root) {
+// skip: 이 부품 아래는 묶지 않는다 (캐릭터가 손에 든 도구처럼 나중에 바꿔 끼우는 것)
+export function batchRigid(root, skip) {
   root.updateWorldMatrix(true, true);
   const shown = (o) => { for (let p = o; p; p = p.parent) { if (!p.visible) return false; if (p === root) break; } return true; };
   const rootSign = Math.sign(root.matrixWorld.determinant());
   const groups = new Map();
   root.traverse((m) => {
     if (!m.isMesh || m.isSkinnedMesh || m.isInstancedMesh || m.userData.batched || m.userData.noBatch || !shown(m)) return;
+    if (skip) for (let p = m; p !== root; p = p.parent) if (skip(p)) return;
     const mat = m.material;
     if (Array.isArray(mat) || mat.transparent || !m.geometry.attributes.normal) return;
     // 표준 외곽선은 두께가 달라도 한 메시로 (두께는 꼭짓점 값 noLine 으로), 그 밖에는 재질이 같은 것끼리
-    const line = m.userData.isOutline && mat === outlineMaterial(m.userData.thickness, m.userData.color);
+    const line = m.userData.isOutline && m.userData.thickness && mat ===outlineMaterial(m.userData.thickness, m.userData.color);
     const key = line ? `o${m.userData.color}` : `${mat.id}:${m.renderOrder}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(m);
@@ -392,8 +394,8 @@ export function batchRigid(root) {
     mesh.renderOrder = list[0].renderOrder;
     mesh.frustumCulled = false;
     mesh.raycast = () => {};
-    mesh.userData.batched = mesh.userData.toon = true;
-    mesh.userData.isOutline = line;
+    mesh.userData.batched = mesh.userData.toon = mesh.userData.merged = true; // merged: 캐릭터가 동작을 바꿀 때마다 도는 mergeSkinned 가 다시 묶지 않게 (꼭짓점 색을 잃어 하얗게 된다)
+    mesh.userData.isOutline = !!list[0].userData.isOutline; // 이미 합쳐 둔 외곽선(두께 값 없음)도 외곽선이다: 외곽선 끄기가 통하게
     root.add(mesh);
     const sk = new THREE.Skeleton(list, list.map(() => new THREE.Matrix4()));
     mesh.bind(sk, IDENTITY);

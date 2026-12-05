@@ -1,0 +1,280 @@
+// 마을 꾸미기 (화면): 꾸밈 모양 그리기 · 마을회관 앞 꾸미기 작업대 창 (규칙은 shared/decor.js, 서버는 server/decor.js)
+// 꾸밈 모양은 앞(+z)을 보는 자기 기준으로 한 번 빚어 두고, 자리마다 옮기고 돌려 쓴다
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { MATS, countMat } from '../../shared/ages.js';
+import { DECOR, DECOR_BY_ID, DECOR_CATS, SPOT_BY_ID, cannotDecor, decorPrice, spotCount, spotPoint } from '../../shared/decor.js';
+import { paint, vertexColorToon, addOutline, basic, terrainH, TIME } from './materials.js';
+import { fireRing, flower, rock, leafCluster, FLOWERS, makeFx } from './build.js';
+import { fmtC } from './shop.js';
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ── 모양 ──
+const C = {
+  log: 0x9a6a45, logDark: 0x7d5434, logEnd: 0xe3b87f, birch: 0xeee4d0, birchDark: 0x3a3430, pine: 0xc9925a, peach: 0xd48a6a,
+  stone: 0xb3ada2, stoneDark: 0x948d82, soil: 0x6b4a30, leaf: 0x6fb44f, straw: 0xe8c86a, rope: 0xcdb48a, iron: 0x5a5550,
+};
+const box = (w, h, d, x, y, z, color, { rx = 0, ry = 0, rz = 0 } = {}) => paint(new THREE.BoxGeometry(w, h, d).rotateX(rx).rotateZ(rz).rotateY(ry).translate(x, y, z), color);
+const cyl = (r, h, x, y, z, color, { rx = 0, rz = 0, ry = 0, seg = 10, r2 = r } = {}) =>
+  paint(new THREE.CylinderGeometry(r2, r, h, seg).rotateX(rx).rotateZ(rz).rotateY(ry).translate(x, y, z), color);
+const ball = (r, x, y, z, color, sy = 1) => paint(new THREE.IcosahedronGeometry(r, 1).scale(1, sy, 1).translate(x, y, z), color);
+// 옆으로 누운 통나무 (x 쪽으로 길게) + 양 끝 나이테
+function logX(parts, len, r, x, y, z, color = C.log) {
+  parts.push(cyl(r, len, x, y, z, color, { rz: Math.PI / 2 }));
+  for (const s of [-1, 1]) parts.push(cyl(r * 0.85, 0.02, x + s * (len / 2 + 0.005), y, z, C.logEnd, { rz: Math.PI / 2 }));
+}
+// 판자 벤치 (등받이 · 팔걸이): 의자 셋이 같이 쓴다
+function plankBench(parts, wood, dark) {
+  for (let i = 0; i < 3; i++) parts.push(box(1.4, 0.05, 0.13, 0, 0.45, -0.15 + i * 0.15, i % 2 ? dark : wood));
+  for (const sx of [-0.6, 0.6]) {
+    for (const sz of [-0.17, 0.17]) parts.push(box(0.08, 0.44, 0.08, sx, 0.22, sz, dark));
+    parts.push(box(0.08, 0.5, 0.08, sx, 0.7, -0.24, dark, { rx: -0.15 })); // 등받이 기둥
+    parts.push(box(0.1, 0.05, 0.42, sx + Math.sign(sx) * 0.05, 0.66, -0.02, dark)); // 팔걸이
+  }
+  for (const y of [0.72, 0.88]) parts.push(box(1.4, 0.11, 0.04, 0, y, -0.25 - (y - 0.7) * 0.15, wood, { rx: -0.15 }));
+}
+function flowerBox(parts, x, y, z, w, d = 0.45) {
+  parts.push(box(w, 0.32, d, x, y + 0.16, z, C.log), box(w + 0.06, 0.05, d + 0.06, x, y + 0.33, z, C.logDark), box(w - 0.08, 0.04, d - 0.08, x, y + 0.31, z, C.soil));
+  const n = Math.max(3, Math.round(w / 0.17));
+  for (let k = 0; k < n; k++) for (const dz of [-d / 4, d / 4]) flower(parts, x - w / 2 + 0.1 + k * ((w - 0.2) / (n - 1)) + (dz > 0 ? 0.04 : 0), y + 0.38 + (k % 2) * 0.04, z + dz, FLOWERS[(k + (dz > 0 ? 2 : 0)) % FLOWERS.length], 0.1, 0.08);
+}
+// 빛: 자체로 밝은 공 + 땅의 노란 동그라미 (진짜 조명은 기기가 버벅여서 쓰지 않는다)
+const glowMats = new Map();
+const glowMat = (c, o = 1) => { const k = `${c}|${o}`; if (!glowMats.has(k)) glowMats.set(k, basic(c, o < 1 ? { transparent: true, opacity: o, depthWrite: false } : {})); return glowMats.get(k); };
+
+// 꾸밈 하나 → { parts: 굳힌 모양 조각들, fx: [{ type, x, y, z, s }] 불·연기, glow: [{ x, y, z, r, c, halo }] } (앞 +z 자기 기준)
+function decorParts(id) {
+  const parts = [], fx = [], glow = [];
+  switch (id) {
+    case 'bench_log': // 반 가른 통나무 + 그루터기 다리 둘
+      parts.push(paint(new THREE.CylinderGeometry(0.2, 0.2, 1.45, 12, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(Math.PI / 2).translate(0, 0.36, 0), C.log));
+      parts.push(box(1.45, 0.02, 0.4, 0, 0.365, 0, C.logEnd));
+      for (const sx of [-0.5, 0.5]) parts.push(cyl(0.15, 0.36, sx, 0.18, 0, C.logDark, { r2: 0.13 }));
+      parts.push(ball(0.09, 0.62, 0.38, 0.06, C.leaf, 0.4)); // 이끼 한 줌
+      break;
+    case 'stool_stump': // 낮은 그루터기 셋 + 가운데 납작한 돌 탁자
+      for (const [x, z] of [[0, 0.55], [-0.48, -0.28], [0.48, -0.28]]) {
+        parts.push(cyl(0.2, 0.4, x, 0.2, z, C.log, { r2: 0.18 }), cyl(0.17, 0.02, x, 0.41, z, C.logEnd));
+        parts.push(cyl(0.08, 0.01, x, 0.425, z, 0xc99a68));
+      }
+      parts.push(rock(0, 0, 0, 0.26, C.stone, 3));
+      break;
+    case 'bench_back':
+      plankBench(parts, C.birch, 0x8a8478);
+      break;
+    case 'bench_flower':
+      plankBench(parts, C.peach, 0x9a5a40);
+      for (const s of [-1, 1]) flowerBox(parts, s * 0.98, 0, 0, 0.44, 0.44);
+      break;
+    case 'flowerbox':
+      flowerBox(parts, 0, 0, 0, 0.9, 0.45);
+      break;
+    case 'planter_round': // 돌을 둘러 쌓은 화단 + 작은 나무 + 꽃
+      for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2; parts.push(rock(Math.sin(a) * 0.62, 0, Math.cos(a) * 0.62, 0.16, [C.stone, 0xc48a68, C.stoneDark][k % 3], k + 5)); }
+      parts.push(cyl(0.6, 0.18, 0, 0.09, 0, C.soil));
+      parts.push(cyl(0.06, 0.9, 0, 0.6, 0, C.log), ball(0.38, 0, 1.15, 0, C.leaf), ball(0.26, 0.2, 1.3, 0.12, 0x7fc45a), ball(0.24, -0.18, 1.32, -0.1, 0x5fa443));
+      for (const a of [0.4, 1.6, 2.8, 4.0, 5.2]) parts.push(ball(0.06, 0.12 * Math.sin(a) + Math.sin(a + 0.6) * 0.25, 1.15 + (a % 1) * 0.2, Math.cos(a + 0.6) * 0.25, 0xff7a5a)); // 열매
+      for (let k = 0; k < 6; k++) { const a = k + 0.5; flower(parts, Math.sin(a) * 0.4, 0.2, Math.cos(a) * 0.4, FLOWERS[k % FLOWERS.length], 0.09, 0.06); }
+      break;
+    case 'signpost': { // 기둥에 서로 다른 쪽을 가리키는 팻말 셋
+      parts.push(rock(0, 0, 0, 0.2, C.stone, 2), cyl(0.07, 2.0, 0, 1.0, 0, C.log), ball(0.08, 0, 2.02, 0, C.logEnd));
+      [[1.75, 0.3, 0xe0b47c], [1.47, 2.4, 0xd9a86c], [1.19, -1.9, 0xe8c48a]].forEach(([y, ry, c]) => {
+        const arm = (g, col) => parts.push(paint(g.rotateY(ry), col)); // 팻말은 기둥을 축으로 돌린다
+        arm(new THREE.BoxGeometry(0.7, 0.18, 0.04).translate(0.43, y, 0.05), c);
+        arm(new THREE.CylinderGeometry(0.13, 0.13, 0.04, 3).rotateX(Math.PI / 2).rotateZ(-Math.PI / 2).translate(0.83, y, 0.05), c);
+        arm(new THREE.BoxGeometry(0.45, 0.04, 0.05).translate(0.4, y, 0.05), 0x6b4630); // 글씨 줄
+      });
+      break;
+    }
+    case 'lamp_torch': // 돌 받침 + 통나무 기둥 + 돌 그릇 + 불
+      parts.push(rock(0, 0, 0, 0.26, C.stoneDark, 7), cyl(0.08, 1.9, 0, 0.95, 0, C.log), cyl(0.17, 0.16, 0, 1.95, 0, C.stoneDark, { r2: 0.22 }));
+      for (let k = 0; k < 3; k++) parts.push(cyl(0.03, 0.3, Math.sin(k * 2.1) * 0.05, 2.08, Math.cos(k * 2.1) * 0.05, C.logDark, { rz: 0.4, ry: k * 2.1 }));
+      fx.push({ type: 'fire', x: 0, y: 2.0, z: 0, s: 0.42 });
+      glow.push({ x: 0, y: 2.15, z: 0, r: 0, c: 0xffc860, halo: 1.6 });
+      break;
+    case 'lamp_lantern': // 기둥 + 앞으로 뻗은 가로대 끝에 매단 종이 등
+      parts.push(rock(0, 0, 0, 0.22, C.stone, 9), cyl(0.07, 2.3, 0, 1.15, 0, C.pine), box(0.06, 0.06, 0.62, 0, 2.18, 0.26, C.logDark), box(0.04, 0.32, 0.04, 0, 2.0, 0.05, C.logDark, { rx: 0.8 }));
+      parts.push(cyl(0.01, 0.16, 0, 2.08, 0.52, C.rope), box(0.3, 0.05, 0.3, 0, 1.97, 0.52, C.logDark), box(0.3, 0.05, 0.3, 0, 1.6, 0.52, C.logDark));
+      glow.push({ x: 0, y: 1.78, z: 0.52, r: 0.15, c: 0xffb070, sy: 1.25, halo: 1.6 });
+      break;
+    case 'lamp_firefly': // 기둥 위 유리병 + 둥실 뜬 불빛 넷
+      parts.push(rock(0, 0, 0, 0.2, C.stone, 11), cyl(0.06, 1.55, 0, 0.78, 0, C.log), cyl(0.2, 0.04, 0, 1.57, 0, C.logDark), cyl(0.12, 0.08, 0, 2.12, 0, C.logDark));
+      glow.push({ x: 0, y: 1.84, z: 0, r: 0.2, c: 0xd8fff0, o: 0.35, sy: 1.3, halo: 1.3 });
+      for (let k = 0; k < 4; k++) glow.push({ x: Math.sin(k * 1.7) * 0.09, y: 1.72 + k * 0.08, z: Math.cos(k * 1.7) * 0.09, r: 0.035, c: 0xf2ff7a, bob: k });
+      break;
+    case 'lamp_shiny': // 돌 셋을 쌓은 기둥 + 반짝이는 돌
+      parts.push(rock(0, 0, 0, 0.32, C.stone, 13), rock(0, 0.38, 0, 0.26, C.stoneDark, 14), rock(0, 0.72, 0, 0.21, 0xa39d92, 15), cyl(0.08, 0.9, 0, 1.25, 0, C.stoneDark), cyl(0.16, 0.08, 0, 1.72, 0, C.stone));
+      glow.push({ x: 0, y: 1.98, z: 0, r: 0.2, c: 0xbfeaff, gem: true, pulse: true, halo: 1.8 });
+      break;
+    case 'well': { // 돌 둘레 + 기둥 둘 + 맞배지붕 + 도르래와 두레박
+      for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2; parts.push(rock(Math.sin(a) * 0.72, 0, Math.cos(a) * 0.72, 0.2, [C.stone, C.stoneDark, 0xa39d92][k % 3], k)); parts.push(rock(Math.sin(a + 0.22) * 0.7, 0.3, Math.cos(a + 0.22) * 0.7, 0.17, [0xa39d92, C.stone, C.stoneDark][k % 3], k + 30)); }
+      parts.push(cyl(0.6, 0.02, 0, 0.5, 0, 0x2a4a5a));
+      for (const s of [-1, 1]) parts.push(cyl(0.07, 1.9, s * 0.82, 0.95, 0, C.log));
+      for (const s of [-1, 1]) parts.push(box(2.0, 0.06, 0.75, 0, 2.05, s * 0.3, 0xc49a45, { rx: s * 0.6 }));
+      parts.push(box(1.8, 0.08, 0.08, 0, 1.7, 0, C.logDark), cyl(0.012, 0.75, 0, 1.3, 0, C.rope), cyl(0.12, 0.2, 0, 0.88, 0, C.pine, { r2: 0.14 }), box(0.3, 0.03, 0.03, 0, 1.0, 0, C.iron));
+      break;
+    }
+    case 'campfire': // 돌을 두른 모닥불 + 기댄 장작 + 둘러앉는 통나무 넷
+      fireRing(parts, 0, 0, 0.45);
+      for (let i = 0; i < 4; i++) { const r = i * Math.PI / 2 + 0.4; parts.push(cyl(0.06, 0.6, Math.cos(r) * 0.2, 0.24, -Math.sin(r) * 0.2, C.logDark, { rz: 0.55, ry: r })); }
+      for (const [x, z, ry] of [[0, 1.3, 0], [0, -1.3, 0], [1.3, 0, Math.PI / 2], [-1.3, 0, Math.PI / 2]]) {
+        parts.push(cyl(0.17, 0.75, x, 0.3, z, C.log, { rz: Math.PI / 2, ry }));
+        for (const e of [-1, 1]) parts.push(cyl(0.15, 0.02, x + Math.cos(ry) * e * 0.38, 0.3, z - Math.sin(ry) * e * 0.38, C.logEnd, { rz: Math.PI / 2, ry }));
+      }
+      fx.push({ type: 'fire', x: 0, y: 0.05, z: 0, s: 0.75 }, { type: 'smoke', x: 0, y: 0.9, z: 0, s: 0.35 });
+      glow.push({ x: 0, y: 0.3, z: 0, r: 0, c: 0xffb050, halo: 2.4 });
+      break;
+    case 'swing': // A 자 통나무 틀 + 그네 둘
+      for (const sx of [-1.05, 1.05]) for (const sz of [-1, 1]) parts.push(cyl(0.07, 2.25, sx, 1.05, sz * 0.38, C.log, { rx: sz * 0.36 }));
+      logX(parts, 2.3, 0.08, 0, 2.08, 0, C.logDark);
+      for (const sx of [-0.45, 0.45]) {
+        for (const dx of [-0.17, 0.17]) parts.push(cyl(0.012, 1.55, sx + dx, 1.28, 0, C.rope));
+        parts.push(box(0.42, 0.05, 0.2, sx, 0.5, 0, C.pine));
+      }
+      break;
+    case 'seesaw': // 가운데 돌 받침 + 살짝 기운 긴 판 + 손잡이
+      parts.push(rock(0, 0, 0, 0.3, C.stone, 4), box(0.2, 0.35, 0.36, 0, 0.3, 0, C.logDark));
+      parts.push(box(2.5, 0.07, 0.3, 0, 0.5, 0, C.birch, { rz: 0.16 }), box(2.5, 0.02, 0.06, 0, 0.54, 0, 0x8a8478, { rz: 0.16 }));
+      for (const s of [-1, 1]) parts.push(cyl(0.025, 0.3, s * 0.95, 0.66 - s * 0.15, 0, C.logDark, { rz: 0.16 }), cyl(0.025, 0.24, s * 0.95, 0.8 - s * 0.15, 0, C.logDark, { rx: Math.PI / 2, rz: 0.16 }));
+      break;
+    case 'scarecrow': // 기둥 + 가로대 + 옷 + 밀짚 머리 + 모자
+      parts.push(cyl(0.05, 1.9, 0, 0.95, 0, C.logDark), cyl(0.04, 1.3, 0, 1.35, 0, C.logDark, { rz: Math.PI / 2 }));
+      parts.push(box(0.5, 0.55, 0.26, 0, 1.2, 0, 0x5a8ad1), box(0.52, 0.1, 0.28, 0, 0.98, 0, 0xb05a3a));
+      for (const s of [-1, 1]) parts.push(box(0.4, 0.16, 0.18, s * 0.42, 1.35, 0, 0x5a8ad1), ball(0.08, s * 0.66, 1.35, 0, C.straw));
+      parts.push(ball(0.2, 0, 1.68, 0, C.straw), ball(0.025, -0.07, 1.72, 0.18, 0x3a3030), ball(0.025, 0.07, 1.72, 0.18, 0x3a3030), box(0.1, 0.02, 0.02, 0, 1.62, 0.19, 0xb05a3a));
+      parts.push(cyl(0.3, 0.03, 0, 1.84, 0, 0xc49a45), cyl(0.14, 0.2, 0, 1.94, 0, 0xc49a45, { r2: 0.1 }));
+      break;
+    case 'arch_flower': { // 길을 가로지르는 반원 아치 (x 쪽으로 걸친다) + 꽃·잎
+      for (const s of [-1, 1]) parts.push(cyl(0.07, 1.2, s * 1.95, 0.6, 0, C.birch), rock(s * 1.95, 0, 0, 0.16, C.stone, s + 3));
+      parts.push(paint(new THREE.TorusGeometry(1.95, 0.07, 6, 28, Math.PI).translate(0, 1.2, 0), C.birch));
+      for (let k = 0; k <= 12; k++) {
+        const a = (k / 12) * Math.PI, x = Math.cos(a) * 1.95, y = 1.2 + Math.sin(a) * 1.95;
+        leafCluster(parts, x, y, 0, 0.22, k);
+        if (k % 2 === 0) flower(parts, x, y + 0.06, 0.08, FLOWERS[k % FLOWERS.length], 0.12);
+      }
+      break;
+    }
+    case 'sundial': // 돌 받침 + 둥근 판 + 시각 눈금 + 세모 바늘
+      parts.push(cyl(0.55, 0.5, 0, 0.25, 0, C.stoneDark, { r2: 0.45, seg: 12 }), cyl(0.62, 0.08, 0, 0.54, 0, 0xd6d0c4, { seg: 24 }));
+      for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; parts.push(box(0.03, 0.02, k % 3 ? 0.08 : 0.14, Math.sin(a) * 0.5, 0.59, Math.cos(a) * 0.5, 0x6c6763, { ry: a })); }
+      parts.push(paint(new THREE.CylinderGeometry(0.3, 0.3, 0.03, 3, 1, false, 0, Math.PI / 2).rotateZ(Math.PI / 2).rotateY(Math.PI / 2).translate(0, 0.58, 0), 0xc8913a));
+      parts.push(ball(0.06, 0, 0.6, 0, 0xbfeaff));
+      break;
+    case 'flagpole': // 돌 받침 + 높은 기둥 + 반 깃발 (빨강 바탕에 노란 별)
+      parts.push(rock(0, 0, 0, 0.32, C.stone, 6), rock(0.2, 0, 0.15, 0.18, C.stoneDark, 8), cyl(0.06, 4.6, 0, 2.3, 0, C.pine, { r2: 0.045 }), ball(0.09, 0, 4.64, 0, 0xe8c04a));
+      parts.push(box(1.1, 0.7, 0.03, 0.58, 4.15, 0, 0xe0503a), paint(new THREE.CircleGeometry(0.18, 5).translate(0.58, 4.15, 0.02), 0xffd84a), paint(new THREE.CircleGeometry(0.18, 5).rotateY(Math.PI).translate(0.58, 4.15, -0.02), 0xffd84a));
+      break;
+  }
+  return { parts, fx, glow };
+}
+const shapes = new Map(); // 꾸밈 id → { geo, fx, glow } (한 번만 빚는다)
+function shapeOf(id) {
+  if (!shapes.has(id)) {
+    const { parts, fx, glow } = decorParts(id);
+    shapes.set(id, { geo: mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), fx, glow });
+  }
+  return shapes.get(id);
+}
+const BALL = new THREE.IcosahedronGeometry(1, 2);
+const GEM = new THREE.OctahedronGeometry(1, 0);
+const HALO = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2);
+
+// 꾸밈 하나를 자리에 세운 물체 (pop: 처음 생길 때 뿅 하고 커지기)
+export function makeDecor(id, s) { // 시안 화면(client/decor.html)도 쓴다
+  const sh = shapeOf(id);
+  const g = new THREE.Group();
+  const y0 = terrainH(s.x, s.z);
+  g.position.set(s.x, y0, s.z);
+  g.rotation.y = s.rot;
+  g.add(addOutline(new THREE.Mesh(sh.geo, vertexColorToon), 0.02));
+  const bobs = [];
+  for (const l of sh.glow) {
+    if (l.r) {
+      const m = new THREE.Mesh(l.gem ? GEM : BALL, glowMat(l.c, l.o ?? 1));
+      m.scale.set(l.r, l.r * (l.sy ?? 1), l.r);
+      m.position.set(l.x, l.y, l.z);
+      g.add(m);
+      if (l.bob !== undefined || l.pulse || l.gem) bobs.push({ m, l });
+    }
+    if (l.halo) {
+      const h = new THREE.Mesh(HALO, glowMat(0xffe7a0, 0.22));
+      h.scale.setScalar(l.halo);
+      h.position.set(l.x, 0.03, l.z);
+      h.renderOrder = 1;
+      g.add(h);
+    }
+  }
+  // 불·연기는 build.js 의 것을 그대로 (자리 기준 좌표로 옮겨서)
+  const fxg = sh.fx.length ? makeFx(sh.fx.map((f) => { const [x, z] = spotPoint(s, f.x, f.z); return { ...f, x: x - s.x, z: z - s.z }; })) : null;
+  if (fxg) { fxg.rotation.y = -s.rot; g.add(fxg); } // 불은 몸통과 따로 돌리지 않게 (늘 카메라를 본다)
+  return { g, fxg, bobs };
+}
+
+export function createDecorView(parent) {
+  const group = new THREE.Group();
+  parent.add(group);
+  const items = new Map(); // 자리 id → { kind, g, fxg, bobs, born }
+  let first = true;
+  return {
+    group,
+    // 서버가 보낸 꾸밈 상태 ({ 자리 id: [꾸밈 id, 이름] }): 바뀐 자리만 다시 세운다
+    update(decor = {}) {
+      for (const [id, it] of items) {
+        if (decor[id]?.[0] === it.kind) continue;
+        group.remove(it.g);
+        it.fxg?.userData.dispose();
+        items.delete(id);
+      }
+      for (const [id, [kind]] of Object.entries(decor)) {
+        if (items.has(id) || !SPOT_BY_ID[id] || !DECOR_BY_ID[kind]) continue;
+        const it = { kind, ...makeDecor(kind, SPOT_BY_ID[id]), born: first ? -1 : 0 };
+        if (!first) it.g.scale.setScalar(0.01);
+        group.add(it.g);
+        items.set(id, it);
+      }
+      first = false;
+    },
+    // 매 화면: 새로 생긴 꾸밈은 뿅 커지고, 불빛은 둥실·반짝
+    tick(dt) {
+      const t = TIME.value;
+      for (const it of items.values()) {
+        if (it.born >= 0) {
+          it.born += dt;
+          const k = Math.min(1, it.born / 0.5);
+          it.g.scale.setScalar(Math.max(0.01, 1 + Math.sin(k * Math.PI) * 0.25 * (1 - k) - (1 - k) * (1 - k)));
+          if (k >= 1) { it.born = -1; it.g.scale.setScalar(1); }
+        }
+        for (const { m, l } of it.bobs) {
+          if (l.bob !== undefined) m.position.set(l.x + Math.sin(t * 1.3 + l.bob * 2) * 0.05, l.y + Math.sin(t * 2 + l.bob) * 0.05, l.z + Math.cos(t * 1.1 + l.bob) * 0.05);
+          if (l.gem) m.rotation.y = t * 0.8;
+          if (l.pulse) m.scale.setScalar(l.r * (1 + Math.sin(t * 2) * 0.12));
+        }
+      }
+    },
+  };
+}
+
+// ── 꾸미기 작업대 창 ──
+// v: 마을 상태 · hall: 마을회관 레벨 · shop: 상점 레벨
+export function renderDecorPanel(el, { v, hall = 0, shop = 0, bag, money = 0, send }) {
+  const decor = v?.decor ?? {};
+  let h = `<h3>🎨 꾸미기 작업대 <small>마을회관 Lv${hall} · 가진 돈 <b class="shop-money">${fmtC(money)}</b></small></h3>`;
+  h += '<p class="inv-help">내 재료와 돈으로 꾸밈을 만들면 마을의 정해진 자리에 <b>바로 하나 생겨요</b>. 같은 꾸밈을 또 만들면 다음 빈자리에 하나 더! 마을회관 레벨이 오르면 만들 수 있는 꾸밈이 늘어요.</p>';
+  for (const cat of Object.keys(DECOR_CATS)) {
+    const list = DECOR.filter((k) => k.cat === cat).sort((a, b) => a.lv - b.lv);
+    if (!list.length) continue;
+    const { used, all } = spotCount(decor, list[0].id);
+    h += `<p class="inv-label">${list[0].icon} ${DECOR_CATS[cat]} <small>자리 ${used} / ${all}</small></p>`;
+    for (const k of list) {
+      const why = cannotDecor(k.id, { bag, hall, shop, money, decor });
+      const price = decorPrice(k.id, shop);
+      const cost = Object.entries(k.cost).map(([m, n]) => { const have = countMat(bag, m); return `<span class="${have < n ? 'lack' : ''}">${esc(MATS[m].name)} ${n}</span>`; }).join(' · ');
+      const head = `<div class="nm">${k.icon} ${esc(k.name)}<span class="pr">${cost}${price ? ` · ${fmtC(price)}` : ''}</span></div><p class="note">${esc(k.desc)}</p>`;
+      if (k.lv > hall) h += `<div class="shop-row owned">${head}<p class="note">🔒 ${esc(why)}</p></div>`;
+      else h += `<div class="shop-row">${head}<div class="btns"><button type="button" data-decor="${k.id}" ${why ? 'disabled' : ''}>만들기</button>${why ? `<span class="note">${esc(why)}</span>` : ''}</div></div>`;
+    }
+  }
+  el.innerHTML = h;
+  for (const b of el.querySelectorAll('button[data-decor]')) b.onclick = () => send('decorMake', b.dataset.decor);
+}

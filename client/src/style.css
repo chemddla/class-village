@@ -151,10 +151,12 @@ button, input, textarea, select { font-family: inherit; }
 }
 #actions button span { font-size: 12px; font-weight: 800; white-space: nowrap; }
 #actions button:active { transform: translateY(3px); box-shadow: 0 3px 0 rgba(74, 59, 42, 0.15); }
-.emotes, .main-btns { display: flex; gap: 8px; align-items: flex-end; }
-.emotes button { width: 58px; height: 58px; font-size: 22px; }
-.main-btns button { width: 84px; height: 84px; font-size: 30px; }
-.main-btns button.small { width: 66px; height: 66px; font-size: 24px; }
+.emotes, .main-btns, .duel-btns { display: flex; gap: 8px; align-items: flex-end; }
+.emotes button, #actions .duel-btns.top button { width: 58px; height: 58px; font-size: 22px; }
+.main-btns button, .duel-btns button { width: 84px; height: 84px; font-size: 30px; }
+.main-btns button.small, .duel-btns button.small { width: 66px; height: 66px; font-size: 24px; }
+/* 활쏘기 대결장: 마을 버튼 대신 활쏘기 버튼만 */
+#actions.duel .emotes, #actions.duel .main-btns, #actions:not(.duel) .duel-btns { display: none; }
 
 #actions button.dim { opacity: 0.7; }
 
@@ -192,6 +194,7 @@ button, input, textarea, select { font-family: inherit; }
   font-weight: 700; font-size: 15px; opacity: 0; transition: opacity 0.2s; max-width: calc(100% - 32px); text-align: center;
 }
 #toast.show { opacity: 1; }
+#toast { white-space: pre-line; } /* 알림 글에 줄바꿈이 있으면 줄을 바꾼다 (파티 알림) */
 /* 여러 개 버리기 (가방에서 Shift + 누르기): 누른 칸 바로 아래에 뜬다 */
 #toss-box { position: fixed; z-index: 20; width: auto; padding: 10px 12px; border-radius: 14px; font-size: 13px; }
 #toss-box p { margin: 0 0 6px; }
@@ -427,6 +430,11 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 .skill-name { font-weight: 800; font-size: 14px; }
 .skill-name small { color: var(--muted); font-weight: 700; font-size: 11px; margin-left: 2px; }
 .skill-desc { font-size: 12px; margin: 3px 0; line-height: 1.4; }
+/* 스킬 창: 액티브 스킬을 넣을 키(A·S·D·F) 고르기 */
+.skill-slots { display: flex; align-items: center; gap: 4px; margin-top: 5px; font-size: 11px; font-weight: 700; color: var(--muted); }
+.skill-slots span { margin-right: 2px; }
+.skill-slots button { min-width: 28px; height: 26px; padding: 0 6px; border: 0; border-radius: 7px; background: #fff; box-shadow: inset 0 0 0 2px #eee3cf; font: 800 12px/1 inherit; color: #6b5a44; cursor: pointer; }
+.skill-slots button.on { background: var(--accent-dark, #c98a12); color: #fff; box-shadow: none; }
 .skill-meta { display: flex; flex-wrap: wrap; gap: 4px; }
 .skill-meta span { font-size: 11px; font-weight: 800; color: #7a6a55; background: #f1e6d1; border-radius: 6px; padding: 1px 6px; }
 
@@ -479,6 +487,7 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 .shop-row .note { margin: 2px 0; font-size: 11px; color: var(--muted); }
 .shop-row .note.ok { color: #4d7a2c; font-weight: 800; }
 .shop-row.owned { opacity: 0.7; }
+.shop-row .pr .lack { color: #d0453a; font-weight: 800; } /* 꾸미기 작업대: 모자란 재료 */
 .shop-row .btns, #shop-panel .shop-all { margin-top: 4px; }
 .shop-row .btns { display: flex; gap: 6px; }
 .shop-row button, #shop-panel .shop-all { padding: 4px 10px; border-radius: 8px; border: 0; background: #ffd27a; font-weight: 800; cursor: pointer; }
@@ -536,3 +545,122 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 .deco-grid button:disabled { cursor: default; }
 .deco-grid button:not(:disabled):hover { filter: brightness(.9); }
 .home-yard { grid-column: 1 / -1; font-size: 11px; color: var(--muted); text-align: center; align-self: center; }
+
+/* 파티 창 (메뉴 → 파티): 오른쪽, 가방 창 자리 */
+#party-panel {
+  position: fixed; top: max(188px, calc(env(safe-area-inset-top) + 176px)); right: 12px;
+  width: min(290px, calc(100% - 24px)); max-height: calc(100% - 220px); overflow: auto; padding: 14px 16px;
+}
+#party-panel h3 { margin: 0 0 8px; font-size: 14px; cursor: move; user-select: none; touch-action: none; }
+#party-panel h3 small { color: var(--muted); }
+.party-list { display: flex; flex-direction: column; gap: 4px; }
+.party-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: #f6efe1; font-size: 14px; }
+.party-row i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #c9b58f; flex: none; }
+.party-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.party-row small { color: var(--muted); }
+.party-row button, .party-btns button, .party-main {
+  border: none; border-radius: 10px; padding: 5px 10px; font-weight: 800; font-size: 13px; cursor: pointer; background: #f3ead8; color: var(--ink);
+}
+.party-row button { background: #fde2dc; color: #b3412f; }
+.party-btns { display: flex; gap: 6px; margin-top: 10px; }
+.party-btns button { flex: 1; padding: 8px 10px; }
+.party-btns .danger { background: #e8584a; color: #fff; }
+.party-main { width: 100%; padding: 10px; font-size: 15px; background: var(--accent); color: #fff; margin-top: 4px; }
+.party-main:disabled { opacity: 0.5; cursor: default; }
+.party-note { margin: 10px 0 0; font-size: 13px; font-weight: 500; line-height: 1.5; color: var(--muted); }
+.party-note b { color: var(--ink); }
+.party-warn { margin: 6px 0 0; font-size: 12px; font-weight: 800; color: #c98a12; }
+/* 파티 초대 창: 화면 오른쪽 가운데 */
+#party-ask {
+  position: fixed; right: 12px; top: 45%; transform: translateY(-50%); z-index: 8;
+  width: min(260px, calc(100% - 24px)); padding: 14px 16px; border: 3px solid #ffc531;
+}
+#party-ask p { margin: 0 0 10px; font-size: 15px; line-height: 1.45; }
+#party-ask div { display: flex; gap: 8px; }
+#party-ask button { flex: 1; border: none; border-radius: 12px; padding: 9px; font-weight: 800; font-size: 15px; cursor: pointer; }
+#party-ask .yes { background: var(--accent); color: #fff; }
+#party-ask .no { background: #f3ead8; color: var(--ink); }
+#party-ask small { display: block; margin-top: 8px; font-size: 12px; color: var(--muted); }
+/* 놀이터 포탈 창: 화면 가운데 · 장애물 달리기 안내판: 화면 위 가운데 */
+#play-panel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 9; width: min(320px, calc(100% - 24px)); padding: 16px 18px; border: 3px solid #a98cff; }
+#play-panel h3 { margin: 0 0 4px; font-size: 18px; }
+#play-panel .party-main { margin-top: 12px; font-size: 17px; }
+#race-hud, #duel-hud {
+  position: fixed; left: 50%; top: max(12px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 4; pointer-events: none;
+  background: rgba(255, 250, 240, 0.95); padding: 8px 18px; border-radius: 18px; box-shadow: var(--shadow);
+  font-weight: 700; font-size: 16px; line-height: 1.5; text-align: center; max-width: calc(100% - 32px);
+}
+/* 마을: 점수 대결이 벌어지는 중이면 아래 가운데(단축칸 위) 띠에서 팀을 골라 바로 들어간다 */
+#duel-live { position: fixed; left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 84px); transform: translateX(-50%); z-index: 4;
+  display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 6px 8px; max-width: calc(100% - 32px);
+  background: rgba(255, 250, 240, 0.97); padding: 8px 14px; border-radius: 18px; border: 3px solid #ffc531; box-shadow: var(--shadow);
+  font-weight: 700; font-size: 15px; animation: duel-live-pop 1.6s ease-in-out infinite; }
+#duel-live button { padding: 6px 12px; border-radius: 12px; color: #fff; font-weight: 800; font-size: 15px; }
+#duel-live button.t0 { background: #e8584a; }
+#duel-live button.t1 { background: #4a8fe8; }
+#duel-live button:disabled { background: #d8d0c2; cursor: not-allowed; }
+@keyframes duel-live-pop { 50% { transform: translateX(-50%) scale(1.04); } }
+#race-hud small, #duel-hud small { color: var(--muted); font-weight: 500; }
+#race-hud .big, #duel-hud .big { font-size: 44px; color: #e8584a; }
+/* 활쏘기 대결 1인칭 조준원: 화살이 날아갈 수 있는 범위 (꾹 누를수록 작아지고, 끝까지 당기면 노랗게) */
+#aim-ring { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; border: 2px solid rgba(255, 255, 255, 0.85); border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25), inset 0 0 0 1px rgba(0, 0, 0, 0.25); pointer-events: none; z-index: 5; display: none; }
+#aim-ring.drawn { border-color: #ffe14d; }
+/* 활쏘기 대결 메뉴 (Esc) · 처음 들어올 때 조작법: 화면 가운데. 창이 낮으면 안에서 넘겨 본다 */
+#fps-menu { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 40; width: min(360px, calc(100% - 32px));
+  max-height: calc(100% - 32px); overflow: auto; box-sizing: border-box; padding: 18px 20px; border: 3px solid #a98cff;
+  display: flex; flex-direction: column; gap: 8px; text-align: center; }
+#fps-menu.hidden { display: none; }
+#fps-menu h3 { margin: 0 0 2px; font-size: 19px; }
+#fps-menu button { padding: 11px; font-size: 16px; border-radius: 12px; }
+#fps-menu .out { background: #f3ead8; color: var(--ink); }
+#fps-menu .quit { background: #e8584a; color: #fff; }
+#fps-menu .party-btns { display: flex; gap: 8px; margin-top: 4px; }
+#fps-menu .party-btns button { flex: 1; }
+#fps-menu .party-note { margin: 2px 0; }
+.fps-where { margin: 0 0 4px; padding: 6px 10px; border-radius: 10px; background: #f6efe1; font-size: 14px; color: var(--muted); }
+.fps-where b { color: #7a5fd6; }
+/* 조작키: 묶음(움직이기·활 쏘기·그 밖에)마다 작은 제목 + [키] 하는 일 */
+.fps-keys { text-align: left; background: #f6efe1; border-radius: 12px; padding: 8px 10px; }
+.fps-keys h4 { margin: 0 0 4px; font-size: 13px; color: #7a5fd6; }
+.fps-keys div { display: flex; align-items: center; gap: 10px; padding: 3px 0; font-size: 14px; }
+.fps-keys kbd { flex: none; min-width: 92px; text-align: center; padding: 2px 8px; border-radius: 7px; background: #fff; border: 1px solid #d6c9ad; border-bottom-width: 3px;
+  font-family: inherit; font-weight: 700; font-size: 13px; line-height: 1.5; white-space: nowrap; }
+#duel-hit { position: fixed; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px; pointer-events: none; opacity: 0; z-index: 30; }
+#duel-hit::before, #duel-hit::after { content: ''; position: absolute; left: 50%; top: 0; width: 4px; height: 100%; margin-left: -2px; border-radius: 2px; background: #fff; box-shadow: 0 0 3px #0009; transform: rotate(45deg); }
+#duel-hit::after { transform: rotate(-45deg); }
+#duel-hit.head::before, #duel-hit.head::after { background: #ffe14d; }
+#duel-hit.on { animation: duel-hit 0.4s ease-out; }
+@keyframes duel-hit { from { opacity: 1; transform: scale(1.5); } to { opacity: 0; transform: scale(1); } }
+/* 경주방: 방 목록 줄의 들어가기 단추 · 대기실 창 (오른쪽 위, 파티 창 자리) */
+#play-panel .party-row .join { background: var(--accent); color: #fff; }
+#play-panel .party-row .join.team { padding: 4px 8px; }
+#play-panel .party-row .join.t0 { background: #e8584a; }
+#play-panel .party-row .join.t1 { background: #4a8fe8; }
+#play-panel .party-row .join:disabled { background: #d8d0c2; color: #fff; cursor: not-allowed; }
+.race-list { margin-top: 8px; max-height: 40vh; overflow: auto; }
+#race-room, #duel-room {
+  position: fixed; top: max(188px, calc(env(safe-area-inset-top) + 176px)); right: 12px; z-index: 6;
+  width: min(270px, calc(100% - 24px)); max-height: calc(100% - 220px); overflow: auto; padding: 14px 16px; border: 3px solid #ffc531;
+}
+#race-room h3, #duel-room h3 { margin: 0 0 8px; font-size: 15px; }
+/* 활쏘기 대결 대기 창: 두 팀을 나란히 (빨강 · 파랑 칸), 내 이름은 진하게 */
+#duel-room { width: min(310px, calc(100% - 24px)); }
+.duel-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+.duel-team { border-radius: 12px; padding: 6px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.duel-team.t0 { background: #fde6e2; }
+.duel-team.t1 { background: #e1ecfb; }
+.duel-team h4 { margin: 0 0 2px; font-size: 13px; display: flex; justify-content: space-between; }
+.duel-team h4 small { color: var(--muted); font-weight: 600; }
+.duel-team .party-row { padding: 4px 6px; font-size: 13px; background: rgba(255, 255, 255, 0.75); }
+.duel-team .party-row.me { background: #fff; box-shadow: 0 0 0 2px #ffc531 inset; font-weight: 800; }
+.duel-team .empty { font-size: 12px; color: var(--muted); padding: 4px 6px; }
+.duel-kind { display: flex; gap: 4px; padding: 3px; border-radius: 12px; background: #f3ead8; }
+
+#race-room h3 small, #duel-room h3 small { color: var(--muted); }
+#race-room .party-main, #duel-room .party-main { margin-top: 10px; }
+#race-room .party-main.off, #duel-room .party-main.off { background: #f3ead8; color: var(--ink); }
+/* 활쏘기 대결 게임 방식 고르기 (라운드 대결 · 점수 대결): 고른 것만 진하게. 방장이 아니면 누를 수 없지만 흐리게 하지 않는다 */
+.duel-kind button { flex: 1; padding: 7px 4px; font-size: 13px; border-radius: 9px; background: transparent; color: var(--muted); box-shadow: none; }
+.duel-kind button.on { background: #a98cff; color: #fff; }
+.duel-kind button:disabled { opacity: 1; cursor: default; }

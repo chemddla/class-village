@@ -27,10 +27,10 @@ export function setMaxAnisotropy(n) {
 }
 
 // 그리기 코드는 논리 크기(w×h)로 그리고, 512 이하인 작은 텍스처는 실제 캔버스를 2배로 키워 선명하게
-// shortcut: 큰 옷감 텍스처(1024×512)는 메모리 때문에 그대로 둠, 더 선명해야 하면 여기 기준을 올릴 것
-export function canvasTexture(key, w, h, draw, { color = true, repeat = null } = {}) {
+// res: 실제 캔버스 배율을 직접 정한다 (옷감처럼 학생마다 새로 생기는 큰 그림은 0.5 로 줄여 메모리를 아낀다. 그리는 코드는 그대로)
+export function canvasTexture(key, w, h, draw, { color = true, repeat = null, res = null } = {}) {
   if (cache.has(key)) return cache.get(key);
-  const k = Math.max(w, h) <= 512 ? 2 : 1;
+  const k = res ?? (Math.max(w, h) <= 512 ? 2 : 1);
   const c = document.createElement('canvas');
   c.width = w * k;
   c.height = h * k;
@@ -713,6 +713,9 @@ export function hairBump() {
 
 // ── 천: 옷감 결 + 봉제선 + 맞닿는 곳 어둡게 ──
 // stitches: 봉제선 위치(v 값 목록), ao: [[위치, 밝기], ...]
+// 옷 색마다 새로 그려 학생 수만큼 늘어나는 그림이라 실제 캔버스는 반 크기(512×256)로: 학생 한 명이 늘 때 옷 그림 메모리가
+// 그림판 약 8MB + 그래픽 장치 약 11MB 였고 25명이면 수백 MB (2026-12-02 로컬 측정). 화면 속 캐릭터는 수십~백여 픽셀이라 차이가 거의 없다
+export const CLOTH_RES = 0.5;
 export function clothTexture(key, color, { stitches = [], ao = [[0, 1], [1, 1]] } = {}) {
   return canvasTexture(`cloth:${key}:${color}`, 1024, 512, (g, W, H) => {
     const base = css(color);
@@ -742,9 +745,10 @@ export function clothTexture(key, color, { stitches = [], ao = [[0, 1], [1, 1]] 
       g.stroke();
     }
     g.setLineDash([]);
-  });
+  }, { res: CLOTH_RES });
 }
 
+// 옷감 울퉁불퉁 그림은 옷 종류마다 하나라 학생 수와 상관없다: 촘촘한 직조 무늬가 뭉개지지 않게 원래 크기 그대로
 export function clothBump(key, stitches = []) {
   return canvasTexture(`clothBump:${key}`, 1024, 512, (g, W, H) => {
     g.fillStyle = '#808080';

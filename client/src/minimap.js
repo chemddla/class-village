@@ -3,6 +3,7 @@ import {
   WORLD, HALF, COLORS, PLAZA, PLOTS, lakeDist, terrainH, HOUSE_LOTS, HOUSE_LOT, onRoad, BRIDGE, RIVER_HALF_WIDTH, BEACH, islandN, shoreN, riverCenterZ,
   FIELD, FIELD_MAP, FIELD_POND, PORTALS, fieldEdge, inField,
 } from '../../shared/world.js';
+import { ARENA, COVERS, DUEL_SLOT_X, duelSlot, duelExit } from '../../shared/duel.js';
 
 const RANGE = HALF + 12; // 가운데에서 이만큼(m)까지 보여 줌 (섬 바닷가가 약 HALF + 11m)
 const RES = 320; // 배경 그림 크기 (px)
@@ -85,6 +86,38 @@ function drawFieldBackground() {
   return bg;
 }
 
+// 활쏘기 대결장 미니맵 (가운데가 대결장 가운데, 모든 대결장이 같은 모양): 풀밭 · 팀 쪽 끝 · 엄폐물 네모 · 나가는 포탈
+// 서든어택 레이더처럼 위에서 본 엄폐물 자리만 (상대 팀은 보이지 않는다: main.js 가 같은 팀만 넘긴다)
+const ARENA_RANGE = Math.hypot(ARENA.hx, ARENA.hz) + 2; // 모서리까지 둥근 지도 안에
+const COVER_COLOR = { step: '#e3c66a', deck: '#6e4a2a', wall: '#7a5232', sill: '#a8784a', pillar: '#a8a39a', box: '#8a5f3b', crate: '#b07a45', crates: '#8f6236', low: '#d3bf8a', barrel: '#9a6a3e',
+  fence: '#a8784a', cart: '#d9b95a', rock: '#9a9a92', cliff: '#8c8c84', tree: '#4f8a3f', bush: '#6fae55', log: '#8a5f3b', stump: '#8a5f3b' };
+function drawArenaBackground() {
+  const bg = document.createElement('canvas');
+  bg.width = bg.height = RES;
+  const g = bg.getContext('2d');
+  const s = RES / (ARENA_RANGE * 2);
+  const at = (x, z) => [(x + ARENA_RANGE) * s, (z + ARENA_RANGE) * s];
+  g.fillStyle = '#7fb865';
+  g.fillRect(0, 0, RES, RES);
+  g.fillStyle = '#a6d585';
+  g.fillRect(...at(-ARENA.hx, -ARENA.hz), ARENA.hx * 2 * s, ARENA.hz * 2 * s);
+  g.fillStyle = 'rgba(232, 88, 74, 0.35)'; // 빨강 쪽 끝 (-z)
+  g.fillRect(...at(-ARENA.hx, -ARENA.hz), ARENA.hx * 2 * s, 4 * s);
+  g.fillStyle = 'rgba(74, 143, 232, 0.35)';
+  g.fillRect(...at(-ARENA.hx, ARENA.hz - 4), ARENA.hx * 2 * s, 4 * s);
+  for (const c of COVERS) {
+    g.fillStyle = COVER_COLOR[c.kind] ?? '#999';
+    const [x, z] = at(c.x - c.w / 2, c.z - c.d / 2);
+    g.fillRect(x, z, Math.max(1, c.w * s), Math.max(1, c.d * s));
+  }
+  const e = duelExit(0);
+  g.fillStyle = '#a98cff';
+  g.beginPath();
+  g.arc(...at(e.x - DUEL_SLOT_X[0], e.z - ARENA.z), 3, 0, Math.PI * 2);
+  g.fill();
+  return bg;
+}
+
 export function createMinimap(canvas) {
   const villageBg = () => {
     const bg = drawBackground();
@@ -100,6 +133,7 @@ export function createMinimap(canvas) {
   const maps = {
     village: { make: villageBg, x: 0, z: 0, range: RANGE },
     field: { make: drawFieldBackground, x: FIELD.x, z: FIELD.z, range: FIELD_RANGE },
+    arena: { make: drawArenaBackground, x: 0, z: ARENA.z, range: ARENA_RANGE }, // x 는 내가 선 대결장 자리
   };
   const bgOf = (m) => (m.bg ??= m.make());
   const idle = window.requestIdleCallback ?? setTimeout;
@@ -107,12 +141,15 @@ export function createMinimap(canvas) {
   const ctx = canvas.getContext('2d');
 
   // me: 내 캐릭터, others: 다른 학생 캐릭터 목록, yaw: 카메라 방향
-  function draw(me, others, yaw) {
+  // party: 같은 파티 친구 [{ x, z, colorIndex }] (멀리 있어도 서버가 알려 준 자리. 같은 맵에 있을 때만 금테 두른 큰 점으로)
+  function draw(me, others, yaw, party = []) {
     const size = canvas.clientWidth;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     if (canvas.width !== Math.round(size * dpr)) canvas.width = canvas.height = Math.round(size * dpr);
     const half = canvas.width / 2;
-    const map = me && inField(me.x, me.z) ? maps.field : maps.village;
+    const slot = me ? duelSlot(me.x, me.z) : -1;
+    if (slot >= 0) maps.arena.x = DUEL_SLOT_X[slot];
+    const map = slot >= 0 ? maps.arena : me && inField(me.x, me.z) ? maps.field : maps.village;
     const s = canvas.width / (map.range * 2);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -129,6 +166,19 @@ export function createMinimap(canvas) {
       ctx.fill();
       ctx.stroke();
     }
+    const field = map === maps.field;
+    ctx.strokeStyle = '#ffc531';
+    ctx.lineWidth = 2.5 * dpr;
+    for (const c of party) {
+      if (inField(c.x, c.z) !== field) continue;
+      ctx.fillStyle = hex(COLORS[c.colorIndex % COLORS.length]);
+      ctx.beginPath();
+      ctx.arc((c.x - map.x) * s, (c.z - map.z) * s, 5 * dpr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.lineWidth = 1.5 * dpr;
+    ctx.strokeStyle = '#fff';
     if (me) {
       // 나: 바라보는 쪽을 가리키는 화살표
       ctx.translate((me.x - map.x) * s, (me.z - map.z) * s);

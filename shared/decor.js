@@ -1,0 +1,154 @@
+// 마을 꾸미기 (설계: docs/마을_꾸미기_설계.md): 마을회관 앞 꾸미기 작업대에서 학생이 자기 재료·돈으로 꾸밈 하나를 만들면,
+// 그 종류가 들어갈 수 있는 지도의 정해진 자리(DECOR_SPOTS) 가운데 아직 빈 첫 자리에 바로 생긴다.
+// 같은 종류를 여러 번 만들면 다음 빈자리에 하나씩 더 생긴다. 모양은 만든 학생이 고른 그대로.
+// 마을 저장: v.decor = { [자리 id]: [꾸밈 id, 만든 학생 이름] }
+import { MATS, countMat } from './ages.js';
+import { lvGa } from './shop.js';
+import { DECOR_BENCH } from './world.js';
+
+// 분류: 자리마다 받는 분류가 하나 (의자 자리에는 의자 종류만)
+export const DECOR_CATS = {
+  seat: '의자', lamp: '가로등', bed: '꽃상자·화단', sign: '이정표', rest: '쉼터', play: '놀이터', arch: '꽃 아치', scare: '허수아비', monument: '기념물',
+};
+
+// 꾸밈 종류. lv: 마을회관 레벨 · cost: 재료 묶음(shared/ages.js MATS) → 개수 · price: 돈(C)
+// r: 막는 둥근 둘레 반지름 (0 = 지나갈 수 있음) · seats: 앉는 자리 [앞(+z 쪽) 기준 x, z, 앉아서 보는 방향(자리 방향에 더함)]
+export const DECOR = [
+  // 의자 (Lv1)
+  { id: 'bench_log', cat: 'seat', icon: '🪵', name: '통나무 벤치', lv: 1, price: 20, r: 0.5, cost: { oak: 6, branch: 4 },
+    seats: [[-0.45, 0.05, 0], [0.45, 0.05, 0]], desc: '반 가른 통나무와 그루터기 다리. 둘이 나란히 앉아요' },
+  { id: 'stool_stump', cat: 'seat', icon: '🪑', name: '그루터기 의자 셋', lv: 1, price: 20, r: 0.75, cost: { wood: 6, graystone: 3 },
+    seats: [[0, 0.55, Math.PI], [-0.48, -0.28, Math.PI / 3], [0.48, -0.28, -Math.PI / 3]], desc: '낮은 그루터기 셋을 동그랗게. 셋이 마주 앉아요' },
+  { id: 'bench_back', cat: 'seat', icon: '🛋️', name: '등받이 벤치', lv: 2, price: 40, r: 0.55, cost: { birch: 8, pine: 4, darkstone: 3 },
+    seats: [[-0.45, 0.05, 0], [0.45, 0.05, 0]], desc: '판 셋에 등받이와 팔걸이. 기대어 쉬어요' },
+  { id: 'bench_flower', cat: 'seat', icon: '🌸', name: '꽃 벤치', lv: 3, price: 60, r: 0.8, cost: { peachwood: 8, flower: 8, redstone: 4 },
+    seats: [[-0.45, 0.05, 0], [0.45, 0.05, 0]], desc: '등받이 벤치 양옆에 꽃상자' },
+  // 꽃상자·화단 (Lv1)
+  { id: 'flowerbox', cat: 'bed', icon: '🌼', name: '꽃상자', lv: 1, price: 15, r: 0.5, cost: { wood: 4, flower: 6 }, desc: '나무 상자에 꽃 한가득' },
+  { id: 'planter_round', cat: 'bed', icon: '🪴', name: '둥근 돌 화단', lv: 2, price: 40, r: 0.75, cost: { graystone: 6, redstone: 4, flower: 6, fruit: 2 }, desc: '돌을 둘러 쌓은 화단에 작은 나무 한 그루' },
+  // 이정표 (Lv1)
+  { id: 'signpost', cat: 'sign', icon: '🪧', name: '이정표', lv: 1, price: 15, r: 0.25, cost: { pine: 5, branch: 4 }, desc: '기둥에 팻말 셋. 길 찾기를 도와요' },
+  // 가로등 (Lv2)
+  { id: 'lamp_torch', cat: 'lamp', icon: '🔥', name: '횃불 기둥', lv: 2, price: 25, r: 0.25, cost: { pine: 4, branch: 6, darkstone: 2 }, desc: '돌 받침 위 통나무 기둥 꼭대기에 흔들리는 불꽃' },
+  { id: 'lamp_lantern', cat: 'lamp', icon: '🏮', name: '통나무 등불', lv: 2, price: 35, r: 0.25, cost: { pine: 5, birch: 3, crayon: 2 }, desc: '기둥 끝 가로대에 매단 종이 등' },
+  { id: 'lamp_firefly', cat: 'lamp', icon: '✨', name: '반딧불 등불', lv: 4, price: 50, r: 0.25, cost: { oak: 4, bug: 2, fluff: 3 }, desc: '유리병 안에 곤충 불빛이 둥실' },
+  { id: 'lamp_shiny', cat: 'lamp', icon: '💎', name: '반짝이 등불', lv: 5, price: 80, r: 0.3, cost: { graystone: 8, shinystone: 1, hardwood: 2 }, desc: '반짝이는 돌을 얹은 돌기둥. 빛이 천천히 숨 쉬어요' },
+  // 쉼터 (Lv3)
+  { id: 'well', cat: 'rest', icon: '🪣', name: '우물', lv: 3, price: 80, r: 0.95, cost: { graystone: 12, darkstone: 6, oak: 6, hardwood: 2 }, desc: '돌 둘레에 나무 지붕과 두레박' },
+  { id: 'campfire', cat: 'rest', icon: '🏕️', name: '모닥불 자리', lv: 3, price: 60, r: 0.55, cost: { redstone: 8, wood: 8, branch: 8 },
+    seats: [[0, 1.3, Math.PI], [0, -1.3, 0], [1.3, 0, -Math.PI / 2], [-1.3, 0, Math.PI / 2]], desc: '돌을 두른 모닥불. 넷이 둘러앉아요' },
+  // 놀이터 (Lv4)
+  { id: 'swing', cat: 'play', icon: '🎠', name: '통나무 그네', lv: 4, price: 70, r: 1.1, cost: { oak: 8, hardwood: 3, spring: 3 }, desc: '통나무 틀에 그네 둘' },
+  { id: 'seesaw', cat: 'play', icon: '⚖️', name: '시소', lv: 4, price: 60, r: 1.2, cost: { birch: 6, graystone: 4, eraser: 2 }, desc: '가운데 돌 받침 위 긴 판' },
+  { id: 'scarecrow', cat: 'scare', icon: '🧑‍🌾', name: '허수아비', lv: 4, price: 40, r: 0.3, cost: { branch: 6, feather: 4, whisker: 1 }, desc: '과수원을 지키는 밀짚 허수아비' },
+  { id: 'arch_flower', cat: 'arch', icon: '💐', name: '꽃 아치', lv: 4, price: 80, r: 0, cost: { birch: 8, flower: 12, branch: 6 }, desc: '길 위를 가로지르는 꽃 터널' },
+  // 기념물 (Lv5)
+  { id: 'sundial', cat: 'monument', icon: '🕰️', name: '해시계', lv: 5, price: 120, r: 0.7, cost: { graystone: 12, shinystone: 1, flint: 4 }, desc: '돌판 위 바늘 그림자가 지금 시각을 가리켜요' },
+  { id: 'flagpole', cat: 'monument', icon: '🚩', name: '반 깃발대', lv: 5, price: 150, r: 0.35, cost: { pine: 10, hardwood: 3, crayon: 4, oldwood: 1 }, desc: '높은 기둥에 우리 반 깃발' },
+];
+export const DECOR_BY_ID = Object.fromEntries(DECOR.map((d) => [d.id, d]));
+
+export { DECOR_BENCH }; // 마을회관 앞 꾸미기 작업대 (자리는 shared/world.js)
+
+// 꾸밈 자리: 같은 분류는 적힌 차례대로 채운다 (광장부터). rot: 꾸밈 앞이 보는 방향 (앞 = (sin rot, cos rot))
+// 광장 가운데는 (0, 3), 반지름 8m. 큰길 어귀·들판·놀이터 포탈 둘레는 비웠다. 자리 점검: node shared/decor.check.js
+const C = [0, 3]; // 광장 가운데
+const face = (x, z, t = C) => Math.atan2(t[0] - x, t[1] - z);
+const spot = (id, cat, x, z, rot = face(x, z), area = '') => ({ id, cat, x, z, rot, area });
+export const DECOR_SPOTS = [
+  // ── 광장 ──
+  spot('pS1', 'seat', 3.7, -1.3), spot('pS2', 'seat', -3.7, -1.3), spot('pS3', 'seat', 2.5, 6.8), spot('pS4', 'seat', -2.5, 6.8),
+  spot('pB1', 'bed', 6.3, -0.4), spot('pB2', 'bed', -6.3, -0.4), spot('pB3', 'bed', 7.0, 5.9), spot('pB4', 'bed', -7.0, 5.9),
+  spot('pL1', 'lamp', 2.5, -5.1), spot('pL2', 'lamp', -2.5, -5.1), spot('pL3', 'lamp', 8.7, 0.6), spot('pL4', 'lamp', -8.7, 0.6),
+  spot('pL5', 'lamp', 8.7, 5.4), spot('pL6', 'lamp', -8.7, 5.4), spot('pL7', 'lamp', 2.5, 11.1), spot('pL8', 'lamp', -2.5, 11.1),
+  spot('pC', 'rest', 0, 3, Math.PI),
+  spot('pG1', 'sign', -2.6, -7.2, Math.PI),
+  // ── 남쪽 큰길 (마을회관 → 부두) ──
+  spot('hL1', 'lamp', 2.5, 23.5), spot('hS1', 'seat', 2.6, 27.0, -Math.PI / 2), spot('hM1', 'monument', 2.9, 31.0),
+  spot('sL1', 'lamp', -2.5, 35), spot('sL2', 'lamp', 2.5, 47), spot('sS1', 'seat', -2.6, 41, Math.PI / 2), spot('sL3', 'lamp', -2.5, 59),
+  spot('sS2', 'seat', 2.6, 53, -Math.PI / 2), spot('sL4', 'lamp', 2.5, 71), spot('sL5', 'lamp', -2.5, 83), spot('sL6', 'lamp', 2.5, 95), spot('sL7', 'lamp', -2.5, 107),
+  // ── 북쪽 큰길 (다리 → 박물관) ──
+  spot('nL1', 'lamp', 2.5, -18), spot('nL2', 'lamp', -2.5, -30), spot('nS1', 'seat', 2.6, -26, -Math.PI / 2), spot('nL3', 'lamp', 2.5, -42), spot('nL4', 'lamp', -2.5, -54),
+  spot('nA1', 'arch', 0, -21, Math.PI),
+  // ── 서쪽 큰길 (상점 → 주택 마을) ──
+  spot('wL1', 'lamp', -11, 5.4), spot('wL2', 'lamp', -22, 0.6), spot('wL3', 'lamp', -24, 5.4), spot('wG1', 'sign', -26.5, 0.4, Math.PI / 2),
+  spot('wA1', 'arch', -27.2, 3, -Math.PI / 2),
+  // ── 동쪽 큰길 (작업장 → 과수원) ──
+  spot('eL1', 'lamp', 11, 5.4), spot('eL2', 'lamp', 22, 0.6), spot('eL3', 'lamp', 33, 5.4), spot('eL4', 'lamp', 44, 0.6), spot('eL5', 'lamp', 55, 5.4),
+  spot('eK1', 'scare', 33, 17, Math.PI / 2), spot('eK2', 'scare', 51.5, 11, -Math.PI / 2),
+  // ── 놀이터 (광장 남서쪽, 게시판 뒤) ──
+  spot('yP1', 'play', -8.5, 15.5, Math.PI / 2), spot('yP2', 'play', -8.5, 11.2, Math.PI / 2),
+];
+export const SPOT_BY_ID = Object.fromEntries(DECOR_SPOTS.map((s) => [s.id, s]));
+export const spotsOf = (cat) => DECOR_SPOTS.filter((s) => s.cat === cat);
+
+// 저장된 꾸밈을 다시 검사 (모르는 자리·종류·분류가 안 맞는 것은 버린다)
+export function cleanDecor(d) {
+  const out = {};
+  if (!d || typeof d !== 'object') return out;
+  for (const [id, e] of Object.entries(d)) {
+    const s = SPOT_BY_ID[id];
+    const k = Array.isArray(e) ? DECOR_BY_ID[e[0]] : null;
+    if (s && k && k.cat === s.cat) out[id] = [k.id, String(e[1] ?? '').slice(0, 12)];
+  }
+  return out;
+}
+// 이 종류를 만들면 생길 자리 (빈자리가 없으면 null)
+export const freeSpot = (decor, kind) => DECOR_SPOTS.find((s) => s.cat === DECOR_BY_ID[kind]?.cat && !decor?.[s.id]) ?? null;
+export const spotCount = (decor, kind) => {
+  const cat = DECOR_BY_ID[kind]?.cat;
+  const all = spotsOf(cat);
+  return { used: all.filter((s) => decor?.[s.id]).length, all: all.length };
+};
+// 만들 때 드는 돈: 상점이 Lv1 로 선 뒤부터 (집 가구와 같은 규칙)
+export const decorPrice = (kind, shop = 0) => (shop >= 1 ? DECOR_BY_ID[kind]?.price ?? 0 : 0);
+// 만들 수 없는 까닭 ('' = 만들 수 있음): { bag, hall: 마을회관 레벨, shop: 상점 레벨, money, decor: 마을 꾸밈 }
+export function cannotDecor(kind, { bag, hall = 0, shop = 0, money = 0, decor = {} }) {
+  const k = DECOR_BY_ID[kind];
+  if (!k) return '만들 수 없는 꾸밈이에요';
+  if (k.lv > hall) return `마을회관이 ${lvGa(k.lv)} 되면 만들 수 있어요`;
+  if (!freeSpot(decor, kind)) return `${DECOR_CATS[k.cat]} 자리가 다 찼어요`;
+  const lack = Object.entries(k.cost).filter(([m, n]) => countMat(bag, m) < n).map(([m, n]) => `${MATS[m].name} ${n - countMat(bag, m)}`);
+  if (lack.length) return `재료가 모자라요. ${lack.join(' · ')} 더 모아 봐요`;
+  if (money < decorPrice(kind, shop)) return `돈이 모자라요. ${decorPrice(kind, shop)} C가 있어야 해요`;
+  return '';
+}
+
+// 꾸밈 앞 기준 자리 (dx 오른쪽, dz 앞) → 마을 좌표
+export function spotPoint(s, dx, dz) {
+  const c = Math.cos(s.rot), n = Math.sin(s.rot);
+  return [s.x + dx * c + dz * n, s.z - dx * n + dz * c];
+}
+// 꾸밈에 부딪히는지
+export function decorSolid(x, z, decor, radius = 0.3) {
+  if (!decor) return false;
+  for (const id in decor) {
+    const s = SPOT_BY_ID[id];
+    const k = DECOR_BY_ID[decor[id][0]];
+    if (!s || !k?.r) continue;
+    const dx = x - s.x, dz = z - s.z, r = k.r + radius;
+    if (dx * dx + dz * dz < r * r) return true;
+  }
+  return false;
+}
+// 앉을 수 있는 자리 모두: [{ key: '자리id:번호', x, z, rot }]
+export function decorSeats(decor) {
+  const out = [];
+  for (const id in decor ?? {}) {
+    const s = SPOT_BY_ID[id];
+    const k = DECOR_BY_ID[decor[id][0]];
+    if (!s || !k?.seats) continue;
+    k.seats.forEach(([dx, dz, turn], i) => { const [x, z] = spotPoint(s, dx, dz); out.push({ key: `${id}:${i}`, x, z, rot: s.rot + turn }); });
+  }
+  return out;
+}
+export const DECOR_SIT = 1.1; // 앉는 자리에서 이만큼(m) 안이면 F 로 앉는다
+// 가장 가까운 앉는 자리 (taken: 친구가 앉은 자리 key 모음)
+export function seatNear(x, z, decor, taken = new Set(), reach = DECOR_SIT) {
+  let best = null, bd = reach;
+  for (const s of decorSeats(decor)) {
+    const d = Math.hypot(x - s.x, z - s.z);
+    if (d < bd && !taken.has(s.key)) { bd = d; best = s; }
+  }
+  return best;
+}

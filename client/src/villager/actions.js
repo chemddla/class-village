@@ -34,6 +34,20 @@ function crouch(P, c) {
   P['spine.rx'] = 0.2 * c;
 }
 
+// 한쪽 무릎 꿇기 다리 (활쏘기 대결 앉기·앉아 쏘기): 오른 무릎과 정강이는 바닥, 왼발은 앞에 디딘다. b: 숨쉬기 흔들림
+const KNEEL_H = 0.065; // 엉덩이 높이 (허벅지·종아리 길이 0.1 단위). 낮을수록 뒤꿈치 쪽으로 깊이 앉는다
+function kneel(P, b = 0) {
+  const fh = Math.acos((KNEEL_H - 0.1) / 0.1); // 앞 다리: 정강이는 곧게 서고 허벅지는 엉덩이보다 무릎이 높게 든다
+  const rh = Math.acos(KNEEL_H / 0.1); // 뒷 다리: 허벅지를 뒤로 눕혀 엉덩이를 뒤꿈치 쪽으로 내린다
+  const L = { hip: -fh, knee: fh + 0.05 };
+  const R = { hip: rh, knee: 1.75 - rh }; // 정강이는 뒤로 바닥에 눕는다
+  P['hipL.rx'] = L.hip + b; P['kneeL.rx'] = L.knee; P['footL.rx'] = -(L.hip + L.knee);
+  P['hipR.rx'] = R.hip + b; P['kneeR.rx'] = R.knee; P['footR.rx'] = 0.5; // 발끝을 세워 바닥을 짚는다
+  P['hipL.rz'] = 0.08; P['hipR.rz'] = -0.05;
+  // 허벅지·종아리(각 0.1)가 기울어진 만큼 몸을 낮춘다: 무릎 꿇은 다리(무릎이 바닥)와 앞발(발바닥이 바닥)이 함께 땅에 닿는 높이
+  P['pelvis.py'] = KNEEL_H - 0.2 + 0.01;
+}
+
 // 키프레임: kf(u, [u0, v0], [u1, v1], ...) — 구간마다 smoothstep으로 이어 붙인 값
 // 세 번째 값으로 그 구간의 빠르기 곡선을 바꿀 수 있다: 'in' 점점 빨라짐(내려찍기) · 'out' 확 나갔다가 느려짐(관성)
 const EASE = { in: (s) => s * s * s, out: (s) => 1 - (1 - s) ** 3, lin: (s) => s }; // lin: 고르게 (시간 늘이기용)
@@ -102,6 +116,36 @@ export const ACTIONS = {
     P['elbowL.rx'] = -0.3 + dL * 0.05;
   },
 
+  // 활쏘기 대결 앉기: 한쪽 무릎 꿇기 (오른 무릎과 정강이는 바닥에, 왼발은 앞에 디디고). 상체는 조금 숙이고 숨쉬기만 살짝
+  crouch(t, P) {
+    kneel(P, Math.sin(t * 2.2) * 0.02);
+    P['pelvis.ry'] = -0.15; // 앞 다리 쪽으로 몸이 살짝 돈다
+    P['spine.rx'] = 0.5; // 몸을 앞으로 숙여 엄폐물 뒤로 낮게
+    P['spine.ry'] = 0.15; // 위는 다시 앞을 본다
+    P['head.rx'] = -0.4; // 숙인 만큼 고개는 들어 앞을 본다
+    P['shoulderR.rz'] = -ARM_REST;
+    P['shoulderL.rz'] = ARM_REST;
+    P['shoulderR.rx'] = P['shoulderL.rx'] = -0.25;
+    P['elbowR.rx'] = P['elbowL.rx'] = -0.4;
+  },
+  // 쪼그려 걷기: 앉은 높이 그대로 무릎을 번갈아 조금씩 내딛는다
+  crouchWalk(t, P) {
+    const sw = Math.sin(t * 7);
+    crouch(P, 2.1);
+    P['hipR.rx'] += sw * 0.28;
+    P['hipL.rx'] -= sw * 0.28;
+    P['kneeR.rx'] += Math.max(0, sw) * 0.25;
+    P['kneeL.rx'] += Math.max(0, -sw) * 0.25;
+    P['pelvis.ry'] = sw * 0.06;
+    P['spine.rx'] = 0.32;
+    P['head.rx'] = -0.1;
+    P['shoulderR.rz'] = -ARM_REST;
+    P['shoulderL.rz'] = ARM_REST;
+    P['shoulderR.rx'] = -0.25 + sw * 0.12;
+    P['shoulderL.rx'] = -0.25 - sw * 0.12;
+    P['elbowR.rx'] = P['elbowL.rx'] = -0.4;
+  },
+
   // 종종걸음: 짧은 다리로 잰걸음을 치며 몸이 좌우로 뒤뚱, 팔은 살짝 벌린 채 작게 흔든다
   walk(t, P) {
     const ph = t * 9;
@@ -137,7 +181,7 @@ export const ACTIONS = {
     P['elbowR.rx'] = P['elbowL.rx'] = -0.12;
     P['root.py'] = Math.abs(sw) * 0.02; // 두 다리가 벌어진 순간 살짝 뜸
     P['pelvis.ry'] = sw * 0.1;
-    P['spine.rx'] = 0.14; // 상체를 앞으로 (마을에서는 달리는 빠르기만큼 몸 전체가 더 숙여진다)
+    P['spine.rx'] = 0.32; // 상체를 앞으로 (마을에서는 달리는 빠르기만큼 몸 전체가 더 숙여진다)
     P['spine.ry'] = -sw * 0.12;
     P['spine.rz'] = -Math.cos(ph) * 0.04;
     P['head.rx'] = -0.1; // 고개는 앞을 보도록 되돌림
@@ -1044,6 +1088,14 @@ const SWORD_SLAM_KEYS = [PLANE_SLAM(-0.12, 140, 0.2), PLANE_SLAM(0.02, 0, REACH,
 const SWORD_DASH_KEYS = [SWORD_READY_KEY, PLANE_DASH(0.3, 150, 0.212), // 당길 때 팔을 오른쪽 뒤로 길게 뻗는다 (팔꿈치를 덜 접는다)
   PLANE_DASH(0.48, 10, REACH, 'in'), PLANE_DASH(0.66, -15, REACH, 'out'), PLANE_DASH(0.78, -15, REACH),
   { ...SWORD_REST, u: 1 }]; // 평소 들고 다니는 자세로 곧장 돌아간다 (가슴 높이 준비 자세를 거치면 손을 놓을 때 주먹이 크게 돌아 꼬인다)
+// 회전베기 (전사 스킬): dur 길이(초) · spin 도는 구간(진행도) · turns 바퀴 수 · hits 베는 때(진행도, 도는 구간에 고르게 다섯 번)
+const TAU = PI * 2;
+export const WHIRL = { dur: 1.6, spin: [0.15, 0.82], turns: 3 };
+WHIRL.hits = [0.1, 0.3, 0.5, 0.7, 0.9].map((w) => WHIRL.spin[0] + (WHIRL.spin[1] - WHIRL.spin[0]) * w);
+// 대시 베기 면을 그대로 쓴다: 오른쪽 뒤로 당겼다가(φ 150) 칼을 오른쪽 옆으로 쭉 뻗은 채(φ 75) 돌고, 다 돌면 앞 → 왼쪽으로 한 번 더 베어 끝낸다
+const WHIRL_KEYS = [SWORD_READY_KEY, PLANE_DASH(WHIRL.spin[0], 150, 0.212),
+  PLANE_DASH(WHIRL.spin[0] + 0.06, 75, REACH, 'in'), PLANE_DASH(WHIRL.spin[1], 75, REACH),
+  PLANE_DASH(WHIRL.spin[1] + 0.06, -15, REACH, 'out'), PLANE_DASH(0.86, -15, REACH), { ...SWORD_REST, u: 0.97 }];
 
 // 허리와 어깨를 감으며 몽둥이를 젖혔다가(예비 동작) 번개처럼 휘두르고(가속), 관성으로 조금 더 나간 뒤(잔여 동작) 돌아온다.
 // 두 손이 쥔 자리와 몽둥이 방향은 fx.grip 으로 직접 정한다 (몸통 기준이라 허리를 틀면 함께 돈다).
@@ -1806,6 +1858,35 @@ Object.assign(ACTIONS, {
         kf(u, [0, -0.5], [0.3, -0.75], [0.48, -1.2, 'in'], [0.66, -0.95]), back);
     },
   },
+  // 회전베기 (전사 스킬): 오른 어깨를 뒤로 감아 칼을 오른쪽 뒤로 당겼다가, 칼을 옆으로 쭉 뻗은 채 팽이처럼 세 바퀴 돌고(몸 전체 root.ry),
+  // 다 돌면 무릎을 굽혀 버틴 뒤 일어선다. 도는 동안 다섯 번 벤다 (hitAt: main.js 가 둘레를 맞힌다).
+  // 오른손이 앞으로 나가는 쪽(위에서 보아 시계 반대, +ry)으로 돈다. 다 돌면 딱 세 바퀴라 끝난 뒤 대기 자세로 돌아갈 때 몸이 다시 돌지 않는다
+  swordWhirl: {
+    duration: WHIRL.dur, hitAt: WHIRL.hits, equip: 'woodSword', rate: 36, rootRate: 40,
+    fn(u, P, fx) {
+      fx.carry = true;
+      const [s0, s1] = WHIRL.spin;
+      const w = Math.min(1, Math.max(0, (u - s0) / (s1 - s0)));
+      // 돌기: 처음과 끝은 조금 느리게 (빨라졌다 느려짐), 늘 한쪽으로만 돈다
+      P['root.ry'] = WHIRL.turns * TAU * (w - 0.25 * Math.sin(TAU * w) / TAU);
+      if (u < 0.95) swordAim(fx, WHIRL_KEYS, u, kf(u, [0, 0], [s0, SWING_TILT], [s1, SWING_TILT], [0.95, 0]), kf(u, [s1, 0.15], [0.93, WRIST_ONE]));
+      fx.trail = u > s0 + 0.02 && u < s1;
+      // 당길 때 오른 어깨를 뒤로 감고, 도는 동안은 어깨가 조금 앞서 나간다
+      const tw = kf(u, [0, 0], [s0, -1.2], [s0 + 0.08, 0.35, 'in'], [s1, 0.35], [s1 + 0.06, -0.2], [1, 0]);
+      P['pelvis.ry'] = tw * 0.4;
+      P['spine.ry'] = tw * 0.6;
+      P['head.ry'] = -tw * 0.75;
+      crouch(P, kf(u, [0, 0.1], [s0, 0.45], [s0 + 0.08, 0.3], [s1, 0.3], [s1 + 0.05, 0.6], [0.9, 0.5], [1, 0]));
+      wideStance(P, kf(u, [0, 0], [s0, 0.9], [s1 + 0.05, 1], [1, 0]));
+      P['spine.rx'] += kf(u, [0, 0], [s0, 0.2], [s0 + 0.08, 0.1], [s1, 0.1], [s1 + 0.05, 0.4], [0.9, 0.35], [1, 0]);
+      P['spine.rz'] = kf(u, [0, 0], [s0 + 0.08, 0.12], [s1, 0.12], [s1 + 0.06, 0]); // 칼 쪽 반대로 몸을 살짝 기울여 버틴다
+      P['head.rx'] = -0.5 * P['spine.rx'];
+      // 왼팔은 칼 반대쪽으로 쭉 벌려 도는 몸의 균형을 잡는다
+      const back = kf(u, [s1 + 0.04, 0], [1, 1]);
+      swordLeftArm(P, kf(u, [0, 0.6], [s0, 1.0], [s0 + 0.08, 1.4], [s1, 1.4]), kf(u, [0, -0.2], [s0, 0.3], [s0 + 0.08, -0.1], [s1, -0.1]),
+        kf(u, [0, -0.5], [s0, -0.9], [s0 + 0.08, -0.25], [s1, -0.25]), back);
+    },
+  },
   // ── 나무 단검 공중·대시 공격 (역수, 한 손) ──
   // 점프 공격: 뛰어오른 높이를 그대로 이어받아 공중에서 한 번 크게 대각선으로 벤다 (목검보다 짧고 빠르게)
   daggerAir: {
@@ -1995,6 +2076,9 @@ Object.assign(ACTIONS, {
   fossilShow: { duration: 2.6, equip: 'none', expression: 'grin', fn: fossilShow },
   water: { duration: 1.8, hitAt: 0.24, equip: 'can', expression: 'grin', fn: water },
   slingshot: { duration: 1.1, hitAt: 0.52, equip: 'slingshot', fn: sling },
+  // 새총 겨누기(G를 누르고 있는 동안): 쳐들고 고무줄을 턱 앞까지 당긴 채 버틴다 · 떼면 탁 놓고(hitAt) 내린다
+  slingAim: { duration: 0.55, hold: true, equip: 'slingshot', fn: (u, P) => sling(u * 0.5, P) },
+  slingRelease: { duration: 0.6, hitAt: 0.08, equip: 'slingshot', fn: (u, P) => sling(0.5 + u * 0.5, P) },
   // 던지기 → 입질 대기 → 낚아채기를 한 번에 (5초)
   fish: {
     duration: 5, hitAt: 0.84, equip: 'rod',
@@ -2077,6 +2161,11 @@ Object.assign(ACTIONS, {
   // bowShot 의 당기는 구간(0 → 0.6)과 놓는 구간(0.66 → 1)을 그대로 나눠 쓴다
   bowAim: { duration: 0.7, hold: true, equip: 'bow', fn: (u, P, fx) => bowPose(u * 0.6, P, fx) },
   bowRelease: { duration: 0.6, hitAt: 0.01, equip: 'bow', fn: (u, P, fx) => bowPose(0.66 + u * 0.34, P, fx) },
+  bowRelease2: { duration: 0.6, hitAt: 0.01, equip: 'bow', fn: (u, P, fx) => bowPose(0.66 + u * 0.34, P, fx) }, // 대결장 이어 쏘기 (bowRelease 와 번갈아: 이름이 같으면 새로 쏜 줄 모른다)
+  // 대결장 앉아 쏘기: 무릎 꿇은 다리 그대로 위만 놓아 쏘는 동작 (일어서면 친구 화면에서 몸이 드러나 앉은 보람이 없다)
+  kneelAim: { duration: 0.7, hold: true, equip: 'bow', fn: (u, P, fx) => { bowPose(u * 0.6, P, fx, { legs: false }); kneel(P); } }, // 앉은 채 겨누기 (bowAim 과 같이 당겨 버팀)
+  kneelRelease: { duration: 0.6, hitAt: 0.01, equip: 'bow', fn: (u, P, fx) => { bowPose(0.66 + u * 0.34, P, fx, { legs: false }); kneel(P); } },
+  kneelRelease2: { duration: 0.6, hitAt: 0.01, equip: 'bow', fn: (u, P, fx) => { bowPose(0.66 + u * 0.34, P, fx, { legs: false }); kneel(P); } },
   // 점프 공격: 뛰어오른 높이를 이어받아, 공중에서 재빨리 당겨 대각선 아래로 쏜다
   bowAir: {
     duration: 0.95, equip: 'bow', rootRate: 120, hitAfter: 0.2, offset: 0.15,
