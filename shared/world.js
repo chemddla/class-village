@@ -151,7 +151,8 @@ export const WEAPON_MULT = { club: 1, woodSword: 1, axe: 1, bow: 1.1, staff: 1.4
 export function abilitiesOf(s, lv = 1, job = '') {
   const b = (k) => s[k] - 1;
   const attack = {};
-  for (const k in STAT_NAMES) attack[k] = 10 * (1 + 0.03 * b(k));
+  // 스텟 1당 +6%: 몬스터 체력(+16%)·방어력(+0.6)이 오르는 만큼 따라가서, 몇 레벨이든 같은 레벨 몬스터는 거의 같은 타수로 잡힌다
+  for (const k in STAT_NAMES) attack[k] = 10 * (1 + 0.06 * b(k));
   return {
     def: defenseOf(lv, job),
     spread: (JOBS[job] ?? JOBS['']).spread, // 피해 흔들림 범위 (dmgRoll)
@@ -186,8 +187,8 @@ export const MONSTERS = {
 };
 // 레벨이 다른 몬스터: 위 값은 그 종류의 기본 레벨(lv) 값이고, 레벨이 그보다 1 높을 때마다
 //   체력 +16% · 공격력 +13% · 방어력 +0.6 · 경험치 +10% (기본 값에 더해 감, 회피·치명타는 그대로)
-// 같은 레벨 학생이 치면 레벨이 올라가도 대여섯 대쯤에 쓰러지고, 한 대에 체력의 15~20%쯤 아프게 맞춘 값
-// (학생은 레벨마다 공격력 약 +9~12%, 체력 약 +5~10, 방어력 +0.6~2 가 오른다)
+// 같은 레벨 학생이 몽둥이로 치면 레벨이 올라가도 날개콩은 열 대쯤, 단단한 반쪽이는 열일고여덟 대쯤에 쓰러지고, 한 대에 체력의 10~30%쯤 아프게 맞춘 값
+// (학생은 레벨마다 공격력이 Lv1 값의 +18%씩 (주스텟 +3 × 6%), 체력 약 +9~10, 방어력 +0.6~2 가 오른다)
 export const MON_GROW = { hp: 0.16, atk: 0.13, def: 0.6, xp: 0.1 };
 export const MON_MAX_LV = 20;
 export function monsterStats(kind, lv) {
