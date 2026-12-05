@@ -464,15 +464,18 @@ const TAU = Math.PI * 2;
 // prey(): 곤충 번호 → { x, y, z } (Map) · onSwat(id, x, z): 이 몬스터가 곤충을 툭툭 쳤을 때 불림 (몬스터 자리) — 둘 다 hunts 인 종류만 씀
 // id: 모두의 화면에서 같은 몬스터를 가리키는 이름 (피해를 서버로 나눠 맞추고 기여도를 셀 때 씀, 없으면 내 화면에서만 셈)
 // pen: 사육장에서 기르는 몬스터 (늘 순하고, 나들이·합동 모션을 하지 않아 울타리 안 제자리에 머문다)
-export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z, r: R = 3.0, phase = 0, kind = 'nalgae', lv, temper, onAttack, prey, onSwat, perches = null, blocked: blockedAt = () => false, pen = false } = {}) {
+// stay: 나는 종류도 나들이(멀리 날아가 앉았다 오기)를 떠나지 않는다 (들판 던전: 자기 구역을 떠나지 않게)
+// hpMul: 체력 배수 (던전 정예·함께 들어간 사람 수) · grow: 크기 배수 (던전 정예)
+export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z, r: R = 3.0, phase = 0, kind = 'nalgae', lv, temper, onAttack, prey, onSwat, perches = null, blocked: blockedAt = () => false, pen = false, stay = false, hpMul = 1, grow = 1 } = {}) {
   const f = { x, z };
   const K = KINDS[kind];
   const STATS = monsterStats(kind, lv); // 레벨·체력·공격력·방어력·회피·치명타 (lv 가 없으면 그 종류의 기본 레벨)
+  if (hpMul !== 1) STATS.hp = Math.round(STATS.hp * hpMul);
   const TEMPER = pen ? 'neutral' : temper ?? K.temper;
   const RUN = K.run ?? 1; // 도망·쫓을 때 빠르기 배수 (하악냥은 더 빨리 달림)
   // 나는 종류(구구·깍깍이)의 나들이: 빠르기 · 1초마다 떠날 확률 · 다녀온 뒤 쉬는 시간 · 멀리 가는 비율·거리·높이 · 가까운 곳 갈 때 높이
   const FLY = K.flies && { speed: GUGU_FLY, chance: GUGU_TRIP_CHANCE, cool: GUGU_TRIP_COOL, far: GUGU_FAR, farDist: GUGU_FAR_DIST, farArc: 3, nearArc: 0.8, ...K.flies };
-  const S = SCALE * (K.size ?? 1); // 이 몬스터의 크기
+  const S = SCALE * (K.size ?? 1) * grow; // 이 몬스터의 크기
   const BODY_R = K.r * S; // 몸 반지름 (m): 캐릭터가 이 안으로 지나가지 못한다
   // 다른 몬스터 몸과 겹치는 자리인지 (몬스터끼리도 서로 통과하지 못한다)
   // kind·free·seen·duo·duoCool: 합동 모션 짝 찾기용 (free: 제 길을 따라 한가하게 걷거나 쉬는 중 · seen: 마지막으로 움직인 시각)
@@ -1333,7 +1336,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       self.duoCool -= dt;
       // 구구: 1초마다 주사위를 굴려 나들이를 떠남 (같은 서버 사람들 화면에서 거의 같이)
       tripCool -= dt;
-      if (FLY && self.free && tripCool <= 0) {
+      if (FLY && !stay && self.free && tripCool <= 0) {
         const sec = Math.floor(Date.now() / 1000);
         if (sec !== tripTick) {
           tripTick = sec;

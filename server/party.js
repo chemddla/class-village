@@ -155,6 +155,8 @@ export function setupParty(room) {
   return {
     // 완전히 나간 학생 (다시 붙기를 기다리는 동안은 그대로 둔다)
     gone(sid) { asks.delete(sid); remove(sid); },
+    // 같은 파티 친구 sid 들 모두 (나 빼고, 어디 있든)
+    members(sid) { return (parties.get(partyOf.get(sid))?.members ?? []).filter((o) => o !== sid); },
     // sid 둘레(같은 맵, PARTY_NEAR m 안)에 있는 같은 파티 친구 sid 들 (나 빼고)
     mates(sid) {
       const pt = parties.get(partyOf.get(sid));

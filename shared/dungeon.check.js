@@ -147,3 +147,21 @@ DG_DIFFS.forEach((D, d) => {
 for (const [i, m] of DG_MOBS.entries()) for (const [j, n] of DG_MOBS.entries()) if (n.zone > m.zone) assert.ok(n.up >= m.up || n.zone === m.zone, '깊은 구역일수록 레벨이 낮지 않음');
 assert.ok(dgDiffOk(0) && dgDiffOk(3) && !dgDiffOk(4) && !dgDiffOk(-1) && !dgDiffOk(1.5));
 console.log('dungeon.check (난이도): ok');
+
+// 출발 전에는 0번 문도 닫혀 입구에 갇혀 있고, 출발하면 1구역까지 · 정예 · 사람 수 배수
+import { dgCrowd, dgMobMul, DG_ELITE, DG_MAX } from './dungeon.js';
+DG_OPEN.fill(0);
+assert.ok(!reach(0, DG_ZONES[0], DG_ZONES[1]), '출발 전에는 1구역으로 못 감');
+assert.equal(dgOpenCount(new Set(), false), 0);
+assert.equal(dgOpenCount(new Set(), true), 1);
+DG_OPEN.fill(1);
+assert.ok(reach(0, DG_ZONES[0], DG_ZONES[1]), '출발하면 1구역까지 감');
+DG_OPEN.fill(0);
+assert.deepEqual([1, 2, 3, 4].map(dgCrowd), [1, 1.5, 2, 2.5]);
+assert.equal(dgCrowd(9), dgCrowd(DG_MAX));
+const elites = DG_MOBS.flatMap((m, i) => (m.elite ? [i] : []));
+assert.equal(elites.length, 1, '정예는 하나');
+assert.equal(DG_MOBS[elites[0]].zone, 3, '정예는 3구역');
+assert.equal(dgMobMul(elites[0], 2), DG_ELITE.hp * 1.5);
+assert.equal(dgMobMul(0, 1), 1);
+console.log('dungeon.check (출발·정예·사람 수): ok');

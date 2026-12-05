@@ -28,7 +28,7 @@ import { createParty } from './party.js';
 import { createRace } from './race.js';
 import { inRace } from '../../shared/race.js';
 import { createDungeon } from './dungeon.js';
-import { inDungeon, dgSlot, DG_MOBS, DG_GATES, dgMobId, dgMobLv, dgWorld, dgExitPortal, DG_PORTAL } from '../../shared/dungeon.js';
+import { inDungeon, dgSlot, DG_MOBS, DG_GATES, DG_ELITE, dgMobId, dgMobLv, dgMobMul, dgWorld, dgExitPortal, DG_PORTAL } from '../../shared/dungeon.js';
 import { createDuel, coverRay } from './duel.js';
 import { createFpsBow } from './fps-bow.js';
 import { createClouds } from './clouds.js';
@@ -184,7 +184,14 @@ let myLot = 0;
 BUILT_HOOK.solid = (x, z, r) => (!!villageBuild && (inBuilt(x, z, villageStanding, r) || decorSolid(x, z, villageBuild.decor, r))) || houseSolid(x, z, homeArr, r); // 마을 꾸밈(의자·가로등 …)도 막는다
 BUILT_HOOK.room = (x, z, r) => { const lot = roomAt(x, z); if (lot === CLOTHES_LOT && !local.fitting && x > FITTING.x0 - r && z < FITTING.z1 + r) return true; /* 피팅룸은 커튼이 막는다 (예 하면 안으로) */ const v = VISITS[visitOf(lot)]; if (v) return v.blocked(x, z, r); const e = homeList.get(lot); return !e || roomBlocked(lot, e.home, x, z, r); }; // 집 안: 그 집 바닥·벽
 const field = buildField(scene, { low: LOW }); // 들판: 마을과 멀리 떨어진 곳, 포탈로 오간다
-const dungeon = createDungeon({ scene, field, onPick: (d) => room?.send('dgEnter', d) }); // 들판 던전 · 애기곰의 숲길 (들판 북동쪽 끝 포탈, 난이도 고르기, client/src/dungeon.js)
+// 들판 던전 · 애기곰의 숲길 (들판 가운데 공터 곁 포탈, 난이도 고르기 · 출발 · 파티원 함께 가기 · ESC 메뉴 나가기, client/src/dungeon.js)
+const dungeon = createDungeon({
+  scene, field,
+  onPick: (d) => room?.send('dgEnter', d),
+  onGo: () => room?.send('dgGo'),
+  onJoin: (sid) => room?.send('dgJoin', sid),
+  onLeave: () => room?.send('dgLeave'),
+});
 // 놀이터: 광장의 놀이터 포탈 · 놀이 고르기 창 · 섬 동쪽 하늘의 장애물 달리기 경주장 (client/src/race.js)
 const race = createRace({ scene, toast, getRoom: () => room, villageGroup: village.group, villageLabels: village.labels });
 // 땅 높이: 경주장 시소·기둥 · 대결장 올라서는 곳 (짚단·망루). 대결장은 오르내릴 때 툭 튀지 않게 잠깐 부드럽게 따라간다
@@ -1200,9 +1207,10 @@ fieldJobs.push(() => (boss = createChulBoss(scene, { id: 'b0', // 모두의 화�
     m.root.removeFromParent();
   },
 })));
-// 던전 몬스터 (shared/dungeon.js DG_MOBS): 던전 칸에 들어가 판 상태(dg: 난이도·쓰러진 몬스터)를 받으면 장면마다 두 마리씩 만든다
+// 던전 몬스터 (shared/dungeon.js DG_MOBS): 던전 칸에서 출발한 판 상태(dg: 난이도·사람 수·쓰러진 몬스터)를 받으면 장면마다 두 마리씩 만든다
 // 모두 공격형이고 다시 나타나지 않는다: 쓰러져 사라지면(gone) 바로 뺀다 (몬스터 자체는 8초 뒤 다시 나타나려 하므로)
-// 던전을 나가면 모두 뺀다. 판 상태가 바뀌면 이미 쓰러진 것·다른 칸·다른 난이도 것은 빼고, 없는 것은 만든다
+// 나는 종류도 나들이를 떠나지 않는다 (stay: 구역을 떠나지 않아 잡아야 넘어간다). 체력은 정예·함께 들어간 사람 수만큼 (dgMobMul)
+// 던전을 나가면 모두 뺀다. 판 상태가 바뀌면 이미 쓰러진 것·다른 칸·다른 난이도·다른 사람 수 것은 빼고, 없는 것은 만든다
 const dungeonMonsters = [];
 const dgQueue = []; // 만들 몬스터 차례
 let dgDead = new Set();
@@ -1216,9 +1224,10 @@ function dgRemove(m) {
 function dgFill() {
   const k = dungeon.slot;
   const d = dungeon.diff;
-  for (const m of [...dungeonMonsters]) if (m.dgSlot !== k || m.dgDiff !== d || dgDead.has(m.dgI)) dgRemove(m);
+  const n = dungeon.crowd;
+  for (const m of [...dungeonMonsters]) if (m.dgSlot !== k || m.dgDiff !== d || m.dgN !== n || dgDead.has(m.dgI)) dgRemove(m);
   dgQueue.length = 0;
-  if (!onDungeon || k < 0 || d < 0) return;
+  if (!onDungeon || k < 0 || d < 0 || !dungeon.started) return;
   const have = new Set(dungeonMonsters.map((m) => m.dgI));
   DG_MOBS.forEach((_, i) => { if (!dgDead.has(i) && !have.has(i)) dgQueue.push(i); });
 }
@@ -1226,10 +1235,12 @@ function dgMake(i) {
   const k = dungeon.slot;
   const diff = dungeon.diff;
   if (k < 0 || diff < 0) return;
+  const n = dungeon.crowd;
   const d = DG_MOBS[i];
   const at = dgWorld(k, d.dx, d.dz);
-  const m = createPlazaMonsters(scene, { ...monsterOpts, id: dgMobId(k, i), x: at.x, z: at.z, r: d.r, kind: d.kind, lv: dgMobLv(i, diff), temper: 'aggro', phase: i * 7.3 + 5 });
-  Object.assign(m, { dgI: i, dgSlot: k, dgDiff: diff });
+  const m = createPlazaMonsters(scene, { ...monsterOpts, id: dgMobId(k, i), x: at.x, z: at.z, r: d.r, kind: d.kind, lv: dgMobLv(i, diff), temper: 'aggro', phase: i * 7.3 + 5,
+    stay: true, hpMul: dgMobMul(i, n), grow: d.elite ? DG_ELITE.size : 1 });
+  Object.assign(m, { dgI: i, dgSlot: k, dgDiff: diff, dgN: n });
   m.root.visible = onDungeon;
   dungeonMonsters.push(m);
 }
@@ -2976,7 +2987,12 @@ $id('chat-min').addEventListener('click', () => {
 if (chatBox.classList.contains('min')) $id('chat-min').textContent = '＋';
 $id('unstuck-btn').addEventListener('click', () => room?.send('unstuck')); // 끼임 탈출 (서버가 빈 자리를 찾아 'fix'로 옮겨 줌)
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { for (const p of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, $id('look-panel'), $id('party-panel')]) p.classList.add('hidden'); if (local.sitting?.chair !== undefined) standUp(); if (local.fitting) endFitting(); else if (clothOpen) openCloth(null); closeBuild(); tossBox?.classList.add('hidden'); }
+  if (e.key === 'Escape') {
+    const panels = [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, $id('look-panel'), $id('party-panel')];
+    const anyOpen = panels.some((p) => !p.classList.contains('hidden')) || (tossBox && !tossBox.classList.contains('hidden')) || buildOpen || local.fitting || clothOpen;
+    for (const p of panels) p.classList.add('hidden'); if (local.sitting?.chair !== undefined) standUp(); if (local.fitting) endFitting(); else if (clothOpen) openCloth(null); closeBuild(); tossBox?.classList.add('hidden');
+    if (onDungeon && !anyOpen && !(e.target instanceof HTMLInputElement)) dungeon.toggleMenu(); // 던전: 열린 창이 없으면 던전 메뉴 (던전 나가기)
+  }
 });
 // 가방 칸을 게임 화면(땅)으로 끌어다 놓으면 하나를 발 옆에 버린다. 다른 친구도 주울 수 있고 3분 뒤 사라진다 (도구·화살은 못 버림)
 canvas.addEventListener('dragover', (e) => e.preventDefault());
@@ -4030,7 +4046,9 @@ function attach(r) {
   // 던전 판 상태: [칸, 열린 문 수, 쓰러뜨린 몬스터 차례…] · 문이 막 열림
   r.onMessage('dg', (st) => { if (Array.isArray(st)) { dgDead = dungeon.setState(st); dgFill(); } });
   r.onMessage('dgNo', (text) => toast(text));
-  r.onMessage('dgOpen', ([k, open]) => { if (k === dungeon.slot && onDungeon) toast(open >= DG_GATES ? '🌿 가시덤불이 걷혔어요! 곰굴로 가는 길이 열렸어요' : `🌿 가시덤불이 걷혔어요! ${open}구역으로 가요`); });
+  r.onMessage('dgOpen', ([k, open]) => { if (k === dungeon.slot && onDungeon) toast(open === 1 ? '🚩 출발! 1구역 숲길로 가요' : open >= DG_GATES ? '🌿 가시덤불이 걷혔어요! 곰굴로 가는 길이 열렸어요' : `🌿 가시덤불이 걷혔어요! ${open}구역으로 가요`); });
+  r.onMessage('dgAsk', ([sid, name, d]) => dungeon.ask(sid, name, d)); // 파티원이 숲길에 들어감: 함께 갈까요?
+  r.onMessage('dgMsg', (text) => toast(text));
   // 화석 자리를 팠다: 삽질이 끝나면 화석 돌을 두 손으로 번쩍 들고 좋아한다 (화석은 이미 가방에 들어 있다)
   r.onMessage('fossilDug', (id) => {
     const fo = FOSSIL_BY_ID[id];

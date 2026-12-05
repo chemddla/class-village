@@ -1,20 +1,29 @@
-// 들판 던전 · 애기곰의 숲길 (서버): 들어가고 나가기, 판 상태(쓰러뜨린 몬스터 · 열린 문), 구역을 다 잡으면 다음 문 열기, 아무도 없으면 판 끝 (규칙·맵은 shared/dungeon.js)
-// 판은 메모리에만 둔다 (방마다 칸마다 하나). 들어갈 때 난이도를 고른다: 같은 난이도로 탐험 중인 칸이 있으면 함께, 없으면 빈 칸을 맡는다
-// (파티 입장·시간 한도는 2단계)
-// 화면 → 서버  'dgEnter' 난이도 번호 (들판 포탈 앞에서) · 'dgPortal' 1 나가기(던전 0구역 포탈 앞) · 'dg' 내 칸 판 상태 달라고 하기
-// 서버 → 화면  'dg' [칸, 열린 문 수, [쓰러뜨린 몬스터 차례…], 난이도] (바뀔 때마다 그 칸에 있는 학생에게) · 'dgOpen' [칸, 열린 문 수] 문이 막 열림
-//              'dgNo' 못 들어간 까닭 (들어가려던 학생에게)
+// 들판 던전 · 애기곰의 숲길 (서버): 들어가고 나가기, 파티 함께 가기, 출발, 판 상태(쓰러뜨린 몬스터 · 열린 문), 구역을 다 잡으면 다음 문 열기,
+// 시간 한도·아무도 없으면 판 끝 (규칙·맵은 shared/dungeon.js)
+// 판은 메모리에만 둔다 (방마다 칸마다 하나). 판마다 함께하는 사람(members)이 정해진다: 처음 들어간 학생 + 출발 전에 따라 들어온 파티원
+// 화면 → 서버  'dgEnter' 난이도 번호 (들판 포탈 앞에서) · 'dgJoin' 함께 갈 파티원 sid (함께 갈까요? 에 '함께 가기')
+//              'dgGo' 출발 (0구역에서) · 'dgPortal' 1 나가기(던전 0구역 포탈 앞) · 'dgLeave' 나가기 (던전 안 어디서든, ESC 메뉴)
+//              'dg' 내 칸 판 상태 달라고 하기
+// 서버 → 화면  'dg' [칸, 열린 문 수, [쓰러뜨린 몬스터 차례…], 난이도, 사람 수, 출발했으면 1, 남은 시간 ms] (바뀔 때마다 그 칸에 있는 학생에게)
+//              'dgOpen' [칸, 열린 문 수] 문이 막 열림 · 'dgNo' 못 들어간 까닭 · 'dgAsk' [들어간 파티원 sid, 이름, 난이도] 함께 갈까요?
+//              'dgMsg' 알림 글 (시간이 다 됨 등)
 import { fromCm, toCm, portalArrive, FIELD_DG_GATE, PORTAL, levelOf } from '../shared/world.js';
-import { DG_SLOTS, DG_OPEN, DG_GATES, DG_DIFFS, dgDiffOk, dgSlot, dgMobOf, dgOpenCount, dgExitPortal, dgArrive, DG_PORTAL } from '../shared/dungeon.js';
+import {
+  DG_SLOTS, DG_OPEN, DG_GATES, DG_DIFFS, DG_TIME, DG_MAX, DG_ASK_NEAR, dgDiffOk, dgSlot, dgMobOf, dgMobMul, dgOpenCount, dgExitPortal, dgArrive, DG_PORTAL,
+} from '../shared/dungeon.js';
 
 const EMPTY_END = 5000; // 칸이 이만큼(ms) 비어 있으면 판을 끝낸다 (잠깐 나갔다 바로 들어오는 것은 이어서)
 
 export function setupDungeon(room) {
   const players = room.state.players;
-  const runs = DG_SLOTS.map(() => ({ dead: new Set(), open: 1, emptyAt: 0, diff: -1 })); // diff: 난이도 (-1 = 비어 있는 칸)
+  const fresh = () => ({ diff: -1, dead: new Set(), open: 0, started: false, members: new Set(), n: 1, until: 0, emptyAt: 0 });
+  const runs = DG_SLOTS.map(fresh); // diff: 난이도 (-1 = 비어 있는 칸)
   const slotOf = (p) => (p ? dgSlot(fromCm(p.x), fromCm(p.z)) : -1);
-  const view = (k) => [k, runs[k].open, [...runs[k].dead], runs[k].diff];
+  const clientOf = (sid) => room.clients.find((c) => c.sessionId === sid);
+  const view = (k) => { const r = runs[k]; return [k, r.open, [...r.dead], r.diff, r.started ? r.n : r.members.size, r.started ? 1 : 0, Math.max(0, r.until - Date.now())]; };
   const here = () => { const n = DG_SLOTS.map(() => 0); for (const p of players.values()) { const k = slotOf(p); if (k >= 0) n[k]++; } return n; };
+  const runOf = (sid) => runs.findIndex((r) => r.diff >= 0 && r.members.has(sid)); // 내가 함께하는 판의 칸
+  const nearGate = (p, reach) => Math.hypot(fromCm(p.x) - FIELD_DG_GATE.x, fromCm(p.z) - FIELD_DG_GATE.z) <= reach;
   // 그 칸에 있는 학생 모두에게
   const tell = (k, type = 'dg', msg = view(k)) => {
     for (const c of room.clients) if (slotOf(players.get(c.sessionId)) === k) c.send(type, msg);
@@ -28,58 +37,114 @@ export function setupDungeon(room) {
     room.last.set(client.sessionId, { x, z, t: Date.now() });
     client.send('fix', [p.x, p.z]);
   }
+  const warpIn = (client, p, k) => { const to = dgArrive(dgExitPortal(k)); warp(client, p, to.x, to.z); client.send('dg', view(k)); };
+  const warpOut = (client, p) => { const to = portalArrive(FIELD_DG_GATE); warp(client, p, to.x, to.z); };
   function reset(k) {
-    runs[k].dead.clear();
-    runs[k].open = 1;
-    runs[k].diff = -1;
-    runs[k].emptyAt = 0;
+    runs[k] = fresh();
+    use(k);
     for (const id of [...room.monFight.keys()]) if (dgMobOf(id)?.slot === k) room.monFight.delete(id); // 다음 판 몬스터 기여도는 처음부터
+  }
+  // 판 끝: 그 칸에 있는 학생은 모두 들판으로
+  function end(k, text) {
+    for (const c of room.clients) {
+      const p = players.get(c.sessionId);
+      if (slotOf(p) !== k) continue;
+      warpOut(c, p);
+      if (text) c.send('dgMsg', text);
+    }
+    reset(k);
+  }
+  const lvOk = (client, p, d) => {
+    const D = DG_DIFFS[d];
+    if (levelOf(p.xp).lv >= D.lv) return true;
+    client.send('dgNo', `${D.icon} ${D.name}은 Lv ${D.lv}부터 들어갈 수 있어요`);
+    return false;
+  };
+  // 출발 전인 판에 함께 들어감
+  function join(client, p, k) {
+    const r = runs[k];
+    if (r.started) { client.send('dgNo', '🌲 친구들이 벌써 출발했어요. 다음 판에 함께 가요'); return; }
+    if (r.members.size >= DG_MAX) { client.send('dgNo', `🌲 한 번에 ${DG_MAX}명까지 들어갈 수 있어요`); return; }
+    if (!lvOk(client, p, r.diff)) return;
+    r.members.add(client.sessionId);
+    warpIn(client, p, k);
+    tell(k);
   }
 
   // 들어가기: 들판 포탈 앞에서 난이도를 골랐다
+  // 이미 함께하는 판이 있으면 그리로 (나갔다 다시 들어옴) · 출발 전인 파티원의 판이 있으면 함께 · 아니면 빈 칸에 새 판
   room.onMessage('dgEnter', (client, d) => {
-    const p = players.get(client.sessionId);
+    const sid = client.sessionId;
+    const p = players.get(sid);
     d = Number(d);
-    if (!p || !dgDiffOk(d)) return;
-    if (Math.hypot(fromCm(p.x) - FIELD_DG_GATE.x, fromCm(p.z) - FIELD_DG_GATE.z) > PORTAL.reach + 2.5) return;
-    const D = DG_DIFFS[d];
-    if (levelOf(p.xp).lv < D.lv) { client.send('dgNo', `${D.icon} ${D.name}은 Lv ${D.lv}부터 들어갈 수 있어요`); return; }
-    const n = here();
-    let k = runs.findIndex((r, i) => r.diff === d && n[i] > 0); // 같은 난이도로 탐험 중인 칸: 함께
-    if (k < 0) k = runs.findIndex((r, i) => n[i] === 0); // 빈 칸 (끝나기를 기다리던 판은 지운다)
+    if (!p || !dgDiffOk(d) || !nearGate(p, PORTAL.reach + 2.5)) return;
+    const mine = runOf(sid);
+    if (mine >= 0) { warpIn(client, p, mine); return; }
+    const mates = room.party.members(sid);
+    const friend = runs.findIndex((r) => r.diff >= 0 && !r.started && mates.some((m) => r.members.has(m)));
+    if (friend >= 0) { join(client, p, friend); return; }
+    if (!lvOk(client, p, d)) return;
+    const k = runs.findIndex((r) => r.diff < 0); // 빈 칸 (아무도 없는 판은 EMPTY_END 뒤에 비워진다)
     if (k < 0) { client.send('dgNo', '🌲 지금은 숲길이 모두 탐험 중이에요. 조금 뒤에 다시 와요'); return; }
-    if (runs[k].diff !== d || n[k] === 0) reset(k);
-    runs[k].diff = d;
-    const to = dgArrive(dgExitPortal(k));
-    warp(client, p, to.x, to.z);
-    client.send('dg', view(k));
+    reset(k);
+    const r = runs[k];
+    r.diff = d;
+    r.members.add(sid);
+    r.until = Date.now() + DG_TIME * 1000;
+    warpIn(client, p, k);
+    // 포탈 둘레의 파티원에게 함께 갈지 묻는다 (이미 다른 판에 있으면 빼고)
+    for (const m of mates) {
+      const q = players.get(m);
+      if (q && runOf(m) < 0 && nearGate(q, DG_ASK_NEAR)) clientOf(m)?.send('dgAsk', [sid, p.name, d]);
+    }
+  });
+  room.onMessage('dgJoin', (client, leader) => {
+    const p = players.get(client.sessionId);
+    if (!p || typeof leader !== 'string' || runOf(client.sessionId) >= 0) return;
+    if (!nearGate(p, DG_ASK_NEAR + 3)) { client.send('dgNo', '🌲 숲길 포탈 가까이에서 함께 갈 수 있어요'); return; }
+    const k = runOf(leader);
+    if (k < 0 || !room.party.members(client.sessionId).includes(leader)) { client.send('dgNo', '🌲 그 판은 벌써 끝났어요'); return; }
+    join(client, p, k);
+  });
+  // 출발: 0번 문이 열리고 사람 수가 정해진다 (몬스터 체력·경험치 배수)
+  room.onMessage('dgGo', (client) => {
+    const k = slotOf(players.get(client.sessionId));
+    if (k < 0) return;
+    const r = runs[k];
+    if (r.diff < 0 || r.started || !r.members.has(client.sessionId)) return;
+    r.started = true;
+    r.n = Math.max(1, Math.min(DG_MAX, r.members.size));
+    r.open = dgOpenCount(r.dead, true);
+    use(k);
+    tell(k, 'dgOpen', [k, r.open]);
+    tell(k);
   });
   room.onMessage('dgPortal', (client, i) => {
     const p = players.get(client.sessionId);
-    if (!p) return;
-    const x = fromCm(p.x);
-    const z = fromCm(p.z);
-    if (Number(i) === 1) {
-      const k = slotOf(p);
-      if (k < 0) return;
-      const ex = dgExitPortal(k);
-      if (Math.hypot(x - ex.x, z - ex.z) > DG_PORTAL.reach + 1) return;
-      const to = portalArrive(FIELD_DG_GATE);
-      warp(client, p, to.x, to.z);
-    }
+    const k = slotOf(p);
+    if (k < 0 || Number(i) !== 1) return;
+    const ex = dgExitPortal(k);
+    if (Math.hypot(fromCm(p.x) - ex.x, fromCm(p.z) - ex.z) > DG_PORTAL.reach + 1) return;
+    warpOut(client, p);
+  });
+  // ESC 메뉴의 '던전 나가기': 던전 안 어디서든 들판 포탈 앞으로 (판이 남아 있으면 다시 들어가 이어서)
+  room.onMessage('dgLeave', (client) => {
+    const p = players.get(client.sessionId);
+    if (slotOf(p) >= 0) warpOut(client, p);
   });
   room.onMessage('dg', (client) => {
     const k = slotOf(players.get(client.sessionId));
     if (k >= 0) client.send('dg', view(k));
   });
 
-  // 아무도 없는 칸은 잠시 뒤 판을 끝낸다
+  // 시간이 다 된 판은 끝내고, 아무도 없는 칸은 잠시 뒤 판을 끝낸다
   room.clock.setInterval(() => {
     const now = Date.now();
     const n = here();
     runs.forEach((r, k) => {
-      if (n[k]) { r.emptyAt = 0; return; }
       if (r.diff < 0) return;
+      if (now > r.until) { end(k, '🌙 숲이 어두워졌어요… 들판으로 돌아왔어요 (시간이 다 됐어요)'); return; }
+      if (n[k]) { r.emptyAt = 0; return; }
       if (!r.emptyAt) r.emptyAt = now;
       else if (now - r.emptyAt > EMPTY_END) reset(k);
     });
@@ -89,15 +154,21 @@ export function setupDungeon(room) {
     use,
     // 학생이 서 있는 칸에 맞춘다 (이동 검사 전에)
     useAt(x, z) { use(dgSlot(x, z)); },
+    // 던전 몬스터 경험치 배수 (정예 · 함께 들어간 사람 수). 던전 몬스터가 아니면 1
+    xpMul(id) {
+      const m = dgMobOf(id);
+      if (!m || runs[m.slot].diff < 0) return 1;
+      return dgMobMul(m.i, runs[m.slot].n);
+    },
     // 몬스터를 쓰러뜨림 (kill): 던전 몬스터면 판에 적고, 그 구역이 다 비면 다음 문을 연다
     // 아직 열리지 않은 구역 몬스터는 세지 않는다 (닫힌 문 너머라 닿을 수 없다)
     kill(id) {
       const m = dgMobOf(id);
       if (!m) return;
       const r = runs[m.slot];
-      if (r.diff < 0 || r.dead.has(m.i) || m.mob.zone > r.open) return;
+      if (r.diff < 0 || !r.started || r.dead.has(m.i) || m.mob.zone > r.open) return;
       r.dead.add(m.i);
-      const open = dgOpenCount(r.dead);
+      const open = dgOpenCount(r.dead, true);
       if (open !== r.open) {
         r.open = open;
         use(m.slot);

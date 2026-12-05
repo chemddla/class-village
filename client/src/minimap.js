@@ -1,7 +1,7 @@
 // 우측 하단 미니맵: 섬 전체를 한눈에. 카메라가 보는 쪽이 늘 위로 오게 돌아간다
 import {
   WORLD, HALF, COLORS, PLAZA, PLOTS, lakeDist, terrainH, HOUSE_LOTS, HOUSE_LOT, onRoad, BRIDGE, RIVER_HALF_WIDTH, BEACH, islandN, shoreN, riverCenterZ,
-  FIELD, FIELD_MAP, FIELD_POND, PORTALS, fieldEdge, inField,
+  FIELD, FIELD_MAP, FIELD_POND, PORTALS, FIELD_DG_GATE, fieldEdge, inField,
 } from '../../shared/world.js';
 import { ARENA, COVERS, DUEL_SLOT_X, duelSlot, duelExit } from '../../shared/duel.js';
 
@@ -83,6 +83,7 @@ function drawFieldBackground() {
   dots(FIELD_MAP.rocks, '#a9a294', 1.2);
   dots(FIELD_MAP.propCircles, '#b8a173', 1.2); // 통나무·덤불·건초더미·바위 언덕
   dots([{ ...PORTALS[1], r: 0.9 }], '#a98cff', 1);
+  dots([{ ...FIELD_DG_GATE, r: 3.5 }], '#8a5cf0', 1); // 들판 던전 '애기곰의 숲길' 포탈 (보라 · 들판 한가운데라 눈에 띄게 크게)
   return bg;
 }
 

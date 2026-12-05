@@ -961,6 +961,7 @@ class VillageRoom extends Room {
       const near = Number.isFinite(mx) && Number.isFinite(mz) && Math.hypot(mx - fromCm(p.x), mz - fromCm(p.z)) < 15;
       const at = near ? { x: mx, z: mz } : { x: fromCm(p.x), z: fromCm(p.z) };
       if (id === 'b0' && known) this.bossDown(kind); // 들판 필드보스: 시대를 넘기는 조건 (server/build.js)
+      const dgMul = id?.[0] === 'd' ? this.dungeon.xpMul(id) : 1; // 던전 몬스터: 정예·함께 들어간 사람 수만큼 경험치도 많다 (체력이 그만큼 많아서)
       if (id?.[0] === 'd' && known && !(this.monKilled.get(id) > now - MON_KILL_DUP)) this.dungeon.kill(id); // 던전 몬스터: 구역을 다 잡으면 다음 문이 열린다 (server/dungeon.js)
       if (id && known) {
         if (this.monKilled.get(id) > now - MON_KILL_DUP) return; // 둘이 거의 같이 막타를 쳤다: 한 번만 나눈다
@@ -968,7 +969,7 @@ class VillageRoom extends Room {
         const f = this.monFight.get(id);
         this.monFight.delete(id);
         if (f) {
-          const got = shareXp((sid) => killXp(kind, lv, levelOf(this.state.players.get(sid)?.xp ?? 0).lv), f.dealt, f.taken);
+          const got = shareXp((sid) => killXp(kind, lv, levelOf(this.state.players.get(sid)?.xp ?? 0).lv) * dgMul, f.dealt, f.taken);
           for (const [sid, xp] of got) { const q = this.state.players.get(sid); if (q) q.xp += Math.round(xp * this.party.bonus(sid).xp); } // 둘레에 파티 친구가 있으면 더
           // 부산물: 그 몬스터를 한 번이라도 때린 학생(피해를 준 학생)마다 따로 굴려 땅에 떨어뜨리고, 때린 학생들만 주울 수 있다
           const hitters = [...f.dealt.keys()].filter((sid) => f.dealt.get(sid) > 0);
@@ -979,7 +980,7 @@ class VillageRoom extends Room {
           if (got.size) { this.partyShare(kind, lv, got.keys()); return; }
         }
       }
-      p.xp += Math.round((known ? killXp(kind, lv, levelOf(p.xp).lv) : XP.monster) * this.party.bonus(client.sessionId).xp);
+      p.xp += Math.round((known ? killXp(kind, lv, levelOf(p.xp).lv) * dgMul : XP.monster) * this.party.bonus(client.sessionId).xp);
       if (known) { this.dropLoot(kind, at, [client.sessionId]); questKill(p, kind, lv); this.partyShare(kind, lv, [client.sessionId]); }
     });
     // 몬스터 피해 나누기: 몬스터는 각자 화면이 움직이므로, 누가 때린 피해(그 화면에서 굴린 값)를 모두에게 그대로 전해

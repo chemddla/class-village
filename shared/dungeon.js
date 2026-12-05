@@ -3,17 +3,20 @@
 // 이 파일은 다른 shared 파일을 불러오지 않는다 (world.js 가 isBlocked 에서 이 파일을 쓰므로, 서로 부르면 순서가 꼬인다)
 //
 // ── 규칙 (1단계: 길과 구역) ──
-// 1. 들판 북동쪽 끝 숲 가장자리의 '애기곰의 숲길' 포탈(DG_GATE)로 들어가면 던전 0구역(입구)에 선다
+// 1. 들판 가운데 공터 곁의 '애기곰의 숲길' 포탈(DG_GATE)로 들어가면 던전 0구역(입구)에 선다
 // 2. 길은 한 갈래: 0 입구 → 1 숲길 → 2 버섯 골짜기 → 3 개울가 → 4 꿀나무 언덕 → 5 곰굴. 구역은 둥근 빈터, 구역 사이는 좁은 길목
-// 3. 길목 가운데는 가시덤불(문)로 막혀 있다. 문 g 는 g 구역과 g+1 구역 사이. 0번 문(입구 → 1구역)은 늘 열려 있고,
+// 3. 길목 가운데는 가시덤불(문)로 막혀 있다. 문 g 는 g 구역과 g+1 구역 사이. 0번 문(입구 → 1구역)은 '출발!' 하면 열리고,
 //    g 구역(1~4)의 몬스터를 모두 쓰러뜨리면 g 번 문이 열린다 (앞 구역부터 차례로)
-// 4. 던전 몬스터는 다시 나타나지 않는다 (한 판에 한 번). 모두 공격형
-// 5. 던전 안에 아무도 없으면 판이 끝나 처음 모습(몬스터 모두 살아 있음 · 문 닫힘)으로 돌아간다
-// 6. 던전에서 쓰러지면 0구역(입구)에서 일어난다. 0구역의 포탈로 언제든 들판에 나간다
+// 4. 던전 몬스터는 다시 나타나지 않는다 (한 판에 한 번). 모두 공격형이고 나는 종류도 멀리 날아가지 않는다 (잡아야 넘어간다)
+//    3구역 반쪽이는 정예 (DG_ELITE: 크고 체력 2배). 함께 들어간 사람 수만큼 몬스터 체력·경험치가 는다 (dgCrowd)
+// 5. 던전 안에 아무도 없으면 판이 끝나 처음 모습(몬스터 모두 살아 있음 · 문 닫힘)으로 돌아간다. 들어가고 DG_TIME 초가 지나도 끝 (모두 들판으로)
+// 6. 던전에서 쓰러지면 0구역(입구)에서 일어난다. 0구역의 포탈로 언제든 들판에 나간다 (판이 남아 있으면 다시 들어가 이어서)
 // 7. 난이도 네 가지 (DG_DIFFS): 들어갈 때 고른다. 내 레벨이 난이도의 입장 레벨(5·10·15·20) 이상이어야 한다
 //    몬스터 레벨 = 입장 레벨 + 몬스터마다 정한 더하기 (구역이 깊을수록 높다: 쉬움 Lv5~9 · 보통 10~14 · 어려움 15~19 · 매우 어려움 20~24)
-// 8. 칸(DG_SLOTS)마다 판이 하나. 같은 난이도로 누가 탐험 중인 칸이 있으면 그 칸에 함께, 없으면 빈 칸을 새로 맡는다 (칸이 다 차면 못 들어감)
-// 2단계부터: 파티 입장 · 시간 한도 · 출발 · 보스 애기곰 (설계 문서 6장)
+// 8. 칸(DG_SLOTS)마다 판이 하나, 판마다 함께하는 사람(파티)이 정해진다. 들어가면 빈 칸을 새로 맡는다 (칸이 다 차면 못 들어감)
+// 9. 파티: 파티원이 들어가면 둘레(DG_ASK_NEAR m)의 파티원에게 '함께 갈까요?'를 묻는다. 출발 전이면 파티원은 그 판에 함께 들어간다
+//    (포탈에 들어서도 출발 전인 파티원의 판이 있으면 그리로). 한 판은 DG_MAX 명까지. 출발하면 더는 못 들어온다
+// 다음 단계: 보스 애기곰 (설계 문서 6장)
 //
 // 좌표: 던전 칸(DG_SLOTS)마다 같은 모양을 x 만 옮겨 놓는다. 구역·몬스터 자리는 칸 가운데(slot x, DG.z)에서 잰 값
 // 들판(inField: z > 134)과 z 범위가 같아 던전 안도 '들판'으로 친다 (파티·들판 걸음 퀘스트가 그대로 된다). 들판 숲은 x 101m 안쪽이라 겹치지 않는다
@@ -25,6 +28,12 @@ export const DG_PATH = 2.1; // 길목 반폭 (m)
 export const DG_GATE_HALF = 0.5; // 가시덤불 두께의 반 (m): 닫혀 있으면 이 안은 지나갈 수 없다
 
 // 난이도: 이름 · 표시 · 입장 레벨 (몬스터 레벨의 바탕)
+export const DG_TIME = 15 * 60; // 한 판 시간 한도 (초)
+export const DG_MAX = 4; // 한 판 사람 수
+export const DG_ASK_NEAR = 15; // 파티원이 들어갈 때 이만큼(m) 안의 파티원에게 함께 갈지 묻는다 (포탈에서)
+export const DG_ELITE = { hp: 2, size: 1.3, xp: 2 }; // 정예 몬스터: 체력·크기·경험치 배수
+// 함께 들어간 사람 수에 따른 몬스터 체력·경험치 배수 (1명 1 · 2명 1.5 · 3명 2 · 4명 2.5)
+export const dgCrowd = (n) => 1 + 0.5 * (Math.max(1, Math.min(DG_MAX, n)) - 1);
 export const DG_DIFFS = [
   { name: '쉬움', icon: '🌱', lv: 5 },
   { name: '보통', icon: '🌿', lv: 10 },
@@ -44,7 +53,7 @@ export const DG_ZONES = [
     [-4, -3, 1.8, ['haak', 1], ['banjjok', 2]], [4, -3, 1.8, ['haak', 1], ['banjjok', 2]], [0, 3, 1.4, ['nalgae', 1]],
   ] },
   { name: '개울가', dx: -5, dz: -15, r: 10, mobs: [
-    [-4, -2, 1.8, ['mongdang', 2], ['ttok', 2]], [4, -2, 1.8, ['kkreyong', 3], ['mongdang', 3]], [0, 3, 1.4, ['banjjok', 4]],
+    [-4, -2, 1.8, ['mongdang', 2], ['ttok', 2]], [4, -2, 1.8, ['kkreyong', 3], ['mongdang', 3]], [0, 3, 1.4, ['banjjok', 4, 'elite']],
   ] },
   { name: '꿀나무 언덕', dx: 6, dz: -40, r: 10, mobs: [
     [-5, 0, 1.6, ['kkakkak', 4], ['kkakkak', 4]], [4, -4, 1.6, ['haak', 4], ['haak', 4]], [3, 4, 1.6, ['banjjok', 4], ['banjjok', 4]],
@@ -55,7 +64,9 @@ export const DG_GATES = DG_ZONES.length - 1; // 문 수 (구역 사이마다 하
 
 // 몬스터 한 마리씩 (칸과 상관없이 같은 차례): 구역 · 종류 · 레벨 더하기 up · 도는 가운데 dx, dz (칸 가운데에서) · 반지름 r
 export const DG_MOBS = DG_ZONES.flatMap((zn, zone) => zn.mobs.flatMap(([x, z, r, ...mobs]) =>
-  mobs.map(([kind, up], k) => ({ zone, kind, up, dx: zn.dx + x, dz: zn.dz + z, r: k ? r / 2 : r }))));
+  mobs.map(([kind, up, tag], k) => ({ zone, kind, up, elite: tag === 'elite', dx: zn.dx + x, dz: zn.dz + z, r: k ? r / 2 : r }))));
+// i 번 몬스터의 체력·경험치 배수 (정예 · 함께 들어간 사람 수 n)
+export const dgMobMul = (i, n) => (DG_MOBS[i].elite ? DG_ELITE.hp : 1) * dgCrowd(n);
 // 그 난이도에서 i 번 몬스터 레벨
 export const dgMobLv = (i, d) => DG_DIFFS[d].lv + DG_MOBS[i].up;
 // 몬스터 이름: 'd' + 칸 × 100 + 차례 (서버 monId 는 글자 하나 + 숫자 1~4자리)
@@ -71,8 +82,10 @@ export function dgMobOf(id) {
 // g 구역 몬스터 차례 목록
 export const dgZoneMobs = (g) => DG_MOBS.flatMap((m, i) => (m.zone === g ? [i] : []));
 
-// 열린 문 수: 0번 문은 늘 열림, 그 뒤로는 1구역부터 차례로 다 쓰러뜨린 구역 수만큼 (dead: 쓰러뜨린 몬스터 차례 Set)
-export function dgOpenCount(dead) {
+// 열린 문 수: 출발 전이면 0 (입구에 갇혀 친구를 기다림). 출발하면 0번 문이 열리고, 그 뒤로는 1구역부터 차례로 다 쓰러뜨린 구역 수만큼
+// (dead: 쓰러뜨린 몬스터 차례 Set)
+export function dgOpenCount(dead, started = true) {
+  if (!started) return 0;
   let open = 1;
   for (let g = 1; g < DG_GATES; g++) {
     if (dgZoneMobs(g).every((i) => dead.has(i))) open++;
@@ -81,7 +94,7 @@ export function dgOpenCount(dead) {
   return open;
 }
 // 칸마다 지금 열린 문 수: 서버는 판 상태로, 화면은 서버가 알려 준 대로 채운다 (isBlocked 가 본다)
-export const DG_OPEN = DG_SLOTS.map(() => 1);
+export const DG_OPEN = DG_SLOTS.map(() => 0);
 
 // ── 자리 ──
 export const dgSlot = (x, z) => (z > DG_LONG.z0 && z < DG_LONG.z1 ? DG_SLOTS.findIndex((sx) => Math.abs(x - sx) < DG.half) : -1);
@@ -131,8 +144,8 @@ export function dungeonBlocked(x, z, radius = 0.35) {
 }
 
 // ── 포탈 ──
-// 들어가는 곳: 들판 북동쪽 끝 숲 가장자리 (들판 가운데에서 dx, dz). 들판 가운데를 바라본다 (나오면 그쪽으로 걸어 나감)
-export const DG_GATE = { name: DG.name, dx: 46, dz: -59 };
+// 들어가는 곳: 들판 가운데 공터 남동쪽, 남쪽 포탈에서 오는 흙길 바로 옆 (들판 가운데에서 dx, dz). 들판 가운데를 바라본다 (나오면 그쪽으로 걸어 나감)
+export const DG_GATE = { name: DG.name, dx: 3, dz: 10 };
 // 나가는 곳: 0구역 남쪽 끝, 던전 안쪽(-z, 1구역 쪽)을 바라봄 (칸 가운데에서)
 export const DG_EXIT = { name: '들판', dx: 0, dz: DG_ZONES[0].dz + 4, rot: Math.PI };
 export const DG_PORTAL = { reach: 0.7, arrive: 2.0, half: 0.85, pillar: 0.22 }; // world.js PORTAL 과 같은 값

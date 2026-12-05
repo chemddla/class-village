@@ -858,7 +858,7 @@ export const PORTALS = [
 ];
 export const portalArrive = (p) => ({ x: p.x + Math.sin(p.rot) * PORTAL.arrive, z: p.z + Math.cos(p.rot) * PORTAL.arrive, rot: p.rot });
 const portalPillars = (p) => [-1, 1].map((k) => ({ x: p.x + Math.cos(p.rot) * PORTAL.half * k, z: p.z - Math.sin(p.rot) * PORTAL.half * k, r: PORTAL.pillar }));
-// 들판 던전 '애기곰의 숲길' 들어가는 포탈 (shared/dungeon.js): 들판 북동쪽 끝 숲 가장자리, 들판 가운데를 바라봄
+// 들판 던전 '애기곰의 숲길' 들어가는 포탈 (shared/dungeon.js): 들판 가운데 공터 곁 흙길 옆, 들판 가운데를 바라봄
 export const FIELD_DG_GATE = { name: DG_GATE.name, x: FIELD.x + DG_GATE.dx, z: FIELD.z + DG_GATE.dz, rot: Math.atan2(-DG_GATE.dx, -DG_GATE.dz) };
 
 function generateField(seed = 20261123) {

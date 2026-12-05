@@ -215,6 +215,18 @@ function makePicker(onPick, onClose) {
 }
 const dgMobLvRange = (d) => [Math.min(...DG_MOBS.map((_, i) => dgMobLv(i, d))), Math.max(...DG_MOBS.map((_, i) => dgMobLv(i, d)))];
 
+// 작은 창 하나 (div#id, 안에 html). 단추는 data-act 로 찾는다
+function makeBox(id, html, acts) {
+  const el = document.createElement('div');
+  el.id = id;
+  el.className = 'dg-box hidden';
+  el.innerHTML = html;
+  for (const b of el.querySelectorAll('[data-act]')) b.addEventListener('click', () => acts[b.dataset.act]?.());
+  document.body.appendChild(el);
+  return el;
+}
+const mmss = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
 // 칸 하나의 던전 (땅·숲·꾸밈·가시덤불·나가는 포탈). 처음 들어가는 칸만 그때 만든다
 function buildSlot(scene, k) {
   const sx = DG_SLOTS[k];
@@ -222,11 +234,10 @@ function buildSlot(scene, k) {
   group.add(buildGround(sx));
   buildTrees(group, sx);
   buildDecor(group, sx);
-  const gates = DG_LINKS.map((L, g) => {
+  const gates = DG_LINKS.map((L) => {
     const m = buildGate(L, sx);
-    m.visible = g > 0; // 0번 문(입구 → 1구역)은 늘 열려 있다
     group.add(m);
-    return { m, open: g === 0, t: g === 0 ? 1 : 0 };
+    return { m, open: false, t: 0 }; // 0번 문(입구 → 1구역)도 출발 전에는 닫혀 있다
   });
   const exit = buildPortal(dgExitPortal(k));
   group.add(exit.group, exit.label);
@@ -235,7 +246,8 @@ function buildSlot(scene, k) {
   return { group, gates, exit, labels: [exit.label], fresh: true };
 }
 
-export function createDungeon({ scene, field, onPick }) {
+// onPick(난이도) · onGo() 출발 · onJoin(파티원 sid) 함께 가기 · onLeave() 던전 나가기
+export function createDungeon({ scene, field, onPick, onGo, onJoin, onLeave }) {
   const slots = new Map(); // 칸 번호 → buildSlot
   let slot = -1; // 지금 있는 칸 (밖이면 -1)
   const cur = () => slots.get(slot);
@@ -246,34 +258,60 @@ export function createDungeon({ scene, field, onPick }) {
 
   const hud = makeHud();
   const picker = makePicker((d) => { picker.close(); onPick(d); }, () => picker.close());
-  let state = null; // [칸, 열린 문 수, 쓰러뜨린 몬스터 차례 Set, 난이도]
+  // 출발 단추: 출발 전, 던전 안에 있는 동안 (함께 갈 친구를 기다렸다가 누른다)
+  const go = makeBox('dgGo', '<button type="button" data-act="go">🚩 출발!</button><span></span>', { go: () => onGo() });
+  // 파티원이 들어감: 함께 갈까요? (20초 뒤 저절로 닫힘)
+  let ask = null;
+  const askBox = makeBox('dgAsk', '<p></p><div><button type="button" data-act="yes">함께 가기</button><button type="button" data-act="no">괜찮아요</button></div>', {
+    yes: () => { if (ask) onJoin(ask.sid); askBox.classList.add('hidden'); ask = null; },
+    no: () => { askBox.classList.add('hidden'); ask = null; },
+  });
+  // ESC 메뉴: 던전 안에서만
+  const menu = makeBox('dgMenu', `<h3>🐻 ${DG.name}</h3><p></p><button type="button" data-act="leave" class="dg-leave">🚪 던전 나가기</button><button type="button" data-act="close">계속하기</button>`, {
+    leave: () => { menu.classList.add('hidden'); onLeave(); },
+    close: () => menu.classList.add('hidden'),
+  });
+  // 태블릿에는 ESC 키가 없어서 화면에도 메뉴 단추 (안내 막대 오른쪽)
+  const menuBtn = makeBox('dgMenuBtn', '<button type="button" data-act="open" title="던전 메뉴 (ESC)">☰ 던전</button>', { open: () => api.toggleMenu() });
+  let state = null; // [칸, 열린 문 수, 쓰러뜨린 몬스터 차례 Set, 난이도, 사람 수, 출발했으면 1, 판이 끝나는 시각(내 시계 ms)]
   let hudText = '';
   const zoneLeft = (g, dead) => DG_MOBS.reduce((n, m, i) => n + (m.zone === g && !dead.has(i) ? 1 : 0), 0);
   const zoneAll = (g) => DG_MOBS.filter((m) => m.zone === g).length;
+  const mine = () => (state && state[0] === slot && state[3] >= 0 ? state : null);
   function renderHud() {
     const on = slot >= 0;
+    const st = mine();
     let text = '';
-    if (on && state && state[0] === slot && state[3] >= 0) {
-      const [, open, dead, d] = state;
+    if (on && st) {
+      const [, open, dead, d, n, started, endAt] = st;
       const D = DG_DIFFS[d];
       const tag = `<i>${D.icon} ${D.name}</i>`;
-      if (open >= DG_GATES) text = `${tag} 🐻 ${DG_ZONES.at(-1).name} · 애기곰은 아직 굴 속에서 자고 있어요 (곧 만나요!)`;
-      else text = `${tag} ${open}구역 · ${DG_ZONES[open].name}&nbsp;&nbsp;남은 몬스터 <b>${zoneLeft(open, dead)}</b> / ${zoneAll(open)}`;
+      const time = `&nbsp;&nbsp;⏱ ${mmss(Math.max(0, endAt - performance.now()))}`;
+      if (!started) text = `${tag} 입구 · 함께 <b>${n}</b>명 · 출발하면 1구역 길이 열려요${time}`;
+      else if (open >= DG_GATES) text = `${tag} 🐻 ${DG_ZONES.at(-1).name} · 애기곰은 아직 굴 속에서 자고 있어요 (곧 만나요!)${time}`;
+      else text = `${tag} ${open}구역 · ${DG_ZONES[open].name}&nbsp;&nbsp;남은 몬스터 <b>${zoneLeft(open, dead)}</b> / ${zoneAll(open)}${time}`;
     } else if (on) text = `🌲 ${DG.name}`;
     if (text !== hudText) { hudText = text; hud.innerHTML = text; }
     hud.classList.toggle('hidden', !on);
+    menuBtn.classList.toggle('hidden', !on);
+    go.classList.toggle('hidden', !(on && st && !st[5]));
+    if (on && st && !st[5]) go.querySelector('span').textContent = n2(st[4]);
+    if (!on) menu.classList.add('hidden');
   }
+  const n2 = (n) => (n > 1 ? `${n}명이 함께 가요` : '혼자 가요 · 파티원은 포탈에서 따라올 수 있어요');
 
   const api = {
     get slot() { return slot; },
     get labels() { return cur()?.labels ?? []; },
-    get diff() { return state && state[0] === slot ? state[3] : -1; },
+    get diff() { return mine()?.[3] ?? -1; },
+    get crowd() { return mine()?.[4] ?? 1; }, // 함께 들어간 사람 수
+    get started() { return !!mine()?.[5]; },
     picker,
-    // 서버가 알려 준 판 상태: [칸, 열린 문 수, [쓰러뜨린 몬스터 차례…], 난이도]. 문은 isBlocked 가 보는 DG_OPEN 에도 넣는다
+    // 서버가 알려 준 판 상태: [칸, 열린 문 수, [쓰러뜨린 몬스터 차례…], 난이도, 사람 수, 출발했으면 1, 남은 시간 ms]. 문은 isBlocked 가 보는 DG_OPEN 에도 넣는다
     // 막 열린 문은 땅속으로 꺼지는 모습을 보여 준다 (그 칸에 처음 들어와 받은 것이면 바로 열린 채로)
-    setState([k, open, dead, d]) {
+    setState([k, open, dead, d, n, started, left]) {
       DG_OPEN[k] = open;
-      state = [k, open, new Set(dead), d];
+      state = [k, open, new Set(dead), d, n, started, performance.now() + left];
       const s = slots.get(k);
       if (s) {
         const first = s.fresh;
@@ -283,7 +321,7 @@ export function createDungeon({ scene, field, onPick }) {
           if (o === g.open && !first) return;
           g.open = o;
           g.t = o && first ? 1 : 0;
-          g.m.visible = o ? g.t < 1 : i > 0;
+          g.m.visible = !o || g.t < 1;
           g.m.position.y = 0;
           g.m.scale.setScalar(1);
           g.m.rotation.z = 0;
@@ -302,14 +340,33 @@ export function createDungeon({ scene, field, onPick }) {
         s.fresh = true; // 판이 바뀌었을 수 있다: 받는 판 상태대로 문을 바로 맞춘다
         s.group.visible = true;
         picker.close();
-        if (state?.[0] === k) api.setState([k, state[1], [...state[2]], state[3]]); // 순간이동보다 판 상태가 먼저 왔으면
+        askBox.classList.add('hidden');
+        if (state?.[0] === k) api.setState([k, state[1], [...state[2]], state[3], state[4], state[5], state[6] - performance.now()]); // 순간이동보다 판 상태가 먼저 왔으면
       }
       renderHud();
     },
+    // 파티원이 들어갔다: 함께 갈까요?
+    ask(sid, name, d) {
+      const D = DG_DIFFS[d];
+      ask = { sid, until: performance.now() + 20000 };
+      askBox.querySelector('p').textContent = `🐻 ${name}님이 ${D?.icon ?? ''} ${D?.name ?? ''} 숲길에 들어갔어요. 함께 갈까요?`;
+      askBox.classList.remove('hidden');
+    },
+    // ESC: 던전 안이면 메뉴를 열고 닫는다. 연 것이 있으면 true
+    toggleMenu() {
+      if (slot < 0) return false;
+      const st = mine();
+      menu.querySelector('p').textContent = st ? `${DG_DIFFS[st[3]].icon} ${DG_DIFFS[st[3]].name} · 남은 시간 ${mmss(Math.max(0, st[6] - performance.now()))} · 나가도 판이 남아 있으면 포탈로 다시 들어와 이어서 할 수 있어요` : '';
+      menu.classList.toggle('hidden');
+      return true;
+    },
+    get menuOpen() { return !menu.classList.contains('hidden'); },
     update(t, dt) {
       gate.update(t);
+      if (ask && performance.now() > ask.until) { askBox.classList.add('hidden'); ask = null; }
       const s = cur();
       if (!s) return;
+      renderHud(); // 남은 시간
       s.exit.update(t);
       for (const g of s.gates) {
         if (!g.open || g.t >= 1) continue;
