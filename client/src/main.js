@@ -2124,15 +2124,14 @@ function sitChair(i) {
   me.setPose(me.x, me.z, Math.PI / 2);
   // 거울(+x)을 보고 앉는다. 엉덩이가 자리 가운데 오도록 몸 기준점은 자리보다 조금 앞(거울 쪽)에 (밑동 앉기의 SIT_KNEE 와 같은 셈)
   local.sitting = { chair: i, t: 0, from: [me.x, me.z], to: [cx + CHAIR_SEAT, cz], rot: Math.PI / 2, armed: false };
-  salonEditor.set(parseLook(room?.state.players.get(room?.sessionId)?.look));
   salonQuiz.reset();
-  salonEditor.open(true);
+  $id('salon-panel').classList.remove('hidden');
 }
 function standUp() {
   if (local.sitting.chair !== undefined) {
     const [cx, cz] = SALON_CHAIRS[local.sitting.chair];
     local.sitting = null;
-    salonEditor.open(false);
+    $id('salon-panel').classList.add('hidden');
     if (inRoom === SALON_LOT) me.setPose(cx - 0.7, cz, -Math.PI / 2); // 의자 뒤(방 가운데 쪽)로 한 걸음
     return;
   }
@@ -2579,24 +2578,10 @@ const lookEditor = createLookEditor({
     lookSendTimer = setTimeout(() => room?.send('look', look), 300);
   },
 });
-// 미용실 의자 창: 머리 모양·머리색·눈·코·입. 서버에는 salonLook 으로 (의자에 앉아 있을 때만 받아 준다)
-let salonSendTimer = 0;
-const salonEditor = createLookEditor({
-  panel: $id('salon-panel'),
-  salon: true,
-  getColor: () => me?.colorIndex ?? chosenColor,
-  onChange(look) {
-    me?.setLook(look);
-    const free = parseLook(mergeLook(lookEditor.look, look)); // 꾸미기 창(테스트 서버)도 같은 머리·얼굴로
-    lookEditor.set(free);
-    store.set(localStorage, 'look', JSON.stringify(free));
-    clearTimeout(salonSendTimer);
-    salonSendTimer = setTimeout(() => room?.send('salonLook', look), 300);
-  },
-});
-// 머리 하기 질문 (미용실 창 맨 위, 제목 아래)
+// 미용실 의자 창: 머리 하기 질문뿐 (머리 모양·머리색·눈·코·입이 한꺼번에 바뀐다)
+$id('salon-panel').innerHTML = '<h3>💇 미용실</h3>';
 const salonQuizEl = document.createElement('div');
-$id('salon-panel').firstElementChild.after(salonQuizEl);
+$id('salon-panel').append(salonQuizEl);
 const salonQuiz = createSalonQuiz(salonQuizEl, { send: (t, m) => room?.send(t, m), money: () => money });
 // 머리 바뀌는 효과: 분홍 빛줄기가 머리로 모여들고 (0.8초) → 하얀 구름이 펑 · 별·꽃잎 색종이가 터지며 새 머리 (reveal)
 const SALON_FX_GATHER = 0.8;
@@ -3341,9 +3326,8 @@ function attach(r) {
   });
   r.onMessage('salonDone', (got) => {
     const look = parseLook(mergeLook(room?.state.players.get(room?.sessionId)?.look, got, true));
-    salonFx(me, () => { me?.setLook(look); salonQuiz.done(got); flashScreen(); toast('✂️ 짜잔! 새 머리가 됐어요'); });
-    salonEditor.set(look); // 눈·코·입을 고를 때 예전 머리로 돌아가지 않게
-    const free = parseLook(mergeLook(lookEditor.look, look)); // 꾸미기 창(테스트 서버)도 같은 머리로
+    salonFx(me, () => { me?.setLook(look); salonQuiz.done(got); flashScreen(); toast('✂️ 짜잔! 새 머리·새 얼굴이 됐어요'); });
+    const free = parseLook(mergeLook(lookEditor.look, look)); // 꾸미기 창(테스트 서버)도 같은 머리·얼굴로
     lookEditor.set(free);
     store.set(localStorage, 'look', JSON.stringify(free));
   });

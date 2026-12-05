@@ -93,21 +93,22 @@ export function createSalonQuiz(el, { send, money }) {
   let answers = [];
   let result = null;
   let waiting = false;
+  let free = false; // 돈 내고 한 다음 한 번은 공짜로 다시 (서버가 salonDone 의 free 로 알려 준다)
   function render() {
-    const head = `<p class="inv-help">✂️ <b>머리 하기 · ${SALON_PRICE} C</b><br>질문에 답하면 어울리는 머리를 만들어 줘요. 어떤 머리가 나올지는 해 봐야 알아요!</p>`;
+    const head = `<p class="inv-help">✂️ <b>머리 하기 · ${SALON_PRICE} C</b><br>질문에 답하면 어울리는 머리와 얼굴(눈·코·입)로 싹 바꿔 줘요. 어떻게 바뀔지는 해 봐야 알아요!</p>`;
     let h = head;
     if (result) {
-      h += `<p class="salon-done">🎉 새 머리: <b>${esc(HAIRSTYLES[result.hair]?.label ?? result.hair)}</b> <span class="salon-dot" style="background:${esc(result.hairColor)}"></span></p>`
-        + '<div class="look-row"><button type="button" data-again="1">다시 하기</button></div>';
+      h += `<p class="salon-done">🎉 새 머리: <b>${esc(HAIRSTYLES[result.hair]?.label ?? result.hair)}</b> <span class="salon-dot" style="background:${esc(result.hairColor)}"></span><br>👀 얼굴도 새로 바뀌었어요</p>`
+        + `<div class="look-row"><button type="button" data-again="1">${free ? '🎁 마음에 안 들면 다시 하기 (1번 무료)' : `다시 하기 (${SALON_PRICE} C)`}</button></div>`;
     } else if (answers.length < SALON_QUIZ.length) {
       const q = SALON_QUIZ[answers.length];
       h += `<p class="salon-q">Q${answers.length + 1}. ${esc(q.q)}</p><div class="look-row">${q.a.map((a, i) => `<button type="button" data-a="${i}">${esc(a)}</button>`).join('')}</div>`;
     } else if (waiting) {
       h += '<p class="salon-q">✂️ 싹둑싹둑… 두근두근…</p>';
     } else {
-      const poor = money() < SALON_PRICE;
+      const poor = !free && money() < SALON_PRICE;
       h += `<p class="salon-q">${answers.map((a, i) => esc(SALON_QUIZ[i].a[a])).join(' · ')}</p>`
-        + `<div class="look-row"><button type="button" data-go="1" ${poor || waiting ? 'disabled' : ''}>✂️ 머리 하기 (${SALON_PRICE} C)</button><button type="button" data-again="1">다시 고르기</button></div>`
+        + `<div class="look-row"><button type="button" data-go="1" ${poor || waiting ? 'disabled' : ''}>✂️ 머리 하기 (${free ? '무료' : `${SALON_PRICE} C`})</button><button type="button" data-again="1">다시 고르기</button></div>`
         + (poor ? `<p class="inv-help">돈이 ${SALON_PRICE} C 있어야 해요</p>` : '');
     }
     el.innerHTML = h;
@@ -118,7 +119,7 @@ export function createSalonQuiz(el, { send, money }) {
   render();
   return {
     reset() { answers = []; result = null; waiting = false; render(); },
-    done(got) { result = got; waiting = false; render(); },
+    done(got) { result = got; free = !!got.free; waiting = false; render(); },
     refresh: render,
   };
 }

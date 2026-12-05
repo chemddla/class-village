@@ -941,8 +941,7 @@ const LOOK_RULES = {
 };
 // 미용실 의자에서만 바꾸는 것: 머리 모양·머리색·눈·코·입 (꾸미기 창에는 없다)
 export const SALON_KEYS = ['hair', 'hairColor', 'eyeStyle', 'noseStyle', 'mouthStyle'];
-export const SALON_FACE = ['eyeStyle', 'noseStyle', 'mouthStyle']; // 의자에서 바로 고르는 것 (공짜)
-// 머리 하기: 돈을 내고 질문에 답하면 답에 맞는 머리 모양·머리색 가운데 하나가 무작위로 나온다
+// 머리 하기: 돈을 내고 질문에 답하면 답에 맞는 머리 모양·머리색·눈·코·입이 한꺼번에 무작위로 나온다 (옷은 꾸미기 창)
 export const SALON_PRICE = 100;
 // 질문은 일부러 머리와 상관없어 보이게 (답이 무엇을 정하는지는 해 봐야 안다)
 export const SALON_QUIZ = [
@@ -958,6 +957,9 @@ const QUIZ_COLOR = [
   [['#a65a2e', '#c99a5b', '#6b4a32'], ['#e4b660', '#d9604a', '#f08aa0']], // 따뜻: 차분 · 톡톡
   [['#2f2622', '#3a2a22', '#2c3448'], ['#9aa1a8', '#9b86c9', '#6b8fc9']], // 차가움: 차분 · 톡톡
 ];
+// [기분] → 눈·입 후보 (차분 · 톡톡). 코는 아무거나
+const QUIZ_EYES = [['basic', 'sleepy', 'dot', 'bean', 'droopy', 'lower', 'shadow', 'smile'], ['shine', 'lash', 'cat', 'ring', 'star', 'heart', 'slit', 'double', 'up', 'twotone']];
+const QUIZ_MOUTH = [['classic', 'small', 'flat', 'wavy', 'kiss'], ['wide', 'cat', 'open', 'tri', 'teeth', 'fang', 'tongue']];
 // answers: 질문마다 0 또는 1. 맞지 않으면 null
 export function salonHair(answers, rand = Math.random) {
   if (!Array.isArray(answers) || answers.length !== SALON_QUIZ.length || !answers.every((x) => x === 0 || x === 1)) return null;
@@ -967,7 +969,8 @@ export function salonHair(answers, rand = Math.random) {
   const r = rand();
   const hair = r < 0.6 ? best : r < 0.85 ? next : others[Math.floor(rand() * others.length)];
   const colors = QUIZ_COLOR[feel][mood];
-  return { hair, hairColor: colors[Math.floor(rand() * colors.length)] };
+  const one = (list) => list[Math.floor(rand() * list.length)];
+  return { hair, hairColor: one(colors), eyeStyle: one(QUIZ_EYES[mood]), noseStyle: one(LOOK_NOSES), mouthStyle: one(QUIZ_MOUTH[mood]) };
 }
 // base 의 미용실 것을 빼고 salon 의 미용실 것을 더한 외형 (JSON 문자열). base·salon: 객체 또는 JSON 문자열
 export function mergeLook(base, salon, keepBase = false) {

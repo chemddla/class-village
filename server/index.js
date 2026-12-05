@@ -1297,7 +1297,7 @@ class VillageRoom extends Room {
       const now = Date.now();
       if (!FREE_LOOK || !p || now - (client.userData?.lookAt ?? 0) < 250) return;
       client.userData = { ...client.userData, lookAt: now };
-      p.look = mergeLook(look, p.look); // 머리·얼굴은 미용실에서만 바꾼다 (salonLook)
+      p.look = mergeLook(look, p.look); // 머리·얼굴은 미용실에서만 바꾼다 (salonHair)
     });
   }
 
