@@ -459,7 +459,7 @@ export const BOW_STRIKE = { draw: 0.3, rel: 0.95, back: 0.4 };
 // 질풍베기(도적 스킬): ready 초 만에 웅크려 단검을 뒤로 빼고, dash 초 동안 앞으로 내달리며(움직이는 것은 게임 쪽) 그 내내 베어 낸다
 //   몸짓은 단검 대시 베기를 다시 맞춘 것: 0~0.27초(숙여 단검 빼기)를 0~ready 에, 베는 0.27~0.504초를 내달리는 동안(ready~hit)에 길게 늘이고,
 //   벤 뒤 팔 내리기(0.504~0.87초)를 hit~dur 에. 다 달려 벤 끝(hit)에 지나온 길 전체가 맞는다
-export const GALE = { ready: 0.08, dash: [0.06, 0.42], hit: 0.42, dur: 0.9 };
+export const GALE = { ready: 0.05, dash: [0.03, 0.3], hit: 0.3, dur: 0.62 }; // 누르자마자 나가게: 0.03초 만에 달리기 시작해 0.27초 만에 4.5m
 export const VOLLEY = { draw: 0.22, shots: [0.24, 0.5, 0.76], re: 0.12, end: 0.4 };
 VOLLEY.dur = VOLLEY.shots[VOLLEY.shots.length - 1] + VOLLEY.end;
 // 연사 t초의 bowPose 진행도: 몸은 겨눈 자세 그대로, 오른손만 놓기(0.66 → 0.72) → 시위로 되돌아오기(→ 0.3) → 다시 당기기(→ 0.6)를 되풀이
@@ -2076,11 +2076,11 @@ Object.assign(ACTIONS, {
       if (t > r && t < h) {
         const Q = {};
         ACTIONS.daggerDash.fn(0.3 * (t - r) / (h - r) / 0.87, Q, {});
-        const w = 1 - sm(t, h - 0.1, h);
+        const w = 1 - sm(t, h - 0.07, h);
         for (const k in Q) if (/^(hip|knee|foot)[RL]\.|^pelvis\.py$/.test(k)) P[k] = (P[k] ?? 0) + (Q[k] - (P[k] ?? 0)) * w;
       }
       // 내달리는 동안은 대시 베기보다 더 낮게 숙인다
-      const low = t < GALE.hit ? sm(t, 0, 0.12) : 1 - sm(t, GALE.hit, GALE.hit + 0.3);
+      const low = t < GALE.hit ? sm(t, 0, 0.08) : 1 - sm(t, GALE.hit, GALE.hit + 0.22);
       P['spine.rx'] += 0.15 * low;
       P['root.py'] = (P['root.py'] ?? 0) - 0.05 * low;
     },
