@@ -50,6 +50,7 @@ export function createClouds(scene) {
   mesh.frustumCulled = false;
   scene.add(mesh);
   return {
+    material: mesh.material, // 날씨·하루 시간에 따라 색을 바꾼다 (client/src/weather.js)
     // 매 장면: 카메라를 따라가고 천천히 돈다 (장면은 자리를 스스로 계산하지 않으므로 여기서)
     update(t, camera) {
       mesh.position.set(camera.position.x, 0, camera.position.z);

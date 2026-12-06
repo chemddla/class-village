@@ -591,6 +591,45 @@ export function treePerch(t, i, k = looksLike(t, i)) {
   const c = Math.cos(yaw), s = Math.sin(yaw);
   return { x: t.x + (p.x * c + p.z * s) * t.s, y: p.y * t.s, z: t.z + (-p.x * s + p.z * c) * t.s };
 }
+// 날씨 따라 나무 잎 모습 (client/src/weather.js 가 매 장면 채운다): mode 0 벚꽃(분홍) · 1 단풍(빨강~주황) · k 그 색으로 바뀐 정도 0~1 · snow 잎 위에 쌓인 눈 0~1
+// 초록빛 잎만 바뀌고 과일·줄기 색은 그대로 (과일나무는 잎과 과일을 한 덩어리에 칠해 둔다)
+export const SEASON = { mode: { value: 0 }, k: { value: 0 }, snow: { value: 0 } };
+export function seasonLeaves(mat) {
+  const base = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, r) => {
+    base(shader, r);
+    shader.uniforms.uSeasonMode = SEASON.mode;
+    shader.uniforms.uSeasonK = SEASON.k;
+    shader.uniforms.uSnowK = SEASON.snow;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vSnowUp;\nvarying float vSeasonVar;')
+      .replace('#include <fog_vertex>', `#include <fog_vertex>
+vec3 snN = objectNormal;
+vec3 snP = modelMatrix[3].xyz;
+#ifdef USE_INSTANCING
+snN = mat3(instanceMatrix) * snN;
+snP += instanceMatrix[3].xyz;
+#endif
+vSnowUp = normalize(mat3(modelMatrix) * snN).y;
+vSeasonVar = fract(snP.x * 0.37 + snP.z * 0.71);`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uSeasonMode;\nuniform float uSeasonK;\nuniform float uSnowK;\nvarying float vSnowUp;\nvarying float vSeasonVar;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{
+  vec3 c0 = diffuseColor.rgb;
+  float leafy = smoothstep(0.01, 0.06, c0.g - max(c0.r, c0.b)); // 초록이 가장 센 색만 잎으로 본다 (과일·줄기는 그대로)
+  float lum = dot(c0, vec3(0.3, 0.59, 0.11));
+  float lift = clamp(0.55 + lum * 2.2, 0.55, 1.1); // 잎 덩어리의 밝고 어두운 결은 남긴다
+  vec3 pink = mix(vec3(0.92, 0.42, 0.56), vec3(1.0, 0.7, 0.8), vSeasonVar) * lift;
+  vec3 fall = mix(vec3(0.72, 0.1, 0.04), vec3(0.95, 0.45, 0.05), vSeasonVar) * lift;
+  diffuseColor.rgb = mix(c0, uSeasonMode < 0.5 ? pink : fall, leafy * uSeasonK);
+  float up = smoothstep(0.25, 0.7, vSnowUp); // 위를 보는 면에만 눈
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.96, 1.0), up * uSnowK * max(leafy, 0.35));
+}`);
+  };
+  mat.customProgramCacheKey = () => 'curved-sway-season';
+  return mat;
+}
 function buildTrees(group) {
   const kinds = [0, 1, 2, 3].map((k) => WORLD.trees.map((t, i) => ({ t, i })).filter((o) => looksLike(o.t, o.i) === k));
   const m = new THREE.Matrix4();
@@ -618,7 +657,7 @@ function buildTrees(group) {
     if (k === 2) return col.setHSL(0.3 + h * 0.06, 0.48, 0.4 + h2 * 0.06);
     return col.setRGB(1, 1, 1);
   };
-  const leafMat = swayToon(0xffffff, { vertexColors: true });
+  const leafMat = seasonLeaves(swayToon(0xffffff, { vertexColors: true }));
   // 멀리(LOD_NEAR) · 아주 멀리(LOD_FAR) 쓸 거친 잎. 뾰족한 나무는 갈래 수를 줄인다
   const far = [
     [roundCanopy(7, ROUND_BLOBS, 3.1, FAR_SEG), roundCanopy(7, ROUND_BLOBS, 3.1, VERY_FAR_SEG)],

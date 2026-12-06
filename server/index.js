@@ -12,6 +12,7 @@ import {
   PORTALS, PORTAL, portalArrive, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
 } from '../shared/world.js';
 import { setupBugs } from './bugs.js';
+import { DAY_LEN, PHASES, PHASE_AT, WEATHER_BY_ID, pickWeather, weatherLast } from '../shared/weather.js';
 import { setupBuild } from './build.js';
 import { setupHome } from './home.js';
 import { decorSolid } from '../shared/decor.js'; // 마을 꾸밈도 막힌 곳 (처음 자리·끼임 탈출)
@@ -175,6 +176,8 @@ const VillageState = schema({
   players: { map: Player, view: true }, // 학생마다 보이는 친구만 받는다 (client.view, updateViews)
   online: 'uint8', // 지금 들어와 있는 모든 학생 수 (players 는 보이는 친구만이라 그 수로는 못 센다)
   freeLook: 'boolean',
+  tod: 'uint16', // 하루 중 어디쯤인지 (0~9999 = 한 바퀴 0~1, shared/weather.js PHASES: 새벽 → 낮 → 해질녘 → 밤)
+  wx: 'string', // 지금 날씨 (shared/weather.js WEATHERS id)
   fruitLeft: ['uint8'], // 과일나무마다 남은 과일 개수 (WORLD.fruitTrees 순서)
   drops: { map: Drop }, // 땅에 떨어진 과일·목재: 번호 → 자리
   bugs: { map: Bug }, // 곤충: 번호 → 종류·자리
@@ -261,6 +264,21 @@ class VillageRoom extends Room {
     this.setState(new VillageState());
     if (!this.state.players) this.state.players = new MapSchema();
     this.state.freeLook = FREE_LOOK;
+    // ── 하루 시간·날씨: 낮이 막 시작할 때부터 흐른다. 날씨는 정해진 시간이 지나면 무작위로 바뀐다 ──
+    const dayLen = DAY_LEN[FREE_LOOK ? 'test' : 'real'];
+    this.dayStart = Date.now() - PHASE_AT.day * dayLen * 1000;
+    const nextWeather = (id) => {
+      const w = WEATHER_BY_ID[id] ?? pickWeather(this.state.wx);
+      this.state.wx = w.id;
+      this.weatherUntil = Date.now() + weatherLast(w, FREE_LOOK) * 1000;
+    };
+    this.setWeather = nextWeather;
+    nextWeather('clear');
+    this.clock.setInterval(() => {
+      this.state.tod = Math.floor((((Date.now() - this.dayStart) / 1000 / dayLen) % 1) * 10000);
+      if (Date.now() > this.weatherUntil) nextWeather();
+    }, 1000);
+    this.setTime = (phase) => { this.dayStart = Date.now() - (PHASE_AT[phase] + 0.01) * dayLen * 1000; }; // 그 구간이 막 시작한 때로
     this.state.fruitLeft = new ArraySchema(...WORLD.fruitTrees.map(() => FRUIT_MAX));
     if (!this.state.drops) this.state.drops = new MapSchema();
     this.state.holes = new MapSchema();
@@ -1168,7 +1186,7 @@ class VillageRoom extends Room {
       if (!p || typeof text !== 'string') return;
       const t = text.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40); // 줄바꿈 등 제어 문자는 뺀다
       if (!t) return;
-      // 실험용 명령 (테스트 서버에서만, 다른 사람에게는 안 보임): /teacher = 돈·재료 가득·가방 칸 끝없이, /building = 집 부품·가구 가득, /equipment = 무기 포함 도구 하나씩, /warrior·/archer·/wizard·/thief = 그 직업으로 바로 전직, /eliminate = 가방 비우기, /level n = 레벨 n 으로, /quest = 지금 레벨의 퀘스트 모두 깨기
+      // 실험용 명령 (테스트 서버에서만, 다른 사람에게는 안 보임): /teacher = 돈·재료 가득·가방 칸 끝없이, /building = 집 부품·가구 가득, /equipment = 무기 포함 도구 하나씩, /warrior·/archer·/wizard·/thief = 그 직업으로 바로 전직, /eliminate = 가방 비우기, /level n = 레벨 n 으로, /quest = 지금 레벨의 퀘스트 모두 깨기, /weather 날씨 · /time 하루 시간 = 모두의 날씨·시간 바꾸기
       if (FREE_LOOK && t === '/teacher') {
         p.c = MONEY_MAX;
         p.bl = BAG_INF;
@@ -1199,6 +1217,11 @@ class VillageRoom extends Room {
         client.send('questAll', { done });
         return;
       }
+      // 날씨·시간 바꾸기 (테스트 서버): /weather rain|snow|petals|leaves|clear · /time dawn|day|dusk|night (모두에게)
+      const wxCmd = FREE_LOOK && t.match(/^\/weather (\w+)$/);
+      if (wxCmd && WEATHER_BY_ID[wxCmd[1]]) { this.setWeather(wxCmd[1]); return; }
+      const timeCmd = FREE_LOOK && t.match(/^\/time (\w+)$/);
+      if (timeCmd && PHASES.some((ph) => ph.id === timeCmd[1])) { this.setTime(timeCmd[1]); return; }
       if (FREE_LOOK && t === '/eliminate') { p.bag.clear(); return; } // 가방에 든 물건 모두 버림 (도구는 남긴다)
       const lvCmd = FREE_LOOK && t.match(/^\/level (\d+)$/);
       if (lvCmd) { const n = Math.min(99, Math.max(1, +lvCmd[1])); p.xp = 50 * n * (n - 1); return; } // levelOf 가 n 이 되는 첫 경험치
