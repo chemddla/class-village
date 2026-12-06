@@ -42,7 +42,7 @@ import { createInput } from './input.js';
 import { fossilIconHtml } from './fossil-art.js';
 import { setCurveCenter, setCurveStrength, CURVE_STRENGTH, curveDrop, terrainH, HOLE, VIEW, viewReach, setLines } from './materials.js';
 import { FX } from './fx.js';
-import { canvasTexture } from './villager/textures.js';
+import { canvasTexture, setMaxAnisotropy } from './villager/textures.js';
 import { createPlazaMonsters } from './monsters/plaza-monsters.js';
 import { createChulBoss } from './monsters/chul.js';
 import { createAegomBoss } from './monsters/aegom.js';
@@ -71,12 +71,14 @@ const store = {
 };
 // 가벼운 모드: ?q=low 이거나, 이 탭에서 고화질이 끊겨 저절로 바꾼 적이 있을 때 (아래 자동 화질, 새로 고치지 않고 바로 바꾼다). ?q=high 는 늘 고화질로 시작
 // 이 탭에서는 새로 고쳐도 가벼운 채로 (새로 고칠 때마다 고화질로 버벅이다 또 바꾸지 않게), 새 탭은 고화질부터
-// 가벼운 모드: 해상도 0.75배 · 외곽선 모두 끔 · 들판 풀·꽃 절반 · 안티에일리어싱 끔(이것만 새로 고친 뒤부터)
+// 가벼운 모드: 해상도 0.75배 · 외곽선 모두 끔 · 들판 풀·꽃 절반 · 비스듬히 본 그림 선명도(이방성) 2 · 안티에일리어싱 끔(이것만 새로 고친 뒤부터)
 let AUTO_LOW = params.get('q') !== 'low' && params.get('q') !== 'high' && store.get(sessionStorage, 'autoLow') === '1';
 store.del(localStorage, 'autoLow'); // 예전 판이 기기에 기억해 둔 것
 store.del(localStorage, 'quality');
 let LOW = params.get('q') === 'low' || AUTO_LOW;
 if (LOW) setLines(false); // 마을을 만들기 전에: 외곽선을 아예 만들지 않아 들어올 때도 빨라진다
+const LOW_ANISO = 2; // 가벼운 모드의 선명도: 비스듬한 땅·벽 그림을 읽는 양을 줄인다 (보통은 8)
+if (LOW) setMaxAnisotropy(LOW_ANISO);
 
 // ── 3D 기본 설정 ──
 const canvas = document.getElementById('game');
@@ -5192,6 +5194,7 @@ function goLow() {
   store.set(sessionStorage, 'autoLow', '1');
   renderer.setPixelRatio(Math.min(devicePixelRatio, 0.75));
   setLines(false);
+  setMaxAnisotropy(LOW_ANISO, false); // 앞으로 만들 그림만 (이미 올린 것을 다시 올리면 멈춘다)
   noLines = true;
   me?.setOutline(false);
   for (const o of others.values()) o.char.setOutline(false);

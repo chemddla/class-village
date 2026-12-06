@@ -18,9 +18,10 @@ const live = new Set();
 let maxAniso = 8;
 
 // 렌더러가 지원하는 최대 이방성 필터링을 이미 만든 텍스처와 앞으로 만들 텍스처 모두에 적용
-export function setMaxAnisotropy(n) {
+// refresh = false: 앞으로 만들 텍스처에만 (게임 중에 가벼운 모드로 바꿀 때: 이미 올린 그림을 한꺼번에 다시 올리면 화면이 멈춘다)
+export function setMaxAnisotropy(n, refresh = true) {
   maxAniso = n;
-  for (const t of [...cache.values(), ...live]) {
+  if (refresh) for (const t of [...cache.values(), ...live]) {
     t.anisotropy = n;
     t.needsUpdate = true;
   }
