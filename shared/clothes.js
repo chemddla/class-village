@@ -90,5 +90,23 @@ export function wearLook(look, slot, item) {
 export function wornId(look, slot, own) {
   return own.find((id) => { const c = CLOTH_BY_ID[id]; return c?.slot === slot && Object.entries(c.look).every(([k, v]) => JSON.stringify(look[k]) === JSON.stringify(v)); }) ?? null;
 }
+// 원래 옷: 옷을 처음 사서 입을 때 그 자리에 입고 있던(산 옷이 아닌) 모습을 옷장에 남겨 둔다 → 옷장에서 다시 입을 수 있다
+// 저장·상태는 JSON 글자 { 자리: { look 값 } } (그 자리의 look 값만)
+export const ORIG = 'orig'; // 옷장에서 원래 옷을 입을 때 보내는 옷 id
+export function origList(text) {
+  let o;
+  try { o = JSON.parse(text || '{}'); } catch { return {}; }
+  const out = {};
+  if (!o || typeof o !== 'object') return out;
+  for (const [slot, v] of Object.entries(o)) {
+    if (!SLOTS[slot] || !v || typeof v !== 'object') continue;
+    out[slot] = Object.fromEntries(Object.entries(v).filter(([k]) => SLOTS[slot].keys.includes(k)));
+  }
+  return out;
+}
+// 그 자리의 look 값만 (없는 값은 빼고, 허리 셔츠 '없음'(null)은 그대로)
+export const slotLook = (look, slot) => Object.fromEntries((SLOTS[slot]?.keys ?? []).filter((k) => k in look).map((k) => [k, look[k]]));
+// 지금 그 자리에 원래 옷을 입고 있는지
+export const wearingOrig = (look, slot, orig) => !!orig[slot] && JSON.stringify(slotLook(look, slot)) === JSON.stringify(slotLook(wearLook(look, slot, { look: orig[slot] }), slot));
 // 가진 옷 목록 (저장·상태의 쉼표 글자 → 아는 id 만)
 export const clothList = (text) => [...new Set(String(text ?? '').split(',').filter((id) => CLOTH_BY_ID[id]))];

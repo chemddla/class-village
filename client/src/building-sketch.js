@@ -29,8 +29,8 @@ vertexColorToon.onBeforeCompile = (shader, r) => {
   shader.uniforms.uTerrainInfo.value.x = 1e6; // 언덕 지도 바깥 → 높이 0
 };
 
-const IDS = ['shop', 'smithy', 'townhall', 'seed', 'workshop', 'museum', 'board', 'ranch', 'orchard', 'dock', 'lighthouse', 'bridgeW'];
-const NAMES = { shop: '상점', smithy: '작업장', townhall: '마을회관', seed: '꽃집', workshop: '가구 공방', museum: '박물관', board: '마을 게시판', ranch: '사육장', orchard: '공동 과수원', dock: '부두', lighthouse: '나무 망루', bridgeW: '다리' };
+const IDS = ['shop', 'smithy', 'townhall', 'seed', 'workshop', 'museum', 'board', 'ranch', 'orchard', 'dock', 'lighthouse', 'bridgeW', 'salon', 'clothes'];
+const NAMES = { shop: '상점', smithy: '작업장', townhall: '마을회관', seed: '꽃집', workshop: '가구 공방', museum: '박물관', board: '마을 게시판', ranch: '사육장', orchard: '공동 과수원', dock: '부두', lighthouse: '나무 망루', bridgeW: '다리', salon: '미용실', clothes: '옷가게' };
 const S = 22; // 건물 사이 간격 (과수원이 16m 라 넉넉히)
 const MID = (IDS.length - 1) / 2;
 const water = new THREE.MeshLambertMaterial({ color: 0x6fb8d8 });

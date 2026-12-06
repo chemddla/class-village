@@ -624,9 +624,10 @@ export const PLOTS = [
   { id: 'bridgeE', name: '동쪽 다리 터', x: 50, z: -6.5, w: 3, d: 2, door: 's', signDx: 2.4 },
   { id: 'dock', name: '부두 터', x: 0, z: 117, w: 6, d: 5, door: 'n' },
   { id: 'lighthouse', name: '등대 터', x: 0, z: -116, w: 6, d: 6, door: 's' },
-  // 미용실: 남쪽 큰길(부두 가는 길) 옆 빈터. late: 나중에 더한 터라 숲 만들기(generateWorld)에서는 빼서 나무·바위 자리가 예전과 같다 (빈터를 골랐다)
-  { id: 'salon', name: '미용실 터', x: 6, z: 60, w: 8, d: 6, door: 'w', signDx: 2.2, late: true }, // 표지판은 문 옆에
-  { id: 'clothes', name: '옷가게 터', x: 6, z: 67.5, w: 8, d: 6, door: 'w', signDx: 2.2, late: true }, // 미용실 바로 남쪽 (같은 길가)
+  // 미용실·옷가게: 광장 가까이 (2026-12-06 옮김). late: 나중에 더한 터라 숲 만들기(generateWorld)에서는 빼서 나무·바위 자리가 예전과 같다
+  // (터 안에 든 나무·바위는 아래에서 터 밖으로 밀어낸다)
+  { id: 'salon', name: '미용실 터', x: -6.5, z: -18.5, w: 8, d: 6, door: 'e', signDx: 2.2, late: true }, // 북쪽 다리 건너 왼쪽: 큰길을 사이에 두고 옷가게와 마주 본다 · 표지판은 문 옆에
+  { id: 'clothes', name: '옷가게 터', x: 7.5, z: -15.5, w: 8, d: 6, door: 'w', signDx: 2.2, late: true }, // 북쪽 다리 건너 바로 오른쪽 (북쪽 큰길 옆): 길을 따라 올라가며 쇼윈도가 보인다
 ];
 // 표지판 자리: 터의 길 쪽 가장자리 가운데에서 0.2m 바깥 · 판이 길게 놓이는 방향 (ax, az) · 바깥 방향 (nx, nz)
 // signDx: 표지판을 가장자리를 따라 옆으로 비켜 세우는 거리 (다리처럼 길 한가운데를 막으면 안 될 때)
@@ -770,14 +771,19 @@ export function generateWorld(seed = 20261118) {
     }
   }
   // 나중에 더한 건물 터(late) 안에 들어간 나무·바위·지형지물은 터 밖 가장 가까운 쪽으로 밀어낸다 (번호·나머지 자리는 그대로)
+  // 문 쪽(길 쪽)으로는 밀지 않는다: 문 앞을 막으면 들어갈 수 없다
   for (const p of PLOTS) {
     if (!p.late) continue;
     for (const o of [...trees, ...rocks, ...props]) {
       const m = (o.r ?? 0) + 0.3;
       const dx = o.x - p.x, dz = o.z - p.z;
-      const ox = p.w / 2 + m - Math.abs(dx), oz = p.d / 2 + m - Math.abs(dz);
-      if (ox <= 0 || oz <= 0) continue;
-      if (ox < oz) o.x += Math.sign(dx || 1) * ox; else o.z += Math.sign(dz || 1) * oz;
+      if (Math.abs(dx) >= p.w / 2 + m || Math.abs(dz) >= p.d / 2 + m) continue;
+      const ways = [['e', p.w / 2 + m - dx, 1, 0], ['w', p.w / 2 + m + dx, -1, 0], ['s', p.d / 2 + m - dz, 0, 1], ['n', p.d / 2 + m + dz, 0, -1]]
+        .filter(([side]) => side !== p.door)
+        .sort((a, b) => a[1] - b[1]);
+      const [, d, sx, sz] = ways[0];
+      o.x += sx * d;
+      o.z += sz * d;
     }
   }
   const propCircles = propCirclesOf(props);
