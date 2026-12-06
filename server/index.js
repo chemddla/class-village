@@ -15,7 +15,7 @@ import { setupBugs } from './bugs.js';
 import { setupBuild } from './build.js';
 import { setupHome } from './home.js';
 import { decorSolid } from '../shared/decor.js'; // 마을 꾸밈도 막힌 곳 (처음 자리·끼임 탈출)
-import { setupShop, hasTool, TUT_MAX, questKill, questRun, questClearAll, skillList } from './shop.js';
+import { setupShop, hasTool, TUT_MAX, questKill, questRun, questMana, questDie, questClearAll, skillList } from './shop.js';
 import { setupParty } from './party.js';
 import { setupRace } from './race.js';
 import { setupDuel } from './duel.js';
@@ -35,6 +35,10 @@ const PORT = Number(process.env.GAME_PORT || 2567);
 const MAX_CLIENTS = Number(process.env.MAX_CLIENTS || 40);
 // 몬스터 피해 나누기 (monHit·monHurt): 한 번에 믿어 주는 가장 큰 피해 · 이만큼(ms) 안 맞으면 기여도를 잊음 (몬스터 체력도 10초면 다시 참) · 같은 몬스터 두 번 나누기 막는 시간
 const MON_HIT_MAX = 2000;
+// 패시브 퀘스트: 몬스터 공격 피하기는 이만큼(ms) 안에 한 번만 · 쓴 마나는 이만큼(ms) 안에 한 번, 한 번에 이만큼까지만 (화면은 1초마다 모아 보낸다)
+const DODGE_GAP = 250;
+const MP_USE_GAP = 700;
+const MP_USE_MAX = 120;
 const SAY_REPEAT = 5; // 다른 사람이 끼지 않고 혼자 이만큼 잇달아 말하면
 const SAY_MUTE = 60 * 1000; // 이 동안 채팅 금지
 const AUTO_SAY = new Set(['아야!', '그만 때려! 😠']); // 맞을 때 화면이 저절로 외치는 말 (client/src/main.js OUCH_LINE·ANGRY_LINE): 세지도 막지도 않는다
@@ -103,7 +107,7 @@ const Player = schema({
   sk: 'string', // 배운 스킬 id 를 쉼표로 ('strike'). 스킬 퀘스트를 깨면 배우고, 강타는 전직하면 직업 강타로 바뀐다 (server/shop.js · shared/world.js skillOf)
   bl: 'uint8', // 인벤토리 가방 Lv (0 = 처음 가방). 작업장에서 다음 Lv 가방을 만들면 오르고 가방 칸이 는다 (shared/shop.js bagSlots)
   qk: 'uint8', // 강타 스킬 퀘스트: 퀘스트 레벨 몬스터를 쓰러뜨린 수 (SKILL_QUESTS)
-  pk: 'uint16', // 직업 패시브 스킬 퀘스트: 쌓은 양 (PASSIVE_QUESTS: 받은 피해·치명타 횟수·준 피해·들판에서 움직인 거리, 전직한 뒤 Lv 15부터 셈)
+  pk: 'uint16', // 직업 패시브 스킬 퀘스트: 지금 퀘스트에 쌓은 양 (PASSIVE_QUESTS, 전직한 뒤 Lv 15·25 패시브를 차례대로, 하나를 배우면 0부터)
   tut: 'uint8', // 튜토리얼에서 다 한 단계 수 (client/src/shop.js TUT)
   fps: 'uint8', // 선생님 관찰용 (tools/observe.js): 화면이 10초마다 알려 주는 평균 FPS · 가장 느린 0.5초의 FPS · 가장 긴 장면(×10ms) · 화질
   fpsLow: 'uint8',
@@ -984,7 +988,7 @@ class VillageRoom extends Room {
           if (!hitters.includes(client.sessionId)) hitters.push(client.sessionId);
           this.dropLoot(kind, at, hitters, dgDiff);
           // 스킬 퀘스트도 함께 잡은 학생 모두에게 (패시브 퀘스트는 그 몬스터와 싸우며 자기가 주고받은 몫만큼)
-          for (const sid of got.keys()) questKill(this.state.players.get(sid), kind, lv, { dealt: f.dealt.get(sid) ?? 0, taken: f.taken.get(sid) ?? 0, crit: f.crits.get(sid) ?? 0 });
+          for (const sid of got.keys()) questKill(this.state.players.get(sid), kind, lv, { dealt: f.dealt.get(sid) ?? 0, taken: f.taken.get(sid) ?? 0, crit: f.crits.get(sid) ?? 0, critDmg: f.critDmg.get(sid) ?? 0, dodge: f.dodges.get(sid) ?? 0 });
           if (got.size) { this.partyShare(kind, lv, got.keys()); return; }
         }
       }
@@ -994,11 +998,12 @@ class VillageRoom extends Room {
     // 몬스터 피해 나누기: 몬스터는 각자 화면이 움직이므로, 누가 때린 피해(그 화면에서 굴린 값)를 모두에게 그대로 전해
     // 모든 화면에서 체력이 같게 깎이도록 한다. 서버는 기여도(준 피해·받은 피해)를 세어 쓰러뜨리면 경험치를 나눈다
     // monHit: [몬스터 id, 때린 자리 x, z(cm), 피해 ×10, 맞힘(0 빗나감 · 1 보통 · 2 치명타)] · monHurt: [몬스터 id, 받은 피해 ×10]
-    this.monFight = new Map(); // 몬스터 id → { dealt: Map(sid → 피해), taken: Map(sid → 피해), crits: Map(sid → 치명타 횟수), at: 마지막으로 맞은 시각 }
+    // monDodge: 몬스터 id (그 몬스터 공격을 구르기·회피로 피함) · mpUse: 쓴 마나 (들판·던전에서, 1초쯤마다 모아서)
+    this.monFight = new Map(); // 몬스터 id → { dealt: Map(sid → 피해), taken: Map(sid → 피해), crits: Map(sid → 치명타 횟수), critDmg: Map(sid → 치명타 피해), dodges: Map(sid → 피한 횟수), at: 마지막으로 맞은 시각 }
     this.monKilled = new Map(); // 몬스터 id → 쓰러뜨린 시각 (같은 몬스터를 두 번 나누지 않게)
     const fightOf = (id, now) => {
       let f = this.monFight.get(id);
-      if (!f || now - f.at > forgetOf(id)) { f = { dealt: new Map(), taken: new Map(), crits: new Map(), at: now }; this.monFight.set(id, f); } // 오래 안 맞으면 몬스터 체력도 다시 차므로 처음부터
+      if (!f || now - f.at > forgetOf(id)) { f = { dealt: new Map(), taken: new Map(), crits: new Map(), critDmg: new Map(), dodges: new Map(), at: now }; this.monFight.set(id, f); } // 오래 안 맞으면 몬스터 체력도 다시 차므로 처음부터
       return f;
     };
     this.onMessage('monHit', (client, m) => {
@@ -1011,7 +1016,10 @@ class VillageRoom extends Room {
       const f = fightOf(id, now);
       f.at = now;
       if (dmg > 0) f.dealt.set(client.sessionId, (f.dealt.get(client.sessionId) ?? 0) + dmg);
-      if (dmg > 0 && k === 2) f.crits.set(client.sessionId, (f.crits.get(client.sessionId) ?? 0) + 1); // 궁수 패시브 퀘스트(매의 눈)
+      if (dmg > 0 && k === 2) { // 궁수 패시브 퀘스트 (매의 눈: 치명타 횟수 · 급소 저격: 치명타 피해)
+        f.crits.set(client.sessionId, (f.crits.get(client.sessionId) ?? 0) + 1);
+        f.critDmg.set(client.sessionId, (f.critDmg.get(client.sessionId) ?? 0) + dmg);
+      }
       this.broadcast('monHit', [client.sessionId, id, Math.round(x), Math.round(z), Math.round(dmg * 10), k === 2 ? 2 : k ? 1 : 0], { except: client });
     });
     this.onMessage('monHurt', (client, m) => {
@@ -1021,6 +1029,29 @@ class VillageRoom extends Room {
       if (!id || !(dmg > 0)) return;
       const f = fightOf(id, Date.now());
       f.taken.set(client.sessionId, (f.taken.get(client.sessionId) ?? 0) + dmg);
+    });
+    // 도적 패시브 퀘스트(그림자 몸놀림): 몬스터 공격을 피함. 몬스터 공격은 1초에 몇 번 안 되므로 너무 잦으면 무시
+    this.dodgeAt = new Map(); // sid → 마지막으로 센 시각
+    this.onMessage('monDodge', (client, m) => {
+      if (!this.state.players.has(client.sessionId)) return;
+      const id = monId(m);
+      const now = Date.now();
+      if (!id || now - (this.dodgeAt.get(client.sessionId) ?? 0) < DODGE_GAP) return;
+      this.dodgeAt.set(client.sessionId, now);
+      const f = fightOf(id, now);
+      f.dodges.set(client.sessionId, (f.dodges.get(client.sessionId) ?? 0) + 1);
+    });
+    // 마법사 패시브 퀘스트(마나의 샘): 들판·던전에서 쓴 마나 (MP_USE_MAX 넘게 한꺼번에 오면 거기까지만)
+    this.mpAt = new Map(); // sid → 마지막으로 받은 시각
+    this.onMessage('mpUse', (client, m) => {
+      const p = this.state.players.get(client.sessionId);
+      const n = Number(m);
+      const now = Date.now();
+      if (!p || !(n > 0) || now - (this.mpAt.get(client.sessionId) ?? 0) < MP_USE_GAP) return;
+      this.mpAt.set(client.sessionId, now);
+      const x = fromCm(p.x);
+      const z = fromCm(p.z);
+      if (inField(x, z) || inDungeon(x, z)) questMana(p, Math.min(MP_USE_MAX, n));
     });
     // 보스 졸개 소환: 보스는 각자 화면이 움직이므로 쏟으려 한 화면이 알려 오면, 서버가 졸개 이름을 정해 모두에게 같이 전한다
     // (BOSS_SPILL_GAP 안에 또 오면 무시: 여러 화면의 보스가 거의 같이 쏟으려 해도 한 번만) · bossSpill: [보스 id, 종류 번호 셋]
@@ -1249,6 +1280,7 @@ class VillageRoom extends Room {
     this.onMessage('revive', (client) => {
       const p = this.state.players.get(client.sessionId);
       if (!p) return;
+      questDie(p); // 전사 패시브 퀘스트(거인의 심장): 연달아 쓰러뜨린 수는 처음부터
       const to = this.dungeon.revive(p) ?? portalArrive(PORTALS[0]);
       this.stopFishing(client.sessionId);
       p.xp = afterDeath(p.xp);
@@ -1710,6 +1742,8 @@ class VillageRoom extends Room {
     this.state.players.delete(client.sessionId);
     this.state.online = this.state.players.size;
     this.last.delete(client.sessionId);
+    this.dodgeAt?.delete(client.sessionId);
+    this.mpAt?.delete(client.sessionId);
     this.reach.delete(client.sessionId);
     this.shown.delete(client.sessionId);
     this.watchers.delete(client.sessionId);

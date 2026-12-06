@@ -4,7 +4,7 @@ import { Client, getStateCallbacks } from 'colyseus.js';
 import {
   ANIM, COLORS, TOOLS, STONE_UP, weaponAtk, mergeLook, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
   ARROW, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FRUIT_NAMES, FRUIT_HEAL, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, statsOf, abilitiesOf, defCut, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS,
-  SKILLS, SKILL_TYPES, SKILL_QUESTS, PASSIVE_LV, passiveId, skillOf, strikeQuest, inStrike, inWhirl, inGale, knowsSkill as knowsSkillOf, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, PICK_FLOWER_REACH, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
+  SKILLS, SKILL_TYPES, SKILL_QUESTS, PASSIVE_LV, passiveId, passiveIds, skillOf, strikeQuest, inStrike, inWhirl, inGale, knowsSkill as knowsSkillOf, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, PICK_FLOWER_REACH, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
   BUILT_HOOK, BRIDGE, RIVER_HALF_WIDTH, riverCenterZ, GIFT_TIERS, giftTier, PLOTS, FURN_BENCH, HOUSE_LOTS, HOUSE_LOT, FIELD, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
 } from '../../shared/world.js';
 import { BUILDINGS, CRAFTED, CRAFT_BY_ID, onNewBridge, BRIDGE_PLOTS, bridgeX, builtAge, inBuilt, ageOf, stepNames, BUILD_REACH, signOf, buildLevel, standing, petOf, petKey, NET_HP, inRanch, ranchSpot, ranchDropOf } from '../../shared/ages.js';
@@ -530,6 +530,7 @@ function statShort(k) {
 function useMana(n) {
   if (stats.mp < n) { statShort('mp'); toast('마나(MP)가 모자라요. 조금 기다리면 다시 차요'); return false; }
   stats.mp -= n;
+  mpSpent += n;
   return true;
 }
 // 경험치 줄: 오르면 머리 위에 +XP, 레벨이 오르면 알려 준다 (prev 가 없으면 처음 들어온 것)
@@ -537,7 +538,11 @@ let myXp = 0;
 let myJob = ''; // 직업 (서버가 정함, 비어 있으면 모험가)
 let mySkills = []; // 배운 스킬 id (서버 Player.sk: 스킬 퀘스트를 깨면 생기고, 모험가 스킬은 전직하면 사라짐)
 let myQuestKills = 0; // 강타 스킬 퀘스트: 쓰러뜨린 수 (Player.qk)
-let myPassiveKills = 0; // 직업 패시브 스킬 퀘스트: 쌓은 양 (Player.pk · 받은 피해·치명타 횟수·준 피해·들판에서 움직인 거리)
+let myPassiveKills = 0; // 직업 패시브 스킬 퀘스트: 지금 퀘스트에 쌓은 양 (Player.pk · 받은 피해·치명타 횟수·준 피해·달린 거리·연달아 잡은 수·치명타 피해·쓴 마나·피한 횟수)
+// 지금 할 차례인 패시브 스킬 id (Lv 15 → Lv 25 차례, 다 배웠거나 모험가면 null)
+const myPassive = () => passiveId(myJob, mySkills);
+let mpSpent = 0; // 사냥터에서 쓴 마나: 모아 두었다가 1초마다 서버에 알린다 (마법사 패시브 퀘스트 '마나의 샘'을 할 때만)
+let mpSendT = 0;
 // 패시브 퀘스트 할 일 한 줄: "Lv 14~18 몬스터에게 준 피해 1234 / 9000"
 const passiveTask = (q, n) => `${q.mon ? `Lv ${q.mon[0]}~${q.mon[1]} ` : ''}${q.what} ${Math.min(n, q.n).toLocaleString()}${q.unit ?? ''} / ${q.n.toLocaleString()}${q.unit ?? ''}`;
 // 내 능력치를 다시 계산 (레벨·직업·배운 패시브가 바뀌면)
@@ -558,11 +563,16 @@ function showXp(total, prev) {
     toast(lv === JOB_LEVEL && !myJob ? `🎉 Lv ${lv}! 전직 퀘스트가 열렸어요! 작업대에서 직업 무기를 만들어 봐요`
       : lv === SKILLS.strike.lv && !mySkills.includes('strike') ? `🎉 Lv ${lv}! ${mySkill('strike').name} 스킬 퀘스트가 열렸어요! K를 눌러 봐요`
         : jobActive(myJob) && lv === SKILLS[jobActive(myJob)].lv ? (() => { const s = SKILLS[jobActive(myJob)]; return `🎉 Lv ${lv}! ${s.icon} ${s.name} 스킬을 배웠어요! ${weaponList(s)}을 들고 ${slotKey(jobActive(myJob)) ? `${slotKey(jobActive(myJob))}를` : 'K 스킬 창에서 칸을 골라'} 눌러 봐요`; })()
-        : lv === PASSIVE_LV && myJob ? `🎉 Lv ${lv}! ${SKILLS[passiveId(myJob)].icon} 패시브 스킬 퀘스트가 열렸어요! J를 눌러 봐요` : `🎉 레벨 업! 이제 Lv ${lv}`);
+        : passiveIds(myJob).some((k) => SKILLS[k].lv === lv && !mySkills.includes(k)) ? (() => { const s = SKILLS[passiveIds(myJob).find((k) => SKILLS[k].lv === lv)]; return `🎉 Lv ${lv}! ${s.icon} ${s.name} 패시브 스킬 퀘스트가 열렸어요! J를 눌러 봐요`; })() : `🎉 레벨 업! 이제 Lv ${lv}`);
     FX.burst('star', 14, me.x, me.groundY + 1.6, me.z, { floor: me.groundY, spread: Math.PI, power: 1 });
   }
 }
 function updateStats(dt) {
+  if ((mpSendT -= dt) <= 0) { // 마나의 샘 퀘스트: 쓴 마나를 1초마다 모아 알린다 (서버가 들판·던전에 있을 때만 센다)
+    mpSendT = 1;
+    if (mpSpent >= 1 && SKILL_QUESTS[myPassive()]?.by === 'mp') room?.send('mpUse', Math.floor(mpSpent));
+    mpSpent %= 1;
+  }
   stats.hp = Math.min(ab.hpMax, stats.hp + ab.hpRegen * dt);
   stats.mp = Math.min(ab.mpMax, stats.mp + ab.mpRegen * dt);
   for (const k of ['hp', 'mp']) {
@@ -628,10 +638,11 @@ function monHitFrom(sid, id, ax, az, dmg, k) {
 function getHit(fromX, fromZ, mon = null, id = null) {
   const r = Math.random();
   const miss = BASE_AB.miss;
-  const k = r < miss ? 0 : r < miss + (mon?.crit ?? BASE_AB.crit) ? (mon ? MON_CRIT_MULT : BASE_AB.critMult) : 1;
+  const evade = !!mon && Math.random() < ab.eva; // 도적 패시브(그림자 몸놀림): 몬스터 공격을 스르르 피한다
+  const k = evade || r < miss ? 0 : r < miss + (mon?.crit ?? BASE_AB.crit) ? (mon ? MON_CRIT_MULT : BASE_AB.critMult) : 1;
   const dmg = (mon?.atk ?? STAT.hit) * k * dmgRoll() * defCut(ab.def) * ab.hurt; // 범위 안에서 흔들림 · 전사 패시브(강철 피부)면 덜 아프다
-  if (me) showDamage(dmg, k, me.x, me.groundY + 1.9, me.z);
-  if (!k) return; // 빗나가면 안 아프고 움찔하지도 않는다
+  if (me) { if (evade) FX.damage('회피!', me.x, me.groundY + 1.9, me.z, '#b8c7ff'); else showDamage(dmg, k, me.x, me.groundY + 1.9, me.z); }
+  if (!k) { if (id) room?.send('monDodge', id); return; } // 빗나가면 안 아프고 움찔하지도 않는다 (피한 것도 도적 패시브 퀘스트에 셈)
   if (id) room?.send('monHurt', [id, Math.round(dmg * 10)]); // 몸으로 막아 준 것도 기여도
   stats.hp = Math.max(0, stats.hp - dmg);
   if (stats.hp <= 0) { // 다 닳으면 벌러덩 쓰러졌다가 마을 광장에서 꽉 찬 채로 깨어난다
@@ -1165,6 +1176,7 @@ const PLAZA_MONSTERS = false; // 일단 꺼 둠: 몬스터는 들판에서만 (�
 const monsterOpts = {
   onAttack(x, z, mon, id) {
     if (me && local.dodge <= 0 && local.hurt <= 0) getHit(x, z, mon, id);
+    else if (me && local.dodge > 0 && id) room?.send('monDodge', id); // 구르기로 피함: 도적 패시브 퀘스트(그림자 몸놀림)
   },
   blocked: (x, z, r) => isBlocked(x, z, r) || (lifeSpots.length > 0 && LIFE_COLLIDERS.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + r)),
 };
@@ -2190,11 +2202,13 @@ function renderSkills() {
     const on = knowsSkill(id);
     const q = id === 'strike' ? strikeQuest(myJob) : SKILL_QUESTS[id];
     const lv = levelOf(myXp).lv;
-    const kills = s.type === 'passive' ? myPassiveKills : myQuestKills;
+    const kills = s.type === 'passive' ? (id === myPassive() ? myPassiveKills : 0) : myQuestKills;
+    const before = s.type === 'passive' && myJob === s.job && id !== myPassive() && SKILLS[myPassive()]; // 앞 패시브를 아직 못 배움
     // 아직 못 배운 스킬: 퀘스트 진행을 보여 준다 (모험가 스킬은 전직하면 사라진다, 직업 패시브는 전직한 뒤에 열린다)
     const quest = on ? '' : !q ? `<div class="skill-meta"><span>${JOBS[s.job].name}${myJob === s.job ? '' : '로 전직한 뒤'} Lv ${s.lv}이 되면 저절로 배워요</span></div>`
       : s.job && myJob !== s.job ? `<div class="skill-meta"><span>${JOBS[s.job].name} 전직 뒤 Lv ${s.lv}에 스킬 퀘스트가 열려요</span></div>`
           : lv < s.lv ? `<div class="skill-meta"><span>Lv ${s.lv}에 스킬 퀘스트가 열려요</span></div>`
+            : before ? `<div class="skill-meta"><span>먼저 ${eul(before.name)} 배우면 스킬 퀘스트가 열려요</span></div>`
             : s.type === 'passive' ? `<div class="skill-meta"><span>📜 퀘스트: ${passiveTask(q, kills)}</span></div>`
               : `<div class="skill-meta"><span>📜 퀘스트: Lv ${q.mon[0]}~${q.mon[1]} 몬스터 ${Math.min(kills, q.n)} / ${q.n}</span>${q.need ? `<span>${ownTools.includes(q.need) ? '✔' : '✖'} ${q.needName} 가지기</span>` : ''}</div>`;
     const meta = s.type === 'active'
@@ -2251,16 +2265,19 @@ function renderQuests() {
     strikeOn ? `<p>${eul(ss.name)} 배웠어요!${slotKey('strike') ? ` (${slotKey('strike')} 키)` : ''}${myJob ? '' : ' 전직하면 그 직업에 맞는 스킬로 바뀌어요.'}</p>`
         : lv < SKILLS.strike.lv ? `<p>🔒 Lv ${SKILLS.strike.lv}에 열려요.</p>`
           : `<p>Lv ${q.mon[0]}~${q.mon[1]} 몬스터 ${Math.min(myQuestKills, q.n)} / ${q.n}</p>${bar(myQuestKills, q.n)}<p>${ownTools.includes(q.need) ? '✔' : '✖'} ${q.needName} 가지기</p>`, 'strike');
-  // 직업 패시브 스킬 퀘스트 (전직한 뒤 Lv 15에 열림)
-  const pid = passiveId(myJob);
-  const ps = pid && SKILLS[pid];
-  const pq = pid && SKILL_QUESTS[pid];
-  const passiveOn = !!pid && mySkills.includes(pid);
-  const passiveHtml = !ps ? card(false, '✨ 패시브 스킬 퀘스트', '잠김', `<p>🔒 전직한 뒤 Lv ${PASSIVE_LV}에 열려요.</p>`)
-    : card(passiveOn, `${ps.icon} ${ps.name} 스킬 퀘스트`, passiveOn ? '완료' : `Lv ${PASSIVE_LV}`,
-      passiveOn ? `<p>${ps.name} 스킬을 배웠어요! (${ps.effect})</p>`
-        : lv < PASSIVE_LV ? `<p>🔒 Lv ${PASSIVE_LV}에 열려요. 배우면 ${ps.effect}</p>`
-          : `<p>${passiveTask(pq, myPassiveKills)}</p>${bar(myPassiveKills, pq.n)}<p class="inv-help">${pq.tip}</p><p>배우면 ${ps.effect}</p>`, 'passive');
+  // 직업 패시브 스킬 퀘스트 (전직한 뒤 Lv 15·25에 하나씩, 차례대로 열림)
+  const nowPid = myPassive();
+  const passiveHtml = !myJob ? card(false, '✨ 패시브 스킬 퀘스트', '잠김', `<p>🔒 전직한 뒤 Lv ${PASSIVE_LV}·25에 하나씩 열려요.</p>`)
+    : passiveIds(myJob).map((pid) => {
+      const ps = SKILLS[pid];
+      const pq = SKILL_QUESTS[pid];
+      const on = mySkills.includes(pid);
+      return card(on, `${ps.icon} ${ps.name} 스킬 퀘스트`, on ? '완료' : `Lv ${ps.lv}`,
+        on ? `<p>${ps.name} 스킬을 배웠어요! (${ps.effect})</p>`
+          : lv < ps.lv ? `<p>🔒 Lv ${ps.lv}에 열려요. 배우면 ${ps.effect}</p>`
+            : pid !== nowPid ? `<p>🔒 먼저 ${SKILLS[nowPid].icon} ${eul(SKILLS[nowPid].name)} 배우면 열려요. 배우면 ${ps.effect}</p>`
+              : `<p>${passiveTask(pq, myPassiveKills)}</p>${bar(myPassiveKills, pq.n)}<p class="inv-help">${pq.tip}</p><p>배우면 ${ps.effect}</p>`, pid === nowPid ? 'passive' : null);
+    }).join('');
   // 전직 퀘스트
   const jobHtml = card(!!myJob, '🌟 전직 퀘스트', myJob ? '완료' : `Lv ${JOB_LEVEL}`,
     myJob ? `<p>${JOBS[myJob].name} 전직을 마쳤어요!</p>`
@@ -2306,7 +2323,7 @@ function questActive(key) {
   if (key === 'tut') return tutSaved >= 0 && tutStep < TUT.length;
   if (key === 'strike') return lv >= SKILLS.strike.lv && !mySkills.includes('strike');
   if (key === 'job') return lv >= JOB_LEVEL && !myJob;
-  if (key === 'passive') { const pid = passiveId(myJob); return !!pid && lv >= PASSIVE_LV && !mySkills.includes(pid); }
+  if (key === 'passive') { const pid = myPassive(); return !!pid && lv >= SKILLS[pid].lv; }
   if (key === 'home') { const h = homeList.get(myLot)?.home; return !!h && homeQuestOpen(h) && HOME_QUESTS.some((q, i) => !(myHq & (1 << i)) && !q.done(h)); }
   return false;
 }
@@ -2367,8 +2384,8 @@ function guideTarget() {
   else if (guideQuest === 'strike') at = guidePlace('strike');
   else if (guideQuest === 'job') at = guidePlace('workbench');
   else if (guideQuest === 'passive') {
-    const q = SKILL_QUESTS[passiveId(myJob)];
-    at = q.mon ? nearMob(q.mon[0], q.mon[1]) : onField ? null : { x: FIELD.x, z: FIELD.z }; // 달리기 퀘스트는 들판으로만
+    const q = SKILL_QUESTS[myPassive()];
+    at = !q ? null : q.mon ? nearMob(q.mon[0], q.mon[1]) : onField ? null : { x: FIELD.x, z: FIELD.z }; // 달리기·마나 퀘스트는 들판으로만
   } else if (guideQuest === 'home') at = guidePlace('myDoor');
   if (!at) return null;
   if (sideOf(at.x, at.z) !== sideOf(me.x, me.z)) { const p = PORTALS[onField ? 1 : 0]; return { x: p.x, z: p.z }; } // 다른 곳이면 포탈로
@@ -2408,7 +2425,7 @@ function renderInfo() {
     ${row('방어력', `${ab.def.toFixed(1)} <small>(받는 피해 −${Math.round((1 - defCut(ab.def) * ab.hurt) * 100)}%)</small>`)}
     ${row('치명타 확률', pct(ab.crit))}${row('치명타 피해', `${ab.critMult.toFixed(2)}배`)}
     ${row('빗나감', pct(ab.miss))}${row('다시 구르기까지', `${ab.dodgeCool.toFixed(2)}초`)}
-    ${row('패시브', ab.passive ? `${ab.passive.icon} ${ab.passive.name} <small>(${ab.passive.effect})</small>` : `<small>${myJob ? `Lv ${PASSIVE_LV} 스킬 퀘스트로 배워요` : `전직한 뒤 Lv ${PASSIVE_LV} 스킬 퀘스트로 배워요`}</small>`)}
+    ${row('패시브', ab.passives.length ? ab.passives.map((ps) => `${ps.icon} ${ps.name} <small>(${ps.effect})</small>`).join('<br>') : `<small>${myJob ? `Lv ${PASSIVE_LV}·25 스킬 퀘스트로 배워요` : `전직한 뒤 Lv ${PASSIVE_LV}·25 스킬 퀘스트로 배워요`}</small>`)}${ab.eva ? row('회피율', pct(ab.eva)) : ''}
     <h4>생활</h4>
     ${row('🐟 낚은 물고기', caught(FISH))}${row('🦋 잡은 곤충', caught(BUGS))}`;
 }
@@ -3968,8 +3985,9 @@ function attach(r) {
       $(p).listen('pk', (v, prev) => {
         myPassiveKills = v ?? 0;
         // 자주 조금씩 오르므로 (피해·거리) 10%를 넘을 때마다만 알린다
-        const pid = passiveId(myJob);
+        const pid = myPassive();
         const q = pid && SKILL_QUESTS[pid];
+        if (q && q.by === 'streak' && prev > 0 && v === 0 && !mySkills.includes(pid)) toast(`💔 쓰러져서 ${SKILLS[pid].name} 퀘스트를 처음부터 다시 세요`);
         if (q && prev !== undefined && v < q.n && Math.floor((v * 10) / q.n) > Math.floor((prev * 10) / q.n)) toast(`📜 ${SKILLS[pid].icon} ${SKILLS[pid].name} 퀘스트 ${Math.floor((v * 100) / q.n)}%: ${passiveTask(q, v)}`);
         renderSkills();
         renderQuests();
@@ -4987,7 +5005,7 @@ function updateMe(dt) {
     if (local.tool !== STAFF || local.hurt > 0) local.actLeft = 0;
     else if (!input.holding('attack')) fire(full ? ANIM.STAFF_BIG : ANIM.STAFF_FIRE); // 떼면 쏜다: 다 모았으면 큰 볼
     else if (full) {} // 다 모은 채로 들고 기다린다 (마나는 더 들지 않는다)
-    else if (stats.mp >= need) stats.mp -= need;
+    else if (stats.mp >= need) { stats.mp -= need; mpSpent += need; }
     else { statShort('mp'); toast('마나(MP)가 모자라요. 조금 기다리면 다시 차요'); fire(ANIM.STAFF_FIRE); }
   }
   // 도끼를 들고 G(또는 Z)를 누르고 있으면 계속 찍는다: 나무에 박혀 멈춘 도끼를 뽑아 다시 뒤로 보냈다가 또 찍는다

@@ -1,6 +1,6 @@
 // 강타 스킬 퀘스트 검사: node server/quest.check.js
 import assert from 'node:assert/strict';
-import { questKill, questRun, checkQuest, questClearAll } from './shop.js';
+import { questKill, questRun, questMana, questDie, checkQuest, questClearAll } from './shop.js';
 import { levelOf, SKILL_QUESTS, PASSIVE_QUESTS, TUT_STEPS, skillOf } from '../shared/world.js';
 import { cannotMake, RECIPE_BY_ID } from '../shared/shop.js';
 
@@ -32,8 +32,20 @@ assert.equal(w.pk, 0, '전사는 달린 거리를 안 셈');
 questKill(w, 'haak', 15, { taken: PASSIVE_QUESTS.ironSkin.n - 1 });
 assert.equal(w.sk, '', '아직 하나 모자람');
 questKill(w, 'banjjok', 18, { taken: 50 });
-assert.equal(w.pk, PASSIVE_QUESTS.ironSkin.n, '넘쳐도 목표까지만');
 assert.equal(w.sk, 'ironSkin');
+assert.equal(w.pk, 0, '배우면 다음 패시브를 위해 0부터');
+// Lv 25 패시브 (전사 거인의 심장): 쓰러지지 않고 Lv 17~25 몬스터를 연달아. 쓰러지면 처음부터
+questKill(w, 'kkakkak', 18);
+assert.equal(w.pk, 0, 'Lv 25 전에는 안 열림');
+w.xp = xpAt(25);
+questKill(w, 'kkakkak', 16);
+assert.equal(w.pk, 0, 'Lv 16 몬스터는 안 셈');
+for (let i = 0; i < 5; i++) questKill(w, 'kkakkak', 18, { taken: 999 });
+assert.equal(w.pk, 5, '한 마리에 하나');
+questDie(w);
+assert.equal(w.pk, 0, '쓰러지면 처음부터');
+for (let i = 0; i < PASSIVE_QUESTS.giantHeart.n; i++) questKill(w, 'chul', 20);
+assert.equal(w.sk, 'ironSkin,giantHeart');
 assert.equal(w.qk, 0, '강타 퀘스트 레벨이 아닌 몬스터는 안 셈');
 // 전직한 뒤에도 강타 퀘스트를 깰 수 있다: 몽둥이 대신 그 직업 무기가 있어야 직업 강타(강베기)를 배운다
 const wq = { xp: xpAt(10), job: 'warrior', own: 'club', sk: '', qk: 0, pk: 0 };
@@ -61,6 +73,30 @@ for (let i = 0; i < 10; i++) questRun(t, 0.35);
 assert.equal(t.pk, 3, '조금씩 움직인 거리도 모아서 셈');
 questRun(t, PASSIVE_QUESTS.windStep.n);
 assert.equal(t.sk, 'windStep');
+// Lv 25 패시브: 앞 패시브를 배워야 열림 · 궁수 치명타 피해 · 마법사 쓴 마나 · 도적 피한 횟수
+const a2 = { xp: xpAt(25), job: 'archer', sk: '', pk: 0 };
+questKill(a2, 'kkakkak', 18, { crit: 5, critDmg: 500 });
+assert.equal(a2.pk, 5, 'Lv 25여도 매의 눈부터');
+a2.sk = 'hawkEye'; a2.pk = 0;
+questKill(a2, 'kkakkak', 18, { crit: 5, critDmg: 512.4, dealt: 2000 });
+assert.equal(a2.pk, 512, '급소 저격은 치명타 피해');
+const g2 = { xp: xpAt(25), job: 'mage', sk: 'manaSurge', pk: 0 };
+questKill(g2, 'kkakkak', 18, { dealt: 900 });
+assert.equal(g2.pk, 0, '마나의 샘은 사냥으로는 안 셈');
+questMana(g2, 30); questMana(g2, 30);
+assert.equal(g2.pk, 60, '쓴 마나');
+questMana(g2, PASSIVE_QUESTS.manaWell.n);
+assert.equal(g2.sk, 'manaSurge,manaWell');
+questMana(g2, 30);
+assert.equal(g2.pk, 0, '다 배우면 더 안 셈');
+const t2 = { xp: xpAt(25), job: 'thief', sk: 'windStep', pk: 0 };
+questRun(t2, 100);
+assert.equal(t2.pk, 0, '그림자 몸놀림은 달리기로는 안 셈');
+questKill(t2, 'haak', 19, { dodge: 3, dealt: 300 });
+assert.equal(t2.pk, 3, '피한 횟수');
+const t3 = { xp: xpAt(25), job: 'thief', sk: '', qk: 0, pk: 0, tut: TUT_STEPS };
+questClearAll(t3, () => {});
+assert.equal(t3.sk, 'strike,windStep,shadowStep', '/quest 는 열린 패시브를 차례대로 모두');
 const m = { xp: xpAt(15), job: '', own: 'club', sk: 'strike', qk: 20, pk: 0 };
 questKill(m, 'haak', 15, { taken: 100 });
 assert.equal(m.pk, 0, '모험가는 패시브 퀘스트가 없음');

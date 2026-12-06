@@ -62,7 +62,7 @@ import { VILLAGE_MONSTERS, VILLAGE_MOBS, SPAWN, groundKind, inField } from './wo
 console.log('world.check (마을 몬스터): ok');
 
 // 레벨: 경계에서 정확히 오르고, 남은 경험치가 다음 레벨 몫으로 넘어간다
-import { levelOf, afterDeath, statsOf, abilitiesOf, passiveId, defenseOf, defCut, DEF_HALF, MONSTERS, dmgRoll, DMG_SPREAD, shareXp } from './world.js';
+import { levelOf, afterDeath, statsOf, abilitiesOf, passiveId, passiveIds, defenseOf, defCut, DEF_HALF, MONSTERS, dmgRoll, DMG_SPREAD, shareXp } from './world.js';
 assert.deepEqual(levelOf(0), { lv: 1, xp: 0, need: 100 });
 assert.deepEqual(levelOf(99), { lv: 1, xp: 99, need: 100 });
 assert.deepEqual(levelOf(100), { lv: 2, xp: 0, need: 200 });
@@ -103,8 +103,19 @@ assert.equal(dmgRoll(DMG_SPREAD, () => 0), 1 - DMG_SPREAD); assert.equal(dmgRoll
 // 직업 패시브: 퀘스트로 배운(sk 에 든) 지금 직업의 패시브만 켜진다
 {
   const ab = (lv, job, sk = [passiveId(job)]) => abilitiesOf(statsOf(lv, job), lv, job, sk);
-  assert.equal(ab(15, 'warrior', []).passive, null, '안 배웠으면 없음'); assert.equal(ab(20, '').passive, null);
-  assert.equal(ab(15, 'archer', ['ironSkin']).passive, null, '다른 직업 패시브는 안 켜짐');
+  assert.deepEqual(ab(15, 'warrior', []).passives, [], '안 배웠으면 없음'); assert.deepEqual(ab(20, '').passives, []);
+  assert.deepEqual(ab(15, 'archer', ['ironSkin']).passives, [], '다른 직업 패시브는 안 켜짐');
+  // Lv 25 패시브: 직업마다 둘 (Lv 15 → 25 차례), 다음에 배울 것은 안 배운 것 중 낮은 레벨
+  for (const job of ['warrior', 'archer', 'mage', 'thief']) assert.deepEqual(passiveIds(job).map((k) => SK[k].lv), [15, 25], job);
+  assert.equal(passiveId('warrior', ['ironSkin']), 'giantHeart'); assert.equal(passiveId('warrior', ['ironSkin', 'giantHeart']), null); assert.equal(passiveId(''), null);
+  const all = (lv, job) => ab(lv, job, passiveIds(job));
+  assert.equal(all(25, 'warrior').hpMax, Math.round(ab(25, 'warrior', []).hpMax * 1.2), '거인의 심장: 최대 체력 +20%');
+  assert.equal(all(25, 'warrior').hurt, 0.85, '두 패시브가 함께 켜짐');
+  assert.ok(Math.abs(all(25, 'archer').critMult - ab(25, 'archer', []).critMult - 0.3) < 1e-9, '급소 저격: 치명타 피해 +0.3배');
+  assert.ok(all(25, 'archer').critMult > 2, '치명타 피해 한도 2배 위로');
+  assert.equal(all(25, 'mage').mpMax, Math.round(ab(25, 'mage', []).mpMax * 1.25), '마나의 샘: 최대 마나 +25%');
+  assert.equal(all(25, 'thief').eva, 0.12, '그림자 몸놀림: 회피 12%'); assert.equal(ab(25, 'thief', []).eva, 0);
+  assert.equal(all(25, 'thief').move, 1.12);
   assert.equal(ab(15, 'warrior').hurt, 0.85); assert.equal(ab(15, 'mage').dmg, 1.12); assert.equal(ab(15, 'thief').move, 1.12);
   assert.ok(Math.abs(ab(15, 'archer').crit - ab(15, 'archer', []).crit - 0.12) < 1e-9, '매의 눈: 치명타 +12%p');
   assert.equal(ab(15, 'archer').hurt, 1); assert.equal(ab(15, 'warrior').move, 1);

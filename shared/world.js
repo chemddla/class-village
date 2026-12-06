@@ -162,21 +162,24 @@ export function abilitiesOf(s, lv = 1, job = '', sk = []) {
   const attack = {};
   // 스텟 1당 +6%: 몬스터 체력(+16%)·방어력(+0.6)이 오르는 만큼 따라가서, 몇 레벨이든 같은 레벨 몬스터는 거의 같은 타수로 잡힌다
   for (const k in STAT_NAMES) attack[k] = 10 * (1 + 0.06 * b(k));
-  const pas = passiveOf(job, sk);
+  const pas = passivesOf(job, sk);
+  const mul = (k) => pas.reduce((a, p) => a * (p[k] ?? 1), 1); // 배운 패시브 효과를 모두 곱함
+  const add = (k) => pas.reduce((a, p) => a + (p[k] ?? 0), 0); // 배운 패시브 효과를 모두 더함
   return {
-    passive: pas, // 배운 패시브 스킬 (없으면 null)
-    hurt: pas?.hurt ?? 1, // 몬스터에게 받는 피해 배수 (방어력에 더해 곱함)
-    dmg: pas?.dmg ?? 1, // 몬스터에게 주는 피해 배수
-    move: pas?.move ?? 1, // 걷고 달리는 빠르기 배수 (경주장·대결장에서는 쓰지 않음)
+    passives: pas, // 배운 패시브 스킬들 (Lv 차례, 없으면 빈 목록)
+    hurt: mul('hurt'), // 몬스터에게 받는 피해 배수 (방어력에 더해 곱함)
+    dmg: mul('dmg'), // 몬스터에게 주는 피해 배수
+    move: mul('move'), // 걷고 달리는 빠르기 배수 (경주장·대결장에서는 쓰지 않음)
+    eva: add('eva'), // 몬스터 공격을 피하는 확률 (도적 패시브)
     def: defenseOf(lv, job),
     spread: (JOBS[job] ?? JOBS['']).spread, // 피해 흔들림 범위 (dmgRoll)
-    hpMax: 100 + 3 * b('str') + b('dex') + b('int') + b('luk'),
-    mpMax: 100 + 3 * b('int') + b('str') + b('dex') + b('luk'),
+    hpMax: Math.round((100 + 3 * b('str') + b('dex') + b('int') + b('luk')) * mul('hp')), // 전사 패시브(거인의 심장)면 더 많이
+    mpMax: Math.round((100 + 3 * b('int') + b('str') + b('dex') + b('luk')) * mul('mp')), // 마법사 패시브(마나의 샘)면 더 많이
     hpRegen: 2 * Math.min(2, 1 + 0.02 * b('str')),
     mpRegen: 3 * Math.min(2, 1 + 0.02 * b('int')),
     attack, // 스텟 → 공격력 (그 스텟을 쓰는 무기로 칠 때)
-    crit: Math.min(0.3, 0.1 + 0.005 * b('luk') + 0.002 * b('dex')) + (pas?.crit ?? 0), // 패시브(매의 눈)는 30% 한도 위로 더한다
-    critMult: Math.min(2, 1.5 + 0.01 * b('luk')),
+    crit: Math.min(0.3, 0.1 + 0.005 * b('luk') + 0.002 * b('dex')) + add('crit'), // 패시브(매의 눈)는 30% 한도 위로 더한다
+    critMult: Math.min(2, 1.5 + 0.01 * b('luk')) + add('critDmg'), // 패시브(급소 저격)는 2배 한도 위로 더한다
     miss: Math.max(0.01, 0.05 - 0.001 * b('dex')),
     dodgeCool: 0.3 * Math.max(0.5, 1 - 0.01 * b('luk') - 0.005 * b('dex')),
   };
@@ -302,7 +305,8 @@ export const SKILLS = {
   gale: { name: '질풍베기', icon: '⚡', type: 'active', job: 'thief', lv: 20, mp: 25, cool: 6, power: 3.0, dist: 4.5, width: 0.8, key: 'S',
     weapons: { dagger: ANIM.GALE },
     desc: '몸을 낮추고 바람처럼 앞으로 4.5m를 단숨에 내달리며 단검으로 베어요. 몬스터를 뚫고 지나가며 지나온 길의 몬스터를 모두 3배로 베어요. 나무·바위·벽은 뚫지 못해요. 도적 Lv 20이 되면 저절로 배워요' },
-  // 직업 패시브: 전직한 직업으로 PASSIVE_LV 가 되면 패시브 스킬 퀘스트가 열리고, 깨면 배운다 (abilitiesOf 가 효과를 넣는다, 몬스터와 싸울 때만)
+  // 직업 패시브: 직업마다 Lv 15·25 에 하나씩. 전직한 직업으로 그 레벨이 되면 패시브 스킬 퀘스트가 열리고, 깨면 배운다 (abilitiesOf 가 효과를 넣는다, 몬스터와 싸울 때만)
+  //   퀘스트는 차례대로: Lv 15 패시브를 배워야 Lv 25 패시브 퀘스트가 열린다 (쌓는 칸 Player.pk 하나를 이어 쓴다)
   // 목표: 직업마다 사냥이 6~15% 쯤 편해지게. 궁수 치명타 +12%p 는 치명타 피해(1.6배쯤)를 생각하면 초당 피해 +7% 쯤
   ironSkin: { name: '강철 피부', icon: '🛡️', type: 'passive', job: 'warrior', lv: 15, hurt: 0.85, effect: '받는 피해 −15%',
     desc: '단련된 몸으로 버텨요. 몬스터에게 맞을 때 방어력에 더해 피해를 15% 덜 받아요' },
@@ -312,18 +316,29 @@ export const SKILLS = {
     desc: '마력을 한껏 끌어올려요. 몬스터에게 주는 피해가 12% 늘어요' },
   windStep: { name: '바람 걸음', icon: '💨', type: 'passive', job: 'thief', lv: 15, move: 1.12, effect: '이동 속도 +12%',
     desc: '바람처럼 가볍게 움직여요. 걷고 달리는 빠르기가 12% 빨라져요 (경주장·활쏘기 대결장에서는 모두 같은 빠르기)' },
+  // Lv 25 패시브: 직업의 성격을 한 번 더 키운다 (전사 버티기 · 궁수 한 방 · 마법사 마나 · 도적 날쌤)
+  //   전사: Lv 25 전사 최대 체력 340쯤 → 408쯤 · 궁수: 치명타 피해 1.74배쯤 → 2.04배 · 마법사: 최대 마나 340쯤 → 425쯤 · 도적: 몬스터 공격 8번에 1번꼴로 피함
+  giantHeart: { name: '거인의 심장', icon: '❤️', type: 'passive', job: 'warrior', lv: 25, hp: 1.2, effect: '최대 체력 +20%',
+    desc: '거인처럼 튼튼한 심장으로 오래 버텨요. 최대 체력이 20% 늘어요' },
+  deadlyShot: { name: '급소 저격', icon: '💘', type: 'passive', job: 'archer', lv: 25, critDmg: 0.3, effect: '치명타 피해 +0.3배',
+    desc: '급소를 정확히 꿰뚫어요. 치명타로 맞히면 피해가 0.3배 더 세져요 (치명타 피해 한도 2배를 넘어 2.3배까지)' },
+  manaWell: { name: '마나의 샘', icon: '⛲', type: 'passive', job: 'mage', lv: 25, mp: 1.25, effect: '최대 마나 +25%',
+    desc: '몸속에 마르지 않는 마나의 샘이 생겨요. 최대 마나가 25% 늘어요' },
+  shadowStep: { name: '그림자 몸놀림', icon: '🌫️', type: 'passive', job: 'thief', lv: 25, eva: 0.12, effect: '회피율 +12%',
+    desc: '그림자처럼 스르르 비켜요. 몬스터 공격을 12% 확률로 피해요 (구르기와 따로)' },
 };
-export const PASSIVE_LV = 15;
-// 그 직업의 패시브 스킬 id (모험가는 null)
-export const passiveId = (job) => (job && Object.keys(SKILLS).find((k) => SKILLS[k].type === 'passive' && SKILLS[k].job === job)) || null;
-// 켜져 있는 패시브 스킬: 지금 직업의 패시브를 배웠으면 그 스킬, 아니면 null
-export function passiveOf(job, sk = []) {
-  const id = passiveId(job);
-  return id && sk.includes(id) ? SKILLS[id] : null;
-}
+export const PASSIVE_LV = 15; // 첫 직업 패시브가 열리는 레벨
+// 그 직업의 패시브 스킬 id 들 (Lv 차례, 모험가는 빈 목록)
+export const passiveIds = (job) => (job ? Object.keys(SKILLS).filter((k) => SKILLS[k].type === 'passive' && SKILLS[k].job === job).sort((a, b) => SKILLS[a].lv - SKILLS[b].lv) : []);
+// 다음에 배울 패시브 스킬 id: 아직 안 배운 것 중 레벨이 가장 낮은 것 (다 배웠거나 모험가면 null). 퀘스트는 이 차례대로만 열린다
+export const passiveId = (job, sk = []) => passiveIds(job).find((k) => !sk.includes(k)) ?? null;
+// 켜져 있는 패시브 스킬들: 지금 직업의 패시브 중 배운 것 (Lv 차례)
+export const passivesOf = (job, sk = []) => passiveIds(job).filter((k) => sk.includes(k)).map((k) => SKILLS[k]);
 // 스킬 퀘스트: 스킬의 lv 가 되면 열리고, mon 레벨 몬스터를 n 마리 쓰러뜨린 뒤 need 도구를 가지고 있으면 배운다 (서버가 센다)
-// 패시브 스킬 퀘스트: 전직한 뒤 Lv 15에 열리고, 그 패시브 효과를 몸으로 익히는 일을 n 만큼 하면 배운다 (Player.pk 가 센다, 필요한 도구 없음)
-//   by: 무엇을 세는지 · taken 받은 피해 · crit 치명타 횟수 · dealt 준 피해 (셋 다 mon 레벨 몬스터를 쓰러뜨렸을 때 그 몬스터 몫만, 함께 잡아도 내 몫만) · run 들판에서 움직인 거리(m)
+// 패시브 스킬 퀘스트: 전직한 뒤 그 패시브의 레벨(15·25)에 열리고, 그 패시브 효과를 몸으로 익히는 일을 n 만큼 하면 배운다 (Player.pk 가 센다, 필요한 도구 없음)
+//   by: 무엇을 세는지 · taken 받은 피해 · crit 치명타 횟수 · dealt 준 피해 · critDmg 치명타로 준 피해 · dodge 몬스터 공격을 피한 횟수
+//       (이 다섯은 mon 레벨 몬스터를 쓰러뜨렸을 때 그 몬스터 몫만, 함께 잡아도 내 몫만)
+//       streak 쓰러지지 않고 연달아 쓰러뜨린 mon 레벨 몬스터 수 (쓰러지면 0부터) · run 들판에서 움직인 거리(m) · mp 들판·던전에서 쓴 마나
 //   mon: Lv 14~18 은 들판 안쪽 사냥터 (Lv 15면 셋이 함께, 17~18이면 혼자서도 잡을 만함). 어느 것이든 30마리 안팎 사냥하는 만큼 (도적은 12분쯤 달리기)
 //   전사: Lv 15 전사는 Lv 15 몬스터에게 한 대에 50~60쯤 맞는다 → 1500 이면 30대쯤 버티기
 //   궁수: 치명타 25%쯤 · 한 마리에 10대쯤 → 60번이면 24마리쯤
@@ -333,6 +348,15 @@ export const PASSIVE_QUESTS = {
   hawkEye: { by: 'crit', mon: [14, 18], n: 60, what: '치명타로 맞힌 횟수', tip: '치명타로 맞히고 그 몬스터를 쓰러뜨리면 쌓여요' },
   manaSurge: { by: 'dealt', mon: [14, 18], n: 9000, what: '몬스터에게 준 피해', tip: '마법으로 피해를 주고 그 몬스터를 쓰러뜨리면 준 피해만큼 쌓여요' },
   windStep: { by: 'run', n: 3000, unit: 'm', what: '들판을 누빈 거리', tip: '들판(사냥터)에서 걷고 달린 만큼 쌓여요' },
+  // Lv 25 패시브 퀘스트: mon Lv 17~25 는 들판 북쪽 끝(16~19)·필드보스(20)·던전 '어려움'·'매우 어려움'. 어느 것이든 30마리 안팎 사냥하는 만큼
+  //   전사(최대 체력): 오래 버티는 몸 → 한 번도 쓰러지지 않고 25마리를 연달아
+  //   궁수(치명타 피해): Lv 25 궁수 치명타 한 방 80쯤 · Lv 18~19 몬스터 한 마리에 치명타 3번쯤 → 7000 이면 30마리쯤
+  //   마법사(최대 마나): 마나를 바닥까지 쓰고 다시 채우기를 되풀이 → Lv 25 마법사 마나가 차는 빠르기 초당 6 → 4000 이면 사냥 12분쯤
+  //   도적(회피): 구르기로 피하거나 저절로 피한 몬스터 공격 → 한 마리에 2~3번 → 80번이면 30마리쯤
+  giantHeart: { by: 'streak', mon: [17, 25], n: 25, unit: '마리', what: '몬스터를 쓰러지지 않고 연달아', tip: '한 번도 쓰러지지 않고 몬스터를 연달아 쓰러뜨려요. 쓰러지면 처음부터 다시 세요!' },
+  deadlyShot: { by: 'critDmg', mon: [17, 25], n: 7000, what: '몬스터에게 치명타로 준 피해', tip: '치명타로 맞히고 그 몬스터를 쓰러뜨리면 치명타 피해만큼 쌓여요' },
+  manaWell: { by: 'mp', n: 4000, what: '사냥터(들판·던전)에서 쓴 마나', tip: '마나를 바닥까지 쓰고 다시 채우기를 되풀이해 마나 그릇을 넓혀요. 들판·던전에서 마법과 스킬에 쓴 마나만큼 쌓여요' },
+  shadowStep: { by: 'dodge', mon: [17, 25], n: 80, unit: '번', what: '몬스터 공격을 피한 횟수', tip: '구르기(Space)로 몬스터 공격을 피하고 그 몬스터를 쓰러뜨리면 쌓여요' },
 };
 export const SKILL_QUESTS = {
   strike: { mon: [4, 7], n: 20, need: 'club', needName: '나무 몽둥이' },
