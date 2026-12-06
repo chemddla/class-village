@@ -5519,6 +5519,7 @@ function frame() {
     if (!$id('minimap').classList.contains('hidden')) { // 숨긴 미니맵(던전·집 안)은 그리지 않는다
       mapChars.length = 0;
       for (const [sid, o] of others) if (!onArena || duel.ally(sid)) mapChars.push(o.char); // 대결장: 상대 팀은 미니맵에 안 보인다
+    party.tick(stats.hp / ab.hpMax, onArena); // 파티원 미니 체력바: 내 체력 알리기 · 대결장에서는 숨기기
       minimap.draw(me, mapChars, cam.yaw, dots);
     }
   }

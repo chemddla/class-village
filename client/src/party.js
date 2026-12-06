@@ -1,4 +1,5 @@
-// 파티 (화면): 메뉴의 파티 창 (생성·탈퇴·해체·추방), P 로 친구 초대, 오른쪽 초대 창 (수락·거절), 작은 지도의 파티원 자리
+// 파티 (화면): 메뉴의 파티 창 (생성·탈퇴·해체·추방), P 로 친구 초대, 오른쪽 초대 창 (수락·거절), 작은 지도의 파티원 자리,
+// 오른쪽 가운데 파티원 미니 체력바
 // 규칙은 shared/party.js, 판정은 server/party.js
 import { COLORS, fromCm } from '../../shared/world.js';
 import { PARTY_MAX, PARTY_INVITE_REACH, PARTY_ASK_TIME, PARTY_NEAR, PARTY_XP, PARTY_LOOT, PARTY_SHARE } from '../../shared/party.js';
@@ -10,8 +11,13 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 export function createParty({ toast, getRoom, getMe, others, onChange }) {
   const panel = document.getElementById('party-panel');
   const askBox = document.getElementById('party-ask');
+  const hud = document.getElementById('party-hud');
   let party = null; // { leader, members: [[sid, 이름, 색], …] }
   const pos = new Map(); // 파티원 sid → { x, z } (서버가 0.5초마다 알려 줌, m)
+  const hpOf = new Map(); // 파티원 sid → 체력 % (서버가 자리와 같이 알려 줌)
+  let sentHp = -1; // 마지막으로 서버에 알린 내 체력 %
+  let sentAt = 0;
+  let hudOff = false; // 대결장 등에서는 숨긴다
   let ask = null; // { from, name, until }
   let askTimer = 0;
   const send = (type, msg) => getRoom()?.send(type, msg);
@@ -54,6 +60,27 @@ export function createParty({ toast, getRoom, getMe, others, onChange }) {
         ${lead ? '<button type="button" class="danger" data-act="disband">파티 없애기</button>' : ''}
       </div>
       ${lead && party.members.length > 1 ? '<p class="party-note">👑 파티장이 나가면<br>다음 친구가 파티장이 돼요.</p>' : ''}`;
+  }
+
+  // 오른쪽 가운데 미니 체력바: 나를 뺀 파티원마다 이름과 체력 막대 (파티가 없거나 혼자면 숨김)
+  function renderHud() {
+    const mates = party ? party.members.filter((m) => m[0] !== mySid()) : [];
+    hud.classList.toggle('hidden', hudOff || !mates.length);
+    if (!mates.length) { if (hud.childElementCount) hud.innerHTML = ''; return; }
+    const key = mates.map((m) => m.join(',')).join('|') + (party.leader);
+    if (hud.dataset.key !== key) { // 파티원이 바뀌었을 때만 줄을 다시 만든다
+      hud.dataset.key = key;
+      hud.innerHTML = mates.map(([sid, name, color]) => `<div class="pm" data-sid="${esc(sid)}">
+          <span><i style="background:${hex(COLORS[color % COLORS.length])}"></i>${party.leader === sid ? '👑' : ''}${esc(name)}</span>
+          <div class="bar"><b></b></div></div>`).join('');
+    }
+    for (const row of hud.children) {
+      const v = hpOf.get(row.dataset.sid) ?? 100;
+      const w = `${v}%`;
+      const b = row.querySelector('b');
+      if (b.style.width !== w) b.style.width = w;
+      row.classList.toggle('low', v < 25);
+    }
   }
 
   panel.addEventListener('click', (e) => {
@@ -103,12 +130,19 @@ export function createParty({ toast, getRoom, getMe, others, onChange }) {
         party = v && Array.isArray(v.members) ? v : null;
         const ids = new Set(party?.members.map((m) => m[0]));
         for (const sid of pos.keys()) if (!ids.has(sid)) pos.delete(sid);
+        for (const sid of hpOf.keys()) if (!ids.has(sid)) hpOf.delete(sid);
+        sentHp = -1; // 새 파티원도 내 체력을 바로 알게
         render();
+        renderHud();
         onChange?.(party);
       });
       r.onMessage('partyPos', (list) => {
         pos.clear();
-        for (const [sid, x, z] of list ?? []) pos.set(sid, { x: fromCm(x), z: fromCm(z) });
+        for (const [sid, x, z, hp] of list ?? []) {
+          pos.set(sid, { x: fromCm(x), z: fromCm(z) });
+          if (Number.isFinite(hp)) hpOf.set(sid, hp);
+        }
+        renderHud();
       });
       r.onMessage('partyAsk', ([from, name]) => showAsk(from, name));
       r.onMessage('partyMsg', (text) => { toast(text); render(); });
@@ -119,6 +153,17 @@ export function createParty({ toast, getRoom, getMe, others, onChange }) {
       render();
     },
     render,
+    // 장면마다: 내 체력 비율(0~1)을 파티원에게 알리고 (바뀌었을 때만, 0.3초에 한 번까지), 대결장에서는 체력바를 숨긴다
+    tick(hpFrac, hidden) {
+      if (hidden !== hudOff) { hudOff = hidden; renderHud(); }
+      if (!party || party.members.length < 2) return;
+      const v = Math.round(Math.max(0, Math.min(1, hpFrac)) * 100);
+      const now = performance.now();
+      if (v === sentHp || now - sentAt < 300) return;
+      sentHp = v;
+      sentAt = now;
+      send('partyHp', v);
+    },
     // P: 내가 파티장이고 파티 밖 친구 곁에 있으면 초대하고 true (아니면 false → 내 정보 창)
     invite() {
       const me = getMe();

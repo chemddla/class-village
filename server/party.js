@@ -2,7 +2,8 @@
 // 파티는 메모리에만 둔다 (서버가 다시 켜지거나 학생이 완전히 나가면 사라진다. 잠깐 끊겼다 다시 붙는 것은 그대로)
 // 화면으로 보내는 것:
 //   'party'    { leader: 파티장 sid, members: [[sid, 이름, 색 번호], …] } 또는 null (파티 없음)
-//   'partyAsk' [초대한 파티장 sid, 파티장 이름] · 'partyPos' [[sid, x cm, z cm], …] (나 빼고) · 'partyMsg' 알림 글
+//   'partyAsk' [초대한 파티장 sid, 파티장 이름] · 'partyPos' [[sid, x cm, z cm, 체력 %], …] (나 빼고) · 'partyMsg' 알림 글
+// 화면에서 받는 것: 'partyHp' 내 체력 % (0~100, 체력은 화면이 셈한다. 파티원 미니 체력바용)
 import { fromCm, inField } from '../shared/world.js';
 import { PARTY_MAX, PARTY_INVITE_REACH, PARTY_ASK_TIME, PARTY_POS_EVERY, PARTY_NEAR, partyBonus } from '../shared/party.js';
 
@@ -10,6 +11,7 @@ export function setupParty(room) {
   const parties = new Map(); // 파티 번호 → { leader: sid, members: [sid, …] (들어온 차례) }
   const partyOf = new Map(); // sid → 파티 번호
   const asks = new Map(); // 초대받은 sid → { from: 파티장 sid, id: 파티 번호, until: 시각 }
+  const hpOf = new Map(); // sid → 체력 % (화면이 알려 준 것. 파티원 미니 체력바용)
   let nextId = 0;
   const players = room.state.players;
   const clientOf = (sid) => room.clients.find((c) => c.sessionId === sid);
@@ -52,6 +54,12 @@ export function setupParty(room) {
     const id = partyOf.get(client.sessionId);
     if (id === undefined) send(client.sessionId, 'party', null);
     else tell(id);
+  });
+
+  // 내 체력 % (파티에 있을 때만 화면이 보낸다)
+  room.onMessage('partyHp', (client, v) => {
+    const n = Math.round(Number(v));
+    if (Number.isFinite(n)) hpOf.set(client.sessionId, Math.max(0, Math.min(100, n)));
   });
 
   room.onMessage('partyCreate', (client) => {
@@ -141,20 +149,20 @@ export function setupParty(room) {
     msgAll(id, `${name}님을 파티에서 내보냈어요`);
   });
 
-  // 작은 지도용: 파티원마다 다른 파티원의 자리 (멀리 있어도. 같은 맵인지는 화면이 가린다)
+  // 작은 지도·미니 체력바용: 파티원마다 다른 파티원의 자리와 체력 (멀리 있어도. 같은 맵인지는 화면이 가린다)
   room.clock.setInterval(() => {
     const now = Date.now();
     for (const [sid, a] of asks) if (a.until < now) asks.delete(sid);
     for (const pt of parties.values()) {
       if (pt.members.length < 2) continue;
-      const pos = pt.members.map((sid) => { const p = players.get(sid); return p ? [sid, p.x, p.z] : null; }).filter(Boolean);
+      const pos = pt.members.map((sid) => { const p = players.get(sid); return p ? [sid, p.x, p.z, hpOf.get(sid) ?? 100] : null; }).filter(Boolean);
       for (const sid of pt.members) send(sid, 'partyPos', pos.filter((e) => e[0] !== sid));
     }
   }, PARTY_POS_EVERY);
 
   return {
     // 완전히 나간 학생 (다시 붙기를 기다리는 동안은 그대로 둔다)
-    gone(sid) { asks.delete(sid); remove(sid); },
+    gone(sid) { asks.delete(sid); hpOf.delete(sid); remove(sid); },
     // 같은 파티 친구 sid 들 모두 (나 빼고, 어디 있든)
     members(sid) { return (parties.get(partyOf.get(sid))?.members ?? []).filter((o) => o !== sid); },
     // sid 둘레(같은 맵, PARTY_NEAR m 안)에 있는 같은 파티 친구 sid 들 (나 빼고)
