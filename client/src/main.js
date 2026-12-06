@@ -5551,7 +5551,7 @@ function frame() {
   const tex0 = renderer.info.memory.textures;
   const geo0 = renderer.info.memory.geometries;
   clouds.update(now / 1000, camera);
-  weather.update(realDt, now / 1000, (room?.state.tod ?? 3500) / 10000, room?.state.wx || 'clear', me, camera, inRoom !== 0);
+  weather.update(realDt, now / 1000, (room?.state.tod ?? 3500) / 10000, room?.state.wx || 'clear', me, camera, inRoom !== 0, room?.state.day ?? 0);
   showSky();
   SEASON.mode.value = weather.trees.mode; SEASON.k.value = weather.trees.k; SEASON.snow.value = weather.trees.snow;
   decorView.tick(realDt, decorRiders()); // 마을 꾸밈: 새로 생긴 것은 뿅 · 불빛은 둥실 · 그네·시소는 탄 사람과 함께 움직인다

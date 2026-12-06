@@ -11,7 +11,8 @@ const LOOKS = {
   night: { top: '#0f1a3c', mid: '#1f2f5f', low: '#34426f', fog: '#24305a', hemi: '#8ea2ff', ground: '#2f4050', hemiI: 0.7, sun: '#a9bcff', sunI: 0.45, star: 1 },
 };
 // 한 바퀴(0~1) 위의 열쇠 자리: [자리, 모습]. 구간이 바뀌는 언저리에서 앞뒤 모습을 섞는다 (PHASES: 새벽 0~0.125 · 낮 ~0.625 · 해질녘 ~0.75 · 밤 ~1)
-const KEYS = [[0, 'night'], [0.035, 'dawn'], [0.1, 'dawn'], [0.155, 'day'], [0.6, 'day'], [0.655, 'dusk'], [0.72, 'dusk'], [0.78, 'night'], [1, 'night']];
+// 머무는 구간 없이 길게 섞어서 하늘이 늘 조금씩 바뀌게 (실제 서버 기준 한 번 넘어가는 데 2~5분)
+const KEYS = [[0, 'night'], [0.08, 'dawn'], [0.2, 'day'], [0.55, 'day'], [0.68, 'dusk'], [0.86, 'night'], [1, 'night']];
 // 날씨가 하늘에 주는 것: 흐림(회색으로 섞는 정도) · 빛 줄임 · 안개 짙어짐
 const OVERCAST = { clear: 0, rain: 0.35, snow: 0.85, petals: 0, leaves: 0.05 };
 const GRAY = new THREE.Color('#9aa3ad');
@@ -114,9 +115,10 @@ function createFalling(scene) {
   return {
     // cx, cz: 내 자리 (내리는 것은 세상에 떠 있고, 이 둘레 상자 밖으로 나간 것만 반대편으로 옮긴다) · show: 밖에 있어서 보여야 하면 true
     update(dt, t, wx, cx, cz, show) {
-      for (const k of Object.keys(amount)) amount[k] = Math.max(0, Math.min(1, amount[k] + ((show && wx === k ? 1 : 0) - amount[k] > 0 ? 1 : -1) * dt / 2.5));
+      // 날씨가 바뀌면 20초에 걸쳐 조금씩 늘고 준다 (집 안에 들어가면 안 보일 뿐, 양은 그대로)
+      for (const k of Object.keys(amount)) amount[k] = Math.max(0, Math.min(1, amount[k] + ((wx === k ? 1 : 0) - amount[k] > 0 ? 1 : -1) * dt / 20));
       // 비
-      rain.visible = amount.rain > 0.01;
+      rain.visible = show && amount.rain > 0.01;
       if (rain.visible) {
         const n = Math.floor(RAIN_N * amount.rain);
         for (let i = 0; i < n; i++) {
@@ -130,7 +132,7 @@ function createFalling(scene) {
         rainGeo.attributes.position.needsUpdate = true;
       }
       // 눈
-      snow.visible = amount.snow > 0.01;
+      snow.visible = show && amount.snow > 0.01;
       if (snow.visible) {
         const n = Math.floor(SNOW_N * amount.snow);
         for (let i = 0; i < n; i++) {
@@ -145,7 +147,7 @@ function createFalling(scene) {
       }
       // 꽃잎·낙엽: 살랑살랑 옆으로 흔들리며 빙글 돌아 떨어진다
       for (const F of Object.values(flakes)) {
-        F.mesh.visible = amount[F.wk] > 0.01;
+        F.mesh.visible = show && amount[F.wk] > 0.01;
         if (!F.mesh.visible) continue;
         const n = Math.floor(F.n * amount[F.wk]);
         for (let i = 0; i < n; i++) {
@@ -220,8 +222,31 @@ function createStars(scene) {
   // 하늘 배경처럼 맨 먼저(불투명 목록, 구름 -10 보다 앞) 그려, 뒤에 그리는 구름·나무가 모두 덮는다 (투명 목록이면 마을 구름보다 가까워 구름 위에 떴다)
   for (const o of group.children) { o.renderOrder = -11; o.frustumCulled = false; }
   scene.add(group);
+  // 달 둘레는 달빛에 별이 묻힌다: 점마다 색(=밝기)을 달과의 각도로 정한다
+  const glare = [geo, bGeo, lGeo].map((gm) => {
+    const p = gm.attributes.position.array;
+    const c = new Float32Array(p.length).fill(1);
+    gm.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    return { p, c, attr: gm.attributes.color };
+  });
+  for (const m of [small, big, line]) m.vertexColors = true;
+  let glareOn = true;
   return {
     stars: group,
+    // moonDir: 달 방향(단위) · moonK: 달빛 세기 0~1 · reach: 달빛이 별을 덮는 너비 (라디안, 달 가장자리 0.12 밖으로)
+    dimAround(moonDir, moonK, reach) {
+      if (moonK <= 0 && !glareOn) return;
+      glareOn = moonK > 0;
+      for (const g of glare) {
+        for (let i = 0; i < g.p.length; i += 3) {
+          const cos = (g.p[i] * moonDir.x + g.p[i + 1] * moonDir.y + g.p[i + 2] * moonDir.z) / R;
+          const a = Math.acos(Math.min(1, Math.max(-1, cos)));
+          const v = 1 - moonK * (1 - sm(Math.min(1, Math.max(0, (a - 0.12) / reach))));
+          g.c[i] = g.c[i + 1] = g.c[i + 2] = v;
+        }
+        g.attr.needsUpdate = true;
+      }
+    },
     // k: 밤하늘 밝기 0~1 · t: 시간 (밝은 별은 천천히 반짝인다)
     set(k, t) {
       small.opacity = k * 0.9;
@@ -236,6 +261,32 @@ function createStars(scene) {
 // 해는 새벽에 떠서 해질녘에 지고, 달은 해질녘 끝에 떠서 새벽에 진다 (KEYS 의 하늘 색 바뀜과 맞춤)
 const SUN_SPAN = [0, 0.78]; // 해가 지평선 아래에서 아래까지 도는 하루 자리 (지평선 위로는 ~0.06 에 떠서 ~0.72 에 진다)
 const MOON_SPAN = [0.72, 1.06];
+// 달 모양: MOON_DAYS 날에 걸쳐 초승달 → 반달 → 보름달 → 반달 → 그믐달로 조금씩 바뀌고, 그믐달 다음 날은 다시 초승달 (안 보이는 삭은 건너뛴다)
+const MOON_DAYS = 8;
+const moonPhase = (day, tod) => 0.06 + (((day + tod) / MOON_DAYS) % 1) * 0.88; // 0 삭 · 0.5 보름 · 1 삭
+const moonLit = (p) => (1 - Math.cos(p * Math.PI * 2)) / 2; // 빛나는 몫 0~1
+// 달 그림: 빛나는 쪽만 밝게 (더하기 섞기라 검은 곳은 안 보인다). 차는 달은 오른쪽, 기우는 달은 왼쪽이 빛난다
+function drawMoon(g, p) {
+  const lit = moonLit(p), r = 24;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalCompositeOperation = 'source-over';
+  g.clearRect(0, 0, 128, 128);
+  if (p > 0.5) g.setTransform(-1, 0, 0, 1, 128, 0);
+  g.fillStyle = '#f4f1e2';
+  g.beginPath();
+  g.arc(64, 64, r, -Math.PI / 2, Math.PI / 2); // 오른쪽 반
+  g.ellipse(64, 64, r * Math.abs(Math.cos(p * Math.PI * 2)), r, 0, Math.PI / 2, -Math.PI / 2, lit < 0.5); // 빛과 그림자 경계: 초승·그믐은 오른쪽으로, 보름 쪽은 왼쪽으로 부푼다
+  g.fill();
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalCompositeOperation = 'source-atop'; // 달 무늬는 빛나는 곳에만
+  g.fillStyle = 'rgba(180,180,170,0.45)';
+  for (const [x, y, rr] of [[56, 58, 6], [72, 70, 4.5], [66, 52, 3], [54, 74, 3.5]]) { g.beginPath(); g.arc(x, y, rr, 0, Math.PI * 2); g.fill(); }
+  g.globalCompositeOperation = 'destination-over'; // 달무리: 밝을수록 크고 진하게
+  const glow = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  glow.addColorStop(0.3, `rgba(200,215,255,${0.35 * lit})`); glow.addColorStop(1, 'rgba(200,215,255,0)');
+  g.fillStyle = glow; g.fillRect(0, 0, 128, 128);
+  g.globalCompositeOperation = 'source-over';
+}
 function disc(draw) {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
@@ -251,14 +302,9 @@ function createSunMoon(scene) {
     grd.addColorStop(0, 'rgba(255,255,245,1)'); grd.addColorStop(0.22, 'rgba(255,248,215,1)'); grd.addColorStop(0.3, 'rgba(255,230,160,0.55)'); grd.addColorStop(1, 'rgba(255,210,140,0)');
     g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
   });
-  const moonTex = disc((g) => {
-    const glow = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-    glow.addColorStop(0.3, 'rgba(200,215,255,0.35)'); glow.addColorStop(1, 'rgba(200,215,255,0)');
-    g.fillStyle = glow; g.fillRect(0, 0, 128, 128);
-    g.fillStyle = '#f4f1e2'; g.beginPath(); g.arc(64, 64, 24, 0, Math.PI * 2); g.fill();
-    g.fillStyle = 'rgba(180,180,170,0.45)'; // 달 무늬
-    for (const [x, y, r] of [[56, 58, 6], [72, 70, 4.5], [66, 52, 3], [54, 74, 3.5]]) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
-  });
+  const moonTex = disc(() => {});
+  const moonCtx = moonTex.image.getContext('2d');
+  let drawnPhase = -1;
   const mk = (map, size) => {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true }));
     s.scale.setScalar(size);
@@ -267,32 +313,39 @@ function createSunMoon(scene) {
     scene.add(s);
     return s;
   };
-  const sun = mk(sunTex, 26), moon = mk(moonTex, 20);
+  const sun = mk(sunTex, 18), moon = mk(moonTex, 16);
   // 하루 자리 t 가 span 안에서 어디쯤인지 → 하늘 위 방향 (반원) · 높이(라디안)
-  const arc = (t, [a, b], out) => {
+  const arc = (t, [a, b], out, h) => {
     let u = ((t - a) % 1 + 1) % 1 / (b - a);
     if (u > 1) return null;
     const ang = u * Math.PI;
-    const el = -0.1 + Math.sin(ang) * 0.32; // 기본 시점(내려다봄)에서 시점을 올리면 보이는 높이까지만
+    const el = -0.1 + Math.sin(ang) * h; // 기본 시점(내려다봄)에서 시점을 올리면 보이는 높이까지만
     out.set(Math.cos(ang) * Math.cos(el), Math.sin(el), -Math.sin(ang) * Math.cos(el));
     return ang;
   };
   const dSun = new THREE.Vector3(), dMoon = new THREE.Vector3();
+  const api = { moonDir: dMoon, moonK: 0, lit: 1 }; // 별이 달빛에 묻히게 (createStars dimAround)
   const fade = (y) => Math.min(1, Math.max(0, (y + 0.03) / 0.1)); // 지평선 언저리에서 스르르
-  return {
+  return Object.assign(api, {
     // t: 하루 자리 · cam: 카메라 자리 · clear: 흐리지 않은 정도 0~1 · tint: 해 색 (새벽·노을엔 붉게) · out: 햇빛이 올 자리를 채운다
-    update(t, cam, clear, tint, show, out) {
-      const aS = arc(t, SUN_SPAN, dSun), aM = arc(t, MOON_SPAN, dMoon);
+    // day: 지난 날 수 (달 모양)
+    update(t, cam, clear, tint, show, out, day) {
+      const p = moonPhase(day, t); // day 는 t 가 한 바퀴 돌 때 +1 이라 day + t 는 끊김 없이 흐른다
+      api.lit = moonLit(p);
+      const q = Math.round(p * 128) / 128; // 조금씩 바뀔 때만 다시 그린다
+      if (q !== drawnPhase) { drawnPhase = q; drawMoon(moonCtx, q); moonTex.needsUpdate = true; }
+      const aS = arc(t, SUN_SPAN, dSun, 0.32), aM = arc(t, MOON_SPAN, dMoon, 0.22); // 달은 북두칠성 아래로 지나게 낮게
       const kS = aS === null ? 0 : fade(dSun.y), kM = aM === null ? 0 : fade(dMoon.y);
       sun.visible = show && kS > 0.01;
       moon.visible = show && kM > 0.01;
       if (sun.visible) { sun.position.copy(dSun).multiplyScalar(R).add(cam).setY(dSun.y * R); sun.material.opacity = kS * (0.15 + clear * 0.85); sun.material.color.copy(tint).lerp(WHITE, 0.4); }
-      if (moon.visible) { moon.position.copy(dMoon).multiplyScalar(R).add(cam).setY(dMoon.y * R); moon.material.opacity = kM * (0.2 + clear * 0.8); }
+      if (moon.visible) { moon.position.copy(dMoon).multiplyScalar(R).add(cam).setY(dMoon.y * R); moon.material.opacity = kM * (0.2 + clear * 0.8) * (0.4 + 0.6 * api.lit); } // 보름달일수록 밝다
       // 빛이 오는 쪽: 해(없으면 달)가 동→서로 가는 만큼 옆으로 옮기고, 낮게 뜰수록 비스듬히. 앞뒤(z)는 원래처럼 화면 쪽에서 비춰 얼굴이 어둡지 않게
       const ang = aS ?? aM ?? Math.PI / 2;
+      api.moonK = show ? kM : 0;
       return out.set(Math.cos(ang) * 12, 6 + Math.sin(ang) * 11, 6);
     },
-  };
+  });
 }
 const WHITE = new THREE.Color('#ffffff');
 
@@ -329,36 +382,42 @@ export function createWeather(scene, { hemi, sun, cloudMats = [] }) {
     // 나무 잎: 벚꽃잎 날리는 날은 벚꽃나무, 낙엽 날리는 날은 단풍, 눈 오는 날은 잎 위에 눈 (village.js SEASON 에 넣는다)
     trees: { mode: 0, k: 0, snow: 0 },
     // tod: 서버의 하루 자리 0~1 · wx: 날씨 id · me: 내 자리 {x, z} · indoor: 집·가게 안이면 true (안은 늘 낮처럼 밝고 날씨가 없다)
-    update(dt, t, tod, wx, me, camera, indoor) {
-      if (window.__tod != null) tod = window.__tod; // TEMP
-      if (shownTod === null) shownTod = tod;
+    update(dt, t, tod, wx, me, camera, indoor, day = 0) {
+      if (shownTod === null) { shownTod = tod; over = OVERCAST[wx] ?? 0; } // 처음 들어왔을 땐 지금 날씨 그대로
       // 하루 자리는 앞으로만 흐르게 따라간다 (한 바퀴를 넘으면 되감김)
       let d = tod - shownTod;
       if (d < -0.5) d += 1;
       if (d > 0.5) d -= 1;
       shownTod = ((shownTod + d * Math.min(1, dt * 1.5)) % 1 + 1) % 1;
       lookAt(indoor ? PHASE_DAY : shownTod, L);
-      over += ((indoor ? 0 : OVERCAST[wx] ?? 0) - over) * Math.min(1, dt * 0.4);
+      // 흐림은 날씨만 따라 25초에 걸쳐 고르게 바뀐다 (집 안은 흐림 없이 보일 뿐)
+      const goal = OVERCAST[wx] ?? 0;
+      over += Math.max(-dt / 25, Math.min(dt / 25, goal - over));
+      const ov = indoor ? 0 : over;
       // 흐린 날은 회색으로 섞고 빛을 줄인다
-      skyTop.copy(L.top).lerp(GRAY, over * 0.7);
-      skyMid.copy(L.mid).lerp(GRAY, over * 0.6);
-      skyLow.copy(L.low).lerp(GRAY, over * 0.5);
-      fogC.copy(L.fog).lerp(GRAY, over * 0.55);
+      skyTop.copy(L.top).lerp(GRAY, ov * 0.7);
+      skyMid.copy(L.mid).lerp(GRAY, ov * 0.6);
+      skyLow.copy(L.low).lerp(GRAY, ov * 0.5);
+      fogC.copy(L.fog).lerp(GRAY, ov * 0.55);
       scene.fog.color.copy(fogC);
       hemi.color.copy(L.hemi);
       hemi.groundColor.copy(L.ground);
-      hemi.intensity = L.hemiI * (1 - over * 0.3);
+      hemi.intensity = L.hemiI * (1 - ov * 0.3);
       sun.color.copy(L.sun);
-      sun.intensity = L.sunI * (1 - over * 0.55);
-      api.fogMul = 1 + over * 1.6;
+      sun.intensity = L.sunI * (1 - ov * 0.55);
+      api.fogMul = 1 + ov * 1.6;
       // 구름: 밤에는 어둡게, 해질녘엔 노을빛, 흐린 날엔 회색
-      for (const m of cloudMats) m.color.copy(L.hemi).multiplyScalar(Math.min(1, 0.35 + L.hemiI / 1.65 * 0.65)).lerp(GRAY, over * 0.5);
+      for (const m of cloudMats) m.color.copy(L.hemi).multiplyScalar(Math.min(1, 0.35 + L.hemiI / 1.65 * 0.65)).lerp(GRAY, ov * 0.5);
       // 별: 밤에, 흐리면 가려진다
-      sky.set(L.star * (1 - over), t);
-      sunMoon.update(shownTod, camera.position, 1 - over, L.sun, !indoor, lightGoal);
+      sky.set(L.star * (1 - ov), t);
+      sunMoon.update(shownTod, camera.position, 1 - ov, L.sun, !indoor, lightGoal, day);
+      // 밤빛은 달이 찬 만큼: 보름달 밤은 지금처럼, 초승·그믐 밤은 더 어둡게
+      const moonLight = 1 - (indoor ? 0 : L.star) * (1 - sunMoon.lit);
+      sun.intensity *= 0.3 + 0.7 * moonLight;
+      hemi.intensity *= 0.75 + 0.25 * moonLight;
       lightPos.lerp(lightGoal, Math.min(1, dt * 0.8)); // 해 지고 달 뜰 때 반대편으로 휙 넘어가지 않게
       sun.position.copy(indoor ? INDOOR_LIGHT : lightPos);
-      if (sky.stars.visible) { sky.stars.position.set(camera.position.x, 0, camera.position.z); sky.stars.updateMatrixWorld(true); }
+      if (sky.stars.visible) { sky.dimAround(sunMoon.moonDir, sunMoon.moonK * (0.3 + 0.7 * sunMoon.lit), 0.1 + 0.3 * sunMoon.lit); sky.stars.position.set(camera.position.x, 0, camera.position.z); sky.stars.updateMatrixWorld(true); }
       // 하늘 그림은 0.25초마다만 다시 칠한다
       if (t - lastPaint > 0.25) { lastPaint = t; paint(); }
       falling.update(dt, t, wx, me?.x ?? 0, me?.z ?? 0, !indoor && !!me);
@@ -366,7 +425,7 @@ export function createWeather(scene, { hemi, sun, cloudMats = [] }) {
       const tr = api.trees;
       const mode = wx === 'leaves' ? 1 : 0;
       const want = wx === 'petals' || wx === 'leaves' ? 1 : 0;
-      const step = dt / 4;
+      const step = dt / 20; // 나무 색도 20초에 걸쳐
       if (tr.mode !== mode && tr.k > 0) tr.k = Math.max(0, tr.k - step);
       else { tr.mode = mode; tr.k += Math.max(-step, Math.min(step, want - tr.k)); }
       tr.snow += Math.max(-step, Math.min(step, (wx === 'snow' ? 1 : 0) - tr.snow));

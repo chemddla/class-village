@@ -177,6 +177,7 @@ const VillageState = schema({
   online: 'uint8', // 지금 들어와 있는 모든 학생 수 (players 는 보이는 친구만이라 그 수로는 못 센다)
   freeLook: 'boolean',
   tod: 'uint16', // 하루 중 어디쯤인지 (0~9999 = 한 바퀴 0~1, shared/weather.js PHASES: 새벽 → 낮 → 해질녘 → 밤)
+  day: 'uint16', // 서버가 켜진 뒤 지난 날 수 (하루 자리가 한 바퀴 돌 때마다 +1, 달 모양에 쓴다: client/src/weather.js MOON_DAYS)
   wx: 'string', // 지금 날씨 (shared/weather.js WEATHERS id)
   fruitLeft: ['uint8'], // 과일나무마다 남은 과일 개수 (WORLD.fruitTrees 순서)
   drops: { map: Drop }, // 땅에 떨어진 과일·목재: 번호 → 자리
@@ -275,7 +276,9 @@ class VillageRoom extends Room {
     this.setWeather = nextWeather;
     nextWeather('clear');
     this.clock.setInterval(() => {
-      this.state.tod = Math.floor((((Date.now() - this.dayStart) / 1000 / dayLen) % 1) * 10000);
+      const tod = Math.floor((((Date.now() - this.dayStart) / 1000 / dayLen) % 1) * 10000);
+      if (tod < this.state.tod) this.state.day = ((this.state.day ?? 0) + 1) % 65536; // 하루가 넘어감 (setTime 으로 되돌려도 다음 날로 친다)
+      this.state.tod = tod;
       if (Date.now() > this.weatherUntil) nextWeather();
     }, 1000);
     this.setTime = (phase) => { this.dayStart = Date.now() - (PHASE_AT[phase] + 0.01) * dayLen * 1000; }; // 그 구간이 막 시작한 때로
