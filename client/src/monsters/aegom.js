@@ -285,6 +285,26 @@ function smoothTorso(host, other) {
     const a0 = host.geometry.attributes[n];
     geo.setAttribute(n, new THREE.BufferAttribute(new a0.array.constructor(pos.count * a0.itemSize), a0.itemSize, a0.normalized));
   }
+  // 가장 가까운 점 찾기 + 무게 고르기는 무겁다 (곰 하나에 0.1초 넘게, 크롬북은 몇 배): 몸이 같으면 결과도 같으므로 한 번 구한 것을 다시 쓴다.
+  // 던전에 출발할 때마다(판이 바뀔 때마다) 곰을 새로 만들어 화면이 멈췄다
+  let sum = 0;
+  for (const sg of srcs) { const a = sg.attributes.position.array; for (let k = 0; k < a.length; k += 7) sum += a[k] * (k % 13 + 1); }
+  const key = `${srcs.map((sg) => sg.attributes.position.count).join(',')}|${names.join(',')}|${sum.toFixed(6)}`;
+  const hit = TORSO_CACHE.get(key);
+  if (hit) {
+    for (const n of names) geo.attributes[n].array.set(hit[n]);
+  } else {
+    torsoSkin(geo, pos, srcs, names);
+    smoothSkin(geo, SEGS, ROWS + 1);
+    TORSO_CACHE.set(key, Object.fromEntries(names.map((n) => [n, geo.attributes[n].array.slice()])));
+  }
+  geo.computeVertexNormals();
+  host.geometry.dispose();
+  host.geometry = geo;
+  other.visible = false;
+}
+const TORSO_CACHE = new Map(); // 몸 모양 → 몸통 꼭짓점 속성(뼈 번호·무게 등)
+function torsoSkin(geo, pos, srcs, names) {
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
     let best = Infinity, bg = null, bi = 0;
@@ -301,11 +321,6 @@ function smoothTorso(host, other) {
       for (let c = 0; c < to.itemSize; c++) to.array[i * to.itemSize + c] = from.array[bi * from.itemSize + c];
     }
   }
-  smoothSkin(geo, SEGS, ROWS + 1);
-  geo.computeVertexNormals();
-  host.geometry.dispose();
-  host.geometry = geo;
-  other.visible = false;
 }
 // 곰 다리 (곰 단위, 땅 0 기준 · 왼쪽 다리 기준 x 는 바깥쪽이 큼): 발바닥 높이 0 → 몸통 속 top 까지
 // 안쪽 선은 곧게, 바깥 선은 발에서 위로 갈수록 몸통 옆까지 벌어짐 · 앞 선은 거의 곧게, 뒤 선은 비스듬히 엉덩이 쪽으로

@@ -329,7 +329,7 @@ export function instancedCells(group, items, make, init, { tall, lo, near = LOD_
     const mesh = make(ids.length);
     ids.forEach((i, j) => { slot[i] = { mesh, j }; init(mesh, j, i); });
     mesh.computeBoundingSphere();
-    cullCurved(mesh.boundingSphere);
+    cullCurved(mesh.boundingSphere, mesh);
     for (const o of mesh.children) if (o.isInstancedMesh) o.boundingSphere = mesh.boundingSphere; // 외곽선도 같은 공으로
     group.add(mesh);
     if (tall !== undefined) farCells.push({ mesh, s: mesh.boundingSphere, tall, r: mesh.boundingSphere.radius, lods: lo && [mesh.geometry, ...[].concat(lo)], near }); // r: 지평선만큼 늘리기 전 반지름
@@ -337,10 +337,14 @@ export function instancedCells(group, items, make, init, { tall, lo, near = LOD_
   return slot;
 }
 // 둘레 공 s 를 매 장면 둥근 지평선에 맞춰 늘릴 목록에 올린다 (cullCells 가 고친다)
-function cullCurved(s) { cellSpheres.push({ s, y: s.center.y, r: s.radius }); }
+// mesh: 주면 그 묶음(마을·들판·던전)이 숨어 있는 동안 건너뛴다
+function cullCurved(s, mesh = null) { cellSpheres.push({ s, y: s.center.y, r: s.radius, mesh }); }
+// 칸이 든 묶음이 숨어 있으면(다른 맵에 있음) 셈을 건너뛴다: 마을·들판·던전 칸을 매 장면 모두 훑었다. 다시 보이면 그 장면부터 다시 센다
+const hiddenMap = (mesh) => mesh?.parent && !mesh.parent.visible;
 // 매 장면: 그릴 때 둥근 지평선만큼 내려가므로(멀수록 많이, 십수 m까지) 둘레 공도 그만큼 아래로 늘려야 멀리서 내려와 화면에 드는 것이 빠지지 않는다
 export function cullCells() {
-  for (const { s, y, r } of cellSpheres) {
+  for (const { s, y, r, mesh } of cellSpheres) {
+    if (hiddenMap(mesh)) continue;
     const { x, z } = s.center;
     const drop = Math.max(curveOnly(x, z), curveOnly(x + r, z), curveOnly(x - r, z), curveOnly(x, z + r), curveOnly(x, z - r)) * 1.5; // 칸 안 가장 많이 내려가는 곳 (어림 + 여유)
     s.center.y = y - drop / 2 + TERRAIN.max / 2; // 언덕만큼 위로도 늘린다
@@ -348,6 +352,7 @@ export function cullCells() {
   }
   const { x: cx, y: cz } = CURVE.center;
   for (const { mesh, s, tall, r, lods, near } of farCells) {
+    if (hiddenMap(mesh)) continue;
     const d = Math.hypot(s.center.x - cx, s.center.z - cz);
     mesh.visible = d - r < VIEW.reach + tall; // r: 원래 반지름 (s.radius 는 지평선만큼 아래로 늘린 것이라 멀수록 수십 m 커져 가로 거리 판정에는 맞지 않다)
     if (lods) swapLod(mesh, lods, d - r > LOD_FAR ? 2 : !LINES.on || d - r > near ? 1 : 0); // 가벼운 모드(외곽선 끔): 가까운 칸도 한 단계 거친 모양 (가까운 나무 잎이 마을 삼각형의 1/4 이었다)
@@ -359,7 +364,7 @@ export function cullCells() {
 export function cullMesh(mesh, tall = 3) {
   mesh.geometry.computeBoundingSphere();
   const s = mesh.geometry.boundingSphere;
-  cullCurved(s);
+  cullCurved(s, mesh);
   for (const o of mesh.children) if (o.isMesh) { o.geometry.boundingSphere = s; }
   farCells.push({ mesh, s, tall, r: s.radius });
   return mesh;

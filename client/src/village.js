@@ -392,7 +392,8 @@ const ROUND_BLOBS = [
 // seg: 공 하나의 [가로, 세로] 칸 수 (멀리 있는 나무는 FAR_SEG 로 거칠게)
 export const FAR_SEG = [8, 6];
 const VERY_FAR_SEG = [6, 4]; // LOD_FAR 보다 먼 나무
-export function roundCanopy(seed = 7, BLOBS = ROUND_BLOBS, top = 3.1, seg = [14, 10]) {
+// 가까운 나무 기본 칸 수: [14, 10] → [12, 8] (2026-12-06: 마을 한 장면 삼각형 76만 개 중 가까운 나무 잎이 가장 컸다. 툰 명암·외곽선이라 차이가 거의 안 보인다)
+export function roundCanopy(seed = 7, BLOBS = ROUND_BLOBS, top = 3.1, seg = [12, 8]) {
   const parts = BLOBS.map(([x, y, z, r]) => {
     const g = new THREE.SphereGeometry(r, ...seg).translate(x, y, z); // 잎 덩어리 7개 × 나무 수십 그루 × 외곽선: 칸 수가 곧 장면 무게 (번호(index)를 남겨 맞닿은 꼭짓점을 한 번만 계산)
     g.deleteAttribute('uv');
@@ -523,7 +524,7 @@ function pineTier(yb, h, R, turn, bright, M = 33) {
   return meshFrom(verts, colors, index);
 }
 
-export function pineCanopy(seed = 11, M = 33) {
+export function pineCanopy(seed = 11, M = 24) { // 가까운 나무 갈래 수 33 → 24 (삼각형 약 4분의 1 덜기, roundCanopy 와 같은 까닭). 3의 배수여야 뾰족한 끝이 고르게 돈다
   const rand = seeded(seed);
   const tiers = [[0.95, 1.0, 1.08], [1.55, 0.95, 0.9], [2.12, 0.88, 0.72], [2.65, 0.8, 0.52], [3.12, 0.72, 0.32]];
   const g = mergeGeometries(tiers.map(([yb, h, R], i) => pineTier(yb, h, R, rand() * 6.28, 0.92 + i * 0.03, M)));
@@ -2993,9 +2994,12 @@ export function buildVillage(scene, { low = false } = {}) {
     update(dt, t, frustum) {
       TIME.value = t;
       cullCells();
-      river.update(t);
-      clouds(dt);
-      sea(t);
+      if (group.visible) { // 마을 땅에 붙은 것(강·구름·바다·포탈)은 마을에 있을 때만 (들판·던전에서도 매 장면 돌았다)
+        river.update(t);
+        clouds(dt);
+        sea(t);
+        portal.update(t);
+      }
       fishShadows.update(dt, t);
       balloons.update(dt);
       shots.update(dt);
@@ -3006,7 +3010,6 @@ export function buildVillage(scene, { low = false } = {}) {
       rocks.update(dt);
       holes.update(dt, frustum);
       plants.update(dt);
-      portal.update(t);
     },
   };
 }

@@ -1359,14 +1359,18 @@ let monNearAt = 0;
 const monById = (id) => plazaMonsters.find((m) => m.id === id) ?? fieldMonsters.find((m) => m.id === id) ?? villageMonsters.find((m) => m.id === id) ?? dungeonMonsters.find((m) => m.id === id);
 // 몬스터가 상대할 수 있는 학생: 나와 같은 맵에 있는 학생들 (다른 학생은 화면에 그리는 자리로)
 const monCtx = { sid: null, people: [] };
+const monSpots = [];
 function monPeople() {
   monCtx.sid = room?.sessionId ?? null;
   monCtx.people.length = 0;
   if (!room) return null;
-  if (me) monCtx.people.push({ sid: room.sessionId, x: me.x, z: me.z });
+  // 칸은 다시 쓴다 (몬스터는 이 목록을 그 장면 안에서만 본다): 매 장면 학생 수만큼 새 물체를 만들지 않게
+  let k = 0;
+  const put = (sid, x, z) => { const p = monSpots[k++] ??= { sid: null, x: 0, z: 0 }; p.sid = sid; p.x = x; p.z = z; monCtx.people.push(p); };
+  if (me) put(room.sessionId, me.x, me.z);
   for (const [sid, o] of others) {
     const c = o.char;
-    if (c.root.parent && inField(c.x, c.z) === onField) monCtx.people.push({ sid, x: c.x, z: c.z });
+    if (c.root.parent && inField(c.x, c.z) === onField) put(sid, c.x, c.z);
   }
   return monCtx;
 }
@@ -2598,8 +2602,12 @@ function netBlocked([x, y, z], solid) {
 // 판정은 학생마다 자기 화면에서 한다 (몽둥이와 같은 방식)
 const BONK_R = 0.45; // 머리 가운데에서 이만큼 안에 채가 들어오면 맞음 (머리 반지름 약 0.4m + 그물 테 두께)
 const headPos = new THREE.Vector3();
+const bonkChars = []; // checkNetBonks 가 매 장면 다시 쓴다
 function checkNetBonks() {
-  const chars = [me, ...[...others.values()].map((o) => o.char)].filter(Boolean);
+  const chars = bonkChars;
+  chars.length = 0;
+  if (me) chars.push(me);
+  for (const o of others.values()) chars.push(o.char);
   for (const c of chars) {
     if (!c.current?.startsWith('net') || c.netBonked || !c.netSegs?.length) continue;
     if (c === me && local.netBlocked) continue;
@@ -3733,6 +3741,12 @@ const warmJobs = [
     c.villager.equip(tool);
     warmCompile(c.root);
   }),
+  // 휘두르기 자국 (fx.js Trail): 꼭짓점 색·투명·양면이라 셰이더가 따로다. 안 하면 누군가 처음 휘두르는 순간 화면이 멈칫한다
+  () => {
+    const t = FX.trail();
+    warmChars.push({ root: t.mesh }); // 붙잡아 둔다 (준비가 끝나면 장면에서 뺀다)
+    warmCompile(t.mesh);
+  },
   // 몬스터 기술 낙서(똑딱이 볼펜 낙서 monsters/ttok.js · 크레용 낙서 kkreyong.js · 연필 점 낙서 plaza-monsters.js createMarks)는
   // 기술을 쓸 때 재질을 새로 만들고 흐려지면 버린다. 같은 꼴 재질로 셰이더를 미리 만들어 둔다 (셰이더가 갈리는 것만 맞추면 된다: 그림 유무·양면·여럿 그리기)
   () => {
@@ -5148,6 +5162,9 @@ function uncover() {
 }
 let firstDrawn = false;
 const viewMatrix = new THREE.Matrix4();
+const lookV = new THREE.Vector3(); // 카메라가 바라보는 점 (매 장면 다시 씀)
+const mapChars = []; // 미니맵에 보일 친구 (매 장면 다시 씀)
+const NO_DOTS = [];
 const viewSphere = new THREE.Sphere(new THREE.Vector3(), 3); // 캐릭터 + 머리 위 이름·든 물건·휘두른 궤적
 const FAR_ANIM = 9;
 const MON_FAR_ANIM = 15; // 화면 안 몬스터도 이보다 멀면 두 장면에 한 번만 움직인다 (가까이서 덤비는 몬스터는 늘 매 장면)
@@ -5264,14 +5281,17 @@ function frame() {
   dungeon.update(now / 1000, realDt);
   if (onDungeon) {
     for (let n = 0; n < 2 && dgQueue.length; n++) dgMake(dgQueue.shift());
-    for (const m of [...dungeonMonsters]) if (m.gone) dgRemove(m); // 쓰러져 사라짐: 다시 나타나지 않는다
+    for (let i = dungeonMonsters.length; i--;) if (dungeonMonsters[i].gone) dgRemove(dungeonMonsters[i]); // 쓰러져 사라짐: 다시 나타나지 않는다 (뒤에서부터: 빼도 차례가 안 꼬인다)
   }
   if (me && roomAt(me.x, me.z) !== inRoom) showRoom(roomAt(me.x, me.z));
   race.update(now / 1000);
   if (me && inRace(me.x, me.z) !== onRace) showRace(!onRace);
   duel.update(now / 1000);
   // 체력이 가득한데 꽂힌 지 1.5초 넘은 화살은 뺀다: 다시 일어날 때 알림을 놓쳐도 (맞으면 체력은 금방 준다)
-  if (onArena && me) for (const [sid, c] of [[room?.sessionId, me], ...[...others].map(([id, o]) => [id, o.char])]) if (duel.fullHp(sid)) arrows.unstick(c.root, 1500);
+  if (onArena && me) {
+    if (duel.fullHp(room?.sessionId)) arrows.unstick(me.root, 1500);
+    for (const [sid, o] of others) if (duel.fullHp(sid)) arrows.unstick(o.char.root, 1500);
+  }
   if (me && inArena(me.x, me.z) !== onArena) showArena(!onArena);
 
   if (me) updateMe(dt);
@@ -5317,7 +5337,7 @@ function frame() {
   }
   // 낮게 내릴수록 바라보는 점을 위로 올려 고개를 든다 (0.3 이상에선 예전 그대로)
   const lookUp = Math.max(0, CAM_LOOKUP_FROM - cam.pitch) * CAM_LOOKUP_GAIN;
-  const normalLook = new THREE.Vector3(camTarget.x, 0.8 + camLift + Math.tan(lookUp) * d, camTarget.z);
+  const normalLook = lookV.set(camTarget.x, 0.8 + camLift + Math.tan(lookUp) * d, camTarget.z);
   camera.lookAt(normalLook);
   slingCamera(normalLook, realDt); // 새총을 겨누는 동안은 어깨 뒤 조준 시점으로
   fitCamera(); // 피팅룸: 거울 쪽에서 정면으로
@@ -5434,9 +5454,11 @@ function frame() {
   FX.update(dt);
   updateShows(dt);
 
-  for (const label of onDungeon ? dungeon.labels : onField ? field.labels : [...village.labels, ...homes.labels, ...race.labels, ...duel.labels]) {
-    const b = label.userData.base;
-    label.position.set(b.x, b.y - curveDrop(b.x, b.z), b.z);
+  for (const list of onDungeon ? [dungeon.labels] : onField ? [field.labels] : [village.labels, homes.labels, race.labels, duel.labels]) {
+    for (const label of list) {
+      const b = label.userData.base;
+      label.position.set(b.x, b.y - curveDrop(b.x, b.z), b.z);
+    }
   }
 
   const rT0 = performance.now();
@@ -5471,7 +5493,14 @@ function frame() {
     me.setParty(duel.tag(room?.sessionId));
   }
   guideTick(realDt); // 길 안내 노란 화살표
-  if (me && !$id('minimap').classList.contains('hidden')) minimap.draw(me, [...others].filter(([sid]) => !onArena || duel.ally(sid)).map(([, o]) => o.char), cam.yaw, onArena ? [] : party.dots()); // 대결장: 상대 팀은 미니맵에 안 보인다
+  if (me) {
+    const dots = onArena ? NO_DOTS : party.dots(); // 미니맵이 숨어 있어도 부른다: 파티원 이름표 색도 여기서 맞춘다
+    if (!$id('minimap').classList.contains('hidden')) { // 숨긴 미니맵(던전·집 안)은 그리지 않는다
+      mapChars.length = 0;
+      for (const [sid, o] of others) if (!onArena || duel.ally(sid)) mapChars.push(o.char); // 대결장: 상대 팀은 미니맵에 안 보인다
+      minimap.draw(me, mapChars, cam.yaw, dots);
+    }
+  }
 
   trackPerf(rawDt, behindLoading);
   const fEnd = performance.now();

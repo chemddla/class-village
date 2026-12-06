@@ -80,22 +80,25 @@ class Pool {
 
 // ── 휘두르기 궤적 / 공중제비 잔상: 두 점(a: 안쪽, b: 바깥쪽)을 매 장면 받아 반투명 띠로 잇는다 ──
 const SUB = 4; // 표본 사이를 곡선으로 몇 칸 나눌지 (빠른 휘두르기는 몇 장면뿐이라 각지지 않게)
+const XYZ = ['x', 'y', 'z'];
 function cr(p0, p1, p2, p3, t, out) {
   const t2 = t * t;
   const t3 = t2 * t;
-  for (const k of ['x', 'y', 'z']) {
+  for (const k of XYZ) {
     out[k] = 0.5 * ((2 * p1[k]) + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2
       + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3);
   }
   return out;
 }
 
+const TA = new THREE.Vector3(), TB = new THREE.Vector3(), TC = new THREE.Vector3(); // 자국 계산용 (매 장면 새로 만들지 않게)
 export class Trail {
   constructor(scene, { life = 0.15, color = 0xffffff, alpha = 0.7, max = 24 } = {}) {
     this.life = life;
     this.alpha = alpha;
     this.max = max;
     this.samples = [];
+    this.spare = []; // 지난 표본 칸 (다시 씀)
     const verts = (max - 1) * SUB + 1;
     this.pos = new Float32Array(verts * 2 * 3);
     this.col = new Float32Array(verts * 2 * 4);
@@ -121,25 +124,27 @@ export class Trail {
   push(t, a, b) {
     const last = this.samples[this.samples.length - 1];
     if (last && last.t === t) return; // 히트스톱 중에는 같은 표본을 또 넣지 않음
-    this.samples.push({ t, a: a.clone(), b: b.clone() });
-    if (this.samples.length > this.max) this.samples.shift();
+    // 표본 칸은 다시 쓴다 (휘두르는 동안 매 장면 새 물체를 만들지 않게)
+    const s = this.samples.length >= this.max ? this.samples.shift() : this.spare.pop() ?? { t: 0, a: new THREE.Vector3(), b: new THREE.Vector3() };
+    s.t = t; s.a.copy(a); s.b.copy(b);
+    this.samples.push(s);
   }
 
   update(t) {
     const S = this.samples;
-    while (S.length && t - S[0].t > this.life) S.shift();
+    while (S.length && t - S[0].t > this.life) this.spare.push(S.shift());
     const geo = this.mesh.geometry;
     if (S.length < 2) { geo.setDrawRange(0, 0); return; }
     let v = 0;
-    const tmpA = new THREE.Vector3();
-    const tmpB = new THREE.Vector3();
+    const P = this.pos, C = this.col, { r, g, b } = this.rgb;
     const put = (A, B, st) => {
       const fade = Math.max(0, 1 - (t - st) / this.life);
       // 끝으로 갈수록(오래된 쪽) 가늘어지도록 안쪽 점을 바깥으로 당긴다
-      const inner = tmpA.copy(A).lerp(B, (1 - fade) * 0.8);
-      this.pos.set([inner.x, inner.y, inner.z, B.x, B.y, B.z], v * 6);
-      const { r, g, b } = this.rgb;
-      this.col.set([r, g, b, fade * this.alpha * 0.25, r, g, b, fade * this.alpha], v * 8);
+      const inner = TA.copy(A).lerp(B, (1 - fade) * 0.8);
+      const p = v * 6, c = v * 8;
+      P[p] = inner.x; P[p + 1] = inner.y; P[p + 2] = inner.z; P[p + 3] = B.x; P[p + 4] = B.y; P[p + 5] = B.z;
+      C[c] = r; C[c + 1] = g; C[c + 2] = b; C[c + 3] = fade * this.alpha * 0.25;
+      C[c + 4] = r; C[c + 5] = g; C[c + 6] = b; C[c + 7] = fade * this.alpha;
       v++;
     };
     for (let i = 0; i < S.length - 1; i++) {
@@ -149,7 +154,7 @@ export class Trail {
       const p3 = S[Math.min(S.length - 1, i + 2)];
       for (let j = 0; j < SUB; j++) {
         const f = j / SUB;
-        put(cr(p0.a, p1.a, p2.a, p3.a, f, tmpB.clone()), cr(p0.b, p1.b, p2.b, p3.b, f, new THREE.Vector3()), p1.t + (p2.t - p1.t) * f);
+        put(cr(p0.a, p1.a, p2.a, p3.a, f, TB), cr(p0.b, p1.b, p2.b, p3.b, f, TC), p1.t + (p2.t - p1.t) * f);
       }
     }
     const L = S[S.length - 1];
