@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { BALLOON, WORLD, TREES_DOWN, LIFE_SPOTS, RIVER_HALF_WIDTH, riverCenterZ, ANIM, waterNear, waterAt, BOB_AHEAD, inField, FIELD_POND, ROCKS_GONE, MINE_REACH } from '../../shared/world.js';
 import { toon, swayToon, addOutline } from './materials.js';
-import { roundCanopy, trunkGeometry } from './village.js';
+import { roundCanopy, trunkGeometry, seasonLeaves } from './village.js';
 
 const REACH = 1.8; // 대상까지 이만큼 안이면 가능 (m)
 // 도구 → 동작, 대상 이름(안내 문구용)
@@ -115,7 +115,7 @@ export function buildLifeSpots(scene) {
     o.position.set(s.x, 0, s.z);
     // 마을 나무와 같은 몽글몽글한 나무 (조금 작게)
     const trunk = new THREE.Mesh(trunkGeometry().scale(0.85, 0.85, 0.85), toon(0xc0905c));
-    const leaves = new THREE.Mesh(roundCanopy().scale(0.85, 0.85, 0.85), swayToon(0x7fc456, { vertexColors: true }));
+    const leaves = new THREE.Mesh(roundCanopy().scale(0.85, 0.85, 0.85), seasonLeaves(swayToon(0x7fc456, { vertexColors: true })));
     o.add(trunk, leaves);
     addOutline(trunk, 0.025);
     addOutline(leaves, 0.025, { sway: true }); // 마을 나무처럼 잎이 살랑 흔들림

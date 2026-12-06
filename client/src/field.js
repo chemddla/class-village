@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { FIELD, FIELD_MAP, FIELD_POND, FIELD_MONSTERS, PORTALS, fieldEdge } from '../../shared/world.js';
 import { propParts } from './props.js';
 import { toon, windToon, swayToon, reedToon, basic, paint, vertexColorToon, addOutline, curveDrop, CURVE, VIEW, TREE_TALL, instancedCells, tiled, swapLod, farLines, LOD_NEAR, LINES } from './materials.js';
-import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, FAR_SEG, reedClump } from './village.js';
+import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, FAR_SEG, reedClump, seasonLeaves } from './village.js';
 import { buildPortal } from './portal.js';
 
 const MEADOW_A = new THREE.Color(0xbfe08a); // 햇볕 드는 연두 풀밭 (마을보다 밝고 노르스름)
@@ -127,7 +127,7 @@ function buildTrees(group, low) {
   const trunkGeo = trunkGeometry();
   const farTrunk = trunkGeometry(true);
   const trunkMat = toon(0xb98a58);
-  const leafMat = swayToon(0xffffff, { vertexColors: true });
+  const leafMat = seasonLeaves(swayToon(0xffffff, { vertexColors: true })); // 날씨 따라 벚꽃·단풍·눈 (village.js SEASON)
   const canopies = [roundCanopy(), pineCanopy(), ovalCanopy()];
   const farCanopies = [roundCanopy(7, undefined, 3.1, FAR_SEG), null, ovalCanopy(FAR_SEG)]; // 멀리 있는 칸의 거친 잎 (swapLod)
   // 칸마다 '화면에 드는지' 볼 둘레 공: 나무는 그릴 때 둥근 지평선만큼 내려가므로(멀수록 많이, 십수 m까지) 공도 그만큼 아래로 늘려야

@@ -17,7 +17,7 @@ import { createClothesView, renderMannequin, renderFitting, renderWardrobe } fro
 import { createSalonView, createSalonQuiz } from './salon.js';
 import { ownList, SHOP_REACH, SHOP_COUNTER, WORKBENCH, GOOD_BY_ID, RECIPE_BY_ID, itemName, bagRoom, bagSlots, bagUsed, fullText, BAG_INF } from '../../shared/shop.js';
 import { LOOT, LOOT_BY_ID, dgBoxDiff, DG_BOX } from '../../shared/loot.js';
-import { buildVillage, fishModel, bugModel, treePerch } from './village.js';
+import { buildVillage, fishModel, bugModel, treePerch, SEASON } from './village.js';
 import { buildField } from './field.js';
 import { Character, actTime, LAND, BOW_SLAM_LAND } from './character.js';
 import { BOW_PITCH, BOW_STRIKE, DIVE, DASH_RATE, DAGGER_CHARGE, WHIRL, GALE, bowDrawn } from './villager/actions.js';
@@ -33,6 +33,8 @@ import { inDungeon, dgSlot, DG, DG_SLOTS, DG_CREEK, creekAt, creekHalf, DG_MOBS,
 import { createDuel, coverRay } from './duel.js';
 import { createFpsBow } from './fps-bow.js';
 import { createClouds } from './clouds.js';
+import { createWeather } from './weather.js';
+import { phaseOf, WEATHER_BY_ID } from '../../shared/weather.js';
 import { createDecorView, renderDecorPanel } from './decor.js';
 import { DECOR_BY_ID, DECOR_BENCH, decorSolid, seatNear, SPOT_BY_ID } from '../../shared/decor.js';
 import { inArena, DUEL_AMMO, duelDamage, CLIMB, climbHeight } from '../../shared/duel.js';
@@ -131,10 +133,13 @@ scene.background = (() => {
 // 거리 안개: 가까운 곳은 또렷하고 맵 가장자리로 갈수록 하늘과 자연스럽게 섞임
 scene.fog = new THREE.FogExp2(FOG_COLOR, FOG_DENSITY);
 const clouds = createClouds(scene); // 하늘 구름 (client/src/clouds.js)
-scene.add(new THREE.HemisphereLight(0xfff6ec, 0x9cc98a, 1.65));
+const hemi = new THREE.HemisphereLight(0xfff6ec, 0x9cc98a, 1.65);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff3dc, 2.0); // 살짝 따뜻한 햇빛
 sun.position.set(8, 15, 6);
 scene.add(sun);
+// 하루 시간(새벽·낮·해질녘·밤)과 날씨(비·눈·벚꽃잎·낙엽): 하늘·빛·안개·구름 색을 바꾸고 흩날리는 것을 그린다 (client/src/weather.js)
+const weather = createWeather(scene, { hemi, sun, cloudMat: clouds.material });
 FX.init(scene);
 
 const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 150);
@@ -5301,6 +5306,16 @@ function updateHole() {
   HOLE.center.set((holeV.x * 0.5 + 0.5) * holeSize.x, (holeV.y * 0.5 + 0.5) * holeSize.y,
     1.3 * holeSize.y * 0.5 / (Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * Math.max(depth, 0.5))); // 반지름 약 1.3m
 }
+// 오른쪽 위 작은 알림판: 지금 하루 시간과 날씨 (바뀔 때만 다시 쓴다)
+const skyPill = $id('sky');
+let skyText = '';
+function showSky() {
+  if (!room?.state) return;
+  const ph = phaseOf((room.state.tod ?? 0) / 10000);
+  const w = WEATHER_BY_ID[room.state.wx] ?? WEATHER_BY_ID.clear;
+  const text = `${ph.icon} ${ph.name} · ${w.icon} ${w.name}`;
+  if (text !== skyText) { skyText = text; skyPill.textContent = text; }
+}
 function frame() {
   const rawDt = clock.getDelta();
   const realDt = Math.min(rawDt, 0.05);
@@ -5419,7 +5434,7 @@ function frame() {
   local.crouchK = (local.crouchK ?? 0) + ((local.crouch ? 1 : 0) - (local.crouchK ?? 0)) * Math.min(1, realDt * 12); // 앉고 일어설 때 눈높이가 부드럽게
   fpsBow.update(realDt, { on: fps, moving: fps && input.read().mag > 0, ready: local.arrows > 0 && !local.reloadAt, draw: fpsDraw() });
   // 멀리 볼수록 안개를 옅게 (멀리 빼도 내 주변이 뿌옇게 되지 않게)
-  scene.fog.density = FOG_DENSITY / Math.max(1, cam.zoom * camScale) * (onArena ? 0.35 : 1); // 대결장: 맵이 넓어 멀리까지 보이게
+  scene.fog.density = FOG_DENSITY / Math.max(1, cam.zoom * camScale) * (onArena ? 0.35 : 1) * weather.fogMul; // 대결장: 맵이 넓어 멀리까지 보이게 · 비·눈 오는 날은 짙게
   setCurveCenter(camTarget.x, camTarget.z, cam.yaw);
   // 둥근 지평선의 중심을 정한 뒤에 캐릭터를 내린다 (한 프레임 늦으면 걸을 때 발이 땅과 어긋남)
   // 그물이 턱 막히면 내 캐릭터만 잠깐 그 자세로 멈췄다가 휘두르기를 그만둔다 (세상과 카메라는 그대로 흘러 렉처럼 보이지 않는다)
@@ -5507,6 +5522,9 @@ function frame() {
   const tex0 = renderer.info.memory.textures;
   const geo0 = renderer.info.memory.geometries;
   clouds.update(now / 1000, camera);
+  weather.update(realDt, now / 1000, (room?.state.tod ?? 3500) / 10000, room?.state.wx || 'clear', me, camera, inRoom !== 0);
+  showSky();
+  SEASON.mode.value = weather.trees.mode; SEASON.k.value = weather.trees.k; SEASON.snow.value = weather.trees.snow;
   decorView.tick(realDt, decorRiders()); // 마을 꾸밈: 새로 생긴 것은 뿅 · 불빛은 둥실 · 그네·시소는 탄 사람과 함께 움직인다
   // 자리 계산은 위에서 보이기·자리를 다 정한 뒤에 한 번 (꾸밈 뿅·그네도 같은 장면에 맞는 자리로 그려진다)
   for (const o of scene.children) if (o.visible) o.updateMatrixWorld(true); // 숨긴 것 아래는 건너뜀 (scene.matrixWorldAutoUpdate 끔)
