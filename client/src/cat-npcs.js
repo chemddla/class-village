@@ -109,6 +109,7 @@ function makeCat(def) {
   holder.add(v.root);
   c.toon();
   c.npc = true;
+  c.labelY = 1.7; // 고양이는 키가 작아(머리 꼭대기 1.42m) 이름표를 낮춘다
   return c;
 }
 
@@ -516,12 +517,18 @@ export function createCatNpcs(parent) {
           if (!startStep(cat)) endJob(cat);
         }
       }
+      // 화면 밖·먼 고양이는 몇 장면에 한 번만 자세를 계산한다 (그동안 흐른 시간을 모아서): 한 마리 0.3ms 라 다섯이면 크다. animEvery 는 main.js 가 정한다
+      cat.lag = (cat.lag ?? 0) + dt;
+      cat.tick = (cat.tick ?? cats.indexOf(cat)) + 1; // 처음 값을 고양이마다 달리해 같은 장면에 몰리지 않게
+      if (cat.tick % (char.animEvery ?? 1)) continue;
+      const step = Math.min(cat.lag, 0.25);
+      cat.lag = 0;
       // 지난 장면에 더한 고개 돌림을 먼저 빼 둔다: 동작이 머리를 지금 값에서 목표로 서서히 옮기는 식이면, 빼지 않을 때 계속 쌓인다
       const head = char.villager.rig.head;
       head.rotation.y -= cat.headAdd ?? 0;
-      char.update(dt);
+      char.update(step);
       updateCatBody(char.villager.rig, char.time);
-      cat.headYaw = THREE.MathUtils.lerp(cat.headYaw ?? 0, headYaw, Math.min(1, dt * 6));
+      cat.headYaw = THREE.MathUtils.lerp(cat.headYaw ?? 0, headYaw, Math.min(1, step * 6));
       cat.headAdd = cat.headYaw;
       head.rotation.y += cat.headAdd;
     }

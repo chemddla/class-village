@@ -176,6 +176,7 @@ export class Character {
     this.root.add(shadow);
 
     this.label = makeLabel(name);
+    this.labelY = LABEL_Y; // 머리 위 이름표 높이 (키 작은 캐릭터는 낮춘다: cat-npcs.js)
     this.label.position.y = LABEL_Y;
     this.root.add(this.label);
     this.inParty = false;
@@ -262,7 +263,7 @@ export class Character {
     this.bubble = new THREE.Sprite(src.material.clone());
     this.bubble.scale.copy(src.scale);
     this.bubble.renderOrder = src.renderOrder;
-    this.bubble.position.y = LABEL_Y + 0.2 + this.bubble.scale.y / 2;
+    this.bubble.position.y = this.labelY + 0.2 + this.bubble.scale.y / 2;
     this.bubbleT = secs;
     this.root.add(this.bubble);
   }
@@ -348,8 +349,8 @@ export class Character {
       } else if (this.pelvisY0 != null) lift = y - this.pelvisY0 - TUCK_DROP * spin;
     }
     lift = Math.max(0, lift);
-    this.label.position.y = LABEL_Y + lift;
-    if (this.bubble) this.bubble.position.y = LABEL_Y + 0.2 + this.bubble.scale.y / 2 + lift;
+    this.label.position.y = this.labelY + lift;
+    if (this.bubble) this.bubble.position.y = this.labelY + 0.2 + this.bubble.scale.y / 2 + lift;
     this.updateCuffs(this.current === 'cuffed');
     this.updateFossilStone(this.current === 'fossilShow' ? this.actSec / ACTIONS.fossilShow.duration : -1);
   }

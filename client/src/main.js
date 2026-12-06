@@ -5486,7 +5486,9 @@ function frame() {
     for (const { char } of catNpcs.cats) {
       viewSphere.center.set(char.x, 1, char.z);
       char.root.visible = viewFrustum.intersectsSphere(viewSphere);
-      const lines = !noLines && Math.hypot(char.x - camTarget.x, char.z - camTarget.z) < LINE_FAR + (char.noLine ? 0 : 2);
+      const far = Math.hypot(char.x - camTarget.x, char.z - camTarget.z);
+      char.animEvery = !char.root.visible ? 4 : far > FAR_ANIM ? 2 : 1; // 자세 계산 간격 (cat-npcs.js)
+      const lines = !noLines && far < LINE_FAR + (char.noLine ? 0 : 2);
       if (lines === !!char.noLine) char.setOutline(lines);
     }
     catNpcs.update(dt, catPeople);
