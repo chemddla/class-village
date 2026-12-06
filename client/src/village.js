@@ -111,7 +111,7 @@ function buildBridge() {
       parts.push(paint(post, 0xa8764a));
     }
   }
-  return new THREE.Mesh(mergeGeometries(parts), vertexColorToon);
+  return addOutline(new THREE.Mesh(mergeGeometries(parts), vertexColorToon), 0.025); // 마을 건물·새 다리와 같은 두께 윤곽선
 }
 
 // 시드 난수 (화면 장식용: 늘 같은 자리)
