@@ -247,6 +247,7 @@ function fixNormals(P) {
 // 그 둘레의 동그라미 점들도 하나씩 겉면에 투영해 살짝(겹칠 만큼만) 띄운다. 까만 눈 + 반짝 점
 // 돌려주는 값: 눈 가운데에 놓인 묶음 둘 (깜빡일 때 위아래로 납작하게)
 const EYE_GEO = new Map();
+const EYE_MAT = new Map(); // 색|거칠기 → 재질
 function paintEyes(P, skin, shapeKey) {
   P.g.updateMatrixWorld(true);
   skin.skeleton.update(); // 넓힌 머리·목 뼈가 빛 검사에 들어가게
@@ -298,7 +299,10 @@ function paintEyes(P, skin, shapeKey) {
         geo.computeVertexNormals();
         EYE_GEO.set(key, geo);
       }
-      const m = mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: parent === grp ? 0.35 : 0.8, side: THREE.DoubleSide }), parent, '눈');
+      const rough = parent === grp ? 0.35 : 0.8;
+      const mk = `${color}|${rough}`; // 같은 색 재질은 함께 쓴다: 그래야 batchRigid 가 눈 조각들을 한 메시로 묶는다 (짹짹이 하나에 눈만 그리기 10회였다)
+      if (!EYE_MAT.has(mk)) EYE_MAT.set(mk, new THREE.MeshStandardMaterial({ color, roughness: rough, side: THREE.DoubleSide }));
+      const m = mesh(geo, EYE_MAT.get(mk), parent, '눈');
       m.castShadow = false;
       m.userData.noOutline = true;
       return m;

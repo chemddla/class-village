@@ -971,7 +971,8 @@ function buildMeadow(group, { low = false } = {}) {
   instancedCells(group, roses, (n) => addOutline(new THREE.InstancedMesh(roseHeads(1), roseMat, n), 0.012), (mesh, j, i) => {
     mesh.setMatrixAt(j, rPose(i));
     mesh.setColorAt(j, roseColor[roses[i].c]);
-  }, { tall: 0, lo: [roseHeads(2), roseHeads(3)], near: 5, far: 20 }); // 손바닥만 한 꽃이라 바로 곁 칸만 곱게, 20m 밖은 봉오리만 (멀리 보이는 장미가 마을 삼각형의 1/7이었다)
+  }, { tall: 0, lo: [roseHeads(2), roseHeads(3)], near: 5, far: 20, cell: 15 }); // 손바닥만 한 꽃이라 바로 곁 칸만 곱게, 20m 밖은 봉오리만 (멀리 보이는 장미가 마을 삼각형의 1/7이었다)
+  // cell 15m: 30m 칸이면 광장 포탈 앞에 설 때 둘레 장미가 통째로 가장 고운 모양이라 외곽선까지 장면 삼각형의 1/3 (32만 개)이었다
 }
 
 
