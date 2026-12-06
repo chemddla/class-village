@@ -13,7 +13,7 @@ const LOOKS = {
 // 한 바퀴(0~1) 위의 열쇠 자리: [자리, 모습]. 구간이 바뀌는 언저리에서 앞뒤 모습을 섞는다 (PHASES: 새벽 0~0.125 · 낮 ~0.625 · 해질녘 ~0.75 · 밤 ~1)
 const KEYS = [[0, 'night'], [0.035, 'dawn'], [0.1, 'dawn'], [0.155, 'day'], [0.6, 'day'], [0.655, 'dusk'], [0.72, 'dusk'], [0.78, 'night'], [1, 'night']];
 // 날씨가 하늘에 주는 것: 흐림(회색으로 섞는 정도) · 빛 줄임 · 안개 짙어짐
-const OVERCAST = { clear: 0, rain: 0.45, snow: 0.3, petals: 0, leaves: 0.05 };
+const OVERCAST = { clear: 0, rain: 0.35, snow: 0.3, petals: 0, leaves: 0.05 };
 const GRAY = new THREE.Color('#9aa3ad');
 
 const col = (h) => new THREE.Color(h);
@@ -65,12 +65,12 @@ function leafGeometry(kind) {
 
 function createFalling(scene) {
   // 비: 비스듬한 짧은 줄
-  const RAIN_N = 1100;
+  const RAIN_N = 520; // 추적추적: 듬성듬성 가는 빗줄기
   const rainPos = new Float32Array(RAIN_N * 6);
   const rainGeo = new THREE.BufferGeometry();
   rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
-  const rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0xa9c6e6, transparent: true, opacity: 0.85, depthWrite: false }));
-  const rainP = Array.from({ length: RAIN_N }, () => [rand(-BOX.r, BOX.r), rand(0, BOX.h), rand(-BOX.r, BOX.r), rand(14, 19)]);
+  const rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0x9dbde0, transparent: true, opacity: 0.72, depthWrite: false }));
+  const rainP = Array.from({ length: RAIN_N }, () => [rand(-BOX.r, BOX.r), rand(0, BOX.h), rand(-BOX.r, BOX.r), rand(8, 11)]);
   // 눈: 둥근 점
   const SNOW_N = 900;
   const snowPos = new Float32Array(SNOW_N * 3);
@@ -80,7 +80,7 @@ function createFalling(scene) {
   const snowP = Array.from({ length: SNOW_N }, () => [rand(-BOX.r, BOX.r), rand(0, BOX.h), rand(-BOX.r, BOX.r), rand(0.8, 1.5), rand(0, 6.28)]);
   // 벚꽃잎·낙엽: 빙글빙글 도는 작은 판
   const flakes = {};
-  for (const [kind, n, colors] of [['petals', 520, [0xffc4d6, 0xffb0c8, 0xffd9e4, 0xfff0f4]], ['leaves', 420, [0xe0782f, 0xc9502c, 0xe9a93a, 0xb8743a, 0xd99a2b]]]) {
+  for (const [kind, n, colors] of [['petals', 260, [0xffc4d6, 0xffb0c8, 0xffd9e4, 0xfff0f4]], ['leaves', 170, [0xe0782f, 0xc9502c, 0xe9a93a, 0xb8743a, 0xd99a2b]]]) {
     const mesh = new THREE.InstancedMesh(leafGeometry(kind), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false }), n);
     const c = new THREE.Color();
     for (let i = 0; i < n; i++) mesh.setColorAt(i, c.set(colors[i % colors.length]));
@@ -91,9 +91,10 @@ function createFalling(scene) {
   for (const o of [rain, snow, flakes.petals.mesh, flakes.leaves.mesh]) { o.frustumCulled = false; o.visible = false; o.renderOrder = 5; scene.add(o); }
   const amount = { rain: 0, snow: 0, petals: 0, leaves: 0 }; // 지금 내리는 양 0~1 (바뀔 때 스르르)
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p3 = new THREE.Vector3(), s3 = new THREE.Vector3();
-  const wrap = (v, half) => ((v + half) % (half * 2) + half * 2) % (half * 2) - half; // 내 둘레 상자 안으로 되감기
+  const wrap = (v, half) => ((v + half) % (half * 2) + half * 2) % (half * 2) - half;
+  const near = (v, c) => c + wrap(v - c, BOX.r); // 세상 자리를 내 둘레 상자 안으로 되감기 (멀어진 것만 반대편으로 옮겨진다)
   return {
-    // cx, cz: 내 자리 · wind: 바람 쪽 (x) · show: 밖에 있어서 보여야 하면 true
+    // cx, cz: 내 자리 (내리는 것은 세상에 떠 있고, 이 둘레 상자 밖으로 나간 것만 반대편으로 옮긴다) · show: 밖에 있어서 보여야 하면 true
     update(dt, t, wx, cx, cz, show) {
       for (const k of Object.keys(amount)) amount[k] = Math.max(0, Math.min(1, amount[k] + ((show && wx === k ? 1 : 0) - amount[k] > 0 ? 1 : -1) * dt / 2.5));
       // 비
@@ -103,9 +104,9 @@ function createFalling(scene) {
         for (let i = 0; i < n; i++) {
           const r = rainP[i];
           r[1] -= r[3] * dt;
-          if (r[1] < 0) { r[1] += BOX.h; r[0] = rand(-BOX.r, BOX.r); r[2] = rand(-BOX.r, BOX.r); }
-          const x = cx + r[0], z = cz + r[2]; // 내 둘레 자리 (나를 따라다닌다)
-          rainPos.set([x, r[1], z, x + 0.08, r[1] + 0.7, z], i * 6);
+          if (r[1] < 0) { r[1] += BOX.h; r[0] = cx + rand(-BOX.r, BOX.r); r[2] = cz + rand(-BOX.r, BOX.r); }
+          r[0] = near(r[0], cx); r[2] = near(r[2], cz); // 세상에 떠 있는 자리 (나를 따라오지 않고, 내 둘레 밖으로 나가면 반대편으로)
+          rainPos.set([r[0], r[1], r[2], r[0] + 0.04, r[1] + 0.5, r[2]], i * 6);
         }
         rainGeo.setDrawRange(0, n * 2);
         rainGeo.attributes.position.needsUpdate = true;
@@ -118,8 +119,8 @@ function createFalling(scene) {
           const f = snowP[i];
           f[1] -= f[3] * dt;
           if (f[1] < 0) f[1] += BOX.h;
-          const sway = Math.sin(t * 0.9 + f[4]) * 0.5;
-          snowPos.set([cx + wrap(f[0] + sway, BOX.r), f[1], cz + f[2]], i * 3);
+          f[0] = near(f[0], cx); f[2] = near(f[2], cz); // 세상에 떠 있는 자리 (걸어도 눈송이는 제자리에서 내린다)
+          snowPos.set([f[0] + Math.sin(t * 0.9 + f[4]) * 0.5, f[1], f[2]], i * 3);
         }
         snowGeo.setDrawRange(0, n);
         snowGeo.attributes.position.needsUpdate = true;
@@ -136,8 +137,8 @@ function createFalling(scene) {
           f.x += (Math.sin(t * 0.7 + f.ph) * 0.6 + 0.35) * dt; // 바람에 살짝 한쪽으로
           if (f.y < 0) f.y += BOX.h;
           e.set(t * f.spin + f.ph, t * f.spin * 0.7, Math.sin(t + f.ph) * 0.8);
-          f.x = wrap(f.x, BOX.r);
-          p3.set(cx + f.x, f.y, cz + f.z);
+          f.x = near(f.x, cx); f.z = near(f.z, cz); // 세상에 떠 있는 자리
+          p3.set(f.x, f.y, f.z);
           F.mesh.setMatrixAt(i, m4.compose(p3, q.setFromEuler(e), s3.setScalar(f.s)));
         }
         F.mesh.count = n;
@@ -147,24 +148,62 @@ function createFalling(scene) {
   };
 }
 
-// 밤하늘 별: 카메라 둘레 큰 반구에 점을 흩뿌린다 (빛·안개 없이)
+// 밤하늘 별: 카메라 둘레 큰 반구(카메라 먼 끝 바로 안쪽)에 점을 흩뿌린다. 빛·안개 없이, 깊이 검사로 땅·나무·건물 뒤에 가린다
+// 기본 시점은 땅을 내려다봐서, 둥글게 휜 지평선 너머로 보이는 낮은 하늘에도 별을 둔다 (땅에 가린 별은 땅이 덮어 그린다)
+// 별자리: 밝은 별을 선으로 이어 모양을 만든다. 시점을 어디로 돌려도 하나쯤 보이게 둘레에 고루, 나무·지붕보다 높이 둔다 (시점을 위로 올려 보면 보인다)
+// 점 목록은 [가로, 세로] (별자리 안 자리, 오른쪽·위가 +) · 선은 [점 번호, 점 번호]
+const CONSTELLATIONS = [
+  { name: '북두칠성', az: -1.57, el: 0.24, s: 0.05, pts: [[-3, 0.6], [-2, 0.9], [-1, 0.7], [0, 0.4], [0.5, -0.6], [1.9, -0.7], [2.1, 0.5]], lines: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 3]] },
+  { name: '카시오페이아', az: -0.75, el: 0.34, s: 0.045, pts: [[-2, 0.8], [-1, -0.4], [0, 0.3], [1, -0.6], [2, 0.6]], lines: [[0, 1], [1, 2], [2, 3], [3, 4]] },
+  { name: '오리온', az: -2.45, el: 0.3, s: 0.045, pts: [[-1.2, 1.6], [1.1, 1.8], [-0.45, 0.05], [0, 0], [0.45, -0.05], [-1.1, -1.7], [1.2, -1.5]], lines: [[0, 2], [1, 4], [2, 3], [3, 4], [2, 5], [4, 6], [0, 1]] },
+  { name: '백조자리', az: 0.7, el: 0.34, s: 0.05, pts: [[0, 2], [0, 0.9], [0, -0.2], [0, -1.5], [-1.5, 0.4], [1.5, 0.6]], lines: [[0, 1], [1, 2], [2, 3], [4, 1], [1, 5]] },
+  { name: '전갈자리', az: 2.3, el: 0.24, s: 0.045, pts: [[-2.4, 1.2], [-1.9, 0.6], [-2.3, 0], [-1.1, 0.2], [-0.2, -0.2], [0.6, -0.9], [1.6, -1.1], [2.3, -0.6], [2.6, 0.1]], lines: [[0, 1], [1, 2], [1, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8]] },
+];
 function createStars(scene) {
-  const N = 500;
+  const R = 130;
+  const at = (az, el, out, i) => out.set([Math.cos(az) * Math.cos(el) * R, Math.sin(el) * R, Math.sin(az) * Math.cos(el) * R], i * 3);
+  const group = new THREE.Group();
+  const dot = roundDot();
+  // 작은 별: 지평선 아래쪽(휜 땅 너머로 보이는 하늘)부터 꼭대기까지
+  const N = 900;
   const pos = new Float32Array(N * 3);
-  for (let i = 0; i < N; i++) {
-    const a = Math.random() * Math.PI * 2;
-    const h = 0.12 + Math.random() * 0.85; // 지평선 바로 위부터 꼭대기까지
-    const r = 130;
-    pos.set([Math.cos(a) * Math.cos(h) * r, Math.sin(h) * r, Math.sin(a) * Math.cos(h) * r], i * 3);
-  }
+  for (let i = 0; i < N; i++) at(Math.random() * Math.PI * 2, -0.35 + Math.random() ** 1.4 * 1.3, pos, i);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const mat = new THREE.PointsMaterial({ size: 1.4, sizeAttenuation: true, map: roundDot(), transparent: true, depthWrite: false, depthTest: false, fog: false, color: 0xfff8e0 });
-  const stars = new THREE.Points(geo, mat);
-  stars.renderOrder = -9;
-  stars.frustumCulled = false;
-  scene.add(stars);
-  return { stars, mat };
+  const small = new THREE.PointsMaterial({ size: 1.1, map: dot, transparent: true, depthWrite: false, fog: false, color: 0xfff8e0 });
+  group.add(new THREE.Points(geo, small));
+  // 별자리: 밝은 별 + 잇는 선
+  const bright = [];
+  const lines = [];
+  for (const c of CONSTELLATIONS) {
+    const P = c.pts.map(([u, v]) => [c.az + u * c.s, c.el + v * c.s]);
+    for (const p of P) bright.push(p);
+    for (const [i, j] of c.lines) lines.push(P[i], P[j]);
+  }
+  const bPos = new Float32Array(bright.length * 3);
+  bright.forEach(([az, el], i) => at(az, el, bPos, i));
+  const bGeo = new THREE.BufferGeometry();
+  bGeo.setAttribute('position', new THREE.BufferAttribute(bPos, 3));
+  const big = new THREE.PointsMaterial({ size: 3.2, map: dot, transparent: true, depthWrite: false, fog: false, color: 0xfff3c4 });
+  group.add(new THREE.Points(bGeo, big));
+  const lPos = new Float32Array(lines.length * 3);
+  lines.forEach(([az, el], i) => at(az, el, lPos, i));
+  const lGeo = new THREE.BufferGeometry();
+  lGeo.setAttribute('position', new THREE.BufferAttribute(lPos, 3));
+  const line = new THREE.LineBasicMaterial({ color: 0xb9ccff, transparent: true, depthWrite: false, fog: false });
+  group.add(new THREE.LineSegments(lGeo, line));
+  for (const o of group.children) { o.renderOrder = -9; o.frustumCulled = false; }
+  scene.add(group);
+  return {
+    stars: group,
+    // k: 밤하늘 밝기 0~1 · t: 시간 (밝은 별은 천천히 반짝인다)
+    set(k, t) {
+      small.opacity = k * 0.9;
+      big.opacity = k * (0.85 + Math.sin(t * 2.1) * 0.15);
+      line.opacity = k * 0.35;
+      group.visible = k > 0.02;
+    },
+  };
 }
 
 // scene: 장면 · hemi·sun: 하늘빛·햇빛 · cloudMat: 구름 재질 (색을 바꾼다). 매 장면 update 로 바꾼다
@@ -178,7 +217,7 @@ export function createWeather(scene, { hemi, sun, cloudMat }) {
   tex.colorSpace = THREE.SRGBColorSpace;
   scene.background = tex;
   const falling = createFalling(scene);
-  const { stars, mat: starMat } = createStars(scene);
+  const sky = createStars(scene);
   const L = {}; // 지금 모습
   let shownTod = null; // 그려 둔 하루 자리 (서버 값을 스르르 따라간다)
   let over = 0; // 지금 흐림 정도 (날씨 따라 스르르)
@@ -222,9 +261,8 @@ export function createWeather(scene, { hemi, sun, cloudMat }) {
       // 구름: 밤에는 어둡게, 해질녘엔 노을빛, 흐린 날엔 회색
       cloudMat?.color.copy(L.hemi).multiplyScalar(Math.min(1, 0.35 + L.hemiI / 1.65 * 0.65)).lerp(GRAY, over * 0.5);
       // 별: 밤에, 흐리면 가려진다
-      starMat.opacity = L.star * (1 - over);
-      stars.visible = starMat.opacity > 0.02;
-      if (stars.visible) { stars.position.set(camera.position.x, 0, camera.position.z); stars.updateMatrixWorld(true); }
+      sky.set(L.star * (1 - over), t);
+      if (sky.stars.visible) { sky.stars.position.set(camera.position.x, 0, camera.position.z); sky.stars.updateMatrixWorld(true); }
       // 하늘 그림은 0.25초마다만 다시 칠한다
       if (t - lastPaint > 0.25) { lastPaint = t; paint(); }
       falling.update(dt, t, wx, me?.x ?? 0, me?.z ?? 0, !indoor && !!me);

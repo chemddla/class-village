@@ -45,7 +45,7 @@ export function createClouds(scene) {
     g.translate(Math.sin(a) * CLOUD.r, THREE.MathUtils.lerp(CLOUD.y[0], CLOUD.y[1], rnd(i + 90)), Math.cos(a) * CLOUD.r);
     all.push(g);
   }
-  const mesh = new THREE.Mesh(mergeGeometries(all), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, depthWrite: false, depthTest: false }));
+  const mesh = new THREE.Mesh(mergeGeometries(all), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, depthWrite: true, depthTest: false })); // 깊이는 남겨 밤하늘 별이 구름 뒤에 가린다
   mesh.renderOrder = -10; // 하늘 바로 위: 다른 것보다 먼저 그려 뒤에 깔린다
   mesh.frustumCulled = false;
   scene.add(mesh);
