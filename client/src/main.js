@@ -46,6 +46,7 @@ import { setCurveCenter, setCurveStrength, CURVE_STRENGTH, curveDrop, terrainH, 
 import { FX } from './fx.js';
 import { canvasTexture, setMaxAnisotropy } from './villager/textures.js';
 import { createPlazaMonsters } from './monsters/plaza-monsters.js';
+import { createCatNpcs } from './cat-npcs.js';
 import { createChulBoss } from './monsters/chul.js';
 import { createAegomBoss } from './monsters/aegom.js';
 import { createArrows } from './arrows.js';
@@ -179,6 +180,8 @@ addEventListener('resize', resize);
 resize();
 
 const village = buildVillage(scene, { low: LOW });
+const catNpcs = createCatNpcs(village.group); // 광장 둘레를 돌아다니는 앞치마 고양이들 (마을 그룹에 붙어 들판에서는 함께 숨는다)
+const catPeople = []; // 고양이가 쳐다볼 캐릭터 (나·다른 학생): 매 장면 같은 배열을 다시 쓴다
 // 마을 공동 건설: 서버가 보내 주는 상태(villageBuild)대로 건물 터를 그리고, 다 지은 건물·새 다리를 막힘 판정에 넣는다
 const buildSites = createBuildSites(scene);
 let villageBuild = null;
@@ -5463,6 +5466,12 @@ function frame() {
     if ((frameNo + nth++) % 2 && far > FAR_ANIM) continue;
     char.update(Math.min(char.lag, 0.1)); // 화면 밖에 오래 있다 돌아왔으면 한꺼번에 넘기지 않는다
     char.lag = 0;
+  }
+  if (village.group.visible) {
+    catPeople.length = 0;
+    if (me) catPeople.push(me);
+    for (const { char } of others.values()) catPeople.push(char);
+    catNpcs.update(dt, catPeople);
   }
   if (me) clothesView.update(me.x, me.z); // 옷가게 마네킹: 가까운 것만 이름표
   checkNetBonks(); // 다른 학생들도 움직인 뒤에

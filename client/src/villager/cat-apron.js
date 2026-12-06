@@ -266,8 +266,11 @@ function attach(parent, geo, mat, name, line = 0.0055) {
 const metalMat = (style) => new THREE.MeshStandardMaterial({ color: style.metal, metalness: 0.75, roughness: 0.32 });
 
 // 세계 좌표로 만든 앞판을 몸통 뼈대에 그대로 입힌다: 정점마다 가장 가까운 몸통·엉덩이 정점의 뼈 가중치를 빌려 와,
-// 가슴은 몸통을 따라, 허리 아래는 골반을 따라, 그 사이는 몸처럼 부드럽게 휜다 (위아래가 따로 놀아 끊기지 않게)
-function skinToBody(geo, torso, hips, mat, name) {
+// 가슴은 몸통을 따라, 허리 아래는 골반을 따라, 그 사이는 몸처럼 부드럽게 휜다 (위아래가 따로 놀아 끊기지 않게).
+// 치마 아랫부분은 두 다리(엉덩이 관절)도 함께 따라간다: 걸을 때 앞으로 나온 다리가 치마를 뚫고 나오지 않게,
+// 그 다리 앞의 천이 같이 들린다. 아래로 갈수록 다리를 더 따르고, 가운데는 두 다리를 반씩 따른다
+const LEG_FOLLOW = 0.6; // 밑단에서 다리를 따르는 몫
+function skinToBody(geo, rig, torso, hips, mat, name) {
   const src = [];
   const v = new THREE.Vector3();
   for (const m of [torso, hips]) {
@@ -278,7 +281,15 @@ function skinToBody(geo, torso, hips, mat, name) {
       src.push([v.x, v.y, v.z, m.geometry.attributes.skinIndex, m.geometry.attributes.skinWeight, i]);
     }
   }
-  const sk = torso.skeleton;
+  // 몸통 뼈대 + 두 엉덩이 관절. 엉덩이 관절의 묶는 자세는 지금 골반과 같게 잡아, 다리를 안 움직이면 골반과 똑같이 따라간다
+  const sk0 = torso.skeleton;
+  const pelvisBone = sk0.bones.indexOf(rig.pelvis) >= 0 ? sk0.bones.indexOf(rig.pelvis) : 0;
+  const pelvisNow = new THREE.Matrix4().multiplyMatrices(sk0.bones[pelvisBone].matrixWorld, sk0.boneInverses[pelvisBone]);
+  const legInv = (hip) => hip.matrixWorld.clone().invert().multiply(pelvisNow);
+  const sk = new THREE.Skeleton([...sk0.bones, rig.hipR, rig.hipL], [...sk0.boneInverses.map((b) => b.clone()), legInv(rig.hipR), legInv(rig.hipL)]);
+  const IR = sk0.bones.length, IL = IR + 1;
+  const xR = Math.sign(rig.hipR.getWorldPosition(new THREE.Vector3()).x) || -1; // 오른 다리가 있는 쪽 (x 부호)
+  const hipY = rig.hipR.getWorldPosition(new THREE.Vector3()).y;
   const p = geo.attributes.position;
   const n = p.count;
   const sIdx = new Uint16Array(n * 4), sW = new Float32Array(n * 4);
@@ -291,14 +302,19 @@ function skinToBody(geo, torso, hips, mat, name) {
       const d = (s[0] - v.x) ** 2 + (s[1] - v.y) ** 2 + (s[2] - v.z) ** 2;
       if (d < bd) { bd = d; best = s; }
     }
+    // 몸 가중치는 큰 것 둘만 남기고, 나머지 두 자리에 두 다리를 넣는다
+    const own = [0, 1, 2, 3].map((k) => [best[3].getComponent(best[5], k), best[4].getComponent(best[5], k)]).sort((a, b) => b[1] - a[1]).slice(0, 2);
+    const sum = own[0][1] + own[1][1] || 1;
+    const leg = LEG_FOLLOW * THREE.MathUtils.smoothstep(hipY - v.y, 0.0, 0.09); // 엉덩이 관절 높이부터 아래로 갈수록
+    const toR = THREE.MathUtils.smoothstep(v.x * xR, -0.1, 0.1); // 오른 다리 쪽일수록 (천 폭 전체에 걸쳐 천천히 바뀌어 가운데가 찢어진 듯 벌어지지 않게)
+    const W = [[own[0][0], (own[0][1] / sum) * (1 - leg)], [own[1][0], (own[1][1] / sum) * (1 - leg)], [IR, leg * toR], [IL, leg * (1 - toR)]];
     S.set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-    for (let k = 0; k < 4; k++) {
-      const bi = best[3].getComponent(best[5], k), w = best[4].getComponent(best[5], k);
+    W.forEach(([bi, w], k) => {
       sIdx[i * 4 + k] = bi; sW[i * 4 + k] = w;
-      if (!w) continue;
+      if (!w) return;
       B.multiplyMatrices(sk.bones[bi].matrixWorld, sk.boneInverses[bi]);
       for (let e = 0; e < 16; e++) S.elements[e] += w * B.elements[e];
-    }
+    });
     // 지금 자세의 휨을 되돌린 자리(묶을 때 자세)에 둔다: 그리면 다시 휘어 지금 자리로 온다
     full.copy(torso.bindMatrixInverse).multiply(S).multiply(torso.bindMatrix).invert();
     v.applyMatrix4(invWorld).applyMatrix4(full);
@@ -424,7 +440,7 @@ function buildFront(rig, style, torso, hips, legs) {
   }, 11);
   // 어깨끈이 걸릴 윗단 양끝 (바깥면 점)
   const corners = [1, cols - 2].map((j) => at(0, j, THICK).add(new THREE.Vector3(0, -0.008, 0)));
-  skinToBody(geo, torso, hips, new THREE.MeshStandardMaterial({ map, roughness: 0.95 }), '앞치마');
+  skinToBody(geo, rig, torso, hips, new THREE.MeshStandardMaterial({ map, roughness: 0.95 }), '앞치마');
   return corners;
 }
 
