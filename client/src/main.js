@@ -16,7 +16,7 @@ import { CLOTH_BY_ID, clothesDay, clothesStock, clothList, wearLook } from '../.
 import { createClothesView, renderMannequin, renderFitting, renderWardrobe } from './clothes.js';
 import { createSalonView, createSalonQuiz } from './salon.js';
 import { ownList, SHOP_REACH, SHOP_COUNTER, WORKBENCH, GOOD_BY_ID, RECIPE_BY_ID, itemName, bagRoom, bagSlots, bagUsed, fullText, BAG_INF } from '../../shared/shop.js';
-import { LOOT, LOOT_BY_ID } from '../../shared/loot.js';
+import { LOOT, LOOT_BY_ID, dgBoxDiff, DG_BOX } from '../../shared/loot.js';
 import { buildVillage, fishModel, bugModel, treePerch } from './village.js';
 import { buildField } from './field.js';
 import { Character, actTime, LAND, BOW_SLAM_LAND } from './character.js';
@@ -1228,7 +1228,10 @@ function dgFill() {
   const k = dungeon.slot;
   const d = dungeon.diff;
   const n = dungeon.crowd;
-  for (const m of [...dungeonMonsters]) if (m.dgSlot !== k || m.dgDiff !== d || m.dgN !== n || dgDead.has(m.dgI)) dgRemove(m);
+  for (const m of [...dungeonMonsters]) {
+    if (m.dgSlot !== k || m.dgDiff !== d || m.dgN !== n) dgRemove(m);
+    else if (dgDead.has(m.dgI)) { if (m.die && !m.gone) m.die(); else dgRemove(m); } // 보스는 쓰러짐 동작을 다 보여 준 뒤(gone) 아래 update 에서 치움
+  }
   dgQueue.length = 0;
   if (!onDungeon || k < 0 || d < 0 || !dungeon.started) return;
   const have = new Set(dungeonMonsters.map((m) => m.dgI));
@@ -1243,8 +1246,8 @@ function dgMake(i) {
   const at = dgWorld(k, d.dx, d.dz);
   if (d.boss) { // 곰굴 보스 애기곰: 굴 안쪽에서 입구 쪽(+z)을 보고 잠. 곰굴 빈터가 싸움터
     const zn = DG_ZONES[d.zone];
-    const b = createAegomBoss(scene, { ...monsterOpts, id: dgMobId(k, i), x: at.x, z: at.z, heading: 0, arena: { ...dgWorld(k, zn.dx, zn.dz), r: zn.r }, lv: dgMobLv(i, diff), hpMul: dgMobMul(i, n),
-      onSlow: honeySlow });
+    const b = createAegomBoss(scene, { ...monsterOpts, id: dgMobId(k, i), x: at.x, z: at.z, heading: 0, arena: { ...dgWorld(k, zn.dx, zn.dz), r: zn.r }, lv: dgMobLv(i, diff), diff, hpMul: dgMobMul(i, n),
+      onSlow: honeySlow, onPush: wavePush });
     Object.assign(b, { dgI: i, dgSlot: k, dgDiff: diff, dgN: n });
     b.root.visible = onDungeon;
     dungeonMonsters.push(b);
@@ -1258,6 +1261,14 @@ function dgMake(i) {
 }
 // 애기곰의 꿀 웅덩이를 밟음: sec 초 동안 걸음이 느려진다 (처음 밟을 때만 알림)
 const HONEY_SLOW = 0.5;
+// 애기곰이 깨어나며 낸 파동에 밀려남: (x, z) 에서 바깥쪽으로 dist m 만큼 미끄러짐 (아프지 않음)
+const PUSH_TIME = 0.45;
+function wavePush(x, z, dist) {
+  if (!me) return;
+  if (local.fishing) stopFishing();
+  const rot = Math.hypot(me.x - x, me.z - z) > 0.01 ? Math.atan2(me.x - x, me.z - z) : Math.random() * Math.PI * 2;
+  local.push = { rot, dist, t: 0 };
+}
 function honeySlow(sec) {
   const now = performance.now();
   if (!(local.slowUntil > now)) toast('🍯 끈적끈적 꿀을 밟았어요! 잠깐 느려져요');
@@ -3368,7 +3379,7 @@ const input = createInput({
       const site = !d && !onField && nearSite(me.x, me.z); // 공사 표지판 앞: 공사 창을 열고 닫는다
       if (site) { if (buildOpen === site) closeBuild(); else openBuild(site); return; }
       const t = d ? null : findFruit(me.x, me.z);
-      if (!d && !t && nearDrop(me.x, me.z, true)) { toast('이 부산물은 그 몬스터를 때린 친구만 주울 수 있어요'); return; }
+      if (!d && !t && nearDrop(me.x, me.z, true)) { toast(dgBoxDiff(drops.get(nearDrop(me.x, me.z, true).id)?.f) >= 0 ? '다른 친구의 보상 상자예요. 내 상자를 찾아 열어요' : '이 부산물은 그 몬스터를 때린 친구만 주울 수 있어요'); return; }
       if (!d && !t) { toast('나무에 바짝 붙어서 X를 눌러 봐요. 흔들면 목재가 떨어져요 (과일나무는 과일도)'); return; }
       const item = d && drops.get(d.id)?.f;
       if (d && bagRoom(bag, item, myBl) <= 0) { toast(fullText(bag, item, WOOD_BY_ID[item]?.name ?? STONE_BY_ID[item]?.name ?? FOSSIL_BY_ID[item]?.name ?? LOOT_BY_ID[item]?.name ?? FRUIT_NAMES[item])); return; }
@@ -4020,7 +4031,10 @@ function attach(r) {
       const l = LOOT_BY_ID[d.f];
       if (l && me && Math.hypot(me.x - x, me.z - z) < 8) toast(`🐾 ${pen.stats.name}이(가) ${l.icon} ${l.name}을(를) 떨어뜨렸어요! 주워 보세요`);
     }
-    if (d.o && dropsReady) { // 쓰러뜨린 몬스터의 부산물: 몸 높이에서 툭 떨어진다 (때린 학생에게만 알림)
+    if (dgBoxDiff(d.f) >= 0 && dropsReady) { // 애기곰 보상 상자: 쓰러진 자리 위에서 쿵 떨어진다 (내 상자일 때만 알림)
+      from = [x, 2.2, z];
+      if (mayGrab({ d })) toast(`${DG_BOX.icon} ${DG_BOX.name}가 나타났어요! 다가가서 X로 열어 봐요`);
+    } else if (d.o && dropsReady) { // 쓰러뜨린 몬스터의 부산물: 몸 높이에서 툭 떨어진다 (때린 학생에게만 알림)
       from = [x, 0.6, z];
       const l = LOOT_BY_ID[d.f];
       if (l && mayGrab({ d })) toast(`${l.icon} ${iga(l.name)} 떨어졌어요! X로 주워요`);
@@ -4123,6 +4137,11 @@ function attach(r) {
     FX.burst('star', 22, px, py, pz, { spread: Math.PI, power: 1.6 });
     FX.burst('leaf', 16, px, py, pz, { spread: Math.PI, power: 1.2 }); // 색종이처럼 팔랑
     if (sid === r.sessionId) toast('🎈 팡! 선물 상자가 떨어졌어요. 주워 보세요');
+  });
+  r.onMessage('dgBox', ([kind, item, n, money, xp]) => {
+    if (kind === 'full') { toast(`${DG_BOX.icon} 가방이 꽉 차서 보상 상자를 열 수 없어요`); return; }
+    toast(`${DG_BOX.icon} 보상 상자를 열었어요! ${itemName(item)} ${n}개 · ${money}C · 경험치 +${xp}`);
+    FX.burst('star', 24, me.x, 0.6, me.z, { spread: Math.PI, power: 1.5 });
   });
   r.onMessage('gift', ([kind, item, n, tier = 0]) => {
     if (kind === 'full') { toast('🎁 가방이 꽉 차서 선물 상자를 열 수 없어요'); return; }
@@ -4641,6 +4660,18 @@ function updateMe(dt) {
     const [nx, nz] = resolveMove(me.x, me.z, me.x + Math.sin(r) * step, me.z + Math.cos(r) * step, lifeSpots.length ? [...LIFE_COLLIDERS] : []);
     me.setPose(nx, nz, me.targetRot);
   }
+  if (local.push) { // 파동에 밀려나는 동안: 방향키가 듣지 않고 바깥쪽으로 쭉 미끄러짐 (처음 빠르고 점점 느려짐)
+    const p = local.push;
+    const k0 = 1 - (1 - Math.min(1, p.t / PUSH_TIME)) ** 2;
+    p.t += dt;
+    const k1 = 1 - (1 - Math.min(1, p.t / PUSH_TIME)) ** 2;
+    const step = (k1 - k0) * p.dist;
+    const extra = lifeSpots.length ? [...LIFE_COLLIDERS] : [];
+    for (const m of hereMonsters()) extra.push(...m.colliders());
+    const [nx, nz] = resolveMove(me.x, me.z, me.x + Math.sin(p.rot) * step, me.z + Math.cos(p.rot) * step, extra);
+    me.setPose(nx, nz, me.targetRot);
+    if (p.t >= PUSH_TIME) local.push = null;
+  } else
   if (local.dodge > 0) {
     const extra = lifeSpots.length ? [...LIFE_COLLIDERS] : [];
     for (const m of hereMonsters()) extra.push(...m.colliders());
@@ -4923,7 +4954,7 @@ function updateMe(dt) {
     const seatHere = !grab && !door && !onField && !inRoom && !local.sitting && !!villageBuild && !!seatNear(me.x, me.z, villageBuild.decor, takenSeats()); // 마을 꾸밈 의자 앞
     if (seatHere) ui.pickBtn.classList.remove('hidden');
     if (chairNear) ui.pickBtn.classList.remove('hidden');
-    const label = catchable ? '🤲<span>X 잡기</span>' : door?.visit ? (door.out ? '🚪<span>X 나가기</span>' : `${door.visit === 'salon' ? '💇' : '👗'}<span>X ${VISITS[door.visit].name} 들어가기</span>`) : dollNear ? '👗<span>X 옷 보기</span>' : wardrobeNear ? '🚪<span>X 옷장</span>' : chairNear ? '💇<span>X 의자에 앉기</span>' : seatHere ? '🪑<span>X 앉기</span>' : door ? (shut === 2 ? '🔒<span>닫힘</span>' : `🚪<span>F ${door.in ? '들어가기' : '나가기'}</span>`) : shopNear === 'shop' ? '🛒<span>X 상점</span>' : shopNear === 'make' ? '🔨<span>X 작업대</span>' : shopNear === 'furn' ? '🪑<span>X 공방 작업대</span>' : shopNear === 'town' ? '🎨<span>X 꾸미기 작업대</span>' : shopNear === 'home' ? '🏠<span>X 내 집 짓기</span>' : shopNear === 'deco' ? '🪑<span>X 꾸미기</span>' : grab ? `${FRUIT_ICON[drops.get(grab.id)?.f] ?? LOOT_BY_ID[drops.get(grab.id)?.f]?.icon ?? (WOOD_BY_ID[drops.get(grab.id)?.f] ? '🪵' : '🪨')}<span>X 줍기</span>` : site ? '🔨<span>X 공사</span>' : '🌳<span>X 흔들기</span>';
+    const label = catchable ? '🤲<span>X 잡기</span>' : door?.visit ? (door.out ? '🚪<span>X 나가기</span>' : `${door.visit === 'salon' ? '💇' : '👗'}<span>X ${VISITS[door.visit].name} 들어가기</span>`) : dollNear ? '👗<span>X 옷 보기</span>' : wardrobeNear ? '🚪<span>X 옷장</span>' : chairNear ? '💇<span>X 의자에 앉기</span>' : seatHere ? '🪑<span>X 앉기</span>' : door ? (shut === 2 ? '🔒<span>닫힘</span>' : `🚪<span>F ${door.in ? '들어가기' : '나가기'}</span>`) : shopNear === 'shop' ? '🛒<span>X 상점</span>' : shopNear === 'make' ? '🔨<span>X 작업대</span>' : shopNear === 'furn' ? '🪑<span>X 공방 작업대</span>' : shopNear === 'town' ? '🎨<span>X 꾸미기 작업대</span>' : shopNear === 'home' ? '🏠<span>X 내 집 짓기</span>' : shopNear === 'deco' ? '🪑<span>X 꾸미기</span>' : grab ? (dgBoxDiff(drops.get(grab.id)?.f) >= 0 ? `${DG_BOX.icon}<span>X 열기</span>` : `${FRUIT_ICON[drops.get(grab.id)?.f] ?? LOOT_BY_ID[drops.get(grab.id)?.f]?.icon ?? (WOOD_BY_ID[drops.get(grab.id)?.f] ? '🪵' : '🪨')}<span>X 줍기</span>`) : site ? '🔨<span>X 공사</span>' : '🌳<span>X 흔들기</span>';
     // 공사 창을 연 채 표지판에서 멀어지면 닫는다
     if (buildOpen) { const g = signOf(buildOpen); if (onField || Math.hypot(me.x - g.x, me.z - g.z) > BUILD_REACH + 1.5) closeBuild(); }
     if (ui.pickBtn.dataset.label !== label) { ui.pickBtn.dataset.label = label; ui.pickBtn.innerHTML = label; }
@@ -4942,9 +4973,10 @@ function updateMe(dt) {
   // 던전 포탈: 들판의 '애기곰의 숲길'에 들어서면 난이도 고르기 창(멀어지면 닫힘) · 던전 입구 구역의 '들판'은 나가기
   const dgP = onDungeon ? dgExitPortal(dungeon.slot) : onField ? FIELD_DG_GATE : null;
   const dgD = dgP ? Math.hypot(me.x - dgP.x, me.z - dgP.z) : 99;
-  const dgGate = dgD < DG_PORTAL.reach ? (onDungeon ? 1 : 0) : -1;
+  const dgC = onDungeon ? dungeon.clearPortal : null; // 애기곰을 쓰러뜨리면 곰굴에 열리는 탈출 포탈
+  const dgGate = dgD < DG_PORTAL.reach ? (onDungeon ? 1 : 0) : dgC && Math.hypot(me.x - dgC.x, me.z - dgC.z) < DG_PORTAL.reach ? 2 : -1;
   if (dgGate >= 0 && local.dgGate !== dgGate && room) {
-    if (dgGate === 1) room.send('dgPortal', 1);
+    if (dgGate >= 1) room.send('dgPortal', dgGate);
     else dungeon.picker.open(levelOf(myXp).lv);
   }
   local.dgGate = dgGate;

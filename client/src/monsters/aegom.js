@@ -59,13 +59,124 @@ function liveCanvas(w, h) {
   tex.anisotropy = 4;
   return { cv, cx: cv.getContext('2d'), tex };
 }
-// 배의 크림색 둥근 무늬 (가장자리는 살짝 흐리게)
-const bellyTex = () => canvasTexture('aegomBelly', 256, 256, (c, w, h) => {
-  const gr = c.createRadialGradient(w / 2, h * 0.55, 10, w / 2, h * 0.55, w * 0.46);
-  gr.addColorStop(0, CREAM); gr.addColorStop(0.86, CREAM); gr.addColorStop(1, 'rgba(246, 224, 187, 0)');
+// 꿀 웅덩이: 둥근 판 대신 '철퍽 쏟아진 꿀'. 울퉁불퉁한 가장자리 + 둘레로 튄 작은 꿀방울 + 두툼한 테두리 + 반짝이는 윤기 + 작은 거품
+// 모양이 둘 (variant 0·1) 이라 웅덩이 두 개가 서로 달라 보임. 그림 한가운데 반지름 HONEY_PR(그림 폭 대비) 가 웅덩이 반지름
+const HONEY_PR = 0.3; // 그림 가장자리까지 튄 방울이 다 들어가게 조금 작게 그리고, 판을 키워서 맞춤
+const honeyPuddleTex = (variant = 0) => canvasTexture(`aegomHoneyPuddle${variant}`, 512, 512, (c, w, h) => {
+  let seed = 7 + variant * 101;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const cx = w / 2, cy = h / 2, R = w * HONEY_PR;
+  // 가장자리: 잔물결 + 바깥으로 불룩 나온 혹 몇 개
+  const ph = [rnd() * 6.3, rnd() * 6.3, rnd() * 6.3];
+  const lobes = Array.from({ length: 4 + Math.floor(rnd() * 2) }, () => ({ a: rnd() * PI * 2, k: 0.12 + rnd() * 0.12, w: 0.25 + rnd() * 0.2 }));
+  const edge = (a) => {
+    let r = 1 + 0.06 * Math.sin(3 * a + ph[0]) + 0.04 * Math.sin(5 * a + ph[1]) + 0.025 * Math.sin(9 * a + ph[2]);
+    for (const l of lobes) { const d = Math.atan2(Math.sin(a - l.a), Math.cos(a - l.a)); r += l.k * Math.exp(-(d * d) / (l.w * l.w)); }
+    return R * r * 0.92;
+  };
+  const blob = (ox = 0, oy = 0, k = 1) => {
+    c.beginPath();
+    const N = 96;
+    for (let i = 0; i <= N; i++) { const a = (i / N) * PI * 2, r = edge(a) * k; const x = cx + ox + Math.cos(a) * r, y = cy + oy + Math.sin(a) * r; i ? c.lineTo(x, y) : c.moveTo(x, y); }
+    c.closePath();
+  };
+  // 둘레로 튄 꿀방울 (혹이 없는 쪽에 더 멀리)
+  const drops = Array.from({ length: 6 }, () => { const a = rnd() * PI * 2; return { a, d: edge(a) + w * (0.03 + rnd() * 0.06), r: w * (0.012 + rnd() * 0.022) }; });
+  const dropPath = (d, grow = 0, oy = 0) => { c.beginPath(); c.ellipse(cx + Math.cos(d.a) * d.d, cy + oy + Math.sin(d.a) * d.d, d.r + grow, (d.r + grow) * 0.9, d.a, 0, PI * 2); };
+  // 1) 두께감: 아래로 살짝 내린 진한 호박색 그림자
+  c.fillStyle = 'rgba(150, 78, 8, 0.55)';
+  blob(0, w * 0.012, 1.02); c.fill();
+  drops.forEach((d) => { dropPath(d, 1, w * 0.008); c.fill(); });
+  // 2) 테두리 (만화 윤곽처럼 진한 꿀색)
+  c.fillStyle = '#c4700e';
+  blob(0, 0, 1.0); c.fill();
+  drops.forEach((d) => { dropPath(d, 2); c.fill(); });
+  // 3) 꿀: 가운데가 밝고 가장자리로 갈수록 진해짐
+  const gr = c.createRadialGradient(cx - R * 0.15, cy - R * 0.2, R * 0.05, cx, cy, R * 1.15);
+  gr.addColorStop(0, '#ffe07a'); gr.addColorStop(0.45, '#ffc533'); gr.addColorStop(0.85, '#f0a018'); gr.addColorStop(1, '#e08d12');
   c.fillStyle = gr;
-  c.beginPath(); c.ellipse(w / 2, h * 0.55, w * 0.42, h * 0.4, 0, 0, PI * 2); c.fill();
+  blob(0, 0, 0.93); c.fill();
+  drops.forEach((d) => { c.fillStyle = '#f6b324'; dropPath(d, -1); c.fill(); });
+  // 4) 안쪽 둘레의 진한 고리 (꿀이 가장자리에서 두꺼워 보이게)
+  c.save(); blob(0, 0, 0.93); c.clip();
+  c.strokeStyle = 'rgba(214, 128, 14, 0.45)'; c.lineWidth = w * 0.03;
+  blob(0, 0, 0.93); c.stroke();
+  c.restore();
+  // 5) 윤기: 왼쪽 위로 휜 큰 반짝임 + 작은 점들
+  c.save();
+  c.translate(cx - R * 0.32, cy - R * 0.36);
+  c.rotate(-0.6);
+  c.fillStyle = 'rgba(255, 255, 240, 0.85)';
+  c.beginPath(); c.ellipse(0, 0, R * 0.34, R * 0.09, 0, 0, PI * 2); c.fill();
+  c.fillStyle = 'rgba(255, 255, 240, 0.6)';
+  c.beginPath(); c.ellipse(R * 0.42, R * 0.02, R * 0.07, R * 0.05, 0, 0, PI * 2); c.fill();
+  c.restore();
+  c.fillStyle = 'rgba(255, 255, 245, 0.75)';
+  c.beginPath(); c.arc(cx + R * 0.38, cy + R * 0.3, R * 0.05, 0, PI * 2); c.fill();
+  c.strokeStyle = 'rgba(255, 250, 225, 0.55)'; c.lineWidth = w * 0.012; c.lineCap = 'round';
+  c.beginPath(); c.arc(cx, cy, R * 0.68, 0.25, 0.95); c.stroke(); // 오른쪽 아래 가장자리를 따라 흐르는 빛
+  // 6) 작은 거품
+  for (let i = 0; i < 4; i++) {
+    const a = rnd() * PI * 2, d = R * (0.15 + rnd() * 0.5), r = w * (0.01 + rnd() * 0.014);
+    const x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d;
+    c.fillStyle = 'rgba(255, 236, 160, 0.9)'; c.beginPath(); c.arc(x, y, r, 0, PI * 2); c.fill();
+    c.strokeStyle = 'rgba(205, 120, 12, 0.6)'; c.lineWidth = 2; c.stroke();
+    c.fillStyle = 'rgba(255, 255, 255, 0.95)'; c.beginPath(); c.arc(x - r * 0.35, y - r * 0.35, r * 0.32, 0, PI * 2); c.fill();
+  }
+  // 튄 방울에도 작은 반짝임
+  drops.forEach((d) => { c.fillStyle = 'rgba(255, 255, 240, 0.8)'; c.beginPath(); c.arc(cx + Math.cos(d.a) * d.d - d.r * 0.3, cy + Math.sin(d.a) * d.d - d.r * 0.3, d.r * 0.3, 0, PI * 2); c.fill(); });
 });
+// 던지는 꿀 덩어리: 동그란 공 대신 '날아가는 꿀'. 앞이 통통하고 뒤로 가늘게 늘어지는 물방울 몸 + 윤기 점 + 뒤따르는 작은 방울 셋
+// 앞(+z)으로 날아가는 모양. setHoneyGlob() 으로 날아가는 쪽을 보게 하고 빠를수록 길게 늘임. r: 통통한 앞쪽 반지름
+export function makeHoneyGlob(r, m = new THREE.MeshStandardMaterial({ color: HONEY, roughness: 0.18, emissive: '#7a3d00', emissiveIntensity: 0.25 })) {
+  const g = new THREE.Group();
+  g.name = '꿀덩어리';
+  const prof = [];
+  for (let i = 0; i <= 20; i++) { // 앞(위, y=+r)은 둥글고 뒤(아래)는 뾰족한 물방울 옆모습
+    const u = i / 20, a = u * PI;
+    const y = Math.cos(a) * r * (u < 0.5 ? 1 : 1 + (u - 0.5) * 3.2);
+    const x = Math.sin(a) * r * (u < 0.5 ? 1 : Math.pow(1 - (u - 0.5) * 2, 0.7) * 0.9 + 0.1 * (1 - u));
+    prof.push(new THREE.Vector2(Math.max(0, x), y));
+  }
+  const body = new THREE.Mesh(new THREE.LatheGeometry(prof.reverse(), 18).rotateX(PI / 2), m); // 둥근 앞이 +z
+  body.name = '꿀';
+  g.add(body);
+  const shine = new THREE.Mesh(new THREE.SphereGeometry(r * 0.3, 10, 8), new THREE.MeshBasicMaterial({ color: '#fffbe6', transparent: true, opacity: 0.9, depthWrite: false }));
+  shine.scale.set(1, 0.6, 1.4);
+  shine.position.set(-r * 0.35, r * 0.55, r * 0.25);
+  shine.name = '윤기';
+  g.add(shine);
+  const tail = [0.42, 0.3, 0.2].map((k, i) => { // 뒤따르는 방울 (점점 작게, 점점 뒤로)
+    const d = new THREE.Mesh(new THREE.SphereGeometry(r * k, 10, 8), m);
+    d.position.set((i % 2 ? 1 : -1) * r * 0.15, (i - 1) * r * 0.1, -r * (3.1 + i * 1.1));
+    d.name = '꿀방울';
+    d.userData.noOutline = true;
+    g.add(d);
+    return d;
+  });
+  g.userData.tail = tail;
+  return g;
+}
+// 꿀 덩어리를 dir(날아가는 쪽) 으로 돌리고 stretch 만큼 길게 (1 이면 그대로) · trail 0 이면 뒤따르는 방울 숨김
+const _gz = new THREE.Vector3(0, 0, 1);
+export function setHoneyGlob(g, dir, stretch = 1, trail = 1) {
+  if (dir.lengthSq() > 1e-8) g.quaternion.setFromUnitVectors(_gz, dir.clone().normalize());
+  g.scale.set(1 / Math.sqrt(stretch), 1 / Math.sqrt(stretch), stretch);
+  g.userData.tail.forEach((d, i) => { d.visible = trail > i / 3; });
+}
+// 철퍽! 떨어진 뒤 u 초: 빠르게 퍼져 살짝 넘쳤다가(1.08) 한 번 부드럽게 자리 잡음 (빠르게 출렁이면 번쩍여 보임)
+const splatK = (u) => (u <= 0 ? 0 : u < 0.15 ? smooth(u / 0.15) * 1.08 : 1 + 0.08 * (1 - smooth(Math.min(1, (u - 0.15) / 0.35))));
+// 꿀 웅덩이 한 장 (땅에 눕힌 판). r: 웅덩이 반지름 (튄 방울은 그 바깥까지)
+export function makeHoneyPuddle(r, variant = 0) {
+  const S = (r / HONEY_PR) * 1.2; // 울퉁불퉁한 가장자리의 가장 들어간 곳도 r 쯤 되게 (밟으면 느려지는 범위를 꿀이 다 덮음)
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(S, S).rotateX(-PI / 2),
+    new THREE.MeshBasicMaterial({ map: honeyPuddleTex(variant), transparent: true, depthWrite: false, alphaTest: 0.02,
+      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); // 땅과 깊이가 겹쳐 번쩍이지 않게 늘 땅 위에 그림
+  m.name = '꿀';
+  m.castShadow = false;
+  m.receiveShadow = false;
+  return m;
+}
 // 꿀단지 이름표
 const potLabel = () => canvasTexture('aegomPotLabel', 256, 128, (c, w, h) => {
   c.fillStyle = '#fff6dc';
@@ -97,48 +208,64 @@ function eggR(y) {
 }
 // 매끈한 몸통: 캐릭터 윗몸·허리는 세로 마디가 듬성듬성해 옆선이 각져 보여서, 촘촘한 달걀 한 통을 새로 만들어 윗몸 자리에 넣는다
 // (허리 조각은 숨김). 뼈 무게 등 나머지 값은 원래 두 조각에서 가장 가까운 점의 것을 그대로 가져와 움직임은 캐릭터 몸과 같다
-// 배: 몸통 앞쪽 달걀 곡면에 꼭 붙는 연한 동그라미 (몸통과 같은 뼈를 따라 숨쉬기·움직임에 함께 움직임)
+// 배: 몸통 앞쪽에 칠한 연한 동그라미 (몸통 겉면 그림이라 숨쉬기·비틀기 등 어떤 움직임에도 몸통과 함께 움직이고 깨지지 않음)
 const BELLY_CY = 0.028, BELLY_AX = 0.071, BELLY_AY = 0.081; // 가운데 높이 · 가로 · 세로 반지름 (캐릭터 단위, 몸통 정면에서 본 크기). 배 거의 전체를 덮는 달걀 모양
 const BELLY_TOP = 0.9; // 배 동그라미 위쪽 절반 높이 배율 (작을수록 위가 납작해짐, 짧아진 몸통에 맞춰 살짝만 줄여 위도 둥글게)
-function bellyPatch(host, material) {
-  const RINGS = 14, SEGS = 40, pos = [], idx = [];
-  const at = (x, y) => { const e = eggR(y), rx = EGG_RX * e, rz = EGG_RZ * e; return Math.sqrt(Math.max(0, 1 - (x / rx) ** 2)) * rz; };
-  pos.push(0, BELLY_CY, at(0, BELLY_CY));
-  for (let j = 1; j <= RINGS; j++) for (let k = 0; k < SEGS; k++) {
-    const a = (k / SEGS) * PI * 2, sn = Math.sin(a), r = j / RINGS, w = 1 + 0.03 * Math.max(0, -sn) - 0.04 * Math.max(0, sn) ** 1.6; // 통통한 타원 (위도 넉넉하게)
-    const x = Math.cos(a) * r * BELLY_AX * w, y = BELLY_CY + sn * r * BELLY_AY * (sn > 0 ? BELLY_TOP : 1);
-    pos.push(x, y, at(x, y));
+// 배 무늬는 몸통 겉면에 직접 칠한다 (몸통 정면에서 본 x·y 로 그림을 붙임). 예전엔 몸통 위에 얇은 막을 따로 띄웠는데,
+// 허리를 비틀거나 몸을 누르면 막과 몸통이 꼭짓점 사이에서 조금씩 어긋나 몸통이 막을 뚫고 나와 무늬가 깨져 보였음
+const BELLY_S = 0.1; // 그림이 덮는 반폭 (캐릭터 단위): 가로 -S~S, 세로 BELLY_CY-S ~ BELLY_CY+S
+const bellyPaintTex = () => canvasTexture('aegomBellyPaint', 512, 512, (c, w, h) => {
+  c.fillStyle = FUR; c.fillRect(0, 0, w, h);
+  c.fillStyle = CREAM;
+  c.beginPath();
+  for (let k = 0; k <= 96; k++) {
+    const a = (k / 96) * PI * 2, sn = Math.sin(a), wk = 1 + 0.03 * Math.max(0, -sn) - 0.04 * Math.max(0, sn) ** 1.6; // 통통한 타원 (위도 넉넉하게)
+    const x = Math.cos(a) * BELLY_AX * wk, y = sn * BELLY_AY * (sn > 0 ? BELLY_TOP : 1);
+    const px = (x / BELLY_S * 0.5 + 0.5) * w, py = (0.5 - y / BELLY_S * 0.5) * h;
+    k ? c.lineTo(px, py) : c.moveTo(px, py);
   }
-  for (let k = 0; k < SEGS; k++) idx.push(0, 1 + k, 1 + ((k + 1) % SEGS));
-  for (let j = 1; j < RINGS; j++) for (let k = 0; k < SEGS; k++) {
-    const a = 1 + (j - 1) * SEGS + k, b = 1 + (j - 1) * SEGS + ((k + 1) % SEGS), c = a + SEGS, d = b + SEGS;
-    idx.push(a, c, b, b, c, d);
+  c.closePath(); c.fill();
+});
+function paintBelly(host) {
+  const pos = host.geometry.attributes.position, uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    if (z <= 0) { uv[i * 2] = 0; uv[i * 2 + 1] = 0; continue; } // 등 쪽은 그림 밖 (털색)
+    uv[i * 2] = x / BELLY_S * 0.5 + 0.5;
+    uv[i * 2 + 1] = (y - BELLY_CY) / BELLY_S * 0.5 + 0.5;
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  const P = geo.attributes.position, Nn = geo.attributes.normal, cnt = P.count;
-  for (let i = 0; i < cnt; i++) for (let c = 0; c < 3; c++) P.setComponent(i, c, P.getComponent(i, c) + Nn.getComponent(i, c) * 0.0012); // 몸통 겉에 살짝 띄움
-  // 뼈 무게: 몸통의 가장 가까운 점 것을 그대로
-  const hp = host.geometry.attributes.position, hi = host.geometry.attributes.skinIndex, hw = host.geometry.attributes.skinWeight;
-  const si = new Uint16Array(cnt * 4), sw = new Float32Array(cnt * 4);
-  for (let i = 0; i < cnt; i++) {
-    let best = Infinity, bi = 0;
-    for (let k = 0; k < hp.count; k++) { const dd = (hp.getX(k) - P.getX(i)) ** 2 + (hp.getY(k) - P.getY(i)) ** 2 + (hp.getZ(k) - P.getZ(i)) ** 2; if (dd < best) { best = dd; bi = k; } }
-    for (let c = 0; c < 4; c++) { si[i * 4 + c] = hi.getComponent(bi, c); sw[i * 4 + c] = hw.getComponent(bi, c); }
+  host.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  const m = host.material.clone(); // 팔 등과 같이 쓰는 재질이라 몸통 것만 따로
+  m.map = bellyPaintTex();
+  m.map.wrapS = m.map.wrapT = THREE.ClampToEdgeWrapping;
+  m.color.set('#ffffff'); // 색은 그림이 다 정함 (털색 + 크림색 배)
+  host.material = m;
+}
+// 뼈 무게를 이웃 꼭짓점과 고르게 섞음 (LatheGeometry 격자: 꼭짓점 = 둘레 i × 높이 j). 가장 가까운 점 것을 그대로 가져오면 무게가 계단처럼 끊겨,
+// 허리를 비틀거나 몸을 굽힐 때 몸통 겉이 울퉁불퉁 접혀 배 무늬 가장자리가 들쭉날쭉 깨져 보였음
+function smoothSkin(geo, segs, pts, iters = 12) {
+  const si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight, n = si.count;
+  let W = Array.from({ length: n }, (_, v) => { const m = new Map(); for (let c = 0; c < 4; c++) { const w = sw.getComponent(v, c); if (w > 0) m.set(si.getComponent(v, c), (m.get(si.getComponent(v, c)) ?? 0) + w); } return m; });
+  const id = (i, j) => ((i + segs) % segs) * pts + j; // 둘레 끝(i=segs)은 처음(i=0)과 같은 자리
+  for (let it = 0; it < iters; it++) {
+    const N = W.map((m) => new Map(m));
+    for (let i = 0; i <= segs; i++) for (let j = 0; j < pts; j++) {
+      const v = i * pts + j, nb = [id(i - 1, j), id(i + 1, j)];
+      if (j > 0) nb.push(id(i, j - 1));
+      if (j < pts - 1) nb.push(id(i, j + 1));
+      const acc = new Map();
+      for (const [b, w] of W[v]) acc.set(b, w * 0.5);
+      for (const u of nb) for (const [b, w] of W[u]) acc.set(b, (acc.get(b) ?? 0) + (w * 0.5) / nb.length);
+      N[v] = acc;
+    }
+    for (let j = 0; j < pts; j++) N[segs * pts + j] = N[j]; // 이음매 두 줄은 똑같이
+    W = N;
   }
-  geo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
-  geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
-  const m = new THREE.SkinnedMesh(geo, material);
-  m.name = '배';
-  m.userData.noOutline = true;
-  m.receiveShadow = false;
-  m.frustumCulled = false;
-  host.parent.add(m);
-  m.position.copy(host.position); m.quaternion.copy(host.quaternion); m.scale.copy(host.scale);
-  m.bind(host.skeleton, host.bindMatrix);
-  return m;
+  for (let v = 0; v < n; v++) {
+    const top = [...W[v]].sort((a, b) => b[1] - a[1]).slice(0, 4), tot = top.reduce((a, [, w]) => a + w, 0) || 1;
+    for (let c = 0; c < 4; c++) { si.setComponent(v, c, top[c]?.[0] ?? 0); sw.setComponent(v, c, top[c] ? top[c][1] / tot : 0); }
+  }
+  si.needsUpdate = sw.needsUpdate = true;
 }
 function smoothTorso(host, other) {
   const ROWS = 48, SEGS = 48;
@@ -173,6 +300,7 @@ function smoothTorso(host, other) {
       for (let c = 0; c < to.itemSize; c++) to.array[i * to.itemSize + c] = from.array[bi * from.itemSize + c];
     }
   }
+  smoothSkin(geo, SEGS, ROWS + 1);
   geo.computeVertexNormals();
   host.geometry.dispose();
   host.geometry = geo;
@@ -482,7 +610,7 @@ export function makeAegomBody({ line = AEGOM_LINE, potStyle = POT_STYLE } = {}) 
   // 통통한 몸통: 상의(맨몸 몸통)·허리를 옆·앞뒤로 키우고, 팔·다리 관절을 그만큼 바깥으로
   { // 윗몸·허리를 촘촘한 달걀 한 통으로 (옆선이 각지지 않고 부드럽게)
     const top = vroot.getObjectByName('상의'), waist = vroot.getObjectByName('바지허리');
-    if (top && waist) { smoothTorso(top, waist); bellyPatch(top, cream); }
+    if (top && waist) { smoothTorso(top, waist); paintBelly(top); }
   }
   for (const a of [rig.shoulderR, rig.shoulderL]) { a.position.x *= SHOULDER_W; a.position.y = a.position.y * BODY_H + SHOULDER_UP - TORSO_CUT; } // 좁은 어깨: 둥근 몸통 위쪽에 팔이 붙음
   // 짧은 팔다리: 어깨·엉덩이 관절을 세로로 줄이고, 손·발은 되돌려 동그란 모양 그대로
@@ -715,7 +843,21 @@ export function makeAegomBody({ line = AEGOM_LINE, potStyle = POT_STYLE } = {}) 
     for (const s of [-1, 1]) {
       const [ex, ey] = at(s * 0.4, -0.04);
       const px = ex + F.lx * 9, py = ey - F.ly * 9;
-      if (F.eyes === 'dot') {
+      if (F.eyes === 'glare') { // 찌푸린 눈 (화남): 동그란 눈 위를 안쪽이 내려간 비스듬한 눈꺼풀이 덮음
+        const ry = R * 1.15;
+        const inX = px - s * R * 1.3, outX = px + s * R * 1.3; // 안쪽(얼굴 가운데 쪽) · 바깥쪽
+        const inY = py + ry * 0.05, outY = py - ry * 0.55; // 안쪽 눈꺼풀이 더 내려옴
+        cx.save();
+        cx.beginPath(); cx.moveTo(inX, inY); cx.lineTo(outX, outY); cx.lineTo(outX, py + ry * 2); cx.lineTo(inX, py + ry * 2); cx.closePath();
+        cx.clip();
+        cx.beginPath(); cx.ellipse(px, py + ry * 0.1, R, ry * 0.9, 0, 0, PI * 2); cx.fill();
+        cx.fillStyle = '#fff';
+        cx.beginPath(); cx.arc(px + s * R * 0.25, py + ry * 0.3, R * 0.22, 0, PI * 2); cx.fill(); // 작은 눈빛
+        cx.fillStyle = INK;
+        cx.restore();
+        cx.lineWidth = 10; cx.lineCap = 'round'; // 눈꺼풀 선
+        cx.beginPath(); cx.moveTo(px - s * R * 1.05, lerp(inY, outY, (1.3 - 1.05) / 2.6)); cx.lineTo(px + s * R * 1.0, lerp(inY, outY, (1.3 + 1.0) / 2.6)); cx.stroke();
+      } else if (F.eyes === 'dot') {
         const ry = R * 1.15 * (1 - F.blink * 0.9);
         if (ry < 10) { // 감은 눈: 아래로 휜 선
           cx.lineWidth = 8;
@@ -824,7 +966,8 @@ export function makeAegomBody({ line = AEGOM_LINE, potStyle = POT_STYLE } = {}) 
   const honeyM = mat(HONEY, 0.25);
   buildPot(pot, potStyle, honeyM);
   // 꿀 던지기에 쓰는 꿀 덩어리 · 땅에 고이는 꿀 웅덩이
-  const glob = mesh(new THREE.SphereGeometry(0.022, 14, 10), honeyM, root, '꿀');
+  const glob = makeHoneyGlob(0.022, honeyM);
+  root.add(glob);
   // 앞발에 묻은 꿀: 앞발 끝을 감싼 꿀 막 + 군데군데 맺힌 방울 (앞발을 따라 움직임) · 아래로 늘어지다 똑 떨어지는 꿀 줄기
   const pawHoney = wrists.map((h) => {
     const pm = h.userData.pawMesh, coat = new THREE.Group();
@@ -842,9 +985,10 @@ export function makeAegomBody({ line = AEGOM_LINE, potStyle = POT_STYLE } = {}) 
     strand.visible = drop.visible = false;
     return { pm, coat, strand, drop };
   });
-  const puddleM = new THREE.MeshStandardMaterial({ color: HONEY, roughness: 0.2, transparent: true, opacity: 0.85, depthWrite: false });
-  const puddle = mesh(new THREE.CircleGeometry(0.1, 32).rotateX(-PI / 2).translate(0, 0.002, 0), puddleM, root, '꿀');
-  puddle.castShadow = false;
+  const puddle = makeHoneyPuddle(0.1);
+  puddle.position.y = 0.002;
+  puddle.renderOrder = 1;
+  root.add(puddle);
 
   // ── 효과 ── 화남 표시 · 어질 별 · 쿨쿨 Z · 충격 고리
   const mark = angerMark();
@@ -866,6 +1010,42 @@ export function makeAegomBody({ line = AEGOM_LINE, potStyle = POT_STYLE } = {}) 
   const ringM = new THREE.MeshBasicMaterial({ color: '#fff7d6', transparent: true, depthWrite: false });
   const ring = mesh(new THREE.RingGeometry(0.85, 1, 48).rotateX(-PI / 2).translate(0, 0.003, 0), ringM, root, '고리');
   ring.castShadow = false;
+  // 앞발 휘두를 때 남는 발톱 자국: 몸 앞에 휜 줄 셋 (가운데가 굵고 끝이 뾰족). 앞발이 지나가는 쪽으로 그어지며 나타났다 사라짐
+  // 줄마다 바깥 주황 빛(glow) + 안쪽 흰 줄. 꼭짓점이 그어지는 순서대로 놓여 drawRange 로 앞에서부터 그림
+  const CLAW_SEG = 24;
+  const clawFx = new THREE.Group();
+  root.add(clawFx);
+  const clawFxM = [new THREE.MeshBasicMaterial({ color: '#ff9b3d', transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+    new THREE.MeshBasicMaterial({ color: '#fffdf2', transparent: true, depthWrite: false, side: THREE.DoubleSide })];
+  const clawLines = [];
+  for (let i = 0; i < 3; i++) {
+    for (const [mi, wk] of [[0, 2.2], [1, 1]]) {
+      const pos = [], idx = [];
+      for (let k = 0; k <= CLAW_SEG; k++) {
+        const u = k / CLAW_SEG;
+        // 오른쪽 위(+x) → 왼쪽 아래(-x) 로 휘어 내려옴. 가운데가 앞으로 불룩
+        const x = 0.17 - 0.34 * u, y = 0.37 - 0.2 * u + (i - 1) * 0.045 - Math.sin(u * PI) * 0.03, z = 0.2 + Math.sin(u * PI) * 0.05;
+        const dx = -0.34, dy = -0.2 - Math.cos(u * PI) * PI * 0.03, dl = Math.hypot(dx, dy);
+        const w = 0.006 * wk * Math.pow(Math.sin(u * PI), 0.8) * (i === 1 ? 1.25 : 1); // 가운데 줄이 조금 굵게
+        const nx = -dy / dl * w, ny = dx / dl * w;
+        pos.push(x + nx, y + ny, z, x - nx, y - ny, z);
+        if (k) { const a = 2 * k - 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setIndex(idx);
+      const ln = new THREE.Mesh(geo, clawFxM[mi]);
+      ln.name = '발톱자국';
+      ln.renderOrder = 3 + mi;
+      ln.castShadow = false;
+      clawFx.add(ln);
+      clawLines.push(ln);
+    }
+  }
+  clawFx.visible = false;
+  // 깨어날 때 퍼지는 파동: 고리 셋이 차례로 넓게 번짐
+  const waveM = [0, 1, 2].map(() => new THREE.MeshBasicMaterial({ color: '#ffe9a8', transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  const waveRings = waveM.map((m) => { const w = mesh(new THREE.RingGeometry(0.72, 1, 64).rotateX(-PI / 2).translate(0, 0.004, 0), m, root, '파동'); w.castShadow = false; w.visible = false; return w; });
 
   const hugM = new THREE.Matrix4(), hugS = new THREE.Vector3();
   const hugOff = new THREE.Matrix4().makeTranslation(0, -0.03, 0.122); // 안은 꿀단지 자리 (몸통 기준 · 바닥이 배 앞 아래쪽)
@@ -906,7 +1086,8 @@ export function makeAegomBody({ line = AEGOM_LINE, potStyle = POT_STYLE } = {}) 
   const P = {
     g, root, spin, hips, torso, neck, head, legs, arms, elbows, wrists, ears, pot, glob, puddle, mark, stars, ring, HIP, SPIN_Y,
     game: false, // 게임에서는 걷기·구르기가 제자리 (자리는 보스가 옮김) · 꿀 던지기의 날아가는 꿀·웅덩이는 보스가 땅에 따로 그림
-    slamR: 0.4, // 엉덩방아 충격 고리 크기 (시안 단위): 게임에서는 실제 닿는 거리(m) ÷ 몸 배율
+    wakeR: 0.55, // 깨어날 때 파동 크기 (시안 단위): 게임에서는 밀어내는 거리(m) ÷ 몸 배율
+    slamR: 0.56, // 엉덩방아 충격 고리 크기 (시안 단위): 게임에서는 실제 닿는 거리(m) ÷ 몸 배율
     reset() {
       ball.k = 0;
       for (const o of [root, spin, hips, torso, head]) { o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); }
@@ -931,12 +1112,15 @@ export function makeAegomBody({ line = AEGOM_LINE, potStyle = POT_STYLE } = {}) 
       stars.visible = false;
       zs.forEach((z) => (z.visible = false));
       ring.visible = false;
+      waveRings.forEach((w) => (w.visible = false));
+      clawFx.visible = false;
     },
     // ── 얼굴 ──
     blink(k) { F.blink = k; },
     wide(k) { F.wide = k; },
     look(x, y = 0) { F.lx = x; F.ly = y; },
-    eyes(m) { F.eyes = m; }, // dot 점 눈 · sleep 쿨쿨 · squeeze >< · swirl 소용돌이
+    eyes(m) { F.eyes = m; }, // dot 점 눈 · glare 찌푸린 눈 · sleep 쿨쿨 · squeeze >< · swirl 소용돌이
+    glare() { if (F.eyes === 'dot') F.eyes = 'glare'; }, // 지금 동그란 눈이면 찌푸린 눈으로 (감은 눈·소용돌이 등은 그대로)
     spiral(a) { F.spin = a; },
     brow(tilt, lift = 0) { F.tilt = tilt; F.lift = lift; }, // tilt + 화남 · - 울상
     blush(k) { F.blush = k; },
@@ -1020,6 +1204,27 @@ export function makeAegomBody({ line = AEGOM_LINE, potStyle = POT_STYLE } = {}) 
         z.material.opacity = Math.min(1, u * 5) * (1 - u);
       });
     },
+    // 발톱 자국: u 는 0~1 (앞 35% 동안 그어지고, 잠깐 남았다가 옅어지며 사라짐) · side 1 은 왼앞발(+x 에서 -x 로), -1 은 오른앞발(거꾸로)
+    claw(u, side = 1) {
+      clawFx.visible = u > 0 && u < 1;
+      if (!clawFx.visible) return;
+      clawFx.scale.set(side, 1, 1);
+      const n = Math.ceil(smooth(clamp01(u / 0.35)) * CLAW_SEG) * 6;
+      clawLines.forEach((ln) => ln.geometry.setDrawRange(0, n));
+      const fade = 1 - smooth(cseg(u, 0.45, 1));
+      clawFxM[0].opacity = 0.55 * fade;
+      clawFxM[1].opacity = 0.95 * fade;
+      clawFx.position.z = u * 0.03; // 앞으로 살짝 밀려 나가며 사라짐
+    },
+    // 파동: u 는 0~1 (퍼지는 동안), 고리 셋이 조금씩 늦게 출발해 r 까지 번짐
+    waves(u, r = 0.5) {
+      waveRings.forEach((w, i) => {
+        const v = clamp01((u - i * 0.18) / 0.64);
+        w.visible = v > 0 && v < 1;
+        w.scale.setScalar(0.08 + smooth(v) * r * (1 - i * 0.12));
+        waveM[i].opacity = (1 - v * v) * (0.95 - i * 0.2); // 끝 무렵까지 또렷하다가 사라짐
+      });
+    },
     shock(u, r = 0.3) { ring.visible = u > 0 && u < 1; ring.scale.setScalar(0.05 + u * r); ringM.opacity = (1 - u) * 0.9; },
   };
   // 윤곽선 통일: 부품 크기와 상관없이 모두 같은 굵기.
@@ -1052,8 +1257,8 @@ const stepPose = (P, ph, amp = 1) => {
   P.root.position.y = Math.abs(Math.cos(ph * PI * 2)) * 0.012 * amp;
   P.neck.rotation.z = -s * 0.06 * amp;
 };
-const angryFace = (P, k = 1) => { P.brow(0.42 * k, -0.02 * k); P.mouth('grr', k * 0.6); P.blush(0.3); };
-// 떼쓰기 자세 (2단계): 바닥에 주저앉아 팔다리를 버둥버둥 + 눈물
+const angryFace = (P, k = 1) => { P.brow(0.42 * k, -0.02 * k); P.mouth('grr', k * 0.6); P.blush(0.3); if (k > 0.5) P.glare(); }; // 화남: 눈썹 · 으르렁 입 · 찌푸린 눈 (눈물 없음)
+// 떼쓰기 자세 (2단계): 바닥에 주저앉아 팔다리를 버둥버둥 (화나서 눈을 꽉 감고 빨개짐, 눈물은 없음)
 const tantrumPose = (P, t, k = 1) => {
   P.sit(k);
   P.legs[0].rotation.x += Math.sin(t * 16) * 0.5 * k;
@@ -1063,11 +1268,13 @@ const tantrumPose = (P, t, k = 1) => {
   P.neck.rotation.x = -0.35 * k;
   P.eyes('squeeze');
   P.mouth('wail', 0.6 + Math.sin(t * 9) * 0.3);
-  P.brow(-0.35, 0.01);
+  P.brow(0.4, -0.01); // 울상이 아니라 화난 눈썹
   P.red(k);
-  P.tears(t * 1.2);
 };
 
+// 연속 휘두르기: 준비(t0) 뒤 gap 초마다 한 번씩 4번 · 앞발이 지나가는 때(hits)에 닿음 · 휘두르는 동안 len m 앞으로 나감
+const COMBO = { t0: 0.45, gap: 0.5, dur: 2.85, len: 3 };
+COMBO.hits = [0, 1, 2, 3].map((i) => +(COMBO.t0 + i * COMBO.gap + 0.55 * COMBO.gap).toFixed(3));
 export const AEGOM_MOTIONS = [
   { key: 'stand', name: '그냥 서 있기', desc: '자세 없이 기본 몸 그대로 (몸 모양 보기용)', loop: true, fn(P) { P.potHide(); } },
   { key: 'sleep', name: '잠 (꿀단지 안고)', desc: '앉아서 꿀단지를 꼭 안고 꾸벅꾸벅, 쿨쿨 Z', loop: true, fn(P, t) {
@@ -1102,6 +1309,7 @@ export const AEGOM_MOTIONS = [
     P.mouth(str > 0.3 ? 'o' : 'pout', str);
     P.blink(str > 0.3 ? 1 : 0);
     if (t > 2.2) { angryFace(P, smooth(cseg(t, 2.2, 2.5))); P.angry(t - 2.3, t); P.torso.scale.set(1.03, 0.98, 1.03); }
+    P.waves(cseg(t, 2.2, 3.2), P.wakeR); // 💢 으르렁과 함께 파동이 퍼지며 둘레 캐릭터를 밀어냄 (게임: WAKE_PUSH)
   } },
   { key: 'idle', name: '대기', desc: '두 팔을 몸 옆에 내리고 숨 쉬듯 배가 부풀었다 꺼짐, 눈 깜빡', loop: true, fn(P, t) {
     const c = t % 5;
@@ -1139,8 +1347,38 @@ export const AEGOM_MOTIONS = [
     P.torso.rotation.y = 0.35 * raise * (1 - sw) - 0.55 * sw * (1 - back); // 허리를 비틀었다가 휙
     P.torso.rotation.x = -0.12 * raise * (1 - sw) + 0.15 * sw * (1 - back);
     P.arms[0].rotation.x = -0.6 * raise * (1 - back);
+    P.claw(cseg(c, 0.62, 1.15)); // 휙! 하는 순간 발톱 자국 세 줄
     angryFace(P);
     P.mouth(sw > 0.2 && sw < 0.95 ? 'o' : 'grr', 0.7);
+  } },
+  { key: 'combo', name: '연속 휘두르기 (어려움 이상)', desc: '움찔 웅크렸다가 양 앞발을 번갈아 4번 휙휙휙휙! 하며 앞으로 밀고 나옴', dur: COMBO.dur, period: COMBO.dur + 0.8, hits: COMBO.hits, fn(P, t) {
+    const c = t % (COMBO.dur + 0.8);
+    P.potHide();
+    const ready = smooth(cseg(c, 0, COMBO.t0)) * (1 - smooth(cseg(c, COMBO.t0 + COMBO.gap * 4 - 0.1, COMBO.dur))); // 몸을 앞으로 숙인 채 밀고 나감
+    P.torso.rotation.x = 0.1 * ready;
+    P.legs.forEach((l, i) => { l.rotation.x = -ready * 0.15 + (c > COMBO.t0 && c < COMBO.t0 + COMBO.gap * 4 ? Math.sin((c - COMBO.t0) / COMBO.gap * PI * 2 + i * PI) * 0.35 : 0); }); // 한 번 휘두를 때마다 한 발씩 내디딤
+    let i = Math.floor((c - COMBO.t0) / COMBO.gap);
+    if (c < COMBO.t0) { // 준비: 두 앞발을 들어 올리며 움츠림
+      const k = smooth(cseg(c, 0, COMBO.t0));
+      P.arms.forEach((a, j) => { a.rotation.x = -1.2 * k; a.rotation.z = (j ? 1 : -1) * 0.55; }); // 옆으로 벌린 기본 각도는 늘 유지 (0 이면 몸통 속으로 내려감)
+    } else if (i < 4) { // 번갈아 휘두름: 짝수 번은 왼앞발(arms[1]), 홀수 번은 오른앞발(arms[0])
+      const q = (c - COMBO.t0 - i * COMBO.gap) / COMBO.gap;
+      const raise = smooth(cseg(q, 0, 0.4)), sw = smooth(cseg(q, 0.4, 0.7));
+      const s = i % 2 ? -1 : 1, A = P.arms[i % 2 ? 0 : 1], B = P.arms[i % 2 ? 1 : 0];
+      A.rotation.x = -1.2 - 1.0 * raise * (1 - sw) - 0.1 * sw; // 앞서 휘두른 자세(-1.2 근처)에서 다시 번쩍
+      A.rotation.z = s * (0.55 + 0.6 * raise * (1 - sw) - 0.6 * sw); // 앞발 휘두르기와 같은 폭 (더 가로지르면 앞발이 배 속으로 들어감)
+      B.rotation.x = -1.2 + 0.3 * sw; // 다른 앞발은 다음 차례를 기다리며 들고 있음
+      B.rotation.z = -s * 0.55;
+      P.torso.rotation.y = s * (0.3 * raise * (1 - sw) - 0.45 * sw);
+      P.claw(cseg(q, 0.42, 1.25), s); // 다음 휘두르기 직전까지 남음
+    } else { // 마무리: 팔을 내리며 숨 고르기
+      const k = 1 - smooth(cseg(c, COMBO.t0 + COMBO.gap * 4, COMBO.dur));
+      P.arms.forEach((a, j) => { a.rotation.x = -1.2 * k; a.rotation.z = (j ? 1 : -1) * 0.55; });
+      if (i === 4) P.claw(cseg((c - COMBO.t0 - 3 * COMBO.gap) / COMBO.gap, 0.42, 1.25), -1); // 마지막 발톱 자국이 사라지는 중
+    }
+    if (!P.game) P.root.position.z = 0.25 * (smooth(cseg(c, COMBO.t0, COMBO.t0 + COMBO.gap * 4)) - smooth(cseg(c, COMBO.dur + 0.1, COMBO.dur + 0.8))); // 시안: 앞으로 나갔다가 제자리로 (게임은 보스가 옮김)
+    angryFace(P);
+    P.mouth(c > COMBO.t0 ? 'o' : 'grr', 0.8);
   } },
   { key: 'roll', name: '데굴데굴 구르기', desc: '웅크려 부르르 1초 → 공처럼 굴러 돌진 → 쿵! 부딪혀 어질', dur: 4, period: 4.8, fn(P, t) {
     const c = t % 4.8;
@@ -1180,7 +1418,7 @@ export const AEGOM_MOTIONS = [
     P.torso.rotation.z = Math.sin(t * 3 + 1) * 0.08;
     P.arms.forEach((a) => (a.rotation.x = -0.3));
   } },
-  { key: 'slam', name: '엉덩방아 쿵', desc: '바닥에 커지는 빨간 원 → 껑충 뛰어올라 엉덩이로 쿵! 충격파', dur: 2.4, period: 3.2, hitAt: 1.2, fn(P, t) {
+  { key: 'slam', name: '엉덩방아 쿵', desc: '움찔 웅크렸다가 껑충 뛰어올라 엉덩이로 쿵! 충격파', dur: 2.4, period: 3.2, hitAt: 1.2, fn(P, t) {
     const c = t % 3.2;
     P.potHide();
     const crouch = cbump(c, 0, 0.5); // 움츠렸다가
@@ -1196,7 +1434,8 @@ export const AEGOM_MOTIONS = [
       const u = c - 1.2;
       P.sit(c > 2.2 ? 1 - smooth(cseg(c, 2.2, 3)) : 1); // 쿵 → 일어남 (sit 은 더해지므로 한 번만 부름)
       P.torso.scale.set(1 + Math.max(0, wob(u, 7, 22)) * 0.12, 1 - Math.max(0, wob(u, 7, 22)) * 0.14, 1 + Math.max(0, wob(u, 7, 22)) * 0.12);
-      P.shock(cseg(u, 0, 0.6), P.slamR * 1.05);
+      P.shock(cseg(u, 0, 0.7), P.slamR * 1.05);
+      P.waves(cseg(u, 0, 0.9), P.slamR * 1.1); // 겹겹이 퍼지는 파동까지 (범위가 한눈에 보이게)
       P.arms.forEach((a) => (a.rotation.x = -0.5));
     }
     angryFace(P);
@@ -1241,7 +1480,7 @@ export const AEGOM_MOTIONS = [
     P.neck.rotation.x = -0.4;
     P.arms.forEach((a, i) => { a.rotation.x = -0.4 + Math.sin(t * 6 + i) * 0.15; a.rotation.z = (i ? -1 : 1) * -0.5; });
   } },
-  { key: 'phase', name: '떼쓰기 시작 (체력 30%)', desc: '얼굴이 빨개지고 눈물 → 바닥에 누워 버둥버둥 → 벌떡! 더 빨라짐', dur: 3.2, period: 4.4, fn(P, t) {
+  { key: 'phase', name: '떼쓰기 시작 (체력 30%)', desc: '얼굴이 빨개지며 씩씩 → 바닥에 누워 버둥버둥 → 벌떡! 눈을 찌푸리고 더 빨라짐', dur: 3.2, period: 4.4, fn(P, t) {
     const c = t % 4.4;
     const k = smooth(cseg(c, 0, 0.4)) * (1 - smooth(cseg(c, 2.6, 3.1)));
     P.potHide();
@@ -1249,8 +1488,8 @@ export const AEGOM_MOTIONS = [
     P.red(smooth(cseg(c, 0, 0.6)));
     if (c > 2.6) { // 벌떡 일어나 화남
       angryFace(P, 1);
+      P.eyes('glare'); // 벌떡 일어나면 꽉 감은 눈을 뜨고 찌푸림
       P.red(1);
-      P.tears(t * 1.2);
       P.root.position.y = cbump(c, 2.6, 3.1) * 0.03;
       P.angry(c - 2.8, t);
     }
@@ -1259,7 +1498,6 @@ export const AEGOM_MOTIONS = [
     const c = t % 3.0;
     P.potGround(0.06, -0.12);
     P.red(1);
-    P.tears(t * 1.2);
     angryFace(P);
     const dip = cbump(c, 0, 0.6), wind = smooth(cseg(c, 0.5, 0.8)), fling = smooth(cseg(c, 0.8, 0.95));
     const R = P.arms[0];
@@ -1268,15 +1506,21 @@ export const AEGOM_MOTIONS = [
     P.torso.rotation.y = -0.4 * dip + 0.3 * wind * (1 - fling) - 0.25 * fling;
     P.torso.rotation.x = 0.25 * dip;
     // 던진 꿀 덩어리: 손에서 떠나 포물선으로 날아가 땅에 철퍽
-    if (c > 0.55 && c < 0.95) { P.glob.visible = true; P.toPaw(P.glob, 0, 0.015); }
-    const fly = cseg(c, 0.95, 1.3);
-    if (!P.game && c >= 0.95 && c < 1.3) {
+    if (c > 0.55 && c < 0.95) { // 앞발에서 아래로 축 늘어진 꿀
       P.glob.visible = true;
-      P.glob.position.set(lerp(-0.1, 0.05, fly), 0.3 + Math.sin(fly * PI) * 0.12 - fly * 0.28, lerp(0.15, 0.5, fly));
+      P.toPaw(P.glob, 0, 0.005);
+      setHoneyGlob(P.glob, new THREE.Vector3(0, -1, 0.15), 1.1 + Math.sin(c * 20) * 0.08, 0);
+    }
+    const fly = cseg(c, 0.95, 1.3);
+    const flyAt = (f) => new THREE.Vector3(lerp(-0.1, 0.05, f), 0.3 + Math.sin(f * PI) * 0.12 - f * 0.28, lerp(0.15, 0.5, f));
+    if (!P.game && c >= 0.95 && c < 1.3) { // 포물선으로 날아감: 날아가는 쪽을 보고 길쭉하게, 뒤로 방울이 따라옴
+      P.glob.visible = true;
+      P.glob.position.copy(flyAt(fly));
+      setHoneyGlob(P.glob, flyAt(Math.min(1, fly + 0.05)).sub(flyAt(Math.max(0, fly - 0.05))), 1.5, 1);
     }
     P.puddle.visible = !P.game && c > 1.25;
     P.puddle.position.set(0.05, 0, 0.5);
-    P.puddle.scale.setScalar(0.35 + Math.abs(wob(c - 1.25, 8, 25)) * 0.2);
+    P.puddle.scale.setScalar(PUDDLE_R / SCALE / 0.1 * splatK(c - 1.25)); // 게임의 웅덩이 범위(PUDDLE_R)와 같은 크기
   } },
   { key: 'hit', name: '아야', desc: '움찔 밀려나며 귀가 쫑긋, 눈 질끈', dur: 0.8, period: 1.6, fn(P, t) {
     const c = t % 1.6;
@@ -1344,37 +1588,82 @@ const SWIPE_REACH = 1.3; // 몸 가장자리에서 이만큼 안 · 앞쪽 120°
 const SWIPE_ARC = PI / 3;
 const ROLL = { len: 12, halfW: 0.8 * AEGOM_BABY, t0: 1.2, t1: 2.3 }; // 구르기: 길이(m) · 맞는 반폭(m) · 굴러가는 때(동작 시작부터 초)
 const ROLL_SPEED = ROLL.len / (ROLL.t1 - ROLL.t0);
-const SLAM_R = 3.5; // 엉덩방아 충격파 반지름 (m)
+const SLAM_R = 5; // 엉덩방아 충격파 반지름 (m)
 const DIZZY = 2.5; // 구르다 부딪히면 어질어질 (초)
 const HONEY_AT = 0.5, HONEY_HEAL = 0.02, HONEY_MAX = 8, HONEY_BREAK = 0.05; // 꿀단지: 체력 50% 에서 · 초당 2% · 8초까지 · 먹는 동안 5% 맞으면 끊김
 const PHASE_HP = 0.3; // 떼쓰기
-const PUDDLE_R = 1, PUDDLE_LIFE = 6, SLOW_TIME = 3; // 꿀 웅덩이 반지름 · 남는 시간 · 밟으면 느려지는 시간
+const PUDDLE_R = 1, PUDDLE_LIFE = 6, SLOW_TIME = 3, THROW_FLY = 0.45; // 꿀 웅덩이 반지름 · 남는 시간 · 밟으면 느려지는 시간 · 던진 꿀이 날아가는 시간(초)
 const WAKE_NEAR = 3; // 몸 가장자리에서 이만큼 안으로 오면 깸
+const WAKE_PUSH = { at: 2.25, r: 5, far: 3.5 }; // 깨어나 으르렁할 때 파동: 이 때(초) · 반지름(m) 안의 캐릭터를 바깥으로 밀어냄 (가까울수록 멀리, far m 까지)
 const REGEN = 0.06, SLEEP_AFTER = 15, FLINCH_GUARD = 3, AGGRO_EVERY = 3;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const BOSS_STATES = ['sleep', 'wake', 'fight', 'return', 'awake', 'dead', 'gone'];
 const KEEP_POT = new Set(['sleep', 'wake', 'honey', 'cry', 'throw']); // 싸우는 동안 꿀단지가 보이는 동작 (나머지는 굴 구석에 두고 옴)
 
+// 난이도(쉬움·보통·어려움·매우 어려움)마다 쓰는 기술: 어려울수록 하나씩 늘어난다 (앞발 휘두르기·구르기는 늘 씀)
+// slam 엉덩방아 쿵 · combo 연속 휘두르기 (가까이서 휘두를 때 가끔 대신) · honey 체력 50% 에서 꿀단지 먹기 · phase 체력 30% 에서 떼쓰기(빨라지고 두 번 구름) · throw 떼쓰는 동안 꿀 던지기 · cool 큰 공격 사이 간격 배수
+export const AEGOM_SKILLS = [
+  { slam: false, honey: false, phase: false, throw: false, combo: false, cool: 1.15 },
+  { slam: true, honey: false, phase: false, throw: false, combo: false, cool: 1 },
+  { slam: true, honey: true, phase: true, throw: false, combo: true, cool: 1 },
+  { slam: true, honey: true, phase: true, throw: true, combo: true, cool: 0.8 },
+];
+// 시안 화면 빛깔 그대로: 시안은 화면 전체에 ACES 색 보정(노출 1.08)을 씌워 털이 밝은 크림빛으로 보이지만,
+// 게임 화면은 색 보정이 없어 같은 털이 진한 캐러멜색으로 보인다. 애기곰 재질에만 같은 보정을 직접 넣어 맞춘다 (다른 것은 그대로).
+// 셈은 three 의 ACESFilmicToneMapping 과 같다 (게임은 색 보정이 꺼져 있어 셰이더에 이 함수가 없으므로 따로 넣는다)
+const AEGOM_ACES = `
+vec3 aegomACES(vec3 c) {
+  const mat3 I = mat3(vec3(0.59719, 0.07600, 0.02840), vec3(0.35458, 0.90834, 0.13383), vec3(0.04823, 0.01566, 0.83777));
+  const mat3 O = mat3(vec3(1.60475, -0.10208, -0.00327), vec3(-0.53108, 1.10813, -0.07276), vec3(-0.07367, -0.00605, 1.07602));
+  c = I * (c * ${(1.08 / 0.6).toFixed(4)});
+  c = (c * (c + 0.0245786) - 0.000090537) / (c * (0.983729 * c + 0.4329510) + 0.238081);
+  return clamp(O * c, 0.0, 1.0);
+}
+`;
+export function aegomLook(root) {
+  root.traverse((o) => {
+    if (!o.isMesh || o.userData.isOutline) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (!m || m.userData.aegomTone) continue;
+      m.userData.aegomTone = true;
+      const before = m.onBeforeCompile;
+      m.onBeforeCompile = (sh, r) => {
+        before?.call(m, sh, r);
+        sh.fragmentShader = sh.fragmentShader
+          .replace('void main() {', AEGOM_ACES + 'void main() {')
+          .replace('#include <tonemapping_fragment>', '#include <tonemapping_fragment>\n#ifndef TONE_MAPPING\ngl_FragColor.rgb = aegomACES(gl_FragColor.rgb);\n#endif'); // 시안처럼 화면에 색 보정이 켜져 있으면 두 번 하지 않는다
+      };
+      const key = m.customProgramCacheKey;
+      m.customProgramCacheKey = () => key.call(m) + '|aegomTone';
+      m.needsUpdate = true;
+    }
+  });
+}
 // x, z: 제자리 (자는 곳) · arena: 싸움터 (가운데 ax, az · 반지름 ar) · hpMul: 함께 들어간 사람 수만큼 체력 배수
-export function createAegomBoss(scene, { id = null, x: HX, z: HZ, heading: HOME_HEAD = 0, arena: { x: AX = HX, z: AZ = HZ, r: AR = 12 } = {}, lv, hpMul = 1, onAttack, onSlow, blocked = () => false } = {}) {
+export function createAegomBoss(scene, { id = null, x: HX, z: HZ, heading: HOME_HEAD = 0, arena: { x: AX = HX, z: AZ = HZ, r: AR = 12 } = {}, lv, diff = 3, hpMul = 1, onAttack, onSlow, onPush, blocked = () => false } = {}) {
+  const SK = AEGOM_SKILLS[diff] ?? AEGOM_SKILLS.at(-1); // 이 난이도에서 쓰는 기술
   const STATS = { ...monsterStats('aegom', lv) };
   if (hpMul !== 1) STATS.hp = Math.round(STATS.hp * hpMul);
   const P = makeAegomBody({ line: AEGOM_LINE / BOSS_SIZE });
   P.game = true;
   P.slamR = SLAM_R / SCALE;
+  P.wakeR = WAKE_PUSH.r / SCALE;
   const root = new THREE.Group();
   root.add(P.g);
   P.g.scale.setScalar(SCALE);
   scene.add(root);
   syncToon(root, true, OUTLINE_SCALE);
+  aegomLook(root); // 시안과 같은 밝은 털빛
   root.userData.batches = []; // 부품을 묶지 않음 (얼굴·꿀단지가 따로 움직임)
 
   // 땅에 그리는 것: 꿀 웅덩이 (둥근 지평선을 따라 매 장면 높이를 맞춤)
-  const honeyM = new THREE.MeshStandardMaterial({ color: HONEY, roughness: 0.2, transparent: true, opacity: 0.85, depthWrite: false });
-  const spots = [0, 1].map(() => {
-    const pool = new THREE.Mesh(new THREE.CircleGeometry(PUDDLE_R, 32).rotateX(-PI / 2), honeyM);
+  const spots = [0, 1].map((i) => {
+    const pool = makeHoneyPuddle(PUDDLE_R, i); // 두 웅덩이 모양이 서로 다름
     pool.visible = false; pool.renderOrder = 2; scene.add(pool);
-    return { pool, x: 0, z: 0, left: 0 };
+    const glob = makeHoneyGlob(0.2); // 날아가는 꿀 덩어리 (m)
+    glob.visible = false; scene.add(glob);
+    aegomLook(pool); aegomLook(glob); // 꿀도 시안 빛깔로
+    return { pool, glob, x: 0, z: 0, fx: 0, fz: 0, fly: -1, left: 0 };
   });
 
   let px = HX, pz = HZ, heading = HOME_HEAD;
@@ -1384,11 +1673,11 @@ export function createAegomBoss(scene, { id = null, x: HX, z: HZ, heading: HOME_
   let clock = 0, calm = 0, flinchGuard = 0;
   let swipeCool = 0, bigCool = 4, aggroT = 0, dizzyLeft = 0;
   let phase2 = false, honeyUsed = false, honeyHurt = 0, rollAgain = false;
-  let rolled = 0, rollHit = false, bonk = false;
+  let rolled = 0, rollHit = false, bonk = false, hitN = 0, comboCool = 3;
   let targets = []; // 꿀 던지기 목표 [[x, z], …]
   const dealt = new Map(); // 학생 sid → 때린 피해 (가장 많이 때린 학생을 쫓는다: 어그로)
   let mseq = 0;
-  const play = (key) => { motion = AEGOM_BY_KEY[key]; motionT = 0; hitDone = false; mseq = (mseq + 1) % 1000; if (key === 'roll') { rolled = 0; rollHit = false; bonk = false; } };
+  const play = (key) => { motion = AEGOM_BY_KEY[key]; motionT = 0; hitDone = false; hitN = 0; mseq = (mseq + 1) % 1000; if (key === 'roll') { rolled = 0; rollHit = false; bonk = false; } };
   // 하는 중인 동작: 구르기는 부딪히지 않았으면 굴러간 뒤 바로 끝 (부딪혔으면 쿵 · 어질 동작까지)
   const busy = () => (motion.key === 'roll' && !bonk ? motionT < ROLL.t1 + 0.3 : !motion.loop && motionT < motion.dur) || (motion.key === 'dizzy' && dizzyLeft > 0) || motion.key === 'honey';
   const inArena = (p) => p && Math.hypot(p.x - AX, p.z - AZ) <= AR;
@@ -1418,34 +1707,42 @@ export function createAegomBoss(scene, { id = null, x: HX, z: HZ, heading: HOME_
   // 큰 공격 고르기 (정하는 화면): 떼쓰면 간격이 짧고 꿀 던지기를 섞는다
   function bigAttack(foe, near, ctx, meLocal) {
     const ps = people(ctx, meLocal);
-    if (phase2 && Math.random() < 0.4 && ps.length) { // 꿀 던지기: 학생 둘(한 명이면 그 학생과 그 둘레) 발밑
+    if (SK.throw && phase2 && Math.random() < 0.4 && ps.length) { // 꿀 던지기: 학생 둘(한 명이면 그 학생과 그 둘레) 발밑
       const pick = [...ps].sort(() => Math.random() - 0.5).slice(0, 2);
       targets = pick.map((p) => [p.x, p.z]);
       if (targets.length < 2) { const a = Math.random() * PI * 2; targets.push([targets[0][0] + Math.sin(a) * 2.5, targets[0][1] + Math.cos(a) * 2.5]); }
       heading = Math.atan2(targets[0][0] - px, targets[0][1] - pz);
       play('throw');
-    } else if (near > 4 || Math.random() < 0.45) { // 구르기: 가장 먼 학생 쪽으로
+    } else if (!SK.slam || near > 4 || Math.random() < 0.45) { // 구르기: 가장 먼 학생 쪽으로 (엉덩방아를 안 쓰는 난이도는 늘 구르기)
       const far = ps.reduce((b, p) => (Math.hypot(p.x - px, p.z - pz) > Math.hypot(b.x - px, b.z - pz) ? p : b), foe);
       heading = Math.atan2(far.x - px, far.z - pz);
       rollAgain = phase2;
       play('roll');
     } else if (near < SLAM_R + 0.5) play('slam');
     else { heading = Math.atan2(foe.x - px, foe.z - pz); rollAgain = phase2; play('roll'); }
-    bigCool = phase2 ? 5 : 7 + Math.random() * 2;
+    bigCool = (phase2 ? 5 : 7 + Math.random() * 2) * SK.cool;
   }
   // 공격이 닿는 순간 (내 캐릭터만)
   function strike(me) {
     if (!me) return;
     const d = Math.hypot(me.x - px, me.z - pz);
-    if (motion.key === 'swipe') {
+    if (motion.key === 'swipe' || motion.key === 'combo') {
       if (d < BODY_R + SWIPE_REACH && Math.abs(wrap(Math.atan2(me.x - px, me.z - pz) - heading)) < SWIPE_ARC) onAttack?.(px, pz, STATS, id);
     } else if (motion.key === 'slam') {
       if (d < SLAM_R) onAttack?.(px, pz, { ...STATS, atk: Math.round(STATS.atk * 2) }, id);
     } else if (motion.key === 'throw') {
-      spots.forEach((sp, i) => { const t = targets[i]; if (t) { sp.x = t[0]; sp.z = t[1]; sp.left = PUDDLE_LIFE; } });
+      // 앞발에서 꿀 덩어리가 날아가 THROW_FLY 초 뒤 땅에 철퍽 → 웅덩이
+      spots.forEach((sp, i) => { const t = targets[i]; if (t) { sp.x = t[0]; sp.z = t[1]; sp.fx = px + Math.sin(heading) * BODY_R * 0.6; sp.fz = pz + Math.cos(heading) * BODY_R * 0.6; sp.fly = 0; sp.left = 0; sp.pool.rotation.y = Math.random() * PI * 2; } });
     }
   }
   // 구르는 동안: 보는 쪽으로 굴러감 (모든 화면이 스스로 굴림). 싸움터 끝·나무·바위에 막히면 쿵 → 어질어질
+  // 연속 휘두르기 동안: 보는 쪽으로 밀고 나옴 (모든 화면이 스스로 옮김). 막히면 그 자리에서 마저 휘두름
+  function comboStep(dt) {
+    if (motion.key !== 'combo' || motionT < COMBO.t0 || motionT > COMBO.t0 + COMBO.gap * 4) return;
+    const step = COMBO.len / (COMBO.gap * 4) * dt;
+    const nx = px + Math.sin(heading) * step, nz = pz + Math.cos(heading) * step;
+    if (free(nx, nz)) { px = nx; pz = nz; }
+  }
   function rollStep(dt, me) {
     if (motion.key !== 'roll' || motionT < ROLL.t0 || motionT > ROLL.t1 || bonk) return;
     const step = Math.min(ROLL_SPEED * dt, ROLL.len - rolled);
@@ -1463,6 +1760,7 @@ export function createAegomBoss(scene, { id = null, x: HX, z: HZ, heading: HOME_
     get hp() { return hp; },
     get state() { return state; },
     get gone() { return state === 'gone'; },
+    die() { if (state !== 'dead' && state !== 'gone') { hp = 0; state = 'dead'; play('die'); } }, // 서버가 쓰러뜨렸다고 알림 (다른 화면에서 잡았을 때): 쓰러짐 동작을 다 보여 주고 사라짐
     colliders() { return state === 'gone' || state === 'dead' ? [] : [{ x: px, z: pz, r: BODY_R }]; },
     tryHit(ax, az, hits, byMe = false, power = 10) {
       if (state === 'gone' || state === 'dead' || state === 'return') return null; // 돌아가는 동안은 맞지 않음
@@ -1539,6 +1837,7 @@ export function createAegomBoss(scene, { id = null, x: HX, z: HZ, heading: HOME_
       calm += dt;
       flinchGuard -= dt;
       swipeCool -= dt;
+      comboCool -= dt;
       bigCool -= dt;
       dizzyLeft -= dt;
 
@@ -1551,10 +1850,16 @@ export function createAegomBoss(scene, { id = null, x: HX, z: HZ, heading: HOME_
         if (!follow && people(ctx, meLocal).some((p) => Math.hypot(p.x - px, p.z - pz) < BODY_R + WAKE_NEAR)) { state = 'wake'; play('wake'); }
       } else if (state === 'wake') {
         if (me) heading += wrap(Math.atan2(me.x - px, me.z - pz) - heading) * Math.min(1, dt * 4);
+        if (!hitDone && motionT >= WAKE_PUSH.at) { // 파동: 화면마다 자기 캐릭터만 밀어냄
+          hitDone = true;
+          const d = meLocal ? Math.hypot(meLocal.x - px, meLocal.z - pz) : Infinity;
+          if (d < WAKE_PUSH.r) onPush?.(px, pz, WAKE_PUSH.far * (0.4 + 0.6 * (1 - d / WAKE_PUSH.r)));
+        }
         if (motionT > motion.dur) { state = 'fight'; play('idle'); }
       } else if (state === 'fight') {
         calm = 0;
         rollStep(dt, meLocal);
+        comboStep(dt);
         if (motion.key === 'honey') { // 꿀 먹기: 체력이 참. 세게 맞으면 으앙, 다 먹으면(HONEY_MAX 초) 다시 싸움
           hp = Math.min(STATS.hp, hp + STATS.hp * HONEY_HEAL * dt);
           if (!follow && honeyHurt >= STATS.hp * HONEY_BREAK) play('cry');
@@ -1566,15 +1871,16 @@ export function createAegomBoss(scene, { id = null, x: HX, z: HZ, heading: HOME_
           // 구르기가 끝남: 부딪혔으면 어질어질 · 떼쓰는 중이면 한 번 더 (되돌아오며)
           if (motion.key === 'roll' && bonk) { bonk = false; dizzyLeft = DIZZY; play('dizzy'); }
           else if (motion.key === 'roll' && rollAgain) { rollAgain = false; heading += PI; play('roll'); }
-          else if (!honeyUsed && hp < STATS.hp * HONEY_AT) { honeyUsed = true; honeyHurt = 0; play('honey'); }
-          else if (!phase2 && hp < STATS.hp * PHASE_HP) { phase2 = true; play('phase'); }
+          else if (SK.honey && !honeyUsed && hp < STATS.hp * HONEY_AT) { honeyUsed = true; honeyHurt = 0; play('honey'); }
+          else if (SK.phase && !phase2 && hp < STATS.hp * PHASE_HP) { phase2 = true; play('phase'); }
           else {
             const want = Math.atan2(me.x - px, me.z - pz);
             const near = Math.hypot(me.x - px, me.z - pz);
             heading += wrap(want - heading) * Math.min(1, dt * 5);
             if (bigCool <= 0) bigAttack(me, near, ctx, meLocal);
             else if (near < BODY_R + SWIPE_REACH && Math.abs(wrap(want - heading)) < 0.5) {
-              if (swipeCool <= 0) { play('swipe'); swipeCool = phase2 ? 1.3 : 1.9; } else if (motion.key !== 'idle') play('idle');
+              if (swipeCool <= 0 && SK.combo && comboCool <= 0 && Math.random() < 0.4) { play('combo'); comboCool = phase2 ? 6 : 9; swipeCool = 1.6; }
+              else if (swipeCool <= 0) { play('swipe'); swipeCool = phase2 ? 1.3 : 1.9; } else if (motion.key !== 'idle') play('idle');
             } else if (near > BODY_R + SWIPE_REACH * 0.7) { // 다가감 (싸움터 밖으로는 안 나감)
               const step = Math.min(near - BODY_R - SWIPE_REACH * 0.6, SPEED * (phase2 ? RUSH : 1) * dt);
               const nx = px + Math.sin(heading) * step, nz = pz + Math.cos(heading) * step;
@@ -1584,6 +1890,7 @@ export function createAegomBoss(scene, { id = null, x: HX, z: HZ, heading: HOME_
           }
         }
         if (motion.hitAt && !hitDone && motionT >= motion.hitAt) { hitDone = true; strike(meLocal); }
+        if (motion.hits && hitN < motion.hits.length && motionT >= motion.hits[hitN]) { hitN++; strike(meLocal); } // 연속 휘두르기: 한 번마다 닿음
       } else if (state === 'return') {
         const d = Math.hypot(HX - px, HZ - pz);
         if (d < 0.15) { state = 'awake'; calm = 0; play('idle'); }
@@ -1626,25 +1933,35 @@ export function createAegomBoss(scene, { id = null, x: HX, z: HZ, heading: HOME_
         P.reset();
         motion.fn(P, motion.loop ? clock : motionT);
         if (state === 'fight' && !KEEP_POT.has(motion.key)) P.potHide();
-        if (phase2 && motion.key !== 'die') { P.red(0.85); P.tears(clock * 1.2); if (motion.key !== 'dizzy' && motion.key !== 'cry') P.brow(0.45); } // 떼쓰는 중: 빨간 얼굴에 눈물
+        if (phase2 && motion.key !== 'die') { P.red(0.85); if (motion.key !== 'dizzy' && motion.key !== 'cry') { P.brow(0.45); P.glare(); } } // 떼쓰는 중: 빨간 얼굴에 찌푸린 눈 (눈물은 으앙 할 때만)
         P.drawFace();
         root.position.set(px, -curveDrop(px, pz), pz);
         root.rotation.y = heading;
       }
       // 꿀 웅덩이 (밟으면 느려짐)
       spots.forEach((sp) => {
+        if (sp.fly >= 0) { // 날아가는 중: 앞발 높이에서 포물선으로
+          sp.fly += dt / THROW_FLY;
+          const f = Math.min(1, sp.fly);
+          const at = (k) => new THREE.Vector3(lerp(sp.fx, sp.x, k), lerp(2.2, 0.1, k) + Math.sin(k * PI) * 2.5 - curveDrop(lerp(sp.fx, sp.x, k), lerp(sp.fz, sp.z, k)), lerp(sp.fz, sp.z, k));
+          sp.glob.visible = f < 1;
+          sp.glob.position.copy(at(f));
+          setHoneyGlob(sp.glob, at(Math.min(1, f + 0.04)).sub(at(Math.max(0, f - 0.04))), 1.5, 1);
+          if (f >= 1) { sp.fly = -1; sp.left = PUDDLE_LIFE; } // 철퍽!
+        }
         sp.left -= dt;
         sp.pool.visible = sp.left > 0;
         if (sp.pool.visible) {
-          sp.pool.position.set(sp.x, -curveDrop(sp.x, sp.z) + 0.03, sp.z);
-          sp.pool.scale.setScalar(Math.min(1, (PUDDLE_LIFE - sp.left) * 6) * (sp.left < 0.5 ? sp.left * 2 : 1));
+          sp.pool.position.set(sp.x, -curveDrop(sp.x, sp.z) + 0.05, sp.z); // 판이 넓어(4m) 둥근 땅에 끝이 묻히지 않게 조금 띄움
+          const age = PUDDLE_LIFE - sp.left;
+          sp.pool.scale.setScalar(splatK(age) * (sp.left < 0.5 ? sp.left * 2 : 1));
           if (meLocal && Math.hypot(meLocal.x - sp.x, meLocal.z - sp.z) < PUDDLE_R) onSlow?.(SLOW_TIME);
         }
       });
     },
     // 던전을 나가면 땅에 그린 것도 숨김
-    setShown(on) { if (!on) spots.forEach((sp) => { sp.pool.visible = false; sp.left = 0; }); },
+    setShown(on) { if (!on) spots.forEach((sp) => { sp.pool.visible = false; sp.glob.visible = false; sp.fly = -1; sp.left = 0; }); },
     // 치울 때 (판이 바뀜·던전을 나감): 땅에 그린 것까지 장면에서 뺌
-    dispose() { spots.forEach((sp) => sp.pool.removeFromParent()); },
+    dispose() { spots.forEach((sp) => { sp.pool.removeFromParent(); sp.glob.removeFromParent(); }); },
   };
 }

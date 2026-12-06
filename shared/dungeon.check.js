@@ -180,3 +180,30 @@ assert.ok(monsterStats('aegom', 20).hp > monsterStats('chul', 20).hp * 2, '같�
   assert.equal(dgOpenCount(all), DG_GATES, '구역 몬스터를 다 잡으면 곰굴까지 열림 (보스는 세지 않음)');
 }
 console.log('dungeon.check (보스): ok');
+
+// 탈출 포탈: 곰굴 빈터 안, 걸어서 닿는 자리 · 문 앞 도착 자리도 막히지 않음
+import { dgClearPortal, dungeonBlocked } from './dungeon.js';
+for (let k = 0; k < DG_SLOTS.length; k++) {
+  const p = dgClearPortal(k);
+  assert.ok(!dungeonBlocked(p.x, p.z), `칸 ${k} 탈출 포탈 자리가 막힘`);
+  assert.ok(!dungeonBlocked(p.x + Math.sin(p.rot) * 2, p.z + Math.cos(p.rot) * 2), `칸 ${k} 탈출 포탈 앞이 막힘`);
+}
+console.log('dungeon.check (탈출 포탈): ok');
+
+// 애기곰 부산물·보상 상자: 털은 모든 난이도 · 발톱은 어려움부터 · 상자는 난이도마다 더 많이
+import { rollLoot, bossExtraLoot, LOOT_BY_ID, dgBoxId, dgBoxDiff, rollDgBox, DG_BOX } from './loot.js';
+assert.deepEqual(rollLoot('aegom'), ['loot_bearfur', 3], '털은 늘 3개');
+assert.deepEqual(DG_DIFFS.map((_, d) => bossExtraLoot('aegom', d).length), [0, 0, 1, 1], '발톱은 어려움부터');
+assert.deepEqual(bossExtraLoot('chul', 3), [], '철필통대장은 발톱 없음');
+assert.ok(LOOT_BY_ID.loot_bearclaw && LOOT_BY_ID.loot_bearfur);
+for (let d = 0; d < DG_DIFFS.length; d++) {
+  assert.equal(dgBoxDiff(dgBoxId(d)), d);
+  for (let i = 0; i < 50; i++) {
+    const g = rollDgBox(d);
+    assert.ok(typeof g.item === 'string' && g.n >= 1, '물건 하나');
+    assert.ok(g.money >= DG_BOX.money[d][0] - 10 && g.money <= DG_BOX.money[d][1] + 10, '돈 범위');
+    assert.equal(g.xp, DG_BOX.xp[d]);
+  }
+}
+assert.equal(dgBoxDiff('gift'), -1);
+console.log('dungeon.check (애기곰 부산물·보상 상자): ok');

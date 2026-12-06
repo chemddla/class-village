@@ -9,7 +9,7 @@
 //              'dgMsg' 알림 글 (시간이 다 됨 등)
 import { fromCm, toCm, portalArrive, FIELD_DG_GATE, PORTAL, levelOf } from '../shared/world.js';
 import {
-  DG_SLOTS, DG_OPEN, DG_GATES, DG_DIFFS, DG_TIME, DG_MAX, DG_ASK_NEAR, dgDiffOk, dgSlot, dgMobOf, dgMobMul, dgOpenCount, dgExitPortal, dgArrive, DG_PORTAL,
+  DG_SLOTS, DG_OPEN, DG_GATES, DG_DIFFS, DG_TIME, DG_MAX, DG_ASK_NEAR, dgDiffOk, dgSlot, dgMobOf, dgMobMul, dgOpenCount, dgExitPortal, dgClearPortal, DG_BOSS, dgArrive, DG_PORTAL,
 } from '../shared/dungeon.js';
 
 const EMPTY_END = 5000; // 칸이 이만큼(ms) 비어 있으면 판을 끝낸다 (잠깐 나갔다 바로 들어오는 것은 이어서)
@@ -122,8 +122,9 @@ export function setupDungeon(room) {
   room.onMessage('dgPortal', (client, i) => {
     const p = players.get(client.sessionId);
     const k = slotOf(p);
-    if (k < 0 || Number(i) !== 1) return;
-    const ex = dgExitPortal(k);
+    if (k < 0 || (Number(i) !== 1 && Number(i) !== 2)) return;
+    if (Number(i) === 2 && !runs[k].dead.has(DG_BOSS)) return; // 탈출 포탈(2)은 애기곰을 쓰러뜨린 판에만 열린다
+    const ex = Number(i) === 2 ? dgClearPortal(k) : dgExitPortal(k);
     if (Math.hypot(fromCm(p.x) - ex.x, fromCm(p.z) - ex.z) > DG_PORTAL.reach + 1) return;
     warpOut(client, p);
   });
@@ -155,6 +156,11 @@ export function setupDungeon(room) {
     // 학생이 서 있는 칸에 맞춘다 (이동 검사 전에)
     useAt(x, z) { use(dgSlot(x, z)); },
     // 던전 몬스터 경험치 배수 (정예 · 함께 들어간 사람 수). 던전 몬스터가 아니면 1
+    // 던전 몬스터의 판 난이도 (던전 몬스터가 아니면 -1): 보스 부산물·보상 상자
+    diffOf(id) {
+      const m = dgMobOf(id);
+      return m ? runs[m.slot].diff : -1;
+    },
     xpMul(id) {
       const m = dgMobOf(id);
       if (!m || runs[m.slot].diff < 0) return 1;
@@ -168,7 +174,7 @@ export function setupDungeon(room) {
       const r = runs[m.slot];
       if (r.diff < 0 || !r.started || r.dead.has(m.i) || m.mob.zone > r.open) return;
       r.dead.add(m.i);
-      if (m.mob.boss) tell(m.slot, 'dgMsg', '🏆 애기곰을 쓰러뜨렸어요! 입구 포탈로 나가요');
+      if (m.mob.boss) tell(m.slot, 'dgMsg', '🏆 애기곰을 쓰러뜨렸어요! 곰굴에 열린 포탈로 나갈 수 있어요');
       const open = dgOpenCount(r.dead, true);
       if (open !== r.open) {
         r.open = open;

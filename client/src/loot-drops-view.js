@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { groundItem } from './village.js';
 import { toon, addOutline } from './materials.js';
-import { LOOT } from '../../shared/loot.js';
+import { LOOT, dgBoxId, DG_BOX } from '../../shared/loot.js';
+import { DG_DIFFS } from '../../shared/dungeon.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -23,7 +24,8 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 0, 0.1);
 const mat = toon(0xffffff, { vertexColors: true });
 const labels = [];
-LOOT.forEach((l, i) => {
+// 부산물 + 애기곰 보상 상자 (난이도마다 색이 다름)
+[...LOOT, ...DG_DIFFS.map((d, k) => ({ id: dgBoxId(k), name: `${DG_BOX.name} (${d.name})` }))].forEach((l, i) => {
   const m = new THREE.Mesh(groundItem(l.id), mat);
   const col = i % 5, row = Math.floor(i / 5);
   const W = location.search.includes('mon') ? 1.3 : 0.8; // 몬스터를 옆에 세울 때는 넓게
@@ -66,15 +68,22 @@ window.__focus = (i, angle = 0.7) => {
 };
 if (location.hash) window.__focus(Number(location.hash.slice(1)));
 // 몬스터와 견주기: 주소에 ?mon 을 붙이면 부산물 바로 뒤에 그 몬스터를 게임과 같은 크기(시안 × 5.1 × size)로 세운다 (보스 철필통은 빼고)
-const MON = { nalgae: ['nalgaekong', 'createNalgaekong', 1], gugu: ['gugu', 'createGugu', 0.75], jjaek: ['jjaek', 'createJjaek', 0.75], kkakkak: ['kkakkak', 'createKkakkak', 0.85], mongdang: ['mongdang', 'createMongdang', 1], ttok: ['ttok', 'createTtok', 1.15], kkreyong: ['kkreyong', 'createKkreyong', 1.3], banjjok: ['banjjok', 'createBanjjok', 1.35], haak: ['haaknyang', 'createHaaknyang', 1.15] };
+const MON = { nalgae: ['nalgaekong', 'createNalgaekong', 1], gugu: ['gugu', 'createGugu', 0.75], jjaek: ['jjaek', 'createJjaek', 0.75], kkakkak: ['kkakkak', 'createKkakkak', 0.85], mongdang: ['mongdang', 'createMongdang', 1], ttok: ['ttok', 'createTtok', 1.15], kkreyong: ['kkreyong', 'createKkreyong', 1.3], banjjok: ['banjjok', 'createBanjjok', 1.35], haak: ['haaknyang', 'createHaaknyang', 1.15], aegom: ['aegom', 'makeAegomBody', 0] }; // 애기곰(보스)은 몸만 세워 게임 키(약 1.4m)에 맞춤
 window.__mons = [];
+window.__view = { camera, controls }; // 점검용: 카메라 직접 옮기기
 if (location.search.includes('mon')) LOOT.forEach(async (l, i) => {
   const d = MON[l.mon];
   if (!d) return;
   const mod = await import(`./monsters/${d[0]}.js`);
   const mon = mod[d[1]]({});
-  const root = mon.root ?? mon;
-  root.scale.setScalar(5.1 * d[2]);
+  const root = mon.root ?? mon.g ?? mon;
+  if (d[2]) root.scale.setScalar(5.1 * d[2]);
+  else { // 애기곰: 게임처럼 툰 재질 · 키 1.4m
+    (await import('./villager/toon.js')).syncToon(root, true);
+    mod.aegomLook(root); // 게임과 같은 밝은 털빛
+    const h = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3()).y;
+    root.scale.setScalar(1.4 / h);
+  }
   root.position.copy(meshes[i].position).add(new THREE.Vector3(0.5, 0, -0.1)); // 부산물 오른쪽 옆
   root.updateMatrixWorld(true);
   const box = new THREE.Box3();

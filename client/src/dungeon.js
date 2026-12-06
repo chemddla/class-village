@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FIELD_DG_GATE } from '../../shared/world.js';
-import { DG, DG_SLOTS, DG_ZONES, DG_LINKS, DG_GATES, DG_PATH, DG_LONG, DG_MOBS, DG_DIFFS, DG_BOSS, dgMobLv, dgExitPortal, dungeonBlocked, DG_OPEN } from '../../shared/dungeon.js';
+import { DG, DG_SLOTS, DG_ZONES, DG_LINKS, DG_GATES, DG_PATH, DG_LONG, DG_MOBS, DG_DIFFS, DG_BOSS, dgMobLv, dgExitPortal, dgClearPortal, dungeonBlocked, DG_OPEN } from '../../shared/dungeon.js';
 import { toon, swayToon, paint, vertexColorToon, addOutline, tiled, instancedCells } from './materials.js';
 import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry } from './village.js';
 import { propParts } from './props.js';
@@ -241,9 +241,13 @@ function buildSlot(scene, k) {
   });
   const exit = buildPortal(dgExitPortal(k));
   group.add(exit.group, exit.label);
+  // 탈출 포탈: 애기곰을 쓰러뜨리면 곰굴에 솟아오름 (그 전엔 숨김)
+  const clear = buildPortal(dgClearPortal(k));
+  clear.group.visible = clear.label.visible = false;
+  group.add(clear.group, clear.label);
   group.visible = false;
   scene.add(group);
-  return { group, gates, exit, labels: [exit.label], fresh: true };
+  return { group, gates, exit, clear, clearT: 0, labels: [exit.label, clear.label], fresh: true };
 }
 
 // onPick(난이도) · onGo() 출발 · onJoin(파티원 sid) 함께 가기 · onLeave() 던전 나가기
@@ -288,7 +292,7 @@ export function createDungeon({ scene, field, onPick, onGo, onJoin, onLeave }) {
       const tag = `<i>${D.icon} ${D.name}</i>`;
       const time = `&nbsp;&nbsp;⏱ ${mmss(Math.max(0, endAt - performance.now()))}`;
       if (!started) text = `${tag} 입구 · 함께 <b>${n}</b>명 · 출발하면 1구역 길이 열려요${time}`;
-      else if (dead.has(DG_BOSS)) text = `${tag} 🏆 애기곰을 쓰러뜨렸어요! 입구 포탈로 나가요${time}`;
+      else if (dead.has(DG_BOSS)) text = `${tag} 🏆 애기곰을 쓰러뜨렸어요! 곰굴에 열린 포탈로 나가요${time}`;
       else if (open >= DG_GATES) text = `${tag} 🐻 ${DG_ZONES.at(-1).name} · 보스 <b>애기곰</b> Lv ${dgMobLv(DG_BOSS, d)}${time}`;
       else text = `${tag} ${open}구역 · ${DG_ZONES[open].name}&nbsp;&nbsp;남은 몬스터 <b>${zoneLeft(open, dead)}</b> / ${zoneAll(open)}${time}`;
     } else if (on) text = `🌲 ${DG.name}`;
@@ -327,6 +331,12 @@ export function createDungeon({ scene, field, onPick, onGo, onJoin, onLeave }) {
           g.m.scale.setScalar(1);
           g.m.rotation.z = 0;
         });
+        const won = state[2].has(DG_BOSS);
+        if (won !== s.clear.group.visible) {
+          s.clear.group.visible = s.clear.label.visible = won;
+          s.clearT = won && !first ? 0 : 1; // 막 쓰러뜨렸으면 솟아오르는 모습, 이미 깬 판에 들어오면 그대로
+          s.clear.group.scale.setScalar(s.clearT);
+        }
       }
       renderHud();
       return state[2];
@@ -361,6 +371,8 @@ export function createDungeon({ scene, field, onPick, onGo, onJoin, onLeave }) {
       menu.classList.toggle('hidden');
       return true;
     },
+    // 탈출 포탈 (애기곰을 쓰러뜨린 판에서만, 아니면 null)
+    get clearPortal() { const st = mine(); return st && st[2].has(DG_BOSS) ? dgClearPortal(slot) : null; },
     get menuOpen() { return !menu.classList.contains('hidden'); },
     update(t, dt) {
       gate.update(t);
@@ -369,6 +381,10 @@ export function createDungeon({ scene, field, onPick, onGo, onJoin, onLeave }) {
       if (!s) return;
       renderHud(); // 남은 시간
       s.exit.update(t);
+      if (s.clear.group.visible) {
+        s.clear.update(t);
+        if (s.clearT < 1) { s.clearT = Math.min(1, s.clearT + dt / 0.8); const u = s.clearT; s.clear.group.scale.setScalar(1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2); } // 0.8초 동안 뿅 솟아오름
+      }
       for (const g of s.gates) {
         if (!g.open || g.t >= 1) continue;
         g.t = Math.min(1, g.t + dt / 1.2); // 1.2초 동안 땅속으로 꺼짐

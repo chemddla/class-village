@@ -156,5 +156,8 @@ export const DG_PORTAL = { reach: 0.7, arrive: 2.0, half: 0.85, pillar: 0.22 }; 
 const DG_EXIT_PILLARS = [-1, 1].map((k) => ({ x: DG_EXIT.dx + Math.cos(DG_EXIT.rot) * DG_PORTAL.half * k, z: DG_EXIT.dz - Math.sin(DG_EXIT.rot) * DG_PORTAL.half * k, r: DG_PORTAL.pillar }));
 // 칸 k 의 나가는 포탈 (월드 자리, portal.js buildPortal 에 그대로 넘길 모양)
 export const dgExitPortal = (k) => ({ name: DG_EXIT.name, x: DG_SLOTS[k] + DG_EXIT.dx, z: DG.z + DG_EXIT.dz, rot: DG_EXIT.rot });
+// 탈출 포탈: 애기곰을 쓰러뜨리면 곰굴 빈터 동쪽에 열려, 입구까지 걸어 돌아가지 않고 바로 들판으로 나간다. 곰굴 가운데(싸움터)를 바라봄
+const DG_CLEAR = { name: '들판', dx: DG_ZONES.at(-1).dx + 6, dz: DG_ZONES.at(-1).dz - 1, rot: -Math.PI / 2 };
+export const dgClearPortal = (k) => ({ name: DG_CLEAR.name, x: DG_SLOTS[k] + DG_CLEAR.dx, z: DG.z + DG_CLEAR.dz, rot: DG_CLEAR.rot });
 // 포탈 앞 도착 자리 (그 포탈이 바라보는 쪽으로 arrive m)
 export const dgArrive = (p) => ({ x: p.x + Math.sin(p.rot) * DG_PORTAL.arrive, z: p.z + Math.cos(p.rot) * DG_PORTAL.arrive, rot: p.rot });

@@ -7,7 +7,7 @@ import {
   fruitOf, FIELD_POND, inField, FRUIT_MAX, PORTALS, WOOD_BY_ID, LIFE_SPOTS, STONE_BY_ID, rockStone, DIG_HOLE, ROCKS_GONE, TREES_DOWN,
   FOSSIL_BY_ID, FLOWER_BY_ID, SEED_BY_ID, FLOWER_COLORS, WILD_ROSE_COLORS, balloonAt, BUG_BY_ID, GIFT_TIERS, giftTier,
 } from '../../shared/world.js';
-import { LOOT_BY_ID } from '../../shared/loot.js';
+import { LOOT_BY_ID, dgBoxDiff } from '../../shared/loot.js';
 import { CRAFT_BY_ID } from '../../shared/ages.js';
 import { buildPortal } from './portal.js';
 import { drawFossil } from './fossil-art.js';
@@ -1467,12 +1467,12 @@ function spike(from, dir, r, h, color, shade, seg = 3) {
 }
 // 몽실몽실한 뭉치 (솜털·털뭉치): 가운데 큰 방울 + 둘레·위에 작은 방울을 고르게 붙여 가장자리를 보송하게.
 // clusters: [x, z, 크기, 둘레 방울 수, 무늬 씨앗] · whiten: 몸 색을 얼마나 밝게 · flat: 위아래 눌림 · stretch: 옆으로 늘림
-function puffParts(C, { whiten = 0.1, flat = 1, stretch = 1, clusters }) {
+function puffParts(C, { whiten = 0.1, flat = 1, stretch = 1, top = 0.15, clusters }) {
   const light = new THREE.Color(C).lerp(new THREE.Color(0xffffff), whiten);
   const p = [];
   const ball = (x, y, z, r, seed, core = false) => p.push(tint((core ? new THREE.IcosahedronGeometry(r, 1) : new THREE.SphereGeometry(r, 6, 4)) // 작은 방울은 면을 적게
     .scale(stretch, flat, 1).translate(x * stretch, y * flat, z), light, (c, X, Y) => {
-    c.lerp(new THREE.Color(0xffffff), Math.min(0.15, Math.max(0, Y - 0.02) * 3)); // 위가 살짝 밝게 (몸 색이 바래지 않게)
+    c.lerp(new THREE.Color(0xffffff), Math.min(top, Math.max(0, Y - 0.02) * 3)); // 위가 살짝 밝게 (몸 색이 바래지 않게) · top: 가장 밝게 하는 정도
     c.multiplyScalar(0.88 + 0.12 * fhash(seed, Math.round(X * 90), Math.round(Y * 90)));
   }));
   for (const [cx, cz, R, n, seed] of clusters) {
@@ -1510,6 +1510,9 @@ function featherParts(len, w, color, shade) {
   }
   return p;
 }
+// 애기곰 부산물 색: 게임 속 애기곰은 시안과 같은 색 보정(aegomLook)으로 밝은 크림빛 갈색이라, 나란히 놓았을 때 같은 빛깔로 보이게 맞춘 색
+// (땅에 떨어진 물건 재질은 그늘이 짙고 색 보정이 없어 털(#d99a5b)·손바닥(#f6d9b4) 그대로 칠하면 한 톤 어둡고 붉어 보였다)
+const BEAR_FUR_LIT = 0xe2ae62, BEAR_PALM_LIT = 0xfde9ca;
 const LOOT_MODEL = {
   // 날개콩 솜털: 작은 솜방울이 여럿 뭉쳐 가장자리가 몽실몽실한 노란 솜뭉치 (날개콩 몸 색) + 곁에 떨어진 솜 부스러기
   loot_fluff(C) {
@@ -1614,6 +1617,31 @@ const LOOT_MODEL = {
   loot_whisker(C) {
     return puffParts(C, { whiten: 0.08, flat: 0.78, stretch: 1.25, clusters: [[0, 0, 0.07, 9, 4], [0.12, -0.05, 0.026, 2, 5], [-0.1, 0.07, 0.02, 1, 6]] });
   },
+  // 애기곰의 털: 애기곰 털 색(#d99a5b) 털 방울이 몽실몽실 뭉친 큰 덩이 + 곁에 작은 뭉치 둘
+  loot_bearfur(C) {
+    return puffParts(BEAR_FUR_LIT, { whiten: 0, top: 0.03, flat: 0.8, stretch: 1.15, clusters: [[0, 0, 0.08, 10, 7], [0.13, 0.04, 0.03, 2, 8], [-0.11, -0.06, 0.026, 2, 9]] });
+  },
+  // 애기곰의 발톱: 애기곰 앞발(client/src/monsters/aegom.js)과 같은 꼴. 캐러멜색 털 공 앞발(#d99a5b) 하나가 뒤집혀 놓여
+  // 털 없는 연한 살색 손바닥 동그라미(#f6d9b4)가 위를 보고, 발끝에서 밑동은 통통하고 끝은 뭉툭하게 휜 하얀 발톱(#fffaf0) 셋이 나란히 나옴
+  loot_bearclaw() {
+    const FUR = BEAR_FUR_LIT, PALM = BEAR_PALM_LIT, CLAW = 0xfffaf0;
+    const R = 0.06, SY = 0.62; // 앞발 공 반지름 · 눕혀 놓아 위아래로 눌림
+    const p = [tint(new THREE.SphereGeometry(R, 18, 12).scale(1, SY, 1.15), FUR)]; // 애기곰 털과 같은 색 그대로 (빛·그늘은 툰 재질이 넣음)
+    // 손바닥: 앞발 공보다 살짝 큰 껍질 조각 (위쪽 동그라미, 발끝 반대쪽으로 조금 치우침)
+    p.push(tint(new THREE.SphereGeometry(R * 1.015, 24, 6, 0, Math.PI * 2, 0, 0.62).scale(1, SY, 1.15).rotateX(-0.25), PALM));
+    // 발톱: 애기곰 발톱과 같은 옆모습 (밑동 통통 · 끝 뭉툭 · 아래로 휨)
+    const L = 0.024, CR = 0.0105; // 애기곰 앞발(반지름 0.046)에 발톱(길이 0.016 · 굵기 0.008)인 비율 그대로
+    const pts = [];
+    for (let i = 0; i <= 10; i++) { const u = i / 10; pts.push(new THREE.Vector2(CR * Math.pow(Math.max(0, 1 - u ** 1.6), 0.8), u * L)); }
+    for (const k of [-1, 0, 1]) {
+      const g = new THREE.LatheGeometry(pts, 10);
+      const cp = g.attributes.position;
+      for (let i = 0; i < cp.count; i++) { const u = Math.min(1, Math.max(0, cp.getY(i) / L)); cp.setZ(i, cp.getZ(i) + 0.01 * u * u); } // 끝이 아래로 휨 (눕히면 +z 가 아래)
+      g.rotateX(Math.PI / 2).rotateY(k * 0.32).translate(k * R * 0.42, -0.002, R * 1.15 * 0.88 - Math.abs(k) * 0.006); // 발끝(+z)에서 앞으로 부채꼴
+      p.push(tint(g, CLAW));
+    }
+    return p;
+  },
   // 철필통 조각: 찢겨 나온 철필통 뚜껑. 철필통처럼 파랗게 칠한 양철(#3d8fe0, 찌그러진 자리 #5f7590), 가운데 크림색 그림 딱지(빨간 줄 + 노란 별),
   // 은빛 경첩(#c9ccd3), 반대쪽은 위로 꺾여 칠이 벗겨진 은빛 쇠가 톱니처럼 찢겼다. 곁에 빠진 나사
   loot_ironcase(C) {
@@ -1662,8 +1690,32 @@ const LOOT_LEN = {
   loot_eraser: 0.26, // 반쪽이 0.53 × 0.32 × 0.3: 몸을 문지르다 나온 지우개 똥 한 줌
   loot_whisker: 0.22, // 하악냥 0.56 × 0.67 × 0.51: 빗질하다 모인 털뭉치
   loot_ironcase: 0.9, // 철필통(보스) 너비 약 2.4: 찢겨 나온 뚜껑 한 조각
+  loot_bearfur: 0.4, // 애기곰(보스) 키 약 1.4: 털갈이한 털 한 움큼
+  loot_bearclaw: 0.26, // 애기곰 앞발 굵기 약 0.15: 발톱 셋 달린 통통한 앞발
 };
+// 애기곰 보상 상자: 나무 보물 상자 (둥근 뚜껑 · 금빛 띠 · 자물쇠), 난이도가 높을수록 띠·자물쇠 색이 화려함
+const DG_BOX_LOOK = [[0x9c6b3c, 0xd8d0c0], [0x9c6b3c, 0xffd35a], [0x7d4a2a, 0xffd35a], [0x5c2f6b, 0xffd35a]];
+function dgBoxParts(diff) {
+  const [wood, band] = DG_BOX_LOOK[diff] ?? DG_BOX_LOOK[0];
+  const W = 0.24, H = 0.16, D = 0.17;
+  const p = [
+    tint(new THREE.BoxGeometry(W * 2, H, D * 2).translate(0, H / 2, 0), wood, (c, x, y) => c.multiplyScalar(0.8 + y * 2)),
+    tint(new THREE.CylinderGeometry(D, D, W * 2, 14, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).translate(0, H, 0), wood, (c) => c.multiplyScalar(1.08)), // 둥근 뚜껑
+  ];
+  for (const x of [-W * 0.62, W * 0.62]) { // 금빛 띠 둘 (몸통 + 뚜껑을 감쌈)
+    p.push(tint(new THREE.BoxGeometry(0.05, H + 0.004, D * 2 + 0.012).translate(x, H / 2, 0), band));
+    p.push(tint(new THREE.CylinderGeometry(D + 0.008, D + 0.008, 0.05, 14, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).translate(x, H, 0), band));
+  }
+  p.push(tint(new THREE.BoxGeometry(0.07, 0.08, 0.03).translate(0, H, D + 0.012), band)); // 자물쇠
+  p.push(tint(new THREE.SphereGeometry(0.014, 6, 4).translate(0, H - 0.012, D + 0.03), 0x3a2418));
+  return p;
+}
 export function groundItem(f) {
+  const bd = dgBoxDiff(f);
+  if (bd >= 0) {
+    if (!groundItemCache.has(f)) groundItemCache.set(f, mergeGeometries(dgBoxParts(bd).map((g) => g.toNonIndexed())));
+    return groundItemCache.get(f);
+  }
   const tier = giftTier(f);
   if (tier >= 0) { // 선물 상자: 색이 등급 (GIFT_TIERS)
     const gt = GIFT_TIERS[tier];
