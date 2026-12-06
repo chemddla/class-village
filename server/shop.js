@@ -3,7 +3,7 @@
 //   학생 → 서버  sell: [물건 id, 개수] · buy: [상품 id, 개수] · make: 만들 것 id (작업장 터의 작업대) · toolBroke: 도구 이름 (다 닳아 부서짐)
 //                tut: 튜토리얼에서 다 한 단계 수 (저장만 한다)
 //   서버 → 학생  sold: [물건 id, 개수, 받은 C] · bought: [상품 id, 개수, 쓴 C] · made: 만든 것 id · shopNo: 못 한 까닭
-import { fromCm, levelOf, SKILLS, SKILL_QUESTS, strikeQuest, skillOf, PASSIVE_LV, JOB_LEVEL, passiveId, monsterStats, MONSTERS, XP, TUT_STEPS, upList, clawList, upText } from '../shared/world.js';
+import { fromCm, levelOf, SKILLS, SKILL_QUESTS, strikeQuest, skillOf, PASSIVE_LV, JOB_LEVEL, passiveId, monsterStats, MONSTERS, XP, TUT_STEPS, upList } from '../shared/world.js';
 import { SHOP_COUNTER, WORKBENCH, SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText } from '../shared/shop.js';
 import { pickMat, buildLevel } from '../shared/ages.js';
 
@@ -138,7 +138,7 @@ export function setupShop(room) {
     const r = RECIPE_BY_ID[id];
     const own = ownList(p.own);
     const shop = buildLevel(room.village, 'shop');
-    const why = cannotMake(r, { bag: p.bag, own, lv: levelOf(p.xp).lv, job: p.job, smith: buildLevel(room.village, 'smithy'), shop, money: p.c ?? 0, bl: p.bl, up: upList(p.up), claw: clawList(p.up) });
+    const why = cannotMake(r, { bag: p.bag, own, lv: levelOf(p.xp).lv, job: p.job, smith: buildLevel(room.village, 'smithy'), shop, money: p.c ?? 0, bl: p.bl, up: upList(p.up) });
     if (why) { client.send('shopNo', why); return; }
     if (r.stock) { // 재료를 다 써서 칸이 비면 그 칸에 넣을 수 있다 (가방이 꽉 차도 솜털 1개를 쓰면 그물이 들어감)
       const after = new Map(p.bag);
@@ -160,10 +160,9 @@ export function setupShop(room) {
     if (r.bag) p.bl = r.bag; // 가방: 바로 칸이 는다
     if (r.stock) p.bag.set(r.stock, (p.bag.get(r.stock) ?? 0) + 1); // 나무 그물처럼 가방에 드는 1회용
     if (r.up) { // 돌 도구·돌 무기: 그 종류를 돌로 바꾼다 (돌 생활 도구는 나무 것이 없었어도 갖게 된다)
-      p.up = upText([...upList(p.up), r.up], clawList(p.up));
+      p.up = [...upList(p.up), r.up].join(',');
       if (!own.includes(r.up)) p.own = ownText([...own, r.up]);
     }
-    if (r.claw) p.up = upText(upList(p.up), [...clawList(p.up), r.claw]); // 곰발톱 무기: 돌 무기 위에 한 단계 더 (shared/world.js CLAW_UP)
     if (r.tool) p.own = ownText([...own, r.tool]); // 화살처럼 도구가 아닌 것은 화면이 받아 넣는다 (화살은 아직 브라우저에 저장)
     checkQuest(p); // 몽둥이(전직했으면 직업 무기)를 만들어 강타 퀘스트가 끝날 수도 있다
     client.send('made', id);
@@ -187,6 +186,6 @@ export function setupShop(room) {
     if (!p || typeof tool !== 'string') return;
     const own = ownList(p.own);
     if (own.includes(tool)) p.own = ownText(own.filter((t) => t !== tool));
-    if (upList(p.up).includes(tool)) p.up = upText(upList(p.up).filter((t) => t !== tool), clawList(p.up)); // 돌 도구도 부서지면 다시 나무부터
+    if (upList(p.up).includes(tool)) p.up = upList(p.up).filter((t) => t !== tool).join(','); // 돌 도구도 부서지면 다시 나무부터
   });
 }

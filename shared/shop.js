@@ -5,7 +5,7 @@
 // 처음 들어온 학생은 아무 장비도 없이 시작해 튜토리얼(client/src/shop.js)을 따라 하나씩 해 본다
 import {
   TOOLS, FISH_BY_ID, BUG_BY_ID, WOOD_BY_ID, STONE_BY_ID, FOSSIL_BY_ID, FLOWER_BY_ID, SEED_BY_ID, SEEDS, FRUIT_NAMES, SHOP_COUNTER, WORKBENCH,
-  JOBS, JOB_LEVEL, BAG_MAX, MONSTERS, STONE_UP, CLAW_UP,
+  JOBS, JOB_LEVEL, BAG_MAX, MONSTERS, STONE_UP,
 } from './world.js';
 import { MATS, countMat, petOf } from './ages.js';
 import { LOOT_BY_ID } from './loot.js';
@@ -78,17 +78,10 @@ export const RECIPES = [
   { id: 'stoneAxe', up: 'axe', name: '돌 도끼', lv: 1, price: 100, cost: { oak: 6, darkstone: 8, flint: 4, fluff: 3 }, note: '나무 도끼보다 튼튼하고(100번), 좋은 목재가 더 잘 나와요. 부싯돌은 들판의 푸른 바위에서 캐요' },
   { id: 'stonePickaxe', up: 'pickaxe', name: '돌 곡괭이', lv: 1, price: 100, cost: { pine: 6, graystone: 8, flint: 4, fluff: 3 }, note: '나무 곡괭이보다 튼튼하고(100번), 반짝이는 돌이 두 배 잘 나와요' },
   { id: 'stoneShovel', up: 'shovel', name: '돌 삽', lv: 2, price: 100, cost: { birch: 6, redstone: 8, flint: 3, fluff: 3 }, note: '나무 삽보다 튼튼해요(100번). 밑동을 파면 좋은 목재가 더 잘 나와요' },
-  { id: 'stoneSword', up: 'woodSword', forJob: 'warrior', name: '돌검', lv: 5, price: 400, cost: { hardwood: 6, flint: 15, darkstone: 10, eraser: 10 }, note: '목검 날에 갈아 낸 돌을 붙였어요. 공격력이 1.25배가 돼요' },
-  { id: 'stoneBow', up: 'bow', forJob: 'archer', name: '돌촉 활', lv: 5, price: 400, cost: { maple: 10, flint: 12, graystone: 8, feather: 10 }, note: '활 끝에 돌을 묶고 돌 화살촉을 써요. 공격력이 1.25배가 돼요' },
-  { id: 'stoneStaff', up: 'staff', forJob: 'mage', name: '돌 지팡이', lv: 5, price: 400, cost: { peachwood: 8, shinystone: 6, flint: 8, crayon: 10 }, note: '지팡이 끝에 돌을 달았어요. 공격력이 1.25배가 돼요' },
-  { id: 'stoneDagger', up: 'dagger', forJob: 'thief', name: '돌 단검', lv: 5, price: 400, cost: { birch: 8, flint: 15, redstone: 8, lead: 10 }, note: '단검 날에 갈아 낸 돌을 붙였어요. 공격력이 1.25배가 돼요' },
-  // 곰발톱 무기 (claw: 곰발톱으로 바꾸는 종류, shared/world.js CLAW_UP): 돌 무기보다 한 단계 좋다. Lv20 에 제 직업의 돌 무기가 있으면
-  // 애기곰의 발톱은 들판 던전 '어려움'(Lv15)부터 나온다 (shared/loot.js BEAR_CLAW)
-  { id: 'clawSword', claw: 'woodSword', forJob: 'warrior', name: '곰발톱 검', lv: 5, price: 1000, cost: { bearclaw: 4, bearfur: 6, hardwood: 8, flint: 20 }, note: '돌검 날 끝에 애기곰의 발톱을 박고, 손잡이를 곰털로 감았어요. 공격력이 1.5배가 돼요' },
-  { id: 'clawBow', claw: 'bow', forJob: 'archer', name: '곰발톱 활', lv: 5, price: 1000, cost: { bearclaw: 4, bearfur: 6, maple: 12, feather: 12 }, note: '활 끝에 애기곰의 발톱을 달고, 곰털로 활줄을 꼬았어요. 공격력이 1.5배가 돼요' },
-  { id: 'clawStaff', claw: 'staff', forJob: 'mage', name: '곰발톱 지팡이', lv: 5, price: 1000, cost: { bearclaw: 4, bearfur: 6, peachwood: 10, shinystone: 6 }, note: '지팡이 머리를 애기곰의 발톱으로 감싸 쥐었어요. 공격력이 1.5배가 돼요' },
-  { id: 'clawDagger', claw: 'dagger', forJob: 'thief', name: '곰발톱 단검', lv: 5, price: 1000, cost: { bearclaw: 4, bearfur: 6, birch: 10, lead: 12 }, note: '단검 날을 애기곰의 발톱처럼 휘게 갈았어요. 공격력이 1.5배가 돼요' },
-  // 인벤토리 가방 (bag: 가방 Lv): 만들면 바로 가방 칸이 slots 만큼 늘고 Player.bl 이 그 Lv 가 된다. 한 Lv 씩 차례로, 높을수록 작업장·학생 레벨·재료가 올라간다
+  { id: 'stoneSword', up: 'woodSword', forJob: 'warrior', name: '돌검', lv: 5, price: 400, cost: { hardwood: 6, flint: 15, darkstone: 10, eraser: 10 }, note: '목검 날에 갈아 낸 돌을 붙였어요. 공격력이 +9 올라요' },
+  { id: 'stoneBow', up: 'bow', forJob: 'archer', name: '돌촉 활', lv: 5, price: 400, cost: { maple: 10, flint: 12, graystone: 8, feather: 10 }, note: '활 끝에 돌을 묶고 돌 화살촉을 써요. 공격력이 +9 올라요' },
+  { id: 'stoneStaff', up: 'staff', forJob: 'mage', name: '돌 지팡이', lv: 5, price: 400, cost: { peachwood: 8, shinystone: 6, flint: 8, crayon: 10 }, note: '지팡이 끝에 돌을 달았어요. 공격력이 +9 올라요' },
+  { id: 'stoneDagger', up: 'dagger', forJob: 'thief', name: '돌 단검', lv: 5, price: 400, cost: { birch: 8, flint: 15, redstone: 8, lead: 10 }, note: '단검 날에 갈아 낸 돌을 붙였어요. 공격력이 +9 올라요' },
   { id: 'bag1', bag: 1, slots: 3, name: '천 가방 Lv1', lv: 1, minLv: 1, price: 30, cost: { wood: 6, fluff: 4 }, note: '만들면 바로 가방 칸이 3칸 늘어요' },
   { id: 'bag2', bag: 2, slots: 3, name: '튼튼한 천 가방 Lv2', lv: 2, minLv: 3, price: 80, cost: { birch: 8, fluff: 8, graystone: 4 }, note: '가방 칸이 3칸 더 늘어요' },
   { id: 'bag3', bag: 3, slots: 3, name: '가죽 가방 Lv3', lv: 3, minLv: 5, price: 150, cost: { pine: 10, hardwood: 3, spring: 6, redstone: 6 }, note: '가방 칸이 3칸 더 늘어요' },
@@ -123,10 +116,9 @@ export const makePrice = (r, shopLv = 0) => (shopLv >= 1 ? r.price ?? 0 : 0);
 // 만들 수 없는 까닭 (만들 수 있으면 ''): { bag, own, lv: 학생 레벨, job, smith: 작업장 건물 레벨 0~5, shop: 상점 레벨, money: 가진 C }
 // 작업장 Lv1(흔들어 모은 목재로 짓는다)에 도끼·곡괭이·몽둥이. 나머지는 반이 재료를 모아 작업장 레벨을 올려야 하나씩 열린다
 export const needSmith = (r) => `작업장이 ${lvGa(r.lv)} 되면 만들 수 있어요`;
-export function cannotMake(r, { bag, own, lv, job, smith = 0, shop = 0, money = 0, bl = 0, up = [], claw = [] }) {
+export function cannotMake(r, { bag, own, lv, job, smith = 0, shop = 0, money = 0, bl = 0, up = [] }) {
   if (r.tool && own.includes(r.tool)) return up.includes(r.tool) ? `${eul(STONE_UP[r.tool].name)} 가지고 있어요` : '이미 가지고 있어요';
   if (r.up && up.includes(r.up)) return '이미 가지고 있어요';
-  if (r.claw && claw.includes(r.claw)) return '이미 가지고 있어요';
   if (r.forJob && job !== r.forJob) return `${JOBS[r.forJob].name}만 만들 수 있어요`;
   if (r.bag && bl >= r.bag) return '이미 가지고 있어요';
   if (r.bag && bl < r.bag - 1) return `가방 Lv${r.bag - 1}부터 먼저 만들어요`; // 작업장 레벨보다 먼저 알려 준다
@@ -134,8 +126,6 @@ export function cannotMake(r, { bag, own, lv, job, smith = 0, shop = 0, money = 
   if ((r.lv ?? 0) > smith) return needSmith(r);
   if (r.minLv && lv < r.minLv) return `내 레벨이 ${lvGa(r.minLv)} 되면 만들 수 있어요`;
   if (r.up && lv < STONE_UP[r.up].lv) return `내 레벨이 ${lvGa(STONE_UP[r.up].lv)} 되면 만들 수 있어요`;
-  if (r.claw && lv < CLAW_UP[r.claw].lv) return `내 레벨이 ${lvGa(CLAW_UP[r.claw].lv)} 되면 만들 수 있어요`;
-  if (r.claw && !up.includes(r.claw)) return `${eul(STONE_UP[r.claw].name)} 먼저 만들어야 해요`;
   if (r.needs && !own.includes(r.needs)) return '나무 활이 있어야 만들 수 있어요. 활을 먼저 만들어요';
   if (r.job && lv < JOB_LEVEL) return `내 레벨이 Lv ${JOB_LEVEL}이 되면 만들 수 있어요. 만들면 ${iga(JOBS[r.job].name)} 돼요`;
   if (r.job && job && job !== r.job) return '직업을 이미 골랐어요. 다른 직업 무기는 만들 수 없어요';

@@ -9,7 +9,7 @@ import {
   ANIM, ANIM_MAX, TOOLS, ARROW, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook, mergeLook, BALLOON, balloonPath, balloonAt, rollGift, rollGiftTier, giftTier, giftId,
   WORLD, WOODS, STONES, FRUITS, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind,
   FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, SEEDS, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
-  PORTALS, PORTAL, portalArrive, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, SKILLS, canWield, upList, clawList, upText, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
+  PORTALS, PORTAL, portalArrive, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
 } from '../shared/world.js';
 import { setupBugs } from './bugs.js';
 import { setupBuild } from './build.js';
@@ -1583,7 +1583,7 @@ class VillageRoom extends Room {
     p.c = n(save.c, MONEY_MAX);
     p.own = ownText(ownList(save.own));
     p.cl = clothList(save.cl).join(',');
-    p.up = upText(upList(save.up), clawList(save.up));
+    p.up = upList(save.up).join(',');
     p.tut = n(save.tut, TUT_MAX);
     p.sk = skillList(save.sk).join(',');
     p.qk = n(save.qk, 255);

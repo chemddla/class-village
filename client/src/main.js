@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Client, getStateCallbacks } from 'colyseus.js';
 import {
-  ANIM, COLORS, TOOLS, STONE_UP, CLAW_UP, clawList, mergeLook, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
+  ANIM, COLORS, TOOLS, STONE_UP, weaponAtk, mergeLook, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
   ARROW, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FRUIT_NAMES, FRUIT_HEAL, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, statsOf, abilitiesOf, defCut, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS,
   SKILLS, SKILL_TYPES, SKILL_QUESTS, PASSIVE_LV, passiveId, skillOf, strikeQuest, inStrike, inWhirl, inGale, knowsSkill as knowsSkillOf, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, PICK_FLOWER_REACH, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
   BUILT_HOOK, BRIDGE, RIVER_HALF_WIDTH, riverCenterZ, GIFT_TIERS, giftTier, PLOTS, FURN_BENCH, HOUSE_LOTS, HOUSE_LOT, FIELD, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
@@ -596,7 +596,7 @@ function rollHit(mine = false, mon = null) {
   return r < miss ? 0 : r < miss + a.crit ? a.critMult : 1;
 }
 // 몬스터를 칠 때 한 대 공격력: 무기가 쓰는 스텟의 공격력 × 무기 배수(WEAPON_MULT). 남이 친 것은 기본값 × 무기 배수
-const atkOf = (mine, weapon) => (mine ? ab.attack[WEAPON_STAT[weapon] ?? 'str'] * ab.dmg : STAT.hit) * (WEAPON_MULT[weapon] ?? 1) * (mine && myClaw.includes(weapon) ? CLAW_UP[weapon].mult : mine && myUp.includes(weapon) ? STONE_UP[weapon].mult ?? 1 : 1); // 돌 무기는 더 세고, 곰발톱 무기는 그보다 더
+const atkOf = (mine, weapon) => (mine ? (ab.attack[WEAPON_STAT[weapon] ?? 'str'] + weaponAtk(weapon, myUp)) * ab.dmg : STAT.hit) * (WEAPON_MULT[weapon] ?? 1); // 돌 무기는 공격력을 더한다 (shared/world.js weaponAtk)
 // 피해 숫자: 공격 속성의 색 (ELEMENTS color, 무속성은 하얀색), 치명타(k > 1)면 그 속성의 더 진한 색(deep)에 '!' · 빗나가면 '빗나감'
 // dmg: 실제로 깎인 체력 (방어력까지 뺀 것) · em: 속성 배수 (elemMult) · el: 공격 속성
 // 글은 붙이지 않고 크기로만 알린다: 약점을 찌르면(2배) 크게, 상대가 강하면(반감) 작게. 치명타도 크게
@@ -1120,11 +1120,10 @@ local.dura = (() => {
 })();
 const saveDura = () => store.set(localStorage, 'dura', JSON.stringify(local.dura));
 let myUp = []; // 돌로 바꾼 도구·무기 종류 (서버 Player.up, shared/world.js STONE_UP)
-let myClaw = []; // 곰발톱으로 바꾼 직업 무기 종류 (서버 Player.up 의 'claw_…', shared/world.js CLAW_UP)
 // 이 도구가 새것일 때 쓸 수 있는 횟수 (돌 도구는 더 많다)
 const maxDura = (name) => (myUp.includes(name) && STONE_UP[name]?.dura) || TOOL_DURABILITY[name];
 // 손에 드는 것의 이름 (돌로 바꿨으면 '돌 도끼'처럼)
-const toolLabel = (name) => (myClaw.includes(name) ? CLAW_UP[name].name : myUp.includes(name) ? STONE_UP[name].name : EQUIPMENT[name].label);
+const toolLabel = (name) => (myUp.includes(name) ? STONE_UP[name].name : EQUIPMENT[name].label);
 const toolBroken = (name) => WEAR_TOOLS.includes(name) && local.dura[name] <= 0;
 const wearWarn = (name) => Math.ceil(maxDura(name) * 0.2); // 이만큼 남으면 한 번 알려 준다
 // 이름 뒤에 받침에 맞는 '이/가'
@@ -1955,7 +1954,7 @@ function renderShop() {
   else if (shopOpen === 'home') renderHomePanel(shopPanel, { lot: myLot, home: homeList.get(myLot)?.home ?? newHome(), bag, lv: buildLevel(villageBuild, 'workshop'), shop: buildLevel(villageBuild, 'shop'), money, send });
   else if (shopOpen === 'town') renderDecorPanel(shopPanel, { v: villageBuild, hall: buildLevel(villageBuild, 'townhall'), shop: buildLevel(villageBuild, 'shop'), bag, money, send });
   else if (shopOpen === 'furn') renderFurnPanel(shopPanel, { bag, lv: buildLevel(villageBuild, 'workshop'), shop: buildLevel(villageBuild, 'shop'), money, tree: furnTree, setTree: (t) => { furnTree = t; renderShop(); }, send });
-  else if (shopOpen === 'make') renderMakePanel(shopPanel, { bag, own: ownTools, lv: levelOf(myXp).lv, job: myJob, smith: buildLevel(villageBuild, 'smithy'), shop: buildLevel(villageBuild, 'shop'), money, arrows: local.arrows, bl: myBl, up: myUp, claw: myClaw, send });
+  else if (shopOpen === 'make') renderMakePanel(shopPanel, { bag, own: ownTools, lv: levelOf(myXp).lv, job: myJob, smith: buildLevel(villageBuild, 'smithy'), shop: buildLevel(villageBuild, 'shop'), money, arrows: local.arrows, bl: myBl, up: myUp, send });
 }
 function openShop(which = 'shop') {
   shopOpen = which;
@@ -2404,7 +2403,7 @@ function renderInfo() {
     <h4>능력치</h4>
     ${row('최대 HP', Math.round(ab.hpMax))}${row('최대 MP', Math.round(ab.mpMax))}
     ${row('HP 회복', `${ab.hpRegen.toFixed(1)} / 초`)}${row('MP 회복', `${ab.mpRegen.toFixed(1)} / 초`)}
-    ${row(`공격력 (${WEAPON_NAMES[job.weapon]})`, `${atkOf(true, job.weapon).toFixed(1)}${WEAPON_MULT[job.weapon] !== 1 ? ` <small>(무기 ×${WEAPON_MULT[job.weapon]})</small>` : ''}`)}
+    ${row(`공격력 (${WEAPON_NAMES[job.weapon]})`, `${atkOf(true, job.weapon).toFixed(1)}${weaponAtk(job.weapon, myUp) ? ` <small>(${toolLabel(job.weapon)} +${weaponAtk(job.weapon, myUp)})</small>` : ''}${WEAPON_MULT[job.weapon] !== 1 ? ` <small>(무기 ×${WEAPON_MULT[job.weapon]})</small>` : ''}`)}
     ${row('피해 범위', `${Math.round(atkOf(true, job.weapon) * (1 - ab.spread))} ~ ${Math.round(atkOf(true, job.weapon) * (1 + ab.spread))} <small>(±${Math.round(ab.spread * 100)}%)</small>`)}
     ${row('방어력', `${ab.def.toFixed(1)} <small>(받는 피해 −${Math.round((1 - defCut(ab.def) * ab.hurt) * 100)}%)</small>`)}
     ${row('치명타 확률', pct(ab.crit))}${row('치명타 피해', `${ab.critMult.toFixed(2)}배`)}
@@ -3945,7 +3944,7 @@ function attach(r) {
         store.set(localStorage, 'look', JSON.stringify(look));
         renderCloth();
       });
-      $(p).listen('up', (v) => { myUp = upList(v); myClaw = clawList(v); me?.setStone(myUp); renderQuick(); renderInv(); renderShop(); renderInfo(); });
+      $(p).listen('up', (v) => { myUp = upList(v); me?.setStone(myUp); renderQuick(); renderInv(); renderShop(); renderInfo(); });
       $(p).listen('sk', (v, prev) => {
         const was = String(prev ?? '').split(',');
         mySkills = String(v ?? '').split(',').filter((k) => SKILLS[k]);
@@ -4395,8 +4394,7 @@ function attach(r) {
     if (rc?.item === 'arrows') { setArrows(local.arrows + rc.n); renderShop(); toast(`🏹 화살 ${rc.n}개를 만들었어요! (화살통 ${local.arrows}/${ARROW.max})`); return; }
     if (rc && WEAR_TOOLS.includes(rc.tool)) { local.dura[rc.tool] = TOOL_DURABILITY[rc.tool]; saveDura(); } // 새 도구는 새것
     if (rc?.up && STONE_UP[rc.up].dura) { local.dura[rc.up] = STONE_UP[rc.up].dura; saveDura(); } // 새 돌 도구도 새것
-    if (rc?.up) { toast(`🪨 ${eul(rc.name)} 만들었어요! ${STONE_UP[rc.up].dura ? 'R로 들고 G로 써요' : '손에 든 무기가 돌 무기로 바뀌었어요'}`); return; }
-    if (rc?.claw) { toast(`🐾 ${eul(rc.name)} 만들었어요! 공격력이 ${CLAW_UP[rc.claw].mult}배가 됐어요`); return; }
+    if (rc?.up) { toast(`🪨 ${eul(rc.name)} 만들었어요! ${STONE_UP[rc.up].dura ? 'R로 들고 G로 써요' : `손에 든 무기가 돌 무기로 바뀌었어요. 공격력 +${STONE_UP[rc.up].atk}`}`); return; }
     if (rc?.stock) { toast(`🔨 ${eul(rc.name)} 만들었어요! 가방(I)에서 눌러 써요`); return; }
     if (rc) toast(`🔨 ${eul(rc.name)} 만들었어요! ${isLifeItem(TOOLS.indexOf(rc.tool)) ? 'R로 들고 G로 써요' : '가방(I)에서 빠른 칸에 넣고 Q로 들어요'}`);
   });

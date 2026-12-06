@@ -1232,28 +1232,19 @@ export const TOOL_DURABILITY = { axe: 40, rod: 30, net: 50, shovel: 40, pickaxe:
 // ── 돌 도구·돌 무기: 나무 것보다 한 단계 좋은 것 (작업대에서 만든다) ──
 // 손에 드는 번호(TOOLS)는 나무 것과 같고, 학생마다 '돌로 바꾼 종류'를 Player.up 에 쉼표로 적는다 ('axe,woodSword').
 // 그래서 하는 일·동작은 나무 것과 같고, 손에 든 모양(돌 머리·돌 날)과 아래 좋아진 점만 다르다
-// lv: 만들 수 있는 학생 레벨 · dura: 돌 도구 내구도 (나무 것 TOOL_DURABILITY 대신) · mult: 돌 무기 피해 배수
+// lv: 만들 수 있는 학생 레벨 · dura: 돌 도구 내구도 (나무 것 TOOL_DURABILITY 대신) · atk: 돌 무기가 더해 주는 공격력 (배수가 아니라 더하기: 무기가 늘어나도 레벨 공격력을 넘어서 커지지 않게)
 export const STONE_UP = {
   axe: { name: '돌 도끼', lv: 10, dura: 100 },
   pickaxe: { name: '돌 곡괭이', lv: 10, dura: 100 },
   shovel: { name: '돌 삽', lv: 10, dura: 100 },
-  woodSword: { name: '돌검', lv: 15, mult: 1.25 },
-  bow: { name: '돌촉 활', lv: 15, mult: 1.25 },
-  staff: { name: '돌 지팡이', lv: 15, mult: 1.25 },
-  dagger: { name: '돌 단검', lv: 15, mult: 1.25 },
+  woodSword: { name: '돌검', lv: 15, atk: 9 },
+  bow: { name: '돌촉 활', lv: 15, atk: 9 },
+  staff: { name: '돌 지팡이', lv: 15, atk: 9 },
+  dagger: { name: '돌 단검', lv: 15, atk: 9 },
 };
+// 무기가 더해 주는 공격력: 돌 > 나무(0). 스텟 공격력에 더한 뒤 무기 배수(WEAPON_MULT)를 곱한다
+export const weaponAtk = (weapon, up = []) => (up.includes(weapon) ? STONE_UP[weapon]?.atk ?? 0 : 0);
 export const upList = (s) => String(s ?? '').split(',').filter((t) => Object.hasOwn(STONE_UP, t));
-// ── 곰발톱 무기: 돌 무기보다 한 단계 더 좋은 직업 무기 (들판 던전 보스 애기곰의 발톱·털로 만든다, shared/shop.js RECIPES) ──
-// 돌 무기가 있어야 만들고, Player.up 에 'claw_woodSword' 처럼 적는다 (돌로 바꾼 것 표시는 그대로 둔다). 손에 든 모양은 아직 돌 무기와 같다
-export const CLAW_UP = {
-  woodSword: { name: '곰발톱 검', lv: 20, mult: 1.5 },
-  bow: { name: '곰발톱 활', lv: 20, mult: 1.5 },
-  staff: { name: '곰발톱 지팡이', lv: 20, mult: 1.5 },
-  dagger: { name: '곰발톱 단검', lv: 20, mult: 1.5 },
-};
-export const clawList = (s) => String(s ?? '').split(',').filter((t) => t.startsWith('claw_') && Object.hasOwn(CLAW_UP, t.slice(5))).map((t) => t.slice(5));
-// Player.up 글: 돌로 바꾼 종류 + 곰발톱으로 바꾼 종류
-export const upText = (stones, claws = []) => [...new Set(stones)].concat([...new Set(claws)].map((t) => `claw_${t}`)).join(',');
 // 돌 도끼로 찍으면 좋은 목재가 더 잘 나온다 (WOOD_ODDS 대신) · 곡괭이로 캐면 반짝이는 돌이 나오는 확률 (돌 곡괭이는 두 배)
 export const STONE_WOOD_ODDS = { common: 58, uncommon: 28, rare: 12, legend: 2 };
 export const SHINY_ODDS = { wood: 0.15, stone: 0.3 };
