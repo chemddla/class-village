@@ -81,6 +81,25 @@ function cachedTex(key, make) {
 function furTexture(coat) {
   return cachedTex(coat, () => paintFurTexture(coat));
 }
+// 줄인 그림: 마을처럼 멀리서만 보는 곳은 큰 그림을 칠한 뒤 줄여 써 그래픽 메모리를 아낀다 (f=0.5 면 1/4)
+// 줄인 그림만 털 종류마다 한 번 만들어 두고, 큰 그림은 줄이자마자 버린다
+function smallTex(key, paint, f) {
+  return cachedTex(`${key}:small${f}`, () => {
+    const big = paint();
+    const src = big.image;
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(src.width * f);
+    cv.height = Math.round(src.height * f);
+    const g = cv.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(src, 0, 0, cv.width, cv.height);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = big.colorSpace;
+    tex.anisotropy = big.anisotropy;
+    big.dispose();
+    return tex;
+  });
+}
 function paintFurTexture(coat) {
   const W = 2048;
   const H = 1024;
@@ -522,7 +541,8 @@ function add(parent, geo, mat, name) {
 
 // rig: createVillager().rig. coat: CAT_COATS 의 이름
 // sink: 머리를 그만큼 내려 목을 머리 속에 묻는다 (0.045 쯤이면 턱이 어깨에 바로 얹혀 목이 안 보인다)
-export function buildCatHead(rig, coatName = 'cheese', { sink = 0 } = {}) {
+// lite: 마을용 가벼운 머리 (멀리서 보므로 얼굴 그림·눈 그림을 줄이고 머리 구를 성기게 한다. 시안 cat.html 은 원래대로)
+export function buildCatHead(rig, coatName = 'cheese', { sink = 0, lite = false } = {}) {
   const coat = CAT_COATS[coatName] ?? CAT_COATS.cheese;
   const head = rig.head;
   // 사람 얼굴 · 눈 · 코 · 귀 떼어 내기 (머리카락은 hair: 'none' 으로 처음부터 만들지 않는다)
@@ -536,10 +556,10 @@ export function buildCatHead(rig, coatName = 'cheese', { sink = 0 } = {}) {
   cat.name = '고양이머리';
   cat.position.y = -sink;
   head.add(cat);
-  const furMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: furTexture(coat), roughness: 0.85 });
+  const furMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: lite ? smallTex(`${coat.label}:fur`, () => paintFurTexture(coat), 0.5) : furTexture(coat), roughness: 0.85 });
 
   // 두개골
-  add(cat, toHead(new THREE.SphereGeometry(1, 72, 48)), furMat, '얼굴'); // 96×64 에서 줄임: 크게 봐도 겉모양 차이가 없다
+  add(cat, toHead(lite ? new THREE.SphereGeometry(1, 48, 32) : new THREE.SphereGeometry(1, 72, 48)), furMat, '얼굴'); // 96×64 에서 줄임: 크게 봐도 겉모양 차이가 없다
 
   // 귀: 끝이 둥근 세모를 평평한 정수리 양 끝에 넓게, 위쪽 대각선으로 쫑긋 세운다. 안쪽은 분홍 솜털
   const earGeo = new THREE.ExtrudeGeometry(roundTri(0.14, 0.13, 0.026, 0.015), { depth: 0.02, bevelThickness: 0.007, bevelSize: 0.007, bevelSegments: 3, curveSegments: 8 });
@@ -570,7 +590,7 @@ export function buildCatHead(rig, coatName = 'cheese', { sink = 0 } = {}) {
     const a = s * FACE.eyeA;
     // 눈은 그림(눈동자 색·반짝임)이 스스로 빛나게 한다: 마을에는 쇼룸 같은 주변 반사광(environment)이 없어,
     // 반들반들한 재질만으로는 눈이 어둡고 탁하게 가라앉아 '죽은 눈'처럼 소름 끼쳐 보였다
-    const eyeTex = eyeTexture(coat, s < 0);
+    const eyeTex = lite ? smallTex(`${coat.label}:eye:${s < 0 ? 1 : 0}`, () => paintEyeTexture(coat, s < 0), 0.5) : eyeTexture(coat, s < 0);
     const eyeMat = new THREE.MeshStandardMaterial({ map: eyeTex, emissiveMap: eyeTex, emissive: 0xffffff, emissiveIntensity: 0.55, transparent: true, roughness: 0.2, polygonOffset: true, polygonOffsetFactor: -2 });
     // SphereGeometry 의 방위각 phi 는 정면(+Z)이 π/2, 오른쪽(+x)으로 갈수록 커진다
     const g = toHead(new THREE.SphereGeometry(1, 16, 16, PI / 2 + a - FACE.eyeW / EYE_FIT, FACE.eyeW * 2 / EYE_FIT, eyeTh - FACE.eyeH / EYE_FIT, FACE.eyeH * 2 / EYE_FIT), 1.012).translate(0, -eyeY, 0);

@@ -33,7 +33,7 @@ export const CATS = [
 ];
 
 const BODY = { torso: 0.8, arm: 0.75, leg: 0.6 }; // cat-sketch.js 와 같은 몸 비율
-const HEAD = { sink: -0.005 };
+const HEAD = { sink: -0.005, lite: true }; // lite: 마을용 가벼운 머리 (animal-head.js)
 const SPEED = 1.5; // 걷는 빠르기 (m/s): 학생보다 느긋하게
 const RUN = 3.6; // 뛰는 빠르기 (m/s)
 const RUN_ODDS = { walk: 0.35, far: 0.25, farFrom: 8 }; // 산책을 뛰어갈 확률 · farFrom(m) 넘게 먼 일거리로 뛰어갈 확률
