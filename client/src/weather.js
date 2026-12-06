@@ -13,7 +13,7 @@ const LOOKS = {
 // 한 바퀴(0~1) 위의 열쇠 자리: [자리, 모습]. 구간이 바뀌는 언저리에서 앞뒤 모습을 섞는다 (PHASES: 새벽 0~0.125 · 낮 ~0.625 · 해질녘 ~0.75 · 밤 ~1)
 const KEYS = [[0, 'night'], [0.035, 'dawn'], [0.1, 'dawn'], [0.155, 'day'], [0.6, 'day'], [0.655, 'dusk'], [0.72, 'dusk'], [0.78, 'night'], [1, 'night']];
 // 날씨가 하늘에 주는 것: 흐림(회색으로 섞는 정도) · 빛 줄임 · 안개 짙어짐
-const OVERCAST = { clear: 0, rain: 0.35, snow: 0.3, petals: 0, leaves: 0.05 };
+const OVERCAST = { clear: 0, rain: 0.35, snow: 0.85, petals: 0, leaves: 0.05 };
 const GRAY = new THREE.Color('#9aa3ad');
 
 const col = (h) => new THREE.Color(h);
@@ -52,15 +52,25 @@ function roundDot() { // 눈송이: 가운데가 진한 동그라미
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
-// 꽃잎·잎 모양 (납작한 판): 꽃잎은 끝이 살짝 파인 둥근 잎, 낙엽은 뾰족한 잎
+// 꽃잎·잎 모양 (납작한 판): 꽃잎은 끝이 살짝 파인 둥근 잎, 낙엽은 다섯 갈래 단풍잎 + 잎자루
 function leafGeometry(kind) {
   const s = new THREE.Shape();
   if (kind === 'petals') {
     s.moveTo(0, -0.06); s.bezierCurveTo(0.06, -0.04, 0.06, 0.04, 0.02, 0.06); s.lineTo(0, 0.045); s.lineTo(-0.02, 0.06); s.bezierCurveTo(-0.06, 0.04, -0.06, -0.04, 0, -0.06);
-  } else {
-    s.moveTo(0, -0.1); s.bezierCurveTo(0.08, -0.05, 0.08, 0.05, 0, 0.11); s.bezierCurveTo(-0.08, 0.05, -0.08, -0.05, 0, -0.1);
+    return new THREE.ShapeGeometry(s, 4);
   }
-  return new THREE.ShapeGeometry(s, 4);
+  // 갈래: [각도(도), 길이]. 갈래마다 뾰족한 끝 + 양옆 톱니 하나, 갈래 사이는 깊게 파인다
+  const R = 0.1, pt = (deg, r) => [Math.cos(deg * Math.PI / 180) * r * R, Math.sin(deg * Math.PI / 180) * r * R];
+  const LOBES = [[-35, 0.62], [22, 0.92], [90, 1], [158, 0.92], [215, 0.62]];
+  const P = [pt(270, 0.14)]; // 잎자루 붙는 곳
+  LOBES.forEach(([a, r], i) => {
+    for (const [da, k] of [[-24, 0.5], [-14, 0.7], [-9, 0.6], [0, 1], [9, 0.6], [14, 0.7], [24, 0.5]]) P.push(pt(a + da, r * k));
+    if (i < LOBES.length - 1) P.push(pt((a + LOBES[i + 1][0]) / 2, 0.36));
+  });
+  s.moveTo(...P[0]);
+  for (const p of P.slice(1)) s.lineTo(...p);
+  const stem = new THREE.Shape([[-0.004, -0.012], [0.004, -0.012], [0.008, -0.07], [0.002, -0.07]].map(([x, y]) => new THREE.Vector2(x, y)));
+  return new THREE.ShapeGeometry([s, stem]);
 }
 
 function createFalling(scene) {
@@ -80,12 +90,14 @@ function createFalling(scene) {
   const snowP = Array.from({ length: SNOW_N }, () => [rand(-BOX.r, BOX.r), rand(0, BOX.h), rand(-BOX.r, BOX.r), rand(0.8, 1.5), rand(0, 6.28)]);
   // 벚꽃잎·낙엽: 빙글빙글 도는 작은 판
   const flakes = {};
-  for (const [kind, n, colors] of [['petals', 260, [0xffc4d6, 0xffb0c8, 0xffd9e4, 0xfff0f4]], ['leaves', 170, [0xe0782f, 0xc9502c, 0xe9a93a, 0xb8743a, 0xd99a2b]]]) {
+  for (const [kind, n, colors] of [['petals', 260, [0xffc4d6, 0xffb0c8, 0xffd9e4, 0xfff0f4]], ['leaves', 170, [0xe0782f, 0xc9302c, 0xe9a93a, 0xd84a24, 0xb8743a, 0xa8231f, 0xd99a2b]]]) {
     const mesh = new THREE.InstancedMesh(leafGeometry(kind), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false }), n);
     const c = new THREE.Color();
     for (let i = 0; i < n; i++) mesh.setColorAt(i, c.set(colors[i % colors.length]));
     mesh.frustumCulled = false;
-    const P = Array.from({ length: n }, () => ({ x: rand(-BOX.r, BOX.r), y: rand(0, BOX.h), z: rand(-BOX.r, BOX.r), v: rand(0.6, 1.1), ph: rand(0, 6.28), spin: rand(1.5, 4), s: rand(1.4, 2.3) }));
+    const P = Array.from({ length: n }, () => ({ x: rand(-BOX.r, BOX.r), y: rand(0, BOX.h), z: rand(-BOX.r, BOX.r), v: rand(0.6, 1.1), ph: rand(0, 6.28), spin: rand(1.5, 4), s: rand(1.4, 2.3),
+      // 낙엽은 대부분 그네처럼 좌우로 미끄러지며 떨어지고(sw), 일부만 빙글빙글 구른다. 꽃잎은 모두 구른다
+      tumble: kind === 'petals' || Math.random() < 0.25, yaw: rand(0, 6.28), sw: rand(1.3, 2.2), amp: rand(0.35, 0.8) }));
     flakes[kind] = { mesh, P, n };
   }
   for (const o of [rain, snow, flakes.petals.mesh, flakes.leaves.mesh]) { o.frustumCulled = false; o.visible = false; o.renderOrder = 5; scene.add(o); }
@@ -133,12 +145,20 @@ function createFalling(scene) {
         const n = Math.floor(F.n * amount[kind]);
         for (let i = 0; i < n; i++) {
           const f = F.P[i];
-          f.y -= f.v * dt;
+          const a = t * f.sw + f.ph, c = Math.cos(a);
+          // 그네: 흔들림 가운데서 빨리 떨어지고 양끝에서 멈칫한다. 가는 쪽으로 기운다
+          f.y -= f.v * (f.tumble ? 1 : 0.35 + Math.abs(c) * 1.1) * dt;
           f.x += (Math.sin(t * 0.7 + f.ph) * 0.6 + 0.35) * dt; // 바람에 살짝 한쪽으로
           if (f.y < 0) f.y += BOX.h;
-          e.set(t * f.spin + f.ph, t * f.spin * 0.7, Math.sin(t + f.ph) * 0.8);
           f.x = near(f.x, cx); f.z = near(f.z, cz); // 세상에 떠 있는 자리
-          p3.set(f.x, f.y, f.z);
+          if (f.tumble) {
+            e.set(t * f.spin + f.ph, t * f.spin * 0.7, Math.sin(t + f.ph) * 0.8, 'XYZ');
+            p3.set(f.x, f.y, f.z);
+          } else {
+            const yaw = f.yaw + Math.sin(t * 0.3 + f.ph) * 0.6, d = Math.sin(a) * f.amp;
+            e.set(-Math.PI / 2 + Math.sin(a * 2) * 0.25, yaw, -c * 0.9, 'YZX'); // 눕힌 잎 → 흔들리는 쪽으로 기울임 → 방향
+            p3.set(f.x + Math.cos(yaw) * d, f.y, f.z -Math.sin(yaw) * d);
+          }
           F.mesh.setMatrixAt(i, m4.compose(p3, q.setFromEuler(e), s3.setScalar(f.s)));
         }
         F.mesh.count = n;
@@ -207,6 +227,70 @@ function createStars(scene) {
   };
 }
 
+// 해·달: 별처럼 카메라 둘레 큰 반구에 둔 둥근 그림. 하루 자리 따라 동쪽(+x)에서 떠서 앞쪽 하늘(-z, 기본 시점이 보는 쪽)을 지나 서쪽(-x)으로 진다
+// 해는 새벽에 떠서 해질녘에 지고, 달은 해질녘 끝에 떠서 새벽에 진다 (KEYS 의 하늘 색 바뀜과 맞춤)
+const SUN_SPAN = [0, 0.78]; // 해가 지평선 아래에서 아래까지 도는 하루 자리 (지평선 위로는 ~0.06 에 떠서 ~0.72 에 진다)
+const MOON_SPAN = [0.72, 1.06];
+function disc(draw) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  draw(c.getContext('2d'));
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+function createSunMoon(scene) {
+  const R = 125;
+  const sunTex = disc((g) => {
+    const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grd.addColorStop(0, 'rgba(255,255,245,1)'); grd.addColorStop(0.22, 'rgba(255,248,215,1)'); grd.addColorStop(0.3, 'rgba(255,230,160,0.55)'); grd.addColorStop(1, 'rgba(255,210,140,0)');
+    g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+  });
+  const moonTex = disc((g) => {
+    const glow = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    glow.addColorStop(0.3, 'rgba(200,215,255,0.35)'); glow.addColorStop(1, 'rgba(200,215,255,0)');
+    g.fillStyle = glow; g.fillRect(0, 0, 128, 128);
+    g.fillStyle = '#f4f1e2'; g.beginPath(); g.arc(64, 64, 24, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(180,180,170,0.45)'; // 달 무늬
+    for (const [x, y, r] of [[56, 58, 6], [72, 70, 4.5], [66, 52, 3], [54, 74, 3.5]]) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
+  });
+  const mk = (map, size) => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true }));
+    s.scale.setScalar(size);
+    s.renderOrder = -11; // 별처럼 하늘 배경 다음에, 구름·나무가 덮는다
+    s.frustumCulled = false;
+    scene.add(s);
+    return s;
+  };
+  const sun = mk(sunTex, 26), moon = mk(moonTex, 20);
+  // 하루 자리 t 가 span 안에서 어디쯤인지 → 하늘 위 방향 (반원) · 높이(라디안)
+  const arc = (t, [a, b], out) => {
+    let u = ((t - a) % 1 + 1) % 1 / (b - a);
+    if (u > 1) return null;
+    const ang = u * Math.PI;
+    const el = -0.1 + Math.sin(ang) * 0.32; // 기본 시점(내려다봄)에서 시점을 올리면 보이는 높이까지만
+    out.set(Math.cos(ang) * Math.cos(el), Math.sin(el), -Math.sin(ang) * Math.cos(el));
+    return ang;
+  };
+  const dSun = new THREE.Vector3(), dMoon = new THREE.Vector3();
+  const fade = (y) => Math.min(1, Math.max(0, (y + 0.03) / 0.1)); // 지평선 언저리에서 스르르
+  return {
+    // t: 하루 자리 · cam: 카메라 자리 · clear: 흐리지 않은 정도 0~1 · tint: 해 색 (새벽·노을엔 붉게) · out: 햇빛이 올 자리를 채운다
+    update(t, cam, clear, tint, show, out) {
+      const aS = arc(t, SUN_SPAN, dSun), aM = arc(t, MOON_SPAN, dMoon);
+      const kS = aS === null ? 0 : fade(dSun.y), kM = aM === null ? 0 : fade(dMoon.y);
+      sun.visible = show && kS > 0.01;
+      moon.visible = show && kM > 0.01;
+      if (sun.visible) { sun.position.copy(dSun).multiplyScalar(R).add(cam).setY(dSun.y * R); sun.material.opacity = kS * (0.15 + clear * 0.85); sun.material.color.copy(tint).lerp(WHITE, 0.4); }
+      if (moon.visible) { moon.position.copy(dMoon).multiplyScalar(R).add(cam).setY(dMoon.y * R); moon.material.opacity = kM * (0.2 + clear * 0.8); }
+      // 빛이 오는 쪽: 해(없으면 달)가 동→서로 가는 만큼 옆으로 옮기고, 낮게 뜰수록 비스듬히. 앞뒤(z)는 원래처럼 화면 쪽에서 비춰 얼굴이 어둡지 않게
+      const ang = aS ?? aM ?? Math.PI / 2;
+      return out.set(Math.cos(ang) * 12, 6 + Math.sin(ang) * 11, 6);
+    },
+  };
+}
+const WHITE = new THREE.Color('#ffffff');
+
 // scene: 장면 · hemi·sun: 하늘빛·햇빛 · cloudMats: 구름 재질들 (색을 바꾼다). 매 장면 update 로 바꾼다
 export function createWeather(scene, { hemi, sun, cloudMats = [] }) {
   // 하늘 그라데이션 (세로 그림 하나를 다시 칠한다)
@@ -219,6 +303,8 @@ export function createWeather(scene, { hemi, sun, cloudMats = [] }) {
   scene.background = tex;
   const falling = createFalling(scene);
   const sky = createStars(scene);
+  const sunMoon = createSunMoon(scene);
+  const lightPos = new THREE.Vector3(8, 15, 6), lightGoal = new THREE.Vector3(), INDOOR_LIGHT = new THREE.Vector3(8, 15, 6); // 햇빛 자리 (해·달을 스르르 따라간다)
   const L = {}; // 지금 모습
   let shownTod = null; // 그려 둔 하루 자리 (서버 값을 스르르 따라간다)
   let over = 0; // 지금 흐림 정도 (날씨 따라 스르르)
@@ -239,6 +325,7 @@ export function createWeather(scene, { hemi, sun, cloudMats = [] }) {
     trees: { mode: 0, k: 0, snow: 0 },
     // tod: 서버의 하루 자리 0~1 · wx: 날씨 id · me: 내 자리 {x, z} · indoor: 집·가게 안이면 true (안은 늘 낮처럼 밝고 날씨가 없다)
     update(dt, t, tod, wx, me, camera, indoor) {
+      if (window.__tod != null) tod = window.__tod; // TEMP
       if (shownTod === null) shownTod = tod;
       // 하루 자리는 앞으로만 흐르게 따라간다 (한 바퀴를 넘으면 되감김)
       let d = tod - shownTod;
@@ -263,6 +350,9 @@ export function createWeather(scene, { hemi, sun, cloudMats = [] }) {
       for (const m of cloudMats) m.color.copy(L.hemi).multiplyScalar(Math.min(1, 0.35 + L.hemiI / 1.65 * 0.65)).lerp(GRAY, over * 0.5);
       // 별: 밤에, 흐리면 가려진다
       sky.set(L.star * (1 - over), t);
+      sunMoon.update(shownTod, camera.position, 1 - over, L.sun, !indoor, lightGoal);
+      lightPos.lerp(lightGoal, Math.min(1, dt * 0.8)); // 해 지고 달 뜰 때 반대편으로 휙 넘어가지 않게
+      sun.position.copy(indoor ? INDOOR_LIGHT : lightPos);
       if (sky.stars.visible) { sky.stars.position.set(camera.position.x, 0, camera.position.z); sky.stars.updateMatrixWorld(true); }
       // 하늘 그림은 0.25초마다만 다시 칠한다
       if (t - lastPaint > 0.25) { lastPaint = t; paint(); }
