@@ -5243,16 +5243,6 @@ function updateHole() {
   HOLE.center.set((holeV.x * 0.5 + 0.5) * holeSize.x, (holeV.y * 0.5 + 0.5) * holeSize.y,
     1.3 * holeSize.y * 0.5 / (Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * Math.max(depth, 0.5))); // 반지름 약 1.3m
 }
-// 보이는 것만 자리(행렬)를 다시 구한다 (three 의 updateMatrixWorld(true) 와 같은 셈인데 숨긴 것 아래로는 내려가지 않는다).
-// 예전에는 보이는 묶음 아래 숨긴 것(멀어서 숨긴 나무·풀 칸과 그 외곽선, 숨어 있는 마을 곤충 등 약 2천 개)까지 매 장면 다시 구했다.
-// 숨겨 두었다 다시 보이면 그 장면부터 다시 구하므로 그릴 때는 늘 맞다. 숨긴 것의 자리가 필요하면 getWorldPosition 처럼 스스로 구하는 함수를 쓸 것
-function updateShown(o) {
-  if (o.matrixAutoUpdate) o.updateMatrix();
-  if (o.matrixWorldAutoUpdate) o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix);
-  o.matrixWorldNeedsUpdate = false;
-  const ch = o.children;
-  for (let i = 0; i < ch.length; i++) if (ch[i].visible) updateShown(ch[i]);
-}
 function frame() {
   const rawDt = clock.getDelta();
   const realDt = Math.min(rawDt, 0.05);
@@ -5456,7 +5446,7 @@ function frame() {
   clouds.update(now / 1000, camera);
   decorView.tick(realDt, decorRiders()); // 마을 꾸밈: 새로 생긴 것은 뿅 · 불빛은 둥실 · 그네·시소는 탄 사람과 함께 움직인다
   // 자리 계산은 위에서 보이기·자리를 다 정한 뒤에 한 번 (꾸밈 뿅·그네도 같은 장면에 맞는 자리로 그려진다)
-  for (const o of scene.children) if (o.visible) updateShown(o); // 숨긴 것 아래는 건너뜀 (scene.matrixWorldAutoUpdate 끔)
+  for (const o of scene.children) if (o.visible) o.updateMatrixWorld(true); // 숨긴 것 아래는 건너뜀 (scene.matrixWorldAutoUpdate 끔)
   renderer.render(scene, camera);
   const rT1 = performance.now();
   if (!firstDrawn) {
