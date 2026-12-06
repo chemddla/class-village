@@ -3296,6 +3296,7 @@ function makeDraggable(panel, { fixed = false } = {}) {
     s.left = `${Math.max(0, Math.min(innerWidth - Math.min(panel.offsetWidth || 80, innerWidth), x))}px`;
     s.top = `${Math.max(0, Math.min(innerHeight - 40, y))}px`; // 화면이 작아졌어도 제목줄은 보이게
     s.right = 'auto';
+    s.transform = 'none'; // 가운데 맞춤(translate)으로 놓인 창도 끈 자리 그대로 (파티원 체력바)
   };
   const saved = store.get(localStorage, key)?.split(',').map(Number);
   if (saved?.length === 2 && saved.every(Number.isFinite)) place(saved[0], saved[1]);
@@ -3340,7 +3341,7 @@ function makeDraggable(panel, { fixed = false } = {}) {
   addEventListener('pointerup', end);
   addEventListener('pointercancel', end);
 }
-for (const panel of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, $id('look-panel'), $id('salon-panel'), $id('cloth-panel'), $id('build-panel'), $id('party-panel')]) makeDraggable(panel);
+for (const panel of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, $id('look-panel'), $id('salon-panel'), $id('cloth-panel'), $id('build-panel'), $id('party-panel'), $id('party-hud')]) makeDraggable(panel);
 for (const panel of [$id('progress-list'), $id('keys-list')]) makeDraggable(panel, { fixed: true });
 addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.isComposing || document.activeElement === chatInput) return;
@@ -5535,10 +5536,10 @@ function frame() {
   guideTick(realDt); // 길 안내 노란 화살표
   if (me) {
     const dots = onArena ? NO_DOTS : party.dots(); // 미니맵이 숨어 있어도 부른다: 파티원 이름표 색도 여기서 맞춘다
+    party.tick(stats.hp / ab.hpMax, onArena); // 파티원 미니 체력바: 내 체력 알리기 · 대결장에서는 숨기기
     if (!$id('minimap').classList.contains('hidden')) { // 숨긴 미니맵(던전·집 안)은 그리지 않는다
       mapChars.length = 0;
       for (const [sid, o] of others) if (!onArena || duel.ally(sid)) mapChars.push(o.char); // 대결장: 상대 팀은 미니맵에 안 보인다
-    party.tick(stats.hp / ab.hpMax, onArena); // 파티원 미니 체력바: 내 체력 알리기 · 대결장에서는 숨기기
       minimap.draw(me, mapChars, cam.yaw, dots);
     }
   }

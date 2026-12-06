@@ -617,7 +617,7 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 /* 파티원 미니 체력바: 오른쪽 가운데, 나를 뺀 파티원마다 이름과 작은 체력 막대 */
 #party-hud {
   position: fixed; right: max(12px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); z-index: 3;
-  display: flex; flex-direction: column; gap: 6px; pointer-events: none;
+  display: flex; flex-direction: column; gap: 6px; cursor: move; user-select: none; touch-action: none; /* 끌어서 옮길 수 있다 (자리는 기억) */
 }
 #party-hud .pm { width: 120px; padding: 5px 8px 6px; border-radius: 12px; background: rgba(255, 250, 240, 0.9); box-shadow: var(--shadow); }
 #party-hud span { display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
