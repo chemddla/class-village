@@ -52,12 +52,17 @@ function roundDot() { // 눈송이: 가운데가 진한 동그라미
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
-// 꽃잎·잎 모양 (납작한 판): 꽃잎은 끝이 살짝 파인 둥근 잎, 낙엽은 다섯 갈래 단풍잎 + 잎자루
+// 꽃잎·잎 모양 (납작한 판): 꽃잎은 끝이 살짝 파인 둥근 잎, 낙엽은 다섯 갈래 단풍잎 또는 끝이 뾰족한 잎 (둘 다 잎자루)
 function leafGeometry(kind) {
   const s = new THREE.Shape();
   if (kind === 'petals') {
     s.moveTo(0, -0.06); s.bezierCurveTo(0.06, -0.04, 0.06, 0.04, 0.02, 0.06); s.lineTo(0, 0.045); s.lineTo(-0.02, 0.06); s.bezierCurveTo(-0.06, 0.04, -0.06, -0.04, 0, -0.06);
     return new THREE.ShapeGeometry(s, 4);
+  }
+  const stem = new THREE.Shape([[-0.004, -0.012], [0.004, -0.012], [0.008, -0.07], [0.002, -0.07]].map(([x, y]) => new THREE.Vector2(x, y)));
+  if (kind === 'plainLeaves') {
+    s.moveTo(0, -0.04); s.bezierCurveTo(0.075, -0.02, 0.07, 0.07, 0, 0.13); s.bezierCurveTo(-0.07, 0.07, -0.075, -0.02, 0, -0.04);
+    return new THREE.ShapeGeometry([s, stem], 4);
   }
   // 갈래: [각도(도), 길이]. 갈래마다 뾰족한 끝 + 양옆 톱니 하나, 갈래 사이는 깊게 파인다
   const R = 0.1, pt = (deg, r) => [Math.cos(deg * Math.PI / 180) * r * R, Math.sin(deg * Math.PI / 180) * r * R];
@@ -69,7 +74,6 @@ function leafGeometry(kind) {
   });
   s.moveTo(...P[0]);
   for (const p of P.slice(1)) s.lineTo(...p);
-  const stem = new THREE.Shape([[-0.004, -0.012], [0.004, -0.012], [0.008, -0.07], [0.002, -0.07]].map(([x, y]) => new THREE.Vector2(x, y)));
   return new THREE.ShapeGeometry([s, stem]);
 }
 
@@ -90,7 +94,9 @@ function createFalling(scene) {
   const snowP = Array.from({ length: SNOW_N }, () => [rand(-BOX.r, BOX.r), rand(0, BOX.h), rand(-BOX.r, BOX.r), rand(0.8, 1.5), rand(0, 6.28)]);
   // 벚꽃잎·낙엽: 빙글빙글 도는 작은 판
   const flakes = {};
-  for (const [kind, n, colors] of [['petals', 260, [0xffc4d6, 0xffb0c8, 0xffd9e4, 0xfff0f4]], ['leaves', 170, [0xe0782f, 0xc9302c, 0xe9a93a, 0xd84a24, 0xb8743a, 0xa8231f, 0xd99a2b]]]) {
+  const LEAF_COLORS = [0xe0782f, 0xc9302c, 0xe9a93a, 0xd84a24, 0xb8743a, 0xa8231f, 0xd99a2b];
+  // [모양, 날씨, 개수, 색]: 낙엽 날에는 단풍잎과 그냥 잎이 섞여 내린다
+  for (const [kind, wk, n, colors] of [['petals', 'petals', 260, [0xffc4d6, 0xffb0c8, 0xffd9e4, 0xfff0f4]], ['leaves', 'leaves', 100, LEAF_COLORS], ['plainLeaves', 'leaves', 80, LEAF_COLORS]]) {
     const mesh = new THREE.InstancedMesh(leafGeometry(kind), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false }), n);
     const c = new THREE.Color();
     for (let i = 0; i < n; i++) mesh.setColorAt(i, c.set(colors[i % colors.length]));
@@ -98,9 +104,9 @@ function createFalling(scene) {
     const P = Array.from({ length: n }, () => ({ x: rand(-BOX.r, BOX.r), y: rand(0, BOX.h), z: rand(-BOX.r, BOX.r), v: rand(0.6, 1.1), ph: rand(0, 6.28), spin: rand(1.5, 4), s: rand(1.4, 2.3),
       // 낙엽은 대부분 그네처럼 좌우로 미끄러지며 떨어지고(sw), 일부만 빙글빙글 구른다. 꽃잎은 모두 구른다
       tumble: kind === 'petals' || Math.random() < 0.25, yaw: rand(0, 6.28), sw: rand(1.3, 2.2), amp: rand(0.35, 0.8) }));
-    flakes[kind] = { mesh, P, n };
+    flakes[kind] = { mesh, P, n, wk };
   }
-  for (const o of [rain, snow, flakes.petals.mesh, flakes.leaves.mesh]) { o.frustumCulled = false; o.visible = false; o.renderOrder = 5; scene.add(o); }
+  for (const o of [rain, snow, ...Object.values(flakes).map((F) => F.mesh)]) { o.frustumCulled = false; o.visible = false; o.renderOrder = 5; scene.add(o); }
   const amount = { rain: 0, snow: 0, petals: 0, leaves: 0 }; // 지금 내리는 양 0~1 (바뀔 때 스르르)
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p3 = new THREE.Vector3(), s3 = new THREE.Vector3();
   const wrap = (v, half) => ((v + half) % (half * 2) + half * 2) % (half * 2) - half;
@@ -138,11 +144,10 @@ function createFalling(scene) {
         snowGeo.attributes.position.needsUpdate = true;
       }
       // 꽃잎·낙엽: 살랑살랑 옆으로 흔들리며 빙글 돌아 떨어진다
-      for (const kind of ['petals', 'leaves']) {
-        const F = flakes[kind];
-        F.mesh.visible = amount[kind] > 0.01;
+      for (const F of Object.values(flakes)) {
+        F.mesh.visible = amount[F.wk] > 0.01;
         if (!F.mesh.visible) continue;
-        const n = Math.floor(F.n * amount[kind]);
+        const n = Math.floor(F.n * amount[F.wk]);
         for (let i = 0; i < n; i++) {
           const f = F.P[i];
           const a = t * f.sw + f.ph, c = Math.cos(a);
@@ -157,7 +162,7 @@ function createFalling(scene) {
           } else {
             const yaw = f.yaw + Math.sin(t * 0.3 + f.ph) * 0.6, d = Math.sin(a) * f.amp;
             e.set(-Math.PI / 2 + Math.sin(a * 2) * 0.25, yaw, -c * 0.9, 'YZX'); // 눕힌 잎 → 흔들리는 쪽으로 기울임 → 방향
-            p3.set(f.x + Math.cos(yaw) * d, f.y, f.z -Math.sin(yaw) * d);
+            p3.set(f.x + Math.cos(yaw) * d, f.y, f.z - Math.sin(yaw) * d);
           }
           F.mesh.setMatrixAt(i, m4.compose(p3, q.setFromEuler(e), s3.setScalar(f.s)));
         }
