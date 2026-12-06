@@ -5,7 +5,7 @@
 // 묶음: g > root(자리·방향) > spin(공 가운데 · 데굴데굴 구를 때 돎) > hips(골반) > 다리 · torso(몸통) > 팔 · neck > head
 // 꿀단지(pot)는 root 에 붙어 있고 P.pot*() 로 안기·내려놓기·손에 들기를 바꾼다
 import * as THREE from 'three';
-import { canvasTexture, disposeTree } from '../villager/textures.js';
+import { canvasTexture, disposeTree, anisoAt } from '../villager/textures.js';
 import { angerMark, angerPulse } from './anger.js';
 import { syncToon } from '../villager/toon.js';
 import { FX } from '../fx.js';
@@ -57,7 +57,7 @@ function liveCanvas(w, h) {
   cv.width = w; cv.height = h;
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = anisoAt(4); // 가벼운 모드면 더 낮게
   return { cv, cx: cv.getContext('2d'), tex };
 }
 // 꿀 웅덩이: 둥근 판 대신 '철퍽 쏟아진 꿀'. 울퉁불퉁한 가장자리 + 둘레로 튄 작은 꿀방울 + 두툼한 테두리 + 반짝이는 윤기 + 작은 거품

@@ -32,6 +32,13 @@ function showUsed(mesh, n) {
   }
 }
 
+// 목록에서 keep(항목)이 false 인 것을 빼고 앞으로 당긴다 (filter 와 같지만 매 장면 새 배열을 만들지 않는다)
+function keepIf(list, keep) {
+  let n = 0;
+  for (let i = 0; i < list.length; i++) if (keep(list[i])) list[n++] = list[i];
+  list.length = n;
+}
+
 class Pool {
   constructor(scene, geo, mat) {
     this.mesh = new THREE.InstancedMesh(geo, mat, MAX);
@@ -210,7 +217,7 @@ class Streaks {
   }
 
   update(dt) {
-    this.gathers = this.gathers.filter((g) => {
+    keepIf(this.gathers, (g) => {
       if (!g.alive()) return false;
       g.t += dt;
       g.acc += g.rate * dt;
@@ -302,7 +309,7 @@ export const FX = {
   shakes: [],
   shake(obj, dx, dz, power = 1) {
     if (!obj.userData.shakeBase) obj.userData.shakeBase = obj.rotation.clone();
-    this.shakes = this.shakes.filter((s) => s.obj !== obj);
+    keepIf(this.shakes, (s) => s.obj !== obj);
     this.shakes.push({ obj, t: 0, dx, dz, power });
   },
 
@@ -347,7 +354,7 @@ export const FX = {
     this.pools.solid.update(dt);
     this.pools.glow.update(dt);
     this.streaks.update(dt);
-    this.nums = this.nums.filter((d) => {
+    keepIf(this.nums, (d) => {
       d.t += dt;
       const k = d.t / 0.8;
       if (k >= 1) { d.sp.removeFromParent(); if (this.spareNums.length < 32) this.spareNums.push(d.sp); else { d.sp.material.map.dispose(); d.sp.material.dispose(); } return false; }
@@ -357,7 +364,7 @@ export const FX = {
       d.sp.material.opacity = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
       return true;
     });
-    this.shakes = this.shakes.filter((s) => {
+    keepIf(this.shakes, (s) => {
       s.t += dt;
       const b = s.obj.userData.shakeBase;
       const w = 0.16 * s.power * Math.sin(s.t * 34) * Math.exp(-s.t * 7);

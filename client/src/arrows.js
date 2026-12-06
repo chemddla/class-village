@@ -158,6 +158,7 @@ const blocked = (x, z, y, covers = true) => (inArena(x, z) ? arenaShotBlocked(x,
 export function createArrows(scene, hit, onBurst, coverRay = null) {
   const list = [];
   const bursts = [];
+  const walk = []; // update 에서 도는 화살 (list 를 옮겨 둔 것)
 
   function remove(a, pop = true) {
     a.mesh.removeFromParent(); // 몸에 꽂힌 화살은 그 관절 아래에 있다
@@ -186,7 +187,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null) {
   function place(a) {
     const p = a.bolt ? boltAt(a, here) : a.pos;
     a.mesh.position.copy(p).setY(p.y - curveDrop(p.x, p.z));
-    if (a.stuck < 0) a.look = a.vel.clone().normalize();
+    if (a.stuck < 0) a.look = (a.look ??= new THREE.Vector3()).copy(a.vel).normalize(); // 날아가는 동안은 제 벡터를 고쳐 쓴다 (꽂히면 stick 이 새로 줌)
     ahead.copy(p).addScaledVector(a.look, 0.3);
     ahead.y -= curveDrop(ahead.x, ahead.z);
     a.mesh.lookAt(ahead);
@@ -369,8 +370,10 @@ export function createArrows(scene, hit, onBurst, coverRay = null) {
       return a;
     },
     update(dt) {
-      for (const b of [...bursts]) if (!b.update(dt)) { scene.remove(b.obj); bursts.splice(bursts.indexOf(b), 1); }
-      for (const a of [...list]) {
+      for (let i = bursts.length; i--;) if (!bursts[i].update(dt)) { scene.remove(bursts[i].obj); bursts.splice(i, 1); }
+      walk.length = 0; // 도는 동안 빠지는 화살이 있어 미리 옮겨 두고 돈다 (매 장면 새 배열을 만들지 않게 같은 배열을 다시 씀)
+      for (const a of list) walk.push(a);
+      for (const a of walk) {
         if (a.stuck >= 0) {
           a.stuck += dt;
           if (a.stuck > (a.arena ? ARENA_STUCK_TIME : STUCK_TIME)) remove(a);
@@ -390,10 +393,12 @@ export function createArrows(scene, hit, onBurst, coverRay = null) {
           a.flown += move / n;
           // 화살촉 자리로 맞았는지 본다
           const tip = a.bolt ? boltAt(a, v) : v.copy(a.vel).normalize().multiplyScalar(ARROW_LEN * SCALE).add(a.pos);
+          // 촉 자리 벡터는 화살마다 둘씩 두고 번갈아 쓴다 (지난 걸음 것과 이번 것이 따로 있어야 해서. 걸음마다 새로 만들지 않게)
+          a.tips ??= [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
           a.last = a.tip; // 지난 걸음의 촉 자리: 그 사이 길로 맞았는지 본다 (대결장)
-          a.tip = tip.clone().setY(tip.y - curveDrop(tip.x, tip.z)); // 맞았는지는 화면에 그린 자리로 (캐릭터도 내려 그림)
+          a.tip = (a.tip === a.tips[0] ? a.tips[1] : a.tips[0]).copy(tip).setY(tip.y - curveDrop(tip.x, tip.z)); // 맞았는지는 화면에 그린 자리로 (캐릭터도 내려 그림)
           const flat = a.flat;
-          a.flat = tip.clone();
+          a.flat = (a.flat === a.tips[2] ? a.tips[3] : a.tips[2]).copy(tip);
           if (hit(a, a.from, a.mine)) { if (a.stickTo) stickBody(a, a.stickTo); else remove(a); done = true; break; }
           const arena = !a.bolt && coverRay && inArena(tip.x, tip.z);
           const into = arena && flat ? coverRay(flat, tip) : null;

@@ -4,7 +4,7 @@
 // spin: 몸 한가운데를 축으로 돌리는 묶음 (데굴데굴·뒤로 꽈당) · snap: 뚜껑을 왼쪽 끝에서 돌리는 묶음 (경첩이 빠져 덜렁)
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { canvasTexture } from '../villager/textures.js';
+import { canvasTexture, anisoAt } from '../villager/textures.js';
 import { syncToon } from '../villager/toon.js';
 import { curveDrop } from '../materials.js';
 import { monsterStats, defCut } from '../../../shared/world.js';
@@ -117,7 +117,7 @@ export function makeChulBody({ line = CHUL_LINE, minions: minionKinds = ['mongda
   const cx = cv.getContext('2d');
   const faceTex = new THREE.CanvasTexture(cv);
   faceTex.colorSpace = THREE.SRGBColorSpace;
-  faceTex.anisotropy = 4;
+  faceTex.anisotropy = anisoAt(4); // 가벼운 모드면 더 낮게
   decal(body, faceTex, FW, FH, { y: h / 2, z: d / 2 + 0.0006, face: 'front' });
   const PX = CW / FW;
   const toC = (x, y) => [CW / 2 + x * PX, CH / 2 - (y - h / 2) * PX];

@@ -16,6 +16,7 @@ import {
 } from './materials.js';
 import { propParts, stoneGeometry, shadeFacets } from './props.js';
 import { makeLabel } from './label.js';
+import { anisoAt } from './villager/textures.js';
 
 const GRASS_A = new THREE.Color(0xa6d97f);
 const GRASS_B = new THREE.Color(0x8fcb72);
@@ -170,7 +171,7 @@ function waterTexture() {
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = anisoAt(4); // 가벼운 모드면 더 낮게
   return tex;
 }
 
@@ -239,7 +240,7 @@ function flowTexture(seed, count) {
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = anisoAt(4); // 가벼운 모드면 더 낮게
   return tex;
 }
 
@@ -2098,7 +2099,7 @@ function fossilMarkTexture() {
   drawFossil(canvas.getContext('2d'), 256, { ground: true }); // 땅이 비치는 투명한 갈색
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
+  map.anisotropy = anisoAt(4);
   return map;
 }
 // ── 선물 풍선: 알록달록 풍선 세 개가 선물 상자를 매달고 하늘을 천천히 가로지른다 (자리는 shared/world.js balloonAt) ──
