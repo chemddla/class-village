@@ -1473,7 +1473,6 @@ function blockers(monsters, players) {
   }
   if (players) for (const { char } of others.values()) putBlocker(char.x, char.z, PLAYER_RADIUS);
   if (players && village.group.visible) for (const { char } of catNpcs.cats) putBlocker(char.x, char.z, CAT_RADIUS); // 광장 고양이도 뚫고 지나가지 못한다
-  if (village.group.visible) for (const c of catNpcs.solids) blockList.push(c); // 고양이 창고 상자
   return blockList;
 }
 function showMap(f) {
@@ -5482,6 +5481,14 @@ function frame() {
     catPeople.length = 0;
     if (me) catPeople.push(me);
     for (const { char } of others.values()) catPeople.push(char);
+    // 고양이도 학생처럼: 화면 밖이면 안 그리고, 멀면 외곽선을 뺀다 (고양이 5마리가 그리기 횟수의 1/3이었다).
+    // 움직임은 화면 밖이어도 계속 계산한다: 일하는 동작의 시간(actLeft)이 char.update 에서 흐른다
+    for (const { char } of catNpcs.cats) {
+      viewSphere.center.set(char.x, 1, char.z);
+      char.root.visible = viewFrustum.intersectsSphere(viewSphere);
+      const lines = !noLines && Math.hypot(char.x - camTarget.x, char.z - camTarget.z) < LINE_FAR + (char.noLine ? 0 : 2);
+      if (lines === !!char.noLine) char.setOutline(lines);
+    }
     catNpcs.update(dt, catPeople);
   }
   if (me) clothesView.update(me.x, me.z); // 옷가게 마네킹: 가까운 것만 이름표

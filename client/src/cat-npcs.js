@@ -2,14 +2,14 @@
 // · 광장을 중심으로 넓게(ROAM) 돌아다니며, 가까운 나무를 도끼로 찍고 · 바위를 곡괭이로 캐고 · 과일나무를 흔들고 ·
 //   꽃을 따거나 물을 주고 · 강가에서 낚시를 한다. 그 사이사이 잠깐 쉬거나 산책한다
 // · 일하면 재료가 땅에 떨어진다 (도끼질 → 목재·나뭇가지, 곡괭이질 → 돌, 흔들기 → 과일, 낚시 → 물고기).
-//   고양이는 떨어진 재료를 하나씩 걸어가 주워 바구니에 담고, 바구니가 차면 광장 옆 고양이 창고(나무 상자)에 갖다 넣는다
+//   고양이는 떨어진 재료를 하나씩 걸어가 주워 바구니에 담아 제 것으로 갖고 다닌다 (cat.bag)
 // · 가까이 캐릭터(나·다른 학생)가 새로 나타나면 하던 것을 멈추고 3초쯤 그쪽을 쳐다본 뒤 하던 일로 돌아간다
 // · 잠자리채로 머리를 맞으면 움찔 아파하고('아야냥!'), 짧은 시간에 자꾸 맞으면 발을 동동 구르며 화낸 뒤 때린 쪽 반대로 달아난다 (main.js checkNetBonks → bonk)
 // · 산책하거나 먼 일거리로 갈 때 가끔 신나게 뛰어간다
-// · 고양이끼리, 고양이와 캐릭터는 서로 몸을 뚫고 지나가지 않는다 (비켜 가고, 겹치면 밀려난다). 창고 상자도 막힌다
+// · 고양이끼리, 고양이와 캐릭터는 서로 몸을 뚫고 지나가지 않는다 (비켜 가고, 겹치면 밀려난다)
 // 생활은 보이기만 한다: 학생이 아닌 캐릭터의 도끼질 등은 서버에 아무것도 보내지 않아(main.js hitFx) 나무·바위·과일은 그대로이고,
 // 고양이가 떨어뜨린 재료는 이 화면에만 있어 학생은 주울 수 없다.
-// 지금은 화면마다 따로 움직인다(서버와 맞추지 않음). 나중에 고양이마다 시설(가게)에 배치할 때는 CATS 의 자리·행동(likes)과 창고 자리만 바꾸면 된다
+// 지금은 화면마다 따로 움직인다(서버와 맞추지 않음). 나중에 고양이마다 시설(가게)에 배치할 때는 CATS 의 자리·행동(likes)만 바꾸면 된다
 import * as THREE from 'three';
 import { Character } from './character.js';
 import { PRESETS } from './villager/villager.js';
@@ -52,12 +52,8 @@ const STUCK = 1.5; // 막혀서 이만큼(초) 못 가면 다른 곳을 고른�
 const WALK_MAX = 25; // 이만큼(초) 걸어도 못 닿으면 그만둔다
 const HEAD_TURN = 0.7; // 쳐다볼 때 몸보다 고개를 더 돌리는 최대 각도
 const AVOID = [...PORTALS.filter((p) => p.to === 1), PLAY_PORTAL].map((p) => ({ x: p.x, z: p.z, r: 2.4 })); // 포탈 둘레는 가지 않는다
-const BAG_FULL = 6; // 바구니에 이만큼 차면 창고에 갖다 넣는다
 const PICK_GAP = 0.42; // 재료를 주울 때 재료에서 이만큼 떨어져 선다 (줍는 손이 닿는 거리)
 const GRAB_AT = 0.5; // 줍기 동작(POCKET 1.7초)에서 손이 땅에 닿는 순간 (초)
-const PILE_MAX = 12; // 창고 상자 위에 보이는 재료 수 (넘으면 오래된 것부터 치운다: 고양이들이 쓴 셈)
-
-let unloadInto = () => {}; // 바구니를 창고에 비우기 (createCatNpcs 가 상자를 만든 뒤 채운다)
 
 // 일거리: 무엇을 찾아가서 · 어디에 서서 · 어떤 동작을 차례로 하는가 (hold: 그 동작을 이만큼 초 붙잡고 있기)
 // after(cat, i): i 번째 동작이 끝났을 때 · hit: [초, (cat, i) => …] 각 동작을 시작하고 그만큼 지났을 때
@@ -85,10 +81,6 @@ const JOBS = {
     after: (cat, i) => { if (i === 2) dropFish(cat); },
   },
   pick: { steps: [ANIM.POCKET], hit: [GRAB_AT, (cat) => grab(cat, cat.plan.item)] }, // 떨어진 재료 줍기
-  store: { // 창고 상자에 바구니 비우기
-    steps: [ANIM.POCKET, ANIM.CHEER], say: ['오늘 모은 거 넣어 두자냥', '창고가 꽉 차겠다냥'],
-    hit: [GRAB_AT, (cat, i) => { if (i === 0) unloadInto(cat); }],
-  },
   walk: { steps: [], say: ['산책 중이다냥', '날씨 좋다냥'] },
 };
 const KINDS = ['chop', 'mine', 'shake', 'gather', 'water', 'fish', 'walk', 'walk'];
@@ -123,24 +115,8 @@ function makeCat(def) {
 const ringPoint = (a, r) => ({ x: PLAZA.x + Math.sin(a) * r, z: PLAZA.z + Math.cos(a) * r });
 const fromPlaza = (p) => Math.hypot(p.x - PLAZA.x, p.z - PLAZA.z);
 
-// ── 고양이 창고: 광장 둘레 빈 자리에 놓인 나무 상자. 바구니가 차면 여기로 와서 재료를 쏟아 넣는다 ──
-const CRATE = { w: 0.95, h: 0.5, d: 0.65, r: 0.62 }; // 크기 · 부딪힘 반지름
-// 광장 둘레에서 넉넉히 빈 자리를 (늘 같은 곳으로) 찾는다: 상자 둘레 1.3m 가 비어 있고, 광장 쪽 앞에 설 자리가 있는 곳
-const CRATE_AT = (() => {
-  for (const r of [9.5, 10.5, 11.5, 8.6]) for (let k = 0; k < 24; k++) {
-    const a = 0.9 + k * (Math.PI * 2 / 24);
-    const p = ringPoint(a, r);
-    const front = ringPoint(a, r - 1.3); // 상자 앞 설 자리 (상자 부딪힘 둘레 밖)
-    if (isBlocked(p.x, p.z, 1.3) || inField(p.x, p.z) || AVOID.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < q.r + 3.6)) continue; // 포탈에서 6m 넘게
-    if (isBlocked(front.x, front.z, 0.4)) continue;
-    return { x: p.x, z: p.z, rot: faceTo(PLAZA.x - p.x, PLAZA.z - p.z), front };
-  }
-  return null;
-})();
-
-// 서 있어도 되는 자리인가: 막히지 않고 · 광장 가운데·포탈 둘레·창고 상자가 아니고 · 마을 안(들판 아님)
-const standable = (x, z) => !isBlocked(x, z, 0.3) && !inField(x, z) && fromPlaza({ x, z }) > CENTER && !AVOID.some((p) => Math.hypot(x - p.x, z - p.z) < p.r)
-  && !(CRATE_AT && Math.hypot(x - CRATE_AT.x, z - CRATE_AT.z) < CRATE.r + 0.3);
+// 서 있어도 되는 자리인가: 막히지 않고 · 광장 가운데·포탈 둘레가 아니고 · 마을 안(들판 아님)
+const standable = (x, z) => !isBlocked(x, z, 0.3) && !inField(x, z) && fromPlaza({ x, z }) > CENTER && !AVOID.some((p) => Math.hypot(x - p.x, z - p.z) < p.r);
 // 두 점 사이를 곧게 걸어도 되는가
 function clearPath(a, b) {
   const d = Math.hypot(b.x - a.x, b.z - a.z);
@@ -187,7 +163,7 @@ function spotsFor(kind, from) {
 // ── 고양이들이 떨어뜨린 재료 (이 화면에만): 학생 화면의 떨어진 물건과 같은 모양(groundItem) ──
 const itemMat = toon(0xffffff, { vertexColors: true });
 let itemGroup = null;
-const items = new Set(); // { f, mesh, owner, from, to, t, dur, arc, landed, gone, stay }
+const items = new Set(); // { f, mesh, owner, from, to, t, dur, arc, landed, gone }
 // from → to 로 dur 초 동안 포물선을 그리며 떨어진다 (arc: 가운데에서 더 솟는 높이)
 function spawn(owner, f, from, to, dur = 0.55, arc = 0.15) {
   const mesh = new THREE.Mesh(groundItem(f), itemMat);
@@ -195,7 +171,7 @@ function spawn(owner, f, from, to, dur = 0.55, arc = 0.15) {
   mesh.position.copy(from);
   addOutline(mesh, 0.018);
   itemGroup.add(mesh);
-  const it = { f, owner, mesh, from: from.clone(), to: to.clone(), t: 0, dur, arc, landed: false, gone: -1, stay: false };
+  const it = { f, owner, mesh, from: from.clone(), to: to.clone(), t: 0, dur, arc, landed: false, gone: -1 };
   items.add(it);
   return it;
 }
@@ -241,45 +217,6 @@ export function createCatNpcs(parent) {
   itemGroup.name = '고양이가 떨어뜨린 재료';
   group.add(itemGroup);
 
-  // 창고 상자: 판자를 댄 나무 상자 (위가 열려 있고, 넣은 재료가 위로 보인다)
-  let crate = null;
-  const pile = []; // 상자에 든 재료 { mesh, slot }
-  let slotNext = 0;
-  if (CRATE_AT) {
-    crate = new THREE.Group();
-    crate.name = '고양이 창고';
-    const { w, h, d } = CRATE;
-    const wood = toon(0xb98250), dark = toon(0x8a5a32), inside = toon(0x5a3a22);
-    const box = (mat, bw, bh, bd, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), mat); m.position.set(x, y, z); addOutline(m, 0.02); crate.add(m); };
-    box(wood, w, h, d, 0, h / 2, 0);
-    box(inside, w - 0.08, 0.02, d - 0.08, 0, h + 0.002, 0); // 안쪽 (어두운 바닥)
-    for (const y of [0.12, 0.36]) box(dark, w + 0.02, 0.07, d + 0.02, 0, y, 0); // 둘러 댄 띠 판자
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(dark, 0.07, h + 0.03, 0.07, sx * (w / 2 - 0.02), (h + 0.03) / 2, sz * (d / 2 - 0.02)); // 모서리 기둥
-    crate.position.set(CRATE_AT.x, 0, CRATE_AT.z);
-    crate.rotation.y = CRATE_AT.rot;
-    group.add(crate);
-    // 상자 위 재료 자리 (4 × 3 칸, 상자 기준)
-    const slotPos = (k) => {
-      const lx = ((k % 4) - 1.5) * CRATE.w * 0.22, lz = ((Math.floor(k / 4) % 3) - 1) * CRATE.d * 0.27;
-      const c = Math.cos(CRATE_AT.rot), s = Math.sin(CRATE_AT.rot);
-      return V(CRATE_AT.x + lx * c + lz * s, CRATE.h - 0.02, CRATE_AT.z - lx * s + lz * c);
-    };
-    // 바구니를 비운다: 재료가 하나씩 고양이 손에서 상자 안으로 포물선을 그리며 들어간다
-    unloadInto = (cat) => {
-      const { char } = cat;
-      cat.bag.forEach((f, k) => {
-        const slot = slotNext++ % PILE_MAX;
-        const old = pile.findIndex((p) => p.slot === slot);
-        if (old >= 0) { pile[old].mesh.parent?.remove(pile[old].mesh); pile.splice(old, 1); } // 오래된 것은 치운다 (쓴 셈)
-        const it = spawn(null, f, V(char.x, 1.0, char.z), slotPos(slot), 0.45 + k * 0.08, 0.5);
-        it.mesh.scale.setScalar(0.85);
-        it.stay = true; // 상자 안에 남는다
-        pile.push({ mesh: it.mesh, slot });
-      });
-      cat.bag.length = 0;
-    };
-  } else unloadInto = (cat) => { cat.bag.length = 0; };
-
   const cats = CATS.map((def) => {
     const char = makeCat(def);
     let at = ringPoint(def.angle, 5);
@@ -292,7 +229,7 @@ export function createCatNpcs(parent) {
       mode: 'idle', wait: 1 + Math.random() * 4,
       plan: null, // 가서 할 일 { kind, x, z, fx, fz, ref | item }
       job: null, // 하고 있는 일 { kind, i(몇 번째 동작), hold(붙잡는 동작 남은 초), t(이 동작 시작 뒤 지난 초), hit(그 순간이 지났나) }
-      bag: [], // 바구니에 든 재료 id
+      bag: [], // 주워 모은 재료 id (이 고양이 것)
       hits: [], // 최근에 잠자리채로 맞은 때 (초)
       hurtLeft: 0, angry: false, sulk: 0, from: null, // 아파하는 남은 시간 · 화났나 · 삐친 남은 시간 · 때린 자리
       walkT: 0, stuck: 0,
@@ -305,18 +242,9 @@ export function createCatNpcs(parent) {
   // 다른 고양이가 가 있거나 가려는 자리는 피한다
   const taken = (cat, p) => cats.some((o) => o !== cat && (Math.hypot(p.x - o.char.x, p.z - o.char.z) < BUMP * 1.5 || (o.plan && Math.hypot(p.x - o.plan.x, p.z - o.plan.z) < BUMP * 2)));
 
-  // 다음 할 일 고르기: 바구니가 찼으면 창고로. 아니면 즐겨 하는 일을 더 자주, 후보 가운데 가까운 몇 곳 중 하나로 (곧게 걸어갈 수 있는 곳만)
+  // 다음 할 일 고르기: 즐겨 하는 일을 더 자주, 후보 가운데 가까운 몇 곳 중 하나로 (곧게 걸어갈 수 있는 곳만)
   function choosePlan(cat) {
     const from = { x: cat.char.x, z: cat.char.z };
-    if (cat.bag.length >= BAG_FULL && CRATE_AT) {
-      const f = CRATE_AT.front;
-      const p = { kind: 'store', x: f.x, z: f.z, fx: CRATE_AT.x, fz: CRATE_AT.z };
-      if (!taken(cat, p) && clearPath(from, p)) return p;
-      // 곧게 못 가면 창고 쪽으로 가까워지는 산책부터
-      const toward = spotsFor('walk', from).filter((q) => standable(q.x, q.z) && clearPath(from, q))
-        .sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[0];
-      if (toward) return { kind: 'walk', ...toward };
-    }
     const kinds = [...KINDS, ...cat.def.likes, ...cat.def.likes];
     for (let tries = 0; tries < 4; tries++) {
       const kind = pick(kinds);
@@ -358,7 +286,7 @@ export function createCatNpcs(parent) {
   function nextItem(cat) {
     let best = null, bd = Infinity;
     for (const it of items) {
-      if (it.owner !== cat || it.gone >= 0 || it.stay) continue;
+      if (it.owner !== cat || it.gone >= 0) continue;
       const d = Math.hypot(it.to.x - cat.char.x, it.to.z - cat.char.z);
       if (d < bd) { bd = d; best = it; }
     }
@@ -442,7 +370,7 @@ export function createCatNpcs(parent) {
     return found;
   }
 
-  // (x, z) 로 옮기면 다른 고양이·캐릭터·창고와 너무 가까워지는가: 이미 붙어 있으면 더 다가가는 쪽만 막아, 떨어지는 걸음은 허락한다
+  // (x, z) 로 옮기면 다른 고양이·캐릭터와 너무 가까워지는가: 이미 붙어 있으면 더 다가가는 쪽만 막아, 떨어지는 걸음은 허락한다
   function bumps(cat, x, z) {
     const near = (ox, oz, min) => {
       const d = Math.hypot(x - ox, z - oz);
@@ -450,7 +378,6 @@ export function createCatNpcs(parent) {
     };
     for (const o of cats) if (o !== cat && near(o.char.x, o.char.z, BUMP)) return true;
     for (const p of people) if (near(p.x, p.z, PERSON)) return true;
-    if (CRATE_AT && near(CRATE_AT.x, CRATE_AT.z, CRATE.r + 0.3)) return true;
     return false;
   }
   // 그래도 겹쳐 있으면 서로 반씩 밀어 떼어 놓는다. 캐릭터와 겹쳤으면(다른 학생 화면에서는 고양이 자리가 달라 그 학생이 그냥 걸어 들어온다) 고양이가 비켜 선다
@@ -507,7 +434,6 @@ export function createCatNpcs(parent) {
       it.mesh.rotation.x = (1 - k) * 2.5;
       if (k >= 1) {
         it.landed = true;
-        if (it.stay) items.delete(it); // 상자에 들어간 것은 더 움직이지 않는다 (pile 이 들고 있다)
       }
     }
   }
@@ -601,7 +527,5 @@ export function createCatNpcs(parent) {
     }
   }
 
-  // 학생을 막는 것 (main.js blockers): 창고 상자
-  const solids = CRATE_AT ? [{ x: CRATE_AT.x, z: CRATE_AT.z, r: CRATE.r }] : [];
-  return { group, cats, update, bonk, solids, items, crate, crateAt: CRATE_AT };
+  return { group, cats, update, bonk, items };
 }
