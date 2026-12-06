@@ -170,7 +170,7 @@ function createStars(scene) {
   for (let i = 0; i < N; i++) at(Math.random() * Math.PI * 2, -0.35 + Math.random() ** 1.4 * 1.3, pos, i);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const small = new THREE.PointsMaterial({ size: 1.1, map: dot, transparent: true, depthWrite: false, fog: false, color: 0xfff8e0 });
+  const small = new THREE.PointsMaterial({ size: 1.1, map: dot, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, color: 0xfff8e0 });
   group.add(new THREE.Points(geo, small));
   // 별자리: 밝은 별 + 잇는 선
   const bright = [];
@@ -184,15 +184,16 @@ function createStars(scene) {
   bright.forEach(([az, el], i) => at(az, el, bPos, i));
   const bGeo = new THREE.BufferGeometry();
   bGeo.setAttribute('position', new THREE.BufferAttribute(bPos, 3));
-  const big = new THREE.PointsMaterial({ size: 3.2, map: dot, transparent: true, depthWrite: false, fog: false, color: 0xfff3c4 });
+  const big = new THREE.PointsMaterial({ size: 3.2, map: dot, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, color: 0xfff3c4 });
   group.add(new THREE.Points(bGeo, big));
   const lPos = new Float32Array(lines.length * 3);
   lines.forEach(([az, el], i) => at(az, el, lPos, i));
   const lGeo = new THREE.BufferGeometry();
   lGeo.setAttribute('position', new THREE.BufferAttribute(lPos, 3));
-  const line = new THREE.LineBasicMaterial({ color: 0xb9ccff, transparent: true, depthWrite: false, fog: false });
+  const line = new THREE.LineBasicMaterial({ color: 0xb9ccff, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
   group.add(new THREE.LineSegments(lGeo, line));
-  for (const o of group.children) { o.renderOrder = -9; o.frustumCulled = false; }
+  // 하늘 배경처럼 맨 먼저(불투명 목록, 구름 -10 보다 앞) 그려, 뒤에 그리는 구름·나무가 모두 덮는다 (투명 목록이면 마을 구름보다 가까워 구름 위에 떴다)
+  for (const o of group.children) { o.renderOrder = -11; o.frustumCulled = false; }
   scene.add(group);
   return {
     stars: group,
@@ -206,8 +207,8 @@ function createStars(scene) {
   };
 }
 
-// scene: 장면 · hemi·sun: 하늘빛·햇빛 · cloudMat: 구름 재질 (색을 바꾼다). 매 장면 update 로 바꾼다
-export function createWeather(scene, { hemi, sun, cloudMat }) {
+// scene: 장면 · hemi·sun: 하늘빛·햇빛 · cloudMats: 구름 재질들 (색을 바꾼다). 매 장면 update 로 바꾼다
+export function createWeather(scene, { hemi, sun, cloudMats = [] }) {
   // 하늘 그라데이션 (세로 그림 하나를 다시 칠한다)
   const cv = document.createElement('canvas');
   cv.width = 2;
@@ -259,7 +260,7 @@ export function createWeather(scene, { hemi, sun, cloudMat }) {
       sun.intensity = L.sunI * (1 - over * 0.55);
       api.fogMul = 1 + over * 1.6;
       // 구름: 밤에는 어둡게, 해질녘엔 노을빛, 흐린 날엔 회색
-      cloudMat?.color.copy(L.hemi).multiplyScalar(Math.min(1, 0.35 + L.hemiI / 1.65 * 0.65)).lerp(GRAY, over * 0.5);
+      for (const m of cloudMats) m.color.copy(L.hemi).multiplyScalar(Math.min(1, 0.35 + L.hemiI / 1.65 * 0.65)).lerp(GRAY, over * 0.5);
       // 별: 밤에, 흐리면 가려진다
       sky.set(L.star * (1 - over), t);
       if (sky.stars.visible) { sky.stars.position.set(camera.position.x, 0, camera.position.z); sky.stars.updateMatrixWorld(true); }

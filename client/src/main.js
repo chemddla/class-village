@@ -17,7 +17,7 @@ import { createClothesView, renderMannequin, renderFitting, renderWardrobe } fro
 import { createSalonView, createSalonQuiz } from './salon.js';
 import { ownList, SHOP_REACH, SHOP_COUNTER, WORKBENCH, GOOD_BY_ID, RECIPE_BY_ID, itemName, bagRoom, bagSlots, bagUsed, fullText, BAG_INF } from '../../shared/shop.js';
 import { LOOT, LOOT_BY_ID, dgBoxDiff, DG_BOX } from '../../shared/loot.js';
-import { buildVillage, fishModel, bugModel, treePerch, SEASON } from './village.js';
+import { buildVillage, fishModel, bugModel, treePerch, SEASON, CLOUD_MAT } from './village.js';
 import { buildField } from './field.js';
 import { Character, actTime, LAND, BOW_SLAM_LAND } from './character.js';
 import { BOW_PITCH, BOW_STRIKE, DIVE, DASH_RATE, DAGGER_CHARGE, WHIRL, GALE, bowDrawn } from './villager/actions.js';
@@ -140,7 +140,7 @@ const sun = new THREE.DirectionalLight(0xfff3dc, 2.0); // 살짝 따뜻한 햇�
 sun.position.set(8, 15, 6);
 scene.add(sun);
 // 하루 시간(새벽·낮·해질녘·밤)과 날씨(비·눈·벚꽃잎·낙엽): 하늘·빛·안개·구름 색을 바꾸고 흩날리는 것을 그린다 (client/src/weather.js)
-const weather = createWeather(scene, { hemi, sun, cloudMat: clouds.material });
+const weather = createWeather(scene, { hemi, sun, cloudMats: [clouds.material, CLOUD_MAT] });
 FX.init(scene);
 
 const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 150);

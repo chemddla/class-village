@@ -1125,15 +1125,15 @@ function cloudGeometry(rand) {
   return g;
 }
 
+export const CLOUD_MAT = basic(0xffffff, { vertexColors: true, fog: false }); // 하루 시간에 따라 weather.js 가 색을 바꾼다
 function buildClouds(group) {
   const rand = seeded(77);
-  const mat = basic(0xffffff, { vertexColors: true, fog: false });
   const shapes = [0, 1, 2].map(() => cloudGeometry(rand));
   const SPAN = HALF + 55; // 이 범위를 벗어나면 반대편에서 다시 나타남
   const clouds = [];
   const N = 44;
   // 모양(3가지)마다 한 덩어리로: 구름은 화면 밖이어도 늘 그리므로(아래 frustumCulled) 하나씩 두면 장면마다 그리기 44번이 든다
-  const meshes = shapes.map((geo, k) => new THREE.InstancedMesh(geo, mat, Math.ceil((N - k) / shapes.length)));
+  const meshes = shapes.map((geo, k) => new THREE.InstancedMesh(geo, CLOUD_MAT, Math.ceil((N - k) / shapes.length)));
   for (let i = 0; i < N; i++) {
     const a = rand() * Math.PI * 2;
     const r = HALF + 10 + rand() * 34; // 섬 바깥쪽 하늘
