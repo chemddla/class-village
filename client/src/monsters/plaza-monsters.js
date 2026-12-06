@@ -14,7 +14,7 @@ import { createKkakkak, KKAK_JAB } from './kkakkak.js';
 import { createKkreyong } from './kkreyong.js';
 import { createTtok, TTOK_TOP } from './ttok.js';
 import { createJjaek } from './jjaek.js';
-import { canvasTexture } from '../villager/textures.js';
+import { canvasTexture, disposeTree } from '../villager/textures.js';
 import { syncToon, batchRigid } from '../villager/toon.js';
 import { findPath, lineClear } from './path.js';
 
@@ -1099,11 +1099,22 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
     return { s, th, x: f.x + Math.sin(th) * R, z: f.z + Math.cos(th) * R };
   };
 
+  const body = { x: 0, z: 0, r: BODY_R }; // colliders 가 돌려주는 몸 (매 장면 새로 만들지 않고 다시 쓴다)
+  const noBody = Object.freeze([]);
+  const hasBody = [body];
   return {
     root: mon.root,
-    // 캐릭터가 지나가지 못하는 둥근 몸 (사라져 있을 때는 없음)
+    // 캐릭터가 지나가지 못하는 둥근 몸 (사라져 있을 때는 없음). 돌려준 배열은 다음에 또 쓰므로 붙잡아 두지 말 것
     colliders() {
-      return px === null || mon.state === 'gone' || mon.state === 'die' || air > 0.1 ? [] : [{ x: px, z: pz, r: BODY_R }];
+      if (px === null || mon.state === 'gone' || mon.state === 'die' || air > 0.1) return noBody;
+      body.x = px; body.z = pz;
+      return hasBody;
+    },
+    // 장면에서 뺄 때 (던전 몬스터·졸개·사육장): 몬스터끼리 부딪힘 목록에서 빼고, 그래픽 장치에서도 내린다
+    dispose() {
+      ALL.delete(self);
+      mon.root.removeFromParent();
+      disposeTree(mon.root);
     },
     // 휘두르기에 맞았는지 보고, 맞았으면 맞는 동작. hits(때린 사람 자리·방향, 맞을 자리) → 맞았으면 맞은 자리를 돌려줌
     stats: STATS, // 이 몬스터의 능력치 (빗나감 굴리기에 씀)

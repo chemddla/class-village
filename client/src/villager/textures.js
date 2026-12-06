@@ -46,8 +46,26 @@ export function canvasTexture(key, w, h, draw, { color = true, repeat = null, re
     t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(repeat[0], repeat[1]);
   }
+  t.userData.shared = true; // 여럿이 함께 쓰는 그림: disposeTree 가 지우지 않는다
   cache.set(key, t);
   return t;
+}
+
+// 장면에서 뺀 물체(몬스터 등)를 그래픽 장치에서 내린다: 도형·재질, 그리고 그 물체만 쓰던 캔버스 그림(표정 등).
+// 함께 쓰는 그림(canvasTexture)은 남긴다 (지우면 다음에 쓰는 친구가 다시 올리느라 멈춘다).
+// 재질을 지워도 셰이더는 main.js pinPrograms 가 붙잡아 두어 다시 만들지 않는다.
+// 예전에는 던전 몬스터·졸개를 장면에서 떼기만 해서, 던전을 돌 때마다 그래픽 메모리가 쌓였다
+export function disposeTree(root) {
+  const mats = new Set();
+  root.traverse((o) => {
+    o.geometry?.dispose();
+    o.skeleton?.dispose();
+    for (const m of [].concat(o.material ?? [])) mats.add(m);
+  });
+  for (const m of mats) {
+    for (const k in m) { const t = m[k]; if (t?.isCanvasTexture && !t.userData.shared) t.dispose(); }
+    m.dispose();
+  }
 }
 
 // 색 계산 도우미

@@ -6,14 +6,19 @@ import { FIELD_DG_GATE } from '../../shared/world.js';
 import { DG, DG_SLOTS, DG_ZONES, DG_LINKS, DG_GATES, DG_PATH, DG_LONG, DG_MOBS, DG_DIFFS, DG_BOSS, dgMobLv, dgExitPortal, dgClearPortal, dungeonBlocked, DG_OPEN } from '../../shared/dungeon.js';
 import { toon, swayToon, paint, vertexColorToon, addOutline, tiled, instancedCells } from './materials.js';
 import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry } from './village.js';
-import { propParts } from './props.js';
+import { buildDecor } from './dungeon-decor.js';
 import { buildPortal } from './portal.js';
 
 const GRASS_A = new THREE.Color(0xa9d27a); // 숲속 빈터 (들판보다 조금 그늘진 연두)
 const GRASS_B = new THREE.Color(0x92c06a);
 const FOREST = new THREE.Color(0x587f48); // 숲 바닥
 const DIRT = new THREE.Color(0xcdb07c); // 길목 흙길
+const GRASS_SUN = new THREE.Color(0xbcdc8a); // 해가 드는 풀밭 얼룩
 const CAVE = new THREE.Color(0xa58f6c); // 곰굴 앞마당 흙
+// 구역마다 땅빛을 조금씩 (입구 밝은 연두 · 숲길 짙은 풀 · 버섯 골짜기 보랏빛 그늘 · 개울가 푸른 풀 · 꿀나무 언덕 노란 풀)
+const ZONE_TINT = [0xb4dc84, 0x8fbf62, 0x93a88a, 0x86c48a, 0xbdd06c].map((c) => new THREE.Color(c));
+// 곰굴로 갈수록 숲이 짙어짐: 입구(dz 62)에서 곰굴(dz -70)까지 0 → 1
+const deep = (lz) => THREE.MathUtils.clamp((62 - lz) / 132, 0, 1);
 
 function seeded(seed) {
   let a = seed >>> 0;
@@ -27,9 +32,11 @@ function seeded(seed) {
 }
 const smooth = THREE.MathUtils.smoothstep;
 const noise = (x, z) => (Math.sin(x * 0.31) * Math.cos(z * 0.27) + Math.sin((x - z) * 0.19) * 0.6) * 0.5 + 0.5;
+const jit = (x, z) => { const h = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return h - Math.floor(h) - 0.5; }; // 칸마다 다른 작은 흔들림 (-0.5 ~ 0.5)
+const blot = (x, z) => (Math.sin(x * 0.11 + 1.7) * Math.sin(z * 0.13 - 0.4) + Math.sin(x * 0.23 - z * 0.17 + 2.1) * 0.5) / 1.5; // 큰 얼룩 (-1 ~ 1)
 
 // 칸 가운데에서 잰 자리(lx, lz)가 빈터·길목 가장자리에서 얼마나 안쪽인지 (+ 안쪽, - 숲 쪽) · 길목 안인지
-function openness(lx, lz) {
+export function openness(lx, lz) {
   let best = -99;
   let path = -99;
   for (const zn of DG_ZONES) best = Math.max(best, zn.r - Math.hypot(lx - zn.dx, lz - zn.dz));
@@ -58,9 +65,15 @@ function buildGround(sx) {
     const lz = z - DG.z;
     const { open, path } = openness(lx, lz);
     c.copy(GRASS_A).lerp(GRASS_B, noise(x, z));
-    c.lerp(DIRT, smooth(path, -0.4, 0.6) * 0.9);
+    const b = blot(x, z);
+    if (b > 0) c.lerp(GRASS_SUN, b * 0.35); else c.lerp(GRASS_B, -b * 0.4); // 해 드는 곳·그늘진 곳이 크게 얼룩지게
+    c.offsetHSL(0, 0, jit(x, z) * 0.025); // 칸마다 아주 조금씩 달라 판판해 보이지 않게
+    DG_ZONES.forEach((zn, g) => { if (ZONE_TINT[g]) c.lerp(ZONE_TINT[g], smooth(zn.r + 1 - Math.hypot(lx - zn.dx, lz - zn.dz), 0, 4) * 0.5); });
+    const wob = Math.sin(x * 0.83 + z * 0.37) * 0.28 + Math.sin(z * 1.31 - x * 0.52 + 1.3) * 0.18; // 흙길 가장자리가 굽이굽이 (칸보다 굵은 물결이어야 계단처럼 안 보인다)
+    c.lerp(DIRT, smooth(path + wob, -0.45, 0.4) * 0.9);
     c.lerp(CAVE, smooth(cave.r - 3 - Math.hypot(lx - cave.dx, lz - cave.dz), -2, 2) * 0.7);
     c.lerp(FOREST, smooth(-open, -1, 2.5));
+    c.multiplyScalar(1 - deep(lz) * 0.16);
     colors.set([c.r, c.g, c.b], i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -78,7 +91,8 @@ function buildTrees(group, sx) {
       const x = lx + (rand() - 0.5) * S * 0.9;
       const z = lz + (rand() - 0.5) * S * 0.9;
       const o = -openness(x, z).open; // 가장자리 바깥으로 잰 거리
-      if (o < 1.2 || o > 13) continue;
+      const near1 = Math.hypot(x - DG_ZONES[1].dx, z - DG_ZONES[1].dz) < DG_ZONES[1].r + 3; // 숲길은 나무가 빈터 가까이까지
+      if (o < (near1 ? 0.6 : 1.2) || o > 13) continue;
       if (o > 6 && rand() < 0.4) continue; // 먼 줄은 성기게
       list.push({ x: sx + x, z: DG.z + z, s: 1 + rand() * 0.6 + Math.min(o, 8) * 0.04, look: rand() < 0.45 ? 1 : rand() < 0.5 ? 2 : 0, rot: rand() * 6.28 });
     }
@@ -99,55 +113,12 @@ function buildTrees(group, sx) {
       const t = mine[i];
       mesh.setMatrixAt(j, pose(t));
       const h = ((t.x * 7.1) % 1 + 1) % 1;
-      if (k === 1) col.setHSL(0.37 + h * 0.05, 0.42, 0.27 + h * 0.06); // 들판보다 조금 짙은 숲
-      else col.setHSL(0.22 + h * 0.08, 0.5, 0.38 + h * 0.08);
+      const dk = deep(t.z - DG.z) * 0.07; // 곰굴 쪽일수록 짙게
+      if (k === 1) col.setHSL(0.37 + h * 0.05, 0.42, 0.27 + h * 0.06 - dk); // 들판보다 조금 짙은 숲
+      else col.setHSL(0.22 + h * 0.08 + dk * 0.6, 0.5, 0.38 + h * 0.08 - dk);
       mesh.setColorAt(j, col);
     }, { tall: 8 });
   });
-}
-
-// 구역 꾸밈: 빈터 가장자리 숲 쪽에만 (다니는 곳은 비워 둔다). 버섯 골짜기는 버섯, 개울가는 물줄기와 징검돌, 꿀나무 언덕은 큰 꿀나무, 곰굴은 바위 굴
-function buildDecor(group, sx) {
-  const rand = seeded(1205);
-  const props = [];
-  const edge = (zn, a, out = 0.8) => ({ x: sx + zn.dx + Math.sin(a) * (zn.r + out), z: DG.z + zn.dz + Math.cos(a) * (zn.r + out) });
-  DG_ZONES.forEach((zn, g) => {
-    const kinds = g === 2 ? ['mushroom', 'mushroom', 'mushroom', 'stump'] : g === 1 ? ['bush', 'stump', 'log'] : ['bush', 'stump'];
-    for (let i = 0; i < (g === 2 ? 10 : 6); i++) {
-      const at = edge(zn, rand() * 6.28, 0.6 + rand() * 1.2);
-      if (!dungeonBlocked(at.x, at.z, 1.2)) continue; // 길목 입구 앞은 비움
-      props.push({ kind: kinds[i % kinds.length], x: at.x, z: at.z, rot: rand() * 6.28, s: 0.9 + rand() * 0.5 });
-    }
-  });
-  if (props.length) group.add(addOutline(new THREE.Mesh(mergeGeometries(props.flatMap(propParts)), vertexColorToon), 0.02));
-
-  const parts = [];
-  // 개울가: 빈터를 비스듬히 가로지르는 얕은 물줄기 (밟고 지나갈 수 있음) + 징검돌
-  const brook = DG_ZONES[3];
-  const bx = sx + brook.dx;
-  const bz = DG.z + brook.dz;
-  parts.push(paint(new THREE.PlaneGeometry(brook.r * 2 + 4, 1.6, 1, 1).rotateX(-Math.PI / 2).rotateY(0.35).translate(bx, 0.015, bz + 1), 0x8fd0e8));
-  for (let i = -3; i <= 3; i++) {
-    parts.push(paint(new THREE.CylinderGeometry(0.32, 0.36, 0.08, 9).scale(1, 1, 0.8).translate(bx + i * 1.9 * Math.cos(0.35) - 0.4, 0.04, bz + 1 + i * 1.9 * Math.sin(-0.35) + (i % 2) * 0.35), 0xd8d2c4));
-  }
-  // 꿀나무 언덕: 빈터 북동쪽 가장자리의 굵은 꿀나무 (줄기 구멍에서 꿀이 흘러내림)
-  const hz = DG_ZONES[4];
-  const ht = edge(hz, 2.2, 2.2);
-  parts.push(paint(new THREE.CylinderGeometry(0.55, 0.8, 4.2, 10).translate(ht.x, 2.1, ht.z), 0x9b6c42));
-  parts.push(paint(new THREE.SphereGeometry(0.3, 10, 8).scale(1, 1.3, 0.5).translate(ht.x - 0.35, 2.4, ht.z - 0.55), 0x4a2e18));
-  parts.push(paint(new THREE.CylinderGeometry(0.1, 0.16, 1.3, 8).translate(ht.x - 0.42, 1.65, ht.z - 0.62), 0xf2b630));
-  parts.push(paint(new THREE.SphereGeometry(2.6, 14, 10).scale(1, 0.75, 1).translate(ht.x, 5.3, ht.z), 0x6fae4c));
-  // 곰굴: 보스방 북쪽 끝에 큰 바위 둔덕과 어두운 굴 입구
-  const cave = DG_ZONES.at(-1);
-  const cx = sx + cave.dx;
-  const cz = DG.z + cave.dz - cave.r - 1.5;
-  parts.push(paint(new THREE.SphereGeometry(6.5, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.3, 0.75, 0.8).translate(cx, -0.2, cz - 1.5), 0x9a917f));
-  parts.push(paint(new THREE.CircleGeometry(2.2, 20, 0, Math.PI).scale(1, 1.1, 1).translate(cx, 0.02, cz + 3.7), 0x2b231c));
-  for (let i = 0; i < 6; i++) {
-    const a = -1.2 + i * 0.48;
-    parts.push(paint(new THREE.DodecahedronGeometry(0.9 + (i % 3) * 0.3).scale(1, 0.7, 1).translate(cx + Math.sin(a) * 7.5, 0.3, cz + 2.5 - Math.cos(a) * 2.5), 0x8b8475));
-  }
-  group.add(addOutline(new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), vertexColorToon), 0.02));
 }
 
 // 가시덤불 문: 길목을 가로막은 동글동글한 덤불 + 뾰족한 가시. 열리면 땅속으로 스르르 꺼지며 작아진다
@@ -161,9 +132,9 @@ function buildGate(L, sx) {
     for (let k = 0; k < 4; k++) {
       const a = rand() * 6.28;
       const up = 0.3 + rand() * 0.9;
-      parts.push(paint(new THREE.ConeGeometry(0.05, 0.32, 5).rotateX(Math.PI / 2).rotateY(a).translate(x + Math.sin(a) * r * 0.9, r * 0.8 * up + 0.15, Math.cos(a) * r * 0.8), 0xd9c9a3));
+      parts.push(paint(new THREE.ConeGeometry(0.075, 0.48, 5).rotateX(Math.PI / 2).rotateY(a).translate(x + Math.sin(a) * r * 0.9, r * 0.8 * up + 0.15, Math.cos(a) * r * 0.8), 0xf3e6c4));
     }
-    if (rand() < 0.35) parts.push(paint(new THREE.SphereGeometry(0.07, 6, 4).translate(x + 0.2, r * 1.4, -0.25), 0xc8425a)); // 빨간 산딸기
+    for (const [ox, oy, oz] of [[0.2, 1.4, -0.25], [-0.25, 1.1, 0.3], [0.1, 0.9, 0.42]]) if (rand() < 0.7) parts.push(paint(new THREE.SphereGeometry(0.09, 6, 4).translate(x + ox, r * oy, oz), 0xe0384f)); // 빨간 산딸기 (멀리서도 문인 줄 알게)
   }
   const mesh = addOutline(new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), vertexColorToon), 0.02);
   const g = new THREE.Group();
@@ -233,7 +204,7 @@ function buildSlot(scene, k) {
   const group = new THREE.Group();
   group.add(buildGround(sx));
   buildTrees(group, sx);
-  buildDecor(group, sx);
+  buildDecor(group, sx, openness);
   const gates = DG_LINKS.map((L) => {
     const m = buildGate(L, sx);
     group.add(m);
@@ -264,6 +235,7 @@ export function createDungeon({ scene, field, onPick, onGo, onJoin, onLeave }) {
   const picker = makePicker((d) => { picker.close(); onPick(d); }, () => picker.close());
   // 출발 단추: 출발 전, 던전 안에 있는 동안 (함께 갈 친구를 기다렸다가 누른다)
   const go = makeBox('dgGo', '<button type="button" data-act="go">🚩 출발!</button><span></span>', { go: () => onGo() });
+  const goSpan = go.querySelector('span');
   // 파티원이 들어감: 함께 갈까요? (20초 뒤 저절로 닫힘)
   let ask = null;
   const askBox = makeBox('dgAsk', '<p></p><div><button type="button" data-act="yes">함께 가기</button><button type="button" data-act="no">괜찮아요</button></div>', {
@@ -300,7 +272,7 @@ export function createDungeon({ scene, field, onPick, onGo, onJoin, onLeave }) {
     hud.classList.toggle('hidden', !on);
     menuBtn.classList.toggle('hidden', !on);
     go.classList.toggle('hidden', !(on && st && !st[5]));
-    if (on && st && !st[5]) go.querySelector('span').textContent = n2(st[4]);
+    if (on && st && !st[5] && goSpan.textContent !== n2(st[4])) goSpan.textContent = n2(st[4]); // 바뀔 때만: 같은 글자라도 매 장면 쓰면 화면 배치를 다시 계산한다
     if (!on) menu.classList.add('hidden');
   }
   const n2 = (n) => (n > 1 ? `${n}명이 함께 가요` : '혼자 가요 · 파티원은 포탈에서 따라올 수 있어요');
@@ -344,6 +316,7 @@ export function createDungeon({ scene, field, onPick, onGo, onJoin, onLeave }) {
     // 던전 칸 k 에 들어감 (-1: 나감)
     enter(k) {
       if (cur()) cur().group.visible = false;
+      if (k < 0 && slot >= 0 && state?.[0] === slot) state = null; // 나가면 지난 판 상태를 버린다 (다시 들어올 때 옛 판이 잠깐 보이지 않게)
       slot = k;
       if (k >= 0) {
         if (!slots.has(k)) slots.set(k, buildSlot(scene, k));
@@ -367,7 +340,7 @@ export function createDungeon({ scene, field, onPick, onGo, onJoin, onLeave }) {
     toggleMenu() {
       if (slot < 0) return false;
       const st = mine();
-      menu.querySelector('p').textContent = st ? `${DG_DIFFS[st[3]].icon} ${DG_DIFFS[st[3]].name} · 남은 시간 ${mmss(Math.max(0, st[6] - performance.now()))} · 나가도 판이 남아 있으면 포탈로 다시 들어와 이어서 할 수 있어요` : '';
+      menu.querySelector('p').textContent = st ? `${DG_DIFFS[st[3]].icon} ${DG_DIFFS[st[3]].name} · 남은 시간 ${mmss(Math.max(0, st[6] - performance.now()))} · 나가면 이 판에서 빠져요 (친구들은 계속하고, 다시 들어오면 새 판이에요)` : '';
       menu.classList.toggle('hidden');
       return true;
     },

@@ -19,6 +19,19 @@ const gradient = (() => {
   return t;
 })();
 
+// 쓰는 칸 수(n)만 그래픽 장치에 올린다. 예전에는 효과가 하나도 없어도 매 장면 칸 전부(700개분)를 다시 올리고 그리기도 불렀다
+function showUsed(mesh, n) {
+  mesh.count = n;
+  mesh.visible = n > 0;
+  if (!n) return;
+  for (const [a, size] of [[mesh.instanceMatrix, 16], [mesh.instanceColor, 3]]) {
+    if (!a) continue;
+    a.clearUpdateRanges();
+    a.addUpdateRange(0, n * size);
+    a.needsUpdate = true;
+  }
+}
+
 class Pool {
   constructor(scene, geo, mat) {
     this.mesh = new THREE.InstancedMesh(geo, mat, MAX);
@@ -61,9 +74,7 @@ class Pool {
       L[n++] = p;
     }
     L.length = n;
-    this.mesh.count = n;
-    this.mesh.instanceMatrix.needsUpdate = true;
-    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+    showUsed(this.mesh, n);
   }
 }
 
@@ -226,9 +237,7 @@ class Streaks {
       L[n++] = s;
     }
     L.length = n;
-    this.mesh.count = n;
-    this.mesh.instanceMatrix.needsUpdate = true;
-    this.mesh.instanceColor.needsUpdate = true;
+    showUsed(this.mesh, n);
   }
 }
 

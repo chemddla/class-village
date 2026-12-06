@@ -14,6 +14,7 @@ import { WOOD_BY_ID, FOSSIL_BY_ID, BUG_BY_ID, FISH_BY_ID, HOUSE_LOTS, HOUSE_LOT,
 import { MATS, countMat } from './ages.js';
 import { raceSlot } from './race.js';
 import { duelSlot, inArena } from './duel.js';
+import { dgSlot } from './dungeon.js';
 import { lvGa } from './shop.js'; // shop.js 도 이 파일을 부르지만 둘 다 함수 안에서만 써서 괜찮다
 
 export const COLS = 6;
@@ -201,7 +202,7 @@ export function nearFurn(lot, h, id, x, z, reach = 1.2) {
 }
 export const visitOf = (lot) => Object.keys(VISITS).find((k) => VISITS[k].lot === lot) ?? null;
 // 어느 맵인지: 'f' 들판 · 'r번호' 집 안 · 'v' 마을 (보이는 친구·순간이동 판단)
-export const mapKey = (x, z, inField) => (inField ? 'f' : raceSlot(x, z) >= 0 ? `k${raceSlot(x, z)}` : duelSlot(x, z) >= 0 ? `d${duelSlot(x, z)}` : roomAt(x, z) ? `r${roomAt(x, z)}` : 'v'); // k: 경주방 · d: 대결방 자리마다 따로
+export const mapKey = (x, z, inField) => (inField ? (dgSlot(x, z) >= 0 ? `g${dgSlot(x, z)}` : 'f') : raceSlot(x, z) >= 0 ? `k${raceSlot(x, z)}` : duelSlot(x, z) >= 0 ? `d${duelSlot(x, z)}` : roomAt(x, z) ? `r${roomAt(x, z)}` : 'v'); // k: 경주방 · d: 대결방 · g: 던전 칸 자리마다 따로 (던전과 들판·옆 칸 친구가 숲 너머 허공에 보이지 않게)
 
 // 집 안 크기 (가구 칸 [가로, 세로], 한 칸 50cm): 집 레벨마다. Lv1 4 × 4m → Lv5 12 × 9m (20m 간격 안에 들어감)
 export const ROOM_SIZE = [[8, 8], [12, 8], [16, 10], [20, 14], [24, 18]];

@@ -5,9 +5,10 @@
 // 묶음: g > root(자리·방향) > spin(공 가운데 · 데굴데굴 구를 때 돎) > hips(골반) > 다리 · torso(몸통) > 팔 · neck > head
 // 꿀단지(pot)는 root 에 붙어 있고 P.pot*() 로 안기·내려놓기·손에 들기를 바꾼다
 import * as THREE from 'three';
-import { canvasTexture } from '../villager/textures.js';
+import { canvasTexture, disposeTree } from '../villager/textures.js';
 import { angerMark, angerPulse } from './anger.js';
 import { syncToon } from '../villager/toon.js';
+import { FX } from '../fx.js';
 import { createVillager, SHOULDER } from '../villager/villager.js';
 import { curveDrop } from '../materials.js';
 import { monsterStats, defCut } from '../../../shared/world.js';
@@ -814,10 +815,15 @@ export function makeAegomBody({ line = AEGOM_LINE, potStyle = POT_STYLE } = {}) 
   const FACE0 = { blink: 0, wide: 0, lx: 0, ly: 0, eyes: 'dot', spin: 0, tilt: -0.12, lift: 0, blush: 0.85, red: 0, tears: 0, mouth: 'pout', open: 0 };
   const F = { ...FACE0 };
   let faceKey = '';
+  let faceAt = -1e9; // 마지막으로 얼굴을 그린 때 (ms)
   function drawFace() {
     const q = (v, n = 20) => Math.round(v * n) / n;
     const key = [q(F.blink), q(F.wide), q(F.lx, 4), q(F.ly, 4), F.eyes, F.eyes === 'swirl' ? q(F.spin % (PI * 2), 3) : 0, q(F.tilt), q(F.lift, 50), q(F.blush, 10), q(F.red, 10), q(F.tears % 1, 8), F.tears > 0 ? 1 : 0, F.mouth, q(F.open)].join();
     if (key === faceKey) return;
+    // 표정이 움직이는 동안 바뀔 때마다 그리면 512px 그림을 거의 매 장면 그려 그래픽 장치에 다시 올린다: 초당 15번까지만 (그 사이 바뀐 것은 다음 차례에 그림)
+    const now = performance.now();
+    if (faceKey && now - faceAt < 66) return;
+    faceAt = now;
     faceKey = key;
     // ── 머리 껍질 ──
     const { cx, cv } = face;
@@ -1602,11 +1608,12 @@ const KEEP_POT = new Set(['sleep', 'wake', 'honey', 'cry', 'throw']); // 싸우�
 
 // 난이도(쉬움·보통·어려움·매우 어려움)마다 쓰는 기술: 어려울수록 하나씩 늘어난다 (앞발 휘두르기·구르기는 늘 씀)
 // slam 엉덩방아 쿵 · combo 연속 휘두르기 (가까이서 휘두를 때 가끔 대신) · honey 체력 50% 에서 꿀단지 먹기 · phase 체력 30% 에서 떼쓰기(빨라지고 두 번 구름) · throw 떼쓰는 동안 꿀 던지기 · cool 큰 공격 사이 간격 배수
+// spd 공격 빠르기 배수: 공격 동작(휘두르기·연속 휘두르기·구르기·엉덩방아·꿀 던지기)이 이만큼 빨리 지나가고, 휘두르기 사이 쉬는 시간도 이만큼 짧다
 export const AEGOM_SKILLS = [
-  { slam: false, honey: false, phase: false, throw: false, combo: false, cool: 1.15 },
-  { slam: true, honey: false, phase: false, throw: false, combo: false, cool: 1 },
-  { slam: true, honey: true, phase: true, throw: false, combo: true, cool: 1 },
-  { slam: true, honey: true, phase: true, throw: true, combo: true, cool: 0.8 },
+  { slam: false, honey: false, phase: false, throw: false, combo: false, cool: 1.15, spd: 1 },
+  { slam: true, honey: false, phase: false, throw: false, combo: false, cool: 1, spd: 1.12 },
+  { slam: true, honey: true, phase: true, throw: false, combo: true, cool: 1, spd: 1.25 },
+  { slam: true, honey: true, phase: true, throw: true, combo: true, cool: 0.8, spd: 1.4 },
 ];
 // 시안 화면 빛깔 그대로: 시안은 화면 전체에 ACES 색 보정(노출 1.08)을 씌워 털이 밝은 크림빛으로 보이지만,
 // 게임 화면은 색 보정이 없어 같은 털이 진한 캐러멜색으로 보인다. 애기곰 재질에만 같은 보정을 직접 넣어 맞춘다 (다른 것은 그대로).
@@ -1640,6 +1647,7 @@ export function aegomLook(root) {
   });
 }
 // x, z: 제자리 (자는 곳) · arena: 싸움터 (가운데 ax, az · 반지름 ar) · hpMul: 함께 들어간 사람 수만큼 체력 배수
+const ATTACKS = new Set(['swipe', 'combo', 'roll', 'slam', 'throw']); // 난이도 공격 빠르기(spd)가 걸리는 동작
 export function createAegomBoss(scene, { id = null, x: HX, z: HZ, heading: HOME_HEAD = 0, arena: { x: AX = HX, z: AZ = HZ, r: AR = 12 } = {}, lv, diff = 3, hpMul = 1, onAttack, onSlow, onPush, blocked = () => false } = {}) {
   const SK = AEGOM_SKILLS[diff] ?? AEGOM_SKILLS.at(-1); // 이 난이도에서 쓰는 기술
   const STATS = { ...monsterStats('aegom', lv) };
@@ -1674,10 +1682,11 @@ export function createAegomBoss(scene, { id = null, x: HX, z: HZ, heading: HOME_
   let swipeCool = 0, bigCool = 4, aggroT = 0, dizzyLeft = 0;
   let phase2 = false, honeyUsed = false, honeyHurt = 0, rollAgain = false;
   let rolled = 0, rollHit = false, bonk = false, hitN = 0, comboCool = 3;
+  let fxT = 0, fxPrev = 0, bonkFx = false; // 구르기 효과: 다음 먼지까지 · 지난 장면의 동작 시각 · 쿵 효과를 냈는지
   let targets = []; // 꿀 던지기 목표 [[x, z], …]
   const dealt = new Map(); // 학생 sid → 때린 피해 (가장 많이 때린 학생을 쫓는다: 어그로)
   let mseq = 0;
-  const play = (key) => { motion = AEGOM_BY_KEY[key]; motionT = 0; hitDone = false; hitN = 0; mseq = (mseq + 1) % 1000; if (key === 'roll') { rolled = 0; rollHit = false; bonk = false; } };
+  const play = (key) => { motion = AEGOM_BY_KEY[key]; motionT = 0; hitDone = false; hitN = 0; mseq = (mseq + 1) % 1000; if (key === 'roll') { rolled = 0; rollHit = false; bonk = false; bonkFx = false; fxPrev = 0; } };
   // 하는 중인 동작: 구르기는 부딪히지 않았으면 굴러간 뒤 바로 끝 (부딪혔으면 쿵 · 어질 동작까지)
   const busy = () => (motion.key === 'roll' && !bonk ? motionT < ROLL.t1 + 0.3 : !motion.loop && motionT < motion.dur) || (motion.key === 'dizzy' && dizzyLeft > 0) || motion.key === 'honey';
   const inArena = (p) => p && Math.hypot(p.x - AX, p.z - AZ) <= AR;
@@ -1739,13 +1748,48 @@ export function createAegomBoss(scene, { id = null, x: HX, z: HZ, heading: HOME_
   // 연속 휘두르기 동안: 보는 쪽으로 밀고 나옴 (모든 화면이 스스로 옮김). 막히면 그 자리에서 마저 휘두름
   function comboStep(dt) {
     if (motion.key !== 'combo' || motionT < COMBO.t0 || motionT > COMBO.t0 + COMBO.gap * 4) return;
-    const step = COMBO.len / (COMBO.gap * 4) * dt;
+    const step = COMBO.len / (COMBO.gap * 4) * dt * SK.spd; // 동작이 빨라진 만큼 밀고 나오는 것도 빨리 (거리는 같음)
     const nx = px + Math.sin(heading) * step, nz = pz + Math.cos(heading) * step;
     if (free(nx, nz)) { px = nx; pz = nz; }
   }
+  // 구르기 효과: 웅크려 부르르 떨 때 발밑 먼지 → 박차는 순간 먼지 바퀴 → 구르는 동안 뒤로 흙먼지·풀잎 → 부딪히면 쿵! 돌 부스러기·별
+  // 모든 화면이 각자 낸다 (따르는 화면은 부딪힘을 어질어질 동작이 시작될 때 안다)
+  function rollFx(dt) {
+    if (!root.visible) return;
+    const gy = -curveDrop(px, pz), sx = Math.sin(heading), sz = Math.cos(heading);
+    const back = [-sx, -sz];
+    if (motion.key === 'roll') {
+      const t = motionT, t0 = ROLL.t0;
+      fxT -= dt;
+      if (t < t0 && fxT <= 0) { // 웅크려 부르르: 발밑에서 먼지가 조금씩
+        fxT = 0.16;
+        FX.burst('dust', 1, px - sx * BODY_R * 0.5, gy + 0.05, pz - sz * BODY_R * 0.5, { floor: gy, power: 0.4, dir: back, spread: 1.2 });
+      }
+      if (fxPrev < t0 && t >= t0) { // 박차고 굴러감: 뒤쪽으로 먼지 바퀴
+        FX.burst('dust', 12, px - sx * BODY_R * 0.6, gy + 0.1, pz - sz * BODY_R * 0.6, { floor: gy, power: 1.3, dir: back, spread: 1.4 });
+        FX.burst('leaf', 4, px, gy + 0.1, pz, { floor: gy, power: 0.9, dir: back, spread: 1 });
+        FX.burst('cloud', 5, px - sx * BODY_R * 0.6, gy + 0.15, pz - sz * BODY_R * 0.6, { floor: gy, power: 0.9, dir: back, spread: 1.2 }); // 곰 몸집에 맞는 큰 먼지구름
+      }
+      if (t >= t0 && t <= ROLL.t1 && !bonk && fxT <= 0) { // 구르는 중: 뒤로 흙먼지 꼬리, 가끔 풀잎
+        fxT = 0.045;
+        FX.burst('dust', 2, px - sx * BODY_R * 0.7, gy + 0.08, pz - sz * BODY_R * 0.7, { floor: gy, power: 0.9, dir: back, spread: 0.6 });
+        if (Math.random() < 0.3) FX.burst('leaf', 1, px, gy + 0.05, pz, { floor: gy, power: 0.7, dir: back, spread: 1.2 });
+      }
+      fxPrev = t;
+    }
+    if (!bonkFx && (bonk || (motion.key === 'dizzy' && motionT < 0.2))) { // 쿵! 앞쪽에 돌 부스러기·별·먼지
+      bonkFx = true;
+      const fx = px + sx * BODY_R * 0.9, fz = pz + sz * BODY_R * 0.9;
+      FX.burst('stone', 8, fx, gy + 0.5, fz, { floor: gy, power: 1.1, dir: back, spread: 1.3 });
+      FX.burst('star', 7, fx, gy + 0.8, fz, { floor: gy, power: 1.1, ring: true });
+      FX.burst('dust', 10, fx, gy + 0.2, fz, { floor: gy, power: 1.2, ring: true });
+      FX.burst('cloud', 6, fx, gy + 0.3, fz, { floor: gy, power: 1, ring: true });
+    }
+    if (motion.key !== 'roll' && motion.key !== 'dizzy') bonkFx = false;
+  }
   function rollStep(dt, me) {
     if (motion.key !== 'roll' || motionT < ROLL.t0 || motionT > ROLL.t1 || bonk) return;
-    const step = Math.min(ROLL_SPEED * dt, ROLL.len - rolled);
+    const step = Math.min(ROLL_SPEED * SK.spd * dt, ROLL.len - rolled); // 빨라진 만큼 빨리 굴러 거리는 같음
     const nx = px + Math.sin(heading) * step, nz = pz + Math.cos(heading) * step;
     if (!free(nx, nz)) { bonk = true; motionT = ROLL.t1; return; }
     px = nx; pz = nz; rolled += step;
@@ -1833,11 +1877,12 @@ export function createAegomBoss(scene, { id = null, x: HX, z: HZ, heading: HOME_
       if (ctx) this.mySid = ctx.sid;
       const me = pickFoe(meLocal, ctx, follow, dt);
       clock += dt;
-      motionT += dt;
+      const fast = ATTACKS.has(motion.key) ? SK.spd : 1; // 어려울수록 공격 동작이 빨리 지나감
+      motionT += dt * fast;
       calm += dt;
       flinchGuard -= dt;
-      swipeCool -= dt;
-      comboCool -= dt;
+      swipeCool -= dt * SK.spd; // 어려울수록 자주 휘두름
+      comboCool -= dt * SK.spd;
       bigCool -= dt;
       dizzyLeft -= dt;
 
@@ -1937,6 +1982,7 @@ export function createAegomBoss(scene, { id = null, x: HX, z: HZ, heading: HOME_
         P.drawFace();
         root.position.set(px, -curveDrop(px, pz), pz);
         root.rotation.y = heading;
+        rollFx(dt);
       }
       // 꿀 웅덩이 (밟으면 느려짐)
       spots.forEach((sp) => {
@@ -1962,6 +2008,7 @@ export function createAegomBoss(scene, { id = null, x: HX, z: HZ, heading: HOME_
     // 던전을 나가면 땅에 그린 것도 숨김
     setShown(on) { if (!on) spots.forEach((sp) => { sp.pool.visible = false; sp.glob.visible = false; sp.fly = -1; sp.left = 0; }); },
     // 치울 때 (판이 바뀜·던전을 나감): 땅에 그린 것까지 장면에서 뺌
-    dispose() { spots.forEach((sp) => { sp.pool.removeFromParent(); sp.glob.removeFromParent(); }); },
+    // 그래픽 장치에서도 내린다 (얼굴·입 캔버스 그림, 몸 도형·재질): 예전에는 떼기만 해서 판이 바뀔 때마다 쌓였다
+    dispose() { spots.forEach((sp) => { sp.pool.removeFromParent(); sp.glob.removeFromParent(); disposeTree(sp.pool); disposeTree(sp.glob); }); root.removeFromParent(); disposeTree(root); },
   };
 }

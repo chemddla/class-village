@@ -12,7 +12,7 @@ import {
   DG_SLOTS, DG_OPEN, DG_GATES, DG_DIFFS, DG_TIME, DG_MAX, DG_ASK_NEAR, dgDiffOk, dgSlot, dgMobOf, dgMobMul, dgOpenCount, dgExitPortal, dgClearPortal, DG_BOSS, dgArrive, DG_PORTAL,
 } from '../shared/dungeon.js';
 
-const EMPTY_END = 5000; // 칸이 이만큼(ms) 비어 있으면 판을 끝낸다 (잠깐 나갔다 바로 들어오는 것은 이어서)
+const EMPTY_END = 5000; // 칸이 이만큼(ms) 비어 있으면 판을 끝낸다 (스스로 나가면 판에서 빠지므로, 이것은 접속이 끊긴 채 칸에 남은 경우)
 
 export function setupDungeon(room) {
   const players = room.state.players;
@@ -39,9 +39,20 @@ export function setupDungeon(room) {
   }
   const warpIn = (client, p, k) => { const to = dgArrive(dgExitPortal(k)); warp(client, p, to.x, to.z); client.send('dg', view(k)); };
   const warpOut = (client, p) => { const to = portalArrive(FIELD_DG_GATE); warp(client, p, to.x, to.z); };
+  // 스스로 나감 (포탈 · ESC 메뉴): 그 판에서 빠진다. 다시 들어오면 새 판이다 (깬 판이 그대로 다시 나오던 것을 막음)
+  // 함께한 사람이 아무도 남지 않으면 판을 바로 비운다
+  function leave(client, p, k) {
+    room.openDgBoxesOf?.(client, k); // 안 연 내 보상 상자는 나가며 바로 열림
+    warpOut(client, p);
+    const r = runs[k];
+    r.members.delete(client.sessionId);
+    if (r.diff >= 0 && !r.members.size) reset(k);
+    else tell(k);
+  }
   function reset(k) {
     runs[k] = fresh();
     use(k);
+    room.clearDgDrops?.(k); // 그 칸 땅에 남은 부산물·보상 상자도 치움
     for (const id of [...room.monFight.keys()]) if (dgMobOf(id)?.slot === k) room.monFight.delete(id); // 다음 판 몬스터 기여도는 처음부터
   }
   // 판 끝: 그 칸에 있는 학생은 모두 들판으로
@@ -49,6 +60,7 @@ export function setupDungeon(room) {
     for (const c of room.clients) {
       const p = players.get(c.sessionId);
       if (slotOf(p) !== k) continue;
+      room.openDgBoxesOf?.(c, k);
       warpOut(c, p);
       if (text) c.send('dgMsg', text);
     }
@@ -72,7 +84,7 @@ export function setupDungeon(room) {
   }
 
   // 들어가기: 들판 포탈 앞에서 난이도를 골랐다
-  // 이미 함께하는 판이 있으면 그리로 (나갔다 다시 들어옴) · 출발 전인 파티원의 판이 있으면 함께 · 아니면 빈 칸에 새 판
+  // 이미 함께하는 판이 있으면 그리로 (접속이 끊겼다 돌아옴. 스스로 나가면 판에서 빠지므로 새 판) · 출발 전인 파티원의 판이 있으면 함께 · 아니면 빈 칸에 새 판
   room.onMessage('dgEnter', (client, d) => {
     const sid = client.sessionId;
     const p = players.get(sid);
@@ -81,7 +93,8 @@ export function setupDungeon(room) {
     const mine = runOf(sid);
     if (mine >= 0) { warpIn(client, p, mine); return; }
     const mates = room.party.members(sid);
-    const friend = runs.findIndex((r) => r.diff >= 0 && !r.started && mates.some((m) => r.members.has(m)));
+    // 출발 전인 파티원 판이 있으면 함께 (그 판 난이도에 레벨이 모자라면 내가 고른 난이도로 새 판)
+    const friend = runs.findIndex((r) => r.diff >= 0 && !r.started && r.members.size < DG_MAX && mates.some((m) => r.members.has(m)) && levelOf(p.xp).lv >= DG_DIFFS[r.diff].lv);
     if (friend >= 0) { join(client, p, friend); return; }
     if (!lvOk(client, p, d)) return;
     const k = runs.findIndex((r) => r.diff < 0); // 빈 칸 (아무도 없는 판은 EMPTY_END 뒤에 비워진다)
@@ -102,8 +115,11 @@ export function setupDungeon(room) {
     const p = players.get(client.sessionId);
     if (!p || typeof leader !== 'string' || runOf(client.sessionId) >= 0) return;
     if (!nearGate(p, DG_ASK_NEAR + 3)) { client.send('dgNo', '🌲 숲길 포탈 가까이에서 함께 갈 수 있어요'); return; }
-    const k = runOf(leader);
-    if (k < 0 || !room.party.members(client.sessionId).includes(leader)) { client.send('dgNo', '🌲 그 판은 벌써 끝났어요'); return; }
+    const mates = room.party.members(client.sessionId);
+    if (!mates.includes(leader)) { client.send('dgNo', '🌲 그 판은 벌써 끝났어요'); return; }
+    let k = runOf(leader);
+    if (k < 0) k = runs.findIndex((r) => r.diff >= 0 && !r.started && mates.some((m) => r.members.has(m))); // 처음 들어간 친구가 나갔어도 파티원이 남은 판으로
+    if (k < 0) { client.send('dgNo', '🌲 그 판은 벌써 끝났어요'); return; }
     join(client, p, k);
   });
   // 출발: 0번 문이 열리고 사람 수가 정해진다 (몬스터 체력·경험치 배수)
@@ -126,12 +142,13 @@ export function setupDungeon(room) {
     if (Number(i) === 2 && !runs[k].dead.has(DG_BOSS)) return; // 탈출 포탈(2)은 애기곰을 쓰러뜨린 판에만 열린다
     const ex = Number(i) === 2 ? dgClearPortal(k) : dgExitPortal(k);
     if (Math.hypot(fromCm(p.x) - ex.x, fromCm(p.z) - ex.z) > DG_PORTAL.reach + 1) return;
-    warpOut(client, p);
+    leave(client, p, k);
   });
-  // ESC 메뉴의 '던전 나가기': 던전 안 어디서든 들판 포탈 앞으로 (판이 남아 있으면 다시 들어가 이어서)
+  // ESC 메뉴의 '던전 나가기': 던전 안 어디서든 들판 포탈 앞으로 (그 판에서 빠진다)
   room.onMessage('dgLeave', (client) => {
     const p = players.get(client.sessionId);
-    if (slotOf(p) >= 0) warpOut(client, p);
+    const k = slotOf(p);
+    if (k >= 0) leave(client, p, k);
   });
   room.onMessage('dg', (client) => {
     const k = slotOf(players.get(client.sessionId));
@@ -168,11 +185,13 @@ export function setupDungeon(room) {
     },
     // 몬스터를 쓰러뜨림 (kill): 던전 몬스터면 판에 적고, 그 구역이 다 비면 다음 문을 연다
     // 아직 열리지 않은 구역 몬스터는 세지 않는다 (닫힌 문 너머라 닿을 수 없다)
-    kill(id) {
+    // 받아 줬으면 true (보상은 이때만): 이미 쓰러짐 · 출발 전 · 닫힌 구역 · 그 판 사람이 아님(sid)이면 false
+    kill(id, sid) {
       const m = dgMobOf(id);
-      if (!m) return;
+      if (!m) return false;
       const r = runs[m.slot];
-      if (r.diff < 0 || !r.started || r.dead.has(m.i) || m.mob.zone > r.open) return;
+      if (r.diff < 0 || !r.started || r.dead.has(m.i) || m.mob.zone > r.open) return false;
+      if (sid && (!r.members.has(sid) || slotOf(players.get(sid)) !== m.slot)) return false;
       r.dead.add(m.i);
       if (m.mob.boss) tell(m.slot, 'dgMsg', '🏆 애기곰을 쓰러뜨렸어요! 곰굴에 열린 포탈로 나갈 수 있어요');
       const open = dgOpenCount(r.dead, true);
@@ -182,6 +201,15 @@ export function setupDungeon(room) {
         tell(m.slot, 'dgOpen', [m.slot, open]);
       }
       tell(m.slot);
+      return true;
+    },
+    // 방을 아주 떠난 학생 (다시 접속을 기다린 뒤): 판에서 빼고, 아무도 남지 않은 판은 비운다
+    gone(sid) {
+      runs.forEach((r, k) => {
+        if (!r.members.delete(sid) || r.diff < 0) return;
+        if (!r.members.size) reset(k);
+        else tell(k);
+      });
     },
     // 던전에서 쓰러지면 그 칸 0구역(나가는 포탈 앞)에서 일어난다. 던전 밖이면 null
     revive(p) {

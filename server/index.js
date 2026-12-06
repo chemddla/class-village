@@ -20,7 +20,7 @@ import { setupParty } from './party.js';
 import { setupRace } from './race.js';
 import { setupDuel } from './duel.js';
 import { setupDungeon } from './dungeon.js';
-import { inDungeon, dgMobOf } from '../shared/dungeon.js';
+import { inDungeon, dgMobOf, dgSlot } from '../shared/dungeon.js';
 import { inArena, duelSlot } from '../shared/duel.js';
 import { PARTY_SHARE } from '../shared/party.js';
 import { MONEY_MAX, ownList, ownText, bagRoom, BAG_INF } from '../shared/shop.js';
@@ -836,17 +836,7 @@ class VillageRoom extends Room {
       if (d.o && !d.o.split(',').includes(client.sessionId)) return; // 몬스터 부산물: 그 몬스터를 때린 학생만
       if (Math.hypot(fromCm(p.x) - fromCm(d.x), fromCm(p.z) - fromCm(d.z)) > GRAB_REACH + 0.4) return;
       const bd = dgBoxDiff(d.f);
-      if (bd >= 0) { // 애기곰 보상 상자: 경험치 · 돈 · 무작위 물건 하나 (가방이 꽉 차면 못 엶)
-        const g = rollDgBox(bd);
-        if (bagRoom(p.bag, g.item, p.bl) < g.n) { client.send('dgBox', ['full', g.item, 0, 0, 0]); return; }
-        p.bag.set(g.item, (p.bag.get(g.item) ?? 0) + g.n);
-        p.c = Math.min(MONEY_MAX, (p.c ?? 0) + g.money);
-        p.xp += g.xp;
-        this.state.drops.delete(String(id));
-        this.dropAt.delete(String(id));
-        client.send('dgBox', ['ok', g.item, g.n, g.money, g.xp]);
-        return;
-      }
+      if (bd >= 0) { this.openDgBox(client, p, String(id), bd); return; } // 애기곰 보상 상자
       const tier = giftTier(d.f);
       if (tier >= 0) { // 선물 상자: 열면 상자 색(등급)에 맞는 돈이나 물건 하나 (rollGift)
         const g = rollGift(tier);
@@ -959,14 +949,20 @@ class VillageRoom extends Room {
       const p = this.state.players.get(client.sessionId);
       if (!p) return;
       const now = Date.now();
-      const u = client.userData ?? {};
-      const b = Math.min(3, (u.killB ?? 3) + (now - (u.killAt ?? now)) / 2000);
-      client.userData = { ...u, killAt: now, killB: Math.max(0, b - 1) };
-      if (b < 1) return;
       const kind = typeof msg === 'string' ? msg : msg?.kind;
       const lv = Number.isFinite(msg?.lv) ? msg.lv : undefined;
       const known = typeof kind === 'string' && Object.hasOwn(MONSTERS, kind);
       const id = monId(msg?.id);
+      // 던전 몬스터: 판이 받아 준 처치(아직 안 쓰러졌고, 열린 구역이고, 그 판 사람)만 쳐 준다. 판이 한 마리에 한 번만 받으므로
+      // 빠르기 제한은 걸지 않는다 (범위 공격으로 여럿을 한꺼번에 잡으면 처치가 버려져 문이 안 열리고 보스 보상이 안 나오던 것)
+      const dgId = id?.[0] === 'd';
+      if (dgId && (!known || !this.dungeon.kill(id, client.sessionId))) return;
+      if (!dgId) {
+        const u = client.userData ?? {};
+        const b = Math.min(3, (u.killB ?? 3) + (now - (u.killAt ?? now)) / 2000);
+        client.userData = { ...u, killAt: now, killB: Math.max(0, b - 1) };
+        if (b < 1) return;
+      }
       // 부산물이 떨어질 자리: 화면이 알려 준 몬스터 자리 (쓰러뜨린 학생에게서 너무 멀면 그 학생 발치)
       const mx = fromCm(Number(msg?.x));
       const mz = fromCm(Number(msg?.z));
@@ -975,7 +971,6 @@ class VillageRoom extends Room {
       if (id === 'b0' && known) this.bossDown(kind); // 들판 필드보스: 시대를 넘기는 조건 (server/build.js)
       const dgMul = id?.[0] === 'd' ? this.dungeon.xpMul(id) : 1;
       const dgDiff = id?.[0] === 'd' ? this.dungeon.diffOf(id) : -1; // 던전 보스: 난이도마다 부산물·보상 상자가 다르다 // 던전 몬스터: 정예·함께 들어간 사람 수만큼 경험치도 많다 (체력이 그만큼 많아서)
-      if (id?.[0] === 'd' && known && !(this.monKilled.get(id) > now - MON_KILL_DUP)) this.dungeon.kill(id); // 던전 몬스터: 구역을 다 잡으면 다음 문이 열린다 (server/dungeon.js)
       if (id && known) {
         if (this.monKilled.get(id) > now - MON_KILL_DUP) return; // 둘이 거의 같이 막타를 쳤다: 한 번만 나눈다
         this.monKilled.set(id, now);
@@ -1078,8 +1073,8 @@ class VillageRoom extends Room {
       const sid = client.sessionId;
       const mine = list.slice(0, 80).filter((e) => Array.isArray(e) && e.length <= 12 && this.monOwner.get(monId(e[0]))?.sid === sid);
       if (!mine.length) return;
-      // 맡은 학생과 같은 맵(들판/마을)에 있는 학생에게만: 몬스터는 가까운 학생이 맡으므로 맡은 학생 맵 = 몬스터 맵
-      const onMap = (q) => q && inField(fromCm(q.x), fromCm(q.z));
+      // 맡은 학생과 같은 맵(마을/들판/던전 칸)에 있는 학생에게만: 몬스터는 가까운 학생이 맡으므로 맡은 학생 맵 = 몬스터 맵
+      const onMap = (q) => q && mapKey(fromCm(q.x), fromCm(q.z), inField(fromCm(q.x), fromCm(q.z)));
       const field = onMap(this.state.players.get(sid));
       for (const c of this.clients) if (c !== client && onMap(this.state.players.get(c.sessionId)) === field) c.send('monSync', mine);
     });
@@ -1220,6 +1215,7 @@ class VillageRoom extends Room {
         return;
       }
       const built = standing(this.village);
+      this.dungeon.useAt(px, pz); // 던전 가시덤불: 이 학급 방의 판 상태로 빈 자리를 본다
       for (let d = 1; d <= 12; d += 0.5) { // 가장 큰 건물 터 밖까지
         for (let k = 0; k < 24; k++) {
           const x = px + Math.sin((k / 24) * Math.PI * 2) * d;
@@ -1511,10 +1507,46 @@ class VillageRoom extends Room {
       if (kind === 'aegom' && diff >= 0) this.dropNear(at, dgBoxId(diff), 1, sid, DROP_LIFE * 5, 1.2); // 보상 상자: 3분이 아니라 15분 남음
     }
   }
+  // 애기곰 보상 상자 열기: 경험치 · 돈 · 무작위 물건 하나. 가방이 꽉 차면 열지 않고 'full' (상자는 그대로)
+  // 꽉 찼을 때 뽑은 물건을 기억해 두어, 거듭 눌러 원하는 물건이 나올 때까지 다시 뽑지 못하게 한다
+  openDgBox(client, p, id, bd) {
+    const d = this.state.drops.get(id);
+    if (!d) return false;
+    this.boxRoll ??= new Map(); // 상자 번호 → 뽑아 둔 것
+    const g = this.boxRoll.get(id) ?? rollDgBox(bd);
+    if (bagRoom(p.bag, g.item, p.bl) < g.n) { this.boxRoll.set(id, g); client.send('dgBox', ['full', g.item, 0, 0, 0]); return false; }
+    this.boxRoll.delete(id);
+    p.bag.set(g.item, (p.bag.get(g.item) ?? 0) + g.n);
+    p.c = Math.min(MONEY_MAX, (p.c ?? 0) + g.money);
+    p.xp += g.xp;
+    this.state.drops.delete(id);
+    this.dropAt.delete(id);
+    client.send('dgBox', ['ok', g.item, g.n, g.money, g.xp]);
+    return true;
+  }
+  // 던전 칸 k 를 나가는 학생: 아직 안 연 내 보상 상자는 바로 열어 준다 (판이 비면 땅에 떨어진 것은 모두 치우므로)
+  openDgBoxesOf(client, k) {
+    const p = this.state.players.get(client.sessionId);
+    if (!p) return;
+    for (const [id, d] of [...this.state.drops]) {
+      const bd = dgBoxDiff(d.f);
+      if (bd >= 0 && d.o === client.sessionId && dgSlot(fromCm(d.x), fromCm(d.z)) === k) this.openDgBox(client, p, id, bd);
+    }
+  }
+  // 던전 칸 k 의 판이 끝남: 그 칸 땅에 남은 부산물·보상 상자를 치운다 (다음 판에 남의 것이 보이지 않게)
+  clearDgDrops(k) {
+    for (const [id, d] of [...this.state.drops]) {
+      if (dgSlot(fromCm(d.x), fromCm(d.z)) !== k) continue;
+      this.state.drops.delete(id);
+      this.dropAt.delete(id);
+      this.boxRoll?.delete(id);
+    }
+  }
   // 자리(at) 둘레(spread m 안)에 땅에 놓기 (갈 수 없는 곳은 피함). o: 주울 수 있는 학생들
   dropNear(at, f, n, o, life = DROP_LIFE * 2, spread = 0.7) {
     let x = at.x;
     let z = at.z;
+    this.dungeon.useAt(x, z); // 던전이면 이 학급 방의 가시덤불 상태로
     for (let tries = 0; tries < 10; tries++) { // 몬스터 자리 둘레에 흩어진다 (갈 수 없는 곳은 피함)
       const a = Math.random() * Math.PI * 2;
       const d = 0.3 + Math.random() * spread;
@@ -1671,6 +1703,7 @@ class VillageRoom extends Room {
     this.who.delete(client.sessionId);
     this.stopFishing?.(client.sessionId);
     this.party.gone(client.sessionId);
+    this.dungeon.gone(client.sessionId); // 던전 판에서도 빠진다 (돌아오지 않은 학생이 사람 수·자리를 차지하지 않게)
     this.race.gone(client.sessionId);
     this.duel.gone(client.sessionId);
     this.freeMonsters?.(client.sessionId);

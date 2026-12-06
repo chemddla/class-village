@@ -1206,7 +1206,7 @@ fieldJobs.push(() => (boss = createChulBoss(scene, { id: 'b0', // 모두의 화�
   unsummon(m) {
     const i = fieldMonsters.indexOf(m);
     if (i >= 0) fieldMonsters.splice(i, 1);
-    m.root.removeFromParent();
+    m.dispose(); // 장면에서 빼고 그래픽 장치에서도 내린다
   },
 })));
 // 던전 몬스터 (shared/dungeon.js DG_MOBS): 던전 칸에서 출발한 판 상태(dg: 난이도·사람 수·쓰러진 몬스터)를 받으면 장면마다 두 마리씩 만든다
@@ -1222,7 +1222,7 @@ function dgRemove(m) {
   const i = dungeonMonsters.indexOf(m);
   if (i >= 0) dungeonMonsters.splice(i, 1);
   m.root.removeFromParent();
-  m.dispose?.(); // 보스: 땅에 그린 꿀 웅덩이·예고까지
+  m.dispose?.(); // 그래픽 장치에서 내린다 (보스는 땅에 그린 꿀 웅덩이·예고까지). 예전에는 떼기만 해서 던전을 돌 때마다 메모리가 쌓였다
 }
 function dgFill() {
   const k = dungeon.slot;
@@ -1246,11 +1246,15 @@ function dgMake(i) {
   const at = dgWorld(k, d.dx, d.dz);
   if (d.boss) { // 곰굴 보스 애기곰: 굴 안쪽에서 입구 쪽(+z)을 보고 잠. 곰굴 빈터가 싸움터
     const zn = DG_ZONES[d.zone];
+    const before = new Set(scene.children);
     const b = createAegomBoss(scene, { ...monsterOpts, id: dgMobId(k, i), x: at.x, z: at.z, heading: 0, arena: { ...dgWorld(k, zn.dx, zn.dz), r: zn.r }, lv: dgMobLv(i, diff), diff, hpMul: dgMobMul(i, n),
       onSlow: honeySlow, onPush: wavePush });
     Object.assign(b, { dgI: i, dgSlot: k, dgDiff: diff, dgN: n });
     b.root.visible = onDungeon;
     dungeonMonsters.push(b);
+    // 애기곰은 털빛(aegomLook) 때문에 셰이더 10개를 따로 쓴다 (2026-12-06 로컬 측정). 곰이 처음 화면에 들어올 때(싸움 시작) 한꺼번에 만들면 화면이 멈추므로,
+    // 출발해서 곰을 만드는 지금 바로 준비를 시작하고 그림도 올린다. 몸 밖에 따로 장면에 넣는 꿀 웅덩이·기술 효과(처음엔 숨김)까지 함께
+    for (const o of scene.children) if (!before.has(o)) { o.updateMatrixWorld(true); renderer.compileAsync(o, camera, scene).catch(() => {}); uploadTextures(o); }
     return;
   }
   const m = createPlazaMonsters(scene, { ...monsterOpts, id: dgMobId(k, i), x: at.x, z: at.z, r: d.r, kind: d.kind, lv: dgMobLv(i, diff), temper: 'aggro', phase: i * 7.3 + 5,
@@ -1285,7 +1289,7 @@ VILLAGE_MOBS.forEach((m, i) => fieldJobs.push(() => {
 const ranchMons = [];
 function syncRanch(v) {
   const list = v?.ranch ?? [];
-  while (ranchMons.length > list.length) ranchMons.pop().root.removeFromParent(); // 선생님이 마을을 처음으로 되돌림
+  while (ranchMons.length > list.length) ranchMons.pop().dispose(); // 선생님이 마을을 처음으로 되돌림
   for (let i = ranchMons.length; i < list.length; i++) {
     const [kind, lv] = list[i];
     const at = ranchSpot(i);
@@ -1393,7 +1397,39 @@ function syncMonsters(now) {
 let onField = false; // 지금 들판에 있는지 (내 자리로 정함)
 let onDungeon = false; // 지금 들판 던전에 있는지 (던전도 들판으로 친다: onField 도 참)
 // 지금 있는 맵의 날개콩만 (다른 맵 몬스터는 숨기고 움직이지 않는다)
-const hereMonsters = () => (onDungeon ? dungeonMonsters : onField ? fieldMonsters : plazaMonsters.length ? [...plazaMonsters, ...villageMonsters] : villageMonsters);
+// 마을에서 광장 몬스터까지 함께 줄 때는 배열 하나를 다시 쓴다 (한 장면에 여러 번 불려 매번 새 배열을 만들면 메모리 정리 멈춤이 는다)
+const hereAll = [];
+const hereMonsters = () => {
+  if (onDungeon) return dungeonMonsters;
+  if (onField) return fieldMonsters;
+  if (!plazaMonsters.length) return villageMonsters;
+  hereAll.length = 0;
+  for (const m of plazaMonsters) hereAll.push(m);
+  for (const m of villageMonsters) hereAll.push(m);
+  return hereAll;
+};
+// 내 캐릭터를 막는 것 목록 (resolveMove 의 extra): 배열과 칸을 다시 써서 움직이는 동안 매 장면 새 물체를 만들지 않는다.
+// 몬스터는 내게서 가까운 것만 넣는다 (들판 97마리를 다 넣으면 한 걸음마다 다 견줬다). 돌려준 배열은 다음 부름에 바뀐다
+const blockList = [];
+const blockPool = [];
+let blockUsed = 0;
+function putBlocker(x, z, r) {
+  const b = blockPool[blockUsed++] ??= { x: 0, z: 0, r: 0 };
+  b.x = x; b.z = z; b.r = r;
+  blockList.push(b);
+}
+function blockers(monsters, players) {
+  blockList.length = 0;
+  blockUsed = 0;
+  if (lifeSpots.length) for (const c of LIFE_COLLIDERS) blockList.push(c);
+  if (monsters) {
+    for (const m of hereMonsters()) {
+      for (const c of m.colliders()) if (Math.abs(c.x - me.x) < c.r + 4 && Math.abs(c.z - me.z) < c.r + 4) putBlocker(c.x, c.z, c.r);
+    }
+  }
+  if (players) for (const { char } of others.values()) putBlocker(char.x, char.z, PLAYER_RADIUS);
+  return blockList;
+}
 function showMap(f) {
   onField = f;
   village.group.visible = !f;
@@ -1412,6 +1448,7 @@ function showDungeon(on) {
   showMap(onField);
   $id('minimap').classList.toggle('hidden', on || !!inRoom); // 던전 지도는 아직 없다
   if (on) room?.send('dg');
+  else dgDead = new Set(); // 지난 판에서 쓰러뜨린 것도 잊는다
   dgFill(); // 나가면 모두 뺀다
 }
 // 퀵슬롯: 칸마다 장비 번호 또는 null. Q 를 누르면 맨손 → 1칸 → 2칸 → … 차례로 바꿔 든다
@@ -3749,8 +3786,23 @@ function warmStep() {
   pinPrograms();
   warm.progs = renderer.info.programs?.length ?? 0;
   for (const c of warmChars) c.root.removeFromParent();
+  freeWarmTextures();
   performance.mark('warm-done'); // 점검용: 셰이더 미리 준비가 끝난 때
   return false;
+}
+// 꾸미기 견본만 쓰던 큰 그림(옷감·머리 등)은 그래픽 장치에서 내린다: 셰이더는 pinPrograms 가 붙잡아 두니 그림은 필요 없다.
+// 안 내리면 화면에 한 번도 안 나오는 그림이 그래픽 메모리 약 70MB 를 늘 차지했다 (2026-12-06 로컬 측정: 텍스처 메모리의 64%).
+// 같은 그림을 쓰는 친구가 나중에 오면 buildPending 의 uploadTextures 가 그때 다시 올린다. 작은 그림은 메모리가 얼마 안 돼 그대로 둔다
+const texturesOf = (root, out) => root.traverse((o) => { for (const m of [].concat(o.material ?? [])) for (const k in m) if (m[k]?.isTexture) out.add(m[k]); });
+function freeWarmTextures() {
+  const keep = new Set();
+  texturesOf(scene, keep);
+  for (const b of pendingChars.values()) if (b.char) texturesOf(b.char.root, keep);
+  for (const s of spareChars.values()) texturesOf(s.char.root, keep);
+  if (spareMe) texturesOf(spareMe.char.root, keep);
+  const drop = new Set();
+  for (const c of warmChars) texturesOf(c.root, drop);
+  for (const t of drop) if (!keep.has(t) && (t.image?.width ?? 0) * (t.image?.height ?? 0) >= 128 * 128) t.dispose();
 }
 // 미리 준비한 뒤 새로 생긴 셰이더를 센다 (perf 로 서버에 보내 [늦은 셰이더] 기록): 0 이 아니면 아직 미리 준비하지 못한 것이 있다는 뜻
 function countLate() {
@@ -3800,6 +3852,7 @@ function attach(r) {
   timeMessages(r);
   try { sendDevice(); } catch { /* 기기 정보를 못 읽어도 게임은 그대로 */ }
   store.set(sessionStorage, 'reconnect', r.reconnectionToken);
+  if (onDungeon) r.send('dg'); // 던전에서 다시 접속: 끊긴 동안 열린 문·쓰러진 몬스터를 다시 받는다
   const $ = getStateCallbacks(r);
   party.attach(r);
   race.attach(r);
@@ -3808,7 +3861,7 @@ function attach(r) {
   $(r.state).players.onAdd((p, id) => {
     if (id === r.sessionId) {
       if (spareMe?.key === charKey(p)) me = spareMe.char; // 잠깐 끊겼다 다시 붙음: 내 캐릭터도 그대로
-      else { spareMe?.char.dispose(); me = new Character(p.name, p.color, parseLook(p.look)); }
+      else { spareMe?.char.dispose(); me = new Character(p.name, p.color, parseLook(p.look)); uploadTextures(me.root); } // 그림은 지금 올린다 (견본이 내려놓은 그림을 첫 장면에 한꺼번에 올리지 않게)
       if (LOW) me.setOutline(false);
       spareMe = null;
       me.key = charKey(p);
@@ -4657,7 +4710,7 @@ function updateMe(dt) {
     const step = Math.min(local.netStep.left, local.netStep.speed * dt);
     local.netStep.left -= step;
     const r = local.netStep.rot;
-    const [nx, nz] = resolveMove(me.x, me.z, me.x + Math.sin(r) * step, me.z + Math.cos(r) * step, lifeSpots.length ? [...LIFE_COLLIDERS] : []);
+    const [nx, nz] = resolveMove(me.x, me.z, me.x + Math.sin(r) * step, me.z + Math.cos(r) * step, blockers(false, false));
     me.setPose(nx, nz, me.targetRot);
   }
   if (local.push) { // 파동에 밀려나는 동안: 방향키가 듣지 않고 바깥쪽으로 쭉 미끄러짐 (처음 빠르고 점점 느려짐)
@@ -4666,16 +4719,13 @@ function updateMe(dt) {
     p.t += dt;
     const k1 = 1 - (1 - Math.min(1, p.t / PUSH_TIME)) ** 2;
     const step = (k1 - k0) * p.dist;
-    const extra = lifeSpots.length ? [...LIFE_COLLIDERS] : [];
-    for (const m of hereMonsters()) extra.push(...m.colliders());
+    const extra = blockers(true, false);
     const [nx, nz] = resolveMove(me.x, me.z, me.x + Math.sin(p.rot) * step, me.z + Math.cos(p.rot) * step, extra);
     me.setPose(nx, nz, me.targetRot);
     if (p.t >= PUSH_TIME) local.push = null;
   } else
   if (local.dodge > 0) {
-    const extra = lifeSpots.length ? [...LIFE_COLLIDERS] : [];
-    for (const m of hereMonsters()) extra.push(...m.colliders());
-    for (const { char } of others.values()) extra.push({ x: char.x, z: char.z, r: PLAYER_RADIUS });
+    const extra = blockers(true, true);
     const step = DODGE.speed * dt;
     const [nx, nz] = resolveMove(me.x, me.z, me.x + Math.sin(local.dodgeRot) * step, me.z + Math.cos(local.dodgeRot) * step, extra);
     me.setPose(nx, nz, local.dodgeRot);
@@ -4731,9 +4781,7 @@ function updateMe(dt) {
     if (local.act === ANIM.STRIKE_BOW || local.act === ANIM.VOLLEY) aimTurn(inp, dt); // 활 강타: 기를 모으는 동안 · 연사: 쏘는 동안 쏠 쪽을 맞춘다
     const gale = local.act === ANIM.GALE;
     if (speed > 0 && (local.hurt <= 0 || gale)) {
-      const extra = lifeSpots.length ? [...LIFE_COLLIDERS] : [];
-      if (!gale) for (const m of hereMonsters()) extra.push(...m.colliders()); // 날개콩은 지나갈 수 없음 (질풍베기는 몬스터를 뚫고 지나간다)
-      for (const { char } of others.values()) extra.push({ x: char.x, z: char.z, r: PLAYER_RADIUS });
+      const extra = blockers(!gale, true); // 날개콩은 지나갈 수 없음 (질풍베기는 몬스터를 뚫고 지나간다)
       // 아주 빠르게 움직일 때는 잘게 나눠 움직여 얇은 나무·울타리를 건너뛰지 않게 한다
       const n = Math.max(1, Math.ceil(speed * dt / 0.25));
       for (let i = 0; i < n; i++) {
@@ -4755,12 +4803,10 @@ function updateMe(dt) {
     const wx = inp.x * c + inp.z * sn;
     const wz = -inp.x * sn + inp.z * c;
     const speed = local.crouch ? WALK_SPEED * FPS.crouchSpeed : (inp.run ? RUN_SPEED : WALK_SPEED * Math.max(0.45, inp.mag)) * race.slow() * (onRace || onArena ? 1 : ab.move) * (local.slowUntil > performance.now() ? HONEY_SLOW : 1); // 경주장에서 친구에게 잡히면 느려진다 · 도적 패시브(바람 걸음)는 경주장·대결장 밖에서만
-    const extra = lifeSpots.length ? [...LIFE_COLLIDERS] : [];
-    for (const m of hereMonsters()) extra.push(...m.colliders()); // 날개콩은 지나갈 수 없음
-    for (const { char } of others.values()) extra.push({ x: char.x, z: char.z, r: PLAYER_RADIUS });
+    const extra = blockers(true, true); // 날개콩은 지나갈 수 없음
     // 삽으로 판 구덩이는 걸어서 못 지나간다 (뛰어오른 동안에는 넘어간다)
     const airborne = AIRBORNE.has(local.act) && local.actLeft > 0;
-    if (!airborne) for (const h of holes.values()) extra.push({ x: h.x, z: h.z, r: HOLE_BLOCK });
+    if (!airborne) for (const h of holes.values()) putBlocker(h.x, h.z, HOLE_BLOCK);
     const [nx, nz] = resolveMove(me.x, me.z, me.x + wx * speed * dt, me.z + wz * speed * dt, extra);
     // 구덩이 앞에서 방향키를 계속 누르고 있으면 폴짝 뛰어 넘는다
     // (구덩이에 바짝 붙어 있고, 누르는 방향이 구덩이 쪽(좌우 60도 안)이면 미는 중으로 본다. 비스듬히 밀어도 넘는다)
@@ -5197,6 +5243,16 @@ function updateHole() {
   HOLE.center.set((holeV.x * 0.5 + 0.5) * holeSize.x, (holeV.y * 0.5 + 0.5) * holeSize.y,
     1.3 * holeSize.y * 0.5 / (Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * Math.max(depth, 0.5))); // 반지름 약 1.3m
 }
+// 보이는 것만 자리(행렬)를 다시 구한다 (three 의 updateMatrixWorld(true) 와 같은 셈인데 숨긴 것 아래로는 내려가지 않는다).
+// 예전에는 보이는 묶음 아래 숨긴 것(멀어서 숨긴 나무·풀 칸과 그 외곽선, 숨어 있는 마을 곤충 등 약 2천 개)까지 매 장면 다시 구했다.
+// 숨겨 두었다 다시 보이면 그 장면부터 다시 구하므로 그릴 때는 늘 맞다. 숨긴 것의 자리가 필요하면 getWorldPosition 처럼 스스로 구하는 함수를 쓸 것
+function updateShown(o) {
+  if (o.matrixAutoUpdate) o.updateMatrix();
+  if (o.matrixWorldAutoUpdate) o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix);
+  o.matrixWorldNeedsUpdate = false;
+  const ch = o.children;
+  for (let i = 0; i < ch.length; i++) if (ch[i].visible) updateShown(ch[i]);
+}
 function frame() {
   const rawDt = clock.getDelta();
   const realDt = Math.min(rawDt, 0.05);
@@ -5397,9 +5453,10 @@ function frame() {
   const progs0 = renderer.info.programs?.length ?? 0;
   const tex0 = renderer.info.memory.textures;
   const geo0 = renderer.info.memory.geometries;
-  for (const o of scene.children) if (o.visible) o.updateMatrixWorld(true); // 숨긴 것 아래는 건너뜀 (scene.matrixWorldAutoUpdate 끔)
   clouds.update(now / 1000, camera);
   decorView.tick(realDt, decorRiders()); // 마을 꾸밈: 새로 생긴 것은 뿅 · 불빛은 둥실 · 그네·시소는 탄 사람과 함께 움직인다
+  // 자리 계산은 위에서 보이기·자리를 다 정한 뒤에 한 번 (꾸밈 뿅·그네도 같은 장면에 맞는 자리로 그려진다)
+  for (const o of scene.children) if (o.visible) updateShown(o); // 숨긴 것 아래는 건너뜀 (scene.matrixWorldAutoUpdate 끔)
   renderer.render(scene, camera);
   const rT1 = performance.now();
   if (!firstDrawn) {
@@ -5424,7 +5481,7 @@ function frame() {
     me.setParty(duel.tag(room?.sessionId));
   }
   guideTick(realDt); // 길 안내 노란 화살표
-  if (me) minimap.draw(me, [...others].filter(([sid]) => !onArena || duel.ally(sid)).map(([, o]) => o.char), cam.yaw, onArena ? [] : party.dots()); // 대결장: 상대 팀은 미니맵에 안 보인다
+  if (me && !$id('minimap').classList.contains('hidden')) minimap.draw(me, [...others].filter(([sid]) => !onArena || duel.ally(sid)).map(([, o]) => o.char), cam.yaw, onArena ? [] : party.dots()); // 대결장: 상대 팀은 미니맵에 안 보인다
 
   trackPerf(rawDt, behindLoading);
   const fEnd = performance.now();
