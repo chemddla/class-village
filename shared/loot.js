@@ -15,8 +15,8 @@ export const LOOT = [
   { id: 'loot_eraser', mon: 'banjjok', name: '지우개 조각', mat: 'eraser', icon: '🧽', color: 0xf6f3ec, use: '목검 손잡이 · 가구 공방' },
   { id: 'loot_whisker', mon: 'haak', name: '고양이 털뭉치', mat: 'whisker', icon: '🐈', color: 0xcfc8c0, use: '활 · 여행 가방 · 흔들의자' }, // id·mat 이름은 맨 처음(수염) 그대로 둔다 (저장된 가방·건축 기록과 맞추려고)
   { id: 'loot_ironcase', mon: 'chul', name: '철필통 조각', mat: 'ironcase', icon: '🔩', color: 0x3d8fe0, boss: true, use: '박물관 첫 전시 · 등대' },
-  { id: 'loot_bearfur', mon: 'aegom', name: '애기곰의 털', mat: 'bearfur', icon: '🧸', color: 0xd99a5b, boss: true, use: '(쓰임 준비 중)' }, // 들판 던전 보스: 모든 난이도
-  { id: 'loot_bearclaw', from: 'aegom', name: '애기곰의 발톱', mat: 'bearclaw', icon: '🐾', color: 0xf3ead8, boss: true, use: '(쓰임 준비 중)' }, // 어려움부터 (BEAR_CLAW)
+  { id: 'loot_bearfur', mon: 'aegom', name: '애기곰의 털', mat: 'bearfur', icon: '🧸', color: 0xd99a5b, boss: true, use: '곰털 배낭(Lv12) · 곰 인형 · 곰발톱 무기(Lv20)' }, // 들판 던전 보스: 모든 난이도
+  { id: 'loot_bearclaw', from: 'aegom', name: '애기곰의 발톱', mat: 'bearclaw', icon: '🐾', color: 0xf3ead8, boss: true, use: '곰발톱 탐험 배낭(Lv18) · 곰털 깔개 · 곰발톱 무기(Lv20)' }, // 어려움부터 (BEAR_CLAW)
 ];
 export const LOOT_BY_ID = Object.fromEntries(LOOT.map((l) => [l.id, l]));
 export const LOOT_OF = Object.fromEntries(LOOT.filter((l) => l.mon).map((l) => [l.mon, l])); // 몬스터 종류 → 부산물

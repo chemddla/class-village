@@ -97,7 +97,7 @@ export const BUILDINGS = {
   workshop: { name: '가구 공방', ages: [
     { look: '통나무 오두막 공방', steps: [{ birch: 40, pine: 20 }, { birch: 40, pine: 40, branch: 30, lead: 10 }, { birch: 50, peachwood: 50, maple: 20, hardwood: 20, spring: 15, fossil: 3 }, { oak: 50, peachwood: 50, maple: 40, spring: 15, crayon: 15, eraser: 20, bug: 10 }, { wood: 120, hardwood: 30, oldwood: 6, eraser: 20, whisker: 10, fish: 10 }],
       // 우리 집 (shared/house.js): 공방 레벨마다 짓는 자리가 넓어지고 부품·가구가 열린다 (docs/우리집_짓기_설계.md 6장)
-      opens: ['집 터 받기 · 첫 오두막 · 의자', '창문 · 책상 · 꽃 화분 · 집 넓히기', '침대 · 화석 진열대 · 통나무 지붕 · 집 넓히기', '옷장 · 곤충 표본 · 마당 꾸미기 · 집 넓히기', '어항 · 반짝이 조명 · 원목 벽 · 집 다 넓히기'] },
+      opens: ['집 터 받기 · 첫 오두막 · 의자', '창문 · 책상 · 꽃 화분 · 집 넓히기', '침대 · 화석 진열대 · 통나무 지붕 · 집 넓히기', '옷장 · 곤충 표본 · 마당 꾸미기 · 집 넓히기', '어항 · 반짝이 조명 · 원목 벽 · 곰 인형 · 곰털 깔개 · 집 다 넓히기'] },
     { look: '판자 공방 (큰 작업대)', steps: [{ stoneblock: 40 }, { plank: 150 }, { oldwood: 10 }] },
   ] },
   board: { name: '마을 게시판', ages: [

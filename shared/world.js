@@ -102,7 +102,7 @@ export const BAG_MAX = 99; // 가방에 넣을 수 있는 과일 한 종류의 �
 // fossil: 화석 캐기 · gift: 풍선 선물 상자 · give: 마을 공사·꾸미기에 낸 재료 1개당
 // 꽃은 꺾어도 그대로 남아 0.5초마다 되풀이할 수 있어 경험치가 없다 (과일 줍기처럼)
 export const XP = { grab: 2, bug: 8, fish: 5, monster: 8, tut: 20, fossil: 10, gift: 5, give: 2 };
-export const TUT_STEPS = 15; // 튜토리얼 단계 수 (client/src/shop.js 의 TUT 길이와 같아야 한다 · 경험치를 이만큼까지만 준다)
+export const TUT_STEPS = 16; // 튜토리얼 단계 수 (client/src/shop.js 의 TUT 길이와 같아야 한다 · 경험치를 이만큼까지만 준다)
 export const xpNeed = (lv) => lv * 100; // lv → lv+1 에 필요한 경험치 (2026-12-05 200 → 100: 학생들이 두 수업에 Lv2~4 에 머물러 전직(Lv10)이 너무 멀었다)
 // 모은 경험치 → { lv, xp: 이번 레벨에서 모은 만큼, need: 다음 레벨까지 필요한 만큼 }
 export function levelOf(total) {
@@ -1243,6 +1243,17 @@ export const STONE_UP = {
   dagger: { name: '돌 단검', lv: 15, mult: 1.25 },
 };
 export const upList = (s) => String(s ?? '').split(',').filter((t) => Object.hasOwn(STONE_UP, t));
+// ── 곰발톱 무기: 돌 무기보다 한 단계 더 좋은 직업 무기 (들판 던전 보스 애기곰의 발톱·털로 만든다, shared/shop.js RECIPES) ──
+// 돌 무기가 있어야 만들고, Player.up 에 'claw_woodSword' 처럼 적는다 (돌로 바꾼 것 표시는 그대로 둔다). 손에 든 모양은 아직 돌 무기와 같다
+export const CLAW_UP = {
+  woodSword: { name: '곰발톱 검', lv: 20, mult: 1.5 },
+  bow: { name: '곰발톱 활', lv: 20, mult: 1.5 },
+  staff: { name: '곰발톱 지팡이', lv: 20, mult: 1.5 },
+  dagger: { name: '곰발톱 단검', lv: 20, mult: 1.5 },
+};
+export const clawList = (s) => String(s ?? '').split(',').filter((t) => t.startsWith('claw_') && Object.hasOwn(CLAW_UP, t.slice(5))).map((t) => t.slice(5));
+// Player.up 글: 돌로 바꾼 종류 + 곰발톱으로 바꾼 종류
+export const upText = (stones, claws = []) => [...new Set(stones)].concat([...new Set(claws)].map((t) => `claw_${t}`)).join(',');
 // 돌 도끼로 찍으면 좋은 목재가 더 잘 나온다 (WOOD_ODDS 대신) · 곡괭이로 캐면 반짝이는 돌이 나오는 확률 (돌 곡괭이는 두 배)
 export const STONE_WOOD_ODDS = { common: 58, uncommon: 28, rare: 12, legend: 2 };
 export const SHINY_ODDS = { wood: 0.15, stone: 0.3 };

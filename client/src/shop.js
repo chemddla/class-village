@@ -3,10 +3,11 @@
 // 값·상품·만드는 법은 shared/shop.js, 실제 사고팔기·만들기는 서버(server/shop.js)가 정한다
 import * as THREE from 'three';
 import { toon, addOutline } from './materials.js';
-import { WOOD_BY_ID, STONE_BY_ID, FRUIT_NAMES, FLOWER_BY_ID, JOB_LEVEL, ARROW, SKILLS, SKILL_QUESTS, XP, TUT_STEPS, STONE_UP } from '../../shared/world.js';
+import { WOOD_BY_ID, STONE_BY_ID, FRUIT_NAMES, FLOWER_BY_ID, JOB_LEVEL, ARROW, SKILLS, SKILL_QUESTS, XP, TUT_STEPS, STONE_UP, CLAW_UP } from '../../shared/world.js';
 import { SHOP_COUNTER, WORKBENCH, MONEY, SHOP_REACH, GOODS, RECIPES, sellPrice, itemName, costText, cannotMake, makePrice, cannotSell, BUY_LEVEL, lvGa } from '../../shared/shop.js';
 import { MATS, countMat } from '../../shared/ages.js';
 import { LOOT } from '../../shared/loot.js';
+import { DG_DIFFS } from '../../shared/dungeon.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const fmtC = (n) => `${Number(n || 0).toLocaleString('ko-KR')} ${MONEY}`;
@@ -93,7 +94,7 @@ export function renderShopPanel(el, { tab, bag, money, own, shopLv = 1, send, se
 }
 
 // ── 작업대 창: 목재·돌로 몽둥이·생활 도구, 전직하면 제 직업 무기 ──
-export function renderMakePanel(el, { bag, own, lv, job, smith = 0, shop = 0, money = 0, arrows = 0, bl = 0, up = [], send }) {
+export function renderMakePanel(el, { bag, own, lv, job, smith = 0, shop = 0, money = 0, arrows = 0, bl = 0, up = [], claw = [], send }) {
   let h = `<h3>🔨 ${smith ? `작업장 Lv${smith}` : '작업대'} <small>목재·돌·몬스터 재료로 만들어요</small></h3>`;
   if (smith < 5) h += '<p class="inv-help">작업장 레벨이 오르면 만들 수 있는 것이 늘어나요.<br>작업장 표지판 앞에서 <b>X</b>를 눌러 친구들과 함께 레벨을 올려요.</p>';
   // 가방의 재료: 목재·돌은 늘 보이고, 몬스터 부산물은 가진 것만
@@ -107,12 +108,12 @@ export function renderMakePanel(el, { bag, own, lv, job, smith = 0, shop = 0, mo
   const shown = (x) => (!x.bag || (x.bag >= bl && x.bag <= bl + 1)) && (!x.job || (job ? x.job === job : lv >= JOB_LEVEL))
     && (!x.forJob || (job && x.forJob === job)) && (!x.needs || own.includes(x.needs));
   for (const r of [...RECIPES].sort((x, y) => (x.lv ?? 0) - (y.lv ?? 0)).filter(shown)) {
-    const owned = own.includes(r.tool) || (r.bag && bl >= r.bag) || (r.up && up.includes(r.up));
+    const owned = own.includes(r.tool) || (r.bag && bl >= r.bag) || (r.up && up.includes(r.up)) || (r.claw && claw.includes(r.claw));
     const better = r.tool && up.includes(r.tool); // 나무 도구인데 이미 돌로 바꿨다
     const price = makePrice(r, shop);
-    const why = cannotMake(r, { bag, own, lv, job, smith, shop, money, bl, up }) || (r.item === 'arrows' && arrows + r.n > ARROW.max ? `화살통이 꽉 찼어요 (${arrows}/${ARROW.max}). 화살을 쓰고 다시 만들어요` : '');
+    const why = cannotMake(r, { bag, own, lv, job, smith, shop, money, bl, up, claw }) || (r.item === 'arrows' && arrows + r.n > ARROW.max ? `화살통이 꽉 찼어요 (${arrows}/${ARROW.max}). 화살을 쓰고 다시 만들어요` : '');
     // 아직 열리지 않은 것 (작업장 레벨이나 내 레벨이 모자람): 이름과 잠금 표시만 보이고 설명·재료·값은 숨긴다
-    const locked = !owned && ((r.lv ?? 0) > smith || (r.minLv && lv < r.minLv) || (r.up && lv < STONE_UP[r.up].lv) || (r.job && lv < JOB_LEVEL));
+    const locked = !owned && ((r.lv ?? 0) > smith || (r.minLv && lv < r.minLv) || (r.up && lv < STONE_UP[r.up].lv) || (r.claw && lv < CLAW_UP[r.claw].lv) || (r.job && lv < JOB_LEVEL));
     if (locked) { h += `<div class="shop-row owned"><div class="nm">🔒 ${esc(r.name)}</div></div>`; continue; }
     h += `<div class="shop-row${owned ? ' owned' : ''}"><div class="nm">${esc(r.name)}<span class="pr">${esc(costText(r.cost))}${price ? ` · ${fmtC(price)}` : ''}</span></div>`
       + `<p class="note">${esc(r.note)}</p>`
@@ -120,7 +121,7 @@ export function renderMakePanel(el, { bag, own, lv, job, smith = 0, shop = 0, mo
         : `<div class="btns"><button type="button" data-make="${r.id}" ${why ? 'disabled' : ''}>만들기</button>${why ? `<span class="note">${esc(why)}</span>` : ''}</div>`)
       + '</div>';
   }
-  h += `<p class="inv-help">🪓 목재는 나무에서, ⛏️ 돌멩이는 바위에서, 🪶 몬스터 재료는 몬스터를 쓰러뜨려서 얻어요.<br>⭐ 직업 무기는 Lv ${JOB_LEVEL}에 전직 퀘스트가 열리면 나타나요. 딱 하나만 고를 수 있어요.<br>🪨 Lv ${STONE_UP.axe.lv}부터 더 좋은 돌 생활 도구를, 전직한 뒤 Lv ${STONE_UP.woodSword.lv}부터 내 직업의 돌 무기를 만들 수 있어요.</p>`;
+  h += `<p class="inv-help">🪓 목재는 나무에서, ⛏️ 돌멩이는 바위에서, 🪶 몬스터 재료는 몬스터를 쓰러뜨려서 얻어요.<br>⭐ 직업 무기는 Lv ${JOB_LEVEL}에 전직 퀘스트가 열리면 나타나요. 딱 하나만 고를 수 있어요.<br>🪨 Lv ${STONE_UP.axe.lv}부터 더 좋은 돌 생활 도구를, 전직한 뒤 Lv ${STONE_UP.woodSword.lv}부터 내 직업의 돌 무기를 만들 수 있어요.<br>🧸 들판 던전의 애기곰을 쓰러뜨리면 <b>애기곰의 털</b>(쉬움부터)과 <b>애기곰의 발톱</b>(어려움부터)이 나와요. Lv ${RECIPES.find((x) => x.bag === 6).minLv}부터 곰털 배낭을, Lv ${CLAW_UP.woodSword.lv}부터 돌 무기를 <b>곰발톱 무기</b>로 바꿀 수 있어요.</p>`;
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-make]')) b.onclick = () => send('make', b.dataset.make);
 }
@@ -182,6 +183,13 @@ export const TUT = [
   { icon: '🌟', title: `Lv ${JOB_LEVEL} 전직 퀘스트`, say: {}, go: 'workbench',
     text: '작업대에서 <b>목검·활·지팡이·단검</b> 가운데 하나를 만들면 그 무기의 직업을 갖게 돼요.<br>⚠️ 한 번 고르면 바꿀 수 없으니, 천천히 생각하고 골라요!',
     done: (c) => !!c.job, ack: true },
+  // 들판 던전 (shared/dungeon.js): 맨 끝에 붙인다 (앞에 끼우면 이미 저장된 튜토리얼 단계 수가 다른 단계를 가리키게 된다)
+  { icon: '🐻', title: `Lv ${DG_DIFFS[0].lv} 들판 던전 애기곰의 숲길`, say: {}, go: 'dgGate',
+    text: `들판 안쪽의 <b>던전 포탈</b>에 들어가 난이도를 골라요. Lv ${DG_DIFFS[0].lv}부터 <b>${DG_DIFFS[0].icon} ${DG_DIFFS[0].name}</b>에 갈 수 있어요.<br>`
+      + '구역의 몬스터를 다 잡으면 <b>가시덤불 문</b>이 열려요. 맨 안쪽 <b>곰굴</b>의 보스 <b>애기곰</b>을 쓰러뜨리면 <b>🎁 보상 상자</b>가 나와요.<br>'
+      + `🧸 <b>애기곰의 털</b>(모든 난이도)과 🐾 <b>애기곰의 발톱</b>(${DG_DIFFS[2].name}부터)은 작업대에서 <b>곰털 배낭</b>·<b>곰발톱 무기</b>를, 공방에서 <b>곰 인형</b>·<b>곰털 깔개</b>를 만드는 재료예요.<br>`
+      + '👥 파티 친구와 함께 가면 훨씬 쉬워요!',
+    done: (c) => c.flags.dungeon || hasItem(c.bag, (id) => id === 'loot_bearfur' || id === 'loot_bearclaw') || c.bl >= 6 },
 ];
 if (TUT.length !== TUT_STEPS) console.warn(`튜토리얼 단계 수(${TUT.length})가 shared/world.js 의 TUT_STEPS(${TUT_STEPS})와 달라요`);
 export const TUT_XP = XP.tut;

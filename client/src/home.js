@@ -64,6 +64,10 @@ const ERASER = [0xf3e6d8, 0xf2a6ae];
 const LEAD = 0x4a4a52;
 const SPRING = 0xc8ccd2;
 const WHISKER = 0xf5f1ea;
+const BEAR = 0xd99a5b; // 애기곰의 털 (shared/loot.js 색)
+const BEAR_MUZZLE = 0xf3dcb5;
+const BEAR_NOSE = 0x3a2618;
+const BEAR_CLAW = 0xf3ead8; // 애기곰의 발톱
 const CRAYON = [0x5a8ae0, 0xe85a4a, 0xf3c13a, 0x6fbf4a, 0xc07ae0];
 const PETALS = [0xff8fb1, 0xffe066, 0xc9a0ff, 0xffffff, 0xff7a5a];
 const THATCH = [0xc9b25a, 0xa7b85a, 0xbdb05c]; // 풀 지붕: 마른 풀 · 푸른 풀
@@ -541,6 +545,34 @@ function furnShape(id, W, L, held, rand) {
       for (let i = 0; i < 12; i++) out.push(paint(new THREE.TorusGeometry(0.045, 0.012, 4, 8).rotateX(Math.PI / 2 + (i % 2 ? 0.15 : -0.15)).translate(0, 0.09 + i * 0.08, 0), SPRING));
       out.push(cyl(0.035, 0.08, 0, 1.03, 0, dark(SPRING, 0.8), 'y', 6));
       out.push(gem(0.12, 0, 1.25, 0, SHINY, 1.7), gem(0.06, 0.09, 1.14, 0.02, mix(SHINY, 0xffffff, 0.35), 1.6, -0.5), gem(0.055, -0.08, 1.13, -0.02, mix(SHINY, 0x9fd3e6, 0.5), 1.6, 0.5));
+      break;
+    }
+    case 'bearrug': { // 곰털 깔개: 바닥에 깐 둥근 곰 모양 털 깔개 (앞 -z 쪽에 곰 얼굴, 네 귀퉁이에 발톱 달린 발)
+      const rw = W * 0.42, rl = L * 0.36;
+      out.push(cyl(1, 0.03, 0, 0.015, 0, BEAR, 'y', 18).scale(rw, 1, rl).translate(0, 0, 0.04));
+      out.push(cyl(1, 0.012, 0, 0.034, 0, mix(BEAR, 0xffffff, 0.25), 'y', 16).scale(rw * 0.72, 1, rl * 0.7).translate(0, 0, 0.04));
+      for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; out.push(sphere(0.07, Math.cos(a) * rw * 0.97, 0.03, 0.04 + Math.sin(a) * rl * 0.97, dark(BEAR, 0.92), 1, 0.35, 1, 6)); } // 보송한 가장자리
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        const px = sx * rw * 0.82, pz = 0.04 + sz * rl * 0.62;
+        out.push(sphere(0.13, px, 0.04, pz, dark(BEAR, 0.88), 1, 0.4, 1, 8));
+        for (const k of [-1, 0, 1]) out.push(paint(new THREE.ConeGeometry(0.025, 0.08, 5).rotateX((Math.PI / 2) * sz).translate(px + k * 0.06, 0.05, pz + sz * 0.14), BEAR_CLAW));
+      }
+      const hz = 0.04 - rl - 0.12; // 얼굴은 앞쪽 가장자리에 살짝 올라와 있다
+      out.push(sphere(0.26, 0, 0.09, hz, BEAR, 1, 0.55, 0.9, 10), sphere(0.12, 0, 0.13, hz - 0.13, BEAR_MUZZLE, 1, 0.6, 0.8, 8), sphere(0.04, 0, 0.18, hz - 0.21, BEAR_NOSE, 1.3, 0.8, 1, 6));
+      for (const s of [-1, 1]) out.push(sphere(0.09, s * 0.2, 0.15, hz + 0.1, BEAR, 1, 0.8, 0.6, 7), sphere(0.05, s * 0.2, 0.16, hz + 0.06, BEAR_MUZZLE, 1, 0.8, 0.5, 6), sphere(0.03, s * 0.1, 0.18, hz - 0.12, BEAR_NOSE, 1, 1, 1, 6));
+      break;
+    }
+    case 'teddy': { // 곰 인형: 애기곰의 털로 만든 앉은 곰 인형 (앞 -z), 품에 작은 꿀단지
+      out.push(sphere(0.2, 0, 0.22, 0.02, BEAR, 1, 1.05, 0.9, 10), sphere(0.13, 0, 0.22, -0.1, BEAR_MUZZLE, 1, 1.1, 0.5, 8)); // 몸 · 배
+      out.push(sphere(0.17, 0, 0.54, 0, BEAR, 1, 0.95, 0.95, 10)); // 머리
+      out.push(sphere(0.075, 0, 0.5, -0.14, BEAR_MUZZLE, 1.1, 0.85, 0.8, 8), sphere(0.028, 0, 0.53, -0.2, BEAR_NOSE, 1.3, 0.9, 1, 6));
+      for (const s of [-1, 1]) {
+        out.push(sphere(0.065, s * 0.13, 0.68, 0, BEAR, 1, 1, 0.6, 8), sphere(0.035, s * 0.13, 0.68, -0.03, BEAR_MUZZLE, 1, 1, 0.4, 6)); // 귀
+        out.push(sphere(0.022, s * 0.065, 0.58, -0.15, BEAR_NOSE, 1, 1, 0.7, 6)); // 눈
+        out.push(sphere(0.085, s * 0.12, 0.07, -0.14, BEAR, 1, 0.8, 1.3, 8), sphere(0.05, s * 0.12, 0.07, -0.25, BEAR_MUZZLE, 1, 1, 0.4, 6)); // 다리 · 발바닥
+        out.push(sphere(0.065, s * 0.15, 0.27, -0.12, BEAR, 0.9, 1.4, 0.9, 8)); // 팔
+      }
+      out.push(cyl(0.06, 0.09, 0, 0.27, -0.2, 0xf0b545, 'y', 10), cyl(0.065, 0.02, 0, 0.32, -0.2, 0xffd35a, 'y', 10)); // 꿀단지
       break;
     }
     case 'rocker': { // 흔들의자: 단단한 원목 + 고양이 털뭉치를 자아 엮은 앉는 자리·등받이
