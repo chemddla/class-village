@@ -1244,10 +1244,10 @@ function dgMake(i) {
   if (k < 0 || diff < 0) return;
   const d = DG_MOBS[i];
   const at = dgWorld(k, d.dx, d.dz);
-  if (d.boss) { // 곰굴 보스 애기곰: 굴 안쪽에서 입구 쪽(+z)을 보고 잠. 곰굴 빈터가 싸움터
+  if (d.boss) { // 곰굴 보스 애기곰: 굴 속(DG_DEN)에서 입구 쪽(+z)을 보고 잠. 곰굴 빈터와 굴 속이 싸움터 (굴 속까지 닿게 반지름 +3)
     const zn = DG_ZONES[d.zone];
     const before = new Set(scene.children);
-    const b = createAegomBoss(scene, { ...monsterOpts, id: dgMobId(k, i), x: at.x, z: at.z, heading: 0, arena: { ...dgWorld(k, zn.dx, zn.dz), r: zn.r }, lv: dgMobLv(i, diff), diff, hpMul: dgMobMul(i, n),
+    const b = createAegomBoss(scene, { ...monsterOpts, id: dgMobId(k, i), x: at.x, z: at.z, heading: 0, arena: { ...dgWorld(k, zn.dx, zn.dz), r: zn.r + 3 }, lv: dgMobLv(i, diff), diff, hpMul: dgMobMul(i, n),
       onSlow: honeySlow, onPush: wavePush });
     Object.assign(b, { dgI: i, dgSlot: k, dgDiff: diff, dgN: n });
     b.root.visible = onDungeon;

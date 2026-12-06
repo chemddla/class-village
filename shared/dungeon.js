@@ -54,12 +54,12 @@ export const DG_ZONES = [
     [-4, -3, 1.8, ['haak', 1], ['banjjok', 2]], [4, -3, 1.8, ['haak', 1], ['banjjok', 2]], [0, 3, 1.4, ['nalgae', 1]],
   ] },
   { name: '개울가', dx: -5, dz: -15, r: 10, mobs: [
-    [-4, -2, 1.8, ['mongdang', 2], ['ttok', 2]], [4, -2, 1.8, ['kkreyong', 3], ['mongdang', 3]], [0, 3, 1.4, ['banjjok', 4, 'elite']],
+    [-4, -3, 1.8, ['mongdang', 2], ['ttok', 2]], [4, -4, 1.8, ['kkreyong', 3], ['mongdang', 3]], [1, 6.6, 1.1, ['banjjok', 4, 'elite']], // 개울 북쪽 둘 · 남쪽(다리 앞) 정예
   ] },
   { name: '꿀나무 언덕', dx: 6, dz: -40, r: 10, mobs: [
     [-5, 0, 1.6, ['kkakkak', 4], ['kkakkak', 4]], [4, -4, 1.6, ['haak', 4], ['haak', 4]], [3, 4, 1.6, ['banjjok', 4], ['banjjok', 4]],
   ] },
-  { name: '곰굴', dx: -2, dz: -70, r: 12, mobs: [[0, -3, 0, ['aegom', 5, 'boss']]] }, // 보스방: 애기곰이 굴 안쪽에서 꿀단지를 안고 잔다 (레벨 = 입장 레벨 + 5)
+  { name: '곰굴', dx: -2, dz: -70, r: 12, mobs: [[0, -11.8, 0, ['aegom', 5, 'boss']]] }, // 보스방: 애기곰이 굴 속(DG_DEN)에서 꿀단지를 안고 잔다 (레벨 = 입장 레벨 + 5)
 ];
 export const DG_GATES = DG_ZONES.length - 1; // 문 수 (구역 사이마다 하나)
 
@@ -125,7 +125,55 @@ export function dgZoneAt(x, z) {
   return DG_ZONES.findIndex((zn) => Math.hypot(lx - zn.dx, lz - zn.dz) < zn.r);
 }
 
-// 던전 안에서 막혔는지: 구역 빈터나 길목 밖은 숲 · 닫힌 가시덤불 · 나가는 포탈 기둥
+// ── 곰굴 굴 속 ──
+// 곰굴 빈터 북쪽 끝 바위 언덕에 파인 얕은 굴. 입구(mz)에서 안쪽으로 걸어 들어갈 수 있고, 애기곰이 이 안 둥지에서 잔다
+// 곰굴 구역 가운데에서 잰 값: 입구 앞면 z · 굴 속 걸을 수 있는 곳(가운데 x, z · 반폭 hw · 반깊이 hd 인 타원)
+export const DG_DEN = { mz: -10.9, x: 0, z: -12.3, hw: 2.25, hd: 1.9 };
+// radius 를 음수로 주면 그만큼 넓힌 둘레 (화면에서 굴 둘레에 나무·덤불을 두지 않을 때)
+export const inDen = (lx, lz, radius) => {
+  const zn = DG_ZONES.at(-1), w = DG_DEN.hw - radius, d = DG_DEN.hd - radius;
+  if (w <= 0 || d <= 0) return false;
+  return ((lx - zn.dx - DG_DEN.x) / w) ** 2 + ((lz - zn.dz - DG_DEN.z) / d) ** 2 < 1;
+};
+
+// ── 개울 (3구역 개울가) ──
+// 빈터를 비스듬히 가로지르는 물줄기. 물에는 들어갈 수 없고, 가운데 돌다리 위로만 건넌다 (화면 dungeon-decor.js 도 이 모양으로 그린다)
+// 물줄기를 따라 잰 길이 t · 옆으로 잰 거리 side 로 나타낸다: 자리 = (ox + cos(ang)·t + sin(ang)·side, oz − sin(ang)·t + cos(ang)·side)
+const CREEK_ZONE = DG_ZONES[3];
+export const DG_CREEK = { zone: 3, ox: CREEK_ZONE.dx, oz: CREEK_ZONE.dz + 3, ang: 0.35, len: CREEK_ZONE.r * 2 + 6 };
+export const creekWave = (t) => Math.sin(t * 0.28) * 0.9 + Math.sin(t * 0.61 + 1) * 0.35; // 물줄기 가운데 줄이 굽이치는 양
+export const creekHalf = (t) => 1.05 + Math.sin(t * 0.42 + 2) * 0.3 + Math.sin(t * 1.3) * 0.12; // 물 너비의 절반: 좁아졌다 넓어졌다
+// 칸 가운데에서 잰 자리 → 물줄기 따라 t, 물줄기 가운데 줄에서 옆으로 off
+export function creekAt(lx, lz) {
+  const C = DG_CREEK, dx = lx - C.ox, dz = lz - C.oz;
+  const t = Math.cos(C.ang) * dx - Math.sin(C.ang) * dz;
+  return { t, off: Math.sin(C.ang) * dx + Math.cos(C.ang) * dz - creekWave(t) };
+}
+// 물줄기 따라 t, 옆으로 side (가운데 줄에서) → 칸 가운데에서 잰 자리
+export function creekPoint(t, side) {
+  const C = DG_CREEK, s = side + creekWave(t);
+  return [C.ox + Math.cos(C.ang) * t + Math.sin(C.ang) * s, C.oz - Math.sin(C.ang) * t + Math.cos(C.ang) * s];
+}
+// 돌다리: 버섯 골짜기에서 오는 흙길(길목 2)이 개울을 건너는 자리. half = 다리 폭의 반 (물줄기 방향으로 잰)
+DG_CREEK.bridge = (() => {
+  const L = DG_LINKS[2];
+  let prev = null;
+  for (let d = 0; d <= CREEK_ZONE.r; d += 0.05) { // 개울가 가운데에서 길목을 거슬러 가며
+    const { t, off } = creekAt(L.ax + L.ux * (L.len - d), L.az + L.uz * (L.len - d));
+    if (prev && Math.sign(off) !== Math.sign(prev.off)) return { t, half: 1.3 };
+    prev = { t, off };
+  }
+  return { t: 0, half: 1.3 };
+})();
+// 물에 빠지는 자리인지 (몸 반지름 radius). 물가 끝은 조금 밟을 수 있게 0.15 m 여유
+export function inCreek(lx, lz, radius = 0) {
+  const { t, off } = creekAt(lx, lz);
+  if (Math.abs(t) > DG_CREEK.len / 2) return false;
+  if (Math.abs(off) >= creekHalf(t) - 0.15 + radius) return false;
+  return Math.abs(t - DG_CREEK.bridge.t) > DG_CREEK.bridge.half - radius; // 돌다리 위는 지나감
+}
+
+// 던전 안에서 막혔는지: 구역 빈터나 길목 밖은 숲 · 개울 물 · 닫힌 가시덤불 · 나가는 포탈 기둥
 export function dungeonBlocked(x, z, radius = 0.35) {
   const k = dgSlot(x, z);
   if (k < 0) return true;
@@ -134,6 +182,7 @@ export function dungeonBlocked(x, z, radius = 0.35) {
   for (const p of DG_EXIT_PILLARS) if (Math.hypot(lx - p.x, lz - p.z) < p.r + radius) return true;
   let inside = false;
   for (const zn of DG_ZONES) if (Math.hypot(lx - zn.dx, lz - zn.dz) < zn.r - radius) { inside = true; break; }
+  if (!inside && inDen(lx, lz, radius)) inside = true; // 곰굴 굴 속
   const open = DG_OPEN[k];
   for (let g = 0; g < DG_LINKS.length; g++) {
     const L = DG_LINKS[g];
@@ -144,7 +193,7 @@ export function dungeonBlocked(x, z, radius = 0.35) {
     if (g >= open && Math.abs(t - L.gate) < DG_GATE_HALF + radius) return true; // 닫힌 가시덤불
     if (side < DG_PATH - radius) inside = true;
   }
-  return !inside;
+  return !inside || inCreek(lx, lz, radius);
 }
 
 // ── 포탈 ──

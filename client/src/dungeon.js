@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FIELD_DG_GATE } from '../../shared/world.js';
-import { DG, DG_SLOTS, DG_ZONES, DG_LINKS, DG_GATES, DG_PATH, DG_LONG, DG_MOBS, DG_DIFFS, DG_BOSS, dgMobLv, dgExitPortal, dgClearPortal, dungeonBlocked, DG_OPEN } from '../../shared/dungeon.js';
+import { DG, DG_SLOTS, DG_ZONES, DG_LINKS, DG_GATES, DG_PATH, DG_LONG, DG_MOBS, DG_DIFFS, DG_BOSS, dgMobLv, dgExitPortal, dgClearPortal, dungeonBlocked, DG_OPEN, inDen } from '../../shared/dungeon.js';
 import { toon, swayToon, paint, vertexColorToon, addOutline, tiled, instancedCells } from './materials.js';
 import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry } from './village.js';
 import { buildDecor } from './dungeon-decor.js';
@@ -93,6 +93,7 @@ function buildTrees(group, sx) {
       const o = -openness(x, z).open; // 가장자리 바깥으로 잰 거리
       const near1 = Math.hypot(x - DG_ZONES[1].dx, z - DG_ZONES[1].dz) < DG_ZONES[1].r + 3; // 숲길은 나무가 빈터 가까이까지
       if (o < (near1 ? 0.6 : 1.2) || o > 13) continue;
+      if (inDen(x, z, -2.5)) continue; // 곰굴 굴 속과 그 둘레 바위 언덕
       if (o > 6 && rand() < 0.4) continue; // 먼 줄은 성기게
       list.push({ x: sx + x, z: DG.z + z, s: 1 + rand() * 0.6 + Math.min(o, 8) * 0.04, look: rand() < 0.45 ? 1 : rand() < 0.5 ? 2 : 0, rot: rand() * 6.28 });
     }

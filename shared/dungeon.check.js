@@ -89,7 +89,7 @@ for (let k = 0; k < DG_SLOTS.length; k++) {
       const lz = m.dz + Math.cos(a * Math.PI / 4) * m.r;
       const w = dgWorld(k, lx, lz);
       assert.ok(!isBlocked(w.x, w.z, 0.5), `${zn.name} ${m.kind} 도는 길`);
-      assert.ok(Math.hypot(lx - zn.dx, lz - zn.dz) < zn.r - 2, `${zn.name} ${m.kind} 는 빈터 안쪽`);
+      if (!m.boss) assert.ok(Math.hypot(lx - zn.dx, lz - zn.dz) < zn.r - 2, `${zn.name} ${m.kind} 는 빈터 안쪽`); // 보스는 굴 속 (DG_DEN)
     }
     const id = dgMobId(k, i);
     assert.ok(/^[a-z][0-9]{1,4}$/.test(id), '서버 monId 꼴');
@@ -179,6 +179,16 @@ assert.ok(monsterStats('aegom', 20).hp > monsterStats('chul', 20).hp * 2, '같�
   const all = new Set(DG_MOBS.map((_, i) => i).filter((i) => i !== DG_BOSS));
   assert.equal(dgOpenCount(all), DG_GATES, '구역 몬스터를 다 잡으면 곰굴까지 열림 (보스는 세지 않음)');
 }
+{ // 애기곰은 굴 속에서 자고, 몸(반지름 약 1m)이 들어갈 만큼 굴이 넓다 · 굴 뒤는 막힘
+  const b = DG_MOBS[DG_BOSS], cave = DG_ZONES[DG_BOSS_ZONE];
+  for (let k = 0; k < DG_SLOTS.length; k++) {
+    const w = dgWorld(k, b.dx, b.dz);
+    assert.ok(!isBlocked(w.x, w.z, 0.6), '애기곰 자리는 굴 속, 막히지 않음');
+    assert.ok(Math.hypot(b.dx - cave.dx, b.dz - cave.dz) > cave.r - 1.5, '애기곰은 빈터 가장자리 굴 안쪽');
+    const back = dgWorld(k, cave.dx, cave.dz - 15);
+    assert.ok(isBlocked(back.x, back.z, 0.35), '굴 뒤 바위는 막힘');
+  }
+}
 console.log('dungeon.check (보스): ok');
 
 // 탈출 포탈: 곰굴 빈터 안, 걸어서 닿는 자리 · 문 앞 도착 자리도 막히지 않음
@@ -207,3 +217,45 @@ for (let d = 0; d < DG_DIFFS.length; d++) {
 }
 assert.equal(dgBoxDiff('gift'), -1);
 console.log('dungeon.check (애기곰 부산물·보상 상자): ok');
+
+// 개울: 물에는 못 들어가고 돌다리 위로만 건넌다 · 문이 다 열리면 입구에서 곰굴까지 걸어서 닿는다 · 몬스터 자리는 물 밖
+import { DG_CREEK, creekPoint, creekHalf, DG_OPEN as OPEN2 } from './dungeon.js';
+{
+  const k = 0, sx = DG_SLOTS[k];
+  const at = ([lx, lz]) => [sx + lx, DG.z + lz];
+  const b = DG_CREEK.bridge;
+  assert.ok(!dungeonBlocked(...at(creekPoint(b.t, 0))), '돌다리 가운데는 지나감');
+  for (const dt of [-4, 4]) assert.ok(dungeonBlocked(...at(creekPoint(b.t + dt, 0))), `다리 옆(${dt}m) 물은 막힘`);
+  for (const i of DG_MOBS.keys()) assert.ok(!dungeonBlocked(sx + DG_MOBS[i].dx, DG.z + DG_MOBS[i].dz, 0.5), `몬스터 ${i} 자리가 막힘`);
+  // 문 다 열고 걸어서 닿는지 (0.5m 칸으로 퍼져 나가기)
+  const keep = OPEN2[k]; OPEN2[k] = DG_GATES;
+  const S = 0.5, key = (i, j) => i * 10000 + j;
+  const start = [Math.round(DG_ZONES[0].dx / S), Math.round(DG_ZONES[0].dz / S)];
+  const seen = new Set([key(...start)]); const q = [start];
+  while (q.length) {
+    const [i, j] = q.pop();
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const ni = i + di, nj = j + dj, kk = key(ni, nj);
+      if (seen.has(kk) || dungeonBlocked(sx + ni * S, DG.z + nj * S)) continue;
+      seen.add(kk); q.push([ni, nj]);
+    }
+  }
+  const reach = (lx, lz) => seen.has(key(Math.round(lx / S), Math.round(lz / S)));
+  const boss = DG_ZONES.at(-1);
+  assert.ok(reach(boss.dx, boss.dz), '입구에서 곰굴까지 걸어서 닿음 (돌다리로 개울을 건넘)');
+  // 다리를 없애면 못 건넘 (다리가 정말 유일한 길인지)
+  const half = b.half; b.half = -9;
+  seen.clear(); seen.add(key(...start)); q.push(start);
+  while (q.length) {
+    const [i, j] = q.pop();
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const ni = i + di, nj = j + dj, kk = key(ni, nj);
+      if (seen.has(kk) || dungeonBlocked(sx + ni * S, DG.z + nj * S)) continue;
+      seen.add(kk); q.push([ni, nj]);
+    }
+  }
+  assert.ok(!reach(boss.dx, boss.dz), '다리가 없으면 개울을 못 건넘');
+  b.half = half; OPEN2[k] = keep;
+  assert.ok(creekHalf(b.t) * 2 < 4, '다리 길이가 알맞음');
+}
+console.log('dungeon.check (개울·돌다리): ok');
