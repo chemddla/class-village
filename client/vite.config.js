@@ -20,6 +20,8 @@ export default defineConfig({
         nalgaekong: fileURLToPath(new URL('./nalgaekong.html', import.meta.url)),
         mongdang: fileURLToPath(new URL('./mongdang.html', import.meta.url)),
         banjjok: fileURLToPath(new URL('./banjjok.html', import.meta.url)),
+        // 고양이 NPC 시안 (앞치마 포함)
+        cat: fileURLToPath(new URL('./cat.html', import.meta.url)),
       },
     },
   },

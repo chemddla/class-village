@@ -786,6 +786,9 @@ function buildBody(root, o, live, detail) {
     const knee = new THREE.Group();
     knee.position.y = -THIGH;
     leg.add(knee);
+    const foot = new THREE.Group();
+    foot.position.y = -(LEG - THIGH);
+    knee.add(foot);
     if (pantsMat) {
       // 긴바지: 허벅지에서 발목까지 한 통. 무릎에서 조각을 잇지 않고 통째로 휘어, 굽혀도 꺾인 자국이 없다
       limb([[0.05, 0.035], [0.05, 0], [0.049, -0.05], [0.048, -0.1], [0.047, -0.14], [0.046, -0.172], [0.046, -0.194], [0.042, -0.195], [0.041, -0.188]],
@@ -796,19 +799,26 @@ function buildBody(root, o, live, detail) {
       // 다리는 짧고 통통하게: 허벅지는 골반 폭을 그대로 받아 굵게 시작해 발목으로 갈수록 가늘어진다 → 몸통 옆선이
       // 다리 바깥선으로 곧장 이어지고, 두 다리 안쪽은 가랑이에서 ∧ 모양으로 갈라진다.
       // 허벅지~종아리는 한 통이라 무릎을 굽히면 통째로 부드럽게 휜다 (조각을 구로 이어 붙이면 굽힐 때 마디가 보인다)
-      limb([[0.045, 0.01], [0.0455, -0.03], [0.044, -0.075], [0.042, -0.1], [0.0415, -0.12], [0.039, -0.16], [0.037, -0.19], [0.036, -0.2]],
-        24, bareLeg, leg, knee, '다리', 0.04);
+      const legPts = [[0.045, 0.01], [0.0455, -0.03], [0.044, -0.075], [0.042, -0.1], [0.0415, -0.12], [0.039, -0.16], [0.037, -0.19], [0.036, -0.2]];
+      // 맨발: 다리 통을 발끝까지 그대로 이어 한 덩어리로 만든다 (따로 붙인 발은 발목에 이음매·턱이 생긴다)
+      if (!o.shoes) {
+        // 발등이 시작되는 정강이 아래쪽은 단면을 촘촘히 (성기면 비탈이 마디마디 꺾여 보인다)
+        legPts.splice(-2, 2, ...Array.from({ length: 10 }, (_, k) => { const y = -0.164 - k * 0.004; return [y > -0.19 ? 0.039 - (0.002 * (y + 0.16)) / -0.03 : 0.037 - (0.001 * (y + 0.19)) / -0.01, y]; }));
+      }
+      if (!o.shoes) legPts.push(...bareFootYs().filter((y) => y < 0).map((y) => [0.036, -LEG + y]), [0, -LEG + BARE_SOLE]); // 발목 위(정강이)는 원래 다리 점이 그대로 발등 비탈이 된다
+      const legMesh = limb(legPts, 24, bareLeg, leg, knee, '다리', 0.04);
+      if (!o.shoes) shapeBareFoot(legMesh, foot);
       mesh(ellipsoid(0.045, 0.045, 0.045, 16), bareLeg, leg, '다리뿌리');
     }
-    const foot = new THREE.Group();
-    foot.position.y = -(LEG - THIGH);
-    knee.add(foot);
     // 발목: 발을 꺾어도 종아리(바짓부리)와 신발 사이가 비지 않게
-    mesh(ellipsoid(0.035, 0.035, 0.035, 16), pantsMat ? pantsMat : shinMat, foot, '발목');
+    // (맨다리 맨발은 다리와 한 덩어리라 메울 틈이 없다: 공을 넣으면 그 테두리가 발등에 줄로 비친다)
+    if (o.shoes || pantsMat) mesh(ellipsoid(0.035, 0.035, 0.035, 16), pantsMat ? pantsMat : shinMat, foot, '발목');
     P[`hip${SIDE[s]}`] = leg;
     P[`knee${SIDE[s]}`] = knee;
     P[`foot${SIDE[s]}`] = foot;
-    buildShoe(foot, o, bottom === 'pants');
+    // 신발을 안 신으면 맨발 (신발은 옷가게·옷장에서 따로 신는다). 맨다리는 위에서 다리와 한 덩어리로 만들었다
+    if (o.shoes) buildShoe(foot, o, bottom === 'pants');
+    else if (pantsMat) buildBareFoot(foot, legMat);
   }
 
   // 몸통 (허리 기준)
@@ -1108,7 +1118,9 @@ function slimBody(hips, torso, P) {
     leg.traverse((c) => {
       if (!c.isMesh) return;
       for (let a = c.parent; a && a !== leg; a = a.parent) if (a === foot) return; // 신발은 그대로
-      bakeScale(c, () => LEG_K);
+      // 맨발까지 이어진 다리: 발은 신발처럼 줄이지 않는다. 발목에서 서서히 풀어 굵기가 턱지지 않게
+      if (c.userData.bareFoot) bakeScale(c, (y) => LEG_K + (1 - LEG_K) * smooth(-LEG + BARE_TOP, -LEG - 0.02, y));
+      else bakeScale(c, () => LEG_K);
     });
   }
 }
@@ -1405,6 +1417,72 @@ function buildHat(head, o, hat) {
   }
 }
 
+// 맨발: 맨다리 통을 발끝까지 그대로 이어 한 덩어리로 만든다 (따로 붙인 발은 발목에 이음매·턱이 생긴다).
+// 높이마다 단면(앞 길이·뒤 길이·반폭)을 정한다: 정강이 아래쪽부터 앞이 천천히 나와 완만한 발등이 되고,
+// 바닥 가장자리는 둘레를 한 바퀴 같은 반지름으로 둥글게 깎아 옆에서 봐도 발끝이 둥글다. 바닥은 신발 밑창과 같은 높이(-0.0485)
+// (높이는 발목 관절 기준)
+const BARE_SOLE = -0.0485;
+const BARE_FILLET = 0.013; // 바닥 둘레를 깎는 반지름
+// 이 높이(정강이 아래쪽)부터 발등이 나오기 시작한다. 발목에서 급히 꺾이면 오목한 꺾임에서 외곽선 껍질이 접혀 발등에 가로줄로 비친다
+const BARE_TOP = 0.03;
+// base: 그 높이의 원래 굵기 (다리 통이면 다리 굵기 그대로에서 시작해 이음매가 없다)
+function bareFootRing(y, base = 0.036, top = BARE_TOP) {
+  const t = Math.min(1, Math.max(0, (top - y) / (top - (BARE_SOLE + BARE_FILLET))));
+  const e = t * t * (3 - 2 * t);
+  const u = Math.min(1, Math.max(0, (BARE_SOLE + BARE_FILLET - y) / BARE_FILLET));
+  const d = BARE_FILLET * (1 - Math.sqrt(1 - u * u)); // 바닥 둘레 둥근 깎기
+  return { front: base + 0.05 * e - d, back: base + 0.007 * e - d, half: base + 0.004 * e - d };
+}
+// 발 단면을 놓을 높이들 (바닥 둘레 깎기는 촘촘하게)
+function bareFootYs(top = BARE_TOP) {
+  const ys = [];
+  for (let y = top; y > BARE_SOLE + BARE_FILLET; y -= 0.004) ys.push(y);
+  for (let k = 0; k <= 10; k++) ys.push(BARE_SOLE + BARE_FILLET * Math.cos((k / 10) * PI / 2));
+  return ys;
+}
+// 정점을 발 단면 모양으로 옮긴다 (dy: 발목 관절 높이, top 아래만)
+function bareFootShape(p, dy = 0, top = BARE_TOP) {
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i) - dy;
+    if (y > top) continue;
+    const x = p.getX(i), z = p.getZ(i), r = Math.hypot(x, z);
+    if (r < 1e-6) continue; // 발바닥·윗단 한가운데
+    const R = bareFootRing(y, r, top);
+    p.setX(i, (x / r) * R.half);
+    p.setZ(i, (z / r) * (z > 0 ? R.front : R.back));
+  }
+}
+// 맨다리 통에 이어 붙인 발: 발 모양으로 다듬고, 발목 둘레에서 무릎 뼈 → 발목 뼈로 섞어 발을 꺾어도 한 덩어리로 휜다
+function shapeBareFoot(m, foot) {
+  const g = m.geometry;
+  const p = g.attributes.position;
+  const dy = foot.position.y + foot.parent.position.y; // 다리(엉덩이 관절) 기준 발목 높이
+  const r0 = Float32Array.from({ length: p.count }, (_, i) => Math.hypot(p.getX(i), p.getZ(i)));
+  bareFootShape(p, dy);
+  const idx = g.attributes.skinIndex;
+  const wt = g.attributes.skinWeight;
+  for (let i = 0; i < p.count; i++) {
+    // 발목 아래는 발 뼈. 발목 위라도 앞으로 튀어나온 발등은 발 뼈를 따라야 발을 꺾을 때 발등이 정강이에 남아 접히지 않는다
+    const out = Math.hypot(p.getX(i), p.getZ(i)) - r0[i];
+    const f = Math.max(smooth(0.015, -0.015, p.getY(i) - dy), smooth(0.0, 0.012, out));
+    wt.setXYZW(i, wt.getX(i) * (1 - f), wt.getY(i) * (1 - f), f, 0);
+    idx.setXYZW(i, 0, 1, 2, 0);
+  }
+  g.computeVertexNormals();
+  pendingSkins.find(([s]) => s === m)[1].push(foot);
+  m.userData.bareFoot = true;
+}
+// 긴바지 속 맨발: 다리는 바지 속이라 발만 따로 (윗단은 막아 외곽선 껍질 안쪽이 비치지 않게).
+// 발등은 바짓단(발목 위 0.005) 아래에서 시작한다: 위에서 시작하면 바짓단 위로 발등이 비죽 나온다
+function buildBareFoot(foot, mat) {
+  const top = 0.0;
+  const ys = [0.02, 0.01, ...bareFootYs(top)];
+  const g = lathe([[0, ys[0]], ...ys.map((y) => [0.036 * LEG_K, y]), [0, BARE_SOLE]], 48);
+  bareFootShape(g.attributes.position, 0, top);
+  g.computeVertexNormals();
+  mesh(g, mat, foot, '맨발');
+}
+
 // covered: 긴바지 밑단이 발목을 덮는가 (그러면 신발 발목 부분은 만들지 않는다)
 // 신발 모양 (o.shoeStyle): 운동화가 기본. 옷가게에서 산 신발이 나머지를 쓴다 (shared/clothes.js)
 export const SHOE_STYLES = {
@@ -1551,13 +1629,13 @@ function buildOtherShoe(foot, o, style, covered) {
 export const PRESETS = {
   boy: {
     skin: '#ffd3b4', nose: '#ff8a62', noseStyle: 'classic', mouthStyle: 'classic', hair: 'side', hairColor: '#a65a2e', iris: '#6a4a33', lash: false, eyeStyle: 'basic',
-    top: '#f3efe6', bottom: 'shorts', bottomColor: '#3f5f8f', shoes: '#e2574c',
+    top: '#f3efe6', bottom: 'shorts', bottomColor: '#3f5f8f', shoes: null, shoeStyle: null, // 신발 없음 = 맨발
     plaid: ['#e7b74a', '#b9502f', '#3a2a22'], collar: null, crown: false, glasses: false, backpack: false,
     outfit: 'tee', hat: 'none',
   },
   girl: {
     skin: '#ffd6b8', nose: '#ff8f6a', noseStyle: 'classic', mouthStyle: 'classic', hair: 'bob', hairColor: '#e4b660', iris: '#3d6fc4', lash: true, eyeStyle: 'basic',
-    top: '#f28aa0', bottom: 'skirt', bottomColor: '#fff3dc', shoes: '#7b5bd6', plaid: null,
+    top: '#f28aa0', bottom: 'skirt', bottomColor: '#fff3dc', shoes: null, shoeStyle: null, plaid: null,
     collar: '#fffaf2', crown: true, glasses: false, backpack: false, outfit: 'tee', hat: 'none',
   },
 };

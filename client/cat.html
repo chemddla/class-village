@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>고양이 NPC 시안</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #cfe9f7; font-family: 'Malgun Gothic', system-ui, sans-serif; color: #4a3b2a; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    #top { position: fixed; left: 16px; top: 16px; display: flex; gap: 8px; flex-wrap: wrap; }
+    button { font: inherit; border: none; cursor: pointer; color: inherit; border-radius: 999px; padding: 9px 15px; font-size: 14px; font-weight: 700;
+      background: #fffaf0; box-shadow: 0 3px 0 rgba(74,59,42,.15); }
+    button.on { background: #7cc46a; color: #fff; }
+    #info { position: fixed; left: 16px; bottom: 12px; font-size: 13px; opacity: .7; }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div id="top"></div>
+  <div id="info">드래그로 돌려 보기 · 휠로 확대</div>
+  <script type="module" src="/src/cat-sketch.js"></script>
+</body>
+</html>
