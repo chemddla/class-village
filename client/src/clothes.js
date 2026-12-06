@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CLOTHES_ROOM, MANNEQUINS, WALL_SHOWS, FITTING } from '../../shared/house.js';
-import { CLOTH_BY_ID, SLOTS, wearLook, wornId } from '../../shared/clothes.js';
+import { CLOTH_BY_ID, SLOTS, wearLook, wornId, wearingOrig, ORIG } from '../../shared/clothes.js';
 import { paint, vertexColorToon, addOutline } from './materials.js';
 import { Character } from './character.js';
 import { makeLabel } from './label.js';
@@ -243,9 +243,9 @@ export function renderMannequin(el, { id, own, money, send }) {
   const c = CLOTH_BY_ID[id];
   if (!c) { el.innerHTML = ''; return; }
   const have = own.includes(id);
-  el.innerHTML = `<h3>👗 옷가게</h3>${row(c, have ? '<button type="button" disabled>가진 옷</button>' : `<button type="button" data-buy="${id}" ${money < c.price ? 'disabled' : ''}>사기</button>`)}`
-    + `<p class="inv-help">${SLOTS[c.slot].name} · 오른쪽 뒤 <b>피팅룸</b>에 들어가면 입어 볼 수 있어요. 산 옷은 집 <b>옷장</b>에서 갈아입어요${money < c.price && !have ? '<br>돈이 모자라요' : ''}</p>`;
-  el.querySelector('button[data-buy]')?.addEventListener('click', () => send('clothBuy', [id, false]));
+  el.innerHTML = `<h3>👗 옷가게</h3>${row(c, have ? '<button type="button" disabled>가진 옷</button>' : `<button type="button" data-buy="${id}" ${money < c.price ? 'disabled' : ''}>사서 입기</button>`)}`
+    + `<p class="inv-help">${SLOTS[c.slot].name} · 사면 바로 입어요 (원래 입던 옷은 집 <b>옷장</b>에 들어가요). 오른쪽 뒤 <b>피팅룸</b>에서 먼저 입어 볼 수도 있어요${money < c.price && !have ? '<br>돈이 모자라요' : ''}</p>`;
+  el.querySelector('button[data-buy]')?.addEventListener('click', () => send('clothBuy', [id, true]));
 }
 
 // 피팅룸: 오늘의 옷을 눌러 입어 보고 (내 화면에서만), 사기 · 사서 바로 입기
@@ -267,17 +267,21 @@ export function renderFitting(el, { stock, own, money, trying, send, setTrying, 
 }
 
 // 집 옷장: 가진 옷을 자리마다 · 입기 · 벗기
-export function renderWardrobe(el, { own, look, send }) {
+export function renderWardrobe(el, { own, look, send, orig = {} }) {
   let h = '<h3>🚪 옷장</h3>';
-  if (!own.length) h += '<p class="inv-help">아직 옷이 없어요. 옷가게에서 옷을 사면 여기에 모여요</p>';
+  if (!own.length && !Object.keys(orig).length) h += '<p class="inv-help">아직 옷이 없어요. 옷가게에서 옷을 사면 여기에 모여요</p>';
   for (const [slot, s] of Object.entries(SLOTS)) {
     const mine = own.filter((id) => CLOTH_BY_ID[id]?.slot === slot);
-    if (!mine.length) continue;
+    if (!mine.length && !orig[slot]) continue;
     const worn = wornId(look, slot, own);
+    const origOn = !worn && wearingOrig(look, slot, orig);
     h += `<p class="cloth-slot">${ICON[slot]} ${s.name}${worn ? ` <button type="button" data-off="${slot}">벗기</button>` : ''}</p>`;
+    // 원래 옷: 처음 사서 입을 때 입고 있던 옷
+    if (orig[slot]) h += `<div class="cloth-row"><span>${ICON[slot]} <b>원래 입던 ${s.name}</b></span><span class="btns">${origOn ? '<button type="button" disabled>입는 중</button>' : `<button type="button" data-orig="${slot}">입기</button>`}</span></div>`;
     for (const id of mine) h += row(CLOTH_BY_ID[id], worn === id ? '<button type="button" disabled>입는 중</button>' : `<button type="button" data-wear="${id}">입기</button>`);
   }
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-wear]')) b.onclick = () => { const c = CLOTH_BY_ID[b.dataset.wear]; send('clothWear', [c.slot, c.id]); };
+  for (const b of el.querySelectorAll('button[data-orig]')) b.onclick = () => send('clothWear', [b.dataset.orig, ORIG]);
   for (const b of el.querySelectorAll('button[data-off]')) b.onclick = () => send('clothWear', [b.dataset.off, null]);
 }

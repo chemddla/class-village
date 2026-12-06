@@ -722,35 +722,70 @@ function building(id, age, W, D, lv = 5) {
       parts.push(box(0.85, 0.55, 0.07, bw / 2 + 0.75, H - 0.65, front + 0.1, C.plank), box(0.95, 0.07, 0.08, bw / 2 + 0.75, H - 0.36, front + 0.1, C.logDark), box(0.95, 0.07, 0.08, bw / 2 + 0.75, H - 0.94, front + 0.1, C.logDark));
       parts.push(cyl(0.18, 0.04, bw / 2 + 0.75, H - 0.65, front + 0.16, 0xf2c94c, { rx: Math.PI / 2, seg: 12 }), cyl(0.1, 0.05, bw / 2 + 0.75, H - 0.65, front + 0.17, 0xd9a92e, { rx: Math.PI / 2, seg: 10 }));
     }
-  } else if (id === 'clothes') { // 옷가게: 노란 통나무 벽 + 박공지붕 · 앞 양쪽 진열창(옷 입은 몸통 마네킹) · 줄무늬 차양 · Lv2 옷걸이 간판 · Lv3 문 옆 옷걸이대
+  } else if (id === 'clothes') { // 옷가게: 크림색 벽 + 분홍 박공지붕 · 앞을 가로지르는 줄무늬 물결 차양 · 문 양옆 큰 쇼윈도(옷 입은 마네킹) · 티셔츠 간판 · 문 옆 옷걸이대
+    //   Lv2 쇼윈도 밑 꽃상자 · 간판에 옷걸이 · Lv3 반대편 옷걸이대 하나 더 · 문 앞 매트
     const rise = Math.min(1.6, bw * 0.36);
-    if (stone) plankWalls(parts, bw, bd, H, { wall: 0xfbe7b5, line: 0xe8cf8f, windows: false });
-    else { stoneBase(parts, bw + 0.5, bd + 0.5, 1.1); logWalls(parts, bw, bd, H, { a: 0xe6c27a, b: 0xf2d79a }); }
+    const PINK = 0xf28aa0, PINK2 = 0xd9637d, CREAM = 0xfdf3e3, WHITE = 0xfffaf2;
+    if (stone) plankWalls(parts, bw, bd, H, { wall: 0xfdf0e4, line: 0xecd6c4, windows: false });
+    else { stoneBase(parts, bw + 0.5, bd + 0.5, 1.1); logWalls(parts, bw, bd, H, { a: 0xefdcc0, b: CREAM }); }
     const t = [];
-    gableRoof(t, bd, bw, H, rise, stone ? 0x6fa8c9 : 0x5f9ab8, stone ? 0x5a92b3 : 0x4f86a3, stone ? 0xfbe7b5 : 0xf2d79a, wood ? { lines: 0x4f86a3, alt: 0x77b0cc, ridge: 0x3f6f88, fillLine: 0xd9b46a, step: 0.36 } : {});
+    gableRoof(t, bd, bw, H, rise, stone ? 0xe58aa0 : PINK, stone ? 0xcf6f87 : PINK2, stone ? 0xfdf0e4 : CREAM, wood ? { lines: PINK2, alt: 0xf6a5b6, ridge: 0xb94e69, fillLine: 0xe9cfb0, step: 0.36 } : {});
     parts.push(...moved(t, { ry: Math.PI / 2 }));
-    // 문 양옆 진열창: 나무 틀 + 유리 + 안에 옷 입은 몸통 마네킹 (윗옷 색 · 받침)
-    const wx = Math.min(1.3, bw / 2 - 0.55);
-    [[-wx, 0xe2574c], [wx, 0x7ac8ff]].forEach(([x, col]) => {
-      parts.push(box(0.95, 1.05, 0.08, x, 1.15, front + 0.05, C.plankDark), box(0.8, 0.9, 0.04, x, 1.15, front + 0.09, 0xcfeaf3));
-      parts.push(box(0.36, 0.42, 0.06, x, 1.2, front + 0.12, col), ball(0.09, x, 1.5, front + 0.12, 0xf4efe6), cyl(0.02, 0.25, x, 0.86, front + 0.12, 0x8a8f98));
+    // 마네킹 하나 (x, z: 받침 자리 · top: 윗옷 색 · low: 아래 색 · skirt: 치마면 true · hat: 모자 색)
+    const mannequin = (x, z, top, low, skirt, hat) => {
+      parts.push(cyl(0.16, 0.04, x, 0.32, z, 0x8a8f98, { seg: 12 }), cyl(0.02, 0.4, x, 0.52, z, 0x8a8f98));
+      if (skirt) parts.push(cyl(0.2, 0.3, x, 0.82, z, low, { r2: 0.1, seg: 12 }));
+      else for (const s2 of [-1, 1]) parts.push(box(0.09, 0.32, 0.11, x + s2 * 0.055, 0.83, z, low));
+      parts.push(box(0.3, 0.34, 0.16, x, 1.14, z, top)); // 몸통 (윗옷)
+      for (const s2 of [-1, 1]) parts.push(paint(new THREE.BoxGeometry(0.09, 0.2, 0.13).rotateZ(s2 * 0.35).translate(x + s2 * 0.19, 1.2, z), top)); // 소매
+      parts.push(cyl(0.035, 0.06, x, 1.33, z, 0xf4efe6), ball(0.1, x, 1.44, z, 0xf4efe6));
+      if (hat) parts.push(cyl(0.11, 0.06, x, 1.52, z, hat, { seg: 12 }), cyl(0.15, 0.015, x, 1.5, z, hat, { seg: 12 }));
+    };
+    // 문 양옆 큰 쇼윈도: 하얀 틀 + 밝은 유리 + 안쪽 마네킹 · 유리 아래 받침
+    const ww = Math.min(1.5, bw / 2 - 0.9), wx = 0.75 + ww / 2;
+    [[-wx, 0xe2574c, 0x2f3f6b, false, 0xf2d04b], [wx, 0x7ac8ff, 0xf28aa0, true, null]].forEach(([x, top, low, skirt, hat]) => {
+      parts.push(box(ww + 0.16, 1.5, 0.08, x, 1.05, front + 0.04, WHITE)); // 틀
+      parts.push(box(ww, 1.3, 0.04, x, 1.07, front + 0.1, 0xcfeaf3)); // 유리
+      parts.push(box(ww + 0.2, 0.1, 0.22, x, 0.27, front + 0.12, PINK2)); // 아래 턱
+      mannequin(x, front + 0.12, top, low, skirt, hat);
+      parts.push(box(0.05, 1.3, 0.02, x - ww * 0.18, 1.07, front + 0.125, 0xffffff)); // 유리 반짝 줄
     });
-    if (f2) { // 문 위 줄무늬 차양 + 옷걸이 간판
-      const n = 6, aw = 1.5;
-      for (let k = 0; k < n; k++) parts.push(paint(new THREE.BoxGeometry(aw / n, 0.05, 0.6).rotateX(0.45).translate(-aw / 2 + (k + 0.5) * (aw / n), H - 0.25, front + 0.3), k % 2 ? 0xfffaf2 : 0x6fa8c9));
-      const y = H + 0.3, z = front + 0.1;
-      parts.push(box(1.0, 0.42, 0.06, 0, y, z, C.plank), box(1.1, 0.06, 0.08, 0, y + 0.22, z + 0.01, C.logDark));
-      parts.push(paint(new THREE.TorusGeometry(0.05, 0.015, 6, 10, Math.PI * 1.5).translate(0, y + 0.1, z + 0.05), 0x5a4a6a));
-      for (const s2 of [-1, 1]) parts.push(paint(new THREE.BoxGeometry(0.36, 0.025, 0.02).rotateZ(s2 * 0.5).translate(s2 * 0.16, y - 0.02, z + 0.05), 0x5a4a6a));
-      parts.push(paint(new THREE.BoxGeometry(0.66, 0.025, 0.02).translate(0, y - 0.11, z + 0.05), 0x5a4a6a));
+    // 앞을 가로지르는 줄무늬 차양 (쇼윈도·문 위) + 아래 물결 끝
+    const aw = bw - 0.3, n = Math.max(8, Math.round(aw / 0.36)), ay = 1.95;
+    for (let k = 0; k < n; k++) {
+      const x = -aw / 2 + (k + 0.5) * (aw / n);
+      const col = k % 2 ? WHITE : PINK;
+      parts.push(paint(new THREE.BoxGeometry(aw / n, 0.05, 0.7).rotateX(0.42).translate(x, ay, front + 0.36), col));
+      parts.push(paint(new THREE.CylinderGeometry(aw / n / 2, aw / n / 2, 0.04, 10, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI).translate(x, ay - 0.15, front + 0.68), col));
     }
-    if (f3) { // 문 오른쪽 바깥 옷걸이대: 기둥 둘 + 봉 + 걸린 옷 셋
-      const x0 = bw / 2 + 0.45, z0 = front - 0.4;
-      for (const dz of [-0.45, 0.45]) parts.push(cyl(0.03, 1.5, x0, 0.75, z0 + dz, C.logDark));
-      parts.push(paint(new THREE.CylinderGeometry(0.025, 0.025, 1.0, 8).rotateX(Math.PI / 2).translate(x0, 1.48, z0), C.log));
-      [0xf2d04b, 0x9bd66f, 0xf28aa0].forEach((c, k) => parts.push(box(0.08, 0.5, 0.26, x0, 1.18, z0 - 0.3 + k * 0.3, c)));
+    // 티셔츠 간판 (지붕 밑 박공벽): 둥근 판 + 티셔츠 모양
+    const sy = H + 0.35, sz = front + 0.08;
+    parts.push(cyl(0.42, 0.06, 0, sy, sz, WHITE, { rx: Math.PI / 2, seg: 20 }), cyl(0.46, 0.04, 0, sy, sz - 0.01, PINK2, { rx: Math.PI / 2, seg: 20 }));
+    parts.push(box(0.3, 0.32, 0.03, 0, sy - 0.03, sz + 0.04, 0x7ac8ff));
+    for (const s2 of [-1, 1]) parts.push(paint(new THREE.BoxGeometry(0.14, 0.12, 0.03).rotateZ(s2 * 0.6).translate(s2 * 0.19, sy + 0.08, sz + 0.04), 0x7ac8ff));
+    parts.push(cyl(0.05, 0.03, 0, sy + 0.13, sz + 0.05, 0xfffaf2, { rx: Math.PI / 2, seg: 10 })); // 목둘레
+    // 문 옆 옷걸이대: 기둥 둘 + 봉 + 걸린 옷 (옆으로 놓여 길을 막지 않게 벽에 붙임)
+    const rack = (x0, cols) => {
+      const z0 = front + 0.55;
+      for (const dx of [-0.42, 0.42]) parts.push(cyl(0.025, 1.4, x0 + dx, 0.7, z0, 0xb8bcc4), cyl(0.09, 0.03, x0 + dx, 0.02, z0, 0x8a8f98, { seg: 10 }));
+      parts.push(paint(new THREE.CylinderGeometry(0.02, 0.02, 0.95, 8).rotateZ(Math.PI / 2).translate(x0, 1.38, z0), 0xb8bcc4));
+      cols.forEach((c, k) => {
+        const x = x0 - 0.28 + k * 0.28;
+        parts.push(paint(new THREE.TorusGeometry(0.03, 0.008, 4, 8, Math.PI).translate(x, 1.4, z0), 0x8a8f98));
+        parts.push(box(0.24, 0.36, 0.05, x, 1.15, z0, c), box(0.08, 0.14, 0.05, x - 0.15, 1.24, z0, c), box(0.08, 0.14, 0.05, x + 0.15, 1.24, z0, c));
+      });
+    };
+    rack(bw / 2 + 0.55, [0xf2d04b, 0x9bd66f, 0xf28aa0]);
+    if (f2) { // 쇼윈도 밑 꽃상자 · 간판 위 옷걸이
+      for (const x of [-wx, wx]) flowerBox(parts, x, 0.12, front + 0.32, ww);
+      parts.push(paint(new THREE.TorusGeometry(0.06, 0.015, 6, 10, Math.PI * 1.5).translate(0, sy + 0.55, sz + 0.03), 0x8a8f98));
+      for (const s2 of [-1, 1]) parts.push(paint(new THREE.BoxGeometry(0.34, 0.025, 0.02).rotateZ(s2 * 0.45).translate(s2 * 0.15, sy + 0.42, sz + 0.03), 0x8a8f98));
     }
-    wins = []; lamps = [-0.85, 0.85];
+    if (f3) { // 반대편에도 옷걸이대 · 문 앞 분홍 매트
+      rack(-bw / 2 - 0.55, [0xc7b6f2, 0x7ac8ff, 0xe2574c]);
+      parts.push(box(1.0, 0.02, 0.5, 0, 0.01, front + 0.45, PINK));
+    }
+    wins = []; lamps = [-0.85, 0.85]; lampZ = front + 0.75;
   } else if (id === 'salon') { // 미용실: 분홍 통나무 벽 + 박공지붕 · 문 옆 빙글 기둥 (빨강·흰색·파랑 줄) · Lv2 가위 간판 · Lv3 창 · Lv4 등불·꽃상자
     const rise = Math.min(1.6, bw * 0.36);
     if (stone) plankWalls(parts, bw, bd, H, { wall: 0xf4d0d8, line: 0xe2aebb });

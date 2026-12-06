@@ -154,8 +154,13 @@ export const SALON_ROOM = { x: 0, z: -310, w: 7, d: 6 }; // 자리는 cm 16비�
 export const SALON_CHAIRS = [[1.1, -311.4], [1.1, -309.4]]; // 오른쪽 벽 거울을 본다 (+x). 벽에서 떨어뜨려 카메라를 돌려도 벽에 가려 흐려지지 않게
 export const SALON_SHELF = 0.6; // 오른쪽 벽 선반 깊이 (m)
 export const SALON_IN = [0, SALON_ROOM.z + SALON_ROOM.d / 2 - 0.5]; // 미용실 안 문 앞
-const salonPlot = PLOTS.find((p) => p.id === 'salon');
-export const SALON_OUT = [salonPlot.x - salonPlot.w / 2 - 0.3, salonPlot.z]; // 바깥 문 앞 (터의 길 쪽 가장자리, 문은 서쪽)
+// 가게 바깥 문 앞: 터의 문 쪽(길 쪽) 가장자리 가운데에서 0.3m 바깥
+function doorOut(id) {
+  const p = PLOTS.find((q) => q.id === id);
+  const [nx, nz] = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }[p.door];
+  return [p.x + nx * (p.w / 2 + 0.3), p.z + nz * (p.d / 2 + 0.3)];
+}
+export const SALON_OUT = doorOut('salon'); // 바깥 문 앞
 export const SALON_CHAIR_R = 0.35; // 의자가 막는 둘레 (m)
 export const SALON_SIT = 0.9; // 의자에서 이만큼(m) 안이면 앉을 수 있다
 export const salonChairNear = (x, z, reach = SALON_SIT) => SALON_CHAIRS.findIndex(([cx, cz]) => Math.hypot(x - cx, z - cz) < reach);
@@ -180,8 +185,7 @@ export const FIT_AT = [(FITTING.x0 + FITTING.x1) / 2, FITTING.z1 - 0.5]; // 피�
 export const FIT_DOOR = [(FITTING.x0 + FITTING.x1) / 2, FITTING.z1 + 0.55]; // 커튼 앞 (여기 서면 이용할지 묻는다)
 export const inFitting = (x, z) => x > FITTING.x0 + 0.1 && x < FITTING.x1 && z > FITTING.z0 && z < FITTING.z1 - 0.15;
 export const CLOTHES_IN = [CLOTHES_ROOM.x, CLOTHES_ROOM.z + CLOTHES_ROOM.d / 2 - 0.5];
-const clothesPlot = PLOTS.find((p) => p.id === 'clothes');
-export const CLOTHES_OUT = [clothesPlot.x - clothesPlot.w / 2 - 0.3, clothesPlot.z];
+export const CLOTHES_OUT = doorOut('clothes');
 // 가까운 진열 자리 번호 (DISPLAYS, 없으면 -1)
 export const displayNear = (x, z, reach = 1.1) => {
   let best = -1, bd = reach;

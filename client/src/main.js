@@ -12,7 +12,7 @@ import { createBuildSites, renderBuildPanel, renderProgress, nearSite } from './
 import { createCounter, createWorkbench, renderShopPanel, renderMakePanel, createTutorial, tutAdvance, tutGo, TUT, TUT_XP, fmtC } from './shop.js';
 import { renderFurnPanel, houseIcon, createHomes, renderHomePanel, createRoomView, renderDecoPanel } from './home.js';
 import { HOUSE_ITEMS, TREES, nearLot, houseSolid, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestOpen, SALON_LOT, SALON_CHAIRS, SALON_CHAIR_R, salonChairNear, CLOTHES_LOT, VISITS, visitOf, inFitting, FITTING, FIT_AT, FIT_DOOR, displayNear, nearFurn } from '../../shared/house.js';
-import { CLOTH_BY_ID, clothesDay, clothesStock, clothList, wearLook } from '../../shared/clothes.js';
+import { CLOTH_BY_ID, clothesDay, clothesStock, clothList, wearLook, origList } from '../../shared/clothes.js';
 import { createClothesView, renderMannequin, renderFitting, renderWardrobe } from './clothes.js';
 import { createSalonView, createSalonQuiz } from './salon.js';
 import { ownList, SHOP_REACH, SHOP_COUNTER, WORKBENCH, GOOD_BY_ID, RECIPE_BY_ID, itemName, bagRoom, bagSlots, bagUsed, fullText, BAG_INF } from '../../shared/shop.js';
@@ -3563,7 +3563,7 @@ function renderCloth() {
     showTrying();
     renderCloth();
   } });
-  else if (clothOpen.wardrobe) renderWardrobe(clothPanel, { own: myClothes, look: myLook(), send });
+  else if (clothOpen.wardrobe) renderWardrobe(clothPanel, { own: myClothes, look: myLook(), send, orig: origList(room?.state.players.get(room?.sessionId)?.co) });
   else if (clothOpen.ask) { // 피팅룸 앞: 쓸지 묻는다
     clothPanel.innerHTML = '<h3>👗 피팅룸</h3><p class="salon-q">피팅룸을 이용할까요?</p><div class="look-row"><button type="button" data-yes="1">예</button><button type="button" data-no="1">아니오</button></div>';
     clothPanel.querySelector('button[data-yes]').onclick = startFitting;
@@ -4484,11 +4484,11 @@ function attach(r) {
     o.holdLook = true;
     salonFx(o.char, () => { o.holdLook = false; if (o.heldLook !== undefined) o.char.setLook(parseLook(o.heldLook)); o.heldLook = undefined; });
   });
-  r.onMessage('clothDone', ([id, wore]) => {
+  r.onMessage('clothDone', ([id, wore, kept]) => {
     const c = CLOTH_BY_ID[id];
     if (!c) return;
     if (wore) delete clothTrying[c.slot]; // 입어 보던 것을 샀으니 이제 진짜로 입었다
-    toast(`🛍️ ${c.name}을(를) 샀어요! ${wore ? '바로 입었어요. ' : ''}집 옷장에서 갈아입을 수 있어요`);
+    toast(`🛍️ ${c.name}을(를) 사서 바로 입었어요! ${kept ? '원래 입던 옷은 집 옷장에 넣어 뒀어요' : '집 옷장에서 갈아입을 수 있어요'}`);
     renderCloth();
   });
   r.onMessage('salonDone', (got) => {

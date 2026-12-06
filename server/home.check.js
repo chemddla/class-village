@@ -181,7 +181,7 @@ p.bag.delete('junk2');
 handlers.homes(client);
 assert.equal(p.bag.get('bed_oak'), 1);
 assert.equal(k.home.spill, undefined);
-// 옷가게: 가게 안에서 오늘 진열된 옷만 사고, 피팅룸이나 내 집 옷장 앞에서만 갈아입는다
+// 옷가게: 가게 안에서 오늘 진열된 옷만 사고(사면 가게 어디서든 바로 입을 수 있다), 피팅룸이나 내 집 옷장 앞에서만 갈아입는다
 const wear = (m) => { client.userData.clothAt = 0; handlers.clothWear(client, m); return said.at(-1); };
 const buy = (m) => { client.userData.clothAt = 0; handlers.clothBuy(client, m); return said.at(-1); };
 room.state.freeLook = false;
@@ -192,7 +192,7 @@ p.look = '{}'; p.cl = ''; p.c = 1000; p.x = 0; p.z = 0;
 buy([cid, false]);
 assert.equal(p.cl, '', '가게 밖에서는 못 산다');
 p.x = toCm(CLOTHES_IN[0]); p.z = toCm(CLOTHES_IN[1]);
-assert.deepEqual(buy([cid, false]), ['clothDone', [cid, false]]);
+assert.deepEqual(buy([cid, false]), ['clothDone', [cid, false, false]]);
 assert.equal(p.cl, cid);
 assert.equal(p.c, 1000 - price);
 assert.match(buy([cid, false])[1], /이미 가진/);
@@ -205,6 +205,16 @@ assert.ok(Object.entries(CLOTH_BY_ID[cid].look).every(([key, v]) => JSON.stringi
 const cid2 = today[1];
 buy([cid2, true]);
 assert.ok(JSON.parse(p.look)[Object.keys(CLOTH_BY_ID[cid2].look)[0]] !== undefined, '피팅룸에서 사서 바로 입기');
+// 피팅룸 밖 가게에서 사도 바로 입고, 그 자리에 입던(산 옷이 아닌) 옷은 '원래 옷'으로 옷장에 남는다
+const cid3 = today.find((id) => ![cid, cid2].some((o) => CLOTH_BY_ID[o].slot === CLOTH_BY_ID[id].slot));
+const slot3 = CLOTH_BY_ID[cid3].slot;
+const key3 = Object.keys(CLOTH_BY_ID[cid3].look)[0];
+const orig3 = CLOTHES.find((c) => c.slot === slot3 && key3 in c.look && JSON.stringify(c.look[key3]) !== JSON.stringify(CLOTH_BY_ID[cid3].look[key3])).look[key3]; // 원래 입던 값 (산 옷과 다른 진짜 값)
+p.look = JSON.stringify({ ...JSON.parse(p.look), [key3]: orig3 });
+p.x = toCm(CLOTHES_IN[0]); p.z = toCm(CLOTHES_IN[1]);
+assert.deepEqual(buy([cid3, true]), ['clothDone', [cid3, true, true]], '가게에서 사서 바로 입기 · 원래 옷 남김');
+assert.ok(Object.entries(CLOTH_BY_ID[cid3].look).every(([key, v]) => JSON.stringify(JSON.parse(p.look)[key]) === JSON.stringify(v)), '산 옷을 입음');
+assert.equal(JSON.stringify(JSON.parse(p.co)[slot3][key3]), JSON.stringify(orig3), '원래 입던 옷이 옷장에');
 // 집 옷장: 내 집 안 옷장 가까이에서만
 k.home.furn = [['wardrobe_oak', 1, 1, 0]];
 const [wx, wz] = furnWorld(k.lot, k.home, 1, 1);
@@ -213,6 +223,9 @@ wear([CLOTH_BY_ID[cid].slot, null]);
 assert.ok(!Object.keys(CLOTH_BY_ID[cid].look).some((key) => key in JSON.parse(p.look)), '옷장 앞에서 벗기');
 wear([CLOTH_BY_ID[cid].slot, cid]);
 assert.ok(Object.keys(CLOTH_BY_ID[cid].look).every((key) => key in JSON.parse(p.look)), '옷장 앞에서 입기');
+// 옷장에서 원래 옷 다시 입기
+wear([slot3, 'orig']);
+assert.equal(JSON.stringify(JSON.parse(p.look)[key3]), JSON.stringify(orig3), '옷장에서 원래 옷 입기');
 const notMine = CLOTHES.find((c) => c.slot === 'top' && !p.cl.includes(c.id)).id;
 const was = p.look;
 wear(['top', notMine]);
