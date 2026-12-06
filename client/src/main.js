@@ -46,7 +46,7 @@ import { setCurveCenter, setCurveStrength, CURVE_STRENGTH, curveDrop, terrainH, 
 import { FX } from './fx.js';
 import { canvasTexture, setMaxAnisotropy } from './villager/textures.js';
 import { createPlazaMonsters } from './monsters/plaza-monsters.js';
-import { createCatNpcs } from './cat-npcs.js';
+import { createCatNpcs, CAT_RADIUS } from './cat-npcs.js';
 import { createChulBoss } from './monsters/chul.js';
 import { createAegomBoss } from './monsters/aegom.js';
 import { createArrows } from './arrows.js';
@@ -1472,6 +1472,8 @@ function blockers(monsters, players) {
     }
   }
   if (players) for (const { char } of others.values()) putBlocker(char.x, char.z, PLAYER_RADIUS);
+  if (players && village.group.visible) for (const { char } of catNpcs.cats) putBlocker(char.x, char.z, CAT_RADIUS); // 광장 고양이도 뚫고 지나가지 못한다
+  if (village.group.visible) for (const c of catNpcs.solids) blockList.push(c); // 고양이 창고 상자
   return blockList;
 }
 function showMap(f) {
@@ -2648,20 +2650,28 @@ function netBlocked([x, y, z], solid) {
 // 판정은 학생마다 자기 화면에서 한다 (몽둥이와 같은 방식)
 const BONK_R = 0.45; // 머리 가운데에서 이만큼 안에 채가 들어오면 맞음 (머리 반지름 약 0.4m + 그물 테 두께)
 const headPos = new THREE.Vector3();
-const bonkChars = []; // checkNetBonks 가 매 장면 다시 쓴다
+const BONK_R_CAT = 0.6; // 고양이 NPC 는 머리가 커서 더 넓게 (머리 반지름 약 0.44m)
+const CAT_HEAD_UP = 0.18; // 고양이 머리 뼈에서 큰 머리 가운데까지 높이
+const bonkChars = []; // checkNetBonks 가 매 장면 다시 쓴다 (휘두를 수 있는 학생들)
+const bonkTargets = []; // 맞을 수 있는 것: 학생들 + 마을의 고양이 NPC
 function checkNetBonks() {
   const chars = bonkChars;
   chars.length = 0;
   if (me) chars.push(me);
   for (const o of others.values()) chars.push(o.char);
+  bonkTargets.length = 0;
+  bonkTargets.push(...chars);
+  if (village.group.visible) for (const { char } of catNpcs.cats) bonkTargets.push(char);
   for (const c of chars) {
     if (!c.current?.startsWith('net') || c.netBonked || !c.netSegs?.length) continue;
     if (c === me && local.netBlocked) continue;
     const [base, tip] = c.netSegs[c.netSegs.length - 1];
-    for (const v of chars) {
+    for (const v of bonkTargets) {
       if (v === c || !v.root.visible) continue;
       v.villager.rig.head.getWorldPosition(headPos);
-      const hit = [0.6, 0.8, 1].map((f) => base.map((b, n) => b + (tip[n] - b) * f)).find((p) => headPos.distanceTo(new THREE.Vector3(...p)) < BONK_R);
+      if (v.npc) headPos.y += CAT_HEAD_UP;
+      const r = v.npc ? BONK_R_CAT : BONK_R;
+      const hit = [0.6, 0.8, 1].map((f) => base.map((b, n) => b + (tip[n] - b) * f)).find((p) => headPos.distanceTo(new THREE.Vector3(...p)) < r);
       if (hit) { netBonk(c, v, hit); break; }
     }
   }
@@ -2671,7 +2681,8 @@ function netBonk(c, v, p) {
   v.shake();
   FX.burst('star', 9, headPos.x, headPos.y + 0.25, headPos.z, { floor: v.groundY, spread: Math.PI, power: 0.8 });
   if (c === me) netBlocked(p, { kind: 'head' }); // 내가 휘둘렀으면 내 채가 턱 막힌다
-  if (v !== me) predictOuch(v);
+  if (v.npc) catNpcs.bonk(v, c.x, c.z); // 고양이 NPC: 아파하고, 자꾸 맞으면 화내고 달아난다
+  else if (v !== me) predictOuch(v);
   if (v === me && local.dodge <= 0 && local.hurt <= 0) {
     // 내가 맞았다: 휘두른 쪽으로 돌아보며 아파한다 (그물이라 체력은 그대로). 자꾸 맞으면 화낸다
     ouch(c.x, c.z, c);
@@ -5150,7 +5161,7 @@ function updateOthers(now) {
 
 // 개발 중 점검용 (그리기 횟수 등 확인)
 // step: 화면이 가려져 그리기가 멈춘 동안에도 내 캐릭터만 정해진 시간만큼 움직여 보는 점검용
-if (import.meta.env.DEV) window.__game = { fpsBow, field, village, renderer, scene, camera, others, cam, local, input, FX, goLow, arrows, setArrows, hereMonsters, stats, get me() { return me; }, get room() { return room; }, step(dt) { updateMe(dt); me?.update(dt); } };
+if (import.meta.env.DEV) window.__game = { fpsBow, field, village, renderer, scene, camera, others, cam, local, input, FX, goLow, arrows, setArrows, hereMonsters, stats, catNpcs, get me() { return me; }, get room() { return room; }, step(dt) { updateMe(dt); me?.update(dt); } };
 
 // ── 매 장면 ──
 const clock = new THREE.Clock();
