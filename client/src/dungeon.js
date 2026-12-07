@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { FIELD_DG_GATE } from '../../shared/world.js';
 import { DG, DG_SLOTS, DG_ZONES, DG_LINKS, DG_GATES, DG_PATH, DG_LONG, DG_MOBS, DG_DIFFS, DG_BOSS, dgMobLv, dgExitPortal, dgClearPortal, dungeonBlocked, DG_OPEN, inDen } from '../../shared/dungeon.js';
 import { toon, swayToon, paint, vertexColorToon, addOutline, tiled, instancedCells } from './materials.js';
-import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry } from './village.js';
+import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, seasonLeaves } from './village.js';
 import { buildDecor } from './dungeon-decor.js';
 import { buildPortal } from './portal.js';
 
@@ -107,7 +107,7 @@ function buildTrees(group, sx) {
   const pose = (t) => m.compose(p.set(t.x, 0, t.z), q.setFromAxisAngle(Y, t.rot), sc.setScalar(t.s));
   const trunkMat = toon(0xa67a4c);
   instancedCells(group, list, (n) => addOutline(new THREE.InstancedMesh(trunkGeometry(), trunkMat, n), 0.03), (mesh, j, i) => mesh.setMatrixAt(j, pose(list[i])), { tall: 8 });
-  const leafMat = swayToon(0xffffff, { vertexColors: true });
+  const leafMat = seasonLeaves(swayToon(0xffffff, { vertexColors: true })); // 날씨 따라 벚꽃·단풍·눈 (들판·마을 나무와 같이)
   [roundCanopy(), pineCanopy(), ovalCanopy()].forEach((geo, k) => {
     const mine = list.filter((t) => t.look === k);
     instancedCells(group, mine, (n) => addOutline(new THREE.InstancedMesh(geo, leafMat, n), 0.025, { sway: true }), (mesh, j, i) => {
