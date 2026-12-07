@@ -1,6 +1,6 @@
 // 생활 행동: 생활 대상(곤충·나무·바위·물가·꽃) 앞에서 G 를 누르면, 손에 무엇을 들었든 그 일에 맞는 도구를 꺼내 들고 한다
 import * as THREE from 'three';
-import { BALLOON, WORLD, TREES_DOWN, LIFE_SPOTS, RIVER_HALF_WIDTH, riverCenterZ, ANIM, waterNear, waterAt, BOB_AHEAD, inField, FIELD_POND, ROCKS_GONE, MINE_REACH } from '../../shared/world.js';
+import { BALLOON, WORLD, TREES_DOWN, LIFE_SPOTS, RIVER_HALF_WIDTH, riverCenterZ, ANIM, waterNear, waterAt, BOB_AHEAD, inField, FIELD_POND, ROCKS_GONE, FLOWERS_GONE, MINE_REACH } from '../../shared/world.js';
 import { toon, swayToon, addOutline } from './materials.js';
 import { roundCanopy, trunkGeometry, seasonLeaves } from './village.js';
 
@@ -90,7 +90,7 @@ export function findTarget(tool, x, z, spots) {
       best.z = z + Math.cos(a) * BOB_AHEAD;
     }
   } else {
-    for (const f of WORLD.flowers) near(f.x, f.z);
+    WORLD.flowers.forEach((f, i) => { if (!FLOWERS_GONE.has(i)) near(f.x, f.z); }); // 꺾여서 다시 피기를 기다리는 꽃은 빼고
   }
   return best;
 }
