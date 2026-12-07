@@ -12,6 +12,7 @@ import {
   PORTALS, PORTAL, portalArrive, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
 } from '../shared/world.js';
 import { setupBugs } from './bugs.js';
+import { setupCats } from './cats.js';
 import { DAY_LEN, PHASES, PHASE_AT, WEATHER_BY_ID, pickWeather, weatherLast } from '../shared/weather.js';
 import { setupBuild } from './build.js';
 import { setupHome } from './home.js';
@@ -335,6 +336,7 @@ class VillageRoom extends Room {
       const v = this.speeds.get(sid);
       return v && Date.now() - v.t < 400 ? v.v : 0;
     });
+    this.cats = setupCats(this); // 고양이 NPC: 한 학생 화면이 움직이고 모두에게 전함, 하는 일은 실제로 (server/cats.js)
     this.regrow = []; // 다시 열릴 과일: { k: 나무 번호, at: 시각(ms) }
     this.dropAt = new Map(); // 떨어진 과일 번호 → 사라질 시각(ms)
     this.tossed = new Set(); // 학생이 가방에서 버린 물건 번호 (주워도 경험치 없음)
@@ -378,8 +380,8 @@ class VillageRoom extends Room {
       this.state.drops.set(id, d);
       this.dropAt.set(id, Date.now() + DROP_LIFE * 1000);
     };
-    this.onMessage('shake', (client, i) => {
-      const p = this.state.players.get(client.sessionId);
+    // 흔들기·찍기·캐기는 학생(client)도 고양이 NPC(server/cats.js)도 같은 길로: client 는 { userData, send } 만 쓰고, o 가 있으면 떨어진 것은 그 주인만 줍는다
+    this.shakeBy = (client, p, i, o = '') => {
       i = Number(i);
       if (!p || !Number.isInteger(i) || i < 0 || i >= WORLD.trees.length) return;
       const now = Date.now();
@@ -395,7 +397,7 @@ class VillageRoom extends Room {
       s.n -= 1;
       if (s.n <= 0) s.at = now + SHAKE_RESET * 1000;
       this.shakeLeft.set(i, s);
-      dropNear(t, shakeWood(i), { k: -1, t: i + 1 }); // 목재 하나 (찍은 나무에서 떨어지는 연출)
+      dropNear(t, shakeWood(i), { k: -1, t: i + 1, o }); // 목재 하나 (찍은 나무에서 떨어지는 연출)
       const k = WORLD.fruitTrees.indexOf(i);
       const left = k >= 0 ? this.state.fruitLeft[k] : 0;
       if (left > 0) {
@@ -403,12 +405,13 @@ class VillageRoom extends Room {
         const n = Math.min(left, lo + Math.floor(Math.random() * (hi - lo + 1)));
         this.state.fruitLeft[k] = left - n;
         for (let j = 0; j < n; j++) {
-          dropNear(t, fruitOf(k), { k });
+          dropNear(t, fruitOf(k), { k, o });
           this.regrow.push({ k, at: now + FRUIT_REGROW * 1000 });
         }
       }
       if (s.n <= 0) client.send('shakeRest', 0); // 방금 마지막으로 흔들었다
-    });
+    };
+    this.onMessage('shake', (client, i) => this.shakeBy(client, this.state.players.get(client.sessionId), i));
 
     // ── 낚시: 던지기(cast) → 서버가 물고기와 그 물고기가 오는 흐름(나타남·톡톡·덥석)을 정해 알려 줌(fishOn)
     //    → 학생이 G를 누르면(reel) 덥석 문 뒤 정해진 시간 안이었는지 서버가 판정한다 (너무 이르면 도망, 늦으면 놓침)
@@ -483,8 +486,11 @@ class VillageRoom extends Room {
     this.woodLeft = new Map(); // 나무 번호 → { n: 남은 개수, at: 다음에 하나 차는 시각 }
     this.onMessage('chop', (client, i) => {
       const p = this.state.players.get(client.sessionId);
+      if (p && hasTool(p, 'axe')) this.chopBy(client, p, i);
+    });
+    this.chopBy = (client, p, i, o = '') => {
       i = Number(i);
-      if (!p || !Number.isInteger(i) || !hasTool(p, 'axe')) return;
+      if (!p || !Number.isInteger(i)) return;
       const t = i >= 0 ? WORLD.trees[i] : FREE_LOOK && LIFE_SPOTS[-i - 1]?.kind === 'tree' ? { ...LIFE_SPOTS[-i - 1], r: 0.25 } : null;
       if (!t || this.state.treesDown.has(String(i))) return; // 밑동만 남은 나무는 다시 자랄 때까지 못 찍는다
       const px = fromCm(p.x);
@@ -533,6 +539,7 @@ class VillageRoom extends Room {
       d.f = rollWood(i, Math.random, upList(p.up).includes('axe') ? STONE_WOOD_ODDS : WOOD_ODDS); // 돌 도끼는 좋은 목재가 더 잘 나온다
       d.k = -1;
       d.t = i >= 0 ? i + 1 : i;
+      d.o = o;
       this.state.drops.set(id, d);
       this.dropAt.set(id, now + DROP_LIFE * 1000);
       // 과일나무를 찍으면 흔들린 가지에서 과일도 하나 떨어진다 (남은 과일이 있을 때. 흔들기처럼 나중에 다시 열린다)
@@ -554,11 +561,12 @@ class VillageRoom extends Room {
         f.z = toCm(fz);
         f.f = fruitOf(k);
         f.k = k;
+        f.o = o;
         this.state.drops.set(fid, f);
         this.dropAt.set(fid, now + DROP_LIFE * 1000);
         this.regrow.push({ k, at: now + FRUIT_REGROW * 1000 });
       }
-    });
+    };
 
     // 밑동 파내기: [나무 번호]. 쓰러져 밑동만 남은 나무를 삽으로 뿌리째 파내면 그 나무 목재 하나가 가방에 들어오고 그 자리에 구덩이가 남는다
     this.onMessage('unstump', (client, i) => {
@@ -794,9 +802,12 @@ class VillageRoom extends Room {
     // ROCK_HP 번 찍으면 바위가 깨져 사라지고, ROCK_REGROW 초 뒤 다시 생긴다
     this.onMessage('mine', (client, i) => {
       const p = this.state.players.get(client.sessionId);
+      if (p && hasTool(p, 'pickaxe')) this.mineBy(client, p, i);
+    });
+    this.mineBy = (client, p, i, o = '') => {
       i = Number(i);
       const r = WORLD.rocks[i];
-      if (!p || !r || !Number.isInteger(i) || this.state.rocksGone.has(String(i)) || !hasTool(p, 'pickaxe')) return;
+      if (!p || !r || !Number.isInteger(i) || this.state.rocksGone.has(String(i))) return;
       const px = fromCm(p.x);
       const pz = fromCm(p.z);
       if (Math.hypot(r.x - px, r.z - pz) > r.r + MINE_REACH) return;
@@ -825,6 +836,7 @@ class VillageRoom extends Room {
       const ore = ORE_ODDS[grade];
       dr.f = roll < ore.goldore ? 'goldore' : roll < ore.goldore + ore.ironore ? 'ironore' : Math.random() < SHINY_ODDS[grade] ? 'shinystone' : rockStone(i).id;
       dr.k = -1;
+      dr.o = o;
       const id = String(++this.dropId);
       this.state.drops.set(id, dr);
       this.dropAt.set(id, now + DROP_LIFE * 1000);
@@ -837,7 +849,7 @@ class VillageRoom extends Room {
         this.state.rocksGone.delete(String(i));
         ROCKS_GONE.delete(i);
       }, ROCK_REGROW * 1000);
-    });
+    };
 
     // 꽃 꺾기: [꽃 번호 (WORLD.flowers)]. 가까이 있으면 그 색 꽃 하나를 가방에 넣는다 (꽃은 그대로 남는다)
     this.onMessage('pickFlower', (client, i) => {
@@ -1730,6 +1742,7 @@ class VillageRoom extends Room {
     if (options.watch === true) this.watchers.add(client.sessionId);
     this.last.set(client.sessionId, { x, z, t: Date.now() });
     this.updateViews();
+    this.cats.join(client);
     console.log(`입장: ${p.name}${this.classCode ? ` [${this.classCode}]` : ' (체험)'} (현재 ${this.clients.length}명)`);
   }
 
@@ -1769,6 +1782,7 @@ class VillageRoom extends Room {
     this.duel.gone(client.sessionId);
     this.freeMonsters?.(client.sessionId);
     this.state.players.delete(client.sessionId);
+    this.cats.gone(client.sessionId);
     this.state.online = this.state.players.size;
     this.last.delete(client.sessionId);
     this.dodgeAt?.delete(client.sessionId);

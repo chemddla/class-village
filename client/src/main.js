@@ -180,7 +180,6 @@ addEventListener('resize', resize);
 resize();
 
 const village = buildVillage(scene, { low: LOW });
-const catNpcs = createCatNpcs(village.group); // 광장 둘레를 돌아다니는 앞치마 고양이들 (마을 그룹에 붙어 들판에서는 함께 숨는다)
 const catPeople = []; // 고양이가 쳐다볼 캐릭터 (나·다른 학생): 매 장면 같은 배열을 다시 쓴다
 // 마을 공동 건설: 서버가 보내 주는 상태(villageBuild)대로 건물 터를 그리고, 다 지은 건물·새 다리를 막힘 판정에 넣는다
 const buildSites = createBuildSites(scene);
@@ -196,6 +195,14 @@ let myLot = 0;
 BUILT_HOOK.solid = (x, z, r) => (!!villageBuild && (inBuilt(x, z, villageStanding, r) || decorSolid(x, z, villageBuild.decor, r))) || houseSolid(x, z, homeArr, r); // 마을 꾸밈(의자·가로등 …)도 막는다
 BUILT_HOOK.room = (x, z, r) => { const lot = roomAt(x, z); if (lot === CLOTHES_LOT && !local.fitting && x > FITTING.x0 - r && z < FITTING.z1 + r) return true; /* 피팅룸은 커튼이 막는다 (예 하면 안으로) */ const v = VISITS[visitOf(lot)]; if (v) return v.blocked(x, z, r); const e = homeList.get(lot); return !e || roomBlocked(lot, e.home, x, z, r); }; // 집 안: 그 집 바닥·벽
 const field = buildField(scene, { low: LOW }); // 들판: 마을과 멀리 떨어진 곳, 포탈로 오간다
+// 마을·들판을 돌아다니는 앞치마 고양이들 (마을 그룹에 붙고, 들판에 가면 들판 그룹으로 옮겨 붙는다). 하는 일은 서버를 거쳐 실제로 일어난다
+const catNpcs = createCatNpcs(village.group, {
+  field: field.group,
+  send: (type, msg) => room?.send(type, msg),
+  drops: () => drops,
+  bugs: () => bugSpots,
+  monster: (id) => { const m = monById(id); return m && m.hp > 0 ? m.root.position : null; },
+});
 // 들판 던전 · 애기곰의 숲길 (들판 가운데 공터 곁 포탈, 난이도 고르기 · 출발 · 파티원 함께 가기 · ESC 메뉴 나가기, client/src/dungeon.js)
 const dungeon = createDungeon({
   scene, field,
@@ -1472,7 +1479,7 @@ function blockers(monsters, players) {
     }
   }
   if (players) for (const { char } of others.values()) putBlocker(char.x, char.z, PLAYER_RADIUS);
-  if (players && village.group.visible) for (const { char } of catNpcs.cats) putBlocker(char.x, char.z, CAT_RADIUS); // 광장 고양이도 뚫고 지나가지 못한다
+  if (players) for (const { char } of catNpcs.cats) if (char.root.parent?.visible) putBlocker(char.x, char.z, CAT_RADIUS); // 광장 고양이도 뚫고 지나가지 못한다
   return blockList;
 }
 function showMap(f) {
@@ -2660,7 +2667,7 @@ function checkNetBonks() {
   for (const o of others.values()) chars.push(o.char);
   bonkTargets.length = 0;
   bonkTargets.push(...chars);
-  if (village.group.visible) for (const { char } of catNpcs.cats) bonkTargets.push(char);
+  for (const { char } of catNpcs.cats) if (char.root.parent?.visible) bonkTargets.push(char);
   for (const c of chars) {
     if (!c.current?.startsWith('net') || c.netBonked || !c.netSegs?.length) continue;
     if (c === me && local.netBlocked) continue;
@@ -4159,7 +4166,7 @@ function attach(r) {
     if (dgBoxDiff(d.f) >= 0 && dropsReady) { // 애기곰 보상 상자: 쓰러진 자리 위에서 쿵 떨어진다 (내 상자일 때만 알림)
       from = [x, 2.2, z];
       if (mayGrab({ d })) toast(`${DG_BOX.icon} ${DG_BOX.name}가 나타났어요! 다가가서 X로 열어 봐요`);
-    } else if (d.o && dropsReady) { // 쓰러뜨린 몬스터의 부산물: 몸 높이에서 툭 떨어진다 (때린 학생에게만 알림)
+    } else if (d.o && dropsReady && !d.o.startsWith('cat:')) { // 쓰러뜨린 몬스터의 부산물 (고양이가 떨어뜨린 것은 나무·바위에서 그대로): 몸 높이에서 툭 떨어진다 (때린 학생에게만 알림)
       from = [x, 0.6, z];
       const l = LOOT_BY_ID[d.f];
       if (l && mayGrab({ d })) toast(`${l.icon} ${iga(l.name)} 떨어졌어요! X로 주워요`);
@@ -4304,6 +4311,11 @@ function attach(r) {
   // 몬스터 함께 보기: 서버가 이 화면에 맡기거나 거둠 · 맡은 화면이 보낸 몬스터 상태
   ownedMons.clear(); // 새로 들어온 방에서는 처음부터
   r.onMessage('monOwn', ([id, on]) => { if (on) ownedMons.add(id); else ownedMons.delete(id); });
+  // 고양이 NPC: 서버가 정한 한 화면이 움직이고(catHost), 다른 화면은 받은 대로 따라 그린다 (cat-npcs.js · server/cats.js)
+  catNpcs.setHost(false);
+  r.onMessage('catHost', (on) => catNpcs.setHost(!!on));
+  r.onMessage('catSync', (list) => catNpcs.syncIn(list));
+  r.onMessage('catSay', (m) => catNpcs.sayIn(m));
   r.onMessage('monSync', (list) => {
     for (const [id, ...s] of list) monById(id)?.syncIn(s);
   });
@@ -4358,7 +4370,7 @@ function attach(r) {
   r.onMessage('bugGone', ([id, why]) => bugGone.set(id, why));
   r.onMessage('bugCaught', ([sid, , id]) => {
     const sp = BUG_BY_ID[id];
-    const char = sid === r.sessionId ? me : others.get(sid)?.char;
+    const char = sid === r.sessionId ? me : sid.startsWith('cat:') ? catNpcs.cats[Number(sid.slice(4))]?.char : others.get(sid)?.char;
     if (!sp || !char) return;
     showCatch(char, bugModel(sp), 2.6);
     if (char !== me) return;
@@ -5477,7 +5489,7 @@ function frame() {
     char.update(Math.min(char.lag, 0.1)); // 화면 밖에 오래 있다 돌아왔으면 한꺼번에 넘기지 않는다
     char.lag = 0;
   }
-  if (village.group.visible) {
+  { // 고양이는 내가 어디 있든 늘 움직인다 (이 화면이 맡았으면 모두의 고양이를 움직이는 것이라서)
     catPeople.length = 0;
     if (me) catPeople.push(me);
     for (const { char } of others.values()) catPeople.push(char);
@@ -5485,7 +5497,7 @@ function frame() {
     // 움직임은 화면 밖이어도 계속 계산한다: 일하는 동작의 시간(actLeft)이 char.update 에서 흐른다
     for (const { char } of catNpcs.cats) {
       viewSphere.center.set(char.x, 1, char.z);
-      char.root.visible = viewFrustum.intersectsSphere(viewSphere);
+      char.root.visible = !!char.root.parent?.visible && viewFrustum.intersectsSphere(viewSphere);
       const far = Math.hypot(char.x - camTarget.x, char.z - camTarget.z);
       char.animEvery = !char.root.visible ? 4 : far > FAR_ANIM ? 2 : 1; // 자세 계산 간격 (cat-npcs.js)
       const lines = !noLines && far < LINE_FAR + (char.noLine ? 0 : 2);

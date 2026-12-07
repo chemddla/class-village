@@ -296,6 +296,20 @@ export function setupBugs(room, Bug, speedOf) {
     }
   });
 
+  // 고양이 NPC 가 잠자리채를 휘둘렀다 (server/cats.js): 고양이 앞 CAT_NET 안 가장 가까운 곤충을 odds 확률로 잡는다 (못 잡으면 놀라 날아감)
+  room.catNet = (sid, x, z, odds) => {
+    let best = null;
+    let bestD = CAT_NET;
+    for (const [id, s] of sims) {
+      const d = Math.hypot(s.x - x, s.z - z);
+      if (d < bestD && s.y < 2.6) { bestD = d; best = id; }
+    }
+    if (!best) return;
+    if (Math.random() >= odds) { remove(best, 'fled'); return; }
+    room.broadcast('bugCaught', [sid, best, sims.get(best).sp.id]);
+    remove(best, 'caught');
+  };
+
   // 하악냥이 곤충을 툭툭 침 (테스트 서버 광장 몬스터, 움직임은 각자 화면에서): [곤충 번호, 하악냥 x, z (cm)]
   // 하악냥 바로 앞에 있는 곤충이면 잠자리채 헛손질 때처럼 놀라 날아간다 (여러 화면이 같이 보내도 한 번만)
   room.onMessage('catSwat', (client, msg) => {
@@ -313,6 +327,7 @@ export function setupBugs(room, Bug, speedOf) {
   });
 }
 
+const CAT_NET = 2.2; // 고양이 NPC 잠자리채가 닿는 거리 (m)
 const CAT_ROAM = 14; // 하악냥은 광장 분수에서 이만큼 안에서만 돌아다님 (m)
 const CAT_REACH = 1.5; // 하악냥에서 이만큼 안의 곤충만 칠 수 있음 (m)
 const SPOOK_REACH = 24; // 무기로 친 곤충은 내 캐릭터에서 이만큼 안이어야 믿음 (화살이 날아가는 거리 20m + 여유)
