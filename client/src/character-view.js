@@ -154,7 +154,7 @@ const SKINS = [
   { skin: '#a8714f', nose: '#86492f' },
 ];
 const HAIR_COLORS = ['#3a2a22', '#a65a2e', '#e4b660', '#d9604a', '#6b8fd6', '#f2a5c0'];
-const TOP_COLORS = ['#f3efe6', '#f28aa0', '#8cc7f0', '#9ad48a', '#f7d36b', '#b59af0'];
+const TOP_COLORS = ['#ffffff', '#f28aa0', '#8cc7f0', '#9ad48a', '#f7d36b', '#b59af0'];
 const BOTTOM_COLORS = ['#3f5f8f', '#fff3dc', '#4a4a52', '#c96b5a', '#7fb9a8', '#e7c39b'];
 const ACCESSORIES = { crown: '꽃 화관', glasses: '둥근 안경', backpack: '백팩' };
 
@@ -265,6 +265,13 @@ for (const [id, key, list] of [['hairColor', 'hairColor', HAIR_COLORS], ['top-co
 }
 for (const [k, f] of Object.entries(OUTFITS)) {
   button($('outfit'), { label: f.label, onClick: () => villager.set({ outfit: k }), isOn: () => (o.outfit ?? 'tee') === k });
+}
+// 하의: 상의와 따로 고른다 (bottomSet: 긴바지가 딸린 상의를 골라도 고른 하의를 입힌다 · villager.js)
+const BOTTOMS = { shorts: '반바지', skirt: '치마', pants: '긴바지' };
+const bottomNow = () => (OUTFITS[o.outfit]?.bare && !OUTFITS[o.outfit]?.paint ? 'bare'
+  : o.bottomSet ? o.bottom : OUTFITS[o.outfit]?.pants ? 'pants' : o.bottom);
+for (const [k, label] of Object.entries(BOTTOMS)) {
+  button($('bottom'), { label, onClick: () => villager.set({ bottom: k, bottomSet: true }), isOn: () => bottomNow() === k });
 }
 // 모자는 하나만 쓴다 (다시 누르면 벗음)
 for (const [k, h] of Object.entries(HATS)) {

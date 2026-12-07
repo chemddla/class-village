@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { makeDecor } from './decor.js';
 import { vertexColorToon, TIME } from './materials.js';
-import { DECOR, swingAngle, seesawTilt } from '../../shared/decor.js';
+import { DECOR, DECOR_BY_ID, spotsOf, swingAngle, seesawTilt } from '../../shared/decor.js';
+import { PLAZA } from '../../shared/world.js';
 
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -27,9 +28,26 @@ vertexColorToon.onBeforeCompile = (shader, r) => {
 };
 
 const SX = 5.5, SZ = 7; // 꾸밈 사이 간격
-const rows = [1, 2, 3, 4, 5].map((lv) => DECOR.filter((k) => k.lv === lv));
+const plaza = new URLSearchParams(location.search).has('plaza'); // ?plaza: 광장 의자 자리에 실제 방향대로 세워 본다
+const rows = plaza ? [] : [1, 2, 3, 4, 5].map((lv) => DECOR.filter((k) => k.lv === lv));
 const tags = [];
 const items = [];
+if (plaza) { // 모래 마당 + 가운데 돌판 + 의자 넷 (자리·방향은 shared/decor.js 그대로)
+  const sand = new THREE.Mesh(new THREE.CircleGeometry(PLAZA.r, 48).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xe8d6b0 }));
+  sand.position.set(PLAZA.x, 0.01, PLAZA.z);
+  const mid = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.06, 24), new THREE.MeshLambertMaterial({ color: 0xc6baa6 }));
+  mid.position.set(PLAZA.x, 0.03, PLAZA.z);
+  scene.add(sand, mid);
+  const benches = ['bench_back', 'bench_flower', 'bench_log', 'bench_back'];
+  spotsOf('seat').filter((s) => s.id.startsWith('pS')).forEach((s, i) => {
+    const k = DECOR_BY_ID[benches[i]];
+    const it = makeDecor(k.id, s);
+    scene.add(it.g);
+    items.push(it);
+    tags.push({ text: `${s.id} ${k.name}`, pos: new THREE.Vector3(s.x, -0.2, s.z) });
+  });
+  tags.push({ text: '광장 가운데', pos: new THREE.Vector3(PLAZA.x, 0.2, PLAZA.z) });
+}
 rows.forEach((list, row) => list.forEach((k, col) => {
   const x = (col - (list.length - 1) / 2) * SX, z = (row - 2) * SZ;
   const it = makeDecor(k.id, { x, z, rot: 0 });
@@ -42,7 +60,8 @@ for (const t of tags) { const el = document.createElement('div'); el.className =
 const camera = new THREE.PerspectiveCamera(35, 1, 0.3, 400);
 const controls = new OrbitControls(camera, canvas);
 const row = new URLSearchParams(location.search).get('row');
-if (row != null) { const z = (+row - 2) * SZ, far = Math.max(10, rows[+row].length * SX * 1.15); camera.position.set(0, far * 0.38, z + far); controls.target.set(0, 1, z); }
+if (plaza) { camera.position.set(0, 13, PLAZA.z + 17); controls.target.set(0, 0, PLAZA.z); }
+else if (row != null) { const z = (+row - 2) * SZ, far = Math.max(10, rows[+row].length * SX * 1.15); camera.position.set(0, far * 0.38, z + far); controls.target.set(0, 1, z); }
 else { camera.position.set(-6, 26, 34); controls.target.set(0, 0, 0); }
 controls.enableDamping = true;
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }

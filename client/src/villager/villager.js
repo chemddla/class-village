@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {
   aoGradient, liveTexture, drawFace, drawEye, hairTexture, clothTexture, clothBump,
-  plaidTexture, soleBump, pocketTexture, shade, logoTexture, canvasTexture, FACE,
+  plaidTexture, soleBump, shade, logoTexture, canvasTexture, FACE,
 } from './textures.js';
 import { ACTIONS, ARM_REST, createAnimator } from './actions.js';
 import { EQUIPMENT, attachEquipment, disposeEquipment, updateEquipment, straightenWrists } from './equipment.js';
@@ -141,10 +141,37 @@ function skinMat(map) {
 }
 // 천(코튼): 거칠지만 결 방향으로 포근하게 번지는 sheen
 function clothMat(map, bumpMap, { roughness = 0.85, bumpScale = 1.2 } = {}) {
-  return new THREE.MeshPhysicalMaterial({
+  const m = new THREE.MeshPhysicalMaterial({
     map, bumpMap, bumpScale, roughness, metalness: 0, sheen: 0.6, sheenRoughness: 0.8, sheenColor: new THREE.Color(0xffffff),
   });
+  m.userData.soft = true; // 툰으로 바꿀 때 명암을 칸 없이 부드럽게 (toon.js softGradient)
+  return m;
 }
+
+// 살 위에 옷을 그려 칠한다 (입체로 덧대지 않는 그림 옷): mask 는 조각 자기 좌표 p 로 shirt(옷 자리)·band(시보리 띠) 0~1 을 정하는 GLSL.
+// 툰 재질로 바뀌어도 같은 칠이 옮겨 간다 (toon.js toonOf)
+function paintWear(mat, mask, top, band) {
+  mat.userData.paint = true;
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uWearTop = { value: new THREE.Color(top) };
+    sh.uniforms.uWearBand = { value: new THREE.Color(band) };
+    sh.vertexShader = 'varying vec3 vWearP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWearP = position;');
+    sh.fragmentShader = 'uniform vec3 uWearTop; uniform vec3 uWearBand; varying vec3 vWearP;\n' + sh.fragmentShader.replace('#include <map_fragment>',
+      `#include <map_fragment>
+{ vec3 p = vWearP; float shirt = 1.0; float band = 0.0; ${mask}
+ diffuseColor.rgb = mix(diffuseColor.rgb, mix(uWearTop, uWearBand, band), shirt); }`);
+  };
+  mat.customProgramCacheKey = () => `wear${mask}${top}${band}`;
+  return mat;
+}
+// 그림 티 몸통: 목 밑동에서 앞으로 둥글게 파인 목둘레선, 그 바로 아래 시보리 띠
+const WEAR_TORSO = `float fr = max(p.z, 0.0) / max(length(p.xz), 1e-4);
+  float edge = 0.204 - 0.017 * fr * fr;
+  shirt = 1.0 - smoothstep(edge - 0.0005, edge + 0.0005, p.y);
+  band = smoothstep(edge - 0.0075, edge - 0.0065, p.y);`;
+// 그림 티 팔: 반팔 끝까지 옷, 소매 끝에 시보리 띠
+const WEAR_ARM = (len) => `shirt = smoothstep(${(-len - 0.0005).toFixed(4)}, ${(-len + 0.0005).toFixed(4)}, p.y);
+  band = 1.0 - smoothstep(${(-len + 0.0055).toFixed(4)}, ${(-len + 0.0065).toFixed(4)}, p.y);`;
 
 function mesh(geo, mat, parent, name) {
   const m = new THREE.Mesh(geo, mat);
@@ -320,7 +347,7 @@ function buildHair(head, o, { hairSegs = 720 } = {}, hat = null) {
     });
   }
   // 머리 외곽선은 절반 두께: 단발 뒷머리 외곽선이 턱 아래 목선 쪽으로 비치지 않게
-  mesh(thetaUV(g), mat, hair, '머리').userData.outlineWidth = 0.006;
+  mesh(thetaUV(g), mat, hair, '머리').userData.outlineWidth = BODY_LINE;
   if (style === 'pony') buildPonytail(hair, mat, o);
   return hair;
 }
@@ -361,7 +388,7 @@ function buildPonytail(hair, mat, o) {
     gp.setZ(k, gp.getZ(k) - 0.18 * y * y);
   }
   g.computeVertexNormals();
-  mesh(g, mat, tail, '꼬리').userData.outlineWidth = 0.006;
+  mesh(g, mat, tail, '꼬리').userData.outlineWidth = BODY_LINE;
 }
 
 // ───────────── 얼굴 ─────────────
@@ -448,11 +475,120 @@ export const HEAD_Y = 0.245 * TY + 0.188; // 머리 중심 높이 (머리 아래
 // 거의 곧게 내려가 밑단만 살짝 여유를 둔다. 옷을 입혀도 몸통 옆선이 다리 바깥선으로 이어지는 맨몸의 실루엣이 그대로 남는다.
 // 어깨 끝(목 옆 평평한 윗면 → 옆구리)은 둥근 호(중심 0.073, 0.145)로 채운다: 좁게 꺾이면 팔을 들거나 몸을 틀어
 // 소매가 비켜날 때 어깨가 상자 모서리처럼 드러난다
+// 목 쪽 윗면은 맨몸 어깨선을 그대로 타고 목 밑동까지 올라간다: 어깨 위가 평평하게 남아 목둘레에 턱이 지지 않는다.
+// 목 밑동 끝(SHIRT_RIM)에서 시보리 띠를 두르고, 그 안쪽은 목 속으로 살짝 접어 넣는다
+const SHIRT_TOP = [
+  // 목 밑동 끝은 목(반지름 약 0.04)에 바짝 붙인다: 떨어져 있으면 테두리가 목에서 들떠 솟아 보인다
+  [0.0385, 0.221], [0.0425, 0.2305], [0.0475, 0.2265], [0.057, 0.2207], [0.063, 0.2185], [0.068, 0.2165], [0.073, 0.2145],
+  [0.0793, 0.2121], [0.0853, 0.2052], [0.0903, 0.1941],
+];
+// 윗면 단면 점 사이를 몇 개로 나눌지 (약 2mm 간격). 오버핏으로 반지름이 바뀌어도 점 개수는 같게 둔다
+const SHIRT_SEG = SHIRT_TOP.slice(1).map(([r1, y1], i) => Math.max(1, Math.ceil(Math.hypot(r1 - SHIRT_TOP[i][0], y1 - SHIRT_TOP[i][1]) / 0.002)));
+const SHIRT_NEXT = [0.0942, 0.1797]; // 윗면 다음에 오는 몸판 첫 점 (어깨 곡선이 그쪽으로 매끈하게 이어지도록)
+const SHIRT_RIM_RAW = 1; // SHIRT_TOP 에서 목 밑동 끝
+const SHIRT_RIM = SHIRT_SEG[0]; // 촘촘한 윗면에서 목 밑동 끝(시보리 자리)
+// 오버핏: 목둘레는 그대로 두고 어깨부터 바깥으로 넉넉하게 (buildBody 가 차림에 따라 정한다 · 0 = 몸에 맞게)
+let overfit = 0;
+const fitR = (r) => r + overfit * smooth(0.05, 0.078, r);
+// 촘촘한 윗면 단면 (오버핏 반영)
+const shirtTop = () => densify(SHIRT_TOP.map(([r, y]) => [fitR(r), y]), SHIRT_SEG, [fitR(SHIRT_NEXT[0]), SHIRT_NEXT[1]]);
+// 촘촘하게: 단면 점 사이를 segs[i] 개로 나누되, 점을 곧은 선으로 잇지 않고 부드러운 곡선(캣멀롬)으로 잇는다.
+// 곧게 이으면 점마다 꺾인 자리가 어깨·목둘레에 가로 줄(각)로 드러난다. next: 마지막 점 다음 점 (곡선 방향만 쓴다)
+function densify(pts, segs, next) {
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length; i++) {
+    const p0 = pts[i - 2] ?? pts[i - 1], p1 = pts[i - 1], p2 = pts[i], p3 = pts[i + 1] ?? next ?? pts[i];
+    const m = segs[i - 1];
+    for (let k = 1; k <= m; k++) {
+      const t = k / m, t2 = t * t, t3 = t2 * t;
+      out.push([0, 1].map((c) => 0.5 * (2 * p1[c] + (p2[c] - p0[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2
+        + (3 * p1[c] - p0[c] - 3 * p2[c] + p3[c]) * t3)));
+    }
+  }
+  return out;
+}
+// 무늬(봉제선·명암) 자리는 점을 늘리기 전 단면(점 18개)의 순번대로 둔다: lathe 의 텍스처 세로 좌표가 점 순번을 따르므로
+// 점을 늘린 만큼 밑단 봉제선이 가슴으로 밀려 올라간다 (SHIRT_UV_IDX: 점마다 옛 순번, 사이 점은 나눠 가진다)
+const SHIRT_TOP_IDX = [0, 1, 1.33, 1.67, 2, 2.5, 3, 4, 5, 6];
+const SHIRT_UV_IDX = [];
 const SHIRT = [
-  [0.042, 0.2], [0.049, 0.218], [0.063, 0.2175], [0.073, 0.2145], [0.0793, 0.2121], [0.0853, 0.2052], [0.0903, 0.1941],
-  [0.0942, 0.1797], [0.0967, 0.163], [0.0975, 0.145], [0.101, 0.125], [0.1045, 0.1], [0.1075, 0.065], [0.1095, 0.02], [0.1115, -0.02],
+  ...densify(SHIRT_TOP, SHIRT_SEG, SHIRT_NEXT), // (SHIRT_UV_IDX 는 아래에서 채운다)
+  SHIRT_NEXT, [0.0967, 0.163], [0.0975, 0.145], [0.101, 0.125], [0.1045, 0.1], [0.1075, 0.065], [0.1095, 0.02], [0.1115, -0.02],
   [0.1125, -0.031], [0.1065, -0.032], [0.1015, -0.02],
 ];
+{
+  // 늘린 윗면 점마다 옛 순번: SHIRT_TOP 점 사이를 나눈 비율대로
+  for (let i = 1; i < SHIRT_TOP.length; i++) {
+    const m = SHIRT_SEG[i - 1];
+    if (i === 1) SHIRT_UV_IDX.push(SHIRT_TOP_IDX[0]);
+    for (let k = 1; k <= m; k++) SHIRT_UV_IDX.push(SHIRT_TOP_IDX[i - 1] + ((SHIRT_TOP_IDX[i] - SHIRT_TOP_IDX[i - 1]) * k) / m);
+  }
+  for (let k = 7; SHIRT_UV_IDX.length < SHIRT.length; k++) SHIRT_UV_IDX.push(k);
+}
+// lathe 의 텍스처 세로 좌표를 옛 순번(0~17)대로 다시 매긴다
+function shirtUV(g, n) {
+  const uv = g.attributes.uv;
+  for (let v = 0; v < uv.count; v++) uv.setY(v, 1 - SHIRT_UV_IDX[n - 1 - (v % n)] / 17);
+}
+// 단면을 따라 잰 길이 (세로 배율 적용 뒤 [반지름, 높이] 목록)
+function arcLens(prof) {
+  const L = [0];
+  for (let i = 1; i < prof.length; i++) L.push(L[i - 1] + Math.hypot(prof[i][0] - prof[i - 1][0], prof[i][1] - prof[i - 1][1]));
+  return L;
+}
+// 단면 위 길이 t 자리의 점
+function arcAt(prof, L, t) {
+  for (let i = 1; i < prof.length; i++) {
+    if (t <= L[i] || i === prof.length - 1) {
+      const k = Math.min(1, Math.max(0, (t - L[i - 1]) / (L[i] - L[i - 1] || 1)));
+      return [prof[i - 1][0] + (prof[i][0] - prof[i - 1][0]) * k, prof[i - 1][1] + (prof[i][1] - prof[i - 1][1]) * k];
+    }
+  }
+  return prof[prof.length - 1];
+}
+// 앞 목둘레 파기: 회전체(lathe 로 만든 뒤, fitTorso 전)의 목 쪽 점을 앞으로 갈수록 상의 윗면 단면(top)을 따라 어깨·가슴 쪽으로
+// 미끄러뜨린다. 옆·뒤는 목 밑동 그대로, 정면은 목 밑동에서 SCOOP_Y 높이까지 내려와 앞이 둥글게 파인 목둘레가 된다.
+// prof: 이 회전체의 단면(위→아래), at: 각 단면 점의 top 위 길이(없으면 null = 움직이지 않음), off: top 에서 띄운 거리.
+// 돌려주는 값: 정점마다 옮기기 전 top 위 길이 = 목둘레에서 얼마나 떨어졌나 (외곽선 규칙에 쓴다)
+// 정면 목둘레 높이 (낮을수록 앞이 깊고 넓게 파인다). 지금은 앞도 뒤와 같은 높이로 둔다: 앞만 파면 옷이 목 앞으로
+// 늘어난 듯 보이고 테두리가 앞에서 아래로 꺾인다 (목 밑동 높이보다 높게 두면 파지 않는다)
+const SCOOP_Y = 1;
+// path: 미끄러뜨릴 길 (기본은 윗면 단면. 몸판은 몸판 단면 전체를 주어, 정면에서 끝점에 점이 쌓여 가슴에 주름이 지지 않게 한다)
+function scoopNeck(g, prof, at, zs, off = 0, path = ty(shirtTop())) {
+  const top = path, L = arcLens(top);
+  const rim = L[SHIRT_RIM];
+  let front = rim;
+  while (front < L[L.length - 1] && arcAt(top, L, front)[1] > SCOOP_Y) front += 0.0005;
+  const D = front - rim; // 정면에서 미끄러지는 길이
+  const p = g.attributes.position, n = prof.length, out = new Float32Array(p.count).fill(1e3);
+  const fronts = new Float32Array(p.count), moved = new Float32Array(p.count).fill(-1);
+  for (let v = 0; v < p.count; v++) {
+    const t = at[n - 1 - (v % n)]; // lathe 는 단면을 아래→위로 뒤집어 돈다
+    if (t === null) continue;
+    const x = p.getX(v), z = p.getZ(v), r = Math.hypot(x, z / zs);
+    const fr = r > 1e-6 ? Math.max(0, z / zs) / r : 0;
+    // 목 끝(rim)보다 안쪽(목 속으로 접힌 자락)은 옮긴 목 끝에서 몸 안쪽으로 그 길이만큼 늘어뜨린다
+    // (단면을 따라 그대로 밀면 접힌 자락이 겉면 위로 올라와 겹친다)
+    const base = Math.max(t, rim), fold = base - t;
+    const t2 = base + D * fr * fr * smooth(rim + D + 0.05, rim + D * 0.3, base);
+    out[v] = t; // 목 끝에서 잰 자리 (판 뒤에도 목둘레 기준은 같다)
+    fronts[v] = fr * fr;
+    moved[v] = t2; // 옮긴 뒤 길 위 자리 (그림 좌표를 같이 옮길 때 쓴다)
+    const offV = Array.isArray(off) ? off[n - 1 - (v % n)] : off; // 점마다 다르게 띄울 수 있다
+    if ((t2 === base && !fold && !offV) || r < 1e-6) continue;
+    // 새 자리: top 위 t2 에서 바깥(법선) 쪽으로 off - fold 만큼
+    const [r0, y0] = arcAt(top, L, t2), [r1, y1] = arcAt(top, L, t2 + 0.001);
+    const tl = Math.hypot(r1 - r0, y1 - y0) || 1, o = offV - fold;
+    const nr = r0 + ((y0 - y1) / tl) * o, ny = y0 + ((r1 - r0) / tl) * o;
+    const k = nr / r;
+    p.setXYZ(v, x * k, ny, z * k);
+  }
+  g.computeVertexNormals();
+  out.front = fronts; // 정점마다 얼마나 앞쪽인가 (0 옆·뒤 ~ 1 정면)
+  out.moved = moved;
+  out.pathL = L;
+  return out;
+}
 // 몸 충돌 검사용 상의 단면: 둥글리기 전 모양 그대로 둔다 (두 손 쥐기·팔 밀어내기가 이 모양에 맞춰져 있다)
 const SHIRT_FIT = [
   [0.042, 0.2], [0.049, 0.218], [0.063, 0.2175], [0.073, 0.2145], [0.081, 0.208], [0.087, 0.198], [0.091, 0.184],
@@ -470,15 +606,15 @@ const BODY = [
 ];
 // 높이 y(세로 배율 적용 전)에서 셔츠 겉 반지름
 function shirtRadius(y) {
-  const side = SHIRT.slice(1, 16);
+  const side = SHIRT.slice(1, SHIRT.length - 2);
   for (let i = 1; i < side.length; i++) {
     const [r1, y1] = side[i];
     if (y >= y1) {
       const [r0, y0] = side[i - 1];
-      return r0 + ((r1 - r0) * (y - y0)) / (y1 - y0);
+      return fitR(r0 + ((r1 - r0) * (y - y0)) / (y1 - y0)); // 오버핏이면 넉넉한 만큼
     }
   }
-  return side[side.length - 1][0];
+  return fitR(side[side.length - 1][0]);
 }
 // 어깨 관절: 목둘레 바로 아래, 몸통 곡면보다 안쪽에 둔다 → 소매 윗선이 넥라인에서 곧장 시작해
 // 목 → 어깨 → 팔이 끊기지 않는 한 줄의 A자 경사로 떨어진다 (낮고 바깥이면 몸통 어깨 곡선과 소매 사이가 뚝 끊겨 보인다).
@@ -500,6 +636,11 @@ const SHOULDER_CAP = [0, 20, 40, 60, 78, 90].map((d) => [CAP_R * Math.sin((d * P
 // (바깥쪽 꼭대기는 남긴다: 차렷 자세에서 어깨 윗선이 이 마감의 윤곽이다)
 // s: 팔 방향(-1 오른팔, 1 왼팔). 반환값 0 = 선 그대로, 1 = 선 없음
 const capLine = (s) => (x, y) => smooth(0.004, -0.012, x * s) * smooth(-0.05, -0.025, y);
+// 반소매 어깨: 관절 안쪽 [SEAM_OUT, SEAM_IN] 구간에서 몸판 선 → 소매 선으로 맞바꾼다. 이 구간의 소매 어깨는 몸판 겉면에 딱 붙여 두어
+// (blendSleeveNormals) 두 선이 같은 자리에 놓인다: 자리가 어긋나면 어깨선에 계단·겹줄이 생긴다
+const SEAM_IN = 0.03, SEAM_OUT = 0.02;
+const shortCapLine = (s) => (x, y) => smooth(-SEAM_OUT, -SEAM_IN, x * s) * smooth(-0.07, -0.045, y); // 몸판에 붙여 둔 높이(관절 아래 4cm)까지 안쪽 선을 지운다
+// 반소매 어깨: 몸판 외곽선이 사라지는 만큼 소매 외곽선이 생겨 어깨 윤곽이 끊기거나 움푹 꺾이지 않게 같은 구간에서 맞바꾼다
 
 // 셔츠 겉면을 따라가는 세로 단면 조각 (아래→위, off만큼 띄움): 로고·지퍼·주머니 같은 덧댐에 쓴다
 function shirtProf(y0, y1, off = 0.002, n = 8) {
@@ -576,6 +717,8 @@ export const OUTFITS = {
   layered: { label: '레이어드 긴팔', sleeve: 'short', inner: true, pants: true, accent: '#fffaf2' },
   // 옷을 걷어 낸 맨몸 (점검용): 몸통·어깨·팔다리가 이어지는 모양을 옷 없이 본다. 속바지만 입힌 인형 몸
   base: { label: '기본 외형(맨몸)', sleeve: 'none', bare: true },
+  // 맨몸 위에 티셔츠를 그려 칠한 시안: 옷을 덧대지 않아 몸 실루엣이 맨몸 그대로이고, 목 시보리·소매 끝도 그림이다
+  paint: { label: '그림 티(시안)', sleeve: 'none', bare: true, paint: true },
 };
 // 모자: front/back = 모자 끝선의 극각(π 배수), fit = 머리에 얹히는 높이 배율
 export const HATS = {
@@ -586,7 +729,7 @@ export const HATS = {
 // 손목에서 끊김 없이 이어지는 동그란 손
 function mittenGeometry() {
   // 엄지 없는 동그란 주먹: 손목에서 둥글게 부풀었다가 끝이 둥글게 닫힌다 (앞뒤로 누르지 않아 어느 쪽에서 봐도 동그랗다)
-  return lathe([[0.024, 0.006], [0.028, -0.006], [0.036, -0.024], [0.0415, -0.044], [0.0405, -0.06], [0.034, -0.076], [0.022, -0.086], [0, -0.09]], 32);
+  return lathe([[0.012, 0.02], [0.02, 0.014], [0.024, 0.006], [0.028, -0.006], [0.036, -0.024], [0.0415, -0.044], [0.0405, -0.06], [0.034, -0.076], [0.022, -0.086], [0, -0.09]], 32);
 }
 
 // 도톰한 꽃: 두께 있는 꽃잎이 바깥쪽으로 살짝 들려 컵 모양을 이루고, 가운데 꽃술이 봉긋
@@ -736,9 +879,10 @@ function buildBody(root, o, live, detail) {
 
   const outfit = OUTFITS[o.outfit] ? o.outfit : 'tee';
   const style = OUTFITS[outfit];
-  const bottom = style.bare ? 'bare' : o.bottomSet ? o.bottom : style.pants ? 'pants' : o.bottom; // bottomSet: 옷가게에서 산 하의 (긴바지 옷이어도 그 하의)
+  const bottom = style.bare && !style.paint ? 'bare' : o.bottomSet ? o.bottom : style.pants ? 'pants' : o.bottom; // bottomSet: 옷가게에서 산 하의 (긴바지 옷이어도 그 하의)
   hemTaper = 0; // 상의가 몸에 맞아 앞뒤로 뜨지 않으므로 더는 줄이지 않는다
-  const bottomCol = style.bare ? '#f4f1ea' : o.bottomColor;
+  overfit = outfit === 'street' ? 0.009 : 0; // 오버핏 반팔: 어깨·몸판을 9mm 넉넉하게
+  const bottomCol = style.bare && !style.paint ? '#f4f1ea' : o.bottomColor;
   // 바지/치마
   if (bottom === 'skirt') {
     const skirtMat = clothMat(clothTexture('skirt', bottomCol, { stitches: [0.82], ao: [[0, 0.75], [0.15, 1], [0.85, 1], [1, 0.8]] }),
@@ -759,7 +903,7 @@ function buildBody(root, o, live, detail) {
       : [[0.104, 0.015], [0.1075, -0.012], [0.108, -0.045], [0.1, -0.066], [0.07, -0.082], [0, -0.088]];
     // 긴바지 허리는 다리와 같은 민무늬 천 (반바지용 봉제선·명암이 섞이면 허리만 따로 논다)
     const waistMat = bottom === 'pants' ? clothMat(clothTexture('pantsTop', bottomCol), clothBump('pants')) : shortsMat;
-    mesh(lathe(waist, 48, bottom === 'bare' ? 0.8 : 0.76), waistMat, hips, '바지허리');
+    mesh(lathe(waist, 48, style.bare ? 0.8 : 0.76), waistMat, hips, '바지허리'); // 맨몸(그림 티 포함)은 몸통이 덜 납작해 허리도 앞뒤를 덜 누른다
   }
 
   // 다리: 허벅지 + 무릎 관절 + 종아리 (걷기에서 무릎을 굽힘)
@@ -827,8 +971,9 @@ function buildBody(root, o, live, detail) {
   P.spine = torso;
   const top = o.top;
   const accent = o.accent ?? style.accent ?? '#ffffff';
-  const shirtStitch = outfit === 'tee' ? [0.9] : [];
-  const shirtMat = style.bare ? skinMat(flatSkin(o.skin)) /* 팔·어깨와 같은 살색: 조각마다 명암이 다르면 어깨가 얼룩져 보인다 */ : clothMat(
+  const shirtStitch = []; // 기본 티는 밑단 바느질 점 없이 민무늬
+  const shirtMat = style.paint ? paintWear(skinMat(flatSkin(o.skin)), WEAR_TORSO, top, shade(top, 0.82))
+    : style.bare ? skinMat(flatSkin(o.skin)) /* 팔·어깨와 같은 살색: 조각마다 명암이 다르면 어깨가 얼룩져 보인다 */ : clothMat(
     clothTexture(`shirt${shirtStitch.length}`, top, { stitches: shirtStitch, ao: [[0, 0.62], [0.08, 0.95], [0.16, 1], [0.86, 1], [0.95, 0.9], [1, 0.7]] }),
     clothBump(`shirt${shirtStitch.length}`, shirtStitch),
   );
@@ -837,25 +982,69 @@ function buildBody(root, o, live, detail) {
   const bodyProf = style.bare
     // 목에서 어깨로 넘어가는 곳은 외곽선 두께(1.2cm)보다 크게 둥글린다: 좁게 꺾이면 외곽선 껍질이 접혀 목에 줄이 생긴다
     ? [...[...NECK.slice(0, 3), [0.0395, 0.222], [0.041, 0.213], [0.045, 0.2055], [0.051, 0.1995], [0.06, 0.1962]].map(([r, y]) => [r, y / TY]), ...BODY.slice(3)]
-    : SHIRT;
+    // 오버핏은 밑단을 3cm 길게 (배 아래로 갈수록 늘려 엉덩이를 덮는다)
+    : SHIRT.map(([r, y]) => [fitR(r), overfit ? y - 0.03 * smooth(0.07, -0.02, y) : y]);
   // 목은 둥글고 몸통은 앞뒤로 납작하다: 목에서 가슴까지 납작한 정도가 부드럽게 바뀐다 (sideDepth)
   const bodyZs = style.bare ? 1 : 0.78;
-  const shirtMesh = mesh(fitTorso(lathe(ty(bodyProf), 56, bodyZs), bodyZs), shirtMat, torso, '상의');
+  const bodyGeo = lathe(ty(bodyProf), 56, bodyZs);
+  if (!style.bare) shirtUV(bodyGeo, bodyProf.length);
+  // 옷: 앞 목둘레를 둥글게 판다 (윗면 단면 점은 top 위 길이를, 나머지는 null)
+  // 몸판 단면 전체를 따라 미끄러뜨린다: 윗면 끝까지만 길로 쓰면, 정면에서 그 끝을 넘는 점들이 한 자리에 쌓여
+  // 어깨 높이 가슴에 가로 주름(외곽선이 비치는 줄)이 생긴다
+  const shirtAt = style.bare ? null : scoopNeck(bodyGeo, ty(bodyProf), arcLens(ty(bodyProf)), bodyZs, 0, ty(bodyProf));
+  if (shirtAt) {
+    // 그림 좌표(세로)도 옮긴 자리를 따라간다: 모양만 아래로 미끄러뜨리면 목 쪽 명암 무늬가 가슴까지 늘어나 띠처럼 보인다
+    const uv = bodyGeo.attributes.uv, L = shirtAt.pathL, n = bodyProf.length;
+    for (let v = 0; v < uv.count; v++) {
+      const t0 = shirtAt[v], tm = shirtAt.moved[v];
+      if (tm < 0 || t0 < L[SHIRT_RIM]) continue; // 목 속으로 접힌 자락은 그대로
+      // 목 끝 근처는 원래 자리의 무늬(목둘레 테두리 명암)를 그대로 데려가 앞 목둘레에도 테두리가 고르게 둘린다
+      const t = tm - (tm - t0) * smooth(L[SHIRT_RIM] + 0.035, L[SHIRT_RIM] + 0.012, t0);
+      let i = 1;
+      while (i < n - 1 && L[i] < t) i++;
+      const k = Math.min(1, Math.max(0, (t - L[i - 1]) / (L[i] - L[i - 1] || 1)));
+      uv.setY(v, 1 - (SHIRT_UV_IDX[i - 1] + (SHIRT_UV_IDX[i] - SHIRT_UV_IDX[i - 1]) * k) / 17);
+    }
+  }
+  const shirtMesh = mesh(fitTorso(bodyGeo, bodyZs), shirtMat, torso, '상의');
   // 어깨 관절 둘레의 바깥쪽(어깨 끝·옆구리)은 몸통 외곽선을 긋지 않는다: 팔을 들거나 몸을 틀면 몸통 어깨 끝 옆선이
   // 소매 위로 비쳐 어깨와 몸통 사이에 세로 줄이 그어지고, 팔이 따로 끼운 것처럼 끊겨 보인다.
   // 목에서 관절까지의 어깨 윗선은 남긴다 (차렷 자세의 어깨 윤곽. 관절 바깥쪽 윤곽은 소매 마감이 그린다).
   // (아직 몸을 줄이기 전(slimBody) 좌표라 관절의 가로 자리는 BODY_K로 나눠 둔다)
   const jx = SHOULDER.x / BODY_K;
   // 아래로는 차렷 자세에서 소매가 덮는 높이(관절 아래 약 8cm)까지
-  const armSeam = (x, y, z) => smooth(0.085, 0.055, Math.hypot(Math.abs(x) - jx, y - SHOULDER.y, z)) * smooth(jx - 0.012, jx + 0.004, Math.abs(x));
+  // (관절 조금 안쪽부터 지운다: 소매 어깨 마감 밑에 숨은 몸판 어깨선이 소매 위로 비쳐 어깨에 짧은 줄이 그어진다)
+  const armSeam = (x, y, z) => smooth(0.085, 0.055, Math.hypot(Math.abs(x) - jx, y - SHOULDER.y, z))
+    * (style.sleeve === 'short' ? smooth(jx - SEAM_IN, jx - SEAM_OUT, Math.abs(x)) : smooth(jx - 0.012, jx + 0.004, Math.abs(x)));
   // 이음새는 팔을 내리고 있을 때만 지운다: 팔을 들면 소매가 덮던 옆구리가 드러나므로 외곽선을 되살린다 (toon.js armSeam, followShoulders 의 seamHide)
   // 오른쪽(x<0)은 음수, 왼쪽은 양수로 담아 팔마다 따로 정한다
-  fadeLine(shirtMesh, style.bare ? (x, y) => smooth(HEAD_Y - 0.186, HEAD_Y - 0.174, y) : () => 0); // 맨몸 목 윗끝은 머리 속에서 외곽선 없이
+  // 맨몸 목 윗끝은 머리 속에서 외곽선 없이.
+  // 옷 목둘레는 선 없이: 안으로 접힌 목 구멍 안쪽은 아예 지우고, 목둘레 테두리는 정면을 향한 곳만 지운다
+  // (noLine 음수 · toon.js — 어깨 윤곽이 되는 옆쪽 선은 남는다). 목둘레에 굵은 선이 둘리면 튜브를 끼운 것처럼 보인다
+  if (style.bare) fadeLine(shirtMesh, (x, y) => smooth(HEAD_Y - 0.186, HEAD_Y - 0.174, y));
+  else {
+    // 목 속으로 접힌 안쪽은 선 없이, 목둘레 끝에서 어깨 쪽으로는 선이 서서히 굵어진다
+    // (보는 방향 따라 지우면 점마다 켜졌다 꺼져 어깨 외곽선이 톱니처럼 들쭉날쭉해진다)
+    const rimT = arcLens(ty(shirtTop()))[SHIRT_RIM];
+    // 앞쪽 목둘레 끝은 선을 아예 지운다 (시보리 띠가 없으니 목 밑에 가는 줄로 드러난다)
+    // 앞뒤(옆 윤곽이 아닌 곳)는 목에서 어깨로 넘어가며 살짝 오목해져 외곽선 껍질이 가로 줄로 비치므로 조금 더 아래까지 지운다
+    const sp0 = shirtMesh.geometry.attributes.position;
+    const fb = (v) => { const x = sp0.getX(v), z = sp0.getZ(v); return smooth(0.25, 0.65, (z * z) / (x * x + z * z || 1)); };
+    shirtMesh.geometry.setAttribute('noLine', new THREE.Float32BufferAttribute(Array.from(shirtAt, (t, v) => (t < rimT - 0.003 ? 1
+      : Math.max(0.7 * smooth(rimT + 0.022, rimT, t), fb(v) * smooth(rimT + 0.075, rimT + 0.045, t),
+        // 앞쪽 목둘레 바로 아래(앞과 옆 사이 비스듬한 곳)는 앞뒤 가중치가 낮아 선이 남아 가슴 위에 짧은 줄로 비친다 → 앞을 향한 곳은 조금 더 아래까지 지운다
+        smooth(0.005, 0.025, sp0.getZ(v)) * smooth(rimT + 0.095, rimT + 0.065, t)))), 1));
+    // 옷 속 맨몸: 앞이 파인 목둘레와 목 사이 틈으로 옷 안쪽(뒤판 외곽선 껍질)이 검게 비치지 않게 가슴 살로 메운다
+    const skinIn = [[0.0395, 0.222], [0.041, 0.213], [0.045, 0.2055], [0.051, 0.1995], [0.06, 0.1962], [0.0703, 0.193], [0.08, 0.186], [0.086, 0.172], [0.088, 0.14]]
+      .map(([r, y]) => [r - 0.003, y]);
+    mesh(fitTorso(lathe(skinIn, 56, 1), 1), skinMat(flatSkin(o.skin)), torso, '속살').userData.noOutline = true;
+  }
   const sp = shirtMesh.geometry.attributes.position;
   const seam = new Float32Array(sp.count);
   for (let i = 0; i < sp.count; i++) seam[i] = Math.sign(sp.getX(i)) * armSeam(sp.getX(i), sp.getY(i), sp.getZ(i));
   shirtMesh.geometry.setAttribute('armSeam', new THREE.Float32BufferAttribute(seam, 1));
   P.seamHide = shirtMesh.userData.seamHide = new THREE.Vector2(1, 1);
+  if (shirtAt) { shirtMesh.userData.neckAt = shirtAt; shirtMesh.userData.profN = bodyProf.length; shirtMesh.userData.rimT = arcLens(ty(shirtTop()))[SHIRT_RIM]; }
   P.colliders = bodyColliders(o, hips, torso);
   const ribMat = (key, color) => clothMat(clothTexture(key, color, { ao: [[0, 0.9], [0.5, 1], [1, 0.9]] }), clothBump(key), { bumpScale: 1.6 });
   const trim = ribMat('trim', shade(top, 0.9));
@@ -866,11 +1055,23 @@ function buildBody(root, o, live, detail) {
   } else if (outfit === 'track') {
     // 트랙 재킷은 세운 깃
     mesh(lathe(ty([[0.05, 0.2], [0.057, 0.224], [0.0575, 0.244], [0.054, 0.248], [0.0505, 0.243], [0.05, 0.222]]), 56, 0.88), trim, torso, '세운깃');
-  } else {
-    const tube = outfit === 'hoodie' ? 0.0125 : 0.0085;
-    const rib = mesh(new THREE.TorusGeometry(0.0405 + tube, tube, 14, 56).rotateX(PI / 2).scale(1, 1, 0.88),
-      outfit === 'layered' ? ribMat('trimIn', accent) : trim, torso, '넥시보리');
-    rib.position.y = NECK_Y + tube * 0.25;
+  } else if (outfit === 'layered') {
+    // 시보리는 두툼한 고리 대신 옷 목둘레 위에 얇게 덧댄 띠 (레이어드만 배색 띠를 둔다. 나머지는 옷과 같은 색이라
+    // 띠를 따로 얹으면 그 조각만 빛을 다르게 받아 목둘레가 얼룩진다) (외곽선 없이 무늬만): 고리는 튜브를 끼운 것처럼 보인다
+    const w = outfit === 'hoodie' ? 0.03 : 0.026; // 목둘레에서 어깨·가슴 쪽으로 나오는 폭
+    // 옷 윗면을 따라 살짝 띄운 띠: 목 밑동 끝에서 어깨 쪽으로 w 만큼 (앞은 옷과 같이 둥글게 파인다)
+    const tp = ty(shirtTop()), L = arcLens(tp), rim = L[SHIRT_RIM];
+    const bandT = Array.from({ length: 7 }, (_, k) => rim - 0.004 + ((w * 0.35 + 0.004) * k) / 6); // 위(목)→아래, 목 밑동에 좁게
+    const band = bandT.map((t) => arcAt(tp, L, t));
+    const bandGeo = lathe(band, 56, 0.78);
+    // 띠 바깥 가장자리는 옷면에 딱 붙여 턱 없이 이어지게 (목 쪽만 살짝 도톰)
+    scoopNeck(bandGeo, band, bandT, 0.78, bandT.map((_, k) => 0.0003 + 0.0009 * smooth(6, 2, k)));
+    // 시보리는 옷과 똑같은 색 (골지 무늬·명암을 넣으면 띠만 진하게 떠 보인다)
+    const plainNeck = clothMat(null, null);
+    plainNeck.color.set(top);
+    const neckMat = outfit === 'layered' ? ribMat('trimIn', accent) : plainNeck;
+    mesh(fitTorso(bandGeo), neckMat, torso, '넥시보리').userData.noOutline = true;
+
   }
 
   if (outfit === 'tee') {
@@ -885,14 +1086,8 @@ function buildBody(root, o, live, detail) {
         const flap = mesh(g, cm, torso, '카라');
         flap.position.y = 0.002;
       }
-    } else {
-      // 가슴 주머니 (카라가 있는 옷에는 생략)
-      const pocket = mesh(new RoundedBoxGeometry(0.046, 0.05, 0.007, 2, 0.004),
-        clothMat(pocketTexture(top), clothBump('pocket')), torso, '주머니');
-      const px = 0.05;
-      pocket.position.set(px, 0.14 * TY, shirtZ(0.14, px) + 0.001);
-      pocket.rotation.set(-0.06, Math.atan2(px, 0.09), 0);
     }
+    // (가슴 주머니는 뺐다: 기본 티는 민무늬)
     // 허리에 묶은 체크무늬 셔츠: 매듭은 절반 크기, 소매는 아래로 자연스럽게 늘어뜨림
     if (o.plaid) {
       const pm = clothMat(plaidTexture(...o.plaid), clothBump('plaid'), { bumpScale: 1.5 });
@@ -916,14 +1111,64 @@ function buildBody(root, o, live, detail) {
   if (outfit === 'hoodie' || outfit === 'track') {
     mesh(fitTorso(lathe(ty([[0.1105, -0.01], [0.113, -0.014], [0.1138, -0.031], [0.1095, -0.034], [0.103, -0.02]]), 56, 0.78)), trim, torso, '밑단시보리');
   }
-  if (outfit === 'street') {
-    // 가슴 왼쪽의 작은 가로 바 패치
-    sector(shirtProf(0.169, 0.157, 0.002, 2), 0.52, 0.16, 0.78, flatMat(accent), torso, '바패치');
-  } else if (outfit === 'hoodie') {
-    // 목 뒤로 넘긴 후드 뭉치
-    const hood = mesh(ellipsoid(0.078, 0.034, 0.044), shirtMat, torso, '후드');
-    hood.position.set(0, NECK_Y - 0.002, -0.05);
-    hood.rotation.x = 0.3;
+  if (outfit === 'hoodie') {
+    // 목 뒤로 넘긴 후드: 얼굴 구멍 테두리가 목 뒤에 도톰하게 말려 서 있고, 그 뒤로 모자 몸통이 둥글게 부풀어 등 위에 얹힌다.
+    // 단면 [반지름, 높이]: 목둘레 → 테두리 안쪽 → 말린 테두리 꼭대기 → 테두리와 몸통 사이 살짝 들어간 곳 → 부푼 몸통 → 몸통 밑 → 등 쪽 안면
+    // 등판 겉면의 z (x, y 자리에서 등 쪽 표면). 목 위로는 목둘레 높이의 반지름을 쓴다.
+    // (fitTorso 를 거친 상의 겉면과 같은 자리. 후드에는 fitTorso 를 쓰지 않는다: 가슴 높이는 반지름과 상관없이
+    //  몸판 두께로 눌려 모자가 등에 납작해지고, 목 높이는 눌리지 않아 위 모서리만 뒤로 튀어나온다)
+    const backZ = (x, y) => {
+      const yc = Math.min(y, 0.188), R = shirtRadius(yc / TY) + 0.002;
+      return -Math.sqrt(Math.max(1 - (x / R) ** 2, 0)) * sideDepth(yc, R) - 0.001;
+    };
+    // 모자 주머니: 목 뒤에서 솟아 등 위로 늘어진 역삼각형(물방울) 모양. 안쪽 면은 등판에 붙고 바깥은 도톰하게 부푼다.
+    const HC = 0.17, HH = 0.06, HW = 0.084, HD = 0.07;
+    const hoodPt = (x, y, z) => {
+      const s = smooth(-1, 0.55, y); // 0 아래 끝, 1 위쪽
+      const X = x * HW * (0.3 + 0.7 * s);
+      // 가장 부푼 허리(구의 적도)를 아래로 내린다: 위는 둥근 지붕처럼 길게, 아래 끝은 짧고 둥글게
+      const Y = HC + (y - 0.4 * (1 - y * y)) * HH;
+      const d = z > 0 ? z * 0.12 : z; // 등 쪽(+z) 반쪽은 납작하게 붙인다
+      const D = HD * (1 - 0.3 * smooth(0.3, 1, y)); // 위쪽 지붕은 조금 덜 부푼다
+      return [X, Y, backZ(X, Y) - 0.002 + d * D];
+    };
+    const hg = new THREE.SphereGeometry(1, 40, 28);
+    const hp = hg.attributes.position;
+    for (let v = 0; v < hp.count; v++) {
+      // 구를 세로축으로 반 바퀴 돌려 몸 쪽이 + 가 되게 한다 (z만 뒤집으면 면이 안팎으로 뒤집힌다)
+      const [X, Y, Z] = hoodPt(-hp.getX(v), hp.getY(v), -hp.getZ(v));
+      hp.setXYZ(v, X, Y, Z);
+    }
+    hg.computeVertexNormals();
+    // 후드는 몸판보다 한 톤 어둡게 (같은 색이면 몸판과 붙어 덩어리처럼 보인다)
+    const hoodMat = clothMat(clothTexture('hood', shade(top, 0.88)), clothBump('hood'));
+    const hoodMesh = mesh(hg, hoodMat, torso, '후드');
+    // 얼굴 구멍 테두리: 목둘레를 감싸며 뒤쪽에서 주머니 위로 이어지는 도톰한 띠 (양 끝은 가늘어진다)
+    const span = 1.9, TN = 48, RN = 10;
+    const rimAt = (u) => {
+      const phi = PI - span + span * 2 * u, back = Math.cos(phi - PI);
+      const r = 0.054 + 0.006 * back;
+      return V(Math.sin(phi) * r, 0.198 + 0.02 * Math.max(0, back) ** 3, Math.cos(phi) * r * 0.8);
+    };
+    const rimCurve = new THREE.CatmullRomCurve3(Array.from({ length: 17 }, (_, i) => rimAt(i / 16)));
+    const rg = new THREE.TubeGeometry(rimCurve, TN, 0.0075, RN, false);
+    const rp = rg.attributes.position;
+    for (let i = 0; i <= TN; i++) {
+      const c = rimCurve.getPoint(i / TN), u = i / TN;
+      const k = 0.35 + 0.65 * smooth(0, 0.25, Math.min(u, 1 - u)); // 앞쪽 끝은 가늘게
+      for (let j = 0; j <= RN; j++) {
+        const v = i * (RN + 1) + j;
+        rp.setXYZ(v, c.x + (rp.getX(v) - c.x) * k, c.y + (rp.getY(v) - c.y) * k, c.z + (rp.getZ(v) - c.z) * k);
+      }
+    }
+    rg.computeVertexNormals();
+    mesh(fitTorso(rg), hoodMat, torso, '후드테두리');
+    // 후드 정가운데 박음질 선
+    const seamCol = new THREE.MeshStandardMaterial({ color: shade(top, 0.72), roughness: 0.8 });
+    // 구의 바깥쪽 정가운데 세로줄(ix = 10)의 점들을 이어 긋는다
+    const hpos = hoodMesh.geometry.attributes.position, seamPts = [];
+    for (let iy = 3; iy <= 23; iy += 2) { const v = iy * 41 + 10; seamPts.push(V(hpos.getX(v), hpos.getY(v), hpos.getZ(v) - 0.001)); }
+    for (let j = 1; j < seamPts.length; j++) rod(seamPts[j - 1], seamPts[j], 0.0012, seamCol, torso, '후드솔기').userData.noOutline = true;
     // 앞가슴으로 내려오는 후드 끈 두 줄 (끝은 매듭)
     const cord = new THREE.MeshStandardMaterial({ color: '#fffaf2', roughness: 0.7 });
     for (const s of [-1, 1]) {
@@ -932,8 +1177,7 @@ function buildBody(root, o, live, detail) {
       rod(a, b, 0.0034, cord, torso, '후드끈');
       mesh(ellipsoid(0.005, 0.007, 0.005, 12), cord, torso, '끈매듭').position.copy(b);
     }
-    // 가슴 한가운데 박스 로고 + 배 앞 캥거루 주머니
-    sector(shirtProf(0.15, 0.108, 0.002), 0, 0.5, 0.78, flatMat(null, logoTexture('CLASS', accent, '#ffffff', { w: 320, h: 128 })), torso, '박스로고');
+    // 배 앞 캥거루 주머니 (가슴 로고는 뺐다)
     sector(shirtProf(0.07, 0.0, 0.0025), 0, 0.72, 0.78, flatMat(shade(top, 0.92)), torso, '앞주머니');
   } else if (outfit === 'track') {
     // 앞지퍼 줄 + 지퍼 손잡이
@@ -950,8 +1194,16 @@ function buildBody(root, o, live, detail) {
   // 목: 턱 아래로 또렷이 보이는 피부색 기둥. 위쪽은 머리 안으로 넓게 퍼지며 스며듦 (맨몸은 몸통과 한 조각이라 따로 만들지 않는다)
   if (!style.bare) {
     const neckMat = skinMat(flatSkin(o.skin));
-    // 머리 속으로 들어가는 위쪽 끝은 외곽선 없이 (턱 밑에 고리가 그어지지 않게)
-    fadeLine(mesh(lathe([...NECK, [0.041, NECK_Y - 0.03]], 32), neckMat, torso, '목'), (x, y) => smooth(HEAD_Y - 0.186, HEAD_Y - 0.174, y));
+    // 머리 속으로 들어가는 위쪽 끝, 옷 속으로 들어가는 아래쪽 끝은 외곽선 없이
+    // (턱 밑·옷 목 구멍에 고리가 그어지지 않게: 목 껍질이 목 구멍보다 굵어 구멍 둘레에 가는 줄로 비친다)
+    fadeLine(mesh(lathe([...NECK.slice(0, 4), [0.039, NECK_Y - 0.03]], 56), neckMat, torso, '목'), // 아래로 곧게 한 줄기로: 단면이 꺾이거나 되돌아가는 곳에 외곽선이 접혀 목에 가로줄이 생긴다
+      (x, y) => {
+        // 옷 목 끝(SHIRT_TOP 목 밑동, 목에 바짝 붙어 있다) 바로 위에서 선을 거둔다: 옷 속에 남으면 목 뒤에 각진 줄로 비친다
+        const neckRim = SHIRT_TOP[SHIRT_RIM_RAW][1] * TY;
+        const off = Math.max(smooth(HEAD_Y - 0.186, HEAD_Y - 0.174, y), smooth(neckRim + 0.008, neckRim, y));
+        // 목이 턱 쪽으로 벌어지기 시작하는 오목한 곳: 외곽선이 접혀 목 앞에 가로줄이 생긴다 → 정면을 향한 곳만 지운다 (noLine 음수 · toon.js)
+        return off > 0 ? off : y > HEAD_Y - 0.204 ? -1 : 0;
+      });
   }
 
   // 머리 (목 위)
@@ -976,15 +1228,19 @@ function buildBody(root, o, live, detail) {
 
   // 팔: 어깨 → 팔꿈치 → 손
   const sleeveMat = clothMat(
-    clothTexture('sleeve', top, { stitches: outfit === 'tee' ? [0.74] : [], ao: [[0, 0.92], [0.15, 1], [0.8, 1], [0.9, 0.95], [1, 0.62]] }),
-    clothBump('sleeve', [0.78]),
+    clothTexture('sleeveTop', top, { stitches: [], /* 소매 끝 바느질 점 없이 · 어깨 쪽은 몸판과 같은 밝기(어둡게 하면 어깨에 경계가 보인다) */ ao: [[0, 1], [0.8, 1], [0.9, 0.95], [1, 0.62]] }),
+    outfit === 'tee' ? clothBump('sleeveTee', []) : clothBump('sleeve', [0.78]), // 기본 티 소매는 바느질 결도 없이
   );
+  // 소매 안쪽 면도 그린다: 한 면만 그리면 소매 구멍으로 안을 들여다볼 때 안쪽 면이 비어 그 너머 외곽선 껍질(검정)이 보인다
+  sleeveMat.side = THREE.DoubleSide;
   const plainMat = clothMat(clothTexture('plain', top), clothBump('plain'));
   const innerMat = style.inner ? clothMat(clothTexture('plain', accent), clothBump('plain')) : plainMat;
   const handMat = skinMat(flatSkin(o.skin));
-  const armMat = handMat;
+  const armMat = style.paint ? paintWear(skinMat(flatSkin(o.skin)), WEAR_ARM(0.074), top, shade(top, 0.82)) : handMat;
+  const capMat = style.paint ? paintWear(skinMat(flatSkin(o.skin)), '', top, top) : handMat;
   const long = style.sleeve === 'long' || style.inner; // 손목까지 덮는가
   const rE = style.inner ? 0.025 : 0.0268; // 긴소매의 팔꿈치 굵기 (이너는 겉 반팔 속으로 들어가게 더 가늘다)
+  const sleeveLen = outfit === 'tee' ? 0.074 : outfit === 'street' ? 0.1 : 0.084; // 반팔 길이: 오버핏은 팔꿈치를 살짝 덮을 만큼 길게
   for (const s of [-1, 1]) {
     const arm = new THREE.Group();
     arm.position.set(s * SHOULDER.x, SHOULDER.y, 0);
@@ -995,10 +1251,20 @@ function buildBody(root, o, live, detail) {
     // 소매: 팔과 같은 축·같은 기울기의 곧은 원뿔대. 어깨 위로 솟는 둥근 캡 없이 납작한 윗면은 몸통 곡면 속에 묻히고,
     // 어깨에서 소매 끝까지 일직선으로 떨어진다 (팔 관절에 붙어 있어 팔을 어떻게 움직여도 기울기가 같다)
     if (style.sleeve === 'short') {
-      const len = outfit === 'tee' ? 0.074 : 0.084; // 오버핏은 팔꿈치 바로 위까지
-      const r = CAP_R + 0.05 * len;
-      fadeLine(mesh(lathe([...SHOULDER_CAP, [r, -len], [r - 0.003, -len - 0.0008], [r - 0.0045, -len + 0.007]], 48),
-        sleeveMat, arm, '소매'), capLine(s));
+      const len = sleeveLen;
+      const big = outfit === 'street' ? 1.3 : 1; // 오버핏: 어깨 마감·소매통을 크게
+      const r = (CAP_R + 0.05 * len) * big;
+      const cap = SHOULDER_CAP.map(([a, b]) => [a * big, b * (big > 1 ? 0.85 : 1)]); // 오버핏은 옆으로만 넓히고 위로는 낮춰 어깨선을 따라 흘러내리게 (위로 키우면 어깨가 솟는다)
+      // 소맷부리 안쪽으로 접혀 올라간 테두리는 외곽선 없이: 껍질이 팔 쪽으로 밀려 나와 소매 밑 팔에 줄로 비친다
+      // 소맷부리 끝은 둥글게 말아 뭉툭하게 (각진 모서리는 가위로 자른 것처럼 보인다)
+      const hem = [0, 30, 60, 90, 120, 150, 180].map((d) => { const a = (d * PI) / 180; return [r - 0.0022 + 0.0022 * Math.cos(a), -len + 0.0022 - 0.0028 * Math.sin(a)]; });
+      fadeLine(mesh(lathe([...cap, [r, -len + 0.004], ...hem, [r - 0.005, -len + 0.007]], 48),
+        sleeveMat, arm, '소매'), (x, y, z) => {
+        if (y < -0.05 && Math.hypot(x, z) < r - 0.0035) return 1;
+        // 소맷부리 밑 테두리: 정면을 향한 곳만 지운다 (noLine 음수 · toon.js). 위·아래에서 보면 소매 밑 팔에 굵은 줄로 비친다
+        if (y < -len + 0.003) return -1;
+        return shortCapLine(s)(x, y);
+      });
     }
     if (long) {
       // 긴소매: 어깨에서 손목까지 한 통 (팔꿈치에서 통째로 휜다)
@@ -1017,15 +1283,29 @@ function buildBody(root, o, live, detail) {
     } else {
       // 윗팔~아래팔 한 통: 팔꿈치에서 통째로 휘고, 손목에서 손과 같은 굵기로 끝난다
       // 어깨 쪽(몸통 속)과 손목 쪽(손 속) 끝은 외곽선 없이 이어진다
-      fadeLine(limb([[0.0205, -0.034], [0.021, -0.06], [0.0215, -0.09], [0.0218, -0.11], [0.0225, -0.135], [0.0232, -0.155], [0.0238, -0.168]], 24, handMat, arm, elbow, '팔'),
-        (x, y) => Math.max(smooth(-0.05, -0.036, y), smooth(-0.15, -0.165, y)));
+      const armPts = [[0.0205, -0.034], [0.021, -0.06], [0.0215, -0.09], [0.0218, -0.11], [0.0225, -0.135], [0.0232, -0.155], [0.0238, -0.168]];
+      const armMesh = limb(armPts, 24, armMat, arm, elbow, '팔');
+      fadeLine(armMesh,
+        (x, y) => {
+          // 위: 반팔 속에 든 팔은 소매 끝 바로 위부터 외곽선 없이 (소매 구멍 안에서 팔 둘레 선이 고리처럼 비친다)
+          const top = style.sleeve === 'short' ? smooth(-sleeveLen - 0.006, -sleeveLen + 0.004, y) : smooth(-0.05, -0.036, y);
+          // 아래: 손 속에 드는 끝은 정면을 향한 곳만 지운다 (noLine 음수 · toon.js): 다 그리면 그 둘레가 손등에 가로줄로 비치고,
+          // 다 지우면 손목 옆 윤곽 선이 끊긴다
+          if (top > 0) return top;
+          return -smooth(-0.112, -0.128, y);
+        });
       // 맨몸: 소매 대신 같은 둥근 어깨를 피부로 (몸통과 맞닿는 안쪽은 외곽선 없이)
-      if (style.bare) fadeLine(mesh(lathe([...SHOULDER_CAP, [0.0222, -0.05]], 48), handMat, arm, '어깨'), capLine(s));
+      if (style.bare) {
+        const capGeo = lathe([...SHOULDER_CAP, [0.0222, -0.05]], 48);
+        fadeLine(mesh(capGeo, capMat, arm, '어깨'), capLine(s));
+      }
     }
     const hand = new THREE.Group();
     hand.position.y = -0.078;
     elbow.add(hand);
-    fadeLine(mesh(mittenGeometry(), handMat, hand, '손'), (x, y) => smooth(-0.012, 0.002, y)); // 손목 쪽 끝은 외곽선 없이
+    // 손이 팔에서 나오는 손목 둘레: 외곽선을 '정면을 향한 곳만' 지운다 (noLine 음수 = 보는 방향 따라 · toon.js).
+    // 다 지우면 손목 옆(윤곽) 선이 끊기고, 다 그리면 그 둘레 껍질이 팔 앞에 가로줄로 비친다
+    fadeLine(mesh(mittenGeometry(), handMat, hand, '손'), (x, y, z) => (y > -0.03 && Math.hypot(x, z) < 0.0245 ? 1 : -smooth(-0.03, -0.006, y))); // 팔 굵기 안쪽(팔 속)은 아예 지운다 (손끝 쪽 가운데는 남긴다)
     // 손목: 도구를 쥐느라 손을 크게 꺾어도 아래팔과 손 사이가 벌어지지 않게
     mesh(ellipsoid(0.024, 0.024, 0.024, 16), handMat, hand, '손목').userData.noOutline = true; // 팔과 손 사이를 메우는 속 조각
     // 도구 소켓: 주먹 한가운데 (equipment.js 가 여기에 도구를 붙인다)
@@ -1043,6 +1323,8 @@ function buildBody(root, o, live, detail) {
   if (bottom !== 'skirt') tuckFront(hips, torso, 0.058, bottom === 'bare' ? 0.045 : 0.051);
   slimBody(hips, torso, P);
   bendWaist(root, hips, torso);
+  blendSleeveNormals(torso, P);
+  evenNeckNormals(torso);
   bindLimbs(root);
   for (const j of Object.values(P)) if (j.isObject3D) j.userData.rest = j.position.clone(); // colliders(배열)는 관절이 아님
   return P;
@@ -1051,6 +1333,108 @@ function buildBody(root, o, live, detail) {
 // ───────────── 몸통·다리 가늘게 ─────────────
 // 다 만든 몸통·바지·다리 조각을 가로·앞뒤로 줄인다. 목둘레 위(목·넥라인)는 목 굵기 그대로 두고 그 아래로 서서히 줄여
 // 목에서 어깨로 이어지는 선이 끊기지 않는다. 신발과 팔·머리는 건드리지 않는다.
+// 반소매 어깨 마감이 몸판에서 솟아 나오는 자리는 면 방향이 뚝 꺾여, 어깨에 소매를 따로 끼운 듯한 경계선이 보인다.
+// 몸판에 닿아 있는 소매 점은 가장 가까운 몸판 점의 면 방향을 빌려 와, 빛이 몸판과 같이 떨어져 한 장의 천처럼 이어지게 한다.
+// 목둘레가 목으로 솟는 비탈은 면 방향이 크게 바뀌어, 목 한쪽만 진하게(또는 밝게) 얼룩진다.
+// 목 끝에서 어깨 쪽 2.8cm 까지는 같은 세로줄에서 그 아래 점의 면 방향을 빌려 와 어깨 윗면과 같은 밝기로 고르게 한다.
+function evenNeckNormals(torso) {
+  const shirt = torso.children.find((c) => c.isMesh && c.name === '상의');
+  const at = shirt?.userData.neckAt;
+  if (!at) return;
+  const n = shirt.userData.profN, rimT = shirt.userData.rimT, T = rimT + 0.028;
+  const nm = shirt.geometry.attributes.normal, a = new THREE.Vector3(), b = new THREE.Vector3();
+  for (let v = 0; v < nm.count; v++) {
+    const t = at[v];
+    if (t >= T) continue; // 목 속으로 접힌 자락까지 같은 밝기로
+    // 같은 세로줄(lathe 한 줄 = 연속한 n 개)에서 t 가 T 에 가장 가까운 점
+    const base = v - (v % n);
+    let bj = -1, bd = Infinity;
+    for (let j = base; j < base + n; j++) { const d = Math.abs(at[j] - T); if (d < bd) { bd = d; bj = j; } }
+    const w = smooth(T, rimT + 0.008, t);
+    a.fromBufferAttribute(nm, v).lerp(b.fromBufferAttribute(nm, bj), w).normalize();
+    nm.setXYZ(v, a.x, a.y, a.z);
+  }
+  nm.needsUpdate = true;
+}
+function blendSleeveNormals(torso, P) {
+  const shirt = torso.children.find((c) => c.isMesh && c.name === '상의');
+  if (!shirt) return;
+  torso.updateMatrixWorld(true);
+  const sp = shirt.geometry.attributes.position, sn = shirt.geometry.attributes.normal;
+  const toTorso = new THREE.Matrix4(), toLocal = new THREE.Matrix3(), v = new THREE.Vector3(), nb = new THREE.Vector3(), n = new THREE.Vector3();
+  const torsoInv = torso.matrixWorld.clone().invert();
+  // 몸판 점 중 어깨 근처만 추려 둔다 (찾는 데 드는 시간을 줄인다)
+  const near = [];
+  for (let i = 0; i < sp.count; i++) if (sp.getY(i) > SHOULDER.y - 0.06 && Math.abs(sp.getX(i)) > 0.03) near.push(i);
+  for (const s of ['R', 'L']) {
+    const arm = P[`shoulder${s}`];
+    const sleeve = arm?.children.find((c) => c.isMesh && c.name === '소매');
+    if (!sleeve) continue;
+    toTorso.multiplyMatrices(torsoInv, sleeve.matrixWorld);
+    toLocal.getNormalMatrix(toTorso).invert(); // 몸통 기준 방향 → 소매 기준 방향
+    const p = sleeve.geometry.attributes.position;
+    // 모양부터 잇는다: 소매 어깨 마감(공 모양)이 몸판 어깨 비탈과 만나는 곳은 윤곽이 꺾여 소매를 따로 끼운 듯 끊긴다.
+    // 몸판 속에 묻힌 점은 몸판 겉면까지 밀어내고, 겉면 가까이는 부드럽게 둥글려(부드러운 최댓값) 어깨 비탈이 그대로 소매로 흘러가게 한다
+    const toArm = toTorso.clone().invert(), q = new THREE.Vector3(), qn = new THREE.Vector3();
+    const K = 0.012, OFF = 0.0015;
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(toTorso);
+      const lift = smooth(SHOULDER.y - 0.04, SHOULDER.y - 0.012, v.y); // 겨드랑이 쪽은 건드리지 않는다
+      if (lift <= 0) continue;
+      let best = Infinity, bi = -1;
+      for (const j of near) {
+        const d = (sp.getX(j) - v.x) ** 2 + (sp.getY(j) - v.y) ** 2 + (sp.getZ(j) - v.z) ** 2;
+        if (d < best) { best = d; bi = j; }
+      }
+      if (bi < 0) continue;
+      q.fromBufferAttribute(sp, bi);
+      qn.fromBufferAttribute(sn, bi).normalize();
+      const d = v.clone().sub(q).dot(qn); // 몸판 겉면에서 바깥으로 얼마나 떨어졌나 (음수 = 몸판 속)
+      const h = Math.max(K - Math.abs(d - OFF), 0) / K;
+      let dm = Math.max(d, OFF) + h * h * K * 0.25; // 부드러운 최댓값(d, OFF): 만나는 곳을 K 폭으로 둥글린다
+      // 목 쪽(관절 안쪽)으로 갈수록 소매가 몸판 겉면으로 잦아든다: 소매가 몸판보다 부풀어 있으면(오버핏) 몸판 윤곽이 끝나는 자리
+      // 바깥에서 소매 윤곽이 따로 시작해 어깨선에 계단이 진다
+      const inward = smooth(-0.008, -0.018, Math.abs(v.x) - SHOULDER.x); // (몸 기준 가로 자리: 몸판 선의 jx 보다 BODY_K 만큼 안쪽)
+      dm = OFF + (dm - OFF) * (1 - inward);
+      if (Math.abs(dm - d) < 1e-6) continue;
+      v.addScaledVector(qn, (dm - d) * lift).applyMatrix4(toArm);
+      p.setXYZ(i, v.x, v.y, v.z);
+    }
+    sleeve.geometry.computeVertexNormals();
+    const nm = sleeve.geometry.attributes.normal;
+    for (let i = 0; i < p.count; i++) {
+      if (p.getY(i) < -0.04) continue; // 어깨 마감 근처만
+      v.fromBufferAttribute(p, i).applyMatrix4(toTorso);
+      let best = Infinity, bi = -1;
+      for (const j of near) {
+        const d = (sp.getX(j) - v.x) ** 2 + (sp.getY(j) - v.y) ** 2 + (sp.getZ(j) - v.z) ** 2;
+        if (d < best) { best = d; bi = j; }
+      }
+      if (bi < 0) continue;
+      const w = smooth(0.02, 0.004, Math.sqrt(best)); // 몸판에 가까울수록 몸판 방향을 많이
+      if (w <= 0) continue;
+      nb.fromBufferAttribute(sn, bi).applyMatrix3(toLocal).normalize();
+      n.fromBufferAttribute(nm, i).lerp(nb, w).normalize();
+      nm.setXYZ(i, n.x, n.y, n.z);
+    }
+    nm.needsUpdate = true;
+    // 몸판에 붙은 소매 어깨의 앞·뒷면은 외곽선을 지운다: 몸판과 만나는 얕은 골에서 껍질이 짧은 줄로 비친다.
+    // 위를 향한 면(정면에서 본 어깨 윤곽)은 남긴다
+    const nlA = sleeve.geometry.attributes.noLine;
+    if (nlA) {
+      const nmT = new THREE.Matrix3().getNormalMatrix(toTorso);
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i).applyMatrix4(toTorso);
+        const lift = smooth(SHOULDER.y - 0.06, SHOULDER.y - 0.03, v.y);
+        if (lift <= 0 || nlA.getX(i) < 0) continue;
+        n.fromBufferAttribute(nm, i).applyMatrix3(nmT).normalize();
+        const k = lift * smooth(0.006, -0.01, Math.abs(v.x) - SHOULDER.x) * smooth(0.3, 0.6, Math.abs(n.z));
+        nlA.setX(i, Math.max(nlA.getX(i), k));
+      }
+      nlA.needsUpdate = true;
+    }
+  }
+}
 function bakeScale(c, k) {
   c.updateMatrix();
   const g = c.geometry.applyMatrix4(c.matrix); // 놓인 자리·기울기를 정점에 넣고 부모 기준으로 줄인다
@@ -1422,16 +1806,18 @@ function buildHat(head, o, hat) {
 // 바닥 가장자리는 둘레를 한 바퀴 같은 반지름으로 둥글게 깎아 옆에서 봐도 발끝이 둥글다. 바닥은 신발 밑창과 같은 높이(-0.0485)
 // (높이는 발목 관절 기준)
 const BARE_SOLE = -0.0485;
-const BARE_FILLET = 0.013; // 바닥 둘레를 깎는 반지름
+const BARE_FILLET = 0.01; // 바닥 둘레를 깎는 반지름
 // 이 높이(정강이 아래쪽)부터 발등이 나오기 시작한다. 발목에서 급히 꺾이면 오목한 꺾임에서 외곽선 껍질이 접혀 발등에 가로줄로 비친다
-const BARE_TOP = 0.03;
+const BARE_TOP = 0.012;
 // base: 그 높이의 원래 굵기 (다리 통이면 다리 굵기 그대로에서 시작해 이음매가 없다)
 function bareFootRing(y, base = 0.036, top = BARE_TOP) {
   const t = Math.min(1, Math.max(0, (top - y) / (top - (BARE_SOLE + BARE_FILLET))));
   const e = t * t * (3 - 2 * t);
+  const s0 = Math.min(1, t / 0.8); // 발목에서 꺾이는 곳: 처음엔 살살 나오다 비탈로 이어져 각지지 않게
+  const ef = (1 - Math.pow(1 - t, 1.8)) * s0 * s0 * (3 - 2 * s0); // 발 앞: 발목 바로 아래에서 낮게 시작해 완만한 비탈로 길게 나온다 (고르게 부풀면 신발처럼 두툼하다)
   const u = Math.min(1, Math.max(0, (BARE_SOLE + BARE_FILLET - y) / BARE_FILLET));
   const d = BARE_FILLET * (1 - Math.sqrt(1 - u * u)); // 바닥 둘레 둥근 깎기
-  return { front: base + 0.05 * e - d, back: base + 0.007 * e - d, half: base + 0.004 * e - d };
+  return { front: base + 0.043 * ef - d, back: base + 0.007 * e - d, half: base - 0.006 * e - d, wide: 0.012 * ef }; // half: 뒤꿈치·옆 반폭 · wide: 발 앞(발가락 뿌리)이 그만큼 더 넓다
 }
 // 발 단면을 놓을 높이들 (바닥 둘레 깎기는 촘촘하게)
 function bareFootYs(top = BARE_TOP) {
@@ -1448,8 +1834,17 @@ function bareFootShape(p, dy = 0, top = BARE_TOP) {
     const x = p.getX(i), z = p.getZ(i), r = Math.hypot(x, z);
     if (r < 1e-6) continue; // 발바닥·윗단 한가운데
     const R = bareFootRing(y, r, top);
-    p.setX(i, (x / r) * R.half);
-    p.setZ(i, (z / r) * (z > 0 ? R.front : R.back));
+    let cx = x / r, cz = z / r;
+    if (z > 0) {
+      // 발 앞 단면은 둥근 네모 쪽으로: 길쭉한 타원 그대로면 위에서 볼 때 발끝이 뾰족하다 (발목 쪽은 둥근 그대로)
+      const k = 2 / (2 + 1.6 * Math.min(1, Math.max(0, (R.front - R.half) / 0.03)));
+      cx = Math.sign(cx) * Math.pow(Math.abs(cx), k);
+      cz = Math.pow(cz, k);
+    }
+    // 실제 발처럼 뒤꿈치는 좁고 앞으로 갈수록 넓어진다 (옆(cz=0)에서 꺾임 없이 시작해 매끄럽게 넓어진다)
+    const w = z > 0 ? cz * cz * (3 - 2 * cz) : 0;
+    p.setX(i, cx * (R.half + R.wide * w));
+    p.setZ(i, cz * (z > 0 ? R.front : R.back));
   }
 }
 // 맨다리 통에 이어 붙인 발: 발 모양으로 다듬고, 발목 둘레에서 무릎 뼈 → 발목 뼈로 섞어 발을 꺾어도 한 덩어리로 휜다
@@ -1629,8 +2024,8 @@ function buildOtherShoe(foot, o, style, covered) {
 export const PRESETS = {
   boy: {
     skin: '#ffd3b4', nose: '#ff8a62', noseStyle: 'classic', mouthStyle: 'classic', hair: 'side', hairColor: '#a65a2e', iris: '#6a4a33', lash: false, eyeStyle: 'basic',
-    top: '#f3efe6', bottom: 'shorts', bottomColor: '#3f5f8f', shoes: null, shoeStyle: null, // 신발 없음 = 맨발
-    plaid: ['#e7b74a', '#b9502f', '#3a2a22'], collar: null, crown: false, glasses: false, backpack: false,
+    top: '#ffffff', bottom: 'shorts', bottomColor: '#3f5f8f', shoes: null, shoeStyle: null, // 신발 없음 = 맨발
+    plaid: null, collar: null, crown: false, glasses: false, backpack: false, // 허리에 묶는 체크셔츠는 기본에서 뺐다
     outfit: 'tee', hat: 'none',
   },
   girl: {
@@ -1688,6 +2083,7 @@ const FACE_KEYS = ['skin', 'nose', 'iris', 'lash', 'eyeStyle', 'noseStyle', 'mou
 
 // texScale: 표정 텍스처 해상도 배율 (마을처럼 여러 명이 동시에 보일 때는 낮춰 메모리를 아낀다)
 // hairSegs: 머리 곡면 해상도 (기본 720, 마을은 낮춤) · segScale: 몸 곡면 칸 수 배율 (마을은 0.5)
+const BODY_LINE = 0.005; // 주민 몸 외곽선 굵기
 export function createVillager(options = {}, { texScale = 1, hairSegs = 720, segScale = 1 } = {}) {
   const detail = { hairSegs };
   const o = { ...PRESETS.boy, ...options };
@@ -1722,6 +2118,14 @@ export function createVillager(options = {}, { texScale = 1, hairSegs = 720, seg
     SEG = segScale;
     rig = buildBody(root, o, live, detail);
     SEG = 1;
+    // 외곽선 굵기를 몸 전체 고르게: 큰 부위(얼굴·몸통·다리)는 0.012, 팔은 0.0085 처럼 크기 따라 들쭉날쭉하던 것을 BODY_LINE 으로 맞춘다
+    // (코·단추처럼 작은 부품은 크기에 맞춰 그보다 가늘게 · 따로 정한 부품은 그대로)
+    root.traverse((m) => {
+      if (!m.isMesh || m.userData.outlineWidth !== undefined) return;
+      if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+      const w = m.geometry.boundingSphere.radius * 0.12;
+      m.userData.outlineWidth = w < 0.0035 ? w : BODY_LINE; // 손·귀·소맷부리·발목도 팔·몸과 같은 굵기 (다르면 이음매에서 선이 턱져 끊겨 보인다)
+    });
     rig.root = root;
     attachEquipment(rig, state.equipment, state.stone.has(state.equipment));
   }

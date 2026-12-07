@@ -47,12 +47,10 @@ const glowMat = (c, o = 1) => { const k = `${c}|${o}`; if (!glowMats.has(k)) glo
 function decorParts(id) {
   const parts = [], fx = [], glow = [], movers = []; // movers: 따로 움직이는 조각 (그네 줄·시소 판), at 은 도는 축 자리
   switch (id) {
-    case 'bench_log': // 반 가른 통나무 + 그루터기 다리 둘
-      parts.push(paint(new THREE.CylinderGeometry(0.2, 0.2, 1.45, 12, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(Math.PI / 2).translate(0, 0.36, 0), C.log));
+    case 'bench_log': // 반 가른 통나무 (잘린 면이 위로 · 둥근 면이 아래로) + 그루터기 다리 둘
+      parts.push(paint(new THREE.CylinderGeometry(0.2, 0.2, 1.45, 12, 1, false, 0, Math.PI).rotateZ(-Math.PI / 2).translate(0, 0.36, 0), C.log));
       parts.push(box(1.45, 0.02, 0.4, 0, 0.365, 0, C.logEnd));
-      for (const sx of [-0.5, 0.5]) parts.push(cyl(0.15, 0.36, sx, 0.18, 0, C.logDark, { r2: 0.13 }));
-      parts.push(ball(0.09, 0.62, 0.38, 0.06, C.leaf, 0.4)); // 이끼 한 줌
-      break;
+      for (const sx of [-0.5, 0.5]) parts.push(cyl(0.15, 0.36, sx, 0.18, 0, C.logDark, { r2: 0.13 }));      break;
     case 'stool_stump': // 낮은 그루터기 셋 + 가운데 납작한 돌 탁자
       for (const [x, z] of [[0, 0.55], [-0.48, -0.28], [0.48, -0.28]]) {
         parts.push(cyl(0.2, 0.4, x, 0.2, z, C.log, { r2: 0.18 }), cyl(0.17, 0.02, x, 0.41, z, C.logEnd));
