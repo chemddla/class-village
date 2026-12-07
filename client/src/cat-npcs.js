@@ -28,7 +28,7 @@ export const CATS = [
   { coat: 'cheese', name: '치즈', angle: 0.3, likes: ['chop', 'shake'] },
   { coat: 'gray', name: '고등어', angle: 1.55, likes: ['fish', 'fish'] }, // 고등어는 역시 낚시
   { coat: 'siamese', name: '샴', angle: 2.8, likes: ['gather', 'water'] },
-  { coat: 'russian', name: '러시안블루', angle: 4.05, likes: ['mine', 'chop'] },
+  { coat: 'russian', name: '러블', angle: 4.05, likes: ['mine', 'chop'] },
   { coat: 'black', name: '턱시도', angle: 5.3, likes: ['water', 'gather'] },
 ];
 
