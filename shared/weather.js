@@ -24,7 +24,7 @@ export function phaseOf(tod) {
   return PHASES[PHASES.length - 1];
 }
 
-// 날씨: weight 고를 확률(상대값) · last 한 번 이어지는 시간 [최소, 최대] (초, 실제 서버. 테스트 서버는 1/4)
+// 날씨: weight 고를 확률(상대값) · last 한 번 이어지는 시간 [최소, 최대] (초, 실제 서버·테스트 서버 같음)
 export const WEATHERS = [
   { id: 'clear', name: '맑음', icon: '☀️', weight: 5, last: [6 * 60, 12 * 60] },
   { id: 'rain', name: '비', icon: '🌧️', weight: 2, last: [3 * 60, 6 * 60] },
@@ -41,5 +41,5 @@ export function pickWeather(now, rand = Math.random) {
   for (const w of pool) if ((r -= w.weight) < 0) return w;
   return pool[0];
 }
-// 그 날씨가 이어질 시간 (초)
-export const weatherLast = (w, test, rand = Math.random) => (w.last[0] + rand() * (w.last[1] - w.last[0])) * (test ? 0.25 : 1);
+// 그 날씨가 이어질 시간 (초). 테스트 서버도 줄이지 않는다 (너무 자주 바뀌어 어지러웠음)
+export const weatherLast = (w, test, rand = Math.random) => w.last[0] + rand() * (w.last[1] - w.last[0]);
