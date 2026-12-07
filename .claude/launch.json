@@ -81,6 +81,65 @@
         "VITE_GAME_PORT": "2585"
       },
       "port": 5185
+    },
+    {
+      "name": "village-cats",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "concurrently",
+        "node server/index.js",
+        "vite client --host --port 5183 --strictPort"
+      ],
+      "env": {
+        "GAME_PORT": "2583",
+        "VITE_GAME_PORT": "2583"
+      },
+      "port": 5183
+    },
+    {
+      "name": "village-ranch",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "concurrently",
+        "node server/index.js",
+        "vite client --host --port 5189 --strictPort"
+      ],
+      "env": {
+        "GAME_PORT": "2589",
+        "VITE_GAME_PORT": "2589",
+        "DATA_DIR": "C:/Users/USER/AppData/Local/Temp/claude/8b5b6de8f4f8785e/bcea2dc9-7978-466a-8195-f4258bcf598e/scratchpad/ranchdata"
+      },
+      "port": 5189
+    },
+    {
+      "name": "village-duel",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "concurrently",
+        "node server/index.js",
+        "vite client --host --port 5187 --strictPort"
+      ],
+      "env": {
+        "GAME_PORT": "2587",
+        "VITE_GAME_PORT": "2587",
+        "DATA_DIR": "C:/Users/USER/AppData/Local/Temp/claude/1acd48e476cc3cc8/ff958e96-b256-431c-8b75-d2f3c211927c/scratchpad/duel-data"
+      },
+      "port": 5187
+    },
+    {
+      "name": "village-probe",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "preview",
+        "client",
+        "--outDir",
+        "C:/Users/USER/AppData/Local/Temp/claude/s/008274679689/scratchpad/probe-dist",
+        "--port",
+        "5179",
+        "--strictPort"
+      ],
+      "port": 5179
     }
   ]
 }

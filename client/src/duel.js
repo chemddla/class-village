@@ -2,10 +2,9 @@
 // 규칙·맵은 shared/duel.js, 판 진행은 server/duel.js. 놀이 고르기 창(#play-panel)은 race.js 와 함께 쓴다
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { PORTAL, HALF } from '../../shared/world.js';
-import { ARENA, COVERS, DUEL_SLOT_X, DUEL_TEAM_MAX, DUEL_KINDS, DUEL_TDM, duelTeamOk, DUEL_WIN, DUEL_AMMO, DUEL_PRIZE, DUEL_HP, TEAM, duelSlot, duelExit } from '../../shared/duel.js';
+import { HALF } from '../../shared/world.js';
+import { ARENA, COVERS, DUEL_SLOT_X, DUEL_TEAM_MAX, DUEL_KINDS, DUEL_TDM, duelTeamOk, DUEL_WIN, DUEL_AMMO, DUEL_PRIZE, DUEL_HP, TEAM, duelSlot } from '../../shared/duel.js';
 import { paint, vertexColorToon, addOutline, windToon } from './materials.js';
-import { buildPortal } from './portal.js';
 import { stoneGeometry, shadeFacets } from './props.js';
 
 // 게임 방식 설명 (방 목록 · 대기 창)
@@ -369,12 +368,6 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
   const arenas = buildArenas();
   group.add(arenas.ground, ...arenas.slots);
   const labels = [];
-  const exits = DUEL_SLOT_X.map((_, k) => {
-    const portal = buildPortal(duelExit(k));
-    group.add(portal.group, portal.label);
-    labels.push(portal.label);
-    return portal;
-  });
   scene.add(group);
 
   const panel = document.getElementById('play-panel');
@@ -401,7 +394,7 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
   let hold = null; // 3·2·1 동안 서 있는 자리
   let shown = '';
   let roomShown = '';
-  const sent = { here: false, exit: false };
+  const sent = { here: false };
   const send = (type, msg) => getRoom()?.send(type, msg);
   const mySid = () => getRoom()?.sessionId;
   const memberOf = (sid) => st?.members.find((m) => m[0] === sid);
@@ -487,7 +480,7 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
   const watch = () => (down() ? st.members.find((m) => m[2] === mine()[2] && m[0] !== mySid() && m[4] > 0)?.[0] : undefined);
 
   function hudText() {
-    if (!st) return '🏹 활쏘기 대결<br><small>방이 없어요. 포탈로 마을에 돌아가요</small>';
+    if (!st) return '🏹 활쏘기 대결<br><small>방이 없어요. Esc 메뉴에서 나가요</small>';
     if (st.ph === 'lobby') return '';
     const sec = Math.max(0, Math.ceil((endAt - performance.now()) / 1000));
     if (st.kind === 'tdm') return tdmText(sec);
@@ -554,10 +547,7 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
         if (m.ph === 'fight' && was !== 'fight') toast('🏹 시작! 상대 팀을 맞혀요!');
       });
     },
-    update(t) {
-      if (group.visible) for (const p of exits) p.update(t);
-    },
-    // 매 장면 (내가 움직인 뒤): 대기 창 · 점수판 · 3·2·1 동안 제자리 · 나가는 포탈
+    // 매 장면 (내가 움직인 뒤): 대기 창 · 점수판 · 3·2·1 동안 제자리
     step(me) {
       const k = duelSlot(me.x, me.z);
       const here = k >= 0;
@@ -573,12 +563,7 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
       const text = here ? hudText() : '';
       hud.classList.toggle('hidden', !text);
       if (text !== shown) { hud.innerHTML = text; shown = text; }
-      if (!here) { sent.exit = false; return; }
-      if (st?.ph === 'ready') { hold ??= { x: me.x, z: me.z }; me.setPose(hold.x, hold.z, me.targetRot); }
-      const e = duelExit(duelSlot(me.x, me.z));
-      const atExit = Math.hypot(me.x - e.x, me.z - e.z) < PORTAL.reach;
-      if (atExit && !sent.exit) send('duelLeave');
-      sent.exit = atExit;
+      if (here && st?.ph === 'ready') { hold ??= { x: me.x, z: me.z }; me.setPose(hold.x, hold.z, me.targetRot); }
     },
     phase: () => (st ? st.ph : null),
     info: () => (st ? { name: st.name, kind: DUEL_KINDS[st.kind] ?? '' } : null), // 메뉴에 보일 방 이름 · 게임 방식

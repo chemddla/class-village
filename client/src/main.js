@@ -11,6 +11,7 @@ import { BUILDINGS, CRAFTED, CRAFT_BY_ID, onNewBridge, BRIDGE_PLOTS, bridgeX, bu
 import { createBuildSites, renderBuildPanel, renderProgress, nearSite } from './build.js';
 import { createCounter, createWorkbench, renderShopPanel, renderMakePanel, createTutorial, tutAdvance, tutGo, TUT, TUT_XP, fmtC } from './shop.js';
 import { renderFurnPanel, houseIcon, createHomes, renderHomePanel, createRoomView, renderDecoPanel } from './home.js';
+import { DAILY } from '../../shared/daily.js';
 import { HOUSE_ITEMS, TREES, nearLot, houseSolid, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestOpen, SALON_LOT, SALON_CHAIRS, SALON_CHAIR_R, salonChairNear, CLOTHES_LOT, VISITS, visitOf, inFitting, FITTING, FIT_AT, FIT_DOOR, displayNear, nearFurn } from '../../shared/house.js';
 import { CLOTH_BY_ID, clothesDay, clothesStock, clothList, wearLook, origList } from '../../shared/clothes.js';
 import { createClothesView, renderMannequin, renderFitting, renderWardrobe } from './clothes.js';
@@ -419,7 +420,7 @@ document.addEventListener('pointerlockchange', () => {
   if (fpsOn() && !fpsMenuOpen()) openFpsMenu();
 });
 addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape' || !fpsOn() || document.pointerLockElement || performance.now() - fpsUnlockAt < 400) return; // 잡기가 풀리며 같이 온 Esc 는 무시
+  if (e.key !== 'Escape' || !onArena || document.pointerLockElement || performance.now() - fpsUnlockAt < 400) return; // 잡기가 풀리며 같이 온 Esc 는 무시
   if (fpsMenuOpen()) closeFpsMenu(); else openFpsMenu();
 });
 
@@ -775,6 +776,7 @@ function hitFx(char, action) {
       if (h && char === me) reportHit(m, h, char.x, char.z, k);
       return h && { ...h, k, em };
     }).filter(Boolean) : [];
+    if (char === me && monHits.length) wearTool(meleeWeapon); // 무기 내구도: 몬스터를 맞힌 휘두르기 한 번에 1
     // 곤충: 휘두른 범위 안에 있으면 놀라 날아간다 (내가 휘둘렀을 때만 서버에 알림)
     if (action === 'clubSmash' && char === me) spookBugs((b) => b.y - gy < 2.2 && hits(char.x, char.z, char.targetRot, b.x, b.z));
     if (monHits.length) {
@@ -1005,7 +1007,7 @@ function arrowHit(a, from, mine) {
     k = rollHit(mine, mon.stats);
     em = elemOn(mon); // 화살은 무속성
     m = mon.tryHit(bx, bz, (mx, mz) => Math.hypot(mx - x, mz - z) < ARROW_HIT_R, mine, k * dmgRoll((mine ? ab : BASE_AB).spread) * dmg * em);
-    if (m) { a.struck.add(mon); if (mine) reportHit(mon, m, bx, bz, k); break; }
+    if (m) { a.struck.add(mon); if (mine) { reportHit(mon, m, bx, bz, k); if (a.struck.size === 1) wearTool('bow'); } break; } // 꿰뚫는 화살도 한 발에 1만 닳음
   }
   if (!m) return false;
   if (k) burst('star', a.dmg > 1 ? 14 : 8, m.x, from.groundY + m.y, m.z, { power: a.dmg > 1 ? 1.2 : 0.8 });
@@ -1046,13 +1048,14 @@ function boltBurst(a, at) {
     if (touched) { direct = mon; break; }
   }
   let any = false;
+  let wore = false;
   for (const mon of hereMonsters()) {
     if (!mine && mon.id) continue; // 남의 마법 볼: 함께 잡는 몬스터는 쏜 학생이 보낸 피해로 (monHit)
     const k = rollHit(mine, mon.stats);
     const em = elemOn(mon, fb?.el); // 마법 볼은 무속성, 파이어볼은 불
     const mult = fb ? (mon === direct ? fb.power : fb.splash) : a.size;
     const m = mon.tryHit(at.x, at.z, (mx, mz) => mon === direct || Math.hypot(mx - at.x, mz - at.z) < R, mine, mult * em * k * dmgRoll((mine ? ab : BASE_AB).spread) * atkOf(mine, 'staff'));
-    if (m && mine) reportHit(mon, m, at.x, at.z, k);
+    if (m && mine) { reportHit(mon, m, at.x, at.z, k); if (!wore) { wore = true; wearTool('staff'); } } // 한 번 터질 때 1만 닳음
     if (m) { any ||= k > 0; if (k) star(m.x, from.groundY + m.y, m.z, m.x - at.x, m.z - at.z); showDamage(m.dmg, k, m.x, from.groundY + m.y + 0.5, m.z, em, fb?.el); }
   }
   if (fb && mine) FX.hitstop(any ? 0.09 : 0.03);
@@ -1138,7 +1141,7 @@ const STAFF = TOOLS.indexOf('staff');
 const DAGGER = TOOLS.indexOf('dagger');
 const SHOVEL = TOOLS.indexOf('shovel');
 // 생활 도구 내구도: 쓸 때마다 1씩 닳고 0이 되면 부서져 가방에서 사라진다 (이 브라우저에 저장. 작업장에서 새로 만든다)
-const WEAR_TOOLS = Object.keys(TOOL_DURABILITY); // axe · rod · net · shovel · pickaxe
+const WEAR_TOOLS = Object.keys(TOOL_DURABILITY); // 생활 도구 + 무기 (club · woodSword · bow · staff · dagger)
 local.dura = (() => {
   let saved = {};
   try { saved = JSON.parse(store.get(localStorage, 'dura') ?? '{}') ?? {}; } catch { /* 처음 */ }
@@ -1575,7 +1578,7 @@ function nextLifeTool() {
   const i = list.indexOf(local.equip);
   equipTool(list[(i + 1) % list.length]);
 }
-// 생활 도구 칸 아래의 내구도 막대 (많이 닳으면 빨갛게). 닳지 않는 도구면 빈 글자
+// 생활 도구·무기 칸 아래의 내구도 막대 (많이 닳으면 빨갛게). 닳지 않는 도구면 빈 글자
 function durabilityBar(t) {
   const name = TOOLS[t];
   if (!WEAR_TOOLS.includes(name)) return '';
@@ -1609,8 +1612,8 @@ function renderQuick() {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = t !== null && t === local.equip ? 'on' : t === null ? 'empty' : '';
-    b.title = t === null ? '빈칸이에요. 가방에서 무기를 넣어 봐요' : toolLabel(TOOLS[t]);
-    b.innerHTML = `<small>${i + 1}</small>${t === null ? '' : TOOL_ICON[TOOLS[t]]}`
+    b.title = t === null ? '빈칸이에요. 가방에서 무기를 넣어 봐요' : toolLabel(TOOLS[t]) + duraText(t);
+    b.innerHTML = `<small>${i + 1}</small>${t === null ? '' : TOOL_ICON[TOOLS[t]] + durabilityBar(t)}`
       + (t === BOW ? `<em class="ammo${local.arrows ? '' : ' out'}">${local.arrows}</em>` : ''); // 활 칸에는 남은 화살 개수
     // 든 장비 칸을 다시 누르면 내려놓고 맨손이 된다
     b.onclick = () => { if (t === null) ui.inv.classList.remove('hidden'); else equipTool(t === local.equip ? 0 : t); };
@@ -1705,7 +1708,7 @@ function renderInv() {
   for (const t of invItems.filter((x) => !isLifeItem(x))) {
     const slot = quick.findIndex((v, i) => v === t && slotItem(i) === t);
     const name = toolLabel(TOOLS[t]);
-    const b = cell(TOOL_ICON[TOOLS[t]], { cls: slot >= 0 ? 'in-quick' : '', badge: slot >= 0 ? slot + 1 : undefined, title: name });
+    const b = cell(TOOL_ICON[TOOLS[t]] + durabilityBar(t), { cls: slot >= 0 ? 'in-quick' : '', badge: slot >= 0 ? slot + 1 : undefined, title: name + duraText(t) });
     b.onclick = () => {
       if (slot >= 0) {
         quick[slot] = null;
@@ -1924,6 +1927,7 @@ const clothesView = createClothesView(scene); // 옷가게 안: 마네킹이 오
 const todayStock = () => clothesStock(clothesDay(Date.now(), freeServer));
 let inRoom = 0; // 지금 들어가 있는 집 터 번호 (0 = 집 밖)
 let myHq = 0; // 보상을 받은 꾸미기 퀘스트 (비트)
+let myDaily = null; // 오늘의 일일 퀘스트 (shared/daily.js, 서버가 보냄)
 function showRoom(lot) {
   inRoom = lot;
   village.group.visible = !onField && !lot; // 집 안에서는 마을을 숨긴다 (바다 너머라 멀리 보이지 않게)
@@ -2261,6 +2265,7 @@ function toggleQuestPanel() {
   questPanel.classList.toggle('hidden');
   infoPanel.classList.add('hidden'); // 내 정보·스킬·퀘스트 창은 같은 자리에 열려서 하나만
   skillPanel.classList.add('hidden');
+  if (!questPanel.classList.contains('hidden')) room?.send('daily'); // 날이 바뀌었으면 새 퀘스트
   renderQuests();
 }
 function renderQuests() {
@@ -2313,9 +2318,19 @@ function renderQuests() {
         const ok = myHq & (1 << i) || q.done(myHome);
         return `<li class="${ok ? 'ok' : ''}">${ok ? '✔' : workLv < q.lv ? '🔒' : '·'} ${q.icon} ${q.title}${ok ? '' : `<small>${workLv < q.lv ? `가구 공방 Lv${q.lv}에 열려요` : q.text}</small>`}</li>`;
       }).join('')}</ul><p>단계마다 경험치 +30</p>`, 'home');
-  questPanel.innerHTML = `<h3>📜 퀘스트 <small>(J)</small></h3>${tutHtml}${homeHtml}${skillHtml}${jobHtml}${passiveHtml}`;
+  // 일일 퀘스트 (하루 3개, 자정에 바뀜)
+  const dailyHtml = !myDaily ? '' : card(myDaily.q.every((d) => d.ok), '📅 일일 퀘스트', `${myDaily.q.filter((d) => d.ok).length} / ${myDaily.q.length}`,
+    `<ul class="quest-steps">${myDaily.q.map((d, i) => {
+      const D = DAILY[d.k];
+      const done = d.h >= d.n;
+      return `<li class="${d.ok ? 'ok' : ''}">${d.ok ? '✔' : '·'} ${D.icon} ${D.text(d)} <b>${Math.min(d.h, d.n)} / ${d.n}</b>${bar(d.h, d.n)}`
+        + `<small>보상: 경험치 +${d.xp} · ${fmtC(d.c)} · ${itemName(d.it)} ${d.m}개</small>`
+        + (done && !d.ok ? `<button type="button" data-daily-claim="${i}">🎁 보상 받기</button>` : '') + '</li>';
+    }).join('')}</ul><p class="inv-help">자정이 지나면 새 퀘스트가 나와요. 도구가 많을수록 여러 가지가 나와요.</p>`);
+  questPanel.innerHTML = `<h3>📜 퀘스트 <small>(J)</small></h3>${dailyHtml}${tutHtml}${homeHtml}${skillHtml}${jobHtml}${passiveHtml}`;
   const again = questPanel.querySelector('[data-tut-again]');
   if (again) again.onclick = () => { tutSkipped = false; store.set(sessionStorage, 'tutSkip', '0'); renderTut(); };
+  for (const b of questPanel.querySelectorAll('[data-daily-claim]')) b.onclick = () => room?.send('dailyClaim', Number(b.dataset.dailyClaim));
   for (const b of questPanel.querySelectorAll('[data-guide]')) b.onclick = () => setGuide(guideQuest === b.dataset.guide ? '' : b.dataset.guide);
 }
 
@@ -4469,7 +4484,7 @@ function attach(r) {
     if (rc?.item === 'arrows') { setArrows(local.arrows + rc.n); renderShop(); toast(`🏹 화살 ${rc.n}개를 만들었어요! (화살통 ${local.arrows}/${ARROW.max})`); return; }
     if (rc && WEAR_TOOLS.includes(rc.tool)) { local.dura[rc.tool] = TOOL_DURABILITY[rc.tool]; saveDura(); } // 새 도구는 새것
     if (rc?.up && STONE_UP[rc.up].dura) { local.dura[rc.up] = STONE_UP[rc.up].dura; saveDura(); } // 새 돌 도구도 새것
-    if (rc?.up) { toast(`🪨 ${eul(rc.name)} 만들었어요! ${STONE_UP[rc.up].dura ? 'R로 들고 G로 써요' : `손에 든 무기가 돌 무기로 바뀌었어요. 공격력 +${STONE_UP[rc.up].atk}`}`); return; }
+    if (rc?.up) { toast(`🪨 ${eul(rc.name)} 만들었어요! ${STONE_UP[rc.up].atk ? `손에 든 무기가 돌 무기로 바뀌었어요. 공격력 +${STONE_UP[rc.up].atk}` : 'R로 들고 G로 써요'}`); return; }
     if (rc?.stock) { toast(`🔨 ${eul(rc.name)} 만들었어요! 가방(I)에서 눌러 써요`); return; }
     if (rc) toast(`🔨 ${eul(rc.name)} 만들었어요! ${isLifeItem(TOOLS.indexOf(rc.tool)) ? 'R로 들고 G로 써요' : '가방(I)에서 빠른 칸에 넣고 Q로 들어요'}`);
   });
@@ -4488,6 +4503,17 @@ function attach(r) {
   r.onMessage('homeSync', ([lot, name, home]) => setHome(lot, name, home));
   r.onMessage('homeQuest', ([i, xp]) => { myHq |= 1 << i; toast(`🏠 집 꾸미기 퀘스트: ${HOME_QUESTS[i].icon} ${HOME_QUESTS[i].title} (+${xp} 경험치)`); renderQuests(); });
   r.onMessage('homeNo', (why) => toast(`🏠 ${why}`));
+  r.onMessage('daily', (dq) => {
+    for (const [i, d] of dq.q.entries()) {
+      const was = myDaily?.d === dq.d ? myDaily.q[i] : null;
+      if (was && was.h < was.n && d.h >= d.n) toast(`📅 일일 퀘스트 완료: ${DAILY[d.k].icon} ${DAILY[d.k].title}! 퀘스트 창(J)에서 보상을 받아요`);
+    }
+    myDaily = dq;
+    renderQuests();
+  });
+  r.send('daily');
+  r.onMessage('dailyGot', ([i, xp, c, it, m]) => { toast(`🎁 일일 퀘스트 보상: 경험치 +${xp} · ${fmtC(c)} · ${itemName(it)} ${m}개`); FX.burst('star', 24, me.x, 0.6, me.z, { spread: Math.PI, power: 1.5 }); });
+  r.onMessage('dailyNo', (why) => toast(`📅 ${why}`));
   r.onMessage('homeMade', ([id, n, cost]) => toast(`🪑 ${HOUSE_ITEMS[id]?.name ?? id} ${n}개를 만들었어요${cost ? ` (${fmtC(cost)})` : ''}`));
   r.onMessage('crafted', ([what, n]) => toast(`⚒️ ${CRAFT_BY_ID[what]?.name ?? what} ${n}개를 만들었어요`));
   r.onMessage('shakeRest', (min) => toast(min > 0 ? `이 나무는 3번 다 흔들었어요. 다른 나무를 흔들어 봐요 (${min}분 뒤 다시)` : '이 나무는 3번 다 흔들었어요. 다른 나무를 흔들어 봐요 (10분 뒤 다시)'));
@@ -5393,7 +5419,6 @@ function frame() {
   if (me && roomAt(me.x, me.z) !== inRoom) showRoom(roomAt(me.x, me.z));
   race.update(now / 1000);
   if (me && inRace(me.x, me.z) !== onRace) showRace(!onRace);
-  duel.update(now / 1000);
   // 체력이 가득한데 꽂힌 지 1.5초 넘은 화살은 뺀다: 다시 일어날 때 알림을 놓쳐도 (맞으면 체력은 금방 준다)
   if (onArena && me) {
     if (duel.fullHp(room?.sessionId)) arrows.unstick(me.root, 1500);

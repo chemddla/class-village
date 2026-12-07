@@ -36,12 +36,9 @@ export const DUEL_TEAM_MAX = 10; // 팀마다 최대 인원 (10:10, 한 방 20�
 export const DUEL_KINDS = { round: '라운드 대결', tdm: '점수 대결' }; // 게임 방식 (화면에 보이는 이름: 초등학생이 알기 쉬운 말로)
 export const DUEL_TDM = { time: 300, respawn: 5, safe: 3 }; // 데스매치: 한 판 초 · 다시 살아나는 초 · 살아난 뒤 안 맞는 초
 export const TEAM = [{ name: '빨강', icon: '🔴', color: 0xe8584a }, { name: '파랑', icon: '🔵', color: 0x4a8fe8 }];
-// 대결장에서 마을로 나가는 포탈 (가운데 x 에서 떨어진 자리): 서쪽 벽, 안쪽(+x)을 바라봄
-export const DUEL_EXIT = { name: '마을', dx: -ARENA.hx + 1.2, z: ARENA.z + 2.5, rot: Math.PI / 2 }; // 가운데 줄 서쪽 끝 (둘레는 비워 둔다)
 
 export const duelSlot = (x, z) => (Math.abs(z - ARENA.z) < ARENA.hz + 6 ? DUEL_SLOT_X.findIndex((sx) => Math.abs(x - sx) < ARENA.hx + 6) : -1);
 export const inArena = (x, z) => duelSlot(x, z) >= 0;
-export const duelExit = (slot) => ({ ...DUEL_EXIT, x: DUEL_SLOT_X[slot] + DUEL_EXIT.dx });
 // 팀 시작 자리 (i: 팀 안 차례, n: 팀 인원): 빨강은 -z 끝, 파랑은 +z 끝
 export const duelSpawn = (slot, team, i, n) => ({
   x: DUEL_SLOT_X[slot] + (i - (n - 1) / 2) * 3,
@@ -125,14 +122,12 @@ export function climbHeight(x, z) {
   return h;
 }
 
-// 막힌 곳 (서버도 같은 판정): 울타리 밖 · 엄폐물 · 나가는 포탈 기둥 (포탈 half 0.85, 기둥 0.22)
+// 막힌 곳 (서버도 같은 판정): 울타리 밖 · 엄폐물
 export function arenaBlocked(x, z, radius) {
   const k = duelSlot(x, z);
   const cx = DUEL_SLOT_X[k];
   if (Math.abs(x - cx) > ARENA.hx - radius || Math.abs(z - ARENA.z) > ARENA.hz - radius) return true;
-  if (coverAt(k, x, z, radius, CLIMB.feet)) return true;
-  const e = duelExit(k);
-  return [-0.85, 0.85].some((s) => Math.hypot(x - (e.x + Math.cos(e.rot) * s), z - (e.z - Math.sin(e.rot) * s)) < 0.22 + radius);
+  return !!coverAt(k, x, z, radius, CLIMB.feet);
 }
 
 // 화살이 막히는지 (높이 y, m): 엄폐물은 그 높이까지, 울타리(0.5m)는 밖으로 나가는 화살

@@ -1,0 +1,53 @@
+// 일일 퀘스트 (서버): 학생마다 하루 3개 (shared/daily.js). 상태는 Player 가 아니라 room.who 의 dq 에 두고 저장한다 (집 퀘스트 hq 처럼)
+// 화면과 주고받는 것:
+//   학생 → 서버  daily: 오늘 퀘스트 달라 · dailyClaim: 다 한 퀘스트 번호 (보상 받기)
+//   서버 → 학생  daily: dq (한 만큼이 바뀔 때마다) · dailyGot: [번호, xp, C, 재료 id, 개수] · dailyNo: 못 받은 까닭
+import { rollDaily, dailyDay } from '../shared/daily.js';
+import { levelOf, monsterStats, MONSTERS } from '../shared/world.js';
+import { MONEY_MAX, ownList, bagRoom, fullText, itemName } from '../shared/shop.js';
+import { checkQuest } from './shop.js';
+
+// 오늘 것이 아니면 새로 뽑는다 (지금 레벨·가진 도구로)
+export function dailyOf(who, p) {
+  if (who.dq?.d !== dailyDay()) who.dq = rollDaily(levelOf(p.xp).lv, ownList(p.own));
+  return who.dq;
+}
+
+export function setupDaily(room) {
+  const send = (sid) => {
+    const who = room.who?.get(sid);
+    const p = room.state.players.get(sid);
+    if (who && p) room.clients.find((c) => c.sessionId === sid)?.send('daily', dailyOf(who, p));
+  };
+  // 한 일을 센다 (index.js · bugs.js 에서). mon 이면 arg = [몬스터 종류, 레벨]
+  room.daily = (sid, kind, n = 1, arg) => {
+    const who = room.who?.get(sid);
+    const p = room.state.players.get(sid);
+    if (!who || !p || !(n > 0)) return;
+    let monLv = 0;
+    if (kind === 'mon') { if (!Object.hasOwn(MONSTERS, arg?.[0])) return; monLv = monsterStats(arg[0], arg[1]).lv; }
+    let changed = false;
+    for (const q of dailyOf(who, p).q) {
+      if (q.k !== kind || q.h >= q.n || (kind === 'mon' && monLv < q.lo)) continue;
+      q.h = Math.min(q.n, q.h + n);
+      changed = true;
+    }
+    if (changed) send(sid);
+  };
+  room.onMessage('daily', (client) => send(client.sessionId));
+  room.onMessage('dailyClaim', (client, i) => {
+    const who = room.who?.get(client.sessionId);
+    const p = room.state.players.get(client.sessionId);
+    if (!who || !p) return;
+    const q = dailyOf(who, p).q[Number(i)];
+    if (!q || q.ok || q.h < q.n) return;
+    if (bagRoom(p.bag, q.it, p.bl) < q.m) { client.send('dailyNo', fullText(p.bag, q.it, itemName(q.it))); return; }
+    q.ok = 1;
+    p.xp += q.xp;
+    p.c = Math.min(MONEY_MAX, (p.c ?? 0) + q.c);
+    p.bag.set(q.it, (p.bag.get(q.it) ?? 0) + q.m);
+    checkQuest(p); // 레벨이 올라 스킬 퀘스트가 끝날 수도 있다
+    client.send('dailyGot', [Number(i), q.xp, q.c, q.it, q.m]);
+    send(client.sessionId);
+  });
+}

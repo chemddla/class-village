@@ -1,6 +1,6 @@
 // 활쏘기 대결 규칙 점검: node shared/duel.check.js
 import assert from 'node:assert';
-import { DUEL_SLOT_X, DUEL_TEAM_MAX, ARENA, COVERS, duelSlot, duelSpawn, duelExit, arenaBlocked, arenaShotBlocked, roundWinner, duelDamage, tdmWinner, duelTeamOk, CLIMB, CLIMB_KINDS, CLIMB_STEP, climbHeight } from './duel.js';
+import { DUEL_SLOT_X, DUEL_TEAM_MAX, ARENA, COVERS, duelSlot, duelSpawn, arenaBlocked, arenaShotBlocked, roundWinner, duelDamage, tdmWinner, duelTeamOk, CLIMB, CLIMB_KINDS, CLIMB_STEP, climbHeight } from './duel.js';
 import { raceSlot } from './race.js';
 import { isBlocked, toCm } from './world.js';
 import { mapKey, roomAt, inRooms } from './house.js';
@@ -31,9 +31,6 @@ DUEL_SLOT_X.forEach((x, k) => {
   assert.ok(!arenaShotBlocked(x + 4.5, ARENA.z, 1.4) && arenaShotBlocked(x + ARENA.hx + 0.5, ARENA.z, 0.3));
   // 다음 방 대결장과 겹치지 않는다 (자리 간격 100m)
   assert.ok(duelSlot(x + ARENA.hx, ARENA.z) === k && duelSlot(x - ARENA.hx, ARENA.z) === k);
-  const e = duelExit(k);
-  assert.ok(arenaBlocked(e.x, e.z + 0.85, 0.2) && !arenaBlocked(e.x, e.z, 0.2));
-  for (let dx = 0; dx <= 3; dx += 0.25) assert.ok(!arenaBlocked(e.x + dx, e.z, 0.3), `포탈 앞 ${dx}m`); // 포탈 앞은 비어 있다
 });
 // 두 시작 자리가 걸어서 이어진다 (벽·컨테이너가 길을 막지 않는다): 0.5m 칸으로 퍼져 나가기, 몸 반지름 0.4m
 {

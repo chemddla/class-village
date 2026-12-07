@@ -1260,19 +1260,19 @@ export const WOOD_STOCK = 5; // 나무 한 그루에서 연달아 나오는 목�
 export const WOOD_REGROW = 40; // 쉰 나무에 목재가 하나씩 다시 차는 시간 (초)
 export const TREE_REGROW = 180; // 목재를 다 베어 쓰러진 나무가 밑동에서 다시 자라기까지 (초)
 // 생활 도구 내구도: 이만큼 쓰면 부서진다 (작업장에서 새로 만든다). 도끼는 한 번 찍을 때 · 낚싯대는 한 번 던질 때 · 잠자리채는 한 번 휘두를 때 1씩 닳는다
-export const TOOL_DURABILITY = { axe: 40, rod: 30, net: 50, shovel: 40, pickaxe: 40, can: 60, slingshot: 50 }; // 나무 도구는 금방 닳는다 (Lv10 에 더 튼튼한 돌 도구로 바꾼다)
+export const TOOL_DURABILITY = { axe: 40, rod: 30, net: 50, shovel: 40, pickaxe: 40, can: 60, slingshot: 50, club: 80, woodSword: 120, bow: 120, staff: 120, dagger: 150 }; // 무기는 몬스터를 맞힌 공격 한 번에 1씩 (단검은 빨리 쳐서 넉넉히). 나무 것은 금방 닳는다 (Lv10 에 더 튼튼한 돌 도구로 바꾼다)
 // ── 돌 도구·돌 무기: 나무 것보다 한 단계 좋은 것 (작업대에서 만든다) ──
 // 손에 드는 번호(TOOLS)는 나무 것과 같고, 학생마다 '돌로 바꾼 종류'를 Player.up 에 쉼표로 적는다 ('axe,woodSword').
 // 그래서 하는 일·동작은 나무 것과 같고, 손에 든 모양(돌 머리·돌 날)과 아래 좋아진 점만 다르다
-// lv: 만들 수 있는 학생 레벨 · dura: 돌 도구 내구도 (나무 것 TOOL_DURABILITY 대신) · atk: 돌 무기가 더해 주는 공격력 (배수가 아니라 더하기: 무기가 늘어나도 레벨 공격력을 넘어서 커지지 않게)
+// lv: 만들 수 있는 학생 레벨 · dura: 돌 도구·무기 내구도 (나무 것 TOOL_DURABILITY 대신) · atk: 돌 무기가 더해 주는 공격력 (배수가 아니라 더하기: 무기가 늘어나도 레벨 공격력을 넘어서 커지지 않게)
 export const STONE_UP = {
   axe: { name: '돌 도끼', lv: 10, dura: 100 },
   pickaxe: { name: '돌 곡괭이', lv: 10, dura: 100 },
   shovel: { name: '돌 삽', lv: 10, dura: 100 },
-  woodSword: { name: '돌검', lv: 15, atk: 9 },
-  bow: { name: '돌촉 활', lv: 15, atk: 9 },
-  staff: { name: '돌 지팡이', lv: 15, atk: 9 },
-  dagger: { name: '돌 단검', lv: 15, atk: 9 },
+  woodSword: { dura: 300, name: '돌검', lv: 15, atk: 9 },
+  bow: { dura: 300, name: '돌촉 활', lv: 15, atk: 9 },
+  staff: { dura: 300, name: '돌 지팡이', lv: 15, atk: 9 },
+  dagger: { dura: 300, name: '돌 단검', lv: 15, atk: 9 },
 };
 // 무기가 더해 주는 공격력: 돌 > 나무(0). 스텟 공격력에 더한 뒤 무기 배수(WEAPON_MULT)를 곱한다
 export const weaponAtk = (weapon, up = []) => (up.includes(weapon) ? STONE_UP[weapon]?.atk ?? 0 : 0);

@@ -17,6 +17,8 @@ import { DAY_LEN, PHASES, PHASE_AT, WEATHER_BY_ID, pickWeather, weatherLast } fr
 import { setupBuild } from './build.js';
 import { setupHome } from './home.js';
 import { decorSolid } from '../shared/decor.js'; // 마을 꾸밈도 막힌 곳 (처음 자리·끼임 탈출)
+import { setupDaily } from './daily.js';
+import { cleanDaily } from '../shared/daily.js';
 import { setupShop, hasTool, TUT_MAX, questKill, questRun, questMana, questDie, questClearAll, skillList } from './shop.js';
 import { setupParty } from './party.js';
 import { setupRace } from './race.js';
@@ -331,6 +333,7 @@ class VillageRoom extends Room {
     this.duel = setupDuel(this); // 놀이터 · 활쏘기 대결 (server/duel.js)
     this.party = setupParty(this); // 파티: 들판에서 만들기·초대·탈퇴·해체·추방, 파티원 자리, 파티 사냥 보너스 (server/party.js)
     this.dungeon = setupDungeon(this); // 들판 던전 · 애기곰의 숲길 (server/dungeon.js)
+    setupDaily(this); // 일일 퀘스트 (server/daily.js)
     setupShop(this); // 상점: 팔기·사기 (처음에는 아무 장비도 없이 시작해 튜토리얼대로 번 돈으로 산다) // 마을 공동 건설 (체험 마을은 모든 공사가 열려 있다)
     // 학생마다 지금 움직이는 빠르기 (곤충이 놀라는지 볼 때 씀): 0.4초 넘게 움직임이 없으면 멈춘 것으로 본다
     this.speeds = new Map();
@@ -480,6 +483,7 @@ class VillageRoom extends Room {
       p.bag.set(f.fish.id, have + 1);
       p.dex.set(f.fish.id, Math.min(65535, (p.dex.get(f.fish.id) ?? 0) + 1));
       p.xp += XP.fish * RARITY[f.fish.rarity].stars;
+      this.daily(client.sessionId, 'fish');
       this.broadcast('caught', [client.sessionId, f.fish.id]); // 모두의 화면에서 머리 위로 물고기를 들어 보임
     });
 
@@ -506,6 +510,7 @@ class VillageRoom extends Room {
       if (w.n <= 0) { this.woodLeft.set(i, w); client.send('woodRest'); return; }
       w.n -= 1;
       if (!w.at) w.at = now + WOOD_REGROW * 1000;
+      if (!o) this.daily(client.sessionId, 'chop'); // 고양이가 대신 찍은 것은 안 센다
       this.woodLeft.set(i, w);
       // 마지막 목재까지 베면 나무가 찍은 사람 반대쪽(조금 옆으로)으로 쓰러지고 밑동만 남는다. TREE_REGROW 초 뒤 다시 자란다
       // (광장 체험용 나무는 쓰러지지 않고 예전처럼 잠시 쉰다)
@@ -817,6 +822,7 @@ class VillageRoom extends Room {
       if (now - (client.userData?.mineAt ?? 0) < 400) return; // 너무 빠른 연속 찍기는 무시
       client.userData = { ...client.userData, mineAt: now };
       const hp = (this.rockHp.get(i) ?? ROCK_HP) - 1;
+      if (!o) this.daily(client.sessionId, 'mine');
       this.broadcast('rockHit', [client.sessionId, i, hp]); // 모두의 화면에서 바위가 흔들리고 조각이 튄다
       // 돌: 찍은 사람의 왼쪽이나 오른쪽 옆 바위 둘레에 툭 (정면이면 발밑에 깔려 안 보인다 · 갈 수 없는 곳은 피함)
       const base = Math.atan2(px - r.x, pz - r.z);
@@ -875,6 +881,7 @@ class VillageRoom extends Room {
       client.userData = { ...client.userData, flowerAt: now };
       this.pluckFlower(Number(i));
       p.bag.set(item, have + 1);
+      this.daily(client.sessionId, 'flower');
     });
 
     // 떨어진 과일·목재 줍기: [번호]. 가까이 있을 때만 가방에 넣는다
@@ -914,6 +921,7 @@ class VillageRoom extends Room {
       // 누가 가방에서 버린 것을 주우면 경험치가 없다: 버렸다 주웠다 되풀이하면 경험치가 끝없이 올랐다 (2026-12-01)
       // 과일도 주울 때는 경험치가 없다 (2026-12-01 선생님 요청)
       if (!tossed && !FRUITS.includes(d.f)) p.xp += XP.grab;
+      if (!tossed) this.daily(client.sessionId, 'grab', take);
     });
 
     // 선물 풍선 터뜨리기: [풍선 번호]. 새총을 가진 학생이 풍선 아래 땅에서 BALLOON.range 안에 있으면 팡! 선물 상자가 그 아래로 떨어진다
@@ -1033,12 +1041,13 @@ class VillageRoom extends Room {
           if (!hitters.includes(client.sessionId)) hitters.push(client.sessionId);
           this.dropLoot(kind, at, hitters, dgDiff);
           // 스킬 퀘스트도 함께 잡은 학생 모두에게 (패시브 퀘스트는 그 몬스터와 싸우며 자기가 주고받은 몫만큼)
+          for (const sid of got.keys()) this.daily(sid, 'mon', 1, [kind, lv]);
           for (const sid of got.keys()) questKill(this.state.players.get(sid), kind, lv, { dealt: f.dealt.get(sid) ?? 0, taken: f.taken.get(sid) ?? 0, crit: f.crits.get(sid) ?? 0, critDmg: f.critDmg.get(sid) ?? 0, dodge: f.dodges.get(sid) ?? 0 });
           if (got.size) { this.partyShare(kind, lv, got.keys()); return; }
         }
       }
       p.xp += Math.round((known ? killXp(kind, lv, levelOf(p.xp).lv) * dgMul : XP.monster) * this.party.bonus(client.sessionId).xp);
-      if (known) { this.dropLoot(kind, at, [client.sessionId], dgDiff); questKill(p, kind, lv); this.partyShare(kind, lv, [client.sessionId]); }
+      if (known) { this.dropLoot(kind, at, [client.sessionId], dgDiff); questKill(p, kind, lv); this.daily(client.sessionId, 'mon', 1, [kind, lv]); this.partyShare(kind, lv, [client.sessionId]); }
     });
     // 몬스터 피해 나누기: 몬스터는 각자 화면이 움직이므로, 누가 때린 피해(그 화면에서 굴린 값)를 모두에게 그대로 전해
     // 모든 화면에서 체력이 같게 깎이도록 한다. 서버는 기여도(준 피해·받은 피해)를 세어 쓰러뜨리면 경험치를 나눈다
@@ -1648,7 +1657,7 @@ class VillageRoom extends Room {
     const who = p && this.who?.get(sessionId);
     if (!who) return;
     classes.storeSave(this.classCode || '_guest', who.id, {
-      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, sk: p.sk, qk: p.qk, pk: p.pk, bl: p.bl, home: who.home, lot: who.lot, hq: who.hq,
+      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, sk: p.sk, qk: p.qk, pk: p.pk, bl: p.bl, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq,
     });
   }
   saveAll() {
@@ -1739,7 +1748,7 @@ class VillageRoom extends Room {
       }
       const save = classes.loadSave(this.classCode || '_guest', id);
       this.loadInto(p, save);
-      this.who.set(client.sessionId, { id, ...this.homeJoin(id, p.name, auth.no, save) }); // 우리 집 { lot: 집 터 번호, home } (server/home.js) 은 Player 가 아니라 여기에
+      this.who.set(client.sessionId, { id, ...this.homeJoin(id, p.name, auth.no, save), dq: cleanDaily(save?.dq) }); // 우리 집 { lot: 집 터 번호, home } (server/home.js) 은 Player 가 아니라 여기에
     }
     p.cuff = this.cuffUntil.has(p.name); // 수갑을 찬 채 새로 고쳐도 그대로
     // 같은 이름으로 새로 들어오면, 연결이 끊겨 기다리던 예전 캐릭터는 바로 지운다 (새 탭·다른 기기로 다시 들어온 경우)

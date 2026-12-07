@@ -271,6 +271,7 @@ export function setupBugs(room, Bug, speedOf) {
       p.bag.set(s.sp.id, have + 1);
       p.dex.set(s.sp.id, Math.min(65535, (p.dex.get(s.sp.id) ?? 0) + 1));
       p.xp += XP.bug;
+      room.daily?.(client.sessionId, 'bug');
       room.broadcast('bugCaught', [client.sessionId, best, s.sp.id]); // 모두의 화면에서 머리 위로 들어 보임
       remove(best, 'caught');
       return;

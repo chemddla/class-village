@@ -3,7 +3,7 @@ import {
   WORLD, HALF, COLORS, PLAZA, PLOTS, lakeDist, terrainH, HOUSE_LOTS, HOUSE_LOT, onRoad, BRIDGE, RIVER_HALF_WIDTH, BEACH, islandN, shoreN, riverCenterZ,
   FIELD, FIELD_MAP, FIELD_POND, PORTALS, FIELD_DG_GATE, fieldEdge, inField,
 } from '../../shared/world.js';
-import { ARENA, COVERS, DUEL_SLOT_X, duelSlot, duelExit } from '../../shared/duel.js';
+import { ARENA, COVERS, DUEL_SLOT_X, duelSlot } from '../../shared/duel.js';
 
 const RANGE = HALF + 12; // 가운데에서 이만큼(m)까지 보여 줌 (섬 바닷가가 약 HALF + 11m)
 const RES = 320; // 배경 그림 크기 (px)
@@ -111,11 +111,6 @@ function drawArenaBackground() {
     const [x, z] = at(c.x - c.w / 2, c.z - c.d / 2);
     g.fillRect(x, z, Math.max(1, c.w * s), Math.max(1, c.d * s));
   }
-  const e = duelExit(0);
-  g.fillStyle = '#a98cff';
-  g.beginPath();
-  g.arc(...at(e.x - DUEL_SLOT_X[0], e.z - ARENA.z), 3, 0, Math.PI * 2);
-  g.fill();
   return bg;
 }
 
