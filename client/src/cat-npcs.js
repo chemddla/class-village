@@ -164,7 +164,7 @@ function atlasParts(root, skipUnder) {
 }
 
 function makeCat(def) {
-  const c = new Character(def.name, 0, {}, { deferToon: true });
+  const c = new Character(def.name, 0, {}, { deferToon: true, seg: 0.35 }); // 곡면 칸 수: 다른 학생 캐릭터와 같게 (늘 몇 m 떨어져 보인다, 한 마리 몸 삼각형 3.6만 → 3.0만)
   const v = c.villager;
   const holder = v.root.parent;
   const s = v.root.scale.x;

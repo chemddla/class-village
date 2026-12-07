@@ -648,7 +648,17 @@ export function buildCatHead(rig, coatName = 'cheese', { sink = 0, lite = false 
   if (coat.cheekTufts) {
     // 얼굴 옆 긴 털: 머리와 같은 털 그림을 입힌 껍질을 볼 옆·턱선에서만 바깥으로 부풀린다.
     // 물결 꼴로 들쭉날쭉 부풀어 외곽선이 털 뭉치처럼 보이고, 머리와 이음매·속 선이 생기지 않는다 (낱개 털 다발은 지푸라기처럼 보였다)
-    const g = new THREE.SphereGeometry(1, lite ? 64 : 112, lite ? 40 : 64);
+    // 볼 양옆 조각만 만든다 (온 구를 만들면 안 보이는 머리 속까지 삼각형 5천 개): 머리 털 그림을 그대로 입도록 UV 는 온 구 기준으로 고친다
+    const k = lite ? 1 : 2;
+    const patch = (a0) => {
+      const p0 = PI / 2 + a0, pl = 1.5, t0 = PI * 0.4, tl = PI * 0.6; // three 구의 방위각 phi = π/2 + 둘레각 a
+      const q = new THREE.SphereGeometry(1, 20 * k, 24 * k, p0, pl, t0, tl);
+      const uv = q.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, (p0 + uv.getX(i) * pl) / (2 * PI), 1 - (t0 + (1 - uv.getY(i)) * tl) / PI);
+      return q;
+    };
+    const g = mergeGeometries([patch(0.8), patch(-2.3)]);
+    const smoothN = toHead(g.clone()); // 빛은 매끈한 머리 면처럼 받게 (아래)
     const ps = g.attributes.position;
     const n = new THREE.Vector3();
     const v = new THREE.Vector3();
@@ -677,7 +687,6 @@ export function buildCatHead(rig, coatName = 'cheese', { sink = 0, lite = false 
     g.setAttribute('noLine', new THREE.Float32BufferAttribute(nl, 1));
     g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
     // 빛은 매끈한 머리 면처럼 받게: 부풀린 모양으로 법선을 구하면 털 뭉치 골·마루가 볼을 가로지르는 결로 보인다 (윤곽만 들쭉날쭉하면 된다)
-    const smoothN = toHead(new THREE.SphereGeometry(1, lite ? 64 : 112, lite ? 40 : 64));
     g.setAttribute('normal', smoothN.attributes.normal);
     smoothN.dispose();
     const tipMat = furMat.clone();
@@ -712,7 +721,7 @@ export function buildCatHead(rig, coatName = 'cheese', { sink = 0, lite = false 
   const muzzleMat = new THREE.MeshStandardMaterial({ color: coat.mitted ? coat.white : coat.points ? coat.stripe : coat.solid ? coat.cream : coat.white, roughness: 0.85 });
   const muzzle = [];
   const bump = (a, th, rx, ry, rz, sink) => {
-    const m = add(cat, new THREE.SphereGeometry(1, 24, 14).scale(rx, ry, rz), muzzleMat, '주둥이');
+    const m = add(cat, new THREE.SphereGeometry(1, lite ? 16 : 24, lite ? 10 : 14).scale(rx, ry, rz), muzzleMat, '주둥이');
     const nrm = skullNormal(a, th);
     m.position.copy(skullPoint(a, th)).addScaledVector(nrm, -sink);
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), nrm);
