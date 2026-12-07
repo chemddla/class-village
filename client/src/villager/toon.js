@@ -12,6 +12,11 @@ const NO_OUTLINE = new Set(['눈', '렌즈', '그물', '그물코', '발목입�
 const toonGradient = new THREE.DataTexture(new Uint8Array([140, 185, 225, 255]), 4, 1, THREE.RedFormat);
 toonGradient.minFilter = toonGradient.magFilter = THREE.NearestFilter;
 toonGradient.needsUpdate = true;
+// 옷감용: 같은 단계 값을 부드럽게 이어 명암이 칸으로 끊기지 않는다
+// (옷은 어깨 윗면 → 앞가슴처럼 면 방향이 넓게 바뀌는 곳에서 명암 경계가 가로 띠로 그어져 옷이 토막 나 보인다)
+const softGradient = new THREE.DataTexture(new Uint8Array([140, 185, 225, 255]), 4, 1, THREE.RedFormat);
+softGradient.minFilter = softGradient.magFilter = THREE.LinearFilter;
+softGradient.needsUpdate = true;
 
 // 두께별로 공유하는 외곽선 재질: 정점을 법선 방향으로 밀어낸 뒤 뒷면만 그림
 // seam: 캐릭터마다 하나인 Vector2(오른팔, 왼팔) — 어깨 이음새(armSeam)의 외곽선을 지울 정도. 있으면 그 캐릭터 전용 재질을 만든다
@@ -44,7 +49,14 @@ export function outlineMaterial(thickness, color, seam = null, skinned = false) 
     olM = olM * instanceMatrix;
 #endif
     float olD = -(viewMatrix * olM * vec4(transformed, 1.0)).z;
-    transformed += normalize(normal) * max(uLine, uOutlineMin * olD / length(olM[0].xyz)) * (1.0 - noLine) * (1.0 - seamCut);
+    // noLine 이 음수면 보는 방향 따라: 윤곽(옆을 향한 곳)은 그대로 두고 카메라를 향한 곳만 그만큼 지운다
+    float olK = 1.0 - noLine;
+    if (noLine < 0.0) {
+      vec3 olN = normalize(mat3(viewMatrix * olM) * normal);
+      vec3 olV = normalize((viewMatrix * olM * vec4(transformed, 1.0)).xyz);
+      olK = 1.0 + noLine * smoothstep(0.02, 0.14, abs(dot(olN, olV)));
+    }
+    transformed += normalize(normal) * max(uLine, uOutlineMin * olD / length(olM[0].xyz)) * olK * (1.0 - seamCut);
   }`); // 앞뒤 면이 맞붙어 법선이 0이 된 꼭짓점은 그대로
     };
     m.customProgramCacheKey = () => 'outline'; // 두께·색이 달라도 셰이더는 하나 (휘는 메시용은 three 가 알아서 가른다)
@@ -99,8 +111,15 @@ function toonOf(src) {
   if (!t) {
     t = new THREE.MeshToonMaterial({
       color: src.color, map: src.map, bumpMap: src.bumpMap, bumpScale: src.bumpScale, side: src.side, vertexColors: src.vertexColors,
-      emissive: src.emissive ?? 0x000000, emissiveIntensity: src.emissiveIntensity ?? 1, gradientMap: toonGradient,
+      emissive: src.emissive ?? 0x000000, emissiveIntensity: src.emissiveIntensity ?? 1, gradientMap: src.userData.soft ? softGradient : toonGradient,
     });
+    t.userData.soft = !!src.userData.soft;
+    // 몸에 옷을 그려 칠한 재질(villager.js paintWear)은 같은 칠을 툰 재질에도 옮긴다
+    if (src.userData.paint) {
+      t.userData.paint = true;
+      t.onBeforeCompile = src.onBeforeCompile;
+      t.customProgramCacheKey = src.customProgramCacheKey;
+    }
     src.addEventListener('dispose', () => t.dispose());
     toonCache.set(src, t);
   }
@@ -206,15 +225,15 @@ function sample(tex, u, v) {
   return texel.setRGB(d.data[i] / 255, d.data[i + 1] / 255, d.data[i + 2] / 255, THREE.SRGBColorSpace);
 }
 const paintMats = new Map(); // 꼭짓점 색 재질: 면 방향(side)마다 하나를 모든 캐릭터가 같이 쓴다
-function paintMaterial(side, skinned = false) {
-  const key = side * 2 + skinned; // 휘는 메시용은 따로 (outlineMaterial 과 같은 까닭)
-  if (!paintMats.has(key)) paintMats.set(key, new THREE.MeshToonMaterial({ vertexColors: true, side, gradientMap: toonGradient }));
+function paintMaterial(side, skinned = false, soft = false) {
+  const key = side * 4 + skinned * 2 + soft; // 휘는 메시용은 따로 (outlineMaterial 과 같은 까닭) · 옷감(soft)도 따로
+  if (!paintMats.has(key)) paintMats.set(key, new THREE.MeshToonMaterial({ vertexColors: true, side, gradientMap: soft ? softGradient : toonGradient }));
   return paintMats.get(key);
 }
 // 묶을 수 있는 재질인지, 같은 묶음에 들어갈 열쇠는 무엇인지 (꼭짓점 색으로 옮길 수 있으면 'p…', 아니면 텍스처·색이 같은 것끼리)
-const mergeable = (m) => m.material?.isMeshToonMaterial && !m.material.transparent && !m.material.emissive.getHex() && m.children.every((c) => c.userData.isOutline);
+const mergeable = (m) => m.material?.isMeshToonMaterial && !m.material.userData.paint && !m.material.transparent && !m.material.emissive.getHex() && m.children.every((c) => c.userData.isOutline);
 const paintable = (mat) => !mat.map || !!mat.map.userData.bake;
-const mergeKey = (mat) => (paintable(mat) ? `p${mat.side}` : `${mat.map.id}:${mat.bumpMap?.id}:${mat.side}:${mat.color.getHex()}`);
+const mergeKey = (mat) => (paintable(mat) ? `p${mat.side}${mat.userData.soft ? 's' : ''}` : `${mat.map.id}:${mat.bumpMap?.id}:${mat.side}:${mat.color.getHex()}:${!!mat.userData.soft}`);
 // 묶을 조각 하나: 위치·법선(+ 꼭짓점 색 또는 UV)만 옮겨 담는다
 function mergePart(m, paint) {
   const src = m.geometry;
@@ -248,7 +267,7 @@ export function mergeMeshes(root, skip = () => false, isJoint = () => true) {
       if (list.length < 2) continue;
       const paint = key[0] === 'p';
       const parts = list.map(({ m, mat }) => mergePart(m, paint).applyMatrix4(mat));
-      const merged = new THREE.Mesh(mergeGeometries(parts), paint ? paintMaterial(list[0].m.material.side) : list[0].m.material);
+      const merged = new THREE.Mesh(mergeGeometries(parts), paint ? paintMaterial(list[0].m.material.side, false, !!list[0].m.material.userData.soft) : list[0].m.material);
       merged.name = '묶음';
       merged.userData.merged = merged.userData.toon = true;
       merged.userData.outline = list.find(({ m }) => m.userData.outline)?.m.userData.outline;
@@ -329,7 +348,7 @@ export function mergeSkinned(root, skip = () => false) {
   for (const [key, list] of groups) {
     if (list.length < 2) continue;
     const paint = key[0] === 'p';
-    const merged = skinnedBatch(list, paint ? paintMaterial(list[0].material.side, true) : list[0].material, (m) => mergePart(m, paint), root);
+    const merged = skinnedBatch(list, paint ? paintMaterial(list[0].material.side, true, !!list[0].material.userData.soft) : list[0].material, (m) => mergePart(m, paint), root);
     merged.name = '묶음';
     merged.userData.toon = true;
     merged.userData.outline = list.find((m) => m.userData.outline)?.userData.outline;
