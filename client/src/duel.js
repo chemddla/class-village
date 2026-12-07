@@ -285,9 +285,10 @@ function buildArenas() {
   const ground = new THREE.Mesh(mergeGeometries([-1, 1].map((sx) => box(260, 0.1, hz * 2 + 120, sx * 180, -0.08, z, 0x8cc46c).toNonIndexed())), vertexColorToon);
   const slots = DUEL_SLOT_X.map((cx, k) => {
     const parts = [];
-    parts.push(box(hx * 2 + 1.2, 0.6, hz * 2 + 1.2, cx, -0.3, z, 0x8a6a48)); // 흙 가장자리
-    parts.push(box(hx * 2 + 1, 0.02, hz * 2 + 1, cx, 0.01, z, 0x9dd17c));
-    TEAM.forEach((t, i) => parts.push(box(hx * 2, 0.02, 3, cx, 0.02, z + (i ? 1 : -1) * (hz - 1.5), i ? 0xa9d6c4 : 0xd8d78a))); // 팀 쪽 끝: 빨강은 노란 풀, 파랑은 푸른 풀
+    // 바닥 윗면은 0 (발바닥 높이): 2~3cm 위에 깔면 모두 발이 바닥에 묻혀 보였다
+    parts.push(box(hx * 2 + 1.2, 0.6, hz * 2 + 1.2, cx, -0.32, z, 0x8a6a48)); // 흙 가장자리
+    parts.push(box(hx * 2 + 1, 0.02, hz * 2 + 1, cx, -0.01, z, 0x9dd17c));
+    TEAM.forEach((t, i) => parts.push(box(hx * 2, 0.02, 3, cx, 0, z + (i ? 1 : -1) * (hz - 1.5), i ? 0xa9d6c4 : 0xd8d78a))); // 팀 쪽 끝: 빨강은 노란 풀, 파랑은 푸른 풀 (바닥보다 1cm 위)
     // 둘레: 나무 울타리 (기둥 + 가로대 두 줄)
     const fence = (x0, z0, len, alongX) => {
       const rail = (y) => (alongX ? box(len, 0.1, 0.07, x0, y, z0, 0xb58352) : box(0.07, 0.1, len, x0, y, z0, 0xb58352));
@@ -412,7 +413,7 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
     const row = (r) => `<div class="party-row">
         <span>${esc(r.name)} <small>${DUEL_KINDS[r.kind] ?? ''} · ${r.n}/${r.max}명${r.ph !== 'lobby' ? ' · 🏹 대결 중' : ''}</small></span>
         ${r.n >= r.max ? '<small>꽉 찼어요</small>' : r.kind === 'tdm' && r.t
-    ? TEAM.map((t, i) => `<button type="button" class="join team t${i}" data-act="djoin" data-id="${r.id}" data-team="${i}" ${duelTeamOk(i, r.t) ? '' : 'disabled title="이 팀은 사람이 더 많아요"'}>${t.icon} ${r.t[i]}</button>`).join('')
+    ? TEAM.map((t, i) => `<button type="button" class="join team t${i}" data-act="djoin" data-id="${r.id}" data-team="${i}" ${duelTeamOk(i, r.t) ? '' : 'disabled title="이 팀은 꽉 찼어요"'}>${t.icon} ${r.t[i]}</button>`).join('')
     : `<button type="button" class="join" data-act="djoin" data-id="${r.id}">들어가기</button>`}
       </div>`;
     panel.innerHTML = `<h3>🏹 활쏘기 대결</h3>

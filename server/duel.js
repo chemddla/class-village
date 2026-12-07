@@ -155,10 +155,10 @@ export function setupDuel(room) {
     }
     const n = [teamOf(r, 0).length, teamOf(r, 1).length];
     const want = r.kind === 'tdm' && [0, 1].includes(msg?.team) ? msg.team : -1;
-    const t = want >= 0 && duelTeamOk(want, n) ? want : n[0] <= n[1] ? 0 : 1; // 고른 팀이 안 되면 (2명 넘게 벌어지면) 사람이 적은 팀
+    const t = want >= 0 && duelTeamOk(want, n) ? want : n[0] <= n[1] ? 0 : 1; // 고른 팀이 꽉 찼으면 사람이 적은 팀
     r.members.push(sid);
     r.team.set(sid, t);
-    if (want >= 0 && want !== t) client.send('duelMsg', `두 팀 인원을 맞추려고 ${['빨강', '파랑'][t]} 팀으로 들어갔어요`);
+    if (want >= 0 && want !== t) client.send('duelMsg', `그 팀이 꽉 차서 ${['빨강', '파랑'][t]} 팀으로 들어갔어요`);
     // 대결 중에 들어오면 다음 라운드부터 (그때까지 쓰러진 셈: 팀원을 따라 본다). 라운드 사이('round')면 곧 시작 자리로 간다
     if (r.ph === 'ready' || r.ph === 'fight') {
       r.hp.set(sid, 0);
@@ -175,7 +175,7 @@ export function setupDuel(room) {
     const r = roomOf(sid);
     if (!r || r.ph !== 'lobby') return;
     const t = 1 - r.team.get(sid);
-    if (teamOf(r, t).length >= DUEL_TEAM_MAX || (r.kind === 'tdm' && teamOf(r, t).length >= teamOf(r, 1 - t).length)) return; // 점수 대결: 옮겨서 2명 넘게 벌어지면 안 된다
+    if (!duelTeamOk(t, [teamOf(r, 0).length, teamOf(r, 1).length])) return;
     r.team.set(sid, t);
     r.ready.delete(sid);
     const p = players.get(sid);

@@ -153,8 +153,8 @@ export const duelDamage = (power, head, k = 1) => {
 
 // 데스매치 승자 (시간이 다 됐을 때): 점수 [빨강, 파랑] → 0 · 1 · -1 (비김)
 export const tdmWinner = ([a, b]) => (a === b ? -1 : a > b ? 0 : 1);
-// 점수 대결에 들어갈 때 고를 수 있는 팀 (n: 지금 [빨강, 파랑] 인원): 들어가서 두 팀이 2명 넘게 벌어지지 않고 자리가 있을 때만
-export const duelTeamOk = (t, n) => n[t] < DUEL_TEAM_MAX && n[t] <= n[1 - t];
+// 점수 대결에 들어갈 때 고를 수 있는 팀 (n: 지금 [빨강, 파랑] 인원): 자리가 있으면 (1:5 처럼 인원이 달라도 된다)
+export const duelTeamOk = (t, n) => n[t] < DUEL_TEAM_MAX;
 
 // 라운드 승자: hp = [[팀, 체력]…] (싸우는 사람), timeUp: 시간이 다 됐는지 → 0 · 1 (이긴 팀) · -1 (비김, 다시) · null (아직)
 export function roundWinner(hp, timeUp) {

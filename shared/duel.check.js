@@ -76,7 +76,7 @@ assert.equal(duelDamage(1, false, 'x'), 12);
 assert.equal(tdmWinner([5, 3]), 0);
 assert.equal(tdmWinner([2, 7]), 1);
 assert.equal(tdmWinner([4, 4]), -1);
-assert.ok(duelTeamOk(0, [2, 2]) && duelTeamOk(0, [2, 3]) && !duelTeamOk(1, [2, 3]) && !duelTeamOk(0, [3, 1]) && duelTeamOk(1, [3, 1]));
+assert.ok(duelTeamOk(0, [2, 2]) && duelTeamOk(1, [2, 3]) && duelTeamOk(0, [4, 1]) && !duelTeamOk(1, [1, DUEL_TEAM_MAX]));
 assert.ok(!duelTeamOk(0, [DUEL_TEAM_MAX, DUEL_TEAM_MAX]));
 console.log('duel ok');
 
