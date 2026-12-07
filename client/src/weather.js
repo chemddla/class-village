@@ -177,15 +177,6 @@ function createFalling(scene) {
 
 // 밤하늘 별: 카메라 둘레 큰 반구(카메라 먼 끝 바로 안쪽)에 점을 흩뿌린다. 빛·안개 없이, 깊이 검사로 땅·나무·건물 뒤에 가린다
 // 기본 시점은 땅을 내려다봐서, 둥글게 휜 지평선 너머로 보이는 낮은 하늘에도 별을 둔다 (땅에 가린 별은 땅이 덮어 그린다)
-// 별자리: 밝은 별을 선으로 이어 모양을 만든다. 시점을 어디로 돌려도 하나쯤 보이게 둘레에 고루, 나무·지붕보다 높이 둔다 (시점을 위로 올려 보면 보인다)
-// 점 목록은 [가로, 세로] (별자리 안 자리, 오른쪽·위가 +) · 선은 [점 번호, 점 번호]
-const CONSTELLATIONS = [
-  { name: '북두칠성', az: -1.57, el: 0.24, s: 0.05, pts: [[-3, 0.6], [-2, 0.9], [-1, 0.7], [0, 0.4], [0.5, -0.6], [1.9, -0.7], [2.1, 0.5]], lines: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 3]] },
-  { name: '카시오페이아', az: -0.75, el: 0.34, s: 0.045, pts: [[-2, 0.8], [-1, -0.4], [0, 0.3], [1, -0.6], [2, 0.6]], lines: [[0, 1], [1, 2], [2, 3], [3, 4]] },
-  { name: '오리온', az: -2.45, el: 0.3, s: 0.045, pts: [[-1.2, 1.6], [1.1, 1.8], [-0.45, 0.05], [0, 0], [0.45, -0.05], [-1.1, -1.7], [1.2, -1.5]], lines: [[0, 2], [1, 4], [2, 3], [3, 4], [2, 5], [4, 6], [0, 1]] },
-  { name: '백조자리', az: 0.7, el: 0.34, s: 0.05, pts: [[0, 2], [0, 0.9], [0, -0.2], [0, -1.5], [-1.5, 0.4], [1.5, 0.6]], lines: [[0, 1], [1, 2], [2, 3], [4, 1], [1, 5]] },
-  { name: '전갈자리', az: 2.3, el: 0.24, s: 0.045, pts: [[-2.4, 1.2], [-1.9, 0.6], [-2.3, 0], [-1.1, 0.2], [-0.2, -0.2], [0.6, -0.9], [1.6, -1.1], [2.3, -0.6], [2.6, 0.1]], lines: [[0, 1], [1, 2], [1, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8]] },
-];
 function createStars(scene) {
   const R = 130;
   const at = (az, el, out, i) => out.set([Math.cos(az) * Math.cos(el) * R, Math.sin(el) * R, Math.sin(az) * Math.cos(el) * R], i * 3);
@@ -199,37 +190,17 @@ function createStars(scene) {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const small = new THREE.PointsMaterial({ size: 1.1, map: dot, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, color: 0xfff8e0 });
   group.add(new THREE.Points(geo, small));
-  // 별자리: 밝은 별 + 잇는 선
-  const bright = [];
-  const lines = [];
-  for (const c of CONSTELLATIONS) {
-    const P = c.pts.map(([u, v]) => [c.az + u * c.s, c.el + v * c.s]);
-    for (const p of P) bright.push(p);
-    for (const [i, j] of c.lines) lines.push(P[i], P[j]);
-  }
-  const bPos = new Float32Array(bright.length * 3);
-  bright.forEach(([az, el], i) => at(az, el, bPos, i));
-  const bGeo = new THREE.BufferGeometry();
-  bGeo.setAttribute('position', new THREE.BufferAttribute(bPos, 3));
-  const big = new THREE.PointsMaterial({ size: 3.2, map: dot, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, color: 0xfff3c4 });
-  group.add(new THREE.Points(bGeo, big));
-  const lPos = new Float32Array(lines.length * 3);
-  lines.forEach(([az, el], i) => at(az, el, lPos, i));
-  const lGeo = new THREE.BufferGeometry();
-  lGeo.setAttribute('position', new THREE.BufferAttribute(lPos, 3));
-  const line = new THREE.LineBasicMaterial({ color: 0xb9ccff, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
-  group.add(new THREE.LineSegments(lGeo, line));
   // 하늘 배경처럼 맨 먼저(불투명 목록, 구름 -10 보다 앞) 그려, 뒤에 그리는 구름·나무가 모두 덮는다 (투명 목록이면 마을 구름보다 가까워 구름 위에 떴다)
   for (const o of group.children) { o.renderOrder = -11; o.frustumCulled = false; }
   scene.add(group);
   // 달 둘레는 달빛에 별이 묻힌다: 점마다 색(=밝기)을 달과의 각도로 정한다
-  const glare = [geo, bGeo, lGeo].map((gm) => {
+  const glare = [geo].map((gm) => {
     const p = gm.attributes.position.array;
     const c = new Float32Array(p.length).fill(1);
     gm.setAttribute('color', new THREE.BufferAttribute(c, 3));
     return { p, c, attr: gm.attributes.color };
   });
-  for (const m of [small, big, line]) m.vertexColors = true;
+  small.vertexColors = true;
   let glareOn = true;
   return {
     stars: group,
@@ -247,11 +218,9 @@ function createStars(scene) {
         g.attr.needsUpdate = true;
       }
     },
-    // k: 밤하늘 밝기 0~1 · t: 시간 (밝은 별은 천천히 반짝인다)
-    set(k, t) {
+    // k: 밤하늘 밝기 0~1
+    set(k) {
       small.opacity = k * 0.9;
-      big.opacity = k * (0.85 + Math.sin(t * 2.1) * 0.15);
-      line.opacity = k * 0.35;
       group.visible = k > 0.02;
     },
   };
