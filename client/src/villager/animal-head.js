@@ -62,8 +62,8 @@ export const CAT_COATS = {
 // tail: 굵기 배율 r · 털 부숭부숭 fluff · 끝만 진하게 tip · mitted: 흰 앞발·가슴·주둥이 · ticked: 털끝마다 진한 점 · bullseye: 옆구리 소용돌이 무늬
 // 랙돌: 샴보다 옅은 크림 몸에 연갈색 포인트, 큰 파란 눈, 흰 장갑·가슴, 목·볼에 긴 털
   ragdoll: { label: '랙돌', fur: '#f6eee2', stripe: '#8a6a58', cream: '#e6d6c0', white: '#fdf9f3', iris: ['#eaf6ff', '#5aa2e6'], irisRim: ['#2d5f9c', '#183a68'], irisShade: '20,35,65', inner: '#e8b0b4', whisker: '#fdfaf5', points: true, mitted: true, nose: '#c08e8c', face: 'pretty', ear: { w: 0.15, h: 0.13, tip: 0.026 }, cheekTufts: true, tail: { r: 1.8, fluff: 0.38 } },
-  // 브리티시숏헤어: 무늬 없는 회청색 (solid), 구릿빛 눈
-  british: { label: '브리티시숏헤어', fur: '#959aa5', stripe: '#767c88', cream: '#b4b8c1', white: '#b4b8c1', iris: ['#ffe7a8', '#e2902c'], irisRim: ['#b0661c', '#6e3c10'], irisShade: '70,40,10', inner: '#d9aab2', whisker: '#f4f5f7', solid: true, nose: '#7c808c', mouth: '#33363d', face: 'round', ear: { w: 0.125, h: 0.095, tip: 0.03, a: 1.12, th: 0.31, out: 0.85 }, tail: { r: 1.35 } },
+  // 브리티시숏헤어: 무늬 없는 회청색 (solid), 구릿빛 눈, 윗눈꺼풀이 살짝 내려온 졸린 눈 (lidUp)
+  british: { label: '브리티시숏헤어', fur: '#959aa5', stripe: '#767c88', cream: '#b4b8c1', white: '#b4b8c1', iris: ['#ffe7a8', '#e2902c'], irisRim: ['#b0661c', '#6e3c10'], irisShade: '70,40,10', inner: '#d9aab2', whisker: '#f4f5f7', solid: true, nose: '#7c808c', mouth: '#33363d', face: 'round', lidUp: 0.3, ear: { w: 0.125, h: 0.095, tip: 0.03, a: 1.12, th: 0.31, out: 0.85 }, tail: { r: 1.35 } },
   // 아메리칸숏헤어: 은빛 바탕에 굵은 검은 줄무늬
   american: { label: '아메리칸숏헤어', fur: '#c9cdd3', stripe: '#3b3e46', cream: '#e4e6ea', white: '#fbfaf7', iris: ['#e6f7b8', '#7fae3c'], inner: '#f2b0bb', whisker: '#fbfbf8', face: 'smile', bullseye: true },
   // 아비시니안: 줄무늬 없는 붉은 갈색 (solid), 금빛 도는 눈, 벽돌색 코
@@ -323,12 +323,13 @@ function paintEyeTexture(coat, mirror) {
   g.restore();
   const cx = mirror ? S - C : C;
   if (coat.face === 'pretty') prettyLashes(g, S, mirror);
+  if (coat.lidUp) sleepyLid(g, S, mirror, coat); // 살짝 졸린 눈은 반짝이를 남긴다 (아래)
   if (coat.face === 'sleepy') sleepyLid(g, S, mirror, coat);
   else {
     // 반짝이: 동공 왼쪽 위에 또렷한 흰 점 + 동공 아래쪽 옅은 반사 (두 눈 모두 같은 쪽)
     g.fillStyle = '#ffffff';
     g.beginPath();
-    g.arc(cx - S * 0.12, C - S * (coat.face === 'cool' ? 0.13 : 0.2), S * (coat.face === 'cool' ? 0.06 : 0.07), 0, 2 * PI); // 가는 눈은 반짝이가 눈 밖으로 나가지 않게 조금 아래로
+    g.arc(cx - S * 0.12, C - S * (coat.face === 'cool' || coat.lidUp ? 0.13 : 0.2), S * (coat.face === 'cool' ? 0.06 : 0.07), 0, 2 * PI); // 가는 눈은 반짝이가 눈 밖으로 나가지 않게 조금 아래로
     g.fill();
   }
   g.fillStyle = 'rgba(255,255,255,.5)';
@@ -433,12 +434,13 @@ function prettyLashes(g, S, mirror) {
 }
 
 // 졸린 눈: 윗눈꺼풀이 눈 절반 넘게 내려와 덮는다. 덮인 윗부분은 지워(투명) 털이 그대로 보이고,
-// 눈꺼풀 끝은 눈꼬리 쪽으로 살짝 처지는 굵은 선. 아래쪽 하얀 테두리는 그대로 남는다
+// 눈꺼풀 끝은 눈꼬리 쪽으로 살짝 처진다. 따로 선은 긋지 않고 눈매로만 (선이 있으면 어색했다). 아래쪽 하얀 테두리는 그대로 남는다
 function sleepyLid(g, S, mirror, coat) {
   g.save();
   if (mirror) { g.translate(S, 0); g.scale(-1, 1); }
   g.translate(S / 2, S / 2);
   g.scale(EYE_FIT, EYE_FIT);
+  g.translate(0, -S * (coat.lidUp ?? 0)); // lidUp: 눈꺼풀을 그만큼 올려 덜 덮는다 (살짝 졸린 눈)
   const lid = () => {
     g.moveTo(-S * 0.62, S * 0.26);
     g.bezierCurveTo(-S * 0.32, -S * 0.12, S * 0.32, -S * 0.1, S * 0.62, S * 0.32);
@@ -458,14 +460,6 @@ function sleepyLid(g, S, mirror, coat) {
   g.fillStyle = sh;
   g.fillRect(-S, -S, 2 * S, 2 * S);
   g.globalCompositeOperation = 'source-over';
-  // 눈꺼풀 선: 눈 위에만 (눈 바깥 털 위로 삐져나오지 않게 눈 너비 안에서)
-  g.lineCap = 'round';
-  g.strokeStyle = coat.irisRim ? '#3a2412' : '#1b1a1e';
-  g.lineWidth = S * 0.04;
-  g.beginPath();
-  g.moveTo(-S * 0.5, S * 0.16);
-  g.bezierCurveTo(-S * 0.26, -S * 0.07, S * 0.26, -S * 0.06, S * 0.52, S * 0.22);
-  g.stroke();
   g.restore();
 }
 
