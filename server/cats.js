@@ -14,6 +14,7 @@ const HIT_GAP = 600; // 사냥 한 대 사이 최소 간격 (ms)
 const FISH_GAP = 8000; // 물고기 하나 사이 최소 간격 (ms)
 const NET_GAP = 1500; // 잠자리채 사이 최소 간격 (ms)
 const SAY_MAX = 40;
+const GREET_REACH = 3.5; // 인사: 학생이 고양이에서 이만큼(m) 안 (화면이 쓰는 거리 2.2m + 자리 어긋남)
 const BAG_CAP = 40; // 고양이 바구니에 이만큼까지만 모은다
 const FLOWER_GAP = 3000; // 꽃 한 송이 사이 최소 간격 (ms)
 const GIVE = { gap: 60000, reach: 4, most: 3 }; // 한 고양이가 주는 사이 최소 간격 (ms) · 학생이 이만큼(m) 안 · 한 번에 1~most 개
@@ -67,6 +68,16 @@ export function setupCats(room) {
   room.onMessage('catSay', (client, m) => {
     if (client.sessionId !== host || !Array.isArray(m) || !CATS[m[0]] || typeof m[1] !== 'string') return;
     room.broadcast('catSay', [m[0], m[1].slice(0, SAY_MAX), Math.min(5, Number(m[2]) || 3)], { except: client });
+  });
+  // 학생이 고양이 가까이에서 G 로 인사했다: [고양이 번호] → 맡은 화면에 [고양이, 학생] (고양이가 돌아보며 맞인사)
+  room.onMessage('catGreet', (client, i) => {
+    const p = room.state.players.get(client.sessionId);
+    const at = Number.isInteger(i) ? pos[i] : null;
+    const now = Date.now();
+    if (!p || !at || !host || Math.hypot(fromCm(p.x) - at.x, fromCm(p.z) - at.z) > GREET_REACH) return;
+    if (now - (client.userData?.catGreetAt ?? 0) < 1500) return;
+    client.userData = { ...client.userData, catGreetAt: now };
+    room.clients.getById(host)?.send('catGreet', [i, client.sessionId]);
   });
 
   // 고양이가 한 일: [고양이 번호, 종류, 대상]

@@ -180,6 +180,7 @@ addEventListener('resize', resize);
 resize();
 
 const village = buildVillage(scene, { low: LOW });
+const CAT_GREET_REACH = 2.2; // 고양이에게 이만큼(m) 가까우면 G 가 인사
 const catPeople = []; // 고양이가 쳐다볼 캐릭터 (나·다른 학생): 매 장면 같은 배열을 다시 쓴다
 // 마을 공동 건설: 서버가 보내 주는 상태(villageBuild)대로 건물 터를 그리고, 다 지은 건물·새 다리를 막힘 판정에 넣는다
 const buildSites = createBuildSites(scene);
@@ -203,6 +204,7 @@ const catNpcs = createCatNpcs(village.group, {
   bugs: () => bugSpots,
   monster: (id) => { const m = monById(id); return m && m.hp > 0 ? m.root.position : null; },
   sidOf: (c) => (c === me ? room?.sessionId : [...others].find(([, o]) => o.char === c)?.[0]),
+  charOf: (sid) => (sid === room?.sessionId ? me : others.get(sid)?.char),
 });
 // 들판 던전 · 애기곰의 숲길 (들판 가운데 공터 곁 포탈, 난이도 고르기 · 출발 · 파티원 함께 가기 · ESC 메뉴 나가기, client/src/dungeon.js)
 const dungeon = createDungeon({
@@ -3507,6 +3509,16 @@ const input = createInput({
         return;
       }
       if (local.actLeft > 0) return;
+      // 고양이 NPC 가까이면 G = 인사: 고양이 쪽으로 돌아서 손을 흔들고, 고양이도 돌아보며 맞인사한다 (서버 catGreet → 고양이를 맡은 화면)
+      const cat = catNpcs.nearCat(me.x, me.z, CAT_GREET_REACH);
+      if (cat >= 0) {
+        const { char } = catNpcs.cats[cat];
+        me.setPose(me.x, me.z, Math.atan2(char.x - me.x, char.z - me.z));
+        holdTool(0);
+        startAct(ANIM.WAVE);
+        room?.send('catGreet', cat);
+        return;
+      }
       // 잠자리채를 들고 있으면 G = 바라보는 쪽으로 휘두르기 (곤충이 없어도)
       if (TOOLS[local.equip] === 'net') { swingNet(null); return; }
       if (TOOLS[local.equip] === 'shovel') { useShovel(); return; } // 삽을 들고 있으면 G = 앞 땅 파기·구덩이 덮기
@@ -4322,6 +4334,7 @@ function attach(r) {
   r.onMessage('catHost', (on) => catNpcs.setHost(!!on));
   r.onMessage('catSync', (list) => catNpcs.syncIn(list));
   r.onMessage('catSay', (m) => catNpcs.sayIn(m));
+  r.onMessage('catGreet', (m) => catNpcs.greetIn(m)); // 누가 고양이에게 인사했다 (이 화면이 고양이를 맡았을 때만 옴)
   r.onMessage('catGive', (m) => { // 고양이가 바구니에서 몇 개 줬다 (가방에는 서버가 이미 넣었다)
     catNpcs.gaveIn(m);
     const [i, sid, list] = m;

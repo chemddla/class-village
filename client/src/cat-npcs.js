@@ -39,6 +39,7 @@ const REACH = 25; // 한 번에 이만큼(m) 안의 일거리·산책 자리까�
 const CENTER = 2.6; // 광장 가운데 꾸밈 자리 (들어가지 않는다)
 const LOOK = { near: 2.4, far: 3.4, secs: 3, rest: 4 };
 const GIVE = { odds: 0.35, cool: 90, at: 1.5 }; // 쳐다보다가 바구니에서 몇 개 줄 확률 · 준 뒤 이만큼(초)은 안 줌 · 쳐다본 지 이만큼(초)에 건넨다
+const GREET_SAY = ['안녕냥!', '반갑다냥~', '오늘도 좋은 하루냥!', '냥냥, 안녕!', '어서 와라냥'];
 const GIVE_SAY = ['이거 줄게냥!', '선물이다냥 🎁', '많이 모았으니 나눠 줄게냥', '받아라냥~']; // near 안에 새로 들어오면 secs 초 쳐다봄 · far 밖으로 나가야 다시 쳐다봄 · 쳐다본 뒤 rest 초는 쉼
 export const CAT_RADIUS = 0.42; // 캐릭터와 부딪히는 고양이 몸 반지름 (큰 머리 폭에 맞춤): 학생은 이만큼 + 학생 반지름 안으로 못 들어온다
 const BUMP = 0.95; // 고양이끼리 이보다 가까이 붙지 않는다 (m): 큰 머리(반지름 약 0.44m) 둘이 맞닿지 않는 거리
@@ -680,5 +681,31 @@ export function createCatNpcs(parent, env = {}) {
     say(cat, pick(GIVE_SAY), 2.5);
   }
 
-  return { group, cats, update, bonk, setHost, syncIn, sayIn, gaveIn };
+  // 학생이 가까이 와서 G 로 인사했다 (서버 catGreet → 맡은 화면): 하던 것을 잠깐 멈추고 돌아보며 손을 흔든다 (삐쳐 있으면 흥)
+  function greetIn([i, sid]) {
+    const cat = cats[i];
+    const who = env.charOf?.(sid);
+    if (!cat || !host || !who) return;
+    if (cat.mode === 'hurt' || cat.sulk > 0 || cat.plan?.kind === 'flee') { say(cat, pick(SULK), 2); return; }
+    if (cat.mode !== 'look') cat.resume = cat.mode; // 인사 뒤 하던 일로 (resume)
+    cat.mode = 'look';
+    cat.look = who;
+    cat.lookLeft = LOOK.secs;
+    cat.giving = null;
+    cat.chasing = false;
+    cat.near.add(who); // 인사했으니 곧바로 또 쳐다보지는 않는다
+    play(cat, ANIM.WAVE);
+    say(cat, pick(GREET_SAY), 2.5);
+  }
+  // 이 자리에서 reach(m) 안의 가장 가까운 고양이 번호 (보이는 맵에 있는 것만 · 없으면 -1)
+  function nearCat(x, z, reach) {
+    let best = -1, bd = reach;
+    cats.forEach(({ char }, i) => {
+      const d = Math.hypot(char.x - x, char.z - z);
+      if (d < bd && char.root.parent?.visible) { bd = d; best = i; }
+    });
+    return best;
+  }
+
+  return { group, cats, update, bonk, setHost, syncIn, sayIn, gaveIn, greetIn, nearCat };
 }
