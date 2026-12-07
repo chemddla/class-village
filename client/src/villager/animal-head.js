@@ -670,7 +670,7 @@ export function buildCatHead(rig, coatName = 'cheese', { sink = 0, lite = false 
       const th = Math.acos(THREE.MathUtils.clamp(n.y, -1, 1));
       const aa = Math.abs(Math.atan2(n.x, n.z));
       const left = n.x < 0;
-      const m = smooth(0.8, 1.15, aa) * smooth(2.3, 1.7, aa) * smooth(PI * 0.42, PI * 0.56, th) * smooth(PI * 0.97, PI * 0.82, th);
+      const m = smooth(0.8, 1.15, aa) * smooth(2.3, 1.7, aa) * smooth(PI * 0.42, PI * 0.56, th) * smooth(PI * 0.9, PI * 0.68, th); // 턱 아래로 갈수록 짧게 접어 들인다 (턱 밑 뭉치가 목·앞치마 끈에 엉켜 지저분했다)
       const down = smooth(PI * 0.42, PI * 0.82, th); // 아래로 갈수록 길게
       // 털 뭉치: 옆 윤곽을 따라 예닐곱 개. 세모 물결이라 끝이 뾰족하고 사이는 오목하게, 뭉치마다 길이를 달리한다
       // 똑같은 반복 무늬로 보이지 않게: 간격을 살짝 들쭉날쭉(sin), 뭉치 기울기는 위는 눕고 아래는 서게, 왼쪽·오른쪽은 어긋나게
