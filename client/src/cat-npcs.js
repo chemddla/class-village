@@ -92,6 +92,64 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // 주민 몸으로 고양이를 만든다: 머리·몸 다듬기와 앞치마는 원래 크기·자리에서 재야 하므로, 잠깐 떼어 내 만든 뒤 다시 붙인다
+// 고양이 한 마리의 그림(얼굴·앞치마·옷감·털 무늬 …)을 한 장에 모으고 UV 를 옮겨, 같은 재질을 쓰게 한다.
+// 그림마다 재질이 따로라 toon() 이 부품을 합치지 못해 한 마리 그리기가 20번 안팎이었다 (그림 하나에 한 번씩)
+// 되풀이되는 무늬(UV 가 0~1 밖)·투명·색을 곱한 재질·범프가 있는 재질은 그대로 둔다
+const ATLAS_W = 2048, ATLAS_PAD = 4;
+function atlasParts(root, skipUnder) {
+  const parts = [];
+  const skipped = (o) => { for (let p = o; p; p = p.parent) if (skipUnder.includes(p)) return true; return false; };
+  root.traverse((m) => {
+    const mat = m.material, t = mat?.map, uv = m.geometry?.attributes.uv;
+    if (!m.isMesh || !t || !uv || !(t.image instanceof HTMLCanvasElement) || t.userData.bake || mat.transparent || mat.bumpMap
+      || mat.color.getHex() !== 0xffffff || mat.emissive?.getHex() || t.repeat.x !== 1 || t.repeat.y !== 1 || t.offset.x || t.offset.y || skipped(m)) return;
+    for (let i = 0; i < uv.count; i++) {
+      const u = uv.getX(i), w = uv.getY(i);
+      if (u < -0.05 || u > 1.05 || w < -0.05 || w > 1.05) return;
+    }
+    parts.push(m);
+  });
+  const imgs = [...new Set(parts.map((m) => m.material.map.image))];
+  if (imgs.length < 2) return;
+  // 선반 쌓기: 높은 그림부터 한 줄에 왼쪽부터 채우고, 넘치면 다음 줄
+  const at = new Map();
+  let x = 0, y = 0, rowH = 0;
+  for (const img of imgs.slice().sort((a, b) => b.height - a.height)) {
+    const w = img.width + ATLAS_PAD * 2, h = img.height + ATLAS_PAD * 2;
+    if (x + w > ATLAS_W) { x = 0; y += rowH; rowH = 0; }
+    at.set(img, { x: x + ATLAS_PAD, y: y + ATLAS_PAD });
+    x += w;
+    rowH = Math.max(rowH, h);
+  }
+  const H = Math.ceil((y + rowH) / 4) * 4;
+  const cv = document.createElement('canvas');
+  cv.width = ATLAS_W;
+  cv.height = H;
+  const g = cv.getContext('2d');
+  for (const [img, p] of at) {
+    g.drawImage(img, p.x - ATLAS_PAD, p.y - ATLAS_PAD, img.width + ATLAS_PAD * 2, img.height + ATLAS_PAD * 2); // 가장자리 둘레: 늘린 그림으로 채워 먼 거리(작은 밉맵)에서 옆 그림이 번지지 않게
+    g.clearRect(p.x, p.y, img.width, img.height);
+    g.drawImage(img, p.x, p.y);
+  }
+  const src = parts[0].material.map;
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = src.colorSpace;
+  tex.anisotropy = src.anisotropy;
+  const mats = new Map(); // 면 방향마다 재질 하나
+  for (const m of parts) {
+    const { map, side } = m.material;
+    const p = at.get(map.image), w = map.image.width, h = map.image.height;
+    m.geometry = m.geometry.clone(); // 모양을 다른 고양이·캐릭터와 함께 쓸 수 있다
+    const uv = m.geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i++) {
+      const u = Math.min(1, Math.max(0, uv.getX(i))), v = Math.min(1, Math.max(0, uv.getY(i))); // 0~1 을 살짝 넘는 것은 원래도 가장자리 색(clamp)
+      uv.setXY(i, (p.x + u * w) / ATLAS_W, 1 - (p.y + (1 - v) * h) / H);
+    }
+    if (!mats.has(side)) mats.set(side, new THREE.MeshStandardMaterial({ map: tex, side }));
+    m.material = mats.get(side);
+  }
+}
+
 function makeCat(def) {
   const c = new Character(def.name, 0, {}, { deferToon: true });
   const v = c.villager;
@@ -107,6 +165,7 @@ function makeCat(def) {
   buildApron(v.rig, CAT_APRON[def.coat]);
   v.root.scale.setScalar(s);
   holder.add(v.root);
+  atlasParts(v.root, [v.rig.rightSocket, v.rig.leftSocket]);
   c.toon();
   c.npc = true;
   c.labelY = 1.7; // 고양이는 키가 작아(머리 꼭대기 1.42m) 이름표를 낮춘다
