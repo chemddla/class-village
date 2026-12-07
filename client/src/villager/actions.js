@@ -285,30 +285,57 @@ export const ACTIONS = {
   },
 
   wave(t, P) {
-    const w = Math.sin(t * 7);
-    // 팔이 짧아 머리 위로는 못 올리므로, 옆으로 들어 팔꿈치를 세우고 아래팔을 와이퍼처럼 흔든다 (손이 얼굴 옆에서 보이게)
-    P['shoulderR.rz'] = -1.85 + w * 0.08;
-    P['shoulderR.rx'] = -0.25;
-    P['elbowR.rz'] = -0.55 + w * 0.38;
-    P['elbowR.rx'] = -0.15;
-    P['handR.rz'] = Math.sin(t * 7 - 0.6) * 0.25; // 손목은 아래팔보다 한 박자 늦게 따라온다
+    const w = Math.sin(t * 10);
+    // 팔이 짧아 머리 위로는 못 올리므로, 위팔은 옆으로 거의 수평까지 들고 팔꿈치를 꺾어 아래팔을 세운 뒤
+    // 아래팔을 와이퍼처럼 크게 흔든다 (손이 얼굴 옆 높이에서 좌우로 오가게). 위팔도 반대로 조금 따라 흔들린다
+    P['shoulderR.rz'] = -1.72 - w * 0.06;
+    P['shoulderR.rx'] = -0.3;
+    P['elbowR.rz'] = -0.82 + w * 0.34;
+    P['elbowR.rx'] = -0.1;
+    P['handR.rz'] = Math.sin(t * 10 - 0.8) * 0.35; // 손목은 아래팔보다 한 박자 늦게 따라온다
     P['shoulderL.rz'] = ARM_REST;
     P['shoulderL.rx'] = 0.1;
-    // 한 발 앞으로 + 고개 갸우뚱
-    P['hipL.rx'] = -0.3;
-    P['hipL.rz'] = 0.04;
-    P['kneeL.rx'] = 0.12;
-    P['footL.rx'] = 0.18;
-    P['hipR.rx'] = 0.12;
-    P['hipR.rz'] = -0.03;
-    P['footR.rx'] = -0.12;
-    P['pelvis.ry'] = 0.12;
-    P['pelvis.py'] = -0.001; // 벌린 두 발이 모두 땅에 닿는 높이
-    P['spine.py'] = Math.sin(t * 2.2) * 0.004;
-    P['spine.ry'] = -0.08;
-    P['spine.rz'] = -0.04;
-    P['head.rz'] = 0.16 + Math.sin(t * 1.6) * 0.05;
-    P['head.ry'] = 0.1;
+    // 다리는 가지런히 선 채로, 고개도 꺾지 않고 정면을 본다
+    // 몸만 흔드는 박자에 맞춰 살짝 들썩이고 좌우로 따라 흔들린다 (팔만 따로 움직이면 뻣뻣해 보임)
+    P['spine.py'] = Math.abs(w) * 0.004;
+    P['spine.rz'] = w * 0.02;
+  },
+
+  // 이야기하기: 오른손 아래팔을 앞으로 들어 말에 맞춰 손바닥을 까딱이고, 왼손도 가끔 거든다. 몸을 살짝 앞으로 기울여 고개를 끄덕끄덕
+  talk(t, P) {
+    const g = Math.sin(t * 5.2), g2 = Math.sin(t * 2.3 + 1), beat = Math.abs(Math.sin(t * 6.5));
+    P['shoulderR.rz'] = -0.42 + g2 * 0.08;
+    P['shoulderR.rx'] = -0.45 + g * 0.12;
+    P['elbowR.rx'] = -1.25 + g * 0.28;
+    P['elbowR.rz'] = -0.1;
+    P['handR.rz'] = Math.sin(t * 5.2 - 0.6) * 0.35; // 손목은 한 박자 늦게
+    const lh = Math.max(0, g2); // 왼손은 이따금 들어 올려 거든다
+    P['shoulderL.rz'] = ARM_REST * (1 - 0.45 * lh);
+    P['shoulderL.rx'] = -0.1 - 0.35 * lh;
+    P['elbowL.rx'] = -0.25 - 0.9 * lh;
+    P['handL.rz'] = Math.sin(t * 4.1) * 0.2 * lh;
+    P['spine.rx'] = 0.06 + beat * 0.03;
+    P['spine.ry'] = Math.sin(t * 1.3) * 0.1;
+    P['spine.py'] = beat * 0.003;
+    P['head.rx'] = -0.04 + beat * 0.07; // 말할 때마다 까딱
+    P['head.rz'] = Math.sin(t * 1.7) * 0.09;
+  },
+
+  // 들으며 끄덕이기: 두 손을 배 앞에 모으고, 고개를 갸웃한 채 이따금 끄덕끄덕 (몸도 살짝 따라 흔들)
+  nod(t, P) {
+    const burst = Math.max(0, Math.sin(t * 1.1)); // 끄덕이다 멈췄다
+    const n = Math.max(0, Math.sin(t * 7)) * burst;
+    P['shoulderR.rz'] = -0.3;
+    P['shoulderL.rz'] = 0.3;
+    P['shoulderR.rx'] = P['shoulderL.rx'] = -0.32;
+    P['elbowR.rx'] = P['elbowL.rx'] = -1.05;
+    P['elbowR.rz'] = 0.25;
+    P['elbowL.rz'] = -0.25;
+    P['spine.rx'] = 0.03 + n * 0.03;
+    P['spine.py'] = Math.sin(t * 2) * 0.002;
+    P['head.rx'] = 0.05 + n * 0.22;
+    P['head.rz'] = 0.14 + Math.sin(t * 0.8) * 0.04; // 갸웃
+    P['head.ry'] = Math.sin(t * 0.6) * 0.06;
   },
 
   cheer(t, P) {

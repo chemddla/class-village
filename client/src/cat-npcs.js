@@ -9,6 +9,8 @@
 // · 가까이 캐릭터(나·다른 학생)가 새로 나타나면 쉬고 있을 때만 3초쯤 그쪽을 쳐다본다 (걷거나 일하는 중엔 하던 일에 집중)
 // · 잠자리채로 머리를 맞으면 움찔 아파하고('아야냥!'), 짧은 시간에 자꾸 맞으면 발을 동동 구르며 화낸 뒤 때린 쪽 반대로 달아난다 (main.js checkNetBonks → bonk)
 // · 산책하거나 먼 일거리로 갈 때 가끔 신나게 뛰어간다
+// · 쉬다가 가끔 가까이에서 쉬고 있는 다른 고양이와 만나 마주 서서 이야기한다: 한 마리가 손짓하며 말하면(TALK) 다른 한 마리는 끄덕이며 듣고(NOD),
+//   번갈아 몇 마디 주고받은 뒤 함께 웃거나 손을 흔들고 헤어진다
 // · 고양이끼리, 고양이와 캐릭터는 서로 몸을 뚫고 지나가지 않는다 (비켜 가고, 겹치면 밀려난다)
 import * as THREE from 'three';
 import { Character } from './character.js';
@@ -55,7 +57,20 @@ const GRAB_AT = 0.5; // 줍기 동작(POCKET 1.7초)에서 손이 땅에 닿는 
 const SYNC_EVERY = 0.1; // 맡은 화면이 자리·동작을 보내는 간격 (초)
 const HUNTS = 3; // 들판에 가면 이만큼 사냥하고 돌아온다
 const TRIP_ODDS = 0.12; // 쉬다가 들판으로 사냥하러 갈 확률 (마을에서 한 번 할 일을 고를 때마다)
-const BUG_HIT = 0.45; // 잠자리채 휘두르기에서 그물이 곤충 높이를 지나는 순간 (초)
+const BUG_HIT = 0.45;
+// 고양이끼리 이야기: 쉴 때 할 일 대신 이야기할 확률 · 이만큼(m) 안의 쉬는 고양이와 · 마주 설 사이(m) · 한 마디 길이(초) · 끝인사 길이(초) · 이야기한 뒤 이만큼(초)은 안 함 · 상대가 이만큼(초) 안에 안 오면 그만
+const CHAT = { odds: 0.3, near: 14, gap: 1.35, line: [2.6, 3.4], bye: 1.8, cool: [40, 80], wait: 12 };
+// 주고받는 말 (앞에서부터 번갈아: 먼저 말 건 고양이 → 상대 → …) · end: 끝에 둘이 함께 하는 동작
+const TALKS = [
+  { lines: ['오늘 뭐 했냥?', '나무 엄청 많이 찍었다냥!', '우와, 힘세다냥~'], end: ANIM.CHEER },
+  { lines: ['날씨 좋다냥', '낮잠 자기 딱 좋다냥', '하암… 벌써 졸리다냥'], end: ANIM.WAVE },
+  { lines: ['강에 큰 물고기 봤냥?', '봤다냥! 내 꼬리만 하더라냥', '내일 같이 잡으러 가자냥!', '좋다냥!'], end: ANIM.CHEER },
+  { lines: ['들판 몬스터 무섭지 않냥?', '하나도 안 무섭다냥 😼', '역시 멋지다냥'], end: ANIM.CHEER },
+  { lines: ['저 학생들 참 부지런하다냥', '마을이 점점 예뻐진다냥', '우리도 힘내자냥!'], end: ANIM.CHEER },
+  { lines: ['꽃 냄새 맡아 봤냥?', '응, 달콤하다냥~', '바구니 가득 모아야지냥'], end: ANIM.WAVE },
+  { lines: ['배고프다냥…', '복숭아 하나 줄까냥?', '고맙다냥! 🍑'], end: ANIM.CHEER },
+  { lines: ['쉿, 비밀 하나 알려 줄까냥?', '뭔데냥? 궁금하다냥!', '…까먹었다냥', '에이~ 뭐야냥!'], end: ANIM.CHEER },
+]; // 잠자리채 휘두르기에서 그물이 곤충 높이를 지나는 순간 (초)
 // 무기마다 사냥 동작 차례 · 몬스터에게서 이만큼(m) 떨어져 친다 · 맞는 순간(초)
 const HUNT = {
   club: { steps: [ANIM.SMASH, ANIM.SMASH2, ANIM.SMASH3, ANIM.SMASH4, ANIM.SMASH2, ANIM.SMASH3], reach: 1.0, at: 0.33 },
@@ -277,6 +292,7 @@ export function createCatNpcs(parent, env = {}) {
       hurtLeft: 0, angry: false, sulk: 0, from: null, // 아파하는 남은 시간 · 화났나 · 삐친 남은 시간 · 때린 자리
       walkT: 0, stuck: 0, hunts: 0, chasing: false,
       look: null, lookLeft: 0, rest: 0, resume: null,
+      talk: null, chatCool: 15 + Math.random() * 30, // 함께 하는 이야기 (두 마리가 같은 것을 가리킨다) · 다음 이야기까지 남은 초
       near: new Set(), // 지금 가까이 있는 캐릭터 (나갔다 다시 와야 또 쳐다본다)
       seq: 0, // 동작을 새로 건 횟수 (같은 동작을 다시 걸어도 따르는 화면이 알게)
       net: null, // 따르는 화면: 맡은 화면이 보낸 마지막 자리·동작
@@ -300,6 +316,72 @@ export function createCatNpcs(parent, env = {}) {
 
   // 다른 고양이가 가 있거나 가려는 자리는 피한다
   const taken = (cat, p) => cats.some((o) => o !== cat && (Math.hypot(p.x - o.char.x, p.z - o.char.z) < BUMP * 1.5 || (o.plan && Math.hypot(p.x - o.plan.x, p.z - o.plan.z) < BUMP * 2)));
+
+  // 이야기할 상대 찾기: 같은 쪽(마을·들판)의 가까운 쉬는 고양이. 둘 사이 가운데에서 gap 만큼 떨어져 마주 설 자리를 정해 둘 다 걸어간다
+  function startChat(cat) {
+    const { char } = cat;
+    const field = inField(char.x, char.z);
+    const ready = (o) => o !== cat && o.mode === 'idle' && !o.talk && o.chatCool <= 0 && o.sulk <= 0 && o.rest <= 0
+      && inField(o.char.x, o.char.z) === field && Math.hypot(o.char.x - char.x, o.char.z - char.z) < CHAT.near;
+    const list = cats.filter(ready).sort((a, b) => Math.hypot(a.char.x - char.x, a.char.z - char.z) - Math.hypot(b.char.x - char.x, b.char.z - char.z));
+    for (const o of list.slice(0, 3)) {
+      const mx = (char.x + o.char.x) / 2, mz = (char.z + o.char.z) / 2;
+      const base = Math.atan2(char.x - o.char.x, char.z - o.char.z);
+      for (const off of [0, 0.5, -0.5, 1.0, -1.0]) { // 둘이 마주 서는 방향: 지금 서로 있는 쪽부터
+        const a = base + off;
+        const pa = { x: mx + Math.sin(a) * CHAT.gap / 2, z: mz + Math.cos(a) * CHAT.gap / 2 };
+        const pb = { x: mx - Math.sin(a) * CHAT.gap / 2, z: mz - Math.cos(a) * CHAT.gap / 2 };
+        if (!standable(pa.x, pa.z) || !standable(pb.x, pb.z) || !clearPath(char, pa) || !clearPath(o.char, pb)) continue;
+        const talk = { a: cat, b: o, ...pick(TALKS), i: 0, t: 0, bye: false, off: false };
+        const go = (c, p, q) => {
+          c.talk = talk;
+          c.plan = { kind: 'chat', ...p, fx: q.x, fz: q.z, run: false };
+          c.mode = 'walk'; c.walkT = 0; c.stuck = 0; c.chatT = 0;
+        };
+        go(cat, pa, pb);
+        go(o, pb, pa);
+        return true;
+      }
+    }
+    return false;
+  }
+  // 이야기를 그만둔다 (끝났거나, 맞았거나, 인사받았거나, 길이 막혔다): 상대도 다음 장면에 그만둔다
+  function quitChat(cat) {
+    if (!cat.talk) return;
+    cat.talk.off = true;
+    cat.talk = null;
+    cat.chatCool = CHAT.cool[0] + Math.random() * (CHAT.cool[1] - CHAT.cool[0]);
+  }
+  // 이야기하는 중 (mode 'chat'): 상대가 오면 먼저 말 건 고양이(a)가 차례를 넘긴다. 말하는 쪽은 TALK, 듣는 쪽은 NOD
+  function chat(cat, dt) {
+    const { char, talk } = cat;
+    if (!talk || talk.off) { endJob(cat); return; }
+    const other = talk.a === cat ? talk.b : talk.a;
+    char.targetRot = faceTo(other.char.x - char.x, other.char.z - char.z); // 상대를 바라본다
+    if (other.mode !== 'chat') { // 상대가 아직 오는 중
+      cat.chatT += dt;
+      if (cat.chatT > CHAT.wait || other.talk !== talk) { quitChat(cat); endJob(cat); }
+      return;
+    }
+    if (talk.a !== cat) return; // 차례는 먼저 말 건 고양이가 센다
+    talk.t -= dt;
+    if (talk.t > 0) return;
+    if (talk.bye) { quitChat(cat); endJob(cat); return; }
+    if (talk.i < talk.lines.length) {
+      const [who, ear] = talk.i % 2 ? [talk.b, talk.a] : [talk.a, talk.b];
+      const secs = CHAT.line[0] + Math.random() * (CHAT.line[1] - CHAT.line[0]);
+      say(who, talk.lines[talk.i], secs);
+      play(who, ANIM.TALK);
+      if (ear.char.anim !== ANIM.NOD) play(ear, ANIM.NOD);
+      talk.t = secs;
+      talk.i++;
+    } else { // 끝: 둘이 함께 웃거나 손을 흔든다
+      play(talk.a, talk.end);
+      play(talk.b, talk.end);
+      talk.t = CHAT.bye;
+      talk.bye = true;
+    }
+  }
 
   // 다음 할 일 고르기: 즐겨 하는 일을 더 자주, 후보 가운데 가까운 몇 곳 중 하나로 (곧게 걸어갈 수 있는 곳만)
   // 마을에서는 가끔(TRIP_ODDS) 들판으로 사냥하러 가고, 들판에서는 HUNTS 번 사냥하면 마을로 돌아간다
@@ -403,6 +485,7 @@ export function createCatNpcs(parent, env = {}) {
   // (서버가 떨어뜨린 것은 조금 늦게 오므로, 쉬다가도 다시 본다: update 의 idle)
   function endJob(cat) {
     cat.job = null;
+    quitChat(cat);
     for (let it = nextItem(cat); it; it = nextItem(cat)) {
       const p = standNear(cat, it);
       if (p) {
@@ -439,6 +522,7 @@ export function createCatNpcs(parent, env = {}) {
     }
     cat.look = null;
     cat.chasing = false;
+    quitChat(cat);
     cat.mode = 'hurt';
     cat.angry = cat.angry || angry;
     cat.from = { x: fromX, z: fromZ };
@@ -531,6 +615,7 @@ export function createCatNpcs(parent, env = {}) {
       char.setAnim(ANIM.IDLE);
     }
     cat.giveCool -= dt;
+    cat.chatCool -= dt;
     let headYaw = 0;
     if (cat.mode === 'hurt') {
       cat.hurtLeft -= dt;
@@ -563,7 +648,7 @@ export function createCatNpcs(parent, env = {}) {
       cat.wait -= dt;
       if (cat.wait <= 0) {
         if (nextItem(cat)) endJob(cat); // 늦게 떨어진 내 재료부터 줍는다
-        else {
+        else if (cat.chatCool <= 0 && cat.sulk <= 0 && Math.random() < CHAT.odds && startChat(cat)) { /* 이야기하러 간다 */ } else {
           cat.plan = choosePlan(cat);
           if (cat.plan) { cat.mode = 'walk'; cat.walkT = 0; cat.stuck = 0; } else cat.wait = 2;
         }
@@ -578,6 +663,7 @@ export function createCatNpcs(parent, env = {}) {
         if (plan.kind === 'flee') { say(cat, pick(SULK), 2.5); endJob(cat); }
         else if (plan.kind === 'walk') { if (Math.random() < 0.25) say(cat, pick(JOBS.walk.say), 3); endJob(cat); }
         else if (plan.kind === 'trip') { crossPortal(cat); endJob(cat); }
+        else if (plan.kind === 'chat') { cat.mode = 'chat'; cat.chatT = 0; char.setAnim(ANIM.IDLE); }
         else startJob(cat);
       } else if (stepToward(cat, plan.x, plan.z, Math.min(step, d))) {
         cat.stuck = 0;
@@ -590,6 +676,8 @@ export function createCatNpcs(parent, env = {}) {
         if (plan.kind === 'pick') cat.grab(plan.item);
         endJob(cat);
       }
+    } else if (cat.mode === 'chat') {
+      chat(cat, dt);
     } else if (cat.mode === 'work' && !chase(cat, dt)) {
       const { plan, job } = cat;
       const def = JOBS[job.kind];
@@ -661,7 +749,7 @@ export function createCatNpcs(parent, env = {}) {
     if (!on) return;
     for (const cat of cats) {
       if (cat.net) { cat.char.setPose(cat.net.x, cat.net.z, cat.net.rot); cat.char.root.rotation.y = cat.net.rot; }
-      Object.assign(cat, { mode: 'idle', wait: 0.5 + Math.random() * 2, plan: null, job: null, look: null, chasing: false, resume: null, hunts: inField(cat.char.x, cat.char.z) ? HUNTS - 1 : 0 });
+      Object.assign(cat, { mode: 'idle', wait: 0.5 + Math.random() * 2, plan: null, job: null, look: null, talk: null, chasing: false, resume: null, hunts: inField(cat.char.x, cat.char.z) ? HUNTS - 1 : 0 });
       cat.near.clear();
     }
   }
@@ -693,6 +781,7 @@ export function createCatNpcs(parent, env = {}) {
     cat.lookLeft = LOOK.secs;
     cat.giving = null;
     cat.chasing = false;
+    quitChat(cat);
     cat.near.add(who); // 인사했으니 곧바로 또 쳐다보지는 않는다
     play(cat, ANIM.WAVE);
     say(cat, pick(GREET_SAY), 2.5);

@@ -19,17 +19,23 @@ const BAG_CAP = 40; // 고양이 바구니에 이만큼까지만 모은다
 const FLOWER_GAP = 3000; // 꽃 한 송이 사이 최소 간격 (ms)
 const GIVE = { gap: 60000, reach: 4, most: 3 }; // 한 고양이가 주는 사이 최소 간격 (ms) · 학생이 이만큼(m) 안 · 한 번에 1~most 개
 const RIVER_FISH = FISH.filter((f) => f.where === 'river' && f.rarity === 'common');
+// 마을(방)이 비어 사라져도 고양이가 있던 자리·바구니를 기억해 둔다: 혼자 들어와 있다가 새로고침하면
+// 방이 닫혔다 새로 열리는데, 그때 고양이가 광장 둘레 처음 자리로 돌아가지 않고 하던 자리에서 이어 가게 (학급 코드마다 · 서버를 다시 켜면 잊는다)
+const kept = new Map();
 
 export function setupCats(room) {
   let host = null;
   let heard = 0;
-  let last = null; // 마지막 catSync (새로 들어온 학생에게 바로)
-  const pos = CATS.map(() => null); // 고양이마다 마지막으로 받은 자리 { x, z } (m)
+  const key = room.classCode || '';
+  if (!kept.has(key)) kept.set(key, { last: null, bags: CATS.map(() => new Map()) });
+  const keep = kept.get(key);
+  let last = keep.last; // 마지막 catSync (새로 들어온 학생에게 바로 · 방이 다시 열렸으면 지난번 것)
+  const pos = CATS.map((_, i) => (last?.[i] ? { x: fromCm(last[i][0]), z: fromCm(last[i][1]) } : null)); // 고양이마다 마지막으로 받은 자리 { x, z } (m)
   const ud = CATS.map(() => ({})); // 행동 간격 기록 (학생의 client.userData 처럼)
   // room.chopBy 등에 넘기는 '학생 대신': userData·send·sessionId 만 쓴다
   const actors = CATS.map((_, i) => ({ sessionId: `cat:${i}`, get userData() { return ud[i]; }, set userData(v) { ud[i] = v; }, send() {} }));
   const owner = (i) => `cat:${i}`;
-  const bags = CATS.map(() => new Map()); // 고양이 바구니: 물건 id → 개수
+  const bags = keep.bags; // 고양이 바구니: 물건 id → 개수
   const putIn = (i, f, n = 1) => {
     let total = 0;
     for (const v of bags[i].values()) total += v;
@@ -63,6 +69,7 @@ export function setupCats(room) {
     heard = Date.now();
     list.forEach((e, i) => { pos[i] = { x: fromCm(e[0]), z: fromCm(e[1]) }; });
     last = list;
+    keep.last = list;
     for (const c of room.clients) if (c !== client) c.send('catSync', list);
   });
   room.onMessage('catSay', (client, m) => {

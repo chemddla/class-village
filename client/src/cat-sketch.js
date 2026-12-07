@@ -127,6 +127,8 @@ const apronButtons = [...Object.entries(APRONS).map(([k, a]) => [k, a.label]), [
   return b;
 });
 button('인사', () => villager.setAction('wave'));
+button('이야기', () => villager.setAction('talk'));
+button('끄덕', () => villager.setAction('nod'));
 button('외곽선: ON', (b) => { toon = !toon; b.textContent = `외곽선: ${toon ? 'ON' : 'OFF'}`; });
 button('자동 회전', (b) => { spin = !spin; b.classList.toggle('on', spin); });
 
