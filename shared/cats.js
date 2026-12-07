@@ -1,5 +1,5 @@
 // 고양이 NPC 목록 (client/src/cat-npcs.js 가 그리고 움직이고, server/cats.js 가 모두에게 전하고 하는 일을 실제로 일으킨다)
-// 털색(animal-head.js CAT_COATS) · 머리 위 이름 · 처음 서 있을 광장 둘레 각도 · 즐겨 하는 일(자주 고른다) · 직업 무기(평소에 들고 다니고 들판에서 사냥할 때 쓴다)
+// 털색(animal-head.js CAT_COATS) · 머리 위 이름 · 처음 서 있을 광장 둘레 각도 · 즐겨 하는 일(자주 고른다) · 직업 무기(들판에서만 꺼내 들고 사냥한다)
 export const CATS = [
   { coat: 'cheese', name: '치즈', angle: 0.3, likes: ['chop', 'shake'], weapon: 'club' }, // 전사
   { coat: 'gray', name: '고등어', angle: 1.55, likes: ['fish', 'fish'], weapon: 'bow' }, // 궁수 · 고등어는 역시 낚시

@@ -1,7 +1,7 @@
 // 고양이 NPC: 마을과 들판을 돌아다니며 생활하는 앞치마 입은 고양이들 (시안: cat.html · 목록: shared/cats.js)
 // · 광장을 중심으로 넓게(ROAM) 돌아다니며, 가까운 나무를 도끼로 찍고 · 바위를 곡괭이로 캐고 · 과일나무를 흔들고 ·
 //   꽃을 따거나 물을 주고 · 강가에서 낚시를 하고 · 잠자리채로 곤충을 잡는다. 그 사이사이 잠깐 쉬거나 산책한다
-// · 직업 무기(shared/cats.js weapon)를 늘 들고 다니다가, 가끔 포탈로 들판에 가서 입구 쪽 낮은 레벨 몬스터를 사냥하고 돌아온다
+// · 마을에서는 맨손으로 다니고, 가끔 포탈로 들판에 가면 직업 무기(shared/cats.js weapon)를 꺼내 들고 입구 쪽 낮은 레벨 몬스터를 사냥하고 돌아온다
 // · 하는 일은 실제로 일어난다 (server/cats.js): 나무가 찍혀 쓰러지고 · 바위가 깨지고 · 과일이 떨어지고 · 곤충이 잡히고 · 몬스터 체력이 깎인다.
 //   떨어진 재료는 그 고양이만 주울 수 있고(Drop.o = 'cat:번호'), 고양이가 걸어가 하나씩 주워 바구니에 담는다
 // · 모두의 화면에서 같게: 서버가 정한 학생 한 명의 화면(맡은 화면, setHost)만 고양이의 할 일을 정해 움직이고,
@@ -258,7 +258,6 @@ export function createCatNpcs(parent, env = {}) {
 
   const cats = CATS.map((def, idx) => {
     const char = makeCat(def);
-    char.setTool(TOOLS.indexOf(def.weapon)); // 직업 무기를 늘 들고 다닌다 (일할 때는 동작마다 생활 도구로 바꿔 쥔다)
     let at = ringPoint(def.angle, 5);
     if (!standable(at.x, at.z)) at = ringPoint(def.angle, 3.6);
     char.setPose(at.x, at.z, faceTo(PLAZA.x - at.x, PLAZA.z - at.z)); // 처음엔 광장 가운데를 바라본다
@@ -621,6 +620,7 @@ export function createCatNpcs(parent, env = {}) {
     for (const cat of cats) {
       const { char } = cat;
       const headYaw = host ? think(cat, dt) : follow(cat, dt);
+      if (host) char.setTool(inField(char.x, char.z) ? TOOLS.indexOf(cat.def.weapon) : 0); // 마을에선 맨손, 들판에서만 직업 무기 (일할 때는 동작마다 생활 도구로 바꿔 쥔다)
       const g = env.field && inField(char.x, char.z) ? env.field : group; // 들판에 가 있으면 들판 그룹에 (마을 그룹과 함께 숨지 않게)
       if (char.root.parent !== g) g.add(char.root);
       // 화면 밖·먼 고양이는 몇 장면에 한 번만 자세를 계산한다 (그동안 흐른 시간을 모아서): 한 마리 0.3ms 라 다섯이면 크다. animEvery 는 main.js 가 정한다
