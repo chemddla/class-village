@@ -3726,6 +3726,12 @@ function setPeople() {
   // players 에는 화면에 보이는 친구만 오므로 (서버 updateViews) 모두의 수는 online 으로 센다
   ui.people.textContent = `접속 ${room ? room.state.online || room.state.players.size : 0}명`;
 }
+// 접속 버튼: 누르면 서버에 모두의 이름을 물어 아래에 펼친다 (다시 누르면 접는다)
+const peopleList = $id('people-list');
+ui.people.addEventListener('click', () => {
+  ui.people.blur(); // 버튼에 남은 초점 때문에 Space(구르기)가 버튼을 또 누르지 않게
+  if (!peopleList.classList.toggle('hidden')) room?.send('who');
+});
 
 // 다른 학생 캐릭터 만들기는 무거워서 (느린 기기에서 0.3초 넘게, 처음 보는 꾸미기면 셰이더 준비까지 1초 가까이) 모두의 화면이 멈칫했다.
 // 그래서 한 장면에 한 단계씩만 한다: 몸 만들기 → 툰·외곽선 → 셰이더는 그리기를 막지 않고 미리 준비(compileAsync) → 다 되면 장면에 넣기.
@@ -4427,6 +4433,9 @@ function attach(r) {
     if (typeof text === 'string' && text !== OUCH_LINE && text !== ANGRY_LINE) logChat(name ?? r.state.players.get(sid)?.name ?? '?', text);
   });
   // 혼자 잇달아 너무 많이 말하면 서버가 잠깐 채팅을 막는다: [남은 초]
+  r.onMessage('who', (names) => {
+    peopleList.replaceChildren(...names.map((n) => Object.assign(document.createElement('li'), { textContent: n })));
+  });
   r.onMessage('muted', (sec) => {
     const msg = `🤐 혼자 너무 많이 말했어요. ${sec}초 뒤에 다시 말할 수 있어요`;
     toast(msg);

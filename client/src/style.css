@@ -60,6 +60,12 @@ button, input, textarea, select { font-family: inherit; }
 }
 #hud { align-items: flex-start; z-index: 5; } /* 조작키 안내를 펼쳤을 때 아래 버튼들 위에 보이게 */
 #hud .hud-right { display: flex; gap: 8px; align-items: flex-start; }
+#people-wrap { position: relative; pointer-events: auto; }
+#people { border: 0; font: inherit; font-weight: 700; color: inherit; cursor: pointer; }
+#people-list {
+  position: absolute; top: calc(100% + 6px); right: 0; min-width: 120px; max-height: calc(100vh - 80px); overflow: auto; margin: 0; padding: 8px 14px;
+  list-style: none; border-radius: 16px; background: var(--card); box-shadow: var(--shadow); font-weight: 700; font-size: 14px; white-space: nowrap; }
+#people-list li { padding: 3px 0; }
 #keys-help dl {
   position: absolute; top: 0; right: calc(100% + 8px); width: max-content; padding: 10px 14px; border-radius: 16px;
   background: var(--card); box-shadow: var(--shadow); display: grid; grid-template-columns: auto auto; gap: 4px 10px; margin: 0; font-size: 13px; max-height: calc(100vh - 80px); overflow: auto; } /* 메뉴 왼쪽, 메뉴 맨 위에 맞춰 펼쳐진다 */
