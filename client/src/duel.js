@@ -2,7 +2,7 @@
 // 규칙·맵은 shared/duel.js, 판 진행은 server/duel.js. 놀이 고르기 창(#play-panel)은 race.js 와 함께 쓴다
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { HALF } from '../../shared/world.js';
+import { HALF, TERRAIN } from '../../shared/world.js';
 import { ARENA, COVERS, DUEL_SLOT_X, DUEL_TEAM_MAX, DUEL_KINDS, DUEL_TDM, duelTeamOk, DUEL_WIN, DUEL_AMMO, DUEL_PRIZE, DUEL_HP, TEAM, duelSlot } from '../../shared/duel.js';
 import { paint, vertexColorToon, addOutline, windToon } from './materials.js';
 import { stoneGeometry, shadeFacets } from './props.js';
@@ -281,7 +281,10 @@ function buildArenas() {
   const { hx, hz, z } = ARENA;
   const merged = (parts) => addOutline(new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), vertexColorToon), 0.02);
   // 대결장들 밑 넓은 풀밭: 없으면 울타리 너머가 하늘이라 바닥이 뚫린 것처럼 보였다 (양쪽 대결장 세 곳씩 한 장)
-  const ground = new THREE.Mesh(mergeGeometries([-1, 1].map((sx) => box(260, 0.1, hz * 2 + 120, sx * 180, -0.08, z, 0x8cc46c).toNonIndexed())), vertexColorToon);
+  // 북쪽 끝은 언덕 높이 지도(TERRAIN, z > -136) 밖에서 멈춘다: 모서리 꼭짓점 하나가 그 안에 들어가면 셰이더가 그 점만 언덕만큼 올려
+  // 큰 삼각형이 통째로 기울어 대결장 바닥 위로 군데군데 솟았다 (친구 발이 바닥에 묻혀 보이던 것)
+  const gz0 = z - hz - 60, gz1 = TERRAIN.z0 - 1;
+  const ground = new THREE.Mesh(mergeGeometries([-1, 1].map((sx) => box(260, 0.1, gz1 - gz0, sx * 180, -0.08, (gz0 + gz1) / 2, 0x8cc46c).toNonIndexed())), vertexColorToon);
   const slots = DUEL_SLOT_X.map((cx, k) => {
     const parts = [];
     // 바닥 윗면은 0 (발바닥 높이): 2~3cm 위에 깔면 모두 발이 바닥에 묻혀 보였다

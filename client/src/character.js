@@ -1,10 +1,10 @@
 // 마을 캐릭터: 쇼룸과 같은 주민 모델(createVillager)을 마을 이동·애니메이션에 연결한다
 import * as THREE from 'three';
-import { ANIM, COLORS, TOOLS, WORLD } from '../../shared/world.js';
+import { ANIM, COLORS, TOOLS, WORLD, WALK_SPEED, RUN_SPEED } from '../../shared/world.js';
 import { blobGeometry, curveDrop } from './materials.js';
 import { makeLabel, makeBubble } from './label.js';
 import { createVillager, PRESETS } from './villager/villager.js';
-import { ACTIONS, SHAKE, BOBBER, bowDrawn, DIVE } from './villager/actions.js';
+import { ACTIONS, SHAKE, BOBBER, MOVE, bowDrawn, DIVE } from './villager/actions.js';
 import { syncToon, mergeOutlines, mergeMeshes, mergeSkinned, batchRigid, addOutline } from './villager/toon.js';
 import { FX } from './fx.js';
 import { drawFossil } from './fossil-art.js';
@@ -326,6 +326,9 @@ export class Character {
     }
     SHAKE.step = this.shakeStep ?? 0; // 캐릭터마다 나무까지 거리가 달라서 그릴 때마다 자기 값으로
     BOBBER.dip = this.bobberDip ?? 0;
+    // 걸으며 겨누기 (활쏘기 대결): 실제로 움직이는 빠르기(위치 변화로 재니 친구 화면도 같다)로 다리 걸음을 고른다. 앉아 겨누면 쪼그려 걷기
+    MOVE.legs = this.speed < 0.6 ? null : ACTS[this.anim]?.startsWith('kneel') ? 'crouchWalk' : this.speed > (WALK_SPEED + RUN_SPEED) / 2 ? 'run' : 'walk';
+    MOVE.t = this.time;
     this.villager.update(this.time, dt);
     // 발밑에 딱 맞는 크기로, 뛰어오르면 작아져 높이가 읽힌다
     this.shadow.scale.setScalar(0.8 / (1 + this.villager.root.position.y * 0.9));

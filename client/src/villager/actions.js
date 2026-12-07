@@ -21,6 +21,8 @@ export const ARM_REST = 0.6;
 export const SHAKE = { step: 0.2 };
 // 낚시 찌가 물에 잠긴 정도 (0 떠 있음 → 1 쏙 들어감). 게임에서 캐릭터마다 그릴 때 정해 넣는다 (character.js)
 export const BOBBER = { dip: 0 };
+// 걸으며 겨누기: 움직이는 동안 활 조준·쏘기에서 다리만 이 걸음(walk·run·crouchWalk, 없으면 null)으로. t: 걸음 박자 시각 (게임에서 캐릭터마다 그릴 때 정해 넣는다, character.js)
+export const MOVE = { legs: null, t: 0 };
 
 // 무릎 굽히기 c∈[0,1]: 발바닥이 바닥과 평행하도록 엉덩이·무릎·발목을 함께 굽히고 몸을 낮춘다
 function crouch(P, c) {
@@ -413,6 +415,22 @@ function bowPose(u, P, fx, { legs = true } = {}) {
   fx.nock = u > 0.28 && u < 0.66;
   fx.arrow = u > 0.25 && u < 0.66;
 }
+
+// 걸으며 겨누기: 다리·골반 높이만 MOVE.legs 걸음으로 바꾼다. 활을 겨누려 골반을 옆으로 돌린 만큼의 70%는 허리(spine)가 대신 돌아
+// 다리는 거의 앞으로 걷고 위는 그대로 겨눈다 (서서 겨누는 모습 그대로 미끄러지면 다리가 멈춰 보였다)
+const legT = {};
+const LEG_KEY = /^(hip|knee|foot)|^pelvis\.p|^root\.(py|sy)$/;
+function moveLegs(P) {
+  for (const k in legT) delete legT[k];
+  ACTIONS[MOVE.legs](MOVE.t, legT, {});
+  for (const k in legT) if (LEG_KEY.test(k)) P[k] = legT[k];
+  const tw = (P['pelvis.ry'] ?? 0) * 0.7;
+  P['pelvis.ry'] = (P['pelvis.ry'] ?? 0) - tw + (legT['pelvis.ry'] ?? 0);
+  P['spine.ry'] = (P['spine.ry'] ?? 0) + tw;
+}
+// 서서 겨누기·쏘기 (움직이면 다리는 걸음) · 앉아 겨누기·쏘기 (움직이면 무릎 꿇기 대신 쪼그려 걷기 다리)
+const bowWalk = (v, P, fx) => { bowPose(v, P, fx); if (MOVE.legs) moveLegs(P); };
+const kneelBow = (v, P, fx) => { bowPose(v, P, fx, { legs: false }); if (MOVE.legs) moveLegs(P); else kneel(P); };
 
 // 빠르게 한 발 쏘기: t(초, 쏘기 시작부터)를 bowPose 진행도로 바꾼다. draw 초 동안 당기고, rel 초에 놓고, 그 뒤 back 초 동안 팔을 내린다
 function quickBow(t, draw, rel, back) {
@@ -2203,15 +2221,15 @@ Object.assign(ACTIONS, {
   bowShot: { duration: 1.7, hitAt: 0.66, equip: 'bow', fn: (u, P, fx) => bowPose(u, P, fx) },
   // 게임용 활 쏘기 두 조각: 누르고 있는 동안 시위를 당겨 그대로 버티고(bowAim), 떼면 놓아 쏜다(bowRelease)
   // bowShot 의 당기는 구간(0 → 0.6)과 놓는 구간(0.66 → 1)을 그대로 나눠 쓴다
-  bowAim: { duration: 0.7, hold: true, equip: 'bow', fn: (u, P, fx) => bowPose(u * 0.6, P, fx) },
-  bowRelease: { duration: 0.6, hitAt: 0.01, equip: 'bow', fn: (u, P, fx) => bowPose(0.66 + u * 0.34, P, fx) },
+  bowAim: { duration: 0.7, hold: true, equip: 'bow', fn: (u, P, fx) => bowWalk(u * 0.6, P, fx) },
+  bowRelease: { duration: 0.6, hitAt: 0.01, equip: 'bow', fn: (u, P, fx) => bowWalk(0.66 + u * 0.34, P, fx) },
   // 연사(궁수 스킬): 겨눈 채로 세 번 잇달아 쏜다 (hitAt 마다 화살 한 발)
   bowVolley: { duration: VOLLEY.dur, hitAt: VOLLEY.shots.map((t) => t / VOLLEY.dur), equip: 'bow', fn: (u, P, fx) => bowPose(volleyBow(u * VOLLEY.dur), P, fx) },
-  bowRelease2: { duration: 0.6, hitAt: 0.01, equip: 'bow', fn: (u, P, fx) => bowPose(0.66 + u * 0.34, P, fx) }, // 대결장 이어 쏘기 (bowRelease 와 번갈아: 이름이 같으면 새로 쏜 줄 모른다)
+  bowRelease2: { duration: 0.6, hitAt: 0.01, equip: 'bow', fn: (u, P, fx) => bowWalk(0.66 + u * 0.34, P, fx) }, // 대결장 이어 쏘기 (bowRelease 와 번갈아: 이름이 같으면 새로 쏜 줄 모른다)
   // 대결장 앉아 쏘기: 무릎 꿇은 다리 그대로 위만 놓아 쏘는 동작 (일어서면 친구 화면에서 몸이 드러나 앉은 보람이 없다)
-  kneelAim: { duration: 0.7, hold: true, equip: 'bow', fn: (u, P, fx) => { bowPose(u * 0.6, P, fx, { legs: false }); kneel(P); } }, // 앉은 채 겨누기 (bowAim 과 같이 당겨 버팀)
-  kneelRelease: { duration: 0.6, hitAt: 0.01, equip: 'bow', fn: (u, P, fx) => { bowPose(0.66 + u * 0.34, P, fx, { legs: false }); kneel(P); } },
-  kneelRelease2: { duration: 0.6, hitAt: 0.01, equip: 'bow', fn: (u, P, fx) => { bowPose(0.66 + u * 0.34, P, fx, { legs: false }); kneel(P); } },
+  kneelAim: { duration: 0.7, hold: true, equip: 'bow', fn: (u, P, fx) => kneelBow(u * 0.6, P, fx) }, // 앉은 채 겨누기 (bowAim 과 같이 당겨 버팀)
+  kneelRelease: { duration: 0.6, hitAt: 0.01, equip: 'bow', fn: (u, P, fx) => kneelBow(0.66 + u * 0.34, P, fx) },
+  kneelRelease2: { duration: 0.6, hitAt: 0.01, equip: 'bow', fn: (u, P, fx) => kneelBow(0.66 + u * 0.34, P, fx) },
   // 점프 공격: 뛰어오른 높이를 이어받아, 공중에서 재빨리 당겨 대각선 아래로 쏜다
   bowAir: {
     duration: 0.95, equip: 'bow', rootRate: 120, hitAfter: 0.2, offset: 0.15,
