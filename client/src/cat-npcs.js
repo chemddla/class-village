@@ -16,7 +16,7 @@ import { PRESETS } from './villager/villager.js';
 import { buildCatHead, buildCatBody, updateCatBody, shortenBody, CAT_COATS } from './villager/animal-head.js';
 import { buildApron, CAT_APRON } from './villager/cat-apron.js';
 import {
-  PLAZA, PORTALS, ANIM, PLAYER_RADIUS, WORLD, TREES_DOWN, ROCKS_GONE, RIVER_HALF_WIDTH, BRIDGE, FIELD_MOBS, FIELD_BOSS, FIELD_DG_GATE, TOOLS,
+  PLAZA, PORTALS, ANIM, PLAYER_RADIUS, WORLD, TREES_DOWN, ROCKS_GONE, FLOWERS_GONE, RIVER_HALF_WIDTH, BRIDGE, FIELD_MOBS, FIELD_BOSS, FIELD_DG_GATE, TOOLS,
   riverCenterZ, waterNear, inField, isBlocked, toCm, angleToByte, byteToAngle,
 } from '../../shared/world.js';
 import { PLAY_PORTAL } from '../../shared/race.js';
@@ -223,7 +223,7 @@ function spotsFor(kind, from, cat, env) {
   if (kind === 'chop') WORLD.trees.forEach((t, i) => { if (!TREES_DOWN.has(i) && near(t)) out.push(around(t, TRUNK * t.s + 0.75, i)); });
   else if (kind === 'shake') for (const i of WORLD.fruitTrees) { const t = WORLD.trees[i]; if (t && !TREES_DOWN.has(i) && near(t)) out.push(around(t, TRUNK * t.s + 0.55, i)); }
   else if (kind === 'mine') WORLD.rocks.forEach((r, i) => { if (!ROCKS_GONE.has(i) && near(r)) out.push(around(r, r.r + 0.55, i)); });
-  else if (kind === 'gather' || kind === 'water') WORLD.flowers.forEach((f, i) => { if (near(f)) out.push(around(f, kind === 'water' ? 0.85 : 0.5, i)); });
+  else if (kind === 'gather' || kind === 'water') WORLD.flowers.forEach((f, i) => { if ((kind === 'water' || !FLOWERS_GONE.has(i)) && near(f)) out.push(around(f, kind === 'water' ? 0.85 : 0.5, i)); });
   else if (kind === 'bug') for (const [id, b] of env.bugs?.() ?? []) { if (b.y < 2.2 && near(b)) out.push(around(b, 1.1, id)); }
   else if (kind === 'hunt') {
     const h = HUNT[cat.def.weapon];

@@ -1055,6 +1055,8 @@ export function isBlocked(x, z, radius = PLAYER_RADIUS) {
 }
 // 곡괭이로 깨뜨려 지금 없는 마을 바위 번호 (서버가 정하고, 화면은 서버 상태로 채운다)
 export const ROCKS_GONE = new Set();
+// 꺾여서 다시 피기를 기다리는 꽃 번호 (WORLD.flowers · 화면이 서버 상태로 채운다)
+export const FLOWERS_GONE = new Set();
 // 도끼로 다 베어 쓰러져 밑동만 남은 나무 번호 (화면은 서버 상태를 받아 채운다. 찍기·흔들기 대상에서 빠진다)
 export const TREES_DOWN = new Set();
 // 삽으로 밑동까지 파낸 나무 번호 (다시 자랄 때까지 그 자리는 비어 있다)
@@ -1442,6 +1444,7 @@ export const FLOWER_ITEMS = [
 ];
 export const FLOWER_BY_ID = Object.fromEntries(FLOWER_ITEMS.map((f) => [f.id, f]));
 export const PICK_FLOWER_REACH = 1.8; // 꽃을 꺾을 수 있는 거리 (m)
+export const FLOWER_REGROW = 180; // 꺾은 꽃이 다시 피기까지 (초)
 // 꽃씨: 심으면 그 꽃으로 자란다 (seed_튤립_색). shop: 상점에서 파는 씨앗 (나머지 색은 교배로 얻은 꽃을 삽으로 파서 옮겨 심는다)
 export const SEEDS = FLOWER_ITEMS.filter((f) => !FLOWER_SPECIES[f.species].wild).map((f) => ({
   id: f.id.replace('flower_', 'seed_'), name: `${f.name} 씨앗`, flower: f.id, species: f.species, colorId: f.colorId, color: f.color, price: 60, shop: SHOP_COLORS.includes(f.colorId),

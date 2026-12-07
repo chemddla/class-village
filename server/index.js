@@ -7,7 +7,7 @@ import { WebSocketTransport } from '@colyseus/ws-transport';
 import { schema, MapSchema, ArraySchema, StateView } from '@colyseus/schema';
 import {
   ANIM, ANIM_MAX, TOOLS, ARROW, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook, mergeLook, BALLOON, balloonPath, balloonAt, rollGift, rollGiftTier, giftTier, giftId,
-  WORLD, WOODS, STONES, FRUITS, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind,
+  WORLD, WOODS, STONES, FRUITS, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, FLOWER_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind,
   FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, SEEDS, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
   PORTALS, PORTAL, portalArrive, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
 } from '../shared/world.js';
@@ -185,6 +185,7 @@ const VillageState = schema({
   bugs: { map: Bug }, // 곤충: 번호 → 종류·자리
   holes: { map: Hole }, // 삽으로 판 구덩이: 번호 → 자리
   rocksGone: { map: 'uint8' }, // 곡괭이로 깨뜨려 지금 없는 바위: 바위 번호 → 1
+  flowersGone: { map: 'uint8' }, // 꺾여서 다시 피기를 기다리는 꽃: 꽃 번호 → 1
   treesDown: { map: 'uint8' }, // 도끼로 다 베어 쓰러진 나무(밑동만 남음): 나무 번호 → 쓰러진 방향(angleToByte)
   stumpsGone: { map: 'uint8' }, // 삽으로 밑동까지 파낸 나무: 나무 번호 → 1 (다시 자랄 때 함께 사라짐)
   balloons: { map: Balloon }, // 하늘을 지나가는 선물 풍선 (한 번에 하나)
@@ -287,6 +288,7 @@ class VillageRoom extends Room {
     if (!this.state.drops) this.state.drops = new MapSchema();
     this.state.holes = new MapSchema();
     this.state.rocksGone = new MapSchema();
+    this.state.flowersGone = new MapSchema();
     this.state.treesDown = new MapSchema();
     this.state.stumpsGone = new MapSchema();
     this.state.balloons = new MapSchema();
@@ -851,11 +853,19 @@ class VillageRoom extends Room {
       }, ROCK_REGROW * 1000);
     };
 
-    // 꽃 꺾기: [꽃 번호 (WORLD.flowers)]. 가까이 있으면 그 색 꽃 하나를 가방에 넣는다 (꽃은 그대로 남는다)
+    // 꺾은 꽃은 꽃송이가 사라지고 FLOWER_REGROW 초 뒤 다시 핀다. 이미 꺾였으면 false
+    this.pluckFlower = (i) => {
+      const key = String(i);
+      if (this.state.flowersGone.has(key)) return false;
+      this.state.flowersGone.set(key, 1);
+      this.clock.setTimeout(() => this.state.flowersGone.delete(key), FLOWER_REGROW * 1000);
+      return true;
+    };
+    // 꽃 꺾기: [꽃 번호 (WORLD.flowers)]. 가까이 있으면 그 색 꽃 하나를 가방에 넣는다 (다시 필 때까지 못 꺾는다)
     this.onMessage('pickFlower', (client, i) => {
       const p = this.state.players.get(client.sessionId);
       const f = WORLD.flowers[Number(i)];
-      if (!p || !f) return;
+      if (!p || !f || this.state.flowersGone.has(String(Number(i)))) return;
       const now = Date.now();
       if (now - (client.userData?.flowerAt ?? 0) < 500) return;
       if (Math.hypot(fromCm(p.x) - f.x, fromCm(p.z) - f.z) > PICK_FLOWER_REACH + 0.4) return;
@@ -863,6 +873,7 @@ class VillageRoom extends Room {
       const have = p.bag.get(item) ?? 0;
       if (bagRoom(p.bag, item, p.bl) <= 0) return;
       client.userData = { ...client.userData, flowerAt: now };
+      this.pluckFlower(Number(i));
       p.bag.set(item, have + 1);
     });
 

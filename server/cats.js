@@ -87,9 +87,10 @@ export function setupCats(room) {
       room.state.drops.delete(String(arg));
       room.dropAt.delete(String(arg));
       putIn(i, d.f, d.n || 1);
-    } else if (kind === 'flower') { // 꽃 한 송이 꺾어 바구니에 (꽃은 학생이 꺾을 때처럼 그대로 남는다)
+    } else if (kind === 'flower') { // 꽃 한 송이 꺾어 바구니에 (학생이 꺾을 때처럼 다시 필 때까지 못 꺾는다)
       const f = WORLD.flowers[Number(arg)];
       if (!f || Math.hypot(f.x - at.x, f.z - at.z) > PICK_FLOWER_REACH + 1.5 || now - (ud[i].flowerAt ?? 0) < FLOWER_GAP) return;
+      if (!room.pluckFlower(Number(arg))) return;
       ud[i].flowerAt = now;
       putIn(i, FLOWER_ITEMS[f.c % FLOWER_ITEMS.length].id);
     } else if (kind === 'give') { // 쳐다보던 학생에게 바구니에서 1~3개 (모두의 화면에 알림: catGive [고양이, 학생, [[물건, 개수], …]])
