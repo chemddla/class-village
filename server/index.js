@@ -23,6 +23,7 @@ import { setupShop, hasTool, TUT_MAX, questKill, questRun, questMana, questDie, 
 import { setupParty } from './party.js';
 import { setupRace } from './race.js';
 import { setupDuel } from './duel.js';
+import { setupBurger } from './burger.js';
 import { setupDungeon } from './dungeon.js';
 import { inDungeon, dgMobOf, dgSlot } from '../shared/dungeon.js';
 import { inArena, duelSlot } from '../shared/duel.js';
@@ -331,6 +332,7 @@ class VillageRoom extends Room {
     this.houseAt = (x, z) => houseSolid(x, z, [...this.homes].map(([lot, e]) => [lot, e.home])); // 지은 집 바닥 (끼임 탈출·처음 자리에서 피한다)
     this.race = setupRace(this); // 놀이터 · 장애물 달리기 (server/race.js)
     this.duel = setupDuel(this); // 놀이터 · 활쏘기 대결 (server/duel.js)
+    this.burger = setupBurger(this); // 놀이터 · 햄버거 가게 (server/burger.js)
     this.party = setupParty(this); // 파티: 들판에서 만들기·초대·탈퇴·해체·추방, 파티원 자리, 파티 사냥 보너스 (server/party.js)
     this.dungeon = setupDungeon(this); // 들판 던전 · 애기곰의 숲길 (server/dungeon.js)
     setupDaily(this); // 일일 퀘스트 (server/daily.js)
@@ -1802,6 +1804,7 @@ class VillageRoom extends Room {
     this.dungeon.gone(client.sessionId); // 던전 판에서도 빠진다 (돌아오지 않은 학생이 사람 수·자리를 차지하지 않게)
     this.race.gone(client.sessionId);
     this.duel.gone(client.sessionId);
+    this.burger.gone(client.sessionId);
     this.freeMonsters?.(client.sessionId);
     this.state.players.delete(client.sessionId);
     this.cats.gone(client.sessionId);

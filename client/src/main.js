@@ -32,6 +32,7 @@ import { inRace } from '../../shared/race.js';
 import { createDungeon } from './dungeon.js';
 import { inDungeon, dgSlot, DG, DG_SLOTS, DG_CREEK, creekAt, creekHalf, DG_MOBS, DG_ZONES, DG_GATES, DG_ELITE, dgMobId, dgMobLv, dgMobMul, dgWorld, dgExitPortal, DG_PORTAL } from '../../shared/dungeon.js';
 import { createDuel, coverRay } from './duel.js';
+import { createBurger } from './burger.js';
 import { createFpsBow } from './fps-bow.js';
 import { createClouds } from './clouds.js';
 import { createWeather } from './weather.js';
@@ -280,6 +281,8 @@ const duel = createDuel({
   },
   onRevive: (sid) => { const c = sid === room?.sessionId ? me : others.get(sid)?.char; if (c) arrows.unstick(c.root); }, // 다시 일어나면 몸에 꽂힌 화살이 빠진다
 });
+// 놀이터 · 햄버거 가게: 놀이 고르기 창에서 고르면 혼자 하는 주방 화면 (client/src/burger.js). 하는 동안 캐릭터는 움직이지 않는다
+const burger = createBurger({ toast, getRoom: () => room, setInput: (on) => input.enable(on && document.activeElement !== chatInput) });
 let onArena = false;
 let hitShake = null; // 대결장에서 화살에 맞은 흔들림 { t: 지난 초, k: 세기 }
 const HIT_SHAKE = { time: 0.3, freq: 55, rot: 0.012, roll: 0.02 }; // 초 · 떨림 빠르기 · 고개 흔들림(rad) · 기울어짐(rad)
@@ -3971,6 +3974,7 @@ function attach(r) {
   party.attach(r);
   race.attach(r);
   duel.attach(r);
+  burger.attach(r);
 
   $(r.state).players.onAdd((p, id) => {
     if (id === r.sessionId) {
