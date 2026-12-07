@@ -3252,6 +3252,7 @@ addEventListener('keydown', (e) => {
     const anyOpen = panels.some((p) => !p.classList.contains('hidden')) || (tossBox && !tossBox.classList.contains('hidden')) || buildOpen || local.fitting || clothOpen;
     for (const p of panels) p.classList.add('hidden'); if (local.sitting?.chair !== undefined) standUp(); if (local.fitting) endFitting(); else if (clothOpen) openCloth(null); closeBuild(); tossBox?.classList.add('hidden');
     if (onDungeon && !anyOpen && !(e.target instanceof HTMLInputElement)) dungeon.toggleMenu(); // 던전: 열린 창이 없으면 던전 메뉴 (던전 나가기)
+    else if (onRace && !anyOpen && !(e.target instanceof HTMLInputElement)) race.toggleMenu(); // 경주장: 방 나가기 메뉴
   }
 });
 // 가방 칸을 게임 화면(땅)으로 끌어다 놓으면 하나를 발 옆에 버린다. 다른 친구도 주울 수 있고 3분 뒤 사라진다 (도구·화살은 못 버림)
@@ -5389,7 +5390,7 @@ let skyText = '';
 function showSky() {
   if (!room?.state) return;
   const ph = phaseOf((room.state.tod ?? 0) / 10000);
-  const w = WEATHER_BY_ID[room.state.wx] ?? WEATHER_BY_ID.clear;
+  const w = WEATHER_BY_ID[onRace ? 'clear' : room.state.wx] ?? WEATHER_BY_ID.clear;
   const text = `${ph.icon} ${ph.name} · ${w.icon} ${w.name}`;
   if (text !== skyText) { skyText = text; skyPill.textContent = text; }
 }
@@ -5614,7 +5615,7 @@ function frame() {
   const tex0 = renderer.info.memory.textures;
   const geo0 = renderer.info.memory.geometries;
   clouds.update(now / 1000, camera);
-  weather.update(realDt, now / 1000, (room?.state.tod ?? 3500) / 10000, room?.state.wx || 'clear', me, camera, inRoom !== 0, room?.state.day ?? 0);
+  weather.update(realDt, now / 1000, (room?.state.tod ?? 3500) / 10000, (onRace ? 'clear' : room?.state.wx) || 'clear', me, camera, inRoom !== 0, room?.state.day ?? 0); // 경주장은 날씨 없이 늘 맑음
   showSky();
   SEASON.mode.value = weather.trees.mode; SEASON.k.value = weather.trees.k; SEASON.snow.value = weather.trees.snow; SEASON.ground.value = weather.trees.ground;
   decorView.tick(realDt, decorRiders(), weather.night); // 마을 꾸밈: 새로 생긴 것은 뿅 · 불빛은 둥실 · 그네·시소는 탄 사람과 함께 움직인다

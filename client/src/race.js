@@ -14,6 +14,7 @@ import { paint, vertexColorToon, toon, basic, addOutline } from './materials.js'
 import { makeLabel } from './label.js';
 import { buildPortal } from './portal.js';
 import { FX } from './fx.js';
+import { makeBox } from './dungeon.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const HAMMER_ARM = 6; // 망치 자루 길이 (m)
@@ -618,6 +619,12 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
   const popped = new Map(); // 내가 터뜨린 비눗방울 번호 → 그 방울이 다시 나오기 전 바퀴
   build(1);
   const send = (type, msg) => getRoom()?.send(type, msg);
+  // ESC 메뉴: 경주장 안에서만 (방 나가기 = 광장으로). 태블릿에는 ESC 키가 없어서 화면에도 메뉴 단추
+  const menu = makeBox('raceMenu', '<h3>🏃 장애물 달리기</h3><p>나가면 광장으로 돌아가요. 경주 중이면 이 판에서 빠져요</p><button type="button" data-act="leave" class="dg-leave">🚪 방 나가기</button><button type="button" data-act="close">계속하기</button>', {
+    leave: () => { menu.classList.add('hidden'); send('raceLeave'); },
+    close: () => menu.classList.add('hidden'),
+  });
+  const menuBtn = makeBox('raceMenuBtn', '<button type="button" data-act="open" title="메뉴 (ESC)">☰ 메뉴</button>', { open: () => menu.classList.toggle('hidden') });
   const mySid = () => getRoom()?.sessionId;
   const clock = () => (Date.now() + offset) / 1000;
   const ph = () => st?.ph ?? 'none';
@@ -828,6 +835,8 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
   return {
     group,
     labels,
+    // ESC: 경주장 안이면 메뉴를 열고 닫는다
+    toggleMenu() { if (!sent.here) return; menu.classList.toggle('hidden'); },
     attach(r) {
       sent.here = false; // 새로 붙으면 다시 묻는다
       r.onMessage('raceGrabbed', (name) => { grabbedUntil = performance.now() + GRAB.time * 1000; toast(`🤲 ${name} 친구가 나를 잡았어요!`); });
@@ -1026,6 +1035,7 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
     step(me, dt, { airborne, hurt }) {
       const here = inRace(me.x, me.z);
       if (here && !sent.here) send('raceHi'); // 들어서면 내 방을 묻는다
+      if (here !== sent.here) { menuBtn.classList.toggle('hidden', !here); if (!here) menu.classList.add('hidden'); }
       sent.here = here;
       renderRoom(here);
       const text = here ? hudText() : '';

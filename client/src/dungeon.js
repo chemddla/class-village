@@ -188,7 +188,7 @@ function makePicker(onPick, onClose) {
 const dgMobLvRange = (d) => [Math.min(...DG_MOBS.map((_, i) => dgMobLv(i, d))), Math.max(...DG_MOBS.map((_, i) => dgMobLv(i, d)))];
 
 // 작은 창 하나 (div#id, 안에 html). 단추는 data-act 로 찾는다
-function makeBox(id, html, acts) {
+export function makeBox(id, html, acts) {
   const el = document.createElement('div');
   el.id = id;
   el.className = 'dg-box hidden';

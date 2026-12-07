@@ -220,12 +220,12 @@ button, input, textarea, select { font-family: inherit; }
 #dgAsk p { margin: 0 0 10px; font-weight: 700; font-size: 14px; }
 #dgAsk div { display: flex; gap: 8px; justify-content: center; }
 #dgAsk button[data-act="yes"] { background: var(--accent); color: #fff; }
-#dgMenu { left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 16px; width: min(320px, calc(100% - 32px)); display: flex; flex-direction: column; gap: 8px; z-index: 13; }
-#dgMenu h3 { margin: 0; font-size: 18px; }
-#dgMenu p { margin: 0 0 4px; font-size: 13px; opacity: 0.8; }
-#dgMenu .dg-leave { background: #e8584a; color: #fff; }
-#dgMenuBtn { right: 12px; top: max(100px, calc(env(safe-area-inset-top) + 90px)); background: none; box-shadow: none; z-index: 5; }
-#dgMenuBtn button { background: rgba(48, 74, 40, 0.88); color: #f4f9e6; font-size: 13px; padding: 6px 12px; }
+#dgMenu, #raceMenu { left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 16px; width: min(320px, calc(100% - 32px)); display: flex; flex-direction: column; gap: 8px; z-index: 13; }
+#dgMenu h3, #raceMenu h3 { margin: 0; font-size: 18px; }
+#dgMenu p, #raceMenu p { margin: 0 0 4px; font-size: 13px; opacity: 0.8; }
+#dgMenu .dg-leave, #raceMenu .dg-leave { background: #e8584a; color: #fff; }
+#dgMenuBtn, #raceMenuBtn { right: 12px; top: max(100px, calc(env(safe-area-inset-top) + 90px)); background: none; box-shadow: none; z-index: 5; }
+#dgMenuBtn button, #raceMenuBtn button { background: rgba(48, 74, 40, 0.88); color: #f4f9e6; font-size: 13px; padding: 6px 12px; }
 /* 여러 개 버리기 (가방에서 Shift + 누르기): 누른 칸 바로 아래에 뜬다 */
 #toss-box { position: fixed; z-index: 20; width: auto; padding: 10px 12px; border-radius: 14px; font-size: 13px; }
 #toss-box p { margin: 0 0 6px; }
