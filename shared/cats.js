@@ -1,17 +1,18 @@
 // 고양이 NPC 목록 (client/src/cat-npcs.js 가 그리고 움직이고, server/cats.js 가 모두에게 전하고 하는 일을 실제로 일으킨다)
 // 털색(animal-head.js CAT_COATS) · 머리 위 이름 · 처음 서 있을 광장 둘레 각도 · 즐겨 하는 일(자주 고른다) · 직업 무기(들판에서만 꺼내 들고 사냥한다)
+// · 성격(mood): 말투와 행동(걷는 빠르기·쉬는 시간·수다·화내는 정도 …)이 달라진다 (client/src/cat-npcs.js MOODS)
 export const CATS = [
-  { coat: 'cheese', name: '치즈', angle: 0.3, likes: ['chop', 'shake'], weapon: 'club' }, // 전사
-  { coat: 'gray', name: '고등어', angle: 1.55, likes: ['fish', 'fish'], weapon: 'bow' }, // 궁수 · 고등어는 역시 낚시
-  { coat: 'siamese', name: '샴', angle: 2.8, likes: ['gather', 'bug'], weapon: 'staff' }, // 마법사
-  { coat: 'russian', name: '러블', angle: 4.05, likes: ['mine', 'hunt'], weapon: 'woodSword' }, // 전사
-  { coat: 'black', name: '턱시도', angle: 5.3, likes: ['bug', 'hunt'], weapon: 'dagger' }, // 도적
+  { coat: 'cheese', name: '치즈', angle: 0.3, likes: ['chop', 'shake'], weapon: 'club', mood: 'lively' }, // 전사
+  { coat: 'gray', name: '고등어', angle: 1.55, likes: ['fish', 'fish'], weapon: 'bow', mood: 'lazy' }, // 궁수 · 고등어는 역시 낚시
+  { coat: 'siamese', name: '샴', angle: 2.8, likes: ['gather', 'bug'], weapon: 'staff', mood: 'prim' }, // 마법사
+  { coat: 'russian', name: '러블', angle: 4.05, likes: ['mine', 'hunt'], weapon: 'woodSword', mood: 'shy' }, // 전사
+  { coat: 'black', name: '턱시도', angle: 5.3, likes: ['bug', 'hunt'], weapon: 'dagger', mood: 'prank' }, // 도적
   // 처음 자리는 앞 다섯 마리 사이사이
-  { coat: 'ragdoll', name: '랙돌', angle: 0.925, likes: ['water', 'gather'], weapon: 'staff' }, // 마법사 · 순한 랙돌은 꽃 가꾸기
-  { coat: 'british', name: '브숏', angle: 2.175, likes: ['shake', 'mine'], weapon: 'club' }, // 전사 · 통통한 힘
-  { coat: 'american', name: '아숏', angle: 3.425, likes: ['chop', 'bug'], weapon: 'woodSword' }, // 전사 · 부지런한 일꾼
-  { coat: 'abyssinian', name: '아비', angle: 4.675, likes: ['bug', 'hunt'], weapon: 'bow' }, // 궁수 · 날쌘 사냥꾼
-  { coat: 'norwegian', name: '노르', angle: 5.925, likes: ['fish', 'chop'], weapon: 'dagger' }, // 도적 · 숲 고양이는 물가·나무
+  { coat: 'ragdoll', name: '랙돌', angle: 0.925, likes: ['water', 'gather'], weapon: 'staff', mood: 'kind' }, // 마법사 · 순한 랙돌은 꽃 가꾸기
+  { coat: 'british', name: '브숏', angle: 2.175, likes: ['shake', 'mine'], weapon: 'club', mood: 'foodie' }, // 전사 · 통통한 힘
+  { coat: 'american', name: '아숏', angle: 3.425, likes: ['chop', 'bug'], weapon: 'woodSword', mood: 'diligent' }, // 전사 · 부지런한 일꾼
+  { coat: 'abyssinian', name: '아비', angle: 4.675, likes: ['bug', 'hunt'], weapon: 'bow', mood: 'brave' }, // 궁수 · 날쌘 사냥꾼
+  { coat: 'norwegian', name: '노르', angle: 5.925, likes: ['fish', 'chop'], weapon: 'dagger', mood: 'chatty' }, // 도적 · 숲 고양이는 물가·나무
 ];
 
 // 사냥·채집 세기: 학생 몫을 거의 빼앗지 않게 가끔만 (2026-12-07)

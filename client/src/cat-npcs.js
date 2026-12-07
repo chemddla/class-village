@@ -11,6 +11,8 @@
 // · 산책하거나 먼 일거리로 갈 때 가끔 신나게 뛰어간다
 // · 쉬다가 가끔 가까이에서 쉬고 있는 다른 고양이와 만나 마주 서서 이야기한다: 한 마리가 손짓하며 말하면(TALK) 다른 한 마리는 끄덕이며 듣고(NOD),
 //   번갈아 몇 마디 주고받은 뒤 함께 웃거나 손을 흔들고 헤어진다
+// · 고양이마다 성격(shared/cats.js mood · 아래 MOODS)이 달라 말투(인사·아야·혼잣말·이야깃거리)와 행동(걷는 빠르기·뛰는 횟수·쉬는 시간·
+//   수다·사냥 나가는 횟수·화내는 정도·달아나는 거리·선물 인심·쉬다가 하는 몸짓)이 다르다
 // · 고양이끼리, 고양이와 캐릭터는 서로 몸을 뚫고 지나가지 않는다 (비켜 가고, 겹치면 밀려난다)
 import * as THREE from 'three';
 import { Character } from './character.js';
@@ -70,6 +72,37 @@ const TALKS = [
   { lines: ['꽃 냄새 맡아 봤냥?', '응, 달콤하다냥~', '바구니 가득 모아야지냥'], end: ANIM.WAVE },
   { lines: ['배고프다냥…', '복숭아 하나 줄까냥?', '고맙다냥! 🍑'], end: ANIM.CHEER },
   { lines: ['쉿, 비밀 하나 알려 줄까냥?', '뭔데냥? 궁금하다냥!', '…까먹었다냥', '에이~ 뭐야냥!'], end: ANIM.CHEER },
+  // 일 이야기
+  { lines: ['곡괭이질 하다가 반짝이는 돌 봤다냥', '진짜냥? 어디서냥?', '비밀이다냥~ 😼'], end: ANIM.CHEER },
+  { lines: ['도끼가 무거워서 팔이 아프다냥', '나도냥… 주물러 줄까냥?', '고맙다냥, 친구야'], end: ANIM.WAVE },
+  { lines: ['나비 잡으려다 놓쳤다냥', '나비는 살금살금 다가가야 한다냥', '다음엔 꼭 잡을 거다냥!'], end: ANIM.CHEER },
+  { lines: ['낚싯대를 던지면 마음이 편해진다냥', '물고기가 안 물어도냥?', '그래도 좋다냥~', '역시 어른스럽다냥'], end: ANIM.WAVE },
+  { lines: ['꽃에 물 줬더니 더 예뻐졌다냥', '꽃도 목이 마른가 보다냥', '내일도 줘야겠다냥'], end: ANIM.WAVE },
+  { lines: ['바구니가 벌써 꽉 찼다냥!', '학생들한테 나눠 주면 어떠냥?', '좋은 생각이다냥 🎁'], end: ANIM.CHEER },
+  { lines: ['복숭아나무 흔들었더니 머리에 떨어졌다냥', '아이고, 괜찮냥?', '혹 났다냥… 그래도 맛있었다냥'], end: ANIM.CHEER },
+  // 들판·사냥 이야기
+  { lines: ['들판에 통통한 몬스터 봤냥?', '봤다냥! 생각보다 빨랐다냥', '다음엔 같이 가자냥'], end: ANIM.CHEER },
+  { lines: ['내 활 솜씨 어떠냥?', '백발백중이더라냥!', '헤헤, 연습 많이 했다냥'], end: ANIM.CHEER },
+  { lines: ['지팡이로 마법 쓰면 수염이 찌릿하다냥', '정말냥? 신기하다냥!', '그래서 수염이 꼬불꼬불하다냥'], end: ANIM.CHEER },
+  { lines: ['들판은 넓어서 길을 잃을 뻔했다냥', '포탈 쪽만 보고 오면 된다냥', '다음엔 꼭 기억할게냥'], end: ANIM.WAVE },
+  // 학생·마을 이야기
+  { lines: ['아까 학생이 나한테 인사했다냥!', '부럽다냥, 나도 인사받고 싶다냥', '분명 곧 올 거다냥'], end: ANIM.WAVE },
+  { lines: ['누가 잠자리채로 내 머리 때렸다냥 😾', '저런, 많이 아팠냥?', '조금… 그래도 이제 괜찮다냥'], end: ANIM.WAVE },
+  { lines: ['광장에 새 건물이 생기려나 보다냥', '학생들이 재료 모으는 거 봤다냥', '우리도 도와주자냥!'], end: ANIM.CHEER },
+  { lines: ['이 마을 학생들은 다 착하다냥', '맞다냥, 인사도 잘한다냥', '이 마을이 제일 좋다냥'], end: ANIM.CHEER },
+  // 날씨·하루 이야기
+  { lines: ['비 오면 털이 젖어서 싫다냥', '나는 빗소리가 좋다냥', '그럼 처마 밑에서 같이 듣자냥'], end: ANIM.WAVE },
+  { lines: ['밤하늘 별 봤냥?', '봤다냥, 생선 모양 별도 있었다냥', '그건 네 눈에만 그렇게 보인 거다냥'], end: ANIM.CHEER },
+  { lines: ['아침 햇살이 따뜻하다냥', '식빵 굽기 딱 좋은 날씨다냥', '같이 식빵 굽자냥~'], end: ANIM.WAVE },
+  { lines: ['눈 오면 발이 시리다냥', '털 신발 하나 만들어 줄까냥?', '정말? 고맙다냥!'], end: ANIM.CHEER },
+  // 먹을 것·장난
+  { lines: ['오늘 저녁은 뭐 먹을까냥?', '당연히 생선이다냥!', '어제도 생선이었다냥…', '그래도 생선이다냥!'], end: ANIM.CHEER },
+  { lines: ['내 꼬리 멋있지냥?', '음… 내 꼬리가 더 멋있다냥', '흥, 둘 다 멋있다고 하자냥'], end: ANIM.CHEER },
+  { lines: ['끝말잇기 하자냥! 고양이!', '이… 이슬!', '슬리퍼!', '퍼… 퍼… 졌다냥!'], end: ANIM.CHEER },
+  { lines: ['나 어제 꿈에서 큰 생선 먹었다냥', '얼마나 컸냥?', '마을만큼 컸다냥!', '거짓말이다냥~'], end: ANIM.CHEER },
+  { lines: ['하암… 낮잠 자고 싶다냥', '일 다 하고 같이 자자냥', '약속이다냥!'], end: ANIM.WAVE },
+  { lines: ['털 빗질 했냥? 반짝반짝하다냥', '오늘 아침에 했다냥!', '나도 빗질하러 가야겠다냥'], end: ANIM.WAVE },
+  { lines: ['우리 언제부터 친구였냥?', '기억 안 날 만큼 오래됐다냥', '앞으로도 계속 친구다냥!'], end: ANIM.CHEER },
 ]; // 잠자리채 휘두르기에서 그물이 곤충 높이를 지나는 순간 (초)
 // 무기마다 사냥 동작 차례 · 몬스터에게서 이만큼(m) 떨어져 친다 · 맞는 순간(초)
 const HUNT = {
@@ -117,6 +150,116 @@ const JOBS = {
 };
 const TOWN_KINDS = ['chop', 'mine', 'shake', 'gather', 'water', 'fish', 'bug', 'walk', 'walk'];
 const FIELD_KINDS = ['hunt', 'hunt', 'hunt', 'bug', 'gather', 'walk'];
+
+// 성격: 행동 배수와 말투. 없는 값은 보통(BASE_MOOD)
+// speed: 걷기·뛰기 빠르기 배수 · run: 뛰어갈 확률 배수 · rest: 일 사이 쉬는 시간 배수 · chat: 이야기하러 갈 확률 배수 · trip: 들판 사냥 나갈 확률 배수
+// talky: 일하며 혼잣말할 확률 배수 · anger: 몇 대 맞으면 화내나 · sulk: 삐치는 시간 배수 · flee: 화나서 달아나는 거리 배수(0 이면 그 자리에서 버틴다)
+// look: 사람을 쳐다보는 시간 배수 · give: 선물 줄 확률 배수 · fidget: 쉬다가 몸짓·혼잣말할 확률 · moves: 그 몸짓들
+// greet·ouch·angry·sulk·gift·mutter: 그 성격의 말 · talks: 먼저 말을 걸 때 꺼내는 이야깃거리 (모두 하는 TALKS 에 더해 자주 고른다)
+const BASE_MOOD = { speed: 1, run: 1, rest: 1, chat: 1, trip: 1, talky: 1, anger: ANGER.hits, sulk: 1, flee: 1, look: 1, give: 1, fidget: 0.15, moves: [ANIM.WAVE],
+  greet: GREET_SAY, ouch: OUCH, angry: ANGRY, sulky: SULK, gift: GIVE_SAY, mutter: ['냥~', '흠냐흠냐'], talks: [] };
+const MOODS = {
+  lively: { // 치즈: 활발 · 자주 뛰고 깡충깡충, 쉬는 틈이 짧다
+    speed: 1.15, run: 2.2, rest: 0.6, chat: 1.3, talky: 1.5, fidget: 0.35, moves: [ANIM.JUMP, ANIM.CHEER, ANIM.JUMP],
+    greet: ['안녕안녕냥!!', '와아, 친구다냥!', '오늘도 신난다냥!'], ouch: ['아얏! 그래도 괜찮다냥!', '으앗!'], sulky: ['에잇, 다시 놀자냥!'],
+    gift: ['이거 받아라냥! 신난다냥!', '선물이다냥~!!'], mutter: ['뛰고 싶다냥!', '오늘 뭐 하고 놀까냥?', '야호냥!', '심심할 틈이 없다냥!'],
+    talks: [
+      { lines: ['우리 달리기 시합하자냥!', '좋아, 지는 쪽이 생선 사기다냥!', '준비, 출발이다냥~!'], end: ANIM.JUMP },
+      { lines: ['오늘 나무 열 그루 찍을 거다냥!', '열 그루냥? 대단하다냥', '아니다, 스무 그루다냥!'], end: ANIM.CHEER },
+    ],
+  },
+  lazy: { // 고등어: 느긋 · 천천히 걷고 오래 쉬고, 화도 잘 안 내고 멀리 안 달아난다
+    speed: 0.75, run: 0.2, rest: 2.2, chat: 0.7, trip: 0.5, talky: 0.7, anger: 4, flee: 0.5, look: 1.4, fidget: 0.3, moves: [ANIM.NOD],
+    greet: ['하암… 안녕냥', '어서 와라냥… 느긋하게…', '반갑다냥… 졸리다냥'], ouch: ['아야… 귀찮다냥', '으음…?'], angry: ['으으… 이제 좀 그만…냥 😾'],
+    sulky: ['낮잠 방해하지 마라냥…', '흥… 졸리다냥'], gift: ['이거… 무거워서 주는 거다냥', '가져가라냥… 하암'],
+    mutter: ['하암…', '조금만 쉬었다 하자냥', '물고기는 기다리면 온다냥', '낮잠 자고 싶다냥…'],
+    talks: [
+      { lines: ['하암… 오늘은 아무것도 안 하고 싶다냥', '또 그 소리냥?', '내일부터 열심히 할 거다냥…'], end: ANIM.WAVE },
+      { lines: ['낚시의 비결 알려 줄까냥?', '뭔데냥?', '그냥… 기다리는 거다냥… 하암'], end: ANIM.NOD },
+    ],
+  },
+  prim: { // 샴: 새침 · 잘 삐치고(두 대에 화남) 오래 삐치며, 남을 오래 쳐다보지 않는다
+    anger: 2, sulk: 1.8, look: 0.6, give: 0.6, chat: 0.8, fidget: 0.2, moves: [ANIM.WAVE],
+    greet: ['흥, 반갑긴 하다냥', '어머, 왔냥?', '인사는 받아 줄게냥'], ouch: ['어머! 무례하다냥!', '내 털 망가진다냥!'], angry: ['정말 못 참겠다냥! 😾', '감히 내 머리를! 😾'],
+    sulky: ['흥! 말 걸지 마라냥', '칫, 다시는 안 놀아 준다냥', '흥이다냥!'], gift: ['특별히 주는 거다냥', '고마운 줄 알라냥~'],
+    mutter: ['오늘도 털이 완벽하다냥', '흥, 꽃은 내가 더 예쁘다냥', '우아하게 걸어야지냥'],
+    talks: [
+      { lines: ['내 털 오늘 특히 윤기 나지 않냥?', '응… 반짝반짝하다냥', '당연하다냥. 흥~'], end: ANIM.WAVE },
+      { lines: ['마법은 우아하게 써야 하는 거다냥', '나는 그냥 휘두르는데냥?', '그러니까 털이 엉망이다냥'], end: ANIM.WAVE },
+    ],
+  },
+  shy: { // 러블: 수줍음 · 말수가 적고 이야기하러 잘 안 가며, 놀라면 멀리 달아난다
+    chat: 0.5, talky: 0.4, look: 0.7, flee: 1.6, give: 0.8, fidget: 0.15, moves: [ANIM.NOD],
+    greet: ['아, 안녕…냥', '…반가워냥', '저, 저기… 안녕냥'], ouch: ['히익!', '아, 아파냥…'], angry: ['그, 그만해 줘냥… 😿'],
+    sulky: ['…', '무, 무서워냥…', '저리 가 줘냥…'], gift: ['이, 이거… 받아 줄래냥?', '…선물이다냥'],
+    mutter: ['…', '사람 많은 데는 떨린다냥', '조용한 데가 좋다냥…'],
+    talks: [
+      { lines: ['저, 저기…', '응? 왜냥?', '…아, 아무것도 아니다냥', '부끄러워하지 마라냥~'], end: ANIM.NOD },
+      { lines: ['나… 반짝이는 돌 모으는 거 좋아해냥', '오, 나도 보여 줘냥!', '…다음에 보여 줄게냥'], end: ANIM.WAVE },
+    ],
+  },
+  prank: { // 턱시도: 장난꾸러기 · 뛰어다니고 공중제비를 돌며, 맞아도 웃어넘긴다
+    run: 2, rest: 0.8, chat: 1.3, anger: 4, sulk: 0.5, look: 1.3, fidget: 0.3, moves: [ANIM.FLIP, ANIM.JUMP],
+    greet: ['헤헤, 나 찾았냥?', '깜짝이야! …는 장난이다냥 😼', '안녕~ 메롱냥!'], ouch: ['헤헤, 하나도 안 아프다냥!', '놓쳤다냥~ 아니 맞았냥?'],
+    angry: ['이제 나도 장난 안 친다냥! 😾'], sulky: ['칫, 재미없다냥', '두고 보자냥~'], gift: ['짜잔! 깜짝 선물이다냥', '이거 진짜다냥, 장난 아니다냥!'],
+    mutter: ['오늘은 누구한테 장난칠까냥?', '살금살금…', '헤헤헤냥'],
+    talks: [
+      { lines: ['방금 네 꼬리에 나뭇잎 붙여 놨다냥 😼', '뭐?! 언제냥!', '헤헤, 거짓말이다냥~'], end: ANIM.FLIP },
+      { lines: ['저기 봐라냥, 큰 생선이다냥!', '어디냥? 어디!', '속았다냥~ 😼', '너어~!'], end: ANIM.CHEER },
+    ],
+  },
+  kind: { // 랙돌: 다정 · 선물을 잘 주고, 화를 거의 안 내며, 사람을 오래 반겨 준다
+    speed: 0.9, give: 2.2, anger: 5, sulk: 0.5, flee: 0.6, look: 1.5, chat: 1.2, fidget: 0.2, moves: [ANIM.WAVE],
+    greet: ['어서 와라냥, 반갑다냥 😊', '오늘 하루는 어땠냥?', '보고 싶었다냥~'], ouch: ['아야… 괜찮다냥', '살살 해 줘냥'], angry: ['그러면 아프다냥… 😿'],
+    sulky: ['조금만 쉬고 올게냥…'], gift: ['너 주려고 모았다냥 🎁', '힘내라고 주는 선물이다냥', '받아 줘서 고맙다냥'],
+    mutter: ['꽃들아, 잘 자라라냥', '모두 행복했으면 좋겠다냥', '오늘도 고마운 하루다냥'],
+    talks: [
+      { lines: ['요즘 힘든 일 없냥?', '조금 피곤하다냥…', '그럼 이거 먹고 힘내라냥 🍑', '고맙다냥!'], end: ANIM.CHEER },
+      { lines: ['네가 있어서 마을이 즐겁다냥', '갑자기 왜 그러냥, 부끄럽다냥', '진짜다냥 😊'], end: ANIM.WAVE },
+    ],
+  },
+  foodie: { // 브숏: 먹보 · 통통해서 느리고 잘 안 뛰며, 과일나무 흔들기를 좋아하고 늘 먹을 생각
+    speed: 0.85, run: 0.5, rest: 1.3, fidget: 0.25, moves: [ANIM.CHEER],
+    greet: ['안녕냥! 혹시 간식 있냥?', '반갑다냥~ 배고프다냥', '어서 와라냥, 생선 냄새 난다냥?'], ouch: ['아야! 먹던 거 떨어뜨렸다냥!', '으앗, 배 꺼진다냥!'],
+    sulky: ['배고파서 화난 거다냥…', '흥, 간식 주면 용서해 준다냥'], gift: ['아껴 먹으려던 건데… 줄게냥', '맛있는 거다냥, 같이 먹자냥'],
+    mutter: ['꼬르륵…', '복숭아 먹고 싶다냥', '생선구이… 냠냠', '배고프다냥~'],
+    talks: [
+      { lines: ['생선, 복숭아, 사과… 다 먹고 싶다냥', '방금 밥 먹지 않았냥?', '그건 아침이었다냥!'], end: ANIM.CHEER },
+      { lines: ['간식 숨겨 둔 데 알려 줄까냥?', '어디냥?!', '…내 배 속이다냥 😋'], end: ANIM.CHEER },
+    ],
+  },
+  diligent: { // 아숏: 부지런 · 쉬지 않고 일하며, 수다는 짧게
+    speed: 1.1, rest: 0.35, chat: 0.6, talky: 1.2, fidget: 0.08, moves: [ANIM.NOD],
+    greet: ['안녕냥! 일하는 중이다냥', '반갑다냥, 너도 열심히 하냥?', '좋은 아침… 아니 좋은 하루다냥!'], ouch: ['아얏, 일하는 중이다냥!', '앗, 방해하지 마라냥'],
+    sulky: ['일이나 마저 해야겠다냥', '흥, 바쁘다냥'], gift: ['열심히 모은 거다냥, 써라냥', '일한 보람이 있다냥!'],
+    mutter: ['다음은 저 나무다냥', '할 일이 많다냥!', '조금만 더 하자냥', '영차, 영차!'],
+    talks: [
+      { lines: ['오늘 할 일 목록 다 끝냈냥?', '아직 반밖에 못 했다냥', '서두르자냥, 해 지기 전에!'], end: ANIM.NOD },
+      { lines: ['쉬는 것도 일이라던데냥', '정말냥? 그럼 오 초만 쉬겠다냥', '…벌써 다 쉬었다냥!'], end: ANIM.CHEER },
+    ],
+  },
+  brave: { // 아비: 용감 · 들판 사냥을 자주 나가고 잘 뛰며, 화나도 달아나지 않고 버틴다
+    speed: 1.1, run: 1.8, trip: 2.5, flee: 0, anger: 3, fidget: 0.2, moves: [ANIM.CHEER],
+    greet: ['안녕냥! 오늘도 사냥 간다냥', '반갑다냥, 같이 모험 갈래냥?', '어서 와라냥! 💪'], ouch: ['이 정도는 끄떡없다냥!', '흥, 안 아프다냥!'],
+    angry: ['한 판 붙자는 거냥! 😾'], sulky: ['다음엔 안 봐준다냥', '흥, 나는 안 도망간다냥'], gift: ['사냥해서 모은 거다냥!', '용사의 선물이다냥 💪'],
+    mutter: ['몬스터 어디 없냥?', '오늘은 더 멀리 가 볼까냥', '활 시위 점검 끝이다냥'],
+    talks: [
+      { lines: ['들판 보스한테 도전해 볼 거다냥!', '위험하다냥, 혼자 가지 마라냥', '그럼 같이 가자냥! 💪'], end: ANIM.CHEER },
+      { lines: ['나는 하나도 안 무섭다냥', '천둥 쳐도냥?', '……그건 조금 무섭다냥'], end: ANIM.CHEER },
+    ],
+  },
+  chatty: { // 노르: 수다쟁이 · 이야기하러 자주 가고 혼잣말도 많으며, 사람을 오래 쳐다본다
+    chat: 2.2, talky: 1.8, look: 1.4, fidget: 0.3, moves: [ANIM.TALK],
+    greet: ['안녕냥! 내 이야기 좀 들어 볼래냥?', '반갑다냥! 오늘 무슨 일 있었냥?', '어서 와라냥~ 할 말 많다냥!'], ouch: ['아야! 이건 꼭 이야기해야겠다냥!', '앗, 깜짝이야냥!'],
+    sulky: ['흥, 이 일은 모두에게 말할 거다냥'], gift: ['이거 어디서 났는지 알아냥? 긴 이야기다냥…', '선물이다냥! 그런데 그거 아냥…'],
+    mutter: ['그거 아냥? 숲에는 오래된 나무가 많다냥', '누구랑 이야기하고 싶다냥', '오늘 들은 이야기가 있는데냥…'],
+    talks: [
+      { lines: ['그거 아냥? 고양이는 하루에 열여섯 시간 잔다냥', '정말냥? 그래서 졸렸구나냥', '그리고 또 있다냥, 우리 수염은…', '아, 알았다냥~ 그만!'], end: ANIM.CHEER },
+      { lines: ['숲속 큰 나무에 얽힌 옛날이야기 들어 볼래냥?', '좋다냥!', '옛날 옛적에 고양이 한 마리가…', '그게 너잖냥!'], end: ANIM.CHEER },
+    ],
+  },
+};
+const moodOf = (def) => ({ ...BASE_MOOD, ...MOODS[def.mood] });
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const faceTo = (dx, dz) => Math.atan2(dx, dz); // 캐릭터 방향 (setPose 의 rot)
@@ -282,7 +425,7 @@ export function createCatNpcs(parent, env = {}) {
     char.root.rotation.y = char.targetRot;
     group.add(char.root);
     const cat = {
-      def, char, idx,
+      def, char, idx, mood: moodOf(def),
       mode: 'idle', wait: 1 + Math.random() * 4,
       plan: null, // 가서 할 일 { kind, x, z, fx, fz, ref | item }
       job: null, // 하고 있는 일 { kind, steps, i(몇 번째 동작), hold(붙잡는 동작 남은 초), t(이 동작 시작 뒤 지난 초), hit(그 순간이 지났나) }
@@ -332,7 +475,7 @@ export function createCatNpcs(parent, env = {}) {
         const pa = { x: mx + Math.sin(a) * CHAT.gap / 2, z: mz + Math.cos(a) * CHAT.gap / 2 };
         const pb = { x: mx - Math.sin(a) * CHAT.gap / 2, z: mz - Math.cos(a) * CHAT.gap / 2 };
         if (!standable(pa.x, pa.z) || !standable(pb.x, pb.z) || !clearPath(char, pa) || !clearPath(o.char, pb)) continue;
-        const talk = { a: cat, b: o, ...pick(TALKS), i: 0, t: 0, bye: false, off: false };
+        const talk = { a: cat, b: o, ...(cat.mood.talks.length && Math.random() < 0.45 ? pick(cat.mood.talks) : pick(TALKS)), i: 0, t: 0, bye: false, off: false }; // 먼저 말 건 고양이 성격의 이야깃거리를 자주
         const go = (c, p, q) => {
           c.talk = talk;
           c.plan = { kind: 'chat', ...p, fx: q.x, fz: q.z, run: false };
@@ -388,7 +531,7 @@ export function createCatNpcs(parent, env = {}) {
   function choosePlan(cat) {
     const from = { x: cat.char.x, z: cat.char.z };
     const field = inField(from.x, from.z);
-    const trip = field ? cat.hunts >= HUNTS : Math.random() < TRIP_ODDS;
+    const trip = field ? cat.hunts >= HUNTS : Math.random() < TRIP_ODDS * cat.mood.trip;
     const kinds = field ? FIELD_KINDS : [...TOWN_KINDS, ...cat.def.likes, ...cat.def.likes].filter((k) => k !== 'hunt');
     for (let tries = 0; tries < 4; tries++) {
       const kind = trip && tries < 2 ? 'trip' : pick(kinds);
@@ -397,7 +540,7 @@ export function createCatNpcs(parent, env = {}) {
       while (list.length) {
         const p = list.splice(Math.floor(Math.random() * list.length), 1)[0];
         const d = Math.hypot(p.x - from.x, p.z - from.z);
-        const run = Math.random() < (kind === 'walk' ? RUN_ODDS.walk : d > RUN_ODDS.farFrom ? RUN_ODDS.far : 0);
+        const run = Math.random() < (kind === 'walk' ? RUN_ODDS.walk : d > RUN_ODDS.farFrom ? RUN_ODDS.far : 0) * cat.mood.run;
         if (d > 0.5 && clearPath(from, p)) return { kind, ...p, run };
       }
     }
@@ -429,7 +572,7 @@ export function createCatNpcs(parent, env = {}) {
     cat.job = { kind, steps: kind === 'hunt' ? HUNT[cat.def.weapon].steps : job.steps, i: 0, hold: 0, t: 0, hit: false };
     if (kind === 'hunt') cat.hunts++;
     const lines = kind === 'hunt' ? HUNT_SAY[cat.def.weapon] : job.say;
-    if (lines && Math.random() < 0.35) say(cat, pick(lines), 3);
+    if (lines && Math.random() < 0.35 * cat.mood.talky) say(cat, pick(lines), 3);
     if (!startStep(cat)) endJob(cat);
   }
   // 포탈을 건너 반대편(마을 ↔ 들판) 포탈 앞으로
@@ -458,7 +601,7 @@ export function createCatNpcs(parent, env = {}) {
     cat.chasing = true;
     cat.walkT += dt;
     if (cat.walkT > 10 || !inReach(m, char)) { cat.chasing = false; endJob(cat); return true; } // 너무 멀리 달아났다
-    if (stepToward(cat, m.x, m.z, Math.min(RUN * dt, d - reach))) char.setAnim(ANIM.RUN); else char.setAnim(ANIM.IDLE);
+    if (stepToward(cat, m.x, m.z, Math.min(RUN * cat.mood.speed * dt, d - reach))) char.setAnim(ANIM.RUN); else char.setAnim(ANIM.IDLE);
     return true;
   }
   // 줍지 않은 내 재료 가운데 가장 가까운 것 { id, x, z }
@@ -497,7 +640,7 @@ export function createCatNpcs(parent, env = {}) {
     }
     cat.mode = 'idle';
     cat.plan = null;
-    cat.wait = 1.5 + Math.random() * 3;
+    cat.wait = (1.5 + Math.random() * 3) * cat.mood.rest;
     cat.char.setAnim(ANIM.IDLE);
   }
 
@@ -514,7 +657,7 @@ export function createCatNpcs(parent, env = {}) {
     const now = char.time;
     cat.hits = cat.hits.filter((t) => now - t < ANGER.window);
     cat.hits.push(now);
-    const angry = cat.hits.length >= ANGER.hits;
+    const angry = cat.hits.length >= cat.mood.anger;
     if (angry) cat.hits = [];
     if (cat.mode !== 'hurt') {
       if (cat.mode !== 'look' && cat.mode !== 'flee') cat.resume = cat.mode; // 쳐다보던 중이면 그 전에 하던 것으로
@@ -529,14 +672,16 @@ export function createCatNpcs(parent, env = {}) {
     char.setPose(char.x, char.z, faceTo(fromX - char.x, fromZ - char.z));
     play(cat, angry ? ANIM.ANGRY : ANIM.HURT);
     cat.hurtLeft = char.actLeft;
-    say(cat, pick(angry ? ANGRY : OUCH), angry ? 2.5 : 1.5);
+    say(cat, pick(angry ? cat.mood.angry : cat.mood.ouch), angry ? 2.5 : 1.5);
   }
   // 화났다: 때린 쪽 반대로 ANGER.flee 만큼 뛰어 달아날 자리 (곧게 갈 수 있는 곳)
   function fleeSpot(cat) {
     const { char } = cat;
+    if (cat.mood.flee <= 0) return null; // 달아나지 않고 그 자리에서 버틴다
     const away = Math.atan2(char.x - cat.from.x, char.z - cat.from.z);
     for (const off of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
-      const p = { x: char.x + Math.sin(away + off) * ANGER.flee, z: char.z + Math.cos(away + off) * ANGER.flee };
+      const far = ANGER.flee * cat.mood.flee;
+      const p = { x: char.x + Math.sin(away + off) * far, z: char.z + Math.cos(away + off) * far };
       if (standable(p.x, p.z) && clearPath(char, p)) return p;
     }
     return null;
@@ -610,8 +755,9 @@ export function createCatNpcs(parent, env = {}) {
       cat.resume = cat.mode;
       cat.mode = 'look';
       cat.look = who;
-      cat.lookLeft = LOOK.secs;
-      cat.giving = cat.giveCool <= 0 && Math.random() < GIVE.odds && env.sidOf?.(who); // 이번엔 바구니에서 몇 개 건넨다
+      cat.lookLeft = LOOK.secs * cat.mood.look;
+      cat.lookFor = cat.lookLeft;
+      cat.giving = cat.giveCool <= 0 && Math.random() < GIVE.odds * cat.mood.give && env.sidOf?.(who); // 이번엔 바구니에서 몇 개 건넨다
       char.setAnim(ANIM.IDLE);
     }
     cat.giveCool -= dt;
@@ -622,10 +768,10 @@ export function createCatNpcs(parent, env = {}) {
       if (cat.hurtLeft <= 0) {
         if (cat.angry) { // 씩씩대며 달아난다 (하던 일은 그만두고, 떨어뜨린 재료는 나중에 줍는다)
           cat.angry = false;
-          cat.sulk = ANGER.sulk;
+          cat.sulk = ANGER.sulk * cat.mood.sulk;
           const p = fleeSpot(cat);
           cat.job = null;
-          if (p) { cat.plan = { kind: 'flee', ...p, run: true }; cat.mode = 'walk'; cat.walkT = 0; cat.stuck = 0; } else endJob(cat);
+          if (p) { cat.plan = { kind: 'flee', ...p, run: true }; cat.mode = 'walk'; cat.walkT = 0; cat.stuck = 0; } else { say(cat, pick(cat.mood.sulky), 2.5); endJob(cat); }
         } else resume(cat);
       }
     } else if (cat.mode === 'look') {
@@ -633,7 +779,7 @@ export function createCatNpcs(parent, env = {}) {
       const want = faceTo(cat.look.x - char.x, cat.look.z - char.z);
       char.targetRot = want; // 몸이 그쪽으로 천천히 돌아서고 (Character 가 부드럽게 돌림)
       headYaw = THREE.MathUtils.clamp(wrap(want - char.root.rotation.y), -HEAD_TURN, HEAD_TURN); // 몸이 덜 돈 만큼 고개를 먼저 돌린다
-      if (cat.giving && LOOK.secs - cat.lookLeft >= GIVE.at) { // 건넨다: 서버가 바구니에서 꺼내 주면 손을 흔들며 말한다 (gaveIn · 바구니가 비었으면 아무 일 없음)
+      if (cat.giving && cat.lookFor - cat.lookLeft >= Math.min(GIVE.at, cat.lookFor * 0.6)) { // 건넨다: 서버가 바구니에서 꺼내 주면 손을 흔들며 말한다 (gaveIn · 바구니가 비었으면 아무 일 없음)
         cat.act('give', cat.giving);
         cat.giving = null;
         cat.giveCool = GIVE.cool;
@@ -644,11 +790,18 @@ export function createCatNpcs(parent, env = {}) {
         resume(cat);
       }
     } else if (cat.mode === 'idle') {
-      char.setAnim(ANIM.IDLE);
+      cat.fidget = (cat.fidget ?? 0) - dt;
+      if (cat.fidget <= 0) char.setAnim(ANIM.IDLE); // 쉬다가 하는 몸짓은 끝날 때까지 둔다
       cat.wait -= dt;
       if (cat.wait <= 0) {
         if (nextItem(cat)) endJob(cat); // 늦게 떨어진 내 재료부터 줍는다
-        else if (cat.chatCool <= 0 && cat.sulk <= 0 && Math.random() < CHAT.odds && startChat(cat)) { /* 이야기하러 간다 */ } else {
+        else if (cat.chatCool <= 0 && cat.sulk <= 0 && Math.random() < CHAT.odds * cat.mood.chat && startChat(cat)) { /* 이야기하러 간다 */ }
+        else if (Math.random() < cat.mood.fidget) { // 성격대로 쉬다가 몸짓 하나 · 가끔 혼잣말 (그동안 조금 더 쉰다)
+          play(cat, pick(cat.mood.moves));
+          if (Math.random() < 0.6) say(cat, pick(cat.mood.mutter), 2.5);
+          cat.fidget = Math.min(char.actLeft, 2.4); // 반복하는 몸짓(끄덕이기·말하기)은 2.4초만
+          cat.wait = cat.fidget + 0.6;
+        } else {
           cat.plan = choosePlan(cat);
           if (cat.plan) { cat.mode = 'walk'; cat.walkT = 0; cat.stuck = 0; } else cat.wait = 2;
         }
@@ -656,12 +809,12 @@ export function createCatNpcs(parent, env = {}) {
     } else if (cat.mode === 'walk') {
       const { plan } = cat;
       const d = Math.hypot(plan.x - char.x, plan.z - char.z);
-      const step = (plan.run ? RUN : SPEED) * dt;
+      const step = (plan.run ? RUN : SPEED) * cat.mood.speed * dt;
       cat.walkT += dt;
       if (d <= Math.max(step, 0.08)) {
         char.setPose(plan.x, plan.z, plan.fx !== undefined ? faceTo(plan.fx - plan.x, plan.fz - plan.z) : char.targetRot);
-        if (plan.kind === 'flee') { say(cat, pick(SULK), 2.5); endJob(cat); }
-        else if (plan.kind === 'walk') { if (Math.random() < 0.25) say(cat, pick(JOBS.walk.say), 3); endJob(cat); }
+        if (plan.kind === 'flee') { say(cat, pick(cat.mood.sulky), 2.5); endJob(cat); }
+        else if (plan.kind === 'walk') { if (Math.random() < 0.25 * cat.mood.talky) say(cat, pick(Math.random() < 0.5 ? JOBS.walk.say : cat.mood.mutter), 3); endJob(cat); }
         else if (plan.kind === 'trip') { crossPortal(cat); endJob(cat); }
         else if (plan.kind === 'chat') { cat.mode = 'chat'; cat.chatT = 0; char.setAnim(ANIM.IDLE); }
         else startJob(cat);
@@ -766,7 +919,7 @@ export function createCatNpcs(parent, env = {}) {
     const cat = cats[i];
     if (!cat || !host) return;
     play(cat, ANIM.WAVE);
-    say(cat, pick(GIVE_SAY), 2.5);
+    say(cat, pick(cat.mood.gift), 2.5);
   }
 
   // 학생이 가까이 와서 G 로 인사했다 (서버 catGreet → 맡은 화면): 하던 것을 잠깐 멈추고 돌아보며 손을 흔든다 (삐쳐 있으면 흥)
@@ -774,17 +927,17 @@ export function createCatNpcs(parent, env = {}) {
     const cat = cats[i];
     const who = env.charOf?.(sid);
     if (!cat || !host || !who) return;
-    if (cat.mode === 'hurt' || cat.sulk > 0 || cat.plan?.kind === 'flee') { say(cat, pick(SULK), 2); return; }
+    if (cat.mode === 'hurt' || cat.sulk > 0 || cat.plan?.kind === 'flee') { say(cat, pick(cat.mood.sulky), 2); return; }
     if (cat.mode !== 'look') cat.resume = cat.mode; // 인사 뒤 하던 일로 (resume)
     cat.mode = 'look';
     cat.look = who;
-    cat.lookLeft = LOOK.secs;
+    cat.lookLeft = cat.lookFor = Math.max(2, LOOK.secs * cat.mood.look);
     cat.giving = null;
     cat.chasing = false;
     quitChat(cat);
     cat.near.add(who); // 인사했으니 곧바로 또 쳐다보지는 않는다
     play(cat, ANIM.WAVE);
-    say(cat, pick(GREET_SAY), 2.5);
+    say(cat, pick(cat.mood.greet), 2.5);
   }
   // 이 자리에서 reach(m) 안의 가장 가까운 고양이 번호 (보이는 맵에 있는 것만 · 없으면 -1)
   function nearCat(x, z, reach) {
