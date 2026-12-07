@@ -379,6 +379,7 @@ export function createWeather(scene, { hemi, sun, cloudMats = [] }) {
   };
   const api = {
     fogMul: 1, // 안개 짙기 배율 (비·눈 오는 날 짙어짐)
+    night: 0, // 밤 정도 0~1 (집 안은 0): 가로등·모닥불 빛을 밝힌다
     // 나무 잎: 벚꽃잎 날리는 날은 벚꽃나무, 낙엽 날리는 날은 단풍, 눈 오는 날은 잎 위에 눈 (village.js SEASON 에 넣는다)
     trees: { mode: 0, k: 0, snow: 0, ground: 0 }, // ground: 땅에 쌓인 눈 0~1
     // tod: 서버의 하루 자리 0~1 · wx: 날씨 id · me: 내 자리 {x, z} · indoor: 집·가게 안이면 true (안은 늘 낮처럼 밝고 날씨가 없다)
@@ -410,6 +411,7 @@ export function createWeather(scene, { hemi, sun, cloudMats = [] }) {
       for (const m of cloudMats) m.color.copy(L.hemi).multiplyScalar(Math.min(1, 0.35 + L.hemiI / 1.65 * 0.65)).lerp(GRAY, ov * 0.5);
       // 별: 밤에, 흐리면 가려진다
       sky.set(L.star * (1 - ov), t);
+      api.night = indoor ? 0 : L.star;
       sunMoon.update(shownTod, camera.position, 1 - ov, L.sun, !indoor, lightGoal, day);
       // 밤빛은 달이 찬 만큼: 보름달 밤은 지금처럼, 초승·그믐 밤은 더 어둡게
       const moonLight = 1 - (indoor ? 0 : L.star) * (1 - sunMoon.lit);

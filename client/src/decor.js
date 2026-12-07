@@ -187,6 +187,8 @@ const SIT_H = 0.42; // 걸터앉는 동작(ANIM.SIT)이 맞춰진 자리 높이 
 const BALL = new THREE.IcosahedronGeometry(1, 2);
 const GEM = new THREE.OctahedronGeometry(1, 0);
 const HALO = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2);
+// 땅의 빛 동그라미: 모두 한 재질 (밤에는 tick 이 진하게). 더하기 섞기라 어두운 땅에서 불빛처럼 보인다
+const HALO_MAT = basic(0xffe7a0, { transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending });
 
 // 꾸밈 하나를 자리에 세운 물체 (pop: 처음 생길 때 뿅 하고 커지기)
 export function makeDecor(id, s) { // 시안 화면(client/decor.html)도 쓴다
@@ -196,7 +198,7 @@ export function makeDecor(id, s) { // 시안 화면(client/decor.html)도 쓴다
   g.position.set(s.x, y0, s.z);
   g.rotation.y = s.rot;
   g.add(addOutline(new THREE.Mesh(sh.geo, vertexColorToon), 0.02));
-  const bobs = [];
+  const bobs = [], halos = [];
   for (const l of sh.glow) {
     if (l.r) {
       const m = new THREE.Mesh(l.gem ? GEM : BALL, glowMat(l.c, l.o ?? 1));
@@ -206,8 +208,9 @@ export function makeDecor(id, s) { // 시안 화면(client/decor.html)도 쓴다
       if (l.bob !== undefined || l.pulse || l.gem) bobs.push({ m, l });
     }
     if (l.halo) {
-      const h = new THREE.Mesh(HALO, glowMat(0xffe7a0, 0.22));
+      const h = new THREE.Mesh(HALO, HALO_MAT);
       h.scale.setScalar(l.halo);
+      halos.push({ h, r: l.halo });
       h.position.set(l.x, 0.03, l.z);
       h.renderOrder = 1;
       g.add(h);
@@ -224,7 +227,7 @@ export function makeDecor(id, s) { // 시안 화면(client/decor.html)도 쓴다
     g.add(p);
     return { p, ride: m.ride, i: m.i ?? 0, amp: 0, tilt: seesawTilt(0, false, false) };
   });
-  return { g, fxg, bobs, moving };
+  return { g, fxg, bobs, halos, moving };
 }
 
 export function createDecorView(parent) {
@@ -254,8 +257,11 @@ export function createDecorView(parent) {
     },
     // 매 화면: 새로 생긴 꾸밈은 뿅 커지고, 불빛은 둥실·반짝, 그네·시소는 탄 사람이 있으면 움직인다
     // riders: 앉는 자리 key('자리id:번호') → 그 자리에 앉은 캐릭터 (나·친구). 탄 캐릭터의 몸을 그네·시소와 함께 옮긴다 (char.ride)
-    tick(dt, riders = new Map()) {
+    // night: 밤 정도 0~1 (weather.night) → 가로등·모닥불 빛이 진해지고 넓게 번진다
+    tick(dt, riders = new Map(), night = 0) {
       const t = TIME.value;
+      HALO_MAT.opacity = 0.22 + 0.43 * night;
+      const spread = 1 + 0.6 * night;
       for (const c of riding) if (![...riders.values()].includes(c)) c.ride = null; // 내린 사람
       riding.clear();
       for (const [id, it] of items) {
@@ -279,6 +285,7 @@ export function createDecorView(parent) {
           it.g.scale.setScalar(Math.max(0.01, 1 + Math.sin(k * Math.PI) * 0.25 * (1 - k) - (1 - k) * (1 - k)));
           if (k >= 1) { it.born = -1; it.g.scale.setScalar(1); }
         }
+        for (const { h, r } of it.halos) h.scale.setScalar(r * spread);
         for (const { m, l } of it.bobs) {
           if (l.bob !== undefined) m.position.set(l.x + Math.sin(t * 1.3 + l.bob * 2) * 0.05, l.y + Math.sin(t * 2 + l.bob) * 0.05, l.z + Math.cos(t * 1.1 + l.bob) * 0.05);
           if (l.gem) m.rotation.y = t * 0.8;
