@@ -202,6 +202,7 @@ const catNpcs = createCatNpcs(village.group, {
   drops: () => drops,
   bugs: () => bugSpots,
   monster: (id) => { const m = monById(id); return m && m.hp > 0 ? m.root.position : null; },
+  sidOf: (c) => (c === me ? room?.sessionId : [...others].find(([, o]) => o.char === c)?.[0]),
 });
 // 들판 던전 · 애기곰의 숲길 (들판 가운데 공터 곁 포탈, 난이도 고르기 · 출발 · 파티원 함께 가기 · ESC 메뉴 나가기, client/src/dungeon.js)
 const dungeon = createDungeon({
@@ -4316,6 +4317,13 @@ function attach(r) {
   r.onMessage('catHost', (on) => catNpcs.setHost(!!on));
   r.onMessage('catSync', (list) => catNpcs.syncIn(list));
   r.onMessage('catSay', (m) => catNpcs.sayIn(m));
+  r.onMessage('catGive', (m) => { // 고양이가 바구니에서 몇 개 줬다 (가방에는 서버가 이미 넣었다)
+    catNpcs.gaveIn(m);
+    const [i, sid, list] = m;
+    if (sid !== r.sessionId || !Array.isArray(list)) return;
+    const name = catNpcs.cats[i]?.def.name ?? '고양이';
+    toast(`🎁 ${iga(name)} ${list.map(([f, n]) => `${tossName(f)} ${n}개`).join(', ')}를 줬어요! 가방을 열어 봐요`);
+  });
   r.onMessage('monSync', (list) => {
     for (const [id, ...s] of list) monById(id)?.syncIn(s);
   });

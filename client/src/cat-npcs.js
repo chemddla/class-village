@@ -16,7 +16,7 @@ import { PRESETS } from './villager/villager.js';
 import { buildCatHead, buildCatBody, updateCatBody, shortenBody, CAT_COATS } from './villager/animal-head.js';
 import { buildApron, CAT_APRON } from './villager/cat-apron.js';
 import {
-  PLAZA, PORTALS, ANIM, PLAYER_RADIUS, WORLD, TREES_DOWN, ROCKS_GONE, RIVER_HALF_WIDTH, BRIDGE, FIELD_MOBS, FIELD_BOSS, FIELD_DG_GATE, TOOLS, FLOWER_ITEMS,
+  PLAZA, PORTALS, ANIM, PLAYER_RADIUS, WORLD, TREES_DOWN, ROCKS_GONE, RIVER_HALF_WIDTH, BRIDGE, FIELD_MOBS, FIELD_BOSS, FIELD_DG_GATE, TOOLS,
   riverCenterZ, waterNear, inField, isBlocked, toCm, angleToByte, byteToAngle,
 } from '../../shared/world.js';
 import { PLAY_PORTAL } from '../../shared/race.js';
@@ -37,7 +37,9 @@ const ROAM = 60; // 마을: 광장 가운데에서 이만큼(m) 안을 돌아다
 const FIELD_ROAM = 40; // 들판: 마을로 가는 포탈에서 이만큼(m) 안 (입구 쪽 풀밭)
 const REACH = 25; // 한 번에 이만큼(m) 안의 일거리·산책 자리까지 간다
 const CENTER = 2.6; // 광장 가운데 꾸밈 자리 (들어가지 않는다)
-const LOOK = { near: 2.4, far: 3.4, secs: 3, rest: 4 }; // near 안에 새로 들어오면 secs 초 쳐다봄 · far 밖으로 나가야 다시 쳐다봄 · 쳐다본 뒤 rest 초는 쉼
+const LOOK = { near: 2.4, far: 3.4, secs: 3, rest: 4 };
+const GIVE = { odds: 0.35, cool: 90, at: 1.5 }; // 쳐다보다가 바구니에서 몇 개 줄 확률 · 준 뒤 이만큼(초)은 안 줌 · 쳐다본 지 이만큼(초)에 건넨다
+const GIVE_SAY = ['이거 줄게냥!', '선물이다냥 🎁', '많이 모았으니 나눠 줄게냥', '받아라냥~']; // near 안에 새로 들어오면 secs 초 쳐다봄 · far 밖으로 나가야 다시 쳐다봄 · 쳐다본 뒤 rest 초는 쉼
 export const CAT_RADIUS = 0.42; // 캐릭터와 부딪히는 고양이 몸 반지름 (큰 머리 폭에 맞춤): 학생은 이만큼 + 학생 반지름 안으로 못 들어온다
 const BUMP = 0.95; // 고양이끼리 이보다 가까이 붙지 않는다 (m): 큰 머리(반지름 약 0.44m) 둘이 맞닿지 않는 거리
 const PERSON = CAT_RADIUS + PLAYER_RADIUS; // 고양이와 캐릭터가 이보다 가까이 붙지 않는다
@@ -80,9 +82,9 @@ const JOBS = {
     steps: [ANIM.TREE_SHAKE, ANIM.TREE_SHAKE], say: ['복숭아 떨어져라냥~', '맛있겠다냥'],
     hit: [0.45, (cat) => cat.act('shake', cat.plan.ref)],
   },
-  gather: { // 딴 꽃은 바로 바구니로 (꽃은 학생이 꺾을 때처럼 그대로 남는다)
+  gather: { // 딴 꽃은 바로 바구니로 (꽃은 학생이 꺾을 때처럼 그대로 남는다 · 바구니는 서버가 센다)
     steps: [ANIM.GATHER], say: ['꽃 냄새 좋다냥', '한 송이만 가져갈게냥'],
-    after: (cat) => cat.bag.push(FLOWER_ITEMS[(WORLD.flowers[cat.plan.ref]?.c ?? 0) % FLOWER_ITEMS.length].id),
+    after: (cat) => cat.act('flower', cat.plan.ref),
   },
   water: { steps: [ANIM.WATER, ANIM.WATER], say: ['쑥쑥 자라라냥', '목마르지?'] },
   fish: { // 낚아 올린 물고기가 옆 땅에 툭
@@ -248,7 +250,7 @@ function spotsFor(kind, from, cat, env) {
 }
 
 // parent: 마을 그룹 · env: { field: 들판 그룹, send(종류, 내용): 서버에 보내기, drops(): 땅에 떨어진 것 Map(번호 → { x, z, f, d }),
-//   bugs(): 곤충 Map(번호 → { x, y, z }), monster(id): 그 몬스터 자리 { x, z } (모르면 null) }
+//   bugs(): 곤충 Map(번호 → { x, y, z }), monster(id): 그 몬스터 자리 { x, z } (모르면 null), sidOf(캐릭터): 그 학생 세션 번호 }
 export function createCatNpcs(parent, env = {}) {
   const group = new THREE.Group();
   group.name = '고양이 NPC';
@@ -268,7 +270,7 @@ export function createCatNpcs(parent, env = {}) {
       mode: 'idle', wait: 1 + Math.random() * 4,
       plan: null, // 가서 할 일 { kind, x, z, fx, fz, ref | item }
       job: null, // 하고 있는 일 { kind, steps, i(몇 번째 동작), hold(붙잡는 동작 남은 초), t(이 동작 시작 뒤 지난 초), hit(그 순간이 지났나) }
-      bag: [], // 주워 모은 재료 id (이 고양이 것)
+      giveCool: 20 + Math.random() * 40, // 다음에 선물을 줄 수 있을 때까지 남은 초
       grabbed: new Set(), // 주우려고 서버에 보낸 떨어진 것 번호 (서버가 치우기 전에 또 주우러 가지 않게)
       hits: [], // 최근에 잠자리채로 맞은 때 (초)
       hurtLeft: 0, angry: false, sulk: 0, from: null, // 아파하는 남은 시간 · 화났나 · 삐친 남은 시간 · 때린 자리
@@ -284,8 +286,6 @@ export function createCatNpcs(parent, env = {}) {
       if (id == null || cat.grabbed.has(id)) return;
       cat.grabbed.add(id);
       if (cat.grabbed.size > 40) cat.grabbed.delete(cat.grabbed.values().next().value);
-      const d = env.drops?.().get(id);
-      if (d) cat.bag.push(d.f);
       cat.act('grab', id);
     };
     return cat;
@@ -526,8 +526,10 @@ export function createCatNpcs(parent, env = {}) {
       cat.mode = 'look';
       cat.look = who;
       cat.lookLeft = LOOK.secs;
+      cat.giving = cat.giveCool <= 0 && Math.random() < GIVE.odds && env.sidOf?.(who); // 이번엔 바구니에서 몇 개 건넨다
       char.setAnim(ANIM.IDLE);
     }
+    cat.giveCool -= dt;
     let headYaw = 0;
     if (cat.mode === 'hurt') {
       cat.hurtLeft -= dt;
@@ -545,6 +547,11 @@ export function createCatNpcs(parent, env = {}) {
       const want = faceTo(cat.look.x - char.x, cat.look.z - char.z);
       char.targetRot = want; // 몸이 그쪽으로 천천히 돌아서고 (Character 가 부드럽게 돌림)
       headYaw = THREE.MathUtils.clamp(wrap(want - char.root.rotation.y), -HEAD_TURN, HEAD_TURN); // 몸이 덜 돈 만큼 고개를 먼저 돌린다
+      if (cat.giving && LOOK.secs - cat.lookLeft >= GIVE.at) { // 건넨다: 서버가 바구니에서 꺼내 주면 손을 흔들며 말한다 (gaveIn · 바구니가 비었으면 아무 일 없음)
+        cat.act('give', cat.giving);
+        cat.giving = null;
+        cat.giveCool = GIVE.cool;
+      }
       if (cat.lookLeft <= 0 || !people.includes(cat.look)) {
         cat.look = null;
         cat.rest = LOOK.rest;
@@ -665,6 +672,13 @@ export function createCatNpcs(parent, env = {}) {
     });
   }
   const sayIn = ([i, text, secs]) => cats[i]?.char.say(text, secs);
+  // 서버가 고양이 바구니에서 학생에게 줬다 (catGive): 맡은 화면이 손 흔들기·말을 걸면 모두에게 전해진다
+  function gaveIn([i]) {
+    const cat = cats[i];
+    if (!cat || !host) return;
+    play(cat, ANIM.WAVE);
+    say(cat, pick(GIVE_SAY), 2.5);
+  }
 
-  return { group, cats, update, bonk, setHost, syncIn, sayIn };
+  return { group, cats, update, bonk, setHost, syncIn, sayIn, gaveIn };
 }

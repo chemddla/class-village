@@ -1,8 +1,10 @@
 // 고양이 NPC 함께 보기 (client/src/cat-npcs.js · shared/cats.js)
 // 몬스터처럼 학생 한 명의 화면(맡은 화면)이 고양이를 움직이고(catSync), 서버는 그 자리·동작을 모두에게 그대로 전한다.
 // 고양이가 찍고 캐고 흔들고 잡는 것은 학생과 같은 길(room.chopBy 등)로 실제로 일어난다. 떨어진 것은 그 고양이만 줍는다 (Drop.o = 'cat:번호')
+// 주운 것·꺾은 꽃은 고양이 바구니(서버가 셈)에 모이고, 가끔 쳐다보던 학생에게 몇 개를 실제로 준다 (give)
 // 맡은 화면이 STALE 동안 소식이 없으면(탭을 내렸거나 나갔으면) 다음 학생에게 넘긴다
-import { FIELD_MOBS, FISH, toCm, fromCm, waterNear, isBlocked } from '../shared/world.js';
+import { FIELD_MOBS, FISH, WORLD, FLOWER_ITEMS, PICK_FLOWER_REACH, toCm, fromCm, waterNear, isBlocked } from '../shared/world.js';
+import { bagRoom } from '../shared/shop.js';
 import { CATS, CAT_HUNT } from '../shared/cats.js';
 
 const STALE = 3000; // ms
@@ -12,6 +14,9 @@ const HIT_GAP = 600; // 사냥 한 대 사이 최소 간격 (ms)
 const FISH_GAP = 8000; // 물고기 하나 사이 최소 간격 (ms)
 const NET_GAP = 1500; // 잠자리채 사이 최소 간격 (ms)
 const SAY_MAX = 40;
+const BAG_CAP = 40; // 고양이 바구니에 이만큼까지만 모은다
+const FLOWER_GAP = 3000; // 꽃 한 송이 사이 최소 간격 (ms)
+const GIVE = { gap: 60000, reach: 4, most: 3 }; // 한 고양이가 주는 사이 최소 간격 (ms) · 학생이 이만큼(m) 안 · 한 번에 1~most 개
 const RIVER_FISH = FISH.filter((f) => f.where === 'river' && f.rarity === 'common');
 
 export function setupCats(room) {
@@ -23,6 +28,13 @@ export function setupCats(room) {
   // room.chopBy 등에 넘기는 '학생 대신': userData·send·sessionId 만 쓴다
   const actors = CATS.map((_, i) => ({ sessionId: `cat:${i}`, get userData() { return ud[i]; }, set userData(v) { ud[i] = v; }, send() {} }));
   const owner = (i) => `cat:${i}`;
+  const bags = CATS.map(() => new Map()); // 고양이 바구니: 물건 id → 개수
+  const putIn = (i, f, n = 1) => {
+    let total = 0;
+    for (const v of bags[i].values()) total += v;
+    n = Math.min(n, BAG_CAP - total);
+    if (n > 0) bags[i].set(f, (bags[i].get(f) ?? 0) + n);
+  };
 
   const setHost = (sid) => {
     if (host === sid) return;
@@ -74,6 +86,27 @@ export function setupCats(room) {
       if (!d || d.o !== owner(i) || Math.hypot(fromCm(d.x) - at.x, fromCm(d.z) - at.z) > REACH) return;
       room.state.drops.delete(String(arg));
       room.dropAt.delete(String(arg));
+      putIn(i, d.f, d.n || 1);
+    } else if (kind === 'flower') { // 꽃 한 송이 꺾어 바구니에 (꽃은 학생이 꺾을 때처럼 그대로 남는다)
+      const f = WORLD.flowers[Number(arg)];
+      if (!f || Math.hypot(f.x - at.x, f.z - at.z) > PICK_FLOWER_REACH + 1.5 || now - (ud[i].flowerAt ?? 0) < FLOWER_GAP) return;
+      ud[i].flowerAt = now;
+      putIn(i, FLOWER_ITEMS[f.c % FLOWER_ITEMS.length].id);
+    } else if (kind === 'give') { // 쳐다보던 학생에게 바구니에서 1~3개 (모두의 화면에 알림: catGive [고양이, 학생, [[물건, 개수], …]])
+      const p = room.state.players.get(String(arg));
+      if (!p || Math.hypot(fromCm(p.x) - at.x, fromCm(p.z) - at.z) > GIVE.reach || now - (ud[i].giveAt ?? 0) < GIVE.gap) return;
+      const got = new Map();
+      for (let n = 1 + Math.floor(Math.random() * GIVE.most); n > 0; n--) {
+        const kinds = [...bags[i]].filter(([f, c]) => c > 0 && bagRoom(p.bag, f, p.bl) > (got.get(f) ?? 0));
+        if (!kinds.length) break;
+        const [f, c] = kinds[Math.floor(Math.random() * kinds.length)];
+        if (c > 1) bags[i].set(f, c - 1); else bags[i].delete(f);
+        got.set(f, (got.get(f) ?? 0) + 1);
+      }
+      if (!got.size) return;
+      ud[i].giveAt = now;
+      for (const [f, n] of got) p.bag.set(f, (p.bag.get(f) ?? 0) + n);
+      room.broadcast('catGive', [i, String(arg), [...got]]);
     } else if (kind === 'fish') { // 강에서 낚은 물고기를 옆 땅에
       if (waterNear(at.x, at.z) !== 'river' || now - (ud[i].fishAt ?? 0) < FISH_GAP) return;
       ud[i].fishAt = now;
