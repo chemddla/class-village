@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { FIELD, FIELD_MAP, FIELD_POND, FIELD_MONSTERS, PORTALS, fieldEdge } from '../../shared/world.js';
 import { propParts } from './props.js';
 import { toon, windToon, swayToon, reedToon, basic, paint, vertexColorToon, addOutline, curveDrop, CURVE, VIEW, TREE_TALL, instancedCells, tiled, swapLod, farLines, LOD_NEAR, LINES, cullMesh } from './materials.js';
-import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, FAR_SEG, reedClump, seasonLeaves } from './village.js';
+import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, FAR_SEG, reedClump, seasonLeaves, snowGround } from './village.js';
 import { buildPortal } from './portal.js';
 
 const MEADOW_A = new THREE.Color(0xbfe08a); // 햇볕 드는 연두 풀밭 (마을보다 밝고 노르스름)
@@ -59,7 +59,7 @@ function buildGround() {
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
-  return tiled(geo, seg, vertexColorToon);
+  return tiled(geo, seg, snowGround(toon(0xffffff, { vertexColors: true })));
 }
 
 function buildPond(group) {

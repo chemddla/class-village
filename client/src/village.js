@@ -86,7 +86,7 @@ function buildGround() {
   for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) + heights[i]);
   indexedNormals(geo);
   for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) - heights[i]);
-  return tiled(geo, seg, vertexColorToon);
+  return tiled(geo, seg, snowGround(toon(0xffffff, { vertexColors: true })));
 }
 
 function buildBridge() {
@@ -593,7 +593,28 @@ export function treePerch(t, i, k = looksLike(t, i)) {
 }
 // 날씨 따라 나무 잎 모습 (client/src/weather.js 가 매 장면 채운다): mode 0 벚꽃(분홍) · 1 단풍(빨강~주황) · k 그 색으로 바뀐 정도 0~1 · snow 잎 위에 쌓인 눈 0~1
 // 초록빛 잎만 바뀌고 과일·줄기 색은 그대로 (과일나무는 잎과 과일을 한 덩어리에 칠해 둔다)
-export const SEASON = { mode: { value: 0 }, k: { value: 0 }, snow: { value: 0 } };
+export const SEASON = { mode: { value: 0 }, k: { value: 0 }, snow: { value: 0 }, ground: { value: 0 } };
+// 땅에 쌓이는 눈: 얼룩덜룩한 자리부터 하얘지다가 다 덮인다 (SEASON.ground 0~1)
+export function snowGround(mat) {
+  const base = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, r) => {
+    base(shader, r);
+    shader.uniforms.uGroundSnow = SEASON.ground;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vSnowW;')
+      .replace('#include <fog_vertex>', '#include <fog_vertex>\nvSnowW = (modelMatrix * vec4(position, 1.0)).xz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uGroundSnow;\nvarying vec2 vSnowW;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{
+  float n = 0.5 + 0.25 * sin(vSnowW.x * 0.9 + sin(vSnowW.y * 0.7) * 2.0) + 0.25 * sin(vSnowW.y * 1.1 + sin(vSnowW.x * 0.5) * 2.0);
+  float cover = smoothstep(n - 0.2, n + 0.2, uGroundSnow * 1.4 - 0.2) * 0.85;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.95, 1.0) * (0.92 + n * 0.08), cover);
+}`);
+  };
+  mat.customProgramCacheKey = () => 'curved-toon-snow';
+  return mat;
+}
 export function seasonLeaves(mat) {
   const base = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, r) => {

@@ -380,7 +380,7 @@ export function createWeather(scene, { hemi, sun, cloudMats = [] }) {
   const api = {
     fogMul: 1, // 안개 짙기 배율 (비·눈 오는 날 짙어짐)
     // 나무 잎: 벚꽃잎 날리는 날은 벚꽃나무, 낙엽 날리는 날은 단풍, 눈 오는 날은 잎 위에 눈 (village.js SEASON 에 넣는다)
-    trees: { mode: 0, k: 0, snow: 0 },
+    trees: { mode: 0, k: 0, snow: 0, ground: 0 }, // ground: 땅에 쌓인 눈 0~1
     // tod: 서버의 하루 자리 0~1 · wx: 날씨 id · me: 내 자리 {x, z} · indoor: 집·가게 안이면 true (안은 늘 낮처럼 밝고 날씨가 없다)
     update(dt, t, tod, wx, me, camera, indoor, day = 0) {
       if (shownTod === null) { shownTod = tod; over = OVERCAST[wx] ?? 0; } // 처음 들어왔을 땐 지금 날씨 그대로
@@ -429,6 +429,7 @@ export function createWeather(scene, { hemi, sun, cloudMats = [] }) {
       if (tr.mode !== mode && tr.k > 0) tr.k = Math.max(0, tr.k - step);
       else { tr.mode = mode; tr.k += Math.max(-step, Math.min(step, want - tr.k)); }
       tr.snow += Math.max(-step, Math.min(step, (wx === 'snow' ? 1 : 0) - tr.snow));
+      tr.ground += Math.max(-dt / 90, Math.min(dt / 60, (wx === 'snow' ? 1 : 0) - tr.ground)); // 땅의 눈은 1분 동안 쌓이고 1분 반 동안 녹는다
     },
   };
   return api;

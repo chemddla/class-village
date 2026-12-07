@@ -5565,7 +5565,7 @@ function frame() {
   clouds.update(now / 1000, camera);
   weather.update(realDt, now / 1000, (room?.state.tod ?? 3500) / 10000, room?.state.wx || 'clear', me, camera, inRoom !== 0, room?.state.day ?? 0);
   showSky();
-  SEASON.mode.value = weather.trees.mode; SEASON.k.value = weather.trees.k; SEASON.snow.value = weather.trees.snow;
+  SEASON.mode.value = weather.trees.mode; SEASON.k.value = weather.trees.k; SEASON.snow.value = weather.trees.snow; SEASON.ground.value = weather.trees.ground;
   decorView.tick(realDt, decorRiders()); // 마을 꾸밈: 새로 생긴 것은 뿅 · 불빛은 둥실 · 그네·시소는 탄 사람과 함께 움직인다
   // 자리 계산은 위에서 보이기·자리를 다 정한 뒤에 한 번 (꾸밈 뿅·그네도 같은 장면에 맞는 자리로 그려진다)
   for (const o of scene.children) if (o.visible) o.updateMatrixWorld(true); // 숨긴 것 아래는 건너뜀 (scene.matrixWorldAutoUpdate 끔)
