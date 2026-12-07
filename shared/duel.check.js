@@ -20,7 +20,7 @@ DUEL_SLOT_X.forEach((x, k) => {
   for (const c of COVERS) {
     if (CLIMB_KINDS.has(c.kind)) { // 올라서는 곳: 서버(발 높이 모름)는 막지 않고, 화면은 발이 낮으면 막고 윗면 높이면 지나간다 · 위에 서면 그 높이
       assert.ok(!isBlocked(x + c.x, ARENA.z + c.z), c.kind);
-      CLIMB.feet = 0; assert.ok(isBlocked(x + c.x, ARENA.z + c.z), c.kind);
+      if (c.kind !== 'stair') { CLIMB.feet = 0; assert.ok(isBlocked(x + c.x, ARENA.z + c.z), c.kind); } // 계단 첫 칸은 땅에서 걸어 오른다
       CLIMB.feet = c.h; assert.ok(!isBlocked(x + c.x, ARENA.z + c.z), c.kind);
       CLIMB.feet = null;
       assert.ok(climbHeight(x + c.x, ARENA.z + c.z) >= c.h);
@@ -84,5 +84,9 @@ console.log('duel ok');
   const up = (from, k) => from + 0.85 >= h(k) - CLIMB_STEP;
   assert.ok(!up(0, 'deck') && up(h('step'), 'deck') && up(0, 'step'));
   for (const k of ['low', 'log', 'barrel', 'stump']) assert.ok(up(0, k), k);
+  // 높은 망루: 땅에서 계단 칸칸을 점프 없이 걸어 오르고 (한 칸 CLIMB_STEP 이하), 마지막 칸에서 망루로. 점프로는 못 오른다
+  const st = COVERS.filter((c) => c.kind === 'stair' && c.z < 0).sort((a, b) => a.h - b.h);
+  assert.ok(st.length && st[0].h <= CLIMB_STEP && st.every((c, i) => !i || c.h - st[i - 1].h <= CLIMB_STEP + 1e-9));
+  assert.ok(h('tower') - st.at(-1).h <= CLIMB_STEP + 1e-9 && !up(h('step'), 'tower'));
   assert.ok(!up(0, 'crate') && up(h('barrel'), 'crate') && up(h('low'), 'crate'));
 }

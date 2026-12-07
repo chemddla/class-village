@@ -28,7 +28,39 @@ function crateParts(w, h, d, x, y, z) {
     ...[-1, 1].flatMap((sx) => [-1, 1].map((sz) => box(0.12, h, 0.12, x + sx * (w / 2 - 0.04), y + h / 2, z + sz * (d / 2 - 0.04), c))),
   ];
 }
-function coverParts({ kind, w, d, h }, x, z, seed) {
+function coverParts({ kind, w, d, h, x: lx = 0 }, x, z, seed) {
+  if (kind === 'tower') { // 높은 망루: 판자 두른 나무 몸통 + 버팀 띠 + 판자 깐 윗면 + 둘레 난간 (앉으면 숨는 판자 벽 + 손잡이 가로대). 계단 쪽(대결장 바깥쪽 x)은 난간을 튼다
+    const p = [box(w - 0.1, h - 0.06, d - 0.1, x, (h - 0.06) / 2, z, 0x8a5f3b)];
+    const boards = Math.max(4, Math.round(w / 0.4));
+    for (let i = 0; i < boards; i++) { // 몸통 세로 판자 (네 면)
+      const t = -w / 2 + (i + 0.5) * (w / boards);
+      const c = i % 2 ? 0x9a6a40 : 0x8a5c36;
+      for (const s of [-1, 1]) { p.push(box(w / boards - 0.03, h - 0.1, 0.05, x + t, (h - 0.1) / 2, z + s * (d / 2 - 0.03), c)); p.push(box(0.05, h - 0.1, w / boards - 0.03, x + s * (w / 2 - 0.03), (h - 0.1) / 2, z + t, c)); }
+    }
+    for (let y = 0.6; y < h - 0.3; y += 1.1) for (const s of [-1, 1]) { p.push(box(w + 0.04, 0.12, 0.08, x, y, z + s * (d / 2), 0x5e3f24)); p.push(box(0.08, 0.12, d + 0.04, x + s * (w / 2), y, z, 0x5e3f24)); } // 버팀 띠
+    const planks = Math.max(3, Math.round(w / 0.45));
+    for (let i = 0; i < planks; i++) p.push(box(w / planks - 0.04, 0.07, d, x - w / 2 + (i + 0.5) * (w / planks), h - 0.035, z, i % 2 ? 0xc08a4e : 0xb07a42)); // 윗면 판자
+    const top = h + 1.15;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      p.push(box(0.22, top, 0.22, x + sx * (w / 2 - 0.11), top / 2, z + sz * (d / 2 - 0.11), 0x6e4a2a)); // 모서리 기둥 (땅부터 난간 위까지)
+      p.push(paint(new THREE.ConeGeometry(0.16, 0.22, 4).rotateY(Math.PI / 4).translate(x + sx * (w / 2 - 0.11), top + 0.11, z + sz * (d / 2 - 0.11)), 0x6e4a2a));
+    }
+    const gapS = Math.sign(lx) || -1; // 계단이 붙은 쪽 (x)
+    const gap = 0.65; // 계단 폭 1.2m 의 반 + 여유
+    const rail = (alongX, s, t0, t1) => { // 한 변의 [t0, t1] 구간: 판자 벽 (h ~ h+0.75) + 손잡이 가로대 (h+1.0)
+      const len = t1 - t0, m = (t0 + t1) / 2, o = s * (alongX ? d / 2 - 0.05 : w / 2 - 0.05);
+      const at = (yy, hh, th, c) => (alongX ? box(len, hh, th, x + m, yy, z + o, c) : box(th, hh, len, x + o, yy, z + m, c));
+      p.push(at(h + 0.375, 0.75, 0.08, 0xa8784a), at(h + 0.78, 0.08, 0.12, 0x6e4a2a), at(h + 1.0, 0.1, 0.1, 0x6e4a2a));
+    };
+    for (const s of [-1, 1]) {
+      rail(true, s, -w / 2 + 0.2, w / 2 - 0.2);
+      if (s === gapS) { rail(false, s, -d / 2 + 0.2, -gap); rail(false, s, gap, d / 2 - 0.2); } else rail(false, s, -d / 2 + 0.2, d / 2 - 0.2);
+    }
+    return p;
+  }
+  if (kind === 'stair') { // 나무 계단 한 칸: 판자 두른 단 + 조금 튀어나온 발판 (칸마다 높이가 달라 이어 놓으면 계단)
+    return [box(w, h, d, x, h / 2, z, seed % 2 ? 0x7a5232 : 0x84593a), box(w + 0.06, 0.07, d + 0.04, x, h - 0.035, z, 0xc08a4e)];
+  }
   if (kind === 'wall' || kind === 'sill') { // 나무 울타리 (목책): 세운 통나무 + 뾰족한 머리 + 가로 띠 둘. sill: 허리 높이 목책 (창 자리: 넘겨 쏜다)
     const long = w >= d;
     const L = long ? w : d;

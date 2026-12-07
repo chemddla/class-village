@@ -53,8 +53,9 @@ export const duelSpawn = (slot, team, i, n) => ({
 //     box 장작 더미 (키보다 높고 길다: 장작 골목) · pillar 돌기둥 (몸 하나 숨는 폭) · barrel 나무통 (허리 높이, 작다)
 //     fence 나무 담장 (키만큼, 얇다) · cart 건초 수레 (어깨 높이: 서면 머리만 보인다)
 //   올라서는 곳 (CLIMB): step 짚단 디딤돌 (땅에서 점프해 오른다) · deck 나무 망루 (디딤돌에서 한 번 더 점프해야 오른다. 높아서 멀리 보인다)
+//     tower 높은 망루 (3.9m: 울타리·장작 더미 너머 멀리 내려다본다. 둘레 난간 뒤에 숨는다) · stair 나무 계단 (한 칸 CLIMB_STEP 씩 높아져 걸어서 오른다. 칸마다 높이를 따로 적는다)
 //     점프는 발이 약 0.85m 까지 뜬다 (actions.js jump: 0.5 × 캐릭터 1.7배)
-const COVER_KIND = { step: 0.55, deck: 1.25, rock: 2.8, bush: 0.5, log: 1.0, tree: 4, stump: 0.9, cliff: 4.2, wall: 3.4, sill: 1.1, low: 1.0, crate: 1.2, crates: 2.4, box: 2.7, pillar: 3.4, barrel: 1.1, fence: 1.7, cart: 1.5 };
+const COVER_KIND = { step: 0.55, deck: 1.25, tower: 3.9, stair: 0.3, rock: 2.8, bush: 0.5, log: 1.0, tree: 4, stump: 0.9, cliff: 4.2, wall: 3.4, sill: 1.1, low: 1.0, crate: 1.2, crates: 2.4, box: 2.7, pillar: 3.4, barrel: 1.1, fence: 1.7, cart: 1.5 };
 // 빨강 쪽 반(-z)만 손으로 놓고, 파랑 쪽은 가운데를 기준으로 반 바퀴 돌린 자리 (x·z 둘 다 뒤집음). 두 팀이 보는 맵은 똑같다
 // 짜임: 세 갈래 길 (서든어택 맵처럼). 시작 자리 → 왼쪽 길 · 가운데 마당 · 오른쪽 길 → 가운데 목책 창고 줄 → 상대 시작 자리
 //   왼쪽 길 (x -40~-26): 장작 더미가 지그재그로 놓인 좁은 골목. 바깥은 높은 울타리, 안쪽도 울타리 (사이사이 돌기둥 문으로 가운데와 오간다)
@@ -97,16 +98,16 @@ const HALF = [
   ['wall', -6, -8, 8, W], ['wall', 6, -8, 8, W], ['wall', -10, -5.5, W, 5.6], ['wall', 10, -4, W, 8.6],
   ['crates', -5, -4, 2.4, 2.4], ['crate', 3, -3, 1.3, 1.3], ['crate', 4.4, -3.3, 1.3, 1.3], ['pillar', 0, -4.5, 1, 1],
   ['barrel', -13, -3, B, B], ['barrel', -13, -2, B, B], ['cart', 19, -6, 4.4, 2.1], ['low', 26, -1.5, 5, 0.8], ['bush', 21, -2, 2.6, 1], ['crates', 14.5, -2, 2.4, 2.4], ['rock', -20, -3, 2.6, 2.2],
-  // 올라서는 곳: 가운데 마당 망루 (마당과 창고 앞을 내려다본다) · 오른쪽 길 앞 망루. 짚단 디딤돌을 밟고 점프해 오른다
-  ['deck', -6, -23, 3, 3], ['step', -6, -25.1, 2.2, 1.2],
+  // 올라서는 곳: 가운데 마당 높은 망루 (마당·창고·두 길을 내려다본다. 서쪽 계단 12칸으로 걸어 오른다) · 오른쪽 길 앞 낮은 망루 (짚단 디딤돌을 밟고 점프해 오른다)
+  ['tower', -6, -23, 3, 3], ...Array.from({ length: 12 }, (_, i) => ['stair', -12.1 + i * 0.4, -23, 0.4, 1.2, (i + 1) * 0.3]),
   ['deck', 20, -25, 2.6, 2.6], ['step', 17.9, -25, 1.6, 2.2], ['step', 12, -38, 2.2, 1.2],
 ];
-export const COVERS = [...HALF, ...HALF.map(([kind, x, z, w, d]) => [kind, -x, -z, w, d])]
-  .map(([kind, x, z, w, d]) => ({ kind, x, z, w, d, h: COVER_KIND[kind] }));
-const coverAt = (k, x, z, r, feet = null) => COVERS.find((c) => (feet === null ? !CLIMB_KINDS.has(c.kind) : !CLIMB_KINDS.has(c.kind) || feet < c.h - CLIMB_STEP)
+export const COVERS = [...HALF, ...HALF.map(([kind, x, z, w, d, h]) => [kind, -x, -z, w, d, h])]
+  .map(([kind, x, z, w, d, h]) => ({ kind, x, z, w, d, h: h ?? COVER_KIND[kind] }));
+const coverAt = (k, x, z, r, feet = null) => COVERS.find((c) => (feet === null ? !CLIMB_KINDS.has(c.kind) : !CLIMB_KINDS.has(c.kind) || feet < c.h - CLIMB_STEP - 1e-6)
   && Math.abs(x - DUEL_SLOT_X[k] - c.x) < c.w / 2 + r && Math.abs(z - ARENA.z - c.z) < c.d / 2 + r);
 // 올라서는 곳: 짚단 디딤돌 · 망루 + 낮은 엄폐물 (모래주머니 · 통나무 · 나무통 · 그루터기는 땅에서 점프, 상자는 그 위에서 한 번 더)
-export const CLIMB_KINDS = new Set(['step', 'deck', 'low', 'log', 'barrel', 'stump', 'crate']);
+export const CLIMB_KINDS = new Set(['step', 'deck', 'tower', 'stair', 'low', 'log', 'barrel', 'stump', 'crate']);
 export const CLIMB_STEP = 0.3; // 발이 윗면보다 이만큼 낮아도 올라선다 (가장자리를 짚고 올라서기)
 // 내 화면만 채운다: 지금 내 발 높이 (m, 땅 위 + 점프). 서버는 null 이라 올라서는 곳은 막지 않는다 (높이를 모르니 화면을 믿는다)
 export const CLIMB = { feet: null };
