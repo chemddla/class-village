@@ -107,7 +107,7 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 // 주민 몸으로 고양이를 만든다: 머리·몸 다듬기와 앞치마는 원래 크기·자리에서 재야 하므로, 잠깐 떼어 내 만든 뒤 다시 붙인다
 // 고양이 한 마리의 그림(얼굴·앞치마·옷감·털 무늬 …)을 한 장에 모으고 UV 를 옮겨, 같은 재질을 쓰게 한다.
 // 그림마다 재질이 따로라 toon() 이 부품을 합치지 못해 한 마리 그리기가 20번 안팎이었다 (그림 하나에 한 번씩)
-// 되풀이되는 무늬(UV 가 0~1 밖)·투명·색을 곱한 재질·범프가 있는 재질은 그대로 둔다
+// 되풀이되는 무늬(UV 가 0~1 밖)·투명·색을 곱한 재질·꼭짓점 색(긴 털 볼털의 밝은 털끝)·범프가 있는 재질은 그대로 둔다
 const ATLAS_W = 2048, ATLAS_PAD = 4;
 function atlasParts(root, skipUnder) {
   const parts = [];
@@ -115,7 +115,7 @@ function atlasParts(root, skipUnder) {
   root.traverse((m) => {
     const mat = m.material, t = mat?.map, uv = m.geometry?.attributes.uv;
     if (!m.isMesh || !t || !uv || !(t.image instanceof HTMLCanvasElement) || t.userData.bake || mat.transparent || mat.bumpMap
-      || mat.color.getHex() !== 0xffffff || mat.emissive?.getHex() || t.repeat.x !== 1 || t.repeat.y !== 1 || t.offset.x || t.offset.y || skipped(m)) return;
+      || mat.vertexColors || mat.color.getHex() !== 0xffffff || mat.emissive?.getHex() || t.repeat.x !== 1 || t.repeat.y !== 1 || t.offset.x || t.offset.y || skipped(m)) return;
     for (let i = 0; i < uv.count; i++) {
       const u = uv.getX(i), w = uv.getY(i);
       if (u < -0.05 || u > 1.05 || w < -0.05 || w > 1.05) return;

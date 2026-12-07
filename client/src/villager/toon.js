@@ -98,7 +98,7 @@ function toonOf(src) {
   let t = toonCache.get(src);
   if (!t) {
     t = new THREE.MeshToonMaterial({
-      color: src.color, map: src.map, bumpMap: src.bumpMap, bumpScale: src.bumpScale, side: src.side,
+      color: src.color, map: src.map, bumpMap: src.bumpMap, bumpScale: src.bumpScale, side: src.side, vertexColors: src.vertexColors,
       emissive: src.emissive ?? 0x000000, emissiveIntensity: src.emissiveIntensity ?? 1, gradientMap: toonGradient,
     });
     src.addEventListener('dispose', () => t.dispose());

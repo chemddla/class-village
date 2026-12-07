@@ -16,6 +16,11 @@ export const APRONS = {
   denim: { label: '인디고 데님', pattern: 'denim', base: '#2c4674', stitch: '#e7b56a', leather: '#9c5a32', metal: '#cfa95e' },
   mustard: { label: '머스터드 헤링본', pattern: 'herringbone', base: '#d6a23a', stitch: '#5a3a22', leather: '#5e3a24', metal: '#b88f45' },
   gingham: { label: '빨간 깅엄', pattern: 'gingham', base: '#fbf5ec', line: '#cf3b43', stitch: '#7d2128', leather: '#6b4129', metal: '#c3c7cc' },
+  sky: { label: '하늘색 줄무늬', pattern: 'stripe', base: '#8fb9e0', line: '#fbf7ef', stitch: '#5a3b2c', leather: '#7a5240', metal: '#c3c7cc' },
+  copper: { label: '구릿빛 캔버스', pattern: 'canvas', base: '#b4612c', stitch: '#f4d9b0', leather: '#4f3326', metal: '#c3c7cc' },
+  burgundy: { label: '버건디 헤링본', pattern: 'herringbone', base: '#7c2636', stitch: '#ead2ae', leather: '#2f2a2c', metal: '#c3c7cc' },
+  teal: { label: '청록 데님', pattern: 'denim', base: '#1f6a6a', stitch: '#f0c46a', leather: '#6b3f24', metal: '#cfa95e' },
+  forest: { label: '초록 깅엄', pattern: 'gingham', base: '#f7f2e6', line: '#2f6b45', stitch: '#1f4a30', leather: '#6b4129', metal: '#cfa95e' },
 };
 // 고양이마다 어울리는 앞치마
 // · 치즈: 따뜻한 주황 털에 같은 계열 브라운 캔버스
@@ -23,7 +28,12 @@ export const APRONS = {
 // · 샴: 크림 몸·진갈색 가면에 파란 눈과 맞춘 인디고 데님
 // · 러시안블루: 청회색 털과 반대색이라 또렷한 머스터드 헤링본
 // · 턱시도: 검정·흰 털 위에서 확 살아나는 빨간 깅엄 (비스트로 느낌)
-export const CAT_APRON = { cheese: 'brown', gray: 'navy', siamese: 'denim', russian: 'mustard', black: 'gingham' };
+// · 랙돌: 크림 털·갈색 포인트에 파란 눈과 맞춘 하늘색 줄무늬, 끈은 포인트 같은 갈색 가죽
+// · 브리티시숏헤어: 청회색 털에 구릿빛 눈과 같은 구릿빛 캔버스
+// · 아메리칸숏헤어: 은빛·검정 줄무늬 위에 진한 버건디 헤링본, 검은 가죽끈
+// · 아비시니안: 붉은 갈색 털과 반대색인 청록 데님, 금빛 눈과 맞춘 금색 바느질
+// · 노르웨이숲: 갈색 줄무늬·흰 털에 초록 눈과 맞춘 초록 깅엄 (숲 느낌)
+export const CAT_APRON = { cheese: 'brown', gray: 'navy', siamese: 'denim', russian: 'mustard', black: 'gingham', ragdoll: 'sky', british: 'copper', american: 'burgundy', abyssinian: 'teal', norwegian: 'forest' };
 
 const lerp = THREE.MathUtils.lerp;
 const CLEAR = 0.004; // 몸 겉면에서 띄우는 틈

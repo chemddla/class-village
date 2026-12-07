@@ -6,6 +6,12 @@ export const CATS = [
   { coat: 'siamese', name: '샴', angle: 2.8, likes: ['gather', 'bug'], weapon: 'staff' }, // 마법사
   { coat: 'russian', name: '러블', angle: 4.05, likes: ['mine', 'hunt'], weapon: 'woodSword' }, // 전사
   { coat: 'black', name: '턱시도', angle: 5.3, likes: ['bug', 'hunt'], weapon: 'dagger' }, // 도적
+  // 처음 자리는 앞 다섯 마리 사이사이
+  { coat: 'ragdoll', name: '랙돌', angle: 0.925, likes: ['water', 'gather'], weapon: 'staff' }, // 마법사 · 순한 랙돌은 꽃 가꾸기
+  { coat: 'british', name: '브숏', angle: 2.175, likes: ['shake', 'mine'], weapon: 'club' }, // 전사 · 통통한 힘
+  { coat: 'american', name: '아숏', angle: 3.425, likes: ['chop', 'bug'], weapon: 'woodSword' }, // 전사 · 부지런한 일꾼
+  { coat: 'abyssinian', name: '아비', angle: 4.675, likes: ['bug', 'hunt'], weapon: 'bow' }, // 궁수 · 날쌘 사냥꾼
+  { coat: 'norwegian', name: '노르', angle: 5.925, likes: ['fish', 'chop'], weapon: 'dagger' }, // 도적 · 숲 고양이는 물가·나무
 ];
 
 // 사냥·채집 세기: 학생 몫을 거의 빼앗지 않게 가끔만 (2026-12-07)

@@ -45,6 +45,8 @@ const smooth = (e0, e1, x) => {
 };
 // 캔버스에 직접 칠하는 색: three 색은 선형 값이라 sRGB 로 되돌려 써야 화면에 고른 색 그대로 나온다
 const hex = (c) => new THREE.Color(c).convertLinearToSRGB();
+// 털끝 점(아비시니안): 칸마다 고정된 0~1 값
+const tick = (x, y) => { const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); };
 
 // cream: 얼굴 가운데·귀 안쪽처럼 털이 옅어지는 색, white: 주둥이·턱, inner: 속귀 살색
 export const CAT_COATS = {
@@ -55,6 +57,19 @@ export const CAT_COATS = {
   // 러시안블루: 줄무늬·흰 털 없이 온몸이 은빛 도는 청회색 (solid), 초록 눈, 회색 코
   russian: { label: '러시안블루', fur: '#8594ae', stripe: '#6a7792', cream: '#a5b2c8', white: '#a5b2c8', iris: ['#e4f8b0', '#3f9f52'], inner: '#d6a9b2', whisker: '#f2f4f7', solid: true, nose: '#6f7787', mouth: '#2f3540', face: 'cool' },
   black: { label: '턱시도', fur: '#3d3a40', stripe: '#3d3a40', cream: '#4a464d', white: '#fbf8f2', iris: ['#d8f7c0', '#4aa35a'], inner: '#e89cab', whisker: '#f4efe6', face: 'sleepy' },
+  // 종마다 다른 생김새 (머리·몸 본 모양은 같고 그 위에 더한다)
+// ear: 귀 밑변 w·높이 h·끝 둥글기 tip·자리(a, th)·바깥으로 눕는 정도 out, lynx: 귀 끝 털 · cheekTufts: 볼 옆 털 뭉치
+// tail: 굵기 배율 r · 털 부숭부숭 fluff · 끝만 진하게 tip · mitted: 흰 앞발·가슴·주둥이 · ticked: 털끝마다 진한 점 · bullseye: 옆구리 소용돌이 무늬
+// 랙돌: 샴보다 옅은 크림 몸에 연갈색 포인트, 큰 파란 눈, 흰 장갑·가슴, 목·볼에 긴 털
+  ragdoll: { label: '랙돌', fur: '#f6eee2', stripe: '#8a6a58', cream: '#e6d6c0', white: '#fdf9f3', iris: ['#eaf6ff', '#5aa2e6'], irisRim: ['#2d5f9c', '#183a68'], irisShade: '20,35,65', inner: '#e8b0b4', whisker: '#fdfaf5', points: true, mitted: true, nose: '#c08e8c', face: 'pretty', ear: { w: 0.15, h: 0.13, tip: 0.026 }, cheekTufts: true, tail: { r: 1.8, fluff: 0.38 } },
+  // 브리티시숏헤어: 무늬 없는 회청색 (solid), 구릿빛 눈
+  british: { label: '브리티시숏헤어', fur: '#959aa5', stripe: '#767c88', cream: '#b4b8c1', white: '#b4b8c1', iris: ['#ffe7a8', '#e2902c'], irisRim: ['#b0661c', '#6e3c10'], irisShade: '70,40,10', inner: '#d9aab2', whisker: '#f4f5f7', solid: true, nose: '#7c808c', mouth: '#33363d', face: 'round', ear: { w: 0.125, h: 0.095, tip: 0.03, a: 1.12, th: 0.31, out: 0.85 }, tail: { r: 1.35 } },
+  // 아메리칸숏헤어: 은빛 바탕에 굵은 검은 줄무늬
+  american: { label: '아메리칸숏헤어', fur: '#c9cdd3', stripe: '#3b3e46', cream: '#e4e6ea', white: '#fbfaf7', iris: ['#e6f7b8', '#7fae3c'], inner: '#f2b0bb', whisker: '#fbfbf8', face: 'smile', bullseye: true },
+  // 아비시니안: 줄무늬 없는 붉은 갈색 (solid), 금빛 도는 눈, 벽돌색 코
+  abyssinian: { label: '아비시니안', fur: '#c27a46', stripe: '#8c4c28', cream: '#e3ad7e', white: '#ecc39c', iris: ['#f6f2a6', '#bca434'], irisRim: ['#8c6a1c', '#5a400e'], irisShade: '60,40,10', inner: '#eea2a4', whisker: '#fbf2e6', solid: true, ticked: true, nose: '#b8564e', mouth: '#4a2a1e', face: 'cool', ear: { w: 0.165, h: 0.19, tip: 0.012, a: 0.96, th: 0.25, out: 0.45 }, tail: { r: 0.85, tip: true } },
+  // 노르웨이숲: 진갈색 줄무늬에 흰 주둥이·가슴
+  norwegian: { label: '노르웨이숲', fur: '#8c6c50', stripe: '#3f2b1f', cream: '#c8a988', white: '#fbf6ee', iris: ['#e4f4c0', '#5a9a4a'], inner: '#eaa6ae', whisker: '#fbf8f2', ear: { w: 0.15, h: 0.16, tip: 0.012, lynx: true }, cheekTufts: true, tail: { r: 2, fluff: 0.4 } },
 };
 
 // ── 얼굴 배치 (a: 정면에서 +x 쪽으로 돈 각, th: 정수리에서 내려온 각 · π 배수) ──
@@ -150,6 +165,13 @@ function paintFurTexture(coat) {
         );
         c.lerp(cream, 0.6 * smooth(1.4, 0.5, mz));
         c.lerp(stripe, 0.25 * smooth(PI * 0.45, PI * 0.1, th));
+        if (coat.ticked) {
+          c.lerp(stripe, 0.4 * tick(x >> 2, y >> 2) * smooth(PI * 0.7, PI * 0.5, th)); // 털끝 점: 주둥이·턱은 깨끗하게
+          // 이마 M 자 무늬 · 눈꼬리에서 뻗는 아이라인
+          let m = Math.max(brush(a, th, [0, 0.12], [0.01, 0.25], [0, 0.4], 0.03), brush(aa, th, [0.12, 0.16], [0.14, 0.28], [0.2, 0.4], 0.026));
+          m = Math.max(m, brush(aa, th, [0.6, 0.56], [0.8, 0.55], [1.0, 0.53], 0.022));
+          c.lerp(stripe, 0.85 * m);
+        }
         const i = (y * W + x) * 4;
         img.data[i] = c.r * 255;
         img.data[i + 1] = c.g * 255;
@@ -162,6 +184,10 @@ function paintFurTexture(coat) {
         const mk = Math.hypot(a / 0.78, (th - PI * 0.64) / (PI * (th < PI * 0.64 ? 0.2 : 0.26)));
         c.lerp(cream, 0.5 * smooth(1.2, 2.2, aa) * smooth(PI * 0.15, PI * 0.5, th)); // 뒤통수는 살짝 짙은 크림
         c.lerp(stripe, 0.95 * smooth(1.2, 0.45, mk));
+        if (coat.mitted) { // 랙돌: 코 밑 주둥이·턱은 하얗게
+          const m = Math.min(Math.hypot(aa / 0.22, (th - PI * 0.69) / (PI * 0.05)), Math.hypot(aa / 0.5, (th - PI * 0.87) / (PI * 0.15)));
+          c.lerp(white, smooth(1.3, 0.6, m));
+        }
         const i = (y * W + x) * 4;
         img.data[i] = c.r * 255;
         img.data[i + 1] = c.g * 255;
@@ -187,6 +213,7 @@ function paintFurTexture(coat) {
         const f = ((th / (PI * 0.09)) % 1 + 1) % 1;
         s = Math.max(s, 0.85 * smooth(0.05, 0, Math.abs(f - 0.5) - 0.15 * w));
       }
+      if (coat.cheekTufts) s *= 1 - smooth(0.7, 0.95, aa) * smooth(2.45, 2.1, aa) * smooth(PI * 0.36, PI * 0.48, th); // 긴 털 볼에는 줄무늬 없이
       c.lerp(stripe, s);
       // 주둥이·턱: 코 옆에서 턱 밑까지 하얗게 번진다 (경계 없이 부드럽게)
       const m = Math.min(
@@ -230,9 +257,10 @@ function paintEyeTexture(coat, mirror) {
   g.save();
   if (mirror) { g.translate(S, 0); g.scale(-1, 1); }
   g.translate(C, C);
-  g.rotate(coat.face === 'cool' ? -0.3 : -0.2); // 눈꼬리(바깥)를 살짝 위로 (당당한 눈은 조금 더)
+  g.rotate(coat.face === 'cool' ? -0.3 : coat.face === 'round' ? -0.05 : -0.2); // 눈꼬리(바깥)를 살짝 위로 (당당한 눈은 조금 더)
   g.scale(EYE_FIT, EYE_FIT); // 바깥 하얀 테두리가 들어갈 자리를 남긴다
   if (coat.face === 'cool') g.scale(1.04, 0.88); // 당당한 눈은 위아래로 조금 가늘고 길게
+  if (coat.face === 'round') g.scale(0.96, 1.06); // 브리티시: 동글동글한 눈
   // 눈 (참고 사진): 동그란 레몬 꼴. 눈머리(안쪽, 그림 왼쪽)는 코 쪽 아래로 살짝 뾰족하고,
   // 윗선은 높게 둥글며 눈꼬리(바깥, 그림 오른쪽)로 완만히 내려오고, 아랫선은 크게 둥글다
   const shape = (k) => {
@@ -539,6 +567,39 @@ function add(parent, geo, mat, name) {
   return m;
 }
 
+// 털 뭉치: [자리, 방향, 길이, 굵기] 마다 뾰족한 원뿔. 한 조각으로 합쳐 그린다
+function tufts(parent, list, color, name) {
+  const up = new THREE.Vector3(0, 1, 0);
+  const q = new THREE.Quaternion();
+  const geos = list.map(([p, d, len, r, bend]) => {
+    // 물방울 꼴 털 다발: 뿌리는 둥글고 끝으로 갈수록 뾰족 (원뿔은 종이 톱니처럼 딱딱해 보였다)
+    const g = new THREE.SphereGeometry(1, 8, 8);
+    const ps = g.attributes.position;
+    for (let i = 0; i < ps.count; i++) {
+      const y = ps.getY(i);
+      const k = r * (y > 0 ? (1 - y) ** 0.6 : 1); // 위(끝) 쪽으로 갈수록 가늘게
+      ps.setXYZ(i, ps.getX(i) * k, (y > 0 ? y * len : y * r) + r, ps.getZ(i) * k);
+    }
+    g.computeVertexNormals();
+    const dn = d.clone().normalize();
+    g.applyQuaternion(q.setFromUnitVectors(up, dn));
+    if (bend) { // 끝으로 갈수록 bend 쪽으로 휜다 (털 다발이 아래로 처지며 휘어지게)
+      const v = new THREE.Vector3();
+      for (let i = 0; i < ps.count; i++) {
+        v.fromBufferAttribute(ps, i);
+        const t = Math.max(0, v.dot(dn) / (len + r));
+        ps.setXYZ(i, v.x + bend.x * t * t, v.y + bend.y * t * t, v.z + bend.z * t * t);
+      }
+      g.computeVertexNormals();
+    }
+    return g.translate(p.x, p.y, p.z);
+  });
+  const m = add(parent, mergeGeometries(geos), new THREE.MeshStandardMaterial({ color, roughness: 0.9 }), name);
+  m.castShadow = false;
+  m.userData.outlineWidth = 0.004; // 가는 선: 굵으면 털 다발마다 선이 겹쳐 딱딱해 보인다
+  return m;
+}
+
 // rig: createVillager().rig. coat: CAT_COATS 의 이름
 // sink: 머리를 그만큼 내려 목을 머리 속에 묻는다 (0.045 쯤이면 턱이 어깨에 바로 얹혀 목이 안 보인다)
 // lite: 마을용 가벼운 머리 (멀리서 보므로 얼굴 그림·눈 그림을 줄이고 머리 구를 성기게 한다. 시안 cat.html 은 원래대로)
@@ -562,22 +623,69 @@ export function buildCatHead(rig, coatName = 'cheese', { sink = 0, lite = false 
   add(cat, toHead(lite ? new THREE.SphereGeometry(1, 48, 32) : new THREE.SphereGeometry(1, 72, 48)), furMat, '얼굴'); // 96×64 에서 줄임: 크게 봐도 겉모양 차이가 없다
 
   // 귀: 끝이 둥근 세모를 평평한 정수리 양 끝에 넓게, 위쪽 대각선으로 쫑긋 세운다. 안쪽은 분홍 솜털
-  const earGeo = new THREE.ExtrudeGeometry(roundTri(0.14, 0.13, 0.026, 0.015), { depth: 0.02, bevelThickness: 0.007, bevelSize: 0.007, bevelSegments: 3, curveSegments: 8 });
+  const E = { w: 0.14, h: 0.13, tip: 0.015, a: 1.02, th: 0.27, out: 0.62, ...coat.ear };
+  const earGeo = new THREE.ExtrudeGeometry(roundTri(E.w, E.h, 0.026, E.tip), { depth: 0.02, bevelThickness: 0.007, bevelSize: 0.007, bevelSegments: 3, curveSegments: 8 });
   earGeo.translate(0, 0, -0.01);
-  const innerGeo = fitUV(new THREE.ExtrudeGeometry(roundTri(0.095, 0.092, 0.018, 0.011), { depth: 0.003, bevelEnabled: false, curveSegments: 8 }));
+  const innerGeo = fitUV(new THREE.ExtrudeGeometry(roundTri(E.w * 0.68, E.h * 0.71, 0.018, E.tip * 0.73), { depth: 0.003, bevelEnabled: false, curveSegments: 8 }));
   innerGeo.translate(0, 0.01, 0.0185);
   const innerMat = new THREE.MeshStandardMaterial({ map: innerEarTexture(coat), roughness: 0.9 });
   const earMat = new THREE.MeshStandardMaterial({ color: coat.points ? coat.stripe : coat.fur, roughness: 0.85 });
   for (const s of [-1, 1]) {
     const ear = new THREE.Group();
-    ear.position.copy(skullPoint(s * 1.02, PI * 0.27, 0.9));
-    ear.rotation.set(-0.12, s * 0.4, -s * 0.62, 'YXZ'); // 머리 위 양끝에 넓게, 바깥 대각선으로 쫑긋
+    ear.position.copy(skullPoint(s * E.a, PI * E.th, 0.9));
+    ear.rotation.set(-0.12, s * 0.4, -s * E.out, 'YXZ'); // 머리 위 양끝에 넓게, 바깥 대각선으로 쫑긋
     cat.add(ear);
     add(ear, earGeo, earMat, '귀');
     const inner = add(ear, innerGeo, innerMat, '속귀');
     inner.userData.noOutline = true;
     inner.castShadow = false;
+    if (E.lynx) { // 노르웨이숲: 귀 끝 붓털 + 귓속에서 삐져나온 흰 털
+      tufts(ear, [[new THREE.Vector3(0, E.h - 0.004, 0.005), new THREE.Vector3(0, 1, 0), 0.055, 0.009]], coat.stripe, '귀털');
+      tufts(ear, [-1, 1].map((k) => [new THREE.Vector3(k * 0.018, 0.02, 0.018), new THREE.Vector3(k * 0.35, 1, 0.6), 0.04, 0.008]), coat.cream, '귀털');
+    }
   }
+  // 긴 털 (랙돌·노르웨이숲): 볼 옆 털 뭉치로 얼굴 윤곽을 부숭부숭하게
+  if (coat.cheekTufts) {
+    // 얼굴 옆 긴 털: 머리와 같은 털 그림을 입힌 껍질을 볼 옆·턱선에서만 바깥으로 부풀린다.
+    // 물결 꼴로 들쭉날쭉 부풀어 외곽선이 털 뭉치처럼 보이고, 머리와 이음매·속 선이 생기지 않는다 (낱개 털 다발은 지푸라기처럼 보였다)
+    const g = new THREE.SphereGeometry(1, lite ? 64 : 112, lite ? 40 : 64);
+    const ps = g.attributes.position;
+    const n = new THREE.Vector3();
+    const v = new THREE.Vector3();
+    const nl = new Float32Array(ps.count);
+    const cols = new Float32Array(ps.count * 3);
+    for (let i = 0; i < ps.count; i++) {
+      n.fromBufferAttribute(ps, i).normalize();
+      catHead(n, v);
+      const th = Math.acos(THREE.MathUtils.clamp(n.y, -1, 1));
+      const aa = Math.abs(Math.atan2(n.x, n.z));
+      const left = n.x < 0;
+      const m = smooth(0.8, 1.15, aa) * smooth(2.3, 1.7, aa) * smooth(PI * 0.42, PI * 0.56, th) * smooth(PI * 0.97, PI * 0.82, th);
+      const down = smooth(PI * 0.42, PI * 0.82, th); // 아래로 갈수록 길게
+      // 털 뭉치: 옆 윤곽을 따라 예닐곱 개. 세모 물결이라 끝이 뾰족하고 사이는 오목하게, 뭉치마다 길이를 달리한다
+      // 똑같은 반복 무늬로 보이지 않게: 간격을 살짝 들쭉날쭉(sin), 뭉치 기울기는 위는 눕고 아래는 서게, 왼쪽·오른쪽은 어긋나게
+      const ph = (th * 26 + 1.1 * Math.sin(th * 6 + (left ? 1.7 : 0)) - aa * (8 - 4 * down) + (left ? 1.4 : 0)) / (2 * PI);
+      const tri = 1 - Math.abs(2 * (ph - Math.floor(ph)) - 1);
+      const d = 0.065 * m * (0.3 + 0.7 * down) * (0.2 + 0.8 * tri ** 1.8 * (0.62 + 0.38 * tick(Math.floor(ph), left ? 11 : 7)));
+      v.multiplyScalar(0.996).addScaledVector(v.clone().normalize(), d).add(new THREE.Vector3(0, -0.35 * d * down, -0.3 * d * (1 - down) - 0.08 * d)); // 너무 처지면 뭉치가 아래 뭉치를 덮으며 접혀 볼에 선이 생긴다
+      // 털끝은 빛을 받아 살짝 밝게 (뿌리 1 → 끝 1.2배)
+      const tip = smooth(0.01, 0.05, d);
+      cols[i * 3] = cols[i * 3 + 1] = cols[i * 3 + 2] = 1 + 0.2 * tip;
+      ps.setXYZ(i, v.x, v.y, v.z);
+      nl[i] = smooth(0.012, 0.003, d); // 머리에 붙은 곳은 외곽선 없이 (머리 겉면을 뚫고 나오는 자리에 선이 그어진다)
+    }
+    g.setAttribute('noLine', new THREE.Float32BufferAttribute(nl, 1));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    // 빛은 매끈한 머리 면처럼 받게: 부풀린 모양으로 법선을 구하면 털 뭉치 골·마루가 볼을 가로지르는 결로 보인다 (윤곽만 들쭉날쭉하면 된다)
+    const smoothN = toHead(new THREE.SphereGeometry(1, lite ? 64 : 112, lite ? 40 : 64));
+    g.setAttribute('normal', smoothN.attributes.normal);
+    smoothN.dispose();
+    const tipMat = furMat.clone();
+    tipMat.vertexColors = true;
+    add(cat, g, tipMat, '볼털');
+  }
+
+
 
   // 눈: 두개골 겉면을 그대로 따라 붙는 구 조각 (사람 눈처럼 깜빡이도록 눈 높이를 기준점으로 묶는다)
   const eyes = new THREE.Group();
@@ -601,7 +709,7 @@ export function buildCatHead(rig, coatName = 'cheese', { sink = 0, lite = false 
   rig.eyes = eyes;
 
   // 주둥이: 코 바로 밑 양옆 통통한 솜방망이 둘 + 작은 턱. 얼굴 겉면에 반쯤 묻혀 앞으로 볼록 튀어나온다
-  const muzzleMat = new THREE.MeshStandardMaterial({ color: coat.points ? coat.stripe : coat.solid ? coat.cream : coat.white, roughness: 0.85 });
+  const muzzleMat = new THREE.MeshStandardMaterial({ color: coat.mitted ? coat.white : coat.points ? coat.stripe : coat.solid ? coat.cream : coat.white, roughness: 0.85 });
   const muzzle = [];
   const bump = (a, th, rx, ry, rz, sink) => {
     const m = add(cat, new THREE.SphereGeometry(1, 24, 14).scale(rx, ry, rz), muzzleMat, '주둥이');
@@ -762,6 +870,7 @@ function coatTexture(coat, paint, S = 256) {
     for (let x = 0; x < S; x++) {
       const [s, w, cr = 0] = paint((x + 0.5) / S, 1 - (y + 0.5) / S);
       c.copy(fur).lerp(cream, cr).lerp(stripe, s).lerp(white, w);
+      if (coat.ticked) c.lerp(stripe, 0.4 * tick(x, y));
       const i = (y * S + x) * 4;
       img.data[i] = c.r * 255;
       img.data[i + 1] = c.g * 255;
@@ -823,6 +932,8 @@ const SOLID_PAINT = {
   팔: () => [0, 0, 0],
   다리: () => [0, 0, 0],
 };
+// 아비시니안: 한 빛깔에 등줄기만 진하게
+const TICKED_PAINT = { ...SOLID_PAINT, 상의: (u) => [0.6 * smooth(0.42, 0.5, fromFront(u)), 0, 0.3 * smooth(0.25, 0.05, fromFront(u))] };
 const COAT_PAINT = {
   // 몸통: 가슴에서 배까지 하얀 털, 등에는 가로 줄무늬
   // 하얀 털 둘레는 머리 얼굴처럼 크림색으로 번져 털빛과 부드럽게 섞인다 (크림은 흰 배 양옆에만)
@@ -841,6 +952,27 @@ const COAT_PAINT = {
   팔: (u, v, y) => [0.85 * yBands(y) * smooth(0.3, 0.5, v), smooth(0.5, 0.3, v), 0],
   // 다리: 줄무늬 두 줄. 발목(v≈0.38) 아래 발은 하얀 앞발처럼 통째로 하얗게 (경계는 짧게만 번진다)
   다리: (u, v) => [bands(u, v, [0.52, 0.76], 0.035), smooth(0.4, 0.35, v), 0],
+};
+// 랙돌(mitted): 포인트 무늬에 흰 가슴·배, 흰 장갑·양말
+const MITTED_PAINT = {
+  ...POINT_PAINT,
+  상의: (u, v, y) => [0, COAT_PAINT.상의(u, v, y)[1], 0.55 * smooth(0.15, 0.45, fromFront(u))],
+  바지허리: (u, v, y) => [0, COAT_PAINT.바지허리(u, v, y)[1], 0.55 * smooth(0.15, 0.45, fromFront(u))],
+  팔: (u, v) => [0.92 * smooth(0.85, 0.35, v) * smooth(0.28, 0.4, v), smooth(0.36, 0.28, v), 0.3],
+  다리: (u, v) => [0.92 * smooth(0.95, 0.5, v) * smooth(0.4, 0.46, v), smooth(0.44, 0.38, v), 0.3 * smooth(0.6, 0.9, v)],
+};
+// 아메리칸숏헤어(bullseye): 등줄기 세 줄 + 옆구리에 굵은 소용돌이(과녁) 무늬
+const bull = (u, y) => {
+  const f = fromFront(u);
+  const sd = Math.hypot((f - 0.29) / 0.12, (y + 0.12) / 0.085);
+  let s = Math.max(smooth(0.42, 0.3, sd), smooth(0.13, 0.06, Math.abs(sd - 0.85)));
+  for (const k of [0, 0.045]) s = Math.max(s, smooth(0.014, 0.007, Math.abs(0.5 - f - k)));
+  return 0.9 * s * smooth(0.12, 0.2, f);
+};
+const BULL_PAINT = {
+  ...COAT_PAINT,
+  상의: (u, v, y) => { const [, w, c] = COAT_PAINT.상의(u, v, y); return [bull(u, y), w, c]; },
+  바지허리: (u, v, y) => { const [, w, c] = COAT_PAINT.바지허리(u, v, y); return [bull(u, y), w, c]; },
 };
 // 무늬 줄 v → 실제 높이: 조각 정점들의 (v, 높이) 를 모아 v 칸마다 평균을 내고 빈 칸은 이웃으로 메운다 (어깨 관절 기준)
 function heightOfV(m, base) {
@@ -883,6 +1015,7 @@ function buildTail(pelvis, coat) {
   ]);
   const N = 40;
   const R = 16;
+  const T = { r: 1, ...coat.tail };
   const g = new THREE.TubeGeometry(curve, N, 1, R, false);
   // 반지름 1 관을 길이에 따라 가늘게: 뿌리 0.027 → 끝 0.018, 끝은 둥글게 오므린다
   const pos = g.attributes.position;
@@ -891,12 +1024,13 @@ function buildTail(pelvis, coat) {
   for (let i = 0; i < pos.count; i++) {
     const t = uv.getX(i);
     curve.getPointAt(t, pt);
-    const r = (0.027 - 0.009 * t) * Math.sqrt(Math.max(0, 1 - Math.max(0, (t - 0.88) / 0.12) ** 2));
+    let r = (0.027 - 0.009 * t) * Math.sqrt(Math.max(0, 1 - Math.max(0, (t - 0.88) / 0.12) ** 2)) * T.r;
+    if (T.fluff) r *= 1 + T.fluff * smooth(0.02, 0.2, t) * Math.abs(Math.sin((i % (R + 1)) * PI * 4 / R + Math.floor(i / (R + 1)) * 0.9)); // 털 부숭부숭: 둘레·길이마다 들쭉날쭉
     pos.setXYZ(i, pt.x + (pos.getX(i) - pt.x) * r, pt.y + (pos.getY(i) - pt.y) * r, pt.z + (pos.getZ(i) - pt.z) * r);
   }
   g.computeVertexNormals();
   // 관의 u(길이) 를 세로로 쓰도록 맞춘 무늬: 띠 다섯 줄, 끝은 줄무늬 색
-  const map = cachedTex(`${coat.label}:tail`, () => coatTexture(coat, coat.points ? (u) => [0.95 * smooth(0.05, 0.35, u), 0, 0.5] : coat.solid ? () => [0, 0, 0] : (u, v) => {
+  const map = cachedTex(`${coat.label}:tail`, () => coatTexture(coat, T.tip ? (u) => [0.9 * smooth(0.78, 0.9, u), 0] : coat.points ? (u) => [0.95 * smooth(0.05, 0.35, u), 0, 0.5] : coat.solid ? () => [0, 0, 0] : (u, v) => {
     let s = smooth(0.85, 0.9, u);
     for (const c of [0.25, 0.4, 0.55, 0.7]) s = Math.max(s, smooth(0.02, 0, Math.abs(u - c) - 0.035));
     return [s, 0];
@@ -1112,8 +1246,8 @@ export function buildCatBody(rig, coatName = 'cheese') {
 function bakeCatBody(rig, coatName) {
   const coat = CAT_COATS[coatName] ?? CAT_COATS.cheese;
   const mats = {};
-  const whiteMat = new THREE.MeshStandardMaterial({ color: coat.points ? coat.stripe : coat.solid ? coat.fur : coat.white, roughness: 0.85 }); // 샴은 앞발도 진한 갈색, 러시안블루는 털빛 그대로
-  const PAINT = coat.points ? POINT_PAINT : coat.solid ? SOLID_PAINT : COAT_PAINT;
+  const whiteMat = new THREE.MeshStandardMaterial({ color: coat.mitted ? coat.white : coat.points ? coat.stripe : coat.solid ? coat.fur : coat.white, roughness: 0.85 }); // 샴은 앞발도 진한 갈색, 러시안블루는 털빛 그대로
+  const PAINT = coat.mitted ? MITTED_PAINT : coat.points ? POINT_PAINT : coat.ticked ? TICKED_PAINT : coat.solid ? SOLID_PAINT : coat.bullseye ? BULL_PAINT : COAT_PAINT;
   rig.root.updateMatrixWorld(true);
   const base = rig.shoulderR.getWorldPosition(new THREE.Vector3()).y;
   rig.root.traverse((m) => {
