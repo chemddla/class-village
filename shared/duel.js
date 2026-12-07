@@ -2,7 +2,7 @@
 // 이 파일은 다른 shared 파일을 불러오지 않는다 (world.js·house.js 가 막힘·보이는 범위에서 이 파일을 쓴다)
 //
 // ── 규칙 ──
-// 1. 광장 놀이터 포탈 → '활쏘기 대결' → 방 목록. 방은 한 가지 (팀마다 DUEL_TEAM_MAX 명까지, 최대 5:5). 방마다 대결장이 따로 (DUEL_SLOT_X)
+// 1. 광장 놀이터 포탈 → '활쏘기 대결' → 방 목록. 방은 한 가지 (팀마다 DUEL_TEAM_MAX 명까지, 최대 10:10). 방마다 대결장이 따로 (DUEL_SLOT_X)
 // 2. 들어오면 사람이 적은 팀(0 빨강 · 1 파랑)에 선다. 대기 중에는 팀을 바꿀 수 있다. 대결 중에도 자리가 있으면 들어와 다음 라운드부터 싸운다 (그동안은 팀원을 따라 본다)
 // 3. 두 팀에 한 명 이상씩 있고 방장 말고 모두 준비하면 방장이 출발 → 라운드 (사람 수가 달라도 된다)
 // 4. 라운드: 양 끝 자리에서 DUEL_TIME.ready 초 3·2·1 → 싸움 DUEL_TIME.round 초. 한 팀이 다 쓰러지면 끝
@@ -32,7 +32,7 @@ export const DUEL_PRIZE = { win: 20, lose: 5 };
 export const DUEL_AMMO = { n: 30, reload: 2 }; // 화살통 발 수 · 다시 채우는 초 (다 쓰거나 R)
 export const DUEL_DMG = { min: 12, max: 34, far: 0.35, head: 1.5 }; // 덜 당기면 min, 끝까지 당기면 max (몸통 3발에 쓰러짐) · far: 팔다리 끝에 맞으면 이 배 · head: 머리는 이 배 (끝까지 당기면 51, 2발)
 export const DUEL_HIT_GAP = 0.12; // 한 사람이 맞힐 수 있는 가장 짧은 간격 (초)
-export const DUEL_TEAM_MAX = 5; // 팀마다 최대 인원 (5:5)
+export const DUEL_TEAM_MAX = 10; // 팀마다 최대 인원 (10:10, 한 방 20명)
 export const DUEL_KINDS = { round: '라운드 대결', tdm: '점수 대결' }; // 게임 방식 (화면에 보이는 이름: 초등학생이 알기 쉬운 말로)
 export const DUEL_TDM = { time: 300, respawn: 5, safe: 3 }; // 데스매치: 한 판 초 · 다시 살아나는 초 · 살아난 뒤 안 맞는 초
 export const TEAM = [{ name: '빨강', icon: '🔴', color: 0xe8584a }, { name: '파랑', icon: '🔵', color: 0x4a8fe8 }];

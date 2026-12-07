@@ -127,7 +127,7 @@ export function setupDuel(room) {
   }
 
   room.onMessage('duelList', (client) => client.send('duelRooms', list()));
-  // 방 만들기 (한 가지: 최대 5:5)
+  // 방 만들기 (한 가지: 최대 10:10)
   room.onMessage('duelMake', (client) => {
     const sid = client.sessionId;
     const p = players.get(sid);
