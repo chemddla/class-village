@@ -424,7 +424,7 @@ const SHIELD_R = 0.12;
 function woodShield() {
   const g = new THREE.Group();
   g.name = '나무방패';
-  g.position.set(0.045, 0.03, 0);
+  g.position.set(0.072, 0.03, 0); // 손등에서 조금 띄운다: 팔꿈치를 꺾어 들면 주먹 마디가 판 앞으로 삐져나오지 않게
   const toX = (geo) => geo.rotateZ(-PI / 2);
   const R = SHIELD_R;
   part(toX(new THREE.CylinderGeometry(R, R, 0.016, 32)), mat('#b98349', { roughness: 0.75 }), g, '방패판');
@@ -624,7 +624,10 @@ export const EQUIPMENT = {
   swordShield: { label: '검 + 방패', right: sword, left: shield, carry: [-0.5, 0] },
   woodSword: { label: '목검', right: woodSword, carry: [-0.5, 0] },
   // 기사 2차 무기: 오른손 목검 + 왼손 나무 방패. as: 목검 동작을 그대로 쓴다 (목검 동작이 목검으로 바꿔 쥐지 않게, villager.js setAction)
-  knightSword: { label: '숲지기의 검과 방패', right: woodSword, left: woodShield, carry: [-0.5, 0], as: 'woodSword' }, // 목검 자세 그대로, 왼손 손등에 방패
+  knightSword: { label: '숲지기의 검과 방패', right: woodSword, left: woodShield, carry: [-0.5, 0], carryL: [0, 0.79, 0], as: 'woodSword',
+    // guardL: 들고 다닐 때 왼팔 관절을 이 값으로 (관절.축 → 각도). 팔을 몸에서 조금 떼고 팔꿈치를 꺾어 방패를 몸 왼쪽 앞에 자연스럽게 든다
+    // (손목은 곧게, carryL 은 손을 아래팔 둘레로만 돌려 방패 면이 왼쪽 앞을 보게)
+    guardL: { 'shoulderL.rx': -0.16, 'shoulderL.ry': -0.74, 'shoulderL.rz': 0.69, 'elbowL.rx': -1.41, 'handL.rx': 0, 'handL.ry': 0, 'handL.rz': 0 } },
   dagger: { label: '나무 단검', right: dagger, carry: [0.5, 0] }, // 역수: 날이 아래팔을 따라 뒤 위로 눕는다
   // 활은 시위가 팔 뒤쪽(몸 뒤 안쪽)으로 가게 세워 든다 (carryL: 왼손 소켓 회전을 직접 정함)
   bow: { label: '활', left: bow, back: quiver, carry: [0, 0], carryL: [-0.75, 0.75, 0.2] },
@@ -1352,6 +1355,17 @@ export function updateEquipment(rig, root, fx, t, dt, { equipment, action, arrow
     rig.quiver.arrows.forEach((a, i) => { a.visible = i < n; });
   }
   // 동작이 정한 오른팔 관절 자세 (IK·팔 붙잡기로 덮어쓰기 전): 팔 풀기(settleArm)가 여기로 녹아든다
+  // 들고 다니는 동안 왼팔을 장비가 정한 자세로 (기사 방패): 동작이 정한 팔 위에 부드럽게 덮는다
+  const guard = (CARRY_ACTIONS.has(action) || fx.carry) ? EQUIPMENT[equipment]?.guardL : null;
+  if (guard) rig.guardPose = guard;
+  rig.guardW = (rig.guardW ?? 0) + ((guard ? 1 : 0) - (rig.guardW ?? 0)) * (1 - Math.exp(-10 * dt));
+  if (rig.guardW > 0.001 && rig.guardPose) {
+    for (const k in rig.guardPose) {
+      const [j, ch] = k.split('.');
+      const r = rig[j].rotation;
+      r[ch[1]] += (rig.guardPose[k] - r[ch[1]]) * rig.guardW;
+    }
+  } else rig.guardPose = null;
   const ARM_R = [rig.shoulderR, rig.elbowR, rig.handR];
   if (fx.armSettle != null) rig.armAnim = ARM_R.map((o) => o.quaternion.clone());
   // 들고 다니는 자세: 소켓 자체를 부드럽게 기울임 (액션 관절값과 따로 움직임)
