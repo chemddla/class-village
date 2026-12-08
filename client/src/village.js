@@ -10,6 +10,7 @@ import {
 import { LOOT_BY_ID, dgBoxDiff } from '../../shared/loot.js';
 import { CRAFT_BY_ID } from '../../shared/ages.js';
 import { buildPortal } from './portal.js';
+import { cumulusGeometry } from './clouds.js';
 import { drawFossil } from './fossil-art.js';
 import {
   toon, windToon, swayToon, reedToon, basic, paint, vertexColorToon, addOutline, TIME, instancedCells, cullCells, cullMesh, tiled, gridGeometry, indexedNormals, curveDrop, TREE_TALL, CURVE, VIEW,
@@ -1130,40 +1131,12 @@ function buildProps(group) {
   }
 }
 
-// 하늘의 뭉게구름: 공 몇 개를 겹쳐 밑을 납작하게 누른 폭신한 구름이 마을 둘레 높은 곳에서 천천히 흘러감
-// 위는 하얗고 밑은 살짝 푸른 그늘. 멀리 있어도 뿌옇게 묻히지 않게 안개는 받지 않는다
-function cloudGeometry(rand) {
-  const parts = [];
-  const n = 4 + Math.floor(rand() * 3);
-  for (let i = 0; i < n; i++) {
-    const t = n === 1 ? 0 : i / (n - 1) - 0.5; // 가운데가 크고 양 끝이 작게
-    const r = 1.0 - Math.abs(t) * 0.9 + rand() * 0.25;
-    const g = new THREE.SphereGeometry(r, 14, 10).toNonIndexed();
-    g.deleteAttribute('uv');
-    parts.push(g.translate(t * 3.2, r * 0.35 + rand() * 0.2, (rand() - 0.5) * 1.0));
-  }
-  const g = mergeGeometries(parts);
-  const pos = g.attributes.position;
-  const col = new Float32Array(pos.count * 3);
-  const top = new THREE.Color(0xffffff);
-  const under = new THREE.Color(0xd6e4f2);
-  const c = new THREE.Color();
-  for (let i = 0; i < pos.count; i++) {
-    let y = pos.getY(i);
-    if (y < 0.1) pos.setY(i, 0.1 + (y - 0.1) * 0.25); // 밑면을 납작하게
-    y = pos.getY(i);
-    c.copy(under).lerp(top, THREE.MathUtils.clamp((y + 0.1) / 0.9, 0, 1));
-    col.set([c.r, c.g, c.b], i * 3);
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.computeVertexNormals();
-  return g;
-}
-
+// 하늘의 뭉게구름: 덩이를 겹겹이 뭉친 폭신한 구름(client/src/clouds.js cumulusGeometry)이 마을 둘레 높은 곳에서 천천히 흘러감
+// 위는 하얗고 밑은 푸른 그늘. 멀리 있어도 뿌옇게 묻히지 않게 안개는 받지 않는다
 export const CLOUD_MAT = basic(0xffffff, { vertexColors: true, fog: false }); // 하루 시간에 따라 weather.js 가 색을 바꾼다
 function buildClouds(group) {
   const rand = seeded(77);
-  const shapes = [0, 1, 2].map(() => cloudGeometry(rand));
+  const shapes = [0.2, 0.6, 1].map((tall) => cumulusGeometry(rand, { tall })); // 낮은 것·보통·높이 솟은 것
   const SPAN = HALF + 55; // 이 범위를 벗어나면 반대편에서 다시 나타남
   const clouds = [];
   const N = 44;
