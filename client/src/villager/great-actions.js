@@ -1,13 +1,12 @@
 // 대검사(2차 전직) 나무 대검 동작: 기본 내려베기 · 강베기(내리찍기) · 회전베기(두 바퀴 수평)
 // 모두 두 손으로 쥔다. 두 손이 쥔 자리와 칼 방향을 몸통 기준으로 정해 fx.grip 에 넣는다 (x 오른쪽(-)·왼쪽(+), y 위, z 앞).
-// 시작과 끝은 평소 들고 다니는 자세(GREAT_GUARD: 오른 허리 옆에 쥐고 칼끝은 오른쪽 뒤 아래)라 동작이 끝나도 손이 튀지 않는다
+// 시작과 끝은 오른 허리 옆에 쥐고 칼끝은 오른쪽 뒤 아래 (평소 자세 GREAT_GUARD 는 발밑 기준이라 여기서는 몸통 기준으로 비슷한 자리를 따로 둔다)
 // 무엇에 맞는지·얼마나 센지는 client/src/great.js
 import { ACTIONS, POSE } from './actions.js';
-import { GREAT_GUARD } from './equipment.js';
 
 const { kf, gripPath, crouch, wideStance, twoHand } = POSE;
 const TAU = Math.PI * 2;
-const G = [GREAT_GUARD.pos, GREAT_GUARD.dir];
+const G = [[-0.07, 0, 0.06], [-0.48, -0.5, -0.72]];
 // 오른 어깨 위로 치켜든 자세: 칼은 어깨 너머 오른쪽 뒤로 (머리에 박히지 않게)
 const RAISE = [[-0.1, 0.22, 0.06], [-0.55, 0.55, -0.62]];
 
