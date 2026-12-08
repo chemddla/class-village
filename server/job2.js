@@ -4,6 +4,7 @@
 //   학생 → 서버  job2Pick: 2차 직업 id (그 갈래로 시작) · job2Quit (진행 중인 갈래 포기)
 //   서버 → 학생  job2No: 못 한 까닭 · job2Step: [갈래 id, 마친 단계, 받은 경험치] (단계를 마쳤을 때)
 import { levelOf, JOB2, job2Open } from '../shared/world.js';
+import { ownList, ownText } from '../shared/shop.js';
 
 // 지금 진행 중인 단계 데이터 (없으면 null)
 export const job2Step = (p) => (p?.jq && !p.j2 ? JOB2[p.jq]?.steps[(p.js || 1) - 1] ?? null : null);
@@ -51,10 +52,11 @@ function job2StepDone(p) {
   p.jn = 0;
   return done;
 }
-// 마지막 단계(무기 만들기)를 마침: 2차 직업이 정해진다
+// 마지막 단계(무기 만들기)를 마침: 2차 직업이 정해지고 그 2차 무기를 가진다 (목검·돌검은 그대로 남는다)
 export function job2Finish(p) {
   if (job2Step(p)?.by !== 'make') return false;
   p.j2 = p.jq;
+  if (JOB2[p.j2].tool) p.own = ownText([...ownList(p.own), JOB2[p.j2].tool]);
   p.jq = '';
   p.js = 0;
   p.jn = 0;
@@ -75,8 +77,10 @@ export function job2Complete(p, id) {
   while (!p.j2 && job2Next(p));
   return p.j2 ? '' : '끝내지 못했어요';
 }
-// 1차 직업이 바뀜 (시험 서버 바로 전직): 2차 전직도 처음부터
+// 1차 직업이 바뀜 (시험 서버 바로 전직): 2차 전직도 처음부터 (그 2차 무기도 거둔다)
 export function job2Clear(p) {
+  const tool = JOB2[p.j2]?.tool;
+  if (tool) p.own = ownText(ownList(p.own).filter((k) => k !== tool));
   p.j2 = '';
   p.jq = '';
   p.js = 0;

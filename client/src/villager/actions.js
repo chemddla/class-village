@@ -2455,6 +2455,56 @@ Object.assign(ACTIONS, {
 // 아파함: 맞아서 움찔하는 몸짓은 hit(깜짝)과 같고, 표정만 눈을 질끈 감고 입을 찡그린다 (몽둥이·잠자리채에 맞았을 때)
 ACTIONS.hurt = { ...ACTIONS.hit, duration: 0.75, expression: 'hurt' };
 
+// ── 기사 (2차 전직): 오른손 목검 + 왼손 나무 방패 (equipment.js knightSword) ──
+// 기본 공격은 목검 동작 그대로 (방패는 왼팔에 찬 채로 흔들린다). 강베기·회전베기만 기사 모습으로
+// 방패를 앞으로 세운 왼팔 자세: 팔을 앞으로 들고 아래팔을 가슴 앞에 세워 방패 면(손 바깥)이 앞을 보게 (guard 자세에서 빌림)
+// w: 0 → 1 섞는 비율 (동작이 정한 왼팔 값에서 이 자세로) · push: 0 → 1 앞으로 쭉 내밀기 (밀치기)
+function shieldFront(P, w, push = 0) {
+  if (w <= 0) return;
+  const want = {
+    'shoulderL.rx': -0.95 - 0.45 * push, 'shoulderL.ry': -1.45 + 0.35 * push, 'shoulderL.rz': 0.15,
+    'elbowL.rx': -1.45 + 0.85 * push, 'handL.ry': 0.75,
+  };
+  for (const k in want) P[k] = (P[k] ?? (k === 'shoulderL.rz' ? ARM_REST : 0)) * (1 - w) + want[k] * w;
+}
+// 강베기 (기사): 방패를 앞세워 앞으로 한 걸음 밀치고(bash), 이어서 목검 강베기 그대로 내리벤다
+// 첫 타격(밀치기)은 앞쪽 몬스터를 밀어내기만 하고, 둘째 타격(베기)이 2.2배 (main.js hitFx)
+export const KNIGHT_BASH = { dur: 0.36, push: [0.08, 0.2], hit: 0.18 }; // 밀치기 길이(초) · 내미는 구간(초) · 방패가 닿는 때(초)
+{
+  const S = ACTIONS.swordStrike;
+  const B = KNIGHT_BASH.dur;
+  const T = B + S.duration;
+  const toU = (u) => (B + u * S.duration) / T; // 목검 강베기 진행도 → 기사 강베기 진행도
+  ACTIONS.knightStrike = {
+    ...S, duration: T, equip: 'knightSword', trail: S.trail.map(toU), hitAt: [KNIGHT_BASH.hit / T, ...[].concat(S.hitAt).map(toU)],
+    fn(u, P, fx, sec) {
+      const t = u * T;
+      S.fn(Math.max(0, (t - B) / S.duration), P, fx, sec); // 밀치는 동안 오른손은 강베기 첫 자세 (칼을 쥔 채 허리 옆)
+      const [p0, p1] = KNIGHT_BASH.push;
+      const push = kf(t, [0, 0], [p0, -0.25], [p1, 1, 'in'], [B - 0.04, 0.9], [B + 0.14, 0]); // 살짝 끌어당겼다가 확 내민다
+      const w = kf(t, [0, 0.4], [p0, 1], [B, 1], [B + 0.2, 0]); // 베기로 넘어가며 방패를 내린다
+      shieldFront(P, w, Math.max(0, push));
+      // 밀칠 때 왼 어깨를 앞으로 내밀고 몸을 낮춰 부딪친다
+      const lean = Math.max(0, push) * w;
+      P['spine.ry'] = (P['spine.ry'] ?? 0) * (1 - w) - 0.55 * lean;
+      P['pelvis.ry'] = (P['pelvis.ry'] ?? 0) * (1 - w) - 0.3 * lean;
+      P['head.ry'] = (P['head.ry'] ?? 0) * (1 - w) + 0.5 * lean;
+      P['spine.rx'] = (P['spine.rx'] ?? 0) + 0.18 * lean;
+      if (t < B) crouch(P, 0.15 + 0.35 * lean);
+    },
+  };
+  // 회전베기 (기사): 목검 회전베기 그대로 돌되, 왼팔은 방패를 가슴 앞에 붙인 채 (도는 동안 받는 피해 −30%, main.js getHit)
+  const W = ACTIONS.swordWhirl;
+  ACTIONS.knightWhirl = {
+    ...W, equip: 'knightSword',
+    fn(u, P, fx, sec) {
+      W.fn(u, P, fx, sec);
+      const [s0, s1] = WHIRL.spin;
+      shieldFront(P, kf(u, [0, 0], [s0, 1], [s1 + 0.04, 1], [1, 0]), 0);
+    },
+  };
+}
+
 // 액션 재생기: 일회성 액션의 진행·타격 콜백·종료를 관리하고, 모든 관절을 lerp로 목표에 붙인다.
 // 액션을 바꿔도 현재 자세에서 목표 자세로 미끄러지듯 넘어간다 (일회성이 끝나면 대기 자세로 돌아감).
 // 액션이 값을 주지 않은 관절의 기본값: 팔은 '차렷(0)'이 아니라 편히 벌린 각도.

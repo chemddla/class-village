@@ -2512,7 +2512,7 @@ export function createVillager(options = {}, { texScale = 1, hairSegs = 720, seg
   // offset: 몇 초 지난 자리부터 이어서 재생 (공중 공격이 점프 높이를 그대로 이어받을 때)
   function setAction(name, onHit, onComplete, offset = 0) {
     const def = ACTIONS[name] ? ACTIONS[name] : (name = 'idle', ACTIONS.idle);
-    if (def.equip && def.equip !== state.equipment) equip(def.equip);
+    if (def.equip && def.equip !== state.equipment && EQUIPMENT[state.equipment]?.as !== def.equip) equip(def.equip); // 기사 검(as: 목검)은 목검 동작을 해도 방패를 든 채로
     if (def.expression) {
       if (baseExpression === null) baseExpression = state.expression;
       state.expression = def.expression;

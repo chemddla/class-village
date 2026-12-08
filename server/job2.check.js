@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { job2Pick, job2Quit, job2Add, job2Reset, job2Finish, job2Next, job2Complete, job2Clear, job2Step } from './job2.js';
 import { questClearAll } from './shop.js';
-import { levelOf, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, TUT_STEPS } from '../shared/world.js';
+import { levelOf, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, TUT_STEPS, TOOLS, WEAPONS, canWield, weaponAtk, WEAPON_MULT, WEAPON_STAT, TOOL_DURABILITY, skillOf, swingAs, ANIM, SKILLS } from '../shared/world.js';
 
 const xpAt = (lv) => 50 * lv * (lv - 1);
 assert.equal(levelOf(xpAt(JOB2_LEVEL)).lv, JOB2_LEVEL);
@@ -52,6 +52,7 @@ assert.equal(job2Step(p).by, 'make');
 assert.equal(job2Add(p, 'make'), 0, '무기 단계는 만들기로만');
 assert.equal(job2Finish(p), true);
 assert.equal(p.j2, 'knight');
+assert.deepEqual(p.own.split(','), ['woodSword', 'knightSword'], '무기를 만들면 2차 무기를 가지고, 목검도 남는다');
 assert.equal(p.jq, '');
 assert.equal(job2Step(p), null);
 assert.equal(job2Quit(p), false, '2차가 정해지면 포기도 없음');
@@ -80,6 +81,10 @@ assert.equal(job2Complete(r, 'great'), '');
 assert.equal(r.j2, 'great');
 job2Clear(r);
 assert.deepEqual([r.j2, r.jq, r.js, r.jn], ['', '', 0, 0]);
+const rk = fresh(30);
+job2Complete(rk, 'knight');
+job2Clear(rk);
+assert.equal(rk.own, 'woodSword', '2차 전직을 지우면 2차 무기도 거둔다');
 const r2 = fresh(30);
 job2Pick(r2, 'dual');
 assert.equal(job2Complete(r2, 'knight'), '', '진행 중인 갈래가 달라도 바꿔서 끝냄');
@@ -93,5 +98,39 @@ assert.ok(done.includes('쌍검사 2차 전직'), done.join(','));
 assert.equal(s.j2, 'dual');
 const t = { ...fresh(29), tut: TUT_STEPS }; // 튜토리얼 경험치로 Lv30 이 되지 않게
 assert.ok(!questClearAll(t, () => {}, 'warrior').some((d) => d.includes('2차')), 'Lv29 는 2차 전직 안 함');
+
+// 기사 무기 (숲지기의 검과 방패): 기사만 쥔다 (시험 서버는 누구나) · 목검·돌검도 그대로 쥔다
+const K = JOB2.knight;
+assert.equal(K.tool, 'knightSword');
+assert.ok(TOOLS.includes(K.tool) && WEAPONS.includes(K.tool));
+assert.ok(canWield('knightSword', 'warrior', false, 'knight'));
+assert.ok(canWield('woodSword', 'warrior', false, 'knight'), '기사도 목검을 쥔다');
+assert.ok(!canWield('knightSword', 'warrior'), '기사가 아니면 못 쥔다');
+assert.ok(!canWield('knightSword', 'warrior', false, 'dual'));
+assert.ok(canWield('knightSword', 'thief', true), '시험 서버는 누구나');
+assert.equal(weaponAtk('knightSword'), 18, '무기 공격력 +18');
+assert.equal(weaponAtk('knightSword', ['woodSword']), 18);
+assert.equal(weaponAtk('woodSword', ['woodSword']), 9, '돌검은 그대로');
+assert.equal(WEAPON_MULT.knightSword, 0.95);
+assert.equal(WEAPON_STAT.knightSword, 'str');
+assert.equal(TOOL_DURABILITY.knightSword, 500);
+assert.equal(swingAs('knightSword'), 'woodSword', '기본 공격은 목검 동작');
+// Lv30 전사 스텟 공격력(60 쯤)에서 기사 검 한 대가 돌검 한 대보다 세다: (60 + 18) × 0.95 > 60 + 9
+assert.ok((60 + 18) * WEAPON_MULT.knightSword > 60 + 9, 'Lv30 이면 기사 검이 돌검보다 세다');
+// 방패 막기 · 회전베기 −30% · 강베기 밀치기
+assert.deepEqual(K.block, { chance: 0.25, take: 0.3, arc: Math.PI / 3 });
+assert.equal(K.whirlHurt, 0.7);
+assert.ok(K.shove > 1);
+// 강베기·회전베기: 기사 검을 들면 기사 모습, 세기·마나는 그대로 · 목검을 들면 예전 모습
+for (const id of ['strike', 'whirl']) {
+  const s1 = skillOf(id, 'warrior');
+  const s2 = skillOf(id, 'warrior', 'knight');
+  assert.equal(s2.weapons.knightSword, id === 'strike' ? ANIM.STRIKE_KNIGHT : ANIM.WHIRL_KNIGHT, id);
+  assert.equal(s2.weapons.woodSword, s1.weapons.woodSword, `${id} 목검 모습은 그대로`);
+  assert.equal(s2.power, SKILLS[id].power);
+  assert.equal(s2.mp, s1.mp);
+  assert.equal(skillOf(id, 'archer', 'knight').weapons.knightSword, undefined, '다른 직업에는 안 붙음');
+}
+assert.equal(skillOf('strike', 'warrior', 'dual').weapons.knightSword, undefined);
 
 console.log('2차 전직 퀘스트 검사 통과');

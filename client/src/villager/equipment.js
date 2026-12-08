@@ -417,6 +417,36 @@ function shield() {
   return g;
 }
 
+// 나무 방패 (기사 2차 무기 '숲지기의 검과 방패'의 왼손): 쇠붙이 없이 나무로만. 왼쪽 아래팔 바깥에 차는 둥근 방패 (면이 손의 +X = 바깥쪽)
+// 밝은 판자·짙은 판자를 번갈아 이어 붙이고, 짙은 원목 테두리 + 가운데 둥근 나무 징 + 판자를 붙든 나무못
+// 막을 때 반짝이는 부품: '방패판' (main.js 가 emissive 를 잠깐 올린다)
+const SHIELD_R = 0.12;
+function woodShield() {
+  const g = new THREE.Group();
+  g.name = '나무방패';
+  g.position.set(0.045, 0.03, 0);
+  const toX = (geo) => geo.rotateZ(-PI / 2);
+  const R = SHIELD_R;
+  part(toX(new THREE.CylinderGeometry(R, R, 0.016, 32)), mat('#b98349', { roughness: 0.75 }), g, '방패판');
+  // 판자 (세로 다섯 장): 가운데·양 끝은 밝게, 그 사이는 짙게 → 판자 무늬. 판 앞에 얇게 덧대어 결이 보이게
+  const W = (2 * R) / 5;
+  for (let i = 0; i < 5; i++) {
+    const z = -R + W * (i + 0.5);
+    const h = 2 * Math.sqrt(Math.max(0, R * R - (Math.abs(z) + W / 2 - 0.004) ** 2));
+    if (i % 2) part(new THREE.BoxGeometry(0.003, h, W - 0.004), mat('#9a6a39', { roughness: 0.8 }), g, '짙은판자', [0.0085, 0, z]);
+    if (i) part(new THREE.BoxGeometry(0.004, 2 * Math.sqrt(R * R - (z - W / 2) ** 2) - 0.012, 0.0035), DARK_WOOD(), g, '판자틈', [0.0095, 0, z - W / 2]);
+  }
+  part(new THREE.TorusGeometry(R, 0.011, 8, 40).rotateY(PI / 2), DARK_WOOD(), g, '방패테');
+  // 판자를 가로로 붙든 나무 띠 두 줄 (뒤에서 박은 나무못 머리가 앞에 보인다)
+  for (const y of [-0.055, 0.055]) {
+    for (const z of [-0.07, -0.024, 0.024, 0.07]) part(toX(new THREE.SphereGeometry(0.0065, 8, 6, 0, PI * 2, 0, PI / 2)), DARK_WOOD(), g, '나무못', [0.009, y, z]);
+  }
+  part(toX(new THREE.CylinderGeometry(0.034, 0.038, 0.006, 20)), DARK_WOOD(), g, '징받침', [0.01, 0, 0]);
+  part(toX(new THREE.SphereGeometry(0.027, 16, 8, 0, PI * 2, 0, PI / 2)), mat('#8a5530', { roughness: 0.6 }), g, '방패징', [0.012, 0, 0]);
+  g.traverse((m) => { if (m.isMesh) m.userData.outlineWidth = m.name === '나무못' ? 0.0015 : 0.004; });
+  return g;
+}
+
 // 화살깃 한 장 (대를 사이에 두고 양쪽으로 펼친 모양): 앞(촉 쪽)은 대에 붙어 가늘게 시작해 뒤로 갈수록 넓어지고,
 // 뒤끝은 비스듬히 잘려 꼬리 쪽으로 살짝 들어간다. X = 대에서 바깥쪽, Y = 꼬리에서 촉 쪽 (rotateX 로 Y 를 화살 +Z 에 맞춘다)
 function fletchGeometry() {
@@ -593,6 +623,8 @@ export const EQUIPMENT = {
   net: { label: '잠자리채', right: bugNet, left: bugCase, carry: [-1.0, 0] }, // 오른손 잠자리채 + 왼손 채집통
   swordShield: { label: '검 + 방패', right: sword, left: shield, carry: [-0.5, 0] },
   woodSword: { label: '목검', right: woodSword, carry: [-0.5, 0] },
+  // 기사 2차 무기: 오른손 목검 + 왼손 나무 방패. as: 목검 동작을 그대로 쓴다 (목검 동작이 목검으로 바꿔 쥐지 않게, villager.js setAction)
+  knightSword: { label: '숲지기의 검과 방패', right: woodSword, left: woodShield, carry: [-0.5, 0], as: 'woodSword' },
   dagger: { label: '나무 단검', right: dagger, carry: [0.5, 0] }, // 역수: 날이 아래팔을 따라 뒤 위로 눕는다
   // 활은 시위가 팔 뒤쪽(몸 뒤 안쪽)으로 가게 세워 든다 (carryL: 왼손 소켓 회전을 직접 정함)
   bow: { label: '활', left: bow, back: quiver, carry: [0, 0], carryL: [-0.75, 0.75, 0.2] },

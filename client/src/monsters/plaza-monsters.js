@@ -1193,6 +1193,15 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       if (Math.abs(nh - hp) > 0.05) hp = nh;
       if (hp <= 0 && alive && mon.state !== 'spawn') { attackT = -1; mon.play('die'); }
     },
+    // 밀쳐짐 (기사 강베기의 방패 밀치기): (ax, az) 쪽에서 맞을 때보다 k 배 세게 밀려난다. 다치지 않고 움찔하지도 않는다
+    shove(ax, az, k = 1) {
+      if (px === null || mon.state === 'gone' || mon.state === 'die' || mon.state === 'spawn') return false;
+      const d = Math.hypot(px - ax, pz - az) || 1;
+      kx = ((px - ax) / d) * KNOCK * k;
+      kz = ((pz - az) / d) * KNOCK * k;
+      sinceHit = 0;
+      return true;
+    },
     // 맞음: (ax, az) 쪽에서 dmg(방어력까지 뺀 값)만큼 맞는다
     takeHit(ax, az, dmg, byMe) {
       // 버팀: 공격하는 중이거나 방금 움찔한 뒤(FLINCH_GUARD 초)에는 맞아도 움찔하지 않고 하던 걸 계속한다
