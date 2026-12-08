@@ -10,7 +10,7 @@ import {
 import { LOOT_BY_ID, dgBoxDiff } from '../../shared/loot.js';
 import { CRAFT_BY_ID } from '../../shared/ages.js';
 import { buildPortal } from './portal.js';
-import { cumulusGeometry } from './clouds.js';
+import { cumulusGeometry, WIND, windGust } from './clouds.js';
 import { drawFossil } from './fossil-art.js';
 import {
   toon, windToon, swayToon, reedToon, basic, paint, vertexColorToon, addOutline, TIME, instancedCells, cullCells, cullMesh, tiled, gridGeometry, indexedNormals, curveDrop, TREE_TALL, CURVE, VIEW,
@@ -1140,7 +1140,7 @@ function buildClouds(group) {
   const SPAN = HALF + 55; // 이 범위를 벗어나면 반대편에서 다시 나타남
   const clouds = [];
   const N = 44;
-  // 모양(3가지)마다 한 덩어리로: 구름은 화면 밖이어도 늘 그리므로(아래 frustumCulled) 하나씩 두면 장면마다 그리기 44번이 든다
+  // 모양마다 한 덩어리로: 구름은 화면 밖이어도 늘 그리므로(아래 frustumCulled) 하나씩 두면 장면마다 그리기 44번이 든다
   const meshes = shapes.map((geo, k) => new THREE.InstancedMesh(geo, CLOUD_MAT, Math.ceil((N - k) / shapes.length)));
   for (let i = 0; i < N; i++) {
     const a = rand() * Math.PI * 2;
@@ -1153,16 +1153,21 @@ function buildClouds(group) {
     // 카메라가 가장 멀리·높이 빠졌을 때(약 28m)보다도 높게: 내려다볼 때는 화면을 가리지 않는다.
     // 멀리 있는 구름은 둥근 지평선 효과로 내려앉아, 시점을 들면 나무 위 하늘에 보인다
     m.position.set(Math.cos(a) * r, 30 + rand() * 24, Math.sin(a) * r); // 높이도 제각각: 낮게 깔린 구름부터 높이 뜬 구름까지
-    clouds.push({ m, speed: 0.35 + rand() * 0.3, mesh: meshes[i % shapes.length], j: Math.floor(i / shapes.length) });
+    clouds.push({ m, pace: 0.4 + rand() * 0.25, mesh: meshes[i % shapes.length], j: Math.floor(i / shapes.length) });
   }
   for (const mesh of meshes) {
     mesh.frustumCulled = false; // 둥근 지평선 효과로 실제 그려지는 자리가 달라서
     group.add(mesh);
   }
+  // 바람(client/src/clouds.js WIND)을 따라 하늘 구름과 같은 쪽으로 천천히 흘러간다. 가까워 빨라 보이므로 하늘 구름보다 느리게
+  const wrap = (v) => (v > SPAN ? v - SPAN * 2 : v < -SPAN ? v + SPAN * 2 : v);
+  let t = 0;
   return (dt) => {
+    t += dt;
+    const v = WIND.speed * windGust(t) * dt;
     for (const c of clouds) {
-      c.m.position.x += c.speed * dt;
-      if (c.m.position.x > SPAN) c.m.position.x -= SPAN * 2;
+      c.m.position.x = wrap(c.m.position.x + WIND.x * v * c.pace);
+      c.m.position.z = wrap(c.m.position.z + WIND.z * v * c.pace);
       c.m.updateMatrix();
       c.mesh.setMatrixAt(c.j, c.m.matrix);
     }
