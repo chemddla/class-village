@@ -247,6 +247,12 @@ export const MONSTERS = {
   dotori: { name: '도토리 다람쥐', lv: 20, hp: 360, atk: 95, def: 10, eva: 0.15, crit: 0.1, xp: 150, el: 'grass' }, // 숲 어귀: 작고 날쌤, 도토리를 던짐
   gosum: { name: '가시 고슴도치', lv: 21, hp: 480, atk: 90, def: 18, eva: 0.02, crit: 0.05, xp: 170, el: 'ground' }, // 숲 어귀: 단단하고 몸을 말면 더 단단
   beoseot: { name: '버섯 지우개', lv: 22, hp: 440, atk: 100, def: 12, eva: 0.05, crit: 0.08, xp: 175, el: 'grass' }, // 숲 어귀: 통통 튀며 포자를 뿌림
+  ikki: { name: '이끼 나무자', lv: 26, hp: 560, atk: 120, def: 16, eva: 0.03, crit: 0.1, xp: 220, el: 'grass' }, // 이끼 골짜기: 이끼 낀 나무 자, 몸째 휘둘러 내리침
+  gaeguri: { name: '개굴이', lv: 27, hp: 500, atk: 125, def: 12, eva: 0.12, crit: 0.08, xp: 225, el: 'water' }, // 이끼 골짜기: 개구리, 폴짝 뛰어 덮침
+  bueong: { name: '부엉이', lv: 28, hp: 480, atk: 135, def: 10, eva: 0.15, crit: 0.15, xp: 230, el: 'neutral' }, // 이끼 골짜기: 퍼덕 날아올라 내리꽂기, 치명타가 잦음
+  bandi: { name: '반딧불이', lv: 33, hp: 560, atk: 150, def: 14, eva: 0.18, crit: 0.1, xp: 290, el: 'electric' }, // 반딧불 숲속: 가장 잘 피함, 찌릿
+  saseum: { name: '큰 사슴벌레', lv: 34, hp: 820, atk: 150, def: 26, eva: 0, crit: 0.08, xp: 320, el: 'ground' }, // 반딧불 숲속: 가장 단단함, 집게로 집어 던짐
+  neukdae: { name: '숲 늑대', lv: 35, hp: 700, atk: 170, def: 18, eva: 0.1, crit: 0.15, xp: 320, el: 'neutral' }, // 반딧불 숲속: 둘이 함께 다님, 가장 아프게 물음
 };
 // 레벨이 다른 몬스터: 위 값은 그 종류의 기본 레벨(lv) 값이고, 레벨이 그보다 1 높을 때마다
 //   체력 +16% · 공격력 +13% · 방어력 +0.6 · 경험치 +20% (기본 값에 더해 감, 회피·치명타는 그대로)

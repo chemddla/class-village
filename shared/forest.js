@@ -138,41 +138,57 @@ export function forestBlocked(x, z, radius) {
 }
 
 // ── 숲 몬스터 자리 ── 들판 FIELD_MONSTERS 와 같은 모양: 자리마다 첫째는 반지름 r, 둘째는 안쪽 r/2 로 빙 돈다
-// 지금은 숲 어귀(입구 ~ 80m 덤불 벽)만: 입구에서 멀수록 Lv20 → 26. 종류는 기본 레벨부터 나온다 (도토리 다람쥐 20 · 가시 고슴도치 21 · 버섯 지우개 22)
-// 자리는 정해진 씨앗으로 뽑아 늘 같다. 도는 길이 덤불·나무·흙길·포탈에 걸리지 않는지는 forest.check.js 가 본다
-const EDGE_KINDS = [['dotori', 20], ['gosum', 21], ['beoseot', 22]]; // world.js MONSTERS 의 기본 레벨 (이 파일은 world.js 를 못 불러 따로 적음, forest.check.js 가 맞춰 봄)
-const MON_BASE = Object.fromEntries(EDGE_KINDS);
-function placeForestMonsters(seed = 20261209) {
-  const rand = seeded(seed);
-  const zone = FOREST_ZONES[0];
+// 구역마다 입구에서 멀수록 높은 레벨 (구역 lv 범위). 종류는 기본 레벨부터 나온다
+// 자리는 정해진 씨앗으로 뽑아 늘 같다. 구역을 차례로 뽑아 뒤에 붙이므로 앞 구역 몬스터 번호(w0 …)는 그대로다
+// 도는 길이 덤불·나무·흙길·포탈에 걸리지 않는지는 forest.check.js 가 본다
+// 기본 레벨은 world.js MONSTERS 와 같게 (이 파일은 world.js 를 못 불러 따로 적음, forest.check.js 가 맞춰 봄)
+const ZONE_KINDS = [
+  { seed: 20261209, n: 22, kinds: [['dotori', 20], ['gosum', 21], ['beoseot', 22]] }, // 숲 어귀
+  { seed: 20261210, n: 22, kinds: [['ikki', 26], ['gaeguri', 27], ['bueong', 28]] }, // 이끼 골짜기
+  { seed: 20261211, n: 24, kinds: [['bandi', 33], ['saseum', 34], ['neukdae', 35]], pairs: ['neukdae'] }, // 반딧불 숲속 (늑대는 늘 둘이 함께)
+];
+const MON_BASE = Object.fromEntries(ZONE_KINDS.flatMap((z) => z.kinds));
+const FOREST_FAR = 262; // 입구에서 가장 먼 몬스터 자리 (가장 깊은 공터 바로 앞)
+function placeForestMonsters() {
   const spots = [];
-  const ok = (x, z, r) => {
-    if (forestEdge(x, z) < r + 3 || forestPathDist(x, z) < FOREST_PATH_HALF + r + 1.5) return false;
-    if (Math.hypot(x - FOREST_ENTRY.x, z - FOREST_ENTRY.z) < 20) return false; // 포탈 앞은 비운다 (나오자마자 맞지 않게)
-    if (Math.abs(forestDepth(x, z) - FOREST_WALLS[0].r) < r + 6) return false;
-    for (let a = 0; a < 16; a++) { // 도는 길 (반지름 r) 과 그 안쪽이 막히지 않게
-      const px = x + Math.sin(a * Math.PI / 8) * r, pz = z + Math.cos(a * Math.PI / 8) * r;
-      if (forestBlocked(px, pz, 0.6) || forestBlocked((x + px) / 2, (z + pz) / 2, 0.6)) return false;
+  ZONE_KINDS.forEach((ZK, zi) => {
+    const rand = seeded(ZK.seed);
+    const zone = FOREST_ZONES[zi];
+    const from = zi ? FOREST_ZONES[zi - 1].to + 6 : 20; // 앞 구역 덤불 벽 바로 너머부터 (어귀는 포탈 앞 20m 를 비운다)
+    const to = Math.min(zone.to, FOREST_FAR) - 6;
+    const ok = (x, z, r) => {
+      if (forestEdge(x, z) < r + 3 || forestPathDist(x, z) < FOREST_PATH_HALF + r + 1.5) return false;
+      if (Math.hypot(x - FOREST_ENTRY.x, z - FOREST_ENTRY.z) < 20) return false; // 포탈 앞은 비운다 (나오자마자 맞지 않게)
+      if (Math.hypot(x - FOREST_DEEP.x, z - FOREST_DEEP.z) < FOREST_DEEP.r + 12) return false; // 가장 깊은 공터는 보스 자리
+      if (FOREST_WALLS.some((W) => Math.abs(forestDepth(x, z) - W.r) < r + 6)) return false;
+      if (forestZone(x, z) !== zi) return false;
+      for (let a = 0; a < 16; a++) { // 도는 길 (반지름 r) 과 그 안쪽이 막히지 않게
+        const px = x + Math.sin(a * Math.PI / 8) * r, pz = z + Math.cos(a * Math.PI / 8) * r;
+        if (forestBlocked(px, pz, 0.6) || forestBlocked((x + px) / 2, (z + pz) / 2, 0.6)) return false;
+      }
+      return !forestBlocked(x, z, 0.6) && spots.every((s) => Math.hypot(x - s.x, z - s.z) > 13);
+    };
+    for (let i = 0, got = 0; i < 20000 && got < ZK.n; i++) {
+      const a = -0.3 * Math.PI - rand() * 0.9 * Math.PI;
+      const d = from + rand() * (to - from);
+      const x = FOREST_ENTRY.x + Math.cos(a) * d, z = FOREST_ENTRY.z + Math.sin(a) * d;
+      const r = 2 + rand() * 0.6;
+      if (!ok(x, z, r)) continue;
+      const t = Math.min(1, (d - from) / (to - from));
+      const lv = Math.round(zone.lv[0] + t * (zone.lv[1] - zone.lv[0]));
+      const kinds = ZK.kinds.filter(([, base]) => base <= lv).map(([k]) => k);
+      const kind = kinds[Math.floor(rand() * kinds.length)];
+      const mobs = [{ kind, lv }];
+      const pair = ZK.pairs?.includes(kind);
+      if (pair || rand() < 0.6) {
+        const pool = kinds.filter((k) => !ZK.pairs?.includes(k));
+        const k2 = pair || rand() < 0.6 ? kind : pool[Math.floor(rand() * pool.length)];
+        mobs.push({ kind: k2, lv: Math.max(MON_BASE[k2], lv - (rand() < 0.5 ? 1 : 0)) }); // 둘째는 한 레벨 낮을 때도 (기본 레벨 밑으로는 안 감)
+      }
+      spots.push({ x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, r: Math.round(r * 10) / 10, mobs });
+      got++;
     }
-    return !forestBlocked(x, z, 0.6) && spots.every((s) => Math.hypot(x - s.x, z - s.z) > 13);
-  };
-  for (let i = 0; i < 20000 && spots.length < 22; i++) {
-    const a = -0.3 * Math.PI - rand() * 0.9 * Math.PI;
-    const d = 20 + rand() * (zone.to - 26);
-    const x = FOREST_ENTRY.x + Math.cos(a) * d, z = FOREST_ENTRY.z + Math.sin(a) * d;
-    const r = 2 + rand() * 0.6;
-    if (!ok(x, z, r)) continue;
-    const t = Math.min(1, (d - 20) / (zone.to - 26));
-    const lv = Math.round(zone.lv[0] + t * (zone.lv[1] - zone.lv[0]));
-    const kinds = EDGE_KINDS.filter(([, base]) => base <= lv).map(([k]) => k);
-    const kind = kinds[Math.floor(rand() * kinds.length)];
-    const mobs = [{ kind, lv }];
-    if (rand() < 0.6) {
-      const k2 = rand() < 0.6 ? kind : kinds[Math.floor(rand() * kinds.length)];
-      mobs.push({ kind: k2, lv: Math.max(MON_BASE[k2], lv - (rand() < 0.5 ? 1 : 0)) }); // 둘째는 한 레벨 낮을 때도 (기본 레벨 밑으로는 안 감)
-    }
-    spots.push({ x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, r: Math.round(r * 10) / 10, mobs });
-  }
+  });
   return spots;
 }
 export const FOREST_MONSTERS = placeForestMonsters();

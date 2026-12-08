@@ -51,6 +51,7 @@ const EYE_DRAW = {
 };
 const MOUTH_DRAW = {
   smile: (g) => { g.beginPath(); g.moveTo(-5, -1); g.quadraticCurveTo(0, 4, 5, -1); stroke(g, 2.6); },
+  wide: (g) => { g.beginPath(); g.moveTo(-19, -3); g.quadraticCurveTo(0, 9, 19, -3); stroke(g, 2.4); }, // 개구리처럼 넓적한 입
   cat: (g) => { g.beginPath(); g.moveTo(-7, -1); g.quadraticCurveTo(-3.5, 4, 0, -1); g.quadraticCurveTo(3.5, 4, 7, -1); stroke(g, 2.6); }, // ω 모양 (오물오물)
   o: (g) => { oval(g, 0, 1, 4.5, 6); g.fillStyle = '#8a3a2e'; g.fill(); stroke(g, 2.4); },
   frown: (g) => { g.beginPath(); g.moveTo(-6, 4); g.quadraticCurveTo(0, -4, 6, 4); stroke(g, 3); },
@@ -71,6 +72,11 @@ const blushTex = () => canvasTexture('forestBlush', 64, 64, (g, w, h) => {
   for (let i = 0; i <= 10; i++) gr.addColorStop(i / 10, `rgba(255,130,140,${(0.7 * Math.exp(-((i / 10) ** 2) * 4.2)).toFixed(3)})`);
   g.fillStyle = gr;
   g.fillRect(0, 0, w, h);
+});
+const scleraTex = () => canvasTexture('forestSclera', 64, 64, (g, w, h) => {
+  g.beginPath(); g.arc(w / 2, h / 2, w / 2 - 3, 0, PI * 2);
+  g.fillStyle = '#ffffff'; g.fill();
+  g.lineWidth = 3; g.strokeStyle = 'rgba(58,35,24,0.6)'; g.stroke();
 });
 const bangTex = () => canvasTexture('forestBang', 64, 128, (g, w, h) => {
   g.font = '900 110px sans-serif';
@@ -123,10 +129,10 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
     const n = new THREE.Vector3((x - cx) / rx ** 2, (y - cy) / ry ** 2, (z - cz) / rz ** 2).normalize();
     return { p: new THREE.Vector3(x, y, z).addScaledVector(n, push), n };
   };
-  const decal = (shape, w, h, x, y, map, nm) => {
+  const decal = (shape, w, h, x, y, map, nm, push = 0.0006) => {
     const m = add(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false,
       roughness: 0.3, polygonOffset: true, polygonOffsetFactor: -3 }), shape.parent, nm);
-    const { p, n } = onShape(shape, x, y);
+    const { p, n } = onShape(shape, x, y, push);
     m.position.copy(p);
     m.quaternion.setFromUnitVectors(Z_AXIS, n); // 부모 기준으로 겉면 방향을 바라봄 (lookAt 은 월드 좌표라 부모가 옮겨져 있으면 어긋난다)
     m.castShadow = false;
@@ -136,10 +142,13 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
   };
   const face = { eyes: [], mouth: null };
   // eye: 눈 크기 · gap: 두 눈 사이 반 · y: 눈 높이 · mouthY · mouthW · blush: [반 간격, 높이, 너비]
-  function makeFace(shape, { eye, gap, y, mouthY, mouthW = eye * 0.8, blush = null, mouth = 'smile' }) {
+  // eyeShapes: [왼눈, 오른눈] 눈만 따로 붙일 겉면 (개구리 눈알·부엉이 얼굴판처럼 눈이 다른 부품 위에 있을 때) · mouthShape: 입만 다른 겉면에
+  // sclera: 눈 뒤에 하얀 흰자 (몸이 어두워 까만 눈이 안 보일 때, 눈 크기에 대한 배율)
+  function makeFace(shape, { eye, gap, y, mouthY, mouthW = eye * 0.8, blush = null, mouth = 'smile', eyeShapes = null, mouthShape = null, mouthH = mouthW, sclera = 0 }) {
+    if (sclera) for (const s of [-1, 1]) decal(eyeShapes?.[s < 0 ? 0 : 1] ?? shape, eye * sclera, eye * sclera, s * gap, y, scleraTex(), '흰자', 0.0004);
     if (blush) for (const s of [-1, 1]) decal(shape, blush[2], blush[2] * 0.58, s * blush[0], blush[1], blushTex(), '볼');
-    face.eyes = [-1, 1].map((s) => ({ s, kind: 'open', m: decal(shape, eye, eye, s * gap, y, faceTex('open', s, EYE_DRAW.open), '눈') }));
-    face.mouth = { kind: mouth, base: mouth, m: decal(shape, mouthW, mouthW, 0, mouthY, faceTex(mouth, 1, MOUTH_DRAW[mouth]), '입') };
+    face.eyes = [-1, 1].map((s) => ({ s, kind: 'open', m: decal(eyeShapes?.[s < 0 ? 0 : 1] ?? shape, eye, eye, s * gap, y, faceTex('open', s, EYE_DRAW.open), '눈', sclera ? 0.0009 : 0.0006) }));
+    face.mouth = { kind: mouth, base: mouth, m: decal(mouthShape ?? shape, mouthW, mouthH, 0, mouthY, faceTex(mouth, 1, MOUTH_DRAW[mouth]), '입') };
   }
 
   const sweat = add(new THREE.SphereGeometry(0.005, 12, 9).scale(0.8, 1.3, 0.8), mat('#bfe8ff', 0.2), core, '땀');
@@ -369,7 +378,7 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
     syncToon(root, true, outlineScale);
     if (fxParent) syncToon(fx, true, outlineScale);
     core.traverse((o) => {
-      if (o.isMesh && !o.userData.isOutline && !o.material.transparent && o.material.emissive) o.material.emissive.setRGB(P.flash + P.red * 0.32, P.flash + P.red * 0.02, P.flash * 0.9);
+      if (o.isMesh && !o.userData.isOutline && !o.userData.glow && !o.material.transparent && o.material.emissive) o.material.emissive.setRGB(P.flash + P.red * 0.32, P.flash + P.red * 0.02, P.flash * 0.9);
     });
   }
   hooks.lie = 0.03; // 옆으로 누웠을 때 몸 가운데가 뜨는 높이 (몬스터마다)
