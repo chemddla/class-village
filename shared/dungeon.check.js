@@ -259,3 +259,19 @@ import { DG_CREEK, creekPoint, creekHalf, DG_OPEN as OPEN2 } from './dungeon.js'
   assert.ok(creekHalf(b.t) * 2 < 4, '다리 길이가 알맞음');
 }
 console.log('dungeon.check (개울·돌다리): ok');
+
+// ── 클리어 기록 (dc): 던전마다 4비트, 애기곰의 숲길 매우 어려움을 깨야 깊은 숲이 열림 ──
+import { dgClearBit, dgCleared, forestOpen } from './dungeon.js';
+{
+  const all = [0, 1, 2].flatMap((g) => DG_DIFFS.map((_, d) => dgClearBit(g, d)));
+  assert.equal(new Set(all).size, all.length, '던전·난이도마다 비트가 다름');
+  assert.ok(all.every((b) => b > 0 && b <= 0xffff), '비트가 uint16 안');
+  let dc = 0;
+  for (let d = 0; d < DG_DIFFS.length - 1; d++) { dc |= dgClearBit(0, d); assert.ok(!forestOpen(dc), '매우 어려움 전에는 숲이 닫힘'); }
+  dc |= dgClearBit(1, DG_DIFFS.length - 1);
+  assert.ok(!forestOpen(dc), '다른 던전 매우 어려움으로는 안 열림');
+  dc |= dgClearBit(0, DG_DIFFS.length - 1);
+  assert.ok(forestOpen(dc) && dgCleared(dc, 0, 0) && !dgCleared(dc, 2, 0), '애기곰의 숲길 매우 어려움을 깨면 열림');
+  assert.ok(!forestOpen(0) && !forestOpen(undefined), '기록이 없으면 닫힘');
+}
+console.log('dungeon.check (클리어 기록): ok');

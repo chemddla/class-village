@@ -9,7 +9,7 @@
 //              'dgMsg' 알림 글 (시간이 다 됨 등)
 import { fromCm, toCm, portalArrive, FIELD_DG_GATE, PORTAL, levelOf } from '../shared/world.js';
 import {
-  DG_SLOTS, DG_OPEN, DG_GATES, DG_DIFFS, DG_TIME, DG_MAX, DG_ASK_NEAR, dgDiffOk, dgSlot, dgMobOf, dgMobMul, dgOpenCount, dgExitPortal, dgClearPortal, DG_BOSS, dgArrive, DG_PORTAL,
+  DG_SLOTS, DG_OPEN, DG_GATES, DG_DIFFS, DG_TIME, DG_MAX, DG_ASK_NEAR, dgDiffOk, dgSlot, dgMobOf, dgMobMul, dgOpenCount, dgExitPortal, dgClearPortal, DG_BOSS, dgArrive, DG_PORTAL, dgClearBit, forestOpen,
 } from '../shared/dungeon.js';
 
 const EMPTY_END = 5000; // 칸이 이만큼(ms) 비어 있으면 판을 끝낸다 (스스로 나가면 판에서 빠지므로, 이것은 접속이 끊긴 채 칸에 남은 경우)
@@ -54,6 +54,22 @@ export function setupDungeon(room) {
     use(k);
     room.clearDgDrops?.(k); // 그 칸 땅에 남은 부산물·보상 상자도 치움
     for (const id of [...room.monFight.keys()]) if (dgMobOf(id)?.slot === k) room.monFight.delete(id); // 다음 판 몬스터 기여도는 처음부터
+  }
+  // 보스를 쓰러뜨림: 끝까지 그 칸에 남은 파티원 모두에게 이 던전·난이도 클리어 기록 (막타를 친 학생만이 아니다)
+  // 애기곰의 숲길 매우 어려움을 처음 깨면 깊은 숲이 열린다 (docs/숲_사냥터_설계.md 3장)
+  // 돌려주는 것: 이번에 깊은 숲이 처음 열린 학생 sid
+  function cleared(k, diff) {
+    const bit = dgClearBit(0, diff);
+    const opened = new Set();
+    for (const sid of runs[k].members) {
+      const p = players.get(sid);
+      if (!p || slotOf(p) !== k || p.dc & bit) continue;
+      const before = forestOpen(p.dc);
+      p.dc |= bit;
+      room.saveOf?.(sid);
+      if (!before && forestOpen(p.dc)) opened.add(sid);
+    }
+    return opened;
   }
   // 판 끝: 그 칸에 있는 학생은 모두 들판으로
   function end(k, text) {
@@ -193,7 +209,13 @@ export function setupDungeon(room) {
       if (r.diff < 0 || !r.started || r.dead.has(m.i) || m.mob.zone > r.open) return false;
       if (sid && (!r.members.has(sid) || slotOf(players.get(sid)) !== m.slot)) return false;
       r.dead.add(m.i);
-      if (m.mob.boss) tell(m.slot, 'dgMsg', '🏆 애기곰을 쓰러뜨렸어요! 곰굴에 열린 포탈로 나갈 수 있어요');
+      if (m.mob.boss) {
+        const opened = cleared(m.slot, r.diff);
+        const text = '🏆 애기곰을 쓰러뜨렸어요! 곰굴에 열린 포탈로 나갈 수 있어요';
+        // 알림 글은 하나씩만 보이므로(뒤 글이 앞 글을 덮음) 숲이 막 열린 학생에게는 한 글로 합쳐 보낸다
+        for (const c of room.clients) if (slotOf(players.get(c.sessionId)) === m.slot) c.send('dgMsg', opened.has(c.sessionId) ? `${text}
+🌲 깊은 숲으로 가는 길이 열렸어요!` : text);
+      }
       const open = dgOpenCount(r.dead, true);
       if (open !== r.open) {
         r.open = open;

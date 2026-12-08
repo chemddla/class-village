@@ -42,6 +42,12 @@ export const DG_DIFFS = [
   { name: '매우 어려움', icon: '💀', lv: 20 },
 ];
 export const dgDiffOk = (d) => Number.isInteger(d) && d >= 0 && d < DG_DIFFS.length;
+// 클리어 기록 (학생 저장 항목 dc, uint16): 던전마다 4비트, 깬 난이도마다 비트 하나 (docs/숲_사냥터_설계.md 3장)
+//   던전 0 = 애기곰의 숲길 (비트 0~3) · 1 = 도토리 굴 (4~7) · 2 = 엄마곰의 굴 (8~11). 숲 던전 둘은 아직 없다
+export const dgClearBit = (dungeon, diff) => 1 << (dungeon * DG_DIFFS.length + diff);
+export const dgCleared = (dc, dungeon, diff) => ((dc ?? 0) & dgClearBit(dungeon, diff)) !== 0;
+// 깊은 숲은 애기곰의 숲길 '매우 어려움'을 깬 학생만 들어간다
+export const forestOpen = (dc) => dgCleared(dc, 0, DG_DIFFS.length - 1);
 
 // 구역: 가운데(dx, dz: 칸 가운데에서) · 반지름 r · 몬스터 무리 [dx, dz(구역 가운데에서), 도는 반지름, [종류, 레벨 더하기], [종류, 레벨 더하기]?]
 // (들판 FIELD_MONSTERS 처럼 첫째는 반지름 r, 둘째는 그 안쪽 r/2 로 빙 돈다)
