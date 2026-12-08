@@ -79,7 +79,7 @@ export const ANIM = {
 };
 export const ANIM_MAX = Math.max(...Object.values(ANIM));
 // 손에 드는 도구 (번호로 주고받음). 맨손은 채집
-export const TOOLS = ['none', 'axe', 'rod', 'club', 'woodSword', 'bow', 'net', 'staff', 'dagger', 'shovel', 'pickaxe', 'can', 'slingshot']; // slingshot: 새총(선물 풍선 맞히기), can: 물뿌리개, net: 잠자리채(+ 왼손 채집통), dagger: 나무 단검, shovel: 삽, pickaxe: 곡괭이
+export const TOOLS = ['none', 'axe', 'rod', 'club', 'woodSword', 'bow', 'net', 'staff', 'dagger', 'shovel', 'pickaxe', 'can', 'slingshot', 'knightSword', 'twinSword', 'greatSword']; // slingshot: 새총(선물 풍선 맞히기), can: 물뿌리개, net: 잠자리채(+ 왼손 채집통), dagger: 나무 단검, shovel: 삽, pickaxe: 곡괭이
 // 활: 화살통에 넣고 다니는 화살 최대 개수 · 날아가는 빠르기(m/초) · 날아가는 거리(m)
 export const ARROW = { max: 30, speed: 24, range: 20 };
 // 마법 지팡이: 에너지 볼 한 발에 드는 마나 · 날아가는 빠르기(m/초) · 날아가는 거리(m)
@@ -165,9 +165,9 @@ export function statsOf(lv, job = '') {
   return s;
 }
 // 싸움 무기: 몽둥이는 누구나, 그 밖의 무기는 전직한 직업의 무기만 (생활 도구는 언제나). 테스트 서버(free)에서는 무기 시험을 위해 모두 풀어 둔다
-export const WEAPONS = ['club', 'woodSword', 'bow', 'staff', 'dagger'];
+export const WEAPONS = ['club', 'woodSword', 'bow', 'staff', 'dagger', 'knightSword', 'twinSword', 'greatSword'];
 // 2차 전직 무기(JOB2[j2].tool)는 그 2차 직업만 (1차 무기는 2차가 된 뒤에도 쥘 수 있다)
-export const canWield = (tool, job, free = false, j2 = '') => free || tool === 'club' || !WEAPONS.includes(tool) || JOBS[job]?.weapon === tool || (!!tool && JOB2[j2]?.tool === tool);
+export const canWield = (tool, job, free = false, j2 = '') => free || tool === 'club' || !WEAPONS.includes(tool) || JOBS[job]?.weapon === tool || JOB2[j2]?.tool === tool;
 // 무기마다 공격력에 쓰는 스텟 (그 밖의 도구는 힘)
 export const WEAPON_STAT = { club: 'str', woodSword: 'str', axe: 'str', bow: 'dex', staff: 'int', dagger: 'luk' };
 // 무기마다 한 대 피해 배수: 빨리 휘두르는 무기는 낮게, 느린 무기는 높게 (초당 피해를 맞추려고)
@@ -1333,18 +1333,14 @@ export const WOOD_REGROW = 40; // 쉰 나무에 목재가 하나씩 다시 차�
 export const TREE_REGROW = 180; // 목재를 다 베어 쓰러진 나무가 밑동에서 다시 자라기까지 (초)
 // 생활 도구 내구도: 이만큼 쓰면 부서진다 (작업장에서 새로 만든다). 도끼는 한 번 찍을 때 · 낚싯대는 한 번 던질 때 · 잠자리채는 한 번 휘두를 때 1씩 닳는다
 export const TOOL_DURABILITY = { axe: 40, rod: 30, net: 50, shovel: 40, pickaxe: 40, can: 60, slingshot: 50, club: 80, woodSword: 120, bow: 120, staff: 120, dagger: 150 }; // 무기는 몬스터를 맞힌 공격 한 번에 1씩 (단검은 빨리 쳐서 넉넉히). 나무 것은 금방 닳는다 (Lv10 에 더 튼튼한 돌 도구로 바꾼다)
-// ── 2차 전직 무기 (JOB2[j2].tool): 손에 드는 번호·무기 목록·스텟·배수·내구도에 더한다 (데이터는 JOB2 한 자리에) ──
-// 번호는 기존 도구 뒤에 JOB2 차례로 붙는다 (손에 든 번호는 저장하지 않으므로 차례가 바뀌어도 괜찮다)
-for (const J of Object.values(JOB2)) {
-  if (!J.tool || TOOLS.includes(J.tool)) continue;
-  TOOLS.push(J.tool);
-  WEAPONS.push(J.tool);
-  WEAPON_STAT[J.tool] = JOBS[J.base]?.main ?? 'str';
-  WEAPON_MULT[J.tool] = J.mult ?? 1;
-  TOOL_DURABILITY[J.tool] = J.dura ?? 500;
+// ── 2차 전직 무기 (JOB2[j2].tool): TOOLS·WEAPONS 에는 셋을 미리 적어 두고(번호가 세 갈래 모두 같게), 스텟·배수·내구도는 JOB2 에서 채운다 ──
+export const job2Weapon = (tool) => Object.values(JOB2).find((j) => j.tool && j.tool === tool) ?? null;
+for (const j of Object.values(JOB2)) {
+  if (!j.tool) continue;
+  WEAPON_STAT[j.tool] ??= JOBS[j.base].main;
+  WEAPON_MULT[j.tool] ??= j.mult ?? 1;
+  TOOL_DURABILITY[j.tool] ??= j.dura ?? 500;
 }
-// 2차 무기 데이터 (그 무기가 아니면 null)
-export const job2OfTool = (tool) => Object.values(JOB2).find((J) => J.tool && J.tool === tool) ?? null;
 // ── 돌 도구·돌 무기: 나무 것보다 한 단계 좋은 것 (작업대에서 만든다) ──
 // 손에 드는 번호(TOOLS)는 나무 것과 같고, 학생마다 '돌로 바꾼 종류'를 Player.up 에 쉼표로 적는다 ('axe,woodSword').
 // 그래서 하는 일·동작은 나무 것과 같고, 손에 든 모양(돌 머리·돌 날)과 아래 좋아진 점만 다르다
@@ -1359,7 +1355,7 @@ export const STONE_UP = {
   dagger: { dura: 300, name: '돌 단검', lv: 15, atk: 9 },
 };
 // 무기가 더해 주는 공격력: 돌 > 나무(0). 스텟 공격력에 더한 뒤 무기 배수(WEAPON_MULT)를 곱한다
-export const weaponAtk = (weapon, up = []) => (up.includes(weapon) ? STONE_UP[weapon]?.atk ?? 0 : job2OfTool(weapon)?.atk ?? 0); // 2차 무기는 늘 JOB2 의 atk
+export const weaponAtk = (weapon, up = []) => job2Weapon(weapon)?.atk ?? (up.includes(weapon) ? STONE_UP[weapon]?.atk ?? 0 : 0);
 export const upList = (s) => String(s ?? '').split(',').filter((t) => Object.hasOwn(STONE_UP, t));
 // 돌 도끼로 찍으면 좋은 목재가 더 잘 나온다 (WOOD_ODDS 대신) · 곡괭이로 캐면 반짝이는 돌이 나오는 확률 (돌 곡괭이는 두 배)
 export const STONE_WOOD_ODDS = { common: 58, uncommon: 28, rare: 12, legend: 2 };

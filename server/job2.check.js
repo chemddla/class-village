@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { job2Pick, job2Quit, job2Add, job2Reset, job2Finish, job2Next, job2Complete, job2Clear, job2Step, giveJob2Tool } from './job2.js';
 import { questClearAll } from './shop.js';
-import { levelOf, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, TUT_STEPS, TOOLS, WEAPONS, WEAPON_MULT, TOOL_DURABILITY, weaponAtk, canWield, skillOf, job2OfTool, ANIM } from '../shared/world.js';
+import { levelOf, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, TUT_STEPS, TOOLS, WEAPONS, WEAPON_MULT, TOOL_DURABILITY, weaponAtk, canWield, skillOf, job2Weapon, ANIM } from '../shared/world.js';
 import { rushMult, rushNext, rushKeep } from '../client/src/dual.js';
 
 const xpAt = (lv) => 50 * lv * (lv - 1);
@@ -102,8 +102,8 @@ assert.ok(TOOLS.includes('twinSword') && WEAPONS.includes('twinSword'), '쌍둥�
 assert.equal(WEAPON_MULT.twinSword, 0.55);
 assert.equal(TOOL_DURABILITY.twinSword, 500);
 assert.equal(weaponAtk('twinSword'), 18);
-assert.equal(job2OfTool('twinSword'), D);
-assert.ok(!job2OfTool('woodSword'), '1차 무기는 2차 무기가 아님');
+assert.equal(job2Weapon('twinSword'), D);
+assert.ok(!job2Weapon('woodSword'), '1차 무기는 2차 무기가 아님');
 assert.ok(canWield('twinSword', 'warrior', false, 'dual'), '쌍검사는 쌍둥이 검을 든다');
 assert.ok(canWield('woodSword', 'warrior', false, 'dual'), '1차 무기도 그대로 든다');
 assert.ok(!canWield('twinSword', 'warrior', false, 'knight'), '기사는 못 든다');
