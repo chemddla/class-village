@@ -2378,7 +2378,7 @@ export const PRESETS = {
   girl: {
     skin: '#ffd6b8', nose: '#ff8f6a', noseStyle: 'classic', mouthStyle: 'classic', hair: 'bob', hairColor: '#e4b660', iris: '#3d6fc4', lash: true, eyeStyle: 'basic',
     top: '#f28aa0', bottom: 'skirt', bottomColor: '#fff3dc', shoes: null, shoeStyle: null, plaid: null,
-    collar: '#fffaf2', crown: true, glasses: false, backpack: false, outfit: 'tee', hat: 'none',
+    collar: null, crown: true, glasses: false, backpack: false, outfit: 'tee', hat: 'none',
   },
 };
 
