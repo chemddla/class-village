@@ -3,11 +3,11 @@
 //   학생 → 서버  sell: [물건 id, 개수] · buy: [상품 id, 개수] · make: 만들 것 id (작업장 터의 작업대) · toolBroke: 도구 이름 (다 닳아 부서짐)
 //                tut: 튜토리얼에서 다 한 단계 수 (저장만 한다)
 //   서버 → 학생  sold: [물건 id, 개수, 받은 C] · bought: [상품 id, 개수, 쓴 C] · made: 만든 것 id · shopNo: 못 한 까닭
-import { fromCm, levelOf, SKILLS, SKILL_QUESTS, strikeQuest, skillOf, PASSIVE_LV, JOB_LEVEL, passiveId, monsterStats, MONSTERS, XP, TUT_STEPS, upList } from '../shared/world.js';
+import { fromCm, levelOf, SKILLS, SKILL_QUESTS, strikeQuest, skillOf, PASSIVE_LV, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, upList } from '../shared/world.js';
 import { SHOP_COUNTER, WORKBENCH, SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText } from '../shared/shop.js';
 import { pickMat, buildLevel } from '../shared/ages.js';
 
-export const TUT_MAX = 30; // 튜토리얼 단계 수의 넉넉한 끝 (저장 값 검사용)
+export const TUT_MAX = 60; // 튜토리얼 단계 수의 넉넉한 끝 (저장 값 검사용)
 
 const SHOP_GAP = 200; // 너무 빠른 연속 사고팔기는 무시 (ms)
 
@@ -73,15 +73,21 @@ export function questDie(p) {
 export function questClearAll(p, becomeJob, pickJob) {
   const done = [];
   const lv = () => levelOf(p.xp).lv;
-  if ((p.tut ?? 0) < TUT_STEPS) { // 튜토리얼: 남은 단계 경험치도 받는다 (화면은 tut 을 듣고 안내를 끝낸다)
-    p.xp += (TUT_STEPS - (p.tut ?? 0)) * XP.tut;
-    p.tut = TUT_STEPS;
-    done.push('튜토리얼');
-  }
+  if (tutTo(p, TUT_STEPS)) done.push('튜토리얼'); // 튜토리얼: 지금 레벨로 끝낼 수 있는 단계까지 (화면은 tut 을 듣고 안내를 넘긴다)
   if (questOpen(p, 'strike')) { p.qk = SKILL_QUESTS.strike.n; learn(p, 'strike'); done.push(`${skillOf('strike', p.job).name} 스킬`); }
   if (!p.job && lv() >= JOB_LEVEL && pickJob) { becomeJob(pickJob); done.push('전직'); }
   for (let id = nextPassive(p); questOpen(p, id); id = nextPassive(p)) { learnPassive(p, id); done.push(`${SKILLS[id].name} 스킬`); } // 지금 레벨에 열린 패시브를 차례대로 모두
   return done;
+}
+
+// 튜토리얼을 n 단계까지 마쳤다: 새로 마친 단계마다 경험치 (한 번만: 되돌아가지 않으니 같은 단계로 두 번 받을 수 없다)
+// 그 단계의 레벨(TUT_REWARDS)이 안 되면 거기서 멈춘다: 화면을 고쳐 'Lv 20 되기'까지 한꺼번에 넘기지 못하게. 돌려줌: 넘어갔나
+export function tutTo(p, n) {
+  const was = p.tut ?? 0;
+  let i = was;
+  for (; i < Math.min(n, TUT_STEPS) && levelOf(p.xp).lv >= TUT_REWARDS[i][1]; i++) p.xp += TUT_REWARDS[i][0];
+  p.tut = i;
+  return i > was;
 }
 
 // 이 학생이 그 도구를 가졌는지 (index.js 에서 도끼질·삽질·낚시·곤충 잡기 전에 확인)
@@ -185,11 +191,7 @@ export function setupShop(room) {
     const p = room.state.players.get(client.sessionId);
     n = Math.floor(Number(n));
     if (!p || !Number.isInteger(n) || n <= (p.tut ?? 0) || n > TUT_MAX) return;
-    const was = p.tut ?? 0;
-    p.tut = n;
-    // 새로 마친 단계마다 경험치 (한 번만: 되돌아가지 않으니 같은 단계로 두 번 받을 수 없다)
-    const gained = Math.max(0, Math.min(n, TUT_STEPS) - Math.min(was, TUT_STEPS));
-    if (gained > 0) { p.xp += gained * XP.tut; checkQuest(p); }
+    if (tutTo(p, n)) checkQuest(p);
   });
 
   // 도구가 다 닳아 부서짐 (내구도는 화면이 센다): 가진 도구에서 뺀다 → 상점에서 다시 산다
