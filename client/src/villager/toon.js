@@ -386,7 +386,8 @@ export function mergeSkinned(root, skip = () => false) {
 // shortcut: 묶은 뒤에 부품의 도형·재질을 바꿔 끼우면 반영되지 않는다 (지금 몬스터는 만들 때만 바꾼다), 그런 동작이 생기면 그 부품에 userData.noBatch 를 준다
 // shortcut: 묶은 뒤 새로 붙는 부품은 묶이지 않고 따로 그린다
 // skip: 이 부품 아래는 묶지 않는다 (캐릭터가 손에 든 도구처럼 나중에 바꿔 끼우는 것)
-export function batchRigid(root, skip) {
+// paint: 텍스처 없는 툰 재질은 색을 꼭짓점 색으로 옮겨 색이 달라도 한 메시로 (몸 mergeMeshes 와 같은 방식). 손에 든 도구는 부품마다 재질이 따로라 이게 없으면 거의 안 묶인다
+export function batchRigid(root, skip, { paint = false } = {}) {
   root.updateWorldMatrix(true, true);
   const shown = (o) => { for (let p = o; p; p = p.parent) { if (!p.visible) return false; if (p === root) break; } return true; };
   const rootSign = Math.sign(root.matrixWorld.determinant());
@@ -398,7 +399,8 @@ export function batchRigid(root, skip) {
     if (Array.isArray(mat) || mat.transparent || !m.geometry.attributes.normal) return;
     // 표준 외곽선은 두께가 달라도 한 메시로 (두께는 꼭짓점 값 noLine 으로), 그 밖에는 재질이 같은 것끼리
     const line = m.userData.isOutline && m.userData.thickness && mat ===outlineMaterial(m.userData.thickness, m.userData.color);
-    const key = line ? `o${m.userData.color}` : `${mat.id}:${m.renderOrder}`;
+    const painted = !line && paint && !mat.vertexColors && mergeable(m) && paintable(mat);
+    const key = line ? `o${m.userData.color}` : painted ? `p${mat.side}${mat.userData.soft ? 's' : ''}:${m.renderOrder}` : `${mat.id}:${m.renderOrder}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(m);
   });
@@ -406,13 +408,16 @@ export function batchRigid(root, skip) {
   for (const [key, list] of groups) {
     if (list.length < 2) continue;
     const line = key[0] === 'o';
+    const painted = key[0] === 'p';
     const T = line ? Math.max(...list.map((m) => m.userData.thickness)) : 0;
     const parts = list.map((m, b) => {
       const src = m.geometry;
       const n = src.attributes.position.count;
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', src.attributes.position.clone());
-      g.setAttribute('normal', src.attributes.normal.clone());
+      const g = painted ? mergePart(m, true) : new THREE.BufferGeometry();
+      if (!painted) {
+        g.setAttribute('position', src.attributes.position.clone());
+        g.setAttribute('normal', src.attributes.normal.clone());
+      }
       const idx = src.index ? Array.from(src.index.array) : [...Array(n).keys()];
       // 좌우를 뒤집어 붙인 부품(크기가 음수)은 면 방향이 반대라 삼각형 꼭짓점 순서를 바꿔 둔다
       if (Math.sign(m.matrixWorld.determinant()) !== rootSign) for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]];
@@ -421,7 +426,7 @@ export function batchRigid(root, skip) {
         const k = m.userData.thickness / T, nl = new Float32Array(n), at = src.attributes.noLine;
         for (let i = 0; i < n; i++) nl[i] = 1 - (1 - (at ? at.getX(i) : 0)) * k;
         g.setAttribute('noLine', new THREE.BufferAttribute(nl, 1));
-      } else {
+      } else if (!painted) {
         g.setAttribute('uv', src.attributes.uv?.clone() ?? new THREE.BufferAttribute(new Float32Array(n * 2), 2));
         if (m.material.vertexColors) g.setAttribute('color', src.attributes.color?.clone() ?? new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
       }
@@ -431,7 +436,9 @@ export function batchRigid(root, skip) {
       g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
       return g;
     });
-    const mesh = new THREE.SkinnedMesh(mergeGeometries(parts), line ? outlineMaterial(T, list[0].userData.color, null, true) : list[0].material);
+    const mat0 = list[0].material;
+    const mesh = new THREE.SkinnedMesh(mergeGeometries(parts),
+      line ? outlineMaterial(T, list[0].userData.color, null, true) : painted ? paintMaterial(mat0.side, true, !!mat0.userData.soft) : mat0);
     mesh.name = '묶음';
     mesh.renderOrder = list[0].renderOrder;
     mesh.frustumCulled = false;

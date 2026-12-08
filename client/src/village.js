@@ -1153,7 +1153,10 @@ function buildClouds(group) {
     // 카메라가 가장 멀리·높이 빠졌을 때(약 28m)보다도 높게: 내려다볼 때는 화면을 가리지 않는다.
     // 멀리 있는 구름은 둥근 지평선 효과로 내려앉아, 시점을 들면 나무 위 하늘에 보인다
     m.position.set(Math.cos(a) * r, 30 + rand() * 24, Math.sin(a) * r); // 높이도 제각각: 낮게 깔린 구름부터 높이 뜬 구름까지
-    clouds.push({ m, pace: 0.4 + rand() * 0.25, mesh: meshes[i % shapes.length], j: Math.floor(i / shapes.length) });
+    const mesh = meshes[i % shapes.length];
+    const bs = (mesh.geometry.boundingSphere ?? (mesh.geometry.computeBoundingSphere(), mesh.geometry.boundingSphere));
+    const big = Math.max(m.scale.x, m.scale.y, m.scale.z);
+    clouds.push({ m, pace: 0.4 + rand() * 0.25, mesh, r: (bs.radius + bs.center.length()) * big }); // r: 화면 안인지 볼 공의 반지름
   }
   for (const mesh of meshes) {
     mesh.frustumCulled = false; // 둥근 지평선 효과로 실제 그려지는 자리가 달라서
@@ -1162,16 +1165,28 @@ function buildClouds(group) {
   // 바람(client/src/clouds.js WIND)을 따라 하늘 구름과 같은 쪽으로 천천히 흘러간다. 가까워 빨라 보이므로 하늘 구름보다 느리게
   const wrap = (v) => (v > SPAN ? v - SPAN * 2 : v < -SPAN ? v + SPAN * 2 : v);
   let t = 0;
-  return (dt) => {
+  const ball = new THREE.Sphere();
+  // 화면 안에 든 구름만 앞에서부터 채워 그린다 (mesh.count): 평소 시점(내려다보기)에는 하늘이 안 보여 구름 44개(삼각형 약 7만)가 모두 화면 밖인데 늘 그렸다
+  return (dt, frustum) => {
     t += dt;
     const v = WIND.speed * windGust(t) * dt;
+    for (const mesh of meshes) mesh.count = 0;
     for (const c of clouds) {
-      c.m.position.x = wrap(c.m.position.x + WIND.x * v * c.pace);
-      c.m.position.z = wrap(c.m.position.z + WIND.z * v * c.pace);
+      const p = c.m.position;
+      p.x = wrap(p.x + WIND.x * v * c.pace);
+      p.z = wrap(p.z + WIND.z * v * c.pace);
+      ball.center.set(p.x, p.y - curveDrop(p.x, p.z), p.z); // 셰이더가 둥근 지평선만큼 내려 그리는 자리
+      // 둥근 지평선은 멀수록 더 내려가서 구름의 먼 끝은 가운데보다 더 내려앉는다: 그만큼(가운데 거리 × 반지름) 공을 넉넉히
+      const d = Math.hypot(p.x - CURVE.center.x, p.z - CURVE.center.y);
+      ball.radius = c.r + (1.6 * d + 0.8 * c.r) * c.r * CURVE.strength;
+      if (frustum && !frustum.intersectsSphere(ball)) continue;
       c.m.updateMatrix();
-      c.mesh.setMatrixAt(c.j, c.m.matrix);
+      c.mesh.setMatrixAt(c.mesh.count++, c.m.matrix);
     }
-    for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
+    for (const mesh of meshes) {
+      mesh.visible = mesh.count > 0; // 하나도 없으면 그리기 자체를 건너뛴다
+      mesh.instanceMatrix.needsUpdate = true;
+    }
   };
 }
 
@@ -2612,7 +2627,11 @@ function buildFishShadows(group) {
       const { x: cx, y: cz } = CURVE.center;
       for (const f of fish) {
         if (f.taken) continue;
-        if ((f.x - cx) ** 2 + (f.z - cz) ** 2 > FISH_FAR * FISH_FAR) continue; // 안 보이는 먼 물고기는 멈춰 둔다 (맵 전체 물고기를 매 장면 움직이던 것)
+        if ((f.x - cx) ** 2 + (f.z - cz) ** 2 > FISH_FAR * FISH_FAR) { // 안 보이는 먼 물고기는 멈춰 둔다 (맵 전체 물고기를 매 장면 움직이던 것)
+          // 숨기기도 해야 한다: 처음부터 멀었거나 멀어진 물고기가 보이는 채로 남아, 들판에 가 있어도 마을 물고기 370조각을 화면마다 검사·그렸다
+          if (f.parts[0].visible) showFish(f, false);
+          continue;
+        }
         if (f.away > 0) { f.away -= dt; if (f.away <= 0) showFish(f, true); continue; }
         // 휙 → 스르르: 빠르기가 박자에 맞춰 오르내린다
         const burst = 0.45 + 0.8 * Math.max(0, Math.sin(t * 1.1 + f.ph)) ** 2;
@@ -3051,7 +3070,7 @@ export function buildVillage(scene, { low = false } = {}) {
       cullCells();
       if (group.visible) { // 마을 땅에 붙은 것(강·구름·바다·포탈)은 마을에 있을 때만 (들판·던전에서도 매 장면 돌았다)
         river.update(t);
-        clouds(dt);
+        clouds(dt, frustum);
         sea(t);
         portal.update(t);
       }
