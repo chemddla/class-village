@@ -442,8 +442,8 @@ function greatSword() {
   g.traverse((m) => { if (m.isMesh) m.userData.outlineWidth = 0.004; });
   return grip(g);
 }
-// 대검을 평소 들고 다니는 자세 (몸통 기준 두 손 쥔 자리·칼 방향): 두 손으로 오른 허리 앞에 쥐고 칼끝은 왼쪽 앞 아래 땅 쪽으로
-export const GREAT_GUARD = { pos: [-0.06, 0.09, 0.12], dir: [0.55, -0.38, 0.74] };
+// 대검을 평소 들고 다니는 자세 (몸통 기준 두 손 쥔 자리·칼 방향, +x 가 캐릭터 왼쪽): 두 손으로 왼 허리 앞에 쥐고 칼끝은 오른쪽 앞 아래 땅 쪽으로
+export const GREAT_GUARD = { pos: [0.07, 0.09, 0.12], dir: [-0.6, -0.42, 0.68] };
 
 function shield() {
   // 왼쪽 아래팔 바깥에 차는 둥근 방패 (면이 손의 +X = 바깥쪽을 향함)

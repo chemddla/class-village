@@ -129,7 +129,7 @@ function greatC() {
 // → equipment.js greatSword. 여기서는 그것을 서기·옆모습·걷기로 나란히 본다
 const CANDS = [
   { id: 'greatSword', label: '서 있을 때', sub: '두 손으로 쥐고 칼끝은 앞 아래로', act: 'idle', turn: 0.5 },
-  { id: 'greatSword', label: '옆에서', sub: '오른 허리 앞에서 왼쪽 앞 땅 쪽으로', act: 'idle', turn: 1.5 },
+  { id: 'greatSword', label: '옆에서', sub: '왼 허리 앞에서 오른쪽 앞 땅 쪽으로', act: 'idle', turn: 1.5 },
   { id: 'greatSword', label: '걸을 때', sub: '쥔 채로 걷기', act: 'walk', turn: -0.4 },
 ];
 const LEGACY = { greatA, greatB, greatC }; // 지난 시안 (?old=1 이면 옆에 세워 둠)
