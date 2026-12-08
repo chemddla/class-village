@@ -7,7 +7,7 @@ import {
   SKILLS, SKILL_TYPES, SKILL_QUESTS, PASSIVE_LV, passiveId, passiveIds, skillOf, strikeQuest, inStrike, inWhirl, inGale, knowsSkill as knowsSkillOf, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, MUSHROOMS, MUSH_BY_ID, flowerSpotItem, PICK_FLOWER_REACH, FLOWERS_GONE, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
   BUILT_HOOK, BRIDGE, RIVER_HALF_WIDTH, riverCenterZ, GIFT_TIERS, giftTier, PLOTS, FURN_BENCH, HOUSE_LOTS, HOUSE_LOT, FIELD, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
 } from '../../shared/world.js';
-import { BUILDINGS, CRAFTED, CRAFT_BY_ID, onNewBridge, BRIDGE_PLOTS, bridgeX, builtAge, inBuilt, ageOf, stepNames, BUILD_REACH, signOf, buildLevel, standing, petOf, petKey, NET_HP, inRanch, ranchSpot, ranchDropOf } from '../../shared/ages.js';
+import { BUILDINGS, CRAFTED, CRAFT_BY_ID, onNewBridge, BRIDGE_PLOTS, bridgeX, builtAge, inBuilt, ageOf, opensOf, WOOD_LEVELS, BUILD_REACH, signOf, buildLevel, standing, petOf, petKey, NET_HP, inRanch, ranchSpot, ranchDropOf } from '../../shared/ages.js';
 import { createBuildSites, renderBuildPanel, renderProgress, nearSite } from './build.js';
 import { createCounter, createWorkbench, renderShopPanel, renderMakePanel, createTutorial, tutAdvance, tutGo, TUT, fmtC } from './shop.js';
 import { renderFurnPanel, houseIcon, createHomes, renderHomePanel, createRoomView, renderDecoPanel } from './home.js';
@@ -4549,17 +4549,13 @@ function attach(r) {
   r.onMessage('village', (v) => { villageBuild = v; villageStanding = standing(v); syncRanch(v); renderShop(); buildSites.update(v); decorView.update(v.decor); renderPlotNames(v); renderBuild(); renderTut(); renderProgress($id('progress-list'), v); });
   r.send('village'); // 받기를 걸어 둔 뒤에 달라고 한다 (들어올 때·다시 붙을 때)
   r.send('homes');
-  r.onMessage('built', ([id, age, step, who]) => {
+  r.onMessage('built', ([id, lv, who]) => {
     const b = BUILDINGS[id];
-    if (!b) return;
-    const names = stepNames(age, id);
-    const opened = age === 1 ? b.ages[0].opens?.[step - 1] : null; // 나무 시대: 이번 레벨에 열린 것
-    if (age === 1) toast(`🎉 ${b.name} Lv${step}!${opened ? ` 새로 열림: ${opened}` : ''} (${who} 친구가 마지막 재료를 냈어요)`);
-    else if (step >= names.length) toast(`🎉 ${b.name}이(가) ${age >= 2 ? `${ageOf(age).name} 건물로 ` : ''}완성됐어요! (${who} 친구가 마지막 재료를 냈어요)`);
-    else toast(`🔨 ${b.name} 공사: '${names[step - 1]}' 끝! 이제 '${names[step]}' 차례예요`);
+    if (!b || typeof lv !== 'number') return;
+    const opened = opensOf(id)[lv - 1]; // 이번 레벨에 열린 것
+    const look = lv === WOOD_LEVELS + 1 ? ` 이제 ${ageOf(2).name} 모습이에요!` : ''; // Lv6: 판자·돌블록 건물
+    toast(`🎉 ${b.name} Lv${lv}!${look}${opened ? ` 새로 열림: ${opened}` : ''} (${who} 친구가 마지막 재료를 냈어요)`);
   });
-  r.onMessage('bossDown', () => toast('⚔️ 우리 반이 들판의 큰 보스를 쓰러뜨렸어요! 마을회관을 다 지으면 다음 시대가 열려요'));
-  r.onMessage('age', ([n]) => toast(`🌅 마을이 ${ageOf(n)?.name ?? '다음 시대'}로 넘어갔어요! 마을회관부터 새 건물로 올릴 수 있어요`));
   r.onMessage('buildNo', (why) => toast(`🔨 ${why}`));
   // 마을 꾸미기 (server/decor.js): 내가 만들었으면 쓴 돈까지, 친구가 만들었으면 누가 무엇을
   r.onMessage('decorMade', ([kind, , cost]) => toast(`🎨 ${DECOR_BY_ID[kind]?.name ?? kind}을(를) 마을에 세웠어요!${cost ? ` (${fmtC(cost)})` : ''}`));

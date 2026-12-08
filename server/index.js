@@ -8,7 +8,7 @@ import { schema, MapSchema, ArraySchema, StateView } from '@colyseus/schema';
 import {
   ANIM, ANIM_MAX, TOOLS, ARROW, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook, mergeLook, BALLOON, balloonPath, balloonAt, rollGift, rollGiftTier, giftTier, giftId,
   WORLD, WOODS, STONES, FRUITS, FOREST_FRUIT, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, FLOWER_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind,
-  FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, flowerSpotItem, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, SEEDS, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
+  FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, flowerSpotItem, MUSHROOMS, FISH, BUGS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, SEEDS, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
   PORTALS, PORTAL, portalArrive, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
 } from '../shared/world.js';
 import { setupBugs } from './bugs.js';
@@ -31,7 +31,7 @@ import { inArena, duelSlot } from '../shared/duel.js';
 import { PARTY_SHARE } from '../shared/party.js';
 import { MONEY_MAX, ownList, ownText, bagRoom, BAG_INF } from '../shared/shop.js';
 import { rollLoot, LOOT, bossExtraLoot, dgBoxId, dgBoxDiff, dgBoxKind, rollDgBox } from '../shared/loot.js';
-import { BUILDINGS, ALWAYS_OPEN, AGE_MAX, cleanVillage, onNewBridge, standing, inBuilt, CRAFTED } from '../shared/ages.js';
+import { BUILDINGS, ALWAYS_OPEN, WOOD_LEVELS, cleanVillage, onNewBridge, standing, inBuilt, CRAFTED } from '../shared/ages.js';
 import * as classes from './classes.js';
 import { houseSolid, inRooms, mapKey, HOUSE_ITEMS, roomAt, SALON_LOT, salonChairNear } from '../shared/house.js';
 import { clothList, CLOTH_KEYS, origList } from '../shared/clothes.js';
@@ -1031,7 +1031,6 @@ class VillageRoom extends Room {
       const mz = fromCm(Number(msg?.z));
       const near = Number.isFinite(mx) && Number.isFinite(mz) && Math.hypot(mx - fromCm(p.x), mz - fromCm(p.z)) < 15;
       const at = near ? { x: mx, z: mz } : { x: fromCm(p.x), z: fromCm(p.z) };
-      if (id === 'b0' && known) this.bossDown(kind); // 들판 필드보스: 시대를 넘기는 조건 (server/build.js)
       const dgMul = id?.[0] === 'd' ? this.dungeon.xpMul(id) : 1;
       const dgDiff = id?.[0] === 'd' ? this.dungeon.diffOf(id) : -1;
       const dgKind = id?.[0] === 'd' ? this.dungeon.kindOf(id) : -1; // 어느 던전 보스인지 (보상 상자 종류) // 던전 보스: 난이도마다 부산물·보상 상자가 다르다 // 던전 몬스터: 정예·함께 들어간 사람 수만큼 경험치도 많다 (체력이 그만큼 많아서)
@@ -1228,11 +1227,25 @@ class VillageRoom extends Room {
       if (!p || typeof text !== 'string') return;
       const t = text.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40); // 줄바꿈 등 제어 문자는 뺀다
       if (!t) return;
-      // 실험용 명령 (테스트 서버에서만, 다른 사람에게는 안 보임): /teacher = 돈·재료 가득·가방 칸 끝없이, /building = 집 부품·가구 가득, /equipment = 무기 포함 도구 하나씩, /warrior·/archer·/wizard·/thief = 그 직업으로 바로 전직, /eliminate = 가방 비우기, /level n = 레벨 n 으로, /quest = 퀘스트 모두 깨기(레벨이 모자라면 올림), /weather 날씨 · /time 하루 시간 = 모두의 날씨·시간 바꾸기
+      // 실험용 명령 (테스트 서버에서만, 다른 사람에게는 안 보임): /teacher = 돈·재료 가득·가방 칸 끝없이, /building = 집 부품·가구 가득, /equipment = 무기 포함 도구 하나씩, /warrior·/archer·/wizard·/thief = 그 직업으로 바로 전직, /eliminate = 가방 비우기, /level n = 레벨 n 으로, /town n = 마을 건물을 모두 Lv n 으로, /quest = 퀘스트 모두 깨기(레벨이 모자라면 올림), /weather 날씨 · /time 하루 시간 = 모두의 날씨·시간 바꾸기
       if (FREE_LOOK && t === '/teacher') {
         p.c = MONEY_MAX;
         p.bl = BAG_INF;
-        for (const { id } of [...WOODS, ...STONES, ...LOOT, ...CRAFTED]) p.bag.set(id, BAG_MAX);
+        for (const { id } of [...WOODS, ...STONES, ...LOOT, ...CRAFTED, ...MUSHROOMS, ...FISH.filter((f) => f.where === 'creek'), ...BUGS.filter((b) => b.forest)]) p.bag.set(id, BAG_MAX);
+        p.bag.set(FOREST_FRUIT, BAG_MAX); // 깊은 숲 재료도 (건물 Lv6~10 공사 시험)
+        return;
+      }
+      const townCmd = FREE_LOOK && t.match(/^\/town (\d+)$/);
+      if (townCmd) { // 건물마다 Lv n 으로 (다리는 Lv5 까지): 다 지은 시대 수 + 짓는 시대의 레벨
+        const n = Number(townCmd[1]);
+        const v = this.village;
+        for (const [id, b] of Object.entries(BUILDINGS)) {
+          const lv = Math.min(n, b.ages.length * WOOD_LEVELS);
+          const done = Math.floor(lv / WOOD_LEVELS);
+          if (done) v.built[id] = done; else delete v.built[id];
+          if (done < b.ages.length && lv % WOOD_LEVELS) v.work[id] = { s: lv % WOOD_LEVELS, got: {} }; else delete v.work[id];
+        }
+        this.broadcast('village', v);
         return;
       }
       if (FREE_LOOK && t === '/building') { // 집 부품(건축재료)·가구를 나무 종류까지 모두 BAG_MAX 개씩
@@ -1904,14 +1917,13 @@ const TEACHER_API = {
   edit: (c, b) => classes.editStudent(c, b.id, b),
   reset: (c, b) => classes.resetKey(c, b.id),
   remove: (c, b) => classes.removeStudent(c, b.id),
-  // 마을 공동 건설: 상태 보기 · 공사 열고 닫기 · 다음 시대로 넘기기 (선생님 판단)
+  // 마을 공동 건설: 상태 보기 · 공사 열고 닫기
   village: (c) => ({ village: villageOf(c.code).v }),
   openBuild: (c, b) => changeVillage(c.code, (v) => {
     if (!Object.hasOwn(BUILDINGS, b.id) || (ALWAYS_OPEN.includes(b.id) && !b.on)) return; // 마을회관·상점·작업장은 닫을 수 없다
     v.open = v.open.filter((id) => id !== b.id);
     if (b.on) v.open.push(b.id);
   }),
-  nextAge: (c) => changeVillage(c.code, (v) => { if (v.age < AGE_MAX) v.age += 1; }, (r, v) => r.broadcast('age', [v.age])),
 };
 // 학급 마을 건설 상태: 마을이 열려 있으면 그 방의 것, 아니면 저장해 둔 것
 function villageOf(code) {
