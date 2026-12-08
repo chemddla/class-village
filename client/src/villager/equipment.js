@@ -1056,13 +1056,16 @@ function twoHandGrip(rig, y, w, dt, aim) {
 // (주먹을 아래팔과 한 줄로 펴고 칼만 손 안에서 돌려 맞추면, 칼이 주먹을 가로지르지 않고 손끝에서 뻗어 나온 것처럼 보인다)
 // 그래서 찌르기처럼 아래팔과 칼이 같은 쪽을 향하면 손목이 새끼손가락 쪽으로 크게 꺾인다
 const WRIST_BEND = 1.3; // 이보다 더 꺾어야 하면 넘친 만큼만 주먹을 팔 쪽으로 되돌린다 (칼끝도 그만큼 덜 겨눠진다)
-function oneHandGrip(rig, w, aim) {
+// s: 쥐는 손 ('R' 오른손 · 'L' 왼손: 쌍둥이 검 왼손 베기). 왼손이면 aim 은 왼쪽으로 뒤집어 둔 값이고, 기억해 두는 값은 따로(…L)
+function oneHandGrip(rig, w, aim, s = 'R') {
   const torso = rig.shoulderR.parent;
-  const sock = rig.rightSocket;
+  const sock = s === 'R' ? rig.rightSocket : rig.leftSocket;
+  const shoulder = rig[`shoulder${s}`], elbow = rig[`elbow${s}`], hand = rig[`hand${s}`];
+  const sx = s === 'R' ? '' : 'L'; // 기억해 두는 값 이름 끝 (오른손은 원래 이름 그대로)
   // tilt: 손 안의 칼 각도를 평소 들고 다니는 각도에서 이만큼 더 앞으로 기울여 쥔다 (찌르기: 손목을 덜 꺾고 칼을 앞으로 겨누게)
   if (aim.tilt) { sock.rotation.x += aim.tilt * w; sock.updateMatrixWorld(true); }
   const torsoQ = torso.getWorldQuaternion(new THREE.Quaternion());
-  const SR = rig.shoulderR.getWorldPosition(V());
+  const SR = shoulder.getWorldPosition(V());
   // body: 방향들이 몸통이 아니라 몸이 서 있는 방향(골반 위 root, 허리를 틀거나 숙이기 전) 기준이고, 손 자리는 지금 어깨에서 뻗은 벡터(arm)
   const frameQ = aim.body ? rig.pelvis.parent.getWorldQuaternion(new THREE.Quaternion()) : torsoQ;
   const P = aim.body
@@ -1079,16 +1082,21 @@ function oneHandGrip(rig, w, aim) {
   // 칼(소켓)의 월드 회전 → 손 안의 칼 각도를 빼면 그 칼을 쥔 주먹의 회전
   // 칼 둘레로 주먹을 돌리는 각: 손가락 쪽이 어깨→손 방향(팔이 뻗은 쪽)에 가장 가깝게 → 손목이 가장 덜 꺾인다
   // 팔꿈치 방향을 정해 둔 동작(fixPole)은 실제 아래팔이 들어오는 쪽(그쪽으로 벌린 팔꿈치 → 손)에 맞춰 주먹을 돌린다
-  const poleW = !aim.pole ? POLE.R.clone().applyQuaternion(torsoQ)
+  const poleW = !aim.pole ? POLE[s].clone().applyQuaternion(torsoQ)
     : V(...aim.pole).normalize().applyQuaternion(aim.body ? frameQ : torsoQ);
   const from = aim.fixPole ? SR.clone().addScaledVector(poleW, 0.09 * torso.getWorldScale(V()).x) : SR;
   const axisW = V(...aim.dir).normalize().applyQuaternion(frameQ);
   const inHand = sock.quaternion.clone().invert(); // 손 안의 칼 각도를 빼는 회전
   // roll: 주먹(손가락 쪽)이 향할 쪽을 동작이 정한다 (몸 기준). 칼 둘레로 주먹을 그쪽으로 돌린다 → 손목이 그쪽으로 꺾인다
   const rollW = aim.roll ? V(...aim.roll).normalize().applyQuaternion(frameQ) : null;
-  const fist = (rollW ? gripQuat(axisW, P, P, up, rollW) : gripQuat(axisW, from, P, up, V())).multiply(inHand);
+  // 왼손: 같은 계산을 좌우로 뒤집은 자리(오른손 자리)에서 하고 나온 칼 방향을 다시 뒤집는다 (그냥 왼쪽 값으로 계산하면 주먹이 칼 둘레로 뒤집혀 쥔다)
+  const nW = V(1, 0, 0).applyQuaternion(frameQ); // 몸의 좌우 축
+  const refl = (v) => v.clone().addScaledVector(nW, -2 * v.dot(nW));
+  const reflQ = (q) => { const r = refl(V(q.x, q.y, q.z)); return new THREE.Quaternion(-r.x, -r.y, -r.z, q.w); };
+  const grip = (axis, a, b, side) => (s === 'R' ? gripQuat(axis, a, b, up, side) : reflQ(gripQuat(refl(axis), refl(a), refl(b), refl(up), refl(side))));
+  const fist = (rollW ? grip(axisW, P, P, rollW) : grip(axisW, from, P, V())).multiply(inHand);
   const P0 = sock.getWorldPosition(V());
-  const Q0 = rig.handR.getWorldQuaternion(new THREE.Quaternion());
+  const Q0 = hand.getWorldQuaternion(new THREE.Quaternion());
   const Pw = P0.lerp(P, w);
   const hq = Q0.clone().slerp(fist, w);
   const wq = 1 - (1 - Math.min(1, w / 0.3)) ** 2; // 꺾이지 않게 (두 손 쥐기와 같은 까닭)
@@ -1099,18 +1107,18 @@ function oneHandGrip(rig, w, aim) {
   if (aim.fixPole) {
     // 정해 둔 굽는 쪽을 앞 장면 자리로 기억해 둔다: 다음 동작에서 팔꿈치 자리를 고를 때 여기서 이어지게 (한 장면 만에 튀지 않게)
     const ax = Pw.clone().sub(SR).normalize();
-    rig.elbowPrev = poleW.clone().addScaledVector(ax, -poleW.dot(ax)).normalize();
-  } else poleUse = elbowPole(rig, Pw, hq, poleW);
+    rig[`elbowPrev${sx}`] = poleW.clone().addScaledVector(ax, -poleW.dot(ax)).normalize();
+  } else poleUse = elbowPole(rig, Pw, hq, poleW, s);
   const pole = poleUse.clone().applyQuaternion(torsoQ.clone().invert());
-  armIK(rig, 'R', Pw, hq, wq, pole);
+  armIK(rig, s, Pw, hq, wq, pole);
   if (aim.fixPole && !rollW) {
     // 팔을 뻗어 본 뒤 실제 아래팔(팔꿈치 → 손목) 방향에 맞춰 주먹을 칼 둘레로 다시 돌리고 다시 뻗는다:
     // 짐작한 팔꿈치 자리로 돌린 주먹은 실제 아래팔과 어긋나, 손목이 필요 이상 꺾여 한계에 걸리고 칼끝이 비껴난다
     for (let n = 0; n < 2; n++) {
-      const E = rig.elbowR.getWorldPosition(V());
-      const Wp = rig.handR.getWorldPosition(V());
-      hq.copy(Q0).slerp(gripQuat(axisW, E, Wp, up, V()).multiply(inHand), w);
-      armIK(rig, 'R', Pw, hq, wq, pole);
+      const E = elbow.getWorldPosition(V());
+      const Wp = hand.getWorldPosition(V());
+      hq.copy(Q0).slerp(grip(axisW, E, Wp, V()).multiply(inHand), w);
+      armIK(rig, s, Pw, hq, wq, pole);
     }
   }
   // 손목 한계: 아래팔에 견줘 손목이 한계보다 꺾였으면 넘친 만큼만 주먹을 팔 쪽으로 되돌리고 다시 뻗는다.
@@ -1118,13 +1126,13 @@ function oneHandGrip(rig, w, aim) {
   const want = hq.clone();
   const limit = (aim.wrist ?? WRIST_BEND) + (1 - w) * 0.4; // aim.wrist: 동작이 정한 손목 한계 (찌르기는 더 꺾는다)
   for (let n = 0; n < 3; n++) {
-    const f = rig.handR.getWorldPosition(V()).sub(rig.elbowR.getWorldPosition(V())).normalize();
+    const f = hand.getWorldPosition(V()).sub(elbow.getWorldPosition(V())).normalize();
     const next = easeWrist(want.clone(), f, limit);
     if (next.angleTo(hq) < 1e-4) break;
     hq.copy(next);
-    armIK(rig, 'R', Pw, hq, 1, pole);
+    armIK(rig, s, Pw, hq, 1, pole);
   }
-  rig.oneFist = hq.clone();
+  rig[`oneFist${sx}`] = hq.clone();
 }
 
 // 한 손 쥐기의 팔꿈치 자리 고르기: 어깨와 손목 자리가 정해지면 팔꿈치는 둘을 잇는 축 둘레의 원 위 어디든 놓일 수 있다.
@@ -1132,13 +1140,14 @@ function oneHandGrip(rig, w, aim) {
 // 손등 쪽으로 젖혀지거나 손바닥 쪽으로 접히지 않는다. 동작이 정한 굽는 쪽(poleW)과 앞 장면의 자리에서 크게 벗어나지 않게 해
 // 팔꿈치가 한 장면 만에 뒤집히지 않게 하고, 팔꿈치를 위로 치켜드는 자리는 피한다. 돌려주는 값은 그 굽는 쪽(월드, 축에 수직)
 const ELBOW_STEPS = 48;
-function elbowPole(rig, grip, hq, poleW) {
-  const S = rig.shoulderR.getWorldPosition(V());
-  const E0 = rig.elbowR.getWorldPosition(V());
+function elbowPole(rig, grip, hq, poleW, s = 'R') {
+  const sx = s === 'R' ? '' : 'L';
+  const S = rig[`shoulder${s}`].getWorldPosition(V());
+  const E0 = rig[`elbow${s}`].getWorldPosition(V());
   const a = S.distanceTo(E0);
-  const b = E0.distanceTo(rig.handR.getWorldPosition(V()));
+  const b = E0.distanceTo(rig[`hand${s}`].getWorldPosition(V()));
   // 손목 자리 = 쥘 곳에서 손 안의 소켓 오프셋만큼 되돌린 곳 (armIK 와 같은 계산)
-  const W = rig.rightSocket.position.clone().multiply(rig.handR.getWorldScale(V())).applyQuaternion(hq).negate().add(grip);
+  const W = (s === 'R' ? rig.rightSocket : rig.leftSocket).position.clone().multiply(rig[`hand${s}`].getWorldScale(V())).applyQuaternion(hq).negate().add(grip);
   const ax = W.clone().sub(S);
   const d = THREE.MathUtils.clamp(ax.length(), Math.abs(a - b) + 1e-4, a + b - 1e-4);
   ax.normalize();
@@ -1152,7 +1161,7 @@ function elbowPole(rig, grip, hq, poleW) {
   const hx = V(1, 0, 0).applyQuaternion(hq);
   const hd = V(0, -1, 0).applyQuaternion(hq);
   const up = V(0, 1, 0).applyQuaternion(rig.shoulderR.parent.getWorldQuaternion(new THREE.Quaternion()));
-  const prev = rig.elbowPrev;
+  const prev = rig[`elbowPrev${sx}`];
   const p = V(), E = V(), f = V();
   const dirAt = (t) => p.copy(u).multiplyScalar(Math.cos(t)).addScaledVector(v, Math.sin(t));
   const costAt = (t) => {
@@ -1178,7 +1187,7 @@ function elbowPole(rig, grip, hq, poleW) {
   const den = c0 - 2 * bestCost + c2;
   const off = den > 1e-9 ? THREE.MathUtils.clamp((c0 - c2) / (2 * den), -0.5, 0.5) : 0;
   const best = dirAt((bi + off) * step).clone();
-  rig.elbowPrev = best;
+  rig[`elbowPrev${sx}`] = best;
   return best;
 }
 
@@ -1215,6 +1224,7 @@ function settleArm(rig, w) {
 export function straightenWrists(rig) {
   // 한 손 쥐기: 충돌 보정이 팔꿈치를 비틀면 거기 매달린 주먹도 같이 돌아 칼끝이 비껴나므로, 쥔 주먹 방향을 되돌려 놓는다
   if (rig.oneFist && (rig.oneHandW ?? 0) > 0.001) blendWorld(rig.handR, rig.oneFist, 1);
+  if (rig.oneFistL && (rig.oneHandWL ?? 0) > 0.001) blendWorld(rig.handL, rig.oneFistL, 1); // 왼손 한 손 쥐기 (쌍둥이 검)
   const w = rig.twoHandW ?? 0;
   if (w < 0.001) return;
   const limit = WRIST_MAX + (1 - w) * 0.4;
@@ -1373,6 +1383,12 @@ export function updateEquipment(rig, root, fx, t, dt, { equipment, action, arrow
   rig.oneHandW = (rig.oneHandW ?? 0) + (w1 - (rig.oneHandW ?? 0)) * (1 - Math.exp(-rate * dt));
   if (rig.oneAim && rig.oneHandW > 0.001) oneHandGrip(rig, rig.oneHandW, rig.oneAim);
   else { rig.oneAim = null; rig.elbowPrev = null; rig.oneFist = null; }
+  // 왼손 한 손 쥐기 (쌍둥이 검 왼손 베기: fx.oneHandL 은 오른손 것을 좌우로 뒤집은 값). 오른손과 따로 쥐고 놓는다
+  if (fx.oneHandL) rig.oneAimL = fx.oneHandL;
+  const w1L = fx.oneHandL ? (fx.oneHandL.w ?? 1) : 0;
+  rig.oneHandWL = (rig.oneHandWL ?? 0) + (w1L - (rig.oneHandWL ?? 0)) * (1 - Math.exp(-(w1L ? 40 : 14) * dt));
+  if (rig.oneAimL && rig.oneHandWL > 0.001) oneHandGrip(rig, rig.oneHandWL, rig.oneAimL, 'L');
+  else { rig.oneAimL = null; rig.elbowPrevL = null; rig.oneFistL = null; }
   // 팔 붙잡기 (단검 2타) · 팔 풀기 (단검 1타 뒤): 한 손 쥐기가 정한 자세 위에 덮어쓴다
   // (기준 자세는 따로 둔다: 붙잡기 → 내리기로 이어질 때 내리기는 붙잡아 움직인 마지막 자세에서 시작해야 한다)
   if (fx.armHold) holdArm(rig, fx.armHold);

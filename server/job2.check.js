@@ -99,7 +99,7 @@ assert.ok(!questClearAll(t, () => {}, 'warrior').some((d) => d.includes('2차'))
 const D = JOB2.dual;
 assert.equal(D.tool, 'twinSword');
 assert.ok(TOOLS.includes('twinSword') && WEAPONS.includes('twinSword'), '쌍둥이 검은 도구이자 무기');
-assert.equal(WEAPON_MULT.twinSword, 0.55);
+assert.equal(WEAPON_MULT.twinSword, 0.8);
 assert.equal(TOOL_DURABILITY.twinSword, 500);
 assert.equal(weaponAtk('twinSword'), 18);
 assert.equal(JOB2_TOOL.twinSword, D);

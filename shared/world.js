@@ -429,8 +429,8 @@ export const JOB2 = {
   dual: { base: 'warrior', name: '쌍검사', icon: '⚔️', weapon: '쌍둥이 검', hold: '양손에 검', look: '빠르게 몰아치는 사람. 작은 피해를 많이, 연달아',
     trait: '몰아치기', traitDesc: '같은 몬스터를 쉬지 않고 맞히면 한 대마다 피해가 3%씩, 최대 30%까지 세져요 · 치명타 확률 +5%p',
     // 2차 무기: tool 손에 드는 번호 이름(TOOLS) · mult 한 대 배수 · atk 더해 주는 공격력 · dura 내구도 · crit 2차 무기를 들면 치명타 확률 더하기
-    // 기본 공격은 한 동작에 오른손·왼손 두 번 (TWIN1 → TWIN2 → TWIN1 …): 목검 두 번 휘두를 때 네 번 벤다
-    tool: 'twinSword', toolName: '쌍둥이 검', mult: 0.55, atk: 18, dura: 500, crit: 0.05, traitReady: true, // traitReady: 특성이 실제로 붙음 (내 정보 창에 '아직 준비 중'을 떼고 보임)
+    // 기본 공격은 목검 1타를 오른손 → 왼손(좌우로 뒤집어) 번갈아 (TWIN1 → TWIN2 → TWIN1 …), 목검보다 조금 빠르게
+    tool: 'twinSword', toolName: '쌍둥이 검', mult: 0.8, atk: 18, dura: 500, crit: 0.05, traitReady: true, // traitReady: 특성이 실제로 붙음 (내 정보 창에 '아직 준비 중'을 떼고 보임)
     // 몰아치기 (DUAL_RUSH): 같은 몬스터를 gap 초 안에 이어 맞힐 때마다 step 씩, max 까지 (10번째부터 최대)
     rush: { step: 0.03, max: 0.3, gap: 1.5 },
     steps: [

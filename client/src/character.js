@@ -500,7 +500,7 @@ export class Character {
     // 휘두르기 궤적: 액션에 trail: [시작, 끝] 이 있으면 그 구간 동안 도구 끝을 따라 부채꼴
     const def = ACTIONS[cur];
     const u = this.villager.progress;
-    if (((def?.trail && u >= def.trail[0] && u <= def.trail[1]) || this.villager.trailOn) && toolEnds(rig, vA, vB)) {
+    if (((def?.trail && u >= def.trail[0] && u <= def.trail[1]) || this.villager.trailOn) && toolEnds(rig, vA, vB, def?.trailL ? 'leftSocket' : 'rightSocket')) {
       this.trail('swing', { life: 0.15, color: 0xfffbe8, alpha: 0.95 }).push(this.time, vA, vB);
       if (cur?.startsWith('net')) {
         this.netPath.push(vB.toArray()); // 잠자리채: 그물 테(채 끝)가 지나간 길
@@ -544,10 +544,11 @@ export class Character {
 // 오른손 도구의 손잡이 쪽(a)과 머리 끝(b)의 세계 좌표. 도구가 없으면 false
 // 끝점은 도구를 처음 볼 때 한 번 재서 기억해 둔다 (소켓 기준 가장 먼 부품까지)
 const inv = new THREE.Matrix4();
-function toolEnds(rig, a, b) {
-  const tool = rig.rightSocket?.children[0];
+// side: 자취를 그릴 손 소켓 (쌍둥이 검 왼손 베기는 leftSocket: 동작의 trailL)
+function toolEnds(rig, a, b, side = 'rightSocket') {
+  const tool = rig[side]?.children[0];
   if (!tool) return false;
-  const sock = rig.rightSocket;
+  const sock = rig[side];
   if (!tool.userData.tipLocal) {
     sock.updateWorldMatrix(true, true);
     inv.copy(sock.matrixWorld).invert();

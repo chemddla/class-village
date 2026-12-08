@@ -1,18 +1,28 @@
 // 쌍검사(2차 전직) 동작: 양손에 쥔 검(equipment.js twinSword)으로 베기 (docs/2차_전직_설계.md 2-3 · 7장)
 // actions.js 가 도우미를 넘겨 ACTIONS 에 더한다 (Object.assign(ACTIONS, dualActions(...))). 다른 2차 직업과 합치기 쉽게 한 파일에 모음.
-// 목검 동작처럼 손 자리를 IK 로 맞추지 않고, 두 팔 관절 각도(FK)로만 휘두른다: 두 손이 함께 움직여야 해서 한 손 IK(fx.oneHand)를 쓰지 않는다.
+// 기본 공격은 목검 1타(한 손 IK)를 오른손·왼손 번갈아 쓰고, 강베기·회전베기는 두 팔이 함께 움직여야 해서 두 팔 관절 각도(FK)로만 휘두른다.
 // 부호 (actions.js 와 같음): 어깨 rx < 0 이면 팔이 앞·위로, 오른팔 rz < 0 · 왼팔 rz > 0 이면 옆으로 벌림 (반대면 몸 앞을 가로지름), 팔꿈치 rx < 0 이면 굽힘
 // 칼은 주먹 속에서 들고 다닐 때 각도(carry) 그대로 아래팔 앞으로 뻗는다 (fx.carry)
+
+// 좌우 뒤집기: 관절 값 이름의 R ↔ L 을 바꾸고, 몸 옆쪽으로 도는 값(ry · rz)과 옆으로 옮기는 값(px)은 부호를 뒤집는다
+const FLIP = new Set(['ry', 'rz', 'px']);
+function mirrorPose(P) {
+  const out = {};
+  for (const [k, v] of Object.entries(P)) {
+    const [joint, prop] = k.split('.');
+    const j = /[RL]$/.test(joint) ? joint.slice(0, -1) + (joint.endsWith('R') ? 'L' : 'R') : joint;
+    out[`${j}.${prop}`] = FLIP.has(prop) ? -v : v;
+  }
+  return out;
+}
+// 한 손 쥐기 겨냥(몸 기준 방향들)을 좌우로: x(오른쪽 - · 왼쪽 +)만 뒤집는다
+const flipX = (v) => v && [-v[0], v[1], v[2]];
+const mirrorAim = (a) => ({ ...a, arm: flipX(a.arm), pos: flipX(a.pos), dir: flipX(a.dir), pole: flipX(a.pole), roll: flipX(a.roll) });
 
 export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTIONS }) {
   // 두 팔 자세 하나: [어깨 rx, 어깨 rz(오른팔 기준, 왼팔은 부호를 뒤집음), 팔꿈치 rx, 손 rx]
   // 손 rx: 주먹 속 칼이 몸 앞 면에서 도는 각도 (두 손 같은 값이면 좌우 대칭). -1.5 바깥 옆 · 0 위 · 1.5 몸 안쪽 옆 · 2.2 안쪽 아래
-  const UP = [-2.0, -0.9, -0.6, -1.0]; // 칼을 바깥 어깨 위로 치켜듦 (칼끝은 바깥 위)
-  const CUT = [-1.3, 0.35, -0.1, 1.6]; // 사선으로 내리벤 순간: 팔을 쭉 펴 몸 앞을 가로지르고 칼은 안쪽 옆으로 눕는다
-  const FOLLOW = [-0.9, 0.55, -0.2, 2.2]; // 관성으로 안쪽 아래까지
   const GUARD = [-0.9, -0.1, -1.0, 0]; // 다음 칼을 기다리며 가슴 앞에 V 자로 세워 듦
-  const LOW = [-0.8, 0.6, -0.5, 2.3]; // 올려 베기 전: 칼을 안쪽 아래로 내려 둠
-  const OUT = [-1.6, -1.05, -0.1, -1.2]; // 바깥 위로 크게 올려 벤 끝
   const REST = [0, -ARM_REST, -0.08, 0];
   // keys: [[u, 자세, 빠르기], …] → 그 팔 관절 값 (왼팔은 rz 부호를 뒤집는다)
   function arm(P, s, u, keys) {
@@ -28,34 +38,20 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
     P['pelvis.ry'] = tw * 0.4;
     P['head.ry'] = -tw * 0.75; // 몸을 틀어도 눈은 앞을
   }
-  // 기본 공격 한 동작 = 오른손 한 번 + 왼손 한 번. 0.55초 동안 0.15·0.31초에 벤다 (main.js 가 0.36초에 다음 동작으로 이음)
-  // → 두 동작(네 번 베기)이 목검 두 번 휘두르는 시간(0.72초)과 같다
-  const HITS = [0.27, 0.56];
-  const D = 0.55;
-  // 1: 오른손 사선 내리베기 → 이어서 왼손 사선 내리베기 (두 칼이 번갈아 X 를 그림)
-  const twinSlash1 = {
-    duration: D, hitAt: HITS, equip: 'twinSword', rate: 60, trail: [0.16, 0.34],
-    fn(u, P, fx) {
-      fx.carry = true;
-      arm(P, 'R', u, [[0, GUARD], [0.14, UP], [0.27, CUT, 'in'], [0.36, FOLLOW, 'out'], [0.62, GUARD], [0.85, GUARD], [1, REST]]);
-      arm(P, 'L', u, [[0, GUARD], [0.2, GUARD], [0.42, UP], [0.56, CUT, 'in'], [0.66, FOLLOW, 'out'], [0.85, GUARD], [1, REST]]);
-      twist(P, kf(u, [0, 0], [0.14, -0.35], [0.27, 0.35, 'in'], [0.42, 0.4], [0.56, -0.35, 'in'], [0.8, -0.15], [1, 0]));
-      crouch(P, kf(u, [0, 0.2], [0.27, 0.35], [0.56, 0.35], [1, 0]));
-      wideStance(P, kf(u, [0, 0.6], [0.2, 0.9], [0.8, 0.9], [1, 0]));
-      P['spine.rx'] += kf(u, [0, 0.05], [0.27, 0.18], [0.42, 0.05], [0.56, 0.18], [1, 0]);
-    },
-  };
-  // 2: 오른손 바깥 위로 올려 베기 → 왼손 바깥 위로 올려 베기 (1 에서 내려 둔 칼을 되받아 올림)
+  // 기본 공격: 목검 기본 공격 1타(swordSlash1)를 오른손 → 왼손(좌우로 뒤집어) 번갈아 (main.js 가 TWIN1 ↔ TWIN2 로 잇는다)
+  // 목검보다 조금 빠르게(SPEED) 휘두르고, 한 대 배수(JOB2.dual.mult)로 목검보다 살짝 센 정도에 맞춘다
+  const SPEED = 0.8; // 목검 1타 길이에 곱함
+  const base = ACTIONS.swordSlash1;
+  const twinSlash1 = { ...base, duration: base.duration * SPEED, equip: 'twinSword' };
   const twinSlash2 = {
-    duration: D, hitAt: HITS, equip: 'twinSword', rate: 60, trail: [0.16, 0.34],
+    ...base, duration: base.duration * SPEED, equip: 'twinSword', trailL: true,
     fn(u, P, fx) {
-      fx.carry = true;
-      arm(P, 'R', u, [[0, FOLLOW], [0.12, LOW], [0.27, OUT, 'in'], [0.36, OUT], [0.62, GUARD], [0.85, GUARD], [1, REST]]);
-      arm(P, 'L', u, [[0, GUARD], [0.18, GUARD], [0.4, LOW], [0.56, OUT, 'in'], [0.66, OUT], [0.85, GUARD], [1, REST]]);
-      twist(P, kf(u, [0, -0.2], [0.14, 0.4], [0.27, -0.4, 'in'], [0.42, -0.45], [0.56, 0.4, 'in'], [0.8, 0.15], [1, 0]));
-      crouch(P, kf(u, [0, 0.3], [0.27, 0.4], [0.56, 0.4], [1, 0]));
-      wideStance(P, kf(u, [0, 0.9], [0.8, 0.9], [1, 0]));
-      P['spine.rx'] += kf(u, [0, 0.1], [0.56, 0.12], [1, 0]);
+      const Q = mirrorPose(P);
+      const f = {};
+      base.fn(u, Q, f);
+      Object.assign(P, mirrorPose(Q));
+      for (const k in f) if (k !== 'oneHand') fx[k] = f[k];
+      if (f.oneHand) fx.oneHandL = mirrorAim(f.oneHand); // 왼손으로 쥐고 휘두른다 (equipment.js oneHandGrip 'L')
     },
   };
   // 강베기: 두 칼을 머리 위로 엇갈려 들고 기를 모았다가(0.24~0.42 떨림) 앞으로 뛰어들며 X 자로 내리벤다 (오른손 → 왼손 바로 뒤, 두 번)

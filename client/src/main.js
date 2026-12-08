@@ -480,7 +480,7 @@ const HIT_DELAY = { [ANIM.SMASH]: 360, [ANIM.SMASH2]: 310, [ANIM.SMASH3]: 390, [
   [ANIM.DAGGER1]: 184, [ANIM.DAGGER2]: 136, [ANIM.DAGGER3]: 207, [ANIM.DAGGER5]: 168, [ANIM.DAGGER4]: 184, // 나무 단검: 짧고 빠르게
   [ANIM.DAGGER_AIR]: 150, [ANIM.DAGGER_AIR2]: 120, [ANIM.DAGGER_DASH2]: 120 / DASH_RATE, [ANIM.DAGGER_SLAM]: (DIVE.raise + DIVE.time / DIVE.rate) * 1000 + 20, [ANIM.DAGGER_DASH]: 360 / DASH_RATE, // 단검 점프 베기 · 내려가며 베기(착지 때) · 대시 베기
   [ANIM.STRIKE_CLUB]: 546, [ANIM.STRIKE_SWORD]: 500, [ANIM.STRIKE_DAGGER]: 260 + DAGGER_CHARGE.sec * 1000,
-  [ANIM.TWIN1]: 150, [ANIM.TWIN2]: 150 }; // 쌍검사: 한 동작에 두 번 (0.15·0.31초) 중 첫 번째 // 강타: 몽둥이(1.02초 × 0.535) · 목검(1초 × 0.5) · 단검(0.62초 × 0.42 + 아래에서 기 모으는 시간)
+  [ANIM.TWIN1]: 226, [ANIM.TWIN2]: 226 }; // 쌍검사: 목검 1타를 0.8배 길이로 (0.48초 × 0.47) // 강타: 몽둥이(1.02초 × 0.535) · 목검(1초 × 0.5) · 단검(0.62초 × 0.42 + 아래에서 기 모으는 시간)
 // 연속 공격: 휘두르는 중에 또 누르면(또는 누르고 있으면) 다음 타로 이어진다. 1타 → 2타 → 3타 → 4타 → 2타 → 3타 → …
 // (3타는 야구 배트처럼 수평으로 크게 휘두르고, 4타는 3타에서 이어지도록 만든 1타. 서로의 끝 자세에서 시작해 끊기지 않는다)
 const NEXT_SWING = { [ANIM.SMASH]: ANIM.SMASH2, [ANIM.SMASH2]: ANIM.SMASH3, [ANIM.SMASH3]: ANIM.SMASH4, [ANIM.SMASH4]: ANIM.SMASH2,
@@ -495,7 +495,7 @@ const COMBO_AT = { [ANIM.SMASH]: 0.47, [ANIM.SMASH2]: 0.405, [ANIM.SMASH3]: 0.55
   // 목검: 칼이 관성 끝까지 간 순간 (손을 놓기 전)
   [ANIM.SLASH1]: 0.384, [ANIM.SLASH2]: 0.335, [ANIM.SLASH3]: 0.558, [ANIM.SLASH4]: 0.384, // 3타는 찌른 자세로 버틴 뒤에 이어진다
   [ANIM.DAGGER1]: 0.322, [ANIM.DAGGER2]: 0.204, [ANIM.DAGGER3]: 0.285, [ANIM.DAGGER5]: 0.24, [ANIM.DAGGER4]: 0.322,
-  [ANIM.TWIN1]: 0.36, [ANIM.TWIN2]: 0.36 }; // 쌍둥이 검: 두 동작(네 번 베기)이 목검 1·2타(0.384 + 0.335초)와 같은 시간 // 단검: 휘두른 끝 자세에 닿자마자
+  [ANIM.TWIN1]: 0.307, [ANIM.TWIN2]: 0.307 }; // 쌍둥이 검: 목검 1타(0.384초)를 0.8배로 빠르게, 오른손 ↔ 왼손 // 단검: 휘두른 끝 자세에 닿자마자
 // 이어 하는 도끼질: 도끼가 나무에 박혀 멈춘 뒤에도 G를 누르고 있으면, 뽑아서 다시 찍는 동작으로 넘어간다
 const NEXT_CHOP = { [ANIM.CHOP]: ANIM.CHOP2, [ANIM.CHOP2]: ANIM.CHOP3, [ANIM.CHOP3]: ANIM.CHOP2,
   [ANIM.MINE]: ANIM.MINE2, [ANIM.MINE2]: ANIM.MINE3, [ANIM.MINE3]: ANIM.MINE2 }; // 곡괭이질도 같은 식으로 이어 찍는다
