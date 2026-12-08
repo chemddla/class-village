@@ -182,7 +182,7 @@ addEventListener('resize', resize);
 resize();
 
 const village = buildVillage(scene, { low: LOW });
-const CAT_GREET_REACH = 2.2; // 고양이에게 이만큼(m) 가까우면 G 가 인사
+const CAT_GREET_REACH = 2.2; // 고양이에게 이만큼(m) 가까우면 G 가 말 걸기
 const catPeople = []; // 고양이가 쳐다볼 캐릭터 (나·다른 학생): 매 장면 같은 배열을 다시 쓴다
 // 마을 공동 건설: 서버가 보내 주는 상태(villageBuild)대로 건물 터를 그리고, 다 지은 건물·새 다리를 막힘 판정에 넣는다
 const buildSites = createBuildSites(scene);
@@ -3530,7 +3530,7 @@ const input = createInput({
         return;
       }
       if (local.actLeft > 0) return;
-      // 고양이 NPC 가까이면 G = 인사: 고양이 쪽으로 돌아서 손을 흔들고, 고양이도 돌아보며 맞인사한다 (서버 catGreet → 고양이를 맡은 화면)
+      // 고양이 NPC 가까이면 G = 말 걸기: 고양이 쪽으로 돌아서 손짓하면, 고양이가 돌아서서 몇 마디 이야기한다 (서버 catGreet → 고양이를 맡은 화면 · 인사는 가까이 가면 고양이가 먼저 한다)
       const cat = catNpcs.nearCat(me.x, me.z, CAT_GREET_REACH);
       if (cat >= 0) {
         const { char } = catNpcs.cats[cat];
