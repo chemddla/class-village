@@ -442,9 +442,11 @@ function greatSword() {
   g.traverse((m) => { if (m.isMesh) m.userData.outlineWidth = 0.004; });
   return grip(g);
 }
-// 대검을 평소 들고 다니는 자세 (몸통 기준 두 손 쥔 자리·칼 방향, +x 가 캐릭터 왼쪽 · +z 가 앞): 칼을 내려 두 손으로 오른 허리 옆에 쥐고 칼끝은 오른쪽 뒤 아래로.
+// 대검을 평소 들고 다니는 자세 (몸통 기준 두 손 쥔 자리·칼 방향, +x 가 캐릭터 왼쪽 · +z 가 앞): 칼을 내려 두 손으로 오른 허리 옆에 쥐고 칼끝은 뒤로 (땅에 닿지 않을 만큼만 아래로).
 // (칼이 다리·엉덩이에 닿으면 몸에서 밀어내는 처리가 칼을 뒤집으므로 몸 바깥쪽으로 비켜 잡는다)
-export const GREAT_GUARD = { pos: [-0.07, 0, 0.06], dir: [-0.48, -0.5, -0.72] };
+// 들고 다닐 때 몸 자세: 오른 어깨를 내리고(몸통을 오른쪽으로 기울임) 몸을 오른쪽으로 조금 틀어 왼손이 오른쪽 아래 자루까지 닿게. 머리는 앞을 본다
+export const GREAT_POSE = { 'spine.rz': 0.16, 'spine.ry': -0.22, 'pelvis.ry': -0.08, 'head.rz': -0.12, 'head.ry': 0.26 };
+export const GREAT_GUARD = { pos: [-0.1, 0, 0.06], dir: [-0.6, -0.22, -0.77], free: true };
 
 function shield() {
   // 왼쪽 아래팔 바깥에 차는 둥근 방패 (면이 손의 +X = 바깥쪽을 향함)
@@ -640,7 +642,7 @@ export const EQUIPMENT = {
   bow: { label: '활', left: bow, back: quiver, carry: [0, 0], carryL: [-0.75, 0.75, 0.2] },
   staff: { label: '마법 지팡이', right: staff, carry: [-0.3, 0] }, // 끝이 앞을 향하게 (살짝 위로)
   // guard: 두 손으로 쥔 채 들고 다니는 자세 (서기·걷기·달리기에서도 두 손으로 쥐고 칼끝을 앞 아래로)
-  greatSword: { label: '나무 대검', right: greatSword, carry: [0, 0], twoHand: GREAT_GRIP, guard: GREAT_GUARD },
+  greatSword: { label: '나무 대검', right: greatSword, carry: [0, 0], twoHand: GREAT_GRIP, guard: GREAT_GUARD, pose: GREAT_POSE },
 };
 const CARRY_ACTIONS = new Set(['idle', 'walk', 'run', 'jump', 'flip', 'roll', 'wave', 'cheer']);
 
@@ -766,6 +768,8 @@ export function makeEquipment(id, stone = false) {
 // stone: 돌로 바꾼 도구·무기면 true
 export function attachEquipment(rig, id, stone = false) {
   const e = EQUIPMENT[id] ?? EQUIPMENT.none;
+  // pose: 들고 다니는 동안(서기·걷기 등) 몸 자세에 더하는 관절 값 (대검: 오른 어깨를 내리고 몸을 오른쪽으로 튼다). 액션 재생기가 읽는다
+  rig.carryPose = e.pose ? (action) => (CARRY_ACTIONS.has(action) ? e.pose : null) : null;
   const R = stone ? stoneMake(id, e.right) : e.right;
   const L = stone ? stoneMake(id, e.left) : e.left;
   for (const [slot, sock, make] of [['R', rig.rightSocket, R], ['L', rig.leftSocket, L]]) {
@@ -1022,7 +1026,8 @@ function twoHandGrip(rig, y, w, dt, aim) {
     P.addScaledVector(pull, hi);
   }
   // 3) 도구와 두 주먹이 몸·머리에 박히면 밀어낸다. 밀어낸 양(몸통 기준)은 부드럽게 따라가게 해 프레임 사이에 튀지 않는다
-  if (rig.colliders) {
+  // aim.free: 손으로 맞춘 자세라 밀어내지 않는다 (대검 평소 자세: 칼이 엉덩이 옆을 스치면 밀어내기가 칼을 뒤집어 버린다)
+  if (rig.colliders && !aim?.free) {
     const tool = sock.children[0];
     const probes = (tool.userData.probes2 ??= [...toolProbes(sock).filter((q) => q.p.z > y - 0.005), { p: V(), rad: 0.03, hand: true }, { p: V(0, 0, y), rad: 0.03, hand: true }]);
     const P1 = P.clone();
