@@ -46,8 +46,8 @@ console.log('지형지물', Object.entries(FIELD_MAP.props.reduce((t, o) => ({ .
 console.log('world.check (들판): ok');
 
 // 깊은 숲 채집: 숲 나무·바위는 들판 다음에 붙고, 숲 안 걸을 수 있는 곳에 놓이며, 쓰러지면 밑동만, 깨지면 지나간다. 도토리는 숲 참나무에만
-import { FOREST_GATHER, TREES_DOWN, STUMPS_GONE, treeWoodKind, rockStone, rollWood, WOOD_BY_ID } from './world.js';
-import { inForest as inForestG, FOREST_MONSTERS as FMON } from './forest.js';
+import { FOREST_GATHER, TREES_DOWN, STUMPS_GONE, treeWoodKind, rockStone, rollWood, WOOD_BY_ID, MUSH_BY_ID, flowerSpotItem, FISH, BUGS, BOB_AHEAD, waterAt } from './world.js';
+import { inForest as inForestG, FOREST_MONSTERS as FMON, FOREST_SPRINGS } from './forest.js';
 {
   const G = FOREST_GATHER;
   assert.equal(G.base.trees, FIELD_MAP.base.trees + FIELD_MAP.trees.length, '숲 나무는 들판 나무 다음');
@@ -80,7 +80,25 @@ import { inForest as inForestG, FOREST_MONSTERS as FMON } from './forest.js';
   assert.ok(G.fruitTrees.length >= 8, '도토리 참나무 수');
   for (const k of G.fruitTrees) assert.equal(G.trees[k].kind, 3, '도토리는 숲 참나무에');
   assert.equal(fruitOf(WORLD.fruitTrees.length - 1), 'acorn');
-  console.log('world.check (깊은 숲 채집): ok', G.trees.length, G.rocks.length, '도토리나무', G.fruitTrees.length);
+  // 버섯: 숲 안, 걸을 수 있는 땅, G 로 따면 버섯 물건
+  assert.ok(G.mush.length >= 40, '버섯 자리 수');
+  for (const [k, f] of G.mush.entries()) {
+    assert.equal(WORLD.flowers[G.base.flowers + k], f, '버섯 자리는 꽃 목록 뒤에');
+    assert.ok(inForestG(f.x, f.z) && !isBlocked(f.x, f.z, 0.2), '버섯은 숲 땅 위');
+    assert.ok(MUSH_BY_ID[flowerSpotItem(f)], '버섯 자리에서는 버섯');
+  }
+  assert.ok(!MUSH_BY_ID[flowerSpotItem(WORLD.flowers[0])] && flowerSpotItem(WORLD.flowers[0]).startsWith('flower_'), '꽃 자리는 그대로 꽃');
+  // 숲 샘: 물속은 못 들어가고, 둑에서 앞으로 던지면 계곡 물고기
+  for (const sp of FOREST_SPRINGS) {
+    assert.ok(isBlocked(sp.x, sp.z), '샘 물속은 못 들어감');
+    const bx = sp.x + sp.water + 0.5, bz = sp.z;
+    assert.ok(!isBlocked(bx, bz), `${sp.name} 둑에 설 수 있음`);
+    assert.equal(waterNear(bx, bz), 'creek');
+    assert.equal(waterAt(bx - BOB_AHEAD, bz), 'creek', '찌가 샘에 떨어짐');
+  }
+  assert.ok(FISH.filter((f) => f.where === 'creek').length >= 5, '계곡 물고기');
+  assert.ok(BUGS.some((b) => b.forest && b.where === 'spring') && BUGS.filter((b) => b.forest).length >= 6, '숲 곤충');
+  console.log('world.check (깊은 숲 채집): ok', G.trees.length, G.rocks.length, '도토리나무', G.fruitTrees.length, '버섯', G.mush.length);
 }
 
 // 마을 몬스터: 도는 길(과 조금 바깥)이 모두 풀밭이고, 광장에서 떨어져 있고, 자리끼리 드문드문 · 둘이 사는 자리는 들판에도 있는 짝

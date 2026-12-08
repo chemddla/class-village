@@ -69,6 +69,14 @@ export const FOREST_DG = {
   eomgom: { ...at(186, -0.9 * Math.PI), r: 9 },
 };
 for (const g of Object.values(FOREST_DG)) { g.x = Math.round(g.x); g.z = Math.round(g.z); g.rot = faceEntry(g); }
+// 숲 샘 둘 (계곡 물고기 낚시 · 물잠자리): 이끼 골짜기 샘 · 반딧불 숲속 샘. 가운데 water m 가 얕은 물 (걸어 들어갈 수 있음), r 은 비워 둔 둘레
+export const FOREST_SPRINGS = [
+  { name: '이끼 샘', ...at(116, -0.84 * Math.PI), r: 8, water: 3.6 },
+  { name: '반딧불 샘', ...at(185, -0.8 * Math.PI), r: 8, water: 3.6 },
+];
+for (const sp of FOREST_SPRINGS) { sp.x = Math.round(sp.x); sp.z = Math.round(sp.z); }
+// 숲 샘 물 위인지 (가장자리 pad m 안쪽까지만)
+export const forestSpringAt = (x, z, pad = 0) => FOREST_SPRINGS.find((sp) => Math.hypot(x - sp.x, z - sp.z) < sp.water - pad) ?? null;
 // 엄마곰의 굴 포탈 뒤 고목 (밑동 반지름 r, 부딪힘)
 export const FOREST_OLD_TREE = { x: FOREST_DG.eomgom.x - Math.sin(FOREST_DG.eomgom.rot) * 4, z: FOREST_DG.eomgom.z - Math.cos(FOREST_DG.eomgom.rot) * 4, r: 1.5 };
 // 흙길: 입구 → 첫 벽 빈틈 → 둘째 벽 빈틈 → 가장 깊은 공터 (굽이치는 꺾은선)
@@ -108,6 +116,7 @@ function generateForest(seed = 20261208) {
     && Math.hypot(x - FOREST_DEEP.x, z - FOREST_DEEP.z) > FOREST_DEEP.r + m
     && Math.hypot(x - FOREST_POND.x, z - FOREST_POND.z) > FOREST_POND.r + m
     && Object.values(FOREST_DG).every((g) => Math.hypot(x - g.x, z - g.z) > g.r + m) // 던전 입구 공터
+    && FOREST_SPRINGS.every((sp) => Math.hypot(x - sp.x, z - sp.z) > sp.r + m) // 샘
     && FOREST_WALLS.every((W) => Math.abs(forestDepth(x, z) - W.r) > 6 + m); // 벽 바로 옆은 비워 빈틈이 막히지 않게
   const free = (x, z, r, list) => list.every((o) => (x - o.x) ** 2 + (z - o.z) ** 2 > (r + o.r) ** 2);
   const rnd = () => ({ x: FOREST.x0 + rand() * (FOREST.x1 - FOREST.x0), z: FOREST.z0 + rand() * (FOREST.z1 - FOREST.z0) });
@@ -126,7 +135,7 @@ function generateForest(seed = 20261208) {
     const { x, z } = rnd();
     const s = 0.95 + rand() * 0.6;
     const r = 0.5 * s;
-    if (forestEdge(x, z) < 2 || !clearOf(x, z, 0.5) || !free(x, z, r + 1.2, thickets) || !free(x, z, r + 3.2, trees)) continue;
+    if (forestEdge(x, z) < 2 || !clearOf(x, z, r + 1) || !free(x, z, r + 1.2, thickets) || !free(x, z, r + 3.2, trees)) continue;
     const deep = forestDepth(x, z) / 230;
     trees.push({ x, z, s, r, look: rand() < 0.3 + deep * 0.4 ? 1 : rand() < 0.5 ? 2 : 0 });
   }
@@ -184,6 +193,7 @@ function placeForestMonsters() {
       if (Math.hypot(x - FOREST_ENTRY.x, z - FOREST_ENTRY.z) < 20) return false; // 포탈 앞은 비운다 (나오자마자 맞지 않게)
       if (FOREST_BOSSES.some((b) => Math.hypot(x - b.x, z - b.z) < b.r + 12)) return false; // 보스 자리 (가장 깊은 공터 · 웅덩이)
       if (Object.values(FOREST_DG).some((g) => Math.hypot(x - g.x, z - g.z) < g.r + 10)) return false; // 던전 입구 공터 (나오자마자 맞지 않게)
+      if (FOREST_SPRINGS.some((sp) => Math.hypot(x - sp.x, z - sp.z) < sp.r + 4)) return false; // 샘 (낚시하다 맞지 않게)
       if (FOREST_WALLS.some((W) => Math.abs(forestDepth(x, z) - W.r) < r + 6)) return false;
       if (forestZone(x, z) !== zi) return false;
       for (let a = 0; a < 16; a++) { // 도는 길 (반지름 r) 과 그 안쪽이 막히지 않게

@@ -3,7 +3,7 @@
 import { inRace, raceBlocked, PLAY_PORTAL } from './race.js';
 import { inArena, arenaBlocked } from './duel.js';
 import { inDungeon, dungeonBlocked, DG_GATE, DUNGEONS } from './dungeon.js';
-import { inForest, forestBlocked, FOREST_ENTRY, addForestCollider, FOREST, forestEdge, forestDepth, forestZone, forestPathDist, FOREST_PATH_HALF, FOREST_DEEP, FOREST_POND, FOREST_DG, FOREST_BOSSES, FOREST_MONSTERS } from './forest.js';
+import { inForest, forestBlocked, FOREST_ENTRY, addForestCollider, FOREST_SPRINGS, forestSpringAt, FOREST, forestEdge, forestDepth, forestZone, forestPathDist, FOREST_PATH_HALF, FOREST_DEEP, FOREST_POND, FOREST_DG, FOREST_BOSSES, FOREST_MONSTERS } from './forest.js';
 
 export const WORLD_SIZE = 240; // 한 변 240m (넓이는 처음 60m 마을의 16배). 바닷가가 가운데에서 약 HALF + 11m 라 들판(z 137m~)과 겹치지 않는 가장 큰 크기
 export const HALF = WORLD_SIZE / 2;
@@ -476,6 +476,14 @@ export const FISH = [
   { id: 'clownfish', name: '흰동가리', where: 'sea', rarity: 'rare', price: 1000, size: 0.5, color: 0xf08a3c },
   { id: 'tuna', name: '참치', where: 'sea', rarity: 'rare', price: 2000, size: 1.6, color: 0x34567a },
   { id: 'whaleshark', name: '고래상어', where: 'sea', rarity: 'legend', price: 8000, size: 2.2, color: 0x56708a },
+  // 깊은 숲 샘(FOREST_SPRINGS)의 계곡 물고기 (where 'creek')
+  { id: 'minnow', name: '버들치', where: 'creek', rarity: 'common', price: 90, size: 0.5, color: 0xa8a070 },
+  { id: 'chubb', name: '갈겨니', where: 'creek', rarity: 'common', price: 110, size: 0.6, color: 0x9fb8a0 },
+  { id: 'kkeokji', name: '꺽지', where: 'creek', rarity: 'uncommon', price: 400, size: 0.75, color: 0x6a7a50 },
+  { id: 'swiri', name: '쉬리', where: 'creek', rarity: 'uncommon', price: 450, size: 0.6, color: 0xd8c890 },
+  { id: 'masu', name: '산천어', where: 'creek', rarity: 'rare', price: 1500, size: 0.95, color: 0xb0a0c8 },
+  { id: 'lenok', name: '열목어', where: 'creek', rarity: 'rare', price: 1800, size: 1.1, color: 0xc08a70 },
+  { id: 'eoreumchi', name: '어름치', where: 'creek', rarity: 'legend', price: 7000, size: 1.2, color: 0x8a9aa8 },
 ];
 export const FISH_BY_ID = Object.fromEntries(FISH.map((f) => [f.id, f]));
 // 물속 그림자 몸길이(m) ↔ 물고기 크기: 큰 그림자면 큰 물고기
@@ -516,6 +524,7 @@ export const REEL_SLACK = 0.3; // 인터넷이 늦게 닿는 만큼 봐주는 �
 // 이 자리에서 낚시할 수 있는 물: 'river' · 'sea' · null (강둑·바닷가 가까이에 서 있어야 함)
 export function waterNear(x, z) {
   if (z < ROOMS_Z) return null; // 집 안 (바다 너머라 바다로 잘못 셈)
+  if (inForest(x, z)) return FOREST_SPRINGS.some((sp) => Math.hypot(x - sp.x, z - sp.z) - sp.water < CAST_REACH) ? 'creek' : null; // 깊은 숲 샘: 계곡 물고기
   if (inField(x, z)) return Math.hypot(x - FIELD_POND.x, z - FIELD_POND.z) - FIELD_POND.r < CAST_REACH ? 'river' : null; // 들판 연못: 민물고기(강과 같은 물고기)
   const river = Math.min(Math.abs(z - riverCenterZ(x)) - RIVER_HALF_WIDTH, lakeDist(x, z)); // 호수도 민물
   const sea = shoreN(x, z) - islandN(x, z);
@@ -526,6 +535,7 @@ export function waterNear(x, z) {
 
 // 강·호수·바다(들판 연못)에서 m 안쪽인가 (물가에 걸쳐 보이면 안 되는 것을 놓을 때)
 export function nearWater(x, z, m) {
+  if (inForest(x, z)) return FOREST_SPRINGS.some((sp) => Math.hypot(x - sp.x, z - sp.z) - sp.water < m);
   if (inField(x, z)) return Math.hypot(x - FIELD_POND.x, z - FIELD_POND.z) - FIELD_POND.r < m;
   return Math.abs(z - riverCenterZ(x)) - RIVER_HALF_WIDTH < m || lakeDist(x, z) < m || shoreN(x, z) - islandN(x, z) < m;
 }
@@ -535,6 +545,7 @@ export const BOB_AHEAD = 0.95 * 1.7;
 // 찌가 떨어진 자리의 물: 'river' · 'sea' · null (물이 아니면 던질 수 없음)
 export function waterAt(x, z) {
   if (z < ROOMS_Z) return null;
+  if (inForest(x, z)) return forestSpringAt(x, z, 0.15) ? 'creek' : null;
   if (inField(x, z)) return Math.hypot(x - FIELD_POND.x, z - FIELD_POND.z) < FIELD_POND.r - 0.15 ? 'river' : null;
   if (shoreN(x, z) - islandN(x, z) < 0.15) return 'sea'; // 물가(파도가 닿는 곳)부터 바다
   if (Math.abs(z - riverCenterZ(x)) < RIVER_HALF_WIDTH - 0.15) return 'river';
@@ -1097,13 +1108,25 @@ function generateForestGather(seed = 20261213) {
     rocks.push(rock);
     all.push(rock);
   }
+  // 버섯 자리: 나무·바위 사이 숲 땅에 무리 지어 (어귀 느타리·표고 · 골짜기 표고·싸리·느타리 · 반딧불 숲속은 거의 빛버섯)
+  const mush = [];
+  const MZ = [['mush_oyster', 'mush_shiitake'], ['mush_shiitake', 'mush_coral', 'mush_oyster'], ['mush_glow', 'mush_glow', 'mush_glow', 'mush_coral']];
+  for (let i = 0; i < 8000 && mush.length < 72; i++) {
+    const c = mush.length % 4 ? mush[mush.length - 1] : null; // 넷씩 한 무리
+    const p = c ? { x: c.x + (rand() * 2 - 1) * 1.4, z: c.z + (rand() * 2 - 1) * 1.4 } : rnd();
+    if (!ok(p.x, p.z, 0.25, all)) { if (c && rand() < 0.2) mush.length -= mush.length % 4; continue; }
+    if (mush.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < 0.7)) continue;
+    const list = MZ[Math.max(0, forestZone(p.x, p.z))];
+    mush.push({ x: p.x, z: p.z, c: 0, s: 0.8 + rand() * 0.4, m: c ? c.m : list[Math.floor(rand() * list.length)] });
+  }
   // 도토리 참나무: 어귀·골짜기 숲 참나무 셋에 하나 (입구에서 가까운 것부터 12그루)
   const fruitTrees = trees.map((t, i) => ({ i, t })).filter(({ t }) => t.kind === 3 && forestZone(t.x, t.z) <= 1)
     .sort((a, b) => forestDepth(a.t.x, a.t.z) - forestDepth(b.t.x, b.t.z)).filter((_, k) => k % 3 === 0).slice(0, 12).map((o) => o.i);
-  return { trees, rocks, fruitTrees };
+  return { trees, rocks, fruitTrees, mush: mush.slice(0, mush.length - (mush.length % 4)) };
 }
 export const FOREST_GATHER = generateForestGather();
-FOREST_GATHER.base = { trees: WORLD.trees.length, rocks: WORLD.rocks.length, fruit: WORLD.fruitTrees.length };
+FOREST_GATHER.base = { trees: WORLD.trees.length, rocks: WORLD.rocks.length, fruit: WORLD.fruitTrees.length, flowers: WORLD.flowers.length };
+WORLD.flowers.push(...FOREST_GATHER.mush);
 WORLD.fruitTrees.push(...FOREST_GATHER.fruitTrees.map((k) => FOREST_GATHER.base.trees + k));
 WORLD.trees.push(...FOREST_GATHER.trees);
 WORLD.rocks.push(...FOREST_GATHER.rocks);
@@ -1154,7 +1177,7 @@ export function isBlocked(x, z, radius = PLAYER_RADIUS) {
   if (z < ROOMS_Z) return BUILT_HOOK.room ? BUILT_HOOK.room(x, z, radius) : true;
   if (inRace(x, z)) return raceBlocked(x, z, radius);
   if (inDungeon(x, z)) return dungeonBlocked(x, z, radius); // 들판 던전 (들판과 z 가 같아 들판보다 먼저 본다)
-  if (inForest(x, z)) return forestBlocked(x, z, radius) || forestGatherBlocked(x, z, radius); // 깊은 숲 (들판과 z 가 같아 들판보다 먼저 본다)
+  if (inForest(x, z)) return forestBlocked(x, z, radius) || forestGatherBlocked(x, z, radius) || !!forestSpringAt(x, z, -radius * 0.3); // 깊은 숲 (들판과 z 가 같아 들판보다 먼저 본다)
   if (inField(x, z)) return fieldBlocked(x, z, radius);
   if (islandN(x, z) > shoreN(x, z) - BEACH.walk) return true; // 바다
   if (lakeDist(x, z) < radius * 0.3) return true; // 호수
@@ -1322,6 +1345,15 @@ export const BUGS = [
   { id: 'emperordragonfly', name: '왕잠자리', rarity: 'rare', move: 'fly', where: 'river', model: 'dragonfly', price: 900, color: 0x3d8fd0, color2: 0xe9f6ff, size: 1.3 },
   { id: 'morpho', name: '모르포나비', rarity: 'legend', move: 'fly', model: 'butterfly', price: 5000, color: 0x2a7fe0, color2: 0x0d2550, size: 1.35 },
   { id: 'goldbeetle', name: '황금풍뎅이', rarity: 'legend', move: 'tree', model: 'goldbeetle', price: 6000, color: 0xe6b83a, color2: 0x8a6a1a, size: 1.05 },
+  // 깊은 숲에만 나오는 곤충 (forest: true · 'tree' 는 숲 채집 나무 줄기에, where 'spring' 은 숲 샘 위)
+  { id: 'mtswallowtail', name: '산호랑나비', rarity: 'common', forest: true, move: 'fly', model: 'butterfly', price: 150, color: 0xf6dc5a, color2: 0x232323, size: 1.1 },
+  { id: 'katydid', name: '여치', rarity: 'common', forest: true, move: 'ground', model: 'hopper', price: 140, color: 0x5fa83a, color2: 0x3f7a28, size: 1.05 },
+  { id: 'damselfly', name: '물잠자리', rarity: 'uncommon', forest: true, move: 'fly', where: 'spring', model: 'dragonfly', price: 450, color: 0x2a6a4a, color2: 0x202020, size: 0.9 },
+  { id: 'purpleemperor', name: '왕오색나비', rarity: 'uncommon', forest: true, move: 'fly', model: 'butterfly', price: 500, color: 0x5a3a8a, color2: 0xf0f0ff, size: 1.25 },
+  { id: 'widestag', name: '넓적사슴벌레', rarity: 'uncommon', forest: true, move: 'tree', model: 'stag', price: 600, color: 0x1e1410, color2: 0x0f0a08, size: 1.35 },
+  { id: 'jewelbeetle', name: '비단벌레', rarity: 'rare', forest: true, move: 'tree', model: 'goldbeetle', price: 2200, color: 0x2fa86a, color2: 0xd04a6a, size: 1.0 },
+  { id: 'kingstag', name: '왕사슴벌레', rarity: 'rare', forest: true, move: 'tree', model: 'stag', price: 2500, color: 0x241812, color2: 0x120c08, size: 1.5 },
+  { id: 'goldstag', name: '황금 사슴벌레', rarity: 'legend', forest: true, move: 'tree', model: 'stag', price: 9000, color: 0xe6b83a, color2: 0x8a6a1a, size: 1.4 },
 ];
 export const BUG_BY_ID = Object.fromEntries(BUGS.map((b) => [b.id, b]));
 // 희귀도별로 얼마나 잘 도망가는지: run 달려서 이만큼 안에 오면 · walk 걸어서 이만큼 안에 오면 (m, 0 이면 안 도망감) · miss 헛손질에 놀라 도망감
@@ -1337,6 +1369,7 @@ export const BUG_SHY = {
 };
 export const NET_CATCH = 0.42; // 그물 테가 지나간 길에서 이만큼 안에 있던 곤충이 잡힌다 (m)
 export const NET_ROOM = 3.2; // 휘두른 길은 캐릭터 둘레 이만큼 안이어야 믿는다 (m)
+export const FOREST_BUG_COUNT = 40; // 깊은 숲에 늘 있는 숲 곤충 수
 export const BUG_COUNT = 150; // 마을·들판에 늘 있는 곤충 수 (둘에 하나쯤 들판)
 // 곤충이 머무를 수 있는 풀밭: 갈 수 있는 곳이면서 광장·길·모래사장·강에서 떨어진 곳
 export function onGrass(x, z) {
@@ -1568,6 +1601,17 @@ export const FLOWER_ITEMS = [
   ...['tulip', 'cosmos', 'pansy'].flatMap((sp) => Object.keys(FLOWER_COLORS).map((c) => flowerItem(sp, c))),
 ];
 export const FLOWER_BY_ID = Object.fromEntries(FLOWER_ITEMS.map((f) => [f.id, f]));
+// 깊은 숲 버섯: 숲 땅에 난 버섯 자리(WORLD.flowers 뒤에 m 을 단 자리)를 맨손 G 로 딴다 (꽃 꺾기와 같은 길, 다시 나기까지 FLOWER_REGROW)
+// 꽃 묶음·심기에는 안 들어간다. glow: 반딧불 숲속의 빛나는 버섯 (그림이 스스로 빛남)
+export const MUSHROOMS = [
+  { id: 'mush_oyster', name: '느타리버섯', rarity: 'common', color: 0xd8cfc0, cap: 0xc9bca6, price: 40 },
+  { id: 'mush_shiitake', name: '표고버섯', rarity: 'common', color: 0x8a5a3a, cap: 0x7a4a2c, price: 50 },
+  { id: 'mush_coral', name: '싸리버섯', rarity: 'uncommon', color: 0xf0c060, cap: 0xf2c25a, price: 160 },
+  { id: 'mush_glow', name: '빛버섯', rarity: 'uncommon', glow: true, color: 0x7fe8e0, cap: 0x5fd8e8, price: 220 },
+];
+export const MUSH_BY_ID = Object.fromEntries(MUSHROOMS.map((m) => [m.id, m]));
+// 꽃 자리 하나에서 나오는 물건 id (버섯 자리면 버섯)
+export const flowerSpotItem = (f) => (f.m ?? FLOWER_ITEMS[f.c % FLOWER_ITEMS.length].id);
 export const PICK_FLOWER_REACH = 1.8; // 꽃을 꺾을 수 있는 거리 (m)
 export const FLOWER_REGROW = 180; // 꺾은 꽃이 다시 피기까지 (초)
 // 꽃씨: 심으면 그 꽃으로 자란다 (seed_튤립_색). shop: 상점에서 파는 씨앗 (나머지 색은 교배로 얻은 꽃을 삽으로 파서 옮겨 심는다)
@@ -1694,7 +1738,7 @@ export function terrainH(x, z) {
 {
   let seed = 20261130;
   const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-  const villageN = WORLD.flowers.length - FIELD_MAP.flowers.length;
+  const villageN = FOREST_GATHER.base.flowers - FIELD_MAP.flowers.length; // 마을 꽃 수 (뒤에 들판 꽃 · 숲 버섯 자리가 붙어 있다)
   const add = [];
   for (let k = 0; k < 16; k++) {
     const a = (k / 16) * Math.PI * 2 + rand() * 0.3;
@@ -1713,6 +1757,7 @@ export function terrainH(x, z) {
     }
   }
   WORLD.flowers.splice(villageN, 0, ...add);
+  FOREST_GATHER.base.flowers += add.length; // 장미를 앞에 끼워 넣어 숲 버섯 자리 번호가 그만큼 밀렸다
 }
 
 // ── 선물 풍선 ── 마을 하늘에 every 초마다 선물 상자를 매단 풍선이 한 개씩 떠서 천천히 가로질러 간다 (life 초 동안).

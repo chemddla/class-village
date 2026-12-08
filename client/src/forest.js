@@ -2,7 +2,7 @@
 // 여기서는 땅(구역마다 색) · 둘레 숲 · 덤불 덩이 · 띄엄띄엄 선 나무 · 풀 · 버섯 · 반딧불 숲속의 빛나는 버섯 · 포탈만 그린다
 // 숲 안에 있을 때만 보인다 (main.js showForest)
 import * as THREE from 'three';
-import { FOREST, FOREST_EDGE, FOREST_MID, FOREST_MAP, FOREST_WALLS, forestEdge, forestDepth, forestPathDist, FOREST_PATH_HALF, FOREST_ENTRY, FOREST_POND, POND_R, FOREST_OLD_TREE } from '../../shared/forest.js';
+import { FOREST, FOREST_EDGE, FOREST_MID, FOREST_MAP, FOREST_WALLS, forestEdge, forestDepth, forestPathDist, FOREST_PATH_HALF, FOREST_ENTRY, FOREST_POND, POND_R, FOREST_OLD_TREE, FOREST_SPRINGS } from '../../shared/forest.js';
 import { PORTALS } from '../../shared/world.js';
 import { toon, windToon, basic, vertexColorToon, addOutline, instancedCells, tiled, cullMesh, paint } from './materials.js';
 import { snowGround } from './village.js';
@@ -75,6 +75,13 @@ function buildGround(low) {
     c.lerp(MUD, smooth(POND_R + 1.6 - pd, 0, 1) * 0.8);
     c.lerp(WATER, smooth(POND_R - pd, -0.2, 0.4));
     c.lerp(WATER_IN, smooth(POND_R - 2 - pd, 0, 2));
+    for (const sp of FOREST_SPRINGS) { // 숲 샘 (계곡 물고기 낚시): 이끼 낀 둑 + 맑은 물
+      const sd = Math.hypot(x - sp.x, z - sp.z) + (noise(x * 2 + 7, z * 2) - 0.5) * 0.8;
+      if (sd > sp.water + 3) continue;
+      c.lerp(MUD, smooth(sp.water + 1.2 - sd, 0, 1) * 0.6);
+      c.lerp(WATER, smooth(sp.water - sd, -0.2, 0.4));
+      c.lerp(WATER_IN, smooth(sp.water - 1.6 - sd, 0, 1.6));
+    }
     colors.set([c.r, c.g, c.b], i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));

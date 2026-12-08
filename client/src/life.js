@@ -1,5 +1,6 @@
 // 생활 행동: 생활 대상(곤충·나무·바위·물가·꽃) 앞에서 G 를 누르면, 손에 무엇을 들었든 그 일에 맞는 도구를 꺼내 들고 한다
 import * as THREE from 'three';
+import { FOREST_SPRINGS } from '../../shared/forest.js';
 import { BALLOON, WORLD, TREES_DOWN, LIFE_SPOTS, RIVER_HALF_WIDTH, riverCenterZ, ANIM, waterNear, waterAt, BOB_AHEAD, inField, FIELD_POND, ROCKS_GONE, FLOWERS_GONE, MINE_REACH } from '../../shared/world.js';
 import { toon, swayToon, addOutline } from './materials.js';
 import { roundCanopy, trunkGeometry, seasonLeaves } from './village.js';
@@ -73,7 +74,8 @@ export function findTarget(tool, x, z, spots) {
     }
   } else if (tool === 'rod') {
     const where = waterNear(x, z);
-    if (where === 'river' && inField(x, z)) near(FIELD_POND.x, FIELD_POND.z, FIELD_POND.r); // 들판 연못
+    if (where === 'creek') { const sp = FOREST_SPRINGS.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a)); near(sp.x, sp.z, sp.water); } // 깊은 숲 샘
+    else if (where === 'river' && inField(x, z)) near(FIELD_POND.x, FIELD_POND.z, FIELD_POND.r); // 들판 연못
     else if (where === 'river') near(x, riverCenterZ(x), RIVER_HALF_WIDTH);
     else if (where === 'sea') near(x, z, -0.1); // 바닷가: 예전처럼 거리 0.1m 로 셈 (방향은 아래에서 정함)
     // 찌가 실제로 물에 떨어지는 방향들의 한가운데를 보고 던진다 (해안선이 구불구불해서 섬 바깥쪽이 모래일 수 있다)

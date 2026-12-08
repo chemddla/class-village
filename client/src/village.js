@@ -4,11 +4,11 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import {
   WORLD, HALF, LAKES, lakeEdge, lakeDist, MEADOWS, terrainH, PLOTS, plotSign, HOUSE_LOTS, HOUSE_LOT, ROADS, onRoad, inPlaza, BRIDGE, SPAWN, PLAZA, PLAZA_PAVED, RIVER_HALF_WIDTH, RIVER_BANK_CLEAR, riverCenterZ,
   islandN, shoreN, islandRadius, BEACH, FISH, FISH_APPROACH, LURE_HESITATE, NIBBLE_MS, shadowLen, rollFish, NOTICE,
-  fruitOf, FIELD_POND, inField, FRUIT_MAX, PORTALS, WOOD_BY_ID, LIFE_SPOTS, STONE_BY_ID, rockStone, DIG_HOLE, ROCKS_GONE, TREES_DOWN,
+  fruitOf, FIELD_POND, MUSHROOMS, inField, FRUIT_MAX, PORTALS, WOOD_BY_ID, LIFE_SPOTS, STONE_BY_ID, rockStone, DIG_HOLE, ROCKS_GONE, TREES_DOWN,
   FOSSIL_BY_ID, FLOWER_BY_ID, SEED_BY_ID, FLOWER_COLORS, WILD_ROSE_COLORS, balloonAt, BUG_BY_ID, GIFT_TIERS, giftTier,
 } from '../../shared/world.js';
 import { LOOT_BY_ID, dgBoxDiff, dgBoxKind } from '../../shared/loot.js';
-import { inForest } from '../../shared/forest.js';
+import { inForest, FOREST_SPRINGS } from '../../shared/forest.js';
 import { CRAFT_BY_ID } from '../../shared/ages.js';
 import { buildPortal } from './portal.js';
 import { cumulusGeometry, WIND, windGust } from './clouds.js';
@@ -921,6 +921,51 @@ function grassy(x, z) {
 }
 
 // 바람에 살랑이는 들꽃 (줄기·꽃송이 InstancedMesh 2개로 한 번에 그림)
+// 깊은 숲 버섯 (WORLD.flowers 뒤 m 을 단 자리, 맨손 G 로 딴다): 줄기 + 둥근 갓, 종류마다 색. 빛버섯은 스스로 빛나는 재질
+// 딴 버섯은 크기 0 으로 숨겼다가 다시 나면 되돌린다 (setGone, 꽃과 같은 번호)
+function buildMushrooms(group) {
+  const all = WORLD.flowers;
+  const spots = all.map((f, i) => ({ f, i })).filter(({ f }) => f.m);
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const sc = new THREE.Vector3();
+  const pos = new THREE.Vector3();
+  const Y = new THREE.Vector3(0, 1, 0);
+  const geoOf = (M) => {
+    const coral = M.id === 'mush_coral';
+    const parts = coral
+      ? [0, 1, 2, 3, 4].map((k) => tint(new THREE.ConeGeometry(0.035, 0.2, 5).translate(Math.cos(k * 1.3) * 0.04, 0.1, Math.sin(k * 1.3) * 0.04), M.cap, (c, x, y) => c.multiplyScalar(0.8 + y * 1.6))) // 싸리버섯: 가지가 갈라진 산호 모양
+      : [
+        tint(new THREE.CylinderGeometry(0.03, 0.04, 0.14, 7).translate(0, 0.07, 0), 0xf4ead6),
+        tint(new THREE.SphereGeometry(0.1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, M.id === 'mush_oyster' ? 0.45 : 0.7, 1).translate(0, 0.13, 0), M.cap, (c, x, y) => c.multiplyScalar(0.85 + (y - 0.13) * 3)),
+      ];
+    return mergeGeometries(parts);
+  };
+  const glowMat = basic(0xffffff, { vertexColors: true });
+  const mat = toon(0xffffff, { vertexColors: true });
+  const at = [];
+  for (const M of MUSHROOMS) {
+    const list = spots.filter(({ f }) => f.m === M.id);
+    if (!list.length) continue;
+    const pose = (k) => {
+      const { f } = list[k];
+      q.setFromAxisAngle(Y, (f.x * 7.3 + f.z * 3.1) % 6.28);
+      return m.compose(pos.set(f.x, 0, f.z), q, sc.setScalar(f.s * 1.6));
+    };
+    const geo = geoOf(M);
+    const slot = instancedCells(group, list.map((o) => o.f), (n) => { const mesh = new THREE.InstancedMesh(geo, M.glow ? glowMat : mat, n); return M.glow ? mesh : addOutline(mesh, 0.02); },
+      (mesh, j, k) => mesh.setMatrixAt(j, pose(k)), { tall: 0, near: 8, far: 30, cell: 15 });
+    list.forEach(({ i }, k) => { at[i] = [slot[k], () => pose(k)]; });
+  }
+  return {
+    setGone(i, on) {
+      if (!at[i]) return;
+      const [{ mesh, j }, place] = at[i];
+      mesh.setMatrixAt(j, on ? m.makeScale(0, 0, 0) : place());
+      mesh.instanceMatrix.needsUpdate = true;
+    },
+  };
+}
 function buildMeadow(group, { low = false } = {}) {
   const rand = seeded(20261119);
   const m = new THREE.Matrix4();
@@ -932,7 +977,7 @@ function buildMeadow(group, { low = false } = {}) {
   // 저절로 피는 꽃 (WORLD.flowers, 맨손 G로 꺾는다): c 0 은 민들레(들판), 1~4 는 장미(마을 · 광장 둘레 무리).
   // 민들레는 일곱에 하나가 하얀 솜털 씨앗이 된 민들레
   const all = WORLD.flowers;
-  const flowers = all.filter((f) => f.c === 0);
+  const flowers = all.filter((f) => f.c === 0 && !f.m); // 숲 버섯 자리(m)는 buildMushrooms 가 그린다
   const roses = all.filter((f) => f.c > 0);
   const puff = (i) => i % 7 === 3;
   const yellow = [0xffd23f, 0xffdc4f, 0xffc93a].map((c) => new THREE.Color(c));
@@ -2730,6 +2775,7 @@ function buildFishShadows(group) {
   for (let i = 0; i < 140; i++) fish.push(make('sea', SEA_Y + 0.003)); // 섬 둘레가 길어서 넉넉히
   for (let i = 0; i < 7; i++) fish.push(make('river', -0.06, FIELD_POND)); // 들판 연못 (민물고기, 물 높이 -0.07 바로 위)
   for (const l of LAKES) for (let i = 0; i < Math.round(l.r * 0.9); i++) fish.push(make('river', -0.06, { x: l.x, z: l.z, r: l.r * 0.85 })); // 숲속 호수 (민물고기)
+  for (const sp of FOREST_SPRINGS) for (let i = 0; i < 5; i++) fish.push(make('creek', 0.012, { x: sp.x, z: sp.z, r: sp.water })); // 깊은 숲 샘 (계곡 물고기, 물은 땅에 칠한 색이라 땅 바로 위)
   const showFish = (f, on) => { for (const m of f.parts) m.visible = on; };
   return {
     // 찌(bx, bz)를 입 앞에 둔 물고기 (입에서 NOTICE.dist 안, 헤엄치는 방향에서 NOTICE.angle 안) 중 가장 가까운 것
@@ -3127,6 +3173,7 @@ export function buildVillage(scene, { low = false } = {}) {
   const balloons = buildBalloons(live);
   const shots = buildShots(live);
   const meadow = buildMeadow(into, { low });
+  const mushrooms = buildMushrooms(into);
   const plotLabels = {}; // 건물 터 id → 이름표
   buildPlots(group, labels, plotLabels);
   if (PLAZA_PAVED) buildPlaza(group);
@@ -3191,7 +3238,7 @@ export function buildVillage(scene, { low = false } = {}) {
     removeDrop: drops.remove,
     shakeRock: rocks.shake,
     setRockGone: rocks.setGone,
-    setFlowerGone: meadow.setGone, // 꺾여서 다시 피기를 기다리는 꽃
+    setFlowerGone: (i, on) => { meadow.setGone(i, on); mushrooms.setGone(i, on); }, // 꺾여서 다시 피기를 기다리는 꽃 · 딴 버섯
     holes, // 삽으로 판 구덩이 (서버 상태를 따라 그림)
     plants, // 구덩이에 심은 과일·꽃 (서버 상태를 따라 그림)
     fossilMarks, // 화석 자리 (땅의 금)
