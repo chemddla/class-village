@@ -444,9 +444,10 @@ function greatSword() {
 }
 // 대검을 평소 들고 다니는 자세 (몸통 기준 두 손 쥔 자리·칼 방향, +x 가 캐릭터 왼쪽 · +z 가 앞): 칼을 내려 두 손으로 오른 허리 옆에 쥐고 칼끝은 뒤로 (땅에 닿지 않을 만큼만 아래로).
 // (칼이 다리·엉덩이에 닿으면 몸에서 밀어내는 처리가 칼을 뒤집으므로 몸 바깥쪽으로 비켜 잡는다)
-// 들고 다닐 때 몸 자세: 오른 어깨를 내리고(몸통을 오른쪽으로 기울임) 몸을 오른쪽으로 조금 틀어 왼손이 오른쪽 아래 자루까지 닿게. 머리는 앞을 본다
-export const GREAT_POSE = { 'spine.rz': 0.16, 'spine.ry': -0.22, 'pelvis.ry': -0.08, 'head.rz': -0.12, 'head.ry': 0.26 };
-export const GREAT_GUARD = { pos: [-0.1, 0, 0.06], dir: [-0.6, -0.22, -0.77], free: true };
+// 들고 다닐 때 몸 자세: 허리를 오른쪽 옆으로 숙여 오른 어깨를 내리고 몸을 오른쪽으로 크게 튼다. 머리는 앞을 본다
+// 어깨도 내리고 왼 어깨는 앞으로 내밀어, 오른팔을 곧게 늘어뜨린 채 왼손이 오른쪽 아래 자루까지 닿게 한다
+export const GREAT_POSE = { 'spine.rz': 0.35, 'spine.ry': -0.6, 'pelvis.ry': -0.25, 'head.rz': -0.25, 'head.ry': 0.75, 'shoulderR.py': -0.04, 'shoulderL.py': -0.08, 'shoulderL.pz': 0.08 };
+export const GREAT_GUARD = { pos: [-0.06, -0.16, 0.03], dir: [-0.5, 0.1, -0.86], free: true, sideR: [0, -1, 0], reachR: 0.25 };
 
 function shield() {
   // 왼쪽 아래팔 바깥에 차는 둥근 방패 (면이 손의 +X = 바깥쪽을 향함)
@@ -1004,7 +1005,9 @@ function twoHandGrip(rig, y, w, dt, aim) {
     // 1') 액션이 정한 자리·방향 그대로 (몸통을 틀면 함께 돈다). 오른손도 팔이 오는 쪽에 맞춰 자루를 감싼다
     P.copy(torso.localToWorld(V(...aim.pos)));
     const axisW = V(...aim.dir).normalize().applyQuaternion(torsoQ);
-    Q.copy(gripQuat(axisW, SR, P, up, inward.R)).multiply(sock.quaternion);
+    // aim.sideR: 오른손이 자루로 들어오는 방향을 직접 정한다 (몸통 기준). 대검 평소 자세는 아래로: 팔을 곧게 늘어뜨린 채 주먹이 자루를 위에서 감싼다
+    const sideR = aim.sideR ? V(...aim.sideR).normalize().applyQuaternion(torsoQ) : inward.R;
+    Q.copy(gripQuat(axisW, SR, P, up, sideR)).multiply(sock.quaternion);
     // twist: 도구를 자루 둘레로 더 돌린다 (삽날을 눕혀 흙을 뜰 때)
     if (aim.twist) Q.premultiply(new THREE.Quaternion().setFromAxisAngle(axisW, aim.twist));
   } else {
@@ -1014,7 +1017,9 @@ function twoHandGrip(rig, y, w, dt, aim) {
   }
   // 2) 팔이 안 닿으면 가슴 앞으로 당긴다 (닿는 데까지만: 이분법으로 찾아 조금씩 변한다)
   const reach = 0.196 * scale;
-  const far = (p0) => Math.max(SR.distanceTo(p0), SL.distanceTo(V(0, 0, y * scale).applyQuaternion(Q).add(p0))) - reach;
+  // aim.reachR: 오른손이 닿는 거리를 따로 (주먹을 아래로 늘어뜨려 쥐면 팔을 곧게 편 만큼 더 멀리 닿는다 · 대검 평소 자세)
+  const reachR = (aim?.reachR ?? 0.196) * scale;
+  const far = (p0) => Math.max(SR.distanceTo(p0) - reachR, SL.distanceTo(V(0, 0, y * scale).applyQuaternion(Q).add(p0)) - reach);
   if (far(P) > 0) {
     const chest = torso.localToWorld(V(0, rig.shoulderL.position.y - 0.04, 0.13));
     const pull = chest.sub(P.clone().add(grip2()).multiplyScalar(0.5));
