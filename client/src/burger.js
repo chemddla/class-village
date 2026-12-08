@@ -7,6 +7,7 @@ import {
   grade, GRADE_NAME, makeOrder, patienceAt, nextGuestAt, judge, burgerPoints,
 } from '../../shared/burger.js';
 
+const TRAY_MAX = 4; // 보관 접시 칸
 const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
 // 익기 → 색: 날것 → 노릇 → 탐
 const COLORS = { bun: [[246, 222, 170], [214, 148, 62], [70, 40, 20]], bacon: [[240, 150, 150], [184, 72, 46], [58, 30, 18]] };
@@ -63,7 +64,7 @@ export function createBurger({ toast, getRoom, setInput }) {
     </div>`;
   }
   function start() {
-    g = { t: 0, score: 0, combo: 0, served: 0, angry: 0, guests: [], nextGuest: 1, grill: Array(GRILL_SLOTS).fill(null), grease: Array(GRILL_SLOTS).fill(0), hand: null, board: emptyBoard(), over: false };
+    g = { t: 0, score: 0, combo: 0, served: 0, angry: 0, guests: [], nextGuest: 1, grill: Array(GRILL_SLOTS).fill(null), grease: Array(GRILL_SLOTS).fill(0), hand: null, tray: [], board: emptyBoard(), over: false };
     send('burgerStart');
     root.innerHTML = `<div class="bg-card bg-play">
       <div class="bg-top"><b>🍔 햄버거 가게</b><span class="bg-time">⏱ <b>2:00</b></span><span class="bg-score">⭐ <b>0</b></span><span class="bg-combo"></span><button type="button" data-act="quit">그만하기</button></div>
@@ -78,6 +79,8 @@ export function createBurger({ toast, getRoom, setInput }) {
         <div class="bg-col bg-grillbox">
           <h4>② 철판 <small>익은 것은 눌러 꺼내요</small></h4>
           <div class="bg-grill">${Array.from({ length: GRILL_SLOTS }, (_, i) => `<div class="bg-slot" data-act="slot" data-i="${i}"></div>`).join('')}</div>
+          <h4>📥 보관 접시 <small>도마가 차 있으면 여기로 · 눌러 도마에 올려요</small></h4>
+          <div class="bg-tray"></div>
         </div>
         <div class="bg-col bg-boardbox">
           <h4>③ 도마</h4>
@@ -90,6 +93,7 @@ export function createBurger({ toast, getRoom, setInput }) {
     </div>`;
     renderGuests();
     renderGrill();
+    renderTray();
     renderBoard();
     renderHand();
     last = performance.now();
@@ -178,21 +182,46 @@ export function createBurger({ toast, getRoom, setInput }) {
     renderGrill();
     renderHand();
   }
-  function lift(i) {
-    const s = g.grill[i];
-    if (!s) return;
+  // 구운 것을 도마에 올린다 (도마가 포장 중이거나 번이 이미 있거나 베이컨이 세 장이면 못 올림)
+  function toBoard(s) {
     const b = g.board;
-    if (b.wrapped) { toast('📦 포장한 버거를 먼저 손님에게 건네요'); return; }
+    if (b.wrapped) return false;
     if (s.kind === 'bun') {
-      if (b.bun != null) { toast('도마에 이미 번이 있어요'); return; }
+      if (b.bun != null) return false;
       b.bun = s.d;
       b.buttered = s.butter;
     } else {
-      if (b.bacon.length >= 3) { toast('베이컨은 세 장까지 올려요'); return; }
+      if (b.bacon.length >= 3) return false;
       b.bacon.push(s.d);
+    }
+    return true;
+  }
+  // 철판에서 꺼내기: 도마에 못 올리면 보관 접시로 (접시에서는 더 익지 않는다)
+  function lift(i) {
+    const s = g.grill[i];
+    if (!s) return;
+    if (!toBoard(s)) {
+      if (g.tray.length >= TRAY_MAX) { toast('📥 보관 접시도 꽉 찼어요. 도마의 버거를 먼저 완성해요'); return; }
+      g.tray.push(s);
+      renderTray();
     }
     g.grill[i] = null;
     renderGrill();
+    renderBoard();
+  }
+  function renderTray() {
+    $('.bg-tray').innerHTML = Array.from({ length: TRAY_MAX }, (_, i) => {
+      const s = g.tray[i];
+      return s ? `<div class="bg-plate has ${s.kind}" data-act="tray" data-i="${i}"><div class="bg-food" style="background:${cookColor(s.kind, s.d)}"></div><small>${GRADE_NAME[grade(s.d)]}</small></div>` : '<div class="bg-plate"></div>';
+    }).join('');
+    hint();
+  }
+  function fromTray(i) {
+    const s = g.tray[i];
+    if (!s) return;
+    if (!toBoard(s)) { toast(g.board.wrapped ? '📦 포장한 버거를 먼저 손님에게 건네요' : s.kind === 'bun' ? '도마에 이미 번이 있어요' : '베이컨은 세 장까지 올려요'); return; }
+    g.tray.splice(i, 1);
+    renderTray();
     renderBoard();
   }
 
@@ -223,7 +252,8 @@ export function createBurger({ toast, getRoom, setInput }) {
     let h;
     if (b.wrapped) h = '📦 기다리는 손님을 눌러 건네요';
     else if (b.bun == null) {
-      if (bunGrill) h = '🔥 번이 익는 동안 🥓 베이컨도 빈 철판에 올려요. 막대가 초록 칸이면 눌러 꺼내요';
+      if (g.tray.some((s) => s.kind === 'bun')) h = '📥 보관 접시의 번을 눌러 도마에 올려요';
+      else if (bunGrill) h = '🔥 번이 익는 동안 🥓 베이컨도 빈 철판에 올려요. 막대가 초록 칸이면 눌러 꺼내요';
       else if (g.hand === 'bun') h = '🍞 버터 바른 철판을 눌러 번을 올려요';
       else if (g.grease.some((k) => k >= BUTTER_TAPS)) h = '🍞 번을 골라 버터 바른 철판에 올려요';
       else if (g.hand === 'butter') h = `🧈 빈 철판을 톡톡 ${BUTTER_TAPS}번 눌러 버터를 발라요`;
@@ -238,6 +268,7 @@ export function createBurger({ toast, getRoom, setInput }) {
     if (!g || g.over) return;
     const b = g.board;
     if (a === 'hand') { g.hand = g.hand === el.dataset.id ? null : el.dataset.id; renderHand(); return; }
+    if (a === 'tray') { fromTray(Number(el.dataset.i)); return; }
     if (a === 'slot') { const i = Number(el.dataset.i); if (g.grill[i]) lift(i); else useSlot(i); return; }
     if (a === 'veg' || a === 'cheese') {
       if (b.wrapped) return;
