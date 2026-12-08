@@ -277,3 +277,44 @@ import { dgClearBit, dgCleared, forestOpen } from './dungeon.js';
   assert.ok(!forestOpen(0) && !forestOpen(undefined), '기록이 없으면 닫힘');
 }
 console.log('dungeon.check (클리어 기록): ok');
+
+// ── 던전마다 (도토리 굴 …): 칸 안에 들어감 · 구역 이름·몬스터 종류 · 보스 하나는 마지막 구역 · 구역이 걸어서 이어짐 · 입구 포탈 자리 ──
+import { DUNGEONS as ALL_DG, dgEntryLv, dgLvRange, DG_KIND } from './dungeon.js';
+import { MONSTERS, dgGateOf, isBlocked as worldBlocked } from './world.js';
+for (const [kind, D] of ALL_DG.entries()) {
+  assert.equal(D.id, kind, `${D.name} 차례`);
+  assert.equal(D.lv.length, DG_DIFFS.length, `${D.name} 난이도마다 입장 레벨`);
+  for (const zn of D.zones) {
+    assert.ok(Math.abs(zn.dx) + zn.r < DG.half - 1, `${D.name} ${zn.name} 칸 폭 안`);
+    assert.ok(DG.z + zn.dz - zn.r > DG_LONG.z0 && DG.z + zn.dz + zn.r < DG_LONG.z1, `${D.name} ${zn.name} 칸 길이 안`);
+  }
+  for (const m of D.mobs) assert.ok(MONSTERS[m.kind], `${D.name} 몬스터 ${m.kind} 있음`);
+  assert.equal(D.mobs.filter((m) => m.boss).length, 1, `${D.name} 보스 하나`);
+  assert.equal(D.mobs[D.boss].zone, D.bossZone, `${D.name} 보스는 마지막 구역`);
+  for (let g = 1; g < D.gates; g++) assert.ok(D.zoneMobs[g].length > 0, `${D.name} ${g}구역에 몬스터`);
+  assert.ok(dgLvRange(D, DG_DIFFS.length - 1)[1] <= MON_TOP_LV, `${D.name} 몬스터 레벨 한도`);
+  for (let d = 1; d < D.lv.length; d++) assert.ok(dgEntryLv(kind, d) > dgEntryLv(kind, d - 1), `${D.name} 입장 레벨이 오름`);
+  // 칸 0 에 이 던전을 펼치고 문을 모두 열면 입구에서 보스방까지 걸어서 이어짐 (몬스터 자리도 막히지 않음)
+  const keep = [DG_KIND[0], DG_OPEN[0]];
+  DG_KIND[0] = kind; DG_OPEN[0] = D.gates;
+  const sx = DG_SLOTS[0];
+  const S = 0.5, key = (i, j) => `${i},${j}`;
+  const start = [Math.round((sx + D.exit.dx) / S), Math.round((DG.z + D.exit.dz - 2) / S)];
+  const seen = new Set([key(...start)]), q = [start];
+  while (q.length) {
+    const [i, j] = q.pop();
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const ni = i + di, nj = j + dj, k = key(ni, nj);
+      if (seen.has(k) || worldBlocked(ni * S, nj * S, 0.3)) continue;
+      seen.add(k); q.push([ni, nj]);
+    }
+  }
+  for (const zn of D.zones) assert.ok(seen.has(key(Math.round((sx + zn.dx) / S), Math.round((DG.z + zn.dz) / S))), `${D.name} ${zn.name} 까지 걸어감`);
+  for (const m of D.mobs) assert.ok(!dungeonBlocked(sx + m.dx, DG.z + m.dz, 0.5) || m.boss, `${D.name} ${m.kind} 자리 비어 있음`);
+  [DG_KIND[0], DG_OPEN[0]] = keep;
+  // 들어가는 포탈: 그 맵의 걸을 수 있는 곳, 포탈 앞(나오는 자리)이 비어 있음
+  const g = dgGateOf(kind);
+  assert.ok(!worldBlocked(g.x + Math.sin(g.rot) * 2, g.z + Math.cos(g.rot) * 2, 0.4), `${D.name} 들어가는 포탈 앞이 비어 있음`);
+}
+assert.equal(new Set(ALL_DG.map((D) => D.key)).size, ALL_DG.length, '던전 이름표가 겹치지 않음');
+console.log('dungeon.check (던전마다): ok');

@@ -1,6 +1,7 @@
 // 던전 (규칙 · 맵): 들판의 애기곰의 숲길 · 깊은 숲의 도토리 굴 · 엄마곰의 굴. 던전 셋이 같은 칸(DG_SLOTS)을 함께 쓰고, 판을 열 때 그 칸에 어느 던전을 펼칠지 정한다 (DG_KIND). 화면(client/src/dungeon.js)과 서버(server/dungeon.js)가 함께 쓴다
 // 설계: docs/애기곰_던전_설계.md
-// 이 파일은 다른 shared 파일을 불러오지 않는다 (world.js 가 isBlocked 에서 이 파일을 쓰므로, 서로 부르면 순서가 꼬인다)
+// 이 파일은 forest.js(아무것도 불러오지 않음) 말고는 다른 shared 파일을 불러오지 않는다 (world.js 가 isBlocked 에서 이 파일을 쓰므로, 서로 부르면 순서가 꼬인다)
+import { FOREST_DG } from './forest.js';
 //
 // ── 규칙 (1단계: 길과 구역) ──
 // 1. 들판 가운데 공터 곁의 '애기곰의 숲길' 포탈(DG_GATE)로 들어가면 던전 0구역(입구)에 선다
@@ -52,7 +53,7 @@ export const forestOpen = (dc) => dgCleared(dc, 0, DG_DIFFS.length - 1);
 // ── 던전 정의 ── 던전마다: 이름 · 보스 이름 · 난이도별 입장 레벨 lv · 나가면 가는 맵 이름 out · 들어가는 포탈 gate · 구역
 // 구역: 가운데(dx, dz: 칸 가운데에서) · 반지름 r · 몬스터 무리 [dx, dz(구역 가운데에서), 도는 반지름, [종류, 레벨 더하기, 'elite'|'boss'?], …]
 // (들판 FIELD_MONSTERS 처럼 첫째는 반지름 r, 둘째부터는 그 안쪽 r/2 로 빙 돈다). 마지막 구역이 보스방
-// gate: 들어가는 포탈 자리 (map 'field' 면 들판 가운데에서 dx, dz · world.js dgGateOf 가 월드 자리로)
+// gate: 들어가는 포탈 자리 (map 'field' 면 들판 가운데에서 dx, dz · 'forest' 면 숲 공터 FOREST_DG 의 x, z, rot. world.js dgGateOf 가 월드 자리로)
 // den: 보스가 자는 굴 속이 있음 (애기곰 곰굴 DG_DEN) · creek: 3구역 개울 (DG_CREEK) — 둘 다 애기곰의 숲길만
 function makeDungeon(id, def) {
   const zones = def.zones;
@@ -101,6 +102,28 @@ export const DUNGEONS = [
         [-5, 0, 1.6, ['kkakkak', 4], ['kkakkak', 4]], [4, -4, 1.6, ['haak', 4], ['haak', 4]], [3, 4, 1.6, ['banjjok', 4], ['banjjok', 4]],
       ] },
       { name: '곰굴', dx: -2, dz: -70, r: 12, mobs: [[0, -11.8, 0, ['aegom', 5, 'boss']]] }, // 보스방: 애기곰이 굴 속(DG_DEN)에서 꿀단지를 안고 잔다 (레벨 = 입장 레벨 + 5)
+    ],
+  }),
+  // 도토리 굴: 깊은 숲 어귀 끝 공터의 포탈. 숲 어귀 몬스터(다람쥐·고슴도치·버섯 지우개)와 이끼 나무자 · 보스 대왕 다람쥐
+  // (몸·싸움은 client/src/monsters/daram.js · forestboss.js: 도토리 던지기 · 데굴데굴 구르기 · 도토리 더미에 숨기)
+  makeDungeon(1, {
+    key: 'dotori', name: '도토리 굴', icon: '🌰', bossName: '대왕 다람쥐', out: '깊은 숲', lv: [20, 25, 30, 35],
+    gate: { map: 'forest', ...FOREST_DG.dotori },
+    zones: [
+      { name: '입구', dx: 0, dz: 62, r: 7, mobs: [] },
+      { name: '도토리 오솔길', dx: 6, dz: 40, r: 9, mobs: [
+        [-3, -2, 1.6, ['dotori', 0]], [3, -3, 1.6, ['dotori', 0]], [-2, 3, 1.4, ['beoseot', 0]], [3, 3, 1.4, ['dotori', 1]],
+      ] },
+      { name: '고슴도치 굴', dx: -6, dz: 15, r: 10, mobs: [
+        [-4, -3, 1.8, ['gosum', 1], ['gosum', 1]], [4, -3, 1.8, ['dotori', 2], ['beoseot', 2]], [0, 4, 1.4, ['gosum', 2]],
+      ] },
+      { name: '버섯 동굴', dx: 6, dz: -12, r: 10, mobs: [
+        [-4, -3, 1.8, ['beoseot', 2], ['beoseot', 3]], [4, -4, 1.8, ['ikki', 3], ['dotori', 3]], [1, 5, 1.1, ['gosum', 4, 'elite']], // 앞쪽(남쪽) 정예 고슴도치
+      ] },
+      { name: '이끼 굴', dx: -5, dz: -40, r: 10, mobs: [
+        [-5, 0, 1.6, ['ikki', 4], ['ikki', 4]], [4, -4, 1.6, ['gosum', 4], ['dotori', 4]], [3, 4, 1.6, ['beoseot', 4], ['dotori', 4]],
+      ] },
+      { name: '도토리 창고', dx: 0, dz: -70, r: 13, mobs: [[0, -3, 0, ['daram', 5, 'boss']]] }, // 보스방: 대왕 다람쥐가 도토리 더미 사이에서 잔다 (레벨 = 입장 레벨 + 5)
     ],
   }),
 ];

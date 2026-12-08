@@ -61,6 +61,12 @@ export const FOREST_BOSSES = [
   { id: 'b1', kind: 'mulgam', lv: 30, x: FOREST_POND.x, z: FOREST_POND.z, r: FOREST_POND.r, arena: 22, rot: faceEntry(FOREST_POND) },
   { id: 'b2', kind: 'udu', lv: 40, x: FOREST_DEEP.x, z: FOREST_DEEP.z, r: FOREST_DEEP.r, arena: 24, rot: faceEntry(FOREST_DEEP) },
 ];
+// 숲 던전 입구 공터 (shared/dungeon.js DUNGEONS 의 gate 가 쓴다): 포탈은 공터 가운데, 숲 입구 쪽을 바라봄 (나오면 그쪽으로 걸어 나감)
+// 도토리 굴: 숲 어귀 끝, 첫 덤불 벽 바로 앞 (흙길에서 서쪽으로 비켜난 빈터)
+export const FOREST_DG = {
+  dotori: { ...at(64, -0.82 * Math.PI), r: 8 },
+};
+for (const g of Object.values(FOREST_DG)) { g.x = Math.round(g.x); g.z = Math.round(g.z); g.rot = faceEntry(g); }
 // 흙길: 입구 → 첫 벽 빈틈 → 둘째 벽 빈틈 → 가장 깊은 공터 (굽이치는 꺾은선)
 export const FOREST_PATH = [
   FOREST_ENTRY, at(30, -0.7 * Math.PI), at(56, -0.63 * Math.PI), at(80, -0.6 * Math.PI), at(108, -0.66 * Math.PI),
@@ -97,6 +103,7 @@ function generateForest(seed = 20261208) {
     && Math.hypot(x - FOREST_ENTRY.x, z - FOREST_ENTRY.z) > 14 + m
     && Math.hypot(x - FOREST_DEEP.x, z - FOREST_DEEP.z) > FOREST_DEEP.r + m
     && Math.hypot(x - FOREST_POND.x, z - FOREST_POND.z) > FOREST_POND.r + m
+    && Object.values(FOREST_DG).every((g) => Math.hypot(x - g.x, z - g.z) > g.r + m) // 던전 입구 공터
     && FOREST_WALLS.every((W) => Math.abs(forestDepth(x, z) - W.r) > 6 + m); // 벽 바로 옆은 비워 빈틈이 막히지 않게
   const free = (x, z, r, list) => list.every((o) => (x - o.x) ** 2 + (z - o.z) ** 2 > (r + o.r) ** 2);
   const rnd = () => ({ x: FOREST.x0 + rand() * (FOREST.x1 - FOREST.x0), z: FOREST.z0 + rand() * (FOREST.z1 - FOREST.z0) });
@@ -171,6 +178,7 @@ function placeForestMonsters() {
       if (forestEdge(x, z) < r + 3 || forestPathDist(x, z) < FOREST_PATH_HALF + r + 1.5) return false;
       if (Math.hypot(x - FOREST_ENTRY.x, z - FOREST_ENTRY.z) < 20) return false; // 포탈 앞은 비운다 (나오자마자 맞지 않게)
       if (FOREST_BOSSES.some((b) => Math.hypot(x - b.x, z - b.z) < b.r + 12)) return false; // 보스 자리 (가장 깊은 공터 · 웅덩이)
+      if (Object.values(FOREST_DG).some((g) => Math.hypot(x - g.x, z - g.z) < g.r + 10)) return false; // 던전 입구 공터 (나오자마자 맞지 않게)
       if (FOREST_WALLS.some((W) => Math.abs(forestDepth(x, z) - W.r) < r + 6)) return false;
       if (forestZone(x, z) !== zi) return false;
       for (let a = 0; a < 16; a++) { // 도는 길 (반지름 r) 과 그 안쪽이 막히지 않게

@@ -1,11 +1,13 @@
 // 깊은 숲 필드보스 (shared/forest.js FOREST_BOSSES): 물감통 대장(mulgam) · 늑대 우두머리(udu)
+// 숲 던전 보스도 같은 틀: 도토리 굴의 대왕 다람쥐(daram, shared/dungeon.js DUNGEONS · 던전에서는 쓰러지면 다시 나오지 않음)
 // 철필통대장(chul.js createChulBoss)과 같은 방식: 제자리에서 잠 → 맞거나 가까이 오면 깨어남 → 싸움터(arena) 안에서 싸움
 // → 모두 싸움터를 벗어나면 제자리로 돌아가 체력이 서서히 참 → 쓰러지면 RESPAWN 초 뒤 다시 나타남
 // 큰 공격은 바닥에 먼저 빨간 예고(부채꼴·직선·원)가 차오르고, 다 차는 순간 닿는다. 닿았는지는 화면마다 자기 캐릭터만 본다 (onAttack)
 // 함께 보기: 서버가 맡긴 화면 하나가 패턴을 고르고(syncOut), 다른 화면은 받은 동작을 같은 때 튼다(syncIn). 졸개 부르기는 서버 bossSpill 로 모두 같이
-// 몸·동작 자세는 mulgam.js · udu.js (forestkit.js 공용 틀)
+// 몸·동작 자세는 mulgam.js · udu.js · daram.js (forestkit.js 공용 틀)
 import * as THREE from 'three';
 import { curveDrop, blobGeometry } from '../materials.js';
+import { outBack } from './forestkit.js';
 import { monsterStats, defCut } from '../../../shared/world.js';
 import { syncToon } from '../villager/toon.js';
 import { disposeTree } from '../villager/textures.js';
@@ -13,6 +15,7 @@ import { FX } from '../fx.js';
 import { COMMON_MOTIONS } from './forestkit.js';
 import { createMulgam, MULGAM_MOTIONS, PAINTS } from './mulgam.js';
 import { createUdu, UDU_MOTIONS } from './udu.js';
+import { createDaram, DARAM_MOTIONS } from './daram.js';
 
 const PI = Math.PI;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -46,6 +49,17 @@ export const FOREST_BOSS_SPECS = {
     phaseHp: 0.3, // 체력 30% 아래: 더 빨라짐
     howlHp: 0.75, // 이 아래로 떨어지면 울부짖어 늑대 둘을 부름
     minions: ['neukdae'], spillN: 2,
+  },
+  daram: {
+    create: createDaram, motions: DARAM_MOTIONS, size: 2.4, bodyR: 1.0, speed: 2.0, home: 3,
+    reach: 1.6, // 할퀴기
+    far: 14, // 이만큼 안이면 큰 공격 (도토리 던지기·구르기)
+    splat: { n: 5, r: 1.5, fly: 0.8, pool: false }, // 도토리 던지기: 도토리 다섯이 날아와 떨어진 자리 둘레가 아픔 (웅덩이는 없음)
+    dash: { len: 12, halfW: 1.4 }, // 데굴데굴 구르기
+    phaseHp: 0.5, // 체력 절반 아래: 화나서 더 자주 (cool)
+    // 숨기: 체력이 hp 아래면 cool 초마다 더미 piles 개 가운데 하나에 숨는다. 학생이 더미에 find m 안으로 다가가면 더미가 부서진다
+    // (빈 더미면 도토리가 쏟아져 아픔 · 숨은 더미면 들켜서 어질어질). time 초 안에 못 찾으면 쾅 튀어나와 둘레 popR m 가 아픔
+    hide: { piles: 3, time: 10, find: 1.7, popR: 3.6, cool: 26, hp: 0.75, warn: 1.2 },
   },
 };
 
@@ -121,15 +135,47 @@ function warning(kind) {
     hide() { back.mesh.visible = fill.mesh.visible = false; },
   };
 }
+// 도토리 하나 (r: 반지름 m) · 도토리 더미 (반지름 약 1m)
+const NUT_MAT = new THREE.MeshStandardMaterial({ color: '#b9783e', roughness: 0.5 });
+const CAP_MAT = new THREE.MeshStandardMaterial({ color: '#7f5531', roughness: 0.95 });
+const LEAF_MAT = new THREE.MeshStandardMaterial({ color: '#7a9a3c', roughness: 0.8 });
+const NUT_GEO = new THREE.SphereGeometry(1, 14, 10).scale(1, 1.2, 1);
+const CAP_GEO = new THREE.SphereGeometry(1.06, 14, 6, 0, PI * 2, 0, PI / 2).scale(1, 0.7, 1).translate(0, 0.35, 0);
+const LEAFG = new THREE.SphereGeometry(1, 8, 6).scale(0.35, 0.06, 0.7);
+function acornMesh(r) {
+  const g = new THREE.Group();
+  const n = new THREE.Mesh(NUT_GEO, NUT_MAT); n.scale.setScalar(r); g.add(n);
+  const c = new THREE.Mesh(CAP_GEO, CAP_MAT); c.scale.setScalar(r); g.add(c);
+  return g;
+}
+function pileMesh() {
+  const g = new THREE.Group();
+  const heap = new THREE.Group(); // 흔들리는 몸
+  g.add(heap);
+  let k = 0;
+  for (const [ring, n, y] of [[0.75, 9, 0.16], [0.45, 6, 0.42], [0.15, 3, 0.66], [0, 1, 0.86]]) {
+    for (let i = 0; i < n; i++, k++) {
+      const a = (i / n) * PI * 2 + ring * 3;
+      const o = acornMesh(0.17 + (k % 3) * 0.02);
+      o.position.set(Math.sin(a) * ring, y, Math.cos(a) * ring);
+      o.rotation.set((k % 5) * 0.5, a, (k % 4) * 0.4);
+      heap.add(o);
+    }
+  }
+  for (let i = 0; i < 5; i++) { const l = new THREE.Mesh(LEAFG, LEAF_MAT); const a = i * 1.3; l.position.set(Math.sin(a) * 0.85, 0.05, Math.cos(a) * 0.85); l.rotation.y = a; heap.add(l); }
+  g.userData.heap = heap;
+  return g;
+}
 const SHADOW_MAT = new THREE.MeshBasicMaterial({ color: 0x2a3b1a, transparent: true, opacity: 0.24, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 
-// x, z: 제자리 (자는 곳) · arena: 싸움터 반지름 · heading: 자는 동안 바라보는 쪽
+// x, z: 제자리 (자는 곳) · arena: 싸움터 반지름 · heading: 자는 동안 바라보는 쪽 · hpMul: 체력 배수 (던전)
 // onAttack(x, z, 능력치, id): 내 캐릭터가 맞음 · onSlow(초, 알림): 내 캐릭터가 느려짐
 // onSpill(종류 번호들) → 서버에 알렸으면 true (서버가 bossSpill 로 전해 주면 spill 로 부름) · summon(종류, x, z, 레벨, id) → 졸개 · unsummon(졸개)
-export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, arena: AR = 22, heading: HOME_HEAD = 0, onAttack, onSlow, onSpill, summon, unsummon, blocked = () => false } = {}) {
+export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, arena: AR = 22, heading: HOME_HEAD = 0, hpMul = 1, onAttack, onSlow, onSpill, summon, unsummon, blocked = () => false } = {}) {
   const SP = FOREST_BOSS_SPECS[kind];
   const MO = SP.motions;
   const STATS = monsterStats(kind, lv);
+  if (hpMul !== 1) STATS.hp = Math.round(STATS.hp * hpMul); // 던전: 함께 들어간 사람 수만큼 (shared/dungeon.js dgMobMul)
   const BODY_R = SP.bodyR;
   const body = SP.create({ fxParent: scene, outlineScale: OUTLINE_SCALE });
   const root = body.root;
@@ -169,20 +215,29 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
   // 땅 그림: 싸움터 둘레 · 예고 · (물감통) 웅덩이와 날아가는 물감 덩어리
   const ringMesh = (() => { const [l, i] = shape('ring', { inner: 1 - 0.09 / AR }); return groundMark(l, i, warnMat(0.6)); })();
   ringMesh.place(HX, HZ, 0, AR);
-  const warns = { fan: warning('fan'), lane: warning('lane'), disc: warning('disc'), spots: [0, 1, 2].map(() => warning('disc')) };
-  const puddles = kind === 'mulgam' ? [0, 1, 2].map((i) => {
+  const NSPOT = SP.splat?.n ?? 3;
+  const warns = { fan: warning('fan'), lane: warning('lane'), disc: warning('disc'), spots: Array.from({ length: NSPOT }, () => warning('disc')) };
+  // 던지는 덩어리: 물감통 대장은 물감 (떨어지면 웅덩이) · 대왕 다람쥐는 도토리 (떨어진 자리만 한 번 아픔)
+  const pool = SP.splat?.pool !== false;
+  const puddles = SP.splat ? Array.from({ length: NSPOT }, (_, i) => {
     const [l, ix] = shape('disc', { wob: 0.12 });
-    const m = groundMark(l, ix, new THREE.MeshBasicMaterial({ color: PAINTS[i * 2], transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
-    const glob = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 10), new THREE.MeshStandardMaterial({ color: PAINTS[i * 2], roughness: 0.25 }));
+    const color = pool ? PAINTS[(i * 2) % PAINTS.length] : '#8a5a2b';
+    const m = groundMark(l, ix, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
+    const glob = pool ? new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 10), new THREE.MeshStandardMaterial({ color, roughness: 0.25 })) : acornMesh(0.3);
     glob.visible = false;
     scene.add(m.mesh, glob);
     return { m, glob, x: 0, z: 0, fx: 0, fz: 0, fly: -1, left: 0, tick: 0 };
   }) : [];
+  // 대왕 다람쥐가 숨는 도토리 더미 (숨는 동안만 보임)
+  const piles = SP.hide ? Array.from({ length: SP.hide.piles }, () => { const g = pileMesh(); g.visible = false; scene.add(g); return { g, x: 0, z: 0, wob: 0 }; }) : [];
   const allMarks = [ringMesh.mesh, ...warns.fan.meshes, ...warns.lane.meshes, ...warns.disc.meshes, ...warns.spots.flatMap((w) => w.meshes)];
   for (const m of allMarks) scene.add(m);
   const hideWarns = () => { warns.fan.hide(); warns.lane.hide(); warns.disc.hide(); warns.spots.forEach((w) => w.hide()); };
+  // 숨기: 숨은 더미 차례 · 부서진 더미 (비트) · 숨은 시간 · 다음 숨기까지
+  let right = 0, broken = 0, hideT = 0, hideCool = 8;
 
   let px = HX, pz = HZ, heading = HOME_HEAD;
+  let onShown = true; // 보이는 맵에 있음 (setShown)
   let hp = STATS.hp;
   let state = 'sleep';
   let key = 'sleep', motionT = 0, hitDone = false;
@@ -196,6 +251,7 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
   let targets = [];
   const minions = [];
   const isLoop = (k) => !!MO[k]?.loop || k === 'idle';
+  const hidden = () => key === 'hide';
   const durOf = (k) => MO[k]?.dur ?? COMMON_MOTIONS[k]?.dur ?? 1;
   const play = (k) => { key = k; motionT = 0; hitDone = false; mseq = (mseq + 1) % 1000; bodyPlay(k); startMove(k); };
   const busy = () => !isLoop(key) && motionT < durOf(key);
@@ -239,7 +295,47 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
         if (d > AR - 1) { tx = HX + ((tx - HX) / d) * (AR - 1); tz = HZ + ((tz - HZ) / d) * (AR - 1); }
         targets.push([tx, tz]);
       }
+    } else if (k === 'burrow') { // 더미 자리: 싸움터 안 셋, 서로 떨어지게 (씨앗이 같아 모든 화면이 같다)
+      const a0 = rnd(3) * PI * 2;
+      piles.forEach((p, i) => {
+        const a = a0 + (i / piles.length) * PI * 2 + (rnd(i + 20) - 0.5) * 0.6;
+        let r = 4 + rnd(i + 4) * Math.max(1, AR - 9);
+        while (r > 2 && !free(HX + Math.sin(a) * r, HZ + Math.cos(a) * r)) r -= 0.5;
+        p.x = HX + Math.sin(a) * r; p.z = HZ + Math.cos(a) * r; p.wob = 0;
+      });
+      right = Math.floor(rnd(11) * piles.length) % piles.length;
+      broken = 0;
+      hideCool = Infinity; // 나올 때(pop·dizzy) 다시 셈
+    } else if (k === 'hide') hideT = 0;
+    else if ((k === 'pop' || k === 'dizzy') && piles[right]) { // 숨었던 더미에서 나옴: 남은 더미는 모두 와르르
+      px = piles[right].x; pz = piles[right].z;
+      piles.forEach((_, i) => { if (!(broken >> i & 1)) pileBurst(i); });
+      broken = (1 << piles.length) - 1;
+      hideCool = SP.hide.cool * cool();
     }
+  }
+  // 더미가 부서짐 (모든 화면): 도토리·잎이 튐
+  function pileBurst(i) {
+    const p = piles[i];
+    if (!p || !root.parent) return;
+    const gy = -curveDrop(p.x, p.z);
+    FX.burst('dust', 8, p.x, gy + 0.3, p.z, { floor: gy, power: 1, ring: true });
+    FX.burst('leaf', 6, p.x, gy + 0.6, p.z, { floor: gy, power: 1 });
+  }
+  // 숨은 동안: 학생이 더미에 다가가면 부서짐. 내 캐릭터는 빈 더미면 아픔 · 맡은 화면은 숨은 더미를 찾으면 어질어질
+  function hideStep(dt, meLocal, ctx, follow) {
+    hideT += dt;
+    piles.forEach((p, i) => {
+      if (broken >> i & 1) return;
+      const mine = meLocal && Math.hypot(meLocal.x - p.x, meLocal.z - p.z) < SP.hide.find;
+      const any = mine || (!follow && ctx?.people.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < SP.hide.find));
+      if (!any) return;
+      broken |= 1 << i;
+      pileBurst(i);
+      if (i !== right) { if (mine) { hurt(0.6, meLocal); onSlow?.(0.01, '🌰 빈 더미였어요! 도토리가 와르르'); } }
+      else if (!follow) play('dizzy');
+    });
+    if (!follow && key === 'hide' && hideT > SP.hide.time) play('pop');
   }
 
   // 길 찾기: 가려는 쪽 앞이 막혔거나 싸움터 밖이면 조금씩 틀어 빈 쪽 (chul.js 와 같음)
@@ -273,6 +369,8 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
       if (ang < FAN_HALF + 0.1 && d < SP.spray + 0.3) { hurt(1.2, me); onSlow?.(SP.slow, '🎨 물감을 뒤집어썼어요! 잠깐 느려져요'); }
     } else if (key === 'tail') {
       if (d < SP.tailR) hurt(1.3, me);
+    } else if (key === 'pop') {
+      if (d < SP.hide.popR) hurt(1.4, me);
     }
   }
   // 큰 공격 효과 (모든 화면): 뿌린 물감 · 꼬리 바람
@@ -285,6 +383,8 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
       }
     } else if (key === 'tail') {
       for (let i = 0; i < 10; i++) { const a = (i / 10) * PI * 2; FX.burst('dust', 2, px + Math.sin(a) * SP.tailR * 0.8, gy + 0.1, pz + Math.cos(a) * SP.tailR * 0.8, { floor: gy, power: 0.8, dir: [Math.sin(a), Math.cos(a)], spread: 0.6 }); }
+    } else if (key === 'pop') {
+      for (let i = 0; i < 12; i++) { const a = (i / 12) * PI * 2; FX.burst('dust', 2, px + Math.sin(a) * SP.hide.popR * 0.7, gy + 0.1, pz + Math.cos(a) * SP.hide.popR * 0.7, { floor: gy, power: 0.9, dir: [Math.sin(a), Math.cos(a)], spread: 0.6 }); }
     } else if (key === 'swing' || key === 'bite') {
       FX.burst(kind === 'mulgam' ? 'paint' : 'dust', 6, px + Math.sin(heading) * (BODY_R + 0.8), gy + 0.5, pz + Math.cos(heading) * (BODY_R + 0.8), { floor: gy, power: 0.7 });
     }
@@ -292,7 +392,7 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
 
   // 졸개 부르기: 서버가 정해 준 종류·이름으로 (모든 화면이 같이). 와르르 쏟기·울부짖기 동작의 hit 때 보스 앞에 하나씩
   let callKinds = [], callIds = [], called = 0;
-  const pickKinds = () => [0, 1, 2].map(() => Math.floor(Math.random() * SP.minions.length));
+  const pickKinds = () => [0, 1, 2].map(() => Math.floor(Math.random() * (SP.minions?.length ?? 1)));
   const callKey = kind === 'mulgam' ? 'spill' : 'howl';
   function startCall(kinds, ids) {
     callKinds = kinds.slice(0, SP.spillN).map((k) => SP.minions[k] ?? SP.minions[0]);
@@ -320,6 +420,9 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
     if (kind === 'mulgam') {
       play(near < SP.spray - 1 && Math.random() < 0.55 ? 'spray' : 'splat');
       bigCool = (6 + Math.random() * 2) * cool();
+    } else if (kind === 'daram') {
+      play(near < SP.dash.len - 2 && Math.random() < 0.45 ? 'dash' : 'splat');
+      bigCool = (5.5 + Math.random() * 2) * cool();
     } else {
       if (near < SP.tailR - 0.5 && Math.random() < 0.5) play('tail');
       else play('dash');
@@ -349,10 +452,17 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
         const x = sp.fx + (sp.x - sp.fx) * k, z = sp.fz + (sp.z - sp.fz) * k;
         sp.glob.visible = root.visible;
         sp.glob.position.set(x, -curveDrop(x, z) + 0.4 + Math.sin(k * PI) * 3.5 * (1 - k * 0.3) + 1.2 * (1 - k), z);
+        if (!pool) sp.glob.rotation.x += dt * 14; // 도토리는 빙글빙글
         if (k >= 1) {
-          sp.fly = -1; sp.glob.visible = false; sp.left = SP.splat.life; sp.tick = 0.4;
-          sp.m.place(sp.x, sp.z, rnd(sp.x) * PI * 2, SP.splat.r);
+          sp.fly = -1; sp.glob.visible = false;
           const gy = -curveDrop(sp.x, sp.z);
+          if (!pool) { // 도토리: 떨어진 자리 둘레만 한 번 아픔 (웅덩이 없음)
+            if (root.visible) FX.burst('dust', 8, sp.x, gy + 0.2, sp.z, { floor: gy, power: 0.9, ring: true });
+            if (me && Math.hypot(me.x - sp.x, me.z - sp.z) < SP.splat.r) hurt(1.1, me);
+            continue;
+          }
+          sp.left = SP.splat.life; sp.tick = 0.4;
+          sp.m.place(sp.x, sp.z, rnd(sp.x) * PI * 2, SP.splat.r);
           if (root.visible) FX.burst('paint', 12, sp.x, gy + 0.2, sp.z, { floor: gy, power: 1, ring: true });
         }
       }
@@ -384,6 +494,8 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
     if (key === 'spray') warns.fan.show(px, pz, heading, SP.spray, SP.spray, Math.min(1, motionT / MO.spray.hit) * (motionT < MO.spray.hit ? 1 : 0));
     else if (key === 'dash' && motionT < MO.dash.run[0]) warns.lane.show(px, pz, heading, SP.dash.halfW, Math.max(1, dashLen + BODY_R), motionT / MO.dash.run[0]);
     else if (key === 'tail' && motionT < MO.tail.hit) warns.disc.show(px, pz, 0, SP.tailR, SP.tailR, motionT / MO.tail.hit);
+    else if (key === 'hide' && hideT > SP.hide.time - SP.hide.warn) { const p = piles[right]; warns.disc.show(p.x, p.z, 0, SP.hide.popR, SP.hide.popR, (hideT - SP.hide.time + SP.hide.warn) / (SP.hide.warn + MO.pop.hit)); }
+    else if (key === 'pop' && motionT < MO.pop.hit) warns.disc.show(px, pz, 0, SP.hide.popR, SP.hide.popR, (SP.hide.warn + motionT) / (SP.hide.warn + MO.pop.hit));
     else if (key === 'splat') {
       const land = MO.splat.hit + SP.splat.fly;
       if (motionT < land) targets.forEach((t, i) => warns.spots[i]?.show(t[0], t[1], 0, SP.splat.r, SP.splat.r, motionT / land));
@@ -399,9 +511,10 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
     get state() { return state; },
     get motion() { return key; }, // 지금 동작 이름 (점검용)
     get gone() { return state === 'gone'; },
-    colliders() { return state === 'gone' || state === 'dead' ? [] : [{ x: px, z: pz, r: BODY_R }]; },
+    colliders() { return state === 'gone' || state === 'dead' || hidden() ? [] : [{ x: px, z: pz, r: BODY_R }]; },
+    get hiding() { return hidden(); }, // 더미에 숨음 (점검용)
     tryHit(ax, az, hits, byMe = false, power = 10) {
-      if (state === 'gone' || state === 'dead' || state === 'return') return null; // 돌아가는 동안은 맞지 않음
+      if (state === 'gone' || state === 'dead' || state === 'return' || hidden()) return null; // 돌아가는 동안·숨은 동안은 맞지 않음
       const d = Math.hypot(ax - px, az - pz) || 1;
       const ex = px + ((ax - px) / d) * BODY_R * 0.85, ez = pz + ((az - pz) / d) * BODY_R * 0.85;
       let at = null;
@@ -425,15 +538,15 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
     // 맡은 화면: [x cm, z cm, 방향 0~255, 상태 번호, 동작 이름, 동작 횟수, 체력 ×10, 상대 학생, 화난 단계]
     syncOut(t) {
       const si = BOSS_STATES.indexOf(state);
-      const k = `${si}|${mseq}|${foeSid}|${phase2}`;
+      const k = `${si}|${mseq}|${foeSid}|${phase2}|${broken}`;
       if (t - sentAt < (k !== sentKey ? 50 : state === 'fight' || state === 'return' || state === 'wake' ? 200 : 2000)) return null;
       sentKey = k;
       sentAt = t;
       return [Math.round(px * 100), Math.round(pz * 100), Math.round((((heading % (PI * 2)) + PI * 2) % (PI * 2)) / (PI * 2) * 256) & 255,
-        si, key, mseq, Math.round(Math.max(0, hp) * 10), foeSid ?? '', phase2 ? 1 : 0];
+        si, key, mseq, Math.round(Math.max(0, hp) * 10), foeSid ?? '', phase2 ? 1 : 0, broken];
     },
     // 따르는 화면: 받은 대로 (졸개 부르기는 서버 bossSpill 로 모두 같이 하므로 여기서 틀지 않음)
-    syncIn([x, z, h, si, k, seq, hp10, fs, p2]) {
+    syncIn([x, z, h, si, k, seq, hp10, fs, p2, br = 0]) {
       if (owned) return;
       const t = performance.now();
       const fresh = t >= followUntil;
@@ -453,10 +566,11 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
         }
       }
       if (seq !== seenSeq && !fresh && k !== callKey && MO[k] && state !== 'dead' && state !== 'gone') {
-        if (k === 'dash' || k === 'spray' || k === 'splat' || k === 'tail') { heading = snap.h; px = snap.x; pz = snap.z; } // 큰 공격은 맡은 화면과 같은 자리·방향에서
+        if (k === 'dash' || k === 'spray' || k === 'splat' || k === 'tail' || k === 'burrow' || k === 'hide') { heading = snap.h; px = snap.x; pz = snap.z; } // 큰 공격·숨기는 맡은 화면과 같은 자리·방향에서
         if (k !== key || !isLoop(k)) { mseq = (seq + 999) % 1000; play(k); } // 동작 횟수를 맞춰 물감 자리(rnd)가 맡은 화면과 같게
       }
       seenSeq = seq;
+      if (key === 'hide') { piles.forEach((_, i) => { if ((br >> i & 1) && !(broken >> i & 1)) pileBurst(i); }); broken |= br; } // 남이 부순 더미
       const nh = hp10 / 10;
       if (state !== 'dead' && state !== 'gone' && Math.abs(nh - hp) > 0.05) hp = nh;
     },
@@ -478,14 +592,15 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
       return { x: at[0], z: at[1], y: 0.6, dmg, kind, lv: STATS.lv, id, dead: hp <= 0 };
     },
     update,
-    setShown(on) { if (!on) { ringMesh.mesh.visible = false; hideWarns(); } },
+    setShown(on) { onShown = !!on; if (!on) { ringMesh.mesh.visible = false; hideWarns(); for (const p of piles) p.g.visible = false; } },
     // 숲을 나가면 장면에서 빼고 그래픽 장치에서도 내린다
     dispose() {
       minions.length = 0; // 졸개는 숲 몬스터 목록에 있어 main 이 함께 치운다
       root.removeFromParent();
       disposeTree(root);
       for (const m of allMarks) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); }
-      for (const sp of puddles) { sp.m.mesh.removeFromParent(); sp.m.mesh.geometry.dispose(); sp.m.mesh.material.dispose(); sp.glob.removeFromParent(); sp.glob.geometry.dispose(); sp.glob.material.dispose(); }
+      for (const sp of puddles) { sp.m.mesh.removeFromParent(); sp.m.mesh.geometry.dispose(); sp.m.mesh.material.dispose(); sp.glob.removeFromParent(); if (pool) { sp.glob.geometry.dispose(); sp.glob.material.dispose(); } }
+      for (const p of piles) p.g.removeFromParent(); // 도토리·더미 모양과 색은 모든 보스가 함께 쓴다 (내리지 않음)
     },
   };
   function die() {
@@ -514,6 +629,7 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
     smallCool -= dt;
     bigCool -= dt;
     spillCool -= dt;
+    hideCool -= dt;
     for (let i = minions.length - 1; i >= 0; i--) if (minions[i].gone) unsummon?.(minions.splice(i, 1)[0]);
 
     if (state === 'dead') {
@@ -534,21 +650,24 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
       if (motionT > durOf('wake')) { state = 'fight'; calm = 0; play('idle'); }
     } else if (state === 'fight') {
       calm = 0;
-      if (follow) { /* 받은 대로 */ }
+      if (hidden()) hideStep(dt, meLocal, ctx, follow);
+      if (follow || hidden() || key === 'burrow') { /* 받은 대로 · 숨는 동안은 더미만 본다 (쏙 들어가면 아래에서 숨음으로) */ }
       else if (!inArena(me)) { // 싸우던 학생이 모두 싸움터를 벗어남: 졸개를 거두고 제자리로
         state = 'return';
         clearMinions();
         hideWarns();
+        if (hideCool === Infinity) hideCool = 8; // 숨으려다 돌아감: 다음 싸움에 다시 숨을 수 있게
         play('walk');
       } else if (!busy()) {
         const want = Math.atan2(me.x - px, me.z - pz);
         const near = Math.hypot(me.x - px, me.z - pz);
         const reach = BODY_R + SP.reach;
         if (!phase2 && hp < STATS.hp * SP.phaseHp) { phase2 = true; play('phase'); }
-        else if (spillCool <= 0 && !minions.length && (kind === 'mulgam' ? phase2 : hp < STATS.hp * SP.howlHp)) { // 졸개 부르기 (함께 싸우면 서버를 거쳐 모두 같이)
+        else if (SP.hide && hideCool <= 0 && hp < STATS.hp * SP.hide.hp) play('burrow');
+        else if (SP.minions && spillCool <= 0 && !minions.length && (kind === 'mulgam' ? phase2 : hp < STATS.hp * SP.howlHp)) { // 졸개 부르기 (함께 싸우면 서버를 거쳐 모두 같이)
           if (!onSpill?.(pickKinds())) startCall(pickKinds(), [null, null, null]);
           spillCool = 22 * cool();
-        } else if (bigCool <= 0 && near < (kind === 'udu' ? SP.dash.len : SP.spray + 3)) bigAttack(me, near);
+        } else if (bigCool <= 0 && near < (SP.far ?? (kind === 'udu' ? SP.dash.len : SP.spray + 3))) bigAttack(me, near);
         else {
           const dir = near > reach * 0.85 ? steer(want, dt) : want;
           heading += wrap((dir ?? want) - heading) * Math.min(1, dt * 5);
@@ -592,8 +711,25 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
       hp = Math.min(STATS.hp, hp + STATS.hp * REGEN * dt);
       if (hp >= STATS.hp) phase2 = false;
     }
-    // 한 번 하는 동작이 끝나면 하던 대로
-    if (!isLoop(key) && motionT > durOf(key) && state !== 'dead' && state !== 'gone') play(state === 'sleep' ? 'sleep' : 'idle');
+    // 한 번 하는 동작이 끝나면 하던 대로 (더미 속으로 쏙 들어갔으면 숨은 더미 자리로 옮겨 숨음)
+    if (key === 'burrow' && motionT > durOf(key) && state === 'fight') { px = piles[right].x; pz = piles[right].z; play('hide'); }
+    else if (!isLoop(key) && motionT > durOf(key) && state !== 'dead' && state !== 'gone') play(state === 'sleep' ? 'sleep' : 'idle');
+    // 도토리 더미: 쏙 들어가는 동안 솟아나고, 숨은 동안 보임. 숨은 더미는 가끔 들썩 (찾는 실마리)
+    for (let i = 0; i < piles.length; i++) {
+      const p = piles[i];
+      const on = (key === 'burrow' || key === 'hide') && state === 'fight' && !(broken >> i & 1) && root.parent && onShown;
+      p.g.visible = !!on;
+      if (!on) continue;
+      const grow = key === 'burrow' ? outBack(Math.min(1, motionT / 0.5)) : 1;
+      p.g.scale.setScalar(Math.max(0.01, grow));
+      p.g.position.set(p.x, -curveDrop(p.x, p.z), p.z);
+      const heap = p.g.userData.heap;
+      const c = (clock + i * 0.7) % 2.6;
+      const shake = i === right && key === 'hide' && c < 0.5 ? Math.sin(c * 40) * (1 - c / 0.5) : 0;
+      heap.rotation.z = 0.08 * shake;
+      heap.position.y = 0.04 * Math.abs(shake);
+    }
+    shadow.visible = !hidden();
     splatStep(dt, meLocal);
     // 따르는 화면: 맡은 화면의 자리·방향으로 부드럽게 (달리는 동안은 스스로 달림)
     const dashing = key === 'dash' && motionT < MO.dash.dur;

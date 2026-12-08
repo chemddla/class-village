@@ -256,6 +256,7 @@ export const MONSTERS = {
   // 깊은 숲 필드보스 (shared/forest.js FOREST_BOSSES): 여럿이 함께 잡는 세기. 같은 레벨 숲 몬스터보다 체력 약 3배
   mulgam: { name: '물감통 대장', lv: 30, hp: 2700, atk: 150, def: 20, eva: 0, crit: 0.1, xp: 1200, el: 'water' }, // 이끼 골짜기 끝 웅덩이: 물감을 뿌려 느리게 하고 웅덩이를 남김 (전기에 약함)
   udu: { name: '늑대 우두머리', lv: 40, hp: 3900, atk: 230, def: 24, eva: 0.05, crit: 0.15, xp: 2000, el: 'neutral' }, // 가장 깊은 공터: 숲에서 가장 센 필드보스, 일직선으로 달려들어 물고 늑대를 부름
+  daram: { name: '대왕 다람쥐', lv: 25, hp: 3300, atk: 135, def: 16, eva: 0.05, crit: 0.12, xp: 950, el: 'grass' }, // 깊은 숲 던전 '도토리 굴' 보스 (난이도마다 Lv25·30·35·40): 볼이 빵빵한 큰 다람쥐, 도토리 더미에 숨는다
 };
 // 레벨이 다른 몬스터: 위 값은 그 종류의 기본 레벨(lv) 값이고, 레벨이 그보다 1 높을 때마다
 //   체력 +16% · 공격력 +13% · 방어력 +0.6 · 경험치 +20% (기본 값에 더해 감, 회피·치명타는 그대로)
@@ -1052,6 +1053,7 @@ WORLD.rocks.push(...FIELD_MAP.rocks);
 WORLD.flowers.push(...FIELD_MAP.flowers);
 FIELD_MAP.colliders.push(...portalPillars(PORTALS[2])); // 깊은 숲 포탈 기둥 (뒤에 붙여 나무·바위 번호는 그대로)
 for (const c of portalPillars(PORTALS[3])) addForestCollider(c);
+for (const g of DG_ENTRY_GATES.filter((_, k) => DUNGEONS[k].gate.map === 'forest')) for (const c of portalPillars(g)) addForestCollider(c); // 숲 던전 포탈 기둥
 FIELD_MAP.colliders.push(...portalPillars(FIELD_DG_GATE)); // 던전 포탈 기둥 (들판 지도를 만든 뒤에 붙여 나무·바위 자리와 번호는 그대로)
 // 과일나무 k(WORLD.fruitTrees 순서)에 열리는 과일
 export const fruitOf = (k) => (k >= FIELD_MAP.base.fruit ? FIELD_FRUIT : VILLAGE_FRUIT);

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { isBlocked, inField, PORTALS, portalArrive, FIELD, FIELD_BOSS, FIELD_MOBS, HALF, PLAYER_RADIUS } from './world.js';
 import { inDungeon } from './dungeon.js';
-import { inForest, forestEdge, forestBlocked, FOREST, FOREST_ENTRY, FOREST_DEEP, FOREST_WALLS, FOREST_PATH, FOREST_MAP, forestDepth, FOREST_BOSSES } from './forest.js';
+import { inForest, forestEdge, forestBlocked, FOREST, FOREST_ENTRY, FOREST_DEEP, FOREST_WALLS, FOREST_PATH, FOREST_MAP, forestDepth, FOREST_BOSSES, FOREST_DG } from './forest.js';
 
 // 다른 곳과 겹치지 않음: 들판·던전·마을 바닷가
 // 들판 걸을 수 있는 곳(반지름 약 87m)은 숲이 아니다 (땅 그림은 조금 겹쳐도 한 번에 하나만 보인다)
@@ -55,6 +55,12 @@ for (const b of FOREST_BOSSES) {
 }
 assert.equal(forestZone(FOREST_BOSSES[0].x, FOREST_BOSSES[0].z), 1, '물감통 대장은 이끼 골짜기');
 assert.equal(new Set(FOREST_BOSSES.map((b) => b.id)).size, FOREST_BOSSES.length, '보스 이름이 겹치지 않음');
+// 숲 던전 입구 공터: 걸어서 닿고, 둘레가 비어 있음 · 숲 어귀
+for (const [name, g] of Object.entries(FOREST_DG)) {
+  assert.ok(seen.has(key(Math.round((g.x + Math.sin(g.rot) * 2) / S), Math.round((g.z + Math.cos(g.rot) * 2) / S))), `${name} 던전 포탈 앞에 걸어서 닿음`);
+  for (let a = 0; a < 32; a++) assert.ok(!forestBlocked(g.x + Math.sin(a * Math.PI / 16) * (g.r - 1), g.z + Math.cos(a * Math.PI / 16) * (g.r - 1), 1), `${name} 던전 공터 둘레 비어 있음`);
+}
+assert.equal(forestZone(FOREST_DG.dotori.x, FOREST_DG.dotori.z), 0, '도토리 굴 입구는 숲 어귀');
 for (const p of FOREST_PATH) assert.ok(seen.has(key(Math.round(p.x / S), Math.round(p.z / S))), `흙길 꺾이는 곳 (${p.x.toFixed(0)}, ${p.z.toFixed(0)}) 에 닿음`);
 let fieldArea = 0;
 for (let x = FIELD.x - 95; x <= FIELD.x + 95; x += S) for (let z = FIELD.z - 95; z <= FIELD.z + 95; z += S) if (!isBlocked(x, z)) fieldArea++;

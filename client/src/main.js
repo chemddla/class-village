@@ -1356,6 +1356,17 @@ function dgMake(i) {
     for (const o of scene.children) if (!before.has(o)) { o.updateMatrixWorld(true); renderer.compileAsync(o, camera, scene).catch(() => {}); uploadTextures(o); }
     return;
   }
+  if (d.boss) { // 숲 던전 보스 (대왕 다람쥐 …): 숲 필드보스 틀 (forestboss.js). 보스방 가운데 쪽(입구 +z)을 보고 자고, 보스방 빈터가 싸움터
+    const zn = D.zones[d.zone];
+    const before = new Set(scene.children);
+    const b = createForestBoss(scene, { ...monsterOpts, id: dgMobId(k, i), kind: d.kind, lv: dgMobLv(D, i, diff), x: at.x, z: at.z, arena: zn.r + 1, heading: 0, onSlow: honeySlow,
+      hpMul: dgMobMul(D, i, n) });
+    Object.assign(b, { dgI: i, dgSlot: k, dgDiff: diff, dgN: n });
+    b.root.visible = onDungeon;
+    dungeonMonsters.push(b);
+    for (const o of scene.children) if (!before.has(o)) { o.updateMatrixWorld(true); renderer.compileAsync(o, camera, scene).catch(() => {}); uploadTextures(o); }
+    return;
+  }
   const m = createPlazaMonsters(scene, { ...monsterOpts, id: dgMobId(k, i), x: at.x, z: at.z, r: d.r, kind: d.kind, lv: dgMobLv(D, i, diff), temper: 'aggro', phase: i * 7.3 + 5,
     stay: true, hpMul: dgMobMul(D, i, n), grow: d.elite ? DG_ELITE.size : 1 });
   Object.assign(m, { dgI: i, dgSlot: k, dgDiff: diff, dgN: n });
