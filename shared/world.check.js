@@ -34,7 +34,7 @@ assert.equal(waterNear(FIELD_POND.x + FIELD_POND.r + 0.5, FIELD_POND.z), 'river'
 // 들판 나무·바위·꽃은 마을 목록 뒤에 붙고, 지형지물은 막히며 길·몬스터 자리를 막지 않는다
 import { WORLD, FIELD_MAP, fruitOf, ROCKS_GONE } from './world.js';
 assert.equal(WORLD.trees[FIELD_MAP.base.trees], FIELD_MAP.trees[0]);
-assert.equal(fruitOf(WORLD.fruitTrees.length - 1), 'apple');
+assert.equal(fruitOf(FIELD_MAP.base.fruit + FIELD_MAP.fruitTrees.length - 1), 'apple');
 assert.equal(fruitOf(0), 'peach');
 for (const c of FIELD_MAP.propCircles) assert.ok(isBlocked(c.x, c.z), '지형지물은 부딪힘');
 const r0 = FIELD_MAP.base.rocks;
@@ -44,6 +44,44 @@ assert.ok(!isBlocked(WORLD.rocks[r0].x, WORLD.rocks[r0].z), '깨진 들판 바�
 ROCKS_GONE.delete(r0);
 console.log('지형지물', Object.entries(FIELD_MAP.props.reduce((t, o) => ({ ...t, [o.kind]: (t[o.kind] ?? 0) + 1 }), {})), '꽃', FIELD_MAP.flowers.length, '사과나무', FIELD_MAP.fruitTrees.length);
 console.log('world.check (들판): ok');
+
+// 깊은 숲 채집: 숲 나무·바위는 들판 다음에 붙고, 숲 안 걸을 수 있는 곳에 놓이며, 쓰러지면 밑동만, 깨지면 지나간다. 도토리는 숲 참나무에만
+import { FOREST_GATHER, TREES_DOWN, STUMPS_GONE, treeWoodKind, rockStone, rollWood, WOOD_BY_ID } from './world.js';
+import { inForest as inForestG, FOREST_MONSTERS as FMON } from './forest.js';
+{
+  const G = FOREST_GATHER;
+  assert.equal(G.base.trees, FIELD_MAP.base.trees + FIELD_MAP.trees.length, '숲 나무는 들판 나무 다음');
+  assert.equal(G.base.rocks, FIELD_MAP.base.rocks + FIELD_MAP.rocks.length, '숲 바위는 들판 바위 다음');
+  assert.ok(G.trees.length >= 100 && G.rocks.length >= 90, '숲 나무·바위 수');
+  assert.equal(WORLD.trees.length, G.base.trees + G.trees.length, '숲 나무가 맨 뒤 (저장된 번호가 밀리지 않게)');
+  for (const o of [...G.trees, ...G.rocks]) {
+    assert.ok(inForestG(o.x, o.z), '숲 안');
+    for (const m of FMON) assert.ok(Math.hypot(o.x - m.x, o.z - m.z) > m.r + 1, '몬스터 도는 길을 막지 않음');
+  }
+  const t0 = G.base.trees, t = WORLD.trees[t0];
+  assert.ok(isBlocked(t.x, t.z), '숲 나무는 막힘');
+  assert.ok(isBlocked(t.x + t.r + 0.1, t.z), '서 있는 숲 나무 옆');
+  TREES_DOWN.add(t0);
+  assert.ok(!isBlocked(t.x + t.r + 0.1, t.z), '쓰러진 숲 나무는 밑동만');
+  STUMPS_GONE.add(t0);
+  assert.ok(!isBlocked(t.x, t.z), '파낸 밑동은 지나감');
+  TREES_DOWN.delete(t0); STUMPS_GONE.delete(t0);
+  const k0 = G.base.rocks, rk = WORLD.rocks[k0];
+  assert.ok(isBlocked(rk.x, rk.z));
+  ROCKS_GONE.add(k0);
+  assert.ok(!isBlocked(rk.x, rk.z), '깨진 숲 바위는 지나감');
+  ROCKS_GONE.delete(k0);
+  for (let k = 0; k < G.trees.length; k++) {
+    const kind = treeWoodKind(G.base.trees + k);
+    assert.ok(kind === 'foak' || kind === 'fir', '숲 나무는 숲 목재');
+    for (let n = 0; n < 20; n++) { const w = WOOD_BY_ID[rollWood(G.base.trees + k)]; assert.ok(w.id === 'branch' || w.id === 'goldwood' || w.forest, '숲 나무에서 마을 목재가 나오지 않음'); }
+  }
+  for (let k = 0; k < G.rocks.length; k++) assert.ok(rockStone(G.base.rocks + k).forest, '숲 바위는 숲 돌');
+  assert.ok(G.fruitTrees.length >= 8, '도토리 참나무 수');
+  for (const k of G.fruitTrees) assert.equal(G.trees[k].kind, 3, '도토리는 숲 참나무에');
+  assert.equal(fruitOf(WORLD.fruitTrees.length - 1), 'acorn');
+  console.log('world.check (깊은 숲 채집): ok', G.trees.length, G.rocks.length, '도토리나무', G.fruitTrees.length);
+}
 
 // 마을 몬스터: 도는 길(과 조금 바깥)이 모두 풀밭이고, 광장에서 떨어져 있고, 자리끼리 드문드문 · 둘이 사는 자리는 들판에도 있는 짝
 import { VILLAGE_MONSTERS, VILLAGE_MOBS, SPAWN, groundKind, inField } from './world.js';

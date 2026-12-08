@@ -8,6 +8,7 @@ import {
   FOSSIL_BY_ID, FLOWER_BY_ID, SEED_BY_ID, FLOWER_COLORS, WILD_ROSE_COLORS, balloonAt, BUG_BY_ID, GIFT_TIERS, giftTier,
 } from '../../shared/world.js';
 import { LOOT_BY_ID, dgBoxDiff, dgBoxKind } from '../../shared/loot.js';
+import { inForest } from '../../shared/forest.js';
 import { CRAFT_BY_ID } from '../../shared/ages.js';
 import { buildPortal } from './portal.js';
 import { cumulusGeometry, WIND, windGust } from './clouds.js';
@@ -451,6 +452,12 @@ const FRUIT_MODELS = {
     tint(new THREE.SphereGeometry(0.022, 6, 4).translate(0, -0.01, 0), 0x6a9a3a),
     smallLeaf(),
   ],
+  // 도토리 (깊은 숲 참나무): 갈색 알 + 비늘 무늬 깍정이 모자 + 꼭지
+  acorn: () => [
+    tint(new THREE.SphereGeometry(0.1, 14, 10).scale(0.9, 1.15, 0.9).translate(0, -0.15, 0), 0xc8843a, (c, x, y) => c.lerp(new THREE.Color(0xf0c27a), Math.max(0, Math.min(0.5, -(y + 0.2) * 4)))),
+    tint(new THREE.SphereGeometry(0.1, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.02, 0.6, 1.02).translate(0, -0.075, 0), 0x6a4024, (c, x, y, z) => c.multiplyScalar(0.8 + 0.25 * Math.abs(Math.sin(x * 120) * Math.sin(z * 120)))),
+    tint(new THREE.CylinderGeometry(0.01, 0.013, 0.05, 5).translate(0, -0.01, 0), 0x5a3420),
+  ],
   pear: () => [
     tint(new THREE.SphereGeometry(0.14, 16, 12).translate(0, -0.22, 0), 0xdfe06e),
     tint(new THREE.SphereGeometry(0.095, 12, 9).translate(0, -0.11, 0), 0xdfe06e),
@@ -552,7 +559,8 @@ export function trunkGeometry(far = false) {
 
 // 보이는 나무 종류: 0 둥근 나무 · 1 침엽수 · 2 키 큰 달걀꼴 나무 · 3 과일나무 (들판 단풍나무 t.kind 2 는 둥근 나무 모양에 붉은 잎)
 const FRUIT_TREE = new Set(WORLD.fruitTrees);
-const looksLike = (t, i) => (FRUIT_TREE.has(i) ? 3 : t.kind === 1 ? 1 : t.kind === 2 ? 0 : i % 3 === 2 ? 2 : 0);
+// 숲 채집 나무: kind 3 숲 참나무는 둥근 나무 · kind 4 전나무는 뾰족한 나무 모양 (색은 buildTrees tintOf 에서 숲빛으로)
+const looksLike = (t, i) => (FRUIT_TREE.has(i) ? 3 : t.kind === 1 || t.kind === 4 ? 1 : t.kind === 2 || t.kind === 3 ? 0 : i % 3 === 2 ? 2 : 0);
 
 // 나무 위 앉을 자리: 마을 둥근 나무의 잎 덩어리(공 여러 개) 겉면 중에서 평평한 곳만 고른다 (나무 기준 좌표, 크기 1)
 // 꼭대기 한가운데는 빼고(너무 눈에 띔), 기울기가 완만해 발을 딛기 좋은 둘레 자리들. 게임에서는 이 중 하나를 골라 날아가면 된다
@@ -674,6 +682,8 @@ function buildTrees(group) {
   // 잎 색: 나무마다 조금씩 다른 초록 (연두 ~ 짙은 초록), 과일나무는 잎 색을 미리 칠해 두어 흰색, 단풍나무는 빨강 ~ 주황
   const tintOf = (k, h, h2, t) => {
     if (t?.kind === 2) return col.setHSL(0.02 + h * 0.06, 1, 0.47 + h2 * 0.06);
+    if (t?.kind === 3) return col.setHSL(0.2 + h * 0.07, 0.55, 0.34 + h2 * 0.08); // 숲 참나무: 짙은 올리브빛 초록
+    if (t?.kind === 4) return col.setHSL(0.45 + h * 0.04, 0.38, 0.25 + h2 * 0.05); // 전나무: 짙은 청록
     if (k === 0) return col.setHSL(0.22 + h * 0.1, 0.5 + h2 * 0.15, 0.46 + h2 * 0.1);
     if (k === 1) return col.setHSL(0.4 + h * 0.04, 0.4, 0.33 + h2 * 0.06);
     if (k === 2) return col.setHSL(0.3 + h * 0.06, 0.48, 0.4 + h2 * 0.06);
@@ -706,7 +716,7 @@ function buildTrees(group) {
     mesh.matrixAutoUpdate = false;
     mesh.matrix.compose(b.pos, b.q, s.setScalar(t.s));
     b.leaves = (mm) => { mesh.matrix.copy(mm); mesh.matrixWorldNeedsUpdate = true; };
-    group.add(addOutline(mesh, 0.025, { sway: true }), t.z);
+    group.add(addOutline(mesh, 0.025, { sway: true }), t.z, t.x);
     fruitMeshes.set(i, mesh);
   }
 
@@ -782,7 +792,7 @@ function buildTrees(group) {
     mesh.scale.setScalar(b.s);
     mesh.geometry.computeBoundingSphere();
     addOutline(mesh, 0.03);
-    group.add(mesh, b.pos.z);
+    group.add(mesh, b.pos.z, b.pos.x);
     return mesh;
   };
   return {
@@ -3101,7 +3111,11 @@ export function buildVillage(scene, { low = false } = {}) {
   const fieldPart = new THREE.Group();
   fieldPart.visible = false;
   scene.add(fieldPart);
-  const into = { add: (m, z = m.boundingSphere.center.z) => (inField(0, z) ? fieldPart : group).add(m) };
+  // 깊은 숲 채집 나무·바위(들판 다음에 붙음)는 숲에 있을 때만 보이는 forestPart 에
+  const forestPart = new THREE.Group();
+  forestPart.visible = false;
+  scene.add(forestPart);
+  const into = { add: (m, z = m.boundingSphere.center.z, x = m.boundingSphere.center.x) => (inForest(x, z) ? forestPart : inField(0, z) ? fieldPart : group).add(m) };
   // 구덩이·떨어진 물건·곤충·물고기·찌는 마을·들판 어디서나 보인다
   const live = new THREE.Group();
   scene.add(live);
@@ -3144,6 +3158,7 @@ export function buildVillage(scene, { low = false } = {}) {
   return {
     group,
     fieldPart,
+    forestPart,
     labels,
     plotLabels,
     size: HALF,

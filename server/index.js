@@ -7,7 +7,7 @@ import { WebSocketTransport } from '@colyseus/ws-transport';
 import { schema, MapSchema, ArraySchema, StateView } from '@colyseus/schema';
 import {
   ANIM, ANIM_MAX, TOOLS, ARROW, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook, mergeLook, BALLOON, balloonPath, balloonAt, rollGift, rollGiftTier, giftTier, giftId,
-  WORLD, WOODS, STONES, FRUITS, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, FLOWER_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind,
+  WORLD, WOODS, STONES, FRUITS, FOREST_FRUIT, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, FLOWER_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind,
   FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, SEEDS, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
   PORTALS, PORTAL, portalArrive, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
 } from '../shared/world.js';
@@ -959,7 +959,7 @@ class VillageRoom extends Room {
     // 과일 먹기: [과일 이름]. 가방에서 하나 뺀다 (체력은 화면이 세므로 화면이 채운다)
     this.onMessage('eat', (client, item) => {
       const p = this.state.players.get(client.sessionId);
-      if (!p || !FRUITS.includes(item) || !(p.bag.get(item) > 0)) return;
+      if (!p || !(FRUITS.includes(item) || item === FOREST_FRUIT) || !(p.bag.get(item) > 0)) return; // 도토리도 먹을 수 있다
       const now = Date.now();
       if (now - (client.userData?.eatAt ?? 0) < 400) return;
       client.userData = { ...client.userData, eatAt: now };
@@ -1266,6 +1266,17 @@ class VillageRoom extends Room {
         return;
       }
       // /go village|field|forest|deep|pond|dg0… = 그 맵 포탈 앞(deep 은 깊은 숲 가장 깊은 공터 · pond 는 물감통 대장 웅덩이 앞 · dg0 은 0번 던전 들어가는 포탈 앞)으로 순간이동 (테스트 서버, 숲 잠금도 건너뜀)
+      // /go x z = 그 월드 자리로 (깊은 숲 채집 나무 앞 등을 시험하려고, 숲 안이면 숲 잠금도 건너뜀)
+      const xyCmd = FREE_LOOK && t.match(/^\/go (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)$/);
+      if (xyCmd) {
+        const to = { x: Number(xyCmd[1]), z: Number(xyCmd[2]) };
+        this.stopFishing(client.sessionId);
+        p.x = toCm(to.x);
+        p.z = toCm(to.z);
+        this.last.set(client.sessionId, { x: to.x, z: to.z, t: Date.now() });
+        client.send('fix', [p.x, p.z]);
+        return;
+      }
       const goCmd = FREE_LOOK && t.match(/^\/go (village|field|forest|deep|pond|dg\d)$/);
       if (goCmd) {
         const gate = { village: PORTALS[0], field: PORTALS[1], forest: PORTALS.find((g) => g.to === PORTALS.findIndex((h) => h.lock === 'forest')) }[goCmd[1]];

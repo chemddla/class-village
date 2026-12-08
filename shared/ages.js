@@ -19,7 +19,8 @@ export const ageOf = (n) => AGES[n - 1];
 // 한 재료 목록에 묶음(목재)과 그 안의 낱개 종류(참나무 목재)를 함께 넣지 않는다 (같은 물건을 두 번 센다)
 // age: 이 시대부터 쓸 수 있다 · has(id): 가방의 물건 id 가 이 묶음에 들어가는지
 // 들판 전용 단풍나무 목재는 '목재'에 안 들어간다 (단풍나무 단단한 원목·고목은 '단단한 원목'·'고목'에 들어간다)
-const wood = (rarity) => (id) => WOOD_BY_ID[id]?.rarity === rarity && id !== 'branch' && !(rarity === 'common' && WOOD_BY_ID[id].field);
+// 깊은 숲 목재(숲 참나무·전나무, forest)는 '목재'·'단단한 원목'·'고목' 어디에도 안 들어간다: 시설 Lv6~10 에 종류 이름으로만 쓴다
+const wood = (rarity) => (id) => WOOD_BY_ID[id]?.rarity === rarity && id !== 'branch' && !WOOD_BY_ID[id].forest && !(rarity === 'common' && WOOD_BY_ID[id].field);
 export const MATS = {
   branch: { name: '나뭇가지', age: 1, has: (id) => id === 'branch' },
   wood: { name: '목재', age: 1, has: wood('common') }, // 참나무·소나무·자작나무·복숭아나무 목재
@@ -28,7 +29,7 @@ export const MATS = {
   goldwood: { name: '황금 나무', age: 1, has: (id) => id === 'goldwood' },
   // 나무 종류마다 (참나무 oak · 소나무 pine · 자작나무 birch · 복숭아나무 peachwood · 들판 전용 단풍나무 maple): 건물·도구마다 다른 나무를 쓴다
   ...Object.fromEntries(WOODS.filter((w) => w.rarity === 'common' && w.tree).map((w) => [w.id, { name: w.name, age: 1, has: (id) => id === w.id }])),
-  stone: { name: '돌멩이', age: 1, has: (id) => STONE_BY_ID[id]?.rarity === 'common' && !STONE_BY_ID[id].field }, // 회색·붉은·검은 돌멩이 아무거나 (들판 부싯돌은 빼고)
+  stone: { name: '돌멩이', age: 1, has: (id) => STONE_BY_ID[id]?.rarity === 'common' && !STONE_BY_ID[id].field && !STONE_BY_ID[id].forest }, // 회색·붉은·검은 돌멩이 아무거나 (들판 부싯돌·숲 돌은 빼고)
   // 돌멩이 종류마다 (graystone · redstone · darkstone · 들판 전용 부싯돌 flint). 회색 돌멩이의 물건 id 는 예전 그대로 'stone'
   ...Object.fromEntries(STONES.filter((t) => t.rarity === 'common').map((t) => [t.id === 'stone' ? 'graystone' : t.id, { name: t.name, age: 1, has: (id) => id === t.id }])),
   shinystone: { name: '반짝이는 돌', age: 1, has: (id) => id === 'shinystone' },

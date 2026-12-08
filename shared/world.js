@@ -3,7 +3,7 @@
 import { inRace, raceBlocked, PLAY_PORTAL } from './race.js';
 import { inArena, arenaBlocked } from './duel.js';
 import { inDungeon, dungeonBlocked, DG_GATE, DUNGEONS } from './dungeon.js';
-import { inForest, forestBlocked, FOREST_ENTRY, addForestCollider } from './forest.js';
+import { inForest, forestBlocked, FOREST_ENTRY, addForestCollider, FOREST, forestEdge, forestDepth, forestZone, forestPathDist, FOREST_PATH_HALF, FOREST_DEEP, FOREST_POND, FOREST_DG, FOREST_BOSSES, FOREST_MONSTERS } from './forest.js';
 
 export const WORLD_SIZE = 240; // 한 변 240m (넓이는 처음 60m 마을의 16배). 바닷가가 가운데에서 약 HALF + 11m 라 들판(z 137m~)과 겹치지 않는 가장 큰 크기
 export const HALF = WORLD_SIZE / 2;
@@ -91,10 +91,11 @@ export const LIFE_SPOTS = []; // 광장 가운데 체험용 나무는 없앴다 
 
 // 과일 나무 종류. 마을마다 '주된 과일' 하나가 정해져 마을 과일나무에 열린다 (다른 과일은 나중에 상점에서 산다)
 export const FRUITS = ['peach', 'apple', 'orange', 'pear'];
-export const FRUIT_NAMES = { peach: '복숭아', apple: '사과', orange: '오렌지', pear: '배' };
+export const FRUIT_NAMES = { peach: '복숭아', apple: '사과', orange: '오렌지', pear: '배', acorn: '도토리' };
 export const FRUIT_HEAL = 30; // 과일 하나를 먹으면 차는 체력
 export const VILLAGE_FRUIT = 'peach'; // 마을 과일나무에 열리는 과일
 export const FIELD_FRUIT = 'apple'; // 들판 과일나무에 열리는 과일
+export const FOREST_FRUIT = 'acorn'; // 깊은 숲 참나무에 열리는 도토리 (FRUITS 에는 넣지 않는다: 선물 상자·심기·1시대 과일 재료에 안 나오게. 먹을 수는 있다)
 export const FRUIT_MAX = 5; // 과일나무 한 그루에 열리는 개수
 export const FRUIT_REGROW = 1800; // 딴 과일이 다시 열리기까지 (초, 30분)
 export const BAG_MAX = 99; // 가방에 넣을 수 있는 과일 한 종류의 최대 개수
@@ -1056,8 +1057,80 @@ FIELD_MAP.colliders.push(...portalPillars(PORTALS[2])); // 깊은 숲 포탈 기
 for (const c of portalPillars(PORTALS[3])) addForestCollider(c);
 for (const g of DG_ENTRY_GATES.filter((_, k) => DUNGEONS[k].gate.map === 'forest')) for (const c of portalPillars(g)) addForestCollider(c); // 숲 던전 포탈 기둥
 FIELD_MAP.colliders.push(...portalPillars(FIELD_DG_GATE)); // 던전 포탈 기둥 (들판 지도를 만든 뒤에 붙여 나무·바위 자리와 번호는 그대로)
+// ── 깊은 숲 채집: 벨 수 있는 숲 나무 · 캘 수 있는 숲 바위 ── (docs/숲_사냥터_설계.md 6장)
+// 숲 꾸밈 나무(FOREST_MAP.trees)와 따로, 들판처럼 마을 목록 뒤(들판 다음)에 이어 붙인다: 벌목·바위 깨기·도토리가 번호 하나로 똑같이 돈다
+// 나무 kind 3 숲 참나무(둥근, 어귀·골짜기에 많음, 몇 그루에 도토리) · 4 전나무(뾰족, 깊을수록 많음)
+// 바위 stone: 'mossstone' 이끼 돌(어귀·골짜기) · 'glowstone' 푸른 빛돌(반딧불 숲속)
+// 자리: 흙길·입구·보스 공터·웅덩이·던전 공터·몬스터 도는 길·덤불·꾸밈 나무를 피한다. 정해진 씨앗이라 늘 같은 자리 (번호가 저장된 쓰러진 나무와 맞게)
+function generateForestGather(seed = 20261213) {
+  const rand = mulberry32(seed);
+  const trees = [];
+  const rocks = [];
+  const ok = (x, z, r, list) => {
+    if (forestEdge(x, z) < r + 2 || forestBlocked(x, z, r + 1.2)) return false;
+    if (forestPathDist(x, z) < FOREST_PATH_HALF + 1.5 + r) return false;
+    if (Math.hypot(x - FOREST_ENTRY.x, z - FOREST_ENTRY.z) < 16 + r) return false;
+    for (const b of FOREST_BOSSES) if (Math.hypot(x - b.x, z - b.z) < b.r + 2 + r) return false;
+    if (Math.hypot(x - FOREST_DEEP.x, z - FOREST_DEEP.z) < FOREST_DEEP.r + 2 + r || Math.hypot(x - FOREST_POND.x, z - FOREST_POND.z) < FOREST_POND.r + 2 + r) return false;
+    for (const g of Object.values(FOREST_DG)) if (Math.hypot(x - g.x, z - g.z) < g.r + 2 + r) return false;
+    for (const m of FOREST_MONSTERS) if (Math.hypot(x - m.x, z - m.z) < m.r + 1.6 + r) return false;
+    for (const o of list) { const dx = x - o.x, dz = z - o.z, rr = o.r + r + 2.2; if (dx * dx + dz * dz < rr * rr) return false; }
+    return true;
+  };
+  const rnd = () => ({ x: FOREST.x0 + rand() * (FOREST.x1 - FOREST.x0), z: FOREST.z0 + rand() * (FOREST.z1 - FOREST.z0) });
+  const all = [];
+  for (let i = 0; i < 6000 && trees.length < 110; i++) {
+    const { x, z } = rnd();
+    const s = 0.95 + rand() * 0.45;
+    const zone = Math.max(0, forestZone(x, z));
+    const fir = rand() < [0.2, 0.5, 0.8][zone];
+    if (!ok(x, z, 0.55 * s, all)) continue;
+    const t = { x, z, s, r: 0.55 * s, kind: fir ? 4 : 3 };
+    trees.push(t);
+    all.push(t);
+  }
+  for (let i = 0; i < 6000 && rocks.length < 100; i++) {
+    const { x, z } = rnd();
+    const s = 0.5 + rand() * 0.7;
+    if (!ok(x, z, 0.6 * s, all)) continue;
+    const rock = { x, z, s, r: 0.6 * s, rot: rand() * Math.PI, stone: forestZone(x, z) >= 2 ? 'glowstone' : 'mossstone' };
+    rocks.push(rock);
+    all.push(rock);
+  }
+  // 도토리 참나무: 어귀·골짜기 숲 참나무 셋에 하나 (입구에서 가까운 것부터 12그루)
+  const fruitTrees = trees.map((t, i) => ({ i, t })).filter(({ t }) => t.kind === 3 && forestZone(t.x, t.z) <= 1)
+    .sort((a, b) => forestDepth(a.t.x, a.t.z) - forestDepth(b.t.x, b.t.z)).filter((_, k) => k % 3 === 0).slice(0, 12).map((o) => o.i);
+  return { trees, rocks, fruitTrees };
+}
+export const FOREST_GATHER = generateForestGather();
+FOREST_GATHER.base = { trees: WORLD.trees.length, rocks: WORLD.rocks.length, fruit: WORLD.fruitTrees.length };
+WORLD.fruitTrees.push(...FOREST_GATHER.fruitTrees.map((k) => FOREST_GATHER.base.trees + k));
+WORLD.trees.push(...FOREST_GATHER.trees);
+WORLD.rocks.push(...FOREST_GATHER.rocks);
+// 숲 채집 나무·바위 부딪힘: 마을처럼 쓰러진 나무는 밑동만큼, 깨진 바위·파낸 밑동은 지나간다 (forest.js 는 이 파일을 못 불러 여기서 따로 본다)
+const FOREST_GATHER_CELLS = new Map();
+[...FOREST_GATHER.trees.map((t, k) => ({ x: t.x, z: t.z, r: t.r, s: t.s, tree: FOREST_GATHER.base.trees + k })),
+  ...FOREST_GATHER.rocks.map((o, k) => ({ x: o.x, z: o.z, r: o.r, rock: FOREST_GATHER.base.rocks + k }))].forEach((c) => {
+  for (let cx = Math.floor((c.x - c.r - 1) / CELL); cx <= Math.floor((c.x + c.r + 1) / CELL); cx++) {
+    for (let cz = Math.floor((c.z - c.r - 1) / CELL); cz <= Math.floor((c.z + c.r + 1) / CELL); cz++) {
+      const k = cellKey(cx, cz);
+      if (!FOREST_GATHER_CELLS.has(k)) FOREST_GATHER_CELLS.set(k, []);
+      FOREST_GATHER_CELLS.get(k).push(c);
+    }
+  }
+});
+function forestGatherBlocked(x, z, radius) {
+  for (const c of FOREST_GATHER_CELLS.get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL))) ?? NO_CELL) {
+    if (c.rock !== undefined && ROCKS_GONE.has(c.rock)) continue;
+    if (c.tree !== undefined && STUMPS_GONE.has(c.tree)) continue;
+    const rr = (c.tree !== undefined && TREES_DOWN.has(c.tree) ? STUMP_R * c.s : c.r) + radius;
+    const dx = x - c.x, dz = z - c.z;
+    if (dx * dx + dz * dz < rr * rr) return true;
+  }
+  return false;
+}
 // 과일나무 k(WORLD.fruitTrees 순서)에 열리는 과일
-export const fruitOf = (k) => (k >= FIELD_MAP.base.fruit ? FIELD_FRUIT : VILLAGE_FRUIT);
+export const fruitOf = (k) => (k >= FOREST_GATHER.base.fruit ? FOREST_FRUIT : k >= FIELD_MAP.base.fruit ? FIELD_FRUIT : VILLAGE_FRUIT);
 
 function fieldBlocked(x, z, radius) {
   if (Math.hypot(x - FIELD.x, z - FIELD.z) > fieldEdge(x, z) - radius) return true;
@@ -1081,7 +1154,7 @@ export function isBlocked(x, z, radius = PLAYER_RADIUS) {
   if (z < ROOMS_Z) return BUILT_HOOK.room ? BUILT_HOOK.room(x, z, radius) : true;
   if (inRace(x, z)) return raceBlocked(x, z, radius);
   if (inDungeon(x, z)) return dungeonBlocked(x, z, radius); // 들판 던전 (들판과 z 가 같아 들판보다 먼저 본다)
-  if (inForest(x, z)) return forestBlocked(x, z, radius); // 깊은 숲 (들판과 z 가 같아 들판보다 먼저 본다)
+  if (inForest(x, z)) return forestBlocked(x, z, radius) || forestGatherBlocked(x, z, radius); // 깊은 숲 (들판과 z 가 같아 들판보다 먼저 본다)
   if (inField(x, z)) return fieldBlocked(x, z, radius);
   if (islandN(x, z) > shoreN(x, z) - BEACH.walk) return true; // 바다
   if (lakeDist(x, z) < radius * 0.3) return true; // 호수
@@ -1289,13 +1362,16 @@ const TREE_WOOD = [
   ['birch', 'birch', '자작나무', [0xe9e3d6, 0xf3e2c0], [0xdcd4c4, 0xf0d6a8], [0xcdc3b0, 0xe8c48c]], // 하얀 껍질에 검은 가로 무늬 (village.js)
   ['fruit', 'peachwood', '복숭아나무', [0xa0614e, 0xf0c2a2], [0x8a4c3c, 0xe8a888], [0x6f3a2e, 0xd98a6e]],
   ['maple', 'maple', '단풍나무', [0x7a4a3a, 0xf2b07a], [0x633628, 0xe39058], [0x4a2418, 0xc8703c], true],
+  // 깊은 숲 전용 (forest: true): 마을 '목재' 묶음·선물 상자에 안 들어간다. 시설 Lv6~10 · 판자 재료
+  ['foak', 'foak', '숲 참나무', [0x5e4030, 0xd8a870], [0x4a3022, 0xbf8a52], [0x34201a, 0x9a6234], false, true],
+  ['fir', 'fir', '전나무', [0x6a4a3a, 0xeccf9a], [0x553a2c, 0xdcae6c], [0x3d281e, 0xc48c4a], false, true],
 ];
 export const WOODS = [
   { id: 'branch', name: '나뭇가지', rarity: 'common', shape: 'branch', bark: 0x8a5a36, inner: 0xd9a86c, price: 5 },
-  ...TREE_WOOD.flatMap(([tree, id, name, c, u, r, field = false]) => [
-    { id, name: `${name} 목재`, rarity: 'common', tree, field, shape: 'log', bark: c[0], inner: c[1], price: field ? 25 : tree === 'fruit' ? 18 : 15 },
-    { id: `${id}Hard`, name: `단단한 ${name} 원목`, rarity: 'uncommon', tree, shape: 'log', bark: u[0], inner: u[1], price: 45 },
-    { id: `${id}Old`, name: `오래된 ${name} 고목`, rarity: 'rare', tree, shape: 'log', bark: r[0], inner: r[1], price: 140 },
+  ...TREE_WOOD.flatMap(([tree, id, name, c, u, r, field = false, forest = false]) => [
+    { id, name: `${name} 목재`, rarity: 'common', tree, field, forest, shape: 'log', bark: c[0], inner: c[1], price: forest ? 30 : field ? 25 : tree === 'fruit' ? 18 : 15 },
+    { id: `${id}Hard`, name: `단단한 ${name} 원목`, rarity: 'uncommon', tree, forest, shape: 'log', bark: u[0], inner: u[1], price: forest ? 70 : 45 },
+    { id: `${id}Old`, name: `오래된 ${name} 고목`, rarity: 'rare', tree, forest, shape: 'log', bark: r[0], inner: r[1], price: forest ? 200 : 140 },
   ]),
   { id: 'goldwood', name: '황금 나무', rarity: 'legend', shape: 'log', bark: 0xd4a537, inner: 0xffe27a, price: 600 },
 ];
@@ -1331,9 +1407,10 @@ export const CHOP_REACH = 2.2; // 나무 둘레에서 이만큼 안이면 목재
 // 나무 번호 → 보이는 모양 (village.js 의 나무 종류와 같게). 광장 체험용 나무(번호 < 0)는 둥근 나무
 export function treeWoodKind(i) {
   if (i < 0) return 'oak';
-  if (WORLD.fruitTrees.includes(i)) return 'fruit';
   const k = WORLD.trees[i].kind;
-  return k === 1 ? 'pine' : k === 2 ? 'maple' : i % 3 === 2 ? 'birch' : 'oak';
+  if (k === 3) return 'foak'; // 숲 참나무 (도토리가 열려도 숲 참나무 목재)
+  if (WORLD.fruitTrees.includes(i)) return 'fruit';
+  return k === 1 ? 'pine' : k === 2 ? 'maple' : k === 4 ? 'fir' : i % 3 === 2 ? 'birch' : 'oak';
 }
 // 흔들었을 때 떨어지는 목재 id: 그 나무의 흔한 목재 (과일나무는 복숭아나무 목재). 희귀한 것은 도끼로 찍어야 나온다
 export function shakeWood(i) {
@@ -1424,10 +1501,13 @@ export const STONES = [
   { id: 'goldore', name: '금광석', rarity: 'rare', ore: true, color: 0x8f8a80, fleck: 0xffd23f, price: 150 },
   // 들판 전용: 들판 부싯돌 바위에서만 나온다 ('돌멩이' 묶음에 안 들어감). 단단하고 날카로워 직업 무기·건물에 쓴다
   { id: 'flint', name: '부싯돌', rarity: 'common', field: true, color: 0x5a6f8e, tint: [0.42, 0.6, 1.2], price: 10 },
+  // 깊은 숲 전용 (forest: true): 이끼 돌(어귀·골짜기 바위) · 푸른 빛돌(반딧불 숲속 바위). 시설 Lv6~10 · 돌블록 재료
+  { id: 'mossstone', name: '이끼 돌', rarity: 'common', forest: true, color: 0x7f9a6a, tint: [0.72, 0.95, 0.62], price: 12 },
+  { id: 'glowstone', name: '푸른 빛돌', rarity: 'common', forest: true, color: 0x7fc8d8, tint: [0.55, 0.88, 1.1], price: 16 },
 ];
 export const STONE_BY_ID = Object.fromEntries(STONES.map((s) => [s.id, s]));
 // 바위 번호 → 그 바위에서 나오는 흔한 돌멩이 (들판 부싯돌 바위는 부싯돌, 나머지는 번호 차례로 회색·붉은·검은)
-const ROCK_STONES = STONES.filter((s) => s.rarity === 'common' && !s.field);
+const ROCK_STONES = STONES.filter((s) => s.rarity === 'common' && !s.field && !s.forest);
 export const rockStone = (i) => STONE_BY_ID[WORLD.rocks[i]?.stone] ?? ROCK_STONES[i % ROCK_STONES.length];
 // 화석: 땅에 금(✱)이 간 자리(화석 자리)를 파면 나온다. 희귀할수록 덜 나오고(RARITY weight) 상점에서 비싸게 판다
 // shape: 땅에 놓인 모양 (bone 뼈 · shell 조개·소용돌이 · slab 납작한 돌판 · amber 호박 · egg 알)
@@ -1676,7 +1756,7 @@ export function rollGiftTier(rand = Math.random) {
   return i < 0 ? 0 : i;
 }
 // 상자 안에 든 것 (주울 때 하나 고름): money 돈 [최소, 최대] 또는 items 중 하나를 n [최소, 최대] 개
-const logs = (rarity) => WOODS.filter((w) => w.rarity === rarity && !w.field && w.shape === 'log').map((w) => w.id);
+const logs = (rarity) => WOODS.filter((w) => w.rarity === rarity && !w.field && !w.forest && w.shape === 'log').map((w) => w.id);
 const fossils = (rarity) => FOSSILS.filter((f) => f.rarity === rarity).map((f) => f.id);
 const flowers = (...colors) => FLOWER_ITEMS.filter((f) => colors.includes(f.colorId)).map((f) => f.id);
 const seeds = (...colors) => SEEDS.filter((s) => colors.includes(s.colorId)).map((s) => s.id);
