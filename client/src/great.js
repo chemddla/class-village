@@ -1,9 +1,10 @@
 // 대검사(2차 전직) 나무 대검으로 싸우기: 무엇에 맞는지 · 얼마나 센지 · 특성 '묵직한 날' (shared/world.js JOB2.great · 설계 docs/2차_전직_설계.md 2-4)
 // main.js 는 여기 함수를 부르기만 한다 (기사·쌍검사 것과 섞이지 않게 대검사 것은 이 파일에 모음)
-import { ANIM, JOB2, SKILLS, defCut } from '../../shared/world.js';
+import { ANIM, JOB2, JOB2_SKILLS, SKILLS, defCut } from '../../shared/world.js';
 import { GREAT_STRIKE, GREAT_WHIRL } from './villager/great-actions.js';
 
 const G = JOB2.great;
+const GS = JOB2_SKILLS.great; // 대검을 들고 쓰는 스킬 모습 (radius·hits·power)
 export const GREAT_TOOL = G.tool;
 export { GREAT_WHIRL };
 
@@ -24,15 +25,15 @@ export function inGreatSlam(ax, az, rot, bx, bz) {
   const cz = az + Math.cos(rot) * GREAT_SLAM.ahead;
   return Math.hypot(bx - cx, bz - cz) <= GREAT_SLAM.radius;
 }
-// 회전베기: 둘레 G.skills.whirl.radius m (목검은 SKILLS.whirl.radius)
-export const inGreatWhirl = (ax, az, rot, bx, bz) => Math.hypot(bx - ax, bz - az) <= G.skills.whirl.radius;
+// 회전베기: 둘레 GS.whirl.radius m (목검은 SKILLS.whirl.radius)
+export const inGreatWhirl = (ax, az, rot, bx, bz) => Math.hypot(bx - ax, bz - az) <= GS.whirl.radius;
 
 // 동작 이름 → 대검 휘두르기 (대검 동작이 아니면 null). power: 무기 공격력(atkOf, 한 대 배수 2.1 이 이미 곱해짐)에 곱하는 값
 // 스킬은 목검과 같은 기준이 되게 한 대 배수를 나눠 둔다 (기본 공격만 느린 만큼 한 대가 세다)
 export function greatMelee(action) {
   if (action === 'greatSlash') return { hits: inGreatSwing, power: 1, kind: 'slash' };
   if (action === 'greatStrike') return { hits: inGreatSlam, power: SKILLS.strike.power / G.mult, kind: 'slam' };
-  if (action === 'greatWhirl') return { hits: inGreatWhirl, power: G.skills.whirl.power / G.mult, kind: 'whirl' };
+  if (action === 'greatWhirl') return { hits: inGreatWhirl, power: GS.whirl.power / G.mult, kind: 'whirl' };
   return null;
 }
 
