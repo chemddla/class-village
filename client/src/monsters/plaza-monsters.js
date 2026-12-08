@@ -598,6 +598,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
   let rageLeft = 0; // '화남!' 동작이 끝나기까지 남은 시간 (초)
   let attackCool = 0;
   let attackT = -1; // 공격 동작을 시작한 지 (초), 공격 중이 아니면 -1
+  let stunLeft = 0; // 움찔(stagger)로 공격이 멈춰 있는 남은 시간 (초): 이 동안 attackT 가 흐르지 않는다
   let flinchGuard = 0; // 이 시간(초) 동안은 맞아도 움찔하지 않음 (FLINCH_GUARD)
   let preyId = null; // 쫓는 곤충 번호
   let swatting = false; // 툭툭 치는 중인지
@@ -1193,6 +1194,13 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       if (Math.abs(nh - hp) > 0.05) hp = nh;
       if (hp <= 0 && alive && mon.state !== 'spawn') { attackT = -1; mon.play('die'); }
     },
+    // 움찔 (대검 묵직한 날): sec 초 동안 새 공격을 시작하지 못하고, 이미 휘두르는 중이면 닿는 순간이 그만큼 늦어진다
+    // (공격 중에 맞아 'hit' 동작으로 끊기지 않을 때도 늦어지게. 다른 화면은 맡은 화면이 보낸 공격 횟수를 따라 그대로 늦게 본다)
+    stagger(sec) {
+      if (!(sec > 0) || px === null || mon.state === 'gone' || mon.state === 'die') return;
+      attackCool = Math.max(attackCool, sec);
+      if (mon.state === 'attack' && attackT >= 0 && attackT < STRIKE_AT) stunLeft = Math.max(stunLeft, sec);
+    },
     // 맞음: (ax, az) 쪽에서 dmg(방어력까지 뺀 값)만큼 맞는다
     takeHit(ax, az, dmg, byMe) {
       // 버팀: 공격하는 중이거나 방금 움찔한 뒤(FLINCH_GUARD 초)에는 맞아도 움찔하지 않고 하던 걸 계속한다
@@ -1253,8 +1261,9 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       const busy = BUSY.has(mon.state) && !(mon.state === 'hit' && self.duo?.fakeHit === self); // 합동 모션 속 '맞음'은 연기라 그만두지 않음
 
       // 공격 중: 부리·심이 닿는 순간에 아직 가까이 있으면 맞음
+      stunLeft = Math.max(0, stunLeft - dt);
       if (mon.state === 'attack' && attackT >= 0) {
-        attackT += dt;
+        if (stunLeft <= 0) attackT += dt;
         if (attackT >= STRIKE_AT) {
           attackT = -1;
           if (meLocal && Math.hypot(meLocal.x - px, meLocal.z - pz) < BODY_R + ATTACK_REACH + 0.25) onAttack?.(px, pz, STATS, id); // 닿았는지는 내 캐릭터로

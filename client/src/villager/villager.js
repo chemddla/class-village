@@ -7,6 +7,7 @@ import {
   plaidTexture, soleBump, shade, logoTexture, canvasTexture, FACE,
 } from './textures.js';
 import { ACTIONS, ARM_REST, createAnimator } from './actions.js';
+import './great-actions.js'; // 대검사 대검 동작 (ACTIONS 에 더한다)
 import { EQUIPMENT, attachEquipment, disposeEquipment, updateEquipment, straightenWrists } from './equipment.js';
 import { resolveArmCollision } from './collision.js';
 

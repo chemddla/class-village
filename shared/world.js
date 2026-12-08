@@ -74,11 +74,12 @@ export const ANIM = {
   VOLLEY: 85, // 연사 (궁수 Lv 20 스킬): 활을 겨눈 채 시위를 세 번 빠르게 당겼다 놓아 화살 세 발을 잇달아 쏜다
   WHIRL: 84, // 회전베기 (전사 Lv 20 스킬): 목검을 옆으로 쭉 뻗고 팽이처럼 세 바퀴 돌며 둘레를 여러 번 벤다
   TALK: 88, NOD: 89, // 고양이끼리 이야기: 손짓하며 말하기 · 두 손을 모으고 고개를 끄덕이며 듣기
+  GREAT_SLASH: 100, GREAT_STRIKE: 101, GREAT_WHIRL: 102, // 대검사(2차 전직) 나무 대검: 크게 한 번 내려베기 · 강베기(머리 위로 들었다 땅 내리찍기) · 회전베기(수평 두 바퀴)
   BOW_SHOT2: 78, // 활쏘기 대결 연사: BOW_SHOT 과 번갈아 (같은 동작이 이어지면 새로 쏜 줄 모르므로, 내 화면·친구 화면 모두 한 발마다 화살이 나가게)
 };
 export const ANIM_MAX = Math.max(...Object.values(ANIM));
 // 손에 드는 도구 (번호로 주고받음). 맨손은 채집
-export const TOOLS = ['none', 'axe', 'rod', 'club', 'woodSword', 'bow', 'net', 'staff', 'dagger', 'shovel', 'pickaxe', 'can', 'slingshot']; // slingshot: 새총(선물 풍선 맞히기), can: 물뿌리개, net: 잠자리채(+ 왼손 채집통), dagger: 나무 단검, shovel: 삽, pickaxe: 곡괭이
+export const TOOLS = ['none', 'axe', 'rod', 'club', 'woodSword', 'bow', 'net', 'staff', 'dagger', 'shovel', 'pickaxe', 'can', 'slingshot', 'knightSword', 'twinSword', 'greatSword']; // knightSword·twinSword·greatSword: 2차 전직 무기 (기사·쌍검사·대검사, JOB2[].tool) · slingshot: 새총(선물 풍선 맞히기), can: 물뿌리개, net: 잠자리채(+ 왼손 채집통), dagger: 나무 단검, shovel: 삽, pickaxe: 곡괭이
 // 활: 화살통에 넣고 다니는 화살 최대 개수 · 날아가는 빠르기(m/초) · 날아가는 거리(m)
 export const ARROW = { max: 30, speed: 24, range: 20 };
 // 마법 지팡이: 에너지 볼 한 발에 드는 마나 · 날아가는 빠르기(m/초) · 날아가는 거리(m)
@@ -164,8 +165,9 @@ export function statsOf(lv, job = '') {
   return s;
 }
 // 싸움 무기: 몽둥이는 누구나, 그 밖의 무기는 전직한 직업의 무기만 (생활 도구는 언제나). 테스트 서버(free)에서는 무기 시험을 위해 모두 풀어 둔다
-export const WEAPONS = ['club', 'woodSword', 'bow', 'staff', 'dagger'];
-export const canWield = (tool, job, free = false) => free || tool === 'club' || !WEAPONS.includes(tool) || JOBS[job]?.weapon === tool;
+export const WEAPONS = ['club', 'woodSword', 'bow', 'staff', 'dagger', 'knightSword', 'twinSword', 'greatSword'];
+// j2: 2차 직업 (JOB2 열쇠). 2차 무기(JOB2[j2].tool)는 그 2차 직업만 · 1차 무기는 2차가 된 뒤에도 그대로 쥘 수 있다
+export const canWield = (tool, job, free = false, j2 = '') => free || tool === 'club' || !WEAPONS.includes(tool) || JOBS[job]?.weapon === tool || JOB2[j2]?.tool === tool;
 // 무기마다 공격력에 쓰는 스텟 (그 밖의 도구는 힘)
 export const WEAPON_STAT = { club: 'str', woodSword: 'str', axe: 'str', bow: 'dex', staff: 'int', dagger: 'luk' };
 // 무기마다 한 대 피해 배수: 빨리 휘두르는 무기는 낮게, 느린 무기는 높게 (초당 피해를 맞추려고)
@@ -392,7 +394,15 @@ export const STRIKE_JOBS = {
     desc: '낮게 웅크려 기를 모았다가 뛰어오르며 단검으로 크게 올려 베어요. 보통 공격보다 멀리·넓게, 2.2배로 세게 베요' },
 };
 // 그 직업에게 보이는 스킬 (강타는 직업 강타로 바꿔서, 그 직업 무기로만 쓴다)
-export function skillOf(id, job) {
+// j2: 2차 직업. 2차 무기를 들고 쓰는 모습이 있으면(JOB2[j2].skills[id]) 그 무기로도 쓸 수 있고 세기·모습 값을 바꾼다 (1차 무기로는 원래대로)
+export function skillOf(id, job, j2 = '') {
+  const s = skillOf1(id, job);
+  const o = JOB2[j2]?.skills?.[id];
+  if (!s || !o) return s;
+  const { anim, ...patch } = o;
+  return { ...s, ...patch, weapons: { ...s.weapons, [JOB2[j2].tool]: anim } };
+}
+function skillOf1(id, job) {
   const s = SKILLS[id];
   const j = id === 'strike' && job && STRIKE_JOBS[job];
   if (!j) return s;
@@ -429,12 +439,23 @@ export const JOB2 = {
       { by: 'kinds', kinds: ['dotori', 'bandi'], n: 40, xp: 2500, what: '날쌘 놈 잡기: 도토리 다람쥐·반딧불이 40마리', tip: '깊은 숲에서 가장 잘 피하는 두 몬스터예요' },
       { by: 'make', n: 1, what: '작업대에서 쌍둥이 검 만들기' },
     ] },
-  great: { base: 'warrior', name: '대검사', icon: '🗡️', weapon: '바윗돌 대검', hold: '두손 대검', look: '한 방이 묵직한 사람. 느리지만 넓고 세게',
-    trait: '묵직한 날', traitDesc: '몬스터 방어력의 30%를 무시하고 베고, 맞은 몬스터는 잠깐 움찔해요',
+  // 대검사: tool 손에 드는 2차 무기 · mult 한 대 배수 · atk 더해 주는 공격력 · dura 내구도 (아래 job2Weapon 이 WEAPON_MULT·TOOL_DURABILITY 에 넣는다)
+  //   특성 묵직한 날: pierce 몬스터 방어력을 무시하는 몫 · flinch 맞은 몬스터가 움찔해 공격이 늦어지는 시간(초) · move 걷는 빠르기 배수 (2차 무기를 들고 있을 때)
+  //   skills 대검을 들고 쓰는 스킬 모습 (skillOf): 강베기는 머리 위로 들었다 땅을 내리찍기(앞쪽 둥근 자리 모두, 같은 2.2배)
+  //     회전베기는 수평으로 두 바퀴 · 반지름 2.0 → 2.6m · 5번 → 3번 (한 번 0.75 → 1.25배, 합은 3.75배 그대로)
+  //   스킬 세기는 목검과 같은 기준이다: 대검 한 대 배수(mult 2.1)는 기본 공격에만 붙는다 (client/src/great.js)
+  //   ready: 특성이 실제로 돌아간다 (내 정보 창에 '아직 준비 중' 을 떼는 표시)
+  great: { base: 'warrior', name: '대검사', icon: '🗡️', weapon: '나무 대검', hold: '두손 대검', look: '한 방이 묵직한 사람. 느리지만 넓고 세게',
+    tool: 'greatSword', mult: 2.1, atk: 18, dura: 500, pierce: 0.3, flinch: 0.3, move: 0.95, ready: true,
+    skills: {
+      strike: { anim: ANIM.GREAT_STRIKE, desc: '대검을 머리 위로 높이 들어 기를 모았다가 땅을 쾅 내리찍어요. 앞쪽 둥근 자리의 몬스터를 모두 2.2배로 베요' },
+      whirl: { anim: ANIM.GREAT_WHIRL, radius: 2.6, hits: 3, power: 1.25, desc: '대검을 옆으로 쭉 뻗고 수평으로 크게 두 바퀴 돌며 둘레 2.6m의 몬스터를 세 번 베어요. 도는 동안 방향키로 천천히 움직일 수 있어요' },
+    },
+    trait: '묵직한 날', traitDesc: '대검으로 벨 때 몬스터 방어력의 30%를 무시하고, 맞은 몬스터는 잠깐 움찔해 공격이 늦어져요. 무거워서 걷는 빠르기 −5%',
     steps: [
       { by: 'multi', n: 20, min: 3, xp: 1500, what: '한 번에 여럿: 한 번 휘둘러 숲 몬스터 셋 이상 맞히기 20번', tip: '몬스터가 모인 곳에서 크게 휘둘러요. 기본 공격·강베기·회전베기 모두 쳐요' },
       { by: 'kinds', kinds: ['gosum', 'saseum'], n: 35, xp: 2500, what: '단단한 껍질 부수기: 가시 고슴도치·큰 사슴벌레 35마리', tip: '깊은 숲에서 가장 단단한 두 몬스터예요. 파티로 잡으면 더 빨라요' },
-      { by: 'make', n: 1, what: '작업대에서 바윗돌 대검 만들기' },
+      { by: 'make', n: 1, what: '작업대에서 나무 대검 만들기' },
     ] },
 };
 // 그 1차 직업이 고를 수 있는 2차 직업 id 들 (없으면 빈 목록: 아직 전사만)
@@ -1315,6 +1336,14 @@ export const WOOD_REGROW = 40; // 쉰 나무에 목재가 하나씩 다시 차�
 export const TREE_REGROW = 180; // 목재를 다 베어 쓰러진 나무가 밑동에서 다시 자라기까지 (초)
 // 생활 도구 내구도: 이만큼 쓰면 부서진다 (작업장에서 새로 만든다). 도끼는 한 번 찍을 때 · 낚싯대는 한 번 던질 때 · 잠자리채는 한 번 휘두를 때 1씩 닳는다
 export const TOOL_DURABILITY = { axe: 40, rod: 30, net: 50, shovel: 40, pickaxe: 40, can: 60, slingshot: 50, club: 80, woodSword: 120, bow: 120, staff: 120, dagger: 150 }; // 무기는 몬스터를 맞힌 공격 한 번에 1씩 (단검은 빨리 쳐서 넉넉히). 나무 것은 금방 닳는다 (Lv10 에 더 튼튼한 돌 도구로 바꾼다)
+// 2차 전직 무기 (JOB2[].tool): 그 갈래 데이터에서 무기 표(공격 스텟·한 대 배수·내구도)에 넣는다. 갈래마다 JOB2 에 tool·mult·atk·dura 만 적으면 된다
+export const job2Weapon = (tool) => Object.values(JOB2).find((j) => j.tool && j.tool === tool) ?? null;
+for (const j of Object.values(JOB2)) {
+  if (!j.tool) continue;
+  WEAPON_STAT[j.tool] ??= JOBS[j.base].main;
+  WEAPON_MULT[j.tool] ??= j.mult ?? 1;
+  TOOL_DURABILITY[j.tool] ??= j.dura ?? 500;
+}
 // ── 돌 도구·돌 무기: 나무 것보다 한 단계 좋은 것 (작업대에서 만든다) ──
 // 손에 드는 번호(TOOLS)는 나무 것과 같고, 학생마다 '돌로 바꾼 종류'를 Player.up 에 쉼표로 적는다 ('axe,woodSword').
 // 그래서 하는 일·동작은 나무 것과 같고, 손에 든 모양(돌 머리·돌 날)과 아래 좋아진 점만 다르다
@@ -1329,7 +1358,7 @@ export const STONE_UP = {
   dagger: { dura: 300, name: '돌 단검', lv: 15, atk: 9 },
 };
 // 무기가 더해 주는 공격력: 돌 > 나무(0). 스텟 공격력에 더한 뒤 무기 배수(WEAPON_MULT)를 곱한다
-export const weaponAtk = (weapon, up = []) => (up.includes(weapon) ? STONE_UP[weapon]?.atk ?? 0 : 0);
+export const weaponAtk = (weapon, up = []) => job2Weapon(weapon)?.atk ?? (up.includes(weapon) ? STONE_UP[weapon]?.atk ?? 0 : 0); // 2차 무기는 JOB2[].atk
 export const upList = (s) => String(s ?? '').split(',').filter((t) => Object.hasOwn(STONE_UP, t));
 // 돌 도끼로 찍으면 좋은 목재가 더 잘 나온다 (WOOD_ODDS 대신) · 곡괭이로 캐면 반짝이는 돌이 나오는 확률 (돌 곡괭이는 두 배)
 export const STONE_WOOD_ODDS = { common: 58, uncommon: 28, rare: 12, legend: 2 };

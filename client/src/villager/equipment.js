@@ -404,6 +404,47 @@ function dagger() {
   return grip(g);
 }
 
+// ── 나무 대검 (대검사 2차 무기 · shared/world.js JOB2.great.tool) ──
+// 두 손으로 쥐는 긴 참나무 대검: 넓적한 날이 끝 가까이에서 살짝 넓어졌다가 비스듬히 뾰족해지고, 가운데에 깎아 낸 홈,
+// 양 끝이 날 쪽으로 휘어 오른 큰 코등이, 오른손(0)·왼손(GREAT_GRIP) 이 함께 쥐는 긴 손잡이
+const GREAT_GRIP = -0.062;
+function greatSword() {
+  const g = new THREE.Group();
+  g.name = '나무대검';
+  part(new THREE.CylinderGeometry(0.0125, 0.0135, 0.15, 8), DARK_WOOD(), g, '대검손잡이', [0, -0.03, 0]);
+  for (let i = 0; i < 6; i++) {
+    const r = part(new THREE.TorusGeometry(0.0135, 0.0028, 5, 12).rotateX(PI / 2), ROPE(), g, '손잡이끈', [0, -0.088 + i * 0.024, 0]);
+    r.rotation.z = i % 2 ? 0.25 : -0.25;
+  }
+  part(new THREE.SphereGeometry(0.019, 10, 8).scale(1, 1.2, 1), HARD_WOOD(), g, '대검자루끝', [0, -0.115, 0]);
+  // 코등이: 가운데 굵은 토막 + 양 끝이 날 쪽(+Y)으로 휘어 오른 뿔
+  part(new THREE.BoxGeometry(0.03, 0.03, 0.15), HARD_WOOD(), g, '대검코등이', [0, 0.052, 0]);
+  for (const side of [1, -1]) {
+    const horn = part(new THREE.ConeGeometry(0.016, 0.06, 7), HARD_WOOD(), g, '코등이뿔', [0, 0.07, side * 0.083]);
+    horn.rotation.x = side * -0.75;
+  }
+  part(new THREE.SphereGeometry(0.02, 10, 8).scale(1.1, 1, 1), DARK_WOOD(), g, '코등이알', [0, 0.052, 0]);
+  // 날: 뿌리 폭 0.1 → 가운데 0.088 → 끝 가까이 0.104 로 넓어졌다가 비스듬히 뾰족
+  const s = new THREE.Shape();
+  s.moveTo(-0.05, 0.066);
+  s.lineTo(-0.044, 0.5);
+  s.quadraticCurveTo(-0.054, 0.64, -0.05, 0.71);
+  s.lineTo(-0.004, 0.82);
+  s.lineTo(0.042, 0.74);
+  s.quadraticCurveTo(0.052, 0.62, 0.044, 0.5);
+  s.lineTo(0.05, 0.066);
+  s.closePath();
+  smoothOutline(part(flatBlade(s, 0.022, 0.004), OAK(), g, '대검날'));
+  // 날 양 면 가운데에 깎아 낸 홈 (짙은 원목이 드러남)
+  for (const side of [1, -1]) part(new THREE.BoxGeometry(0.003, 0.44, 0.016), DARK_WOOD(), g, '대검홈', [side * 0.0135, 0.32, 0]);
+  // 날 뿌리를 두른 끈
+  part(new THREE.BoxGeometry(0.032, 0.012, 0.106), ROPE(), g, '묶은끈', [0, 0.082, 0]);
+  g.traverse((m) => { if (m.isMesh) m.userData.outlineWidth = 0.004; });
+  return grip(g);
+}
+// 대검을 평소 들고 다니는 자세 (몸통 기준 두 손 쥔 자리·칼 방향): 두 손으로 오른 허리 앞에 쥐고 칼끝은 왼쪽 앞 아래 땅 쪽으로
+export const GREAT_GUARD = { pos: [-0.06, 0.09, 0.12], dir: [0.55, -0.38, 0.74] };
+
 function shield() {
   // 왼쪽 아래팔 바깥에 차는 둥근 방패 (면이 손의 +X = 바깥쪽을 향함)
   const g = new THREE.Group();
@@ -597,6 +638,8 @@ export const EQUIPMENT = {
   // 활은 시위가 팔 뒤쪽(몸 뒤 안쪽)으로 가게 세워 든다 (carryL: 왼손 소켓 회전을 직접 정함)
   bow: { label: '활', left: bow, back: quiver, carry: [0, 0], carryL: [-0.75, 0.75, 0.2] },
   staff: { label: '마법 지팡이', right: staff, carry: [-0.3, 0] }, // 끝이 앞을 향하게 (살짝 위로)
+  // guard: 두 손으로 쥔 채 들고 다니는 자세 (서기·걷기·달리기에서도 두 손으로 쥐고 칼끝을 앞 아래로)
+  greatSword: { label: '나무 대검', right: greatSword, carry: [0, 0], twoHand: GREAT_GRIP, guard: GREAT_GUARD },
 };
 const CARRY_ACTIONS = new Set(['idle', 'walk', 'run', 'jump', 'flip', 'roll', 'wave', 'cheer']);
 
@@ -1339,6 +1382,9 @@ export function updateEquipment(rig, root, fx, t, dt, { equipment, action, arrow
   for (let i = 0; i < 3; i++) cl[i] += (wantL[i] - cl[i]) * k;
   if (cl.some((v) => Math.abs(v) > 1e-4)) rig.leftSocket.rotation.set(rig.leftSocket.rotation.x + cl[0], cl[1], cl[2]);
   root.updateMatrixWorld(true);
+  // 두 손으로 들고 다니는 무기 (대검): 다른 쥐기를 하지 않는 동안에는 늘 그 자세로 두 손으로 쥔다
+  const guard = EQUIPMENT[equipment]?.guard;
+  if (guard && CARRY_ACTIONS.has(action) && !fx.twoHand && !fx.oneHand) fx = { ...fx, twoHand: true, grip: guard };
   const grip = EQUIPMENT[equipment]?.twoHand;
   // 쥘 때는 빠르게(0.15초쯤), 놓을 때는 느긋하게
   const want = fx.twoHand && grip != null ? 1 : 0;
