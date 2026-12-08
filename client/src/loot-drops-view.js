@@ -2,10 +2,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { groundItem } from './village.js';
-import { toon, addOutline } from './materials.js';
-import { LOOT, dgBoxId, DG_BOX } from '../../shared/loot.js';
+import { toon, addOutline, setCurveStrength } from './materials.js';
+import { LOOT, dgBoxId, DG_BOXES } from '../../shared/loot.js';
 import { DG_DIFFS } from '../../shared/dungeon.js';
 
+setCurveStrength(0); // 둥근 지평선을 끈다: 땅이 평평한 판이라, 가운데에서 먼 줄의 납작한 부산물이 땅 아래로 내려가 안 보였다
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 document.body.appendChild(renderer.domElement);
@@ -24,8 +25,8 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 0, 0.1);
 const mat = toon(0xffffff, { vertexColors: true });
 const labels = [];
-// 부산물 + 애기곰 보상 상자 (난이도마다 색이 다름)
-[...LOOT, ...DG_DIFFS.map((d, k) => ({ id: dgBoxId(k), name: `${DG_BOX.name} (${d.name})` }))].forEach((l, i) => {
+// 부산물 + 던전 보상 상자 (던전마다 · 난이도마다 색이 다름)
+[...LOOT, ...DG_BOXES.flatMap((B, kind) => DG_DIFFS.map((d, k) => ({ id: dgBoxId(k, kind), name: `${B.name} (${d.name})` })))].forEach((l, i) => {
   const m = new THREE.Mesh(groundItem(l.id), mat);
   const col = i % 5, row = Math.floor(i / 5);
   const W = location.search.includes('mon') ? 1.3 : 0.8; // 몬스터를 옆에 세울 때는 넓게

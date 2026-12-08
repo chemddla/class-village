@@ -17,7 +17,7 @@ import { CLOTH_BY_ID, clothesDay, clothesStock, clothList, wearLook, origList } 
 import { createClothesView, renderMannequin, renderFitting, renderWardrobe } from './clothes.js';
 import { createSalonView, createSalonQuiz } from './salon.js';
 import { ownList, SHOP_REACH, SHOP_COUNTER, WORKBENCH, GOOD_BY_ID, RECIPE_BY_ID, itemName, bagRoom, bagSlots, bagUsed, fullText, BAG_INF } from '../../shared/shop.js';
-import { LOOT, LOOT_BY_ID, dgBoxDiff, DG_BOX } from '../../shared/loot.js';
+import { LOOT, LOOT_BY_ID, dgBoxDiff, dgBoxOf, DG_BOX, DG_BOXES } from '../../shared/loot.js';
 import { buildVillage, fishModel, bugModel, treePerch, SEASON, CLOUD_MAT } from './village.js';
 import { buildField } from './field.js';
 import { buildForest } from './forest.js';
@@ -4295,9 +4295,10 @@ function attach(r) {
       const l = LOOT_BY_ID[d.f];
       if (l && me && Math.hypot(me.x - x, me.z - z) < 8) toast(`🐾 ${pen.stats.name}이(가) ${l.icon} ${l.name}을(를) 떨어뜨렸어요! 주워 보세요`);
     }
-    if (dgBoxDiff(d.f) >= 0 && dropsReady) { // 애기곰 보상 상자: 쓰러진 자리 위에서 쿵 떨어진다 (내 상자일 때만 알림)
+    if (dgBoxDiff(d.f) >= 0 && dropsReady) { // 던전 보상 상자: 쓰러진 자리 위에서 쿵 떨어진다 (내 상자일 때만 알림)
       from = [x, 2.2, z];
-      if (mayGrab({ d })) toast(`${DG_BOX.icon} ${DG_BOX.name}가 나타났어요! 다가가서 X로 열어 봐요`);
+      const B = dgBoxOf(d.f);
+      if (mayGrab({ d })) toast(`${B.icon} ${B.name}가 나타났어요! 다가가서 X로 열어 봐요`);
     } else if (d.o && dropsReady && !d.o.startsWith('cat:')) { // 쓰러뜨린 몬스터의 부산물 (고양이가 떨어뜨린 것은 나무·바위에서 그대로): 몸 높이에서 툭 떨어진다 (때린 학생에게만 알림)
       from = [x, 0.6, z];
       const l = LOOT_BY_ID[d.f];
@@ -4406,9 +4407,10 @@ function attach(r) {
     FX.burst('leaf', 16, px, py, pz, { spread: Math.PI, power: 1.2 }); // 색종이처럼 팔랑
     if (sid === r.sessionId) toast('🎈 팡! 선물 상자가 떨어졌어요. 주워 보세요');
   });
-  r.onMessage('dgBox', ([kind, item, n, money, xp]) => {
-    if (kind === 'full') { toast(`${DG_BOX.icon} 가방이 꽉 차서 보상 상자를 열 수 없어요`); return; }
-    toast(`${DG_BOX.icon} 보상 상자를 열었어요! ${itemName(item)} ${n}개 · ${money}C · 경험치 +${xp}`);
+  r.onMessage('dgBox', ([kind, item, n, money, xp, bk = 0]) => {
+    const B = DG_BOXES[bk] ?? DG_BOX;
+    if (kind === 'full') { toast(`${B.icon} 가방이 꽉 차서 보상 상자를 열 수 없어요`); return; }
+    toast(`${B.icon} ${B.name}를 열었어요! ${itemName(item)} ${n}개 · ${money}C · 경험치 +${xp}`);
     FX.burst('star', 24, me.x, 0.6, me.z, { spread: Math.PI, power: 1.5 });
   });
   r.onMessage('gift', ([kind, item, n, tier = 0]) => {

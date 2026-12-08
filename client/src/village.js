@@ -7,7 +7,7 @@ import {
   fruitOf, FIELD_POND, inField, FRUIT_MAX, PORTALS, WOOD_BY_ID, LIFE_SPOTS, STONE_BY_ID, rockStone, DIG_HOLE, ROCKS_GONE, TREES_DOWN,
   FOSSIL_BY_ID, FLOWER_BY_ID, SEED_BY_ID, FLOWER_COLORS, WILD_ROSE_COLORS, balloonAt, BUG_BY_ID, GIFT_TIERS, giftTier,
 } from '../../shared/world.js';
-import { LOOT_BY_ID, dgBoxDiff } from '../../shared/loot.js';
+import { LOOT_BY_ID, dgBoxDiff, dgBoxKind } from '../../shared/loot.js';
 import { CRAFT_BY_ID } from '../../shared/ages.js';
 import { buildPortal } from './portal.js';
 import { cumulusGeometry, WIND, windGust } from './clouds.js';
@@ -1580,6 +1580,32 @@ function featherParts(len, w, color, shade) {
   }
   return p;
 }
+// 이미 칠한 색 위에 덧칠 (꼭짓점 자리로): 털 끝만 밝게, 밑만 짙게 같은 것
+function reshade(g, fn) {
+  const pos = g.attributes.position, col = g.attributes.color, c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    c.fromArray(col.array, i * 3);
+    fn(c, pos.getX(i), pos.getY(i), pos.getZ(i));
+    c.toArray(col.array, i * 3);
+  }
+  return g;
+}
+// 가루가 소복이 솟은 더미 하나 (크레파스 가루·버섯 포자·반딧불 빛가루): 꼭대기가 봉긋하고 옆이 완만하게 퍼지고, 가장자리는 고르지 않게
+function moundGeo(C, x, z, r, h, seed, light = 0.25) {
+  const g = new THREE.SphereGeometry(1, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2);
+  const pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const X = pos.getX(i), Z = pos.getZ(i);
+    const d = Math.hypot(X, Z);
+    const k = 0.8 + 0.35 * fhash(seed, Math.round(Math.atan2(Z, X) * 3), 1);
+    pos.setXYZ(i, X * r * k + x, h * (1 - d) ** 1.6, Z * r * k + z);
+  }
+  g.computeVertexNormals();
+  return tint(g, C, (c, X, Y, Z) => {
+    c.lerp(new THREE.Color(0xffffff), 0.1 + (Y / h) * light);
+    c.multiplyScalar(0.88 + 0.18 * fhash(Math.round(X * 300), Math.round(Y * 300), Math.round(Z * 300))); // 알갱이 결
+  });
+}
 // 애기곰 부산물 색: 게임 속 애기곰은 시안과 같은 색 보정(aegomLook)으로 밝은 크림빛 갈색이라, 나란히 놓았을 때 같은 빛깔로 보이게 맞춘 색
 // (땅에 떨어진 물건 재질은 그늘이 짙고 색 보정이 없어 털(#d99a5b)·손바닥(#f6d9b4) 그대로 칠하면 한 톤 어둡고 붉어 보였다)
 const BEAR_FUR_LIT = 0xe2ae62, BEAR_PALM_LIT = 0xfde9ca;
@@ -1648,21 +1674,7 @@ const LOOT_MODEL = {
   },
   // 크레파스 가루: 크레파스 몸 없이, 모래처럼 소복이 솟은 가루 더미 하나 + 곁에 작은 더미 셋
   loot_crayon(C) {
-    const mound = (x, z, r, h, seed) => {
-      const g = new THREE.SphereGeometry(1, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2);
-      const pos = g.attributes.position;
-      for (let i = 0; i < pos.count; i++) { // 꼭대기가 봉긋하고 옆이 완만하게 퍼진 더미, 가장자리는 고르지 않게
-        const X = pos.getX(i), Z = pos.getZ(i);
-        const d = Math.hypot(X, Z);
-        const k = 0.8 + 0.35 * fhash(seed, Math.round(Math.atan2(Z, X) * 3), 1);
-        pos.setXYZ(i, X * r * k + x, h * (1 - d) ** 1.6, Z * r * k + z);
-      }
-      g.computeVertexNormals();
-      return tint(g, C, (c, X, Y, Z) => {
-        c.lerp(new THREE.Color(0xffffff), 0.1 + (Y / h) * 0.25);
-        c.multiplyScalar(0.88 + 0.18 * fhash(Math.round(X * 300), Math.round(Y * 300), Math.round(Z * 300))); // 알갱이 결
-      });
-    };
+    const mound = (x, z, r, h, seed) => moundGeo(C, x, z, r, h, seed);
     return [mound(0, 0, 0.08, 0.06, 1), mound(0.09, 0.06, 0.035, 0.022, 2), mound(-0.075, 0.07, 0.028, 0.016, 3), mound(0.07, -0.07, 0.022, 0.012, 4)];
   },
   // 지우개 조각: 지우개 몸 없이, 쓰고 남은 지우개 똥이 소복이 모인 작은 더미 (돌돌 말린 것·짧게 뭉친 것, 연필 자국에 군데군데 거뭇)
@@ -1745,6 +1757,99 @@ const LOOT_MODEL = {
     ].map((g) => g.rotateY(0.8).translate(-0.06, 0, 0.115));
     return [...p, ...screw].map((g) => g.scale(0.9, 0.9, 0.9));
   },
+  // ── 깊은 숲 부산물 ──
+  // 다람쥐 꼬리털: 도토리 다람쥐 꼬리 색(#c8743a) 털 방울이 길쭉하게 이어진 꼬리 한 움큼, 끝은 크림빛(#f6e3c4)
+  loot_squirrel(C) {
+    const tip = new THREE.Color(0xf6e3c4);
+    return puffParts(C, { whiten: 0.04, top: 0.08, flat: 0.75, stretch: 1.5, clusters: [[-0.05, 0, 0.065, 8, 11], [0.06, 0.02, 0.055, 6, 12], [0.15, 0.05, 0.04, 4, 13]] })
+      .map((g) => reshade(g, (c, x) => { if (x > 0.15) c.lerp(tip, Math.min(0.8, (x - 0.15) * 10)); }));
+  },
+  // 고슴도치 가시: 밑동은 짙은 밤색(#5a3c2b), 끝은 크림빛(#f3dcc0)으로 뾰족한 가시 여럿이 흩어져 놓임
+  loot_quill() {
+    const p = [];
+    [[0, 0, 0.2, 1], [0.03, 0.04, -0.35, 0.9], [-0.03, -0.04, 0.55, 0.85], [0.05, -0.06, 1.3, 0.7], [-0.06, 0.06, 2.4, 0.75], [0.07, 0.07, -1.2, 0.6]].forEach(([x, z, a, k]) => {
+      const L = 0.2 * k, r = 0.007;
+      p.push(...[
+        tint(new THREE.CylinderGeometry(r, r * 1.1, L * 0.65, 5).rotateZ(Math.PI / 2).translate(-L * 0.175, r, 0), 0x5a3c2b),
+        tint(new THREE.ConeGeometry(r, L * 0.35, 5).rotateZ(-Math.PI / 2).translate(L * 0.33, r, 0), 0xf3dcc0),
+      ].map((g) => g.rotateY(a).translate(x, 0, z)));
+    });
+    return p;
+  },
+  // 버섯 포자 가루: 크림빛 포자(#f1dcbc)가 소복한 더미 + 곁에 떨어진 작은 빨간 갓 조각(#e5544b, 하얀 점)
+  loot_spore(C) {
+    const p = [moundGeo(0xf1dcbc, 0, 0, 0.075, 0.05, 21, 0.3), moundGeo(0xf1dcbc, 0.08, 0.06, 0.03, 0.018, 22, 0.3)];
+    p.push(tint(new THREE.SphereGeometry(0.045, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.6, 1).translate(-0.085, 0, -0.05), C, (c, x, y) => c.multiplyScalar(0.85 + y * 5)));
+    for (const [x, z] of [[-0.085, -0.05], [-0.07, -0.032], [-0.1, -0.035], [-0.075, -0.07]]) p.push(tint(new THREE.SphereGeometry(0.008, 6, 4).scale(1, 0.4, 1).translate(x, 0.027 - Math.hypot(x + 0.085, z + 0.05) * 0.5, z), 0xffffff));
+    return p;
+  },
+  // 이끼 조각: 이끼 나무자 몸의 이끼(#6f9a3a · #8db84a)처럼 납작하고 보송한 초록 덩이 여럿
+  loot_moss(C) {
+    return puffParts(C, { whiten: 0.05, top: 0.25, flat: 0.5, stretch: 1.3, clusters: [[0, 0, 0.07, 9, 31], [0.09, 0.05, 0.04, 4, 32], [-0.08, 0.05, 0.035, 3, 33], [0.03, -0.08, 0.03, 3, 34]] });
+  },
+  // 말랑 개구리알: 연둣빛 말랑한 알(#d8f2c0) 여럿이 붙어 있고, 알마다 가운데 까만 점
+  loot_frogegg() {
+    const p = [];
+    [[0, 0, 1], [0.045, 0.01, 0.9], [-0.04, 0.02, 0.95], [0.01, 0.045, 0.85], [0.02, -0.042, 0.9], [-0.03, -0.035, 0.8], [0.075, 0.045, 0.7], [-0.075, -0.01, 0.75]].forEach(([x, z, k], i) => {
+      const r = 0.026 * k;
+      p.push(tint(new THREE.SphereGeometry(r, 10, 7).scale(1, 0.85, 1).translate(x, r * 0.85, z), 0xd8f2c0, (c, X, Y) => c.lerp(new THREE.Color(0xffffff), Math.max(0, Y - r) * 8)));
+      p.push(tint(new THREE.SphereGeometry(r * 0.32, 6, 4).scale(1, 0.4, 1).translate(x + r * 0.15, r * 1.66, z - r * 0.1), 0x23301c));
+    });
+    return p;
+  },
+  // 부엉이 깃털: 부엉이 날개 색(#8b6a4a) 깃에 크림빛 가로 띠(#ecdcbc)가 군데군데, 끝은 짙게(#5e4430)
+  loot_owl(C) {
+    const sh = (c, t) => {
+      if (Math.sin(t * 22) > 0.55) c.lerp(new THREE.Color(0xecdcbc), 0.7);
+      if (t > 0.85) c.lerp(new THREE.Color(0x5e4430), Math.min(1, (t - 0.85) * 8));
+    };
+    return [...featherParts(0.34, 0.05, C, sh), ...featherParts(0.26, 0.04, C, sh).map((g) => g.rotateY(0.6).translate(0.05, 0.014, 0.03))];
+  },
+  // 반딧불 빛가루: 반딧불이 꽁무니 빛(#e8ff7a)처럼 밝은 연두빛 가루 더미, 곁에 작은 더미 둘
+  loot_glow(C) {
+    return [moundGeo(C, 0, 0, 0.07, 0.05, 41, 0.5), moundGeo(C, 0.08, -0.05, 0.03, 0.02, 42, 0.5), moundGeo(C, -0.07, 0.06, 0.025, 0.015, 43, 0.5)];
+  },
+  // 사슴벌레 집게: 큰 사슴벌레 집게(#4a2a1a)처럼 안쪽으로 휜 큰 턱 둘, 안쪽에 작은 이빨, 위가 반짝
+  loot_pincer(C) {
+    const p = [];
+    const shine = (c, x, y) => c.lerp(new THREE.Color(0x9a6a48), Math.min(0.5, Math.max(0, y - 0.014) * 40));
+    for (const s of [-1, 1]) {
+      const arc = new THREE.TorusGeometry(0.09, 0.013, 6, 14, Math.PI * 0.75).rotateX(Math.PI / 2).rotateY(s > 0 ? Math.PI * 0.6 : -Math.PI * 0.35).scale(s, 1, 1);
+      const parts = [
+        tint(arc.translate(0, 0.014, 0), C, shine),
+        tint(new THREE.ConeGeometry(0.013, 0.04, 6).rotateX(Math.PI / 2).rotateY(s * 1.1).translate(s * 0.07, 0.014, -0.075), C, shine),
+        tint(new THREE.ConeGeometry(0.008, 0.025, 5).rotateZ(s * Math.PI / 2).translate(s * 0.06, 0.014, 0.0), C, shine), // 안쪽 이빨
+      ];
+      p.push(...parts.map((g) => g.translate(s * 0.03, 0, 0)));
+    }
+    return p;
+  },
+  // 늑대 털: 숲 늑대 털 색(#8f98a6) 털 방울이 몽실몽실 뭉친 덩이, 곁에 작은 뭉치 둘
+  loot_wolf(C) {
+    return puffParts(C, { whiten: 0.05, top: 0.12, flat: 0.8, stretch: 1.2, clusters: [[0, 0, 0.075, 9, 51], [0.12, 0.05, 0.03, 2, 52], [-0.1, -0.06, 0.025, 2, 53]] });
+  },
+  // 물감 덩어리: 물감통 대장이 뿌리던 물감(빨강·노랑·초록·파랑·보라)이 말랑하게 굳은 덩이 여럿, 반들반들
+  loot_paint() {
+    return [[0, 0, 0.07, 0x4f8de8], [0.08, 0.05, 0.05, 0xff5a5f], [-0.075, 0.05, 0.045, 0xffd23f], [0.06, -0.07, 0.04, 0x3dbb6a], [-0.06, -0.06, 0.04, 0xb06ee0]].map(([x, z, r, col], i) =>
+      tint(new THREE.SphereGeometry(r, 12, 8).scale(1, 0.55, 1).translate(x, r * 0.5, z), col, (c, X, Y) => c.lerp(new THREE.Color(0xffffff), Math.min(0.45, Math.max(0, Y - r * 0.6) * 14))));
+  },
+  // 우두머리 갈기: 늑대 우두머리 갈기 색(#5d6676 · 짙은 #3c424e) 털이 길쭉하고 크게 뭉친 덩이
+  loot_mane(C) {
+    return puffParts(C, { whiten: 0, top: 0.1, flat: 0.75, stretch: 1.4, clusters: [[0, 0, 0.085, 11, 61], [0.12, 0.03, 0.05, 5, 62], [-0.12, -0.02, 0.045, 4, 63]] })
+      .map((g) => reshade(g, (c, x, y) => { if (y < 0.03) c.lerp(new THREE.Color(0x3c424e), 0.5); }));
+  },
+  // 황금 도토리: 대왕 다람쥐가 아끼던 반짝이는 금빛 도토리 하나가 옆으로 누움 (밤색 깍정이 #6a3a1f · 꼭지)
+  loot_goldacorn(C) {
+    const body = tint(new THREE.SphereGeometry(0.06, 16, 12).scale(0.9, 0.9, 1.2), C, (c, x, y, z) => c.lerp(new THREE.Color(0xfff3b0), Math.min(0.55, Math.max(0, y) * 9)));
+    const cap = tint(new THREE.SphereGeometry(0.064, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.6, 1).rotateX(-Math.PI / 2).translate(0, 0, -0.045), 0x6a3a1f,
+      (c, x, y, z) => c.multiplyScalar(0.8 + 0.25 * Math.abs(Math.sin(x * 160) * Math.sin(y * 160)))); // 깍정이 비늘 결
+    const stem = tint(new THREE.CylinderGeometry(0.008, 0.01, 0.03, 6).rotateX(Math.PI / 2).translate(0, 0, -0.1), 0x5a3420);
+    return [body, cap, stem].map((g) => g.translate(0, 0.054, 0));
+  },
+  // 엄마곰의 털: 엄마곰 털 색(#7a4a2b) 털 방울이 크게 뭉친 덩이 (애기곰 털보다 짙고 큼) + 곁에 작은 뭉치 둘
+  loot_momfur(C) {
+    return puffParts(C, { whiten: 0.06, top: 0.06, flat: 0.8, stretch: 1.15, clusters: [[0, 0, 0.09, 11, 71], [0.14, 0.04, 0.035, 2, 72], [-0.12, -0.07, 0.03, 2, 73]] });
+  },
 };
 // 부산물이 땅에 놓였을 때 가로·앞뒤 중 긴 쪽 길이 (m): 그 몬스터 몸에서 떨어져 나온 것처럼 몸의 부분 크기에 맞추되,
 // 땅에서 눈에 잘 띄고 줍기 쉽게 실제 비율보다 1.5배쯤 크게 (실제 비율로는 너무 작아 보였다)
@@ -1762,11 +1867,17 @@ const LOOT_LEN = {
   loot_ironcase: 0.9, // 철필통(보스) 너비 약 2.4: 찢겨 나온 뚜껑 한 조각
   loot_bearfur: 0.4, // 애기곰(보스) 키 약 1.4: 털갈이한 털 한 움큼
   loot_bearclaw: 0.26, // 애기곰 앞발 굵기 약 0.15: 발톱 셋 달린 통통한 앞발
+  // 깊은 숲 (몸이 들판 몬스터보다 조금 커서 부산물도 조금 크게)
+  loot_squirrel: 0.32, loot_quill: 0.26, loot_spore: 0.26, loot_moss: 0.3, loot_frogegg: 0.22, loot_owl: 0.38,
+  loot_glow: 0.24, loot_pincer: 0.34, loot_wolf: 0.3, loot_paint: 0.42, loot_mane: 0.5, loot_goldacorn: 0.3, loot_momfur: 0.55,
 };
 // 애기곰 보상 상자: 나무 보물 상자 (둥근 뚜껑 · 금빛 띠 · 자물쇠), 난이도가 높을수록 띠·자물쇠 색이 화려함
 const DG_BOX_LOOK = [[0x9c6b3c, 0xd8d0c0], [0x9c6b3c, 0xffd35a], [0x7d4a2a, 0xffd35a], [0x5c2f6b, 0xffd35a]];
-function dgBoxParts(diff) {
-  const [wood, band] = DG_BOX_LOOK[diff] ?? DG_BOX_LOOK[0];
+// 깊은 숲 던전 상자: 이끼 낀 짙은 나무 (도토리 굴은 위에 도토리, 엄마곰의 굴은 위에 꽃 한 송이)
+const DG_BOX_FOREST = [0x5e4a2a, 0x4f6a2c, 0x3f5a26, 0x2f4a3a];
+function dgBoxParts(diff, kind = 0) {
+  const [wood0, band] = DG_BOX_LOOK[diff] ?? DG_BOX_LOOK[0];
+  const wood = kind ? DG_BOX_FOREST[diff] ?? DG_BOX_FOREST[0] : wood0;
   const W = 0.24, H = 0.16, D = 0.17;
   const p = [
     tint(new THREE.BoxGeometry(W * 2, H, D * 2).translate(0, H / 2, 0), wood, (c, x, y) => c.multiplyScalar(0.8 + y * 2)),
@@ -1778,12 +1889,19 @@ function dgBoxParts(diff) {
   }
   p.push(tint(new THREE.BoxGeometry(0.07, 0.08, 0.03).translate(0, H, D + 0.012), band)); // 자물쇠
   p.push(tint(new THREE.SphereGeometry(0.014, 6, 4).translate(0, H - 0.012, D + 0.03), 0x3a2418));
+  if (kind === 1) { // 도토리 하나
+    p.push(tint(new THREE.SphereGeometry(0.04, 10, 8).scale(1, 1.2, 1).translate(0, H + D + 0.03, 0), 0xc8843a));
+    p.push(tint(new THREE.SphereGeometry(0.043, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.6, 1).translate(0, H + D + 0.05, 0), 0x6a3a1f));
+  } else if (kind === 2) { // 꽃 한 송이 (엄마곰 머리의 꽃)
+    for (let i = 0; i < 5; i++) { const a = i * Math.PI * 0.4; p.push(tint(new THREE.SphereGeometry(0.025, 6, 4).scale(1, 0.4, 1).translate(Math.cos(a) * 0.03, H + D + 0.005, Math.sin(a) * 0.03), 0xff9ab0)); }
+    p.push(tint(new THREE.SphereGeometry(0.018, 6, 4).translate(0, H + D + 0.012, 0), 0xffd35a));
+  }
   return p;
 }
 export function groundItem(f) {
   const bd = dgBoxDiff(f);
   if (bd >= 0) {
-    if (!groundItemCache.has(f)) groundItemCache.set(f, mergeGeometries(dgBoxParts(bd).map((g) => g.toNonIndexed())));
+    if (!groundItemCache.has(f)) groundItemCache.set(f, mergeGeometries(dgBoxParts(bd, dgBoxKind(f)).map((g) => g.toNonIndexed())));
     return groundItemCache.get(f);
   }
   const tier = giftTier(f);

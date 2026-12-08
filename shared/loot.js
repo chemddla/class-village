@@ -17,6 +17,20 @@ export const LOOT = [
   { id: 'loot_ironcase', mon: 'chul', name: '철필통 조각', mat: 'ironcase', icon: '🔩', color: 0x3d8fe0, boss: true, use: '박물관 첫 전시 · 등대' },
   { id: 'loot_bearfur', mon: 'aegom', name: '애기곰의 털', mat: 'bearfur', icon: '🧸', color: 0xd99a5b, boss: true, use: '곰털 배낭(Lv12) · 곰 인형' }, // 들판 던전 보스: 모든 난이도
   { id: 'loot_bearclaw', from: 'aegom', name: '애기곰의 발톱', mat: 'bearclaw', icon: '🐾', color: 0xf3ead8, boss: true, use: '곰발톱 탐험 배낭(Lv18) · 곰털 깔개' }, // 어려움부터 (BEAR_CLAW)
+  // ── 깊은 숲 (Lv20~40) ── 마을 시설 Lv6부터 쓰는 재료는 여기서만 나온다
+  { id: 'loot_squirrel', mon: 'dotori', name: '다람쥐 꼬리털', mat: 'squirrel', icon: '🐿️', color: 0xc8743a, use: '깊은 숲 재료 · 마을 시설 Lv6부터' },
+  { id: 'loot_quill', mon: 'gosum', name: '고슴도치 가시', mat: 'quill', icon: '🦔', color: 0x8a6248, use: '깊은 숲 재료 · 마을 시설 Lv6부터' },
+  { id: 'loot_spore', mon: 'beoseot', name: '버섯 포자 가루', mat: 'spore', icon: '🍄', color: 0xe5544b, use: '깊은 숲 재료 · 마을 시설 Lv6부터' },
+  { id: 'loot_moss', mon: 'ikki', name: '이끼 조각', mat: 'moss', icon: '🌿', color: 0x6f9a3a, use: '깊은 숲 재료 · 마을 시설 Lv6부터' },
+  { id: 'loot_frogegg', mon: 'gaeguri', name: '말랑 개구리알', mat: 'frogegg', icon: '🐸', color: 0x6fbf4a, use: '깊은 숲 재료 · 마을 시설 Lv6부터' },
+  { id: 'loot_owl', mon: 'bueong', name: '부엉이 깃털', mat: 'owl', icon: '🦉', color: 0x8b6a4a, use: '깊은 숲 재료 · 마을 시설 Lv6부터' }, // 들판 깃털(feather)과 따로 센다
+  { id: 'loot_glow', mon: 'bandi', name: '반딧불 빛가루', mat: 'glow', icon: '✨', color: 0xd8f060, use: '깊은 숲 재료 · 마을 시설 Lv6부터' },
+  { id: 'loot_pincer', mon: 'saseum', name: '사슴벌레 집게', mat: 'pincer', icon: '🪲', color: 0x4a2a1a, use: '깊은 숲 재료 · 마을 시설 Lv6부터' },
+  { id: 'loot_wolf', mon: 'neukdae', name: '늑대 털', mat: 'wolf', icon: '🐺', color: 0x8f98a6, use: '깊은 숲 재료 · 마을 시설 Lv6부터' },
+  { id: 'loot_paint', mon: 'mulgam', name: '물감 덩어리', mat: 'paint', icon: '🎨', color: 0x4f8de8, boss: true, use: '깊은 숲 필드보스 재료 · 높은 시설' },
+  { id: 'loot_mane', mon: 'udu', name: '우두머리 갈기', mat: 'mane', icon: '🐺', color: 0x5d6676, boss: true, use: '깊은 숲 필드보스 재료 · 높은 시설' },
+  { id: 'loot_goldacorn', mon: 'daram', name: '황금 도토리', mat: 'goldacorn', icon: '🌰', color: 0xe8b040, boss: true, use: '도토리 굴 보스 재료 · 높은 시설' },
+  { id: 'loot_momfur', mon: 'eomgom', name: '엄마곰의 털', mat: 'momfur', icon: '🧸', color: 0x7a4a2b, boss: true, use: '엄마곰의 굴 보스 재료 · 높은 시설' },
 ];
 export const LOOT_BY_ID = Object.fromEntries(LOOT.map((l) => [l.id, l]));
 export const LOOT_OF = Object.fromEntries(LOOT.filter((l) => l.mon).map((l) => [l.mon, l])); // 몬스터 종류 → 부산물
@@ -39,18 +53,32 @@ export function bossExtraLoot(kind, diff) {
   return [];
 }
 
-// ── 애기곰 보상 상자 ── 애기곰을 쓰러뜨리면 함께 싸운 학생마다 하나씩 그 자리에 놓인다 (그 학생만 X로 열 수 있음)
-// 열면 경험치·돈과 무작위 물건 하나. 난이도가 높을수록 많이·좋게 (물건은 선물 상자 GIFT_REWARDS 의 같은 등급 목록에서)
-export const DG_BOX = { name: '애기곰의 보상 상자', icon: '🎁', xp: [150, 300, 500, 800], money: [[200, 400], [400, 700], [700, 1200], [1200, 2000]] };
-export const dgBoxId = (diff) => `dgbox${diff}`;
+// ── 던전 보상 상자 ── 던전 보스를 쓰러뜨리면 함께 싸운 학생마다 하나씩 그 자리에 놓인다 (그 학생만 X로 열 수 있음)
+// 열면 경험치·돈과 무작위 물건 하나. 난이도가 높을수록 많이·좋게 (물건은 선물 상자 GIFT_REWARDS 의 등급 목록에서, tier: 난이도에 더하는 등급)
+// DG_BOXES 차례 = DUNGEONS 차례 (0 애기곰의 숲길 · 1 도토리 굴 · 2 엄마곰의 굴)
+export const DG_BOXES = [
+  { name: '애기곰의 보상 상자', icon: '🎁', tier: 0, xp: [150, 300, 500, 800], money: [[200, 400], [400, 700], [700, 1200], [1200, 2000]] },
+  { name: '대왕 다람쥐의 보상 상자', icon: '🎁', tier: 1, xp: [700, 1100, 1600, 2300], money: [[1000, 1600], [1600, 2500], [2500, 3800], [3800, 5500]] },
+  { name: '엄마곰의 보상 상자', icon: '🎁', tier: 1, xp: [1000, 1500, 2200, 3200], money: [[1400, 2200], [2200, 3400], [3400, 5000], [5000, 7500]] },
+];
+export const DG_BOX = DG_BOXES[0];
+// 땅에 놓인 상자 이름: 애기곰은 저장된 것과 맞추려고 'dgbox난이도' 그대로, 숲 던전은 'dgbox던전_난이도'
+export const dgBoxId = (diff, kind = 0) => (kind ? `dgbox${kind}_${diff}` : `dgbox${diff}`);
+const DG_BOX_RE = /^dgbox(?:([1-9])_)?([0-3])$/;
 export function dgBoxDiff(f) { // 땅에 놓인 물건 이름 → 난이도 (보상 상자가 아니면 -1)
-  const m = /^dgbox([0-3])$/.exec(f ?? '');
-  return m ? Number(m[1]) : -1;
+  const m = DG_BOX_RE.exec(f ?? '');
+  return m && DG_BOXES[Number(m[1] ?? 0)] ? Number(m[2]) : -1;
 }
-export function rollDgBox(diff, rand = Math.random) {
-  const list = GIFT_REWARDS[diff].filter((g) => g.items);
+export function dgBoxKind(f) { // 땅에 놓인 물건 이름 → 어느 던전 상자인지 (보상 상자가 아니면 -1)
+  const m = DG_BOX_RE.exec(f ?? '');
+  return m && DG_BOXES[Number(m[1] ?? 0)] ? Number(m[1] ?? 0) : -1;
+}
+export const dgBoxOf = (f) => DG_BOXES[dgBoxKind(f)] ?? DG_BOX;
+export function rollDgBox(diff, rand = Math.random, kind = 0) {
+  const B = DG_BOXES[kind] ?? DG_BOX;
+  const list = GIFT_REWARDS[Math.min(GIFT_REWARDS.length - 1, diff + B.tier)].filter((g) => g.items);
   let r = rand() * list.reduce((a, g) => a + g.weight, 0);
   const g = list.find((x) => (r -= x.weight) < 0) ?? list[0];
   const pick = ([lo, hi]) => lo + Math.floor(rand() * (hi - lo + 1));
-  return { item: g.items[Math.floor(rand() * g.items.length)], n: pick(g.n), money: Math.round(pick(DG_BOX.money[diff]) / 10) * 10, xp: DG_BOX.xp[diff] };
+  return { item: g.items[Math.floor(rand() * g.items.length)], n: pick(g.n), money: Math.round(pick(B.money[diff]) / 10) * 10, xp: B.xp[diff] };
 }

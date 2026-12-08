@@ -202,23 +202,32 @@ for (let k = 0; k < DG_SLOTS.length; k++) {
 }
 console.log('dungeon.check (탈출 포탈): ok');
 
-// 애기곰 부산물·보상 상자: 털은 모든 난이도 · 발톱은 어려움부터 · 상자는 난이도마다 더 많이
-import { rollLoot, bossExtraLoot, LOOT_BY_ID, dgBoxId, dgBoxDiff, rollDgBox, DG_BOX } from './loot.js';
+// 던전 부산물·보상 상자: 애기곰 털은 모든 난이도 · 발톱은 어려움부터 · 상자는 던전마다, 난이도마다 더 많이
+import { rollLoot, bossExtraLoot, LOOT, LOOT_BY_ID, LOOT_OF, dgBoxId, dgBoxDiff, dgBoxKind, rollDgBox, DG_BOXES } from './loot.js';
 assert.deepEqual(rollLoot('aegom'), ['loot_bearfur', 3], '털은 늘 3개');
 assert.deepEqual(DG_DIFFS.map((_, d) => bossExtraLoot('aegom', d).length), [0, 0, 1, 1], '발톱은 어려움부터');
 assert.deepEqual(bossExtraLoot('chul', 3), [], '철필통대장은 발톱 없음');
 assert.ok(LOOT_BY_ID.loot_bearclaw && LOOT_BY_ID.loot_bearfur);
-for (let d = 0; d < DG_DIFFS.length; d++) {
-  assert.equal(dgBoxDiff(dgBoxId(d)), d);
-  for (let i = 0; i < 50; i++) {
-    const g = rollDgBox(d);
-    assert.ok(typeof g.item === 'string' && g.n >= 1, '물건 하나');
-    assert.ok(g.money >= DG_BOX.money[d][0] - 10 && g.money <= DG_BOX.money[d][1] + 10, '돈 범위');
-    assert.equal(g.xp, DG_BOX.xp[d]);
+assert.equal(new Set(LOOT.map((l) => l.id)).size, LOOT.length, '부산물 id 겹침');
+for (const k of Object.keys(MONSTERS)) assert.ok(LOOT_OF[k], `${k} 부산물 없음`); // 몬스터마다 부산물이 하나씩
+for (const k of ['mulgam', 'udu', 'daram', 'eomgom']) assert.deepEqual(rollLoot(k), [LOOT_OF[k].id, 3], `${k} 보스 부산물`);
+assert.equal(DG_BOXES.length, ALL_DG.length, '던전마다 보상 상자');
+assert.equal(dgBoxId(2), 'dgbox2', '애기곰 상자 이름은 저장된 것 그대로');
+for (let kind = 0; kind < ALL_DG.length; kind++) {
+  for (let d = 0; d < DG_DIFFS.length; d++) {
+    assert.equal(dgBoxDiff(dgBoxId(d, kind)), d);
+    assert.equal(dgBoxKind(dgBoxId(d, kind)), kind);
+    for (let i = 0; i < 50; i++) {
+      const g = rollDgBox(d, Math.random, kind);
+      assert.ok(typeof g.item === 'string' && g.n >= 1, '물건 하나');
+      assert.ok(g.money >= DG_BOXES[kind].money[d][0] - 10 && g.money <= DG_BOXES[kind].money[d][1] + 10, '돈 범위');
+      assert.equal(g.xp, DG_BOXES[kind].xp[d]);
+    }
   }
 }
 assert.equal(dgBoxDiff('gift'), -1);
-console.log('dungeon.check (애기곰 부산물·보상 상자): ok');
+assert.equal(dgBoxDiff('dgbox7_1'), -1, '없는 던전 상자');
+console.log('dungeon.check (던전 부산물·보상 상자): ok');
 
 // 개울: 물에는 못 들어가고 돌다리 위로만 건넌다 · 문이 다 열리면 입구에서 곰굴까지 걸어서 닿는다 · 몬스터 자리는 물 밖
 import { DG_CREEK, creekPoint, creekHalf, DG_OPEN as OPEN2 } from './dungeon.js';
