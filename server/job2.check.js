@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { job2Pick, job2Quit, job2Add, job2Reset, job2Finish, job2Next, job2Complete, job2Clear, job2Step, giveJob2Tool } from './job2.js';
 import { questClearAll } from './shop.js';
-import { levelOf, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, TUT_STEPS, TOOLS, WEAPONS, WEAPON_MULT, TOOL_DURABILITY, weaponAtk, canWield, skillOf, job2Weapon, ANIM } from '../shared/world.js';
+import { levelOf, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, TUT_STEPS, TOOLS, WEAPONS, WEAPON_MULT, TOOL_DURABILITY, weaponAtk, canWield, skillOf, JOB2_TOOL, JOB2_SKILLS, ANIM } from '../shared/world.js';
 import { rushMult, rushNext, rushKeep } from '../client/src/dual.js';
 
 const xpAt = (lv) => 50 * lv * (lv - 1);
@@ -102,8 +102,8 @@ assert.ok(TOOLS.includes('twinSword') && WEAPONS.includes('twinSword'), '쌍둥�
 assert.equal(WEAPON_MULT.twinSword, 0.55);
 assert.equal(TOOL_DURABILITY.twinSword, 500);
 assert.equal(weaponAtk('twinSword'), 18);
-assert.equal(job2Weapon('twinSword'), D);
-assert.ok(!job2Weapon('woodSword'), '1차 무기는 2차 무기가 아님');
+assert.equal(JOB2_TOOL.twinSword, D);
+assert.ok(!JOB2_TOOL.woodSword, '1차 무기는 2차 무기가 아님');
 assert.ok(canWield('twinSword', 'warrior', false, 'dual'), '쌍검사는 쌍둥이 검을 든다');
 assert.ok(canWield('woodSword', 'warrior', false, 'dual'), '1차 무기도 그대로 든다');
 assert.ok(!canWield('twinSword', 'warrior', false, 'knight'), '기사는 못 든다');
@@ -113,8 +113,8 @@ assert.equal(skillOf('whirl', 'warrior', 'dual').weapons.twinSword, ANIM.TWIN_WH
 assert.ok(skillOf('whirl', 'warrior', 'dual').weapons.woodSword, '목검 회전베기도 남음');
 assert.equal(skillOf('whirl', 'warrior', 'knight').weapons.twinSword, undefined);
 // 강베기 1.1 두 번 = 2.2 · 회전베기 여덟 번 합 = 목검 다섯 번 합
-assert.equal(D.skillUp.strike.power * D.skillUp.strike.hits, 2.2);
-assert.ok(Math.abs(D.skillUp.whirl.power * D.skillUp.whirl.hits - 0.75 * 5) < 1e-9);
+assert.equal(JOB2_SKILLS.dual.strike.power * JOB2_SKILLS.dual.strike.hits, 2.2);
+assert.ok(Math.abs(JOB2_SKILLS.dual.whirl.power * JOB2_SKILLS.dual.whirl.hits - 0.75 * 5) < 1e-9);
 // 2차 전직을 끝내면 무기를 받는다 (두 번 받지 않음)
 const w = { ...fresh(30), j2: 'dual' };
 assert.equal(giveJob2Tool(w), 'twinSword');

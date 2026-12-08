@@ -394,20 +394,14 @@ export const STRIKE_JOBS = {
     desc: '낮게 웅크려 기를 모았다가 뛰어오르며 단검으로 크게 올려 베어요. 보통 공격보다 멀리·넓게, 2.2배로 세게 베요' },
 };
 // 그 직업에게 보이는 스킬 (강타는 직업 강타로 바꿔서, 그 직업 무기로만 쓴다)
+// j2: 2차 직업. 2차 무기를 들고 쓰면 그 2차 직업 모습으로 (JOB2_SKILLS, 세기는 그대로)
 export function skillOf(id, job, j2 = '') {
-  const s = job2Skill(SKILLS[id], id, j2);
+  const s = SKILLS[id];
   const j = id === 'strike' && job && STRIKE_JOBS[job];
-  if (!j) return s;
-  const w = JOBS[job].weapon;
-  const t = JOB2[j2]?.tool;
-  return { ...s, name: j.name, icon: j.icon, desc: j.desc, mp: j.mp ?? s.mp, weapons: { [w]: s.weapons[w], ...(t && s.weapons[t] != null ? { [t]: s.weapons[t] } : {}) } };
-}
-// 2차 직업이면 그 2차 무기로 쓰는 동작을 더한다 (JOB2[j2].skills: 스킬 id → ANIM 번호).
-// 2차 무기로 쓸 때 세기·횟수(JOB2[j2].skillUp)는 동작 이름으로 화면이 고른다 (같은 스킬을 1차 무기로 쓰면 원래 세기 그대로)
-function job2Skill(s, id, j2) {
-  const J = JOB2[j2];
-  if (!s || !J?.tool || J.skills?.[id] == null) return s;
-  return { ...s, weapons: { ...s.weapons, [J.tool]: J.skills[id] } };
+  const w = j ? JOBS[job].weapon : null;
+  const out = j ? { ...s, name: j.name, icon: j.icon, desc: j.desc, mp: j.mp ?? s.mp, weapons: { [w]: s.weapons[w] } } : s;
+  const k = JOB2[j2]?.base === job ? JOB2_SKILLS[j2]?.[id] : null;
+  return k ? { ...out, desc: `${out.desc}. ${JOB2[j2].name}: ${k.desc}`, weapons: { ...out.weapons, [JOB2[j2].tool]: k.anim } } : out;
 }
 // 그 직업의 강타 스킬 퀘스트 (모험가는 몽둥이, 전직했으면 그 직업 무기를 가지고 있어야 배운다)
 export function strikeQuest(job) {
@@ -439,9 +433,6 @@ export const JOB2 = {
     tool: 'twinSword', toolName: '쌍둥이 검', mult: 0.55, atk: 18, dura: 500, crit: 0.05, traitReady: true, // traitReady: 특성이 실제로 붙음 (내 정보 창에 '아직 준비 중'을 떼고 보임)
     // 몰아치기 (DUAL_RUSH): 같은 몬스터를 gap 초 안에 이어 맞힐 때마다 step 씩, max 까지 (10번째부터 최대)
     rush: { step: 0.03, max: 0.3, gap: 1.5 },
-    // 강베기는 X 자로 두 번(power 1.1 씩, 합 2.2) · 회전베기는 8번(한 번 0.75 × 5 / 8, 합은 같게)
-    skills: { strike: ANIM.TWIN_STRIKE, whirl: ANIM.TWIN_WHIRL },
-    skillUp: { strike: { power: 1.1, hits: 2 }, whirl: { hits: 8, power: 0.75 * 5 / 8 } },
     steps: [
       { by: 'chain', n: 15, gap: 8, xp: 1500, what: '쉬지 않는 칼날: 8초 안에 다음 몬스터를 쓰러뜨리며 15마리 잇기', tip: '몬스터를 쓰러뜨리고 8초 안에 다음 몬스터를 쓰러뜨려야 이어져요. 끊기거나 쓰러지면 처음부터' },
       { by: 'kinds', kinds: ['dotori', 'bandi'], n: 40, xp: 2500, what: '날쌘 놈 잡기: 도토리 다람쥐·반딧불이 40마리', tip: '깊은 숲에서 가장 잘 피하는 두 몬스터예요' },
@@ -455,6 +446,16 @@ export const JOB2 = {
       { by: 'make', n: 1, what: '작업대에서 바윗돌 대검 만들기' },
     ] },
 };
+// 2차 직업이 2차 무기를 들고 쓰는 전사 스킬 모습 (세기·마나·대기 시간은 그대로, 동작과 덤 효과만 다르다)
+export const JOB2_SKILLS = {
+  // 쌍검사: 강베기는 X 자로 두 번(hits·power: 1.1 씩, 합 2.2) · 회전베기는 여덟 번(한 번 0.75 × 5 / 8, 합은 목검과 같게)
+  dual: {
+    strike: { anim: ANIM.TWIN_STRIKE, hits: 2, power: 1.1, desc: '두 칼을 머리 위로 엇갈려 들었다가 X 자로 두 번 내리베어요 (한 번에 1.1배씩)' },
+    whirl: { anim: ANIM.TWIN_WHIRL, hits: 8, power: 0.75 * 5 / 8, desc: '두 팔을 양옆으로 쭉 벌리고 돌며 여덟 번 베어요 (합은 같아요)' },
+  },
+};
+// 2차 무기 → 그 2차 직업 데이터 (JOB2[…] 에 tool 이 있는 것만)
+export const JOB2_TOOL = Object.fromEntries(Object.values(JOB2).filter((j) => j.tool).map((j) => [j.tool, j]));
 // 그 1차 직업이 고를 수 있는 2차 직업 id 들 (없으면 빈 목록: 아직 전사만)
 export const job2Options = (job) => (job ? Object.keys(JOB2).filter((k) => JOB2[k].base === job) : []);
 // 2차 전직 퀘스트가 열렸는지 (1차 직업 · 레벨 · 아직 2차가 아님)
@@ -1333,8 +1334,7 @@ export const WOOD_REGROW = 40; // 쉰 나무에 목재가 하나씩 다시 차�
 export const TREE_REGROW = 180; // 목재를 다 베어 쓰러진 나무가 밑동에서 다시 자라기까지 (초)
 // 생활 도구 내구도: 이만큼 쓰면 부서진다 (작업장에서 새로 만든다). 도끼는 한 번 찍을 때 · 낚싯대는 한 번 던질 때 · 잠자리채는 한 번 휘두를 때 1씩 닳는다
 export const TOOL_DURABILITY = { axe: 40, rod: 30, net: 50, shovel: 40, pickaxe: 40, can: 60, slingshot: 50, club: 80, woodSword: 120, bow: 120, staff: 120, dagger: 150 }; // 무기는 몬스터를 맞힌 공격 한 번에 1씩 (단검은 빨리 쳐서 넉넉히). 나무 것은 금방 닳는다 (Lv10 에 더 튼튼한 돌 도구로 바꾼다)
-// ── 2차 전직 무기 (JOB2[j2].tool): TOOLS·WEAPONS 에는 셋을 미리 적어 두고(번호가 세 갈래 모두 같게), 스텟·배수·내구도는 JOB2 에서 채운다 ──
-export const job2Weapon = (tool) => Object.values(JOB2).find((j) => j.tool && j.tool === tool) ?? null;
+// 2차 전직 무기 (JOB2[].tool): 표에 따로 적지 않았으면 그 갈래 데이터(mult·dura)로 무기 표(공격 스텟·한 대 배수·내구도)를 채운다
 for (const j of Object.values(JOB2)) {
   if (!j.tool) continue;
   WEAPON_STAT[j.tool] ??= JOBS[j.base].main;
@@ -1355,7 +1355,8 @@ export const STONE_UP = {
   dagger: { dura: 300, name: '돌 단검', lv: 15, atk: 9 },
 };
 // 무기가 더해 주는 공격력: 돌 > 나무(0). 스텟 공격력에 더한 뒤 무기 배수(WEAPON_MULT)를 곱한다
-export const weaponAtk = (weapon, up = []) => job2Weapon(weapon)?.atk ?? (up.includes(weapon) ? STONE_UP[weapon]?.atk ?? 0 : 0);
+// 2차 무기는 JOB2[…].atk (돌로 바꾸지 않는다)
+export const weaponAtk = (weapon, up = []) => JOB2_TOOL[weapon]?.atk ?? (up.includes(weapon) ? STONE_UP[weapon]?.atk ?? 0 : 0);
 export const upList = (s) => String(s ?? '').split(',').filter((t) => Object.hasOwn(STONE_UP, t));
 // 돌 도끼로 찍으면 좋은 목재가 더 잘 나온다 (WOOD_ODDS 대신) · 곡괭이로 캐면 반짝이는 돌이 나오는 확률 (돌 곡괭이는 두 배)
 export const STONE_WOOD_ODDS = { common: 58, uncommon: 28, rare: 12, legend: 2 };
