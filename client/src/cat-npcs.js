@@ -6,7 +6,7 @@
 //   떨어진 재료는 그 고양이만 주울 수 있고(Drop.o = 'cat:번호'), 고양이가 걸어가 하나씩 주워 바구니에 담는다
 // · 모두의 화면에서 같게: 서버가 정한 학생 한 명의 화면(맡은 화면, setHost)만 고양이의 할 일을 정해 움직이고,
 //   0.1초마다 자리·동작을 보낸다(catSync). 다른 화면은 받은 대로 따라 그린다 (syncIn)
-// · 가까이 캐릭터(나·다른 학생)가 새로 나타나면 쉬고 있을 때만 3초쯤 그쪽을 쳐다본다 (걷거나 일하는 중엔 하던 일에 집중)
+// · 가까이 캐릭터(나·다른 학생)가 새로 다가오면 하던 걸 잠깐 멈추고 돌아보며 손 흔들어 인사한다 · G 로 말을 걸면 몇 마디 이야기를 들려준다 (ME_TALKS)
 // · 잠자리채로 머리를 맞으면 움찔 아파하고('아야냥!'), 짧은 시간에 자꾸 맞으면 발을 동동 구르며 화낸 뒤 때린 쪽 반대로 달아난다 (main.js checkNetBonks → bonk)
 // · 산책하거나 먼 일거리로 갈 때 가끔 신나게 뛰어간다
 // · 쉬다가 가끔 가까이에서 쉬고 있는 다른 고양이와 만나 마주 서서 이야기한다: 한 마리가 손짓하며 말하면(TALK) 다른 한 마리는 끄덕이며 듣고(NOD),
@@ -103,7 +103,22 @@ const TALKS = [
   { lines: ['하암… 낮잠 자고 싶다냥', '일 다 하고 같이 자자냥', '약속이다냥!'], end: ANIM.WAVE },
   { lines: ['털 빗질 했냥? 반짝반짝하다냥', '오늘 아침에 했다냥!', '나도 빗질하러 가야겠다냥'], end: ANIM.WAVE },
   { lines: ['우리 언제부터 친구였냥?', '기억 안 날 만큼 오래됐다냥', '앞으로도 계속 친구다냥!'], end: ANIM.CHEER },
-]; // 잠자리채 휘두르기에서 그물이 곤충 높이를 지나는 순간 (초)
+];
+// 학생이 G 로 말을 걸면 고양이가 들려주는 이야기 (한 줄씩 차례로 · 성격 혼잣말이 앞에 붙기도 한다)
+const ME_TALKS = [
+  ['오늘 뭐 하고 놀았냥?', '나는 나무를 잔뜩 찍었다냥!', '너도 힘내라냥~'],
+  ['그거 아냥? 강에는 큰 물고기가 산다냥', '낚싯대를 던지고 기다리면 된다냥', '조용히 기다리는 게 비결이다냥'],
+  ['작업장 작업대에서 도구를 만들 수 있다냥', '도끼랑 곡괭이부터 만들어 봐라냥!'],
+  ['들판에는 몬스터가 많다냥', '처음엔 포탈 가까운 데서 사냥하라냥', '조심해서 다녀와라냥 💪'],
+  ['꽃은 맨손으로도 딸 수 있다냥', '예쁜 꽃 모아서 집 꾸며 봐라냥 🌸'],
+  ['나는 이 마을이 제일 좋다냥', '학생들이 있어서 늘 즐겁다냥', '자주 놀러 와라냥~'],
+  ['배고프다냥…', '복숭아나무를 흔들면 복숭아가 떨어진다냥', '하나만 나눠 줄래냥? 헤헤'],
+  ['잠자리채로 곤충을 잡아 봤냥?', '나비는 살금살금 다가가야 한다냥'],
+  ['내 바구니 봤냥? 오늘 많이 모았다냥', '다음에 만나면 하나 줄지도 모른다냥 😼'],
+  ['밤하늘 별 본 적 있냥?', '생선 모양 별을 찾으면 행운이 온다냥', '같이 찾아보자냥!'],
+];
+const ME_LINE = [2.4, 3.2]; // 한 줄을 말하는 시간 (초)
+const ME_AWAY = 4; // 이야기 중에 학생이 이만큼(m) 넘게 멀어지면 그만둔다
 // 무기마다 사냥 동작 차례 · 몬스터에게서 이만큼(m) 떨어져 친다 · 맞는 순간(초)
 const HUNT = {
   club: { steps: [ANIM.SMASH, ANIM.SMASH2, ANIM.SMASH3, ANIM.SMASH4, ANIM.SMASH2, ANIM.SMASH3], reach: 1.0, at: 0.33 },
@@ -664,6 +679,7 @@ export function createCatNpcs(parent, env = {}) {
       if (cat.mode === 'flee') cat.resume = 'idle';
     }
     cat.look = null;
+    cat.meTalk = null;
     cat.chasing = false;
     quitChat(cat);
     cat.mode = 'hurt';
@@ -751,14 +767,17 @@ export function createCatNpcs(parent, env = {}) {
     cat.rest = Math.max(0, cat.rest - dt);
     cat.sulk = Math.max(0, cat.sulk - dt);
     const who = spot(cat);
-    if (who && cat.mode === 'idle' && cat.rest <= 0 && cat.sulk <= 0) { // 걷거나 일하는 중엔 하던 일에 집중한다: 쉬고 있을 때만 쳐다본다
+    // 가까이 새로 온 사람에게 하던 걸 잠깐 멈추고 돌아보며 인사한다 (이야기 중·삐친 동안은 안 함 · 이야기를 나누려면 G)
+    if (who && ['idle', 'walk', 'work'].includes(cat.mode) && !cat.talk && cat.rest <= 0 && cat.sulk <= 0) {
       cat.resume = cat.mode;
       cat.mode = 'look';
       cat.look = who;
-      cat.lookLeft = LOOK.secs * cat.mood.look;
+      cat.lookLeft = Math.max(2, LOOK.secs * cat.mood.look);
       cat.lookFor = cat.lookLeft;
+      cat.chasing = false;
       cat.giving = cat.giveCool <= 0 && Math.random() < GIVE.odds * cat.mood.give && env.sidOf?.(who); // 이번엔 바구니에서 몇 개 건넨다
-      char.setAnim(ANIM.IDLE);
+      play(cat, ANIM.WAVE);
+      say(cat, pick(cat.mood.greet), 2.5);
     }
     cat.giveCool -= dt;
     cat.chatCool -= dt;
@@ -784,8 +803,24 @@ export function createCatNpcs(parent, env = {}) {
         cat.giving = null;
         cat.giveCool = GIVE.cool;
       }
+      const me = cat.meTalk; // G 로 말을 건 학생과 이야기하는 중: 한 줄씩 손짓하며 말하고, 다 하면 손을 흔든다
+      if (me && Math.hypot(cat.look.x - char.x, cat.look.z - char.z) > ME_AWAY) { cat.meTalk = null; say(cat, '어, 가 버렸다냥…', 2); cat.lookLeft = 0; }
+      else if (me && (me.t -= dt) <= 0) {
+        const line = me.lines.shift();
+        if (line) {
+          me.t = ME_LINE[0] + Math.random() * (ME_LINE[1] - ME_LINE[0]);
+          say(cat, line, me.t);
+          play(cat, ANIM.TALK);
+          cat.lookLeft = me.t + 0.5;
+        } else {
+          cat.meTalk = null;
+          play(cat, ANIM.WAVE);
+          cat.lookLeft = CHAT.bye;
+        }
+      }
       if (cat.lookLeft <= 0 || !people.includes(cat.look)) {
         cat.look = null;
+        cat.meTalk = null;
         cat.rest = LOOK.rest;
         resume(cat);
       }
@@ -902,7 +937,7 @@ export function createCatNpcs(parent, env = {}) {
     if (!on) return;
     for (const cat of cats) {
       if (cat.net) { cat.char.setPose(cat.net.x, cat.net.z, cat.net.rot); cat.char.root.rotation.y = cat.net.rot; }
-      Object.assign(cat, { mode: 'idle', wait: 0.5 + Math.random() * 2, plan: null, job: null, look: null, talk: null, chasing: false, resume: null, hunts: inField(cat.char.x, cat.char.z) ? HUNTS - 1 : 0 });
+      Object.assign(cat, { mode: 'idle', wait: 0.5 + Math.random() * 2, plan: null, job: null, look: null, meTalk: null, talk: null, chasing: false, resume: null, hunts: inField(cat.char.x, cat.char.z) ? HUNTS - 1 : 0 });
       cat.near.clear();
     }
   }
@@ -922,22 +957,24 @@ export function createCatNpcs(parent, env = {}) {
     say(cat, pick(cat.mood.gift), 2.5);
   }
 
-  // 학생이 가까이 와서 G 로 인사했다 (서버 catGreet → 맡은 화면): 하던 것을 잠깐 멈추고 돌아보며 손을 흔든다 (삐쳐 있으면 흥)
+  // 학생이 가까이 와서 G 로 말을 걸었다 (서버 catGreet → 맡은 화면): 하던 것을 멈추고 돌아서서 이야기를 들려준다 (삐쳐 있으면 흥)
   function greetIn([i, sid]) {
     const cat = cats[i];
     const who = env.charOf?.(sid);
     if (!cat || !host || !who) return;
     if (cat.mode === 'hurt' || cat.sulk > 0 || cat.plan?.kind === 'flee') { say(cat, pick(cat.mood.sulky), 2); return; }
-    if (cat.mode !== 'look') cat.resume = cat.mode; // 인사 뒤 하던 일로 (resume)
+    if (cat.meTalk && cat.look === who) return; // 이미 이 학생과 이야기하는 중
+    if (cat.mode !== 'look') cat.resume = cat.mode; // 이야기 뒤 하던 일로 (resume)
     cat.mode = 'look';
     cat.look = who;
-    cat.lookLeft = cat.lookFor = Math.max(2, LOOK.secs * cat.mood.look);
     cat.giving = null;
     cat.chasing = false;
     quitChat(cat);
-    cat.near.add(who); // 인사했으니 곧바로 또 쳐다보지는 않는다
-    play(cat, ANIM.WAVE);
-    say(cat, pick(cat.mood.greet), 2.5);
+    cat.near.add(who); // 이야기했으니 곧바로 또 인사하지는 않는다
+    const lines = [...pick(ME_TALKS)];
+    if (Math.random() < 0.4) lines.unshift(pick(cat.mood.mutter)); // 성격 말투로 시작하기도
+    cat.meTalk = { lines, t: 0 };
+    cat.lookLeft = cat.lookFor = ME_LINE[1] + 1; // 첫 줄을 말하면 다시 늘린다 (think 의 look)
   }
   // 이 자리에서 reach(m) 안의 가장 가까운 고양이 번호 (보이는 맵에 있는 것만 · 없으면 -1)
   function nearCat(x, z, reach) {

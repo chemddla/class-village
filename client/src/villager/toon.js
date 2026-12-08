@@ -54,7 +54,9 @@ export function outlineMaterial(thickness, color, seam = null, skinned = false) 
     if (noLine < 0.0) {
       vec3 olN = normalize(mat3(viewMatrix * olM) * normal);
       vec3 olV = normalize((viewMatrix * olM * vec4(transformed, 1.0)).xyz);
-      olK = 1.0 + noLine * smoothstep(0.02, 0.14, abs(dot(olN, olV)));
+      float olS = smoothstep(0.02, 0.14, abs(dot(olN, olV)));
+      // -1 ~ -2: 윤곽까지 점점 지운다 (-2 면 다 지움). 1 로 지우는 곳과 -1 사이를 섞으면 0 을 지나며 선이 반쯤 생겨 혹처럼 남는다
+      olK = noLine >= -1.0 ? 1.0 + noLine * olS : (1.0 - olS) * (2.0 + noLine);
     }
     transformed += normalize(normal) * max(uLine, uOutlineMin * olD / length(olM[0].xyz)) * olK * (1.0 - seamCut);
   }`); // 앞뒤 면이 맞붙어 법선이 0이 된 꼭짓점은 그대로
@@ -86,10 +88,31 @@ function hullGeometry(geo) {
   return h;
 }
 
+// 껍질에 덧붙이는 조각 (예: 후드 가장자리 선): extra.from[v] 는 그 꼭짓점이 뼈 가중치·이음새 값을 옮겨 받을 메시 꼭짓점
+const extraCache = new WeakMap();
+function withExtra(hull, src, extra) {
+  let g = extraCache.get(hull);
+  if (!g) {
+    const e = extra.geometry.clone();
+    for (const k of ['skinIndex', 'skinWeight', 'armSeam']) {
+      const a = src.attributes[k];
+      if (!hull.attributes[k] || !a) continue;
+      const arr = new a.array.constructor(extra.from.length * a.itemSize);
+      extra.from.forEach((f, v) => { for (let c = 0; c < a.itemSize; c++) arr[v * a.itemSize + c] = a.array[f * a.itemSize + c]; });
+      e.setAttribute(k, new THREE.BufferAttribute(arr, a.itemSize, a.normalized));
+    }
+    for (const k of Object.keys(e.attributes)) if (!hull.attributes[k]) e.deleteAttribute(k);
+    g = mergeGeometries([hull, e]);
+    extraCache.set(hull, g);
+  }
+  return g;
+}
+
 // 메시에 같은 지오메트리를 쓰는 외곽선 껍질을 자식으로 붙임 (메시와 함께 움직이고 함께 사라짐)
 // userData.outlineGeometry 가 있으면 그 모양으로 껍질을 만든다
 export function addOutline(mesh, thickness = 0.012, color = OUTLINE_COLOR) {
-  const geo = mesh.userData.outlineGeometry ?? hullGeometry(mesh.geometry);
+  let geo = mesh.userData.outlineGeometry ?? hullGeometry(mesh.geometry);
+  if (mesh.userData.outlineExtra) geo = withExtra(geo, mesh.geometry, mesh.userData.outlineExtra);
   // 휘는 메시(스키닝)는 외곽선 껍질도 같은 뼈를 따라 휘어야 한다
   const mat = outlineMaterial(thickness, color, geo.attributes.armSeam ? mesh.userData.seamHide ?? null : null, !!mesh.isSkinnedMesh);
   const o = mesh.isSkinnedMesh ? new THREE.SkinnedMesh(geo, mat) : new THREE.Mesh(geo, mat);
