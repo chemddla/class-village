@@ -87,3 +87,18 @@ console.log('forest.check (덤불 벽): ok');
 // 나무·덤불이 흙길을 막지 않음
 for (const t of FOREST_MAP.trees) assert.ok(forestEdge(t.x, t.z) > 1, '나무는 숲 안에');
 console.log(`forest.check: ok — 덤불 ${FOREST_MAP.thickets.length} · 나무 ${FOREST_MAP.trees.length}`);
+
+// 숲 몬스터: 도는 길이 막히지 않음 · 레벨은 어귀 Lv20~26 · 능력치 표에 있음 · 종류는 기본 레벨부터
+import { FOREST_MONSTERS, FOREST_MOBS, FOREST_ZONES, forestZone } from './forest.js';
+import { MONSTERS, MON_MAX_LV } from './world.js';
+assert.ok(FOREST_MOBS.length >= 25 && FOREST_MOBS.length <= 60, `숲 몬스터 수 ${FOREST_MOBS.length}`);
+for (const m of FOREST_MOBS) {
+  assert.ok(Object.hasOwn(MONSTERS, m.kind), `몬스터 표에 ${m.kind}`);
+  assert.ok(m.lv >= MONSTERS[m.kind].lv && m.lv <= MON_MAX_LV, `${m.kind} Lv${m.lv}`);
+  const zn = FOREST_ZONES[forestZone(m.x, m.z)];
+  assert.ok(m.lv >= zn.lv[0] && m.lv <= zn.lv[1], `${m.kind} Lv${m.lv} 이 ${zn.name} 레벨 안`);
+  for (let a = 0; a < 8; a++) assert.ok(!isBlocked(m.x + Math.sin(a * Math.PI / 4) * m.r, m.z + Math.cos(a * Math.PI / 4) * m.r), `숲 몬스터 길 (${m.kind})`);
+}
+for (let lv = 20; lv <= 25; lv++) assert.ok(FOREST_MOBS.some((m) => m.lv === lv), `숲 어귀에 Lv${lv} 몬스터 없음`);
+assert.ok(FOREST_MOBS.length < 1000, '몬스터 번호 w0~w999 (서버 monId 정규식)');
+console.log(`forest.check (몬스터): ok — ${FOREST_MONSTERS.length}자리 ${FOREST_MOBS.length}마리`);

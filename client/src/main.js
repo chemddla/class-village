@@ -21,7 +21,7 @@ import { LOOT, LOOT_BY_ID, dgBoxDiff, DG_BOX } from '../../shared/loot.js';
 import { buildVillage, fishModel, bugModel, treePerch, SEASON, CLOUD_MAT } from './village.js';
 import { buildField } from './field.js';
 import { buildForest } from './forest.js';
-import { inForest } from '../../shared/forest.js';
+import { inForest, FOREST_MOBS } from '../../shared/forest.js';
 import { Character, actTime, LAND, BOW_SLAM_LAND } from './character.js';
 import { BOW_PITCH, BOW_STRIKE, DIVE, DASH_RATE, DAGGER_CHARGE, WHIRL, GALE, bowDrawn } from './villager/actions.js';
 import { LIFE, findTarget, findLife, findFruit, buildLifeSpots, fruitLeft, bugSpots, flowerPlants, balloonSpots } from './life.js';
@@ -1268,6 +1268,21 @@ fieldJobs.push(() => (boss = createChulBoss(scene, { id: 'b0', // 모두의 화�
     m.dispose(); // 장면에서 빼고 그래픽 장치에서도 내린다
   },
 })));
+// 깊은 숲 몬스터 (shared/forest.js FOREST_MOBS): 숲에 들어서면 장면마다 두 마리씩 만들고, 숲을 나가면 모두 치운다
+// (들판·마을에 있는 동안은 그리지도 움직이지도 않게 · 자리와 동작은 시계로 정하므로 늦게 만들어도 모두의 화면에서 같다)
+const forestMonsters = [];
+let forestQueue = [];
+function forestMonstersOn(on) {
+  forestQueue = on ? FOREST_MOBS.map((m, i) => ({ ...m, id: `w${i}`, phase: i * 7.3 })) : [];
+  if (on) return;
+  for (const m of forestMonsters) { ownedMons.delete(m.id); m.dispose(); }
+  forestMonsters.length = 0;
+}
+function forestMake(m) {
+  const mon = createPlazaMonsters(scene, { ...monsterOpts, id: m.id, x: m.x, z: m.z, r: m.r, kind: m.kind, lv: m.lv, phase: m.phase });
+  mon.root.visible = onForest;
+  forestMonsters.push(mon);
+}
 // 던전 몬스터 (shared/dungeon.js DG_MOBS): 던전 칸에서 출발한 판 상태(dg: 난이도·사람 수·쓰러진 몬스터)를 받으면 장면마다 두 마리씩 만든다
 // 모두 공격형이고 다시 나타나지 않는다: 쓰러져 사라지면(gone) 바로 뺀다 (몬스터 자체는 8초 뒤 다시 나타나려 하므로)
 // 나는 종류도 나들이를 떠나지 않는다 (stay: 구역을 떠나지 않아 잡아야 넘어간다). 체력은 정예·함께 들어간 사람 수만큼 (dgMobMul)
@@ -1415,7 +1430,7 @@ function launchNet(char) {
 const MON_CLAIM = 30; // 이만큼(m) 안의 몬스터만 알림 (서버 MON_CLAIM 과 같게)
 const ownedMons = new Set(); // 서버가 이 화면에 맡긴 몬스터 id
 let monNearAt = 0;
-const monById = (id) => plazaMonsters.find((m) => m.id === id) ?? fieldMonsters.find((m) => m.id === id) ?? villageMonsters.find((m) => m.id === id) ?? dungeonMonsters.find((m) => m.id === id);
+const monById = (id) => plazaMonsters.find((m) => m.id === id) ?? fieldMonsters.find((m) => m.id === id) ?? villageMonsters.find((m) => m.id === id) ?? dungeonMonsters.find((m) => m.id === id) ?? forestMonsters.find((m) => m.id === id);
 // 몬스터가 상대할 수 있는 학생: 나와 같은 맵에 있는 학생들 (다른 학생은 화면에 그리는 자리로)
 const monCtx = { sid: null, people: [] };
 const monSpots = [];
@@ -1429,7 +1444,7 @@ function monPeople() {
   if (me) put(room.sessionId, me.x, me.z);
   for (const [sid, o] of others) {
     const c = o.char;
-    if (c.root.parent && inField(c.x, c.z) === onField) put(sid, c.x, c.z);
+    if (c.root.parent && inField(c.x, c.z) === onField && inForest(c.x, c.z) === onForest) put(sid, c.x, c.z); // 숲도 들판 쪽이라 따로 본다
   }
   return monCtx;
 }
@@ -1467,6 +1482,7 @@ const fieldShown = () => onField && !onDungeon && !onForest; // 들판 풍경·�
 const hereAll = [];
 const hereMonsters = () => {
   if (onDungeon) return dungeonMonsters;
+  if (onForest) return forestMonsters;
   if (onField) return fieldMonsters;
   if (!plazaMonsters.length) return villageMonsters;
   hereAll.length = 0;
@@ -1511,6 +1527,7 @@ function showMap(f) {
 // 깊은 숲에 들어가고 나옴: 숲만 보이고 들판(나무·몬스터·보스)은 숨긴다
 function showForest(on) {
   onForest = on;
+  forestMonstersOn(on);
   showMap(onField);
 }
 showMap(false);
@@ -5450,6 +5467,7 @@ function frame() {
   if (me && inDungeon(me.x, me.z) !== onDungeon) showDungeon(!onDungeon);
   if (me && inForest(me.x, me.z) !== onForest) showForest(!onForest);
   forest.update(now / 1000);
+  for (let n = 0; n < 2 && forestQueue.length; n++) forestMake(forestQueue.shift());
   dungeon.update(now / 1000, realDt);
   if (onDungeon) {
     for (let n = 0; n < 2 && dgQueue.length; n++) dgMake(dgQueue.shift());

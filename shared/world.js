@@ -243,6 +243,10 @@ export const MONSTERS = {
   chul: { name: '철필통대장', lv: 15, hp: 520, atk: 60, def: 10, eva: 0, crit: 0.1, xp: 300, el: 'ground' }, // 필드보스 (들판 북서쪽 끝 FIELD_BOSS 자리에 Lv20 으로): 크고 단단, 피하지는 못함
   aegom: { name: '애기곰', lv: 10, hp: 900, atk: 52, def: 6, eva: 0.03, crit: 0.1, xp: 220, el: 'ground' }, // 들판 던전 '애기곰의 숲길' 보스 (난이도마다 Lv10·15·20·25): 철필통대장보다 체력이 훨씬 많음
   haak: { name: '하악냥', lv: 4, hp: 125, atk: 36, def: 3, eva: 0.15, crit: 0.15, xp: 40, el: 'fire' }, // 고양이: 가장 날쌔고 할퀴기가 매서움
+  // 깊은 숲 (Lv20~40, shared/forest.js FOREST_MOBS): 기본 레벨이 높아 들판 몬스터를 같은 레벨로 올린 것과 비슷한 세기
+  dotori: { name: '도토리 다람쥐', lv: 20, hp: 360, atk: 95, def: 10, eva: 0.15, crit: 0.1, xp: 150, el: 'grass' }, // 숲 어귀: 작고 날쌤, 도토리를 던짐
+  gosum: { name: '가시 고슴도치', lv: 21, hp: 480, atk: 90, def: 18, eva: 0.02, crit: 0.05, xp: 170, el: 'ground' }, // 숲 어귀: 단단하고 몸을 말면 더 단단
+  beoseot: { name: '버섯 지우개', lv: 22, hp: 440, atk: 100, def: 12, eva: 0.05, crit: 0.08, xp: 175, el: 'grass' }, // 숲 어귀: 통통 튀며 포자를 뿌림
 };
 // 레벨이 다른 몬스터: 위 값은 그 종류의 기본 레벨(lv) 값이고, 레벨이 그보다 1 높을 때마다
 //   체력 +16% · 공격력 +13% · 방어력 +0.6 · 경험치 +20% (기본 값에 더해 감, 회피·치명타는 그대로)
@@ -251,8 +255,8 @@ export const MONSTERS = {
 // 같은 레벨 학생이 몽둥이로 치면 레벨이 올라가도 날개콩은 열 대쯤, 단단한 반쪽이는 열일고여덟 대쯤에 쓰러지고, 한 대에 체력의 10~30%쯤 아프게 맞춘 값
 // (학생은 레벨마다 공격력이 Lv1 값의 +18%씩 (주스텟 +3 × 6%), 체력 약 +9~10, 방어력 +0.6~2 가 오른다)
 export const MON_GROW = { hp: 0.16, atk: 0.13, def: 0.6, xp: 0.2 };
-export const MON_MAX_LV = 20; // 들판·마을 몬스터와 목장 펫의 가장 높은 레벨
-export const MON_TOP_LV = 25; // 능력치를 셈하는 가장 높은 레벨 (들판 던전 '매우 어려움'은 Lv20~24, shared/dungeon.js)
+export const MON_MAX_LV = 40; // 들판·숲·마을 몬스터와 목장 펫의 가장 높은 레벨 (깊은 숲 Lv20~40)
+export const MON_TOP_LV = 45; // 능력치를 셈하는 가장 높은 레벨 (숲 던전 '엄마곰의 굴' 매우 어려움까지, docs/숲_사냥터_설계.md)
 export function monsterStats(kind, lv) {
   const b = MONSTERS[kind];
   const L = Math.max(1, Math.min(MON_TOP_LV, Math.round(lv ?? b.lv)));

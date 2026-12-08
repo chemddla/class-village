@@ -14,6 +14,9 @@ import { createKkakkak, KKAK_JAB } from './kkakkak.js';
 import { createKkreyong } from './kkreyong.js';
 import { createTtok, TTOK_TOP } from './ttok.js';
 import { createJjaek } from './jjaek.js';
+import { createDotori } from './dotori.js';
+import { createGosum } from './gosum.js';
+import { createBeoseot } from './beoseot.js';
 import { canvasTexture, disposeTree } from '../villager/textures.js';
 import { syncToon, batchRigid } from '../villager/toon.js';
 import { findPath, lineClear } from './path.js';
@@ -48,6 +51,10 @@ const KINDS = {
   jjaek: { create: createJjaek, r: 0.018, special: 'peck', temper: 'neutral', size: 0.75, shadow: [0.5, 0.7],
     plan: [['walk', 3], ['special', 2], ['idle', 2], ['walk', 2.5], ['special', 2], ['fly', 2.4], ['idle', 1.5], ['walk', 3.5], ['special', 2], ['idle', 2]],
     flies: { speed: 3.6, chance: 0.08, nearArc: 0.7 } },
+  // 깊은 숲 어귀 (shared/forest.js FOREST_MOBS): 합동 모션 없이 제 할 일만
+  dotori: { create: createDotori, r: 0.038, special: 'nibble', temper: 'flee', run: 1.4, size: 0.95, shadow: [0.9, 1.15] }, // 다람쥐: 날쌔서 발견하면 쪼르르 도망
+  gosum: { create: createGosum, r: 0.05, special: 'curl', temper: 'neutral', size: 1.15, shadow: [1, 1.15] }, // 고슴도치: 낮고 둥근 몸
+  beoseot: { create: createBeoseot, r: 0.032, special: 'spore', temper: 'neutral', size: 1.2 }, // 버섯 지우개: 갓이 넓어 크게
 };
 
 const SCALE = 1.5 * 1.7 * 2; // 시안 크기 × 마을 주민 배율 × 2 → 주민 허리 아래쯤

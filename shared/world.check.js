@@ -94,7 +94,7 @@ for (const [k, m] of Object.entries(MONSTERS)) assert.ok(m.name && m.lv >= 1 && 
     const hi = monsterStats(k, MONSTERS[k].lv + 5);
     assert.ok(hi.hp > b.hp && hi.atk > b.atk && hi.def > b.def && hi.xp > b.xp, `레벨 오름 ${k}`);
   }
-  assert.equal(monsterStats('nalgae', 99).lv, 25); // MON_TOP_LV (들판 던전 매우 어려움까지)
+  assert.equal(monsterStats('nalgae', 99).lv, 45); // MON_TOP_LV (숲 던전 매우 어려움까지)
   assert.equal(killXp('nalgae', 5, 5), monsterStats('nalgae', 5).xp);
   assert.ok(killXp('nalgae', 1, 19) < killXp('nalgae', 1, 6));
   assert.ok(killXp('nalgae', 1, 19) >= 1);
