@@ -25,7 +25,8 @@ import { setupRace } from './race.js';
 import { setupDuel } from './duel.js';
 import { setupBurger } from './burger.js';
 import { setupDungeon } from './dungeon.js';
-import { inDungeon, dgMobOf, dgSlot } from '../shared/dungeon.js';
+import { inDungeon, dgMobOf, dgSlot, forestOpen, dgClearBit, DG_DIFFS } from '../shared/dungeon.js';
+import { FOREST_DEEP } from '../shared/forest.js';
 import { inArena, duelSlot } from '../shared/duel.js';
 import { PARTY_SHARE } from '../shared/party.js';
 import { MONEY_MAX, ownList, ownText, bagRoom, BAG_INF } from '../shared/shop.js';
@@ -1257,6 +1258,24 @@ class VillageRoom extends Room {
         client.send('questAll', { done });
         return;
       }
+      // /forest = 깊은 숲 열기·닫기 (테스트 서버): 애기곰의 숲길 매우 어려움 클리어 기록을 켜고 끈다
+      if (FREE_LOOK && t === '/forest') {
+        p.dc ^= dgClearBit(0, DG_DIFFS.length - 1);
+        client.send('dgMsg', forestOpen(p.dc) ? '🌲 (시험) 깊은 숲이 열렸어요' : '🔒 (시험) 깊은 숲을 닫았어요');
+        return;
+      }
+      // /go village|field|forest|deep = 그 맵 포탈 앞(deep 은 깊은 숲 가장 깊은 공터)으로 순간이동 (테스트 서버, 숲 잠금도 건너뜀)
+      const goCmd = FREE_LOOK && t.match(/^\/go (village|field|forest|deep)$/);
+      if (goCmd) {
+        const gate = { village: PORTALS[0], field: PORTALS[1], forest: PORTALS.find((g) => g.to === PORTALS.findIndex((h) => h.lock === 'forest')) }[goCmd[1]];
+        const to = goCmd[1] === 'deep' ? FOREST_DEEP : portalArrive(gate);
+        this.stopFishing(client.sessionId);
+        p.x = toCm(to.x);
+        p.z = toCm(to.z);
+        this.last.set(client.sessionId, { x: to.x, z: to.z, t: Date.now() });
+        client.send('fix', [p.x, p.z]);
+        return;
+      }
       // 날씨·시간 바꾸기 (테스트 서버): /weather rain|snow|petals|leaves|clear · /time dawn|day|dusk|night (모두에게)
       const wxCmd = FREE_LOOK && t.match(/^\/weather (\w+)$/);
       if (wxCmd && WEATHER_BY_ID[wxCmd[1]]) { this.setWeather(wxCmd[1]); return; }
@@ -1333,6 +1352,7 @@ class VillageRoom extends Room {
       const p = this.state.players.get(client.sessionId);
       const from = PORTALS[Number(i)];
       if (!p || !from || Math.hypot(fromCm(p.x) - from.x, fromCm(p.z) - from.z) > PORTAL.reach + 1) return;
+      if (from.lock === 'forest' && !forestOpen(p.dc)) { client.send('dgMsg', '🔒 애기곰의 숲길 💀매우 어려움을 클리어하면 열려요'); return; } // 깊은 숲
       const to = portalArrive(PORTALS[from.to]);
       this.stopFishing(client.sessionId);
       p.x = toCm(to.x);

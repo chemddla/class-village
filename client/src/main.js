@@ -20,6 +20,8 @@ import { ownList, SHOP_REACH, SHOP_COUNTER, WORKBENCH, GOOD_BY_ID, RECIPE_BY_ID,
 import { LOOT, LOOT_BY_ID, dgBoxDiff, DG_BOX } from '../../shared/loot.js';
 import { buildVillage, fishModel, bugModel, treePerch, SEASON, CLOUD_MAT } from './village.js';
 import { buildField } from './field.js';
+import { buildForest } from './forest.js';
+import { inForest } from '../../shared/forest.js';
 import { Character, actTime, LAND, BOW_SLAM_LAND } from './character.js';
 import { BOW_PITCH, BOW_STRIKE, DIVE, DASH_RATE, DAGGER_CHARGE, WHIRL, GALE, bowDrawn } from './villager/actions.js';
 import { LIFE, findTarget, findLife, findFruit, buildLifeSpots, fruitLeft, bugSpots, flowerPlants, balloonSpots } from './life.js';
@@ -198,6 +200,7 @@ let myLot = 0;
 BUILT_HOOK.solid = (x, z, r) => (!!villageBuild && (inBuilt(x, z, villageStanding, r) || decorSolid(x, z, villageBuild.decor, r))) || houseSolid(x, z, homeArr, r); // 마을 꾸밈(의자·가로등 …)도 막는다
 BUILT_HOOK.room = (x, z, r) => { const lot = roomAt(x, z); if (lot === CLOTHES_LOT && !local.fitting && x > FITTING.x0 - r && z < FITTING.z1 + r) return true; /* 피팅룸은 커튼이 막는다 (예 하면 안으로) */ const v = VISITS[visitOf(lot)]; if (v) return v.blocked(x, z, r); const e = homeList.get(lot); return !e || roomBlocked(lot, e.home, x, z, r); }; // 집 안: 그 집 바닥·벽
 const field = buildField(scene, { low: LOW }); // 들판: 마을과 멀리 떨어진 곳, 포탈로 오간다
+const forest = buildForest(scene, { low: LOW }); // 깊은 숲: 들판 옆 따로 있는 사냥터 (애기곰의 숲길 매우 어려움을 깨야 포탈이 열림)
 // 마을·들판을 돌아다니는 앞치마 고양이들 (마을 그룹에 붙고, 들판에 가면 들판 그룹으로 옮겨 붙는다). 하는 일은 서버를 거쳐 실제로 일어난다
 const catNpcs = createCatNpcs(village.group, {
   field: field.group,
@@ -1255,7 +1258,7 @@ fieldJobs.push(() => (boss = createChulBoss(scene, { id: 'b0', // 모두의 화�
   },
   summon(kind, x, z, lv, id) { // 공격형으로 불려 나와 싸우는 캐릭터에게 덤빔 (id: 서버가 정한 졸개 이름, 모두의 화면에서 같음)
     const m = createPlazaMonsters(scene, { ...monsterOpts, id, x, z, r: 0.6, kind, lv, temper: 'aggro', phase: id ? (Number(id.slice(1)) * 7.3) % 30 : Math.random() * 30 }); // 이름이 같으면 일정도 같게
-    m.root.visible = onField;
+    m.root.visible = fieldShown();
     fieldMonsters.push(m);
     return m;
   },
@@ -1456,6 +1459,9 @@ function syncMonsters(now) {
 }
 let onField = false; // 지금 들판에 있는지 (내 자리로 정함)
 let onDungeon = false; // 지금 들판 던전에 있는지 (던전도 들판으로 친다: onField 도 참)
+const FOREST_GATE = PORTALS.find((p) => p.to === PORTALS.findIndex((q) => q.lock === 'forest')); // 숲 → 들판 포탈 (숲 입구)
+let onForest = false; // 지금 깊은 숲에 있는지 (숲도 들판으로 친다: onField 도 참)
+const fieldShown = () => onField && !onDungeon && !onForest; // 들판 풍경·몬스터가 보이는지
 // 지금 있는 맵의 날개콩만 (다른 맵 몬스터는 숨기고 움직이지 않는다)
 // 마을에서 광장 몬스터까지 함께 줄 때는 배열 하나를 다시 쓴다 (한 장면에 여러 번 불려 매번 새 배열을 만들면 메모리 정리 멈춤이 는다)
 const hereAll = [];
@@ -1494,12 +1500,18 @@ function blockers(monsters, players) {
 function showMap(f) {
   onField = f;
   village.group.visible = !f;
-  village.fieldPart.visible = f && !onDungeon;
-  field.group.visible = f && !onDungeon;
+  village.fieldPart.visible = fieldShown();
+  field.group.visible = fieldShown();
+  forest.group.visible = f && onForest;
   for (const m of plazaMonsters) m.root.visible = !f;
   for (const m of villageMonsters) m.root.visible = !f;
-  for (const m of fieldMonsters) m.root.visible = f && !onDungeon;
-  boss?.setShown(f && !onDungeon); // 싸움터 둘레도
+  for (const m of fieldMonsters) m.root.visible = fieldShown();
+  boss?.setShown(fieldShown()); // 싸움터 둘레도
+}
+// 깊은 숲에 들어가고 나옴: 숲만 보이고 들판(나무·몬스터·보스)은 숨긴다
+function showForest(on) {
+  onForest = on;
+  showMap(onField);
 }
 showMap(false);
 // 던전에 들어가고 나옴: 던전 땅·숲만 보이고 들판(나무·몬스터·보스)은 숨긴다. 들어가면 서버에 판 상태를 묻는다
@@ -3881,7 +3893,7 @@ function warmStep() {
   if (fieldJobs.length) {
     const m = fieldJobs.shift()();
     if (m) { // 마을 몬스터 만들기는 아무것도 돌려주지 않는다
-      m.root.visible = onField;
+      m.root.visible = fieldShown();
       fieldMonsters.push(m);
       warmCompile(m.root); // compile 은 숨긴 것도 본다
     }
@@ -4602,16 +4614,18 @@ function attach(r) {
     const nx = fromCm(x);
     const nz = fromCm(z);
     const warp = inField(nx, nz) !== inField(me.x, me.z); // 포탈을 탔다
+    const forestWarp = inForest(nx, nz) !== inForest(me.x, me.z); // 들판 ↔ 깊은 숲 포탈 (둘 다 들판 쪽이라 warp 로는 모른다)
     const dgWarp = inDungeon(nx, nz) !== inDungeon(me.x, me.z) || (inDungeon(nx, nz) && Math.hypot(nx - me.x, nz - me.z) > 6); // 던전 포탈 · 던전에서 쓰러져 입구로
     const raceWarp = inRace(nx, nz) !== inRace(me.x, me.z) || (inRace(nx, nz) && Math.hypot(nx - me.x, nz - me.z) > 6); // 놀이터 포탈 · 꽝 발판에서 퐁당 · 경주 끝
     const arenaWarp = inArena(nx, nz) !== inArena(me.x, me.z) || (inArena(nx, nz) && Math.hypot(nx - me.x, nz - me.z) > 3); // 놀이터 포탈 · 라운드 시작 자리로
     if (dgWarp) {
       if (local.fishing) stopFishing();
       const into = inDungeon(nx, nz);
-      me.setPose(nx, nz, into ? dgExitPortal(dgSlot(nx, nz)).rot : me.targetRot);
+      const woods = inForest(nx, nz); // 매우 어려움을 깨고 곰굴 탈출 포탈을 타면 깊은 숲으로
+      me.setPose(nx, nz, into ? dgExitPortal(dgSlot(nx, nz)).rot : woods ? FOREST_GATE.rot : me.targetRot);
       camTarget.set(nx, 0, nz);
       if (local.revive) toast('💫 숲길 입구에서 다시 깨어났어요! (경험치가 조금 줄었어요)');
-      else toast(into ? '🌲 애기곰의 숲길에 들어왔어요! 구역의 몬스터를 모두 쓰러뜨리면 다음 길이 열려요' : '🌀 들판으로 나왔어요!');
+      else toast(into ? '🌲 애기곰의 숲길에 들어왔어요! 구역의 몬스터를 모두 쓰러뜨리면 다음 길이 열려요' : woods ? '🌲 애기곰이 살던 굴 너머, 깊은 숲에 왔어요!' : '🌀 들판으로 나왔어요!');
       local.revive = false;
     } else if (arenaWarp) {
       if (local.fishing) stopFishing();
@@ -4623,6 +4637,12 @@ function attach(r) {
       me.setPose(nx, nz, inRace(nx, nz) ? 0 : me.targetRot);
       camTarget.set(nx, 0, nz);
       if (inRace(nx, nz) !== inRace(me.x, me.z)) toast(inRace(nx, nz) ? '🏃 장애물 달리기 대기실에 왔어요!' : '🌀 마을 광장으로 돌아왔어요!');
+    } else if (forestWarp && !warp) {
+      if (local.fishing) stopFishing();
+      const into = inForest(nx, nz);
+      me.setPose(nx, nz, (into ? FOREST_GATE : PORTALS[FOREST_GATE.to]).rot);
+      camTarget.set(nx, 0, nz);
+      if (!local.revive) toast(into ? '🌲 깊은 숲에 왔어요! 안쪽으로 갈수록 숲이 어두워지고 몬스터가 세져요' : '🌀 들판에 왔어요!');
     } else if (warp) {
       const to = PORTALS.find((p) => inField(p.x, p.z) !== inField(me.x, me.z));
       if (local.fishing) stopFishing();
@@ -5335,6 +5355,7 @@ function goLow() {
   me?.setOutline(false);
   for (const o of others.values()) o.char.setOutline(false);
   field.setLow();
+  forest.setLow();
   toast('화면이 느려서 가벼운 모드로 바꿨어요');
 }
 // 선생님 관찰용 (tools/observe.js): 10초마다 [평균 FPS, 가장 느린 0.5초의 FPS, 가장 긴 장면 ×10ms, 화질(0 보통 · 1 가벼운 + 화질 낮춘 단계 ×2)] 을 서버로
@@ -5427,6 +5448,8 @@ function frame() {
   field.update(now / 1000);
   if (me && inField(me.x, me.z) !== onField) showMap(!onField);
   if (me && inDungeon(me.x, me.z) !== onDungeon) showDungeon(!onDungeon);
+  if (me && inForest(me.x, me.z) !== onForest) showForest(!onForest);
+  forest.update(now / 1000);
   dungeon.update(now / 1000, realDt);
   if (onDungeon) {
     for (let n = 0; n < 2 && dgQueue.length; n++) dgMake(dgQueue.shift());
@@ -5618,7 +5641,7 @@ function frame() {
   FX.update(dt);
   updateShows(dt);
 
-  for (const list of onDungeon ? [dungeon.labels] : onField ? [field.labels] : [village.labels, homes.labels, race.labels, duel.labels]) {
+  for (const list of onDungeon ? [dungeon.labels] : onForest ? [forest.labels] : onField ? [field.labels] : [village.labels, homes.labels, race.labels, duel.labels]) {
     for (const label of list) {
       const b = label.userData.base;
       label.position.set(b.x, b.y - curveDrop(b.x, b.z), b.z);

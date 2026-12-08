@@ -3,6 +3,7 @@
 import { inRace, raceBlocked, PLAY_PORTAL } from './race.js';
 import { inArena, arenaBlocked } from './duel.js';
 import { inDungeon, dungeonBlocked, DG_GATE } from './dungeon.js';
+import { inForest, forestBlocked, FOREST_ENTRY, addForestCollider } from './forest.js';
 
 export const WORLD_SIZE = 240; // 한 변 240m (넓이는 처음 60m 마을의 16배). 바닷가가 가운데에서 약 HALF + 11m 라 들판(z 137m~)과 겹치지 않는 가장 큰 크기
 export const HALF = WORLD_SIZE / 2;
@@ -902,6 +903,10 @@ export const PORTAL = { reach: 0.7, arrive: 2.0, half: 0.85, pillar: 0.22 };
 export const PORTALS = [
   { name: '들판', x: 5.4, z: 8.4, rot: Math.atan2(PLAZA.x - 5.4, PLAZA.z - 8.4), to: 1 }, // 광장 남동쪽, 분수를 바라봄
   { name: '마을', x: FIELD.x, z: FIELD.z + 62, rot: Math.PI, to: 0 }, // 들판 남쪽 끝, 들판 안쪽(-z)을 바라봄
+  // 깊은 숲 (shared/forest.js): 들판 서쪽 가장자리 가운데쯤 (몬스터 자리·보스 싸움터에서 떨어진 곳), 들판 가운데를 바라봄.
+  // lock: 애기곰의 숲길 매우 어려움을 깬 학생만 지나간다 (shared/dungeon.js forestOpen, 서버도 막음)
+  { name: '깊은 숲', x: FIELD.x - 72.2, z: FIELD.z + 26, rot: Math.atan2(72.2, -26), to: 3, lock: 'forest' },
+  { name: '들판', x: FOREST_ENTRY.x, z: FOREST_ENTRY.z, rot: Math.atan2(-1, -1), to: 2 }, // 깊은 숲 남동쪽 끝 입구, 숲 안쪽(북서)을 바라봄
 ];
 export const portalArrive = (p) => ({ x: p.x + Math.sin(p.rot) * PORTAL.arrive, z: p.z + Math.cos(p.rot) * PORTAL.arrive, rot: p.rot });
 const portalPillars = (p) => [-1, 1].map((k) => ({ x: p.x + Math.cos(p.rot) * PORTAL.half * k, z: p.z - Math.sin(p.rot) * PORTAL.half * k, r: PORTAL.pillar }));
@@ -1027,6 +1032,8 @@ WORLD.fruitTrees.push(...FIELD_MAP.fruitTrees.map((k) => FIELD_MAP.base.trees + 
 WORLD.trees.push(...FIELD_MAP.trees);
 WORLD.rocks.push(...FIELD_MAP.rocks);
 WORLD.flowers.push(...FIELD_MAP.flowers);
+FIELD_MAP.colliders.push(...portalPillars(PORTALS[2])); // 깊은 숲 포탈 기둥 (뒤에 붙여 나무·바위 번호는 그대로)
+for (const c of portalPillars(PORTALS[3])) addForestCollider(c);
 FIELD_MAP.colliders.push(...portalPillars(FIELD_DG_GATE)); // 던전 포탈 기둥 (들판 지도를 만든 뒤에 붙여 나무·바위 자리와 번호는 그대로)
 // 과일나무 k(WORLD.fruitTrees 순서)에 열리는 과일
 export const fruitOf = (k) => (k >= FIELD_MAP.base.fruit ? FIELD_FRUIT : VILLAGE_FRUIT);
@@ -1053,6 +1060,7 @@ export function isBlocked(x, z, radius = PLAYER_RADIUS) {
   if (z < ROOMS_Z) return BUILT_HOOK.room ? BUILT_HOOK.room(x, z, radius) : true;
   if (inRace(x, z)) return raceBlocked(x, z, radius);
   if (inDungeon(x, z)) return dungeonBlocked(x, z, radius); // 들판 던전 (들판과 z 가 같아 들판보다 먼저 본다)
+  if (inForest(x, z)) return forestBlocked(x, z, radius); // 깊은 숲 (들판과 z 가 같아 들판보다 먼저 본다)
   if (inField(x, z)) return fieldBlocked(x, z, radius);
   if (islandN(x, z) > shoreN(x, z) - BEACH.walk) return true; // 바다
   if (lakeDist(x, z) < radius * 0.3) return true; // 호수

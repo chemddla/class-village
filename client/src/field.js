@@ -107,6 +107,11 @@ function buildTrees(group, low) {
       list.push({ x: FIELD.x + ux * d, z: FIELD.z + uz * d, s, look: rand() < 0.45 ? 1 : rand() < 0.5 ? 2 : 0 });
     }
   }
+  return instancedTrees(group, list);
+}
+// 장식 나무 목록 [{ x, z, s, look(0 둥근 · 1 뾰족 · 2 길쭉), dark?(0~1 잎을 어둡게) }] 을 칸으로 나눠 한꺼번에 그린다 (깊은 숲도 씀, forest.js)
+// 돌려주는 것: 매 장면 부르는 함수 (지평선 너머 칸 빼기 · 먼 칸은 거친 모양)
+export function instancedTrees(group, list) {
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const sc = new THREE.Vector3();
@@ -150,8 +155,9 @@ function buildTrees(group, low) {
       mine.forEach((t, j) => {
         mesh.setMatrixAt(j, pose(t));
         const h = ((t.x * 7.1) % 1 + 1) % 1;
-        if (k === 1) col.setHSL(0.38 + h * 0.05, 0.42, 0.32 + h * 0.06);
-        else col.setHSL(0.2 + h * 0.1, 0.52, 0.45 + h * 0.08);
+        const dk = 1 - (t.dark ?? 0) * 0.45;
+        if (k === 1) col.setHSL(0.38 + h * 0.05, 0.42, (0.32 + h * 0.06) * dk);
+        else col.setHSL(0.2 + h * 0.1 + (t.dark ?? 0) * 0.08, 0.52, (0.45 + h * 0.08) * dk);
         mesh.setColorAt(j, col);
       });
       group.add(addOutline(mesh, 0.025, { sway: true }));
@@ -262,13 +268,17 @@ export function buildField(scene, { low = false } = {}) {
   const portal = buildPortal(GATE);
   group.add(portal.group, portal.label);
   labels.push(portal.label);
+  // 깊은 숲 포탈 (서쪽 가장자리): 애기곰의 숲길 매우 어려움을 깨야 지나간다 (서버가 막고 알림을 보냄)
+  const woods = buildPortal(PORTALS.find((p) => p.lock === 'forest'));
+  group.add(woods.group, woods.label);
+  labels.push(woods.label);
   group.visible = false;
   scene.add(group);
   return {
     group,
     labels,
     monsterSpots: FIELD_MONSTERS,
-    update(t) { if (group.visible) { portal.update(t); cullTrees(); } },
+    update(t) { if (group.visible) { portal.update(t); woods.update(t); cullTrees(); } },
     setLow() { for (const m of thinned) m.count = Math.ceil(m.count / 2); thinned.length = 0; },
   };
 }
