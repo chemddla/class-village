@@ -42,7 +42,15 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
   // 목검보다 조금 빠르게(SPEED) 휘두르고, 한 대 배수(JOB2.dual.mult)로 목검보다 살짝 센 정도에 맞춘다
   const SPEED = 0.8; // 목검 1타 길이에 곱함
   const base = ACTIONS.swordSlash1;
-  const twinSlash1 = { ...base, duration: base.duration * SPEED, equip: 'twinSword' };
+  // 쉬는 손: 목검 1타의 '팔을 벌려 균형 잡기' 대신, 칼을 든 채 가슴 앞에 세워 든다 (벌리면 칼이 옆으로 길게 삐져나온다)
+  const rest = (P, s, u) => arm(P, s, u, [[0, GUARD], [0.85, GUARD], [1, REST]]);
+  const twinSlash1 = {
+    ...base, duration: base.duration * SPEED, equip: 'twinSword',
+    fn(u, P, fx) {
+      base.fn(u, P, fx);
+      rest(P, 'L', u);
+    },
+  };
   const twinSlash2 = {
     ...base, duration: base.duration * SPEED, equip: 'twinSword', trailL: true,
     fn(u, P, fx) {
@@ -52,6 +60,7 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
       Object.assign(P, mirrorPose(Q));
       for (const k in f) if (k !== 'oneHand') fx[k] = f[k];
       if (f.oneHand) fx.oneHandL = mirrorAim(f.oneHand); // 왼손으로 쥐고 휘두른다 (equipment.js oneHandGrip 'L')
+      rest(P, 'R', u);
     },
   };
   // 강베기: 두 칼을 머리 위로 엇갈려 들고 기를 모았다가(0.24~0.42 떨림) 앞으로 뛰어들며 X 자로 내리벤다 (오른손 → 왼손 바로 뒤, 두 번)
