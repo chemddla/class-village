@@ -67,12 +67,15 @@ export function questDie(p) {
   if (openPassive(p)?.by === 'streak') { p.pk = 0; crumbs.delete(p); }
 }
 
-// 테스트 서버 /quest: 지금 레벨에 열린 퀘스트를 모두 깬다 (튜토리얼 · 강타 · 전직 · 직업 패시브)
+// 테스트 서버 /quest: 레벨이 모자라면 올려서 퀘스트를 모두 깬다 (튜토리얼 · 강타 · 전직 · 직업 패시브)
 // becomeJob(job): 전직 (index.js 의 바로 전직과 같게) · pickJob: 아직 모험가로 Lv10 이 넘었을 때 고를 직업
 // 돌려줌: 깬 퀘스트 이름들
 export function questClearAll(p, becomeJob, pickJob) {
   const done = [];
   const lv = () => levelOf(p.xp).lv;
+  // 퀘스트를 전부 깨려면 필요한 레벨(튜토리얼 · 전직 · 가장 높은 스킬 퀘스트)까지 먼저 올린다
+  const need = Math.max(JOB_LEVEL, ...TUT_REWARDS.map((r) => r[1]), ...Object.keys(SKILL_QUESTS).map((k) => SKILLS[k]?.lv ?? 0));
+  if (lv() < need) { p.xp = 50 * need * (need - 1); done.push(`Lv ${need}`); } // levelOf 가 need 가 되는 첫 경험치 (/level 과 같게)
   if (tutTo(p, TUT_STEPS)) done.push('튜토리얼'); // 튜토리얼: 지금 레벨로 끝낼 수 있는 단계까지 (화면은 tut 을 듣고 안내를 넘긴다)
   if (questOpen(p, 'strike')) { p.qk = SKILL_QUESTS.strike.n; learn(p, 'strike'); done.push(`${skillOf('strike', p.job).name} 스킬`); }
   if (!p.job && lv() >= JOB_LEVEL && pickJob) { becomeJob(pickJob); done.push('전직'); }

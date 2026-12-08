@@ -105,19 +105,19 @@ const c = { bag: new Map(), own: [], lv: 10, job: 'archer', smith: 5 };
 assert.equal(cannotMake(RECIPE_BY_ID.club, c), '전직하면 몽둥이는 쓰지 않아요');
 assert.match(cannotMake(RECIPE_BY_ID.staff, c), /다른 직업/);
 assert.match(cannotMake(RECIPE_BY_ID.staff, { ...c, job: '', lv: 9 }), /Lv 10/);
-// 테스트 서버 /quest: 지금 레벨에 열린 퀘스트를 모두 깬다
+// 테스트 서버 /quest: 레벨이 모자라면 Lv 25 로 올려서 퀘스트를 모두 깬다 (튜토리얼 · 강타 · 전직 · 패시브 둘)
 const become = (x) => (job) => { x.job = job; x.pk = 0; }; // 배운 강타는 직업 강타로 남는다
 const qa = { xp: xpAt(5), job: '', own: '', sk: '', qk: 0, pk: 0, tut: 3 };
-assert.deepEqual(questClearAll(qa, become(qa), 'warrior'), ['튜토리얼', '강타 스킬'], 'Lv5: 튜토리얼과 강타만 (전직은 아직)');
-assert.ok(qa.tut < TUT_STEPS && TUT_REWARDS[qa.tut][1] > levelOf(qa.xp).lv, '튜토리얼은 레벨이 모자란 단계에서 멈춤');
-assert.equal(qa.sk, 'strike');
+assert.deepEqual(questClearAll(qa, become(qa), 'warrior'), ['Lv 25', '튜토리얼', '강타 스킬', '전직', '강철 피부 스킬', '거인의 심장 스킬'], 'Lv5: 레벨을 올려 모두');
+assert.equal(qa.tut, TUT_STEPS, '튜토리얼 끝까지');
+assert.equal(qa.sk, 'strike,ironSkin,giantHeart');
 assert.deepEqual(questClearAll(qa, become(qa), 'warrior'), [], '다시 하면 깰 것이 없음');
-const qb = { xp: xpAt(16), job: '', own: '', sk: '', qk: 0, pk: 0, tut: TUT_STEPS };
-assert.deepEqual(questClearAll(qb, become(qb), 'archer'), ['강타 스킬', '전직', '매의 눈 스킬'], 'Lv16 모험가: 강타 → 전직 → 패시브');
+const qb = { xp: xpAt(30), job: '', own: '', sk: '', qk: 0, pk: 0, tut: TUT_STEPS };
+assert.deepEqual(questClearAll(qb, become(qb), 'archer'), ['강타 스킬', '전직', '매의 눈 스킬', '급소 저격 스킬'], 'Lv30 모험가: 레벨은 그대로, 강타 → 전직 → 패시브');
+assert.equal(levelOf(qb.xp).lv, 30, '레벨이 넉넉하면 내리지 않음');
 assert.equal(qb.job, 'archer');
-assert.equal(qb.sk, 'strike,hawkEye', '강타(관통 화살)도 남음');
 const qc = { xp: xpAt(12), job: 'thief', own: '', sk: '', qk: 0, pk: 0, tut: TUT_STEPS };
-assert.deepEqual(questClearAll(qc, become(qc)), ['올려베기 스킬'], '전직한 도적: 올려베기 퀘스트');
+assert.deepEqual(questClearAll(qc, become(qc)), ['Lv 25', '올려베기 스킬', '바람 걸음 스킬', '그림자 몸놀림 스킬'], '전직한 도적: 올려베기 → 패시브 둘');
 // 튜토리얼: 화면이 끝까지 넘겨도 레벨이 모자란 단계에서 멈춤
 const tz = { xp: 0, tut: 0, job: '', sk: '', qk: 0, pk: 0 };
 tutTo(tz, TUT_STEPS);

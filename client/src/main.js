@@ -4504,7 +4504,7 @@ function attach(r) {
   });
   r.onMessage('questAll', ({ done = [], bad } = {}) => { // 테스트 서버 /quest
     toast(bad ? `'${bad}'는 없는 직업이에요. /quest warrior · archer · wizard · thief`
-      : done.length ? `📜 퀘스트를 깼어요: ${done.join(' · ')}` : '📜 지금 레벨에 깰 퀘스트가 없어요');
+      : done.length ? `📜 퀘스트를 깼어요: ${done.join(' · ')}` : '📜 이미 모든 퀘스트를 깼어요');
   });
   r.onMessage('made', (id) => {
     const rc = RECIPE_BY_ID[id];
