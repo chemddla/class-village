@@ -113,16 +113,25 @@ export function createClouds(scene) {
       sx: s * (flat ? 1.5 : 1), sy: s * (flat ? 0.5 : 0.85), sz: s,
       rot: rnd(i + 60) * Math.PI * 2,
       pace: 0.8 + rnd(i + 80) * 0.4, // 높이마다 바람이 조금씩 달라 서로 앞서거니 뒤서거니
-      mesh: meshes[i % CLOUD.shapes], j: Math.floor(i / CLOUD.shapes),
+      mesh: meshes[i % CLOUD.shapes],
     });
   }
+  for (const c of clouds) { // 화면 안인지 볼 공의 반지름
+    const g = c.mesh.geometry;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    c.r = (g.boundingSphere.radius + g.boundingSphere.center.length()) * Math.max(c.sx, c.sy, c.sz);
+  }
+  const frustum = new THREE.Frustum(), vp = new THREE.Matrix4(), ball = new THREE.Sphere();
   const o = new THREE.Object3D();
   const wrap = (v) => ((v + H) % (2 * H) + 2 * H) % (2 * H) - H; // 카메라 기준 -H ~ H 로
   let last = null;
   return {
     material: mat, // 날씨·하루 시간에 따라 색을 바꾼다 (client/src/weather.js)
     // 매 장면: 바람에 밀려 흘러가고, 카메라 둘레 하늘 네모 안으로 감아 넣는다
+    // 화면 안에 든 구름만 앞에서부터 채워 그린다 (mesh.count): 평소 시점(내려다보기)에는 하늘이 안 보여 모두 화면 밖인데 늘 그렸다
     update(t, camera) {
+      frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      for (const mesh of meshes) mesh.count = 0;
       const dt = last === null ? 0 : Math.min(0.5, Math.max(0, t - last));
       last = t;
       const v = WIND.speed * windGust(t) * dt;
@@ -134,12 +143,18 @@ export function createClouds(scene) {
         const dist = Math.hypot(rx, rz);
         const k = 1 - THREE.MathUtils.smoothstep(dist, CLOUD.far[0], CLOUD.far[1]); // 먼 가장자리에서 사그라듦
         o.position.set(cx + rx, c.y - dist * dist * CLOUD.sink, cz + rz);
+        ball.center.copy(o.position);
+        ball.radius = c.r * k;
+        if (k <= 0 || !frustum.intersectsSphere(ball)) continue;
         o.rotation.y = c.rot;
         o.scale.set(c.sx * k + 1e-4, c.sy * k + 1e-4, c.sz * k + 1e-4);
         o.updateMatrix();
-        c.mesh.setMatrixAt(c.j, o.matrix);
+        c.mesh.setMatrixAt(c.mesh.count++, o.matrix);
       }
-      for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
+      for (const mesh of meshes) {
+        mesh.visible = mesh.count > 0; // 하나도 없으면 그리기 자체를 건너뛴다
+        mesh.instanceMatrix.needsUpdate = true;
+      }
     },
   };
 }
