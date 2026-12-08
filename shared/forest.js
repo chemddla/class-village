@@ -49,8 +49,18 @@ export const FOREST_WALLS = [
   { r: 80, gaps: [{ a: -0.6 * Math.PI, w: 9 }, { a: -0.9 * Math.PI, w: 9 }] },
   { r: 150, gaps: [{ a: -0.72 * Math.PI, w: 9 }, { a: -0.55 * Math.PI, w: 8 }] },
 ];
-// 가장 깊은 곳: 북서쪽 끝 공터 (필드보스 늑대 우두머리 자리, 아직 비어 있음)
+// 가장 깊은 곳: 북서쪽 끝 공터 (필드보스 늑대 우두머리 자리)
 export const FOREST_DEEP = { x: FOREST.x0 + 24, z: FOREST.z0 + 22, r: 14 };
+// 이끼 골짜기 끝 개울가 웅덩이 (필드보스 물감통 대장 자리): 흙길에서 북쪽으로 비켜난 빈터. 가운데 POND_R m 는 얕은 물 (걸어 들어갈 수 있음)
+export const FOREST_POND = { x: Math.round(FOREST_ENTRY.x + Math.cos(-0.56 * Math.PI) * 125), z: Math.round(FOREST_ENTRY.z + Math.sin(-0.56 * Math.PI) * 125), r: 12 };
+export const POND_R = 5;
+// 필드보스 둘 (들판 FIELD_BOSS 와 같은 모양): r 비워 둔 둘레 · arena 싸움터 반지름 (벗어나면 보스가 돌아감) · rot 처음 바라보는 쪽 (입구 쪽)
+// id 는 모두의 화면에서 같은 이름 (b0 은 들판 철필통대장)
+const faceEntry = (p) => Math.atan2(FOREST_ENTRY.x - p.x, FOREST_ENTRY.z - p.z);
+export const FOREST_BOSSES = [
+  { id: 'b1', kind: 'mulgam', lv: 30, x: FOREST_POND.x, z: FOREST_POND.z, r: FOREST_POND.r, arena: 22, rot: faceEntry(FOREST_POND) },
+  { id: 'b2', kind: 'udu', lv: 40, x: FOREST_DEEP.x, z: FOREST_DEEP.z, r: FOREST_DEEP.r, arena: 24, rot: faceEntry(FOREST_DEEP) },
+];
 // 흙길: 입구 → 첫 벽 빈틈 → 둘째 벽 빈틈 → 가장 깊은 공터 (굽이치는 꺾은선)
 export const FOREST_PATH = [
   FOREST_ENTRY, at(30, -0.7 * Math.PI), at(56, -0.63 * Math.PI), at(80, -0.6 * Math.PI), at(108, -0.66 * Math.PI),
@@ -86,6 +96,7 @@ function generateForest(seed = 20261208) {
   const clearOf = (x, z, m) => forestPathDist(x, z) > FOREST_PATH_HALF + 2.5 + m
     && Math.hypot(x - FOREST_ENTRY.x, z - FOREST_ENTRY.z) > 14 + m
     && Math.hypot(x - FOREST_DEEP.x, z - FOREST_DEEP.z) > FOREST_DEEP.r + m
+    && Math.hypot(x - FOREST_POND.x, z - FOREST_POND.z) > FOREST_POND.r + m
     && FOREST_WALLS.every((W) => Math.abs(forestDepth(x, z) - W.r) > 6 + m); // 벽 바로 옆은 비워 빈틈이 막히지 않게
   const free = (x, z, r, list) => list.every((o) => (x - o.x) ** 2 + (z - o.z) ** 2 > (r + o.r) ** 2);
   const rnd = () => ({ x: FOREST.x0 + rand() * (FOREST.x1 - FOREST.x0), z: FOREST.z0 + rand() * (FOREST.z1 - FOREST.z0) });
@@ -139,7 +150,7 @@ export function forestBlocked(x, z, radius) {
 
 // ── 숲 몬스터 자리 ── 들판 FIELD_MONSTERS 와 같은 모양: 자리마다 첫째는 반지름 r, 둘째는 안쪽 r/2 로 빙 돈다
 // 구역마다 입구에서 멀수록 높은 레벨 (구역 lv 범위). 종류는 기본 레벨부터 나온다
-// 자리는 정해진 씨앗으로 뽑아 늘 같다. 구역을 차례로 뽑아 뒤에 붙이므로 앞 구역 몬스터 번호(w0 …)는 그대로다
+// 자리는 정해진 씨앗으로 뽑아 늘 같다. 구역을 차례로 뽑아 뒤에 붙이므로 앞 구역 몬스터 번호(s0 …)는 그대로다
 // 도는 길이 덤불·나무·흙길·포탈에 걸리지 않는지는 forest.check.js 가 본다
 // 기본 레벨은 world.js MONSTERS 와 같게 (이 파일은 world.js 를 못 불러 따로 적음, forest.check.js 가 맞춰 봄)
 const ZONE_KINDS = [
@@ -159,7 +170,7 @@ function placeForestMonsters() {
     const ok = (x, z, r) => {
       if (forestEdge(x, z) < r + 3 || forestPathDist(x, z) < FOREST_PATH_HALF + r + 1.5) return false;
       if (Math.hypot(x - FOREST_ENTRY.x, z - FOREST_ENTRY.z) < 20) return false; // 포탈 앞은 비운다 (나오자마자 맞지 않게)
-      if (Math.hypot(x - FOREST_DEEP.x, z - FOREST_DEEP.z) < FOREST_DEEP.r + 12) return false; // 가장 깊은 공터는 보스 자리
+      if (FOREST_BOSSES.some((b) => Math.hypot(x - b.x, z - b.z) < b.r + 12)) return false; // 보스 자리 (가장 깊은 공터 · 웅덩이)
       if (FOREST_WALLS.some((W) => Math.abs(forestDepth(x, z) - W.r) < r + 6)) return false;
       if (forestZone(x, z) !== zi) return false;
       for (let a = 0; a < 16; a++) { // 도는 길 (반지름 r) 과 그 안쪽이 막히지 않게
@@ -192,5 +203,5 @@ function placeForestMonsters() {
   return spots;
 }
 export const FOREST_MONSTERS = placeForestMonsters();
-// 몬스터 한 마리씩: 종류 · 레벨 · 도는 가운데 x,z · 반지름 r (몬스터 번호는 'w' + 이 순서)
+// 몬스터 한 마리씩: 종류 · 레벨 · 도는 가운데 x,z · 반지름 r (몬스터 번호는 's' + 이 순서. 'w' 는 마을 몬스터가 씀)
 export const FOREST_MOBS = FOREST_MONSTERS.flatMap((s) => s.mobs.map((m, k) => ({ ...m, x: s.x, z: s.z, r: k ? s.r / 2 : s.r })));

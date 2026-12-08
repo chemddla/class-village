@@ -253,6 +253,9 @@ export const MONSTERS = {
   bandi: { name: '반딧불이', lv: 33, hp: 560, atk: 150, def: 14, eva: 0.18, crit: 0.1, xp: 290, el: 'electric' }, // 반딧불 숲속: 가장 잘 피함, 찌릿
   saseum: { name: '큰 사슴벌레', lv: 34, hp: 820, atk: 150, def: 26, eva: 0, crit: 0.08, xp: 320, el: 'ground' }, // 반딧불 숲속: 가장 단단함, 집게로 집어 던짐
   neukdae: { name: '숲 늑대', lv: 35, hp: 700, atk: 170, def: 18, eva: 0.1, crit: 0.15, xp: 320, el: 'neutral' }, // 반딧불 숲속: 둘이 함께 다님, 가장 아프게 물음
+  // 깊은 숲 필드보스 (shared/forest.js FOREST_BOSSES): 여럿이 함께 잡는 세기. 같은 레벨 숲 몬스터보다 체력 약 3배
+  mulgam: { name: '물감통 대장', lv: 30, hp: 2700, atk: 150, def: 20, eva: 0, crit: 0.1, xp: 1200, el: 'water' }, // 이끼 골짜기 끝 웅덩이: 물감을 뿌려 느리게 하고 웅덩이를 남김 (전기에 약함)
+  udu: { name: '늑대 우두머리', lv: 40, hp: 3900, atk: 230, def: 24, eva: 0.05, crit: 0.15, xp: 2000, el: 'neutral' }, // 가장 깊은 공터: 숲에서 가장 센 필드보스, 일직선으로 달려들어 물고 늑대를 부름
 };
 // 레벨이 다른 몬스터: 위 값은 그 종류의 기본 레벨(lv) 값이고, 레벨이 그보다 1 높을 때마다
 //   체력 +16% · 공격력 +13% · 방어력 +0.6 · 경험치 +20% (기본 값에 더해 감, 회피·치명타는 그대로)

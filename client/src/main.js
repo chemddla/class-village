@@ -21,7 +21,7 @@ import { LOOT, LOOT_BY_ID, dgBoxDiff, DG_BOX } from '../../shared/loot.js';
 import { buildVillage, fishModel, bugModel, treePerch, SEASON, CLOUD_MAT } from './village.js';
 import { buildField } from './field.js';
 import { buildForest } from './forest.js';
-import { inForest, FOREST_MOBS } from '../../shared/forest.js';
+import { inForest, FOREST_MOBS, FOREST_BOSSES } from '../../shared/forest.js';
 import { Character, actTime, LAND, BOW_SLAM_LAND } from './character.js';
 import { BOW_PITCH, BOW_STRIKE, DIVE, DASH_RATE, DAGGER_CHARGE, WHIRL, GALE, bowDrawn } from './villager/actions.js';
 import { LIFE, findTarget, findLife, findFruit, buildLifeSpots, fruitLeft, bugSpots, flowerPlants, balloonSpots } from './life.js';
@@ -53,6 +53,7 @@ import { createPlazaMonsters } from './monsters/plaza-monsters.js';
 import { createCatNpcs, CAT_RADIUS } from './cat-npcs.js';
 import { createChulBoss } from './monsters/chul.js';
 import { createAegomBoss } from './monsters/aegom.js';
+import { createForestBoss } from './monsters/forestboss.js';
 import { createArrows } from './arrows.js';
 import { createNets } from './net-throw.js';
 import { setupJoin } from './join.js';
@@ -1273,10 +1274,31 @@ fieldJobs.push(() => (boss = createChulBoss(scene, { id: 'b0', // 모두의 화�
 const forestMonsters = [];
 let forestQueue = [];
 function forestMonstersOn(on) {
-  forestQueue = on ? FOREST_MOBS.map((m, i) => ({ ...m, id: `w${i}`, phase: i * 7.3 })) : [];
-  if (on) return;
-  for (const m of forestMonsters) { ownedMons.delete(m.id); m.dispose(); }
-  forestMonsters.length = 0;
+  forestQueue = on ? FOREST_MOBS.map((m, i) => ({ ...m, id: `s${i}`, phase: i * 7.3 })) : []; // 's': 숲 ('w' 는 마을 몬스터)
+  if (on) { for (const b of FOREST_BOSSES) forestMonsters.push(forestBoss(b)); return; } // 필드보스 둘은 바로 (졸개는 forestMonsters 에 넣었다 뺀다)
+  for (const m of forestMonsters.splice(0)) { ownedMons.delete(m.id); m.dispose(); } // 목록을 먼저 비운다 (보스가 졸개를 따로 치우지 않게)
+}
+// 깊은 숲 필드보스 (shared/forest.js FOREST_BOSSES · client/src/monsters/forestboss.js): 철필통대장처럼 졸개 부르기는 서버를 거쳐 모두 같이
+function forestBoss(b) {
+  return createForestBoss(scene, { ...monsterOpts, id: b.id, kind: b.kind, lv: b.lv, x: b.x, z: b.z, arena: b.arena, heading: b.rot, onSlow: honeySlow,
+    onSpill(kinds) {
+      if (!room) return false;
+      room.send('bossSpill', [b.id, ...kinds]);
+      return true;
+    },
+    summon(kind, x, z, lv, id) {
+      const m = createPlazaMonsters(scene, { ...monsterOpts, id, x, z, r: 0.6, kind, lv, temper: 'aggro', phase: id ? (Number(id.slice(1)) * 7.3) % 30 : Math.random() * 30 });
+      m.root.visible = onForest;
+      forestMonsters.push(m);
+      return m;
+    },
+    unsummon(m) {
+      const i = forestMonsters.indexOf(m);
+      if (i >= 0) forestMonsters.splice(i, 1);
+      if (m.id) ownedMons.delete(m.id);
+      m.dispose();
+    },
+  });
 }
 function forestMake(m) {
   const mon = createPlazaMonsters(scene, { ...monsterOpts, id: m.id, x: m.x, z: m.z, r: m.r, kind: m.kind, lv: m.lv, phase: m.phase });
@@ -1347,9 +1369,9 @@ function wavePush(x, z, dist) {
   const rot = Math.hypot(me.x - x, me.z - z) > 0.01 ? Math.atan2(me.x - x, me.z - z) : Math.random() * Math.PI * 2;
   local.push = { rot, dist, t: 0 };
 }
-function honeySlow(sec) {
+function honeySlow(sec, msg = '🍯 끈적끈적 꿀을 밟았어요! 잠깐 느려져요') {
   const now = performance.now();
-  if (!(local.slowUntil > now)) toast('🍯 끈적끈적 꿀을 밟았어요! 잠깐 느려져요');
+  if (!(local.slowUntil > now)) toast(msg);
   local.slowUntil = now + sec * 1000;
 }
 // 마을 몬스터: 마을 곳곳 풀밭에 드문드문 한 마리씩 (shared/world.js VILLAGE_MOBS). 들판 몬스터처럼 첫 화면 뒤에 한 마리씩 만든다
@@ -4403,7 +4425,7 @@ function attach(r) {
     for (const [id, ...s] of list) monById(id)?.syncIn(s);
   });
   // 보스가 졸개를 쏟음 (누구 화면의 보스가 쏟으려 했든 서버가 정한 같은 종류·이름으로 모두 같이)
-  r.onMessage('bossSpill', ([id, kinds, ids]) => { if (id === 'b0') boss?.spill(kinds, ids); });
+  r.onMessage('bossSpill', ([id, kinds, ids]) => { if (id === 'b0') boss?.spill(kinds, ids); else if (onForest) forestMonsters.find((m) => m.id === id)?.spill(kinds, ids); }); // 숲 보스(b1·b2)는 숲에 있을 때만 (나가면 치워져 없다)
   // 던전 판 상태: [칸, 열린 문 수, 쓰러뜨린 몬스터 차례…] · 문이 막 열림
   r.onMessage('dg', (st) => { if (Array.isArray(st)) { dgDead = dungeon.setState(st); dgFill(); } });
   r.onMessage('dgNo', (text) => toast(text));

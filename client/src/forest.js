@@ -2,7 +2,7 @@
 // 여기서는 땅(구역마다 색) · 둘레 숲 · 덤불 덩이 · 띄엄띄엄 선 나무 · 풀 · 버섯 · 반딧불 숲속의 빛나는 버섯 · 포탈만 그린다
 // 숲 안에 있을 때만 보인다 (main.js showForest)
 import * as THREE from 'three';
-import { FOREST, FOREST_EDGE, FOREST_MID, FOREST_MAP, FOREST_WALLS, forestEdge, forestDepth, forestPathDist, FOREST_PATH_HALF, FOREST_ENTRY } from '../../shared/forest.js';
+import { FOREST, FOREST_EDGE, FOREST_MID, FOREST_MAP, FOREST_WALLS, forestEdge, forestDepth, forestPathDist, FOREST_PATH_HALF, FOREST_ENTRY, FOREST_POND, POND_R } from '../../shared/forest.js';
 import { PORTALS } from '../../shared/world.js';
 import { toon, windToon, basic, vertexColorToon, addOutline, instancedCells, tiled, cullMesh } from './materials.js';
 import { snowGround } from './village.js';
@@ -19,6 +19,7 @@ const FLOOR_B = [new THREE.Color(0x98bd6c), new THREE.Color(0x6e9f66), new THREE
 const OUTSIDE = new THREE.Color(0x4f7a48); // 가장자리 밖 숲 바닥
 const DIRT = [new THREE.Color(0xd2b585), new THREE.Color(0xb8a27a), new THREE.Color(0x8a7a62)];
 const THICK = new THREE.Color(0x56804a); // 덤불 밑
+const MUD = new THREE.Color(0x7d6a4c), WATER = new THREE.Color(0x4f9fc4), WATER_IN = new THREE.Color(0x3b7fae); // 웅덩이 둘레 진흙 · 얕은 물 · 가운데
 
 function seeded(seed) {
   let a = seed >>> 0;
@@ -54,6 +55,10 @@ function buildGround(low) {
     c.lerp(OUTSIDE, smooth(-forestEdge(x, z), -1.5, 3));
     if (inThicket(x, z, 1.2)) c.lerp(THICK, 0.7);
     c.lerp(mix3(DIRT, t, a), smooth(FOREST_PATH_HALF - forestPathDist(x, z), -0.3, 0.3) * 0.9);
+    const pd = Math.hypot(x - FOREST_POND.x, z - FOREST_POND.z) + (noise(x * 2, z * 2) - 0.5) * 1.2; // 물속 보스 자리: 이끼 골짜기 끝 웅덩이 (가장자리가 울퉁불퉁)
+    c.lerp(MUD, smooth(POND_R + 1.6 - pd, 0, 1) * 0.8);
+    c.lerp(WATER, smooth(POND_R - pd, -0.2, 0.4));
+    c.lerp(WATER_IN, smooth(POND_R - 2 - pd, 0, 2));
     colors.set([c.r, c.g, c.b], i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));

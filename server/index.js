@@ -26,7 +26,7 @@ import { setupDuel } from './duel.js';
 import { setupBurger } from './burger.js';
 import { setupDungeon } from './dungeon.js';
 import { inDungeon, dgMobOf, dgSlot, forestOpen, dgClearBit, DG_DIFFS } from '../shared/dungeon.js';
-import { FOREST_DEEP } from '../shared/forest.js';
+import { FOREST_DEEP, FOREST_POND } from '../shared/forest.js';
 import { inArena, duelSlot } from '../shared/duel.js';
 import { PARTY_SHARE } from '../shared/party.js';
 import { MONEY_MAX, ownList, ownText, bagRoom, BAG_INF } from '../shared/shop.js';
@@ -1264,11 +1264,11 @@ class VillageRoom extends Room {
         client.send('dgMsg', forestOpen(p.dc) ? '🌲 (시험) 깊은 숲이 열렸어요' : '🔒 (시험) 깊은 숲을 닫았어요');
         return;
       }
-      // /go village|field|forest|deep = 그 맵 포탈 앞(deep 은 깊은 숲 가장 깊은 공터)으로 순간이동 (테스트 서버, 숲 잠금도 건너뜀)
-      const goCmd = FREE_LOOK && t.match(/^\/go (village|field|forest|deep)$/);
+      // /go village|field|forest|deep|pond = 그 맵 포탈 앞(deep 은 깊은 숲 가장 깊은 공터 · pond 는 물감통 대장 웅덩이 앞)으로 순간이동 (테스트 서버, 숲 잠금도 건너뜀)
+      const goCmd = FREE_LOOK && t.match(/^\/go (village|field|forest|deep|pond)$/);
       if (goCmd) {
         const gate = { village: PORTALS[0], field: PORTALS[1], forest: PORTALS.find((g) => g.to === PORTALS.findIndex((h) => h.lock === 'forest')) }[goCmd[1]];
-        const to = goCmd[1] === 'deep' ? FOREST_DEEP : portalArrive(gate);
+        const to = goCmd[1] === 'deep' ? FOREST_DEEP : goCmd[1] === 'pond' ? { x: FOREST_POND.x + 10, z: FOREST_POND.z + 4 } : portalArrive(gate);
         this.stopFishing(client.sessionId);
         p.x = toCm(to.x);
         p.z = toCm(to.z);

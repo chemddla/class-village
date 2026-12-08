@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { isBlocked, inField, PORTALS, portalArrive, FIELD, FIELD_BOSS, FIELD_MOBS, HALF, PLAYER_RADIUS } from './world.js';
 import { inDungeon } from './dungeon.js';
-import { inForest, forestEdge, forestBlocked, FOREST, FOREST_ENTRY, FOREST_DEEP, FOREST_WALLS, FOREST_PATH, FOREST_MAP, forestDepth } from './forest.js';
+import { inForest, forestEdge, forestBlocked, FOREST, FOREST_ENTRY, FOREST_DEEP, FOREST_WALLS, FOREST_PATH, FOREST_MAP, forestDepth, FOREST_BOSSES } from './forest.js';
 
 // 다른 곳과 겹치지 않음: 들판·던전·마을 바닷가
 // 들판 걸을 수 있는 곳(반지름 약 87m)은 숲이 아니다 (땅 그림은 조금 겹쳐도 한 번에 하나만 보인다)
@@ -44,6 +44,17 @@ while (q.length) {
   }
 }
 assert.ok(seen.has(key(Math.round(FOREST_DEEP.x / S), Math.round(FOREST_DEEP.z / S))), '입구에서 가장 깊은 공터까지 걸어갈 수 있음');
+// 필드보스 둘: 걸어서 닿고, 비워 둔 둘레 r 안에 덤불·나무가 없고, 싸움터 안 대부분을 걸을 수 있음 · 웅덩이 보스는 이끼 골짜기
+for (const b of FOREST_BOSSES) {
+  assert.ok(MONSTERS[b.kind]?.lv === b.lv, `${b.kind} 기본 레벨이 자리 레벨과 같음`);
+  assert.ok(seen.has(key(Math.round(b.x / S), Math.round(b.z / S))), `${b.kind} 자리에 걸어서 닿음`);
+  for (let a = 0; a < 32; a++) for (const rr of [0, b.r / 2, b.r - 1]) assert.ok(!forestBlocked(b.x + Math.sin(a * Math.PI / 16) * rr, b.z + Math.cos(a * Math.PI / 16) * rr, 1.2), `${b.kind} 둘레 비어 있음`);
+  let open = 0, all = 0;
+  for (let x = -b.arena; x <= b.arena; x++) for (let z = -b.arena; z <= b.arena; z++) if (x * x + z * z <= b.arena ** 2) { all++; if (seen.has(key(Math.round(b.x + x), Math.round(b.z + z)))) open++; }
+  assert.ok(open / all > 0.6, `${b.kind} 싸움터를 걸을 수 있음 (${(open / all * 100).toFixed(0)}%)`);
+}
+assert.equal(forestZone(FOREST_BOSSES[0].x, FOREST_BOSSES[0].z), 1, '물감통 대장은 이끼 골짜기');
+assert.equal(new Set(FOREST_BOSSES.map((b) => b.id)).size, FOREST_BOSSES.length, '보스 이름이 겹치지 않음');
 for (const p of FOREST_PATH) assert.ok(seen.has(key(Math.round(p.x / S), Math.round(p.z / S))), `흙길 꺾이는 곳 (${p.x.toFixed(0)}, ${p.z.toFixed(0)}) 에 닿음`);
 let fieldArea = 0;
 for (let x = FIELD.x - 95; x <= FIELD.x + 95; x += S) for (let z = FIELD.z - 95; z <= FIELD.z + 95; z += S) if (!isBlocked(x, z)) fieldArea++;
@@ -101,5 +112,5 @@ for (const m of FOREST_MOBS) {
 }
 for (let lv = 20; lv <= 37; lv++) assert.ok(FOREST_MOBS.some((m) => m.lv === lv), `숲에 Lv${lv} 몬스터 없음`);
 for (const s of FOREST_MONSTERS) if (s.mobs.some((m) => m.kind === 'neukdae')) assert.ok(s.mobs.length === 2 && s.mobs.every((m) => m.kind === 'neukdae'), '숲 늑대는 둘이 함께');
-assert.ok(FOREST_MOBS.length < 1000, '몬스터 번호 w0~w999 (서버 monId 정규식)');
+assert.ok(FOREST_MOBS.length < 1000, '몬스터 번호 s0~s999 (서버 monId 정규식)');
 console.log(`forest.check (몬스터): ok — ${FOREST_MONSTERS.length}자리 ${FOREST_MOBS.length}마리`);
