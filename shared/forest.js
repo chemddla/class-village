@@ -65,8 +65,12 @@ export const FOREST_BOSSES = [
 // 도토리 굴: 숲 어귀 끝, 첫 덤불 벽 바로 앞 (흙길에서 서쪽으로 비켜난 빈터)
 export const FOREST_DG = {
   dotori: { ...at(64, -0.82 * Math.PI), r: 8 },
+  // 엄마곰의 굴: 반딧불 숲속 서쪽 안쪽, 커다란 고목 밑 (고목은 포탈 뒤에 서서 막는다: FOREST_OLD_TREE)
+  eomgom: { ...at(186, -0.9 * Math.PI), r: 9 },
 };
 for (const g of Object.values(FOREST_DG)) { g.x = Math.round(g.x); g.z = Math.round(g.z); g.rot = faceEntry(g); }
+// 엄마곰의 굴 포탈 뒤 고목 (밑동 반지름 r, 부딪힘)
+export const FOREST_OLD_TREE = { x: FOREST_DG.eomgom.x - Math.sin(FOREST_DG.eomgom.rot) * 4, z: FOREST_DG.eomgom.z - Math.cos(FOREST_DG.eomgom.rot) * 4, r: 1.5 };
 // 흙길: 입구 → 첫 벽 빈틈 → 둘째 벽 빈틈 → 가장 깊은 공터 (굽이치는 꺾은선)
 export const FOREST_PATH = [
   FOREST_ENTRY, at(30, -0.7 * Math.PI), at(56, -0.63 * Math.PI), at(80, -0.6 * Math.PI), at(108, -0.66 * Math.PI),
@@ -145,6 +149,7 @@ export function addForestCollider(c) {
   }
 }
 for (const c of FOREST_MAP.colliders) addForestCollider(c);
+addForestCollider(FOREST_OLD_TREE);
 
 export function forestBlocked(x, z, radius) {
   if (forestEdge(x, z) < radius) return true;

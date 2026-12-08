@@ -28,6 +28,7 @@ import { createNeukdae, NEUKDAE_MOTIONS } from './monsters/neukdae.js';
 import { createMulgam, MULGAM_MOTIONS } from './monsters/mulgam.js';
 import { createUdu, UDU_MOTIONS } from './monsters/udu.js';
 import { createDaram, DARAM_MOTIONS } from './monsters/daram.js';
+import { createEomgom, EOMGOM_MOTIONS } from './monsters/eomgom.js';
 import { makeMagpie, caw, makeKkakkak, KKAK_MOTIONS, kReset, kPhase, kStand, kPuff, createKkakkak, KKAK_STATES } from './monsters/kkakkak.js';
 
 const PI = Math.PI;
@@ -3889,11 +3890,12 @@ const forestGlow = [
   ...forestRow(createSaseum, SASEUM_MOTIONS, 'clack'),
   ...forestRow(createNeukdae, NEUKDAE_MOTIONS, 'howl'),
 ];
-// 깊은 숲 필드보스 둘 · 도토리 굴 보스 (monsters.html?set=forestBoss): 게임에서는 forestboss.js 가 키운다
+// 깊은 숲 필드보스 둘 · 숲 던전 보스 둘 (monsters.html?set=forestBoss): 게임에서는 forestboss.js 가 키운다
 const forestBoss = [
   ...forestRow(createMulgam, MULGAM_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'swing', 'spray', 'splat', 'spill', 'phase', 'hit', 'die']),
   ...forestRow(createUdu, UDU_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'howl', 'tail', 'phase', 'hit', 'die']),
   ...forestRow(createDaram, DARAM_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'splat', 'dash', 'burrow', 'pop', 'dizzy', 'phase']), // 숲 던전 보스: 도토리 굴 대왕 다람쥐
+  ...forestRow(createEomgom, EOMGOM_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'spray', 'roar', 'splat', 'call', 'phase', 'die']), // 숲 던전 보스: 엄마곰의 굴 엄마곰
 ];
 
 // 비둘기는 부품 크기와 상관없이 외곽선 두께를 하나로 (날개·꼬리 판도, 깃털·빵도 같은 두께)

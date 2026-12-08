@@ -1329,10 +1329,25 @@ function dgFill() {
     if (m.dgSlot !== k || m.dgDiff !== d || m.dgN !== n) dgRemove(m);
     else if (dgDead.has(m.dgI)) { if (m.die && !m.gone) m.die(); else dgRemove(m); } // 보스는 쓰러짐 동작을 다 보여 준 뒤(gone) 아래 update 에서 치움
   }
+  const w = dgCubWait; // 아직 부르지 않은 애기곰도 판이 바뀌거나 쓰러졌으면 치움
+  if (w && (w.dgSlot !== k || w.dgDiff !== d || w.dgN !== n || dgDead.has(w.dgI) || !onDungeon)) { dgCubWait = null; dgRemove(w); }
   dgQueue.length = 0;
   if (!onDungeon || k < 0 || d < 0 || !dungeon.started) return;
   const have = new Set(dungeonMonsters.map((m) => m.dgI));
-  dgOf(k).mobs.forEach((_, i) => { if (!dgDead.has(i) && !have.has(i)) dgQueue.push(i); });
+  dgOf(k).mobs.forEach((mob, i) => { if (!mob.cub && !dgDead.has(i) && !have.has(i)) dgQueue.push(i); }); // 도우미(cub)는 보스와 함께 만든다
+}
+// 엄마곰이 부르는 애기곰: 엄마곰을 만들 때 숨겨 함께 만들어 두고(그때 그림 준비), 부르면 목록에 넣고 깨운다
+// (부르기는 모든 화면에서 같이: 엄마곰 동작 · 늦게 온 화면은 엄마곰의 화난 단계로. 여러 번 불려도 한 번만)
+let dgCubWait = null;
+function dgCallCub() {
+  const c = dgCubWait;
+  if (!c) return;
+  dgCubWait = null;
+  if (dgDead.has(c.dgI)) { dgRemove(c); return; }
+  c.root.visible = onDungeon;
+  dungeonMonsters.push(c);
+  c.applyHit(c.root.position.x, c.root.position.z + 1, 0.01); // 깨움 (아프지 않을 만큼)
+  toast('🐻 엄마곰이 애기곰을 불렀어요! 굴에서 애기곰이 나와요');
 }
 function dgMake(i) {
   const k = dungeon.slot;
@@ -1360,11 +1375,21 @@ function dgMake(i) {
     const zn = D.zones[d.zone];
     const before = new Set(scene.children);
     const b = createForestBoss(scene, { ...monsterOpts, id: dgMobId(k, i), kind: d.kind, lv: dgMobLv(D, i, diff), x: at.x, z: at.z, arena: zn.r + 1, heading: 0, onSlow: honeySlow,
-      hpMul: dgMobMul(D, i, n) });
+      hpMul: dgMobMul(D, i, n), onCall: dgCallCub });
     Object.assign(b, { dgI: i, dgSlot: k, dgDiff: diff, dgN: n });
     b.root.visible = onDungeon;
     dungeonMonsters.push(b);
+    const ci = D.mobs.findIndex((m) => m.cub); // 도우미 애기곰 (엄마곰의 굴): 굴 안쪽에서 자며 기다림 (숨김)
+    if (ci >= 0 && !dgDead.has(ci) && !dungeonMonsters.some((m) => m.dgI === ci)) {
+      if (dgCubWait) dgRemove(dgCubWait);
+      const cm = D.mobs[ci], ca = dgWorld(k, cm.dx, cm.dz);
+      const c = createAegomBoss(scene, { ...monsterOpts, id: dgMobId(k, ci), x: ca.x, z: ca.z, heading: 0, arena: { ...dgWorld(k, zn.dx, zn.dz), r: zn.r + 1 }, lv: dgMobLv(D, ci, diff), diff, hpMul: dgMobMul(D, ci, n),
+        onSlow: honeySlow, onPush: wavePush });
+      Object.assign(c, { dgI: ci, dgSlot: k, dgDiff: diff, dgN: n });
+      dgCubWait = c; // 아래에서 그림을 준비한 뒤 숨김
+    }
     for (const o of scene.children) if (!before.has(o)) { o.updateMatrixWorld(true); renderer.compileAsync(o, camera, scene).catch(() => {}); uploadTextures(o); }
+    if (dgCubWait) dgCubWait.root.visible = false;
     return;
   }
   const m = createPlazaMonsters(scene, { ...monsterOpts, id: dgMobId(k, i), x: at.x, z: at.z, r: d.r, kind: d.kind, lv: dgMobLv(D, i, diff), temper: 'aggro', phase: i * 7.3 + 5,

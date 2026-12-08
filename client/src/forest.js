@@ -2,15 +2,31 @@
 // 여기서는 땅(구역마다 색) · 둘레 숲 · 덤불 덩이 · 띄엄띄엄 선 나무 · 풀 · 버섯 · 반딧불 숲속의 빛나는 버섯 · 포탈만 그린다
 // 숲 안에 있을 때만 보인다 (main.js showForest)
 import * as THREE from 'three';
-import { FOREST, FOREST_EDGE, FOREST_MID, FOREST_MAP, FOREST_WALLS, forestEdge, forestDepth, forestPathDist, FOREST_PATH_HALF, FOREST_ENTRY, FOREST_POND, POND_R } from '../../shared/forest.js';
+import { FOREST, FOREST_EDGE, FOREST_MID, FOREST_MAP, FOREST_WALLS, forestEdge, forestDepth, forestPathDist, FOREST_PATH_HALF, FOREST_ENTRY, FOREST_POND, POND_R, FOREST_OLD_TREE } from '../../shared/forest.js';
 import { PORTALS } from '../../shared/world.js';
-import { toon, windToon, basic, vertexColorToon, addOutline, instancedCells, tiled, cullMesh } from './materials.js';
+import { toon, windToon, basic, vertexColorToon, addOutline, instancedCells, tiled, cullMesh, paint } from './materials.js';
 import { snowGround } from './village.js';
 import { instancedTrees } from './field.js';
 import { propParts } from './props.js';
 import { buildPortal } from './portal.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
+// 엄마곰의 굴 포탈 뒤 고목 (shared/forest.js FOREST_OLD_TREE): 아주 굵은 밑동 · 땅 위로 드러난 뿌리 · 이끼 · 크고 짙은 잎 덩이
+function buildOldTree() {
+  const { x, z, r } = FOREST_OLD_TREE;
+  const parts = [];
+  const put = (geo, color) => parts.push(paint(geo, color));
+  put(new THREE.CylinderGeometry(r * 0.8, r * 1.15, 9, 14).translate(x, 4.5, z), 0x6b4a2e);
+  for (let i = 0; i < 7; i++) { // 뿌리
+    const a = (i / 7) * Math.PI * 2 + 0.3;
+    put(new THREE.CylinderGeometry(0.25, 0.45, 2.6, 7).rotateZ(Math.PI / 2 - 0.35).rotateY(-a).translate(x + Math.cos(a) * (r + 0.7), 0.35, z - Math.sin(a) * (r + 0.7)), 0x5e4027);
+  }
+  put(new THREE.SphereGeometry(r * 0.95, 12, 8, 0, Math.PI * 2, 0, Math.PI / 3).translate(x, 2.2, z), 0x6f9a4e); // 밑동 이끼
+  for (const [ox, oy, oz, s] of [[0, 11, 0, 4.8], [2.8, 9.5, 1.2, 3.4], [-2.9, 9.8, -0.8, 3.5], [0.8, 9, -2.8, 3.2], [-1, 13.2, 0.6, 3.2]]) {
+    put(new THREE.IcosahedronGeometry(s, 1).translate(x + ox, oy, z + oz), 0x355f3a);
+  }
+  return addOutline(new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), vertexColorToon), 0.03);
+}
 const GATE = PORTALS.find((p) => p.to === PORTALS.findIndex((q) => q.lock === 'forest')); // 숲 → 들판 포탈
 const W1 = FOREST_WALLS[0].r, W2 = FOREST_WALLS[1].r;
 // 땅 색: 어귀(햇빛 든 숲 바닥) → 이끼 골짜기(푸른 이끼) → 반딧불 숲속(어스름)
@@ -197,6 +213,7 @@ export function buildForest(scene, { low = false } = {}) {
   buildUnder(group);
   const thinned = [];
   const glow = buildGlow(group, low, (mesh) => { thinned.push(mesh); return mesh; });
+  group.add(buildOldTree());
   const portal = buildPortal(GATE);
   group.add(portal.group, portal.label);
   group.visible = false;

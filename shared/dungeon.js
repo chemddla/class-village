@@ -51,14 +51,15 @@ export const dgCleared = (dc, dungeon, diff) => ((dc ?? 0) & dgClearBit(dungeon,
 export const forestOpen = (dc) => dgCleared(dc, 0, DG_DIFFS.length - 1);
 
 // ── 던전 정의 ── 던전마다: 이름 · 보스 이름 · 난이도별 입장 레벨 lv · 나가면 가는 맵 이름 out · 들어가는 포탈 gate · 구역
-// 구역: 가운데(dx, dz: 칸 가운데에서) · 반지름 r · 몬스터 무리 [dx, dz(구역 가운데에서), 도는 반지름, [종류, 레벨 더하기, 'elite'|'boss'?], …]
+// 구역: 가운데(dx, dz: 칸 가운데에서) · 반지름 r · 몬스터 무리 [dx, dz(구역 가운데에서), 도는 반지름, [종류, 레벨 더하기, 'elite'|'boss'|'cub'?], …]
+// 'cub': 보스가 부르면 나오는 도우미 (처음엔 없음, 엄마곰이 부르는 애기곰). 체력은 DG_CUB 배
 // (들판 FIELD_MONSTERS 처럼 첫째는 반지름 r, 둘째부터는 그 안쪽 r/2 로 빙 돈다). 마지막 구역이 보스방
 // gate: 들어가는 포탈 자리 (map 'field' 면 들판 가운데에서 dx, dz · 'forest' 면 숲 공터 FOREST_DG 의 x, z, rot. world.js dgGateOf 가 월드 자리로)
 // den: 보스가 자는 굴 속이 있음 (애기곰 곰굴 DG_DEN) · creek: 3구역 개울 (DG_CREEK) — 둘 다 애기곰의 숲길만
 function makeDungeon(id, def) {
   const zones = def.zones;
   const mobs = zones.flatMap((zn, zone) => zn.mobs.flatMap(([x, z, r, ...list]) =>
-    list.map(([kind, up, tag], k) => ({ zone, kind, up, elite: tag === 'elite', boss: tag === 'boss', dx: zn.dx + x, dz: zn.dz + z, r: k ? r / 2 : r }))));
+    list.map(([kind, up, tag], k) => ({ zone, kind, up, elite: tag === 'elite', boss: tag === 'boss', cub: tag === 'cub', dx: zn.dx + x, dz: zn.dz + z, r: k ? r / 2 : r }))));
   // 길목 g (g 구역 → g+1 구역): 두 구역 가운데를 잇는 선분 · 문 자리(가운데에서 잰 길이 t)
   const links = zones.slice(0, -1).map((a, g) => {
     const b = zones[g + 1];
@@ -126,6 +127,30 @@ export const DUNGEONS = [
       { name: '도토리 창고', dx: 0, dz: -70, r: 13, mobs: [[0, -3, 0, ['daram', 5, 'boss']]] }, // 보스방: 대왕 다람쥐가 도토리 더미 사이에서 잔다 (레벨 = 입장 레벨 + 5)
     ],
   }),
+  // 엄마곰의 굴: 반딧불 숲속 고목 밑 포탈. 반딧불 숲속·이끼 골짜기 몬스터(부엉이·반딧불이·사슴벌레·늑대) · 보스 엄마곰
+  // (몸·싸움은 client/src/monsters/eomgom.js · forestboss.js: 앞발 내려찍기 · 포효 · 도토리 비 · 체력 30% 아래면 애기곰을 부름)
+  makeDungeon(2, {
+    key: 'eomgom', name: '엄마곰의 굴', icon: '🐻', bossName: '엄마곰', out: '깊은 숲', lv: [25, 30, 35, 40],
+    gate: { map: 'forest', ...FOREST_DG.eomgom },
+    zones: [
+      { name: '입구', dx: 0, dz: 62, r: 7, mobs: [] },
+      { name: '부엉이 숲', dx: -6, dz: 40, r: 9, mobs: [
+        [-3, -2, 1.6, ['bueong', 0]], [3, -3, 1.6, ['bueong', 0]], [-2, 3, 1.4, ['bandi', 0]], [3, 3, 1.4, ['bueong', 1]],
+      ] },
+      { name: '반딧불 골짜기', dx: 6, dz: 15, r: 10, mobs: [
+        [-4, -3, 1.8, ['bandi', 1], ['bandi', 1]], [4, -3, 1.8, ['bueong', 2], ['bandi', 2]], [0, 4, 1.4, ['saseum', 2]],
+      ] },
+      { name: '사슴벌레 언덕', dx: -6, dz: -12, r: 10, mobs: [
+        [-4, -3, 1.8, ['saseum', 2], ['bandi', 3]], [4, -4, 1.8, ['saseum', 3], ['bueong', 3]], [1, 5, 1.1, ['saseum', 4, 'elite']], // 앞쪽(남쪽) 정예 사슴벌레
+      ] },
+      { name: '늑대 길', dx: 5, dz: -40, r: 10, mobs: [
+        [-5, 0, 1.6, ['neukdae', 4], ['neukdae', 4]], [4, -4, 1.6, ['neukdae', 4], ['neukdae', 4]], [3, 4, 1.6, ['saseum', 4], ['bandi', 4]],
+      ] },
+      { name: '엄마곰의 굴', dx: 0, dz: -70, r: 13, mobs: [ // 보스방: 엄마곰이 굴 앞에서 잔다 (레벨 = 입장 레벨 + 5) · 애기곰은 굴 안쪽에 있다가 부르면 나옴
+        [0, -2, 0, ['eomgom', 5, 'boss']], [0, -10, 0, ['aegom', 0, 'cub']],
+      ] },
+    ],
+  }),
 ];
 export const dgKindOk = (k) => Number.isInteger(k) && k >= 0 && k < DUNGEONS.length;
 // 칸마다 지금 펼쳐 둔 던전 (DUNGEONS 차례): 서버는 판 상태로, 화면은 서버가 알려 준 대로 채운다 (isBlocked 가 본다)
@@ -134,7 +159,8 @@ export const dgOf = (k, kind = DG_KIND[k]) => DUNGEONS[kind] ?? DUNGEONS[0];
 // 그 던전·난이도 입장 레벨 · 몬스터 레벨 (구역이 깊을수록 높다) · 체력·경험치 배수 (정예 · 함께 들어간 사람 수 n)
 export const dgEntryLv = (kind, d) => DUNGEONS[kind].lv[d];
 export const dgMobLv = (D, i, d) => D.lv[d] + D.mobs[i].up;
-export const dgMobMul = (D, i, n) => (D.mobs[i].elite ? DG_ELITE.hp : 1) * dgCrowd(n);
+export const DG_CUB = 0.35; // 도우미 체력·경험치 배수 (엄마곰이 부르는 애기곰: 혼자서는 보스였으니 약하게)
+export const dgMobMul = (D, i, n) => (D.mobs[i].elite ? DG_ELITE.hp : D.mobs[i].cub ? DG_CUB : 1) * dgCrowd(n);
 // 그 던전에서 나오는 몬스터 레벨 범위 (난이도 고르기 창)
 export const dgLvRange = (D, d) => [Math.min(...D.mobs.map((_, i) => dgMobLv(D, i, d))), Math.max(...D.mobs.map((_, i) => dgMobLv(D, i, d)))];
 
