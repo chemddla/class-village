@@ -282,7 +282,7 @@ function createSunMoon(scene) {
     scene.add(s);
     return s;
   };
-  const sun = mk(sunTex, 9), moon = mk(moonTex, 16); // 해가 너무 커서 가까워 보이지 않게 18 → 9
+  const sun = mk(sunTex, 5), moon = mk(moonTex, 16); // 해가 너무 커서 가까워 보이지 않게 18 → 5
   // 하루 자리 t 가 span 안에서 어디쯤인지 → 하늘 위 방향 (반원) · 높이(라디안)
   const arc = (t, [a, b], out, h) => {
     let u = ((t - a) % 1 + 1) % 1 / (b - a);
