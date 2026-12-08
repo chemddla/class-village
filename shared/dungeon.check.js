@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import { isBlocked, inField, FIELD_DG_GATE, FIELD_MONSTERS, FIELD_MAP, portalArrive, PORTALS } from './world.js';
 import { inRace } from './race.js';
 import {
-  DG, DG_SLOTS, DG_LONG, DG_ZONES, DG_LINKS, DG_MOBS, DG_GATES, DG_OPEN, dgSlot, inDungeon, dgWorld, dgZoneAt, dgMobId, dgMobOf, dgZoneMobs,
+  DG, DG_SLOTS, DG_LONG, DG_ZONES, DG_LINKS, DG_MOBS, DG_GATES, DG_OPEN, dgSlot, inDungeon, dgWorld, dgZoneAt, dgMobId, dgMobOf, DUNGEONS,
   dgOpenCount, dgExitPortal, dgArrive,
 } from './dungeon.js';
 
+const AG = DUNGEONS[0]; // 애기곰의 숲길
+const dgZoneMobs = (g) => AG.zoneMobs[g];
 const openAll = () => DG_OPEN.fill(DG_GATES);
 const closeAll = () => DG_OPEN.fill(1);
 
@@ -95,7 +97,7 @@ for (let k = 0; k < DG_SLOTS.length; k++) {
     assert.ok(/^[a-z][0-9]{1,4}$/.test(id), '서버 monId 꼴');
     assert.ok(!ids.has(id));
     ids.add(id);
-    assert.deepEqual(dgMobOf(id), { slot: k, i, mob: m });
+    assert.deepEqual(dgMobOf(id), { slot: k, i, mob: m, D: AG });
   });
 }
 assert.equal(dgMobOf('f3'), null);
@@ -105,13 +107,13 @@ for (let g = 1; g < DG_GATES; g++) assert.ok(dgZoneMobs(g).length > 0, `${g}구�
 
 // 열린 문 수: 앞 구역부터 차례로
 const dead = new Set();
-assert.equal(dgOpenCount(dead), 1);
+assert.equal(dgOpenCount(AG, dead), 1);
 for (const i of dgZoneMobs(2)) dead.add(i);
-assert.equal(dgOpenCount(dead), 1, '1구역을 건너뛰고 2구역만 잡아도 안 열림');
+assert.equal(dgOpenCount(AG, dead), 1, '1구역을 건너뛰고 2구역만 잡아도 안 열림');
 for (const i of dgZoneMobs(1)) dead.add(i);
-assert.equal(dgOpenCount(dead), 3);
+assert.equal(dgOpenCount(AG, dead), 3);
 for (const g of [3, 4]) for (const i of dgZoneMobs(g)) dead.add(i);
-assert.equal(dgOpenCount(dead), DG_GATES);
+assert.equal(dgOpenCount(AG, dead), DG_GATES);
 closeAll();
 
 // 포탈: 도착 자리는 다닐 수 있고, 들판 입구 포탈은 들판 몬스터 자리·나무와 떨어져 있다
@@ -136,13 +138,13 @@ console.log('dungeon.check: ok');
 // 난이도: 입장 레벨 5·10·15·20 · 몬스터 레벨은 입장 레벨부터 · 능력치 한도(MON_TOP_LV) 안
 import { DG_DIFFS, dgMobLv, dgDiffOk } from './dungeon.js';
 import { MON_TOP_LV, monsterStats } from './world.js';
-assert.deepEqual(DG_DIFFS.map((D) => D.lv), [5, 10, 15, 20]);
+assert.deepEqual(AG.lv, [5, 10, 15, 20]);
 assert.deepEqual(DG_DIFFS.map((D) => D.name), ['쉬움', '보통', '어려움', '매우 어려움']);
 DG_DIFFS.forEach((D, d) => {
-  const lvs = DG_MOBS.map((_, i) => dgMobLv(i, d));
-  assert.equal(Math.min(...lvs), D.lv, `${D.name} 가장 낮은 몬스터는 입장 레벨`);
+  const lvs = DG_MOBS.map((_, i) => dgMobLv(AG, i, d));
+  assert.equal(Math.min(...lvs), AG.lv[d], `${D.name} 가장 낮은 몬스터는 입장 레벨`);
   assert.ok(Math.max(...lvs) <= MON_TOP_LV, `${D.name} 몬스터 레벨 한도`);
-  for (const [i, m] of DG_MOBS.entries()) assert.equal(monsterStats(m.kind, dgMobLv(i, d)).lv, dgMobLv(i, d));
+  for (const [i, m] of DG_MOBS.entries()) assert.equal(monsterStats(m.kind, dgMobLv(AG, i, d)).lv, dgMobLv(AG, i, d));
 });
 for (const [i, m] of DG_MOBS.entries()) for (const [j, n] of DG_MOBS.entries()) if (n.zone > m.zone) assert.ok(n.up >= m.up || n.zone === m.zone, '깊은 구역일수록 레벨이 낮지 않음');
 assert.ok(dgDiffOk(0) && dgDiffOk(3) && !dgDiffOk(4) && !dgDiffOk(-1) && !dgDiffOk(1.5));
@@ -152,8 +154,8 @@ console.log('dungeon.check (난이도): ok');
 import { dgCrowd, dgMobMul, DG_ELITE, DG_MAX } from './dungeon.js';
 DG_OPEN.fill(0);
 assert.ok(!reach(0, DG_ZONES[0], DG_ZONES[1]), '출발 전에는 1구역으로 못 감');
-assert.equal(dgOpenCount(new Set(), false), 0);
-assert.equal(dgOpenCount(new Set(), true), 1);
+assert.equal(dgOpenCount(AG, new Set(), false), 0);
+assert.equal(dgOpenCount(AG, new Set(), true), 1);
 DG_OPEN.fill(1);
 assert.ok(reach(0, DG_ZONES[0], DG_ZONES[1]), '출발하면 1구역까지 감');
 DG_OPEN.fill(0);
@@ -162,8 +164,8 @@ assert.equal(dgCrowd(9), dgCrowd(DG_MAX));
 const elites = DG_MOBS.flatMap((m, i) => (m.elite ? [i] : []));
 assert.equal(elites.length, 1, '정예는 하나');
 assert.equal(DG_MOBS[elites[0]].zone, 3, '정예는 3구역');
-assert.equal(dgMobMul(elites[0], 2), DG_ELITE.hp * 1.5);
-assert.equal(dgMobMul(0, 1), 1);
+assert.equal(dgMobMul(AG, elites[0], 2), DG_ELITE.hp * 1.5);
+assert.equal(dgMobMul(AG, 0, 1), 1);
 console.log('dungeon.check (출발·정예·사람 수): ok');
 
 // 보스: 곰굴에 애기곰 하나 · 난이도마다 Lv 10·15·20·25 · 보스는 문 수를 세지 않는다 (곰굴은 마지막 구역)
@@ -172,12 +174,12 @@ assert.equal(DG_MOBS.filter((m) => m.boss).length, 1, '보스는 하나');
 assert.equal(DG_MOBS[DG_BOSS].kind, 'aegom');
 assert.equal(DG_MOBS[DG_BOSS].zone, DG_BOSS_ZONE);
 assert.equal(DG_BOSS_ZONE, DG_GATES, '곰굴은 마지막 구역 (뒤에 문이 없다)');
-assert.deepEqual(DG_DIFFS.map((_, d) => dgMobLv(DG_BOSS, d)), [10, 15, 20, 25]);
+assert.deepEqual(DG_DIFFS.map((_, d) => dgMobLv(AG, DG_BOSS, d)), [10, 15, 20, 25]);
 assert.equal(monsterStats('aegom', 25).hp, 3060, '매우 어려움 애기곰 체력 (설계 문서 4장)');
 assert.ok(monsterStats('aegom', 20).hp > monsterStats('chul', 20).hp * 2, '같은 Lv20 이면 철필통대장보다 훨씬 단단');
 {
   const all = new Set(DG_MOBS.map((_, i) => i).filter((i) => i !== DG_BOSS));
-  assert.equal(dgOpenCount(all), DG_GATES, '구역 몬스터를 다 잡으면 곰굴까지 열림 (보스는 세지 않음)');
+  assert.equal(dgOpenCount(AG, all), DG_GATES, '구역 몬스터를 다 잡으면 곰굴까지 열림 (보스는 세지 않음)');
 }
 { // 애기곰은 굴 속에서 자고, 몸(반지름 약 1m)이 들어갈 만큼 굴이 넓다 · 굴 뒤는 막힘
   const b = DG_MOBS[DG_BOSS], cave = DG_ZONES[DG_BOSS_ZONE];

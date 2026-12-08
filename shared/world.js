@@ -2,7 +2,7 @@
 // 같은 시드로 만들기 때문에 지도 자체를 네트워크로 보낼 필요가 없다.
 import { inRace, raceBlocked, PLAY_PORTAL } from './race.js';
 import { inArena, arenaBlocked } from './duel.js';
-import { inDungeon, dungeonBlocked, DG_GATE } from './dungeon.js';
+import { inDungeon, dungeonBlocked, DG_GATE, DUNGEONS } from './dungeon.js';
 import { inForest, forestBlocked, FOREST_ENTRY, addForestCollider } from './forest.js';
 
 export const WORLD_SIZE = 240; // 한 변 240m (넓이는 처음 60m 마을의 16배). 바닷가가 가운데에서 약 HALF + 11m 라 들판(z 137m~)과 겹치지 않는 가장 큰 크기
@@ -925,6 +925,11 @@ export const portalArrive = (p) => ({ x: p.x + Math.sin(p.rot) * PORTAL.arrive, 
 const portalPillars = (p) => [-1, 1].map((k) => ({ x: p.x + Math.cos(p.rot) * PORTAL.half * k, z: p.z - Math.sin(p.rot) * PORTAL.half * k, r: PORTAL.pillar }));
 // 들판 던전 '애기곰의 숲길' 들어가는 포탈 (shared/dungeon.js): 들판 가운데 공터 곁 흙길 옆, 들판 가운데를 바라봄
 export const FIELD_DG_GATE = { name: DG_GATE.name, x: FIELD.x + DG_GATE.dx, z: FIELD.z + DG_GATE.dz, rot: Math.atan2(-DG_GATE.dx, -DG_GATE.dz) };
+// 던전마다 들어가는 포탈 (월드 자리): map 'field' 는 들판 가운데에서 잰 자리, 그 밖(깊은 숲 등)은 월드 자리 그대로 (rot 을 주면 그쪽을 바라봄)
+export const DG_ENTRY_GATES = DUNGEONS.map((D) => (D.gate.map === 'field'
+  ? { name: D.name, x: FIELD.x + D.gate.dx, z: FIELD.z + D.gate.dz, rot: Math.atan2(-D.gate.dx, -D.gate.dz) }
+  : { name: D.name, x: D.gate.x, z: D.gate.z, rot: D.gate.rot ?? 0 }));
+export const dgGateOf = (kind) => DG_ENTRY_GATES[kind] ?? FIELD_DG_GATE;
 
 function generateField(seed = 20261123) {
   const rand = mulberry32(seed);

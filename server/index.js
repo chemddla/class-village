@@ -9,7 +9,7 @@ import {
   ANIM, ANIM_MAX, TOOLS, ARROW, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook, mergeLook, BALLOON, balloonPath, balloonAt, rollGift, rollGiftTier, giftTier, giftId,
   WORLD, WOODS, STONES, FRUITS, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, FLOWER_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind,
   FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, SEEDS, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
-  PORTALS, PORTAL, portalArrive, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
+  PORTALS, PORTAL, portalArrive, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
 } from '../shared/world.js';
 import { setupBugs } from './bugs.js';
 import { setupCats } from './cats.js';
@@ -25,7 +25,7 @@ import { setupRace } from './race.js';
 import { setupDuel } from './duel.js';
 import { setupBurger } from './burger.js';
 import { setupDungeon } from './dungeon.js';
-import { inDungeon, dgMobOf, dgSlot, forestOpen, dgClearBit, DG_DIFFS } from '../shared/dungeon.js';
+import { inDungeon, dgMobOf, dgSlot, forestOpen, dgClearBit, DG_DIFFS, dgArrive } from '../shared/dungeon.js';
 import { FOREST_DEEP, FOREST_POND } from '../shared/forest.js';
 import { inArena, duelSlot } from '../shared/duel.js';
 import { PARTY_SHARE } from '../shared/party.js';
@@ -1264,11 +1264,13 @@ class VillageRoom extends Room {
         client.send('dgMsg', forestOpen(p.dc) ? '🌲 (시험) 깊은 숲이 열렸어요' : '🔒 (시험) 깊은 숲을 닫았어요');
         return;
       }
-      // /go village|field|forest|deep|pond = 그 맵 포탈 앞(deep 은 깊은 숲 가장 깊은 공터 · pond 는 물감통 대장 웅덩이 앞)으로 순간이동 (테스트 서버, 숲 잠금도 건너뜀)
-      const goCmd = FREE_LOOK && t.match(/^\/go (village|field|forest|deep|pond)$/);
+      // /go village|field|forest|deep|pond|dg0… = 그 맵 포탈 앞(deep 은 깊은 숲 가장 깊은 공터 · pond 는 물감통 대장 웅덩이 앞 · dg0 은 0번 던전 들어가는 포탈 앞)으로 순간이동 (테스트 서버, 숲 잠금도 건너뜀)
+      const goCmd = FREE_LOOK && t.match(/^\/go (village|field|forest|deep|pond|dg\d)$/);
       if (goCmd) {
         const gate = { village: PORTALS[0], field: PORTALS[1], forest: PORTALS.find((g) => g.to === PORTALS.findIndex((h) => h.lock === 'forest')) }[goCmd[1]];
-        const to = goCmd[1] === 'deep' ? FOREST_DEEP : goCmd[1] === 'pond' ? { x: FOREST_POND.x + 10, z: FOREST_POND.z + 4 } : portalArrive(gate);
+        const dgK = goCmd[1].startsWith('dg') ? Number(goCmd[1].slice(2)) : -1;
+        if (dgK >= 0 && !DG_ENTRY_GATES[dgK]) return;
+        const to = dgK >= 0 ? dgArrive(DG_ENTRY_GATES[dgK]) : goCmd[1] === 'deep' ? FOREST_DEEP : goCmd[1] === 'pond' ? { x: FOREST_POND.x + 10, z: FOREST_POND.z + 4 } : portalArrive(gate);
         this.stopFishing(client.sessionId);
         p.x = toCm(to.x);
         p.z = toCm(to.z);

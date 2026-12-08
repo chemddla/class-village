@@ -7,7 +7,7 @@ import { WOOD_BY_ID, STONE_BY_ID, FRUIT_NAMES, FLOWER_BY_ID, JOB_LEVEL, ARROW, S
 import { SHOP_COUNTER, WORKBENCH, MONEY, SHOP_REACH, GOODS, RECIPES, sellPrice, itemName, costText, cannotMake, makePrice, cannotSell, BUY_LEVEL, lvGa } from '../../shared/shop.js';
 import { MATS, countMat } from '../../shared/ages.js';
 import { LOOT } from '../../shared/loot.js';
-import { DG_DIFFS } from '../../shared/dungeon.js';
+import { DG_DIFFS, dgEntryLv } from '../../shared/dungeon.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const fmtC = (n) => `${Number(n || 0).toLocaleString('ko-KR')} ${MONEY}`;
@@ -201,8 +201,8 @@ export const TUT = [
     done: (c) => c.flags.homeIn || c.workLv < 1 },
   bagStep(3, '👜', '재료는 나무·바위와 들판 몬스터에게서 모아요.'),
   // 들판 던전 (shared/dungeon.js)
-  { icon: '🐻', title: `Lv ${DG_DIFFS[0].lv} 들판 던전 애기곰의 숲길`, say: {}, go: 'dgGate',
-    text: `들판 안쪽의 <b>던전 포탈</b>에 들어가 난이도를 골라요. Lv ${DG_DIFFS[0].lv}부터 <b>${DG_DIFFS[0].icon} ${DG_DIFFS[0].name}</b>에 갈 수 있어요.<br>`
+  { icon: '🐻', title: `Lv ${dgEntryLv(0, 0)} 들판 던전 애기곰의 숲길`, say: {}, go: 'dgGate',
+    text: `들판 안쪽의 <b>던전 포탈</b>에 들어가 난이도를 골라요. Lv ${dgEntryLv(0, 0)}부터 <b>${DG_DIFFS[0].icon} ${DG_DIFFS[0].name}</b>에 갈 수 있어요.<br>`
       + '구역의 몬스터를 다 잡으면 <b>가시덤불 문</b>이 열려요. 맨 안쪽 <b>곰굴</b>의 보스 <b>애기곰</b>을 쓰러뜨리면 <b>🎁 보상 상자</b>가 나와요.<br>'
       + `🧸 <b>애기곰의 털</b>(모든 난이도)과 🐾 <b>애기곰의 발톱</b>(${DG_DIFFS[2].name}부터)은 작업대에서 <b>곰털 배낭</b>·<b>곰발톱 탐험 배낭</b>을, 공방에서 <b>곰 인형</b>·<b>곰털 깔개</b>를 만드는 재료예요.<br>`
       + '👥 파티 친구와 함께 가면 훨씬 쉬워요!',
@@ -220,7 +220,7 @@ export const TUT = [
     done: (c) => ['axe', 'pickaxe', 'shovel'].some((t) => c.up.includes(t)) || !smithOk(c, 'stoneAxe') },
   bagStep(5, '🎒', '지우개·크레파스는 들판의 몽당연필·끄레용 무리에게서 나와요.'),
   lvStep(12, '🌳', '어려우면 파티 친구와 함께 들판 가운데로 가요.'),
-  bagStep(6, '🧸', `<b>애기곰의 털</b>은 들판 던전의 애기곰을 쓰러뜨려 얻어요. ${DG_DIFFS[1].icon} ${DG_DIFFS[1].name}(Lv ${DG_DIFFS[1].lv})에도 도전해 봐요!`),
+  bagStep(6, '🧸', `<b>애기곰의 털</b>은 들판 던전의 애기곰을 쓰러뜨려 얻어요. ${DG_DIFFS[1].icon} ${DG_DIFFS[1].name}(Lv ${dgEntryLv(0, 1)})에도 도전해 봐요!`),
   lvStep(13, '🍀', '몬스터에게 쓰러지면 이번 레벨 경험치가 조금 줄어요. 체력을 잘 살펴요.'),
   lvStep(14, '🌲', `Lv ${PASSIVE_LV}가 되면 내 직업의 <b>패시브 스킬 퀘스트</b>가 열려요.`),
   lvStep(PASSIVE_LV, '🏔️', '들판 북쪽은 몬스터가 세요. 파티로 함께 가요!'),
@@ -230,7 +230,7 @@ export const TUT = [
   { icon: '🗡️', title: '돌 무기 만들기', say: {}, go: 'workbench',
     text: `Lv ${STONE_UP.woodSword.lv}부터 작업대에서 내 직업의 <b>돌 무기</b>(돌검·돌촉 활·돌 지팡이·돌 단검)를 만들 수 있어요. 공격력이 <b>+${STONE_UP.woodSword.atk}</b> 올라요!`,
     done: (c) => !c.job || c.up.includes(JOBS[c.job].weapon) || !smithOk(c, 'stoneSword') },
-  { icon: '🔥', title: `Lv ${DG_DIFFS[2].lv} 던전 ${DG_DIFFS[2].name}`, say: {}, go: 'dgGate',
+  { icon: '🔥', title: `Lv ${dgEntryLv(0, 2)} 던전 ${DG_DIFFS[2].name}`, say: {}, go: 'dgGate',
     text: `던전 포탈에서 <b>${DG_DIFFS[2].icon} ${DG_DIFFS[2].name}</b>을 골라 애기곰을 쓰러뜨려요. 🐾 <b>애기곰의 발톱</b>이 나와요.<br>혼자는 힘드니 파티 친구와 함께 가요!`,
     done: (c) => hasItem(c.bag, (id) => id === 'loot_bearclaw') || c.bl >= 7, ack: 'dgHardAck', ackText: '나중에 할래요' },
   lvStep(17, '⛰️', '들판 북쪽 끝에는 깍깍이 둥지가 있어요.'),

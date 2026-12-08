@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Client, getStateCallbacks } from 'colyseus.js';
 import {
   ANIM, COLORS, TOOLS, STONE_UP, weaponAtk, mergeLook, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
-  ARROW, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FRUIT_NAMES, FRUIT_HEAL, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, statsOf, abilitiesOf, defCut, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS,
+  ARROW, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, dgGateOf, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FRUIT_NAMES, FRUIT_HEAL, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, statsOf, abilitiesOf, defCut, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS,
   SKILLS, SKILL_TYPES, SKILL_QUESTS, PASSIVE_LV, passiveId, passiveIds, skillOf, strikeQuest, inStrike, inWhirl, inGale, knowsSkill as knowsSkillOf, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, PICK_FLOWER_REACH, FLOWERS_GONE, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
   BUILT_HOOK, BRIDGE, RIVER_HALF_WIDTH, riverCenterZ, GIFT_TIERS, giftTier, PLOTS, FURN_BENCH, HOUSE_LOTS, HOUSE_LOT, FIELD, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
 } from '../../shared/world.js';
@@ -32,7 +32,7 @@ import { createParty } from './party.js';
 import { createRace } from './race.js';
 import { inRace } from '../../shared/race.js';
 import { createDungeon } from './dungeon.js';
-import { inDungeon, dgSlot, DG, DG_SLOTS, DG_CREEK, creekAt, creekHalf, DG_MOBS, DG_ZONES, DG_GATES, DG_ELITE, dgMobId, dgMobLv, dgMobMul, dgWorld, dgExitPortal, DG_PORTAL } from '../../shared/dungeon.js';
+import { inDungeon, dgSlot, DG, DG_SLOTS, DG_CREEK, creekAt, creekHalf, DG_ELITE, dgMobId, dgMobLv, dgMobMul, dgWorld, dgExitPortal, DG_PORTAL, DUNGEONS, DG_KIND, dgOf } from '../../shared/dungeon.js';
 import { createDuel, coverRay } from './duel.js';
 import { createBurger } from './burger.js';
 import { createFpsBow } from './fps-bow.js';
@@ -214,8 +214,8 @@ const catNpcs = createCatNpcs(village.group, {
 });
 // 들판 던전 · 애기곰의 숲길 (들판 가운데 공터 곁 포탈, 난이도 고르기 · 출발 · 파티원 함께 가기 · ESC 메뉴 나가기, client/src/dungeon.js)
 const dungeon = createDungeon({
-  scene, field,
-  onPick: (d) => room?.send('dgEnter', d),
+  scene, maps: { field, forest }, // 던전마다 들어가는 포탈을 붙일 맵 (shared/dungeon.js DUNGEONS 의 gate.map)
+  onPick: (d, kind) => room?.send('dgEnter', [d, kind]),
   onGo: () => room?.send('dgGo'),
   onJoin: (sid) => room?.send('dgJoin', sid),
   onLeave: () => room?.send('dgLeave'),
@@ -227,8 +227,9 @@ Character.ground = (x, z, char) => race.ground(x, z, char) || climbY(char, inAre
 // 다리 발판 윗면 높이 (m): 다리 위를 걸으면 발이 판자 위에 오게 (아니면 0). 모양은 village.js buildBridge · build.js bridge · dungeon-decor.js 돌다리
 const BRIDGE_END = RIVER_HALF_WIDTH + 1.1; // 다리 길이의 반 (강 가운데에서)
 function bridgeY(x, z) {
-  if (inDungeon(x, z)) { // 들판 던전 개울의 돌다리 (판돌 윗면)
+  if (inDungeon(x, z)) { // 애기곰의 숲길 개울의 돌다리 (판돌 윗면). 개울은 애기곰의 숲길에만 있다
     const k = dgSlot(x, z), B = DG_CREEK.bridge;
+    if (!dgOf(k).creek) return 0;
     const { t, off } = creekAt(x - DG_SLOTS[k], z - DG.z);
     return Math.abs(t - B.t) < B.half - 0.2 && Math.abs(off) < creekHalf(B.t) + 0.75 ? 0.14 : 0;
   }
@@ -1331,19 +1332,21 @@ function dgFill() {
   dgQueue.length = 0;
   if (!onDungeon || k < 0 || d < 0 || !dungeon.started) return;
   const have = new Set(dungeonMonsters.map((m) => m.dgI));
-  DG_MOBS.forEach((_, i) => { if (!dgDead.has(i) && !have.has(i)) dgQueue.push(i); });
+  dgOf(k).mobs.forEach((_, i) => { if (!dgDead.has(i) && !have.has(i)) dgQueue.push(i); });
 }
 function dgMake(i) {
   const k = dungeon.slot;
   const diff = dungeon.diff;
   const n = dungeon.crowd;
   if (k < 0 || diff < 0) return;
-  const d = DG_MOBS[i];
+  const D = dgOf(k);
+  const d = D.mobs[i];
+  if (!d) return;
   const at = dgWorld(k, d.dx, d.dz);
-  if (d.boss) { // 곰굴 보스 애기곰: 굴 속(DG_DEN)에서 입구 쪽(+z)을 보고 잠. 곰굴 빈터와 굴 속이 싸움터 (굴 속까지 닿게 반지름 +3)
-    const zn = DG_ZONES[d.zone];
+  if (d.boss && D.key === 'aegom') { // 곰굴 보스 애기곰: 굴 속(DG_DEN)에서 입구 쪽(+z)을 보고 잠. 곰굴 빈터와 굴 속이 싸움터 (굴 속까지 닿게 반지름 +3)
+    const zn = D.zones[d.zone];
     const before = new Set(scene.children);
-    const b = createAegomBoss(scene, { ...monsterOpts, id: dgMobId(k, i), x: at.x, z: at.z, heading: 0, arena: { ...dgWorld(k, zn.dx, zn.dz), r: zn.r + 3 }, lv: dgMobLv(i, diff), diff, hpMul: dgMobMul(i, n),
+    const b = createAegomBoss(scene, { ...monsterOpts, id: dgMobId(k, i), x: at.x, z: at.z, heading: 0, arena: { ...dgWorld(k, zn.dx, zn.dz), r: zn.r + 3 }, lv: dgMobLv(D, i, diff), diff, hpMul: dgMobMul(D, i, n),
       onSlow: honeySlow, onPush: wavePush });
     Object.assign(b, { dgI: i, dgSlot: k, dgDiff: diff, dgN: n });
     b.root.visible = onDungeon;
@@ -1353,8 +1356,8 @@ function dgMake(i) {
     for (const o of scene.children) if (!before.has(o)) { o.updateMatrixWorld(true); renderer.compileAsync(o, camera, scene).catch(() => {}); uploadTextures(o); }
     return;
   }
-  const m = createPlazaMonsters(scene, { ...monsterOpts, id: dgMobId(k, i), x: at.x, z: at.z, r: d.r, kind: d.kind, lv: dgMobLv(i, diff), temper: 'aggro', phase: i * 7.3 + 5,
-    stay: true, hpMul: dgMobMul(i, n), grow: d.elite ? DG_ELITE.size : 1 });
+  const m = createPlazaMonsters(scene, { ...monsterOpts, id: dgMobId(k, i), x: at.x, z: at.z, r: d.r, kind: d.kind, lv: dgMobLv(D, i, diff), temper: 'aggro', phase: i * 7.3 + 5,
+    stay: true, hpMul: dgMobMul(D, i, n), grow: d.elite ? DG_ELITE.size : 1 });
   Object.assign(m, { dgI: i, dgSlot: k, dgDiff: diff, dgN: n });
   m.root.visible = onDungeon;
   dungeonMonsters.push(m);
@@ -4429,8 +4432,8 @@ function attach(r) {
   // 던전 판 상태: [칸, 열린 문 수, 쓰러뜨린 몬스터 차례…] · 문이 막 열림
   r.onMessage('dg', (st) => { if (Array.isArray(st)) { dgDead = dungeon.setState(st); dgFill(); } });
   r.onMessage('dgNo', (text) => toast(text));
-  r.onMessage('dgOpen', ([k, open]) => { if (k === dungeon.slot && onDungeon) toast(open === 1 ? '🚩 출발! 1구역 숲길로 가요' : open >= DG_GATES ? '🌿 가시덤불이 걷혔어요! 곰굴로 가는 길이 열렸어요' : `🌿 가시덤불이 걷혔어요! ${open}구역으로 가요`); });
-  r.onMessage('dgAsk', ([sid, name, d]) => dungeon.ask(sid, name, d)); // 파티원이 숲길에 들어감: 함께 갈까요?
+  r.onMessage('dgOpen', ([k, open]) => { if (k === dungeon.slot && onDungeon) { const D = dgOf(k); toast(open === 1 ? `🚩 출발! 1구역 ${ro(D.zones[1].name)} 가요` : open >= D.gates ? `🌿 가시덤불이 걷혔어요! ${ro(D.zones[D.bossZone].name)} 가는 길이 열렸어요` : `🌿 가시덤불이 걷혔어요! ${open}구역으로 가요`); } });
+  r.onMessage('dgAsk', ([sid, name, d, kind]) => dungeon.ask(sid, name, d, kind)); // 파티원이 숲길에 들어감: 함께 갈까요?
   r.onMessage('dgMsg', (text) => toast(text));
   // 화석 자리를 팠다: 삽질이 끝나면 화석 돌을 두 손으로 번쩍 들고 좋아한다 (화석은 이미 가방에 들어 있다)
   r.onMessage('fossilDug', (id) => {
@@ -5228,13 +5231,15 @@ function updateMe(dt) {
   if (gate >= 0 && local.gate !== gate && room) room.send('portal', gate);
   local.gate = gate;
   // 던전 포탈: 들판의 '애기곰의 숲길'에 들어서면 난이도 고르기 창(멀어지면 닫힘) · 던전 입구 구역의 '들판'은 나가기
-  const dgP = onDungeon ? dgExitPortal(dungeon.slot) : onField ? FIELD_DG_GATE : null;
+  // 지금 맵(들판·깊은 숲)에 들어가는 포탈이 있는 던전 하나 (던전마다 맵이 달라 맵 하나에 포탈 하나)
+  const dgKind = onDungeon ? -1 : DUNGEONS.findIndex((D) => D.gate.map === (onForest ? 'forest' : onField ? 'field' : ''));
+  const dgP = onDungeon ? dgExitPortal(dungeon.slot) : dgKind >= 0 ? dgGateOf(dgKind) : null;
   const dgD = dgP ? Math.hypot(me.x - dgP.x, me.z - dgP.z) : 99;
   const dgC = onDungeon ? dungeon.clearPortal : null; // 애기곰을 쓰러뜨리면 곰굴에 열리는 탈출 포탈
   const dgGate = dgD < DG_PORTAL.reach ? (onDungeon ? 1 : 0) : dgC && Math.hypot(me.x - dgC.x, me.z - dgC.z) < DG_PORTAL.reach ? 2 : -1;
   if (dgGate >= 0 && local.dgGate !== dgGate && room) {
     if (dgGate >= 1) room.send('dgPortal', dgGate);
-    else dungeon.picker.open(levelOf(myXp).lv);
+    else dungeon.picker.open(levelOf(myXp).lv, dgKind);
   }
   local.dgGate = dgGate;
   if (dungeon.picker.shown && (onDungeon || dgD > 2.5)) dungeon.picker.close();
