@@ -864,3 +864,13 @@ body:has(#burger-game:not(.hidden)) #toast { z-index: 60; } /* 주방 화면 위
 .bg-play[data-hold="grill"] .bg-grill:not(.st-grill) .bg-slot:not(.has),
 .bg-play[data-hold="fry"] .bg-grill:not(.st-fry) .bg-slot:not(.has),
 .bg-play[data-hold="drink"] .bg-grill:not(.st-drink) .bg-slot:not(.has) { outline: none; opacity: 0.45; }
+/* 피클 · 소스 · 매장/포장 */
+.bg-l.pickle { height: 7px; width: 80%; display: flex; justify-content: space-around; }
+.bg-l.pickle i { width: 22%; height: 100%; background: #8fb84a; border-radius: 50%; border: 1.5px solid #5d7d2b; }
+.bg-l.sauce { height: 5px; width: 88%; border-radius: 3px; clip-path: polygon(0 0, 100% 0, 100% 60%, 85% 100%, 70% 50%, 55% 100%, 40% 50%, 25% 100%, 10% 50%, 0 80%); }
+.bg-l.sauce.ketchup { background: #d8261c; }
+.bg-l.sauce.mayo { background: #fbf3d0; }
+.bg-pack { display: inline-block; font-size: 12px; font-weight: 900; padding: 0 6px; border-radius: 8px; margin-bottom: 1px; }
+.bg-pack.here { background: #dff1ff; color: #24689a; }
+.bg-pack.togo { background: #ffe9cc; color: #a35a12; }
+.bg-box.plate { border-style: solid; border-radius: 50%; background: radial-gradient(#fff 60%, #e7dccb 62%, #fff 72%); border-color: #d9cdb8; }

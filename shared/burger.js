@@ -9,7 +9,8 @@
 //    튀김기(fry): 치킨·새우 패티, 감자튀김, 치즈볼을 바구니에 넣어 튀긴다 (버터 없음)
 //    음료 기계(drink): 컵에 음료·아이스크림을 받는다. 알맞게 찼을 때 꺼낸다 (너무 오래 두면 넘친다)
 //    익기(0→1)가 알맞음 칸일 때 눌러 꺼낸다. 딱 좋음 칸이면 보너스. 덜 익은 채 꺼내면 보관 접시로 가고, 접시를 눌러 다시 구울 수 있다
-//    꺼낸 것은 도마(쟁반)로: 번·패티·베이컨은 버거로 쌓이고, 음료·사이드는 쟁반 옆에 놓인다. 버거를 포장하고 손님을 눌러 건넨다
+//    꺼낸 것은 도마(쟁반)로: 번·패티·베이컨은 버거로 쌓이고, 음료·사이드는 쟁반 옆에 놓인다. 야채·피클·치즈·소스를 올리고
+//    매장에서 먹는 손님이면 접시에 담고, 포장 손님이면 포장해서 손님을 눌러 건넨다
 // 4. 주문대로 만들면 BURGER_PTS 점 + 음료·사이드·더 넣은 패티마다 EXTRA_PTS + 딱 좋게 만든 것마다 PERFECT_PTS + 남은 기다림만큼 팁 + 연속 성공 보너스
 //    틀리면 0점 · 손님이 화내고 떠난다
 // 5. 레벨 (LEVELS): 1 기본 버거 → 2 치킨 패티 튀기기·음료 → 3 새우 패티 → 4 사이드 메뉴 (감자튀김·치즈볼·아이스크림) → 5 더블 패티·섞은 패티·세트 메뉴
@@ -46,17 +47,23 @@ export const SIDES = ['fries', 'cheeseball', 'icecream'];
 export const STACK_MAX = 3; // 도마에 패티·베이컨·사이드는 각각 이만큼까지
 export const DONE = { raw: 0.45, perfect: [0.6, 0.75], burnt: 0.85 };
 export const VEGS = [
-  { id: 'lettuce', icon: '🥬', name: '양상추' },
-  { id: 'onion', icon: '🧅', name: '양파' },
-  { id: 'tomato', icon: '🍅', name: '토마토' },
+  { id: 'lettuce', icon: '🥬', name: '양상추', eun: '는', ga: '가' },
+  { id: 'onion', icon: '🧅', name: '양파', eun: '는', ga: '가' },
+  { id: 'tomato', icon: '🍅', name: '토마토', eun: '는', ga: '가' },
+  { id: 'pickle', icon: '🥒', name: '피클', eun: '은', ga: '이' },
+];
+// 소스: 버거에 뿌린다 (기본은 케첩)
+export const SAUCES = [
+  { id: 'ketchup', icon: '🥫', name: '케첩', eun: '은', ga: '이' },
+  { id: 'mayo', icon: '🧴', name: '마요네즈', eun: '는', ga: '가' },
 ];
 // 레벨: 쓸 수 있는 패티 · 야채 · 음료 · 사이드 · 더블 패티(double)
 export const LEVELS = [
-  { name: '기본 버거', about: '베이컨 · 소고기 패티 · 치즈 · 양파 · 양상추', patties: ['beef'], vegs: ['lettuce', 'onion'], drinks: [], sides: [] },
-  { name: '치킨 버거', about: '치킨 패티 튀기기 + 음료 · 토마토', patties: ['beef', 'chicken'], vegs: ['lettuce', 'onion', 'tomato'], drinks: DRINKS, sides: [] },
-  { name: '새우 버거', about: '새우 패티 튀기기 + 음료', patties: PATTIES, vegs: ['lettuce', 'onion', 'tomato'], drinks: DRINKS, sides: [] },
-  { name: '사이드 메뉴', about: '감자튀김 · 치즈볼 · 아이스크림', patties: PATTIES, vegs: ['lettuce', 'onion', 'tomato'], drinks: DRINKS, sides: SIDES },
-  { name: '더블 패티', about: '더블 패티 · 섞은 패티 · 세트 메뉴', patties: PATTIES, vegs: ['lettuce', 'onion', 'tomato'], drinks: DRINKS, sides: SIDES, double: true },
+  { name: '기본 버거', about: '베이컨 · 소고기 패티 · 치즈 · 양파 · 양상추 · 피클 · 소스', patties: ['beef'], vegs: ['lettuce', 'onion', 'pickle'], drinks: [], sides: [] },
+  { name: '치킨 버거', about: '치킨 패티 튀기기 + 음료 · 토마토', patties: ['beef', 'chicken'], vegs: ['lettuce', 'onion', 'tomato', 'pickle'], drinks: DRINKS, sides: [] },
+  { name: '새우 버거', about: '새우 패티 튀기기 + 음료', patties: PATTIES, vegs: ['lettuce', 'onion', 'tomato', 'pickle'], drinks: DRINKS, sides: [] },
+  { name: '사이드 메뉴', about: '감자튀김 · 치즈볼 · 아이스크림', patties: PATTIES, vegs: ['lettuce', 'onion', 'tomato', 'pickle'], drinks: DRINKS, sides: SIDES },
+  { name: '더블 패티', about: '더블 패티 · 섞은 패티 · 세트 메뉴', patties: PATTIES, vegs: ['lettuce', 'onion', 'tomato', 'pickle'], drinks: DRINKS, sides: SIDES, double: true },
 ];
 export const levelNo = (lv) => Math.min(LEVELS.length, Math.max(1, Math.floor(Number(lv)) || 1));
 export const levelOf = (lv) => LEVELS[levelNo(lv) - 1];
@@ -79,13 +86,13 @@ const WORDS = { raw: '덜 익음', good: '알맞음', perfect: '딱 좋음', bur
 const FILL = { raw: '덜 참', good: '알맞음', perfect: '딱 맞음', burnt: '넘침' };
 export const gradeName = (kind, g) => (COOK[kind].st === 'drink' ? FILL : WORDS)[g];
 
-// 주문: { patty: [패티 종류…], bacon: 0~2, veg: [야채 id…], cheese, drink: 음료|null, sides: [사이드…], note: '야채 빼 주세요' 같은 말 }
+// 주문: { patty: [패티 종류…], bacon: 0~2, veg: [야채 id…], sauce: [소스 id…], cheese, drink: 음료|null, sides: [사이드…], togo: 포장이면 true (아니면 매장에서 먹음), note: '야채 빼 주세요' 같은 말 }
 const pick = (rand, list) => list[Math.floor(rand() * list.length) % list.length];
 export function makeOrder(lv = 1, rand = Math.random, t = 0) {
   const L = levelOf(lv);
   // 그 레벨에서 새로 배우는 패티가 조금 더 자주
   const p0 = rand() < 0.4 ? L.patties[L.patties.length - 1] : pick(rand, L.patties);
-  const o = { patty: [p0], bacon: 1, veg: [...L.vegs], cheese: false, drink: null, sides: [], note: '' };
+  const o = { patty: [p0], bacon: 1, veg: [...L.vegs], sauce: ['ketchup'], cheese: false, drink: null, sides: [], togo: rand() < 0.5, note: '' };
   const notes = [];
   if (L.double && rand() < 0.5) {
     const p1 = rand() < 0.5 ? p0 : pick(rand, L.patties);
@@ -97,7 +104,10 @@ export function makeOrder(lv = 1, rand = Math.random, t = 0) {
   else if (r < 0.28) { o.bacon = 2; notes.push('베이컨 두 장이요'); }
   else if (r < 0.42) { o.cheese = true; notes.push('치즈 추가요'); }
   else if (r < 0.52) { o.bacon = 0; notes.push('베이컨은 빼 주세요'); }
-  else if (r < 0.64) { const v = pick(rand, L.vegs); o.veg = o.veg.filter((x) => x !== v); notes.push(`${VEGS.find((x) => x.id === v).name}는 빼 주세요`); }
+  else if (r < 0.64) { const id = pick(rand, L.vegs); const v = VEGS.find((x) => x.id === id); o.veg = o.veg.filter((x) => x !== v.id); notes.push(`${v.name}${v.eun} 빼 주세요`); }
+  else if (r < 0.72) { o.sauce = ['mayo']; notes.push('케첩 대신 마요네즈요'); }
+  else if (r < 0.78) { o.sauce = ['ketchup', 'mayo']; notes.push('마요네즈도 뿌려 주세요'); }
+  else if (r < 0.84) { o.sauce = []; notes.push('소스는 빼 주세요'); }
   if (L.drinks.length && rand() < 0.6) o.drink = pick(rand, L.drinks);
   if (L.sides.length && rand() < 0.6) {
     o.sides.push(pick(rand, L.sides));
@@ -116,7 +126,7 @@ export const nextGuestAt = (t) => Math.max(20, 30 - t / 18); // 30초 → 끝 �
 
 const countOf = (list, k) => list.filter((x) => x === k).length;
 // 만든 것을 주문과 견준다. 만든 것은 { kind, d: 익기, butter: 버터 바른 철판에서 구웠으면 true }
-// tray: { top, bot, drink: 만든 것|null, patty, bacon, sides: [만든 것…], veg: [id…], cheese } → { ok, why: [틀린 까닭…], perfect: 딱 좋게 만든 수 }
+// tray: { top, bot, drink: 만든 것|null, patty, bacon, sides: [만든 것…], veg: [id…], sauce: [id…], cheese, pack: 'togo' 포장 | 'here' 접시 } → { ok, why: [틀린 까닭…], perfect: 딱 좋게 만든 수 }
 export function judge(order, tray) {
   const why = [];
   if (!tray.top) why.push('번 위가 없어요');
@@ -152,10 +162,18 @@ export function judge(order, tray) {
   const want = new Set(order.veg);
   for (const v of VEGS) {
     const has = tray.veg.includes(v.id);
-    if (has && !want.has(v.id)) why.push(`${v.name}는 빼 달랬어요`);
-    if (!has && want.has(v.id)) why.push(`${v.name}가 없어요`);
+    if (has && !want.has(v.id)) why.push(`${v.name}${v.eun} 빼 달랬어요`);
+    if (!has && want.has(v.id)) why.push(`${v.name}${v.ga} 없어요`);
+  }
+  const sauce = new Set(order.sauce);
+  for (const v of SAUCES) {
+    const has = tray.sauce.includes(v.id);
+    if (has && !sauce.has(v.id)) why.push(`${v.name}${v.eun} 빼 달랬어요`);
+    if (!has && sauce.has(v.id)) why.push(`${v.name}${v.ga} 없어요`);
   }
   if (tray.cheese !== order.cheese) why.push(order.cheese ? '치즈가 없어요' : '치즈는 안 시켰어요');
+  // 매장 · 포장: 매장에서 먹으면 접시에 담고, 포장이면 포장한다
+  if ((tray.pack === 'togo') !== !!order.togo) why.push(order.togo ? '포장해 달랬어요' : '여기서 먹고 갈 거예요');
   const perfect = made.filter((x) => grade(x.d) === 'perfect').length;
   return { ok: why.length === 0, why, perfect };
 }

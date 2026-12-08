@@ -4,7 +4,7 @@
 //   철판: 버터를 든 채 빈 칸을 톡톡 → 그 칸에 번 위·번 아래·소고기 패티·베이컨 · 튀김기: 치킨·새우 패티·감자튀김·치즈볼 · 음료 기계: 음료·아이스크림
 //   알맞을 때 눌러 꺼내기 (덜 익은 채 꺼내면 보관 접시 → 눌러 다시 굽기) → 야채·치즈 → 포장 → 손님 누르기 (음료·사이드는 쟁반에 같이)
 import {
-  BURGER_TIME, BURGER_SEATS, BUTTER_TAPS, STATIONS, COOK, DONE, VEGS, CUSTOMERS, STACK_MAX, LEVELS,
+  BURGER_TIME, BURGER_SEATS, BUTTER_TAPS, STATIONS, COOK, DONE, VEGS, SAUCES, CUSTOMERS, STACK_MAX, LEVELS,
   grade, gradeName, makeOrder, patienceAt, nextGuestAt, judge, burgerPoints, orderExtras, levelItems, levelStations, levelOf, BURGER_PRIZE_MAX,
 } from '../../shared/burger.js';
 
@@ -36,7 +36,7 @@ function paint(el, kind, d) {
   else { el.querySelector('.bg-cup i').style.height = `${Math.min(100, d * 100)}%`; el.querySelector('.bg-cup').classList.toggle('over', d > DONE.burnt); }
 }
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-const orderIcons = (o) => `${o.patty.map((k) => COOK[k].icon).join('')}${'🥓'.repeat(o.bacon)} ${o.veg.map((id) => VEGS.find((v) => v.id === id).icon).join('')}${o.cheese ? ' 🧀' : ''}${o.drink || o.sides.length ? `<br>＋ ${[o.drink, ...o.sides].filter(Boolean).map((k) => COOK[k].icon).join(' ')}` : ''}`;
+const orderIcons = (o) => `${o.patty.map((k) => COOK[k].icon).join('')}${'🥓'.repeat(o.bacon)} ${o.veg.map((id) => VEGS.find((v) => v.id === id).icon).join('')}${o.cheese ? ' 🧀' : ''}${o.sauce.length ? ` ${o.sauce.map((id) => SAUCES.find((v) => v.id === id).icon).join('')}` : ''}${o.drink || o.sides.length ? `<br>＋ ${[o.drink, ...o.sides].filter(Boolean).map((k) => COOK[k].icon).join(' ')}` : ''}`;
 // 굽기 칸 그림 (덜 익음 · 알맞음 · 딱 좋음 · 알맞음 · 탐)
 const METER = `linear-gradient(90deg, #c9c2b8 0 ${DONE.raw * 100}%, #b9e29a ${DONE.raw * 100}% ${DONE.perfect[0] * 100}%, #4caf50 ${DONE.perfect[0] * 100}% ${DONE.perfect[1] * 100}%, #b9e29a ${DONE.perfect[1] * 100}% ${DONE.burnt * 100}%, #5b3a29 ${DONE.burnt * 100}%)`;
 const BEST_KEY = 'burgerBest'; // 레벨마다 최고 점수 (이 기기에만)
@@ -56,7 +56,7 @@ export function createBurger({ toast, getRoom, setInput }) {
   let guestId = 0;
   let lastLv = 1;
   // 도마(쟁반): 버거 (번 위·아래, 패티, 베이컨, 야채, 치즈) + 옆에 음료·사이드. 만든 것: { kind, d, butter }
-  const emptyBoard = () => ({ top: null, bot: null, patty: [], bacon: [], drink: null, sides: [], veg: [], cheese: false, wrapped: false });
+  const emptyBoard = () => ({ top: null, bot: null, patty: [], bacon: [], drink: null, sides: [], veg: [], sauce: [], cheese: false, wrapped: false, pack: null }); // pack: 'togo' 포장 · 'here' 접시 (매장)
   const $ = (sel) => root.querySelector(sel);
   const slotEl = (st, i) => root.querySelector(`.bg-slot[data-st="${st}"][data-i="${i}"]`);
 
@@ -83,7 +83,7 @@ export function createBurger({ toast, getRoom, setInput }) {
       <ol>
         <li>🧈 <b>버터</b>를 골라 빈 철판을 톡톡 ${BUTTER_TAPS}번 발라요 (철판에 굽는 것은 모두 버터 바른 칸에서!)</li>
         <li>🍞 <b>번 위·아래</b>, 🥩 <b>패티</b>, 🥓 <b>베이컨</b>을 골라 칸을 눌러 올리고, 막대가 <span class="bg-ok">초록 칸</span>일 때 눌러 꺼내요</li>
-        <li>🥬🧅🧀 <b>주문대로</b> 올리고 📦 <b>포장</b>해서 손님을 눌러 건네요</li>
+        <li>🥬🧅🥒🧀🥫 <b>주문대로</b> 올리고, 🍽 <b>매장</b> 손님은 접시에 담고 🛍 <b>포장</b> 손님은 포장해서 손님을 눌러 건네요</li>
         <li>레벨 2부터는 🛢️ <b>튀김기</b>와 🥤 <b>음료 기계</b>도 써요. 음료는 알맞게 차면 꺼내요 (너무 오래 두면 넘쳐요)</li>
       </ol>
       <div class="bg-levels">${LEVELS.map((L, i) => `<button type="button" class="bg-lv" data-act="start" data-lv="${i + 1}">
@@ -119,8 +119,8 @@ export function createBurger({ toast, getRoom, setInput }) {
         <div class="bg-col bg-boardbox">
           <h4>③ 도마 · 쟁반</h4>
           <div class="bg-board"></div>
-          <div class="bg-tops">${VEGS.filter((v) => L.vegs.includes(v.id)).map((v) => `<button type="button" data-act="veg" data-id="${v.id}">${v.icon} ${v.name}</button>`).join('')}<button type="button" data-act="cheese">🧀 치즈</button></div>
-          <div class="bg-tops"><button type="button" class="bg-wrap" data-act="wrap">📦 포장하기</button><button type="button" data-act="trash">🗑 버리기</button></div>
+          <div class="bg-tops">${VEGS.filter((v) => L.vegs.includes(v.id)).map((v) => `<button type="button" data-act="veg" data-id="${v.id}">${v.icon} ${v.name}</button>`).join('')}<button type="button" data-act="cheese">🧀 치즈</button>${SAUCES.map((v) => `<button type="button" data-act="sauce" data-id="${v.id}">${v.icon} ${v.name}</button>`).join('')}</div>
+          <div class="bg-tops"><button type="button" class="bg-wrap" data-act="wrap" data-pack="here">🍽 접시에 담기</button><button type="button" class="bg-wrap" data-act="wrap" data-pack="togo">📦 포장하기</button><button type="button" data-act="trash">🗑 버리기</button></div>
         </div>
       </div>
       <div class="bg-hint"></div>
@@ -142,7 +142,7 @@ export function createBurger({ toast, getRoom, setInput }) {
       el.className = `bg-seat${c ? '' : ' empty'}${c?.mood ? ` ${c.mood}` : ''}`;
       if (!c) { el.innerHTML = '<small>빈자리</small>'; return; }
       el.innerHTML = `<div class="bg-face">${c.mood === 'happy' ? '😋' : c.mood === 'angry' ? '😡' : c.face}</div>
-        ${c.mood ? `<div class="bg-say">${c.say}</div>` : `<div class="bg-ticket"><div class="bg-icons">${orderIcons(c.order)}</div><div class="bg-req">"${c.order.note || '기본으로 주세요'}"</div></div>`}
+        ${c.mood ? `<div class="bg-say">${c.say}</div>` : `<div class="bg-ticket"><div class="bg-pack ${c.order.togo ? 'togo' : 'here'}">${c.order.togo ? '🛍 포장' : '🍽 매장'}</div><div class="bg-icons">${orderIcons(c.order)}</div><div class="bg-req">"${c.order.note || '기본으로 주세요'}"</div></div>`}
         <div class="bg-wait"><i></i></div>`;
     });
   }
@@ -166,7 +166,7 @@ export function createBurger({ toast, getRoom, setInput }) {
     const c = g.guests.find((q) => q.seat === seat && !q.mood);
     if (!c) return;
     const b = g.board;
-    if (!b.wrapped) { toast(b.top || b.bot ? '📦 포장하기를 눌러 포장한 다음 건네요' : '🍔 먼저 버거를 만들어요'); return; }
+    if (!b.wrapped) { toast(b.top || b.bot ? '🍽 접시에 담거나 📦 포장한 다음 건네요' : '🍔 먼저 버거를 만들어요'); return; }
     const r = judge(c.order, b);
     g.board = emptyBoard();
     renderBoard();
@@ -240,7 +240,7 @@ export function createBurger({ toast, getRoom, setInput }) {
   function noRoom(s) {
     const c = COOK[s.kind];
     if (c.part === 'drink') return '🥤 쟁반에 이미 음료가 있어요';
-    if (g.board.wrapped && c.part !== 'side') return '📦 포장한 버거를 먼저 손님에게 건네요';
+    if (g.board.wrapped && c.part !== 'side') return '🍔 다 만든 버거를 먼저 손님에게 건네요';
     return c.part === 'bun' ? `도마에 이미 ${c.name}${c.ga} 있어요` : `${c.name}${c.eun} ${STACK_MAX}개까지 놓아요`;
   }
   // 꺼내기: 덜 된 것은 보관 접시로 (접시를 눌러 다시 한다), 도마에 못 놓아도 보관 접시로 (접시에서는 더 익지 않는다)
@@ -294,12 +294,14 @@ export function createBurger({ toast, getRoom, setInput }) {
     const b = g.board;
     const el = $('.bg-board');
     let burger;
-    if (b.wrapped) burger = '<div class="bg-box">🍔<small>포장 완료!</small></div>';
+    if (b.wrapped) burger = b.pack === 'togo' ? '<div class="bg-box">🍔<small>📦 포장 완료!</small></div>' : '<div class="bg-box plate">🍔<small>🍽 접시에 담았어요</small></div>';
     else {
       const parts = [];
       if (b.top) parts.push(`<div class="bg-l bun-top" style="background:${cookColor('top', b.top.d)}"></div>`);
       if (b.veg.includes('lettuce')) parts.push('<div class="bg-l lettuce"></div>');
       if (b.veg.includes('onion')) parts.push('<div class="bg-l onion"></div>');
+      for (const id of b.sauce) parts.push(`<div class="bg-l sauce ${id}"></div>`);
+      if (b.veg.includes('pickle')) parts.push('<div class="bg-l pickle"><i></i><i></i><i></i></div>');
       if (b.veg.includes('tomato')) parts.push('<div class="bg-l tomato"></div>');
       if (b.cheese) parts.push('<div class="bg-l cheese"></div>');
       for (const x of [...b.bacon].reverse()) parts.push(`<div class="bg-l bacon" style="background:${cookColor('bacon', x.d)}"></div>`);
@@ -311,6 +313,7 @@ export function createBurger({ toast, getRoom, setInput }) {
     el.innerHTML = `${burger}${extras.length ? `<div class="bg-extras">${extras.map((x) => `<span class="bg-x" title="${COOK[x.kind].name}">${COOK[x.kind].icon}<small>${gradeName(x.kind, grade(x.d))}</small></span>`).join('')}</div>` : ''}`;
     root.querySelectorAll('[data-act="veg"]').forEach((x) => x.classList.toggle('on', b.veg.includes(x.dataset.id)));
     $('[data-act="cheese"]').classList.toggle('on', b.cheese);
+    root.querySelectorAll('[data-act="sauce"]').forEach((x) => x.classList.toggle('on', b.sauce.includes(x.dataset.id)));
     hint();
   }
   // 다음에 할 일 알려 주기 (처음 하는 친구도 따라 할 수 있게)
@@ -319,12 +322,12 @@ export function createBurger({ toast, getRoom, setInput }) {
     const missing = !b.top || !b.bot || !b.patty.length;
     const busy = Object.values(g.st).some((a) => a.some(Boolean));
     let h;
-    if (b.wrapped) h = g.lv > 1 ? '📦 손님을 눌러 건네요 (주문에 음료·사이드가 있으면 쟁반에 먼저 놓아요)' : '📦 기다리는 손님을 눌러 건네요';
+    if (b.wrapped) h = g.lv > 1 ? `${b.pack === 'togo' ? '📦' : '🍽'} 손님을 눌러 건네요 (주문에 음료·사이드가 있으면 쟁반에 먼저 놓아요)` : `${b.pack === 'togo' ? '📦' : '🍽'} 기다리는 손님을 눌러 건네요`;
     else if (g.hand === 'butter') h = `🧈 빈 철판을 톡톡 ${BUTTER_TAPS}번 눌러 버터를 발라요`;
     else if (g.hand) { const c = COOK[g.hand]; h = `${c.icon} ${STATIONS[c.st].put}${c.st === 'grill' ? '을' : '를'} 눌러 ${c.name}${c.eul} 올려요`; }
     else if (g.tray.some((s) => grade(s.d) === 'raw')) h = '📥 덜 된 것은 보관 접시를 눌러 다시 해요 (철판은 버터 바른 빈 칸이 있어야 해요)';
     else if (missing) h = busy ? '🔥 막대가 초록 칸이면 눌러 꺼내요. 그동안 빈 칸에 다른 재료도 올려요' : '🧈 버터를 바른 철판에 🍞 번 위 · 🍞 번 아래 · 패티를 올려 구워요';
-    else h = '🥬🧅🧀 주문대로 올리고 📦 포장하기!';
+    else h = '🥬🥒🧀🥫 주문대로 올리고, 🍽 매장 손님은 접시에 · 🛍 포장 손님은 포장!';
     $('.bg-hint').textContent = h;
   }
 
@@ -334,14 +337,15 @@ export function createBurger({ toast, getRoom, setInput }) {
     if (a === 'hand') { g.hand = g.hand === el.dataset.id ? null : el.dataset.id; renderHand(); return; }
     if (a === 'tray') { fromTray(Number(el.dataset.i)); return; }
     if (a === 'slot') { const st = el.dataset.st; const i = Number(el.dataset.i); if (g.st[st][i]) lift(st, i); else useSlot(st, i); return; }
-    if (a === 'veg' || a === 'cheese') {
+    if (a === 'veg' || a === 'sauce' || a === 'cheese') {
       if (b.wrapped) return;
       if (a === 'cheese') b.cheese = !b.cheese;
-      else { const id = el.dataset.id; b.veg = b.veg.includes(id) ? b.veg.filter((v) => v !== id) : [...b.veg, id]; }
+      else { const id = el.dataset.id; b[a] = b[a].includes(id) ? b[a].filter((v) => v !== id) : [...b[a], id]; }
     } else if (a === 'wrap') {
       if (b.wrapped) return;
-      if (!b.top || !b.bot) { toast('🍞 번 위·아래를 구워 올려야 포장할 수 있어요'); return; }
+      if (!b.top || !b.bot) { toast('🍞 번 위·아래를 구워 올려야 완성할 수 있어요'); return; }
       b.wrapped = true;
+      b.pack = el.dataset.pack;
     } else if (a === 'trash') g.board = emptyBoard();
     else if (a === 'give') { give(Number(el.dataset.seat)); return; }
     else return;

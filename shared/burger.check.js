@@ -18,8 +18,8 @@ for (const [k, c] of Object.entries(COOK)) {
 
 // 철판 것은 버터를 바르고 구운 것 (butter), 튀김·음료는 버터 없음
 const m = (kind, d = 0.7) => ({ kind, d, butter: STATIONS[COOK[kind].st].butter === true });
-const order = { patty: ['beef', 'chicken'], bacon: 1, veg: ['lettuce'], cheese: true, drink: 'cola', sides: ['fries'], note: '' };
-const good = { top: m('top'), bot: m('bot', 0.5), patty: [m('chicken'), m('beef')], bacon: [m('bacon')], drink: m('cola'), sides: [m('fries')], veg: ['lettuce'], cheese: true };
+const order = { patty: ['beef', 'chicken'], bacon: 1, veg: ['lettuce'], sauce: ['ketchup'], cheese: true, drink: 'cola', sides: ['fries'], togo: false, note: '' };
+const good = { top: m('top'), bot: m('bot', 0.5), patty: [m('chicken'), m('beef')], bacon: [m('bacon')], drink: m('cola'), sides: [m('fries')], veg: ['lettuce'], sauce: ['ketchup'], cheese: true, pack: 'here' };
 const j = judge(order, good);
 assert.ok(j.ok, j.why.join());
 assert.equal(j.perfect, 6);
@@ -44,6 +44,11 @@ wrong({ sides: [m('fries'), m('fries')] }, '감자튀김은 1개예요');
 wrong({ veg: ['lettuce', 'onion'] }, '양파는 빼');
 wrong({ veg: [] }, '양상추가 없어요');
 wrong({ cheese: false }, '치즈가 없어요');
+wrong({ veg: ['lettuce', 'pickle'] }, '피클은 빼');
+wrong({ sauce: [] }, '케첩이 없어요');
+wrong({ sauce: ['ketchup', 'mayo'] }, '마요네즈는 빼');
+wrong({ pack: 'togo' }, '여기서 먹고 갈 거예요');
+assert.ok(judge({ ...order, togo: true }, good).why.includes('포장해 달랬어요'));
 assert.ok(judge({ ...order, drink: null }, good).why.includes('음료는 안 시켰어요'));
 
 // 레벨: 주문은 그 레벨 재료로만 · 늘 만들 수 있는 것
