@@ -624,9 +624,9 @@ export const EQUIPMENT = {
   swordShield: { label: '검 + 방패', right: sword, left: shield, carry: [-0.5, 0] },
   woodSword: { label: '목검', right: woodSword, carry: [-0.5, 0] },
   // 기사 2차 무기: 오른손 목검 + 왼손 나무 방패. as: 목검 동작을 그대로 쓴다 (목검 동작이 목검으로 바꿔 쥐지 않게, villager.js setAction)
-  // guardL: 들고 다닐 때 왼팔 자세 (관절.축 → 각도). 팔꿈치를 앞으로 꺾어 아래팔을 몸 앞에 두고, carryL 로 손을 돌려 방패 면이 앞을 보게
-  knightSword: { label: '숲지기의 검과 방패', right: woodSword, left: woodShield, carry: [-0.5, 0], carryL: [0, 0, -0.7], as: 'woodSword',
-    guardL: { 'shoulderL.rx': -0.35, 'shoulderL.ry': -0.9, 'shoulderL.rz': 0.1, 'elbowL.rx': -1.5, 'handL.ry': 0.5 } },
+  // guardL: 들고 다닐 때 왼팔 자세 (관절.축 → 각도). 팔꿈치를 앞으로 꺾어 아래팔을 몸 앞에 두고, carryL 로 손을 돌려 방패 면이 앞에서 살짝 왼쪽(20° 쯤)을 보게
+  knightSword: { label: '숲지기의 검과 방패', right: woodSword, left: woodShield, carry: [-0.5, 0], carryL: [0, 0, -0.8], as: 'woodSword',
+    guardL: { 'shoulderL.rx': -0.35, 'shoulderL.ry': -0.4, 'shoulderL.rz': 0.1, 'elbowL.rx': -1.5, 'handL.ry': 0.5 } },
   dagger: { label: '나무 단검', right: dagger, carry: [0.5, 0] }, // 역수: 날이 아래팔을 따라 뒤 위로 눕는다
   // 활은 시위가 팔 뒤쪽(몸 뒤 안쪽)으로 가게 세워 든다 (carryL: 왼손 소켓 회전을 직접 정함)
   bow: { label: '활', left: bow, back: quiver, carry: [0, 0], carryL: [-0.75, 0.75, 0.2] },
