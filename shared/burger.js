@@ -57,7 +57,7 @@ export function makeOrder(rand = Math.random, t = 0) {
   return { bacon: k.bacon, veg: [...k.veg], cheese: k.cheese, note: k.note };
 }
 // 손님이 기다려 주는 시간 (초): 판이 지날수록 짧아진다
-export const patienceAt = (t) => Math.round(45 - 15 * Math.min(1, t / BURGER_TIME));
+export const patienceAt = (t) => Math.round(80 - 20 * Math.min(1, t / BURGER_TIME)); // 80초 → 끝 무렵 60초 (45→30초는 버터 바르고 굽는 동안 너무 빨리 화냈다)
 // 다음 손님이 오기까지 (초)
 export const nextGuestAt = (t) => Math.max(5, 10 - t / 20);
 

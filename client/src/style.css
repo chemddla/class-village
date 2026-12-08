@@ -816,3 +816,10 @@ body:has(#burger-game:not(.hidden)) #toast { z-index: 60; } /* 주방 화면 위
 .bg-play.holding .bg-slot:not(.has) { outline: 3px dashed #ffc531; outline-offset: -4px; }
 .bg-grease { position: absolute; inset: 14px; border-radius: 10px; background: radial-gradient(#ffe98a, #f5c84a99 60%, transparent 75%); pointer-events: none; }
 .bg-slot:not(.has) small { position: relative; color: #fff; font-weight: 800; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); }
+/* 보관 접시: 도마가 차 있을 때 구운 번·베이컨을 놓아 둔다 (더 익지 않음) */
+.bg-tray { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.bg-plate { height: 54px; border-radius: 50%; background: radial-gradient(#fff 55%, #e7dccb 57%, #fff 70%); box-shadow: 0 2px 0 rgba(74, 59, 42, 0.18); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.bg-plate.has { cursor: pointer; }
+.bg-plate .bg-food { width: 58%; height: 16px; }
+.bg-plate.bacon .bg-food { height: 7px; border-radius: 4px; }
+.bg-plate small { font-size: 10px; font-weight: 800; color: var(--muted); }
