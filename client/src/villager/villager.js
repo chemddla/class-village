@@ -1532,12 +1532,13 @@ function buildBody(root, o, live, detail) {
     // 배 앞 캥거루 주머니 (가슴 로고는 뺐다)
     sector(shirtProf(0.07, 0.0, 0.0025), 0, 0.72, 0.78, flatMat(shade(top, 0.92)), torso, '앞주머니');
   } else if (outfit === 'track') {
-    // 앞지퍼 줄 + 지퍼 손잡이
-    sector(shirtProf(0.216, -0.03, 0.002, 14), 0, 0.032, 0.78, flatMat(accent), torso, '지퍼');
+    // 회색 앞지퍼 줄 + 지퍼 손잡이 하나 (위 끝이 지퍼 자리에 걸려 아래로 늘어진다)
+    sector(shirtProf(0.216, -0.03, 0.002, 14), 0, 0.032, 0.78, flatMat('#a3a3ab'), torso, '지퍼');
     const pull = mesh(new RoundedBoxGeometry(0.008, 0.016, 0.005, 2, 0.002), new THREE.MeshStandardMaterial({ color: '#d9d9de', roughness: 0.3, metalness: 0.6 }), torso, '지퍼손잡이');
-    pull.position.set(0, 0.2 * TY, shirtZ(0.2, 0) + 0.004);
-    // 가슴 왼쪽 작은 배색 패치
-    sector(shirtProf(0.17, 0.15, 0.002, 3), 0.5, 0.12, 0.78, flatMat(accent), torso, '가슴패치');
+    // 가슴 윗면 비탈을 따라 눕힌다: 곧게 세우면 위 끝이 뒤로 물러나는 옷면에서 앞으로 솟아 보인다
+    const pTop = 0.222, pBot = pTop - 0.016 / TY, zT = shirtZ(pTop, 0), zB = shirtZ(pBot, 0);
+    pull.position.set(0, ((pTop + pBot) / 2) * TY, (zT + zB) / 2 + 0.003);
+    pull.rotation.x = Math.atan2(zT - zB, (pTop - pBot) * TY);
   } else if (outfit === 'layered') {
     // 반팔 밑단 아래로 비치는 이너 자락
     mesh(fitTorso(lathe(ty([[0.1095, -0.024], [0.1125, -0.04], [0.1125, -0.048], [0.1065, -0.05], [0.101, -0.04]]), 56, 0.78)), ribMat('trimIn', accent), torso, '이너자락');
@@ -1625,12 +1626,6 @@ function buildBody(root, o, live, detail) {
       if (!style.inner) {
         // 소맷부리 시보리
         mesh(lathe([[rE, -0.058], [rE + 0.0024, -0.062], [rE + 0.0024, -0.0765], [0.0242, -0.0775]], 48), trim, elbow, '소맷부리');
-      }
-      if (outfit === 'track') {
-        // 소매 바깥쪽을 따라 내려오는 배색 줄 (팔꿈치 둘레는 비워 둔다: 휘는 소매 위에서 뜨지 않게)
-        const stripe = flatMat(accent);
-        sector([[rE + 0.0008, -0.062], [0.0248, -0.002]], (s * PI) / 2, 0.42, 1, stripe, arm, '소매줄');
-        sector([[rE + 0.002, -0.058], [rE + 0.0018, -0.03]], (s * PI) / 2, 0.42, 1, stripe, elbow, '소매줄');
       }
     } else {
       // 윗팔~아래팔 한 통: 팔꿈치에서 통째로 휘고, 손목에서 손과 같은 굵기로 끝난다
