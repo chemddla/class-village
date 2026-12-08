@@ -1136,7 +1136,7 @@ function buildProps(group) {
 export const CLOUD_MAT = basic(0xffffff, { vertexColors: true, fog: false }); // 하루 시간에 따라 weather.js 가 색을 바꾼다
 function buildClouds(group) {
   const rand = seeded(77);
-  const shapes = [0.2, 0.6, 1].map((tall) => cumulusGeometry(rand, { tall })); // 낮은 것·보통·높이 솟은 것
+  const shapes = [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1].map((tall) => cumulusGeometry(rand, { tall })); // 낮은 것부터 높이 솟은 것까지 8가지 (3가지면 같은 구름이 되풀이돼 보였다)
   const SPAN = HALF + 55; // 이 범위를 벗어나면 반대편에서 다시 나타남
   const clouds = [];
   const N = 44;
@@ -1146,12 +1146,13 @@ function buildClouds(group) {
     const a = rand() * Math.PI * 2;
     const r = HALF + 10 + rand() * 34; // 섬 바깥쪽 하늘
     const m = new THREE.Object3D();
-    const s = 2.2 + rand() * 2.2;
-    m.scale.set(s, s * (0.8 + rand() * 0.3), s);
+    const s = 1.6 + rand() ** 1.5 * 3.4; // 작은 구름이 많고 큰 구름은 드물게
+    const flat = rand() < 0.3; // 셋 중 하나쯤은 길고 납작하게
+    m.scale.set(s * (flat ? 1.6 : 0.9 + rand() * 0.3), s * (flat ? 0.45 : 0.75 + rand() * 0.4), s * (flat ? 1.2 : 1));
     m.rotation.y = rand() * Math.PI;
     // 카메라가 가장 멀리·높이 빠졌을 때(약 28m)보다도 높게: 내려다볼 때는 화면을 가리지 않는다.
     // 멀리 있는 구름은 둥근 지평선 효과로 내려앉아, 시점을 들면 나무 위 하늘에 보인다
-    m.position.set(Math.cos(a) * r, 30 + rand() * 6, Math.sin(a) * r);
+    m.position.set(Math.cos(a) * r, 30 + rand() * 24, Math.sin(a) * r); // 높이도 제각각: 낮게 깔린 구름부터 높이 뜬 구름까지
     clouds.push({ m, speed: 0.35 + rand() * 0.3, mesh: meshes[i % shapes.length], j: Math.floor(i / shapes.length) });
   }
   for (const mesh of meshes) {
