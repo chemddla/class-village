@@ -10,6 +10,7 @@ import {
 import { LOOT_BY_ID, dgBoxDiff } from '../../shared/loot.js';
 import { CRAFT_BY_ID } from '../../shared/ages.js';
 import { buildPortal } from './portal.js';
+import { cumulusGeometry, WIND, windGust } from './clouds.js';
 import { drawFossil } from './fossil-art.js';
 import {
   toon, windToon, swayToon, reedToon, basic, paint, vertexColorToon, addOutline, TIME, instancedCells, cullCells, cullMesh, tiled, gridGeometry, indexedNormals, curveDrop, TREE_TALL, CURVE, VIEW,
@@ -1130,65 +1131,43 @@ function buildProps(group) {
   }
 }
 
-// 하늘의 뭉게구름: 공 몇 개를 겹쳐 밑을 납작하게 누른 폭신한 구름이 마을 둘레 높은 곳에서 천천히 흘러감
-// 위는 하얗고 밑은 살짝 푸른 그늘. 멀리 있어도 뿌옇게 묻히지 않게 안개는 받지 않는다
-function cloudGeometry(rand) {
-  const parts = [];
-  const n = 4 + Math.floor(rand() * 3);
-  for (let i = 0; i < n; i++) {
-    const t = n === 1 ? 0 : i / (n - 1) - 0.5; // 가운데가 크고 양 끝이 작게
-    const r = 1.0 - Math.abs(t) * 0.9 + rand() * 0.25;
-    const g = new THREE.SphereGeometry(r, 14, 10).toNonIndexed();
-    g.deleteAttribute('uv');
-    parts.push(g.translate(t * 3.2, r * 0.35 + rand() * 0.2, (rand() - 0.5) * 1.0));
-  }
-  const g = mergeGeometries(parts);
-  const pos = g.attributes.position;
-  const col = new Float32Array(pos.count * 3);
-  const top = new THREE.Color(0xffffff);
-  const under = new THREE.Color(0xd6e4f2);
-  const c = new THREE.Color();
-  for (let i = 0; i < pos.count; i++) {
-    let y = pos.getY(i);
-    if (y < 0.1) pos.setY(i, 0.1 + (y - 0.1) * 0.25); // 밑면을 납작하게
-    y = pos.getY(i);
-    c.copy(under).lerp(top, THREE.MathUtils.clamp((y + 0.1) / 0.9, 0, 1));
-    col.set([c.r, c.g, c.b], i * 3);
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.computeVertexNormals();
-  return g;
-}
-
+// 하늘의 뭉게구름: 덩이를 겹겹이 뭉친 폭신한 구름(client/src/clouds.js cumulusGeometry)이 마을 둘레 높은 곳에서 천천히 흘러감
+// 위는 하얗고 밑은 푸른 그늘. 멀리 있어도 뿌옇게 묻히지 않게 안개는 받지 않는다
 export const CLOUD_MAT = basic(0xffffff, { vertexColors: true, fog: false }); // 하루 시간에 따라 weather.js 가 색을 바꾼다
 function buildClouds(group) {
   const rand = seeded(77);
-  const shapes = [0, 1, 2].map(() => cloudGeometry(rand));
+  const shapes = [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1].map((tall) => cumulusGeometry(rand, { tall })); // 낮은 것부터 높이 솟은 것까지 8가지 (3가지면 같은 구름이 되풀이돼 보였다)
   const SPAN = HALF + 55; // 이 범위를 벗어나면 반대편에서 다시 나타남
   const clouds = [];
   const N = 44;
-  // 모양(3가지)마다 한 덩어리로: 구름은 화면 밖이어도 늘 그리므로(아래 frustumCulled) 하나씩 두면 장면마다 그리기 44번이 든다
+  // 모양마다 한 덩어리로: 구름은 화면 밖이어도 늘 그리므로(아래 frustumCulled) 하나씩 두면 장면마다 그리기 44번이 든다
   const meshes = shapes.map((geo, k) => new THREE.InstancedMesh(geo, CLOUD_MAT, Math.ceil((N - k) / shapes.length)));
   for (let i = 0; i < N; i++) {
     const a = rand() * Math.PI * 2;
     const r = HALF + 10 + rand() * 34; // 섬 바깥쪽 하늘
     const m = new THREE.Object3D();
-    const s = 2.2 + rand() * 2.2;
-    m.scale.set(s, s * (0.8 + rand() * 0.3), s);
+    const s = 1.6 + rand() ** 1.5 * 3.4; // 작은 구름이 많고 큰 구름은 드물게
+    const flat = rand() < 0.3; // 셋 중 하나쯤은 길고 납작하게
+    m.scale.set(s * (flat ? 1.6 : 0.9 + rand() * 0.3), s * (flat ? 0.45 : 0.75 + rand() * 0.4), s * (flat ? 1.2 : 1));
     m.rotation.y = rand() * Math.PI;
     // 카메라가 가장 멀리·높이 빠졌을 때(약 28m)보다도 높게: 내려다볼 때는 화면을 가리지 않는다.
     // 멀리 있는 구름은 둥근 지평선 효과로 내려앉아, 시점을 들면 나무 위 하늘에 보인다
-    m.position.set(Math.cos(a) * r, 30 + rand() * 6, Math.sin(a) * r);
-    clouds.push({ m, speed: 0.35 + rand() * 0.3, mesh: meshes[i % shapes.length], j: Math.floor(i / shapes.length) });
+    m.position.set(Math.cos(a) * r, 30 + rand() * 24, Math.sin(a) * r); // 높이도 제각각: 낮게 깔린 구름부터 높이 뜬 구름까지
+    clouds.push({ m, pace: 0.4 + rand() * 0.25, mesh: meshes[i % shapes.length], j: Math.floor(i / shapes.length) });
   }
   for (const mesh of meshes) {
     mesh.frustumCulled = false; // 둥근 지평선 효과로 실제 그려지는 자리가 달라서
     group.add(mesh);
   }
+  // 바람(client/src/clouds.js WIND)을 따라 하늘 구름과 같은 쪽으로 천천히 흘러간다. 가까워 빨라 보이므로 하늘 구름보다 느리게
+  const wrap = (v) => (v > SPAN ? v - SPAN * 2 : v < -SPAN ? v + SPAN * 2 : v);
+  let t = 0;
   return (dt) => {
+    t += dt;
+    const v = WIND.speed * windGust(t) * dt;
     for (const c of clouds) {
-      c.m.position.x += c.speed * dt;
-      if (c.m.position.x > SPAN) c.m.position.x -= SPAN * 2;
+      c.m.position.x = wrap(c.m.position.x + WIND.x * v * c.pace);
+      c.m.position.z = wrap(c.m.position.z + WIND.z * v * c.pace);
       c.m.updateMatrix();
       c.mesh.setMatrixAt(c.j, c.m.matrix);
     }
