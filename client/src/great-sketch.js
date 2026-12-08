@@ -128,8 +128,8 @@ function greatC() {
 // 시안 A·B·C (돌·쇠·돌 박은 나무) 는 고르지 않았다 (2026-12-08): 기본 무기는 나무 대검으로 · 두 손으로 쥐고 칼끝을 아래로 (참고 그림)
 // → equipment.js greatSword. 여기서는 그것을 서기·옆모습·걷기로 나란히 본다
 const CANDS = [
-  { id: 'greatSword', label: '서 있을 때', sub: '두 손으로 쥐고 칼끝은 앞 아래로', act: 'idle', turn: 0.5 },
-  { id: 'greatSword', label: '옆에서', sub: '왼 허리 앞에서 오른쪽 앞 땅 쪽으로', act: 'idle', turn: 1.5 },
+  { id: 'greatSword', label: '서 있을 때', sub: '두 손으로 쥐고 칼끝은 오른쪽 뒤 아래로', act: 'idle', turn: 0.5 },
+  { id: 'greatSword', label: '옆에서', sub: '오른 허리에서 칼끝은 뒤 아래로', act: 'idle', turn: 1.5 },
   { id: 'greatSword', label: '걸을 때', sub: '쥔 채로 걷기', act: 'walk', turn: -0.4 },
 ];
 const LEGACY = { greatA, greatB, greatC }; // 지난 시안 (?old=1 이면 옆에 세워 둠)
