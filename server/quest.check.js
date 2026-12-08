@@ -1,7 +1,7 @@
 // 강타 스킬 퀘스트 검사: node server/quest.check.js
 import assert from 'node:assert/strict';
-import { questKill, questRun, questMana, questDie, checkQuest, questClearAll } from './shop.js';
-import { levelOf, SKILL_QUESTS, PASSIVE_QUESTS, TUT_STEPS, skillOf } from '../shared/world.js';
+import { questKill, questRun, questMana, questDie, checkQuest, questClearAll, tutTo } from './shop.js';
+import { levelOf, SKILL_QUESTS, PASSIVE_QUESTS, TUT_STEPS, TUT_REWARDS, skillOf } from '../shared/world.js';
 import { cannotMake, RECIPE_BY_ID } from '../shared/shop.js';
 
 const xpAt = (lv) => { let x = 0; while (levelOf(x).lv < lv) x += 10; return x; };
@@ -109,7 +109,7 @@ assert.match(cannotMake(RECIPE_BY_ID.staff, { ...c, job: '', lv: 9 }), /Lv 10/);
 const become = (x) => (job) => { x.job = job; x.pk = 0; }; // 배운 강타는 직업 강타로 남는다
 const qa = { xp: xpAt(5), job: '', own: '', sk: '', qk: 0, pk: 0, tut: 3 };
 assert.deepEqual(questClearAll(qa, become(qa), 'warrior'), ['튜토리얼', '강타 스킬'], 'Lv5: 튜토리얼과 강타만 (전직은 아직)');
-assert.equal(qa.tut, TUT_STEPS);
+assert.ok(qa.tut < TUT_STEPS && TUT_REWARDS[qa.tut][1] > levelOf(qa.xp).lv, '튜토리얼은 레벨이 모자란 단계에서 멈춤');
 assert.equal(qa.sk, 'strike');
 assert.deepEqual(questClearAll(qa, become(qa), 'warrior'), [], '다시 하면 깰 것이 없음');
 const qb = { xp: xpAt(16), job: '', own: '', sk: '', qk: 0, pk: 0, tut: TUT_STEPS };
@@ -118,4 +118,22 @@ assert.equal(qb.job, 'archer');
 assert.equal(qb.sk, 'strike,hawkEye', '강타(관통 화살)도 남음');
 const qc = { xp: xpAt(12), job: 'thief', own: '', sk: '', qk: 0, pk: 0, tut: TUT_STEPS };
 assert.deepEqual(questClearAll(qc, become(qc)), ['올려베기 스킬'], '전직한 도적: 올려베기 퀘스트');
+// 튜토리얼: 화면이 끝까지 넘겨도 레벨이 모자란 단계에서 멈춤
+const tz = { xp: 0, tut: 0, job: '', sk: '', qk: 0, pk: 0 };
+tutTo(tz, TUT_STEPS);
+assert.ok(tz.tut > 0 && tz.tut < TUT_STEPS && levelOf(tz.xp).lv < TUT_REWARDS[tz.tut][1]);
+// 튜토리얼을 따라가면 Lv 20: 'Lv N 되기' 단계마다 튜토리얼 경험치만으로는 닿지 않아 사냥이 들고 (건너뛰지 않음), 마지막 단계가 Lv 20
+{
+  const at = (L) => { let x = 0; while (levelOf(x).lv < L) x += 10; return x; };
+  let x = 0;
+  let hunt = 0;
+  let top = 1; // 지금까지 나온 가장 높은 단계 레벨: 이보다 높으면 'Lv N 되기' 단계
+  for (const [i, [r, lv]] of TUT_REWARDS.entries()) {
+    if (lv > top) { top = lv; assert.ok(levelOf(x).lv < lv, `튜토리얼 ${i + 1}단계(Lv ${lv})는 튜토리얼 경험치만으로 닿으면 안 됨`); hunt += at(lv) - x; x = at(lv); }
+    x += r;
+  }
+  assert.equal(TUT_REWARDS.at(-1)[1], 20);
+  assert.ok(levelOf(x).lv >= 20);
+  console.log(`튜토리얼 ${TUT_STEPS}단계: 튜토리얼 경험치 ${x - hunt} · 사냥·생활로 ${hunt}`);
+}
 console.log('quest.check: ok');

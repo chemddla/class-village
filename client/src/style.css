@@ -552,7 +552,7 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 #tutorial .tut-label em { margin-left: auto; font-style: normal; font-size: 11px; color: #5c9a35; }
 #tutorial h4 { margin: 4px 0; font-size: 14px; }
 #tutorial p { margin: 0; font-size: 13px; line-height: 1.45; }
-#tutorial .tut-dots { display: flex; gap: 4px; }
+#tutorial .tut-dots { display: flex; gap: 2px; } /* 단계가 40개 넘어 칸 사이를 좁힌다 */
 #tutorial .tut-dots i { flex: 1; height: 4px; border-radius: 99px; background: #efe5d2; }
 #tutorial .tut-dots i.done { background: #9fd27a; }
 #tutorial .tut-dots i.now { background: #ffc14d; }
