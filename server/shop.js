@@ -3,7 +3,8 @@
 //   학생 → 서버  sell: [물건 id, 개수] · buy: [상품 id, 개수] · make: 만들 것 id (작업장 터의 작업대) · toolBroke: 도구 이름 (다 닳아 부서짐)
 //                tut: 튜토리얼에서 다 한 단계 수 (저장만 한다)
 //   서버 → 학생  sold: [물건 id, 개수, 받은 C] · bought: [상품 id, 개수, 쓴 C] · made: 만든 것 id · shopNo: 못 한 까닭
-import { fromCm, levelOf, SKILLS, SKILL_QUESTS, strikeQuest, skillOf, PASSIVE_LV, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, upList } from '../shared/world.js';
+import { fromCm, levelOf, SKILLS, SKILL_QUESTS, strikeQuest, skillOf, PASSIVE_LV, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, upList, JOB2, job2Open, job2Options } from '../shared/world.js';
+import { job2Complete } from './job2.js';
 import { SHOP_COUNTER, WORKBENCH, SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText } from '../shared/shop.js';
 import { pickMat, buildLevel } from '../shared/ages.js';
 
@@ -67,7 +68,7 @@ export function questDie(p) {
   if (openPassive(p)?.by === 'streak') { p.pk = 0; crumbs.delete(p); }
 }
 
-// 테스트 서버 /quest: 지금 레벨에 열린 퀘스트를 모두 깬다 (튜토리얼 · 강타 · 전직 · 직업 패시브)
+// 테스트 서버 /quest: 지금 레벨에 열린 퀘스트를 모두 깬다 (튜토리얼 · 강타 · 전직 · 직업 패시브 · 2차 전직)
 // becomeJob(job): 전직 (index.js 의 바로 전직과 같게) · pickJob: 아직 모험가로 Lv10 이 넘었을 때 고를 직업
 // 돌려줌: 깬 퀘스트 이름들
 export function questClearAll(p, becomeJob, pickJob) {
@@ -77,6 +78,10 @@ export function questClearAll(p, becomeJob, pickJob) {
   if (questOpen(p, 'strike')) { p.qk = SKILL_QUESTS.strike.n; learn(p, 'strike'); done.push(`${skillOf('strike', p.job).name} 스킬`); }
   if (!p.job && lv() >= JOB_LEVEL && pickJob) { becomeJob(pickJob); done.push('전직'); }
   for (let id = nextPassive(p); questOpen(p, id); id = nextPassive(p)) { learnPassive(p, id); done.push(`${SKILLS[id].name} 스킬`); } // 지금 레벨에 열린 패시브를 차례대로 모두
+  if (job2Open(p.job, lv(), p.j2)) { // 2차 전직: 진행 중인 갈래, 안 골랐으면 아무 갈래나
+    const opts = job2Options(p.job);
+    if (!job2Complete(p, p.jq || opts[Math.floor(Math.random() * opts.length)])) done.push(`${JOB2[p.j2].name} 2차 전직`);
+  }
   return done;
 }
 

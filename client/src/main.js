@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Client, getStateCallbacks } from 'colyseus.js';
 import {
   ANIM, COLORS, TOOLS, STONE_UP, weaponAtk, mergeLook, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
-  ARROW, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FRUIT_NAMES, FRUIT_HEAL, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, statsOf, abilitiesOf, defCut, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS,
+  ARROW, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FRUIT_NAMES, FRUIT_HEAL, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, statsOf, abilitiesOf, defCut, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle,
   SKILLS, SKILL_TYPES, SKILL_QUESTS, PASSIVE_LV, passiveId, passiveIds, skillOf, strikeQuest, inStrike, inWhirl, inGale, knowsSkill as knowsSkillOf, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, PICK_FLOWER_REACH, FLOWERS_GONE, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
   BUILT_HOOK, BRIDGE, RIVER_HALF_WIDTH, riverCenterZ, GIFT_TIERS, giftTier, PLOTS, FURN_BENCH, HOUSE_LOTS, HOUSE_LOT, FIELD, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
 } from '../../shared/world.js';
@@ -558,6 +558,12 @@ function useMana(n) {
 // 경험치 줄: 오르면 머리 위에 +XP, 레벨이 오르면 알려 준다 (prev 가 없으면 처음 들어온 것)
 let myXp = 0;
 let myJob = ''; // 직업 (서버가 정함, 비어 있으면 모험가)
+// 2차 전직 (서버 Player.j2 · jq · js · jn, server/job2.js): 2차 직업 · 진행 중인 갈래 · 단계 · 지금 단계에 쌓은 양
+let myJ2 = '';
+let myJq = '';
+let myJs = 0;
+let myJn = 0;
+let job2QuitAsk = false; // 퀘스트 창에서 '포기하기'를 한 번 눌러 되묻는 중
 let mySkills = []; // 배운 스킬 id (서버 Player.sk: 스킬 퀘스트를 깨면 생기고, 모험가 스킬은 전직하면 사라짐)
 let myQuestKills = 0; // 강타 스킬 퀘스트: 쓰러뜨린 수 (Player.qk)
 let myPassiveKills = 0; // 직업 패시브 스킬 퀘스트: 지금 퀘스트에 쌓은 양 (Player.pk · 받은 피해·치명타 횟수·준 피해·달린 거리·연달아 잡은 수·치명타 피해·쓴 마나·피한 횟수)
@@ -585,7 +591,8 @@ function showXp(total, prev) {
     toast(lv === JOB_LEVEL && !myJob ? `🎉 Lv ${lv}! 전직 퀘스트가 열렸어요! 작업대에서 직업 무기를 만들어 봐요`
       : lv === SKILLS.strike.lv && !mySkills.includes('strike') ? `🎉 Lv ${lv}! ${mySkill('strike').name} 스킬 퀘스트가 열렸어요! K를 눌러 봐요`
         : jobActive(myJob) && lv === SKILLS[jobActive(myJob)].lv ? (() => { const s = SKILLS[jobActive(myJob)]; return `🎉 Lv ${lv}! ${s.icon} ${s.name} 스킬을 배웠어요! ${weaponList(s)}을 들고 ${slotKey(jobActive(myJob)) ? `${slotKey(jobActive(myJob))}를` : 'K 스킬 창에서 칸을 골라'} 눌러 봐요`; })()
-        : passiveIds(myJob).some((k) => SKILLS[k].lv === lv && !mySkills.includes(k)) ? (() => { const s = SKILLS[passiveIds(myJob).find((k) => SKILLS[k].lv === lv)]; return `🎉 Lv ${lv}! ${s.icon} ${s.name} 패시브 스킬 퀘스트가 열렸어요! J를 눌러 봐요`; })() : `🎉 레벨 업! 이제 Lv ${lv}`);
+        : passiveIds(myJob).some((k) => SKILLS[k].lv === lv && !mySkills.includes(k)) ? (() => { const s = SKILLS[passiveIds(myJob).find((k) => SKILLS[k].lv === lv)]; return `🎉 Lv ${lv}! ${s.icon} ${s.name} 패시브 스킬 퀘스트가 열렸어요! J를 눌러 봐요`; })()
+          : lv === JOB2_LEVEL && job2Open(myJob, lv, myJ2) ? `🎉 Lv ${lv}! 2차 전직 퀘스트가 열렸어요! J 퀘스트 창에서 길을 골라 봐요` : `🎉 레벨 업! 이제 Lv ${lv}`);
     FX.burst('star', 14, me.x, me.groundY + 1.6, me.z, { floor: me.groundY, spread: Math.PI, power: 1 });
   }
 }
@@ -2310,6 +2317,26 @@ function renderQuests() {
     myJob ? `<p>${JOBS[myJob].name} 전직을 마쳤어요!</p>`
       : lv < JOB_LEVEL ? `<p>🔒 Lv ${JOB_LEVEL}에 열려요.</p>`
         : '<p>작업대에서 목검·활·지팡이·단검 중 하나를 만들면 그 직업으로 전직해요.</p><p>⚠️ 한 번 정하면 바꿀 수 없어요.</p>', 'job');
+  // 2차 전직 퀘스트 (1차 직업 Lv 30: 셋 중 하나를 골라 3단계 · 몇 번이든 포기하고 바꿀 수 있음 · 3단계 무기를 만들면 정해짐)
+  const opts2 = job2Options(myJob);
+  const j2now = JOB2[myJq];
+  const job2Html = !opts2.length ? '' : card(!!myJ2, '🌟 2차 전직 퀘스트', myJ2 ? '완료' : j2now ? `${j2now.name} ${myJs} / ${j2now.steps.length}단계` : `Lv ${JOB2_LEVEL}`,
+    myJ2 ? `<p>${JOB2[myJ2].icon} ${JOB2[myJ2].name} 2차 전직을 마쳤어요! (${JOB2[myJ2].hold})</p><p>특성 · ${JOB2[myJ2].trait}: ${JOB2[myJ2].traitDesc}</p>`
+      : lv < JOB2_LEVEL ? `<p>🔒 Lv ${JOB2_LEVEL}에 열려요. ${opts2.map((k) => `${JOB2[k].icon} ${JOB2[k].name}`).join(' · ')} 중 하나를 골라요.</p>`
+        : !j2now ? `<p>셋 중 하나를 골라 3단계를 마치면 2차 전직해요. 도중에 몇 번이든 포기하고 다른 길로 바꿀 수 있어요.</p>${opts2.map((k) => {
+          const J = JOB2[k];
+          return `<div class="job2-opt"><b>${J.icon} ${J.name}</b> <small>${J.hold}</small><p>${J.look}</p><p class="inv-help">특성 · ${J.trait}: ${J.traitDesc}</p>`
+            + `<ul class="quest-steps">${J.steps.map((st, i) => `<li>${i + 1}. ${st.what}</li>`).join('')}</ul><button type="button" data-job2-pick="${k}">이 길로 가기</button></div>`;
+        }).join('')}`
+          : `<ul class="quest-steps">${j2now.steps.map((st, i) => {
+            const at = i + 1;
+            if (at < myJs) return `<li class="ok">✔ ${st.what}</li>`;
+            if (at > myJs) return `<li>🔒 ${st.what}</li>`;
+            return `<li>▶ <b>${st.what}</b>${st.by === 'make' ? '<small>무기 제작법은 깊은 숲 재료가 생기면 작업대에 열려요. 만들면 2차 전직이 정해져요</small>'
+              : `${st.n > 1 ? `<b> ${Math.min(myJn, st.n)} / ${st.n}</b>${bar(myJn, st.n)}` : ''}<small>${st.tip}</small>`}</li>`;
+          }).join('')}</ul>`
+            + (job2QuitAsk ? '<p>⚠️ 지금까지 한 것이 사라져요. 정말 포기할까요?</p><button type="button" class="job2-quit" data-job2-quit="yes">포기하기</button> <button type="button" data-job2-quit="no">계속하기</button>'
+              : '<button type="button" class="job2-quit" data-job2-quit="ask">포기하고 다른 길 고르기</button>'));
   // 우리 집 꾸미기 퀘스트 (첫 오두막을 지으면 열림)
   const myHome = homeList.get(myLot)?.home;
   const homeOpen = !!myHome && homeQuestOpen(myHome);
@@ -2330,9 +2357,18 @@ function renderQuests() {
         + `<small>보상: 경험치 +${d.xp} · ${fmtC(d.c)} · ${itemName(d.it)} ${d.m}개</small>`
         + (done && !d.ok ? `<button type="button" data-daily-claim="${i}">🎁 보상 받기</button>` : '') + '</li>';
     }).join('')}</ul><p class="inv-help">자정이 지나면 새 퀘스트가 나와요. 도구가 많을수록 여러 가지가 나와요.</p>`);
-  questPanel.innerHTML = `<h3>📜 퀘스트 <small>(J)</small></h3>${dailyHtml}${tutHtml}${homeHtml}${skillHtml}${jobHtml}${passiveHtml}`;
+  questPanel.innerHTML = `<h3>📜 퀘스트 <small>(J)</small></h3>${dailyHtml}${tutHtml}${homeHtml}${skillHtml}${jobHtml}${job2Html}${passiveHtml}`;
   const again = questPanel.querySelector('[data-tut-again]');
   if (again) again.onclick = () => { tutSkipped = false; store.set(sessionStorage, 'tutSkip', '0'); renderTut(); };
+  for (const b of questPanel.querySelectorAll('[data-job2-pick]')) b.onclick = () => room?.send('job2Pick', b.dataset.job2Pick);
+  for (const b of questPanel.querySelectorAll('[data-job2-quit]')) {
+    b.onclick = () => {
+      const a = b.dataset.job2Quit;
+      if (a === 'yes') room?.send('job2Quit');
+      job2QuitAsk = a === 'ask';
+      renderQuests();
+    };
+  }
   for (const b of questPanel.querySelectorAll('[data-daily-claim]')) b.onclick = () => room?.send('dailyClaim', Number(b.dataset.dailyClaim));
   for (const b of questPanel.querySelectorAll('[data-guide]')) b.onclick = () => setGuide(guideQuest === b.dataset.guide ? '' : b.dataset.guide);
 }
@@ -2449,7 +2485,7 @@ function renderInfo() {
   const tag = (k) => (k === job.main ? '<span class="tag">주</span>' : k === job.sub ? '<span class="tag sub">부</span>' : '');
   const caught = (list) => { const got = list.filter((f) => dex.get(f.id) > 0); return `${got.reduce((n, f) => n + dex.get(f.id), 0)}마리 (${got.length}/${list.length}종)`; };
   infoPanel.innerHTML = `<h3>📋 내 정보 <small>(P)</small></h3>
-    <div class="who">${room?.state.players.get(room.sessionId)?.name ?? ''} <small>Lv ${lv} · ${job.name}</small></div>
+    <div class="who">${room?.state.players.get(room.sessionId)?.name ?? ''} <small>Lv ${lv} · ${jobTitle(myJob, myJ2)}</small></div>
     ${row('경험치', `${xp} / ${need}`)}
     ${myJob ? '' : lv >= JOB_LEVEL ? `<p class="note">⭐ 전직 퀘스트: 작업대에서 직업 무기를 만들면 그 직업이 돼요.<br>한 번 고르면 바꿀 수 없어요. 몽둥이는 사라지고, 강타는 그 직업 스킬(강베기·관통 화살·명상·올려베기)로 바뀌어요.</p>
       <div class="job-pick">${Object.entries(JOBS).filter(([, j]) => j.main).map(([k, j]) => `<button type="button" disabled>${JOB_ICON[k]} ${j.name} · ${WEAPON_NAMES[j.weapon]}<small>${STAT_NAMES[j.main]}·${STAT_NAMES[j.sub]}</small></button>`).join('')}</div>`
@@ -2464,7 +2500,7 @@ function renderInfo() {
     ${row('방어력', `${ab.def.toFixed(1)} <small>(받는 피해 −${Math.round((1 - defCut(ab.def) * ab.hurt) * 100)}%)</small>`)}
     ${row('치명타 확률', pct(ab.crit))}${row('치명타 피해', `${ab.critMult.toFixed(2)}배`)}
     ${row('빗나감', pct(ab.miss))}${row('다시 구르기까지', `${ab.dodgeCool.toFixed(2)}초`)}
-    ${row('패시브', ab.passives.length ? ab.passives.map((ps) => `${ps.icon} ${ps.name} <small>(${ps.effect})</small>`).join('<br>') : `<small>${myJob ? `Lv ${PASSIVE_LV}·25 스킬 퀘스트로 배워요` : `전직한 뒤 Lv ${PASSIVE_LV}·25 스킬 퀘스트로 배워요`}</small>`)}${ab.eva ? row('회피율', pct(ab.eva)) : ''}
+    ${row('패시브', ab.passives.length ? ab.passives.map((ps) => `${ps.icon} ${ps.name} <small>(${ps.effect})</small>`).join('<br>') : `<small>${myJob ? `Lv ${PASSIVE_LV}·25 스킬 퀘스트로 배워요` : `전직한 뒤 Lv ${PASSIVE_LV}·25 스킬 퀘스트로 배워요`}</small>`)}${JOB2[myJ2] ? row('2차 특성', `${JOB2[myJ2].icon} ${JOB2[myJ2].trait} <small>(${JOB2[myJ2].traitDesc} · 아직 준비 중)</small>`) : ''}${ab.eva ? row('회피율', pct(ab.eva)) : ''}
     <h4>생활</h4>
     ${row('🐟 낚은 물고기', caught(FISH))}${row('🦋 잡은 곤충', caught(BUGS))}`;
 }
@@ -4067,6 +4103,22 @@ function attach(r) {
         local.cuffed = v;
         if (v) { me?.say('친구를 너무 많이 때려서 1분 동안 수갑! 🔒', 4); toast('🔒 친구를 너무 많이 때려서 1분 동안 움직일 수 없어요'); }
       });
+      // 2차 전직 퀘스트: 고름 · 포기 · 단계 · 쌓은 양 · 정해짐
+      $(p).listen('jq', (v, prev) => {
+        myJq = v ?? '';
+        job2QuitAsk = false;
+        if (prev !== undefined && v && JOB2[v]) toast(`${JOB2[v].icon} ${JOB2[v].name}의 길을 골랐어요! J 퀘스트 창에서 할 일을 봐요`);
+        else if (prev && !v && !p.j2) toast('2차 전직 퀘스트를 포기했어요. 다른 길을 골라 봐요');
+        renderQuests();
+      });
+      $(p).listen('js', (v) => { myJs = v ?? 0; renderQuests(); });
+      $(p).listen('jn', (v) => { myJn = v ?? 0; renderQuests(); });
+      $(p).listen('j2', (v, prev) => {
+        myJ2 = v ?? '';
+        if (prev !== undefined && v && JOB2[v]) toast(`✨ ${JOB2[v].icon} ${JOB2[v].name}가 됐어요! (${jobTitle(myJob, v)})`);
+        renderInfo();
+        renderQuests();
+      });
       $(p).listen('job', (v, prev) => {
         myJob = v ?? '';
         if (!slotsChosen) skillSlots[1] = jobActive(myJob); // 칸을 고른 적 없으면 S 는 직업 스킬
@@ -4489,6 +4541,11 @@ function attach(r) {
     saveDura();
     setArrows(ARROW.max);
     toast('🧰 무기를 포함한 도구를 하나씩 모두 받았어요');
+  });
+  r.onMessage('job2No', (why) => toast(`🔒 ${why}`));
+  r.onMessage('job2Step', ([id, at, xp] = []) => { // 2차 전직 퀘스트 한 단계를 마침
+    const J = JOB2[id];
+    if (J) toast(`📜 ${J.name} ${at}단계 완료! 경험치 +${xp}${J.steps[at] ? ` · 다음: ${J.steps[at].what}` : ''}`);
   });
   r.onMessage('questAll', ({ done = [], bad } = {}) => { // 테스트 서버 /quest
     toast(bad ? `'${bad}'는 없는 직업이에요. /quest warrior · archer · wizard · thief`

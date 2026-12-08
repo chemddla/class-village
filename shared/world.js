@@ -405,6 +405,44 @@ export function strikeQuest(job) {
   const j = job && STRIKE_JOBS[job];
   return j ? { ...q, need: JOBS[job].weapon, needName: j.needName } : q;
 }
+// ── 2차 전직 (docs/2차_전직_설계.md) ──
+// 1차 직업(base)으로 JOB2_LEVEL 이 되면 퀘스트가 열린다. 갈래 하나를 골라(Player.jq) 단계(Player.js)를 차례로 깬다
+//   1·2단계: 그 직업다운 일을 n 만큼 (Player.jn 이 센다) · 3단계: 작업대에서 그 직업 무기 만들기 → 2차 직업(Player.j2)이 정해지고 못 바꾼다
+//   도중에는 몇 번이든 포기하고 다른 갈래로 바꿀 수 있다 (쌓은 것은 사라진다). Player.job 은 1차 직업 그대로 둔다
+// steps[i]: by 무엇을 세는지 · n 얼마나 · what 할 일 · tip 도움말 · xp 그 단계를 마치면 받는 경험치
+//   tank 파티로 잡은 숲 몬스터 중 내가 가장 많이 맞은 것 · boss 물감통 대장을 잡을 때 끝까지 쓰러지지 않음
+//   chain 8초 안에 이어서 쓰러뜨린 수(끊기면 처음부터) · kinds 정한 몬스터 · multi 한 번 휘둘러 셋 이상 맞힘 · make 작업대에서 무기 만들기
+// 세기는 깊은 숲 몬스터·보스·재료가 생기면 잇는다 (지금은 틀만: 시험 서버 /job2 next 로 단계를 넘긴다)
+export const JOB2_LEVEL = 30;
+export const JOB2 = {
+  knight: { base: 'warrior', name: '기사', icon: '🛡️', weapon: '숲지기의 검과 방패', hold: '한손검 + 방패', look: '앞에서 막아 주는 사람. 덜 아프게, 오래 버텨요',
+    trait: '방패 막기', traitDesc: '앞에서 오는 몬스터 공격을 25% 확률로 방패로 막아 피해를 30%만 받아요',
+    steps: [
+      { by: 'tank', n: 30, xp: 1500, what: '앞장서기: 파티로 숲 몬스터를 잡을 때 내가 가장 많이 맞기', tip: '파티 친구보다 앞에 서서 몬스터 공격을 받아 내요. 그 몬스터를 쓰러뜨리면 쌓여요' },
+      { by: 'boss', n: 1, xp: 2500, what: '끝까지 지키기: 물감통 대장을 쓰러뜨릴 때 한 번도 쓰러지지 않기', tip: '깊은 숲 개울가의 물감통 대장과 싸우는 동안 쓰러지면 다시 도전해요' },
+      { by: 'make', n: 1, what: '작업대에서 숲지기의 검과 방패 만들기' },
+    ] },
+  dual: { base: 'warrior', name: '쌍검사', icon: '⚔️', weapon: '쌍둥이 검', hold: '양손에 검', look: '빠르게 몰아치는 사람. 작은 피해를 많이, 연달아',
+    trait: '몰아치기', traitDesc: '같은 몬스터를 쉬지 않고 맞히면 한 대마다 피해가 3%씩, 최대 30%까지 세져요',
+    steps: [
+      { by: 'chain', n: 15, gap: 8, xp: 1500, what: '쉬지 않는 칼날: 8초 안에 다음 몬스터를 쓰러뜨리며 15마리 잇기', tip: '몬스터를 쓰러뜨리고 8초 안에 다음 몬스터를 쓰러뜨려야 이어져요. 끊기거나 쓰러지면 처음부터' },
+      { by: 'kinds', kinds: ['dotori', 'bandi'], n: 40, xp: 2500, what: '날쌘 놈 잡기: 도토리 다람쥐·반딧불이 40마리', tip: '깊은 숲에서 가장 잘 피하는 두 몬스터예요' },
+      { by: 'make', n: 1, what: '작업대에서 쌍둥이 검 만들기' },
+    ] },
+  great: { base: 'warrior', name: '대검사', icon: '🗡️', weapon: '바윗돌 대검', hold: '두손 대검', look: '한 방이 묵직한 사람. 느리지만 넓고 세게',
+    trait: '묵직한 날', traitDesc: '몬스터 방어력의 30%를 무시하고 베고, 맞은 몬스터는 잠깐 움찔해요',
+    steps: [
+      { by: 'multi', n: 20, min: 3, xp: 1500, what: '한 번에 여럿: 한 번 휘둘러 숲 몬스터 셋 이상 맞히기 20번', tip: '몬스터가 모인 곳에서 크게 휘둘러요. 기본 공격·강베기·회전베기 모두 쳐요' },
+      { by: 'kinds', kinds: ['gosum', 'saseum'], n: 35, xp: 2500, what: '단단한 껍질 부수기: 가시 고슴도치·큰 사슴벌레 35마리', tip: '깊은 숲에서 가장 단단한 두 몬스터예요. 파티로 잡으면 더 빨라요' },
+      { by: 'make', n: 1, what: '작업대에서 바윗돌 대검 만들기' },
+    ] },
+};
+// 그 1차 직업이 고를 수 있는 2차 직업 id 들 (없으면 빈 목록: 아직 전사만)
+export const job2Options = (job) => (job ? Object.keys(JOB2).filter((k) => JOB2[k].base === job) : []);
+// 2차 전직 퀘스트가 열렸는지 (1차 직업 · 레벨 · 아직 2차가 아님)
+export const job2Open = (job, lv, j2 = '') => !j2 && lv >= JOB2_LEVEL && job2Options(job).length > 0;
+// 직업 이름 (2차가 있으면 '전사 › 기사')
+export const jobTitle = (job, j2 = '') => `${(JOBS[job] ?? JOBS['']).name}${JOB2[j2] ? ` › ${JOB2[j2].name}` : ''}`;
 // 회전베기에 맞는지: 도는 사람 둘레 SKILLS.whirl.radius m 안이면 어느 쪽이든 맞는다
 export const inWhirl = (ax, az, bx, bz) => Math.hypot(bx - ax, bz - az) <= SKILLS.whirl.radius;
 // 질풍베기에 맞았는지: 다 내달린 자리(a, 보는 쪽 rot)에서 지나온 길 len m 를 거슬러, 길 옆 SKILLS.gale.width m 안 (앞으로는 0.9m 더)

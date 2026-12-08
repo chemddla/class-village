@@ -9,7 +9,7 @@ import {
   ANIM, ANIM_MAX, TOOLS, ARROW, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook, mergeLook, BALLOON, balloonPath, balloonAt, rollGift, rollGiftTier, giftTier, giftId,
   WORLD, WOODS, STONES, FRUITS, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, FLOWER_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind,
   FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, SEEDS, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
-  PORTALS, PORTAL, portalArrive, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
+  PORTALS, PORTAL, portalArrive, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, JOB2, JOB2_LEVEL, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
 } from '../shared/world.js';
 import { setupBugs } from './bugs.js';
 import { setupCats } from './cats.js';
@@ -21,6 +21,7 @@ import { setupDaily } from './daily.js';
 import { cleanDaily } from '../shared/daily.js';
 import { setupShop, hasTool, TUT_MAX, questKill, questRun, questMana, questDie, questClearAll, skillList } from './shop.js';
 import { setupParty } from './party.js';
+import { setupJob2, job2Next, job2Complete, job2Clear } from './job2.js';
 import { setupRace } from './race.js';
 import { setupDuel } from './duel.js';
 import { setupBurger } from './burger.js';
@@ -113,6 +114,10 @@ const Player = schema({
   sk: 'string', // 배운 스킬 id 를 쉼표로 ('strike'). 스킬 퀘스트를 깨면 배우고, 강타는 전직하면 직업 강타로 바뀐다 (server/shop.js · shared/world.js skillOf)
   bl: 'uint8', // 인벤토리 가방 Lv (0 = 처음 가방). 작업장에서 다음 Lv 가방을 만들면 오르고 가방 칸이 는다 (shared/shop.js bagSlots)
   qk: 'uint8', // 강타 스킬 퀘스트: 퀘스트 레벨 몬스터를 쓰러뜨린 수 (SKILL_QUESTS)
+  j2: 'string', // 2차 직업 (shared/world.js JOB2 열쇠, 비어 있으면 아직). 2차 전직 퀘스트 마지막 단계에 무기를 만들면 정해지고 못 바꾼다 (server/job2.js)
+  jq: 'string', // 2차 전직 퀘스트: 진행 중인 갈래 (JOB2 열쇠, 비어 있으면 안 고름). 포기하면 비운다
+  js: 'uint8', // 2차 전직 퀘스트: 진행 중인 단계 (1~3, 0 = 안 고름)
+  jn: 'uint16', // 2차 전직 퀘스트: 지금 단계에 쌓은 양
   pk: 'uint16', // 직업 패시브 스킬 퀘스트: 지금 퀘스트에 쌓은 양 (PASSIVE_QUESTS, 전직한 뒤 Lv 15·25 패시브를 차례대로, 하나를 배우면 0부터)
   tut: 'uint8', // 튜토리얼에서 다 한 단계 수 (client/src/shop.js TUT)
   fps: 'uint8', // 선생님 관찰용 (tools/observe.js): 화면이 10초마다 알려 주는 평균 FPS · 가장 느린 0.5초의 FPS · 가장 긴 장면(×10ms) · 화질
@@ -336,6 +341,7 @@ class VillageRoom extends Room {
     this.party = setupParty(this); // 파티: 들판에서 만들기·초대·탈퇴·해체·추방, 파티원 자리, 파티 사냥 보너스 (server/party.js)
     this.dungeon = setupDungeon(this); // 들판 던전 · 애기곰의 숲길 (server/dungeon.js)
     setupDaily(this); // 일일 퀘스트 (server/daily.js)
+    this.job2 = setupJob2(this); // 2차 전직 퀘스트: 갈래 고르기·포기 (server/job2.js)
     setupShop(this); // 상점: 팔기·사기 (처음에는 아무 장비도 없이 시작해 튜토리얼대로 번 돈으로 산다) // 마을 공동 건설 (체험 마을은 모든 공사가 열려 있다)
     // 학생마다 지금 움직이는 빠르기 (곤충이 놀라는지 볼 때 씀): 0.4초 넘게 움직임이 없으면 멈춘 것으로 본다
     this.speeds = new Map();
@@ -1225,7 +1231,7 @@ class VillageRoom extends Room {
       if (!p || typeof text !== 'string') return;
       const t = text.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40); // 줄바꿈 등 제어 문자는 뺀다
       if (!t) return;
-      // 실험용 명령 (테스트 서버에서만, 다른 사람에게는 안 보임): /teacher = 돈·재료 가득·가방 칸 끝없이, /building = 집 부품·가구 가득, /equipment = 무기 포함 도구 하나씩, /warrior·/archer·/wizard·/thief = 그 직업으로 바로 전직, /eliminate = 가방 비우기, /level n = 레벨 n 으로, /quest = 지금 레벨의 퀘스트 모두 깨기, /weather 날씨 · /time 하루 시간 = 모두의 날씨·시간 바꾸기
+      // 실험용 명령 (테스트 서버에서만, 다른 사람에게는 안 보임): /teacher = 돈·재료 가득·가방 칸 끝없이, /building = 집 부품·가구 가득, /equipment = 무기 포함 도구 하나씩, /warrior·/archer·/wizard·/thief = 그 직업으로 바로 전직, /knight·/dual·/great = 바로 2차 전직, /job2 next·reset = 2차 전직 퀘스트 한 단계 넘기기·처음부터, /eliminate = 가방 비우기, /level n = 레벨 n 으로, /quest = 지금 레벨의 퀘스트 모두 깨기, /weather 날씨 · /time 하루 시간 = 모두의 날씨·시간 바꾸기
       if (FREE_LOOK && t === '/teacher') {
         p.c = MONEY_MAX;
         p.bl = BAG_INF;
@@ -1239,6 +1245,7 @@ class VillageRoom extends Room {
       if (FREE_LOOK && t === '/equipment') { p.own = ownText(TOOLS); client.send('equipment'); return; } // 무기를 포함한 도구를 하나씩 모두 (화면이 내구도·화살을 새것으로)
       // 바로 전직 (작업대에서 직업 무기를 만든 것과 같게): 몽둥이는 거두고 그 직업 무기를 주고, 다른 직업 스킬은 뺀다. 스텟은 레벨·직업으로 다시 계산된다
       const becomeJob = (job) => {
+        if (p.job !== job) job2Clear(p); // 2차 전직도 처음부터
         p.job = job;
         p.own = ownText([...ownList(p.own).filter((k) => k !== 'club'), JOBS[job].weapon]);
         p.sk = skillList(p.sk).filter((k) => k === 'strike' || SKILLS[k]?.job === job).join(','); // 강타는 직업 강타로 바뀌어 남는다
@@ -1246,6 +1253,17 @@ class VillageRoom extends Room {
       };
       const jobCmd = FREE_LOOK && Object.hasOwn(JOB_CMD, t) && JOB_CMD[t];
       if (jobCmd) { becomeJob(jobCmd); return; }
+      // 바로 2차 전직: /knight · /dual · /great (전사가 아니면 전사로, Lv30 이 안 되면 Lv30 으로 올린 뒤 그 갈래를 끝까지)
+      const job2Cmd = FREE_LOOK && t.match(/^\/(\w+)$/)?.[1];
+      if (job2Cmd && Object.hasOwn(JOB2, job2Cmd)) {
+        if (p.job !== JOB2[job2Cmd].base) becomeJob(JOB2[job2Cmd].base);
+        if (levelOf(p.xp).lv < JOB2_LEVEL) p.xp = 50 * JOB2_LEVEL * (JOB2_LEVEL - 1);
+        if (p.j2 !== job2Cmd) { job2Clear(p); job2Complete(p, job2Cmd); }
+        return;
+      }
+      // 2차 전직 시험: /job2 next = 지금 단계를 바로 마침 · /job2 reset = 2차 전직을 처음부터 (2차 직업도 지움)
+      if (FREE_LOOK && t === '/job2 next') { const at = job2Next(p); if (at && !p.j2) this.job2.tell(client, p, at); return; } // 무기 단계를 넘기면 화면이 j2 를 듣고 2차 직업 알림만
+      if (FREE_LOOK && t === '/job2 reset') { job2Clear(p); return; }
       // /quest = 지금 레벨에 열린 퀘스트를 모두 깸 (튜토리얼·강타·전직·패시브). 전직은 /quest warrior 처럼 직업을 고를 수 있고, 안 고르면 아무 직업이나
       const questCmd = FREE_LOOK && t.match(/^\/quest(?: (\S+))?$/);
       if (questCmd) {
@@ -1661,7 +1679,7 @@ class VillageRoom extends Room {
     const who = p && this.who?.get(sessionId);
     if (!who) return;
     classes.storeSave(this.classCode || '_guest', who.id, {
-      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, sk: p.sk, qk: p.qk, pk: p.pk, bl: p.bl, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq,
+      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, sk: p.sk, qk: p.qk, pk: p.pk, j2: p.j2, jq: p.jq, js: p.js, jn: p.jn, bl: p.bl, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq,
     });
   }
   saveAll() {
@@ -1684,6 +1702,12 @@ class VillageRoom extends Room {
     p.sk = skillList(save.sk).join(',');
     p.qk = n(save.qk, 255);
     p.pk = n(save.pk, 65535);
+    // 2차 전직: 1차 직업에 맞는 갈래만 받는다 (아니면 처음부터)
+    const j2ok = (k) => typeof k === 'string' && Object.hasOwn(JOB2, k) && JOB2[k].base === p.job;
+    p.j2 = j2ok(save.j2) ? save.j2 : '';
+    p.jq = !p.j2 && j2ok(save.jq) ? save.jq : '';
+    p.js = p.jq ? Math.max(1, Math.min(JOB2[p.jq].steps.length, n(save.js, 255))) : 0;
+    p.jn = p.jq ? n(save.jn, 65535) : 0;
     p.bl = FREE_LOOK && save.bl === BAG_INF ? BAG_INF : n(save.bl, 7); // 끝없는 가방은 테스트 서버에서만
     // 색은 들어올 때 입장 화면에서 고른 것을 그대로 쓴다 (저장한 색은 나중에 다른 기기에서 처음 들어올 때 쓰려고 남겨 둠)
     if (FREE_LOOK && typeof save.look === 'string' && save.look.length > 2 && !p.look.length) p.look = cleanLook(safeJson(save.look));
@@ -1738,6 +1762,10 @@ class VillageRoom extends Room {
     p.sk = '';
     p.qk = 0;
     p.pk = 0;
+    p.j2 = '';
+    p.jq = '';
+    p.js = 0;
+    p.jn = 0;
     p.bl = 0;
     { // 체험 학생은 이름이 곧 저장 열쇠
       const id = auth.guest ? `n:${p.name}` : auth.id;

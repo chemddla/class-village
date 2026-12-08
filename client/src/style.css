@@ -816,3 +816,8 @@ body:has(#burger-game:not(.hidden)) #toast { z-index: 60; } /* 주방 화면 위
 .bg-play.holding .bg-slot:not(.has) { outline: 3px dashed #ffc531; outline-offset: -4px; }
 .bg-grease { position: absolute; inset: 14px; border-radius: 10px; background: radial-gradient(#ffe98a, #f5c84a99 60%, transparent 75%); pointer-events: none; }
 .bg-slot:not(.has) small { position: relative; color: #fff; font-weight: 800; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); }
+/* 2차 전직 퀘스트 카드: 고를 갈래 셋 · 포기 단추 */
+.job2-opt { margin: 8px 0 4px; padding: 8px 10px; border-radius: 10px; background: #fff; box-shadow: inset 0 0 0 2px #eee3cf; }
+.job2-opt b { font-size: 14px; }
+.job2-opt small { color: var(--muted); font-weight: 700; }
+.quest-card button.job2-quit { background: #fff; color: #b54a2a; border: 2px solid #f0b39f; padding: 3px 9px; }
