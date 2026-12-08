@@ -102,13 +102,14 @@ const ACTS = {
   [ANIM.DAGGER_AIR]: 'daggerAir', [ANIM.DAGGER_SLAM]: 'daggerSlam', [ANIM.DAGGER_DASH]: 'daggerDash', [ANIM.DAGGER_AIR2]: 'daggerAir2', [ANIM.DAGGER5]: 'daggerStab5', [ANIM.DAGGER_DASH2]: 'daggerDash2',
   [ANIM.STRIKE_CLUB]: 'clubStrike', [ANIM.STRIKE_SWORD]: 'swordStrike', [ANIM.STRIKE_DAGGER]: 'daggerStrike', [ANIM.STRIKE_BOW]: 'bowStrike', [ANIM.STRIKE_BOW_SHOT]: 'bowStrikeShot', [ANIM.STRIKE_STAFF]: 'staffMeditate', // 강타 스킬
   [ANIM.WHIRL]: 'swordWhirl', // 회전베기 (전사 스킬)
+  [ANIM.TWIN1]: 'twinSlash1', [ANIM.TWIN2]: 'twinSlash2', [ANIM.TWIN_STRIKE]: 'twinStrike', [ANIM.TWIN_WHIRL]: 'twinWhirl', [ANIM.TWIN_AIR]: 'twinAir', [ANIM.TWIN_SLAM]: 'twinSlam', [ANIM.TWIN_DASH]: 'twinDash', // 쌍검사 (2차 전직, villager/dual-actions.js)
   [ANIM.VOLLEY]: 'bowVolley', // 연사 (궁수 스킬)
   [ANIM.GALE]: 'daggerGale', // 질풍베기 (도적 스킬)
   [ANIM.FIREBALL]: 'staffFireball', // 파이어볼 (마법사 스킬)
   [ANIM.TALK]: 'talk', [ANIM.NOD]: 'nod', // 이야기하기 · 들으며 끄덕이기 (고양이 NPC 끼리)
 };
 // 앞 동작을 이어받는 동작: 뛰어오른 도중의 공중 공격은 점프가 흐른 만큼 지난 자리에서 시작해 높이가 끊기지 않는다
-const CONTINUES = { [ANIM.SMASH_AIR]: ANIM.JUMP, [ANIM.SMASH_SLAM]: ANIM.FLIP, [ANIM.SLASH_AIR]: ANIM.JUMP, [ANIM.SLASH_SLAM]: ANIM.FLIP, [ANIM.DAGGER_AIR]: ANIM.JUMP, [ANIM.DAGGER_SLAM]: ANIM.FLIP, [ANIM.DAGGER_AIR2]: ANIM.DAGGER_AIR,
+const CONTINUES = { [ANIM.SMASH_AIR]: ANIM.JUMP, [ANIM.SMASH_SLAM]: ANIM.FLIP, [ANIM.SLASH_AIR]: ANIM.JUMP, [ANIM.SLASH_SLAM]: ANIM.FLIP, [ANIM.TWIN_AIR]: ANIM.JUMP, [ANIM.TWIN_SLAM]: ANIM.FLIP, [ANIM.DAGGER_AIR]: ANIM.JUMP, [ANIM.DAGGER_SLAM]: ANIM.FLIP, [ANIM.DAGGER_AIR2]: ANIM.DAGGER_AIR,
   [ANIM.BOW_AIR]: ANIM.JUMP, [ANIM.BOW_SLAM]: ANIM.FLIP };
 // 반복형은 정해 둔 시간, 쓰러지기는 누운 채 잠시 있다가 일어남
 // 입질 기다리기는 낚시가 끝날 때까지 (main.js 가 다시 이어 줌), 활 조준은 공격키를 뗄 때까지 (main.js 가 끝낸다)
@@ -449,13 +450,13 @@ export class Character {
     // 점프: 도약하는 순간 쭉 늘어나고, 착지하는 순간 납작 → 탄성 복원 + 발밑 먼지
     const cur = this.current;
     const M = this.marks;
-    if (cur === 'jump' || cur === 'clubAir' || cur === 'swordAir' || cur === 'bowAir' || cur === 'daggerAir' || cur === 'daggerAir2') {
+    if (cur === 'jump' || cur === 'clubAir' || cur === 'swordAir' || cur === 'twinAir' || cur === 'bowAir' || cur === 'daggerAir' || cur === 'daggerAir2') {
       // 공격(점프 공격)일 때는 발밑 먼지를 내지 않는다 (그냥 점프만)
       const puff = cur === 'jump';
       if (!M.up && this.actSec >= 0.07) { M.up = 1; this.squash(0.88, 1.15, 0.88); if (puff) this.footPuff(5, 0.7); }
       // 발이 땅에 닿는 순간(진행도 0.78 = 0.74초)에 맞춘다: 더 이르면 아직 공중에서 납작해지고 먼지가 난다
       if (!M.down && this.actSec >= LAND.jump) { M.down = 1; if (puff) this.footPuff(10, 1, true); } // 착지는 먼지만 (몸을 납작하게 튕기면 머리가 출렁인다)
-    } else if (cur === 'flip' || cur === 'clubSlam' || cur === 'swordSlam' || cur === 'bowSlam' || cur === 'daggerSlam') {
+    } else if (cur === 'flip' || cur === 'clubSlam' || cur === 'swordSlam' || cur === 'twinSlam' || cur === 'bowSlam' || cur === 'daggerSlam') {
       const puff = cur === 'flip'; // 공격(더블 점프 공격)일 때는 먼지를 내지 않는다 (그냥 공중제비만)
       if (!M.up) { M.up = 1; this.squash(0.86, 1.18, 0.86); if (puff) FX.burst('dust', 8, this.x, this.groundY + 0.6, this.z, { ring: true, floor: this.groundY, power: 0.8 }); }
       if (puff && !M.down && this.actSec >= (cur === 'bowSlam' ? BOW_SLAM_LAND : cur === 'daggerSlam' ? (this.actStart || 0.2) + DIVE.raise + DIVE.time / DIVE.rate : LAND.flip)) { M.down = 1; this.footPuff(12, 1.2, true); }
@@ -511,7 +512,7 @@ export class Character {
 
     // 상체 기울기: 달릴수록 앞으로 숙이고, 도는 쪽으로 몸을 눕힘 (공중제비 도약 때는 앞으로 확)
     let leanX = run * 0.16 + (cur === 'flip' ? 0.2 * (1 - Math.min(1, this.actSec / 0.5)) : 0);
-    if (ACTS[this.anim] && cur !== 'jump' && cur !== 'flip' && cur !== 'clubDash' && cur !== 'swordDash' && cur !== 'daggerDash' && cur !== 'daggerDash2') leanX = 0; // 생활·공격 동작 중에는 똑바로
+    if (ACTS[this.anim] && cur !== 'jump' && cur !== 'flip' && cur !== 'clubDash' && cur !== 'swordDash' && cur !== 'twinDash' && cur !== 'daggerDash' && cur !== 'daggerDash2') leanX = 0; // 생활·공격 동작 중에는 똑바로
     const leanZ = THREE.MathUtils.clamp(-turn * 0.035, -0.22, 0.22) * run;
     const a = 1 - Math.exp(-dt * 10);
     this.body.rotation.x += (leanX - this.body.rotation.x) * a;

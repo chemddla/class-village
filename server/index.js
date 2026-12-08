@@ -21,7 +21,7 @@ import { setupDaily } from './daily.js';
 import { cleanDaily } from '../shared/daily.js';
 import { setupShop, hasTool, TUT_MAX, questKill, questRun, questMana, questDie, questClearAll, skillList } from './shop.js';
 import { setupParty } from './party.js';
-import { setupJob2, job2Next, job2Complete, job2Clear } from './job2.js';
+import { setupJob2, job2Next, job2Complete, job2Clear, giveJob2Tool } from './job2.js';
 import { setupRace } from './race.js';
 import { setupDuel } from './duel.js';
 import { setupBurger } from './burger.js';
@@ -1259,10 +1259,12 @@ class VillageRoom extends Room {
         if (p.job !== JOB2[job2Cmd].base) becomeJob(JOB2[job2Cmd].base);
         if (levelOf(p.xp).lv < JOB2_LEVEL) p.xp = 50 * JOB2_LEVEL * (JOB2_LEVEL - 1);
         if (p.j2 !== job2Cmd) { job2Clear(p); job2Complete(p, job2Cmd); }
+        giveJob2Tool(p); // 제작법이 아직 없어 시험 명령으로 2차 무기를 받는다 (job2Complete 가 이미 넣었으면 그대로)
+        if (JOB2[p.j2]?.tool) client.send('job2Tool', JOB2[p.j2].tool); // 화면이 새 무기 내구도를 새것으로
         return;
       }
       // 2차 전직 시험: /job2 next = 지금 단계를 바로 마침 · /job2 reset = 2차 전직을 처음부터 (2차 직업도 지움)
-      if (FREE_LOOK && t === '/job2 next') { const at = job2Next(p); if (at && !p.j2) this.job2.tell(client, p, at); return; } // 무기 단계를 넘기면 화면이 j2 를 듣고 2차 직업 알림만
+      if (FREE_LOOK && t === '/job2 next') { const had = p.j2; const at = job2Next(p); if (at && !p.j2) this.job2.tell(client, p, at); if (!had && JOB2[p.j2]?.tool) client.send('job2Tool', JOB2[p.j2].tool); return; } // 무기 단계를 넘기면 화면이 j2 를 듣고 2차 직업 알림만
       if (FREE_LOOK && t === '/job2 reset') { job2Clear(p); return; }
       // /quest = 지금 레벨에 열린 퀘스트를 모두 깸 (튜토리얼·강타·전직·패시브). 전직은 /quest warrior 처럼 직업을 고를 수 있고, 안 고르면 아무 직업이나
       const questCmd = FREE_LOOK && t.match(/^\/quest(?: (\S+))?$/);
@@ -1402,7 +1404,7 @@ class VillageRoom extends Room {
       p.z = cz;
       p.r = r & 255;
       p.a = a >= 0 && a <= ANIM_MAX ? a : 0;
-      p.t = tool >= 0 && tool < TOOLS.length && (canWield(TOOLS[tool], p.job, FREE_LOOK) || (TOOLS[tool] === 'bow' && inArena(x, z))) ? tool : 0; // 활쏘기 대결장에서는 누구나 나무 활 // 전직 전에는 몽둥이만 (남의 화면에도)
+      p.t = tool >= 0 && tool < TOOLS.length && (canWield(TOOLS[tool], p.job, FREE_LOOK, p.j2) || (TOOLS[tool] === 'bow' && inArena(x, z))) ? tool : 0; // 활쏘기 대결장에서는 누구나 나무 활 // 전직 전에는 몽둥이만 (남의 화면에도)
       p.q = Math.max(0, Math.min(ARROW.max, arrows));
       p.s = stamp & 65535;
     });

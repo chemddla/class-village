@@ -4,6 +4,7 @@
 // 부호: 팔·다리 rx < 0 이면 앞으로, 무릎 rx > 0 이면 뒤로 굽힘, 오른팔(R, -x쪽) rz < 0 이면 옆으로 들어 올림.
 import * as THREE from 'three';
 import { BOLT } from '../../../shared/world.js';
+import { dualActions } from './dual-actions.js';
 
 const PI = Math.PI;
 const sm = THREE.MathUtils.smoothstep;
@@ -2454,6 +2455,8 @@ Object.assign(ACTIONS, {
 });
 // 아파함: 맞아서 움찔하는 몸짓은 hit(깜짝)과 같고, 표정만 눈을 질끈 감고 입을 찡그린다 (몽둥이·잠자리채에 맞았을 때)
 ACTIONS.hurt = { ...ACTIONS.hit, duration: 0.75, expression: 'hurt' };
+// 쌍검사(2차 전직) 동작: dual-actions.js
+Object.assign(ACTIONS, dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTIONS }));
 
 // 액션 재생기: 일회성 액션의 진행·타격 콜백·종료를 관리하고, 모든 관절을 lerp로 목표에 붙인다.
 // 액션을 바꿔도 현재 자세에서 목표 자세로 미끄러지듯 넘어간다 (일회성이 끝나면 대기 자세로 돌아감).
