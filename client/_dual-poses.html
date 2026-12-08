@@ -1,0 +1,67 @@
+<!doctype html><html lang="ko"><head><meta charset="UTF-8"><title>쌍검사 동작 시안</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#cfe9f7;font-family:'Malgun Gothic',sans-serif;color:#4a3b2a}canvas{display:block}
+.lb{position:fixed;transform:translate(-50%,0);font-size:13px;font-weight:700;background:#fffaf0dd;padding:2px 8px;border-radius:999px;white-space:nowrap}
+h1{position:fixed;left:12px;top:6px;margin:0;font-size:17px}</style></head>
+<body><h1 id="h"></h1><script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { createVillager, PRESETS } from './src/villager/villager.js';
+import { syncToon } from './src/villager/toon.js';
+import { ACTIONS } from './src/villager/actions.js';
+const q = new URLSearchParams(location.search);
+const name = q.get('a') ?? 'twinSlash1';
+const times = (q.get('t') ?? '0.1,0.25,0.4,0.55,0.7,0.85').split(',').map(Number);
+const view = Number(q.get('rot') ?? 0.5);
+document.getElementById('h').textContent = `${name} (진행도 u)`;
+const W = 1500, H = 560;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#cfe9f7');
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.add(new THREE.HemisphereLight(0xdbeeff, 0xffe8d6, 0.75));
+const sun = new THREE.DirectionalLight('#fff1e0', 1.6); sun.position.set(1, 2, 3); scene.add(sun);
+const cam = new THREE.PerspectiveCamera(22, W / H, 0.1, 60);
+const GAP = 3; cam.position.set(0, 0.75, 6.4); cam.lookAt(0, 0.6, 0);
+// 시험: ?probe=어깨rx,어깨rz,팔꿈치,손목rx목록(;로) 로 오른팔 자세만 바꿔 본다
+const probe = q.get('probe');
+if (probe) {
+  const [srx, srz, el, hs, hy] = probe.split(',');
+  const hands = hs.split(';').map(Number);
+  hands.forEach((h, i) => { ACTIONS['__p' + i] = { equip: 'twinSword', loop(t, P, fx) { fx.carry = true; P['shoulderR.rx'] = +srx; P['shoulderR.rz'] = +srz; P['elbowR.rx'] = +el; P['handR.rx'] = h; P['handR.ry'] = +(hy ?? 0); P['shoulderL.rx'] = +srx; P['shoulderL.rz'] = -srz; P['elbowL.rx'] = +el; P['handL.rx'] = h; P['handL.ry'] = -(hy ?? 0); } }; });
+}
+const def0 = ACTIONS[name];
+times.forEach((u, i) => {
+  const v = createVillager(PRESETS.boy);
+  const nm = probe ? '__p' + i : name;
+  const def = ACTIONS[nm];
+  v.equip(def.equip ?? 'twinSword');
+  const x = (i - (times.length - 1) / 2) * GAP;
+  v.root.position.set(x, 0, 0);
+  v.root.rotation.y = view;
+  scene.add(v.root);
+  const dt = 1 / 120; let t = 0;
+  const from = q.get('from'); // 이어 치기: from 동작을 at 초만큼 한 뒤 이 동작으로 넘긴다
+  if (from) { v.setAction(from); for (let k = 0; k < Math.round(Number(q.get('at') ?? 0.307) / dt); k++) { t += dt; v.update(t, dt); } }
+  v.setAction(nm);
+  for (let k = 0; k < Math.round((probe ? 1 : u * def.duration) / dt); k++) { t += dt; v.update(t, dt); }
+  syncToon(v.root, true);
+  (window.__vs ??= []).push(v);
+  const el = document.createElement('div'); el.className = 'lb'; el.textContent = probe ? `손목 ${probe.split(',')[3].split(';')[i]}` : `u ${u}${[].concat(def?.hitAt ?? []).some((h) => Math.abs(h - u) < 0.02) ? ' ⚔️' : ''}`;
+  el.style.left = `${(i + 0.5) / times.length * W}px`; el.style.top = `${H - 30}px`; document.body.appendChild(el);
+});
+// 칸마다 카메라를 그 아이 바로 앞에 두고 따로 그린다 (한 카메라로 한꺼번에 그리면 옆 칸 아이는 비스듬히 보여 좌우 대칭이 어긋나 보인다)
+renderer.setScissorTest(true);
+const cw = W / times.length;
+times.forEach((u, i) => {
+  const x = (i - (times.length - 1) / 2) * GAP;
+  const c = new THREE.PerspectiveCamera(22, cw / H, 0.1, 60);
+  c.position.set(x, 0.75, 6.4); c.lookAt(x, 0.6, 0); c.zoom = 1.5; c.updateProjectionMatrix();
+  renderer.setViewport(i * cw, 0, cw, H); renderer.setScissor(i * cw, 0, cw, H);
+  renderer.render(scene, c);
+});
+renderer.setScissorTest(false);
+if (q.has('dbg')) { const r = (x) => x.toFixed(2); const pre = document.createElement('pre'); pre.id = 'dbg'; pre.style.cssText = 'position:fixed;left:10px;top:30px;font-size:15px;background:#fff;margin:0;padding:6px';
+  pre.textContent = window.__vs.map((v) => ['rightSocket', 'leftSocket'].map((s) => { const sk = v.root.getObjectByName(s); const e = sk.children[0].matrixWorld.elements; const l = Math.hypot(e[4], e[5], e[6]); const p = sk.getWorldPosition(new THREE.Vector3()); return `${s[0]} dir ${r(e[4] / l)} ${r(e[5] / l)} ${r(e[6] / l)} pos ${r(p.x - v.root.position.x)} ${r(p.y)} ${r(p.z)}`; }).join(' || ')).join(String.fromCharCode(10));
+  document.body.appendChild(pre); }
+</script></body></html>
