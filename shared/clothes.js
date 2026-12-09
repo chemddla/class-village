@@ -4,7 +4,7 @@
 
 // 자리마다 바꾸는 look 값
 export const SLOTS = {
-  top: { name: '윗옷', keys: ['outfit', 'top', 'accent', 'collar'] },
+  top: { name: '윗옷', keys: ['outfit', 'top', 'accent', 'collar', 'print'] },
   bottom: { name: '하의', keys: ['bottom', 'bottomColor', 'bottomSet'] },
   shoes: { name: '신발', keys: ['shoes', 'shoeStyle'] },
   hat: { name: '모자', keys: ['hat', 'hatColor'] },
@@ -57,6 +57,11 @@ pick(['검은', '하얀', '파란', '빨간', '베이지', '라벤더']).forEach
 add('gl0', 'glasses', '동그란 안경', 150, { glasses: true });
 add('bp0', 'backpack', '책가방', 200, { backpack: true });
 add('cr0', 'crown', '반짝 왕관', 800, { crown: true });
+// 눈사람 굿즈 옷 (shared/snow.js): 가게에서 팔지 않고 눈사람을 만들면 받는다. 가슴에 눈사람 그림 (print)
+const gift = (id, slot, name, look) => list.push({ id, slot, name, price: 0, look, gift: true });
+gift('snowtee', 'top', '눈사람 티', { outfit: 'tee', top: C['하늘색'], print: 'snowman' });
+gift('snowhood', 'top', '눈사람 후드티', { outfit: 'hoodie', top: C['남색'], accent: C['하얀'], print: 'snowman' });
+gift('snowst', 'top', '눈사람 오버핏 반팔', { outfit: 'street', top: C['빨간'], accent: C['하얀'], print: 'snowman' });
 
 export const CLOTHES = list;
 export const CLOTH_BY_ID = Object.fromEntries(list.map((c) => [c.id, c]));
@@ -70,7 +75,7 @@ export function clothesStock(day) {
   const rand = () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const out = [];
   const take = (slots, n) => {
-    const pool = CLOTHES.filter((c) => slots.includes(c.slot) && !out.includes(c.id));
+    const pool = CLOTHES.filter((c) => !c.gift && slots.includes(c.slot) && !out.includes(c.id));
     for (let i = 0; i < n && pool.length; i++) out.push(pool.splice(Math.floor(rand() * pool.length), 1)[0].id);
   };
   take(['top'], 4); take(['bottom'], 2); take(['shoes'], 1); take(['hat'], 1);

@@ -69,6 +69,10 @@ export const FURNITURE = [
   // 들판 던전 보스 애기곰의 부산물로 만드는 가구 (털은 던전 '쉬움'부터, 발톱은 '어려움'부터 나온다)
   { id: 'teddy', icon: '🧸', name: '곰 인형', lv: 5, price: 40, size: [1, 1], cost: { bearfur: 2, fluff: 4 } },
   { id: 'bearrug', icon: '🐻', name: '곰털 깔개', lv: 5, price: 60, size: [2, 2], cost: { bearfur: 4, bearclaw: 1 }, flat: true },
+  // 눈사람 굿즈 (shared/snow.js): 공방에서 만들지 않고 눈사람을 만들면 받는다 (gift)
+  { id: 'snowframe', icon: '🖼️', name: '눈사람 액자', lv: 1, size: [1, 1], wall: true, cost: {}, gift: true },
+  { id: 'snowdoll', icon: '⛄', name: '눈사람 인형', lv: 1, size: [1, 1], cost: {}, gift: true },
+  { id: 'snowglobe', icon: '🔮', name: '눈사람 스노볼', lv: 1, size: [1, 1], cost: {}, gift: true },
 ];
 export const HOLDS = { fossil: FOSSIL_BY_ID, bug: BUG_BY_ID, fish: FISH_BY_ID };
 
@@ -94,7 +98,7 @@ export const CRAFT_MAX = 10; // 한 번에 만드는 개수 끝
 // 만들 수 없는 까닭 ('' = 만들 수 있음): { bag, lv: 가구 공방 레벨, shop: 상점 레벨, money, have: 가방에 든 그 물건 수, bagMax }
 export function cannotCraft(id, n, { bag, lv = 0, shop = 0, money = 0, have = 0, bagMax = 99 }) {
   const it = HOUSE_ITEMS[id];
-  if (!it) return '만들 수 없는 물건이에요';
+  if (!it || it.def.gift) return '만들 수 없는 물건이에요';
   if (it.def.lv > lv) return `가구 공방이 ${lvGa(it.def.lv)} 되면 만들 수 있어요`;
   if (have + n > bagMax) return '가방이 꽉 찼어요. 가방을 조금 비워 봐요';
   const lack = Object.entries(craftCost(id)).filter(([m, k]) => countMat(bag, m) < k * n).map(([m, k]) => `${MATS[m].name} ${k * n - countMat(bag, m)}`);

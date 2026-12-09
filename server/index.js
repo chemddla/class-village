@@ -25,6 +25,7 @@ import { setupJob2, job2Next, job2Complete, job2Clear } from './job2.js';
 import { setupRace } from './race.js';
 import { setupDuel } from './duel.js';
 import { setupBurger } from './burger.js';
+import { setupSnow, Snowman, Snowball } from './snow.js';
 import { setupDungeon } from './dungeon.js';
 import { inDungeon, dgMobOf, dgSlot, forestOpen, dgClearBit, DG_DIFFS, dgArrive, DUNGEONS } from '../shared/dungeon.js';
 import { FOREST_DEEP, FOREST_POND } from '../shared/forest.js';
@@ -129,6 +130,7 @@ const Player = schema({
   pl: 'string', // 가장 긴 '긴 장면': 길이|막은 시간|코드 두 개 (어디서 불렸나:함수@파일:위치:ms)
   pa: 'string', // 평소 장면 평균 (0.1ms 단위, 쉼표로): 계산·그리기·그리기 뒤·장면 밖
   pd: 'string', // 가장 긴 장면의 진단값 (숫자를 쉼표로): 계산·그리기·그리기 뒤·장면 밖 ms, 새 셰이더·텍스처·도형 수, 그리기 횟수, 들판, 메모리 MB
+  sb: 'uint8', // 굴리고 있는 눈덩이 지름 cm (0 = 없음, server/snow.js)
   cuff: 'boolean', // 수갑 (친구를 너무 많이 때린 벌): 찬 동안은 움직이지 못한다
   s: 'uint16', // 이 자리를 보낸 때 (보낸 쪽 시계, 10ms 단위로 1~65535 를 돈다. 0 = 모름): 받는 쪽이 자리 사이 간격을 고르게 잡는 데 쓴다
 }, 'Player');
@@ -201,6 +203,9 @@ const VillageState = schema({
   balloons: { map: Balloon }, // 하늘을 지나가는 선물 풍선 (한 번에 하나)
   plants: { map: Plant }, // 구덩이에 심은 과일·꽃: 번호 → 자리·단계
   fossils: { map: FossilSpot }, // 화석 자리: 번호 → 자리
+  sg: 'uint8', // 땅에 쌓인 눈 0~100 (server/snow.js)
+  snowmen: { map: Snowman }, // 마을에 서 있는 눈사람: 번호 → 자리·크기·녹은 정도
+  snowballs: { map: Snowball }, // 땅에 놓인 눈덩이 (광장·건물 근처에 생겨 찾아가 굴린다)
 }, 'VillageState');
 
 // ── 전송량 측정 ──
@@ -340,6 +345,9 @@ class VillageRoom extends Room {
     this.race = setupRace(this); // 놀이터 · 장애물 달리기 (server/race.js)
     this.duel = setupDuel(this); // 놀이터 · 활쏘기 대결 (server/duel.js)
     this.burger = setupBurger(this); // 놀이터 · 햄버거 가게 (server/burger.js)
+    this.state.snowmen = new MapSchema();
+    this.state.snowballs = new MapSchema();
+    setupSnow(this); // 눈 오는 날 눈사람 만들기 (server/snow.js)
     this.party = setupParty(this); // 파티: 들판에서 만들기·초대·탈퇴·해체·추방, 파티원 자리, 파티 사냥 보너스 (server/party.js)
     this.dungeon = setupDungeon(this); // 들판 던전 · 애기곰의 숲길 (server/dungeon.js)
     setupDaily(this); // 일일 퀘스트 (server/daily.js)
@@ -1234,7 +1242,7 @@ class VillageRoom extends Room {
       if (!p || typeof text !== 'string') return;
       const t = text.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40); // 줄바꿈 등 제어 문자는 뺀다
       if (!t) return;
-      // 실험용 명령 (테스트 서버에서만, 다른 사람에게는 안 보임): /teacher = 돈·재료 가득·가방 칸 끝없이, /building = 집 부품·가구 가득, /equipment = 무기 포함 도구 하나씩, /warrior·/archer·/wizard·/thief = 그 직업으로 바로 전직, /knight·/dual·/great = 바로 2차 전직, /job2 next·reset = 2차 전직 퀘스트 한 단계 넘기기·처음부터, /eliminate = 가방 비우기, /level n = 레벨 n 으로, /town n = 마을 건물을 모두 Lv n 으로, /quest = 퀘스트 모두 깨기(레벨이 모자라면 올림), /weather 날씨 · /time 하루 시간 = 모두의 날씨·시간 바꾸기
+      // 실험용 명령 (테스트 서버에서만, 다른 사람에게는 안 보임): /teacher = 돈·재료 가득·가방 칸 끝없이, /building = 집 부품·가구 가득, /equipment = 무기 포함 도구 하나씩, /warrior·/archer·/wizard·/thief = 그 직업으로 바로 전직, /knight·/dual·/great = 바로 2차 전직, /job2 next·reset = 2차 전직 퀘스트 한 단계 넘기기·처음부터, /eliminate = 가방 비우기, /level n = 레벨 n 으로, /town n = 마을 건물을 모두 Lv n 으로, /quest = 퀘스트 모두 깨기(레벨이 모자라면 올림), /weather 날씨 · /time 하루 시간 = 모두의 날씨·시간 바꾸기, /snow = 눈 오게 하고 땅에 눈을 바로 가득 (눈사람 시험)
       if (FREE_LOOK && t === '/teacher') {
         p.c = MONEY_MAX;
         p.bl = BAG_INF;
@@ -1326,6 +1334,7 @@ class VillageRoom extends Room {
       // 날씨·시간 바꾸기 (테스트 서버): /weather rain|snow|petals|leaves|clear · /time dawn|day|dusk|night (모두에게)
       const wxCmd = FREE_LOOK && t.match(/^\/weather (\w+)$/);
       if (wxCmd && WEATHER_BY_ID[wxCmd[1]]) { this.setWeather(wxCmd[1]); return; }
+      if (FREE_LOOK && t === '/snow') { this.setWeather('snow'); this.fillSnow(); return; } // 눈 오게 하고 땅에 눈을 바로 가득 (눈사람 시험)
       const timeCmd = FREE_LOOK && t.match(/^\/time (\w+)$/);
       if (timeCmd && PHASES.some((ph) => ph.id === timeCmd[1])) { this.setTime(timeCmd[1]); return; }
       if (FREE_LOOK && t === '/eliminate') { p.bag.clear(); return; } // 가방에 든 물건 모두 버림 (도구는 남긴다)
@@ -1822,6 +1831,7 @@ class VillageRoom extends Room {
     p.jn = 0;
     p.dc = 0;
     p.bl = 0;
+    p.sb = 0;
     { // 체험 학생은 이름이 곧 저장 열쇠
       const id = auth.guest ? `n:${p.name}` : auth.id;
       // 같은 학생이 다른 기기·새 탭·새로 고침으로 들어오면 예전 자리를 먼저 저장하고 내보낸다 (저장이 엇갈려 지워지지 않게)
