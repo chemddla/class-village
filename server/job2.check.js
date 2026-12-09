@@ -121,15 +121,14 @@ assert.ok((60 + 18) * WEAPON_MULT.knightSword > 60 + 9, 'Lv30 이면 기사 검�
 assert.deepEqual(K.block, { chance: 0.25, take: 0.3, arc: Math.PI / 3 });
 assert.equal(K.whirlHurt, 0.7);
 assert.ok(K.shove > 1);
-// 강베기·회전베기: 기사 검을 들면 기사 모습, 세기·마나는 그대로 · 목검을 들면 예전 모습
+// 강베기·회전베기: 한손검(목검)을 들었을 때만. 기사가 돼도 기사 검과 방패로는 못 쓴다
 for (const id of ['strike', 'whirl']) {
   const s1 = skillOf(id, 'warrior');
   const s2 = skillOf(id, 'warrior', 'knight');
-  assert.equal(s2.weapons.knightSword, id === 'strike' ? ANIM.STRIKE_KNIGHT : ANIM.WHIRL_KNIGHT, id);
+  assert.deepEqual(Object.keys(s2.weapons), ['woodSword'], `${id} 는 목검만`);
   assert.equal(s2.weapons.woodSword, s1.weapons.woodSword, `${id} 목검 모습은 그대로`);
   assert.equal(s2.power, SKILLS[id].power);
   assert.equal(s2.mp, s1.mp);
-  assert.equal(skillOf(id, 'archer', 'knight').weapons.knightSword, undefined, '다른 직업에는 안 붙음');
 }
 assert.equal(skillOf('strike', 'warrior', 'dual').weapons.knightSword, undefined);
 

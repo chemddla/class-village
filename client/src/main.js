@@ -690,6 +690,13 @@ function getHit(fromX, fromZ, mon = null, id = null) {
     setTimeout(() => { local.revive = true; room?.send('revive'); }, actTime(ANIM.FAINT) * 1000);
     return;
   }
+  if (blocked) { // 기사 방패 막기: 움찔하는 대신 때린 쪽으로 돌아서 방패를 세워 받아 낸다
+    if (local.fishing) stopFishing();
+    local.act = ANIM.BLOCK_KNIGHT;
+    local.actLeft = local.hurt = actTime(ANIM.BLOCK_KNIGHT);
+    me.setPose(me.x, me.z, Math.atan2(fromX - me.x, fromZ - me.z));
+    return;
+  }
   ouch(fromX, fromZ, null, false); // 몬스터에게 맞음: 말풍선은 띄우지 않는다 (잠자리채로 맞을 때만)
 }
 // 기사 강베기 첫 타격: 방패를 앞세워 앞쪽(강타 범위) 몬스터를 밀쳐 낸다. 피해는 없고 둘째 타격(베기)이 2.2배
@@ -4153,10 +4160,16 @@ function attach(r) {
       $(p).listen('jn', (v) => { myJn = v ?? 0; renderQuests(); });
       $(p).listen('j2', (v, prev) => {
         myJ2 = v ?? '';
-        if (prev !== undefined && v && JOB2[v]) toast(`✨ ${JOB2[v].icon} ${JOB2[v].name}가 됐어요! (${jobTitle(myJob, v)})${JOB2[v].tool ? ` 가방에서 ${WEAPON_NAMES[JOB2[v].tool]}를 꺼내 들어 봐요` : ''}`);
+        if (prev !== undefined && v && JOB2[v]) toast(`✨ ${JOB2[v].icon} ${JOB2[v].name}가 됐어요! (${jobTitle(myJob, v)})${JOB2[v].tool ? ` ${WEAPON_NAMES[JOB2[v].tool]}를 손에 들었어요` : ''}`);
         renderInfo();
         renderQuests();
         if (!wieldable(local.equip)) equipTool(0); // 2차 전직을 지워 못 쓰게 된 2차 무기는 내려놓는다
+        // 막 2차 직업이 됐다: 2차 무기를 빈 빠른 칸(없으면 1차 무기 칸)에 넣고 바로 든다. 같은 소식의 own 이 들어온 뒤에 (setTimeout)
+        const tool = prev !== undefined && JOB2[v]?.tool ? TOOLS.indexOf(JOB2[v].tool) : -1;
+        if (tool > 0) setTimeout(() => {
+          if (!quick.some((_, i) => slotItem(i) === tool)) { const e = quick.findIndex((_, i) => slotItem(i) === null); quick[e >= 0 ? e : Math.max(0, quick.indexOf(TOOLS.indexOf(JOBS[myJob]?.weapon)))] = tool; saveQuick(); }
+          equipTool(tool);
+        });
         renderInv(); // 2차 무기를 쥘 수 있게 됨 (가방 칸)
         showCombatBtns();
         renderSkills(); // 강베기·회전베기 설명에 2차 모습

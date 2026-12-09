@@ -74,7 +74,7 @@ export const ANIM = {
   VOLLEY: 85, // 연사 (궁수 Lv 20 스킬): 활을 겨눈 채 시위를 세 번 빠르게 당겼다 놓아 화살 세 발을 잇달아 쏜다
   WHIRL: 84, // 회전베기 (전사 Lv 20 스킬): 목검을 옆으로 쭉 뻗고 팽이처럼 세 바퀴 돌며 둘레를 여러 번 벤다
   TALK: 88, NOD: 89, // 고양이끼리 이야기: 손짓하며 말하기 · 두 손을 모으고 고개를 끄덕이며 듣기
-  STRIKE_KNIGHT: 90, WHIRL_KNIGHT: 91, // 기사(2차 전직) 강베기: 방패로 밀치고 나서 벤다 · 회전베기: 방패를 몸에 붙이고 검만 뻗어 돈다
+  STRIKE_KNIGHT: 90, WHIRL_KNIGHT: 91, BLOCK_KNIGHT: 92, // 기사(2차 전직) 강베기: 방패로 밀치고 나서 벤다 · 회전베기: 방패를 몸에 붙이고 검만 뻗어 돈다 · 방패 막기(특성): 방패를 세워 받아 낸다
   BOW_SHOT2: 78, // 활쏘기 대결 연사: BOW_SHOT 과 번갈아 (같은 동작이 이어지면 새로 쏜 줄 모르므로, 내 화면·친구 화면 모두 한 발마다 화살이 나가게)
 };
 export const ANIM_MAX = Math.max(...Object.values(ANIM));
@@ -449,12 +449,9 @@ export const JOB2 = {
     ] },
 };
 // 2차 직업이 2차 무기를 들고 쓰는 전사 스킬 모습 (세기·마나·대기 시간은 그대로, 동작과 덤 효과만 다르다)
-export const JOB2_SKILLS = {
-  knight: {
-    strike: { anim: ANIM.STRIKE_KNIGHT, desc: '방패를 앞세워 앞쪽 몬스터를 밀쳐 낸 뒤 내리베어요' },
-    whirl: { anim: ANIM.WHIRL_KNIGHT, desc: '방패를 몸에 붙이고 검만 쭉 뻗어 돌아요. 도는 동안 받는 피해가 30% 줄어요' },
-  },
-};
+// 기사는 없음: 강베기·회전베기는 한손검(목검)을 들었을 때만 쓰고, 기사 검과 방패를 들면 못 쓴다 (2026-12-09)
+// (기사 강베기·회전베기 동작 knightStrike·knightWhirl 은 actions.js 에 남겨 둔다)
+export const JOB2_SKILLS = {};
 // 2차 무기 → 그 2차 직업 데이터 (JOB2[…] 에 tool 이 있는 것만)
 export const JOB2_TOOL = Object.fromEntries(Object.values(JOB2).filter((j) => j.tool).map((j) => [j.tool, j]));
 // 그 1차 직업이 고를 수 있는 2차 직업 id 들 (없으면 빈 목록: 아직 전사만)

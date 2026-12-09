@@ -2494,6 +2494,37 @@ export const KNIGHT_BASH = { dur: 0.36, push: [0.08, 0.2], hit: 0.18 }; // 밀�
     },
   };
   // 회전베기 (기사): 목검 회전베기 그대로 돌되, 왼팔은 방패를 가슴 앞에 붙인 채 (도는 동안 받는 피해 −30%, main.js getHit)
+  // 방패 막기 (기사 특성, main.js getHit 에서 막았을 때): 방패를 앞으로 확 세워 받아 내고, 부딪친 힘에 살짝 밀렸다가 버티고 내린다
+  ACTIONS.knightBlock = {
+    duration: 0.6, equip: 'knightSword',
+    fn(u, P, fx) {
+      const t = u * 0.6;
+      fx.shoulderIn = 0; // 팔을 앞으로 들어도 어깨 관절을 몸통 안쪽으로 당기지 않는다 (당기면 위팔이 몸통에 묻혀 어깨가 끊겨 보인다)
+      const w = kf(t, [0, 0.3], [0.07, 1, 'out'], [0.42, 1], [0.6, 0]); // 방패를 세운 정도
+      const push = kf(t, [0, 0.35], [0.08, 0.3], [0.14, -0.25, 'out'], [0.3, 0.05], [0.42, 0]); // 받는 순간 방패가 몸 쪽으로 밀렸다가 되민다
+      shieldFront(P, w, push);
+      const knock = kf(t, [0.08, 0], [0.14, 1, 'out'], [0.36, 0.2], [0.6, 0]); // 부딪친 힘
+      // 다리: 무릎을 굽혀 낮추고 오른다리는 살짝 뒤로 빼 버틴다 (허벅지·종아리 0.1: 오른발도 땅에 닿게 정강이 각을 맞춘다)
+      crouch(P, 0.4 * w);
+      const back = 0.3 * w; // 오른 허벅지를 뒤로
+      const H = 0.2 + P['pelvis.py']; // 엉덩이 높이
+      const shin = Math.acos(Math.min(1, H / 0.1 - Math.cos(back))); // 오른 정강이가 뒤로 누운 각 (세계)
+      P['hipR.rx'] = back;
+      P['kneeR.rx'] = shin - back;
+      P['footR.rx'] = -shin;
+      P['pelvis.pz'] = -0.05 * knock;
+      P['spine.rx'] = 0.3 * w - 0.14 * knock; // 방패 뒤로 몸을 숙였다가 맞는 순간 살짝 젖혀진다
+      P['head.rx'] = 0.18 * w - 0.1 * knock;
+      P['spine.ry'] = -0.3 * w; // 왼 어깨(방패)를 앞으로
+      P['pelvis.ry'] = -0.15 * w;
+      P['head.ry'] = 0.25 * w;
+      // 위팔은 가슴을 가로지르지 않고 앞으로 뻗고(ry 덜 안쪽), 아래팔을 더 접어 방패를 몸 앞에 (shieldFront 보다 덜 안쪽)
+      for (const [k, v] of [['shoulderL.rx', -0.7], ['shoulderL.ry', -0.7], ['shoulderL.rz', 0.7], ['elbowL.rx', -1.3], ['handL.rx', 0], ['handL.ry', 1.2], ['handL.rz', -0.3]]) P[k] = (P[k] ?? 0) * (1 - w) + v * w; // 방패를 다 내리면(w 0) shieldFront 가 값을 안 써 비어 있다
+      P['shoulderR.rx'] = 0.25 * w; // 칼 든 손은 허리 뒤로 살짝 뺀다
+      P['shoulderR.rz'] = -ARM_REST - 0.15 * w;
+      P['elbowR.rx'] = -0.5 * w;
+    },
+  };
   const W = ACTIONS.swordWhirl;
   ACTIONS.knightWhirl = {
     ...W, equip: 'knightSword',

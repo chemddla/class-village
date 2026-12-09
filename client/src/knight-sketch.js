@@ -235,7 +235,7 @@ const people = SHOW.map((c, i) => {
 const labels = SHOW.map((c, i) => {
   const el = document.createElement('div');
   el.className = 'lb';
-  const POSE_NAME = { knightStrike: '강베기 (기사): 방패로 밀치고 베기', knightWhirl: '회전베기 (기사): 방패를 붙이고 돌기' };
+  const POSE_NAME = { knightStrike: '강베기 (기사): 방패로 밀치고 베기', knightWhirl: '회전베기 (기사): 방패를 붙이고 돌기', knightBlock: '방패 막기 (기사 특성)' };
   el.innerHTML = pose !== 'idle' ? `${POSE_NAME[pose] ?? pose}<small>${params.has('at') ? `${params.get('at')}초` : '되풀이'}</small>` : `${c.label}<small>${c.sub}</small>`;
   if (pose !== 'idle' && i !== 1) el.style.display = 'none'; // 동작 그림은 이름표를 가운데 하나만
   document.body.appendChild(el);

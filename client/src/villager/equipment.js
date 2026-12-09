@@ -377,7 +377,7 @@ function woodSword() {
   s.quadraticCurveTo(-0.016, 0.44, -0.005, 0.425);
   s.quadraticCurveTo(0.004, 0.27, 0.0095, 0.048);
   s.closePath();
-  smoothOutline(part(flatBlade(s, 0.008, 0.0025), OAK(), g, '목검날'));
+  smoothOutline(part(flatBlade(s, 0.008, 0.0025), OAK(), g, '목검날')).rotation.y = PI; // 날을 길이 축으로 뒤집어 날이 몸 바깥을 보게
   return grip(g);
 }
 
@@ -627,12 +627,16 @@ export const EQUIPMENT = {
   knightSword: { label: '숲지기의 검과 방패', right: woodSword, left: woodShield, carry: [-0.5, 0], carryL: [0, 0.79, 0], as: 'woodSword',
     // guardL: 들고 다닐 때 왼팔 관절을 이 값으로 (관절.축 → 각도). 팔을 몸에서 조금 떼고 팔꿈치를 꺾어 방패를 몸 왼쪽 앞에 자연스럽게 든다
     // (손목은 곧게, carryL 은 손을 아래팔 둘레로만 돌려 방패 면이 왼쪽 앞을 보게)
-    guardL: { 'shoulderL.rx': -0.16, 'shoulderL.ry': -0.74, 'shoulderL.rz': 0.69, 'elbowL.rx': -1.41, 'handL.rx': 0, 'handL.ry': 0, 'handL.rz': 0 } },
+    guardL: { 'shoulderL.rx': -0.16, 'shoulderL.ry': -0.74, 'shoulderL.rz': 0.69, 'elbowL.rx': -1.7, 'handL.rx': 0, 'handL.ry': 0, 'handL.rz': 0 },
+    // guardAtk: 기본 공격(swordSlash…) 동안 왼팔: 어깨를 옆으로 더 벌려 방패를 몸 왼쪽 옆으로 치워 검이 방패를 지나가지 않게 (목검 공격은 왼팔을 가슴 앞으로 끌어온다)
+    guardAtk: { 'shoulderL.rx': -0.16, 'shoulderL.ry': 0, 'shoulderL.rz': 1.3, 'elbowL.rx': -1.2, 'handL.rx': 0, 'handL.ry': 0, 'handL.rz': 0 } },
   dagger: { label: '나무 단검', right: dagger, carry: [0.5, 0] }, // 역수: 날이 아래팔을 따라 뒤 위로 눕는다
   // 활은 시위가 팔 뒤쪽(몸 뒤 안쪽)으로 가게 세워 든다 (carryL: 왼손 소켓 회전을 직접 정함)
   bow: { label: '활', left: bow, back: quiver, carry: [0, 0], carryL: [-0.75, 0.75, 0.2] },
   staff: { label: '마법 지팡이', right: staff, carry: [-0.3, 0] }, // 끝이 앞을 향하게 (살짝 위로)
 };
+// 방패 팔을 옆으로 치우는(guardAtk) 목검 공격: 기본 공격 1~3타 · 점프 공격 · 더블 점프 공격 · 대시 공격
+const GUARD_ATK = new Set(['swordSlash1', 'swordSlash2', 'swordSlash3', 'swordSlash4', 'swordAir', 'swordSlam', 'swordDash']);
 const CARRY_ACTIONS = new Set(['idle', 'walk', 'run', 'jump', 'flip', 'roll', 'wave', 'cheer']);
 
 // 소켓을 비우고 새 장비를 쥐어 준다
@@ -1356,7 +1360,8 @@ export function updateEquipment(rig, root, fx, t, dt, { equipment, action, arrow
   }
   // 동작이 정한 오른팔 관절 자세 (IK·팔 붙잡기로 덮어쓰기 전): 팔 풀기(settleArm)가 여기로 녹아든다
   // 들고 다니는 동안 왼팔을 장비가 정한 자세로 (기사 방패): 동작이 정한 팔 위에 부드럽게 덮는다
-  const guard = (CARRY_ACTIONS.has(action) || fx.carry) ? EQUIPMENT[equipment]?.guardL : null;
+  // (기본 공격을 먼저 본다: 목검 공격도 fx.carry 를 켜 둔다)
+  const guard = GUARD_ATK.has(action) ? EQUIPMENT[equipment]?.guardAtk : (CARRY_ACTIONS.has(action) || fx.carry) ? EQUIPMENT[equipment]?.guardL : null;
   if (guard) rig.guardPose = guard;
   rig.guardW = (rig.guardW ?? 0) + ((guard ? 1 : 0) - (rig.guardW ?? 0)) * (1 - Math.exp(-10 * dt));
   if (rig.guardW > 0.001 && rig.guardPose) {
