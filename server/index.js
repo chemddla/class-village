@@ -42,6 +42,9 @@ import { verifyGoogle, FIREBASE_PROJECT } from './google-auth.js';
 const PORT = Number(process.env.GAME_PORT || 2567);
 const MAX_CLIENTS = Number(process.env.MAX_CLIENTS || 40);
 // 몬스터 피해 나누기 (monHit·monHurt): 한 번에 믿어 주는 가장 큰 피해 · 이만큼(ms) 안 맞으면 기여도를 잊음 (몬스터 체력도 10초면 다시 참) · 같은 몬스터 두 번 나누기 막는 시간
+// 그래픽 장치 긴 이름에서 알맹이만: 'ANGLE (Samsung …, ANGLE ((Samsung Xclipse 540) on Vulkan 1.3.279), OpenGL ES 3.2)' → 'Samsung Xclipse 540'
+const devShort = (name) => name.replace(/ANGLE|Samsung Electronics Co\. Ltd\.|OpenGL ES [\d.]+|Direct3D\d+.*|D3D11|0x\w+|on Vulkan [\d.]+|\(R\)|\(TM\)/g, '')
+  .replace(/[(),\s]+/g, ' ').replace(/\b(\w+) (?=\1\b)/g, '').trim().slice(0, 40) || '기기 모름';
 const MON_HIT_MAX = 2000;
 // 패시브 퀘스트: 몬스터 공격 피하기는 이만큼(ms) 안에 한 번만 · 쓴 마나는 이만큼(ms) 안에 한 번, 한 번에 이만큼까지만 (화면은 1초마다 모아 보낸다)
 const DODGE_GAP = 250;
@@ -1485,6 +1488,7 @@ class VillageRoom extends Room {
       // 선생님 기록 (관찰 도구 없이도 서버 기록에 남는다): 1분마다 학생별 FPS 를 모으고, 0.3초 넘게 멈춘 장면은 바로 한 줄로
       const s = this.perfLog.get(p.name) ?? { fps: [], low: 255, worst: 0, gq: 0, rtt: [], miss: 0 };
       s.fps.push(fps); s.low = Math.min(s.low, low); s.worst = Math.max(s.worst, hitch); s.gq = gq;
+      s.where = `${p.pd.split(',')[8] === '1' ? '들판' : '마을'} ${p.pd.split(',')[7]}번`; // 마지막으로 알려 온 곳·그리기 횟수
       const ws = client.ref; // 그동안 잰 인터넷 왕복 시간 (watchClose)
       if (ws?.__rtt) { s.rtt.push(...ws.__rtt); s.miss += ws.__miss; ws.__rtt = []; ws.__miss = 0; }
       this.perfLog.set(p.name, s);
@@ -1529,6 +1533,7 @@ class VillageRoom extends Room {
       const n = (v) => Math.max(0, Math.min(999999, Number(v) || 0));
       const s = (v, len) => String(v ?? '').replace(/[^\w ().,/:+-]/g, '').slice(0, len);
       if (m.ev === 'device') {
+        this.devTag.set(p.name, devShort(s(m.name, 120)));
         console.log(`[기기] ${p.name} · 그래픽 ${s(m.name, 120) || '알 수 없음'} · ${s(m.os, 10)} · 화면 ${n(m.w)}x${n(m.h)}x${n(m.dpr).toFixed(2)}`
           + ` · 코어 ${n(m.cores)} · 메모리 ${n(m.mem)}GB${m.low ? ' · 가벼운' : ''}`);
       } else if (m.ev === 'lost') {
@@ -1545,6 +1550,7 @@ class VillageRoom extends Room {
     });
     // 1분마다 학생별 FPS 한 줄 (이름 평균/가장 낮은 0.5초/가장 긴 장면 초, 가벼운 모드는 *)
     this.perfLog = new Map();
+    this.devTag = new Map(); // 학생 이름 → 그래픽 장치 짧은 이름 ([FPS 기기] 줄)
     this.lateShaders = new WeakMap(); // 학생 연결 → 마지막으로 알려 온 늦은 셰이더 수
     this.clock.setInterval(() => { // 방이 닫히면 함께 멈춘다
       if (!this.perfLog.size) return;
@@ -1555,12 +1561,15 @@ class VillageRoom extends Room {
         all.push(...s.rtt);
         missAll += s.miss;
         const net = s.rtt.length ? ` 망${Math.round(s.rtt.reduce((a, b) => a + b, 0) / s.rtt.length)}~${Math.max(...s.rtt)}ms${s.miss ? ` 놓침${s.miss}` : ''}` : '';
-        return { name, avg, text: `${name}${s.gq & 1 ? '*' : ''} ${avg}/${Math.round(s.low)}/${(s.worst / 100).toFixed(1)}s${net}` };
+        return { name, avg, text: `${name}${s.gq & 1 ? '*' : ''} ${avg}/${Math.round(s.low)}/${(s.worst / 100).toFixed(1)}s${net}`,
+          dev: `${this.devTag.get(name) ?? '기기 모름'}${s.gq & 1 ? '*' : ''} ${avg}/${Math.round(s.low)}/${(s.worst / 100).toFixed(1)}s ${s.where}` };
       }).sort((a, b) => a.avg - b.avg);
       // 인터넷 한 줄 요약: 가운데 값이 작은데 화면이 멈췄으면 기기 쪽, 가운데 값·가장 느린 값이 크거나 놓침이 많으면 학교 인터넷 쪽
       all.sort((a, b) => a - b);
       const netSum = all.length ? ` | 인터넷 왕복 가운데 ${all[all.length >> 1]}ms · 가장 느린 ${all[all.length - 1]}ms · 놓침 ${missAll}번` : '';
       console.log(`[FPS 1분] ${rows.length}명 (평균/가장 낮은/가장 긴 멈춤, *가벼운, 망=인터넷 왕복 평균~가장 느린)${netSum}: ${rows.map((r) => r.text).join(' · ')}`);
+      // 같은 줄을 이름 대신 기기로 (서버 상태 보기는 이름을 지우므로, 어느 기기가 느린지는 이 줄로 본다): 기기 평균/가장 낮은/가장 긴 멈춤 곳 그리기 횟수
+      console.log(`[FPS 기기] ${rows.map((r) => r.dev).join(' · ')}`);
       this.perfLog.clear();
     }, 60000);
 

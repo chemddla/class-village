@@ -4122,7 +4122,15 @@ const warmJobs = [
     warmChars.push({ root: g }); // 붙잡아 둔다
     warmCompile(g);
   },
+  // 애기곰 (곰굴 보스·엄마곰 굴 도우미): 털빛 때문에 셰이더 10개를 따로 써서, 던전을 출발할 때 만들면 태블릿 화면이 1초쯤 멈췄다
+  // (2026-12-10 테스트 서버 기록: 늦은 셰이더 50개가 모두 이것). 여기서 한 마리 만들어 준비하고, 준비가 끝나면 버린다 (셰이더는 pinPrograms 가 붙잡는다)
+  () => {
+    const before = new Set(scene.children);
+    warmBear = createAegomBoss(scene, { x: 0, z: 0 });
+    for (const o of scene.children) if (!before.has(o)) { warmCompile(o); o.visible = false; } // compile 은 숨긴 것도 본다
+  },
 ];
+let warmBear = null;
 // 한 번 만든 셰이더는 지우지 않게 붙잡는다: three 는 그 셰이더를 쓰는 재질이 모두 버려지면 셰이더도 지운다.
 // 몬스터 기술 효과·말풍선·나간 친구 캐릭터처럼 만들었다 버리는 것은 다음에 또 나올 때마다 셰이더를 새로 만들어 화면이 멈췄다
 // (2026-12-01 로컬 기록: 똑딱이·연필 낙서가 나올 때마다 셰이더 번호가 새로 붙음). 셰이더는 70개 남짓이라 붙잡아 둬도 메모리는 얼마 안 된다
@@ -4159,6 +4167,8 @@ function warmStep() {
   pinPrograms();
   warm.progs = renderer.info.programs?.length ?? 0;
   for (const c of warmChars) c.root.removeFromParent();
+  warmBear?.dispose();
+  warmBear = null;
   freeWarmTextures();
   performance.mark('warm-done'); // 점검용: 셰이더 미리 준비가 끝난 때
   return false;
