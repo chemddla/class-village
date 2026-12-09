@@ -1,17 +1,17 @@
-// 마을 공동 건설 (서버): 공사 표지판 앞에서 재료를 내면 단계(나무 시대는 건물 레벨 Lv1~5)가 오르고, 마지막 단계를 채우면 그 시대 건물이 완성된다.
-// 들판 보스를 잡고 마을회관이 완성되면 다음 시대가 열린다 (규칙은 shared/ages.js, 설계는 docs/마을_건설_설계.md 2장)
+// 마을 공동 건설 (서버): 공사 표지판 앞에서 재료를 내면 건물 레벨(Lv1~10)이 하나씩 오른다. Lv5 다음은 바로 Lv6 (깊은 숲 재료)
+// (규칙은 shared/ages.js, 설계는 docs/마을_건설_설계.md 2장 · docs/숲_사냥터_설계.md 7-2)
 // 화면과 주고받는 것:
 //   학생 → 서버  give: [건물 id, 재료 묶음, 개수] · craft: [만들 것 'plank'|'stoneblock', 개수]
 //   학생 → 서버  village: 마을 건설 상태 달라고 하기 (들어오거나 다시 붙을 때)
-//   서버 → 학생  village: 마을 건설 상태 전체 (바뀔 때마다 모두에게, 달라고 하면 그 학생에게) · built: [건물 id, 시대, 단계, 낸 사람 이름]
-//                age: [새 시대] · buildNo: 못 낸 까닭 (낸 학생에게만)
+//   서버 → 학생  village: 마을 건설 상태 전체 (바뀔 때마다 모두에게, 달라고 하면 그 학생에게) · built: [건물 id, 새 레벨, 낸 사람 이름]
+//                buildNo: 못 낸 까닭 (낸 학생에게만)
 //   사육장: 학생 → 서버  capture: [몬스터 id, 종류, 레벨, 남은 체력 비율 ×1000] (나무 그물 던지기) · release: 가방의 'pet:종류:레벨' (사육장에 풀어 주기)
 //           서버 → 학생  netCaught: [잡음 1|0, 몬스터 id, 종류, 레벨, 확률 %] · released: [종류, 레벨]
 import { fromCm, levelOf, MON_MAX_LV, XP } from '../shared/world.js';
 import { bagRoom, fullText } from '../shared/shop.js';
 import {
   BUILDINGS, MATS, CRAFT_BY_ID, BUILD_REACH, cleanVillage, newVillage, siteStep, pickMat, signOf,
-  canBuild, canAdvance, matOpen, builtAge, ageOf, waitText, buildLevel, RANCH, ranchMax, ranchKinds, petKey, petOf, catchChance, inRanch,
+  canBuild, builtAge, waitText, buildLevel, RANCH, ranchMax, ranchKinds, petKey, petOf, catchChance, inRanch,
   ranchSpot, RANCH_DROP, ranchDropK,
 } from '../shared/ages.js';
 import { LOOT_OF } from '../shared/loot.js';
@@ -35,26 +35,6 @@ export function setupBuild(room, { all }) {
   // 화면이 받을 준비가 되면(메시지 받기를 다 걸고 나서) 달라고 한다: 들어오자마자 보내면 받기 전에 와서 버려질 수 있다
   room.onMessage('village', (client) => client.send('village', v));
 
-  // 다음 시대로 넘어갈 수 있으면 넘긴다 (보스를 잡았을 때 · 마을회관이 완성됐을 때)
-  const advance = () => {
-    let moved = false;
-    while (canAdvance(v)) { v.age += 1; moved = true; }
-    if (moved) {
-      console.log(`[건설] ${room.classCode || '체험'} 마을이 ${ageOf(v.age).name}로 넘어감`);
-      room.broadcast('age', [v.age]);
-    }
-    return moved;
-  };
-
-  // 필드보스를 쓰러뜨림 (index.js 의 kill 에서): 지금 시대의 보스면 기록
-  room.bossDown = (kind) => {
-    if (ageOf(v.age)?.boss !== kind || v.bossDown.includes(v.age)) return;
-    v.bossDown.push(v.age);
-    room.broadcast('bossDown', [v.age]);
-    advance();
-    share();
-  };
-
   const nearSign = (p, id) => {
     const g = signOf(id);
     return Math.hypot(fromCm(p.x) - g.x, fromCm(p.z) - g.z) <= BUILD_REACH;
@@ -73,10 +53,7 @@ export function setupBuild(room, { all }) {
     if (!nearSign(p, id)) return no('공사 표지판에 더 가까이 가서 내 봐요');
     if (!v.open.includes(id)) return no('아직 열리지 않은 공사예요. 선생님이 열어 주면 지어요');
     if (!canBuild(v, id)) {
-      const next = builtAge(v, id) + 1;
-      return no(next > BUILDINGS[id].ages.length ? '다 지었어요! 더 지을 건 없어요'
-        : next > v.age ? '다음 시대가 열리면 더 지을 수 있어요. 조금만 기다려요'
-          : waitText(v, id));
+      return no(builtAge(v, id) >= BUILDINGS[id].ages.length ? '다 지었어요! 더 지을 건 없어요' : waitText(v, id));
     }
     const st = siteStep(v, id);
     const left = (st.need[mat] ?? 0) - (st.got[mat] ?? 0);
@@ -101,25 +78,24 @@ export function setupBuild(room, { all }) {
     const t = (v.thanks[id] ??= {});
     if (mat !== 'coin') t[name] = (t[name] ?? 0) + k;
     if (mat !== 'coin') p.xp += k * XP.give; // 재료 1개당 경험치
-    // 이 단계 재료가 다 찼으면 다음 단계로 (나무 시대는 레벨이 하나 오른다). 마지막 단계까지 채우면 그 시대 건물 완성
+    // 이 단계 재료가 다 찼으면 레벨이 하나 오른다. 시대의 마지막 레벨(Lv5·Lv10)을 채우면 그 시대 건물 완성 → 다음 레벨은 다음 시대 공사
     const steps = BUILDINGS[id].ages[st.age - 1].steps.length;
     if (Object.entries(st.need).every(([mm, q]) => (w.got[mm] ?? 0) >= q)) {
       if (w.s + 1 < steps) {
         w.s += 1;
         w.got = {};
-        room.broadcast('built', [id, st.age, w.s, name]);
       } else {
         delete v.work[id];
         v.built[id] = st.age;
-        room.broadcast('built', [id, st.age, steps, name]);
-        console.log(`[건설] ${room.classCode || '체험'} 마을: ${BUILDINGS[id].name} ${st.age}시대 완성`);
-        if (id === 'townhall') advance();
       }
+      const lv = buildLevel(v, id);
+      room.broadcast('built', [id, lv, name]);
+      console.log(`[건설] ${room.classCode || '체험'} 마을: ${BUILDINGS[id].name} Lv${lv}`);
     }
     share();
   });
 
-  // 작업장에서 다듬기: 2시대부터, 작업장이 지어져 있고 그 표지판 가까이에서만 (목재 3 → 판자 1 · 돌멩이 3 → 돌블록 1)
+  // 작업장에서 다듬기: 작업장이 Lv1 로 서 있고 그 표지판 가까이에서만 (숲 목재 3 → 판자 1 · 숲 돌 3 → 돌블록 1)
   room.onMessage('craft', (client, m) => {
     const p = room.state.players.get(client.sessionId);
     if (!p || !Array.isArray(m)) return;
@@ -130,8 +106,7 @@ export function setupBuild(room, { all }) {
     if (now - (client.userData?.giveAt ?? 0) < GIVE_GAP) return;
     client.userData = { ...client.userData, giveAt: now };
     const no = (why) => client.send('buildNo', why);
-    if (!matOpen(v, what)) return no(`${CRAFT_BY_ID[what].name}은(는) 다음 시대가 열리면 만들 수 있어요`);
-    if (!(builtAge(v, 'smithy') > 0)) return no('작업장을 먼저 지어야 해요. 다 같이 지어 봐요');
+    if (buildLevel(v, 'smithy') < 1) return no('작업장을 먼저 지어야 해요. 다 같이 지어 봐요');
     if (!nearSign(p, 'smithy')) return no('작업장에 더 가까이 가서 다듬어 봐요');
     const [[src, per]] = Object.entries(MATS[what].from);
     const room1 = bagRoom(p.bag, what, p.bl);
@@ -208,5 +183,5 @@ export function setupBuild(room, { all }) {
 
   setupDecor(room, v, share); // 마을 꾸미기: 마을회관 앞 꾸미기 작업대 (server/decor.js)
 
-  return { reset: () => { Object.assign(v, newVillage(all), { decor: {} }); share(); }, ranchDrop };
+  return { reset: () => { for (const k of Object.keys(v)) delete v[k]; Object.assign(v, newVillage(all), { decor: {} }); share(); }, ranchDrop };
 }

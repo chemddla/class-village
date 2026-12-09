@@ -15,6 +15,20 @@ import { makePigeon, GUGU_MOTIONS, STAND_Y, foldWings, waddle, gBlink, gease, gs
 import { makeChulBody, CHUL_MOTIONS } from './monsters/chul.js';
 import { makeAegomBody, AEGOM_MOTIONS, AEGOM_LINE, AEGOM_BABY, POT_STYLES } from './monsters/aegom.js';
 import { makeJjaek, JJAEK_MOTIONS, jReset, jStand } from './monsters/jjaek.js';
+import { createDotori, DOTORI_MOTIONS } from './monsters/dotori.js';
+import { createGosum, GOSUM_MOTIONS } from './monsters/gosum.js';
+import { createBeoseot, BEOSEOT_MOTIONS } from './monsters/beoseot.js';
+import { COMMON_MOTIONS } from './monsters/forestkit.js';
+import { createIkki, IKKI_MOTIONS } from './monsters/ikki.js';
+import { createGaeguri, GAEGURI_MOTIONS } from './monsters/gaeguri.js';
+import { createBueong, BUEONG_MOTIONS } from './monsters/bueong.js';
+import { createBandi, BANDI_MOTIONS } from './monsters/bandi.js';
+import { createSaseum, SASEUM_MOTIONS } from './monsters/saseum.js';
+import { createNeukdae, NEUKDAE_MOTIONS } from './monsters/neukdae.js';
+import { createMulgam, MULGAM_MOTIONS } from './monsters/mulgam.js';
+import { createUdu, UDU_MOTIONS } from './monsters/udu.js';
+import { createDaram, DARAM_MOTIONS } from './monsters/daram.js';
+import { createEomgom, EOMGOM_MOTIONS } from './monsters/eomgom.js';
 import { makeMagpie, caw, makeKkakkak, KKAK_MOTIONS, kReset, kPhase, kStand, kPuff, createKkakkak, KKAK_STATES } from './monsters/kkakkak.js';
 
 const PI = Math.PI;
@@ -3845,6 +3859,45 @@ const kkakkakGame = Object.entries(KKAK_STATES).map(([name, { label, dur }]) => 
   };
 });
 
+// ── 깊은 숲 어귀 몬스터 (monsters.html?set=forest): 게임과 같은 만드는 함수로 동작 하나씩 되풀이. 한 줄에 한 종류 ──
+const forestRow = (create, motions, special, names = ['idle', 'walk', special, 'notice', 'angry', 'attack', 'hit', 'die']) => names.map((name) => () => {
+  const M = { ...COMMON_MOTIONS, ...motions }[name];
+  const K = create();
+  const T = (M.dur ?? 2.5) + 0.8;
+  let last = 0;
+  return {
+    g: K.root, name, desc: M.label,
+    update(t) {
+      const dt = Math.min(0.1, Math.max(0, t - last));
+      if (Math.floor(t / T) !== Math.floor(last / T) || !last) K.play(name);
+      last = t;
+      K.update(dt);
+    },
+  };
+});
+const forest = [
+  ...forestRow(createDotori, DOTORI_MOTIONS, 'nibble'),
+  ...forestRow(createGosum, GOSUM_MOTIONS, 'curl'),
+  ...forestRow(createBeoseot, BEOSEOT_MOTIONS, 'spore'),
+];
+const forestMoss = [
+  ...forestRow(createIkki, IKKI_MOTIONS, 'measure'),
+  ...forestRow(createGaeguri, GAEGURI_MOTIONS, 'croak'),
+  ...forestRow(createBueong, BUEONG_MOTIONS, 'hoot'),
+];
+const forestGlow = [
+  ...forestRow(createBandi, BANDI_MOTIONS, 'glow'),
+  ...forestRow(createSaseum, SASEUM_MOTIONS, 'clack'),
+  ...forestRow(createNeukdae, NEUKDAE_MOTIONS, 'howl'),
+];
+// 깊은 숲 필드보스 둘 · 숲 던전 보스 둘 (monsters.html?set=forestBoss): 게임에서는 forestboss.js 가 키운다
+const forestBoss = [
+  ...forestRow(createMulgam, MULGAM_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'swing', 'spray', 'splat', 'spill', 'phase', 'hit', 'die']),
+  ...forestRow(createUdu, UDU_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'howl', 'tail', 'phase', 'hit', 'die']),
+  ...forestRow(createDaram, DARAM_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'splat', 'dash', 'burrow', 'pop', 'dizzy', 'phase']), // 숲 던전 보스: 도토리 굴 대왕 다람쥐
+  ...forestRow(createEomgom, EOMGOM_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'spray', 'roar', 'splat', 'call', 'phase', 'die']), // 숲 던전 보스: 엄마곰의 굴 엄마곰
+];
+
 // 비둘기는 부품 크기와 상관없이 외곽선 두께를 하나로 (날개·꼬리 판도, 깃털·빵도 같은 두께)
 const FOOT = new Set(['발', '발가락', '발톱']);
 const pigeonLine = (make) => () => {
@@ -6019,6 +6072,10 @@ const SETS = {
   guguHaak: { list: guguHaak.map(pigeonLine), title: '구구·하악냥 어울림 시안', link: '?set=guguHaak', spacing: 0.9 }, // 둘이 같이 뛰노는 자리가 넓어 띄워 놓음
   jjaek: { list: jjaek.map(pigeonLine), title: '짹짹이 시안', link: '?set=jjaek', cols: 5 },
   jjaekWith: { list: jjaekWith.map(pigeonLine), title: '짹짹이 어울림 시안', link: '?set=jjaekWith', cols: 4, scale: 1.3, spacing: 1.15, rowGap: 1.25, dist: 5.2 }, // 상대가 달리고 날아다녀 작게·넓게 두 줄 (하악냥이 쫓는 원이 옆 장면에 안 들어가게) (하나씩 크게 보려면 &only=이름)
+  forest: { list: forest, title: '숲 어귀 몬스터 시안', link: '?set=forest', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 도토리 다람쥐 · 가시 고슴도치 · 버섯 지우개 (한 줄에 한 종류)
+  forestMoss: { list: forestMoss, title: '이끼 골짜기 몬스터 시안', link: '?set=forestMoss', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 이끼 나무자 · 개굴이 · 부엉이
+  forestBoss: { list: forestBoss, title: '깊은 숲 보스 시안', link: '?set=forestBoss', cols: 11, spacing: 0.5, rowGap: 0.9, dist: 5.2, onlyFront: true, onlySpacing: 0.6 }, // 물감통 대장 · 늑대 우두머리
+  forestGlow: { list: forestGlow, title: '반딧불 숲속 몬스터 시안', link: '?set=forestGlow', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 반딧불이 · 큰 사슴벌레 · 숲 늑대
   jjaekLook: { list: jjaekLook.map(pigeonLine), title: '짹짹이 체형 시안', link: '?set=jjaekLook', cols: 2, spacing: 0.5, rowGap: 0.6, side: true, dist: 2 }, // 옆모습 크게 두 줄
 };
 const cur = SETS[SET] ? SET : 'basic';
@@ -6033,6 +6090,7 @@ const GROUPS = [
   ['짹짹이', ['jjaek', 'jjaekLook', 'jjaekWith']],
   ['철필통대장', ['chul']],
   ['애기곰', ['aegom', 'aegomPot']],
+  ['깊은 숲', ['forest', 'forestMoss', 'forestGlow', 'forestBoss']],
   ['후보', ['basic', 'field', 'stationery', 'school', 'eraser', 'crayon', 'cat', 'pigeon', 'magpie', 'pilbox']],
 ];
 const setLink = (k) => (k === cur ? `<b>${SETS[k].title.replace(' 시안', '')}</b>` : `<a href="${SETS[k].link}">${SETS[k].title.replace(' 시안', '')}</a>`);

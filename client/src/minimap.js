@@ -4,6 +4,7 @@ import {
   FIELD, FIELD_MAP, FIELD_POND, PORTALS, FIELD_DG_GATE, fieldEdge, inField,
 } from '../../shared/world.js';
 import { ARENA, COVERS, DUEL_SLOT_X, duelSlot } from '../../shared/duel.js';
+import { FOREST_MID, FOREST_MAP, FOREST_WALLS, forestEdge, forestPathDist, forestDepth, FOREST_PATH_HALF, inForest } from '../../shared/forest.js';
 
 const RANGE = HALF + 12; // 가운데에서 이만큼(m)까지 보여 줌 (섬 바닷가가 약 HALF + 11m)
 const RES = 320; // 배경 그림 크기 (px)
@@ -84,6 +85,39 @@ function drawFieldBackground() {
   dots(FIELD_MAP.propCircles, '#b8a173', 1.2); // 통나무·덤불·건초더미·바위 언덕
   dots([{ ...PORTALS[1], r: 0.9 }], '#a98cff', 1);
   dots([{ ...FIELD_DG_GATE, r: 3.5 }], '#8a5cf0', 1); // 들판 던전 '애기곰의 숲길' 포탈 (보라 · 들판 한가운데라 눈에 띄게 크게)
+  dots(PORTALS.filter((p) => p.lock === 'forest').map((p) => ({ ...p, r: 2.5 })), '#3f7a4a', 1); // 깊은 숲 포탈 (짙은 초록)
+  return bg;
+}
+
+// 깊은 숲 미니맵 (가운데가 FOREST_MID): 숲 바닥(깊을수록 어둡게) · 흙길 · 덤불 · 나무 · 포탈
+const FOREST_RANGE = 120;
+function drawForestBackground() {
+  const bg = document.createElement('canvas');
+  bg.width = bg.height = RES;
+  const g = bg.getContext('2d');
+  const img = g.createImageData(RES, RES);
+  const k = (FOREST_RANGE * 2) / RES;
+  const [W1, W2] = FOREST_WALLS.map((w) => w.r);
+  for (let py = 0; py < RES; py++) {
+    for (let px = 0; px < RES; px++) {
+      const x = FOREST_MID.x + (px + 0.5) * k - FOREST_RANGE;
+      const z = FOREST_MID.z + (py + 0.5) * k - FOREST_RANGE;
+      const d = forestDepth(x, z);
+      const c = forestEdge(x, z) < 0 ? [70, 110, 66] : forestPathDist(x, z) < FOREST_PATH_HALF + 0.4 ? [205, 180, 135]
+        : d < W1 ? [165, 200, 120] : d < W2 ? [125, 170, 110] : [85, 120, 98];
+      img.data.set([...c, 255], (py * RES + px) * 4);
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const s = RES / (FOREST_RANGE * 2);
+  const at = (x, z) => [(x - FOREST_MID.x + FOREST_RANGE) * s, (z - FOREST_MID.z + FOREST_RANGE) * s];
+  const dots = (list, color, k2) => {
+    g.fillStyle = color;
+    for (const o of list) { g.beginPath(); g.arc(...at(o.x, o.z), Math.max(1.2, o.r * s * k2), 0, Math.PI * 2); g.fill(); }
+  };
+  dots(FOREST_MAP.thickets, '#3f6e3a', 1);
+  dots(FOREST_MAP.trees, '#4f8a45', 1.6);
+  dots(PORTALS.filter((p) => inForest(p.x, p.z)).map((p) => ({ ...p, r: 2.5 })), '#a98cff', 1);
   return bg;
 }
 
@@ -129,6 +163,7 @@ export function createMinimap(canvas) {
   const maps = {
     village: { make: villageBg, x: 0, z: 0, range: RANGE },
     field: { make: drawFieldBackground, x: FIELD.x, z: FIELD.z, range: FIELD_RANGE },
+    forest: { make: drawForestBackground, x: FOREST_MID.x, z: FOREST_MID.z, range: FOREST_RANGE },
     arena: { make: drawArenaBackground, x: 0, z: ARENA.z, range: ARENA_RANGE }, // x 는 내가 선 대결장 자리
   };
   const bgOf = (m) => (m.bg ??= m.make());
@@ -145,7 +180,7 @@ export function createMinimap(canvas) {
     const half = canvas.width / 2;
     const slot = me ? duelSlot(me.x, me.z) : -1;
     if (slot >= 0) maps.arena.x = DUEL_SLOT_X[slot];
-    const map = slot >= 0 ? maps.arena : me && inField(me.x, me.z) ? maps.field : maps.village;
+    const map = slot >= 0 ? maps.arena : me && inForest(me.x, me.z) ? maps.forest : me && inField(me.x, me.z) ? maps.field : maps.village;
     const s = canvas.width / (map.range * 2);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -162,11 +197,11 @@ export function createMinimap(canvas) {
       ctx.fill();
       ctx.stroke();
     }
-    const field = map === maps.field;
+    const mapOf = (x, z) => (inForest(x, z) ? maps.forest : inField(x, z) ? maps.field : maps.village);
     ctx.strokeStyle = '#ffc531';
     ctx.lineWidth = 2.5 * dpr;
     for (const c of party) {
-      if (inField(c.x, c.z) !== field) continue;
+      if (slot >= 0 || mapOf(c.x, c.z) !== map) continue;
       ctx.fillStyle = hex(COLORS[c.colorIndex % COLORS.length]);
       ctx.beginPath();
       ctx.arc((c.x - map.x) * s, (c.z - map.z) * s, 5 * dpr, 0, Math.PI * 2);

@@ -7,9 +7,9 @@ import { WebSocketTransport } from '@colyseus/ws-transport';
 import { schema, MapSchema, ArraySchema, StateView } from '@colyseus/schema';
 import {
   ANIM, ANIM_MAX, TOOLS, ARROW, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook, mergeLook, BALLOON, balloonPath, balloonAt, rollGift, rollGiftTier, giftTier, giftId,
-  WORLD, WOODS, STONES, FRUITS, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, FLOWER_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind,
-  FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, SEEDS, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
-  PORTALS, PORTAL, portalArrive, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, JOB2, JOB2_LEVEL, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
+  WORLD, WOODS, STONES, FRUITS, FOREST_FRUIT, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, FLOWER_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind,
+  FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, flowerSpotItem, MUSHROOMS, FISH, BUGS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, SEEDS, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
+  PORTALS, PORTAL, portalArrive, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS, JOB2, JOB2_LEVEL,
 } from '../shared/world.js';
 import { setupBugs } from './bugs.js';
 import { setupCats } from './cats.js';
@@ -26,12 +26,13 @@ import { setupRace } from './race.js';
 import { setupDuel } from './duel.js';
 import { setupBurger } from './burger.js';
 import { setupDungeon } from './dungeon.js';
-import { inDungeon, dgMobOf, dgSlot } from '../shared/dungeon.js';
+import { inDungeon, dgMobOf, dgSlot, forestOpen, dgClearBit, DG_DIFFS, dgArrive, DUNGEONS } from '../shared/dungeon.js';
+import { FOREST_DEEP, FOREST_POND } from '../shared/forest.js';
 import { inArena, duelSlot } from '../shared/duel.js';
 import { PARTY_SHARE } from '../shared/party.js';
 import { MONEY_MAX, ownList, ownText, bagRoom, BAG_INF } from '../shared/shop.js';
-import { rollLoot, LOOT, bossExtraLoot, dgBoxId, dgBoxDiff, rollDgBox, DG_BOX } from '../shared/loot.js';
-import { BUILDINGS, ALWAYS_OPEN, AGE_MAX, cleanVillage, onNewBridge, standing, inBuilt, CRAFTED } from '../shared/ages.js';
+import { rollLoot, LOOT, bossExtraLoot, dgBoxId, dgBoxDiff, dgBoxKind, rollDgBox } from '../shared/loot.js';
+import { BUILDINGS, ALWAYS_OPEN, WOOD_LEVELS, cleanVillage, onNewBridge, standing, inBuilt, CRAFTED } from '../shared/ages.js';
 import * as classes from './classes.js';
 import { houseSolid, inRooms, mapKey, HOUSE_ITEMS, roomAt, SALON_LOT, salonChairNear } from '../shared/house.js';
 import { clothList, CLOTH_KEYS, origList } from '../shared/clothes.js';
@@ -118,6 +119,7 @@ const Player = schema({
   jq: 'string', // 2차 전직 퀘스트: 진행 중인 갈래 (JOB2 열쇠, 비어 있으면 안 고름). 포기하면 비운다
   js: 'uint8', // 2차 전직 퀘스트: 진행 중인 단계 (1~3, 0 = 안 고름)
   jn: 'uint16', // 2차 전직 퀘스트: 지금 단계에 쌓은 양
+  dc: 'uint16', // 던전 클리어 기록: 던전마다 깬 난이도 비트 (shared/dungeon.js dgClearBit). 애기곰의 숲길 매우 어려움을 깨면 깊은 숲이 열린다
   pk: 'uint16', // 직업 패시브 스킬 퀘스트: 지금 퀘스트에 쌓은 양 (PASSIVE_QUESTS, 전직한 뒤 Lv 15·25 패시브를 차례대로, 하나를 배우면 0부터)
   tut: 'uint8', // 튜토리얼에서 다 한 단계 수 (client/src/shop.js TUT)
   fps: 'uint8', // 선생님 관찰용 (tools/observe.js): 화면이 10초마다 알려 주는 평균 FPS · 가장 느린 0.5초의 FPS · 가장 긴 장면(×10ms) · 화질
@@ -885,7 +887,7 @@ class VillageRoom extends Room {
       const now = Date.now();
       if (now - (client.userData?.flowerAt ?? 0) < 500) return;
       if (Math.hypot(fromCm(p.x) - f.x, fromCm(p.z) - f.z) > PICK_FLOWER_REACH + 0.4) return;
-      const item = FLOWER_ITEMS[f.c % FLOWER_ITEMS.length].id;
+      const item = flowerSpotItem(f); // 꽃 (숲 버섯 자리면 버섯)
       const have = p.bag.get(item) ?? 0;
       if (bagRoom(p.bag, item, p.bl) <= 0) return;
       client.userData = { ...client.userData, flowerAt: now };
@@ -963,7 +965,7 @@ class VillageRoom extends Room {
     // 과일 먹기: [과일 이름]. 가방에서 하나 뺀다 (체력은 화면이 세므로 화면이 채운다)
     this.onMessage('eat', (client, item) => {
       const p = this.state.players.get(client.sessionId);
-      if (!p || !FRUITS.includes(item) || !(p.bag.get(item) > 0)) return;
+      if (!p || !(FRUITS.includes(item) || item === FOREST_FRUIT) || !(p.bag.get(item) > 0)) return; // 도토리도 먹을 수 있다
       const now = Date.now();
       if (now - (client.userData?.eatAt ?? 0) < 400) return;
       client.userData = { ...client.userData, eatAt: now };
@@ -1035,9 +1037,9 @@ class VillageRoom extends Room {
       const mz = fromCm(Number(msg?.z));
       const near = Number.isFinite(mx) && Number.isFinite(mz) && Math.hypot(mx - fromCm(p.x), mz - fromCm(p.z)) < 15;
       const at = near ? { x: mx, z: mz } : { x: fromCm(p.x), z: fromCm(p.z) };
-      if (id === 'b0' && known) this.bossDown(kind); // 들판 필드보스: 시대를 넘기는 조건 (server/build.js)
       const dgMul = id?.[0] === 'd' ? this.dungeon.xpMul(id) : 1;
-      const dgDiff = id?.[0] === 'd' ? this.dungeon.diffOf(id) : -1; // 던전 보스: 난이도마다 부산물·보상 상자가 다르다 // 던전 몬스터: 정예·함께 들어간 사람 수만큼 경험치도 많다 (체력이 그만큼 많아서)
+      const dgDiff = id?.[0] === 'd' ? this.dungeon.diffOf(id) : -1;
+      const dgKind = id?.[0] === 'd' ? this.dungeon.kindOf(id) : -1; // 어느 던전 보스인지 (보상 상자 종류) // 던전 보스: 난이도마다 부산물·보상 상자가 다르다 // 던전 몬스터: 정예·함께 들어간 사람 수만큼 경험치도 많다 (체력이 그만큼 많아서)
       if (id && known) {
         if (this.monKilled.get(id) > now - MON_KILL_DUP) return; // 둘이 거의 같이 막타를 쳤다: 한 번만 나눈다
         this.monKilled.set(id, now);
@@ -1049,7 +1051,7 @@ class VillageRoom extends Room {
           // 부산물: 그 몬스터를 한 번이라도 때린 학생(피해를 준 학생)마다 따로 굴려 땅에 떨어뜨리고, 때린 학생들만 주울 수 있다
           const hitters = [...f.dealt.keys()].filter((sid) => f.dealt.get(sid) > 0);
           if (!hitters.includes(client.sessionId)) hitters.push(client.sessionId);
-          this.dropLoot(kind, at, hitters, dgDiff);
+          this.dropLoot(kind, at, hitters, dgDiff, dgKind);
           // 스킬 퀘스트도 함께 잡은 학생 모두에게 (패시브 퀘스트는 그 몬스터와 싸우며 자기가 주고받은 몫만큼)
           for (const sid of got.keys()) this.daily(sid, 'mon', 1, [kind, lv]);
           for (const sid of got.keys()) questKill(this.state.players.get(sid), kind, lv, { dealt: f.dealt.get(sid) ?? 0, taken: f.taken.get(sid) ?? 0, crit: f.crits.get(sid) ?? 0, critDmg: f.critDmg.get(sid) ?? 0, dodge: f.dodges.get(sid) ?? 0 });
@@ -1057,7 +1059,7 @@ class VillageRoom extends Room {
         }
       }
       p.xp += Math.round((known ? killXp(kind, lv, levelOf(p.xp).lv) * dgMul : XP.monster) * this.party.bonus(client.sessionId).xp);
-      if (known) { this.dropLoot(kind, at, [client.sessionId], dgDiff); questKill(p, kind, lv); this.daily(client.sessionId, 'mon', 1, [kind, lv]); this.partyShare(kind, lv, [client.sessionId]); }
+      if (known) { this.dropLoot(kind, at, [client.sessionId], dgDiff, dgKind); questKill(p, kind, lv); this.daily(client.sessionId, 'mon', 1, [kind, lv]); this.partyShare(kind, lv, [client.sessionId]); }
     });
     // 몬스터 피해 나누기: 몬스터는 각자 화면이 움직이므로, 누가 때린 피해(그 화면에서 굴린 값)를 모두에게 그대로 전해
     // 모든 화면에서 체력이 같게 깎이도록 한다. 서버는 기여도(준 피해·받은 피해)를 세어 쓰러뜨리면 경험치를 나눈다
@@ -1231,11 +1233,25 @@ class VillageRoom extends Room {
       if (!p || typeof text !== 'string') return;
       const t = text.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40); // 줄바꿈 등 제어 문자는 뺀다
       if (!t) return;
-      // 실험용 명령 (테스트 서버에서만, 다른 사람에게는 안 보임): /teacher = 돈·재료 가득·가방 칸 끝없이, /building = 집 부품·가구 가득, /equipment = 무기 포함 도구 하나씩, /warrior·/archer·/wizard·/thief = 그 직업으로 바로 전직, /knight·/dual·/great = 바로 2차 전직, /job2 next·reset = 2차 전직 퀘스트 한 단계 넘기기·처음부터, /eliminate = 가방 비우기, /level n = 레벨 n 으로, /quest = 지금 레벨의 퀘스트 모두 깨기, /weather 날씨 · /time 하루 시간 = 모두의 날씨·시간 바꾸기
+      // 실험용 명령 (테스트 서버에서만, 다른 사람에게는 안 보임): /teacher = 돈·재료 가득·가방 칸 끝없이, /building = 집 부품·가구 가득, /equipment = 무기 포함 도구 하나씩, /warrior·/archer·/wizard·/thief = 그 직업으로 바로 전직, /knight·/dual·/great = 바로 2차 전직, /job2 next·reset = 2차 전직 퀘스트 한 단계 넘기기·처음부터, /eliminate = 가방 비우기, /level n = 레벨 n 으로, /town n = 마을 건물을 모두 Lv n 으로, /quest = 퀘스트 모두 깨기(레벨이 모자라면 올림), /weather 날씨 · /time 하루 시간 = 모두의 날씨·시간 바꾸기
       if (FREE_LOOK && t === '/teacher') {
         p.c = MONEY_MAX;
         p.bl = BAG_INF;
-        for (const { id } of [...WOODS, ...STONES, ...LOOT, ...CRAFTED]) p.bag.set(id, BAG_MAX);
+        for (const { id } of [...WOODS, ...STONES, ...LOOT, ...CRAFTED, ...MUSHROOMS, ...FISH.filter((f) => f.where === 'creek'), ...BUGS.filter((b) => b.forest)]) p.bag.set(id, BAG_MAX);
+        p.bag.set(FOREST_FRUIT, BAG_MAX); // 깊은 숲 재료도 (건물 Lv6~10 공사 시험)
+        return;
+      }
+      const townCmd = FREE_LOOK && t.match(/^\/town (\d+)$/);
+      if (townCmd) { // 건물마다 Lv n 으로 (다리는 Lv5 까지): 다 지은 시대 수 + 짓는 시대의 레벨
+        const n = Number(townCmd[1]);
+        const v = this.village;
+        for (const [id, b] of Object.entries(BUILDINGS)) {
+          const lv = Math.min(n, b.ages.length * WOOD_LEVELS);
+          const done = Math.floor(lv / WOOD_LEVELS);
+          if (done) v.built[id] = done; else delete v.built[id];
+          if (done < b.ages.length && lv % WOOD_LEVELS) v.work[id] = { s: lv % WOOD_LEVELS, got: {} }; else delete v.work[id];
+        }
+        this.broadcast('village', v);
         return;
       }
       if (FREE_LOOK && t === '/building') { // 집 부품(건축재료)·가구를 나무 종류까지 모두 BAG_MAX 개씩
@@ -1266,7 +1282,7 @@ class VillageRoom extends Room {
       // 2차 전직 시험: /job2 next = 지금 단계를 바로 마침 · /job2 reset = 2차 전직을 처음부터 (2차 직업도 지움)
       if (FREE_LOOK && t === '/job2 next') { const had = p.j2; const at = job2Next(p); if (at && !p.j2) this.job2.tell(client, p, at); if (!had && JOB2[p.j2]?.tool) client.send('job2Tool', JOB2[p.j2].tool); return; } // 무기 단계를 넘기면 화면이 j2 를 듣고 2차 직업 알림만
       if (FREE_LOOK && t === '/job2 reset') { job2Clear(p); return; }
-      // /quest = 지금 레벨에 열린 퀘스트를 모두 깸 (튜토리얼·강타·전직·패시브). 전직은 /quest warrior 처럼 직업을 고를 수 있고, 안 고르면 아무 직업이나
+      // /quest = 퀘스트를 모두 깸 (튜토리얼·강타·전직·패시브, 레벨이 모자라면 Lv 25 까지 올림). 전직은 /quest warrior 처럼 직업을 고를 수 있고, 안 고르면 아무 직업이나
       const questCmd = FREE_LOOK && t.match(/^\/quest(?: (\S+))?$/);
       if (questCmd) {
         const want = questCmd[1] && JOB_CMD[`/${questCmd[1]}`];
@@ -1274,6 +1290,37 @@ class VillageRoom extends Room {
         const jobs = Object.keys(JOBS).filter((k) => k);
         const done = questClearAll(p, becomeJob, want || jobs[Math.floor(Math.random() * jobs.length)]);
         client.send('questAll', { done });
+        return;
+      }
+      // /forest = 깊은 숲 열기·닫기 (테스트 서버): 애기곰의 숲길 매우 어려움 클리어 기록을 켜고 끈다
+      if (FREE_LOOK && t === '/forest') {
+        p.dc ^= dgClearBit(0, DG_DIFFS.length - 1);
+        client.send('dgMsg', forestOpen(p.dc) ? '🌲 (시험) 깊은 숲이 열렸어요' : '🔒 (시험) 깊은 숲을 닫았어요');
+        return;
+      }
+      // /go village|field|forest|deep|pond|dg0… = 그 맵 포탈 앞(deep 은 깊은 숲 가장 깊은 공터 · pond 는 물감통 대장 웅덩이 앞 · dg0 은 0번 던전 들어가는 포탈 앞)으로 순간이동 (테스트 서버, 숲 잠금도 건너뜀)
+      // /go x z = 그 월드 자리로 (깊은 숲 채집 나무 앞 등을 시험하려고, 숲 안이면 숲 잠금도 건너뜀)
+      const xyCmd = FREE_LOOK && t.match(/^\/go (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)$/);
+      if (xyCmd) {
+        const to = { x: Number(xyCmd[1]), z: Number(xyCmd[2]) };
+        this.stopFishing(client.sessionId);
+        p.x = toCm(to.x);
+        p.z = toCm(to.z);
+        this.last.set(client.sessionId, { x: to.x, z: to.z, t: Date.now() });
+        client.send('fix', [p.x, p.z]);
+        return;
+      }
+      const goCmd = FREE_LOOK && t.match(/^\/go (village|field|forest|deep|pond|dg\d)$/);
+      if (goCmd) {
+        const gate = { village: PORTALS[0], field: PORTALS[1], forest: PORTALS.find((g) => g.to === PORTALS.findIndex((h) => h.lock === 'forest')) }[goCmd[1]];
+        const dgK = goCmd[1].startsWith('dg') ? Number(goCmd[1].slice(2)) : -1;
+        if (dgK >= 0 && !DG_ENTRY_GATES[dgK]) return;
+        const to = dgK >= 0 ? dgArrive(DG_ENTRY_GATES[dgK]) : goCmd[1] === 'deep' ? FOREST_DEEP : goCmd[1] === 'pond' ? { x: FOREST_POND.x + 10, z: FOREST_POND.z + 4 } : portalArrive(gate);
+        this.stopFishing(client.sessionId);
+        p.x = toCm(to.x);
+        p.z = toCm(to.z);
+        this.last.set(client.sessionId, { x: to.x, z: to.z, t: Date.now() });
+        client.send('fix', [p.x, p.z]);
         return;
       }
       // 날씨·시간 바꾸기 (테스트 서버): /weather rain|snow|petals|leaves|clear · /time dawn|day|dusk|night (모두에게)
@@ -1352,6 +1399,7 @@ class VillageRoom extends Room {
       const p = this.state.players.get(client.sessionId);
       const from = PORTALS[Number(i)];
       if (!p || !from || Math.hypot(fromCm(p.x) - from.x, fromCm(p.z) - from.z) > PORTAL.reach + 1) return;
+      if (from.lock === 'forest' && !forestOpen(p.dc)) { client.send('dgMsg', '🔒 애기곰의 숲길 💀매우 어려움을 클리어하면 열려요'); return; } // 깊은 숲
       const to = portalArrive(PORTALS[from.to]);
       this.stopFishing(client.sessionId);
       p.x = toCm(to.x);
@@ -1611,15 +1659,18 @@ class VillageRoom extends Room {
 
   // 몬스터 부산물 떨어뜨리기: 때린 학생(hitters)마다 따로 굴려 나온 만큼 몬스터 자리(at) 둘레 땅에 한 덩이씩 놓는다.
   // 가방에 바로 들어가지 않고 X로 주워야 하며, 그 몬스터를 때린 학생들만 주울 수 있다 (Drop.o)
-  // 던전 보스(애기곰)는 난이도(diff)마다 더 떨어지는 부산물(발톱)이 있고, 함께 싸운 학생마다 보상 상자가 하나씩 놓인다 (그 학생만 열 수 있음)
-  dropLoot(kind, at, hitters, diff = -1) {
+  // 던전 보스는 난이도(diff)마다 더 떨어지는 부산물(애기곰 발톱)이 있고, 함께 싸운 학생마다 그 던전(dk)의 보상 상자가 하나씩 놓인다 (그 학생만 열 수 있음)
+  // (엄마곰의 굴에서 불려 나온 애기곰은 보스가 아니라 상자가 없다)
+  dropLoot(kind, at, hitters, diff = -1, dk = -1) {
     const o = hitters.join(',');
+    const D = DUNGEONS[dk];
+    const box = diff >= 0 && D && D.mobs[D.boss]?.kind === kind;
     for (const sid of hitters) {
       if (!this.state.players.has(sid)) continue;
       const luck = this.party.bonus(sid).loot; // 파티 사냥이면 부산물이 더 잘 떨어진다 (보스는 늘 같은 개수)
       const got = rollLoot(kind, () => Math.random() / luck);
       for (const g of [got, ...bossExtraLoot(kind, diff)]) if (g) this.dropNear(at, g[0], g[1], o);
-      if (kind === 'aegom' && diff >= 0) this.dropNear(at, dgBoxId(diff), 1, sid, DROP_LIFE * 5, 1.2); // 보상 상자: 3분이 아니라 15분 남음
+      if (box) this.dropNear(at, dgBoxId(diff, dk), 1, sid, DROP_LIFE * 5, 1.2); // 보상 상자: 3분이 아니라 15분 남음
     }
   }
   // 애기곰 보상 상자 열기: 경험치 · 돈 · 무작위 물건 하나. 가방이 꽉 차면 열지 않고 'full' (상자는 그대로)
@@ -1628,15 +1679,15 @@ class VillageRoom extends Room {
     const d = this.state.drops.get(id);
     if (!d) return false;
     this.boxRoll ??= new Map(); // 상자 번호 → 뽑아 둔 것
-    const g = this.boxRoll.get(id) ?? rollDgBox(bd);
-    if (bagRoom(p.bag, g.item, p.bl) < g.n) { this.boxRoll.set(id, g); client.send('dgBox', ['full', g.item, 0, 0, 0]); return false; }
+    const g = this.boxRoll.get(id) ?? rollDgBox(bd, Math.random, dgBoxKind(d.f));
+    if (bagRoom(p.bag, g.item, p.bl) < g.n) { this.boxRoll.set(id, g); client.send('dgBox', ['full', g.item, 0, 0, 0, dgBoxKind(d.f)]); return false; }
     this.boxRoll.delete(id);
     p.bag.set(g.item, (p.bag.get(g.item) ?? 0) + g.n);
     p.c = Math.min(MONEY_MAX, (p.c ?? 0) + g.money);
     p.xp += g.xp;
     this.state.drops.delete(id);
     this.dropAt.delete(id);
-    client.send('dgBox', ['ok', g.item, g.n, g.money, g.xp]);
+    client.send('dgBox', ['ok', g.item, g.n, g.money, g.xp, dgBoxKind(d.f)]);
     return true;
   }
   // 던전 칸 k 를 나가는 학생: 아직 안 연 내 보상 상자는 바로 열어 준다 (판이 비면 땅에 떨어진 것은 모두 치우므로)
@@ -1681,7 +1732,7 @@ class VillageRoom extends Room {
     const who = p && this.who?.get(sessionId);
     if (!who) return;
     classes.storeSave(this.classCode || '_guest', who.id, {
-      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, sk: p.sk, qk: p.qk, pk: p.pk, j2: p.j2, jq: p.jq, js: p.js, jn: p.jn, bl: p.bl, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq,
+      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, sk: p.sk, qk: p.qk, pk: p.pk, j2: p.j2, jq: p.jq, js: p.js, jn: p.jn, dc: p.dc, bl: p.bl, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq,
     });
   }
   saveAll() {
@@ -1710,6 +1761,7 @@ class VillageRoom extends Room {
     p.jq = !p.j2 && j2ok(save.jq) ? save.jq : '';
     p.js = p.jq ? Math.max(1, Math.min(JOB2[p.jq].steps.length, n(save.js, 255))) : 0;
     p.jn = p.jq ? n(save.jn, 65535) : 0;
+    p.dc = n(save.dc, 65535);
     p.bl = FREE_LOOK && save.bl === BAG_INF ? BAG_INF : n(save.bl, 7); // 끝없는 가방은 테스트 서버에서만
     // 색은 들어올 때 입장 화면에서 고른 것을 그대로 쓴다 (저장한 색은 나중에 다른 기기에서 처음 들어올 때 쓰려고 남겨 둠)
     if (FREE_LOOK && typeof save.look === 'string' && save.look.length > 2 && !p.look.length) p.look = cleanLook(safeJson(save.look));
@@ -1768,6 +1820,7 @@ class VillageRoom extends Room {
     p.jq = '';
     p.js = 0;
     p.jn = 0;
+    p.dc = 0;
     p.bl = 0;
     { // 체험 학생은 이름이 곧 저장 열쇠
       const id = auth.guest ? `n:${p.name}` : auth.id;
@@ -1894,14 +1947,13 @@ const TEACHER_API = {
   edit: (c, b) => classes.editStudent(c, b.id, b),
   reset: (c, b) => classes.resetKey(c, b.id),
   remove: (c, b) => classes.removeStudent(c, b.id),
-  // 마을 공동 건설: 상태 보기 · 공사 열고 닫기 · 다음 시대로 넘기기 (선생님 판단)
+  // 마을 공동 건설: 상태 보기 · 공사 열고 닫기
   village: (c) => ({ village: villageOf(c.code).v }),
   openBuild: (c, b) => changeVillage(c.code, (v) => {
     if (!Object.hasOwn(BUILDINGS, b.id) || (ALWAYS_OPEN.includes(b.id) && !b.on)) return; // 마을회관·상점·작업장은 닫을 수 없다
     v.open = v.open.filter((id) => id !== b.id);
     if (b.on) v.open.push(b.id);
   }),
-  nextAge: (c) => changeVillage(c.code, (v) => { if (v.age < AGE_MAX) v.age += 1; }, (r, v) => r.broadcast('age', [v.age])),
 };
 // 학급 마을 건설 상태: 마을이 열려 있으면 그 방의 것, 아니면 저장해 둔 것
 function villageOf(code) {

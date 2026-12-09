@@ -16,7 +16,7 @@ const FIREBASE_CONFIG = {
 };
 const FIREBASE_SDK = 'https://www.gstatic.com/firebasejs/10.12.2';
 
-import { AGES, ALWAYS_OPEN, ageOf, BUILDINGS, stepNames, MATS, siteStep, builtAge, buildLevel } from '../../shared/ages.js';
+import { ALWAYS_OPEN, BUILDINGS, stepNames, MATS, siteStep, buildLevel, MAX_LEVEL } from '../../shared/ages.js';
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -224,23 +224,17 @@ async function loadVillage() {
 }
 function renderVillage() {
   if (!village) return;
-  const a = ageOf(village.age);
-  $('age-name').textContent = `지금: ${village.age}. ${a.name}`;
-  const boss = village.bossDown.includes(village.age);
-  const hall = builtAge(village, 'townhall') >= village.age;
-  $('age-goal').textContent = village.age < AGES.length
-    ? `${ageOf(village.age + 1).name}로 가려면: 들판 필드보스 쓰러뜨리기 ${boss ? '✔' : '✘'} · 마을회관 ${a.name} 건물 완성 ${hall ? '✔' : '✘'} (둘 다 되면 저절로 넘어가요)`
-    : '마지막 시대예요';
-  $('next-age').disabled = village.age >= AGES.length;
+  $('age-name').textContent = `마을회관 Lv${buildLevel(village, 'townhall')}`;
+  $('age-goal').textContent = `건물은 Lv${MAX_LEVEL}까지 올라가요 (다리는 Lv5). Lv1~5 는 마을·들판 재료, Lv6~10 은 깊은 숲 재료로 지어요. 다른 건물은 마을회관 레벨까지만 올라가요.`;
   $('builds').replaceChildren(...Object.entries(BUILDINGS).map(([id, b]) => {
     const tr = document.createElement('tr');
     const td = (text) => { const d = document.createElement('td'); d.textContent = text; tr.append(d); return d; };
-    const done = builtAge(village, id);
     const st = siteStep(village, id);
+    const lv = buildLevel(village, id);
     const open = village.open.includes(id);
     td(b.name);
-    td(done ? `${ageOf(done).name} · ${b.ages[done - 1].look}` : buildLevel(village, id) ? `나무 시대 Lv${buildLevel(village, id)}` : '빈 터');
-    td(!st ? '다 지음' : !open ? '닫힘' : `${ageOf(st.age).name} '${stepNames(st.age, id)[st.s]}' 단계 · `
+    td(lv ? `Lv${lv} · ${b.ages[lv > 5 ? 1 : 0].look}` : '빈 터');
+    td(!st ? '다 지음' : !open ? '닫힘' : `${stepNames(st.age, id)[st.s]} 공사 · `
       + Object.entries(st.need).map(([m, n]) => `${MATS[m].name} ${Math.min(n, st.got[m] ?? 0)}/${n}`).join(', '));
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -256,14 +250,6 @@ function renderVillage() {
     return tr;
   }));
 }
-$('next-age').onclick = async () => {
-  if (!village || village.age >= AGES.length) return;
-  if (!confirm(`조건을 채우지 않아도 마을을 ${ageOf(village.age + 1).name}로 넘길까요? 되돌릴 수 없어요.`)) return;
-  const r = await api('nextAge');
-  if (r.village) { village = { ...r.village, code: cls.code }; renderVillage(); }
-  $('build-error').textContent = r.error ?? '';
-};
-
 async function act(name, body) {
   $('list-error').textContent = '';
   const r = await api(name, body);

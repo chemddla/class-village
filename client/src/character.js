@@ -229,6 +229,15 @@ export class Character {
     mergeSkinned(this.villager.root, held);
     // 관절마다 따로 남은 굳은 부품(머리·손·발과 그 외곽선)도 재질마다 한 메시로: 한 명 그리기 횟수를 줄인다 (학생이 모이면 그리기 횟수가 렉의 가장 큰 몫)
     if (!this.batched) { batchRigid(this.villager.root, held); this.batched = true; }
+    // 손에 든 도구·등에 멘 것도 도구마다 재질별 한 메시로: 부품은 그대로 움직이고(찌·릴·화살) 묶은 메시가 그 자리를 따라 그린다.
+    // 낚싯대 하나가 부품 25개라 외곽선까지 그리기 50번이었다 (광장 고양이 넷이 낚싯대를 들면 200번). 도구는 바꿔 쥐어도 다시 쓰므로(takeOut) 한 번만 묶는다
+    for (const sock of [rightSocket, leftSocket, rig.spine]) {
+      for (const c of sock.children) {
+        if (!c.userData.make || c.userData.toolBatched || (sock === rig.spine && !c.userData.back)) continue;
+        batchRigid(c, null, { paint: true }); // 부품마다 재질이 따로라 색은 꼭짓점에 칠해 한 메시로
+        c.userData.toolBatched = true;
+      }
+    }
     if (this.noLine) this.setOutline(false); // 바꿔 쥔 도구에 새로 생긴 외곽선도 끈다
   }
 
@@ -555,7 +564,7 @@ function toolEnds(rig, a, b, side = 'rightSocket') {
     let best = null;
     let bestD = 0;
     tool.traverse((m) => {
-      if (!m.isMesh || m.userData.isOutline) return;
+      if (!m.isMesh || m.isSkinnedMesh || m.userData.isOutline) return; // 묶은 메시(isSkinnedMesh)는 부품 자리를 뼈로 옮겨 그려 도형만으로는 자리를 모른다
       m.geometry.computeBoundingSphere();
       const bs = m.geometry.boundingSphere;
       const p = bs.center.clone().applyMatrix4(m.matrixWorld).applyMatrix4(inv);
