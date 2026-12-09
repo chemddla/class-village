@@ -219,6 +219,49 @@ function mesh(geo, mat, parent, name) {
   return m;
 }
 
+// ───────────── 가슴 그림 (눈사람 굿즈 옷, look.print) ─────────────
+// 상의 겉면을 따라 휜 얇은 조각에 그림을 붙인다 (상의 감과 상관없이 어느 옷 모양에나)
+const PRINT_TH = 0.7; // 좌우 각도 반폭 (rad)
+function chestPrint(shirt, torso) {
+  const g = shirt.geometry.clone().rotateY(Math.PI); // 앞(+z)을 radialSurface 의 0 도(-z)로
+  g.computeBoundingBox();
+  const { min, max } = g.boundingBox;
+  const y0 = min.y + (max.y - min.y) * 0.36, y1 = min.y + (max.y - min.y) * 0.8;
+  const surf = radialSurface(g, min.y, max.y);
+  g.dispose();
+  const N = 16, pos = [], uv = [], idx = [];
+  for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) {
+    const th = -PRINT_TH + (2 * PRINT_TH * i) / N, y = y0 + ((y1 - y0) * j) / N;
+    const r = (surf(th, y) ?? surf(0, y) ?? 0.1) + 0.003;
+    pos.push(-Math.sin(th) * r, y, Math.cos(th) * r);
+    uv.push(1 - i / N, j / N);
+  }
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const a = i * (N + 1) + j, b = a + N + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); } // 바깥(앞)을 보는 면
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const tex = canvasTexture('print:snowman', 256, 256, drawSnowmanPrint);
+  const m = mesh(geo, new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.05, roughness: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), torso, '가슴그림');
+  m.userData.noOutline = true;
+  m.castShadow = false;
+}
+function drawSnowmanPrint(g, W, H) {
+  const ring = (x, y, r) => { g.beginPath(); g.arc(W * x, H * y, W * r, 0, Math.PI * 2); g.fillStyle = '#ffffff'; g.fill(); g.lineWidth = 9; g.strokeStyle = '#3a4a6a'; g.stroke(); };
+  const dot = (x, y, r, c) => { g.beginPath(); g.arc(W * x, H * y, W * r, 0, Math.PI * 2); g.fillStyle = c; g.fill(); };
+  ring(0.5, 0.69, 0.28);
+  ring(0.5, 0.29, 0.2);
+  g.fillStyle = '#e2574c'; // 목도리
+  g.fillRect(W * 0.3, H * 0.44, W * 0.4, H * 0.08);
+  g.fillRect(W * 0.56, H * 0.48, W * 0.09, H * 0.17);
+  for (const s of [-1, 1]) dot(0.5 + s * 0.07, 0.25, 0.025, '#2b2b33'); // 숯 눈
+  for (const y of [0.62, 0.75, 0.88]) dot(0.5, y, 0.025, '#2b2b33'); // 단추
+  g.fillStyle = '#f08a3c'; // 당근 코
+  g.beginPath(); g.moveTo(W * 0.5, H * 0.3); g.lineTo(W * 0.66, H * 0.33); g.lineTo(W * 0.5, H * 0.36); g.fill();
+  for (const [x, y] of [[0.08, 0.1], [0.92, 0.14], [0.1, 0.55], [0.9, 0.6]]) dot(x, y, 0.03, '#ffffff'); // 눈송이
+}
+
 // ───────────── 머리카락 ─────────────
 const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -1096,6 +1139,7 @@ function buildBody(root, o, live, detail) {
   P.seamHide = shirtMesh.userData.seamHide = new THREE.Vector2(1, 1);
   if (shirtAt) { shirtMesh.userData.neckAt = shirtAt; shirtMesh.userData.profN = bodyProf.length; shirtMesh.userData.rimT = arcLens(ty(shirtTop()))[SHIRT_RIM]; }
   P.colliders = bodyColliders(o, hips, torso);
+  if (o.print === 'snowman' && !style.bare && !style.paint) chestPrint(shirtMesh, torso);
   const ribMat = (key, color) => clothMat(clothTexture(key, color, { ao: [[0, 0.9], [0.5, 1], [1, 0.9]] }), clothBump(key), { bumpScale: 1.6 });
   const trim = ribMat('trim', shade(top, 0.9));
 

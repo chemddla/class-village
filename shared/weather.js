@@ -28,7 +28,7 @@ export function phaseOf(tod) {
 export const WEATHERS = [
   { id: 'clear', name: '맑음', icon: '☀️', weight: 5, last: [6 * 60, 12 * 60] },
   { id: 'rain', name: '비', icon: '🌧️', weight: 2, last: [3 * 60, 6 * 60] },
-  { id: 'snow', name: '눈', icon: '❄️', weight: 1, last: [3 * 60, 6 * 60] },
+  { id: 'snow', name: '눈', icon: '❄️', weight: 1, last: [10 * 60, 20 * 60] }, // 눈은 길게: 눈이 쌓이고(1분) 눈덩이를 찾아 굴려 눈사람을 만들 시간 (shared/snow.js)
   { id: 'petals', name: '벚꽃잎', icon: '🌸', weight: 1, last: [3 * 60, 6 * 60] },
   { id: 'leaves', name: '낙엽', icon: '🍂', weight: 1, last: [3 * 60, 6 * 60] },
 ];

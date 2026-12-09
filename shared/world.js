@@ -1344,7 +1344,7 @@ const LOOK_RULES = {
   glasses: (v) => typeof v === 'boolean', crown: (v) => typeof v === 'boolean', backpack: (v) => typeof v === 'boolean',
   // 옷가게 옷 (shared/clothes.js): 배색 · 카라 · 하의 종류·색 · 신발 · 모자 색 · 허리에 묶은 체크 셔츠 세 가지 색
   accent: (v) => HEX.test(v), collar: (v) => HEX.test(v), bottom: (v) => ['shorts', 'skirt', 'pants'].includes(v), bottomColor: (v) => HEX.test(v),
-  bottomSet: (v) => v === true, shoes: (v) => HEX.test(v), shoeStyle: (v) => ['sneaker', 'boots', 'rain', 'maryjane', 'sandals'].includes(v), hatColor: (v) => HEX.test(v), plaid: (v) => v === null || (Array.isArray(v) && v.length === 3 && v.every((c) => HEX.test(c))),
+  bottomSet: (v) => v === true, shoes: (v) => HEX.test(v), shoeStyle: (v) => ['sneaker', 'boots', 'rain', 'maryjane', 'sandals'].includes(v), hatColor: (v) => HEX.test(v), print: (v) => v === 'snowman', plaid: (v) => v === null || (Array.isArray(v) && v.length === 3 && v.every((c) => HEX.test(c))),
 };
 // 미용실 의자에서만 바꾸는 것: 머리 모양·머리색·눈·코·입 (꾸미기 창에는 없다)
 export const SALON_KEYS = ['hair', 'hairColor', 'eyeStyle', 'noseStyle', 'mouthStyle'];

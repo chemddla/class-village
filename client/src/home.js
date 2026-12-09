@@ -42,7 +42,7 @@ export function renderFurnPanel(el, { bag, lv = 0, shop = 0, money = 0, tree, se
   };
   const byLv = (a, b) => a.lv - b.lv;
   h += '<p class="inv-label">🏠 집 부품</p>' + [...PARTS].sort(byLv).map(row).join('');
-  h += '<p class="inv-label">🛋️ 가구</p>' + [...FURNITURE].sort(byLv).map(row).join('');
+  h += '<p class="inv-label">🛋️ 가구</p>' + FURNITURE.filter((d) => !d.gift).sort(byLv).map(row).join('');
   h += '<p class="inv-help">첫 오두막에는 바닥 4 · 벽 7 · 문 1 · 풀 지붕 조각 4가 필요해요. 다 만들면 내 집 터 앞에서 <b>X</b>를 눌러 지어요. 🏠</p>';
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-tree]')) b.onclick = () => setTree(b.dataset.tree);
@@ -104,6 +104,18 @@ function cyl(r, len, x, y, z, color, axis = 'y', seg = 6, rTop = r, open = false
   return paint(g.translate(x, y, z), color);
 }
 const sphere = (r, x, y, z, color, sx = 1, sy = 1, sz = 1, seg = 8) => paint(new THREE.SphereGeometry(r, seg, Math.max(4, seg - 2)).scale(sx, sy, sz).translate(x, y, z), color);
+// 작은 눈사람 (굿즈 가구): 발밑 (x, y, z) · 크기 k · 목도리 색 · flat 이면 액자 그림처럼 납작하게. 앞은 -z
+function snowFig(x, y, z, k, scarf, flat = false) {
+  const d = flat ? 0.25 : 1;
+  const B = 0.1 * k, H = 0.07 * k, hy = y + B * 1.7 + H * 0.8;
+  return [
+    sphere(B, x, y + B * 0.9, z, 0xf7fbff, 1, 0.95, d, 12), sphere(H, x, hy, z, 0xf7fbff, 1, 1, d, 12),
+    paint(new THREE.TorusGeometry(H * 0.8, H * 0.2, 6, 14).rotateX(Math.PI / 2).scale(1, 1, d).translate(x, y + B * 1.7, z), scarf),
+    paint(new THREE.ConeGeometry(H * 0.15, H * 0.6, 6).rotateX(-Math.PI / 2).translate(x, hy, z - H * d - H * 0.25), 0xf08a3c),
+    ...[-1, 1].map((s) => sphere(H * 0.12, x + s * H * 0.35, hy + H * 0.25, z - H * 0.92 * d, 0x2b2b33, 1, 1, 0.5, 5)),
+    ...[0.3, 0.7].map((t) => sphere(B * 0.08, x, y + B * (0.5 + t), z - B * 0.97 * d, 0x2b2b33, 1, 1, 0.5, 5)),
+  ];
+}
 const rock = (r, x, y, z, color, rand) => paint(new THREE.IcosahedronGeometry(r, 0).scale(1 + rand() * 0.3, 0.6 + rand() * 0.25, 1 + rand() * 0.2).rotateY(rand() * Math.PI).translate(x, y, z), color);
 // 위를 보는 작은 동그란 판 (꽃술)
 const dot = (r, x, y, z, color) => paint(new THREE.CircleGeometry(r, 5).rotateX(-Math.PI / 2).translate(x, y, z), color);
@@ -620,6 +632,29 @@ function furnShape(id, W, L, held, rand) {
         for (const s of [-1, 1]) for (const yy of [0.02, -0.03]) out.push(box(0.05, 0.008, 0.006, s * 0.07, y + yy, zf, c2));
       }
       out.push(sphere(0.012, 0, y + 0.09, zf - 0.02, 0xd04040, 1, 1, 1, 5));
+      break;
+    }
+    // 눈사람 굿즈 (눈사람을 만들면 받는다, shared/snow.js): 앞은 -z
+    case 'snowframe': { // 벽에 거는 액자: 하늘색 밤하늘에 눈사람과 눈송이
+      const zc = L / 2 - 0.14, y = 1.3, fw = 0.42, fh = 0.42, zf = zc - 0.012;
+      out.push(box(fw, fh, 0.03, 0, y, zc, 0xe9eef5), box(fw - 0.06, fh - 0.06, 0.004, 0, y, zf, 0x9cc8ee), box(fw - 0.06, 0.08, 0.004, 0, y - fh / 2 + 0.07, zf - 0.001, 0xffffff));
+      out.push(...snowFig(0, y - 0.14, zf - 0.01, 0.75, 0xe2574c, true));
+      for (const [x, yy] of [[-0.13, 0.12], [0.12, 0.14], [-0.08, 0.02], [0.14, 0.0], [0.03, 0.16]]) out.push(sphere(0.011, x, y + yy, zf - 0.004, 0xffffff, 1, 1, 0.4, 5));
+      for (const s2 of [-1, 1]) out.push(box(0.03, fh + 0.03, 0.04, s2 * fw / 2, y, zc - 0.01, 0xc94f45), box(fw + 0.03, 0.03, 0.04, 0, y + s2 * fh / 2, zc - 0.01, 0xc94f45));
+      break;
+    }
+    case 'snowdoll': // 앉혀 두는 눈사람 인형 (파란 목도리, 양동이 모자)
+      out.push(...snowFig(0, 0, 0, 1.6, 0x3d6fc4));
+      out.push(cyl(0.075, 0.1, 0, 0.66, 0, 0x5a6a78, 'y', 10, 0.09), cyl(0.1, 0.012, 0, 0.6, 0, 0x5a6a78, 'y', 10));
+      break;
+    case 'snowglobe': { // 스노볼: 나무 받침 위 유리구슬 안에 작은 눈사람과 눈
+      out.push(cyl(0.16, 0.1, 0, 0.05, 0, 0x8a5a36, 'y', 14, 0.13), cyl(0.135, 0.02, 0, 0.11, 0, 0xd9b25a, 'y', 14));
+      out.push(sphere(0.12, 0, 0.13, 0, 0xffffff, 1, 0.25, 1, 12));
+      out.push(...snowFig(0, 0.14, 0, 0.7, 0xe2574c));
+      // 유리구슬: 속이 보이게 가는 테두리 고리만 (가구는 한 덩어리 도형이라 반투명을 못 쓴다)
+      for (const r of [0, Math.PI / 3, -Math.PI / 3]) out.push(paint(new THREE.TorusGeometry(0.17, 0.006, 4, 28).rotateY(r).translate(0, 0.27, 0), 0xd8f2ff));
+      out.push(paint(new THREE.TorusGeometry(0.17, 0.006, 4, 28).rotateX(Math.PI / 2).translate(0, 0.27, 0), 0xd8f2ff));
+      for (let i = 0; i < 7; i++) { const a = rand() * Math.PI * 2, r = 0.04 + rand() * 0.08; out.push(sphere(0.008, Math.cos(a) * r, 0.2 + rand() * 0.15, Math.sin(a) * r - 0.08, 0xffffff, 1, 1, 1, 4)); }
       break;
     }
     default: out.push(box(W * 0.8, 0.4, L * 0.8, 0, 0.2, 0, inner));
