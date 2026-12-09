@@ -1048,7 +1048,8 @@ function buildMeadow(group, { low = false } = {}) {
   const roseAt = instancedCells(group, roses, (n) => addOutline(new THREE.InstancedMesh(roseHeads(1), roseMat, n), 0.012), (mesh, j, i) => {
     mesh.setMatrixAt(j, rPose(i));
     mesh.setColorAt(j, roseColor[roses[i].c]);
-  }, { tall: 0, lo: [roseHeads(2), roseHeads(3)], near: 5, far: 20, cell: 15 }); // 손바닥만 한 꽃이라 바로 곁 칸만 곱게, 20m 밖은 봉오리만 (멀리 보이는 장미가 마을 삼각형의 1/7이었다)
+  }, { tall: 0, lo: [roseHeads(2), roseHeads(3)], near: 5, far: 30, cell: 15, eye: true }); // 손바닥만 한 꽃이라 바로 곁 칸만 곱게, 20m 밖은 봉오리만 (멀리 보이는 장미가 마을 삼각형의 1/7이었다)
+  // eye: 거리는 카메라 눈에서 (보통 카메라가 15m 뒤라 곁의 장미도 손톱만 해, 가장 고운 모양이 광장 삼각형의 1/10 이었다. 당겨 보면 곱게). far 30: 내게서 20m 쯤
   // cell 15m: 30m 칸이면 광장 포탈 앞에 설 때 둘레 장미가 통째로 가장 고운 모양이라 외곽선까지 장면 삼각형의 1/3 (32만 개)이었다
   // 꺾은 꽃: 꽃송이만 없앴다가(크기 0) 다시 피면 되돌린다 (줄기·잎 덤불은 남는다). WORLD.flowers 번호 → [칸 자리, 놓는 자리]
   const bloom = [];

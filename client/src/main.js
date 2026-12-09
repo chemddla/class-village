@@ -5575,6 +5575,7 @@ function frame() {
   cam.zoom *= (camGoal.zoom / cam.zoom) ** (ease * 0.7); // 거리는 배율로 (가까울 때·멀 때 똑같은 느낌), 조금 더 느긋하게
   const d = cam.dist * camScale * cam.zoom;
   VIEW.reach = viewReach(cam.zoom * camScale, camera.aspect); // 둥근 지평선 너머 먼 나무·풀·몬스터를 안 그릴 거리
+  VIEW.eye = camera.position; // 장미처럼 작은 것은 카메라 눈 거리로 모양을 고른다 (materials.js instancedCells eye)
   // 서버는 이 거리 안의 친구만 보내 준다: 5m 넘게 바뀌면 알리되 0.5초에 한 번까지만 (휠을 굴리는 동안 쏟아지지 않게)
   if (room && Math.abs(VIEW.reach - sentReach) > 5 && now - sentReachAt > 500) {
     sentReach = VIEW.reach;
