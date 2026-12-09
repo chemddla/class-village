@@ -76,6 +76,8 @@ export const ANIM = {
   WHIRL: 84, // 회전베기 (전사 Lv 20 스킬): 목검을 옆으로 쭉 뻗고 팽이처럼 세 바퀴 돌며 둘레를 여러 번 벤다
   TALK: 88, NOD: 89, // 고양이끼리 이야기: 손짓하며 말하기 · 두 손을 모으고 고개를 끄덕이며 듣기
   STRIKE_KNIGHT: 90, WHIRL_KNIGHT: 91, BLOCK_KNIGHT: 92, // 기사(2차 전직) 강베기: 방패로 밀치고 나서 벤다 · 회전베기: 방패를 몸에 붙이고 검만 뻗어 돈다 · 방패 막기(특성): 방패를 세워 받아 낸다
+  GREAT_SLASH: 96, GREAT_STRIKE: 97, GREAT_WHIRL: 98, // 대검사(2차 전직) 나무 대검: 기본 공격 1타(비스듬히 크게) · 강베기(머리 위로 들었다 땅 내리찍기) · 회전베기(수평 두 바퀴)
+  GREAT_SLASH2: 99, GREAT_SLASH3: 100, // 대검 기본 공격 2타(되휘두르기) · 3타(머리 위로 들어 크게 내려베기)
   BOW_SHOT2: 78, // 활쏘기 대결 연사: BOW_SHOT 과 번갈아 (같은 동작이 이어지면 새로 쏜 줄 모르므로, 내 화면·친구 화면 모두 한 발마다 화살이 나가게)
 };
 export const ANIM_MAX = Math.max(...Object.values(ANIM));
@@ -457,18 +459,29 @@ export const JOB2 = {
       { by: 'kinds', kinds: ['dotori', 'bandi'], n: 40, xp: 2500, what: '날쌘 놈 잡기: 도토리 다람쥐·반딧불이 40마리', tip: '깊은 숲에서 가장 잘 피하는 두 몬스터예요' },
       { by: 'make', n: 1, what: '작업대에서 쌍둥이 검 만들기' },
     ] },
-  great: { base: 'warrior', name: '대검사', icon: '🗡️', weapon: '바윗돌 대검', hold: '두손 대검', look: '한 방이 묵직한 사람. 느리지만 넓고 세게',
-    trait: '묵직한 날', traitDesc: '몬스터 방어력의 30%를 무시하고 베고, 맞은 몬스터는 잠깐 움찔해요',
+  // 대검사: tool 손에 드는 2차 무기 · mult 한 대 배수 · atk 더해 주는 공격력 · dura 내구도 (TOOL_DURABILITY 아래에서 WEAPON_MULT·TOOL_DURABILITY 에 넣는다)
+  //   특성 묵직한 날: pierce 몬스터 방어력을 무시하는 몫 · flinch 맞은 몬스터가 움찔해 공격이 늦어지는 시간(초) · move 걷는 빠르기 배수 (2차 무기를 들고 있을 때)
+  //   JOB2_SKILLS.great 대검을 들고 쓰는 스킬 모습 (skillOf): 강베기는 머리 위로 들었다 땅을 내리찍기(앞쪽 둥근 자리 모두, 같은 2.2배)
+  //     회전베기는 수평으로 두 바퀴 · 반지름 2.0 → 2.6m · 5번 → 3번 (한 번 0.75 → 1.25배, 합은 3.75배 그대로)
+  //   스킬 세기는 목검과 같은 기준이다: 대검 한 대 배수(mult 2.1)는 기본 공격에만 붙는다 (client/src/great.js)
+  //   ready: 특성이 실제로 돌아간다 (내 정보 창에 '아직 준비 중' 을 떼는 표시)
+  great: { base: 'warrior', name: '대검사', icon: '🗡️', weapon: '나무 대검', hold: '두손 대검', look: '한 방이 묵직한 사람. 느리지만 넓고 세게',
+    tool: 'greatSword', mult: 2.1, atk: 18, dura: 500, pierce: 0.3, flinch: 0.3, move: 0.95, ready: true,
+    trait: '묵직한 날', traitDesc: '대검으로 벨 때 몬스터 방어력의 30%를 무시하고, 맞은 몬스터는 잠깐 움찔해 공격이 늦어져요. 무거워서 걷는 빠르기 −5%',
     steps: [
       { by: 'multi', n: 20, min: 3, xp: 1500, what: '한 번에 여럿: 한 번 휘둘러 숲 몬스터 셋 이상 맞히기 20번', tip: '몬스터가 모인 곳에서 크게 휘둘러요. 기본 공격·강베기·회전베기 모두 쳐요' },
       { by: 'kinds', kinds: ['gosum', 'saseum'], n: 35, xp: 2500, what: '단단한 껍질 부수기: 가시 고슴도치·큰 사슴벌레 35마리', tip: '깊은 숲에서 가장 단단한 두 몬스터예요. 파티로 잡으면 더 빨라요' },
-      { by: 'make', n: 1, what: '작업대에서 바윗돌 대검 만들기' },
+      { by: 'make', n: 1, what: '작업대에서 나무 대검 만들기' },
     ] },
 };
 // 2차 직업이 2차 무기를 들고 쓰는 전사 스킬 모습 (세기·마나·대기 시간은 그대로, 동작과 덤 효과만 다르다)
 // 기사는 없음: 강베기·회전베기는 한손검(목검)을 들었을 때만 쓰고, 기사 검과 방패를 들면 못 쓴다 (2026-12-09)
-// (기사 강베기·회전베기 동작 knightStrike·knightWhirl 은 actions.js 에 남겨 둔다)
-export const JOB2_SKILLS = {};
+export const JOB2_SKILLS = {
+  great: {
+    strike: { anim: ANIM.GREAT_STRIKE, desc: '대검을 머리 위로 높이 들었다가 땅을 쾅 내리찍어 앞쪽 둥근 자리를 모두 베어요' },
+    whirl: { anim: ANIM.GREAT_WHIRL, radius: 2.6, hits: 3, power: 1.25, desc: '대검을 수평으로 뻗고 크게 두 바퀴 돌며 둘레 2.6m를 세 번 베어요 (한 번에 더 세게)' },
+  },
+};
 // 2차 무기 → 그 2차 직업 데이터 (JOB2[…] 에 tool 이 있는 것만)
 export const JOB2_TOOL = Object.fromEntries(Object.values(JOB2).filter((j) => j.tool).map((j) => [j.tool, j]));
 // 그 1차 직업이 고를 수 있는 2차 직업 id 들 (없으면 빈 목록: 아직 전사만)
@@ -1470,6 +1483,13 @@ export const WOOD_REGROW = 40; // 쉰 나무에 목재가 하나씩 다시 차�
 export const TREE_REGROW = 180; // 목재를 다 베어 쓰러진 나무가 밑동에서 다시 자라기까지 (초)
 // 생활 도구 내구도: 이만큼 쓰면 부서진다 (작업장에서 새로 만든다). 도끼는 한 번 찍을 때 · 낚싯대는 한 번 던질 때 · 잠자리채는 한 번 휘두를 때 1씩 닳는다
 export const TOOL_DURABILITY = { axe: 40, rod: 30, net: 50, shovel: 40, pickaxe: 40, can: 60, slingshot: 50, club: 80, woodSword: 120, bow: 120, staff: 120, dagger: 150, knightSword: 500 }; // 무기는 몬스터를 맞힌 공격 한 번에 1씩 (단검은 빨리 쳐서 넉넉히). 나무 것은 금방 닳는다 (Lv10 에 더 튼튼한 돌 도구로 바꾼다)
+// 2차 전직 무기 (JOB2[].tool): 표에 따로 적지 않았으면 그 갈래 데이터(mult·dura)로 무기 표(공격 스텟·한 대 배수·내구도)를 채운다
+for (const j of Object.values(JOB2)) {
+  if (!j.tool) continue;
+  WEAPON_STAT[j.tool] ??= JOBS[j.base].main;
+  WEAPON_MULT[j.tool] ??= j.mult ?? 1;
+  TOOL_DURABILITY[j.tool] ??= j.dura ?? 500;
+}
 // ── 돌 도구·돌 무기: 나무 것보다 한 단계 좋은 것 (작업대에서 만든다) ──
 // 손에 드는 번호(TOOLS)는 나무 것과 같고, 학생마다 '돌로 바꾼 종류'를 Player.up 에 쉼표로 적는다 ('axe,woodSword').
 // 그래서 하는 일·동작은 나무 것과 같고, 손에 든 모양(돌 머리·돌 날)과 아래 좋아진 점만 다르다

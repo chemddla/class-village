@@ -1086,7 +1086,8 @@ class VillageRoom extends Room {
         f.crits.set(client.sessionId, (f.crits.get(client.sessionId) ?? 0) + 1);
         f.critDmg.set(client.sessionId, (f.critDmg.get(client.sessionId) ?? 0) + dmg);
       }
-      this.broadcast('monHit', [client.sessionId, id, Math.round(x), Math.round(z), Math.round(dmg * 10), k === 2 ? 2 : k ? 1 : 0], { except: client });
+      const st = Math.max(0, Math.min(100, Math.round(Number(m[5]) || 0))); // 움찔해 공격이 늦어지는 시간(1/100초, 대검 묵직한 날). 없으면 0
+      this.broadcast('monHit', [client.sessionId, id, Math.round(x), Math.round(z), Math.round(dmg * 10), k === 2 ? 2 : k ? 1 : 0, ...(st ? [st] : [])], { except: client });
     });
     this.onMessage('monHurt', (client, m) => {
       if (!Array.isArray(m) || !this.state.players.has(client.sessionId)) return;
@@ -1275,6 +1276,7 @@ class VillageRoom extends Room {
         if (p.job !== JOB2[job2Cmd].base) becomeJob(JOB2[job2Cmd].base);
         if (levelOf(p.xp).lv < JOB2_LEVEL) p.xp = 50 * JOB2_LEVEL * (JOB2_LEVEL - 1);
         if (p.j2 !== job2Cmd) { job2Clear(p); job2Complete(p, job2Cmd); }
+        if (JOB2[p.j2]?.tool) p.own = ownText([...ownList(p.own), JOB2[p.j2].tool]); // 무기 단계를 건너뛰었으니 2차 무기를 손에 쥐여 준다
         return;
       }
       // 2차 전직 시험: /job2 next = 지금 단계를 바로 마침 · /job2 reset = 2차 전직을 처음부터 (2차 직업도 지움)

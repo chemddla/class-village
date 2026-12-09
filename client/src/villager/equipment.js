@@ -404,6 +404,52 @@ function dagger() {
   return grip(g);
 }
 
+// ── 나무 대검 (대검사 2차 무기 · shared/world.js JOB2.great.tool) ──
+// 두 손으로 쥐는 긴 참나무 대검: 넓적한 날이 곧게 뻗다가 끝만 뾰족하고, 가운데에 깎아 낸 홈,
+// 큰 코등이, 오른손(0)·왼손(GREAT_GRIP) 이 함께 쥐는 긴 손잡이
+const GREAT_GRIP = -0.062;
+function greatSword() {
+  const g = new THREE.Group();
+  g.name = '나무대검';
+  part(new THREE.CylinderGeometry(0.0125, 0.0135, 0.15, 8), DARK_WOOD(), g, '대검손잡이', [0, -0.03, 0]);
+  for (let i = 0; i < 6; i++) {
+    const r = part(new THREE.TorusGeometry(0.0135, 0.0028, 5, 12).rotateX(PI / 2), ROPE(), g, '손잡이끈', [0, -0.088 + i * 0.024, 0]);
+    r.rotation.z = i % 2 ? 0.25 : -0.25;
+  }
+  part(new THREE.SphereGeometry(0.019, 10, 8).scale(1, 1.2, 1), HARD_WOOD(), g, '대검자루끝', [0, -0.115, 0]);
+  // 코등이: 가운데 굵은 토막 (양 끝 뿔은 뺐다 · 2026-12-09)
+  part(new THREE.BoxGeometry(0.03, 0.03, 0.15), HARD_WOOD(), g, '대검코등이', [0, 0.052, 0]);
+  part(new THREE.SphereGeometry(0.02, 10, 8).scale(1.1, 1, 1), DARK_WOOD(), g, '코등이알', [0, 0.052, 0]);
+  // 날: 폭 0.1 그대로 곧게 뻗다가 끝에서 양쪽이 똑같이 모여 뾰족 (휘거나 넓어지지 않는다)
+  const s = new THREE.Shape();
+  s.moveTo(-0.05, 0.066);
+  s.lineTo(-0.05, 0.72);
+  s.lineTo(0, 0.82);
+  s.lineTo(0.05, 0.72);
+  s.lineTo(0.05, 0.066);
+  s.closePath();
+  smoothOutline(part(flatBlade(s, 0.022, 0.004), OAK(), g, '대검날'));
+  // 날 양 면 가운데에 깎아 낸 홈 (짙은 원목이 드러남)
+  for (const side of [1, -1]) part(new THREE.BoxGeometry(0.003, 0.44, 0.016), DARK_WOOD(), g, '대검홈', [side * 0.0135, 0.32, 0]);
+  // 날 뿌리를 두른 끈
+  part(new THREE.BoxGeometry(0.032, 0.012, 0.106), ROPE(), g, '묶은끈', [0, 0.082, 0]);
+  g.traverse((m) => { if (m.isMesh) m.userData.outlineWidth = 0.004; });
+  return grip(g);
+}
+// 대검 기본 자세 (2026-12-09 정함): 두 손으로 오른 허리 아래에 쥐고 오른팔은 거의 곧게, 칼끝은 뒤로 땅에 대어 질질 끈다
+// 들고 다니는 동안(서기·걷기·달리기) 윗몸: 허리만 오른쪽으로 틀어 (손 자리는 몸통 기준이라 칼도 함께 돌아) 칼끝이 뒤를 향하게 · 칼 쪽(오른쪽)으로 숙인다
+// 허리를 튼 채 앞으로 숙이면 앞에 나온 왼 어깨가 내려가 오른 어깨와 높이가 같아진다 (rx 0.41 에서 차이 0)
+// 머리: 발밑 기준으로 앞을 똑바로 보고 좌우는 땅과 수평이 되게 거꾸로 푼 값 (허리를 틀고 숙여 축이 꼬였으므로 따로 풀어야 한다)
+export const GREAT_POSE = { 'spine.ry': -0.9, 'spine.rz': 0.3, 'spine.rx': 0.41, 'head.rx': -0.26, 'head.ry': 0.91, 'head.rz': 0.02 };
+// 서 있을 때만 다리: 오른다리는 곧게 뒤로 빼고 왼무릎을 조금 굽혀 두 발이 함께 땅에 닿게: 다리 높이 0.2·cos(0.3) = 0.1·cos(0.3)·2 (발목으로 발바닥을 땅에 붙인다)
+export const GREAT_STANCE = {
+  'hipR.rx': 0.3, 'footR.rx': -0.3,
+  'hipL.rx': -0.3, 'kneeL.rx': 0.6, 'footL.rx': -0.3, 'pelvis.py': 0.2 * Math.cos(0.3) - 0.2,
+};
+// 두 손 쥔 자리·칼 방향 (몸통 기준, +x 캐릭터 왼쪽 · +z 앞). reachR: 오른팔을 곧게 펴 더 멀리 닿게 · drag: 칼끝을 땅에 대어 끈다 (손에서 칼끝까지 0.82, 아래위 기울기는 땅에 맞춰 고친다)
+// twist: 칼을 자루 둘레로 돌려 날을 적당히 세운다 (0 이면 날 면이 27° 눕고, 0.3 이면 11° 만 살짝 눕는다)
+export const GREAT_GUARD = { pos: [-0.1, -0.05, 0.16], dir: [-0.86, -0.32, -0.3], reachR: 0.24, reachL: 0.215, drag: 0.82, twist: 0.3, free: true, pole: { R: [-0.3, -1, -0.3], L: [0.5, -1, -0.3] } }; // 하키채 쥐듯: 왼손은 위팔을 늘어뜨리고 팔꿈치를 굽혀 팔뚝으로 위에서 덮어(손등 위 · 위팔을 높이 들면 소매 이음매가 들려 어깨가 패여 보인다), 오른손은 팔꿈치를 뒤로 붙여 아래에서 받쳐(손등 아래) 쥔다. free: 여자 몸(엉덩이·치마)에 스치면 밀어내기가 칼을 앞으로 돌려 버린다
+
 function shield() {
   // 왼쪽 아래팔 바깥에 차는 둥근 방패 (면이 손의 +X = 바깥쪽을 향함)
   const g = new THREE.Group();
@@ -634,6 +680,8 @@ export const EQUIPMENT = {
   // 활은 시위가 팔 뒤쪽(몸 뒤 안쪽)으로 가게 세워 든다 (carryL: 왼손 소켓 회전을 직접 정함)
   bow: { label: '활', left: bow, back: quiver, carry: [0, 0], carryL: [-0.75, 0.75, 0.2] },
   staff: { label: '마법 지팡이', right: staff, carry: [-0.3, 0] }, // 끝이 앞을 향하게 (살짝 위로)
+  // guard: 두 손으로 쥔 채 들고 다니는 자세 (서기·걷기·달리기에서도 두 손으로 쥐고 칼끝을 앞 아래로)
+  greatSword: { label: '나무 대검', right: greatSword, carry: [0, 0], twoHand: GREAT_GRIP, guard: GREAT_GUARD, pose: GREAT_POSE, stance: GREAT_STANCE, shoulderIn: 0 }, // shoulderIn 0: 몸통을 튼 채 앞으로 뻗은 왼팔의 어깨 관절을 안쪽으로 당기면 몸통에 묻힌다
 };
 // 방패 팔을 옆으로 치우는(guardAtk) 목검 공격: 기본 공격 1~3타 · 점프 공격 · 더블 점프 공격 · 대시 공격
 const GUARD_ATK = new Set(['swordSlash1', 'swordSlash2', 'swordSlash3', 'swordSlash4', 'swordAir', 'swordSlam', 'swordDash']);
@@ -761,6 +809,10 @@ export function makeEquipment(id, stone = false) {
 // stone: 돌로 바꾼 도구·무기면 true
 export function attachEquipment(rig, id, stone = false) {
   const e = EQUIPMENT[id] ?? EQUIPMENT.none;
+  // pose: 들고 다니는 동안(서기·걷기 등) 몸 자세에 더하는 관절 값 (대검: 오른 어깨를 내리고 몸을 오른쪽으로 튼다). 액션 재생기가 읽는다
+  // stance: 서 있을 때(idle)만 더하는 다리 자세 (걷기·달리기는 다리를 그대로 둔다)
+  const still = e.stance ? { ...e.pose, ...e.stance } : e.pose;
+  rig.carryPose = e.pose ? (action) => (action === 'idle' ? still : CARRY_ACTIONS.has(action) ? e.pose : null) : null;
   const R = stone ? stoneMake(id, e.right) : e.right;
   const L = stone ? stoneMake(id, e.left) : e.left;
   for (const [slot, sock, make] of [['R', rig.rightSocket, R], ['L', rig.leftSocket, L]]) {
@@ -991,11 +1043,18 @@ function twoHandGrip(rig, y, w, dt, aim) {
   const up = V(0, 1, 0).applyQuaternion(torsoQ);
   // 각 팔이 자루로 들어오는 방향: 오른팔은 오른쪽에서 안쪽으로, 왼팔은 왼쪽 아래에서 안쪽 위로 (팔꿈치가 아래에 있으므로)
   const inward = { R: V(1, 0, 0).applyQuaternion(torsoQ), L: V(-1, 0.35, 0).normalize().applyQuaternion(torsoQ) };
+  let toolAxis = null; // 칼날 방향 (Q 기준): 밀어내기로 Q 가 돌아도 실제 칼 방향을 다시 구한다
   if (aim) {
     // 1') 액션이 정한 자리·방향 그대로 (몸통을 틀면 함께 돈다). 오른손도 팔이 오는 쪽에 맞춰 자루를 감싼다
-    P.copy(torso.localToWorld(V(...aim.pos)));
-    const axisW = V(...aim.dir).normalize().applyQuaternion(torsoQ);
-    Q.copy(gripQuat(axisW, SR, P, up, inward.R)).multiply(sock.quaternion);
+    // aim.body: 자리·방향을 몸통이 아니라 발밑(캐릭터 전체, 허리를 틀거나 숙이기 전) 기준으로. 허리를 틀면 손은 그대로 있고 어깨가 손 쪽으로 다가간다
+    const frame = aim.body ? rig.pelvis.parent : torso;
+    const frameQ = aim.body ? frame.getWorldQuaternion(new THREE.Quaternion()) : torsoQ;
+    P.copy(frame.localToWorld(V(...aim.pos)));
+    const axisW = V(...aim.dir).normalize().applyQuaternion(frameQ);
+    // aim.sideR: 오른손이 자루로 들어오는 방향을 직접 정한다 (aim 과 같은 기준). 대검 평소 자세는 아래로: 팔을 늘어뜨린 채 주먹이 자루를 위에서 감싼다
+    const sideR = aim.sideR ? V(...aim.sideR).normalize().applyQuaternion(frameQ) : inward.R;
+    Q.copy(gripQuat(axisW, SR, P, up, sideR)).multiply(sock.quaternion);
+    toolAxis = axisW.clone().applyQuaternion(Q.clone().invert());
     // twist: 도구를 자루 둘레로 더 돌린다 (삽날을 눕혀 흙을 뜰 때)
     if (aim.twist) Q.premultiply(new THREE.Quaternion().setFromAxisAngle(axisW, aim.twist));
   } else {
@@ -1005,7 +1064,9 @@ function twoHandGrip(rig, y, w, dt, aim) {
   }
   // 2) 팔이 안 닿으면 가슴 앞으로 당긴다 (닿는 데까지만: 이분법으로 찾아 조금씩 변한다)
   const reach = 0.196 * scale;
-  const far = (p0) => Math.max(SR.distanceTo(p0), SL.distanceTo(V(0, 0, y * scale).applyQuaternion(Q).add(p0))) - reach;
+  // aim.reachR·reachL: 오른손·왼손이 닿는 거리를 따로 (주먹을 아래로 늘어뜨려 쥐면 팔을 곧게 편 만큼 더 멀리 닿는다 · 대검 평소 자세)
+  const reachR = (aim?.reachR ?? 0.196) * scale;
+  const far = (p0) => Math.max(SR.distanceTo(p0) - reachR, SL.distanceTo(V(0, 0, y * scale).applyQuaternion(Q).add(p0)) - (aim?.reachL ?? 0.196) * scale);
   if (far(P) > 0) {
     const chest = torso.localToWorld(V(0, rig.shoulderL.position.y - 0.04, 0.13));
     const pull = chest.sub(P.clone().add(grip2()).multiplyScalar(0.5));
@@ -1017,7 +1078,8 @@ function twoHandGrip(rig, y, w, dt, aim) {
     P.addScaledVector(pull, hi);
   }
   // 3) 도구와 두 주먹이 몸·머리에 박히면 밀어낸다. 밀어낸 양(몸통 기준)은 부드럽게 따라가게 해 프레임 사이에 튀지 않는다
-  if (rig.colliders) {
+  // aim.free: 손으로 맞춘 자세라 밀어내지 않는다 (대검 평소 자세: 칼이 엉덩이 옆을 스치면 밀어내기가 칼을 뒤집어 버린다)
+  if (rig.colliders && !aim?.free) {
     const tool = sock.children[0];
     const probes = (tool.userData.probes2 ??= [...toolProbes(sock).filter((q) => q.p.z > y - 0.005), { p: V(), rad: 0.03, hand: true }, { p: V(0, 0, y), rad: 0.03, hand: true }]);
     const P1 = P.clone();
@@ -1050,6 +1112,14 @@ function twoHandGrip(rig, y, w, dt, aim) {
     st.dq.slerp(dq, aq);
     P.add(st.dp.clone().multiplyScalar(scale).applyQuaternion(torsoQ));
     Q.premultiply(torsoQ.clone().multiply(st.dq).multiply(inv));
+  }
+  // 3') aim.drag: 칼끝(손에서 drag 만큼)을 늘 땅(발밑 높이)에 대어 질질 끌게. 손 자리가 다 정해진 뒤에 옆 방향은 두고 아래위 기울기만 고친다
+  if (aim?.drag) {
+    const ground = rig.root.parent.getWorldPosition(V()).y + 0.015 * scale;
+    const dy = THREE.MathUtils.clamp((ground - P.y) / (aim.drag * scale), -0.99, 0.99);
+    const cur = toolAxis.clone().applyQuaternion(Q);
+    const h = V(cur.x, 0, cur.z).normalize().multiplyScalar(Math.sqrt(1 - dy * dy));
+    Q.premultiply(new THREE.Quaternion().setFromUnitVectors(cur, h.setY(dy)));
   }
   // 4) 두 팔을 뻗어 쥔다. 도구는 오른손에 붙어 있으므로 왼손은 오른손이 실제로 간 곳의 자루를 쥔다
   // 쥐는 중·놓는 중(w < 1)에는 관절 각도를 섞지 않고 '손이 갈 자리'를 섞는다: 애니메이션만의 손 자리 → 쥘 자리.
@@ -1390,6 +1460,9 @@ export function updateEquipment(rig, root, fx, t, dt, { equipment, action, arrow
   for (let i = 0; i < 3; i++) cl[i] += (wantL[i] - cl[i]) * k;
   if (cl.some((v) => Math.abs(v) > 1e-4)) rig.leftSocket.rotation.set(rig.leftSocket.rotation.x + cl[0], cl[1], cl[2]);
   root.updateMatrixWorld(true);
+  // 두 손으로 들고 다니는 무기 (대검): 다른 쥐기를 하지 않는 동안에는 늘 그 자세로 두 손으로 쥔다
+  const carryGrip = EQUIPMENT[equipment]?.guard;
+  if (carryGrip && CARRY_ACTIONS.has(action) && !fx.twoHand && !fx.oneHand) fx = { ...fx, twoHand: true, grip: carryGrip };
   const grip = EQUIPMENT[equipment]?.twoHand;
   // 쥘 때는 빠르게(0.15초쯤), 놓을 때는 느긋하게
   const want = fx.twoHand && grip != null ? 1 : 0;

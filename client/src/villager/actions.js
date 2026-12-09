@@ -2604,6 +2604,9 @@ export function createAnimator(rate = 18) {
           }
         }
       }
+      // 장비가 들고 다니는 동안 몸 자세에 더하는 값 (equipment.js EQUIPMENT[].pose · 대검)
+      const add = rig.carryPose?.(name);
+      if (add) for (const k in add) target[k] = (target[k] ?? REST[k] ?? 0) + add[k];
       // 빠르게 휘두르는 액션은 rate를 높여 관절이 목표를 바짝 따라가게 (부드럽게 늦게 따라가면 타격이 뭉개짐)
       const a = 1 - Math.exp(-(def.rate ?? rate) * dt);
       const aRoot = def.rootRate ? 1 - Math.exp(-def.rootRate * dt) : a; // 몸 전체 위치(root.p*)만 따로 빠르게
@@ -2643,3 +2646,6 @@ export function createAnimator(rate = 18) {
     },
   };
 }
+
+// 다른 파일에서 동작을 만들 때 쓰는 도우미 (2차 전직 무기 동작: great-actions.js)
+export const POSE = { kf, mix, unit, slerpDir, gripPath, crouch, wideStance, twoHand, sm, SIDES };
