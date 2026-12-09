@@ -282,7 +282,7 @@ function createSunMoon(scene) {
     scene.add(s);
     return s;
   };
-  const sun = mk(sunTex, 18), moon = mk(moonTex, 16);
+  const sun = mk(sunTex, 5), moon = mk(moonTex, 16); // 해가 너무 커서 가까워 보이지 않게 18 → 5
   // 하루 자리 t 가 span 안에서 어디쯤인지 → 하늘 위 방향 (반원) · 높이(라디안)
   const arc = (t, [a, b], out, h) => {
     let u = ((t - a) % 1 + 1) % 1 / (b - a);
@@ -292,6 +292,17 @@ function createSunMoon(scene) {
     out.set(Math.cos(ang) * Math.cos(el), Math.sin(el), -Math.sin(ang) * Math.cos(el));
     return ang;
   };
+  // 달: 반원을 다 돌면 너무 빨라 보여서, 앞쪽 하늘 가운데 MOON_SWEEP 만큼만 천천히 지나간다. 지평선을 오르내리는 대신 밤 처음·끝에 스르르 나타나고 사라진다
+  const MOON_SWEEP = 0.7, MOON_EL = 0.09; // 지나가는 각도 (라디안, 약 40도) · 높이
+  const moonArc = (t, [a, b], out) => {
+    const u = ((t - a) % 1 + 1) % 1 / (b - a);
+    if (u > 1) return null;
+    const ang = Math.PI / 2 - MOON_SWEEP / 2 + u * MOON_SWEEP;
+    const el = MOON_EL + Math.sin(u * Math.PI) * 0.03;
+    out.set(Math.cos(ang) * Math.cos(el), Math.sin(el), -Math.sin(ang) * Math.cos(el));
+    return ang;
+  };
+  const moonFade = (t, [a, b]) => { const u = ((t - a) % 1 + 1) % 1 / (b - a); return u > 1 ? 0 : Math.min(1, u / 0.12, (1 - u) / 0.12); };
   const dSun = new THREE.Vector3(), dMoon = new THREE.Vector3();
   const api = { moonDir: dMoon, moonK: 0, lit: 1 }; // 별이 달빛에 묻히게 (createStars dimAround)
   const fade = (y) => Math.min(1, Math.max(0, (y + 0.03) / 0.1)); // 지평선 언저리에서 스르르
@@ -303,8 +314,8 @@ function createSunMoon(scene) {
       api.lit = moonLit(p);
       const q = Math.round(p * 128) / 128; // 조금씩 바뀔 때만 다시 그린다
       if (q !== drawnPhase) { drawnPhase = q; drawMoon(moonCtx, q); moonTex.needsUpdate = true; }
-      const aS = arc(t, SUN_SPAN, dSun, 0.32), aM = arc(t, MOON_SPAN, dMoon, 0.22); // 달은 북두칠성 아래로 지나게 낮게
-      const kS = aS === null ? 0 : fade(dSun.y), kM = aM === null ? 0 : fade(dMoon.y);
+      const aS = arc(t, SUN_SPAN, dSun, 0.32), aM = moonArc(t, MOON_SPAN, dMoon); // 달은 북두칠성 아래로 지나게 낮게
+      const kS = aS === null ? 0 : fade(dSun.y), kM = moonFade(t, MOON_SPAN);
       sun.visible = show && kS > 0.01;
       moon.visible = show && kM > 0.01;
       if (sun.visible) { sun.position.copy(dSun).multiplyScalar(R).add(cam).setY(dSun.y * R); sun.material.opacity = kS * (0.15 + clear * 0.85); sun.material.color.copy(tint).lerp(WHITE, 0.4); }

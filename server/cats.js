@@ -3,7 +3,7 @@
 // 고양이가 찍고 캐고 흔들고 잡는 것은 학생과 같은 길(room.chopBy 등)로 실제로 일어난다. 떨어진 것은 그 고양이만 줍는다 (Drop.o = 'cat:번호')
 // 주운 것·꺾은 꽃은 고양이 바구니(서버가 셈)에 모이고, 가끔 쳐다보던 학생에게 몇 개를 실제로 준다 (give)
 // 맡은 화면이 STALE 동안 소식이 없으면(탭을 내렸거나 나갔으면) 다음 학생에게 넘긴다
-import { FIELD_MOBS, FISH, WORLD, FLOWER_ITEMS, PICK_FLOWER_REACH, toCm, fromCm, waterNear, isBlocked } from '../shared/world.js';
+import { FIELD_MOBS, FISH, WORLD, FLOWER_ITEMS, flowerSpotItem, PICK_FLOWER_REACH, toCm, fromCm, waterNear, isBlocked } from '../shared/world.js';
 import { bagRoom } from '../shared/shop.js';
 import { CATS, CAT_HUNT } from '../shared/cats.js';
 
@@ -110,7 +110,7 @@ export function setupCats(room) {
       if (!f || Math.hypot(f.x - at.x, f.z - at.z) > PICK_FLOWER_REACH + 1.5 || now - (ud[i].flowerAt ?? 0) < FLOWER_GAP) return;
       if (!room.pluckFlower(Number(arg))) return;
       ud[i].flowerAt = now;
-      putIn(i, FLOWER_ITEMS[f.c % FLOWER_ITEMS.length].id);
+      putIn(i, flowerSpotItem(f));
     } else if (kind === 'give') { // 쳐다보던 학생에게 바구니에서 1~3개 (모두의 화면에 알림: catGive [고양이, 학생, [[물건, 개수], …]])
       const p = room.state.players.get(String(arg));
       if (!p || Math.hypot(fromCm(p.x) - at.x, fromCm(p.z) - at.z) > GIVE.reach || now - (ud[i].giveAt ?? 0) < GIVE.gap) return;

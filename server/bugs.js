@@ -1,9 +1,10 @@
 // 곤충 채집 (서버): 마을에 늘 BUG_COUNT 마리쯤의 곤충을 두고 움직이며, 다가오는 학생에 놀라 도망가거나
 // 잠자리채에 잡힌다. 위치는 상태(state.bugs)로 모두에게 같게 보이고, 잡혔는지·도망갔는지는 서버가 정한다.
 import {
-  ANIM, BUGS, BUG_SHY, RARITY, NET_CATCH, NET_ROOM, BUG_COUNT, XP,
-  WORLD, HALF, PLAZA, riverCenterZ, RIVER_HALF_WIDTH, onGrass, toCm, fromCm, FIELD, FIELD_POND, inField,
+  ANIM, BUGS, BUG_SHY, RARITY, NET_CATCH, NET_ROOM, BUG_COUNT, FOREST_BUG_COUNT, XP,
+  WORLD, HALF, PLAZA, riverCenterZ, RIVER_HALF_WIDTH, onGrass, toCm, fromCm, FIELD, FIELD_POND, inField, isBlocked, FOREST_GATHER,
 } from '../shared/world.js';
+import { FOREST, inForest, forestEdge, FOREST_SPRINGS } from '../shared/forest.js';
 import { ownList, bagRoom } from '../shared/shop.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -21,15 +22,28 @@ export function setupBugs(room, Bug, speedOf) {
   const taken = new Set(); // 이미 곤충이 앉은 꽃·나무 ('f3', 't12')
 
   // 희귀도를 먼저 뽑고(흔할수록 잘 나옴) 그중 하나. 전설은 한 번에 한 마리까지
-  function pickSpecies() {
-    const legendOut = [...sims.values()].some((s) => s.sp.rarity === 'legend');
-    const pool = BUGS.filter((b) => !(legendOut && b.rarity === 'legend'));
-    let roll = Math.random() * pool.reduce((t, b) => t + RARITY[b.rarity].weight / BUGS.filter((x) => x.rarity === b.rarity).length, 0);
+  // forest: 깊은 숲 곤충(forest)끼리만, 아니면 마을·들판 곤충끼리만 뽑는다
+  function pickSpecies(forest = false) {
+    const legendOut = [...sims.values()].some((s) => s.sp.rarity === 'legend' && !!s.sp.forest === forest);
+    const all = BUGS.filter((b) => !!b.forest === forest);
+    const pool = all.filter((b) => !(legendOut && b.rarity === 'legend'));
+    const share = (b) => RARITY[b.rarity].weight / all.filter((x) => x.rarity === b.rarity).length;
+    let roll = Math.random() * pool.reduce((t, b) => t + share(b), 0);
     for (const b of pool) {
-      roll -= RARITY[b.rarity].weight / BUGS.filter((x) => x.rarity === b.rarity).length;
+      roll -= share(b);
       if (roll < 0) return b;
     }
     return pool[0];
+  }
+  // 깊은 숲 땅 (걸을 수 있는 곳: 덤불·나무·바위·샘 밖)
+  const forestOk = (x, z) => inForest(x, z) && forestEdge(x, z) > 2 && !isBlocked(x, z, 0.3);
+  function forestSpot(tries = 40) {
+    for (let i = 0; i < tries; i++) {
+      const x = FOREST.x0 + Math.random() * (FOREST.x1 - FOREST.x0);
+      const z = FOREST.z0 + Math.random() * (FOREST.z1 - FOREST.z0);
+      if (forestOk(x, z)) return [x, z];
+    }
+    return null;
   }
   // 셋에 하나는 들판 풀밭에
   function grassSpot(tries = 40) {
@@ -46,6 +60,7 @@ export function setupBugs(room, Bug, speedOf) {
 
   function place(sp) {
     const s = { sp, born: Date.now(), life: rnd(150, 300) * 1000, h: Math.random() * Math.PI * 2, fly: 0 };
+    if (sp.forest) return placeForest(s);
     if (sp.move === 'fly') {
       if (sp.where === 'river' && Math.random() < FIELD_SHARE) {
         // 들판 연못 위 잠자리
@@ -76,7 +91,7 @@ export function setupBugs(room, Bug, speedOf) {
       s.nextHome = Date.now() + rnd(12, 22) * 1000;
       s.fly = 1;
     } else if (sp.move === 'flower') {
-      const free = WORLD.flowers.map((f, i) => ({ f, i })).filter(({ i }) => !taken.has(`f${i}`));
+      const free = WORLD.flowers.map((f, i) => ({ f, i })).filter(({ f, i }) => !f.m && !taken.has(`f${i}`)); // 숲 버섯 자리는 빼고
       const pick = free[Math.floor(Math.random() * free.length)];
       if (!pick) return null;
       sitOnFlower(s, pick.i);
@@ -106,6 +121,57 @@ export function setupBugs(room, Bug, speedOf) {
     if (sp.move === 'fly') { s.x = s.hx; s.z = s.hz; s.y = s.base; }
     return s;
   }
+  // 깊은 숲 곤충 자리: 나는 것은 숲 땅 위(물잠자리는 샘 위) · 나무에 붙는 것은 숲 채집 나무 줄기 · 땅 곤충은 숲 땅
+  function placeForest(s) {
+    const sp = s.sp;
+    if (sp.move === 'fly') {
+      if (sp.where === 'spring') {
+        const w = FOREST_SPRINGS[Math.floor(Math.random() * FOREST_SPRINGS.length)];
+        s.spring = w;
+        s.hx = w.x + rnd(-1.5, 1.5);
+        s.hz = w.z + rnd(-1.5, 1.5);
+        s.base = rnd(0.6, 1.1);
+        s.R = rnd(1.2, 2);
+        s.w = rnd(0.4, 0.6);
+      } else {
+        const g = forestSpot();
+        if (!g) return null;
+        [s.hx, s.hz] = g;
+        s.base = rnd(0.9, 1.8);
+        s.R = rnd(0.7, 1.2);
+        s.w = rnd(0.25, 0.42);
+      }
+      s.gx = s.hx;
+      s.gz = s.hz;
+      s.p = [Math.random() * 6, Math.random() * 6, Math.random() * 6];
+      s.nextHome = Date.now() + rnd(12, 22) * 1000;
+      s.fly = 1;
+      s.x = s.hx; s.z = s.hz; s.y = s.base;
+    } else if (sp.move === 'tree') {
+      const fruit = new Set(WORLD.fruitTrees);
+      const b0 = FOREST_GATHER.base.trees;
+      const free = FOREST_GATHER.trees.map((t, k) => ({ t, i: b0 + k })).filter(({ i }) => !fruit.has(i) && !taken.has(`t${i}`));
+      const pick = free[Math.floor(Math.random() * free.length)];
+      if (!pick) return null;
+      const { t, i } = pick;
+      taken.add(`t${i}`);
+      s.spot = `t${i}`;
+      const a = Math.random() * Math.PI * 2;
+      s.y = rnd(0.75, 1.25) * t.s;
+      const r = trunkR(t, s.y) + 0.035;
+      s.x = t.x + Math.cos(a) * r;
+      s.z = t.z + Math.sin(a) * r;
+      s.h = Math.atan2(Math.cos(a), Math.sin(a));
+      s.tree = 1;
+    } else {
+      const g = forestSpot();
+      if (!g) return null;
+      [s.x, s.z] = g;
+      s.y = 0.03;
+      s.next = Date.now() + rnd(1.5, 4.5) * 1000;
+    }
+    return s;
+  }
   function sitOnFlower(s, i) {
     if (s.spot) taken.delete(s.spot);
     const f = WORLD.flowers[i];
@@ -117,9 +183,9 @@ export function setupBugs(room, Bug, speedOf) {
     s.fly = 0;
   }
 
-  function spawn() {
+  function spawn(forest = false) {
     for (let k = 0; k < 6; k++) {
-      const s = place(pickSpecies());
+      const s = place(pickSpecies(forest));
       if (!s) continue;
       const id = String(++nextId);
       const b = new Bug();
@@ -150,7 +216,8 @@ export function setupBugs(room, Bug, speedOf) {
     sims.delete(id);
     if (reason !== 'caught') room.broadcast('bugGone', [id, reason]);
     room.state.bugs.delete(id);
-    room.clock.setTimeout(spawn, rnd(6, 15) * 1000);
+    const forest = !!s.sp.forest;
+    room.clock.setTimeout(() => spawn(forest), rnd(6, 15) * 1000); // 숲 곤충은 숲에, 마을·들판 곤충은 마을·들판에 다시
   }
 
   // 움직이기 (0.1초마다)
@@ -163,7 +230,12 @@ export function setupBugs(room, Bug, speedOf) {
       if (now > s.nextHome) {
         s.nextHome = now + rnd(12, 22) * 1000;
         if (s.pond) { s.gx = FIELD_POND.x + rnd(-3, 3); s.gz = FIELD_POND.z + rnd(-3, 3); }
-        for (let i = 0; i < 10 && !s.pond; i++) {
+        if (s.spring) { s.gx = s.spring.x + rnd(-2.5, 2.5); s.gz = s.spring.z + rnd(-2.5, 2.5); }
+        for (let i = 0; i < 10 && s.sp.forest && !s.spring; i++) { // 숲 나비: 숲 땅 위로만
+          const gx = s.hx + rnd(-5, 5), gz = s.hz + rnd(-5, 5);
+          if (forestOk(gx, gz)) { s.gx = gx; s.gz = gz; break; }
+        }
+        for (let i = 0; i < 10 && !s.pond && !s.sp.forest; i++) {
           const gx = s.hx + rnd(-5, 5);
           const gz = s.sp.where === 'river' ? riverCenterZ(gx) + rnd(-1.5, 1.5) : s.hz + rnd(-5, 5);
           if (s.sp.where === 'river' ? Math.abs(gx) < HALF : onGrass(gx, gz)) { s.gx = gx; s.gz = gz; break; }
@@ -185,7 +257,7 @@ export function setupBugs(room, Bug, speedOf) {
         s.y = s.trip.y0 + (s.trip.y1 - s.trip.y0) * k + Math.sin(k * Math.PI) * 0.9;
         if (k >= 1) { sitOnFlower(s, s.trip.i); s.trip = null; s.next = now + rnd(18, 35) * 1000; }
       } else if (now > s.next) {
-        const near = WORLD.flowers.map((f, i) => ({ f, i })).filter(({ f, i }) => !taken.has(`f${i}`) && Math.hypot(f.x - s.x, f.z - s.z) < 5);
+        const near = WORLD.flowers.map((f, i) => ({ f, i })).filter(({ f, i }) => !f.m && !taken.has(`f${i}`) && Math.hypot(f.x - s.x, f.z - s.z) < 5);
         const pick = near[Math.floor(Math.random() * near.length)];
         if (pick) {
           s.trip = { t0: now, i: pick.i, x0: s.x, z0: s.z, y0: s.y, x1: pick.f.x, z1: pick.f.z, y1: 0.31 * pick.f.s + 0.05 };
@@ -207,7 +279,7 @@ export function setupBugs(room, Bug, speedOf) {
           const d = rnd(0.4, 0.9);
           const x1 = s.x + Math.cos(a) * d;
           const z1 = s.z + Math.sin(a) * d;
-          if (onGrass(x1, z1)) { s.hop = { t0: now, x0: s.x, z0: s.z, x1, z1 }; s.fly = 1; break; }
+          if (s.sp.forest ? forestOk(x1, z1) : onGrass(x1, z1)) { s.hop = { t0: now, x0: s.x, z0: s.z, x1, z1 }; s.fly = 1; break; }
         }
         if (!s.hop) s.next = now + 2000;
       }
@@ -242,6 +314,7 @@ export function setupBugs(room, Bug, speedOf) {
     }
   }, 100);
   for (let i = 0; i < BUG_COUNT; i++) spawn();
+  for (let i = 0; i < FOREST_BUG_COUNT; i++) spawn(true); // 깊은 숲 곤충
 
   // 잠자리채 휘두르기: 그물 테가 지나간 길 [[x, y, z](cm), ...]. 그 길에서 NET_CATCH 안에 든 곤충 중 가장 가까운 것을 잡는다
   // (각도·높이가 맞아야 잡힌다. 길은 캐릭터 둘레 NET_ROOM 안의 점만 믿는다)

@@ -14,6 +14,15 @@ import { createKkakkak, KKAK_JAB } from './kkakkak.js';
 import { createKkreyong } from './kkreyong.js';
 import { createTtok, TTOK_TOP } from './ttok.js';
 import { createJjaek } from './jjaek.js';
+import { createDotori } from './dotori.js';
+import { createGosum } from './gosum.js';
+import { createBeoseot } from './beoseot.js';
+import { createIkki } from './ikki.js';
+import { createGaeguri } from './gaeguri.js';
+import { createBueong } from './bueong.js';
+import { createBandi } from './bandi.js';
+import { createSaseum } from './saseum.js';
+import { createNeukdae } from './neukdae.js';
 import { canvasTexture, disposeTree } from '../villager/textures.js';
 import { syncToon, batchRigid } from '../villager/toon.js';
 import { findPath, lineClear } from './path.js';
@@ -48,6 +57,16 @@ const KINDS = {
   jjaek: { create: createJjaek, r: 0.018, special: 'peck', temper: 'neutral', size: 0.75, shadow: [0.5, 0.7],
     plan: [['walk', 3], ['special', 2], ['idle', 2], ['walk', 2.5], ['special', 2], ['fly', 2.4], ['idle', 1.5], ['walk', 3.5], ['special', 2], ['idle', 2]],
     flies: { speed: 3.6, chance: 0.08, nearArc: 0.7 } },
+  // 깊은 숲 어귀 (shared/forest.js FOREST_MOBS): 합동 모션 없이 제 할 일만
+  dotori: { create: createDotori, r: 0.038, special: 'nibble', temper: 'flee', run: 1.4, size: 0.95, shadow: [0.9, 1.15] }, // 다람쥐: 날쌔서 발견하면 쪼르르 도망
+  gosum: { create: createGosum, r: 0.05, special: 'curl', temper: 'neutral', size: 1.15, shadow: [1, 1.15] }, // 고슴도치: 낮고 둥근 몸
+  beoseot: { create: createBeoseot, r: 0.032, special: 'spore', temper: 'neutral', size: 1.2 }, // 버섯 지우개: 갓이 넓어 크게
+  ikki: { create: createIkki, r: 0.022, special: 'measure', temper: 'neutral', size: 1.3, shadow: [0.9, 0.6] }, // 이끼 나무자: 길쭉하고 납작
+  gaeguri: { create: createGaeguri, r: 0.045, special: 'croak', temper: 'neutral', size: 1.15, shadow: [1.1, 1] }, // 개굴이: 넓적
+  bueong: { create: createBueong, r: 0.04, special: 'hoot', temper: 'neutral', size: 1.15 }, // 부엉이
+  bandi: { create: createBandi, r: 0.03, special: 'glow', temper: 'neutral', size: 1.25, shadow: [0.7, 1] }, // 반딧불이: 떠 있어 그림자는 작게
+  saseum: { create: createSaseum, r: 0.042, special: 'clack', temper: 'neutral', size: 1.35, shadow: [1, 1.35] }, // 큰 사슴벌레: 앞뒤로 길쭉
+  neukdae: { create: createNeukdae, r: 0.036, special: 'howl', temper: 'neutral', size: 1.25, shadow: [0.8, 1.3] }, // 숲 늑대: 앞뒤로 길쭉
 };
 
 const SCALE = 1.5 * 1.7 * 2; // 시안 크기 × 마을 주민 배율 × 2 → 주민 허리 아래쯤

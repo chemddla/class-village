@@ -1,5 +1,5 @@
 // 마을 공동 건설 서버 자가 점검: node server/build.check.js
-// 가짜 방에서 재료 내기 → 단계 오르기 → 완성 → 보스 → 다음 시대 → 다듬기를 차례로 해 본다 (저장 파일은 남기지 않는다)
+// 가짜 방에서 재료 내기 → 레벨 오르기 → Lv5 → 숲 재료 다듬기 → Lv6 을 차례로 해 본다 (저장 파일은 남기지 않는다)
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -30,7 +30,7 @@ const give = (id, mat, n) => { client.userData.giveAt = 0; handlers.give(client,
 
 const { ranchDrop } = setupBuild(room, { all: false });
 const v = room.village;
-assert.equal(v.age, 1);
+assert.equal(v.age, undefined, '시대 문은 없다');
 assert.deepEqual(v.open, ['townhall', 'shop', 'smithy', 'salon', 'clothes', 'bridgeW', 'bridgeE'], '마을회관·상점·작업장·미용실·옷가게 공사는 처음부터 열려 있음');
 assert.ok(!v.built.shop, '상점은 반이 지어야 생김');
 
@@ -68,7 +68,7 @@ p.bag.set('stone', 100);
 give('townhall', 'graystone', 100);
 assert.equal(p.bag.get('stone'), 70);
 assert.equal(buildLevel(v, 'townhall'), 1, 'Lv1');
-assert.ok(sent.some(([t, m]) => t === 'built' && m[0] === 'townhall' && m[1] === 1 && m[2] === 1), 'Lv1 알림');
+assert.ok(sent.some(([t, m]) => t === 'built' && m[0] === 'townhall' && m[1] === 1 && m[2] === '시험'), 'Lv1 알림');
 p.bag.set('oak', 200);
 p.bag.set('birch', 100);
 p.bag.set('redstone', 100);
@@ -97,40 +97,47 @@ const sum = (st) => Object.values(st).reduce((t, n) => t + n, 0);
 const lv25 = steps.slice(1).reduce((t, st) => t + sum(st), 0);
 assert.equal(v.thanks.townhall['시험'], sum(steps[0]) + lv25, '돈은 고마운 친구 수에 안 셈');
 assert.equal(p.c, 99999 - 2 * lv25, '레벨업마다 재료 1개당 2C');
-assert.equal(v.age, 1, '보스 전에는 1시대');
+assert.ok(sent.some(([t, m]) => t === 'built' && m[0] === 'townhall' && m[1] === 5));
 
-// 다음 시대 건물은 아직 못 짓는다 · 판자 다듬기도 못 한다
-give('townhall', 'stoneblock', 1);
-assert.match(said.at(-1)[1], /다음 시대/);
-
-// 보스를 잡으면 (마을회관이 있으니) 2시대로
-room.bossDown('nalgae');
-assert.equal(v.age, 1, '다른 몬스터는 상관없음');
-room.bossDown('chul');
-assert.equal(v.age, 2);
-assert.ok(sent.some(([t, m]) => t === 'age' && m[0] === 2));
-
-// 2시대: 마을회관 먼저, 다른 건물은 그다음 · 작업장이 없으면 다듬기 안 됨
-at('workshop');
-p.bag.set('stone', 99);
-p.bag.set('birch', 5);
-give('workshop', 'birch', 1);
-assert.ok(v.work.workshop, '1시대 공방은 2시대에도 지을 수 있음');
-v.built.shop = 1;
-at('shop');
-give('shop', 'stoneblock', 1);
-assert.match(said.at(-1)[1], /마을회관을 먼저/, '상점 2시대 건물은 마을회관 다음');
+// Lv5 다음은 바로 Lv6 공사 (보스·시대 문 없음) · 마을·들판 재료는 안 받고 숲 재료만
+delete v.work.shop; delete v.work.smithy;
+v.built.shop = 1; v.built.smithy = 1; // 상점·작업장 Lv5
+give('townhall', 'wood', 5);
+assert.match(said.at(-1)[1], /필요 없/, 'Lv6 에는 마을 목재를 안 씀');
+// 판자: 마을 나무로는 못 다듬고 숲 목재(숲 참나무·전나무)로만
 at('smithy');
 client.userData.giveAt = 0;
 handlers.craft(client, ['plank', 3]);
-assert.match(said.at(-1)[1], /작업장을 먼저/);
-v.built.smithy = 1;
+assert.match(said.at(-1)[1], /숲 목재 3개/);
+p.bag.set('foak', 100);
+p.bag.set('fir', 100);
+p.bag.set('mossstone', 200);
 client.userData.giveAt = 0;
-p.bag.set('birch', 9);
-const before = p.bag.get('oak') + p.bag.get('pine') + p.bag.get('birch');
-handlers.craft(client, ['plank', 3]);
-assert.equal(p.bag.get('plank'), 3);
-assert.equal(p.bag.get('oak') + p.bag.get('pine') + p.bag.get('birch'), before - 9);
+handlers.craft(client, ['plank', 33]);
+client.userData.giveAt = 0;
+handlers.craft(client, ['plank', 27]);
+assert.equal(p.bag.get('plank'), 60);
+assert.equal(p.bag.get('foak') + p.bag.get('fir'), 20);
+client.userData.giveAt = 0;
+handlers.craft(client, ['stoneblock', 33]);
+client.userData.giveAt = 0;
+handlers.craft(client, ['stoneblock', 33]);
+assert.equal(p.bag.get('stoneblock'), 66);
+// 마을회관 Lv6: 판자·돌블록·숲 참나무·도토리·부산물
+at('townhall');
+const lv6 = BUILDINGS.townhall.ages[1].steps[0];
+const FITEM = { foak: 'foak', acorn: 'acorn', squirrel: 'loot_squirrel', quill: 'loot_quill' };
+p.bag.set('foak', 40);
+for (const [m, n] of Object.entries(lv6)) { if (FITEM[m]) p.bag.set(FITEM[m], n); give('townhall', m, n); }
+give('townhall', 'coin', 9999);
+assert.equal(buildLevel(v, 'townhall'), 6, '마을회관 Lv6');
+assert.ok(sent.some(([t, m]) => t === 'built' && m[0] === 'townhall' && m[1] === 6));
+give('townhall', 'plank', 1);
+assert.match(said.at(-1)[1], /상점·작업장을\(를\) 먼저 Lv6/, '마을회관 Lv7 은 상점·작업장 Lv6 다음');
+at('shop');
+p.bag.set('plank', 5);
+give('shop', 'plank', 5);
+assert.equal(v.work.shop.got.plank, 5, '상점 Lv6 공사');
 
 // 사육장: 나무 그물로 잡기 (체력 절반 넘으면 그물을 안 씀) → 울타리 둘레에서 풀어 주기 (레벨마다 수·종류)
 {
