@@ -827,6 +827,7 @@ function swordSwing(name) {
     fn(u, P, fx) {
       const rel = S.release ?? RELEASE;
       const back = sm(u, rel, 1); // 0 → 1: 대기 자세로 풀기
+      fx.released = u >= rel; // 풀기 시작: 기사 방패 팔도 이때부터 평소 자세로 (equipment.js guardAtk)
       const tw = k(u, S.twist) * (1 - back);
       // 허리와 어깨를 크게 감았다 푼다: 어깨가 먼저 돌아 나가야 팔만 휘두르는 느낌이 나지 않는다
       P['spine.ry'] = tw * 0.6;
@@ -1149,7 +1150,7 @@ const SWORD_REST = { arm: [-0.05, -0.9, 0.42], reach: 0.19, dir: [-0.1, 0.55, 0.
 // 점프 공격 키 (v: 휘두르기 시작부터, 0.5 = 타격) · 대시 공격 키 (u: 진행도, 0.48 = 타격)
 // (점프 공격은 베고 난 뒤 칼을 몸 앞으로 돌려 평소 자세까지 데려온 다음 손을 놓는다: 그냥 놓으면 왼쪽으로 넘어간 팔이 가슴을 가로질러 돌아온다)
 const SWORD_AIR_KEYS = [SWORD_READY_KEY, PLANE_AIR(0.3, 130, 0.2), PLANE_AIR(0.5, 0, REACH, 'in'), PLANE_AIR(0.85, -35, REACH, 'out'), PLANE_AIR(1.0, -35, REACH),
-  { ...SWORD_READY, u: 1.45 }];
+  { ...SWORD_REST, u: 1.45 }]; // 평소 들고 다니는 자세 가까이에서 놓는다 (가슴 높이 준비 자세에서 놓으면 주먹이 한 장면에 휙 돈다: 대시 공격과 같은 까닭)
 // 더블 점프 내려베기 키 (u: 발이 땅에 닿는 때로부터 초): 치켜들기 → 착지하며 내려베기 → 조금 더 내려가 멈춤
 const SWORD_SLAM_KEYS = [PLANE_SLAM(-0.12, 140, 0.2), PLANE_SLAM(0.02, 0, REACH, 'in'), PLANE_SLAM(0.16, -25, REACH, 'out'), PLANE_SLAM(0.35, -25, REACH)];
 const SWORD_DASH_KEYS = [SWORD_READY_KEY, PLANE_DASH(0.3, 150, 0.212), // 당길 때 팔을 오른쪽 뒤로 길게 뻗는다 (팔꿈치를 덜 접는다)
@@ -1859,6 +1860,7 @@ Object.assign(ACTIONS, {
       P['footR.rx'] += 0.25 * k;
       P['spine.rx'] += 0.08 * k;
       const back = kf(v, [1.0, 0], [1.5, 1]);
+      fx.released = back > 0;
       swordLeftArm(P, kf(v, [0, 0.6], [0.3, 1.2], [0.5, 0.9], [0.85, 0.4]), kf(v, [0, -0.3], [0.3, -0.55], [0.5, -0.15], [0.85, 0.15]),
         kf(v, [0, -0.5], [0.3, -0.75], [0.5, -1.2, 'in'], [0.85, -0.9]), back);
     },
@@ -1893,6 +1895,7 @@ Object.assign(ACTIONS, {
         wideStance(P, 0.7 * k);
       }
       const back = kf(sec, [TL + 0.35, 0], [1.15, 1]);
+      fx.released = back > 0;
       swordLeftArm(P, kf(sec, [s0, 0.8], [TL - 0.12, 1.1], [TL + 0.02, 0.7], [TL + 0.3, 0.6]),
         kf(sec, [s0, -0.3], [TL - 0.12, -0.5], [TL + 0.02, 0.2], [TL + 0.3, 0.2]),
         kf(sec, [s0, -0.6], [TL - 0.12, -0.8], [TL + 0.02, -1.15, 'in'], [TL + 0.3, -1.0]), back);
@@ -1921,6 +1924,7 @@ Object.assign(ACTIONS, {
       P['head.ry'] = -tw * 0.75;
       P['root.py'] = (P['root.py'] ?? 0) + kf(u, [0, 0], [0.26, 0.08], [0.46, 0]);
       const back = kf(u, [0.78, 0], [1, 1]);
+      fx.released = back > 0;
       swordLeftArm(P, kf(u, [0, 0.6], [0.3, 1.2], [0.48, 0.9], [0.66, 0.4]), kf(u, [0, -0.3], [0.3, -0.55], [0.48, -0.1], [0.66, 0.2]),
         kf(u, [0, -0.5], [0.3, -0.75], [0.48, -1.2, 'in'], [0.66, -0.95]), back);
     },
@@ -2541,6 +2545,7 @@ export const KNIGHT_BASH = { dur: 0.36, push: [0.08, 0.2], hit: 0.18 }; // 밀�
 // 액션이 값을 주지 않은 관절의 기본값: 팔은 '차렷(0)'이 아니라 편히 벌린 각도.
 // 어깨 관절이 몸통 곡면 안쪽에 있어, 팔을 곧게 내리면(0) 팔이 옆구리 속에 들어간다
 const REST = { 'shoulderR.rz': -ARM_REST, 'shoulderL.rz': ARM_REST };
+const BLEND_IN = 0.12; // 서 있다가 일회성 동작을 시작할 때 앞 자세에서 섞어 나오는 시간 (초)
 const BLEND_OUT = 0.78; // 일회성 동작의 이 진행도부터 대기 자세로 섞기 시작
 const idleT = {};
 export function createAnimator(rate = 18) {
@@ -2555,6 +2560,7 @@ export function createAnimator(rate = 18) {
   let cb = {};
   let progress = -1; // 일회성 액션 진행도 0→1 (반복 액션은 -1)
   let off = 0;
+  let blendFrom = null;
   const wrap = (d) => Math.atan2(Math.sin(d), Math.cos(d));
 
   return {
@@ -2564,6 +2570,10 @@ export function createAnimator(rate = 18) {
     // offset: 이 동작을 몇 초 지난 자리부터 이어서 재생할지 (뛰어오른 도중에 공중 공격으로 바꿀 때 높이가 그대로 이어지게)
     play(next, onHit, onComplete, offset = 0) {
       off = offset;
+      // 서 있기·걷기처럼 계속되는 자세에서 일회성 동작을 시작하면, 그때 보이던 몸 자세를 기억해 두었다가 처음 BLEND_IN 초 동안 섞어 나온다
+      const prevDef = ACTIONS[name];
+      const fromLoop = !prevDef || typeof prevDef === 'function' || !!prevDef.loop;
+      blendFrom = fromLoop ? { ...cur } : null;
       name = ACTIONS[next] ? next : 'idle';
       start = null;
       hits = 0;
@@ -2596,6 +2606,9 @@ export function createAnimator(rate = 18) {
         if (!def.hold && (def.next ?? 'idle') === 'idle' && u > BLEND_OUT) {
           for (const k in idleT) delete idleT[k];
           ACTIONS.idle(t, idleT, {});
+          // 장비가 대기 자세에 더하는 몸 자세(대검: 몸을 오른쪽으로 틀고 숙임)까지 넣어 섞는다: 빼고 섞으면 동작이 끝나는 순간 그만큼 한 번에 튄다
+          const idleAdd = rig.carryPose?.('idle');
+          if (idleAdd) for (const k in idleAdd) idleT[k] = (idleT[k] ?? REST[k] ?? 0) + idleAdd[k];
           const w = sm(u, BLEND_OUT, 1);
           for (const k of new Set([...Object.keys(target), ...Object.keys(idleT)])) {
             const a = target[k] ?? REST[k] ?? 0;
@@ -2607,6 +2620,18 @@ export function createAnimator(rate = 18) {
       // 장비가 들고 다니는 동안 몸 자세에 더하는 값 (equipment.js EQUIPMENT[].pose · 대검)
       const add = rig.carryPose?.(name);
       if (add) for (const k in add) target[k] = (target[k] ?? REST[k] ?? 0) + add[k];
+      // 처음 BLEND_IN 초: 시작하기 전 자세(대검 평소 자세: 몸을 오른쪽으로 크게 틀고 숙임)에서 섞어 나온다.
+      // 들고 다니는 자세가 몸을 바꾸는 장비(대검)만: 첫 장면에 몸이 반쯤 한 번에 풀리며 팔과 칼이 툭 튀는 것을 막는다
+      if (blendFrom && rig.carryPose && progress >= 0) {
+        const w = sm(Math.min(1, (t - start) / BLEND_IN), 0, 1);
+        if (w >= 1) blendFrom = null;
+        else for (const k of new Set([...Object.keys(target), ...Object.keys(blendFrom)])) {
+          if (k.startsWith('root.')) continue;
+          const b = target[k] ?? REST[k] ?? 0;
+          const a0 = blendFrom[k] ?? REST[k] ?? 0;
+          target[k] = a0 + (b - a0) * w;
+        }
+      }
       // 빠르게 휘두르는 액션은 rate를 높여 관절이 목표를 바짝 따라가게 (부드럽게 늦게 따라가면 타격이 뭉개짐)
       const a = 1 - Math.exp(-(def.rate ?? rate) * dt);
       const aRoot = def.rootRate ? 1 - Math.exp(-def.rootRate * dt) : a; // 몸 전체 위치(root.p*)만 따로 빠르게
@@ -2648,4 +2673,4 @@ export function createAnimator(rate = 18) {
 }
 
 // 다른 파일에서 동작을 만들 때 쓰는 도우미 (2차 전직 무기 동작: great-actions.js)
-export const POSE = { kf, mix, unit, slerpDir, gripPath, crouch, wideStance, twoHand, sm, SIDES };
+export const POSE = { kf, mix, unit, slerpDir, gripPath, crouch, wideStance, twoHand, sm, SIDES, legs };

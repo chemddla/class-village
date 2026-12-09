@@ -78,6 +78,8 @@ export const ANIM = {
   STRIKE_KNIGHT: 90, WHIRL_KNIGHT: 91, BLOCK_KNIGHT: 92, // 기사(2차 전직) 강베기: 방패로 밀치고 나서 벤다 · 회전베기: 방패를 몸에 붙이고 검만 뻗어 돈다 · 방패 막기(특성): 방패를 세워 받아 낸다
   GREAT_SLASH: 96, GREAT_STRIKE: 97, GREAT_WHIRL: 98, // 대검사(2차 전직) 나무 대검: 기본 공격 1타(비스듬히 크게) · 강베기(머리 위로 들었다 땅 내리찍기) · 회전베기(수평 두 바퀴)
   GREAT_SLASH2: 99, GREAT_SLASH3: 100, // 대검 기본 공격 2타(되휘두르기) · 3타(머리 위로 들어 크게 내려베기)
+  GREAT_SLASH3C: 104, // 대검 기 모은 3타: 3타를 칼을 다 들어 올릴 때까지 누르고 있으면 몸을 더 틀어 기를 모았다가 더 크게 벤다
+  GREAT_DASH: 101, GREAT_AIR: 102, GREAT_SLAM: 103, // 대검 대시 공격(달려들며 올려벤 칼을 등 뒤로 넘김) · 점프 공격(내려베기) · 더블 점프 공격(착지하며 내려찍기)
   BOW_SHOT2: 78, // 활쏘기 대결 연사: BOW_SHOT 과 번갈아 (같은 동작이 이어지면 새로 쏜 줄 모르므로, 내 화면·친구 화면 모두 한 발마다 화살이 나가게)
 };
 export const ANIM_MAX = Math.max(...Object.values(ANIM));

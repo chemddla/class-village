@@ -868,7 +868,8 @@ function aimJoint(o, X, Y, Z, w) {
 // 손(소켓)을 grip 위치·handQ 방향에 오도록 어깨·팔꿈치·손을 돌린다
 // natural: 팔꿈치를 '손이 팔 쪽으로 뻗은 방향' 위에 놓는다 → 아래팔이 손과 한 줄이 되어 손목이 꺾이지 않는다.
 // (손목을 돌려 맞추는 대신 어깨·팔꿈치 각도로 맞추는 것. 그 방향을 못 잡으면 pole 쪽으로 굽힌다)
-function armIK(rig, s, grip, handQ, w, pole = POLE[s], natural = false) {
+const SOFT_REACH = 0.85; // 두 손 쥐기: 팔 길이의 이만큼부터 뻗는 길이를 부드럽게 줄인다 (팔꿈치가 완전히 펴져 멈추지 않게)
+function armIK(rig, s, grip, handQ, w, pole = POLE[s], natural = false, softAt = 1) {
   const sh = rig[`shoulder${s}`], el = rig[`elbow${s}`], hand = rig[`hand${s}`];
   const sock = s === 'R' ? rig.rightSocket : rig.leftSocket;
   const S = sh.getWorldPosition(V());
@@ -877,7 +878,13 @@ function armIK(rig, s, grip, handQ, w, pole = POLE[s], natural = false) {
   const b = E0.distanceTo(hand.getWorldPosition(V()));
   // 손목 목표 = 쥘 곳에서 손 안의 소켓 오프셋만큼 되돌린 자리
   const ST = sock.position.clone().multiply(hand.getWorldScale(V())).applyQuaternion(handQ).negate().add(grip).sub(S);
-  const d = THREE.MathUtils.clamp(ST.length(), Math.abs(a - b) + 1e-4, a + b - 1e-4);
+  // 팔이 거의 다 펴질 때부터는 뻗는 길이를 부드럽게 줄인다: 그대로 두면 손이 닿지 않는 동안 팔꿈치가 쭉 편 채 멈춰 있다가,
+  // 손이 0.5cm만 안으로 들어와도 팔꿈치가 한 장면에 20~30도 꺾여 팔이 튕긴다 (다 편 팔 근처에서 팔꿈치 각은 아주 예민하다)
+  // softAt: 팔 길이의 이만큼부터 줄인다 (1 이면 줄이지 않는다. 두 손 쥐기만 SOFT_REACH 를 쓴다)
+  const reach = a + b, soft = reach * softAt;
+  let D = ST.length();
+  if (softAt < 1 && D > soft) D = soft + (reach - soft) * (1 - Math.exp(-(D - soft) / (reach - soft)));
+  const d = THREE.MathUtils.clamp(D, Math.abs(a - b) + 1e-4, reach - 1e-4);
   ST.normalize();
   const perp = pole.clone().applyQuaternion(sh.parent.getWorldQuaternion(qA));
   perp.addScaledVector(ST, -perp.dot(ST)).normalize();
@@ -1000,9 +1007,12 @@ const ARM_JOINTS = ['shoulderR', 'elbowR', 'handR', 'shoulderL', 'elbowL', 'hand
 // 자루 둘레로 손을 돌린다 → 손목이 덜 꺾이고 주먹이 자루를 자연스럽게 감싼다
 // side: 그 팔이 몸 바깥에서 안쪽으로 들어오는 방향. 어깨에서 곧장 오는 방향보다 이쪽을 더 따르게 해,
 // 손이 자루 뒤(반대편 팔이 있는 자리)가 아니라 자기 쪽 옆에서 자루를 감싸게 한다
-function gripQuat(axis, from, to, up, side) {
+// prev: 앞 장면에 쓴 손등 쪽(-y, 월드). 자루가 팔이 오는 쪽과 거의 나란해지면 남는 길이가 짧아 방향이 한 장면 만에 뒤집히므로
+// (대검을 휘두르고 평소 자세로 돌아올 때 왼손이 휙 돈다) 앞 장면 방향을 조금 섞어 짧을 때는 그쪽을 따르게 한다. 길 때는 거의 영향이 없다
+function gripQuat(axis, from, to, up, side, prev = null) {
   const y = to.clone().sub(from).normalize().multiplyScalar(0.45).addScaledVector(side, 0.9);
   y.addScaledVector(axis, -y.dot(axis));
+  if (prev) { y.addScaledVector(prev, -0.5); y.addScaledVector(axis, -y.dot(axis)); }
   if (y.lengthSq() < 1e-4) y.copy(up).addScaledVector(axis, -up.dot(axis));
   y.normalize().negate();
   return new THREE.Quaternion().setFromRotationMatrix(m4.makeBasis(V().crossVectors(y, axis), y, axis));
@@ -1014,6 +1024,11 @@ function gripQuat(axis, from, to, up, side) {
 // 손목은 거의 꺾지 않는다: 주먹이 아래팔과 한 줄로 이어지고(위로도 아래로도 꺾이지 않음), 도구가 그 주먹을 비스듬히 지나간다.
 // 손목을 꺾어 주먹을 자루에 직각으로 맞추면, 팔을 앞으로 뻗었을 때 손목이 봉긋 솟고 손이 자루를 위에서 누르는 꼴이 된다
 const WRIST_MAX = 0.1;
+// 밀어내기(몸에 박힌 칼·주먹을 밀어냄)를 켜고 끌 때 걸리는 시간 (초): 밀어내지 않는 자세(대검 평소 자세·3타 등)와 오갈 때 손이 툭 튀지 않게
+const PUSH_IN = 0.16, PUSH_OUT = 0.3;
+const PUSH_FOLLOW = 30;
+const DRAG_LIFT = 0.3; // 몸이 이만큼 뜨면 칼끝 끌기를 다 푼다 (점프·더블 점프)
+const SOCK_PULL = 4; // 두 손 쥐기에서 손 안의 칼 각도를 들고 다니는 각도로 당기는 빠르기 (1/초) // 밀어낼 양이 바뀔 때 따라가는 빠르기 (1/초)
 function easeWrist(q, f, max = WRIST_MAX) {
   const down = V(0, -1, 0).applyQuaternion(q);
   const ang = down.angleTo(f);
@@ -1102,6 +1117,7 @@ function twoHandGrip(rig, y, w, dt, aim) {
     const inv = torsoQ.clone().invert();
     const dp = P1.sub(P).applyQuaternion(inv).divideScalar(scale);
     const dq = inv.clone().multiply(Q1.multiply(Q.clone().invert())).multiply(torsoQ);
+    rig.pushOut = null;
     const st = (rig.toolFix ??= { dp: dp.clone(), dq: dq.clone() });
     // 더 밀어내야 할 때는 바로(박힌 채로 한두 장 지나가지 않게), 덜 밀어도 될 때는 천천히 돌아온다
     const more = dp.lengthSq() > st.dp.lengthSq() || Math.abs(dq.w) < Math.abs(st.dq.w);
@@ -1110,16 +1126,66 @@ function twoHandGrip(rig, y, w, dt, aim) {
     const aq = 1 - Math.exp(-(more ? 90 : 70) * dt);
     st.dp.lerp(dp, a);
     st.dq.slerp(dq, aq);
-    P.add(st.dp.clone().multiplyScalar(scale).applyQuaternion(torsoQ));
-    Q.premultiply(torsoQ.clone().multiply(st.dq).multiply(inv));
-  }
+    // 밀어내지 않던 자세(aim.free: 대검 평소 자세·3타 등)에서 밀어내는 자세로 막 바뀌었으면, 그때 보이던 만큼에서 몇 장면에 걸쳐 들어간다:
+    // 한 번에 다 밀면 공격을 시작하는 첫 장면에 손과 칼이 8cm 넘게 툭 튄다
+    // (S자로: 천천히 시작해 빨라졌다 천천히 끝난다. 처음이 가장 빠르게 따라가면 그 순간이 툭 차인 것처럼 보인다)
+    const mix = (rig.pushMix ??= { dp: rig.pushShown?.dp.clone() ?? V(), dq: rig.pushShown?.dq.clone() ?? new THREE.Quaternion(), t: 0 });
+    mix.t += dt;
+    const mw = THREE.MathUtils.smootherstep(mix.t / PUSH_IN, 0, 1);
+    let sp = mix.dp.clone().lerp(st.dp, mw), sq = mix.dq.clone().slerp(st.dq, mw);
+    // 밀어낼 양은 칼이 몸에 닿는 점이 바뀔 때 한 장면에 0.5cm 넘게 바뀌기도 한다: 그대로 쓰면 팔꿈치가 툭 튄다.
+    // 앞 장면에 보인 양에서 빠르게 따라가게 한다 (잠깐 덜 밀려도 눈에 띄지 않는다)
+    if (rig.pushShown) {
+      const f = 1 - Math.exp(-PUSH_FOLLOW * dt);
+      sp = rig.pushShown.dp.clone().lerp(sp, f);
+      sq = rig.pushShown.dq.clone().slerp(sq, f);
+    }
+    rig.pushShown = { dp: sp, dq: sq };
+    P.add(sp.clone().multiplyScalar(scale).applyQuaternion(torsoQ));
+    Q.premultiply(torsoQ.clone().multiply(sq).multiply(inv));
+  } else if (rig.pushShown) {
+    // 밀어내지 않는 자세로 바뀌어도 앞에서 밀어 둔 만큼을 한 번에 버리지 않는다:
+    // 버리면 그만큼(10cm 넘게) 손과 칼이 한 장면에 툭 튄다 (2타 → 3타, 공격 → 평소 자세). 부드럽게 0으로 줄인다
+    // (S자로 PUSH_OUT 초에 걸쳐 푼다: 바로 빠르게 풀기 시작하면 2타 → 3타 넘어가는 순간 팔꿈치가 툭 차인다)
+    rig.toolFix = null;
+    rig.pushMix = null;
+    const st = (rig.pushOut ??= { dp: rig.pushShown.dp.clone(), dq: rig.pushShown.dq.clone(), t: 0 });
+    st.t += dt;
+    const k = 1 - THREE.MathUtils.smootherstep(st.t / PUSH_OUT, 0, 1);
+    const sp = st.dp.clone().multiplyScalar(k), sq = new THREE.Quaternion().slerp(st.dq, k);
+    rig.pushShown = { dp: sp, dq: sq };
+    const inv = torsoQ.clone().invert();
+    P.add(sp.clone().multiplyScalar(scale).applyQuaternion(torsoQ));
+    Q.premultiply(torsoQ.clone().multiply(sq).multiply(inv));
+    if (k <= 0) { rig.pushShown = null; rig.pushOut = null; }
+  } else { rig.toolFix = null; rig.pushMix = null; }
   // 3') aim.drag: 칼끝(손에서 drag 만큼)을 늘 땅(발밑 높이)에 대어 질질 끌게. 손 자리가 다 정해진 뒤에 옆 방향은 두고 아래위 기울기만 고친다
-  if (aim?.drag) {
+  // 몸이 뜨면(점프·더블 점프) 뜬 만큼 끌기를 서서히 푼다: 그대로 두면 몸이 뜨는 순간 칼끝을 땅에 대려고 칼을 아래로 확 세우고,
+  // 공중제비로 몸이 뒤집혀도 칼은 땅을 향하려 해 팔이 휙휙 돈다. 떠 있는 동안은 몸 기준 들기 자세(aim.dir)를 그대로 둔다
+  const lift = rig.root.getWorldPosition(V()).y - rig.root.parent.getWorldPosition(V()).y;
+  const dragW = aim?.drag ? 1 - THREE.MathUtils.smoothstep(lift, 0.02 * scale, DRAG_LIFT * scale) : 0;
+  if (dragW > 0.001) {
     const ground = rig.root.parent.getWorldPosition(V()).y + 0.015 * scale;
     const dy = THREE.MathUtils.clamp((ground - P.y) / (aim.drag * scale), -0.99, 0.99);
     const cur = toolAxis.clone().applyQuaternion(Q);
     const h = V(cur.x, 0, cur.z).normalize().multiplyScalar(Math.sqrt(1 - dy * dy));
-    Q.premultiply(new THREE.Quaternion().setFromUnitVectors(cur, h.setY(dy)));
+    Q.premultiply(new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(cur, h.setY(dy)), dragW));
+  }
+  // 3'') 쥘 자리가 평소 자세 ↔ 동작 자세로 바뀐 직후: 바뀌기 직전에 보이던 자리(몸통 기준)에서 새 자리로 부드럽게 옮긴다
+  // (팔꿈치가 굽는 쪽도 같이 섞는다: 평소 자세는 팔꿈치를 아래로, 휘두를 때는 바깥으로 굽혀서, 한 장면에 바꾸면 팔이 휙 돈다)
+  let easeK = 1, easePole = null;
+  {
+    const inv = torsoQ.clone().invert();
+    const e = rig.gripEase;
+    if (e) {
+      e.t += dt;
+      const k = (easeK = THREE.MathUtils.smoothstep(e.t / e.dur, 0, 1));
+      easePole = e.from.pole;
+      P.copy(V(...e.from.p).multiplyScalar(scale).applyQuaternion(torsoQ).add(T).lerp(P, k));
+      Q.copy(torsoQ.clone().multiply(e.from.q).slerp(Q, k));
+      if (k >= 1) rig.gripEase = null;
+    }
+    rig.gripShown = { p: P.clone().sub(T).applyQuaternion(inv).divideScalar(scale).toArray(), q: inv.multiply(Q), pole: {} };
   }
   // 4) 두 팔을 뻗어 쥔다. 도구는 오른손에 붙어 있으므로 왼손은 오른손이 실제로 간 곳의 자루를 쥔다
   // 쥐는 중·놓는 중(w < 1)에는 관절 각도를 섞지 않고 '손이 갈 자리'를 섞는다: 애니메이션만의 손 자리 → 쥘 자리.
@@ -1135,26 +1201,45 @@ function twoHandGrip(rig, y, w, dt, aim) {
   // 쥐기가 풀려 갈수록(w → 0) 한계를 풀어, 애니메이션 자세로 넘어갈 때 손이 튀지 않게 한다
   const limit = WRIST_MAX + (1 - w) * 0.4;
   // aim.pole: 액션이 팔꿈치가 향할 쪽을 바꿀 수 있다 (몸통 기준). 없으면 기본 방향
-  const pole = (s) => (aim?.pole?.[s] ? V(...aim.pole[s]).normalize() : GRIP_POLE[s]);
+  const pole = (s) => {
+    let v = aim?.pole?.[s] ? V(...aim.pole[s]).normalize() : GRIP_POLE[s].clone();
+    if (easePole?.[s]) v = easePole[s].clone().lerp(v, easeK).normalize();
+    if (rig.gripShown) rig.gripShown.pole[s] = v;
+    return v;
+  };
   const hold = (s, target, hq) => {
-    armIK(rig, s, target, hq, wq, pole(s));
+    armIK(rig, s, target, hq, wq, pole(s), false, SOFT_REACH);
     // 주먹을 되돌리면 손목 자리가 조금 옮겨져 아래팔 방향도 달라지므로 몇 번 되풀이해 맞춘다
     for (let n = 0; n < 3; n++) {
       const f = rig[`hand${s}`].getWorldPosition(V()).sub(rig[`elbow${s}`].getWorldPosition(V())).normalize();
       const w0 = hq.w, x0 = hq.x;
       easeWrist(hq, f, limit);
       if (hq.w === w0 && hq.x === x0) break;
-      armIK(rig, s, target, hq, 1, pole(s));
+      armIK(rig, s, target, hq, 1, pole(s), false, SOFT_REACH);
     }
     return hq;
   };
   // 오른손: 주먹을 되돌린 만큼 소켓을 반대로 돌려 도구 방향은 지킨다
-  const handQ = hold('R', Pw, Qw.clone().multiply(qA.copy(sock.quaternion).invert()));
+  // 손 안의 칼 각도는 앞 장면에 쥐었던 각도에서 이어 가고, 들고 다니는 각도 쪽으로는 천천히만 당긴다.
+  // 매 장면 들고 다니는 각도에서 새로 시작하면 손목이 170도 가까이 꺾인 자세에서 펴게 되는데, 거의 반대로 꺾인 손목은
+  // 어느 쪽으로 돌려 펼지가 아주 불안정해 자세가 조금만 바뀌어도 손이 칼자루 둘레로 한 장면에 60도씩 휙 돈다
+  const inHand = rig.sockPrevR ? rig.sockPrevR.clone().slerp(sock.quaternion, 1 - Math.exp(-SOCK_PULL * dt)) : sock.quaternion.clone();
+  const handQ = hold('R', Pw, Qw.clone().multiply(inHand.invert()));
   sock.quaternion.copy(handQ).invert().multiply(Qw);
   sock.updateMatrixWorld(true);
+  rig.sockPrevR = sock.quaternion.clone();
   // 왼손은 오른손 방향을 그대로 베끼지 않고, 왼팔이 오는 쪽에 맞춰 자루를 감싼다
   const gL = sock.localToWorld(V(0, 0, y));
-  hold('L', L0.lerp(gL, w).addScaledVector(arc, 1 - w), handL0.slerp(gripQuat(V(0, 0, 1).applyQuaternion(sock.getWorldQuaternion(qA)), SL, gL, up, inward.L), w));
+  // 왼손 손등 쪽은 몸통 기준으로 기억해 다음 장면에 쓴다 (몸이 돌아도 따라 돈다)
+  const prevY = rig.gripYL ? V(...rig.gripYL).applyQuaternion(torsoQ) : null;
+  const qL = gripQuat(V(0, 0, 1).applyQuaternion(sock.getWorldQuaternion(qA)), SL, gL, up, inward.L, prevY);
+  rig.gripYL = V(0, 1, 0).applyQuaternion(qL).applyQuaternion(torsoQ.clone().invert()).toArray();
+  // 왼손도 앞 장면에 칼에 대해 쥐었던 방향을 이어 가고, 새로 감싸 쥐는 방향(qL)으로는 천천히만 당긴다
+  // (qL 은 손목이 120도 넘게 꺾인 방향이 되기도 해, 거기서 매 장면 새로 펴면 왼손이 한 장면에 30도씩 휙 돈다)
+  const swQ = sock.getWorldQuaternion(new THREE.Quaternion());
+  const qLs = rig.gripRelL ? swQ.clone().multiply(rig.gripRelL).slerp(qL, 1 - Math.exp(-SOCK_PULL * dt)) : qL;
+  hold('L', L0.lerp(gL, w).addScaledVector(arc, 1 - w), handL0.slerp(qLs, w));
+  rig.gripRelL = swQ.invert().multiply(rig.handL.getWorldQuaternion(new THREE.Quaternion()));
 }
 
 // ── 한 손 쥐기: 한손검처럼 오른손 하나로 휘두르는 동작 ──
@@ -1430,9 +1515,25 @@ export function updateEquipment(rig, root, fx, t, dt, { equipment, action, arrow
   }
   // 동작이 정한 오른팔 관절 자세 (IK·팔 붙잡기로 덮어쓰기 전): 팔 풀기(settleArm)가 여기로 녹아든다
   // 들고 다니는 동안 왼팔을 장비가 정한 자세로 (기사 방패): 동작이 정한 팔 위에 부드럽게 덮는다
-  // (기본 공격을 먼저 본다: 목검 공격도 fx.carry 를 켜 둔다)
-  const guard = GUARD_ATK.has(action) ? EQUIPMENT[equipment]?.guardAtk : (CARRY_ACTIONS.has(action) || fx.carry) ? EQUIPMENT[equipment]?.guardL : null;
-  if (guard) rig.guardPose = guard;
+  // (기본 공격을 먼저 본다: 목검 공격도 fx.carry 를 켜 둔다. 휘두르기를 마치고 풀기 시작하면(fx.released) 몸이 돌아오는 것과 함께 평소 자세로:
+  //  동작이 다 끝난 뒤에 옮기면 몸이 먼저 돌아오며 팔이 폈다가 다시 접히는 것처럼 보이고 늦게 따라온다)
+  const guard = GUARD_ATK.has(action) && !fx.released ? EQUIPMENT[equipment]?.guardAtk : (CARRY_ACTIONS.has(action) || fx.carry) ? EQUIPMENT[equipment]?.guardL : null;
+  // 덮는 자세도 한 번에 바꾸지 않고 서서히 옮긴다: 공격 때 자세(guardAtk) → 평소 자세(guardL)로 한 장면에 바꾸면 방패 든 팔이 툭 튄다
+  // (용수철처럼 속도를 이어 가며 옮긴다: 비율로 바로 쫓아가면 바뀌는 첫 장면에 가장 크게 움직여 여전히 툭 끊겨 보인다)
+  if (guard) {
+    if (!rig.guardPose) { rig.guardPose = { ...guard }; rig.guardVel = {}; }
+    const cur = rig.guardPose;
+    const vel = (rig.guardVel ??= {});
+    const W = 20; // 용수철 세기 (클수록 빨리 옮긴다. 0.2초쯤이면 거의 다 옮긴다)
+    const n = Math.min(10, Math.ceil(dt * 120)); // 장면 사이가 길어도(탭을 다녀옴) 튀지 않게 잘게 나눠 계산
+    for (const k in guard) {
+      cur[k] ??= guard[k];
+      for (let i = 0; i < n; i++) {
+        vel[k] = (vel[k] ?? 0) + (W * W * (guard[k] - cur[k]) - 2 * W * (vel[k] ?? 0)) * (dt / n);
+        cur[k] += vel[k] * (dt / n);
+      }
+    }
+  }
   rig.guardW = (rig.guardW ?? 0) + ((guard ? 1 : 0) - (rig.guardW ?? 0)) * (1 - Math.exp(-10 * dt));
   if (rig.guardW > 0.001 && rig.guardPose) {
     for (const k in rig.guardPose) {
@@ -1476,8 +1577,13 @@ export function updateEquipment(rig, root, fx, t, dt, { equipment, action, arrow
   // 놓는 동안에도 마지막으로 쥐던 자리를 기준으로 삼는다: 놓는 순간 기준이 오른팔 애니메이션 자세로 바뀌면 도구가 한 장 만에 휙 돈다
   if (fx.grip) rig.lastAim = fx.grip;
   else if (fx.twoHand) rig.lastAim = null; // 자리를 직접 정하지 않는 다른 두 손 동작이 시작되면 잊는다
+  // 들고 다니는 자세(대검 평소 자세) ↔ 동작이 정한 자세로 바뀌는 순간: 동작 끝 자세와 평소 자세가 조금만 달라도 칼이 한 장 만에 튄다.
+  // 바뀌기 직전에 보이던 칼 자리에서 새 자리로 잠깐 동안 섞어 옮긴다 (동작이 끝날 때는 느긋하게, 동작을 시작할 때는 휘두르기가 늦지 않게 짧게)
+  const src = !fx.grip ? null : fx.grip === carryGrip ? 'carry' : 'act';
+  if (src && rig.gripSrc && src !== rig.gripSrc && rig.gripShown) rig.gripEase = { from: rig.gripShown, t: 0, dur: src === 'carry' ? 0.3 : 0.1 };
+  rig.gripSrc = src;
   if (grip != null && rig.twoHandW > 0.001) twoHandGrip(rig, grip, rig.twoHandW, dt, rig.lastAim ?? null);
-  else { rig.toolFix = null; rig.lastAim = null; } // 두 손 쥐기가 끝나면 밀어낸 기록을 지운다
+  else { rig.toolFix = null; rig.pushMix = null; rig.pushShown = null; rig.pushOut = null; rig.lastAim = null; rig.gripShown = null; rig.gripEase = null; rig.gripYL = null; rig.sockPrevR = null; rig.gripRelL = null; } // 두 손 쥐기가 끝나면 밀어낸 기록·섞던 자리를 지운다
   // 쥐고 놓는 사이(0 < w < 1)에는 팔 관절을 앞 장면과 살짝 섞어 다듬는다: 이 사이에는 손목 한계에 맞추는 되풀이가
   // 장면마다 다른 횟수로 끝나 팔이 앞뒤로 덜덜 떤다 (휘두르는 동안 꽉 쥔 때는 섞지 않아 타격이 뭉개지지 않는다)
   const easing = grip != null && rig.twoHandW > 0.001 && rig.twoHandW < 0.97;

@@ -1268,8 +1268,10 @@ class VillageRoom extends Room {
         p.sk = skillList(p.sk).filter((k) => k === 'strike' || SKILLS[k]?.job === job).join(','); // 강타는 직업 강타로 바뀌어 남는다
         p.pk = 0; // 패시브 퀘스트는 직업마다 처음부터
       };
+      // 전직 명령을 마치면 그 직업의 기본 무기(2차면 2차 무기, 아직 없으면 1차 무기)를 손에 쥐게 화면에 알린다 (활이면 화살통도 가득)
+      const giveJobWeapon = () => { const w = JOB2[p.j2]?.tool || JOBS[p.job]?.weapon; if (w) client.send('jobGive', w); };
       const jobCmd = FREE_LOOK && Object.hasOwn(JOB_CMD, t) && JOB_CMD[t];
-      if (jobCmd) { becomeJob(jobCmd); return; }
+      if (jobCmd) { becomeJob(jobCmd); giveJobWeapon(); return; }
       // 바로 2차 전직: /knight · /dual · /great (전사가 아니면 전사로, Lv30 이 안 되면 Lv30 으로 올린 뒤 그 갈래를 끝까지)
       const job2Cmd = FREE_LOOK && t.match(/^\/(\w+)$/)?.[1];
       if (job2Cmd && Object.hasOwn(JOB2, job2Cmd)) {
@@ -1277,6 +1279,8 @@ class VillageRoom extends Room {
         if (levelOf(p.xp).lv < JOB2_LEVEL) p.xp = 50 * JOB2_LEVEL * (JOB2_LEVEL - 1);
         if (p.j2 !== job2Cmd) { job2Clear(p); job2Complete(p, job2Cmd); }
         if (JOB2[p.j2]?.tool) p.own = ownText([...ownList(p.own), JOB2[p.j2].tool]); // 무기 단계를 건너뛰었으니 2차 무기를 손에 쥐여 준다
+        p.own = ownText([...ownList(p.own), JOBS[p.job].weapon]); // 1차 무기도 (2차 무기가 아직 없는 갈래는 이것을 쥔다)
+        giveJobWeapon();
         return;
       }
       // 2차 전직 시험: /job2 next = 지금 단계를 바로 마침 · /job2 reset = 2차 전직을 처음부터 (2차 직업도 지움)
@@ -1288,7 +1292,9 @@ class VillageRoom extends Room {
         const want = questCmd[1] && JOB_CMD[`/${questCmd[1]}`];
         if (questCmd[1] && !want) { client.send('questAll', { bad: questCmd[1] }); return; }
         const jobs = Object.keys(JOBS).filter((k) => k);
+        const was = `${p.job}/${p.j2}`;
         const done = questClearAll(p, becomeJob, want || jobs[Math.floor(Math.random() * jobs.length)]);
+        if (`${p.job}/${p.j2}` !== was) giveJobWeapon(); // 전직(1차·2차)까지 깼으면 그 무기를 쥔다
         client.send('questAll', { done });
         return;
       }

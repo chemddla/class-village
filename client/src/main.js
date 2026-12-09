@@ -44,7 +44,7 @@ import { DECOR_BY_ID, DECOR_BENCH, decorSolid, seatNear, SPOT_BY_ID } from '../.
 import { inArena, DUEL_AMMO, duelDamage, CLIMB, climbHeight } from '../../shared/duel.js';
 import { bodyHit } from './duel-hit.js';
 import { EQUIPMENT } from './villager/equipment.js';
-import { GREAT_TOOL, GREAT_WHIRL, GREAT_FLINCH, greatMelee, heavyMult, addGreatTables } from './great.js'; // 대검사 나무 대검
+import { GREAT_TOOL, GREAT_WHIRL, GREAT_AIR, GREAT_DASH, GREAT_FLINCH, greatMelee, heavyMult, addGreatTables, greatChargeAt } from './great.js'; // 대검사 나무 대검
 import { createInput } from './input.js';
 import { fossilIconHtml } from './fossil-art.js';
 import { setCurveCenter, setCurveStrength, CURVE_STRENGTH, curveDrop, terrainH, HOLE, VIEW, viewReach, setLines } from './materials.js';
@@ -506,7 +506,7 @@ const CHOP_AT = 0.72; // 넘어가는 때 (동작 길이의 비율): 박혀서 �
 const BOWS = new Set([ANIM.BOW_AIM, ANIM.BOW_SHOT]);
 const MIN_DRAW = 0.4; // 화살을 메기고 시위를 당기기까지 걸리는 시간(초): 짧게 눌렀다 떼도 이만큼 당긴 뒤에 쏜다
 const REDRAW_AT = 0.3; // 쏘고 나서 이만큼(초) 지나면 다음 화살을 당길 수 있다
-const AIRBORNE = new Set([ANIM.JUMP, ANIM.FLIP, ANIM.SMASH_AIR, ANIM.SMASH_SLAM, ANIM.SLASH_AIR, ANIM.SLASH_SLAM, ANIM.BOW_AIR, ANIM.BOW_SLAM, ANIM.DAGGER_AIR, ANIM.DAGGER_SLAM, ANIM.DAGGER_AIR2]);
+const AIRBORNE = new Set([ANIM.JUMP, ANIM.FLIP, ANIM.SMASH_AIR, ANIM.SMASH_SLAM, ANIM.SLASH_AIR, ANIM.SLASH_SLAM, ANIM.BOW_AIR, ANIM.BOW_SLAM, ANIM.DAGGER_AIR, ANIM.DAGGER_SLAM, ANIM.DAGGER_AIR2, ANIM.GREAT_AIR, ANIM.GREAT_SLAM]);
 // 공격 동작: 하는 동안에는 방향키로 움직이지 못한다 (떠서 하는 공중 공격·내리찍기도 마찬가지)
 const ATTACKS = new Set([ANIM.SMASH, ANIM.SMASH2, ANIM.SMASH3, ANIM.SMASH4, ANIM.SMASH_AIR, ANIM.SMASH_SLAM, ANIM.SMASH_DASH,
   ANIM.SLASH1, ANIM.SLASH2, ANIM.SLASH3, ANIM.SLASH4, ANIM.SLASH_AIR, ANIM.SLASH_SLAM, ANIM.SLASH_DASH,
@@ -795,7 +795,7 @@ function hitFx(char, action, n = 1) {
   }
   if (action === 'staffFireball') { arrows.shoot(char, char === me, 0, true, 1.5, { fire: SKILLS.fireball.radius }); return; } // 파이어볼: 화염 구체 (터지는 것은 boltBurst)
   if (action === 'staffBolt' || action === 'staffFire' || action === 'staffBig') { arrows.shoot(char, char === me, 0, true, action === 'staffBig' ? BOLT.big : 1); return; } // 지팡이 끝에서 에너지 볼 (다 모아 쏘면 크게)
-  const slam = action === 'clubSlam' || action === 'swordSlam';
+  const slam = action === 'clubSlam' || action === 'swordSlam' || action === 'greatSlam'; // 대검 더블 점프 공격도 땅을 찍는다
   const great = greatMelee(action); // 대검사 나무 대검: 맞는 자리·세기 (client/src/great.js)
   // 휘두른 무기 (동작 이름으로: 남이 친 것도 그 무기로 셈). 목검 동작을 기사 검으로 휘둘렀으면 기사 검 (세기·내구도)
   const meleeWeapon = great ? GREAT_TOOL : /^(sword|knight)/.test(action) ? (TOOLS[char.tool] === 'knightSword' ? 'knightSword' : 'woodSword') : /^dagger/.test(action) ? 'dagger' : 'club';
@@ -2122,8 +2122,23 @@ let shopOpen = null; // 열어 둔 창: 'shop' 상점 · 'make' 작업대 · 'fu
 let shopTab = 'sell';
 const hasLifeTool = (tool) => tool === 'none' || invItems.includes(TOOLS.indexOf(tool));
 // 가진 도구를 가방 장비로 (다 닳은 도구는 setInvItems 가 뺀다)
+// 테스트 서버 전직 명령으로 받은 기본 무기: 가진 물건 목록(own)에 들어오면 빠른 칸에 넣고 바로 든다 (소식이 own 보다 먼저 올 수 있다)
+let giveTool = 0;
+function holdGiven() {
+  if (!giveTool || !invItems.includes(giveTool)) return;
+  const t = giveTool;
+  giveTool = 0;
+  if (!quick.some((_, i) => slotItem(i) === t)) { // 빈 칸, 없으면 지금 쓸 수 없는 무기 칸, 그것도 없으면 첫 칸
+    let e = quick.findIndex((_, i) => slotItem(i) === null);
+    if (e < 0) e = quick.findIndex((_, i) => !canWield(TOOLS[slotItem(i)], myJob, false, myJ2));
+    quick[Math.max(0, e)] = t;
+    saveQuick();
+  }
+  equipTool(t);
+}
 function applyOwn() {
   setInvItems(ownTools.map((t) => TOOLS.indexOf(t)).filter((i) => i > 0));
+  holdGiven();
   showCombatBtns();
   renderQuick();
   renderInv();
@@ -3373,7 +3388,7 @@ function inAir() {
   if (!AIRBORNE.has(local.act) || local.actLeft <= 0) return false;
   const sec = actTime(local.act) - local.actLeft;
   const a = local.act;
-  const land = a === ANIM.FLIP || a === ANIM.SMASH_SLAM || a === ANIM.SLASH_SLAM ? LAND.flip
+  const land = a === ANIM.FLIP || a === ANIM.SMASH_SLAM || a === ANIM.SLASH_SLAM || a === ANIM.GREAT_SLAM ? LAND.flip
     : a === ANIM.BOW_SLAM ? BOW_SLAM_LAND
     : a === ANIM.DAGGER_SLAM ? (local.diveFrom ?? 0.2) + DIVE.raise + DIVE.time / DIVE.rate
     : LAND.jump; // 점프·점프 공격
@@ -3657,11 +3672,12 @@ const input = createInput({
       // 몽둥이와 목검은 같은 흐름: 점프 중이면 공중 공격, 더블 점프 중이면 착지하며 내리치기, 달리는 중이면 대시 공격, 아니면 1타
       // (계속 누르면 아래에서 다음 타로 이어진다)
       // 나무 단검도 같은 흐름: 점프 중이면 공중에서 베기, 더블 점프 중이면 앞 아래로 내려가며 베기, 달리는 중이면 숙여 달려들며 베기
-      if (TOOLS[local.tool] === GREAT_TOOL) { if (local.actLeft <= 0) startAct(ANIM.GREAT_SLASH); return; } // 대검: 점프·대시 공격 없이 1타부터 (누르고 있으면 2타·3타로 이어진다)
       const sword = swingAs(TOOLS[local.tool]) === 'woodSword'; // 기사 검도 목검 동작
-      if (!sword && TOOLS[local.tool] !== 'club' && local.tool !== DAGGER) return;
+      const great = TOOLS[local.tool] === GREAT_TOOL; // 대검: 점프하면 내려베기, 더블 점프하면 착지하며 내려찍기, 달리면 올려베기 (1타는 누르고 있으면 2타·3타로)
+      if (!sword && !great && TOOLS[local.tool] !== 'club' && local.tool !== DAGGER) return;
       // 점프·더블 점프·대시 공격은 어느 무기든 마나를 쓰지 않는다
-      const A = local.tool === DAGGER ? { air: ANIM.DAGGER_AIR, slam: ANIM.DAGGER_SLAM, dash: ANIM.DAGGER_DASH, first: ANIM.DAGGER1 }
+      const A = great ? { air: ANIM.GREAT_AIR, slam: ANIM.GREAT_SLAM, dash: ANIM.GREAT_DASH, first: ANIM.GREAT_SLASH }
+        : local.tool === DAGGER ? { air: ANIM.DAGGER_AIR, slam: ANIM.DAGGER_SLAM, dash: ANIM.DAGGER_DASH, first: ANIM.DAGGER1 }
         : sword ? { air: ANIM.SLASH_AIR, slam: ANIM.SLASH_SLAM, dash: ANIM.SLASH_DASH, first: ANIM.SLASH1 }
           : { air: ANIM.SMASH_AIR, slam: ANIM.SMASH_SLAM, dash: ANIM.SMASH_DASH, first: ANIM.SMASH };
       const el = actTime(local.act) - local.actLeft; // 지금 동작이 흐른 시간
@@ -3669,6 +3685,7 @@ const input = createInput({
       if (local.act === ANIM.JUMP && local.actLeft > 0 && el > 0.08 && el < 0.5) {
         // 공중 공격: 뛰어오른 높이를 그대로 이어받아 공중에서 휘두른다 (길이가 점프와 같아 남은 시간도 그대로)
         local.act = A.air;
+        if (great) local.actLeft += GREAT_AIR.extra; // 대검 점프 공격은 점프보다 길다 (내려벤 뒤 칼을 거둔다)
         local.airFrom = el; // 단검: 점프 공격 2타로 넘어가는 때를 여기서부터 잰다
       } else if (local.act === ANIM.FLIP && local.actLeft > 0 && el < 0.5) {
         // 더블 점프 뒤 공격: 착지하며 땅을 내리찍는다 (목검은 내려벤다)
@@ -4702,6 +4719,13 @@ function attach(r) {
     setArrows(ARROW.max);
     toast('🧰 무기를 포함한 도구를 하나씩 모두 받았어요');
   });
+  r.onMessage('jobGive', (name) => { // 테스트 서버 전직 명령: 그 직업 기본 무기를 손에 (활이면 화살통 가득)
+    const t = TOOLS.indexOf(name);
+    if (t <= 0) return;
+    if (name === 'bow') setArrows(ARROW.max);
+    giveTool = t;
+    holdGiven();
+  });
   r.onMessage('job2No', (why) => toast(`🔒 ${why}`));
   r.onMessage('job2Step', ([id, at, xp] = []) => { // 2차 전직 퀘스트 한 단계를 마침
     const J = JOB2[id];
@@ -5114,7 +5138,7 @@ function updateMe(dt) {
     const glide = ([s0, s1], top) => (sec > s0 && sec < s1 ? top * Math.sin(Math.PI * (sec - s0) / (s1 - s0)) : 0);
     let speed = 0;
     let moveRot = me.targetRot; // 나아가는 쪽 (보통은 보는 쪽)
-    if (local.act === ANIM.SMASH_DASH || local.act === ANIM.SLASH_DASH) speed = DASH_SPEED * (1 - THREE.MathUtils.smoothstep(sec / actTime(local.act), 0.35, 0.6));
+    if (local.act === ANIM.SMASH_DASH || local.act === ANIM.SLASH_DASH || local.act === ANIM.GREAT_DASH) speed = DASH_SPEED * (1 - THREE.MathUtils.smoothstep(sec / (local.act === ANIM.GREAT_DASH ? GREAT_DASH.keyed : actTime(local.act)), 0.35, 0.6)); // 대검은 돌아가는 길만 늘였으니 키 길이로 잰다 (뛰어드는 거리는 그대로)
     else if (local.act === ANIM.DAGGER_DASH) speed = DASH_SPEED * 1.1 * DASH_RATE * (1 - THREE.MathUtils.smoothstep(sec * DASH_RATE, 0.33, 0.43)); // 벨 때까지 빠르게 달려든다 (빨라진 만큼 더 빨리 달려 거리는 그대로)
     else if (local.act === ANIM.DAGGER_SLAM) {
       // 앞 아래로 빠르게 내려가며 벤다 → 착지하면 조금 미끄러지다 멈춘다
@@ -5142,13 +5166,13 @@ function updateMe(dt) {
       const h = HIT_DELAY[local.act] / 1000;
       speed = glide([h - 0.2, h + 0.05], SWING_STEP * Math.PI / (2 * 0.25)); // sin 한 봉우리의 넓이 = 최고 속도 × 길이 × 2/π
     }
-    else if (local.act === ANIM.SMASH_SLAM || local.act === ANIM.SLASH_SLAM) {
+    else if (local.act === ANIM.SMASH_SLAM || local.act === ANIM.SLASH_SLAM || local.act === ANIM.GREAT_SLAM) {
       // 더블 점프 공격: 착지하며 내리찍을 때 살짝 나아가고, 방향키를 누르고 있으면 착지할 때까지 보는 쪽으로 힘차게 나아간다
       speed = glide(SLAM_STEP, SLAM_SPEED);
       if (inp.mag > 0 && sec < LAND.flip) speed = Math.max(speed, (inp.run ? RUN_SPEED : WALK_SPEED) * AIR_ATTACK_BOOST);
     }
     // 점프 공격: 방향키를 누르고 있으면 착지할 때까지 보는 쪽으로 나아가며 휘두른다 (걷기·달리기보다 조금 느리게)
-    else if ((local.act === ANIM.SMASH_AIR || local.act === ANIM.SLASH_AIR || local.act === ANIM.BOW_AIR || local.act === ANIM.DAGGER_AIR || local.act === ANIM.DAGGER_AIR2) && inp.mag > 0 && sec < LAND.jump) {
+    else if ((local.act === ANIM.SMASH_AIR || local.act === ANIM.SLASH_AIR || local.act === ANIM.BOW_AIR || local.act === ANIM.DAGGER_AIR || local.act === ANIM.DAGGER_AIR2 || local.act === ANIM.GREAT_AIR) && inp.mag > 0 && sec < LAND.jump) {
       speed = (inp.run ? RUN_SPEED : WALK_SPEED) * JUMP_ATTACK_BOOST;
     }
     // 활 더블 점프 공격: 방향키를 누르고 있으면 내려앉을 때까지 보는 쪽으로 나아간다
@@ -5252,6 +5276,12 @@ function updateMe(dt) {
   const holdSwing = (weapon === 'club' || weapon === 'woodSword' || weapon === 'dagger' || weapon === GREAT_TOOL) && input.holding('attack') && local.hurt <= 0;
   if (holdSwing && local.actLeft <= 0) {
     startAct(weapon === 'club' ? ANIM.SMASH : weapon === 'dagger' ? ANIM.DAGGER1 : weapon === GREAT_TOOL ? ANIM.GREAT_SLASH : ANIM.SLASH1);
+  } else if (holdSwing && greatChargeAt(local.act, actTime(local.act) - local.actLeft)) {
+    // 대검 3타: 칼을 다 들어 올린 때까지 누르고 있으면 기 모은 3타로 이어받는다 (흐른 시간은 그대로: 들어 올리기까지 두 동작이 같다)
+    const el = actTime(local.act) - local.actLeft;
+    local.act = greatChargeAt(local.act, el);
+    local.actLeft = actTime(local.act) - el;
+    local.charged = false;
   } else if (holdSwing && NEXT_SWING[local.act]) {
     // 넘어가는 때: 휘두른 몽둥이가 관성 끝까지 간 직후의 짧은 구간 (왼손을 놓은 뒤에 넘어가면 동작이 튄다)
     const at = actTime(local.act) - local.actLeft - COMBO_AT[local.act];
@@ -5461,7 +5491,8 @@ function updateOthers(now) {
       char.setAnim(a.a);
     }
     // 강타 기 모으기 연출 (활 강타는 화살이 맞히므로 휘두르기 맞음 검사는 없다)
-    if (STRIKE_CHARGE[char.anim] && char.anim !== prevAnim) { o.chargeAt = now + STRIKE_CHARGE[char.anim].at * 1000; o.chargeAnim = char.anim; }
+    // 앞 동작을 이어받았으면(대검 기 모은 3타) 그만큼 이미 흘렀다
+    if (STRIKE_CHARGE[char.anim] && char.anim !== prevAnim) { o.chargeAt = now + (STRIKE_CHARGE[char.anim].at - (char.startAt ?? 0)) * 1000; o.chargeAnim = char.anim; }
     if (o.chargeAt && now >= o.chargeAt) { o.chargeAt = 0; if (char.anim === o.chargeAnim) chargeFx(char, o.chargeAnim); }
   }
 }

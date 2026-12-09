@@ -18,6 +18,8 @@ const SAMPLES = [
 
 const ITER = 8; // 한 번 밀어낸 뒤 다른 점이 새로 박힐 수 있어 몇 번 되풀이
 const MAX_STEP = 0.35; // 한 번에 돌리는 최대 각도 (튀지 않게)
+const TWIST_RATE = 6; // 팔꿈치 비틀기가 따라가는 최대 빠르기 (라디안/초)
+const TWIST_FOLLOW = 30; // 팔꿈치 비틀기가 새 각을 따라가는 빠르기 (클수록 바짝)
 
 // 회전체 몸 부피(lathe): prof는 위→아래 [반지름, 높이], zs는 앞뒤 납작한 비율. 안쪽이면 +깊이와 바깥 방향을 돌려준다
 function latheDepth(c, p, nOut) {
@@ -167,8 +169,9 @@ const hdQ = new THREE.Quaternion();
 // 손목은 축 위라 제자리, 손 방향은 원래대로 되돌린다 (쥔 도구가 흔들리지 않게)
 // prev: 앞 장면에 비튼 각. 매 장면 새로 찾은 각으로 곧장 가면 팔꿈치가 몸에 닿는 순간·떨어지는 순간 팔이 한 장면 만에 휙 돌므로,
 // 앞 장면 각에서 한 번에 MAX_STEP 까지만 따라간다. 돌려주는 값은 이번에 비튼 각
-// shortcut: 장면당 한계라 프레임이 높을수록 빨리 따라간다, 문제 되면 dt를 받아 초당 한계로
-function twistElbow(sh, el, hand, colliders, prev = 0) {
+// dt: 장면 사이 초. 따라가는 빠르기를 초당으로 잡는다 (장면당 한계로 두면 프레임이 높을수록 빨라져, 120·200장면 화면에서
+// 팔꿈치가 몸에 닿는 순간 팔이 휙 돌아 튕긴다: 대검 공격 뒤 평소 자세로 돌아온 직후 왼팔)
+function twistElbow(sh, el, hand, colliders, prev = 0, dt = 1 / 60) {
   sh.getWorldPosition(S);
   hand.getWorldPosition(W);
   axis.subVectors(W, S);
@@ -209,7 +212,9 @@ function twistElbow(sh, el, hand, colliders, prev = 0) {
       break;
     }
   }
-  const ang = prev + THREE.MathUtils.clamp(bestAng * keep - prev, -MAX_STEP, MAX_STEP);
+  // 새 각으로 부드럽게 다가가되(처음부터 너무 빠르지 않게), 초당 TWIST_RATE 를 넘지 않는다
+  const lim = Math.min(MAX_STEP, TWIST_RATE * dt);
+  const ang = prev + THREE.MathUtils.clamp((bestAng * keep - prev) * (1 - Math.exp(-TWIST_FOLLOW * dt)), -lim, lim);
   if (ang === 0) {
     sh.quaternion.copy(shQ);
     hand.quaternion.copy(hdQ);
@@ -221,13 +226,13 @@ function twistElbow(sh, el, hand, colliders, prev = 0) {
 // 한 쪽 팔(s = 'R'|'L')을 몸 밖으로. 반환값: 마지막에 남은 최대 깊이(점검용)
 // hold 0→1: 두 손 쥐기에 손이 묶인 정도. 1이면 손 자리는 그대로(팔꿈치만 비틂), 0이면 팔째 밀어낸다.
 // 그 사이는 밀어낸 자세를 그만큼만 섞어, 쥐는 중·놓는 중에 보정이 켜졌다 꺼지며 손이 튀지 않게 한다
-function resolveArm(rig, s, colliders, hold) {
+function resolveArm(rig, s, colliders, hold, dt) {
   const sh = rig[`shoulder${s}`];
   const el = rig[`elbow${s}`];
   const hand = rig[`hand${s}`];
   sh.updateWorldMatrix(true, true);
   // 1) 팔꿈치가 박혔으면 먼저 비틀어 본다 (손 자리 유지). 안 박혔으면 앞 장면에 비튼 각을 서서히 푼다
-  (rig.twist ??= {})[s] = twistElbow(sh, el, hand, colliders, rig.twist[s] ?? 0);
+  (rig.twist ??= {})[s] = twistElbow(sh, el, hand, colliders, rig.twist[s] ?? 0, dt);
   // 2) 그래도 남으면 어깨째 몸 밖으로 민다. 두 손 쥐기 중에는 도구를 놓치지 않게 손 자리를 그대로 둠
   if (hold >= 1) return measure(el, hand, colliders);
   shQ0.copy(sh.quaternion);
@@ -250,7 +255,7 @@ function resolveArm(rig, s, colliders, hold) {
 }
 
 // rig.colliders 가 있으면 두 팔을 몸 밖으로 바로잡는다. 행렬은 이미 갱신된 상태여야 한다.
-export function resolveArmCollision(rig) {
+export function resolveArmCollision(rig, dt = 1 / 60) {
   const colliders = rig.colliders;
   if (!colliders?.length) return [0, 0];
   const hold = THREE.MathUtils.smoothstep(rig.twoHandW ?? 0, 0.15, 0.85);
@@ -261,7 +266,7 @@ export function resolveArmCollision(rig) {
   }
   fixed = true;
   try {
-    return ['R', 'L'].map((s) => resolveArm(rig, s, colliders, hold));
+    return ['R', 'L'].map((s) => resolveArm(rig, s, colliders, hold, dt));
   } finally {
     fixed = false;
   }
