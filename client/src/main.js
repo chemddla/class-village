@@ -538,6 +538,7 @@ const THRUST_SPEED = 9.8; // 0.1초에 1m 안쪽이라 서버 이동 검사(0.1�
 const SLAM_STEP = [0.42, 0.72];
 // 점프·더블 점프 공격 중 방향키를 누르고 있을 때 앞으로 나아가는 빠르기 (걷기·달리기 빠르기의 배수)
 const AIR_ATTACK_BOOST = 1.3;
+const SWING_TURN = 8; // 이어 치는 중 방향키로 돌아서는 빠르기(라디안/초)
 const BOW_AIM_TURN = 1.4; // 활을 당기는 동안·지팡이로 기를 모으는 동안 방향키로 돌아서는 빠르기(라디안/초): 느려서 조금씩 맞출 수 있다
 const JUMP_ATTACK_BOOST = 0.8; // 점프 공격만 따로: 너무 멀리 날아가지 않게 걷기·달리기보다 조금 느리게
 const SLAM_SPEED = 2.9;
@@ -5119,11 +5120,11 @@ if (store.get(sessionStorage, 'joined') && join.canResume()) {
 
 // ── 내 캐릭터 움직이기 ──
 // 활 조준·지팡이 기 모으기: 방향키를 누르면 그쪽으로 BOW_AIM_TURN 빠르기로 천천히 돌아선다 (걷지는 않는다)
-function aimTurn(inp, dt) {
+function aimTurn(inp, dt, rate = BOW_AIM_TURN) {
   if (local.hurt > 0 || inp.mag <= 0) return;
   const want = Math.atan2(inp.x * Math.cos(moveYaw()) + inp.z * Math.sin(moveYaw()), -inp.x * Math.sin(moveYaw()) + inp.z * Math.cos(moveYaw()));
   const diff = Math.atan2(Math.sin(want - me.targetRot), Math.cos(want - me.targetRot)); // -π~π 사이로 줄인 남은 각도
-  const step = BOW_AIM_TURN * dt;
+  const step = rate * dt;
   me.setPose(me.x, me.z, me.targetRot + THREE.MathUtils.clamp(diff, -step, step));
 }
 function updateMe(dt) {
@@ -5214,6 +5215,8 @@ function updateMe(dt) {
     const sec = actTime(local.act) - local.actLeft;
     const glide = ([s0, s1], top) => (sec > s0 && sec < s1 ? top * Math.sin(Math.PI * (sec - s0) / (s1 - s0)) : 0);
     let speed = 0;
+    // 땅에서 이어 치는 타: 휘두르는 중에도 방향키를 누른 쪽으로 부드럽게 돌아선다 (반 바퀴에 약 0.4초)
+    if (NEXT_SWING[local.act]) aimTurn(inp, dt, SWING_TURN);
     let moveRot = me.targetRot; // 나아가는 쪽 (보통은 보는 쪽)
     if (local.act === ANIM.SMASH_DASH || local.act === ANIM.SLASH_DASH || local.act === ANIM.GREAT_DASH || local.act === ANIM.TWIN_DASH) speed = DASH_SPEED * (1 - THREE.MathUtils.smoothstep(sec / (local.act === ANIM.GREAT_DASH ? GREAT_DASH.keyed : actTime(local.act)), 0.35, 0.6)); // 대검은 돌아가는 길만 늘였으니 키 길이로 잰다 (뛰어드는 거리는 그대로)
     else if (local.act === ANIM.DAGGER_DASH) speed = DASH_SPEED * 1.1 * DASH_RATE * (1 - THREE.MathUtils.smoothstep(sec * DASH_RATE, 0.33, 0.43)); // 벨 때까지 빠르게 달려든다 (빨라진 만큼 더 빨리 달려 거리는 그대로)
