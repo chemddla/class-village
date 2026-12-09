@@ -16,6 +16,46 @@
       "port": 5173
     },
     {
+      "name": "village-knight",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "../class village-knight/client",
+        "--port",
+        "5181",
+        "--strictPort"
+      ],
+      "port": 5181
+    },
+    {
+      "name": "village-knight-game",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "concurrently",
+        "node \"../class village-knight/server/index.js\"",
+        "vite \"../class village-knight/client\" --host --port 5177 --strictPort"
+      ],
+      "env": {
+        "GAME_PORT": "2577",
+        "VITE_GAME_PORT": "2577"
+      },
+      "port": 5177
+    },
+    {
+      "name": "village-great-game",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "concurrently",
+        "node \"../class village-great/server/index.js\"",
+        "vite \"../class village-great/client\" --host --port 5175 --strictPort"
+      ],
+      "env": {
+        "GAME_PORT": "2575",
+        "VITE_GAME_PORT": "2575"
+      },
+      "port": 5175
+    },
+    {
       "name": "village-sketch",
       "runtimeExecutable": "npx",
       "runtimeArgs": [
