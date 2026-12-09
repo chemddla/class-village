@@ -104,13 +104,14 @@ const ACTS = {
   [ANIM.WHIRL]: 'swordWhirl', // 회전베기 (전사 스킬)
   [ANIM.STRIKE_KNIGHT]: 'knightStrike', [ANIM.WHIRL_KNIGHT]: 'knightWhirl', [ANIM.BLOCK_KNIGHT]: 'knightBlock', // 기사(2차 전직) 강베기 · 회전베기 · 방패 막기
   [ANIM.GREAT_SLASH]: 'greatSlash', [ANIM.GREAT_SLASH2]: 'greatSlash2', [ANIM.GREAT_SLASH3]: 'greatSlash3', [ANIM.GREAT_SLASH3C]: 'greatSlash3C', [ANIM.GREAT_STRIKE]: 'greatStrike', [ANIM.GREAT_WHIRL]: 'greatWhirl', [ANIM.GREAT_DASH]: 'greatDash', [ANIM.GREAT_AIR]: 'greatAir', [ANIM.GREAT_SLAM]: 'greatSlam', // 대검사 나무 대검 (villager/great-actions.js)
+  [ANIM.TWIN1]: 'twinSlash1', [ANIM.TWIN2]: 'twinSlash2', [ANIM.TWIN3]: 'twinSlash3', [ANIM.TWIN_STRIKE]: 'twinStrike', [ANIM.TWIN_WHIRL]: 'twinWhirl', [ANIM.TWIN_AIR]: 'twinAir', [ANIM.TWIN_SLAM]: 'twinSlam', [ANIM.TWIN_DASH]: 'twinDash', // 쌍검사 (2차 전직, villager/dual-actions.js)
   [ANIM.VOLLEY]: 'bowVolley', // 연사 (궁수 스킬)
   [ANIM.GALE]: 'daggerGale', // 질풍베기 (도적 스킬)
   [ANIM.FIREBALL]: 'staffFireball', // 파이어볼 (마법사 스킬)
   [ANIM.TALK]: 'talk', [ANIM.NOD]: 'nod', // 이야기하기 · 들으며 끄덕이기 (고양이 NPC 끼리)
 };
 // 앞 동작을 이어받는 동작: 뛰어오른 도중의 공중 공격은 점프가 흐른 만큼 지난 자리에서 시작해 높이가 끊기지 않는다
-const CONTINUES = { [ANIM.SMASH_AIR]: ANIM.JUMP, [ANIM.SMASH_SLAM]: ANIM.FLIP, [ANIM.SLASH_AIR]: ANIM.JUMP, [ANIM.SLASH_SLAM]: ANIM.FLIP, [ANIM.DAGGER_AIR]: ANIM.JUMP, [ANIM.DAGGER_SLAM]: ANIM.FLIP, [ANIM.DAGGER_AIR2]: ANIM.DAGGER_AIR,
+const CONTINUES = { [ANIM.SMASH_AIR]: ANIM.JUMP, [ANIM.SMASH_SLAM]: ANIM.FLIP, [ANIM.SLASH_AIR]: ANIM.JUMP, [ANIM.SLASH_SLAM]: ANIM.FLIP, [ANIM.TWIN_AIR]: ANIM.JUMP, [ANIM.TWIN_SLAM]: ANIM.FLIP, [ANIM.DAGGER_AIR]: ANIM.JUMP, [ANIM.DAGGER_SLAM]: ANIM.FLIP, [ANIM.DAGGER_AIR2]: ANIM.DAGGER_AIR,
   [ANIM.BOW_AIR]: ANIM.JUMP, [ANIM.BOW_SLAM]: ANIM.FLIP, [ANIM.GREAT_AIR]: ANIM.JUMP, [ANIM.GREAT_SLAM]: ANIM.FLIP,
   [ANIM.GREAT_SLASH3C]: ANIM.GREAT_SLASH3 }; // 기 모은 3타는 3타를 칼을 들어 올린 자리에서 이어받는다
 // 반복형은 정해 둔 시간, 쓰러지기는 누운 채 잠시 있다가 일어남
@@ -468,13 +469,13 @@ export class Character {
     // 점프: 도약하는 순간 쭉 늘어나고, 착지하는 순간 납작 → 탄성 복원 + 발밑 먼지
     const cur = this.current;
     const M = this.marks;
-    if (cur === 'jump' || cur === 'clubAir' || cur === 'swordAir' || cur === 'bowAir' || cur === 'daggerAir' || cur === 'daggerAir2' || cur === 'greatAir') {
+    if (cur === 'jump' || cur === 'clubAir' || cur === 'swordAir' || cur === 'bowAir' || cur === 'daggerAir' || cur === 'daggerAir2' || cur === 'greatAir' || cur === 'twinAir') {
       // 공격(점프 공격)일 때는 발밑 먼지를 내지 않는다 (그냥 점프만)
       const puff = cur === 'jump';
       if (!M.up && this.actSec >= 0.07) { M.up = 1; this.squash(0.88, 1.15, 0.88); if (puff) this.footPuff(5, 0.7); }
       // 발이 땅에 닿는 순간(진행도 0.78 = 0.74초)에 맞춘다: 더 이르면 아직 공중에서 납작해지고 먼지가 난다
       if (!M.down && this.actSec >= LAND.jump) { M.down = 1; if (puff) this.footPuff(10, 1, true); } // 착지는 먼지만 (몸을 납작하게 튕기면 머리가 출렁인다)
-    } else if (cur === 'flip' || cur === 'clubSlam' || cur === 'swordSlam' || cur === 'bowSlam' || cur === 'daggerSlam' || cur === 'greatSlam') {
+    } else if (cur === 'flip' || cur === 'clubSlam' || cur === 'swordSlam' || cur === 'bowSlam' || cur === 'daggerSlam' || cur === 'greatSlam' || cur === 'twinSlam') {
       const puff = cur === 'flip'; // 공격(더블 점프 공격)일 때는 먼지를 내지 않는다 (그냥 공중제비만)
       if (!M.up) { M.up = 1; this.squash(0.86, 1.18, 0.86); if (puff) FX.burst('dust', 8, this.x, this.groundY + 0.6, this.z, { ring: true, floor: this.groundY, power: 0.8 }); }
       if (puff && !M.down && this.actSec >= (cur === 'bowSlam' ? BOW_SLAM_LAND : cur === 'daggerSlam' ? (this.actStart || 0.2) + DIVE.raise + DIVE.time / DIVE.rate : LAND.flip)) { M.down = 1; this.footPuff(12, 1.2, true); }
@@ -518,7 +519,7 @@ export class Character {
     // 휘두르기 궤적: 액션에 trail: [시작, 끝] 이 있으면 그 구간 동안 도구 끝을 따라 부채꼴
     const def = ACTIONS[cur];
     const u = this.villager.progress;
-    if (((def?.trail && u >= def.trail[0] && u <= def.trail[1]) || this.villager.trailOn) && toolEnds(rig, vA, vB)) {
+    if (((def?.trail && u >= def.trail[0] && u <= def.trail[1]) || this.villager.trailOn) && toolEnds(rig, vA, vB, def?.trailL ? 'leftSocket' : 'rightSocket')) {
       this.trail('swing', { life: 0.15, color: 0xfffbe8, alpha: 0.95 }).push(this.time, vA, vB);
       if (cur?.startsWith('net')) {
         this.netPath.push(vB.toArray()); // 잠자리채: 그물 테(채 끝)가 지나간 길
@@ -530,7 +531,7 @@ export class Character {
 
     // 상체 기울기: 달릴수록 앞으로 숙이고, 도는 쪽으로 몸을 눕힘 (공중제비 도약 때는 앞으로 확)
     let leanX = run * 0.16 + (cur === 'flip' ? 0.2 * (1 - Math.min(1, this.actSec / 0.5)) : 0);
-    if (ACTS[this.anim] && cur !== 'jump' && cur !== 'flip' && cur !== 'clubDash' && cur !== 'swordDash' && cur !== 'daggerDash' && cur !== 'daggerDash2' && cur !== 'greatDash') leanX = 0; // 생활·공격 동작 중에는 똑바로
+    if (ACTS[this.anim] && cur !== 'jump' && cur !== 'flip' && cur !== 'clubDash' && cur !== 'swordDash' && cur !== 'daggerDash' && cur !== 'daggerDash2' && cur !== 'greatDash' && cur !== 'twinDash') leanX = 0; // 생활·공격 동작 중에는 똑바로
     const leanZ = THREE.MathUtils.clamp(-turn * 0.035, -0.22, 0.22) * run;
     const a = 1 - Math.exp(-dt * 10);
     this.body.rotation.x += (leanX - this.body.rotation.x) * a;
@@ -562,10 +563,11 @@ export class Character {
 // 오른손 도구의 손잡이 쪽(a)과 머리 끝(b)의 세계 좌표. 도구가 없으면 false
 // 끝점은 도구를 처음 볼 때 한 번 재서 기억해 둔다 (소켓 기준 가장 먼 부품까지)
 const inv = new THREE.Matrix4();
-function toolEnds(rig, a, b) {
-  const tool = rig.rightSocket?.children[0];
+// side: 자취를 그릴 손 소켓 (쌍둥이 검 왼손 베기는 leftSocket: 동작의 trailL)
+function toolEnds(rig, a, b, side = 'rightSocket') {
+  const tool = rig[side]?.children[0];
   if (!tool) return false;
-  const sock = rig.rightSocket;
+  const sock = rig[side];
   if (!tool.userData.tipLocal) {
     sock.updateWorldMatrix(true, true);
     inv.copy(sock.matrixWorld).invert();

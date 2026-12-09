@@ -4,6 +4,7 @@
 // 부호: 팔·다리 rx < 0 이면 앞으로, 무릎 rx > 0 이면 뒤로 굽힘, 오른팔(R, -x쪽) rz < 0 이면 옆으로 들어 올림.
 import * as THREE from 'three';
 import { BOLT } from '../../../shared/world.js';
+import { dualActions } from './dual-actions.js';
 
 const PI = Math.PI;
 const sm = THREE.MathUtils.smoothstep;
@@ -2458,6 +2459,8 @@ Object.assign(ACTIONS, {
 });
 // 아파함: 맞아서 움찔하는 몸짓은 hit(깜짝)과 같고, 표정만 눈을 질끈 감고 입을 찡그린다 (몽둥이·잠자리채에 맞았을 때)
 ACTIONS.hurt = { ...ACTIONS.hit, duration: 0.75, expression: 'hurt' };
+// 쌍검사(2차 전직) 동작: dual-actions.js
+Object.assign(ACTIONS, dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTIONS }));
 
 // ── 기사 (2차 전직): 오른손 목검 + 왼손 나무 방패 (equipment.js knightSword) ──
 // 기본 공격은 목검 동작 그대로 (방패는 왼팔에 찬 채로 흔들린다). 강베기·회전베기만 기사 모습으로
@@ -2595,7 +2598,7 @@ export function createAnimator(rate = 18) {
         progress = u;
         def.fn(u, target, fx, sec, off);
         // hitAfter: 이어받아 시작한 순간부터 몇 초 뒤가 타격인 동작 (공중 공격은 누른 때가 매번 다르다)
-        const at = def.hitAfter != null ? [((off || def.offset || 0) + def.hitAfter) / def.duration] : [].concat(def.hitAt ?? []);
+        const at = def.hitAfter != null ? [].concat(def.hitAfter).map((h) => ((off || def.offset || 0) + h) / def.duration) : [].concat(def.hitAt ?? []); // hitAfter 도 여러 번이면 배열
         while (hits < at.length && u >= at[hits]) {
           hits += 1; // ?.() 는 콜백이 없으면 인자 계산도 건너뛰므로 증가는 따로
           cb.onHit?.(name, hits);

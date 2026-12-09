@@ -56,7 +56,7 @@ function job2StepDone(p) {
 export function job2Finish(p) {
   if (job2Step(p)?.by !== 'make') return false;
   p.j2 = p.jq;
-  if (JOB2[p.j2].tool) p.own = ownText([...ownList(p.own), JOB2[p.j2].tool]);
+  giveJob2Tool(p);
   p.jq = '';
   p.js = 0;
   p.jn = 0;
@@ -77,7 +77,14 @@ export function job2Complete(p, id) {
   while (!p.j2 && job2Next(p));
   return p.j2 ? '' : '끝내지 못했어요';
 }
-// 1차 직업이 바뀜 (시험 서버 바로 전직): 2차 전직도 처음부터 (그 2차 무기도 거둔다)
+// 2차 무기(JOB2[j2].tool)를 가방(도구)에 넣는다. 이미 있으면 그대로. 돌려줌: 새로 넣었으면 그 무기 이름
+export function giveJob2Tool(p) {
+  const t = JOB2[p.j2]?.tool;
+  if (!t || ownList(p.own).includes(t)) return '';
+  p.own = ownText([...ownList(p.own), t]);
+  return t;
+}
+// 1차 직업이 바뀜 (시험 서버 바로 전직): 2차 전직도 처음부터
 export function job2Clear(p) {
   const tool = JOB2[p.j2]?.tool;
   if (tool) p.own = ownText(ownList(p.own).filter((k) => k !== tool));
