@@ -54,7 +54,7 @@ export const GOOD_BY_ID = Object.fromEntries(GOODS.map((g) => [g.id, g]));
 // 작업대에서 만드는 것: 재료는 shared/ages.js 의 묶음 ('목재' = 흔한 목재 아무거나, '참나무 목재' = 참나무만). 도끼·곡괭이는 처음 흔든 나무가 무엇이든 만들게 아무 목재
 // job: 이 직업으로 전직(Lv10)해야 만들 수 있는 무기 (없으면 누구나)
 // price: 상점이 Lv1 로 선 뒤(팔아서 돈을 벌 수 있게 된 뒤)부터 만들 때 함께 내는 돈 (C, makePrice). 처음부터 만드는 도끼·곡괭이는 늘 공짜
-// lv: 작업장 건물 레벨이 이만큼 되어야 만든다 (작업대는 작업장 Lv1 부터 있다). Lv1 도끼·곡괭이·몽둥이 · Lv2 삽 · Lv3 잠자리채 · Lv4 낚싯대 · Lv5 직업 무기·화살
+// lv: 작업장 건물 레벨이 이만큼 되어야 만든다 (작업대는 작업장 Lv1 부터 있다). Lv1 도끼·곡괭이·몽둥이 · Lv2 삽 · Lv3 잠자리채·직업 무기·화살 · Lv4 낚싯대 · Lv5 돌 무기
 export const RECIPES = [
   { id: 'club', tool: 'club', name: '나무 몽둥이', lv: 1, price: 30, cost: { oak: 4, graystone: 2 }, note: '누구나 쓸 수 있는 무기예요. 손에 들고 Z를 눌러 몬스터를 때려요' },
   { id: 'axe', tool: 'axe', name: '나무 도끼', lv: 1, cost: { wood: 3 }, note: '나무를 찍으면 목재와 원목이 나와요. 만들 때 쓰는 목재는 나무 앞에서 F를 눌러 흔들면 떨어져요' },
@@ -68,11 +68,11 @@ export const RECIPES = [
   { id: 'rod', tool: 'rod', name: '나무 낚싯대', lv: 4, price: 50, cost: { birch: 3, spring: 2 }, note: '물고기를 낚아요. 볼펜 용수철로 줄 감개를 달아요' },
   // 직업 무기 = 전직 퀘스트 (Lv10): 만들면 그 직업으로 전직한다. 부산물은 Lv8~12 들판 몬스터 것으로 마흔 마리쯤 잡아야 모인다 (부산물 확률 20%: 8개에 평균 40마리)
 // 직업 무기마다 들판 전용 재료가 든다: 목검·단검은 부싯돌, 활·지팡이는 단풍나무 목재
-  { id: 'woodSword', tool: 'woodSword', name: '목검', lv: 5, price: 150, cost: { oak: 12, hardwood: 4, flint: 8, eraser: 8 }, job: 'warrior', note: '만들면 전사가 돼요. 부싯돌은 들판의 푸른 바위를 곡괭이로 캐요. 지우개 조각은 반쪽이를 잡으면 나와요' },
-  { id: 'bow', tool: 'bow', name: '나무 활', lv: 5, price: 150, cost: { maple: 10, branch: 12, feather: 8, whisker: 6 }, job: 'archer', note: '만들면 궁수가 돼요. 단풍나무 목재는 들판의 빨간 단풍나무에서 나와요. 깃털은 구구, 고양이 털뭉치는 하악냥을 잡으면 나와요' },
-  { id: 'staff', tool: 'staff', name: '나무 지팡이', lv: 5, price: 150, cost: { peachwood: 6, maple: 6, hardwood: 4, shinystone: 2, crayon: 8 }, job: 'mage', note: '만들면 마법사가 돼요. 단풍나무 목재는 들판의 빨간 단풍나무에서 나와요. 크레파스 가루는 끄레용을 잡으면 나와요' },
-  { id: 'arrows', item: 'arrows', n: 10, needs: 'bow', name: '화살 10개', lv: 5, price: 10, cost: { branch: 3, feather: 1 }, note: '나무 활로 쏘는 화살이에요. 화살통에는 30개까지 들어가요' },
-  { id: 'dagger', tool: 'dagger', name: '나무 단검', lv: 5, price: 150, cost: { birch: 8, flint: 6, redstone: 4, lead: 8 }, job: 'thief', note: '만들면 도적이 돼요. 부싯돌은 들판의 푸른 바위를 곡괭이로 캐요. 연필심 조각은 몽당연필을 잡으면 나와요' },
+  { id: 'woodSword', tool: 'woodSword', name: '목검', lv: 3, price: 150, cost: { oak: 12, hardwood: 4, flint: 8, eraser: 8 }, job: 'warrior', note: '만들면 전사가 돼요. 부싯돌은 들판의 푸른 바위를 곡괭이로 캐요. 지우개 조각은 반쪽이를 잡으면 나와요' },
+  { id: 'bow', tool: 'bow', name: '나무 활', lv: 3, price: 150, cost: { maple: 10, branch: 12, feather: 8, whisker: 6 }, job: 'archer', note: '만들면 궁수가 돼요. 단풍나무 목재는 들판의 빨간 단풍나무에서 나와요. 깃털은 구구, 고양이 털뭉치는 하악냥을 잡으면 나와요' },
+  { id: 'staff', tool: 'staff', name: '나무 지팡이', lv: 3, price: 150, cost: { peachwood: 6, maple: 6, hardwood: 4, shinystone: 2, crayon: 8 }, job: 'mage', note: '만들면 마법사가 돼요. 단풍나무 목재는 들판의 빨간 단풍나무에서 나와요. 크레파스 가루는 끄레용을 잡으면 나와요' },
+  { id: 'arrows', item: 'arrows', n: 10, needs: 'bow', name: '화살 10개', lv: 3, price: 10, cost: { branch: 3, feather: 1 }, note: '나무 활로 쏘는 화살이에요. 화살통에는 30개까지 들어가요' },
+  { id: 'dagger', tool: 'dagger', name: '나무 단검', lv: 3, price: 150, cost: { birch: 8, flint: 6, redstone: 4, lead: 8 }, job: 'thief', note: '만들면 도적이 돼요. 부싯돌은 들판의 푸른 바위를 곡괭이로 캐요. 연필심 조각은 몽당연필을 잡으면 나와요' },
   // 돌 도구·돌 무기 (up: 돌로 바꾸는 종류, shared/world.js STONE_UP): 나무 것보다 한 단계 좋다. 학생 레벨 Lv10 에 돌 생활 도구, Lv15 에 제 직업의 돌 무기
   // 돌 생활 도구는 나무 것이 없어도 바로 만든다 (만들면 그 도구를 갖게 된다). 돌 무기는 그 직업만 (forJob)
   { id: 'stoneAxe', up: 'axe', name: '돌 도끼', lv: 1, price: 100, cost: { oak: 6, darkstone: 8, flint: 4, fluff: 3 }, note: '나무 도끼보다 튼튼하고(100번), 좋은 목재가 더 잘 나와요. 부싯돌은 들판의 푸른 바위에서 캐요' },

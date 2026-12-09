@@ -102,7 +102,7 @@ export const BUILDINGS = {
   ] },
   smithy: { name: '작업장', ages: [
     { look: '돌 화덕 + 통나무 지붕 작업장', steps: [{ wood: 30 }, { oak: 35, pine: 35, darkstone: 30, redstone: 30, lead: 10 }, { darkstone: 60, redstone: 60, flint: 20, hardwood: 15, fluff: 15, spring: 15, fossil: 3 }, { oak: 60, birch: 60, graystone: 40, darkstone: 40, spring: 20, eraser: 15, bug: 10 }, { stone: 100, flint: 40, maple: 30, shinystone: 15, hardwood: 30, oldwood: 4, lead: 20, eraser: 25, whisker: 15, fossil: 6, fish: 15 }],
-      opens: ['작업대: 나무 도끼·곡괭이·몽둥이 만들기', '나무 삽 만들기', '잠자리채 만들기', '나무 낚싯대 만들기', '직업 무기(Lv10에 직업 고르기)·화살 만들기'] },
+      opens: ['작업대: 나무 도끼·곡괭이·몽둥이 만들기', '나무 삽 만들기', '잠자리채·직업 무기(Lv10에 직업 고르기)·화살 만들기', '나무 낚싯대 만들기', '돌 무기 만들기(전직한 뒤 Lv15)'] },
     { look: '돌블록 굴뚝 작업장', steps: [{ stoneblock: 50, mossstone: 30, foak: 30, quill: 20 }, { stoneblock: 60, plank: 40, fhard: 20, moss: 20 }, { stoneblock: 80, plank: 50, fir: 40, owl: 15, paint: 2 }, { stoneblock: 100, glowstone: 40, pincer: 20, fold: 4 }, { stoneblock: 120, plank: 80, wolf: 25, glow: 20, mane: 3 }],
       opens: ['숲 나무 도구 (준비 중)', '돌 도구 (준비 중)', '높은 등급 무기 (준비 중)', '빛나는 화살 (준비 중)', '전설 무기 (준비 중)'] },
   ] },
