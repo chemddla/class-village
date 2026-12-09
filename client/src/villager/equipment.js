@@ -442,14 +442,21 @@ function greatSword() {
   g.traverse((m) => { if (m.isMesh) m.userData.outlineWidth = 0.004; });
   return grip(g);
 }
-// 대검을 평소 들고 다니는 자세 (몸통 기준 두 손 쥔 자리·칼 방향, +x 가 캐릭터 왼쪽 · +z 가 앞): 칼을 내려 두 손으로 오른 허리 옆에 쥐고 칼끝은 뒤로 (땅에 닿지 않을 만큼만 아래로).
-// (칼이 다리·엉덩이에 닿으면 몸에서 밀어내는 처리가 칼을 뒤집으므로 몸 바깥쪽으로 비켜 잡는다)
-// 들고 다닐 때 몸 자세: 허리를 오른쪽으로 크게 틀고 옆으로 조금 숙인다(오른 어깨가 내려감). 머리는 앞을 본다
-// 손 자리는 발밑 기준(GREAT_GUARD.body)이라 허리를 틀면 왼 어깨가 오른쪽 아래 자루 쪽으로 다가가 왼손이 닿는다
+// 대검 기본 자세 (2026-12-09 정함): 두 손으로 오른 허리 아래에 쥐고 오른팔은 거의 곧게, 칼끝은 뒤로 땅에 대어 질질 끈다
+// 들고 다닐 때(걷기·달리기) 몸 자세에 더하는 값은 없다
 export const GREAT_POSE = {};
-// 서 있을 때: 골반째로 몸을 오른쪽으로 더 틀어 오른 다리가 저절로 뒤로 빠지게 (허리는 덜 틀어 상체 방향은 그대로) · 걷기·달리기는 그대로
-export const GREAT_STANCE = {};
-export const GREAT_GUARD = { pos: [-0.05, 0.02, 0.1], dir: [-0.86, -0.32, -0.3] };
+// 서 있을 때: 허리만 오른쪽으로 틀어 (손 자리는 몸통 기준이라 칼도 함께 돌아) 칼끝이 뒤를 향하게 · 칼 쪽(오른쪽)으로 숙인다. 골반·다리와 머리는 앞을 본다
+// 오른다리는 곧게 뒤로 빼고 왼무릎을 조금 굽혀 두 발이 함께 땅에 닿게: 다리 높이 0.2·cos(0.3) = 0.1·cos(0.3)·2 (발목으로 발바닥을 땅에 붙인다)
+export const GREAT_STANCE = {
+  // 허리를 튼 채 앞으로 숙이면 앞에 나온 왼 어깨가 내려가 오른 어깨와 높이가 같아진다 (rx 0.41 에서 차이 0)
+  'spine.ry': -0.9, 'spine.rz': 0.3, 'spine.rx': 0.41,
+  // 머리: 발밑 기준으로 앞을 똑바로 보고 좌우는 땅과 수평이 되게 거꾸로 푼 값 (허리를 틀고 숙여 축이 꼬였으므로 따로 풀어야 한다)
+  'head.rx': -0.26, 'head.ry': 0.91, 'head.rz': 0.02,
+  'hipR.rx': 0.3, 'footR.rx': -0.3,
+  'hipL.rx': -0.3, 'kneeL.rx': 0.6, 'footL.rx': -0.3, 'pelvis.py': 0.2 * Math.cos(0.3) - 0.2,
+};
+// 두 손 쥔 자리·칼 방향 (몸통 기준, +x 캐릭터 왼쪽 · +z 앞). reachR: 오른팔을 곧게 펴 더 멀리 닿게 · drag: 칼끝을 땅에 대어 끈다 (손에서 칼끝까지 0.82, 아래위 기울기는 땅에 맞춰 고친다)
+export const GREAT_GUARD = { pos: [-0.08, -0.09, 0.07], dir: [-0.86, -0.32, -0.3], reachR: 0.24, drag: 0.82 };
 
 function shield() {
   // 왼쪽 아래팔 바깥에 차는 둥근 방패 (면이 손의 +X = 바깥쪽을 향함)
@@ -1005,6 +1012,7 @@ function twoHandGrip(rig, y, w, dt, aim) {
   const up = V(0, 1, 0).applyQuaternion(torsoQ);
   // 각 팔이 자루로 들어오는 방향: 오른팔은 오른쪽에서 안쪽으로, 왼팔은 왼쪽 아래에서 안쪽 위로 (팔꿈치가 아래에 있으므로)
   const inward = { R: V(1, 0, 0).applyQuaternion(torsoQ), L: V(-1, 0.35, 0).normalize().applyQuaternion(torsoQ) };
+  let toolAxis = null; // 칼날 방향 (Q 기준): 밀어내기로 Q 가 돌아도 실제 칼 방향을 다시 구한다
   if (aim) {
     // 1') 액션이 정한 자리·방향 그대로 (몸통을 틀면 함께 돈다). 오른손도 팔이 오는 쪽에 맞춰 자루를 감싼다
     // aim.body: 자리·방향을 몸통이 아니라 발밑(캐릭터 전체, 허리를 틀거나 숙이기 전) 기준으로. 허리를 틀면 손은 그대로 있고 어깨가 손 쪽으로 다가간다
@@ -1015,6 +1023,7 @@ function twoHandGrip(rig, y, w, dt, aim) {
     // aim.sideR: 오른손이 자루로 들어오는 방향을 직접 정한다 (aim 과 같은 기준). 대검 평소 자세는 아래로: 팔을 늘어뜨린 채 주먹이 자루를 위에서 감싼다
     const sideR = aim.sideR ? V(...aim.sideR).normalize().applyQuaternion(frameQ) : inward.R;
     Q.copy(gripQuat(axisW, SR, P, up, sideR)).multiply(sock.quaternion);
+    toolAxis = axisW.clone().applyQuaternion(Q.clone().invert());
     // twist: 도구를 자루 둘레로 더 돌린다 (삽날을 눕혀 흙을 뜰 때)
     if (aim.twist) Q.premultiply(new THREE.Quaternion().setFromAxisAngle(axisW, aim.twist));
   } else {
@@ -1072,6 +1081,14 @@ function twoHandGrip(rig, y, w, dt, aim) {
     st.dq.slerp(dq, aq);
     P.add(st.dp.clone().multiplyScalar(scale).applyQuaternion(torsoQ));
     Q.premultiply(torsoQ.clone().multiply(st.dq).multiply(inv));
+  }
+  // 3') aim.drag: 칼끝(손에서 drag 만큼)을 늘 땅(발밑 높이)에 대어 질질 끌게. 손 자리가 다 정해진 뒤에 옆 방향은 두고 아래위 기울기만 고친다
+  if (aim?.drag) {
+    const ground = rig.root.parent.getWorldPosition(V()).y + 0.015 * scale;
+    const dy = THREE.MathUtils.clamp((ground - P.y) / (aim.drag * scale), -0.99, 0.99);
+    const cur = toolAxis.clone().applyQuaternion(Q);
+    const h = V(cur.x, 0, cur.z).normalize().multiplyScalar(Math.sqrt(1 - dy * dy));
+    Q.premultiply(new THREE.Quaternion().setFromUnitVectors(cur, h.setY(dy)));
   }
   // 4) 두 팔을 뻗어 쥔다. 도구는 오른손에 붙어 있으므로 왼손은 오른손이 실제로 간 곳의 자루를 쥔다
   // 쥐는 중·놓는 중(w < 1)에는 관절 각도를 섞지 않고 '손이 갈 자리'를 섞는다: 애니메이션만의 손 자리 → 쥘 자리.
