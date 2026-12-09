@@ -381,6 +381,13 @@ function woodSword() {
   return grip(g);
 }
 
+// 쌍둥이 검: 두 손 모두 목검을 칼 축으로 반 바퀴 돌려 쥔다. 그대로 쥐면 들고 설 때 날이 몸 쪽을 본다
+function woodSwordEdgeOut() {
+  const g = woodSword();
+  g.children[0].rotation.y = PI;
+  return g;
+}
+
 // 나무 단검: 역수로 쥔다 (날이 새끼손가락 쪽으로 나온다). 그래서 날은 도구 -Y 쪽으로 뻗고, 엄지 쪽(+Y)에는 짧은 자루 끝만 나온다.
 // 동작(actions.js)이 정하는 도구 방향(dir)은 도구 +Y = 자루 끝 쪽이다
 function dagger() {
@@ -593,7 +600,7 @@ export const EQUIPMENT = {
   net: { label: '잠자리채', right: bugNet, left: bugCase, carry: [-1.0, 0] }, // 오른손 잠자리채 + 왼손 채집통
   swordShield: { label: '검 + 방패', right: sword, left: shield, carry: [-0.5, 0] },
   woodSword: { label: '목검', right: woodSword, carry: [-0.5, 0] },
-  twinSword: { label: '쌍둥이 검', right: woodSword, left: woodSword, carry: [-0.5, -0.5] }, // 쌍검사(2차 전직): 지금은 목검을 양손에 하나씩 (새 모양은 나중에)
+  twinSword: { label: '쌍둥이 검', right: woodSwordEdgeOut, left: woodSwordEdgeOut, carry: [-0.5, -0.5] }, // 쌍검사(2차 전직): 지금은 목검을 양손에 하나씩 (새 모양은 나중에)
   dagger: { label: '나무 단검', right: dagger, carry: [0.5, 0] }, // 역수: 날이 아래팔을 따라 뒤 위로 눕는다
   // 활은 시위가 팔 뒤쪽(몸 뒤 안쪽)으로 가게 세워 든다 (carryL: 왼손 소켓 회전을 직접 정함)
   bow: { label: '활', left: bow, back: quiver, carry: [0, 0], carryL: [-0.75, 0.75, 0.2] },
@@ -1092,7 +1099,9 @@ function oneHandGrip(rig, w, aim, s = 'R') {
   // 왼손: 같은 계산을 좌우로 뒤집은 자리(오른손 자리)에서 하고 나온 칼 방향을 다시 뒤집는다 (그냥 왼쪽 값으로 계산하면 주먹이 칼 둘레로 뒤집혀 쥔다)
   const nW = V(1, 0, 0).applyQuaternion(frameQ); // 몸의 좌우 축
   const refl = (v) => v.clone().addScaledVector(nW, -2 * v.dot(nW));
-  const reflQ = (q) => { const r = refl(V(q.x, q.y, q.z)); return new THREE.Quaternion(-r.x, -r.y, -r.z, q.w); };
+  // 주먹 회전 뒤집기: 몸 기준으로 옮겨 좌우(x)로 뒤집고 다시 세상으로 (세상 기준으로 양쪽에서 뒤집으면 몸이 정면·뒤를 볼 때만 맞고, 비스듬히 서면 칼을 거꾸로 쥔다)
+  const frameInv = frameQ.clone().invert();
+  const reflQ = (q) => { const l = frameInv.clone().multiply(q); return frameQ.clone().multiply(new THREE.Quaternion(l.x, -l.y, -l.z, l.w)); };
   const grip = (axis, a, b, side) => (s === 'R' ? gripQuat(axis, a, b, up, side) : reflQ(gripQuat(refl(axis), refl(a), refl(b), refl(up), refl(side))));
   const fist = (rollW ? grip(axisW, P, P, rollW) : grip(axisW, from, P, V())).multiply(inHand);
   const P0 = sock.getWorldPosition(V());

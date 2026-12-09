@@ -1957,7 +1957,7 @@ function followShoulders(rig, dt, amount = 1) {
     const lift = Math.min(1, Math.max(0, 1 + d.y)); // 0: 내림 → 1: 수평 이상
     const fwd = Math.min(1, Math.max(0, d.z * 1.2)); // 앞을 향한 정도
     if (rig.seamHide) rig.seamHide[s === 'R' ? 'x' : 'y'] = 1 - smooth(0.3, 0.65, lift); // 팔을 들수록 어깨 이음새 외곽선을 되살린다
-    const k = lift * lift * (3 - 2 * lift) * fwd * amount;
+    const k = lift * lift * (3 - 2 * lift) * fwd * (typeof amount === 'number' ? amount : amount[s] ?? 1); // { R, L }: 팔마다 따로 (쌍둥이 검: 쉬는 팔은 0)
     const st = (rig.shoulderShift ??= { R: 0, L: 0 });
     st[s] += (k - st[s]) * a;
     const side = s === 'R' ? -1 : 1;

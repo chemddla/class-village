@@ -74,7 +74,7 @@ export const ANIM = {
   VOLLEY: 85, // 연사 (궁수 Lv 20 스킬): 활을 겨눈 채 시위를 세 번 빠르게 당겼다 놓아 화살 세 발을 잇달아 쏜다
   WHIRL: 84, // 회전베기 (전사 Lv 20 스킬): 목검을 옆으로 쭉 뻗고 팽이처럼 세 바퀴 돌며 둘레를 여러 번 벤다
   TALK: 88, NOD: 89, // 고양이끼리 이야기: 손짓하며 말하기 · 두 손을 모으고 고개를 끄덕이며 듣기
-  TWIN1: 110, TWIN2: 111, TWIN_STRIKE: 112, TWIN_WHIRL: 113, TWIN_AIR: 114, TWIN_SLAM: 115, TWIN_DASH: 116, // 쌍검사(2차 전직): 기본 공격 2동작(한 동작에 오른손·왼손 두 번씩 벰) · X자 강베기 · 두 팔 벌려 회전베기 · 점프·더블 점프·대시 공격
+  TWIN1: 110, TWIN2: 111, TWIN3: 117, TWIN_STRIKE: 112, TWIN_WHIRL: 113, TWIN_AIR: 114, TWIN_SLAM: 115, TWIN_DASH: 116, // 쌍검사(2차 전직): 기본 공격 3동작(오른손 · 왼손 · 두 칼 X자) · X자 강베기 · 두 팔 벌려 회전베기 · 점프·더블 점프·대시 공격
   BOW_SHOT2: 78, // 활쏘기 대결 연사: BOW_SHOT 과 번갈아 (같은 동작이 이어지면 새로 쏜 줄 모르므로, 내 화면·친구 화면 모두 한 발마다 화살이 나가게)
 };
 export const ANIM_MAX = Math.max(...Object.values(ANIM));
@@ -429,7 +429,7 @@ export const JOB2 = {
   dual: { base: 'warrior', name: '쌍검사', icon: '⚔️', weapon: '쌍둥이 검', hold: '양손에 검', look: '빠르게 몰아치는 사람. 작은 피해를 많이, 연달아',
     trait: '몰아치기', traitDesc: '같은 몬스터를 쉬지 않고 맞히면 한 대마다 피해가 3%씩, 최대 30%까지 세져요 · 치명타 확률 +5%p',
     // 2차 무기: tool 손에 드는 번호 이름(TOOLS) · mult 한 대 배수 · atk 더해 주는 공격력 · dura 내구도 · crit 2차 무기를 들면 치명타 확률 더하기
-    // 기본 공격은 목검 1타를 오른손 → 왼손(좌우로 뒤집어) 번갈아 (TWIN1 → TWIN2 → TWIN1 …), 목검보다 조금 빠르게
+    // 기본 공격은 목검 1타를 오른손 → 왼손(좌우로 뒤집어) → 두 칼을 X자로 (TWIN1 → TWIN2 → TWIN3 → TWIN1 …), 목검보다 조금 빠르게
     tool: 'twinSword', toolName: '쌍둥이 검', mult: 0.8, atk: 18, dura: 500, crit: 0.05, traitReady: true, // traitReady: 특성이 실제로 붙음 (내 정보 창에 '아직 준비 중'을 떼고 보임)
     // 몰아치기 (DUAL_RUSH): 같은 몬스터를 gap 초 안에 이어 맞힐 때마다 step 씩, max 까지 (10번째부터 최대)
     rush: { step: 0.03, max: 0.3, gap: 1.5 },

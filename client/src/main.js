@@ -480,7 +480,7 @@ const HIT_DELAY = { [ANIM.SMASH]: 360, [ANIM.SMASH2]: 310, [ANIM.SMASH3]: 390, [
   [ANIM.DAGGER1]: 184, [ANIM.DAGGER2]: 136, [ANIM.DAGGER3]: 207, [ANIM.DAGGER5]: 168, [ANIM.DAGGER4]: 184, // 나무 단검: 짧고 빠르게
   [ANIM.DAGGER_AIR]: 150, [ANIM.DAGGER_AIR2]: 120, [ANIM.DAGGER_DASH2]: 120 / DASH_RATE, [ANIM.DAGGER_SLAM]: (DIVE.raise + DIVE.time / DIVE.rate) * 1000 + 20, [ANIM.DAGGER_DASH]: 360 / DASH_RATE, // 단검 점프 베기 · 내려가며 베기(착지 때) · 대시 베기
   [ANIM.STRIKE_CLUB]: 546, [ANIM.STRIKE_SWORD]: 500, [ANIM.STRIKE_DAGGER]: 260 + DAGGER_CHARGE.sec * 1000,
-  [ANIM.TWIN1]: 226, [ANIM.TWIN2]: 226 }; // 쌍검사: 목검 1타를 0.8배 길이로 (0.48초 × 0.47) // 강타: 몽둥이(1.02초 × 0.535) · 목검(1초 × 0.5) · 단검(0.62초 × 0.42 + 아래에서 기 모으는 시간)
+  [ANIM.TWIN1]: 226, [ANIM.TWIN2]: 226, [ANIM.TWIN3]: 270 }; // 쌍검사: 목검 1타를 0.8배 길이로 (0.48초 × 0.47) · 3타 X자(0.6초 × 0.45) // 강타: 몽둥이(1.02초 × 0.535) · 목검(1초 × 0.5) · 단검(0.62초 × 0.42 + 아래에서 기 모으는 시간)
 // 연속 공격: 휘두르는 중에 또 누르면(또는 누르고 있으면) 다음 타로 이어진다. 1타 → 2타 → 3타 → 4타 → 2타 → 3타 → …
 // (3타는 야구 배트처럼 수평으로 크게 휘두르고, 4타는 3타에서 이어지도록 만든 1타. 서로의 끝 자세에서 시작해 끊기지 않는다)
 const NEXT_SWING = { [ANIM.SMASH]: ANIM.SMASH2, [ANIM.SMASH2]: ANIM.SMASH3, [ANIM.SMASH3]: ANIM.SMASH4, [ANIM.SMASH4]: ANIM.SMASH2,
@@ -488,14 +488,14 @@ const NEXT_SWING = { [ANIM.SMASH]: ANIM.SMASH2, [ANIM.SMASH2]: ANIM.SMASH3, [ANI
   [ANIM.SLASH1]: ANIM.SLASH2, [ANIM.SLASH2]: ANIM.SLASH3, [ANIM.SLASH3]: ANIM.SLASH4, [ANIM.SLASH4]: ANIM.SLASH2,
   // 나무 단검: 가로 베기 → 되베기 → 내려찍기 → 올려 베기(4타, DAGGER5) → 이어 치는 1타(DAGGER4) → 2타 → …
   [ANIM.DAGGER1]: ANIM.DAGGER2, [ANIM.DAGGER2]: ANIM.DAGGER3, [ANIM.DAGGER3]: ANIM.DAGGER5, [ANIM.DAGGER5]: ANIM.DAGGER4, [ANIM.DAGGER4]: ANIM.DAGGER2,
-  // 쌍둥이 검(쌍검사): 사선 두 번(오른손·왼손) → 가로 두 번 → 사선 두 번 …
-  [ANIM.TWIN1]: ANIM.TWIN2, [ANIM.TWIN2]: ANIM.TWIN1 };
+  // 쌍둥이 검(쌍검사): 오른손 사선 → 왼손 사선 → 두 칼 X자 → 오른손 사선 …
+  [ANIM.TWIN1]: ANIM.TWIN2, [ANIM.TWIN2]: ANIM.TWIN3, [ANIM.TWIN3]: ANIM.TWIN1 };
 // 다음 타로 넘어가는 때(초): 휘두른 몽둥이가 관성 끝까지 간 직후, 왼손을 놓기 전
 const COMBO_AT = { [ANIM.SMASH]: 0.47, [ANIM.SMASH2]: 0.405, [ANIM.SMASH3]: 0.55, [ANIM.SMASH4]: 0.405, // 3타는 크게 휘둘러 끝까지 넘긴 뒤에 이어진다
   // 목검: 칼이 관성 끝까지 간 순간 (손을 놓기 전)
   [ANIM.SLASH1]: 0.384, [ANIM.SLASH2]: 0.335, [ANIM.SLASH3]: 0.558, [ANIM.SLASH4]: 0.384, // 3타는 찌른 자세로 버틴 뒤에 이어진다
   [ANIM.DAGGER1]: 0.322, [ANIM.DAGGER2]: 0.204, [ANIM.DAGGER3]: 0.285, [ANIM.DAGGER5]: 0.24, [ANIM.DAGGER4]: 0.322,
-  [ANIM.TWIN1]: 0.307, [ANIM.TWIN2]: 0.307 }; // 쌍둥이 검: 목검 1타(0.384초)를 0.8배로 빠르게, 오른손 ↔ 왼손 // 단검: 휘두른 끝 자세에 닿자마자
+  [ANIM.TWIN1]: 0.307, [ANIM.TWIN2]: 0.307, [ANIM.TWIN3]: 0.45 }; // 쌍둥이 검: 목검 1타(0.384초)를 0.8배로 빠르게, 오른손 ↔ 왼손 · X자는 벤 끝 자세에서 // 단검: 휘두른 끝 자세에 닿자마자
 // 이어 하는 도끼질: 도끼가 나무에 박혀 멈춘 뒤에도 G를 누르고 있으면, 뽑아서 다시 찍는 동작으로 넘어간다
 const NEXT_CHOP = { [ANIM.CHOP]: ANIM.CHOP2, [ANIM.CHOP2]: ANIM.CHOP3, [ANIM.CHOP3]: ANIM.CHOP2,
   [ANIM.MINE]: ANIM.MINE2, [ANIM.MINE2]: ANIM.MINE3, [ANIM.MINE3]: ANIM.MINE2 }; // 곡괭이질도 같은 식으로 이어 찍는다
@@ -512,7 +512,7 @@ const ATTACKS = new Set([ANIM.SMASH, ANIM.SMASH2, ANIM.SMASH3, ANIM.SMASH4, ANIM
   ANIM.BOW_AIR, ANIM.BOW_SLAM, ANIM.BOW_BACK, ANIM.STAFF_CAST, ANIM.STAFF_CHARGE, ANIM.STAFF_FIRE, ANIM.STAFF_BIG, // 활 점프·더블 점프·달리기 공격 · 지팡이
   ANIM.DAGGER1, ANIM.DAGGER2, ANIM.DAGGER3, ANIM.DAGGER4, ANIM.DAGGER5, ANIM.DAGGER_AIR, ANIM.DAGGER_SLAM, ANIM.DAGGER_DASH, ANIM.DAGGER_AIR2, ANIM.DAGGER_DASH2,
   ANIM.STRIKE_CLUB, ANIM.STRIKE_SWORD, ANIM.STRIKE_DAGGER, ANIM.STRIKE_BOW, ANIM.STRIKE_BOW_SHOT, ANIM.STRIKE_STAFF, ANIM.WHIRL, ANIM.VOLLEY, ANIM.FIREBALL, ANIM.GALE, // 강타 스킬 · 회전베기 · 연사 · 파이어볼 · 질풍베기
-  ANIM.TWIN1, ANIM.TWIN2, ANIM.TWIN_STRIKE, ANIM.TWIN_WHIRL, ANIM.TWIN_AIR, ANIM.TWIN_SLAM, ANIM.TWIN_DASH]); // 쌍검사
+  ANIM.TWIN1, ANIM.TWIN2, ANIM.TWIN3, ANIM.TWIN_STRIKE, ANIM.TWIN_WHIRL, ANIM.TWIN_AIR, ANIM.TWIN_SLAM, ANIM.TWIN_DASH]); // 쌍검사
 // 강타: 휘두르는 동안 보는 쪽으로 힘차게 나아간다 ([시작, 끝](초), 가장 빠를 때 m/초. 서버 이동 검사 0.1초에 1.3m 안쪽)
 // 몽둥이 0.6m쯤 · 목검 0.65m쯤(숙이며 크게 베어 내린다) · 단검 0.5m쯤(뛰어오르며)
 const STRIKE_STEP = { [ANIM.STRIKE_CLUB]: [[0.42, 0.62], 4.5], [ANIM.STRIKE_SWORD]: [[0.42, 0.6], 5], [ANIM.TWIN_STRIKE]: [[0.42, 0.58], 5], [ANIM.STRIKE_DAGGER]: [[0.2 + DAGGER_CHARGE.sec, 0.38 + DAGGER_CHARGE.sec], 4] }; // 단검은 웅크려 기를 모으는 동안은 제자리, 일어서며 베어 올릴 때 뛰어나간다
@@ -540,7 +540,7 @@ function startSlam(anim, el) {
   local.diveFrom = el; // 단검: 여기서부터 DIVE.raise 동안 치켜들고, 이어서 DIVE.time 동안 앞 아래로 내려간다
 }
 // 땅에서 휘두르는 타(몽둥이 1~4타, 목검 1·2·4타): 타격 직전부터 직후까지(0.25초) 보는 쪽으로 SWING_STEP(m)만큼 살짝 나아간다
-const STEP_SWINGS = new Set([ANIM.SMASH, ANIM.SMASH2, ANIM.SMASH3, ANIM.SMASH4, ANIM.SLASH1, ANIM.SLASH2, ANIM.SLASH4, ANIM.TWIN1, ANIM.TWIN2]);
+const STEP_SWINGS = new Set([ANIM.SMASH, ANIM.SMASH2, ANIM.SMASH3, ANIM.SMASH4, ANIM.SLASH1, ANIM.SLASH2, ANIM.SLASH4, ANIM.TWIN1, ANIM.TWIN2, ANIM.TWIN3]);
 const SWING_STEP = 0.3;
 // 체력·마나 (내 화면에서만 셈)
 // 마나: 대시 공격·더블 점프 내리찍기에 쓰고 천천히 찬다
@@ -1587,6 +1587,7 @@ function holdJob2Tool(tries = 15) {
   if (!tool || !wieldable(t)) return;
   if (local.actLeft > 0) { if (tries > 0) setTimeout(() => holdJob2Tool(tries - 1), 400); return; } // 레벨이 올라 기뻐하는 동작 등이 끝나면
   local.newTool = null;
+  if (!quick.includes(t)) { const e = quick.findIndex((_, i) => slotItem(i) === null); setQuickSlot(e >= 0 ? e : 0, t); } // 빠른 칸에도 넣어 Q로 다시 든다
   equipTool(t);
   toast(`${TOOL_ICON[tool]} ${toolLabel(tool)}을(를) 받아 양손에 쥐었어요! 공격력 +${weaponAtk(tool)}`);
 }

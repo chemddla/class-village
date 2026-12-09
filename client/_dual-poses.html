@@ -8,6 +8,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { createVillager, PRESETS } from './src/villager/villager.js';
 import { syncToon } from './src/villager/toon.js';
 import { ACTIONS } from './src/villager/actions.js';
+window.__A = ACTIONS; // 콘솔에서 시험 동작을 넣어 보려고
 const q = new URLSearchParams(location.search);
 const name = q.get('a') ?? 'twinSlash1';
 const times = (q.get('t') ?? '0.1,0.25,0.4,0.55,0.7,0.85').split(',').map(Number);

@@ -2507,7 +2507,7 @@ export function createAnimator(rate = 18) {
         progress = u;
         def.fn(u, target, fx, sec, off);
         // hitAfter: 이어받아 시작한 순간부터 몇 초 뒤가 타격인 동작 (공중 공격은 누른 때가 매번 다르다)
-        const at = def.hitAfter != null ? [((off || def.offset || 0) + def.hitAfter) / def.duration] : [].concat(def.hitAt ?? []);
+        const at = def.hitAfter != null ? [].concat(def.hitAfter).map((h) => ((off || def.offset || 0) + h) / def.duration) : [].concat(def.hitAt ?? []); // hitAfter 도 여러 번이면 배열
         while (hits < at.length && u >= at[hits]) {
           hits += 1; // ?.() 는 콜백이 없으면 인자 계산도 건너뛰므로 증가는 따로
           cb.onHit?.(name, hits);
