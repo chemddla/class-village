@@ -2536,7 +2536,7 @@ export function createVillager(options = {}, { texScale = 1, hairSegs = 720, seg
     if (state.action !== player.action) setAction(state.action); // state.action 을 직접 바꾼 경우도 받아 줌
     const fx = player.update(rig, t, dt);
     trailOn = !!fx.trail;
-    followShoulders(rig, dt, fx.shoulderIn ?? 1); // 팔을 앞으로 뻗은 만큼 어깨를 안쪽으로 (두 손 쥐기 계산보다 먼저: 손은 옮긴 어깨에서 다시 뻗는다)
+    followShoulders(rig, dt, fx.shoulderIn ?? EQUIPMENT[state.equipment]?.shoulderIn ?? 1); // 팔을 앞으로 뻗은 만큼 어깨를 안쪽으로 (두 손 쥐기 계산보다 먼저: 손은 옮긴 어깨에서 다시 뻗는다)
     updateEquipment(rig, root, fx, t, dt, state);
     resolveArmCollision(rig); // 팔이 몸·옷 속으로 들어가지 않게 (장비 IK까지 끝난 뒤)
     straightenWrists(rig); // 팔꿈치가 옮겨진 뒤에도 손목은 아래팔과 한 줄로

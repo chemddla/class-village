@@ -405,8 +405,8 @@ function dagger() {
 }
 
 // ── 나무 대검 (대검사 2차 무기 · shared/world.js JOB2.great.tool) ──
-// 두 손으로 쥐는 긴 참나무 대검: 넓적한 날이 끝 가까이에서 살짝 넓어졌다가 비스듬히 뾰족해지고, 가운데에 깎아 낸 홈,
-// 양 끝이 날 쪽으로 휘어 오른 큰 코등이, 오른손(0)·왼손(GREAT_GRIP) 이 함께 쥐는 긴 손잡이
+// 두 손으로 쥐는 긴 참나무 대검: 넓적한 날이 곧게 뻗다가 끝만 뾰족하고, 가운데에 깎아 낸 홈,
+// 큰 코등이, 오른손(0)·왼손(GREAT_GRIP) 이 함께 쥐는 긴 손잡이
 const GREAT_GRIP = -0.062;
 function greatSword() {
   const g = new THREE.Group();
@@ -417,21 +417,15 @@ function greatSword() {
     r.rotation.z = i % 2 ? 0.25 : -0.25;
   }
   part(new THREE.SphereGeometry(0.019, 10, 8).scale(1, 1.2, 1), HARD_WOOD(), g, '대검자루끝', [0, -0.115, 0]);
-  // 코등이: 가운데 굵은 토막 + 양 끝이 날 쪽(+Y)으로 휘어 오른 뿔
+  // 코등이: 가운데 굵은 토막 (양 끝 뿔은 뺐다 · 2026-12-09)
   part(new THREE.BoxGeometry(0.03, 0.03, 0.15), HARD_WOOD(), g, '대검코등이', [0, 0.052, 0]);
-  for (const side of [1, -1]) {
-    const horn = part(new THREE.ConeGeometry(0.016, 0.06, 7), HARD_WOOD(), g, '코등이뿔', [0, 0.07, side * 0.083]);
-    horn.rotation.x = side * -0.75;
-  }
   part(new THREE.SphereGeometry(0.02, 10, 8).scale(1.1, 1, 1), DARK_WOOD(), g, '코등이알', [0, 0.052, 0]);
-  // 날: 뿌리 폭 0.1 → 가운데 0.088 → 끝 가까이 0.104 로 넓어졌다가 비스듬히 뾰족
+  // 날: 폭 0.1 그대로 곧게 뻗다가 끝에서 양쪽이 똑같이 모여 뾰족 (휘거나 넓어지지 않는다)
   const s = new THREE.Shape();
   s.moveTo(-0.05, 0.066);
-  s.lineTo(-0.044, 0.5);
-  s.quadraticCurveTo(-0.054, 0.64, -0.05, 0.71);
-  s.lineTo(-0.004, 0.82);
-  s.lineTo(0.042, 0.74);
-  s.quadraticCurveTo(0.052, 0.62, 0.044, 0.5);
+  s.lineTo(-0.05, 0.72);
+  s.lineTo(0, 0.82);
+  s.lineTo(0.05, 0.72);
   s.lineTo(0.05, 0.066);
   s.closePath();
   smoothOutline(part(flatBlade(s, 0.022, 0.004), OAK(), g, '대검날'));
@@ -443,20 +437,18 @@ function greatSword() {
   return grip(g);
 }
 // 대검 기본 자세 (2026-12-09 정함): 두 손으로 오른 허리 아래에 쥐고 오른팔은 거의 곧게, 칼끝은 뒤로 땅에 대어 질질 끈다
-// 들고 다닐 때(걷기·달리기) 몸 자세에 더하는 값은 없다
-export const GREAT_POSE = {};
-// 서 있을 때: 허리만 오른쪽으로 틀어 (손 자리는 몸통 기준이라 칼도 함께 돌아) 칼끝이 뒤를 향하게 · 칼 쪽(오른쪽)으로 숙인다. 골반·다리와 머리는 앞을 본다
-// 오른다리는 곧게 뒤로 빼고 왼무릎을 조금 굽혀 두 발이 함께 땅에 닿게: 다리 높이 0.2·cos(0.3) = 0.1·cos(0.3)·2 (발목으로 발바닥을 땅에 붙인다)
+// 들고 다니는 동안(서기·걷기·달리기) 윗몸: 허리만 오른쪽으로 틀어 (손 자리는 몸통 기준이라 칼도 함께 돌아) 칼끝이 뒤를 향하게 · 칼 쪽(오른쪽)으로 숙인다
+// 허리를 튼 채 앞으로 숙이면 앞에 나온 왼 어깨가 내려가 오른 어깨와 높이가 같아진다 (rx 0.41 에서 차이 0)
+// 머리: 발밑 기준으로 앞을 똑바로 보고 좌우는 땅과 수평이 되게 거꾸로 푼 값 (허리를 틀고 숙여 축이 꼬였으므로 따로 풀어야 한다)
+export const GREAT_POSE = { 'spine.ry': -0.9, 'spine.rz': 0.3, 'spine.rx': 0.41, 'head.rx': -0.26, 'head.ry': 0.91, 'head.rz': 0.02 };
+// 서 있을 때만 다리: 오른다리는 곧게 뒤로 빼고 왼무릎을 조금 굽혀 두 발이 함께 땅에 닿게: 다리 높이 0.2·cos(0.3) = 0.1·cos(0.3)·2 (발목으로 발바닥을 땅에 붙인다)
 export const GREAT_STANCE = {
-  // 허리를 튼 채 앞으로 숙이면 앞에 나온 왼 어깨가 내려가 오른 어깨와 높이가 같아진다 (rx 0.41 에서 차이 0)
-  'spine.ry': -0.9, 'spine.rz': 0.3, 'spine.rx': 0.41,
-  // 머리: 발밑 기준으로 앞을 똑바로 보고 좌우는 땅과 수평이 되게 거꾸로 푼 값 (허리를 틀고 숙여 축이 꼬였으므로 따로 풀어야 한다)
-  'head.rx': -0.26, 'head.ry': 0.91, 'head.rz': 0.02,
   'hipR.rx': 0.3, 'footR.rx': -0.3,
   'hipL.rx': -0.3, 'kneeL.rx': 0.6, 'footL.rx': -0.3, 'pelvis.py': 0.2 * Math.cos(0.3) - 0.2,
 };
 // 두 손 쥔 자리·칼 방향 (몸통 기준, +x 캐릭터 왼쪽 · +z 앞). reachR: 오른팔을 곧게 펴 더 멀리 닿게 · drag: 칼끝을 땅에 대어 끈다 (손에서 칼끝까지 0.82, 아래위 기울기는 땅에 맞춰 고친다)
-export const GREAT_GUARD = { pos: [-0.08, -0.09, 0.07], dir: [-0.86, -0.32, -0.3], reachR: 0.24, drag: 0.82 };
+// twist: 칼을 자루 둘레로 돌려 날을 적당히 세운다 (0 이면 날 면이 27° 눕고, 0.3 이면 11° 만 살짝 눕는다)
+export const GREAT_GUARD = { pos: [-0.1, -0.05, 0.16], dir: [-0.86, -0.32, -0.3], reachR: 0.24, reachL: 0.215, drag: 0.82, twist: 0.3, free: true, pole: { R: [-0.3, -1, -0.3], L: [0.5, -1, -0.3] } }; // 하키채 쥐듯: 왼손은 위팔을 늘어뜨리고 팔꿈치를 굽혀 팔뚝으로 위에서 덮어(손등 위 · 위팔을 높이 들면 소매 이음매가 들려 어깨가 패여 보인다), 오른손은 팔꿈치를 뒤로 붙여 아래에서 받쳐(손등 아래) 쥔다. free: 여자 몸(엉덩이·치마)에 스치면 밀어내기가 칼을 앞으로 돌려 버린다
 
 function shield() {
   // 왼쪽 아래팔 바깥에 차는 둥근 방패 (면이 손의 +X = 바깥쪽을 향함)
@@ -652,7 +644,7 @@ export const EQUIPMENT = {
   bow: { label: '활', left: bow, back: quiver, carry: [0, 0], carryL: [-0.75, 0.75, 0.2] },
   staff: { label: '마법 지팡이', right: staff, carry: [-0.3, 0] }, // 끝이 앞을 향하게 (살짝 위로)
   // guard: 두 손으로 쥔 채 들고 다니는 자세 (서기·걷기·달리기에서도 두 손으로 쥐고 칼끝을 앞 아래로)
-  greatSword: { label: '나무 대검', right: greatSword, carry: [0, 0], twoHand: GREAT_GRIP, guard: GREAT_GUARD, pose: GREAT_POSE, stance: GREAT_STANCE },
+  greatSword: { label: '나무 대검', right: greatSword, carry: [0, 0], twoHand: GREAT_GRIP, guard: GREAT_GUARD, pose: GREAT_POSE, stance: GREAT_STANCE, shoulderIn: 0 }, // shoulderIn 0: 몸통을 튼 채 앞으로 뻗은 왼팔의 어깨 관절을 안쪽으로 당기면 몸통에 묻힌다
 };
 const CARRY_ACTIONS = new Set(['idle', 'walk', 'run', 'jump', 'flip', 'roll', 'wave', 'cheer']);
 

@@ -2204,7 +2204,7 @@ const STRIKE_CHARGE = {
   // 지팡이: 자세를 다 잡은 뒤로 모으는 내내 둘레에서 파란 빛줄기가 천천히 지팡이 끝으로 모여든다 (마나 기운)
   [ANIM.STRIKE_STAFF]: { at: 0.4, tip: '끝마개', dur: 600, rate: 26, life: 0.45, radius: [0.8, 1.4], colors: [0x7dd6ff, 0xbfeaff, 0x4fb4ff] },
 };
-addGreatTables({ ATTACKS, STRIKE_STEP, STRIKE_CHARGE }); // 대검 동작: 못 움직임 · 강베기 내딛기 · 기 모으기 빛줄기
+addGreatTables({ ATTACKS, STRIKE_STEP, STRIKE_CHARGE, NEXT_SWING, COMBO_AT, STEP_SWINGS, HIT_DELAY }); // 대검 동작: 못 움직임 · 강베기 내딛기 · 기 모으기 빛줄기 · 기본 공격 3타 이어 치기
 // 기 모으기 연출: 둘레 여기저기에서 노란 빛줄기들이 무기 끝으로 쭉 빨려 들어간다 (무기가 떨려도 따라간다)
 function chargeFx(char, anim) {
   const C = STRIKE_CHARGE[anim];
@@ -3516,7 +3516,7 @@ const input = createInput({
       // 몽둥이와 목검은 같은 흐름: 점프 중이면 공중 공격, 더블 점프 중이면 착지하며 내리치기, 달리는 중이면 대시 공격, 아니면 1타
       // (계속 누르면 아래에서 다음 타로 이어진다)
       // 나무 단검도 같은 흐름: 점프 중이면 공중에서 베기, 더블 점프 중이면 앞 아래로 내려가며 베기, 달리는 중이면 숙여 달려들며 베기
-      if (TOOLS[local.tool] === GREAT_TOOL) { if (local.actLeft <= 0) startAct(ANIM.GREAT_SLASH); return; } // 대검: 점프·대시 공격 없이 늘 크게 한 번 내려베기
+      if (TOOLS[local.tool] === GREAT_TOOL) { if (local.actLeft <= 0) startAct(ANIM.GREAT_SLASH); return; } // 대검: 점프·대시 공격 없이 1타부터 (누르고 있으면 2타·3타로 이어진다)
       const sword = TOOLS[local.tool] === 'woodSword';
       if (!sword && TOOLS[local.tool] !== 'club' && local.tool !== DAGGER) return;
       // 점프·더블 점프·대시 공격은 어느 무기든 마나를 쓰지 않는다
