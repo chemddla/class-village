@@ -38,6 +38,8 @@ import { createBurger } from './burger.js';
 import { createFpsBow } from './fps-bow.js';
 import { createClouds } from './clouds.js';
 import { createWeather } from './weather.js';
+import { createSnow } from './snow.js';
+import { SNOW, SNOW_GOOD_BY_ID } from '../../shared/snow.js';
 import { phaseOf, WEATHER_BY_ID } from '../../shared/weather.js';
 import { createDecorView, renderDecorPanel } from './decor.js';
 import { DECOR_BY_ID, DECOR_BENCH, decorSolid, seatNear, SPOT_BY_ID } from '../../shared/decor.js';
@@ -147,6 +149,9 @@ sun.position.set(8, 15, 6);
 scene.add(sun);
 // 하루 시간(새벽·낮·해질녘·밤)과 날씨(비·눈·벚꽃잎·낙엽): 하늘·빛·안개·구름 색을 바꾸고 흩날리는 것을 그린다 (client/src/weather.js)
 const weather = createWeather(scene, { hemi, sun, cloudMats: [clouds.material, CLOUD_MAT] });
+const snowView = createSnow(scene); // 눈사람 · 굴리는 눈덩이 (client/src/snow.js)
+const snowBalls = new Map(); // 땅에 놓인 눈덩이: 번호 → 서버 Snowball (G로 잡는다)
+const snowBallNear = (x, z) => [...snowBalls.values()].some((b) => Math.hypot(b.x / 100 - x, b.z / 100 - z) - b.d / 200 < SNOW.grab); // 서버는 0.3m 더 봐준다
 FX.init(scene);
 
 const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 150);
@@ -972,6 +977,10 @@ function hitFx(char, action, n = 1) {
       else if (w) toast(`${FOSSIL_BY_ID[f] ? '🦕' : STONE_BY_ID[f] ? '🪨' : '🪵'} ${eul(w.name)} 주웠어요! ${stars(w.rarity)} ${RARITY[w.rarity].name}`);
     }
     burst('sparkle', 8, at(char.x + fx * 0.45, char.z + fz * 0.45, 0.25), { spread: Math.PI });
+  } else if (action === 'gather' && (char === me ? local.snowAct : room?.state.sg >= SNOW.need * 100 && nearFlower(char.x, char.z) < 0)) {
+    // 눈 뭉치기 · 눈덩이 내려놓기 (꽃 꺾기와 같은 동작): 꽃 대신 눈가루가 날린다
+    if (char === me) local.snowAct = false;
+    burst('dust', 12, at(char.x + fx * 0.7, char.z + fz * 0.7, 0.2), { spread: Math.PI, power: 0.8 });
   } else if (action === 'gather') {
     const t = findTarget('none', char.x, char.z, lifeSpots) ?? { x: char.x + fx * 0.6, z: char.z + fz * 0.6 };
     if (char === me) { // 꺾은 꽃은 가방으로 (구덩이에 심을 수 있다)
@@ -3735,6 +3744,10 @@ const input = createInput({
         return;
       }
       if (local.actLeft > 0) return;
+      // 눈덩이를 굴리는 중이면 G = 내려놓아 몸통 · 몸통 곁이면 머리 얹기 (server/snow.js)
+      if (room?.state.players.get(room.sessionId)?.sb) { holdTool(0); room.send('snow'); local.snowAct = true; startAct(ANIM.GATHER); return; }
+      // 땅에 놓인 눈덩이 곁이면 G = 잡아서 굴리기 (고양이·꽃 곁에 있어도 눈덩이 먼저)
+      if (!inRoom && !onField && snowBallNear(me.x, me.z)) { holdTool(0); room.send('snow'); local.snowAct = true; startAct(ANIM.GATHER); return; }
       // 고양이 NPC 가까이면 G = 말 걸기: 고양이 쪽으로 돌아서 손짓하면, 고양이가 돌아서서 몇 마디 이야기한다 (서버 catGreet → 고양이를 맡은 화면 · 인사는 가까이 가면 고양이가 먼저 한다)
       const cat = catNpcs.nearCat(me.x, me.z, CAT_GREET_REACH);
       if (cat >= 0) {
@@ -3751,6 +3764,8 @@ const input = createInput({
       if (TOOLS[local.equip] === 'slingshot') { startSlingAim(); return; } // 새총을 들고 있으면 G = 겨누기 (풍선이 없어도)
       const t = findLife(me.x, me.z, lifeSpots, hasLifeTool);
       const want = !t && findLife(me.x, me.z, lifeSpots); // 가까이 있지만 도구가 없어 못 하는 것
+      // 눈이 쌓였는데 곁에 할 것이 없으면: 눈덩이가 어디쯤 있는지 서버가 알려 준다 (snowNo)
+      if (!t && !want && room?.state.sg >= SNOW.need * 100 && !inRoom && !onField) { room.send('snow'); return; }
       if (want) { toast(`${iga(EQUIPMENT[want.tool].label)} 없어요. 작업장 작업대에서 만들어 봐요 (꽃은 맨손으로 G)`); return; }
       if (!t) { toast(waterNear(me.x, me.z) ? '물에 조금 더 다가가서 G를 눌러요' : '곤충·나무·바위·물가·꽃 가까이에서 G를 눌러 보세요'); return; }
       if (toolBroken(t.tool)) { toast(`${iga(EQUIPMENT[t.tool].label)} 부서졌어요. 작업장 작업대에서 새로 만들어 봐요`); return; }
@@ -4225,6 +4240,10 @@ function attach(r) {
       $(p).listen('c', (v, prev) => setMoney(v ?? 0, prev));
       $(p).listen('own', (v) => { ownTools = ownList(v); applyOwn(); });
       $(p).listen('cl', (v) => { myClothes = clothList(v); renderCloth(); });
+      $(p).listen('sb', (v, prev) => { // 굴리는 눈덩이가 머리·몸통 크기가 되면 알려 준다
+        if (prev && prev < SNOW.head && v >= SNOW.head) toast('⚪ 머리로 쓸 만해요! 몸통 곁에서 G로 얹어요 (더 굴리면 몸통도 돼요)');
+        else if (prev && prev < SNOW.body && v >= SNOW.body) toast('⛄ 몸통으로 쓸 만해요! G로 내려놓아요');
+      });
       $(p).listen('look', (v, prev) => { // 옷을 갈아입으면 (옷장·피팅룸): 내 모습 · 꾸미기 창(테스트 서버)도 같은 옷으로
         if (prev === undefined || v === prev) return;
         const look = parseLook(v);
@@ -4465,6 +4484,14 @@ function attach(r) {
     hideMarks();
   });
   $(r.state).holes.onRemove((_, id) => { holes.delete(id); village.holes.remove(id); hideMarks(); });
+  // 눈사람 (server/snow.js): 머리가 얹히거나 녹으면 다시 그린다. 땅에 눈이 쌓이면 한 번 알려 준다
+  snowView.clear();
+  $(r.state).snowmen.onAdd((s, id) => { snowView.set(id, s); for (const k of ['h', 'm']) $(s).listen(k, () => snowView.set(id, s)); });
+  $(r.state).snowmen.onRemove((_, id) => snowView.remove(id));
+  snowBalls.clear();
+  $(r.state).snowballs.onAdd((b, id) => { snowBalls.set(id, b); snowView.setLying(id, b); $(b).listen('m', () => snowView.setLying(id, b)); });
+  $(r.state).snowballs.onRemove((_, id) => { snowBalls.delete(id); snowView.removeLying(id); });
+  $(r.state).listen('sg', (v, prev) => { if (prev != null && prev < SNOW.need * 100 && v >= SNOW.need * 100 && !inRoom && !onField) toast('❄️ 눈이 쌓였어요! 광장·건물 근처에 생긴 눈덩이를 찾아 G로 굴려 눈사람을 만들어 봐요 ⛄'); });
   // 화석 자리 (땅의 콩 모양 자국). 구덩이가 열려 있는 자리는 숨긴다
   village.fossilMarks.clear();
   $(r.state).fossils.onAdd((f, id) => { village.fossilMarks.add(id, fromCm(f.x), fromCm(f.z)); hideMarks(); });
@@ -4615,6 +4642,14 @@ function attach(r) {
   r.onMessage('dgAsk', ([sid, name, d, kind]) => dungeon.ask(sid, name, d, kind)); // 파티원이 숲길에 들어감: 함께 갈까요?
   r.onMessage('dgMsg', (text) => toast(text));
   // 화석 자리를 팠다: 삽질이 끝나면 화석 돌을 두 손으로 번쩍 들고 좋아한다 (화석은 이미 가방에 들어 있다)
+  r.onMessage('snowNo', (text) => toast(text));
+  // 눈사람 완성: [선물 id ('' = 가방이 꽉 차 못 받음), 몇 번째, 함께 만든 친구]
+  r.onMessage('snowDone', ([id, n, friend]) => {
+    const g = SNOW_GOOD_BY_ID[id];
+    const gift = g ? `🎁 ${g.icon} ${eul(g.name)} 받았어요! ${g.kind === 'cloth' ? '집 옷장에서 입어 봐요' : '가방에 넣었어요. 집에 놓아 봐요'}` : '🎁 가방이 꽉 차서 선물을 못 받았어요';
+    toast(`⛄ ${friend ? `${friend}와(과) 함께 ` : ''}눈사람 완성! (${n}번째) ${gift}`);
+    if (local.actLeft <= 0) startAct(ANIM.CHEER);
+  });
   r.onMessage('fossilDug', (id) => {
     const fo = FOSSIL_BY_ID[id];
     if (!fo) return;
@@ -5707,6 +5742,11 @@ function frame() {
 
   if (me) updateMe(dt);
   updateOthers(now);
+  if (room?.state.players) { // 굴리는 눈덩이 (client/src/snow.js)
+    const rolling = [];
+    room.state.players.forEach((p, sid) => { if (p.sb) rolling.push([sid, sid === room.sessionId ? me : others.get(sid)?.char, p.sb]); });
+    snowView.balls(rolling);
+  }
 
   // 카메라는 부드럽게 따라감. exp 로 줄여야 장면 빠르기가 출렁여도 캐릭터가 화면에서 앞뒤로 떨리지 않는다
   const eye = (onArena && others.get(duel.watch())?.char) || me; // 대결장에서 쓰러지면 살아 있는 팀원을 따라 본다
