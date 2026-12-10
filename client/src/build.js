@@ -1201,10 +1201,33 @@ export function createBuildSites(scene) {
         }
         const fxg = parts.fx?.length ? makeFx(parts.fx) : null; // 움직이는 불·연기
         if (fxg) group.add(fxg);
-        meshes.set(p.id, { key, mesh, fx: fxg });
+        meshes.set(p.id, { key, mesh, fx: fxg, perches: mesh ? roofPerches(p, mesh) : [] });
       }
+      perchList = [...meshes.values()].flatMap((m) => m.perches);
     },
+    // 새(구구·짹짹이·깍깍이)가 날아가 앉을 만한 건물 지붕 꼭대기 언저리 [{ x, y, z }] (땅이 둥글게 내려가는 건 부르는 쪽에서 뺀다)
+    perches: () => perchList,
   };
+}
+let perchList = [];
+// 건물 지붕 위 앉을 자리: 터 위를 고르게 위에서 아래로 쏘아 가장 높은 곳부터, 서로 1.5m 넘게 떨어진 자리를 3군데까지
+// 공사 중인 낮은 비계·울타리는 빼려고 1.6m 보다 높은 곳만 · 건물 모양이 바뀔 때(레벨·시대)만 다시 잰다
+const perchRay = new THREE.Raycaster();
+const PERCH_MIN_Y = 1.6;
+function roofPerches(p, mesh) {
+  perchRay.far = 40;
+  const hits = [];
+  const N = 6;
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const x = p.x + ((i + 0.5) / N - 0.5) * p.w, z = p.z + ((j + 0.5) / N - 0.5) * p.d;
+    perchRay.set(new THREE.Vector3(x, 30, z), new THREE.Vector3(0, -1, 0));
+    const h = perchRay.intersectObject(mesh, false)[0];
+    if (h && h.point.y > PERCH_MIN_Y && (!h.face || h.face.normal.y > 0.35)) hits.push({ x, y: h.point.y, z }); // 벽처럼 선 면은 빼고
+  }
+  hits.sort((a, b) => b.y - a.y);
+  const out = [];
+  for (const h of hits) if (out.length < 3 && out.every((o) => Math.hypot(o.x - h.x, o.z - h.z) > 1.5)) out.push(h);
+  return out;
 }
 
 // ── 공사 창 ──

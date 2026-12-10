@@ -2,9 +2,11 @@
 // 모두 두 손으로 쥔다. 두 손이 쥔 자리와 칼 방향을 몸통 기준으로 정해 fx.grip 에 넣는다 (x 오른쪽(-)·왼쪽(+), y 위, z 앞).
 // 시작과 끝은 오른 허리 옆에 쥐고 칼끝은 오른쪽 뒤 아래 (평소 자세 GREAT_GUARD 는 발밑 기준이라 여기서는 몸통 기준으로 비슷한 자리를 따로 둔다)
 // 무엇에 맞는지·얼마나 센지는 client/src/great.js
+import * as THREE from 'three';
 import { ACTIONS, POSE } from './actions.js';
+import { GREAT_POSE } from './equipment.js';
 
-const { kf, mix, gripPath, crouch, wideStance, twoHand, legs } = POSE;
+const { kf, mix, gripPath, crouch, wideStance, twoHand, legs, sm, BLEND_IN, BLEND_OUT } = POSE;
 const TAU = Math.PI * 2;
 const G = [[-0.07, 0, 0.06], [-0.48, -0.5, -0.72]];
 
@@ -85,6 +87,8 @@ const S1 = {
   wide: [[0, 0], [0.18, 1.4], [0.85, 1.4], [1, 0]],
   rz: [[0, 0], [0.18, 0.25], [0.4, 0, 'in'], [0.58, -0.28, 'out'], [0.8, -0.22], [1, 0]],
 };
+// 1타·대시 공격에서 고개를 원래보다 조금 더 숙이는 양 (라디안: 0.14 ≈ 8°)
+const HEAD1 = [[0, 0], [0.18, 0.1], [0.4, 0.14], [0.8, 0.14], [1, 0]];
 export const GREAT_SLASH = { dur: S1T.dur, hit: S1T.fix(0.4), combo: S1T.fix(0.7) };
 ACTIONS.greatSlash = {
   duration: GREAT_SLASH.dur, hitAt: GREAT_SLASH.hit, equip: 'greatSword', rate: 34, trail: [S1T.fix(0.28), S1T.fix(0.58)],
@@ -99,6 +103,7 @@ ACTIONS.greatSlash = {
     // 낮게 웅크려 오른쪽으로 감았다가, 몸을 펴 올리며 왼쪽으로 푼다
     body(P, u, S1.tw, S1.lean, S1.low, S1.wide);
     P['spine.rz'] = kf(u, ...S1.rz); // 휘두르는 쪽으로 몸을 실어 기운다
+    P['head.rx'] += kf(u, ...HEAD1); // 올려벨 때 고개가 너무 들리지 않게 조금 더 숙인다
   },
 };
 
@@ -126,6 +131,8 @@ ACTIONS.greatSlash2 = {
     fx.trail = u > 0.26 && u < 0.58;
     body(P, u, S2.tw, S2.lean, S2.low, S2.wide);
     P['spine.rz'] = kf(u, ...S2.rz);
+    // 1타(·대시 공격)에서 조금 더 숙여 넘겨준 고개를 감는 동안(→ 0.22) 풀어 준다 (넘어가는 순간 고개가 툭 들리지 않게)
+    P['head.rx'] += C1(HEAD1) * kf(u, [0, 1], [0.22, 0]);
   },
 };
 // 3타가 시작하는 값 = 2타가 넘겨주는 때의 값 (몸 비틀기·숙임·낮추기·다리 벌림·옆 기울기·자루 비틀기)
@@ -244,6 +251,124 @@ ACTIONS.greatWhirl = {
   },
 };
 
+// ── 2차 액티브 시안: 기를 모아 앞을 강하게 찌르기 (이름 가안 '대검 찌르기') ──
+// ① 준비: 오른 허리에 쥔 칼을 앞으로 가로질러 왼 허리로 가져오며 몸을 왼쪽으로 튼다 (칼끝은 정면으로 겨눈다)
+// ② 기 모으기: 낮게 앉아 왼쪽 뒤로 더 당기며 부르르 (칼끝으로 빛이 모인다)
+// ③ 찌르기: 오른발을 크게 내딛으며 허리를 펴고 어깨를 들며 두 팔을 쭉 뻗어, 몸 왼쪽 줄을 따라 정면으로 곧게 찌른다
+//    (허리는 왼쪽으로 튼 채: 팔이 짧아 허리를 정면으로 풀면 손이 왼쪽 줄에 닿지 않는다. 앞으로 뛰어드는 것은 main.js)
+// ④ 뻗은 채 잠깐 멈춤(충격파) → ⑤ 평소 자세로
+export const GREAT_THRUST = { dur: 1.7, hit: 0.58, hold: [0.18, 0.5], lunge: 2.4 }; // lunge: 찌르며 앞으로 밀고 나가는 거리(m, main.js 가 움직인다)
+// 쥔 자리·칼 방향을 발밑 기준(x 왼쪽+ · y 위 · z 앞, 자리는 가슴 기준점에서)으로 적고 쥐기에 foot 으로 넘긴다:
+// 허리를 얼마나 틀고 숙이든, 몸통이 목표 자세를 늦게 따라가든 칼은 여기 적은 대로 정면을 향한다
+// 찌르는 줄: 손은 몸 왼쪽에 두고, 기를 다 모은 자리에서 정면으로 곧게 뻗는다. 칼도 처음부터 정면으로 겨눠
+// 칼끝이 칼날 방향으로만 나간다 (옆으로 쓸지 않는다). 손이 몸 왼쪽 바깥이라 허리를 틀어도 칼이 몸통·머리를 지나지 않는다
+const F_DEEP_P = [0.15, -0.06, -0.06];
+const F_OUT_P = [0.14, -0.02, 0.42];
+const F_LINE = [0, F_OUT_P[1] - F_DEEP_P[1], F_OUT_P[2] - F_DEEP_P[2]]; // 칼 방향: 정면
+const F_CROSS = [[0.05, 0.1, 0.2], [0, -0.15, 1]]; // 오른쪽에서 왼쪽으로 가로지르며 앞을 지나는 때 (칼끝은 앞 살짝 아래)
+const F_DRAW = [[0.17, -0.04, 0.02], F_LINE]; // 왼 허리 옆으로 가져와 찌를 줄로 겨눈다
+const F_DEEP = [F_DEEP_P, F_LINE]; // 기를 다 모은 때: 왼쪽 엉덩이 뒤까지 깊이 당긴다
+const F_OUT = [F_OUT_P, F_LINE]; // 다 뻗은 찌르기
+// 고개를 발밑 기준으로 정면을 보며 down 만큼 숙인다. 머리는 몸통 기준으로 도는데(XYZ), 몸통을 크게 틀면 머리를 앞으로 되돌린 뒤의
+// 'head.rx' 는 숙이기가 아니라 갸웃하기가 된다: 골반·몸통이 돈 것을 거꾸로 돌려 머리 세 값을 한꺼번에 구한다
+const _qa = new THREE.Quaternion();
+const _qb = new THREE.Quaternion();
+const _eu = new THREE.Euler();
+function torsoQ(P) {
+  _qa.setFromEuler(_eu.set(P['pelvis.rx'] ?? 0, P['pelvis.ry'] ?? 0, P['pelvis.rz'] ?? 0));
+  return _qa.multiply(_qb.setFromEuler(_eu.set(P['spine.rx'] ?? 0, P['spine.ry'] ?? 0, P['spine.rz'] ?? 0)));
+}
+const _v = new THREE.Vector3();
+// 몸통 기준 쥔 자리·방향 [pos, dir] 을 발밑 기준으로 (목표 자세에서 몸통이 돈 만큼)
+// w: 대검 평소 자세 몸통(GREAT_POSE: 오른쪽으로 틀고 숙임)으로 섞인 정도. 동작 재생기가 시작할 때는 앞 자세(평소 자세)에서 섞어 나오고
+// 끝자락(BLEND_OUT~1)은 평소 자세로 섞어 넣는데, 이 섞임은 fn 다음에 일어나 P 에 없다: 빼고 돌리면 처음·끝에 칼이 평소 자리에서 76cm 어긋난다
+const TORSO_KEYS = ['pelvis.rx', 'pelvis.ry', 'pelvis.rz', 'spine.rx', 'spine.ry', 'spine.rz'];
+const _pm = {};
+function fromTorso(P, [pos, dir], w = 0) {
+  for (const k of TORSO_KEYS) _pm[k] = (P[k] ?? 0) + ((GREAT_POSE[k] ?? 0) - (P[k] ?? 0)) * w;
+  const q = torsoQ(_pm);
+  return [_v.set(...pos).applyQuaternion(q).toArray(), _v.set(...dir).applyQuaternion(q).toArray()];
+}
+// a → c 를 b 근처로 지나는 곡선 (b 를 지나도록 조절점을 둔 2차 베지에)
+function curve(a, b, c, t) {
+  return a.map((_, i) => { const m = 2 * b[i] - (a[i] + c[i]) / 2; return (1 - t) ** 2 * a[i] + 2 * t * (1 - t) * m + t * t * c[i]; });
+}
+function headDown(P, down) {
+  torsoQ(P).invert().multiply(_qb.setFromEuler(_eu.set(down, 0, 0)));
+  _eu.setFromQuaternion(_qa, 'XYZ');
+  P['head.rx'] = _eu.x;
+  P['head.ry'] = _eu.y;
+  P['head.rz'] = _eu.z;
+}
+// 칼날을 세운 채로 두는 자루 비틀기: 손이 쥔 방향이 장면마다 달라, 날 폭이 늘 위아래로 서도록 장면마다 재어 얻은 값 (lin 으로 읽음)
+// (날이 양쪽에 있는 칼이라 π 만큼 돈 것은 같은 모습)
+const THRUST_TWIST = [[0, 0], [0.04, 0], [0.06, -0.3], [0.08, -0.7], [0.1, -1], [0.12, -1.35], [0.14, -1.35], [0.16, -1.5], [0.18, -1.6],
+  [0.22, -1.65], [0.24, -1.7], [0.26, -1.85], [0.28, -1.9], [0.3, -2.1], [0.32, -2.35], [0.34, -2.5], [0.37, -2.85], [0.4, -3.2], [0.44, -3.35],
+  [0.48, -3.45], [0.52, -3.3], [0.54, -2.65], [0.56, -1.9], [0.58, -1.6], [0.78, -1.55], [0.8, -1.5], [0.82, -1.35], [0.84, -1.1], [0.86, -0.85],
+  [0.88, -0.6], [0.9, -0.35], [0.92, -0.1], [0.94, 0], [1, 0]]; // 처음·끝은 평소 자세(비틀기 0)로 이어진다 // 끝은 평소 자세(비틀기 0)로 이어지게 0 으로 모은다
+const THRUST_LOW = [[0, 0.1], [0.18, 0.55], [0.5, 0.85], [0.58, 0.35], [0.76, 0.4], [1, 0.1]]; // 무릎 굽혀 낮추기 (body · 다리가 함께 쓴다)
+ACTIONS.greatThrust = {
+  duration: GREAT_THRUST.dur, hitAt: GREAT_THRUST.hit, equip: 'greatSword', rate: 34, trail: [0.52, 0.62],
+  fn(u, P, fx, sec = u * GREAT_THRUST.dur) {
+    twoHand(P, fx);
+    const [h0, h1] = GREAT_THRUST.hold;
+    // 왼쪽으로 감으며 낮게 → 찌르며 오른쪽으로 풀고 앞으로 숙인다
+    body(P, u, [[0, 0], [h0, 1.3], [h1, 2.0], [0.58, 0.86, 'in2'], [0.76, 0.86], [1, 0]],
+      [[0, 0], [h0, 0.45], [h1, 0.75], [0.58, 0.4, 'in2'], [0.76, 0.4], [1, 0]], // 모을 때 숙여 웅크리고, 찌를 때는 허리를 펴며 뻗는다
+      THRUST_LOW,
+      [[0, 0], [h0, 1.1], [h1, 1.1], [0.58, 0.4], [0.9, 0.4], [1, 0]]); // 다리 벌림: 기 모으는 동안은 그대로 (바뀌면 디딘 발이 미끄러진다)
+    // 기를 모으는 동안은 골반을 그대로 두고 위 몸통만 더 튼다: 다리는 골반에 붙어 있어 골반이 돌면 디딘 두 발이 땅 위에서 함께 돈다
+    const twAll = P['pelvis.ry'] + P['spine.ry'];
+    P['pelvis.ry'] = kf(u, [0, 0], [h0, 0.52], [h1, 0.52], [0.58, 0.34, 'in2'], [0.76, 0.34], [1, 0]);
+    P['spine.ry'] = twAll - P['pelvis.ry'];
+    // 다리: 기를 모을 때는 오른발을 앞에 두고 왼발을 뒤로 빼 두 무릎을 굽혀 뒷발에 무게를 싣고(STANCE),
+    // 찌를 때는 오른발을 크게 앞으로 내딛고 왼다리는 뒤로 쭉 뻗는다(LUNGE).
+    // legs() 는 무릎 굽히기(crouch)를 새로 정하며 상체 숙임(spine.rx)도 덮어쓰므로, 숙임은 지켜 두었다가 되돌린다
+    const lean = P['spine.rx'];
+    const b = kf(u, [h1, 0], [0.58, 1, 'in2']);
+    // 두 다리 높이(0.1·cos 엉덩이 + 0.1·cos(엉덩이+무릎))를 똑같이 0.15 로 맞춰 두 발이 함께 땅을 딛는다 (짧은 다리는 공중에 뜬다)
+    const STANCE = [[-0.9, 1.4], [0.5, 0.4]];
+    const LUNGE = [[-1.2, 1.4], [0.65, 0.35]]; // 두 다리 높이 0.134 로 같게
+    const leg = (i, j) => STANCE[i][j] + (LUNGE[i][j] - STANCE[i][j]) * b;
+    legs(P, kf(u, [0, 0], [h0, 1], [0.8, 1], [1, 0]), [leg(0, 0), leg(0, 1)], [leg(1, 0), leg(1, 1)], kf(u, ...THRUST_LOW));
+    P['spine.rx'] = lean;
+    P['spine.rz'] = kf(u, [0, 0], [h0, -0.12], [h1, -0.15], [0.58, 0]);
+    // 찌를 때 두 어깨를 들어 올린다(칼을 쥔 오른어깨를 더): 어깨째 몸을 실어 역동적으로 찌른다
+    // (어깨를 앞뒤로는 옮기지 않는다: 한쪽만 1cm 내밀어도 그 팔이 자루 쪽으로 다가가 도로 굽는다)
+    const sh = kf(u, [h1, 0], [0.58, 1, 'in2'], [0.76, 1], [0.9, 0]);
+    P['shoulderR.py'] = 0.045 * sh;
+    P['shoulderL.py'] = 0.03 * sh;
+    // 고개: 정면을 보며 턱을 당겨 숙인 채 노려본다 (body() 는 숙인 만큼 머리를 되들어 고개가 들려 보였다)
+    headDown(P, kf(u, [0, 0], [h0, 0.4], [h1, 0.45], [0.58, 0.4], [0.76, 0.4], [1, 0]));
+    // 몸 전체를 살짝 뒤로 뺐다가(활시위) 찌를 때 앞으로 쏟아진다 (나아가는 것은 main.js 가 따로).
+    // 발도 몸과 함께 옮겨지므로 기를 모으는 동안 많이 빼면 디딘 두 발이 땅 위에서 미끄러진다: 3cm 만
+    P['root.pz'] = (P['root.pz'] ?? 0) + kf(u, [0, 0], [h0, -0.02], [h1, -0.03], [0.58, 0.1, 'in2'], [0.76, 0.08], [1, 0]);
+    // 칼: 발밑 기준 길로 쥔다. 처음·끝의 평소 자세(REST_G·RET_FRONT)는 몸통 기준 값이라 지금 몸통이 돈 만큼 돌려 발밑 기준으로
+    const calm = Math.max(1 - sm(Math.min(1, sec / BLEND_IN), 0, 1), sm(u, BLEND_OUT, 1)); // 평소 자세로 섞인 정도 (시작·끝)
+    const rest = fromTorso(P, REST_G, calm), ret = fromTorso(P, RET_FRONT, calm);
+    const ext = kf(u, [h1 + 0.02, 0], [0.58, 1], [0.76, 1], [0.86, 0]); // 팔을 끝까지 펴는 정도 (손이 빠르게 나가는 동안 함께 펴지게: 손이 선 뒤에 펴면 팔꿈치만 따로 툭 펴진다)
+    // 가로지르기·돌아가기는 가운데 키에서 멈추지 않고 한 번에 이어지게 (빨라지며 → 느려지며): 키마다 멈추면 두 토막으로 끊기고
+    // 짧은 동안 남은 길을 가느라 칼끝이 찌르기보다 몇 배 빠르게 휙 돈다. 가운데 키의 때는 두 토막 길이에 맞춰 나눴다 (앞 토막이 길다)
+    const g = gripPath(u, [0, ...rest], [h0 * 0.7, ...F_CROSS, 'in2'], [h0, ...F_DRAW, 'out2'], [h1, ...F_DEEP],
+      [0.58, ...F_OUT, 'in2'], [0.76, ...F_OUT], [0.81, ...ret, 'in2'], [1, ...rest, 'out2']);
+    // 손 자리는 칼 방향과 따로, 가운데 자리를 지나는 곡선 하나로 S자 빠르기로 잇는다: 칼 방향에 맞춘 키 때로 손 자리까지 나누면
+    // 손이 앞 토막에서는 거의 안 가다가 가운데 키를 지나자마자 한 장면에 4~5cm 씩 가, 짧은 팔이 한 장면에 40° 넘게 휙 돈다
+    if (u < h0) g.pos = curve(rest[0], F_CROSS[0], F_DRAW[0], sm(u, 0, h0));
+    else if (u > 0.76) g.pos = curve(F_OUT[0], ret[0], rest[0], sm(u, 0.76, 1));
+    const q = kf(u, [h0, 0], [h0 + 0.08, 1], [h1 - 0.02, 1], [h1 + 0.04, 0]); // 모을수록 세게 떨린다 (찌르기 시작까지 이어지며 잦아든다: 떨림이 먼저 끝나면 한 번 멈칫해 보인다)
+    const tr = Math.sin(u * GREAT_THRUST.dur * 90) * 0.035 * q;
+    fx.grip = { free: true, foot: true, pos: g.pos, dir: [g.dir[0] + tr, g.dir[1] + tr * 0.6, g.dir[2]],
+      twist: lin(u, THRUST_TWIST), // 칼날을 세운 채로 모았다가 그대로 찌른다
+      // 찌를 때만 팔꿈치를 끝까지 편다: 두 손 쥐기는 원래 손이 0.196 보다 멀면 가슴 쪽으로 당기고(reachR·reachL),
+      // 팔 길이의 85% 부터 덜 펴(reach) 팔꿈치가 굽어 있다. 거의 다 편 팔은 손이 조금만 움직여도 팔꿈치가 크게 꺾이므로
+      // 동작 내내 켜 두면 기를 모을 때·돌아갈 때 팔꿈치가 한 장면에 30~40° 튄다: 찌르는 동안에만 서서히 켜고 끈다
+      pole: guardIO(u, h0, 0.76), reach: 0.85 + 0.14 * ext, reachR: 0.196 + 0.024 * ext, reachL: 0.196 + 0.024 * ext,
+      // 왼손은 위에서 내려와 자루를 감싼다: 몸을 왼쪽으로 튼 채 칼을 정면으로 겨누면 기본 감싸는 방향과 칼이 나란해져 왼손이 휙 돈다
+      sideL: [-0.3, -1, 0], sideLW: kf(u, [0, 0], [0.06, 1], [0.88, 1], [1, 0]) };
+    fx.trail = u > 0.52 && u < 0.62;
+  },
+};
+
 // 날이 앞서게 자루 둘레로 비트는 값: 칼끝이 움직이는 방향을 장면마다 재어, 날 면이 그 방향과 나란하도록 맞춘 값
 // (날이 양쪽에 있는 칼이라 π 만큼 돈 것은 같은 모습: 더블 점프·회전베기가 -π 로 끝나도 평소 자세와 같다)
 // DASH·STRIKE·WHIRL 은 u(0~1), AIR 는 누른 뒤 흐른 초, SLAM 은 동작 초
@@ -287,7 +412,7 @@ ACTIONS.greatDash = {
     P['spine.ry'] = tw * 0.6;
     P['head.ry'] = -tw * 0.8;
     P['spine.rx'] = kf(u, [0, 0.15], [0.18, 0.55], [0.4, 0.2, 'in'], [0.58, -0.3], [0.8, -0.2], [1, 0]);
-    P['head.rx'] = -0.5 * P['spine.rx'];
+    P['head.rx'] = -0.5 * P['spine.rx'] + kf(u, ...HEAD1); // 1타처럼 조금 더 숙인다
     P['spine.rz'] = kf(u, [0, 0], [0.18, 0.25], [0.4, 0, 'in'], [0.58, -0.28, 'out'], [0.8, -0.22], [1, 0]);
     P['root.py'] = (P['root.py'] ?? 0) + kf(u, [0, 0], [0.22, 0.1], [0.42, 0]); // 박차고 뛰어든다
   },

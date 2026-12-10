@@ -186,6 +186,7 @@ const KINDS = {
   stone: { colors: [0xc9c4ba, 0xa9a398, 0xe4e0d8], size: [0.04, 0.08], g: 16, drag: 1, life: [0.5, 0.8], speed: [1.6, 3.4], up: [2, 3.8] },
   petal: { colors: [0xff9fb8, 0xfff07a, 0xffffff, 0xc7a8ff], size: [0.04, 0.06], g: 1.6, drag: 3.5, life: [0.8, 1.2], speed: [0.6, 1.5], up: [1, 2.2], flat: true },
   splash: { colors: [0xbfe8ff, 0xffffff, 0x8fd3f7], size: [0.04, 0.075], g: 12, drag: 1.2, life: [0.45, 0.7], speed: [0.8, 2], up: [2.5, 4.2] },
+  pour: { colors: [0xbfe8ff, 0xffffff, 0x8fd3f7], size: [0.025, 0.045], g: 9, drag: 0.4, life: [0.6, 0.9], speed: [0.35, 0.8], up: [-0.5, 0.1] }, // 물뿌리개 주둥이에서 졸졸 떨어지는 물줄기
   paint: { colors: [0xff5a5f, 0xffd23f, 0x3dbb6a, 0x4f8de8, 0xb06ee0, 0xff8fc0], size: [0.05, 0.09], g: 12, drag: 1.2, life: [0.5, 0.8], speed: [1, 2.4], up: [2, 3.6] }, // 물감통 대장: 알록달록 물감 방울
   flame: { colors: [0xffb347, 0xff7a2a, 0xff4a1f, 0xfff1b0], glow: true, size: [0.07, 0.13], g: -1.5, drag: 3, life: [0.35, 0.65], speed: [1.2, 3.2], up: [0.6, 2] }, // 파이어볼 화염 폭발 불꽃 (위로 피어오름)
   star: { colors: [0xfff27a, 0xffe14d, 0xffffff], glow: true, size: [0.07, 0.12], g: 3, drag: 2.5, life: [0.45, 0.7], speed: [1.6, 3], up: [0.8, 2.2] },

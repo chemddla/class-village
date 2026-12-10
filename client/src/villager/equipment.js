@@ -1063,9 +1063,12 @@ function twoHandGrip(rig, y, w, dt, aim) {
   if (aim) {
     // 1') 액션이 정한 자리·방향 그대로 (몸통을 틀면 함께 돈다). 오른손도 팔이 오는 쪽에 맞춰 자루를 감싼다
     // aim.body: 자리·방향을 몸통이 아니라 발밑(캐릭터 전체, 허리를 틀거나 숙이기 전) 기준으로. 허리를 틀면 손은 그대로 있고 어깨가 손 쪽으로 다가간다
+    // aim.foot: 자리는 몸통(가슴) 기준점에서 재되 방향은 발밑 기준으로. 허리를 빠르게 풀 때 몸통이 목표 자세를 늦게 따라가도
+    // 칼은 발밑 기준으로 적은 방향을 그대로 지킨다 (대검 찌르기: 늦게 도는 몸통을 따라 칼끝이 옆으로 쏠렸다 돌아오지 않게)
     const frame = aim.body ? rig.pelvis.parent : torso;
-    const frameQ = aim.body ? frame.getWorldQuaternion(new THREE.Quaternion()) : torsoQ;
-    P.copy(frame.localToWorld(V(...aim.pos)));
+    const frameQ = aim.body || aim.foot ? rig.pelvis.parent.getWorldQuaternion(new THREE.Quaternion()) : torsoQ;
+    if (aim.foot) P.copy(V(...aim.pos).multiplyScalar(scale).applyQuaternion(frameQ).add(T));
+    else P.copy(frame.localToWorld(V(...aim.pos)));
     const axisW = V(...aim.dir).normalize().applyQuaternion(frameQ);
     // aim.sideR: 오른손이 자루로 들어오는 방향을 직접 정한다 (aim 과 같은 기준). 대검 평소 자세는 아래로: 팔을 늘어뜨린 채 주먹이 자루를 위에서 감싼다
     const sideR = aim.sideR ? V(...aim.sideR).normalize().applyQuaternion(frameQ) : inward.R;
@@ -1208,15 +1211,17 @@ function twoHandGrip(rig, y, w, dt, aim) {
     if (rig.gripShown) rig.gripShown.pole[s] = v;
     return v;
   };
+  // aim.reach: 팔을 이만큼까지 곧게 편다 (SOFT_REACH 대신. 대검 찌르기: 다 뻗은 때 팔을 쭉 편다)
+  const softAt = aim?.reach ?? SOFT_REACH;
   const hold = (s, target, hq) => {
-    armIK(rig, s, target, hq, wq, pole(s), false, SOFT_REACH);
+    armIK(rig, s, target, hq, wq, pole(s), false, softAt);
     // 주먹을 되돌리면 손목 자리가 조금 옮겨져 아래팔 방향도 달라지므로 몇 번 되풀이해 맞춘다
     for (let n = 0; n < 3; n++) {
       const f = rig[`hand${s}`].getWorldPosition(V()).sub(rig[`elbow${s}`].getWorldPosition(V())).normalize();
       const w0 = hq.w, x0 = hq.x;
       easeWrist(hq, f, limit);
       if (hq.w === w0 && hq.x === x0) break;
-      armIK(rig, s, target, hq, 1, pole(s), false, SOFT_REACH);
+      armIK(rig, s, target, hq, 1, pole(s), false, softAt);
     }
     return hq;
   };
@@ -1233,7 +1238,14 @@ function twoHandGrip(rig, y, w, dt, aim) {
   const gL = sock.localToWorld(V(0, 0, y));
   // 왼손 손등 쪽은 몸통 기준으로 기억해 다음 장면에 쓴다 (몸이 돌아도 따라 돈다)
   const prevY = rig.gripYL ? V(...rig.gripYL).applyQuaternion(torsoQ) : null;
-  const qL = gripQuat(V(0, 0, 1).applyQuaternion(sock.getWorldQuaternion(qA)), SL, gL, up, inward.L, prevY);
+  // aim.sideL: 왼팔이 자루로 들어오는 방향을 동작이 정한다 (sideR 과 같은 기준, sideLW 만큼 섞는다). 기본 방향(몸통 기준 오른쪽 위)과
+  // 칼이 거의 나란해지는 자세(몸을 왼쪽으로 크게 튼 채 칼을 정면으로 겨눔 · 대검 찌르기)에서는 감쌀 방향이 정해지지 않아 왼손이 휙 돈다
+  let sideL = inward.L;
+  if (aim?.sideL) {
+    const fq = aim.body || aim.foot ? rig.pelvis.parent.getWorldQuaternion(new THREE.Quaternion()) : torsoQ;
+    sideL = inward.L.clone().lerp(V(...aim.sideL).normalize().applyQuaternion(fq), aim.sideLW ?? 1).normalize();
+  }
+  const qL = gripQuat(V(0, 0, 1).applyQuaternion(sock.getWorldQuaternion(qA)), SL, gL, up, sideL, prevY);
   rig.gripYL = V(0, 1, 0).applyQuaternion(qL).applyQuaternion(torsoQ.clone().invert()).toArray();
   // 왼손도 앞 장면에 칼에 대해 쥐었던 방향을 이어 가고, 새로 감싸 쥐는 방향(qL)으로는 천천히만 당긴다
   // (qL 은 손목이 120도 넘게 꺾인 방향이 되기도 해, 거기서 매 장면 새로 펴면 왼손이 한 장면에 30도씩 휙 돈다)

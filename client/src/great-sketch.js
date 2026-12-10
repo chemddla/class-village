@@ -229,7 +229,7 @@ renderer.setAnimationLoop(() => {
     l.el.style.top = `${(-p.y * 0.5 + 0.5) * innerHeight}px`;
   }
 });
-window.__great = { scene, camera, people, controls, lay };
+window.__great = { scene, camera, people, controls, lay, renderer };
 // ?act=greatSlash · greatStrike · greatWhirl : 셋 모두 그 동작을 되풀이 (동작 시안 보기)
 const act = params.get('act');
 const AT = params.has('at') ? Number(params.get('at')) : null;

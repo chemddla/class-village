@@ -346,7 +346,26 @@ const MOODS = {
     ],
   },
 };
-const moodOf = (def) => ({ ...BASE_MOOD, ...MOODS[def.mood] });
+// 머리 위에 광장 새(구구·짹짹이·깍깍이)가 내려앉았을 때 성격마다 (main.js 가 새 앉을 자리로 고양이 머리를 내준다)
+// say: 하는 말 · anim: 몸짓 · shoo: 그 몸짓에 새가 놀라 날아감 · still: 새가 앉아 있는 동안 걷지 않고 가만히 서 있음
+// 아무 몸짓 없이(anim 없음) 하던 일을 하면 새는 머리에 탄 채 따라다닌다
+const BIRD_REACT = {
+  lively: { say: ['우와, 새다냥! 같이 놀자냥!', '머리 위에 친구가 왔다냥!!'], anim: ANIM.JUMP, shoo: true }, // 치즈: 신나서 깡충 → 새가 놀라 날아감
+  lazy: { say: ['하암… 모자가 생겼다냥', '…무거워도 그냥 둔다냥… 귀찮다냥'] }, // 고등어: 본 척도 안 하고 하던 대로 (태우고 다님)
+  prim: { say: ['어머! 내 털에 뭐 하는 거냥! 😾', '감히 내 머리에 앉다니냥!'], anim: ANIM.ANGRY, shoo: true }, // 샴: 털 망가진다고 화냄
+  shy: { say: ['히익… 움, 움직이면 안 되냥…', '…새, 새가 앉았다냥…'], anim: ANIM.SURPRISE, still: true }, // 러블: 흠칫하고 얼어붙음
+  prank: { say: ['헤헤, 놀랐지냥? 😼', '깜짝 공중제비다냥~'], anim: ANIM.FLIP, shoo: true }, // 턱시도: 일부러 공중제비로 놀래 줌
+  kind: { say: ['쉬었다 가라냥 😊', '편히 앉아 있어라냥~'], still: true }, // 랙돌: 새가 쉬게 가만히 서 줌
+  foodie: { say: ['새… 맛있겠다냥…? 농담이다냥!', '혹시 간식 물고 왔냥?'], anim: ANIM.JUMP, shoo: true }, // 브숏: 군침 흘리며 폴짝 → 새가 기겁
+  diligent: { say: ['바쁘다냥, 앉아 있어도 된다냥', '같이 일하러 가자냥!'] }, // 아숏: 신경 안 쓰고 하던 일 (태우고 다님)
+  brave: { say: ['사냥감이다냥! 💪', '내 머리 위를 노리다니냥!'], anim: ANIM.CHEER, shoo: true }, // 아비: 사냥 본능에 두 팔 번쩍
+  chatty: { say: ['안녕 새야! 그거 아냥? 비둘기는…', '오, 손님이다냥! 내 이야기 들어 볼래냥?'], anim: ANIM.TALK }, // 노르: 새한테 수다 (새는 그냥 앉아 있음)
+};
+const BIRD_DELAY = 0.8; // 새가 앉은 뒤 이만큼(초) 지나 알아챈다 (앉는 모습이 먼저 보이게)
+const BIRD_STILL = 10; // still 인 고양이가 새 때문에 서 있는 가장 긴 시간 (초, 새 쪽 GUGU_SIT 은 3~6초)
+// 이 동작 중인 고양이 머리에는 새가 앉지 않고, 앉아 있던 새도 날아간다 (동작은 모든 화면이 맡은 화면 것을 따르므로 새도 같이 날아간다)
+const BIRD_SHOO = new Set([ANIM.RUN, ANIM.JUMP, ANIM.FLIP, ANIM.ANGRY, ANIM.HURT, ANIM.CHEER]);
+const moodOf = (def) => ({ ...BASE_MOOD, ...MOODS[def.mood], bird: BIRD_REACT[def.mood] ?? BIRD_REACT.lazy });
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const faceTo = (dx, dz) => Math.atan2(dx, dz); // 캐릭터 방향 (setPose 의 rot)
@@ -961,6 +980,7 @@ export function createCatNpcs(parent, env = {}) {
       play(cat, ANIM.WAVE);
       say(cat, pick(cat.mood.greet), 2.5);
     }
+    birdReact(cat, dt);
     cat.giveCool -= dt;
     cat.chatCool -= dt;
     let headYaw = 0;
@@ -1065,6 +1085,43 @@ export function createCatNpcs(parent, env = {}) {
     }
     return headYaw;
   }
+
+  // 머리 위 새 (birdOn): 조금 뒤 알아채고 성격대로 말·몸짓. 쉬거나 걷는 중이면 몸짓을 하고, 일·이야기·인사 중이면 말만 한다
+  function birdReact(cat, dt) {
+    const b = cat.bird;
+    if (!b) return;
+    b.t += dt;
+    if (b.t > BIRD_STILL + 5) { cat.bird = null; return; } // 새 쪽이 떠난다고 못 알렸어도 (맞아서 나들이를 그만둠) 잊는다
+    if (b.done) {
+      if (b.still && cat.mode === 'idle' && b.t < BIRD_STILL) cat.wait = Math.max(cat.wait, 0.5); // 새가 앉아 있는 동안은 다음 일을 고르지 않는다
+      return;
+    }
+    if (b.t < BIRD_DELAY) return;
+    b.done = true;
+    const r = cat.mood.bird;
+    if (cat.mode === 'hurt' || cat.plan?.kind === 'flee') return;
+    say(cat, pick(r.say), 2.5);
+    if (!['idle', 'walk'].includes(cat.mode)) return;
+    if (r.anim == null && !r.still) return; // 본 척도 안 하고 하던 대로 (새를 태우고 다님)
+    if (cat.mode === 'walk' && (r.anim != null || r.still)) { cat.mode = 'idle'; cat.plan = null; } // 걷다가 멈춰 선다 (가려던 곳은 다음에 다시 고른다)
+    if (r.anim != null) { play(cat, r.anim); cat.fidget = Math.min(cat.char.actLeft, 2.4); } else { cat.char.setAnim(ANIM.IDLE); cat.fidget = 0; }
+    cat.wait = (cat.fidget ?? 0) + (r.still ? BIRD_STILL : 1);
+    b.still = !!r.still;
+  }
+  // 새가 i 번 고양이 머리에 앉았다 · 떠났다 (main.js 가 광장 새의 나들이에서 알린다). 반응은 맡은 화면만 (말·몸짓은 모두에게 전해진다)
+  function birdOn(i) {
+    const cat = cats[i];
+    if (!cat || !host || cat.bird) return;
+    cat.bird = { t: 0, done: false, still: false };
+  }
+  function birdOff(i) {
+    const cat = cats[i];
+    if (!cat?.bird) return;
+    if (host && cat.bird.still && cat.mode === 'idle') cat.wait = Math.min(cat.wait, 0.8 + Math.random()); // 새가 가면 곧 다시 움직인다
+    cat.bird = null;
+  }
+  // 새가 i 번 고양이 머리에 앉을 수 있나: 보이고, 뛰거나 놀라는 동작 중이 아닐 때 (모든 화면에서 같은 동작을 보고 정한다)
+  const perchOk = (i) => { const c = cats[i]?.char; return !!c && !!c.root.parent?.visible && !BIRD_SHOO.has(c.anim); };
 
   // 따르는 화면: 맡은 화면이 보낸 자리로 부드럽게 따라가고, 같은 동작을 건다 (멀리 떨어졌으면 — 포탈을 건넜으면 — 바로 옮긴다)
   function follow(cat, dt) {
@@ -1171,5 +1228,5 @@ export function createCatNpcs(parent, env = {}) {
     return best;
   }
 
-  return { group, cats, update, bonk, setHost, syncIn, sayIn, throwIn, gaveIn, greetIn, nearCat };
+  return { group, cats, update, bonk, setHost, syncIn, sayIn, throwIn, gaveIn, greetIn, nearCat, birdOn, birdOff, perchOk };
 }

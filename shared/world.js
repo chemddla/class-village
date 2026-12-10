@@ -79,6 +79,7 @@ export const ANIM = {
   GREAT_SLASH: 96, GREAT_STRIKE: 97, GREAT_WHIRL: 98, // 대검사(2차 전직) 나무 대검: 기본 공격 1타(비스듬히 크게) · 강베기(머리 위로 들었다 땅 내리찍기) · 회전베기(수평 두 바퀴)
   GREAT_SLASH2: 99, GREAT_SLASH3: 100, // 대검 기본 공격 2타(되휘두르기) · 3타(머리 위로 들어 크게 내려베기)
   GREAT_SLASH3C: 104, // 대검 기 모은 3타: 3타를 칼을 다 들어 올릴 때까지 누르고 있으면 몸을 더 틀어 기를 모았다가 더 크게 벤다
+  GREAT_THRUST: 105, // 대검사 2차 액티브 '대검 찌르기': 칼을 왼 허리로 가져와 기를 모았다가 오른발을 내딛으며 앞으로 곧게 찌른다
   GREAT_DASH: 101, GREAT_AIR: 102, GREAT_SLAM: 103, // 대검 대시 공격(달려들며 올려벤 칼을 등 뒤로 넘김) · 점프 공격(내려베기) · 더블 점프 공격(착지하며 내려찍기)
   TWIN1: 110, TWIN2: 111, TWIN3: 117, TWIN_STRIKE: 112, TWIN_WHIRL: 113, TWIN_AIR: 114, TWIN_SLAM: 115, TWIN_DASH: 116, // 쌍검사(2차 전직): 기본 공격 3동작(오른손 · 왼손 · 두 칼 X자) · X자 강베기 · 두 팔 벌려 회전베기 · 점프·더블 점프·대시 공격
   BOW_SHOT2: 78, // 활쏘기 대결 연사: BOW_SHOT 과 번갈아 (같은 동작이 이어지면 새로 쏜 줄 모르므로, 내 화면·친구 화면 모두 한 발마다 화살이 나가게)
@@ -349,6 +350,13 @@ export const SKILLS = {
   gale: { name: '질풍베기', icon: '⚡', type: 'active', job: 'thief', lv: 20, mp: 25, cool: 6, power: 3.0, dist: 4.5, width: 0.8, key: 'S',
     weapons: { dagger: ANIM.GALE },
     desc: '몸을 낮추고 바람처럼 앞으로 4.5m를 단숨에 내달리며 단검으로 베어요. 몬스터를 뚫고 지나가며 지나온 길의 몬스터를 모두 3배로 베어요. 나무·바위·벽은 뚫지 못해요. 도적 Lv 20이 되면 저절로 배워요' },
+  // 2차 직업 액티브: j2 로 2차 전직하면 저절로 배운다 (퀘스트 없음, knowsSkill). lv 는 2차 전직 레벨(JOB2_LEVEL)과 같게
+  // 대검 찌르기: 기를 모았다가 앞으로 뛰어들며 찔러, 앞으로 reach m · 좌우 width m 안의 몬스터를 모두 한 번에 power 배로 꿰뚫는다
+  //   (대검 기본 공격은 넓은 부채꼴, 이것은 멀리 한 줄. 세기는 목검 기준: 대검 한 대 배수 2.1 은 붙지 않는다 · client/src/great.js)
+  greatThrust: { name: '대검 찌르기', icon: '🗡️', type: 'active', job: 'warrior', j2: 'great', lv: 30, mp: 35, cool: 9, power: 4.0,
+    reach: 3.2, width: 0.7, key: 'D',
+    weapons: { greatSword: ANIM.GREAT_THRUST },
+    desc: '대검을 왼 허리로 끌어와 기를 모았다가, 앞으로 뛰어들며 곧게 찔러요. 앞쪽 한 줄로 늘어선 몬스터를 모두 꿰뚫어 4배로 찔러요. 기를 모으는 동안 방향키로 찌를 쪽을 맞출 수 있어요. 대검사로 2차 전직하면 저절로 배워요' },
   // 직업 패시브: 직업마다 Lv 15·25 에 하나씩. 전직한 직업으로 그 레벨이 되면 패시브 스킬 퀘스트가 열리고, 깨면 배운다 (abilitiesOf 가 효과를 넣는다, 몬스터와 싸울 때만)
   //   퀘스트는 차례대로: Lv 15 패시브를 배워야 Lv 25 패시브 퀘스트가 열린다 (쌓는 칸 Player.pk 하나를 이어 쓴다)
   // 목표: 직업마다 사냥이 6~15% 쯤 편해지게. 궁수 치명타 +12%p 는 치명타 피해(1.6배쯤)를 생각하면 초당 피해 +7% 쯤
@@ -515,7 +523,8 @@ export function inGale(ax, az, rot, bx, bz, len = SKILLS.gale.dist) {
   return ahead > -len - 0.3 && ahead < 0.9 && Math.abs(side) < SKILLS.gale.width;
 }
 // 스킬을 아는지: 퀘스트로 배운 것(sk) 이거나, 퀘스트가 없는 직업 스킬이면 그 직업으로 그 레벨이 됐는지
-export const knowsSkill = (id, sk, job, lv) => sk.includes(id) || (!SKILL_QUESTS[id] && !!SKILLS[id]?.job && SKILLS[id].job === job && lv >= SKILLS[id].lv);
+// j2: 2차 직업. 2차 직업 액티브(SKILLS[…].j2)는 그 2차 직업이어야 안다
+export const knowsSkill = (id, sk, job, lv, j2 = '') => sk.includes(id) || (!SKILL_QUESTS[id] && !!SKILLS[id]?.job && SKILLS[id].job === job && lv >= SKILLS[id].lv && (!SKILLS[id].j2 || SKILLS[id].j2 === j2));
 // 강타에 맞는지: 보통 휘두르기보다 멀리·넓게 (앞쪽 1.8m · 좌우 약 69°)
 export function inStrike(ax, az, rot, bx, bz) {
   const dx = bx - ax;
@@ -1008,27 +1017,7 @@ export const VILLAGE_MONSTERS = [
   [112, 77, 2.2, ['haak', 5], ['haak', 5]], [93, -94, 2.2, ['mongdang', 5], ['banjjok', 5]],
 ].map(([x, z, r, ...mobs]) => ({ x, z, r, mobs: mobs.map(([kind, lv]) => ({ kind, lv })) }));
 export const VILLAGE_MOBS = VILLAGE_MONSTERS.flatMap((s) => s.mobs.map((m, k) => ({ ...m, x: s.x, z: s.z, r: k ? s.r / 2 : s.r })));
-// ── 광장 새 ── 짹짹이·깍깍이·구구가 한두 마리씩, 또는 무리로 광장 안팎을 돌아다닌다 (모두 중립형 Lv1)
-// 걸은 거리대로 광장 안 자리(BIRD_IN)와 둘레 자리(BIRD_OUT)를 번갈아 골라 걷는다: 시계로 정하므로 모든 화면에서 같다
-// 안·밖 자리는 어느 둘을 이어도 막히지 않게 골랐다 (world.check.js) · 무리는 같은 길을 조금씩 비켜(FLOCK) 0.3초씩 어긋나게 걷는다
-// VILLAGE_MONSTERS 에 넣지 않은 까닭: 그 목록은 나무 자리(generateWorld)와 world.check 규칙(광장에서 24m 넘게)에 걸린다
-const BIRD_IN = [[0, 9], [0, -3], [-6, 3], [6, 3], [-4, 7], [4, 7], [-4, -1], [4, -1]];
-const BIRD_OUT = [[0, 14], [11, 1], [10, -2], [4, -7], [0, -8], [-4, -7], [-10, -3], [-11, 1], [13, -4], [16, -6]];
-const BIRD_LEG = 10; // shortcut: 한 구간을 길이와 상관없이 10m 걷는 셈 (짧은 구간은 느리게, 긴 구간은 빠르게) — 어색하면 구간 길이를 누적해 다시 매기기
-const birdHash = (g, i) => { let h = Math.imul(g ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(i + 0x632be5ab, 0xc2b2ae35); h ^= h >>> 15; h = Math.imul(h, 0x27d4eb2d); return (h ^ (h >>> 13)) >>> 0; };
-const birdStop = (g, i) => { const L = i % 2 ? BIRD_OUT : BIRD_IN; return L[birdHash(g, i) % L.length]; };
-const birdWalk = (g, d) => {
-  const i = Math.floor(d / BIRD_LEG), t = d / BIRD_LEG - i;
-  const [ax, az] = birdStop(g, i), [bx, bz] = birdStop(g, i + 1);
-  return { x: ax + (bx - ax) * t, z: az + (bz - az) * t };
-};
-const FLOCK = [[0, 0], [0.7, 0.3], [-0.5, 0.6], [0.2, -0.7], [-0.7, -0.3]];
-// [종류, 마리 수]
-export const PLAZA_BIRDS = [['gugu', 4], ['jjaek', 5], ['kkakkak', 2], ['gugu', 2], ['jjaek', 1], ['kkakkak', 1], ['gugu', 1], ['jjaek', 2]]
-  .flatMap(([kind, n], g) => FLOCK.slice(0, n).map(([ox, oz], k) => {
-    const roam = (d) => { const p = birdWalk(g + 1, d); return { x: p.x + ox, z: p.z + oz }; };
-    return { kind, lv: 1, ...roam(0), roam, phase: g * 9.1 + k * 0.3 };
-  }));
+// ── 광장 새 ── 이 파일 맨 끝 (마을 길막이를 모두 만든 뒤에 길을 짜야 해서)
 
 // 포탈: 이 자리를 지나가면 to 번 포탈 앞(그 포탈이 바라보는 쪽 ARRIVE m)으로 순간이동
 // rot: 포탈이 바라보는 쪽 (나오는 사람이 걸어가는 쪽). 문 양쪽 기둥은 부딪힌다
@@ -1997,3 +1986,81 @@ export function rollGift(tier = 0, rand = Math.random, hall = 0) {
 export const giftHall = (hall = 0) => (5 + Math.max(0, hall)) / 5; // 나눗셈으로: 1 + 3 * 0.2 는 1.6000000000000001 로 보인다
 // 풍선이 드물게 뜨는 만큼 상자 하나에 든 것(돈·개수)을 GIFT_REWARDS 의 이만큼 배로 준다
 export const GIFT_BONUS = 2;
+
+// ── 광장 새 ── 짹짹이·깍깍이·구구가 한두 마리씩 광장에서 나와 마을 곳곳을 돌아다닌다 (모두 중립형 Lv1)
+// 무리마다 정해진 씨앗으로 '들르는 자리'를 이어 길을 짠다: 앞 자리에서 BIRD_STEP 거리만큼 떨어진, 곧게 걸어갈 수 있는 빈자리로
+// · 광장(PLAZA)에서 BIRD_ROAM 안 (들판·바다·강물·호수·나무·바위·건물 터 밖) · 끝까지 갔으면 같은 길을 거슬러 돌아와 다시 처음부터 (끝없이 되풀이)
+// 걸은 거리대로 자리가 정해지므로(시계) 모든 화면에서 같다 · 무리는 같은 길을 조금씩 비켜(FLOCK) 0.3초씩 어긋나게 걷는다
+// 길은 이 파일을 처음 읽을 때 한 번만 짠다: 그때는 베어 낸 나무·깬 바위·지은 건물(BUILT_HOOK)이 아직 없어 모든 화면에서 같은 길이 나온다
+// (건물 터·학생 집 터는 따로 피한다 · 나중에 나무가 베여도 길은 그대로라 상관없다)
+// VILLAGE_MONSTERS 에 넣지 않은 까닭: 그 목록은 나무 자리(generateWorld)와 world.check 규칙(광장에서 24m 넘게)에 걸린다
+const BIRD_ROAM = 55; // 광장 가운데에서 이만큼(m) 안을 돌아다닌다 (고양이 NPC 마을 범위 60m 와 비슷하게)
+const BIRD_STEP = [5, 14]; // 한 번에 걷는 거리 (m)
+const BIRD_STOPS = 140; // 무리마다 들르는 자리 수 (가는 길 · 돌아오는 길은 거슬러서)
+const BIRD_CLEAR = 1.1; // 길이 이만큼(m) 안에서 막히지 않아야 한다 (짝이 FLOCK 만큼 비켜 걸어도 안 부딪히게)
+const BIRD_FLOCK = [[0, 0], [0.7, 0.3], [-0.5, 0.6], [0.2, -0.7], [-0.7, -0.3]]; // 무리 안에서 비켜 걷는 자리 (짝은 둘째 자리)
+const BIRD_HOME = [[0, 9], [0, -3], [-6, 3], [6, 3], [-4, 7], [4, 7], [-4, -1], [4, -1]]; // 무리마다 처음 자리 (광장 안)
+// 빈자리인지는 1m 칸마다 한 번만 재서 기억한다 (길을 짜는 동안 같은 칸을 수없이 다시 보므로: 이렇게 안 하면 처음 읽을 때 2초 넘게 걸렸다)
+// 칸 가운데만 재는 대신 BIRD_CLEAR 에 칸 반 대각선(0.71m)을 더해 넉넉히 본다
+const birdCell = new Map();
+// 강가(다리 위)는 칸으로 뭉뚱그리면 좁은 다리에서 비켜 걷는 짝이 강물에 빠지므로, 무리 모두(FLOCK)의 자리를 그때그때 정확히 잰다
+const birdNearRiver = (x, z) => Math.abs(z - riverCenterZ(x)) < RIVER_HALF_WIDTH + 2.5;
+const birdFree = (x, z) => {
+  if (birdNearRiver(x, z)) return BIRD_FLOCK.every(([ox, oz]) => !isBlocked(x + ox, z + oz, 0.35));
+  const cx = Math.round(x), cz = Math.round(z), key = cx * 4096 + cz;
+  let ok = birdCell.get(key);
+  if (ok === undefined) {
+    const r = BIRD_CLEAR + 0.71;
+    ok = Math.hypot(cx - PLAZA.x, cz - PLAZA.z) < BIRD_ROAM && !inField(cx, cz) && !isBlocked(cx, cz, r)
+      && !PLOTS.some((p) => Math.abs(cx - p.x) < p.w / 2 + r && Math.abs(cz - p.z) < p.d / 2 + r)
+      && !HOUSE_LOTS.some((p) => Math.abs(cx - p.x) < HOUSE_LOT.w / 2 + r && Math.abs(cz - p.z) < HOUSE_LOT.d / 2 + r); // 학생 집 터도
+    birdCell.set(key, ok);
+  }
+  return ok;
+};
+const birdClear = (ax, az, bx, bz) => { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.5); for (let i = 1; i <= n; i++) if (!birdFree(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n)) return false; return true; };
+function birdRoute(g) {
+  const rand = mulberry32(0xb1d5 + g * 7919);
+  const [hx, hz] = BIRD_HOME[g % BIRD_HOME.length];
+  const stops = [[PLAZA.x + hx, PLAZA.z + hz - 3]];
+  let heading = rand() * Math.PI * 2;
+  while (stops.length < BIRD_STOPS) {
+    const [ax, az] = stops[stops.length - 1];
+    let next = null;
+    for (let t = 0; t < 40 && !next; t++) {
+      heading += (rand() - 0.5) * (t < 10 ? 1.6 : 6.3); // 처음엔 가던 쪽 언저리, 막히면 아무 쪽이나
+      const d = BIRD_STEP[0] + rand() * (BIRD_STEP[1] - BIRD_STEP[0]);
+      const bx = ax + Math.sin(heading) * d, bz = az + Math.cos(heading) * d;
+      if (birdFree(bx, bz) && birdClear(ax, az, bx, bz)) next = [bx, bz];
+    }
+    if (!next) { // 갇혔으면 온 길로 한 자리 되돌아간다 (되돌아가는 길은 이미 걸어 본 길)
+      next = stops[Math.max(0, stops.length - 2)];
+      heading += Math.PI;
+    }
+    stops.push(next);
+  }
+  const loop = [...stops, ...stops.slice(1, -1).reverse()]; // 끝까지 갔다가 같은 길로 돌아옴 → 마지막에서 처음으로 이어진다
+  const acc = [0];
+  for (let i = 0; i < loop.length; i++) { const [ax, az] = loop[i], [bx, bz] = loop[(i + 1) % loop.length]; acc.push(acc[i] + Math.hypot(bx - ax, bz - az)); }
+  return { loop, acc };
+}
+// (길을 다 짠 뒤 birdCell 은 비운다: PLAZA_BIRDS 아래에서)
+function birdWalkOn({ loop, acc }, d) {
+  const L = acc[acc.length - 1];
+  d = ((d % L) + L) % L;
+  let lo = 0, hi = loop.length - 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (acc[m] <= d) lo = m; else hi = m - 1; }
+  const [ax, az] = loop[lo], [bx, bz] = loop[(lo + 1) % loop.length];
+  const t = (d - acc[lo]) / Math.max(1e-6, acc[lo + 1] - acc[lo]);
+  return { x: ax + (bx - ax) * t, z: az + (bz - az) * t };
+}
+// [종류, 마리 수] · 큰 무리(구구 4·짹짹이 5)는 징그러워 보여 많아야 두 마리씩만
+export const PLAZA_BIRDS = [['gugu', 2], ['jjaek', 2], ['kkakkak', 1], ['gugu', 1], ['jjaek', 1], ['kkakkak', 1], ['gugu', 1], ['jjaek', 1]]
+  .flatMap(([kind, n], g) => {
+    const route = birdRoute(g);
+    return BIRD_FLOCK.slice(0, n).map(([ox, oz], k) => {
+      const roam = (d) => { const p = birdWalkOn(route, d); return { x: p.x + ox, z: p.z + oz }; };
+      return { kind, lv: 1, ...roam(0), roam, phase: g * 9.1 + k * 0.3 };
+    });
+  });
+birdCell.clear();
