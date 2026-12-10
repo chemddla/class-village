@@ -47,7 +47,7 @@ import { DECOR_BY_ID, DECOR_BENCH, decorSolid, seatNear, SPOT_BY_ID } from '../.
 import { inArena, DUEL_AMMO, duelDamage, CLIMB, climbHeight } from '../../shared/duel.js';
 import { bodyHit } from './duel-hit.js';
 import { EQUIPMENT } from './villager/equipment.js';
-import { GREAT_TOOL, GREAT_WHIRL, GREAT_AIR, GREAT_DASH, GREAT_FLINCH, greatMelee, heavyMult, addGreatTables, greatChargeAt } from './great.js'; // 대검사 나무 대검
+import { GREAT_TOOL, GREAT_WHIRL, GREAT_AIR, GREAT_DASH, GREAT_FLINCH, greatMelee, heavyMult, addGreatTables, greatChargeAt, greatReleaseAt } from './great.js'; // 대검사 나무 대검
 import { createInput } from './input.js';
 import { fossilIconHtml } from './fossil-art.js';
 import { setCurveCenter, setCurveStrength, CURVE_STRENGTH, curveDrop, terrainH, HOLE, VIEW, viewReach, setLines } from './materials.js';
@@ -2466,8 +2466,20 @@ function renderSkills() {
   skillPanel.innerHTML = `<h3>⚡ 스킬 <small>(K)</small></h3><p class="inv-help">액티브 스킬은 A·S·D·F 중 넣을 키를 골라요. 패시브 스킬은 배우면 늘 켜져 있어요.</p>${Object.entries(SKILL_TYPES).map(([type, label]) => {
     // 직업 스킬(패시브·회전베기)은 전직했으면 내 직업 것만, 모험가면 네 직업 것을 모두 미리 보여 준다 (강타는 늘: 전직했으면 직업 강타로)
     const list = Object.keys(SKILLS).filter((k) => SKILLS[k].type === type && (SKILLS[k].job === '' || !myJob || SKILLS[k].job === myJob));
-    return `<h4>${label} 스킬 <small>${type === 'active' ? '(키를 눌러 써요)' : '(배우면 늘 저절로 켜져요)'}</small></h4>${list.length ? list.map(card).join('') : '<p class="inv-help">아직 없어요</p>'}`;
+    const cards = [...list.map(card), ...(type === 'passive' ? job2TraitCards() : [])];
+    return `<h4>${label} 스킬 <small>${type === 'active' ? '(키를 눌러 써요)' : '(배우면 늘 저절로 켜져요)'}</small></h4>${cards.length ? cards.join('') : '<p class="inv-help">아직 없어요</p>'}`;
   }).join('')}`;
+}
+
+// 2차 전직 특성 = 패시브 스킬: 2차 전직을 마치면 배운다 (효과는 그 2차 무기를 들고 있을 때만). 아직이면 고를 수 있는 갈래 것을 잠긴 채 보여 준다
+function job2TraitCards() {
+  return (myJ2 ? [myJ2] : job2Options(myJob)).map((k) => {
+    const J = JOB2[k];
+    return `<div class="skill-card${myJ2 ? '' : ' locked'}">
+      <div class="skill-ico">${J.icon}</div>
+      <div class="skill-body"><div class="skill-name">${J.trait} <small>${J.name} · Lv ${JOB2_LEVEL}${myJ2 ? ' · 배움' : ' · 아직 못 배움'}</small></div>
+        <div class="skill-desc">${J.traitDesc}</div><div class="skill-meta"><span>${eul(WEAPON_NAMES[J.tool])} 들고 있을 때</span></div>${myJ2 ? '' : `<div class="skill-meta"><span>Lv ${JOB2_LEVEL}에 ${J.name}로 2차 전직하면 저절로 배워요</span></div>`}</div></div>`;
+  });
 }
 
 // 스킬 창의 단축키 단추: 그 칸에 그 스킬을 넣는다 (또 누르면 뺀다)
@@ -2707,7 +2719,7 @@ function renderInfo() {
     ${row('방어력', `${ab.def.toFixed(1)} <small>(받는 피해 −${Math.round((1 - defCut(ab.def) * ab.hurt) * 100)}%)</small>`)}
     ${row('치명타 확률', pct(ab.crit))}${row('치명타 피해', `${ab.critMult.toFixed(2)}배`)}
     ${row('빗나감', pct(ab.miss))}${row('다시 구르기까지', `${ab.dodgeCool.toFixed(2)}초`)}
-    ${row('패시브', ab.passives.length ? ab.passives.map((ps) => `${ps.icon} ${ps.name} <small>(${ps.effect})</small>`).join('<br>') : `<small>${myJob ? `Lv ${PASSIVE_LV}·25 스킬 퀘스트로 배워요` : `전직한 뒤 Lv ${PASSIVE_LV}·25 스킬 퀘스트로 배워요`}</small>`)}${JOB2[myJ2] ? row('2차 특성', `${JOB2[myJ2].icon} ${JOB2[myJ2].trait} <small>(${JOB2[myJ2].traitDesc}${JOB2[myJ2].tool ? ` · ${WEAPON_NAMES[JOB2[myJ2].tool]}를 들고 있을 때` : ' · 아직 준비 중'})</small>`) : ''}${JOB2[myJ2]?.tool && JOB2[myJ2].traitReady ? row(`공격력 (${WEAPON_NAMES[JOB2[myJ2].tool]})`, `${atkOf(true, JOB2[myJ2].tool).toFixed(1)} <small>(+${weaponAtk(JOB2[myJ2].tool)} · 한 대 ×${WEAPON_MULT[JOB2[myJ2].tool]})</small>`) : ''}${ab.eva ? row('회피율', pct(ab.eva)) : ''}
+    ${row('패시브', [...ab.passives.map((ps) => `${ps.icon} ${ps.name} <small>(${ps.effect})</small>`), ...(JOB2[myJ2] ? [`${JOB2[myJ2].icon} ${JOB2[myJ2].trait} <small>(${JOB2[myJ2].traitDesc} · ${eul(WEAPON_NAMES[JOB2[myJ2].tool])} 들고 있을 때)</small>`] : [])].join('<br>') || `<small>${myJob ? `Lv ${PASSIVE_LV}·25 스킬 퀘스트로 배워요` : `전직한 뒤 Lv ${PASSIVE_LV}·25 스킬 퀘스트로 배워요`}</small>`)}${JOB2[myJ2]?.tool && JOB2[myJ2].traitReady ? row(`공격력 (${WEAPON_NAMES[JOB2[myJ2].tool]})`, `${atkOf(true, JOB2[myJ2].tool).toFixed(1)} <small>(+${weaponAtk(JOB2[myJ2].tool)} · 한 대 ×${WEAPON_MULT[JOB2[myJ2].tool]})</small>`) : ''}${ab.eva ? row('회피율', pct(ab.eva)) : ''}
     <h4>생활</h4>
     ${row('🐟 낚은 물고기', caught(FISH))}${row('🦋 잡은 곤충', caught(BUGS))}`;
 }
@@ -4347,7 +4359,7 @@ function attach(r) {
       $(p).listen('jn', (v) => { myJn = v ?? 0; renderQuests(); });
       $(p).listen('j2', (v, prev) => {
         myJ2 = v ?? '';
-        if (prev !== undefined && v && JOB2[v]) toast(`✨ ${JOB2[v].icon} ${JOB2[v].name}가 됐어요! (${jobTitle(myJob, v)})${JOB2[v].tool ? ` ${WEAPON_NAMES[JOB2[v].tool]}를 손에 들었어요` : ''}`);
+        if (prev !== undefined && v && JOB2[v]) toast(`✨ ${JOB2[v].icon} ${JOB2[v].name}가 됐어요! (${jobTitle(myJob, v)})${JOB2[v].tool ? ` ${WEAPON_NAMES[JOB2[v].tool]}를 손에 들었어요` : ''} · 패시브 스킬 ${eul(JOB2[v].trait)} 배웠어요`);
         renderInfo();
         renderQuests();
         if (!wieldable(local.equip)) equipTool(0); // 2차 전직을 지워 못 쓰게 된 2차 무기는 내려놓는다
@@ -5150,6 +5162,7 @@ function updateMe(dt) {
   if (local.hurt > 0) local.hurt -= dt;
   updateStats(dt);
   updateSkills(dt);
+  local.attackHeld = input.holding('attack') ? (local.attackHeld ?? 0) + dt : 0; // 공격 키를 떼지 않고 계속 누른 시간 (대검 기 모은 3타)
   if (STRIKE_CHARGE[local.act] && local.actLeft > 0 && !local.charged && actTime(local.act) - local.actLeft >= STRIKE_CHARGE[local.act].at) { local.charged = true; chargeFx(me, local.act); }
   local.dodge -= dt; // 0 아래로 내려간 만큼이 쿨타임이 지난 시간
   if (local.cuffed) { // 수갑: 움직이지도, 공격·생활 행동도 못 하고 손을 모은 채 서 있는다
@@ -5366,10 +5379,15 @@ function updateMe(dt) {
   const holdSwing = (weapon === 'club' || weapon === 'woodSword' || weapon === 'dagger' || weapon === GREAT_TOOL || weapon === 'twinSword') && input.holding('attack') && local.hurt <= 0;
   if (holdSwing && local.actLeft <= 0) {
     startAct(weapon === 'club' ? ANIM.SMASH : weapon === 'dagger' ? ANIM.DAGGER1 : weapon === GREAT_TOOL ? ANIM.GREAT_SLASH : weapon === 'twinSword' ? ANIM.TWIN1 : ANIM.SLASH1);
-  } else if (holdSwing && greatChargeAt(local.act, actTime(local.act) - local.actLeft)) {
+  } else if (local.act === ANIM.GREAT_SLASH3C && local.actLeft > 0 && !input.holding('attack') && greatReleaseAt(local.act, actTime(local.act) - local.actLeft) != null) {
+    // 기를 모으다 키를 떼면 취소하고 기본 3타로 내려벤다 (칼을 다 들어 올린 자리부터)
+    const el = greatReleaseAt(local.act, actTime(local.act) - local.actLeft);
+    local.act = ANIM.GREAT_SLASH3;
+    local.actLeft = actTime(local.act) - el;
+  } else if (holdSwing && greatChargeAt(local.act, actTime(local.act) - local.actLeft, local.attackHeld)) {
     // 대검 3타: 칼을 다 들어 올린 때까지 누르고 있으면 기 모은 3타로 이어받는다 (흐른 시간은 그대로: 들어 올리기까지 두 동작이 같다)
     const el = actTime(local.act) - local.actLeft;
-    local.act = greatChargeAt(local.act, el);
+    local.act = greatChargeAt(local.act, el, local.attackHeld);
     local.actLeft = actTime(local.act) - el;
     local.charged = false;
   } else if (holdSwing && NEXT_SWING[local.act]) {

@@ -5,6 +5,7 @@ import { blobGeometry, curveDrop } from './materials.js';
 import { makeLabel, makeBubble } from './label.js';
 import { createVillager, PRESETS } from './villager/villager.js';
 import { ACTIONS, SHAKE, BOBBER, MOVE, bowDrawn, DIVE } from './villager/actions.js';
+import { GREAT_SLASH3C } from './villager/great-actions.js';
 import { syncToon, mergeOutlines, mergeMeshes, mergeSkinned, batchRigid, addOutline } from './villager/toon.js';
 import { FX } from './fx.js';
 import { drawFossil } from './fossil-art.js';
@@ -114,6 +115,8 @@ const ACTS = {
 const CONTINUES = { [ANIM.SMASH_AIR]: ANIM.JUMP, [ANIM.SMASH_SLAM]: ANIM.FLIP, [ANIM.SLASH_AIR]: ANIM.JUMP, [ANIM.SLASH_SLAM]: ANIM.FLIP, [ANIM.TWIN_AIR]: ANIM.JUMP, [ANIM.TWIN_SLAM]: ANIM.FLIP, [ANIM.DAGGER_AIR]: ANIM.JUMP, [ANIM.DAGGER_SLAM]: ANIM.FLIP, [ANIM.DAGGER_AIR2]: ANIM.DAGGER_AIR,
   [ANIM.BOW_AIR]: ANIM.JUMP, [ANIM.BOW_SLAM]: ANIM.FLIP, [ANIM.GREAT_AIR]: ANIM.JUMP, [ANIM.GREAT_SLAM]: ANIM.FLIP,
   [ANIM.GREAT_SLASH3C]: ANIM.GREAT_SLASH3 }; // 기 모은 3타는 3타를 칼을 들어 올린 자리에서 이어받는다
+// 앞 동작을 정해 둔 자리부터 되받는 동작: [앞 동작, 시작할 때(초)]. 기를 모으다 떼면 3타를 칼을 들어 올린 자리부터 내려벤다 (main.js)
+const RESUMES = { [ANIM.GREAT_SLASH3]: [ANIM.GREAT_SLASH3C, GREAT_SLASH3C.raise] };
 // 반복형은 정해 둔 시간, 쓰러지기는 누운 채 잠시 있다가 일어남
 // 입질 기다리기는 낚시가 끝날 때까지 (main.js 가 다시 이어 줌), 활 조준은 공격키를 뗄 때까지 (main.js 가 끝낸다)
 const LOOP_TIME = { talk: 60, nod: 60, sit: 600, wave: 1.6, cheer: 1.6, faint: 3.5, fishWait: 60, bowAim: 60, kneelAim: 60, slingAim: 60, staffCharge: 60, bowStrike: 60, staffMeditate: 600, cuffed: 600 }; // 기 모으기도 떼거나 다 모을 때까지 (main.js 가 끝낸다)
@@ -303,7 +306,9 @@ export class Character {
     }
     if (a !== this.anim && ACTS[a]) {
       const from = CONTINUES[a];
-      this.startAt = from !== undefined && this.anim === from && this.actLeft > 0 ? actTime(from) - this.actLeft : 0;
+      const back = RESUMES[a];
+      this.startAt = from !== undefined && this.anim === from && this.actLeft > 0 ? actTime(from) - this.actLeft
+        : back && this.anim === back[0] && this.actLeft > 0 ? back[1] : 0;
       this.actLeft = actTime(a) - this.startAt;
       if (a === ANIM.TREE_SHAKE) this.shakeStep = shakeStep(this.x, this.z);
       // 활: 조준을 시작한 때를 적어 두었다가, 쏘는 순간 시위를 얼마나 당겼는지(0~1) 정한다 (화살 사거리·정확도, main.js hitFx)

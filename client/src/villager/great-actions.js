@@ -138,6 +138,7 @@ const S3_KEYED = 1.2;
 const S3T = stretchBack(S3_KEYED, 0.84, 1.5);
 export const GREAT_SLASH3 = { dur: S3T.dur, hit: S3T.fix(0.55) };
 ACTIONS.greatSlash3 = {
+  resumeFrom: 'greatSlash3C', blendIn: 0.2, // 기를 모으다 떼면 이 동작으로 돌아온다 (칼을 들어 올린 자리부터): 뒤로 감던 자세에서 0.2초 동안 섞어 나온다
   duration: GREAT_SLASH3.dur, hitAt: GREAT_SLASH3.hit, equip: 'greatSword', rate: 34, trail: [S3T.fix(0.42), S3T.fix(0.7)],
   fn(t, P, fx) {
     const u = S3T.at(t);

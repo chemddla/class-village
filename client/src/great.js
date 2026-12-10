@@ -80,6 +80,12 @@ export function addGreatTables({ ATTACKS, STRIKE_STEP, STRIKE_CHARGE, NEXT_SWING
 
 // 기 모은 3타로 넘어가기: 3타를 하다가 칼을 다 들어 올린 때(el 초)에 공격을 아직 누르고 있으면 이어받는다 (main.js updateMe)
 // 넘어갈 동작 번호를 돌려준다 (아니면 null). 3타를 들어 올리는 데까지는 두 동작이 똑같아 끊기지 않는다
-export function greatChargeAt(act, el) {
-  return act === ANIM.GREAT_SLASH3 && el >= GREAT_SLASH3C.raise && el < GREAT_SLASH3C.raise + 0.1 ? ANIM.GREAT_SLASH3C : null;
+// held: 공격 키를 떼지 않고 계속 누른 시간(초). 3타를 시작할 때부터 쭉 누르고 있어야 한다 (연타하다 마침 그 순간 눌려 있던 것은 아니다)
+export function greatChargeAt(act, el, held) {
+  return act === ANIM.GREAT_SLASH3 && el >= GREAT_SLASH3C.raise && el < GREAT_SLASH3C.raise + 0.1 && held >= el ? ANIM.GREAT_SLASH3C : null;
+}
+// 기 모으기 취소: 기 모은 3타에서 다 감기(베기 시작) 전에 키를 떼면 기본 3타로, 칼을 다 들어 올린 자리(raise)부터 내려벤다.
+// 돌아갈 3타의 흐른 시간(초)을 돌려준다 (아니면 null)
+export function greatReleaseAt(act, el) {
+  return act === ANIM.GREAT_SLASH3C && el < GREAT_SLASH3C.hold[1] * GREAT_SLASH3C.dur - 0.05 ? GREAT_SLASH3C.raise : null;
 }

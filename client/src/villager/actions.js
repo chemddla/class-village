@@ -2564,6 +2564,8 @@ export function createAnimator(rate = 18) {
   let progress = -1; // 일회성 액션 진행도 0→1 (반복 액션은 -1)
   let off = 0;
   let blendFrom = null;
+  let blendT = null; // 섞기 시작한 때 (offset 으로 중간부터 시작해도 처음부터 센다)
+  let regrip = false; // 이번 동작은 쥔 자리도 앞 동작에서 섞어 옮긴다 (equipment.js fx.regrip)
   const wrap = (d) => Math.atan2(Math.sin(d), Math.cos(d));
 
   return {
@@ -2576,7 +2578,11 @@ export function createAnimator(rate = 18) {
       // 서 있기·걷기처럼 계속되는 자세에서 일회성 동작을 시작하면, 그때 보이던 몸 자세를 기억해 두었다가 처음 BLEND_IN 초 동안 섞어 나온다
       const prevDef = ACTIONS[name];
       const fromLoop = !prevDef || typeof prevDef === 'function' || !!prevDef.loop;
-      blendFrom = fromLoop ? { ...cur } : null;
+      // resumeFrom: 앞 동작이 이것이면 자세가 서로 달라도 섞어 넘어간다 (기 모은 3타를 취소하고 3타로 돌아갈 때: 몸을 뒤로 크게 튼 자세에서)
+      const resume = ACTIONS[next]?.resumeFrom === name;
+      blendFrom = fromLoop || resume ? { ...cur } : null;
+      blendT = null;
+      regrip = resume;
       name = ACTIONS[next] ? next : 'idle';
       start = null;
       hits = 0;
@@ -2620,13 +2626,15 @@ export function createAnimator(rate = 18) {
           }
         }
       }
+      if (regrip) { fx.regrip = def.blendIn ?? BLEND_IN; regrip = false; }
       // 장비가 들고 다니는 동안 몸 자세에 더하는 값 (equipment.js EQUIPMENT[].pose · 대검)
       const add = rig.carryPose?.(name);
       if (add) for (const k in add) target[k] = (target[k] ?? REST[k] ?? 0) + add[k];
       // 처음 BLEND_IN 초: 시작하기 전 자세(대검 평소 자세: 몸을 오른쪽으로 크게 틀고 숙임)에서 섞어 나온다.
       // 들고 다니는 자세가 몸을 바꾸는 장비(대검)만: 첫 장면에 몸이 반쯤 한 번에 풀리며 팔과 칼이 툭 튀는 것을 막는다
       if (blendFrom && rig.carryPose && progress >= 0) {
-        const w = sm(Math.min(1, (t - start) / BLEND_IN), 0, 1);
+        blendT ??= t;
+        const w = sm(Math.min(1, (t - blendT) / (def.blendIn ?? BLEND_IN)), 0, 1);
         if (w >= 1) blendFrom = null;
         else for (const k of new Set([...Object.keys(target), ...Object.keys(blendFrom)])) {
           if (k.startsWith('root.')) continue;

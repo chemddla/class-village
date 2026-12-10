@@ -1603,6 +1603,7 @@ export function updateEquipment(rig, root, fx, t, dt, { equipment, action, arrow
   const src = !fx.grip ? null : fx.grip === carryGrip ? 'carry' : 'act';
   if (src && rig.gripSrc && src !== rig.gripSrc && rig.gripShown) rig.gripEase = { from: rig.gripShown, t: 0, dur: src === 'carry' ? 0.3 : 0.2 };
   rig.gripSrc = src;
+  if (fx.regrip && rig.gripShown) rig.gripEase = { from: rig.gripShown, t: 0, dur: fx.regrip }; // 동작이 바뀌며 자세가 크게 달라질 때 (기 모은 3타 → 3타)
   if (grip != null && rig.twoHandW > 0.001) twoHandGrip(rig, grip, rig.twoHandW, dt, rig.lastAim ?? null);
   else { rig.toolFix = null; rig.pushMix = null; rig.pushShown = null; rig.pushOut = null; rig.lastAim = null; rig.gripShown = null; rig.gripEase = null; rig.gripYL = null; rig.sockPrevR = null; rig.gripRelL = null; } // 두 손 쥐기가 끝나면 밀어낸 기록·섞던 자리를 지운다
   // 쥐고 놓는 사이(0 < w < 1)에는 팔 관절을 앞 장면과 살짝 섞어 다듬는다: 이 사이에는 손목 한계에 맞추는 되풀이가
