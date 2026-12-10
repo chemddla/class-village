@@ -938,17 +938,24 @@ function hitFx(char, action, n = 1) {
   } else if (action === 'slingRelease') {
     slingShoot(char, new THREE.Vector3(char.x + fx * 0.25, gy + 1.85, char.z + fz * 0.25));
   } else if (action === 'water') {
-    // 물뿌리개에서 물이 나오기 시작하는 순간: (내 캐릭터면) 서버에 물 준 꽃을 알린다. 꽃 위로 물방울이 몇 번 쏟아진다
+    // 물뿌리개에서 물이 나오기 시작하는 순간: (내 캐릭터면) 서버에 물 준 꽃을 알린다.
+    // 기울인 동안(actions.js water: 약 0.9초) 주둥이 끝('물끝')에서 물방울이 졸졸 떨어지고, 땅에 닿는 자리에서 살짝 튄다
     const id = char === me ? local.water : null;
     if (id != null) {
       local.water = null;
       room?.send('water', id);
       wearTool('can');
     }
-    const f = id != null ? flowerPlants.get(id) : null;
-    const wx = f ? f.x : char.x + fx * 0.8;
-    const wz = f ? f.z : char.z + fz * 0.8;
-    for (let k = 0; k < 6; k++) setTimeout(() => FX.burst('splash', 4, wx, gy + 0.45, wz, { floor: gy, spread: Math.PI, power: 0.25 }), k * 140);
+    const tip = char.villager.rig?.rightSocket?.getObjectByName('물끝');
+    const p = new THREE.Vector3();
+    for (let k = 0; k < 14; k++) {
+      setTimeout(() => {
+        if (!tip?.parent) return;
+        tip.getWorldPosition(p);
+        FX.burst('pour', 3, p.x, p.y, p.z, { dir: [fx, fz], spread: 0.5, floor: gy });
+        if (k % 3 === 2) FX.burst('splash', 2, p.x + fx * 0.15, gy + 0.03, p.z + fz * 0.15, { floor: gy, power: 0.2 });
+      }, k * 65);
+    }
   } else if (action === 'dig' || action === 'fill') {
     // 삽날이 땅에 꽂히는 순간: (내 캐릭터면) 서버에 파기·덮기를 알린다. 흙(모래)이 튄다
     const px = char.x + fx * DIG_AHEAD;
