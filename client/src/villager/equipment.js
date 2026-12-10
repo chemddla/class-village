@@ -1273,6 +1273,7 @@ function gripTo(rig, sx, w, rate, twice, dt) {
 }
 // soft: 팔 길이의 이만큼부터 뻗는 길이를 부드럽게 줄인다 (armIK softAt. 1 이면 그대로: 쌍둥이 검만 EQUIPMENT.softReach 로 켠다)
 function oneHandGrip(rig, w, aim, s = 'R', soft = 1) {
+  if (aim.soft != null) soft = aim.soft; // 동작이 정한 팔 펴기 한계 (쌍검 X 자 베기: 끝까지 쭉 편다)
   const torso = rig.shoulderR.parent;
   const sock = s === 'R' ? rig.rightSocket : rig.leftSocket;
   const shoulder = rig[`shoulder${s}`], elbow = rig[`elbow${s}`], hand = rig[`hand${s}`];
@@ -1370,6 +1371,9 @@ function oneHandGrip(rig, w, aim, s = 'R', soft = 1) {
     armIK(rig, s, Pw, hq, 1, pole, false, soft);
   }
   rig[`oneFist${sx}`] = hq.clone();
+  // spin: 팔을 다 뻗은 뒤 칼만 주먹 속에서 칼 길이 축(소켓 z) 둘레로 이만큼 돌린다 (날이 베는 쪽을 향하게: 쌍검 X 자 베기).
+  // 주먹째 돌리면 팔이 비틀려 반대로 꺾여 보였다
+  if (aim.spin) { sock.rotateZ(aim.spin * w); sock.updateMatrixWorld(true); }
   rig[`oneY${sx}`] = lastY.applyQuaternion(torsoQ.clone().invert()).toArray();
 }
 

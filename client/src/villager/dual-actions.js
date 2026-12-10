@@ -54,13 +54,19 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
   // 쉬는 손보다 더 높이·뒤로 젖혔다가(HIGH) 내리베기 전에 목검 1타의 칼 방향으로 잇는다 → 두 팔이 똑같이 들려 있지 않고 내리칠 팔이 앞서 젖혀진다
   const HIGH_ARM = [-0.08, 0.13, 0.11]; // 어깨에서 주먹까지 (몸 기준): 머리 옆 높이, 어깨보다 앞 (뒤로 두면 팔이 머리 뒤로 넘어가 보인다)
   // 젖힐 때 허리를 더 감는다 (목검 1타의 감기는 앞 타에서 이어지며 늦게 따라와 거의 안 보인다). 내리베기 전에는 원래대로
+  // 허리 비틀기는 목검보다 작게 (TWIST_K): 목검 1타 비틀기에 젖히기까지 더하면 허리가 오른쪽으로 90° 가까이 돌았다가 벨 때 한 번에 풀려,
+  // 칼을 들고 기다리는 반대쪽 어깨가 몸 가운데까지 앞으로 쑥 나왔다가 뒤로 빠졌다 (짧은 칼을 빠르게 번갈아 휘두르는 쌍검에는 지나쳤다)
+  const TWIST_K = 0.55;
   const windUp = (P, u) => {
-    const e = kf(u, [0, 0], [0.22, -0.75], [0.38, 0, 'in']); // 내리베기 전에 다 푼다: 늦게 풀면 몸이 따라오느라 베는 순간에도 오른 어깨가 뒤에 남아 손이 등 쪽으로 넘어간다
+    for (const k of ['spine.ry', 'pelvis.ry', 'head.ry']) if (P[k] != null) P[k] *= TWIST_K;
+    const e = kf(u, [0, 0], [0.22, -0.2], [0.38, 0, 'in']); // 내리베기 전에 다 푼다: 늦게 풀면 몸이 따라오느라 베는 순간에도 오른 어깨가 뒤에 남아 손이 등 쪽으로 넘어간다
     P['spine.ry'] = (P['spine.ry'] ?? 0) + e * 0.6;
     P['pelvis.ry'] = (P['pelvis.ry'] ?? 0) + e * 0.4;
     P['head.ry'] = (P['head.ry'] ?? 0) - e * 0.75;
   };
-  const HIGH_DIR = [-0.25, 0.9, -0.3]; // 칼끝은 위로 세우고 뒤로는 조금만
+  // 칼끝은 어깨 너머 바깥 뒤로 눕혀 든다: 위로 곧게 세우면 칼이 위로 뻗은 아래팔과 나란해져 손목이 80° 가까이 꺾였고,
+  // 뒤로만 눕히면([-0.35, 0.55, -0.75]) 칼이 큰 단발머리 뒤쪽을 지났다 (머리·얼굴 실제 크기로 재어 1·2타마다 2~3장면)
+  const HIGH_DIR = [-0.7, 0.55, -0.45];
   const mix = (a, b, w) => a.map((x, n) => x + (b[n] - x) * w);
   const ease = (w) => w * w * (3 - 2 * w);
   // 주먹을 몸 앞으로: 목검 1타 벤 끝은 주먹 자리가 몸 앞을 가로지른 채 어깨 줄(z≈0)이라 몸통 속에 들어가, 팔 밀어내기(collision.js)가 팔을 앞·뒤로 번갈아 밀어
@@ -83,6 +89,8 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
   const bendOf = (v) => 2 * Math.acos(Math.min(1, Math.hypot(...v) / REACH));
   // REACH 보다 긴 팔(다 뻗은 휘두른 끝)은 넘는 길이를 따로 섞는다: 굽힘 각으로만 섞으면 REACH 로 잘려, 섞기 시작하는 장면에 손이 한 번에 당겨졌다 (2타 → 3타 왼손)
   const over = (v) => Math.max(0, Math.hypot(...v) - REACH);
+  // 팔 길이만 섞기 (굽힘 각으로 고르게: 곧게 펴지는 끝 무렵 팔꿈치가 한꺼번에 펴지지 않게)
+  const mixLen = (lx, ly, w) => { const b = (l) => 2 * Math.acos(Math.min(1, l / REACH)), o = (l) => Math.max(0, l - REACH); return REACH * Math.cos((b(lx) + (b(ly) - b(lx)) * w) / 2) + o(lx) + (o(ly) - o(lx)) * w; };
   const mixArm = (x, y, w) => { const d = mix(x, y, w), l = Math.hypot(...d); if (l < 1e-6) return d; const r = REACH * Math.cos((bendOf(x) + (bendOf(y) - bendOf(x)) * w) / 2) + over(x) + (over(y) - over(x)) * w; return d.map((c) => c / l * r); };
   // 칼·팔꿈치 방향(dir · pole)은 각도로 고르게 돌린다: 곧장 섞으면 방향이 크게 바뀔 때 가운데에서 한꺼번에 휙 돈다
   const slerpArr = (x, y, w) => { const lx = Math.hypot(...x), ly = Math.hypot(...y); const a = x.map((c) => c / lx), b = y.map((c) => c / ly); const th = Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))); if (th < 1e-3 || th > 3.1) return mix(x, y, w); const ka = Math.sin((1 - w) * th) / Math.sin(th), kb = Math.sin(w * th) / Math.sin(th); return a.map((c, n) => c * ka + b[n] * kb); };
@@ -91,15 +99,28 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
   const S2 = ACTIONS.swordSlash2;
   const s2Aim = (s) => { const f = {}; S2.fn(s, {}, f); return f.oneHand; };
   let x3EndR = null;
-  const x3End = () => (x3EndR ??= s2Aim(0.6));
+  // 벤 끝: 쭉 편 팔을 바깥 아래로 내려 엉덩이 옆 뒤까지 휘둘러 보내고, 칼끝은 바깥 아래로 (목검 2타 0.6 자리는 팔꿈치를 33° 굽힌 채 멈춰
+  // 베다 만 것처럼 작아 보였다). 팔꿈치는 목검 2타 끝처럼 뒤 아래로
+  // 칼끝은 뒤로 눕히지 않는다: 다음 1타가 이 자세에서 칼을 앞으로 세우며 들어 올려, 뒤를 보던 칼이 한 장면에 80° 넘게 뒤집혔다
+  // (칼이 아래로 뻗은 팔과 나란해져도 주먹이 칼 둘레로 휙 돈다)
+  const X_END_ARM = [-0.09, -0.18, -0.1]; // 어깨에서 주먹까지 (몸 기준, 오른손)
+  const X_END_DIR = [-0.85, -0.45, 0.25];
+  const x3End = () => (x3EndR ??= { ...s2Aim(0.6), arm: X_END_ARM, dir: X_END_DIR });
+  const LIFT_MID = [-0.1, -0.02, 0.2]; // 3타 끝에서 들어 올릴 때 주먹이 지나는 쪽: 어깨 앞
   const RISE = [[-0.3, -0.2, 0.9], [-0.2, 0.5, 0.8], [-0.3, 0.9, 0.2]]; // 앞 아래 → 앞 → 앞 위 → 위
-  const path = (pts, w) => { const n = pts.length - 1, i = Math.min(n - 1, Math.floor(w * n)); return mix(pts[i], pts[i + 1], ease(w * n - i)); };
+  const path = (pts, w) => { w = Math.min(1, Math.max(0, w)); const n = pts.length - 1, i = Math.min(n - 1, Math.floor(w * n)); return mix(pts[i], pts[i + 1], ease(w * n - i)); };
   const lead = (u, aim, start = null) => {
     const r = ready();
     // 다른 자리에서 시작하면 먼저 준비 자세 쪽으로 가며 든다 (칼 방향을 곧장 HIGH 로 섞으면 중간에 칼이 한 번 뒤집힌다)
     // 칼끝은 RISE 길을 따라 앞으로 눕혔다가 세워 올린다: 곧장 섞으면 칼이 팔과 한 줄이 되는 순간 주먹이 칼 둘레로 휙 뒤집힌다 (프레임마다 재 보고 고른 길)
     // 0.22 동안: 0.08 이면 3타 끝에 곧게 내린 팔이 두세 장면 만에 가슴 앞으로 접혀 팔꿈치가 꺾여 보였다
-    const from = start ? { ...blendAim(start, r, ease(Math.min(1, u / 0.22))), dir: u < 0.22 ? path([start.dir, ...RISE, r.dir], u / 0.22) : r.dir } : r;
+    // 다른 자리(3타 끝)에서 시작하면 그 자리에서 곧장 머리 옆(HIGH)까지 한 번에 고르게 든다: 준비 자세로 가는 섞기와 HIGH 로 가는 섞기를 겹치면
+    // 처음엔 거의 안 움직이다가 가운데에서 한꺼번에 따라잡아, 곧게 내린 팔꿈치가 두세 장면 만에 50° 넘게 접혔다
+    // 주먹 자리는 어깨 둘레로 앞을 지나 돌린다: 뒤 아래(3타 끝)와 머리 옆 앞(HIGH)은 거의 반대 방향이라 곧장 섞으면 가운데에서 어깨 가까이로 빨려 들었다가
+    // 한두 장면 만에 위로 휙 넘어갔다 (팔꿈치 굽힘은 그대로 고르게)
+    if (start && u < READY_U) { const w = ease(u / READY_U), l = Math.hypot(...mixArm(start.arm, HIGH_ARM, w)), d = slerpArr(slerpArr(start.arm, LIFT_MID, w), slerpArr(LIFT_MID, HIGH_ARM, w), w), ld = Math.hypot(...d);
+      return { ...blendAim(start, r, w), arm: d.map((c) => c / ld * l), dir: path([start.dir, ...RISE, r.dir, HIGH_DIR], w), pole: slerpArr(start.pole, r.pole, w), fixPole: true }; } // 칼끝은 준비 자세(바깥 위)를 거쳐 뒤로 눕힌다: 곧장 HIGH 로 가면 칼이 머리를 지난다
+    const from = r;
     if (u < READY_U) { const w = ease(u / READY_U); return { ...blendAim(from, r, w), arm: mixArm(from.arm, HIGH_ARM, w), dir: mix(from.dir, HIGH_DIR, w), pole: mix(start ? start.pole : OUT_POLE, r.pole, w), fixPole: true }; } // 팔꿈치는 쉬던 방향(바깥)에서 휘두를 방향으로
     if (!aim || u >= DOWN_U) return aim;
     const w = (u - READY_U) / (DOWN_U - READY_U);
@@ -108,8 +129,8 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
   // 쉬는 손: 앞 타에서 휘두른 끝 자리(몸 앞 아래)에서 출발해 다음 차례 전까지 준비 자세로 천천히 올라온다 (처음부터 중간에 들려 있지 않게)
   let swungR = null;
   let swungRawR = null;
-  const swungRaw = () => { if (!swungRawR) { const f = {}; base.fn(warp(0.64), {}, f); swungRawR = f.oneHand; } return swungRawR; }; // fore 를 거치기 전 (xArms 가 fore 를 다시 거치므로 3타는 이것에서 출발)
-  const swung = () => (swungR ??= fore(swungRaw())); // 0.64: 다음 타로 넘어가는 때 (main.js COMBO_AT 0.307초 ÷ 0.48초). 휘두른 손이 실제로 있는 자리 (warp · fore 를 거친)
+  const swungRaw = () => { if (!swungRawR) { const f = {}; base.fn(W1, {}, f); swungRawR = f.oneHand; } return swungRawR; }; // 벤 끝 (warp: 다음 타로 넘어갈 때까지 버티는 자세) · fore 를 거치기 전 (xArms 가 fore 를 다시 거치므로 3타는 이것에서 출발)
+  const swung = () => (swungR ??= fore(swungRaw())); // 휘두른 손이 다음 타로 넘어갈 때 실제로 있는 자리 (warp · fore 를 거친)
   // 다른 팔이 칼을 드는 동안은 아래에 두었다가, 내리치기 시작하면(0.3~) 맞받아 들어 올린다: 주먹이 먼저 오르고 칼은 앞으로 세우며 따라온다
   // (휘두르는 내내 일정하게 돌리면 주먹은 그대로인 채 칼만 옆으로 뻣뻣하게 돌아 어색했다)
   const REST_RISE = [[0.1, -0.1, 1], [-0.1, 0.6, 0.8], [-0.4, 0.9, 0.1]]; // 2타 쉬는 손: 1타에서 몸 앞을 가로질러 벤 끝 → 앞 → 앞 위 → 위
@@ -122,50 +143,46 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
     const o = blendAim(from, r, ease(clamp01((u - 0.12) / 0.36))); // 주먹이 먼저 오른다 (손은 엉덩이에 둔 채 칼만 돌리면 손목이 거꾸로 꺾여 보였다)
     return { ...o, dir: path([from.dir, ...rise, r.dir], ease(clamp01((u - 0.2) / 0.36))), pole: mix(from.pole, OUT_POLE, ease(clamp01(u / 0.25))), fixPole: true }; // 휘두른 팔꿈치 방향에서 바깥으로 넘긴다
   };
-  // 빠르기 고르기: 겨눔 f(b) 의 주먹(+칼끝 조금)이 b0 → b1 동안 간 거리를 재어 두고, x(0~1) 를 그 거리가 smoothstep 으로 늘어나는 b 로 바꾼다
-  // → 천천히 출발해 가운데가 가장 빠르고 천천히 멈춘다 (목검 베기는 두세 장면에 거의 다 내려와 딱 멈춰 빠른 쌍검에서는 끊겨 보였다)
-  const evenOut = (f, b0, b1, n = 48) => {
-    let D = null;
-    return (x) => {
-      if (!D) {
-        D = [0];
-        let q = null;
-        for (let i = 0; i <= n; i++) {
-          const a = f(b0 + (b1 - b0) * i / n);
-          const p = a.arm.map((c, k) => c + a.dir[k] * 0.1);
-          if (q) D.push(D[i - 1] + Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]));
-          q = p;
-        }
-      }
-      const goal = ease(clamp01(x)) * D[n];
-      let i = 1;
-      while (i < n && D[i] < goal) i++;
-      return b0 + (b1 - b0) * (i - 1 + (goal - D[i - 1]) / Math.max(1e-9, D[i] - D[i - 1])) / n;
-    };
-  };
-  // 1·2타 내리베기: 목검 W0~W1(든 자리 → 벤 끝)을 실제 W0~W2 동안 → 가운데(맞히는 때 0.47)가 가장 빠르다
-  const W0 = READY_U, W1 = 0.5, W2 = 0.61;
-  // 내리베는 동안 칼 방향(목검 진행도 b 기준): 목검 길은 칼이 뒤로 한 번 더 젖혔다가 옆으로 꺾여 앞으로 휘어, 빠른 쌍검에서는 한 장면 만에 방향이 꺾여
-  // 주먹이 칼 둘레로 휙 돌고 손목·팔꿈치가 튀었다. 든 방향 → 벤 끝 방향을 구면 베지어(꺾이는 자리는 당기는 점으로만) 한 번에 휘어 넘긴다
-  // 빠르기 고르기(slashEven)도 이 방향으로 잰다: 옛 방향으로 재면 젖히는 동안 손은 멈춰 있다가 한 장면에 확 내려와 끊겼다
-  const SMID = 0.415;
-  let sKeys = null;
+
+  // 1·2타 내리베기: 몸(허리·다리)은 목검 1타 W0~W1(든 자리 → 휘두른 끝 키)을 실제 W0~W2 동안 돌리고, 칼 든 팔은 따로 깔끔한 길로 벤다
+  // W1: 목검 1타의 휘두른 끝 키(0.64, 베기 면 -22°)까지. 0.5(맞히는 자리 바로 뒤)에서 멈추면 베다가 중간에 끊긴 것처럼 보였다
+  const W0 = READY_U, W1 = 0.64, W2 = 0.63;
   const leadB = (b) => { const f = {}; base.fn(b, {}, f); return lead(b, f.oneHand); };
-  const strikeDir = (b, a) => {
-    if (!a || b <= W0 || b >= W1) return a;
-    sKeys ??= [W0, SMID, W1].map((x) => leadB(x).dir);
-    const t = (b - W0) / (W1 - W0);
-    const [p0, p1, p2] = sKeys;
-    return { ...a, dir: slerpArr(slerpArr(p0, p1, t), slerpArr(p1, p2, t), t) };
+  // 베는 팔의 길: 머리 옆에 든 자리(HIGH) → 휘두른 끝(목검 0.64 자리)을 한 번에, 주먹과 칼이 같은 빠르기(가운데가 가장 빠름)로 함께 간다.
+  // 목검 길을 그대로 타면 가운데 키가 칼이 얼굴 앞을 스치지 않게 주먹·칼을 바깥으로 돌려 놓아 길이 흐물거렸고,
+  // 주먹이 먼저 다 내려온 뒤 칼만 벤 끝에서 한 번에 휙 꺾여 끊겨 보였다.
+  // 칼 방향은 머리 위(SLASH_TOP)를 지나 앞 아래로 돈다: 든 방향(어깨 너머 뒤)과 벤 끝(앞 아래)이 거의 반대라 곧장 돌리면 어디로 돌지 정해지지 않는다
+  // 주먹은 몸 앞으로 살짝 부풀려(SLASH_BULGE) 가슴을 스치지 않게 둥글게 지난다
+  const SLASH_TOP = [-0.15, 0.9, 0.4];
+  const SLASH_BULGE = 0.05;
+  let slashEnds = null;
+  const slashAim = (t) => {
+    slashEnds ??= [{ ...ready(), arm: HIGH_ARM, dir: HIGH_DIR }, leadB(W1)];
+    const [S, E] = slashEnds;
+    const e = ease(clamp01(t));
+    const o = blendAim(S, E, e);
+    const d = slerpArr(slerpArr(S.dir, SLASH_TOP, e), slerpArr(SLASH_TOP, E.dir, e), e);
+    // 주먹 자리는 어깨 둘레를 고른 각도로 돈다 (방향은 slerp, 길이는 곧게): 두 자리를 곧장 섞으면 가운데에서 어깨 가까이를 지나
+    // 방향이 한꺼번에 바뀌어, 주먹이 한 장면에 27cm 휙 내려왔다
+    const l = mixLen(Math.hypot(...S.arm), Math.hypot(...E.arm), e);
+    const ad = slerpArr(S.arm, E.arm, e), la = Math.hypot(...ad);
+    const k = SLASH_BULGE * Math.sin(Math.PI * e);
+    return { ...o, dir: d, arm: [ad[0] / la * l, ad[1] / la * l, ad[2] / la * l + k], fixPole: true };
   };
-  const slashEven = evenOut((b) => strikeDir(b, leadB(b)), W0, W1);
-  const warp = (u) => (u <= W0 ? u : u >= W2 ? W1 + (u - W2) * ((1 - W1) / (1 - W2)) : slashEven((u - W0) / (W2 - W0)));
+  // 그 타의 진행도 u → 목검 진행도 (몸 자세용) · 베는 동안이면 팔은 slashAim
+  const slashT = (u) => (u > W0 && u < W2 ? (u - W0) / (W2 - W0) : null);
+  const swingAim = (u, a) => { const t = slashT(u); return t == null ? a : slashAim(t); };
+  // 벤 끝(W2)부터 다음 타로 넘어가는 때(NEXT_U)까지는 벤 끝 자세에서 버틴다: 목검 1타를 이어 돌리면 그사이 손을 놓기 시작해(RELEASE)
+  // 휘두른 팔이 평소 자세 쪽으로 한 장면에 20~30°씩 움직였다가, 다음 타가 벤 끝 자세에서 다시 시작하느라 도로 멈춰 끊겼다.
+  // 이어 누르지 않으면 NEXT_U 뒤에 남은 목검 길(손 놓기)을 돌린다 (동작 재생기가 끝자락을 평소 자세로 섞는다)
+  const NEXT_U = 0.8; // main.js COMBO_AT 0.307초 ÷ 0.384초
+  const warp = (u) => (u <= W0 ? u : u < W2 ? W0 + (W1 - W0) * ease((u - W0) / (W2 - W0)) : u < NEXT_U ? W1 : W1 + (u - NEXT_U) * ((1 - W1) / (1 - NEXT_U)));
   const twinSlash1 = {
     ...base, duration: base.duration * SPEED, equip: 'twinSword', blendPrev: 'twinSlash3',
     fn(u, P, fx) {
       base.fn(warp(u), P, fx);
       windUp(P, u);
-      fx.oneHand = fore(strikeDir(warp(u), lead(warp(u), fx.oneHand, x3End()))); // 3타 끝(또는 가만히 선 자세)의 낮은 자리에서 들어 올린다 // 3타 끝(또는 가만히 선 자세)의 낮은 자리에서 들어 올린다
+      fx.oneHand = fore(swingAim(u, lead(warp(u), fx.oneHand, x3End()))); // 3타 끝(또는 가만히 선 자세)의 낮은 자리에서 들어 올린다
       fx.oneHandL = mirrorAim(rest(u, x3End(), RISE));
       // 어깨 당기기: 쉬는 팔은 끈다 (늘 앞·위에 있어 당기면 연타 내내 몸통에 묻힌다).
       // 휘두르는 팔은 목검 1타처럼 당긴다 (끄면 휘두른 손이 몸 앞을 지나지 못하고 어깨 뒤로 넘어간다)
@@ -181,7 +198,7 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
       windUp(Q, u);
       Object.assign(P, mirrorPose(Q));
       for (const k in f) if (k !== 'oneHand') fx[k] = f[k];
-      f.oneHand = strikeDir(warp(u), lead(warp(u), f.oneHand));
+      f.oneHand = swingAim(u, lead(warp(u), f.oneHand));
       if (f.oneHand) fx.oneHandL = mirrorAim(fore(f.oneHand)); // 왼손으로 쥐고 휘두른다 (equipment.js oneHandGrip 'L') // 왼손으로 쥐고 휘두른다 (equipment.js oneHandGrip 'L')
       fx.oneHand = rest(u);
       fx.shoulderIn = { R: 0, L: 1 };
@@ -191,24 +208,61 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
   // 오른칼이 먼저, 왼칼이 바로 뒤 (두 번 맞힘: X3_HITS). 다음은 다시 1타
   const X3_HIT = 0.46;
   // 오른손은 목검 2타의 대각선 베기를 그대로 탄다: 왼쪽 위(엇갈려 든 자리)에서 오른쪽 아래로. 왼손은 좌우로 뒤집어 같은 대각선을 반대로
-  // 3타 u: 0.3 까지 엇갈려 들고, 0.33 까지 버티고, 0.33~0.59 에 2타 0.3~0.6 을 벤다
+  // 3타 u: 0.33 까지 엇갈려 들고, 곧장 0.33~0.59 에 2타 0.3~0.6 을 벤다
   const X3_BACK = 0.035; // 엇갈린 동안 왼손을 조금 뒤로 (두 주먹이 부딪치지 않게)
   const X3_LAG = 0.06; // 왼칼이 이만큼 늦게 따라 벤다 (오른칼 · 왼칼 두 번 맞힘)
   const X3_HITS = [X3_HIT, X3_HIT + X3_LAG];
+  const X_OPEN = 0.022; // X 자 동안 어깨를 뒤로 빼는 거리 (m)
   // 베는 동안(X0~X1)은 목검 2타 0.3~0.6 을 빠르기 고르기로: 가운데(맞히는 때 X3_HIT)가 가장 빠르고 서서히 멈춘다
   const X0 = 0.33, X1 = 2 * X3_HIT - X0;
-  const xEven = evenOut(s2Aim, 0.3, 0.6);
-  const x3Aim = (u, from = ready()) => {
-    if (u < 0.3) return blendAim(from, s2Aim(0.3), ease(u / 0.3));
-    if (u < X0) return s2Aim(0.3);
+  const X_MID = [-0.1, 0.25, 1];
+  const X3_FWD = 0.7;
+  // X 자 베기 빠르기: 처음부터 치고 나가 서서히 멈춘다. 고르게 빨라지면(ease) 엇갈린 X 를 든 채 네댓 장면 천천히 벌어지다가
+  // 마지막 세 장면에 휙 베어, 든 자리에서 한 번 멈췄다 가는 것처럼 끊겨 보였다
+  const xEase = (w) => { w = clamp01(w); return 0.4 * ease(w) + 0.6 * (1 - (1 - w) ** 2); };
+  // 엇갈려 든 자세: 팔꿈치를 바깥으로 굽혀 두 팔을 대각선 위로 들고(주먹은 얼굴 양옆 앞), 두 칼은 머리 앞 위에서 크게 엇갈린다.
+  // 이렇게 굽혀 두었다가 베면서 쭉 펴 힘 있게 보인다. 오른손 기준 값 (x+ 가 반대쪽)
+  // 머리가 크고 팔이 짧아, 주먹을 얼굴 앞에 모으면 X 가 작고 어색했고, 옆·뒤로 보내거나 칼을 안쪽으로 세우면 칼이 머리를 지났다 (여러 값을 재 보고 고름)
+  const X_CROSS_ARM = [-0.3, 0.7, 0.8]; // 어깨→주먹 방향: 바깥·위·앞 (앞으로 내밀어야 팔꿈치가 몸 뒤로 빠지지 않는다)
+  const X_CROSS_LEN = 0.17; // 더 줄이면(팔꿈치를 더 굽히면) 주먹이 얼굴로 당겨져 칼이 얼굴 한가운데를 지난다 // 어깨→주먹 거리 (팔꿈치 80° 남짓)
+  const X_CROSS_DIR = [0.6, 0.75, 0.45]; // 칼끝: 반대쪽 위로 비스듬히 · 두 칼이 칼 0.4 쯤에서 엇갈려 위로도 길게 뻗는다 (더 세우면 칼끝끼리만 만나 八 자 · 머리에 살짝 닿는 건 괜찮다)
+  const X_CROSS_POLE = [-0.7, -0.7, 0.1]; // 팔꿈치: 바깥 아래 (바깥·뒤로 두면 팔이 몸 뒤로 접혀 거꾸로 꺾인 것처럼 보였다)
+  let xCrossR = null;
+  const xCross = () => { if (!xCrossR) { const n = Math.hypot(...X_CROSS_ARM); xCrossR = { ...s2Aim(0.3), arm: X_CROSS_ARM.map((c) => c / n * X_CROSS_LEN), dir: X_CROSS_DIR, pole: X_CROSS_POLE }; } return xCrossR; };
+  const X_SHRUG = 0.01; // 엇갈려 든 동안 두 어깨를 올리는 높이 (m)
+  const X3_UP = [-0.35, 0.9, 0.3]; // 왼칼(오른손 기준 값): 엇갈려 들 때 칼끝을 앞 위로 세우며 돈다
+  const x3Aim = (u, from = ready(), bump = [0, 0, X3_FWD]) => {
+    // 엇갈려 드는 동안 칼끝을 앞으로 내밀며 돈다: 쉬던 칼(바깥 위 뒤)에서 X 자(반대쪽 위)로 곧장 돌리면 가운데에서 칼이 위·뒤로 서
+    // 몸 가운데로 온 주먹 위로 머리를 뚫고 지나갔다
+    // 엇갈린 자리에서 버티지 않고 곧장 벤다: 0.3 에 다 든 뒤 X0 까지 버티면 느려지는 끝·버팀·느린 출발이 겹쳐 손이 네댓 장면 멈춰 끊겨 보였다
+    // bump: 가는 동안 칼끝을 이쪽으로 내민다. 오른칼(쉬던 바깥 위 뒤 → 반대쪽 위)은 앞으로 (위·뒤로 서면 머리를 뚫는다),
+    // 왼칼(2타에서 벤 앞 아래 → 반대쪽 위)은 앞 위로 (앞으로만 내밀면 칼이 가슴 앞을 옆으로 눕혀 휘돌다가 위로 섰다)
+    // 주먹 자리는 어깨 둘레로 고르게 돌린다 (길이는 굽힘 각으로): 아래로 벤 왼손(앞 아래)과 대각선 위로 든 자리는 방향이 크게 달라
+    // 곧장 섞으면 가운데에서 어깨 가까이를 지나며 한 장면에 팔이 60° 가까이 휙 돌았다
+    if (u < X0) { const w = ease(u / X0), X = xCross(), o = blendAim(from, X, w); const f = Math.sin(Math.PI * w); const l = Math.hypot(...o.arm), ad = slerpArr(from.arm, X.arm, w), la = Math.hypot(...ad); return { ...o, arm: ad.map((c) => c / la * l), dir: o.dir.map((c, n) => c + bump[n] * f) }; }
     // 팔꿈치 방향은 베는 내내 고르게 돌린다: 목검 2타 길은 벤 끝 무렵(0.51~0.57)에 한꺼번에 바뀌어, 손은 멈추는데 팔꿈치만 한 장면에 5cm 휙 돌았다
-    if (u < X1) { const w = (u - X0) / (X1 - X0); return { ...s2Aim(xEven(w)), pole: slerpArr(s2Aim(0.3).pole, x3End().pole, ease(w)) }; }
+    // 베는 동안: 엇갈려 든 자리 → 벤 끝을 어깨 둘레로 고르게 돌며 (1·2타 slashAim 과 같은 방식), 팔꿈치는 내려 베는 내내 고르게 펴 벤 끝에서 다 편다
+    // (앞 절반에 다 펴면 엇갈림을 풀자마자 팔이 곧게 뻗어 뻣뻣했다)
+    // 칼은 앞(X_MID)을 지나며 돈다: 든 방향(반대쪽 위 뒤)과 벤 끝(바깥 앞 아래)이 거의 반대라 곧장 돌리면 어디로 돌지 정해지지 않는다
+    if (u < X1) {
+      const w = (u - X0) / (X1 - X0), e = xEase(w), S = xCross(), E = x3End();
+      const l = mixLen(Math.hypot(...S.arm), Math.hypot(...E.arm), e);
+      const ad = slerpArr(S.arm, E.arm, e), la = Math.hypot(...ad);
+      const d = slerpArr(slerpArr(S.dir, X_MID, e), slerpArr(X_MID, E.dir, e), e);
+      return { ...blendAim(S, E, e), arm: ad.map((c) => c / la * l), dir: d, pole: slerpArr(S.pole, E.pole, e) };
+    }
     return x3End(); // 벤 끝에서 버틴다: 1타가 여기서 시작한다 (다시 들어 올리면 1타로 넘어갈 때 손이 휙 돈다)
   };
   const twinSlash3 = {
-    duration: 0.6, hitAt: X3_HITS, equip: 'twinSword', rate: 36, blendPrev: 'twinSlash2', trail: [0.38, 0.58],
+    duration: 0.6, hitAt: X3_HITS, equip: 'twinSword', rate: 36, blendPrev: 'twinSlash2', trail: [0.38, 0.58], trailLeft: [0.38 + X3_LAG, 0.58 + X3_LAG], // 왼칼은 X3_LAG 만큼 늦게 벤다
     fn(u, P, fx) {
       xArms(fx, u, swungRaw(), 0, 0, restEnd()); // 왼손은 2타에서 휘두른 끝 자리, 오른손은 2타에서 쉬던 자리에서 출발
+      // 어깨를 뒤로 빼 가슴을 편다: 두 팔을 몸 앞에서 엇갈렸다 벨 때 어깨가 앞·안으로 말려 웅크린 채 X 를 그리는 것처럼 보였다
+      // (어깨 당기기 shoulderIn 도 X 자에서는 조금만 · 몸 가운데로 당기면 어깨가 더 말린다)
+      const open = kf(u, [0, 0], [0.25, 1], [0.7, 1], [1, 0]);
+      P['shoulderR.pz'] = P['shoulderL.pz'] = -X_OPEN * open;
+      P['shoulderR.py'] = P['shoulderL.py'] = X_SHRUG * kf(u, [0, 0], [X0, 1], [X3_HIT, 0]);
+      fx.shoulderIn *= 0.4;
       crouch(P, kf(u, [0, 0.1], [0.3, 0.05], [0.36, 0.1], [X3_HIT, 0.6, 'in'], [0.8, 0.5], [1, 0])); // 들 때 펴졌다가 풀며 낮게
       wideStance(P, kf(u, [0, 0.3], [0.3, 0.8], [0.85, 1], [1, 0]));
       P['spine.rx'] += kf(u, [0, 0], [0.3, -0.2], [X3_HIT, 0.4, 'in'], [0.8, 0.3], [1, 0]); // 젖혔다가 숙이며 내리벤다
@@ -219,22 +273,24 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
   // lift: 엇갈려 든 X 를 이만큼 더 높이 (m, 몸 기준) · low: 벤 끝을 이만큼 더 아래로 → 동작마다 크기를 다르게
   // fromR: 오른손이 출발하는 자리. 팔꿈치는 정해 둔 쪽(fixPole)으로: 1·2타와 같은 방식이어야 넘어가는 순간 팔꿈치가 튀지 않는다
   let restEndR = null;
-  const restEnd = () => (restEndR ??= rest(0.64)); // 2타가 3타로 넘어가는 때 쉬던 오른손
+  const restEnd = () => (restEndR ??= rest(NEXT_U)); // 2타가 3타로 넘어가는 때 쉬던 오른손
   function xArms(fx, xu, fromL = ready(), lift = 0, low = 0, fromR = ready()) {
     const up = (a, xu) => { const y = lift * kf(xu, [0, 0], [0.3, 1], [0.36, 1], [X3_HIT, 0]) + low * kf(xu, [0.4, 0], [0.6, 1]); return y ? { ...a, arm: [a.arm[0], a.arm[1] + y, a.arm[2]] } : a; };
     // 베는 동안 팔 길이(어깨→주먹)는 든 자리 길이에서 벤 끝 길이로 한쪽으로만 바뀌게: 칼 길이 어깨 가까이를 지나고 들어 올린 만큼(lift)도 빠져
     // 길이가 줄었다 늘어, 빠른 점프 X 자에서는 팔꿈치가 두세 장면 만에 굽었다 펴지며 튀었다
     const reach = (a, xu) => {
       if (xu <= X0 || xu >= X1) return a;
-      const l0 = Math.hypot(...up(s2Aim(0.3), X0).arm), l1 = Math.hypot(...up(s2Aim(0.6), X1).arm);
-      const l = l0 + (l1 - l0) * ease((xu - X0) / (X1 - X0)), n = Math.hypot(...a.arm);
+      const l0 = Math.hypot(...up(xCross(), X0).arm), l1 = Math.hypot(...up(x3End(), X1).arm);
+      const l = mixLen(l0, l1, xEase((xu - X0) / (X1 - X0))), n = Math.hypot(...a.arm); // 베는 내내 고르게 편다 (x3Aim 과 같게)
       return { ...a, arm: a.arm.map((c) => (c / n) * l) };
     };
     fx.oneHand = { ...reach(up(x3Aim(xu, fromR), xu), xu), fixPole: true };
     const xl = Math.max(0, xu - X3_LAG);
-    const L = mirrorAim(fore(reach(up(x3Aim(xl, fromL), xl), xl)));
-    const back = X3_BACK * kf(xu, [0, 0], [0.3, 1], [0.38, 1], [0.46, 0]); // 엇갈린 동안만
-    fx.oneHandL = { ...L, arm: [L.arm[0], L.arm[1], L.arm[2] - back], fixPole: true };
+    // 뒤로 빼기는 길이 맞추기(reach) 전에: 뒤에 빼면 베는 도중 팔 길이가 벤 끝보다 길어졌다 줄어, 왼 팔꿈치가 끝 무렵 한꺼번에 펴졌다
+    const back = X3_BACK * kf(xl, [0, 0], [X0, 1], [X1, 0]);
+    const xa = up(x3Aim(xl, fromL, X3_UP), xl);
+    const L = mirrorAim(fore(reach({ ...xa, arm: [xa.arm[0], xa.arm[1], xa.arm[2] - back] }, xl))); // 엇갈린 동안 뒤로 뺐다가 왼칼이 베는 내내 고르게 푼다 (오른칼 시간으로 짧게 풀면 왼칼이 베기 시작할 때 앞으로 끌려 한두 장면 멈칫했다)
+    fx.oneHandL = { ...L, fixPole: true };
     fx.shoulderIn = kf(xu, [0, 0], [0.36, 0], [X3_HIT, 1], [0.8, 1], [1, 0]); // 들 때는 끄고(몸통에 묻히지 않게) 벨 때는 당긴다 (손이 몸 앞을 지나게)
   }
   // 점프·더블 점프·대시 공격: 몸(뛰기·공중제비·뛰어들기·다리)은 목검 것을 그대로 두고, 두 칼만 X 자로 엇갈려 들었다가 벤다
@@ -254,6 +310,7 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
         fx.oneHand = fx.oneHandL = null;
         if (x > 1) return;
         xArms(fx, Math.min(x, 0.8), ready(), lift, low);
+        fx.trailL = x > 0.38 + X3_LAG && x < 0.58 + X3_LAG; // 왼칼 궤적 (오른칼은 목검 동작의 trail 그대로)
         P['spine.rx'] = (P['spine.rx'] ?? 0) + kf(x, [0, 0], [0.3, -0.15], [X3_HIT, lean, 'in'], [0.8, lean * 0.8], [1, 0]);
         P['head.rx'] = (P['head.rx'] ?? 0) - 0.5 * kf(x, [0, 0], [0.3, -0.15], [X3_HIT, lean, 'in'], [0.8, lean * 0.8], [1, 0]);
       },
@@ -311,5 +368,32 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
       P['head.rx'] = -0.5 * P['spine.rx'];
     },
   };
+  // 기본 공격 세 타는 손목을 덜 꺾는다 (한 손 쥐기 기본 한계 1.3 → TWIN_WRIST): 짧은 칼을 빠르게 번갈아 휘두르는 동안 칼을 겨눈 방향에 맞추느라
+  // 손목이 70~80° 씩 꺾여 팔이 이상하게 꺾여 보였다. 넘치는 만큼은 칼이 주먹을 따라간다 (칼끝이 조금 덜 겨눠진다)
+  const TWIN_WRIST = 0.8;
+  // 팔 펴기 한계(soft: 팔 길이의 이만큼부터 덜 편다 · 쌍둥이 검 기본 0.85): X 자 베기는 벤 끝까지 0.98 로 풀어 두 팔을 쭉 뻗어 베어 내고,
+  // 1타가 그 끝 자세에서 시작하므로 1타 처음에 기본값으로 천천히 되돌린다 (한 번에 바꾸면 곧게 편 팔이 한 장면 만에 굽는다)
+  const SOFT = 0.85, SOFT_X = 0.98;
+  const softOf = { twinSlash1: (u) => kf(u, [0, SOFT_X], [0.3, SOFT]), twinSlash2: () => SOFT, twinSlash3: (u) => kf(u, [X0, SOFT], [X1, SOFT_X]) };
+  // 날로 베기: X 자로 베는 뒷부분에 칼이 옆으로 누워 면으로 쳤다. 베는 동안 칼을 손 안에서 칼 길이 축 둘레로 돌려(spin) 날이 나아가는 쪽을 향하게 한다
+  // (장면마다 재어 얻은 값, 오른손 기준 · 왼손은 좌우로 뒤집혀 부호가 반대이고 X3_LAG 만큼 늦다). 벤 끝 자세에서 시작하는 1타 처음에 0 으로 되돌린다
+  // 두 팔이 X 자를 다르게 지나 오른손·왼손 값이 다르다 (둘 다 오른손 기준 값으로 적었다)
+  const X_SPIN_R = (x) => kf(x, [X0, 0], [0.39, 0.8], [0.42, 0.62], [0.44, 0.62], [0.47, 0.45], [0.5, 0.42], [0.53, 0.05], [0.56, -0.03], [0.6, -0.02]);
+  const X_SPIN_L = (x) => kf(x, [0.25, 0], [0.38, 0.3], [0.41, 0.6], [0.44, 0.36], [0.47, 0.38], [0.5, 0.25], [0.52, 0.03], [0.55, 0.02], [0.58, -0.1]); // 왼손은 일찍부터 천천히 (짧게 돌리면 주먹이 한 장면에 45° 넘게 돈다)
+  const spinOf = {
+    twinSlash1: (u) => { const k = kf(u, [0, 1], [0.5, 0]); return [k * X_SPIN_R(1), -k * X_SPIN_L(1)]; },
+    twinSlash2: () => [0, 0],
+    twinSlash3: (u) => [X_SPIN_R(u), -X_SPIN_L(u - X3_LAG)],
+  };
+  for (const [name, d] of Object.entries({ twinSlash1, twinSlash2, twinSlash3 })) {
+    const f = d.fn;
+    d.fn = function (u, P, fx, ...r) {
+      f.call(this, u, P, fx, ...r);
+      const soft = softOf[name](u), softL = name === 'twinSlash3' ? softOf[name](u - X3_LAG) : soft; // 왼칼은 늦게 베니 펴기 한계도 늦게 푼다
+      const [sR, sL] = spinOf[name](u);
+      if (fx.oneHand) fx.oneHand = { ...fx.oneHand, wrist: TWIN_WRIST, soft, spin: sR };
+      if (fx.oneHandL) fx.oneHandL = { ...fx.oneHandL, wrist: TWIN_WRIST, soft: softL, spin: sL };
+    };
+  }
   return { twinSlash1, twinSlash2, twinSlash3, twinStrike, twinWhirl, twinAir, twinSlam, twinDash };
 }

@@ -538,6 +538,10 @@ export class Character {
         this.netSegs.push([vA.toArray(), vB.toArray()]); // 채 전체(손잡이 쪽 → 끝): 물체에 부딪히는지 볼 때
       }
     }
+    // 왼손 궤적을 따로 (쌍검 X 자: 두 칼을 함께 벤다 · trailLeft: [시작, 끝] 또는 동작이 fx.trailL 로 켠다)
+    if (((def?.trailLeft && u >= def.trailLeft[0] && u <= def.trailLeft[1]) || this.villager.trailOnL) && toolEnds(rig, vA, vB, 'leftSocket')) {
+      this.trail('swingL', { life: 0.15, color: 0xfffbe8, alpha: 0.95 }).push(this.time, vA, vB);
+    }
     if (cur?.startsWith('net') && def?.trail && u < def.trail[0]) { this.netPath = []; this.netSegs = []; this.netBonked = false; }
     for (const k in this.trails) this.trails[k].update(this.time);
 

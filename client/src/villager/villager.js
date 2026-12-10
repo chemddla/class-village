@@ -2607,11 +2607,13 @@ export function createVillager(options = {}, { texScale = 1, hairSegs = 720, seg
 
   let blinkT = 2 + Math.random() * 3;
   let trailOn = false; // 동작이 지금 휘두르는 궤적을 남기라고 했는가 (구간이 매번 달라지는 공중 공격용)
+  let trailOnL = false; // 왼손 도구 궤적도 (쌍검 X 자: 두 칼을 함께 휘두른다)
 
   function update(t, dt = 1 / 60) {
     if (state.action !== player.action) setAction(state.action); // state.action 을 직접 바꾼 경우도 받아 줌
     const fx = player.update(rig, t, dt);
     trailOn = !!fx.trail;
+    trailOnL = !!fx.trailL;
     followShoulders(rig, dt, fx.shoulderIn ?? EQUIPMENT[state.equipment]?.shoulderIn ?? 1); // 팔을 앞으로 뻗은 만큼 어깨를 안쪽으로 (두 손 쥐기 계산보다 먼저: 손은 옮긴 어깨에서 다시 뻗는다)
     updateEquipment(rig, root, fx, t, dt, state);
     resolveArmCollision(rig, dt); // 팔이 몸·옷 속으로 들어가지 않게 (장비 IK까지 끝난 뒤)
@@ -2636,6 +2638,6 @@ export function createVillager(options = {}, { texScale = 1, hairSegs = 720, seg
     live.eyes.forEach((t) => t.dispose());
     root.removeFromParent();
   }
-  const api = { root, buildSteps, setSteps, get rig() { return rig; }, get progress() { return player.progress; }, get trailOn() { return trailOn; }, options: o, state, set, setExpression, setAction, equip, setStone, update, dispose, onChange: null };
+  const api = { root, buildSteps, setSteps, get rig() { return rig; }, get progress() { return player.progress; }, get trailOn() { return trailOn; }, get trailOnL() { return trailOnL; }, options: o, state, set, setExpression, setAction, equip, setStone, update, dispose, onChange: null };
   return api;
 }
