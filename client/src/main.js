@@ -12,7 +12,7 @@ import { createBuildSites, renderBuildPanel, renderProgress, nearSite } from './
 import { createCounter, createWorkbench, renderShopPanel, renderMakePanel, renderPharmPanel, createTutorial, tutAdvance, tutGo, TUT, fmtC } from './shop.js';
 import { renderFurnPanel, houseIcon, createHomes, renderHomePanel, createRoomView, renderDecoPanel } from './home.js';
 import { DAILY } from '../../shared/daily.js';
-import { HOUSE_ITEMS, TREES, nearLot, houseSolid, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestOpen, SALON_LOT, SALON_CHAIRS, SALON_CHAIR_R, salonChairNear, CLOTHES_LOT, VISITS, visitOf, inFitting, FITTING, FIT_AT, FIT_DOOR, displayNear, nearFurn } from '../../shared/house.js';
+import { HOUSE_ITEMS, TREES, nearLot, houseSolid, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestOpen, SALON_LOT, SALON_ROOM, SALON_SHELF, SALON_CHAIRS, SALON_CHAIR_R, salonChairNear, CLOTHES_LOT, VISITS, visitOf, inFitting, FITTING, FIT_AT, FIT_DOOR, displayNear, nearFurn } from '../../shared/house.js';
 import { CLOTH_BY_ID, clothesDay, clothesStock, clothList, wearLook, origList } from '../../shared/clothes.js';
 import { createClothesView, renderMannequin, renderFitting, renderWardrobe } from './clothes.js';
 import { createSalonView, createSalonQuiz } from './salon.js';
@@ -244,7 +244,8 @@ function bridgeY(x, z) {
     const { t, off } = creekAt(x - DG_SLOTS[k], z - DG.z);
     return Math.abs(t - B.t) < B.half - 0.2 && Math.abs(off) < creekHalf(B.t) + 0.75 ? 0.14 : 0;
   }
-  if (onField || inRoom || onRace) return 0;
+  if (inRoom) return 0.1; // 집·미용실·옷가게 안: 마루(두께 0.1) 윗면에 선다 (0 이면 발이 마루에 묻혀 안 보인다)
+  if (onField || onRace) return 0;
   if (Math.abs(x - BRIDGE.x) < BRIDGE.halfWidth && Math.abs(z - riverCenterZ(BRIDGE.x)) < BRIDGE_END) return 0.17; // 가운데 다리 판자
   if (!villageBuild) return 0;
   for (const id of BRIDGE_PLOTS) { // 학생들이 지은 새 다리: 나무 시대는 통나무 발판, 그 뒤는 판자
@@ -3384,6 +3385,7 @@ function sitChair(i) {
   me.setPose(me.x, me.z, Math.PI / 2);
   // 거울(+x)을 보고 앉는다. 엉덩이가 자리 가운데 오도록 몸 기준점은 자리보다 조금 앞(거울 쪽)에 (밑동 앉기의 SIT_KNEE 와 같은 셈)
   local.sitting = { chair: i, t: 0, from: [me.x, me.z], to: [cx + CHAIR_SEAT, cz], rot: Math.PI / 2, armed: false };
+  local.salonYaw = 0.35; local.salonPitch = 0.1; // 얼굴을 살짝 비스듬히 앞에서 (옆머리도 보이게)
   salonQuiz.reset();
   $id('salon-panel').classList.remove('hidden');
 }
@@ -3702,6 +3704,7 @@ const input = createInput({
     if (/^skill[1-4]$/.test(name)) { useSlot(Number(name[5]) - 1); return; } // A·S·D·F: 스킬 칸
     if (name === 'skills') { toggleSkillPanel(); return; } // K: 스킬 창
     if (name === 'quests') { toggleQuestPanel(); return; } // J: 퀘스트 창
+    if (name === 'map') { minimap.toggleBig(); return; } // M: 큰 지도 (작은 지도를 눌러도 열림)
     if (name === 'behind') { local.recenter = me.targetRot + Math.PI; return; } // V: 누른 순간 보던 쪽의 등 뒤로 스르르 (그 뒤에 돌아도 따라가지 않음)
     if (name === 'jump') {
       if (onArena) { if (!inAir() && local.hurt <= 0 && !local.crouch) startAct(ANIM.JUMP); return; } // 대결장: 점프만 (공중제비 없음, 앉아서는 못 뜀)
@@ -3866,6 +3869,7 @@ const input = createInput({
   },
   onOrbit(dx, dy) {
     if (local.fitting) { local.fitYaw -= dx * 0.006; local.fitPitch = THREE.MathUtils.clamp(local.fitPitch + dy * 0.004, -0.3, 1.0); return; } // 피팅룸: 나를 둘러 돌려 본다
+    if (local.sitting?.chair !== undefined) { local.salonYaw = THREE.MathUtils.clamp((local.salonYaw ?? 0) - dx * 0.006, -1.4, 1.4); local.salonPitch = THREE.MathUtils.clamp((local.salonPitch ?? 0.12) + dy * 0.004, -0.2, 0.8); return; } // 미용실 의자: 머리 둘레를 돌려 본다 (뒤로는 거울·벽이라 옆까지만)
     if (fpsOn()) { if (performance.now() - fpsMouseAt > 500) fpsTurn(dx, dy); return; } // 1인칭: 마우스는 움직임으로 (위 mousemove), 터치는 끌어서
     const sa = local.act === ANIM.SLING_AIM && local.actLeft > 0 && local.slingAim;
     if (sa) { sa.goal = null; sa.yaw -= dx * SLING.drag; sa.pitch = THREE.MathUtils.clamp(sa.pitch - dy * SLING.drag, SLING.pitchMin, SLING.pitchMax); return; }
@@ -3974,6 +3978,48 @@ function fitCamera() {
   camera.position.copy(FIT_EYE).addScaledVector(fitDir, FIT_DIST);
   camera.lookAt(FIT_EYE);
   const near = Math.max(0.1, FIT_DIST - Math.max(0.35, t) + 0.02);
+  if (Math.abs(camera.near - near) > 1e-3) { camera.near = near; camera.updateProjectionMatrix(); }
+}
+// 미용실 의자에 앉아 있는 동안: 카메라가 거울 쪽(얼굴 앞)으로 스르르 돌아가 얼굴·머리를 가까이 비춘다.
+// 마우스(손가락)로 끌면 머리 둘레를 돌려 본다. 머리는 화면 왼쪽에 두어 오른쪽 머리 하기 창에 가리지 않게
+const SALON_CAM = { dist: 3.4, side: -0.5, ease: 4 }; // 머리에서 떨어진 거리 · 머리를 화면 왼쪽으로 비키는 양 (m) · 따라가는 빠르기
+let salonBlend = 0; // 1 이면 미용실 카메라
+const salonHead = new THREE.Vector3(), salonEye = new THREE.Vector3(), salonLook = new THREE.Vector3(), salonSide = new THREE.Vector3();
+function salonCamera(dt) {
+  const on = local.sitting?.chair !== undefined && inRoom === SALON_LOT && !!me;
+  salonBlend += ((on ? 1 : 0) - salonBlend) * Math.min(1, dt * SALON_CAM.ease);
+  if (salonBlend < 0.001) {
+    if (salonBlend > 0 && !fitBlend && !fpsOn() && camera.near !== 0.5) { camera.near = 0.5; camera.updateProjectionMatrix(); } // 일어나면 보통 시점 그대로
+    salonBlend = 0;
+    return;
+  }
+  const head = me?.villager?.rig?.head;
+  if (head) { head.updateWorldMatrix(true, false); head.getWorldPosition(salonHead); salonHead.y += 0.12; } // 머리 가운데쯤
+  else salonHead.set(me.x, 1.1, me.z);
+  const yaw = local.salonYaw ?? 0, p = local.salonPitch ?? 0.12;
+  // 앉으면 거울(+x)을 보므로 카메라는 +x 쪽(얼굴 앞)에서 머리를 본다. yaw 0 = 정면
+  const dx = Math.cos(yaw) * Math.cos(p), dz = -Math.sin(yaw) * Math.cos(p), dy = Math.sin(p);
+  salonEye.set(salonHead.x + dx * SALON_CAM.dist, salonHead.y + dy * SALON_CAM.dist, salonHead.z + dz * SALON_CAM.dist);
+  salonSide.set(-dz, 0, dx).normalize(); // 카메라에서 본 오른쪽
+  salonLook.copy(salonHead).addScaledVector(salonSide, SALON_CAM.side);
+  if (me?.label) me.label.visible = salonBlend < 0.5; // 앉아 있는 동안 내 이름표는 숨긴다 (얼굴 뒤에 크게 보여서)
+  if (salonBlend > 0.999) { camera.position.copy(salonEye); camera.lookAt(salonLook); }
+  else { // 보통 시점에서 스르르 넘어간다
+    const from = camera.position.clone();
+    const fromLook = from.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(salonEye.distanceTo(from) + SALON_CAM.dist));
+    camera.position.lerpVectors(from, salonEye, salonBlend);
+    camera.lookAt(fromLook.lerp(salonLook, salonBlend));
+  }
+  // 카메라가 방 벽(거울 벽) 바깥에 있으면, 머리 쪽으로 방 안에 들어서는 곳까지는 그리지 않는다 (벽이 가리지 않게, 피팅룸과 같은 방법)
+  const R = SALON_ROOM, lo = [R.x - R.w / 2 + 0.05, R.z - R.d / 2 + 0.05], hi = [R.x + R.w / 2 - SALON_SHELF - 0.05, R.z + R.d / 2 - 0.05]; // 거울 벽 앞 선반까지 넘어서 비춘다
+  const c = camera.position, dir = salonHead.clone().sub(c), len = dir.length();
+  dir.divideScalar(len);
+  let enter = 0;
+  [['x', 0], ['z', 1]].forEach(([a, i]) => {
+    if (c[a] < lo[i] && dir[a] > 1e-4) enter = Math.max(enter, (lo[i] - c[a]) / dir[a]);
+    if (c[a] > hi[i] && dir[a] < -1e-4) enter = Math.max(enter, (hi[i] - c[a]) / dir[a]);
+  });
+  const near = Math.min(Math.max(0.1, enter + 0.05), len - 0.6);
   if (Math.abs(camera.near - near) > 1e-3) { camera.near = near; camera.updateProjectionMatrix(); }
 }
 function fadeScreen() {
@@ -5965,12 +6011,13 @@ function frame() {
   camera.lookAt(normalLook);
   slingCamera(normalLook, realDt); // 새총을 겨누는 동안은 어깨 뒤 조준 시점으로
   fitCamera(); // 피팅룸: 거울 쪽에서 정면으로
+  salonCamera(realDt); // 미용실 의자: 얼굴 앞에서 얼굴·머리를 가까이
   const fps = fpsOn();
   if (me) me.root.visible = !fps; // 1인칭: 내 몸은 안 그린다
   const wantFov = fps ? 70 : fitBlend ? 48 : 38; // 피팅룸: 좁은 칸에서 온몸이 보이게 넓게
   if (Math.abs(camera.fov - wantFov) > 0.01) { // 1인칭은 넓게 보고, 바위에 바짝 붙어도 잘리지 않게 가까이까지 그린다
     camera.fov = wantFov;
-    if (!fitBlend) camera.near = fps ? 0.1 : 0.5; // 피팅룸은 fitCamera 가 정한다
+    if (!fitBlend && !salonBlend) camera.near = fps ? 0.1 : 0.5; // 피팅룸·미용실 의자는 저마다 정한다
     camera.updateProjectionMatrix();
   }
   if (fps) {
@@ -6108,6 +6155,8 @@ function frame() {
   const tex0 = renderer.info.memory.textures;
   const geo0 = renderer.info.memory.geometries;
   clouds.update(now / 1000, camera);
+  buildSites.setLights(weather.tod, weather.dark, realDt); // 밤에 건물 창 불 (영업시간이 끝나면 꺼짐)
+  homes.setLights(weather.tod, weather.dark, realDt); // 집 창 불 (늦은 밤엔 꺼짐)
   weather.update(realDt, now / 1000, (room?.state.tod ?? 3500) / 10000, (onRace ? 'clear' : room?.state.wx) || 'clear', me, camera, inRoom !== 0, room?.state.day ?? 0); // 경주장은 날씨 없이 늘 맑음
   showSky();
   SEASON.mode.value = weather.trees.mode; SEASON.k.value = weather.trees.k; SEASON.snow.value = weather.trees.snow; SEASON.ground.value = weather.trees.ground;
@@ -6146,7 +6195,7 @@ function frame() {
     if (!$id('minimap').classList.contains('hidden')) { // 숨긴 미니맵(던전·집 안)은 그리지 않는다
       mapChars.length = 0;
       for (const [sid, o] of others) if (!onArena || duel.ally(sid)) mapChars.push(o.char); // 대결장: 상대 팀은 미니맵에 안 보인다
-      minimap.draw(me, mapChars, cam.yaw, dots);
+      minimap.draw(me, mapChars, cam.yaw, dots, myLot);
     }
   }
 
