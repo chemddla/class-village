@@ -610,7 +610,7 @@ function showXp(total, prev) {
   if (lv > levelOf(prev).lv) {
     toast(lv === JOB_LEVEL && !myJob ? `🎉 Lv ${lv}! 전직 퀘스트가 열렸어요! 작업대에서 직업 무기를 만들어 봐요`
       : lv === SKILLS.strike.lv && !mySkills.includes('strike') ? `🎉 Lv ${lv}! ${mySkill('strike').name} 스킬 퀘스트가 열렸어요! K를 눌러 봐요`
-        : jobActive(myJob) && lv === SKILLS[jobActive(myJob)].lv ? (() => { const s = SKILLS[jobActive(myJob)]; return `🎉 Lv ${lv}! ${s.icon} ${s.name} 스킬을 배웠어요! ${weaponList(s)}을 들고 ${slotKey(jobActive(myJob)) ? `${slotKey(jobActive(myJob))}를` : 'K 스킬 창에서 칸을 골라'} 눌러 봐요`; })()
+        : jobActive(myJob) && lv === SKILLS[jobActive(myJob)].lv ? (() => { const s = SKILLS[jobActive(myJob)]; return `🎉 Lv ${lv}! ${s.icon} ${s.name} 스킬을 배웠어요! ${eul(weaponList(s))} 들고 ${slotKey(jobActive(myJob)) ? `${slotKey(jobActive(myJob))}를` : 'K 스킬 창에서 칸을 골라'} 눌러 봐요`; })()
         : passiveIds(myJob).some((k) => SKILLS[k].lv === lv && !mySkills.includes(k)) ? (() => { const s = SKILLS[passiveIds(myJob).find((k) => SKILLS[k].lv === lv)]; return `🎉 Lv ${lv}! ${s.icon} ${s.name} 패시브 스킬 퀘스트가 열렸어요! J를 눌러 봐요`; })()
           : lv === JOB2_LEVEL && job2Open(myJob, lv, myJ2) ? `🎉 Lv ${lv}! 2차 전직 퀘스트가 열렸어요! J 퀘스트 창에서 길을 골라 봐요` : `🎉 레벨 업! 이제 Lv ${lv}`);
     FX.burst('star', 14, me.x, me.groundY + 1.6, me.z, { floor: me.groundY, spread: Math.PI, power: 1 });
@@ -2355,14 +2355,16 @@ const WEAPON_NAMES = { club: '몽둥이', woodSword: '목검', dagger: '단검',
 for (const J of Object.values(JOB2)) if (J.tool) WEAPON_NAMES[J.tool] ??= J.toolName ?? J.weapon; // 2차 무기
 // 지팡이 강타는 치지 않고 가만히 기를 모아 마나를 채운다: 마나가 들지 않는다 (가득해도 쓸 수 있다)
 const skillCost = (s, anim) => (anim === ANIM.STRIKE_STAFF ? 0 : s.mp);
-const weaponList = (s) => Object.keys(s.weapons).map((w) => WEAPON_NAMES[w]).join('·');
+// 스킬·패시브 조건은 장비 이름이 아니라 종류로 (목검·돌검 → 한손검, 나무 대검 → 대검)
+const WEAPON_KINDS = { club: '몽둥이', woodSword: '한손검', dagger: '단검', bow: '활', staff: '지팡이', knightSword: '한손검과 방패', twinSword: '쌍검', greatSword: '대검' };
+const weaponList = (s) => Object.keys(s.weapons).map((w) => WEAPON_KINDS[w] ?? WEAPON_NAMES[w]).join('·');
 function useSkill(id) {
   const s = SKILLS[id] && mySkill(id);
   if (!me || !s || s.type !== 'active' || local.hurt > 0) return;
   if (onArena) { toast('🏹 대결장에서는 스킬을 쓸 수 없어요'); return; }
   if (!knowsSkill(id)) { toast(SKILL_QUESTS[id] ? `${eun(s.name)} 아직 배우지 않았어요. 퀘스트(J)를 살펴봐요` : `${eun(s.name)} ${JOBS[s.job].name} Lv ${s.lv}이 되면 저절로 배워요`); return; }
   const anim = s.weapons[TOOLS[local.tool]];
-  if (!anim) { toast(`${eun(s.name)} ${weaponList(s)}을 들어야 쓸 수 있어요`); return; }
+  if (!anim) { toast(`${eun(s.name)} ${eul(weaponList(s))} 들어야 쓸 수 있어요`); return; }
   if ((skillCool[id] ?? 0) > 0) { toast(`${s.name}: ${Math.ceil(skillCool[id])}초 뒤에 다시 쓸 수 있어요`); return; }
   const bow = anim === ANIM.STRIKE_BOW || anim === ANIM.VOLLEY;
   if (local.actLeft > 0) {
@@ -2478,7 +2480,7 @@ function job2TraitCards() {
     return `<div class="skill-card${myJ2 ? '' : ' locked'}">
       <div class="skill-ico">${J.icon}</div>
       <div class="skill-body"><div class="skill-name">${J.trait} <small>${J.name} · Lv ${JOB2_LEVEL}${myJ2 ? ' · 배움' : ' · 아직 못 배움'}</small></div>
-        <div class="skill-desc">${J.traitDesc}</div><div class="skill-meta"><span>${eul(WEAPON_NAMES[J.tool])} 들고 있을 때</span></div>${myJ2 ? '' : `<div class="skill-meta"><span>Lv ${JOB2_LEVEL}에 ${J.name}로 2차 전직하면 저절로 배워요</span></div>`}</div></div>`;
+        <div class="skill-desc">${J.traitDesc}</div><div class="skill-meta"><span>${eul(WEAPON_KINDS[J.tool])} 들고 있을 때</span></div>${myJ2 ? '' : `<div class="skill-meta"><span>Lv ${JOB2_LEVEL}에 ${J.name}로 2차 전직하면 저절로 배워요</span></div>`}</div></div>`;
   });
 }
 
@@ -2719,7 +2721,7 @@ function renderInfo() {
     ${row('방어력', `${ab.def.toFixed(1)} <small>(받는 피해 −${Math.round((1 - defCut(ab.def) * ab.hurt) * 100)}%)</small>`)}
     ${row('치명타 확률', pct(ab.crit))}${row('치명타 피해', `${ab.critMult.toFixed(2)}배`)}
     ${row('빗나감', pct(ab.miss))}${row('다시 구르기까지', `${ab.dodgeCool.toFixed(2)}초`)}
-    ${row('패시브', [...ab.passives.map((ps) => `${ps.icon} ${ps.name} <small>(${ps.effect})</small>`), ...(JOB2[myJ2] ? [`${JOB2[myJ2].icon} ${JOB2[myJ2].trait} <small>(${JOB2[myJ2].traitDesc} · ${eul(WEAPON_NAMES[JOB2[myJ2].tool])} 들고 있을 때)</small>`] : [])].join('<br>') || `<small>${myJob ? `Lv ${PASSIVE_LV}·25 스킬 퀘스트로 배워요` : `전직한 뒤 Lv ${PASSIVE_LV}·25 스킬 퀘스트로 배워요`}</small>`)}${JOB2[myJ2]?.tool && JOB2[myJ2].traitReady ? row(`공격력 (${WEAPON_NAMES[JOB2[myJ2].tool]})`, `${atkOf(true, JOB2[myJ2].tool).toFixed(1)} <small>(+${weaponAtk(JOB2[myJ2].tool)} · 한 대 ×${WEAPON_MULT[JOB2[myJ2].tool]})</small>`) : ''}${ab.eva ? row('회피율', pct(ab.eva)) : ''}
+    ${row('패시브', [...ab.passives.map((ps) => `${ps.icon} ${ps.name} <small>(${ps.effect})</small>`), ...(JOB2[myJ2] ? [`${JOB2[myJ2].icon} ${JOB2[myJ2].trait} <small>(${JOB2[myJ2].traitDesc} · ${eul(WEAPON_KINDS[JOB2[myJ2].tool])} 들고 있을 때)</small>`] : [])].join('<br>') || `<small>${myJob ? `Lv ${PASSIVE_LV}·25 스킬 퀘스트로 배워요` : `전직한 뒤 Lv ${PASSIVE_LV}·25 스킬 퀘스트로 배워요`}</small>`)}${JOB2[myJ2]?.tool && JOB2[myJ2].traitReady ? row(`공격력 (${WEAPON_NAMES[JOB2[myJ2].tool]})`, `${atkOf(true, JOB2[myJ2].tool).toFixed(1)} <small>(+${weaponAtk(JOB2[myJ2].tool)} · 한 대 ×${WEAPON_MULT[JOB2[myJ2].tool]})</small>`) : ''}${ab.eva ? row('회피율', pct(ab.eva)) : ''}
     <h4>생활</h4>
     ${row('🐟 낚은 물고기', caught(FISH))}${row('🦋 잡은 곤충', caught(BUGS))}`;
 }
