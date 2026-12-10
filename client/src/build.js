@@ -6,13 +6,14 @@ import { PLOTS, riverCenterZ, RIVER_HALF_WIDTH, BRIDGE, MONSTERS, XP } from '../
 import {
   ageOf, BUILDINGS, stepNames, buildLevel, MATS, CRAFTED, BUILD_REACH, siteStep, countMat, signOf, builtAge, canBuild, bridgeX, BRIDGE_PLOTS, waitText, GROW, ranchMax, ranchKinds, opensOf, WOOD_LEVELS,
 } from '../../shared/ages.js';
-import { paint, vertexColorToon, addOutline, toon, basic, TIME } from './materials.js';
+import { paint, vertexColorToon, litToon, addOutline, toon, basic, TIME } from './materials.js';
+import { HOURS, openAt } from '../../shared/weather.js';
 
 // ── 모양 ──
 const C = {
   log: 0x9a6a45, logDark: 0x7d5434, logEnd: 0xe3b87f, thatch: 0xd9b35a, thatchDark: 0xc49a45, dirt: 0xc9a77a,
   stone: 0xb3ada2, stoneDark: 0x948d82, plank: 0xd9a86c, plankDark: 0xc08c52, tile: 0x9a4f3c, tileDark: 0x7e3e2f,
-  window: 0x9fd3e6, door: 0x6b4630, fire: 0xffa23a, leaf: 0x7fbf5a, cloth: 0xe86f5a, cloth2: 0xfff1d6, rope: 0xcdb48a,
+  window: 0x9fd3e6, water: 0x9ed4e8, door: 0x6b4630, fire: 0xffa23a, leaf: 0x7fbf5a, cloth: 0xe86f5a, cloth2: 0xfff1d6, rope: 0xcdb48a,
 };
 const box = (w, h, d, x, y, z, color, ry = 0) => paint(new THREE.BoxGeometry(w, h, d).rotateY(ry).translate(x, y, z), color);
 const cyl = (r, h, x, y, z, color, { rx = 0, rz = 0, ry = 0, seg = 8, r2 = r } = {}) =>
@@ -523,9 +524,9 @@ function building(id, age, W, D, lv = 5) {
       }
     }
     const tx = W / 2 - 1.4, tz = -D / 2 + 0.8;
-    if (!wood) parts.push(box(1.6, 0.35, 0.5, tx, 0.18, tz, C.stone), box(1.4, 0.05, 0.35, tx, 0.34, tz, C.window));
+    if (!wood) parts.push(box(1.6, 0.35, 0.5, tx, 0.18, tz, C.stone), box(1.4, 0.05, 0.35, tx, 0.34, tz, C.water));
     else if (lv >= 2) { // 판자 여물통: 다리 위 판자 통 + 물
-      parts.push(box(1.6, 0.32, 0.5, tx, 0.36, tz, C.plankDark), box(1.46, 0.04, 0.36, tx, 0.5, tz, C.window));
+      parts.push(box(1.6, 0.32, 0.5, tx, 0.36, tz, C.plankDark), box(1.46, 0.04, 0.36, tx, 0.5, tz, C.water));
       for (const f of [-1, 1]) parts.push(box(0.12, 0.22, 0.56, tx + f * 0.65, 0.11, tz, C.logDark));
       parts.push(box(1.62, 0.03, 0.02, tx, 0.36, tz + 0.26, 0x9c6b40));
     }
@@ -549,7 +550,7 @@ function building(id, age, W, D, lv = 5) {
     }
     if (wood && lv >= 5) {
       flowerBox(parts, -2.2, 0.1, D / 2 - 0.4, 1.2);
-      barrel(parts, tx + 1.1, 0, tz + 0.2, 0.26, 0.6, C.window);
+      barrel(parts, tx + 1.1, 0, tz + 0.2, 0.26, 0.6, C.water);
       for (const [dx, dz] of [[0, 0], [0.38, 0.12]]) parts.push(paint(new THREE.IcosahedronGeometry(0.24, 1).scale(1, 1.25, 0.85).translate(tx - 1.2 + dx, 0.28, tz + 0.2 + dz), 0xd9c08a), cyl(0.06, 0.08, tx - 1.2 + dx, 0.6, tz + 0.2 + dz, C.rope)); // 사료 자루
     }
     return parts;
@@ -651,7 +652,7 @@ function building(id, age, W, D, lv = 5) {
       }
       if (lv >= 5) { // 발판 위 장작더미 · 물통
         for (let r = 0; r < 2; r++) for (let i = 0; i < 3 - r; i++) parts.push(cyl(0.1, 0.7, -1.15 + (i + r * 0.5) * 0.22, top + 0.16 + r * 0.18, -1.1, i % 2 ? C.log : 0x8a5d3c, { rx: Math.PI / 2 }));
-        barrel(parts, 1.1, top + 0.06, -1.1, 0.22, 0.5, C.window);
+        barrel(parts, 1.1, top + 0.06, -1.1, 0.22, 0.5, C.water);
       }
       return parts;
     }
@@ -872,7 +873,7 @@ function building(id, age, W, D, lv = 5) {
       const bx = -bw / 2 + 0.4, bz = front + 1.5;
       parts.push(paint(new THREE.CylinderGeometry(0.06, 0.24, 0.55, 6).rotateX(Math.PI / 2).scale(1, 0.4, 1).translate(bx + 0.62, 0.42, bz - 0.55), 0x7a4a2a)); // 풀무 (가죽)
       parts.push(cyl(0.025, 0.4, bx + 0.62, 0.42, bz - 0.15, C.logDark, { rx: Math.PI / 2 }));
-      barrel(parts, -bw / 2 - 0.5, 0, front - 0.25, 0.28, 0.65, C.window);
+      barrel(parts, -bw / 2 - 0.5, 0, front - 0.25, 0.28, 0.65, C.water);
     }
   } else if (id === 'townhall') {
     const rise = Math.min(2.6, bd * 0.42);
@@ -1171,7 +1172,17 @@ export function createBuildSites(scene) {
   const group = new THREE.Group();
   scene.add(group);
   const meshes = new Map(); // 건물 id → { key, mesh }
+  const mats = new Map(); // 건물 id → 밤에 창 불이 켜지는 재질 (불 세기는 setLights 가 정한다)
+  const matOf = (id) => { if (!mats.has(id)) mats.set(id, litToon()); return mats.get(id); };
   return {
+    // 매 장면: 어두운 정도(dark 0~1)와 하루 자리(tod)로 건물마다 창 불을 켜고 끈다 (영업시간 HOURS 밖이면 꺼짐, 스르르)
+    setLights(tod, dark, dt) {
+      for (const [id, m] of mats) {
+        const want = HOURS[id] && openAt(HOURS[id], tod) ? dark : 0;
+        const lit = m.userData.lit;
+        lit.value += Math.max(-dt * 0.8, Math.min(dt * 0.8, want - lit.value));
+      }
+    },
     // 서버 상태가 바뀌면: 모습이 달라진 터만 다시 만든다
     update(v) {
       for (const p of PLOTS) {
@@ -1185,7 +1196,7 @@ export function createBuildSites(scene) {
         let mesh = null;
         if (parts.length) {
           const geo = mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
-          mesh = addOutline(new THREE.Mesh(geo, vertexColorToon), 0.025);
+          mesh = addOutline(new THREE.Mesh(geo, matOf(p.id)), 0.025);
           group.add(mesh);
         }
         const fxg = parts.fx?.length ? makeFx(parts.fx) : null; // 움직이는 불·연기

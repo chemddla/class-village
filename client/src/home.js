@@ -7,7 +7,8 @@ import { PARTS, FURNITURE, TREES, HOUSE_ITEMS, COLS, ROWS, craftCost, craftPrice
 import { makeLabel } from './label.js';
 import { itemName, LACK } from '../../shared/shop.js';
 import { fmtC } from './shop.js';
-import { paint, vertexColorToon, addOutline } from './materials.js';
+import { paint, vertexColorToon, litToon, addOutline } from './materials.js';
+import { HOME_HOURS, openAt } from '../../shared/weather.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
@@ -351,8 +352,18 @@ export function createHomes(scene) {
   const meshes = new Map(); // 집 터 → 메시
   const signs = new Map(); // 집 터 → 문 표지 (이름 · 열림/있을 때만/닫힘). 문패가 있으면 문패 위, 없으면 문 앞
   const labels = [];
+  const mats = new Map(); // 집 터 → 밤에 창 불이 켜지는 재질
   return {
     group,
+    // 매 장면: 해질녘부터 늦은 밤까지 창에 불 (집마다 조금씩 늦게·일찍 끈다)
+    setLights(tod, dark, dt) {
+      for (const [lot, m] of mats) {
+        const k = ((lot * 0.377) % 1) * 0.06 - 0.03; // 집마다 다르게
+        const want = openAt([HOME_HOURS[0] + k, HOME_HOURS[1] + k], tod) ? dark : 0;
+        const lit = m.userData.lit;
+        lit.value += Math.max(-dt * 0.8, Math.min(dt * 0.8, want - lit.value));
+      }
+    },
     labels, // userData.base 를 둥근 지평선에 맞춰 main.js 가 옮긴다
     set(lot, home, name = '') {
       const old = meshes.get(lot);
@@ -370,7 +381,8 @@ export function createHomes(scene) {
       }
       const g = homeGeometry(lot, home);
       if (!g) return;
-      const m = new THREE.Mesh(g, vertexColorToon);
+      if (!mats.has(lot)) mats.set(lot, litToon());
+      const m = new THREE.Mesh(g, mats.get(lot));
       m.frustumCulled = false; // 둥근 지평선 셰이더가 내려 그리는 만큼 상자가 어긋나 잘리지 않게 (집은 30채뿐)
       group.add(addOutline(m, 0.02));
       meshes.set(lot, m);
