@@ -28,3 +28,17 @@ assert.equal(weaponAtk('woodSword'), 0);
 assert.equal(weaponAtk('woodSword', ['woodSword']), 9);
 assert.equal(weaponAtk('axe', ['axe']), 0); // 돌 생활 도구는 공격력이 없다
 console.log('shop.check ok');
+
+// 약제소 물약: 재료가 모두 있는 묶음 · 약제소 레벨로 열림 · 공사 안내에 Lv1~10 하나씩
+{
+  const { POTIONS, RECIPE_BY_ID: R } = await import('./shop.js');
+  const { MATS, BUILDINGS } = await import('./ages.js');
+  for (const r of POTIONS) for (const m of Object.keys(r.cost)) assert.ok(MATS[m], `${r.id} 재료 ${m}`);
+  assert.deepEqual(POTIONS.map((r) => r.lv), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.ok(BUILDINGS.pharmacy.ages.every((a) => a.opens.length === 5), '약제소 Lv 마다 물약 안내');
+  const bag = new Map([['peach', 5], [Object.keys((await import('./world.js')).FLOWER_BY_ID)[0], 5]]);
+  assert.match(cannotMake(R.potHp1, { bag, own: [], lv: 1, smith: 0 }), /약제소가 Lv1이/);
+  assert.equal(cannotMake(R.potHp1, { bag, own: [], lv: 1, smith: 1 }), '');
+  assert.match(cannotMake(R.potMp1, { bag, own: [], lv: 1, smith: 2 }), /솜털/);
+}
+console.log('shop.check: potions ok');

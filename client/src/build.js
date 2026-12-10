@@ -786,6 +786,29 @@ function building(id, age, W, D, lv = 5) {
       parts.push(box(1.0, 0.02, 0.5, 0, 0.01, front + 0.45, PINK));
     }
     wins = []; lamps = [-0.85, 0.85]; lampZ = front + 0.75;
+  } else if (id === 'pharmacy') { // 약제소: 연두 통나무 벽 + 짙은 초록 박공지붕 · 문 옆 약초 다발 · Lv2 물약 병 간판 · Lv3 문 양옆 약초 화분·물약 선반
+    const rise = Math.min(1.6, bw * 0.36);
+    if (stone) plankWalls(parts, bw, bd, H, { wall: 0xdcefd2, line: 0xb9d6a8 });
+    else { stoneBase(parts, bw + 0.5, bd + 0.5, 1.1); logWalls(parts, bw, bd, H, { a: 0x9fbf7a, b: 0xb8d494 }); }
+    const t = [];
+    gableRoof(t, bd, bw, H, rise, stone ? 0x4f8a5a : 0x4a7a3a, stone ? 0x3f7549 : 0x3d672f, stone ? 0xdcefd2 : 0xb8d494, wood ? { lines: 0x3d672f, alt: 0x5a8a48, ridge: 0x2f5224, fillLine: 0x8fae6a, step: 0.36 } : {});
+    parts.push(...moved(t, { ry: Math.PI / 2 }));
+    // 문 오른쪽 벽에 거꾸로 매단 약초 다발 셋
+    [0x6fae4a, 0x9a7ad0, 0xd9b84a].forEach((c, k) => {
+      const x = 1.0 + k * 0.28;
+      parts.push(cyl(0.012, 0.25, x, H - 0.45, front + 0.06, C.logDark), paint(new THREE.ConeGeometry(0.09, 0.3, 7).rotateX(Math.PI).translate(x, H - 0.72, front + 0.08), c));
+    });
+    if (f2) { // 문 위 간판: 판자 + 둥근 물약 병 (목 · 코르크 · 빨간 물약)
+      const y = H + 0.3, z = front + 0.1;
+      parts.push(box(1.0, 0.5, 0.06, 0, y, z, C.plank), box(1.1, 0.06, 0.08, 0, y + 0.26, z + 0.01, C.logDark), box(1.1, 0.06, 0.08, 0, y - 0.26, z + 0.01, C.logDark));
+      parts.push(ball(0.15, 0, y - 0.05, z + 0.07, 0xe8384a), cyl(0.05, 0.12, 0, y + 0.14, z + 0.07, 0xcfeaf3), cyl(0.055, 0.06, 0, y + 0.22, z + 0.07, 0xa8784a));
+    }
+    if (f3) for (const sx of [-1, 1]) { // 문 양옆: 약초 화분 + 작은 물약 병 둘
+      const x = sx * 1.55;
+      parts.push(cyl(0.15, 0.3, x, 0.15, front + 0.45, 0xc97a4f, { r2: 0.2, seg: 10 }), ball(0.2, x, 0.42, front + 0.45, 0x5f9a3e));
+      [0x6ba8ff, 0xb66bff].forEach((c, k) => parts.push(ball(0.07, x + sx * 0.32, 0.08, front + 0.3 + k * 0.2, c)));
+    }
+    wins = []; lamps = [-0.85];
   } else if (id === 'salon') { // 미용실: 분홍 통나무 벽 + 박공지붕 · 문 옆 빙글 기둥 (빨강·흰색·파랑 줄) · Lv2 가위 간판 · Lv3 창 · Lv4 등불·꽃상자
     const rise = Math.min(1.6, bw * 0.36);
     if (stone) plankWalls(parts, bw, bd, H, { wall: 0xf4d0d8, line: 0xe2aebb });

@@ -7,7 +7,7 @@ import {
   TOOLS, FISH_BY_ID, BUG_BY_ID, WOOD_BY_ID, STONE_BY_ID, FOSSIL_BY_ID, FLOWER_BY_ID, MUSH_BY_ID, SEED_BY_ID, SEEDS, FRUIT_NAMES, SHOP_COUNTER, WORKBENCH,
   JOBS, JOB_LEVEL, BAG_MAX, MONSTERS, STONE_UP,
 } from './world.js';
-import { MATS, countMat, petOf } from './ages.js';
+import { MATS, countMat, petOf, BUILDINGS } from './ages.js';
 import { LOOT_BY_ID } from './loot.js';
 import { houseItem } from './house.js';
 
@@ -43,7 +43,7 @@ export function sellLevel(id) {
 // 팔 수 없는 까닭 (팔 수 있으면 ''): shopLv = 상점 건물 레벨
 export const cannotSell = (id, shopLv) => (shopLv < sellLevel(id) ? `상점이 ${lvGa(sellLevel(id))} 되면 팔 수 있어요` : '');
 // 가방 물건 이름
-export const itemName = (id) => (id === 'woodnet' ? '나무 그물' : petOf(id) ? `${MONSTERS[petOf(id).kind].name} Lv${petOf(id).lv}` : null) ?? FISH_BY_ID[id]?.name ?? BUG_BY_ID[id]?.name ?? WOOD_BY_ID[id]?.name ?? STONE_BY_ID[id]?.name
+export const itemName = (id) => (id === 'woodnet' ? '나무 그물' : POTION_BY_ID[id] ? POTION_BY_ID[id].name : petOf(id) ? `${MONSTERS[petOf(id).kind].name} Lv${petOf(id).lv}` : null) ?? FISH_BY_ID[id]?.name ?? BUG_BY_ID[id]?.name ?? WOOD_BY_ID[id]?.name ?? STONE_BY_ID[id]?.name
   ?? FOSSIL_BY_ID[id]?.name ?? LOOT_BY_ID[id]?.name ?? FLOWER_BY_ID[id]?.name ?? MUSH_BY_ID[id]?.name ?? SEED_BY_ID[id]?.name ?? FRUIT_NAMES[id] ?? houseItem(id)?.name ?? id;
 
 // 상점에서 사는 것: 꽃씨뿐 (도구는 팔지 않는다. 도구·무기는 모두 작업장 터의 작업대에서 만든다)
@@ -91,7 +91,28 @@ export const RECIPES = [
   { id: 'bag6', bag: 6, slots: 5, name: '곰털 배낭 Lv6', lv: 5, minLv: 12, price: 800, cost: { bearfur: 6, hardwood: 6, peachwood: 10, spring: 8 }, note: '애기곰의 털로 짠 푹신한 배낭이에요. 가방 칸이 5칸 더 늘어요' },
   { id: 'bag7', bag: 7, slots: 5, name: '곰발톱 탐험 배낭 Lv7', lv: 5, minLv: 18, price: 1500, cost: { bearclaw: 3, bearfur: 10, oldwood: 2, whisker: 8 }, note: '애기곰의 발톱으로 단단히 여민 탐험 배낭이에요. 가방 칸이 5칸 더 늘어요' },
 ].filter((r) => !r.tool || TOOLS.includes(r.tool));
-export const RECIPE_BY_ID = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
+
+// 약제소 약제대에서 만드는 회복 물약 (가방에 드는 1회용 stock · pharm: 작업장이 아니라 약제소 레벨로 열린다)
+// 가방(I)에서 누르면 마셔서 hp·mp 만큼 찬다 (FULL = 가득). 마신 뒤 POTION_CD 동안은 다른 물약을 못 마신다
+export const FULL = 9999;
+export const POTION_CD = 3000;
+export const POTIONS = [
+  { id: 'potHp1', lv: 1, name: '작은 체력 물약', color: '#ff6b6b', hp: 60, price: 10, cost: { fruit: 2, flower: 1 } },
+  { id: 'potMp1', lv: 2, name: '작은 마나 물약', color: '#6ba8ff', mp: 40, price: 15, cost: { flower: 2, fluff: 1 } },
+  { id: 'potHp2', lv: 3, name: '체력 물약', color: '#e8384a', hp: 150, price: 30, cost: { fruit: 3, flower: 2, crayon: 1 } },
+  { id: 'potMp2', lv: 4, name: '마나 물약', color: '#3d7fe8', mp: 100, price: 40, cost: { flower: 3, spring: 1, bug: 1 } },
+  { id: 'potAll1', lv: 5, name: '활력 물약', color: '#b66bff', hp: 150, mp: 100, price: 60, cost: { fruit: 4, flower: 3, feather: 2 } },
+  { id: 'potHp3', lv: 6, name: '도토리 체력 물약', color: '#c0392b', hp: 400, price: 80, cost: { acorn: 3, mush: 2 } },
+  { id: 'potMp3', lv: 7, name: '버섯 마나 물약', color: '#2457c5', mp: 250, price: 100, cost: { mush: 3, spore: 1 } },
+  { id: 'potAll2', lv: 8, name: '이끼 회복 물약', color: '#6f9a3a', hp: 400, mp: 250, price: 150, cost: { acorn: 3, mush: 3, moss: 2 } },
+  { id: 'potFull', lv: 9, name: '빛버섯 큰 회복 물약', color: '#d8f060', hp: FULL, mp: FULL, price: 250, cost: { glowmush: 2, glow: 1, acorn: 3 } },
+  { id: 'potGold', lv: 10, name: '황금 도토리 물약', color: '#e8b040', hp: FULL, mp: FULL, n: 3, price: 500, cost: { goldacorn: 1, glowmush: 3, acorn: 5 } },
+].map((r) => ({ ...r, stock: r.id, pharm: true, n: r.n ?? 1,
+  note: `마시면 ${[r.hp && `체력 ${r.hp >= FULL ? '가득' : `+${r.hp}`}`, r.mp && `마나 ${r.mp >= FULL ? '가득' : `+${r.mp}`}`].filter(Boolean).join(' · ')}${r.n > 1 ? ` · 한 번에 ${r.n}병` : ''}. 가방(I)에서 눌러 마셔요` }));
+export const POTION_BY_ID = Object.fromEntries(POTIONS.map((r) => [r.id, r]));
+// 약제소 레벨마다 열리는 물약을 공사 창 안내에 적는다
+POTIONS.forEach((r) => { const a = BUILDINGS.pharmacy.ages[Math.floor((r.lv - 1) / 5)]; (a.opens ??= []).push(`약제대: ${r.name} 만들기`); });
+export const RECIPE_BY_ID = Object.fromEntries([...RECIPES, ...POTIONS].map((r) => [r.id, r]));
 // 가방 칸: 물건 한 종류가 한 칸 (한 칸에 BAG_MAX 개까지). 처음 BAG_SLOTS 칸, 가방 Lv(bl) 마다 늘어난다. 도구는 칸을 쓰지 않는다
 export const BAG_SLOTS = 20;
 export const BAG_INF = 255; // 테스트 서버 /teacher 로 받는 끝없는 가방 (Player.bl 이 이 값이면 칸 제한 없음)
@@ -117,7 +138,7 @@ export const costText = (cost) => Object.entries(cost).map(([m, n]) => `${MATS[m
 export const makePrice = (r, shopLv = 0) => (shopLv >= 1 ? r.price ?? 0 : 0);
 // 만들 수 없는 까닭 (만들 수 있으면 ''): { bag, own, lv: 학생 레벨, job, smith: 작업장 건물 레벨 0~5, shop: 상점 레벨, money: 가진 C }
 // 작업장 Lv1(흔들어 모은 목재로 짓는다)에 도끼·곡괭이·몽둥이. 나머지는 반이 재료를 모아 작업장 레벨을 올려야 하나씩 열린다
-export const needSmith = (r) => `작업장이 ${lvGa(r.lv)} 되면 만들 수 있어요`;
+export const needSmith = (r) => `${r.pharm ? '약제소가' : '작업장이'} ${lvGa(r.lv)} 되면 만들 수 있어요`;
 export function cannotMake(r, { bag, own, lv, job, smith = 0, shop = 0, money = 0, bl = 0, up = [] }) {
   if (r.tool && own.includes(r.tool)) return up.includes(r.tool) ? `${eul(STONE_UP[r.tool].name)} 가지고 있어요` : '이미 가지고 있어요';
   if (r.up && up.includes(r.up)) return '이미 가지고 있어요';

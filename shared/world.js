@@ -98,7 +98,9 @@ export const LIFE_SPOTS = []; // 광장 가운데 체험용 나무는 없앴다 
 // 과일 나무 종류. 마을마다 '주된 과일' 하나가 정해져 마을 과일나무에 열린다 (다른 과일은 나중에 상점에서 산다)
 export const FRUITS = ['peach', 'apple', 'orange', 'pear'];
 export const FRUIT_NAMES = { peach: '복숭아', apple: '사과', orange: '오렌지', pear: '배', acorn: '도토리' };
-export const FRUIT_HEAL = 30; // 과일 하나를 먹으면 차는 체력
+// 과일 하나를 먹으면 차는 체력·마나 (과일마다 다르다: 오렌지는 마나, 배는 둘 다)
+export const FRUIT_HEAL = { peach: { hp: 40 }, apple: { hp: 30 }, orange: { mp: 30 }, pear: { hp: 20, mp: 20 }, acorn: { hp: 15 } };
+export const fruitHealText = (f) => [FRUIT_HEAL[f].hp && `체력 +${FRUIT_HEAL[f].hp}`, FRUIT_HEAL[f].mp && `마나 +${FRUIT_HEAL[f].mp}`].filter(Boolean).join(' · ');
 export const VILLAGE_FRUIT = 'peach'; // 마을 과일나무에 열리는 과일
 export const FIELD_FRUIT = 'apple'; // 들판 과일나무에 열리는 과일
 export const FOREST_FRUIT = 'acorn'; // 깊은 숲 참나무에 열리는 도토리 (FRUITS 에는 넣지 않는다: 선물 상자·심기·1시대 과일 재료에 안 나오게. 먹을 수는 있다)
@@ -752,6 +754,7 @@ export const PLOTS = [
   // (터 안에 든 나무·바위는 아래에서 터 밖으로 밀어낸다)
   { id: 'salon', name: '미용실 터', x: -6.5, z: -18.5, w: 8, d: 6, door: 'e', signDx: 2.2, late: true }, // 북쪽 다리 건너 왼쪽: 큰길을 사이에 두고 옷가게와 마주 본다 · 표지판은 문 옆에
   { id: 'clothes', name: '옷가게 터', x: 7.5, z: -15.5, w: 8, d: 6, door: 'w', signDx: 2.2, late: true }, // 북쪽 다리 건너 바로 오른쪽 (북쪽 큰길 옆): 길을 따라 올라가며 쇼윈도가 보인다
+  { id: 'pharmacy', name: '약제소 터', x: 16, z: 9, w: 8, d: 6, door: 'n', late: true }, // 동쪽 큰길 남쪽, 작업장 맞은편 (가구 공방과 광장을 사이에 두고 마주 본다) · 회복 물약을 만든다 (shared/shop.js POTIONS)
 ];
 // 표지판 자리: 터의 길 쪽 가장자리 가운데에서 0.2m 바깥 · 판이 길게 놓이는 방향 (ax, az) · 바깥 방향 (nx, nz)
 // signDx: 표지판을 가장자리를 따라 옆으로 비켜 세우는 거리 (다리처럼 길 한가운데를 막으면 안 될 때)
@@ -777,6 +780,8 @@ export const WORKBENCH = { x: 18.8, z: 0.3, name: '작업대' };
 export const FURN_BENCH = { x: -13.2, z: 6.2, name: '공방 작업대' };
 // 마을회관 꾸미기 작업대: 마을회관이 Lv1 로 서면 생겨 마을 꾸밈(의자·가로등 …)을 만든다 (shared/decor.js). 남쪽 큰길 서쪽, 마을회관 터 동쪽 가장자리 바깥
 export const DECOR_BENCH = { x: -2.35, z: 27.2, name: '꾸미기 작업대' };
+// 약제소 약제대: 약제소가 Lv1 로 서면 생겨 회복 물약을 만든다 (shared/shop.js POTIONS). 가구 공방 작업대와 광장을 사이에 둔 거울 자리
+export const PHARM_BENCH = { x: 13.2, z: 6.2, name: '약제대' };
 
 // 집 터 30칸 (주택 마을): 동서로 난 길 세 줄(1·2·3번 길) 양쪽에 5칸씩. 한 칸 7m × 6.5m, 문은 길 쪽
 // 번호: 1번 길 북쪽 1~5 · 남쪽 6~10 · 2번 길 북쪽 11~15 · 남쪽 16~20 · 3번 길 북쪽 21~25 · 남쪽 26~30 (동쪽 → 서쪽)

@@ -31,7 +31,7 @@ import { inDungeon, dgMobOf, dgSlot, forestOpen, dgClearBit, DG_DIFFS, dgArrive,
 import { FOREST_DEEP, FOREST_POND } from '../shared/forest.js';
 import { inArena, duelSlot } from '../shared/duel.js';
 import { PARTY_SHARE } from '../shared/party.js';
-import { MONEY_MAX, ownList, ownText, bagRoom, BAG_INF } from '../shared/shop.js';
+import { MONEY_MAX, ownList, ownText, bagRoom, BAG_INF, POTION_BY_ID, POTION_CD } from '../shared/shop.js';
 import { rollLoot, LOOT, bossExtraLoot, dgBoxId, dgBoxDiff, dgBoxKind, rollDgBox } from '../shared/loot.js';
 import { BUILDINGS, ALWAYS_OPEN, WOOD_LEVELS, cleanVillage, onNewBridge, standing, inBuilt, CRAFTED } from '../shared/ages.js';
 import * as classes from './classes.js';
@@ -976,10 +976,12 @@ class VillageRoom extends Room {
     // 과일 먹기: [과일 이름]. 가방에서 하나 뺀다 (체력은 화면이 세므로 화면이 채운다)
     this.onMessage('eat', (client, item) => {
       const p = this.state.players.get(client.sessionId);
-      if (!p || !(FRUITS.includes(item) || item === FOREST_FRUIT) || !(p.bag.get(item) > 0)) return; // 도토리도 먹을 수 있다
+      const pot = typeof item === 'string' && Object.hasOwn(POTION_BY_ID, item); // 약제소 물약도 같은 길로 마신다
+      if (!p || !(FRUITS.includes(item) || item === FOREST_FRUIT || pot) || !(p.bag.get(item) > 0)) return; // 도토리도 먹을 수 있다
       const now = Date.now();
       if (now - (client.userData?.eatAt ?? 0) < 400) return;
-      client.userData = { ...client.userData, eatAt: now };
+      if (pot && now - (client.userData?.drinkAt ?? 0) < POTION_CD - 300) return; // 물약은 한동안 한 병만 (화면과 조금 어긋나도 되게 여유)
+      client.userData = { ...client.userData, eatAt: now, ...(pot ? { drinkAt: now } : {}) };
       const n = p.bag.get(item) - 1;
       if (n > 0) p.bag.set(item, n); else p.bag.delete(item);
     });
@@ -1251,6 +1253,7 @@ class VillageRoom extends Room {
         p.bl = BAG_INF;
         for (const { id } of [...WOODS, ...STONES, ...LOOT, ...CRAFTED, ...MUSHROOMS, ...FISH.filter((f) => f.where === 'creek'), ...BUGS.filter((b) => b.forest)]) p.bag.set(id, BAG_MAX);
         p.bag.set(FOREST_FRUIT, BAG_MAX); // 깊은 숲 재료도 (건물 Lv6~10 공사 시험)
+        for (const id of [...FRUITS, ...FLOWER_ITEMS.map((f) => f.id), ...BUGS.filter((b) => !b.forest).map((b) => b.id)]) p.bag.set(id, BAG_MAX); // 과일·꽃·곤충 (약제소 물약 시험)
         return;
       }
       const townCmd = FREE_LOOK && t.match(/^\/town (\d+)$/);
