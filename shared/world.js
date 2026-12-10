@@ -1933,14 +1933,17 @@ export const GIFT_REWARDS = [
     { weight: 10, items: seeds('blue'), n: [1, 1] },
   ],
 ];
-export function rollGift(tier = 0, rand = Math.random) {
+// hall: 마을회관 레벨 (0~10). 레벨마다 상자 안 돈·개수가 giftHall 배로 늘어난다
+export function rollGift(tier = 0, rand = Math.random, hall = 0) {
   const list = GIFT_REWARDS[tier] ?? GIFT_REWARDS[0];
   let r = rand() * list.reduce((a, g) => a + g.weight, 0);
   const g = list.find((x) => (r -= x.weight) < 0) ?? list[0];
   const [lo, hi] = g.money ?? g.n;
-  const n = (lo + Math.floor(rand() * (hi - lo + 1))) * GIFT_BONUS;
+  const n = (lo + Math.floor(rand() * (hi - lo + 1))) * GIFT_BONUS * giftHall(hall);
   if (g.money) return { kind: 'money', item: 'C', n: Math.round(n / 10) * 10 };
-  return { kind: 'item', item: g.items[Math.floor(rand() * g.items.length)], n };
+  return { kind: 'item', item: g.items[Math.floor(rand() * g.items.length)], n: Math.round(n) };
 }
+// 마을회관 레벨에 비례한 선물 배수: Lv0 ×1 · Lv5 ×2 · Lv10 ×3
+export const giftHall = (hall = 0) => (5 + Math.max(0, hall)) / 5; // 나눗셈으로: 1 + 3 * 0.2 는 1.6000000000000001 로 보인다
 // 풍선이 드물게 뜨는 만큼 상자 하나에 든 것(돈·개수)을 GIFT_REWARDS 의 이만큼 배로 준다
 export const GIFT_BONUS = 2;

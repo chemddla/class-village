@@ -5,7 +5,7 @@ import {
   ANIM, COLORS, TOOLS, STONE_UP, weaponAtk, mergeLook, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
   ARROW, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, dgGateOf, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FOREST_FRUIT, FRUIT_NAMES, FRUIT_HEAL, fruitHealText, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, statsOf, abilitiesOf, defCut, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, swingAs, JOB2_TOOL, JOB2_SKILLS,
   SKILLS, SKILL_TYPES, SKILL_QUESTS, PASSIVE_LV, passiveId, passiveIds, skillOf, strikeQuest, inStrike, inWhirl, inGale, knowsSkill as knowsSkillOf, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, MUSHROOMS, MUSH_BY_ID, flowerSpotItem, PICK_FLOWER_REACH, FLOWERS_GONE, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
-  BUILT_HOOK, BRIDGE, RIVER_HALF_WIDTH, riverCenterZ, GIFT_TIERS, giftTier, PLOTS, FURN_BENCH, PHARM_BENCH, HOUSE_LOTS, HOUSE_LOT, FIELD, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
+  BUILT_HOOK, BRIDGE, RIVER_HALF_WIDTH, riverCenterZ, GIFT_TIERS, giftTier, giftHall, PLOTS, FURN_BENCH, PHARM_BENCH, HOUSE_LOTS, HOUSE_LOT, FIELD, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
 } from '../../shared/world.js';
 import { BUILDINGS, CRAFTED, CRAFT_BY_ID, onNewBridge, BRIDGE_PLOTS, bridgeX, builtAge, inBuilt, ageOf, opensOf, WOOD_LEVELS, BUILD_REACH, signOf, buildLevel, standing, petOf, petKey, NET_HP, inRanch, ranchSpot, ranchDropOf } from '../../shared/ages.js';
 import { createBuildSites, renderBuildPanel, renderProgress, nearSite } from './build.js';
@@ -2221,7 +2221,7 @@ function renderShop() {
   if (shopOpen === 'shop') renderShopPanel(shopPanel, { tab: shopTab, bag, money, own: ownTools, shopLv: buildLevel(villageBuild, 'shop'), send, setTab: (t) => { shopTab = t; renderShop(); } });
   else if (shopOpen === 'deco') renderDecoPanel(shopPanel, { lot: myLot, home: homeList.get(myLot)?.home ?? newHome(), bag, lv: buildLevel(villageBuild, 'workshop'), shop: buildLevel(villageBuild, 'shop'), money, send });
   else if (shopOpen === 'home') renderHomePanel(shopPanel, { lot: myLot, home: homeList.get(myLot)?.home ?? newHome(), bag, lv: buildLevel(villageBuild, 'workshop'), shop: buildLevel(villageBuild, 'shop'), money, send });
-  else if (shopOpen === 'store') renderStorePanel(shopPanel, { store: villageBuild?.store, bag, send: (t, m) => { tutFlags.store = true; send(t, m); renderTut(); } }); // 튜토리얼: 창고에 넣거나 꺼냈다
+  else if (shopOpen === 'store') renderStorePanel(shopPanel, { store: villageBuild?.store, bag, money, send: (t, m) => { tutFlags.store = true; send(t, m); renderTut(); } }); // 튜토리얼: 창고에 넣거나 꺼냈다
   else if (shopOpen === 'town') renderDecorPanel(shopPanel, { v: villageBuild, hall: buildLevel(villageBuild, 'townhall'), shop: buildLevel(villageBuild, 'shop'), bag, money, send });
   else if (shopOpen === 'pharm') renderPharmPanel(shopPanel, { bag, lv: buildLevel(villageBuild, 'pharmacy'), shop: buildLevel(villageBuild, 'shop'), money, send });
   else if (shopOpen === 'furn') renderFurnPanel(shopPanel, { bag, lv: buildLevel(villageBuild, 'workshop'), shop: buildLevel(villageBuild, 'shop'), money, tree: furnTree, setTree: (t) => { furnTree = t; renderShop(); }, send });
@@ -4712,12 +4712,13 @@ function attach(r) {
     toast(`${B.icon} ${B.name}를 열었어요! ${itemName(item)} ${n}개 · ${money}C · 경험치 +${xp}`);
     FX.burst('star', 24, me.x, 0.6, me.z, { spread: Math.PI, power: 1.5 });
   });
-  r.onMessage('gift', ([kind, item, n, tier = 0]) => {
+  r.onMessage('gift', ([kind, item, n, tier = 0, hall = 0]) => {
     if (kind === 'full') { toast(`🎁 가방이 꽉 차서 선물 상자를 열 수 없어요. ${BAG_TIP}`); return; }
     const box = GIFT_TIERS[tier]?.name ?? '선물 상자';
     const icon = tier >= 3 ? '🌟' : tier >= 2 ? '💜' : '🎁';
-    if (kind === 'money') toast(`${icon} ${box}를 열었더니 ${n}C가 들어 있었어요!`);
-    else toast(`${icon} ${box}를 열었더니 ${itemName(item)} ${n}개가 들어 있었어요!`);
+    const bonus = hall > 0 ? ` (마을회관 Lv${hall} 덕분에 ×${giftHall(hall)})` : '';
+    if (kind === 'money') toast(`${icon} ${box}를 열었더니 ${n}C가 들어 있었어요!${bonus}`);
+    else toast(`${icon} ${box}를 열었더니 ${itemName(item)} ${n}개가 들어 있었어요!${bonus}`);
   });
   for (const i of STUMPS_GONE) village.setStumpGone(i, false);
   STUMPS_GONE.clear();
@@ -4921,6 +4922,7 @@ function attach(r) {
     if (rc && WEAR_TOOLS.includes(rc.tool)) { local.dura[rc.tool] = TOOL_DURABILITY[rc.tool]; saveDura(); } // 새 도구는 새것
     if (rc?.up && STONE_UP[rc.up].dura) { local.dura[rc.up] = STONE_UP[rc.up].dura; saveDura(); } // 새 돌 도구도 새것
     if (rc?.up) { toast(`🪨 ${eul(rc.name)} 만들었어요! ${STONE_UP[rc.up].atk ? `손에 든 무기가 돌 무기로 바뀌었어요. 공격력 +${STONE_UP[rc.up].atk}` : 'R로 들고 G로 써요'}`); return; }
+    if (rc?.pharm) { toast(`🧪 ${eul(rc.name)} ${rc.n > 1 ? `${rc.n}병 ` : ''}달였어요! 가방(I)에서 눌러 마셔요`); return; }
     if (rc?.stock) { toast(`🔨 ${eul(rc.name)} 만들었어요! 가방(I)에서 눌러 써요`); return; }
     if (rc) toast(`🔨 ${eul(rc.name)} 만들었어요! ${isLifeItem(TOOLS.indexOf(rc.tool)) ? 'R로 들고 G로 써요' : '가방(I)에서 빠른 칸에 넣고 Q로 들어요'}`);
   });
@@ -4936,7 +4938,6 @@ function attach(r) {
     const g = GOOD_BY_ID[id];
     if (g?.tool && WEAR_TOOLS.includes(g.tool)) { local.dura[g.tool] = TOOL_DURABILITY[g.tool]; saveDura(); } // 새 도구는 새것
     toast(g?.tool ? `🎉 ${eul(g.name)} 샀어요! ${isLifeItem(TOOLS.indexOf(g.tool)) ? 'R로 들고 G로 써 보세요' : '가방(I)에서 빠른 칸에 넣어 봐요'}` : `🌱 ${g?.name ?? id} ${n}개를 샀어요`);
-    if (rc?.pharm) { toast(`🧪 ${eul(rc.name)} ${rc.n > 1 ? `${rc.n}병 ` : ''}달였어요! 가방(I)에서 눌러 마셔요`); return; }
   });
   r.onMessage('homes', ({ mine, hq, list }) => {
     myLot = mine;
@@ -6070,6 +6071,7 @@ function frame() {
   viewSphere.radius = 3;
   bench.root.visible = !onField && bench.ready();
   furnBench.root.visible = !onField && furnBench.ready();
+  pharmBench.root.visible = !onField && pharmBench.ready();
   decorBench.root.visible = !onField && decorBench.ready();
   storeChest.root.visible = !onField && storeChest.ready();
   homes.group.visible = !onField && !inRoom;
@@ -6077,7 +6079,6 @@ function frame() {
   nets.update(dt);
   // 활을 당기는 동안: 지금 놓으면 화살이 날아갈 길을 희미하게 보여 준다 (당긴 만큼 길어진다)
   const aiming = me && local.act === ANIM.BOW_AIM && local.actLeft > 0 && me.anim === ANIM.BOW_AIM && me.aimAt != null;
-  pharmBench.root.visible = !onField && pharmBench.ready();
   // 활 강타: 끝까지 당긴 뒤 기를 모으는 동안에도 (끝까지 당긴 길로) 보여 준다
   const striking = me && local.act === ANIM.STRIKE_BOW && me.anim === ANIM.STRIKE_BOW && local.actLeft > 0
     && actTime(local.act) - local.actLeft >= BOW_STRIKE.draw;

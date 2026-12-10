@@ -1,8 +1,9 @@
 // 마을 창고: 반 모두가 함께 쓰는 공용 창고. 마을회관 앞 꾸미기 작업대에서 재료·돈을 내 개설하고 레벨을 올리면, 광장에 창고 상자가 생긴다.
 // 아무나 내 가방의 물건을 넣고, 아무나 꺼내 간다. 칸: 물건 한 종류가 한 칸 (가방과 같은 규칙), 레벨마다 칸이 는다.
-// 마을 저장: v.store = { lv: 0~, items: { [물건 id]: 개수 } }
+// 돈(C)도 맡긴다: 칸을 쓰지 않고 따로 쌓인다 (MONEY_MAX 까지)
+// 마을 저장: v.store = { lv: 0~, items: { [물건 id]: 개수 }, c: 맡긴 돈 }
 import { MATS, countMat } from './ages.js';
-import { lvGa } from './shop.js';
+import { lvGa, MONEY_MAX } from './shop.js';
 
 export const STORE = { x: -5.0, z: -2.6, name: '마을 창고' }; // 광장 북서쪽 (의자·화단·가로등 자리 사이, 남서쪽은 놀이터 포탈)
 export const STORE_MAX = 999; // 한 칸에 넣을 수 있는 가장 많은 개수
@@ -25,7 +26,7 @@ export function cleanStore(s) {
     const k = Math.min(STORE_MAX, Math.floor(Number(n)) || 0);
     if (k > 0 && id.length <= 40) items[id] = k;
   }
-  return { lv, items };
+  return { lv, items, c: Math.max(0, Math.min(MONEY_MAX, Math.floor(Number(s?.c)) || 0)) };
 }
 
 // 개설하거나 다음 레벨로 올릴 수 없는 까닭 ('' = 할 수 있음)

@@ -33,7 +33,7 @@ import { inArena, duelSlot } from '../shared/duel.js';
 import { PARTY_SHARE } from '../shared/party.js';
 import { MONEY_MAX, ownList, ownText, bagRoom, BAG_INF, POTION_BY_ID, POTION_CD } from '../shared/shop.js';
 import { rollLoot, LOOT, bossExtraLoot, dgBoxId, dgBoxDiff, dgBoxKind, rollDgBox } from '../shared/loot.js';
-import { BUILDINGS, ALWAYS_OPEN, WOOD_LEVELS, cleanVillage, onNewBridge, standing, inBuilt, CRAFTED } from '../shared/ages.js';
+import { BUILDINGS, ALWAYS_OPEN, WOOD_LEVELS, cleanVillage, onNewBridge, standing, inBuilt, CRAFTED, buildLevel } from '../shared/ages.js';
 import * as classes from './classes.js';
 import { houseSolid, inRooms, mapKey, HOUSE_ITEMS, roomAt, SALON_LOT, salonChairNear } from '../shared/house.js';
 import { clothList, CLOTH_KEYS, origList } from '../shared/clothes.js';
@@ -918,7 +918,8 @@ class VillageRoom extends Room {
       if (bd >= 0) { this.openDgBox(client, p, String(id), bd); return; } // 애기곰 보상 상자
       const tier = giftTier(d.f);
       if (tier >= 0) { // 선물 상자: 열면 상자 색(등급)에 맞는 돈이나 물건 하나 (rollGift)
-        const g = rollGift(tier);
+        const hall = buildLevel(this.village, 'townhall');
+        const g = rollGift(tier, Math.random, hall); // 마을회관 레벨이 높을수록 상자에 든 게 많다
         let n = g.n;
         if (g.kind === 'money') p.c = Math.min(MONEY_MAX, (p.c ?? 0) + n);
         else {
@@ -929,7 +930,7 @@ class VillageRoom extends Room {
         this.state.drops.delete(String(id));
         this.dropAt.delete(String(id));
         p.xp += XP.gift;
-        client.send('gift', [g.kind, g.item, n, tier]);
+        client.send('gift', [g.kind, g.item, n, tier, hall]);
         return;
       }
       const have = p.bag.get(d.f) ?? 0;

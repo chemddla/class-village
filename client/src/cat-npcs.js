@@ -22,7 +22,7 @@ import { PRESETS } from './villager/villager.js';
 import { buildCatHead, buildCatBody, updateCatBody, shortenBody, CAT_COATS } from './villager/animal-head.js';
 import { buildApron, CAT_APRON } from './villager/cat-apron.js';
 import {
-  PLAZA, PORTALS, ANIM, PLAYER_RADIUS, WORLD, TREES_DOWN, ROCKS_GONE, FLOWERS_GONE, RIVER_HALF_WIDTH, BRIDGE, FIELD_MOBS, FIELD_BOSS, FIELD_DG_GATE, TOOLS,
+  PLAZA, PORTALS, ANIM, PLAYER_RADIUS, WORLD, TREES_DOWN, ROCKS_GONE, FLOWERS_GONE, RIVER_HALF_WIDTH, BRIDGE, FIELD_MOBS, FIELD_BOSS, FIELD_DG_GATE, TOOLS, PLOTS,
   riverCenterZ, waterNear, inField, isBlocked, toCm, angleToByte, byteToAngle,
 } from '../../shared/world.js';
 import { PLAY_PORTAL } from '../../shared/race.js';
@@ -170,7 +170,8 @@ const JOBS = {
     hit: [0.1, (cat, i) => { if (i === 4) cat.act('snowman', [toCm(cat.plan.fx), toCm(cat.plan.fz)]); }] },
   trip: { steps: [] }, // 포탈까지 걸어가 건너편으로
 };
-const TOWN_KINDS = ['chop', 'mine', 'shake', 'gather', 'water', 'fish', 'bug', 'walk', 'walk'];
+const TOWN_KINDS = ['chop', 'mine', 'shake', 'gather', 'water', 'fish', 'bug', 'walk', 'walk', 'bridge'];
+const BRIDGE_XS = [BRIDGE.x, ...PLOTS.filter((p) => p.id.startsWith('bridge')).map((p) => p.x)]; // 가운데 다리 + 동·서 다리 터 (다 지어야 건넌다)
 const FIELD_KINDS = ['hunt', 'hunt', 'hunt', 'bug', 'gather', 'walk'];
 const SNOW_KINDS = ['snowman', 'snowman', 'snowman']; // 눈 쌓인 날 마을에서 더하는 일거리
 // 눈싸움: 이만큼(m) 떨어져 마주 서서 rounds 번 주고받는다 · 손을 놓는 때(NET_THROW hitAt 0.46 × 1초) · 날아가는 시간 · 한 번 사이(초)
@@ -433,6 +434,13 @@ function spotsFor(kind, from, cat, env) {
       const a = Math.random() * Math.PI * 2;
       const p = { x: at[0] - Math.sin(a) * 0.9, z: at[1] - Math.cos(a) * 0.9, fx: at[0], fz: at[1] };
       if (near(p) && !isBlocked(at[0], at[1], 0.6)) out.push(p);
+    }
+  } else if (kind === 'bridge') { // 다리 건너기: 이쪽 다리 끝까지 간 뒤 건너편 끝으로 (to)
+    for (const x of BRIDGE_XS) {
+      const cz = riverCenterZ(x), side = Math.sign(from.z - cz) || 1, end = RIVER_HALF_WIDTH + 2;
+      if (isBlocked(x, cz, 0.3)) continue; // 아직 안 지은 다리
+      const p = { x, z: cz + side * end, to: { x, z: cz - side * end } };
+      if (near(p) && standable(p.to.x, p.to.z)) out.push(p);
     }
   } else if (kind === 'walk') {
     for (let k = 0; k < 12; k++) {
@@ -934,6 +942,7 @@ export function createCatNpcs(parent, env = {}) {
         if (plan.kind === 'flee') { say(cat, pick(cat.mood.sulky), 2.5); endJob(cat); }
         else if (plan.kind === 'walk') { if (Math.random() < 0.25 * cat.mood.talky) say(cat, pick(Math.random() < 0.5 ? JOBS.walk.say : cat.mood.mutter), 3); endJob(cat); }
         else if (plan.kind === 'trip') { crossPortal(cat); endJob(cat); }
+        else if (plan.kind === 'bridge') { cat.plan = { kind: 'walk', ...plan.to, run: plan.run }; cat.walkT = 0; } // 다리 끝에 왔으면 건너편 끝으로
         else if (plan.kind === 'chat') { cat.mode = 'chat'; cat.chatT = 0; char.setAnim(ANIM.IDLE); }
         else startJob(cat);
       } else if (stepToward(cat, plan.x, plan.z, Math.min(step, d))) {

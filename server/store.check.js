@@ -29,7 +29,7 @@ const at = (o) => { p.x = toCm(o.x); p.z = toCm(o.z + 0.8); };
 
 setupBuild(room, { all: false });
 const v = room.village;
-assert.deepEqual(v.store, { lv: 0, items: {} }, '처음에는 창고가 없다');
+assert.deepEqual(v.store, { lv: 0, items: {}, c: 0 }, '처음에는 창고가 없다');
 p.bag.set('oak', 30).set('stone', 12).set('apple', 5);
 
 at(STORE);
@@ -65,12 +65,31 @@ call('storePut', ['apple', 1]);
 assert.equal(v.store.items.apple, 4, '이미 있는 종류는 넣음');
 assert.ok(sent.some(([t]) => t === 'store'), '모두에게 알림');
 
+// 돈: 가진 만큼만 넣고, 든 만큼만 꺼낸다 (칸은 안 씀)
+p.c = 100;
+call('storeCoin', 30);
+assert.equal(p.c, 70);
+assert.equal(v.store.c, 30);
+call('storeCoin', 999);
+assert.equal(p.c, 0, '가진 만큼만');
+assert.equal(v.store.c, 100);
+assert.match(call('storeCoin', 5)[1], /넣을 돈이 없어요/);
+call('storeCoin', -40);
+assert.equal(p.c, 40);
+call('storeCoin', -999);
+assert.equal(p.c, 100, '든 만큼만');
+assert.equal(v.store.c, 0);
+assert.match(call('storeCoin', -1)[1], /창고에 돈이 없어요/);
+call('storeCoin', 'x');
+call('storeCoin', 25);
+
 // 다시 읽어도 창고가 남는다
 classes.storeVillage(CODE, v);
 const room2 = { ...room, onMessage: () => {} };
 setupBuild(room2, { all: false });
 assert.equal(room2.village.store.lv, 1);
 assert.equal(room2.village.store.items.apple, 4);
+assert.equal(room2.village.store.c, 25, '맡긴 돈도 남는다');
 
 fs.rmSync(file, { force: true });
 classes.flush();

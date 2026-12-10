@@ -43,25 +43,31 @@ export function storeUpRow(store, { bag, hall = 0, shop = 0, money = 0 }) {
   const cost = Object.entries(next.cost).map(([m, n]) => `<span class="${countMat(bag, m) < n ? 'lack' : ''}">${esc(MATS[m].name)} ${n}</span>`).join(' · ');
   const name = lv ? `창고 Lv${lv + 1}로 올리기 (${next.slots}칸)` : `광장에 마을 창고 열기 (${next.slots}칸)`;
   h += `<div class="shop-row"><div class="nm">📦 ${name}<span class="pr">${cost}${price ? ` · ${fmtC(price)}` : ''}</span></div>`
-    + '<p class="note">반 모두가 함께 쓰는 창고예요. 누구나 물건을 넣고 꺼낼 수 있어요</p>'
+    + '<p class="note">반 모두가 함께 쓰는 창고예요. 누구나 물건과 돈을 넣고 꺼낼 수 있어요</p>'
     + `<div class="btns"><button type="button" data-store-up ${why ? 'disabled' : ''}>${lv ? '올리기' : '열기'}</button>${why ? `<span class="note">${esc(why)}</span>` : ''}</div></div>`;
   return h;
 }
 
-// 광장 창고 창: 창고에 든 것 (꺼내기) · 내 가방 (넣기)
-export function renderStorePanel(el, { store, bag, send }) {
+// 광장 창고 창: 맡긴 돈 · 창고에 든 것 (꺼내기) · 내 가방 (넣기)
+export function renderStorePanel(el, { store, bag, money = 0, send }) {
   const items = Object.entries(store?.items ?? {}).sort((a, b) => b[1] - a[1]);
   const mine = [...bag].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
   const row = (id, n, t, label) => `<div class="shop-row"><div class="nm">${esc(itemName(id))} <small>×${n}</small></div>`
     + `<div class="btns"><button type="button" data-${t}="${esc(id)}" data-n="1">${label} 1개</button>`
     + (n > 1 ? `<button type="button" data-${t}="${esc(id)}" data-n="${n}">전부</button>` : '') + '</div></div>';
   let h = `<h3>📦 마을 창고 Lv${store?.lv ?? 0} <small>${items.length} / ${storeSlots(store?.lv ?? 0)}칸 · 한 칸에 ${STORE_MAX}개까지</small></h3>`;
-  h += '<p class="inv-help">반 모두가 함께 쓰는 창고예요. 친구들이 쓸 수 있게 필요한 만큼만 꺼내 가요! 🤝</p>';
+  h += '<p class="inv-help">반 모두가 함께 쓰는 창고예요. 물건도 돈도 맡길 수 있어요. 친구들이 쓸 수 있게 필요한 만큼만 꺼내 가요! 🤝</p>';
+  const c = store?.c ?? 0;
+  const coin = (sign, list, all) => list.map((n) => `<button type="button" data-coin="${sign * n}">${fmtC(n)}</button>`).join('') + (all > 0 ? `<button type="button" data-coin="${sign * all}">전부</button>` : '');
+  h += `<p class="inv-label">💰 맡긴 돈 <small>${fmtC(c)} · 내 돈 ${fmtC(money)}</small></p>`;
+  h += `<div class="shop-row"><div class="nm">꺼내기</div><div class="btns">${c > 0 ? coin(-1, [10, 100, 1000].filter((n) => n <= c), c) : '<span class="note">아직 맡긴 돈이 없어요</span>'}</div></div>`;
+  h += `<div class="shop-row"><div class="nm">넣기</div><div class="btns">${money > 0 ? coin(1, [10, 100, 1000].filter((n) => n <= money), money) : '<span class="note">넣을 돈이 없어요</span>'}</div></div>`;
   h += '<p class="inv-label">창고에 든 것</p>';
   h += items.length ? items.map(([id, n]) => row(id, n, 'take', '꺼내기')).join('') : '<p class="inv-help">아직 비어 있어요.</p>';
   h += '<p class="inv-label">내 가방</p>';
   h += mine.length ? mine.map(([id, n]) => row(id, n, 'put', '넣기')).join('') : '<p class="inv-help">가방이 비어 있어요.</p>';
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-take]')) b.onclick = () => send('storeTake', [b.dataset.take, Number(b.dataset.n)]);
+  for (const b of el.querySelectorAll('button[data-coin]')) b.onclick = () => send('storeCoin', Number(b.dataset.coin));
   for (const b of el.querySelectorAll('button[data-put]')) b.onclick = () => send('storePut', [b.dataset.put, Number(b.dataset.n)]);
 }

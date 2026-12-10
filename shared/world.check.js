@@ -215,3 +215,13 @@ import { inGale, SKILLS as SK, ANIM as AN } from './world.js';
   assert.ok(!inGale(0, 0, 0, 0, -3, 2)); // 나무에 막혀 2m만 달렸으면 그 뒤는 안 맞는다
   console.log('world.check (질풍베기): ok');
 }
+
+// 풍선 선물 상자: 마을회관 레벨에 비례해 늘어난다 (Lv0 ×1 · Lv5 ×2 · Lv10 ×3)
+{
+  const { rollGift, giftHall } = await import('./world.js');
+  assert.equal(giftHall(0), 1); assert.equal(giftHall(3), 1.6); assert.equal(giftHall(10), 3);
+  const lo = () => 0; // 첫 칸(돈)의 가장 적은 값
+  assert.equal(rollGift(0, lo, 0).n, 80);
+  assert.equal(rollGift(0, lo, 5).n, 160);
+  assert.equal(rollGift(3, lo, 10).n, 9000);
+}
