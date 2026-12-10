@@ -57,7 +57,7 @@ let lampLit = 1;
 export function setLampLight(lit, night = lit) {
   lampLit = lit;
   for (const m of glowMats.values()) m.color.lerpColors(m.userData.off, m.userData.on, lit);
-  HALO_MAT.opacity = lit * (0.3 + 0.25 * night); // 가운데가 눈부시지 않게
+  HALO_MAT.opacity = lit * (0.2 + 0.15 * night); // 땅도 셰이더 빛(materials.js LAMPS)을 받으니 동그라미는 옅게 얹기만
 }
 
 // 꾸밈 하나 → { parts: 굳힌 모양 조각들, fx: [{ type, x, y, z, s }] 불·연기, glow: [{ x, y, z, r, c, halo }] } (앞 +z 자기 기준)
