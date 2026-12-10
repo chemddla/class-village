@@ -127,7 +127,7 @@ export function renderMakePanel(el, { bag, own, lv, job, smith = 0, shop = 0, mo
 }
 
 // go: 길 안내가 가리킬 곳 (글자 또는 c 를 받아 글자를 돌려주는 함수, null 이면 가리키지 않음 · 글자의 뜻은 main.js guidePlace)
-// ── 튜토리얼: 마을 생활을 하나씩. done(c): 이 단계를 했는지 (c = { bag, money, own, dex, lv, job, skills: 배운 스킬 id, flags, shopLv, smithLv, hallLv: 상점·작업장·마을회관 건물 레벨, workLv: 가구 공방 레벨, hasDoor: 내 집에 문이 있다 }) ──
+// ── 튜토리얼: 마을 생활을 하나씩. done(c): 이 단계를 했는지 (c = { bag, money, own, dex, lv, job, skills: 배운 스킬 id, flags, shopLv, smithLv, hallLv: 상점·작업장·마을회관 건물 레벨, workLv: 가구 공방 레벨, storeLv: 마을 창고 레벨, hasDoor: 내 집에 문이 있다 }) ──
 const hasItem = (bag, test) => [...bag].some(([id, n]) => n > 0 && test(id));
 // 'Lv N 되기' 단계: 할 일은 사냥해서 그 레벨이 되는 것뿐 (TUT_REWARDS 의 레벨이 되면 끝난다)
 // 들판은 포탈에서 멀어질수록 몬스터 레벨이 높다 (shared/world.js FIELD_MONSTERS)
@@ -185,6 +185,10 @@ export const TUT = [
   { icon: '🛒', title: '상점에 팔기', say: {}, go: 'counter',
     text: `<b>서쪽 큰길</b>의 <b>상점 계산대</b> 앞에서 <b>X</b>를 눌러요.<br>과일이나 꽃을 팔면 ${MONEY}를 벌 수 있어요. 💰`,
     done: (c) => c.money > 0 || c.shopLv < 1 }, // 상점이 아직 Lv1 이 아니면 넘어가고, 지은 뒤에 팔면 된다
+  { icon: '📦', title: '마을 창고 쓰기', say: {}, go: (c) => (c.storeLv >= 1 ? 'store' : 'townBench'),
+    text: '<b>광장 북서쪽</b>의 <b>마을 창고</b> 앞에서 <b>X</b>를 누르고, 내 가방의 물건을 넣거나 필요한 것을 꺼내요. 반 모두가 함께 쓰는 창고예요! 🤝<br>'
+      + '아직 창고가 없다면 <b>마을회관 꾸미기 작업대</b>에서 재료를 내 <b>창고를 열</b> 수 있어요. 창고 레벨이 오르면 칸이 늘어요.',
+    done: (c) => c.flags.store || c.hallLv < 1 }, // 마을회관이 아직 Lv1 이 아니면 (창고를 열 수 없으면) 넘어간다
   lvStep(4, '🐥', '포탈에서 조금 더 안쪽으로 들어가면 몬스터 레벨이 높아져요.'),
   lvStep(5, '🌱', `Lv ${SKILLS.strike.lv}이 되면 <b>강타 스킬 퀘스트</b>가 열려요!`),
   { icon: '💥', title: `Lv ${SKILLS.strike.lv} 강타 스킬 퀘스트`, say: {}, go: 'strike',

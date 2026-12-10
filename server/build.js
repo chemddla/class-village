@@ -18,6 +18,8 @@ import { LOOT_OF } from '../shared/loot.js';
 import * as classes from './classes.js';
 import { cleanDecor } from '../shared/decor.js';
 import { setupDecor } from './decor.js';
+import { cleanStore } from '../shared/store.js';
+import { setupStore } from './store.js';
 
 const GIVE_GAP = 250; // 너무 빠른 연속 내기는 무시 (ms)
 const GIVE_MAX = 999; // 한 번에 낼 수 있는 가장 많은 개수 ('전부')
@@ -28,6 +30,7 @@ export function setupBuild(room, { all }) {
   const saved = classes.loadVillage(key);
   room.village = cleanVillage(saved, all);
   room.village.decor = cleanDecor(saved?.decor); // 마을 꾸미기 (shared/decor.js): { 자리 id: [꾸밈 id, 만든 학생] }
+  room.village.store = cleanStore(saved?.store); // 마을 창고 (shared/store.js): { lv, items }
   if (all) room.village.open = Object.keys(BUILDINGS); // 체험 마을은 늘 모든 공사가 열려 있다
   const v = room.village;
   const save = () => classes.storeVillage(key, v);
@@ -182,6 +185,7 @@ export function setupBuild(room, { all }) {
   room.clock.setInterval(() => ranchDrop(), RANCH_DROP.every * 1000);
 
   setupDecor(room, v, share); // 마을 꾸미기: 마을회관 앞 꾸미기 작업대 (server/decor.js)
+  setupStore(room, v, share, save); // 마을 창고: 마을회관에서 개설, 광장 창고 상자 (server/store.js)
 
-  return { reset: () => { for (const k of Object.keys(v)) delete v[k]; Object.assign(v, newVillage(all), { decor: {} }); share(); }, ranchDrop };
+  return { reset: () => { for (const k of Object.keys(v)) delete v[k]; Object.assign(v, newVillage(all), { decor: {}, store: cleanStore() }); share(); }, ranchDrop };
 }

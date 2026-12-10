@@ -1,0 +1,67 @@
+// 마을 창고 (화면): 광장의 커다란 나무 궤짝 · 넣기/꺼내기 창 · 꾸미기 작업대 창의 개설/레벨 올리기 줄 (규칙은 shared/store.js, 서버는 server/store.js)
+import * as THREE from 'three';
+import { toon, addOutline } from './materials.js';
+import { SHOP_REACH, itemName } from '../../shared/shop.js';
+import { MATS, countMat } from '../../shared/ages.js';
+import { STORE, STORE_LV, STORE_MAX, storeSlots, storePrice, cannotStoreUp } from '../../shared/store.js';
+import { fmtC } from './shop.js';
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const paint = (geo, color) => { const m = new THREE.Mesh(geo, toon(color)); addOutline(m, 0.02); return m; };
+
+// 궤짝: 나무 몸통 + 둥근 뚜껑 + 쇠띠 둘 + 자물쇠. ready(): 창고가 열렸나
+export function createStoreChest(scene, ready) {
+  const g = new THREE.Group();
+  const body = paint(new THREE.BoxGeometry(1.4, 0.7, 0.85), 0xa0693d);
+  body.position.y = 0.35;
+  const lid = paint(new THREE.CylinderGeometry(0.425, 0.425, 1.4, 12, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2), 0x8a5631);
+  lid.position.y = 0.7;
+  g.add(body, lid);
+  for (const x of [-0.45, 0.45]) {
+    const band = paint(new THREE.BoxGeometry(0.1, 0.72, 0.87), 0x6b6f78);
+    band.position.set(x, 0.35, 0);
+    g.add(band);
+  }
+  const lock = paint(new THREE.BoxGeometry(0.18, 0.2, 0.06), 0xd8b44a);
+  lock.position.set(0, 0.62, 0.44);
+  g.add(lock);
+  g.position.set(STORE.x, 0, STORE.z);
+  g.rotation.y = Math.atan2(-STORE.x, 3 - STORE.z); // 앞(자물쇠)이 광장 가운데를 본다
+  scene.add(g);
+  const dist = (x, z) => Math.hypot(x - STORE.x, z - STORE.z);
+  return { root: g, ready, dist, near: (x, z) => ready() && dist(x, z) <= SHOP_REACH };
+}
+
+// 꾸미기 작업대 창 맨 위: 마을 창고 개설·레벨 올리기 한 줄 (HTML, 버튼은 data-store-up)
+export function storeUpRow(store, { bag, hall = 0, shop = 0, money = 0 }) {
+  const lv = store?.lv ?? 0;
+  const next = STORE_LV[lv];
+  let h = `<p class="inv-label">📦 마을 창고 <small>${lv ? `Lv${lv} · ${storeSlots(lv)}칸` : '아직 없음'}</small></p>`;
+  if (!next) return `${h}<div class="shop-row owned"><p class="note">마을 창고를 끝까지 올렸어요! 광장 창고에 ${storeSlots(lv)}종류를 넣을 수 있어요</p></div>`;
+  const why = cannotStoreUp(store, { bag, hall, shop, money });
+  const price = storePrice(lv + 1, shop);
+  const cost = Object.entries(next.cost).map(([m, n]) => `<span class="${countMat(bag, m) < n ? 'lack' : ''}">${esc(MATS[m].name)} ${n}</span>`).join(' · ');
+  const name = lv ? `창고 Lv${lv + 1}로 올리기 (${next.slots}칸)` : `광장에 마을 창고 열기 (${next.slots}칸)`;
+  h += `<div class="shop-row"><div class="nm">📦 ${name}<span class="pr">${cost}${price ? ` · ${fmtC(price)}` : ''}</span></div>`
+    + '<p class="note">반 모두가 함께 쓰는 창고예요. 누구나 물건을 넣고 꺼낼 수 있어요</p>'
+    + `<div class="btns"><button type="button" data-store-up ${why ? 'disabled' : ''}>${lv ? '올리기' : '열기'}</button>${why ? `<span class="note">${esc(why)}</span>` : ''}</div></div>`;
+  return h;
+}
+
+// 광장 창고 창: 창고에 든 것 (꺼내기) · 내 가방 (넣기)
+export function renderStorePanel(el, { store, bag, send }) {
+  const items = Object.entries(store?.items ?? {}).sort((a, b) => b[1] - a[1]);
+  const mine = [...bag].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+  const row = (id, n, t, label) => `<div class="shop-row"><div class="nm">${esc(itemName(id))} <small>×${n}</small></div>`
+    + `<div class="btns"><button type="button" data-${t}="${esc(id)}" data-n="1">${label} 1개</button>`
+    + (n > 1 ? `<button type="button" data-${t}="${esc(id)}" data-n="${n}">전부</button>` : '') + '</div></div>';
+  let h = `<h3>📦 마을 창고 Lv${store?.lv ?? 0} <small>${items.length} / ${storeSlots(store?.lv ?? 0)}칸 · 한 칸에 ${STORE_MAX}개까지</small></h3>`;
+  h += '<p class="inv-help">반 모두가 함께 쓰는 창고예요. 친구들이 쓸 수 있게 필요한 만큼만 꺼내 가요! 🤝</p>';
+  h += '<p class="inv-label">창고에 든 것</p>';
+  h += items.length ? items.map(([id, n]) => row(id, n, 'take', '꺼내기')).join('') : '<p class="inv-help">아직 비어 있어요.</p>';
+  h += '<p class="inv-label">내 가방</p>';
+  h += mine.length ? mine.map(([id, n]) => row(id, n, 'put', '넣기')).join('') : '<p class="inv-help">가방이 비어 있어요.</p>';
+  el.innerHTML = h;
+  for (const b of el.querySelectorAll('button[data-take]')) b.onclick = () => send('storeTake', [b.dataset.take, Number(b.dataset.n)]);
+  for (const b of el.querySelectorAll('button[data-put]')) b.onclick = () => send('storePut', [b.dataset.put, Number(b.dataset.n)]);
+}

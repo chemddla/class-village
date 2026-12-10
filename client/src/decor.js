@@ -1,6 +1,7 @@
 // 마을 꾸미기 (화면): 꾸밈 모양 그리기 · 마을회관 앞 꾸미기 작업대 창 (규칙은 shared/decor.js, 서버는 server/decor.js)
 // 꾸밈 모양은 앞(+z)을 보는 자기 기준으로 한 번 빚어 두고, 자리마다 옮기고 돌려 쓴다
 import * as THREE from 'three';
+import { storeUpRow } from './village-store.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MATS, countMat } from '../../shared/ages.js';
 import { DECOR, DECOR_BY_ID, DECOR_CATS, SPOT_BY_ID, cannotDecor, decorPrice, spotCount, spotPoint, SWING, SEESAW, swingAngle, swingOffset, seesawTilt, seesawRise } from '../../shared/decor.js';
@@ -299,6 +300,7 @@ export function createDecorView(parent) {
 export function renderDecorPanel(el, { v, hall = 0, shop = 0, bag, money = 0, send }) {
   const decor = v?.decor ?? {};
   let h = `<h3>🎨 꾸미기 작업대 <small>마을회관 Lv${hall} · 가진 돈 <b class="shop-money">${fmtC(money)}</b></small></h3>`;
+  h += storeUpRow(v?.store, { bag, hall, shop, money }); // 마을 창고 개설·레벨 올리기 (client/src/village-store.js)
   h += '<p class="inv-help">내 재료와 돈으로 꾸밈을 만들면 마을의 정해진 자리에 <b>바로 하나 생겨요</b>. 같은 꾸밈을 또 만들면 다음 빈자리에 하나 더! 마을회관 레벨이 오르면 만들 수 있는 꾸밈이 늘어요.</p>';
   for (const cat of Object.keys(DECOR_CATS)) {
     const list = DECOR.filter((k) => k.cat === cat).sort((a, b) => a.lv - b.lv);
@@ -316,4 +318,5 @@ export function renderDecorPanel(el, { v, hall = 0, shop = 0, bag, money = 0, se
   }
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-decor]')) b.onclick = () => send('decorMake', b.dataset.decor);
+  el.querySelector('button[data-store-up]')?.addEventListener('click', () => send('storeUp'));
 }
