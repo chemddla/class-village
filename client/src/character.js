@@ -57,8 +57,12 @@ export const HAIR_COLORS = ['#3a2a22', '#a65a2e', '#e4b660', '#6b4a32', '#2f2622
 const LOOKS = [
   { base: 'boy', hair: 'side' },
   { base: 'girl', hair: 'bob' },
-  { base: 'boy', hair: 'short' },
+  { base: 'boy', hair: 'calm' },
   { base: 'girl', hair: 'pony' },
+  { base: 'boy', hair: 'twoblock' },
+  { base: 'girl', hair: 'twin' },
+  { base: 'boy', hair: 'bowl' },
+  { base: 'girl', hair: 'long' },
 ];
 // 서버에는 색 번호만 있으므로, 색 번호로 기본 모습을 정하고 꾸민 값(look)이 있으면 덮어쓴다 (누가 봐도 같은 모습)
 export function lookFor(colorIndex, look = {}) {

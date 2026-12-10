@@ -1388,7 +1388,7 @@ export const byteToAngle = (b) => (b / 256) * Math.PI * 2;
 
 // ── 외형 꾸미기 (테스트 서버 전용): 정해진 키·값만 통과시켜 JSON 문자열로 ──
 export const LOOK_BASES = ['boy', 'girl'];
-export const LOOK_HAIRS = ['side', 'bob', 'pony', 'short'];
+export const LOOK_HAIRS = ['side', 'bob', 'pony', 'twin', 'bun', 'long', 'curly', 'twoblock', 'bowl', 'half', 'spiky', 'zigzag', 'hime', 'pigtail', 'wave', 'calm', 'longwave', 'neat', 'mushroom', 'lift', 'topbun', 'lowtails', 'sidebuns', 'sidebob', 'centerpart', 'pompadour'];
 // 'base'(맨몸)는 아이들이 들어오는 동안 일단 숨김: 빼 두면 이미 고른 학생도 서버가 걸러 기본 티로 보인다 (다시 열 때 넣기)
 export const LOOK_OUTFITS = ['tee', 'street', 'hoodie', 'track', 'layered'];
 export const LOOK_HATS = ['none', 'beanie', 'cap'];
@@ -1397,12 +1397,14 @@ export const LOOK_EYES = ['basic', 'shine', 'lash', 'sleepy', 'dot', 'bean', 'sm
 export const LOOK_NOSES = ['classic', 'bead', 'button', 'big', 'tri', 'block', 'pointy', 'hook', 'nostril'];
 export const LOOK_MOUTHS = ['classic', 'small', 'wide', 'cat', 'wavy', 'flat', 'open', 'tri', 'teeth', 'fang', 'tongue', 'kiss'];
 const HEX = /^#[0-9a-f]{6}$/i;
+// 머리색은 한 색 '#rrggbb' 또는 투톤 '#뿌리색/#끝색'
+const HAIR_HEX = /^#[0-9a-f]{6}(\/#[0-9a-f]{6})?$/i;
 const LOOK_RULES = {
   base: (v) => LOOK_BASES.includes(v),
   hair: (v) => LOOK_HAIRS.includes(v),
   outfit: (v) => LOOK_OUTFITS.includes(v), hat: (v) => LOOK_HATS.includes(v),
   eyeStyle: (v) => LOOK_EYES.includes(v), noseStyle: (v) => LOOK_NOSES.includes(v), mouthStyle: (v) => LOOK_MOUTHS.includes(v),
-  hairColor: (v) => HEX.test(v), top: (v) => HEX.test(v), skin: (v) => HEX.test(v),
+  hairColor: (v) => HAIR_HEX.test(v), top: (v) => HEX.test(v), skin: (v) => HEX.test(v),
   glasses: (v) => typeof v === 'boolean', crown: (v) => typeof v === 'boolean', backpack: (v) => typeof v === 'boolean',
   // 옷가게 옷 (shared/clothes.js): 배색 · 카라 · 하의 종류·색 · 신발 · 모자 색 · 허리에 묶은 체크 셔츠 세 가지 색
   accent: (v) => HEX.test(v), collar: (v) => HEX.test(v), bottom: (v) => ['shorts', 'skirt', 'pants'].includes(v), bottomColor: (v) => HEX.test(v),
@@ -1420,11 +1422,16 @@ export const SALON_QUIZ = [
   { q: '내가 동물이라면?', a: ['🐢 느릿느릿 거북이', '🐿️ 후다닥 다람쥐'] }, // 기분: 차분 · 톡톡
 ];
 // [길이][앞머리] → 잘 어울리는 머리 (조금 낮은 확률로 다른 것도 나온다)
-const QUIZ_HAIR = [[['short', 'side'], ['side', 'short']], [['pony', 'bob'], ['bob', 'pony']]];
-// [느낌][기분] → 머리색 후보
+const QUIZ_HAIR = [
+  [['side', 'twoblock', 'spiky', 'neat', 'lift', 'centerpart', 'pompadour'], ['bowl', 'curly', 'zigzag', 'calm']], // 짧게: 이마 드러내기 · 내리기
+  [['pony', 'bun', 'half', 'long', 'wave', 'longwave'], ['bob', 'twin', 'hime', 'pigtail', 'mushroom', 'topbun', 'lowtails', 'sidebuns', 'sidebob']], // 길게: 이마 드러내기 · 내리기
+];
+// [느낌][기분] → 머리색 후보 (투톤은 '#뿌리색/#끝색')
 const QUIZ_COLOR = [
-  [['#a65a2e', '#c99a5b', '#6b4a32'], ['#e4b660', '#d9604a', '#f08aa0']], // 따뜻: 차분 · 톡톡
-  [['#2f2622', '#3a2a22', '#2c3448'], ['#9aa1a8', '#9b86c9', '#6b8fc9']], // 차가움: 차분 · 톡톡
+  [['#a65a2e', '#c99a5b', '#6b4a32', '#8a3b2e', '#3a2a22/#c99a5b'],
+    ['#e4b660', '#d9604a', '#f08aa0', '#f7a8c8', '#ff9a6b', '#3a2a22/#f08aa0', '#e4b660/#f7a8c8']], // 따뜻: 차분 · 톡톡
+  [['#2f2622', '#3a2a22', '#2c3448', '#4a4f5c', '#2f2622/#6b8fc9'],
+    ['#9aa1a8', '#9b86c9', '#6b8fc9', '#8fd0f0', '#86d6bf', '#d7dbe2', '#b48ee0', '#2f2622/#86d6bf', '#d7dbe2/#9b86c9']], // 차가움: 차분 · 톡톡
 ];
 // [기분] → 눈·입 후보 (차분 · 톡톡). 코는 아무거나
 const QUIZ_EYES = [['basic', 'sleepy', 'dot', 'bean', 'smile'], ['shine', 'lash', 'star', 'heart', 'twotone']];
@@ -1433,12 +1440,10 @@ const QUIZ_MOUTH = [['classic', 'small', 'flat', 'wavy', 'kiss'], ['wide', 'cat'
 export function salonHair(answers, rand = Math.random) {
   if (!Array.isArray(answers) || answers.length !== SALON_QUIZ.length || !answers.every((x) => x === 0 || x === 1)) return null;
   const [feel, len, bang, mood] = answers;
-  const [best, next] = QUIZ_HAIR[len][bang];
-  const others = LOOK_HAIRS.filter((h) => h !== best && h !== next);
-  const r = rand();
-  const hair = r < 0.6 ? best : r < 0.85 ? next : others[Math.floor(rand() * others.length)];
-  const colors = QUIZ_COLOR[feel][mood];
   const one = (list) => list[Math.floor(rand() * list.length)];
+  const fits = QUIZ_HAIR[len][bang];
+  const hair = rand() < 0.85 ? one(fits) : one(LOOK_HAIRS.filter((h) => !fits.includes(h)));
+  const colors = QUIZ_COLOR[feel][mood];
   return { hair, hairColor: one(colors), eyeStyle: one(QUIZ_EYES[mood]), noseStyle: one(LOOK_NOSES), mouthStyle: one(QUIZ_MOUTH[mood]) };
 }
 // base 의 미용실 것을 빼고 salon 의 미용실 것을 더한 외형 (JSON 문자열). base·salon: 객체 또는 JSON 문자열
