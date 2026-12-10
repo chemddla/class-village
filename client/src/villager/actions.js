@@ -53,7 +53,7 @@ function kneel(P, b = 0) {
 
 // 키프레임: kf(u, [u0, v0], [u1, v1], ...) — 구간마다 smoothstep으로 이어 붙인 값
 // 세 번째 값으로 그 구간의 빠르기 곡선을 바꿀 수 있다: 'in' 점점 빨라짐(내려찍기) · 'out' 확 나갔다가 느려짐(관성)
-const EASE = { in: (s) => s * s * s, out: (s) => 1 - (1 - s) ** 3, lin: (s) => s }; // lin: 고르게 (시간 늘이기용)
+const EASE = { in: (s) => s * s * s, out: (s) => 1 - (1 - s) ** 3, in2: (s) => s * s, out2: (s) => 1 - (1 - s) ** 2, lin: (s) => s }; // lin: 고르게 (시간 늘이기용) · in2·out2: in·out 보다 덜 급하게 (대검 3타: 세제곱이면 타격 순간 팔이 채찍처럼 확 꺾인다)
 function kf(u, ...pts) {
   if (u <= pts[0][0]) return pts[0][1];
   for (let i = 1; i < pts.length; i++) {

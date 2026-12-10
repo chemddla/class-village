@@ -1598,9 +1598,10 @@ export function updateEquipment(rig, root, fx, t, dt, { equipment, action, arrow
   if (fx.grip) rig.lastAim = fx.grip;
   else if (fx.twoHand) rig.lastAim = null; // 자리를 직접 정하지 않는 다른 두 손 동작이 시작되면 잊는다
   // 들고 다니는 자세(대검 평소 자세) ↔ 동작이 정한 자세로 바뀌는 순간: 동작 끝 자세와 평소 자세가 조금만 달라도 칼이 한 장 만에 튄다.
-  // 바뀌기 직전에 보이던 칼 자리에서 새 자리로 잠깐 동안 섞어 옮긴다 (동작이 끝날 때는 느긋하게, 동작을 시작할 때는 휘두르기가 늦지 않게 짧게)
+  // 바뀌기 직전에 보이던 칼 자리에서 새 자리로 잠깐 동안 섞어 옮긴다 (동작이 끝날 때는 느긋하게, 동작을 시작할 때는 휘두르기가 늦지 않게 짧게.
+  // 0.1초면 시작하는 두세 장면에 오른팔이 장면마다 20도 넘게 칼 둘레로 휙 돈다: 0.2초면 감아 올리는 움직임에 묻힌다)
   const src = !fx.grip ? null : fx.grip === carryGrip ? 'carry' : 'act';
-  if (src && rig.gripSrc && src !== rig.gripSrc && rig.gripShown) rig.gripEase = { from: rig.gripShown, t: 0, dur: src === 'carry' ? 0.3 : 0.1 };
+  if (src && rig.gripSrc && src !== rig.gripSrc && rig.gripShown) rig.gripEase = { from: rig.gripShown, t: 0, dur: src === 'carry' ? 0.3 : 0.2 };
   rig.gripSrc = src;
   if (grip != null && rig.twoHandW > 0.001) twoHandGrip(rig, grip, rig.twoHandW, dt, rig.lastAim ?? null);
   else { rig.toolFix = null; rig.pushMix = null; rig.pushShown = null; rig.pushOut = null; rig.lastAim = null; rig.gripShown = null; rig.gripEase = null; rig.gripYL = null; rig.sockPrevR = null; rig.gripRelL = null; } // 두 손 쥐기가 끝나면 밀어낸 기록·섞던 자리를 지운다
