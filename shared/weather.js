@@ -43,3 +43,27 @@ export function pickWeather(now, rand = Math.random) {
 }
 // 그 날씨가 이어질 시간 (초). 테스트 서버도 줄이지 않는다 (너무 자주 바뀌어 어지러웠음)
 export const weatherLast = (w, test, rand = Math.random) => w.last[0] + rand() * (w.last[1] - w.last[0]);
+
+// ── 밤 불빛: 어두워지면 건물·집 창에 불이 켜지고, 영업시간(하루 자리 tod 0~1)이 끝나면 꺼진다 ──
+// 하루 자리: 새벽 0 · 낮 0.125 · 해질녘 0.625 · 밤 0.75 ~ 1 (PHASES). [열기, 닫기] 사이에만 불이 켜진다
+// 닫기가 1 을 넘으면 다음 새벽까지 (예: 1.05 = 새벽 조금 지나서). 여기 없는 터(다리·과수원·게시판 등)는 창이 없어 불도 없다
+export const HOURS = {
+  shop: [0.1, 0.86], // 상점: 새벽 끝 ~ 밤 초반
+  smithy: [0.12, 0.8], // 작업장: 일찍 닫는다
+  workshop: [0.12, 0.8], // 가구 공방
+  seed: [0.1, 0.78], // 꽃집
+  townhall: [0.12, 0.9], // 마을회관: 밤 모임까지
+  museum: [0.15, 0.82], // 박물관
+  salon: [0.15, 0.88], // 미용실
+  clothes: [0.15, 0.9], // 옷가게
+  ranch: [0.08, 0.8], // 사육장 오두막
+  dock: [0.05, 0.84], // 부두
+  lighthouse: [0, 1.01], // 등대·망루: 밤새
+};
+// 집: 해질녘부터 늦은 밤까지 켜 두었다가 자러 간다 (집마다 조금씩 다르게 끈다)
+export const HOME_HOURS = [0.6, 0.95];
+// 지금 문을 열었는지 (불을 켤 시간인지)
+export function openAt([a, b], tod) {
+  const t = ((tod % 1) + 1) % 1;
+  return b > 1 ? t >= a || t < b - 1 : t >= a && t < b;
+}

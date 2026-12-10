@@ -131,8 +131,28 @@ button, input, textarea, select { font-family: inherit; }
 #minimap {
   position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom));
   width: var(--map); height: var(--map); border-radius: 50%; border: 3px solid var(--card);
-  box-shadow: var(--shadow); background: #78bee6; pointer-events: none;
+  box-shadow: var(--shadow); background: #78bee6; cursor: pointer; /* 누르면 큰 지도 */
 }
+/* 큰 지도 창: 작은 지도를 누르거나 M. 바깥이나 ✕ 를 누르면 닫힌다 */
+#bigmap {
+  position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center;
+  background: rgba(40, 32, 22, 0.45);
+}
+#bigmap.hidden { display: none; }
+#bigmap .bigmap-card {
+  background: var(--card); border-radius: 24px; padding: 12px 14px 10px; box-shadow: var(--shadow); font-weight: 800;
+  display: flex; flex-direction: column; gap: 8px; align-items: center;
+}
+#bigmap .bigmap-head { display: flex; width: 100%; justify-content: space-between; align-items: center; font-size: 17px; }
+#bigmap .bigmap-head span { display: flex; gap: 8px; }
+#bigmap .bigmap-head button {
+  width: 44px; height: 44px; border-radius: 50%; border: none; background: rgba(0, 0, 0, 0.06); font-size: 20px; cursor: pointer; color: var(--ink);
+}
+#bigmap canvas {
+  width: min(86vw, calc(100vh - 130px), 820px); height: min(86vw, calc(100vh - 130px), 820px);
+  border-radius: 16px; background: #78bee6; display: block;
+}
+#bigmap p { margin: 0; font-size: 13px; color: var(--muted); }
 :root { --map: 140px; }
 @media (max-width: 600px), (max-height: 500px) { :root { --map: 104px; } }
 /* 미니맵 크기 손잡이: 지도 왼쪽 위 모서리. 끌어서 키우고 줄인다 */

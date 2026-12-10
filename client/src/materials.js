@@ -514,6 +514,28 @@ export function tiled(geo, seg, material) {
 
 // 꼭짓점마다 색을 넣은 도형을 하나로 합칠 때 쓰는 재질 (캐릭터 등)
 export const vertexColorToon = toon(0xffffff, { vertexColors: true });
+// 밤에 창에 불이 켜지는 건물·집 재질: vertexColorToon 과 같고, 유리 색(GLASS) 꼭짓점이 lit.value(0~1)만큼 노랗게 빛난다.
+// 건물·집마다 하나씩 만들어 따로 켜고 끈다 (그리기 방식은 함께 쓴다)
+export const GLASS = [0x9fd3e6, 0xcfeaf3, 0xbfe3f0, 0xcfeefa, 0xcfe6ee]; // 건물 창(C.window) · 옷가게 쇼윈도 · 집 창문 벽 · 집 안 창 · 상점 진열창
+const GLASS_LIN = GLASS.map((c) => new THREE.Color(c));
+export function litToon() {
+  const m = toon(0xffffff, { vertexColors: true });
+  const lit = { value: 0 };
+  const base = m.onBeforeCompile;
+  m.onBeforeCompile = (shader, r) => {
+    base(shader, r);
+    shader.uniforms.uLit = lit;
+    shader.uniforms.uGlass = { value: GLASS_LIN };
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nuniform float uLit;\nuniform vec3 uGlass[${GLASS.length}];\nfloat glassK = 0.0;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+for (int i = 0; i < ${GLASS.length}; i++) { vec3 gd = diffuseColor.rgb - uGlass[i]; glassK = max(glassK, 1.0 - smoothstep(0.00002, 0.0002, dot(gd, gd))); }`)
+      .replace('#include <fog_fragment>', 'gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 0.82, 0.45), glassK * uLit * 0.92);\n#include <fog_fragment>');
+  };
+  m.customProgramCacheKey = () => 'curved-toon-lit';
+  m.userData.lit = lit;
+  return m;
+}
 
 // 발밑 동그란 그림자
 export const blobGeometry = new THREE.CircleGeometry(0.45, 20).rotateX(-Math.PI / 2);

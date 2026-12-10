@@ -98,7 +98,7 @@ export function createSalonQuiz(el, { send, money }) {
     const head = `<p class="inv-help">✂️ <b>머리 하기 · ${SALON_PRICE} C</b><br>질문에 답하면 어울리는 머리와 얼굴(눈·코·입)로 싹 바꿔 줘요. 어떻게 바뀔지는 해 봐야 알아요!</p>`;
     let h = head;
     if (result) {
-      h += `<p class="salon-done">🎉 새 머리: <b>${esc(HAIRSTYLES[result.hair]?.label ?? result.hair)}</b> <span class="salon-dot" style="background:${esc(result.hairColor)}"></span><br>👀 얼굴도 새로 바뀌었어요</p>`
+      h += `<p class="salon-done">🎉 새 머리: <b>${esc(HAIRSTYLES[result.hair]?.label ?? result.hair)}</b> <span class="salon-dot" style="background:${esc(String(result.hairColor).includes('/') ? `linear-gradient(${result.hairColor.split('/').join(',')})` : result.hairColor)}"></span><br>👀 얼굴도 새로 바뀌었어요</p>`
         + `<div class="look-row"><button type="button" data-again="1">${free ? '🎁 마음에 안 들면 다시 하기 (1번 무료)' : `다시 하기 (${SALON_PRICE} C)`}</button></div>`;
     } else if (answers.length < SALON_QUIZ.length) {
       const q = SALON_QUIZ[answers.length];

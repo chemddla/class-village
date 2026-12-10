@@ -619,13 +619,15 @@ export function drawEye(tex, { iris, lash = false, mode = 'open', style = 'basic
 // ── 머리카락: 정수리→끝 그라데이션 + 결 + 엔젤링 ──
 export function hairTexture(color) {
   // 줄무늬 없이 위에서 아래로 은은하게 어두워지는 깔끔한 2톤 그라데이션 (세로 v = 정수리부터의 극각)
+  // 투톤 '#뿌리색/#끝색': 정수리 쪽은 뿌리색, 귀 높이부터 아래(긴 머리 자락·땋은 머리 포함)는 끝색
   return canvasTexture(`hair2:${color}`, 64, 256, (g, W, H) => {
-    const base = css(color);
+    const [root, tip] = String(css(color)).split('/');
     const grad = g.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, shade(base, 1.06));
-    grad.addColorStop(0.4, shade(base, 1.06));
-    grad.addColorStop(0.75, shade(base, 0.86));
-    grad.addColorStop(1, shade(base, 0.86));
+    grad.addColorStop(0, shade(root, 1.06));
+    grad.addColorStop(0.4, shade(root, tip ? 1 : 1.06));
+    if (tip) grad.addColorStop(0.52, shade(tip, 1.04));
+    grad.addColorStop(0.75, shade(tip ?? root, 0.86));
+    grad.addColorStop(1, shade(tip ?? root, 0.86));
     g.fillStyle = grad;
     g.fillRect(0, 0, W, H);
   });
