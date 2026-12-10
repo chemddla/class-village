@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { curveDrop, blobGeometry } from '../materials.js';
 import { outBack } from './forestkit.js';
+import { groundMark, shape, warning, warnMat, FAN_HALF } from './groundmark.js';
 import { monsterStats, defCut } from '../../../shared/world.js';
 import { syncToon } from '../villager/toon.js';
 import { disposeTree } from '../villager/textures.js';
@@ -29,7 +30,6 @@ const FLINCH_GUARD = 3; // 한 번 움찔한 뒤 이 동안은 맞아도 움찔�
 const WAKE_NEAR = 4; // 몸 가장자리에서 이만큼 안으로 오면 깸
 const BLEND = 0.18; // 동작이 바뀔 때 앞 자세에서 스르륵 넘어감 (plaza-monsters 와 같음)
 const BOSS_STATES = ['sleep', 'wake', 'fight', 'return', 'awake', 'dead', 'gone']; // 주고받는 상태 번호
-const FAN_HALF = 0.6; // 물감 뿌리기 부채꼴 반각 (라디안, 약 ±34°)
 
 // 보스마다: 몸 · 크기(plaza SCALE 배) · 몸 반지름(m) · 빠르기 · 동작 표 · 화난 단계 체력 · 졸개
 export const FOREST_BOSS_SPECS = {
@@ -73,78 +73,6 @@ export const FOREST_BOSS_SPECS = {
   },
 };
 
-// ── 땅에 붙은 그림 (예고·웅덩이·싸움터 둘레) ── 둥근 지평선을 따라 매 장면 꼭짓점 높이를 맞춘다 (chul.js arenaRing 과 같은 방식)
-// loc: 단위 모양 꼭짓점 [x, z] · place(가운데, 방향, 가로 배율, 세로 배율) 로 자리를 정함
-function groundMark(loc, idx, material) {
-  const pos = new Float32Array(loc.length * 3);
-  const geo = new THREE.BufferGeometry();
-  const attr = new THREE.BufferAttribute(pos, 3);
-  geo.setAttribute('position', attr);
-  geo.setIndex(idx);
-  const mesh = new THREE.Mesh(geo, material);
-  mesh.renderOrder = 2;
-  mesh.visible = false;
-  mesh.frustumCulled = false;
-  let cx = 0, cz = 0, yaw = 0, sx = 1, sz = 1;
-  return {
-    mesh,
-    place(x, z, a, kx, kz = kx) { cx = x; cz = z; yaw = a; sx = kx; sz = kz; },
-    fit(lift = 0.05) {
-      const s = Math.sin(yaw), c = Math.cos(yaw);
-      for (let i = 0; i < loc.length; i++) {
-        const lx = loc[i][0] * sx, lz = loc[i][1] * sz;
-        const x = cx + lx * c + lz * s, z = cz - lx * s + lz * c;
-        pos[i * 3] = x; pos[i * 3 + 1] = -curveDrop(x, z) + lift; pos[i * 3 + 2] = z;
-      }
-      attr.needsUpdate = true;
-    },
-  };
-}
-// 부채꼴(fan) · 둥근 판(disc, wob 이면 가장자리가 울퉁불퉁) · 띠(ring, 안쪽 반지름 inner) · 직선(lane: 가로 -1~1, 앞으로 0~1)
-function shape(kind, { inner = 0.9, wob = 0 } = {}) {
-  const loc = [], idx = [];
-  if (kind === 'lane') {
-    const N = 16;
-    for (let k = 0; k <= N; k++) { loc.push([-1, k / N], [1, k / N]); if (k < N) idx.push(k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 1, k * 2 + 3, k * 2 + 2); }
-  } else if (kind === 'ring') {
-    const N = 128;
-    for (let i = 0; i <= N; i++) {
-      const a = (i / N) * PI * 2;
-      loc.push([Math.sin(a) * inner, Math.cos(a) * inner], [Math.sin(a), Math.cos(a)]);
-      if (i < N) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
-    }
-  } else {
-    const N = kind === 'fan' ? 24 : 40;
-    loc.push([0, 0]);
-    for (let i = 0; i <= N; i++) {
-      const a = kind === 'fan' ? -FAN_HALF + (2 * FAN_HALF * i) / N : (i / N) * PI * 2;
-      const r = 1 + wob * (Math.sin(a * 3 + 1.3) * 0.6 + Math.sin(a * 5 + 0.4) * 0.4);
-      loc.push([Math.sin(a) * r, Math.cos(a) * r]);
-      if (i < N) idx.push(0, i + 1, i + 2);
-    }
-  }
-  return [loc, idx];
-}
-const warnMat = (o) => new THREE.MeshBasicMaterial({ color: '#ff4a3a', transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide });
-// 예고 한 벌: 옅은 바탕(다 찼을 때 크기) + 진한 속(차오름)
-function warning(kind) {
-  const [loc, idx] = shape(kind);
-  const back = groundMark(loc, idx, warnMat(0.18)), fill = groundMark(loc, idx, warnMat(0.4));
-  return {
-    meshes: [back.mesh, fill.mesh],
-    // k: 차오른 정도 0~1 (0 이하면 숨김)
-    show(x, z, a, sx, sz, k) {
-      const on = k > 0;
-      back.mesh.visible = fill.mesh.visible = on;
-      if (!on) return;
-      back.place(x, z, a, sx, sz); back.fit(0.05);
-      if (kind === 'lane') fill.place(x, z, a, sx, sz * k); else fill.place(x, z, a, sx * k, sz * k);
-      fill.fit(0.06);
-      fill.mesh.material.opacity = 0.3 + 0.25 * k;
-    },
-    hide() { back.mesh.visible = fill.mesh.visible = false; },
-  };
-}
 // 도토리 하나 (r: 반지름 m) · 도토리 더미 (반지름 약 1m)
 const NUT_MAT = new THREE.MeshStandardMaterial({ color: '#b9783e', roughness: 0.5 });
 const CAP_MAT = new THREE.MeshStandardMaterial({ color: '#7f5531', roughness: 0.95 });

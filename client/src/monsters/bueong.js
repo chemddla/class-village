@@ -8,6 +8,7 @@ export const BUEONG_MOTIONS = {
   walk: { label: '걷기 (뒤뚱)', loop: true },
   hoot: { label: '고개 빙 · 부엉부엉', dur: 2.6 },
   attack: { label: '공격 (날아 내리꽂기)', dur: 1.5 },
+  soar: { label: '날아올라 빙빙 (한밤 급강하)', loop: true }, // 스킬: 높이는 plaza-monsters 가 정함 (monskill.js)
 };
 
 const TOP = 0.12;
@@ -109,6 +110,16 @@ export function createBueong({ fxParent = null, onDone = null, outlineScale = 1 
       P.eyes = 'angry';
       P.mouth = 'grit';
       if (once('hit', 0.47)) C.chips(feather, [BROWN], core, 0.06, 3);
+      return true;
+    }
+    if (state === 'soar') {
+      // 날개를 크게 퍼덕이며 떠 있음: 아래(학생)를 노려봄
+      P.wing = 0.75 + 0.45 * Math.sin(u * 22);
+      P.y = 0.004 * Math.sin(u * 22 + 1);
+      P.rx = 0.25;
+      P.hx = 0.3;
+      P.eyes = 'angry';
+      P.mouth = 'grit';
       return true;
     }
     if (state === 'notice') P.wing = 0.4 * Math.sin(seg(u, 0.12, 0.6) * PI);

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Client, getStateCallbacks } from 'colyseus.js';
 import {
   ANIM, COLORS, TOOLS, STONE_UP, weaponAtk, mergeLook, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
-  ARROW, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, dgGateOf, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FOREST_FRUIT, FRUIT_NAMES, FRUIT_HEAL, fruitHealText, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, statsOf, abilitiesOf, defCut, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, swingAs, JOB2_TOOL, JOB2_SKILLS,
+  ARROW, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, dgGateOf, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, PLAZA_BIRDS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FOREST_FRUIT, FRUIT_NAMES, FRUIT_HEAL, fruitHealText, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, statsOf, abilitiesOf, defCut, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, swingAs, JOB2_TOOL, JOB2_SKILLS,
   SKILLS, SKILL_TYPES, SKILL_QUESTS, PASSIVE_LV, passiveId, passiveIds, skillOf, strikeQuest, inStrike, inWhirl, inGale, knowsSkill as knowsSkillOf, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, MUSHROOMS, MUSH_BY_ID, flowerSpotItem, PICK_FLOWER_REACH, FLOWERS_GONE, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
   BUILT_HOOK, BRIDGE, RIVER_HALF_WIDTH, riverCenterZ, GIFT_TIERS, giftTier, giftHall, PLOTS, FURN_BENCH, PHARM_BENCH, HOUSE_LOTS, HOUSE_LOT, FIELD, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
 } from '../../shared/world.js';
@@ -220,6 +220,7 @@ const catNpcs = createCatNpcs(village.group, {
   monster: (id) => { const m = monById(id); return m && m.hp > 0 ? m.root.position : null; },
   sidOf: (c) => (c === me ? room?.sessionId : [...others].find(([, o]) => o.char === c)?.[0]),
   charOf: (sid) => (sid === room?.sessionId ? me : others.get(sid)?.char),
+  weather: () => room?.state.wx, // 날씨 반응 (비·눈·벚꽃잎·낙엽)
   snowy: () => room?.state.wx === 'snow' && (room.state.sg ?? 0) >= SNOW.need * 100, // 눈이 쌓인 날: 고양이도 눈사람·눈싸움
 });
 // 들판 던전 · 애기곰의 숲길 (들판 가운데 공터 곁 포탈, 난이도 고르기 · 출발 · 파티원 함께 가기 · ESC 메뉴 나가기, client/src/dungeon.js)
@@ -1317,6 +1318,9 @@ const monsterOpts = {
     else if (me && local.dodge > 0 && id) room?.send('monDodge', id); // 구르기로 피함: 도적 패시브 퀘스트(그림자 몸놀림)
   },
   blocked: (x, z, r) => isBlocked(x, z, r) || (lifeSpots.length > 0 && LIFE_COLLIDERS.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + r)),
+  // 숲 몬스터 스킬 (monsters/monskill.js): 느려짐 · 밀려남/끌려옴 (구르는 중엔 안 받음)
+  onSlow: (sec, msg) => { if (me && local.dodge <= 0) honeySlow(sec, msg); },
+  onPush: (x, z, dist, msg) => { if (me && local.dodge <= 0) { wavePush(x, z, dist); if (msg) toast(msg); } },
 };
 // 구구(비둘기)가 날아가 앉을 만한 곳: 마을 둥근 나무 꼭대기 언저리, 한동안 가만히 서 있는 캐릭터 머리 위
 // get() 은 지금 앉을 자리(월드)를, 못 앉게 되면(캐릭터가 움직이거나 떠남) null 을 돌려줌 → 앉아 있던 구구는 화들짝 날아감
@@ -1526,6 +1530,12 @@ function honeySlow(sec, msg = '🍯 끈적끈적 꿀을 밟았어요! 잠깐 느
 const villageMonsters = [];
 VILLAGE_MOBS.forEach((m, i) => fieldJobs.push(() => {
   const v = createPlazaMonsters(scene, { ...monsterOpts, id: `w${i}`, x: m.x, z: m.z, r: m.r, kind: m.kind, lv: m.lv, phase: i * 7.3 + 3, perches: FLIES.has(m.kind) ? guguPerches : null });
+  v.root.visible = !onField;
+  villageMonsters.push(v);
+}));
+// 광장 새 (shared/world.js PLAZA_BIRDS): 광장 안팎을 돌아다님 · 마을 몬스터 번호 뒤를 이어 w 로 (보이기·맞기는 마을 몬스터와 같이)
+PLAZA_BIRDS.forEach((m, i) => fieldJobs.push(() => {
+  const v = createPlazaMonsters(scene, { ...monsterOpts, id: `w${VILLAGE_MOBS.length + i}`, x: m.x, z: m.z, roam: m.roam, kind: m.kind, lv: m.lv, phase: m.phase, perches: guguPerches });
   v.root.visible = !onField;
   villageMonsters.push(v);
 }));

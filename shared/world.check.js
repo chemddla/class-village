@@ -115,6 +115,8 @@ import { VILLAGE_MONSTERS, VILLAGE_MOBS, SPAWN, groundKind, inField } from './wo
   }
   assert.equal(VILLAGE_MOBS.length, VILLAGE_MONSTERS.reduce((t, s) => t + s.mobs.length, 0));
 }
+import { PLAZA_BIRDS } from './world.js';
+for (const m of PLAZA_BIRDS) for (let d = 0; d < 3000; d += 0.5) { const p = m.roam(d); assert.ok(!isBlocked(p.x, p.z, 0.3), `광장 새 길 ${m.kind} ${p.x.toFixed(1)},${p.z.toFixed(1)}`); }
 console.log('world.check (마을 몬스터): ok');
 
 // 레벨: 경계에서 정확히 오르고, 남은 경험치가 다음 레벨 몫으로 넘어간다

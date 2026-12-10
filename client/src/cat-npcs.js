@@ -66,6 +66,64 @@ const TRIP_ODDS = 0.12; // 쉬다가 들판으로 사냥하러 갈 확률 (마�
 const BUG_HIT = 0.45;
 // 고양이끼리 이야기: 쉴 때 할 일 대신 이야기할 확률 · 이만큼(m) 안의 쉬는 고양이와 · 마주 설 사이(m) · 한 마디 길이(초) · 끝인사 길이(초) · 이야기한 뒤 이만큼(초)은 안 함 · 상대가 이만큼(초) 안에 안 오면 그만
 const CHAT = { odds: 0.3, near: 14, gap: 1.35, line: [2.6, 3.4], bye: 1.8, cool: [40, 80], wait: 12 };
+// 여럿이 모여 이야기: 둘레에 쉬는 고양이가 더 있으면 이 확률로 몇 마리 더 불러 둥글게 선다 · 먼저 말 건 고양이 빼고 최대 more 마리 · 둘레에 설 때 이웃끼리 사이(m)
+const GROUP = { odds: 0.45, more: 4, space: 1.15 };
+// 날씨 반응 (env.weather(): shared/weather.js 의 id): 날씨가 바뀌면 고양이마다 조금씩 늦게 한마디·몸짓(start, move)
+// 쉬다가 하는 혼잣말·이야기거리도 그 날씨 것을 자주 꺼낸다 (odds)
+const WX = { odds: 0.5, delay: [0.5, 5] };
+const WEATHER_SAY = {
+  rain: {
+    move: ANIM.SURPRISE,
+    start: ['앗, 비다냥!', '털 젖는다냥! 😿', '빗방울이 코에 떨어졌다냥', '우산 없냥?'],
+    mutter: ['비 오는 날은 낮잠이 최고다냥', '발바닥이 축축하다냥…', '빗소리 듣기 좋다냥', '물웅덩이는 피해 가야지냥', '털 말리고 싶다냥'],
+    talks: [
+      { lines: ['비가 그치질 않는다냥', '물고기들은 좋아하겠다냥', '그럼 비 그치면 낚시 가자냥!'], end: ANIM.CHEER },
+      { lines: ['털이 다 젖었다냥…', '나도 꼬리가 무거워졌다냥', '처마 밑으로 가자냥'], end: ANIM.WAVE },
+      { lines: ['비 그치면 무지개 뜰까냥?', '뜨면 같이 보자냥', '무지개 끝에 생선이 있으면 좋겠다냥'], end: ANIM.CHEER },
+    ],
+  },
+  snow: {
+    move: ANIM.JUMP,
+    start: ['눈이다냥!! ❄️', '하얀 게 내린다냥!', '발 시려도 좋다냥!', '눈사람 만들자냥!'],
+    mutter: ['발이 시리다냥', '눈 밟는 소리 좋다냥, 뽀득뽀득', '코끝이 차갑다냥', '털이 하얘졌다냥', '눈 맛은 아무 맛도 안 난다냥'],
+    talks: [
+      { lines: ['눈 쌓이면 뭐 할 거냥?', '당연히 눈사람이다냥!', '나는 눈싸움할 거다냥 😼'], end: ANIM.CHEER },
+      { lines: ['발자국 남기는 거 재밌다냥', '내 발자국은 꽃 모양이다냥', '우리 발자국 다 꽃이다냥!'], end: ANIM.CHEER },
+      { lines: ['추워서 털을 부풀렸다냥', '동글동글해졌다냥', '눈덩이랑 헷갈리겠다냥'], end: ANIM.WAVE },
+    ],
+  },
+  petals: {
+    move: ANIM.CHEER,
+    start: ['벚꽃잎이다냥! 🌸', '꽃비가 내린다냥~', '와아, 분홍분홍하다냥', '꽃잎 잡아야지냥!'],
+    mutter: ['꽃잎 하나 잡았다냥!', '코에 꽃잎 붙었다냥', '봄 냄새가 난다냥', '꽃잎 위에서 뒹굴고 싶다냥'],
+    talks: [
+      { lines: ['떨어지는 꽃잎 잡으면 소원이 이뤄진대냥', '진짜냥? 나 벌써 세 개 잡았다냥', '무슨 소원 빌었냥?', '생선 세 마리다냥'], end: ANIM.CHEER },
+      { lines: ['꽃잎이 바닥에 쌓였다냥', '분홍 이불 같다냥', '여기서 낮잠 자자냥~'], end: ANIM.WAVE },
+      { lines: ['벚꽃 구경하기 딱 좋다냥', '도시락 싸 올 걸 그랬다냥', '다음엔 꼭 소풍 오자냥!'], end: ANIM.CHEER },
+    ],
+  },
+  leaves: {
+    move: ANIM.WAVE,
+    start: ['낙엽이다냥 🍂', '단풍이 예쁘다냥', '바스락바스락 소리 난다냥!', '가을이다냥~'],
+    mutter: ['낙엽 밟는 소리 좋다냥', '빨간 잎이 제일 예쁘다냥', '낙엽 더미에 뛰어들고 싶다냥', '바람이 선선하다냥'],
+    talks: [
+      { lines: ['낙엽 더미에 뛰어들어 봤냥?', '방금 했다냥! 바스락거렸다냥', '나도 해 볼래냥!'], end: ANIM.CHEER },
+      { lines: ['단풍잎이 내 털 색이랑 똑같다냥', '정말이다냥, 숨으면 못 찾겠다냥', '숨바꼭질하자냥!'], end: ANIM.CHEER },
+      { lines: ['가을엔 왜 이렇게 배가 고프냥?', '겨울 준비하는 거다냥', '그럼 많이 먹어도 되겠다냥 😸'], end: ANIM.CHEER },
+    ],
+  },
+};
+// 셋 넘게 모였을 때 자주 꺼내는 이야기 (줄마다 둘러선 고양이가 돌아가며 말한다)
+const GROUP_TALKS = [
+  { lines: ['다 모였냥? 회의 시작하자냥!', '오늘 안건은 뭐냥?', '저녁 메뉴다냥!', '생선!', '생선!!', '만장일치다냥 🐟'], end: ANIM.CHEER },
+  { lines: ['우리 다 같이 사진 찍자냥', '나 털 정리 좀 하고냥', '나는 왼쪽 얼굴이 더 예쁘다냥', '자, 치즈~냥!'], end: ANIM.CHEER },
+  { lines: ['오늘 제일 많이 모은 고양이는 누구냥?', '나는 나무 열 그루 찍었다냥', '나는 꽃 스무 송이다냥', '다들 대단하다냥!'], end: ANIM.CHEER },
+  { lines: ['무서운 이야기 해 줄까냥?', '싫다냥… 아니 해 줘냥', '어느 밤, 생선 가게 불이 꺼졌는데…', '꺄악!', '…그게 끝이다냥'], end: ANIM.CHEER },
+  { lines: ['우리 마을 노래 부르자냥', '냥냥냥~', '냐아앙~ 🎵', '음정이 하나도 안 맞는다냥', '그래도 신난다냥!'], end: ANIM.CHEER },
+  { lines: ['요즘 학생들이 뭘 짓는지 아냥?', '다리를 놓는다더라냥', '강 건너 놀러 가기 쉬워지겠다냥', '다 같이 건너 보자냥!'], end: ANIM.WAVE },
+  { lines: ['하암… 다들 졸리지 않냥?', '조금…', '나도…', '그럼 여기서 다 같이 식빵 굽자냥'], end: ANIM.WAVE },
+  { lines: ['수수께끼! 발은 넷인데 늘 누워 있는 건?', '음… 의자냥?', '침대다냥!', '정답은 나다냥 😸', '에이~'], end: ANIM.CHEER },
+];
 // 주고받는 말 (앞에서부터 번갈아: 먼저 말 건 고양이 → 상대 → …) · end: 끝에 둘이 함께 하는 동작
 const TALKS = [
   { lines: ['오늘 뭐 했냥?', '나무 엄청 많이 찍었다냥!', '우와, 힘세다냥~'], end: ANIM.CHEER },
@@ -501,57 +559,88 @@ export function createCatNpcs(parent, env = {}) {
     if (host) env.send?.('catSay', [cat.idx, text, secs]);
   };
 
+  const wxSay = () => WEATHER_SAY[env.weather?.()]; // 지금 날씨의 말 (맑으면 없음)
+  let wxWas = null; // 날씨가 바뀌었는지 보려고 (처음 들어올 때는 반응하지 않는다)
+  // 날씨가 바뀌면 고양이마다 조금씩 늦게 반응: 쉬거나 걷거나 일하는 중일 때만 (이야기·쳐다보기 중이면 건너뛴다)
+  function weatherReact(dt) {
+    const wx = env.weather?.() ?? null;
+    if (wx !== wxWas) {
+      const first = wxWas === null;
+      wxWas = wx;
+      for (const c of cats) c.wxIn = !first && WEATHER_SAY[wx] ? WX.delay[0] + Math.random() * (WX.delay[1] - WX.delay[0]) : null;
+    }
+    const w = WEATHER_SAY[wx];
+    for (const c of cats) {
+      if (c.wxIn == null || (c.wxIn -= dt) > 0) continue;
+      c.wxIn = null;
+      if (!w || c.talk || !['idle', 'walk', 'work'].includes(c.mode)) continue;
+      say(c, pick(w.start), 2.5);
+      if (c.mode === 'idle') { play(c, w.move); c.fidget = Math.min(c.char.actLeft, 2.4); c.wait = Math.max(c.wait, c.fidget + 0.4); }
+    }
+  }
+
   // 다른 고양이가 가 있거나 가려는 자리는 피한다
   const taken = (cat, p) => cats.some((o) => o !== cat && (Math.hypot(p.x - o.char.x, p.z - o.char.z) < BUMP * 1.5 || (o.plan && Math.hypot(p.x - o.plan.x, p.z - o.plan.z) < BUMP * 2)));
 
-  // 이야기할 상대 찾기: 같은 쪽(마을·들판)의 가까운 쉬는 고양이. 둘 사이 가운데에서 gap 만큼 떨어져 마주 설 자리를 정해 둘 다 걸어간다
+  // 이야기할 상대 찾기: 같은 쪽(마을·들판)의 가까운 쉬는 고양이. 가끔은 둘레의 쉬는 고양이 여럿을 불러 모은다 (눈싸움은 둘만)
+  // 모인 고양이들의 가운데를 둘러 원으로 설 자리를 정해(둘이면 gap 만큼 마주 보게) 모두 걸어간다
   function startChat(cat) {
     const { char } = cat;
     const field = inField(char.x, char.z);
     const ready = (o) => o !== cat && o.mode === 'idle' && !o.talk && o.chatCool <= 0 && o.sulk <= 0 && o.rest <= 0
       && inField(o.char.x, o.char.z) === field && Math.hypot(o.char.x - char.x, o.char.z - char.z) < CHAT.near;
     const list = cats.filter(ready).sort((a, b) => Math.hypot(a.char.x - char.x, a.char.z - char.z) - Math.hypot(b.char.x - char.x, b.char.z - char.z));
+    if (!list.length) return false;
     const fight = env.snowy?.() && Math.random() < FIGHT.odds; // 눈 쌓인 날은 이야기 대신 눈싸움을 자주
-    const gap = fight ? FIGHT.gap : CHAT.gap;
-    for (const o of list.slice(0, 3)) {
-      const mx = (char.x + o.char.x) / 2, mz = (char.z + o.char.z) / 2;
-      const base = Math.atan2(char.x - o.char.x, char.z - o.char.z);
-      for (const off of [0, 0.5, -0.5, 1.0, -1.0]) { // 둘이 마주 서는 방향: 지금 서로 있는 쪽부터
-        const a = base + off;
-        const pa = { x: mx + Math.sin(a) * gap / 2, z: mz + Math.cos(a) * gap / 2 };
-        const pb = { x: mx - Math.sin(a) * gap / 2, z: mz - Math.cos(a) * gap / 2 };
-        if (!standable(pa.x, pa.z) || !standable(pb.x, pb.z) || !clearPath(char, pa) || !clearPath(o.char, pb) || (fight && !clearPath(pa, pb))) continue;
-        const talk = fight
-          ? { a: cat, b: o, fight: true, n: FIGHT.rounds[0] + Math.floor(Math.random() * (FIGHT.rounds[1] - FIGHT.rounds[0] + 1)), end: ANIM.CHEER, i: 0, t: 0, bye: false, off: false }
-          : { a: cat, b: o, ...(cat.mood.talks.length && Math.random() < 0.45 ? pick(cat.mood.talks) : pick(TALKS)), i: 0, t: 0, bye: false, off: false }; // 먼저 말 건 고양이 성격의 이야깃거리를 자주
-        const go = (c, p, q) => {
-          c.talk = talk;
-          c.plan = { kind: 'chat', ...p, fx: q.x, fz: q.z, run: false };
-          c.mode = 'walk'; c.walkT = 0; c.stuck = 0; c.chatT = 0;
-        };
-        go(cat, pa, pb);
-        go(o, pb, pa);
-        return true;
-      }
+    const want = fight || Math.random() >= GROUP.odds ? 1 : 2 + Math.floor(Math.random() * (GROUP.more - 1));
+    for (let n = Math.min(want, list.length); n >= 1; n--) { // 다 설 자리가 없으면 한 마리씩 덜 부른다
+      const pairs = n === 1 ? list.slice(0, 3).map((o) => [o]) : [list.slice(0, n)];
+      for (const others of pairs) if (gather(cat, others, fight)) return true;
     }
     return false;
   }
-  // 이야기를 그만둔다 (끝났거나, 맞았거나, 인사받았거나, 길이 막혔다): 상대도 다음 장면에 그만둔다
+  function gather(cat, others, fight) {
+    const all = [cat, ...others];
+    const k = all.length;
+    const cx = all.reduce((t, c) => t + c.char.x, 0) / k, cz = all.reduce((t, c) => t + c.char.z, 0) / k;
+    const r = k === 2 ? (fight ? FIGHT.gap : CHAT.gap) / 2 : GROUP.space / 2 / Math.sin(Math.PI / k);
+    const ang = (c) => Math.atan2(c.char.x - cx, c.char.z - cz);
+    const ring = [...all].sort((a, b) => ang(a) - ang(b)); // 지금 서 있는 쪽 차례대로 둘러서서 길이 엇갈리지 않게
+    const base = ang(ring[0]);
+    for (const off of [0, 0.5, -0.5, 1.0, -1.0]) {
+      const spots = ring.map((c, i) => { const a = base + off + (i / k) * Math.PI * 2; return { x: cx + Math.sin(a) * r, z: cz + Math.cos(a) * r }; });
+      if (spots.some((p, i) => !standable(p.x, p.z) || !clearPath(ring[i].char, p))) continue;
+      if (fight && !clearPath(spots[0], spots[1])) continue;
+      const talk = fight
+        ? { a: cat, b: others[0], all: ring, fight: true, n: FIGHT.rounds[0] + Math.floor(Math.random() * (FIGHT.rounds[1] - FIGHT.rounds[0] + 1)), end: ANIM.CHEER, i: 0, t: 0, bye: false, off: false }
+        : { a: cat, b: others[0], all: ring, cx, cz, ...(wxSay() && Math.random() < WX.odds ? pick(wxSay().talks) : k > 2 && Math.random() < 0.6 ? pick(GROUP_TALKS) : cat.mood.talks.length && Math.random() < 0.45 ? pick(cat.mood.talks) : pick(TALKS)), i: 0, t: 0, bye: false, off: false }; // 먼저 말 건 고양이 성격의 이야깃거리를 자주
+      ring.forEach((c, i) => {
+        c.talk = talk;
+        c.plan = { kind: 'chat', ...spots[i], fx: cx, fz: cz, run: false };
+        c.mode = 'walk'; c.walkT = 0; c.stuck = 0; c.chatT = 0;
+      });
+      return true;
+    }
+    return false;
+  }
+  // 이야기를 그만둔다 (끝났거나, 맞았거나, 인사받았거나, 길이 막혔다): 함께 있던 고양이들도 다음 장면에 그만둔다
   function quitChat(cat) {
     if (!cat.talk) return;
     cat.talk.off = true;
     cat.talk = null;
     cat.chatCool = CHAT.cool[0] + Math.random() * (CHAT.cool[1] - CHAT.cool[0]);
   }
-  // 이야기하는 중 (mode 'chat'): 상대가 오면 먼저 말 건 고양이(a)가 차례를 넘긴다. 말하는 쪽은 TALK, 듣는 쪽은 NOD
+  // 이야기하는 중 (mode 'chat'): 다 모이면 먼저 말 건 고양이(a)가 차례를 넘긴다. 말하는 쪽은 TALK, 듣는 쪽은 NOD
+  // 둘이면 번갈아, 여럿이면 줄마다 둘러선 차례대로 돌아가며 말한다. 듣는 쪽은 말하는 고양이를 바라본다
   function chat(cat, dt) {
     const { char, talk } = cat;
     if (!talk || talk.off) { endJob(cat); return; }
-    const other = talk.a === cat ? talk.b : talk.a;
-    char.targetRot = faceTo(other.char.x - char.x, other.char.z - char.z); // 상대를 바라본다
-    if (other.mode !== 'chat') { // 상대가 아직 오는 중
+    const face = talk.fight ? (talk.a === cat ? talk.b : talk.a).char
+      : talk.who && talk.who !== cat ? talk.who.char : talk.all.length > 2 ? { x: talk.cx, z: talk.cz } : (talk.a === cat ? talk.b : talk.a).char;
+    char.targetRot = faceTo(face.x - char.x, face.z - char.z);
+    if (talk.all.some((o) => o.mode !== 'chat')) { // 아직 오는 고양이가 있다
       cat.chatT += dt;
-      if (cat.chatT > CHAT.wait || other.talk !== talk) { quitChat(cat); endJob(cat); }
+      if (cat.chatT > CHAT.wait || talk.all.some((o) => o.talk !== talk)) { quitChat(cat); endJob(cat); }
       return;
     }
     if (talk.a !== cat) return; // 차례는 먼저 말 건 고양이가 센다
@@ -576,16 +665,18 @@ export function createCatNpcs(parent, env = {}) {
       return;
     }
     if (talk.i < talk.lines.length) {
-      const [who, ear] = talk.i % 2 ? [talk.b, talk.a] : [talk.a, talk.b];
+      const start = talk.all.indexOf(talk.a);
+      const who = talk.all[(start + talk.i) % talk.all.length];
       const secs = CHAT.line[0] + Math.random() * (CHAT.line[1] - CHAT.line[0]);
+      talk.who = who;
       say(who, talk.lines[talk.i], secs);
       play(who, ANIM.TALK);
-      if (ear.char.anim !== ANIM.NOD) play(ear, ANIM.NOD);
+      for (const ear of talk.all) if (ear !== who && ear.char.anim !== ANIM.NOD) play(ear, ANIM.NOD);
       talk.t = secs;
       talk.i++;
-    } else { // 끝: 둘이 함께 웃거나 손을 흔든다
-      play(talk.a, talk.end);
-      play(talk.b, talk.end);
+    } else { // 끝: 모두 함께 웃거나 손을 흔든다
+      talk.who = null;
+      for (const c of talk.all) play(c, talk.end);
       talk.t = CHAT.bye;
       talk.bye = true;
     }
@@ -924,7 +1015,7 @@ export function createCatNpcs(parent, env = {}) {
         else if (cat.chatCool <= 0 && cat.sulk <= 0 && Math.random() < CHAT.odds * cat.mood.chat && startChat(cat)) { /* 이야기하러 간다 */ }
         else if (Math.random() < cat.mood.fidget) { // 성격대로 쉬다가 몸짓 하나 · 가끔 혼잣말 (그동안 조금 더 쉰다)
           play(cat, pick(cat.mood.moves));
-          if (Math.random() < 0.6) say(cat, pick(cat.mood.mutter), 2.5);
+          if (Math.random() < 0.6) say(cat, pick(wxSay() && Math.random() < WX.odds ? wxSay().mutter : cat.mood.mutter), 2.5);
           cat.fidget = Math.min(char.actLeft, 2.4); // 반복하는 몸짓(끄덕이기·말하기)은 2.4초만
           cat.wait = cat.fidget + 0.6;
         } else {
@@ -992,7 +1083,7 @@ export function createCatNpcs(parent, env = {}) {
   // people: 마을·들판에 보이는 캐릭터들 (Character: x, z 를 가진 것)
   function update(dt, list) {
     people = list;
-    if (host) separate();
+    if (host) { separate(); weatherReact(dt); }
     flyBalls(dt);
     for (const cat of cats) {
       const { char } = cat;

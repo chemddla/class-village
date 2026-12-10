@@ -1008,6 +1008,27 @@ export const VILLAGE_MONSTERS = [
   [112, 77, 2.2, ['haak', 5], ['haak', 5]], [93, -94, 2.2, ['mongdang', 5], ['banjjok', 5]],
 ].map(([x, z, r, ...mobs]) => ({ x, z, r, mobs: mobs.map(([kind, lv]) => ({ kind, lv })) }));
 export const VILLAGE_MOBS = VILLAGE_MONSTERS.flatMap((s) => s.mobs.map((m, k) => ({ ...m, x: s.x, z: s.z, r: k ? s.r / 2 : s.r })));
+// ── 광장 새 ── 짹짹이·깍깍이·구구가 한두 마리씩, 또는 무리로 광장 안팎을 돌아다닌다 (모두 중립형 Lv1)
+// 걸은 거리대로 광장 안 자리(BIRD_IN)와 둘레 자리(BIRD_OUT)를 번갈아 골라 걷는다: 시계로 정하므로 모든 화면에서 같다
+// 안·밖 자리는 어느 둘을 이어도 막히지 않게 골랐다 (world.check.js) · 무리는 같은 길을 조금씩 비켜(FLOCK) 0.3초씩 어긋나게 걷는다
+// VILLAGE_MONSTERS 에 넣지 않은 까닭: 그 목록은 나무 자리(generateWorld)와 world.check 규칙(광장에서 24m 넘게)에 걸린다
+const BIRD_IN = [[0, 9], [0, -3], [-6, 3], [6, 3], [-4, 7], [4, 7], [-4, -1], [4, -1]];
+const BIRD_OUT = [[0, 14], [11, 1], [10, -2], [4, -7], [0, -8], [-4, -7], [-10, -3], [-11, 1], [13, -4], [16, -6]];
+const BIRD_LEG = 10; // shortcut: 한 구간을 길이와 상관없이 10m 걷는 셈 (짧은 구간은 느리게, 긴 구간은 빠르게) — 어색하면 구간 길이를 누적해 다시 매기기
+const birdHash = (g, i) => { let h = Math.imul(g ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(i + 0x632be5ab, 0xc2b2ae35); h ^= h >>> 15; h = Math.imul(h, 0x27d4eb2d); return (h ^ (h >>> 13)) >>> 0; };
+const birdStop = (g, i) => { const L = i % 2 ? BIRD_OUT : BIRD_IN; return L[birdHash(g, i) % L.length]; };
+const birdWalk = (g, d) => {
+  const i = Math.floor(d / BIRD_LEG), t = d / BIRD_LEG - i;
+  const [ax, az] = birdStop(g, i), [bx, bz] = birdStop(g, i + 1);
+  return { x: ax + (bx - ax) * t, z: az + (bz - az) * t };
+};
+const FLOCK = [[0, 0], [0.7, 0.3], [-0.5, 0.6], [0.2, -0.7], [-0.7, -0.3]];
+// [종류, 마리 수]
+export const PLAZA_BIRDS = [['gugu', 4], ['jjaek', 5], ['kkakkak', 2], ['gugu', 2], ['jjaek', 1], ['kkakkak', 1], ['gugu', 1], ['jjaek', 2]]
+  .flatMap(([kind, n], g) => FLOCK.slice(0, n).map(([ox, oz], k) => {
+    const roam = (d) => { const p = birdWalk(g + 1, d); return { x: p.x + ox, z: p.z + oz }; };
+    return { kind, lv: 1, ...roam(0), roam, phase: g * 9.1 + k * 0.3 };
+  }));
 
 // 포탈: 이 자리를 지나가면 to 번 포탈 앞(그 포탈이 바라보는 쪽 ARRIVE m)으로 순간이동
 // rot: 포탈이 바라보는 쪽 (나오는 사람이 걸어가는 쪽). 문 양쪽 기둥은 부딪힌다

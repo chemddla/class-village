@@ -2,6 +2,21 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "village-store",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "concurrently",
+        "node server/index.js",
+        "vite client --host --port 5171 --strictPort"
+      ],
+      "env": {
+        "GAME_PORT": "2571",
+        "VITE_GAME_PORT": "2571",
+        "DATA_DIR": "C:/Users/USER/AppData/Local/Temp/claude/s/127978594227/scratchpad/store-data"
+      },
+      "port": 5171
+    },
+    {
       "name": "village",
       "url": "http://localhost:5173",
       "port": 5173
@@ -174,12 +189,59 @@
         "preview",
         "client",
         "--outDir",
-        "C:/Users/USER/AppData/Local/Temp/claude/s/008274679689/scratchpad/probe-dist",
+        "C:/Users/USER/AppData/Local/Temp/claude/s/506774279417/scratchpad/probe-dist",
         "--port",
         "5179",
         "--strictPort"
       ],
       "port": 5179
+    },
+    {
+      "name": "village-probe3",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "preview",
+        "client",
+        "--outDir",
+        "C:/Users/USER/AppData/Local/Temp/claude/s/285767546617/scratchpad/probe-dist",
+        "--port",
+        "5196",
+        "--strictPort"
+      ],
+      "port": 5196
+    },
+    {
+      "name": "village-probe2",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "preview",
+        "client",
+        "--outDir",
+        "C:/Users/USER/AppData/Local/Temp/claude/s/506774279417/scratchpad/probe-old",
+        "--port",
+        "5194",
+        "--strictPort",
+        "--config",
+        "C:/Users/USER/AppData/Local/Temp/claude/8b5b6de8f4f8785e/3d3a87c3-39ae-4574-9cad-261b9b331dd7/scratchpad/vite.probe.config.js"
+      ],
+      "port": 5194
+    },
+    {
+      "name": "village-pharm",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "concurrently",
+        "node server/index.js",
+        "vite client --host --port 5195 --strictPort"
+      ],
+      "env": {
+        "GAME_PORT": "2595",
+        "VITE_GAME_PORT": "2595",
+        "DATA_DIR": "C:/Users/USER/AppData/Local/Temp/claude/s/707106639144/scratchpad/pharm-data"
+      },
+      "port": 5195
     }
   ]
 }

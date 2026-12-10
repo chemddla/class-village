@@ -26,6 +26,8 @@ import { createNeukdae } from './neukdae.js';
 import { canvasTexture, disposeTree } from '../villager/textures.js';
 import { syncToon, batchRigid } from '../villager/toon.js';
 import { findPath, lineClear } from './path.js';
+import { createSkill } from './monskill.js';
+import { MON_SKILLS } from '../../../shared/monskill.js';
 
 // 몬스터 종류: 만드는 함수 · 몸 반지름(시안 크기) · 일정의 특기 칸에 하는 동작 · 기본 성격 · size(크기 배율, 없으면 1) · shadow(발밑 그림자 좌우·앞뒤 배율, 없으면 동그랗게)
 // 성격(temper): 캐릭터를 발견했을 때 어떻게 하는지
@@ -483,9 +485,11 @@ const TAU = Math.PI * 2;
 // prey(): 곤충 번호 → { x, y, z } (Map) · onSwat(id, x, z): 이 몬스터가 곤충을 툭툭 쳤을 때 불림 (몬스터 자리) — 둘 다 hunts 인 종류만 씀
 // id: 모두의 화면에서 같은 몬스터를 가리키는 이름 (피해를 서버로 나눠 맞추고 기여도를 셀 때 씀, 없으면 내 화면에서만 셈)
 // pen: 사육장에서 기르는 몬스터 (늘 순하고, 나들이·합동 모션을 하지 않아 울타리 안 제자리에 머문다)
+// roam(d): 걸은 거리 d(m) → 있을 자리. 주면 빙 도는 길 대신 이 길로 (모든 화면에서 같음)
 // stay: 나는 종류도 나들이(멀리 날아가 앉았다 오기)를 떠나지 않는다 (들판 던전: 자기 구역을 떠나지 않게)
 // hpMul: 체력 배수 (던전 정예·함께 들어간 사람 수) · grow: 크기 배수 (던전 정예)
-export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z, r: R = 3.0, phase = 0, kind = 'nalgae', lv, temper, onAttack, prey, onSwat, perches = null, blocked: blockedAt = () => false, pen = false, stay = false, hpMul = 1, grow = 1 } = {}) {
+// onSlow(초, 알림) · onPush(x, z, m, 알림): 숲 몬스터 스킬에 내 캐릭터가 느려짐 · 밀려남(음수면 끌려옴) (monskill.js)
+export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z, r: R = 3.0, phase = 0, kind = 'nalgae', lv, temper, onAttack, prey, onSwat, perches = null, blocked: blockedAt = () => false, pen = false, stay = false, hpMul = 1, grow = 1, onSlow, onPush, roam = null } = {}) {
   const f = { x, z };
   const K = KINDS[kind];
   const STATS = monsterStats(kind, lv); // 레벨·체력·공격력·방어력·회피·치명타 (lv 가 없으면 그 종류의 기본 레벨)
@@ -1113,8 +1117,44 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
     ]);
   }
 
+  // ── 숲 몬스터 고유 스킬 (monskill.js): 맡은 화면이 쓰기로 정하면 횟수·겨눈 자리를 보내고, 다른 화면도 같이 튼다 ──
+  let skillSeq = 0, skillSeen = -1, skillAt = [0, 0, 0]; // 쓴 횟수 · 겨눈 x, z · 짝을 따라 쓴 것(1)
+  let animRate = 1; // 스킬 동작 빠르기
+  const skill = pen ? null : createSkill(scene, kind, {
+    get x() { return px; }, get z() { return pz; },
+    get heading() { return heading; }, set heading(v) { heading = v; },
+    bodyR: BODY_R, stats: STATS, elite: grow > 1,
+    go(nx, nz) { [px, pz] = move(px, pz, nx, nz); },
+    play: (n) => mon.play(n),
+    setRate: (r) => { animRate = r; },
+    setAir: (y) => { air = y; },
+    hurt: (mul, crit = 1) => onAttack?.(px, pz, { ...STATS, atk: Math.round(STATS.atk * mul), crit: STATS.crit * crit }, id),
+    slow: (sec, msg) => onSlow?.(sec, msg),
+    push: (x, z, d, msg) => onPush?.(x, z, d, msg),
+    gy: (x, z) => groundY(x, z) - curveDrop(x, z),
+    attackNow: () => { attackCool = 0; },
+    mate: () => mateOf(),
+  });
+  // 함께 다니는 짝 (늑대): 같은 종류로 가까이 살아 있는 것
+  const mateOf = () => {
+    for (const o of ALL) if (o !== self && o.kind === kind && o.callMate && o.solid && Math.hypot(o.x - px, o.z - pz) < MON_SKILLS[kind].mateR) return o;
+    return null;
+  };
+  const alive = () => px !== null && !BUSY.has(mon.state);
+  // 스킬 시작 (맡은 화면 · 또는 받은 횟수로): 늑대는 짝도 부른다 (짝을 맡은 화면에서만 짝이 따라 씀)
+  const useSkill = (tx, tz, mate) => {
+    if (mate) skill.callMate(tx, tz); else skill.begin(tx, tz);
+    if (!isFollow()) { skillSeq = (skillSeq + 1) % 1000; skillAt = [tx, tz, mate ? 1 : 0]; }
+    if (!mate && kind === 'neukdae') mateOf()?.callMate(tx, tz);
+  };
+  if (skill?.callMate) self.callMate = (tx, tz) => { if (!isFollow() && alive() && !skill.active) useSkill(tx, tz, true); };
+
   const target = () => {
     const s = scheduleAt(Date.now() / 1000 + phase, K.plan);
+    if (roam) { // 빙 도는 대신 걸은 거리대로 정해진 길을 따라감 (광장 새): th 는 걷는 쪽에서 90° 뺀 값 (걸을 때 고개 = th + 90°)
+      const d = s.walked * SPEED, a = roam(d), b = roam(d + 0.05);
+      return { s, th: Math.atan2(b.x - a.x, b.z - a.z) - Math.PI / 2, x: a.x, z: a.z };
+    }
     const th = (s.walked * SPEED) / R;
     return { s, th, x: f.x + Math.sin(th) * R, z: f.z + Math.cos(th) * R };
   };
@@ -1133,6 +1173,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
     // 장면에서 뺄 때 (던전 몬스터·졸개·사육장): 몬스터끼리 부딪힘 목록에서 빼고, 그래픽 장치에서도 내린다
     dispose() {
       ALL.delete(self);
+      skill?.dispose();
       mon.root.removeFromParent();
       disposeTree(mon.root);
     },
@@ -1147,7 +1188,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       if (px === null || mon.state === 'gone' || mon.state === 'die' || mon.state === 'spawn' || air > GUGU_HIGH) return null; // 높이 날고 있으면 안 닿음
       if (!hits(px, pz)) return null;
       if (!power) return { x: px, z: pz, y: 0.07 * S, dmg: 0 }; // 빗나감: 닿았지만 밀리지도 다치지도 않는다
-      return this.takeHit(ax, az, power * defCut(STATS.def), byMe);
+      return this.takeHit(ax, az, power * defCut(STATS.def) * (skill?.hurtMul(ax, az, byMe) ?? 1), byMe); // 스킬 중 피해 배수 (말린 고슴도치·사슴벌레 등) — 다른 화면엔 곱한 피해가 그대로 간다
     },
     id, // 모두의 화면에서 같은 몬스터를 가리키는 이름 (없으면 내 화면에서만 셈)
     // 다른 학생이 때린 피해를 그대로 받는다 (그 학생 화면에서 굴린 값이 서버를 거쳐 옴): 모두의 화면에서 체력이 같게
@@ -1166,21 +1207,22 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
     },
     get owned() { return owned; },
     // 맡은 화면: 보낼 상태 (보낼 때가 아니면 null). 할 일이 바뀌면 바로, 상대하는 중엔 0.2초마다, 한가하면 2초마다
-    // [x cm, z cm, 방향 0~255, 할 일 번호, 상대 학생, 표시(1 화남 · 2 노려봄), 체력 ×10, 공격 횟수, 쫓는 곤충]
+    // [x cm, z cm, 방향 0~255, 할 일 번호, 상대 학생, 표시(1 화남 · 2 노려봄), 체력 ×10, 공격 횟수, 쫓는 곤충, 스킬(횟수 ×2 + 짝 따라 씀), 겨눈 자리]
+    // 서버가 한 줄을 12칸까지만 전하므로 스킬은 두 칸에: 겨눈 자리는 x, z cm(±327m) 를 한 수로 ((x + 32768) × 65536 + z + 32768)
     syncOut(t) {
       if (px === null) return null;
       const code = MODE_CODE[mode] ?? 0;
       const fl = (angry ? 1 : 0) | (targeting ? 2 : 0);
-      const key = `${code}|${foeSid}|${fl}|${atkSeq}|${preyId}|${mon.state === 'gone'}`;
+      const key = `${code}|${foeSid}|${fl}|${atkSeq}|${preyId}|${mon.state === 'gone'}|${skillSeq}`;
       const active = code !== 0 || sinceHit < 3 || Math.hypot(kx, kz) > 0.05;
       if (t - sentAt < (key !== sentKey ? 50 : active ? 200 : 2000)) return null;
       sentKey = key;
       sentAt = t;
       return [Math.round(px * 100), Math.round(pz * 100), Math.round((((heading % TAU) + TAU) % TAU) / TAU * 256) & 255,
-        code, foeSid ?? '', fl, Math.round(Math.max(0, hp) * 10), atkSeq, preyId ?? ''];
+        code, foeSid ?? '', fl, Math.round(Math.max(0, hp) * 10), atkSeq, preyId ?? '', skillSeq * 2 + skillAt[2], (Math.round(skillAt[0] * 100) + 32768) * 65536 + Math.round(skillAt[1] * 100) + 32768];
     },
     // 따르는 화면: 맡은 화면이 보낸 상태를 받음
-    syncIn([x, z, h, code, fs, fl, hp10, atk, prey]) {
+    syncIn([x, z, h, code, fs, fl, hp10, atk, prey, sk = 0, sxz = 0]) {
       if (owned) return;
       const t = performance.now();
       const fresh = t >= followUntil; // 한동안 소식이 없다가 처음 받음
@@ -1209,6 +1251,8 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       preyId = m === 'hunt' || m === 'sulk' ? prey || null : null;
       if (!fresh && atk !== atkSeen && alive && mon.state !== 'hit') { mon.play('attack'); attackT = 0; attackCool = ATTACK_COOL; }
       atkSeen = atk;
+      if (skill && !fresh && sk !== skillSeen && alive) useSkill((Math.floor(sxz / 65536) - 32768) / 100, ((sxz % 65536) - 32768) / 100, sk % 2 === 1);
+      skillSeen = sk;
       const nh = hp10 / 10;
       if (Math.abs(nh - hp) > 0.05) hp = nh;
       if (hp <= 0 && alive && mon.state !== 'spawn') { attackT = -1; mon.play('die'); }
@@ -1227,13 +1271,13 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
     stagger(sec) {
       if (!(sec > 0) || px === null || mon.state === 'gone' || mon.state === 'die') return;
       attackCool = Math.max(attackCool, sec);
-      if (mon.state === 'attack' && attackT >= 0 && attackT < STRIKE_AT) stunLeft = Math.max(stunLeft, sec);
+      if ((mon.state === 'attack' && attackT >= 0 && attackT < STRIKE_AT) || skill?.active) stunLeft = Math.max(stunLeft, sec); // 스킬 예고도 그만큼 늦어짐
     },
     // 맞음: (ax, az) 쪽에서 dmg(방어력까지 뺀 값)만큼 맞는다
     takeHit(ax, az, dmg, byMe) {
       // 버팀: 공격하는 중이거나 방금 움찔한 뒤(FLINCH_GUARD 초)에는 맞아도 움찔하지 않고 하던 걸 계속한다
       // (안 그러면 붙어서 쉬지 않고 휘두를 때 몬스터가 공격을 한 번도 끝내지 못한다)
-      const armored = (mon.state === 'attack' && attackT >= 0) || flinchGuard > 0;
+      const armored = (mon.state === 'attack' && attackT >= 0) || flinchGuard > 0 || !!skill?.active; // 스킬을 쓰는 동안도 버팀
       const d = Math.hypot(px - ax, pz - az) || 1;
       const knock = armored ? KNOCK * ARMOR_KNOCK : KNOCK;
       kx = ((px - ax) / d) * knock;
@@ -1285,6 +1329,11 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       if (mon.state === 'die' || mon.state === 'gone') angry = targeting = false;
       attackCool -= dt;
       flinchGuard -= dt;
+      if (skill) {
+        if (skill.active && (mon.state === 'die' || mon.state === 'gone')) skill.cancel();
+        skill.tick(dt, mode === 'chase' || mode === 'rage');
+        skill.cloudStep(dt, meLocal);
+      }
       const near = me ? Math.hypot(me.x - px, me.z - pz) : Infinity;
       const busy = BUSY.has(mon.state) && !(mon.state === 'hit' && self.duo?.fakeHit === self); // 합동 모션 속 '맞음'은 연기라 그만두지 않음
 
@@ -1429,6 +1478,8 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       if (!follow && !busy && mode !== 'chase' && mode !== 'rage') targeting = false;
       mon.setMood(targeting || duoMood ? 'angry' : null);
 
+      // 숲 몬스터 스킬: 쫓는 중 쓸 때가 되면 (맡은 화면만, 따르는 화면은 받은 횟수로)
+      if (skill && !follow && mode === 'chase' && me && !busy && !skill.active && mon.state !== 'attack' && skill.ready(near, hp / STATS.hp)) useSkill(me.x, me.z, false);
       if (mon.state === 'gone') {
         // 쓰러져 사라졌다가 잠시 뒤 제 길 위에서 다시 나타남
         goneFor += dt;
@@ -1440,6 +1491,9 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
           kx = kz = 0;
           mon.play('spawn');
         }
+      } else if (skill?.active) {
+        skill.step(dt, meLocal, me, stunLeft > 0); // 스킬 동안은 스킬이 움직임·방향을 정함
+        lastKey = s.key;
       } else if (mon.state === 'attack' && mode !== 'duo' && mode !== 'trip') {
         // 공격하는 동안은 제자리에서 나를 바라봄
         if (me) heading += wrap(Math.atan2(me.x - px, me.z - pz) - heading) * Math.min(1, dt * 8);
@@ -2433,7 +2487,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       if (mon.state === 'spawn') shownH = heading; // 새로 나타날 땐 바로 그 방향
       shownH += THREE.MathUtils.clamp(wrap(heading - shownH), -TURN_MAX * dt, TURN_MAX * dt);
       mon.root.rotation.y = shownH;
-      mon.update(mon.state === 'walk' ? dt * legs : dt, legs); // legs: 달리기 모션이 있는 몬스터(하악냥)는 빨리 갈 때 달림
+      mon.update((mon.state === 'walk' ? dt * legs : dt) * animRate, legs); // legs: 달리기 모션이 있는 몬스터(하악냥)는 빨리 갈 때 달림
       blendPose(dt);
       post?.();
       post = null;
