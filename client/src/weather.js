@@ -2,6 +2,7 @@
 // 하늘 그라데이션·안개·햇빛·하늘빛·구름 색을 바꾸고, 밤에는 별을 띄우고, 비·눈·벚꽃잎·낙엽을 내 둘레에 흩날린다
 // 하루 순서: 새벽 → 낮 → 해질녘 → 밤 (shared/weather.js PHASES). 바뀔 때는 몇 초에 걸쳐 스르르 넘어간다
 import * as THREE from 'three';
+import { curveDrop } from './materials.js';
 
 // 하루 시간마다 모습: 하늘 위·가운데·지평선 · 안개 · 하늘빛(위·땅) · 햇빛 색·세기 · 별
 const LOOKS = {
@@ -105,13 +106,28 @@ function createFalling(scene) {
     const P = Array.from({ length: n }, () => ({ x: rand(-BOX.r, BOX.r), y: rand(0, BOX.h), z: rand(-BOX.r, BOX.r), v: rand(0.6, 1.1), ph: rand(0, 6.28), spin: rand(1.5, 4), s: rand(1.4, 2.3),
       // 낙엽은 대부분 그네처럼 좌우로 미끄러지며 떨어지고(sw), 일부만 빙글빙글 구른다. 꽃잎은 모두 구른다
       tumble: kind === 'petals' || Math.random() < 0.25, yaw: rand(0, 6.28), sw: rand(1.3, 2.2), amp: rand(0.35, 0.8) }));
-    flakes[kind] = { mesh, P, n, wk };
+    // 바닥에 쌓인 것: 떨어진 자리에 눕혀 둔다. 가장 오래된 것부터 새 것으로 바꿔 놓아 개수는 MAX 를 넘지 않는다 (드로콜 1개, 불투명)
+    const MAX = n * 2;
+    const pile = new THREE.InstancedMesh(mesh.geometry, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), MAX);
+    for (let i = 0; i < MAX; i++) pile.setColorAt(i, c.set(colors[i % colors.length]));
+    pile.frustumCulled = false; pile.visible = false; pile.count = 0;
+    scene.add(pile);
+    flakes[kind] = { mesh, P, n, wk, pile, MAX, head: 0, filled: 0 };
   }
   for (const o of [rain, snow, ...Object.values(flakes).map((F) => F.mesh)]) { o.frustumCulled = false; o.visible = false; o.renderOrder = 5; scene.add(o); }
   const amount = { rain: 0, snow: 0, petals: 0, leaves: 0 }; // 지금 내리는 양 0~1 (바뀔 때 스르르)
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p3 = new THREE.Vector3(), s3 = new THREE.Vector3();
   const wrap = (v, half) => ((v + half) % (half * 2) + half * 2) % (half * 2) - half;
   const near = (v, c) => c + wrap(v - c, BOX.r); // 세상 자리를 내 둘레 상자 안으로 되감기 (멀어진 것만 반대편으로 옮겨진다)
+  // 땅에 닿은 잎 하나를 쌓인 더미에 눕힌다 (그 칸 하나만 고친다). 광장 돌바닥 두께만큼 띄워 묻히지 않게
+  // shortcut: 땅 높이만 보고 눕혀서 지붕·물 위에도 떨어진다, 어색하면 solidAt 류로 걸러 내기
+  const land = (F, x, z) => {
+    e.set(-Math.PI / 2 + rand(-0.15, 0.15), 0, rand(0, 6.28), 'XYZ'); // 눕힌 뒤 제자리에서 아무 쪽으로
+    F.pile.setMatrixAt(F.head, m4.compose(p3.set(x, -curveDrop(x, z) + 0.06, z), q.setFromEuler(e), s3.setScalar(rand(1.4, 2.3))));
+    F.pile.instanceMatrix.needsUpdate = true;
+    F.head = (F.head + 1) % F.MAX;
+    F.filled = Math.min(F.MAX, F.filled + 1);
+  };
   return {
     // cx, cz: 내 자리 (내리는 것은 세상에 떠 있고, 이 둘레 상자 밖으로 나간 것만 반대편으로 옮긴다) · show: 밖에 있어서 보여야 하면 true
     update(dt, t, wx, cx, cz, show) {
@@ -156,7 +172,7 @@ function createFalling(scene) {
           // 그네: 흔들림 가운데서 빨리 떨어지고 양끝에서 멈칫한다. 가는 쪽으로 기운다
           f.y -= f.v * (f.tumble ? 1 : 0.35 + Math.abs(c) * 1.1) * dt;
           f.x += (Math.sin(t * 0.7 + f.ph) * 0.6 + 0.35) * dt; // 바람에 살짝 한쪽으로
-          if (f.y < 0) f.y += BOX.h;
+          if (f.y < 0) { f.y += BOX.h; land(F, f.x, f.z); }
           f.x = near(f.x, cx); f.z = near(f.z, cz); // 세상에 떠 있는 자리
           if (f.tumble) {
             e.set(t * f.spin + f.ph, t * f.spin * 0.7, Math.sin(t + f.ph) * 0.8, 'XYZ');
@@ -170,6 +186,12 @@ function createFalling(scene) {
         }
         F.mesh.count = n;
         F.mesh.instanceMatrix.needsUpdate = true;
+      }
+      for (const F of Object.values(flakes)) {
+        const k = amount[F.wk];
+        if (k <= 0.01) F.head = F.filled = 0; // 날씨가 그치면 쌓인 것도 (내리는 양과 함께 줄다가) 사라진다
+        F.pile.count = Math.floor(F.filled * Math.min(1, k * 2));
+        F.pile.visible = show && F.pile.count > 0;
       }
     },
   };

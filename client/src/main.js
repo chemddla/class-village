@@ -4282,9 +4282,32 @@ function timeMessages(r) {
     }
   };
   const s = r.serializer;
-  if (s?.patch) s.patch = timed('state', s.patch);
+  // state 는 그 안에서 가장 오래 걸린 콜백 이름을 붙인다 ('state.look' 등, timedCallbacks): 2026-12-10 테스트판 '통신 state 300~500ms' 가 179번인데 어느 처리인지 몰랐다
+  const patch = s?.patch;
+  if (patch) s.patch = timed(() => `state.${cbWorst?.name ?? '-'}`, function (...a) { cbWorst = null; return patch.apply(this, a); });
   if (s?.setState) s.setState = timed('fullState', s.setState);
   r.dispatchMessage = timed((a) => String(a[0]), r.dispatchMessage);
+}
+// 상태 콜백마다 걸린 시간을 재어, 이번 소식에서 가장 오래 걸린 것의 이름(listen 한 값 · players.onAdd 등)을 cbWorst 에 둔다
+let cbWorst = null;
+function timedCallbacks($) {
+  const wrap = (fn, name) => function (...a) {
+    const t = performance.now();
+    try { return fn.apply(this, a); } finally {
+      const ms = performance.now() - t;
+      if (ms > (cbWorst?.ms ?? 0)) cbWorst = { name, ms };
+    }
+  };
+  const proxy = (o, path) => new Proxy(o, {
+    get(t, k) {
+      const v = t[k];
+      if (typeof k !== 'string' || typeof v !== 'function' && (typeof v !== 'object' || v === null)) return v;
+      if (k === 'listen') return (prop, fn, ...rest) => v.call(t, prop, wrap(fn, path + prop), ...rest);
+      if (/^on(Add|Change|Remove)$/.test(k)) return (fn, ...rest) => v.call(t, wrap(fn, path + k), ...rest);
+      return typeof v === 'object' ? proxy(v, `${path}${k}.`) : v;
+    },
+  });
+  return (inst) => proxy($(inst), '');
 }
 
 function attach(r) {
@@ -4293,7 +4316,7 @@ function attach(r) {
   try { sendDevice(); } catch { /* 기기 정보를 못 읽어도 게임은 그대로 */ }
   store.set(sessionStorage, 'reconnect', r.reconnectionToken);
   if (onDungeon) r.send('dg'); // 던전에서 다시 접속: 끊긴 동안 열린 문·쓰러진 몬스터를 다시 받는다
-  const $ = getStateCallbacks(r);
+  const $ = timedCallbacks(getStateCallbacks(r));
   party.attach(r);
   race.attach(r);
   duel.attach(r);
