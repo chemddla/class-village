@@ -146,12 +146,12 @@ assert.ok(canWield('woodSword', 'warrior', false, 'dual'), '1차 무기도 그�
 assert.ok(!canWield('twinSword', 'warrior', false, 'knight'), '기사는 못 든다');
 assert.ok(!canWield('twinSword', 'warrior'), '2차 전직 전에는 못 든다');
 assert.equal(skillOf('strike', 'warrior', 'dual').weapons.twinSword, ANIM.TWIN_STRIKE);
-assert.equal(skillOf('whirl', 'warrior', 'dual').weapons.twinSword, ANIM.TWIN_WHIRL);
+assert.equal(skillOf('whirl', 'warrior', 'dual').weapons.twinSword, undefined, '회전베기는 한손검일 때만');
+assert.equal(skillOf('whirl', 'warrior', 'great').weapons.greatSword, undefined, '회전베기는 한손검일 때만');
 assert.ok(skillOf('whirl', 'warrior', 'dual').weapons.woodSword, '목검 회전베기도 남음');
 assert.equal(skillOf('whirl', 'warrior', 'knight').weapons.twinSword, undefined);
-// 강베기 1.1 두 번 = 2.2 · 회전베기 여덟 번 합 = 목검 다섯 번 합
+// 강베기 1.1 두 번 = 2.2
 assert.equal(JOB2_SKILLS.dual.strike.power * JOB2_SKILLS.dual.strike.hits, 2.2);
-assert.ok(Math.abs(JOB2_SKILLS.dual.whirl.power * JOB2_SKILLS.dual.whirl.hits - 0.75 * 5) < 1e-9);
 // 2차 전직을 끝내면 무기를 받는다 (두 번 받지 않음)
 const w = { ...fresh(30), j2: 'dual' };
 assert.equal(giveJob2Tool(w), 'twinSword');
