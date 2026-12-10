@@ -52,6 +52,7 @@ if (plaza) { // 모래 마당 + 가운데 돌판 + 의자 넷 (자리·방향은
 rows.forEach((list, row) => list.forEach((k, col) => {
   const x = (col - (list.length - 1) / 2) * SX, z = (row - 2) * SZ;
   const it = makeDecor(k.id, { x, z, rot: 0 });
+  if (k.cat === 'lamp' && it.fxg) it.fxg.visible = night; // 게임처럼 횃불은 낮엔 꺼 둔다
   scene.add(it.g);
   items.push(it);
   tags.push({ text: `${k.icon} ${k.name}`, pos: new THREE.Vector3(x, -0.2, z + 1.8) });

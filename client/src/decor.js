@@ -47,7 +47,7 @@ const glowMat = (c, o = 1) => {
   if (!glowMats.has(k)) {
     const m = basic(c, o < 1 ? { transparent: true, opacity: o, depthWrite: false } : {});
     m.userData.on = new THREE.Color(c);
-    m.userData.off = new THREE.Color(c).lerp(new THREE.Color(0x9a958c), 0.6); // 꺼진 등: 빛 빠진 종이·유리·돌 색
+    m.userData.off = new THREE.Color(c).lerp(new THREE.Color(0x9a958c), 0.85); // 꺼진 등: 빛 빠진 종이·유리·돌 색
     glowMats.set(k, m);
   }
   return glowMats.get(k);
@@ -351,6 +351,7 @@ export function createDecorView(parent) {
           if (k >= 1) { it.born = -1; it.g.scale.setScalar(1); }
         }
         for (const { h, r } of it.halos) h.scale.setScalar(r * spread);
+        if (it.fxg && DECOR_BY_ID[it.kind].cat === 'lamp') it.fxg.visible = lampLit > 0.5; // 횃불도 낮엔 꺼 둔다 (모닥불은 늘)
         for (const { m, l } of it.bobs) {
           if (l.bob !== undefined) { m.visible = lampLit > 0.5; m.position.set(l.x + Math.sin(t * 1.3 + l.bob * 2) * 0.05, l.y + Math.sin(t * 2 + l.bob) * 0.05, l.z + Math.cos(t * 1.1 + l.bob) * 0.05); } // 반딧불은 밤에만
           if (l.gem) m.rotation.y = t * 0.8;
