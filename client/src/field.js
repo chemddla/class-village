@@ -109,7 +109,7 @@ function buildTrees(group, low) {
   }
   return instancedTrees(group, list);
 }
-// 장식 나무 목록 [{ x, z, s, look(0 둥근 · 1 뾰족 · 2 길쭉), dark?(0~1 잎을 어둡게) }] 을 칸으로 나눠 한꺼번에 그린다 (깊은 숲도 씀, forest.js)
+// 장식 나무 목록 [{ x, z, s, look(0 둥근 · 1 뾰족 · 2 길쭉), dark?(0~1 잎을 어둡게), h?(키 배율) }] 을 칸으로 나눠 한꺼번에 그린다 (깊은 숲도 씀, forest.js)
 // 돌려주는 것: 매 장면 부르는 함수 (지평선 너머 칸 빼기 · 먼 칸은 거친 모양)
 export function instancedTrees(group, list) {
   const m = new THREE.Matrix4();
@@ -120,7 +120,7 @@ export function instancedTrees(group, list) {
   const col = new THREE.Color();
   const pose = (t) => {
     q.setFromAxisAngle(Y, (t.x * 13.7 + t.z) % 6.28);
-    return m.compose(p.set(t.x, 0, t.z), q, sc.setScalar(t.s));
+    return m.compose(p.set(t.x, 0, t.z), q, sc.set(t.s, t.s * (t.h ?? 1), t.s)); // h: 키만 더 늘림 (깊은 숲)
   };
   // 나무 수백 그루를 한 덩어리로 두면 화면 밖 나무까지 늘 다 그린다 (삼각형 150만 개): TREE_CELL(m) 칸으로 나눠 화면 밖 칸은 빠지게 한다
   const cells = new Map();

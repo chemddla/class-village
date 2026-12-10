@@ -3,7 +3,7 @@
 import { inRace, raceBlocked, PLAY_PORTAL } from './race.js';
 import { inArena, arenaBlocked } from './duel.js';
 import { inDungeon, dungeonBlocked, DG_GATE, DUNGEONS } from './dungeon.js';
-import { inForest, forestBlocked, FOREST_ENTRY, addForestCollider, FOREST_SPRINGS, forestSpringAt, FOREST, forestEdge, forestDepth, forestZone, forestPathDist, FOREST_PATH_HALF, FOREST_DEEP, FOREST_POND, FOREST_DG, FOREST_BOSSES, FOREST_MONSTERS } from './forest.js';
+import { inForest, forestBlocked, FOREST_ENTRY, addForestCollider, FOREST_SPRINGS, forestSpringAt, FOREST, forestEdge, forestDepth, forestZone, forestPathDist, FOREST_PATH_HALF, FOREST_DEEP, FOREST_POND, FOREST_DG, FOREST_BOSSES, FOREST_MONSTERS, FOREST_WALLS } from './forest.js';
 
 export const WORLD_SIZE = 240; // 한 변 240m (넓이는 처음 60m 마을의 16배). 바닷가가 가운데에서 약 HALF + 11m 라 들판(z 137m~)과 겹치지 않는 가장 큰 크기
 export const HALF = WORLD_SIZE / 2;
@@ -1207,7 +1207,30 @@ function generateForestGather(seed = 20261213) {
   // 도토리 참나무: 어귀·골짜기 숲 참나무 셋에 하나 (입구에서 가까운 것부터 12그루)
   const fruitTrees = trees.map((t, i) => ({ i, t })).filter(({ t }) => t.kind === 3 && forestZone(t.x, t.z) <= 1)
     .sort((a, b) => forestDepth(a.t.x, a.t.z) - forestDepth(b.t.x, b.t.z)).filter((_, k) => k % 3 === 0).slice(0, 12).map((o) => o.i);
-  return { trees, rocks, fruitTrees, mush: mush.slice(0, mush.length - (mush.length % 4)) };
+  // 꾸밈 나무 (못 베는, 부딪힘만): 남은 숲 땅을 빽빽하게. 위 목록을 다 뽑은 뒤라 채집 번호는 그대로
+  // 채집 나무·바위 둘레는 2.2m, 꾸밈 나무끼리는 깊이에 따라 1.8~0.9m 틈을 남겨 사이로 걸어 다닌다. 샘·덤불 벽 빈틈 옆은 비운다
+  const deco = [];
+  const drand = mulberry32(seed + 7);
+  const near = new Map(); // 3m 칸 → 꾸밈 나무 (가까운 것만 견줘 본다)
+  const key = (x, z) => Math.floor(x / 3) * 4096 + Math.floor(z / 3);
+  for (let gx = FOREST.x0; gx < FOREST.x1; gx += 2) for (let gz = FOREST.z0; gz < FOREST.z1; gz += 2) { // 흔들린 격자 자리
+    const x = gx + drand() * 1.4, z = gz + drand() * 1.4;
+    const s = 0.9 + drand() * 0.6, r = 0.5 * s;
+    if (!ok(x, z, r, all) || FOREST_SPRINGS.some((sp) => Math.hypot(x - sp.x, z - sp.z) < sp.r + 1 + r)) continue;
+    const a = Math.atan2(z - FOREST_ENTRY.z, x - FOREST_ENTRY.x);
+    if (FOREST_WALLS.some((W) => Math.abs(forestDepth(x, z) - W.r) < 8 + r && W.gaps.some((g) => Math.abs(a - g.a) * W.r < g.w / 2 + 6))) continue; // 벽 빈틈 앞뒤
+    if (mush.some((o) => Math.hypot(o.x - x, o.z - z) < r + 0.8)) continue;
+    const gap = 1.8 - 0.9 * Math.min(1, forestDepth(x, z) / 220); // 깊을수록 빽빽하게 (어귀 1.8m → 반딧불 숲속 0.9m, 사람 지름 0.7m 보다는 넓게)
+    let crowd = false;
+    for (let dx = -1; dx <= 1 && !crowd; dx++) for (let dz = -1; dz <= 1 && !crowd; dz++) crowd = (near.get(key(x + dx * 3, z + dz * 3)) ?? []).some((o) => Math.hypot(o.x - x, o.z - z) < o.r + r + gap);
+    if (crowd) continue;
+    const deep = forestDepth(x, z) / 230;
+    const t = { x, z, s, r, look: drand() < 0.3 + deep * 0.4 ? 1 : drand() < 0.5 ? 2 : 0 };
+    deco.push(t);
+    if (!near.has(key(x, z))) near.set(key(x, z), []);
+    near.get(key(x, z)).push(t);
+  }
+  return { trees, rocks, fruitTrees, mush: mush.slice(0, mush.length - (mush.length % 4)), deco };
 }
 export const FOREST_GATHER = generateForestGather();
 FOREST_GATHER.base = { trees: WORLD.trees.length, rocks: WORLD.rocks.length, fruit: WORLD.fruitTrees.length, flowers: WORLD.flowers.length };
@@ -1215,6 +1238,7 @@ WORLD.flowers.push(...FOREST_GATHER.mush);
 WORLD.fruitTrees.push(...FOREST_GATHER.fruitTrees.map((k) => FOREST_GATHER.base.trees + k));
 WORLD.trees.push(...FOREST_GATHER.trees);
 WORLD.rocks.push(...FOREST_GATHER.rocks);
+for (const t of FOREST_GATHER.deco) addForestCollider(t);
 // 숲 채집 나무·바위 부딪힘: 마을처럼 쓰러진 나무는 밑동만큼, 깨진 바위·파낸 밑동은 지나간다 (forest.js 는 이 파일을 못 불러 여기서 따로 본다)
 const FOREST_GATHER_CELLS = new Map();
 [...FOREST_GATHER.trees.map((t, k) => ({ x: t.x, z: t.z, r: t.r, s: t.s, tree: FOREST_GATHER.base.trees + k })),

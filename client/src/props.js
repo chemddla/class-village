@@ -59,7 +59,7 @@ export function propParts(o) {
       break;
     case 'bush': // 덤불: 몽글몽글 초록 + 빨간 열매
       for (const [x, y, z, r] of [[0, 0.42, 0, 0.5], [0.38, 0.3, 0.1, 0.36], [-0.34, 0.32, -0.08, 0.38], [0.05, 0.3, 0.36, 0.32]]) p(new THREE.IcosahedronGeometry(r, 1).translate(x, y, z), 0x6fae4c);
-      for (let k = 0; k < 6; k++) p(new THREE.SphereGeometry(0.06, 6, 4).translate(Math.cos(k * 1.1) * 0.46, 0.35 + (k % 3) * 0.12, Math.sin(k * 1.1) * 0.46), 0xe0453a);
+      for (let k = 0; k < 6; k++) p(new THREE.SphereGeometry(0.06, 4, 2).translate(Math.cos(k * 1.1) * 0.46, 0.35 + (k % 3) * 0.12, Math.sin(k * 1.1) * 0.46), 0xe0453a);
       break;
     case 'hay': // 둥근 건초 더미 (옆으로 누운 원통) + 끈
       p(new THREE.CylinderGeometry(0.6, 0.6, 0.95, 14).rotateZ(Math.PI / 2).translate(0, 0.6, 0), 0xe6c66a);

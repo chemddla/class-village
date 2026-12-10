@@ -2,6 +2,7 @@
 import {
   WORLD, HALF, COLORS, PLAZA, PLOTS, lakeDist, terrainH, HOUSE_LOTS, HOUSE_LOT, onRoad, BRIDGE, RIVER_HALF_WIDTH, BEACH, islandN, shoreN, riverCenterZ,
   FIELD, FIELD_MAP, FIELD_POND, PORTALS, FIELD_DG_GATE, fieldEdge, inField,
+  FOREST_GATHER,
 } from '../../shared/world.js';
 import { ARENA, COVERS, DUEL_SLOT_X, duelSlot } from '../../shared/duel.js';
 import { FOREST_MID, FOREST_MAP, FOREST_WALLS, forestEdge, forestPathDist, forestDepth, FOREST_PATH_HALF, inForest } from '../../shared/forest.js';
@@ -104,7 +105,7 @@ function drawForestBackground() {
       const z = FOREST_MID.z + (py + 0.5) * k - FOREST_RANGE;
       const d = forestDepth(x, z);
       const c = forestEdge(x, z) < 0 ? [70, 110, 66] : forestPathDist(x, z) < FOREST_PATH_HALF + 0.4 ? [205, 180, 135]
-        : d < W1 ? [165, 200, 120] : d < W2 ? [125, 170, 110] : [85, 120, 98];
+        : d < W1 ? [115, 158, 85] : d < W2 ? [90, 130, 78] : [62, 92, 72];
       img.data.set([...c, 255], (py * RES + px) * 4);
     }
   }
@@ -116,7 +117,7 @@ function drawForestBackground() {
     for (const o of list) { g.beginPath(); g.arc(...at(o.x, o.z), Math.max(1.2, o.r * s * k2), 0, Math.PI * 2); g.fill(); }
   };
   dots(FOREST_MAP.thickets, '#3f6e3a', 1);
-  dots(FOREST_MAP.trees, '#4f8a45', 1.6);
+  dots([...FOREST_MAP.trees, ...FOREST_GATHER.deco], '#4f8a45', 1.6);
   dots(PORTALS.filter((p) => inForest(p.x, p.z)).map((p) => ({ ...p, r: 2.5 })), '#a98cff', 1);
   return bg;
 }

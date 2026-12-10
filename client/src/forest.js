@@ -3,7 +3,7 @@
 // 숲 안에 있을 때만 보인다 (main.js showForest)
 import * as THREE from 'three';
 import { FOREST, FOREST_EDGE, FOREST_MID, FOREST_MAP, FOREST_WALLS, forestEdge, forestDepth, forestPathDist, FOREST_PATH_HALF, FOREST_ENTRY, FOREST_POND, POND_R, FOREST_OLD_TREE, FOREST_SPRINGS } from '../../shared/forest.js';
-import { PORTALS } from '../../shared/world.js';
+import { PORTALS, FOREST_GATHER } from '../../shared/world.js';
 import { toon, windToon, basic, vertexColorToon, addOutline, instancedCells, tiled, cullMesh, paint } from './materials.js';
 import { snowGround } from './village.js';
 import { instancedTrees } from './field.js';
@@ -30,11 +30,11 @@ function buildOldTree() {
 const GATE = PORTALS.find((p) => p.to === PORTALS.findIndex((q) => q.lock === 'forest')); // 숲 → 들판 포탈
 const W1 = FOREST_WALLS[0].r, W2 = FOREST_WALLS[1].r;
 // 땅 색: 어귀(햇빛 든 숲 바닥) → 이끼 골짜기(푸른 이끼) → 반딧불 숲속(어스름)
-const FLOOR = [new THREE.Color(0xa9c97c), new THREE.Color(0x7fae6e), new THREE.Color(0x4d6e5c)];
-const FLOOR_B = [new THREE.Color(0x98bd6c), new THREE.Color(0x6e9f66), new THREE.Color(0x42614f)];
-const OUTSIDE = new THREE.Color(0x4f7a48); // 가장자리 밖 숲 바닥
-const DIRT = [new THREE.Color(0xd2b585), new THREE.Color(0xb8a27a), new THREE.Color(0x8a7a62)];
-const THICK = new THREE.Color(0x56804a); // 덤불 밑
+const FLOOR = [new THREE.Color(0x6e9a52), new THREE.Color(0x557f4c), new THREE.Color(0x3a5a46)]; // 들판보다 짙은 초록
+const FLOOR_B = [new THREE.Color(0x628d48), new THREE.Color(0x4a7343), new THREE.Color(0x31503e)];
+const OUTSIDE = new THREE.Color(0x3d6339); // 가장자리 밖 숲 바닥
+const DIRT = [new THREE.Color(0xb89c70), new THREE.Color(0x9e8a66), new THREE.Color(0x7a6b55)];
+const THICK = new THREE.Color(0x44683d); // 덤불 밑
 const MUD = new THREE.Color(0x7d6a4c), WATER = new THREE.Color(0x4f9fc4), WATER_IN = new THREE.Color(0x3b7fae); // 웅덩이 둘레 진흙 · 얕은 물 · 가운데
 
 function seeded(seed) {
@@ -94,7 +94,7 @@ function buildGround(low) {
 function buildTrees(group, low) {
   const rand = seeded(20261209);
   const list = [];
-  const darkOf = (x, z) => depthOf(x, z) / 2;
+  const darkOf = (x, z) => 0.3 + depthOf(x, z) * 0.35; // 어귀부터 들판보다 짙게
   const add = (x, z, s) => {
     const dk = darkOf(x, z);
     list.push({ x, z, s, dark: dk, look: rand() < 0.3 + dk * 0.4 ? 1 : rand() < 0.5 ? 2 : 0 });
@@ -124,7 +124,8 @@ function buildTrees(group, low) {
       add(t.x + Math.cos(a) * d, t.z + Math.sin(a) * d, 0.8 + rand() * 0.55);
     }
   }
-  for (const t of FOREST_MAP.trees) list.push({ x: t.x, z: t.z, s: t.s, dark: darkOf(t.x, t.z), look: t.look });
+  for (const t of [...FOREST_MAP.trees, ...FOREST_GATHER.deco]) list.push({ x: t.x, z: t.z, s: t.s, dark: darkOf(t.x, t.z), look: t.look });
+  for (const t of list) { t.s *= 1.3; t.h = 1.35; } // 깊은 숲 나무는 들판보다 크고 높게 (키 약 1.75배, 부딪힘 원은 그대로: 밑동만 조금 굵어짐)
   return instancedTrees(group, list);
 }
 
