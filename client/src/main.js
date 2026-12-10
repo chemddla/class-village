@@ -2225,7 +2225,7 @@ function renderShop() {
   else if (shopOpen === 'town') renderDecorPanel(shopPanel, { v: villageBuild, hall: buildLevel(villageBuild, 'townhall'), shop: buildLevel(villageBuild, 'shop'), bag, money, send });
   else if (shopOpen === 'pharm') renderPharmPanel(shopPanel, { bag, lv: buildLevel(villageBuild, 'pharmacy'), shop: buildLevel(villageBuild, 'shop'), money, send });
   else if (shopOpen === 'furn') renderFurnPanel(shopPanel, { bag, lv: buildLevel(villageBuild, 'workshop'), shop: buildLevel(villageBuild, 'shop'), money, tree: furnTree, setTree: (t) => { furnTree = t; renderShop(); }, send });
-  else if (shopOpen === 'make') renderMakePanel(shopPanel, { bag, own: ownTools, lv: levelOf(myXp).lv, job: myJob, smith: buildLevel(villageBuild, 'smithy'), shop: buildLevel(villageBuild, 'shop'), money, arrows: local.arrows, bl: myBl, up: myUp, send });
+  else if (shopOpen === 'make') renderMakePanel(shopPanel, { bag, own: ownTools, lv: levelOf(myXp).lv, job: myJob, smith: buildLevel(villageBuild, 'smithy'), shop: buildLevel(villageBuild, 'shop'), money, arrows: local.arrows, bl: myBl, up: myUp, worn: WEAR_TOOLS.filter((k) => ownTools.includes(k) && local.dura[k] > 0 && local.dura[k] < maxDura(k)).map((k) => [k, local.dura[k], maxDura(k)]), send });
 }
 function openShop(which = 'shop') {
   shopOpen = which;
@@ -4497,7 +4497,6 @@ function attach(r) {
     freeServer = free;
     lookEditor.show(free);
     lifeSpots = free ? LIFE_SPOTS : [];
-    if (free) { for (const k of WEAR_TOOLS) local.dura[k] = maxDura(k); saveDura(); } // 테스트 서버: 들어올 때마다 새 생활 도구 (아직 작업장이 없음)
     applyOwn(); // 가진 장비는 서버가 정한다 (상점에서 산 것)
     // 활을 처음 받으면 빈 퀵슬롯에 넣어 준다 (한 번만). 화살은 처음에 없고, 테스트 서버에서도 채워 주지 않는다
     if (free && !store.get(localStorage, 'bowGiven')) {
@@ -4893,6 +4892,14 @@ function attach(r) {
     if (rc?.up) { toast(`🪨 ${eul(rc.name)} 만들었어요! ${STONE_UP[rc.up].atk ? `손에 든 무기가 돌 무기로 바뀌었어요. 공격력 +${STONE_UP[rc.up].atk}` : 'R로 들고 G로 써요'}`); return; }
     if (rc?.stock) { toast(`🔨 ${eul(rc.name)} 만들었어요! 가방(I)에서 눌러 써요`); return; }
     if (rc) toast(`🔨 ${eul(rc.name)} 만들었어요! ${isLifeItem(TOOLS.indexOf(rc.tool)) ? 'R로 들고 G로 써요' : '가방(I)에서 빠른 칸에 넣고 Q로 들어요'}`);
+  });
+  r.onMessage('repaired', (tool) => {
+    if (!WEAR_TOOLS.includes(tool)) return;
+    local.dura[tool] = maxDura(tool);
+    saveDura();
+    renderQuick();
+    renderShop();
+    toast(`🔧 ${eul(toolLabel(tool))} 고쳤어요! 다시 ${maxDura(tool)}번 쓸 수 있어요`);
   });
   r.onMessage('bought', ([id, n]) => {
     const g = GOOD_BY_ID[id];

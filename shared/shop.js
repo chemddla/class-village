@@ -5,7 +5,7 @@
 // 처음 들어온 학생은 아무 장비도 없이 시작해 튜토리얼(client/src/shop.js)을 따라 하나씩 해 본다
 import {
   TOOLS, FISH_BY_ID, BUG_BY_ID, WOOD_BY_ID, STONE_BY_ID, FOSSIL_BY_ID, FLOWER_BY_ID, MUSH_BY_ID, SEED_BY_ID, SEEDS, FRUIT_NAMES, SHOP_COUNTER, WORKBENCH,
-  JOBS, JOB_LEVEL, BAG_MAX, MONSTERS, STONE_UP,
+  JOBS, JOB_LEVEL, BAG_MAX, MONSTERS, STONE_UP, TOOL_DURABILITY,
 } from './world.js';
 import { MATS, countMat, petOf, BUILDINGS } from './ages.js';
 import { LOOT_BY_ID } from './loot.js';
@@ -152,6 +152,23 @@ export function cannotMake(r, { bag, own, lv, job, smith = 0, shop = 0, money = 
   if (r.needs && !own.includes(r.needs)) return '나무 활이 있어야 만들 수 있어요. 활을 먼저 만들어요';
   if (r.job && lv < JOB_LEVEL) return `내 레벨이 Lv ${JOB_LEVEL}이 되면 만들 수 있어요. 만들면 ${iga(JOBS[r.job].name)} 돼요`;
   if (r.job && job && job !== r.job) return '직업을 이미 골랐어요. 다른 직업 무기는 만들 수 없어요';
+  for (const [m, n] of Object.entries(r.cost)) if (countMat(bag, m) < n) return `${iga(MATS[m].name)} ${n - countMat(bag, m)}개 더 있어야 해요`;
+  if (money < makePrice(r, shop)) return `돈이 모자라요. ${makePrice(r, shop) - money} ${MONEY} 더 모아 봐요`;
+  return '';
+}
+// 작업대에서 닳은 도구·무기 고치기 (내구도는 화면이 세고, 남은 횟수 left 도 화면이 알려 준다): 그 도구를 만든 제작법(돌로 바꿨으면 돌 제작법)의 재료·값의 반에
+// 닳은 비율(쓴 횟수 / 새것 횟수)을 곱한다 (올림: 조금만 닳았으면 재료 1개씩). 제작법이 없는 것(2차 무기)·새것·다 닳아 부서진 것은 고칠 수 없다
+export const maxDuraOf = (tool, up = []) => (up.includes(tool) && STONE_UP[tool]?.dura) || TOOL_DURABILITY[tool];
+export function repairRecipe(tool, up = [], left = 0) {
+  const r = RECIPES.find((x) => (up.includes(tool) ? x.up : x.tool) === tool);
+  const max = maxDuraOf(tool, up);
+  if (!r || !Number.isInteger(left) || left <= 0 || left >= max) return null;
+  const k = (max - left) / max / 2;
+  return { name: up.includes(tool) ? STONE_UP[tool].name : r.name, price: Math.ceil((r.price ?? 0) * k), cost: Object.fromEntries(Object.entries(r.cost).map(([m, n]) => [m, Math.ceil(n * k)])) };
+}
+export function cannotRepair(tool, left, { bag, own, shop = 0, money = 0, up = [] }) {
+  const r = own.includes(tool) && repairRecipe(tool, up, left);
+  if (!r) return '고칠 수 없어요';
   for (const [m, n] of Object.entries(r.cost)) if (countMat(bag, m) < n) return `${iga(MATS[m].name)} ${n - countMat(bag, m)}개 더 있어야 해요`;
   if (money < makePrice(r, shop)) return `돈이 모자라요. ${makePrice(r, shop) - money} ${MONEY} 더 모아 봐요`;
   return '';

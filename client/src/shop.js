@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { toon, addOutline } from './materials.js';
 import { WOOD_BY_ID, STONE_BY_ID, FRUIT_NAMES, FLOWER_BY_ID, JOB_LEVEL, ARROW, SKILLS, SKILL_QUESTS, TUT_STEPS, TUT_REWARDS, STONE_UP, PASSIVE_LV, JOBS, FIELD_BOSS } from '../../shared/world.js';
-import { SHOP_COUNTER, WORKBENCH, MONEY, SHOP_REACH, GOODS, RECIPES, sellPrice, itemName, costText, cannotMake, makePrice, cannotSell, BUY_LEVEL, lvGa, POTIONS } from '../../shared/shop.js';
+import { SHOP_COUNTER, WORKBENCH, MONEY, SHOP_REACH, GOODS, RECIPES, sellPrice, itemName, costText, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, BUY_LEVEL, lvGa, POTIONS } from '../../shared/shop.js';
 import { MATS, countMat } from '../../shared/ages.js';
 import { LOOT } from '../../shared/loot.js';
 import { DG_DIFFS, dgEntryLv } from '../../shared/dungeon.js';
@@ -94,13 +94,24 @@ export function renderShopPanel(el, { tab, bag, money, own, shopLv = 1, send, se
 }
 
 // ── 작업대 창: 목재·돌로 몽둥이·생활 도구, 전직하면 제 직업 무기 ──
-export function renderMakePanel(el, { bag, own, lv, job, smith = 0, shop = 0, money = 0, arrows = 0, bl = 0, up = [], send }) {
+export function renderMakePanel(el, { bag, own, lv, job, smith = 0, shop = 0, money = 0, arrows = 0, bl = 0, up = [], worn = [], send }) {
   let h = `<h3>🔨 ${smith ? `작업장 Lv${smith}` : '작업대'} <small>목재·돌·몬스터 재료로 만들어요</small></h3>`;
   if (smith < 5) h += '<p class="inv-help">작업장 레벨이 오르면 만들 수 있는 것이 늘어나요.<br>작업장 표지판 앞에서 <b>X</b>를 눌러 친구들과 함께 레벨을 올려요.</p>';
   // 가방의 재료: 목재·돌은 늘 보이고, 몬스터 부산물은 가진 것만
   const loot = [...new Set(LOOT.map((l) => l.mat))].filter((m) => countMat(bag, m) > 0);
   const mats = ['oak', 'pine', 'birch', 'peachwood', 'maple', 'branch', 'hardwood', 'graystone', 'redstone', 'darkstone', 'flint', 'shinystone', ...loot].map((m) => `${MATS[m].name} ${countMat(bag, m)}`).join(' · ');
   h += `<p class="inv-help">가방: ${mats}${shop ? ` · 가진 돈 ${fmtC(money)}` : ''}</p>`;
+  // 닳은 도구 고치기 (worn: [도구 이름, 남은 횟수, 새것 횟수]): 많이 닳을수록 재료·값이 많이 든다 (다 닳으면 만든 것의 반)
+  const fix = worn.map(([t, left, max]) => [t, left, max, repairRecipe(t, up, left)]).filter(([, , , r]) => r);
+  if (fix.length) {
+    h += '<p class="inv-label">🔧 닳은 도구 고치기</p>';
+    for (const [t, left, max, r] of fix) {
+      const why = cannotRepair(t, left, { bag, own, shop, money, up });
+      const price = makePrice(r, shop);
+      h += `<div class="shop-row"><div class="nm">${esc(r.name)} <small>${left}/${max}</small><span class="pr">${esc(costText(r.cost))}${price ? ` · ${fmtC(price)}` : ''}</span></div>`
+        + `<div class="btns"><button type="button" data-repair="${esc(t)}" data-left="${left}" ${why ? 'disabled' : ''}>고치기</button>${why ? `<span class="note">${esc(why)}</span>` : ''}</div></div>`;
+    }
+  }
   // 작업장 레벨 순서로 (지금 만들 수 있는 것이 위에)
   // 나무 직업 무기는 전직 퀘스트가 열려야(Lv JOB_LEVEL) 보이고, 전직한 뒤에는 제 직업 것만 보인다. 돌 무기도 그 직업으로 전직해야 제 직업 것만 보인다
   // 화살처럼 다른 도구가 있어야 하는 것(needs)은 그 도구(나무 활)를 가져야 보인다
@@ -124,6 +135,7 @@ export function renderMakePanel(el, { bag, own, lv, job, smith = 0, shop = 0, mo
   h += `<p class="inv-help">🪓 목재는 나무에서, ⛏️ 돌멩이는 바위에서, 🪶 몬스터 재료는 몬스터를 쓰러뜨려서 얻어요.<br>⭐ 직업 무기는 Lv ${JOB_LEVEL}에 전직 퀘스트가 열리면 나타나요. 딱 하나만 고를 수 있어요.<br>🪨 Lv ${STONE_UP.axe.lv}부터 더 좋은 돌 생활 도구를, 전직한 뒤 Lv ${STONE_UP.woodSword.lv}부터 내 직업의 돌 무기를 만들 수 있어요.<br>🧸 들판 던전의 애기곰을 쓰러뜨리면 <b>애기곰의 털</b>(쉬움부터)과 <b>애기곰의 발톱</b>(어려움부터)이 나와요. Lv ${RECIPES.find((x) => x.bag === 6).minLv}부터 <b>곰털 배낭</b>을, Lv ${RECIPES.find((x) => x.bag === 7).minLv}부터 <b>곰발톱 탐험 배낭</b>을 만들 수 있어요.</p>`;
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-make]')) b.onclick = () => send('make', b.dataset.make);
+  for (const b of el.querySelectorAll('button[data-repair]')) b.onclick = () => send('repair', [b.dataset.repair, Number(b.dataset.left)]);
 }
 
 // ── 약제대 창 (약제소 앞): 과일·꽃·버섯·몬스터 재료로 회복 물약 (shared/shop.js POTIONS) ──

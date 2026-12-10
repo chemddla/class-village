@@ -1,11 +1,11 @@
 // 상점 (서버): 상점 건물 계산대 가까이에서 가방 물건을 팔아 C를 받고, C로 꽃씨를 산다 (도구는 팔지 않는다 · 값은 shared/shop.js)
 // 화면과 주고받는 것:
-//   학생 → 서버  sell: [물건 id, 개수] · buy: [상품 id, 개수] · make: 만들 것 id (작업장 터의 작업대) · toolBroke: 도구 이름 (다 닳아 부서짐)
+//   학생 → 서버  sell: [물건 id, 개수] · buy: [상품 id, 개수] · make: 만들 것 id (작업장 터의 작업대) · repair: [고칠 도구 이름, 남은 횟수] (작업대) · toolBroke: 도구 이름 (다 닳아 부서짐)
 //                tut: 튜토리얼에서 다 한 단계 수 (저장만 한다)
 //   서버 → 학생  sold: [물건 id, 개수, 받은 C] · bought: [상품 id, 개수, 쓴 C] · made: 만든 것 id · shopNo: 못 한 까닭
 import { fromCm, levelOf, SKILLS, SKILL_QUESTS, strikeQuest, skillOf, PASSIVE_LV, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, upList, JOB2, job2Open, job2Options, PHARM_BENCH } from '../shared/world.js';
 import { job2Complete } from './job2.js';
-import { SHOP_COUNTER, WORKBENCH, SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText } from '../shared/shop.js';
+import { SHOP_COUNTER, WORKBENCH, SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText } from '../shared/shop.js';
 import { pickMat, buildLevel } from '../shared/ages.js';
 
 export const TUT_MAX = 60; // 튜토리얼 단계 수의 넉넉한 끝 (저장 값 검사용)
@@ -156,6 +156,30 @@ export function setupShop(room) {
     client.send('bought', [g.id, n, cost]);
   });
 
+  // 만들기·고치기 값 내기: 돈과 재료 묶음을 가방에서 뺀다
+  const pay = (p, r, shop) => {
+    p.c -= makePrice(r, shop);
+    for (const [m, n] of Object.entries(r.cost)) {
+      for (const [k, t] of pickMat(p.bag, m, n)) {
+        const left = (p.bag.get(k) ?? 0) - t;
+        if (left > 0) p.bag.set(k, left); else p.bag.delete(k);
+      }
+    }
+  };
+
+  // 작업대에서 닳은 도구 고치기: [도구 이름, 남은 횟수] → 닳은 만큼 재료·값을 내면 화면이 내구도를 새것으로 채운다
+  room.onMessage('repair', (client, [tool, left] = []) => {
+    const p = room.state.players.get(client.sessionId);
+    if (!p || typeof tool !== 'string' || !ready(client)) return;
+    if (!nearTo(p, WORKBENCH)) { client.send('shopNo', '작업대에 더 가까이 가 봐요'); return; }
+    const shop = buildLevel(room.village, 'shop');
+    const up = upList(p.up);
+    const why = cannotRepair(tool, left, { bag: p.bag, own: ownList(p.own), shop, money: p.c ?? 0, up });
+    if (why) { client.send('shopNo', why); return; }
+    pay(p, repairRecipe(tool, up, left), shop);
+    client.send('repaired', tool);
+  });
+
   // 작업대에서 만들기: 재료 묶음을 가방에서 빼고 도구를 준다 (무기는 Lv10 전직한 제 직업 것만)
   room.onMessage('make', (client, id) => {
     const p = room.state.players.get(client.sessionId);
@@ -171,13 +195,7 @@ export function setupShop(room) {
       for (const [m, n] of Object.entries(r.cost)) for (const [k, t] of pickMat(after, m, n)) after.set(k, after.get(k) - t);
       if (bagRoom(after, r.stock, p.bl) < (r.n ?? 1)) { client.send('shopNo', fullText(p.bag, r.stock, r.name)); return; }
     }
-    p.c -= makePrice(r, shop);
-    for (const [m, n] of Object.entries(r.cost)) {
-      for (const [k, t] of pickMat(p.bag, m, n)) {
-        const left = (p.bag.get(k) ?? 0) - t;
-        if (left > 0) p.bag.set(k, left); else p.bag.delete(k);
-      }
-    }
+    pay(p, r, shop);
     if (r.job && !p.job) {
       // 전직 퀘스트: 직업 무기를 처음 만들면 그 직업이 된다. 몽둥이는 거둬 가고, 배운 강타는 직업 강타(강베기·관통 화살·명상·올려베기)로 바뀐다 (skillOf)
       p.job = r.job;

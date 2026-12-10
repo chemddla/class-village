@@ -1,6 +1,6 @@
 // 가방 칸·가방 만들기 자가 점검: node shared/shop.check.js
 import assert from 'node:assert/strict';
-import { RECIPE_BY_ID, BAG_SLOTS, bagSlots, bagRoom, cannotMake } from './shop.js';
+import { RECIPE_BY_ID, BAG_SLOTS, bagSlots, bagRoom, cannotMake, repairRecipe, cannotRepair } from './shop.js';
 import { BAG_MAX, weaponAtk } from './world.js';
 
 assert.equal(bagSlots(0), BAG_SLOTS);
@@ -42,3 +42,23 @@ console.log('shop.check ok');
   assert.match(cannotMake(R.potMp1, { bag, own: [], lv: 1, smith: 2 }), /솜털/);
 }
 console.log('shop.check: potions ok');
+
+// 고치기: 닳은 비율만큼 (다 닳기 직전이면 만든 재료·값의 반, 조금 닳으면 1개씩). 돌로 바꿨으면 돌 제작법 것. 새것·부서진 것·안 가진 것은 못 고친다
+{
+  assert.deepEqual(repairRecipe('club', [], 1).cost, { oak: 2, graystone: 1 }); // 80 중 1 남음: 반에 가깝다
+  assert.equal(repairRecipe('club', [], 1).price, 15);
+  assert.deepEqual(repairRecipe('club', [], 79).cost, { oak: 1, graystone: 1 }); // 조금 닳음: 1개씩
+  assert.equal(repairRecipe('club', [], 79).price, 1);
+  assert.equal(repairRecipe('club', [], 40).price, 8); // 반 닳음: 30C 의 1/4 올림
+  assert.equal(repairRecipe('club', [], 80), null);
+  assert.equal(repairRecipe('club', [], 0), null);
+  assert.equal(repairRecipe('club', [], 1.5), null);
+  assert.equal(repairRecipe('axe', ['axe'], 1).name, '돌 도끼');
+  assert.equal(repairRecipe('axe', ['axe'], 1).cost.darkstone, 4);
+  const bag = new Map([['oak', 2], ['stone', 1]]); // 회색 돌멩이 물건 id 는 'stone'
+  assert.equal(cannotRepair('club', 1, { bag, own: ['club'], shop: 1, money: 15 }), '');
+  assert.match(cannotRepair('club', 1, { bag, own: ['club'], shop: 1, money: 14 }), /돈이 모자라요/);
+  assert.match(cannotRepair('club', 1, { bag, own: [] }), /고칠 수 없어요/);
+  assert.match(cannotRepair('club', 1, { bag: new Map(), own: ['club'] }), /더 있어야/);
+}
+console.log('shop.check: repair ok');
