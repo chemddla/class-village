@@ -802,7 +802,7 @@ const flatMat = (color, map = null) => new THREE.MeshStandardMaterial({ color: m
 // ───────────── 의상 ─────────────
 // sleeve: 소매 길이, pants: 발목까지 오는 긴바지(하의 선택과 상관없이), inner: 반팔 안에 긴팔을 겹쳐 입음, accent: 기본 배색
 export const OUTFITS = {
-  tee: { label: '기본 티', sleeve: 'short' },
+  tee: { label: '무지티', sleeve: 'short' },
   street: { label: '오버핏 반팔', sleeve: 'short', pants: true, accent: '#e2574c' },
   hoodie: { label: '로고 후드티', sleeve: 'long', pants: true, accent: '#e2574c' },
   track: { label: '트랙 집업', sleeve: 'long', pants: true, accent: '#ffffff' },
@@ -984,8 +984,8 @@ function buildBody(root, o, live, detail) {
     mesh(lathe([[0.1, 0.015], [0.105, -0.012], [0.111, -0.03], [0.124, -0.055], [0.138, -0.085], [0.148, -0.108], [0.152, -0.118], [0.145, -0.115], [0.124, -0.07]], 48, 0.8),
       skirtMat, hips, '치마');
   } else {
-    const shortsMat = clothMat(clothTexture('shorts', bottomCol, { stitches: [0.35], ao: [[0, 0.8], [0.2, 1], [1, 0.9]] }),
-      clothBump('shorts', [0.35]));
+    const shortsMat = clothMat(clothTexture('shorts', bottomCol, { ao: [[0, 0.8], [0.2, 1], [1, 0.9]] }),
+      clothBump('shorts', []));
     // 허리는 상의 밑단 안쪽으로 넣는다 (같은 반지름이면 앞뒤로 겹쳐 번져 보임)
     // 긴바지는 엉덩이가 바짓가랑이 바깥선(0.108)과 같은 폭으로 곧게 내려가 다리로 그대로 이어진다
     // (반바지처럼 아래로 벌어지면 상의 밑에 튜브를 낀 것처럼 불룩해 보인다)
@@ -1011,8 +1011,8 @@ function buildBody(root, o, live, detail) {
     hips.add(leg);
     if (bottom === 'shorts') {
       // 바짓단: 접어 올린 커프스 + 안쪽으로 파인 밑단
-      const cuffMat = clothMat(clothTexture('cuff', bottomCol, { stitches: [0.6], ao: [[0, 0.85], [0.5, 1], [0.62, 1.12], [0.9, 1.08], [1, 0.6]] }),
-        clothBump('cuff', [0.6]));
+      const cuffMat = clothMat(clothTexture('cuff', bottomCol, { ao: [[0, 0.85], [0.5, 1], [0.62, 1.12], [0.9, 1.08], [1, 0.6]] }),
+        clothBump('cuff', []));
       // 굵은 허벅지를 감싸는 짧은 통: 골반 폭에서 곧게 내려와 무릎 위에서 끝난다 (넓게 벌어지는 나팔 모양이 아님)
       mesh(lathe([[0.0505, 0.035], [0.0515, 0], [0.0525, -0.04], [0.0532, -0.056], [0.0535, -0.062], [0.05, -0.0625], [0.0485, -0.052]], 32),
         cuffMat, leg, '바짓단');
@@ -2430,7 +2430,7 @@ export const PRESETS = {
 // 코 모양: geo가 있으면 도톰한 조각, 없으면 얼굴에 그려 넣는다 (textures.js DRAWN_NOSES)
 export const NOSE_STYLES = {
   none: { label: '없음', hidden: true, geo: null }, // 옷가게 마네킹: 얼굴 없이 (그려 넣는 코도 없음)
-  classic: { label: '기존 코', geo: () => ellipsoid(0.022, 0.012, 0.016) }, // 가로로 납작한 작은 타원
+  classic: { label: '콩 코', geo: () => ellipsoid(0.022, 0.012, 0.016) }, // 가로로 납작한 작은 타원
   bead: { label: '작은 구슬', geo: () => ellipsoid(0.013, 0.012, 0.013) },
   button: { label: '납작 단추', geo: () => ellipsoid(0.03, 0.013, 0.012) },
   big: { label: '동글 큰 코', geo: () => ellipsoid(0.028, 0.024, 0.024) },

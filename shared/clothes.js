@@ -27,7 +27,7 @@ const pick = (names) => names.map((n) => [n, C[n]]);
 const list = [];
 const add = (id, slot, name, price, look) => list.push({ id, slot, name, price, look });
 // 윗옷: 옷 모양 × 색 (오버핏·후드·집업·레이어드는 배색도 있다)
-pick(['빨간', '주황', '노란', '연두', '초록', '하늘색', '파란', '남색', '보라', '분홍', '하얀', '검은', '회색', '민트', '라벤더']).forEach(([n, c], i) => add(`tee${i}`, 'top', `${n} 기본 티`, 80, { outfit: 'tee', top: c }));
+pick(['빨간', '주황', '노란', '연두', '초록', '하늘색', '파란', '남색', '보라', '분홍', '하얀', '검은', '회색', '민트', '라벤더']).forEach(([n, c], i) => add(`tee${i}`, 'top', `${n} 무지티`, 80, { outfit: 'tee', top: c }));
 pick(['하얀', '하늘색', '분홍', '노란', '민트', '라벤더']).forEach(([n, c], i) => add(`col${i}`, 'top', `${n} 카라 티`, 120, { outfit: 'tee', top: c, collar: '#fffaf2' }));
 [['검은', '빨간'], ['하얀', '파란'], ['회색', '노란'], ['남색', '하얀'], ['베이지', '갈색'], ['초록', '하얀'], ['보라', '분홍'], ['주황', '검은']]
   .forEach(([n, a], i) => add(`st${i}`, 'top', `${n} 오버핏 반팔`, 150, { outfit: 'street', top: C[n], accent: C[a] }));

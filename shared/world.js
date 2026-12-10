@@ -1344,7 +1344,7 @@ export const LOOK_HAIRS = ['side', 'bob', 'pony', 'short'];
 export const LOOK_OUTFITS = ['tee', 'street', 'hoodie', 'track', 'layered'];
 export const LOOK_HATS = ['none', 'beanie', 'cap'];
 // 눈·코·입 모양 이름 (client/src/villager 의 EYE_STYLES·NOSE_STYLES·MOUTH_STYLES 와 같아야 한다)
-export const LOOK_EYES = ['basic', 'shine', 'lash', 'sleepy', 'dot', 'bean', 'smile', 'cat', 'droopy', 'ring', 'star', 'heart', 'shadow', 'slit', 'double', 'lower', 'up', 'twotone'];
+export const LOOK_EYES = ['basic', 'shine', 'lash', 'sleepy', 'dot', 'bean', 'smile', 'star', 'heart', 'twotone'];
 export const LOOK_NOSES = ['classic', 'bead', 'button', 'big', 'tri', 'block', 'pointy', 'hook', 'nostril'];
 export const LOOK_MOUTHS = ['classic', 'small', 'wide', 'cat', 'wavy', 'flat', 'open', 'tri', 'teeth', 'fang', 'tongue', 'kiss'];
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -1378,7 +1378,7 @@ const QUIZ_COLOR = [
   [['#2f2622', '#3a2a22', '#2c3448'], ['#9aa1a8', '#9b86c9', '#6b8fc9']], // 차가움: 차분 · 톡톡
 ];
 // [기분] → 눈·입 후보 (차분 · 톡톡). 코는 아무거나
-const QUIZ_EYES = [['basic', 'sleepy', 'dot', 'bean', 'droopy', 'lower', 'shadow', 'smile'], ['shine', 'lash', 'cat', 'ring', 'star', 'heart', 'slit', 'double', 'up', 'twotone']];
+const QUIZ_EYES = [['basic', 'sleepy', 'dot', 'bean', 'smile'], ['shine', 'lash', 'star', 'heart', 'twotone']];
 const QUIZ_MOUTH = [['classic', 'small', 'flat', 'wavy', 'kiss'], ['wide', 'cat', 'open', 'tri', 'teeth', 'fang', 'tongue']];
 // answers: 질문마다 0 또는 1. 맞지 않으면 null
 export function salonHair(answers, rand = Math.random) {
