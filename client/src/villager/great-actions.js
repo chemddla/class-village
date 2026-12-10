@@ -85,6 +85,8 @@ const S1 = {
   wide: [[0, 0], [0.18, 1.4], [0.85, 1.4], [1, 0]],
   rz: [[0, 0], [0.18, 0.25], [0.4, 0, 'in'], [0.58, -0.28, 'out'], [0.8, -0.22], [1, 0]],
 };
+// 1타·대시 공격에서 고개를 원래보다 조금 더 숙이는 양 (라디안: 0.14 ≈ 8°)
+const HEAD1 = [[0, 0], [0.18, 0.1], [0.4, 0.14], [0.8, 0.14], [1, 0]];
 export const GREAT_SLASH = { dur: S1T.dur, hit: S1T.fix(0.4), combo: S1T.fix(0.7) };
 ACTIONS.greatSlash = {
   duration: GREAT_SLASH.dur, hitAt: GREAT_SLASH.hit, equip: 'greatSword', rate: 34, trail: [S1T.fix(0.28), S1T.fix(0.58)],
@@ -99,6 +101,7 @@ ACTIONS.greatSlash = {
     // 낮게 웅크려 오른쪽으로 감았다가, 몸을 펴 올리며 왼쪽으로 푼다
     body(P, u, S1.tw, S1.lean, S1.low, S1.wide);
     P['spine.rz'] = kf(u, ...S1.rz); // 휘두르는 쪽으로 몸을 실어 기운다
+    P['head.rx'] += kf(u, ...HEAD1); // 올려벨 때 고개가 너무 들리지 않게 조금 더 숙인다
   },
 };
 
@@ -126,6 +129,8 @@ ACTIONS.greatSlash2 = {
     fx.trail = u > 0.26 && u < 0.58;
     body(P, u, S2.tw, S2.lean, S2.low, S2.wide);
     P['spine.rz'] = kf(u, ...S2.rz);
+    // 1타(·대시 공격)에서 조금 더 숙여 넘겨준 고개를 감는 동안(→ 0.22) 풀어 준다 (넘어가는 순간 고개가 툭 들리지 않게)
+    P['head.rx'] += C1(HEAD1) * kf(u, [0, 1], [0.22, 0]);
   },
 };
 // 3타가 시작하는 값 = 2타가 넘겨주는 때의 값 (몸 비틀기·숙임·낮추기·다리 벌림·옆 기울기·자루 비틀기)
@@ -287,7 +292,7 @@ ACTIONS.greatDash = {
     P['spine.ry'] = tw * 0.6;
     P['head.ry'] = -tw * 0.8;
     P['spine.rx'] = kf(u, [0, 0.15], [0.18, 0.55], [0.4, 0.2, 'in'], [0.58, -0.3], [0.8, -0.2], [1, 0]);
-    P['head.rx'] = -0.5 * P['spine.rx'];
+    P['head.rx'] = -0.5 * P['spine.rx'] + kf(u, ...HEAD1); // 1타처럼 조금 더 숙인다
     P['spine.rz'] = kf(u, [0, 0], [0.18, 0.25], [0.4, 0, 'in'], [0.58, -0.28, 'out'], [0.8, -0.22], [1, 0]);
     P['root.py'] = (P['root.py'] ?? 0) + kf(u, [0, 0], [0.22, 0.1], [0.42, 0]); // 박차고 뛰어든다
   },
