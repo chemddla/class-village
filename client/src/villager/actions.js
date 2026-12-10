@@ -2580,7 +2580,9 @@ export function createAnimator(rate = 18) {
       const fromLoop = !prevDef || typeof prevDef === 'function' || !!prevDef.loop;
       // resumeFrom: 앞 동작이 이것이면 자세가 서로 달라도 섞어 넘어간다 (기 모은 3타를 취소하고 3타로 돌아갈 때: 몸을 뒤로 크게 튼 자세에서)
       const resume = ACTIONS[next]?.resumeFrom === name;
-      blendFrom = fromLoop || resume ? { ...cur } : null;
+      // blendPrev: 앞 동작이 이것(들)이면 그 자세에서 섞어 나온다 (쌍검 연타: 3타에서 숙인 몸이 1타 첫 장면에 반쯤 한 번에 펴지며 두 팔이 툭 튀었다)
+      const prev = [].concat(ACTIONS[next]?.blendPrev ?? []).includes(name);
+      blendFrom = fromLoop || resume || prev ? { ...cur } : null;
       blendT = null;
       regrip = resume;
       name = ACTIONS[next] ? next : 'idle';
@@ -2632,7 +2634,7 @@ export function createAnimator(rate = 18) {
       if (add) for (const k in add) target[k] = (target[k] ?? REST[k] ?? 0) + add[k];
       // 처음 BLEND_IN 초: 시작하기 전 자세(대검 평소 자세: 몸을 오른쪽으로 크게 틀고 숙임)에서 섞어 나온다.
       // 들고 다니는 자세가 몸을 바꾸는 장비(대검)만: 첫 장면에 몸이 반쯤 한 번에 풀리며 팔과 칼이 툭 튀는 것을 막는다
-      if (blendFrom && rig.carryPose && progress >= 0) {
+      if (blendFrom && (rig.carryPose || def.blendPrev) && progress >= 0) {
         blendT ??= t;
         const w = sm(Math.min(1, (t - blendT) / (def.blendIn ?? BLEND_IN)), 0, 1);
         if (w >= 1) blendFrom = null;

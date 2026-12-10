@@ -18,28 +18,34 @@ const SAMPLES = [
 
 const ITER = 8; // 한 번 밀어낸 뒤 다른 점이 새로 박힐 수 있어 몇 번 되풀이
 const MAX_STEP = 0.35; // 한 번에 돌리는 최대 각도 (튀지 않게)
+const SOFT = 0.008; // 몸에 닿는 팔을 밀어낼 때 남겨 두는 최대 깊이 (m)
 const TWIST_RATE = 6; // 팔꿈치 비틀기가 따라가는 최대 빠르기 (라디안/초)
 const TWIST_FOLLOW = 30; // 팔꿈치 비틀기가 새 각을 따라가는 빠르기 (클수록 바짝)
 
 // 회전체 몸 부피(lathe): prof는 위→아래 [반지름, 높이], zs는 앞뒤 납작한 비율. 안쪽이면 +깊이와 바깥 방향을 돌려준다
 function latheDepth(c, p, nOut) {
   const { prof, zs } = c;
-  if (p.y > prof[0][1] || p.y < prof[prof.length - 1][1]) return -1;
+  // 위·아래 끝면까지의 거리로도 깊이를 자른다: 끝면 바로 안쪽 점을 옆 둘레까지의 깊이로만 재면, 끝면을 넘는 한 장면에 깊이가 0 → 몇 cm 로 뛰어
+  // 팔이 툭 밀렸다 (강베기 X 자로 엇갈린 팔꿈치가 상의 윗면을 넘을 때). 끝면 밖 CAP_BAND 까지는 음수 깊이로 이어 준다
+  const cap = Math.min(prof[0][1] - p.y, p.y - prof[prof.length - 1][1]);
+  if (cap < -CAP_BAND) return -1;
+  const y = Math.min(prof[0][1], Math.max(prof[prof.length - 1][1], p.y));
   let r = prof[0][0];
   for (let i = 1; i < prof.length; i++) {
     const [r1, y1] = prof[i];
-    if (p.y >= y1) {
+    if (y >= y1) {
       const [r0, y0] = prof[i - 1];
-      r = r0 + ((r1 - r0) * (p.y - y0)) / (y1 - y0 || 1);
+      r = r0 + ((r1 - r0) * (y - y0)) / (y1 - y0 || 1);
       break;
     }
   }
   const q = Math.hypot(p.x, p.z / zs); // 타원 단면에서 몇 번째 둘레에 있는가
   const d = Math.hypot(p.x, p.z);
-  if (q < 1e-6) { nOut.set(1, 0, 0); return r; }
+  if (q < 1e-6) { nOut.set(1, 0, 0); return Math.min(r, cap); }
   nOut.set(p.x, 0, p.z / (zs * zs)).normalize();
-  return d * (r / q - 1);
+  return Math.min(d * (r / q - 1), cap);
 }
+const CAP_BAND = 0.05;
 
 // 타원체 몸 부피(머리): ell = [x, y, z] 반지름
 function ellDepth(c, p, nOut) {
@@ -236,8 +242,12 @@ function resolveArm(rig, s, colliders, hold, dt) {
   // 2) 그래도 남으면 어깨째 몸 밖으로 민다. 두 손 쥐기 중에는 도구를 놓치지 않게 손 자리를 그대로 둠
   if (hold >= 1) return measure(el, hand, colliders);
   shQ0.copy(sh.quaternion);
+  // 닿기 시작할 때는 살짝만 민다: 남겨 두는 깊이 SOFT·(1 - e^(-깊이/SOFT)) (최대 SOFT). 닿자마자 다 밀면 빠르게 휘두르던 팔이
+  // 몸에 닿는 장면에 한 번에 밀려 손이 멈칫했다 (쌍검 1·2타 내리베기가 가슴 앞을 지날 때)
+  const d0 = measure(el, hand, colliders);
+  const keep = SOFT * (1 - Math.exp(-d0 / SOFT));
   for (let it = 0; it < ITER; it++) {
-    if (measure(el, hand, colliders) < 1e-4) break;
+    if (measure(el, hand, colliders) < keep + 1e-4) break;
     // 박힌 점이 바깥 방향으로 움직이도록 (어깨→점) × 바깥 축으로 어깨를 돌린다
     sh.getWorldPosition(S);
     arm.subVectors(best.p, S);
@@ -245,7 +255,7 @@ function resolveArm(rig, s, colliders, hold, dt) {
     const lever = axis.length(); // 1 라디안 돌 때 바깥으로 나가는 거리
     if (lever < 1e-4) break;
     axis.divideScalar(lever);
-    rotateWorld(sh, qr.setFromAxisAngle(axis, Math.min(MAX_STEP, (best.depth * 1.05) / lever)));
+    rotateWorld(sh, qr.setFromAxisAngle(axis, Math.min(MAX_STEP, ((best.depth - keep) * 1.05) / lever)));
   }
   if (hold > 0) {
     sh.quaternion.copy(shQ1.copy(sh.quaternion)).copy(shQ0).slerp(shQ1, 1 - hold);

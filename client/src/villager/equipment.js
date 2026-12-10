@@ -381,13 +381,6 @@ function woodSword() {
   return grip(g);
 }
 
-// 쌍둥이 검: 두 손 모두 목검을 칼 축으로 반 바퀴 돌려 쥔다. 그대로 쥐면 들고 설 때 날이 몸 쪽을 본다
-function woodSwordEdgeOut() {
-  const g = woodSword();
-  g.children[0].rotation.y = PI;
-  return g;
-}
-
 // 나무 단검: 역수로 쥔다 (날이 새끼손가락 쪽으로 나온다). 그래서 날은 도구 -Y 쪽으로 뻗고, 엄지 쪽(+Y)에는 짧은 자루 끝만 나온다.
 // 동작(actions.js)이 정하는 도구 방향(dir)은 도구 +Y = 자루 끝 쪽이다
 function dagger() {
@@ -683,7 +676,7 @@ export const EQUIPMENT = {
     guardL: { 'shoulderL.rx': -0.16, 'shoulderL.ry': -0.74, 'shoulderL.rz': 0.69, 'elbowL.rx': -1.7, 'handL.rx': 0, 'handL.ry': 0, 'handL.rz': 0 },
     // guardAtk: 기본 공격(swordSlash…) 동안 왼팔: 어깨를 옆으로 더 벌려 방패를 몸 왼쪽 옆으로 치워 검이 방패를 지나가지 않게 (목검 공격은 왼팔을 가슴 앞으로 끌어온다)
     guardAtk: { 'shoulderL.rx': -0.16, 'shoulderL.ry': 0, 'shoulderL.rz': 1.3, 'elbowL.rx': -1.2, 'handL.rx': 0, 'handL.ry': 0, 'handL.rz': 0 } },
-  twinSword: { label: '쌍둥이 검', right: woodSwordEdgeOut, left: woodSwordEdgeOut, carry: [-0.5, -0.5] }, // 쌍검사(2차 전직): 지금은 목검을 양손에 하나씩 (새 모양은 나중에)
+  twinSword: { label: '쌍둥이 검', right: woodSword, left: woodSword, carry: [-0.5, -0.5], softReach: 0.85 }, // softReach: 휘두른 끝에 팔이 다 펴져 멈췄다가 접힐 때 팔꿈치가 한 장면 만에 튕겼다 // 쌍검사(2차 전직): 지금은 목검을 양손에 하나씩 (새 모양은 나중에)
   dagger: { label: '나무 단검', right: dagger, carry: [0.5, 0] }, // 역수: 날이 아래팔을 따라 뒤 위로 눕는다
   // 활은 시위가 팔 뒤쪽(몸 뒤 안쪽)으로 가게 세워 든다 (carryL: 왼손 소켓 회전을 직접 정함)
   bow: { label: '활', left: bow, back: quiver, carry: [0, 0], carryL: [-0.75, 0.75, 0.2] },
@@ -1258,7 +1251,16 @@ function twoHandGrip(rig, y, w, dt, aim) {
 // 그래서 찌르기처럼 아래팔과 칼이 같은 쪽을 향하면 손목이 새끼손가락 쪽으로 크게 꺾인다
 const WRIST_BEND = 1.3; // 이보다 더 꺾어야 하면 넘친 만큼만 주먹을 팔 쪽으로 되돌린다 (칼끝도 그만큼 덜 겨눠진다)
 // s: 쥐는 손 ('R' 오른손 · 'L' 왼손: 쌍둥이 검 왼손 베기). 왼손이면 aim 은 왼쪽으로 뒤집어 둔 값이고, 기억해 두는 값은 따로(…L)
-function oneHandGrip(rig, w, aim, s = 'R') {
+// 한 손 쥐는 정도(rig.oneHandW…)를 w 쪽으로. 쥘 때(twice)는 두 번 걸러 S자로 쥔다: 한 번만 거르면 첫 장면에 28% 를 한꺼번에 쥐어
+// 서 있다가 첫 타를 칠 때 손이 한 장면에 25도 넘게 휙 돈다 (두 손 쥐기를 놓을 때와 같은 까닭). 놓을 때는 한 번만
+function gripTo(rig, sx, w, rate, twice, dt) {
+  const k = 1 - Math.exp(-rate * dt);
+  const cur = rig[`oneHandW${sx}`] ?? 0;
+  const mid = rig[`oneHandW1${sx}`] = twice && w > cur ? (rig[`oneHandW1${sx}`] ?? cur) + (w - (rig[`oneHandW1${sx}`] ?? cur)) * k : w;
+  return cur + (mid - cur) * k;
+}
+// soft: 팔 길이의 이만큼부터 뻗는 길이를 부드럽게 줄인다 (armIK softAt. 1 이면 그대로: 쌍둥이 검만 EQUIPMENT.softReach 로 켠다)
+function oneHandGrip(rig, w, aim, s = 'R', soft = 1) {
   const torso = rig.shoulderR.parent;
   const sock = s === 'R' ? rig.rightSocket : rig.leftSocket;
   const shoulder = rig[`shoulder${s}`], elbow = rig[`elbow${s}`], hand = rig[`hand${s}`];
@@ -1296,24 +1298,44 @@ function oneHandGrip(rig, w, aim, s = 'R') {
   // 주먹 회전 뒤집기: 몸 기준으로 옮겨 좌우(x)로 뒤집고 다시 세상으로 (세상 기준으로 양쪽에서 뒤집으면 몸이 정면·뒤를 볼 때만 맞고, 비스듬히 서면 칼을 거꾸로 쥔다)
   const frameInv = frameQ.clone().invert();
   const reflQ = (q) => { const l = frameInv.clone().multiply(q); return frameQ.clone().multiply(new THREE.Quaternion(l.x, -l.y, -l.z, l.w)); };
-  const grip = (axis, a, b, side) => (s === 'R' ? gripQuat(axis, a, b, up, side) : reflQ(gripQuat(refl(axis), refl(a), refl(b), refl(up), refl(side))));
+  // 앞 장면에 주먹을 돌린 쪽을 조금 섞는다 (몸통 기준으로 기억): 칼이 아래팔과 거의 나란해지는 순간 주먹이 칼 둘레로 한 장면에 반 바퀴 돌았다 (쌍둥이 검 3타 왼손).
+  // 두 손 쥐기의 prevY 와 같은 방법. 나란하지 않을 때는 거의 영향이 없게 작게
+  const prevY = rig[`oneY${sx}`] ? V(...rig[`oneY${sx}`]).applyQuaternion(torsoQ).multiplyScalar(1) : null;
+  let lastY = null;
+  const grip = (axis, a, b, side) => {
+    if (s === 'R') { const q = gripQuat(axis, a, b, up, side, prevY); lastY = V(0, 1, 0).applyQuaternion(q); return q; }
+    const q = gripQuat(refl(axis), refl(a), refl(b), refl(up), refl(side), prevY && refl(prevY));
+    lastY = refl(V(0, 1, 0).applyQuaternion(q));
+    return reflQ(q);
+  };
   const fist = (rollW ? grip(axisW, P, P, rollW) : grip(axisW, from, P, V())).multiply(inHand);
   const P0 = sock.getWorldPosition(V());
   const Q0 = hand.getWorldQuaternion(new THREE.Quaternion());
-  const Pw = P0.lerp(P, w);
+  // 쥐러 가는 길·놓는 길: 어깨 둘레로 돈다 (방향은 돌리고 거리는 고르게). 곧장 이으면 지름길이 어깨 쪽으로 파고들어
+  // 팔꿈치가 확 굽었다가 다시 펴졌다 (서 있다가 첫 타를 칠 때 팔이 튕겼다)
+  const d0 = P0.clone().sub(SR), d1 = P.clone().sub(SR);
+  const l0 = d0.length(), l1 = d1.length();
+  const Pw = l0 < 1e-6 || l1 < 1e-6 ? P0.lerp(P, w) : SR.clone().add(d0.divideScalar(l0).applyQuaternion(new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(d0, d1.divideScalar(l1)), w)).multiplyScalar(l0 + (l1 - l0) * w));
   const hq = Q0.clone().slerp(fist, w);
   const wq = 1 - (1 - Math.min(1, w / 0.3)) ** 2; // 꺾이지 않게 (두 손 쥐기와 같은 까닭)
   // 팔꿈치가 굽는 쪽: 동작이 정한 방향(aim.pole)을 바탕으로, 손목이 손등·손바닥 쪽으로 꺾이지 않는 자리를 고른다 (elbowPole)
   // armIK 는 팔꿈치 방향을 몸통 기준으로 받는다
   // fixPole: 팔꿈치를 동작이 정한 쪽에 그대로 둔다 (찌르기: 팔꿈치를 바깥으로 벌려야 칼끝이 수평으로 선다)
+  // 쥐기 시작(w 가 작을 때)에는 팔꿈치가 애니메이션 자세의 팔꿈치 쪽에서 출발한다: 팔꿈치를 섞는 wq 는 w 보다 훨씬 빨리 1 이 되어
+  // 손은 그대로인데 팔꿈치만 IK 쪽으로 한 장면 만에 3cm 휙 돌았다 (더블 점프 X 자를 시작할 때)
+  const axA = hand.getWorldPosition(V()).sub(SR).normalize();
+  const animPole = elbow.getWorldPosition(V()).sub(SR);
+  animPole.addScaledVector(axA, -animPole.dot(axA));
   let poleUse = poleW;
   if (aim.fixPole) {
     // 정해 둔 굽는 쪽을 앞 장면 자리로 기억해 둔다: 다음 동작에서 팔꿈치 자리를 고를 때 여기서 이어지게 (한 장면 만에 튀지 않게)
     const ax = Pw.clone().sub(SR).normalize();
     rig[`elbowPrev${sx}`] = poleW.clone().addScaledVector(ax, -poleW.dot(ax)).normalize();
   } else poleUse = elbowPole(rig, Pw, hq, poleW, s);
+  if (w < 1 && animPole.lengthSq() > 1e-8) poleUse = animPole.normalize().lerp(poleUse.clone().normalize(), w).normalize();
+  soft = 1 - (1 - soft) * w; // 다 뻗은 길이 줄이기도 쥔 만큼만 (쥐기 시작하는 장면에 곧게 내린 팔이 한 번에 굽지 않게)
   const pole = poleUse.clone().applyQuaternion(torsoQ.clone().invert());
-  armIK(rig, s, Pw, hq, wq, pole);
+  armIK(rig, s, Pw, hq, wq, pole, false, soft);
   if (aim.fixPole && !rollW) {
     // 팔을 뻗어 본 뒤 실제 아래팔(팔꿈치 → 손목) 방향에 맞춰 주먹을 칼 둘레로 다시 돌리고 다시 뻗는다:
     // 짐작한 팔꿈치 자리로 돌린 주먹은 실제 아래팔과 어긋나, 손목이 필요 이상 꺾여 한계에 걸리고 칼끝이 비껴난다
@@ -1321,7 +1343,7 @@ function oneHandGrip(rig, w, aim, s = 'R') {
       const E = elbow.getWorldPosition(V());
       const Wp = hand.getWorldPosition(V());
       hq.copy(Q0).slerp(grip(axisW, E, Wp, V()).multiply(inHand), w);
-      armIK(rig, s, Pw, hq, wq, pole);
+      armIK(rig, s, Pw, hq, wq, pole, false, soft);
     }
   }
   // 손목 한계: 아래팔에 견줘 손목이 한계보다 꺾였으면 넘친 만큼만 주먹을 팔 쪽으로 되돌리고 다시 뻗는다.
@@ -1333,9 +1355,10 @@ function oneHandGrip(rig, w, aim, s = 'R') {
     const next = easeWrist(want.clone(), f, limit);
     if (next.angleTo(hq) < 1e-4) break;
     hq.copy(next);
-    armIK(rig, s, Pw, hq, 1, pole);
+    armIK(rig, s, Pw, hq, 1, pole, false, soft);
   }
   rig[`oneFist${sx}`] = hq.clone();
+  rig[`oneY${sx}`] = lastY.applyQuaternion(torsoQ.clone().invert()).toArray();
 }
 
 // 한 손 쥐기의 팔꿈치 자리 고르기: 어깨와 손목 자리가 정해지면 팔꿈치는 둘을 잇는 축 둘레의 원 위 어디든 놓일 수 있다.
@@ -1416,6 +1439,7 @@ function settleArm(rig, w) {
   const b = rig.settleBase;
   rig.oneAim = null;
   rig.oneHandW = 0;
+  rig.oneHandW1 = 0;
   if (!b || !rig.armAnim) return;
   [rig.shoulderR, rig.elbowR, rig.handR].forEach((o, i) => o.quaternion.copy(b[i]).slerp(rig.armAnim[i], w));
   rig.shoulderR.updateMatrixWorld(true);
@@ -1621,15 +1645,16 @@ export function updateEquipment(rig, root, fx, t, dt, { equipment, action, arrow
   // oneHand.w: 동작이 쥐는 정도를 직접 정한다 (서서히 놓아 평소 들고 다니는 자세로 녹아들게. 잠자리채 휘두른 뒤)
   const w1 = fx.oneHand ? (fx.oneHand.w ?? 1) : 0;
   const rate = fx.oneHand?.w != null ? 60 : w1 ? 40 : 14;
-  rig.oneHandW = (rig.oneHandW ?? 0) + (w1 - (rig.oneHandW ?? 0)) * (1 - Math.exp(-rate * dt));
-  if (rig.oneAim && rig.oneHandW > 0.001) oneHandGrip(rig, rig.oneHandW, rig.oneAim);
-  else { rig.oneAim = null; rig.elbowPrev = null; rig.oneFist = null; }
+  rig.oneHandW = gripTo(rig, '', w1, rate, fx.oneHand?.w == null, dt);
+  const softOne = EQUIPMENT[equipment]?.softReach ?? 1;
+  if (rig.oneAim && rig.oneHandW > 0.001) oneHandGrip(rig, rig.oneHandW, rig.oneAim, 'R', softOne);
+  else { rig.oneAim = null; rig.elbowPrev = null; rig.oneFist = null; rig.oneY = null; }
   // 왼손 한 손 쥐기 (쌍둥이 검 왼손 베기: fx.oneHandL 은 오른손 것을 좌우로 뒤집은 값). 오른손과 따로 쥐고 놓는다
   if (fx.oneHandL) rig.oneAimL = fx.oneHandL;
   const w1L = fx.oneHandL ? (fx.oneHandL.w ?? 1) : 0;
-  rig.oneHandWL = (rig.oneHandWL ?? 0) + (w1L - (rig.oneHandWL ?? 0)) * (1 - Math.exp(-(w1L ? 40 : 14) * dt));
-  if (rig.oneAimL && rig.oneHandWL > 0.001) oneHandGrip(rig, rig.oneHandWL, rig.oneAimL, 'L');
-  else { rig.oneAimL = null; rig.elbowPrevL = null; rig.oneFistL = null; }
+  rig.oneHandWL = gripTo(rig, 'L', w1L, w1L ? 40 : 14, fx.oneHandL?.w == null, dt);
+  if (rig.oneAimL && rig.oneHandWL > 0.001) oneHandGrip(rig, rig.oneHandWL, rig.oneAimL, 'L', softOne);
+  else { rig.oneAimL = null; rig.elbowPrevL = null; rig.oneFistL = null; rig.oneYL = null; }
   // 팔 붙잡기 (단검 2타) · 팔 풀기 (단검 1타 뒤): 한 손 쥐기가 정한 자세 위에 덮어쓴다
   // (기준 자세는 따로 둔다: 붙잡기 → 내리기로 이어질 때 내리기는 붙잡아 움직인 마지막 자세에서 시작해야 한다)
   if (fx.armHold) holdArm(rig, fx.armHold);
