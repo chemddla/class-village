@@ -1543,6 +1543,11 @@ class VillageRoom extends Room {
         console.log(`[그래픽 되찾음] ${p.name} · ${(n(m.ms) / 1000).toFixed(1)}초 만에`);
       }
     });
+    // 친구 캐릭터 만들기에서 0.1초 넘게 걸린 단계 (main.js slowStep). 이름 대신 기기로 남긴다
+    this.onMessage('slow', (client, m) => {
+      const p = this.state.players.get(client.sessionId);
+      if (p && Array.isArray(m)) console.log(`[느린 단계] ${this.devTag.get(p.name) ?? '기기 모름'} · ${String(m[0]).replace(/[^가-힣· ]/g, '').slice(0, 20)} ${Math.max(0, Math.min(99999, Number(m[1]) | 0))}ms`);
+    });
     // 화면을 그리다 난 오류 (main.js 장면 반복): 예전에는 이때 화면이 굳었다
     this.onMessage('err', (client, m) => {
       const p = this.state.players.get(client.sessionId);

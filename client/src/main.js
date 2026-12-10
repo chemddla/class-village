@@ -4022,10 +4022,16 @@ function uploadTextures(root) {
 }
 function buildPending() {
   const now = performance.now();
-  for (const [k, s] of spareChars) if (now - s.at > SPARE_MS) { s.char.dispose(); spareChars.delete(k); }
+  for (const [k, s] of spareChars) if (now - s.at > SPARE_MS) { s.char.dispose(); spareChars.delete(k); slowStep('버리기', now); }
   for (const [id, b] of pendingChars) {
     if (!b.char) {
       const spare = spareChars.get(charKey(b.p));
+// 친구 캐릭터 만들기의 어느 단계가 화면을 멈추는지 (서버 기록 [느린 단계]): 학생 기기에서 '그린 뒤 0.3~0.6초' 멈춤이 잦은데
+// 이 PC 에서는 단계마다 0.02초라 어느 단계인지 가릴 수 없었다 (2026-12-10). 0.1초 넘은 단계만 알린다
+function slowStep(what, t0) {
+  const ms = performance.now() - t0;
+  if (ms > 100) try { room?.send('slow', [what, Math.round(ms)]); } catch { /* 연결 끊김 */ }
+}
       // 남겨 둔 캐릭터는 이미 툰·외곽선을 입혔고 셰이더도 준비돼 있다 (toned 를 빼면 다음 장면에 toon() 을 또 불러 몸을 다시 합쳤다)
       if (spare) { spareChars.delete(charKey(b.p)); b.char = spare.char; b.char.prev = null; b.toned = b.ready = true; continue; }
       b.char = new Character(b.p.name, b.p.color, parseLook(b.p.look), { deferToon: true, seg: OTHER_SEG });
@@ -4035,19 +4041,24 @@ function buildPending() {
       b.char.toon();
       b.toned = true;
       const ok = () => { b.ready = true; };
+      slowStep('만들기', now);
       renderer.compileAsync(b.char.root, camera, scene).then(ok, ok);
       uploadTextures(b.char.root);
       return;
     }
     if (!b.ready) continue; // 셰이더 준비를 기다리는 동안 다음 학생 것을 만든다
+      slowStep('툰', now);
+      const t1 = performance.now();
     pendingChars.delete(id);
     b.done(b.char);
     return;
+      slowStep('셰이더·그림 올리기', t1);
   }
 }
 
 // keep: 같은 방에 다시 붙은 경우(와이파이가 잠깐 끊김) 만들어 둔 캐릭터를 버리지 않고 남겨 두었다가 그대로 다시 쓴다.
 // 버리고 다시 만들면 학생 수만큼 몸·셰이더를 새로 만드느라, 다시 붙자마자 화면이 또 몇 초씩 멈췄다
+    slowStep('장면에 붙이기', now);
 let spareMe = null; // 남겨 둔 내 캐릭터 { char, key }
 // 장면에서 빼서 남겨 둘 준비: 말풍선·휘두르던 자국이 그 자리에 굳어 남지 않게 치우고, 걷던 속도도 잊는다
 function stashChar(char) {
@@ -4430,7 +4441,7 @@ function attach(r) {
       };
       push();
       $(p).onChange(push);
-      $(p).listen('look', (v, prev) => { o.key = charKey(p); if (o.holdLook) o.heldLook = v; else if (prev !== undefined) char.setLook(parseLook(v)); }); // 미용실 효과 중이면 구름이 펑 할 때 바꾼다
+      $(p).listen('look', (v, prev) => { o.key = charKey(p); if (o.holdLook) o.heldLook = v; else if (prev !== undefined) { const t0 = performance.now(); char.setLook(parseLook(v)); slowStep('외형 바꾸기', t0); } }); // 미용실 효과 중이면 구름이 펑 할 때 바꾼다
     }
   }
 
