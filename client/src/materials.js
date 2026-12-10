@@ -47,6 +47,21 @@ const uniforms = {
   uTerrainInfo: { value: new THREE.Vector3(TERRAIN.x0, TERRAIN.z0, TERRAIN.step * TERRAIN.n) },
 };
 
+// 밤 가로등 빛: 모든 툰 재질(캐릭터·물체·건물)이 가까운 등 LAMP_N 개에 실제로 밝아진다 (진짜 조명은 무거워서 대신 셰이더에서 거리만 잰다)
+// LAMPS[i] = (카메라 기준 자리 xyz, 1/반지름²) · LAMPS[LAMP_N].x = 켜진 정도 (0 이면 낮이라 통째로 건너뛴다). decor.js 가 채운다
+export const LAMP_N = 8;
+export const LAMPS = Array.from({ length: LAMP_N + 1 }, () => new THREE.Vector4());
+THREE.ShaderChunk.lamp_fragment = `if (uLamps[${LAMP_N}].x > 0.0) {
+  float lampL = 0.0;
+  for (int i = 0; i < ${LAMP_N}; i++) { vec3 d = -vViewPosition - uLamps[i].xyz; float k = max(0.0, 1.0 - dot(d, d) * uLamps[i].w); lampL += k * k; }
+  gl_FragColor.rgb += diffuseColor.rgb * vec3(1.0, 0.78, 0.45) * min(lampL, 1.0) * uLamps[${LAMP_N}].x;
+}`;
+// 재질마다 uniform 을 복사할 때 배열은 얕게 복사되어(slice) 같은 Vector4 들을 함께 본다
+THREE.ShaderLib.toon.uniforms.uLamps = { value: LAMPS };
+THREE.ShaderLib.toon.fragmentShader = THREE.ShaderLib.toon.fragmentShader
+  .replace('#include <common>', `#include <common>\nuniform vec4 uLamps[${LAMP_N + 1}];`)
+  .replace('#include <fog_fragment>', '#include <lamp_fragment>\n#include <fog_fragment>');
+
 // 둥근 지평선만큼 내려가는 양 (땅 높이는 빼고)
 export function curveOnly(x, z) {
   const dz = z - CURVE.center.y;

@@ -1,7 +1,7 @@
 // 마을 꾸밈 시안 화면: 꾸미기 작업대에서 만드는 꾸밈을 마을회관 레벨 줄마다 나란히 세워 본다 (모양은 decor.js 그대로)
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { makeDecor } from './decor.js';
+import { makeDecor, setLampLight, createDecorView } from './decor.js';
 import { vertexColorToon, TIME } from './materials.js';
 import { DECOR, DECOR_BY_ID, spotsOf, swingAngle, seesawTilt } from '../../shared/decor.js';
 import { PLAZA } from '../../shared/world.js';
@@ -11,9 +11,10 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xcfe9f5);
-scene.add(new THREE.HemisphereLight(0xdbeeff, 0xffe8d6, 1.1));
-const sun = new THREE.DirectionalLight(0xfff1e0, 2.0);
+const night = new URLSearchParams(location.search).has('night'); // ?night: 밤 하늘에 가로등을 켜 본다
+scene.background = new THREE.Color(night ? 0x1f2f5f : 0xcfe9f5);
+scene.add(new THREE.HemisphereLight(night ? 0x8ea2ff : 0xdbeeff, night ? 0x2f4050 : 0xffe8d6, night ? 0.7 : 1.1));
+const sun = new THREE.DirectionalLight(night ? 0xa9bcff : 0xfff1e0, night ? 0.45 : 2.0);
 sun.position.set(-20, 30, 25);
 scene.add(sun);
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshLambertMaterial({ color: 0x9fd27a }));
@@ -66,6 +67,10 @@ else { camera.position.set(-6, 26, 34); controls.target.set(0, 0, 0); }
 controls.enableDamping = true;
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
+setLampLight(night ? 1 : 0);
+// ?plaza&night: 광장 가로등 자리에 넷을 세워 둘레 의자가 실제로 밝아지는지 본다 (게임과 같은 createDecorView)
+const lampView = plaza && night ? createDecorView(scene) : null;
+lampView?.update({ pL1: ['lamp_torch'], pL2: ['lamp_lantern'], pL3: ['lamp_firefly'], pL4: ['lamp_shiny'] });
 renderer.setAnimationLoop(() => {
   controls.update();
   TIME.value = performance.now() / 1000;
@@ -75,9 +80,10 @@ renderer.setAnimationLoop(() => {
   }
   for (const { bobs } of items) for (const { m, l } of bobs) { // 반딧불 둥실 · 반짝이는 돌 빙글
     const t = TIME.value;
-    if (l.bob !== undefined) m.position.set(l.x + Math.sin(t * 1.3 + l.bob * 2) * 0.05, l.y + Math.sin(t * 2 + l.bob) * 0.05, l.z);
+    if (l.bob !== undefined) m.visible = night, m.position.set(l.x + Math.sin(t * 1.3 + l.bob * 2) * 0.05, l.y + Math.sin(t * 2 + l.bob) * 0.05, l.z);
     if (l.gem) m.rotation.y = t * 0.8;
   }
+  lampView?.tick(1 / 60, new Map(), 1);
   renderer.render(scene, camera);
   for (const t of tags) { const v = t.pos.clone().project(camera); t.el.style.left = `${(v.x + 1) / 2 * innerWidth}px`; t.el.style.top = `${(1 - v.y) / 2 * innerHeight}px`; t.el.style.display = v.z < 1 ? '' : 'none'; }
 });

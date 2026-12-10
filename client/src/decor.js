@@ -5,7 +5,7 @@ import { storeUpRow } from './village-store.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MATS, countMat } from '../../shared/ages.js';
 import { DECOR, DECOR_BY_ID, DECOR_CATS, SPOT_BY_ID, cannotDecor, decorPrice, spotCount, spotPoint, SWING, SEESAW, swingAngle, swingOffset, seesawTilt, seesawRise } from '../../shared/decor.js';
-import { paint, vertexColorToon, addOutline, basic, terrainH, TIME } from './materials.js';
+import { paint, vertexColorToon, addOutline, basic, terrainH, TIME, CURVE, LAMPS, LAMP_N, curveOnly } from './materials.js';
 import { fireRing, flower, rock, leafCluster, FLOWERS, makeFx } from './build.js';
 import { fmtC } from './shop.js';
 
@@ -42,7 +42,23 @@ function flowerBox(parts, x, y, z, w, d = 0.45) {
 }
 // 빛: 자체로 밝은 공 + 땅의 노란 동그라미 (진짜 조명은 기기가 버벅여서 쓰지 않는다)
 const glowMats = new Map();
-const glowMat = (c, o = 1) => { const k = `${c}|${o}`; if (!glowMats.has(k)) glowMats.set(k, basic(c, o < 1 ? { transparent: true, opacity: o, depthWrite: false } : {})); return glowMats.get(k); };
+const glowMat = (c, o = 1) => {
+  const k = `${c}|${o}`;
+  if (!glowMats.has(k)) {
+    const m = basic(c, o < 1 ? { transparent: true, opacity: o, depthWrite: false } : {});
+    m.userData.on = new THREE.Color(c);
+    m.userData.off = new THREE.Color(c).lerp(new THREE.Color(0x9a958c), 0.6); // 꺼진 등: 빛 빠진 종이·유리·돌 색
+    glowMats.set(k, m);
+  }
+  return glowMats.get(k);
+};
+// 가로등 켜기 0~1 (낮 0 · 해질녘부터 1): 불빛 공 색과 땅 빛을 함께 바꾼다
+let lampLit = 1;
+export function setLampLight(lit, night = lit) {
+  lampLit = lit;
+  for (const m of glowMats.values()) m.color.lerpColors(m.userData.off, m.userData.on, lit);
+  HALO_MAT.opacity = lit * (0.3 + 0.25 * night); // 가운데가 눈부시지 않게
+}
 
 // 꾸밈 하나 → { parts: 굳힌 모양 조각들, fx: [{ type, x, y, z, s }] 불·연기, glow: [{ x, y, z, r, c, halo }] } (앞 +z 자기 기준)
 function decorParts(id) {
@@ -86,24 +102,32 @@ function decorParts(id) {
       });
       break;
     }
-    case 'lamp_torch': // 돌 받침 + 통나무 기둥 + 돌 그릇 + 불
-      parts.push(rock(0, 0, 0, 0.26, C.stoneDark, 7), cyl(0.08, 1.9, 0, 0.95, 0, C.log), cyl(0.17, 0.16, 0, 1.95, 0, C.stoneDark, { r2: 0.22 }));
+    case 'lamp_torch': // 통나무 기둥 (밑동 테 · 감은 끈) + 쇠테 두른 돌 그릇 + 불
+      parts.push(cyl(0.12, 0.14, 0, 0.07, 0, C.logDark, { r2: 0.09 }), cyl(0.08, 1.9, 0, 0.95, 0, C.log), cyl(0.17, 0.16, 0, 1.95, 0, C.stoneDark, { r2: 0.22 }), cyl(0.23, 0.04, 0, 2.03, 0, C.iron));
+      for (const y of [1.2, 1.28, 1.62, 1.7]) parts.push(cyl(0.09, 0.05, 0, y, 0, C.rope));
       for (let k = 0; k < 3; k++) parts.push(cyl(0.03, 0.3, Math.sin(k * 2.1) * 0.05, 2.08, Math.cos(k * 2.1) * 0.05, C.logDark, { rz: 0.4, ry: k * 2.1 }));
       fx.push({ type: 'fire', x: 0, y: 2.0, z: 0, s: 0.42 });
-      glow.push({ x: 0, y: 2.15, z: 0, r: 0, c: 0xffc860, halo: 1.6 });
+      glow.push({ x: 0, y: 2.15, z: 0, r: 0, c: 0xffc860, halo: 2.4 });
       break;
-    case 'lamp_lantern': // 기둥 + 앞으로 뻗은 가로대 끝에 매단 종이 등
-      parts.push(rock(0, 0, 0, 0.22, C.stone, 9), cyl(0.07, 2.3, 0, 1.15, 0, C.pine), box(0.06, 0.06, 0.62, 0, 2.18, 0.26, C.logDark), box(0.04, 0.32, 0.04, 0, 2.0, 0.05, C.logDark, { rx: 0.8 }));
-      parts.push(cyl(0.01, 0.16, 0, 2.08, 0.52, C.rope), box(0.3, 0.05, 0.3, 0, 1.97, 0.52, C.logDark), box(0.3, 0.05, 0.3, 0, 1.6, 0.52, C.logDark));
-      glow.push({ x: 0, y: 1.78, z: 0.52, r: 0.15, c: 0xffb070, sy: 1.25, halo: 1.6 });
+    case 'lamp_lantern': // 기둥 + 앞으로 뻗은 가로대 끝에 매단 종이 등 (뾰족 지붕 · 네 모서리 살대)
+      parts.push(cyl(0.11, 0.14, 0, 0.07, 0, C.logDark, { r2: 0.08 }), cyl(0.07, 2.3, 0, 1.15, 0, C.pine), ball(0.08, 0, 2.32, 0, C.logEnd), box(0.06, 0.06, 0.62, 0, 2.18, 0.26, C.logDark), box(0.04, 0.32, 0.04, 0, 2.0, 0.05, C.logDark, { rx: 0.8 }));
+      parts.push(cyl(0.01, 0.1, 0, 2.1, 0.52, C.rope), cyl(0.24, 0.12, 0, 2.0, 0.52, C.logDark, { r2: 0.02, seg: 4, ry: Math.PI / 4 }), box(0.24, 0.04, 0.24, 0, 1.58, 0.52, C.logDark));
+      for (const sx of [-0.11, 0.11]) for (const sz of [-0.11, 0.11]) parts.push(box(0.025, 0.38, 0.025, sx, 1.77, 0.52 + sz, C.logDark));
+      parts.push(cyl(0.01, 0.08, 0, 1.52, 0.52, C.rope), ball(0.03, 0, 1.47, 0.52, 0xe0503a)); // 밑에 늘어진 술
+      glow.push({ x: 0, y: 1.77, z: 0.52, r: 0.15, c: 0xffb070, sy: 1.25, halo: 1.6 });
       break;
-    case 'lamp_firefly': // 기둥 위 유리병 + 둥실 뜬 불빛 넷
-      parts.push(rock(0, 0, 0, 0.2, C.stone, 11), cyl(0.06, 1.55, 0, 0.78, 0, C.log), cyl(0.2, 0.04, 0, 1.57, 0, C.logDark), cyl(0.12, 0.08, 0, 2.12, 0, C.logDark));
+    case 'lamp_firefly': // 기둥 위 유리병 (나무 받침 · 끈 두른 목 · 코르크 마개 · 쇠 손잡이) + 둥실 뜬 불빛 넷
+      parts.push(cyl(0.1, 0.12, 0, 0.06, 0, C.logDark, { r2: 0.07 }), cyl(0.06, 1.55, 0, 0.78, 0, C.log), cyl(0.2, 0.04, 0, 1.57, 0, C.logDark));
+      parts.push(cyl(0.15, 0.03, 0, 2.08, 0, C.rope), cyl(0.12, 0.08, 0, 2.14, 0, C.pine, { r2: 0.11 }));
+      parts.push(paint(new THREE.TorusGeometry(0.11, 0.012, 4, 12, Math.PI).translate(0, 2.18, 0), C.iron));
       glow.push({ x: 0, y: 1.84, z: 0, r: 0.2, c: 0xd8fff0, o: 0.35, sy: 1.3, halo: 1.3 });
       for (let k = 0; k < 4; k++) glow.push({ x: Math.sin(k * 1.7) * 0.09, y: 1.72 + k * 0.08, z: Math.cos(k * 1.7) * 0.09, r: 0.035, c: 0xf2ff7a, bob: k });
       break;
-    case 'lamp_shiny': // 돌 셋을 쌓은 기둥 + 반짝이는 돌
-      parts.push(rock(0, 0, 0, 0.32, C.stone, 13), rock(0, 0.38, 0, 0.26, C.stoneDark, 14), rock(0, 0.72, 0, 0.21, 0xa39d92, 15), cyl(0.08, 0.9, 0, 1.25, 0, C.stoneDark), cyl(0.16, 0.08, 0, 1.72, 0, C.stone));
+    case 'lamp_shiny': // 다듬은 돌기둥 (두 단 받침 · 금빛 띠) + 발톱 넷이 문 반짝이는 돌
+      parts.push(cyl(0.3, 0.14, 0, 0.07, 0, C.stoneDark, { r2: 0.28, seg: 8 }), cyl(0.22, 0.14, 0, 0.21, 0, C.stone, { r2: 0.18, seg: 8 }));
+      parts.push(cyl(0.13, 1.4, 0, 0.98, 0, C.stone, { r2: 0.1, seg: 8 }), cyl(0.135, 0.05, 0, 0.6, 0, 0xc8913a, { seg: 8 }), cyl(0.115, 0.05, 0, 1.4, 0, 0xc8913a, { seg: 8 }));
+      parts.push(cyl(0.12, 0.12, 0, 1.73, 0, C.stoneDark, { r2: 0.19, seg: 8 }));
+      for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4; parts.push(cyl(0.025, 0.2, Math.sin(a) * 0.15, 1.86, Math.cos(a) * 0.15, 0xc8913a, { r2: 0.01, rx: -0.35 * Math.cos(a), rz: 0.35 * Math.sin(a) })); }
       glow.push({ x: 0, y: 1.98, z: 0, r: 0.2, c: 0xbfeaff, gem: true, pulse: true, halo: 1.8 });
       break;
     case 'well': { // 돌 둘레 + 기둥 둘 + 맞배지붕 + 도르래와 두레박
@@ -185,9 +209,15 @@ function shapeOf(id) {
 const SIT_H = 0.42; // 걸터앉는 동작(ANIM.SIT)이 맞춰진 자리 높이 (밑동 높이). 그네·시소 의자(0.5m)와의 차이만큼 몸을 올린다
 const BALL = new THREE.IcosahedronGeometry(1, 2);
 const GEM = new THREE.OctahedronGeometry(1, 0);
-const HALO = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2);
-// 땅의 빛 동그라미: 모두 한 재질 (밤에는 tick 이 진하게). 더하기 섞기라 어두운 땅에서 불빛처럼 보인다
-const HALO_MAT = basic(0xffe7a0, { transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending });
+// 땅의 빛 동그라미: 가운데가 진하고 가장자리로 갈수록 스르르 사라진다 (꼭짓점 색 = 밝기, 더하기 섞기라 검정은 안 보인다)
+const HALO = new THREE.RingGeometry(0, 1, 32, 6).rotateX(-Math.PI / 2);
+{
+  const p = HALO.attributes.position, col = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) col.fill((1 - Math.min(1, Math.hypot(p.getX(i), p.getZ(i))) ** 2) ** 2.5, i * 3, i * 3 + 3);
+  HALO.setAttribute('color', new THREE.BufferAttribute(col, 3));
+}
+// 모두 한 재질: setLampLight 가 낮엔 끄고 밤엔 진하게
+const HALO_MAT = basic(0xffe7a0, { transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true });
 
 // 꾸밈 하나를 자리에 세운 물체 (pop: 처음 생길 때 뿅 하고 커지기)
 export function makeDecor(id, s) { // 시안 화면(client/decor.html)도 쓴다
@@ -197,7 +227,7 @@ export function makeDecor(id, s) { // 시안 화면(client/decor.html)도 쓴다
   g.position.set(s.x, y0, s.z);
   g.rotation.y = s.rot;
   g.add(addOutline(new THREE.Mesh(sh.geo, vertexColorToon), 0.02));
-  const bobs = [], halos = [];
+  const bobs = [], halos = [], lights = []; // lights: 둘레 캐릭터·물체를 실제로 밝히는 빛 (세상 좌표, 반지름)
   for (const l of sh.glow) {
     if (l.r) {
       const m = new THREE.Mesh(l.gem ? GEM : BALL, glowMat(l.c, l.o ?? 1));
@@ -208,11 +238,13 @@ export function makeDecor(id, s) { // 시안 화면(client/decor.html)도 쓴다
     }
     if (l.halo) {
       const h = new THREE.Mesh(HALO, HALO_MAT);
-      h.scale.setScalar(l.halo);
-      halos.push({ h, r: l.halo });
+      h.scale.setScalar(l.halo * 2.6); // 등 둘레가 넓게 밝도록
+      halos.push({ h, r: l.halo * 2.6 });
       h.position.set(l.x, 0.03, l.z);
       h.renderOrder = 1;
       g.add(h);
+      const [wx, wz] = spotPoint(s, l.x, l.z);
+      lights.push({ x: wx, y: y0 + 1.3, z: wz, r: l.halo * 2.2 });
     }
   }
   // 불·연기는 build.js 의 것을 그대로 (자리 기준 좌표로 옮겨서)
@@ -226,7 +258,40 @@ export function makeDecor(id, s) { // 시안 화면(client/decor.html)도 쓴다
     g.add(p);
     return { p, ride: m.ride, i: m.i ?? 0, amp: 0, tilt: seesawTilt(0, false, false) };
   });
-  return { g, fxg, bobs, halos, moving };
+  return { g, fxg, bobs, halos, lights, moving };
+}
+
+// 캐릭터(CURVE.center)에 가장 가까운 등 LAMP_N 개를 골라 두고, 그릴 때 카메라 기준으로 옮겨 셰이더에 넘긴다 (materials.js LAMPS)
+const nearLamps = [];
+let lampHooked = false;
+function pickLamps(items, spread, group) {
+  nearLamps.length = 0;
+  let shown = true;
+  for (let o = group; o; o = o.parent) shown &&= o.visible; // 마을이 숨으면(집 안·던전) 끈다
+  if (lampLit > 0 && shown) {
+    const { x: cx, y: cz } = CURVE.center;
+    for (const it of items.values()) for (const l of it.lights) nearLamps.push({ l, d: (l.x - cx) ** 2 + (l.z - cz) ** 2 });
+    nearLamps.sort((a, b) => a.d - b.d).length = Math.min(nearLamps.length, LAMP_N);
+  }
+  for (let i = 0; i < LAMP_N; i++) { const n = nearLamps[i]; if (n) n.R = n.l.r * spread; }
+  if (!nearLamps.length) LAMPS[LAMP_N].x = 0; // 마을을 안 그리는 동안(집 안·던전)에도 다른 장면에 빛이 남지 않게
+  if (lampHooked) return;
+  let root = group;
+  while (root.parent) root = root.parent;
+  if (!root.isScene) return;
+  lampHooked = true;
+  const before = root.onBeforeRender;
+  const v = new THREE.Vector3();
+  root.onBeforeRender = function (r, sc, cam, ...rest) { // 카메라가 이번 화면 자리로 옮겨진 뒤에 불린다
+    before.call(this, r, sc, cam, ...rest);
+    for (let i = 0; i < LAMP_N; i++) {
+      const n = nearLamps[i];
+      if (!n) { LAMPS[i].set(0, 0, 1e5, 1); continue; } // 빈 칸: 카메라 한참 뒤에 둬서 아무것도 안 밝힌다
+      v.set(n.l.x, n.l.y - curveOnly(n.l.x, n.l.z), n.l.z).applyMatrix4(cam.matrixWorldInverse);
+      LAMPS[i].set(v.x, v.y, v.z, 1 / (n.R * n.R));
+    }
+    LAMPS[LAMP_N].x = nearLamps.length ? lampLit * 0.55 : 0;
+  };
 }
 
 export function createDecorView(parent) {
@@ -259,7 +324,8 @@ export function createDecorView(parent) {
     // night: 밤 정도 0~1 (weather.night) → 가로등·모닥불 빛이 진해지고 넓게 번진다
     tick(dt, riders = new Map(), night = 0) {
       const t = TIME.value;
-      HALO_MAT.opacity = 0.22 + 0.43 * night;
+      setLampLight(THREE.MathUtils.clamp((night - 0.02) / 0.08, 0, 1), night); // 해질녘(night≈0.1)에 다 켜지고 새벽이 지나면 꺼진다
+      pickLamps(items, 1 + 0.6 * night, group);
       const spread = 1 + 0.6 * night;
       for (const c of riding) if (![...riders.values()].includes(c)) c.ride = null; // 내린 사람
       riding.clear();
@@ -286,9 +352,9 @@ export function createDecorView(parent) {
         }
         for (const { h, r } of it.halos) h.scale.setScalar(r * spread);
         for (const { m, l } of it.bobs) {
-          if (l.bob !== undefined) m.position.set(l.x + Math.sin(t * 1.3 + l.bob * 2) * 0.05, l.y + Math.sin(t * 2 + l.bob) * 0.05, l.z + Math.cos(t * 1.1 + l.bob) * 0.05);
+          if (l.bob !== undefined) { m.visible = lampLit > 0.5; m.position.set(l.x + Math.sin(t * 1.3 + l.bob * 2) * 0.05, l.y + Math.sin(t * 2 + l.bob) * 0.05, l.z + Math.cos(t * 1.1 + l.bob) * 0.05); } // 반딧불은 밤에만
           if (l.gem) m.rotation.y = t * 0.8;
-          if (l.pulse) m.scale.setScalar(l.r * (1 + Math.sin(t * 2) * 0.12));
+          if (l.pulse) m.scale.setScalar(l.r * (1 + Math.sin(t * 2) * 0.12 * lampLit));
         }
       }
     },
