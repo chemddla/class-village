@@ -4051,6 +4051,7 @@ function slowStep(what, t0) {
   const ms = performance.now() - t0;
   if (ms > 100) try { room?.send('slow', [what, Math.round(ms)]); } catch { /* 연결 끊김 */ }
 }
+// 한 단계를 했으면 true (할 것이 없거나 셰이더 준비를 기다리는 중이면 undefined)
 function buildPending() {
   const now = performance.now();
   for (const [k, s] of spareChars) if (now - s.at > SPARE_MS) { s.char.dispose(); spareChars.delete(k); slowStep('버리기', now); }
@@ -4059,9 +4060,15 @@ function buildPending() {
       const spare = spareChars.get(charKey(b.p));
       // 남겨 둔 캐릭터는 이미 툰·외곽선을 입혔고 셰이더도 준비돼 있다 (toned 를 빼면 다음 장면에 toon() 을 또 불러 몸을 다시 합쳤다)
       if (spare) { spareChars.delete(charKey(b.p)); b.char = spare.char; b.char.prev = null; b.toned = b.ready = true; continue; }
-      b.char = new Character(b.p.name, b.p.color, parseLook(b.p.look), { deferToon: true, seg: OTHER_SEG });
+      b.char = new Character(b.p.name, b.p.color, parseLook(b.p.look), { deferToon: true, seg: OTHER_SEG, lazy: true });
+      b.steps = b.char.villager.buildSteps(); // 몸은 장면마다 한 조각씩: 한꺼번에 만들면 학생 기기에서 0.3~0.5초 멈췄다
       slowStep('만들기', now);
-      return;
+      return true;
+    }
+    if (b.steps) {
+      if (b.steps.next().done) b.steps = null;
+      slowStep('몸 조각', now);
+      return true;
     }
     if (!b.toned) {
       b.char.toon();
@@ -4072,13 +4079,13 @@ function buildPending() {
       renderer.compileAsync(b.char.root, camera, scene).then(ok, ok);
       uploadTextures(b.char.root);
       slowStep('셰이더·그림 올리기', t1);
-      return;
+      return true;
     }
     if (!b.ready) continue; // 셰이더 준비를 기다리는 동안 다음 학생 것을 만든다
     pendingChars.delete(id);
     b.done(b.char);
     slowStep('장면에 붙이기', now);
-    return;
+    return true;
   }
 }
 
@@ -6069,7 +6076,8 @@ function frame() {
     const until = performance.now() + (loading.isConnected ? 40 : 0);
     while (warmStep() && performance.now() < until);
   }
-  buildPending();
+  // 로딩 화면이 떠 있는 동안은 한 장면에 여러 단계(40ms 까지): 몸을 조각내어 만들어도 로딩이 길어지지 않게. 게임 중이면 한 장면에 한 단계만
+  for (const until = performance.now() + (loading.isConnected ? 40 : 0); buildPending() && performance.now() < until;);
   // 로딩 화면은 셰이더 미리 준비(warmStep)가 다 끝난 뒤에 걷는다. 새로 고쳐 자동으로 돌아오는 중이면 내 캐릭터와 둘레 친구들까지 그린 뒤에:
   // 안 그러면 로딩 화면이 걷히자마자 입장 처리(0.2~0.4초)와 내 캐릭터 첫 그리기(0.4~0.6초)로 화면이 두 번 멈췄다 (2026-12-01 기록)
   // shortcut: 25초가 지나면 그냥 걷는다 (아주 느린 기기). 새로 고쳐 돌아오는데 8초가 지나도 서버에 못 붙었으면 바로 걷는다 ("연결이 끊겼어요" 안내가 보여야 한다)

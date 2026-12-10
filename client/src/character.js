@@ -150,11 +150,11 @@ const BUBBLE_KEEP = 24;
 export class Character {
   // deferToon: 툰·외곽선은 부르는 쪽이 다음 장면에 toon() 으로 (다른 학생 캐릭터를 여러 장면에 나눠 만들 때)
   // seg: 곡면 칸 수 배율 (다른 학생은 늘 몇 m 떨어져 보이므로 더 낮게: 삼각형이 배율의 제곱만큼 준다)
-  constructor(name, colorIndex, look = {}, { deferToon = false, seg = 0.5 } = {}) {
+  constructor(name, colorIndex, look = {}, { deferToon = false, seg = 0.5, lazy = false } = {}) { // lazy: 몸은 villager.buildSteps() 로 나눠 만든다 (deferToon 과 함께)
     this.root = new THREE.Group();
     this.colorIndex = colorIndex;
     // 여러 명이 함께 보이므로 표정 텍스처는 1/4 해상도, 머리·몸 곡면도 가볍게 (hairSegs 는 segScale 이 한 번 더 줄인다)
-    this.villager = createVillager(lookFor(colorIndex, look), { texScale: 0.25, hairSegs: 320, segScale: seg });
+    this.villager = createVillager(lookFor(colorIndex, look), { texScale: 0.25, hairSegs: 320, segScale: seg, lazy });
     this.villager.root.scale.setScalar(SCALE);
     // 마을 그림체에 맞춘 툰 명암 + 쇼룸보다 35% 얇은 외곽선 (멀리서 내려다봐도 뭉개지지 않게)
     if (!deferToon) this.toon();

@@ -959,7 +959,8 @@ export function bodyColliders(o, hips, torso) {
 // R은 캐릭터의 오른쪽(-x), L은 왼쪽(+x)
 const SIDE = { '-1': 'R', 1: 'L' };
 
-function buildBody(root, o, live, detail) {
+// 조각내어 만든다: yield 마다 한 조각 (createVillager buildSteps). 한꺼번에 만들면 학생 기기에서 0.3~0.5초 멈춘다 (2026-12-10 서버 기록 [느린 단계] 만들기)
+function* buildBody(root, o, live, detail) {
   const P = {}; // 움직일 관절들
 
   // 골반 (전체 기준점)
@@ -1059,6 +1060,7 @@ function buildBody(root, o, live, detail) {
     else if (pantsMat) buildBareFoot(foot, legMat);
   }
 
+  yield;
   // 몸통 (허리 기준)
   const torso = new THREE.Group();
   hips.add(torso);
@@ -1145,6 +1147,7 @@ function buildBody(root, o, live, detail) {
   const ribMat = (key, color) => clothMat(clothTexture(key, color, { ao: [[0, 0.9], [0.5, 1], [1, 0.9]] }), clothBump(key), { bumpScale: 1.6 });
   const trim = ribMat('trim', shade(top, 0.9));
 
+  yield;
   // 넥라인: 목을 감싸는 두툼한 시보리 고리 → 피부색 목과 옷의 경계가 또렷하다
   if (style.bare) {
     // 맨몸에는 넥라인 없음
@@ -1236,6 +1239,7 @@ function buildBody(root, o, live, detail) {
         }
       }
     }
+    yield;
     const GG = new Float32Array(SG.length); // 높이 방향 기울기
     for (let t = 0; t <= GT; t++) for (let q = 0; q < GN; q++) GG[t * GN + q] = (SG[t * GN + Math.min(q + 1, GN - 1)] - SG[t * GN + Math.max(q - 1, 0)]) / (GDY * (q > 0 && q < GN - 1 ? 2 : 1));
     const grid = (A, th, y) => {
@@ -1326,6 +1330,7 @@ function buildBody(root, o, live, detail) {
       const f = Math.min(Math.max(v, 0), 1) * SPN, q = Math.min(Math.floor(f), SPN - 1);
       return SPAN[q] + (SPAN[q + 1] - SPAN[q]) * (f - q);
     };
+    yield;
     const NU = 64, NV = 64, W = NU + 1, hpos = [], idx = [];
     // 줄마다 v: 옆 끝선을 따라 같은 간격이 되게 (그냥 고르게 나누면 둥근 아래 끝에서 점이 2cm 넘게 벌어져 끝이 각지게 꺾인다)
     const VJ = (() => {
@@ -1362,6 +1367,7 @@ function buildBody(root, o, live, detail) {
     }
     // 바닥층 점 간격을 고르게 편 뒤 다시 바닥층 위로. 가장자리 열은 가장자리를 따라서만 편다.
     // 아래 둥근 끝의 가장자리는 펴지 않는다(끝 꼭짓점 쪽으로 당겨져 V 자로 뾰족해진다)
+    yield;
     for (let pass = 0; pass < 8; pass++) {
       const T = hpos.slice();
       for (let j = 1; j < NV; j++) for (let i = 0; i <= NU; i++) {
@@ -1373,6 +1379,7 @@ function buildBody(root, o, live, detail) {
     }
     // 부푼 두께: 가운데 도톰 → 옆·아래 끝 0. 격자 좌표 공식 그대로 쓰면 칸 간격이 고르지 않은 어깨·아래 끝에서 혹이 지고
     // 윤곽이 물결친다: 실제 칸 길이로 고르게 편다(끝은 0 으로 묶고, 편 뒤 가장 두꺼운 곳을 원래 높이로 맞춘다)
+    yield;
     {
       const n = hpos.length / 3, len2 = (a, b) => (hpos[a * 3] - hpos[b * 3]) ** 2 + (hpos[a * 3 + 1] - hpos[b * 3 + 1]) ** 2 + (hpos[a * 3 + 2] - hpos[b * 3 + 2]) ** 2 + 1e-10;
       const nbs = Array.from({ length: n }, (_, k) => {
@@ -1409,6 +1416,7 @@ function buildBody(root, o, live, detail) {
       }
     }
     // 그 두께를 바닥층의 바깥 방향(격자 위에서 고르게 편)으로 쌓는다
+    yield;
     {
       const n = hpos.length / 3;
       let N = Array.from({ length: n }, (_, k) => shellN(hpos[k * 3], hpos[k * 3 + 1], hpos[k * 3 + 2]));
@@ -1430,6 +1438,7 @@ function buildBody(root, o, live, detail) {
     }
     // 다 쌓은 뒤 면 전체를 한 번 더 고르게 편다(줄지 않게 당기고 되밀기를 번갈아 · Taubin): 두께를 쌓은 방향이 칸마다 조금씩 달라
     // 남은 잔물결·혹을 지운다. 가장자리 열은 가장자리를 따라서만, 아래 둥근 끝은 그대로. 펴다 옷 속으로 들어간 점은 바닥층 위로 꺼낸다
+    yield;
     for (let pass = 0; pass < 40; pass++) {
       const T = hpos.slice(), f = pass % 2 ? -0.53 : 0.5;
       for (let j = 1; j < NV; j++) for (let i = 0; i <= NU; i++) {
@@ -1451,6 +1460,7 @@ function buildBody(root, o, live, detail) {
       const p = j * (NU + 1) + i, q = p + NU + 1;
       idx.push(p, p + 1, q, p + 1, q + 1, q);
     }
+    yield;
     const hg = new THREE.BufferGeometry();
     hg.setAttribute('position', new THREE.Float32BufferAttribute(hpos, 3));
     hg.setIndex(idx);
@@ -1460,6 +1470,7 @@ function buildBody(root, o, live, detail) {
     // 상의 점마다 모자 격자 좌표(a: 좌우 -1~1, v: 위 0 → 아래 1)를 찾아 그 자리의 모자 곡면 점으로 옮긴다.
     // 격자 자리는 바닥층 식(th = a·span(v), Y = 테두리 높이 → HB)을 거꾸로 풀어 얻는다. 모자 곡면은 접힘이 없어 옮긴 면도 접히지 않는다.
     // 목 옆 윗면(목둘레 끝에서 3cm)은 높이를 테두리까지 끌어올려 센다: 모자 윗부분은 옷 윗면보다 높이 서서 목 뒤를 가린다
+    yield;
     {
       const gp = hg.attributes.position;
       const tyyAt = (th) => rimTop(Math.min(Math.abs(th), TH_TOP) * Math.sign(th))[1];
@@ -1537,6 +1548,7 @@ function buildBody(root, o, live, detail) {
       if (nl) nl.needsUpdate = true;
       sg.computeVertexNormals();
     }
+    yield;
     const hoodMat = clothMat(clothTexture('hood', shade(top, 0.88)), clothBump('hood'));
     const seamCol = new THREE.MeshStandardMaterial({ color: shade(top, 0.72), roughness: 0.8 });
     // 얼굴 구멍 테두리: 목둘레를 감싸며 뒤쪽에서 주머니 윗변과 겹치는 도톰한 띠
@@ -1606,6 +1618,7 @@ function buildBody(root, o, live, detail) {
       });
   }
 
+  yield;
   // 머리 (목 위)
   const head = new THREE.Group();
   head.position.y = HEAD_Y;
@@ -1613,6 +1626,7 @@ function buildBody(root, o, live, detail) {
   P.head = head;
   const hat = HATS[o.hat] ? o.hat : null;
   buildHead(head, o, live);
+  yield;
   if (o.hair !== 'none') buildHair(head, o, detail, hat); // 'none': 옷가게 마네킹 (머리카락 없는 동그란 머리)
   if (hat) buildHat(head, o, hat);
   else if (o.crown) buildFlowerCrown(head);
@@ -1626,6 +1640,7 @@ function buildBody(root, o, live, detail) {
     prof: [[0.05, HEAD_Y - 0.17], [0.05, NECK_Y], ...slimProf(inset(ty(SHIRT_FIT.slice(1, 9)), 0.006))],
   }];
 
+  yield;
   // 팔: 어깨 → 팔꿈치 → 손
   const sleeveMat = clothMat(
     clothTexture('sleeveTop', top, { stitches: [], /* 소매 끝 바느질 점 없이 · 어깨 쪽은 몸판과 같은 밝기(어둡게 하면 어깨에 경계가 보인다) */ ao: [[0, 1], [0.8, 1], [0.9, 0.95], [1, 0.62]] }),
@@ -1717,6 +1732,7 @@ function buildBody(root, o, live, detail) {
   if (bottom !== 'skirt') tuckFront(hips, torso, 0.058, bottom === 'bare' ? 0.045 : 0.051);
   slimBody(hips, torso, P);
   bendWaist(root, hips, torso);
+  yield;
   blendSleeveNormals(torso, P);
   evenNeckNormals(torso);
   bindLimbs(root);
@@ -2478,7 +2494,7 @@ const FACE_KEYS = ['skin', 'nose', 'iris', 'lash', 'eyeStyle', 'noseStyle', 'mou
 // texScale: 표정 텍스처 해상도 배율 (마을처럼 여러 명이 동시에 보일 때는 낮춰 메모리를 아낀다)
 // hairSegs: 머리 곡면 해상도 (기본 720, 마을은 낮춤) · segScale: 몸 곡면 칸 수 배율 (마을은 0.5)
 const BODY_LINE = 0.005; // 주민 몸 외곽선 굵기
-export function createVillager(options = {}, { texScale = 1, hairSegs = 720, segScale = 1 } = {}) {
+export function createVillager(options = {}, { texScale = 1, hairSegs = 720, segScale = 1, lazy = false } = {}) { // lazy: 몸을 바로 만들지 않는다 (buildSteps 로 조각내어)
   const detail = { hairSegs };
   const o = { ...PRESETS.boy, ...options };
   const root = new THREE.Group();
@@ -2507,11 +2523,19 @@ export function createVillager(options = {}, { texScale = 1, hairSegs = 720, seg
     }
   }
 
-  function rebuild() {
+  // 몸을 조각내어 만든다 (next() 한 번에 한 조각). 다른 학생 몸은 장면마다 한 조각씩 (main.js buildPending), 그 밖에는 rebuild 가 한꺼번에
+  function* buildSteps() {
     clear();
-    SEG = segScale;
-    rig = buildBody(root, o, live, detail);
-    SEG = 1;
+    const it = buildBody(root, o, live, detail);
+    let r;
+    for (;;) {
+      SEG = segScale; // 조각 사이에 다른 몸을 만들 수 있으니 조각마다 맞춘다
+      r = it.next();
+      SEG = 1;
+      if (r.done) break;
+      yield;
+    }
+    rig = r.value;
     // 외곽선 굵기를 몸 전체 고르게: 큰 부위(얼굴·몸통·다리)는 0.012, 팔은 0.0085 처럼 크기 따라 들쭉날쭉하던 것을 BODY_LINE 으로 맞춘다
     // (코·단추처럼 작은 부품은 크기에 맞춰 그보다 가늘게 · 따로 정한 부품은 그대로)
     root.traverse((m) => {
@@ -2523,6 +2547,7 @@ export function createVillager(options = {}, { texScale = 1, hairSegs = 720, seg
     rig.root = root;
     attachEquipment(rig, state.equipment, state.stone.has(state.equipment));
   }
+  function rebuild() { const it = buildSteps(); while (!it.next().done); }
 
   // 커스터마이징: 바뀐 값만 넘기면 된다. 예) set({ hair: 'pony', hairColor: '#3a2a22', glasses: true })
   function set(patch) {
@@ -2597,7 +2622,7 @@ export function createVillager(options = {}, { texScale = 1, hairSegs = 720, seg
   }
 
   redrawFace();
-  rebuild();
+  if (!lazy) rebuild();
   // onChange: 액션 종료·자동 장착 등 내부에서 상태가 바뀔 때 UI가 다시 그리도록 연결하는 자리
   // 완전히 치울 때: 몸과 이 캐릭터 전용 표정 텍스처까지 해제 (공유 캐시 텍스처는 남김)
   function dispose() {
@@ -2606,6 +2631,6 @@ export function createVillager(options = {}, { texScale = 1, hairSegs = 720, seg
     live.eyes.forEach((t) => t.dispose());
     root.removeFromParent();
   }
-  const api = { root, get rig() { return rig; }, get progress() { return player.progress; }, get trailOn() { return trailOn; }, options: o, state, set, setExpression, setAction, equip, setStone, update, dispose, onChange: null };
+  const api = { root, buildSteps, get rig() { return rig; }, get progress() { return player.progress; }, get trailOn() { return trailOn; }, options: o, state, set, setExpression, setAction, equip, setStone, update, dispose, onChange: null };
   return api;
 }

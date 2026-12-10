@@ -170,15 +170,19 @@ export function createClothesView(scene) {
       else { scene.remove(d.obj); d.mesh.geometry.dispose(); d.mesh.children[0]?.geometry.dispose(); }
     }
     dolls.length = 0;
+    wip?.dispose(); // 만들다 만 마네킹
+    wip = job = null;
   };
-  const makeDolls = () => {
-    clearDolls();
-    stock.forEach((id, i) => {
+  // 마네킹을 조각내어 세운다 (update 가 장면마다 조금씩). 한 장면에 다 만들면 들어설 때 학생 기기에서 0.6초쯤 멈췄다 (2026-12-10 서버 기록)
+  let job = null, wip = null;
+  const makeDolls = () => { clearDolls(); job = dollSteps(); };
+  function* dollSteps() {
+    for (const [i, id] of stock.entries()) {
       const c = CLOTH_BY_ID[id];
-      if (!c) return;
+      if (!c) continue;
       if (i >= MANNEQUINS.length) { // 벽에 건다
         const at = WALL_SHOWS[i - MANNEQUINS.length];
-        if (!at) return;
+        if (!at) continue;
         const obj = new THREE.Group();
         obj.position.set(at[0], 0, at[1]);
         obj.rotation.y = at[2];
@@ -190,18 +194,25 @@ export function createClothesView(scene) {
         obj.add(mesh, label);
         scene.add(obj);
         dolls.push({ obj, label, mesh, id });
-        return;
+        yield;
+        continue;
       }
       const at = MANNEQUINS[i];
-      const char = new Character(`${c.name} · ${fmtC(c.price)}`, 0, dollLook(c));
+      const char = wip = new Character(`${c.name} · ${fmtC(c.price)}`, 0, dollLook(c), { deferToon: true, lazy: true });
+      yield* char.villager.buildSteps();
+      yield;
+      char.toon();
+      yield;
       char.setPose(at[0], at[1], at[2]);
       char.root.rotation.y = at[2];
       char.update(0.016);
       char.label.visible = false; // 이름표는 가까이 간 마네킹만 (열 개가 한꺼번에 뜨면 겹친다)
       scene.add(char.root);
       dolls.push({ obj: char.root, label: char.label, char, id });
-    });
-  };
+      wip = null;
+      yield;
+    }
+  }
   return {
     // v: 옷가게 안인가 · ids: 오늘 진열된 옷 (바뀌면 마네킹을 새로 입힌다)
     show(v, ids) {
@@ -219,6 +230,7 @@ export function createClothesView(scene) {
     },
     // x, z: 내 자리 (가장 가까운 마네킹 하나만 이름표). update(0): 그리기 준비만 하고 몸은 그대로 (숨 쉬기·까딱 없이)
     update(x, z) {
+      if (job) for (const until = performance.now() + 8; !job.next().done || (job = null);) if (performance.now() > until) break; // 한 장면에 8ms 까지
       let near = null, nd = 2.2;
       for (const d of dolls) { d.char?.update(0); const k = Math.hypot(d.obj.position.x - x, d.obj.position.z - z); if (k < nd) { nd = k; near = d; } }
       for (const d of dolls) d.label.visible = d === near;
