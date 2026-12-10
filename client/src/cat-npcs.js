@@ -14,6 +14,8 @@
 // · 고양이마다 성격(shared/cats.js mood · 아래 MOODS)이 달라 말투(인사·아야·혼잣말·이야깃거리)와 행동(걷는 빠르기·뛰는 횟수·쉬는 시간·
 //   수다·사냥 나가는 횟수·화내는 정도·달아나는 거리·선물 인심·쉬다가 하는 몸짓)이 다르다
 // · 고양이끼리, 고양이와 캐릭터는 서로 몸을 뚫고 지나가지 않는다 (비켜 가고, 겹치면 밀려난다)
+// · 눈이 쌓인 날(env.snowy)은 광장·건물 근처에서 눈을 모아 다져 눈사람을 세우고(서버가 진짜 눈사람을 세운다, server/snow.js catSnowman),
+//   이야기하러 만난 두 마리가 자주 눈싸움을 한다: 떨어져 마주 서서 번갈아 눈덩이를 던지고, 맞으면 움찔 (눈덩이는 catThrow 로 모두의 화면에)
 import * as THREE from 'three';
 import { Character } from './character.js';
 import { PRESETS } from './villager/villager.js';
@@ -25,6 +27,8 @@ import {
 } from '../../shared/world.js';
 import { PLAY_PORTAL } from '../../shared/race.js';
 import { CATS, CAT_HUNT } from '../../shared/cats.js';
+import { lyingSpot } from '../../shared/snow.js';
+import { toon } from './materials.js';
 
 export { CATS };
 
@@ -161,10 +165,19 @@ const JOBS = {
   }] },
   pick: { steps: [ANIM.POCKET], hit: [GRAB_AT, (cat) => cat.grab(cat.plan.item)] }, // 떨어진 재료 줍기
   walk: { steps: [], say: ['산책 중이다냥', '날씨 좋다냥'] },
+  // 눈사람: 쪼그려 눈을 모으고 · 톡톡 다지고 · 다 세우면(서버가 발 앞에 눈사람을 세운다) 만세
+  snowman: { steps: [ANIM.GATHER, ANIM.FILL, ANIM.GATHER, ANIM.FILL, ANIM.CHEER], say: ['눈사람 만들자냥! ⛄', '눈을 꼭꼭 뭉쳐야 한다냥'],
+    hit: [0.1, (cat, i) => { if (i === 4) cat.act('snowman', [toCm(cat.plan.fx), toCm(cat.plan.fz)]); }] },
   trip: { steps: [] }, // 포탈까지 걸어가 건너편으로
 };
 const TOWN_KINDS = ['chop', 'mine', 'shake', 'gather', 'water', 'fish', 'bug', 'walk', 'walk'];
 const FIELD_KINDS = ['hunt', 'hunt', 'hunt', 'bug', 'gather', 'walk'];
+const SNOW_KINDS = ['snowman', 'snowman', 'snowman']; // 눈 쌓인 날 마을에서 더하는 일거리
+// 눈싸움: 이만큼(m) 떨어져 마주 서서 rounds 번 주고받는다 · 손을 놓는 때(NET_THROW hitAt 0.46 × 1초) · 날아가는 시간 · 한 번 사이(초)
+const FIGHT = { odds: 0.7, gap: 4.5, rounds: [4, 7], release: 0.46, fly: 0.55, turn: 1.9 };
+const FIGHT_START = ['눈싸움하자냥! ❄️', '받아라냥, 눈 폭탄이다냥!', '이번엔 안 진다냥!'];
+const FIGHT_HIT = ['앗 차가워냥!', '으악, 맞았다냥!', '히잉, 눈 들어갔다냥', '어림없다냥!'];
+const FIGHT_END = ['하하, 재밌었다냥!', '무승부다냥~', '다음엔 내가 이긴다냥!'];
 
 // 성격: 행동 배수와 말투. 없는 값은 보통(BASE_MOOD)
 // speed: 걷기·뛰기 빠르기 배수 · run: 뛰어갈 확률 배수 · rest: 일 사이 쉬는 시간 배수 · chat: 이야기하러 갈 확률 배수 · trip: 들판 사냥 나갈 확률 배수
@@ -413,6 +426,14 @@ function spotsFor(kind, from, cat, env) {
       const p = { x, z: cz + side * (RIVER_HALF_WIDTH + 0.7), fx: x, fz: cz };
       if (near(p) && waterNear(p.x, p.z) === 'river') out.push(p);
     }
+  } else if (kind === 'snowman') { // 광장·건물 근처의 눈 땅 (발 앞 0.9m 에 눈사람)
+    for (let k = 0; k < 6; k++) {
+      const at = lyingSpot();
+      if (!at) continue;
+      const a = Math.random() * Math.PI * 2;
+      const p = { x: at[0] - Math.sin(a) * 0.9, z: at[1] - Math.cos(a) * 0.9, fx: at[0], fz: at[1] };
+      if (near(p) && !isBlocked(at[0], at[1], 0.6)) out.push(p);
+    }
   } else if (kind === 'walk') {
     for (let k = 0; k < 12; k++) {
       const a = Math.random() * Math.PI * 2, d = 3 + Math.random() * (REACH - 3);
@@ -482,15 +503,19 @@ export function createCatNpcs(parent, env = {}) {
     const ready = (o) => o !== cat && o.mode === 'idle' && !o.talk && o.chatCool <= 0 && o.sulk <= 0 && o.rest <= 0
       && inField(o.char.x, o.char.z) === field && Math.hypot(o.char.x - char.x, o.char.z - char.z) < CHAT.near;
     const list = cats.filter(ready).sort((a, b) => Math.hypot(a.char.x - char.x, a.char.z - char.z) - Math.hypot(b.char.x - char.x, b.char.z - char.z));
+    const fight = env.snowy?.() && Math.random() < FIGHT.odds; // 눈 쌓인 날은 이야기 대신 눈싸움을 자주
+    const gap = fight ? FIGHT.gap : CHAT.gap;
     for (const o of list.slice(0, 3)) {
       const mx = (char.x + o.char.x) / 2, mz = (char.z + o.char.z) / 2;
       const base = Math.atan2(char.x - o.char.x, char.z - o.char.z);
       for (const off of [0, 0.5, -0.5, 1.0, -1.0]) { // 둘이 마주 서는 방향: 지금 서로 있는 쪽부터
         const a = base + off;
-        const pa = { x: mx + Math.sin(a) * CHAT.gap / 2, z: mz + Math.cos(a) * CHAT.gap / 2 };
-        const pb = { x: mx - Math.sin(a) * CHAT.gap / 2, z: mz - Math.cos(a) * CHAT.gap / 2 };
-        if (!standable(pa.x, pa.z) || !standable(pb.x, pb.z) || !clearPath(char, pa) || !clearPath(o.char, pb)) continue;
-        const talk = { a: cat, b: o, ...(cat.mood.talks.length && Math.random() < 0.45 ? pick(cat.mood.talks) : pick(TALKS)), i: 0, t: 0, bye: false, off: false }; // 먼저 말 건 고양이 성격의 이야깃거리를 자주
+        const pa = { x: mx + Math.sin(a) * gap / 2, z: mz + Math.cos(a) * gap / 2 };
+        const pb = { x: mx - Math.sin(a) * gap / 2, z: mz - Math.cos(a) * gap / 2 };
+        if (!standable(pa.x, pa.z) || !standable(pb.x, pb.z) || !clearPath(char, pa) || !clearPath(o.char, pb) || (fight && !clearPath(pa, pb))) continue;
+        const talk = fight
+          ? { a: cat, b: o, fight: true, n: FIGHT.rounds[0] + Math.floor(Math.random() * (FIGHT.rounds[1] - FIGHT.rounds[0] + 1)), end: ANIM.CHEER, i: 0, t: 0, bye: false, off: false }
+          : { a: cat, b: o, ...(cat.mood.talks.length && Math.random() < 0.45 ? pick(cat.mood.talks) : pick(TALKS)), i: 0, t: 0, bye: false, off: false }; // 먼저 말 건 고양이 성격의 이야깃거리를 자주
         const go = (c, p, q) => {
           c.talk = talk;
           c.plan = { kind: 'chat', ...p, fx: q.x, fz: q.z, run: false };
@@ -525,6 +550,23 @@ export function createCatNpcs(parent, env = {}) {
     talk.t -= dt;
     if (talk.t > 0) return;
     if (talk.bye) { quitChat(cat); endJob(cat); return; }
+    if (talk.fight) {
+      if (talk.i === 0) say(talk.a, pick(FIGHT_START), 2);
+      if (talk.i < talk.n) { // 번갈아 던진다: 던지는 쪽이 팔을 휘두르고, 손을 놓는 순간 눈덩이가 상대에게 날아간다 (맞으면 flyBalls 가 움찔하게)
+        const [who, ear] = talk.i % 2 ? [talk.b, talk.a] : [talk.a, talk.b];
+        play(who, ANIM.NET_THROW);
+        throwBall(who.idx, ear.idx, true);
+        talk.t = FIGHT.turn + Math.random() * 0.6;
+        talk.i++;
+      } else {
+        play(talk.a, talk.end);
+        play(talk.b, talk.end);
+        say(Math.random() < 0.5 ? talk.a : talk.b, pick(FIGHT_END), 2.5);
+        talk.t = CHAT.bye;
+        talk.bye = true;
+      }
+      return;
+    }
     if (talk.i < talk.lines.length) {
       const [who, ear] = talk.i % 2 ? [talk.b, talk.a] : [talk.a, talk.b];
       const secs = CHAT.line[0] + Math.random() * (CHAT.line[1] - CHAT.line[0]);
@@ -541,13 +583,54 @@ export function createCatNpcs(parent, env = {}) {
     }
   }
 
+  // 눈덩이: 던진 고양이 손에서 받는 고양이 얼굴 쪽으로 포물선 (맡은 화면이 catThrow 로 보내면 다른 화면도 같은 눈덩이를 날린다)
+  const ballGeo = new THREE.SphereGeometry(0.08, 8, 6);
+  const ballMat = toon(0xf4f8ff);
+  const throws = []; // { mesh, a, b, t, hit(이 화면이 맞은 쪽을 움찔하게 하나: 맡은 화면만) }
+  const poofs = []; // 맞은 자리에 잠깐 퍼지는 흰 가루
+  function throwBall(ai, bi, mine) {
+    if (!cats[ai] || !cats[bi]) return;
+    const mesh = new THREE.Mesh(ballGeo, ballMat);
+    mesh.visible = false;
+    group.add(mesh);
+    throws.push({ mesh, a: cats[ai], b: cats[bi], t: -FIGHT.release, hit: mine && host });
+    if (mine && host) env.send?.('catThrow', [ai, bi]);
+  }
+  function flyBalls(dt) {
+    for (let k = throws.length - 1; k >= 0; k--) {
+      const f = throws[k];
+      f.t += dt;
+      if (f.t < 0) continue; // 아직 손에 쥐고 휘두르는 중
+      const u = Math.min(1, f.t / FIGHT.fly);
+      const A = f.a.char, B = f.b.char;
+      const sx = A.x + Math.sin(A.targetRot) * 0.35, sz = A.z + Math.cos(A.targetRot) * 0.35; // 내뻗은 손 앞에서
+      f.mesh.position.set(sx + (B.x - sx) * u, 1.15 - 0.2 * u + Math.sin(u * Math.PI) * 0.9, sz + (B.z - sz) * u);
+      f.mesh.visible = true;
+      if (u < 1) continue;
+      throws.splice(k, 1);
+      f.mesh.scale.setScalar(1);
+      poofs.push({ m: f.mesh, t: 0 });
+      const c = f.b;
+      if (f.hit && c.talk && !c.talk.off) { // 맞은 쪽: 움찔하고 가끔 한마디 (눈싸움 차례는 그대로)
+        play(c, ANIM.SURPRISE);
+        if (Math.random() < 0.6) say(c, pick(FIGHT_HIT), 1.4);
+      }
+    }
+    for (let k = poofs.length - 1; k >= 0; k--) {
+      const p = poofs[k];
+      p.t += dt;
+      p.m.scale.set(1 + p.t * 9, Math.max(0.05, 1 - p.t * 3), 1 + p.t * 9);
+      if (p.t > 0.3) { group.remove(p.m); poofs.splice(k, 1); }
+    }
+  }
+
   // 다음 할 일 고르기: 즐겨 하는 일을 더 자주, 후보 가운데 가까운 몇 곳 중 하나로 (곧게 걸어갈 수 있는 곳만)
   // 마을에서는 가끔(TRIP_ODDS) 들판으로 사냥하러 가고, 들판에서는 HUNTS 번 사냥하면 마을로 돌아간다
   function choosePlan(cat) {
     const from = { x: cat.char.x, z: cat.char.z };
     const field = inField(from.x, from.z);
     const trip = field ? cat.hunts >= HUNTS : Math.random() < TRIP_ODDS * cat.mood.trip;
-    const kinds = field ? FIELD_KINDS : [...TOWN_KINDS, ...cat.def.likes, ...cat.def.likes].filter((k) => k !== 'hunt');
+    const kinds = field ? FIELD_KINDS : [...TOWN_KINDS, ...cat.def.likes, ...cat.def.likes, ...(env.snowy?.() ? SNOW_KINDS : [])].filter((k) => k !== 'hunt');
     for (let tries = 0; tries < 4; tries++) {
       const kind = trip && tries < 2 ? 'trip' : pick(kinds);
       const list = spotsFor(kind, from, cat, env).filter((p) => standable(p.x, p.z) && (kind === 'trip' || !taken(cat, p)))
@@ -901,6 +984,7 @@ export function createCatNpcs(parent, env = {}) {
   function update(dt, list) {
     people = list;
     if (host) separate();
+    flyBalls(dt);
     for (const cat of cats) {
       const { char } = cat;
       const headYaw = host ? think(cat, dt) : follow(cat, dt);
@@ -949,6 +1033,7 @@ export function createCatNpcs(parent, env = {}) {
     });
   }
   const sayIn = ([i, text, secs]) => cats[i]?.char.say(text, secs);
+  const throwIn = ([a, b]) => throwBall(a, b, false); // 맡은 화면이 던진 눈덩이를 이 화면에도
   // 서버가 고양이 바구니에서 학생에게 줬다 (catGive): 맡은 화면이 손 흔들기·말을 걸면 모두에게 전해진다
   function gaveIn([i]) {
     const cat = cats[i];
@@ -986,5 +1071,5 @@ export function createCatNpcs(parent, env = {}) {
     return best;
   }
 
-  return { group, cats, update, bonk, setHost, syncIn, sayIn, gaveIn, greetIn, nearCat };
+  return { group, cats, update, bonk, setHost, syncIn, sayIn, throwIn, gaveIn, greetIn, nearCat };
 }

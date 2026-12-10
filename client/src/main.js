@@ -40,11 +40,11 @@ import { createFpsBow } from './fps-bow.js';
 import { createClouds } from './clouds.js';
 import { createWeather } from './weather.js';
 import { createSnow } from './snow.js';
-import { createStoreChest, renderStorePanel } from './village-store.js';
-import { STORE } from '../../shared/store.js';
 import { SNOW, SNOW_GOOD_BY_ID } from '../../shared/snow.js';
 import { phaseOf, WEATHER_BY_ID } from '../../shared/weather.js';
 import { createDecorView, renderDecorPanel } from './decor.js';
+import { createStoreChest, renderStorePanel } from './village-store.js';
+import { STORE } from '../../shared/store.js';
 import { DECOR_BY_ID, DECOR_BENCH, decorSolid, seatNear, SPOT_BY_ID } from '../../shared/decor.js';
 import { inArena, DUEL_AMMO, duelDamage, CLIMB, climbHeight } from '../../shared/duel.js';
 import { bodyHit } from './duel-hit.js';
@@ -52,7 +52,7 @@ import { EQUIPMENT } from './villager/equipment.js';
 import { GREAT_TOOL, GREAT_WHIRL, GREAT_AIR, GREAT_DASH, GREAT_FLINCH, greatMelee, heavyMult, addGreatTables, greatChargeAt, greatReleaseAt } from './great.js'; // 대검사 나무 대검
 import { createInput } from './input.js';
 import { fossilIconHtml } from './fossil-art.js';
-import { setCurveCenter, setCurveStrength, CURVE_STRENGTH, curveDrop, terrainH, HOLE, VIEW, viewReach, setLines } from './materials.js';
+import { setCurveCenter, setCurveStrength, CURVE_STRENGTH, curveDrop, terrainH, HOLE, VIEW, viewReach, setLines, setObjSnow } from './materials.js';
 import { FX } from './fx.js';
 import { canvasTexture, setMaxAnisotropy } from './villager/textures.js';
 import { createPlazaMonsters } from './monsters/plaza-monsters.js';
@@ -220,6 +220,7 @@ const catNpcs = createCatNpcs(village.group, {
   monster: (id) => { const m = monById(id); return m && m.hp > 0 ? m.root.position : null; },
   sidOf: (c) => (c === me ? room?.sessionId : [...others].find(([, o]) => o.char === c)?.[0]),
   charOf: (sid) => (sid === room?.sessionId ? me : others.get(sid)?.char),
+  snowy: () => room?.state.wx === 'snow' && (room.state.sg ?? 0) >= SNOW.need * 100, // 눈이 쌓인 날: 고양이도 눈사람·눈싸움
 });
 // 들판 던전 · 애기곰의 숲길 (들판 가운데 공터 곁 포탈, 난이도 고르기 · 출발 · 파티원 함께 가기 · ESC 메뉴 나가기, client/src/dungeon.js)
 const dungeon = createDungeon({
@@ -2202,8 +2203,8 @@ function renderShop() {
   const send = (t, m) => room?.send(t, m);
   if (shopOpen === 'shop') renderShopPanel(shopPanel, { tab: shopTab, bag, money, own: ownTools, shopLv: buildLevel(villageBuild, 'shop'), send, setTab: (t) => { shopTab = t; renderShop(); } });
   else if (shopOpen === 'deco') renderDecoPanel(shopPanel, { lot: myLot, home: homeList.get(myLot)?.home ?? newHome(), bag, lv: buildLevel(villageBuild, 'workshop'), shop: buildLevel(villageBuild, 'shop'), money, send });
-  else if (shopOpen === 'store') renderStorePanel(shopPanel, { store: villageBuild?.store, bag, send: (t, m) => { tutFlags.store = true; send(t, m); renderTut(); } }); // 튜토리얼: 창고에 넣거나 꺼냈다
   else if (shopOpen === 'home') renderHomePanel(shopPanel, { lot: myLot, home: homeList.get(myLot)?.home ?? newHome(), bag, lv: buildLevel(villageBuild, 'workshop'), shop: buildLevel(villageBuild, 'shop'), money, send });
+  else if (shopOpen === 'store') renderStorePanel(shopPanel, { store: villageBuild?.store, bag, send: (t, m) => { tutFlags.store = true; send(t, m); renderTut(); } }); // 튜토리얼: 창고에 넣거나 꺼냈다
   else if (shopOpen === 'town') renderDecorPanel(shopPanel, { v: villageBuild, hall: buildLevel(villageBuild, 'townhall'), shop: buildLevel(villageBuild, 'shop'), bag, money, send });
   else if (shopOpen === 'furn') renderFurnPanel(shopPanel, { bag, lv: buildLevel(villageBuild, 'workshop'), shop: buildLevel(villageBuild, 'shop'), money, tree: furnTree, setTree: (t) => { furnTree = t; renderShop(); }, send });
   else if (shopOpen === 'make') renderMakePanel(shopPanel, { bag, own: ownTools, lv: levelOf(myXp).lv, job: myJob, smith: buildLevel(villageBuild, 'smithy'), shop: buildLevel(villageBuild, 'shop'), money, arrows: local.arrows, bl: myBl, up: myUp, send });
@@ -4026,45 +4027,45 @@ const charKey = (p) => `${p.name}|${p.color}|${p.look}`;
 function uploadTextures(root) {
   root.traverse((o) => { for (const m of [].concat(o.material ?? [])) for (const k in m) if (m[k]?.isTexture) renderer.initTexture(m[k]); });
 }
-function buildPending() {
-  const now = performance.now();
-  for (const [k, s] of spareChars) if (now - s.at > SPARE_MS) { s.char.dispose(); spareChars.delete(k); slowStep('버리기', now); }
-  for (const [id, b] of pendingChars) {
-    if (!b.char) {
-      const spare = spareChars.get(charKey(b.p));
 // 친구 캐릭터 만들기의 어느 단계가 화면을 멈추는지 (서버 기록 [느린 단계]): 학생 기기에서 '그린 뒤 0.3~0.6초' 멈춤이 잦은데
 // 이 PC 에서는 단계마다 0.02초라 어느 단계인지 가릴 수 없었다 (2026-12-10). 0.1초 넘은 단계만 알린다
 function slowStep(what, t0) {
   const ms = performance.now() - t0;
   if (ms > 100) try { room?.send('slow', [what, Math.round(ms)]); } catch { /* 연결 끊김 */ }
 }
+function buildPending() {
+  const now = performance.now();
+  for (const [k, s] of spareChars) if (now - s.at > SPARE_MS) { s.char.dispose(); spareChars.delete(k); slowStep('버리기', now); }
+  for (const [id, b] of pendingChars) {
+    if (!b.char) {
+      const spare = spareChars.get(charKey(b.p));
       // 남겨 둔 캐릭터는 이미 툰·외곽선을 입혔고 셰이더도 준비돼 있다 (toned 를 빼면 다음 장면에 toon() 을 또 불러 몸을 다시 합쳤다)
       if (spare) { spareChars.delete(charKey(b.p)); b.char = spare.char; b.char.prev = null; b.toned = b.ready = true; continue; }
       b.char = new Character(b.p.name, b.p.color, parseLook(b.p.look), { deferToon: true, seg: OTHER_SEG });
+      slowStep('만들기', now);
       return;
     }
     if (!b.toned) {
       b.char.toon();
       b.toned = true;
+      slowStep('툰', now);
+      const t1 = performance.now();
       const ok = () => { b.ready = true; };
-      slowStep('만들기', now);
       renderer.compileAsync(b.char.root, camera, scene).then(ok, ok);
       uploadTextures(b.char.root);
+      slowStep('셰이더·그림 올리기', t1);
       return;
     }
     if (!b.ready) continue; // 셰이더 준비를 기다리는 동안 다음 학생 것을 만든다
-      slowStep('툰', now);
-      const t1 = performance.now();
     pendingChars.delete(id);
     b.done(b.char);
+    slowStep('장면에 붙이기', now);
     return;
-      slowStep('셰이더·그림 올리기', t1);
   }
 }
 
 // keep: 같은 방에 다시 붙은 경우(와이파이가 잠깐 끊김) 만들어 둔 캐릭터를 버리지 않고 남겨 두었다가 그대로 다시 쓴다.
 // 버리고 다시 만들면 학생 수만큼 몸·셰이더를 새로 만드느라, 다시 붙자마자 화면이 또 몇 초씩 멈췄다
-    slowStep('장면에 붙이기', now);
 let spareMe = null; // 남겨 둔 내 캐릭터 { char, key }
 // 장면에서 빼서 남겨 둘 준비: 말풍선·휘두르던 자국이 그 자리에 굳어 남지 않게 치우고, 걷던 속도도 잊는다
 function stashChar(char) {
@@ -4697,6 +4698,7 @@ function attach(r) {
   r.onMessage('catHost', (on) => catNpcs.setHost(!!on));
   r.onMessage('catSync', (list) => catNpcs.syncIn(list));
   r.onMessage('catSay', (m) => catNpcs.sayIn(m));
+  r.onMessage('catThrow', (m) => catNpcs.throwIn(m));
   r.onMessage('catGreet', (m) => catNpcs.greetIn(m)); // 누가 고양이에게 인사했다 (이 화면이 고양이를 맡았을 때만 옴)
   r.onMessage('catGive', (m) => { // 고양이가 바구니에서 몇 개 줬다 (가방에는 서버가 이미 넣었다)
     catNpcs.gaveIn(m);
@@ -6033,6 +6035,7 @@ function frame() {
   weather.update(realDt, now / 1000, (room?.state.tod ?? 3500) / 10000, (onRace ? 'clear' : room?.state.wx) || 'clear', me, camera, inRoom !== 0, room?.state.day ?? 0); // 경주장은 날씨 없이 늘 맑음
   showSky();
   SEASON.mode.value = weather.trees.mode; SEASON.k.value = weather.trees.k; SEASON.snow.value = weather.trees.snow; SEASON.ground.value = weather.trees.ground;
+  setObjSnow(inRoom !== 0 ? 0 : weather.trees.ground); // 집 안 가구에는 눈이 안 쌓인다
   decorView.tick(realDt, decorRiders(), weather.night); // 마을 꾸밈: 새로 생긴 것은 뿅 · 불빛은 둥실 · 그네·시소는 탄 사람과 함께 움직인다
   // 자리 계산은 위에서 보이기·자리를 다 정한 뒤에 한 번 (꾸밈 뿅·그네도 같은 장면에 맞는 자리로 그려진다)
   for (const o of scene.children) if (o.visible) o.updateMatrixWorld(true); // 숨긴 것 아래는 건너뜀 (scene.matrixWorldAutoUpdate 끔)

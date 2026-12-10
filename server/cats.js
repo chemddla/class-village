@@ -14,6 +14,7 @@ const HIT_GAP = 600; // 사냥 한 대 사이 최소 간격 (ms)
 const FISH_GAP = 8000; // 물고기 하나 사이 최소 간격 (ms)
 const NET_GAP = 1500; // 잠자리채 사이 최소 간격 (ms)
 const SAY_MAX = 40;
+const SNOWMAN_GAP = 60000; // 한 고양이가 눈사람을 세우는 사이 최소 간격 (ms)
 const GREET_REACH = 3.5; // 인사: 학생이 고양이에서 이만큼(m) 안 (화면이 쓰는 거리 2.2m + 자리 어긋남)
 const BAG_CAP = 40; // 고양이 바구니에 이만큼까지만 모은다
 const FLOWER_GAP = 3000; // 꽃 한 송이 사이 최소 간격 (ms)
@@ -72,6 +73,11 @@ export function setupCats(room) {
     keep.last = list;
     for (const c of room.clients) if (c !== client) c.send('catSync', list);
   });
+  // 눈싸움 눈덩이: [던진 고양이, 맞는 고양이] → 다른 화면도 같은 눈덩이를 날린다
+  room.onMessage('catThrow', (client, m) => {
+    if (client.sessionId !== host || !Array.isArray(m) || !CATS[m[0]] || !CATS[m[1]] || m[0] === m[1] || room.state.wx !== 'snow') return;
+    room.broadcast('catThrow', [m[0], m[1]], { except: client });
+  });
   room.onMessage('catSay', (client, m) => {
     if (client.sessionId !== host || !Array.isArray(m) || !CATS[m[0]] || typeof m[1] !== 'string') return;
     room.broadcast('catSay', [m[0], m[1].slice(0, SAY_MAX), Math.min(5, Number(m[2]) || 3)], { except: client });
@@ -99,6 +105,11 @@ export function setupCats(room) {
     if (kind === 'chop' && Number.isInteger(arg) && arg >= 0) room.chopBy(a, p, arg, owner(i));
     else if (kind === 'mine') room.mineBy(a, p, arg, owner(i));
     else if (kind === 'shake') room.shakeBy(a, p, arg, owner(i));
+    else if (kind === 'snowman' && Array.isArray(arg)) { // 발 앞 [x cm, z cm] 에 눈사람 (눈이 쌓인 날만, 한 마리는 SNOWMAN_GAP 에 하나)
+      const [x, z] = arg.map(fromCm);
+      if (!Number.isFinite(x) || !Number.isFinite(z) || Math.hypot(x - at.x, z - at.z) > 2 || now - (ud[i].snowAt ?? 0) < SNOWMAN_GAP) return;
+      if (room.catSnowman?.(x, z, Math.atan2(at.x - x, at.z - z))) ud[i].snowAt = now;
+    }
     else if (kind === 'grab') { // 제가 떨어뜨린 것 줍기
       const d = room.state.drops.get(String(arg));
       if (!d || d.o !== owner(i) || Math.hypot(fromCm(d.x) - at.x, fromCm(d.z) - at.z) > REACH) return;

@@ -159,6 +159,30 @@ export function setupSnow(room) {
     owner.set(k, client.sessionId);
     p.sb = 0;
   });
+  // 고양이 NPC 가 세우는 눈사람 (server/cats.js): 발 앞 (x, z) m 에 몸통·머리를 한꺼번에, r 은 고양이 쪽을 바라보는 방향. 선물은 없다
+  // 학생 눈사람 자리를 차지하지 않게 고양이 눈사람은 CAT_MAX 개까지 (넘으면 고양이 것 중 오래된 것부터 사라진다)
+  const CAT_MAX = 6;
+  const catMen = [];
+  room.catSnowman = (x, z, r) => {
+    if (st.wx !== 'snow' || ground < SNOW.need || !snowGround(x, z)) return false;
+    const b = 65 + Math.floor(Math.random() * 25), h = 35 + Math.floor(Math.random() * 15);
+    for (const s of st.snowmen.values()) if (Math.hypot(fromCm(s.x) - x, fromCm(s.z) - z) < (s.b + b) / 200 + 0.2) return false;
+    for (const k of catMen.filter((k) => !st.snowmen.has(k))) catMen.splice(catMen.indexOf(k), 1); // 녹아 사라진 것
+    if (catMen.length >= CAT_MAX) st.snowmen.delete(catMen.shift());
+    if (st.snowmen.size >= SNOW.max_n) { const old = st.snowmen.keys().next().value; st.snowmen.delete(old); owner.delete(old); }
+    const s = new Snowman();
+    s.x = toCm(x);
+    s.z = toCm(z);
+    s.r = angleToByte(r);
+    s.b = b;
+    s.h = h;
+    s.m = 0;
+    s.c = Math.floor(Math.random() * 6);
+    const k = String(++id);
+    st.snowmen.set(k, s);
+    catMen.push(k);
+    return true;
+  };
   // 테스트 서버: 바로 눈이 쌓이게 (/snow)
   room.fillSnow = () => { ground = 1; st.sg = 100; };
 }

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FIELD, FIELD_MAP, FIELD_POND, FIELD_MONSTERS, PORTALS, fieldEdge } from '../../shared/world.js';
 import { propParts } from './props.js';
-import { toon, windToon, swayToon, reedToon, basic, paint, vertexColorToon, addOutline, curveDrop, CURVE, VIEW, TREE_TALL, instancedCells, tiled, swapLod, farLines, LOD_NEAR, LINES, cullMesh } from './materials.js';
+import { toon, windToon, swayToon, reedToon, basic, noSnow, paint, vertexColorToon, addOutline, curveDrop, CURVE, VIEW, TREE_TALL, instancedCells, tiled, swapLod, farLines, LOD_NEAR, LINES, cullMesh } from './materials.js';
 import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, FAR_SEG, reedClump, seasonLeaves, snowGround } from './village.js';
 import { buildPortal } from './portal.js';
 
@@ -65,7 +65,7 @@ function buildGround() {
 function buildPond(group) {
   const p = FIELD_POND;
   const water = new THREE.Mesh(new THREE.CircleGeometry(p.r + 0.15, 40).rotateX(-Math.PI / 2),
-    toon(0x7fcfe6, { transparent: true, opacity: 0.88 }));
+    noSnow(toon(0x7fcfe6, { transparent: true, opacity: 0.88 })));
   water.position.set(p.x, -0.07, p.z);
   group.add(water);
   // 연잎 몇 장과 물가 갈대

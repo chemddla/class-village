@@ -27,6 +27,13 @@ export const HOLE = { center: new THREE.Vector3(0, 0, 0), depth: { value: 0 } };
 // 윤곽선 최소 두께: 카메라에서 1m 떨어질 때마다 이만큼(m). 안티에일리어싱 없이 해상도 1배(가벼운 모드)면 먼 윤곽선이
 // 1픽셀보다 얇아져 끊긴 점선처럼 보인다 → main.js 가 화면 약 1픽셀이 되게 매 장면 맞춘다 (0이면 평소 두께 그대로)
 export const OUTLINE_MIN = { value: 0 };
+// 눈 오는 날 위를 보는 면(지붕·바위·소품 윗면)에 쌓인 눈 · 풀·들꽃은 묻힌다 0~1 (main.js 가 땅의 눈과 함께 채운다, 집 안은 0)
+export const OBJ_SNOW = { value: 0 };
+const buryMats = new Set(); // 눈에 묻히는 풀·꽃·덤불 재질: 다 묻히면 아예 안 그린다 (오그라든 삼각형도 꼭짓점 계산은 든다)
+export function setObjSnow(k) {
+  OBJ_SNOW.value = k;
+  for (const m of buryMats) m.visible = k < 1;
+}
 const uniforms = {
   uOutlineMin: OUTLINE_MIN,
   uHole: { value: HOLE.center },
@@ -35,6 +42,7 @@ const uniforms = {
   uCurveCenter: { value: CURVE.center },
   uCurveYaw: { value: CURVE.yaw },
   uTime: TIME,
+  uObjSnow: OBJ_SNOW,
   uTerrain: { value: terrainTex },
   uTerrainInfo: { value: new THREE.Vector3(TERRAIN.x0, TERRAIN.z0, TERRAIN.step * TERRAIN.n) },
 };
@@ -99,6 +107,18 @@ float cloudShade(vec2 p) {
   return smoothstep(0.32, 0.9, n);
 }`;
 
+// 눈이 쌓이는 얼룩 (village.js snowGround 와 같은 무늬라 땅·지붕·풀이 같은 자리부터 하얘진다)
+const SNOW_PATCH_GLSL = `
+float snowPatch(vec2 p, float k) {
+  float n = 0.5 + 0.25 * sin(p.x * 0.9 + sin(p.y * 0.7) * 2.0) + 0.25 * sin(p.y * 1.1 + sin(p.x * 0.5) * 2.0);
+  return smoothstep(n - 0.2, n + 0.2, k * 1.4 - 0.2);
+}`;
+// 낮은 풀·꽃·덤불: 눈이 쌓이면 뿌리(y=0) 쪽으로 오그라들어 눈에 묻힌다 (인스턴스 자리마다)
+const BURY_GLSL = `
+#ifdef USE_INSTANCING
+if (uObjSnow > 0.0) transformed *= 1.0 - snowPatch((modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xz, uObjSnow);
+#endif`;
+
 // 바람: 높이의 제곱만큼 끝이 휘청 (풀잎·꽃). 자리마다 박자가 달라 물결처럼 번진다. 방향은 세계 기준으로 일정하게
 const WIND_GLSL = `
 #ifdef USE_INSTANCING
@@ -114,7 +134,8 @@ vec3 wDir = vec3(1.0, 0.0, 0.45) * wGust * wH * wH * 1.6;
 wDir = transpose(mat3(instanceMatrix)) * wDir / dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz);
 #endif
 transformed += wDir;
-transformed.y -= wGust * wGust * wH * wH * 0.25;`;
+transformed.y -= wGust * wGust * wH * wH * 0.25;
+${BURY_GLSL}`;
 
 // 나무 흔들림: 잎 덩어리가 줄기 위(1m)부터 높이에 비례해 살짝 기울었다 돌아옴. 자리마다 박자가 달라 숲이 물결치듯
 // 꼭대기에서도 몇 cm 정도만 움직여 자연스럽게. 외곽선도 같은 식으로 움직여야 어긋나지 않는다
@@ -148,7 +169,11 @@ if (uHole.z > 0.0 && vHoleY > 0.25 && vHoleZ < uHoleDepth - 0.7) {
 }`);
     if (clouds) {
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\n${CLOUD_GLSL}`)
+        .replace('#include <common>', `#include <common>\n${CLOUD_GLSL}\nuniform float uObjSnow;\nvarying float vObjSnowUp;\n${SNOW_PATCH_GLSL}`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+#ifndef NO_OBJ_SNOW
+if (uObjSnow > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.96, 1.0), smoothstep(0.35, 0.75, vObjSnowUp) * snowPatch(vCvWorld, uObjSnow) * 0.9); // 눈 없는 날은 건너뛴다
+#endif`)
         .replace('#include <fog_fragment>', 'gl_FragColor.rgb *= mix(vec3(1.0), vec3(0.8, 0.85, 0.96), cloudShade(vCvWorld));\n#include <fog_fragment>');
     }
     shader.vertexShader = shader.vertexShader
@@ -158,6 +183,9 @@ uniform float uCurve;
 uniform vec2 uCurveCenter;
 uniform vec2 uCurveYaw;
 uniform float uTime;
+uniform float uObjSnow;
+varying float vObjSnowUp;
+${SNOW_PATCH_GLSL}
 uniform sampler2D uTerrain;
 uniform vec3 uTerrainInfo;
 varying vec2 vCvWorld;
@@ -178,7 +206,12 @@ float terrainH(vec2 p) {
 #ifdef USE_INSTANCING
   mvPosition = instanceMatrix * mvPosition;
 #endif
-vec4 cvWorld = modelMatrix * mvPosition;
+vec4 cvWorld = modelMatrix * mvPosition;${clouds ? `
+#ifdef USE_INSTANCING
+vObjSnowUp = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal).y;
+#else
+vObjSnowUp = normalize(mat3(modelMatrix) * objectNormal).y;
+#endif` : ''}
 vCvWorld = cvWorld.xz;
 vHoleY = cvWorld.y;
 float cvDz = cvWorld.z - uCurveCenter.y;
@@ -203,7 +236,9 @@ export function toon(color, opts = {}) {
 
 // 바람에 살랑이는 툰 재질 (풀잎·들꽃). 도형은 뿌리가 y=0, 위로 자라게 만든다
 export function windToon(color, opts = {}) {
-  return addCurve(new THREE.MeshToonMaterial({ color, gradientMap: gradient, ...opts }), WIND_GLSL, 'curved-wind', { clouds: true });
+  const m = addCurve(new THREE.MeshToonMaterial({ color, gradientMap: gradient, ...opts }), WIND_GLSL, 'curved-wind', { clouds: true });
+  buryMats.add(m);
+  return m;
 }
 
 // 물가 부들: 키가 커서 풀잎 바람(높이²)을 쓰면 이삭이 늘어난다. 높이에 비례해 통째로 기울어 모양이 그대로 (한 덩어리 메시라 자리는 도형 좌표로)
@@ -215,7 +250,23 @@ export function reedToon(color, opts = {}) {
   return addCurve(new THREE.MeshToonMaterial({ color, gradientMap: gradient, ...opts }), REED_GLSL, 'curved-reed', { clouds: true });
 }
 
+// 눈이 쌓이면 묻히는 낮은 덤불·꽃 (인스턴스로 그리고, 도형은 뿌리가 y=0)
+export function buryToon(color, opts = {}) {
+  const m = addCurve(new THREE.MeshToonMaterial({ color, gradientMap: gradient, ...opts }), BURY_GLSL, 'curved-bury', { clouds: true });
+  buryMats.add(m);
+  return m;
+}
+// 눈이 안 쌓이는 툰 재질 (강·바다·연못 물)
+export function noSnow(mat) {
+  const base = mat.onBeforeCompile;
+  const key = mat.customProgramCacheKey();
+  mat.onBeforeCompile = (shader, r) => { base(shader, r); shader.fragmentShader = '#define NO_OBJ_SNOW\n' + shader.fragmentShader; };
+  mat.customProgramCacheKey = () => `${key}-nosnow`;
+  return mat;
+}
+
 // 바람에 살짝 흔들리는 나무 잎 (도형은 뿌리가 y=0)
+
 export function swayToon(color, opts = {}) {
   return addCurve(new THREE.MeshToonMaterial({ color, gradientMap: gradient, ...opts }), SWAY_GLSL, 'curved-sway', { clouds: true });
 }
@@ -235,8 +286,8 @@ export function setLines(on) { LINES.on = on; for (const m of lineMats) m.visibl
 // ── 외곽선: 법선 방향으로 부풀린 뒷면 껍질 (캐릭터와 같은 갈색, 둥근 지평선도 똑같이 적용) ──
 const OUTLINE_COLOR = 0x4a3525;
 const outlineMats = new Map();
-function outlineMaterial(t, sway = false) {
-  const key = `${t}:${sway}`;
+function outlineMaterial(t, sway = false, bury = false) {
+  const key = `${t}:${sway}:${bury}`;
   if (!outlineMats.has(key)) {
     const m = lineMat(new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, side: THREE.BackSide }));
     // 법선 0인 꼭짓점은 NaN 대신 제자리 · 두께는 도형 안 단위라 월드 크기(olS)로 나눠 최소 두께(uOutlineMin × 카메라 거리)와 견준다
@@ -249,9 +300,9 @@ if (dot(normal, normal) > 1e-12) {
   float olS = length(olM[0].xyz);
   float olD = -(viewMatrix * olM * vec4(transformed, 1.0)).z;
   transformed += normalize(normal) * max(uLine, uOutlineMin * olD / olS);
-}`;
+}${bury ? BURY_GLSL : ''}`;
     // 두께는 셰이더 밖 값(uLine)으로: 숫자를 셰이더에 박으면 두께마다 셰이더를 따로 컴파일한다 (캐릭터 외곽선 toon.js 와 같은 까닭)
-    const curved = addCurve(m, pre, `curved-outline:${sway}`).onBeforeCompile;
+    const curved = addCurve(m, pre, `curved-outline:${sway}:${bury}`).onBeforeCompile;
     m.onBeforeCompile = (sh) => {
       curved(sh);
       sh.uniforms.uLine = { value: t };
@@ -275,10 +326,11 @@ function hullGeometry(geo) {
   return hullCache.get(geo);
 }
 // sway: 흔들리는 나무 잎(swayToon)에 두를 때 true — 외곽선도 함께 흔들린다
-export function addOutline(mesh, thickness = 0.035, { sway = false } = {}) {
+// bury: buryToon 에 두를 때 true — 외곽선도 함께 눈에 묻힌다
+export function addOutline(mesh, thickness = 0.035, { sway = false, bury = false } = {}) {
   if (!LINES.on) return mesh;
   const geo = hullGeometry(mesh.geometry);
-  const mat = outlineMaterial(thickness, sway);
+  const mat = outlineMaterial(thickness, sway, bury);
   let o;
   if (mesh.isInstancedMesh) {
     o = new THREE.InstancedMesh(geo, mat, mesh.count);

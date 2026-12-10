@@ -14,7 +14,7 @@ import { buildPortal } from './portal.js';
 import { cumulusGeometry, WIND, windGust } from './clouds.js';
 import { drawFossil } from './fossil-art.js';
 import {
-  toon, windToon, swayToon, reedToon, basic, paint, vertexColorToon, addOutline, TIME, instancedCells, cullCells, cullMesh, tiled, gridGeometry, indexedNormals, curveDrop, TREE_TALL, CURVE, VIEW,
+  toon, windToon, swayToon, reedToon, buryToon, noSnow, basic, paint, vertexColorToon, addOutline, TIME, instancedCells, cullCells, cullMesh, tiled, gridGeometry, indexedNormals, curveDrop, TREE_TALL, CURVE, VIEW,
 } from './materials.js';
 import { propParts, stoneGeometry, shadeFacets } from './props.js';
 import { makeLabel } from './label.js';
@@ -333,7 +333,7 @@ function buildRiver() {
     const d = 1 - Math.abs(v * 2 - 1); // 0 강가 → 1 가운데
     return d < 0.45 ? c.copy(SHALLOW).lerp(MID, d / 0.45) : c.copy(MID).lerp(DEEP, (d - 0.45) / 0.55);
   };
-  group.add(new THREE.Mesh(riverStrip(-w, w, -0.06, 7, 8, depthColor), toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide })));
+  group.add(new THREE.Mesh(riverStrip(-w, w, -0.06, 7, 8, depthColor), noSnow(toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide }))));
   // 물살: 강 전체에 느린 줄 + 가운데에 더 빠른 줄 (가운데가 더 빨리 흐르는 것처럼)
   const flowMat = (tex, opacity) => basic(0xffffff, { map: tex, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
   const slow = flowTexture(7, 40);
@@ -608,6 +608,7 @@ export function snowGround(mat) {
   const base = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, r) => {
     base(shader, r);
+    shader.fragmentShader = '#define NO_OBJ_SNOW\n' + shader.fragmentShader; // 땅은 아래 얼룩 눈으로 따로 칠한다
     shader.uniforms.uGroundSnow = SEASON.ground;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vSnowW;')
@@ -628,6 +629,7 @@ export function seasonLeaves(mat) {
   const base = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, r) => {
     base(shader, r);
+    shader.fragmentShader = '#define NO_OBJ_SNOW\n' + shader.fragmentShader; // 잎은 아래 나무 눈으로 따로 칠한다
     shader.uniforms.uSeasonMode = SEASON.mode;
     shader.uniforms.uSeasonK = SEASON.k;
     shader.uniforms.uSnowK = SEASON.snow;
@@ -1039,13 +1041,13 @@ function buildMeadow(group, { low = false } = {}) {
   // 장미: 낮은 잎 덤불(초록) + 크기가 다른 꽃송이 세 개 (흰색으로 그려 두고 인스턴스 색으로 물들임)
   const roseBush = (() => { const parts = []; bushParts(parts, 'rose', 6, 0.075, 0.03, 0.055); return mergeGeometries(parts).scale(1.5, 1.5, 1.5); })();
   const roseHeads = (lod) => { const parts = []; for (const [x, y, z, k] of BLOOMS) bloomParts(parts, 'rose', new THREE.Color(0xffffff), x, y, z, k, 0, lod); return mergeGeometries(parts).scale(1.5, 1.5, 1.5); };
-  const roseMat = toon(0xffffff, { vertexColors: true });
+  const roseMat = buryToon(0xffffff, { vertexColors: true }); // 눈이 쌓이면 덤불째 묻힌다
   const rTurn = roses.map(() => rand() * Math.PI * 2);
   const rPose = (i) => m.compose(p.set(roses[i].x, 0, roses[i].z), q.setFromEuler(e.set(0, rTurn[i], 0)), s.setScalar(roses[i].s));
   const roseColor = [0, ...WILD_ROSE_COLORS.map((c) => new THREE.Color(FLOWER_COLORS[c].color))];
-  const bushMat = toon(0xffffff, { vertexColors: true }); // 잎은 인스턴스 색 없이 (꽃송이와 재질을 나눠 둔다)
-  instancedCells(group, roses, (n) => addOutline(new THREE.InstancedMesh(roseBush, bushMat, n), 0.012), (mesh, j, i) => mesh.setMatrixAt(j, rPose(i)), { tall: 0 });
-  const roseAt = instancedCells(group, roses, (n) => addOutline(new THREE.InstancedMesh(roseHeads(1), roseMat, n), 0.012), (mesh, j, i) => {
+  const bushMat = buryToon(0xffffff, { vertexColors: true }); // 잎은 인스턴스 색 없이 (꽃송이와 재질을 나눠 둔다)
+  instancedCells(group, roses, (n) => addOutline(new THREE.InstancedMesh(roseBush, bushMat, n), 0.012, { bury: true }), (mesh, j, i) => mesh.setMatrixAt(j, rPose(i)), { tall: 0 });
+  const roseAt = instancedCells(group, roses, (n) => addOutline(new THREE.InstancedMesh(roseHeads(1), roseMat, n), 0.012, { bury: true }), (mesh, j, i) => {
     mesh.setMatrixAt(j, rPose(i));
     mesh.setColorAt(j, roseColor[roses[i].c]);
   }, { tall: 0, lo: [roseHeads(2), roseHeads(3)], near: 5, far: 30, cell: 15, eye: true }); // 손바닥만 한 꽃이라 바로 곁 칸만 곱게, 20m 밖은 봉오리만 (멀리 보이는 장미가 마을 삼각형의 1/7이었다)
@@ -1138,7 +1140,7 @@ export function reedClump(rand, x, z, h, out) {
 // 숲속 호수: 물결치는 가장자리를 따른 물 + 연잎 + 물가 갈대 (들판 연못과 같은 모양)
 function buildLakes(group) {
   const rand = seeded(91);
-  const waterMat = toon(0x7fcfe6, { transparent: true, opacity: 0.88 });
+  const waterMat = noSnow(toon(0x7fcfe6, { transparent: true, opacity: 0.88 }));
   const pads = [];
   const reeds = [];
   for (const l of LAKES) {
@@ -2615,7 +2617,7 @@ function buildSea(group) {
   const DEEP = new THREE.Color(0x2f7fc4);
   const c = new THREE.Color();
   const seaColor = (d) => (d < 8 ? c.copy(SHALLOW).lerp(MID, THREE.MathUtils.clamp(d / 8, 0, 1)) : c.copy(MID).lerp(DEEP, THREE.MathUtils.clamp((d - 8) / 22, 0, 1)));
-  group.add(new THREE.Mesh(shoreStrip([-2, 0, 2, 4, 7, 11, 18, 30, 60, 120, 220], SEA_Y, 6, seaColor), toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide })));
+  group.add(new THREE.Mesh(shoreStrip([-2, 0, 2, 4, 7, 11, 18, 30, 60, 120, 220], SEA_Y, 6, seaColor), noSnow(toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide }))));
   // 물결 반짝임: 강과 같은 물살 무늬를 바다 위에 옅게 겹쳐 천천히 일렁이게
   const glint = flowTexture(13, 30);
   glint.repeat.set(1, 3);
