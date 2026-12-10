@@ -104,7 +104,7 @@ const ACTS = {
   [ANIM.STRIKE_CLUB]: 'clubStrike', [ANIM.STRIKE_SWORD]: 'swordStrike', [ANIM.STRIKE_DAGGER]: 'daggerStrike', [ANIM.STRIKE_BOW]: 'bowStrike', [ANIM.STRIKE_BOW_SHOT]: 'bowStrikeShot', [ANIM.STRIKE_STAFF]: 'staffMeditate', // 강타 스킬
   [ANIM.WHIRL]: 'swordWhirl', // 회전베기 (전사 스킬)
   [ANIM.STRIKE_KNIGHT]: 'knightStrike', [ANIM.WHIRL_KNIGHT]: 'knightWhirl', [ANIM.BLOCK_KNIGHT]: 'knightBlock', // 기사(2차 전직) 강베기 · 회전베기 · 방패 막기
-  [ANIM.GREAT_SLASH]: 'greatSlash', [ANIM.GREAT_SLASH2]: 'greatSlash2', [ANIM.GREAT_SLASH3]: 'greatSlash3', [ANIM.GREAT_SLASH3C]: 'greatSlash3C', [ANIM.GREAT_STRIKE]: 'greatStrike', [ANIM.GREAT_WHIRL]: 'greatWhirl', [ANIM.GREAT_DASH]: 'greatDash', [ANIM.GREAT_AIR]: 'greatAir', [ANIM.GREAT_SLAM]: 'greatSlam', // 대검사 나무 대검 (villager/great-actions.js)
+  [ANIM.GREAT_SLASH]: 'greatSlash', [ANIM.GREAT_SLASH2]: 'greatSlash2', [ANIM.GREAT_SLASH3]: 'greatSlash3', [ANIM.GREAT_SLASH3C]: 'greatSlash3C', [ANIM.GREAT_STRIKE]: 'greatStrike', [ANIM.GREAT_WHIRL]: 'greatWhirl', [ANIM.GREAT_DASH]: 'greatDash', [ANIM.GREAT_AIR]: 'greatAir', [ANIM.GREAT_SLAM]: 'greatSlam', [ANIM.GREAT_THRUST]: 'greatThrust', // 대검사 나무 대검 (villager/great-actions.js)
   [ANIM.TWIN1]: 'twinSlash1', [ANIM.TWIN2]: 'twinSlash2', [ANIM.TWIN3]: 'twinSlash3', [ANIM.TWIN_STRIKE]: 'twinStrike', [ANIM.TWIN_WHIRL]: 'twinWhirl', [ANIM.TWIN_AIR]: 'twinAir', [ANIM.TWIN_SLAM]: 'twinSlam', [ANIM.TWIN_DASH]: 'twinDash', // 쌍검사 (2차 전직, villager/dual-actions.js)
   [ANIM.VOLLEY]: 'bowVolley', // 연사 (궁수 스킬)
   [ANIM.GALE]: 'daggerGale', // 질풍베기 (도적 스킬)

@@ -1,11 +1,11 @@
 // 대검사(2차 전직) 나무 대검으로 싸우기: 무엇에 맞는지 · 얼마나 센지 · 특성 '묵직한 날' (shared/world.js JOB2.great · 설계 docs/2차_전직_설계.md 2-4)
 // main.js 는 여기 함수를 부르기만 한다 (기사·쌍검사 것과 섞이지 않게 대검사 것은 이 파일에 모음)
 import { ANIM, JOB2, SKILLS, defCut } from '../../shared/world.js';
-import { GREAT_SLASH, GREAT_SLASH2, GREAT_SLASH3, GREAT_SLASH3C, GREAT_STRIKE, GREAT_WHIRL, GREAT_AIR, GREAT_DASH } from './villager/great-actions.js';
+import { GREAT_SLASH, GREAT_SLASH2, GREAT_SLASH3, GREAT_SLASH3C, GREAT_STRIKE, GREAT_WHIRL, GREAT_AIR, GREAT_DASH, GREAT_THRUST } from './villager/great-actions.js';
 
 const G = JOB2.great;
 export const GREAT_TOOL = G.tool;
-export { GREAT_WHIRL, GREAT_AIR, GREAT_DASH };
+export { GREAT_WHIRL, GREAT_AIR, GREAT_DASH, GREAT_THRUST };
 
 // ── 맞는 자리 ──
 // 기본 공격(1·2·3타 모두): 앞쪽 넓은 부채꼴 · 2.0m 안 · 좌우 80°쯤 (몽둥이·목검은 1.4m · 57°) → 둘레 여러 마리가 함께 맞는다
@@ -25,6 +25,16 @@ export function inGreatSlam(ax, az, rot, bx, bz) {
   return Math.hypot(bx - cx, bz - cz) <= GREAT_SLAM.radius;
 }
 
+// 대검 찌르기(2차 액티브): 찌른 자리에서 앞으로 SKILLS.greatThrust.reach m · 좌우 width m 안 (뒤로는 0.3m 까지: 뛰어들며 지나친 것)
+export function inGreatThrust(ax, az, rot, bx, bz) {
+  const T = SKILLS.greatThrust;
+  const dx = bx - ax;
+  const dz = bz - az;
+  const ahead = dx * Math.sin(rot) + dz * Math.cos(rot);
+  const side = dx * Math.cos(rot) - dz * Math.sin(rot);
+  return ahead > -0.3 && ahead < T.reach && Math.abs(side) < T.width;
+}
+
 // 동작 이름 → 대검 휘두르기 (대검 동작이 아니면 null). power: 무기 공격력(atkOf, 한 대 배수 2.1 이 이미 곱해짐)에 곱하는 값
 // 스킬은 목검과 같은 기준이 되게 한 대 배수를 나눠 둔다 (기본 공격만 느린 만큼 한 대가 세다)
 // 기본 공격 3타: 한 번 돌 때(2.35초쯤) 0.6 + 0.6 + 1.0 = 2.2 → 예전 한 번 내려베기(1.15초에 1)를 되풀이한 것과 비슷하고, 3타가 가장 세다
@@ -36,6 +46,7 @@ export function greatMelee(action) {
   if (GREAT_COMBO_POWER[action]) return { hits: inGreatSwing, power: GREAT_COMBO_POWER[action], kind: 'slash' };
   if (action === 'greatDash' || action === 'greatAir') return { hits: inGreatSwing, power: GREAT_MOVE_POWER[action], kind: 'slash' };
   if (action === 'greatSlam') return { hits: inGreatSlam, power: GREAT_MOVE_POWER.greatSlam, kind: 'slam' };
+  if (action === 'greatThrust') return { hits: inGreatThrust, power: SKILLS.greatThrust.power / G.mult, kind: 'thrust' };
   if (action === 'greatStrike') return { hits: inGreatSlam, power: SKILLS.strike.power / G.mult, kind: 'slam' };
   return null;
 }
@@ -65,6 +76,12 @@ export function addGreatTables({ ATTACKS, STRIKE_STEP, STRIKE_CHARGE, NEXT_SWING
   COMBO_AT[ANIM.GREAT_DASH] = GREAT_DASH.combo * GREAT_DASH.dur;
   const d = GREAT_STRIKE.dur;
   STRIKE_STEP[ANIM.GREAT_STRIKE] = [[GREAT_STRIKE.hold[1] * d, (GREAT_STRIKE.hit + 0.04) * d], 3.2]; // 내리찍으며 한 발 내딛는다 (0.5m쯤)
+  // 대검 찌르기: 기를 다 모은 때부터 찔러 뻗은 채 버티는 동안까지 앞으로 2.4m쯤 밀고 나간다 · 모으는 동안 칼끝으로 빛줄기가 모여든다
+  const t = GREAT_THRUST.dur;
+  ATTACKS.add(ANIM.GREAT_THRUST);
+  const tw = [GREAT_THRUST.hold[1] * t - 0.03, 0.72 * t];
+  STRIKE_STEP[ANIM.GREAT_THRUST] = [tw, (GREAT_THRUST.lunge * Math.PI) / (2 * (tw[1] - tw[0]))];
+  STRIKE_CHARGE[ANIM.GREAT_THRUST] = { at: GREAT_THRUST.hold[0] * t + 0.05, tip: '나무대검', off: [0, 0.75, 0], dur: (GREAT_THRUST.hold[1] - GREAT_THRUST.hold[0]) * t - 0.15, rate: 160 };
   // 기 모은 3타: 몸을 더 틀어 버티는 동안 칼끝으로 모여든다 (이어받은 3타가 흐른 시간부터 잰 때)
   const c = GREAT_SLASH3C.dur;
   // 기 모은 3타: 다 감은 때부터 벤 직후까지 앞으로 크게 뛰어들며 벤다 (1m쯤 · sin 한 봉우리 넓이 = 최고 빠르기 × 길이 × 2/π)
@@ -85,3 +102,5 @@ export function greatChargeAt(act, el, held) {
 export function greatReleaseAt(act, el) {
   return act === ANIM.GREAT_SLASH3C && el < GREAT_SLASH3C.hold[1] * GREAT_SLASH3C.dur - 0.05 ? GREAT_SLASH3C.raise : null;
 }
+// 대검 찌르기: 기를 모으는 동안(다 모으기 전)은 방향키로 찌를 쪽을 천천히 맞출 수 있다 (el: 흐른 초)
+export const greatThrustAim = (act, el) => act === ANIM.GREAT_THRUST && el < GREAT_THRUST.hold[1] * GREAT_THRUST.dur;

@@ -49,7 +49,7 @@ import { DECOR_BY_ID, DECOR_BENCH, decorSolid, seatNear, SPOT_BY_ID } from '../.
 import { inArena, DUEL_AMMO, duelDamage, CLIMB, climbHeight } from '../../shared/duel.js';
 import { bodyHit } from './duel-hit.js';
 import { EQUIPMENT } from './villager/equipment.js';
-import { GREAT_TOOL, GREAT_WHIRL, GREAT_AIR, GREAT_DASH, GREAT_FLINCH, greatMelee, heavyMult, addGreatTables, greatChargeAt, greatReleaseAt } from './great.js'; // 대검사 나무 대검
+import { GREAT_TOOL, GREAT_WHIRL, GREAT_AIR, GREAT_DASH, GREAT_FLINCH, greatMelee, heavyMult, addGreatTables, greatChargeAt, greatReleaseAt, greatThrustAim } from './great.js'; // 대검사 나무 대검
 import { createInput } from './input.js';
 import { fossilIconHtml } from './fossil-art.js';
 import { setCurveCenter, setCurveStrength, CURVE_STRENGTH, curveDrop, terrainH, HOLE, VIEW, viewReach, setLines, setObjSnow, LAMPS } from './materials.js';
@@ -814,6 +814,7 @@ function hitFx(char, action, n = 1) {
   if (action === 'staffBolt' || action === 'staffFire' || action === 'staffBig') { arrows.shoot(char, char === me, 0, true, action === 'staffBig' ? BOLT.big : 1); return; } // 지팡이 끝에서 에너지 볼 (다 모아 쏘면 크게)
   const slam = action === 'clubSlam' || action === 'swordSlam' || action === 'greatSlam' || action === 'twinSlam'; // 대검 더블 점프 공격도 땅을 찍는다
   const great = greatMelee(action); // 대검사 나무 대검: 맞는 자리·세기 (client/src/great.js)
+  const lunge = great?.kind === 'thrust'; // 대검 찌르기 (2차 액티브)
   const twin = /^twin/.test(action); // 쌍둥이 검 (쌍검사 2차 무기)
   // 휘두른 무기 (동작 이름으로: 남이 친 것도 그 무기로 셈). 목검 동작을 기사 검으로 휘둘렀으면 기사 검 (세기·내구도)
   const meleeWeapon = great ? GREAT_TOOL : twin ? 'twinSword' : /^(sword|knight)/.test(action) ? (TOOLS[char.tool] === 'knightSword' ? 'knightSword' : 'woodSword') : /^dagger/.test(action) ? 'dagger' : 'club';
@@ -1043,11 +1044,17 @@ function hitFx(char, action, n = 1) {
     burst('dust', 10, at(char.x, char.z, 0.1), { ring: true, power: 1.1 });
     burst('star', 6, at(char.x, char.z, 0.9), { spread: Math.PI, power: 1.2 });
   }
+  if (lunge) { // 대검 찌르기: 칼끝에서 앞으로 한 줄로 충격파가 뻗어 나가고, 발밑에서 먼지가 인다
+    const T = SKILLS.greatThrust;
+    for (let d = 0.9, i = 0; d <= T.reach; d += 0.45, i++) setTimeout(() => burst('sparkle', 3, at(char.x + fx * d, char.z + fz * d, 0.45), { spread: 0.5, power: 1.6 }), i * 25);
+    burst('star', 12, at(char.x + fx * 1.1, char.z + fz * 1.1, 0.45), { spread: 0.9, power: 1.6 });
+    burst('dust', 8, at(char.x, char.z, 0.1), { ring: true, power: 0.9 });
+  }
   if (slam) { // 땅을 내리찍으면 돌 조각이 튄다 (먼지는 내지 않는다)
     burst('stone', 6, at(char.x + fx * 0.6, char.z + fz * 0.6, 0.05), { spread: Math.PI, power: 0.9 });
   }
   // 멈칫(히트스톱)은 무언가를 세게 때리는 동작(몽둥이·목검·도끼·곡괭이)에만: 잠자리채·낚시·채집·줍기에 넣으면 렉처럼 보인다
-  if (char === me && (action === 'clubSmash' || action === 'chop' || action === 'mine')) FX.hitstop(gale ? 0.07 : whirl ? 0.03 : strike ? 0.11 : slam ? 0.08 : 0.05); // 회전베기는 여러 번 베므로 짧게
+  if (char === me && (action === 'clubSmash' || action === 'chop' || action === 'mine')) FX.hitstop(lunge ? 0.13 : gale ? 0.07 : whirl ? 0.03 : strike ? 0.11 : slam ? 0.08 : 0.05); // 회전베기는 여러 번 베므로 짧게
 }
 Character.onHit = (char, action, n) => hitFx(char, action, n);
 
@@ -1355,7 +1362,29 @@ const headPerch = (c) => ({
     return { x: perchV.x, y: perchV.y + off - 0.03, z: perchV.z };
   },
 });
-const guguPerches = () => [...TREE_PERCHES, ...[me, ...[...others.values()].map((o) => o.char)].filter(Boolean).map(headPerch)];
+// 건물 지붕 (client/src/build.js perches): 건물이 다시 세워지면 그 자리는 사라지므로, 앉아 있던 새는 지금 목록에 그 자리가 없으면 날아감
+const roofPerch = (r) => ({ x: r.x, z: r.z, get: () => (buildSites.perches().includes(r) ? { x: r.x, y: r.y - curveDrop(r.x, r.z), z: r.z } : null) });
+let roofKey = null, roofList = [];
+const roofPerches = () => { const l = buildSites.perches(); if (l !== roofKey) { roofKey = l; roofList = l.map(roofPerch); } return roofList; };
+// 고양이 NPC 머리 (client/src/cat-npcs.js): 걷든 일하든 앉아 타고 다니고, 뛰거나 놀라는 동작이면 날아감 · 앉으면 고양이가 성격대로 반응
+// 큰 고양이 머리는 귀가 솟아 있어 머리 상자 꼭대기(귀 끝)보다 CAT_CROWN 만큼 아래 정수리에 앉는다
+const CAT_CROWN = 0.07;
+const catPerch = (cat, i) => ({
+  get x() { return cat.char.x; },
+  get z() { return cat.char.z; },
+  get() {
+    if (!catNpcs.perchOk(i)) return null;
+    const head = cat.char.villager.rig.head;
+    head.getWorldPosition(perchV);
+    let off = headTopOff.get(cat.char);
+    if (off === undefined) { off = new THREE.Box3().setFromObject(head).max.y - perchV.y - CAT_CROWN; headTopOff.set(cat.char, off); }
+    return { x: perchV.x, y: perchV.y + off, z: perchV.z };
+  },
+  land: () => catNpcs.birdOn(i),
+  leave: () => catNpcs.birdOff(i),
+});
+const CAT_PERCHES = catNpcs.cats.map(catPerch);
+const guguPerches = () => [...TREE_PERCHES, ...roofPerches(), ...CAT_PERCHES,...[me, ...[...others.values()].map((o) => o.char)].filter(Boolean).map(headPerch)];
 // 들판 몬스터는 시작할 때 한꺼번에 만들지 않고(30마리에 0.5초 넘게 멈춘다), 첫 화면이 뜬 뒤 장면마다 한 마리씩 만든다 (frame 에서)
 // 자리와 동작은 시계로 정해지므로 늦게 만들어도 모두의 화면에서 같다
 // 어느 자리에 무엇이 몇 레벨로 있는지는 shared/world.js FIELD_MONSTERS (포탈 가까이 낮은 레벨, 멀수록 높은 레벨, 같은 종류 무리)
@@ -2336,7 +2365,7 @@ renderDex();
 const STRIKE_ANIMS = new Set(Object.values(SKILLS.strike.weapons));
 const skillCool = {}; // 스킬 id → 다시 쓸 수 있기까지 남은 시간(초)
 // 배운 스킬: 스킬 퀘스트를 깨서 서버가 넣어 준 것 · 퀘스트가 없는 직업 스킬(회전베기)은 그 직업으로 그 레벨이 되면 저절로
-const knowsSkill = (id) => knowsSkillOf(id, mySkills, myJob, levelOf(myXp).lv);
+const knowsSkill = (id) => knowsSkillOf(id, mySkills, myJob, levelOf(myXp).lv, myJ2); // 2차 직업 액티브는 그 2차 직업일 때만
 // 내 직업에게 보이는 스킬 (강타는 전직하면 강베기·관통 화살·명상·올려베기로 바뀐다: shared/world.js skillOf)
 const mySkill = (id) => skillOf(id, myJob, myJ2); // 기사 검을 들면 기사 강베기·회전베기
 // 스킬 칸: A·S·D·F 네 키(화면 버튼도 넷)에 액티브 스킬을 하나씩 넣는다. 스킬 창(K)에서 고르고, 이 기기에 기억한다
@@ -2352,7 +2381,9 @@ const skillSlots = (() => {
 // 고른 적이 없으면 S 칸은 지금 직업의 액티브 스킬 (전사 회전베기 · 궁수 연사 …)
 let slotsChosen = !!store.get(localStorage, 'skillSlots');
 // 그 직업이 레벨로 저절로 배우는 액티브 스킬 id (없으면 null)
-function jobActive(job) { return (job && Object.keys(SKILLS).find((k) => SKILLS[k].type === 'active' && SKILLS[k].job === job)) || null; }
+function jobActive(job) { return (job && Object.keys(SKILLS).find((k) => SKILLS[k].type === 'active' && SKILLS[k].job === job && !SKILLS[k].j2)) || null; }
+// 그 2차 직업이 전직하며 저절로 배우는 액티브 스킬 id (없으면 null)
+function job2Active(j2) { return (j2 && Object.keys(SKILLS).find((k) => SKILLS[k].type === 'active' && SKILLS[k].j2 === j2)) || null; }
 const saveSlots = () => { slotsChosen = true; store.set(localStorage, 'skillSlots', JSON.stringify(skillSlots)); };
 const slotKey = (id) => SLOT_KEYS[skillSlots.indexOf(id)] ?? null; // 그 스킬을 넣은 키 (없으면 null)
 // 스킬 창에서 칸 고르기: 같은 칸을 또 누르면 빼고, 다른 칸에 있던 같은 스킬은 옮긴다
@@ -2464,7 +2495,7 @@ function updateSkills(dt) {
     const state = `${Math.ceil(left * 20)}|${ready}`;
     if (state === skillBtnState[i]) continue;
     skillBtnState[i] = state;
-    btn.style.setProperty('--cd', `${(left / s.cool) * 360}deg`);
+    btn.style.setProperty('--cd', `${s.cool ? (left / s.cool) * 360 : 0}deg`); // 대기 시간이 없는 스킬도 (0 으로 나누지 않게)
     btn.classList.toggle('dim', !ready);
     btn.querySelector('b').textContent = left > 0 ? Math.ceil(left) : '';
   }
@@ -2487,7 +2518,8 @@ function renderSkills() {
     const kills = s.type === 'passive' ? (id === myPassive() ? myPassiveKills : 0) : myQuestKills;
     const before = s.type === 'passive' && myJob === s.job && id !== myPassive() && SKILLS[myPassive()]; // 앞 패시브를 아직 못 배움
     // 아직 못 배운 스킬: 퀘스트 진행을 보여 준다 (모험가 스킬은 전직하면 사라진다, 직업 패시브는 전직한 뒤에 열린다)
-    const quest = on ? '' : !q ? `<div class="skill-meta"><span>${JOBS[s.job].name}${myJob === s.job ? '' : '로 전직한 뒤'} Lv ${s.lv}이 되면 저절로 배워요</span></div>`
+    const quest = on ? '' : s.j2 ? `<div class="skill-meta"><span>Lv ${s.lv}에 ${JOB2[s.j2].name}로 2차 전직하면 저절로 배워요</span></div>`
+      : !q ? `<div class="skill-meta"><span>${JOBS[s.job].name}${myJob === s.job ? '' : '로 전직한 뒤'} Lv ${s.lv}이 되면 저절로 배워요</span></div>`
       : s.job && myJob !== s.job ? `<div class="skill-meta"><span>${JOBS[s.job].name} 전직 뒤 Lv ${s.lv}에 스킬 퀘스트가 열려요</span></div>`
           : lv < s.lv ? `<div class="skill-meta"><span>Lv ${s.lv}에 스킬 퀘스트가 열려요</span></div>`
             : before ? `<div class="skill-meta"><span>먼저 ${eul(before.name)} 배우면 스킬 퀘스트가 열려요</span></div>`
@@ -2502,12 +2534,13 @@ function renderSkills() {
       ? `<div class="skill-slots"><span>단축키</span>${SLOT_KEYS.map((key, i) => `<button type="button" data-slot="${i}" data-skill="${id}" class="${skillSlots[i] === id ? 'on' : ''}" title="${skillSlots[i] && skillSlots[i] !== id ? `지금은 ${mySkill(skillSlots[i]).name}` : ''}">${key}</button>`).join('')}</div>` : '';
     return `<div class="skill-card${on ? '' : ' locked'}">
       <div class="skill-ico">${s.icon}${k ? `<kbd>${k}</kbd>` : ''}</div>
-      <div class="skill-body"><div class="skill-name">${s.name} <small>${JOBS[id === 'strike' ? myJob : s.job].name} · Lv ${s.lv}${on ? ' · 배움' : ' · 아직 못 배움'}</small></div>
+      <div class="skill-body"><div class="skill-name">${s.name} <small>${s.j2 ? JOB2[s.j2].name : JOBS[id === 'strike' ? myJob : s.job].name} · Lv ${s.lv}${on ? ' · 배움' : ' · 아직 못 배움'}</small></div>
         <div class="skill-desc">${s.desc}</div>${meta ? `<div class="skill-meta">${meta}</div>` : ''}${slots}${quest}</div></div>`;
   };
   skillPanel.innerHTML = `<h3>⚡ 스킬 <small>(K)</small></h3><p class="inv-help">액티브 스킬은 A·S·D·F 중 넣을 키를 골라요. 패시브 스킬은 배우면 늘 켜져 있어요.</p>${Object.entries(SKILL_TYPES).map(([type, label]) => {
     // 직업 스킬(패시브·회전베기)은 전직했으면 내 직업 것만, 모험가면 네 직업 것을 모두 미리 보여 준다 (강타는 늘: 전직했으면 직업 강타로)
-    const list = Object.keys(SKILLS).filter((k) => SKILLS[k].type === type && (SKILLS[k].job === '' || !myJob || SKILLS[k].job === myJob));
+    const list = Object.keys(SKILLS).filter((k) => SKILLS[k].type === type && (SKILLS[k].job === '' || !myJob || SKILLS[k].job === myJob)
+      && (!SKILLS[k].j2 || (myJ2 ? SKILLS[k].j2 === myJ2 : job2Options(myJob).includes(SKILLS[k].j2)))); // 2차 액티브: 내 2차 직업 것만 (아직이면 고를 수 있는 갈래 것)
     const cards = [...list.map(card), ...(type === 'passive' ? job2TraitCards() : [])];
     return `<h4>${label} 스킬 <small>${type === 'active' ? '(키를 눌러 써요)' : '(배우면 늘 저절로 켜져요)'}</small></h4>${cards.length ? cards.join('') : '<p class="inv-help">아직 없어요</p>'}`;
   }).join('')}`;
@@ -4451,7 +4484,10 @@ function attach(r) {
       $(p).listen('jn', (v) => { myJn = v ?? 0; renderQuests(); });
       $(p).listen('j2', (v, prev) => {
         myJ2 = v ?? '';
-        if (prev !== undefined && v && JOB2[v]) toast(`✨ ${JOB2[v].icon} ${JOB2[v].name}가 됐어요! (${jobTitle(myJob, v)})${JOB2[v].tool ? ` ${WEAPON_NAMES[JOB2[v].tool]}를 손에 들었어요` : ''} · 패시브 스킬 ${eul(JOB2[v].trait)} 배웠어요`);
+        if (prev !== undefined && v && JOB2[v]) toast(`✨ ${JOB2[v].icon} ${JOB2[v].name}가 됐어요! (${jobTitle(myJob, v)})${JOB2[v].tool ? ` ${WEAPON_NAMES[JOB2[v].tool]}를 손에 들었어요` : ''} · 패시브 스킬 ${eul(JOB2[v].trait)}${job2Active(v) ? `과 액티브 스킬 ${eul(SKILLS[job2Active(v)].name)}` : ''} 배웠어요`);
+        // 2차 액티브 스킬은 빈 스킬 칸(D 부터)에 넣는다. 이미 어느 칸에 있으면 그대로
+        const a2 = job2Active(v);
+        if (prev !== undefined && a2 && !skillSlots.includes(a2)) { const e = [2, 3, 1, 0].find((i) => !skillSlots[i]); if (e !== undefined) { skillSlots[e] = a2; saveSlots(); } }
         renderInfo();
         renderQuests();
         if (!wieldable(local.equip)) equipTool(0); // 2차 전직을 지워 못 쓰게 된 2차 무기는 내려놓는다
@@ -5388,7 +5424,7 @@ function updateMe(dt) {
     else if (local.act === ANIM.BOW_SLAM && inp.mag > 0 && sec < BOW_SLAM_LAND) speed = (inp.run ? RUN_SPEED : WALK_SPEED) * JUMP_ATTACK_BOOST;
     // 활 달리기 공격: 뒤를 보고 쏘면서 달리던 쪽으로 미끄러지다 멈춘다
     else if (local.act === ANIM.BOW_BACK) { speed = RUN_SPEED * (1 - THREE.MathUtils.smoothstep(sec / actTime(local.act), 0.05, 0.7)); moveRot = local.backRot; }
-    if (local.act === ANIM.STAFF_CHARGE) aimTurn(inp, dt); // 지팡이 기 모으기: 활 조준처럼 방향키로 천천히 돌아선다
+    if (local.act === ANIM.STAFF_CHARGE || greatThrustAim(local.act, sec)) aimTurn(inp, dt); // 지팡이 기 모으기: 활 조준처럼 방향키로 천천히 돌아선다 · 대검 찌르기: 기를 모으는 동안 찌를 쪽을 맞춘다
     if (local.act === ANIM.STRIKE_BOW || local.act === ANIM.VOLLEY) aimTurn(inp, dt); // 활 강타: 기를 모으는 동안 · 연사: 쏘는 동안 쏠 쪽을 맞춘다
     const gale = local.act === ANIM.GALE;
     if (speed > 0 && (local.hurt <= 0 || gale)) {

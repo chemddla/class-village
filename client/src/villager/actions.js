@@ -2686,4 +2686,4 @@ export function createAnimator(rate = 18) {
 }
 
 // 다른 파일에서 동작을 만들 때 쓰는 도우미 (2차 전직 무기 동작: great-actions.js)
-export const POSE = { kf, mix, unit, slerpDir, gripPath, crouch, wideStance, twoHand, sm, SIDES, legs };
+export const POSE = { kf, mix, unit, slerpDir, gripPath, crouch, wideStance, twoHand, sm, SIDES, legs, BLEND_IN, BLEND_OUT };

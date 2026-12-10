@@ -833,8 +833,8 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       const at = () => (last = spot.get() ?? last);
       startTrip([
         { fly: at, land: true, bail: () => !spot.get() },
-        { sit: at, dur: GUGU_SIT[0] + ((r * 13.1) % 1) * (GUGU_SIT[1] - GUGU_SIT[0]), bail: () => !spot.get() }, // 캐릭터가 움직이면 화들짝 날아감
-        homeStep,
+        { sit: at, dur: GUGU_SIT[0] + ((r * 13.1) % 1) * (GUGU_SIT[1] - GUGU_SIT[0]), bail: () => !spot.get(), start: () => spot.land?.() }, // 캐릭터가 움직이면 화들짝 날아감 · 고양이 머리면 고양이가 알아챔
+        { ...homeStep, start: () => spot.leave?.() },
       ]);
       return;
     }

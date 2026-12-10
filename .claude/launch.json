@@ -242,6 +242,21 @@
         "DATA_DIR": "C:/Users/USER/AppData/Local/Temp/claude/s/707106639144/scratchpad/pharm-data"
       },
       "port": 5195
+    },
+    {
+      "name": "village-thrust",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "concurrently",
+        "node server/index.js",
+        "vite client --host --port 5172 --strictPort"
+      ],
+      "env": {
+        "GAME_PORT": "2572",
+        "VITE_GAME_PORT": "2572",
+        "DATA_DIR": "C:/Users/김성진/AppData/Local/Temp/claude/s/063373698435/scratchpad/thrust-data"
+      },
+      "port": 5172
     }
   ]
 }
