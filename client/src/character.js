@@ -214,15 +214,20 @@ export class Character {
     this.targetRot = rot;
   }
 
-  setLook(look) {
-    this.villager.set(lookFor(this.colorIndex, look));
+  setLook(look) { for (const _ of this.lookSteps(look)); }
+  // 조각내어 바꾸기: next() 한 번에 한 조각 (다른 학생은 main.js buildPending 이 장면마다 한 조각씩). 마지막 조각에서 새 몸으로 바뀌고 툰을 입는다
+  *lookSteps(look) {
+    yield* this.villager.setSteps(lookFor(this.colorIndex, look));
     this.batched = false; // 몸을 새로 만들었으니 다시 묶는다
     this.toon(); // 다시 만든 몸에도 툰·외곽선
   }
 
   // 툰 명암·외곽선을 입히고, 같은 관절에 붙은 몸 부품과 그 외곽선은 하나로 합친다 (손에 든 도구·등에 멘 화살통은 부품이 따로 움직여서 뺀다)
-  toon() {
+  toon() { for (const _ of this.toonSteps()); }
+  // 조각내어 입히기: next() 한 번에 한 조각. 아직 장면에 없는 캐릭터만 나눠서 (main.js buildPending): 도중 모습은 그리면 안 된다
+  *toonSteps() {
     syncToon(this.villager.root, true, OUTLINE_SCALE);
+    yield;
     const { rig } = this.villager;
     const { rightSocket, leftSocket } = rig;
     // 대결장에서 몸에 꽂힌 화살(stuckArrow)도 뺀다: 합쳐지면 몸 그림의 일부가 되어 다시 일어나도 빠지지 않았다
@@ -232,7 +237,9 @@ export class Character {
     const isJoint = (o) => joints.has(o);
     mergeOutlines(this.villager.root, held, isJoint);
     mergeMeshes(this.villager.root, held, isJoint);
+    yield;
     mergeSkinned(this.villager.root, held);
+    yield;
     // 관절마다 따로 남은 굳은 부품(머리·손·발과 그 외곽선)도 재질마다 한 메시로: 한 명 그리기 횟수를 줄인다 (학생이 모이면 그리기 횟수가 렉의 가장 큰 몫)
     if (!this.batched) { batchRigid(this.villager.root, held); this.batched = true; }
     // 손에 든 도구·등에 멘 것도 도구마다 재질별 한 메시로: 부품은 그대로 움직이고(찌·릴·화살) 묶은 메시가 그 자리를 따라 그린다.

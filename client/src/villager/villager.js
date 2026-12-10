@@ -2524,9 +2524,10 @@ export function createVillager(options = {}, { texScale = 1, hairSegs = 720, seg
   }
 
   // 몸을 조각내어 만든다 (next() 한 번에 한 조각). 다른 학생 몸은 장면마다 한 조각씩 (main.js buildPending), 그 밖에는 rebuild 가 한꺼번에
-  function* buildSteps() {
-    clear();
-    const it = buildBody(root, o, live, detail);
+  // 새 몸은 따로(tmp) 만들고 다 된 뒤에 바꿔 끼운다: 만드는 동안 옛 몸이 그대로 서서 움직인다 (다른 학생 외형 바꾸기)
+  function* buildSteps(face = false) {
+    const tmp = new THREE.Group();
+    const it = buildBody(tmp, o, live, detail);
     let r;
     for (;;) {
       SEG = segScale; // 조각 사이에 다른 몸을 만들 수 있으니 조각마다 맞춘다
@@ -2535,7 +2536,10 @@ export function createVillager(options = {}, { texScale = 1, hairSegs = 720, seg
       if (r.done) break;
       yield;
     }
+    clear();
+    root.add(...tmp.children);
     rig = r.value;
+    if (face) redrawFace(); // 얼굴 그림도 몸과 같은 때에
     // 외곽선 굵기를 몸 전체 고르게: 큰 부위(얼굴·몸통·다리)는 0.012, 팔은 0.0085 처럼 크기 따라 들쭉날쭉하던 것을 BODY_LINE 으로 맞춘다
     // (코·단추처럼 작은 부품은 크기에 맞춰 그보다 가늘게 · 따로 정한 부품은 그대로)
     root.traverse((m) => {
@@ -2550,10 +2554,11 @@ export function createVillager(options = {}, { texScale = 1, hairSegs = 720, seg
   function rebuild() { const it = buildSteps(); while (!it.next().done); }
 
   // 커스터마이징: 바뀐 값만 넘기면 된다. 예) set({ hair: 'pony', hairColor: '#3a2a22', glasses: true })
-  function set(patch) {
+  function set(patch) { for (const _ of setSteps(patch)); }
+  // 조각내어 바꾸기 (next() 한 번에 한 조각 · 마지막 조각에서 새 몸으로 바뀐다). 도중에 또 바꾸려면 하던 것을 버리고 새로 시작한다
+  function setSteps(patch) {
     Object.assign(o, patch);
-    if (FACE_KEYS.some((k) => k in patch)) redrawFace();
-    rebuild();
+    return buildSteps(FACE_KEYS.some((k) => k in patch));
   }
 
   function setExpression(name) {
@@ -2631,6 +2636,6 @@ export function createVillager(options = {}, { texScale = 1, hairSegs = 720, seg
     live.eyes.forEach((t) => t.dispose());
     root.removeFromParent();
   }
-  const api = { root, buildSteps, get rig() { return rig; }, get progress() { return player.progress; }, get trailOn() { return trailOn; }, options: o, state, set, setExpression, setAction, equip, setStone, update, dispose, onChange: null };
+  const api = { root, buildSteps, setSteps, get rig() { return rig; }, get progress() { return player.progress; }, get trailOn() { return trailOn; }, options: o, state, set, setExpression, setAction, equip, setStone, update, dispose, onChange: null };
   return api;
 }

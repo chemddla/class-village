@@ -4055,6 +4055,12 @@ function slowStep(what, t0) {
 function buildPending() {
   const now = performance.now();
   for (const [k, s] of spareChars) if (now - s.at > SPARE_MS) { s.char.dispose(); spareChars.delete(k); slowStep('버리기', now); }
+  // 외형을 바꾼 친구: 새 몸을 장면마다 한 조각씩 (한꺼번에 다시 만들면 학생 기기에서 0.5초 멈췄다)
+  for (const o of others.values()) if (o.lookJob) {
+    if (o.lookJob.next().done) o.lookJob = null;
+    slowStep('외형 조각', now);
+    return true;
+  }
   for (const [id, b] of pendingChars) {
     if (!b.char) {
       const spare = spareChars.get(charKey(b.p));
@@ -4071,7 +4077,8 @@ function buildPending() {
       return true;
     }
     if (!b.toned) {
-      b.char.toon();
+      b.toonJob ??= b.char.toonSteps(); // 툰도 조각내어 (한 번에 하면 학생 기기에서 0.38초까지 멈췄다)
+      if (!b.toonJob.next().done) { slowStep('툰 조각', now); return true; }
       b.toned = true;
       slowStep('툰', now);
       const t1 = performance.now();
@@ -4496,7 +4503,7 @@ function attach(r) {
       };
       push();
       $(p).onChange(push);
-      $(p).listen('look', (v, prev) => { o.key = charKey(p); if (o.holdLook) o.heldLook = v; else if (prev !== undefined) { const t0 = performance.now(); char.setLook(parseLook(v)); slowStep('외형 바꾸기', t0); } }); // 미용실 효과 중이면 구름이 펑 할 때 바꾼다
+      $(p).listen('look', (v, prev) => { o.key = charKey(p); if (o.holdLook) o.heldLook = v; else if (prev !== undefined) o.lookJob = char.lookSteps(parseLook(v)); }); // 미용실 효과 중이면 구름이 펑 할 때 바꾼다
     }
   }
 
@@ -4505,6 +4512,7 @@ function attach(r) {
     if (b) { b.char?.dispose(); pendingChars.delete(id); }
     const o = others.get(id);
     if (o) { // 곧 다시 들어올 수 있으니 버리지 않고 잠깐 둔다
+      if (o.lookJob) for (const _ of o.lookJob); // 바꾸던 외형은 마저 바꿔서 남겨 둔다 (남긴 것의 열쇠가 새 외형이라)
       spareOther(charKey(p), o.char);
       others.delete(id);
     }
@@ -5001,7 +5009,7 @@ function attach(r) {
     const o = others.get(sid);
     if (!o) return;
     o.holdLook = true;
-    salonFx(o.char, () => { o.holdLook = false; if (o.heldLook !== undefined) o.char.setLook(parseLook(o.heldLook)); o.heldLook = undefined; });
+    salonFx(o.char, () => { o.holdLook = false; if (o.heldLook !== undefined) o.lookJob = o.char.lookSteps(parseLook(o.heldLook)); o.heldLook = undefined; });
   });
   r.onMessage('clothDone', ([id, wore, kept]) => {
     const c = CLOTH_BY_ID[id];
