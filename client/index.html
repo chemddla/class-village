@@ -13,6 +13,18 @@
   <canvas id="game"></canvas>
   <!-- 로딩 화면: 마을을 다 만들고 첫 장면을 그릴 때까지 (main.js 가 지운다) -->
   <div id="loading" role="status"><div class="spin"></div><p>마을을 준비하고 있어요…</p></div>
+  <script>
+    // 로딩에서 멈춘 까닭을 학생 화면에 보인다 (2026-12-10 테스트판에서 '무한 로딩'인데 기기에서 무슨 오류인지 알 길이 없었다).
+    // 게임 코드 파일을 못 받으면(배포 뒤 예전 첫 화면이 남음) 한 번만 저절로 새로 고친다
+    addEventListener('error', (e) => {
+      const box = document.querySelector('#loading p');
+      if (!box || !document.getElementById('loading').isConnected) return;
+      if (e.target?.tagName === 'SCRIPT' || e.target?.tagName === 'LINK') {
+        if (Date.now() - (+sessionStorage.getItem('staleReload') || 0) > 60000) { sessionStorage.setItem('staleReload', Date.now()); location.reload(); return; }
+        box.textContent = '게임 파일을 못 받았어요. 새로 고침해 주세요';
+      } else box.textContent = '오류가 났어요: ' + (e.message || e.error) + ' (선생님께 이 글을 보여 주세요)';
+    }, true);
+  </script>
 
   <!-- 상단 정보 -->
   <div id="hud" class="hidden">
