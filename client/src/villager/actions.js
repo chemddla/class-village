@@ -2532,6 +2532,8 @@ export const KNIGHT_BASH = { dur: 0.36, push: [0.08, 0.2], hit: 0.18 }; // 밀�
       P['elbowR.rx'] = -0.5 * w;
     },
   };
+  // 방패 들기 (기사 2차 액티브): 막기 자세에서 방패를 다 세운 순간(0.42초)에 멈춰 버틴다. 떼면 main.js 가 끝낸다
+  ACTIONS.knightGuard = { duration: 0.2, hold: true, equip: 'knightSword', fn: (u, P, fx, sec) => ACTIONS.knightBlock.fn(0.42 / 0.6, P, fx, sec) };
   const W = ACTIONS.swordWhirl;
   ACTIONS.knightWhirl = {
     ...W, equip: 'knightSword',

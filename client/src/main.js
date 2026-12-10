@@ -538,7 +538,7 @@ const ATTACKS = new Set([ANIM.SMASH, ANIM.SMASH2, ANIM.SMASH3, ANIM.SMASH4, ANIM
   ANIM.SLASH1, ANIM.SLASH2, ANIM.SLASH3, ANIM.SLASH4, ANIM.SLASH_AIR, ANIM.SLASH_SLAM, ANIM.SLASH_DASH,
   ANIM.BOW_AIR, ANIM.BOW_SLAM, ANIM.BOW_BACK, ANIM.STAFF_CAST, ANIM.STAFF_CHARGE, ANIM.STAFF_FIRE, ANIM.STAFF_BIG, // 활 점프·더블 점프·달리기 공격 · 지팡이
   ANIM.DAGGER1, ANIM.DAGGER2, ANIM.DAGGER3, ANIM.DAGGER4, ANIM.DAGGER5, ANIM.DAGGER_AIR, ANIM.DAGGER_SLAM, ANIM.DAGGER_DASH, ANIM.DAGGER_AIR2, ANIM.DAGGER_DASH2,
-  ANIM.STRIKE_CLUB, ANIM.STRIKE_SWORD, ANIM.STRIKE_DAGGER, ANIM.STRIKE_BOW, ANIM.STRIKE_BOW_SHOT, ANIM.STRIKE_STAFF, ANIM.WHIRL, ANIM.VOLLEY, ANIM.FIREBALL, ANIM.GALE, ANIM.STRIKE_KNIGHT, ANIM.WHIRL_KNIGHT, // 강타 스킬 · 회전베기 · 연사 · 파이어볼 · 질풍베기 · 기사 강베기·회전베기
+  ANIM.STRIKE_CLUB, ANIM.STRIKE_SWORD, ANIM.STRIKE_DAGGER, ANIM.STRIKE_BOW, ANIM.STRIKE_BOW_SHOT, ANIM.STRIKE_STAFF, ANIM.WHIRL, ANIM.VOLLEY, ANIM.FIREBALL, ANIM.GALE, ANIM.STRIKE_KNIGHT, ANIM.WHIRL_KNIGHT, ANIM.GUARD_KNIGHT, // 강타 스킬 · 회전베기 · 연사 · 파이어볼 · 질풍베기 · 기사 강베기·회전베기
   ANIM.TWIN1, ANIM.TWIN2, ANIM.TWIN3, ANIM.TWIN_STRIKE, ANIM.TWIN_WHIRL, ANIM.TWIN_AIR, ANIM.TWIN_SLAM, ANIM.TWIN_DASH, ANIM.TWIN_GALE]); // 쌍검사
 // 강타: 휘두르는 동안 보는 쪽으로 힘차게 나아간다 ([시작, 끝](초), 가장 빠를 때 m/초. 서버 이동 검사 0.1초에 1.3m 안쪽)
 // 몽둥이 0.6m쯤 · 목검 0.65m쯤(숙이며 크게 베어 내린다) · 단검 0.5m쯤(뛰어오르며)
@@ -638,7 +638,7 @@ function updateStats(dt) {
     mpSpent %= 1;
   }
   stats.hp = Math.min(ab.hpMax, stats.hp + ab.hpRegen * dt);
-  stats.mp = Math.min(ab.mpMax, stats.mp + ab.mpRegen * dt);
+  if (!guarding()) stats.mp = Math.min(ab.mpMax, stats.mp + ab.mpRegen * dt); // 기사 방패 들기 동안은 마나가 차지 않는다
   for (const k of ['hp', 'mp']) {
     // 잔상: 줄어든 자리에 잠깐(0.4초) 머물렀다가 빠르게 따라 내려온다 (차오를 때는 바로 같이)
     const g = ghost[k];
@@ -693,6 +693,7 @@ function reportHit(mon, h, ax, az, k, st = 0) {
 // 다른 학생이 함께 잡는 몬스터를 때렸다 (서버가 전해 줌): 그 학생 화면에서 굴린 피해 그대로 맞는다
 function monHitFrom(sid, id, ax, az, dmg, k, st = 0) {
   const mon = monById(id);
+  if (k && !dmg && st > 0) { mon?.parry?.(ax, az, st); return; } // 기사 패링: 피해 없이 공격이 끊긴다
   const h = mon?.applyHit(ax, az, k ? dmg : 0, sid);
   if (h && st > 0 && k) mon.stagger?.(st); // 대검 묵직한 날: 맡은 화면에서 공격이 늦어진다
   if (!h || !mon.root.visible) return; // 다른 맵에 있는 몬스터는 체력만 맞추고 보이지 않는다
@@ -701,7 +702,20 @@ function monHitFrom(sid, id, ax, az, dmg, k, st = 0) {
   showDamage(h.dmg, k, h.x, gy + h.y + 0.5, h.z);
 }
 // 몬스터에게 맞음: mon 은 때린 몬스터의 능력치 (공격력·치명타), id 는 그 몬스터 이름. 내 방어력만큼 덜 아프다
+// 기사 방패 들기 (SKILLS.guard): 키를 누르고 방패를 세운 채 버티는 중
+const guarding = () => local.act === ANIM.GUARD_KNIGHT && local.actLeft > 0;
 function getHit(fromX, fromZ, mon = null, id = null) {
+  const G = SKILLS.guard;
+  if (mon && guarding() && performance.now() - local.guardAt <= G.parry * 1000) { // 패링: 피해 없이 튕겨 내고, 때린 몬스터는 공격이 끊겨 멈춘다
+    me.setPose(me.x, me.z, Math.atan2(fromX - me.x, fromZ - me.z));
+    FX.damage('패링!', me.x, me.groundY + 2.35, me.z, '#fff3c4', 1.4);
+    FX.burst('star', 12, (me.x + fromX) / 2, me.groundY + 1, (me.z + fromZ) / 2, { floor: me.groundY, spread: Math.PI, power: 1 });
+    shieldFlash(me);
+    const m = id && monById(id);
+    m?.parry?.(me.x, me.z, G.stun);
+    if (m) room?.send('monHit', [id, toCm(me.x), toCm(me.z), 0, 1, Math.round(G.stun * 100)]); // 피해 0 + 멈춤: 몬스터를 맡은 화면도 끊는다 (monHitFrom)
+    return;
+  }
   const r = Math.random();
   const miss = BASE_AB.miss;
   const evade = !!mon && Math.random() < ab.eva; // 도적 패시브(그림자 몸놀림): 몬스터 공격을 스르르 피한다
@@ -711,9 +725,12 @@ function getHit(fromX, fromZ, mon = null, id = null) {
   const K = JOB2.knight;
   const shield = !!mon && k > 0 && myJ2 === 'knight' && TOOLS[local.tool] === K.tool && me;
   const front = shield && Math.abs(Math.atan2(Math.sin(Math.atan2(fromX - me.x, fromZ - me.z) - me.targetRot), Math.cos(Math.atan2(fromX - me.x, fromZ - me.z) - me.targetRot))) <= K.block.arc;
-  const blocked = front && Math.random() < K.block.chance;
   const spinning = shield && local.act === ANIM.WHIRL_KNIGHT && local.actLeft > 0;
-  const dmg = (mon?.atk ?? STAT.hit) * k * dmgRoll() * defCut(ab.def) * ab.hurt * (blocked ? K.block.take : 1) * (spinning ? K.whirlHurt : 1); // 범위 안에서 흔들림 · 전사 패시브(강철 피부)면 덜 아프다
+  const raw = (mon?.atk ?? STAT.hit) * k * dmgRoll() * defCut(ab.def) * ab.hurt * (spinning ? K.whirlHurt : 1); // 범위 안에서 흔들림 · 전사 패시브(강철 피부)면 덜 아프다
+  const guard = shield && guarding() && useMana(raw * (1 - G.take) * G.blockMp); // 방패 들기: 어느 쪽이든 막고, 막아 낸 피해에 비례해 마나가 든다 (모자라면 풀린다)
+  if (shield && guarding() && !guard) local.actLeft = 0;
+  const blocked = guard || (front && Math.random() < K.block.chance);
+  const dmg = raw * (guard ? G.take : blocked ? K.block.take : 1);
   if (me) { if (evade) FX.damage('회피!', me.x, me.groundY + 1.9, me.z, '#b8c7ff'); else showDamage(dmg, k, me.x, me.groundY + 1.9, me.z); }
   if (blocked) { FX.damage('막음!', me.x, me.groundY + 2.35, me.z, '#ffe08a', 1.1); shieldFlash(me); }
   if (!k) { if (id) room?.send('monDodge', id); return; } // 빗나가면 안 아프고 움찔하지도 않는다 (피한 것도 도적 패시브 퀘스트에 셈)
@@ -726,6 +743,7 @@ function getHit(fromX, fromZ, mon = null, id = null) {
     setTimeout(() => { local.revive = true; room?.send('revive'); }, actTime(ANIM.FAINT) * 1000);
     return;
   }
+  if (guard) { me.setPose(me.x, me.z, Math.atan2(fromX - me.x, fromZ - me.z)); return; } // 방패 들기: 자세 그대로 버틴다
   if (blocked) { // 기사 방패 막기: 움찔하는 대신 때린 쪽으로 돌아서 방패를 세워 받아 낸다
     if (local.fishing) stopFishing();
     local.act = ANIM.BLOCK_KNIGHT;
@@ -2469,6 +2487,7 @@ function useSkill(id) {
   local.charged = false;
   local.meditateGain = 0;
   local.meditateT = 0;
+  local.guardAt = performance.now(); // 방패 들기: 패링이 되는 때를 잰다
   input.stopRun();
 }
 // 강타 기 모으기 연출: at 시작하는 때(초) · tip 빛줄기가 모이는 장비 부분 · dur 줄기가 새로 나오는 동안(초)
@@ -5633,6 +5652,8 @@ function updateMe(dt) {
       } else local.actLeft = 0; // 모으는 사이에 화살이 없어졌다
     }
   }
+  // 방패 들기: 키를 떼거나 기사 검을 내려놓으면 내린다
+  if (guarding() && (TOOLS[local.tool] !== JOB2.knight.tool || !input.holding(local.skillKey ?? 'skill1'))) local.actLeft = 0;
   // 지팡이 강타: A를 누르고 있는 동안 마나가 차는 빠르기가 2배(SKILLS.strike.meditate)가 된다. 떼거나, 움직이거나, 맞거나, 지팡이를 내려놓으면 그만둔다 (마나가 가득해도 계속 모을 수 있다)
   // 찬 만큼은 1초마다 머리 위에 파란 숫자로 보여 준다
   if (local.act === ANIM.STRIKE_STAFF && local.actLeft > 0) {
