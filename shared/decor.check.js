@@ -62,7 +62,7 @@ assert.equal(cannotDecor('bench_log', { bag, hall: 1, shop: 1, money: 20, decor:
 assert.match(cannotDecor('bench_log', { bag, hall: 0, shop: 1, money: 20, decor: {} }), /마을회관이 Lv1이/);
 assert.match(cannotDecor('bench_log', { bag, hall: 1, shop: 1, money: 19, decor: {} }), /돈이 모자라요/);
 assert.equal(cannotDecor('bench_log', { bag, hall: 1, shop: 0, money: 0, decor: {} }), '', '상점이 서기 전에는 돈이 안 듦');
-assert.match(cannotDecor('bench_log', { bag: new Map([['oak', 2]]), hall: 1, shop: 1, money: 99, decor: {} }), /참나무 목재 4 · 나뭇가지 4/);
+assert.match(cannotDecor('bench_log', { bag: new Map([['oak', 2]]), hall: 1, shop: 1, money: 99, decor: {} }), /재료가 모자라요/);
 assert.match(cannotDecor('bench_log', { bag, hall: 1, shop: 1, money: 99, decor: d }), /의자 자리가 다 찼어요/);
 assert.match(cannotDecor('lamp_torch', { bag, hall: 1, shop: 1, money: 99, decor: {} }), /Lv2가/);
 

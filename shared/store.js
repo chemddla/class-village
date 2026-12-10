@@ -3,7 +3,7 @@
 // 돈(C)도 맡긴다: 칸을 쓰지 않고 따로 쌓인다 (MONEY_MAX 까지)
 // 마을 저장: v.store = { lv: 0~, items: { [물건 id]: 개수 }, c: 맡긴 돈 }
 import { MATS, countMat } from './ages.js';
-import { lvGa, MONEY_MAX } from './shop.js';
+import { lvGa, MONEY_MAX, LACK } from './shop.js';
 
 export const STORE = { x: -5.0, z: -2.6, name: '마을 창고' }; // 광장 북서쪽 (의자·화단·가로등 자리 사이, 남서쪽은 놀이터 포탈)
 export const STORE_MAX = 999; // 한 칸에 넣을 수 있는 가장 많은 개수
@@ -35,8 +35,7 @@ export function cannotStoreUp(store, { bag, hall = 0, shop = 0, money = 0 }) {
   const k = STORE_LV[next - 1];
   if (!k) return '마을 창고를 끝까지 올렸어요';
   if (next > hall) return `마을회관이 ${lvGa(next)} 되면 ${next === 1 ? '열' : '올릴'} 수 있어요`;
-  const lack = Object.entries(k.cost).filter(([m, n]) => countMat(bag, m) < n).map(([m, n]) => `${MATS[m].name} ${n - countMat(bag, m)}`);
-  if (lack.length) return `재료가 모자라요. ${lack.join(' · ')} 더 모아 봐요`;
+  if (Object.entries(k.cost).some(([m, n]) => countMat(bag, m) < n)) return LACK;
   if (money < storePrice(next, shop)) return `돈이 모자라요. ${storePrice(next, shop)} C가 있어야 해요`;
   return '';
 }

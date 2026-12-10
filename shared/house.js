@@ -16,7 +16,7 @@ import { raceSlot } from './race.js';
 import { duelSlot, inArena } from './duel.js';
 import { dgSlot } from './dungeon.js';
 import { inForest } from './forest.js';
-import { lvGa, BAG_TIP } from './shop.js'; // shop.js 도 이 파일을 부르지만 둘 다 함수 안에서만 써서 괜찮다
+import { lvGa, BAG_TIP, LACK } from './shop.js'; // shop.js 도 이 파일을 부르지만 둘 다 함수 안에서만 써서 괜찮다
 
 export const COLS = 6;
 export const ROWS = 4;
@@ -101,8 +101,7 @@ export function cannotCraft(id, n, { bag, lv = 0, shop = 0, money = 0, have = 0,
   if (!it || it.def.gift) return '만들 수 없는 물건이에요';
   if (it.def.lv > lv) return `가구 공방이 ${lvGa(it.def.lv)} 되면 만들 수 있어요`;
   if (have + n > bagMax) return `가방이 꽉 찼어요. ${BAG_TIP}`;
-  const lack = Object.entries(craftCost(id)).filter(([m, k]) => countMat(bag, m) < k * n).map(([m, k]) => `${MATS[m].name} ${k * n - countMat(bag, m)}`);
-  if (lack.length) return `재료가 모자라요. ${lack.join(' · ')} 더 모아 봐요`;
+  if (Object.entries(craftCost(id)).some(([m, k]) => countMat(bag, m) < k * n)) return LACK;
   if (money < craftPrice(id, shop) * n) return `돈이 모자라요. ${craftPrice(id, shop) * n} C가 있어야 해요`;
   return '';
 }
@@ -270,8 +269,7 @@ export function cannotUpHouse(h, { bag, lv = 0, shop = 0, money = 0 }) {
   if (!hasDoor(h)) return '문 있는 집을 먼저 지어요';
   if (now >= HOUSE_LV_MAX) return '집이 가장 넓어요';
   if (lv <= now) return `가구 공방이 ${lvGa(now + 1)} 되면 집을 넓힐 수 있어요`;
-  const short = Object.entries(HOUSE_UP[now - 1].cost).filter(([m, k]) => countMat(bag, m) < k);
-  if (short.length) return `재료가 모자라요. ${short.map(([m, k]) => `${MATS[m].name} ${k - countMat(bag, m)}`).join(' · ')} 더 모아 봐요`;
+  if (Object.entries(HOUSE_UP[now - 1].cost).some(([m, k]) => countMat(bag, m) < k)) return LACK;
   if (money < houseUpPrice(h, shop)) return '돈이 모자라요';
   return '';
 }

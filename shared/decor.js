@@ -3,7 +3,7 @@
 // 같은 종류를 여러 번 만들면 다음 빈자리에 하나씩 더 생긴다. 모양은 만든 학생이 고른 그대로.
 // 마을 저장: v.decor = { [자리 id]: [꾸밈 id, 만든 학생 이름] }
 import { MATS, countMat } from './ages.js';
-import { lvGa } from './shop.js';
+import { lvGa, LACK } from './shop.js';
 import { DECOR_BENCH } from './world.js';
 
 // 분류: 자리마다 받는 분류가 하나 (의자 자리에는 의자 종류만)
@@ -111,8 +111,7 @@ export function cannotDecor(kind, { bag, hall = 0, shop = 0, money = 0, decor = 
   if (!k) return '만들 수 없는 꾸밈이에요';
   if (k.lv > hall) return `마을회관이 ${lvGa(k.lv)} 되면 만들 수 있어요`;
   if (!freeSpot(decor, kind)) return `${DECOR_CATS[k.cat]} 자리가 다 찼어요`;
-  const lack = Object.entries(k.cost).filter(([m, n]) => countMat(bag, m) < n).map(([m, n]) => `${MATS[m].name} ${n - countMat(bag, m)}`);
-  if (lack.length) return `재료가 모자라요. ${lack.join(' · ')} 더 모아 봐요`;
+  if (Object.entries(k.cost).some(([m, n]) => countMat(bag, m) < n)) return LACK;
   if (money < decorPrice(kind, shop)) return `돈이 모자라요. ${decorPrice(kind, shop)} C가 있어야 해요`;
   return '';
 }

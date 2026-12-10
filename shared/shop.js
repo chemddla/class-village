@@ -31,6 +31,8 @@ export function sellPrice(id) {
 // 상점 레벨(shared/ages.js 상점 Lv1~5)마다 사 주는 것이 하나씩 늘어난다: Lv1 과일·꽃 · Lv2 곤충 · Lv3 물고기 · Lv4 꽃씨 사고팔기 · Lv5 화석
 export const BUY_LEVEL = 4; // 꽃씨 사기가 열리는 상점 레벨
 // 'Lv2가' · 'Lv3이' (숫자를 읽는 소리에 맞는 조사: 일·삼 → 이, 이·사·오 → 가)
+// 재료가 모자랄 때: 창에서는 재료 이름이 빨갛게/버튼이 꺼져 보이니 이 문구는 숨긴다 (서버 알림으로만)
+export const LACK = '재료가 모자라요';
 export const lvGa = (n) => `Lv${n}${[2, 4, 5, 9].includes(n % 10) ? '가' : '이'}`;
 export function sellLevel(id) {
   if (FRUIT_NAMES[id] || FLOWER_BY_ID[id] || MUSH_BY_ID[id]) return 1;
@@ -152,7 +154,7 @@ export function cannotMake(r, { bag, own, lv, job, smith = 0, shop = 0, money = 
   if (r.needs && !own.includes(r.needs)) return '나무 활이 있어야 만들 수 있어요. 활을 먼저 만들어요';
   if (r.job && lv < JOB_LEVEL) return `내 레벨이 Lv ${JOB_LEVEL}이 되면 만들 수 있어요. 만들면 ${iga(JOBS[r.job].name)} 돼요`;
   if (r.job && job && job !== r.job) return '직업을 이미 골랐어요. 다른 직업 무기는 만들 수 없어요';
-  for (const [m, n] of Object.entries(r.cost)) if (countMat(bag, m) < n) return `${iga(MATS[m].name)} ${n - countMat(bag, m)}개 더 있어야 해요`;
+  for (const [m, n] of Object.entries(r.cost)) if (countMat(bag, m) < n) return LACK;
   if (money < makePrice(r, shop)) return `돈이 모자라요. ${makePrice(r, shop) - money} ${MONEY} 더 모아 봐요`;
   return '';
 }
@@ -169,7 +171,7 @@ export function repairRecipe(tool, up = [], left = 0) {
 export function cannotRepair(tool, left, { bag, own, shop = 0, money = 0, up = [] }) {
   const r = own.includes(tool) && repairRecipe(tool, up, left);
   if (!r) return '고칠 수 없어요';
-  for (const [m, n] of Object.entries(r.cost)) if (countMat(bag, m) < n) return `${iga(MATS[m].name)} ${n - countMat(bag, m)}개 더 있어야 해요`;
+  for (const [m, n] of Object.entries(r.cost)) if (countMat(bag, m) < n) return LACK;
   if (money < makePrice(r, shop)) return `돈이 모자라요. ${makePrice(r, shop) - money} ${MONEY} 더 모아 봐요`;
   return '';
 }

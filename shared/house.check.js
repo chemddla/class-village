@@ -163,7 +163,7 @@ import('./world.js').then(({ HOUSE_LOTS, HOUSE_LOT }) => {
   assert.ok(ROOM_SIZE.every(([w, dd]) => w * FC < 19 && dd * FC < 19 && w % 2 === 0));
   assert.match(cannotUpHouse(newHome(), { bag: new Map(), lv: 5 }), /문 있는/);
   assert.match(cannotUpHouse(h, { bag: new Map(), lv: 1 }), /가구 공방이 Lv2/);
-  assert.match(cannotUpHouse(h, { bag: new Map(), lv: 2 }), /목재 20 · 돌멩이 10 더/);
+  assert.match(cannotUpHouse(h, { bag: new Map(), lv: 2 }), /재료가 모자라요/);
   const rich = new Map([['oak', 20], ['stone', 10]]);
   assert.match(cannotUpHouse(h, { bag: rich, lv: 2, shop: 1, money: 0 }), /돈이/);
   assert.equal(cannotUpHouse(h, { bag: rich, lv: 2, shop: 1, money: 30 }), '');

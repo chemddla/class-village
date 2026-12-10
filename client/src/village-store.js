@@ -1,7 +1,7 @@
 // 마을 창고 (화면): 광장의 커다란 나무 궤짝 · 넣기/꺼내기 창 · 꾸미기 작업대 창의 개설/레벨 올리기 줄 (규칙은 shared/store.js, 서버는 server/store.js)
 import * as THREE from 'three';
 import { toon, addOutline } from './materials.js';
-import { SHOP_REACH, itemName } from '../../shared/shop.js';
+import { SHOP_REACH, itemName, LACK } from '../../shared/shop.js';
 import { MATS, countMat } from '../../shared/ages.js';
 import { STORE, STORE_LV, STORE_MAX, storeSlots, storePrice, cannotStoreUp } from '../../shared/store.js';
 import { fmtC } from './shop.js';
@@ -44,7 +44,7 @@ export function storeUpRow(store, { bag, hall = 0, shop = 0, money = 0 }) {
   const name = lv ? `창고 Lv${lv + 1}로 올리기 (${next.slots}칸)` : `광장에 마을 창고 열기 (${next.slots}칸)`;
   h += `<div class="shop-row"><div class="nm">📦 ${name}<span class="pr">${cost}${price ? ` · ${fmtC(price)}` : ''}</span></div>`
     + '<p class="note">반 모두가 함께 쓰는 창고예요. 누구나 물건과 돈을 넣고 꺼낼 수 있어요</p>'
-    + `<div class="btns"><button type="button" data-store-up ${why ? 'disabled' : ''}>${lv ? '올리기' : '열기'}</button>${why ? `<span class="note">${esc(why)}</span>` : ''}</div></div>`;
+    + `<div class="btns"><button type="button" data-store-up ${why ? 'disabled' : ''}>${lv ? '올리기' : '열기'}</button>${why && why !== LACK ? `<span class="note">${esc(why)}</span>` : ''}</div></div>`;
   return h;
 }
 

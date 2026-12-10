@@ -21,7 +21,7 @@ room.village.work.workshop = { s: 1, got: {} }; // 공방 Lv1
 assert.deepEqual(craft('wall_oak', 3), ['homeMade', ['wall_oak', 3, 0]]);
 assert.equal(p.bag.get('oak'), 11);
 assert.equal(p.bag.get('wall_oak'), 3);
-assert.match(craft('wall_oak', 5)[1], /참나무 목재 4 더/);
+assert.match(craft('wall_oak', 5)[1], /재료가 모자라요/);
 assert.match(craft('window_oak', 1)[1], /Lv2/);
 assert.deepEqual(craft('door_oak', 1), ['homeMade', ['door_oak', 1, 0]]);
 assert.equal(p.bag.get('stone'), 2);

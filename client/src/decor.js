@@ -8,6 +8,7 @@ import { DECOR, DECOR_BY_ID, DECOR_CATS, SPOT_BY_ID, cannotDecor, decorPrice, sp
 import { paint, vertexColorToon, addOutline, basic, terrainH, TIME, CURVE, LAMPS, LAMP_N, curveOnly } from './materials.js';
 import { fireRing, flower, rock, leafCluster, FLOWERS, makeFx } from './build.js';
 import { fmtC } from './shop.js';
+import { LACK } from '../../shared/shop.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -380,7 +381,7 @@ export function renderDecorPanel(el, { v, hall = 0, shop = 0, bag, money = 0, se
       const cost = Object.entries(k.cost).map(([m, n]) => { const have = countMat(bag, m); return `<span class="${have < n ? 'lack' : ''}">${esc(MATS[m].name)} ${n}</span>`; }).join(' · ');
       const head = `<div class="nm">${k.icon} ${esc(k.name)}<span class="pr">${cost}${price ? ` · ${fmtC(price)}` : ''}</span></div><p class="note">${esc(k.desc)}</p>`;
       if (k.lv > hall) h += `<div class="shop-row owned">${head}<p class="note">🔒 ${esc(why)}</p></div>`;
-      else h += `<div class="shop-row">${head}<div class="btns"><button type="button" data-decor="${k.id}" ${why ? 'disabled' : ''}>만들기</button>${why ? `<span class="note">${esc(why)}</span>` : ''}</div></div>`;
+      else h += `<div class="shop-row">${head}<div class="btns"><button type="button" data-decor="${k.id}" ${why ? 'disabled' : ''}>만들기</button>${why && why !== LACK ? `<span class="note">${esc(why)}</span>` : ''}</div></div>`;
     }
   }
   el.innerHTML = h;

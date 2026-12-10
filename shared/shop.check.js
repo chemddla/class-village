@@ -39,7 +39,7 @@ console.log('shop.check ok');
   const bag = new Map([['peach', 5], [Object.keys((await import('./world.js')).FLOWER_BY_ID)[0], 5]]);
   assert.match(cannotMake(R.potHp1, { bag, own: [], lv: 1, smith: 0 }), /약제소가 Lv1이/);
   assert.equal(cannotMake(R.potHp1, { bag, own: [], lv: 1, smith: 1 }), '');
-  assert.match(cannotMake(R.potMp1, { bag, own: [], lv: 1, smith: 2 }), /솜털/);
+  assert.match(cannotMake(R.potMp1, { bag, own: [], lv: 1, smith: 2 }), /재료가 모자라요/);
 }
 console.log('shop.check: potions ok');
 
@@ -59,6 +59,6 @@ console.log('shop.check: potions ok');
   assert.equal(cannotRepair('club', 1, { bag, own: ['club'], shop: 1, money: 15 }), '');
   assert.match(cannotRepair('club', 1, { bag, own: ['club'], shop: 1, money: 14 }), /돈이 모자라요/);
   assert.match(cannotRepair('club', 1, { bag, own: [] }), /고칠 수 없어요/);
-  assert.match(cannotRepair('club', 1, { bag: new Map(), own: ['club'] }), /더 있어야/);
+  assert.match(cannotRepair('club', 1, { bag: new Map(), own: ['club'] }), /재료가 모자라요/);
 }
 console.log('shop.check: repair ok');

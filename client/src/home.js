@@ -5,7 +5,7 @@ import { WOOD_BY_ID } from '../../shared/world.js';
 import { MATS, countMat } from '../../shared/ages.js';
 import { PARTS, FURNITURE, TREES, HOUSE_ITEMS, COLS, ROWS, craftCost, craftPrice, cannotCraft, cellAt, edgeAt, floors, cellOpen, houseItem, roomOrigin, HOLDS, putFurn, furnCells, doors, furnWorld, roomSize, roomDoorCells, FC, HOUSE_UP, HOUSE_LV_MAX, cannotUpHouse, houseUpPrice } from '../../shared/house.js';
 import { makeLabel } from './label.js';
-import { itemName } from '../../shared/shop.js';
+import { itemName, LACK } from '../../shared/shop.js';
 import { fmtC } from './shop.js';
 import { paint, vertexColorToon, addOutline } from './materials.js';
 
@@ -38,7 +38,7 @@ export function renderFurnPanel(el, { bag, lv = 0, shop = 0, money = 0, tree, se
     if (def.lv > lv) return `<div class="shop-row owned">${head}<p class="note">🔒 ${esc(why)}</p></div>`;
     const five = !cannotCraft(id, 5, opts);
     return `<div class="shop-row">${head}<div class="btns"><button type="button" data-craft="${id}" data-n="1" ${why ? 'disabled' : ''}>만들기</button>`
-      + `<button type="button" data-craft="${id}" data-n="5" ${five ? '' : 'disabled'}>5개</button>${why ? `<span class="note">${esc(why)}</span>` : ''}</div></div>`;
+      + `<button type="button" data-craft="${id}" data-n="5" ${five ? '' : 'disabled'}>5개</button>${why && why !== LACK ? `<span class="note">${esc(why)}</span>` : ''}</div></div>`;
   };
   const byLv = (a, b) => a.lv - b.lv;
   h += '<p class="inv-label">🏠 집 부품</p>' + [...PARTS].sort(byLv).map(row).join('');
@@ -759,7 +759,7 @@ function houseLvHtml(home, { bag, lv, shop, money }) {
   const price = houseUpPrice(home, shop);
   const why = cannotUpHouse(home, { bag, lv, shop, money });
   const need = Object.entries(up.cost).map(([m, k]) => `${MATS[m].name} ${Math.min(countMat(bag, m), k)}/${k}`).join(' · ') + (price ? ` · ${fmtC(price)}` : '');
-  return `${h}<div class="btns"><button type="button" data-homeup="1" ${why ? 'disabled' : ''}>⬆️ 집 넓히기 → Lv${now + 1}</button></div><p class="inv-help">${need}${why ? `<br>${esc(why)}` : ''}</p>`;
+  return `${h}<div class="btns"><button type="button" data-homeup="1" ${why ? 'disabled' : ''}>⬆️ 집 넓히기 → Lv${now + 1}</button></div><p class="inv-help">${need}${why && why !== LACK ? `<br>${esc(why)}` : ''}</p>`;
 }
 const bindHouseLv = (el, send) => el.querySelector('button[data-homeup]')?.addEventListener('click', () => send('homeUp'));
 const hasDoorPart = (home) => home.parts.some(([id]) => houseItem(id)?.def.kind === 'door');
