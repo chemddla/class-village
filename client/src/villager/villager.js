@@ -329,17 +329,172 @@ export const HAIRSTYLES = {
     // 가운데 가르마에서 양옆으로 넘어가는 커튼뱅: 이마가 역V로 드러나고 그대로 귀 앞 잔머리(구레나룻)로 흘러내림
     front: (phi) => 0.28 + 0.165 * smooth(0, 0.85, Math.abs(phi - 0.06)) ** 0.8,
   },
-  short: {
-    label: '쉼표 가르마 펌', whorl: [1.1, 0.14, 14], relief: 0.026, side: 0.48, burn: 0.59, back: 0.63, nape: 0.05, press: 1.4,
-    flicks: [[-1.95, 0.15], [1.95, 0.15]],
-    // 6.5:3.5 가르마. 넓은 쪽은 가르마에서 솟았다가 눈썹 위로 둥글게 내려와 끝이 쉼표처럼 맺히고, 좁은 쪽은 귀 쪽으로 넘어감
+  twin: {
+    label: '양갈래 땋은 머리', whorl: [0.05, 0.08, 18], side: 0.56, burn: 0.62, back: 0.62, nape: 0.02, press: 1, extra: ['braids'],
+    // 눈썹 위로 동그랗게 내려온 앞머리에 가운데로 갈라지는 얕은 틈
+    front: (phi) => 0.425 + 0.03 * Math.min(1, phi * phi) - notch(phi, 0.04, 0.1, 0.05),
+  },
+  bun: {
+    label: '동글 똥머리', whorl: [PI, 0.12, 22], relief: 0.018, side: 0.48, burn: 0.6, back: 0.58, nape: 0.02, press: 1.2, extra: ['bun'],
+    // 앞머리까지 모두 정수리로 빗어 올려 이마가 드러나고, 귀 앞 잔머리만 살짝
+    front: (phi) => 0.3 + 0.15 * smooth(0, 0.95, Math.abs(phi)) ** 0.8,
+  },
+  long: {
+    label: '찰랑 긴 생머리', whorl: [0, 0.04, 20], side: 0.64, burn: 0.66, back: 0.7, press: 0.6, wisp: 0.006, extra: ['curtain'],
+    // 가운데 가르마에서 양옆으로 흘러내리는 긴 옆머리, 이마에는 가는 시스루 앞머리
+    front: (phi) => 0.41 + 0.045 * Math.min(1, phi * phi) - notch(phi, -0.3, 0.08, 0.05) - notch(phi, 0.32, 0.08, 0.05),
+  },
+  curly: {
+    label: '뽀글 곱슬 단발', whorl: [PI, 0.05, 26], relief: 0.03, side: 0.64, back: 0.66, press: 0.5, wisp: 0.03, bell: true,
+    // 끝이 동글동글 말린 곱슬 앞머리
+    front: (phi) => 0.415 + 0.03 * Math.min(1, phi * phi) + 0.03 * Math.abs(Math.sin(phi * 6.5)) ** 0.6,
+    // 머리 전체가 붕 뜨고 곱슬 덩어리마다 봉긋봉긋
+    volume: (phi, th) => 0.04 * smooth(0, PI * 0.25, th) + 0.022 * (Math.sin(phi * 9) * Math.sin(th * 15)) ** 2,
+  },
+  twoblock: {
+    label: '투블럭 댄디', whorl: [2.4, 0.12, 15], relief: 0.02, side: 0.4, burn: 0.42, back: 0.5, nape: 0, press: 1.3, flickOut: 0.05,
+    flicks: [[-1.6, 0.35], [1.6, 0.35], [-2.3, 0.3], [2.3, 0.3]],
+    extra: ['undercut'],
+    // 이마를 덮는 무거운 앞머리, 끝은 한쪽으로 살짝 쏠린 가닥
+    front: (phi) => smax(70, 0.39 + 0.02 * smooth(0.8, -0.7, phi),
+      spike(phi, -0.5, 0.46, 0.7, 0.35, 0.05), spike(phi, -0.1, 0.455, 0.7, 0.35, 0.05), spike(phi, 0.3, 0.445, 0.7, 0.35, 0.05)),
+    // 윗머리는 덮개처럼 두툼하게 (옆은 짧게 친 밑머리가 보인다)
+    volume: (phi, th) => 0.05 * gauss(th - PI * 0.25, 0.32),
+  },
+  bowl: {
+    label: '동글 바가지 머리', whorl: [PI, 0.02, 16], relief: 0.016, side: 0.49, back: 0.56, nape: 0.015, press: 0.5, wisp: 0.004,
+    // 눈썹 위에서 일자로 똑 자른 앞머리가 귀 위까지 그대로 이어진다
+    front: (phi) => 0.415 + 0.012 * phi * phi,
+    volume: (phi, th) => 0.035 * gauss(th - PI * 0.3, 0.45),
+  },
+  half: {
+    label: '반묶음 긴머리', whorl: [PI, 0.33, 20], side: 0.6, burn: 0.66, back: 0.68, press: 0.7, wisp: 0.008, extra: ['curtain', 'halftail'],
+    // 커튼뱅: 가운데가 갈라져 이마가 살짝 보이고 옆으로 흘러내림
+    front: (phi) => 0.33 + 0.12 * smooth(0, 0.8, Math.abs(phi - 0.04)) ** 0.7,
+  },
+  spiky: {
+    label: '삐침 머리', whorl: [2.2, 0.12, 14], relief: 0.032, side: 0.47, burn: 0.56, back: 0.6, nape: 0.03, press: 1.3, flickOut: 0.09,
+    flicks: [[-2.5, 0.2], [-1.9, 0.18], [-1.3, 0.14], [1.3, 0.14], [1.9, 0.18], [2.5, 0.2]],
+    // 아래로 뾰족뾰족한 앞머리 가닥
+    front: (phi) => smax(80, 0.37, spike(phi, -0.7, 0.45, 1.1, 1.1, 0.02), spike(phi, -0.35, 0.47, 1.1, 1.1, 0.02),
+      spike(phi, 0, 0.455, 1.1, 1.1, 0.02), spike(phi, 0.35, 0.47, 1.1, 1.1, 0.02), spike(phi, 0.7, 0.45, 1.1, 1.1, 0.02)),
+    // 윗머리는 다발마다 뾰족하게 솟는다
+    volume: (phi, th) => 0.035 * gauss(th - PI * 0.22, 0.3) + 0.035 * Math.max(0, Math.sin(phi * 5 + th * 6)) ** 4 * smooth(0.15, 0.6, th) * (1 - smooth(PI * 0.35, PI * 0.45, th)),
+  },
+  zigzag: {
+    label: '톱니 앞머리 커트', whorl: [PI, 0.06, 16], relief: 0.02, side: 0.47, burn: 0.55, back: 0.58, nape: 0.02, press: 1, wisp: 0.004,
+    // 눈썹 위에서 삐죽삐죽 고르게 잘린 톱니 앞머리 (이마 너비에만)
     front: (phi) => {
-      const part = 0.42;
-      if (phi >= part) return 0.33 + 0.09 * smooth(part, 1.1, phi);
-      return smax(60, 0.33 + 0.15 * smooth(part, -0.25, phi) - 0.06 * smooth(-0.3, -0.95, phi), spike(phi, -0.3, 0.5, 0.35, 1.2, 0.04));
+      const x = phi / 0.26 + 0.5;
+      const tri = 1 - 2 * Math.abs(x - Math.floor(x) - 0.5); // 0~1 삼각파
+      return 0.395 + 0.045 * tri ** 1.3 * (1 - smooth(0.75, 1.0, Math.abs(phi))) + 0.02 * Math.min(1, phi * phi);
     },
-    // 넓은 쪽 윗머리만 봉긋하게
-    volume: (phi, th) => 0.065 * gauss(phi + 0.3, 0.55) * gauss(th - PI * 0.22, 0.3),
+    volume: (phi, th) => 0.03 * gauss(th - PI * 0.25, 0.4),
+  },
+  hime: {
+    label: '일자 공주 생머리', whorl: [PI, 0.03, 20], relief: 0.016, side: 0.66, burn: 0.66, back: 0.7, press: 0.6, wisp: 0.002,
+    extra: ['curtain'], curtain: { flat: true, ph0: 0.95 },
+    // 눈썹 위 일자 앞머리가 관자놀이에서 바로 꺾여 볼 옆으로 곧게 떨어진다
+    front: (phi) => 0.43 + 0.006 * phi * phi + 0.25 * smooth(0.72, 0.95, Math.abs(phi)),
+  },
+  pigtail: {
+    label: '높이 묶은 양갈래', whorl: [0, 0.05, 18], relief: 0.018, side: 0.5, burn: 0.58, back: 0.56, nape: 0.01, press: 1, wisp: 0.004,
+    extra: ['pigtails'],
+    // 이마 위 짧은 톱니 앞머리 (옆·뒤는 위로 빗어 올려 묶었다)
+    front: (phi) => {
+      const x = phi / 0.3 + 0.5;
+      const tri = 1 - 2 * Math.abs(x - Math.floor(x) - 0.5);
+      return 0.37 + 0.04 * tri ** 1.2 * (1 - smooth(0.7, 0.95, Math.abs(phi))) + 0.03 * Math.min(1, phi * phi);
+    },
+  },
+  wave: {
+    label: '가르마 웨이브 단발', whorl: [0, 0.02, 20], relief: 0.024, side: 0.72, back: 0.72, press: 0.4, wisp: 0.012, bell: true,
+    // 가운데 가르마에서 양옆으로 넘어가 볼 옆을 감싼다 (이마가 좁은 역V로 보인다)
+    front: (phi) => 0.31 + 0.15 * smooth(0, 0.75, Math.abs(phi - 0.02)) ** 0.75,
+    // 볼 옆부터 굵게 물결치며 풍성하게 퍼진다
+    volume: (phi, th) => {
+      const low = smooth(PI * 0.3, PI * 0.55, th) * smooth(0.7, 1.3, Math.abs(phi));
+      return 0.06 * low + 0.045 * Math.sin(th * 11 - Math.abs(phi) * 1.5) * low + 0.02 * gauss(th - PI * 0.2, 0.3);
+    },
+  },
+  calm: {
+    label: '차분한 덮은 머리', whorl: [PI, 0.12, 16], relief: 0.014, side: 0.575, burn: 0.62, back: 0.65, nape: 0.035, press: 0.9, wisp: 0.008,
+    // 이마를 부드럽게 덮고 한쪽(캐릭터 오른쪽)으로 살짝 흐르는 앞머리. 끝은 둥글고 고르게 (삐죽한 가닥 없이)
+    front: (phi) => 0.45 + 0.025 * Math.min(1, phi * phi) - 0.02 * smooth(-0.4, 0.8, phi) + 0.008 * Math.sin(phi * 6 + 0.5),
+    // 윗머리는 둥글게 살짝만
+    volume: (phi, th) => 0.025 * gauss(th - PI * 0.25, 0.4),
+  },
+  longwave: {
+    label: '옆가르마 긴 웨이브', whorl: [0.6, 0.1, 18], relief: 0.024, side: 0.66, burn: 0.68, back: 0.7, press: 0.5, wisp: 0.01,
+    extra: ['curtain'], curtain: { wave: true, L: 0.36 },
+    // 캐릭터 오른쪽 옆가르마: 가르마 쪽은 이마가 보이고, 반대쪽으로 비스듬히 넘어가 관자놀이를 덮는다
+    front: (phi) => 0.33 + 0.13 * smooth(0.55, -0.7, phi) + 0.12 * smooth(0.6, 1.0, phi),
+    // 볼 옆부터 굵게 물결치며 풍성하게
+    volume: (phi, th) => {
+      const low = smooth(PI * 0.35, PI * 0.6, th) * smooth(0.7, 1.3, Math.abs(phi));
+      return 0.04 * low + 0.03 * Math.sin(th * 11) * low + 0.03 * gauss(phi - 0.6, 0.35) * gauss(th - PI * 0.18, 0.2);
+    },
+  },
+  neat: {
+    label: '단정한 옆가르마', whorl: [0.7, 0.15, 14], relief: 0.012, side: 0.46, burn: 0.53, back: 0.58, nape: 0.03, press: 1.5, wisp: 0.004,
+    // 가르마(캐릭터 왼쪽)에서 매끈하게 빗어 넘겨, 반대쪽 이마를 비스듬히 둥글게 덮는다
+    front: (phi) => (phi >= 0.55 ? 0.33 + 0.12 * smooth(0.55, 1.15, phi) : 0.33 + 0.115 * smooth(0.55, -0.3, phi) + 0.02 * smooth(-0.5, -1.0, phi)),
+    // 가르마 반대쪽 윗머리만 살짝 봉긋 (넘긴 머리의 두께)
+    volume: (phi, th) => 0.035 * gauss(phi + 0.2, 0.6) * gauss(th - PI * 0.24, 0.25),
+  },
+  mushroom: {
+    label: '동글 버섯 단발', whorl: [PI, 0.03, 18], relief: 0.016, side: 0.68, back: 0.68, press: 0.3, wisp: 0.003, bell: true, curl: 0.075,
+    // 눈썹 위에서 반듯한 일자 앞머리 (틈 없이)
+    front: (phi) => 0.435 + 0.006 * phi * phi,
+    // 귀 높이에서 동그랗게 부풀어 버섯·항아리처럼 둥근 실루엣
+    volume: (phi, th) => 0.035 * smooth(0, PI * 0.3, th) + 0.09 * gauss(th - PI * 0.47, 0.42) * smooth(0.6, 1.3, Math.abs(phi)),
+  },
+  lift: {
+    label: '볼륨 넘긴 머리', whorl: [-0.5, 0.14, 15], relief: 0.02, side: 0.46, burn: 0.54, back: 0.6, nape: 0.03, press: 1.4, wisp: 0.006,
+    // 앞머리를 위·옆으로 넘겨 이마가 살짝 보이고, 앞쪽 가장자리가 둥글게 들린다
+    front: (phi) => 0.35 + 0.05 * smooth(0.1, 0.9, Math.abs(phi)) + 0.025 * smooth(0.5, -0.4, phi),
+    // 이마 위 앞머리가 붕 떠서 볼륨
+    volume: (phi, th) => 0.1 * gauss(th - PI * 0.2, 0.28) * gauss(phi + 0.1, 0.9) + 0.02 * gauss(th - PI * 0.32, 0.2) * gauss(phi, 0.6),
+  },
+  topbun: {
+    label: '일자 앞머리 똥머리', whorl: [PI, 0.04, 22], relief: 0.016, side: 0.5, burn: 0.6, back: 0.56, nape: 0.01, press: 1.2, wisp: 0.003,
+    extra: ['bun'], bun: { th: 0.05, R: 0.08 },
+    // 눈썹 위 반듯한 일자 앞머리 (옆·뒤는 정수리로 빗어 올렸다)
+    // 눈썹 위 반듯한 일자 앞머리 (옆·뒤는 정수리로 빗어 올렸다)
+    front: (phi) => 0.43 + 0.008 * phi * phi + 0.06 * smooth(0.75, 0.95, Math.abs(phi)),
+  },
+  lowtails: {
+    label: '낮게 묶은 양갈래', whorl: [0, 0.04, 18], relief: 0.016, side: 0.6, burn: 0.64, back: 0.64, nape: 0.01, press: 0.8, wisp: 0.004,
+    extra: ['lowtails'],
+    // 일자 앞머리, 옆머리는 귀를 덮고 귀 아래에서 묶인다
+    front: (phi) => 0.43 + 0.01 * phi * phi,
+  },
+  sidebuns: {
+    label: '양쪽 쪽머리', whorl: [0, 0.05, 18], relief: 0.016, side: 0.5, burn: 0.58, back: 0.56, nape: 0.01, press: 1, wisp: 0.004,
+    extra: ['sidebuns'],
+    // 눈썹 위로 둥글게 내린 앞머리
+    front: (phi) => 0.42 + 0.035 * Math.min(1, phi * phi) - 0.012 * Math.cos(phi * 4),
+  },
+  sidebob: {
+    label: '옆가르마 단발', whorl: [0.55, 0.12, 18], relief: 0.016, side: 0.68, back: 0.66, press: 0.5, wisp: 0.004, bell: true, curl: 0.03,
+    // 캐릭터 왼쪽 옆가르마: 가르마 쪽은 이마가 보이고, 앞머리가 반대쪽 눈썹 위까지 비스듬히 매끈하게 덮는다
+    front: (phi) => 0.34 + 0.11 * smooth(0.55, -0.45, phi) + 0.12 * smooth(0.6, 1.0, phi),
+    volume: (phi, th) => 0.02 * gauss(phi + 0.2, 0.7) * gauss(th - PI * 0.22, 0.25),
+  },
+  centerpart: {
+    label: '가운데 가르마 댄디', whorl: [0, 0.02, 16], relief: 0.016, side: 0.5, burn: 0.57, back: 0.6, nape: 0.03, press: 1.3, wisp: 0.005,
+    // 가운데 가르마에서 양쪽으로 둥글게 넘긴 앞머리 (이마 가운데가 역V로 살짝 보인다)
+    front: (phi) => 0.43 + 0.02 * Math.min(1, phi * phi) - notch(phi, 0, 0.32, 0.085),
+    // 가르마 양옆이 둥글게 부푼 볼륨
+    volume: (phi, th) => 0.05 * gauss(Math.abs(phi) - 0.45, 0.35) * gauss(th - PI * 0.27, 0.22),
+  },
+  pompadour: {
+    label: '올려 넘긴 퐁파두르', whorl: [PI, 0.2, 15], relief: 0.018, side: 0.38, burn: 0.44, back: 0.5, nape: 0, press: 1.5, wisp: 0.004,
+    extra: ['undercut'],
+    // 앞머리를 위·뒤로 높게 올려 넘겨 이마가 훤히 드러난다
+    front: (phi) => 0.3 + 0.07 * smooth(0.3, 1.0, Math.abs(phi)),
+    // 이마 위가 높게 솟았다가 뒤로 매끈하게 이어진다
+    volume: (phi, th) => 0.12 * gauss(th - PI * 0.2, 0.2) * gauss(phi, 0.85) + 0.03 * gauss(th - PI * 0.1, 0.3),
   },
 };
 
@@ -354,6 +509,7 @@ function buildHair(head, o, { hairSegs = 720 } = {}, hat = null) {
     sheen: 0.3, sheenRoughness: 0.7, sheenColor: new THREE.Color(0xffffff), side: THREE.DoubleSide,
   });
   const style = HAIRSTYLES[o.hair] ? o.hair : 'side';
+  const extra = HAIRSTYLES[style].extra ?? [];
   const S = HAIRSTYLES[style];
   // 머릿결: 가마(whorl)에서 사방으로 흘러내리는 굵은 다발. 다발 가운데는 도톰하고 다발 사이는 얕은 골이 진다
   // (줄무늬 텍스처가 아니라 곡면 자체의 굴곡이라 빛·툰 명암·외곽선이 결을 따라 생긴다)
@@ -396,7 +552,7 @@ function buildHair(head, o, { hairSegs = 720 } = {}, hat = null) {
   // 머리끝이 내려앉는 높이: 골은 피부에 닿고 다발 가운데는 도톰하게 떠서 끝에도 두께가 보인다
   const hug = (phi, th) => SKIN_HUG + relief * (0.6 + lock(phi, th));
   let g;
-  if (style === 'bob') {
+  if (style === 'bob' || S.bell) {
     // 종 모양: 옆·뒤는 아래로 갈수록 살짝 퍼졌다가(A라인) 턱선에서 안쪽으로 부드럽게 말림(C컬)
     g = shellGrid(hairSegs, Math.round(hairSegs / 11), thetaMax, (phi, _th, t) => {
       const tm = thetaMax(phi);
@@ -414,7 +570,7 @@ function buildHair(head, o, { hairSegs = 720 } = {}, hat = null) {
       const a = ((t - body) / (1 - body)) * PI;
       const k = smooth(0.9, 1.4, Math.abs(phi));
       const s = height(phi, tm) + flare(tm);
-      return surf(phi, tm + 0.03 * Math.sin(a) * k, s + (hug(phi, tm) - s) * (1 - k) - 0.035 * (1 - Math.cos(a)) * k);
+      return surf(phi, tm + 0.03 * Math.sin(a) * k, s + (hug(phi, tm) - s) * (1 - k) - (S.curl ?? 0.035) * (1 - Math.cos(a)) * k);
     });
   } else {
     // 돔: 끝은 피부 쪽으로 부드럽게 내려앉아 앞머리 끝이 이마에 얹힌 듯
@@ -422,24 +578,218 @@ function buildHair(head, o, { hairSegs = 720 } = {}, hat = null) {
       const s = height(phi, th);
       const tm = thetaMax(phi);
       // 삐침 자리는 피부에 내려앉지 않고 끝으로 갈수록 바깥으로 들린다
-      const out = 0.07 * flick(phi) * smooth(tm - PI * 0.09, tm, th);
+      const out = (S.flickOut ?? 0.07) * flick(phi) * smooth(tm - PI * 0.09, tm, th);
       return surf(phi, th, s + (hug(phi, th) + out - s) * smooth(tm - PI * 0.1, tm, th) ** 1.3);
     });
   }
   // 머리 외곽선은 절반 두께: 단발 뒷머리 외곽선이 턱 아래 목선 쪽으로 비치지 않게
   mesh(thetaUV(g), mat, hair, '머리').userData.outlineWidth = BODY_LINE;
   if (style === 'pony') buildPonytail(hair, mat, o);
+  if (extra.includes('halftail')) buildPonytail(hair, mat, o, PI * 0.31, 0.75);
+  if (extra.includes('braids')) buildBraids(hair, mat, o);
+  if (extra.includes('pigtails')) buildPigtails(hair, mat, o, hat);
+  if (extra.includes('bun')) buildBun(hair, mat, o, hat, S.bun);
+  if (extra.includes('lowtails')) buildLowTails(hair, mat, o);
+  if (extra.includes('sidebuns')) for (const s of [-1, 1]) buildBun(hair, mat, o, hat, { phi: s * (hat ? 1.95 : 1.6), th: hat ? 0.58 : 0.3, R: 0.06, tuft: true });
+  if (extra.includes('curtain')) buildCurtain(hair, mat, thetaMax, height, hairSegs, S.curtain);
+  if (extra.includes('undercut')) buildUndercut(hair, mat, o, S.front, hairSegs);
   return hair;
 }
 
+// 모든 정점의 텍스처 세로 좌표를 하나로 (덧붙인 조각이 머리끝 색을 그대로 이어받게: 투톤이면 끝색)
+function flatV(g, v) {
+  const uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setY(i, v);
+  return g;
+}
+const TIP_V = 0.18; // 머리끝 쪽 텍스처 높이
+const tieMat = (o) => new THREE.MeshPhysicalMaterial({ color: o.tie ?? '#ff6b8a', roughness: 0.6, sheen: 0.6, sheenRoughness: 0.6 });
+
+// 양갈래 땋은 머리: 귀 뒤 아래에서 묶어 어깨 쪽으로 늘어지는 통통한 매듭 줄 + 끝 머리끈 + 꽁지
+function buildBraids(hair, mat, o) {
+  const tm = tieMat(o);
+  for (const s of [-1, 1]) {
+    const phi = s * 1.95;
+    const th = PI * 0.6;
+    const sc = capS(phi, th);
+    const braid = new THREE.Group();
+    braid.name = '땋은 머리';
+    braid.position.copy(surf(phi, th, sc)).addScaledVector(surfNormal(phi, th, sc), -0.004);
+    braid.rotation.z = s * 0.22; // 어깨 바깥으로 살짝 벌어짐
+    braid.rotation.x = 0.12;
+    hair.add(braid);
+    const N = 6;
+    let y = 0;
+    for (let k = 0; k < N; k++) {
+      const r = 0.036 - 0.0022 * k;
+      const lobe = mesh(flatV(ellipsoid(r * 1.05, r * 0.95, r * 0.9, 24), TIP_V + 0.25 * (1 - k / N)), mat, braid, '매듭');
+      lobe.position.set(0.006 * (k % 2 ? 1 : -1), y - r * 0.8, 0);
+      lobe.rotation.z = (k % 2 ? 1 : -1) * 0.5; // 엇갈려 꼰 매듭
+      lobe.userData.outlineWidth = BODY_LINE;
+      y -= r * 1.45;
+    }
+    const tie = mesh(new THREE.TorusGeometry(0.017, 0.008, 12, 36).rotateX(PI / 2), tm, braid, '머리끈');
+    tie.position.y = y - 0.004;
+    const tuft = mesh(flatV(lathe([[0.016, 0], [0.024, -0.02], [0.02, -0.04], [0, -0.055]], 24), TIP_V), mat, braid, '꽁지');
+    tuft.position.y = y - 0.006;
+    tuft.userData.outlineWidth = BODY_LINE;
+  }
+}
+
+// 높이 묶은 양갈래: 머리 위쪽 양옆에서 짧게 묶어 바깥으로 뻗은 두 꽁지. 모자를 쓰면 귀 뒤로 내려 묶는다
+function buildPigtails(hair, mat, o, hat) {
+  const tm = tieMat(o);
+  for (const s of [-1, 1]) {
+    const phi = s * (hat ? 1.95 : 1.75);
+    const th = PI * (hat ? 0.55 : 0.3);
+    const sc = capS(phi, th);
+    const tail = new THREE.Group();
+    tail.name = '양갈래';
+    tail.position.copy(surf(phi, th, sc)).addScaledVector(surfNormal(phi, th, sc), 0.004);
+    tail.rotation.z = s * (hat ? 0.5 : 1.15); // 꽁지가 바깥으로 뻗고 끝은 아래로 처진다
+    tail.rotation.x = 0.15;
+    hair.add(tail);
+    const tie = mesh(new THREE.TorusGeometry(0.022, 0.011, 12, 40).rotateX(PI / 2), tm, tail, '머리끈');
+    tie.position.y = -0.004;
+    const L = 0.17;
+    const g = lathe([[0.018, 0.002], [0.034, -0.025], [0.042, -0.06], [0.038, -0.1], [0.026, -0.14], [0.01, -0.162], [0, -L]], 40);
+    const gp = g.attributes.position;
+    for (let k = 0; k < gp.count; k++) {
+      const y = -gp.getY(k) / L;
+      gp.setX(k, gp.getX(k) - s * 0.05 * y * y); // 끝이 아래로 살짝 휘어 처진다
+    }
+    g.computeVertexNormals();
+    mesh(flatV(g, 0.5), mat, tail, '꽁지').userData.outlineWidth = BODY_LINE;
+  }
+}
+
+// 똥머리: 정수리 조금 뒤에 동그랗게 말아 올린 머리 (꼬인 결이 보이게). 모자를 쓰면 뒤통수 아래로 내려 묶는다
+// phi·th(π 배수)·R: 자리·크기 (모자를 쓰면 th 를 뒤통수 아래로) · tuft: 쪽 아래로 짧은 꽁지가 삐져나온다
+function buildBun(hair, mat, o, hat, { phi = PI, th: t0 = 0.14, R: r0 = 0.074, tuft = false } = {}) {
+  const tied = phi === PI && hat; // 정수리 똥머리는 모자를 쓰면 뒤통수 아래로
+  const th = PI * (tied ? 0.6 : t0);
+  const sc = capS(phi, th);
+  const R = tied ? 0.06 : r0;
+  const bun = new THREE.Group();
+  bun.name = '똥머리';
+  const n = surfNormal(phi, th, sc);
+  bun.position.copy(surf(phi, th, sc)).addScaledVector(n, R * 0.62);
+  bun.lookAt(bun.position.clone().add(n));
+  hair.add(bun);
+  const g = ellipsoid(R, R, R * 0.92, 48);
+  const p = g.attributes.position;
+  const q = V();
+  for (let i = 0; i < p.count; i++) {
+    q.fromBufferAttribute(p, i);
+    const az = Math.atan2(q.y, q.x);
+    const h = q.z / R; // 바깥쪽 꼭지 = 1
+    const swirl = Math.abs(Math.sin(az * 3 + h * 5)) ** 0.7; // 소용돌이처럼 꼬인 다발
+    q.multiplyScalar(1 + 0.07 * swirl * (1 - h * h * 0.5));
+    p.setXYZ(i, q.x, q.y, q.z);
+  }
+  g.computeVertexNormals();
+  mesh(flatV(g, 0.55), mat, bun, '똥머리').userData.outlineWidth = BODY_LINE;
+  const tie = mesh(new THREE.TorusGeometry(R * 0.72, 0.01, 12, 48), tieMat(o), bun, '머리끈');
+  tie.position.z = -R * 0.5;
+  if (tuft) {
+    // 쪽 아래로 짧게 삐져나온 꽁지 (월드 아래쪽을 향하게)
+    const t = mesh(flatV(lathe([[0.02, 0], [0.028, -0.02], [0.022, -0.045], [0, -0.07]], 24), TIP_V), mat, hair, '꽁지');
+    t.position.copy(bun.position).add(V(0, -R * 0.85, 0)).addScaledVector(n, -R * 0.2);
+    t.rotation.z = Math.sign(phi) * 0.5;
+    t.userData.outlineWidth = BODY_LINE;
+  }
+}
+
+// 낮게 묶은 양갈래: 귀 아래에서 묶어 동그랗고 짧은 꽁지 둘이 아래로 처진다
+function buildLowTails(hair, mat, o) {
+  const tm = tieMat(o);
+  for (const s of [-1, 1]) {
+    const phi = s * 1.85;
+    const th = PI * 0.66;
+    const sc = capS(phi, th);
+    const tail = new THREE.Group();
+    tail.name = '양갈래';
+    tail.position.copy(surf(phi, th, sc)).addScaledVector(surfNormal(phi, th, sc), 0.004);
+    tail.rotation.z = s * 0.3;
+    hair.add(tail);
+    const tie = mesh(new THREE.TorusGeometry(0.02, 0.01, 12, 40).rotateX(PI / 2), tm, tail, '머리끈');
+    tie.position.y = -0.006;
+    // 통통하게 부풀었다 둥글게 모이는 짧은 꽁지
+    const g = lathe([[0.016, -0.004], [0.034, -0.025], [0.042, -0.05], [0.038, -0.08], [0.024, -0.1], [0.008, -0.112], [0, -0.115]], 40);
+    mesh(flatV(g, TIP_V + 0.1), mat, tail, '꽁지').userData.outlineWidth = BODY_LINE;
+  }
+}
+
+// 긴 생머리 자락: 덮개의 귀 뒤·뒷머리 끝선에서 등까지 곧게 내려온다. 끝은 다발마다 살짝 둥글게
+// flat: 끝을 모두 같은 높이에서 일자로 (공주 머리) · ph0: 얼굴 옆 어디서부터 자락을 내릴지
+// wave: 굵게 물결치며 내려온다 · L: 시작점에서 내려오는 길이
+function buildCurtain(hair, mat, thetaMax, height, hairSegs, { flat = false, ph0 = 1.15, wave = false, L = 0.3 } = {}) {
+  const PH0 = ph0; // 귀 앞쪽 옆머리부터
+  const nU = Math.round((hairSegs / 6) * SEG);
+  const nV = Math.max(4, Math.round(14 * SEG));
+  const pos = [];
+  const uv = [];
+  const idx = [];
+  const top = V();
+  for (let i = 0; i <= nU; i++) {
+    const u = PH0 + ((2 * PI - 2 * PH0) * i) / nU;
+    const phi = u > PI ? u - 2 * PI : u;
+    // 덮개 끝이 피부 쪽으로 말려 들어가기 조금 위에서 시작한다 (이음새가 덮개에 가려지게)
+    const th0 = thetaMax(phi) - PI * 0.09;
+    top.copy(surf(phi, th0, height(phi, th0) - 0.004));
+    const back = smooth(PI * 0.62, PI * 0.95, Math.abs(phi)); // 0: 옆 · 1: 뒤
+    // 끝선: 뒤가 조금 더 길고, 다발마다 둥글게
+    const len = flat ? top.y + 0.36 : L * (0.82 + 0.18 * back) * (1 + 0.05 * Math.abs(Math.sin(phi * 9)) ** 0.5);
+    const ox = Math.sin(phi);
+    const oz = Math.cos(phi);
+    for (let j = 0; j <= nV; j++) {
+      const t = j / nV;
+      // 아래로 곧게 내려가며 몸 쪽으로 조금씩 모인다 (머리가 어깨·등보다 넓다)
+      const w = -0.035 * smooth(0, 1, t) + (wave ? 0.028 * Math.sin(t * PI * 3.2 + 0.4) * smooth(0, 0.15, t) + 0.02 * t : 0);
+      pos.push(top.x + ox * w, top.y - len * t, top.z + oz * w);
+      uv.push(i / nU, TIP_V * (1 - t));
+    }
+  }
+  for (let i = 0; i < nU; i++) {
+    for (let j = 0; j < nV; j++) {
+      const a = i * (nV + 1) + j;
+      const b = (i + 1) * (nV + 1) + j;
+      idx.push(a, a + 1, b, b, a + 1, b + 1);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  mesh(g, mat, hair, '긴 머리').userData.outlineWidth = BODY_LINE;
+}
+
+// 투블럭 밑머리: 옆·뒤를 짧게 쳐서 피부색이 살짝 비치는 얇은 층 (윗머리 덮개 아래로 드러난다)
+function buildUndercut(hair, mat, o, front, hairSegs) {
+  const [root] = String(o.hairColor).split('/');
+  const c = new THREE.Color(root).lerp(new THREE.Color(o.skin ?? '#ffd3b4'), 0.45);
+  const m = mat.clone();
+  m.map = hairTexture(`#${c.getHexString()}`);
+  const tm = (phi) => {
+    const a = Math.abs(phi);
+    // 귀 위로 둘러 가고, 귀 뒤에서 목덜미까지 내려간다 (앞쪽은 윗머리 속에 숨는다)
+    const t = 0.42 + 0.06 * smooth(1.0, 1.4, a) - 0.02 * gauss(a - PI / 2, 0.25) + 0.12 * smooth(1.75, 2.3, a);
+    // 이마 쪽은 앞머리 끝선보다 위에서 멈춘다 (이마를 드러낸 머리에서 밑머리 띠가 이마에 보이지 않게)
+    return PI * Math.min(t, front(phi) - 0.02 + smooth(0.8, 1.25, a));
+  };
+  const g = shellGrid(Math.round(hairSegs / 4), 12, tm, (phi, th) => surf(phi, th, SKIN_HUG + 0.004));
+  mesh(thetaUV(g), m, hair, '밑머리');
+}
+
 // 뒤통수 포니테일: 머리끈 1개 + 매끈한 꼬리 1개 (통통하게 내려오다 S자로 흐르며 끝이 뾰족하게 모임)
-function buildPonytail(hair, mat, o) {
-  const th = PI * 0.4;
+function buildPonytail(hair, mat, o, th = PI * 0.4, size = 1) {
   const sc = capS(PI, th);
   const tail = new THREE.Group();
   tail.name = '포니테일';
   tail.position.copy(surf(PI, th, sc)).addScaledVector(surfNormal(PI, th, sc), 0.006);
   tail.rotation.x = 0.2; // 뒤로 살짝 비스듬히 처짐
+  tail.scale.setScalar(size);
   hair.add(tail);
   // 스크런치: 둘레를 따라 주름이 잡힌 도넛
   const R = 0.03;
@@ -455,7 +805,7 @@ function buildPonytail(hair, mat, o) {
     tp.setXYZ(i, p.x, p.y, p.z);
   }
   tieGeo.rotateX(PI / 2).computeVertexNormals();
-  const tie = mesh(tieGeo, new THREE.MeshPhysicalMaterial({ color: o.tie ?? '#ff6b8a', roughness: 0.6, sheen: 0.6, sheenRoughness: 0.6 }), tail, '머리끈');
+  const tie = mesh(tieGeo, tieMat(o), tail, '머리끈');
   tie.position.y = 0.002;
   const L = 0.36;
   const g = lathe([[0.022, 0.004], [0.042, -0.03], [0.056, -0.09], [0.054, -0.16], [0.042, -0.23], [0.026, -0.29],
@@ -2163,7 +2513,7 @@ function bendWaist(root, hips, torso) {
 // 모자 끝선: 이마 위(front)에서 뒤통수(back)로 내려간다. 포니테일은 묶은 자리 위에서 끝난다
 function hatLine(o, hat, phi) {
   const H = HATS[hat];
-  const back = o.hair === 'pony' ? 0.33 : H.back;
+  const back = o.hair === 'pony' || o.hair === 'half' ? 0.33 : H.back;
   return PI * (H.front + (back - H.front) * smooth(1.0, 2.4, Math.abs(phi)));
 }
 

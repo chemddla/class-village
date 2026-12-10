@@ -1,12 +1,12 @@
 // 조작: 화면 조이스틱(태블릿, 끝까지 밀면 달리기) + 방향키(컴퓨터, 같은 방향 두 번 연타 후 누르고 있으면 달리기. 활쏘기 대결장은 Shift 를 누른 채)
-// Space 회피 구르기(방향키 쪽으로, 안 누르면 정면으로) · C 점프 · Ctrl+1~4 감정 표현 · Q 무기 바꾸기 · R 생활 도구(도끼·곡괭이·낚싯대·잠자리채·삽) 들기 · G 생활 행동(필요한 도구는 알아서 듦) · X 과일나무 흔들기·떨어진 과일 줍기 · V 카메라를 등 뒤로 · I 인벤토리 · B 도감 · Z 공격(꾹 누르면 연속, 활은 누르면 조준·떼면 발사) · A·S·D·F 스킬 칸 (K 스킬 창에서 넣음) · K 스킬 창 · J 퀘스트 창 · 마우스 왼쪽 끌기 시점 돌리기 · 휠 확대/축소
+// Space 회피 구르기(방향키 쪽으로, 안 누르면 정면으로) · C 점프 · Ctrl+1~4 감정 표현 · Q 무기 바꾸기 · R 생활 도구(도끼·곡괭이·낚싯대·잠자리채·삽) 들기 · G 생활 행동(필요한 도구는 알아서 듦) · X 과일나무 흔들기·떨어진 과일 줍기 · V 카메라를 등 뒤로 · I 인벤토리 · B 도감 · Z 공격(꾹 누르면 연속, 활은 누르면 조준·떼면 발사) · A·S·D·F 스킬 칸 (K 스킬 창에서 넣음) · K 스킬 창 · J 퀘스트 창 · M 큰 지도 · 마우스 왼쪽 끌기 시점 돌리기 · 휠 확대/축소
 // 활쏘기 대결장: W·A·S·D(방향키도) 이동 · 마우스로 둘러보기 · 마우스 왼쪽 클릭 쏘기 · Space 점프 · Ctrl 꾹 앉기 · Esc 메뉴
 const JOY_RADIUS = 58; // 손잡이가 움직일 수 있는 최대 거리(px)
 const RUN_AT = 0.8; // 이만큼 이상 밀면 달리기
 
 // 키 → 행동 이름 (화면 버튼은 data-key 로 같은 키를 누른 것처럼 동작)
 const ACTION_KEYS = {
-  KeyC: 'jump', Space: 'dodge', KeyQ: 'tool', KeyR: 'lifeTool', KeyG: 'life', KeyX: 'pick', KeyI: 'inv', KeyB: 'dex', KeyP: 'info', KeyZ: 'attack', KeyV: 'behind', KeyA: 'skill1', KeyS: 'skill2', KeyD: 'skill3', KeyF: 'skill4', KeyK: 'skills', KeyJ: 'quests',
+  KeyC: 'jump', Space: 'dodge', KeyQ: 'tool', KeyR: 'lifeTool', KeyG: 'life', KeyX: 'pick', KeyI: 'inv', KeyB: 'dex', KeyP: 'info', KeyZ: 'attack', KeyV: 'behind', KeyA: 'skill1', KeyS: 'skill2', KeyD: 'skill3', KeyF: 'skill4', KeyK: 'skills', KeyJ: 'quests', KeyM: 'map',
   Digit1: 'emote1', Digit2: 'emote2', Digit3: 'emote3', Digit4: 'emote4',
   Numpad1: 'emote1', Numpad2: 'emote2', Numpad3: 'emote3', Numpad4: 'emote4',
 };

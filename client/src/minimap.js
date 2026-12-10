@@ -1,11 +1,13 @@
 // 우측 하단 미니맵: 섬 전체를 한눈에. 카메라가 보는 쪽이 늘 위로 오게 돌아간다
 import {
+  FIELD_BOSS, DG_ENTRY_GATES,
   WORLD, HALF, COLORS, PLAZA, PLOTS, lakeDist, terrainH, HOUSE_LOTS, HOUSE_LOT, onRoad, BRIDGE, RIVER_HALF_WIDTH, BEACH, islandN, shoreN, riverCenterZ,
   FIELD, FIELD_MAP, FIELD_POND, PORTALS, FIELD_DG_GATE, fieldEdge, inField,
   FOREST_GATHER,
 } from '../../shared/world.js';
 import { ARENA, COVERS, DUEL_SLOT_X, duelSlot } from '../../shared/duel.js';
-import { FOREST_MID, FOREST_MAP, FOREST_WALLS, forestEdge, forestPathDist, forestDepth, FOREST_PATH_HALF, inForest } from '../../shared/forest.js';
+import { FOREST_MID, FOREST_MAP, FOREST_WALLS, forestEdge, forestPathDist, forestDepth, FOREST_PATH_HALF, inForest, FOREST_BOSSES } from '../../shared/forest.js';
+import { DUNGEONS } from '../../shared/dungeon.js';
 
 const RANGE = HALF + 12; // 가운데에서 이만큼(m)까지 보여 줌 (섬 바닷가가 약 HALF + 11m)
 const RES = 320; // 배경 그림 크기 (px)
@@ -149,6 +151,60 @@ function drawArenaBackground() {
   return bg;
 }
 
+// 지도 위 건물·장소 아이콘 (작은 지도는 아이콘만, 큰 지도·크게 키운 작은 지도는 이름도)
+const PLOT_ICON = { board: '📋', shop: '🏪', workshop: '🪑', smithy: '🔨', seed: '🌷', townhall: '🏛️', orchard: '🍎', ranch: '🐄', museum: '🦴',
+  bridgeW: '🌉', bridgeE: '🌉', dock: '⚓', lighthouse: '🗼', salon: '💇', clothes: '👕', pharmacy: '🧪' };
+const gates = (where) => DG_ENTRY_GATES.map((g, i) => ({ x: g.x, z: g.z, icon: DUNGEONS[i].icon ?? '🕳️', name: DUNGEONS[i].name, map: DUNGEONS[i].gate.map })).filter((g) => g.map === where);
+const MARKS = {
+  village: [
+    ...PLOTS.map((p) => ({ x: p.x, z: p.z, icon: PLOT_ICON[p.id] ?? '🏗️', name: p.name.replace(/ 터$/, '') })),
+    { x: PORTALS[0].x, z: PORTALS[0].z, icon: '🌀', name: '들판 포탈' },
+  ],
+  field: [
+    { x: PORTALS[1].x, z: PORTALS[1].z, icon: '🌀', name: '마을 포탈' },
+    ...PORTALS.filter((p) => p.lock === 'forest').map((p) => ({ x: p.x, z: p.z, icon: '🌲', name: '깊은 숲 포탈' })),
+    ...gates('field'),
+    { x: FIELD_BOSS.x, z: FIELD_BOSS.z, icon: '👑', name: '필드 보스' },
+  ],
+  forest: [
+    ...PORTALS.filter((p) => p.to === 2).map((p) => ({ x: p.x, z: p.z, icon: '🌀', name: '들판 포탈' })),
+    ...gates('forest'),
+    ...FOREST_BOSSES.map((b) => ({ x: b.x, z: b.z, icon: '👑', name: '숲 보스' })),
+  ],
+  arena: [],
+};
+const EDGE = { village: '#78bee6', field: '#5f9655', forest: '#466e42', arena: '#7fb865' }; // 배경 그림 밖 (작은 지도가 나를 따라갈 때)
+const TITLE = { village: '🗺️ 마을 지도', field: '🌾 들판 지도', forest: '🌲 깊은 숲 지도', arena: '🏹 대결장 지도' };
+const EMOJI = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+const ZOOM = 48; // 작은 지도: 나를 가운데 두고 이만큼(m)까지 (마을 전체는 큰 지도로)
+
+// 아이콘 하나: 흰 동그라미 위 그림, 또는 그 밑 이름 (이름은 아이콘을 다 그린 뒤에 따로: 이웃 아이콘에 가리지 않게)
+function drawMark(ctx, x, y, m, px, label) {
+  if (label) return drawName(ctx, x, y, m, px);
+  ctx.fillStyle = 'rgba(255, 250, 240, 0.95)';
+  ctx.strokeStyle = '#8a7a66';
+  ctx.lineWidth = Math.max(1, px * 0.08);
+  ctx.beginPath();
+  ctx.arc(x, y, px * 0.68, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `${Math.round(px * 0.82)}px ${EMOJI}`;
+  ctx.fillStyle = '#000';
+  ctx.fillText(m.icon, x, y + px * 0.05);
+}
+function drawName(ctx, x, y, m, px) {
+  ctx.font = `800 ${Math.round(px * 0.56)}px sans-serif`;
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = px * 0.22;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+  const ty = y + px * 0.68 + px * 0.42;
+  ctx.strokeText(m.name, x, ty);
+  ctx.fillStyle = '#4a3b2a';
+  ctx.fillText(m.name, x, ty);
+}
+
 export function createMinimap(canvas) {
   const villageBg = () => {
     const bg = drawBackground();
@@ -162,70 +218,149 @@ export function createMinimap(canvas) {
   };
   // 배경 그림은 만들 때 그리지 않는다 (점 10만 개를 칠하느라 들어올 때 0.1초): 한가할 때 미리 그리고, 그 전에 필요하면 그때 그린다
   const maps = {
-    village: { make: villageBg, x: 0, z: 0, range: RANGE },
-    field: { make: drawFieldBackground, x: FIELD.x, z: FIELD.z, range: FIELD_RANGE },
-    forest: { make: drawForestBackground, x: FOREST_MID.x, z: FOREST_MID.z, range: FOREST_RANGE },
-    arena: { make: drawArenaBackground, x: 0, z: ARENA.z, range: ARENA_RANGE }, // x 는 내가 선 대결장 자리
+    village: { key: 'village', make: villageBg, x: 0, z: 0, range: RANGE },
+    field: { key: 'field', make: drawFieldBackground, x: FIELD.x, z: FIELD.z, range: FIELD_RANGE },
+    forest: { key: 'forest', make: drawForestBackground, x: FOREST_MID.x, z: FOREST_MID.z, range: FOREST_RANGE },
+    arena: { key: 'arena', make: drawArenaBackground, x: 0, z: ARENA.z, range: ARENA_RANGE }, // x 는 내가 선 대결장 자리
   };
   const bgOf = (m) => (m.bg ??= m.make());
   const idle = window.requestIdleCallback ?? setTimeout;
   idle(() => { bgOf(maps.village); idle(() => bgOf(maps.field)); });
   const ctx = canvas.getContext('2d');
+  const mapOf = (x, z) => (inForest(x, z) ? maps.forest : inField(x, z) ? maps.field : maps.village);
 
-  // me: 내 캐릭터, others: 다른 학생 캐릭터 목록, yaw: 카메라 방향
+  // 지도 한 장 그리기: (cx, cz) 를 가운데에 view(m) 까지, yaw 만큼 돌려서. 아이콘·이름은 늘 똑바로 선다
+  function paint(g, W, dpr, map, cx, cz, view, yaw, me, others, party, home, slot, o) {
+    const half = W / 2;
+    const s = W / (view * 2);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = EDGE[map.key];
+    g.fillRect(0, 0, W, W);
+    g.save();
+    g.translate(half, half);
+    g.rotate(yaw); // 화면 위쪽 = 카메라가 보는 쪽 (큰 지도는 북쪽이 위: yaw 0)
+    g.translate((map.x - cx) * s, (map.z - cz) * s);
+    g.drawImage(bgOf(map), -map.range * s, -map.range * s, map.range * 2 * s, map.range * 2 * s);
+    const P = (x, z) => [(x - map.x) * s, (z - map.z) * s];
+    const marks = map.key === 'village' && home > 0 && HOUSE_LOTS[home - 1]
+      ? [...MARKS.village, { x: HOUSE_LOTS[home - 1].x, z: HOUSE_LOTS[home - 1].z, icon: '🏠', name: '우리 집' }] : MARKS[map.key];
+    for (const label of o.labels ? [false, true] : [false]) {
+      for (const m of marks) {
+        const [x, z] = P(m.x, m.z);
+        if (Math.hypot(x + (map.x - cx) * s, z + (map.z - cz) * s) > half - o.px * 0.3) continue; // 지도 밖
+        g.save();
+        g.translate(x, z);
+        g.rotate(-yaw);
+        drawMark(g, 0, 0, m, o.px, label);
+        g.restore();
+      }
+    }
+    const k = o.dot * dpr;
+    g.lineWidth = 1.5 * k;
+    g.strokeStyle = '#fff';
+    for (const c of others) {
+      g.fillStyle = hex(COLORS[c.colorIndex % COLORS.length]);
+      g.beginPath();
+      g.arc(...P(c.x, c.z), 3.5 * k, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+    }
+    g.strokeStyle = '#ffc531';
+    g.lineWidth = 2.5 * k;
+    for (const c of party) {
+      if (slot >= 0 || mapOf(c.x, c.z) !== map) continue;
+      g.fillStyle = hex(COLORS[c.colorIndex % COLORS.length]);
+      g.beginPath();
+      g.arc(...P(c.x, c.z), 5 * k, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+    }
+    g.lineWidth = 1.5 * k;
+    g.strokeStyle = '#fff';
+    if (me) {
+      // 나: 바라보는 쪽을 가리키는 화살표
+      g.translate(...P(me.x, me.z));
+      g.rotate(-me.targetRot);
+      g.fillStyle = '#e8463c';
+      g.beginPath();
+      g.moveTo(0, 7 * k);
+      g.lineTo(4.5 * k, -4 * k);
+      g.lineTo(0, -1.5 * k);
+      g.lineTo(-4.5 * k, -4 * k);
+      g.closePath();
+      g.fill();
+      g.stroke();
+    }
+    g.restore();
+  }
+
+  // ── 큰 지도 창: 작은 지도를 누르거나 M 키. 북쪽이 위, 지금 있는 곳(마을·들판·깊은 숲·대결장) 전체 ──
+  const big = document.createElement('div');
+  big.id = 'bigmap';
+  big.className = 'hidden';
+  big.innerHTML = '<div class="bigmap-card"><div class="bigmap-head"><b></b><span><button type="button" data-zoom="-1" aria-label="멀리">－</button><button type="button" data-zoom="1" aria-label="가까이">＋</button><button type="button" data-close aria-label="닫기">✕</button></span></div><canvas></canvas><p>🔺 나 · ● 친구 · ＋－ 로 가까이·멀리 · M 키나 바깥을 누르면 닫혀요</p></div>';
+  document.body.append(big);
+  const bigCanvas = big.querySelector('canvas');
+  const bigCtx = bigCanvas.getContext('2d');
+  const isOpen = () => !big.classList.contains('hidden');
+  let last = null; // 마지막으로 그린 것 (창을 열자마자 그리려고)
+  let zoom = 1; // 큰 지도 확대 (1 = 전체 · 2·3 = 나를 가운데 두고 가까이). 마을은 건물이 광장에 모여 있어 2 로 연다
+  const ZOOMS = [1, 2, 3];
+  function paintBig() {
+    if (!last) return;
+    const [me, others, , party, home] = last;
+    const { map, slot } = pick(me);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const size = bigCanvas.clientWidth;
+    if (bigCanvas.width !== Math.round(size * dpr)) bigCanvas.width = bigCanvas.height = Math.round(size * dpr);
+    big.querySelector('b').textContent = TITLE[map.key];
+    const px = Math.max(16, Math.min(26, size * 0.034)) * dpr;
+    const view = map.range / zoom;
+    const near = (c, m) => Math.max(m - (map.range - view), Math.min(m + (map.range - view), c)); // 지도 밖이 보이지 않게
+    const cx = me ? near(me.x, map.x) : map.x;
+    const cz = me ? near(me.z, map.z) : map.z;
+    paint(bigCtx, bigCanvas.width, dpr, map, cx, cz, view, 0, me, others, party, home, slot, { px, labels: true, dot: 1.5 });
+  }
+  function setBig(on) {
+    if (on && canvas.classList.contains('hidden')) return; // 작은 지도가 숨은 곳(던전·집 안)에서는 열지 않는다
+    if (on && !isOpen()) zoom = pick(last?.[0]).map.key === 'village' ? 2 : 1;
+    big.classList.toggle('hidden', !on);
+    if (on) paintBig();
+  }
+  canvas.addEventListener('click', () => setBig(true));
+  big.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b?.dataset.zoom) { zoom = ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + Number(b.dataset.zoom)))]; paintBig(); return; }
+    if (e.target === big || b) setBig(false);
+  });
+  bigCanvas.addEventListener('wheel', (e) => { // 마우스 휠로도 확대·축소
+    e.preventDefault();
+    zoom = ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + (e.deltaY < 0 ? 1 : -1)))];
+    paintBig();
+  }, { passive: false });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) setBig(false); });
+  new MutationObserver(() => { if (canvas.classList.contains('hidden')) setBig(false); }).observe(canvas, { attributes: true, attributeFilter: ['class'] });
+
+  function pick(me) {
+    const slot = me ? duelSlot(me.x, me.z) : -1;
+    if (slot >= 0) maps.arena.x = DUEL_SLOT_X[slot];
+    return { slot, map: slot >= 0 ? maps.arena : me ? mapOf(me.x, me.z) : maps.village };
+  }
+
+  // me: 내 캐릭터, others: 다른 학생 캐릭터 목록, yaw: 카메라 방향, home: 내 집 터 번호 (0 이면 없음)
   // party: 같은 파티 친구 [{ x, z, colorIndex }] (멀리 있어도 서버가 알려 준 자리. 같은 맵에 있을 때만 금테 두른 큰 점으로)
-  function draw(me, others, yaw, party = []) {
+  function draw(me, others, yaw, party = [], home = 0) {
+    last = [me, others, yaw, party, home];
     const size = canvas.clientWidth;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     if (canvas.width !== Math.round(size * dpr)) canvas.width = canvas.height = Math.round(size * dpr);
-    const half = canvas.width / 2;
-    const slot = me ? duelSlot(me.x, me.z) : -1;
-    if (slot >= 0) maps.arena.x = DUEL_SLOT_X[slot];
-    const map = slot >= 0 ? maps.arena : me && inForest(me.x, me.z) ? maps.forest : me && inField(me.x, me.z) ? maps.field : maps.village;
-    const s = canvas.width / (map.range * 2);
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.save();
-    ctx.translate(half, half);
-    ctx.rotate(yaw); // 화면 위쪽 = 카메라가 보는 쪽
-    ctx.drawImage(bgOf(map), -half, -half, canvas.width, canvas.height);
-    ctx.lineWidth = 1.5 * dpr;
-    ctx.strokeStyle = '#fff';
-    for (const c of others) {
-      ctx.fillStyle = hex(COLORS[c.colorIndex % COLORS.length]);
-      ctx.beginPath();
-      ctx.arc((c.x - map.x) * s, (c.z - map.z) * s, 3.5 * dpr, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    }
-    const mapOf = (x, z) => (inForest(x, z) ? maps.forest : inField(x, z) ? maps.field : maps.village);
-    ctx.strokeStyle = '#ffc531';
-    ctx.lineWidth = 2.5 * dpr;
-    for (const c of party) {
-      if (slot >= 0 || mapOf(c.x, c.z) !== map) continue;
-      ctx.fillStyle = hex(COLORS[c.colorIndex % COLORS.length]);
-      ctx.beginPath();
-      ctx.arc((c.x - map.x) * s, (c.z - map.z) * s, 5 * dpr, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    }
-    ctx.lineWidth = 1.5 * dpr;
-    ctx.strokeStyle = '#fff';
-    if (me) {
-      // 나: 바라보는 쪽을 가리키는 화살표
-      ctx.translate((me.x - map.x) * s, (me.z - map.z) * s);
-      ctx.rotate(-me.targetRot);
-      ctx.fillStyle = '#e8463c';
-      ctx.beginPath();
-      ctx.moveTo(0, 7 * dpr);
-      ctx.lineTo(4.5 * dpr, -4 * dpr);
-      ctx.lineTo(0, -1.5 * dpr);
-      ctx.lineTo(-4.5 * dpr, -4 * dpr);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    }
-    ctx.restore();
+    const { map, slot } = pick(me);
+    // 작은 지도: 대결장은 전체, 그 밖은 나를 가운데 두고 가까이 (아이콘이 알아보이게). 크게 키우면 이름도
+    const follow = slot < 0 && me;
+    const px = Math.max(13, Math.min(22, size * 0.1)) * dpr;
+    paint(ctx, canvas.width, dpr, map, follow ? me.x : map.x, follow ? me.z : map.z, follow ? Math.min(map.range, ZOOM) : map.range, yaw,
+      me, others, party, home, slot, { px, labels: size >= 180, dot: 1 });
+    if (isOpen()) paintBig();
   }
-  return { draw };
+  return { draw, toggleBig: () => setBig(!isOpen()) };
 }

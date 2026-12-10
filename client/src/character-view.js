@@ -153,7 +153,7 @@ const SKINS = [
   { skin: '#e3ad84', nose: '#d4785a' },
   { skin: '#a8714f', nose: '#86492f' },
 ];
-const HAIR_COLORS = ['#3a2a22', '#a65a2e', '#e4b660', '#d9604a', '#6b8fd6', '#f2a5c0'];
+const HAIR_COLORS = ['#3a2a22', '#a65a2e', '#e4b660', '#d9604a', '#6b8fd6', '#f2a5c0', '#f7a8c8', '#8fd0f0', '#b48ee0', '#86d6bf', '#d7dbe2', '#3a2a22/#f08aa0', '#2f2622/#86d6bf', '#d7dbe2/#9b86c9'];
 const TOP_COLORS = ['#ffffff', '#f28aa0', '#8cc7f0', '#9ad48a', '#f7d36b', '#b59af0'];
 const BOTTOM_COLORS = ['#3f5f8f', '#fff3dc', '#4a4a52', '#c96b5a', '#7fb9a8', '#e7c39b'];
 const ACCESSORIES = { crown: '꽃 화관', glasses: '둥근 안경', backpack: '백팩' };
@@ -261,7 +261,7 @@ for (const [k, e] of Object.entries(EYE_STYLES)) {
 }
 SKINS.forEach((s, i) => button($('skin'), { label: `피부색 ${i + 1}`, color: s.skin, onClick: () => villager.set(s), isOn: () => o.skin === s.skin }));
 for (const [id, key, list] of [['hairColor', 'hairColor', HAIR_COLORS], ['top-color', 'top', TOP_COLORS], ['bottomColor', 'bottomColor', BOTTOM_COLORS]]) {
-  list.forEach((c) => button($(id), { label: c, color: c, onClick: () => villager.set({ [key]: c }), isOn: () => o[key] === c }));
+  list.forEach((c) => button($(id), { label: c, color: c.includes('/') ? `linear-gradient(${c.split('/').join(',')})` : c, onClick: () => villager.set({ [key]: c }), isOn: () => o[key] === c }));
 }
 for (const [k, f] of Object.entries(OUTFITS)) {
   button($('outfit'), { label: f.label, onClick: () => villager.set({ outfit: k }), isOn: () => (o.outfit ?? 'tee') === k });
