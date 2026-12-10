@@ -16,7 +16,7 @@ import { HOUSE_ITEMS, TREES, nearLot, houseSolid, newHome, roomAt, roomBlocked, 
 import { CLOTH_BY_ID, clothesDay, clothesStock, clothList, wearLook, origList } from '../../shared/clothes.js';
 import { createClothesView, renderMannequin, renderFitting, renderWardrobe } from './clothes.js';
 import { createSalonView, createSalonQuiz } from './salon.js';
-import { ownList, SHOP_REACH, SHOP_COUNTER, WORKBENCH, GOOD_BY_ID, RECIPE_BY_ID, itemName, bagRoom, bagSlots, bagUsed, fullText, BAG_INF } from '../../shared/shop.js';
+import { ownList, SHOP_REACH, SHOP_COUNTER, WORKBENCH, GOOD_BY_ID, RECIPE_BY_ID, itemName, bagRoom, bagSlots, bagUsed, fullText, BAG_INF, BAG_TIP } from '../../shared/shop.js';
 import { LOOT, LOOT_BY_ID, dgBoxDiff, dgBoxOf, DG_BOX, DG_BOXES } from '../../shared/loot.js';
 import { buildVillage, fishModel, bugModel, treePerch, SEASON, CLOUD_MAT } from './village.js';
 import { buildField } from './field.js';
@@ -4652,12 +4652,12 @@ function attach(r) {
   });
   r.onMessage('dgBox', ([kind, item, n, money, xp, bk = 0]) => {
     const B = DG_BOXES[bk] ?? DG_BOX;
-    if (kind === 'full') { toast(`${B.icon} 가방이 꽉 차서 보상 상자를 열 수 없어요`); return; }
+    if (kind === 'full') { toast(`${B.icon} 가방이 꽉 차서 보상 상자를 열 수 없어요. ${BAG_TIP}`); return; }
     toast(`${B.icon} ${B.name}를 열었어요! ${itemName(item)} ${n}개 · ${money}C · 경험치 +${xp}`);
     FX.burst('star', 24, me.x, 0.6, me.z, { spread: Math.PI, power: 1.5 });
   });
   r.onMessage('gift', ([kind, item, n, tier = 0]) => {
-    if (kind === 'full') { toast('🎁 가방이 꽉 차서 선물 상자를 열 수 없어요'); return; }
+    if (kind === 'full') { toast(`🎁 가방이 꽉 차서 선물 상자를 열 수 없어요. ${BAG_TIP}`); return; }
     const box = GIFT_TIERS[tier]?.name ?? '선물 상자';
     const icon = tier >= 3 ? '🌟' : tier >= 2 ? '💜' : '🎁';
     if (kind === 'money') toast(`${icon} ${box}를 열었더니 ${n}C가 들어 있었어요!`);
@@ -4721,7 +4721,7 @@ function attach(r) {
   // 눈사람 완성: [선물 id ('' = 가방이 꽉 차 못 받음), 몇 번째, 함께 만든 친구]
   r.onMessage('snowDone', ([id, n, friend]) => {
     const g = SNOW_GOOD_BY_ID[id];
-    const gift = g ? `🎁 ${g.icon} ${eul(g.name)} 받았어요! ${g.kind === 'cloth' ? '집 옷장에서 입어 봐요' : '가방에 넣었어요. 집에 놓아 봐요'}` : '🎁 가방이 꽉 차서 선물을 못 받았어요';
+    const gift = g ? `🎁 ${g.icon} ${eul(g.name)} 받았어요! ${g.kind === 'cloth' ? '집 옷장에서 입어 봐요' : '가방에 넣었어요. 집에 놓아 봐요'}` : `🎁 가방이 꽉 차서 선물을 못 받았어요. ${BAG_TIP}`;
     toast(`⛄ ${friend ? `${friend}와(과) 함께 ` : ''}눈사람 완성! (${n}번째) ${gift}`);
     if (local.actLeft <= 0) startAct(ANIM.CHEER);
   });
@@ -4899,7 +4899,7 @@ function attach(r) {
   r.onMessage('woodRest', () => toast('이 나무의 목재는 다 얻었어요. 다른 나무를 찍어 봐요'));
   r.onMessage('netResult', (m) => {
     if (local.netCaught) { village.bugs.hide(local.netCaught, false); local.netCaught = null; } // 그물에 걸린 줄 알았는데 서버는 놓쳤다고
-    if (m.full) toast('가방이 꽉 찼어요. 안 쓰는 물건을 팔거나 버려 볼까요?');
+    if (m.full) toast(`가방이 꽉 찼어요. ${BAG_TIP}`);
     else if (m.scared) toast('앗, 놓쳤어요! 곤충이 놀라 날아갔어요');
     else if (m.near) toast('아까워요! 곤충을 바라보고 더 가까이에서 G를 눌러요');
   });
@@ -4931,7 +4931,7 @@ function attach(r) {
     if (!local.fishing) return;
     endFishing(true);
     local.actLeft = 0;
-    toast(why === 'full' ? '가방이 꽉 찼어요. 안 쓰는 물건을 팔거나 버려 볼까요?'
+    toast(why === 'full' ? `가방이 꽉 찼어요. ${BAG_TIP}`
       : why === 'early' ? '앗, 너무 빨랐어요! 물고기가 놀라 도망갔어요 (찌가 쏙 들어갈 때 G)'
         : '놓쳤어요… 찌가 쏙 들어가고 ❗가 뜨면 바로 G!');
   });

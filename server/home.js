@@ -11,7 +11,7 @@
 //                homeSync: [집 터, 이름, home] (모두에게) · homeNo: 못 한 까닭 · shopNo: 만들기를 못 한 까닭
 import { fromCm, toCm, BAG_MAX, FURN_BENCH, HOUSE_LOTS, mergeLook, cleanLook, SALON_PRICE, salonHair } from '../shared/world.js';
 import { CLOTH_BY_ID, SLOTS, clothesDay, clothesStock, clothList, wearLook, origList, slotLook, wornId, ORIG } from '../shared/clothes.js';
-import { SHOP_REACH, MONEY_MAX, bagRoom, bagUsed, bagSlots, fullText } from '../shared/shop.js';
+import { SHOP_REACH, MONEY_MAX, bagRoom, bagUsed, bagSlots, fullText, BAG_TIP } from '../shared/shop.js';
 import { pickMat, buildLevel } from '../shared/ages.js';
 import { cannotUpHouse, upHouse, houseUpPrice, HOUSE_UP, HOUSE_ITEMS, HOME_QUESTS, HOME_QUEST_XP, homeQuestsNew, CRAFT_MAX, cannotCraft, craftCost, craftPrice, cleanHome, lotOk, nearLot, putPart, takePart, putRoof, takeRoof, putTrim, putFurn, takeFurn, roomAt, roomBlocked, doors, cellAt, SALON_LOT, salonChairNear, CLOTHES_LOT, VISITS, visitOf, inFitting, nearFurn } from '../shared/house.js';
 import * as classes from './classes.js';
@@ -125,10 +125,10 @@ export function setupHome(room) {
     if (r.err) return no(r.err);
     const use = r.use ?? {};
     for (const [id, k] of Object.entries(use)) if ((p.bag.get(id) ?? 0) < k) return no('가방에 그 부품이 없어요. 먼저 만들어 와요');
-    for (const [id, k] of Object.entries(r.back)) if ((p.bag.get(id) ?? 0) - (use[id] ?? 0) + k > BAG_MAX) return no('가방이 꽉 차서 돌려받을 수 없어요. 가방을 조금 비워 봐요');
+    for (const [id, k] of Object.entries(r.back)) if ((p.bag.get(id) ?? 0) - (use[id] ?? 0) + k > BAG_MAX) return no(`가방이 꽉 차서 돌려받을 수 없어요. ${BAG_TIP}`);
     const left = (id) => (p.bag.get(id) ?? 0) - (use[id] ?? 0);
     const kinds = bagUsed(p.bag) - Object.keys(use).filter((id) => p.bag.get(id) > 0 && left(id) <= 0).length + Object.keys(r.back).filter((id) => left(id) <= 0).length;
-    if (kinds > bagSlots(p.bl)) return no('가방 칸이 다 차서 돌려받을 수 없어요. 가방을 조금 비워 봐요');
+    if (kinds > bagSlots(p.bl)) return no(`가방 칸이 다 차서 돌려받을 수 없어요. ${BAG_TIP}`);
     for (const [id, k] of Object.entries(use)) { const left = p.bag.get(id) - k; if (left > 0) p.bag.set(id, left); else p.bag.delete(id); }
     for (const [id, k] of Object.entries(r.back)) p.bag.set(id, (p.bag.get(id) ?? 0) + k);
     Object.assign(w.home, h); // room.homes 와 같은 물건이라 함께 바뀐다

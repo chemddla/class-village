@@ -104,7 +104,9 @@ export function bagRoom(bag, id, bl = 0) {
   return Math.max(0, BAG_MAX - have);
 }
 // 가득 찬 까닭 (칸이 모자란지, 그 종류가 BAG_MAX 인지)
-export const fullText = (bag, id, name = '이것') => ((bag.get(id) ?? 0) > 0 ? `가방에 ${name}이(가) 가득 찼어요` : '가방 칸이 다 찼어요. 작업장에서 가방을 만들면 칸이 늘어요');
+// 가방이 찼을 때 붙이는 안내: 마을 창고에 맡기거나 가방을 업그레이드
+export const BAG_TIP = '광장 마을 창고에 맡기거나, 작업장에서 가방을 업그레이드해 봐요';
+export const fullText = (bag, id, name = '이것') => `${(bag.get(id) ?? 0) > 0 ? `가방에 ${name}이(가) 가득 찼어요` : '가방 칸이 다 찼어요'}. ${BAG_TIP}`;
 // 이름 뒤에 받침에 맞는 '이/가' (목재가 · 돌멩이가 · 원목이)
 const iga = (name) => { const c = name.charCodeAt(name.length - 1) - 0xac00; return `${name}${c >= 0 && c <= 11171 && c % 28 ? '이' : '가'}`; };
 // 이름 뒤에 받침에 맞는 '을/를' (돌 삽을 · 돌 도끼를)
