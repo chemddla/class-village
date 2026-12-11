@@ -889,3 +889,8 @@ body:has(#burger-game:not(.hidden)) #toast { z-index: 60; } /* 주방 화면 위
 .bg-pack.here { background: #dff1ff; color: #24689a; }
 .bg-pack.togo { background: #ffe9cc; color: #a35a12; }
 .bg-box.plate { border-style: solid; border-radius: 50%; background: radial-gradient(#fff 60%, #e7dccb 62%, #fff 72%); border-color: #d9cdb8; }
+/* 내 정보: 속성 내성은 두 줄로 나란히 */
+.info-resist { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; }
+/* 내 정보: 간단히 ↔ 세부정보 단추 */
+#info-panel .info-more { display: block; width: 100%; margin: 10px 0 0; padding: 6px 0; border: 0; border-radius: 10px; background: #f3e7d2; color: #7a5a2e; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+#info-panel .info-more:hover { background: #ecdcc0; }

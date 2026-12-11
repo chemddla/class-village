@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { FOREST_MOBS, forestZone } from './forest.js';
 import { MON_SKILLS, SKILL_WARN } from './monskill.js';
+import { ELEMENTS } from './world.js';
 
 const zoneOf = {};
 for (const m of FOREST_MOBS) zoneOf[m.kind] = Math.min(zoneOf[m.kind] ?? 9, forestZone(m.x, m.z));
@@ -13,6 +14,7 @@ for (const [kind, zi] of Object.entries(zoneOf)) {
   assert.ok(S.mul > 0 && S.mul <= 1.6, `${kind} 아픔 배수 ${S.mul} (보스보다 약하게)`);
   assert.ok(S.cool >= 7 && S.cool <= 12, `${kind} 쿨 ${S.cool}초`);
   assert.ok(S.name && S.icon, `${kind} 이름`);
+  assert.ok(ELEMENTS[S.el], `${kind} 스킬 속성 ${S.el}`);
 }
 assert.ok(Object.keys(MON_SKILLS).every((k) => k in zoneOf), '숲 몬스터가 아닌 스킬 없음');
 console.log('monskill.check: ok');

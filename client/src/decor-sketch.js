@@ -71,7 +71,7 @@ addEventListener('resize', resize); resize();
 setLampLight(night ? 1 : 0);
 // ?plaza&night: 광장 가로등 자리에 넷을 세워 둘레 의자가 실제로 밝아지는지 본다 (게임과 같은 createDecorView)
 const lampView = plaza && night ? createDecorView(scene) : null;
-lampView?.update({ pL1: ['lamp_torch'], pL2: ['lamp_lantern'], pL3: ['lamp_firefly'], pL4: ['lamp_shiny'] });
+lampView?.update({ pL1: ['lamp_torch'], pL2: ['lamp_lantern'], pL3: ['lamp_firefly'], pL4: ['lamp_shiny'], pC: ['campfire'] }); // 가운데 모닥불도 둘레를 밝힌다
 renderer.setAnimationLoop(() => {
   controls.update();
   TIME.value = performance.now() / 1000;

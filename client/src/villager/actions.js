@@ -91,6 +91,8 @@ function stride(P, ph, swing, bend, lift) {
   P['pelvis.py'] = low - 0.2;
 }
 
+// 플레임볼 동작 시간(초): 지팡이를 다 드는 때 · 기를 다 모은 때 · 찔러 쏘는 때 · 끝 (main.js 가 모으는 동안 방향키로 돌아서기·빛줄기에 쓴다)
+export const FLAMEBALL_T = { raise: 0.27, charge: 1.9, fire: 2.07, end: 2.6 };
 export const ACTIONS = {
   idle(t, P) {
     const b = Math.sin(t * 2.2);
@@ -2405,6 +2407,25 @@ Object.assign(ACTIONS, {
     fn(u, P, fx) {
       ACTIONS.staffBolt.fn(u, P, fx);
       fx.charge = u < 0.76 ? 0.9 * sm(u, 0.25, 0.6) : 0; // 지팡이 끝에 모이는 구체 (날아가는 볼과 같은 자리)
+      fx.fire = true;
+    },
+  },
+  // 플레임볼(화염술사 2차 액티브): 같은 몸짓을 더 천천히, 불꽃 스태프 끝에 더 큰 화염 구체를 모았다가 찔러 날린다
+  //   드는 것·찌르는 것은 마법 볼 빠르기 그대로, 든 자세로 기를 모으는 동안만 길게 (FLAMEBALL_T 초: 들기 · 모으기 끝 · 쏘기 · 끝)
+  staffFlameball: {
+    duration: FLAMEBALL_T.end, hitAt: FLAMEBALL_T.fire / FLAMEBALL_T.end, equip: 'flameStaff',
+    fn(u, P, fx, sec) {
+      const T = FLAMEBALL_T, t = u * T.end;
+      // 진짜 시간 → 마법 볼 동작의 u: 들기 0~0.28 · 모으기 0.28~0.58 (길게 늘임) · 찌르기 0.58~0.76 · 돌아오기 0.76~1
+      const b = t < T.raise ? 0.28 * t / T.raise
+        : t < T.charge ? 0.28 + 0.3 * (t - T.raise) / (T.charge - T.raise)
+          : t < T.fire ? 0.58 + 0.18 * (t - T.charge) / (T.fire - T.charge)
+            : 0.76 + 0.24 * (t - T.fire) / (T.end - T.fire);
+      ACTIONS.staffBolt.fn(b, P, fx);
+      const k = sm(t, T.raise, T.charge); // 모은 만큼 (0~1)
+      if (t > T.raise && t < T.charge) { P['shoulderR.rx'] += Math.sin(t * 70) * 0.04 * k; P['spine.rx'] += Math.sin(t * 53) * 0.015 * k; } // 모을수록 부르르
+      fx.glow = t < T.charge ? 0.6 + 2 * k : fx.glow;
+      fx.charge = t < T.fire ? 0.3 + 1.5 * k : 0; // 끝에 모이는 구체가 파이어볼보다 크게 부푼다
       fx.fire = true;
     },
   },

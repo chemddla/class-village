@@ -73,6 +73,7 @@ export const ANIM = {
   CROUCH: 79, CROUCH_WALK: 80, // 활쏘기 대결 앉기 (Ctrl 을 꾹): 한쪽 무릎 꿇기 · 쪼그려 걷기 (몸이 낮아져 엄폐물 뒤에 숨는다. 맞는 곳도 그린 몸 그대로 낮아진다)
   GALE: 87, // 질풍베기 (도적 Lv 20 스킬): 몸을 낮춰 앞으로 쏜살같이 내달리며 단검으로 베고 지나간다 (몬스터를 뚫고 지나간다)
   FIREBALL: 86, // 파이어볼 (마법사 Lv 20 스킬): 지팡이를 들어 화염 구체를 모았다가 찔러 날린다
+  FLAMEBALL: 128, // 플레임볼 (화염술사 2차 액티브): 불꽃 스태프 끝에 큰 화염 구체를 더 오래 모았다가 찔러 날린다
   VOLLEY: 85, // 연사 (궁수 Lv 20 스킬): 활을 겨눈 채 시위를 세 번 빠르게 당겼다 놓아 화살 세 발을 잇달아 쏜다
   WHIRL: 84, // 회전베기 (전사 Lv 20 스킬): 목검을 옆으로 쭉 뻗고 팽이처럼 세 바퀴 돌며 둘레를 여러 번 벤다
   TALK: 88, NOD: 89, // 고양이끼리 이야기: 손짓하며 말하기 · 두 손을 모으고 고개를 끄덕이며 듣기
@@ -90,7 +91,7 @@ export const ANIM = {
 };
 export const ANIM_MAX = Math.max(...Object.values(ANIM));
 // 손에 드는 도구 (번호로 주고받음). 맨손은 채집
-export const TOOLS = ['none', 'axe', 'rod', 'club', 'woodSword', 'bow', 'net', 'staff', 'dagger', 'shovel', 'pickaxe', 'can', 'slingshot', 'knightSword', 'twinSword', 'greatSword', 'longBow', 'crossbow']; // slingshot: 새총(선물 풍선 맞히기), can: 물뿌리개, net: 잠자리채(+ 왼손 채집통), dagger: 나무 단검, shovel: 삽, pickaxe: 곡괭이
+export const TOOLS = ['none', 'axe', 'rod', 'club', 'woodSword', 'bow', 'net', 'staff', 'dagger', 'shovel', 'pickaxe', 'can', 'slingshot', 'knightSword', 'twinSword', 'greatSword', 'longBow', 'crossbow', 'flameStaff']; // flameStaff: 불꽃 스태프(화염술사) · slingshot: 새총(선물 풍선 맞히기), can: 물뿌리개, net: 잠자리채(+ 왼손 채집통), dagger: 나무 단검, shovel: 삽, pickaxe: 곡괭이
 // 활: 화살통에 넣고 다니는 화살 최대 개수 · 날아가는 빠르기(m/초) · 날아가는 거리(m)
 // 석궁 볼트: 화살과 따로 세는 석궁 전용 탄 (작업대에서 만든다). max 볼트통 · test 시험 명령(/cross)으로 넣어 주는 수
 export const BOLTS = { max: 60, test: 100 };
@@ -157,13 +158,27 @@ export const STAT_NAMES = { str: '힘', dex: '민첩', int: '지능', luk: '운'
 export const JOB_LEVEL = 10;
 // def: 레벨마다 오르는 방어력 (몸으로 부딪히는 전사가 가장 많이, 멀리서 싸우는 마법사가 가장 적게)
 // spread: 피해 흔들림 범위 ±(궁수는 정확해서 고르게, 전사는 묵직하게 꾸준히, 마법사는 마력이 들쭉날쭉, 도적은 급소를 노려 크게 들쭉날쭉)
+// res: 레벨마다 오르는 속성 내성 (모든 속성에 같게, 0.005 = 0.5%). 마력을 다루는 마법사가 가장 많이, 몸으로 버티는 전사는 방어력 대신 가장 적게
+// eatk: 레벨마다 오르는 속성 공격력 (모든 속성에 같게, 0.005 = +0.5%). 마력을 다루는 마법사가 가장 많이
 export const JOBS = {
-  '': { name: '모험가', weapon: 'club', def: 1, spread: 0.15 },
-  warrior: { name: '전사', main: 'str', sub: 'dex', weapon: 'woodSword', def: 2, spread: 0.1 },
-  archer: { name: '궁수', main: 'dex', sub: 'luk', weapon: 'bow', def: 0.8, spread: 0.06 },
-  mage: { name: '마법사', main: 'int', sub: 'luk', weapon: 'staff', def: 0.6, spread: 0.2 },
-  thief: { name: '도적', main: 'luk', sub: 'dex', weapon: 'dagger', def: 1.2, spread: 0.3 },
+  '': { name: '모험가', weapon: 'club', def: 1, spread: 0.15, res: 0.002, eatk: 0.003 },
+  warrior: { name: '전사', main: 'str', sub: 'dex', weapon: 'woodSword', def: 2, spread: 0.1, res: 0.002, eatk: 0.003 },
+  archer: { name: '궁수', main: 'dex', sub: 'luk', weapon: 'bow', def: 0.8, spread: 0.06, res: 0.003, eatk: 0.003 },
+  mage: { name: '마법사', main: 'int', sub: 'luk', weapon: 'staff', def: 0.6, spread: 0.2, res: 0.005, eatk: 0.005 },
+  thief: { name: '도적', main: 'luk', sub: 'dex', weapon: 'dagger', def: 1.2, spread: 0.3, res: 0.003, eatk: 0.003 },
 };
+// 속성 내성: 그 속성 공격(몬스터 스킬, shared/monskill.js el)을 덜 아프게 받는 비율. 0.2 면 그 속성 피해 −20%
+// 무속성(보통 공격)에는 내성이 없다 (방어력이 맡는다). 방어력에 더해 곱하고, RESIST_MAX 를 넘지 않는다
+// Lv1 은 0, 레벨마다 직업의 res 만큼 모든 속성에 오르고, 배운 패시브의 resist { 속성: 비율 } 을 그 속성에 더한다
+export const RESIST_MAX = 0.6;
+export const resistOf = (lv, job = '') => (lv - 1) * (JOBS[job] ?? JOBS['']).res;
+export const resistCut = (resist, el = 'neutral') => (el === 'neutral' ? 1 : 1 - Math.min(RESIST_MAX, Math.max(0, resist?.[el] ?? 0)));
+// 속성 공격력: 그 속성으로 몬스터를 칠 때(파이어볼은 불, 전기 손잡이면 무기 공격이 전기) 더 아프게 하는 비율. 0.2 면 그 속성 피해 +20%
+// 무속성 공격에는 붙지 않는다 (공격력이 맡는다). 약점·반감(elemMult)과 따로 곱하고, ELEM_ATK_MAX 를 넘지 않는다
+// Lv1 은 0, 레벨마다 직업의 eatk 만큼 모든 속성에 오르고, 배운 패시브의 elemAtk { 속성: 비율 } 을 그 속성에 더한다
+export const ELEM_ATK_MAX = 1;
+export const elemAtkOf = (lv, job = '') => (lv - 1) * (JOBS[job] ?? JOBS['']).eatk;
+export const elemAtkMult = (elemAtk, el = 'neutral') => (el === 'neutral' ? 1 : 1 + Math.min(ELEM_ATK_MAX, Math.max(0, elemAtk?.[el] ?? 0)));
 // 방어력: Lv1 은 0, 레벨마다 직업의 def 만큼 (전직하면 처음부터 그 직업이었던 것처럼 다시 짠다)
 export const defenseOf = (lv, job = '') => Math.round((lv - 1) * (JOBS[job] ?? JOBS['']).def * 10) / 10;
 // 방어력 → 받는 피해 배수: 방어력 50이면 절반만 아프다 (몬스터도 같은 식)
@@ -181,10 +196,10 @@ export function statsOf(lv, job = '') {
   return s;
 }
 // 싸움 무기: 몽둥이는 누구나, 그 밖의 무기는 전직한 직업의 무기만 (생활 도구는 언제나). 테스트 서버(free)에서는 무기 시험을 위해 모두 풀어 둔다
-export const WEAPONS = ['club', 'woodSword', 'bow', 'staff', 'dagger', 'knightSword', 'twinSword', 'greatSword', 'longBow', 'crossbow'];
+export const WEAPONS = ['club', 'woodSword', 'bow', 'staff', 'dagger', 'knightSword', 'twinSword', 'greatSword', 'longBow', 'crossbow', 'flameStaff'];
 export const canWield = (tool, job, free = false, j2 = '') => free || tool === 'club' || !WEAPONS.includes(tool) || JOBS[job]?.weapon === tool || JOB2[j2]?.tool === tool;
 // 2차 무기가 빌려 쓰는 1차 무기 동작 (휘두르기·연속 공격·맞는 범위는 그 무기 것 그대로, 세기·내구도만 2차 무기 것)
-export const WEAPON_BASE = { knightSword: 'woodSword', longBow: 'bow' }; // 장궁도 활 동작·화살 그대로 (사거리·세기만 JOB2.long)
+export const WEAPON_BASE = { knightSword: 'woodSword', longBow: 'bow', flameStaff: 'staff' }; // 장궁도 활 동작·화살 그대로 (사거리·세기만 JOB2.long) · 불꽃 스태프도 지팡이 동작·마법 볼 그대로 (파이어볼은 지팡이만: SKILLS.fireball.weapons)
 export const swingAs = (tool) => WEAPON_BASE[tool] ?? tool;
 // 무기마다 공격력에 쓰는 스텟 (그 밖의 도구는 힘)
 export const WEAPON_STAT = { club: 'str', woodSword: 'str', axe: 'str', bow: 'dex', staff: 'int', dagger: 'luk', knightSword: 'str' };
@@ -193,7 +208,7 @@ export const WEAPON_STAT = { club: 'str', woodSword: 'str', axe: 'str', bow: 'de
 export const WEAPON_MULT = { club: 1, woodSword: 1, axe: 1, bow: 1.1, staff: 1.45, dagger: 0.6, knightSword: 0.95 }; // 목검은 조금 빠르고 전사 부스텟 덕에 1로도 모험가보다 약간 셈 · 기사 검은 방패를 든 만큼 조금 약하게
 // 능력치: 스텟 → 실제로 쓰는 값. Lv1(모두 1)이면 지금까지 쓰던 기본값 그대로. 몬스터와 싸울 때만 쓰고, 학생끼리는 기본값
 // lv·job: 방어력 계산용 (없으면 Lv1 모험가) · sk: 배운 스킬 id 목록 (패시브 효과용)
-export function abilitiesOf(s, lv = 1, job = '', sk = []) {
+export function abilitiesOf(s, lv = 1, job = '', sk = [], j2 = '') { // j2: 2차 직업 (화염술사 패시브처럼 속성 공격력을 더함)
   const b = (k) => s[k] - 1;
   const attack = {};
   // 스텟 1당 +6%: 몬스터 체력(+16%)·방어력(+0.6)이 오르는 만큼 따라가서, 몇 레벨이든 같은 레벨 몬스터는 거의 같은 타수로 잡힌다
@@ -208,6 +223,12 @@ export function abilitiesOf(s, lv = 1, job = '', sk = []) {
     move: mul('move'), // 걷고 달리는 빠르기 배수 (경주장·대결장에서는 쓰지 않음)
     eva: add('eva'), // 몬스터 공격을 피하는 확률 (도적 패시브)
     def: defenseOf(lv, job),
+    // 속성마다 공격력 (무속성 빼고): 레벨·직업 몫 + 패시브 몫, ELEM_ATK_MAX 한도
+    elemAtk: Object.fromEntries(Object.keys(ELEMENTS).filter((e) => e !== 'neutral')
+      .map((e) => [e, Math.min(ELEM_ATK_MAX, Math.round((elemAtkOf(lv, job) + pas.reduce((a, p) => a + (p.elemAtk?.[e] ?? 0), 0) + (JOB2[j2]?.elemAtk?.[e] ?? 0)) * 1000) / 1000)])),
+    // 속성마다 내성 (무속성 빼고): 레벨·직업 몫 + 패시브 몫, RESIST_MAX 한도
+    resist: Object.fromEntries(Object.keys(ELEMENTS).filter((e) => e !== 'neutral')
+      .map((e) => [e, Math.min(RESIST_MAX, Math.round((resistOf(lv, job) + pas.reduce((a, p) => a + (p.resist?.[e] ?? 0), 0)) * 1000) / 1000)])),
     spread: (JOBS[job] ?? JOBS['']).spread, // 피해 흔들림 범위 (dmgRoll)
     hpMax: Math.round((100 + 3 * b('str') + b('dex') + b('int') + b('luk')) * mul('hp')), // 전사 패시브(거인의 심장)면 더 많이
     mpMax: Math.round((100 + 3 * b('int') + b('str') + b('dex') + b('luk')) * mul('mp')), // 마법사 패시브(마나의 샘)면 더 많이
@@ -393,6 +414,12 @@ export const SKILLS = {
     stages: [{ at: 0.9, power: 2.2, pierce: 1 }, { at: 2.0, power: 3.6, pierce: 3 }],
     weapons: { longBow: ANIM.CHARGE },
     desc: '키를 누르고 있는 동안 장궁에 기를 모았다가 떼면 쏴요. 끝까지 당기면 1단계(2.2배, 하나를 꿰뚫음), 더 버티면 엉덩이를 빼고 깊이 앉아 시위를 더 세게 당긴 2단계(3.6배, 셋을 꿰뚫음)가 돼요. 모으는 동안 방향키로 겨눌 쪽을 돌릴 수 있어요. 화살 1개가 들어요. 궁사로 2차 전직하면 저절로 배워요' },
+  // 플레임볼: 파이어볼보다 큰 화염 구체를 날려, 닿은 자리 둘레 radius m 를 화염 폭발 (곧바로 닿은 몬스터 power 배 · 둘레 splash 배)
+  //   불 속성이라 화상도 건다 (패시브 불꽃 마력). 불꽃 스태프로만 · size: 날아가는 구체 크기 (파이어볼 1.5)
+  // (임시 2026-12-11: 시험하려고 마나 0 · 쿨타임 0. 원래 mp: 45, cool: 10)
+  flameball: { name: '플레임볼', icon: '🔥', type: 'active', job: 'mage', j2: 'flame', lv: 30, mp: 0, cool: 0, power: 2.4, splash: 1.5, radius: 4.5, size: 2.6, el: 'fire', key: 'D',
+    weapons: { flameStaff: ANIM.FLAMEBALL },
+    desc: '불꽃 스태프 끝에 큰 화염 구체를 모아 날려요. 닿으면 둘레 4.5m가 크게 화염 폭발해요 (곧바로 맞으면 2.4배, 둘레는 1.5배). 불 속성이라 풀·얼음 몬스터에게는 2배, 물 몬스터에게는 반만 아프고, 화상도 걸어요. 화염술사로 2차 전직하면 저절로 배워요' },
   // 스트림샷: gap 초 간격으로 볼트 hits 발을 앞으로 잇달아 쏜다 (한 발 power 배, 사거리는 석궁 그대로). 쏘는 동안 방향키로 돌린다. 볼트 hits 개 (탄창과 따로)
   streamShot: { name: '스트림샷', icon: '⚡', type: 'active', job: 'archer', j2: 'cross', lv: 30, mp: 30, cool: 6, key: 'D',
     hits: 5, gap: 0.09, power: 0.8,
@@ -493,6 +520,10 @@ export function strikeQuest(job) {
 //   chain 8초 안에 이어서 쓰러뜨린 수(끊기면 처음부터) · kinds 정한 몬스터 · multi 한 번 휘둘러 셋 이상 맞힘 · make 작업대에서 무기 만들기
 // 세기는 깊은 숲 몬스터·보스·재료가 생기면 잇는다 (지금은 틀만: 시험 서버 /job2 next 로 단계를 넘긴다)
 export const JOB2_LEVEL = 30;
+// 텔레포트: 마법사가 2차 전직하면 Space 구르기 대신 방향키 쪽(없으면 보는 쪽)으로 dist m 를 순간이동한다 (마나 mp · 다시 쓰기까지 cool 초)
+//   벽·나무·바위는 뚫지 못하고 그 앞까지만 간다. 서버는 텔레포트를 알린 뒤 한 번만 dist 만큼 더 움직이게 봐 준다 (server/index.js 'tp')
+export const TELEPORT = { dist: 3.5, mp: 8, cool: 0.6 };
+export const canTeleport = (job, j2) => job === 'mage' && !!j2;
 export const JOB2 = {
   knight: { base: 'warrior', name: '기사', icon: '🛡️', weapon: '숲지기의 검과 방패', hold: '한손검 + 방패', look: '앞에서 막아 주는 사람. 덜 아프게, 오래 버텨요',
     trait: '방패 막기', traitDesc: '앞에서 오는 몬스터 공격을 25% 확률로 방패로 막아 피해를 30%만 받아요',
@@ -556,7 +587,36 @@ export const JOB2 = {
       { by: 'kinds', kinds: ['gosum', 'saseum'], n: 35, xp: 2500, what: '단단한 껍질 뚫기: 가시 고슴도치·큰 사슴벌레 35마리', tip: '깊은 숲에서 가장 단단한 두 몬스터예요' },
       { by: 'make', n: 1, what: '작업대에서 참나무 석궁 만들기' },
     ] },
+  // 화염술사 (docs/2차_전직_마법사_설계.md 2-1): 2차 무기는 불꽃 스태프 (숯 가지 끝의 소용돌이 불꽃, 시안: flamestaff-samples.js 다)
+  //   지팡이 동작·마법 볼을 그대로 쓰고(WEAPON_BASE) 세기·내구도만 다르다. 파이어볼은 지팡이로만
+  //   패시브 불꽃 마력 (anyWeapon: 무기 상관없이 늘): 기본 공격(마법 볼)이 불 속성(el) · 불 속성 공격력(elemAtk) +30% ·
+  //   불 속성 공격을 맞히면 화상(STATUS.burn)을 건다 — 확률·시간은 불 속성 공격력이 높을수록, 몬스터 화염 내성(fireRes)이 높을수록 (burnRoll)
+  flame: { base: 'mage', name: '화염술사', icon: '🔥', weapon: '불꽃 스태프', hold: '긴 스태프', look: '넓게 태우는 사람. 몰려 있는 무리를 한꺼번에',
+    tool: 'flameStaff', toolName: '불꽃 스태프', mult: 1.6, atk: 18, dura: 500,
+    el: 'fire', elemAtk: { fire: 0.3 }, burn: true, anyWeapon: true, ready: true, traitReady: true,
+    trait: '불꽃 마력', traitDesc: '기본 공격이 불 속성이 되고 불 속성 공격력이 30% 올라요. 불 속성 공격을 맞히면 일정 확률로 화상을 걸어요 (불 속성 공격력이 높을수록 잘 걸리고 오래 타요, 불에 강한 몬스터는 덜 걸려요)',
+    steps: [
+      { by: 'multi', n: 20, min: 3, xp: 1500, what: '한꺼번에 태우기: 마법 볼·파이어볼 한 번으로 숲 몬스터 셋 이상 맞히기 20번', tip: '몬스터가 모인 곳에 쏴요. 터지는 둘레에 셋 이상 들어야 쌓여요' },
+      { by: 'kinds', kinds: ['dotori', 'beoseot', 'ikki'], n: 40, xp: 2500, what: '숲 태우기: 도토리 다람쥐·버섯 지우개·이끼 나무자 40마리', tip: '깊은 숲의 풀 몬스터예요. 불에 약해요' },
+      { by: 'make', n: 1, what: '작업대에서 불꽃 스태프 만들기' },
+    ] },
 };
+// ── 상태 이상 ── (docs/2차_전직_마법사_설계.md 0장. 지금은 화상만)
+// 몬스터 체력은 때린 화면이 셈하므로 상태도 화면에서 돈다: 건 화면이 1초마다 화상 피해를 보내고(monHit), 다른 화면은 표시·방어력 감소만
+// burn 화상: time 초(기본) 동안 tick 초마다 건 사람 공격력의 dmg 배 · 방어력 def 만큼 덜 받음 · chance 거는 확률(기본)
+//   시간은 min ~ max 로 자른다
+export const STATUS = {
+  burn: { name: '화상', icon: '🔥', color: '#ff7a2e', time: 4, tick: 1, dmg: 0.15, def: 0.2, chance: 0.2, min: 0.5, max: 8 },
+};
+// 화염 내성 (0 ~ 0.9): 화상이 걸릴 확률과 시간을 이만큼 줄인다. 불 몬스터 0.6 · 물 몬스터 0.3 · 필드보스·던전 보스 0.4 (더 큰 쪽)
+export const BOSS_KINDS = new Set(['chul', 'aegom', 'akeo', 'manyeon', 'mulgam', 'udu', 'daram', 'eomgom']);
+export const FIRE_RES_EL = { fire: 0.6, water: 0.3 };
+export const fireRes = (kind, el = MONSTERS[kind]?.el) => Math.min(0.9, Math.max(MONSTERS[kind]?.fireRes ?? FIRE_RES_EL[el] ?? 0, BOSS_KINDS.has(kind) ? 0.4 : 0));
+// 화상 굴리기: fireAtk 불 속성 공격력(0.445 = +44.5%) · res 화염 내성 → { chance, time } (불 속성 공격력이 높을수록 잘·오래, 내성이 높을수록 덜·짧게)
+export function burnRoll(fireAtk = 0, res = 0) {
+  const B = STATUS.burn, up = 1 + Math.max(0, fireAtk), cut = 1 - Math.min(0.9, Math.max(0, res));
+  return { chance: Math.min(1, B.chance * up * cut), time: Math.min(B.max, Math.max(B.min, B.time * up * cut)) };
+}
 // 활 종류마다 다른 숫자 (나무 활·돌촉 활은 ARROW 그대로, 장궁은 JOB2.long)
 export const bowSpec = (tool) => {
   const j = JOB2_TOOL[tool];
@@ -580,6 +640,10 @@ export const JOB2_SKILLS = {
   // 쌍검사: 강베기는 X 자로 두 번(hits·power: 1.1 씩, 합 2.2) · 회전베기는 없음 (한손검일 때만, 2026-12-10)
   dual: {
     strike: { anim: ANIM.TWIN_STRIKE, hits: 2, power: 1.1, desc: '두 칼을 머리 위로 엇갈려 들었다가 X 자로 두 번 내리베어요 (한 번에 1.1배씩)' },
+  },
+  // 화염술사: 불꽃 스태프로도 명상 (파이어볼은 지팡이로만, 2026-12-11)
+  flame: {
+    strike: { anim: ANIM.STRIKE_STAFF, desc: '불꽃 스태프로도 명상할 수 있어요' },
   },
   // 궁수 2차(궁사…): 관통 화살·연사는 없음. 무기 종류 '활'(SKILLS 의 weapons.bow)을 들었을 때만 쓴다 (2026-12-11). 2차 무기는 2차 액티브(차지샷 등)만
 };

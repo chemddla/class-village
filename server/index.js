@@ -10,7 +10,9 @@ import {
   WORLD, WOODS, STONES, FRUITS, FOREST_FRUIT, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, FLOWER_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind,
   FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, flowerSpotItem, MUSHROOMS, FISH, BUGS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, SEEDS, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
   PORTALS, PORTAL, portalArrive, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, JOB2, JOB2_LEVEL, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
+  ELEMENTS, TELEPORT, canTeleport,
 } from '../shared/world.js';
+const ELEM_COUNT = Object.keys(ELEMENTS).length; // monHit 의 공격 속성 번호 범위
 import { setupBugs } from './bugs.js';
 import { setupCats } from './cats.js';
 import { DAY_LEN, PHASES, PHASE_AT, WEATHER_BY_ID, pickWeather, weatherLast } from '../shared/weather.js';
@@ -1102,7 +1104,13 @@ class VillageRoom extends Room {
         f.critDmg.set(client.sessionId, (f.critDmg.get(client.sessionId) ?? 0) + dmg);
       }
       const st = Math.max(0, Math.min(100, Math.round(Number(m[5]) || 0))); // 움찔해 공격이 늦어지는 시간(1/100초, 대검 묵직한 날). 없으면 0
-      this.broadcast('monHit', [client.sessionId, id, Math.round(x), Math.round(z), Math.round(dmg * 10), k === 2 ? 2 : k ? 1 : 0, ...(st ? [st] : [])], { except: client });
+      // 화상 (STATUS.burn): 양수면 이 한 대로 화상이 걸림(1/10초, 8초까지) · -1 이면 이 피해가 화상 피해 한 번 (밀리지 않음). 없으면 0
+      const bn = Math.round(Number(m[6]) || 0), burn = bn === -1 ? -1 : Math.max(0, Math.min(80, bn));
+      // 공격 속성 번호 (ELEMENTS 순서, 0 무속성): 다른 화면이 피해 숫자를 그 속성 색으로 그린다
+      const e7 = Math.round(Number(m[7]) || 0), el = e7 > 0 && e7 < ELEM_COUNT ? e7 : 0; // 없는 번호는 무속성
+      const tail = [st, burn, el];
+      while (tail.length && !tail.at(-1)) tail.pop(); // 뒤의 0 은 보내지 않는다
+      this.broadcast('monHit', [client.sessionId, id, Math.round(x), Math.round(z), Math.round(dmg * 10), k === 2 ? 2 : k ? 1 : 0, ...tail], { except: client });
     });
     this.onMessage('monHurt', (client, m) => {
       if (!Array.isArray(m) || !this.state.players.has(client.sessionId)) return;
@@ -1459,17 +1467,18 @@ class VillageRoom extends Room {
       // 허용 거리: 달리기 속도 × 시간 × 여유를 '모아 둔 여유(b)'에 쌓고, 움직인 만큼 쓴다 (+ 작은 오차).
       // 메시지 사이 시간만 보면, 통신이 잠깐 밀려 두 메시지가 한꺼번에 도착할 때(사이 시간 0) 달리던 학생이 뒤로 튕긴다
       const budget = Math.min((prev.b ?? 0) + RUN_SPEED * dt * 1.6, RUN_SPEED * 1.5 * 1.6);
+      const tp = prev.tp ?? 0; // 텔레포트를 알렸으면 이번 한 번만 그만큼 더 (마법사 2차)
       const cuffed = p.cuff; // 수갑 찬 동안은 제자리 (동작 번호만 받는다)
       // 밑동에 걸터앉은 자리는 밑동 둘레 안쪽이라 막힌 곳이지만 앉아 있을 때는 괜찮다
       const seated = a === ANIM.SIT && [...TREES_DOWN].some((i) => !STUMPS_GONE.has(i) && Math.hypot(x - WORLD.trees[i].x, z - WORLD.trees[i].z) < STUMP_R * WORLD.trees[i].s + 0.6); // 앉으러 밑동 위로 옮겨 가는 중도
       this.dungeon.useAt(x, z); // 던전 가시덤불: 이 학급 방의 판 상태로 막힌 곳을 본다
       const chairSeat = roomAt(x, z) === SALON_LOT && salonChairNear(x, z, 0.6) >= 0 && (a === ANIM.SIT || a === ANIM.SIT_DOWN || salonChairNear(fromCm(p.x), fromCm(p.z), 0.6) >= 0); // 미용실 의자에 앉은 자리 · 거기서 일어나 나오는 길 (의자는 막힌 곳)
-      if (dist > (cuffed ? 0.05 : budget + 0.4) || (!seated && !chairSeat && (inRooms(x, z) ? this.roomBlockedAt(x, z, 0.2) : isBlocked(x, z, 0.2) && !onNewBridge(x, z, standing(this.village), 0.2)))) {
+      if (dist > (cuffed ? 0.05 : budget + 0.4 + tp) || (!seated && !chairSeat && (inRooms(x, z) ? this.roomBlockedAt(x, z, 0.2) : isBlocked(x, z, 0.2) && !onNewBridge(x, z, standing(this.village), 0.2)))) {
         // 이상한 이동 → 마지막 정상 위치로 되돌림
         client.send('fix', [toCm(prev.x), toCm(prev.z)]);
         return;
       }
-      this.last.set(client.sessionId, { x, z, t: now, b: Math.max(0, budget - dist) });
+      this.last.set(client.sessionId, { x, z, t: now, b: Math.max(0, budget - Math.max(0, dist - tp)), tpAt: prev.tpAt }); // 텔레포트 여유는 한 번 쓰면 끝
       if (!cuffed && inField(x, z) && inField(prev.x, prev.z)) questRun(p, dist); // 도적 패시브 퀘스트(바람 걸음): 들판에서 움직인 거리
       if (dt > 0.03) this.speeds.set(client.sessionId, { v: dist / dt, t: now });
       p.x = cx;
@@ -1482,6 +1491,21 @@ class VillageRoom extends Room {
     });
 
     // 화면 성능 (10초마다): [평균 FPS, 가장 느린 0.5초의 FPS, 가장 긴 장면 ×10ms, 화질]
+    // 텔레포트 (마법사 2차 전직, Space): [가는 곳 x, z (cm)]. 다음 자리 소식 한 번만 TELEPORT.dist 만큼 더 움직이게 봐 주고,
+    // 다른 학생 화면에는 미끄러지지 않고 사라졌다 나타나게 알린다 (막힌 곳인지는 'm' 이 늘 하듯 본다)
+    this.onMessage('tp', (client, m) => {
+      const p = this.state.players.get(client.sessionId);
+      const prev = this.last.get(client.sessionId);
+      if (!p || !prev || !Array.isArray(m) || p.cuff || !canTeleport(p.job, p.j2)) return;
+      const now = Date.now();
+      if (now - (prev.tpAt ?? 0) < TELEPORT.cool * 1000 * 0.7) return; // 너무 잦으면 봐 주지 않는다 (통신이 밀린 만큼 여유)
+      const x = fromCm(Number(m[0]) | 0), z = fromCm(Number(m[1]) | 0);
+      if (Math.hypot(x - prev.x, z - prev.z) > TELEPORT.dist + RUN_SPEED * 0.3 + 0.4) return;
+      prev.tp = TELEPORT.dist + 0.3;
+      prev.tpAt = now;
+      this.broadcast('tp', [client.sessionId, toCm(prev.x), toCm(prev.z), toCm(x), toCm(z)], { except: client });
+    });
+
     this.onMessage('perf', (client, m) => {
       const p = this.state.players.get(client.sessionId);
       if (!p || !Array.isArray(m) || m.length < 4) return;

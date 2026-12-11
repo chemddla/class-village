@@ -1,6 +1,7 @@
 // 손맛 연출: 먼지·조각·별빛 파티클, 휘두르기 궤적(잔상), 히트스톱, 맞은 물체 흔들기
 // 파티클은 종류별 InstancedMesh 두 개(불투명 조각·반짝이)로 한 번에 그려 그리기 횟수가 늘지 않는다.
 import * as THREE from 'three';
+import { ELEMENTS } from '../../shared/world.js';
 
 const MAX = 700;
 const m4 = new THREE.Matrix4();
@@ -39,8 +40,11 @@ function keepIf(list, keep) {
   list.length = n;
 }
 
+const fv = new THREE.Vector3();
 class Pool {
-  constructor(scene, geo, mat) {
+  // face: 늘 카메라를 보게 세운다 (둥근 빛무리 그림판. FX.cam 의 방향을 그대로 쓴다)
+  constructor(scene, geo, mat, face = false) {
+    this.face = face;
     this.mesh = new THREE.InstancedMesh(geo, mat, MAX);
     this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -72,10 +76,14 @@ class Pool {
         p.spin *= 0.5;
       }
       const k = p.age / p.life;
+      // follow: 따라가는 것(캐릭터)이 처음 자리에서 움직인 만큼 옮겨 그린다 (빛가루가 그 자리에 남지 않고 따라다닌다)
+      let fx = 0, fy = 0, fz = 0;
+      if (p.follow) { p.follow(fv); fx = fv.x - p.ox; fy = fv.y - p.oy; fz = fv.z - p.oz; }
       // puff: 부풀었다가 사그라듦 · 나머지: 끝에서 오그라듦
       const s = p.size * (p.puff ? Math.min(1, k * 6) * (1 - k * k) * (0.7 + k * 0.6) : 1 - k ** 3);
-      ee.set(p.rx + p.spin * p.age, p.ry + p.spin * 0.7 * p.age, 0);
-      m4.compose(pv.set(p.x, p.y, p.z), qq.setFromEuler(ee), sv.set(s * p.sx, s * p.sy, s * p.sz));
+      if (this.face && FX.cam) qq.copy(FX.cam.quaternion);
+      else qq.setFromEuler(ee.set(p.rx + p.spin * p.age, p.ry + p.spin * 0.7 * p.age, 0));
+      m4.compose(pv.set(p.x + fx, p.y + fy, p.z + fz), qq, sv.set(s * p.sx, s * p.sy, s * p.sz));
       this.mesh.setMatrixAt(n, m4);
       this.mesh.setColorAt(n, cc.setHex(p.color));
       L[n++] = p;
@@ -191,8 +199,16 @@ const KINDS = {
   flame: { colors: [0xffb347, 0xff7a2a, 0xff4a1f, 0xfff1b0], glow: true, size: [0.07, 0.13], g: -1.5, drag: 3, life: [0.35, 0.65], speed: [1.2, 3.2], up: [0.6, 2] }, // 파이어볼 화염 폭발 불꽃 (위로 피어오름)
   star: { colors: [0xfff27a, 0xffe14d, 0xffffff], glow: true, size: [0.07, 0.12], g: 3, drag: 2.5, life: [0.45, 0.7], speed: [1.6, 3], up: [0.8, 2.2] },
   cloud: { colors: [0xffffff, 0xfff6fa, 0xffeef4], puff: true, size: [0.2, 0.32], g: -0.3, drag: 5, life: [0.8, 1.1], speed: [0.9, 1.8], up: [0.1, 0.6] }, // 미용실 펑 구름 (크고 오래)
+  warp: { colors: [0xb98cff, 0x7dd6ff, 0xffffff, 0x8f6bff], glow: true, halo: true, size: [0.08, 0.14], g: -1.2, drag: 2.2, life: [0.45, 0.75], speed: [1.6, 3.2], up: [0.05, 0.4] }, // 텔레포트 (발밑에 낮게 깔렸다가 조금만 떠오른다): 보랏빛·하늘빛 빛가루가 둘레에서 솟아오른다
+  warp_fire: { colors: [0xff3a1a, 0xe8480c, 0xff6a2a, 0xffb070], glow: true, halo: true, size: [0.08, 0.14], g: -1.2, drag: 2.2, life: [0.45, 0.75], speed: [1.6, 3.2], up: [0.05, 0.4] }, // 화염술사 텔레포트: 붉은 불빛 가루
   sparkle: { colors: [0xffffff, 0xfff6c2, 0xd8f4ff], glow: true, size: [0.05, 0.09], g: -0.8, drag: 3, life: [0.5, 0.8], speed: [0.4, 1.2], up: [0.4, 1.4] },
 };
+// 텔레포트 빛가루 (warp_속성): 2차 전직 속성 색으로. 따로 정한 것(warp_fire)이 없으면 그 속성의 진한 색·밝은 색으로 만든다
+for (const [el, E] of Object.entries(ELEMENTS)) {
+  if (el === 'neutral' || KINDS[`warp_${el}`]) continue;
+  const hex = (c) => parseInt(c.slice(1), 16);
+  KINDS[`warp_${el}`] = { ...KINDS.warp, colors: [hex(E.deep), hex(E.color), hex(E.deep), 0xffffff] };
+}
 
 // ── 기 모으기 빛줄기: 둘레 여기저기에서 가는 노란 선이 한 점(몽둥이)으로 쭉 빨려 들어간다 ──
 // 선 하나는 길쭉한 막대: 바깥에서 출발해 점점 빨라지며 가운데로 모이고, 다가갈수록 짧고 가늘어진다
@@ -266,18 +282,32 @@ export const FX = {
     // 반짝이: 마름모 두 개를 엇갈려 붙인 별 + 빛나 보이게 명암 없이
     const starGeo = new THREE.OctahedronGeometry(1, 0).scale(0.45, 1, 0.45);
     const glow = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    // 빛무리: 가운데가 진하고 가장자리로 흐려지는 둥근 빛 (늘 카메라를 본다. 빛을 더하지 않는다: 겹치면 색이 하얗게 날아가서)
+    const halo = document.createElement('canvas');
+    halo.width = halo.height = 64;
+    const hx = halo.getContext('2d');
+    const grad = hx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(255,255,255,1)');
+    grad.addColorStop(0.3, 'rgba(255,255,255,0.8)');
+    grad.addColorStop(0.6, 'rgba(255,255,255,0.25)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    hx.fillStyle = grad;
+    hx.fillRect(0, 0, 64, 64);
+    const haloMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(halo), transparent: true, depthWrite: false, toneMapped: false });
     this.pools = {
       solid: new Pool(scene, new THREE.IcosahedronGeometry(1, 0), solid),
       glow: new Pool(scene, starGeo, glow),
+      halo: new Pool(scene, new THREE.PlaneGeometry(2.6, 2.6), haloMat, true),
     };
     this.streaks = new Streaks(scene);
   },
 
   // kind 종류를 n개 (x,y,z)에서 터뜨림. dir: [dx, dz] 쪽으로 더 많이 · floor: 바닥 높이 · spread: 흩어지는 각
-  burst(kind, n, x, y, z, { dir = null, floor = y - 1, spread = Math.PI, power = 1, ring = false } = {}) {
+  // follow(out): 따라갈 것의 지금 자리를 out 에 담는다 (주면 빛가루가 그것을 따라 움직인다)
+  burst(kind, n, x, y, z, { dir = null, floor = y - 1, spread = Math.PI, power = 1, ring = false, follow = null } = {}) {
     if (!this.pools) return;
     const K = KINDS[kind];
-    const pool = K.glow ? this.pools.glow : this.pools.solid;
+    const pool = K.halo ? this.pools.halo : K.glow ? this.pools.glow : this.pools.solid;
     const base = dir ? Math.atan2(dir[0], dir[1]) : 0;
     for (let i = 0; i < n; i++) {
       const a = ring ? (i / n) * Math.PI * 2 + rnd(-0.2, 0.2) : base + rnd(-spread, spread);
@@ -291,6 +321,7 @@ export const FX = {
         sx: 1, sy: K.flat ? 0.35 : 1, sz: K.flat ? 0.75 : 1,
         rx: rnd(0, 6.28), ry: rnd(0, 6.28), spin: K.puff ? 0 : rnd(-14, 14),
         color: K.colors[Math.floor(Math.random() * K.colors.length)],
+        ...(follow ? { follow, ...(follow(fv), { ox: fv.x, oy: fv.y, oz: fv.z }) } : {}),
       });
     }
   },
@@ -355,6 +386,7 @@ export const FX = {
     if (!this.pools) return;
     this.pools.solid.update(dt);
     this.pools.glow.update(dt);
+    this.pools.halo.update(dt);
     this.streaks.update(dt);
     keepIf(this.nums, (d) => {
       d.t += dt;

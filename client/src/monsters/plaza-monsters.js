@@ -2,7 +2,7 @@
 // 가야 할 자리와 동작을 시계(Date.now)로 정하므로, 같은 서버에 들어온 사람들 화면에서 거의 같은 자리·같은 동작으로 보인다.
 // 맞는 판정도 (모두의 화면에 똑같이 보이는) 휘두르는 사람의 자리·방향으로 정하므로, 누가 때려도 모두의 화면에서 함께 맞는다.
 // (서버가 따로 몬스터를 관리하지 않는 맛보기용. 가까이 다가가면 내 화면에서만 깜짝 놀란다)
-import { PLAZA, PLAZA_PAVED, WORLD, FIELD_MAP, monsterStats, defCut } from '../../../shared/world.js';
+import { PLAZA, PLAZA_PAVED, WORLD, FIELD_MAP, monsterStats, defCut, STATUS } from '../../../shared/world.js';
 import * as THREE from 'three';
 import { curveDrop, blobGeometry } from '../materials.js';
 import { createNalgaekong } from './nalgaekong.js';
@@ -672,6 +672,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
   let attackCool = 0;
   let attackT = -1; // 공격 동작을 시작한 지 (초), 공격 중이 아니면 -1
   let stunLeft = 0; // 움찔(stagger)로 공격이 멈춰 있는 남은 시간 (초): 이 동안 attackT 가 흐르지 않는다
+  let burnUntil = 0; // 화상이 끝나는 때 (performance.now ms): 이때까지 방어력이 STATUS.burn.def 만큼 깎인다 (몬스터 갱신이 건너뛰어져도 시계로 셈)
   let flinchGuard = 0; // 이 시간(초) 동안은 맞아도 움찔하지 않음 (FLINCH_GUARD)
   let preyId = null; // 쫓는 곤충 번호
   let swatting = false; // 툭툭 치는 중인지
@@ -1178,7 +1179,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
     play: (n) => mon.play(n),
     setRate: (r) => { animRate = r; },
     setAir: (y) => { air = y; },
-    hurt: (mul, crit = 1) => onAttack?.(px, pz, { ...STATS, atk: Math.round(STATS.atk * mul), crit: STATS.crit * crit }, id),
+    hurt: (mul, crit = 1) => onAttack?.(px, pz, { ...STATS, atk: Math.round(STATS.atk * mul), crit: STATS.crit * crit, hitEl: MON_SKILLS[kind].el }, id), // hitEl: 스킬 속성 (피해 숫자 색)
     slow: (sec, msg) => onSlow?.(sec, msg),
     push: (x, z, d, msg) => onPush?.(x, z, d, msg),
     gy: (x, z) => groundY(x, z) - curveDrop(x, z),
@@ -1242,7 +1243,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       if (px === null || mon.state === 'gone' || mon.state === 'die' || mon.state === 'spawn' || air > GUGU_HIGH) return null; // 높이 날고 있으면 안 닿음
       if (!hits(px, pz)) return null;
       if (!power) return { x: px, z: pz, y: 0.07 * S, dmg: 0 }; // 빗나감: 닿았지만 밀리지도 다치지도 않는다
-      return this.takeHit(ax, az, power * defCut(STATS.def) * (skill?.hurtMul(ax, az, byMe) ?? 1), byMe, push); // 스킬 중 피해 배수 (말린 고슴도치·사슴벌레 등) — 다른 화면엔 곱한 피해가 그대로 간다
+      return this.takeHit(ax, az, power * defCut(this.def) * (skill?.hurtMul(ax, az, byMe) ?? 1), byMe, push); // 스킬 중 피해 배수 (말린 고슴도치·사슴벌레 등) — 다른 화면엔 곱한 피해가 그대로 간다
     },
     id, // 모두의 화면에서 같은 몬스터를 가리키는 이름 (없으면 내 화면에서만 셈)
     // 다른 학생이 때린 피해를 그대로 받는다 (그 학생 화면에서 굴린 값이 서버를 거쳐 옴): 모두의 화면에서 체력이 같게
@@ -1322,6 +1323,23 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
     },
     // 움찔 (대검 묵직한 날): sec 초 동안 새 공격을 시작하지 못하고, 이미 휘두르는 중이면 닿는 순간이 그만큼 늦어진다
     // (공격 중에 맞아 'hit' 동작으로 끊기지 않을 때도 늦어지게. 다른 화면은 맡은 화면이 보낸 공격 횟수를 따라 그대로 늦게 본다)
+    // 지금 방어력 (화상이면 STATUS.burn.def 만큼 덜)
+    get def() { return STATS.def * (this.burning ? 1 - STATUS.burn.def : 1); },
+    // 화상: sec 초 동안 탄다 (이미 타는 중이면 더 긴 쪽). 피해는 건 화면이 burnHit 로 따로 넣는다
+    burn(sec) {
+      if (!(sec > 0) || px === null || mon.state === 'gone' || mon.state === 'die' || mon.state === 'spawn') return;
+      burnUntil = Math.max(burnUntil, performance.now() + sec * 1000);
+    },
+    get burning() { return performance.now() < burnUntil && mon.state !== 'gone' && mon.state !== 'die'; },
+    get burnLeft() { return Math.max(0, (burnUntil - performance.now()) / 1000); },
+    // 화상 피해 한 번: 밀리지도 움찔하지도 않고 체력만 깎인다 (dmg 는 방어력까지 뺀 값). 쓰러지면 쓰러지는 동작
+    burnHit(dmg) {
+      if (px === null || mon.state === 'gone' || mon.state === 'die' || mon.state === 'spawn' || !(dmg > 0)) return null;
+      hp -= dmg;
+      sinceHit = 0;
+      if (hp <= 0) { attackT = -1; burnUntil = 0; mon.play('die'); }
+      return { x: px, z: pz, y: 0.07 * S, dmg, kind, lv: STATS.lv, id, dead: hp <= 0 };
+    },
     stagger(sec) {
       if (!(sec > 0) || px === null || mon.state === 'gone' || mon.state === 'die') return;
       attackCool = Math.max(attackCool, sec);

@@ -4,6 +4,7 @@ import { job2Pick, job2Quit, job2Add, job2Reset, job2Finish, job2Next, job2Compl
 import { questClearAll } from './shop.js';
 import { levelOf, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, TUT_STEPS, TOOLS, WEAPONS, canWield, weaponAtk, WEAPON_MULT, WEAPON_STAT, TOOL_DURABILITY, skillOf, swingAs, ANIM, SKILLS, JOB2_TOOL, JOB2_SKILLS, bowSpec, farMult, ARROW, BOLTS } from '../shared/world.js';
 import { rushMult, rushNext, rushKeep } from '../client/src/dual.js';
+import { TELEPORT, canTeleport, RUN_SPEED } from '../shared/world.js';
 
 const xpAt = (lv) => 50 * lv * (lv - 1);
 assert.equal(levelOf(xpAt(JOB2_LEVEL)).lv, JOB2_LEVEL);
@@ -26,7 +27,8 @@ assert.equal(jobTitle(''), '모험가');
 assert.equal(job2Open('warrior', 29), false);
 assert.equal(job2Open('warrior', 30), true);
 assert.equal(job2Open('archer', 30), true, '궁수도 Lv30 에 열림 (궁사)');
-assert.equal(job2Open('mage', 30), false);
+assert.equal(job2Open('mage', 30), true, '마법사도 Lv30 에 열림 (화염술사)');
+assert.equal(job2Open('thief', 30), false);
 assert.equal(job2Open('warrior', 30, 'knight'), false, '이미 2차면 닫힘');
 assert.ok(job2Pick(fresh(29), 'knight'), 'Lv29 는 못 고름');
 assert.ok(job2Pick(fresh(30, 'archer'), 'knight'), '궁수는 기사를 못 고름');
@@ -210,5 +212,53 @@ assert.ok(BOLTS.max > ARROW.max && BOLTS.test >= BOLTS.max);
 assert.equal(skillOf('volley', 'archer', 'cross').weapons.crossbow, undefined, '연사는 석궁으로 못 씀');
 const ar = { ...fresh(30), job: 'archer', own: 'bow', j2: 'long' };
 assert.equal(giveJob2Tool(ar), 'longBow');
+
+// 화염술사 (docs/2차_전직_마법사_설계.md 2-1): 2차 무기 불꽃 스태프 (지팡이 동작) · 패시브 불꽃 마력 (불 속성 · 불 공격력 +30% · 화상)
+{
+  const W = await import('../shared/world.js');
+  const F = JOB2.flame;
+  assert.equal(F.base, 'mage');
+  assert.deepEqual(job2Options('mage'), ['flame']);
+  assert.equal(F.tool, 'flameStaff');
+  assert.ok(TOOLS.includes(F.tool) && WEAPONS.includes(F.tool));
+  assert.equal(swingAs('flameStaff'), 'staff', '지팡이 동작·마법 볼 그대로');
+  assert.equal(W.WEAPON_STAT.flameStaff, 'int');
+  assert.ok(WEAPON_MULT.flameStaff > WEAPON_MULT.staff, '지팡이보다 한 대가 세다');
+  assert.equal(weaponAtk('flameStaff'), F.atk);
+  assert.ok(canWield('flameStaff', 'mage', false, 'flame') && !canWield('flameStaff', 'mage', false, ''), '화염술사만 든다');
+  assert.equal(skillOf('fireball', 'mage', 'flame').weapons.flameStaff, undefined, '파이어볼은 지팡이로만');
+  assert.ok(skillOf('strike', 'mage', 'flame').weapons.flameStaff, '명상은 불꽃 스태프로도');
+  // 플레임볼 (화염술사 2차 액티브): 불꽃 스태프로만 · 파이어볼보다 크고 넓게 · 불 속성
+  const FB = SKILLS.flameball, FI = SKILLS.fireball;
+  assert.equal(FB.j2, 'flame');
+  assert.equal(FB.type, 'active');
+  assert.deepEqual(Object.keys(FB.weapons), ['flameStaff'], '불꽃 스태프로만');
+  assert.equal(FB.el, 'fire');
+  assert.ok(FB.radius > FI.radius && FB.power > FI.power && FB.splash > FI.splash && FB.size > 1.5, '파이어볼보다 크고 넓게');
+  assert.equal(new Set(Object.values(ANIM)).size, Object.keys(ANIM).length, '동작 번호가 겹치지 않음');
+  // 텔레포트: 마법사 2차 전직만 (1차 마법사·다른 직업은 구르기 그대로) · 한 번에 달리기 1초 거리보다 짧게 · 마나가 든다
+  assert.ok(canTeleport('mage', 'flame'));
+  assert.ok(!canTeleport('mage', ''), '1차 마법사는 구르기');
+  assert.ok(!canTeleport('warrior', 'knight'));
+  assert.ok(TELEPORT.dist > 2 && TELEPORT.dist < RUN_SPEED && TELEPORT.mp > 0 && TELEPORT.cool > 0);
+  const mg = { ...fresh(30), job: 'mage', own: 'staff', j2: 'flame' };
+  assert.equal(giveJob2Tool(mg), 'flameStaff');
+  const ab = W.abilitiesOf(W.statsOf(30, 'mage'), 30, 'mage', [], 'flame');
+  const ab0 = W.abilitiesOf(W.statsOf(30, 'mage'), 30, 'mage', []);
+  assert.ok(Math.abs(ab.elemAtk.fire - ab0.elemAtk.fire - 0.3) < 1e-9, '불 속성 공격력 +30%');
+  assert.equal(ab.elemAtk.water, ab0.elemAtk.water, '다른 속성은 그대로');
+  // 화상 확률·시간: 불 공격력이 높을수록 · 내성이 높을수록 덜
+  const r0 = W.burnRoll(0, 0), r1 = W.burnRoll(ab.elemAtk.fire, 0), r2 = W.burnRoll(ab.elemAtk.fire, 0.6);
+  assert.equal(r0.chance, W.STATUS.burn.chance);
+  assert.equal(r0.time, W.STATUS.burn.time);
+  assert.ok(r1.chance > r0.chance && r1.time > r0.time);
+  assert.ok(r2.chance < r1.chance && r2.time < r1.time);
+  assert.ok(W.burnRoll(5, 0).time <= W.STATUS.burn.max && W.burnRoll(0, 0.9).time >= W.STATUS.burn.min, '시간은 min ~ max');
+  // 화염 내성: 불 0.6 · 물 0.3 · 보스 0.4 · 보통 0
+  assert.equal(W.fireRes('haak'), 0.6);
+  assert.equal(W.fireRes('gaeguri'), 0.3);
+  assert.equal(W.fireRes('dotori'), 0);
+  assert.equal(W.fireRes('mulgam'), 0.4, '물 보스는 더 큰 쪽(보스 0.4)');
+}
 
 console.log('2차 전직 퀘스트 검사 통과');

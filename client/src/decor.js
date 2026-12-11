@@ -147,7 +147,7 @@ function decorParts(id) {
         for (const e of [-1, 1]) parts.push(cyl(0.15, 0.02, x + Math.cos(ry) * e * 0.38, 0.3, z - Math.sin(ry) * e * 0.38, C.logEnd, { rz: Math.PI / 2, ry }));
       }
       fx.push({ type: 'fire', x: 0, y: 0.05, z: 0, s: 0.75 }, { type: 'smoke', x: 0, y: 0.9, z: 0, s: 0.35 });
-      glow.push({ x: 0, y: 0.3, z: 0, r: 0, c: 0xffb050, halo: 2.4 });
+      glow.push({ x: 0, y: 0.3, z: 0, r: 0, c: 0xffb050, halo: 2.4, light: { y: 0.9, r: 8, fire: true } }); // 광장 가운데를 넓게 밝히고 일렁인다
       break;
     case 'swing': // A 자 통나무 틀 + 그네 둘
       for (const sx of [-1.05, 1.05]) for (const sz of [-1, 1]) parts.push(cyl(0.07, 2.25, sx, 1.05, sz * 0.38, C.log, { rx: sz * 0.36 }));
@@ -245,7 +245,7 @@ export function makeDecor(id, s) { // 시안 화면(client/decor.html)도 쓴다
       h.renderOrder = 1;
       g.add(h);
       const [wx, wz] = spotPoint(s, l.x, l.z);
-      lights.push({ x: wx, y: y0 + 1.3, z: wz, r: l.halo * 2.2 });
+      lights.push({ x: wx, y: y0 + (l.light?.y ?? 1.3), z: wz, r: l.light?.r ?? l.halo * 2.2, fire: !!l.light?.fire }); // fire: 모닥불 (빛이 일렁이고, 늘 먼저 고른다)
     }
   }
   // 불·연기는 build.js 의 것을 그대로 (자리 기준 좌표로 옮겨서)
@@ -271,10 +271,11 @@ function pickLamps(items, spread, group) {
   for (let o = group; o; o = o.parent) shown &&= o.visible; // 마을이 숨으면(집 안·던전) 끈다
   if (lampLit > 0 && shown) {
     const { x: cx, y: cz } = CURVE.center;
-    for (const it of items.values()) for (const l of it.lights) nearLamps.push({ l, d: (l.x - cx) ** 2 + (l.z - cz) ** 2 });
+    for (const it of items.values()) for (const l of it.lights) nearLamps.push({ l, d: ((l.x - cx) ** 2 + (l.z - cz) ** 2) * (l.fire ? 0.1 : 1) }); // 모닥불은 둘레 가로등에 밀려 빠지지 않게
     nearLamps.sort((a, b) => a.d - b.d).length = Math.min(nearLamps.length, LAMP_N);
   }
-  for (let i = 0; i < LAMP_N; i++) { const n = nearLamps[i]; if (n) n.R = n.l.r * spread; }
+  const t = TIME.value;
+  for (let i = 0; i < LAMP_N; i++) { const n = nearLamps[i]; if (n) n.R = n.l.r * spread * (n.l.fire ? 1 + Math.sin(t * 7.3) * 0.04 + Math.sin(t * 12.1 + 1) * 0.03 : 1); } // 모닥불 빛은 불꽃 따라 일렁인다
   if (!nearLamps.length) LAMPS[LAMP_N].x = 0; // 마을을 안 그리는 동안(집 안·던전)에도 다른 장면에 빛이 남지 않게
   if (lampHooked) return;
   let root = group;
