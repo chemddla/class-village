@@ -155,7 +155,10 @@ const blocked = (x, z, y, covers = true) => (inArena(x, z) ? arenaShotBlocked(x,
 // hit(화살, 쏜 캐릭터, 내 화살인지) → 맞았으면 true (화살은 사라진다)
 // onBurst(볼, 터진 자리): 볼이 터질 때 (둘레의 대상을 맞히는 것은 main.js)
 // coverRay(a, b): 대결장에서 화살이 a→b 로 지나가며 엄폐물 그린 모양에 닿은 자리 (client/src/duel.js). 닿은 자리에 박힌다
-export function createArrows(scene, hit, onBurst, coverRay = null) {
+// seek(a): 석궁 볼트(a.cross)가 휘어 갈 과녁 자리 {x, z} (없으면 null). 볼트는 날아가며 그쪽으로 SEEK_TURN 만큼씩 꺾인다
+const SEEK_TURN = 2.5; // 초당 꺾는 최대 각 (라디안): 부드럽게 휜다
+const SEEK_MAX = 0.2; // 한 발이 처음 쏜 쪽에서 휠 수 있는 가장 큰 각 (라디안, 약 11°): 과녁 옆에서 갈고리처럼 꺾이지 않게
+export function createArrows(scene, hit, onBurst, coverRay = null, seek = null) {
   const list = [];
   const bursts = [];
   const walk = []; // update 에서 도는 화살 (list 를 옮겨 둔 것)
@@ -332,13 +335,16 @@ export function createArrows(scene, hit, onBurst, coverRay = null) {
     // opts.speed: 날아가는 속도 (m/초, 안 주면 ARROW.speed. 대결장 1인칭은 눈에 보이게 느리게)
     // opts.view: 1인칭 내 화살 (눈 바로 앞 opts.at 에서 그대로 떠난다. 눈앞이라 윤곽선은 붙이지 않는다)
     // opts.fire: 파이어볼 (볼 대신 화염 구체, 값은 터지는 둘레 m)
-    // 날아가는 거리·빠르기는 든 활의 bowSpec (장궁은 더 멀리·빠르게)
-    shoot(char, mine, pitch = 0, bolt = false, power = 1, { pierce = 0, dmg = 1, at: from = null, dir: aim = null, straight = false, view = false, speed = 0, fire = 0 } = {}) {
+    // 날아가는 거리·빠르기는 든 활의 bowSpec (장궁은 더 멀리·빠르게 · 석궁은 짧고 빠르게) · opts.range: 따로 정한 거리
+    // 석궁을 들었으면 석궁 볼트: 짧고 굵게, 오른손(석궁 개머리 쪽)에서 석궁 앞으로 나간다
+    shoot(char, mine, pitch = 0, bolt = false, power = 1, { pierce = 0, dmg = 1, at: from = null, dir: aim = null, straight = false, view = false, speed = 0, fire = 0, range = 0 } = {}) {
       const spec = bowSpec(TOOLS[char.tool]);
+      const cross = !bolt && !fire && TOOLS[char.tool] === 'crossbow';
       const mesh = fire ? makeFireball() : bolt ? makeBolt() : makeArrow();
       if (bolt) mesh.scale.setScalar(power);
       if (!bolt) {
         mesh.scale.setScalar(SCALE);
+        if (cross) mesh.scale.set(SCALE * 1.6, SCALE * 1.6, SCALE * 0.55);
         if (!view) syncToon(mesh, true, OUTLINE_SCALE);
       }
       const weak = bolt ? 0 : 1 - Math.min(1, Math.max(0, power));
@@ -346,14 +352,14 @@ export function createArrows(scene, hit, onBurst, coverRay = null) {
       pitch += (Math.random() * 2 - 1) * WEAK.pitch * weak;
       const dir = aim ? aim.clone().normalize() : new THREE.Vector3(Math.sin(rot) * Math.cos(pitch), -Math.sin(pitch), Math.cos(rot) * Math.cos(pitch));
       // 활 손잡이 자리에서 출발 (화살 꼬리가 원점이므로 반 길이만큼 뒤에서)
-      const socket = char.villager.rig[bolt ? 'rightSocket' : 'leftSocket'];
+      const socket = char.villager.rig[bolt || cross ? 'rightSocket' : 'leftSocket'];
       let tipMesh = null; // 볼은 손에 든 완드 끝마개 자리에서 (equipment.js staff 의 userData.staff.crystal)
       if (bolt) socket.traverse((o) => { tipMesh ??= o.userData.staff?.crystal ?? null; });
       const at = from ?? (tipMesh ?? socket).getWorldPosition(new THREE.Vector3());
       // 활 손잡이는 조준선 위에 있다 (equipment.js bowDraw): 메긴 화살 자리 그대로 꼬리가 손잡이 조금 뒤에서 출발
       // 둥근 지평선: 땅과 캐릭터는 화면 가운데에서 멀수록 아래로 내려 그린다(curveDrop). 화살은 '평평한 땅 기준 높이'로 날리고
       // 그릴 때만 그 자리만큼 내린다 → 곧게 쏘아도 땅에서 떠오르지 않고 땅을 따라 날아간다
-      const pos = at.clone().addScaledVector(dir, bolt ? (tipMesh ? 0 : WAND_TOP * SCALE) : view ? 0 : -0.15); // 완드를 못 찾으면 손에서 완드 길이만큼 앞
+      const pos = at.clone().addScaledVector(dir, bolt ? (tipMesh ? 0 : WAND_TOP * SCALE) : view ? 0 : cross ? 0.04 : -0.15); // 완드를 못 찾으면 손에서 완드 길이만큼 앞
       let off = null;
       if (bolt) { // 볼이 날아가는 길은 몸 가운데 줄(정면). 출발은 지팡이 끝이고, 벌어진 만큼(off)은 날아가며 줄어든다 (boltAt)
         const cx = char.x, cz = char.z;
@@ -365,7 +371,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null) {
       pos.y += curveDrop(at.x, at.z);
       const a = { mesh, pos, vel: dir.clone().multiplyScalar(bolt ? BOLT.speed : (speed || spec.speed) * (1 - (1 - WEAK.speed) * weak)), dir: dir.clone().setY(0).normalize(), from: char, mine, flown: 0, stuck: -1, bolt, size: bolt ? power : 1, power: bolt ? 1 : power, off, age: 0,
         gravity: straight ? 0 : (bolt ? GRAVITY : GRAVITY * spec.fall) + WEAK.gravity * weak ** 1.5, // 거의 다 당겼으면 조금만 더 떨어진다
-        range: spec.range, sx: at.x, sz: at.z, // sx·sz: 쏜 자리 (먼 과녁)
+        range: range || spec.range, cross, sx: at.x, sz: at.z, // sx·sz: 쏜 자리 (먼 과녁)
         pierce, dmg, fire, struck: new Set(), arena: !bolt && inArena(at.x, at.z), outlined: bolt || !view }; // struck: 이미 맞힌 대상 (꿰뚫고 지나가는 동안 다시 맞지 않게)
       place(a);
       scene.add(mesh);
@@ -386,6 +392,17 @@ export function createArrows(scene, hit, onBurst, coverRay = null) {
           continue;
         }
         if (!a.bolt) a.vel.y -= a.gravity * dt;
+        const aim = a.cross && seek ? seek(a) : null;
+        if (aim) { // 석궁 유도: 수평으로만 과녁 쪽으로 돈다
+          const now = Math.atan2(a.vel.x, a.vel.z);
+          a.bent ??= 0;
+          let turn = THREE.MathUtils.clamp(Math.atan2(Math.sin(Math.atan2(aim.x - a.pos.x, aim.z - a.pos.z) - now), Math.cos(Math.atan2(aim.x - a.pos.x, aim.z - a.pos.z) - now)), -SEEK_TURN * dt, SEEK_TURN * dt);
+          turn = THREE.MathUtils.clamp(a.bent + turn, -SEEK_MAX, SEEK_MAX) - a.bent;
+          a.bent += turn;
+          const h = Math.hypot(a.vel.x, a.vel.z);
+          a.vel.x = Math.sin(now + turn) * h;
+          a.vel.z = Math.cos(now + turn) * h;
+        }
         const fl = a.mesh.userData.flicker; // 파이어볼: 바깥 불꽃이 일렁인다
         if (fl) fl.scale.setScalar(1 + 0.18 * Math.sin(a.age * 40) + 0.1 * Math.sin(a.age * 63));
         const move = a.vel.length() * dt;

@@ -113,7 +113,11 @@ assert.equal(qa.tut, TUT_STEPS, '튜토리얼 끝까지');
 assert.equal(qa.sk, 'strike,ironSkin,giantHeart');
 assert.deepEqual(questClearAll(qa, become(qa), 'warrior'), [], '다시 하면 깰 것이 없음');
 const qb = { xp: xpAt(30), job: '', own: '', sk: '', qk: 0, pk: 0, tut: TUT_STEPS };
-assert.deepEqual(questClearAll(qb, become(qb), 'archer'), ['강타 스킬', '전직', '매의 눈 스킬', '급소 저격 스킬', '궁사 2차 전직'], 'Lv30 모험가: 레벨은 그대로, 강타 → 전직 → 패시브 → 2차 전직(궁수는 궁사뿐)');
+{ // 2차 직업은 고를 수 있는 것 중 아무거나 (궁수: 궁사·석궁수)
+  const got = questClearAll(qb, become(qb), 'archer');
+  assert.deepEqual(got.slice(0, 4), ['강타 스킬', '전직', '매의 눈 스킬', '급소 저격 스킬'], 'Lv30 모험가: 레벨은 그대로, 강타 → 전직 → 패시브 → 2차 전직');
+  assert.ok(['궁사 2차 전직', '석궁수 2차 전직'].includes(got[4]) && got.length === 5, got.join(','));
+}
 assert.ok(levelOf(qb.xp).lv >= 30, '레벨이 넉넉하면 내리지 않음 (2차 전직 단계 경험치로 오를 수는 있음)');
 assert.equal(qb.job, 'archer');
 const qc = { xp: xpAt(12), job: 'thief', own: '', sk: '', qk: 0, pk: 0, tut: TUT_STEPS };

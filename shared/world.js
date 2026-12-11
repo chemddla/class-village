@@ -84,13 +84,16 @@ export const ANIM = {
   GREAT_DASH: 101, GREAT_AIR: 102, GREAT_SLAM: 103, // 대검 대시 공격(달려들며 올려벤 칼을 등 뒤로 넘김) · 점프 공격(내려베기) · 더블 점프 공격(착지하며 내려찍기)
   TWIN1: 110, TWIN2: 111, TWIN3: 117, TWIN_STRIKE: 112, TWIN_WHIRL: 113, TWIN_AIR: 114, TWIN_SLAM: 115, TWIN_DASH: 116, TWIN_GALE: 118, // 쌍검사(2차 전직): 기본 공격 3동작(오른손 · 왼손 · 두 칼 X자) · X자 강베기 · 두 팔 벌려 회전베기 · 점프·더블 점프·대시 공격 · 2차 액티브 X자 돌진베기
   GUARD_KNIGHT: 119, // 기사 2차 액티브 '방패 들기': 키를 누르고 있는 동안 방패를 앞에 세우고 버틴다
+  CROSS_SHOT: 124, CROSS_SHOT2: 125, CROSS_RELOAD: 126, STREAM_SHOT: 127, // 석궁수: 어깨에 대고 한 발 (SHOT·SHOT2 번갈아: 이어 쏴도 새로 쏜 줄 알게) · 크랭크 장전 · 2차 액티브 '볼트 난사'
   CHARGE: 121, CHARGE_SHOT: 122, CHARGE_SHOT2: 123, // 궁사 2차 액티브 '차지샷': 누르고 있는 동안 장궁에 기를 모으고(단계가 오름), 떼면 1단계·2단계로 쏜다
   BOW_SHOT2: 78, // 활쏘기 대결 연사: BOW_SHOT 과 번갈아 (같은 동작이 이어지면 새로 쏜 줄 모르므로, 내 화면·친구 화면 모두 한 발마다 화살이 나가게)
 };
 export const ANIM_MAX = Math.max(...Object.values(ANIM));
 // 손에 드는 도구 (번호로 주고받음). 맨손은 채집
-export const TOOLS = ['none', 'axe', 'rod', 'club', 'woodSword', 'bow', 'net', 'staff', 'dagger', 'shovel', 'pickaxe', 'can', 'slingshot', 'knightSword', 'twinSword', 'greatSword', 'longBow']; // slingshot: 새총(선물 풍선 맞히기), can: 물뿌리개, net: 잠자리채(+ 왼손 채집통), dagger: 나무 단검, shovel: 삽, pickaxe: 곡괭이
+export const TOOLS = ['none', 'axe', 'rod', 'club', 'woodSword', 'bow', 'net', 'staff', 'dagger', 'shovel', 'pickaxe', 'can', 'slingshot', 'knightSword', 'twinSword', 'greatSword', 'longBow', 'crossbow']; // slingshot: 새총(선물 풍선 맞히기), can: 물뿌리개, net: 잠자리채(+ 왼손 채집통), dagger: 나무 단검, shovel: 삽, pickaxe: 곡괭이
 // 활: 화살통에 넣고 다니는 화살 최대 개수 · 날아가는 빠르기(m/초) · 날아가는 거리(m)
+// 석궁 볼트: 화살과 따로 세는 석궁 전용 탄 (작업대에서 만든다). max 볼트통 · test 시험 명령(/cross)으로 넣어 주는 수
+export const BOLTS = { max: 60, test: 100 };
 export const ARROW = { max: 30, speed: 24, range: 20, test: 100 }; // test: 테스트 서버 궁수 전직 명령(/archer · /long)으로 넣어 주는 수 (화살통 max 를 넘는다. 쓰면 줄기만 하고, 다시 채우면 max 까지)
 // 마법 지팡이: 에너지 볼 한 발에 드는 마나 · 날아가는 빠르기(m/초) · 날아가는 거리(m)
 export const BOLT = { cost: 7, speed: 8, range: 16, splash: 1, // speed: m/초 (눈으로 따라갈 수 있게 화살보다 느리게), splash: 터질 때 맞는 반지름(m)
@@ -178,7 +181,7 @@ export function statsOf(lv, job = '') {
   return s;
 }
 // 싸움 무기: 몽둥이는 누구나, 그 밖의 무기는 전직한 직업의 무기만 (생활 도구는 언제나). 테스트 서버(free)에서는 무기 시험을 위해 모두 풀어 둔다
-export const WEAPONS = ['club', 'woodSword', 'bow', 'staff', 'dagger', 'knightSword', 'twinSword', 'greatSword', 'longBow'];
+export const WEAPONS = ['club', 'woodSword', 'bow', 'staff', 'dagger', 'knightSword', 'twinSword', 'greatSword', 'longBow', 'crossbow'];
 export const canWield = (tool, job, free = false, j2 = '') => free || tool === 'club' || !WEAPONS.includes(tool) || JOBS[job]?.weapon === tool || JOB2[j2]?.tool === tool;
 // 2차 무기가 빌려 쓰는 1차 무기 동작 (휘두르기·연속 공격·맞는 범위는 그 무기 것 그대로, 세기·내구도만 2차 무기 것)
 export const WEAPON_BASE = { knightSword: 'woodSword', longBow: 'bow' }; // 장궁도 활 동작·화살 그대로 (사거리·세기만 JOB2.long)
@@ -390,6 +393,11 @@ export const SKILLS = {
     stages: [{ at: 0.9, power: 2.2, pierce: 1 }, { at: 2.0, power: 3.6, pierce: 3 }],
     weapons: { longBow: ANIM.CHARGE },
     desc: '키를 누르고 있는 동안 장궁에 기를 모았다가 떼면 쏴요. 끝까지 당기면 1단계(2.2배, 하나를 꿰뚫음), 더 버티면 엉덩이를 빼고 깊이 앉아 시위를 더 세게 당긴 2단계(3.6배, 셋을 꿰뚫음)가 돼요. 모으는 동안 방향키로 겨눌 쪽을 돌릴 수 있어요. 화살 1개가 들어요. 궁사로 2차 전직하면 저절로 배워요' },
+  // 스트림샷: gap 초 간격으로 볼트 hits 발을 앞으로 잇달아 쏜다 (한 발 power 배, 사거리는 석궁 그대로). 쏘는 동안 방향키로 돌린다. 볼트 hits 개 (탄창과 따로)
+  streamShot: { name: '스트림샷', icon: '⚡', type: 'active', job: 'archer', j2: 'cross', lv: 30, mp: 30, cool: 6, key: 'D',
+    hits: 5, gap: 0.09, power: 0.8,
+    weapons: { crossbow: ANIM.STREAM_SHOT },
+    desc: '석궁 볼트 5발을 눈 깜짝할 새에 잇달아 쏴요 (한 발 0.8배, 다 맞으면 4배). 쏘는 동안 방향키로 겨눌 쪽을 돌릴 수 있어요. 볼트가 5개 있어야 해요. 석궁수로 2차 전직하면 저절로 배워요' },
   // 직업 패시브: 직업마다 Lv 15·25 에 하나씩. 전직한 직업으로 그 레벨이 되면 패시브 스킬 퀘스트가 열리고, 깨면 배운다 (abilitiesOf 가 효과를 넣는다, 몬스터와 싸울 때만)
   //   퀘스트는 차례대로: Lv 15 패시브를 배워야 Lv 25 패시브 퀘스트가 열린다 (쌓는 칸 Player.pk 하나를 이어 쓴다)
   // 목표: 직업마다 사냥이 6~15% 쯤 편해지게. 궁수 치명타 +12%p 는 치명타 피해(1.6배쯤)를 생각하면 초당 피해 +7% 쯤
@@ -537,6 +545,17 @@ export const JOB2 = {
       { by: 'kinds', kinds: ['bueong', 'bandi'], n: 35, xp: 2500, what: '날개 떨어뜨리기: 부엉이·반딧불이 35마리', tip: '깊은 숲에서 날아다니는 두 몬스터예요' },
       { by: 'make', n: 1, what: '작업대에서 숲 장궁 만들기' },
     ] },
+  // 석궁수 (docs/2차_전직_궁수_설계.md 2-2): 당기기 없이 누르고 있으면 rate 초마다 한 발 · 탄창 mag 발을 다 쓰면 reload 초 장전
+  //   range·speed 는 bowSpec (짧고 빠르게) · 단단한 볼트: 몬스터 방어력의 defIgnore 만큼 무시 · 맞으면 push 배 더 밀림. 화살 대신 볼트(BOLTS)를 쓴다
+  cross: { base: 'archer', name: '석궁수', icon: '🎯', weapon: '참나무 석궁', hold: '두 손 석궁', look: '가까이서 쉴 새 없이. 사거리는 짧고 빠르게',
+    tool: 'crossbow', toolName: '참나무 석궁', mult: 0.7, atk: 18, dura: 500, ready: true,
+    range: 13, speed: 34, fall: 1, rate: 0.35, mag: 6, reload: 1, defIgnore: 0.25, push: 1.5,
+    trait: '단단한 볼트', traitDesc: '석궁 볼트는 몬스터 방어력의 25%를 무시하고, 맞은 몬스터를 보통보다 1.5배 밀어내요',
+    steps: [
+      { by: 'near', n: 30, max: 5, xp: 1500, what: '물러서지 않기: 숲 몬스터를 5m 안에서 마지막 한 대로 쓰러뜨리기 30번', tip: '가까이 붙어 쏴요. 마지막 한 대를 쏜 자리가 5m 안이어야 쌓여요' },
+      { by: 'kinds', kinds: ['gosum', 'saseum'], n: 35, xp: 2500, what: '단단한 껍질 뚫기: 가시 고슴도치·큰 사슴벌레 35마리', tip: '깊은 숲에서 가장 단단한 두 몬스터예요' },
+      { by: 'make', n: 1, what: '작업대에서 참나무 석궁 만들기' },
+    ] },
 };
 // 활 종류마다 다른 숫자 (나무 활·돌촉 활은 ARROW 그대로, 장궁은 JOB2.long)
 export const bowSpec = (tool) => {
@@ -544,7 +563,7 @@ export const bowSpec = (tool) => {
   const range = j?.range ?? ARROW.range, speed = j?.speed ?? ARROW.speed;
   // fall: 화살이 떨어지는 빠르기 배수. 사거리 끝까지 날아가는 시간이 길면 덜 떨어지게 해, 끝에서 떨어진 높이가 나무 활과 같다 (땅에 먼저 꽂히지 않게)
   const fall = ((ARROW.range / ARROW.speed) / (range / speed)) ** 2;
-  return { range, speed, draw: j?.draw ?? 1, fall };
+  return { range, speed, draw: j?.draw ?? 1, fall: j?.fall ?? fall }; // 석궁은 fall 을 따로 (짧게 곧게)
 };
 // 먼 과녁: 그 무기로 d m 떨어진 곳을 맞혔을 때 피해 배수 (특성이 없는 무기는 1)
 export const farMult = (tool, d) => {

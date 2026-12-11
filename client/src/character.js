@@ -6,7 +6,7 @@ import { makeLabel, makeBubble } from './label.js';
 import { createVillager, PRESETS } from './villager/villager.js';
 import { ACTIONS, SHAKE, BOBBER, MOVE, bowDrawn, DIVE } from './villager/actions.js';
 import { GREAT_SLASH3C } from './villager/great-actions.js';
-import { syncToon, mergeOutlines, mergeMeshes, mergeSkinned, batchRigid, addOutline } from './villager/toon.js';
+import { syncToon, mergeOutlines, mergeMeshes, mergeSkinned, batchRigid, addOutline, lodGeometry } from './villager/toon.js';
 import { FX } from './fx.js';
 import { drawFossil } from './fossil-art.js';
 
@@ -111,6 +111,7 @@ const ACTS = {
   [ANIM.GREAT_SLASH]: 'greatSlash', [ANIM.GREAT_SLASH2]: 'greatSlash2', [ANIM.GREAT_SLASH3]: 'greatSlash3', [ANIM.GREAT_SLASH3C]: 'greatSlash3C', [ANIM.GREAT_STRIKE]: 'greatStrike', [ANIM.GREAT_WHIRL]: 'greatWhirl', [ANIM.GREAT_DASH]: 'greatDash', [ANIM.GREAT_AIR]: 'greatAir', [ANIM.GREAT_SLAM]: 'greatSlam', [ANIM.GREAT_THRUST]: 'greatThrust', // 대검사 나무 대검 (villager/great-actions.js)
   [ANIM.TWIN1]: 'twinSlash1', [ANIM.TWIN2]: 'twinSlash2', [ANIM.TWIN3]: 'twinSlash3', [ANIM.TWIN_STRIKE]: 'twinStrike', [ANIM.TWIN_WHIRL]: 'twinWhirl', [ANIM.TWIN_AIR]: 'twinAir', [ANIM.TWIN_SLAM]: 'twinSlam', [ANIM.TWIN_DASH]: 'twinDash', [ANIM.TWIN_GALE]: 'twinGale', // 쌍검사 (2차 전직, villager/dual-actions.js)
   [ANIM.VOLLEY]: 'bowVolley', // 연사 (궁수 스킬)
+  [ANIM.CROSS_SHOT]: 'crossShot', [ANIM.CROSS_SHOT2]: 'crossShot2', [ANIM.CROSS_RELOAD]: 'crossReload', [ANIM.STREAM_SHOT]: 'streamShot', // 석궁수 (cross-actions.js)
   [ANIM.CHARGE]: 'longCharge', [ANIM.CHARGE_SHOT]: 'longChargeShot', [ANIM.CHARGE_SHOT2]: 'longChargeShot2', // 차지샷 (궁사 2차 액티브)
   [ANIM.GALE]: 'daggerGale', // 질풍베기 (도적 스킬)
   [ANIM.FIREBALL]: 'staffFireball', // 파이어볼 (마법사 스킬)
@@ -246,7 +247,8 @@ export class Character {
     mergeSkinned(this.villager.root, held);
     yield;
     // 관절마다 따로 남은 굳은 부품(머리·손·발과 그 외곽선)도 재질마다 한 메시로: 한 명 그리기 횟수를 줄인다 (학생이 모이면 그리기 횟수가 렉의 가장 큰 몫)
-    if (!this.batched) { batchRigid(this.villager.root, held); this.batched = true; }
+    // paint: 재질이 하나뿐인 작은 부품(앞치마 버클 등)도 색을 칠해 한 메시로 (고양이 한 마리 그리기 횟수가 13번이었다)
+    if (!this.batched) { batchRigid(this.villager.root, held, { paint: true }); this.batched = true; }
     // 손에 든 도구·등에 멘 것도 도구마다 재질별 한 메시로: 부품은 그대로 움직이고(찌·릴·화살) 묶은 메시가 그 자리를 따라 그린다.
     // 낚싯대 하나가 부품 25개라 외곽선까지 그리기 50번이었다 (광장 고양이 넷이 낚싯대를 들면 200번). 도구는 바꿔 쥐어도 다시 쓰므로(takeOut) 한 번만 묶는다
     for (const sock of [rightSocket, leftSocket, rig.spine]) {
@@ -257,6 +259,36 @@ export class Character {
       }
     }
     if (this.noLine) this.setOutline(false); // 바꿔 쥔 도구에 새로 생긴 외곽선도 끈다
+    yield* this.lodSteps();
+  }
+
+  // 먼 거리용 가벼운 몸: 그리는 몸 메시(합친 몸·관절에 붙은 굳은 묶음)와 외곽선마다 삼각형을 줄인 모양을 만들어 둔다 (toon.js lodGeometry).
+  // 손에 든 도구·등에 멘 것은 작고 자주 바뀌어 그대로. 몸을 새로 만들면(옷 바꾸기) 떨어져 나간 옛 메시의 가벼운 모양은 버린다
+  // 조각내어 만들기: 메시 하나에 한 조각 (큰 몸 메시 하나가 이 PC 에서 몇 ms 라, 아직 장면에 없는 학생은 장면마다 나눠 만든다)
+  *lodSteps() {
+    this.lods = (this.lods ?? []).filter(([m, , lo]) => m.parent || (lo.dispose(), false));
+    const { rightSocket, leftSocket } = this.villager.rig;
+    const todo = [];
+    const walk = (o) => {
+      if (o === rightSocket || o === leftSocket || o.userData.back) return;
+      for (const c of o.children) walk(c);
+      if (o.isMesh && o.layers.mask & 1 && o.geometry.index && !o.userData.lodTried) todo.push(o); // layers: batchRigid 가 묶고 남긴 부품은 안 그린다
+    };
+    walk(this.villager.root);
+    for (const o of todo) {
+      o.userData.lodTried = true;
+      const line = !!o.userData.isOutline;
+      // 캐릭터 재질은 그림이 없어도 uv 로 명암·무늬를 그려서 늘 uv 조각을 나눈다. 외곽선은 몸을 감싼 얇은 껍데기라 칸을 더 작게 (몸과 어긋나 끊기지 않게)
+      const lo = lodGeometry(o.geometry, 0.4, true, line ? 1 / 30 : 1 / 15);
+      if (lo) { this.lods.push([o, o.geometry, lo, line]); if ((this.lodLv ?? 0) >= (line ? 1 : 2)) o.geometry = lo; }
+      yield;
+    }
+  }
+  // lv: 0 원래대로 · 1 외곽선만 가볍게 · 2 몸도 가볍게 (main.js 가 내게서 떨어진 거리로 정한다)
+  setLod(lv) {
+    if (lv === (this.lodLv ?? 0)) return;
+    this.lodLv = lv;
+    for (const [m, hi, lo, line] of this.lods ?? []) m.geometry = lv >= (line ? 1 : 2) ? lo : hi;
   }
 
   // 외곽선 켜고 끄기 (느린 기기용): 외곽선은 캐릭터를 한 번 더 그리는 것이라, 끄면 그리기 횟수와 삼각형이 거의 절반이 된다
@@ -573,9 +605,11 @@ export class Character {
   }
 
   dispose() {
+    this.setLod(0); // 원래 모양이 메시에 끼워져 있어야 villager.dispose 가 치운다
     this.unsay();
     for (const k in this.trails) this.trails[k].dispose();
     this.villager.dispose();
+    for (const [, , lo] of this.lods ?? []) lo.dispose(); // 가벼운 모양의 index (속성은 원래 모양 것이라 위에서 함께 치워졌다)
     this.label.material.map.dispose();
     this.label.material.dispose();
     this.root.removeFromParent();

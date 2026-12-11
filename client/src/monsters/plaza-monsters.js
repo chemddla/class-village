@@ -33,7 +33,7 @@ import { createJangeo } from './jangeo.js';
 import { createGeobuk } from './geobuk.js';
 import { createGeomi } from './geomi.js';
 import { canvasTexture, disposeTree } from '../villager/textures.js';
-import { syncToon, batchRigid } from '../villager/toon.js';
+import { syncToon, batchRigid, lodGeometry } from '../villager/toon.js';
 import { findPath, lineClear } from './path.js';
 import { createSkill } from './monskill.js';
 import { MON_SKILLS } from '../../../shared/monskill.js';
@@ -512,6 +512,7 @@ const TAU = Math.PI * 2;
 // 같은 종류 몬스터는 묶은 모양이 꼭짓점까지 똑같다: 처음 것을 함께 써서 그래픽 장치에 한 벌만 올린다 (한 마리 평균 0.44MB, 들판 96마리면 42MB였다).
 // 값을 하나하나 견줘 똑같을 때만 바꾸므로, 색·크기가 마리마다 다른 종류는 그대로 제 것을 쓴다. 함께 쓰는 모양은 치우지 않는다 (disposeTree 가 shared 를 건너뜀)
 const SHARED_GEOS = new Map(); // '종류:묶음 번호' → 지금까지 나온 모양들
+const NO_LOD = new Set(['gosum']); // 가벼운 몸을 만들지 않는 종류: 고슴이는 가시 끝이 뭉개져 덩어리처럼 보였다
 const SHARE_MAX = 4; // 한 자리에 모아 둘 모양 수 (마리마다 다른 종류가 목록만 길게 늘리지 않게)
 const sameArr = (a, b) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
 function sameGeo(a, b) {
@@ -525,7 +526,15 @@ function shareBatches(kind, batches) {
     const list = SHARED_GEOS.get(key) ?? SHARED_GEOS.set(key, []).get(key);
     const hit = list.find((g) => sameGeo(g, mesh.geometry));
     if (hit) { mesh.geometry.dispose(); mesh.geometry = hit; }
-    else if (list.length < SHARE_MAX) { mesh.geometry.userData.shared = true; list.push(mesh.geometry); }
+    else if (list.length < SHARE_MAX) {
+      const g = mesh.geometry;
+      g.userData.shared = true;
+      list.push(g);
+      // 먼 거리용 가벼운 모양 (main.js 가 BODY_FAR 밖에서 바꿔 끼움): 함께 쓰는 모양에만 한 번 만들어 둔다. 속성을 원래 모양과 함께 쓰므로 이것도 치우지 않는다
+      if (!mesh.userData.isOutline && g.index && !NO_LOD.has(kind)) { const lo = lodGeometry(g, 0.4, !!mesh.material.map, 1 / 4); /* 1/4: 묶음이 부품마다 제 자리 기준이라 묶음 크기가 부품 하나만 하다 */ if (lo) { lo.userData.shared = true; g.userData.lo = lo; } }
+    }
+    const lo = mesh.geometry.userData.lo;
+    if (lo) mesh.userData.lod = [mesh.geometry, lo];
   });
   return batches;
 }
@@ -592,7 +601,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
   mon.root.scale.setScalar(S);
   // 부품을 재질마다 한 메시로 묶어 그리기 횟수를 줄인다 (묶은 메시는 스스로 화면 밖인지 못 가리므로 main 이 batches 를 숨긴다)
   syncToon(mon.root, true, OUTLINE_SCALE);
-  mon.root.userData.batches = shareBatches(kind, batchRigid(mon.root));
+  mon.root.userData.batches = shareBatches(kind, batchRigid(mon.root, null, { paint: true, ownPaint: true })); // paint: 재질이 하나뿐이라 따로 그려지던 부품(연필 몸통 등)도 색을 칠해 한 메시로
   // 동작이 바뀌면 바로 앞 자세를 적어 두고, 새 동작 자세로 BLEND 초 동안 이어 붙임 (나는 종류는 스스로 이어 붙임)
   // 나타나기·사라지기(spawn·gone)는 크기가 0에서/0으로 가는 동작이라 이어 붙이지 않음
   const poseNodes = [];
@@ -1228,11 +1237,12 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
     get calm() { return px !== null && !owned && mode === 'route' && !angry && !self.duo && !trip && !skill?.active && !BUSY.has(mon.state) && hp >= STATS.hp; },
     // byMe: 내 캐릭터가 때렸는지 (도망형은 나한테 맞으면 화가 나 나를 쫓아옴) · power: 방어력을 빼기 전 피해 (0 = 빗나감)
     // 돌려주는 dmg: 방어력만큼 줄어 실제로 깎인 체력
-    tryHit(ax, az, hits, byMe = false, power = 10) {
+    // push: 밀려나는 세기 배수 (석궁 단단한 볼트 1.5)
+    tryHit(ax, az, hits, byMe = false, power = 10, push = 1) {
       if (px === null || mon.state === 'gone' || mon.state === 'die' || mon.state === 'spawn' || air > GUGU_HIGH) return null; // 높이 날고 있으면 안 닿음
       if (!hits(px, pz)) return null;
       if (!power) return { x: px, z: pz, y: 0.07 * S, dmg: 0 }; // 빗나감: 닿았지만 밀리지도 다치지도 않는다
-      return this.takeHit(ax, az, power * defCut(STATS.def) * (skill?.hurtMul(ax, az, byMe) ?? 1), byMe); // 스킬 중 피해 배수 (말린 고슴도치·사슴벌레 등) — 다른 화면엔 곱한 피해가 그대로 간다
+      return this.takeHit(ax, az, power * defCut(STATS.def) * (skill?.hurtMul(ax, az, byMe) ?? 1), byMe, push); // 스킬 중 피해 배수 (말린 고슴도치·사슴벌레 등) — 다른 화면엔 곱한 피해가 그대로 간다
     },
     id, // 모두의 화면에서 같은 몬스터를 가리키는 이름 (없으면 내 화면에서만 셈)
     // 다른 학생이 때린 피해를 그대로 받는다 (그 학생 화면에서 굴린 값이 서버를 거쳐 옴): 모두의 화면에서 체력이 같게
@@ -1328,12 +1338,12 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       mon.play('hit');
     },
     // 맞음: (ax, az) 쪽에서 dmg(방어력까지 뺀 값)만큼 맞는다
-    takeHit(ax, az, dmg, byMe) {
+    takeHit(ax, az, dmg, byMe, push = 1) {
       // 버팀: 공격하는 중이거나 방금 움찔한 뒤(FLINCH_GUARD 초)에는 맞아도 움찔하지 않고 하던 걸 계속한다
       // (안 그러면 붙어서 쉬지 않고 휘두를 때 몬스터가 공격을 한 번도 끝내지 못한다)
       const armored = (mon.state === 'attack' && attackT >= 0) || flinchGuard > 0 || !!skill?.active; // 스킬을 쓰는 동안도 버팀
       const d = Math.hypot(px - ax, pz - az) || 1;
-      const knock = armored ? KNOCK * ARMOR_KNOCK : KNOCK;
+      const knock = (armored ? KNOCK * ARMOR_KNOCK : KNOCK) * push;
       kx = ((px - ax) / d) * knock;
       kz = ((pz - az) / d) * knock;
       if (!armored) heading = Math.atan2(ax - px, az - pz); // 때린 쪽을 돌아봄

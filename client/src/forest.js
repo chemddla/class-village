@@ -91,6 +91,7 @@ function buildGround(low) {
 
 // 장식 나무: 둘레를 빽빽이 두르는 숲 · 덤불 덩이를 채우는 나무 · 띄엄띄엄 선 큰 나무 (부딪힘은 shared/forest.js)
 // 깊을수록 뾰족한 나무가 많고 잎이 어둡다
+const LINE_NEAR = 8; // m: 깊은 숲 나무 외곽선은 칸 가장자리가 이만큼 안일 때만 (들판은 LOD_NEAR 20m). 빽빽한 숲에서 외곽선이 장면 삼각형의 3분의 1이었다
 function buildTrees(group, low) {
   const rand = seeded(20261209);
   const list = [];
@@ -126,7 +127,7 @@ function buildTrees(group, low) {
   }
   for (const t of [...FOREST_MAP.trees, ...FOREST_GATHER.deco]) list.push({ x: t.x, z: t.z, s: t.s, dark: darkOf(t.x, t.z), look: t.look });
   for (const t of list) { t.s *= 1.3; t.h = 1.35; } // 깊은 숲 나무는 들판보다 크고 높게 (키 약 1.75배, 부딪힘 원은 그대로: 밑동만 조금 굵어짐)
-  return instancedTrees(group, list);
+  return instancedTrees(group, list, { lineNear: LINE_NEAR });
 }
 
 // 덤불 밑동: 덩이마다 낮고 둥근 덤불을 둘러 (나무 사이가 비어 보이지 않게)

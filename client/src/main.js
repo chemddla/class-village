@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Client, getStateCallbacks } from 'colyseus.js';
 import {
   ANIM, COLORS, TOOLS, STONE_UP, ZAP_UP, weaponAtk, mergeLook, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
-  ARROW, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, dgGateOf, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, PLAZA_BIRDS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FOREST_FRUIT, FRUIT_NAMES, FRUIT_HEAL, fruitHealText, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, statsOf, abilitiesOf, defCut, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, swingAs, JOB2_TOOL, JOB2_SKILLS, bowSpec, farMult,
+  ARROW, BOLTS, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, dgGateOf, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, PLAZA_BIRDS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FOREST_FRUIT, FRUIT_NAMES, FRUIT_HEAL, fruitHealText, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, statsOf, abilitiesOf, defCut, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, swingAs, JOB2_TOOL, JOB2_SKILLS, bowSpec, farMult,
   SKILLS, SKILL_TYPES, SKILL_QUESTS, PASSIVE_LV, passiveId, passiveIds, skillOf, strikeQuest, inStrike, inWhirl, inGale, knowsSkill as knowsSkillOf, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, MUSHROOMS, MUSH_BY_ID, flowerSpotItem, PICK_FLOWER_REACH, FLOWERS_GONE, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
   BUILT_HOOK, BRIDGE, RIVER_HALF_WIDTH, riverCenterZ, GIFT_TIERS, giftTier, giftHall, PLOTS, FURN_BENCH, PHARM_BENCH, HOUSE_LOTS, HOUSE_LOT, FIELD, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
 } from '../../shared/world.js';
@@ -25,6 +25,7 @@ import { buildSwamp } from './swamp.js';
 import { inSwamp, swampMudAt, SWAMP_MUD_SLOW, SWAMP_MOBS, SWAMP_BOSS } from '../../shared/swamp.js';
 import { inForest, FOREST_MOBS, FOREST_BOSSES } from '../../shared/forest.js';
 import { Character, actTime, LAND, BOW_SLAM_LAND } from './character.js';
+import { STREAM_AT } from './villager/cross-actions.js';
 import { BOW_PITCH, BOW_STRIKE, CHARGE, DIVE, DASH_RATE, DAGGER_CHARGE, WHIRL, GALE, KNIGHT_BASH, bowDrawn } from './villager/actions.js';
 import { TWIN_RUSH } from './villager/dual-actions.js'; // 돌진베기: 베면서 내달리는 동안
 import { rushNext, rushKeep, rushText } from './dual.js'; // 쌍검사 특성 몰아치기
@@ -541,7 +542,7 @@ const ATTACKS = new Set([ANIM.SMASH, ANIM.SMASH2, ANIM.SMASH3, ANIM.SMASH4, ANIM
   ANIM.SLASH1, ANIM.SLASH2, ANIM.SLASH3, ANIM.SLASH4, ANIM.SLASH_AIR, ANIM.SLASH_SLAM, ANIM.SLASH_DASH,
   ANIM.BOW_AIR, ANIM.BOW_SLAM, ANIM.BOW_BACK, ANIM.STAFF_CAST, ANIM.STAFF_CHARGE, ANIM.STAFF_FIRE, ANIM.STAFF_BIG, // 활 점프·더블 점프·달리기 공격 · 지팡이
   ANIM.DAGGER1, ANIM.DAGGER2, ANIM.DAGGER3, ANIM.DAGGER4, ANIM.DAGGER5, ANIM.DAGGER_AIR, ANIM.DAGGER_SLAM, ANIM.DAGGER_DASH, ANIM.DAGGER_AIR2, ANIM.DAGGER_DASH2,
-  ANIM.STRIKE_CLUB, ANIM.STRIKE_SWORD, ANIM.STRIKE_DAGGER, ANIM.STRIKE_BOW, ANIM.STRIKE_BOW_SHOT, ANIM.STRIKE_STAFF, ANIM.WHIRL, ANIM.VOLLEY, ANIM.FIREBALL, ANIM.GALE, ANIM.STRIKE_KNIGHT, ANIM.WHIRL_KNIGHT, ANIM.GUARD_KNIGHT, ANIM.CHARGE, ANIM.CHARGE_SHOT, ANIM.CHARGE_SHOT2, // 차지샷 · 강타 스킬 · 회전베기 · 연사 · 파이어볼 · 질풍베기 · 기사 강베기·회전베기
+  ANIM.STRIKE_CLUB, ANIM.STRIKE_SWORD, ANIM.STRIKE_DAGGER, ANIM.STRIKE_BOW, ANIM.STRIKE_BOW_SHOT, ANIM.STRIKE_STAFF, ANIM.WHIRL, ANIM.VOLLEY, ANIM.STREAM_SHOT, ANIM.CROSS_SHOT, ANIM.CROSS_SHOT2, ANIM.FIREBALL, ANIM.GALE, ANIM.STRIKE_KNIGHT, ANIM.WHIRL_KNIGHT, ANIM.GUARD_KNIGHT, ANIM.CHARGE, ANIM.CHARGE_SHOT, ANIM.CHARGE_SHOT2, // 차지샷 · 강타 스킬 · 회전베기 · 연사 · 파이어볼 · 질풍베기 · 기사 강베기·회전베기
   ANIM.TWIN1, ANIM.TWIN2, ANIM.TWIN3, ANIM.TWIN_STRIKE, ANIM.TWIN_WHIRL, ANIM.TWIN_AIR, ANIM.TWIN_SLAM, ANIM.TWIN_DASH, ANIM.TWIN_GALE]); // 쌍검사
 // 강타: 휘두르는 동안 보는 쪽으로 힘차게 나아간다 ([시작, 끝](초), 가장 빠를 때 m/초. 서버 이동 검사 0.1초에 1.3m 안쪽)
 // 몽둥이 0.6m쯤 · 목검 0.65m쯤(숙이며 크게 베어 내린다) · 단검 0.5m쯤(뛰어오르며)
@@ -829,6 +830,13 @@ function hitFx(char, action, n = 1) {
   // 대결장: 친구가 쏜 화살은 그 친구가 보낸 길(duelShot)로 날린다 (동작만으로는 겨눈 위아래·출발 자리를 몰라 엉뚱하게 날아가서)
   if ((action === 'bowRelease') && char !== me && onArena) return;
   if (action === 'bowRelease' || action === 'bowAir' || action === 'bowSlam' || action === 'bowBack') { arrows.shoot(char, char === me, BOW_PITCH[action] ?? 0, false, action === 'bowRelease' ? char.bowPower ?? 1 : 1); return; }
+  if (action === 'crossShot' || action === 'crossShot2') { arrows.shoot(char, char === me, 0, false, 1); return; } // 석궁 한 발 (짧고 빠르게: bowSpec crossbow)
+  if (action === 'streamShot') { // 스트림샷: 한 발씩 (그때 보는 쪽으로) · 석궁 앞에서 빛이 튄다
+    arrows.shoot(char, char === me, 0, false, 1, { dmg: SKILLS.streamShot.power });
+    const fx = Math.sin(char.targetRot), fz = Math.cos(char.targetRot);
+    FX.burst('star', n === SKILLS.streamShot.hits ? 10 : 5, char.x + fx * 0.75, char.groundY + 1.15, char.z + fz * 0.75, { floor: char.groundY, dir: [fx, fz], spread: 0.5, power: 1.1 });
+    return;
+  }
   if (action === 'longChargeShot' || action === 'longChargeShot2') { // 차지샷: 단계마다 세기·꿰뚫는 수가 다르다 (SKILLS.charge.stages)
     const st = SKILLS.charge.stages[action === 'longChargeShot2' ? 1 : 0];
     arrows.shoot(char, char === me, 0, false, 1, { pierce: st.pierce, dmg: st.power });
@@ -1149,7 +1157,8 @@ function arrowHit(a, from, mine) {
   // 꿰뚫는 화살(활 강타)은 맞힌 대상을 기억해 두고 그대로 날아가, 꿰뚫는 횟수를 다 쓴 다음 대상에서 멈춘다
   const done = () => { if (a.pierce > 0) { a.pierce--; return false; } return true; };
   // 친구는 잠자리채로만 때릴 수 있어 화살은 사람을 지나간다
-  const weapon = mine && isBow(local.tool) ? TOOLS[local.tool] : 'bow'; // 장궁은 공격력·배수가 다르다
+  const weapon = mine && (isBow(local.tool) || (a.cross && local.tool === CROSS)) ? TOOLS[local.tool] : 'bow'; // 장궁·석궁은 공격력·배수가 다르다
+  const hard = a.cross ? JOB2.cross : null; // 석궁 단단한 볼트: 방어력 일부 무시 · 더 밀어냄
   const dmg = atkOf(mine, weapon) * a.dmg * (mine ? farMult(weapon, Math.hypot(x - a.sx, z - a.sz)) : 1); // 먼 과녁 (궁사)
   let m = null;
   let k = 0;
@@ -1163,8 +1172,9 @@ function arrowHit(a, from, mine) {
       continue;
     }
     k = rollHit(mine, mon.stats);
-    em = elemOn(mon, mine ? myEl() : 'neutral'); // 화살은 무속성 (전기 손잡이면 전기)
-    m = mon.tryHit(bx, bz, (mx, mz) => Math.hypot(mx - x, mz - z) < ARROW_HIT_R, mine, k * dmgRoll((mine ? ab : BASE_AB).spread) * dmg * em);
+    em = elemOn(mon); // 화살은 무속성
+    const pierceDef = hard ? defCut((mon.stats?.def ?? 0) * (1 - hard.defIgnore)) / defCut(mon.stats?.def ?? 0) : 1; // 방어력을 defIgnore 만큼 덜 받는다
+    m = mon.tryHit(bx, bz, (mx, mz) => Math.hypot(mx - x, mz - z) < ARROW_HIT_R, mine, k * dmgRoll((mine ? ab : BASE_AB).spread) * dmg * em * pierceDef, hard ? hard.push : 1);
     if (m) { a.struck.add(mon); if (mine) { reportHit(mon, m, bx, bz, k); if (a.struck.size === 1) wearTool(weapon); } break; } // 꿰뚫는 화살도 한 발에 1만 닳음
   }
   if (!m) return false;
@@ -1219,7 +1229,24 @@ function boltBurst(a, at) {
   if (fb && mine) FX.hitstop(any ? 0.09 : 0.03);
   else if (any && mine) FX.hitstop(0.04);
 }
-const arrows = createArrows(scene, arrowHit, boltBurst, coverRay);
+// 석궁 볼트 유도: 날아가는 줄에서 옆으로 SEEK.side m 안에 있는, 앞 SEEK.range m 안의 가장 가까운 몬스터 (조준선이 없어 살짝 빗나간 것을 맞게)
+// 각도가 아니라 줄에서 떨어진 거리로 고른다: 가까이 와서 옆에 있는 몬스터를 보고 갑자기 꺾이지 않게
+const SEEK = { range: 8, side: 1.4 };
+const seekAt = { x: 0, z: 0 };
+function boltSeek(a) {
+  if (onArena) return null;
+  const dir = Math.atan2(a.vel.x, a.vel.z);
+  let best = SEEK.range;
+  let found = false;
+  for (const mon of hereMonsters()) mon.tryHit(a.pos.x, a.pos.z, (mx, mz) => {
+    const ahead = (mx - a.pos.x) * Math.sin(dir) + (mz - a.pos.z) * Math.cos(dir); // 날아가는 줄을 따라 앞으로
+    const side = Math.abs((mx - a.pos.x) * Math.cos(dir) - (mz - a.pos.z) * Math.sin(dir)); // 줄에서 옆으로
+    if (ahead > 0.5 && ahead < best && side < SEEK.side) { best = ahead; seekAt.x = mx; seekAt.z = mz; found = true; }
+    return false; // 묻기만 (맞히지 않음)
+  });
+  return found ? seekAt : null;
+}
+const arrows = createArrows(scene, arrowHit, boltBurst, coverRay, boltSeek);
 const nets = createNets(scene); // 나무 그물 (net-throw.js)
 
 const EMOTES = { emote1: ANIM.WAVE, emote2: ANIM.CHEER, emote3: ANIM.SURPRISE, emote4: ANIM.FAINT };
@@ -1312,6 +1339,17 @@ function setArrows(n, cap = Math.max(ARROW.max, local.arrows ?? 0)) {
   renderQuick();
   renderInv();
 }
+// 석궁 볼트 (화살과 따로, 이 브라우저에 저장) · 탄창: 남은 발 수 (다 쓰면 장전, 저장하지 않음)
+local.bolts = (() => { const n = Number(store.get(localStorage, 'bolts')); return Number.isInteger(n) && n >= 0 && n <= BOLTS.test ? n : 0; })();
+local.mag = JOB2.cross.mag;
+function setBolts(n, cap = Math.max(BOLTS.max, local.bolts ?? 0)) {
+  local.bolts = Math.max(0, Math.min(cap, n));
+  store.set(localStorage, 'bolts', String(local.bolts));
+  renderQuick();
+  renderInv();
+}
+const CROSS = TOOLS.indexOf('crossbow');
+const CROSS_SHOTS = new Set([ANIM.CROSS_SHOT, ANIM.CROSS_SHOT2]);
 const BOW = TOOLS.indexOf('bow');
 const isBow = (t) => swingAs(TOOLS[t]) === 'bow'; // 나무 활·장궁 (장궁은 활 동작·화살 그대로, 숫자만 bowSpec)
 const NET = TOOLS.indexOf('net');
@@ -1982,7 +2020,7 @@ function renderQuick() {
     b.className = t !== null && t === local.equip ? 'on' : t === null ? 'empty' : '';
     b.title = t === null ? '빈칸이에요. 가방에서 무기를 넣어 봐요' : toolLabel(TOOLS[t]) + duraText(t);
     b.innerHTML = `<small>${i + 1}</small>${t === null ? '' : TOOL_ICON[TOOLS[t]] + durabilityBar(t)}`
-      + (isBow(t) ? `<em class="ammo${local.arrows ? '' : ' out'}">${local.arrows}</em>` : ''); // 활 칸에는 남은 화살 개수
+      + (isBow(t) ? `<em class="ammo${local.arrows ? '' : ' out'}">${local.arrows}</em>` : t === CROSS ? `<em class="ammo${local.bolts ? '' : ' out'}">${local.bolts}</em>` : ''); // 활 칸에는 남은 화살 · 석궁 칸에는 볼트 개수
     // 든 장비 칸을 다시 누르면 내려놓고 맨손이 된다
     b.onclick = () => { if (t === null) ui.inv.classList.remove('hidden'); else equipTool(t === local.equip ? 0 : t); };
     ui.quick.appendChild(b);
@@ -2133,6 +2171,10 @@ function renderInv() {
   if (invItems.some(isBow) || local.arrows > 0) {
     add('arrow', info(cell('➶', { cls: activeArrow === 'arrow' ? 'active' : '', count: local.arrows, title: `화살 ×${local.arrows}` }),
       local.arrows ? `화살 ×${local.arrows}: 활을 들면 등의 화살통에 들어가요 (한 발에 하나씩 써요)` : '화살을 다 썼어요. 작업대에서 화살을 새로 만들어 봐요'));
+  }
+  if (invItems.includes(CROSS) || local.bolts > 0) {
+    add('bolt', info(cell('🔩', { count: local.bolts, title: `석궁 볼트 ×${local.bolts}` }),
+      local.bolts ? `석궁 볼트 ×${local.bolts}: 참나무 석궁으로 한 발에 하나씩 써요 (볼트통 ${BOLTS.max}개)` : '석궁 볼트를 다 썼어요. 작업대에서 볼트를 새로 만들어 봐요'));
   }
   // 나무 그물 (1회용): 누르면 가까운 몬스터에게 던진다. 재료가 많아도 스크롤 없이 보이게 도구 바로 뒤에 둔다
   if (bag.get('woodnet') > 0) {
@@ -2408,7 +2450,7 @@ function renderShop() {
   else if (shopOpen === 'town') renderDecorPanel(shopPanel, { v: villageBuild, hall: buildLevel(villageBuild, 'townhall'), shop: buildLevel(villageBuild, 'shop'), bag, money, send });
   else if (shopOpen === 'pharm') renderPharmPanel(shopPanel, { bag, lv: buildLevel(villageBuild, 'pharmacy'), shop: buildLevel(villageBuild, 'shop'), money, send });
   else if (shopOpen === 'furn') renderFurnPanel(shopPanel, { bag, lv: buildLevel(villageBuild, 'workshop'), shop: buildLevel(villageBuild, 'shop'), money, tree: furnTree, setTree: (t) => { furnTree = t; renderShop(); }, send });
-  else if (shopOpen === 'make') renderMakePanel(shopPanel, { bag, own: ownTools, lv: levelOf(myXp).lv, job: myJob, smith: buildLevel(villageBuild, 'smithy'), shop: buildLevel(villageBuild, 'shop'), money, arrows: local.arrows, bl: myBl, up: myUp, worn: WEAR_TOOLS.filter((k) => ownTools.includes(k) && local.dura[k] > 0 && local.dura[k] < maxDura(k)).map((k) => [k, local.dura[k], maxDura(k)]), send });
+  else if (shopOpen === 'make') renderMakePanel(shopPanel, { bag, own: ownTools, lv: levelOf(myXp).lv, job: myJob, smith: buildLevel(villageBuild, 'smithy'), shop: buildLevel(villageBuild, 'shop'), money, arrows: local.arrows, bolts: local.bolts, bl: myBl, up: myUp, worn: WEAR_TOOLS.filter((k) => ownTools.includes(k) && local.dura[k] > 0 && local.dura[k] < maxDura(k)).map((k) => [k, local.dura[k], maxDura(k)]), send });
 }
 function openShop(which = 'shop') {
   shopOpen = which;
@@ -2564,7 +2606,7 @@ for (const J of Object.values(JOB2)) if (J.tool) WEAPON_NAMES[J.tool] ??= J.tool
 // 지팡이 강타는 치지 않고 가만히 기를 모아 마나를 채운다: 마나가 들지 않는다 (가득해도 쓸 수 있다)
 const skillCost = (s, anim) => (anim === ANIM.STRIKE_STAFF ? 0 : s.mp);
 // 스킬·패시브 조건은 장비 이름이 아니라 종류로 (목검·돌검 → 한손검, 나무 대검 → 대검)
-const WEAPON_KINDS = { club: '몽둥이', woodSword: '한손검', dagger: '단검', bow: '활', staff: '지팡이', knightSword: '한손검과 방패', twinSword: '쌍검', greatSword: '대검', longBow: '장궁' };
+const WEAPON_KINDS = { club: '몽둥이', woodSword: '한손검', dagger: '단검', bow: '활', staff: '지팡이', knightSword: '한손검과 방패', twinSword: '쌍검', greatSword: '대검', longBow: '장궁', crossbow: '석궁' };
 const weaponList = (s) => Object.keys(s.weapons).map((w) => WEAPON_KINDS[w] ?? WEAPON_NAMES[w]).join('·');
 function useSkill(id) {
   const s = SKILLS[id] && mySkill(id);
@@ -2575,7 +2617,9 @@ function useSkill(id) {
   if (!anim) { toast(`${eun(s.name)} ${eul(weaponList(s))} 들어야 쓸 수 있어요`); return; }
   if ((skillCool[id] ?? 0) > 0) { toast(`${s.name}: ${Math.ceil(skillCool[id])}초 뒤에 다시 쓸 수 있어요`); return; }
   const bow = anim === ANIM.STRIKE_BOW || anim === ANIM.VOLLEY || anim === ANIM.CHARGE;
-  if (local.actLeft > 0) {
+  if (anim === ANIM.STREAM_SHOT && (local.actLeft > 0 && !CROSS_SHOTS.has(local.act))) return; // 장전 중에는 못 쓴다 (쏘는 중이면 끊고 쓴다)
+  if (anim === ANIM.STREAM_SHOT && local.bolts < s.hits) { toast(`🔩 ${eun(s.name)} 볼트가 ${s.hits}개 있어야 쓸 수 있어요 (지금 ${local.bolts}개)`); return; }
+  if (local.actLeft > 0 && !(anim === ANIM.STREAM_SHOT && CROSS_SHOTS.has(local.act))) {
     // 땅에서 이어 치는 중이면 휘두른 끝(이어지는 때)부터 바로 넘어간다. 그 밖의 동작(점프·구르기·생활 등) 중에는 못 쓴다
     // 활은 조준하는 중(아직 화살을 쓰지 않음)이나 쏜 시위가 다 떨린 뒤에 바로 넘어간다
     const el = actTime(local.act) - local.actLeft;
@@ -2587,6 +2631,7 @@ function useSkill(id) {
   if (local.fishing) stopFishing();
   if (!useMana(skillCost(s, anim))) return; // 활 강타는 화살을 놓을 때 꺼낸다 (updateMe)
   if (anim === ANIM.VOLLEY) setArrows(local.arrows - s.hits); // 연사: 세 발을 한꺼번에 꺼낸다
+  if (anim === ANIM.STREAM_SHOT) setBolts(local.bolts - s.hits); // 스트림샷: 다섯 발을 한꺼번에 (탄창과 따로: 쓴 뒤 탄창은 그대로)
   if (anim === ANIM.GALE || anim === ANIM.TWIN_GALE) local.galeFrom = [me.x, me.z]; // 질풍베기: 달리기 시작한 자리 (벨 때 지나온 길을 잰다)
   skillCool[id] = s.cool;
   local.act = anim;
@@ -2614,6 +2659,8 @@ const STRIKE_CHARGE = {
   [ANIM.CHARGE]: { at: CHARGE.s1, socket: 'leftSocket', tip: '화살촉', dur: CHARGE.s2 - CHARGE.s1 - 0.13, rate: 90, life: 0.11, radius: [0.45, 0.75],
     stage2: { at: CHARGE.s2, socket: 'leftSocket', tip: '화살촉', dur: 600, rate: 150, life: 0.15, radius: [0.75, 1.1] } },
   // 지팡이: 자세를 다 잡은 뒤로 모으는 내내 둘레에서 파란 빛줄기가 천천히 지팡이 끝으로 모여든다 (마나 기운)
+  // 스트림샷: 어깨에 다 올린 뒤 쏘기 전까지 석궁에 얹힌 볼트 촉으로 하늘빛 빛줄기가 빠르게 모여든다
+  [ANIM.STREAM_SHOT]: { at: STREAM_AT.raise - 0.05, tip: '화살촉', dur: STREAM_AT.fire - STREAM_AT.raise - 0.08, rate: 130, life: 0.12, radius: [0.5, 0.85], colors: [0xfff3a0, 0xbfeaff, 0x7dd6ff] },
   [ANIM.STRIKE_STAFF]: { at: 0.4, tip: '끝마개', dur: 600, rate: 26, life: 0.45, radius: [0.8, 1.4], colors: [0x7dd6ff, 0xbfeaff, 0x4fb4ff] },
 };
 addGreatTables({ ATTACKS, STRIKE_STEP, STRIKE_CHARGE, NEXT_SWING, COMBO_AT, STEP_SWINGS, HIT_DELAY }); // 대검 동작: 못 움직임 · 강베기 내딛기 · 기 모으기 빛줄기 · 기본 공격 3타 이어 치기
@@ -2633,7 +2680,7 @@ function updateSkills(dt) {
     if (!s || btn.classList.contains('hidden')) continue;
     const left = skillCool[id] ?? 0;
     const anim = s.weapons[TOOLS[local.tool]];
-    const ready = !!anim && left <= 0 && stats.mp >= skillCost(s, anim) && (!isBow(local.tool) || local.arrows >= (anim === ANIM.VOLLEY ? s.hits : 1));
+    const ready = !!anim && left <= 0 && stats.mp >= skillCost(s, anim) && (!isBow(local.tool) || local.arrows >= (anim === ANIM.VOLLEY ? s.hits : 1)) && (local.tool !== CROSS || local.bolts >= (anim === ANIM.STREAM_SHOT ? s.hits : 1));
     const state = `${Math.ceil(left * 20)}|${ready}`;
     if (state === skillBtnState[i]) continue;
     skillBtnState[i] = state;
@@ -3319,6 +3366,26 @@ function fpsShoot() {
   room?.send('duelShot', [at.x, at.y, at.z, dir.x, dir.y, dir.z].map((n) => Math.round(n * 1000) / 1000)); // 친구 화면에도 같은 길로
   fpsBow.shot();
 }
+// 석궁: 한 발 쏜다 (어깨에 대자마자 볼트가 나간다: hitFx crossShot). 공격 키를 누르고 있으면 updateMe 가 rate 초마다 이어서 부른다
+// 탄창(JOB2.cross.mag)을 다 쓰면 장전(CROSS_RELOAD) 동안 못 쏜다 · 볼트가 없으면 못 쏜다
+function crossFire() {
+  if (local.hurt > 0) return;
+  if (local.actLeft > 0 && !CROSS_SHOTS.has(local.act)) return; // 장전·스킬·점프 중
+  if (local.actLeft > 0) return; // 앞 발 동작이 끝나야 (rate 초마다)
+  if (local.mag <= 0) { crossReload(); return; }
+  if (local.bolts <= 0) { toast('볼트통이 비었어요. 작업대에서 석궁 볼트를 만들어 봐요'); return; }
+  if (local.fishing) stopFishing();
+  setBolts(local.bolts - 1);
+  local.mag--;
+  local.act = local.act === ANIM.CROSS_SHOT ? ANIM.CROSS_SHOT2 : ANIM.CROSS_SHOT; // 번갈아: 이어 쏴도 친구 화면에서 새로 쏜 줄 안다
+  local.actLeft = actTime(local.act);
+}
+function crossReload() {
+  if (local.actLeft > 0 || local.mag >= JOB2.cross.mag || local.bolts <= 0) return;
+  local.act = ANIM.CROSS_RELOAD;
+  local.actLeft = actTime(ANIM.CROSS_RELOAD);
+  local.reloading = true;
+}
 function drawBow() {
   // 대결장 1인칭: 누르면 당기기 시작 (쏘는 것은 뗄 때, fpsAimStep)
   if (fpsOn()) {
@@ -3944,6 +4011,7 @@ const input = createInput({
     } else if (name === 'attack') {
       // 한 번 누르면 한 번만 휘두른다: 휘두르는 중에 또 눌러도 다음 타를 예약하지 않는다 (이어 치기는 꾹 누르고 있을 때만)
       if (local.hurt > 0) return;
+      if (local.tool === CROSS) { crossFire(); return; }
       if (isBow(local.tool)) { drawBow(); return; }
       if (local.tool === STAFF) { // 마나를 써서 바라보는 쪽으로 에너지 볼
         if (local.actLeft > 0 || !useMana(BOLT.cost)) return;
@@ -5141,7 +5209,8 @@ function attach(r) {
   r.onMessage('jobGive', (name) => { // 테스트 서버 전직 명령: 그 직업 기본 무기를 손에 (활이면 화살통 가득)
     const t = TOOLS.indexOf(name);
     if (t <= 0) return;
-    if (swingAs(name) === 'bow') setArrows(ARROW.test, ARROW.test); // 궁수 전직 명령: 화살 100개
+    if (swingAs(name) === 'bow' || name === 'crossbow') setArrows(ARROW.test, ARROW.test); // 궁수 전직 명령: 화살 100개
+    if (name === 'crossbow') { setBolts(BOLTS.test, BOLTS.test); local.mag = JOB2.cross.mag; } // 석궁수: 볼트 100개
     giveTool = t;
     holdGiven();
   });
@@ -5166,6 +5235,7 @@ function attach(r) {
   r.onMessage('made', (id) => {
     const rc = RECIPE_BY_ID[id];
     if (rc?.bag) { toast(`🎒 ${eul(rc.name)} 만들었어요! 가방 칸이 ${bagSlots(rc.bag)}칸이 됐어요`); return; }
+    if (rc?.item === 'bolts') { setBolts(local.bolts + rc.n); renderShop(); toast(`🔩 석궁 볼트 ${rc.n}개를 만들었어요! (볼트통 ${local.bolts}/${BOLTS.max})`); return; }
     if (rc?.item === 'arrows') { setArrows(local.arrows + rc.n); renderShop(); toast(`🏹 화살 ${rc.n}개를 만들었어요! (화살통 ${local.arrows}/${ARROW.max})`); return; }
     if (rc && WEAR_TOOLS.includes(rc.tool)) { local.dura[rc.tool] = TOOL_DURABILITY[rc.tool]; saveDura(); } // 새 도구는 새것
     if (rc?.up === ZAP_UP) { toast(`⚡ ${eul(rc.name)} 달았어요! 이제 내 무기 공격이 전기 속성이에요`); return; }
@@ -5630,7 +5700,7 @@ function updateMe(dt) {
     // 활 달리기 공격: 뒤를 보고 쏘면서 달리던 쪽으로 미끄러지다 멈춘다
     else if (local.act === ANIM.BOW_BACK) { speed = RUN_SPEED * (1 - THREE.MathUtils.smoothstep(sec / actTime(local.act), 0.05, 0.7)); moveRot = local.backRot; }
     if (local.act === ANIM.STAFF_CHARGE || greatThrustAim(local.act, sec)) aimTurn(inp, dt); // 지팡이 기 모으기: 활 조준처럼 방향키로 천천히 돌아선다 · 대검 찌르기: 기를 모으는 동안 찌를 쪽을 맞춘다
-    if (local.act === ANIM.STRIKE_BOW || local.act === ANIM.CHARGE || local.act === ANIM.VOLLEY) aimTurn(inp, dt); // 활 강타: 기를 모으는 동안 · 연사: 쏘는 동안 쏠 쪽을 맞춘다
+    if (local.act === ANIM.STRIKE_BOW || local.act === ANIM.CHARGE || local.act === ANIM.VOLLEY || local.act === ANIM.STREAM_SHOT || CROSS_SHOTS.has(local.act)) aimTurn(inp, dt); // 활 강타: 기를 모으는 동안 · 연사: 쏘는 동안 쏠 쪽을 맞춘다
     const gale = local.act === ANIM.GALE || local.act === ANIM.TWIN_GALE;
     if (speed > 0 && (local.hurt <= 0 || gale)) {
       const extra = blockers(!gale, true); // 날개콩은 지나갈 수 없음 (질풍베기는 몬스터를 뚫고 지나간다)
@@ -5722,6 +5792,18 @@ function updateMe(dt) {
     if (local.act === ANIM.DAGGER_AIR && el - (local.airFrom ?? 0) >= AIR_COMBO_AT && el < 0.56) local.act = ANIM.DAGGER_AIR2;
     // 대시: 1타가 왼쪽 어깨 뒤까지 감아 벤 때 (0.5초)
     else if (local.act === ANIM.DAGGER_DASH && el >= DASH_COMBO_AT) { local.act = ANIM.DAGGER_DASH2; local.actLeft = actTime(ANIM.DAGGER_DASH2); }
+  }
+  // 석궁: 장전을 마치면 탄창이 가득 (맞거나 끊기면 다시 장전) · 탄창이 비면 저절로 장전 · 공격 키를 누르고 있으면 rate 초마다 이어 쏜다
+  // 이번 장면에 끝날 쏘기·장전은 지금 끝난 것으로 본다: 다음 장면까지 기다리면 그 한 장면 동안 대기 자세가 끼어 몸이 풀렸다 도로 틀어진다
+  if (local.tool === CROSS && (CROSS_SHOTS.has(local.act) || local.act === ANIM.CROSS_RELOAD) && local.actLeft > 0 && local.actLeft <= dt && local.hurt <= 0
+    && (input.holding('attack') || local.act === ANIM.CROSS_RELOAD || local.mag <= 0)) local.actLeft = 0;
+  if (local.reloading && !(local.act === ANIM.CROSS_RELOAD && local.actLeft > 0)) {
+    local.reloading = false;
+    if (local.act === ANIM.CROSS_RELOAD) local.mag = JOB2.cross.mag;
+  }
+  if (local.tool === CROSS && local.actLeft <= 0 && local.hurt <= 0) {
+    if (local.mag <= 0) crossReload();
+    else if (input.holding('attack')) crossFire();
   }
   const holdSwing = (weapon === 'club' || weapon === 'woodSword' || weapon === 'dagger' || weapon === GREAT_TOOL || weapon === 'twinSword') && input.holding('attack') && local.hurt <= 0;
   if (holdSwing && local.actLeft <= 0) {
@@ -5925,6 +6007,7 @@ function updateMe(dt) {
   }
   race.step(me, dt, { airborne: AIRBORNE.has(local.act) && local.actLeft > 0, hurt: local.hurt > 0, stun: () => { local.act = ANIM.HURT; local.actLeft = local.hurt = actTime(ANIM.HURT); } });
 
+  me.setArrows(local.tool === CROSS ? local.bolts : local.arrows); // 등의 화살통·볼트통에 보일 수
   sendMove(anim, dt);
 }
 // 움직임이 있을 때만 초당 10회 전송
@@ -5932,7 +6015,7 @@ function sendMove(anim, dt) {
   local.sendTimer += dt;
   if (local.sendTimer >= SEND_INTERVAL && room) {
     local.sendTimer %= SEND_INTERVAL; // 남은 시간을 넘겨 정확히 0.1초마다 (0으로 되돌리면 60fps에서 0.117초마다가 돼 서버 묶음과 계속 어긋난다)
-    const msg = [toCm(me.x), toCm(me.z), angleToByte(me.targetRot), anim, local.tool, local.arrows];
+    const msg = [toCm(me.x), toCm(me.z), angleToByte(me.targetRot), anim, local.tool, local.tool === CROSS ? local.bolts : local.arrows]; // 등 통에 보일 수 (석궁이면 볼트)
     const l = local.last;
     if (!l || msg.some((v, i) => v !== l[i])) {
       room.send('m', [...msg, Math.round(performance.now() / 10) % 65535 + 1]); // 끝은 보낸 때 (10ms 단위, 1~65535): 받는 쪽이 자리 사이 간격을 고르게 잡는다
@@ -6041,6 +6124,10 @@ const NO_DOTS = [];
 const viewSphere = new THREE.Sphere(new THREE.Vector3(), 3); // 캐릭터 + 머리 위 이름·든 물건·휘두른 궤적
 const FAR_ANIM = 9;
 const MON_FAR_ANIM = 15; // 화면 안 몬스터도 이보다 멀면 두 장면에 한 번만 움직인다 (가까이서 덤비는 몬스터는 늘 매 장면)
+const BODY_FAR = 16; // 내게서 이보다 먼 학생·고양이는 가벼운 몸(삼각형 약 40%)으로 그린다 (character.js setLod). 외곽선이 꺼진 뒤라 줄인 자국이 덜 보인다
+const LINE_LOD = 6; // 이보다 먼 학생·고양이는 외곽선만 가벼운 모양으로 (외곽선은 얇아 줄여도 티가 안 난다)
+// 학생·고양이를 얼마나 가볍게 그릴지 (character.js setLod): 경계에서 오락가락하지 않게 가벼워진 쪽은 조금 더 다가와야 돌아온다
+const lodLv = (char, far) => (far > BODY_FAR - (char.lodLv === 2 ? 2 : 0) ? 2 : far > LINE_LOD - (char.lodLv ? 1 : 0) ? 1 : 0);
 const LINE_FAR = 12; // 내게서 이보다 먼 학생·고양이·몬스터는 외곽선을 끈다 (예전 18m: 외곽선이 고양이 한 마리 삼각형의 60%라 줄임): 손톱만 해 티가 덜 나는데, 외곽선은 캐릭터를 한 번 더 그리는 것이라 여럿이면 크다
 let frameNo = 0;
 let slowFrames = 0;
@@ -6306,6 +6393,7 @@ function frame() {
     const far = Math.hypot(char.x - camTarget.x, char.z - camTarget.z);
     const lines = !noLines && far < LINE_FAR + (char.noLine ? 0 : 2); // +2m: 경계에서 켜졌다 꺼졌다 깜빡이지 않게
     if (lines === !!char.noLine) char.setOutline(lines);
+    char.setLod(lodLv(char, far));
     if ((frameNo + nth++) % 2 && far > FAR_ANIM) continue;
     char.update(Math.min(char.lag, 0.1)); // 화면 밖에 오래 있다 돌아왔으면 한꺼번에 넘기지 않는다
     char.lag = 0;
@@ -6323,6 +6411,7 @@ function frame() {
       char.animEvery = !char.root.visible ? 4 : far > FAR_ANIM ? 2 : 1; // 자세 계산 간격 (cat-npcs.js)
       const lines = !noLines && far < LINE_FAR + (char.noLine ? 0 : 2);
       if (lines === !!char.noLine) char.setOutline(lines);
+      char.setLod(lodLv(char, far));
     }
     catNpcs.update(dt, catPeople);
   }
@@ -6342,7 +6431,11 @@ function frame() {
     const far = Math.hypot(m.root.position.x - camTarget.x, m.root.position.z - camTarget.z);
     const seen = far < monFar && viewFrustum.intersectsSphere(viewSphere);
     m.root.visible = seen;
-    for (const b of m.root.userData.batches) b.visible = seen && !(b.userData.isOutline && far > LINE_FAR); // 먼 몬스터는 학생처럼 외곽선을 뺀다 (한 마리 삼각형의 절반)
+    for (const b of m.root.userData.batches) {
+      b.visible = seen && !(b.userData.isOutline && far > LINE_FAR); // 먼 몬스터는 학생처럼 외곽선을 뺀다 (한 마리 삼각형의 절반)
+      const lod = b.userData.lod; // 먼 몬스터는 가벼운 몸 (plaza-monsters.js shareBatches)
+      if (lod && seen) b.geometry = lod[far > BODY_FAR - (b.geometry === lod[1] ? 2 : 0) ? 1 : 0];
+    }
     // 화면 밖이거나 MON_FAR_ANIM(m)보다 멀면 두 장면에 한 번만 (들판 97마리 중 화면 안 25마리도 대부분 30m 넘게 떨어져 손톱만 하다)
     // 보이는 거리 밖(둥근 지평선 너머, 들판 97마리 중 70마리)은 네 장면에 한 번만: 움직임 계산이 들판 한 장면 시간의 3분의 1이었다
     if (far >= monFar && m.calm) { m.lag = 0; continue; } // 보이는 거리 밖에서 한가하면 재운다: 움직임 계산을 건너뜀 (plaza-monsters.js calm)
