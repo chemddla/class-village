@@ -124,7 +124,7 @@ export function renderMakePanel(el, { bag, own, lv, job, smith = 0, shop = 0, mo
     const price = makePrice(r, shop);
     const why = cannotMake(r, { bag, own, lv, job, smith, shop, money, bl, up }) || (r.item === 'arrows' && arrows + r.n > ARROW.max ? `화살통이 꽉 찼어요 (${arrows}/${ARROW.max}). 화살을 쓰고 다시 만들어요` : '');
     // 아직 열리지 않은 것 (작업장 레벨이나 내 레벨이 모자람): 이름과 잠금 표시만 보이고 설명·재료·값은 숨긴다
-    const locked = !owned && ((r.lv ?? 0) > smith || (r.minLv && lv < r.minLv) || (r.up && lv < STONE_UP[r.up].lv) || (r.job && lv < JOB_LEVEL));
+    const locked = !owned && ((r.lv ?? 0) > smith || (r.minLv && lv < r.minLv) || (r.up && lv < (STONE_UP[r.up]?.lv ?? 0)) || (r.job && lv < JOB_LEVEL));
     if (locked) { h += `<div class="shop-row owned"><div class="nm">🔒 ${esc(r.name)}</div>${why ? `<p class="note">${esc(why)}</p>` : ''}</div>`; continue; }
     h += `<div class="shop-row${owned ? ' owned' : ''}"><div class="nm">${esc(r.name)}<span class="pr">${esc(costText(r.cost))}${price ? ` · ${fmtC(price)}` : ''}</span></div>`
       + `<p class="note">${esc(r.note)}</p>`

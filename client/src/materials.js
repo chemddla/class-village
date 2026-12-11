@@ -168,6 +168,23 @@ vec3 sDir = vec3(1.0, 0.0, 0.45) * sG * sH * 0.05;
 sDir = transpose(mat3(instanceMatrix)) * sDir / dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz);
 #endif
 transformed += sDir;`;
+// 늘어진 가지 (늪 버드나무 willowCanopy · 낙우송 이끼): 머리는 거의 그대로, 가지 아래로 갈수록(축에서 0.45m 밖, y 2.3 아래) 그네처럼 크게 흔들리고
+// 끝으로 갈수록 박자가 조금 늦어 물결처럼 휘날린다 (그대로 SWAY_GLSL 을 쓰면 머리가 출렁이고 가지는 막대처럼 따라 움직여 우스꽝스러웠다)
+const HANG_GLSL = `
+#ifdef USE_INSTANCING
+vec3 sIP = instanceMatrix[3].xyz;
+#else
+vec3 sIP = modelMatrix[3].xyz;
+#endif
+float sHang = pow(max(2.3 - transformed.y, 0.0), 1.2) * smoothstep(0.4, 0.55, length(transformed.xz));
+float sPh = uTime * 1.1 - sIP.x * 0.21 - sIP.z * 0.17 - sHang * 1.3;
+float sG = sin(sPh) * 0.7 + sin(sPh * 2.3 + sIP.x) * 0.3;
+vec3 sDir = vec3(1.0, 0.0, 0.45) * sG * (max(transformed.y - 1.8, 0.0) * 0.25 + sHang * 2.2) * 0.05;
+sDir.xz += vec2(sin(uTime * 2.3 + transformed.x * 5.0 + sIP.z), cos(uTime * 1.9 + transformed.z * 5.0 + sIP.x)) * sHang * 0.025; // 가닥마다 따로 살랑
+#ifdef USE_INSTANCING
+sDir = transpose(mat3(instanceMatrix)) * sDir / dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz);
+#endif
+transformed += sDir;`;
 
 // pre: 정점 위치를 휘기 전에 끼워 넣을 셰이더 코드 (외곽선 부풀리기 등)
 // clouds: 구름 그림자를 드리울지 (빛을 받는 툰 재질만)
@@ -259,6 +276,9 @@ export function windToon(color, opts = {}) {
 // 물가 부들: 키가 커서 풀잎 바람(높이²)을 쓰면 이삭이 늘어난다. 높이에 비례해 통째로 기울어 모양이 그대로 (한 덩어리 메시라 자리는 도형 좌표로)
 const REED_GLSL = `
 float rPh = uTime * 1.3 - transformed.x * 0.4 - transformed.z * 0.3;
+#ifdef USE_INSTANCING
+rPh -= instanceMatrix[3].x * 0.32 + instanceMatrix[3].z * 0.21; // 늪 갈대 포기마다 박자를 다르게 (모두 한꺼번에 흔들리지 않게)
+#endif
 float rG = sin(rPh) * 0.6 + sin(rPh * 2.3 + transformed.z) * 0.2 + 0.3;
 transformed.xz += vec2(1.0, 0.45) * rG * max(transformed.y, 0.0) * 0.12;`;
 export function reedToon(color, opts = {}) {
@@ -285,6 +305,10 @@ export function noSnow(mat) {
 export function swayToon(color, opts = {}) {
   return addCurve(new THREE.MeshToonMaterial({ color, gradientMap: gradient, ...opts }), SWAY_GLSL, 'curved-sway', { clouds: true });
 }
+// 늘어진 가지가 그네처럼 흔들리는 잎 (늪 버드나무). 외곽선은 addOutline(…, { sway: 'hang' })
+export function hangToon(color, opts = {}) {
+  return addCurve(new THREE.MeshToonMaterial({ color, gradientMap: gradient, ...opts }), HANG_GLSL, 'curved-hang', { clouds: true });
+}
 
 export function basic(color, opts = {}) {
   // forceSinglePass: 양면 반투명은 three 가 뒷면·앞면 두 번에 나눠 그리며 그때마다 재질을 다시 검사한다(메모리·시간). 물결·빛줄기 같은 납작한 면은 한 번에 그려도 똑같다
@@ -306,7 +330,7 @@ function outlineMaterial(t, sway = false, bury = false) {
   if (!outlineMats.has(key)) {
     const m = lineMat(new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, side: THREE.BackSide }));
     // 법선 0인 꼭짓점은 NaN 대신 제자리 · 두께는 도형 안 단위라 월드 크기(olS)로 나눠 최소 두께(uOutlineMin × 카메라 거리)와 견준다
-    const pre = `${sway ? SWAY_GLSL : ''}
+    const pre = `${sway === 'hang' ? HANG_GLSL : sway ? SWAY_GLSL : ''}
 if (dot(normal, normal) > 1e-12) {
   mat4 olM = modelMatrix;
 #ifdef USE_INSTANCING

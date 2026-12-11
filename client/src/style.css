@@ -670,16 +670,6 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
   background: rgba(255, 250, 240, 0.95); padding: 8px 18px; border-radius: 18px; box-shadow: var(--shadow);
   font-weight: 700; font-size: 16px; line-height: 1.5; text-align: center; max-width: calc(100% - 32px);
 }
-/* 마을: 점수 대결이 벌어지는 중이면 아래 가운데(단축칸 위) 띠에서 팀을 골라 바로 들어간다 */
-#duel-live { position: fixed; left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 84px); transform: translateX(-50%); z-index: 4;
-  display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 6px 8px; max-width: calc(100% - 32px);
-  background: rgba(255, 250, 240, 0.97); padding: 8px 14px; border-radius: 18px; border: 3px solid #ffc531; box-shadow: var(--shadow);
-  font-weight: 700; font-size: 15px; animation: duel-live-pop 1.6s ease-in-out infinite; }
-#duel-live button { padding: 6px 12px; border-radius: 12px; color: #fff; font-weight: 800; font-size: 15px; }
-#duel-live button.t0 { background: #e8584a; }
-#duel-live button.t1 { background: #4a8fe8; }
-#duel-live button:disabled { background: #d8d0c2; cursor: not-allowed; }
-@keyframes duel-live-pop { 50% { transform: translateX(-50%) scale(1.04); } }
 #race-hud small, #duel-hud small { color: var(--muted); font-weight: 500; }
 #race-hud .big, #duel-hud .big { font-size: 44px; color: #e8584a; }
 /* 활쏘기 대결 1인칭 조준원: 화살이 날아갈 수 있는 범위 (꾹 누를수록 작아지고, 끝까지 당기면 노랗게) */

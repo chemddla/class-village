@@ -3,7 +3,7 @@
 //   학생 → 서버  sell: [물건 id, 개수] · buy: [상품 id, 개수] · make: 만들 것 id (작업장 터의 작업대) · repair: [고칠 도구 이름, 남은 횟수] (작업대) · toolBroke: 도구 이름 (다 닳아 부서짐)
 //                tut: 튜토리얼에서 다 한 단계 수 (저장만 한다)
 //   서버 → 학생  sold: [물건 id, 개수, 받은 C] · bought: [상품 id, 개수, 쓴 C] · made: 만든 것 id · shopNo: 못 한 까닭
-import { fromCm, levelOf, SKILLS, SKILL_QUESTS, strikeQuest, skillOf, PASSIVE_LV, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, upList, JOB2, job2Open, job2Options, PHARM_BENCH } from '../shared/world.js';
+import { fromCm, levelOf, SKILLS, SKILL_QUESTS, strikeQuest, skillOf, PASSIVE_LV, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH } from '../shared/world.js';
 import { job2Complete } from './job2.js';
 import { SHOP_COUNTER, WORKBENCH, SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText } from '../shared/shop.js';
 import { pickMat, buildLevel } from '../shared/ages.js';
@@ -205,7 +205,7 @@ export function setupShop(room) {
     if (r.stock) p.bag.set(r.stock, (p.bag.get(r.stock) ?? 0) + (r.n ?? 1)); // 나무 그물·물약처럼 가방에 드는 1회용
     if (r.up) { // 돌 도구·돌 무기: 그 종류를 돌로 바꾼다 (돌 생활 도구는 나무 것이 없었어도 갖게 된다)
       p.up = [...upList(p.up), r.up].join(',');
-      if (!own.includes(r.up)) p.own = ownText([...own, r.up]);
+      if (STONE_UP[r.up] && !own.includes(r.up)) p.own = ownText([...own, r.up]); // 전기 손잡이(zap)는 도구가 아님
     }
     if (r.tool) p.own = ownText([...own, r.tool]); // 화살처럼 도구가 아닌 것은 화면이 받아 넣는다 (화살은 아직 브라우저에 저장)
     checkQuest(p); // 몽둥이(전직했으면 직업 무기)를 만들어 강타 퀘스트가 끝날 수도 있다

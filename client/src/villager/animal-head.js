@@ -614,7 +614,7 @@ export function buildCatHead(rig, coatName = 'cheese', { sink = 0, lite = false 
   const furMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: lite ? smallTex(`${coat.label}:fur`, () => paintFurTexture(coat), 0.5) : furTexture(coat), roughness: 0.85 });
 
   // 두개골
-  add(cat, toHead(lite ? new THREE.SphereGeometry(1, 48, 32) : new THREE.SphereGeometry(1, 72, 48)), furMat, '얼굴'); // 96×64 에서 줄임: 크게 봐도 겉모양 차이가 없다
+  add(cat, toHead(lite ? new THREE.SphereGeometry(1, 36, 24) : new THREE.SphereGeometry(1, 72, 48)), furMat, '얼굴'); // 96×64 에서 줄임: 크게 봐도 겉모양 차이가 없다
 
   // 귀: 끝이 둥근 세모를 평평한 정수리 양 끝에 넓게, 위쪽 대각선으로 쫑긋 세운다. 안쪽은 분홍 솜털
   const E = { w: 0.14, h: 0.13, tip: 0.015, a: 1.02, th: 0.27, out: 0.62, ...coat.ear };

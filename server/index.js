@@ -29,6 +29,7 @@ import { setupSnow, Snowman, Snowball } from './snow.js';
 import { setupDungeon } from './dungeon.js';
 import { inDungeon, dgMobOf, dgSlot, forestOpen, dgClearBit, DG_DIFFS, dgArrive, DUNGEONS } from '../shared/dungeon.js';
 import { FOREST_DEEP, FOREST_POND } from '../shared/forest.js';
+import { SWAMP_NEST } from '../shared/swamp.js';
 import { inArena, duelSlot } from '../shared/duel.js';
 import { PARTY_SHARE } from '../shared/party.js';
 import { MONEY_MAX, ownList, ownText, bagRoom, BAG_INF, POTION_BY_ID, POTION_CD } from '../shared/shop.js';
@@ -98,8 +99,8 @@ const SAVE_EVERY = 10000; // 들어와 있는 학생을 이만큼(ms)마다 저�
 
 // ── 주고받는 상태 정의 ──
 const Player = schema({
-  x: 'int16', // cm
-  z: 'int16', // cm
+  x: 'int32', // cm (int16 ±327m 를 넘는 땅이 생겨 넓힘)
+  z: 'int32', // cm (int16 ±327m 를 넘는 땅이 생겨 넓힘)
   r: 'uint8', // 바라보는 방향 0~255
   a: 'uint8', // 동작 번호
   t: 'uint8', // 든 도구 번호 (TOOLS)
@@ -141,14 +142,14 @@ const Player = schema({
 // 땅에 떨어진 과일 (누구나 주울 수 있음)
 // 하늘의 선물 풍선: 지나가는 길(시작·끝, cm)과 지나온 정도 u (0~10000). 새총으로 맞히면 팡 터지고 선물 상자가 떨어진다
 const Balloon = schema({
-  x0: 'int16', z0: 'int16', x1: 'int16', z1: 'int16',
+  x0: 'int32', z0: 'int32', x1: 'int32', z1: 'int32',
   u: 'uint16',
   g: 'uint8', // 매단 선물 상자 등급 (GIFT_TIERS: 0 분홍 · 1 파랑 · 2 보라 · 3 황금)
 }, 'Balloon');
 
 const Drop = schema({
-  x: 'int16', // cm
-  z: 'int16', // cm
+  x: 'int32', // cm (int16 ±327m 를 넘는 땅이 생겨 넓힘)
+  z: 'int32', // cm (int16 ±327m 를 넘는 땅이 생겨 넓힘)
   f: 'string', // 과일 이름 (FRUITS) 또는 목재 id (WOODS)
   k: 'int8', // 떨어진 과일나무 번호 (떨어지는 연출용)
   t: 'int16', // 목재: 찍은 나무 번호 + 1 (광장 체험용 나무는 음수, 0 이면 없음 · 떨어지는 연출용)
@@ -159,8 +160,8 @@ const Drop = schema({
 // 마을의 곤충 (누구나 잠자리채로 잡을 수 있음, 움직임은 서버가 정함: server/bugs.js)
 const Bug = schema({
   s: 'string', // 곤충 종류 (BUGS id)
-  x: 'int16', // cm
-  z: 'int16', // cm
+  x: 'int32', // cm (int16 ±327m 를 넘는 땅이 생겨 넓힘)
+  z: 'int32', // cm (int16 ±327m 를 넘는 땅이 생겨 넓힘)
   y: 'uint16', // 높이 cm
   r: 'uint8', // 바라보는 방향 0~255
   f: 'uint8', // 1 이면 날거나 뛰는 중 (날개짓·다리 동작)
@@ -168,21 +169,21 @@ const Bug = schema({
 
 // 삽으로 판 구덩이 (누구나 덮을 수 있음)
 const Hole = schema({
-  x: 'int16', // cm
-  z: 'int16', // cm
+  x: 'int32', // cm (int16 ±327m 를 넘는 땅이 생겨 넓힘)
+  z: 'int32', // cm (int16 ±327m 를 넘는 땅이 생겨 넓힘)
   k: 'string', // 'grass' 풀밭(흙) · 'sand' 모래
 }, 'Hole');
 
 // 화석 자리: 땅에 금(✱)이 그려진 곳. 여기를 파면 화석이 나온다
 const FossilSpot = schema({
-  x: 'int16', // cm
-  z: 'int16', // cm
+  x: 'int32', // cm (int16 ±327m 를 넘는 땅이 생겨 넓힘)
+  z: 'int32', // cm (int16 ±327m 를 넘는 땅이 생겨 넓힘)
 }, 'FossilSpot');
 
 // 구덩이에 심은 과일·꽃 (새싹 → 자라는 중 → 다 자람)
 const Plant = schema({
-  x: 'int16', // cm
-  z: 'int16', // cm
+  x: 'int32', // cm (int16 ±327m 를 넘는 땅이 생겨 넓힘)
+  z: 'int32', // cm (int16 ±327m 를 넘는 땅이 생겨 넓힘)
   f: 'string', // 심은 것: 과일 이름(FRUITS) 또는 꽃씨 id(SEEDS)
   g: 'uint8', // 자란 단계 0 새싹 · 1 자라는 중 · 2 다 자람
   w: 'uint8', // 꽃: 오늘 물을 줬으면 1 (물을 주고 PLANT.water 초가 지나면 자라고 0 으로)
@@ -978,7 +979,7 @@ class VillageRoom extends Room {
     this.onMessage('eat', (client, item) => {
       const p = this.state.players.get(client.sessionId);
       const pot = typeof item === 'string' && Object.hasOwn(POTION_BY_ID, item); // 약제소 물약도 같은 길로 마신다
-      if (!p || !(FRUITS.includes(item) || item === FOREST_FRUIT || pot) || !(p.bag.get(item) > 0)) return; // 도토리도 먹을 수 있다
+      if (!p || !(FRUITS.includes(item) || item === FOREST_FRUIT || item === 'reed_root' || pot) || !(p.bag.get(item) > 0)) return; // 도토리·늪 연근도 먹을 수 있다
       const now = Date.now();
       if (now - (client.userData?.eatAt ?? 0) < 400) return;
       if (pot && now - (client.userData?.drinkAt ?? 0) < POTION_CD - 300) return; // 물약은 한동안 한 병만 (화면과 조금 어긋나도 되게 여유)
@@ -1248,11 +1249,11 @@ class VillageRoom extends Room {
       if (!p || typeof text !== 'string') return;
       const t = text.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40); // 줄바꿈 등 제어 문자는 뺀다
       if (!t) return;
-      // 실험용 명령 (테스트 서버에서만, 다른 사람에게는 안 보임): /teacher = 돈·재료 가득·가방 칸 끝없이, /building = 집 부품·가구 가득, /equipment = 무기 포함 도구 하나씩, /warrior·/archer·/wizard·/thief = 그 직업으로 바로 전직, /knight·/dual·/great = 바로 2차 전직, /job2 next·reset = 2차 전직 퀘스트 한 단계 넘기기·처음부터, /eliminate = 가방 비우기, /level n = 레벨 n 으로, /town n = 마을 건물을 모두 Lv n 으로, /quest = 퀘스트 모두 깨기(레벨이 모자라면 올림), /weather 날씨 · /time 하루 시간 = 모두의 날씨·시간 바꾸기, /snow = 눈 오게 하고 땅에 눈을 바로 가득 (눈사람 시험)
+      // 실험용 명령 (테스트 서버에서만, 다른 사람에게는 안 보임): /teacher = 돈·재료 가득·가방 칸 끝없이, /building = 집 부품·가구 가득, /equipment = 무기 포함 도구 하나씩, /warrior·/archer·/wizard·/thief = 그 직업으로 바로 전직, /knight·/dual·/great·/long = 바로 2차 전직, /job2 next·reset = 2차 전직 퀘스트 한 단계 넘기기·처음부터, /eliminate = 가방 비우기, /level n = 레벨 n 으로, /town n = 마을 건물을 모두 Lv n 으로, /quest = 퀘스트 모두 깨기(레벨이 모자라면 올림), /weather 날씨 · /time 하루 시간 = 모두의 날씨·시간 바꾸기, /snow = 눈 오게 하고 땅에 눈을 바로 가득 (눈사람 시험)
       if (FREE_LOOK && t === '/teacher') {
         p.c = MONEY_MAX;
         p.bl = BAG_INF;
-        for (const { id } of [...WOODS, ...STONES, ...LOOT, ...CRAFTED, ...MUSHROOMS, ...FISH.filter((f) => f.where === 'creek'), ...BUGS.filter((b) => b.forest)]) p.bag.set(id, BAG_MAX);
+        for (const { id } of [...WOODS, ...STONES, ...LOOT, ...CRAFTED, ...MUSHROOMS, ...FISH.filter((f) => f.where === 'creek' || f.where === 'swamp'), ...BUGS.filter((b) => b.forest)]) p.bag.set(id, BAG_MAX);
         p.bag.set(FOREST_FRUIT, BAG_MAX); // 깊은 숲 재료도 (건물 Lv6~10 공사 시험)
         for (const id of [...FRUITS, ...FLOWER_ITEMS.map((f) => f.id), ...BUGS.filter((b) => !b.forest).map((b) => b.id)]) p.bag.set(id, BAG_MAX); // 과일·꽃·곤충 (약제소 물약 시험)
         return;
@@ -1287,7 +1288,7 @@ class VillageRoom extends Room {
       const giveJobWeapon = () => { const w = JOB2[p.j2]?.tool || JOBS[p.job]?.weapon; if (w) client.send('jobGive', w); };
       const jobCmd = FREE_LOOK && Object.hasOwn(JOB_CMD, t) && JOB_CMD[t];
       if (jobCmd) { becomeJob(jobCmd); giveJobWeapon(); return; }
-      // 바로 2차 전직: /knight · /dual · /great (전사가 아니면 전사로, Lv30 이 안 되면 Lv30 으로 올린 뒤 그 갈래를 끝까지)
+      // 바로 2차 전직: /knight · /dual · /great · /long (그 갈래의 1차 직업이 아니면 그 직업으로, Lv30 이 안 되면 Lv30 으로 올린 뒤 그 갈래를 끝까지)
       const job2Cmd = FREE_LOOK && t.match(/^\/(\w+)$/)?.[1];
       if (job2Cmd && Object.hasOwn(JOB2, job2Cmd)) {
         if (p.job !== JOB2[job2Cmd].base) becomeJob(JOB2[job2Cmd].base);
@@ -1332,12 +1333,12 @@ class VillageRoom extends Room {
         client.send('fix', [p.x, p.z]);
         return;
       }
-      const goCmd = FREE_LOOK && t.match(/^\/go (village|field|forest|deep|pond|dg\d)$/);
+      const goCmd = FREE_LOOK && t.match(/^\/go (village|field|forest|deep|pond|swamp|nest|dg\d)$/);
       if (goCmd) {
-        const gate = { village: PORTALS[0], field: PORTALS[1], forest: PORTALS.find((g) => g.to === PORTALS.findIndex((h) => h.lock === 'forest')) }[goCmd[1]];
+        const gate = { village: PORTALS[0], field: PORTALS[1], forest: PORTALS.find((g) => g.to === PORTALS.findIndex((h) => h.lock === 'forest')), swamp: PORTALS[PORTALS.find((g) => g.name === '안개 늪').to] }[goCmd[1]];
         const dgK = goCmd[1].startsWith('dg') ? Number(goCmd[1].slice(2)) : -1;
         if (dgK >= 0 && !DG_ENTRY_GATES[dgK]) return;
-        const to = dgK >= 0 ? dgArrive(DG_ENTRY_GATES[dgK]) : goCmd[1] === 'deep' ? FOREST_DEEP : goCmd[1] === 'pond' ? { x: FOREST_POND.x + 10, z: FOREST_POND.z + 4 } : portalArrive(gate);
+        const to = dgK >= 0 ? dgArrive(DG_ENTRY_GATES[dgK]) : goCmd[1] === 'deep' ? FOREST_DEEP : goCmd[1] === 'pond' ? { x: FOREST_POND.x + 10, z: FOREST_POND.z + 4 } : goCmd[1] === 'nest' ? { x: SWAMP_NEST.x + SWAMP_NEST.r - 3, z: SWAMP_NEST.z } : portalArrive(gate);
         this.stopFishing(client.sessionId);
         p.x = toCm(to.x);
         p.z = toCm(to.z);
@@ -1422,7 +1423,7 @@ class VillageRoom extends Room {
       const p = this.state.players.get(client.sessionId);
       const from = PORTALS[Number(i)];
       if (!p || !from || Math.hypot(fromCm(p.x) - from.x, fromCm(p.z) - from.z) > PORTAL.reach + 1) return;
-      if (from.lock === 'forest' && !forestOpen(p.dc)) { client.send('dgMsg', '🔒 애기곰의 숲길 💀매우 어려움을 클리어하면 열려요'); return; } // 깊은 숲
+      if (from.lock === 'forest' && !forestOpen(p.dc)) { client.send('dgMsg', '🔒 애기곰의 숲길 💀매우 어려움을 클리어하면 열려요'); return; } // 깊은 숲 · 안개 늪
       const to = portalArrive(PORTALS[from.to]);
       this.stopFishing(client.sessionId);
       p.x = toCm(to.x);
@@ -1476,7 +1477,7 @@ class VillageRoom extends Room {
       p.r = r & 255;
       p.a = a >= 0 && a <= ANIM_MAX ? a : 0;
       p.t = tool >= 0 && tool < TOOLS.length && (canWield(TOOLS[tool], p.job, FREE_LOOK, p.j2) || (TOOLS[tool] === 'bow' && inArena(x, z))) ? tool : 0; // 활쏘기 대결장에서는 누구나 나무 활 // 전직 전에는 몽둥이만 (남의 화면에도)
-      p.q = Math.max(0, Math.min(ARROW.max, arrows));
+      p.q = Math.max(0, Math.min(ARROW.test, arrows)); // 시험 명령으로 화살통보다 많이 받을 수 있다 (ARROW.test)
       p.s = stamp & 65535;
     });
 

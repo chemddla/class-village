@@ -18,7 +18,7 @@ export const ageOf = (n) => AGES[n - 1];
 // age: 1 = 마을·들판 재료 (Lv1~5 공사) · 2 = 깊은 숲 재료 (Lv6~10 공사). has(id): 가방의 물건 id 가 이 묶음에 들어가는지
 // 들판 전용 단풍나무 목재는 '목재'에 안 들어간다 (단풍나무 단단한 원목·고목은 '단단한 원목'·'고목'에 들어간다)
 // 깊은 숲 목재(숲 참나무·전나무, forest)는 '목재'·'단단한 원목'·'고목' 어디에도 안 들어간다: 시설 Lv6~10 에 종류 이름으로만 쓴다
-const FOREST_LOOT = new Set(['dotori', 'gosum', 'beoseot', 'ikki', 'gaeguri', 'bueong', 'bandi', 'saseum', 'neukdae', 'mulgam', 'udu', 'daram', 'eomgom']); // 깊은 숲 몬스터·보스 (부산물이 age 2)
+const FOREST_LOOT = new Set(['dotori', 'gosum', 'beoseot', 'ikki', 'gaeguri', 'bueong', 'bandi', 'saseum', 'neukdae', 'mulgam', 'udu', 'daram', 'eomgom', 'somgeum', 'ureong', 'mulpul', 'gamul', 'waegari', 'meok', 'jangeo', 'geobuk', 'geomi', 'manyeon', 'akeo']); // 깊은 숲·안개 늪 몬스터·보스 (부산물이 age 2)
 const wood = (rarity) => (id) => WOOD_BY_ID[id]?.rarity === rarity && id !== 'branch' && !WOOD_BY_ID[id].forest && !(rarity === 'common' && WOOD_BY_ID[id].field);
 export const MATS = {
   branch: { name: '나뭇가지', age: 1, has: (id) => id === 'branch' },
@@ -35,7 +35,7 @@ export const MATS = {
   flower: { name: '꽃', age: 1, has: (id) => !!FLOWER_BY_ID[id] },
   fruit: { name: '과일', age: 1, has: (id) => FRUITS.includes(id) },
   // 낚시·곤충 채집·화석 캐기로 얻는 것 (아무 종류나). 도구가 작업장 레벨 따라 열리므로 그 뒤 레벨 공사에만 쓴다 (MAT_FROM)
-  fish: { name: '물고기', age: 1, has: (id) => !!FISH_BY_ID[id] && FISH_BY_ID[id].where !== 'creek' }, // 숲 샘 계곡 물고기는 빼고
+  fish: { name: '물고기', age: 1, has: (id) => !!FISH_BY_ID[id] && FISH_BY_ID[id].where !== 'creek' && FISH_BY_ID[id].where !== 'swamp' }, // 숲 샘 계곡·늪 물고기는 빼고
   bug: { name: '곤충', age: 1, has: (id) => !!BUG_BY_ID[id] && !BUG_BY_ID[id].forest }, // 숲 곤충은 빼고
   fossil: { name: '화석', age: 1, has: (id) => !!FOSSIL_BY_ID[id] },
   // 몬스터 부산물 (shared/loot.js): 깃털 세 가지는 '깃털' 하나로, 나머지는 몬스터마다 하나씩
@@ -47,10 +47,11 @@ export const MATS = {
   fold: { name: '숲 고목', age: 2, has: (id) => WOOD_BY_ID[id]?.forest && WOOD_BY_ID[id].rarity === 'rare' },
   fstone: { name: '숲 돌', age: 2, has: (id) => !!STONE_BY_ID[id]?.forest }, // 이끼 돌·푸른 빛돌 (돌블록을 다듬는 재료)
   acorn: { name: '도토리', age: 2, has: (id) => id === FOREST_FRUIT },
-  mush: { name: '버섯', age: 2, has: (id) => !!MUSH_BY_ID[id] && !MUSH_BY_ID[id].glow }, // 느타리·표고·싸리버섯
+  mush: { name: '버섯', age: 2, has: (id) => !!MUSH_BY_ID[id] && !MUSH_BY_ID[id].glow && !MUSH_BY_ID[id].swamp }, // 느타리·표고·싸리버섯
+  reed: { name: '늪 풀', age: 2, has: (id) => !!MUSH_BY_ID[id]?.swamp }, // 부들·연꽃·연근 (안개 늪): 상점 Lv7 · 마을회관 Lv7 · 가구 공방 Lv8 공사
   glowmush: { name: '빛버섯', age: 2, has: (id) => !!MUSH_BY_ID[id]?.glow }, // 반딧불 숲속에만
   fbug: { name: '숲 곤충', age: 2, has: (id) => !!BUG_BY_ID[id]?.forest },
-  cfish: { name: '계곡 물고기', age: 2, has: (id) => FISH_BY_ID[id]?.where === 'creek' },
+  cfish: { name: '계곡·늪 물고기', age: 2, has: (id) => FISH_BY_ID[id]?.where === 'creek' || FISH_BY_ID[id]?.where === 'swamp' },
   // 작업장에서 다듬는다 (숲 목재 3 → 판자 1, 숲 돌 3 → 돌블록 1). 마을 나무·돌로는 못 만든다 (그러면 숲에 안 가도 되므로)
   plank: { name: '판자', age: 2, has: (id) => id === 'plank', from: { fwood: 3 } },
   stoneblock: { name: '돌블록', age: 2, has: (id) => id === 'stoneblock', from: { fstone: 3 } },
@@ -97,7 +98,7 @@ export const BUILDINGS = {
   shop: { name: '상점', ages: [
     { look: '통나무 가판대 + 천막', steps: [{ pine: 30, graystone: 10 }, { pine: 40, birch: 40, branch: 30, fruit: 15, flower: 15 }, { pine: 50, oak: 50, graystone: 30, redstone: 30, fluff: 20, crayon: 10 }, { birch: 70, peachwood: 70, maple: 25, hardwood: 20, spring: 15, fossil: 5, bug: 15 }, { wood: 120, oldwood: 5, graystone: 40, redstone: 40, fluff: 30, fossil: 8, bug: 15, fish: 20 }],
       opens: ['계산대: 과일·꽃 팔기', '곤충 팔기', '물고기 팔기', '꽃씨 사기', '화석 팔기'] },
-    { look: '판자 가게 (진열창)', steps: [{ plank: 50, foak: 30, acorn: 20, mush: 20 }, { plank: 60, stoneblock: 30, fir: 30, fbug: 10, spore: 15 }, { plank: 80, stoneblock: 40, cfish: 15, frogegg: 15, fhard: 15 }, { plank: 90, stoneblock: 60, glowstone: 30, glowmush: 20, glow: 15 }, { plank: 120, stoneblock: 80, fold: 5, wolf: 20, paint: 2, goldacorn: 2 }],
+    { look: '판자 가게 (진열창)', steps: [{ plank: 50, foak: 30, acorn: 20, mush: 20 }, { plank: 60, stoneblock: 30, fir: 30, fbug: 10, spore: 15, reed: 15 }, { plank: 80, stoneblock: 40, cfish: 15, frogegg: 15, fhard: 15 }, { plank: 90, stoneblock: 60, glowstone: 30, glowmush: 20, glow: 15 }, { plank: 120, stoneblock: 80, fold: 5, wolf: 20, paint: 2, goldacorn: 2 }],
       opens: ['숲 곤충·계곡 물고기 팔기 (준비 중)', '진열창 (준비 중)', '숲 씨앗 사기 (준비 중)', '빛나는 물건 팔기 (준비 중)', '특별 할인 날 (준비 중)'] },
   ] },
   smithy: { name: '작업장', ages: [
@@ -109,14 +110,14 @@ export const BUILDINGS = {
   townhall: { name: '마을회관', ages: [
     { look: '큰 통나무집 (모닥불 마당)', steps: [{ oak: 30, pine: 30, graystone: 30 }, { oak: 60, birch: 60, graystone: 40, redstone: 40, fluff: 15 }, { oak: 50, pine: 50, birch: 50, peachwood: 50, maple: 30, hardwood: 30, lead: 20, fossil: 5 }, { graystone: 70, redstone: 70, darkstone: 70, flint: 40, hardwood: 30, feather: 40, eraser: 20, bug: 15 }, { wood: 150, oldwood: 8, shinystone: 15, flower: 60, fruit: 40, feather: 40, whisker: 20, fossil: 8, fish: 20 }],
       opens: ['꾸미기 작업대: 통나무 벤치·그루터기 의자·꽃상자·이정표', '가로등(횃불·통나무 등불) · 등받이 벤치 · 둥근 돌 화단', '우물 · 모닥불 자리 · 꽃 벤치', '그네 · 시소 · 허수아비 · 꽃 아치 · 반딧불 등불', '해시계 · 반 깃발대 · 반짝이 등불'] }, // 꾸밈은 shared/decor.js
-    { look: '판자 벽 + 돌 기초 회관 (종탑)', steps: [{ plank: 60, stoneblock: 40, foak: 40, acorn: 30, squirrel: 15, quill: 15 }, { plank: 80, stoneblock: 60, fir: 40, moss: 20, mush: 30, fhard: 20 }, { plank: 100, stoneblock: 80, owl: 30, frogegg: 20, cfish: 15, paint: 3 }, { plank: 120, stoneblock: 100, glowstone: 40, glow: 25, pincer: 15, fold: 5 }, { plank: 150, stoneblock: 120, glowmush: 30, wolf: 25, mane: 3, goldacorn: 3, momfur: 3 }],
+    { look: '판자 벽 + 돌 기초 회관 (종탑)', steps: [{ plank: 60, stoneblock: 40, foak: 40, acorn: 30, squirrel: 15, quill: 15 }, { plank: 80, stoneblock: 60, fir: 40, moss: 20, mush: 30, fhard: 20, reed: 20 }, { plank: 100, stoneblock: 80, owl: 30, frogegg: 20, cfish: 15, paint: 3 }, { plank: 120, stoneblock: 100, glowstone: 40, glow: 25, pincer: 15, fold: 5 }, { plank: 150, stoneblock: 120, glowmush: 30, wolf: 25, mane: 3, goldacorn: 3, momfur: 3 }],
       opens: ['돌 꾸밈 (준비 중)', '종탑 종 (준비 중)', '분수 (준비 중)', '빛나는 꾸밈 (준비 중)', '마을 축제 (준비 중)'] },
   ] },
   workshop: { name: '가구 공방', ages: [
     { look: '통나무 오두막 공방', steps: [{ birch: 40, pine: 20 }, { birch: 40, pine: 40, branch: 30, lead: 10 }, { birch: 50, peachwood: 50, maple: 20, hardwood: 20, spring: 15, fossil: 3 }, { oak: 50, peachwood: 50, maple: 40, spring: 15, crayon: 15, eraser: 20, bug: 10 }, { wood: 120, hardwood: 30, oldwood: 6, eraser: 20, whisker: 10, fish: 10 }],
       // 우리 집 (shared/house.js): 공방 레벨마다 짓는 자리가 넓어지고 부품·가구가 열린다 (docs/우리집_짓기_설계.md 6장)
       opens: ['집 터 받기 · 첫 오두막 · 의자', '창문 · 책상 · 꽃 화분 · 집 넓히기', '침대 · 화석 진열대 · 통나무 지붕 · 집 넓히기', '옷장 · 곤충 표본 · 마당 꾸미기 · 집 넓히기', '어항 · 반짝이 조명 · 원목 벽 · 곰 인형 · 곰털 깔개 · 집 다 넓히기'] },
-    { look: '판자 공방 (큰 작업대)', steps: [{ plank: 50, foak: 40, acorn: 15, squirrel: 15 }, { plank: 70, fir: 40, fhard: 15, mush: 20 }, { plank: 80, stoneblock: 30, moss: 25, frogegg: 15, fbug: 10 }, { plank: 100, stoneblock: 40, fold: 4, glow: 20, glowmush: 15 }, { plank: 130, stoneblock: 50, wolf: 20, pincer: 15, momfur: 2 }],
+    { look: '판자 공방 (큰 작업대)', steps: [{ plank: 50, foak: 40, acorn: 15, squirrel: 15 }, { plank: 70, fir: 40, fhard: 15, mush: 20 }, { plank: 80, stoneblock: 30, moss: 25, frogegg: 15, fbug: 10, reed: 20 }, { plank: 100, stoneblock: 40, fold: 4, glow: 20, glowmush: 15 }, { plank: 130, stoneblock: 50, wolf: 20, pincer: 15, momfur: 2 }],
       opens: ['숲 나무 가구 (준비 중)', '이층 집 (준비 중)', '돌 벽난로 (준비 중)', '빛나는 조명 (준비 중)', '엄마곰 인형 (준비 중)'] },
   ] },
   board: { name: '마을 게시판', ages: [
@@ -190,12 +191,12 @@ export const RANCH = [
   { max: 7, kinds: ['kkreyong'] },
   { max: 9, kinds: ['banjjok', 'kkakkak'] },
   { max: 12, kinds: ['haak'] },
-  // Lv6~10: 깊은 숲 몬스터 (보스 넷은 못 잡는다)
-  { max: 14, kinds: ['dotori', 'gosum'] },
-  { max: 16, kinds: ['beoseot'] },
-  { max: 18, kinds: ['ikki', 'gaeguri'] },
-  { max: 20, kinds: ['bueong', 'bandi'] },
-  { max: 22, kinds: ['saseum', 'neukdae'] },
+  // Lv6~10: 깊은 숲 · 안개 늪 몬스터 (보스는 못 잡는다)
+  { max: 14, kinds: ['dotori', 'gosum', 'somgeum', 'ureong', 'mulpul'] },
+  { max: 16, kinds: ['beoseot', 'gamul'] },
+  { max: 18, kinds: ['ikki', 'gaeguri', 'waegari', 'meok'] },
+  { max: 20, kinds: ['bueong', 'bandi', 'jangeo'] },
+  { max: 22, kinds: ['saseum', 'neukdae', 'geobuk', 'geomi'] },
 ];
 console.assert(RANCH.length === MAX_LEVEL && RANCH.every((r) => r.kinds.every((k) => MONSTERS[k])), 'ages: 사육장 레벨·몬스터 종류');
 export const ranchMax = (lv) => (lv >= 1 ? RANCH[Math.min(lv, RANCH.length) - 1].max : 0);

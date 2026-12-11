@@ -25,6 +25,17 @@ import { createBueong, BUEONG_MOTIONS } from './monsters/bueong.js';
 import { createBandi, BANDI_MOTIONS } from './monsters/bandi.js';
 import { createSaseum, SASEUM_MOTIONS } from './monsters/saseum.js';
 import { createNeukdae, NEUKDAE_MOTIONS } from './monsters/neukdae.js';
+import { createSomgeum, SOMGEUM_MOTIONS } from './monsters/somgeum.js';
+import { createUreong, UREONG_MOTIONS } from './monsters/ureong.js';
+import { createMulpul, MULPUL_MOTIONS } from './monsters/mulpul.js';
+import { createGamul, GAMUL_MOTIONS } from './monsters/gamul.js';
+import { createWaegari, WAEGARI_MOTIONS } from './monsters/waegari.js';
+import { createMeok, MEOK_MOTIONS } from './monsters/meok.js';
+import { createJangeo, JANGEO_MOTIONS } from './monsters/jangeo.js';
+import { createGeobuk, GEOBUK_MOTIONS } from './monsters/geobuk.js';
+import { createGeomi, GEOMI_MOTIONS } from './monsters/geomi.js';
+import { createManyeon, MANYEON_MOTIONS } from './monsters/manyeon.js';
+import { createAkeo, AKEO_MOTIONS } from './monsters/akeo.js';
 import { createMulgam, MULGAM_MOTIONS } from './monsters/mulgam.js';
 import { createUdu, UDU_MOTIONS } from './monsters/udu.js';
 import { createDaram, DARAM_MOTIONS } from './monsters/daram.js';
@@ -3890,6 +3901,26 @@ const forestGlow = [
   ...forestRow(createSaseum, SASEUM_MOTIONS, 'clack'),
   ...forestRow(createNeukdae, NEUKDAE_MOTIONS, 'howl'),
 ];
+// 안개 늪 갈대 어귀 몬스터 (monsters.html?set=swamp): 소금쟁이 · 우렁이 · 물풀이
+const swamp = [
+  ...forestRow(createSomgeum, SOMGEUM_MOTIONS, 'skate'),
+  ...forestRow(createUreong, UREONG_MOTIONS, 'hide'),
+  ...forestRow(createMulpul, MULPUL_MOTIONS, 'squeeze'),
+];
+// 버들 웅덩이 · 안개 수렁 (monsters.html?set=swampDeep): 가물치 · 왜가리 · 먹물 벼루 · 찌릿 장어 · 바위 거북 · 테이프 거미
+const swampDeep = [
+  ...forestRow(createGamul, GAMUL_MOTIONS, 'dive'),
+  ...forestRow(createWaegari, WAEGARI_MOTIONS, 'fish'),
+  ...forestRow(createMeok, MEOK_MOTIONS, 'grind'),
+  ...forestRow(createJangeo, JANGEO_MOTIONS, 'zap'),
+  ...forestRow(createGeobuk, GEOBUK_MOTIONS, 'rock'),
+  ...forestRow(createGeomi, GEOMI_MOTIONS, 'spin'),
+];
+// 안개 늪 필드보스 늪지기 만년필 (monsters.html?set=swampBoss): 게임에서는 forestboss.js 가 키운다
+const swampBoss = [
+  ...forestRow(createManyeon, MANYEON_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'howl', 'tail', 'phase', 'hit', 'die']),
+  ...forestRow(createAkeo, AKEO_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'tail', 'phase', 'hit', 'die']), // 늪 던전 보스 왕악어
+];
 // 깊은 숲 필드보스 둘 · 숲 던전 보스 둘 (monsters.html?set=forestBoss): 게임에서는 forestboss.js 가 키운다
 const forestBoss = [
   ...forestRow(createMulgam, MULGAM_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'swing', 'spray', 'splat', 'spill', 'phase', 'hit', 'die']),
@@ -6075,6 +6106,9 @@ const SETS = {
   forest: { list: forest, title: '숲 어귀 몬스터 시안', link: '?set=forest', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 도토리 다람쥐 · 가시 고슴도치 · 버섯 지우개 (한 줄에 한 종류)
   forestMoss: { list: forestMoss, title: '이끼 골짜기 몬스터 시안', link: '?set=forestMoss', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 이끼 나무자 · 개굴이 · 부엉이
   forestBoss: { list: forestBoss, title: '깊은 숲 보스 시안', link: '?set=forestBoss', cols: 11, spacing: 0.5, rowGap: 0.9, dist: 5.2, onlyFront: true, onlySpacing: 0.6 }, // 물감통 대장 · 늑대 우두머리
+  swamp: { list: swamp, title: '갈대 어귀 몬스터 시안', link: '?set=swamp', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 소금쟁이 · 우렁이 · 물풀이
+  swampDeep: { list: swampDeep, title: '버들·수렁 몬스터 시안', link: '?set=swampDeep', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 6.2, onlyFront: true, onlySpacing: 0.6 }, // 가물치 · 왜가리 · 먹물 벼루 · 찌릿 장어 · 바위 거북 · 테이프 거미
+  swampBoss: { list: swampBoss, title: '늪 보스 시안', link: '?set=swampBoss', cols: 11, spacing: 0.6, rowGap: 1.0, dist: 5.2, onlyFront: true, onlySpacing: 0.7 }, // 늪지기 만년필 · 왕악어
   forestGlow: { list: forestGlow, title: '반딧불 숲속 몬스터 시안', link: '?set=forestGlow', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 반딧불이 · 큰 사슴벌레 · 숲 늑대
   jjaekLook: { list: jjaekLook.map(pigeonLine), title: '짹짹이 체형 시안', link: '?set=jjaekLook', cols: 2, spacing: 0.5, rowGap: 0.6, side: true, dist: 2 }, // 옆모습 크게 두 줄
 };
@@ -6091,6 +6125,7 @@ const GROUPS = [
   ['철필통대장', ['chul']],
   ['애기곰', ['aegom', 'aegomPot']],
   ['깊은 숲', ['forest', 'forestMoss', 'forestGlow', 'forestBoss']],
+  ['안개 늪', ['swamp', 'swampDeep', 'swampBoss']],
   ['후보', ['basic', 'field', 'stationery', 'school', 'eraser', 'crayon', 'cat', 'pigeon', 'magpie', 'pilbox']],
 ];
 const setLink = (k) => (k === cur ? `<b>${SETS[k].title.replace(' 시안', '')}</b>` : `<a href="${SETS[k].link}">${SETS[k].title.replace(' 시안', '')}</a>`);

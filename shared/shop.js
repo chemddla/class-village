@@ -84,6 +84,8 @@ export const RECIPES = [
   { id: 'stoneBow', up: 'bow', forJob: 'archer', name: '돌촉 활', lv: 5, price: 400, cost: { maple: 10, flint: 12, graystone: 8, feather: 10 }, note: '활 끝에 돌을 묶고 돌 화살촉을 써요. 공격력이 +9 올라요' },
   { id: 'stoneStaff', up: 'staff', forJob: 'mage', name: '돌 지팡이', lv: 5, price: 400, cost: { peachwood: 8, shinystone: 6, flint: 8, crayon: 10 }, note: '지팡이 끝에 돌을 달았어요. 공격력이 +9 올라요' },
   { id: 'stoneDagger', up: 'dagger', forJob: 'thief', name: '돌 단검', lv: 5, price: 400, cost: { birch: 8, flint: 15, redstone: 8, lead: 10 }, note: '단검 날에 갈아 낸 돌을 붙였어요. 공격력이 +9 올라요' },
+  // 안개 늪 재료로 다는 전기 손잡이 (up 'zap', shared/world.js ZAP_UP): 무기를 바꾸지 않고 내 무기 공격에 전기 속성을 입힌다 (숲 파이어볼의 불과 짝)
+  { id: 'zapGrip', up: 'zap', name: '장어 가죽 전기 손잡이', lv: 7, minLv: 25, price: 800, cost: { eelskin: 8, willow: 10, shellstone: 6, ink: 4 }, note: '장어 가죽으로 무기 손잡이를 감싸 찌릿찌릿! 내 무기 공격이 전기 속성이 돼요. 물 몬스터에게 두 배, 땅 몬스터에게는 반만 들어가요' },
   { id: 'bag1', bag: 1, slots: 3, name: '천 가방 Lv1', lv: 1, minLv: 1, price: 30, cost: { wood: 6, fluff: 4 }, note: '만들면 바로 가방 칸이 3칸 늘어요' },
   { id: 'bag2', bag: 2, slots: 3, name: '튼튼한 천 가방 Lv2', lv: 2, minLv: 3, price: 80, cost: { birch: 8, fluff: 8, graystone: 4 }, note: '가방 칸이 3칸 더 늘어요' },
   { id: 'bag3', bag: 3, slots: 3, name: '가죽 가방 Lv3', lv: 3, minLv: 5, price: 150, cost: { pine: 10, hardwood: 3, spring: 6, redstone: 6 }, note: '가방 칸이 3칸 더 늘어요' },
@@ -150,7 +152,7 @@ export function cannotMake(r, { bag, own, lv, job, smith = 0, shop = 0, money = 
   if (r.id === 'club' && job) return '전직하면 몽둥이는 쓰지 않아요';
   if ((r.lv ?? 0) > smith) return needSmith(r);
   if (r.minLv && lv < r.minLv) return `내 레벨이 ${lvGa(r.minLv)} 되면 만들 수 있어요`;
-  if (r.up && lv < STONE_UP[r.up].lv) return `내 레벨이 ${lvGa(STONE_UP[r.up].lv)} 되면 만들 수 있어요`;
+  if (r.up && lv < (STONE_UP[r.up]?.lv ?? 0)) return `내 레벨이 ${lvGa(STONE_UP[r.up].lv)} 되면 만들 수 있어요`;
   if (r.needs && !own.includes(r.needs)) return '나무 활이 있어야 만들 수 있어요. 활을 먼저 만들어요';
   if (r.job && lv < JOB_LEVEL) return `내 레벨이 Lv ${JOB_LEVEL}이 되면 만들 수 있어요. 만들면 ${iga(JOBS[r.job].name)} 돼요`;
   if (r.job && job && job !== r.job) return '직업을 이미 골랐어요. 다른 직업 무기는 만들 수 없어요';

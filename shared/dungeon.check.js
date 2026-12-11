@@ -210,7 +210,8 @@ assert.deepEqual(bossExtraLoot('chul', 3), [], '철필통대장은 발톱 없음
 assert.ok(LOOT_BY_ID.loot_bearclaw && LOOT_BY_ID.loot_bearfur);
 assert.equal(new Set(LOOT.map((l) => l.id)).size, LOOT.length, '부산물 id 겹침');
 for (const k of Object.keys(MONSTERS)) assert.ok(LOOT_OF[k], `${k} 부산물 없음`); // 몬스터마다 부산물이 하나씩
-for (const k of ['mulgam', 'udu', 'daram', 'eomgom']) assert.deepEqual(rollLoot(k), [LOOT_OF[k].id, 3], `${k} 보스 부산물`);
+for (const k of ['mulgam', 'udu', 'daram', 'eomgom', 'manyeon', 'akeo']) assert.deepEqual(rollLoot(k), [LOOT_OF[k].id, 3], `${k} 보스 부산물`);
+assert.ok(DG_DIFFS.every((_, d) => bossExtraLoot('eomgom', d)[0]?.[0] === 'loot_goldacorn'), '엄마곰이 황금 도토리도 (도토리 굴 몫)');
 assert.equal(DG_BOXES.length, ALL_DG.length, '던전마다 보상 상자');
 assert.equal(dgBoxId(2), 'dgbox2', '애기곰 상자 이름은 저장된 것 그대로');
 for (let kind = 0; kind < ALL_DG.length; kind++) {
@@ -274,7 +275,7 @@ console.log('dungeon.check (개울·돌다리): ok');
 // ── 클리어 기록 (dc): 던전마다 4비트, 애기곰의 숲길 매우 어려움을 깨야 깊은 숲이 열림 ──
 import { dgClearBit, dgCleared, forestOpen } from './dungeon.js';
 {
-  const all = [0, 1, 2].flatMap((g) => DG_DIFFS.map((_, d) => dgClearBit(g, d)));
+  const all = [0, 1, 2, 3].flatMap((g) => DG_DIFFS.map((_, d) => dgClearBit(g, d)));
   assert.equal(new Set(all).size, all.length, '던전·난이도마다 비트가 다름');
   assert.ok(all.every((b) => b > 0 && b <= 0xffff), '비트가 uint16 안');
   let dc = 0;
@@ -287,7 +288,7 @@ import { dgClearBit, dgCleared, forestOpen } from './dungeon.js';
 }
 console.log('dungeon.check (클리어 기록): ok');
 
-// ── 던전마다 (도토리 굴 …): 칸 안에 들어감 · 구역 이름·몬스터 종류 · 보스 하나는 마지막 구역 · 구역이 걸어서 이어짐 · 입구 포탈 자리 ──
+// ── 던전마다 (엄마곰의 굴 …): 칸 안에 들어감 · 구역 이름·몬스터 종류 · 보스 하나는 마지막 구역 · 구역이 걸어서 이어짐 · 입구 포탈 자리 ──
 import { DUNGEONS as ALL_DG, dgEntryLv, dgLvRange, DG_KIND } from './dungeon.js';
 import { MONSTERS, dgGateOf, isBlocked as worldBlocked } from './world.js';
 for (const [kind, D] of ALL_DG.entries()) {

@@ -14,8 +14,8 @@ import { bagRoom } from '../shared/shop.js';
 
 // 마을에 서 있는 눈사람 (몸통만 있으면 h = 0)
 export const Snowman = schema({
-  x: 'int16', // cm
-  z: 'int16', // cm
+  x: 'int32', // cm (int16 ±327m 를 넘는 땅이 생겨 넓힘)
+  z: 'int32', // cm (int16 ±327m 를 넘는 땅이 생겨 넓힘)
   r: 'uint8', // 바라보는 방향 0~255 (몸통을 내려놓은 친구 쪽)
   b: 'uint8', // 몸통 지름 cm
   h: 'uint8', // 머리 지름 cm (0 = 아직 없음)
@@ -25,8 +25,8 @@ export const Snowman = schema({
 
 // 땅에 놓인 눈덩이 (찾아가서 G로 잡아 굴린다)
 export const Snowball = schema({
-  x: 'int16', // cm
-  z: 'int16', // cm
+  x: 'int32', // cm (int16 ±327m 를 넘는 땅이 생겨 넓힘)
+  z: 'int32', // cm (int16 ±327m 를 넘는 땅이 생겨 넓힘)
   d: 'uint8', // 지름 cm
   m: 'uint8', // 녹은 정도 0~100 (하루 동안, 100 이면 사라짐)
 }, 'Snowball');

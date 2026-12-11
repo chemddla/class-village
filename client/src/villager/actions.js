@@ -3,7 +3,7 @@
 // 관절: root → pelvis → spine → head / shoulderR·L → elbowR·L → handR·L,  pelvis → hipR·L → kneeR·L → footR·L
 // 부호: 팔·다리 rx < 0 이면 앞으로, 무릎 rx > 0 이면 뒤로 굽힘, 오른팔(R, -x쪽) rz < 0 이면 옆으로 들어 올림.
 import * as THREE from 'three';
-import { BOLT } from '../../../shared/world.js';
+import { BOLT, SKILLS, bowSpec } from '../../../shared/world.js';
 import { dualActions } from './dual-actions.js';
 
 const PI = Math.PI;
@@ -23,7 +23,7 @@ export const SHAKE = { step: 0.2 };
 // 낚시 찌가 물에 잠긴 정도 (0 떠 있음 → 1 쏙 들어감). 게임에서 캐릭터마다 그릴 때 정해 넣는다 (character.js)
 export const BOBBER = { dip: 0 };
 // 걸으며 겨누기: 움직이는 동안 활 조준·쏘기에서 다리만 이 걸음(walk·run·crouchWalk, 없으면 null)으로. t: 걸음 박자 시각 (게임에서 캐릭터마다 그릴 때 정해 넣는다, character.js)
-export const MOVE = { legs: null, t: 0 };
+export const MOVE = { legs: null, t: 0, long: false }; // long: 장궁을 들었다 (활 자세를 더 크게, character.js 가 캐릭터마다 정함)
 
 // 무릎 굽히기 c∈[0,1]: 발바닥이 바닥과 평행하도록 엉덩이·무릎·발목을 함께 굽히고 몸을 낮춘다
 function crouch(P, c) {
@@ -426,7 +426,8 @@ function twoHand(P, fx, on = true) {
 // 몸을 옆으로 돌려 왼쪽 어깨가 쏘는 쪽을 향하고, 얼굴만 앞을 본다. 두 팔의 자리는 equipment.js 의 bowDraw 가 조준선 위에 맞춘다
 // (fx.bowL·bowR: 두 팔을 조준선에 맞추는 정도 0~1, fx.draw: 시위를 당긴 정도 0~1, 1보다 크면 놓은 뒤 손이 뒤로 빠지는 것)
 // 아래 팔 관절값은 조준선 자세로 들어가고 나올 때 섞이는 시작·끝 자세
-function bowPose(u, P, fx, { legs = true } = {}) {
+// power: 차지샷 2단계로 가는 정도 0~1 (장궁만: longBowPose)
+function bowPose(u, P, fx, { legs = true, power = 0 } = {}) {
   P['pelvis.ry'] = kf(u, [0, 0], [0.22, -1.15], [0.85, -1.15], [1, 0]);
   P['spine.ry'] = kf(u, [0, 0], [0.22, -0.35], [0.85, -0.35], [1, 0]);
   P['head.ry'] = kf(u, [0, 0], [0.22, 1.3], [0.85, 1.3], [1, 0]);
@@ -442,6 +443,44 @@ function bowPose(u, P, fx, { legs = true } = {}) {
   fx.drop = kf(u, [0.69, 0], [0.9, 1]); // 놓은 뒤 뒤로 빠진 손이 아래로 떨어지는 정도 (equipment.js bowDraw)
   fx.nock = u > 0.28 && u < 0.66;
   fx.arrow = u > 0.25 && u < 0.66;
+  if (MOVE.long) longBowPose(u, P, fx, legs, power);
+}
+// 장궁 (궁사): 시위를 더 길게 당기고(LONG_DRAW.pull 배), 당기는 만큼 다리를 벌려 무릎을 굽히고 엉덩이를 뒤로 빼며 상체를 살짝 숙여 버틴다
+// (상체를 뒤로 젖히면 눕는 것처럼 보여 우스꽝스러웠다, 2026-12-11) · 고개는 숙인 만큼 들어 과녁을 본다
+// w: 당긴 정도를 따라가다 놓으면 풀린다 (놓은 뒤 몸이 제자리로)
+// 다리: 엉덩이를 뒤로 보내며 뒷다리(오른쪽)는 허벅지 thigh · 무릎 knee 만큼 깊이 굽히고, 앞다리(왼쪽, 과녁 쪽)는 쭉 편 채 앞으로 뻗는다
+// 앞다리 각도는 두 발이 같은 높이(땅)에 닿게 계산 · hinge 상체 숙임 · hip 엉덩이를 몸 뒤로 뺀 거리(주민 크기 단위)
+export const LONG_DRAW = { pull: 1.35, thigh: 0.9, knee: 1.5, hinge: 0.3, hip: 0.08, cant: 0.1, front: 0.08, dh: -0.015,
+  s2: { pull: 0.25, thigh: 0.35, knee: 0.55, hip: 0.06, cant: 0.35, lift: 0.04, front: 0.06 } }; // s2: 차지샷 2단계에서 더하는 값 (엉덩이를 더 빼고 · 더 깊이 앉고 · 더 세게 당긴다)
+const LEG = 0.1; // 허벅지·종아리 길이 (crouch 와 같다)
+const LONG_E = new THREE.Euler(), LONG_Q = new THREE.Quaternion(), LONG_Q2 = new THREE.Quaternion();
+function longBowPose(u, P, fx, legs, power = 0) {
+  const w = kf(u, [0.25, 0], [0.6, 1], [0.66, 1], [0.9, 0]);
+  const S2 = LONG_DRAW.s2;
+  fx.pull = 1 + (LONG_DRAW.pull - 1 + S2.pull * power) * kf(u, [0.28, 0], [0.6, 1], [0.7, 1], [0.9, 0]);
+  // 긴 활대·시위가 숙인 머리와 뒤로 뺀 엉덩이에 박히지 않게 활 자리를 옮긴다 (bowDraw 기본 BOW 에 더한다):
+  // cant 조금 더 눕히고(기본 0.7) · front 가슴 앞으로 조금 더 띄우고(기본 0.1) · 조준선 높이(기본 0.4)는 몸이 낮아진 만큼 + dh 내린다
+  // 활은 화살 둘레로만 돌릴 수 있어 윗날을 얼굴에서 비키면 아랫날이 몸 뒤로 가 시위가 배를 지난다. 그 사이 값을
+  // 시안(longbow.html)에서 머리·배·다리·땅과의 틈을 재어 골랐다 (나무 활과 비슷한 틈, 허벅지는 살짝 스칠 수 있음)
+  fx.bowTune = { cant: 0.7 + (LONG_DRAW.cant + S2.cant * power) * w, front: 0.1 + (LONG_DRAW.front + S2.front * power) * w };
+  if (!legs) return; // 무릎 꿇기·걸으며 쏘기는 다리를 그대로
+  const th = (LONG_DRAW.thigh + S2.thigh * power) * w, kn = (LONG_DRAW.knee + S2.knee * power) * w;
+  const h = LEG * Math.cos(th) + LEG * Math.cos(kn - th); // 굽힌 뒷다리 높이
+  fx.bowTune.height = 0.4 - (2 * LEG - h) + (LONG_DRAW.dh + S2.lift * power) * w;
+  const reach = Math.acos(Math.min(1, h / (2 * LEG))); // 편 앞다리가 같은 높이가 되는 각도
+  P['hipR.rx'] = -th; P['kneeR.rx'] = kn; P['footR.rx'] = th - kn; // 발바닥은 땅에 평평하게
+  // 앞다리는 골반이 옆으로 돈 것과 상관없이 캐릭터 앞(과녁 쪽)으로 뻗는다: 골반 돌림(ry)을 엉덩이 관절에서 되돌린 뒤 앞으로 든다
+  // 발은 그 반대로 숙여 땅에 평평하게 · 발끝도 캐릭터 앞을 본다
+  LONG_E.set(0, -(P['pelvis.ry'] ?? 0) * w, 0); LONG_Q.setFromEuler(LONG_E);
+  LONG_E.set(-reach, 0, 0); LONG_Q.multiply(LONG_Q2.setFromEuler(LONG_E));
+  LONG_E.setFromQuaternion(LONG_Q);
+  P['hipL.rx'] = LONG_E.x; P['hipL.ry'] = LONG_E.y; P['hipL.rz'] = LONG_E.z;
+  P['kneeL.rx'] = 0; P['footL.rx'] = reach;
+  P['pelvis.py'] = h - 2 * LEG;
+  P['spine.rx'] = LONG_DRAW.hinge * w; // 엉덩이를 빼는 만큼 상체는 앞으로
+  P['head.rx'] = (P['head.rx'] ?? 0) - LONG_DRAW.hinge * w; // 숙인 만큼 고개를 든다
+  // 엉덩이를 캐릭터 뒤쪽(앞다리를 뻗은 반대쪽)으로 뺀다
+  P['pelvis.pz'] = (P['pelvis.pz'] ?? 0) - (LONG_DRAW.hip + S2.hip * power) * w;
 }
 
 // 걸으며 겨누기: 다리·골반 높이만 MOVE.legs 걸음으로 바꾼다. 활을 겨누려 골반을 옆으로 돌린 만큼의 70%는 허리(spine)가 대신 돌아
@@ -458,6 +497,8 @@ function moveLegs(P) {
 }
 // 서서 겨누기·쏘기 (움직이면 다리는 걸음) · 앉아 겨누기·쏘기 (움직이면 무릎 꿇기 대신 쪼그려 걷기 다리)
 const bowWalk = (v, P, fx) => { bowPose(v, P, fx); if (MOVE.legs) moveLegs(P); };
+// 겨누기(bowAim) sec 초의 진행도 0~1: 장궁이면 끝까지 당기는 데 draw 배 오래 (bowDrawn 과 같은 셈)
+const aimU = (sec) => Math.min(1, sec / (ACTIONS.bowAim.duration * (MOVE.long ? bowSpec('longBow').draw : 1)));
 const kneelBow = (v, P, fx) => { bowPose(v, P, fx, { legs: false }); if (MOVE.legs) moveLegs(P); else kneel(P); };
 
 // 빠르게 한 발 쏘기: t(초, 쏘기 시작부터)를 bowPose 진행도로 바꾼다. draw 초 동안 당기고, rel 초에 놓고, 그 뒤 back 초 동안 팔을 내린다
@@ -500,6 +541,15 @@ function fireFromRaised(size) {
 }
 // 활 강타(스킬): draw 초 동안 끝까지 당기고, rel 초에 기를 다 모은다 (그 뒤로는 A를 뗄 때까지 버틴다). 놓은 뒤 back 초 동안 팔을 내린다
 export const BOW_STRIKE = { draw: 0.3, rel: 0.95, back: 0.4 };
+// 차지샷: s1 초에 1단계(끝까지 당김) · s2 초에 2단계 · 놓은 뒤 back 초 동안 팔을 내린다
+//   2단계 자세는 1단계에 닿고 조금 버틴 뒤(deep) 2단계까지 서서히 깊어진다 (chargePower 0 → 1)
+export const CHARGE = { s1: SKILLS.charge.stages[0].at, s2: SKILLS.charge.stages[1].at, deep: 0.3, back: 0.5 };
+const chargePower = (sec) => sm(sec, CHARGE.s1 + CHARGE.deep, CHARGE.s2);
+// 차지샷 놓기: power 1 = 2단계 (더 깊은 자세에서 놓고, 놓는 순간 몸이 더 크게 뒤로 밀린다)
+function chargeShot(sec, P, fx, power) {
+  bowPose(0.66 + 0.34 * Math.min(1, sec / CHARGE.back), P, fx, { power });
+  P['spine.rx'] = (P['spine.rx'] ?? 0) - kf(sec, [0, 0], [0.08, 0.08 + 0.1 * power], [CHARGE.back, 0]);
+}
 // 연사(스킬): 처음 draw 초 동안 끝까지 당기고, shots 초마다 놓는다. 놓은 뒤 다음 화살은 back 초 만에 손을 시위로 되돌려(re) 다시 당긴다
 // 마지막 화살을 놓은 뒤 end 초 동안 팔을 내린다
 // 질풍베기(도적 스킬): ready 초 만에 웅크려 단검을 뒤로 빼고, dash 초 동안 앞으로 내달리며(움직이는 것은 게임 쪽) 그 내내 베어 낸다
@@ -2253,13 +2303,28 @@ Object.assign(ACTIONS, {
   bowShot: { duration: 1.7, hitAt: 0.66, equip: 'bow', fn: (u, P, fx) => bowPose(u, P, fx) },
   // 게임용 활 쏘기 두 조각: 누르고 있는 동안 시위를 당겨 그대로 버티고(bowAim), 떼면 놓아 쏜다(bowRelease)
   // bowShot 의 당기는 구간(0 → 0.6)과 놓는 구간(0.66 → 1)을 그대로 나눠 쓴다
-  bowAim: { duration: 0.7, hold: true, equip: 'bow', fn: (u, P, fx) => bowWalk(u * 0.6, P, fx) },
+  // 장궁은 끝까지 당기는 데 더 오래 (bowSpec draw 배, 버티는 동안 sec 가 계속 흘러 이어서 당긴다)
+  bowAim: { duration: 0.7, hold: true, equip: 'bow', fn: (u, P, fx, sec) => bowWalk(aimU(sec) * 0.6, P, fx) },
   bowRelease: { duration: 0.6, hitAt: 0.01, equip: 'bow', fn: (u, P, fx) => bowWalk(0.66 + u * 0.34, P, fx) },
   // 연사(궁수 스킬): 겨눈 채로 세 번 잇달아 쏜다 (hitAt 마다 화살 한 발)
   bowVolley: { duration: VOLLEY.dur, hitAt: VOLLEY.shots.map((t) => t / VOLLEY.dur), equip: 'bow', fn: (u, P, fx) => bowPose(volleyBow(u * VOLLEY.dur), P, fx) },
+  // 차지샷(궁사 2차 액티브): 키를 누르고 있는 동안 1단계(SKILLS.charge.stages[0].at 초)까지 보통 장궁 자세로 끝까지 당기고,
+  // 그 뒤로는 2단계(stages[1].at 초)가 될 때까지 엉덩이를 더 빼고 더 깊이 앉으며 시위를 더 세게 당긴다 (longBowPose power). 모을수록 더 떤다
+  // 떼면(main.js) 그 단계의 쏘기 동작으로 넘어가 놓는다: 2단계는 더 깊은 자세에서 놓고 더 크게 밀린다
+  longCharge: {
+    duration: CHARGE.s2, hold: true, equip: 'bow',
+    fn(u, P, fx, sec) {
+      bowPose(0.6 * Math.min(1, sec / CHARGE.s1), P, fx, { power: chargePower(sec) });
+      const k = sm(sec, CHARGE.s1 - 0.2, CHARGE.s1) * (0.5 + chargePower(sec)); // 1단계부터 떨기 시작해 2단계로 갈수록 세게
+      P['spine.rx'] = (P['spine.rx'] ?? 0) + Math.sin(sec * 61) * 0.006 * k;
+      P['spine.rz'] = (P['spine.rz'] ?? 0) + Math.sin(sec * 47) * 0.005 * k;
+    },
+  },
+  longChargeShot: { duration: CHARGE.back + 0.05, hitAt: 0.01, equip: 'bow', fn: (u, P, fx, sec) => chargeShot(sec, P, fx, 0) },
+  longChargeShot2: { duration: CHARGE.back + 0.05, hitAt: 0.01, equip: 'bow', fn: (u, P, fx, sec) => chargeShot(sec, P, fx, 1) },
   bowRelease2: { duration: 0.6, hitAt: 0.01, equip: 'bow', fn: (u, P, fx) => bowWalk(0.66 + u * 0.34, P, fx) }, // 대결장 이어 쏘기 (bowRelease 와 번갈아: 이름이 같으면 새로 쏜 줄 모른다)
   // 대결장 앉아 쏘기: 무릎 꿇은 다리 그대로 위만 놓아 쏘는 동작 (일어서면 친구 화면에서 몸이 드러나 앉은 보람이 없다)
-  kneelAim: { duration: 0.7, hold: true, equip: 'bow', fn: (u, P, fx) => kneelBow(u * 0.6, P, fx) }, // 앉은 채 겨누기 (bowAim 과 같이 당겨 버팀)
+  kneelAim: { duration: 0.7, hold: true, equip: 'bow', fn: (u, P, fx, sec) => kneelBow(aimU(sec) * 0.6, P, fx) }, // 앉은 채 겨누기 (bowAim 과 같이 당겨 버팀)
   kneelRelease: { duration: 0.6, hitAt: 0.01, equip: 'bow', fn: (u, P, fx) => kneelBow(0.66 + u * 0.34, P, fx) },
   kneelRelease2: { duration: 0.6, hitAt: 0.01, equip: 'bow', fn: (u, P, fx) => kneelBow(0.66 + u * 0.34, P, fx) },
   // 점프 공격: 뛰어오른 높이를 이어받아, 공중에서 재빨리 당겨 대각선 아래로 쏜다

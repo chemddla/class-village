@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { dgGateOf } from '../../shared/world.js';
 import { DG, DG_SLOTS, DG_PATH, DG_LONG, DG_DIFFS, DUNGEONS, DG_KIND, dgOf, dgMobLv, dgLvRange, dgEntryLv, dgExitPortal, dgClearPortal, DG_OPEN, inDen } from '../../shared/dungeon.js';
 import { toon, swayToon, paint, vertexColorToon, addOutline, tiled, instancedCells } from './materials.js';
-import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, seasonLeaves } from './village.js';
+import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, seasonLeaves, FAR_SEG } from './village.js';
 import { buildDecor } from './dungeon-decor.js';
 import { buildPortal } from './portal.js';
 
@@ -14,9 +14,9 @@ const C = (list) => list.map((c) => new THREE.Color(c));
 const LOOKS = {
   // 애기곰의 숲길: 입구 밝은 연두 · 숲길 짙은 풀 · 버섯 골짜기 보랏빛 그늘 · 개울가 푸른 풀 · 꿀나무 언덕 노란 풀
   aegom: { grassA: 0xa9d27a, grassB: 0x92c06a, forest: 0x587f48, dirt: 0xcdb07c, sun: 0xbcdc8a, cave: 0xa58f6c, tint: [0xb4dc84, 0x8fbf62, 0x93a88a, 0x86c48a, 0xbdd06c], autumn: 0 },
-  // 도토리 굴: 가을 참나무 숲 (도토리빛 흙 · 낙엽) · 오솔길 노란 풀 · 고슴도치 굴 흙빛 · 버섯 동굴 보랏빛 그늘 · 이끼 굴 짙은 이끼
-  dotori: { grassA: 0xbfc47c, grassB: 0xa4ad66, forest: 0x5e6438, dirt: 0xc49a62, sun: 0xd8c98a, cave: 0x9a7448, tint: [0xc8cd8a, 0xc9c276, 0xb0a074, 0x9f9a86, 0x86a866], autumn: 0.55 },
   // 엄마곰의 굴: 반딧불 숲속 (푸르스름한 그늘 · 달빛 얼룩) · 반딧불 골짜기는 청록 · 늑대 길은 짙은 풀 · 굴 앞은 어두운 흙
+  // 왕악어의 연꽃 늪: 물빛 도는 풀 · 짙은 진흙 숲 바닥 · 안개 늪 구역은 잿빛 초록 · 보스방 앞은 젖은 흙
+  akeo: { grassA: 0x9cbf86, grassB: 0x85ab76, forest: 0x3f5a3e, dirt: 0x8e7a5a, sun: 0xb3d4b0, cave: 0x6a5d45, tint: [0xa5c98e, 0x8fbfa4, 0x86a87a, 0x8a9c80, 0x7f9f8a], autumn: 0, dark: 0.15 },
   eomgom: { grassA: 0x86b48e, grassB: 0x6f9f80, forest: 0x35513f, dirt: 0xa08c68, sun: 0xa9d6b2, cave: 0x6e5a45, tint: [0x8fbf98, 0x7aae8c, 0x7cbaa8, 0x8a9e7a, 0x6f9172], autumn: 0, dark: 0.2 },
 };
 const lookOf = (D) => {
@@ -114,9 +114,15 @@ function buildTrees(group, sx, D) {
   const col = new THREE.Color();
   const pose = (t) => m.compose(p.set(t.x, 0, t.z), q.setFromAxisAngle(Y, t.rot), sc.setScalar(t.s));
   const trunkMat = toon(0xa67a4c);
-  instancedCells(group, list, (n) => addOutline(new THREE.InstancedMesh(trunkGeometry(), trunkMat, n), 0.03), (mesh, j, i) => mesh.setMatrixAt(j, pose(list[i])), { tall: 8 });
+  instancedCells(group, list, (n) => addOutline(new THREE.InstancedMesh(trunkGeometry(), trunkMat, n), 0.03), (mesh, j, i) => mesh.setMatrixAt(j, pose(list[i])), { tall: 8, cell: 15, lo: [trunkGeometry(true), trunkGeometry(2)] });
   const leafMat = seasonLeaves(swayToon(0xffffff, { vertexColors: true })); // 날씨 따라 벚꽃·단풍·눈 (들판·마을 나무와 같이)
-  const { autumn, dark } = lookOf(D); // 단풍 든 참나무 비율 (도토리 굴) · 더 짙은 숲 (엄마곰의 굴)
+  const { autumn, dark } = lookOf(D); // 단풍 든 참나무 비율 · 더 짙은 숲 (엄마곰의 굴)
+  // 먼 칸은 거친 잎 (마을 나무와 같은 LOD: 둘레 숲 나무가 던전 장면 삼각형의 90%였다). 던전은 좁고 길어 칸을 15m 로 잘게 (30m 칸이면 보이는 칸이 거의 다 '가까운 칸')
+  const far = [
+    [roundCanopy(7, undefined, 3.1, FAR_SEG), roundCanopy(7, undefined, 3.1, [6, 4])],
+    [pineCanopy(11, 21), pineCanopy(11, 12)],
+    [ovalCanopy(FAR_SEG), ovalCanopy([6, 4])],
+  ];
   [roundCanopy(), pineCanopy(), ovalCanopy()].forEach((geo, k) => {
     const mine = list.filter((t) => t.look === k);
     instancedCells(group, mine, (n) => addOutline(new THREE.InstancedMesh(geo, leafMat, n), 0.025, { sway: true }), (mesh, j, i) => {
@@ -128,13 +134,13 @@ function buildTrees(group, sx, D) {
       else if (k === 1) col.setHSL(0.37 + h * 0.05, 0.42, 0.27 + h * 0.06 - dk - dark); // 들판보다 조금 짙은 숲
       else col.setHSL(0.22 + h * 0.08 + dk * 0.6 + dark * 0.4, 0.5, 0.38 + h * 0.08 - dk - dark);
       mesh.setColorAt(j, col);
-    }, { tall: 8 });
+    }, { tall: 8, cell: 15, lo: far[k] });
   });
 }
 
 // 숲 던전 꾸밈 (보이기만, 막지 않음): 빈터 가장자리 숲 밑에 버섯(구역마다 갓 색 cap)·도토리 무더기·통나무
-// 보스방 뒤: 도토리 굴은 커다란 속 빈 그루터기(도토리 창고) · 엄마곰의 굴은 바위 언덕의 어두운 굴 · glow: 반딧불 (떠다니는 빛 알갱이)
-function buildForestDecor(group, sx, D, { cap, back, glow = false }) {
+// 보스방 뒤: 엄마곰의 굴은 바위 언덕의 어두운 굴 · glow: 반딧불 (떠다니는 빛 알갱이)
+function buildForestDecor(group, sx, D, { cap, back, glow = false, swamp = false }) {
   const rand = seeded(7300 + D.id);
   const parts = [];
   const put = (geo, color) => parts.push(paint(geo, color));
@@ -147,6 +153,25 @@ function buildForestDecor(group, sx, D, { cap, back, glow = false }) {
       if (openness(x, z, D).open > -0.3) continue; // 길목 위는 비움
       const wx = sx + x, wz = DG.z + z;
       const pick = rand();
+      if (swamp) { // 늪: 부들 한 무리 · 연잎과 연꽃 · 쓰러진 통나무
+        if (pick < 0.4) {
+          for (let k = 0; k < 6; k++) {
+            const ox = (rand() - 0.5) * 0.8, oz = (rand() - 0.5) * 0.8, h = 0.7 + rand() * 0.6;
+            put(new THREE.CylinderGeometry(0.015, 0.02, h, 4).translate(wx + ox, h / 2, wz + oz), 0x7a9a4a);
+            put(new THREE.CylinderGeometry(0.045, 0.045, 0.2, 6).translate(wx + ox, h - 0.08, wz + oz), 0x6b4a2a); // 부들 이삭
+          }
+        } else if (pick < 0.75) {
+          for (let k = 0; k < 3; k++) {
+            const ox = (rand() - 0.5) * 1.2, oz = (rand() - 0.5) * 1.2, r = 0.3 + rand() * 0.2;
+            put(new THREE.CylinderGeometry(r, r, 0.03, 12, 1, false, 0.3, Math.PI * 2 - 0.3).translate(wx + ox, 0.03, wz + oz), 0x5f9a4a); // 연잎 (한 쪽이 갈라짐)
+            if (!k) put(new THREE.ConeGeometry(0.12, 0.18, 6).rotateX(Math.PI).translate(wx + ox, 0.14, wz + oz), cap[0]); // 연꽃 봉오리
+          }
+        } else {
+          const len = 1.4 + rand();
+          put(new THREE.CylinderGeometry(0.22, 0.25, len, 8).rotateZ(Math.PI / 2).rotateY(rand() * Math.PI).translate(wx, 0.22, wz), 0x6a5a40);
+        }
+        continue;
+      }
       if (pick < 0.4) { // 빨간 버섯 (흰 점)
         const h = 0.25 + rand() * 0.35;
         put(new THREE.CylinderGeometry(0.06, 0.08, h, 6).translate(wx, h / 2, wz), 0xf4ead2);
@@ -174,16 +199,19 @@ function buildForestDecor(group, sx, D, { cap, back, glow = false }) {
     put(new THREE.CircleGeometry(1.7, 18, 0, Math.PI).scale(1, 1.15, 1).translate(bx, 0.02, bz + 0.6), 0x1f1812); // 어두운 굴 입구 (반원)
     put(new THREE.PlaneGeometry(3.4, 0.4).rotateX(-Math.PI / 2).translate(bx, 0.03, bz + 0.6), 0x2b2119);
   }
-  if (back === 'stump') { // 보스방 뒤(북쪽) 도토리 창고: 속이 빈 커다란 그루터기 + 쏟아진 도토리
-    put(new THREE.CylinderGeometry(3.2, 3.8, 3.4, 14, 1, true).translate(bx, 1.7, bz), 0x8a6238);
-    put(new THREE.CylinderGeometry(2.6, 2.6, 0.2, 14).translate(bx, 3.3, bz), 0xcfa86a); // 나이테 윗면
-    put(new THREE.CylinderGeometry(2.5, 3.0, 3.2, 14).translate(bx, 1.5, bz), 0x4a321c); // 속 (어두운 굴)
-  }
-  for (let k = 0; back === 'stump' && k < 18; k++) {
-    const a = Math.PI * (0.6 + rand() * 0.8), r = 3.6 + rand() * 1.8;
-    const x = bx + Math.sin(a) * r * 0.9, z = bz - Math.cos(a) * r * 0.5 + 2.2;
-    put(new THREE.SphereGeometry(0.16, 8, 6).scale(1, 1.2, 1).translate(x, 0.17, z), 0xb9783e);
-    put(new THREE.SphereGeometry(0.17, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.7, 1).translate(x, 0.24, z), 0x7f5531);
+  if (back === 'lotus') { // 보스방 뒤(북쪽) 왕악어의 연꽃 왕좌: 커다란 연잎 받침 위에 분홍 연꽃 (꽃잎 두 겹) · 둘레에 바위
+    for (let k = 0; k < 9; k++) {
+      const a = -1.3 + (k / 8) * 2.6, r = 1.4 + rand() * 1.0;
+      put(new THREE.IcosahedronGeometry(r, 1).scale(1, 0.6, 0.9).translate(bx + Math.sin(a) * 6, r * 0.3, bz - 1 + Math.cos(a) * 1.2 - Math.abs(a) * 0.8), k % 2 ? 0x7d8a72 : 0x5f7a52);
+    }
+    put(new THREE.CylinderGeometry(3.2, 3.4, 0.3, 24).translate(bx, 0.15, bz - 1.5), 0x4f8a3e); // 연잎 받침
+    for (const [n, r, h, tilt, col] of [[10, 1.6, 1.6, 0.55, 0xf4a6c4], [8, 1.0, 1.4, 0.3, 0xfbd2e2]]) {
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + r;
+        put(new THREE.SphereGeometry(1, 10, 8).scale(0.55, h, 0.18).translate(0, h * 0.9, 0).rotateX(-tilt).rotateY(a).translate(bx + Math.sin(a) * r * 0.5, 0.3, bz - 1.5 + Math.cos(a) * r * 0.5), col);
+      }
+    }
+    put(new THREE.CylinderGeometry(0.7, 0.6, 0.35, 16).translate(bx, 0.5, bz - 1.5), 0xf2c84a); // 노란 꽃술
   }
   const mesh = addOutline(new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), vertexColorToon), 0.02);
   group.add(mesh);
@@ -289,8 +317,8 @@ function buildSlot(scene, k, kind) {
   group.add(buildGround(sx, D));
   buildTrees(group, sx, D);
   if (D.key === 'aegom') buildDecor(group, sx, (lx, lz) => openness(lx, lz, D));
-  if (D.key === 'dotori') buildForestDecor(group, sx, D, { cap: [0xd8453a, 0xd8453a, 0xd8453a, 0x9a6fd0, 0xd8453a], back: 'stump' });
   if (D.key === 'eomgom') buildForestDecor(group, sx, D, { cap: [0x7fe3e0, 0x7fe3e0, 0xa6f0c8, 0x7fe3e0, 0x9ad0ff], back: 'cave', glow: true });
+  if (D.key === 'akeo') buildForestDecor(group, sx, D, { cap: [0xf4a6c4], back: 'lotus', swamp: true });
   const gates = D.links.map((L) => {
     const m = buildGate(L, sx);
     group.add(m);

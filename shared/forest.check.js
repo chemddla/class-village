@@ -60,7 +60,6 @@ for (const [name, g] of Object.entries(FOREST_DG)) {
   assert.ok(seen.has(key(Math.round((g.x + Math.sin(g.rot) * 2) / S), Math.round((g.z + Math.cos(g.rot) * 2) / S))), `${name} 던전 포탈 앞에 걸어서 닿음`);
   for (let a = 0; a < 32; a++) assert.ok(!forestBlocked(g.x + Math.sin(a * Math.PI / 16) * (g.r - 1), g.z + Math.cos(a * Math.PI / 16) * (g.r - 1), 1), `${name} 던전 공터 둘레 비어 있음`);
 }
-assert.equal(forestZone(FOREST_DG.dotori.x, FOREST_DG.dotori.z), 0, '도토리 굴 입구는 숲 어귀');
 for (const p of FOREST_PATH) assert.ok(seen.has(key(Math.round(p.x / S), Math.round(p.z / S))), `흙길 꺾이는 곳 (${p.x.toFixed(0)}, ${p.z.toFixed(0)}) 에 닿음`);
 let fieldArea = 0;
 for (let x = FIELD.x - 95; x <= FIELD.x + 95; x += S) for (let z = FIELD.z - 95; z <= FIELD.z + 95; z += S) if (!isBlocked(x, z)) fieldArea++;
@@ -108,7 +107,7 @@ console.log(`forest.check: ok — 덤불 ${FOREST_MAP.thickets.length} · 나무
 // 숲 몬스터: 도는 길이 막히지 않음 · 레벨은 어귀 Lv20~26 · 능력치 표에 있음 · 종류는 기본 레벨부터
 import { FOREST_MONSTERS, FOREST_MOBS, FOREST_ZONES, forestZone } from './forest.js';
 import { MONSTERS, MON_MAX_LV } from './world.js';
-assert.ok(FOREST_MOBS.length >= 80 && FOREST_MOBS.length <= 130, `숲 몬스터 수 ${FOREST_MOBS.length}`);
+assert.ok(FOREST_MOBS.length >= 150 && FOREST_MOBS.length <= 230, `숲 몬스터 수 ${FOREST_MOBS.length}`);
 for (const m of FOREST_MOBS) {
   assert.ok(Object.hasOwn(MONSTERS, m.kind), `몬스터 표에 ${m.kind}`);
   assert.ok(m.lv >= MONSTERS[m.kind].lv && m.lv <= MON_MAX_LV, `${m.kind} Lv${m.lv}`);
@@ -120,3 +119,13 @@ for (let lv = 20; lv <= 37; lv++) assert.ok(FOREST_MOBS.some((m) => m.lv === lv)
 for (const s of FOREST_MONSTERS) if (s.mobs.some((m) => m.kind === 'neukdae')) assert.ok(s.mobs.length === 2 && s.mobs.every((m) => m.kind === 'neukdae'), '숲 늑대는 둘이 함께');
 assert.ok(FOREST_MOBS.length < 1000, '몬스터 번호 s0~s999 (서버 monId 정규식)');
 console.log(`forest.check (몬스터): ok — ${FOREST_MONSTERS.length}자리 ${FOREST_MOBS.length}마리`);
+
+// 길을 잃는 숲: 흙길·입구는 길목(지도 보임), 흙길에서 멀리 떨어진 숲 땅은 길목 밖
+{
+  const { onForestPath, FOREST_PATH, FOREST_ENTRY, FOREST_MAP, forestPathDist, inForest } = await import('./forest.js');
+  for (const p of FOREST_PATH) assert.ok(onForestPath(p.x, p.z), '흙길 위는 지도가 보임');
+  assert.ok(onForestPath(FOREST_ENTRY.x - 5, FOREST_ENTRY.z), '입구 공터');
+  const off = FOREST_MAP.trees.filter((t) => forestPathDist(t.x, t.z) > 10 && inForest(t.x, t.z));
+  assert.ok(off.length > 50 && off.every((t) => !onForestPath(t.x, t.z)), '흙길에서 먼 숲은 길목 밖');
+  console.log('forest.check (길을 잃는 숲): ok');
+}

@@ -12,7 +12,7 @@ export const FOREST = { x0: -323, x1: -107, z0: 141, z1: 324 }; // 걸을 수 �
 export const FOREST_EDGE = 15; // 가장자리 바깥으로 이만큼 숲 바닥·둘레 나무를 그린다 (동쪽은 들판 둘레 숲과 조금 겹치지만 한 번에 하나만 보인다)
 export const FOREST_MID = { x: (FOREST.x0 + FOREST.x1) / 2, z: (FOREST.z0 + FOREST.z1) / 2 };
 // 숲 땅인지 (그리는 둘레까지). 들판(x -101 ~ 101)·던전 칸(x 140 ~)과 겹치지 않는다
-export const inForest = (x, z) => x < FOREST.x1 + 16 && z > FOREST.z0 - 8; // 동쪽은 들판 걸을 수 있는 곳(약 x -87) 밖에서 끊는다 // 북쪽은 마을 바닷가(약 z 131) 밖에서 끊는다
+export const inForest = (x, z) => x < FOREST.x1 + 16 && x >= -350 && z > FOREST.z0 - 8; // 서쪽 -350(swamp.js SWAMP_SPLIT) 너머는 안개 늪 // 동쪽은 들판 걸을 수 있는 곳(약 x -87) 밖에서 끊는다 // 북쪽은 마을 바닷가(약 z 131) 밖에서 끊는다
 
 function seeded(seed) {
   let a = seed >>> 0;
@@ -62,9 +62,7 @@ export const FOREST_BOSSES = [
   { id: 'b2', kind: 'udu', lv: 40, x: FOREST_DEEP.x, z: FOREST_DEEP.z, r: FOREST_DEEP.r, arena: 24, rot: faceEntry(FOREST_DEEP) },
 ];
 // 숲 던전 입구 공터 (shared/dungeon.js DUNGEONS 의 gate 가 쓴다): 포탈은 공터 가운데, 숲 입구 쪽을 바라봄 (나오면 그쪽으로 걸어 나감)
-// 도토리 굴: 숲 어귀 끝, 첫 덤불 벽 바로 앞 (흙길에서 서쪽으로 비켜난 빈터)
 export const FOREST_DG = {
-  dotori: { ...at(64, -0.82 * Math.PI), r: 8 },
   // 엄마곰의 굴: 반딧불 숲속 서쪽 안쪽, 커다란 고목 밑 (고목은 포탈 뒤에 서서 막는다: FOREST_OLD_TREE)
   eomgom: { ...at(186, -0.9 * Math.PI), r: 9 },
 };
@@ -96,6 +94,9 @@ export function forestPathDist(x, z) {
   return best;
 }
 export const FOREST_PATH_HALF = 1.4; // 흙길 반폭 (보이기만, 막지 않음)
+// 길목: 흙길 둘레 FOREST_LOST m 안과 입구 공터. 깊은 숲 컨셉 '길을 잃는 숲' — 길목을 벗어나면 미니맵이 안개에 가려 안 보인다 (client/src/minimap.js)
+export const FOREST_LOST = 3;
+export const onForestPath = (x, z) => forestPathDist(x, z) < FOREST_PATH_HALF + FOREST_LOST || Math.hypot(x - FOREST_ENTRY.x, z - FOREST_ENTRY.z) < 18;
 
 // 숲 지도: 덤불(못 지나가는 빽빽한 나무 덩이) · 띄엄띄엄 선 나무 · 부딪힘 원
 function generateForest(seed = 20261208) {

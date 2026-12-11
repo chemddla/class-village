@@ -376,6 +376,8 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 // 그림마다 재질이 따로라 toon() 이 부품을 합치지 못해 한 마리 그리기가 20번 안팎이었다 (그림 하나에 한 번씩)
 // 되풀이되는 무늬(UV 가 0~1 밖)·투명·색을 곱한 재질·꼭짓점 색(긴 털 볼털의 밝은 털끝)·범프가 있는 재질은 그대로 둔다
 const ATLAS_W = 2048, ATLAS_PAD = 4;
+// 실제 그림 크기 배율: 2048 그대로면 고양이 한 마리에 GPU 메모리 약 10MB (10마리 100MB, 전체 텍스처의 4분의 3). 늘 몇 m 떨어져 보여 절반이면 충분하다
+const ATLAS_SCALE = 0.5;
 function atlasParts(root, skipUnder) {
   const parts = [];
   const skipped = (o) => { for (let p = o; p; p = p.parent) if (skipUnder.includes(p)) return true; return false; };
@@ -403,9 +405,10 @@ function atlasParts(root, skipUnder) {
   }
   const H = Math.ceil((y + rowH) / 4) * 4;
   const cv = document.createElement('canvas');
-  cv.width = ATLAS_W;
-  cv.height = H;
+  cv.width = ATLAS_W * ATLAS_SCALE;
+  cv.height = H * ATLAS_SCALE; // H 는 4의 배수라 나누어떨어진다
   const g = cv.getContext('2d');
+  g.scale(ATLAS_SCALE, ATLAS_SCALE); // 자리는 원래 크기로 잡고 줄여 그린다: UV 는 비율이라 그대로 맞는다
   for (const [img, p] of at) {
     g.drawImage(img, p.x - ATLAS_PAD, p.y - ATLAS_PAD, img.width + ATLAS_PAD * 2, img.height + ATLAS_PAD * 2); // 가장자리 둘레: 늘린 그림으로 채워 먼 거리(작은 밉맵)에서 옆 그림이 번지지 않게
     g.clearRect(p.x, p.y, img.width, img.height);
@@ -431,7 +434,7 @@ function atlasParts(root, skipUnder) {
 }
 
 function makeCat(def) {
-  const c = new Character(def.name, 0, {}, { deferToon: true, seg: 0.35 }); // 곡면 칸 수: 다른 학생 캐릭터와 같게 (늘 몇 m 떨어져 보인다, 한 마리 몸 삼각형 3.6만 → 3.0만)
+  const c = new Character(def.name, 0, {}, { deferToon: true, seg: 0.28 }); // 곡면 칸 수: 학생보다 한 단계 낮게 (늘 몇 m 떨어져 보이고 10마리가 함께 보인다. 0.5 → 0.35 → 0.28)
   const v = c.villager;
   const holder = v.root.parent;
   const s = v.root.scale.x;

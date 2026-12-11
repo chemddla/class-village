@@ -4,7 +4,8 @@
 // → 모두 싸움터를 벗어나면 제자리로 돌아가 체력이 서서히 참 → 쓰러지면 RESPAWN 초 뒤 다시 나타남
 // 큰 공격은 바닥에 먼저 빨간 예고(부채꼴·직선·원)가 차오르고, 다 차는 순간 닿는다. 닿았는지는 화면마다 자기 캐릭터만 본다 (onAttack)
 // 함께 보기: 서버가 맡긴 화면 하나가 패턴을 고르고(syncOut), 다른 화면은 받은 동작을 같은 때 튼다(syncIn). 졸개 부르기는 서버 bossSpill 로 모두 같이
-// 몸·동작 자세는 mulgam.js · udu.js · daram.js · eomgom.js (forestkit.js 공용 틀)
+// 안개 늪 필드보스 늪지기 만년필(manyeon)도 같은 틀 (shared/swamp.js SWAMP_BOSS)
+// 몸·동작 자세는 mulgam.js · udu.js · daram.js · eomgom.js · manyeon.js (forestkit.js 공용 틀)
 import * as THREE from 'three';
 import { curveDrop, blobGeometry } from '../materials.js';
 import { outBack } from './forestkit.js';
@@ -18,6 +19,8 @@ import { createMulgam, MULGAM_MOTIONS, PAINTS } from './mulgam.js';
 import { createUdu, UDU_MOTIONS } from './udu.js';
 import { createDaram, DARAM_MOTIONS } from './daram.js';
 import { createEomgom, EOMGOM_MOTIONS } from './eomgom.js';
+import { createManyeon, MANYEON_MOTIONS } from './manyeon.js';
+import { createAkeo, AKEO_MOTIONS } from './akeo.js';
 
 const PI = Math.PI;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -50,6 +53,27 @@ export const FOREST_BOSS_SPECS = {
     phaseHp: 0.3, // 체력 30% 아래: 더 빨라짐
     howlHp: 0.75, // 이 아래로 떨어지면 울부짖어 늑대 둘을 부름
     minions: ['neukdae'], spillN: 2,
+    rage: 1.4, // 화나면 빠르기 배수
+  },
+  // 안개 늪 필드보스 (shared/swamp.js SWAMP_BOSS): 늑대 우두머리와 같은 짜임 (콕 찌르기 · 줄 긋기 돌진 · 빙글 휘두르기 · 먹물 벼루 부르기)
+  manyeon: {
+    create: createManyeon, motions: MANYEON_MOTIONS, size: 2.4, bodyR: 1.0, speed: 2.0, home: 3,
+    reach: 1.8, // 펜촉 찌르기 (긴 펜촉이라 늑대보다 조금 멀리)
+    far: 14,
+    dash: { len: 14, halfW: 1.2 }, // 줄 긋기 돌진
+    tailR: 4.6, // 뚜껑 꼬리 휘두르기 둘레 (몸이 길다)
+    phaseHp: 0.3, rage: 1.3,
+    howlHp: 0.5, // 이 아래로 떨어지면 잉크를 뿜어 먹물 벼루 둘을 부름
+    minions: ['meok'], spillN: 2,
+  },
+  // 안개 늪 던전 '왕악어의 연꽃 늪' 보스 (shared/dungeon.js DUNGEONS[2]): 늑대 우두머리 짜임에서 졸개 부르기만 뺌 (물기 · 데굴데굴 돌진 · 꼬리 휘두르기)
+  akeo: {
+    create: createAkeo, motions: AKEO_MOTIONS, size: 2.4, bodyR: 1.0, speed: 1.8, home: 3,
+    reach: 1.7, // 물기 (주둥이가 길어 조금 멀리)
+    far: 12,
+    dash: { len: 12, halfW: 1.3 }, // 데굴데굴 돌진
+    tailR: 4.8, // 긴 꼬리 휘두르기 둘레
+    phaseHp: 0.3, rage: 1.35, // 체력 30% 아래: 화나서 빨라짐
   },
   daram: {
     create: createDaram, motions: DARAM_MOTIONS, size: 2.4, bodyR: 1.0, speed: 2.0, home: 3,
@@ -197,7 +221,7 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
   const clearMinions = () => { while (minions.length) unsummon?.(minions.pop()); };
   const inArena = (p) => p && Math.hypot(p.x - HX, p.z - HZ) <= AR;
   const free = (x, z) => Math.hypot(x - HX, z - HZ) < AR - BODY_R * 0.5 && !blocked(x, z, BODY_R * 0.6);
-  const spd = () => (phase2 && kind === 'udu' ? 1.4 : 1);
+  const spd = () => (phase2 ? SP.rage ?? 1 : 1);
   const cool = () => (phase2 ? 0.7 : 1);
   // 씨앗이 같으면 같은 수 (동작 횟수로 뽑아 모든 화면이 물감 자리를 똑같이)
   const rnd = (s) => { const v = Math.sin(s * 127.1 + mseq * 311.7) * 43758.5453; return v - Math.floor(v); };

@@ -2,7 +2,7 @@
 // 규칙·맵은 shared/duel.js, 판 진행은 server/duel.js. 놀이 고르기 창(#play-panel)은 race.js 와 함께 쓴다
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { HALF, TERRAIN } from '../../shared/world.js';
+import { TERRAIN } from '../../shared/world.js';
 import { ARENA, COVERS, DUEL_SLOT_X, DUEL_TEAM_MAX, DUEL_KINDS, DUEL_TDM, duelTeamOk, DUEL_WIN, DUEL_AMMO, DUEL_PRIZE, DUEL_HP, TEAM, duelSlot } from '../../shared/duel.js';
 import { paint, vertexColorToon, addOutline, windToon } from './materials.js';
 import { stoneGeometry, shadeFacets } from './props.js';
@@ -408,16 +408,6 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
   const panel = document.getElementById('play-panel');
   const roomBox = document.getElementById('duel-room');
   const hud = document.getElementById('duel-hud');
-  // 마을 어디서나: 점수 대결이 벌어지고 있으면 화면 아래(단축칸 위)에 '들어가기' 띠 (아이들이 놀이 포탈까지 가서 방 목록을 찾지 않아도 되게)
-  const live = document.createElement('div');
-  live.id = 'duel-live';
-  live.className = 'hidden';
-  document.body.append(live);
-  let liveShown = '';
-  live.addEventListener('click', (e) => {
-    const b = e.target.closest('button[data-team]');
-    if (b) send('duelJoin', { id: Number(b.dataset.id), team: Number(b.dataset.team) });
-  });
   const mark = document.createElement('div'); // 맞히면 화면 가운데 ✕ (머리면 노랑)
   mark.id = 'duel-hit';
   document.body.append(mark);
@@ -586,11 +576,6 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
     step(me) {
       const k = duelSlot(me.x, me.z);
       const here = k >= 0;
-      const lr = !here && !st && Math.max(Math.abs(me.x), Math.abs(me.z)) < HALF + 12 // 마을 섬 안 (집 방·경주장·들판 빼고)
-        ? rooms.find((r) => r.kind === 'tdm' && (r.ph === 'ready' || r.ph === 'fight') && r.n < r.max && r.t) : null;
-      const lt = lr ? `🏹 <b>점수 대결</b> 하는 중! 팀을 골라 들어가요 ${TEAM.map((t, i) => `<button type="button" class="t${i}" data-id="${lr.id}" data-team="${i}" ${duelTeamOk(i, lr.t) ? '' : 'disabled'}>${t.icon} ${t.name} ${lr.t[i]}명</button>`).join('')}` : '';
-      live.classList.toggle('hidden', !lt);
-      if (lt !== liveShown) { live.innerHTML = lt; liveShown = lt; }
       arenas.slots.forEach((g, i) => { g.visible = i === k; }); // 내가 있는 대결장만 그린다 (다른 대결장은 100m 넘게 떨어져 안 보인다)
       if (here && !sent.here) send('duelHi');
       sent.here = here;

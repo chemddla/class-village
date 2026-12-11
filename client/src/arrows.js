@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { makeArrow, ARROW_LEN, WAND_TOP } from './villager/equipment.js';
 import { syncToon } from './villager/toon.js';
 import { curveDrop } from './materials.js';
-import { ARROW, BOLT, WORLD, inField, isBlocked } from '../../shared/world.js';
+import { BOLT, WORLD, inField, isBlocked, TOOLS, bowSpec } from '../../shared/world.js';
 import { inArena, arenaShotBlocked, DUEL_RANGE } from '../../shared/duel.js';
 
 const SCALE = 1.7; // 캐릭터 크기 배율 (character.js 와 같게)
@@ -224,14 +224,15 @@ export function createArrows(scene, hit, onBurst, coverRay = null) {
   const pts = []; // 이번 길의 마디 자리 [x, y, z] (화면에 그릴 높이)
   function aimGuide(char, power, touches) {
     if (!char) { guide.visible = false; return; }
+    const spec = bowSpec(TOOLS[char.tool]);
     const weak = 1 - Math.min(1, Math.max(0, power));
     const rot = char.targetRot;
     gVel.set(Math.sin(rot), 0, Math.cos(rot));
     const at = char.villager.rig.leftSocket.getWorldPosition(gPos);
     at.y += curveDrop(at.x, at.z);
     gPos.addScaledVector(gVel, -0.15); // shoot 과 같은 출발 자리 (꼬리)
-    gVel.multiplyScalar(ARROW.speed * (1 - (1 - WEAK.speed) * weak));
-    const gravity = GRAVITY + WEAK.gravity * weak ** 1.5;
+    gVel.multiplyScalar(spec.speed * (1 - (1 - WEAK.speed) * weak));
+    const gravity = GRAVITY * spec.fall + WEAK.gravity * weak ** 1.5;
     const dt = 1 / 120;
     let flown = 0;
     let next = GUIDE.skip; // 활 바로 앞은 비워 두고 여기서부터 선을 긋는다
@@ -245,7 +246,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null) {
       gTip.copy(gVel).normalize().multiplyScalar(ARROW_LEN * SCALE).add(gPos);
       const drawY = Math.max(0.03, gTip.y) - curveDrop(gTip.x, gTip.z);
       target = touches?.(gTip.x, drawY, gTip.z) ?? null;
-      const end = gTip.y <= 0.01 || blocked(gTip.x, gTip.z, gTip.y) || flown > ARROW.range || !!target;
+      const end = gTip.y <= 0.01 || blocked(gTip.x, gTip.z, gTip.y) || flown > spec.range || !!target;
       if (flown >= next || end) {
         pts.push([gTip.x, drawY, gTip.z]);
         next += GUIDE.gap;
@@ -331,7 +332,9 @@ export function createArrows(scene, hit, onBurst, coverRay = null) {
     // opts.speed: 날아가는 속도 (m/초, 안 주면 ARROW.speed. 대결장 1인칭은 눈에 보이게 느리게)
     // opts.view: 1인칭 내 화살 (눈 바로 앞 opts.at 에서 그대로 떠난다. 눈앞이라 윤곽선은 붙이지 않는다)
     // opts.fire: 파이어볼 (볼 대신 화염 구체, 값은 터지는 둘레 m)
+    // 날아가는 거리·빠르기는 든 활의 bowSpec (장궁은 더 멀리·빠르게)
     shoot(char, mine, pitch = 0, bolt = false, power = 1, { pierce = 0, dmg = 1, at: from = null, dir: aim = null, straight = false, view = false, speed = 0, fire = 0 } = {}) {
+      const spec = bowSpec(TOOLS[char.tool]);
       const mesh = fire ? makeFireball() : bolt ? makeBolt() : makeArrow();
       if (bolt) mesh.scale.setScalar(power);
       if (!bolt) {
@@ -360,8 +363,9 @@ export function createArrows(scene, hit, onBurst, coverRay = null) {
         pos.z -= off.z;
       }
       pos.y += curveDrop(at.x, at.z);
-      const a = { mesh, pos, vel: dir.clone().multiplyScalar(bolt ? BOLT.speed : (speed || ARROW.speed) * (1 - (1 - WEAK.speed) * weak)), dir: dir.clone().setY(0).normalize(), from: char, mine, flown: 0, stuck: -1, bolt, size: bolt ? power : 1, power: bolt ? 1 : power, off, age: 0,
-        gravity: straight ? 0 : GRAVITY + WEAK.gravity * weak ** 1.5, // 거의 다 당겼으면 조금만 더 떨어진다
+      const a = { mesh, pos, vel: dir.clone().multiplyScalar(bolt ? BOLT.speed : (speed || spec.speed) * (1 - (1 - WEAK.speed) * weak)), dir: dir.clone().setY(0).normalize(), from: char, mine, flown: 0, stuck: -1, bolt, size: bolt ? power : 1, power: bolt ? 1 : power, off, age: 0,
+        gravity: straight ? 0 : (bolt ? GRAVITY : GRAVITY * spec.fall) + WEAK.gravity * weak ** 1.5, // 거의 다 당겼으면 조금만 더 떨어진다
+        range: spec.range, sx: at.x, sz: at.z, // sx·sz: 쏜 자리 (먼 과녁)
         pierce, dmg, fire, struck: new Set(), arena: !bolt && inArena(at.x, at.z), outlined: bolt || !view }; // struck: 이미 맞힌 대상 (꿰뚫고 지나가는 동안 다시 맞지 않게)
       place(a);
       scene.add(mesh);
@@ -412,7 +416,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null) {
             // 땅·나무에 꽂혀 잠시 남는다 (촉이 조금 박히게)
             stick(a, a.pos.clone().addScaledVector(a.vel.clone().normalize(), ARROW_LEN * SCALE + 0.08), false, tip.y <= 0.01);
             done = true;
-          } else if (a.flown > (a.arena ? DUEL_RANGE : ARROW.range)) { remove(a); done = true; } // 멀리 가면 사라진다 (대결장은 맵이 넓어 더 멀리)
+          } else if (a.flown > (a.arena ? DUEL_RANGE : a.range)) { remove(a); done = true; } // 멀리 가면 사라진다 (대결장은 맵이 넓어 더 멀리)
         }
         if (list.includes(a) && !a.onBody) place(a);
       }

@@ -6,8 +6,9 @@ import {
   FOREST_GATHER,
 } from '../../shared/world.js';
 import { ARENA, COVERS, DUEL_SLOT_X, duelSlot } from '../../shared/duel.js';
-import { FOREST_MID, FOREST_MAP, FOREST_WALLS, forestEdge, forestPathDist, forestDepth, FOREST_PATH_HALF, inForest, FOREST_BOSSES } from '../../shared/forest.js';
+import { FOREST_MID, FOREST_MAP, FOREST_WALLS, forestEdge, forestPathDist, forestDepth, FOREST_PATH_HALF, inForest, FOREST_BOSSES, onForestPath } from '../../shared/forest.js';
 import { DUNGEONS } from '../../shared/dungeon.js';
+import { SWAMP_MID, SWAMP_MAP, SWAMP_NEST, NEST_WATER, swampEdge, swampPathDist, swampDepth, swampMudAt, inSwampRing, SWAMP_PATH_HALF, SWAMP_RINGS, inSwamp } from '../../shared/swamp.js';
 
 const RANGE = HALF + 12; // 가운데에서 이만큼(m)까지 보여 줌 (섬 바닷가가 약 HALF + 11m)
 const RES = 320; // 배경 그림 크기 (px)
@@ -124,6 +125,33 @@ function drawForestBackground() {
   return bg;
 }
 
+// 안개 늪 미니맵 (가운데가 SWAMP_MID): 땅(깊을수록 어둡게) · 진흙물 · 깊은 물(물길·웅덩이) · 흙길 · 나무 · 포탈
+const SWAMP_RANGE = 115;
+function drawSwampBackground() {
+  const bg = document.createElement('canvas');
+  bg.width = bg.height = RES;
+  const g = bg.getContext('2d');
+  const img = g.createImageData(RES, RES);
+  const k = (SWAMP_RANGE * 2) / RES;
+  const [W1, W2] = SWAMP_RINGS.map((R) => R.r);
+  const deep = (x, z) => inSwampRing(x, z) || Math.hypot(x - SWAMP_NEST.x, z - SWAMP_NEST.z) < NEST_WATER || SWAMP_MAP.pools.some((p) => Math.hypot(x - p.x, z - p.z) < p.r);
+  for (let py = 0; py < RES; py++) {
+    for (let px = 0; px < RES; px++) {
+      const x = SWAMP_MID.x + (px + 0.5) * k - SWAMP_RANGE;
+      const z = SWAMP_MID.z + (py + 0.5) * k - SWAMP_RANGE;
+      const d = swampDepth(x, z);
+      const c = swampEdge(x, z) < 0 ? [74, 90, 68] : deep(x, z) ? [63, 111, 122] : swampPathDist(x, z) < SWAMP_PATH_HALF + 0.4 ? [196, 172, 128]
+        : swampMudAt(x, z) ? [120, 104, 76] : d < W1 ? [154, 168, 101] : d < W2 ? [122, 140, 88] : [92, 106, 86];
+      img.data.set([...c, 255], (py * RES + px) * 4);
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const s = RES / (SWAMP_RANGE * 2);
+  g.fillStyle = '#4f6a40';
+  for (const t of SWAMP_MAP.trees) { g.beginPath(); g.arc((t.x - SWAMP_MID.x + SWAMP_RANGE) * s, (t.z - SWAMP_MID.z + SWAMP_RANGE) * s, Math.max(1.2, t.r * s * 1.6), 0, Math.PI * 2); g.fill(); }
+  return bg;
+}
+
 // 활쏘기 대결장 미니맵 (가운데가 대결장 가운데, 모든 대결장이 같은 모양): 풀밭 · 팀 쪽 끝 · 엄폐물 네모 · 나가는 포탈
 // 서든어택 레이더처럼 위에서 본 엄폐물 자리만 (상대 팀은 보이지 않는다: main.js 가 같은 팀만 넘긴다)
 const ARENA_RANGE = Math.hypot(ARENA.hx, ARENA.hz) + 2; // 모서리까지 둥근 지도 안에
@@ -162,7 +190,7 @@ const MARKS = {
   ],
   field: [
     { x: PORTALS[1].x, z: PORTALS[1].z, icon: '🌀', name: '마을 포탈' },
-    ...PORTALS.filter((p) => p.lock === 'forest').map((p) => ({ x: p.x, z: p.z, icon: '🌲', name: '깊은 숲 포탈' })),
+    ...PORTALS.filter((p) => p.lock === 'forest').map((p) => ({ x: p.x, z: p.z, icon: inSwamp(PORTALS[p.to].x, PORTALS[p.to].z) ? '🌫️' : '🌲', name: `${p.name} 포탈` })),
     ...gates('field'),
     { x: FIELD_BOSS.x, z: FIELD_BOSS.z, icon: '👑', name: '필드 보스' },
   ],
@@ -171,10 +199,15 @@ const MARKS = {
     ...gates('forest'),
     ...FOREST_BOSSES.map((b) => ({ x: b.x, z: b.z, icon: '👑', name: '숲 보스' })),
   ],
+  swamp: [
+    ...PORTALS.filter((p) => inSwamp(p.x, p.z)).map((p) => ({ x: p.x, z: p.z, icon: '🌀', name: '들판 포탈' })),
+    ...gates('swamp'),
+    { x: SWAMP_NEST.x, z: SWAMP_NEST.z, icon: '👑', name: '늪 보스' },
+  ],
   arena: [],
 };
-const EDGE = { village: '#78bee6', field: '#5f9655', forest: '#466e42', arena: '#7fb865' }; // 배경 그림 밖 (작은 지도가 나를 따라갈 때)
-const TITLE = { village: '🗺️ 마을 지도', field: '🌾 들판 지도', forest: '🌲 깊은 숲 지도', arena: '🏹 대결장 지도' };
+const EDGE = { village: '#78bee6', field: '#5f9655', forest: '#466e42', swamp: '#4a5a44', arena: '#7fb865' }; // 배경 그림 밖 (작은 지도가 나를 따라갈 때)
+const TITLE = { village: '🗺️ 마을 지도', field: '🌾 들판 지도', forest: '🌲 깊은 숲 지도', swamp: '🌫️ 안개 늪 지도', arena: '🏹 대결장 지도' };
 const EMOJI = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
 const ZOOM = 48; // 작은 지도: 나를 가운데 두고 이만큼(m)까지 (마을 전체는 큰 지도로)
 
@@ -221,13 +254,14 @@ export function createMinimap(canvas) {
     village: { key: 'village', make: villageBg, x: 0, z: 0, range: RANGE },
     field: { key: 'field', make: drawFieldBackground, x: FIELD.x, z: FIELD.z, range: FIELD_RANGE },
     forest: { key: 'forest', make: drawForestBackground, x: FOREST_MID.x, z: FOREST_MID.z, range: FOREST_RANGE },
+    swamp: { key: 'swamp', make: drawSwampBackground, x: SWAMP_MID.x, z: SWAMP_MID.z, range: SWAMP_RANGE },
     arena: { key: 'arena', make: drawArenaBackground, x: 0, z: ARENA.z, range: ARENA_RANGE }, // x 는 내가 선 대결장 자리
   };
   const bgOf = (m) => (m.bg ??= m.make());
   const idle = window.requestIdleCallback ?? setTimeout;
   idle(() => { bgOf(maps.village); idle(() => bgOf(maps.field)); });
   const ctx = canvas.getContext('2d');
-  const mapOf = (x, z) => (inForest(x, z) ? maps.forest : inField(x, z) ? maps.field : maps.village);
+  const mapOf = (x, z) => (inForest(x, z) ? maps.forest : inSwamp(x, z) ? maps.swamp : inField(x, z) ? maps.field : maps.village);
 
   // 지도 한 장 그리기: (cx, cz) 를 가운데에 view(m) 까지, yaw 만큼 돌려서. 아이콘·이름은 늘 똑바로 선다
   function paint(g, W, dpr, map, cx, cz, view, yaw, me, others, party, home, slot, o) {
@@ -327,7 +361,8 @@ export function createMinimap(canvas) {
     big.classList.toggle('hidden', !on);
     if (on) paintBig();
   }
-  canvas.addEventListener('click', () => setBig(true));
+  let lost = false; // 깊은 숲 길목 밖: 지도가 안개에 가려 안 보인다 (큰 지도도 안 열림)
+  canvas.addEventListener('click', () => { if (!lost) setBig(true); });
   big.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (b?.dataset.zoom) { zoom = ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + Number(b.dataset.zoom)))]; paintBig(); return; }
@@ -355,6 +390,24 @@ export function createMinimap(canvas) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     if (canvas.width !== Math.round(size * dpr)) canvas.width = canvas.height = Math.round(size * dpr);
     const { map, slot } = pick(me);
+    lost = map.key === 'forest' && !!me && !onForestPath(me.x, me.z);
+    if (lost) { // 길을 잃었다: 짙은 숲 안개만 보이고, 흙길로 돌아오면 다시 보인다
+      if (isOpen()) setBig(false);
+      const W = canvas.width;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = '#2f4a34';
+      ctx.fillRect(0, 0, W, W);
+      ctx.fillStyle = 'rgba(220, 235, 220, 0.9)';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `${Math.round(W * 0.2)}px sans-serif`;
+      ctx.fillText('🌫️', W / 2, W * 0.4);
+      ctx.font = `bold ${Math.round(W * 0.085)}px sans-serif`;
+      ctx.fillText('길을 잃었어요', W / 2, W * 0.64);
+      ctx.font = `${Math.round(W * 0.065)}px sans-serif`;
+      ctx.fillText('흙길로 돌아가면 보여요', W / 2, W * 0.76);
+      return;
+    }
     // 작은 지도: 대결장은 전체, 그 밖은 나를 가운데 두고 가까이 (아이콘이 알아보이게). 크게 키우면 이름도
     const follow = slot < 0 && me;
     const px = Math.max(13, Math.min(22, size * 0.1)) * dpr;
@@ -362,5 +415,5 @@ export function createMinimap(canvas) {
       me, others, party, home, slot, { px, labels: size >= 180, dot: 1 });
     if (isOpen()) paintBig();
   }
-  return { draw, toggleBig: () => setBig(!isOpen()) };
+  return { draw, toggleBig: () => setBig(!isOpen() && !lost) };
 }

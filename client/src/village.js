@@ -1,6 +1,6 @@
 // 마을 풍경 만들기 (풀밭, 강, 다리, 나무, 바위, 꽃, 울타리, 건물 예정지)
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   WORLD, HALF, LAKES, lakeEdge, lakeDist, MEADOWS, terrainH, PLOTS, plotSign, HOUSE_LOTS, HOUSE_LOT, ROADS, onRoad, inPlaza, BRIDGE, SPAWN, PLAZA, PLAZA_PAVED, RIVER_HALF_WIDTH, RIVER_BANK_CLEAR, riverCenterZ,
   islandN, shoreN, islandRadius, BEACH, FISH, FISH_APPROACH, LURE_HESITATE, NIBBLE_MS, shadowLen, rollFish, NOTICE,
@@ -9,12 +9,13 @@ import {
 } from '../../shared/world.js';
 import { LOOT_BY_ID, dgBoxDiff, dgBoxKind } from '../../shared/loot.js';
 import { inForest, FOREST_SPRINGS } from '../../shared/forest.js';
+import { SWAMP_MAP, inSwamp } from '../../shared/swamp.js';
 import { CRAFT_BY_ID } from '../../shared/ages.js';
 import { buildPortal } from './portal.js';
 import { cumulusGeometry, WIND, windGust } from './clouds.js';
 import { drawFossil } from './fossil-art.js';
 import {
-  toon, windToon, swayToon, reedToon, buryToon, noSnow, basic, paint, vertexColorToon, addOutline, TIME, instancedCells, cullCells, cullMesh, tiled, gridGeometry, indexedNormals, curveDrop, TREE_TALL, CURVE, VIEW,
+  toon, windToon, swayToon, hangToon, reedToon, buryToon, noSnow, basic, paint, vertexColorToon, addOutline, TIME, instancedCells, cullCells, cullMesh, tiled, gridGeometry, indexedNormals, curveDrop, TREE_TALL, CURVE, VIEW,
 } from './materials.js';
 import { propParts, stoneGeometry, shadeFacets } from './props.js';
 import { makeLabel } from './label.js';
@@ -413,6 +414,64 @@ const OVAL_BLOBS = [
 ];
 export const ovalCanopy = (seg) => roundCanopy(19, OVAL_BLOBS, 3.6, seg);
 
+// 늪 버드나무: 작은 둥근 머리 + 둘레로 길게 늘어진 잎 가닥 (가닥은 세로로 늘인 공)
+const vColor = (g) => { g.deleteAttribute('uv'); g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(g.attributes.position.count * 3).fill(1), 3)); return g; };
+// 머리에서 치마처럼 늘어진 잎 커튼 한 겹 (안팎 두 면으로 닫힌 종 모양, 밑에서 올려다봐도 뚫리지 않는다)
+// 둘레에 느슨한 세로 주름(골은 살짝 어둡게)과 물결치는 밑단: 뾰족한 가닥을 따로 달면 고드름처럼 보였다
+// 밑단 쪽(y 2.3 아래, 축에서 0.55m 밖)은 hangToon 이 그네처럼 흔든다
+export function willowCanopy(seg = [10, 6]) {
+  // 옆모습은 곡선으로 이어 그린다 (점 몇 개를 직선으로 이으면 꺾인 면이 보였다) · 밑단은 둥글게 말려 안쪽 면으로 넘어간다
+  const ctrl = [[0, 3.15], [0.6, 3.07], [1.0, 2.82], [1.2, 2.4], [1.26, 1.9], [1.22, 1.4], [1.17, 1.13], [1.1, 1.08], [1.06, 1.16], [1.06, 1.6], [1.02, 2.1], [0.85, 2.48], [0, 2.62]];
+  const near = seg[0] >= 10;
+  ctrl.reverse(); // three 의 회전체는 아래→위로 그린 옆모습이라야 겉면이 바깥을 본다 (거꾸로면 속만 보였다)
+  const curve = new THREE.CatmullRomCurve3(ctrl.map(([r, y]) => new THREE.Vector3(r, y, 0)), false, 'centripetal');
+  const prof = curve.getPoints(near ? 20 : 10).map((v) => new THREE.Vector2(Math.max(0, v.x), v.y));
+  prof[0].x = prof[prof.length - 1].x = 0;
+  let g = vColor(new THREE.LatheGeometry(prof, near ? 30 : 14));
+  const pos = g.attributes.position, c = g.attributes.color;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), a = Math.atan2(z, x);
+    const low = 1 - THREE.MathUtils.smoothstep(y, 1.1, 3.0); // 0 머리 → 1 밑단 (천천히 바뀌어야 어깨에 주름 턱이 안 생긴다)
+    const fold = Math.sin(a * 5) * 0.7 + Math.sin(a * 3 + 2.1) * 0.3; // 크고 느슨한 주름 (고르게 7겹이면 상자처럼 각졌다)
+    const k = 1 + fold * 0.04 * low;
+    const hem = (0.5 + 0.5 * Math.sin(a * 4 + 1.3)) * 0.22 + (0.5 + 0.5 * Math.sin(a * 2 - 0.4)) * 0.1; // 부드럽게 물결치는 밑단
+    pos.setXYZ(i, x * k, y - hem * low * low, z * k);
+    const v = 1 - (0.5 - 0.5 * fold) * 0.1 * low;
+    c.setXYZ(i, v, v, v);
+  }
+  g.deleteAttribute('normal');
+  g = mergeVertices(g); // 이음매·꼭대기 점을 하나로: 법선이 매끈하게 이어진다
+  g.computeVertexNormals();
+  return tintByHeight(g, 1.0, 3.2, 0.62, 1.08);
+}
+// 늪 나무 줄기: 밑동이 치마처럼 넓게 퍼지고(물에 선 나무) 둘레에 뿌리 혹(무릎뿌리)이 솟은 굽은 줄기 · far: 먼 나무용 거친 것
+export function swampTrunk(far = false) {
+  const sides = far ? 5 : 8;
+  const pts = [[0.42, 0], [0.3, 0.12], [0.22, 0.35], [0.18, 0.8], [0.15, 1.4], [0.11, 2.1]].map(([r, y]) => new THREE.Vector2(r, y));
+  const parts = [new THREE.LatheGeometry(pts, sides)];
+  if (!far) for (let k = 0; k < 4; k++) { const a = k * 1.7 + 0.5; parts.push(new THREE.ConeGeometry(0.07, 0.28, 5).translate(Math.cos(a) * 0.62, 0.12, Math.sin(a) * 0.62)); } // 무릎뿌리
+  const g = mergeGeometries(parts.map((p) => { p.deleteAttribute('uv'); return p.index ? p.toNonIndexed() : p; }));
+  g.computeVertexNormals();
+  return g;
+}
+// 늪 고사목: 잎 없이 앙상한 마른 가지 (가지 색은 tintOf 의 잿빛을 곱한다 · 초록이 아니라 봄꽃·단풍으로 안 바뀐다)
+export function deadCanopy(sides = 5) {
+  const parts = [];
+  const branch = (x0, y0, z0, x1, y1, z1, r) => {
+    const v = new THREE.Vector3(x1 - x0, y1 - y0, z1 - z0), len = v.length();
+    const g = new THREE.CylinderGeometry(r * 0.55, r, len, sides).translate(0, len / 2, 0);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize())).translate(x0, y0, z0);
+    parts.push(vColor(g));
+  };
+  branch(0, 1.3, 0, 0.05, 2.6, -0.05, 0.12); // 줄기 끝 (가지가 갈라지는 기둥)
+  for (const [a, y, out, up] of [[0.3, 1.6, 0.9, 0.7], [2.4, 1.85, 0.8, 0.8], [4.3, 1.7, 0.85, 0.55], [1.4, 2.25, 0.6, 0.6], [3.5, 2.35, 0.55, 0.7]]) {
+    const x = Math.cos(a) * out, z = Math.sin(a) * out;
+    branch(0, y, 0, x, y + up, z, 0.07);
+    branch(x, y + up, z, x * 1.35 + Math.cos(a + 1) * 0.2, y + up + 0.3, z * 1.35 + Math.sin(a + 1) * 0.2, 0.035); // 잔가지
+  }
+  return tintByHeight(mergeGeometries(parts), 1.2, 3.0, 0.8, 1.0);
+}
+
 // 과일나무 잎: 조금 작고 낮게 퍼진 둥근 덩어리
 const FRUIT_BLOBS = [
   [0, 1.85, 0, 0.8], [0.62, 1.6, 0.2, 0.56], [-0.6, 1.62, -0.1, 0.58], [0.1, 1.55, 0.62, 0.54],
@@ -560,7 +619,8 @@ export function trunkGeometry(far = false) {
 // 보이는 나무 종류: 0 둥근 나무 · 1 침엽수 · 2 키 큰 달걀꼴 나무 · 3 과일나무 (들판 단풍나무 t.kind 2 는 둥근 나무 모양에 붉은 잎)
 const FRUIT_TREE = new Set(WORLD.fruitTrees);
 // 숲 채집 나무: kind 3 숲 참나무는 둥근 나무 · kind 4 전나무는 뾰족한 나무 모양 (색은 buildTrees tintOf 에서 숲빛으로)
-const looksLike = (t, i) => (FRUIT_TREE.has(i) ? 3 : t.kind === 1 || t.kind === 4 ? 1 : t.kind === 2 || t.kind === 3 ? 0 : i % 3 === 2 ? 2 : 0);
+// 4 늪 버드나무 (늘어진 잎) · 5 늪 고사목 (앙상한 가지)
+const looksLike = (t, i) => (FRUIT_TREE.has(i) ? 3 : t.kind === 5 ? 4 : t.kind === 6 ? 5 : t.kind === 1 || t.kind === 4 ? 1 : t.kind === 2 || t.kind === 3 ? 0 : i % 3 === 2 ? 2 : 0);
 
 // 나무 위 앉을 자리: 마을 둥근 나무의 잎 덩어리(공 여러 개) 겉면 중에서 평평한 곳만 고른다 (나무 기준 좌표, 크기 1)
 // 꼭대기 한가운데는 빼고(너무 눈에 띔), 기울기가 완만해 발을 딛기 좋은 둘레 자리들. 게임에서는 이 중 하나를 골라 날아가면 된다
@@ -627,6 +687,7 @@ export function snowGround(mat) {
 }
 export function seasonLeaves(mat) {
   const base = mat.onBeforeCompile;
+  const key = `${mat.customProgramCacheKey()}-season`; // 'curved-sway-season' · 'curved-hang-season' (늘어진 가지)
   mat.onBeforeCompile = (shader, r) => {
     base(shader, r);
     shader.fragmentShader = '#define NO_OBJ_SNOW\n' + shader.fragmentShader; // 잎은 아래 나무 눈으로 따로 칠한다
@@ -659,11 +720,11 @@ vSeasonVar = fract(snP.x * 0.37 + snP.z * 0.71);`);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.96, 1.0), up * uSnowK * max(leafy, 0.35));
 }`);
   };
-  mat.customProgramCacheKey = () => 'curved-sway-season';
+  mat.customProgramCacheKey = () => key;
   return mat;
 }
 function buildTrees(group) {
-  const kinds = [0, 1, 2, 3].map((k) => WORLD.trees.map((t, i) => ({ t, i })).filter((o) => looksLike(o.t, o.i) === k));
+  const kinds = [0, 1, 2, 3, 4, 5].map((k) => WORLD.trees.map((t, i) => ({ t, i })).filter((o) => looksLike(o.t, o.i) === k));
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const s = new THREE.Vector3();
@@ -678,29 +739,41 @@ function buildTrees(group) {
   // 줄기·잎은 칸으로 나눠 화면에 드는 칸만 그린다 (마을이 넓어 한 덩어리로는 안 보이는 나무까지 다 그린다)
   const trunkGeo = trunkGeometry();
   const trunkMat = toon(0xc0905c);
+  const trunkTint = new THREE.Color();
   const trunkAt = instancedCells(group, WORLD.trees, (n) => addOutline(new THREE.InstancedMesh(trunkGeo, trunkMat, n), 0.03),
-    (mesh, j, i) => mesh.setMatrixAt(j, m.compose(base[i].pos, base[i].q, s.setScalar(base[i].s))), { tall: TREE_TALL, lo: [trunkGeometry(true), trunkGeometry(2)] });
+    (mesh, j, i) => {
+      mesh.setMatrixAt(j, m.compose(base[i].pos, base[i].q, s.setScalar(base[i].s)));
+      const k = WORLD.trees[i].kind; // 늪 채집 나무 줄기는 칙칙하게 (줄기 색 0xc0905c 에 선형 색 공간에서 곱함 → 버드나무 0x7a6248 갈색 · 고사목 0x7a7670 잿빛)
+      mesh.setColorAt(j, k === 5 ? trunkTint.setRGB(0.37, 0.44, 0.6) : k === 6 ? trunkTint.setRGB(0.37, 0.65, 1.5) : trunkTint.setRGB(1, 1, 1));
+    }, { tall: TREE_TALL, lo: [trunkGeometry(true), trunkGeometry(2)] });
 
   // 잎 색: 나무마다 조금씩 다른 초록 (연두 ~ 짙은 초록), 과일나무는 잎 색을 미리 칠해 두어 흰색, 단풍나무는 빨강 ~ 주황
   const tintOf = (k, h, h2, t) => {
     if (t?.kind === 2) return col.setHSL(0.02 + h * 0.06, 1, 0.47 + h2 * 0.06);
     if (t?.kind === 3) return col.setHSL(0.2 + h * 0.07, 0.55, 0.34 + h2 * 0.08); // 숲 참나무: 짙은 올리브빛 초록
     if (t?.kind === 4) return col.setHSL(0.45 + h * 0.04, 0.38, 0.25 + h2 * 0.05); // 전나무: 짙은 청록
+    if (t?.kind === 5) return col.setHSL(0.2 + h * 0.05, 0.5, 0.45 + h2 * 0.08); // 늪 버드나무: 누런 연두
+    if (t?.kind === 6) return col.setHSL(0.08 + h * 0.04, 0.14, 0.42 + h2 * 0.08); // 고사목: 잿빛 마른 가지
     if (k === 0) return col.setHSL(0.22 + h * 0.1, 0.5 + h2 * 0.15, 0.46 + h2 * 0.1);
     if (k === 1) return col.setHSL(0.4 + h * 0.04, 0.4, 0.33 + h2 * 0.06);
     if (k === 2) return col.setHSL(0.3 + h * 0.06, 0.48, 0.4 + h2 * 0.06);
     return col.setRGB(1, 1, 1);
   };
   const leafMat = seasonLeaves(swayToon(0xffffff, { vertexColors: true }));
+  const hangMat = seasonLeaves(hangToon(0xffffff, { vertexColors: true })); // 4 버드나무: 늘어진 가닥이 그네처럼
   // 멀리(LOD_NEAR) · 아주 멀리(LOD_FAR) 쓸 거친 잎. 뾰족한 나무는 갈래 수를 줄인다
   const far = [
     [roundCanopy(7, ROUND_BLOBS, 3.1, FAR_SEG), roundCanopy(7, ROUND_BLOBS, 3.1, VERY_FAR_SEG)],
     [pineCanopy(11, 21), pineCanopy(11, 12)],
     [ovalCanopy(FAR_SEG), ovalCanopy(VERY_FAR_SEG)],
+    null, // 3 과일나무는 아래에서 따로
+    [willowCanopy([7, 5]), willowCanopy([5, 4])],
+    [deadCanopy(4), deadCanopy(3)],
   ];
-  [roundCanopy(), pineCanopy(), ovalCanopy()].forEach((geo, k) => {
+  [roundCanopy(), pineCanopy(), ovalCanopy(), null, willowCanopy(), deadCanopy()].forEach((geo, k) => {
     const list = kinds[k];
-    instancedCells(group, list.map((o) => o.t), (n) => addOutline(new THREE.InstancedMesh(geo, leafMat, n), 0.025, { sway: true }), (mesh, j, n) => {
+    if (!geo || !list.length) return;
+    instancedCells(group, list.map((o) => o.t), (n) => addOutline(new THREE.InstancedMesh(geo, k === 4 ? hangMat : leafMat, n), 0.025, { sway: k === 4 ? 'hang' : true }), (mesh, j, n) => {
       const { t, i } = list[n];
       const b = base[i];
       b.leaves = (mm) => { mesh.setMatrixAt(j, mm); mesh.instanceMatrix.needsUpdate = true; };
@@ -934,6 +1007,20 @@ function buildMushrooms(group) {
   const pos = new THREE.Vector3();
   const Y = new THREE.Vector3(0, 1, 0);
   const geoOf = (M) => {
+    if (M.plant === 'cattail') return mergeGeometries([0, 1, 2].flatMap((k) => { // 부들: 가는 줄기 셋 끝에 갈색 이삭
+      const x = Math.cos(k * 2.1) * 0.05, z = Math.sin(k * 2.1) * 0.05, h = 0.42 + k * 0.08;
+      return [tint(new THREE.CylinderGeometry(0.008, 0.012, h, 4).translate(x, h / 2, z), 0x7a9a4a), tint(new THREE.CylinderGeometry(0.025, 0.025, 0.12, 6).translate(x, h - 0.05, z), M.cap)];
+    }));
+    if (M.plant === 'lotus') return mergeGeometries([ // 연꽃: 물가에 뜬 연잎 위 분홍 꽃잎
+      tint(new THREE.CylinderGeometry(0.2, 0.2, 0.015, 12).translate(0, 0.01, 0), 0x5f9a4a),
+      ...[0, 1, 2, 3, 4, 5].map((k) => tint(new THREE.SphereGeometry(0.05, 6, 4).scale(0.7, 1.4, 0.35).translate(0, 0.07, 0.03).rotateX(-0.35).rotateY(k * 1.047), M.cap, (c, x, y) => c.lerp(new THREE.Color(0xffffff), Math.max(0, 0.12 - y) * 4))),
+      tint(new THREE.SphereGeometry(0.025, 6, 4).translate(0, 0.07, 0), 0xf2c84a),
+    ]);
+    if (M.plant === 'root') return mergeGeometries([ // 연근: 진흙에서 마디가 비죽 나온 뿌리 + 둥근 잎 하나
+      ...[0, 1, 2].map((k) => tint(new THREE.SphereGeometry(0.045, 8, 6).scale(1.6, 0.9, 0.9).translate(-0.08 + k * 0.08, 0.025, 0), M.cap)),
+      tint(new THREE.CylinderGeometry(0.006, 0.006, 0.3, 4).translate(0.05, 0.15, 0), 0x6a8a3a),
+      tint(new THREE.CylinderGeometry(0.11, 0.11, 0.01, 10).rotateX(0.3).translate(0.05, 0.3, 0), 0x5f9a4a),
+    ]);
     const coral = M.id === 'mush_coral';
     const parts = coral
       ? [0, 1, 2, 3, 4].map((k) => tint(new THREE.ConeGeometry(0.035, 0.2, 5).translate(Math.cos(k * 1.3) * 0.04, 0.1, Math.sin(k * 1.3) * 0.04), M.cap, (c, x, y) => c.multiplyScalar(0.8 + y * 1.6))) // 싸리버섯: 가지가 갈라진 산호 모양
@@ -2779,6 +2866,7 @@ function buildFishShadows(group) {
   for (let i = 0; i < 7; i++) fish.push(make('river', -0.06, FIELD_POND)); // 들판 연못 (민물고기, 물 높이 -0.07 바로 위)
   for (const l of LAKES) for (let i = 0; i < Math.round(l.r * 0.9); i++) fish.push(make('river', -0.06, { x: l.x, z: l.z, r: l.r * 0.85 })); // 숲속 호수 (민물고기)
   for (const sp of FOREST_SPRINGS) for (let i = 0; i < 5; i++) fish.push(make('creek', 0.012, { x: sp.x, z: sp.z, r: sp.water })); // 깊은 숲 샘 (계곡 물고기, 물은 땅에 칠한 색이라 땅 바로 위)
+  for (const p of SWAMP_MAP.pools) for (let i = 0; i < 4; i++) fish.push(make('swamp', 0.012, { x: p.x, z: p.z, r: p.r * 0.85 })); // 안개 늪 웅덩이 (늪 물고기, 숲 샘처럼 땅에 칠한 물)
   const showFish = (f, on) => { for (const m of f.parts) m.visible = on; };
   return {
     // 찌(bx, bz)를 입 앞에 둔 물고기 (입에서 NOTICE.dist 안, 헤엄치는 방향에서 NOTICE.angle 안) 중 가장 가까운 것
@@ -3164,7 +3252,11 @@ export function buildVillage(scene, { low = false } = {}) {
   const forestPart = new THREE.Group();
   forestPart.visible = false;
   scene.add(forestPart);
-  const into = { add: (m, z = m.boundingSphere.center.z, x = m.boundingSphere.center.x) => (inForest(x, z) ? forestPart : inField(0, z) ? fieldPart : group).add(m) };
+  // 안개 늪 채집 나무·바위·풀(숲 다음에 붙음)은 늪에 있을 때만 보이는 swampPart 에
+  const swampPart = new THREE.Group();
+  swampPart.visible = false;
+  scene.add(swampPart);
+  const into = { add: (m, z = m.boundingSphere.center.z, x = m.boundingSphere.center.x) => (inSwamp(x, z) ? swampPart : inForest(x, z) ? forestPart : inField(0, z) ? fieldPart : group).add(m) };
   // 구덩이·떨어진 물건·곤충·물고기·찌는 마을·들판 어디서나 보인다
   const live = new THREE.Group();
   scene.add(live);
@@ -3209,6 +3301,7 @@ export function buildVillage(scene, { low = false } = {}) {
     group,
     fieldPart,
     forestPart,
+    swampPart,
     labels,
     plotLabels,
     size: HALF,

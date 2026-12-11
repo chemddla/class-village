@@ -27,9 +27,21 @@ export const LOOT = [
   { id: 'loot_glow', mon: 'bandi', name: '반딧불 빛가루', mat: 'glow', icon: '✨', color: 0xd8f060, use: '깊은 숲 재료 · 마을 시설 Lv6부터' },
   { id: 'loot_pincer', mon: 'saseum', name: '사슴벌레 집게', mat: 'pincer', icon: '🪲', color: 0x4a2a1a, use: '깊은 숲 재료 · 마을 시설 Lv6부터' },
   { id: 'loot_wolf', mon: 'neukdae', name: '늑대 털', mat: 'wolf', icon: '🐺', color: 0x8f98a6, use: '깊은 숲 재료 · 마을 시설 Lv6부터' },
+  // ── 안개 늪 (Lv20~40) ──
+  { id: 'loot_strider', mon: 'somgeum', name: '소금쟁이 다리', mat: 'strider', icon: '🦟', color: 0x5a4636, use: '안개 늪 재료' },
+  { id: 'loot_snailshell', mon: 'ureong', name: '우렁이 껍데기', mat: 'snailshell', icon: '🐌', color: 0x7a7a3e, use: '안개 늪 재료' },
+  { id: 'loot_glue', mon: 'mulpul', name: '끈적 물풀', mat: 'glue', icon: '🧴', color: 0xbfe3ef, use: '안개 늪 재료' },
+  { id: 'loot_snakescale', mon: 'gamul', name: '가물치 비늘', mat: 'snakescale', icon: '🐟', color: 0x4a5a3a, use: '안개 늪 재료' },
+  { id: 'loot_heron', mon: 'waegari', name: '왜가리 깃털', mat: 'heron', icon: '🪶', color: 0x9ea6ad, use: '안개 늪 재료' },
+  { id: 'loot_ink', mon: 'meok', name: '먹물', mat: 'ink', icon: '🖋️', color: 0x14141a, use: '안개 늪 재료' },
+  { id: 'loot_eelskin', mon: 'jangeo', name: '장어 가죽', mat: 'eelskin', icon: '⚡', color: 0x3e5a6e, use: '안개 늪 재료' },
+  { id: 'loot_turtleshell', mon: 'geobuk', name: '거북 등딱지', mat: 'turtleshell', icon: '🐢', color: 0x8a8a82, use: '안개 늪 재료' },
+  { id: 'loot_tape', mon: 'geomi', name: '테이프 실', mat: 'tape', icon: '🕸️', color: 0xe8dcae, use: '안개 늪 재료' },
+  { id: 'loot_crocfang', mon: 'akeo', name: '왕악어 이빨', mat: 'crocfang', icon: '🐊', color: 0x4f7a3a, boss: true, use: '왕악어의 연꽃 늪 보스 재료 · 높은 시설' },
+  { id: 'loot_nib', mon: 'manyeon', name: '금빛 펜촉', mat: 'nib', icon: '🖋️', color: 0xe2b84a, boss: true, use: '안개 늪 필드보스 재료 · 높은 시설' },
   { id: 'loot_paint', mon: 'mulgam', name: '물감 덩어리', mat: 'paint', icon: '🎨', color: 0x4f8de8, boss: true, use: '깊은 숲 필드보스 재료 · 높은 시설' },
   { id: 'loot_mane', mon: 'udu', name: '우두머리 갈기', mat: 'mane', icon: '🐺', color: 0x5d6676, boss: true, use: '깊은 숲 필드보스 재료 · 높은 시설' },
-  { id: 'loot_goldacorn', mon: 'daram', name: '황금 도토리', mat: 'goldacorn', icon: '🌰', color: 0xe8b040, boss: true, use: '도토리 굴 보스 재료 · 높은 시설' },
+  { id: 'loot_goldacorn', mon: 'daram', name: '황금 도토리', mat: 'goldacorn', icon: '🌰', color: 0xe8b040, boss: true, use: '엄마곰의 굴 보스 재료 · 높은 시설' }, // 도토리 굴을 없앤 뒤로 엄마곰이 떨어뜨린다 (GOLD_ACORN)
   { id: 'loot_momfur', mon: 'eomgom', name: '엄마곰의 털', mat: 'momfur', icon: '🧸', color: 0x7a4a2b, boss: true, use: '엄마곰의 굴 보스 재료 · 높은 시설' },
 ];
 export const LOOT_BY_ID = Object.fromEntries(LOOT.map((l) => [l.id, l]));
@@ -47,19 +59,21 @@ export function rollLoot(kind, rand = Math.random) {
 
 // 애기곰의 발톱: 던전 난이도(쉬움·보통·어려움·매우 어려움)마다 함께 싸운 학생마다 이만큼 (어려움부터)
 export const BEAR_CLAW = [0, 0, 1, 2];
+export const GOLD_ACORN = [1, 1, 2, 2]; // 엄마곰이 난이도마다 더 떨어뜨리는 황금 도토리 (도토리 굴 대왕 다람쥐 몫을 넘겨받음)
 // 보스를 쓰러뜨렸을 때 기본 부산물 말고 더 떨어지는 것: [[부산물 id, 개수], ...] (diff: 던전 난이도, 던전 밖이면 -1)
 export function bossExtraLoot(kind, diff) {
   if (kind === 'aegom' && BEAR_CLAW[diff] > 0) return [['loot_bearclaw', BEAR_CLAW[diff]]];
+  if (kind === 'eomgom' && GOLD_ACORN[diff] > 0) return [['loot_goldacorn', GOLD_ACORN[diff]]];
   return [];
 }
 
 // ── 던전 보상 상자 ── 던전 보스를 쓰러뜨리면 함께 싸운 학생마다 하나씩 그 자리에 놓인다 (그 학생만 X로 열 수 있음)
 // 열면 경험치·돈과 무작위 물건 하나. 난이도가 높을수록 많이·좋게 (물건은 선물 상자 GIFT_REWARDS 의 등급 목록에서, tier: 난이도에 더하는 등급)
-// DG_BOXES 차례 = DUNGEONS 차례 (0 애기곰의 숲길 · 1 도토리 굴 · 2 엄마곰의 굴)
+// DG_BOXES 차례 = DUNGEONS 차례 (0 애기곰의 숲길 · 1 엄마곰의 굴 · 2 왕악어의 연꽃 늪)
 export const DG_BOXES = [
   { name: '애기곰의 보상 상자', icon: '🎁', tier: 0, xp: [150, 300, 500, 800], money: [[200, 400], [400, 700], [700, 1200], [1200, 2000]] },
-  { name: '대왕 다람쥐의 보상 상자', icon: '🎁', tier: 1, xp: [700, 1100, 1600, 2300], money: [[1000, 1600], [1600, 2500], [2500, 3800], [3800, 5500]] },
   { name: '엄마곰의 보상 상자', icon: '🎁', tier: 1, xp: [1000, 1500, 2200, 3200], money: [[1400, 2200], [2200, 3400], [3400, 5000], [5000, 7500]] },
+  { name: '왕악어의 보상 상자', icon: '🎁', tier: 1, xp: [700, 1000, 1500, 2200], money: [[1000, 1600], [1600, 2500], [2500, 3800], [3800, 5600]] }, // 엄마곰의 굴보다 한 단계 낮은 띠 (입장 Lv20~35)
 ];
 export const DG_BOX = DG_BOXES[0];
 // 땅에 놓인 상자 이름: 애기곰은 저장된 것과 맞추려고 'dgbox난이도' 그대로, 숲 던전은 'dgbox던전_난이도'

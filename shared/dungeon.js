@@ -1,7 +1,8 @@
-// 던전 (규칙 · 맵): 들판의 애기곰의 숲길 · 깊은 숲의 도토리 굴 · 엄마곰의 굴. 던전 셋이 같은 칸(DG_SLOTS)을 함께 쓰고, 판을 열 때 그 칸에 어느 던전을 펼칠지 정한다 (DG_KIND). 화면(client/src/dungeon.js)과 서버(server/dungeon.js)가 함께 쓴다
+// 던전 (규칙 · 맵): 들판의 애기곰의 숲길 · 깊은 숲의 엄마곰의 굴. 던전들이 같은 칸(DG_SLOTS)을 함께 쓰고, 판을 열 때 그 칸에 어느 던전을 펼칠지 정한다 (DG_KIND). 화면(client/src/dungeon.js)과 서버(server/dungeon.js)가 함께 쓴다
 // 설계: docs/애기곰_던전_설계.md
 // 이 파일은 forest.js(아무것도 불러오지 않음) 말고는 다른 shared 파일을 불러오지 않는다 (world.js 가 isBlocked 에서 이 파일을 쓰므로, 서로 부르면 순서가 꼬인다)
 import { FOREST_DG } from './forest.js';
+import { SWAMP_DG } from './swamp.js';
 //
 // ── 규칙 (1단계: 길과 구역) ──
 // 1. 들판 가운데 공터 곁의 '애기곰의 숲길' 포탈(DG_GATE)로 들어가면 던전 0구역(입구)에 선다
@@ -24,7 +25,7 @@ import { FOREST_DG } from './forest.js';
 // 들판(inField: z > 134)과 z 범위가 같아 던전 안도 '들판'으로 친다 (파티·들판 걸음 퀘스트가 그대로 된다). 들판 숲은 x 101m 안쪽이라 겹치지 않는다
 
 export const DG = { z: 224, half: 30 }; // 칸 가운데 z · 칸 반폭(x, m: 이 안이면 그 칸)
-export const DG_SLOTS = [170, 230, 290]; // 칸마다 가운데 x (m). 던전 셋이 칸을 함께 쓴다 (경주장은 z 132 북쪽이라 겹치지 않는다)
+export const DG_SLOTS = [170, 230, 290]; // 칸마다 가운데 x (m). 던전들이 칸을 함께 쓴다 (경주장은 z 132 북쪽이라 겹치지 않는다)
 export const DG_LONG = { z0: 140, z1: 300 }; // 던전 칸이 차지하는 z 범위 (cm int16 이라 327m 안쪽)
 export const DG_PATH = 2.1; // 길목 반폭 (m)
 export const DG_GATE_HALF = 0.5; // 가시덤불 두께의 반 (m): 닫혀 있으면 이 안은 지나갈 수 없다
@@ -44,7 +45,7 @@ export const DG_DIFFS = [
 ];
 export const dgDiffOk = (d) => Number.isInteger(d) && d >= 0 && d < DG_DIFFS.length;
 // 클리어 기록 (학생 저장 항목 dc, uint16): 던전마다 4비트, 깬 난이도마다 비트 하나 (docs/숲_사냥터_설계.md 3장)
-//   던전 0 = 애기곰의 숲길 (비트 0~3) · 1 = 도토리 굴 (4~7) · 2 = 엄마곰의 굴 (8~11)
+//   던전 0 = 애기곰의 숲길 (비트 0~3) · 1 = 엄마곰의 굴 (4~7) · 2 = 왕악어의 연꽃 늪 (8~11). 도토리 굴(옛 1)을 없애며 엄마곰의 굴이 2 → 1 로 당겨졌다 (예전 4~11 비트는 아직 아무 데도 안 써서 옮기지 않음)
 export const dgClearBit = (dungeon, diff) => 1 << (dungeon * DG_DIFFS.length + diff);
 export const dgCleared = (dc, dungeon, diff) => ((dc ?? 0) & dgClearBit(dungeon, diff)) !== 0;
 // 깊은 숲은 애기곰의 숲길 '매우 어려움'을 깬 학생만 들어간다
@@ -54,7 +55,7 @@ export const forestOpen = (dc) => dgCleared(dc, 0, DG_DIFFS.length - 1);
 // 구역: 가운데(dx, dz: 칸 가운데에서) · 반지름 r · 몬스터 무리 [dx, dz(구역 가운데에서), 도는 반지름, [종류, 레벨 더하기, 'elite'|'boss'|'cub'?], …]
 // 'cub': 보스가 부르면 나오는 도우미 (처음엔 없음, 엄마곰이 부르는 애기곰). 체력은 DG_CUB 배
 // (들판 FIELD_MONSTERS 처럼 첫째는 반지름 r, 둘째부터는 그 안쪽 r/2 로 빙 돈다). 마지막 구역이 보스방
-// gate: 들어가는 포탈 자리 (map 'field' 면 들판 가운데에서 dx, dz · 'forest' 면 숲 공터 FOREST_DG 의 x, z, rot. world.js dgGateOf 가 월드 자리로)
+// gate: 들어가는 포탈 자리 (map 'field' 면 들판 가운데에서 dx, dz · 'forest'·'swamp' 면 숲·늪 공터 FOREST_DG·SWAMP_DG 의 x, z, rot. world.js dgGateOf 가 월드 자리로)
 // den: 보스가 자는 굴 속이 있음 (애기곰 곰굴 DG_DEN) · creek: 3구역 개울 (DG_CREEK) — 둘 다 애기곰의 숲길만
 function makeDungeon(id, def) {
   const zones = def.zones;
@@ -105,31 +106,9 @@ export const DUNGEONS = [
       { name: '곰굴', dx: -2, dz: -70, r: 12, mobs: [[0, -11.8, 0, ['aegom', 5, 'boss']]] }, // 보스방: 애기곰이 굴 속(DG_DEN)에서 꿀단지를 안고 잔다 (레벨 = 입장 레벨 + 5)
     ],
   }),
-  // 도토리 굴: 깊은 숲 어귀 끝 공터의 포탈. 숲 어귀 몬스터(다람쥐·고슴도치·버섯 지우개)와 이끼 나무자 · 보스 대왕 다람쥐
-  // (몸·싸움은 client/src/monsters/daram.js · forestboss.js: 도토리 던지기 · 데굴데굴 구르기 · 도토리 더미에 숨기)
-  makeDungeon(1, {
-    key: 'dotori', name: '도토리 굴', icon: '🌰', bossName: '대왕 다람쥐', out: '깊은 숲', lv: [20, 25, 30, 35],
-    gate: { map: 'forest', ...FOREST_DG.dotori },
-    zones: [
-      { name: '입구', dx: 0, dz: 62, r: 7, mobs: [] },
-      { name: '도토리 오솔길', dx: 6, dz: 40, r: 9, mobs: [
-        [-3, -2, 1.6, ['dotori', 0]], [3, -3, 1.6, ['dotori', 0]], [-2, 3, 1.4, ['beoseot', 0]], [3, 3, 1.4, ['dotori', 1]],
-      ] },
-      { name: '고슴도치 굴', dx: -6, dz: 15, r: 10, mobs: [
-        [-4, -3, 1.8, ['gosum', 1], ['gosum', 1]], [4, -3, 1.8, ['dotori', 2], ['beoseot', 2]], [0, 4, 1.4, ['gosum', 2]],
-      ] },
-      { name: '버섯 동굴', dx: 6, dz: -12, r: 10, mobs: [
-        [-4, -3, 1.8, ['beoseot', 2], ['beoseot', 3]], [4, -4, 1.8, ['ikki', 3], ['dotori', 3]], [1, 5, 1.1, ['gosum', 4, 'elite']], // 앞쪽(남쪽) 정예 고슴도치
-      ] },
-      { name: '이끼 굴', dx: -5, dz: -40, r: 10, mobs: [
-        [-5, 0, 1.6, ['ikki', 4], ['ikki', 4]], [4, -4, 1.6, ['gosum', 4], ['dotori', 4]], [3, 4, 1.6, ['beoseot', 4], ['dotori', 4]],
-      ] },
-      { name: '도토리 창고', dx: 0, dz: -70, r: 13, mobs: [[0, -3, 0, ['daram', 5, 'boss']]] }, // 보스방: 대왕 다람쥐가 도토리 더미 사이에서 잔다 (레벨 = 입장 레벨 + 5)
-    ],
-  }),
   // 엄마곰의 굴: 반딧불 숲속 고목 밑 포탈. 반딧불 숲속·이끼 골짜기 몬스터(부엉이·반딧불이·사슴벌레·늑대) · 보스 엄마곰
   // (몸·싸움은 client/src/monsters/eomgom.js · forestboss.js: 앞발 내려찍기 · 포효 · 도토리 비 · 체력 30% 아래면 애기곰을 부름)
-  makeDungeon(2, {
+  makeDungeon(1, {
     key: 'eomgom', name: '엄마곰의 굴', icon: '🐻', bossName: '엄마곰', out: '깊은 숲', lv: [25, 30, 35, 40],
     gate: { map: 'forest', ...FOREST_DG.eomgom },
     zones: [
@@ -148,6 +127,31 @@ export const DUNGEONS = [
       ] },
       { name: '엄마곰의 굴', dx: 0, dz: -70, r: 13, mobs: [ // 보스방: 엄마곰이 굴 앞에서 잔다 (레벨 = 입장 레벨 + 5) · 애기곰은 굴 안쪽에 있다가 부르면 나옴
         [0, -2, 0, ['eomgom', 5, 'boss']], [0, -10, 0, ['aegom', 0, 'cub']],
+      ] },
+    ],
+  }),
+  // 왕악어의 연꽃 늪: 안개 늪 버들 웅덩이의 던전 공터(SWAMP_DG) 포탈. 늪 몬스터(소금쟁이·물풀이·우렁이·가물치·왜가리·먹물 벼루) · 보스 왕악어
+  // (몸·싸움은 client/src/monsters/akeo.js · forestboss.js: 물기 · 데굴데굴 돌진 · 꼬리 휘두르기 · 체력 30% 아래면 화나서 빨라짐)
+  // 입장 Lv20~35 → 보스 Lv25~40: 엄마곰의 굴(25~40 → 30~45)보다 한 단계 낮아 늪 던전 → 숲 던전 순으로 오른다
+  makeDungeon(2, {
+    key: 'akeo', name: '왕악어의 연꽃 늪', icon: '🐊', bossName: '왕악어', out: '안개 늪', lv: [20, 25, 30, 35],
+    gate: { map: 'swamp', ...SWAMP_DG },
+    zones: [
+      { name: '입구', dx: 0, dz: 62, r: 7, mobs: [] },
+      { name: '갈대 물길', dx: -6, dz: 40, r: 9, mobs: [
+        [-3, -2, 1.6, ['somgeum', 0]], [3, -3, 1.6, ['somgeum', 0]], [-2, 3, 1.4, ['somgeum', 0]], [3, 3, 1.4, ['mulpul', 1]],
+      ] },
+      { name: '연잎 징검다리', dx: 6, dz: 15, r: 10, mobs: [
+        [-4, -3, 1.8, ['ureong', 1], ['ureong', 1]], [4, -3, 1.8, ['somgeum', 2], ['mulpul', 2]], [0, 4, 1.4, ['mulpul', 2]],
+      ] },
+      { name: '버드나무 수렁', dx: -6, dz: -12, r: 10, mobs: [
+        [-4, -3, 1.8, ['gamul', 3], ['gamul', 3]], [4, -4, 1.8, ['waegari', 3]], [1, 5, 1.1, ['ureong', 4, 'elite']], // 앞쪽(남쪽) 정예 우렁이
+      ] },
+      { name: '안개 늪', dx: 5, dz: -40, r: 10, mobs: [
+        [-5, 0, 1.6, ['waegari', 4], ['waegari', 4]], [4, -4, 1.6, ['meok', 4], ['meok', 4]], [3, 4, 1.6, ['gamul', 4], ['gamul', 4]],
+      ] },
+      { name: '연꽃 늪', dx: 0, dz: -70, r: 13, mobs: [ // 보스방: 왕악어가 연꽃 왕좌 앞에서 잔다 (레벨 = 입장 레벨 + 5)
+        [0, -2, 0, ['akeo', 5, 'boss']],
       ] },
     ],
   }),

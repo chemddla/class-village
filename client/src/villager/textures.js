@@ -61,7 +61,7 @@ export function canvasTexture(key, w, h, draw, { color = true, repeat = null, re
 export function disposeTree(root) {
   const mats = new Set();
   root.traverse((o) => {
-    o.geometry?.dispose();
+    if (!o.geometry?.userData.shared) o.geometry?.dispose(); // 여럿이 함께 쓰는 모양 (몬스터 shareBatches)
     o.skeleton?.dispose();
     for (const m of [].concat(o.material ?? [])) mats.add(m);
   });
