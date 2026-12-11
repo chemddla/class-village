@@ -5936,6 +5936,7 @@ const NO_DOTS = [];
 const viewSphere = new THREE.Sphere(new THREE.Vector3(), 3); // 캐릭터 + 머리 위 이름·든 물건·휘두른 궤적
 const FAR_ANIM = 9;
 const MON_FAR_ANIM = 15; // 화면 안 몬스터도 이보다 멀면 두 장면에 한 번만 움직인다 (가까이서 덤비는 몬스터는 늘 매 장면)
+const BODY_FAR = 16; // 내게서 이보다 먼 학생·고양이는 가벼운 몸(삼각형 약 40%)으로 그린다 (character.js setLod). 외곽선이 꺼진 뒤라 줄인 자국이 덜 보인다
 const LINE_FAR = 12; // 내게서 이보다 먼 학생·고양이·몬스터는 외곽선을 끈다 (예전 18m: 외곽선이 고양이 한 마리 삼각형의 60%라 줄임): 손톱만 해 티가 덜 나는데, 외곽선은 캐릭터를 한 번 더 그리는 것이라 여럿이면 크다
 let frameNo = 0;
 let slowFrames = 0;
@@ -6194,6 +6195,7 @@ function frame() {
     const far = Math.hypot(char.x - camTarget.x, char.z - camTarget.z);
     const lines = !noLines && far < LINE_FAR + (char.noLine ? 0 : 2); // +2m: 경계에서 켜졌다 꺼졌다 깜빡이지 않게
     if (lines === !!char.noLine) char.setOutline(lines);
+    char.setLod(far > BODY_FAR - (char.far ? 2 : 0));
     if ((frameNo + nth++) % 2 && far > FAR_ANIM) continue;
     char.update(Math.min(char.lag, 0.1)); // 화면 밖에 오래 있다 돌아왔으면 한꺼번에 넘기지 않는다
     char.lag = 0;
@@ -6211,6 +6213,7 @@ function frame() {
       char.animEvery = !char.root.visible ? 4 : far > FAR_ANIM ? 2 : 1; // 자세 계산 간격 (cat-npcs.js)
       const lines = !noLines && far < LINE_FAR + (char.noLine ? 0 : 2);
       if (lines === !!char.noLine) char.setOutline(lines);
+      char.setLod(far > BODY_FAR - (char.far ? 2 : 0));
     }
     catNpcs.update(dt, catPeople);
   }

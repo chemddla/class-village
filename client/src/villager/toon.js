@@ -335,6 +335,60 @@ function skinnedBatch(list, material, part, root) {
   mesh.bind(new THREE.Skeleton(bones, inverses), IDENTITY);
   return mesh;
 }
+// 먼 캐릭터용 가벼운 모양: 꼭짓점을 칸으로 묶어 칸마다 대표 하나만 남긴 삼각형 목록(index)만 새로 만든다.
+// 꼭짓점·뼈 연결·색·uv 는 원래 것을 함께 쓴다 (같은 뼈대로 움직이고, 그래픽 장치에는 index 만 더 올라간다).
+// 다른 뼈·다른 면 방향(앞뒤)·다른 그림 조각의 꼭짓점은 묶지 않는다: 얇은 옷·귀 앞뒤가 붙거나, 굳은 부품(batchRigid: 부품마다 제 자리 기준)끼리 섞이지 않게.
+// ratio: 남길 삼각형 비율 어림 (칸 크기를 몇 번 고쳐 맞춘다) · 돌려주는 값: 새 index 를 단 BufferGeometry (속성은 geo 것을 그대로 씀) 또는 null (줄지 않음)
+export function lodGeometry(geo, ratio = 0.4) {
+  const pos = geo.attributes.position, nor = geo.attributes.normal, uv = geo.attributes.uv;
+  const si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight, idx = geo.index.array;
+  const n = pos.count, tris = idx.length / 3;
+  if (tris < 300) return null;
+  const cls = new Float64Array(n); // 칸을 뺀 묶음 열쇠: 주 뼈 · 면 방향(6쪽) · 그림 조각(uv 1/8 칸)
+  for (let i = 0; i < n; i++) {
+    let b = 0;
+    if (si) { let w = sw.getX(i); b = si.getX(i); for (let k = 1; k < 4; k++) { const wk = sw.getComponent(i, k); if (wk > w) { w = wk; b = si.getComponent(i, k); } } } // 뼈 없는 굳은 묶음은 한 덩어리
+    const x = nor.getX(i), y = nor.getY(i), z = nor.getZ(i), ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z);
+    const dir = ax >= ay && ax >= az ? (x > 0 ? 0 : 1) : ay >= az ? (y > 0 ? 2 : 3) : (z > 0 ? 4 : 5);
+    const g = uv ? Math.floor(uv.getX(i) * 8) * 8 + Math.floor(uv.getY(i) * 8) : 0;
+    cls[i] = (b * 6 + dir) * 4096 + (g & 4095);
+  }
+  geo.computeBoundingBox();
+  const { min } = geo.boundingBox;
+  const size = geo.boundingBox.getSize(new THREE.Vector3()).length();
+  const keys = new Float64Array(n);
+  const span = Math.max(...cls) + 1; // 숫자 열쇠 = 칸 번호 × span + cls (512³ × span 이 2^53 안: 뼈 2700개까지)
+  const build = (cell) => {
+    const rep = new Map(), best = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      const fx = (pos.getX(i) - min.x) / cell, fy = (pos.getY(i) - min.y) / cell, fz = (pos.getZ(i) - min.z) / cell; // 칸 번호는 0~400 (cell 은 크기의 1/400 이상)
+      const ix = Math.floor(fx), iy = Math.floor(fy), iz = Math.floor(fz);
+      const key = ((ix * 512 + iy) * 512 + iz) * span + cls[i]; // 글자 열쇠보다 몇 배 빠르다
+      const d = fx - ix - 0.5, e = fy - iy - 0.5, f = fz - iz - 0.5; // 칸 가운데에 가장 가까운 꼭짓점이 대표
+      const dd = d * d + e * e + f * f, r = rep.get(key);
+      if (r === undefined || dd < best[r]) { rep.set(key, i); best[i] = dd; }
+      keys[i] = key;
+    }
+    const out = [];
+    const to = (i) => rep.get(keys[i]);
+    for (let t = 0; t < idx.length; t += 3) {
+      const a = to(idx[t]), b = to(idx[t + 1]), c = to(idx[t + 2]);
+      if (a !== b && b !== c && a !== c) out.push(a, b, c);
+    }
+    return out;
+  };
+  let lo = size / 400, hi = size / 15, out = null;
+  for (let k = 0; k < 6; k++) { // 칸 크기를 반씩 좁혀 목표 비율에 맞춘다
+    const mid = Math.sqrt(lo * hi), o = build(mid);
+    if (o.length / 3 > tris * ratio) lo = mid; else { hi = mid; out = o; }
+  }
+  if (!out || out.length / 3 > tris * 0.8) return null;
+  const g = new THREE.BufferGeometry();
+  for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]);
+  g.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(out) : new Uint16Array(out), 1));
+  return g;
+}
+
 export function mergeSkinned(root, skip = () => false) {
   const outlines = [];
   const groups = new Map();
