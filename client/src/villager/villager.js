@@ -2082,7 +2082,7 @@ function* buildBody(root, o, live, detail) {
   }
   if (bottom !== 'skirt') tuckFront(hips, torso, 0.058, bottom === 'bare' ? 0.045 : 0.051);
   slimBody(hips, torso, P);
-  bendWaist(root, hips, torso);
+  bendWaist(root, hips, torso, P);
   yield;
   blendSleeveNormals(torso, P);
   evenNeckNormals(torso);
@@ -2465,12 +2465,36 @@ function waistBone(hips, torso, f) {
   hips.add(b);
   return b;
 }
-function bendWaist(root, hips, torso) {
+// 치마 자락 뼈: 다리를 앞·뒤·옆으로 들면 그쪽 자락을 같이 들어 올린다 (골반에만 붙어 있으면 허벅지가 치마를 뚫는다)
+// 자락은 엉덩이 관절보다 바깥에 있어 다리만큼 다 돌리면 뒤집혀 올라가므로 SKIRT_FOLLOW 만큼만 돈다
+const SKIRT_FOLLOW = 0.7;
+function skirtBone(hips, P, axis, pick) {
+  const b = new THREE.Object3D();
+  b.name = '치마자락';
+  b.position.set(0, -0.04, 0); // 다리 관절 높이
+  b.updateMatrix = function updateSkirtBone() {
+    this.rotation.set(0, 0, 0);
+    this.rotation[axis] = SKIRT_FOLLOW * pick(P.hipL.rotation[axis], P.hipR.rotation[axis]);
+    THREE.Object3D.prototype.updateMatrix.call(this);
+  };
+  hips.add(b);
+  return b;
+}
+function bendWaist(root, hips, torso, P) {
   const bones = [hips];
   for (let i = 1; i < WAIST_STEPS; i++) bones.push(waistBone(hips, torso, i / WAIST_STEPS));
   bones.push(torso);
+  // 앞(다리를 앞으로 = rx 음수) · 뒤 · 왼쪽(+x, hipL.rz 양수) · 오른쪽(-x, hipR.rz 음수)
+  const hasSkirt = hips.children.some((m) => m.name === '치마');
+  const skirtBones = hasSkirt ? [
+    skirtBone(hips, P, 'x', (l, r) => Math.min(0, l, r)),
+    skirtBone(hips, P, 'x', (l, r) => Math.max(0, l, r)),
+    skirtBone(hips, P, 'z', (l) => Math.max(0, l)),
+    skirtBone(hips, P, 'z', (_l, r) => Math.min(0, r)),
+  ] : [];
   root.updateWorldMatrix(true, true);
   const skeleton = new THREE.Skeleton(bones);
+  const skirtSkeleton = hasSkirt ? new THREE.Skeleton([...bones, ...skirtBones]) : null;
   // 바지 허리·치마도 상의와 똑같이 휘게 한다: 골반에만 붙여 두면 허리를 틀거나 숙일 때 상의 밑단만 따라 돌아
   // 그 속의 바지 허리가 상의를 뚫고 나온다 (같은 뼈·같은 비율로 휘면 둘 사이 간격이 그대로 유지된다)
   for (const c of hips.children.filter((m) => m.isMesh && (m.name === '바지허리' || m.name === '치마'))) torso.add(c);
@@ -2495,6 +2519,18 @@ function bendWaist(root, hips, torso) {
       idx[i * 4 + 1] = j + 1;
       wt[i * 4] = 1 - w;
       wt[i * 4 + 1] = w;
+      if (c.name === '치마') {
+        // 밑으로 갈수록 자락 뼈를 따른다. 방향 몫은 cos²·sin² 이라 이웃한 두 자락의 합이 1
+        const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+        const d = smooth(-0.035, -0.115, y);
+        if (d > 0) {
+          const r = Math.hypot(x, z) || 1;
+          const fb = z >= 0 ? 0 : 1, lr = x >= 0 ? 2 : 3;
+          wt[i * 4] *= 1 - d; wt[i * 4 + 1] *= 1 - d;
+          idx[i * 4 + 2] = bones.length + fb; wt[i * 4 + 2] = d * (z / r) ** 2;
+          idx[i * 4 + 3] = bones.length + lr; wt[i * 4 + 3] = d * (x / r) ** 2;
+        }
+      }
     }
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(idx, 4));
     g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(wt, 4));
@@ -2506,7 +2542,7 @@ function bendWaist(root, hips, torso) {
     torso.remove(c);
     torso.add(m);
     m.updateMatrixWorld(true);
-    m.bind(skeleton, m.matrixWorld);
+    m.bind(c.name === '치마' ? skirtSkeleton : skeleton, m.matrixWorld);
   }
 }
 

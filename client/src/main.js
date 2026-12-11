@@ -2635,8 +2635,10 @@ function updateSkills(dt) {
 }
 // 스킬 창 (K): 액티브·패시브로 나눠 보여 준다
 const skillPanel = $id('skill-panel');
+let skillTab = 'adv';
 function toggleSkillPanel() {
   skillPanel.classList.toggle('hidden');
+  skillTab = myJ2 ? 'j2' : myJob ? 'j1' : 'adv'; // 열 때는 지금 단계 탭부터
   infoPanel.classList.add('hidden');
   questPanel.classList.add('hidden');
   renderSkills();
@@ -2670,11 +2672,14 @@ function renderSkills() {
       <div class="skill-body"><div class="skill-name">${s.name} <small>${s.j2 ? JOB2[s.j2].name : JOBS[id === 'strike' ? myJob : s.job].name} · Lv ${s.lv}${on ? ' · 배움' : ' · 아직 못 배움'}</small></div>
         <div class="skill-desc">${s.desc}</div>${meta ? `<div class="skill-meta">${meta}</div>` : ''}${slots}${quest}</div></div>`;
   };
-  skillPanel.innerHTML = `<h3>⚡ 스킬 <small>(K)</small></h3><p class="inv-help">액티브 스킬은 A·S·D·F 중 넣을 키를 골라요. 패시브 스킬은 배우면 늘 켜져 있어요.</p>${Object.entries(SKILL_TYPES).map(([type, label]) => {
+  // 탭: 모험가(직업 없는 스킬) · 1차 직업 · 2차 직업
+  const tabs = { adv: '모험가', j1: myJob ? JOBS[myJob].name : '1차 직업', j2: myJ2 ? JOB2[myJ2].name : '2차 직업' };
+  const tabOf = (k) => SKILLS[k].j2 ? 'j2' : SKILLS[k].job ? 'j1' : 'adv';
+  skillPanel.innerHTML = `<h3>⚡ 스킬 <small>(K)</small></h3><div class="shop-tabs">${Object.entries(tabs).map(([t, name]) => `<button type="button" data-skill-tab="${t}" class="${skillTab === t ? 'on' : ''}">${name}</button>`).join('')}</div><p class="inv-help">액티브 스킬은 A·S·D·F 중 넣을 키를 골라요. 패시브 스킬은 배우면 늘 켜져 있어요.</p>${Object.entries(SKILL_TYPES).map(([type, label]) => {
     // 직업 스킬(패시브·회전베기)은 전직했으면 내 직업 것만, 모험가면 네 직업 것을 모두 미리 보여 준다 (강타는 늘: 전직했으면 직업 강타로)
-    const list = Object.keys(SKILLS).filter((k) => SKILLS[k].type === type && (SKILLS[k].job === '' || !myJob || SKILLS[k].job === myJob)
+    const list = Object.keys(SKILLS).filter((k) => tabOf(k) === skillTab && SKILLS[k].type === type && (SKILLS[k].job === '' || !myJob || SKILLS[k].job === myJob)
       && (!SKILLS[k].j2 || (myJ2 ? SKILLS[k].j2 === myJ2 : job2Options(myJob).includes(SKILLS[k].j2)))); // 2차 액티브: 내 2차 직업 것만 (아직이면 고를 수 있는 갈래 것)
-    const cards = [...list.map(card), ...(type === 'passive' ? job2TraitCards() : [])];
+    const cards = [...list.map(card), ...(type === 'passive' && skillTab === 'j2' ? job2TraitCards() : [])];
     return `<h4>${label} 스킬 <small>${type === 'active' ? '(키를 눌러 써요)' : '(배우면 늘 저절로 켜져요)'}</small></h4>${cards.length ? cards.join('') : '<p class="inv-help">아직 없어요</p>'}`;
   }).join('')}`;
 }
@@ -2692,6 +2697,8 @@ function job2TraitCards() {
 
 // 스킬 창의 단축키 단추: 그 칸에 그 스킬을 넣는다 (또 누르면 뺀다)
 skillPanel.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-skill-tab]');
+  if (t) { skillTab = t.dataset.skillTab; renderSkills(); return; }
   const b = e.target.closest('[data-slot]');
   if (b && SKILLS[b.dataset.skill]) setSlot(Number(b.dataset.slot), b.dataset.skill);
 });
