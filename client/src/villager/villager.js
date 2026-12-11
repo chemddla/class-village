@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {
   aoGradient, liveTexture, drawFace, drawEye, hairTexture, clothTexture, clothBump,
-  plaidTexture, soleBump, shade, logoTexture, canvasTexture, FACE,
+  plaidTexture, patternTexture, soleBump, shade, logoTexture, canvasTexture, FACE,
 } from './textures.js';
 import { ACTIONS, ARM_REST, createAnimator } from './actions.js';
 import './great-actions.js'; // 대검사 대검 동작 (ACTIONS 에 더한다)
@@ -1139,6 +1139,38 @@ function sector(pts, phiC, dPhi, zs, mat, parent, name) {
   m.userData.noOutline = true; // 옷 위에 붙은 무늬라 따로 외곽선을 두르지 않는다
   return m;
 }
+// 가슴 앞 한가운데 단추들 (셔츠·우비): ys = 몸통 기준 높이(세로 배율 전), 옷 겉면에 붙인다
+function frontButtons(torso, ys, color, r) {
+  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.4 });
+  for (const y of ys) {
+    const b = mesh(ellipsoid(r, r, r * 0.45, 12), mat, torso, '단추');
+    b.position.set(0, y * TY, shirtZ(y, 0) + r * 0.35);
+    b.userData.noOutline = true;
+  }
+}
+// 셔츠 깃: 목둘레를 한 바퀴 두르고 어깨 위로 접혀 내려온 두 장. 앞 끝은 가슴 아래·바깥으로 늘여 뾰족하게
+function shirtCollar(torso, color) {
+  const cm = clothMat(clothTexture('shirtCollar', color, { ao: [[0, 0.9], [0.4, 1], [1, 0.95]] }), clothBump('peter', []));
+  cm.side = THREE.DoubleSide;
+  // 목 → 바깥 (옷 윗면보다 4mm 위, 목 쪽은 세운 띠처럼 조금 솟는다)
+  const prof = ty([[0.043, 0.2335], [0.05, 0.231], [0.058, 0.2245], [0.068, 0.2205], [0.0793, 0.2161], [0.0853, 0.2092], [0.091, 0.1975]])
+    .map(([r, y]) => new THREE.Vector2(r, y)).reverse(); // LatheGeometry 는 바깥 점이 먼저
+  const n = prof.length;
+  for (const [start, len] of [[0.14, PI * 0.92], [PI * 2 - 0.14 - PI * 0.92, PI * 0.92]]) {
+    const g = new THREE.LatheGeometry(prof, 40, start, len);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const f = (1 - (i % n) / (n - 1)) ** 1.5; // 바깥 끝일수록 1
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), phi = Math.atan2(x, z), r = Math.hypot(x, z);
+      const tip = smooth(0.8, 0.14, Math.abs(phi)) * f; // 앞 끝일수록 1
+      if (tip <= 0) continue;
+      const ny = y - 0.042 * tip, nphi = phi + Math.sign(phi) * 0.3 * tip;
+      const nr = Math.max(r, shirtRadius(ny / TY) + 0.004);
+      p.setXYZ(i, Math.sin(nphi) * nr, ny, Math.cos(nphi) * nr);
+    }
+    mesh(fitTorso(g.scale(1, 1, 0.8), 0.8), cm, torso, '셔츠깃').position.y = 0.002;
+  }
+}
 // 다른 부위 속으로 들어가 이어지는 쪽 끝에는 외곽선을 두르지 않는다 (이음새마다 갈색 고리가 그어지지 않게)
 // f(x, y, z) → 0(외곽선 그대로) ~ 1(없음)
 function fadeLine(m, f) {
@@ -1158,6 +1190,11 @@ export const OUTFITS = {
   hoodie: { label: '로고 후드티', sleeve: 'long', pants: true, accent: '#e2574c' },
   track: { label: '트랙 집업', sleeve: 'long', pants: true, accent: '#ffffff' },
   layered: { label: '레이어드 긴팔', sleeve: 'short', inner: true, pants: true, accent: '#fffaf2' },
+  // 옷가게 새 옷: 맨투맨(목·밑단·소맷부리 시보리) · 셔츠(뾰족한 깃 + 단추) · 원피스(같은 천 치마가 붙는다) · 우비(모자 + 긴 자락, 반짝이는 비닐)
+  sweat: { label: '맨투맨', sleeve: 'long', pants: true },
+  shirt: { label: '셔츠', sleeve: 'long', pants: true },
+  dress: { label: '원피스', sleeve: 'short', dress: true, accent: '#ffffff' },
+  raincoat: { label: '우비', sleeve: 'long', pants: true, coat: true },
   // 옷을 걷어 낸 맨몸 (점검용): 몸통·어깨·팔다리가 이어지는 모양을 옷 없이 본다. 속바지만 입힌 인형 몸
   base: { label: '기본 외형(맨몸)', sleeve: 'none', bare: true },
   // 맨몸 위에 티셔츠를 그려 칠한 시안: 옷을 덧대지 않아 몸 실루엣이 맨몸 그대로이고, 목 시보리·소매 끝도 그림이다
@@ -1165,9 +1202,48 @@ export const OUTFITS = {
 };
 // 모자: front/back = 모자 끝선의 극각(π 배수), fit = 머리에 얹히는 높이 배율
 export const HATS = {
-  beanie: { label: '니트 비니', front: 0.395, back: 0.5, fit: (th) => 1.15 + 0.085 * Math.max(0, Math.cos(th)) ** 1.5 },
-  cap: { label: '스트릿 볼캡', front: 0.36, back: 0.47, fit: (th) => 1.14 + 0.012 * Math.max(0, Math.cos(th)) },
+  // 머리를 푹 감싸게: 뒤·옆 끝선을 뒤통수 아래까지 내리고 정수리를 둥글게 올린다 (얕으면 머리 위에 얹힌 뚜껑처럼 보인다)
+  beanie: { label: '니트 비니', front: 0.41, back: 0.6, fit: (th) => 1.19 + 0.11 * Math.max(0, Math.cos(th)) ** 1.5 },
+  // 볼캡: 정수리가 동글게 부푼 크라운이 이마까지 폭 내려온다
+  cap: { label: '스트릿 볼캡', front: 0.385, back: 0.6, fit: (th) => 1.17 + 0.07 * Math.max(0, Math.cos(th)) ** 1.5 },
 };
+// 고양이 탈: 얼굴만 동그랗게 내놓고 머리 전체를 폭 감싸는 도톰한 후드 + 큰 세모 귀.
+// line: 끝선을 직접 정한다 — 이마 위에서 시작해 볼 옆으로 내려가 턱 아래·목덜미까지 감싼다
+HATS.cat = {
+  label: '고양이 탈', front: 0.37, back: 0.8, hood: true,
+  fit: (th) => 1.22 + 0.06 * Math.max(0, Math.cos(th)) ** 1.5,
+  line: (phi) => PI * (0.37 + 0.41 * smooth(0.5, 1.2, Math.abs(phi)) + 0.02 * smooth(1.6, 2.6, Math.abs(phi))),
+};
+// 몸통 모양을 옆모습으로 정하는 모자 (buildShapedHat): 머리를 fit 높이로 감싸는 안쪽 면 바깥에 몸통을 세우고 끝선에 챙을 단다.
+// crown: top 정수리 위로 솟는 높이 · taper 윗판 반지름 / 끝선 반지름 · cx, cy 윗판 모서리 둥글기 · dent 윗판 가운데 앞뒤로 눌린 골 · tilt 한쪽으로 기울기(베레모)
+//   bulge: 옆벽이 위쪽은 넓게 버티다 끝선 가까이에서 안으로 말린다 (클수록 둥글게 부푼다)
+// brim: w 챙 폭 · droop 끝이 처지는 높이 · lift 앞 챙이 들리는 높이 (내려다보는 카메라에 얼굴을 가리지 않게) · wave 챙 물결 · frontCut 앞 챙을 줄이는 비율
+// mat: 감 (straw 밀짚 · twill 면 · felt 펠트) · color 기본 색 · band 띠 색 (hatBand 가 없을 때) · bandH 띠 높이 · bow 띠 옆 리본 크기
+const HAT_FIT = (th) => 1.16 + 0.06 * Math.max(0, Math.cos(th)) ** 1.5;
+Object.assign(HATS, {
+  straw: {
+    label: '밀짚 챙모자', front: 0.36, back: 0.5, fit: HAT_FIT, mat: 'straw', color: '#e9cf8c', band: '#ffffff', bandH: 0.024, bow: 1,
+    crown: { top: 0.012, taper: 0.9, cx: 0.07, cy: 0.06 }, brim: { w: 0.125, droop: 0.03, lift: 0.06, wave: 0.01, frontCut: 0.45 },
+  },
+  boater: {
+    // 납작하고 넓은 몸통: 끝선을 조금 높여 몸통이 키 큰 실크해트처럼 보이지 않게
+    label: '보터 햇', front: 0.33, back: 0.44, fit: HAT_FIT, mat: 'straw', color: '#efd79c', band: '#2b2b33', bandH: 0.028, bow: 0.6,
+    crown: { top: 0.012, taper: 1.0, cx: 0.014, cy: 0.012 }, brim: { w: 0.085, droop: 0.004, lift: 0.012, wave: 0, frontCut: 0 },
+  },
+  bucket: {
+    label: '버킷햇', front: 0.36, back: 0.5, fit: HAT_FIT, mat: 'twill', color: '#d9c19b',
+    crown: { top: 0.016, taper: 0.86, cx: 0.05, cy: 0.035 }, brim: { w: 0.072, droop: 0.04, lift: 0.006, wave: 0, frontCut: 0.1 },
+  },
+  beret: {
+    // 머리 위에 얹혀 옆으로 넘치는 납작하고 도톰한 원판: 옆벽이 아래에서 안쪽으로 둥글게 말려 들어간다 (bulge)
+    label: '베레모', front: 0.31, back: 0.42, fit: HAT_FIT, mat: 'felt', color: '#c8443c',
+    crown: { top: 0.006, taper: 1.17, cx: 0.1, cy: 0.05, tilt: 0.05, bulge: 2.2 },
+  },
+  floppy: {
+    label: '플로피 펠트 햇', front: 0.36, back: 0.5, fit: HAT_FIT, mat: 'felt', color: '#5a3f2e', band: '#2b2b33', bandH: 0.02,
+    crown: { top: 0.04, taper: 0.9, cx: 0.035, cy: 0.035, dent: 0.022 }, brim: { w: 0.12, droop: 0.035, lift: 0.055, wave: 0.006, frontCut: 0.45 },
+  },
+});
 
 // 손목에서 끊김 없이 이어지는 동그란 손
 function mittenGeometry() {
@@ -1229,39 +1305,134 @@ function rod(a, b, r, mat, parent, name) {
   return m;
 }
 
-// 둥근 안경: 눈 중심 앞에 테 + 옅은 렌즈, 코받침 다리, 머리 옆을 따라 귀로 가는 안경다리
-function buildGlasses(head) {
+// 안경 모양 (o.glassesStyle): 없으면 둥근 안경 (glasses: true 만 있던 예전 안경과 똑같이)
+// o.glassesColor = 테 색 · o.lensColor = 색 렌즈 (있으면 눈이 가려지는 선글라스 + 반짝 하이라이트)
+// 렌즈 윤곽 (렌즈 판 위 x·y): a = 가로 반폭, yT = 안경다리가 붙는 높이, open = 위쪽만 테 (반무테)
+export const GLASSES = {
+  square: { a: 0.062, b: 0.047, n: 5, tube: 0.0058, yT: 0.016 }, // 네모 뿔테: 두툼한 테
+  half: { a: 0.06, b: 0.044, n: 4, tube: 0.0052, yT: 0.016, open: true }, // 반무테: 위쪽만 테, 아래는 렌즈만
+  thin: { a: 0.056, b: 0.048, n: 2, tube: 0.0026, yT: 0.012 }, // 얇은 금테: 가는 타원 테
+  big: { a: 0.067, b: 0.067, n: 2, tube: 0.0056, yT: 0.012 }, // 동그란 큰 테
+  heart: { a: 0.06, tube: 0.005, yT: 0.024, heart: true }, // 하트 테
+};
+// 윤곽 점: 초타원 (n=2 타원, 클수록 네모) · 하트 (위가 두 봉우리, 아래가 뾰족)
+export function glassesOutline(st, N = 72) {
+  const pts = [];
+  for (let i = 0; i < N; i++) {
+    const t = (i / N) * PI * 2;
+    if (st.heart) {
+      const k = st.a / 16;
+      pts.push(new THREE.Vector2(16 * Math.sin(t) ** 3 * k, (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t) + 2.5) * k));
+    } else {
+      const c = Math.cos(t), s = Math.sin(t), e = 2 / st.n;
+      pts.push(new THREE.Vector2(st.a * Math.sign(c) * Math.abs(c) ** e, st.b * Math.sign(s) * Math.abs(s) ** e));
+    }
+  }
+  return pts;
+}
+
+// 안경: 눈 중심 앞에 테 + 렌즈, 코받침 다리, 머리 옆을 따라 귀로 가는 안경다리
+function buildGlasses(head, o = {}) {
   const g = new THREE.Group();
   g.name = '안경';
   head.add(g);
-  const frame = new THREE.MeshStandardMaterial({ color: '#4a3426', roughness: 0.35, metalness: 0.4 });
-  const lens = new THREE.MeshPhysicalMaterial({
-    color: '#ffffff', transparent: true, opacity: 0.16, roughness: 0.05, depthWrite: false,
-  });
+  const style = o.glassesStyle === 'sport' || GLASSES[o.glassesStyle] ? o.glassesStyle : 'round';
+  const thin = style === 'thin';
+  const frame = new THREE.MeshStandardMaterial({ color: o.glassesColor ?? '#4a3426', roughness: thin ? 0.25 : 0.35, metalness: thin ? 0.7 : 0.4 });
+  const tint = o.lensColor;
+  // 선글라스 렌즈는 짙게 (눈이 거의 안 보이게), 맑은 렌즈는 옅게
+  const lens = tint
+    ? new THREE.MeshStandardMaterial({ color: tint, transparent: true, opacity: 0.93, roughness: 0.12, metalness: 0.15, depthWrite: false, side: THREE.DoubleSide })
+    : new THREE.MeshPhysicalMaterial({ color: '#ffffff', transparent: true, opacity: 0.16, roughness: 0.05, depthWrite: false });
+  const shine = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75, depthWrite: false });
+  // 색 렌즈 위 하이라이트: 보는 쪽 왼쪽 위에 비스듬한 빛줄기 + 작은 점 (렌즈 판 기준 자리)
+  const highlight = (parent, x, y) => {
+    const a = mesh(new THREE.CircleGeometry(1, 20).scale(0.015, 0.0065, 1).rotateZ(0.6).translate(x, y, 0.0015), shine, parent, '렌즈빛');
+    const b = mesh(new THREE.CircleGeometry(0.0042, 12).translate(x + 0.019, y - 0.012, 0.0015), shine, parent, '렌즈빛');
+    for (const m of [a, b]) { m.castShadow = false; m.renderOrder = 2; }
+  };
   const Z = V(0, 0, 1);
   const R = 0.054;
+  const LK = 0.9; // 렌즈 판 크기 배율
   const inner = [];
-  for (const s of [-1, 1]) {
-    const phi = s * FACE.eyePhi;
-    const th = FACE.eyeTh;
-    const n = surfNormal(phi, th);
-    const c = surf(phi, th).addScaledVector(n, 0.032);
-    const q = new THREE.Quaternion().setFromUnitVectors(Z, n.clone().lerp(Z, 0.6).normalize());
-    const rim = mesh(new THREE.TorusGeometry(R, 0.0048, 12, 56), frame, g, '안경테');
-    rim.position.copy(c);
-    rim.quaternion.copy(q);
-    const ln = mesh(new THREE.CircleGeometry(R, 40), lens, g, '렌즈');
-    ln.position.copy(c);
-    ln.quaternion.copy(q);
-    ln.castShadow = false;
-    inner.push(c.clone().add(V(-s * R, 0.012, 0).applyQuaternion(q)));
-    const outer = c.clone().add(V(s * R, 0.01, 0).applyQuaternion(q));
+  const eye = (s) => {
+    const n = surfNormal(s * FACE.eyePhi, FACE.eyeTh);
+    return { c: surf(s * FACE.eyePhi, FACE.eyeTh).addScaledVector(n, 0.032), q: new THREE.Quaternion().setFromUnitVectors(Z, n.clone().lerp(Z, 0.6).normalize()) };
+  };
+  // 안경다리: 테 바깥 끝에서 관자놀이를 지나 귀까지
+  const temple = (s, outer) => {
     const mid = surf(s * 1.0, PI * 0.52, 1.07);
-    rod(outer, mid, 0.0042, frame, g, '안경다리');
-    rod(mid, surf(s * PI * 0.5, PI * 0.52, 1.05), 0.0042, frame, g, '안경다리');
+    rod(outer, mid, 0.0032, frame, g, '안경다리');
+    rod(mid, surf(s * PI * 0.5, PI * 0.52, 1.05), 0.0032, frame, g, '안경다리');
+  };
+  if (style === 'sport') {
+    // 스포츠 고글: 두 눈을 한 장으로 덮는 휜 렌즈 (세로 원통 조각). 양 끝은 좁아지고 아래 가운데는 코 자리만큼 파인다
+    const { c } = eye(1);
+    const zc = c.z - 0.2, r = Math.hypot(c.x, c.z + 0.012 - zc), T = Math.asin(Math.min(0.95, (c.x + 0.058) / r)), H = 0.1;
+    const geo = new THREE.CylinderGeometry(r, r, H, 48, 8, true, -T, 2 * T);
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const u = Math.atan2(p.getX(i), p.getZ(i)) / T;
+      let y = p.getY(i) * (1 - 0.32 * u * u) + 0.008 * u * u;
+      if (y < 0) y *= 1 - 0.5 * Math.exp(-((u / 0.16) ** 2));
+      p.setY(i, y);
+    }
+    geo.computeVertexNormals();
+    const visor = new THREE.Group();
+    visor.position.set(0, c.y + 0.004, zc);
+    g.add(visor);
+    const ln = mesh(geo, tint ? lens : new THREE.MeshStandardMaterial({ color: '#3a4250', transparent: true, opacity: 0.9, roughness: 0.12, depthWrite: false, side: THREE.DoubleSide }), visor, '렌즈');
+    ln.castShadow = false;
+    ln.renderOrder = 1; // 눈(반투명 그림)보다 나중에 그려 눈을 덮는다
+    // 윗테: 렌즈 위 가장자리를 따라
+    const top = [];
+    for (let i = 0; i <= 24; i++) { const u = -1 + (i / 12); const a = u * T; top.push(V(r * Math.sin(a), (H / 2) * (1 - 0.32 * u * u) + 0.008 * u * u, r * Math.cos(a))); }
+    mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(top), 48, 0.0042, 8, false), frame, visor, '안경테');
+    // 하이라이트: 렌즈 곡면 바깥쪽에 붙여 (보는 쪽 왼쪽 눈 위)
+    const hl = new THREE.Group();
+    const ha = -Math.asin(c.x / r) - 0.05;
+    hl.position.set(r * Math.sin(ha), 0, r * Math.cos(ha));
+    hl.rotation.y = ha;
+    visor.add(hl);
+    highlight(hl, -0.012, 0.018);
+    for (const s of [-1, 1]) temple(s, V(s * r * Math.sin(T), (H / 2) * 0.68 - 0.012, r * Math.cos(T)).add(visor.position));
+    noLines(g);
+    return;
   }
-  rod(inner[0], inner[1], 0.0045, frame, g, '코다리');
+  const st = GLASSES[style];
+  const outline = st ? glassesOutline(st) : null;
+  for (const s of [-1, 1]) {
+    const { c, q } = eye(s);
+    const lensG = new THREE.Group(); // 렌즈 판: 눈 앞에 얼굴과 나란히
+    lensG.position.copy(c);
+    lensG.quaternion.copy(q);
+    lensG.scale.setScalar(LK); // 렌즈를 조금 작게: 얼굴에 비해 커 보이면 그려 붙인 것 같다
+    g.add(lensG);
+    let a = R, yB = 0.012, yT = 0.01;
+    if (st) {
+      a = st.a; yT = st.yT; yB = st.heart ? 0.022 : 0.014;
+      // 테: 윤곽을 따라 굵은 관 (반무테는 위쪽 절반만)
+      const pts3 = outline.map((v) => V(v.x, v.y, 0));
+      const path = st.open ? [...pts3.slice(-3), ...pts3.slice(0, outline.length / 2 + 4)] : pts3;
+      mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path, !st.open), 96, st.tube * 0.75, 8, !st.open), frame, lensG, '안경테');
+      const ln = mesh(new THREE.ShapeGeometry(new THREE.Shape(outline), 24), lens, lensG, '렌즈');
+      ln.castShadow = false;
+      if (tint) ln.renderOrder = 1; // 선글라스: 눈(반투명 그림)보다 나중에 그려 눈을 가린다 (맑은 렌즈는 예전 그대로)
+    } else {
+      mesh(new THREE.TorusGeometry(R, 0.0038, 12, 56), frame, lensG, '안경테');
+      const ln = mesh(new THREE.CircleGeometry(R, 40), lens, lensG, '렌즈');
+      ln.castShadow = false;
+      if (tint) ln.renderOrder = 1;
+    }
+    if (tint) highlight(lensG, -0.02, st?.heart ? 0.02 : 0.018);
+    inner.push(c.clone().add(V(-s * a * LK, yB * LK, 0).applyQuaternion(q)));
+    temple(s, c.clone().add(V(s * a * LK, yT * LK, 0).applyQuaternion(q)));
+  }
+  rod(inner[0], inner[1], 0.0034, frame, g, '코다리');
+  noLines(g);
 }
+// 안경에는 툰 외곽선을 긋지 않는다: 가는 테에 검은 선이 둘리면 펜으로 그려 붙인 것처럼 보인다
+function noLines(g) { g.traverse((m) => { if (m.isMesh) m.userData.noOutline = true; }); }
 
 // 등에 메는 백팩: 둥근 몸통 + 덮개 + 앞주머니 + 어깨끈
 function buildBackpack(torso, color) {
@@ -1298,7 +1469,7 @@ export function bodyColliders(o, hips, torso) {
     // 상의: 어깨 관절 바로 아래부터 밑단까지 (어깨 위는 팔이 붙는 곳이라 뺌)
     { joint: torso, zs: 0.78, prof: slimProf(inset(ty(SHIRT_FIT.slice(8, 14)), HEM_INSET)) },
     // 바지·치마 (골반 공간)
-    o.bottom === 'skirt'
+    o.bottom === 'skirt' || OUTFITS[o.outfit]?.dress || OUTFITS[o.outfit]?.coat // 원피스·우비 자락도 치마처럼
       ? { joint: hips, zs: 0.82, prof: slimProf(inset([[0.1, 0.015], [0.106, -0.012], [0.124, -0.055], [0.148, -0.108], [0.152, -0.118]], 0.03)) }
       : { joint: hips, zs: 0.8, prof: slimProf(inset([[0.105, 0.015], [0.108, -0.02], [0.108, -0.045], [0.1, -0.066]], 0.03)) },
   ];
@@ -1323,12 +1494,68 @@ function* buildBody(root, o, live, detail) {
 
   const outfit = OUTFITS[o.outfit] ? o.outfit : 'tee';
   const style = OUTFITS[outfit];
-  const bottom = style.bare && !style.paint ? 'bare' : o.bottomSet ? o.bottom : style.pants ? 'pants' : o.bottom; // bottomSet: 옷가게에서 산 하의 (긴바지 옷이어도 그 하의)
+  // 원피스는 하의와 상관없이 같은 천 치마
+  const bottom = style.bare && !style.paint ? 'bare' : style.dress ? 'skirt' : o.bottomSet ? o.bottom : style.pants ? 'pants' : o.bottom; // bottomSet: 옷가게에서 산 하의 (긴바지 옷이어도 그 하의)
+  // 하의 모양 (옷가게 새 하의 · shared/clothes.js): 긴바지 jeans·ripped·slacks·jogger·skinny · 치마 tennis·long·check · 원피스 dress
+  const PANTS_STYLES = ['jeans', 'ripped', 'slacks', 'jogger', 'skinny'], SKIRT_STYLES = ['tennis', 'long', 'check'];
+  const bStyle = style.dress ? 'dress' : !o.bottomSet ? null
+    : (bottom === 'pants' ? PANTS_STYLES : bottom === 'skirt' ? SKIRT_STYLES : []).includes(o.bottomStyle) ? o.bottomStyle : null;
   hemTaper = 0; // 상의가 몸에 맞아 앞뒤로 뜨지 않으므로 더는 줄이지 않는다
   overfit = outfit === 'street' ? 0.009 : 0; // 오버핏 반팔: 어깨·몸판을 9mm 넉넉하게
   const bottomCol = style.bare && !style.paint ? '#f4f1ea' : o.bottomColor;
-  // 바지/치마
-  if (bottom === 'skirt') {
+  // 무늬 옷감 (o.pattern): 줄무늬·물방울·꽃무늬·옆줄. sy: 조각 모양에 맞춰 무늬를 세로로 늘리는 비율
+  const pattern = ['stripe', 'dot', 'floral', 'line'].includes(o.pattern) && !style.bare ? o.pattern : null;
+  const topTex = (key, sy, opts) => (pattern || style.coat
+    ? patternTexture(pattern ?? 'plain', o.top, { accent: o.accent ?? '#ffffff', sy, gloss: !!style.coat })
+    : clothTexture(key, o.top, opts));
+  // 우비: 반짝이는 비닐 (툰 명암을 부드럽게 섞지 않고 또렷한 칸으로)
+  const coatMat = (map) => { const m = clothMat(map, null, { roughness: 0.25 }); m.sheen = 0; m.clearcoat = 1; m.userData.soft = false; return m; };
+  // 바지·치마
+  if (bottom === 'skirt' && style.coat && bStyle !== 'long' && bStyle !== 'check') {
+    // 우비 자락이 짧은 치마를 다 덮는다
+  } else if (bottom === 'skirt' && bStyle) {
+    // 새 치마: 원피스(조금 길게) · 테니스 치마(짧고 넓게 퍼지는 주름) · 롱치마(종아리 가운데까지, 걸을 때 다리가 뚫지 않게 밑단을 넓게)
+    const prof = {
+      dress: [[0.1, 0.015], [0.105, -0.012], [0.112, -0.03], [0.126, -0.06], [0.142, -0.095], [0.154, -0.125], [0.158, -0.135], [0.151, -0.132], [0.128, -0.08]],
+      tennis: [[0.1, 0.015], [0.105, -0.012], [0.113, -0.03], [0.132, -0.06], [0.152, -0.09], [0.162, -0.105], [0.155, -0.103], [0.132, -0.065]],
+      long: [[0.1, 0.015], [0.105, -0.012], [0.112, -0.03], [0.124, -0.06], [0.14, -0.1], [0.158, -0.15], [0.172, -0.195], [0.175, -0.205], [0.168, -0.202], [0.145, -0.15]],
+    }[bStyle === 'check' ? 'long' : bStyle];
+    const map = bStyle === 'dress' ? topTex('dressSkirt', 3, { ao: [[0, 0.8], [0.15, 1], [0.85, 1], [1, 0.85]] })
+      : bStyle === 'tennis' ? patternTexture('pleat', bottomCol)
+        : bStyle === 'check' ? plaidTexture(bottomCol, shade(bottomCol, 0.55), '#fffaf2')
+          : clothTexture('skirtLong', bottomCol, { stitches: [0.9], ao: [[0, 0.8], [0.12, 1], [0.9, 1], [1, 0.85]] });
+    const g = lathe(prof, 72, 0.8);
+    if (bStyle === 'tennis') {
+      // 주름: 둘레를 따라 톱니처럼 들쭉날쭉 (아래로 갈수록 깊게)
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = smooth(-0.02, -0.09, y);
+        if (!k) continue;
+        const f = ((Math.atan2(x, z / 0.8) / (PI * 2)) * 24 % 1 + 1) % 1;
+        const s = 1 + 0.05 * k * (Math.abs(f * 2 - 1) - 0.5);
+        p.setXYZ(i, x * s, y, z * s);
+      }
+      g.computeVertexNormals();
+    }
+    if (style.coat) {
+      // 우비 자락 속: 롱치마 윗부분을 자락보다 안쪽으로 줄인다 (허리에서 치마가 우비를 뚫고 비치지 않게)
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) { const k = 1 - 0.1 * smooth(-0.155, -0.12, p.getY(i)); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
+      g.computeVertexNormals();
+    }
+    mesh(g, clothMat(map, clothBump('skirt', [])), hips, '치마');
+    if (bStyle === 'dress' && pattern === 'dot') {
+      // 화려한 원피스: 밑단에 물결치는 프릴 (배색)
+      const fg = lathe([[0.152, -0.118], [0.166, -0.142], [0.17, -0.152], [0.163, -0.15], [0.148, -0.128]], 96, 0.8);
+      const p = fg.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), y = p.getY(i), z = p.getZ(i), w = 1 + 0.04 * Math.sin(Math.atan2(x, z / 0.8) * 18) * smooth(-0.12, -0.15, y);
+        p.setXYZ(i, x * w, y, z * w);
+      }
+      fg.computeVertexNormals();
+      mesh(fg, clothMat(clothTexture('frill', o.accent ?? '#ffffff'), clothBump('frill', [])), hips, '치마');
+    }
+  } else if (bottom === 'skirt') {
     const skirtMat = clothMat(clothTexture('skirt', bottomCol, { stitches: [0.82], ao: [[0, 0.75], [0.15, 1], [0.85, 1], [1, 0.8]] }),
       clothBump('skirt', [0.82]));
     // 골반에 맞게 시작해 완만하게 퍼지는 A라인 치마 + 밑단 안쪽으로 접힌 두께
@@ -1346,15 +1573,25 @@ function* buildBody(root, o, live, detail) {
       ? [[0.1035, 0.012], [0.1045, -0.01], [0.1045, -0.04], [0.098, -0.062], [0.07, -0.08], [0, -0.086]]
       : [[0.104, 0.015], [0.1075, -0.012], [0.108, -0.045], [0.1, -0.066], [0.07, -0.082], [0, -0.088]];
     // 긴바지 허리는 다리와 같은 민무늬 천 (반바지용 봉제선·명암이 섞이면 허리만 따로 논다)
-    const waistMat = bottom === 'pants' ? clothMat(clothTexture('pantsTop', bottomCol), clothBump('pants')) : shortsMat;
+    const denim = ['jeans', 'ripped', 'skinny'].includes(bStyle);
+    const waistMat = bottom === 'pants' ? clothMat(denim ? patternTexture('denimTop', bottomCol) : clothTexture('pantsTop', bottomCol), clothBump('pants')) : shortsMat;
     mesh(lathe(waist, 48, style.bare ? 0.8 : 0.76), waistMat, hips, '바지허리'); // 맨몸(그림 티 포함)은 몸통이 덜 납작해 허리도 앞뒤를 덜 누른다
   }
 
   // 다리: 허벅지 + 무릎 관절 + 종아리 (걷기에서 무릎을 굽힘)
-  const legMat = skinMat(flatSkin(o.skin));
+  // 스타킹 (o.tights): 맨다리를 그 색으로 (살빛이 조금 비치게 섞는다). 긴바지 속에서는 안 보인다
+  const legCol = o.tights && bottom !== 'pants' && bottom !== 'bare' ? `#${new THREE.Color(o.skin).lerp(new THREE.Color(o.tights), 0.82).getHexString()}` : o.skin;
+  const legMat = skinMat(flatSkin(legCol));
   const shinMat = legMat;
-  const pantsMat = bottom === 'pants'
-    ? clothMat(clothTexture('pants', bottomCol, { ao: [[0, 1], [0.9, 1], [1, 0.85]] }), clothBump('pants')) : null;
+  // 새 긴바지: 청바지(무릎이 바랜 능직) · 찢어진 청바지 · 슬랙스(가운데 주름선) · 트레이닝 바지(옆줄 + 발목 시보리) · 스키니진
+  const pantsTex = bStyle === 'jeans' || bStyle === 'skinny' ? patternTexture('denim', bottomCol)
+    : bStyle === 'ripped' ? patternTexture('ripped', bottomCol, { skin: o.skin })
+      : bStyle === 'slacks' ? patternTexture('crease', bottomCol)
+        : bStyle === 'jogger' ? patternTexture('jogger', bottomCol, { accent: new THREE.Color(bottomCol).getHSL({}).l > 0.6 ? '#2f3f6b' : '#f7f4ec' })
+          : clothTexture('pants', bottomCol, { ao: [[0, 1], [0.9, 1], [1, 0.85]] });
+  const pantsMat = bottom === 'pants' ? clothMat(pantsTex, clothBump('pants')) : null;
+  // 롱부츠: 무릎 아래까지 오는 목 (종아리 관절에 붙어 무릎을 굽혀도 정강이를 따라간다). 긴바지 속에서는 발목 부츠만
+  const longBoots = o.shoes && o.shoeStyle === 'longboots' && !pantsMat;
   // 맨몸은 옷에 가려 어두워지는 데가 없으므로 허벅지 위쪽 그늘을 뺀다 (얼룩처럼 보인다)
   const bareLeg = style.bare ? shinMat : legMat;
   for (const s of [-1, 1]) {
@@ -1380,8 +1617,13 @@ function* buildBody(root, o, live, detail) {
     if (pantsMat) {
       // 긴바지: 허벅지에서 발목까지 한 통. 무릎에서 조각을 잇지 않고 통째로 휘어, 굽혀도 꺾인 자국이 없다
       // 밑단은 발목(-0.2)보다 0.012 아래: 발목 공·발등 윗부분을 덮는다
-      limb([[0.05, 0.035], [0.05, 0], [0.049, -0.05], [0.048, -0.1], [0.047, -0.14], [0.046, -0.172], [0.047, -0.2], [0.048, -0.211], [0.044, -0.212], [0.043, -0.205]],
-        32, pantsMat, leg, knee, '바지통', 0.04);
+      // 스키니진은 무릎 아래로 확 좁게 · 트레이닝 바지는 발목에서 오므린 시보리
+      const legProf = bStyle === 'skinny'
+        ? [[0.05, 0.035], [0.05, 0], [0.047, -0.05], [0.043, -0.1], [0.042, -0.14], [0.041, -0.172], [0.0405, -0.2], [0.0415, -0.211], [0.038, -0.212], [0.037, -0.205]]
+        : bStyle === 'jogger'
+          ? [[0.05, 0.035], [0.051, 0], [0.051, -0.05], [0.05, -0.1], [0.049, -0.14], [0.047, -0.172], [0.0425, -0.186], [0.0425, -0.2], [0.043, -0.209], [0.04, -0.21], [0.039, -0.203]]
+          : [[0.05, 0.035], [0.05, 0], [0.049, -0.05], [0.048, -0.1], [0.047, -0.14], [0.046, -0.172], [0.047, -0.2], [0.048, -0.211], [0.044, -0.212], [0.043, -0.205]];
+      limb(legProf, 32, pantsMat, leg, knee, '바지통', 0.04);
       // 엉덩이 관절은 같은 굵기의 구로 메운다: 쪼그려 앉아 허벅지가 크게 돌면 바지통 윗단이 허리 밖으로 나와 속이 뚫려 보인다
       mesh(ellipsoid(0.05, 0.05, 0.05, 20), pantsMat, leg, '바지엉덩이');
     } else {
@@ -1407,7 +1649,15 @@ function* buildBody(root, o, live, detail) {
     P[`knee${SIDE[s]}`] = knee;
     P[`foot${SIDE[s]}`] = foot;
     // 신발을 안 신으면 맨발 (신발은 옷가게·옷장에서 따로 신는다). 맨다리는 위에서 다리와 한 덩어리로 만들었다
-    if (o.shoes) buildShoe(foot, o, bottom === 'pants');
+    if (longBoots) {
+      // 무릎 바로 아래에서 발목 부츠 목까지 한 통 (윗단은 살짝 넓게 접힌 테두리)
+      // (다리 조각이라 slimBody 가 LEG_K 로 가늘게 줄인다: 줄인 뒤에도 발목 부츠 목(0.0435)을 덮게 굵게 잡는다)
+      const bm = new THREE.MeshStandardMaterial({ map: aoGradient('shoe2', o.shoes, [[0, 1], [0.7, 1], [1, 0.9]]), roughness: 0.35 });
+      const shaftY = -0.012;
+      mesh(lathe([[0.052, shaftY], [0.056, shaftY - 0.004], [0.0555, shaftY - 0.014], [0.053, shaftY - 0.02], [0.0515, -0.05], [0.0505, -0.075], [0.0515, -0.09], [0.05, -0.097]], 40), bm, knee, '롱부츠목');
+      mesh(new THREE.TorusGeometry(0.0565, 0.0035, 6, 32).rotateX(PI / 2).translate(0, shaftY - 0.003, 0), new THREE.MeshStandardMaterial({ color: shade(o.shoes, 0.6), roughness: 0.5 }), knee, '롱부츠테');
+    }
+    if (o.shoes) buildShoe(foot, o, bottom === 'pants' || longBoots);
     else if (pantsMat) buildBareFoot(foot, legMat);
   }
 
@@ -1418,9 +1668,13 @@ function* buildBody(root, o, live, detail) {
   P.spine = torso;
   const top = o.top;
   const accent = o.accent ?? style.accent ?? '#ffffff';
+  const hooded = outfit === 'hoodie' || outfit === 'raincoat'; // 등에 넘긴 모자 (우비도 후드티와 같은 모자)
   const shirtStitch = []; // 기본 티는 밑단 바느질 점 없이 민무늬
   const shirtMat = style.paint ? paintWear(skinMat(flatSkin(o.skin)), WEAR_TORSO, top, shade(top, 0.82))
-    : style.bare ? skinMat(flatSkin(o.skin)) /* 팔·어깨와 같은 살색: 조각마다 명암이 다르면 어깨가 얼룩져 보인다 */ : clothMat(
+    : style.bare ? skinMat(flatSkin(o.skin)) /* 팔·어깨와 같은 살색: 조각마다 명암이 다르면 어깨가 얼룩져 보인다 */
+    : style.coat ? coatMat(topTex('', 0.6)) // 우비 비닐
+    : pattern && pattern !== 'line' ? clothMat(topTex('', 0.6), clothBump(`shirt${shirtStitch.length}`, shirtStitch)) // 줄무늬·물방울·꽃무늬 (옆줄은 소매에만)
+    : clothMat(
     clothTexture(`shirt${shirtStitch.length}`, top, { stitches: shirtStitch, ao: [[0, 0.62], [0.08, 0.95], [0.16, 1], [0.86, 1], [0.95, 0.9], [1, 0.7]] }),
     clothBump(`shirt${shirtStitch.length}`, shirtStitch),
   );
@@ -1430,11 +1684,11 @@ function* buildBody(root, o, live, detail) {
     // 목에서 어깨로 넘어가는 곳은 외곽선 두께(1.2cm)보다 크게 둥글린다: 좁게 꺾이면 외곽선 껍질이 접혀 목에 줄이 생긴다
     ? [...[...NECK.slice(0, 3), [0.0395, 0.222], [0.041, 0.213], [0.045, 0.2055], [0.051, 0.1995], [0.06, 0.1962]].map(([r, y]) => [r, y / TY]), ...BODY.slice(3)]
     // 오버핏은 밑단을 3cm 길게 (배 아래로 갈수록 늘려 엉덩이를 덮는다)
-    : (outfit === 'hoodie' ? SHIRT_DENSE : SHIRT).map(([r, y]) => [fitR(r), overfit ? y - 0.03 * smooth(0.07, -0.02, y) : y]);
-  const bodyUV = outfit === 'hoodie' ? SHIRT_DENSE_UV : SHIRT_UV_IDX;
+    : (hooded ? SHIRT_DENSE : SHIRT).map(([r, y]) => [fitR(r), overfit ? y - 0.03 * smooth(0.07, -0.02, y) : y]);
+  const bodyUV = hooded ? SHIRT_DENSE_UV : SHIRT_UV_IDX;
   // 목은 둥글고 몸통은 앞뒤로 납작하다: 목에서 가슴까지 납작한 정도가 부드럽게 바뀐다 (sideDepth)
   const bodyZs = style.bare ? 1 : 0.78;
-  const bodyGeo = lathe(ty(bodyProf), outfit === 'hoodie' ? 200 : 56, bodyZs);
+  const bodyGeo = lathe(ty(bodyProf), hooded ? 200 : 56, bodyZs);
   if (!style.bare) shirtUV(bodyGeo, bodyProf.length, bodyUV);
   // 옷: 앞 목둘레를 둥글게 판다 (윗면 단면 점은 top 위 길이를, 나머지는 null)
   // 몸판 단면 전체를 따라 미끄러뜨린다: 윗면 끝까지만 길로 쓰면, 정면에서 그 끝을 넘는 점들이 한 자리에 쌓여
@@ -1505,7 +1759,7 @@ function* buildBody(root, o, live, detail) {
   } else if (outfit === 'track') {
     // 트랙 재킷은 세운 깃
     mesh(lathe(ty([[0.05, 0.2], [0.057, 0.224], [0.0575, 0.244], [0.054, 0.248], [0.0505, 0.243], [0.05, 0.222]]), 56, 0.88), trim, torso, '세운깃');
-  } else if (outfit === 'layered') {
+  } else if (outfit === 'layered' || outfit === 'sweat') { // 맨투맨도 목에 시보리 띠
     // 시보리는 두툼한 고리 대신 옷 목둘레 위에 얇게 덧댄 띠 (레이어드만 배색 띠를 둔다. 나머지는 옷과 같은 색이라
     // 띠를 따로 얹으면 그 조각만 빛을 다르게 받아 목둘레가 얼룩진다) (외곽선 없이 무늬만): 고리는 튜브를 끼운 것처럼 보인다
     const w = outfit === 'hoodie' ? 0.03 : 0.026; // 목둘레에서 어깨·가슴 쪽으로 나오는 폭
@@ -1519,12 +1773,12 @@ function* buildBody(root, o, live, detail) {
     // 시보리는 옷과 똑같은 색 (골지 무늬·명암을 넣으면 띠만 진하게 떠 보인다)
     const plainNeck = clothMat(null, null);
     plainNeck.color.set(top);
-    const neckMat = outfit === 'layered' ? ribMat('trimIn', accent) : plainNeck;
+    const neckMat = outfit === 'layered' ? ribMat('trimIn', accent) : outfit === 'sweat' ? trim : plainNeck;
     mesh(fitTorso(bandGeo), neckMat, torso, '넥시보리').userData.noOutline = true;
 
   }
 
-  if (outfit === 'tee') {
+  if (outfit === 'tee' || outfit === 'dress') { // 단정한 원피스도 같은 카라
     // 카라 (둥근 피터팬 칼라): 앞쪽 좌우 두 장, 어깨 곡선을 따라 내려옴
     if (o.collar) {
       const cm = clothMat(clothTexture('peter', o.collar, { stitches: [0.75], ao: [[0, 0.85], [0.3, 1], [1, 0.95]] }), clothBump('peter', [0.75]));
@@ -1539,7 +1793,7 @@ function* buildBody(root, o, live, detail) {
     }
     // (가슴 주머니는 뺐다: 기본 티는 민무늬)
     // 허리에 묶은 체크무늬 셔츠: 매듭은 절반 크기, 소매는 아래로 자연스럽게 늘어뜨림
-    if (o.plaid) {
+    if (o.plaid && outfit === 'tee') {
       const pm = clothMat(plaidTexture(...o.plaid), clothBump('plaid'), { bumpScale: 1.5 });
       mesh(lathe([[0.116, 0.03], [0.1195, 0.01], [0.1215, -0.015], [0.117, -0.025]], 56, 0.8), pm, torso, '묶은셔츠');
       const zf = 0.1215 * 0.8;
@@ -1557,11 +1811,11 @@ function* buildBody(root, o, live, detail) {
       back.material.side = THREE.DoubleSide;
     }
   }
-  // 밑단 시보리 (후드·재킷)
-  if (outfit === 'hoodie' || outfit === 'track') {
+  // 밑단 시보리 (후드·재킷·맨투맨)
+  if (outfit === 'hoodie' || outfit === 'track' || outfit === 'sweat') {
     mesh(fitTorso(lathe(ty([[0.1105, -0.01], [0.113, -0.014], [0.1138, -0.031], [0.1095, -0.034], [0.103, -0.02]]), 56, 0.78)), trim, torso, '밑단시보리');
   }
-  if (outfit === 'hoodie') {
+  if (hooded) {
     // 목 뒤로 넘긴 후드: 얼굴 구멍 테두리가 목 뒤에 도톰하게 말려 서 있고, 그 뒤로 모자 몸통이 둥글게 부풀어 등 위에 얹힌다.
     // 단면 [반지름, 높이]: 목둘레 → 테두리 안쪽 → 말린 테두리 꼭대기 → 테두리와 몸통 사이 살짝 들어간 곳 → 부푼 몸통 → 몸통 밑 → 등 쪽 안면
     // 등판 겉면의 z (x, y 자리에서 등 쪽 표면). 목 위로는 목둘레 높이의 반지름을 쓴다.
@@ -1900,7 +2154,7 @@ function* buildBody(root, o, live, detail) {
       sg.computeVertexNormals();
     }
     yield;
-    const hoodMat = clothMat(clothTexture('hood', shade(top, 0.88)), clothBump('hood'));
+    const hoodMat = style.coat ? coatMat(patternTexture('plain', shade(top, 0.88), { gloss: true })) : clothMat(clothTexture('hood', shade(top, 0.88)), clothBump('hood'));
     const seamCol = new THREE.MeshStandardMaterial({ color: shade(top, 0.72), roughness: 0.8 });
     // 얼굴 구멍 테두리: 목둘레를 감싸며 뒤쪽에서 주머니 윗변과 겹치는 도톰한 띠
     // 목을 한 바퀴 도는 닫힌 고리: 앞에서 끊기면 끝이 바늘처럼 뾰족해진다. 앞쪽은 가는 목둘레 띠, 뒤로 갈수록 도톰하게
@@ -1931,16 +2185,28 @@ function* buildBody(root, o, live, detail) {
     const hnn = hg.attributes.normal;
     for (let j = 4; j <= NV - 8; j++) { const v = j * (NU + 1) + NU / 2; seamPts.push(V(hp.getX(v), hp.getY(v), hp.getZ(v)).addScaledVector(V(hnn.getX(v), hnn.getY(v), hnn.getZ(v)), 0.0008)); }
     mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(seamPts), 96, 0.0012, 6, false), seamCol, torso, '후드솔기').userData.noOutline = true;
-    // 앞가슴으로 내려오는 후드 끈 두 줄 (끝은 매듭)
-    const cord = new THREE.MeshStandardMaterial({ color: '#fffaf2', roughness: 0.7 });
-    for (const s of [-1, 1]) {
-      const a = V(s * 0.02, 0.212 * TY, shirtZ(0.212, 0.02) + 0.004);
-      const b = V(s * 0.025, 0.16 * TY, shirtZ(0.16, 0.025) + 0.0045);
-      rod(a, b, 0.0034, cord, torso, '후드끈');
-      mesh(ellipsoid(0.005, 0.007, 0.005, 12), cord, torso, '끈매듭').position.copy(b);
+    if (outfit === 'hoodie') {
+      // 앞가슴으로 내려오는 후드 끈 두 줄 (끝은 매듭)
+      const cord = new THREE.MeshStandardMaterial({ color: '#fffaf2', roughness: 0.7 });
+      for (const s of [-1, 1]) {
+        const a = V(s * 0.02, 0.212 * TY, shirtZ(0.212, 0.02) + 0.004);
+        const b = V(s * 0.025, 0.16 * TY, shirtZ(0.16, 0.025) + 0.0045);
+        rod(a, b, 0.0034, cord, torso, '후드끈');
+        mesh(ellipsoid(0.005, 0.007, 0.005, 12), cord, torso, '끈매듭').position.copy(b);
+      }
+      // 배 앞 캥거루 주머니 (가슴 로고는 뺐다)
+      sector(shirtProf(0.07, 0.0, 0.0025), 0, 0.72, 0.78, flatMat(shade(top, 0.92)), torso, '앞주머니');
+    } else {
+      // 우비: 앞 똑딱단추 셋 + 엉덩이 아래로 내려오는 긴 자락 (치마처럼 다리를 따라 들린다 · bendWaist)
+      frontButtons(torso, [0.17, 0.11, 0.05], shade(top, 0.7), 0.0065);
+      mesh(lathe([[0.104, -0.02], [0.112, -0.034], [0.128, -0.06], [0.146, -0.095], [0.162, -0.128], [0.165, -0.136], [0.158, -0.134], [0.14, -0.1]], 72, 0.8),
+        coatMat(topTex('', 3)), hips, '치마');
     }
-    // 배 앞 캥거루 주머니 (가슴 로고는 뺐다)
-    sector(shirtProf(0.07, 0.0, 0.0025), 0, 0.72, 0.78, flatMat(shade(top, 0.92)), torso, '앞주머니');
+  } else if (outfit === 'shirt') {
+    // 셔츠: 앞 단추단 + 단추 넷 + 뾰족한 깃
+    sector(shirtProf(0.216, -0.03, 0.0018, 14), 0, 0.045, 0.78, flatMat(shade(top, 0.94)), torso, '단추단');
+    frontButtons(torso, [0.19, 0.14, 0.09, 0.04], '#f7f4ec', 0.005);
+    shirtCollar(torso, o.collar ?? shade(top, 0.9)); // 깃은 한 톤 어둡게 (같은 색이면 몸판에 묻힌다)
   } else if (outfit === 'track') {
     // 회색 앞지퍼 줄 + 지퍼 손잡이 하나 (위 끝이 지퍼 자리에 걸려 아래로 늘어진다)
     sector(shirtProf(0.216, -0.03, 0.002, 14), 0, 0.032, 0.78, flatMat('#a3a3ab'), torso, '지퍼');
@@ -1981,7 +2247,7 @@ function* buildBody(root, o, live, detail) {
   if (o.hair !== 'none') buildHair(head, o, detail, hat); // 'none': 옷가게 마네킹 (머리카락 없는 동그란 머리)
   if (hat) buildHat(head, o, hat);
   else if (o.crown) buildFlowerCrown(head);
-  if (o.glasses) buildGlasses(head);
+  if (o.glasses) buildGlasses(head, o);
   if (o.backpack) buildBackpack(torso, o.bagColor ?? '#f0a848');
   P.eyes = head.getObjectByName('눈');
   P.colliders.push({ joint: head, ell: HEAD_COLLIDER });
@@ -1994,12 +2260,13 @@ function* buildBody(root, o, live, detail) {
   yield;
   // 팔: 어깨 → 팔꿈치 → 손
   const sleeveMat = clothMat(
-    clothTexture('sleeveTop', top, { stitches: [], /* 소매 끝 바느질 점 없이 · 어깨 쪽은 몸판과 같은 밝기(어둡게 하면 어깨에 경계가 보인다) */ ao: [[0, 1], [0.8, 1], [0.9, 0.95], [1, 0.62]] }),
+    pattern && pattern !== 'line' ? topTex('', 0.8) : clothTexture('sleeveTop', top, { stitches: [], /* 소매 끝 바느질 점 없이 · 어깨 쪽은 몸판과 같은 밝기(어둡게 하면 어깨에 경계가 보인다) */ ao: [[0, 1], [0.8, 1], [0.9, 0.95], [1, 0.62]] }),
     outfit === 'tee' ? clothBump('sleeveTee', []) : clothBump('sleeve', [0.78]), // 기본 티 소매는 바느질 결도 없이
   );
   // 소매 안쪽 면도 그린다: 한 면만 그리면 소매 구멍으로 안을 들여다볼 때 안쪽 면이 비어 그 너머 외곽선 껍질(검정)이 보인다
   sleeveMat.side = THREE.DoubleSide;
-  const plainMat = clothMat(clothTexture('plain', top), clothBump('plain'));
+  // 긴소매: 우비는 비닐, 무늬 옷은 무늬 (긴소매 통은 둘레에 비해 길어 무늬를 세로로 줄인다)
+  const plainMat = style.coat ? coatMat(topTex('', 0.35)) : pattern ? clothMat(topTex('', 0.35), clothBump('plain')) : clothMat(clothTexture('plain', top), clothBump('plain'));
   const innerMat = style.inner ? clothMat(clothTexture('plain', accent), clothBump('plain')) : plainMat;
   const handMat = skinMat(flatSkin(o.skin));
   const armMat = style.paint ? paintWear(skinMat(flatSkin(o.skin)), WEAR_ARM(0.074), top, shade(top, 0.82)) : handMat;
@@ -2080,7 +2347,7 @@ function* buildBody(root, o, live, detail) {
     P[`elbow${SIDE[s]}`] = elbow;
     P[`hand${SIDE[s]}`] = hand;
   }
-  if (bottom !== 'skirt') tuckFront(hips, torso, 0.058, bottom === 'bare' ? 0.045 : 0.051);
+  if (bottom !== 'skirt' && !style.coat) tuckFront(hips, torso, 0.058, bottom === 'bare' ? 0.045 : 0.051);
   slimBody(hips, torso, P);
   bendWaist(root, hips, torso, P);
   yield;
@@ -2550,8 +2817,27 @@ function bendWaist(root, hips, torso, P) {
 // 모자 끝선: 이마 위(front)에서 뒤통수(back)로 내려간다. 포니테일은 묶은 자리 위에서 끝난다
 function hatLine(o, hat, phi) {
   const H = HATS[hat];
+  if (H.line) return H.line(phi); // 후드: 묶은 머리도 그대로 감싼다
   const back = o.hair === 'pony' || o.hair === 'half' ? 0.33 : H.back;
   return PI * (H.front + (back - H.front) * smooth(1.0, 2.4, Math.abs(phi)));
+}
+
+// 고양이 탈 귀: 후드 위 양옆에 크고 도톰한 세모 귀 (끝은 살짝 둥글게, 안쪽은 연분홍)
+function animalEars(g, hat, color, mat) {
+  const up = V(0, 1, 0);
+  const innerMat = new THREE.MeshStandardMaterial({ color: '#f9b8c6', roughness: 0.7 });
+  for (const s of [-1, 1]) {
+    const phi = s * 0.9, th = PI * 0.2, sc = HATS.cat.fit(th) - 0.02; // 두 귀 사이를 넉넉히 벌린다
+    const n = surfNormal(phi, th, sc);
+    const ear = mesh(new THREE.ConeGeometry(0.085, 0.14, 3, 1).rotateY(PI).scale(1, 1, 0.5), mat, g, '고양이귀');
+    ear.position.copy(surf(phi, th, sc)).addScaledVector(n, 0.045);
+    // 귀가 바깥으로 살짝 벌어지고 앞을 본다
+    ear.quaternion.setFromUnitVectors(up, n.clone().lerp(up, 0.45).normalize());
+    ear.rotateY(-s * 0.35);
+    const inner = mesh(new THREE.ConeGeometry(0.055, 0.095, 3, 1).rotateY(PI).scale(1, 1, 0.3), innerMat, ear, '귀속');
+    inner.position.set(0, -0.016, 0.02);
+    inner.userData.noOutline = true;
+  }
 }
 
 function buildHat(head, o, hat) {
@@ -2561,12 +2847,24 @@ function buildHat(head, o, hat) {
   const H = HATS[hat];
   const color = o.hatColor ?? '#2b2b33';
   const tm = (phi) => hatLine(o, hat, phi);
+  if (H.hood) {
+    // 후드 몸통: 끝선(얼굴 둘레)은 바깥으로 도톰하게 말린 테두리
+    const knit = clothMat(clothTexture('knit', color), clothBump('knit'), { bumpScale: 2.2 });
+    const fit = (phi, th) => H.fit(th) + 0.045 * smooth(tm(phi) - 0.3, tm(phi) - 0.08, th);
+    mesh(shellGrid(110, 56, tm, (phi, th, t) => surf(phi, th, fit(phi, th) - 0.06 * smooth(0.97, 1, t))), knit, g, '후드');
+    animalEars(g, hat, color, knit);
+    return;
+  }
+  if (H.crown) { buildShapedHat(g, o, H, tm); return; }
   if (hat === 'beanie') {
     const knit = clothMat(clothTexture('knit', color), clothBump('knit'), { bumpScale: 2.2 });
     const CUFF = PI * 0.125; // 접어 올린 단의 폭
     // 머리를 푹 덮는 돔 + 아래쪽 접어 올린 두툼한 단
     const fit = (phi, th) => H.fit(th) + 0.03 * smooth(tm(phi) - CUFF - 0.025, tm(phi) - CUFF, th);
     mesh(shellGrid(96, 44, tm, (phi, th, t) => surf(phi, th, fit(phi, th) - 0.035 * smooth(0.965, 1, t))), knit, g, '비니');
+    // 정수리 방울: 크림색 털실 공 (옷가게 진열 모양과 같게)
+    const pom = mesh(ellipsoid(0.042, 0.04, 0.042, 20), clothMat(clothTexture('pom', '#fffaf2'), clothBump('knit'), { bumpScale: 3 }), g, '모자방울');
+    pom.position.copy(surf(0, 0.001, H.fit(0) + 0.07));
     // 접은 단 앞면의 글자
     const t0 = tm(0) - CUFF + 0.03;
     const t1 = tm(0) - 0.04;
@@ -2581,10 +2879,10 @@ function buildHat(head, o, hat) {
     const W = 0.98;
     mesh(shellGrid(56, 14, () => 1, (phi, _th, t) => {
       const u = t < 0.5 ? t * 2 : 2 - t * 2;
-      const L = 0.115 * Math.max(0, Math.cos((phi / W) * (PI / 2))) ** 0.55;
+      const L = 0.13 * Math.max(0, Math.cos((phi / W) * (PI / 2))) ** 0.55;
       const p = surf(phi, tm(phi), H.fit(tm(phi)) - 0.005);
       const f = V(Math.sin(phi) * 0.5, 0, Math.cos(phi)).normalize();
-      return p.addScaledVector(f, L * u).add(V(0, -0.028 * u * u - (t < 0.5 ? 0 : 0.007), 0));
+      return p.addScaledVector(f, L * u).add(V(0, -0.034 * u * u - (t < 0.5 ? 0 : 0.007), 0));
     }, { phiMin: -W, phiMax: W }), twill, g, '챙');
     // 꼭대기 단추
     mesh(ellipsoid(0.012, 0.006, 0.012, 16), twill, g, '모자단추').position.copy(surf(0, 0.001, H.fit(0)));
@@ -2596,6 +2894,149 @@ function buildHat(head, o, hat) {
     patch.userData.noOutline = true;
     patch.castShadow = false;
   }
+}
+
+// 밀짚 엮음: 가로 세 가닥 · 세로 세 가닥 칸이 번갈아 놓인 바구니 짜임 (u 는 둘레, v 는 위→아래)
+function strawTexture(color) {
+  return canvasTexture(`straw:${color}`, 512, 128, (g, W, H) => {
+    g.fillStyle = color;
+    g.fillRect(0, 0, W, H);
+    const n = 48, m = 8, cw = W / n, ch = H / m;
+    const lite = shade(color, 1.12), dark = shade(color, 0.72);
+    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
+      const x = i * cw, y = j * ch, across = (i + j) % 2 === 0;
+      for (let k = 0; k < 3; k++) {
+        g.fillStyle = k === 1 ? lite : color;
+        if (across) g.fillRect(x, y + (k * ch) / 3, cw, ch / 3); else g.fillRect(x + (k * cw) / 3, y, cw / 3, ch);
+        g.fillStyle = dark;
+        if (across) g.fillRect(x, y + ((k + 1) * ch) / 3 - 0.6, cw, 0.6); else g.fillRect(x + ((k + 1) * cw) / 3 - 0.6, y, 0.6, ch);
+      }
+    }
+  }, { res: 2 });
+}
+
+// 모자 띠 (리본): 띠 색 위아래 가장자리에 살짝 어두운 줄 (그로그랭 리본 결)
+function bandTexture(color) {
+  return canvasTexture(`hatband:${color}`, 64, 32, (g, W, H) => {
+    g.fillStyle = color;
+    g.fillRect(0, 0, W, H);
+    g.fillStyle = shade(color, 0.8);
+    g.fillRect(0, 0, W, 3);
+    g.fillRect(0, H - 3, W, 3);
+    for (let y = 5; y < H - 4; y += 3) { g.fillStyle = 'rgba(0,0,0,0.06)'; g.fillRect(0, y, W, 1); }
+  });
+}
+
+// 모자 몸통이 머리(모자 안쪽 면 fit) 속으로 파고들지 않게 바깥으로 민다: 그 방향의 안쪽 면보다 gap 만큼 밖으로
+function hatOutside(p, H, gap) {
+  const n = p.clone().normalize();
+  const R = headShape(n).length() * H.fit(Math.acos(THREE.MathUtils.clamp(n.y, -1, 1))) + gap;
+  if (p.length() < R) p.setLength(R);
+  return p;
+}
+
+// 옆모습으로 정한 모자 (밀짚 챙모자 · 보터 · 버킷 · 베레모 · 플로피): 몸통 + 띠 + 챙 + 리본·꼭지
+function buildShapedHat(g, o, H, tm) {
+  const C = H.crown, B = H.brim;
+  const color = o.hatColor ?? H.color;
+  const band = o.hatBand ?? H.band;
+  const topY = surf(0, 0, H.fit(0)).y + C.top;
+  // 방위각마다 끝선 자리(머리에 닿는 곳)와 옆모습 꺾이는 점들
+  const edge = (phi) => {
+    const th = tm(phi);
+    const E = hatOutside(surf(phi, th, H.fit(th)), H, 0.002);
+    const rE = Math.hypot(E.x, E.z);
+    const Rt = rE * C.taper;
+    const yw = topY - C.cy; // 옆벽 윗끝
+    return { E, rE, ux: E.x / rE, uz: E.z / rE, Rt, yw, L1: Math.max(0, Rt - C.cx), L2: (PI / 4) * (C.cx + C.cy), L3: Math.hypot(rE - Rt, E.y - yw) };
+  };
+  // s: 0 꼭대기 가운데 → 1 끝선 (윗판 → 둥근 모서리 → 옆벽). out: 바깥으로 더 띄우기 (띠)
+  const crownPoint = (phi, s, out = 0) => {
+    const e = edge(phi);
+    const d = s * (e.L1 + e.L2 + e.L3);
+    let r, y;
+    if (d < e.L1) { r = d; y = topY; } else if (d < e.L1 + e.L2) {
+      const a = ((d - e.L1) / e.L2) * (PI / 2);
+      r = e.L1 + C.cx * Math.sin(a);
+      y = e.yw + C.cy * Math.cos(a);
+    } else {
+      const f = (d - e.L1 - e.L2) / Math.max(1e-6, e.L3);
+      r = e.Rt + (e.rE - e.Rt) * f ** (C.bulge ?? 1);
+      y = e.yw + (e.E.y - e.yw) * f;
+    }
+    // 플로피: 윗판 가운데가 앞뒤로 길게 눌린 골
+    if (C.dent) y -= C.dent * Math.exp(-(((r * e.ux) / 0.045) ** 2)) * (1 - smooth(0.55, 1, r / e.Rt));
+    const p = V(r * e.ux, y, r * e.uz);
+    if (C.tilt) {
+      // 베레모: 위쪽이 캐릭터 오른쪽(-x)으로 쏠리고 그쪽이 살짝 처진다
+      const k = smooth(e.E.y, topY, y);
+      p.x -= C.tilt * k;
+      p.y -= 0.5 * C.tilt * k * Math.max(0, -p.x / e.Rt);
+    }
+    if (out) p.add(V(e.ux * out, 0, e.uz * out));
+    return hatOutside(p, H, 0.003 + out);
+  };
+  // 감
+  let mat;
+  if (H.mat === 'straw') {
+    const t = strawTexture(color);
+    mat = new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 1.6, roughness: 0.8 });
+  } else if (H.mat === 'twill') {
+    // 버킷햇: 띠 색이 있으면 체크무늬 (띠 색이 체크 선)
+    mat = band ? clothMat(plaidTexture(color, shade(color, 0.78), band), clothBump('twill')) : clothMat(clothTexture('twill', color), clothBump('twill'));
+  } else mat = clothMat(clothTexture('felt', color), clothBump('felt'), { bumpScale: 0.5, roughness: 0.95 });
+  mesh(shellGrid(96, 40, () => 1, (phi, _th, t) => crownPoint(phi, t)), mat, g, '모자몸통');
+  // 띠: 옆벽 아래쪽을 두르는 리본 (끝선 바로 위 → bandH 높이)
+  const bandAt = (phi, h, out) => {
+    const e = edge(phi);
+    const s = 1 - (h / Math.max(1e-6, e.yw - e.E.y)) * (e.L3 / (e.L1 + e.L2 + e.L3));
+    return crownPoint(phi, s, out);
+  };
+  if (band && H.bandH) {
+    mesh(shellGrid(96, 6, () => 1, (phi, _th, t) => bandAt(phi, 0.004 + (1 - t) * H.bandH, 0.003)),
+      new THREE.MeshStandardMaterial({ map: bandTexture(band), roughness: 0.55 }), g, '모자띠');
+    if (H.bow) {
+      // 띠 옆(캐릭터 왼쪽 뒤)에 납작한 나비 리본
+      const phi = 1.95, p = bandAt(phi, 0.004 + H.bandH / 2, 0.006);
+      const n = V(p.x, 0, p.z).normalize();
+      const bow = new THREE.Group();
+      bow.position.copy(p);
+      bow.lookAt(p.clone().add(n));
+      g.add(bow);
+      const bm = new THREE.MeshStandardMaterial({ color: band, roughness: 0.55 });
+      const s = H.bow;
+      for (const sx of [-1, 1]) {
+        const loop = mesh(ellipsoid(0.026 * s, 0.015 * s, 0.006, 20), bm, bow, '리본');
+        loop.position.set(sx * 0.022 * s, 0.002, 0.002);
+        loop.rotation.z = sx * 0.22;
+      }
+      mesh(ellipsoid(0.009 * s, 0.011 * s, 0.007, 16), bm, bow, '리본매듭').position.z = 0.004;
+    }
+  }
+  if (C.tilt) {
+    // 베레모: 끝선을 두르는 도톰한 말린 단 + 꼭대기 짧은 꼭지
+    const dark = clothMat(clothTexture('felt', shade(color, 0.85)), clothBump('felt'), { bumpScale: 0.5, roughness: 0.95 });
+    mesh(shellGrid(96, 8, () => 1, (phi, _th, t) => bandAt(phi, 0.002 + (1 - t) * 0.014, 0.004 * Math.sin(PI * t))), dark, g, '베레모단');
+    const top = crownPoint(0, 0);
+    const stem = mesh(new THREE.CylinderGeometry(0.004, 0.006, 0.022, 12), mat, g, '꼭지');
+    stem.position.copy(top).add(V(0, 0.009, 0));
+    stem.rotation.z = 0.25;
+    return;
+  }
+  // 챙: 끝선에서 바깥으로 뻗는 얇은 판 (윗면으로 나갔다가 아랫면으로 돌아오는 닫힌 모양).
+  // 앞쪽은 살짝 들고 좁혀 내려다보는 카메라에서도 얼굴이 가려지지 않게
+  const T = 0.006;
+  // 버킷햇 챙은 둥글게 박은 박음질 줄 (체크무늬는 무늬 그대로)
+  const brimMat = H.mat === 'twill' && !band
+    ? clothMat(clothTexture('bucketBrim', color, { stitches: [0.6, 0.68, 0.76, 0.84] }), clothBump('bucketBrim', [0.6, 0.68, 0.76, 0.84])) : mat;
+  mesh(shellGrid(120, 16, () => 1, (phi, _th, t) => {
+    const u = t < 0.5 ? t * 2 : 2 - t * 2;
+    const e = edge(phi);
+    const front = Math.max(0, Math.cos(phi)) ** 2;
+    const w = B.w * (1 - B.frontCut * front);
+    const y = e.E.y - B.droop * u * u + B.lift * front * u * u + B.wave * Math.sin(phi * 3 + 0.6) * u * u - (t < 0.5 ? 0 : T);
+    return V(e.E.x + e.ux * w * u, y, e.E.z + e.uz * w * u);
+  }), brimMat, g, '챙');
 }
 
 // 맨발: 맨다리 통을 발끝까지 그대로 이어 한 덩어리로 만든다 (따로 붙인 발은 발목에 이음매·턱이 생긴다).
@@ -2679,10 +3120,33 @@ function buildBareFoot(foot, mat) {
 // 신발 모양 (o.shoeStyle): 운동화가 기본. 옷가게에서 산 신발이 나머지를 쓴다 (shared/clothes.js)
 export const SHOE_STYLES = {
   sneaker: { label: '운동화' }, boots: { label: '앵클 부츠' }, rain: { label: '장화' }, maryjane: { label: '메리제인 구두' }, sandals: { label: '샌들' },
+  longboots: { label: '롱부츠' }, // 발은 앵클 부츠, 무릎 아래까지 오는 목은 buildBody 가 종아리에 붙인다
+  // 구두: 로퍼(발등 가로 띠) · 옥스퍼드(앞코 덧댄 끈 구두, shoeAccent 가 있으면 투톤) · 발레 플랫(발등이 드러나는 낮은 구두 + 리본) · 첼시 부츠(옆 고무 밴드)
+  loafer: { label: '로퍼' }, oxford: { label: '옥스퍼드 구두' }, flats: { label: '발레 플랫' }, chelsea: { label: '첼시 부츠' },
+  // 슬리퍼: 삼선 슬리퍼(넓은 띠 + shoeAccent 세 줄) · 쪼리(엄지 사이 V 끈, shoeAccent = 끈 색) · 털 슬리퍼(shoePattern 'bunny'·'bear' 면 동물 얼굴)
+  // 짧은 장화: 장화를 발목 높이로. 장화 둘 다 shoePattern 'dot'·'check'·'stripe' (shoeAccent = 무늬 색) · 'frog' (앞코에 개구리 눈)
+  slide: { label: '삼선 슬리퍼' }, flipflop: { label: '쪼리' }, fluffy: { label: '털 슬리퍼' }, rainshort: { label: '짧은 장화' },
 };
+// 장화 무늬 그림 (한 칸을 장화 목·갑피에 여러 번 되풀이)
+function shoePatternMap(pat, base, acc) {
+  return canvasTexture(`shoepat:${pat}:${base}:${acc}`, 64, 64, (g, w, h) => {
+    g.fillStyle = base;
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = acc;
+    if (pat === 'dot') {
+      for (const [x, y] of [[0.25, 0.25], [0.75, 0.75]]) { g.beginPath(); g.arc(x * w, y * h, w * 0.13, 0, PI * 2); g.fill(); }
+    } else if (pat === 'stripe') g.fillRect(0, h * 0.5, w, h * 0.3);
+    else { // 체크: 반투명 가로·세로 띠가 겹친 자리는 진하게
+      g.globalAlpha = 0.55;
+      g.fillRect(0, 0, w * 0.5, h);
+      g.fillRect(0, 0, w, h * 0.5);
+      g.globalAlpha = 1;
+    }
+  }, { repeat: pat === 'stripe' ? [1, 5] : pat === 'check' ? [8, 4] : [6, 3] });
+}
 function buildShoe(foot, o, covered = false) {
   const style = SHOE_STYLES[o.shoeStyle] ? o.shoeStyle : 'sneaker';
-  if (style !== 'sneaker') { buildOtherShoe(foot, o, style, covered); return; }
+  if (style !== 'sneaker') { buildOtherShoe(foot, o, style === 'longboots' ? 'boots' : style, covered); return; }
   const upperMat = new THREE.MeshStandardMaterial({
     map: aoGradient('shoe2', o.shoes, [[0, 1], [0.7, 1], [1, 0.9]]), roughness: 0.3, // 발목 둘레를 어둡게 하지 않는다 (발목과 색이 이어지게)
   });
@@ -2751,12 +3215,22 @@ function buildShoe(foot, o, covered = false) {
 // covered: 긴바지 (바짓부리가 신발 위를 덮어 발목 위로 올라오는 부분은 만들지 않는다)
 function buildOtherShoe(foot, o, style, covered) {
   const dark = shade(o.shoes, 0.5);
-  const glossy = style === 'rain' || style === 'maryjane';
-  const upperMat = new THREE.MeshStandardMaterial({ map: aoGradient('shoe2', o.shoes, [[0, 1], [0.7, 1], [1, 0.9]]), roughness: glossy ? 0.14 : 0.42 });
+  const rain = style === 'rain' || style === 'rainshort';
+  const glossy = rain || style === 'maryjane';
+  const dress = style === 'loafer' || style === 'oxford' || style === 'flats'; // 가죽 구두: 은은한 광
+  const bare = style === 'sandals' || style === 'slide' || style === 'flipflop'; // 발등이 드러나는 신발 (갑피 = 맨발)
+  // 무늬 장화: 장화 목·갑피에 무늬 그림 (무늬 색이 없으면 밝은 색)
+  const pat = rain && ['dot', 'check', 'stripe'].includes(o.shoePattern) ? o.shoePattern : null;
+  const upperMat = new THREE.MeshStandardMaterial({
+    map: pat ? shoePatternMap(pat, o.shoes, o.shoeAccent ?? '#ffffff') : aoGradient('shoe2', o.shoes, [[0, 1], [0.7, 1], [1, 0.9]]),
+    roughness: glossy ? 0.14 : dress ? 0.26 : style === 'fluffy' ? 0.95 : 0.42,
+  });
+  // 갑피 높이 (반지름): 구두는 납작하게, 발레 플랫은 더 낮게, 털 슬리퍼는 도톰하게. 갑피 바닥 높이는 모두 같다
+  const upH = style === 'maryjane' || style === 'loafer' ? 0.03 : style === 'oxford' ? 0.031 : style === 'flats' ? 0.025 : style === 'fluffy' ? 0.037 : 0.034;
   const plain = (c, r = 0.4) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
   // 밑창: 운동화와 같은 윤곽 (샌들은 코르크빛으로 두툼하게, 구두는 얇게)
   const soleGeo = lathe([[0, 0.008], [0.86, 0.008], [0.97, 0.006], [1.0, 0.0], [0.97, -0.006], [0.86, -0.008], [0, -0.008]], 48);
-  soleGeo.scale(0.0425, style === 'sandals' ? 1.4 : style === 'maryjane' ? 0.7 : 1.1, 0.0675);
+  soleGeo.scale(0.0425, style === 'sandals' ? 1.4 : style === 'slide' ? 1.6 : style === 'flipflop' ? 1.0 : style === 'maryjane' ? 0.7 : style === 'flats' ? 0.6 : dress ? 0.8 : 1.1, 0.0675);
   soleGeo.computeVertexNormals();
   const sn = soleGeo.attributes.normal;
   for (let i = 0; i < sn.count; i++) {
@@ -2764,18 +3238,23 @@ function buildOtherShoe(foot, o, style, covered) {
     const h = Math.hypot(sn.getX(i), sn.getZ(i));
     if (h < 1e-3) sn.setXYZ(i, 0, 1, 0); else sn.setXYZ(i, sn.getX(i) / h, 0, sn.getZ(i) / h);
   }
-  const sole = mesh(soleGeo, plain(style === 'sandals' ? '#d9b48a' : dark, 0.5), foot, '밑창');
+  // 밑창 색: 샌들 코르크 · 슬리퍼는 신발 색 그대로(삼선은 조금 짙게) · 털 슬리퍼는 연하게
+  const soleCol = style === 'sandals' ? '#d9b48a' : style === 'flipflop' ? o.shoes : style === 'slide' ? shade(o.shoes, 0.85) : style === 'fluffy' ? shade(o.shoes, 0.78) : dark;
+  const sole = mesh(soleGeo, plain(soleCol, 0.5), foot, '밑창');
   sole.position.set(0, -0.04, 0.018);
   // 갑피: 샌들은 맨발(살색) · 구두는 조금 납작하게
-  const upper = mesh(ellipsoid(0.041, style === 'maryjane' ? 0.03 : 0.034, 0.065),
-    style === 'sandals' ? plain(o.skin, 0.6) : upperMat, foot, '갑피');
-  upper.position.set(0, style === 'maryjane' ? -0.016 : -0.013, 0.018);
+  const upper = mesh(ellipsoid(0.041, upH, 0.065),
+    bare ? plain(o.skin, 0.6) : upperMat, foot, '갑피');
+  upper.position.set(0, bare || style === 'boots' || rain || style === 'chelsea' ? -0.013 : -0.047 + upH, 0.018);
+  // 발등 위 z 자리의 갑피 윗면 높이
+  const topAt = (z) => upper.position.y + upH * Math.sqrt(Math.max(0, 1 - ((z - 0.018) / 0.065) ** 2));
   // 발등을 가로지르는 끈 (반원 고리): z 자리 · 굵기
-  const strap = (z, r = 0.0055, mat = upperMat) => {
+  // out: 갑피에서 더 띄우기 (넓은 띠 위에 얹는 줄)
+  const strap = (z, r = 0.0055, mat = upperMat, out = 0) => {
     const k = (z - 0.018) / 0.065;
-    const top = (style === 'maryjane' ? 0.03 : 0.034) * Math.sqrt(Math.max(0, 1 - k * k));
-    const g = new THREE.TorusGeometry(0.041 * Math.sqrt(Math.max(0.2, 1 - k * k)) + 0.002, r, 6, 20, PI);
-    g.scale(1, (top + 0.002) / (0.041 * Math.sqrt(Math.max(0.2, 1 - k * k)) + 0.002), 1);
+    const top = upH * Math.sqrt(Math.max(0, 1 - k * k));
+    const g = new THREE.TorusGeometry(0.041 * Math.sqrt(Math.max(0.2, 1 - k * k)) + 0.002 + out, r, 6, 20, PI);
+    g.scale(1, (top + 0.002 + out) / (0.041 * Math.sqrt(Math.max(0.2, 1 - k * k)) + 0.002 + out), 1);
     const m = mesh(g, mat, foot, '끈');
     m.position.set(0, upper.position.y, z);
     return m;
@@ -2792,23 +3271,137 @@ function buildOtherShoe(foot, o, style, covered) {
     g.computeVertexNormals();
     mesh(g, mat, foot, '발목카라').position.set(0, 0, -0.002);
   };
-  if (style === 'boots' || style === 'rain') {
-    // 목: 발목에서 위로 통 (장화는 정강이까지 높게, 끝에 밝은 테두리) · 긴바지면 바짓부리 속이라 낮게만
-    const h = covered ? 0.02 : style === 'rain' ? 0.13 : 0.06;
-    const r0 = style === 'rain' ? 0.047 : 0.0435;
+  const skinAnkle = () => plain(o.tights ?? o.skin, 0.6); // 맨 발목 (스타킹을 신었으면 그 색)
+  // 갑피 겉면 위 (x, z) 자리의 높이 (+ lift)
+  const onUpper = (x, z, lift = 0) => upper.position.y + upH * Math.sqrt(Math.max(0, 1 - (x / 0.041) ** 2 - ((z - 0.018) / 0.065) ** 2)) + lift;
+  if (style === 'boots' || rain || style === 'chelsea') {
+    // 목: 발목에서 위로 통 (장화는 정강이까지 높게, 짧은 장화는 발목 위까지, 끝에 밝은 테두리) · 긴바지면 바짓부리 속이라 낮게만
+    const h = covered ? 0.02 : style === 'rain' ? 0.13 : style === 'rainshort' ? 0.055 : 0.06;
+    const r0 = rain ? 0.047 : 0.0435;
     const shaft = lathe([[r0, h], [r0 - 0.001, h * 0.5], [0.046, 0.004], [0.05, -0.006], [0.046, -0.014]], 32);
     mesh(shaft, upperMat, foot, '신발목');
-    if (style === 'rain') {
-      if (!covered) mesh(new THREE.TorusGeometry(r0, 0.004, 6, 28).rotateX(PI / 2).translate(0, h, 0), plain(shade(o.shoes, 1.25), 0.2), foot, '장화테');
+    if (rain) {
+      if (!covered) mesh(new THREE.TorusGeometry(r0, 0.004, 6, 28).rotateX(PI / 2).translate(0, h, 0), plain(pat ? o.shoes : shade(o.shoes, 1.25), 0.2), foot, '장화테');
       mesh(ellipsoid(0.034, 0.02, 0.026), plain(shade(o.shoes, 0.82), 0.14), foot, '앞코').position.set(0, -0.02, 0.064); // 둥근 앞코
+      if (o.shoePattern === 'frog') {
+        // 개구리 장화: 앞코 위에 볼록한 두 눈 (흰자 + 까만 눈동자) + 볼 두 점
+        for (const sx of [-1, 1]) {
+          const ex = sx * 0.014, ez = 0.05;
+          const ey = onUpper(ex, ez, 0.006);
+          mesh(ellipsoid(0.0105, 0.0105, 0.0095, 16), plain('#ffffff', 0.3), foot, '개구리눈').position.set(ex, ey, ez);
+          mesh(ellipsoid(0.005, 0.0055, 0.003, 12), plain('#1e1e24', 0.2), foot, '눈동자').position.set(ex, ey + 0.001, ez + 0.0085);
+          mesh(ellipsoid(0.0055, 0.0035, 0.002, 12), plain('#f28aa0', 0.6), foot, '볼').position.set(sx * 0.024, -0.018, 0.083);
+        }
+      }
     } else {
       mesh(ellipsoid(0.033, 0.019, 0.026), plain(shade(o.shoes, 0.8), 0.45), foot, '앞코').position.set(0, -0.02, 0.064);
-      if (!covered) mesh(new THREE.TorusGeometry(0.044, 0.004, 6, 24).rotateX(PI / 2).translate(0, 0.03, 0), plain(dark, 0.5), foot, '부츠끈'); // 발목 띠
+      if (style === 'chelsea') {
+        // 첼시 부츠: 발목 양옆의 검은 고무 밴드(아래가 좁은 세모꼴) + 뒤쪽 당김 고리
+        if (!covered) {
+          const gm = plain(shade(o.shoes, 0.35), 0.6);
+          for (const sx of [-1, 1]) {
+            const gs = mesh(new THREE.ConeGeometry(0.011, 0.04, 16).rotateZ(PI).scale(1, 1, 0.3).rotateY(PI / 2), gm, foot, '고무밴드');
+            gs.position.set(sx * 0.0425, 0.03, -0.002);
+          }
+          const tab = mesh(new THREE.TorusGeometry(0.007, 0.0025, 6, 12, PI), plain(dark, 0.5), foot, '당김고리');
+          tab.position.set(0, h - 0.002, -0.0435);
+        }
+      } else if (!covered) mesh(new THREE.TorusGeometry(0.044, 0.004, 6, 24).rotateX(PI / 2).translate(0, 0.03, 0), plain(dark, 0.5), foot, '부츠끈'); // 발목 띠
     }
   } else if (style === 'maryjane') {
     if (!covered) ankle(plain('#fffaf2', 0.7)); // 하얀 양말
     strap(0.03, 0.005);
     mesh(ellipsoid(0.007, 0.007, 0.005), plain('#f2c94c', 0.3), foot, '단추').position.set(0.04, -0.004, 0.03);
+  } else if (style === 'loafer') {
+    // 로퍼: 맨 발목 + 발등을 가로지르는 짙은 띠(새들) 와 가운데 동전 홈
+    if (!covered) ankle(skinAnkle());
+    // 띠는 발목(살색 카라)이 발등으로 흘러내린 자리보다 앞에 둔다: 뒤로 두면 카라 속에 묻힌다
+    strap(0.046, 0.0075, plain(shade(o.shoes, 0.6), 0.3));
+    mesh(ellipsoid(0.01, 0.0025, 0.004, 16), plain(shade(o.shoes, 0.35), 0.5), foot, '동전홈').position.set(0, topAt(0.046) + 0.0095, 0.046);
+  } else if (style === 'oxford') {
+    // 옥스퍼드: 짙은 양말 + 덧댄 앞코(투톤이면 배색) + 발등 끈 세 줄 + 뒤꿈치 덧댐
+    const acc = o.shoeAccent ?? shade(o.shoes, 0.78);
+    const accMat = plain(acc, 0.24);
+    if (!covered) ankle(plain('#4a4d57', 0.8));
+    mesh(ellipsoid(0.0345, 0.019, 0.027), accMat, foot, '앞코').position.set(0, -0.026, 0.064);
+    const heel = mesh(new THREE.SphereGeometry(1, 32, 12, PI * 1.5 - 0.95, 1.9, PI * 0.42, PI * 0.5).scale(0.0418, upH * 1.02, 0.0658), accMat, foot, '뒤축');
+    heel.position.copy(upper.position);
+    const laceMat = plain(o.shoeAccent ? acc : shade(o.shoes, 0.55), 0.6);
+    for (let i = 0; i < 3; i++) {
+      const z = 0.036 + i * 0.01; // 발목 카라보다 앞 (발등)
+      const lace = mesh(new THREE.CapsuleGeometry(0.0026, 0.018, 4, 8).rotateZ(PI / 2), laceMat, foot, '구두끈');
+      lace.position.set(0, topAt(z) + 0.0012, z);
+      lace.rotation.x = -0.3 - i * 0.12;
+    }
+  } else if (style === 'flats') {
+    // 발레 플랫: 맨 발목 + 발등이 동그랗게 드러난 입구(살색) + 앞쪽 작은 리본
+    if (!covered) ankle(skinAnkle());
+    const top = mesh(ellipsoid(0.03, 0.02, 0.036), skinAnkle(), foot, '발등');
+    top.position.set(0, upper.position.y + upH - 0.0165, 0.006);
+    const bowMat = plain(o.shoeAccent ?? shade(o.shoes, 0.8), 0.35);
+    const z = 0.047, y = topAt(z) + 0.002;
+    for (const sx of [-1, 1]) {
+      const loop = mesh(ellipsoid(0.009, 0.0045, 0.006, 16), bowMat, foot, '리본');
+      loop.position.set(sx * 0.008, y, z);
+      loop.rotation.set(-0.5, 0, sx * 0.25);
+    }
+    mesh(ellipsoid(0.0045, 0.004, 0.0045, 12), bowMat, foot, '리본매듭').position.set(0, y + 0.001, z);
+  } else if (style === 'slide') {
+    // 삼선 슬리퍼: 맨발 + 발등을 넓게 덮는 띠 하나 (앞코·뒤꿈치는 열림) + 띠 위 가로 세 줄
+    if (!covered) ankle(skinAnkle());
+    const band = strap(0.04, 0.0045);
+    band.scale.z = 4.2;
+    const lineMat = plain(o.shoeAccent ?? '#ffffff', 0.4);
+    for (const dz of [-0.011, 0, 0.011]) strap(0.04 + dz, 0.0022, lineMat, 0.0038).scale.z = 1.4;
+  } else if (style === 'flipflop') {
+    // 쪼리: 맨발 + 엄지 사이 기둥에서 발등 양옆으로 내려가는 V 끈
+    if (!covered) ankle(skinAnkle());
+    const sm = plain(o.shoeAccent ?? shade(o.shoes, 0.7), 0.4);
+    for (const sx of [-1, 1]) {
+      const pts = [];
+      for (let i = 0; i <= 10; i++) {
+        const t = i / 10;
+        const x = sx * 0.043 * Math.sin(t * PI * 0.5), z = 0.066 - 0.04 * t;
+        pts.push(V(x, Math.max(-0.036, onUpper(x, z, 0.0025)), z));
+      }
+      mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.0038, 6, false), sm, foot, '쪼리끈');
+    }
+    mesh(ellipsoid(0.0055, 0.0045, 0.0055, 12), sm, foot, '끈매듭').position.set(0, onUpper(0, 0.066, 0.003), 0.066);
+  } else if (style === 'fluffy') {
+    // 털 슬리퍼: 앞이 막힌 도톰한 갑피 + 맨 발목 + 발 넣는 입구를 두른 보송한 털 테두리
+    if (!covered) {
+      ankle(skinAnkle());
+      const fur = plain(o.shoeAccent ?? shade(o.shoes, 1.18), 0.95);
+      const rim = mesh(new THREE.TorusGeometry(0.043, 0.0085, 8, 40).rotateX(PI / 2).scale(1, 1, 1.12), fur, foot, '털테두리');
+      rim.position.set(0, 0.006, 0.004);
+    }
+    const face = o.shoePattern;
+    if (face === 'bunny' || face === 'bear') {
+      const eyeMat = plain('#2b2226', 0.3);
+      for (const sx of [-1, 1]) {
+        // 눈 (앞코 위)
+        const ex = sx * 0.013, ez = 0.068;
+        mesh(ellipsoid(0.0035, 0.0045, 0.0025, 12), eyeMat, foot, '슬리퍼눈').position.set(ex, onUpper(ex, ez, 0.0008), ez);
+        if (face === 'bunny') {
+          // 토끼: 뒤로 눕힌 긴 귀 (안쪽 분홍)
+          const ear = new THREE.Group();
+          ear.position.set(sx * 0.015, onUpper(sx * 0.015, 0.048, -0.002), 0.048);
+          ear.rotation.set(-0.5, 0, -sx * 0.55); // 옆으로 벌려 긴바지 밑단에 가리지 않게
+          foot.add(ear);
+          mesh(ellipsoid(0.009, 0.026, 0.0045, 16), upperMat, ear, '토끼귀').position.y = 0.022;
+          mesh(ellipsoid(0.005, 0.019, 0.002, 12), plain('#f6a5b5', 0.6), ear, '귀안').position.set(0, 0.022, 0.0035);
+        } else {
+          // 곰: 동그란 귀 두 개 (안쪽 짙게)
+          const ex2 = sx * 0.026, ez2 = 0.042;
+          const ear = mesh(ellipsoid(0.0105, 0.0105, 0.006, 16), upperMat, foot, '곰귀');
+          ear.position.set(ex2, onUpper(ex2, ez2, 0.006), ez2);
+          mesh(ellipsoid(0.006, 0.006, 0.002, 12), plain(shade(o.shoes, 0.7), 0.8), ear, '귀안').position.z = 0.0055;
+        }
+      }
+      // 코: 토끼는 작은 분홍 코, 곰은 밝은 주둥이 위 까만 코
+      if (face === 'bear') mesh(ellipsoid(0.013, 0.008, 0.008, 16), plain(shade(o.shoes, 1.35), 0.9), foot, '주둥이').position.set(0, onUpper(0, 0.078, -0.002), 0.078);
+      mesh(ellipsoid(0.0045, 0.0032, 0.003, 12), plain(face === 'bear' ? '#2b2226' : '#f28aa0', 0.4), foot, '슬리퍼코').position.set(0, onUpper(0, 0.078, face === 'bear' ? 0.0055 : 0.001), face === 'bear' ? 0.084 : 0.079);
+    }
   } else { // sandals
     if (!covered) ankle(plain(o.skin, 0.6)); // 맨 발목
     strap(0.05, 0.0065);
@@ -2823,12 +3416,14 @@ export const PRESETS = {
     skin: '#ffd3b4', nose: '#ff8a62', noseStyle: 'classic', mouthStyle: 'classic', hair: 'side', hairColor: '#a65a2e', iris: '#6a4a33', lash: false, eyeStyle: 'basic',
     top: '#ffffff', bottom: 'shorts', bottomColor: '#3f5f8f', shoes: null, shoeStyle: null, // 신발 없음 = 맨발
     plaid: null, collar: null, crown: false, glasses: false, backpack: false, // 허리에 묶는 체크셔츠는 기본에서 뺐다
-    outfit: 'tee', hat: 'none',
+    outfit: 'tee', hat: 'none', hatBand: null, shoeAccent: null,
+    accent: null, print: null, pattern: null, bottomStyle: null, tights: null, shoePattern: null, glassesStyle: null, glassesColor: null, lensColor: null, // 옷가게 옷 값 (없으면 기본 모습)
   },
   girl: {
     skin: '#ffd6b8', nose: '#ff8f6a', noseStyle: 'classic', mouthStyle: 'classic', hair: 'bob', hairColor: '#e4b660', iris: '#3d6fc4', lash: true, eyeStyle: 'basic',
     top: '#f28aa0', bottom: 'skirt', bottomColor: '#fff3dc', shoes: null, shoeStyle: null, plaid: null,
-    collar: null, crown: true, glasses: false, backpack: false, outfit: 'tee', hat: 'none',
+    collar: null, crown: true, glasses: false, backpack: false, outfit: 'tee', hat: 'none', hatBand: null, shoeAccent: null,
+    accent: null, print: null, pattern: null, bottomStyle: null, tights: null, shoePattern: null, glassesStyle: null, glassesColor: null, lensColor: null,
   },
 };
 
@@ -2860,7 +3455,6 @@ export const NOSE_STYLES = {
     },
   },
   hook: { label: '선 코' },
-  nostril: { label: '콧구멍 코' },
 };
 
 // 표정 = 눈 두 개(캐릭터의 오른쪽, 왼쪽) + 입 + 볼터치 진하기
