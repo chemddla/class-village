@@ -298,7 +298,8 @@ export function setupHome(room) {
     const p = room.state.players.get(client.sessionId);
     const now = Date.now();
     if (!p || now - (client.userData?.lookAt ?? 0) < 1000 || !inChair(p)) return;
-    const got = salonHair(answers);
+    // 남자·여자: 꾸민 값이 없으면 색 번호로 정해지는 기본 모습과 같게 (client lookFor: 짝수 남자 · 홀수 여자)
+    const got = salonHair(answers, look(p).base ?? (p.color % 2 ? 'girl' : 'boy'));
     if (!got) return;
     // 돈을 내고 한 뒤 마음에 안 들면 한 번은 공짜로 다시 (salonFree). 공짜로 한 다음은 다시 돈
     const free = !!client.userData?.salonFree;

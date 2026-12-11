@@ -255,10 +255,6 @@ const DRAWN_NOSES = {
     g.strokeStyle = c; g.lineWidth = 10; g.lineCap = 'round';
     g.beginPath(); g.moveTo(-2, -34); g.quadraticCurveTo(-24, 10, 12, 8); g.stroke();
   },
-  nostril(g, c) {
-    g.fillStyle = c;
-    for (const s of [-1, 1]) { g.beginPath(); g.ellipse(s * 15, 2, 7, 10, s * 0.35, 0, Math.PI * 2); g.fill(); }
-  },
 };
 
 // ── 입 모양 도안: 가운데가 (0,0), 텍스처 px 그대로. open(path, 혀 타원)은 벌린 입 공통 칠하기 ──
@@ -340,12 +336,6 @@ const ovalPath = (g, x, y, a, b) => { g.beginPath(); g.ellipse(x, y, a, b, 0, 0,
 const fillAs = (g, color) => { g.fillStyle = color; g.fill(); };
 const strokeAs = (g, color, w) => { g.strokeStyle = color; g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(); };
 const shine = (g, x, y, r) => { ovalPath(g, x, y, r, r * 1.1); fillAs(g, EYE_HL); };
-const outerLashes = (g) => {
-  g.beginPath();
-  g.moveTo(9, -12); g.quadraticCurveTo(15, -14, 18, -19);
-  g.moveTo(12, -6); g.quadraticCurveTo(18, -7, 21, -11);
-  strokeAs(g, EYE_INK, 2.6);
-};
 const starPath = (g, x, y, r) => {
   g.beginPath();
   for (let i = 0; i < 10; i++) {
@@ -365,7 +355,6 @@ export const EYE_STYLES = {
   none: { label: '없음', hidden: true, draw() {} }, // 옷가게 마네킹: 얼굴 없이
   basic: { label: '콩눈', draw(g, iris) { ovalPath(g, 0, 0, 10, 13); fillAs(g, iris); shine(g, 3.5, -5, 3); } },
   shine: { label: '반짝 큰 눈', draw(g, iris) { ovalPath(g, 0, 0, 12.5, 15.5); fillAs(g, iris); shine(g, 4, -6, 4); shine(g, -4, 6, 1.8); } },
-  lash: { label: '속눈썹', draw(g, iris) { ovalPath(g, 0, 0, 10, 13); fillAs(g, iris); shine(g, 3.5, -5, 3); outerLashes(g); } },
   sleepy: {
     label: '졸린 눈',
     draw(g, iris) {
@@ -739,6 +728,104 @@ export function plaidTexture(a, b, line) {
       g.fillRect(r() * W, r() * H, 1 + r() * 4, 1);
     }
   }, { repeat: [3, 1] });
+}
+
+// ── 무늬 있는 옷감 (옷가게 새 옷): kind 마다 바탕 위에 무늬를 그린다 ──
+// lathe 텍스처는 가로(u)가 둘레(0.5 = 정면, 0.25·0.75 = 옆), 세로(v)가 위→아래
+// denim: 사선 능직 + 옆 봉제선 + 무릎이 바랜 청바지 · denimTop: 무릎 없이 능직만 (바지 허리) · ripped: 무릎이 찢어진 청바지 (skin: 구멍으로 보이는 살색)
+// crease: 슬랙스 가운데 주름선 · line: 옆줄 두 줄 (accent) · jogger: 옆줄 + 발목 시보리 · pleat: 주름치마 세로 주름
+// stripe: 가로 줄무늬 (accent) · dot: 물방울 (accent) · floral: 꽃무늬 (accent) · gloss: 우비처럼 반짝이는 세로 빛줄기를 더한다
+// sy: 무늬를 세로로 늘리는 비율 (둘레에 비해 짧은 조각은 동그라미가 납작해 보이므로 키운다)
+export function patternTexture(kind, color, { accent = '#ffffff', skin = '#ffd3b4', sy = 1, gloss = false } = {}) {
+  return canvasTexture(`pat:${kind}:${color}:${accent}:${skin}:${sy}:${gloss}`, 1024, 512, (g, W, H) => {
+    const base = css(color);
+    g.fillStyle = base;
+    g.fillRect(0, 0, W, H);
+    const r = rng(kind.length * 17 + 3);
+    for (let i = 0; i < 3000; i++) { // 옷감 잔결
+      g.fillStyle = r() < 0.5 ? 'rgba(0,0,0,0.035)' : 'rgba(255,255,255,0.045)';
+      g.fillRect(r() * W, r() * H, 1 + r() * 6, 1);
+    }
+    const vline = (x, w, c) => { g.fillStyle = c; g.fillRect(x - w / 2, 0, w, H); };
+    const denim = kind === 'denim' || kind === 'denimTop' || kind === 'ripped';
+    if (denim) {
+      // 사선 능직 (밝은 실 · 어두운 실 번갈아)
+      g.lineWidth = 2;
+      for (let x = -H; x < W; x += 6) {
+        g.strokeStyle = (x / 6) % 2 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.07)';
+        g.beginPath(); g.moveTo(x, 0); g.lineTo(x + H, H); g.stroke();
+      }
+      // 옆 봉제선 (주황 실 점선)
+      g.setLineDash([10, 7]);
+      g.lineWidth = 3;
+      g.strokeStyle = 'rgba(224,160,80,0.7)';
+      for (const u of [0.25, 0.75]) { g.beginPath(); g.moveTo(u * W - 6, 0); g.lineTo(u * W - 6, H); g.stroke(); }
+      g.setLineDash([]);
+    }
+    if (kind === 'denim' || kind === 'ripped') {
+      // 허벅지 앞·무릎이 하얗게 바랜 자리
+      for (const [v, rx, ry, a] of [[0.25, 170, 70, 0.12], [0.55, 120, 55, 0.2]]) {
+        const gr = g.createRadialGradient(W / 2, v * H, 0, W / 2, v * H, rx);
+        gr.addColorStop(0, `rgba(255,255,255,${a})`);
+        gr.addColorStop(1, 'rgba(255,255,255,0)');
+        g.save(); g.translate(W / 2, v * H); g.scale(1, ry / rx); g.translate(-W / 2, -v * H);
+        g.fillStyle = gr; g.fillRect(W / 2 - rx, v * H - rx, rx * 2, rx * 2);
+        g.restore();
+      }
+    }
+    if (kind === 'ripped') {
+      // 무릎·허벅지의 찢어진 구멍: 살색 구멍 + 가로로 걸친 흰 올
+      for (const [cx, cy, rx, ry] of [[W / 2, 0.55 * H, 46, 22], [W / 2 + 30, 0.3 * H, 26, 12]]) {
+        g.fillStyle = css(skin);
+        g.beginPath();
+        for (let k = 0; k <= 24; k++) { const a = (k / 24) * Math.PI * 2, j = 0.8 + 0.3 * r(); g.lineTo(cx + Math.cos(a) * rx * j, cy + Math.sin(a) * ry * j); }
+        g.fill();
+        g.strokeStyle = '#f4f1ea';
+        g.lineWidth = 2.5;
+        for (let y = cy - ry + 5; y < cy + ry - 3; y += 7) { g.beginPath(); g.moveTo(cx - rx - 4, y + r() * 2); g.lineTo(cx + rx + 4, y + r() * 2); g.stroke(); }
+      }
+    }
+    if (kind === 'crease') for (const x of [0, W / 2, W]) { vline(x - 2, 3, 'rgba(0,0,0,0.16)'); vline(x + 2, 3, 'rgba(255,255,255,0.14)'); }
+    if (kind === 'line' || kind === 'jogger') for (const u of [0.25, 0.75]) { vline(u * W - 9, 9, css(accent)); vline(u * W + 9, 9, css(accent)); }
+    if (kind === 'jogger') {
+      // 발목 시보리: 아래 끝 띠를 어둡게 + 세로 골지
+      g.fillStyle = 'rgba(0,0,0,0.14)';
+      g.fillRect(0, H * 0.93, W, H * 0.07);
+      for (let x = 0; x < W; x += 6) { g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(x, H * 0.93, 2, H * 0.07); }
+    }
+    if (kind === 'pleat') {
+      // 주름: 접힌 쪽은 어둡게, 펼친 쪽은 밝게
+      const n = 24;
+      for (let i = 0; i < n; i++) {
+        const x = (i / n) * W;
+        const gr = g.createLinearGradient(x, 0, x + W / n, 0);
+        gr.addColorStop(0, 'rgba(255,255,255,0.12)'); gr.addColorStop(0.85, 'rgba(0,0,0,0.08)'); gr.addColorStop(1, 'rgba(0,0,0,0.22)');
+        g.fillStyle = gr; g.fillRect(x, 0, W / n, H);
+      }
+    }
+    if (kind === 'stripe') { g.fillStyle = css(accent); for (let y = 0; y < H; y += 64) g.fillRect(0, y + 20, W, 26); }
+    if (kind === 'dot' || kind === 'floral') {
+      const dx = 96, dy = 80 * sy;
+      for (let row = 0, y = dy / 2; y < H + dy; row++, y += dy) {
+        for (let x = (row % 2) * dx / 2; x < W + dx; x += dx) {
+          g.save(); g.translate(x % W, y); g.scale(1, sy);
+          if (kind === 'dot') { g.fillStyle = css(accent); g.beginPath(); g.arc(0, 0, 20, 0, Math.PI * 2); g.fill(); } else {
+            g.rotate(r() * 6);
+            g.fillStyle = css(accent);
+            for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; g.beginPath(); g.ellipse(Math.cos(a) * 11, Math.sin(a) * 11, 9, 6.5, a, 0, Math.PI * 2); g.fill(); }
+            g.fillStyle = '#ffd84a'; g.beginPath(); g.arc(0, 0, 6, 0, Math.PI * 2); g.fill();
+            g.fillStyle = '#6fb85a'; g.beginPath(); g.ellipse(18, 14, 8, 4, 0.6, 0, Math.PI * 2); g.fill();
+          }
+          g.restore();
+        }
+      }
+    }
+    if (gloss) for (const [u, w] of [[0.38, 50], [0.62, 50], [0.12, 30], [0.88, 30]]) { // 우비 비닐의 반짝이는 세로 빛줄기
+      const gr = g.createLinearGradient(u * W - w, 0, u * W + w, 0);
+      gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.32)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(u * W - w, 0, w * 2, H);
+    }
+  }, { res: CLOTH_RES });
 }
 
 // ── 신발 밑창: 흰 고무 + 홈 ──
