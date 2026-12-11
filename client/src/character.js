@@ -111,6 +111,7 @@ const ACTS = {
   [ANIM.GREAT_SLASH]: 'greatSlash', [ANIM.GREAT_SLASH2]: 'greatSlash2', [ANIM.GREAT_SLASH3]: 'greatSlash3', [ANIM.GREAT_SLASH3C]: 'greatSlash3C', [ANIM.GREAT_STRIKE]: 'greatStrike', [ANIM.GREAT_WHIRL]: 'greatWhirl', [ANIM.GREAT_DASH]: 'greatDash', [ANIM.GREAT_AIR]: 'greatAir', [ANIM.GREAT_SLAM]: 'greatSlam', [ANIM.GREAT_THRUST]: 'greatThrust', // 대검사 나무 대검 (villager/great-actions.js)
   [ANIM.TWIN1]: 'twinSlash1', [ANIM.TWIN2]: 'twinSlash2', [ANIM.TWIN3]: 'twinSlash3', [ANIM.TWIN_STRIKE]: 'twinStrike', [ANIM.TWIN_WHIRL]: 'twinWhirl', [ANIM.TWIN_AIR]: 'twinAir', [ANIM.TWIN_SLAM]: 'twinSlam', [ANIM.TWIN_DASH]: 'twinDash', [ANIM.TWIN_GALE]: 'twinGale', // 쌍검사 (2차 전직, villager/dual-actions.js)
   [ANIM.VOLLEY]: 'bowVolley', // 연사 (궁수 스킬)
+  [ANIM.CROSS_SHOT]: 'crossShot', [ANIM.CROSS_SHOT2]: 'crossShot2', [ANIM.CROSS_RELOAD]: 'crossReload', [ANIM.STREAM_SHOT]: 'streamShot', // 석궁수 (cross-actions.js)
   [ANIM.CHARGE]: 'longCharge', [ANIM.CHARGE_SHOT]: 'longChargeShot', [ANIM.CHARGE_SHOT2]: 'longChargeShot2', // 차지샷 (궁사 2차 액티브)
   [ANIM.GALE]: 'daggerGale', // 질풍베기 (도적 스킬)
   [ANIM.FIREBALL]: 'staffFireball', // 파이어볼 (마법사 스킬)

@@ -3,7 +3,7 @@
 // 값·상품·만드는 법은 shared/shop.js, 실제 사고팔기·만들기는 서버(server/shop.js)가 정한다
 import * as THREE from 'three';
 import { toon, addOutline } from './materials.js';
-import { WOOD_BY_ID, STONE_BY_ID, FRUIT_NAMES, FLOWER_BY_ID, JOB_LEVEL, ARROW, SKILLS, SKILL_QUESTS, TUT_STEPS, TUT_REWARDS, STONE_UP, PASSIVE_LV, JOBS, FIELD_BOSS } from '../../shared/world.js';
+import { WOOD_BY_ID, STONE_BY_ID, FRUIT_NAMES, FLOWER_BY_ID, JOB_LEVEL, ARROW, BOLTS, SKILLS, SKILL_QUESTS, TUT_STEPS, TUT_REWARDS, STONE_UP, PASSIVE_LV, JOBS, FIELD_BOSS } from '../../shared/world.js';
 import { SHOP_COUNTER, WORKBENCH, MONEY, SHOP_REACH, GOODS, RECIPES, sellPrice, itemName, costText, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, BUY_LEVEL, lvGa, POTIONS, LACK } from '../../shared/shop.js';
 import { MATS, countMat } from '../../shared/ages.js';
 import { LOOT } from '../../shared/loot.js';
@@ -94,7 +94,7 @@ export function renderShopPanel(el, { tab, bag, money, own, shopLv = 1, send, se
 }
 
 // ── 작업대 창: 목재·돌로 몽둥이·생활 도구, 전직하면 제 직업 무기 ──
-export function renderMakePanel(el, { bag, own, lv, job, smith = 0, shop = 0, money = 0, arrows = 0, bl = 0, up = [], worn = [], send }) {
+export function renderMakePanel(el, { bag, own, lv, job, smith = 0, shop = 0, money = 0, arrows = 0, bolts = 0, bl = 0, up = [], worn = [], send }) {
   let h = `<h3>🔨 ${smith ? `작업장 Lv${smith}` : '작업대'} <small>목재·돌·몬스터 재료로 만들어요</small></h3>`;
   if (smith < 5) h += '<p class="inv-help">작업장 레벨이 오르면 만들 수 있는 것이 늘어나요.<br>작업장 표지판 앞에서 <b>X</b>를 눌러 친구들과 함께 레벨을 올려요.</p>';
   // 가방의 재료: 목재·돌은 늘 보이고, 몬스터 부산물은 가진 것만
@@ -122,7 +122,7 @@ export function renderMakePanel(el, { bag, own, lv, job, smith = 0, shop = 0, mo
     const owned = own.includes(r.tool) || (r.bag && bl >= r.bag) || (r.up && up.includes(r.up));
     const better = r.tool && up.includes(r.tool); // 나무 도구인데 이미 돌로 바꿨다
     const price = makePrice(r, shop);
-    const why = cannotMake(r, { bag, own, lv, job, smith, shop, money, bl, up }) || (r.item === 'arrows' && arrows + r.n > ARROW.max ? `화살통이 꽉 찼어요 (${arrows}/${ARROW.max}). 화살을 쓰고 다시 만들어요` : '');
+    const why = cannotMake(r, { bag, own, lv, job, smith, shop, money, bl, up }) || (r.item === 'bolts' && bolts + r.n > BOLTS.max ? `볼트통이 꽉 찼어요 (${bolts}/${BOLTS.max}). 볼트를 쓰고 다시 만들어요` : '') || (r.item === 'arrows' && arrows + r.n > ARROW.max ? `화살통이 꽉 찼어요 (${arrows}/${ARROW.max}). 화살을 쓰고 다시 만들어요` : '');
     // 아직 열리지 않은 것 (작업장 레벨이나 내 레벨이 모자람): 이름과 잠금 표시만 보이고 설명·재료·값은 숨긴다
     const locked = !owned && ((r.lv ?? 0) > smith || (r.minLv && lv < r.minLv) || (r.up && lv < STONE_UP[r.up].lv) || (r.job && lv < JOB_LEVEL));
     if (locked) { h += `<div class="shop-row owned"><div class="nm">🔒 ${esc(r.name)}</div>${why ? `<p class="note">${esc(why)}</p>` : ''}</div>`; continue; }

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { job2Pick, job2Quit, job2Add, job2Reset, job2Finish, job2Next, job2Complete, job2Clear, job2Step, giveJob2Tool } from './job2.js';
 import { questClearAll } from './shop.js';
-import { levelOf, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, TUT_STEPS, TOOLS, WEAPONS, canWield, weaponAtk, WEAPON_MULT, WEAPON_STAT, TOOL_DURABILITY, skillOf, swingAs, ANIM, SKILLS, JOB2_TOOL, JOB2_SKILLS, bowSpec, farMult, ARROW } from '../shared/world.js';
+import { levelOf, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, TUT_STEPS, TOOLS, WEAPONS, canWield, weaponAtk, WEAPON_MULT, WEAPON_STAT, TOOL_DURABILITY, skillOf, swingAs, ANIM, SKILLS, JOB2_TOOL, JOB2_SKILLS, bowSpec, farMult, ARROW, BOLTS } from '../shared/world.js';
 import { rushMult, rushNext, rushKeep } from '../client/src/dual.js';
 
 const xpAt = (lv) => 50 * lv * (lv - 1);
@@ -11,7 +11,7 @@ const fresh = (lv, job = 'warrior') => ({ xp: xpAt(lv), job, own: 'woodSword', s
 
 // 데이터: 갈래마다 3단계, 마지막은 무기 만들기, 1·2단계는 경험치를 준다
 assert.deepEqual(job2Options('warrior'), ['knight', 'dual', 'great']);
-assert.deepEqual(job2Options('archer'), ['long'], '궁수 2차는 지금 궁사만');
+assert.deepEqual(job2Options('archer'), ['long', 'cross'], '궁수 2차는 지금 궁사·석궁수');
 assert.deepEqual(job2Options(''), []);
 for (const [id, j] of Object.entries(JOB2)) {
   assert.equal(j.steps.length, 3, id);
@@ -196,6 +196,18 @@ assert.equal(SKILLS.charge.j2, 'long');
 assert.equal(SKILLS.charge.weapons.longBow, ANIM.CHARGE);
 assert.equal(SKILLS.charge.weapons.bow, undefined);
 { const [a, b] = SKILLS.charge.stages; assert.ok(b.at > a.at && b.power > a.power && b.pierce > a.pierce); }
+// 석궁수: 석궁은 짧고 빠르게 곧게 · 스트림샷은 석궁으로만 · 볼트 제작은 석궁이 있어야
+const C = JOB2.cross;
+assert.equal(C.tool, 'crossbow');
+assert.ok(TOOLS.includes('crossbow') && WEAPONS.includes('crossbow'));
+{ const b = bowSpec('crossbow'); assert.ok(b.range < ARROW.range && b.speed > ARROW.speed && b.fall === 1, '석궁은 짧고 빠르고 덜 떨어짐'); }
+assert.ok(C.mag > 0 && C.rate > 0 && C.reload > 0 && C.defIgnore > 0 && C.push > 1);
+assert.equal(SKILLS.streamShot.j2, 'cross');
+assert.equal(SKILLS.streamShot.weapons.crossbow, ANIM.STREAM_SHOT);
+assert.ok(Math.abs(SKILLS.streamShot.hits * SKILLS.streamShot.power - 4) < 0.05, '스트림샷 다 맞으면 약 4배');
+assert.equal(SKILLS.boltRain, undefined, '볼트 난사는 없앰');
+assert.ok(BOLTS.max > ARROW.max && BOLTS.test >= BOLTS.max);
+assert.equal(skillOf('volley', 'archer', 'cross').weapons.crossbow, undefined, '연사는 석궁으로 못 씀');
 const ar = { ...fresh(30), job: 'archer', own: 'bow', j2: 'long' };
 assert.equal(giveJob2Tool(ar), 'longBow');
 

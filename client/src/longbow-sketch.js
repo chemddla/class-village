@@ -1,5 +1,5 @@
 // 궁사 장궁 시안: 나무 활(왼쪽)과 숲 장궁(오른쪽)을 나란히 세워 같은 동작의 같은 순간을 견준다
-// ?pose=bowAim (기본) · longCharge · bowVolley … · ?at=초 (그 순간에 멈춤, 안 주면 되풀이) · ?turn=라디안 (몸 방향) · ?zoom=배
+// ?equip=bow,longBow (기본, 쉼표로 나란히 세울 장비) · ?pose=bowAim (기본) · longCharge · bowVolley … · ?at=초 (그 순간에 멈춤, 안 주면 되풀이) · ?turn=라디안 (몸 방향) · ?zoom=배
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -29,9 +29,10 @@ scene.add(ground);
 const params = new URLSearchParams(location.search);
 const pose = params.get('pose') ?? 'bowAim';
 const turn = Number(params.get('turn') ?? Math.PI / 2);
-const people = ['bow', 'longBow'].map((id, i) => {
+const equips = (params.get('equip') ?? 'bow,longBow').split(',');
+const people = equips.map((id, i) => {
   const v = createVillager(PRESETS.boy);
-  v.root.position.x = (i - 0.5) * 1.1;
+  v.root.position.x = (i - (equips.length - 1) / 2) * 1.1;
   v.root.rotation.y = turn;
   v.equip(id);
   const play = () => v.setAction(pose, undefined, () => { if (!params.has('at')) setTimeout(play, 500); });

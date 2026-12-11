@@ -436,6 +436,48 @@ function greatSword() {
   g.traverse((m) => { if (m.isMesh) m.userData.outlineWidth = 0.004; });
   return grip(g);
 }
+// ── 참나무 석궁 (석궁수 2차 무기 · shared/world.js JOB2.cross.tool) ──
+// 도구 공간 +y 가 쏘는 쪽 (오른손 = 0 에서 개머리 쪽을 쥐고, 왼손은 CROSS_GRIP 에서 앞 몸통을 받친다) · +z 가 볼트를 얹는 윗면
+// 개머리(뒤 끝)를 어깨에 대고, 앞 끝에 가로로 누운 짧은 활(활대)이 달렸다. 시위는 활대 두 끝에서 걸쇠(가운데)까지
+export const CROSS_GRIP = 0.065; // 주민 팔이 짧아 두 손이 가깝다 (어깨에 대고도 왼손이 닿게)
+const CROSS_NUT = 0.035; // 시위를 걸어 두는 걸쇠 자리 (y)
+const CROSS_PROD = 0.17; // 활대가 달린 자리 (y)
+function crossbow() {
+  const g = new THREE.Group();
+  g.name = '석궁';
+  // 몸통: 개머리(-0.08) 에서 앞 끝(0.2)까지 곧은 참나무 각목 · 개머리는 조금 넓고 아래로 처진다 (오른손 바로 뒤가 어깨에 닿는다)
+  part(new THREE.BoxGeometry(0.024, 0.28, 0.028), HARD_WOOD(), g, '석궁몸통', [0, 0.06, 0]);
+  part(new THREE.BoxGeometry(0.032, 0.06, 0.046), DARK_WOOD(), g, '개머리', [0, -0.06, -0.01]);
+  part(new THREE.BoxGeometry(0.008, 0.2, 0.006), CARVED(), g, '볼트홈', [0, 0.1, 0.015]); // 윗면에 볼트가 눕는 홈
+  part(new THREE.BoxGeometry(0.01, 0.024, 0.026), METAL(), g, '방아쇠', [0, -0.012, -0.024]);
+  part(new THREE.BoxGeometry(0.028, 0.016, 0.018), METAL(), g, '걸쇠', [0, CROSS_NUT, 0.02]);
+  // 활대: 앞 끝에 가로(±x)로 누워 뒤로 조금 휜다
+  const L = new THREE.Vector3(-0.15, CROSS_PROD - 0.04, 0.012), R = new THREE.Vector3(0.15, CROSS_PROD - 0.04, 0.012);
+  const curve = new THREE.QuadraticBezierCurve3(L, V(0, CROSS_PROD + 0.035, 0.012), R);
+  part(taperTube(curve, 24, 8, 0.01, 0.0045), mat('#7a4a26', { roughness: 0.75 }), g, '활대');
+  part(new THREE.BoxGeometry(0.045, 0.026, 0.034), ROPE(), g, '묶은끈', [0, CROSS_PROD, 0.012]);
+  // 옆구리 크랭크 (장전할 때 돌리는 손잡이)
+  const crank = new THREE.Group();
+  crank.name = '크랭크';
+  crank.position.set(0.016, -0.035, 0);
+  part(new THREE.CylinderGeometry(0.005, 0.005, 0.016, 6).rotateZ(PI / 2), METAL(), crank, '크랭크축', [0.008, 0, 0]);
+  part(new THREE.BoxGeometry(0.005, 0.005, 0.04), METAL(), crank, '크랭크팔', [0.016, 0, 0.018]);
+  part(new THREE.CylinderGeometry(0.006, 0.006, 0.018, 6).rotateZ(PI / 2), DARK_WOOD(), crank, '크랭크손잡이', [0.025, 0, 0.036]);
+  g.add(crank);
+  // 시위: 활대 두 끝 → 걸쇠 (쏘면 앞으로 풀려 활대 쪽에 붙는다: updateEquipment 의 crossDraw)
+  const rest = V(0, CROSS_NUT, 0.02);
+  const str = line([L.clone(), rest.clone(), R.clone()], '#fffaf0');
+  g.add(str);
+  // 얹힌 볼트: 짧고 굵은 화살 (makeArrow 를 줄여 쓴다)
+  const bolt = makeArrow();
+  bolt.scale.set(1.6, 1.6, 0.55);
+  bolt.rotation.x = -PI / 2; // 화살의 +z 를 석궁의 +y(쏘는 쪽)로
+  bolt.position.set(0, CROSS_NUT, 0.024);
+  g.add(bolt);
+  g.traverse((m) => { if (m.isMesh && m.userData.outlineWidth == null) m.userData.outlineWidth = 0.004; });
+  g.userData.cross = { L, R, rest, string: str, bolt, crank };
+  return grip(g);
+}
 // 대검 기본 자세 (2026-12-09 정함): 두 손으로 오른 허리 아래에 쥐고 오른팔은 거의 곧게, 칼끝은 뒤로 땅에 대어 질질 끈다
 // 들고 다니는 동안(서기·걷기·달리기) 윗몸: 허리만 오른쪽으로 틀어 (손 자리는 몸통 기준이라 칼도 함께 돌아) 칼끝이 뒤를 향하게 · 칼 쪽(오른쪽)으로 숙인다
 // 허리를 튼 채 앞으로 숙이면 앞에 나온 왼 어깨가 내려가 오른 어깨와 높이가 같아진다 (rx 0.41 에서 차이 0)
@@ -449,6 +491,12 @@ export const GREAT_STANCE = {
 // 두 손 쥔 자리·칼 방향 (몸통 기준, +x 캐릭터 왼쪽 · +z 앞). reachR: 오른팔을 곧게 펴 더 멀리 닿게 · drag: 칼끝을 땅에 대어 끈다 (손에서 칼끝까지 0.82, 아래위 기울기는 땅에 맞춰 고친다)
 // twist: 칼을 자루 둘레로 돌려 날을 적당히 세운다 (0 이면 날 면이 27° 눕고, 0.3 이면 11° 만 살짝 눕는다)
 export const GREAT_GUARD = { pos: [-0.1, -0.05, 0.16], dir: [-0.86, -0.32, -0.3], reachR: 0.24, reachL: 0.215, drag: 0.82, twist: 0.3, free: true, pole: { R: [-0.3, -1, -0.3], L: [0.5, -1, -0.3] } }; // 하키채 쥐듯: 왼손은 위팔을 늘어뜨리고 팔꿈치를 굽혀 팔뚝으로 위에서 덮어(손등 위 · 위팔을 높이 들면 소매 이음매가 들려 어깨가 패여 보인다), 오른손은 팔꿈치를 뒤로 붙여 아래에서 받쳐(손등 아래) 쥔다. free: 여자 몸(엉덩이·치마)에 스치면 밀어내기가 칼을 앞으로 돌려 버린다
+
+export let CROSS_TWIST = Math.PI / 2; // 석궁을 자루 둘레로 돌려 활대가 땅과 나란하고 볼트 홈이 위로 오게
+// 석궁 들고 다니는 자세 (몸통 기준: 허리(발밑 0.29) 에서 잰다, +x 캐릭터 왼쪽 · +z 앞 · 어깨는 y 0.17): 두 손으로 명치 앞에 들고 앞 끝을 왼쪽 아래로
+export const CROSS_GUARD = { pos: [-0.02, 0.07, 0.08], dir: [0.3, -0.35, 1], twist: CROSS_TWIST, reachL: 0.22, free: true };
+// 쏠 때 (cross-actions.js): 오른손을 어깨보다 조금 높이 들어 개머리를 오른 어깨 앞에 대고 앞으로 곧게 겨눈다
+export const CROSS_AIM = { pos: [-0.04, 0.2, 0.09], dir: [0.05, 0, 1], twist: CROSS_TWIST, reachL: 0.21, free: true };
 
 function shield() {
   // 왼쪽 아래팔 바깥에 차는 둥근 방패 (면이 손의 +X = 바깥쪽을 향함)
@@ -534,11 +582,13 @@ const ARROW_OUTLINE = 0.003;
 
 // 화살통: 등에 비스듬히 메고(입구가 오른쪽 어깨 뒤로), 남은 화살 수만큼 깃이 위로 삐죽 나와 보인다
 export const QUIVER_SHOW = 6; // 화살통에 보이는 화살 최대 개수 (더 있어도 이만큼만 그린다)
-function quiver() {
+// bolt: 석궁 볼트통 (짧고 굵은 볼트, 통도 짧고 굵게)
+function quiver(bolt = false) {
   const g = new THREE.Group();
-  g.name = '화살통';
-  const H = 0.24;
-  const R = 0.026;
+  g.name = bolt ? '볼트통' : '화살통';
+  const H = bolt ? 0.15 : 0.24;
+  const R = bolt ? 0.03 : 0.026;
+  const len = bolt ? ARROW_LEN * 0.55 : ARROW_LEN;
   part(new THREE.CylinderGeometry(R, R * 0.85, H, 14, 1, true), mat('#8a5434', { roughness: 0.6, side: THREE.DoubleSide }), g, '통', [0, H / 2, 0]);
   part(new THREE.CircleGeometry(R * 0.85, 14).rotateX(PI / 2), LEATHER(), g, '바닥');
   const band = mat('#e7b74a', { roughness: 0.35, metalness: 0.5 });
@@ -548,11 +598,12 @@ function quiver() {
   const Zp = V(0, 0, 1);
   for (let i = 0; i < QUIVER_SHOW; i++) {
     const a = makeArrow();
+    if (bolt) a.scale.set(1.6, 1.6, 0.55);
     const t = (i / QUIVER_SHOW) * PI * 2;
     const out = i === 0 ? V() : V(Math.cos(t), 0, Math.sin(t));
     const tip = V().addScaledVector(out, 0.005).setY(0.01 + (i % 2) * 0.008);
     const dir = V(0, -1, 0).addScaledVector(out, -0.07).normalize(); // 꼬리 → 촉 (아래로, 꼬리가 바깥쪽)
-    a.position.copy(tip).addScaledVector(dir, -ARROW_LEN);
+    a.position.copy(tip).addScaledVector(dir, -len);
     a.quaternion.setFromUnitVectors(Zp, dir);
     a.rotateZ(t); // 깃 방향을 조금씩 다르게
     g.add(a);
@@ -561,6 +612,7 @@ function quiver() {
   g.userData.quiver = { arrows };
   return g;
 }
+const boltQuiver = () => quiver(true);
 
 // 굵기가 바뀌는 관: 가운데(손잡이)가 가장 굵고 양 끝으로 갈수록 가늘어지며, 끝은 둥글게 모인다 (활대)
 // 꼭짓점을 고리끼리 나눠 써서 면 방향이 매끈하게 이어진다 (외곽선이 끊기지 않게)
@@ -704,6 +756,7 @@ export const EQUIPMENT = {
   dagger: { label: '나무 단검', right: dagger, carry: [0.5, 0] }, // 역수: 날이 아래팔을 따라 뒤 위로 눕는다
   // 활은 시위가 팔 뒤쪽(몸 뒤 안쪽)으로 가게 세워 든다 (carryL: 왼손 소켓 회전을 직접 정함)
   bow: { label: '활', left: bow, back: quiver, carry: [0, 0], carryL: [-0.75, 0.75, 0.2] },
+  crossbow: { label: '참나무 석궁', right: crossbow, back: boltQuiver, carry: [0, 0], twoHand: CROSS_GRIP, guard: CROSS_GUARD, shoulderIn: 0 }, // 석궁수(2차 전직): 두 손으로 허리 앞에 들고 다닌다 (guard)
   longBow: { label: '숲 장궁', left: longBow, back: quiver, carry: [0, 0], carryL: [-0.75, 0.75, 0.2], as: 'bow' }, // 궁사(2차 전직): 활 동작을 그대로 (as)
   staff: { label: '마법 지팡이', right: staff, carry: [-0.3, 0] }, // 끝이 앞을 향하게 (살짝 위로)
   // guard: 두 손으로 쥔 채 들고 다니는 자세 (서기·걷기·달리기에서도 두 손으로 쥐고 칼끝을 앞 아래로)
@@ -1708,7 +1761,7 @@ export function updateEquipment(rig, root, fx, t, dt, { equipment, action, arrow
   if ((fx.bowL ?? 0) > 0.001 || (fx.bowR ?? 0) > 0.001) bowDraw(rig, root, fx.bowL ?? 0, fx.bowR ?? 0, fx.draw ?? 0, fx.bowPitch ?? 0, fx.drop ?? 0, fx.pull ?? 1, fx.bowTune); // pull·bowTune: 장궁은 더 길게 당기고 활 자리도 따로
   for (const sock of [rig.rightSocket, rig.leftSocket]) {
     sock.traverse((o) => {
-      const { rod, bow: b, staff: st, dirt } = o.userData;
+      const { rod, bow: b, staff: st, dirt, cross: cb } = o.userData;
       if (dirt) {
         const d = fx.dirt ?? 0;
         dirt.visible = d > 0.01;
@@ -1724,6 +1777,15 @@ export function updateEquipment(rig, root, fx, t, dt, { equipment, action, arrow
         rod.bobW.lerp(goal, 1 - Math.exp(-(fx.dip ? 25 : 7) * dt)); // 잠길 때는 재빨리
         rod.bobber.position.copy(o.worldToLocal(rod.bobW.clone()));
         setLine(rod.line, [rod.tip.position, rod.bobber.position]);
+      }
+      if (cb) {
+        // 석궁: crossDraw 1 이면 시위가 걸쇠에 걸려 있고 0 이면 앞으로 풀려 활대 쪽에 붙는다 · crossBolt 얹힌 볼트 · crank 크랭크 돌린 각도
+        const d = fx.crossDraw ?? 1;
+        cb.nock ??= cb.rest.clone();
+        cb.nock.y = CROSS_PROD - 0.045 + (CROSS_NUT - (CROSS_PROD - 0.045)) * d;
+        setLine(cb.string, [cb.L, cb.nock, cb.R]);
+        cb.bolt.visible = fx.crossBolt ?? true;
+        cb.crank.rotation.x = fx.crank ?? 0;
       }
       if (b) {
         // 시위: 당기는 동안 오른손을 따라가고, 놓으면 빠르게 제자리로 돌아오며 앞뒤로 부르르 떨다 잦아든다

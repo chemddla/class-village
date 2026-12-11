@@ -1217,11 +1217,12 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
     get calm() { return px !== null && !owned && mode === 'route' && !angry && !self.duo && !trip && !skill?.active && !BUSY.has(mon.state) && hp >= STATS.hp; },
     // byMe: 내 캐릭터가 때렸는지 (도망형은 나한테 맞으면 화가 나 나를 쫓아옴) · power: 방어력을 빼기 전 피해 (0 = 빗나감)
     // 돌려주는 dmg: 방어력만큼 줄어 실제로 깎인 체력
-    tryHit(ax, az, hits, byMe = false, power = 10) {
+    // push: 밀려나는 세기 배수 (석궁 단단한 볼트 1.5)
+    tryHit(ax, az, hits, byMe = false, power = 10, push = 1) {
       if (px === null || mon.state === 'gone' || mon.state === 'die' || mon.state === 'spawn' || air > GUGU_HIGH) return null; // 높이 날고 있으면 안 닿음
       if (!hits(px, pz)) return null;
       if (!power) return { x: px, z: pz, y: 0.07 * S, dmg: 0 }; // 빗나감: 닿았지만 밀리지도 다치지도 않는다
-      return this.takeHit(ax, az, power * defCut(STATS.def) * (skill?.hurtMul(ax, az, byMe) ?? 1), byMe); // 스킬 중 피해 배수 (말린 고슴도치·사슴벌레 등) — 다른 화면엔 곱한 피해가 그대로 간다
+      return this.takeHit(ax, az, power * defCut(STATS.def) * (skill?.hurtMul(ax, az, byMe) ?? 1), byMe, push); // 스킬 중 피해 배수 (말린 고슴도치·사슴벌레 등) — 다른 화면엔 곱한 피해가 그대로 간다
     },
     id, // 모두의 화면에서 같은 몬스터를 가리키는 이름 (없으면 내 화면에서만 셈)
     // 다른 학생이 때린 피해를 그대로 받는다 (그 학생 화면에서 굴린 값이 서버를 거쳐 옴): 모두의 화면에서 체력이 같게
@@ -1317,12 +1318,12 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       mon.play('hit');
     },
     // 맞음: (ax, az) 쪽에서 dmg(방어력까지 뺀 값)만큼 맞는다
-    takeHit(ax, az, dmg, byMe) {
+    takeHit(ax, az, dmg, byMe, push = 1) {
       // 버팀: 공격하는 중이거나 방금 움찔한 뒤(FLINCH_GUARD 초)에는 맞아도 움찔하지 않고 하던 걸 계속한다
       // (안 그러면 붙어서 쉬지 않고 휘두를 때 몬스터가 공격을 한 번도 끝내지 못한다)
       const armored = (mon.state === 'attack' && attackT >= 0) || flinchGuard > 0 || !!skill?.active; // 스킬을 쓰는 동안도 버팀
       const d = Math.hypot(px - ax, pz - az) || 1;
-      const knock = armored ? KNOCK * ARMOR_KNOCK : KNOCK;
+      const knock = (armored ? KNOCK * ARMOR_KNOCK : KNOCK) * push;
       kx = ((px - ax) / d) * knock;
       kz = ((pz - az) / d) * knock;
       if (!armored) heading = Math.atan2(ax - px, az - pz); // 때린 쪽을 돌아봄
