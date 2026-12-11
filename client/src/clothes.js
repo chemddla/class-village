@@ -7,6 +7,7 @@ import { CLOTH_BY_ID, SLOTS, wearLook, wornId, wearingOrig, ORIG } from '../../s
 import { paint, vertexColorToon, addOutline } from './materials.js';
 import { Character } from './character.js';
 import { makeLabel } from './label.js';
+import { GLASSES, glassesOutline } from './villager/villager.js';
 import { fmtC } from './shop.js';
 
 const box = (w, h, d, x, y, z, color) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color);
@@ -63,9 +64,17 @@ function itemParts(c) {
   const hanger = () => P.push(box(0.4, 0.02, 0.02, 0, 1.5, 0.06, 0x8a8f98), paint(new THREE.TorusGeometry(0.03, 0.008, 5, 8, Math.PI * 1.4).translate(0, 1.55, 0.06), 0x8a8f98));
   if (c.slot === 'top') {
     const t = hex(L.top), a = hex(L.accent ?? L.top);
-    const long = ['hoodie', 'track', 'layered'].includes(L.outfit);
+    const long = ['hoodie', 'track', 'layered', 'sweat', 'shirt', 'raincoat'].includes(L.outfit);
     hanger();
-    P.push(box(0.42, 0.46, 0.07, 0, 1.25, 0.06, t), box(0.43, 0.04, 0.075, 0, 1.04, 0.06, L.outfit === 'tee' ? t : a));
+    // 원피스는 몸판 아래로 퍼지는 치마 · 우비는 길게 + 모자
+    if (L.outfit === 'dress') P.push(cyl(0.3, 0.42, 0, 0.84, 0.06, t, 0.2, 16));
+    if (L.outfit === 'raincoat') P.push(cyl(0.27, 0.36, 0, 0.88, 0.06, t, 0.22, 16), ball(0.12, 0, 1.47, 0.02, t));
+    if (L.outfit === 'dress' && L.pattern === 'dot') P.push(cyl(0.32, 0.06, 0, 0.62, 0.06, a, 0.3, 16)); // 프릴
+    const plainHem = ['tee', 'dress', 'shirt', 'raincoat'].includes(L.outfit) || L.pattern === 'line';
+    P.push(box(0.42, 0.46, 0.07, 0, 1.25, 0.06, t), box(0.43, 0.04, 0.075, 0, 1.04, 0.06, plainHem ? t : L.outfit === 'sweat' ? new THREE.Color(L.top).multiplyScalar(0.85).getHex() : a));
+    // 무늬: 줄무늬는 가로 띠 · 물방울·꽃무늬는 점 몇 개
+    if (L.pattern === 'stripe') for (let k = 0; k < 4; k++) P.push(box(0.425, 0.04, 0.072, 0, 1.12 + k * 0.1, 0.06, a));
+    if (L.pattern === 'dot' || L.pattern === 'floral') for (let k = 0; k < 6; k++) P.push(ball(0.025, -0.12 + (k % 3) * 0.12, 1.15 + Math.floor(k / 3) * 0.16, 0.1, a));
     for (const sx of [-1, 1]) {
       P.push(paint(new THREE.BoxGeometry(0.12, long ? 0.4 : 0.2, 0.07).translate(0, long ? -0.2 : -0.1, 0).rotateZ(sx * 0.35).translate(sx * 0.21, 1.46, 0.06), L.outfit === 'layered' ? a : t));
       if (L.outfit === 'layered') P.push(paint(new THREE.BoxGeometry(0.13, 0.15, 0.075).translate(0, -0.075, 0).rotateZ(sx * 0.35).translate(sx * 0.21, 1.46, 0.065), t));
@@ -74,14 +83,31 @@ function itemParts(c) {
     if (L.outfit === 'hoodie') P.push(ball(0.11, 0, 1.47, 0.03, t), box(0.012, 0.12, 0.01, -0.04, 1.37, 0.1, a), box(0.012, 0.12, 0.01, 0.04, 1.37, 0.1, a), box(0.2, 0.08, 0.01, 0, 1.17, 0.1, a));
     if (L.outfit === 'track') P.push(box(0.02, 0.46, 0.01, 0, 1.25, 0.1, a), box(0.43, 0.03, 0.01, 0, 1.4, 0.1, a));
     if (L.outfit === 'street') P.push(box(0.16, 0.1, 0.01, 0, 1.3, 0.1, a));
+    if (L.pattern === 'line') for (const sx of [-1, 1]) P.push(paint(new THREE.BoxGeometry(0.02, 0.4, 0.075).translate(0, -0.2, 0).rotateZ(sx * 0.35).translate(sx * 0.21, 1.46, 0.062), a)); // 소매 옆줄
+    if (L.outfit === 'shirt') { // 뾰족한 깃 + 단추
+      for (const sx of [-1, 1]) P.push(paint(new THREE.ConeGeometry(0.05, 0.1, 3).rotateZ(Math.PI).translate(sx * 0.05, 1.42, 0.1), t));
+      for (let k = 0; k < 4; k++) P.push(ball(0.012, 0, 1.36 - k * 0.09, 0.1, 0xf7f4ec));
+    }
+    if (L.outfit === 'raincoat') for (let k = 0; k < 3; k++) P.push(ball(0.016, 0, 1.36 - k * 0.12, 0.1, new THREE.Color(L.top).multiplyScalar(0.7).getHex()));
   } else if (c.slot === 'bottom') {
     const b = hex(L.bottomColor);
     hanger();
-    if (L.bottom === 'skirt') P.push(cyl(0.2, 0.34, 0, 1.28, 0.06, b, 0.12, 14), box(0.25, 0.04, 0.05, 0, 1.46, 0.06, b));
-    else {
+    const st = L.bottomStyle;
+    if (L.bottom === 'skirt') {
+      // 롱치마는 길게 · 테니스 치마는 짧고 넓게 (주름 띠) · 체크는 가로 띠
+      const len = st === 'long' || st === 'check' ? 0.62 : st === 'tennis' ? 0.26 : 0.34;
+      P.push(cyl(st === 'tennis' ? 0.24 : 0.2 + (len > 0.5 ? 0.06 : 0), len, 0, 1.45 - len / 2, 0.06, b, 0.12, st === 'tennis' ? 8 : 14), box(0.25, 0.04, 0.05, 0, 1.46, 0.06, b));
+      if (st === 'check') for (let k = 0; k < 4; k++) P.push(cyl(0.15 + k * 0.03 + 0.012, 0.03, 0, 1.36 - k * 0.14, 0.06, 0xfffaf2, 0.15 + k * 0.03 + 0.01, 14));
+    } else {
       const len = L.bottom === 'pants' ? 0.6 : 0.24;
+      const w = st === 'skinny' ? 0.12 : 0.16;
       P.push(box(0.34, 0.1, 0.07, 0, 1.43, 0.06, b));
-      for (const sx of [-1, 1]) P.push(box(0.16, len, 0.07, sx * 0.09, 1.38 - len / 2, 0.06, b));
+      for (const sx of [-1, 1]) {
+        P.push(box(w, len, 0.07, sx * 0.09, 1.38 - len / 2, 0.06, b));
+        if (st === 'jogger') P.push(box(0.02, len, 0.072, sx * (0.09 + w / 2 - 0.02), 1.38 - len / 2, 0.06, new THREE.Color(L.bottomColor).getHSL({}).l > 0.6 ? 0x2f3f6b : 0xf7f4ec)); // 옆줄
+        if (st === 'ripped') P.push(box(0.08, 0.05, 0.072, sx * 0.09, 1.05, 0.065, 0xf3d2b8)); // 찢어진 무릎
+        if (st === 'slacks') P.push(box(0.006, len, 0.072, sx * 0.09, 1.38 - len / 2, 0.062, new THREE.Color(L.bottomColor).multiplyScalar(0.75).getHex())); // 주름선
+      }
     }
   } else if (c.slot === 'shoes') {
     shelf();
@@ -93,26 +119,74 @@ function itemParts(c) {
     const half = (rx, ry, rz) => new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(rx * k, ry * k, rz * k);
     for (const sx of [-1, 1]) {
       const x = sx * 0.11, y = 0.94, z = 0.12;
-      const up = (st === 'maryjane' ? 0.026 : 0.032) * k; // 갑피 높이
-      P.push(paint(new THREE.SphereGeometry(1, 18, 8).scale(0.043 * k, (st === 'sandals' ? 0.012 : 0.008) * k, 0.068 * k).translate(x, y + 0.012, z), st === 'sandals' ? 0xd9b48a : st === 'sneaker' ? 0xf7f3ea : dk));
-      P.push(paint(half(0.041, up / k, 0.065).translate(x, y + 0.02, z), st === 'sandals' ? 0xffd9bd : col));
-      const strap = (dz, c2) => { // 발등을 가로지르는 반원 끈
-        const r = 0.041 * k * Math.sqrt(1 - (dz / (0.065 * k)) ** 2) + 0.004;
-        P.push(paint(new THREE.TorusGeometry(r, 0.012, 6, 18, Math.PI).scale(1, (up * Math.sqrt(1 - (dz / (0.065 * k)) ** 2) + 0.006) / r, 1).translate(x, y + 0.02, z + dz), c2));
+      const up = (st === 'maryjane' || st === 'loafer' || st === 'oxford' ? 0.026 : st === 'flats' ? 0.02 : st === 'fluffy' ? 0.036 : 0.032) * k; // 갑피 높이
+      const bare = st === 'sandals' || st === 'slide' || st === 'flipflop'; // 맨발이 보이는 신발
+      const soleC = st === 'sandals' ? 0xd9b48a : st === 'sneaker' ? 0xf7f3ea : st === 'flipflop' ? col : st === 'slide' || st === 'fluffy' ? new THREE.Color(L.shoes).multiplyScalar(0.8).getHex() : dk;
+      P.push(paint(new THREE.SphereGeometry(1, 18, 8).scale(0.043 * k, (st === 'sandals' || st === 'slide' ? 0.012 : 0.008) * k, 0.068 * k).translate(x, y + 0.012, z), soleC));
+      P.push(paint(half(0.041, up / k, 0.065).translate(x, y + 0.02, z), bare ? 0xffd9bd : col));
+      const strap = (dz, c2, t = 0.012, out = 0) => { // 발등을 가로지르는 반원 끈 (t 굵기, out 더 띄우기)
+        const r = 0.041 * k * Math.sqrt(1 - (dz / (0.065 * k)) ** 2) + 0.004 + out;
+        P.push(paint(new THREE.TorusGeometry(r, t, 6, 18, Math.PI).scale(1, (up * Math.sqrt(1 - (dz / (0.065 * k)) ** 2) + 0.006 + out) / r, 1).translate(x, y + 0.02, z + dz), c2));
       };
+      // 갑피 위 (dx, dz) 자리 높이 (+ lift)
+      const top = (dx, dz, lift = 0) => y + 0.02 + up * Math.sqrt(Math.max(0, 1 - (dx / (0.041 * k)) ** 2 - (dz / (0.065 * k)) ** 2)) + lift;
+      const ac = L.shoeAccent ? hex(L.shoeAccent) : 0xffffff;
       if (st === 'sneaker') {
         P.push(paint(half(0.033, 0.02, 0.026).translate(x, y + 0.02, z + 0.046 * k), 0xf7f3ea)); // 흰 앞코
         for (let i = 0; i < 3; i++) P.push(box(0.05, 0.01, 0.014, x, y + 0.02 + up * (0.93 - i * 0.05), z + (0.004 + i * 0.013) * k, 0xffffff)); // 끈
-      } else if (st === 'boots' || st === 'rain') {
-        const h = (st === 'rain' ? 0.13 : 0.06) * k;
+      } else if (st === 'boots' || st === 'rain' || st === 'rainshort' || st === 'longboots' || st === 'chelsea') {
+        const h = (st === 'rain' ? 0.13 : st === 'rainshort' ? 0.055 : st === 'longboots' ? 0.24 : 0.06) * k;
+        if (st === 'chelsea') { // 옆 고무 밴드 + 뒤 당김 고리
+          P.push(box(0.012, h * 0.7, 0.05, x + sx * 0.046 * k, y + 0.02 + h * 0.55, z - 0.018 * k, 0x2b2b33));
+          P.push(box(0.03, 0.04, 0.012, x, y + 0.03 + h, z - 0.062 * k, dk));
+        }
         P.push(cyl(0.045 * k, h, x, y + 0.02 + h / 2, z - 0.018 * k, col, 0.043 * k, 16));
         P.push(cyl(0.039 * k, 0.012, x, y + 0.02 + h, z - 0.018 * k, dk, 0.039 * k, 16)); // 안쪽이 보이는 입구
-        if (st === 'rain') P.push(paint(new THREE.TorusGeometry(0.045 * k, 0.008, 6, 20).rotateX(Math.PI / 2).translate(x, y + 0.02 + h, z - 0.018 * k), new THREE.Color(L.shoes).multiplyScalar(1.2).getHex()));
-        else P.push(paint(new THREE.TorusGeometry(0.046 * k, 0.008, 6, 20).rotateX(Math.PI / 2).translate(x, y + 0.02 + h * 0.6, z - 0.018 * k), dk));
+        if (st === 'rain' || st === 'rainshort') {
+          P.push(paint(new THREE.TorusGeometry(0.045 * k, 0.008, 6, 20).rotateX(Math.PI / 2).translate(x, y + 0.02 + h, z - 0.018 * k), new THREE.Color(L.shoes).multiplyScalar(1.2).getHex()));
+          // 장화 무늬: 물방울은 목 앞에 점 · 줄무늬는 가로 띠 · 체크는 가로·세로 띠 · 개구리는 앞코에 눈 두 개
+          const zf = z - 0.018 * k, rr = 0.045 * k;
+          if (L.shoePattern === 'dot') for (let j = 0; j < 6; j++) { const a = -0.7 + (j % 3) * 0.7, yy = y + 0.04 + (Math.floor(j / 3) + 0.5) * h / 2.2 + (j % 2) * 0.01; P.push(ball(0.012, x + Math.sin(a) * rr, yy, zf + Math.cos(a) * rr, ac)); }
+          if (L.shoePattern === 'stripe' || L.shoePattern === 'check') for (let j = 1; j < (st === 'rain' ? 4 : 2) + 1; j++) P.push(cyl(rr + 0.003, 0.014, x, y + 0.02 + j * h / (st === 'rain' ? 4.5 : 2.6), zf, ac, rr + 0.003, 16));
+          if (L.shoePattern === 'check') for (const a of [-0.5, 0.5]) P.push(box(0.014, h * 0.9, 0.01, x + Math.sin(a) * (rr + 0.002), y + 0.02 + h / 2, zf + Math.cos(a) * (rr + 0.002), ac));
+          if (L.shoePattern === 'frog') for (const ex of [-0.016, 0.016]) P.push(ball(0.022, x + ex * k, top(ex * k, 0.03 * k, 0.012), z + 0.03 * k, 0xffffff), ball(0.01, x + ex * k, top(ex * k, 0.03 * k, 0.016), z + 0.03 * k + 0.018, 0x1e1e24));
+        } else P.push(paint(new THREE.TorusGeometry(0.046 * k, 0.008, 6, 20).rotateX(Math.PI / 2).translate(x, y + 0.02 + h * 0.6, z - 0.018 * k), dk));
       } else if (st === 'maryjane') {
         P.push(paint(new THREE.CircleGeometry(0.03 * k, 16).scale(1, 1.3, 1).rotateX(-Math.PI / 2).translate(x, y + 0.021 + up * 0.75, z - 0.02 * k), dk)); // 신는 입구
         strap(0.012 * k, col);
         P.push(ball(0.012, x + sx * 0.04 * k, y + 0.02 + up * 0.6, z + 0.012 * k, 0xf2c94c));
+      } else if (st === 'loafer') { // 발등 짙은 띠 + 동전 홈
+        P.push(paint(new THREE.CircleGeometry(0.03 * k, 16).scale(1, 1.3, 1).rotateX(-Math.PI / 2).translate(x, y + 0.021 + up * 0.75, z - 0.02 * k), 0xffd3b4));
+        strap(0.012 * k, dk);
+        P.push(box(0.04, 0.012, 0.014, x, y + 0.03 + up * 0.97, z + 0.012 * k, 0x2b2b33));
+      } else if (st === 'oxford') { // 덧댄 앞코(투톤 배색) + 끈
+        const ac = L.shoeAccent ? hex(L.shoeAccent) : dk;
+        P.push(paint(half(0.034, 0.02, 0.027).translate(x, y + 0.018, z + 0.046 * k), ac));
+        for (let i = 0; i < 3; i++) P.push(box(0.05, 0.01, 0.012, x, y + 0.02 + up * (0.95 - i * 0.06), z + (-0.004 + i * 0.012) * k, L.shoeAccent ? ac : dk));
+      } else if (st === 'flats') { // 드러난 발등 + 앞 리본
+        P.push(paint(half(0.029, 0.012, 0.034).translate(x, y + 0.02 + up * 0.55, z - 0.01 * k), 0xffd3b4));
+        const bc = L.shoeAccent ? hex(L.shoeAccent) : dk;
+        for (const bx of [-1, 1]) P.push(ball(0.018, x + bx * 0.02, y + 0.02 + up * 0.75, z + 0.026 * k, bc));
+      } else if (st === 'slide') { // 넓은 띠 하나 + 세 줄
+        for (const dz of [-0.016, -0.008, 0, 0.008, 0.016]) strap((0.022 + dz) * k, col);
+        for (const dz of [-0.011, 0, 0.011]) strap((0.022 + dz) * k, ac, 0.006, 0.01);
+      } else if (st === 'flipflop') { // 엄지 사이에서 양옆으로 내려가는 V 끈
+        for (const s2 of [-1, 1]) {
+          const pts = [];
+          for (let i = 0; i <= 8; i++) { const t = i / 8, dx = s2 * 0.042 * k * Math.sin(t * Math.PI / 2), dz = (0.048 - 0.04 * t) * k; pts.push(new THREE.Vector3(x + dx, top(dx, dz, 0.004), z + dz)); }
+          P.push(paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, 0.01, 6, false), ac));
+        }
+      } else if (st === 'fluffy') { // 털 테두리 + 동물 귀·눈
+        const fur = L.shoeAccent ? ac : new THREE.Color(L.shoes).lerp(new THREE.Color(0xffffff), 0.45).getHex();
+        P.push(paint(new THREE.TorusGeometry(0.03 * k, 0.016, 6, 18).rotateX(Math.PI / 2).scale(1, 1, 1.2).translate(x, y + 0.02 + up * 0.8, z - 0.022 * k), fur));
+        if (L.shoePattern === 'bunny' || L.shoePattern === 'bear') {
+          for (const ex of [-1, 1]) {
+            P.push(ball(0.008, x + ex * 0.014 * k, top(ex * 0.014 * k, 0.05 * k, 0.002), z + 0.05 * k, 0x2b2226));
+            if (L.shoePattern === 'bunny') P.push(paint(new THREE.SphereGeometry(1, 10, 8).scale(0.018, 0.055, 0.012).rotateX(-0.6).rotateZ(-ex * 0.3).translate(x + ex * 0.03, top(0, 0.025 * k, 0.04), z + 0.02 * k), col));
+            else P.push(ball(0.022, x + ex * 0.055, top(ex * 0.055, 0.025 * k, 0.01), z + 0.025 * k, col));
+          }
+          P.push(ball(0.009, x, top(0, 0.06 * k, 0.004), z + 0.06 * k, L.shoePattern === 'bear' ? 0x2b2226 : 0xf28aa0));
+        }
       } else { // sandals
         strap(0.032 * k, col);
         strap(-0.006 * k, col);
@@ -121,16 +195,69 @@ function itemParts(c) {
   } else if (c.slot === 'hat') {
     const h = hex(L.hatColor);
     P.push(cyl(0.02, 0.12, 0, 1.3, 0.05, 0xc08c52).rotateX(Math.PI / 2).translate(0, 0, 0)); // 벽 못
+    if (['straw', 'boater', 'bucket', 'floppy', 'beret'].includes(L.hat)) {
+      // 벽에 건 챙모자·베레모: 몸통 + 띠 + 챙을 만들어 방 쪽으로 기울여 건다 (윗면이 보이게)
+      const b = L.hatBand ? hex(L.hatBand) : null;
+      const H = [];
+      if (L.hat === 'beret') {
+        H.push(paint(new THREE.SphereGeometry(0.2, 18, 8).scale(1, 0.32, 1), h), cyl(0.15, 0.03, 0, -0.04, 0, new THREE.Color(L.hatColor).multiplyScalar(0.85).getHex(), 0.15, 18), cyl(0.01, 0.04, 0.02, 0.07, 0, h));
+      } else {
+        const brimR = { straw: 0.3, boater: 0.24, bucket: 0.22, floppy: 0.3 }[L.hat];
+        const r = L.hat === 'bucket' ? 0.135 : 0.14;
+        // 챙: 버킷햇은 아래로 퍼진 원뿔 띠, 나머지는 얇은 원판
+        H.push(L.hat === 'bucket' ? cyl(brimR, 0.05, 0, -0.025, 0, h, r + 0.01, 20) : cyl(brimR, 0.02, 0, 0, 0, h, brimR, 20));
+        if (L.hat === 'straw') H.push(paint(new THREE.SphereGeometry(r, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.95, 1), h));
+        else H.push(cyl(r, L.hat === 'boater' ? 0.11 : 0.13, 0, L.hat === 'boater' ? 0.055 : 0.065, 0, h, L.hat === 'bucket' ? r * 0.86 : r * 0.95, 18));
+        if (L.hat === 'floppy') H.push(box(0.05, 0.03, 0.26, 0, 0.125, 0, new THREE.Color(L.hatColor).multiplyScalar(0.8).getHex())); // 윗면 눌린 골
+        if (b && L.hat !== 'bucket') H.push(cyl(r + 0.006, 0.035, 0, 0.028, 0, b, r + 0.006, 18));
+        if (b && L.hat === 'straw') for (const sx of [-1, 1]) H.push(ball(0.035, sx * 0.04, 0.03, r + 0.01, b)); // 앞쪽 리본
+        if (b && L.hat === 'bucket') for (const y of [0.03, 0.08]) H.push(cyl(r * (1 - y / 0.13 * 0.14) + 0.004, 0.012, 0, y, 0, b, r * (1 - y / 0.13 * 0.14) + 0.004, 18)); // 체크 선 (가로 두 줄)
+      }
+      for (const g of H) P.push(g.rotateX(0.75).translate(0, 1.26, 0.16));
+      return P;
+    }
     P.push(paint(new THREE.SphereGeometry(0.16, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 1.24, 0.12), h));
     if (L.hat === 'beanie') P.push(box(0.33, 0.06, 0.33, 0, 1.25, 0.12, h), ball(0.05, 0, 1.42, 0.12, 0xfffaf2));
-    else P.push(box(0.2, 0.02, 0.16, 0, 1.25, 0.28, h));
+    else if (L.hat === 'cat') { // 뾰족 귀 (안쪽 분홍)
+      P.push(box(0.33, 0.06, 0.33, 0, 1.25, 0.12, h));
+      for (const sx of [-1, 1]) P.push(paint(new THREE.ConeGeometry(0.06, 0.12, 4).rotateY(Math.PI / 4).scale(1, 1, 0.5).translate(sx * 0.1, 1.42, 0.12), h), paint(new THREE.ConeGeometry(0.035, 0.07, 4).rotateY(Math.PI / 4).scale(1, 1, 0.4).translate(sx * 0.1, 1.41, 0.14), 0xf6a5b5));
+    } else P.push(box(0.2, 0.02, 0.16, 0, 1.25, 0.28, h));
+  } else if (c.slot === 'legs') {
+    // 스타킹: 허리 띠 + 두 다리 (발끝까지)
+    const t = hex(L.tights);
+    hanger();
+    P.push(box(0.26, 0.05, 0.05, 0, 1.45, 0.06, t));
+    for (const sx of [-1, 1]) P.push(cyl(0.045, 0.62, sx * 0.07, 1.12, 0.06, t, 0.06, 10), box(0.08, 0.05, 0.1, sx * 0.07, 0.8, 0.08, t));
   } else if (c.slot === 'waist') {
     shelf();
     L.plaid.forEach((p, k) => P.push(box(0.36, 0.05, 0.24, 0, 0.965 + k * 0.05, 0.12, hex(p)))); // 개어 놓은 체크 셔츠
   } else if (c.slot === 'glasses') {
     shelf();
-    for (const sx of [-1, 1]) P.push(paint(new THREE.TorusGeometry(0.06, 0.012, 6, 14).translate(sx * 0.08, 1.0, 0.12), 0x5a4a6a));
-    P.push(box(0.05, 0.012, 0.012, 0, 1.0, 0.12, 0x5a4a6a));
+    // 테 모양은 캐릭터 안경(villager.js GLASSES)과 같은 윤곽을 크게 · 선글라스는 렌즈를 렌즈 색으로 칠한다
+    const fc = L.glassesColor ? hex(L.glassesColor) : 0x5a4a6a;
+    const st = GLASSES[L.glassesStyle];
+    const lens = L.lensColor ? hex(L.lensColor) : null;
+    if (L.glassesStyle === 'sport') { // 두 눈을 덮는 한 장 렌즈 + 윗테
+      P.push(paint(new THREE.CylinderGeometry(0.5, 0.5, 0.1, 24, 1, true, -0.38, 0.76).translate(0, 1.0, 0.12 - 0.5 + 0.02), lens ?? 0x3a4250));
+      P.push(paint(new THREE.CylinderGeometry(0.502, 0.502, 0.016, 24, 1, true, -0.38, 0.76).translate(0, 1.05, 0.12 - 0.5 + 0.02), fc));
+      P.push(paint(new THREE.CircleGeometry(1, 10).scale(0.03, 0.012, 1).rotateZ(0.6).translate(-0.08, 1.02, 0.142), 0xffffff));
+    } else {
+      const k = 0.06 / (st?.a ?? 0.054); // 캐릭터 안경보다 조금 크게
+      for (const sx of [-1, 1]) {
+        if (st) {
+          const out = glassesOutline(st, 40);
+          const pts = out.map((v) => new THREE.Vector3(v.x * k, v.y * k, 0));
+          const path = st.open ? [...pts.slice(-2), ...pts.slice(0, out.length / 2 + 3)] : pts;
+          P.push(paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path, !st.open), 48, Math.max(0.008, st.tube * 2.2), 6, !st.open).translate(sx * 0.08, 1.0, 0.12), fc));
+          if (lens) P.push(paint(new THREE.ShapeGeometry(new THREE.Shape(out.map((v) => v.clone().multiplyScalar(k))), 8).translate(sx * 0.08, 1.0, 0.115), lens));
+        } else {
+          P.push(paint(new THREE.TorusGeometry(0.06, 0.012, 6, 14).translate(sx * 0.08, 1.0, 0.12), fc));
+          if (lens) P.push(paint(new THREE.CircleGeometry(0.06, 16).translate(sx * 0.08, 1.0, 0.115), lens));
+        }
+        if (lens) P.push(paint(new THREE.CircleGeometry(1, 10).scale(0.016, 0.007, 1).rotateZ(0.6).translate(sx * 0.08 - 0.02, 1.02, 0.121), 0xffffff)); // 렌즈 빛
+      }
+      P.push(box(0.05, 0.012, 0.012, 0, 1.0 + (st?.heart ? 0.02 : 0), 0.12, fc));
+    }
   } else if (c.slot === 'backpack') {
     P.push(cyl(0.02, 0.1, 0, 1.55, 0.05, 0xc08c52));
     P.push(box(0.3, 0.36, 0.14, 0, 1.25, 0.1, 0xf0a848), box(0.3, 0.14, 0.15, 0, 1.36, 0.105, 0xd98a35), box(0.06, 0.04, 0.02, 0, 1.29, 0.18, 0xfff3dc));
@@ -145,7 +272,7 @@ function itemParts(c) {
 
 // 마네킹: 얼굴·머리카락 없는 크림색 인형 몸에 그 옷만 입힌 캐릭터 (이름표 = 옷 이름 · 값). 움직이지 않는다 (숨 쉬기·고개 까딱도 없이)
 const DOLL = { skin: '#fff4e6', hair: 'none', eyeStyle: 'none', mouthStyle: 'none', noseStyle: 'none', top: '#fffaf2', shoes: '#f3e6d4', bottomColor: '#f3e6d4', plaid: null }; // 얼굴·머리카락 없는 동그란 크림색 인형
-const dollLook = (c) => wearLook({ ...DOLL, base: c.look.bottom === 'skirt' ? 'girl' : 'boy', crown: false }, c.slot, c);
+const dollLook = (c) => wearLook({ ...DOLL, base: c.look.bottom === 'skirt' || c.look.outfit === 'dress' || c.slot === 'legs' ? 'girl' : 'boy', crown: false }, c.slot, c); // 치마·원피스·스타킹은 여자 인형
 
 // 피팅룸 커튼: 걷힌 것 (왼쪽에 주름 다섯) · 닫힌 것 (입구 전체를 가린 주름). 줄무늬 빨강·하양
 function curtainGeometry(closed) {
@@ -244,10 +371,10 @@ export function createClothesView(scene) {
 // ── 옷 창 ──
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const dot = (c) => {
-  const col = c.look.top ?? c.look.bottomColor ?? c.look.shoes ?? c.look.hatColor ?? c.look.plaid?.[0] ?? null;
+  const col = c.look.top ?? c.look.bottomColor ?? c.look.shoes ?? c.look.hatColor ?? c.look.tights ?? c.look.plaid?.[0] ?? null;
   return col ? `<span class="salon-dot" style="background:${esc(col)}"></span>` : '';
 };
-const ICON = { top: '👕', bottom: '👖', shoes: '👟', hat: '🧢', waist: '🧣', glasses: '👓', backpack: '🎒', crown: '👑' };
+const ICON = { top: '👕', bottom: '👖', legs: '🧦', shoes: '👟', hat: '🧢', waist: '🧣', glasses: '👓', backpack: '🎒', crown: '👑' };
 const row = (c, buttons) => `<div class="cloth-row"><span>${ICON[c.slot]} ${dot(c)} <b>${esc(c.name)}</b> <small>${fmtC(c.price)}</small></span><span class="btns">${buttons}</span></div>`;
 
 // 마네킹 앞 (X): 그 옷 하나 · 사기 (피팅룸에서 입어 볼 수 있다고 알려 줌)

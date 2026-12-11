@@ -1544,11 +1544,11 @@ export const byteToAngle = (b) => (b / 256) * Math.PI * 2;
 export const LOOK_BASES = ['boy', 'girl'];
 export const LOOK_HAIRS = ['side', 'bob', 'pony', 'twin', 'bun', 'long', 'curly', 'twoblock', 'bowl', 'half', 'spiky', 'zigzag', 'hime', 'pigtail', 'wave', 'calm', 'longwave', 'neat', 'mushroom', 'lift', 'topbun', 'lowtails', 'sidebuns', 'sidebob', 'centerpart', 'pompadour'];
 // 'base'(맨몸)는 아이들이 들어오는 동안 일단 숨김: 빼 두면 이미 고른 학생도 서버가 걸러 기본 티로 보인다 (다시 열 때 넣기)
-export const LOOK_OUTFITS = ['tee', 'street', 'hoodie', 'track', 'layered'];
-export const LOOK_HATS = ['none', 'beanie', 'cap'];
+export const LOOK_OUTFITS = ['tee', 'street', 'hoodie', 'track', 'layered', 'sweat', 'shirt', 'dress', 'raincoat'];
+export const LOOK_HATS = ['none', 'beanie', 'cap', 'cat', 'straw', 'boater', 'bucket', 'beret', 'floppy'];
 // 눈·코·입 모양 이름 (client/src/villager 의 EYE_STYLES·NOSE_STYLES·MOUTH_STYLES 와 같아야 한다)
-export const LOOK_EYES = ['basic', 'shine', 'lash', 'sleepy', 'dot', 'bean', 'smile', 'star', 'heart', 'twotone'];
-export const LOOK_NOSES = ['classic', 'bead', 'button', 'big', 'tri', 'block', 'pointy', 'hook', 'nostril'];
+export const LOOK_EYES = ['basic', 'shine', 'sleepy', 'dot', 'bean', 'smile', 'star', 'heart', 'twotone'];
+export const LOOK_NOSES = ['classic', 'bead', 'button', 'big', 'tri', 'block', 'pointy', 'hook'];
 export const LOOK_MOUTHS = ['classic', 'small', 'wide', 'cat', 'wavy', 'flat', 'open', 'tri', 'teeth', 'fang', 'tongue', 'kiss'];
 const HEX = /^#[0-9a-f]{6}$/i;
 // 머리색은 한 색 '#rrggbb' 또는 투톤 '#뿌리색/#끝색'
@@ -1559,10 +1559,19 @@ const LOOK_RULES = {
   outfit: (v) => LOOK_OUTFITS.includes(v), hat: (v) => LOOK_HATS.includes(v),
   eyeStyle: (v) => LOOK_EYES.includes(v), noseStyle: (v) => LOOK_NOSES.includes(v), mouthStyle: (v) => LOOK_MOUTHS.includes(v),
   hairColor: (v) => HAIR_HEX.test(v), top: (v) => HEX.test(v), skin: (v) => HEX.test(v),
-  glasses: (v) => typeof v === 'boolean', crown: (v) => typeof v === 'boolean', backpack: (v) => typeof v === 'boolean',
+  glasses: (v) => typeof v === 'boolean',
+  // 안경 모양 · 테 색 · 선글라스 렌즈 색 (client/src/villager/villager.js GLASSES)
+  glassesStyle: (v) => ['square', 'half', 'thin', 'big', 'heart', 'sport'].includes(v), glassesColor: (v) => HEX.test(v), lensColor: (v) => HEX.test(v),
+  crown: (v) => typeof v === 'boolean', backpack: (v) => typeof v === 'boolean',
   // 옷가게 옷 (shared/clothes.js): 배색 · 카라 · 하의 종류·색 · 신발 · 모자 색 · 허리에 묶은 체크 셔츠 세 가지 색
   accent: (v) => HEX.test(v), collar: (v) => HEX.test(v), bottom: (v) => ['shorts', 'skirt', 'pants'].includes(v), bottomColor: (v) => HEX.test(v),
-  bottomSet: (v) => v === true, shoes: (v) => HEX.test(v), shoeStyle: (v) => ['sneaker', 'boots', 'rain', 'maryjane', 'sandals'].includes(v), hatColor: (v) => HEX.test(v), print: (v) => v === 'snowman', plaid: (v) => v === null || (Array.isArray(v) && v.length === 3 && v.every((c) => HEX.test(c))),
+  bottomSet: (v) => v === true, shoes: (v) => HEX.test(v), shoeStyle: (v) => ['sneaker', 'boots', 'rain', 'maryjane', 'sandals', 'longboots', 'loafer', 'oxford', 'flats', 'chelsea', 'slide', 'flipflop', 'fluffy', 'rainshort'].includes(v), hatColor: (v) => HEX.test(v), print: (v) => v === 'snowman',
+  // 구두 배색 (투톤 옥스퍼드 · 플랫 리본) · 모자 띠 색 (밀짚·보터·플로피 리본, 버킷햇 체크 선)
+  shoeAccent: (v) => HEX.test(v), shoePattern: (v) => ['dot', 'check', 'stripe', 'frog', 'bunny', 'bear'].includes(v), hatBand: (v) => HEX.test(v),
+  // 옷 무늬 (줄무늬·물방울·꽃무늬·옆줄) · 하의 모양 (청바지·찢어진 청바지·슬랙스·트레이닝 바지·스키니진 · 테니스 치마·롱치마·체크 롱치마) · 스타킹 색
+  pattern: (v) => ['stripe', 'dot', 'floral', 'line'].includes(v),
+  bottomStyle: (v) => ['jeans', 'ripped', 'slacks', 'jogger', 'skinny', 'tennis', 'long', 'check'].includes(v), tights: (v) => HEX.test(v),
+  plaid: (v) => v === null || (Array.isArray(v) && v.length === 3 && v.every((c) => HEX.test(c))),
 };
 // 미용실 의자에서만 바꾸는 것: 머리 모양·머리색·눈·코·입 (꾸미기 창에는 없다)
 export const SALON_KEYS = ['hair', 'hairColor', 'eyeStyle', 'noseStyle', 'mouthStyle'];
@@ -1575,11 +1584,17 @@ export const SALON_QUIZ = [
   { q: '비밀이 하나 생겼다!', a: ['📢 참을 수 없어, 바로 말해', '🤫 아무도 몰라야 해'] }, // 앞머리: 이마 드러내기 · 내리기
   { q: '내가 동물이라면?', a: ['🐢 느릿느릿 거북이', '🐿️ 후다닥 다람쥐'] }, // 기분: 차분 · 톡톡
 ];
-// [길이][앞머리] → 잘 어울리는 머리 (조금 낮은 확률로 다른 것도 나온다)
-const QUIZ_HAIR = [
-  [['side', 'twoblock', 'spiky', 'neat', 'lift', 'centerpart', 'pompadour'], ['bowl', 'curly', 'zigzag', 'calm']], // 짧게: 이마 드러내기 · 내리기
-  [['pony', 'bun', 'half', 'long', 'wave', 'longwave'], ['bob', 'twin', 'hime', 'pigtail', 'mushroom', 'topbun', 'lowtails', 'sidebuns', 'sidebob']], // 길게: 이마 드러내기 · 내리기
-];
+// 남자(boy)·여자(girl) 머리를 따로: [길이][앞머리] → 잘 어울리는 머리 (조금 낮은 확률로 같은 쪽 다른 머리도 나온다)
+const QUIZ_HAIR = {
+  boy: [
+    [['twoblock', 'spiky', 'pompadour', 'side'], ['bowl', 'zigzag']], // 짧게: 이마 드러내기 · 내리기
+    [['neat', 'lift', 'centerpart'], ['calm', 'side']], // 조금 길게: 이마 드러내기 · 내리기
+  ],
+  girl: [
+    [['wave', 'sidebob', 'bun'], ['bob', 'mushroom', 'curly', 'pigtail', 'sidebuns', 'topbun']], // 짧게: 이마 드러내기 · 내리기
+    [['pony', 'half', 'long', 'longwave'], ['hime', 'twin', 'lowtails']], // 길게: 이마 드러내기 · 내리기
+  ],
+};
 // [느낌][기분] → 머리색 후보 (투톤은 '#뿌리색/#끝색')
 const QUIZ_COLOR = [
   [['#a65a2e', '#c99a5b', '#6b4a32', '#8a3b2e', '#3a2a22/#c99a5b'],
@@ -1588,15 +1603,16 @@ const QUIZ_COLOR = [
     ['#9aa1a8', '#9b86c9', '#6b8fc9', '#8fd0f0', '#86d6bf', '#d7dbe2', '#b48ee0', '#2f2622/#86d6bf', '#d7dbe2/#9b86c9']], // 차가움: 차분 · 톡톡
 ];
 // [기분] → 눈·입 후보 (차분 · 톡톡). 코는 아무거나
-const QUIZ_EYES = [['basic', 'sleepy', 'dot', 'bean', 'smile'], ['shine', 'lash', 'star', 'heart', 'twotone']];
+const QUIZ_EYES = [['basic', 'sleepy', 'dot', 'bean', 'smile'], ['shine', 'star', 'heart', 'twotone']];
 const QUIZ_MOUTH = [['classic', 'small', 'flat', 'wavy', 'kiss'], ['wide', 'cat', 'open', 'tri', 'teeth', 'fang', 'tongue']];
-// answers: 질문마다 0 또는 1. 맞지 않으면 null
-export function salonHair(answers, rand = Math.random) {
+// answers: 질문마다 0 또는 1. 맞지 않으면 null · base: 'boy' 또는 'girl' (그쪽 머리만 나온다)
+export function salonHair(answers, base = 'boy', rand = Math.random) {
   if (!Array.isArray(answers) || answers.length !== SALON_QUIZ.length || !answers.every((x) => x === 0 || x === 1)) return null;
   const [feel, len, bang, mood] = answers;
   const one = (list) => list[Math.floor(rand() * list.length)];
-  const fits = QUIZ_HAIR[len][bang];
-  const hair = rand() < 0.85 ? one(fits) : one(LOOK_HAIRS.filter((h) => !fits.includes(h)));
+  const table = QUIZ_HAIR[base] ?? QUIZ_HAIR.boy;
+  const fits = table[len][bang];
+  const hair = rand() < 0.85 ? one(fits) : one(table.flat(2).filter((h) => !fits.includes(h)));
   const colors = QUIZ_COLOR[feel][mood];
   return { hair, hairColor: one(colors), eyeStyle: one(QUIZ_EYES[mood]), noseStyle: one(LOOK_NOSES), mouthStyle: one(QUIZ_MOUTH[mood]) };
 }

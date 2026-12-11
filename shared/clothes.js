@@ -1,15 +1,16 @@
 // 옷가게 (서버·화면이 같이 쓴다): 옷 목록 · 오늘 진열된 옷 · 입기 (look 에 넣는 값)
 // 옷 하나 = 한 자리(slot)에 입는 것. 입으면 그 자리의 look 값들을 옷의 값으로 바꾸고, 벗으면 그 값들을 지워 기본 모습으로
-// 새 3D 모양 없이 캐릭터가 이미 가진 옷 모양(client/src/villager/villager.js OUTFITS·HATS·하의·신발·소품)과 색을 섞어 만든다
+// 캐릭터가 가진 옷 모양(client/src/villager/villager.js OUTFITS·HATS·하의·신발·소품)과 색을 섞어 만든다
 
 // 자리마다 바꾸는 look 값
 export const SLOTS = {
-  top: { name: '윗옷', keys: ['outfit', 'top', 'accent', 'collar', 'print'] },
-  bottom: { name: '하의', keys: ['bottom', 'bottomColor', 'bottomSet'] },
-  shoes: { name: '신발', keys: ['shoes', 'shoeStyle'] },
-  hat: { name: '모자', keys: ['hat', 'hatColor'] },
+  top: { name: '윗옷', keys: ['outfit', 'top', 'accent', 'collar', 'print', 'pattern'] },
+  bottom: { name: '하의', keys: ['bottom', 'bottomColor', 'bottomSet', 'bottomStyle'] },
+  legs: { name: '스타킹', keys: ['tights'] },
+  shoes: { name: '신발', keys: ['shoes', 'shoeStyle', 'shoeAccent', 'shoePattern'] },
+  hat: { name: '모자', keys: ['hat', 'hatColor', 'hatBand'] },
   waist: { name: '허리 셔츠', keys: ['plaid'] },
-  glasses: { name: '안경', keys: ['glasses'] },
+  glasses: { name: '안경', keys: ['glasses', 'glassesStyle', 'glassesColor', 'lensColor'] },
   backpack: { name: '가방', keys: ['backpack'] },
   crown: { name: '왕관', keys: ['crown'] },
 };
@@ -41,20 +42,103 @@ pick(['하얀', '하늘색', '분홍', '노란', '민트', '라벤더']).forEach
 for (const [kind, label, price] of [['shorts', '반바지', 80], ['skirt', '치마', 110], ['pants', '긴바지', 120]]) {
   pick(['남색', '검은', '베이지', '하얀', '갈색', '분홍', '하늘색', '초록']).forEach(([n, c], i) => add(`${kind}${i}`, 'bottom', `${n} ${label}`, price, { bottom: kind, bottomColor: c, bottomSet: true }));
 }
-// 신발: 운동화 · 앵클 부츠 · 장화 · 메리제인 구두 · 샌들 (모양은 client/src/villager/villager.js SHOE_STYLES)
+// 새 하의: 청바지 · 찢어진 청바지 · 슬랙스 · 트레이닝 바지 · 스키니진 (긴바지 모양 + bottomStyle 무늬) · 테니스 치마 · 롱치마 · 체크 롱치마
+const JEAN = [['진청', '#2c3e66'], ['중청', '#4a6a9c'], ['연청', '#8fb0d6']];
+const bot = (kind, style) => (c) => ({ bottom: kind, bottomColor: c, bottomSet: true, bottomStyle: style });
+JEAN.forEach(([n, c], i) => add(`jn${i}`, 'bottom', `${n} 청바지`, 150, bot('pants', 'jeans')(c)));
+[...JEAN.slice(1), ['검정', '#2b2b33']].forEach(([n, c], i) => add(`rj${i}`, 'bottom', `${n} 찢어진 청바지`, 170, bot('pants', 'ripped')(c)));
+[['검정', '#2b2b33'], ['베이지', '#d9c19b'], ['그레이', '#8d939a']].forEach(([n, c], i) => add(`sl${i}`, 'bottom', `${n} 슬랙스`, 160, bot('pants', 'slacks')(c)));
+const TRAIN = [['검정', '#2b2b33'], ['흰색', '#f7f4ec'], ['그레이', '#9aa1a8'], ['남색', '#2f3f6b']];
+TRAIN.forEach(([n, c], i) => add(`jg${i}`, 'bottom', `${n} 트레이닝 바지`, 130, bot('pants', 'jogger')(c)));
+[JEAN[0], JEAN[2], ['검정', '#2b2b33']].forEach(([n, c], i) => add(`sk${i}`, 'bottom', `${n} 스키니진`, 160, bot('pants', 'skinny')(c)));
+pick(['하얀', '분홍', '하늘색', '남색', '검은', '노란', '민트', '라벤더', '빨간', '초록']).forEach(([n, c], i) => add(`tn${i}`, 'bottom', `${n} 테니스 치마`, 130, bot('skirt', 'tennis')(c)));
+pick(['베이지', '검은', '남색', '하얀', '분홍', '갈색']).forEach(([n, c], i) => add(`ls${i}`, 'bottom', `${n} 롱치마`, 150, bot('skirt', 'long')(c)));
+[['빨강', '#c8443c'], ['초록', '#3f7a4c'], ['남색', '#2f3f6b'], ['갈색', '#8a5a3c']].forEach(([n, c], i) => add(`lc${i}`, 'bottom', `${n} 체크 롱치마`, 170, bot('skirt', 'check')(c)));
+// 새 윗옷: 트레이닝 상의(트랙 집업 + 소매 옆줄) · 줄무늬 티 · 맨투맨 · 셔츠 · 원피스(단정 · 꽃무늬 · 물방울 프릴) · 우비
+TRAIN.forEach(([n, c], i) => add(`tt${i}`, 'top', `${n} 트레이닝 상의`, 170, { outfit: 'track', top: c, accent: n === '흰색' ? '#2f3f6b' : '#f7f4ec', pattern: 'line' }));
+[['하양·남색', '하얀', '남색'], ['하양·빨강', '하얀', '빨간'], ['노랑·하양', '노란', '하얀'], ['민트·하양', '민트', '하얀'], ['검정·하양', '검은', '하얀'], ['분홍·하양', '분홍', '하얀']]
+  .forEach(([n, t, a], i) => add(`sp${i}`, 'top', `${n} 줄무늬 티`, 110, { outfit: 'tee', top: C[t], accent: C[a], pattern: 'stripe' }));
+pick(['회색', '남색', '검은', '하늘색', '베이지', '라벤더', '초록', '분홍']).forEach(([n, c], i) => add(`mt${i}`, 'top', `${n} 맨투맨`, 170, { outfit: 'sweat', top: c }));
+pick(['하얀', '하늘색', '분홍', '노란', '민트', '라벤더', '회색', '남색', '검은', '베이지']).forEach(([n, c], i) => add(`bs${i}`, 'top', `${n} 셔츠`, 160, { outfit: 'shirt', top: c }));
+pick(['남색', '하늘색', '분홍', '검은', '라벤더']).forEach(([n, c], i) => add(`dr${i}`, 'top', `${n} 단정 원피스`, 250, { outfit: 'dress', top: c, collar: '#fffaf2' }));
+[['하얀', '분홍'], ['분홍', '하얀'], ['하늘색', '노란'], ['노란', '빨간']].forEach(([n, a], i) => add(`df${i}`, 'top', `${n} 꽃무늬 원피스`, 280, { outfit: 'dress', top: C[n], accent: C[a], pattern: 'floral' }));
+[['빨간', '하얀'], ['노란', '검은'], ['보라', '노란'], ['하늘색', '분홍']].forEach(([n, a], i) => add(`dp${i}`, 'top', `${n} 물방울 프릴 원피스`, 300, { outfit: 'dress', top: C[n], accent: C[a], pattern: 'dot' }));
+pick(['노란', '빨간', '초록']).forEach(([n, c], i) => add(`rc${i}`, 'top', `${n} 우비`, 220, { outfit: 'raincoat', top: c }));
+[['노란', '하얀'], ['하늘색', '하얀'], ['분홍', '하얀']].forEach(([n, a], i) => add(`rd${i}`, 'top', `${n} 물방울 우비`, 240, { outfit: 'raincoat', top: C[n], accent: C[a], pattern: 'dot' }));
+[['민트', '#bfeadc'], ['라벤더', '#ddd2f7'], ['분홍', '#f9c6d3'], ['하늘색', '#bfe3f7']].forEach(([n, c], i) => add(`rp${i}`, 'top', `파스텔 ${n} 우비`, 230, { outfit: 'raincoat', top: c }));
+// 신발: 운동화 · 앵클 부츠 · 장화 · 메리제인 구두 · 샌들 · 롱부츠 · 구두 (모양은 client/src/villager/villager.js SHOE_STYLES)
 pick(['빨간', '노란', '초록', '하늘색', '파란', '보라', '분홍', '하얀', '검은', '갈색']).forEach(([n, c], i) => add(`sh${i}`, 'shoes', `${n} 운동화`, 90, { shoes: c, shoeStyle: 'sneaker' }));
 pick(['갈색', '검은', '베이지', '회색']).forEach(([n, c], i) => add(`bt${i}`, 'shoes', `${n} 앵클 부츠`, 150, { shoes: c, shoeStyle: 'boots' }));
 pick(['노란', '빨간', '초록', '하늘색', '분홍']).forEach(([n, c], i) => add(`rb${i}`, 'shoes', `${n} 장화`, 130, { shoes: c, shoeStyle: 'rain' }));
 pick(['검은', '빨간', '분홍', '하얀', '남색']).forEach(([n, c], i) => add(`mj${i}`, 'shoes', `${n} 메리제인 구두`, 140, { shoes: c, shoeStyle: 'maryjane' }));
 pick(['갈색', '하늘색', '분홍', '하얀']).forEach(([n, c], i) => add(`sd${i}`, 'shoes', `${n} 샌들`, 100, { shoes: c, shoeStyle: 'sandals' }));
+pick(['검은', '갈색', '하얀', '빨간', '베이지']).forEach(([n, c], i) => add(`lb${i}`, 'shoes', `${n} 롱부츠`, 220, { shoes: c, shoeStyle: 'longboots' }));
+// 구두: 로퍼 · 옥스퍼드 (shoeAccent = 투톤 배색 앞코·뒤축) · 발레 플랫 (shoeAccent = 리본 색) · 첼시 부츠
+[['갈색', '#8a5a3c'], ['검은', '#2b2b33'], ['버건디', '#7a2e3a'], ['남색', '#2f3f6b'], ['카멜', '#b9824f']].forEach(([n, c], i) => add(`lf${i}`, 'shoes', `${n} 로퍼`, 170, { shoes: c, shoeStyle: 'loafer' }));
+[['검은', '#2b2b33', null], ['갈색', '#7a4a30', null], ['흑백 투톤', '#f7f4ec', '#2b2b33'], ['갈색 투톤', '#efe3cc', '#7a4a30']]
+  .forEach(([n, c, a], i) => add(`ox${i}`, 'shoes', `${n} 옥스퍼드 구두`, a ? 220 : 190, a ? { shoes: c, shoeStyle: 'oxford', shoeAccent: a } : { shoes: c, shoeStyle: 'oxford' }));
+[['분홍', '#f4b4c4', '#e27a94'], ['검은', '#2b2b33', '#f7f4ec'], ['하얀', '#f7f4ec', '#f28aa0'], ['빨간', '#d9443c', '#2b2b33'], ['베이지', '#e3cfae', '#8a5a3c']]
+  .forEach(([n, c, a], i) => add(`fl${i}`, 'shoes', `${n} 발레 플랫`, 150, { shoes: c, shoeStyle: 'flats', shoeAccent: a }));
+pick(['검은', '갈색', '베이지']).forEach(([n, c], i) => add(`cb${i}`, 'shoes', `${n} 첼시 부츠`, 200, { shoes: c, shoeStyle: 'chelsea' }));
+// 슬리퍼: 삼선 슬리퍼 (shoeAccent = 세 줄 색) · 쪼리 (shoeAccent = 끈 색) · 털 슬리퍼 (shoePattern = 토끼·곰 얼굴)
+[['검은', '#2b2b33', '#f7f4ec'], ['하늘색', '#7ac8ff', '#f7f4ec'], ['남색', '#2f3f6b', '#f7f4ec'], ['하얀', '#f7f4ec', '#2b2b33'], ['분홍', '#f28aa0', '#f7f4ec'], ['초록', '#4f9a5a', '#f2d04b']]
+  .forEach(([n, c, a], i) => add(`ss${i}`, 'shoes', `${n} 삼선 슬리퍼`, 90, { shoes: c, shoeStyle: 'slide', shoeAccent: a }));
+[['노란', '#f2d04b', '#3d6fc4'], ['하늘색', '#7ac8ff', '#f7f4ec'], ['분홍', '#f28aa0', '#f7f4ec'], ['연두', '#9bd66f', '#e2574c'], ['주황', '#f29a4a', '#2b2b33']]
+  .forEach(([n, c, a], i) => add(`ff${i}`, 'shoes', `${n} 쪼리`, 80, { shoes: c, shoeStyle: 'flipflop', shoeAccent: a }));
+[['분홍', '#f4b4c4'], ['하얀', '#f4efe6'], ['회색', '#b7bcc4'], ['라벤더', '#cdbff0']].forEach(([n, c], i) => add(`fz${i}`, 'shoes', `${n} 털 슬리퍼`, 150, { shoes: c, shoeStyle: 'fluffy' }));
+[['하얀', '#f4efe6'], ['분홍', '#f4b4c4'], ['회색', '#b7bcc4']].forEach(([n, c], i) => add(`fb${i}`, 'shoes', `${n} 토끼 털 슬리퍼`, 190, { shoes: c, shoeStyle: 'fluffy', shoePattern: 'bunny' }));
+[['갈색', '#a87a56'], ['베이지', '#dcc4a0'], ['회색', '#9aa1a8']].forEach(([n, c], i) => add(`fr${i}`, 'shoes', `${n} 곰돌이 털 슬리퍼`, 190, { shoes: c, shoeStyle: 'fluffy', shoePattern: 'bear' }));
+// 장화 더: 무늬 장화 (shoePattern 물방울·체크·줄무늬, shoeAccent = 무늬 색) · 짧은 장화 · 개구리 장화
+const RAIN_PAT = { dot: '물방울', check: '체크', stripe: '줄무늬' };
+[['노란', '하얀', 'dot'], ['빨간', '하얀', 'dot'], ['남색', '노란', 'dot'], ['분홍', '하얀', 'dot'], ['빨간', '검은', 'check'], ['초록', '노란', 'check'], ['하늘색', '하얀', 'check'],
+  ['하얀', '남색', 'stripe'], ['노란', '검은', 'stripe'], ['민트', '하얀', 'stripe']]
+  .forEach(([n, a, p], i) => add(`rpt${i}`, 'shoes', `${RAIN_PAT[p]} ${n} 장화`, 170, { shoes: C[n], shoeStyle: 'rain', shoeAccent: C[a], shoePattern: p }));
+pick(['노란', '빨간', '하늘색', '검은', '라벤더', '민트']).forEach(([n, c], i) => add(`rs${i}`, 'shoes', `${n} 짧은 장화`, 120, { shoes: c, shoeStyle: 'rainshort' }));
+[['노란', '하얀', 'dot'], ['분홍', '하얀', 'dot'], ['남색', '빨간', 'check']]
+  .forEach(([n, a, p], i) => add(`rsp${i}`, 'shoes', `${RAIN_PAT[p]} ${n} 짧은 장화`, 150, { shoes: C[n], shoeStyle: 'rainshort', shoeAccent: C[a], shoePattern: p }));
+add('frog0', 'shoes', '개구리 초록 장화', 200, { shoes: '#6cc25a', shoeStyle: 'rain', shoePattern: 'frog' });
+add('frog1', 'shoes', '개구리 연두 짧은 장화', 180, { shoes: '#9bd66f', shoeStyle: 'rainshort', shoePattern: 'frog' });
 // 모자
 pick(['빨간', '노란', '초록', '남색', '분홍', '회색']).forEach(([n, c], i) => add(`bn${i}`, 'hat', `${n} 니트 비니`, 120, { hat: 'beanie', hatColor: c }));
 pick(['검은', '하얀', '파란', '빨간', '베이지', '라벤더']).forEach(([n, c], i) => add(`cp${i}`, 'hat', `${n} 볼캡`, 130, { hat: 'cap', hatColor: c }));
+pick(['검은', '하얀', '회색', '주황', '분홍']).forEach(([n, c], i) => add(`ct${i}`, 'hat', `${n} 고양이 탈`, 180, { hat: 'cat', hatColor: c }));
+// 여름 모자: 밀짚 챙모자 · 보터 햇 (hatColor = 밀짚 색, hatBand = 리본 띠 색) · 버킷햇 (hatBand 가 있으면 체크무늬 선) · 베레모 · 플로피 펠트 햇
+const STRAW = '#e9cf8c';
+pick(['하얀', '분홍', '남색', '검은', '하늘색']).forEach(([n, c], i) => add(`sw${i}`, 'hat', `${n} 리본 밀짚 챙모자`, 200, { hat: 'straw', hatColor: STRAW, hatBand: c }));
+[['검은 띠', STRAW, '#2b2b33'], ['남색 띠', STRAW, '#2f3f6b'], ['빨간 띠', STRAW, '#c8443c'], ['초록 띠', STRAW, '#3f7a4c'], ['하얀 띠', '#d8b878', '#f7f4ec'], ['갈색 띠', '#f3e2b4', '#7a4a30']]
+  .forEach(([n, c, b], i) => add(`bo${i}`, 'hat', `${n} 보터 햇`, 180, { hat: 'boater', hatColor: c, hatBand: b }));
+pick(['베이지', '검은', '하늘색', '연두', '라벤더']).forEach(([n, c], i) => add(`bk${i}`, 'hat', `${n} 버킷햇`, 140, { hat: 'bucket', hatColor: c }));
+[['갈색 체크', '#c9a27a', '#5a3a2a'], ['초록 체크', '#7da36a', '#f2d04b'], ['파랑 체크', '#7a9cd0', '#f7f4ec']]
+  .forEach(([n, c, b], i) => add(`bc${i}`, 'hat', `${n} 버킷햇`, 160, { hat: 'bucket', hatColor: c, hatBand: b }));
+[['빨간', '#c8443c'], ['검은', '#2b2b33'], ['남색', '#2f3f6b'], ['베이지', '#d9c19b'], ['분홍', '#f2a0b4'], ['겨자색', '#c9a23a']].forEach(([n, c], i) => add(`br${i}`, 'hat', `${n} 베레모`, 150, { hat: 'beret', hatColor: c }));
+[['검은', '#2b2b33', '#8a5a3c'], ['갈색', '#5a3f2e', '#2b2b33'], ['베이지', '#d9c19b', '#5a3f2e']].forEach(([n, c, b], i) => add(`fp${i}`, 'hat', `${n} 플로피 펠트 햇`, 250, { hat: 'floppy', hatColor: c, hatBand: b }));
+// 스타킹 (치마·반바지 아래 맨다리를 그 색으로)
+[['검정', '#2b2b33'], ['하양', '#f7f4ec'], ['살구색', '#e8c4a6'], ['분홍', '#f4b4c4'], ['회색', '#8d939a'], ['남색', '#2f3f6b']]
+  .forEach(([n, c], i) => add(`tg${i}`, 'legs', `${n} 스타킹`, 90, { tights: c }));
 // 허리에 묶는 체크 셔츠 (세 가지 색 체크)
 [['노랑 체크', ['#e7b74a', '#b9502f', '#3a2a22']], ['빨강 체크', ['#e2574c', '#2b2b33', '#f7f4ec']], ['파랑 체크', ['#3d6fc4', '#f7f4ec', '#2f3f6b']], ['초록 체크', ['#4f9a5a', '#2b2b33', '#f2d04b']]]
   .forEach(([n, p], i) => add(`pl${i}`, 'waist', `${n} 허리 셔츠`, 160, { plaid: p }));
 // 소품
 add('gl0', 'glasses', '동그란 안경', 150, { glasses: true });
+// 안경 더: glassesStyle (없으면 둥근 테) · glassesColor = 테 색 · lensColor = 선글라스 렌즈 색
+const glass = (style, frame, lens) => ({ glasses: true, ...(style ? { glassesStyle: style } : {}), glassesColor: frame, ...(lens ? { lensColor: lens } : {}) });
+[['검은', '#2b2b33'], ['갈색', '#6b4a32'], ['빨간', '#c8443c'], ['남색', '#2f3f6b'], ['투명 분홍', '#f2a8bc']].forEach(([n, c], i) => add(`gsq${i}`, 'glasses', `${n} 네모 뿔테 안경`, 160, glass('square', c)));
+[['검은', '#2b2b33'], ['갈색', '#6b4a32']].forEach(([n, c], i) => add(`ghf${i}`, 'glasses', `${n} 반무테 안경`, 170, glass('half', c)));
+[['금테', '#d4a83a'], ['은테', '#c4c9d0']].forEach(([n, c], i) => add(`gth${i}`, 'glasses', `얇은 ${n} 안경`, 180, glass('thin', c)));
+[['검은', '#2b2b33'], ['노란', '#f2c43b'], ['하늘색', '#6fb8f0'], ['보라', '#8a6fd1']].forEach(([n, c], i) => add(`gbg${i}`, 'glasses', `${n} 동그란 큰 안경`, 160, glass('big', c)));
+[['빨간', '#e2574c'], ['분홍', '#f28aa0']].forEach(([n, c], i) => add(`ght${i}`, 'glasses', `${n} 하트 안경`, 200, glass('heart', c)));
+// 선글라스
+add('sg0', 'glasses', '검은 둥근 선글라스', 180, glass(null, '#2b2b33', '#26262e'));
+add('sg1', 'glasses', '금테 둥근 선글라스', 200, glass('thin', '#d4a83a', '#3a3026'));
+add('sg2', 'glasses', '검은 각진 선글라스', 190, glass('square', '#1f1f26', '#22222a'));
+add('sg3', 'glasses', '하얀 각진 선글라스', 190, glass('square', '#f4f1ea', '#2c3442'));
+add('sg4', 'glasses', '하트 핑크 선글라스', 220, glass('heart', '#f28aa0', '#e0558a'));
+add('sg5', 'glasses', '하트 빨간 선글라스', 220, glass('heart', '#c8443c', '#5a1a24'));
+add('sg6', 'glasses', '검은 스포츠 고글', 250, glass('sport', '#2b2b33', '#2a3240'));
+add('sg7', 'glasses', '보라 렌즈 스포츠 고글', 250, glass('sport', '#3d6fc4', '#7a4fd0'));
+add('sg8', 'glasses', '분홍 렌즈 선글라스', 210, glass('big', '#f7f4ec', '#e0558a'));
+add('sg9', 'glasses', '파란 렌즈 선글라스', 210, glass(null, '#c4c9d0', '#3a6fd0'));
+add('sg10', 'glasses', '노란 렌즈 선글라스', 210, glass('thin', '#d4a83a', '#e8b830'));
 add('bp0', 'backpack', '책가방', 200, { backpack: true });
 add('cr0', 'crown', '반짝 왕관', 800, { crown: true });
 // 눈사람 굿즈 옷 (shared/snow.js): 가게에서 팔지 않고 눈사람을 만들면 받는다. 가슴에 눈사람 그림 (print)
