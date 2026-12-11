@@ -1297,6 +1297,16 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       attackCool = Math.max(attackCool, sec);
       if ((mon.state === 'attack' && attackT >= 0 && attackT < STRIKE_AT) || skill?.active) stunLeft = Math.max(stunLeft, sec); // 스킬 예고도 그만큼 늦어짐
     },
+    // 패링 당함 (기사 방패 들기): 하던 공격·스킬이 끊기고 (ax, az) 쪽에서 튕겨 나 'hit' 동작으로 멈췄다가, sec 초 동안 새 공격을 못 한다. 다치지 않는다
+    parry(ax, az, sec) {
+      if (px === null || mon.state === 'gone' || mon.state === 'die' || mon.state === 'spawn') return;
+      if (skill?.active) skill.cancel();
+      attackT = -1;
+      attackCool = Math.max(attackCool, sec);
+      flinchGuard = 0;
+      this.shove(ax, az, 1);
+      mon.play('hit');
+    },
     // 맞음: (ax, az) 쪽에서 dmg(방어력까지 뺀 값)만큼 맞는다
     takeHit(ax, az, dmg, byMe) {
       // 버팀: 공격하는 중이거나 방금 움찔한 뒤(FLINCH_GUARD 초)에는 맞아도 움찔하지 않고 하던 걸 계속한다

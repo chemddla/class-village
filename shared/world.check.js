@@ -208,6 +208,12 @@ import { inGale, SKILLS as SK, ANIM as AN } from './world.js';
 {
   assert.equal(SK.gale.job, 'thief');
   assert.equal(SK.gale.weapons.dagger, AN.GALE);
+  assert.equal(SK.guard.j2, 'knight');
+  assert.equal(SK.guard.weapons.knightSword, AN.GUARD_KNIGHT);
+  assert.ok(SK.guard.stun <= 1, '패링 멈춤은 서버가 1초까지만 전한다 (monHit st)');
+  assert.equal(SK.twinGale.j2, 'dual');
+  assert.equal(SK.twinGale.weapons.twinSword, AN.TWIN_GALE);
+  assert.ok(inGale(0, 0, 0, 0.85, -2, 4.5, SK.twinGale.width) && !inGale(0, 0, 0, 0.85, -2), 'X자 돌진베기는 질풍베기보다 조금 넓게');
   // 북쪽(+z)을 보고 (0,0)에서 다 달렸다
   assert.ok(inGale(0, 0, 0, 0, -2, 4.5)); // 지나온 길 한가운데
   assert.ok(inGale(0, 0, 0, 0.7, -4.6, 4.5)); // 출발점 바로 옆

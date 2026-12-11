@@ -19,6 +19,8 @@ function mirrorPose(P) {
 const flipX = (v) => v && [-v[0], v[1], v[2]];
 const mirrorAim = (a) => ({ ...a, arm: flipX(a.arm), pos: flipX(a.pos), dir: flipX(a.dir), pole: flipX(a.pole), roll: flipX(a.roll) });
 
+// 돌진베기 때(초): cross 두 칼을 X 자로 다 든 때 · move 앞으로 내달리는 동안 (main.js) · cut 오른칼이 다 벤 때 (= 다 달린 때)
+export const TWIN_RUSH = { cross: 0.1, move: [0.08, 0.4], cut: 0.4 };
 export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTIONS }) {
   // 두 팔 자세 하나: [어깨 rx, 어깨 rz(오른팔 기준, 왼팔은 부호를 뒤집음), 팔꿈치 rx, 손 rx]
   // 손 rx: 주먹 속 칼이 몸 앞 면에서 도는 각도 (두 손 같은 값이면 좌우 대칭). -1.5 바깥 옆 · 0 위 · 1.5 몸 안쪽 옆 · 2.2 안쪽 아래
@@ -178,7 +180,7 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
   const NEXT_U = 0.8; // main.js COMBO_AT 0.307초 ÷ 0.384초
   const warp = (u) => (u <= W0 ? u : u < W2 ? W0 + (W1 - W0) * ease((u - W0) / (W2 - W0)) : u < NEXT_U ? W1 : W1 + (u - NEXT_U) * ((1 - W1) / (1 - NEXT_U)));
   const twinSlash1 = {
-    ...base, duration: base.duration * SPEED, equip: 'twinSword', blendPrev: 'twinSlash3',
+    ...base, duration: base.duration * SPEED, equip: 'twinSword', blendPrev: ['twinSlash3', 'twinDash', 'twinSlam'], // 대시·더블 점프 X자 끝에서도 이어진다 (main.js twinChain)
     fn(u, P, fx) {
       base.fn(warp(u), P, fx);
       windUp(P, u);
@@ -328,6 +330,32 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
     if (sec > SLAM_TL + 0.6) return 2;
     return sec < SLAM_HIT ? X3_HIT * (sec - s0) / (SLAM_HIT - s0) : X3_HIT + (sec - SLAM_HIT) / 0.6;
   }, { lift: 0.09, low: -0.05, lean: 0.1 }, { hitAt: [SLAM_HIT / 1.15, (SLAM_HIT + X3_LAG * 0.6) / 1.15], blendPrev: 'flip' }); // blendPrev: 공중제비 자세에서 섞어 나온다 (팔 관절이 한 장면에 반쯤 바뀌어 손이 4cm 튀었다)
+  // 돌진베기(2차 액티브): 몸은 목검 대시 공격(달려들기) 그대로. 두 칼을 머리 위로 재빨리 X 자로 엇갈려 든 뒤(TWIN_RUSH.cross 까지),
+  // 내달리는 내내(TWIN_RUSH.move) 엇갈림을 풀며 양옆 아래로 베어 나간다. 다 달린 순간(TWIN_RUSH.cut) 오른칼 · 바로 뒤 왼칼이 지나온 길 전체를 맞힌다 (main.js)
+  const D = ACTIONS.swordDash.duration;
+  const { cross: C0, cut: C1 } = TWIN_RUSH;
+  const LAG_S = X3_LAG * (C1 - C0) / (X1 - X0); // 왼칼이 늦는 시간(초)
+  const twinGale = xMove('swordDash', (u) => {
+    if (u > 0.9) return 2;
+    const t = u * D;
+    return t < C0 ? X0 * t / C0 : X0 + (X1 - X0) * (t - C0) / (C1 - C0);
+  }, { lift: 0.07, low: -0.04, lean: 0.2 }, { hitAt: [C1 / D, (C1 + LAG_S) / D] });
+  // 목검 대시 몸보다 낮게: 달리는 다리를 더 굽히고(LOW_LEG) 몸을 살짝 더 숙인다(LOW_LEAN). 달리는 걸음은 그대로 두고 그 위에 더한다
+  const LOW_LEG = 0.35, LOW_LEAN = 0.12;
+  const galeFn = twinGale.fn;
+  twinGale.fn = function (u, P, fx, ...r) {
+    galeFn.call(this, u, P, fx, ...r);
+    const c = LOW_LEG * kf(u, [0, 0], [0.12, 1], [0.72, 1], [0.95, 0]);
+    for (const sd of ['R', 'L']) {
+      P[`hip${sd}.rx`] = (P[`hip${sd}.rx`] ?? 0) - 0.7 * c;
+      P[`knee${sd}.rx`] = (P[`knee${sd}.rx`] ?? 0) + 1.2 * c;
+      P[`foot${sd}.rx`] = (P[`foot${sd}.rx`] ?? 0) - 0.5 * c;
+    }
+    P['pelvis.py'] = (P['pelvis.py'] ?? 0) + 0.1 * Math.cos(0.7 * c) + 0.1 * Math.cos(0.5 * c) - 0.2; // 굽힌 만큼 낮춰 발이 땅에 붙게 (crouch 와 같은 셈)
+    const lean = LOW_LEAN * c / LOW_LEG;
+    P['spine.rx'] = (P['spine.rx'] ?? 0) + lean;
+    P['head.rx'] = (P['head.rx'] ?? 0) - 0.6 * lean; // 숙여도 눈은 앞을
+  };
   // 강베기: 두 칼을 머리 위로 엇갈려 들고 기를 모았다가(0.24~0.42 떨림) 앞으로 뛰어들며 X 자로 내리벤다 (오른손 → 왼손 바로 뒤, 두 번)
   const STRIKE_HIT = [0.5, 0.57];
   const twinStrike = {
@@ -395,5 +423,5 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
       if (fx.oneHandL) fx.oneHandL = { ...fx.oneHandL, wrist: TWIN_WRIST, soft: softL, spin: sL };
     };
   }
-  return { twinSlash1, twinSlash2, twinSlash3, twinStrike, twinWhirl, twinAir, twinSlam, twinDash };
+  return { twinSlash1, twinSlash2, twinSlash3, twinStrike, twinWhirl, twinAir, twinSlam, twinDash, twinGale };
 }

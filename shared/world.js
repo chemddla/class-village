@@ -81,7 +81,8 @@ export const ANIM = {
   GREAT_SLASH3C: 104, // 대검 기 모은 3타: 3타를 칼을 다 들어 올릴 때까지 누르고 있으면 몸을 더 틀어 기를 모았다가 더 크게 벤다
   GREAT_THRUST: 105, // 대검사 2차 액티브 '대검 찌르기': 칼을 왼 허리로 가져와 기를 모았다가 오른발을 내딛으며 앞으로 곧게 찌른다
   GREAT_DASH: 101, GREAT_AIR: 102, GREAT_SLAM: 103, // 대검 대시 공격(달려들며 올려벤 칼을 등 뒤로 넘김) · 점프 공격(내려베기) · 더블 점프 공격(착지하며 내려찍기)
-  TWIN1: 110, TWIN2: 111, TWIN3: 117, TWIN_STRIKE: 112, TWIN_WHIRL: 113, TWIN_AIR: 114, TWIN_SLAM: 115, TWIN_DASH: 116, // 쌍검사(2차 전직): 기본 공격 3동작(오른손 · 왼손 · 두 칼 X자) · X자 강베기 · 두 팔 벌려 회전베기 · 점프·더블 점프·대시 공격
+  TWIN1: 110, TWIN2: 111, TWIN3: 117, TWIN_STRIKE: 112, TWIN_WHIRL: 113, TWIN_AIR: 114, TWIN_SLAM: 115, TWIN_DASH: 116, TWIN_GALE: 118, // 쌍검사(2차 전직): 기본 공격 3동작(오른손 · 왼손 · 두 칼 X자) · X자 강베기 · 두 팔 벌려 회전베기 · 점프·더블 점프·대시 공격 · 2차 액티브 X자 돌진베기
+  GUARD_KNIGHT: 119, // 기사 2차 액티브 '방패 들기': 키를 누르고 있는 동안 방패를 앞에 세우고 버틴다
   BOW_SHOT2: 78, // 활쏘기 대결 연사: BOW_SHOT 과 번갈아 (같은 동작이 이어지면 새로 쏜 줄 모르므로, 내 화면·친구 화면 모두 한 발마다 화살이 나가게)
 };
 export const ANIM_MAX = Math.max(...Object.values(ANIM));
@@ -357,6 +358,18 @@ export const SKILLS = {
     reach: 3.2, width: 0.7, key: 'D',
     weapons: { greatSword: ANIM.GREAT_THRUST },
     desc: '대검을 왼 허리로 끌어와 기를 모았다가, 앞으로 뛰어들며 곧게 찔러요. 앞쪽 한 줄로 늘어선 몬스터를 모두 꿰뚫어 4배로 찔러요. 기를 모으는 동안 방향키로 찌를 쪽을 맞출 수 있어요. 대검사로 2차 전직하면 저절로 배워요' },
+  // X자 돌진베기: 질풍베기처럼 보는 쪽으로 dist m 를 단숨에 내달리며(몬스터는 뚫고 지나간다) 두 칼을 X 자로 엇갈려 벤다.
+  //   지나온 길 옆 width m 안의 몬스터를 오른칼 · 왼칼 두 번(hits) 한 번에 power 배씩 (합 4배: 대검 찌르기와 같게, 몰아치기도 두 번 쌓인다)
+  twinGale: { name: '돌진베기', icon: '❌', type: 'active', job: 'warrior', j2: 'dual', lv: 30, mp: 35, cool: 8, power: 2.0, hits: 2,
+    dist: 4.5, width: 0.9, key: 'D',
+    weapons: { twinSword: ANIM.TWIN_GALE },
+    desc: '두 칼을 X 자로 엇갈려 들고 앞으로 4.5m를 단숨에 내달리며 베어요. 몬스터를 뚫고 지나가며 지나온 길의 몬스터를 모두 두 번(2배씩) 베어요. 나무·바위·벽은 뚫지 못해요. 쌍검사로 2차 전직하면 저절로 배워요' },
+  // 방패 들기: 키를 누르고 있는 동안 방패를 세운 채 버틴다 (못 움직임). 그동안 맞으면 어느 쪽에서 오든 take 만큼만 아프고, 막아 낸 피해 1 마다 blockMp 마나가 든다
+  //   (마나가 모자라면 방패가 풀려 그대로 맞는다). 드는 동안은 마나가 저절로 차지 않는다
+  //   누른 지 parry 초 안에 맞으면 패링: 피해 없이 공격을 튕겨 내고, 때린 몬스터는 공격이 끊겨 stun 초 동안 멈춘다 (서버가 1초까지만 전함)
+  guard: { name: '방패 들기', icon: '🛡️', type: 'active', job: 'warrior', j2: 'knight', lv: 30, mp: 0, cool: 1.5, take: 0.2, blockMp: 0.5, parry: 0.25, stun: 1, key: 'D',
+    weapons: { knightSword: ANIM.GUARD_KNIGHT },
+    desc: '키를 누르고 있는 동안 방패를 세워 막아요. 막으면 피해를 20%만 받고, 막아 낸 피해의 절반만큼 마나가 들어요. 막는 동안은 마나가 차지 않아요. 맞기 바로 전에 누르면 패링! 공격을 튕겨 내 아프지 않고, 때린 몬스터는 공격이 끊겨 잠깐 멈춰요. 기사로 2차 전직하면 저절로 배워요' },
   // 직업 패시브: 직업마다 Lv 15·25 에 하나씩. 전직한 직업으로 그 레벨이 되면 패시브 스킬 퀘스트가 열리고, 깨면 배운다 (abilitiesOf 가 효과를 넣는다, 몬스터와 싸울 때만)
   //   퀘스트는 차례대로: Lv 15 패시브를 배워야 Lv 25 패시브 퀘스트가 열린다 (쌓는 칸 Player.pk 하나를 이어 쓴다)
   // 목표: 직업마다 사냥이 6~15% 쯤 편해지게. 궁수 치명타 +12%p 는 치명타 피해(1.6배쯤)를 생각하면 초당 피해 +7% 쯤
@@ -515,12 +528,12 @@ export const jobTitle = (job, j2 = '') => `${(JOBS[job] ?? JOBS['']).name}${JOB2
 // 회전베기에 맞는지: 도는 사람 둘레 SKILLS.whirl.radius m 안이면 어느 쪽이든 맞는다
 export const inWhirl = (ax, az, bx, bz) => Math.hypot(bx - ax, bz - az) <= SKILLS.whirl.radius;
 // 질풍베기에 맞았는지: 다 내달린 자리(a, 보는 쪽 rot)에서 지나온 길 len m 를 거슬러, 길 옆 SKILLS.gale.width m 안 (앞으로는 0.9m 더)
-export function inGale(ax, az, rot, bx, bz, len = SKILLS.gale.dist) {
+export function inGale(ax, az, rot, bx, bz, len = SKILLS.gale.dist, width = SKILLS.gale.width) {
   const dx = bx - ax;
   const dz = bz - az;
   const ahead = dx * Math.sin(rot) + dz * Math.cos(rot);
   const side = dx * Math.cos(rot) - dz * Math.sin(rot);
-  return ahead > -len - 0.3 && ahead < 0.9 && Math.abs(side) < SKILLS.gale.width;
+  return ahead > -len - 0.3 && ahead < 0.9 && Math.abs(side) < width;
 }
 // 스킬을 아는지: 퀘스트로 배운 것(sk) 이거나, 퀘스트가 없는 직업 스킬이면 그 직업으로 그 레벨이 됐는지
 // j2: 2차 직업. 2차 직업 액티브(SKILLS[…].j2)는 그 2차 직업이어야 안다
