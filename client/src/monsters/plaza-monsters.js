@@ -581,7 +581,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
   mon.root.scale.setScalar(S);
   // 부품을 재질마다 한 메시로 묶어 그리기 횟수를 줄인다 (묶은 메시는 스스로 화면 밖인지 못 가리므로 main 이 batches 를 숨긴다)
   syncToon(mon.root, true, OUTLINE_SCALE);
-  mon.root.userData.batches = shareBatches(kind, batchRigid(mon.root));
+  mon.root.userData.batches = shareBatches(kind, batchRigid(mon.root, null, { paint: true, ownPaint: true })); // paint: 재질이 하나뿐이라 따로 그려지던 부품(연필 몸통 등)도 색을 칠해 한 메시로
   // 동작이 바뀌면 바로 앞 자세를 적어 두고, 새 동작 자세로 BLEND 초 동안 이어 붙임 (나는 종류는 스스로 이어 붙임)
   // 나타나기·사라지기(spawn·gone)는 크기가 0에서/0으로 가는 동작이라 이어 붙이지 않음
   const poseNodes = [];

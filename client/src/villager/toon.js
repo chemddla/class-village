@@ -445,7 +445,9 @@ export function mergeSkinned(root, skip = () => false) {
 // shortcut: 묶은 뒤 새로 붙는 부품은 묶이지 않고 따로 그린다
 // skip: 이 부품 아래는 묶지 않는다 (캐릭터가 손에 든 도구처럼 나중에 바꿔 끼우는 것)
 // paint: 텍스처 없는 툰 재질은 색을 꼭짓점 색으로 옮겨 색이 달라도 한 메시로 (몸 mergeMeshes 와 같은 방식). 손에 든 도구는 부품마다 재질이 따로라 이게 없으면 거의 안 묶인다
-export function batchRigid(root, skip, { paint = false } = {}) {
+// ownPaint: 칠한 메시에 따로 재질을 주고 번쩍임(emissive)을 원래 부품 재질에서 따라 받는다
+// (몬스터: 맞으면 부품 재질마다 emissive 로 번쩍이는데, 칠한 재질은 모두가 함께 써서 그대로면 안 번쩍이거나 다 같이 번쩍인다)
+export function batchRigid(root, skip, { paint = false, ownPaint = false } = {}) {
   root.updateWorldMatrix(true, true);
   const shown = (o) => { for (let p = o; p; p = p.parent) { if (!p.visible) return false; if (p === root) break; } return true; };
   const rootSign = Math.sign(root.matrixWorld.determinant());
@@ -495,8 +497,9 @@ export function batchRigid(root, skip, { paint = false } = {}) {
       return g;
     });
     const mat0 = list[0].material;
+    const own = painted && ownPaint ? paintMaterial(mat0.side, true, !!mat0.userData.soft).clone() : null; // 셰이더는 같아 새로 짓지 않는다
     const mesh = new THREE.SkinnedMesh(mergeGeometries(parts),
-      line ? outlineMaterial(T, list[0].userData.color, null, true) : painted ? paintMaterial(mat0.side, true, !!mat0.userData.soft) : mat0);
+      line ? outlineMaterial(T, list[0].userData.color, null, true) : own ?? (painted ? paintMaterial(mat0.side, true, !!mat0.userData.soft) : mat0));
     mesh.name = '묶음';
     mesh.renderOrder = list[0].renderOrder;
     mesh.frustumCulled = false;
@@ -509,6 +512,7 @@ export function batchRigid(root, skip, { paint = false } = {}) {
     const base = sk.update.bind(sk);
     sk.update = () => {
       base();
+      if (own) own.emissive.copy(mat0.emissive); // 그릴 때마다 (번쩍임은 모든 부품에 같은 값으로 걸린다)
       list.forEach((m, i) => { if (!shown(m)) sk.boneMatrices.fill(0, i * 16, i * 16 + 16); });
     };
     for (const m of list) { m.userData.batched = true; m.layers.set(1); } // 카메라는 0번 층만 그린다
