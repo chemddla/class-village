@@ -5723,6 +5723,9 @@ function updateMe(dt) {
     else if (local.act === ANIM.DAGGER_DASH && el >= DASH_COMBO_AT) { local.act = ANIM.DAGGER_DASH2; local.actLeft = actTime(ANIM.DAGGER_DASH2); }
   }
   // 석궁: 장전을 마치면 탄창이 가득 (맞거나 끊기면 다시 장전) · 탄창이 비면 저절로 장전 · 공격 키를 누르고 있으면 rate 초마다 이어 쏜다
+  // 이번 장면에 끝날 쏘기·장전은 지금 끝난 것으로 본다: 다음 장면까지 기다리면 그 한 장면 동안 대기 자세가 끼어 몸이 풀렸다 도로 틀어진다
+  if (local.tool === CROSS && (CROSS_SHOTS.has(local.act) || local.act === ANIM.CROSS_RELOAD) && local.actLeft > 0 && local.actLeft <= dt && local.hurt <= 0
+    && (input.holding('attack') || local.act === ANIM.CROSS_RELOAD || local.mag <= 0)) local.actLeft = 0;
   if (local.reloading && !(local.act === ANIM.CROSS_RELOAD && local.actLeft > 0)) {
     local.reloading = false;
     if (local.act === ANIM.CROSS_RELOAD) local.mag = JOB2.cross.mag;

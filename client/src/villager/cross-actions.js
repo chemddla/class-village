@@ -7,7 +7,7 @@ import { JOB2, SKILLS } from '../../../shared/world.js';
 
 const { kf, mix, unit, twoHand, sm } = POSE;
 const RATE = JOB2.cross.rate;
-export const CROSS_HIT = 0.05; // 쏘기 동작에서 볼트가 나가는 때 (초): 어깨에 대자마자
+export const CROSS_HIT = 0.1; // 쏘기 동작에서 볼트가 나가는 때 (초): 허리에서 어깨로 다 올린 뒤 (이어 쏠 때는 이미 어깨에 있다)
 const STREAM = SKILLS.streamShot;
 // 스트림샷: raise 초 동안 석궁을 어깨로 올리며 자세를 잡고 → fire 초까지 기를 모은 뒤(main.js 빛줄기) → gap 초마다 한 발
 export const STREAM_AT = { raise: 0.32, fire: 0.62 };
@@ -20,8 +20,8 @@ function aimPose(P, fx, kick = 0, yaw = 0, lean = 0) {
   twoHand(P, fx);
   const c = Math.cos(yaw), s = Math.sin(yaw);
   const d = CROSS_AIM.dir;
-  const dir = unit([d[0] * c + d[2] * s, d[1] + 0.35 * kick + Math.tan(lean), -d[0] * s + d[2] * c]);
-  fx.grip = { ...CROSS_AIM, pos: mix(CROSS_AIM.pos, [CROSS_AIM.pos[0], CROSS_AIM.pos[1] + 0.012, CROSS_AIM.pos[2] - 0.035], kick), dir };
+  const dir = unit([d[0] * c + d[2] * s, d[1] + 0.2 * kick + Math.tan(lean), -d[0] * s + d[2] * c]);
+  fx.grip = { ...CROSS_AIM, pos: mix(CROSS_AIM.pos, [CROSS_AIM.pos[0], CROSS_AIM.pos[1] + 0.012, CROSS_AIM.pos[2] - 0.025], kick), dir };
   // 몸: 오른 어깨를 조금 뒤로 빼고(겨누는 쪽으로 옆구리), 볼에 개머리를 대듯 고개를 오른쪽으로 살짝 기울인다
   P['spine.ry'] = -0.25 + yaw * 0.6;
   P['head.ry'] = 0.25 - yaw * 0.6 + yaw;
@@ -32,9 +32,9 @@ function aimPose(P, fx, kick = 0, yaw = 0, lean = 0) {
 
 // 한 발 쏘기 (CROSS_SHOT · CROSS_SHOT2 번갈아): 어깨에 대고 → 쏜다 → 시위가 다시 걸리고 다음 볼트가 얹힌다 (누르고 있으면 rate 초마다 이어진다)
 const crossShot = {
-  duration: RATE, hitAt: CROSS_HIT / RATE, equip: 'crossbow',
+  duration: RATE, hitAt: CROSS_HIT / RATE, equip: 'crossbow', blendOut: 2, // 대기 자세로 미리 섞지 않는다 (마지막 발 뒤에는 관절이 저절로 부드럽게 따라간다)
   fn(u, P, fx, sec) {
-    aimPose(P, fx, kf(sec, [0, 0], [CROSS_HIT, 0], [CROSS_HIT + 0.04, 1], [RATE, 0]));
+    aimPose(P, fx, kf(sec, [0, 0], [CROSS_HIT, 0], [CROSS_HIT + 0.035, 1], [CROSS_HIT + 0.2, 0]));
     const fired = sec >= CROSS_HIT;
     fx.crossDraw = fired ? kf(sec, [CROSS_HIT, 0], [RATE * 0.55, 0], [RATE * 0.9, 1]) : 1;
     fx.crossBolt = !fired || sec > RATE * 0.9;
@@ -48,11 +48,11 @@ ACTIONS.crossReload = {
   duration: JOB2.cross.reload, equip: 'crossbow',
   fn(u, P, fx) {
     twoHand(P, fx);
-    const low = kf(u, [0, 0], [0.15, 1], [0.85, 1], [1, 0]);
+    const low = kf(u, [0, 0], [0.24, 1], [0.72, 1], [1, 0]); // 내리기 · 돌리기 · 다시 어깨로 (끝을 넉넉히: 다음 발로 부드럽게)
     fx.grip = { pos: mix(CROSS_AIM.pos, [-0.02, 0.06, 0.1], low), dir: unit(mix(CROSS_AIM.dir, [0.2, -0.75, 0.6], low)), twist: CROSS_AIM.twist, reachL: CROSS_AIM.reachL, free: true };
-    fx.crank = kf(u, [0.15, 0], [0.8, Math.PI * 4]);
-    fx.crossDraw = kf(u, [0.15, 0], [0.8, 1]);
-    fx.crossBolt = u > 0.85;
+    fx.crank = kf(u, [0.24, 0], [0.68, Math.PI * 4]);
+    fx.crossDraw = kf(u, [0.24, 0], [0.68, 1]);
+    fx.crossBolt = u > 0.7;
     P['spine.rx'] = 0.18 * low; // 내려다보며
     P['head.rx'] = 0.2 * low;
     P['spine.ry'] = -0.25 * (1 - low);
@@ -65,7 +65,7 @@ ACTIONS.streamShot = {
   fn(u, P, fx, sec) {
     let since = Infinity;
     for (const t of STREAM_SHOTS) if (sec >= t) since = sec - t;
-    const kick = since < 0.08 ? kf(since, [0, 1], [0.08, 0]) * 0.7 : 0;
+    const kick = since < 0.08 ? kf(since, [0, 1], [0.08, 0]) * 0.5 : 0;
     // 들기: 허리 앞(CROSS_GUARD)에서 어깨(CROSS_AIM)로 부드럽게 · 끝나면 다시 내린다
     const k = sm(kf(sec, [0, 0], [STREAM_AT.raise, 1], [STREAM_DUR - 0.22, 1], [STREAM_DUR, 0]), 0, 1);
     // 기 모으는 동안 살짝 떨린다

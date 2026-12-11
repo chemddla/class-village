@@ -2681,13 +2681,15 @@ export function createAnimator(rate = 18) {
         if (u >= 1 && !done) { done = true; ended = true; }
         // 끝자락은 대기 자세로 미리 녹여 넣는다: 동작이 '차렷'으로 끝난 뒤 대기 자세로 다시 움직이면
         // 팔이 안으로 들어왔다 도로 벌어지는 식으로 한 번 더 꿈틀한다
-        if (!def.hold && (def.next ?? 'idle') === 'idle' && u > BLEND_OUT) {
+        // def.blendOut: 이 동작만 다른 진행도부터 (석궁 연발: 다음 발이 곧바로 이어져, 끝자락에 몸이 풀렸다 도로 틀어지며 꿈틀하지 않게 늦춘다)
+        const bo = def.blendOut ?? BLEND_OUT;
+        if (!def.hold && (def.next ?? 'idle') === 'idle' && u > bo) {
           for (const k in idleT) delete idleT[k];
           ACTIONS.idle(t, idleT, {});
           // 장비가 대기 자세에 더하는 몸 자세(대검: 몸을 오른쪽으로 틀고 숙임)까지 넣어 섞는다: 빼고 섞으면 동작이 끝나는 순간 그만큼 한 번에 튄다
           const idleAdd = rig.carryPose?.('idle');
           if (idleAdd) for (const k in idleAdd) idleT[k] = (idleT[k] ?? REST[k] ?? 0) + idleAdd[k];
-          const w = sm(u, BLEND_OUT, 1);
+          const w = sm(u, bo, 1);
           for (const k of new Set([...Object.keys(target), ...Object.keys(idleT)])) {
             const a = target[k] ?? REST[k] ?? 0;
             if (k.startsWith('root.') || Math.abs(a) > PI) continue; // 한 바퀴 도는 회전·뛰어오른 높이는 그대로
