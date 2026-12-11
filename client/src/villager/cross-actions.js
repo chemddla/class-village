@@ -2,15 +2,16 @@
 // 두 손으로 쥔다 (equipment.js CROSS_GRIP). 쥔 자리·석궁 방향을 몸통 기준으로 fx.grip 에 넣는다 (x 오른쪽(-)·왼쪽(+), y 위, z 앞)
 // 언제 몇 발 쏘는지·볼트·탄창은 client/src/main.js, 숫자는 shared/world.js JOB2.cross · SKILLS.streamShot
 import { ACTIONS, POSE } from './actions.js';
-import { CROSS_AIM } from './equipment.js';
+import { CROSS_AIM, CROSS_GUARD } from './equipment.js';
 import { JOB2, SKILLS } from '../../../shared/world.js';
 
-const { kf, mix, unit, twoHand } = POSE;
+const { kf, mix, unit, twoHand, sm } = POSE;
 const RATE = JOB2.cross.rate;
 export const CROSS_HIT = 0.05; // 쏘기 동작에서 볼트가 나가는 때 (초): 어깨에 대자마자
 const STREAM = SKILLS.streamShot;
-// 스트림샷: 쏘는 때(초). 어깨에 대자마자 첫 발, 그 뒤 gap 초마다
-const STREAM_SHOTS = Array.from({ length: STREAM.hits }, (_, i) => 0.08 + i * STREAM.gap);
+// 스트림샷: raise 초 동안 석궁을 어깨로 올리며 자세를 잡고 → fire 초까지 기를 모은 뒤(main.js 빛줄기) → gap 초마다 한 발
+export const STREAM_AT = { raise: 0.32, fire: 0.62 };
+const STREAM_SHOTS = Array.from({ length: STREAM.hits }, (_, i) => STREAM_AT.fire + i * STREAM.gap);
 const STREAM_DUR = STREAM_SHOTS.at(-1) + 0.3;
 
 // 어깨에 대고 겨눈 자세 + 반동 (kick 0~1: 쏜 직후 개머리가 어깨로 밀려 들고 앞 끝이 들린다) · yaw 좌우로 돌려 겨누기(라디안, +는 왼쪽)
@@ -65,8 +66,14 @@ ACTIONS.streamShot = {
     let since = Infinity;
     for (const t of STREAM_SHOTS) if (sec >= t) since = sec - t;
     const kick = since < 0.08 ? kf(since, [0, 1], [0.08, 0]) * 0.7 : 0;
-    const k = kf(sec, [0, 0], [0.08, 1], [STREAM_DUR - 0.12, 1], [STREAM_DUR, 0]); // 자세로 들어갔다 나오기
+    // 들기: 허리 앞(CROSS_GUARD)에서 어깨(CROSS_AIM)로 부드럽게 · 끝나면 다시 내린다
+    const k = sm(kf(sec, [0, 0], [STREAM_AT.raise, 1], [STREAM_DUR - 0.22, 1], [STREAM_DUR, 0]), 0, 1);
+    // 기 모으는 동안 살짝 떨린다
+    const shake = sec > STREAM_AT.raise && sec < STREAM_AT.fire ? Math.sin(sec * 90) * 0.006 : 0;
     aimPose(P, fx, kick, 0, 0.28 * k);
+    const g = fx.grip;
+    fx.grip = { ...g, pos: mix(CROSS_GUARD.pos, g.pos, k).map((v, j) => v + (j === 1 ? shake : 0)), dir: unit(mix(CROSS_GUARD.dir, g.dir, k)), reachL: mix([CROSS_GUARD.reachL], [g.reachL], k)[0] };
+    for (const key of ['spine.ry', 'head.ry', 'head.rz']) P[key] *= k;
     // 다리: 왼발은 앞에 디뎌 무릎을 살짝 굽히고, 오른 다리는 뒤로 곧게 뻗는다 (발바닥은 땅과 나란히: foot = -(hip + knee))
     P['hipL.rx'] = -0.45 * k; P['kneeL.rx'] = 0.6 * k; P['footL.rx'] = -0.15 * k;
     P['hipR.rx'] = 0.35 * k; P['kneeR.rx'] = 0.05 * k; P['footR.rx'] = -0.4 * k;

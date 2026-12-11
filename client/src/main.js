@@ -23,6 +23,7 @@ import { buildField } from './field.js';
 import { buildForest } from './forest.js';
 import { inForest, FOREST_MOBS, FOREST_BOSSES } from '../../shared/forest.js';
 import { Character, actTime, LAND, BOW_SLAM_LAND } from './character.js';
+import { STREAM_AT } from './villager/cross-actions.js';
 import { BOW_PITCH, BOW_STRIKE, CHARGE, DIVE, DASH_RATE, DAGGER_CHARGE, WHIRL, GALE, KNIGHT_BASH, bowDrawn } from './villager/actions.js';
 import { TWIN_RUSH } from './villager/dual-actions.js'; // 돌진베기: 베면서 내달리는 동안
 import { rushNext, rushKeep, rushText } from './dual.js'; // 쌍검사 특성 몰아치기
@@ -826,7 +827,12 @@ function hitFx(char, action, n = 1) {
   if ((action === 'bowRelease') && char !== me && onArena) return;
   if (action === 'bowRelease' || action === 'bowAir' || action === 'bowSlam' || action === 'bowBack') { arrows.shoot(char, char === me, BOW_PITCH[action] ?? 0, false, action === 'bowRelease' ? char.bowPower ?? 1 : 1); return; }
   if (action === 'crossShot' || action === 'crossShot2') { arrows.shoot(char, char === me, 0, false, 1); return; } // 석궁 한 발 (짧고 빠르게: bowSpec crossbow)
-  if (action === 'streamShot') { arrows.shoot(char, char === me, 0, false, 1, { dmg: SKILLS.streamShot.power }); return; } // 스트림샷: 한 발씩 (그때 보는 쪽으로)
+  if (action === 'streamShot') { // 스트림샷: 한 발씩 (그때 보는 쪽으로) · 석궁 앞에서 빛이 튄다
+    arrows.shoot(char, char === me, 0, false, 1, { dmg: SKILLS.streamShot.power });
+    const fx = Math.sin(char.targetRot), fz = Math.cos(char.targetRot);
+    FX.burst('star', n === SKILLS.streamShot.hits ? 10 : 5, char.x + fx * 0.75, char.groundY + 1.15, char.z + fz * 0.75, { floor: char.groundY, dir: [fx, fz], spread: 0.5, power: 1.1 });
+    return;
+  }
   if (action === 'longChargeShot' || action === 'longChargeShot2') { // 차지샷: 단계마다 세기·꿰뚫는 수가 다르다 (SKILLS.charge.stages)
     const st = SKILLS.charge.stages[action === 'longChargeShot2' ? 1 : 0];
     arrows.shoot(char, char === me, 0, false, 1, { pierce: st.pierce, dmg: st.power });
@@ -2597,6 +2603,8 @@ const STRIKE_CHARGE = {
   [ANIM.CHARGE]: { at: CHARGE.s1, socket: 'leftSocket', tip: '화살촉', dur: CHARGE.s2 - CHARGE.s1 - 0.13, rate: 90, life: 0.11, radius: [0.45, 0.75],
     stage2: { at: CHARGE.s2, socket: 'leftSocket', tip: '화살촉', dur: 600, rate: 150, life: 0.15, radius: [0.75, 1.1] } },
   // 지팡이: 자세를 다 잡은 뒤로 모으는 내내 둘레에서 파란 빛줄기가 천천히 지팡이 끝으로 모여든다 (마나 기운)
+  // 스트림샷: 어깨에 다 올린 뒤 쏘기 전까지 석궁에 얹힌 볼트 촉으로 하늘빛 빛줄기가 빠르게 모여든다
+  [ANIM.STREAM_SHOT]: { at: STREAM_AT.raise - 0.05, tip: '화살촉', dur: STREAM_AT.fire - STREAM_AT.raise - 0.08, rate: 130, life: 0.12, radius: [0.5, 0.85], colors: [0xfff3a0, 0xbfeaff, 0x7dd6ff] },
   [ANIM.STRIKE_STAFF]: { at: 0.4, tip: '끝마개', dur: 600, rate: 26, life: 0.45, radius: [0.8, 1.4], colors: [0x7dd6ff, 0xbfeaff, 0x4fb4ff] },
 };
 addGreatTables({ ATTACKS, STRIKE_STEP, STRIKE_CHARGE, NEXT_SWING, COMBO_AT, STEP_SWINGS, HIT_DELAY }); // 대검 동작: 못 움직임 · 강베기 내딛기 · 기 모으기 빛줄기 · 기본 공격 3타 이어 치기
