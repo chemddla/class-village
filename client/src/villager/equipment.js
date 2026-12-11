@@ -621,6 +621,30 @@ function bow() {
   g.userData.bow = { top, bottom, rest, string: str, arrow, nock: rest.clone() };
   return grip(g);
 }
+// 궁사 숲 장궁: 나무 활보다 1.7배쯤 긴 짙은 원목 활대 · 긴 가죽 줌통 · 두 끝 가까이 묶은 끈 (시위·화살은 bow 와 같은 짜임이라 bowDraw 가 그대로 당긴다)
+function longBow() {
+  const g = new THREE.Group();
+  g.name = '활';
+  const top = V(0, 0.42, -0.1);
+  const bottom = V(0, -0.42, -0.1);
+  const curve = new THREE.QuadraticBezierCurve3(top, V(0, 0, 0.08), bottom);
+  part(taperTube(curve, 40, 8, 0.014, 0.004), mat('#7a4a26', { roughness: 0.75 }), g, '활대').userData.outlineWidth = 0.005;
+  part(new THREE.CylinderGeometry(0.0155, 0.0155, 0.075, 8), LEATHER(), g, '줌통');
+  for (const t of [0.12, 0.88]) {
+    const p = curve.getPointAt(t);
+    const band = part(new THREE.CylinderGeometry(0.0105, 0.0105, 0.014, 8), ROPE(), g, '묶은끈', p.toArray());
+    band.quaternion.setFromUnitVectors(V(0, 1, 0), curve.getTangentAt(t));
+  }
+  const rest = V(0, 0, -0.1);
+  const str = line([top, rest.clone(), bottom], '#fffaf0');
+  g.add(str);
+  const arrow = makeArrow();
+  arrow.scale.z = 1.3; // 더 길게 당기므로 메긴 화살도 길게 (촉이 활 앞으로 나오게)
+  arrow.visible = false;
+  g.add(arrow);
+  g.userData.bow = { top, bottom, rest, string: str, arrow, nock: rest.clone() };
+  return grip(g);
+}
 
 // 연습용 짧은 나무 완드 (장식 없음, 시안: staff-samples.js). 손잡이는 고른 굵기, 손잡이 위부터 끝으로 갈수록 가늘어져 날카롭다
 export const WAND_TOP = 0.255; // 쥐는 곳에서 끝까지 길이 (에너지 볼 출발 자리, arrows.js)
@@ -680,6 +704,7 @@ export const EQUIPMENT = {
   dagger: { label: '나무 단검', right: dagger, carry: [0.5, 0] }, // 역수: 날이 아래팔을 따라 뒤 위로 눕는다
   // 활은 시위가 팔 뒤쪽(몸 뒤 안쪽)으로 가게 세워 든다 (carryL: 왼손 소켓 회전을 직접 정함)
   bow: { label: '활', left: bow, back: quiver, carry: [0, 0], carryL: [-0.75, 0.75, 0.2] },
+  longBow: { label: '숲 장궁', left: longBow, back: quiver, carry: [0, 0], carryL: [-0.75, 0.75, 0.2], as: 'bow' }, // 궁사(2차 전직): 활 동작을 그대로 (as)
   staff: { label: '마법 지팡이', right: staff, carry: [-0.3, 0] }, // 끝이 앞을 향하게 (살짝 위로)
   // guard: 두 손으로 쥔 채 들고 다니는 자세 (서기·걷기·달리기에서도 두 손으로 쥐고 칼끝을 앞 아래로)
   greatSword: { label: '나무 대검', right: greatSword, carry: [0, 0], twoHand: GREAT_GRIP, guard: GREAT_GUARD, pose: GREAT_POSE, stance: GREAT_STANCE, shoulderIn: 0 }, // shoulderIn 0: 몸통을 튼 채 앞으로 뻗은 왼팔의 어깨 관절을 안쪽으로 당기면 몸통에 묻힌다
@@ -1499,7 +1524,9 @@ const BOW = {
   drop: 0.12, // 놓은 뒤 오른손이 조준선에서 아래로 떨어지는 거리
 };
 // pitch: 아래로 겨누는 각 (라디안, 점프 공격은 대각선 아래로 쏜다)
-function bowDraw(rig, root, wL, wR, draw, pitch = 0, drop = 0) {
+// tune: BOW 값 일부를 바꿔 쓴다 (장궁은 더 눕히고 몸에서 더 띄운다: actions.js longBowPose 의 fx.bowTune)
+function bowDraw(rig, root, wL, wR, draw, pitch = 0, drop = 0, pull = 1, tune = null) {
+  const { cant, front, height, lean } = tune ? { ...BOW, ...tune } : BOW;
   const sc = rig.shoulderL.getWorldScale(V()).x;
   const rootQ = root.getWorldQuaternion(new THREE.Quaternion());
   const D = V(0, 0, 1).applyQuaternion(rootQ); // 쏘는 쪽 (땅과 나란히)
@@ -1515,10 +1542,10 @@ function bowDraw(rig, root, wL, wR, draw, pitch = 0, drop = 0) {
   // 조준선 위 한 점: 발바닥 기준 높이, 몸 가운데에서 가슴 앞쪽으로
   const base = root.getWorldPosition(V());
   const SL = rig.shoulderL.getWorldPosition(V());
-  const line0 = base.clone().addScaledVector(up, BOW.height * sc).addScaledVector(chest, BOW.front * sc);
+  const line0 = base.clone().addScaledVector(up, height * sc).addScaledVector(chest, front * sc);
   const onLine = (t) => line0.clone().addScaledVector(A, t);
   // 왼손 회전: 활 소켓 축이 +Z = 활 윗날 방향, +Y = 시위 쪽(나를 향함)이 되게
-  const U = up.clone().multiplyScalar(Math.cos(BOW.cant)).addScaledVector(chest, Math.sin(BOW.cant)).addScaledVector(A, BOW.lean).normalize();
+  const U = up.clone().multiplyScalar(Math.cos(cant)).addScaledVector(chest, Math.sin(cant)).addScaledVector(A, lean).normalize();
   const S = A.clone().negate();
   const Ux = U.clone().addScaledVector(S, -U.dot(S)).normalize();
   const sockQ = new THREE.Quaternion().setFromRotationMatrix(m4.makeBasis(V().crossVectors(S, Ux), S, Ux));
@@ -1551,7 +1578,7 @@ function bowDraw(rig, root, wL, wR, draw, pitch = 0, drop = 0) {
   if (wR > 0.001) {
     // 오른손: 손가락(손의 -Y)이 쏘는 쪽을 향해 시위를 건다. 팔꿈치는 뒤로, 어깨 높이로 당긴다
     // drop: 놓은 뒤 손이 힘을 빼고 아래로(조금 몸 바깥쪽으로) 떨어진다
-    const N = G.clone().addScaledVector(A, -(BOW.nock + BOW.pull * draw) * sc).addScaledVector(up, -BOW.drop * drop * sc).addScaledVector(chest, -0.03 * drop * sc);
+    const N = G.clone().addScaledVector(A, -(BOW.nock + BOW.pull * pull * draw) * sc).addScaledVector(up, -BOW.drop * drop * sc).addScaledVector(chest, -0.03 * drop * sc);
     const Y = A.clone().negate();
     const Z = up.clone().addScaledVector(Y, -up.dot(Y)).normalize();
     const handQ = new THREE.Quaternion().setFromRotationMatrix(m4.makeBasis(V().crossVectors(Y, Z), Y, Z));
@@ -1678,7 +1705,7 @@ export function updateEquipment(rig, root, fx, t, dt, { equipment, action, arrow
   if (fx.armSettle != null && !fx.armHold) settleArm(rig, fx.armSettle);
   else rig.settleBase = null;
   // 활 당기기: 두 팔을 조준선 위에 놓는다 (시위·화살은 아래에서 오른손을 따라간다)
-  if ((fx.bowL ?? 0) > 0.001 || (fx.bowR ?? 0) > 0.001) bowDraw(rig, root, fx.bowL ?? 0, fx.bowR ?? 0, fx.draw ?? 0, fx.bowPitch ?? 0, fx.drop ?? 0);
+  if ((fx.bowL ?? 0) > 0.001 || (fx.bowR ?? 0) > 0.001) bowDraw(rig, root, fx.bowL ?? 0, fx.bowR ?? 0, fx.draw ?? 0, fx.bowPitch ?? 0, fx.drop ?? 0, fx.pull ?? 1, fx.bowTune); // pull·bowTune: 장궁은 더 길게 당기고 활 자리도 따로
   for (const sock of [rig.rightSocket, rig.leftSocket]) {
     sock.traverse((o) => {
       const { rod, bow: b, staff: st, dirt } = o.userData;

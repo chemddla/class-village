@@ -83,13 +83,14 @@ export const ANIM = {
   GREAT_DASH: 101, GREAT_AIR: 102, GREAT_SLAM: 103, // 대검 대시 공격(달려들며 올려벤 칼을 등 뒤로 넘김) · 점프 공격(내려베기) · 더블 점프 공격(착지하며 내려찍기)
   TWIN1: 110, TWIN2: 111, TWIN3: 117, TWIN_STRIKE: 112, TWIN_WHIRL: 113, TWIN_AIR: 114, TWIN_SLAM: 115, TWIN_DASH: 116, TWIN_GALE: 118, // 쌍검사(2차 전직): 기본 공격 3동작(오른손 · 왼손 · 두 칼 X자) · X자 강베기 · 두 팔 벌려 회전베기 · 점프·더블 점프·대시 공격 · 2차 액티브 X자 돌진베기
   GUARD_KNIGHT: 119, // 기사 2차 액티브 '방패 들기': 키를 누르고 있는 동안 방패를 앞에 세우고 버틴다
+  CHARGE: 121, CHARGE_SHOT: 122, CHARGE_SHOT2: 123, // 궁사 2차 액티브 '차지샷': 누르고 있는 동안 장궁에 기를 모으고(단계가 오름), 떼면 1단계·2단계로 쏜다
   BOW_SHOT2: 78, // 활쏘기 대결 연사: BOW_SHOT 과 번갈아 (같은 동작이 이어지면 새로 쏜 줄 모르므로, 내 화면·친구 화면 모두 한 발마다 화살이 나가게)
 };
 export const ANIM_MAX = Math.max(...Object.values(ANIM));
 // 손에 드는 도구 (번호로 주고받음). 맨손은 채집
-export const TOOLS = ['none', 'axe', 'rod', 'club', 'woodSword', 'bow', 'net', 'staff', 'dagger', 'shovel', 'pickaxe', 'can', 'slingshot', 'knightSword', 'twinSword', 'greatSword']; // slingshot: 새총(선물 풍선 맞히기), can: 물뿌리개, net: 잠자리채(+ 왼손 채집통), dagger: 나무 단검, shovel: 삽, pickaxe: 곡괭이
+export const TOOLS = ['none', 'axe', 'rod', 'club', 'woodSword', 'bow', 'net', 'staff', 'dagger', 'shovel', 'pickaxe', 'can', 'slingshot', 'knightSword', 'twinSword', 'greatSword', 'longBow']; // slingshot: 새총(선물 풍선 맞히기), can: 물뿌리개, net: 잠자리채(+ 왼손 채집통), dagger: 나무 단검, shovel: 삽, pickaxe: 곡괭이
 // 활: 화살통에 넣고 다니는 화살 최대 개수 · 날아가는 빠르기(m/초) · 날아가는 거리(m)
-export const ARROW = { max: 30, speed: 24, range: 20 };
+export const ARROW = { max: 30, speed: 24, range: 20, test: 100 }; // test: 테스트 서버 궁수 전직 명령(/archer · /long)으로 넣어 주는 수 (화살통 max 를 넘는다. 쓰면 줄기만 하고, 다시 채우면 max 까지)
 // 마법 지팡이: 에너지 볼 한 발에 드는 마나 · 날아가는 빠르기(m/초) · 날아가는 거리(m)
 export const BOLT = { cost: 7, speed: 8, range: 16, splash: 1, // speed: m/초 (눈으로 따라갈 수 있게 화살보다 느리게), splash: 터질 때 맞는 반지름(m)
   charge: 1.2, chargeCost: 15, big: 2 }; // 기 모으기: 다 모으는 데 걸리는 시간(초) · 모으는 동안 1초에 드는 마나 · 다 모아 쏜 볼의 크기·터지는 둘레 배수
@@ -176,10 +177,10 @@ export function statsOf(lv, job = '') {
   return s;
 }
 // 싸움 무기: 몽둥이는 누구나, 그 밖의 무기는 전직한 직업의 무기만 (생활 도구는 언제나). 테스트 서버(free)에서는 무기 시험을 위해 모두 풀어 둔다
-export const WEAPONS = ['club', 'woodSword', 'bow', 'staff', 'dagger', 'knightSword', 'twinSword', 'greatSword'];
+export const WEAPONS = ['club', 'woodSword', 'bow', 'staff', 'dagger', 'knightSword', 'twinSword', 'greatSword', 'longBow'];
 export const canWield = (tool, job, free = false, j2 = '') => free || tool === 'club' || !WEAPONS.includes(tool) || JOBS[job]?.weapon === tool || JOB2[j2]?.tool === tool;
 // 2차 무기가 빌려 쓰는 1차 무기 동작 (휘두르기·연속 공격·맞는 범위는 그 무기 것 그대로, 세기·내구도만 2차 무기 것)
-export const WEAPON_BASE = { knightSword: 'woodSword' };
+export const WEAPON_BASE = { knightSword: 'woodSword', longBow: 'bow' }; // 장궁도 활 동작·화살 그대로 (사거리·세기만 JOB2.long)
 export const swingAs = (tool) => WEAPON_BASE[tool] ?? tool;
 // 무기마다 공격력에 쓰는 스텟 (그 밖의 도구는 힘)
 export const WEAPON_STAT = { club: 'str', woodSword: 'str', axe: 'str', bow: 'dex', staff: 'int', dagger: 'luk', knightSword: 'str' };
@@ -370,6 +371,12 @@ export const SKILLS = {
   guard: { name: '방패 들기', icon: '🛡️', type: 'active', job: 'warrior', j2: 'knight', lv: 30, mp: 0, cool: 1.5, take: 0.2, blockMp: 0.5, parry: 0.25, stun: 1, key: 'D',
     weapons: { knightSword: ANIM.GUARD_KNIGHT },
     desc: '키를 누르고 있는 동안 방패를 세워 막아요. 막으면 피해를 20%만 받고, 막아 낸 피해의 절반만큼 마나가 들어요. 막는 동안은 마나가 차지 않아요. 맞기 바로 전에 누르면 패링! 공격을 튕겨 내 아프지 않고, 때린 몬스터는 공격이 끊겨 잠깐 멈춰요. 기사로 2차 전직하면 저절로 배워요' },
+  // 차지샷: 키를 누르고 있는 동안 기를 모은다. stages[n].at 초를 넘기면 그 단계 (1단계 = 끝까지 당긴 보통 자세, 2단계 = 엉덩이를 더 빼고 더 깊이 앉아 더 세게 당김)
+  //   떼면 그 단계로 쏜다 (1단계 전에 떼면 1단계가 될 때 쏜다). power 한 발 배수 · pierce 꿰뚫고 더 맞히는 몬스터 수 · 화살 1개
+  charge: { name: '차지샷', icon: '💫', type: 'active', job: 'archer', j2: 'long', lv: 30, mp: 30, cool: 7, key: 'F',
+    stages: [{ at: 0.9, power: 2.2, pierce: 1 }, { at: 2.0, power: 3.6, pierce: 3 }],
+    weapons: { longBow: ANIM.CHARGE },
+    desc: '키를 누르고 있는 동안 장궁에 기를 모았다가 떼면 쏴요. 끝까지 당기면 1단계(2.2배, 하나를 꿰뚫음), 더 버티면 엉덩이를 빼고 깊이 앉아 시위를 더 세게 당긴 2단계(3.6배, 셋을 꿰뚫음)가 돼요. 모으는 동안 방향키로 겨눌 쪽을 돌릴 수 있어요. 화살 1개가 들어요. 궁사로 2차 전직하면 저절로 배워요' },
   // 직업 패시브: 직업마다 Lv 15·25 에 하나씩. 전직한 직업으로 그 레벨이 되면 패시브 스킬 퀘스트가 열리고, 깨면 배운다 (abilitiesOf 가 효과를 넣는다, 몬스터와 싸울 때만)
   //   퀘스트는 차례대로: Lv 15 패시브를 배워야 Lv 25 패시브 퀘스트가 열린다 (쌓는 칸 Player.pk 하나를 이어 쓴다)
   // 목표: 직업마다 사냥이 6~15% 쯤 편해지게. 궁수 치명타 +12%p 는 치명타 피해(1.6배쯤)를 생각하면 초당 피해 +7% 쯤
@@ -504,6 +511,32 @@ export const JOB2 = {
       { by: 'kinds', kinds: ['gosum', 'saseum'], n: 35, xp: 2500, what: '단단한 껍질 부수기: 가시 고슴도치·큰 사슴벌레 35마리', tip: '깊은 숲에서 가장 단단한 두 몬스터예요. 파티로 잡으면 더 빨라요' },
       { by: 'make', n: 1, what: '작업대에서 나무 대검 만들기' },
     ] },
+  // 궁사 (docs/2차_전직_궁수_설계.md 2-1): 장궁은 활 동작·화살을 그대로 쓰고(WEAPON_BASE) 아래 숫자만 다르다 (bowSpec)
+  //   range 화살이 날아가는 거리(m) · speed 화살 빠르기(m/초) · draw 시위를 끝까지 당기는 데 걸리는 시간 배수
+  //   far 먼 과녁: 쏜 자리에서 from m 보다 멀리 맞히면 1m 마다 per 씩, max 까지 피해가 세진다 (farMult)
+  //   한 대 1.5배 · 1.3배 오래 당김 → 시간당 피해는 활의 1.05배쯤 + 먼 과녁
+  long: { base: 'archer', name: '궁사', icon: '🏹', weapon: '숲 장궁', hold: '커다란 장궁', look: '멀리서 한 발. 느리지만 멀리, 세게',
+    tool: 'longBow', toolName: '숲 장궁', mult: 1.5, atk: 18, dura: 500, ready: true,
+    range: 30, speed: 32, draw: 1.3, far: { from: 10, per: 0.02, max: 0.2 },
+    trait: '먼 과녁', traitDesc: '장궁으로 10m보다 멀리 맞히면 1m마다 피해가 2%씩, 최대 20%(20m부터)까지 세져요',
+    steps: [
+      { by: 'far', n: 30, min: 15, xp: 1500, what: '먼 과녁: 15m보다 멀리서 숲 몬스터를 마지막 한 대로 쓰러뜨리기 30번', tip: '멀리서 겨눠 쏴요. 마지막 한 대를 쏜 자리가 15m보다 멀어야 쌓여요' },
+      { by: 'kinds', kinds: ['bueong', 'bandi'], n: 35, xp: 2500, what: '날개 떨어뜨리기: 부엉이·반딧불이 35마리', tip: '깊은 숲에서 날아다니는 두 몬스터예요' },
+      { by: 'make', n: 1, what: '작업대에서 숲 장궁 만들기' },
+    ] },
+};
+// 활 종류마다 다른 숫자 (나무 활·돌촉 활은 ARROW 그대로, 장궁은 JOB2.long)
+export const bowSpec = (tool) => {
+  const j = JOB2_TOOL[tool];
+  const range = j?.range ?? ARROW.range, speed = j?.speed ?? ARROW.speed;
+  // fall: 화살이 떨어지는 빠르기 배수. 사거리 끝까지 날아가는 시간이 길면 덜 떨어지게 해, 끝에서 떨어진 높이가 나무 활과 같다 (땅에 먼저 꽂히지 않게)
+  const fall = ((ARROW.range / ARROW.speed) / (range / speed)) ** 2;
+  return { range, speed, draw: j?.draw ?? 1, fall };
+};
+// 먼 과녁: 그 무기로 d m 떨어진 곳을 맞혔을 때 피해 배수 (특성이 없는 무기는 1)
+export const farMult = (tool, d) => {
+  const f = JOB2_TOOL[tool]?.far;
+  return f ? 1 + Math.min(f.max, Math.max(0, d - f.from) * f.per) : 1;
 };
 // 2차 직업이 2차 무기를 들고 쓰는 전사 스킬 모습 (세기·마나·대기 시간은 그대로, 동작과 덤 효과만 다르다)
 // 기사는 없음: 강베기·회전베기는 한손검(목검)을 들었을 때만 쓰고, 기사 검과 방패를 들면 못 쓴다 (2026-12-09)
@@ -516,6 +549,7 @@ export const JOB2_SKILLS = {
   dual: {
     strike: { anim: ANIM.TWIN_STRIKE, hits: 2, power: 1.1, desc: '두 칼을 머리 위로 엇갈려 들었다가 X 자로 두 번 내리베어요 (한 번에 1.1배씩)' },
   },
+  // 궁수 2차(궁사…): 관통 화살·연사는 없음. 무기 종류 '활'(SKILLS 의 weapons.bow)을 들었을 때만 쓴다 (2026-12-11). 2차 무기는 2차 액티브(차지샷 등)만
 };
 // 2차 무기 → 그 2차 직업 데이터 (JOB2[…] 에 tool 이 있는 것만)
 export const JOB2_TOOL = Object.fromEntries(Object.values(JOB2).filter((j) => j.tool).map((j) => [j.tool, j]));

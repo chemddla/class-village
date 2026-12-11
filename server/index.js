@@ -1287,7 +1287,7 @@ class VillageRoom extends Room {
       const giveJobWeapon = () => { const w = JOB2[p.j2]?.tool || JOBS[p.job]?.weapon; if (w) client.send('jobGive', w); };
       const jobCmd = FREE_LOOK && Object.hasOwn(JOB_CMD, t) && JOB_CMD[t];
       if (jobCmd) { becomeJob(jobCmd); giveJobWeapon(); return; }
-      // 바로 2차 전직: /knight · /dual · /great (전사가 아니면 전사로, Lv30 이 안 되면 Lv30 으로 올린 뒤 그 갈래를 끝까지)
+      // 바로 2차 전직: /knight · /dual · /great · /long (그 갈래의 1차 직업이 아니면 그 직업으로, Lv30 이 안 되면 Lv30 으로 올린 뒤 그 갈래를 끝까지)
       const job2Cmd = FREE_LOOK && t.match(/^\/(\w+)$/)?.[1];
       if (job2Cmd && Object.hasOwn(JOB2, job2Cmd)) {
         if (p.job !== JOB2[job2Cmd].base) becomeJob(JOB2[job2Cmd].base);
@@ -1476,7 +1476,7 @@ class VillageRoom extends Room {
       p.r = r & 255;
       p.a = a >= 0 && a <= ANIM_MAX ? a : 0;
       p.t = tool >= 0 && tool < TOOLS.length && (canWield(TOOLS[tool], p.job, FREE_LOOK, p.j2) || (TOOLS[tool] === 'bow' && inArena(x, z))) ? tool : 0; // 활쏘기 대결장에서는 누구나 나무 활 // 전직 전에는 몽둥이만 (남의 화면에도)
-      p.q = Math.max(0, Math.min(ARROW.max, arrows));
+      p.q = Math.max(0, Math.min(ARROW.test, arrows)); // 시험 명령으로 화살통보다 많이 받을 수 있다 (ARROW.test)
       p.s = stamp & 65535;
     });
 

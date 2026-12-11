@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { job2Pick, job2Quit, job2Add, job2Reset, job2Finish, job2Next, job2Complete, job2Clear, job2Step, giveJob2Tool } from './job2.js';
 import { questClearAll } from './shop.js';
-import { levelOf, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, TUT_STEPS, TOOLS, WEAPONS, canWield, weaponAtk, WEAPON_MULT, WEAPON_STAT, TOOL_DURABILITY, skillOf, swingAs, ANIM, SKILLS, JOB2_TOOL, JOB2_SKILLS } from '../shared/world.js';
+import { levelOf, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, TUT_STEPS, TOOLS, WEAPONS, canWield, weaponAtk, WEAPON_MULT, WEAPON_STAT, TOOL_DURABILITY, skillOf, swingAs, ANIM, SKILLS, JOB2_TOOL, JOB2_SKILLS, bowSpec, farMult, ARROW } from '../shared/world.js';
 import { rushMult, rushNext, rushKeep } from '../client/src/dual.js';
 
 const xpAt = (lv) => 50 * lv * (lv - 1);
@@ -11,7 +11,7 @@ const fresh = (lv, job = 'warrior') => ({ xp: xpAt(lv), job, own: 'woodSword', s
 
 // 데이터: 갈래마다 3단계, 마지막은 무기 만들기, 1·2단계는 경험치를 준다
 assert.deepEqual(job2Options('warrior'), ['knight', 'dual', 'great']);
-assert.deepEqual(job2Options('archer'), [], '궁수 2차는 아직 없음');
+assert.deepEqual(job2Options('archer'), ['long'], '궁수 2차는 지금 궁사만');
 assert.deepEqual(job2Options(''), []);
 for (const [id, j] of Object.entries(JOB2)) {
   assert.equal(j.steps.length, 3, id);
@@ -22,10 +22,11 @@ assert.equal(jobTitle('warrior', 'knight'), '전사 › 기사');
 assert.equal(jobTitle('warrior'), '전사');
 assert.equal(jobTitle(''), '모험가');
 
-// 열리는 때: 전사 Lv30 부터
+// 열리는 때: 전사·궁수 Lv30 부터
 assert.equal(job2Open('warrior', 29), false);
 assert.equal(job2Open('warrior', 30), true);
-assert.equal(job2Open('archer', 30), false);
+assert.equal(job2Open('archer', 30), true, '궁수도 Lv30 에 열림 (궁사)');
+assert.equal(job2Open('mage', 30), false);
 assert.equal(job2Open('warrior', 30, 'knight'), false, '이미 2차면 닫힘');
 assert.ok(job2Pick(fresh(29), 'knight'), 'Lv29 는 못 고름');
 assert.ok(job2Pick(fresh(30, 'archer'), 'knight'), '궁수는 기사를 못 고름');
@@ -164,5 +165,38 @@ const mon = {};
 let h = rushNext(mon, 0); assert.equal(h.n, 1); rushKeep(mon, h.n, 0);
 h = rushNext(mon, 1); assert.equal(h.n, 2); rushKeep(mon, h.n, 1);
 h = rushNext(mon, 3); assert.equal(h.n, 1, '1.5초가 지나면 처음부터');
+
+// 궁사: 장궁은 활 동작 그대로 · 멀리·세게 · 더 오래 당김 · 먼 과녁
+const L = JOB2.long;
+assert.equal(L.base, 'archer');
+assert.equal(swingAs('longBow'), 'bow');
+assert.ok(TOOLS.includes('longBow') && WEAPONS.includes('longBow'));
+assert.equal(WEAPON_STAT.longBow, 'dex');
+assert.equal(WEAPON_MULT.longBow, 1.5);
+assert.equal(TOOL_DURABILITY.longBow, 500);
+assert.equal(weaponAtk('longBow'), 18);
+assert.ok(canWield('longBow', 'archer', false, 'long') && canWield('bow', 'archer', false, 'long'), '궁사는 장궁과 나무 활을 든다');
+assert.ok(!canWield('longBow', 'archer') && !canWield('longBow', 'warrior', false, 'knight'), '궁사가 아니면 못 든다');
+assert.deepEqual(bowSpec('bow'), { range: ARROW.range, speed: ARROW.speed, draw: 1, fall: 1 }, '나무 활은 그대로');
+{ const b = bowSpec('longBow'); assert.ok(Math.abs(b.fall * (b.range / b.speed) ** 2 - (ARROW.range / ARROW.speed) ** 2) < 1e-9, '사거리 끝에서 떨어진 높이가 나무 활과 같음'); }
+assert.ok(bowSpec('longBow').range > ARROW.range);
+// 시간당 피해: 한 대 배수 ÷ 당기는 시간 배수가 활의 1~1.1배 (먼 과녁 빼고)
+const per = (L.mult / L.draw) / WEAPON_MULT.bow;
+assert.ok(per > 1 && per < 1.1, per);
+assert.equal(farMult('longBow', 10), 1);
+assert.ok(Math.abs(farMult('longBow', 15) - 1.1) < 1e-9);
+assert.ok(Math.abs(farMult('longBow', 40) - 1.2) < 1e-9, '최대 +20%');
+assert.equal(farMult('bow', 30), 1, '나무 활에는 없음');
+// 관통 화살·연사는 무기 종류 '활'로만 (장궁 불가)
+assert.equal(skillOf('strike', 'archer', 'long').weapons.longBow, undefined);
+assert.equal(skillOf('volley', 'archer', 'long').weapons.longBow, undefined);
+assert.equal(skillOf('volley', 'archer', 'long').weapons.bow, ANIM.VOLLEY);
+// 차지샷: 궁사 2차 액티브. 장궁으로만 · 2단계가 1단계보다 늦게, 더 세고 더 많이 꿰뚫는다
+assert.equal(SKILLS.charge.j2, 'long');
+assert.equal(SKILLS.charge.weapons.longBow, ANIM.CHARGE);
+assert.equal(SKILLS.charge.weapons.bow, undefined);
+{ const [a, b] = SKILLS.charge.stages; assert.ok(b.at > a.at && b.power > a.power && b.pierce > a.pierce); }
+const ar = { ...fresh(30), job: 'archer', own: 'bow', j2: 'long' };
+assert.equal(giveJob2Tool(ar), 'longBow');
 
 console.log('2차 전직 퀘스트 검사 통과');

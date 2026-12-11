@@ -1,6 +1,6 @@
 // 마을 캐릭터: 쇼룸과 같은 주민 모델(createVillager)을 마을 이동·애니메이션에 연결한다
 import * as THREE from 'three';
-import { ANIM, COLORS, TOOLS, WORLD, WALK_SPEED, RUN_SPEED } from '../../shared/world.js';
+import { ANIM, COLORS, TOOLS, WORLD, WALK_SPEED, RUN_SPEED, bowSpec } from '../../shared/world.js';
 import { blobGeometry, curveDrop } from './materials.js';
 import { makeLabel, makeBubble } from './label.js';
 import { createVillager, PRESETS } from './villager/villager.js';
@@ -111,6 +111,7 @@ const ACTS = {
   [ANIM.GREAT_SLASH]: 'greatSlash', [ANIM.GREAT_SLASH2]: 'greatSlash2', [ANIM.GREAT_SLASH3]: 'greatSlash3', [ANIM.GREAT_SLASH3C]: 'greatSlash3C', [ANIM.GREAT_STRIKE]: 'greatStrike', [ANIM.GREAT_WHIRL]: 'greatWhirl', [ANIM.GREAT_DASH]: 'greatDash', [ANIM.GREAT_AIR]: 'greatAir', [ANIM.GREAT_SLAM]: 'greatSlam', [ANIM.GREAT_THRUST]: 'greatThrust', // 대검사 나무 대검 (villager/great-actions.js)
   [ANIM.TWIN1]: 'twinSlash1', [ANIM.TWIN2]: 'twinSlash2', [ANIM.TWIN3]: 'twinSlash3', [ANIM.TWIN_STRIKE]: 'twinStrike', [ANIM.TWIN_WHIRL]: 'twinWhirl', [ANIM.TWIN_AIR]: 'twinAir', [ANIM.TWIN_SLAM]: 'twinSlam', [ANIM.TWIN_DASH]: 'twinDash', [ANIM.TWIN_GALE]: 'twinGale', // 쌍검사 (2차 전직, villager/dual-actions.js)
   [ANIM.VOLLEY]: 'bowVolley', // 연사 (궁수 스킬)
+  [ANIM.CHARGE]: 'longCharge', [ANIM.CHARGE_SHOT]: 'longChargeShot', [ANIM.CHARGE_SHOT2]: 'longChargeShot2', // 차지샷 (궁사 2차 액티브)
   [ANIM.GALE]: 'daggerGale', // 질풍베기 (도적 스킬)
   [ANIM.FIREBALL]: 'staffFireball', // 파이어볼 (마법사 스킬)
   [ANIM.TALK]: 'talk', [ANIM.NOD]: 'nod', // 이야기하기 · 들으며 끄덕이기 (고양이 NPC 끼리)
@@ -123,7 +124,7 @@ const CONTINUES = { [ANIM.SMASH_AIR]: ANIM.JUMP, [ANIM.SMASH_SLAM]: ANIM.FLIP, [
 const RESUMES = { [ANIM.GREAT_SLASH3]: [ANIM.GREAT_SLASH3C, GREAT_SLASH3C.raise] };
 // 반복형은 정해 둔 시간, 쓰러지기는 누운 채 잠시 있다가 일어남
 // 입질 기다리기는 낚시가 끝날 때까지 (main.js 가 다시 이어 줌), 활 조준은 공격키를 뗄 때까지 (main.js 가 끝낸다)
-const LOOP_TIME = { talk: 60, nod: 60, sit: 600, wave: 1.6, cheer: 1.6, faint: 3.5, fishWait: 60, bowAim: 60, kneelAim: 60, slingAim: 60, staffCharge: 60, bowStrike: 60, staffMeditate: 600, knightGuard: 600, cuffed: 600 }; // 기 모으기도 떼거나 다 모을 때까지 (main.js 가 끝낸다)
+const LOOP_TIME = { talk: 60, nod: 60, sit: 600, wave: 1.6, cheer: 1.6, faint: 3.5, fishWait: 60, bowAim: 60, kneelAim: 60, slingAim: 60, staffCharge: 60, bowStrike: 60, longCharge: 60, staffMeditate: 600, knightGuard: 600, cuffed: 600 }; // 기 모으기도 떼거나 다 모을 때까지 (main.js 가 끝낸다)
 // 뛰어오른 뒤 발이 땅에 닿는 시각(초): 액션의 높이 곡선이 0이 되는 때 (jump: 진행도 0.78, flip: 0.74)
 export const BOW_SLAM_LAND = 0.85; // 활 더블 점프 공격은 쏠 틈을 두려고 조금 더 떠 있다가 내려앉는다
 export const LAND = { jump: 0.78 * ACTIONS.jump.duration + 0.015, flip: 0.74 * ACTIONS.flip.duration };
@@ -355,7 +356,7 @@ export class Character {
       if (a === ANIM.TREE_SHAKE) this.shakeStep = shakeStep(this.x, this.z);
       // 활: 조준을 시작한 때를 적어 두었다가, 쏘는 순간 시위를 얼마나 당겼는지(0~1) 정한다 (화살 사거리·정확도, main.js hitFx)
       if (a === ANIM.BOW_AIM) this.aimAt = this.time;
-      if (a === ANIM.BOW_SHOT) this.bowPower = this.anim === ANIM.BOW_AIM && this.aimAt != null ? bowDrawn(this.time - this.aimAt) : 1;
+      if (a === ANIM.BOW_SHOT) this.bowPower = this.anim === ANIM.BOW_AIM && this.aimAt != null ? bowDrawn((this.time - this.aimAt) / bowSpec(TOOLS[this.tool]).draw) : 1; // 장궁은 더 오래 당겨야 끝까지
     }
     this.anim = a;
   }
@@ -390,6 +391,7 @@ export class Character {
     // 걸으며 겨누기 (활쏘기 대결): 실제로 움직이는 빠르기(위치 변화로 재니 친구 화면도 같다)로 다리 걸음을 고른다. 앉아 겨누면 쪼그려 걷기
     MOVE.legs = this.speed < 0.6 ? null : ACTS[this.anim]?.startsWith('kneel') ? 'crouchWalk' : this.speed > (WALK_SPEED + RUN_SPEED) / 2 ? 'run' : 'walk';
     MOVE.t = this.time;
+    MOVE.long = this.villager.state.equipment === 'longBow'; // 장궁: 활 자세를 더 크게 (actions.js longBowPose)
     // 늘어남·눌림(squash)은 몸 전체를 세로로만 늘인다. 팔 계산(두 손 쥐기·팔 충돌)은 고르게 늘어난 몸만 바르게 풀므로,
     // 계산하는 동안은 늘이기를 풀었다가 끝나면 되돌려 칼과 몸이 함께 늘어나 보이게 한다
     // (풀지 않으면 점프 도약처럼 1.15배로 확 늘어나는 순간 팔과 칼이 한 장면에 십몇 도씩 휙 돈다)
