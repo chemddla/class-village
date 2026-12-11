@@ -338,26 +338,30 @@ function skinnedBatch(list, material, part, root) {
 // 먼 캐릭터용 가벼운 모양: 꼭짓점을 칸으로 묶어 칸마다 대표 하나만 남긴 삼각형 목록(index)만 새로 만든다.
 // 꼭짓점·뼈 연결·색·uv 는 원래 것을 함께 쓴다 (같은 뼈대로 움직이고, 그래픽 장치에는 index 만 더 올라간다).
 // 다른 뼈·다른 면 방향(앞뒤)·다른 그림 조각의 꼭짓점은 묶지 않는다: 얇은 옷·귀 앞뒤가 붙거나, 굳은 부품(batchRigid: 부품마다 제 자리 기준)끼리 섞이지 않게.
-// ratio: 남길 삼각형 비율 어림 (칸 크기를 몇 번 고쳐 맞춘다) · 돌려주는 값: 새 index 를 단 BufferGeometry (속성은 geo 것을 그대로 씀) 또는 null (줄지 않음)
-export function lodGeometry(geo, ratio = 0.4) {
+// ratio: 남길 삼각형 비율 어림 (칸 크기를 몇 번 고쳐 맞춘다) · uvSplit: false 면 uv 조각을 나누지 않는다 (그림 없는 몬스터 재질: 칸이 크게 묶여 더 준다. 캐릭터는 그림 없이도 uv 를 써서 늘 나눔) · maxCell: 가장 큰 칸 (묶음 크기 대비, 크면 모양이 무너진다) · 돌려주는 값: 새 index 를 단 BufferGeometry (속성은 geo 것을 그대로 씀) 또는 null (줄지 않음)
+export function lodGeometry(geo, ratio = 0.4, uvSplit = true, maxCell = 1 / 15) {
   const pos = geo.attributes.position, nor = geo.attributes.normal, uv = geo.attributes.uv;
   const si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight, idx = geo.index.array;
   const n = pos.count, tris = idx.length / 3;
   if (tris < 300) return null;
-  const cls = new Float64Array(n); // 칸을 뺀 묶음 열쇠: 주 뼈 · 면 방향(6쪽) · 그림 조각(uv 1/8 칸)
+  const col = geo.attributes.color;
+  const cls = new Float64Array(n); // 칸을 뺀 묶음 열쇠: 주 뼈 · 면 방향(6쪽) · 그림 조각(uv 1/8 칸) · 꼭짓점 색 (칠한 묶음: 색이 다른 조각끼리 섞이면 얼룩진다)
+  const ids = new Map(); // 묶음 열쇠 → 0부터 빽빽한 번호 (숫자 열쇠가 2^53 을 넘지 않게)
   for (let i = 0; i < n; i++) {
     let b = 0;
     if (si) { let w = sw.getX(i); b = si.getX(i); for (let k = 1; k < 4; k++) { const wk = sw.getComponent(i, k); if (wk > w) { w = wk; b = si.getComponent(i, k); } } } // 뼈 없는 굳은 묶음은 한 덩어리
     const x = nor.getX(i), y = nor.getY(i), z = nor.getZ(i), ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z);
     const dir = ax >= ay && ax >= az ? (x > 0 ? 0 : 1) : ay >= az ? (y > 0 ? 2 : 3) : (z > 0 ? 4 : 5);
-    const g = uv ? Math.floor(uv.getX(i) * 8) * 8 + Math.floor(uv.getY(i) * 8) : 0;
-    cls[i] = (b * 6 + dir) * 4096 + (g & 4095);
+    const g = uv && uvSplit ? Math.floor(uv.getX(i) * 8) * 8 + Math.floor(uv.getY(i) * 8) : 0;
+    const c = col ? Math.round(col.getX(i) * 15) * 256 + Math.round(col.getY(i) * 15) * 16 + Math.round(col.getZ(i) * 15) : 0;
+    const k = ((b * 6 + dir) * 4096 + (g & 4095)) * 4096 + c;
+    cls[i] = ids.get(k) ?? ids.set(k, ids.size).get(k);
   }
   geo.computeBoundingBox();
   const { min } = geo.boundingBox;
   const size = geo.boundingBox.getSize(new THREE.Vector3()).length();
   const keys = new Float64Array(n);
-  const span = Math.max(...cls) + 1; // 숫자 열쇠 = 칸 번호 × span + cls (512³ × span 이 2^53 안: 뼈 2700개까지)
+  const span = ids.size; // 숫자 열쇠 = 칸 번호 × span + cls (512³ × span 이 2^53 안: 묶음 열쇠 6700만 가지까지)
   const build = (cell) => {
     const rep = new Map(), best = new Float64Array(n);
     for (let i = 0; i < n; i++) {
@@ -377,8 +381,8 @@ export function lodGeometry(geo, ratio = 0.4) {
     }
     return out;
   };
-  let lo = size / 400, hi = size / 15, out = null;
-  for (let k = 0; k < 6; k++) { // 칸 크기를 반씩 좁혀 목표 비율에 맞춘다
+  let lo = size / 400, hi = size * maxCell, out = null;
+  for (let k = 0; k < 8; k++) { // 칸 크기를 반씩 좁혀 목표 비율에 맞춘다
     const mid = Math.sqrt(lo * hi), o = build(mid);
     if (o.length / 3 > tris * ratio) lo = mid; else { hi = mid; out = o; }
   }

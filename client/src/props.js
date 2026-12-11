@@ -80,8 +80,9 @@ export function propParts(o) {
         const x = Math.cos(k * 2.3) * 0.3 * (k % 3);
         const z = Math.sin(k * 2.3) * 0.3 * (k % 3);
         const h = 0.12 + (k % 2) * 0.08;
-        p(new THREE.CylinderGeometry(0.03, 0.04, h, 6).translate(x, h / 2, z), 0xf3ead8);
-        p(new THREE.SphereGeometry(0.09 + (k % 2) * 0.03, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.7, 1).translate(x, h, z), k === 3 ? 0xb07a4a : 0xe2513f);
+        // 칸 수는 작게: 깊은 숲에 버섯 무리가 1300개라 숲 한 장면 삼각형의 큰 몫이었다 (갓 8×4 → 6×3, 줄기 6모 → 5모, 갓·땅에 가리는 위아래 뚜껑 없음)
+        p(new THREE.CylinderGeometry(0.03, 0.04, h, 5, 1, true).translate(x, h / 2, z), 0xf3ead8);
+        p(new THREE.SphereGeometry(0.09 + (k % 2) * 0.03, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.7, 1).translate(x, h, z), k === 3 ? 0xb07a4a : 0xe2513f);
       }
       break;
     default: break;

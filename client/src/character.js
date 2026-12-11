@@ -259,32 +259,33 @@ export class Character {
     yield* this.lodSteps();
   }
 
-  // 먼 거리용 가벼운 몸: 그리는 몸 메시(합친 몸·관절에 붙은 굳은 묶음)마다 삼각형을 줄인 모양을 만들어 둔다 (toon.js lodGeometry).
-  // 외곽선은 먼 거리에서 꺼져 있어 그대로. 손에 든 도구·등에 멘 것은 작고 자주 바뀌어 그대로.
-  // 몸을 새로 만들면(옷 바꾸기) 떨어져 나간 옛 메시의 가벼운 모양은 버린다
+  // 먼 거리용 가벼운 몸: 그리는 몸 메시(합친 몸·관절에 붙은 굳은 묶음)와 외곽선마다 삼각형을 줄인 모양을 만들어 둔다 (toon.js lodGeometry).
+  // 손에 든 도구·등에 멘 것은 작고 자주 바뀌어 그대로. 몸을 새로 만들면(옷 바꾸기) 떨어져 나간 옛 메시의 가벼운 모양은 버린다
   // 조각내어 만들기: 메시 하나에 한 조각 (큰 몸 메시 하나가 이 PC 에서 몇 ms 라, 아직 장면에 없는 학생은 장면마다 나눠 만든다)
   *lodSteps() {
     this.lods = (this.lods ?? []).filter(([m, , lo]) => m.parent || (lo.dispose(), false));
     const { rightSocket, leftSocket } = this.villager.rig;
     const todo = [];
     const walk = (o) => {
-      if (o === rightSocket || o === leftSocket || o.userData.back || o.userData.isOutline) return;
+      if (o === rightSocket || o === leftSocket || o.userData.back) return;
       for (const c of o.children) walk(c);
       if (o.isMesh && o.layers.mask & 1 && o.geometry.index && !o.userData.lodTried) todo.push(o); // layers: batchRigid 가 묶고 남긴 부품은 안 그린다
     };
     walk(this.villager.root);
     for (const o of todo) {
       o.userData.lodTried = true;
-      const lo = lodGeometry(o.geometry);
-      if (lo) { this.lods.push([o, o.geometry, lo]); if (this.far) o.geometry = lo; }
+      const line = !!o.userData.isOutline;
+      // 캐릭터 재질은 그림이 없어도 uv 로 명암·무늬를 그려서 늘 uv 조각을 나눈다. 외곽선은 몸을 감싼 얇은 껍데기라 칸을 더 작게 (몸과 어긋나 끊기지 않게)
+      const lo = lodGeometry(o.geometry, 0.4, true, line ? 1 / 30 : 1 / 15);
+      if (lo) { this.lods.push([o, o.geometry, lo, line]); if ((this.lodLv ?? 0) >= (line ? 1 : 2)) o.geometry = lo; }
       yield;
     }
   }
-  // far: 가벼운 몸으로 그린다 (main.js 가 내게서 먼 학생·고양이에게)
-  setLod(far) {
-    if (far === !!this.far) return;
-    this.far = far;
-    for (const [m, hi, lo] of this.lods ?? []) m.geometry = far ? lo : hi;
+  // lv: 0 원래대로 · 1 외곽선만 가볍게 · 2 몸도 가볍게 (main.js 가 내게서 떨어진 거리로 정한다)
+  setLod(lv) {
+    if (lv === (this.lodLv ?? 0)) return;
+    this.lodLv = lv;
+    for (const [m, hi, lo, line] of this.lods ?? []) m.geometry = lv >= (line ? 1 : 2) ? lo : hi;
   }
 
   // 외곽선 켜고 끄기 (느린 기기용): 외곽선은 캐릭터를 한 번 더 그리는 것이라, 끄면 그리기 횟수와 삼각형이 거의 절반이 된다
@@ -600,7 +601,7 @@ export class Character {
   }
 
   dispose() {
-    this.setLod(false); // 원래 모양이 메시에 끼워져 있어야 villager.dispose 가 치운다
+    this.setLod(0); // 원래 모양이 메시에 끼워져 있어야 villager.dispose 가 치운다
     this.unsay();
     for (const k in this.trails) this.trails[k].dispose();
     this.villager.dispose();

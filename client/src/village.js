@@ -394,7 +394,7 @@ const ROUND_BLOBS = [
 // 위는 햇빛을 받아 밝고 아래는 그늘지게 꼭짓점 색을 칠함
 // seg: 공 하나의 [가로, 세로] 칸 수 (멀리 있는 나무는 FAR_SEG 로 거칠게)
 export const FAR_SEG = [8, 6];
-const VERY_FAR_SEG = [6, 4]; // LOD_FAR 보다 먼 나무
+export const VERY_FAR_SEG = [6, 4]; // LOD_FAR 보다 먼 나무
 // 가까운 나무 기본 칸 수: [14, 10] → [12, 8] (2026-12-06: 마을 한 장면 삼각형 76만 개 중 가까운 나무 잎이 가장 컸다. 툰 명암·외곽선이라 차이가 거의 안 보인다)
 export function roundCanopy(seed = 7, BLOBS = ROUND_BLOBS, top = 3.1, seg = [12, 8]) {
   const parts = BLOBS.map(([x, y, z, r]) => {

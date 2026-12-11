@@ -6,8 +6,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FIELD, FIELD_MAP, FIELD_POND, FIELD_MONSTERS, PORTALS, fieldEdge } from '../../shared/world.js';
 import { propParts } from './props.js';
-import { toon, windToon, swayToon, reedToon, basic, noSnow, paint, vertexColorToon, addOutline, curveDrop, CURVE, VIEW, TREE_TALL, instancedCells, tiled, swapLod, farLines, LOD_NEAR, LINES, cullMesh } from './materials.js';
-import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, FAR_SEG, reedClump, seasonLeaves, snowGround } from './village.js';
+import { toon, windToon, swayToon, reedToon, basic, noSnow, paint, vertexColorToon, addOutline, curveDrop, CURVE, VIEW, TREE_TALL, instancedCells, tiled, swapLod, farLines, LOD_NEAR, LOD_FAR, LINES, cullMesh } from './materials.js';
+import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, FAR_SEG, VERY_FAR_SEG, reedClump, seasonLeaves, snowGround } from './village.js';
 import { buildPortal } from './portal.js';
 
 const MEADOW_A = new THREE.Color(0xbfe08a); // 햇볕 드는 연두 풀밭 (마을보다 밝고 노르스름)
@@ -130,17 +130,23 @@ export function instancedTrees(group, list) {
     cells.get(key).push(t);
   }
   const trunkGeo = trunkGeometry();
-  const farTrunk = trunkGeometry(true);
+  const farTrunk = [trunkGeometry(true), trunkGeometry(2)];
   const trunkMat = toon(0xb98a58);
   const leafMat = seasonLeaves(swayToon(0xffffff, { vertexColors: true })); // 날씨 따라 벚꽃·단풍·눈 (village.js SEASON)
   const canopies = [roundCanopy(), pineCanopy(), ovalCanopy()];
-  const farCanopies = [roundCanopy(7, undefined, 3.1, FAR_SEG), null, ovalCanopy(FAR_SEG)]; // 멀리 있는 칸의 거친 잎 (swapLod)
+  // 멀리(LOD_NEAR) · 아주 멀리(LOD_FAR) 있는 칸의 거친 잎 (swapLod, 마을 나무와 같음). 뾰족한 나무는 갈래 수를 줄인다
+  // (예전엔 뾰족한 나무만 거친 모양이 없어, 깊은 숲(뾰족한 나무가 많음) 한 장면 삼각형의 4분의 1이 이 잎이었다)
+  const farCanopies = [
+    [roundCanopy(7, undefined, 3.1, FAR_SEG), roundCanopy(7, undefined, 3.1, VERY_FAR_SEG)],
+    [pineCanopy(11, 21), pineCanopy(11, 12)],
+    [ovalCanopy(FAR_SEG), ovalCanopy(VERY_FAR_SEG)],
+  ];
   // 칸마다 '화면에 드는지' 볼 둘레 공: 나무는 그릴 때 둥근 지평선만큼 내려가므로(멀수록 많이, 십수 m까지) 공도 그만큼 아래로 늘려야
   // 멀리서 내려와 화면에 드는 나무가 빠지지 않는다. 내려가는 양은 내 자리에 따라 달라서 매 장면 다시 잡는다 (돌려주는 함수)
   const spheres = [];
   const cull = (mesh, lo) => {
     mesh.computeBoundingSphere();
-    spheres.push({ mesh, s: mesh.boundingSphere, y: mesh.boundingSphere.center.y, r: mesh.boundingSphere.radius, lods: lo && [mesh.geometry, lo] });
+    spheres.push({ mesh, s: mesh.boundingSphere, y: mesh.boundingSphere.center.y, r: mesh.boundingSphere.radius, lods: [mesh.geometry, ...lo] });
     if (mesh.children[0]) mesh.children[0].boundingSphere = mesh.boundingSphere; // 외곽선도 같은 공으로 (가벼운 모드는 외곽선 없음)
   };
   for (const here of cells.values()) {
@@ -173,7 +179,7 @@ export function instancedTrees(group, list) {
       s.radius = r + drop / 2;
       const d = Math.hypot(x - cx, z - cz) - r;
       mesh.visible = d < VIEW.reach + TREE_TALL; // 둥근 지평선 아래로 넘어가 안 보이는 먼 칸은 뺀다
-      if (lods) swapLod(mesh, lods, !LINES.on || d > LOD_NEAR); // 가벼운 모드: 가까운 칸도 거친 모양
+      swapLod(mesh, lods, d > LOD_FAR ? 2 : !LINES.on || d > LOD_NEAR ? 1 : 0); // 가벼운 모드: 가까운 칸도 거친 모양
       farLines(mesh, d > LOD_NEAR);
     }
   };

@@ -24,7 +24,7 @@ import { createBandi } from './bandi.js';
 import { createSaseum } from './saseum.js';
 import { createNeukdae } from './neukdae.js';
 import { canvasTexture, disposeTree } from '../villager/textures.js';
-import { syncToon, batchRigid } from '../villager/toon.js';
+import { syncToon, batchRigid, lodGeometry } from '../villager/toon.js';
 import { findPath, lineClear } from './path.js';
 import { createSkill } from './monskill.js';
 import { MON_SKILLS } from '../../../shared/monskill.js';
@@ -492,6 +492,7 @@ const TAU = Math.PI * 2;
 // 같은 종류 몬스터는 묶은 모양이 꼭짓점까지 똑같다: 처음 것을 함께 써서 그래픽 장치에 한 벌만 올린다 (한 마리 평균 0.44MB, 들판 96마리면 42MB였다).
 // 값을 하나하나 견줘 똑같을 때만 바꾸므로, 색·크기가 마리마다 다른 종류는 그대로 제 것을 쓴다. 함께 쓰는 모양은 치우지 않는다 (disposeTree 가 shared 를 건너뜀)
 const SHARED_GEOS = new Map(); // '종류:묶음 번호' → 지금까지 나온 모양들
+const NO_LOD = new Set(['gosum']); // 가벼운 몸을 만들지 않는 종류: 고슴이는 가시 끝이 뭉개져 덩어리처럼 보였다
 const SHARE_MAX = 4; // 한 자리에 모아 둘 모양 수 (마리마다 다른 종류가 목록만 길게 늘리지 않게)
 const sameArr = (a, b) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
 function sameGeo(a, b) {
@@ -505,7 +506,15 @@ function shareBatches(kind, batches) {
     const list = SHARED_GEOS.get(key) ?? SHARED_GEOS.set(key, []).get(key);
     const hit = list.find((g) => sameGeo(g, mesh.geometry));
     if (hit) { mesh.geometry.dispose(); mesh.geometry = hit; }
-    else if (list.length < SHARE_MAX) { mesh.geometry.userData.shared = true; list.push(mesh.geometry); }
+    else if (list.length < SHARE_MAX) {
+      const g = mesh.geometry;
+      g.userData.shared = true;
+      list.push(g);
+      // 먼 거리용 가벼운 모양 (main.js 가 BODY_FAR 밖에서 바꿔 끼움): 함께 쓰는 모양에만 한 번 만들어 둔다. 속성을 원래 모양과 함께 쓰므로 이것도 치우지 않는다
+      if (!mesh.userData.isOutline && g.index && !NO_LOD.has(kind)) { const lo = lodGeometry(g, 0.4, !!mesh.material.map, 1 / 4); /* 1/4: 묶음이 부품마다 제 자리 기준이라 묶음 크기가 부품 하나만 하다 */ if (lo) { lo.userData.shared = true; g.userData.lo = lo; } }
+    }
+    const lo = mesh.geometry.userData.lo;
+    if (lo) mesh.userData.lod = [mesh.geometry, lo];
   });
   return batches;
 }

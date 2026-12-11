@@ -5937,6 +5937,9 @@ const viewSphere = new THREE.Sphere(new THREE.Vector3(), 3); // 캐릭터 + 머�
 const FAR_ANIM = 9;
 const MON_FAR_ANIM = 15; // 화면 안 몬스터도 이보다 멀면 두 장면에 한 번만 움직인다 (가까이서 덤비는 몬스터는 늘 매 장면)
 const BODY_FAR = 16; // 내게서 이보다 먼 학생·고양이는 가벼운 몸(삼각형 약 40%)으로 그린다 (character.js setLod). 외곽선이 꺼진 뒤라 줄인 자국이 덜 보인다
+const LINE_LOD = 6; // 이보다 먼 학생·고양이는 외곽선만 가벼운 모양으로 (외곽선은 얇아 줄여도 티가 안 난다)
+// 학생·고양이를 얼마나 가볍게 그릴지 (character.js setLod): 경계에서 오락가락하지 않게 가벼워진 쪽은 조금 더 다가와야 돌아온다
+const lodLv = (char, far) => (far > BODY_FAR - (char.lodLv === 2 ? 2 : 0) ? 2 : far > LINE_LOD - (char.lodLv ? 1 : 0) ? 1 : 0);
 const LINE_FAR = 12; // 내게서 이보다 먼 학생·고양이·몬스터는 외곽선을 끈다 (예전 18m: 외곽선이 고양이 한 마리 삼각형의 60%라 줄임): 손톱만 해 티가 덜 나는데, 외곽선은 캐릭터를 한 번 더 그리는 것이라 여럿이면 크다
 let frameNo = 0;
 let slowFrames = 0;
@@ -6195,7 +6198,7 @@ function frame() {
     const far = Math.hypot(char.x - camTarget.x, char.z - camTarget.z);
     const lines = !noLines && far < LINE_FAR + (char.noLine ? 0 : 2); // +2m: 경계에서 켜졌다 꺼졌다 깜빡이지 않게
     if (lines === !!char.noLine) char.setOutline(lines);
-    char.setLod(far > BODY_FAR - (char.far ? 2 : 0));
+    char.setLod(lodLv(char, far));
     if ((frameNo + nth++) % 2 && far > FAR_ANIM) continue;
     char.update(Math.min(char.lag, 0.1)); // 화면 밖에 오래 있다 돌아왔으면 한꺼번에 넘기지 않는다
     char.lag = 0;
@@ -6213,7 +6216,7 @@ function frame() {
       char.animEvery = !char.root.visible ? 4 : far > FAR_ANIM ? 2 : 1; // 자세 계산 간격 (cat-npcs.js)
       const lines = !noLines && far < LINE_FAR + (char.noLine ? 0 : 2);
       if (lines === !!char.noLine) char.setOutline(lines);
-      char.setLod(far > BODY_FAR - (char.far ? 2 : 0));
+      char.setLod(lodLv(char, far));
     }
     catNpcs.update(dt, catPeople);
   }
@@ -6233,7 +6236,11 @@ function frame() {
     const far = Math.hypot(m.root.position.x - camTarget.x, m.root.position.z - camTarget.z);
     const seen = far < monFar && viewFrustum.intersectsSphere(viewSphere);
     m.root.visible = seen;
-    for (const b of m.root.userData.batches) b.visible = seen && !(b.userData.isOutline && far > LINE_FAR); // 먼 몬스터는 학생처럼 외곽선을 뺀다 (한 마리 삼각형의 절반)
+    for (const b of m.root.userData.batches) {
+      b.visible = seen && !(b.userData.isOutline && far > LINE_FAR); // 먼 몬스터는 학생처럼 외곽선을 뺀다 (한 마리 삼각형의 절반)
+      const lod = b.userData.lod; // 먼 몬스터는 가벼운 몸 (plaza-monsters.js shareBatches)
+      if (lod && seen) b.geometry = lod[far > BODY_FAR - (b.geometry === lod[1] ? 2 : 0) ? 1 : 0];
+    }
     // 화면 밖이거나 MON_FAR_ANIM(m)보다 멀면 두 장면에 한 번만 (들판 97마리 중 화면 안 25마리도 대부분 30m 넘게 떨어져 손톱만 하다)
     // 보이는 거리 밖(둥근 지평선 너머, 들판 97마리 중 70마리)은 네 장면에 한 번만: 움직임 계산이 들판 한 장면 시간의 3분의 1이었다
     if (far >= monFar && m.calm) { m.lag = 0; continue; } // 보이는 거리 밖에서 한가하면 재운다: 움직임 계산을 건너뜀 (plaza-monsters.js calm)
