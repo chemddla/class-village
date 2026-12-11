@@ -3,7 +3,7 @@
 import { inRace, raceBlocked, PLAY_PORTAL } from './race.js';
 import { inArena, arenaBlocked } from './duel.js';
 import { inDungeon, dungeonBlocked, DG_GATE, DUNGEONS } from './dungeon.js';
-import { inForest, forestBlocked, FOREST_ENTRY, addForestCollider, FOREST_SPRINGS, forestSpringAt, FOREST, forestEdge, forestDepth, forestZone, forestPathDist, FOREST_PATH_HALF, FOREST_DEEP, FOREST_POND, FOREST_DG, FOREST_BOSSES, FOREST_MONSTERS, FOREST_WALLS } from './forest.js';
+import { inForest, forestBlocked, FOREST_ENTRY, addForestCollider, FOREST_SPRINGS, forestSpringAt, FOREST, forestEdge, forestDepth, forestZone, forestPathDist, FOREST_PATH_HALF, FOREST_DEEP, FOREST_POND, FOREST_DG, FOREST_BOSSES, FOREST_MONSTERS, FOREST_WALLS, FOREST_MOBS, FOREST_ZONES } from './forest.js';
 
 export const WORLD_SIZE = 240; // 한 변 240m (넓이는 처음 60m 마을의 16배). 바닷가가 가운데에서 약 HALF + 11m 라 들판(z 137m~)과 겹치지 않는 가장 큰 크기
 export const HALF = WORLD_SIZE / 2;
@@ -994,8 +994,9 @@ export const FIELD_MONSTERS = [
   // 북쪽 끝 (Lv16~19): 깍깍이 나들이
   [40, -40, 2.4, ['kkakkak', 17], ['ttok', 16]], [5, -62, 2.4, ['kkakkak', 18], ['kkreyong', 17]], [20, -48, 2.2, ['kkakkak', 19]],
 ].map(([x, z, r, ...mobs]) => ({ x: FIELD.x + x, z: FIELD.z + z, r, mobs: mobs.map(([kind, lv]) => ({ kind, lv })) }));
-// 몬스터 한 마리씩: 종류 · 레벨 · 도는 가운데 x,z · 반지름 r
-export const FIELD_MOBS = FIELD_MONSTERS.flatMap((s) => s.mobs.map((m, k) => ({ ...m, x: s.x, z: s.z, r: k ? s.r / 2 : s.r })));
+// 몬스터 한 마리씩: 종류 · 레벨 · 도는 가운데 x,z · 반지름 r (맨 아래 '몬스터 늘리기'에서 새 자리까지 넣는다)
+const mobsOf = (spots) => spots.flatMap((s) => s.mobs.map((m, k) => ({ ...m, x: s.x, z: s.z, r: k ? s.r / 2 : s.r })));
+export const FIELD_MOBS = mobsOf(FIELD_MONSTERS);
 // ── 마을 몬스터 ── 들판보다 드문드문: 마을 곳곳 풀밭 30자리 (서로 20m 넘게, 광장에서 24m 넘게 떨어진 자리)
 // 광장에서 멀수록 조금 높은 레벨 (Lv1~5). 자리 모양은 FIELD_MONSTERS 와 같다: 첫째는 반지름 r, 둘째는 그 안쪽 r/2 로 빙 돈다
 // 둘이 사는 자리는 들판처럼 합동 모션 짝으로 골라 넣었다 (도는 길이 풀밭인지는 world.check.js 가 본다)
@@ -2064,3 +2065,65 @@ export const PLAZA_BIRDS = [['gugu', 2], ['jjaek', 2], ['kkakkak', 1], ['gugu', 
     });
   });
 birdCell.clear();
+
+// ── 몬스터 늘리기 (2026-12-11): 들판 약 1.5배 · 깊은 숲 약 2배 ──
+// 숲은 빈 곳이 모자라 약 1.8배까지만 들어간다. 마릿수의 근거: 보이는 거리(약 42m) 안 몬스터를 그리는 비용이 마을 광장(그리기 260번·삼각형 87만)을 넘지 않게.
+// 한 마리 그리기 들판 약 5번·숲 약 4번이고, 보이는 거리 안이 들판 보통 29마리(많으면 40)·숲 13마리(많으면 20)였다. 먼 몬스터는 재워(main.js) 움직임 셈이 없다
+// 나무·바위는 씨앗으로 정한 자리에 몬스터 자리를 피해 놓였다: 자리를 위 목록에 더하면 나무 자리·번호(쓰러진 나무 저장)가 바뀐다.
+// 그래서 나무·바위를 다 놓은 지금, 빈 곳에 새 자리를 놓는다. 새 자리는 가장 가까운 원래 자리의 몬스터(종류·짝·반지름·레벨)를 따라 구역 분위기와 레벨대를 지킨다.
+// 목록 뒤에 붙여 원래 몬스터 번호(f·s)는 그대로
+// rMax: 새 자리 반지름 상한 (빽빽한 숲에서는 작게 돌아야 길이 막히지 않는 빈 곳이 생긴다)
+function addSpots(spots, want, seed, { x0, x1, z0, z1, gap, ok, lvRange, rMax = Infinity }) {
+  const rand = mulberry32(seed);
+  const base = spots.slice();
+  const out = [];
+  for (let i = 0, got = 0; i < 40000 && got < want; i++) {
+    const x = x0 + rand() * (x1 - x0), z = z0 + rand() * (z1 - z0);
+    let near = null, nd = Infinity;
+    for (const s of base) { const d = Math.hypot(x - s.x, z - s.z); if (d < nd) { nd = d; near = s; } }
+    const r = Math.min(near.r, rMax);
+    if (!ok(x, z, r, near) || ![...base, ...out].every((s) => Math.hypot(x - s.x, z - s.z) > gap + Math.max(0, r - 2))) continue;
+    for (let a = 0; a < 16; a++) { // 도는 길(반지름 r)과 그 안쪽이 막히지 않게
+      const px = x + Math.sin(a * Math.PI / 8) * r, pz = z + Math.cos(a * Math.PI / 8) * r;
+      if (isBlocked(px, pz, 0.6) || isBlocked((x + px) / 2, (z + pz) / 2, 0.6)) { near = null; break; }
+    }
+    if (!near || isBlocked(x, z, 0.6)) continue;
+    const [lo, hi] = lvRange(x, z);
+    const mobs = near.mobs.map((m) => ({ kind: m.kind, lv: Math.min(hi, Math.max(lo, MONSTERS[m.kind].lv, m.lv)) }));
+    out.push({ x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, r, mobs });
+    got += mobs.length;
+  }
+  return out;
+}
+{
+  const gate = PORTALS[1]; // 들판 남쪽 끝 포탈: 멀수록 높은 레벨 (world.check 의 거리 띠와 같다)
+  const band = (d) => (d < 31 ? [1, 3] : d < 50 ? [3, 7] : d < 78 ? [7, 12] : d < 105 ? [12, 16] : [16, 19]);
+  const fieldGates = [...PORTALS, ...DG_ENTRY_GATES, FIELD_DG_GATE].filter((p) => inField(p.x, p.z));
+  const extra = addSpots(FIELD_MONSTERS, 48, 20261211, {
+    x0: FIELD.x - FIELD.r - 8, x1: FIELD.x + FIELD.r + 8, z0: FIELD.z - FIELD.r - 8, z1: FIELD.z + FIELD.r + 8, gap: 10,
+    ok: (x, z, r) => inField(x, z) && Math.hypot(x - FIELD.x, z - FIELD.z) < fieldEdge(x, z) - r - 3
+      && !(Math.abs(x - FIELD.x) < 4 + r && z > FIELD.z - 2 && z < gate.z + 2) // 포탈 → 가운데 흙길
+      && Math.hypot(x - FIELD_POND.x, z - FIELD_POND.z) > FIELD_POND.r + r + 3
+      && Math.hypot(x - FIELD_BOSS.x, z - FIELD_BOSS.z) > FIELD_BOSS.r + r + 6
+      && fieldGates.every((p) => Math.hypot(x - p.x, z - p.z) > r + 9),
+    lvRange: (x, z) => band(Math.hypot(x - gate.x, z - gate.z)),
+  });
+  FIELD_MONSTERS.push(...extra);
+  FIELD_MOBS.push(...mobsOf(extra));
+}
+{
+  const gates = [FOREST_ENTRY, ...Object.values(FOREST_DG), ...DG_ENTRY_GATES.filter((g) => inForest(g.x, g.z))];
+  const extra = addSpots(FOREST_MONSTERS, 99, 20261212, {
+    x0: FOREST.x0, x1: FOREST.x1, z0: FOREST.z0, z1: FOREST.z1, gap: 8, rMax: 1.7, // 숲은 덤불이 빽빽해 원래 자리(13m 간격)가 빈 곳을 거의 채웠다: 간격 9m·원래 반지름이면 8마리밖에 못 넣었다
+    ok: (x, z, r, near) => inForest(x, z) && forestZone(x, z) === forestZone(near.x, near.z) // 원래 자리와 같은 구역 (덤불 벽 너머 다른 구역 것을 따라가지 않게)
+      && forestEdge(x, z) > r + 3 && forestPathDist(x, z) > FOREST_PATH_HALF + r + 1.5
+      && Math.hypot(x - FOREST_ENTRY.x, z - FOREST_ENTRY.z) > 20 // 포탈 앞은 비운다
+      && FOREST_BOSSES.every((b) => Math.hypot(x - b.x, z - b.z) > b.r + 12)
+      && gates.every((g) => Math.hypot(x - g.x, z - g.z) > (g.r ?? 0) + 10)
+      && FOREST_SPRINGS.every((sp) => Math.hypot(x - sp.x, z - sp.z) > sp.r + 4)
+      && FOREST_WALLS.every((W) => Math.abs(forestDepth(x, z) - W.r) > r + 6),
+    lvRange: (x, z) => FOREST_ZONES[forestZone(x, z)].lv,
+  });
+  FOREST_MONSTERS.push(...extra); // forest.js 의 목록에 더한다: 숲 몬스터를 쓰는 곳(main.js)은 world.js 도 불러 그 뒤에 쓴다
+  FOREST_MOBS.push(...mobsOf(extra));
+}

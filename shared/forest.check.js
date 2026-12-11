@@ -108,7 +108,7 @@ console.log(`forest.check: ok — 덤불 ${FOREST_MAP.thickets.length} · 나무
 // 숲 몬스터: 도는 길이 막히지 않음 · 레벨은 어귀 Lv20~26 · 능력치 표에 있음 · 종류는 기본 레벨부터
 import { FOREST_MONSTERS, FOREST_MOBS, FOREST_ZONES, forestZone } from './forest.js';
 import { MONSTERS, MON_MAX_LV } from './world.js';
-assert.ok(FOREST_MOBS.length >= 80 && FOREST_MOBS.length <= 130, `숲 몬스터 수 ${FOREST_MOBS.length}`);
+assert.ok(FOREST_MOBS.length >= 150 && FOREST_MOBS.length <= 230, `숲 몬스터 수 ${FOREST_MOBS.length}`);
 for (const m of FOREST_MOBS) {
   assert.ok(Object.hasOwn(MONSTERS, m.kind), `몬스터 표에 ${m.kind}`);
   assert.ok(m.lv >= MONSTERS[m.kind].lv && m.lv <= MON_MAX_LV, `${m.kind} Lv${m.lv}`);

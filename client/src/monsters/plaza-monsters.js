@@ -489,6 +489,27 @@ const TAU = Math.PI * 2;
 // stay: 나는 종류도 나들이(멀리 날아가 앉았다 오기)를 떠나지 않는다 (들판 던전: 자기 구역을 떠나지 않게)
 // hpMul: 체력 배수 (던전 정예·함께 들어간 사람 수) · grow: 크기 배수 (던전 정예)
 // onSlow(초, 알림) · onPush(x, z, m, 알림): 숲 몬스터 스킬에 내 캐릭터가 느려짐 · 밀려남(음수면 끌려옴) (monskill.js)
+// 같은 종류 몬스터는 묶은 모양이 꼭짓점까지 똑같다: 처음 것을 함께 써서 그래픽 장치에 한 벌만 올린다 (한 마리 평균 0.44MB, 들판 96마리면 42MB였다).
+// 값을 하나하나 견줘 똑같을 때만 바꾸므로, 색·크기가 마리마다 다른 종류는 그대로 제 것을 쓴다. 함께 쓰는 모양은 치우지 않는다 (disposeTree 가 shared 를 건너뜀)
+const SHARED_GEOS = new Map(); // '종류:묶음 번호' → 지금까지 나온 모양들
+const SHARE_MAX = 4; // 한 자리에 모아 둘 모양 수 (마리마다 다른 종류가 목록만 길게 늘리지 않게)
+const sameArr = (a, b) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
+function sameGeo(a, b) {
+  const ka = Object.keys(a.attributes), kb = Object.keys(b.attributes);
+  if (ka.length !== kb.length || !a.index !== !b.index || (a.index && !sameArr(a.index.array, b.index.array))) return false;
+  return ka.every((k) => { const x = a.attributes[k], y = b.attributes[k]; return y && x.itemSize === y.itemSize && sameArr(x.array, y.array); });
+}
+function shareBatches(kind, batches) {
+  batches.forEach((mesh, i) => {
+    const key = `${kind}:${i}`;
+    const list = SHARED_GEOS.get(key) ?? SHARED_GEOS.set(key, []).get(key);
+    const hit = list.find((g) => sameGeo(g, mesh.geometry));
+    if (hit) { mesh.geometry.dispose(); mesh.geometry = hit; }
+    else if (list.length < SHARE_MAX) { mesh.geometry.userData.shared = true; list.push(mesh.geometry); }
+  });
+  return batches;
+}
+
 export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z, r: R = 3.0, phase = 0, kind = 'nalgae', lv, temper, onAttack, prey, onSwat, perches = null, blocked: blockedAt = () => false, pen = false, stay = false, hpMul = 1, grow = 1, onSlow, onPush, roam = null } = {}) {
   const f = { x, z };
   const K = KINDS[kind];
@@ -551,7 +572,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
   mon.root.scale.setScalar(S);
   // 부품을 재질마다 한 메시로 묶어 그리기 횟수를 줄인다 (묶은 메시는 스스로 화면 밖인지 못 가리므로 main 이 batches 를 숨긴다)
   syncToon(mon.root, true, OUTLINE_SCALE);
-  mon.root.userData.batches = batchRigid(mon.root);
+  mon.root.userData.batches = shareBatches(kind, batchRigid(mon.root));
   // 동작이 바뀌면 바로 앞 자세를 적어 두고, 새 동작 자세로 BLEND 초 동안 이어 붙임 (나는 종류는 스스로 이어 붙임)
   // 나타나기·사라지기(spawn·gone)는 크기가 0에서/0으로 가는 동작이라 이어 붙이지 않음
   const poseNodes = [];
@@ -1182,6 +1203,9 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
     kind,
     get hp() { return px === null || mon.state === 'gone' || mon.state === 'die' || mon.state === 'spawn' ? 0 : hp; }, // 남은 체력 (나무 그물로 잡을 수 있는지 볼 때 · 아직 자리를 안 잡았으면 0)
     get gone() { return mon.state === 'gone'; }, // 쓰러져 사라짐 (필드보스가 불러낸 졸개를 치울 때 봄)
+    // 재워도 되는지 (main 이 보이는 거리 밖 몬스터의 움직임을 아예 건너뛸 때 봄): 체력이 찬 채 제 길을 한가하게 도는 중.
+    // 일정은 시계로 정해져 깨어나면 제 길로 종종걸음으로 돌아간다. 쫓기·도망·합동·나들이·스킬·맞는 중·맡은 몬스터는 끝까지 움직여야 해서 안 재운다
+    get calm() { return px !== null && !owned && mode === 'route' && !angry && !self.duo && !trip && !skill?.active && !BUSY.has(mon.state) && hp >= STATS.hp; },
     // byMe: 내 캐릭터가 때렸는지 (도망형은 나한테 맞으면 화가 나 나를 쫓아옴) · power: 방어력을 빼기 전 피해 (0 = 빗나감)
     // 돌려주는 dmg: 방어력만큼 줄어 실제로 깎인 체력
     tryHit(ax, az, hits, byMe = false, power = 10) {

@@ -1392,7 +1392,46 @@ const guguPerches = () => [...TREE_PERCHES, ...roofPerches(), ...CAT_PERCHES,...
 // 나는 종류(구구·깍깍이)는 나무 꼭대기·가만히 선 캐릭터 머리에 앉으러 다닌다
 const FLIES = new Set(['gugu', 'kkakkak', 'jjaek']);
 const fieldMonsters = [];
-const fieldJobs = FIELD_MOBS.map((m, i) => () => createPlazaMonsters(scene, { ...monsterOpts, id: `f${i}`, x: m.x, z: m.z, r: m.r, kind: m.kind, lv: m.lv, phase: i * 7.3, perches: FLIES.has(m.kind) ? guguPerches : null }));
+// 들판을 떠나(마을·숲·던전) FIELD_IDLE 초가 지나면 들판 몬스터(FIELD_MOBS)를 치우고, 다시 들어서면 내게 가까운 것부터 장면마다 하나씩 다시 만든다 (fieldTick).
+// 마을에 있는 동안 한 마리 부품 0.26MB·물체 80개 × 96마리를 들고 있지 않게. 보스와 보스가 부른 졸개는 그대로 둔다
+// shortcut: 치운 동안 다른 학생이 쓰러뜨린 것은 다시 들어서면 살아 있다 (숲 몬스터도 같다), 문제가 되면 서버에 쓰러진 목록을 물어야 한다
+const FIELD_IDLE = 60;
+const fieldMade = new Map(); // FIELD_MOBS 번호 → 만든 몬스터
+let fieldQueue = [];
+let fieldLeftAt = 0;
+function makeField(i) {
+  const m = FIELD_MOBS[i];
+  const mon = createPlazaMonsters(scene, { ...monsterOpts, id: `f${i}`, x: m.x, z: m.z, r: m.r, kind: m.kind, lv: m.lv, phase: i * 7.3, perches: FLIES.has(m.kind) ? guguPerches : null });
+  fieldMade.set(i, mon);
+  return mon;
+}
+function fieldTick(now) {
+  if (!warm.done) return; // 로딩 중에는 warmStep 이 fieldJobs 로 만든다 (셰이더 미리 준비)
+  if (fieldShown()) {
+    fieldLeftAt = 0;
+    if (!fieldQueue.length && fieldMade.size < FIELD_MOBS.length) {
+      const d = (i) => (me ? Math.hypot(FIELD_MOBS[i].x - me.x, FIELD_MOBS[i].z - me.z) : 0);
+      fieldQueue = FIELD_MOBS.map((_, i) => i).filter((i) => !fieldMade.has(i)).sort((a, b) => d(a) - d(b));
+    }
+    if (fieldQueue.length) {
+      const mon = makeField(fieldQueue.shift());
+      mon.root.visible = true;
+      fieldMonsters.push(mon);
+    }
+  } else if (fieldMade.size) {
+    fieldQueue = [];
+    fieldLeftAt ||= now;
+    if (now - fieldLeftAt < FIELD_IDLE * 1000) return;
+    for (const m of fieldMade.values()) {
+      const k = fieldMonsters.indexOf(m);
+      if (k >= 0) fieldMonsters.splice(k, 1);
+      ownedMons.delete(m.id);
+      m.dispose();
+    }
+    fieldMade.clear();
+  }
+}
+const fieldJobs = FIELD_MOBS.map((m, i) => () => makeField(i));
 // 종류마다 첫 구구·첫 짹짹이는 눈·날개 모양을 몸 겉면에 맞춰 빚느라 한 번만 오래 걸린다 (이 PC 0.25~0.3초, 학생 기기 기록 '그린 뒤 583~715ms').
 // 게임이 뜬 뒤 장면마다 한 마리씩 만드는 차례에 걸리면 그 장면이 멈춰 보이므로, 로딩 화면이 떠 있는 지금 그 두 마리만 먼저 만든다
 // (뒤에서부터 빼야 앞 번호가 밀리지 않는다 · 보이기는 아래 showMap 이 정한다)
@@ -5795,7 +5834,7 @@ function updateOthers(now) {
 
 // 개발 중 점검용 (그리기 횟수 등 확인)
 // step: 화면이 가려져 그리기가 멈춘 동안에도 내 캐릭터만 정해진 시간만큼 움직여 보는 점검용
-if (import.meta.env.DEV) window.__game = { weather, LAMPS, fpsBow, field, forest, VIEW, viewReach, setCurveCenter, village, renderer, scene, camera, others, cam, local, input, FX, goLow, arrows, setArrows, hereMonsters, stats, catNpcs, getHit, get me() { return me; }, get room() { return room; }, step(dt) { updateMe(dt); me?.update(dt); } };
+if (import.meta.env.DEV) window.__game = { weather, LAMPS, fpsBow, field, forest, VIEW, viewReach, setCurveCenter, village, renderer, scene, camera, others, cam, local, input, FX, goLow, arrows, setArrows, hereMonsters, fieldMonsters, showMap, stats, catNpcs, getHit, get me() { return me; }, get room() { return room; }, step(dt) { updateMe(dt); me?.update(dt); } };
 
 // ── 매 장면 ──
 const clock = new THREE.Clock();
@@ -5861,7 +5900,7 @@ const NO_DOTS = [];
 const viewSphere = new THREE.Sphere(new THREE.Vector3(), 3); // 캐릭터 + 머리 위 이름·든 물건·휘두른 궤적
 const FAR_ANIM = 9;
 const MON_FAR_ANIM = 15; // 화면 안 몬스터도 이보다 멀면 두 장면에 한 번만 움직인다 (가까이서 덤비는 몬스터는 늘 매 장면)
-const LINE_FAR = 18; // 내게서 이보다 먼 학생은 외곽선을 끈다: 손톱만 해 티가 덜 나는데, 외곽선은 캐릭터를 한 번 더 그리는 것이라 여럿이면 크다
+const LINE_FAR = 12; // 내게서 이보다 먼 학생·고양이·몬스터는 외곽선을 끈다 (예전 18m: 외곽선이 고양이 한 마리 삼각형의 60%라 줄임): 손톱만 해 티가 덜 나는데, 외곽선은 캐릭터를 한 번 더 그리는 것이라 여럿이면 크다
 let frameNo = 0;
 let slowFrames = 0;
 let slowTime = 0;
@@ -5986,6 +6025,7 @@ function frame() {
   if (me && inForest(me.x, me.z) !== onForest) showForest(!onForest);
   forest.update(now / 1000);
   for (let n = 0; n < 2 && forestQueue.length; n++) forestMake(forestQueue.shift());
+  fieldTick(now);
   dungeon.update(now / 1000, realDt);
   if (onDungeon) {
     for (let n = 0; n < 2 && dgQueue.length; n++) dgMake(dgQueue.shift());
@@ -6157,6 +6197,7 @@ function frame() {
     for (const b of m.root.userData.batches) b.visible = seen && !(b.userData.isOutline && far > LINE_FAR); // 먼 몬스터는 학생처럼 외곽선을 뺀다 (한 마리 삼각형의 절반)
     // 화면 밖이거나 MON_FAR_ANIM(m)보다 멀면 두 장면에 한 번만 (들판 97마리 중 화면 안 25마리도 대부분 30m 넘게 떨어져 손톱만 하다)
     // 보이는 거리 밖(둥근 지평선 너머, 들판 97마리 중 70마리)은 네 장면에 한 번만: 움직임 계산이 들판 한 장면 시간의 3분의 1이었다
+    if (far >= monFar && m.calm) { m.lag = 0; continue; } // 보이는 거리 밖에서 한가하면 재운다: 움직임 계산을 건너뜀 (plaza-monsters.js calm)
     if ((frameNo + mi++) % (far >= monFar ? 4 : !seen || far > MON_FAR_ANIM ? 2 : 1)) continue;
     m.update(Math.min(m.lag, 0.1), me, ctx);
     m.lag = 0;
