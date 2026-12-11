@@ -258,6 +258,7 @@ const mergeable = (m) => m.material?.isMeshToonMaterial && !m.material.userData.
 const paintable = (mat) => !mat.map || !!mat.map.userData.bake;
 const mergeKey = (mat) => (paintable(mat) ? `p${mat.side}${mat.userData.soft ? 's' : ''}` : `${mat.map.id}:${mat.bumpMap?.id}:${mat.side}:${mat.color.getHex()}:${!!mat.userData.soft}`);
 // 묶을 조각 하나: 위치·법선(+ 꼭짓점 색 또는 UV)만 옮겨 담는다
+const vcTmp = new THREE.Color();
 function mergePart(m, paint) {
   const src = m.geometry;
   const n = src.attributes.position.count;
@@ -267,10 +268,12 @@ function mergePart(m, paint) {
   g.setIndex(src.index ? src.index.clone() : [...Array(n).keys()]);
   if (paint) {
     const col = new Float32Array(n * 3);
-    const { map, color } = m.material;
+    const { map, color, vertexColors } = m.material;
+    const vc = vertexColors && src.attributes.color; // 이미 꼭짓점 색을 쓰는 재질: 그 색도 곱한다
     for (let i = 0; i < n; i++) {
       if (map) sample(map, src.attributes.uv.getX(i), src.attributes.uv.getY(i)).multiply(color);
       else texel.copy(color);
+      if (vc) texel.multiply(vcTmp.fromBufferAttribute(vc, i));
       texel.toArray(col, i * 3);
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -459,7 +462,7 @@ export function batchRigid(root, skip, { paint = false, ownPaint = false } = {})
     if (Array.isArray(mat) || mat.transparent || !m.geometry.attributes.normal) return;
     // 표준 외곽선은 두께가 달라도 한 메시로 (두께는 꼭짓점 값 noLine 으로), 그 밖에는 재질이 같은 것끼리
     const line = m.userData.isOutline && m.userData.thickness && mat ===outlineMaterial(m.userData.thickness, m.userData.color);
-    const painted = !line && paint && !mat.vertexColors && mergeable(m) && paintable(mat);
+    const painted = !line && paint && mergeable(m) && paintable(mat);
     const key = line ? `o${m.userData.color}` : painted ? `p${mat.side}${mat.userData.soft ? 's' : ''}:${m.renderOrder}` : `${mat.id}:${m.renderOrder}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(m);

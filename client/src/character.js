@@ -245,7 +245,8 @@ export class Character {
     mergeSkinned(this.villager.root, held);
     yield;
     // 관절마다 따로 남은 굳은 부품(머리·손·발과 그 외곽선)도 재질마다 한 메시로: 한 명 그리기 횟수를 줄인다 (학생이 모이면 그리기 횟수가 렉의 가장 큰 몫)
-    if (!this.batched) { batchRigid(this.villager.root, held); this.batched = true; }
+    // paint: 재질이 하나뿐인 작은 부품(앞치마 버클 등)도 색을 칠해 한 메시로 (고양이 한 마리 그리기 횟수가 13번이었다)
+    if (!this.batched) { batchRigid(this.villager.root, held, { paint: true }); this.batched = true; }
     // 손에 든 도구·등에 멘 것도 도구마다 재질별 한 메시로: 부품은 그대로 움직이고(찌·릴·화살) 묶은 메시가 그 자리를 따라 그린다.
     // 낚싯대 하나가 부품 25개라 외곽선까지 그리기 50번이었다 (광장 고양이 넷이 낚싯대를 들면 200번). 도구는 바꿔 쥐어도 다시 쓰므로(takeOut) 한 번만 묶는다
     for (const sock of [rightSocket, leftSocket, rig.spine]) {
