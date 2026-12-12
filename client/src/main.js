@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Client, getStateCallbacks } from 'colyseus.js';
 import {
   ANIM, COLORS, TOOLS, STONE_UP, ZAP_UP, weaponAtk, mergeLook, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
-  ARROW, BOLTS, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, dgGateOf, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, PLAZA_BIRDS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FOREST_FRUIT, FRUIT_NAMES, FRUIT_HEAL, fruitHealText, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, statsOf, abilitiesOf, defCut, resistCut, RESIST_MAX, elemAtkMult, ELEM_ATK_MAX, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, swingAs, JOB2_TOOL, JOB2_SKILLS, bowSpec, farMult, STATUS, burnRoll, fireRes,
+  ARROW, BOLTS, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, dgGateOf, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, PLAZA_BIRDS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FOREST_FRUIT, FRUIT_NAMES, FRUIT_HEAL, fruitHealText, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, statsOf, abilitiesOf, defCut, resistCut, RESIST_MAX, elemAtkMult, ELEM_ATK_MAX, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, swingAs, JOB2_TOOL, JOB2_SKILLS, bowSpec, farMult, STATUS, burnRoll, fireRes, freezeRoll, iceRes, shockRoll, elecRes, ZAP,
   SKILLS, SKILL_TYPES, SKILL_QUESTS, PASSIVE_LV, passiveId, passiveIds, skillOf, strikeQuest, inStrike, inWhirl, inGale, knowsSkill as knowsSkillOf, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, MUSHROOMS, MUSH_BY_ID, flowerSpotItem, PICK_FLOWER_REACH, FLOWERS_GONE, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
   BUILT_HOOK, BRIDGE, RIVER_HALF_WIDTH, riverCenterZ, GIFT_TIERS, giftTier, giftHall, PLOTS, FURN_BENCH, PHARM_BENCH, HOUSE_LOTS, HOUSE_LOT, FIELD, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
   TELEPORT, canTeleport,
@@ -27,7 +27,7 @@ import { inSwamp, swampMudAt, SWAMP_MUD_SLOW, SWAMP_MOBS, SWAMP_BOSS } from '../
 import { inForest, FOREST_MOBS, FOREST_BOSSES } from '../../shared/forest.js';
 import { Character, actTime, LAND, BOW_SLAM_LAND } from './character.js';
 import { STREAM_AT } from './villager/cross-actions.js';
-import { BOW_PITCH, BOW_STRIKE, CHARGE, DIVE, DASH_RATE, DAGGER_CHARGE, WHIRL, GALE, KNIGHT_BASH, FLAMEBALL_T, bowDrawn } from './villager/actions.js';
+import { BOW_PITCH, BOW_STRIKE, CHARGE, DIVE, DASH_RATE, DAGGER_CHARGE, WHIRL, GALE, KNIGHT_BASH, FLAMEBALL_T, ICE_ARROW_T, bowDrawn } from './villager/actions.js';
 import { TWIN_RUSH } from './villager/dual-actions.js'; // 돌진베기: 베면서 내달리는 동안
 import { rushNext, rushKeep, rushText } from './dual.js'; // 쌍검사 특성 몰아치기
 import { LIFE, findTarget, findLife, findFruit, buildLifeSpots, fruitLeft, bugSpots, flowerPlants, balloonSpots } from './life.js';
@@ -66,6 +66,7 @@ import { createChulBoss } from './monsters/chul.js';
 import { createAegomBoss } from './monsters/aegom.js';
 import { createForestBoss } from './monsters/forestboss.js';
 import { createArrows } from './arrows.js';
+import { createZaps } from './zap.js';
 import { createNets } from './net-throw.js';
 import { setupJoin } from './join.js';
 
@@ -541,9 +542,9 @@ const AIRBORNE = new Set([ANIM.JUMP, ANIM.FLIP, ANIM.SMASH_AIR, ANIM.SMASH_SLAM,
 // 공격 동작: 하는 동안에는 방향키로 움직이지 못한다 (떠서 하는 공중 공격·내리찍기도 마찬가지)
 const ATTACKS = new Set([ANIM.SMASH, ANIM.SMASH2, ANIM.SMASH3, ANIM.SMASH4, ANIM.SMASH_AIR, ANIM.SMASH_SLAM, ANIM.SMASH_DASH,
   ANIM.SLASH1, ANIM.SLASH2, ANIM.SLASH3, ANIM.SLASH4, ANIM.SLASH_AIR, ANIM.SLASH_SLAM, ANIM.SLASH_DASH,
-  ANIM.BOW_AIR, ANIM.BOW_SLAM, ANIM.BOW_BACK, ANIM.STAFF_CAST, ANIM.STAFF_CHARGE, ANIM.STAFF_FIRE, ANIM.STAFF_BIG, // 활 점프·더블 점프·달리기 공격 · 지팡이
+  ANIM.BOW_AIR, ANIM.BOW_SLAM, ANIM.BOW_BACK, ANIM.STAFF_CAST, ANIM.STAFF_CHARGE, ANIM.STAFF_FIRE, ANIM.STAFF_BIG, ANIM.STORM_ZAP, // 활 점프·더블 점프·달리기 공격 · 지팡이
   ANIM.DAGGER1, ANIM.DAGGER2, ANIM.DAGGER3, ANIM.DAGGER4, ANIM.DAGGER5, ANIM.DAGGER_AIR, ANIM.DAGGER_SLAM, ANIM.DAGGER_DASH, ANIM.DAGGER_AIR2, ANIM.DAGGER_DASH2,
-  ANIM.STRIKE_CLUB, ANIM.STRIKE_SWORD, ANIM.STRIKE_DAGGER, ANIM.STRIKE_BOW, ANIM.STRIKE_BOW_SHOT, ANIM.STRIKE_STAFF, ANIM.WHIRL, ANIM.VOLLEY, ANIM.STREAM_SHOT, ANIM.CROSS_SHOT, ANIM.CROSS_SHOT2, ANIM.FIREBALL, ANIM.FLAMEBALL, ANIM.GALE, ANIM.STRIKE_KNIGHT, ANIM.WHIRL_KNIGHT, ANIM.GUARD_KNIGHT, ANIM.CHARGE, ANIM.CHARGE_SHOT, ANIM.CHARGE_SHOT2, // 차지샷 · 강타 스킬 · 회전베기 · 연사 · 파이어볼 · 질풍베기 · 기사 강베기·회전베기
+  ANIM.STRIKE_CLUB, ANIM.STRIKE_SWORD, ANIM.STRIKE_DAGGER, ANIM.STRIKE_BOW, ANIM.STRIKE_BOW_SHOT, ANIM.STRIKE_STAFF, ANIM.WHIRL, ANIM.VOLLEY, ANIM.STREAM_SHOT, ANIM.CROSS_SHOT, ANIM.CROSS_SHOT2, ANIM.FIREBALL, ANIM.FLAMEBALL, ANIM.ICE_ARROW, ANIM.GALE, ANIM.STRIKE_KNIGHT, ANIM.WHIRL_KNIGHT, ANIM.GUARD_KNIGHT, ANIM.CHARGE, ANIM.CHARGE_SHOT, ANIM.CHARGE_SHOT2, // 차지샷 · 강타 스킬 · 회전베기 · 연사 · 파이어볼 · 질풍베기 · 기사 강베기·회전베기
   ANIM.TWIN1, ANIM.TWIN2, ANIM.TWIN3, ANIM.TWIN_STRIKE, ANIM.TWIN_WHIRL, ANIM.TWIN_AIR, ANIM.TWIN_SLAM, ANIM.TWIN_DASH, ANIM.TWIN_GALE]); // 쌍검사
 // 강타: 휘두르는 동안 보는 쪽으로 힘차게 나아간다 ([시작, 끝](초), 가장 빠를 때 m/초. 서버 이동 검사 0.1초에 1.3m 안쪽)
 // 몽둥이 0.6m쯤 · 목검 0.65m쯤(숙이며 크게 베어 내린다) · 단검 0.5m쯤(뛰어오르며)
@@ -736,20 +737,24 @@ const elemAtkOn = (mine, el = 'neutral') => (mine ? elemAtkMult(ab.elemAtk, el) 
 // burn: 이 한 대로 화상이 걸린 시간(초) · -1 이면 이 피해가 화상 피해 한 번 (다른 화면에서 밀리지 않게)
 // el: 공격 속성 (다른 화면도 피해 숫자를 그 속성 색·약점 크기로 그린다. ELEM_IDS 번호로 보낸다, 무속성은 빼고)
 const ELEM_IDS = Object.keys(ELEMENTS);
-function reportHit(mon, h, ax, az, k, st = 0, burn = 0, el = 'neutral') {
-  const tail = [Math.round(st * 100), burn === -1 ? -1 : Math.round(burn * 10), Math.max(0, ELEM_IDS.indexOf(el))];
+// frz: 이 한 대로 얼어붙은 시간(초, 빙결술사 서리 마력). 다른 화면에서도 얼어붙어 멈춘다
+// shk: 이 한 대로 감전된 시간(초, 전격술사 전류). 다른 화면에서도 몸에 번개가 튀고 전기 피해를 더 받는다
+function reportHit(mon, h, ax, az, k, st = 0, burn = 0, el = 'neutral', frz = 0, shk = 0) {
+  const tail = [Math.round(st * 100), burn === -1 ? -1 : Math.round(burn * 10), Math.max(0, ELEM_IDS.indexOf(el)), Math.round(frz * 10), Math.round(shk * 10)];
   while (tail.length && !tail.at(-1)) tail.pop(); // 뒤의 0 은 보내지 않는다
   if (mon.id) room?.send('monHit', [mon.id, toCm(ax), toCm(az), Math.round((h.dmg ?? 0) * 10), k > 1 ? 2 : k ? 1 : 0, ...tail]);
   if (h.dead) { room?.send('kill', { kind: h.kind, lv: h.lv, id: mon.id ?? undefined, x: toCm(mon.root.position.x), z: toCm(mon.root.position.z) }); tutFlags.hunted = true; if (h.kind === 'chul') tutFlags.boss = true; renderTut(); } // 튜토리얼: 사냥했다 · 필드보스를 쓰러뜨렸다 · x·z: 부산물이 떨어질 자리
 }
 // 다른 학생이 함께 잡는 몬스터를 때렸다 (서버가 전해 줌): 그 학생 화면에서 굴린 피해 그대로 맞는다
-function monHitFrom(sid, id, ax, az, dmg, k, st = 0, burn = 0, el = 'neutral') {
+function monHitFrom(sid, id, ax, az, dmg, k, st = 0, burn = 0, el = 'neutral', frz = 0, shk = 0) {
   const mon = monById(id);
   if (burn === -1) { const h = mon?.burnHit?.(dmg); if (h && mon.root.visible) burnNumber(mon, h); return; } // 남이 건 화상의 피해 한 번: 밀리지 않고 체력만
   if (k && !dmg && st > 0) { mon?.parry?.(ax, az, st); return; } // 기사 패링: 피해 없이 공격이 끊긴다
   const h = mon?.applyHit(ax, az, k ? dmg : 0, sid);
+  if (h && shk > 0 && !h.dead) shockMon(mon, shk); // 전격술사가 감전시켰다: 몸에 튀는 번개·전기 피해 증가는 모든 화면에서
   if (h && st > 0 && k) mon.stagger?.(st); // 대검 묵직한 날: 맡은 화면에서 공격이 늦어진다
   if (h && burn > 0 && !h.dead) { mon.burn?.(burn); burnSeen.add(mon); } // 화염술사가 화상을 걸었다: 타는 불꽃·방어력 감소는 모든 화면에서
+  if (h && frz > 0 && !h.dead) { mon.freeze?.(frz); frozenSeen.add(mon); } // 빙결술사가 얼렸다: 얼음 껍질·멈춤은 모든 화면에서
   if (!h || !mon.root.visible) return; // 다른 맵에 있는 몬스터는 체력만 맞추고 보이지 않는다
   const gy = (others.get(sid)?.char ?? me)?.groundY ?? 0; // 때린 학생이 선 땅 높이
   if (k) FX.burst('star', 8, h.x, gy + h.y, h.z, { floor: gy, spread: Math.PI, power: 0.8 });
@@ -774,6 +779,105 @@ function tryBurn(mon, h, k, el, weapon) {
   if (mon.root.visible) FX.damage('화상!', h.x, mon.root.position.y + h.y + 1.05, h.z, B.color, 0.8);
   return Math.round(r.time * 10) / 10;
 }
+// ── 빙결 (STATUS.freeze · 빙결술사 패시브 서리 마력) ──
+// 얼음 속성(el)으로 몬스터를 맞혔다: 빙결술사면 freezeRoll 확률로 얼린다 (걷기·공격·동작이 멈춤). 돌려줌: 얼린 시간(초, 안 걸렸으면 0)
+// 피해는 없어서 건 화면이 따로 셀 것이 없다: monHit 에 시간만 실어 보내면 다른 화면도 얼린다
+const frozenSeen = new Set(); // 얼어 있는 몬스터 (내가 얼렸든 남이 얼렸든): 얼음 껍질을 씌운다
+// sure: 반드시 얼린다 (아이스 애로우. 시간은 굴린 그대로)
+function tryFreeze(mon, h, k, el, sure = false) {
+  if (!k || !h || h.dead || !(h.dmg > 0) || el !== 'ice' || !JOB2[myJ2]?.freeze || !mon.freeze) return 0;
+  const r = freezeRoll(ab.elemAtk.ice, iceRes(h.kind, mon.stats?.el));
+  if (!sure && Math.random() >= r.chance) return 0;
+  mon.freeze(r.time);
+  frozenSeen.add(mon);
+  if (mon.root.visible) FX.damage('빙결!', h.x, mon.root.position.y + h.y + 1.05, h.z, STATUS.freeze.color, 0.8);
+  return Math.round(r.time * 10) / 10;
+}
+// 얼음 껍질: 몬스터 몸을 감싸는 반투명 얼음 덩어리 + 삐죽 솟은 얼음 결정 (몸 크기에 맞춤, 몬스터를 따라다님)
+const ICE_SHELL_MAT = new THREE.MeshStandardMaterial({ color: '#c6ecff', roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.5, emissive: '#3f9be0', emissiveIntensity: 0.35, flatShading: true, depthWrite: false });
+const ICE_SPIKE_MAT = new THREE.MeshStandardMaterial({ color: '#e6f7ff', roughness: 0.1, transparent: true, opacity: 0.8, emissive: '#5fb8ff', emissiveIntensity: 0.4, flatShading: true });
+function iceShell(mon) {
+  const body = mon.root.children[0] ?? mon.root;
+  const box = new THREE.Box3().setFromObject(body);
+  const size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
+  const w = Math.min(3, Math.max(0.35, Math.max(size.x, size.z))), hgt = Math.min(3.5, Math.max(0.35, size.y));
+  const g = new THREE.Group();
+  const blob = new THREE.Mesh(new THREE.IcosahedronGeometry(0.5, 1), ICE_SHELL_MAT);
+  blob.scale.set(w * 1.2, hgt * 1.15, w * 1.2);
+  blob.renderOrder = 3;
+  g.add(blob);
+  for (let i = 0; i < 7; i++) { // 둘레에 비스듬히 솟은 얼음 결정
+    const a = (i / 7) * Math.PI * 2 + Math.random() * 0.4, l = hgt * (0.35 + Math.random() * 0.3);
+    const s = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0).scale(0.12, 0.5, 0.12), ICE_SPIKE_MAT);
+    s.scale.setScalar(l);
+    s.position.set(Math.sin(a) * w * 0.5, -hgt * 0.35 + Math.random() * hgt * 0.3, Math.cos(a) * w * 0.5);
+    s.rotation.set(Math.cos(a) * 0.6, 0, -Math.sin(a) * 0.6);
+    g.add(s);
+  }
+  g.userData.off = mid.sub(mon.root.position);
+  scene.add(g);
+  return g;
+}
+const shells = new Map(); // 몬스터 → 얼음 껍질
+function freezeStep() {
+  for (const mon of frozenSeen) {
+    let g = shells.get(mon);
+    if (!mon.frozen || mon.gone) {
+      frozenSeen.delete(mon);
+      if (g) { scene.remove(g); shells.delete(mon); if (mon.root.visible) FX.burst('star', 6, g.position.x, g.position.y, g.position.z, { spread: Math.PI, power: 0.6 }); } // 얼음이 깨지며 반짝
+      continue;
+    }
+    if (!g) shells.set(mon, (g = iceShell(mon)));
+    g.visible = mon.root.visible;
+    g.position.copy(mon.root.position).add(g.userData.off);
+  }
+}
+// ── 감전 (STATUS.shock · 전격술사 패시브 전류) ──
+// 몬스터 파일은 건드리지 않고 이 화면에서 센다: 몬스터 → 풀리는 때(ms). 감전된 동안 전기 속성 피해를 STATUS.shock.dmg 만큼 더 받는다
+const shocked = new Map();
+const shockMon = (mon, sec) => shocked.set(mon, Math.max(shocked.get(mon) ?? 0, performance.now() + sec * 1000));
+const isShocked = (mon) => (shocked.get(mon) ?? 0) > performance.now();
+// 감전 피해 배수: 감전된 몬스터를 전기 속성으로 치면 더 아프다
+const shockMult = (mon, el) => (el === 'electric' && isShocked(mon) ? 1 + STATUS.shock.dmg : 1);
+// 전기 속성(el)으로 몬스터를 맞혔다: 전격술사면 shockRoll 확률로 감전. 돌려줌: 감전 시간(초, 안 걸렸으면 0)
+function tryShock(mon, h, k, el) {
+  if (!k || !h || h.dead || !(h.dmg > 0) || el !== 'electric' || !JOB2[myJ2]?.shock) return 0;
+  const r = shockRoll(ab.elemAtk.electric, elecRes(h.kind, mon.stats?.el));
+  if (Math.random() >= r.chance) return 0;
+  const was = isShocked(mon);
+  shockMon(mon, r.time);
+  if (!was && mon.root.visible) FX.damage('감전!', h.x, mon.root.position.y + h.y + 1.05, h.z, STATUS.shock.color, 0.8);
+  return Math.round(r.time * 10) / 10;
+}
+// 몬스터 몸 가운데 높이 (번개가 닿는 자리 · 감전 번개가 튀는 자리): 처음 한 번 몸 크기를 재어 둔다
+const monMid = new WeakMap();
+function monCenter(mon, out) {
+  let m = monMid.get(mon);
+  if (!m) {
+    const box = new THREE.Box3().setFromObject(mon.root.children[0] ?? mon.root);
+    m = box.isEmpty() ? { y: 0.4, r: 0.4 } : { y: Math.min(1.6, Math.max(0.2, (box.min.y + box.max.y) / 2 - mon.root.position.y)), r: Math.min(1.2, Math.max(0.25, (box.max.x - box.min.x) / 2)) };
+    monMid.set(mon, m);
+  }
+  return out.copy(mon.root.position).setY(mon.root.position.y + m.y);
+}
+// 매 장면: 감전된 몬스터 몸 둘레에 짧은 번개가 탁탁 튄다 (모든 화면)
+let shockFxAt = 0;
+const shockV = new THREE.Vector3();
+function shockStep(now) {
+  if (now - shockFxAt < 110) return;
+  shockFxAt = now;
+  let i = 0;
+  for (const [mon, until] of shocked) {
+    if (until < now || mon.gone || mon.dying) { shocked.delete(mon); continue; }
+    if (!mon.root.visible) continue;
+    monCenter(mon, shockV);
+    const r = monMid.get(mon).r;
+    const a = Math.random() * Math.PI * 2, p0 = shockV.clone().add(new THREE.Vector3(Math.sin(a) * r, (Math.random() - 0.3) * r, Math.cos(a) * r));
+    const b = a + 0.8 + Math.random(), p1 = shockV.clone().add(new THREE.Vector3(Math.sin(b) * r, (Math.random() - 0.3) * r, Math.cos(b) * r));
+    shockArcs.push({ key: `shock${i++}`, pts: [p0, shockV.clone().lerp(p0, 0.3).lerp(p1, 0.4), p1], until: now + 90 });
+  }
+}
+const shockArcs = []; // 감전 번개 (잠깐 보였다 사라진다)
 // 화상 피해 숫자: 불 색으로 조금 작게
 function burnNumber(mon, h) {
   FX.damage(`${Math.max(1, Math.round(h.dmg))}`, h.x, mon.root.position.y + h.y + 0.5, h.z, STATUS.burn.color, 0.75);
@@ -954,6 +1058,7 @@ function hitFx(char, action, n = 1) {
     FX.burst('star', 4, char.x + fx * 0.7, char.groundY + 1.2, char.z + fz * 0.7, { floor: char.groundY, dir: [fx, fz], spread: 0.6, power: 0.8 });
     return;
   }
+  if (action === 'bookIceArrow') { arrows.shoot(char, char === me, 0, true, SKILLS.iceArrow.size, { skill: 'iceArrow' }); return; } // 아이스 애로우: 큰 얼음 화살 (맞히기는 boltBurst)
   if (action === 'staffFlameball') { const F = SKILLS.flameball; arrows.shoot(char, char === me, 0, true, F.size, { fire: F.radius, skill: 'flameball' }); return; } // 플레임볼: 큰 화염 구체 (터지는 것은 boltBurst)
   if (action === 'staffFireball') { arrows.shoot(char, char === me, 0, true, 1.5, { fire: SKILLS.fireball.radius }); return; } // 파이어볼: 화염 구체 (터지는 것은 boltBurst)
   if (action === 'staffBolt' || action === 'staffFire' || action === 'staffBig') { arrows.shoot(char, char === me, 0, true, action === 'staffBig' ? BOLT.big : 1); return; } // 지팡이 끝에서 에너지 볼 (다 모아 쏘면 크게)
@@ -1011,7 +1116,7 @@ function hitFx(char, action, n = 1) {
       if (h && rush) rushKeep(m, rush.n, now);
       const st = great && h?.dmg > 0 && !h.dead ? GREAT_FLINCH : 0; // 맞은 몬스터는 움찔해 공격이 늦어진다
       if (st) m.stagger?.(st);
-      if (h && char === me) reportHit(m, h, char.x, char.z, k, st, tryBurn(m, h, k, myEl(), meleeWeapon), myEl()); // 화염술사: 불 속성으로 맞히면 화상
+      if (h && char === me) reportHit(m, h, char.x, char.z, k, st, tryBurn(m, h, k, myEl(), meleeWeapon), myEl(), tryFreeze(m, h, k, myEl())); // 화염술사: 불 속성으로 맞히면 화상 · 빙결술사: 얼음 속성이면 빙결
       return h && { ...h, k, em, rk, el: char === me ? myEl() : 'neutral' };
     }).filter(Boolean) : [];
     if (char === me && monHits.length) wearTool(meleeWeapon); // 무기 내구도: 몬스터를 맞힌 휘두르기 한 번에 1
@@ -1298,10 +1403,11 @@ function arrowWouldHit(x, y, z) {
 // 파이어볼(a.fire = 터지는 둘레 m): 닿은 몬스터는 SKILLS.fireball.power 배, 둘레 a.fire m 안의 다른 몬스터는 splash 배, 모두 불 속성
 function boltBurst(a, at) {
   const { from, mine } = a;
-  const fb = a.fire ? SKILLS[a.skill ?? 'fireball'] : null; // 파이어볼 · 플레임볼 (power·splash·el)
-  const R = fb ? a.fire : BOLT.splash * a.size; // 다 모아 쏜 큰 볼은 터지는 둘레도 크다
+  // 파이어볼 · 플레임볼 (power·splash·el) · 아이스 애로우 (power·el·freeze: 터지지 않고 처음 닿은 몬스터 하나만, 빙결은 반드시)
+  const fb = a.fire ? SKILLS[a.skill ?? 'fireball'] : a.skill === 'iceArrow' ? SKILLS.iceArrow : null;
+  const R = fb ? a.fire || 0 : BOLT.splash * a.size; // 다 모아 쏜 큰 볼은 터지는 둘레도 크다
   if (mine) spookBugs((b) => Math.hypot(b.x - at.x, b.y - at.y, b.z - at.z) < R + 0.3); // 터진 둘레의 곤충도 놀라 날아감
-  const hot = fb || a.weapon === 'flameStaff'; // 불꽃 스태프 볼도 파이어볼처럼 불꽃이 튄다 (둘레는 볼 그대로)
+  const hot = (fb && a.fire) || a.weapon === 'flameStaff'; // 불꽃 스태프 볼도 파이어볼처럼 불꽃이 튄다 (둘레는 볼 그대로)
   const star = (px, py, pz, dx, dz) => FX.burst(hot ? 'flame' : 'star', 8, px, py, pz, { floor: py - 1, dir: [dx, dz], spread: Math.PI, power: 0.8 });
   if (hot) FX.burst('flame', fb ? Math.round(22 * Math.min(2, fb.radius / 2.5)) : 14, at.x, at.y, at.z, { floor: at.y - 1, spread: Math.PI, power: fb ? 1.6 * Math.min(1.8, fb.radius / 2.5) : 1.1 }); // 화염 폭발 불꽃 (넓게 터질수록 많이·멀리)
   // 파이어볼에 곧바로 닿은 몬스터 (닿았는지만 묻는다)
@@ -1316,11 +1422,12 @@ function boltBurst(a, at) {
   const wpn = a.weapon ?? 'staff'; // 쏜 무기 (불꽃 스태프면 그 세기·내구도)
   for (const mon of hereMonsters()) {
     if (!mine && mon.id) continue; // 남의 마법 볼: 함께 잡는 몬스터는 쏜 학생이 보낸 피해로 (monHit)
+    if (fb && !fb.splash && mon !== direct) continue; // 아이스 애로우: 곧바로 맞은 몬스터만
     const k = rollHit(mine, mon.stats);
     const em = elemOn(mon, fb?.el ?? (mine ? myEl() : 'neutral')); // 마법 볼은 무속성(전기 손잡이면 전기), 파이어볼은 불
     const mult = fb ? (mon === direct ? fb.power : fb.splash) : a.size;
     const m = mon.tryHit(at.x, at.z, (mx, mz) => mon === direct || Math.hypot(mx - at.x, mz - at.z) < R, mine, mult * em * elemAtkOn(mine, fb?.el ?? myEl()) * k * dmgRoll((mine ? ab : BASE_AB).spread) * atkOf(mine, wpn));
-    if (m && mine) { reportHit(mon, m, at.x, at.z, k, 0, tryBurn(mon, m, k, fb?.el ?? myEl(), wpn), fb?.el ?? myEl()); if (!wore) { wore = true; wearTool(wpn); } } // 한 번 터질 때 1만 닳음 · 화염술사: 불 속성으로 맞히면 화상
+    if (m && mine) { reportHit(mon, m, at.x, at.z, k, 0, tryBurn(mon, m, k, fb?.el ?? myEl(), wpn), fb?.el ?? myEl(), tryFreeze(mon, m, k, fb?.el ?? myEl(), !!fb?.freeze)); if (!wore) { wore = true; wearTool(wpn); } } // 한 번 터질 때 1만 닳음 · 화염술사: 불 속성으로 맞히면 화상
     if (m) { any ||= k > 0; if (k) star(m.x, from.groundY + m.y, m.z, m.x - at.x, m.z - at.z); showDamage(m.dmg, k, m.x, from.groundY + m.y + 0.5, m.z, em, fb?.el ?? (mine ? myEl() : 'neutral')); } // 숫자 색도 그 속성 (화염술사 기본 공격은 불)
   }
   if (fb && mine) FX.hitstop(any ? 0.09 : 0.03);
@@ -1344,6 +1451,75 @@ function boltSeek(a) {
   return found ? seekAt : null;
 }
 const arrows = createArrows(scene, arrowHit, boltBurst, coverRay, boltSeek);
+// ── 전격 (전격술사 기본 공격 · ZAP) ──
+// 앞쪽(ZAP.aim) ZAP.range m 안의 가장 가까운 몬스터 → 거기서 ZAP.chainR m 안의 다른 몬스터로 ZAP.chain 마리까지 전류가 흐른다
+// 돌려줌: [{ mon, x, z }] (처음 맞은 몬스터부터). 친구 화면도 같은 셈으로 번개 줄기만 그린다
+const zaps = createZaps(scene);
+function zapTargets(char) {
+  const rot = char.targetRot ?? char.root.rotation.y, fx = Math.sin(rot), fz = Math.cos(rot);
+  const all = [];
+  for (const mon of hereMonsters()) mon.tryHit(0, 0, (mx, mz) => { all.push({ mon, x: mx, z: mz }); return false; }); // 살아 있는 몬스터 자리만 묻는다
+  let best = null, bd = ZAP.range;
+  for (const t of all) {
+    const dx = t.x - char.x, dz = t.z - char.z, d = Math.hypot(dx, dz);
+    if (d < bd && (d < 0.8 || (dx * fx + dz * fz) / d >= ZAP.aim)) { best = t; bd = d; }
+  }
+  if (!best) return [];
+  const out = [best];
+  while (out.length <= ZAP.chain) {
+    const last = out.at(-1);
+    let nx = null, nd = ZAP.chainR;
+    for (const t of all) {
+      if (out.includes(t)) continue;
+      const d = Math.hypot(t.x - last.x, t.z - last.z);
+      if (d < nd) { nx = t; nd = d; }
+    }
+    if (!nx) break;
+    out.push(nx);
+  }
+  return out;
+}
+// 한 번 지지기 (ZAP.tick 초마다): 처음 맞은 몬스터는 ZAP.power, 흘러간 몬스터는 그 ZAP.chainMult 배. 전기 속성 · 감전되면 더 아프다
+function zapHit() {
+  const tg = zapTargets(me);
+  let any = false;
+  tg.forEach(({ mon }, i) => {
+    const el = myEl();
+    const k = rollHit(true, mon.stats);
+    const em = elemOn(mon, el);
+    const mult = ZAP.power * (i ? ZAP.chainMult : 1) * shockMult(mon, el);
+    const m = mon.tryHit(me.x, me.z, () => true, true, mult * em * elemAtkOn(true, el) * k * dmgRoll(ab.spread) * atkOf(true, 'stormBand'), 0.1); // 거의 밀지 않는다 (밀려나면 번개가 끊기니)
+    if (!m) return;
+    reportHit(mon, m, me.x, me.z, k, 0, 0, el, 0, tryShock(mon, m, k, el));
+    any ||= k > 0;
+    if (k) FX.burst('star', 3, m.x, me.groundY + m.y, m.z, { floor: me.groundY, spread: Math.PI, power: 0.5 });
+    showDamage(m.dmg, k, m.x, me.groundY + m.y + 0.5, m.z, em, el);
+  });
+  if (tg.length && local.zapT - local.zapWorn >= 1) { local.zapWorn = local.zapT; wearTool('stormBand'); } // 1초에 한 번 닳는다
+  if (any) FX.hitstop(0.015);
+}
+// 매 장면: 전격을 내뿜는 캐릭터마다 손끝 → 몬스터들로 번개 줄기 (없으면 앞으로 2.5m 허공에 지글) + 감전 번개
+const zapV = new THREE.Vector3();
+function zapStep(t, now) {
+  for (const [key, char] of [['me', me], ...[...others].map(([sid, o]) => [sid, o.char])]) {
+    if (!char || char.anim !== ANIM.STORM_ZAP || !char.root.visible) continue;
+    if (char === me && !(local.act === ANIM.STORM_ZAP && local.actLeft > 0)) continue;
+    const sock = char.villager.rig.rightSocket;
+    const hand = sock.getWorldPosition(new THREE.Vector3());
+    const rot = char.targetRot ?? char.root.rotation.y;
+    hand.add(zapV.set(Math.sin(rot), 0, Math.cos(rot)).multiplyScalar(0.08)); // 손바닥 앞
+    const tg = zapTargets(char);
+    const pts = [hand, ...tg.map(({ mon }) => monCenter(mon, new THREE.Vector3()))];
+    if (pts.length < 2) pts.push(hand.clone().add(zapV.set(Math.sin(rot), 0, Math.cos(rot)).multiplyScalar(2.5)));
+    zaps.set(key, pts);
+  }
+  for (let i = shockArcs.length - 1; i >= 0; i--) {
+    const a = shockArcs[i];
+    if (a.until < now) { shockArcs.splice(i, 1); continue; }
+    zaps.set(a.key, a.pts);
+  }
+  zaps.update(t);
+}
 const nets = createNets(scene); // 나무 그물 (net-throw.js)
 
 const EMOTES = { emote1: ANIM.WAVE, emote2: ANIM.CHEER, emote3: ANIM.SURPRISE, emote4: ANIM.FAINT };
@@ -1703,13 +1879,22 @@ function dgRemove(m) {
   m.root.removeFromParent();
   m.dispose?.(); // 그래픽 장치에서 내린다 (보스는 땅에 그린 꿀 웅덩이·예고까지). 예전에는 떼기만 해서 던전을 돌 때마다 메모리가 쌓였다
 }
+// 서버가 쓰러졌다고 알려 온 몬스터: 바로 지우지 않고 쓰러짐 동작을 다 보여 준 뒤(gone) 아래 update 에서 치움
+// 보스는 die() · 일반 몬스터는 이미 쓰러지는 중이면 그대로 두고, 살아 있으면(남이 잡음) 여기서 쓰러뜨림. 아직 자리를 못 잡았으면 바로 뺀다
+function dgFall(m) {
+  if (m.gone) { dgRemove(m); return; }
+  if (m.die) { m.die(); return; }
+  if (m.dying) return;
+  m.applyHit(m.root.position.x, m.root.position.z, 1e9);
+  if (!m.dying) dgRemove(m);
+}
 function dgFill() {
   const k = dungeon.slot;
   const d = dungeon.diff;
   const n = dungeon.crowd;
   for (const m of [...dungeonMonsters]) {
     if (m.dgSlot !== k || m.dgDiff !== d || m.dgN !== n) dgRemove(m);
-    else if (dgDead.has(m.dgI)) { if (m.die && !m.gone) m.die(); else dgRemove(m); } // 보스는 쓰러짐 동작을 다 보여 준 뒤(gone) 아래 update 에서 치움
+    else if (dgDead.has(m.dgI)) dgFall(m);
   }
   const w = dgCubWait; // 아직 부르지 않은 애기곰도 판이 바뀌거나 쓰러졌으면 치움
   if (w && (w.dgSlot !== k || w.dgDiff !== d || w.dgN !== n || dgDead.has(w.dgI) || !onDungeon)) { dgCubWait = null; dgRemove(w); }
@@ -2704,8 +2889,10 @@ for (const J of Object.values(JOB2)) if (J.tool) WEAPON_NAMES[J.tool] ??= J.tool
 // 지팡이 강타는 치지 않고 가만히 기를 모아 마나를 채운다: 마나가 들지 않는다 (가득해도 쓸 수 있다)
 const skillCost = (s, anim) => (anim === ANIM.STRIKE_STAFF ? 0 : s.mp);
 // 스킬·패시브 조건은 장비 이름이 아니라 종류로 (목검·돌검 → 한손검, 나무 대검 → 대검)
-const WEAPON_KINDS = { club: '몽둥이', woodSword: '한손검', dagger: '단검', bow: '활', staff: '지팡이', knightSword: '한손검과 방패', twinSword: '쌍검', greatSword: '대검', longBow: '장궁', crossbow: '석궁', flameStaff: '스태프' };
+const WEAPON_KINDS = { club: '몽둥이', woodSword: '한손검', dagger: '단검', bow: '활', staff: '지팡이', knightSword: '한손검과 방패', twinSword: '쌍검', greatSword: '대검', longBow: '장궁', crossbow: '석궁', flameStaff: '스태프', frostBook: '마법책', stormBand: '팔찌' };
 const weaponList = (s) => Object.keys(s.weapons).map((w) => WEAPON_KINDS[w] ?? WEAPON_NAMES[w]).join('·');
+// 지팡이·마법책으로 볼을 쏘는 동작들 (이 동작 중에 누른 스킬은 끝나자마자 쓴다)
+const STAFF_SHOTS = new Set([ANIM.STAFF_CAST, ANIM.STAFF_FIRE, ANIM.STAFF_BIG, ANIM.STORM_ZAP]);
 function useSkill(id) {
   const s = SKILLS[id] && mySkill(id);
   if (!me || !s || s.type !== 'active' || local.hurt > 0) return;
@@ -2722,7 +2909,12 @@ function useSkill(id) {
     // 활은 조준하는 중(아직 화살을 쓰지 않음)이나 쏜 시위가 다 떨린 뒤에 바로 넘어간다
     const el = actTime(local.act) - local.actLeft;
     const bowReady = bow && (local.act === ANIM.BOW_AIM || (local.act === ANIM.BOW_SHOT && el >= REDRAW_AT));
-    if (!bowReady && (!NEXT_SWING[local.act] || el < COMBO_AT[local.act])) return;
+    if (!bowReady && (!NEXT_SWING[local.act] || el < COMBO_AT[local.act])) {
+      // 지팡이·마법책 볼을 쏘는 동작 중에 누른 스킬(명상·아이스 애로우 …)은 버리지 않고 기억해 두었다가 그 동작이 끝나자마자 쓴다
+      // (지팡이 볼은 이어 치기 표에 없어 쏘는 1초 가까이 스킬 키를 그냥 무시했다: 명상을 눌러도 바로 시작하지 않았다)
+      if (STAFF_SHOTS.has(local.act)) local.queued = { id, key: local.skillKey, at: performance.now() };
+      return;
+    }
   }
   if (bow && local.arrows <= 0) { toast(emptyQuiver()); return; }
   if (anim === ANIM.VOLLEY && local.arrows < s.hits) { toast(`🏹 ${eun(s.name)} 화살이 ${s.hits}개 있어야 쓸 수 있어요 (지금 ${local.arrows}개)`); return; }
@@ -2761,6 +2953,9 @@ const STRIKE_CHARGE = {
   [ANIM.STREAM_SHOT]: { at: STREAM_AT.raise - 0.05, tip: '화살촉', dur: STREAM_AT.fire - STREAM_AT.raise - 0.08, rate: 130, life: 0.12, radius: [0.5, 0.85], colors: [0xfff3a0, 0xbfeaff, 0x7dd6ff] },
   // 플레임볼: 구체가 부푸는 동안 둘레에서 불빛 줄기가 불꽃 스태프 끝으로 모여든다
   [ANIM.FLAMEBALL]: { at: FLAMEBALL_T.raise + 0.05, tip: '끝마개', dur: FLAMEBALL_T.charge - FLAMEBALL_T.raise, rate: 110, life: 0.16, radius: [0.7, 1.2], colors: [0xfff1b0, 0xffa040, 0xff5a1f] },
+  // 아이스 애로우: 손에 눈꽃이 모이는 동안 둘레에서 하늘빛 줄기가 오른손으로 모여든다 (책에는 끝마개가 없어 손 자리로)
+  [ANIM.ICE_ARROW]: { at: ICE_ARROW_T.raise + 0.05, fwd: 0.07, // 손 소켓에서 몸 앞쪽으로 (손바닥 앞 · 서리 마법책 눈꽃 모으기와 같은 자리)
+    dur: ICE_ARROW_T.charge - ICE_ARROW_T.raise, rate: 110, life: 0.16, radius: [0.7, 1.2], colors: [0xffffff, 0xbfeaff, 0x5fb8ff] },
   [ANIM.STRIKE_STAFF]: { at: 0.4, tip: '끝마개', dur: 600, rate: 26, life: 0.45, radius: [0.8, 1.4], colors: [0x7dd6ff, 0xbfeaff, 0x4fb4ff] },
 };
 addGreatTables({ ATTACKS, STRIKE_STEP, STRIKE_CHARGE, NEXT_SWING, COMBO_AT, STEP_SWINGS, HIT_DELAY }); // 대검 동작: 못 움직임 · 강베기 내딛기 · 기 모으기 빛줄기 · 기본 공격 3타 이어 치기
@@ -2769,7 +2964,14 @@ addGreatTables({ ATTACKS, STRIKE_STEP, STRIKE_CHARGE, NEXT_SWING, COMBO_AT, STEP
 function chargeFx(char, anim, C = STRIKE_CHARGE[anim]) {
   const socket = char.villager.rig[C.socket ?? 'rightSocket'];
   const tip = socket.getObjectByName(C.tip) ?? socket;
-  FX.gather((out) => (C.off ? tip.localToWorld(out.set(...C.off)) : tip.getWorldPosition(out)), { dur: C.dur, rate: C.rate, life: C.life ?? 0.13, radius: C.radius ?? [0.9, 1.5], colors: C.colors, alive: () => char.anim === anim });
+  const fwd = C.fwd && new THREE.Vector3();
+  const at = (out) => {
+    if (C.off) return tip.localToWorld(out.set(...C.off));
+    tip.getWorldPosition(out);
+    if (fwd) out.addScaledVector(fwd.set(0, 0, 1).applyQuaternion(char.root.quaternion), C.fwd * char.root.scale.x); // 손 방향과 상관없이 몸 앞쪽으로 (소켓 축은 손목 쪽을 가리켜 off 로는 손목에 모였다)
+    return out;
+  };
+  FX.gather(at, { dur: C.dur, rate: C.rate, life: C.life ?? 0.13, radius: C.radius ?? [0.9, 1.5], colors: C.colors, alive: () => char.anim === anim });
 }
 // 매 장면: 대기 시간을 줄이고, 스킬 칸 버튼마다 남은 시간과 지금 쓸 수 있는지를 보여 준다
 function updateSkills(dt) {
@@ -4130,6 +4332,14 @@ const input = createInput({
       if (local.hurt > 0) return;
       if (local.tool === CROSS) { crossFire(); return; }
       if (isBow(local.tool)) { drawBow(); return; }
+      if (TOOLS[local.tool] === 'stormBand') { // 번개 팔찌 (전격술사): 앞쪽 몬스터에게 번개를 잇는다 (꾹 누르면 계속, updateMe 가 지진다)
+        if (local.actLeft > 0 || !useMana(ZAP.cost)) return;
+        startAct(ANIM.STORM_ZAP);
+        local.zapT = 0;
+        local.zapNext = 0.1; // 팔을 다 뻗은 뒤 첫 번
+        local.zapWorn = -9;
+        return;
+      }
       if (isStaff(local.tool)) { // 마나를 써서 바라보는 쪽으로 에너지 볼
         if (local.actLeft > 0 || !useMana(BOLT.cost)) return;
         startAct(ANIM.STAFF_CAST);
@@ -5188,7 +5398,7 @@ function attach(r) {
     o.char.setPose(tx, tz, o.char.targetRot);
     if (o.char.root?.visible !== false) teleportFx(o.char, r.state.players.get(sid)?.j2);
   });
-  r.onMessage('monHit', ([sid, id, x, z, d10, k, st, bn, el]) => monHitFrom(sid, id, fromCm(x), fromCm(z), d10 / 10, k === 2 ? 2 : k, (st ?? 0) / 100, bn === -1 ? -1 : (bn ?? 0) / 10, ELEM_IDS[el] ?? 'neutral'));
+  r.onMessage('monHit', ([sid, id, x, z, d10, k, st, bn, el, fz, sk]) => monHitFrom(sid, id, fromCm(x), fromCm(z), d10 / 10, k === 2 ? 2 : k, (st ?? 0) / 100, bn === -1 ? -1 : (bn ?? 0) / 10, ELEM_IDS[el] ?? 'neutral', (fz ?? 0) / 10, (sk ?? 0) / 10));
   // 몬스터 함께 보기: 서버가 이 화면에 맡기거나 거둠 · 맡은 화면이 보낸 몬스터 상태
   ownedMons.clear(); // 새로 들어온 방에서는 처음부터
   r.onMessage('monOwn', ([id, on]) => { if (on) ownedMons.add(id); else ownedMons.delete(id); });
@@ -5827,8 +6037,9 @@ function updateMe(dt) {
     else if (local.act === ANIM.BOW_SLAM && inp.mag > 0 && sec < BOW_SLAM_LAND) speed = (inp.run ? RUN_SPEED : WALK_SPEED) * JUMP_ATTACK_BOOST;
     // 활 달리기 공격: 뒤를 보고 쏘면서 달리던 쪽으로 미끄러지다 멈춘다
     else if (local.act === ANIM.BOW_BACK) { speed = RUN_SPEED * (1 - THREE.MathUtils.smoothstep(sec / actTime(local.act), 0.05, 0.7)); moveRot = local.backRot; }
-    if (local.act === ANIM.FLAMEBALL && sec < FLAMEBALL_T.fire) aimTurn(inp, dt, FLAMEBALL_AIM_TURN); // 플레임볼: 구체를 모으는 동안(쏘기 전까지) 쏠 쪽을 맞춘다
-    if (local.act === ANIM.STAFF_CHARGE || greatThrustAim(local.act, sec)) aimTurn(inp, dt); // 지팡이 기 모으기: 활 조준처럼 방향키로 천천히 돌아선다 · 대검 찌르기: 기를 모으는 동안 찌를 쪽을 맞춘다
+    if (local.act === ANIM.FLAMEBALL && sec < FLAMEBALL_T.fire) aimTurn(inp, dt, FLAMEBALL_AIM_TURN);
+    if (local.act === ANIM.ICE_ARROW && sec < ICE_ARROW_T.fire) aimTurn(inp, dt, FLAMEBALL_AIM_TURN); // 아이스 애로우도 모으는 동안 쏠 쪽을 맞춘다 // 플레임볼: 구체를 모으는 동안(쏘기 전까지) 쏠 쪽을 맞춘다
+    if (local.act === ANIM.STAFF_CHARGE || local.act === ANIM.STORM_ZAP || greatThrustAim(local.act, sec)) aimTurn(inp, dt); // 지팡이 기 모으기: 활 조준처럼 방향키로 천천히 돌아선다 · 대검 찌르기: 기를 모으는 동안 찌를 쪽을 맞춘다
     if (local.act === ANIM.STRIKE_BOW || local.act === ANIM.CHARGE || local.act === ANIM.VOLLEY || local.act === ANIM.STREAM_SHOT || CROSS_SHOTS.has(local.act)) aimTurn(inp, dt); // 활 강타: 기를 모으는 동안 · 연사: 쏘는 동안 쏠 쪽을 맞춘다
     const gale = local.act === ANIM.GALE || local.act === ANIM.TWIN_GALE;
     if (speed > 0 && (local.hurt <= 0 || gale)) {
@@ -6004,6 +6215,13 @@ function updateMe(dt) {
   }
   // 방패 들기: 키를 떼거나 기사 검을 내려놓으면 내린다
   if (guarding() && (TOOLS[local.tool] !== JOB2.knight.tool || !input.holding(local.skillKey ?? 'skill1'))) local.actLeft = 0;
+  // 볼을 쏘던 중에 눌러 둔 스킬: 동작이 끝나면 바로 쓴다. 명상은 아직 그 키를 누르고 있을 때만 (뗐으면 그만둔 것), 다른 스킬은 누른 지 1.2초 안이면
+  if (local.queued && local.actLeft <= 0) {
+    const q = local.queued;
+    local.queued = null;
+    const held = input.holding(q.key ?? 'skill1');
+    if (mySkill(q.id)?.weapons[TOOLS[local.tool]] === ANIM.STRIKE_STAFF ? held : performance.now() - q.at < 1200) { local.skillKey = q.key; useSkill(q.id); }
+  }
   // 지팡이 강타: A를 누르고 있는 동안 마나가 차는 빠르기가 2배(SKILLS.strike.meditate)가 된다. 떼거나, 움직이거나, 맞거나, 지팡이를 내려놓으면 그만둔다 (마나가 가득해도 계속 모을 수 있다)
   // 찬 만큼은 1초마다 머리 위에 파란 숫자로 보여 준다
   if (local.act === ANIM.STRIKE_STAFF && local.actLeft > 0) {
@@ -6044,6 +6262,18 @@ function updateMe(dt) {
     else if (full) {} // 다 모은 채로 들고 기다린다 (마나는 더 들지 않는다)
     else if (stats.mp >= need) { stats.mp -= need; mpSpent += need; }
     else { statShort('mp'); toast('마나(MP)가 모자라요. 조금 기다리면 다시 차요'); fire(ANIM.STAFF_FIRE); }
+  }
+  // 전격 (번개 팔찌): 공격키를 누르고 있는 동안 계속 내뿜는다 (짧게 눌러도 ZAP.tap 초는). 마나가 초마다 들고, 맞거나 팔찌를 내려놓으면 끊긴다
+  if (local.act === ANIM.STORM_ZAP && local.actLeft > 0) {
+    local.zapT += dt;
+    if (TOOLS[local.tool] !== 'stormBand' || local.hurt > 0 || (!input.holding('attack') && local.zapT >= ZAP.tap)) local.actLeft = 0;
+    else {
+      const need = ZAP.drain * dt;
+      if (stats.mp >= need) { stats.mp -= need; mpSpent += need; }
+      else { statShort('mp'); toast('마나(MP)가 모자라요. 조금 기다리면 다시 차요'); local.actLeft = 0; }
+      local.zapNext -= dt;
+      if (local.actLeft > 0 && local.zapNext <= 0) { local.zapNext += ZAP.tick; zapHit(); }
+    }
   }
   // 도끼를 들고 G(또는 Z)를 누르고 있으면 계속 찍는다: 나무에 박혀 멈춘 도끼를 뽑아 다시 뒤로 보냈다가 또 찍는다
   // 곡괭이도 같다: 바위에 박힌 곡괭이를 뽑아 다시 들어 올렸다가 또 찍는다
@@ -6580,6 +6810,9 @@ function frame() {
   }
   syncMonsters(now);
   burnStep(performance.now());
+  freezeStep();
+  shockStep(performance.now());
+  zapStep(performance.now() / 1000, performance.now());
   viewSphere.radius = 3;
   bench.root.visible = !onField && bench.ready();
   furnBench.root.visible = !onField && furnBench.ready();

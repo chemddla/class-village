@@ -1108,7 +1108,11 @@ class VillageRoom extends Room {
       const bn = Math.round(Number(m[6]) || 0), burn = bn === -1 ? -1 : Math.max(0, Math.min(80, bn));
       // 공격 속성 번호 (ELEMENTS 순서, 0 무속성): 다른 화면이 피해 숫자를 그 속성 색으로 그린다
       const e7 = Math.round(Number(m[7]) || 0), el = e7 > 0 && e7 < ELEM_COUNT ? e7 : 0; // 없는 번호는 무속성
-      const tail = [st, burn, el];
+      // 빙결 (STATUS.freeze): 이 한 대로 얼어붙은 시간 (1/10초, 3초까지). 없으면 0
+      const fz = Math.max(0, Math.min(30, Math.round(Number(m[8]) || 0)));
+      // 감전 (STATUS.shock): 이 한 대로 감전된 시간 (1/10초, 5초까지). 없으면 0
+      const sk = Math.max(0, Math.min(50, Math.round(Number(m[9]) || 0)));
+      const tail = [st, burn, el, fz, sk];
       while (tail.length && !tail.at(-1)) tail.pop(); // 뒤의 0 은 보내지 않는다
       this.broadcast('monHit', [client.sessionId, id, Math.round(x), Math.round(z), Math.round(dmg * 10), k === 2 ? 2 : k ? 1 : 0, ...tail], { except: client });
     });

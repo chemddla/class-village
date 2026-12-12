@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { mergeVertices, mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pointHit, forearmHit } from './collision.js';
 import { makeFireball } from '../fireball-mesh.js';
+import { frostBook, BOOK_TILT, frostCharge } from './frostbook.js';
+import { stormBand, placeBand } from './stormband.js';
 const FIRE_UP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2); // 지팡이 끝 불덩이: +Z(날아가는 쪽)를 아래로 → 꼬리가 위로
 
 const PI = Math.PI;
@@ -854,6 +856,10 @@ export const EQUIPMENT = {
   crossbow: { label: '참나무 석궁', right: crossbow, back: boltQuiver, carry: [0, 0], twoHand: CROSS_GRIP, guard: CROSS_GUARD, shoulderIn: 0 }, // 석궁수(2차 전직): 두 손으로 허리 앞에 들고 다닌다 (guard)
   longBow: { label: '숲 장궁', left: longBow, back: quiver, carry: [0, 0], carryL: [-0.75, 0.75, 0.2], as: 'bow' }, // 궁사(2차 전직): 활 동작을 그대로 (as)
   staff: { label: '마법 지팡이', right: staff, carry: [-0.3, 0] }, // 끝이 앞을 향하게 (살짝 위로)
+  // 서리 마법책(빙결술사): 왼손에 펼쳐 든다. armL: 거의 모든 동작에서 왼팔을 이 자세로 덮어써 책을 가슴 앞에 받친 채 (지팡이 동작은 오른손으로)
+  frostBook: { label: '서리 마법책', left: frostBook, carry: [0, 0], as: 'staff', acts: { staffBolt: 'bookBolt', staffCharge: 'bookCharge', staffFire: 'bookFire', staffBig: 'bookBig' }, armL: { 'shoulderL.rx': -0.42, 'shoulderL.ry': 0, 'shoulderL.rz': 0.32, 'elbowL.rx': -1.0, 'handL.rx': -0.65 } }, // 왼팔을 앞으로 내밀어 책이 가슴에 묻히지 않게 · 손목은 젖혀 손바닥이 위로 책을 받치게
+  // 번개 팔찌(전격술사): 두 손목에 하나씩 (소켓에 붙지만 매 장면 손목 위 아래팔로 옮긴다: stormband.js placeBand). 손이 비어 마법 동작은 서리 마법책의 빈 오른손 동작을 그대로
+  stormBand: { label: '번개 팔찌', right: stormBand, left: stormBand, carry: [0, 0], as: 'staff', acts: { staffBolt: 'bookBolt', staffCharge: 'bookCharge', staffFire: 'bookFire', staffBig: 'bookBig' } },
   flameStaff: { label: '불꽃 스태프', right: flameStaff, carry: [-1.1, 0], as: 'staff' }, // 화염술사(2차 전직): 지팡이 동작을 그대로 (as) · 길어서 세워 든다
   // guard: 두 손으로 쥔 채 들고 다니는 자세 (서기·걷기·달리기에서도 두 손으로 쥐고 칼끝을 앞 아래로)
   greatSword: { label: '나무 대검', right: greatSword, carry: [0, 0], twoHand: GREAT_GRIP, guard: GREAT_GUARD, pose: GREAT_POSE, stance: GREAT_STANCE, shoulderIn: 0 }, // shoulderIn 0: 몸통을 튼 채 앞으로 뻗은 왼팔의 어깨 관절을 안쪽으로 당기면 몸통에 묻힌다
@@ -861,6 +867,7 @@ export const EQUIPMENT = {
 // 방패 팔을 옆으로 치우는(guardAtk) 목검 공격: 기본 공격 1~3타 · 점프 공격 · 더블 점프 공격 · 대시 공격
 const GUARD_ATK = new Set(['swordSlash1', 'swordSlash2', 'swordSlash3', 'swordSlash4', 'swordAir', 'swordSlam', 'swordDash']);
 const CARRY_ACTIONS = new Set(['idle', 'walk', 'run', 'jump', 'flip', 'roll', 'wave', 'cheer']);
+const ARM_FREE = new Set(['roll', 'faint', 'hurt', 'hit', 'cuffed', 'flip']);
 
 // 소켓을 비우고 새 장비를 쥐어 준다
 // 재질은 dispose 하지 않는다: 버리면 셰이더 프로그램까지 지워져, 다음에 쥘 때 다시 컴파일하느라 화면이 수십 ms 멈춘다
@@ -988,6 +995,8 @@ export function attachEquipment(rig, id, stone = false) {
   // stance: 서 있을 때(idle)만 더하는 다리 자세 (걷기·달리기는 다리를 그대로 둔다)
   const still = e.stance ? { ...e.pose, ...e.stance } : e.pose;
   rig.carryPose = e.pose ? (action) => (action === 'idle' ? still : CARRY_ACTIONS.has(action) ? e.pose : null) : null;
+  // armL: 왼팔 관절을 덮어쓰는 값 (서리 마법책). 쓰러지기·구르기·아파하기처럼 몸 전체가 흔들리는 동작은 그대로
+  rig.carryArmL = e.armL ? (action) => (ARM_FREE.has(action) ? null : e.armL) : null;
   const R = stone ? stoneMake(id, e.right) : e.right;
   const L = stone ? stoneMake(id, e.left) : e.left;
   for (const [slot, sock, make] of [['R', rig.rightSocket, R], ['L', rig.leftSocket, L]]) {
@@ -1743,6 +1752,7 @@ const STRING = { amp: 0.04, hz: 11, decay: 6, time: 0.7 };
 const v1 = V();
 const v2 = V();
 const CARRY_OUT = 0.75; // 손목을 세운 각도에 곱해 바깥으로 돌리는 비율
+const bookQ = new THREE.Quaternion(), bookQ2 = new THREE.Quaternion();
 export function updateEquipment(rig, root, fx, t, dt, { equipment, action, arrows }) {
   // 화살통: 남은 화살만큼 보인다 (활에 메긴 한 발은 통에서 꺼낸 것). arrows 를 모르면(쇼룸) 가득
   if (rig.quiver) {
@@ -1855,10 +1865,18 @@ export function updateEquipment(rig, root, fx, t, dt, { equipment, action, arrow
   else rig.settleBase = null;
   // 활 당기기: 두 팔을 조준선 위에 놓는다 (시위·화살은 아래에서 오른손을 따라간다)
   if ((fx.bowL ?? 0) > 0.001 || (fx.bowR ?? 0) > 0.001) bowDraw(rig, root, fx.bowL ?? 0, fx.bowR ?? 0, fx.draw ?? 0, fx.bowPitch ?? 0, fx.drop ?? 0, fx.pull ?? 1, fx.bowTune); // pull·bowTune: 장궁은 더 길게 당기고 활 자리도 따로
+  if (equipment === 'frostBook' || rig.frostFx) frostCharge(rig, root, equipment === 'frostBook' ? fx.charge ?? 0 : 0, t); // 서리 마법책: 기를 모으면 오른손에 눈꽃 결정이 모인다
   for (const sock of [rig.rightSocket, rig.leftSocket]) {
     sock.traverse((o) => {
-      const { rod, bow: b, staff: st, dirt, cross: cb, flameAnim } = o.userData;
+      const { rod, bow: b, staff: st, dirt, cross: cb, flameAnim, book, band } = o.userData;
       flameAnim?.(t); // 불꽃 스태프의 불 리본·심 불·불티
+      if (band) { placeBand(o); band.animate(t, fx.charge ?? 0); } // 번개 팔찌: 손목 위로 옮기고, 기를 모으면 전기가 더 튄다
+      if (book) { // 서리 마법책: 손이 어떻게 돌아가든 몸 앞에서 펼친 면이 위·얼굴 쪽 (몸 방향 × BOOK_TILT)
+        o.parent.getWorldQuaternion(bookQ).invert();
+        root.getWorldQuaternion(bookQ2);
+        o.quaternion.copy(bookQ.multiply(bookQ2).multiply(BOOK_TILT));
+        book.animate(t);
+      }
       if (dirt) {
         const d = fx.dirt ?? 0;
         dirt.visible = d > 0.01;

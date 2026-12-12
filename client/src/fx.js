@@ -200,6 +200,8 @@ const KINDS = {
   star: { colors: [0xfff27a, 0xffe14d, 0xffffff], glow: true, size: [0.07, 0.12], g: 3, drag: 2.5, life: [0.45, 0.7], speed: [1.6, 3], up: [0.8, 2.2] },
   cloud: { colors: [0xffffff, 0xfff6fa, 0xffeef4], puff: true, size: [0.2, 0.32], g: -0.3, drag: 5, life: [0.8, 1.1], speed: [0.9, 1.8], up: [0.1, 0.6] }, // 미용실 펑 구름 (크고 오래)
   warp: { colors: [0xb98cff, 0x7dd6ff, 0xffffff, 0x8f6bff], glow: true, halo: true, size: [0.08, 0.14], g: -1.2, drag: 2.2, life: [0.45, 0.75], speed: [1.6, 3.2], up: [0.05, 0.4] }, // 텔레포트 (발밑에 낮게 깔렸다가 조금만 떠오른다): 보랏빛·하늘빛 빛가루가 둘레에서 솟아오른다
+  // 빙결술사 텔레포트: 둥근 빛무리 대신 눈꽃 결정 무리 (flake 풀: 여섯 갈래 눈꽃 그림, 늘 카메라를 본다)
+  warp_ice: { colors: [0xffffff, 0xcfefff, 0x8fd8ff, 0xe8f8ff], flake: true, size: [0.07, 0.12], g: -1.0, drag: 2.2, life: [0.5, 0.85], speed: [1.6, 3.2], up: [0.05, 0.4] },
   warp_fire: { colors: [0xff3a1a, 0xe8480c, 0xff6a2a, 0xffb070], glow: true, halo: true, size: [0.08, 0.14], g: -1.2, drag: 2.2, life: [0.45, 0.75], speed: [1.6, 3.2], up: [0.05, 0.4] }, // 화염술사 텔레포트: 붉은 불빛 가루
   sparkle: { colors: [0xffffff, 0xfff6c2, 0xd8f4ff], glow: true, size: [0.05, 0.09], g: -0.8, drag: 3, life: [0.5, 0.8], speed: [0.4, 1.2], up: [0.4, 1.4] },
 };
@@ -294,7 +296,26 @@ export const FX = {
     hx.fillStyle = grad;
     hx.fillRect(0, 0, 64, 64);
     const haloMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(halo), transparent: true, depthWrite: false, toneMapped: false });
+    // 눈꽃: 여섯 갈래 + 곁가지, 은은하게 번진 테두리 (흰색으로 그려 두고 입자마다 색을 입힌다)
+    const flake = document.createElement('canvas');
+    flake.width = flake.height = 64;
+    const fx = flake.getContext('2d');
+    fx.translate(32, 32);
+    fx.strokeStyle = '#fff';
+    fx.lineCap = 'round';
+    fx.shadowColor = 'rgba(255,255,255,0.9)';
+    fx.shadowBlur = 4;
+    for (let i = 0; i < 6; i++) {
+      fx.save();
+      fx.rotate((i / 6) * Math.PI * 2);
+      fx.lineWidth = 4; fx.beginPath(); fx.moveTo(0, 0); fx.lineTo(0, -26); fx.stroke();
+      fx.lineWidth = 3;
+      for (const [y, l] of [[-11, 7], [-19, 5]]) { fx.beginPath(); fx.moveTo(0, y); fx.lineTo(l, y - l); fx.moveTo(0, y); fx.lineTo(-l, y - l); fx.stroke(); }
+      fx.restore();
+    }
+    const flakeMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(flake), transparent: true, depthWrite: false, toneMapped: false });
     this.pools = {
+      flake: new Pool(scene, new THREE.PlaneGeometry(2.6, 2.6), flakeMat, true),
       solid: new Pool(scene, new THREE.IcosahedronGeometry(1, 0), solid),
       glow: new Pool(scene, starGeo, glow),
       halo: new Pool(scene, new THREE.PlaneGeometry(2.6, 2.6), haloMat, true),
@@ -307,7 +328,7 @@ export const FX = {
   burst(kind, n, x, y, z, { dir = null, floor = y - 1, spread = Math.PI, power = 1, ring = false, follow = null } = {}) {
     if (!this.pools) return;
     const K = KINDS[kind];
-    const pool = K.halo ? this.pools.halo : K.glow ? this.pools.glow : this.pools.solid;
+    const pool = K.flake ? this.pools.flake : K.halo ? this.pools.halo : K.glow ? this.pools.glow : this.pools.solid;
     const base = dir ? Math.atan2(dir[0], dir[1]) : 0;
     for (let i = 0; i < n; i++) {
       const a = ring ? (i / n) * Math.PI * 2 + rnd(-0.2, 0.2) : base + rnd(-spread, spread);
@@ -387,6 +408,7 @@ export const FX = {
     this.pools.solid.update(dt);
     this.pools.glow.update(dt);
     this.pools.halo.update(dt);
+    this.pools.flake.update(dt);
     this.streaks.update(dt);
     keepIf(this.nums, (d) => {
       d.t += dt;

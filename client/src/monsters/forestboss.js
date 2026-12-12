@@ -502,11 +502,14 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
     burn(sec) { if (sec > 0 && state !== 'gone' && state !== 'dead') this.burnUntil = Math.max(this.burnUntil ?? 0, performance.now() + sec * 1000); },
     get burning() { return performance.now() < (this.burnUntil ?? 0) && state !== 'gone' && state !== 'dead'; },
     get burnLeft() { return Math.max(0, ((this.burnUntil ?? 0) - performance.now()) / 1000); },
+    // 빙결 (plaza-monsters.js 와 같은 꼴): 얼어 있는 동안 갱신을 멈춰 자리·자세·공격이 그대로 선다
+    freeze(sec) { if (sec > 0 && state !== 'gone' && state !== 'dead' && !hidden()) this.freezeUntil = Math.max(this.freezeUntil ?? 0, performance.now() + sec * 1000); },
+    get frozen() { return performance.now() < (this.freezeUntil ?? 0) && state !== 'gone' && state !== 'dead'; },
     burnHit(dmg) {
       if (state === 'gone' || state === 'dead' || !(dmg > 0)) return null;
       hp -= dmg;
       calm = 0;
-      if (hp <= 0) { this.burnUntil = 0; die(); }
+      if (hp <= 0) { this.burnUntil = this.freezeUntil = 0; die(); }
       return { x: px, z: pz, y: 0.6, dmg, kind, lv: STATS.lv, id, dead: hp <= 0 };
     },
     // 서버가 전해 준 졸개 부르기 (누구 화면의 보스가 부르려 했든 모두 같이)
@@ -605,6 +608,7 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
 
   // meLocal: 내 캐릭터 · ctx: { sid, people: 같은 맵 학생들 }
   function update(dt, meLocal, ctx = null) {
+    if (self.frozen) { root.position.set(px, -curveDrop(px, pz), pz); return; } // 빙결: 모든 것이 멈춘다 (자리·자세·공격·기술 시간까지)
     const follow = isFollow();
     const me = pickFoe(meLocal, ctx, follow);
     lastFoe = me;

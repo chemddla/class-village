@@ -93,6 +93,7 @@ function stride(P, ph, swing, bend, lift) {
 
 // 플레임볼 동작 시간(초): 지팡이를 다 드는 때 · 기를 다 모은 때 · 찔러 쏘는 때 · 끝 (main.js 가 모으는 동안 방향키로 돌아서기·빛줄기에 쓴다)
 export const FLAMEBALL_T = { raise: 0.27, charge: 1.9, fire: 2.07, end: 2.6 };
+export const ICE_ARROW_T = { raise: 0.27, charge: 1.35, fire: 1.52, end: 2.0 }; // 아이스 애로우: 들기 · 모으기 끝 · 쏘기 · 끝 (초)
 export const ACTIONS = {
   idle(t, P) {
     const b = Math.sin(t * 2.2);
@@ -526,8 +527,8 @@ export function bowDrawn(sec) {
 // 지팡이 기 모으기: staffBolt 에서 다 들어 올려 끝에 기를 모은 진행도 · 찌르기를 시작하는 진행도
 const BOLT_RAISED = 0.56;
 const BOLT_THRUST = 0.58;
-function fireFromRaised(size) {
-  const bolt = () => ACTIONS.staffBolt;
+function fireFromRaised(size, base = 'staffBolt') {
+  const bolt = () => ACTIONS[base];
   const rest = 1 - BOLT_THRUST;
   return {
     get duration() { return bolt().duration * rest; },
@@ -2468,13 +2469,14 @@ Object.assign(ACTIONS, {
       const k = sm(u, 0, 1); // 처음 0.45초 동안 자세를 잡는다
       const br = Math.sin(sec * 2.6) * sm(sec, 0.3, 0.9); // 천천히 숨 쉬기
       crouch(P, 0.12 * k);
-      // 위팔은 살짝 앞으로, 팔꿈치를 굽혀 아래팔이 앞으로 눕게: 아래팔과 직각인 지팡이가 곧게 선다. 두 손을 몸 가운데로 모은다
-      P['shoulderR.rx'] = (-0.32 + br * 0.02) * k;
-      P['elbowR.rx'] = -1.25 * k;
-      P['handR.rx'] = -0.05 * k;
+      // 위팔은 앞으로, 팔꿈치를 굽혀 아래팔이 앞으로 눕게 하고 손목을 살짝 앞으로 꺾어, 지팡이 끝이 얼굴 앞으로 비스듬히 선다
+      // (불꽃 스태프는 주민 키만큼 길어서, 곧게 세우면 숙인 머리를 뚫었다). 두 손을 몸 가운데로 모은다
+      P['shoulderR.rx'] = (-0.55 + br * 0.02) * k;
+      P['elbowR.rx'] = -1.0 * k;
+      P['handR.rx'] = 0.2 * k;
       P['shoulderR.rz'] = -ARM_REST + (ARM_REST - 0.12) * k;
-      P['shoulderL.rx'] = (-0.3 + br * 0.02) * k;
-      P['elbowL.rx'] = -1.3 * k;
+      P['shoulderL.rx'] = (-0.53 + br * 0.02) * k;
+      P['elbowL.rx'] = -1.05 * k;
       P['shoulderL.rz'] = ARM_REST - (ARM_REST - 0.14) * k;
       fx.shoulderIn = 0;
       P['spine.rx'] = (P['spine.rx'] ?? 0) + (0.04 + br * 0.02) * k;
@@ -2486,6 +2488,73 @@ Object.assign(ACTIONS, {
   // 기를 모으던 자세에서 앞으로 찔러 쏘기: staffBolt 의 찌르기 부분만 (staffFire 보통 볼 · staffBig 다 모은 큰 볼)
   staffFire: fireFromRaised(1),
   staffBig: fireFromRaised(BOLT.big),
+  // ── 서리 마법책 (빙결술사): 지팡이 동작 대신 (equipment.js EQUIPMENT.frostBook.acts 가 바꿔 끼운다. 길이·쏘는 때는 지팡이와 같다) ──
+  // 왼손은 책을 받친 채(armL), 오른팔을 몸 앞으로 들어 손바닥을 앞으로 세우고 기를 모았다가(손에 눈꽃 결정이 모인다: frostbook.js) 앞으로 쭉 뻗어 쏜다
+  bookBolt: {
+    duration: 0.95, hitAt: 0.76, equip: 'staff',
+    fn(u, P, fx) {
+      const shake = Math.sin(u * 120) * 0.035 * sm(u, 0.3, 0.45) * (1 - sm(u, 0.58, 0.62)); // 모으는 동안 부르르
+      P['shoulderR.rx'] = kf(u, [0, 0], [0.28, -1.22], [0.58, -1.25], [0.66, -1.45], [0.85, -1.45], [1, 0]) + shake;
+      P['elbowR.rx'] = kf(u, [0, 0], [0.28, -0.5], [0.58, -0.55], [0.66, -0.06], [0.85, -0.1], [1, 0]); // 모을 땐 팔을 반쯤 앞으로 뻗어 가슴 높이에서 모았다가 쭉 편다
+      P['handR.rx'] = kf(u, [0, 0], [0.28, -0.7], [0.58, -0.7], [0.66, -0.8], [0.85, -0.65], [1, 0]); // 손목을 젖혀 손바닥이 앞을 보게
+      P['shoulderR.rz'] = kf(u, [0, -ARM_REST], [0.28, 0.12], [0.58, 0.12], [0.66, 0.1], [0.85, 0.1], [1, -ARM_REST]); // 손이 몸 가운데 앞으로
+      fx.shoulderIn = 0;
+      P['spine.rx'] = kf(u, [0, 0], [0.28, -0.05], [0.58, -0.06], [0.66, 0.14], [0.85, 0.1], [1, 0]);
+      P['spine.ry'] = kf(u, [0, 0], [0.28, 0.12], [0.58, 0.12], [0.66, -0.1], [0.85, -0.08], [1, 0]); // 모을 땐 오른 어깨를 살짝 뒤로, 쏠 땐 앞으로
+      fx.glow = kf(u, [0, 0.2], [0.28, 0.6], [0.58, 2], [0.74, 2], [0.82, 0.6], [1, 0]);
+      fx.charge = kf(u, [0.2, 0], [0.58, 0.5], [0.74, 0.5], [0.76, 0]);
+    },
+  },
+  bookCharge: {
+    duration: BOLT.charge, hold: true, equip: 'staff',
+    fn(u, P, fx, sec) {
+      ACTIONS.bookBolt.fn(BOLT_RAISED, P, fx);
+      const k = 0.4 + 0.6 * u;
+      P['shoulderR.rx'] += Math.sin(sec * 70) * 0.03 * k;
+      P['spine.rx'] += Math.sin(sec * 53) * 0.012 * k;
+      fx.glow = 2 + 1.2 * u;
+      fx.charge = 0.5 + 0.5 * u * u * (BOLT.big * 2 - 1);
+    },
+  },
+  bookFire: fireFromRaised(1, 'bookBolt'),
+  // ── 번개 팔찌 (전격술사) 기본 공격 '전격': 오른팔을 앞으로 쭉 뻗어 손바닥을 펴고, 손끝에서 대상까지 번개를 내뿜는다 (꾹 누르는 동안 계속)
+  // 왼팔은 오른팔 아래를 받치듯 반쯤 앞으로. 번개가 뿜어지는 동안 팔이 부르르 떨리고 몸이 살짝 뒤로 밀린다. 팔찌 사이 전기는 fx.charge 로 세게
+  bandZap: {
+    duration: 0.18, hold: true, equip: 'staff',
+    fn(u, P, fx, sec) {
+      const k = sm(u, 0, 1); // 처음 0.18초 동안 팔을 뻗는다
+      const buzz = Math.sin(sec * 90) * 0.03 + Math.sin(sec * 57) * 0.02; // 부르르
+      P['shoulderR.rx'] = (-1.42 + buzz) * k;
+      P['elbowR.rx'] = -0.08 * k;
+      P['handR.rx'] = -0.75 * k; // 손목을 젖혀 손바닥이 앞을 보게
+      P['shoulderR.rz'] = -ARM_REST + (ARM_REST + 0.08) * k;
+      P['shoulderL.rx'] = (-0.75 + buzz * 0.5) * k;
+      P['elbowL.rx'] = -0.9 * k;
+      P['shoulderL.rz'] = ARM_REST - (ARM_REST - 0.2) * k;
+      fx.shoulderIn = 0;
+      P['spine.rx'] = (P['spine.rx'] ?? 0) + (-0.06 + buzz * 0.3) * k; // 뿜는 힘에 살짝 뒤로
+      P['spine.ry'] = (P['spine.ry'] ?? 0) - 0.12 * k; // 오른 어깨를 앞으로
+      fx.glow = 0;
+      fx.charge = (1.2 + 0.4 * Math.sin(sec * 31)) * k;
+    },
+  },
+  // 아이스 애로우: 책 쏘기 몸짓을 모으는 동안만 길게 (ICE_ARROW_T). 손에 모이는 눈꽃 결정이 마법 볼보다 크게 부푼다
+  bookIceArrow: {
+    duration: ICE_ARROW_T.end, hitAt: ICE_ARROW_T.fire / ICE_ARROW_T.end, equip: 'frostBook',
+    fn(u, P, fx) {
+      const T = ICE_ARROW_T, t = u * T.end;
+      const b = t < T.raise ? 0.28 * t / T.raise
+        : t < T.charge ? 0.28 + 0.3 * (t - T.raise) / (T.charge - T.raise)
+          : t < T.fire ? 0.58 + 0.18 * (t - T.charge) / (T.fire - T.charge)
+            : 0.76 + 0.24 * (t - T.fire) / (T.end - T.fire);
+      ACTIONS.bookBolt.fn(b, P, fx);
+      const k = sm(t, T.raise, T.charge);
+      if (t > T.raise && t < T.charge) { P['shoulderR.rx'] += Math.sin(t * 70) * 0.035 * k; P['spine.rx'] += Math.sin(t * 53) * 0.012 * k; }
+      fx.glow = t < T.charge ? 0.6 + 2 * k : fx.glow;
+      fx.charge = t < T.fire ? 0.3 + 1.4 * k : 0;
+    },
+  },
+  bookBig: fireFromRaised(BOLT.big, 'bookBolt'),
   hit: {
     duration: 0.65, expression: 'surprised',
     fn(u, P) {
@@ -2722,6 +2791,8 @@ export function createAnimator(rate = 18) {
       // 장비가 들고 다니는 동안 몸 자세에 더하는 값 (equipment.js EQUIPMENT[].pose · 대검)
       const add = rig.carryPose?.(name);
       if (add) for (const k in add) target[k] = (target[k] ?? REST[k] ?? 0) + add[k];
+      const armL = rig.carryArmL?.(name); // 왼팔을 덮어쓰는 장비 (서리 마법책: 책을 가슴 앞에 받친 채)
+      if (armL) for (const k in armL) target[k] = armL[k];
       // 처음 BLEND_IN 초: 시작하기 전 자세(대검 평소 자세: 몸을 오른쪽으로 크게 틀고 숙임)에서 섞어 나온다.
       // 들고 다니는 자세가 몸을 바꾸는 장비(대검)만: 첫 장면에 몸이 반쯤 한 번에 풀리며 팔과 칼이 툭 튀는 것을 막는다
       if (blendFrom && (rig.carryPose || def.blendPrev) && progress >= 0) {

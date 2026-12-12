@@ -5,6 +5,7 @@ import { makeArrow, ARROW_LEN, WAND_TOP } from './villager/equipment.js';
 import { syncToon } from './villager/toon.js';
 import { curveDrop } from './materials.js';
 import { makeFireball, FIRE_PARTS } from './fireball-mesh.js';
+import { makeFlake } from './villager/frostbook.js';
 import { BOLT, WORLD, inField, isBlocked, TOOLS, bowSpec } from '../../shared/world.js';
 import { inArena, arenaShotBlocked, DUEL_RANGE } from '../../shared/duel.js';
 
@@ -40,7 +41,140 @@ const BOLT_PARTS = [
 ];
 // 불꽃 스태프(화염술사)로 쏜 볼: 파이어볼을 마법 볼 크기로 줄인 작은 불덩이 (불꽃 혀·불꼬리·불씨가 그대로 일렁인다)
 const FIRE_BOLT_SCALE = 0.6;
-export function makeBolt(fire = false) {
+// 서리 마법책(빙결술사)으로 쏜 볼: 날카로운 얼음 조각. 길쭉한 팔면체 심(밝은 하늘빛) + 반투명 얼음 껍질 + 옆에 붙은 작은 조각 둘, 날아가며 빙글 돈다
+const ICE_BOLT = {
+  core: new THREE.MeshBasicMaterial({ color: '#e8f8ff' }),
+  shell: new THREE.MeshBasicMaterial({ color: '#7fd0ff', transparent: true, opacity: 0.55, depthWrite: false }),
+  side: new THREE.MeshBasicMaterial({ color: '#b8e6ff' }),
+  geo: new THREE.OctahedronGeometry(1, 0).scale(0.045, 0.045, 0.22),
+  shellGeo: new THREE.OctahedronGeometry(1, 0).scale(0.075, 0.075, 0.3).translate(0, 0, -0.02),
+  sideGeo: new THREE.OctahedronGeometry(1, 0).scale(0.022, 0.022, 0.1),
+  flake: new THREE.MeshBasicMaterial({ color: '#f0faff', transparent: true, opacity: 0.9, depthWrite: false }),
+};
+function makeIceBolt() {
+  const g = new THREE.Group();
+  const spin = new THREE.Group();
+  g.add(spin);
+  spin.add(new THREE.Mesh(ICE_BOLT.geo, ICE_BOLT.core), new THREE.Mesh(ICE_BOLT.shellGeo, ICE_BOLT.shell));
+  for (const k of [-1, 1]) { // 뒤쪽 옆으로 비스듬히 붙은 작은 조각 (가시처럼)
+    const s = new THREE.Mesh(ICE_BOLT.sideGeo, ICE_BOLT.side);
+    s.position.set(k * 0.04, 0, -0.07);
+    s.rotation.y = k * 0.45;
+    spin.add(s);
+  }
+  // 눈꽃 결정 셋: 조각 둘레를 돌며 뒤로 흩날린다 (살짝만)
+  const flakes = [0, 1, 2].map(() => { const f = makeFlake(ICE_BOLT.flake); g.add(f); return f; });
+  g.userData.animate = (t) => {
+    spin.rotation.z = t * 9;
+    flakes.forEach((f, i) => {
+      const u = (t * 2.2 + i / 3) % 1, a = t * 7 + (i / 3) * Math.PI * 2;
+      f.position.set(Math.cos(a) * (0.07 + u * 0.05), Math.sin(a) * (0.07 + u * 0.05), 0.05 - u * 0.35);
+      f.rotation.set(t * 3 + i, t * 4, 0);
+      f.scale.setScalar(0.07 * Math.sin(Math.PI * u) + 0.01);
+    });
+  };
+  return g;
+}
+// 아이스 애로우: 냉기 화살. +Z 가 날아가는 쪽 (place 가 lookAt 으로 돌린다)
+//  · 화살촉: 각진 얼음 촉(밝은 심 + 반투명 껍질), 뿌리에 뒤로 젖힌 얼음 가시 셋
+//  · 화살대: 가는 얼음 막대, 그 둘레를 서리 결정 조각 넷이 나선으로 감아 돈다
+//  · 깃: 얇은 얼음 결정 셋 (빙글 돈다)
+//  · 냉기: 뒤로 하얗게 피어오르며 흩어지는 안개 + 흩날리는 눈꽃
+const FROST_ARROW = {
+  core: new THREE.MeshBasicMaterial({ color: '#f4fcff' }),
+  head: new THREE.MeshBasicMaterial({ color: '#3aa8f0', transparent: true, opacity: 0.7, depthWrite: false }),
+  shaft: new THREE.MeshBasicMaterial({ color: '#7cc8f4', transparent: true, opacity: 0.9 }),
+  fin: new THREE.MeshBasicMaterial({ color: '#9fdcff', transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }),
+  edge: new THREE.MeshBasicMaterial({ color: '#1f78c8', transparent: true, opacity: 0.55, depthWrite: false, side: THREE.BackSide }),
+  shard: new THREE.MeshBasicMaterial({ color: '#e8f8ff' }),
+  headGeo: new THREE.ConeGeometry(0.05, 0.2, 6).rotateX(Math.PI / 2).translate(0, 0, 0.12),
+  coreGeo: new THREE.ConeGeometry(0.026, 0.16, 6).rotateX(Math.PI / 2).translate(0, 0, 0.11),
+  barbGeo: new THREE.ConeGeometry(0.014, 0.07, 4).rotateX(-Math.PI / 2),
+  shaftGeo: new THREE.CylinderGeometry(0.011, 0.014, 0.42, 6).rotateX(Math.PI / 2).translate(0, 0, -0.18),
+  finGeo: (() => { const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(0.055, -0.03); sh.lineTo(0.05, -0.13); sh.lineTo(0, -0.1); sh.lineTo(0, 0); return new THREE.ShapeGeometry(sh).rotateX(Math.PI / 2).rotateY(0); })(),
+  shardGeo: new THREE.OctahedronGeometry(1, 0).scale(0.012, 0.012, 0.03),
+  mist: null,
+};
+function mistTex() { // 가운데가 진하고 가장자리로 흐려지는 둥근 안개
+  if (FROST_ARROW.mist) return FROST_ARROW.mist;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const x = c.getContext('2d');
+  const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,0.9)');
+  gr.addColorStop(0.45, 'rgba(220,244,255,0.45)');
+  gr.addColorStop(1, 'rgba(200,236,255,0)');
+  x.fillStyle = gr;
+  x.fillRect(0, 0, 64, 64);
+  FROST_ARROW.mist = new THREE.CanvasTexture(c);
+  return FROST_ARROW.mist;
+}
+function makeIceArrow() {
+  const F = FROST_ARROW;
+  const g = new THREE.Group();
+  g.name = '아이스애로우';
+  const spin = new THREE.Group();
+  g.add(spin);
+  const rim = new THREE.Mesh(F.headGeo, F.edge); // 촉 테두리: 조금 큰 짙은 파랑 뒷면 → 밝은 촉 둘레에 진한 선이 생겨 또렷하다
+  rim.scale.setScalar(1.12);
+  spin.add(new THREE.Mesh(F.coreGeo, F.core), new THREE.Mesh(F.headGeo, F.head), rim, new THREE.Mesh(F.shaftGeo, F.shaft));
+  const glowM = new THREE.SpriteMaterial({ map: mistTex(), color: '#6fc4ff', transparent: true, opacity: 0.75, depthWrite: false }); // 촉 둘레 냉기 빛
+  const glow = new THREE.Sprite(glowM);
+  glow.position.z = 0.1;
+  g.add(glow);
+  for (let i = 0; i < 3; i++) { // 촉 뿌리의 뒤로 젖힌 얼음 가시
+    const a = (i / 3) * Math.PI * 2;
+    const b = new THREE.Mesh(F.barbGeo, F.shard);
+    b.position.set(Math.cos(a) * 0.04, Math.sin(a) * 0.04, 0.0);
+    b.rotation.set(-Math.sin(a) * 0.5, Math.cos(a) * 0.5, 0);
+    spin.add(b);
+  }
+  for (let i = 0; i < 3; i++) { // 얼음 깃
+    const fin = new THREE.Mesh(F.finGeo, F.fin);
+    fin.position.z = -0.27;
+    fin.rotation.z = (i / 3) * Math.PI * 2;
+    spin.add(fin);
+  }
+  const shards = []; // 화살대를 나선으로 감아 도는 서리 조각
+  for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(F.shardGeo, F.shard); g.add(m); shards.push(m); }
+  const mats = [glowM];
+  const mist = []; // 뒤로 피어오르는 냉기 안개 (늘 카메라를 보는 그림)
+  for (let i = 0; i < 9; i++) {
+    const m = new THREE.SpriteMaterial({ map: mistTex(), color: '#e8f8ff', transparent: true, depthWrite: false });
+    mats.push(m);
+    const sp = new THREE.Sprite(m);
+    g.add(sp);
+    mist.push(sp);
+  }
+  const flakes = [0, 1, 2, 3].map(() => { const f = makeFlake(ICE_BOLT.flake); g.add(f); return f; });
+  g.userData.animate = (t) => {
+    spin.rotation.z = t * 6;
+    glow.scale.setScalar(0.2 * (1 + Math.sin(t * 18) * 0.08));
+    shards.forEach((m, i) => { // 촉 쪽에서 깃 쪽으로 나선을 그리며 흘러간다
+      const u = (t * 1.8 + i / 4) % 1, a = t * 10 + i * 1.57;
+      m.position.set(Math.cos(a) * 0.05, Math.sin(a) * 0.05, 0.05 - u * 0.36);
+      m.rotation.set(0, 0, a);
+      m.scale.setScalar(Math.sin(Math.PI * u) * 1.2 + 0.1);
+    });
+    mist.forEach((sp, i) => { // 깃 뒤에서 생겨 뒤로 밀려나며 커지고 옅어진다
+      const u = (t * 2.4 + i / 9) % 1;
+      sp.position.set(Math.sin(i * 2.3 + t * 3) * 0.03 * u, Math.cos(i * 1.7 + t * 2) * 0.03 * u, -0.22 - u * 0.5);
+      sp.scale.setScalar(0.1 + u * 0.24);
+      sp.material.opacity = 0.8 * (1 - u) * Math.min(1, u * 6);
+    });
+    flakes.forEach((f, i) => {
+      const u = (t * 1.6 + i / 4) % 1, a = i * 1.57 + t * 4;
+      f.position.set(Math.cos(a) * (0.06 + u * 0.08), Math.sin(a) * (0.06 + u * 0.08), -0.1 - u * 0.5);
+      f.rotation.set(t * 3 + i, t * 4, 0);
+      f.scale.setScalar(0.06 * Math.sin(Math.PI * u) + 0.01);
+    });
+  };
+  g.userData.dispose = () => mats.forEach((m) => m.dispose());
+  return g;
+}
+export function makeBolt(fire = false, ice = false, arrow = false) {
+  if (arrow) return makeIceArrow();
+  if (ice) return makeIceBolt();
   const g = new THREE.Group();
   if (fire) {
     const f = makeFireball();
@@ -94,6 +228,44 @@ export function makeBurst(at, size = 1) {
       if (k < 1) return true;
       flash.material.dispose();
       shell.material.dispose();
+      return false;
+    },
+  };
+}
+// 얼음 조각이 깨질 때: 하늘빛 번쩍임이 부풀며 사라지고, 얼음 파편이 사방으로 튀었다가 떨어지며 작아진다
+const SHARD_GEO = new THREE.OctahedronGeometry(1, 0).scale(0.018, 0.04, 0.018);
+const SHARD_MAT = new THREE.MeshBasicMaterial({ color: '#cdeeff' });
+export function makeIceBurst(at, size = 1) {
+  const g = new THREE.Group();
+  g.position.copy(at);
+  g.scale.setScalar(size);
+  const flash = new THREE.Mesh(BOLT_PARTS[1][0], ICE_BOLT.shell.clone());
+  g.add(flash);
+  const shards = [];
+  for (let i = 0; i < 12; i++) {
+    const s = new THREE.Mesh(SHARD_GEO, SHARD_MAT);
+    s.userData.v = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.7, Math.random() - 0.5).normalize().multiplyScalar(1.2 + Math.random() * 1.2);
+    s.userData.r = new THREE.Vector3(Math.random(), Math.random(), Math.random()).multiplyScalar(14);
+    g.add(s);
+    shards.push(s);
+  }
+  let t = 0;
+  const END = 0.5;
+  return {
+    obj: g,
+    update(dt) {
+      t += dt;
+      const k = Math.min(1, t / END);
+      flash.scale.setScalar(1 + (1 - (1 - Math.min(1, k * 2)) ** 3) * 2.2);
+      flash.material.opacity = 0.7 * (1 - Math.min(1, k * 2));
+      for (const s of shards) {
+        s.userData.v.y -= 6 * dt; // 떨어진다
+        s.position.addScaledVector(s.userData.v, dt);
+        s.rotation.x += s.userData.r.x * dt; s.rotation.y += s.userData.r.y * dt;
+        s.scale.setScalar(1 - k * k);
+      }
+      if (k < 1) return true;
+      flash.material.dispose();
       return false;
     },
   };
@@ -180,11 +352,12 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null) 
     a.mesh.removeFromParent(); // 몸에 꽂힌 화살은 그 관절 아래에 있다
     if (a.bolt && pop) { // 볼은 사라지는 자리(화면에 그린 자리)에서 펑
       const at = a.tip ?? a.mesh.position;
-      const b = a.fire ? makeFireBurst(at, a.fire, a.skill === 'flameball') : a.weapon === 'flameStaff' ? makeFireBurst(at, BOLT.splash * a.size) : makeBurst(at, a.size); // 불꽃 스태프 볼도 파이어볼처럼 불꽃 폭발 (크기는 볼이 맞히는 둘레만큼)
+      const b = a.fire ? makeFireBurst(at, a.fire, a.skill === 'flameball') : a.weapon === 'flameStaff' ? makeFireBurst(at, BOLT.splash * a.size) : a.weapon === 'frostBook' ? makeIceBurst(at, a.size) : makeBurst(at, a.size); // 서리 마법책 얼음 조각은 깨지며 파편 // 불꽃 스태프 볼도 파이어볼처럼 불꽃 폭발 (크기는 볼이 맞히는 둘레만큼)
       scene.add(b.obj);
       bursts.push(b);
       onBurst?.(a, at);
     }
+    a.mesh.userData.dispose?.(); // 냉기 화살의 안개 재질 (화살마다 따로 옅어진다)
     if (!a.bolt) a.mesh.traverse((x) => x.geometry?.dispose()); // 재질은 두어 셰이더를 다시 컴파일하지 않게 (equipment.js attachEquipment 참고)
     list.splice(list.indexOf(a), 1);
   }
@@ -354,7 +527,8 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null) 
       const spec = bowSpec(TOOLS[char.tool]);
       const cross = !bolt && !fire && TOOLS[char.tool] === 'crossbow';
       const flameStaff = bolt && TOOLS[char.tool] === 'flameStaff'; // 불꽃 스태프로 쏜 볼: 불빛 볼 · 그 무기 세기 (main.js boltBurst 의 a.weapon)
-      const mesh = fire ? makeFireball() : bolt ? makeBolt(flameStaff) : makeArrow();
+      const frostBook = bolt && !fire && TOOLS[char.tool] === 'frostBook'; // 서리 마법책으로 쏜 볼: 날카로운 얼음 조각 · 그 무기 세기
+      const mesh = fire ? makeFireball() : bolt ? makeBolt(flameStaff, frostBook || skill === 'iceArrow', skill === 'iceArrow') : makeArrow();
       if (bolt) mesh.scale.setScalar(power);
       if (!bolt) {
         mesh.scale.setScalar(SCALE);
@@ -386,7 +560,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null) 
       const a = { mesh, pos, vel: dir.clone().multiplyScalar(bolt ? BOLT.speed : (speed || spec.speed) * (1 - (1 - WEAK.speed) * weak)), dir: dir.clone().setY(0).normalize(), from: char, mine, flown: 0, stuck: -1, bolt, size: bolt ? power : 1, power: bolt ? 1 : power, off, age: 0,
         gravity: straight ? 0 : (bolt ? GRAVITY : GRAVITY * spec.fall) + WEAK.gravity * weak ** 1.5, // 거의 다 당겼으면 조금만 더 떨어진다
         range: range || spec.range, cross, sx: at.x, sz: at.z, // sx·sz: 쏜 자리 (먼 과녁)
-        pierce, dmg, fire, skill: skill || undefined, weapon: flameStaff ? 'flameStaff' : undefined, struck: new Set(), arena: !bolt && inArena(at.x, at.z), outlined: bolt || !view }; // struck: 이미 맞힌 대상 (꿰뚫고 지나가는 동안 다시 맞지 않게)
+        pierce, dmg, fire, skill: skill || undefined, weapon: flameStaff ? 'flameStaff' : frostBook ? 'frostBook' : undefined, struck: new Set(), arena: !bolt && inArena(at.x, at.z), outlined: bolt || !view }; // struck: 이미 맞힌 대상 (꿰뚫고 지나가는 동안 다시 맞지 않게)
       place(a);
       scene.add(mesh);
       list.push(a);

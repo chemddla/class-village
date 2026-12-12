@@ -672,6 +672,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
   let attackCool = 0;
   let attackT = -1; // 공격 동작을 시작한 지 (초), 공격 중이 아니면 -1
   let stunLeft = 0; // 움찔(stagger)로 공격이 멈춰 있는 남은 시간 (초): 이 동안 attackT 가 흐르지 않는다
+  let freezeUntil = 0; // 빙결이 끝나는 때 (performance.now ms): 이때까지 꼼짝 못 한다 (걷기·공격·동작이 멈추고 밀리지도 않음)
   let burnUntil = 0; // 화상이 끝나는 때 (performance.now ms): 이때까지 방어력이 STATUS.burn.def 만큼 깎인다 (몬스터 갱신이 건너뛰어져도 시계로 셈)
   let flinchGuard = 0; // 이 시간(초) 동안은 맞아도 움찔하지 않음 (FLINCH_GUARD)
   let preyId = null; // 쫓는 곤충 번호
@@ -1233,6 +1234,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
     kind,
     get hp() { return px === null || mon.state === 'gone' || mon.state === 'die' || mon.state === 'spawn' ? 0 : hp; }, // 남은 체력 (나무 그물로 잡을 수 있는지 볼 때 · 아직 자리를 안 잡았으면 0)
     get gone() { return mon.state === 'gone'; }, // 쓰러져 사라짐 (필드보스가 불러낸 졸개를 치울 때 봄)
+    get dying() { return mon.state === 'die'; }, // 쓰러지는 동작 중 (던전에서 동작이 끝날 때까지 기다렸다 치울 때 봄)
     // 재워도 되는지 (main 이 보이는 거리 밖 몬스터의 움직임을 아예 건너뛸 때 봄): 체력이 찬 채 제 길을 한가하게 도는 중.
     // 일정은 시계로 정해져 깨어나면 제 길로 종종걸음으로 돌아간다. 쫓기·도망·합동·나들이·스킬·맞는 중·맡은 몬스터는 끝까지 움직여야 해서 안 재운다
     get calm() { return px !== null && !owned && mode === 'route' && !angry && !self.duo && !trip && !skill?.active && !BUSY.has(mon.state) && hp >= STATS.hp; },
@@ -1332,12 +1334,20 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
     },
     get burning() { return performance.now() < burnUntil && mon.state !== 'gone' && mon.state !== 'die'; },
     get burnLeft() { return Math.max(0, (burnUntil - performance.now()) / 1000); },
+    // 빙결: sec 초 동안 얼어붙는다 (이미 얼어 있으면 더 긴 쪽). 휘두르던 공격은 끊긴다
+    freeze(sec) {
+      if (!(sec > 0) || px === null || mon.state === 'gone' || mon.state === 'die' || mon.state === 'spawn') return;
+      freezeUntil = Math.max(freezeUntil, performance.now() + sec * 1000);
+      attackT = -1;
+      kx = kz = 0;
+    },
+    get frozen() { return performance.now() < freezeUntil && mon.state !== 'gone' && mon.state !== 'die'; },
     // 화상 피해 한 번: 밀리지도 움찔하지도 않고 체력만 깎인다 (dmg 는 방어력까지 뺀 값). 쓰러지면 쓰러지는 동작
     burnHit(dmg) {
       if (px === null || mon.state === 'gone' || mon.state === 'die' || mon.state === 'spawn' || !(dmg > 0)) return null;
       hp -= dmg;
       sinceHit = 0;
-      if (hp <= 0) { attackT = -1; burnUntil = 0; mon.play('die'); }
+      if (hp <= 0) { attackT = -1; burnUntil = freezeUntil = 0; mon.play('die'); }
       return { x: px, z: pz, y: 0.07 * S, dmg, kind, lv: STATS.lv, id, dead: hp <= 0 };
     },
     stagger(sec) {
@@ -1400,6 +1410,14 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       sinceHit += dt;
       let legs = 1; // 동작 빠르기 배수 (도망·쫓을 때 다리를 빨리 놀림)
       if (sinceHit > HP_RESET) hp = STATS.hp;
+      if (hp <= 0 && freezeUntil) freezeUntil = 0; // 쓰러지면 얼음이 풀린다 (쓰러지는 동작은 그대로)
+      if (performance.now() < freezeUntil && mon.state !== 'gone' && mon.state !== 'die') { // 빙결: 자리·자세를 그대로 멈춘다 (밀리지도, 걷지도, 공격하지도, 동작이 흐르지도 않음)
+        kx = kz = 0;
+        attackT = -1;
+        self.x = px; self.z = pz; self.h = heading;
+        mon.root.position.set(px, groundY(px, pz) - curveDrop(px, pz) + (FLY ? 0 : air), pz);
+        return;
+      }
 
       // 밀려나기: 처음엔 빠르게, 금방 멈춤
       px += kx * dt;

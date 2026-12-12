@@ -73,6 +73,8 @@ export const ANIM = {
   CROUCH: 79, CROUCH_WALK: 80, // 활쏘기 대결 앉기 (Ctrl 을 꾹): 한쪽 무릎 꿇기 · 쪼그려 걷기 (몸이 낮아져 엄폐물 뒤에 숨는다. 맞는 곳도 그린 몸 그대로 낮아진다)
   GALE: 87, // 질풍베기 (도적 Lv 20 스킬): 몸을 낮춰 앞으로 쏜살같이 내달리며 단검으로 베고 지나간다 (몬스터를 뚫고 지나간다)
   FIREBALL: 86, // 파이어볼 (마법사 Lv 20 스킬): 지팡이를 들어 화염 구체를 모았다가 찔러 날린다
+  STORM_ZAP: 130, // 전격술사 기본 공격: 팔을 앞으로 뻗어 손끝에서 대상까지 이어지는 번개를 내뿜는다 (꾹 누르는 동안 계속)
+  ICE_ARROW: 129, // 아이스 애로우 (빙결술사 2차 액티브): 책을 받친 채 오른손에 기를 모았다가 큰 얼음 화살을 쭉 뻗어 쏜다
   FLAMEBALL: 128, // 플레임볼 (화염술사 2차 액티브): 불꽃 스태프 끝에 큰 화염 구체를 더 오래 모았다가 찔러 날린다
   VOLLEY: 85, // 연사 (궁수 Lv 20 스킬): 활을 겨눈 채 시위를 세 번 빠르게 당겼다 놓아 화살 세 발을 잇달아 쏜다
   WHIRL: 84, // 회전베기 (전사 Lv 20 스킬): 목검을 옆으로 쭉 뻗고 팽이처럼 세 바퀴 돌며 둘레를 여러 번 벤다
@@ -91,12 +93,16 @@ export const ANIM = {
 };
 export const ANIM_MAX = Math.max(...Object.values(ANIM));
 // 손에 드는 도구 (번호로 주고받음). 맨손은 채집
-export const TOOLS = ['none', 'axe', 'rod', 'club', 'woodSword', 'bow', 'net', 'staff', 'dagger', 'shovel', 'pickaxe', 'can', 'slingshot', 'knightSword', 'twinSword', 'greatSword', 'longBow', 'crossbow', 'flameStaff']; // flameStaff: 불꽃 스태프(화염술사) · slingshot: 새총(선물 풍선 맞히기), can: 물뿌리개, net: 잠자리채(+ 왼손 채집통), dagger: 나무 단검, shovel: 삽, pickaxe: 곡괭이
+export const TOOLS = ['none', 'axe', 'rod', 'club', 'woodSword', 'bow', 'net', 'staff', 'dagger', 'shovel', 'pickaxe', 'can', 'slingshot', 'knightSword', 'twinSword', 'greatSword', 'longBow', 'crossbow', 'flameStaff', 'frostBook', 'stormBand']; // stormBand: 번개 팔찌(전격술사 2차 무기, 두 손목) · frostBook: 서리 마법책(빙결술사) · flameStaff: 불꽃 스태프(화염술사) · slingshot: 새총(선물 풍선 맞히기), can: 물뿌리개, net: 잠자리채(+ 왼손 채집통), dagger: 나무 단검, shovel: 삽, pickaxe: 곡괭이
 // 활: 화살통에 넣고 다니는 화살 최대 개수 · 날아가는 빠르기(m/초) · 날아가는 거리(m)
 // 석궁 볼트: 화살과 따로 세는 석궁 전용 탄 (작업대에서 만든다). max 볼트통 · test 시험 명령(/cross)으로 넣어 주는 수
 export const BOLTS = { max: 60, test: 100 };
 export const ARROW = { max: 30, speed: 24, range: 20, test: 100 }; // test: 테스트 서버 궁수 전직 명령(/archer · /long)으로 넣어 주는 수 (화살통 max 를 넘는다. 쓰면 줄기만 하고, 다시 채우면 max 까지)
 // 마법 지팡이: 에너지 볼 한 발에 드는 마나 · 날아가는 빠르기(m/초) · 날아가는 거리(m)
+// 전격술사 기본 공격 '전격' (번개 팔찌): 앞쪽 가장 가까운 몬스터에게 번개를 잇고, 이어진 동안 tick 초마다 다단히트 (전기 속성)
+//  range: 닿는 거리(m) · tick: 한 번 맞는 간격(초) · power: 한 번 배수 · chain: 전류가 더 흘러가는 몬스터 수 · chainR: 다음 몬스터를 찾는 거리(m)
+//  chainMult: 처음 맞은 몬스터 말고 흘러간 몬스터가 받는 배수 · tap: 짧게 눌러도 이만큼(초)은 내뿜는다 · cost: 시작할 때 마나 · drain: 이어 내뿜는 동안 초마다 마나
+export const ZAP = { range: 10, tick: 0.2, power: 0.32, chain: 2, chainR: 3.5, chainMult: 0.55, tap: 0.6, cost: 7, drain: 6, aim: 0.75 }; // aim: 앞쪽으로 이만큼(cos) 안의 몬스터만
 export const BOLT = { cost: 7, speed: 8, range: 16, splash: 1, // speed: m/초 (눈으로 따라갈 수 있게 화살보다 느리게), splash: 터질 때 맞는 반지름(m)
   charge: 1.2, chargeCost: 15, big: 2 }; // 기 모으기: 다 모으는 데 걸리는 시간(초) · 모으는 동안 1초에 드는 마나 · 다 모아 쏜 볼의 크기·터지는 둘레 배수
 export const LIFE_TOOLS = 3; // Q는 앞의 생활 도구만 돌림. 그 뒤(몽둥이·목검)는 인벤토리에서 꺼냄
@@ -196,10 +202,10 @@ export function statsOf(lv, job = '') {
   return s;
 }
 // 싸움 무기: 몽둥이는 누구나, 그 밖의 무기는 전직한 직업의 무기만 (생활 도구는 언제나). 테스트 서버(free)에서는 무기 시험을 위해 모두 풀어 둔다
-export const WEAPONS = ['club', 'woodSword', 'bow', 'staff', 'dagger', 'knightSword', 'twinSword', 'greatSword', 'longBow', 'crossbow', 'flameStaff'];
+export const WEAPONS = ['club', 'woodSword', 'bow', 'staff', 'dagger', 'knightSword', 'twinSword', 'greatSword', 'longBow', 'crossbow', 'flameStaff', 'frostBook', 'stormBand'];
 export const canWield = (tool, job, free = false, j2 = '') => free || tool === 'club' || !WEAPONS.includes(tool) || JOBS[job]?.weapon === tool || JOB2[j2]?.tool === tool;
 // 2차 무기가 빌려 쓰는 1차 무기 동작 (휘두르기·연속 공격·맞는 범위는 그 무기 것 그대로, 세기·내구도만 2차 무기 것)
-export const WEAPON_BASE = { knightSword: 'woodSword', longBow: 'bow', flameStaff: 'staff' }; // 장궁도 활 동작·화살 그대로 (사거리·세기만 JOB2.long) · 불꽃 스태프도 지팡이 동작·마법 볼 그대로 (파이어볼은 지팡이만: SKILLS.fireball.weapons)
+export const WEAPON_BASE = { knightSword: 'woodSword', longBow: 'bow', flameStaff: 'staff', frostBook: 'staff', stormBand: 'staff' }; // 장궁도 활 동작·화살 그대로 (사거리·세기만 JOB2.long) · 불꽃 스태프도 지팡이 동작·마법 볼 그대로 (파이어볼은 지팡이만: SKILLS.fireball.weapons)
 export const swingAs = (tool) => WEAPON_BASE[tool] ?? tool;
 // 무기마다 공격력에 쓰는 스텟 (그 밖의 도구는 힘)
 export const WEAPON_STAT = { club: 'str', woodSword: 'str', axe: 'str', bow: 'dex', staff: 'int', dagger: 'luk', knightSword: 'str' };
@@ -417,9 +423,14 @@ export const SKILLS = {
   // 플레임볼: 파이어볼보다 큰 화염 구체를 날려, 닿은 자리 둘레 radius m 를 화염 폭발 (곧바로 닿은 몬스터 power 배 · 둘레 splash 배)
   //   불 속성이라 화상도 건다 (패시브 불꽃 마력). 불꽃 스태프로만 · size: 날아가는 구체 크기 (파이어볼 1.5)
   // (임시 2026-12-11: 시험하려고 마나 0 · 쿨타임 0. 원래 mp: 45, cool: 10)
-  flameball: { name: '플레임볼', icon: '🔥', type: 'active', job: 'mage', j2: 'flame', lv: 30, mp: 0, cool: 0, power: 2.4, splash: 1.5, radius: 4.5, size: 2.6, el: 'fire', key: 'D',
+  flameball: { name: '플레임볼', icon: '🔥', type: 'active', job: 'mage', j2: 'flame', lv: 30, mp: 45, cool: 10, power: 2.4, splash: 1.5, radius: 4.5, size: 2.6, el: 'fire', key: 'D',
     weapons: { flameStaff: ANIM.FLAMEBALL },
     desc: '불꽃 스태프 끝에 큰 화염 구체를 모아 날려요. 닿으면 둘레 4.5m가 크게 화염 폭발해요 (곧바로 맞으면 2.4배, 둘레는 1.5배). 불 속성이라 풀·얼음 몬스터에게는 2배, 물 몬스터에게는 반만 아프고, 화상도 걸어요. 화염술사로 2차 전직하면 저절로 배워요' },
+  // 아이스 애로우 (빙결술사 2차 액티브): 오른손에 눈꽃 결정을 모았다가 큰 얼음 화살을 쏜다. 처음 맞힌 몬스터 하나만 power 배 (터지지 않음)
+  //   맞으면 빙결이 반드시 걸린다 (시간은 빙결 굴리기 그대로: 얼음 속성 공격력이 높을수록 길게, 빙결 내성이 높으면 짧게). 서리 마법책으로만 · size: 날아가는 화살 크기
+  iceArrow: { name: '아이스 애로우', icon: '🧊', type: 'active', job: 'mage', j2: 'frost', lv: 30, mp: 30, cool: 6, power: 2.6, size: 1.7, el: 'ice', freeze: true, key: 'D',
+    weapons: { frostBook: ANIM.ICE_ARROW },
+    desc: '오른손에 눈꽃 결정을 모아 큰 얼음 화살을 쏴요. 처음 맞힌 몬스터 하나에게 2.6배로 아프고, 반드시 얼려서 잠시 꼼짝 못 하게 해요. 얼음 속성이라 용 몬스터에게는 2배, 불 몬스터에게는 반만 아파요. 빙결술사로 2차 전직하면 저절로 배워요' },
   // 스트림샷: gap 초 간격으로 볼트 hits 발을 앞으로 잇달아 쏜다 (한 발 power 배, 사거리는 석궁 그대로). 쏘는 동안 방향키로 돌린다. 볼트 hits 개 (탄창과 따로)
   streamShot: { name: '스트림샷', icon: '⚡', type: 'active', job: 'archer', j2: 'cross', lv: 30, mp: 30, cool: 6, key: 'D',
     hits: 5, gap: 0.09, power: 0.8,
@@ -600,21 +611,63 @@ export const JOB2 = {
       { by: 'kinds', kinds: ['dotori', 'beoseot', 'ikki'], n: 40, xp: 2500, what: '숲 태우기: 도토리 다람쥐·버섯 지우개·이끼 나무자 40마리', tip: '깊은 숲의 풀 몬스터예요. 불에 약해요' },
       { by: 'make', n: 1, what: '작업대에서 불꽃 스태프 만들기' },
     ] },
+  // 빙결술사 (docs/2차_전직_마법사_설계.md 2-2): 2차 무기는 서리 마법책 (왼손에 펼쳐 든 참나무 책, 시안: frostbook-samples.js 바)
+  //   패시브 서리 마력 (anyWeapon: 무기 상관없이 늘): 기본 공격이 날카로운 얼음 조각(얼음 속성 el) · 얼음 속성 공격력(elemAtk) +30% ·
+  //   얼음 속성 공격을 맞히면 빙결(STATUS.freeze)을 건다 — 확률·시간은 얼음 속성 공격력이 높을수록, 몬스터 빙결 내성(iceRes)이 높을수록 (freezeRoll)
+  //   기본 공격 동작은 지팡이 마법 볼을 오른손으로 그대로 (서리 폭풍은 다음에)
+  frost: { base: 'mage', name: '빙결술사', icon: '❄️', weapon: '서리 마법책', hold: '왼손에 펼친 책', look: '얼려서 묶어 두는 사람. 느리게 하고 꽁꽁 얼린다',
+    tool: 'frostBook', toolName: '서리 마법책', mult: 1.6, atk: 18, dura: 500,
+    el: 'ice', elemAtk: { ice: 0.3 }, freeze: true, anyWeapon: true, ready: true, traitReady: true,
+    trait: '서리 마력', traitDesc: '기본 공격이 날카로운 얼음 조각(얼음 속성)이 되고 얼음 속성 공격력이 30% 올라요. 얼음 속성 공격을 맞히면 일정 확률로 몬스터를 얼려 잠시 꼼짝 못 하게 해요 (얼음 속성 공격력이 높을수록 잘 걸리고 오래 얼어요, 얼음에 강한 몬스터는 덜 걸려요)',
+    steps: [
+      { by: 'multi', n: 20, min: 3, xp: 1500, what: '한꺼번에 맞히기: 마법 볼·파이어볼 한 번으로 숲 몬스터 셋 이상 맞히기 20번', tip: '몬스터가 모인 곳에 쏴요' },
+      { by: 'kinds', kinds: ['neukdae', 'dotori'], n: 40, xp: 2500, what: '날쌘 놈 묶기: 숲 늑대·도토리 다람쥐 40마리', tip: '깊은 숲에서 빠르게 달려드는 두 몬스터예요. 멀리서 먼저 맞혀요' },
+      { by: 'make', n: 1, what: '작업대에서 서리 마법책 만들기' },
+    ] },
+  // 전격술사 (docs/2차_전직_마법사_설계.md 2-3): 2차 무기는 번개 팔찌 (두 손목에 찬 나무 고리 두 겹 한 쌍, 시안: thunderband-samples.js 라)
+  //   기본 공격 '전격' (ZAP): 팔찌를 차고 공격하면 손끝에서 대상까지 번개가 이어지고, 이어진 동안 여러 번 맞는다 (전기 속성). 둘레 2마리까지 전류가 흐른다 (덜 아프게)
+  //   꾹 누르면 계속 내뿜고, 몬스터에게 맞으면 끊긴다. 패시브 전류: 전기 속성 공격력 +30% · 전기 속성으로 맞히면 감전(STATUS.shock, shockRoll · 전기 내성 elecRes)
+  //   천둥 소나기(2차 액티브)는 다음에
+  storm: { base: 'mage', name: '전격술사', icon: '⚡', weapon: '번개 팔찌', hold: '두 손목에 찬 팔찌', look: '쉴 새 없이 지지는 사람. 여러 번 맞히고 저리게',
+    tool: 'stormBand', toolName: '번개 팔찌', mult: 1.6, atk: 18, dura: 500,
+    el: 'electric', elemAtk: { electric: 0.3 }, shock: true, anyWeapon: true, ready: true, traitReady: true,
+    trait: '전류', traitDesc: '기본 공격이 전기 속성이 되고 전기 속성 공격력이 30% 올라요. 번개 팔찌로 공격하면 대상까지 번개가 이어져 여러 번 맞히고, 둘레 2마리까지 전류가 흘러요 (흘러간 몬스터는 덜 아파요). 전기 속성 공격을 맞히면 일정 확률로 감전을 걸어요 (감전된 몬스터는 전기 피해를 25% 더 받아요. 전기 속성 공격력이 높을수록 오래, 전기에 강한 몬스터는 덜 걸려요)',
+    steps: [
+      { by: 'chain', n: 15, gap: 8, xp: 1500, what: '쉬지 않는 번개: 8초 안에 다음 몬스터를 쓰러뜨리며 15마리 잇기', tip: '몬스터를 쓰러뜨리고 8초 안에 다음 몬스터를 쓰러뜨려야 이어져요. 끊기면 처음부터' },
+      { by: 'kinds', kinds: ['somgeum', 'gamul', 'meok'], n: 40, xp: 2500, what: '늪 지지기: 안개 늪 소금쟁이·가물치·먹물 벼루 40마리', tip: '안개 늪의 물 몬스터예요. 전기에 약해요' },
+      { by: 'make', n: 1, what: '작업대에서 번개 팔찌 만들기' },
+    ] },
 };
-// ── 상태 이상 ── (docs/2차_전직_마법사_설계.md 0장. 지금은 화상만)
+// ── 상태 이상 ── (docs/2차_전직_마법사_설계.md 0장. 화상 · 빙결)
 // 몬스터 체력은 때린 화면이 셈하므로 상태도 화면에서 돈다: 건 화면이 1초마다 화상 피해를 보내고(monHit), 다른 화면은 표시·방어력 감소만
 // burn 화상: time 초(기본) 동안 tick 초마다 건 사람 공격력의 dmg 배 · 방어력 def 만큼 덜 받음 · chance 거는 확률(기본)
+// freeze 빙결: time 초(기본) 동안 꼼짝 못 함 (걷기·공격·동작이 멈추고 밀리지도 않음) · chance 거는 확률(기본). 피해는 없음
 //   시간은 min ~ max 로 자른다
 export const STATUS = {
   burn: { name: '화상', icon: '🔥', color: '#ff7a2e', time: 4, tick: 1, dmg: 0.15, def: 0.2, chance: 0.2, min: 0.5, max: 8 },
+  freeze: { name: '빙결', icon: '🧊', color: '#8fdcff', time: 1.6, chance: 0.15, min: 0.3, max: 3 },
+  // shock 감전: 걸린 동안 전기 속성 피해를 dmg 만큼 더 받는다 (전격은 여러 번 맞히니 한 번마다 확률은 낮게)
+  shock: { name: '감전', icon: '⚡', color: '#ffd21a', time: 2.5, chance: 0.06, min: 0.5, max: 5, dmg: 0.25 },
 };
 // 화염 내성 (0 ~ 0.9): 화상이 걸릴 확률과 시간을 이만큼 줄인다. 불 몬스터 0.6 · 물 몬스터 0.3 · 필드보스·던전 보스 0.4 (더 큰 쪽)
 export const BOSS_KINDS = new Set(['chul', 'aegom', 'akeo', 'manyeon', 'mulgam', 'udu', 'daram', 'eomgom']);
 export const FIRE_RES_EL = { fire: 0.6, water: 0.3 };
 export const fireRes = (kind, el = MONSTERS[kind]?.el) => Math.min(0.9, Math.max(MONSTERS[kind]?.fireRes ?? FIRE_RES_EL[el] ?? 0, BOSS_KINDS.has(kind) ? 0.4 : 0));
 // 화상 굴리기: fireAtk 불 속성 공격력(0.445 = +44.5%) · res 화염 내성 → { chance, time } (불 속성 공격력이 높을수록 잘·오래, 내성이 높을수록 덜·짧게)
-export function burnRoll(fireAtk = 0, res = 0) {
-  const B = STATUS.burn, up = 1 + Math.max(0, fireAtk), cut = 1 - Math.min(0.9, Math.max(0, res));
+export function burnRoll(fireAtk = 0, res = 0) { return statusRoll(STATUS.burn, fireAtk, res); }
+// 빙결 내성 (0 ~ 0.9): 빙결이 걸릴 확률과 시간을 이만큼 줄인다. 얼음 몬스터 0.6 · 물 몬스터 0.2 · 필드보스·던전 보스 0.5 (더 큰 쪽)
+export const ICE_RES_EL = { ice: 0.6, water: 0.2 };
+export const iceRes = (kind, el = MONSTERS[kind]?.el) => Math.min(0.9, Math.max(MONSTERS[kind]?.iceRes ?? ICE_RES_EL[el] ?? 0, BOSS_KINDS.has(kind) ? 0.5 : 0));
+// 빙결 굴리기: iceAtk 얼음 속성 공격력 · res 빙결 내성 → { chance, time } (화상과 같은 셈)
+export function freezeRoll(iceAtk = 0, res = 0) { return statusRoll(STATUS.freeze, iceAtk, res); }
+// 전기 내성 (0 ~ 0.9): 감전이 걸릴 확률과 시간을 이만큼 줄인다. 전기 몬스터 0.6 · 땅 몬스터 0.6 (전기를 막는다) · 필드보스·던전 보스 0.5 (더 큰 쪽)
+export const ELEC_RES_EL = { electric: 0.6, ground: 0.6 };
+export const elecRes = (kind, el = MONSTERS[kind]?.el) => Math.min(0.9, Math.max(MONSTERS[kind]?.elecRes ?? ELEC_RES_EL[el] ?? 0, BOSS_KINDS.has(kind) ? 0.5 : 0));
+// 감전 굴리기: elecAtk 전기 속성 공격력 · res 전기 내성 → { chance, time } (화상·빙결과 같은 셈)
+export function shockRoll(elecAtk = 0, res = 0) { return statusRoll(STATUS.shock, elecAtk, res); }
+// 상태 이상 굴리기: 속성 공격력이 높을수록 잘·오래, 내성이 높을수록 덜·짧게
+function statusRoll(B, atk, res) {
+  const up = 1 + Math.max(0, atk), cut = 1 - Math.min(0.9, Math.max(0, res));
   return { chance: Math.min(1, B.chance * up * cut), time: Math.min(B.max, Math.max(B.min, B.time * up * cut)) };
 }
 // 활 종류마다 다른 숫자 (나무 활·돌촉 활은 ARROW 그대로, 장궁은 JOB2.long)
@@ -644,6 +697,12 @@ export const JOB2_SKILLS = {
   // 화염술사: 불꽃 스태프로도 명상 (파이어볼은 지팡이로만, 2026-12-11)
   flame: {
     strike: { anim: ANIM.STRIKE_STAFF, desc: '불꽃 스태프로도 명상할 수 있어요' },
+  },
+  frost: {
+    strike: { anim: ANIM.STRIKE_STAFF, desc: '서리 마법책으로도 명상할 수 있어요' },
+  },
+  storm: {
+    strike: { anim: ANIM.STRIKE_STAFF, desc: '번개 팔찌로도 명상할 수 있어요' },
   },
   // 궁수 2차(궁사…): 관통 화살·연사는 없음. 무기 종류 '활'(SKILLS 의 weapons.bow)을 들었을 때만 쓴다 (2026-12-11). 2차 무기는 2차 액티브(차지샷 등)만
 };

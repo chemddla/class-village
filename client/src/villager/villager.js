@@ -3568,6 +3568,8 @@ export function createVillager(options = {}, { texScale = 1, hairSegs = 720, seg
   // 액션 실행: 필요한 장비를 자동으로 쥐고, 표정이 있는 액션은 끝날 때 원래 표정으로 되돌린다
   // onHit(이름, 몇 번째 타격) · onComplete(이름) 는 일회성 액션에서 불린다
   // offset: 몇 초 지난 자리부터 이어서 재생 (공중 공격이 점프 높이를 그대로 이어받을 때)
+  // 이 동작 이름으로 실제로 재생하는 동작 (서리 마법책: staffBolt → bookBolt)
+  const playedAs = (name) => { const alt = EQUIPMENT[state.equipment]?.acts?.[name]; return alt && ACTIONS[alt] ? alt : name; };
   function setAction(name, onHit, onComplete, offset = 0) {
     const def = ACTIONS[name] ? ACTIONS[name] : (name = 'idle', ACTIONS.idle);
     if (def.equip && def.equip !== state.equipment && EQUIPMENT[state.equipment]?.as !== def.equip) equip(def.equip); // 기사 검(as: 목검)은 목검 동작을 해도 방패를 든 채로
@@ -3581,7 +3583,10 @@ export function createVillager(options = {}, { texScale = 1, hairSegs = 720, seg
       redrawFace();
     }
     state.action = name;
-    player.play(name, onHit, onComplete, offset);
+    // 장비가 바꿔 끼우는 동작 (서리 마법책: 지팡이 동작 → 책 동작). 부른 쪽(main.js)은 원래 이름으로 onHit·onComplete 를 받는다
+    const alt = playedAs(name);
+    if (alt !== name) player.play(alt, onHit && ((_n, ...a) => onHit(name, ...a)), onComplete && ((_n, ...a) => onComplete(name, ...a)), offset);
+    else player.play(name, onHit, onComplete, offset);
     api.onChange?.();
   }
   player.onEnd = (_name, next) => { if (next) setAction(next); };
@@ -3591,7 +3596,7 @@ export function createVillager(options = {}, { texScale = 1, hairSegs = 720, seg
   let trailOnL = false; // 왼손 도구 궤적도 (쌍검 X 자: 두 칼을 함께 휘두른다)
 
   function update(t, dt = 1 / 60) {
-    if (state.action !== player.action) setAction(state.action); // state.action 을 직접 바꾼 경우도 받아 줌
+    if (playedAs(state.action) !== player.action) setAction(state.action); // state.action 을 직접 바꾼 경우도 받아 줌 (장비가 바꿔 끼운 동작은 그 이름과 견준다: 다르다고 매 장면 다시 틀면 끊기고 쏘지 못한다)
     const fx = player.update(rig, t, dt);
     trailOn = !!fx.trail;
     trailOnL = !!fx.trailL;
