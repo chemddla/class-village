@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 
 const CORE = new THREE.MeshBasicMaterial({ color: '#fffbd6', transparent: true, opacity: 0.99, depthWrite: false });
+const CORE_CRISP = new THREE.MeshBasicMaterial({ color: '#ffd400', transparent: true, opacity: 0.99, depthWrite: false, toneMapped: false }); // 땅 번개: 번진 빛이 없으니 심을 진한 노랑으로 (밝은 땅에 묻히지 않게)
 const HALO = new THREE.MeshBasicMaterial({ color: '#ffc21a', transparent: true, opacity: 0.5, depthWrite: false });
 let glowTex = null;
 function spot(scene) {
@@ -43,12 +44,15 @@ export function createZaps(scene) {
     for (let i = 0; i < path.length - 1; i++) curve.add(new THREE.LineCurve3(path[i], path[i + 1]));
     b.core.geometry.dispose();
     b.halo.geometry.dispose();
-    b.core.geometry = new THREE.TubeGeometry(curve, path.length * 2, 0.024, 4, false);
-    b.halo.geometry = new THREE.TubeGeometry(curve, path.length * 2, 0.06, 5, false);
+    b.core.geometry = new THREE.TubeGeometry(curve, path.length * 2, 0.024 * b.w, 4, false);
+    b.halo.geometry = new THREE.TubeGeometry(curve, path.length * 2, 0.06 * b.w, 5, false);
+    b.halo.visible = !b.crisp;
+    b.core.material = b.own ? (b.crisp ? b.own[2] : b.own[0]) : b.crisp ? CORE_CRISP : CORE;
+    if (b.own) b.halo.material = b.own[1];
   }
   return {
-    // pts: 손끝부터 차례로 (THREE.Vector3, 2개 이상)
-    set(key, pts) {
+    // pts: 손끝부터 차례로 (THREE.Vector3, 2개 이상) · w: 굵기 배수 · crisp: 번진 빛 없이 또렷한 심만 · dots: 마디마다 빛 방울 (false 면 줄기만) · alpha: 비침 (1 보다 작으면 이 줄기만 흐려진다) · core/halo: 이 줄기만 다른 색 (체인 라이트닝)
+    set(key, pts, { w = 1, crisp = false, dots = true, alpha = 1, core = null, halo = null, haloA = 0.5 } = {}) {
       let b = beams.get(key);
       if (!b) {
         const core = new THREE.Mesh(new THREE.BufferGeometry(), CORE);
@@ -56,11 +60,16 @@ export function createZaps(scene) {
         core.renderOrder = 4; halo.renderOrder = 3;
         core.frustumCulled = halo.frustumCulled = false;
         scene.add(halo, core);
-        b = { core, halo, spots: [], pts: [], next: 0 };
+        b = { core, halo, spots: [], pts: [], next: 0, w, crisp };
         beams.set(key, b);
       }
       const moved = pts.length !== b.pts.length || pts.some((p, i) => p.distanceToSquared(b.pts[i]) > 0.04);
       b.pts = pts.map((p) => p.clone());
+      b.dots = dots;
+      if ((alpha < 1 || core || halo) && !b.own) { b.own = [CORE.clone(), HALO.clone(), CORE_CRISP.clone()]; b.next = 0; } // 흐려지거나 색이 다른 줄기는 재질을 따로 (다른 줄기는 그대로)
+      if (b.own) { if (core) b.own[0].color.set(core); if (halo) b.own[1].color.set(halo); }
+      b.alpha = alpha; b.haloA = haloA;
+      if (b.w !== w || b.crisp !== crisp) { b.w = w; b.crisp = crisp; b.next = 0; }
       if (moved) b.next = 0;
       b.seen = true;
     },
@@ -70,15 +79,17 @@ export function createZaps(scene) {
           scene.remove(b.core, b.halo);
           b.core.geometry.dispose(); b.halo.geometry.dispose();
           for (const s of b.spots) { scene.remove(s); s.material.dispose(); }
+          b.own?.forEach((m) => m.dispose());
           beams.delete(key);
           continue;
         }
         b.seen = false;
         if (t >= b.next) { b.next = t + 0.045; build(b); }
+        if (b.own) { const a = b.alpha ?? 1; b.own[0].opacity = 0.99 * a; b.own[1].opacity = (b.haloA ?? 0.5) * a; b.own[2].opacity = 0.99 * a; }
         // 맞은 자리마다 빛 덩이 (손끝은 작게)
         while (b.spots.length < b.pts.length) b.spots.push(spot(scene));
         b.spots.forEach((s, i) => {
-          s.visible = i < b.pts.length;
+          s.visible = i < b.pts.length && !b.crisp && b.dots;
           if (!s.visible) return;
           s.position.copy(b.pts[i]);
           s.scale.setScalar((i ? 0.55 : 0.32) * (0.8 + Math.random() * 0.4));

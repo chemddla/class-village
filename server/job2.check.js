@@ -298,6 +298,13 @@ console.log('2차 전직 퀘스트 검사 통과');
 // 전격술사: 2차 무기 번개 팔찌 · 기본 공격 전격 · 패시브 전류(감전)
 {
   const W = await import('../shared/world.js');
+  // 체인 라이트닝: 전격술사 2차 액티브 (번개 팔찌로만, 전기 속성, 반드시 감전, 다섯 마리까지 잇는다)
+  const CL = W.SKILLS.chainLightning;
+  assert.ok(CL && CL.type === 'active' && CL.j2 === 'storm' && CL.lv === 30 && CL.el === 'electric' && CL.shock);
+  assert.deepEqual(Object.keys(CL.weapons), ['stormBand']);
+  assert.equal(CL.weapons.stormBand, W.ANIM.CHAIN_LIGHTNING);
+  assert.ok(CL.mp > 0 && CL.cool > 0 && CL.links === 5 && CL.hits > 0 && CL.flow > 0 && CL.power > 0);
+  assert.equal(Object.values(W.ANIM).filter((v) => v === W.ANIM.CHAIN_LIGHTNING).length, 1, '체인 라이트닝 동작 번호는 하나뿐');
   const S = JOB2.storm;
   assert.equal(S.base, 'mage');
   assert.equal(S.tool, 'stormBand');
@@ -319,7 +326,7 @@ console.log('2차 전직 퀘스트 검사 통과');
   assert.equal(W.elecRes('udu'), 0.5, '보스는 전기 내성 0.5');
   assert.equal(W.elecRes('neukdae'), 0, '보통 몬스터는 0');
   const Z = W.ZAP;
-  assert.ok(Z.range > 0 && Z.tick > 0 && Z.power > 0 && Z.chain === 2 && Z.chainMult < 1 && Z.chainR > 0, '전류는 2마리까지 · 흘러간 몬스터는 덜 아프게');
+  assert.ok(Z.range > 0 && Z.tick > 0 && Z.power > 0 && Z.chain === 0, '기본 공격 전격은 대상 하나만');
   assert.ok(W.ANIM.STORM_ZAP && !Object.entries(W.ANIM).some(([k, v]) => k !== 'STORM_ZAP' && v === W.ANIM.STORM_ZAP), '전격 동작 번호는 겹치지 않게');
 }
 console.log('전격술사 검사 통과');

@@ -117,6 +117,7 @@ const ACTS = {
   [ANIM.FIREBALL]: 'staffFireball', // 파이어볼 (마법사 스킬)
   [ANIM.FLAMEBALL]: 'staffFlameball', // 플레임볼 (화염술사 2차 액티브)
   [ANIM.STORM_ZAP]: 'bandZap', // 전격 (전격술사 기본 공격, 꾹 누르는 동안 계속)
+  [ANIM.CHAIN_LIGHTNING]: 'bandChain', // 체인 라이트닝 (전격술사 2차 액티브)
   [ANIM.ICE_ARROW]: 'bookIceArrow', // 아이스 애로우 (빙결술사 2차 액티브)
   [ANIM.TALK]: 'talk', [ANIM.NOD]: 'nod', // 이야기하기 · 들으며 끄덕이기 (고양이 NPC 끼리)
 };

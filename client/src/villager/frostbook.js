@@ -142,28 +142,46 @@ export function frostBook() {
 
 // ── 기 모으기: 오른손바닥 앞에 눈꽃 결정이 빙글 돌며 빨려 들어와, 가운데 얼음빛 덩이가 모은 만큼 커진다 ──
 // c: 모은 기 (fx.charge, 0 이면 숨김) · 몸(root) 아래에 두고 매 장면 오른손 자리 앞으로 옮긴다 (손 소켓은 장비를 바꿀 때 비워지므로 거기 두지 않는다)
-const FLAKE_GEO = new THREE.BoxGeometry(1, 0.16, 0.16);
 const FLAKE_MAT = new THREE.MeshBasicMaterial({ color: '#dff4ff', transparent: true, depthWrite: false });
 const CORE_MAT = new THREE.MeshBasicMaterial({ color: '#f2fbff' });
 const GLOW_MAT = new THREE.MeshBasicMaterial({ color: '#7fd0ff', transparent: true, opacity: 0.45, depthWrite: false });
 // 눈송이 하나 (여섯 갈래 = 막대 셋을 60°씩 + 갈래 끝 곁가지)
-export function makeFlake(mat = FLAKE_MAT) {
-  const f = new THREE.Group();
-  for (let j = 0; j < 3; j++) {
-    const arm = new THREE.Group();
-    arm.rotation.z = (j / 3) * PI;
-    arm.add(new THREE.Mesh(FLAKE_GEO, mat));
-    for (const sx of [-1, 1]) { // 양 끝 곁가지 (V 자)
-      for (const sy of [-1, 1]) {
-        const b = new THREE.Mesh(FLAKE_GEO, mat);
-        b.scale.set(0.3, 1, 1);
-        b.position.set(sx * 0.34, sy * 0.06, 0);
-        b.rotation.z = sx * sy * 0.8;
-        arm.add(b);
-      }
-    }
-    f.add(arm);
+// 눈꽃 그림 (텔레포트 눈꽃 fx.js 와 같은 그림: 여섯 갈래 + 곁가지를 가는 선으로, 은은하게 번진 테두리)
+let flakeTex = null;
+function flakeTexture() {
+  if (flakeTex) return flakeTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const x = c.getContext('2d');
+  x.translate(32, 32);
+  x.strokeStyle = '#fff';
+  x.lineCap = 'round';
+  x.shadowColor = 'rgba(255,255,255,0.9)';
+  x.shadowBlur = 4;
+  for (let i = 0; i < 6; i++) {
+    x.save();
+    x.rotate((i / 6) * PI * 2);
+    x.lineWidth = 4; x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -26); x.stroke();
+    x.lineWidth = 3;
+    for (const [y, l] of [[-11, 7], [-19, 5]]) { x.beginPath(); x.moveTo(0, y); x.lineTo(l, y - l); x.moveTo(0, y); x.lineTo(-l, y - l); x.stroke(); }
+    x.restore();
   }
+  flakeTex = new THREE.CanvasTexture(c);
+  return flakeTex;
+}
+const flakeMats = new Map(); // 색 → 눈꽃 그림 재질 (함께 쓴다)
+// 눈꽃 하나: 늘 카메라를 보는 얇은 눈꽃 그림 (예전엔 막대를 이어 붙인 입체라 두껍고 뭉쳐 보였다)
+// scale 1 이면 지름 약 1.3 (부르는 쪽이 scale 로 줄인다). mat 은 색만 쓴다
+export function makeFlake(mat = FLAKE_MAT) {
+  const color = '#' + (mat.color ?? new THREE.Color('#dff4ff')).getHexString();
+  let m = flakeMats.get(color);
+  if (!m) { m = new THREE.SpriteMaterial({ map: flakeTexture(), color, transparent: true, depthWrite: false, toneMapped: false }); flakeMats.set(color, m); }
+  const f = new THREE.Group();
+  const s = new THREE.Sprite(m);
+  s.scale.setScalar(1.3); // 너무 크지 않게 (예전 입체 눈꽃보다 살짝 크게)
+  s.renderOrder = 3;
+  s.userData.noOutline = true;
+  f.add(s);
   return f;
 }
 const N_FLAKE = 7;

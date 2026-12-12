@@ -73,6 +73,7 @@ export const ANIM = {
   CROUCH: 79, CROUCH_WALK: 80, // 활쏘기 대결 앉기 (Ctrl 을 꾹): 한쪽 무릎 꿇기 · 쪼그려 걷기 (몸이 낮아져 엄폐물 뒤에 숨는다. 맞는 곳도 그린 몸 그대로 낮아진다)
   GALE: 87, // 질풍베기 (도적 Lv 20 스킬): 몸을 낮춰 앞으로 쏜살같이 내달리며 단검으로 베고 지나간다 (몬스터를 뚫고 지나간다)
   FIREBALL: 86, // 파이어볼 (마법사 Lv 20 스킬): 지팡이를 들어 화염 구체를 모았다가 찔러 날린다
+  CHAIN_LIGHTNING: 131, // 체인 라이트닝 (전격술사 2차 액티브): 두 손 사이에 전기를 모았다가 팔을 뻗어, 앞 몬스터와 둘레 몬스터들을 잇는 번개를 날린다
   STORM_ZAP: 130, // 전격술사 기본 공격: 팔을 앞으로 뻗어 손끝에서 대상까지 이어지는 번개를 내뿜는다 (꾹 누르는 동안 계속)
   ICE_ARROW: 129, // 아이스 애로우 (빙결술사 2차 액티브): 책을 받친 채 오른손에 기를 모았다가 큰 얼음 화살을 쭉 뻗어 쏜다
   FLAMEBALL: 128, // 플레임볼 (화염술사 2차 액티브): 불꽃 스태프 끝에 큰 화염 구체를 더 오래 모았다가 찔러 날린다
@@ -102,7 +103,7 @@ export const ARROW = { max: 30, speed: 24, range: 20, test: 100 }; // test: 테�
 // 전격술사 기본 공격 '전격' (번개 팔찌): 앞쪽 가장 가까운 몬스터에게 번개를 잇고, 이어진 동안 tick 초마다 다단히트 (전기 속성)
 //  range: 닿는 거리(m) · tick: 한 번 맞는 간격(초) · power: 한 번 배수 · chain: 전류가 더 흘러가는 몬스터 수 · chainR: 다음 몬스터를 찾는 거리(m)
 //  chainMult: 처음 맞은 몬스터 말고 흘러간 몬스터가 받는 배수 · tap: 짧게 눌러도 이만큼(초)은 내뿜는다 · cost: 시작할 때 마나 · drain: 이어 내뿜는 동안 초마다 마나
-export const ZAP = { range: 10, tick: 0.2, power: 0.32, chain: 2, chainR: 3.5, chainMult: 0.55, tap: 0.6, cost: 7, drain: 6, aim: 0.75 }; // aim: 앞쪽으로 이만큼(cos) 안의 몬스터만
+export const ZAP = { range: 6, tick: 0.2, power: 0.22, chain: 0, chainR: 3.5, chainMult: 0.55, tap: 0.6, cost: 7, drain: 6, aim: 0.75 }; // aim: 앞쪽으로 이만큼(cos) 안의 몬스터만
 export const BOLT = { cost: 7, speed: 8, range: 16, splash: 1, // speed: m/초 (눈으로 따라갈 수 있게 화살보다 느리게), splash: 터질 때 맞는 반지름(m)
   charge: 1.2, chargeCost: 15, big: 2 }; // 기 모으기: 다 모으는 데 걸리는 시간(초) · 모으는 동안 1초에 드는 마나 · 다 모아 쏜 볼의 크기·터지는 둘레 배수
 export const LIFE_TOOLS = 3; // Q는 앞의 생활 도구만 돌림. 그 뒤(몽둥이·목검)는 인벤토리에서 꺼냄
@@ -372,7 +373,8 @@ export const SKILLS = {
   strike: { name: '강타', icon: '💥', type: 'active', job: '', lv: 5, mp: 15, cool: 3, power: 2.2, key: 'A',
     weapons: { club: ANIM.STRIKE_CLUB, woodSword: ANIM.STRIKE_SWORD, dagger: ANIM.STRIKE_DAGGER, bow: ANIM.STRIKE_BOW, staff: ANIM.STRIKE_STAFF },
     pierce: 1, // 활 강타: 화살이 이만큼 꿰뚫고 지나가 다음 대상까지 맞는다
-    meditate: 2, // 지팡이 강타: 마나는 들지 않고, 모으는 동안 마나가 차는 빠르기가 이만큼 배가 된다
+    meditate: 2, // 지팡이 강타(명상): 마나는 들지 않고, 모으는 동안 마나가 차는 빠르기가 이만큼 배가 된다
+    meditateMax: 5, meditateRamp: 4, // 오래 모을수록 빨라져, meditateRamp 초를 넘기면 meditateMax 배
     desc: '몽둥이를 온몸으로 크게 휘둘러 세게 쳐요. 다른 공격을 하는 중에도 바로 쓸 수 있어요. 전직하면 그 직업에 맞는 스킬(강베기·관통 화살·명상·올려베기)로 바뀌어요' }, // 직업마다 바뀐 모습은 STRIKE_JOBS · skillOf // 목검·단검·활·지팡이 동작은 테스트 서버(모든 무기를 쥘 수 있음)에서만 쓰인다
   // 직업 액티브: 그 직업으로 lv 가 되면 저절로 배운다 (퀘스트 없음, knowsSkill)
   // 회전베기: 세 바퀴 도는 동안 둘레 radius m 안을 hits 번 벤다 (한 번에 power 배). 다 맞으면 강타(2.2배)보다 조금 센 3.75배 + 여럿을 한꺼번에
@@ -431,6 +433,13 @@ export const SKILLS = {
   iceArrow: { name: '아이스 애로우', icon: '🧊', type: 'active', job: 'mage', j2: 'frost', lv: 30, mp: 30, cool: 6, power: 2.6, size: 1.7, el: 'ice', freeze: true, key: 'D',
     weapons: { frostBook: ANIM.ICE_ARROW },
     desc: '오른손에 눈꽃 결정을 모아 큰 얼음 화살을 쏴요. 처음 맞힌 몬스터 하나에게 2.6배로 아프고, 반드시 얼려서 잠시 꼼짝 못 하게 해요. 얼음 속성이라 용 몬스터에게는 2배, 불 몬스터에게는 반만 아파요. 빙결술사로 2차 전직하면 저절로 배워요' },
+  // 체인 라이트닝 (전격술사 2차 액티브): 기를 모았다가 앞쪽 range m 안 몬스터 하나에 번개를 날리고, 거기서 linkR m 안 몬스터를 links 마리까지 잇는다
+  //   flow 초 동안 이어진 몬스터들 사이로 전류가 돌며 모두를 여러 번 지진다: 한 마리당 hits + 이어진 몬스터 수 번 (많이 이을수록 더 여러 번) · 한 번에 power 배
+  //   맞으면 감전이 반드시 걸린다 (시간은 감전 굴리기 그대로). 번개 팔찌로만
+  chainLightning: { name: '체인 라이트닝', icon: '🌩️', type: 'active', job: 'mage', j2: 'storm', lv: 30, mp: 35, cool: 8, el: 'electric', shock: true, key: 'D',
+    range: 10, links: 5, linkR: 4.5, hits: 2, power: 0.45, flow: 1.2,
+    weapons: { stormBand: ANIM.CHAIN_LIGHTNING },
+    desc: '두 손 사이에 전기를 모았다가, 앞에 있는 몬스터와 그 둘레 몬스터 5마리까지 번개로 이어요. 이어진 몬스터들 사이로 전류가 돌며 여러 번 지지는데, 많이 이을수록 더 여러 번 맞아요 (한 번에 0.45배). 맞은 몬스터는 반드시 감전돼요. 전격술사로 2차 전직하면 저절로 배워요' },
   // 스트림샷: gap 초 간격으로 볼트 hits 발을 앞으로 잇달아 쏜다 (한 발 power 배, 사거리는 석궁 그대로). 쏘는 동안 방향키로 돌린다. 볼트 hits 개 (탄창과 따로)
   streamShot: { name: '스트림샷', icon: '⚡', type: 'active', job: 'archer', j2: 'cross', lv: 30, mp: 30, cool: 6, key: 'D',
     hits: 5, gap: 0.09, power: 0.8,
@@ -502,7 +511,7 @@ export const STRIKE_JOBS = {
   archer: { name: '관통 화살', icon: '🏹', needName: '나무 활',
     desc: '키를 누르고 있는 동안 시위를 끝까지 당겨 기를 모으고, 떼면 쏴요. 화살이 2.2배로 세고, 맞힌 대상을 꿰뚫고 지나가 다음 대상까지 맞혀요' },
   mage: { name: '명상', icon: '🧘', needName: '나무 지팡이', mp: 0,
-    desc: '키를 누르고 있는 동안 제자리에서 눈을 감고 기를 모아요. 마나가 들지 않고, 마나가 차는 빠르기가 2배가 돼요. 움직이거나 맞으면 그쳐요' },
+    desc: '키를 누르고 있는 동안 제자리에서 눈을 감고 기를 모아요. 마나가 들지 않고, 마나가 차는 빠르기가 2배가 되고, 오래 모을수록 더 빨라져 4초가 지나면 5배가 돼요. 움직이거나 맞으면 그쳐요' },
   thief: { name: '올려베기', icon: '🗡️', needName: '나무 단검',
     desc: '낮게 웅크려 기를 모았다가 뛰어오르며 단검으로 크게 올려 베어요. 보통 공격보다 멀리·넓게, 2.2배로 세게 베요' },
 };
@@ -625,13 +634,13 @@ export const JOB2 = {
       { by: 'make', n: 1, what: '작업대에서 서리 마법책 만들기' },
     ] },
   // 전격술사 (docs/2차_전직_마법사_설계.md 2-3): 2차 무기는 번개 팔찌 (두 손목에 찬 나무 고리 두 겹 한 쌍, 시안: thunderband-samples.js 라)
-  //   기본 공격 '전격' (ZAP): 팔찌를 차고 공격하면 손끝에서 대상까지 번개가 이어지고, 이어진 동안 여러 번 맞는다 (전기 속성). 둘레 2마리까지 전류가 흐른다 (덜 아프게)
+  //   기본 공격 '전격' (ZAP): 팔찌를 차고 공격하면 손끝에서 대상까지 번개가 이어지고, 이어진 동안 여러 번 맞는다 (전기 속성). 대상은 하나뿐 (여럿을 잇는 것은 체인 라이트닝)
   //   꾹 누르면 계속 내뿜고, 몬스터에게 맞으면 끊긴다. 패시브 전류: 전기 속성 공격력 +30% · 전기 속성으로 맞히면 감전(STATUS.shock, shockRoll · 전기 내성 elecRes)
   //   천둥 소나기(2차 액티브)는 다음에
   storm: { base: 'mage', name: '전격술사', icon: '⚡', weapon: '번개 팔찌', hold: '두 손목에 찬 팔찌', look: '쉴 새 없이 지지는 사람. 여러 번 맞히고 저리게',
     tool: 'stormBand', toolName: '번개 팔찌', mult: 1.6, atk: 18, dura: 500,
     el: 'electric', elemAtk: { electric: 0.3 }, shock: true, anyWeapon: true, ready: true, traitReady: true,
-    trait: '전류', traitDesc: '기본 공격이 전기 속성이 되고 전기 속성 공격력이 30% 올라요. 번개 팔찌로 공격하면 대상까지 번개가 이어져 여러 번 맞히고, 둘레 2마리까지 전류가 흘러요 (흘러간 몬스터는 덜 아파요). 전기 속성 공격을 맞히면 일정 확률로 감전을 걸어요 (감전된 몬스터는 전기 피해를 25% 더 받아요. 전기 속성 공격력이 높을수록 오래, 전기에 강한 몬스터는 덜 걸려요)',
+    trait: '전류', traitDesc: '기본 공격이 전기 속성이 되고 전기 속성 공격력이 30% 올라요. 번개 팔찌로 공격하면 앞의 몬스터 하나에게 번개가 이어져 여러 번 맞혀요. 전기 속성 공격을 맞히면 일정 확률로 감전을 걸어요 (감전된 몬스터는 전기 피해를 25% 더 받아요. 전기 속성 공격력이 높을수록 오래, 전기에 강한 몬스터는 덜 걸려요)',
     steps: [
       { by: 'chain', n: 15, gap: 8, xp: 1500, what: '쉬지 않는 번개: 8초 안에 다음 몬스터를 쓰러뜨리며 15마리 잇기', tip: '몬스터를 쓰러뜨리고 8초 안에 다음 몬스터를 쓰러뜨려야 이어져요. 끊기면 처음부터' },
       { by: 'kinds', kinds: ['somgeum', 'gamul', 'meok'], n: 40, xp: 2500, what: '늪 지지기: 안개 늪 소금쟁이·가물치·먹물 벼루 40마리', tip: '안개 늪의 물 몬스터예요. 전기에 약해요' },
