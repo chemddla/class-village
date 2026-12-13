@@ -1082,17 +1082,48 @@ function buildMeadow(group, { low = false } = {}) {
     }
     return mergeGeometries(parts);
   };
-  // 노란 꽃송이: 가는 꽃잎 세 겹(바깥은 길고 눕고, 안쪽은 짧고 서고) + 볼록한 가운데, 꽃잎 끝은 밝게. 하늘을 보도록 살짝 기울임
+  // 꽃잎 한 장: 뿌리는 가늘고 끝으로 갈수록 넓어지다 끝이 톱니(민들레 꽃잎 끝의 잔 톱니)로 갈라진 납작한 잎.
+  // 끝으로 갈수록 위로 살짝 휘고, 뿌리는 진한 주황 → 끝은 밝은 노랑 (인스턴스 노랑에 곱해진다)
+  const petalGeometry = (len, w, teeth, curl) => {
+    const sh = new THREE.Shape();
+    sh.moveTo(0, -w * 0.12);
+    sh.lineTo(len * 0.8, -w * 0.5);
+    for (let t = 0; t <= teeth * 2; t++) sh.lineTo(t % 2 ? len : len * 0.92, -w * 0.5 + (w * t) / (teeth * 2));
+    sh.lineTo(len * 0.8, w * 0.5);
+    sh.lineTo(0, w * 0.12);
+    const g = new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2);
+    const pos = g.attributes.position;
+    const col = new Float32Array(pos.count * 3);
+    const base = new THREE.Color(0xf2a020);
+    const tip = new THREE.Color(0xffffff);
+    const c = new THREE.Color();
+    for (let i = 0; i < pos.count; i++) {
+      const u = pos.getX(i) / len;
+      pos.setY(i, curl * len * u * u);
+      c.copy(base).lerp(tip, Math.min(1, u * 1.25));
+      col.set([c.r, c.g, c.b], i * 3);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.computeVertexNormals();
+    return g;
+  };
+  // 노란 꽃송이: 톱니 꽃잎 세 겹(바깥은 길고 눕고, 안쪽은 짧고 서고, 겹마다 엇갈려 꽃잎 사이가 보인다) + 오돌토돌한 가운데. 하늘을 보도록 살짝 기울임
   const headGeometry = (far) => {
     const parts = [];
-    const rings = far ? [[0.075, 10, 0.25, 0]] : [[0.078, 18, 0.18, 0], [0.058, 14, 0.45, 0.012], [0.036, 10, 0.8, 0.024]];
-    for (const [r, n, tilt, y] of rings) {
+    const rings = far ? [[0.085, 12, 0.2, 0, 0.026]] : [[0.088, 16, 0.12, 0, 0.022], [0.066, 13, 0.42, 0.01, 0.019], [0.042, 9, 0.85, 0.022, 0.016]];
+    rings.forEach(([len, n, tilt, y, w], ri) => {
       for (let k = 0; k < n; k++) {
-        const a = (k / n) * Math.PI * 2 + r * 40;
-        parts.push(paint(new THREE.SphereGeometry(1, far ? 4 : 5, far ? 2 : 3).scale(r * 0.55, 0.006, 0.011).translate(r * 0.55, 0, 0).rotateZ(tilt).translate(0, y, 0).rotateY(a), 0xffffff));
+        const a = ((k + ri * 0.5) / n) * Math.PI * 2;
+        const l = len * (0.9 + ((k * 7 + ri * 3) % 5) * 0.05); // 꽃잎 길이를 조금씩 달리해 가장자리가 들쭉날쭉
+        parts.push(petalGeometry(l, w, far ? 1 : 2, 0.35).translate(0.008, 0, 0).rotateZ(tilt).translate(0, y, 0).rotateY(a));
       }
+    });
+    parts.push(paint(new THREE.SphereGeometry(0.022, far ? 6 : 8, far ? 3 : 5).scale(1, 0.6, 1).translate(0, far ? 0.012 : 0.026, 0), 0xf5ae30));
+    if (!far) for (let k = 0; k < 8; k++) { // 가운데 오돌토돌한 작은 꽃 알갱이
+      const a = k * 2.39996;
+      const r = 0.006 + (k / 8) * 0.012;
+      parts.push(paint(new THREE.SphereGeometry(0.006, 4, 3).translate(Math.cos(a) * r, 0.04 - r * 0.4, Math.sin(a) * r), 0xffc23a));
     }
-    parts.push(paint(new THREE.SphereGeometry(0.026, far ? 6 : 8, far ? 3 : 5).scale(1, 0.55, 1).translate(0, 0.03, 0), 0xffb52e));
     return mergeGeometries(parts).rotateX(0.3).translate(0, 0.33, 0);
   };
   // 하얀 솜털 씨앗 공: 가운데 작은 씨 + 사방으로 뻗은 가는 솜털 (반투명한 흰 공처럼 보인다)
@@ -1111,12 +1142,13 @@ function buildMeadow(group, { low = false } = {}) {
   const stemGeo = stemGeometry(false);
   const stemMat = windToon(0x5fa83c);
   const headMat = windToon(0xffffff, { vertexColors: true });
+  const petalMat = windToon(0xffffff, { vertexColors: true, side: THREE.DoubleSide }); // 납작한 꽃잎은 아래에서 봐도 보이게
   const turn = flowers.map(() => rand() * Math.PI * 2);
   const pose = (i) => m.compose(p.set(flowers[i].x, 0, flowers[i].z), q.setFromEuler(e.set(0, turn[i], 0)), s.setScalar(flowers[i].s * 1.3)); // 민들레도 조금 크게
   instancedCells(group, flowers, (n) => new THREE.InstancedMesh(stemGeo, stemMat, n), (mesh, j, i) => mesh.setMatrixAt(j, pose(i)), { tall: 0, lo: stemGeometry(true) });
   const heads = flowers.map((f, i) => i).filter((i) => !puff(i));
   const puffs = flowers.map((f, i) => i).filter(puff);
-  const headAt = instancedCells(group, heads.map((i) => flowers[i]), (n) => new THREE.InstancedMesh(headGeometry(false), headMat, n), (mesh, j, k) => {
+  const headAt = instancedCells(group, heads.map((i) => flowers[i]), (n) => new THREE.InstancedMesh(headGeometry(false), petalMat, n), (mesh, j, k) => {
     mesh.setMatrixAt(j, pose(heads[k]));
     mesh.setColorAt(j, yellow[heads[k] % yellow.length]);
   }, { tall: 0, lo: headGeometry(true) });
