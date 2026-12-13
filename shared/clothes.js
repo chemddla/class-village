@@ -11,6 +11,7 @@ export const SLOTS = {
   hat: { name: '모자', keys: ['hat', 'hatColor', 'hatBand'] },
   waist: { name: '허리 셔츠', keys: ['plaid'] },
   glasses: { name: '안경', keys: ['glasses', 'glassesStyle', 'glassesColor', 'lensColor'] },
+  hairAcc: { name: '머리 소품', keys: ['hairAcc', 'hairAccColor'] }, // 머리핀 · 머리띠 · 리본 · 꽃 (모양은 client/src/villager/villager.js HAIR_ACCS)
   backpack: { name: '가방', keys: ['backpack'] },
   crown: { name: '왕관', keys: ['crown'] },
 };
@@ -139,6 +140,21 @@ add('sg7', 'glasses', '보라 렌즈 스포츠 고글', 250, glass('sport', '#3d
 add('sg8', 'glasses', '분홍 렌즈 선글라스', 210, glass('big', '#f7f4ec', '#e0558a'));
 add('sg9', 'glasses', '파란 렌즈 선글라스', 210, glass(null, '#c4c9d0', '#3a6fd0'));
 add('sg10', 'glasses', '노란 렌즈 선글라스', 210, glass('thin', '#d4a83a', '#e8b830'));
+// 머리 소품: hairAcc = 모양 · hairAccColor = 색 (머리핀은 한쪽 귀 위, 쌍은 두 개 · 머리띠는 머리 위를 넘어간다)
+const acc = (style, c) => ({ hairAcc: style, hairAccColor: c });
+pick(['분홍', '빨간', '노란', '하늘색', '보라']).forEach(([n, c], i) => add(`hph${i}`, 'hairAcc', `${n} 하트 머리핀`, 80, acc('heart', c)));
+pick(['노란', '분홍', '하늘색', '하얀']).forEach(([n, c], i) => add(`hps${i}`, 'hairAcc', `${n} 별 머리핀`, 80, acc('star', c)));
+pick(['검은', '하얀', '분홍', '민트']).forEach(([n, c], i) => add(`hpb${i}`, 'hairAcc', `${n} 일자 똑딱핀`, 60, acc('bar', c)));
+pick(['분홍', '노란', '하늘색']).forEach(([n, c], i) => add(`hph2${i}`, 'hairAcc', `${n} 하트 머리핀 한 쌍`, 120, acc('heart2', c)));
+pick(['노란', '라벤더']).forEach(([n, c], i) => add(`hps2${i}`, 'hairAcc', `${n} 별 머리핀 한 쌍`, 120, acc('star2', c)));
+pick(['검은', '분홍', '하늘색']).forEach(([n, c], i) => add(`hpb2${i}`, 'hairAcc', `${n} 일자 똑딱핀 한 쌍`, 90, acc('bar2', c)));
+pick(['분홍', '하얀', '노란', '빨간']).forEach(([n, c], i) => add(`hfl${i}`, 'hairAcc', `${n} 꽃 머리핀`, 110, acc('flower', c)));
+pick(['빨간', '분홍', '검은', '하늘색', '하얀']).forEach(([n, c], i) => add(`hbw${i}`, 'hairAcc', `${n} 큰 리본 핀`, 130, acc('bow', c)));
+pick(['검은', '갈색', '남색', '분홍', '하얀']).forEach(([n, c], i) => add(`hbd${i}`, 'hairAcc', `${n} 머리띠`, 90, acc('band', c)));
+pick(['검은', '베이지', '분홍', '라벤더', '빨간']).forEach(([n, c], i) => add(`hpd${i}`, 'hairAcc', `${n} 도톰 머리띠`, 140, acc('padband', c)));
+pick(['검은', '빨간', '분홍', '하늘색', '하얀']).forEach(([n, c], i) => add(`hrb${i}`, 'hairAcc', `${n} 리본 머리띠`, 160, acc('ribbonband', c)));
+pick(['검은', '하얀', '분홍', '회색']).forEach(([n, c], i) => add(`hct${i}`, 'hairAcc', `${n} 고양이 귀 머리띠`, 180, acc('catband', c)));
+pick(['하얀', '분홍', '검은']).forEach(([n, c], i) => add(`hbn${i}`, 'hairAcc', `${n} 토끼 귀 머리띠`, 200, acc('bunnyband', c)));
 add('bp0', 'backpack', '책가방', 200, { backpack: true });
 add('cr0', 'crown', '반짝 왕관', 800, { crown: true });
 // 눈사람 굿즈 옷 (shared/snow.js): 가게에서 팔지 않고 눈사람을 만들면 받는다. 가슴에 눈사람 그림 (print)
@@ -149,6 +165,11 @@ gift('snowst', 'top', '눈사람 오버핏 반팔', { outfit: 'street', top: C['
 
 export const CLOTHES = list;
 export const CLOTH_BY_ID = Object.fromEntries(list.map((c) => [c.id, c]));
+
+// 소품(안경·선글라스·머리 소품)은 마네킹·벽 진열에 걸지 않고 옷가게 안 소품샵(shared/house.js ACC_SHOP)에서 늘 판다
+export const ACC_SLOTS = ['glasses', 'hairAcc'];
+export const isAcc = (c) => ACC_SLOTS.includes(c?.slot);
+export const ACC_ITEMS = list.filter((c) => !c.gift && isAcc(c));
 
 // 진열은 하루마다 바뀐다 (한국 시각 자정). 테스트 서버는 10분마다 (시험하기 쉽게)
 export const STOCK_N = 10;
@@ -163,8 +184,14 @@ export function clothesStock(day) {
     for (let i = 0; i < n && pool.length; i++) out.push(pool.splice(Math.floor(rand() * pool.length), 1)[0].id);
   };
   take(['top'], 4); take(['bottom'], 2); take(['shoes'], 1); take(['hat'], 1);
-  take(Object.keys(SLOTS), STOCK_N - out.length);
+  take(Object.keys(SLOTS).filter((k) => !ACC_SLOTS.includes(k)), STOCK_N - out.length);
   return out;
+}
+// 이 옷을 지금 살 수 있나: 소품은 소품샵 앞에서(atAcc) 늘 · 나머지는 그날 진열된 것만 (선물 옷은 못 산다)
+export function clothBuyable(id, day, atAcc) {
+  const c = CLOTH_BY_ID[id];
+  if (!c || c.gift) return false;
+  return isAcc(c) ? !!atAcc : clothesStock(day).includes(id);
 }
 
 // 옷을 입은 look (객체): 그 자리의 값을 지우고 옷의 값으로. item 이 없으면 벗기 (기본 모습)

@@ -136,6 +136,57 @@ export const FACE = {
   earTh: Math.PI * 0.565, // 눈 아래~코 높이 (너무 내려가면 귀가 처져 보인다)
 };
 
+// 볼 터치 모양 (미용실에서 고른다). 없으면 soft
+export const BLUSH_STYLES = {
+  soft: { label: '은은한 볼터치' },
+  deep: { label: '진한 볼터치' },
+  round: { label: '동그란 볼터치' },
+  line: { label: '사선 볼터치' },
+  freckle: { label: '주근깨' },
+  none: { label: '볼터치 없음' },
+};
+function drawBlush(g, at, style = 'soft', blush = 1) {
+  for (const s of [-1, 1]) {
+    const [x, y] = at(s * FACE.blushPhi, FACE.blushTh);
+    // 경계 없는 방사형 그라데이션 (가로로 조금 넓게)
+    const glow = (rad, a0, a1) => {
+      const gr = g.createRadialGradient(x, y, 0, x, y, rad);
+      gr.addColorStop(0, `rgba(255,120,110,${Math.min(0.9, a0 * blush)})`);
+      gr.addColorStop(0.45, `rgba(255,130,118,${Math.min(0.6, a1 * blush)})`);
+      gr.addColorStop(1, 'rgba(255,140,125,0)');
+      g.save();
+      g.fillStyle = gr;
+      g.translate(x, y); g.scale(1.25, 1); g.translate(-x, -y);
+      g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill();
+      g.restore();
+    };
+    if (style === 'none') continue;
+    if (style === 'deep') { glow(92, 0.8, 0.5); continue; }
+    if (style === 'round') { // 또렷한 동그라미 (가장자리만 살짝 흐리게)
+      const gr = g.createRadialGradient(x, y, 0, x, y, 58);
+      gr.addColorStop(0, `rgba(255,128,128,${Math.min(0.85, 0.7 * blush)})`);
+      gr.addColorStop(0.8, `rgba(255,128,128,${Math.min(0.8, 0.62 * blush)})`);
+      gr.addColorStop(1, 'rgba(255,128,128,0)');
+      g.fillStyle = gr;
+      g.beginPath(); g.ellipse(x, y, 66, 52, 0, 0, Math.PI * 2); g.fill();
+      continue;
+    }
+    glow(style === 'freckle' ? 70 : 80, style === 'freckle' ? 0.3 : 0.55, style === 'freckle' ? 0.18 : 0.32);
+    if (style === 'line') { // 볼 위 빗금 세 줄 (만화 볼터치)
+      g.save();
+      g.strokeStyle = `rgba(232,92,92,${Math.min(0.9, 0.75 * blush)})`; g.lineWidth = 9; g.lineCap = 'round';
+      for (const dx of [-30, 0, 30]) { g.beginPath(); g.moveTo(x + dx - 9, y + 16); g.lineTo(x + dx + 9, y - 16); g.stroke(); }
+      g.restore();
+    }
+    if (style === 'freckle') { // 코 옆 볼 위 주근깨 점
+      g.fillStyle = 'rgba(176,110,80,0.75)';
+      for (const [dx, dy, r] of [[-34, -14, 6], [-8, -22, 5.5], [16, -10, 6], [-22, 10, 5], [6, 8, 5.5], [32, -26, 4.5]]) {
+        g.beginPath(); g.arc(x + dx * -s, y + dy, r, 0, Math.PI * 2); g.fill();
+      }
+    }
+  }
+}
+
 // ── 얼굴 피부 (볼 터치 + 입). mouth: smile | grin | o | pout ──
 // 머리 메시의 UV: u = (방위각+π)/2π (정면 0.5), v = 위에서부터 θ/π
 // look: 고른 입 모양(mouthStyle)·코 모양(noseStyle)·코 색(noseColor). 입 모양은 평소 미소일 때만 쓴다.
@@ -150,24 +201,8 @@ export function drawFace(tex, skin, { mouth = 'smile', blush = 1 } = {}, look = 
   g.setTransform(c.width / W, 0, 0, c.height / H, 0, 0);
   const at = (phi, th) => [(phi / (Math.PI * 2) + 0.5) * W, (th / Math.PI) * H];
 
-  // 볼 터치: 경계 없는 방사형 그라데이션 (표정에 따라 진하기)
-  for (const s of [-1, 1]) {
-    const [x, y] = at(s * FACE.blushPhi, FACE.blushTh);
-    const rad = 80;
-    const gr = g.createRadialGradient(x, y, 0, x, y, rad);
-    gr.addColorStop(0, `rgba(255,120,110,${Math.min(0.85, 0.55 * blush)})`);
-    gr.addColorStop(0.45, `rgba(255,130,118,${Math.min(0.55, 0.32 * blush)})`);
-    gr.addColorStop(1, 'rgba(255,140,125,0)');
-    g.fillStyle = gr;
-    g.save();
-    g.translate(x, y);
-    g.scale(1.25, 1);
-    g.translate(-x, -y);
-    g.beginPath();
-    g.arc(x, y, rad, 0, Math.PI * 2);
-    g.fill();
-    g.restore();
-  }
+  // 볼 터치: 고른 모양(look.blushStyle)에 표정 진하기(blush)를 곱한다
+  drawBlush(g, at, look.blushStyle, blush);
 
   // 그려 넣는 코 (도톰한 코 조각 대신)
   const drawnNose = DRAWN_NOSES[look.noseStyle];

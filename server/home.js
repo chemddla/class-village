@@ -9,11 +9,11 @@
 //                homeIn: 집 터 번호 (바깥 문 앞에서 들어가기) · homeOut (집 안 문 앞에서 나가기) → 서버가 옮기고 'fix' 로 알린다
 //   서버 → 학생  homeMade: [물건 id, 개수, 쓴 C] · homes: { mine: 내 집 터 번호 (0 = 없음), list: [[집 터, 이름, home], ...] }
 //                homeSync: [집 터, 이름, home] (모두에게) · homeNo: 못 한 까닭 · shopNo: 만들기를 못 한 까닭
-import { fromCm, toCm, BAG_MAX, FURN_BENCH, HOUSE_LOTS, mergeLook, cleanLook, SALON_PRICE, salonHair } from '../shared/world.js';
-import { CLOTH_BY_ID, SLOTS, clothesDay, clothesStock, clothList, wearLook, origList, slotLook, wornId, ORIG } from '../shared/clothes.js';
+import { fromCm, toCm, BAG_MAX, FURN_BENCH, HOUSE_LOTS, mergeLook, cleanLook, SALON_PRICE, SALON_PICK_PRICE, salonOrder } from '../shared/world.js';
+import { CLOTH_BY_ID, SLOTS, clothesDay, clothBuyable, isAcc, clothList, wearLook, origList, slotLook, wornId, ORIG } from '../shared/clothes.js';
 import { SHOP_REACH, MONEY_MAX, bagRoom, bagUsed, bagSlots, fullText, BAG_TIP } from '../shared/shop.js';
 import { pickMat, buildLevel } from '../shared/ages.js';
-import { cannotUpHouse, upHouse, houseUpPrice, HOUSE_UP, HOUSE_ITEMS, HOME_QUESTS, HOME_QUEST_XP, homeQuestsNew, CRAFT_MAX, cannotCraft, craftCost, craftPrice, cleanHome, lotOk, nearLot, putPart, takePart, putRoof, takeRoof, putTrim, putFurn, takeFurn, roomAt, roomBlocked, doors, cellAt, SALON_LOT, salonChairNear, CLOTHES_LOT, VISITS, visitOf, inFitting, nearFurn } from '../shared/house.js';
+import { cannotUpHouse, upHouse, houseUpPrice, HOUSE_UP, HOUSE_ITEMS, HOME_QUESTS, HOME_QUEST_XP, homeQuestsNew, CRAFT_MAX, cannotCraft, craftCost, craftPrice, cleanHome, lotOk, nearLot, putPart, takePart, putRoof, takeRoof, putTrim, putFurn, takeFurn, roomAt, roomBlocked, doors, cellAt, SALON_LOT, salonChairNear, CLOTHES_LOT, VISITS, visitOf, inFitting, nearFurn, accShopNear } from '../shared/house.js';
 import * as classes from './classes.js';
 import { checkQuest } from './shop.js';
 
@@ -249,7 +249,7 @@ export function setupHome(room) {
     if (!near(p, v.in)) { client.send('homeNo', '문 앞에서 나가 봐요'); return; }
     warp(client, p, v.out);
   });
-  // 옷 사기: [옷 id, 바로 입기]. 옷가게 안에서 오늘 진열된 옷만 · 이미 가진 옷은 다시 안 산다 → clothDone: [옷 id, 입었나]
+  // 옷 사기: [옷 id, 바로 입기]. 옷가게 안에서 오늘 진열된 옷 (소품은 소품샵 앞에서 늘) · 이미 가진 옷은 다시 안 산다 → clothDone: [옷 id, 입었나]
   const look = (p) => { try { return JSON.parse(p.look || '{}') ?? {}; } catch { return {}; } };
   const gap = (client, ms) => { const now = Date.now(); if (now - (client.userData?.clothAt ?? 0) < ms) return false; client.userData = { ...client.userData, clothAt: now }; return true; };
   room.onMessage('clothBuy', (client, msg) => {
@@ -258,7 +258,8 @@ export function setupHome(room) {
     const c = CLOTH_BY_ID[id];
     if (!p || !c || roomAt(fromCm(p.x), fromCm(p.z)) !== CLOTHES_LOT || !gap(client, 300)) return;
     const no = (why) => client.send('homeNo', why);
-    if (!clothesStock(clothesDay(Date.now(), !!room.state.freeLook)).includes(id)) return no('오늘은 진열되지 않은 옷이에요. 진열이 바뀌었어요');
+    // 소품(안경·머리 소품)은 소품샵 진열대 앞에서만 (늘 판다) · 나머지는 오늘 진열된 옷만
+    if (!clothBuyable(id, clothesDay(Date.now(), !!room.state.freeLook), accShopNear(fromCm(p.x), fromCm(p.z), 1.6))) return no(isAcc(c) ? '소품은 소품샵 진열대 앞에서 사요' : '오늘은 진열되지 않은 옷이에요. 진열이 바뀌었어요');
     const own = clothList(p.cl);
     if (own.includes(id)) return no('이미 가진 옷이에요. 집 옷장에서 입을 수 있어요');
     if ((p.c ?? 0) < c.price) return no(`${c.name}은(는) ${c.price} C 예요. 돈이 모자라요`);
@@ -293,21 +294,23 @@ export function setupHome(room) {
     else p.look = cleanLook(wearLook(look(p), slot, c));
   });
   const inChair = (p) => roomAt(fromCm(p.x), fromCm(p.z)) === SALON_LOT && salonChairNear(fromCm(p.x), fromCm(p.z)) >= 0; // 미용실 의자에서만
-  // 머리 하기: SALON_PRICE C 를 내고 질문 답(0·1 배열)에 맞춰 머리 모양·머리색·눈·코·입을 한꺼번에 무작위로 → salonDone: { hair, hairColor, eyeStyle, noseStyle, mouthStyle, free }
-  room.onMessage('salonHair', (client, answers) => {
+  // 머리 하기: salonOrder 주문 (남자·여자 + 고른 얼굴 + 질문 답 또는 직접 고른 머리) → salonDone: { base, hair, hairColor, eyeStyle, noseStyle, mouthStyle, free, pick }
+  room.onMessage('salonHair', (client, m) => {
     const p = room.state.players.get(client.sessionId);
     const now = Date.now();
     if (!p || now - (client.userData?.lookAt ?? 0) < 1000 || !inChair(p)) return;
-    // 남자·여자: 꾸민 값이 없으면 색 번호로 정해지는 기본 모습과 같게 (client lookFor: 짝수 남자 · 홀수 여자)
-    const got = salonHair(answers, look(p).base ?? (p.color % 2 ? 'girl' : 'boy'));
-    if (!got) return;
-    // 돈을 내고 한 뒤 마음에 안 들면 한 번은 공짜로 다시 (salonFree). 공짜로 한 다음은 다시 돈
-    const free = !!client.userData?.salonFree;
-    if (!free && (p.c ?? 0) < SALON_PRICE) { client.send('homeNo', `머리를 하려면 ${SALON_PRICE} C 가 있어야 해요`); return; }
-    client.userData = { ...client.userData, lookAt: now, salonFree: !free };
-    if (!free) p.c -= SALON_PRICE;
-    p.look = mergeLook(p.look, got, true);
-    client.send('salonDone', { ...got, free: !free }); // free: 다음 한 번은 공짜
+    const o = salonOrder(m);
+    if (!o) return;
+    // 무작위 머리는 돈을 내고 한 뒤 마음에 안 들면 한 번은 공짜로 다시 (salonFree). 직접 고르기는 늘 SALON_PICK_PRICE
+    // 얼굴만 바꾸기는 공짜 (무료 다시 하기 차례는 그대로 둔다)
+    const free = !o.pick && !!client.userData?.salonFree;
+    const price = o.faceOnly ? 0 : o.pick ? SALON_PICK_PRICE : free ? 0 : SALON_PRICE;
+    if ((p.c ?? 0) < price) { client.send('homeNo', `${o.pick ? '머리를 직접 고르려면' : '머리를 하려면'} ${price} C 가 있어야 해요`); return; }
+    const next = o.faceOnly ? free : !o.pick && !free;
+    client.userData = { ...client.userData, lookAt: now, salonFree: next };
+    p.c -= price;
+    p.look = mergeLook(p.look, o.got, true);
+    client.send('salonDone', { ...o.got, free: next, pick: o.pick, faceOnly: !!o.faceOnly }); // free: 다음 한 번은 공짜
     room.broadcast('salonFx', client.sessionId, { except: client }); // 둘레 친구 화면에도 펑 효과
   });
   // 집 안에서 끼임 탈출: 그 집 문 밖으로 (문이 없거나 집이 없으면 false → 부르는 쪽이 광장으로)

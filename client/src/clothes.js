@@ -2,8 +2,8 @@
 // 자리·막힘은 shared/house.js CLOTHES_* · 옷 목록·진열은 shared/clothes.js
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CLOTHES_ROOM, MANNEQUINS, WALL_SHOWS, FITTING } from '../../shared/house.js';
-import { CLOTH_BY_ID, SLOTS, wearLook, wornId, wearingOrig, ORIG } from '../../shared/clothes.js';
+import { CLOTHES_ROOM, MANNEQUINS, WALL_SHOWS, FITTING, ACC_SHOP } from '../../shared/house.js';
+import { CLOTH_BY_ID, SLOTS, wearLook, wornId, wearingOrig, ORIG, ACC_ITEMS } from '../../shared/clothes.js';
 import { paint, vertexColorToon, addOutline } from './materials.js';
 import { Character } from './character.js';
 import { makeLabel } from './label.js';
@@ -52,7 +52,66 @@ function roomGeometry() {
   parts.push(paint(new THREE.TorusGeometry(0.05, 0.012, 6, 12, Math.PI * 1.5).translate(ox - 1.2, 2.06, oz - D / 2 + 0.15), 0x5a4a6a));
   parts.push(paint(new THREE.BoxGeometry(0.6, 0.02, 0.02).translate(ox - 1.2, 1.88, oz - D / 2 + 0.15), 0x5a4a6a));
   for (const s of [-1, 1]) parts.push(paint(new THREE.BoxGeometry(0.34, 0.02, 0.02).rotateZ(s * 0.5).translate(ox - 1.2 + s * 0.15, 1.96, oz - D / 2 + 0.15), 0x5a4a6a));
+  parts.push(...accShopParts());
   return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
+}
+
+// 소품샵 진열대 (앞 왼쪽, shared/house.js ACC_SHOP): 분홍 장 + 나무 테 + 하늘빛 유리 윗판 · 앞면 유리 칸 셋 (안에 하트·별·리본)
+// 위에는 작은 안경 · 선글라스 · 고양이 귀 머리띠 · 리본 · 꽃 핀 · 손거울 (간판은 createClothesView 의 이름표)
+const starGeo = (R, depth) => {
+  const sh = new THREE.Shape();
+  for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + (i * Math.PI) / 5, k = i % 2 ? R * 0.45 : R; sh[i ? 'lineTo' : 'moveTo'](Math.cos(a) * k, Math.sin(a) * k); }
+  return new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false });
+};
+function accShopParts() {
+  const { x, z, w, d } = ACC_SHOP;
+  const P = [];
+  const T = 0.86; // 윗판 위 높이
+  const front = z + d / 2;
+  const heart = (cx, cy, cz, col, s = 1) => {
+    for (const sx of [-1, 1]) P.push(paint(new THREE.SphereGeometry(0.026 * s, 10, 8).scale(1, 1, 0.5).translate(cx + sx * 0.019 * s, cy + 0.01 * s, cz), col));
+    P.push(paint(new THREE.ConeGeometry(0.044 * s, 0.05 * s, 12).rotateZ(Math.PI).scale(1, 1, 0.45).translate(cx, cy - 0.018 * s, cz), col));
+  };
+  const bow = (cx, cy, cz, col, s = 1) => {
+    for (const sx of [-1, 1]) P.push(paint(new THREE.SphereGeometry(1, 10, 8).scale(0.035 * s, 0.022 * s, 0.014 * s).rotateZ(sx * 0.3).translate(cx + sx * 0.03 * s, cy, cz), col));
+    P.push(ball(0.014 * s, cx, cy, cz + 0.006, col));
+  };
+  P.push(box(w, 0.7, d, x, 0.45, z, 0xf7c9d4)); // 장
+  P.push(box(w + 0.04, 0.05, d + 0.04, x, 0.125, z, 0xc08c52)); // 걸레받이
+  P.push(box(w + 0.05, 0.04, d + 0.05, x, 0.82, z, 0xc08c52)); // 윗테
+  P.push(box(w - 0.06, 0.02, d - 0.06, x, 0.85, z, 0xcdeef7)); // 유리 윗판
+  // 앞면 유리 칸 셋과 그 안의 소품
+  [-1, 0, 1].forEach((k) => {
+    const cx = x + (k * w) / 3;
+    P.push(box(w / 3 - 0.08, 0.38, 0.012, cx, 0.52, front + 0.004, 0xdff4fa), box(w / 3 - 0.04, 0.025, 0.02, cx, 0.32, front + 0.006, 0xfff3dc));
+  });
+  heart(x - w / 3, 0.53, front + 0.016, 0xf28aa0, 1.4);
+  P.push(paint(starGeo(0.05, 0.01).translate(x, 0.53, front + 0.012), 0xf2d04b));
+  bow(x + w / 3, 0.53, front + 0.016, 0x7ac8ff, 1.3);
+  // 위: 작은 안경 (투명) · 선글라스 (짙은 렌즈) — 서서 앞을 본다
+  for (const [gx, fc, lens] of [[x - 0.58, 0x5a4a6a, null], [x - 0.36, 0x2b2b33, 0x26262e]]) {
+    for (const sx of [-1, 1]) {
+      P.push(paint(new THREE.TorusGeometry(0.032, 0.006, 6, 14).translate(gx + sx * 0.04, T + 0.04, z + 0.12), fc));
+      if (lens) P.push(paint(new THREE.CircleGeometry(0.032, 14).translate(gx + sx * 0.04, T + 0.04, z + 0.118), lens));
+    }
+    P.push(box(0.02, 0.008, 0.008, gx, T + 0.045, z + 0.12, fc), box(0.008, 0.008, 0.08, gx - 0.072, T + 0.045, z + 0.08, fc), box(0.008, 0.008, 0.08, gx + 0.072, T + 0.045, z + 0.08, fc));
+  }
+  // 고양이 귀 머리띠 (반원으로 세워 둠)
+  P.push(paint(new THREE.TorusGeometry(0.1, 0.01, 6, 18, Math.PI).translate(x - 0.06, T + 0.005, z), 0x2b2b33));
+  for (const sx of [-1, 1]) {
+    const a = Math.PI / 2 - sx * 0.55;
+    P.push(paint(new THREE.ConeGeometry(0.03, 0.05, 4).rotateY(Math.PI / 4).scale(1, 1, 0.45).rotateZ(-sx * 0.55).translate(x - 0.06 + Math.cos(a) * 0.105, T + 0.005 + Math.sin(a) * 0.105 + 0.012, z), 0x2b2b33));
+  }
+  // 리본 핀 · 별 핀 · 하트 핀 (눕혀 둠) · 꽃 핀
+  bow(x + 0.2, T + 0.03, z + 0.1, 0xe2574c, 1.2);
+  P.push(paint(starGeo(0.03, 0.008).rotateX(-Math.PI / 2).translate(x + 0.36, T, z - 0.05), 0xf2d04b));
+  heart(x + 0.38, T + 0.03, z + 0.12, 0xf28aa0, 0.8);
+  for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; P.push(paint(new THREE.SphereGeometry(0.02, 8, 6).scale(1, 0.5, 1).translate(x + 0.56 + Math.cos(a) * 0.022, T + 0.008, z + 0.05 + Math.sin(a) * 0.022), 0xffffff)); }
+  P.push(ball(0.012, x + 0.56, T + 0.014, z + 0.05, 0xf2c94c));
+  // 손거울 (뒤쪽 가운데 오른편)
+  P.push(cyl(0.012, 0.14, x + 0.56, T + 0.07, z - 0.18, 0xc08c52));
+  P.push(paint(new THREE.CylinderGeometry(0.07, 0.07, 0.02, 18).rotateX(Math.PI / 2).translate(x + 0.56, T + 0.2, z - 0.18), 0xc08c52), paint(new THREE.CircleGeometry(0.06, 18).translate(x + 0.56, T + 0.2, z - 0.169), 0xbfe6f2));
+  return P;
 }
 
 // 벽에 거는 옷 모양 (터 기준: 벽에서 방 쪽이 +z, 바닥이 y 0). 옷 색 그대로 간단한 상자·원뿔로
@@ -346,6 +405,10 @@ export function createClothesView(scene) {
       if (v && !mesh) {
         mesh = addOutline(new THREE.Mesh(roomGeometry(), vertexColorToon), 0.02);
         mesh.frustumCulled = false;
+        // 소품샵 간판: 진열대 위에 늘 떠 있는 이름표
+        const sign = makeLabel('🎀 소품샵', { bg: 'rgba(255,228,236,0.95)', size: 0.6 });
+        sign.position.set(ACC_SHOP.x, 1.45, ACC_SHOP.z);
+        mesh.add(sign);
         scene.add(mesh);
       }
       if (mesh) mesh.visible = !!v;
@@ -371,10 +434,10 @@ export function createClothesView(scene) {
 // ── 옷 창 ──
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const dot = (c) => {
-  const col = c.look.top ?? c.look.bottomColor ?? c.look.shoes ?? c.look.hatColor ?? c.look.tights ?? c.look.plaid?.[0] ?? null;
+  const col = c.look.top ?? c.look.bottomColor ?? c.look.shoes ?? c.look.hatColor ?? c.look.tights ?? c.look.plaid?.[0] ?? c.look.hairAccColor ?? c.look.lensColor ?? c.look.glassesColor ?? null;
   return col ? `<span class="salon-dot" style="background:${esc(col)}"></span>` : '';
 };
-const ICON = { top: '👕', bottom: '👖', legs: '🧦', shoes: '👟', hat: '🧢', waist: '🧣', glasses: '👓', backpack: '🎒', crown: '👑' };
+const ICON = { top: '👕', bottom: '👖', legs: '🧦', shoes: '👟', hat: '🧢', waist: '🧣', glasses: '👓', hairAcc: '🎀', backpack: '🎒', crown: '👑' };
 const row = (c, buttons) => `<div class="cloth-row"><span>${ICON[c.slot]} ${dot(c)} <b>${esc(c.name)}</b> <small>${fmtC(c.price)}</small></span><span class="btns">${buttons}</span></div>`;
 
 // 마네킹 앞 (X): 그 옷 하나 · 사기 (피팅룸에서 입어 볼 수 있다고 알려 줌)
@@ -403,6 +466,31 @@ export function renderFitting(el, { stock, own, money, trying, send, setTrying, 
   for (const b of el.querySelectorAll('button[data-try]')) b.onclick = () => setTrying(b.dataset.try);
   for (const b of el.querySelectorAll('button[data-buy]')) b.onclick = () => send('clothBuy', [b.dataset.buy, true]);
   for (const b of el.querySelectorAll('button[data-wear]')) b.onclick = () => { const c = CLOTH_BY_ID[b.dataset.wear]; send('clothWear', [c.slot, c.id]); };
+}
+
+// 소품샵 진열대 앞: 안경 · 선글라스 · 머리핀 · 머리띠를 모두 (날마다 바뀌지 않는다). 써 보기 (내 화면에서만) · 사서 하기
+const ACC_KINDS = [
+  ['👓 안경', (c) => c.slot === 'glasses' && !c.look.lensColor],
+  ['🕶️ 선글라스', (c) => c.slot === 'glasses' && !!c.look.lensColor],
+  ['📌 머리핀 · 리본', (c) => c.slot === 'hairAcc' && !c.look.hairAcc.includes('band')],
+  ['🎀 머리띠', (c) => c.slot === 'hairAcc' && c.look.hairAcc.includes('band')],
+];
+export function renderAccShop(el, { own, money, trying, send, setTrying }) {
+  let h = '<h3>🎀 소품샵</h3><p class="inv-help">눌러서 써 볼 수 있어요. 사면 바로 하고, 집 <b>옷장</b>에서 바꿔 할 수 있어요 (모자를 쓰면 머리 소품은 가려져요)</p>';
+  for (const [title, is] of ACC_KINDS) {
+    h += `<p class="cloth-slot">${title}</p>`;
+    for (const c of ACC_ITEMS.filter(is)) {
+      const have = own.includes(c.id);
+      const on = trying[c.slot] === c.id;
+      h += row(c, `<button type="button" data-try="${c.id}" class="${on ? 'on' : ''}">${on ? '쓰는 중' : '써 보기'}</button>`
+        + (have ? '<button type="button" disabled>가진 것</button>' : `<button type="button" data-buy="${c.id}" ${money < c.price ? 'disabled' : ''}>사서 하기</button>`));
+    }
+  }
+  const top = el.scrollTop; // 다시 그려도 보던 자리 그대로 (목록이 길다)
+  el.innerHTML = h;
+  el.scrollTop = top;
+  for (const b of el.querySelectorAll('button[data-try]')) b.onclick = () => setTrying(b.dataset.try);
+  for (const b of el.querySelectorAll('button[data-buy]')) b.onclick = () => send('clothBuy', [b.dataset.buy, true]);
 }
 
 // 집 옷장: 가진 옷을 자리마다 · 입기 · 벗기
