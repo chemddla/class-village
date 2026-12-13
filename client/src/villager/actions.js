@@ -91,6 +91,10 @@ function stride(P, ph, swing, bend, lift) {
   P['pelvis.py'] = low - 0.2;
 }
 
+// 플레임볼 동작 시간(초): 지팡이를 다 드는 때 · 기를 다 모은 때 · 찔러 쏘는 때 · 끝 (main.js 가 모으는 동안 방향키로 돌아서기·빛줄기에 쓴다)
+export const FLAMEBALL_T = { raise: 0.27, charge: 1.9, fire: 2.07, end: 2.6 };
+export const CHAIN_T = { charge: 0.8, fire: 0.92, flow: 1.2, end: 2.45 }; // 체인 라이트닝: 모으기 끝 · 뻗기 (번개가 날아감) · 전류가 도는 시간 · 끝 (초)
+export const ICE_ARROW_T = { raise: 0.27, charge: 1.35, fire: 1.52, end: 2.0 }; // 아이스 애로우: 들기 · 모으기 끝 · 쏘기 · 끝 (초)
 export const ACTIONS = {
   idle(t, P) {
     const b = Math.sin(t * 2.2);
@@ -524,8 +528,8 @@ export function bowDrawn(sec) {
 // 지팡이 기 모으기: staffBolt 에서 다 들어 올려 끝에 기를 모은 진행도 · 찌르기를 시작하는 진행도
 const BOLT_RAISED = 0.56;
 const BOLT_THRUST = 0.58;
-function fireFromRaised(size) {
-  const bolt = () => ACTIONS.staffBolt;
+function fireFromRaised(size, base = 'staffBolt') {
+  const bolt = () => ACTIONS[base];
   const rest = 1 - BOLT_THRUST;
   return {
     get duration() { return bolt().duration * rest; },
@@ -931,7 +935,7 @@ function swordSwing(name) {
   };
 }
 
-// ── 나무 단검 (역수): 짧고 빠르게 여러 번 ──
+// ── 단검 (역수): 짧고 빠르게 여러 번 ──
 // 1타 오른쪽 → 왼쪽 가로 베기 · 2타 왼쪽 → 오른쪽 되베기 · 3타 머리 옆으로 치켜들었다가 앞 아래로 내려찍기 · 이어 치는 1타 …
 // 키의 날 방향(blade)은 칼끝 쪽. 역수라 도구 +Y(자루 끝)는 그 반대쪽이므로 뒤집어 넘긴다.
 // 가로 베기는 주먹이 앞장서고 날은 주먹 뒤로 끌리게 둔다 (날끝이 움직이는 쪽을 향하면 베기가 아니라 찌르는 것처럼 보인다)
@@ -1014,6 +1018,57 @@ DAGGER_STYLES.strike = { ...DAGGER_STYLES.stab4, from: undefined, duration: 0.62
 // (날이 앞 아래에서 뒤로 거의 반 바퀴 돌아야 해서, 곧장 가면 주먹이 한 장면 만에 뒤집힌다)
 DAGGER_STYLES.stab1b = { ...DAGGER_STYLES.stab1, from: 'stab4',
   keys: [dkey(0.1, [-0.95, 0, 0.1], 0.2, [-0.3, -0.85, -0.4], [-0.4, -1, -0.2]), ...DAGGER_STYLES.stab1.keys] };
+// ── 단도(로그) 5~7타: 4타(올려 베기)에서 이어진다. X자 대각선 베기 두 번 → 난도질 (8타는 짧은 질풍베기: daggerStab9) ──
+// spin: [시작, 끝, 바퀴] 그 구간에 몸 전체가 제자리에서 돈다 (오른손이 앞으로 나가는 쪽) · hitAt 배열이면 여러 번 맞힌다
+// 5·6타: X자로 엇갈리는 대각선 베기
+// 5타: 4타로 오른쪽 위에 뻗은 팔에서 그대로, 몸 앞을 지나 왼쪽 아래로 대각선으로 베어 내린다 (날끝은 베는 쪽 아래로)
+DAGGER_STYLES.rogue5 = { duration: 0.42, hitAt: 0.4, from: 'stab4',
+  keys: [dkey(0.15, [-0.6, 0.7, 0.4], 0.19, [0.3, -0.2, 0.93], [-1, -0.3, -0.2]),
+    dkey(0.4, [0.2, -0.3, 0.93], REACH, [0.45, -0.75, 0.5], [-0.6, -1, 0], 'in'),
+    dkey(0.58, [0.6, -0.6, 0.5], 0.17, [0.5, -0.85, 0.15], [-0.5, -1, 0.1], 'out')],
+  settle: true, tail: 0.25,
+  lean: [[0, -0.22], [0.15, -0.05], [0.4, 0.4, 'in'], [0.58, 0.45], [1, 0]],
+  side: [[0, SIDE4], [0.2, 0], [1, 0]],
+  sink: [[0, 0], [0.15, 0.2], [0.4, 0.55, 'in'], [0.58, 0.5], [1, 0]],
+  twist: [[0, -0.9], [0.15, -0.8], [0.4, 0.3, 'in'], [0.58, 0.7, 'out']] };
+// 6타: 왼쪽 아래로 벤 칼을 그대로 왼쪽 위로 들어 올렸다가, 오른쪽 아래로 대각선으로 베어 내린다 (5타 길과 X자로 엇갈림)
+//      끝은 오른쪽 아래: 7타가 여기서 낮게 쓸어 벤다
+DAGGER_STYLES.rogue6 = { duration: 0.42, hitAt: 0.45, from: 'rogue5', trailFrom: 0.28,
+  keys: [dkey(0.25, [0.55, 0.7, 0.45], 0.18, [0.4, 0.5, 0.75], [-0.5, -1, 0.3]),
+    dkey(0.45, [-0.2, -0.2, 0.95], REACH, [-0.35, -0.9, 0.3], [-1, -0.6, 0], 'in'),
+    dkey(0.62, [-0.65, -0.6, 0.45], 0.18, [-0.4, -0.9, 0.15], [-0.6, -1, -0.1], 'out')],
+  settle: true, tail: 0.25,
+  lean: [[0, 0.45], [0.25, 0], [0.45, 0.45, 'in'], [0.62, 0.45], [1, 0]],
+  side: [[0, 0], [0.25, 0.25], [0.45, 0], [1, 0]], // 칼을 왼쪽 위로 들 때 머리를 살짝 오른쪽으로 비켜 준다
+  sink: [[0, 0.5], [0.25, 0.2], [0.45, 0.55, 'in'], [0.62, 0.55], [1, 0]],
+  twist: [[0, 0.7], [0.25, 1.0], [0.45, -0.2, 'in'], [0.62, -0.6, 'out']] };
+// 7타: 난도질. 획마다 각도를 바꿔 마구 긋는다: 오른쪽 위 → 왼쪽 아래 사선 · 오른쪽으로 비스듬히 올려 긋기 · 왼쪽 위로 쳐 올리기 ·
+//      오른쪽 아래로 내리찍듯 사선 · 왼쪽으로 낮게 끊어 베기 (박자도 고르지 않게). 그을 때마다 몸을 숙였다 폈다 하며 허리를 튼다
+DAGGER_STYLES.rogue7 = { duration: 0.7, hitAt: [0.14, 0.25, 0.37, 0.48, 0.61], from: 'rogue6',
+  keys: [dkey(0.07, [-0.6, 0.72, 0.45], 0.2, [-0.66, 0.66, 0.36], [-1, -0.5, 0]),
+    dkey(0.19, [0.55, -0.62, 0.6], REACH, [0.83, -0.38, 0.42], [-0.7, -0.6, 0.4], 'in'),
+    dkey(0.3, [-0.8, 0.12, 0.6], 0.2, [-0.84, -0.34, 0.43], [-1, -0.5, 0], 'in'),
+    dkey(0.43, [0.55, 0.68, 0.5], 0.18, [0.54, 0.75, 0.39], [-0.7, -0.6, 0.4], 'in'),
+    dkey(0.53, [-0.4, -0.72, 0.58], REACH, [-0.81, -0.33, 0.48], [-1, -0.5, 0], 'in'),
+    dkey(0.68, [0.75, -0.25, 0.6], 0.17, [-0.81, -0.33, 0.48], [-0.7, -0.6, 0.4], 'in')],
+  settle: true, tail: 0.25,
+  lean: [[0, 0.45], [0.07, 0.1], [0.19, 0.45], [0.3, 0.2], [0.43, 0.05], [0.53, 0.5], [0.68, 0.35], [1, 0]],
+  sink: [[0, 0.55], [0.07, 0.3], [0.19, 0.6], [0.3, 0.35], [0.43, 0.25], [0.53, 0.65], [0.68, 0.5], [1, 0]],
+  side: [[0, 0], [0.07, 0.12], [0.19, -0.1], [0.3, 0.1], [0.43, -0.15], [0.53, 0.08], [0.68, -0.05], [1, 0]],
+  twist: [[0, -0.6], [0.07, -0.7], [0.19, 0.7], [0.3, -0.6], [0.43, 0.5], [0.53, -0.4], [0.68, 0.8]] };
+// 어썰트 (로그 2차 액티브): 몸을 낮추고 단검을 오른쪽 가슴 앞으로 당겨 날끝을 앞으로 겨눈 채 잠깐 노렸다가,
+//   팔을 쭉 뻗어 찌르며 내달려(main.js 가 ROGUE_GALE_DASH 동안 앞으로) 몬스터를 뚫고 지나간다. 다 지나가면 팔을 거두며 일어선다
+export const ROGUE_GALE_DASH = [0.1, 0.33]; // 내달리는 때(초): 찔러 뻗는 순간부터 (겨누기는 0.1초로 짧게)
+DAGGER_STYLES.galeX = { duration: 0.45, hitAt: 0.68, trailFrom: 0.22,
+  keys: [dkey(0.13, [-0.5, -0.3, -0.15], 0.12, [0, 0.05, 1], [-0.6, -1, -0.2]), // 오른쪽 가슴 앞으로 당겨 날끝을 앞으로 겨눈다
+    dkey(0.18, [-0.5, -0.28, -0.12], 0.115, [0, 0.05, 1], [-0.6, -1, -0.2]), // 노린다 (살짝 더 당긴다)
+    dkey(0.245, [-0.12, -0.12, 1], REACH, [0, -0.02, 1], [-1, -0.5, 0], 'in'), // 쭉 뻗어 찌른다
+    dkey(0.75, [-0.1, -0.12, 1], REACH, [0, -0.02, 1], [-1, -0.5, 0]), // 뻗은 채 뚫고 지나간다
+    dkey(0.88, [-0.3, -0.3, 0.8], 0.17, [0, -0.2, 0.98], [-1, -0.6, 0], 'out')],
+  settle: true, tail: 0.3,
+  lean: [[0, 0.1], [0.13, 0.45], [0.18, 0.5], [0.245, 0.8, 'in'], [0.75, 0.8], [0.88, 0.55], [1, 0]],
+  sink: [[0, 0.2], [0.13, 0.7], [0.18, 0.8], [0.245, 0.55, 'in'], [0.75, 0.55], [0.88, 0.7], [1, 0]],
+  twist: [[0, 0], [0.13, -0.8], [0.18, -0.9], [0.245, 0.35, 'in'], [0.75, 0.3], [0.88, 0.1]] };
 const DAGGER_TAIL = 0.2;
 function daggerSwing(name) {
   const S = DAGGER_STYLES[name];
@@ -1036,7 +1091,7 @@ function daggerSwing(name) {
   const D = D0 + extra;
   const at = (u) => warp(u * S.duration) / D;
   return {
-    duration: D, hitAt: at(S.hitAt), equip: 'dagger', rate: 48, trail: [at(S.trailFrom ?? (S.hold ? 0.15 : S.keys[0].u)), at(cut)],
+    duration: D, hitAt: Array.isArray(S.hitAt) ? S.hitAt.map(at) : at(S.hitAt), trailColor: S.trailColor, equip: 'dagger', rate: 48, trail: [at(S.trailFrom ?? (S.hold ? 0.15 : S.keys[0].u)), at(cut)],
     fn(u0, P, fx) {
       const sec = u0 * D;
       const u = toU(unwarp(sec));
@@ -1045,18 +1100,24 @@ function daggerSwing(name) {
       P['spine.ry'] = tw * 0.6;
       P['pelvis.ry'] = tw * 0.4;
       P['head.ry'] = -tw * 0.75;
-      crouch(P, S.sink ? kf(u, ...S.sink) : kf(u, [0, prev ? 0.3 : 0.1], [S.hitAt, 0.4, 'in'], [rel, 0.35], [1, 0]));
+      const H0 = [].concat(S.hitAt)[0]; // 여러 번 맞히면 첫 타격 때를 기준으로
+      crouch(P, S.sink ? kf(u, ...S.sink) : kf(u, [0, prev ? 0.3 : 0.1], [H0, 0.4, 'in'], [rel, 0.35], [1, 0]));
       wideStance(P, kf(u, [0, prev ? 0.8 : 0], [0.2, 0.9], [rel, 0.9], [1, 0]));
-      P['spine.rx'] += S.lean ? kf(u, ...S.lean) : kf(u, [0, 0.05], [S.hitAt, 0.15], [rel, 0.12], [1, 0]) * (1 - back);
+      P['spine.rx'] += S.lean ? kf(u, ...S.lean) : kf(u, [0, 0.05], [H0, 0.15], [rel, 0.12], [1, 0]) * (1 - back);
       if (S.lean) P['head.rx'] = -kf(u, ...S.lean) * 0.5; // 깊이 숙여도 고개는 들어 앞을 본다
       if (S.hop) P['root.py'] = (P['root.py'] ?? 0) + kf(u, ...S.hop); // 베어 올리며 살짝 뛰어오른다
+      if (S.spin) { // 제자리 돌기: 처음과 끝은 느리게, 가운데는 빠르게. 딱 n 바퀴라 끝나도 다시 돌지 않는다
+        const [s0, s1, n] = S.spin;
+        const w = Math.min(1, Math.max(0, (u - s0) / (s1 - s0)));
+        P['root.ry'] = n * TAU * (w - Math.sin(TAU * w) / TAU);
+      }
       if (S.side) { // 상체·머리를 옆으로 기울인다 (팔을 머리 위쪽으로 올릴 자리를 낸다)
         const z = kf(u, ...S.side);
         P['spine.rz'] = (P['spine.rz'] ?? 0) + z;
         P['head.rz'] = z * 0.5;
       }
       // 왼팔: 가슴 앞에 들어 올려 막는 자세 (때릴 때마다 살짝 당긴다)
-      const pull = kf(u, [0, 0], [S.hitAt, 1, 'in'], [rel, 0.4], [1, 0]);
+      const pull = kf(u, [0, 0], [H0, 1, 'in'], [rel, 0.4], [1, 0]);
       swordLeftArm(P, 0.45 + pull * 0.15, -0.75 + pull * 0.25, -1.5 - pull * 0.2, back);
       // 오른팔의 바탕 자세는 평소 대기 자세 (쥔 손을 놓으면 여기로 녹아든다)
       P['shoulderR.rz'] = -ARM_REST;
@@ -1093,7 +1154,7 @@ function daggerSwing(name) {
   };
 }
 
-// 나무 단검 공중·대시 공격의 키 자세
+// 단검 공중·대시 공격의 키 자세
 // 점프 공격 (v: 휘두르기 시작부터, 0.5 = 타격): 오른쪽 위로 당겼다가 팔꿈치를 접으며 왼쪽 앞 아래로 대각선으로 벤다.
 // 1타처럼 주먹이 앞장서고 날은 뒤로 끌린다. 벤 뒤에는 1타처럼 어깨·팔꿈치·손목을 함께 옮겨 평소 팔 자세로 내린다 (settleArm)
 // (오른쪽 옆 뒤로 길게 당겼다가, 팔꿈치를 깊이 접으며 왼쪽 옆구리 앞까지 밀어 넣어 베는 길을 늘린다)
@@ -1786,6 +1847,10 @@ Object.assign(ACTIONS, {
   daggerStab3: daggerSwing('stab3'),
   daggerStab4: daggerSwing('stab1b'), // 4타에 이어 치는 1타
   daggerStab5: daggerSwing('stab4'), // 4타: 올려 베기
+  daggerStab6: daggerSwing('rogue5'), // 로그 5타: 대각선 내려 베기 (오른쪽 위 → 왼쪽 아래)
+  daggerStab7: daggerSwing('rogue6'), // 로그 6타: 대각선 베기 (왼쪽 위 → 오른쪽 아래, X자)
+  daggerStab8: daggerSwing('rogue7'), // 로그 7타: 난도질 (다섯 번)
+  daggerGaleX: daggerSwing('galeX'), // 어썰트 (로그 2차 액티브)
   // 공중 공격: 뛰어오른 도중에 누르면 그 높이 그대로 이어받아(재생기의 offset) 공중에서 수평으로 휘두른다.
   // 몸 높이는 점프 동작 그대로이고, 누른 순간(sec0)부터 0.38초 동안 휘두른다
   clubAir: {
@@ -2009,7 +2074,7 @@ Object.assign(ACTIONS, {
         kf(u, [0, -0.5], [s0, -0.9], [s0 + 0.08, -0.25], [s1, -0.25]), back);
     },
   },
-  // ── 나무 단검 공중·대시 공격 (역수, 한 손) ──
+  // ── 단검 공중·대시 공격 (역수, 한 손) ──
   // 점프 공격: 뛰어오른 높이를 그대로 이어받아 공중에서 한 번 크게 대각선으로 벤다 (목검보다 짧고 빠르게)
   daggerAir: {
     duration: 0.95, equip: 'dagger', rate: 48, rootRate: 120, hitAfter: 0.15, offset: 0.15,
@@ -2146,14 +2211,13 @@ Object.assign(ACTIONS, {
       const step = kf(u, [0, 0], [0.5, 1], [0.6, 1]);
       const ph = Math.sin(step * PI * 2);
       const k = kf(u, [0.5, 0], [0.62, 1, 'in'], [0.8, 1], [1, 0]);
-      const run = 1 - k;
       legs(P, 1, [kf(u, [0, 0.3], [0.5, 0.3 - 0.6 * ph], [0.62, -1.0], [1, 0]), kf(u, [0, 0.6], [0.5, 0.9], [0.62, 1.4], [1, 0.1])],
         [kf(u, [0, -0.4], [0.5, -0.4 + 0.6 * ph], [0.62, 0.35], [1, -0.05]), kf(u, [0, 0.8], [0.5, 1.1], [0.62, 1.3], [1, 0.1])]);
       wideStance(P, 0.6 * k);
       // 앞으로 깊이 숙인 채 달려들고, 벤 뒤 천천히 일어난다
       P['spine.rx'] = kf(u, [0, 0.2], [0.2, 0.75], [0.45, 0.65], [0.6, 0.45], [0.8, 0.4], [1, 0]); // 벨 때는 상체를 조금 세워 가슴 높이를 벤다
       P['head.rx'] = -0.7 * P['spine.rx'];
-      P['root.py'] = (P['root.py'] ?? 0) - 0.04 * run * kf(u, [0, 0], [0.2, 1], [1, 1]);
+      // 몸 높이는 다리 굽힘(legs)이 맞춘다: 몸 전체(root)를 따로 낮추면 발이 땅에 묻힌다
       const tw = kf(u, [0, 0], [0.25, -0.8], [0.45, -1.3], [0.6, 0.2, 'in'], [0.84, 1.45, 'out'], [1, 0]);
       P['pelvis.ry'] = tw * 0.4;
       P['spine.ry'] = tw * 0.6;
@@ -2173,16 +2237,16 @@ Object.assign(ACTIONS, {
       ACTIONS.daggerDash.fn(sec / 0.87, P, fx);
       // 다리: 베는 자세를 따르면 내달리는 도중에 발을 내딛고 멈춰 버리므로, 내달리는 동안은 대시 베기의 낮게 달려드는 걸음(0~0.3초)을 쓰고
       // 다 달려 갈 무렵(hit 바로 앞)에 오른발을 내딛고 멈추는 자세로 넘긴다
-      if (t > r && t < h) {
+      // 웅크리는 동안(0~r초)도 같은 걸음의 첫 자세를 쓴다: 베는 자세의 다리를 쓰면 0.27초 걸음이 0.05초에 몰려 다리가 파닥이다가 r초에 툭 바뀌었다
+      if (t < h) {
         const Q = {};
-        ACTIONS.daggerDash.fn(0.3 * (t - r) / (h - r) / 0.87, Q, {});
+        ACTIONS.daggerDash.fn(0.3 * Math.max(0, t - r) / (h - r) / 0.87, Q, {});
         const w = 1 - sm(t, h - 0.07, h);
         for (const k in Q) if (/^(hip|knee|foot)[RL]\.|^pelvis\.py$/.test(k)) P[k] = (P[k] ?? 0) + (Q[k] - (P[k] ?? 0)) * w;
       }
       // 내달리는 동안은 대시 베기보다 더 낮게 숙인다
       const low = t < GALE.hit ? sm(t, 0, 0.08) : 1 - sm(t, GALE.hit, GALE.hit + 0.22);
       P['spine.rx'] += 0.15 * low;
-      P['root.py'] = (P['root.py'] ?? 0) - 0.05 * low;
     },
   },
   // 대시 공격 2타: 대시로 왼쪽 어깨 뒤까지 감아 벤 자세(대시 0.5초 자세)를 그대로 이어받아, 일반 2타처럼 팔꿈치만 펴고 어깨만 살짝 돌리며
@@ -2408,6 +2472,25 @@ Object.assign(ACTIONS, {
       fx.fire = true;
     },
   },
+  // 플레임볼(화염술사 2차 액티브): 같은 몸짓을 더 천천히, 불꽃 스태프 끝에 더 큰 화염 구체를 모았다가 찔러 날린다
+  //   드는 것·찌르는 것은 마법 볼 빠르기 그대로, 든 자세로 기를 모으는 동안만 길게 (FLAMEBALL_T 초: 들기 · 모으기 끝 · 쏘기 · 끝)
+  staffFlameball: {
+    duration: FLAMEBALL_T.end, hitAt: FLAMEBALL_T.fire / FLAMEBALL_T.end, equip: 'flameStaff',
+    fn(u, P, fx, sec) {
+      const T = FLAMEBALL_T, t = u * T.end;
+      // 진짜 시간 → 마법 볼 동작의 u: 들기 0~0.28 · 모으기 0.28~0.58 (길게 늘임) · 찌르기 0.58~0.76 · 돌아오기 0.76~1
+      const b = t < T.raise ? 0.28 * t / T.raise
+        : t < T.charge ? 0.28 + 0.3 * (t - T.raise) / (T.charge - T.raise)
+          : t < T.fire ? 0.58 + 0.18 * (t - T.charge) / (T.fire - T.charge)
+            : 0.76 + 0.24 * (t - T.fire) / (T.end - T.fire);
+      ACTIONS.staffBolt.fn(b, P, fx);
+      const k = sm(t, T.raise, T.charge); // 모은 만큼 (0~1)
+      if (t > T.raise && t < T.charge) { P['shoulderR.rx'] += Math.sin(t * 70) * 0.04 * k; P['spine.rx'] += Math.sin(t * 53) * 0.015 * k; } // 모을수록 부르르
+      fx.glow = t < T.charge ? 0.6 + 2 * k : fx.glow;
+      fx.charge = t < T.fire ? 0.3 + 1.5 * k : 0; // 끝에 모이는 구체가 파이어볼보다 크게 부푼다
+      fx.fire = true;
+    },
+  },
   staffBolt: {
     duration: 0.95, hitAt: 0.76, equip: 'staff', // 쏘는 때: 관절이 따라와 완드가 앞으로 다 뻗은 뒤 (끝이 몸 가운데 정면)
     fn(u, P, fx) {
@@ -2447,13 +2530,14 @@ Object.assign(ACTIONS, {
       const k = sm(u, 0, 1); // 처음 0.45초 동안 자세를 잡는다
       const br = Math.sin(sec * 2.6) * sm(sec, 0.3, 0.9); // 천천히 숨 쉬기
       crouch(P, 0.12 * k);
-      // 위팔은 살짝 앞으로, 팔꿈치를 굽혀 아래팔이 앞으로 눕게: 아래팔과 직각인 지팡이가 곧게 선다. 두 손을 몸 가운데로 모은다
-      P['shoulderR.rx'] = (-0.32 + br * 0.02) * k;
-      P['elbowR.rx'] = -1.25 * k;
-      P['handR.rx'] = -0.05 * k;
+      // 위팔은 앞으로, 팔꿈치를 굽혀 아래팔이 앞으로 눕게 하고 손목을 살짝 앞으로 꺾어, 지팡이 끝이 얼굴 앞으로 비스듬히 선다
+      // (불꽃 스태프는 주민 키만큼 길어서, 곧게 세우면 숙인 머리를 뚫었다). 두 손을 몸 가운데로 모은다
+      P['shoulderR.rx'] = (-0.55 + br * 0.02) * k;
+      P['elbowR.rx'] = -1.0 * k;
+      P['handR.rx'] = 0.2 * k;
       P['shoulderR.rz'] = -ARM_REST + (ARM_REST - 0.12) * k;
-      P['shoulderL.rx'] = (-0.3 + br * 0.02) * k;
-      P['elbowL.rx'] = -1.3 * k;
+      P['shoulderL.rx'] = (-0.53 + br * 0.02) * k;
+      P['elbowL.rx'] = -1.05 * k;
       P['shoulderL.rz'] = ARM_REST - (ARM_REST - 0.14) * k;
       fx.shoulderIn = 0;
       P['spine.rx'] = (P['spine.rx'] ?? 0) + (0.04 + br * 0.02) * k;
@@ -2465,6 +2549,116 @@ Object.assign(ACTIONS, {
   // 기를 모으던 자세에서 앞으로 찔러 쏘기: staffBolt 의 찌르기 부분만 (staffFire 보통 볼 · staffBig 다 모은 큰 볼)
   staffFire: fireFromRaised(1),
   staffBig: fireFromRaised(BOLT.big),
+  // ── 서리 마법책 (빙결술사): 지팡이 동작 대신 (equipment.js EQUIPMENT.frostBook.acts 가 바꿔 끼운다. 길이·쏘는 때는 지팡이와 같다) ──
+  // 왼손은 책을 받친 채(armL), 오른팔을 몸 앞으로 들어 손바닥을 앞으로 세우고 기를 모았다가(손에 눈꽃 결정이 모인다: frostbook.js) 앞으로 쭉 뻗어 쏜다
+  bookBolt: {
+    duration: 0.95, hitAt: 0.76, equip: 'staff',
+    fn(u, P, fx) {
+      const shake = Math.sin(u * 120) * 0.035 * sm(u, 0.3, 0.45) * (1 - sm(u, 0.58, 0.62)); // 모으는 동안 부르르
+      P['shoulderR.rx'] = kf(u, [0, 0], [0.28, -1.22], [0.58, -1.25], [0.66, -1.45], [0.85, -1.45], [1, 0]) + shake;
+      P['elbowR.rx'] = kf(u, [0, 0], [0.28, -0.5], [0.58, -0.55], [0.66, -0.06], [0.85, -0.1], [1, 0]); // 모을 땐 팔을 반쯤 앞으로 뻗어 가슴 높이에서 모았다가 쭉 편다
+      P['handR.rx'] = kf(u, [0, 0], [0.28, -0.7], [0.58, -0.7], [0.66, -0.8], [0.85, -0.65], [1, 0]); // 손목을 젖혀 손바닥이 앞을 보게
+      P['shoulderR.rz'] = kf(u, [0, -ARM_REST], [0.28, 0.12], [0.58, 0.12], [0.66, 0.1], [0.85, 0.1], [1, -ARM_REST]); // 손이 몸 가운데 앞으로
+      fx.shoulderIn = 0;
+      P['spine.rx'] = kf(u, [0, 0], [0.28, -0.05], [0.58, -0.06], [0.66, 0.14], [0.85, 0.1], [1, 0]);
+      P['spine.ry'] = kf(u, [0, 0], [0.28, 0.12], [0.58, 0.12], [0.66, -0.1], [0.85, -0.08], [1, 0]); // 모을 땐 오른 어깨를 살짝 뒤로, 쏠 땐 앞으로
+      fx.glow = kf(u, [0, 0.2], [0.28, 0.6], [0.58, 2], [0.74, 2], [0.82, 0.6], [1, 0]);
+      fx.charge = kf(u, [0.2, 0], [0.58, 0.5], [0.74, 0.5], [0.76, 0]);
+    },
+  },
+  bookCharge: {
+    duration: BOLT.charge, hold: true, equip: 'staff',
+    fn(u, P, fx, sec) {
+      ACTIONS.bookBolt.fn(BOLT_RAISED, P, fx);
+      const k = 0.4 + 0.6 * u;
+      P['shoulderR.rx'] += Math.sin(sec * 70) * 0.03 * k;
+      P['spine.rx'] += Math.sin(sec * 53) * 0.012 * k;
+      fx.glow = 2 + 1.2 * u;
+      fx.charge = 0.5 + 0.5 * u * u * (BOLT.big * 2 - 1);
+    },
+  },
+  bookFire: fireFromRaised(1, 'bookBolt'),
+  // ── 번개 팔찌 (전격술사) 기본 공격 '전격': 오른팔을 앞으로 쭉 뻗어 손바닥을 펴고, 손끝에서 대상까지 번개를 내뿜는다 (꾹 누르는 동안 계속)
+  // 왼팔은 오른팔 아래를 받치듯 반쯤 앞으로. 번개가 뿜어지는 동안 팔이 부르르 떨리고 몸이 살짝 뒤로 밀린다. 팔찌 사이 전기는 fx.charge 로 세게
+  bandZap: {
+    duration: 0.18, hold: true, equip: 'staff',
+    fn(u, P, fx, sec) {
+      const k = sm(u, 0, 1); // 처음 0.18초 동안 팔을 뻗는다
+      const buzz = Math.sin(sec * 90) * 0.03 + Math.sin(sec * 57) * 0.02; // 부르르
+      P['shoulderR.rx'] = (-1.42 + buzz) * k;
+      P['elbowR.rx'] = -0.08 * k;
+      P['handR.rx'] = -0.75 * k; // 손목을 젖혀 손바닥이 앞을 보게
+      P['shoulderR.rz'] = -ARM_REST + (ARM_REST + 0.08) * k;
+      P['shoulderL.rx'] = (-0.75 + buzz * 0.5) * k;
+      P['elbowL.rx'] = -0.9 * k;
+      P['shoulderL.rz'] = ARM_REST - (ARM_REST - 0.2) * k;
+      fx.shoulderIn = 0;
+      P['spine.rx'] = (P['spine.rx'] ?? 0) + (-0.06 + buzz * 0.3) * k; // 뿜는 힘에 살짝 뒤로
+      P['spine.ry'] = (P['spine.ry'] ?? 0) - 0.12 * k; // 오른 어깨를 앞으로
+      fx.glow = 0;
+      fx.charge = (1.2 + 0.4 * Math.sin(sec * 31)) * k;
+    },
+  },
+  // 쾌속 (로그): 단검을 손안에서 휙 한 바퀴 돌려 쥐며 몸을 낮췄다가, 쭉 일어나며 두 팔을 벌려 바람을 두른다 (일어나는 순간 hitAt)
+  rogueHaste: {
+    duration: 0.55, hitAt: 0.5, equip: 'dagger',
+    fn(u, P) {
+      const low = kf(u, [0, 0], [0.3, 1], [0.48, 1], [0.62, -0.25], [1, 0]); // 웅크림 (일어날 때 살짝 솟음)
+      const open = kf(u, [0, 0], [0.45, 0], [0.62, 1], [0.85, 1], [1, 0]); // 팔 벌리기
+      P['pelvis.py'] = -0.09 * Math.max(0, low) + 0.03 * Math.max(0, -low) * 4;
+      P['spine.rx'] = 0.35 * Math.max(0, low);
+      for (const s of ['R', 'L']) { P[`hip${s}.rx`] = -0.75 * Math.max(0, low); P[`knee${s}.rx`] = 1.3 * Math.max(0, low); P[`foot${s}.rx`] = -0.5 * Math.max(0, low); }
+      P['shoulderR.rx'] = -0.9 * Math.max(0, low) - 0.4 * open;
+      P['elbowR.rx'] = -1.1 * Math.max(0, low);
+      P['handR.ry'] = u < 0.45 ? (u / 0.45) * PI * 2 : 0; // 단검을 손안에서 한 바퀴
+      P['shoulderR.rz'] = -ARM_REST - 0.9 * open;
+      P['shoulderL.rz'] = ARM_REST + 0.9 * open;
+      P['shoulderL.rx'] = -0.5 * Math.max(0, low) - 0.3 * open;
+      P['head.rx'] = -0.15 * open;
+    },
+  },
+  // 체인 라이트닝: 두 손을 가슴 앞에 모아 전기를 모으다가 (부르르) 오른팔을 쭉 뻗어 번개를 날리고, 전류가 도는 동안 뻗은 채 버틴다
+  bandChain: {
+    duration: CHAIN_T.end, hitAt: CHAIN_T.fire / CHAIN_T.end, equip: 'staff',
+    fn(u, P, fx, sec) {
+      const T = CHAIN_T, t = u * T.end;
+      const c = sm(t, 0, 0.28) * (1 - sm(t, T.fire + T.flow, T.end)); // 팔을 들었다가 끝에 내린다
+      const f = sm(t, T.charge, T.fire); // 0 모으는 자세 → 1 뻗은 자세
+      const gather = t < T.charge ? sm(t, 0.1, T.charge) : 1;
+      const buzz = (Math.sin(sec * 90) * 0.03 + Math.sin(sec * 57) * 0.02) * (t < T.charge ? gather : 1);
+      const mix = (a, b) => a + (b - a) * f;
+      P['shoulderR.rx'] = mix(-0.85 + buzz, -1.42 + buzz) * c;
+      P['elbowR.rx'] = mix(-1.25, -0.08) * c;
+      P['handR.rx'] = mix(-0.2, -0.75) * c;
+      P['shoulderR.rz'] = -ARM_REST + (ARM_REST + mix(0.32, 0.08)) * c;
+      P['shoulderL.rx'] = mix(-0.85 - buzz, -0.75 + buzz * 0.5) * c;
+      P['elbowL.rx'] = mix(-1.25, -0.9) * c;
+      P['handL.rx'] = mix(-0.2, 0) * c;
+      P['shoulderL.rz'] = ARM_REST - (ARM_REST - mix(-0.05, 0.2)) * c;
+      fx.shoulderIn = 0;
+      P['spine.rx'] = (P['spine.rx'] ?? 0) + mix(0.07 + buzz * 0.3, -0.07 + buzz * 0.3) * c; // 모을 땐 살짝 웅크리고, 뻗으면 뒤로
+      P['spine.ry'] = (P['spine.ry'] ?? 0) - 0.14 * f * c;
+      fx.glow = 0;
+      fx.charge = t < T.fire ? (0.3 + 1.3 * gather) * (1 + 0.15 * Math.sin(sec * 37)) : (1.2 + 0.4 * Math.sin(sec * 31)) * c;
+    },
+  },
+  // 아이스 애로우: 책 쏘기 몸짓을 모으는 동안만 길게 (ICE_ARROW_T). 손에 모이는 눈꽃 결정이 마법 볼보다 크게 부푼다
+  bookIceArrow: {
+    duration: ICE_ARROW_T.end, hitAt: ICE_ARROW_T.fire / ICE_ARROW_T.end, equip: 'frostBook',
+    fn(u, P, fx) {
+      const T = ICE_ARROW_T, t = u * T.end;
+      const b = t < T.raise ? 0.28 * t / T.raise
+        : t < T.charge ? 0.28 + 0.3 * (t - T.raise) / (T.charge - T.raise)
+          : t < T.fire ? 0.58 + 0.18 * (t - T.charge) / (T.fire - T.charge)
+            : 0.76 + 0.24 * (t - T.fire) / (T.end - T.fire);
+      ACTIONS.bookBolt.fn(b, P, fx);
+      const k = sm(t, T.raise, T.charge);
+      if (t > T.raise && t < T.charge) { P['shoulderR.rx'] += Math.sin(t * 70) * 0.035 * k; P['spine.rx'] += Math.sin(t * 53) * 0.012 * k; }
+      fx.glow = t < T.charge ? 0.6 + 2 * k : fx.glow;
+      fx.charge = t < T.fire ? 0.3 + 1.4 * k : 0;
+    },
+  },
+  bookBig: fireFromRaised(BOLT.big, 'bookBolt'),
   hit: {
     duration: 0.65, expression: 'surprised',
     fn(u, P) {
@@ -2524,6 +2718,8 @@ Object.assign(ACTIONS, {
 });
 // 아파함: 맞아서 움찔하는 몸짓은 hit(깜짝)과 같고, 표정만 눈을 질끈 감고 입을 찡그린다 (몽둥이·잠자리채에 맞았을 때)
 ACTIONS.hurt = { ...ACTIONS.hit, duration: 0.75, expression: 'hurt' };
+// 로그 8타: 질풍베기 몸짓 그대로 짧게 내달리며 지나가는 길을 벤다 (내달리는 거리는 main.js 가 JOB2.rogue.combo[3].dash 로)
+ACTIONS.daggerStab9 = { ...ACTIONS.daggerGale };
 // 쌍검사(2차 전직) 동작: dual-actions.js
 Object.assign(ACTIONS, dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTIONS }));
 
@@ -2562,7 +2758,13 @@ export const KNIGHT_BASH = { dur: 0.36, push: [0.08, 0.2], hit: 0.18 }; // 밀�
       P['pelvis.ry'] = (P['pelvis.ry'] ?? 0) * (1 - w) - 0.3 * lean;
       P['head.ry'] = (P['head.ry'] ?? 0) * (1 - w) + 0.5 * lean;
       P['spine.rx'] = (P['spine.rx'] ?? 0) + 0.18 * lean;
-      if (t < B) crouch(P, 0.15 + 0.35 * lean);
+      // 낮춘 다리는 베기로 넘어갈 때 베기 자세로 녹여 넘긴다 (B초에 딱 끊으면 무릎·허리가 한 장면에 툭 펴졌다)
+      const cw = 1 - sm(t, B - 0.03, B + 0.1);
+      if (cw > 0) {
+        const C = {};
+        crouch(C, 0.15 + 0.35 * lean);
+        for (const k in C) P[k] = (P[k] ?? 0) + (C[k] - (P[k] ?? 0)) * cw;
+      }
     },
   };
   // 회전베기 (기사): 목검 회전베기 그대로 돌되, 왼팔은 방패를 가슴 앞에 붙인 채 (도는 동안 받는 피해 −30%, main.js getHit)
@@ -2633,11 +2835,15 @@ export function createAnimator(rate = 18) {
   let blendFrom = null;
   let blendT = null; // 섞기 시작한 때 (offset 으로 중간부터 시작해도 처음부터 센다)
   let regrip = false; // 이번 동작은 쥔 자리도 앞 동작에서 섞어 옮긴다 (equipment.js fx.regrip)
+  let speed = 1; // 일회성 동작 재생 빠르기 (로그 단도: 단검 베기를 빠르게)
+  let warp = 0; // 빠르기 때문에 더 흐른 시간 (초)
   const wrap = (d) => Math.atan2(Math.sin(d), Math.cos(d));
 
   return {
     get action() { return name; },
     get progress() { return progress; },
+    get speed() { return speed; },
+    set speed(v) { speed = v > 0 ? v : 1; },
     onEnd: null, // (이름, 다음 액션|null) — 일회성이 끝날 때 한 번
     // offset: 이 동작을 몇 초 지난 자리부터 이어서 재생할지 (뛰어오른 도중에 공중 공격으로 바꿀 때 높이가 그대로 이어지게)
     play(next, onHit, onComplete, offset = 0) {
@@ -2654,6 +2860,7 @@ export function createAnimator(rate = 18) {
       regrip = resume;
       name = ACTIONS[next] ? next : 'idle';
       start = null;
+      warp = 0;
       hits = 0;
       done = false;
       cb = { onHit, onComplete };
@@ -2668,7 +2875,8 @@ export function createAnimator(rate = 18) {
       if (typeof def === 'function') def(t, target, fx);
       else if (def.loop) def.loop(t, target, fx);
       else {
-        const sec = t - start;
+        if (speed !== 1) warp += dt * (speed - 1);
+        const sec = t - start + warp;
         const u = Math.min(1, sec / def.duration);
         progress = u;
         def.fn(u, target, fx, sec, off);
@@ -2701,6 +2909,8 @@ export function createAnimator(rate = 18) {
       // 장비가 들고 다니는 동안 몸 자세에 더하는 값 (equipment.js EQUIPMENT[].pose · 대검)
       const add = rig.carryPose?.(name);
       if (add) for (const k in add) target[k] = (target[k] ?? REST[k] ?? 0) + add[k];
+      const armL = rig.carryArmL?.(name); // 왼팔을 덮어쓰는 장비 (서리 마법책: 책을 가슴 앞에 받친 채)
+      if (armL) for (const k in armL) target[k] = armL[k];
       // 처음 BLEND_IN 초: 시작하기 전 자세(대검 평소 자세: 몸을 오른쪽으로 크게 틀고 숙임)에서 섞어 나온다.
       // 들고 다니는 자세가 몸을 바꾸는 장비(대검)만: 첫 장면에 몸이 반쯤 한 번에 풀리며 팔과 칼이 툭 튀는 것을 막는다
       if (blendFrom && (rig.carryPose || def.blendPrev) && progress >= 0) {
@@ -2755,4 +2965,4 @@ export function createAnimator(rate = 18) {
 }
 
 // 다른 파일에서 동작을 만들 때 쓰는 도우미 (2차 전직 무기 동작: great-actions.js)
-export const POSE = { kf, mix, unit, slerpDir, gripPath, crouch, wideStance, twoHand, sm, SIDES, legs, BLEND_IN, BLEND_OUT };
+export const POSE = { kf, mix, unit, slerpDir, gripPath, crouch, wideStance, twoHand, sm, SIDES, legs, BLEND_IN, BLEND_OUT, key, swordPath, swordLeftArm, SHOULDER_R, REACH }; // key·swordPath…: 한 손 쥐기 키 (암살자 나이프 동작)

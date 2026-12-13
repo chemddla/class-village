@@ -4,6 +4,10 @@
 import * as THREE from 'three';
 import { mergeVertices, mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pointHit, forearmHit } from './collision.js';
+import { makeFireball } from '../fireball-mesh.js';
+import { frostBook, BOOK_TILT, frostCharge } from './frostbook.js';
+import { stormBand, placeBand } from './stormband.js';
+const FIRE_UP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2); // 지팡이 끝 불덩이: +Z(날아가는 쪽)를 아래로 → 꼬리가 위로
 
 const PI = Math.PI;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -381,7 +385,7 @@ function woodSword() {
   return grip(g);
 }
 
-// 나무 단검: 역수로 쥔다 (날이 새끼손가락 쪽으로 나온다). 그래서 날은 도구 -Y 쪽으로 뻗고, 엄지 쪽(+Y)에는 짧은 자루 끝만 나온다.
+// 단검: 역수로 쥔다 (날이 새끼손가락 쪽으로 나온다). 그래서 날은 도구 -Y 쪽으로 뻗고, 엄지 쪽(+Y)에는 짧은 자루 끝만 나온다.
 // 동작(actions.js)이 정하는 도구 방향(dir)은 도구 +Y = 자루 끝 쪽이다
 function dagger() {
   const g = new THREE.Group();
@@ -401,6 +405,147 @@ function dagger() {
   s.quadraticCurveTo(0.016, -0.12, 0.011, -0.048);
   s.closePath();
   smoothOutline(part(flatBlade(s, 0.007, 0.0022), OAK(), g, '단검날'));
+  return grip(g);
+}
+
+// ── 나무 나이프 (암살자 2차 무기) ──
+// 사시미칼처럼 바로 쥔다 (역수가 아니다): 날이 엄지 쪽(도구 +Y)으로 길게 뻗는다. 처음 무기라 모두 나무
+// 날: 칼등은 곧고 가늘게 길며, 날 쪽만 끝 무렵에 칼등 쪽으로 휘어 올라가 뾰족해지는 외날. 자루: 팔각 자루 + 날 쪽 끝에 짙은 나무 고리
+const KNIFE = { blade: 0.2, width: 0.022, handle: 0.095 }; // 날 길이 · 날 폭 (뿌리) · 자루 길이 (m)
+function woodKnife() {
+  const g = new THREE.Group();
+  g.name = '나무나이프';
+  const H = KNIFE.handle, top = 0.032; // 자루 윗끝 (고리): 쥔 주먹 바로 위. 자루는 주먹 아래(새끼손가락 쪽)로 길게 삐져나온다
+  part(new THREE.CylinderGeometry(0.0105, 0.0118, H, 8), DARK_WOOD(), g, '나이프자루', [0, top - H / 2, 0]);
+  part(new THREE.CylinderGeometry(0.0128, 0.0128, 0.016, 8), mat('#3e2716', { roughness: 0.6 }), g, '나이프고리', [0, top, 0]);
+  // 날 (모양은 XY 판: x- 쪽이 칼등, x+ 쪽이 날). 뿌리는 고리 바로 위 · 자루보다 밝은 나무
+  const y0 = top + 0.008, L = KNIFE.blade, W = KNIFE.width;
+  const s = new THREE.Shape();
+  s.moveTo(-W * 0.45, y0);
+  s.lineTo(-W * 0.45, y0 + L * 0.97); // 칼등: 곧게
+  s.lineTo(-W * 0.4, y0 + L); // 끝
+  s.quadraticCurveTo(W * 0.55, y0 + L * 0.86, W * 0.55, y0 + L * 0.62); // 날: 끝 무렵 칼등 쪽으로 휘어 오른다
+  s.lineTo(W * 0.55, y0 + 0.006);
+  s.quadraticCurveTo(W * 0.55, y0, W * 0.3, y0);
+  s.closePath();
+  smoothOutline(part(flatBlade(s, 0.004, 0.0016), mat('#e2c08c', { roughness: 0.65 }), g, '나이프날')).rotation.y = PI; // 날이 아래, 칼등이 위를 보게
+  return grip(g);
+}
+
+// ── 나무 표창 (닌자 2차 무기 · shared/world.js JOB2.ninja.tool) ──
+// 네 갈래 별 모양 참나무 표창 (처음 무기는 늘 나무): 가운데 구멍에 짙은 나무 고리. 모양은 XY 판 위 (두께는 Z), 가운데가 원점
+const STAR_R = 0.05; // 끝까지의 반지름
+const STAR_WOOD = () => mat('#c08a4e', { roughness: 0.7 }); // 참나무 (단검보다 조금 밝게: 작은 표창이 잘 보이게)
+function starGeo() {
+  const s = new THREE.Shape();
+  const IN = STAR_R * 0.26; // 갈래 사이 오목한 곳의 반지름
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * PI * 2, b = a + PI / 4;
+    const tip = [Math.cos(a) * STAR_R, Math.sin(a) * STAR_R];
+    const v = [Math.cos(b) * IN, Math.sin(b) * IN];
+    if (i === 0) s.moveTo(...tip);
+    // 갈래 옆선은 살짝 오목하게 휘어 들어가 끝이 날카롭다
+    const c = [Math.cos(a + PI / 8) * IN * 1.15, Math.sin(a + PI / 8) * IN * 1.15];
+    s.quadraticCurveTo(...c, ...v);
+    const n = a + PI / 2;
+    const c2 = [Math.cos(n - PI / 8) * IN * 1.15, Math.sin(n - PI / 8) * IN * 1.15];
+    s.quadraticCurveTo(...c2, Math.cos(n) * STAR_R, Math.sin(n) * STAR_R);
+  }
+  const hole = new THREE.Path();
+  hole.absarc(0, 0, STAR_R * 0.12, 0, PI * 2, true);
+  s.holes.push(hole);
+  const geo = new THREE.ExtrudeGeometry(s, { depth: 0.002, bevelEnabled: true, bevelThickness: 0.0016, bevelSize: 0.0016, bevelSegments: 1, curveSegments: 6 });
+  return geo.translate(0, 0, -0.001);
+}
+export function makeStar() {
+  const g = new THREE.Group();
+  g.name = '표창';
+  smoothOutline(part(starGeo(), STAR_WOOD(), g, '표창날'));
+  part(new THREE.TorusGeometry(STAR_R * 0.15, 0.0028, 6, 14), DARK_WOOD(), g, '표창고리');
+  return g;
+}
+// 손에 쥔 표창: 엄지 쪽(+Y)으로 반쯤 삐죽 나오게 손가락 사이에 세워 끼운다 (판이 YZ 면)
+function shuriken() {
+  const g = new THREE.Group();
+  g.name = '표창';
+  const st = makeStar();
+  st.rotation.y = PI / 2;
+  st.rotation.x = PI / 4; // 갈래 하나가 아니라 두 갈래 사이가 손가락에 끼이게
+  st.scale.setScalar(1.3); // 주민 손이 커서 그대로면 손에 묻혀 안 보인다
+  st.position.set(0, 0.055, 0.005);
+  g.add(st);
+  return grip(g);
+}
+// 허리 단도: 닌자는 표창과 단도를 한 벌로 쓴다. 허리 뒤에 칼집에 든 짧은 단도를 가로로 비스듬히 찬다 (자루가 오른쪽 위)
+// 등에 메는 자리(BACK_AT)에 붙지만, 안쪽 무리를 되돌려 돌려 허리 뒤에 놓는다. 칼은 +X 쪽이 자루
+// empty: 단도를 뽑아 왼손에 쥔 동안은 빈 칼집만 (EQUIPMENT.ninjaSet)
+function waistKnife(empty = false) {
+  const g = new THREE.Group();
+  g.name = '허리단도';
+  const inner = new THREE.Group();
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.2, 0, 0.7)).invert();
+  inner.quaternion.copy(q);
+  inner.position.set(0.0, -0.085, -0.012).applyQuaternion(q);
+  g.add(inner);
+  const knife = new THREE.Group();
+  knife.rotation.z = 0.35; // 자루 쪽이 조금 들리게
+  inner.add(knife);
+  const X = (geo) => geo.rotateZ(PI / 2); // 원기둥(Y 축)을 가로(X 축)로 눕힌다
+  // 칼집: 짙은 나무, 끝으로 조금 가늘어지고 끝에 쇠 마개
+  part(X(new THREE.CylinderGeometry(0.0125, 0.0105, 0.11, 10)), DARK_WOOD(), knife, '칼집', [-0.045, 0, 0]);
+  part(new THREE.SphereGeometry(0.0108, 10, 8), mat('#3a2616', { roughness: 0.6 }), knife, '칼집끝', [-0.1, 0, 0]);
+  part(X(new THREE.CylinderGeometry(0.0135, 0.0135, 0.008, 10)), mat('#3a2616', { roughness: 0.6 }), knife, '칼집입', [0.006, 0, 0]);
+  if (empty) return g;
+  // 코등이 · 끈을 감은 자루 · 자루 끝
+  part(X(new THREE.CylinderGeometry(0.02, 0.02, 0.006, 12)), mat('#2e1c10', { roughness: 0.5 }), knife, '코등이', [0.013, 0, 0]);
+  part(X(new THREE.CylinderGeometry(0.0105, 0.0105, 0.05, 8)), OAK(), knife, '자루', [0.041, 0, 0]);
+  for (let k = 0; k < 4; k++) {
+    const r = part(X(new THREE.TorusGeometry(0.011, 0.0022, 5, 12).rotateX(PI / 2)), mat('#7a4a2a', { roughness: 0.7 }), knife, '자루끈', [0.022 + k * 0.012, 0, 0]);
+    r.rotation.x = k % 2 ? 0.3 : -0.3;
+  }
+  part(new THREE.SphereGeometry(0.0118, 10, 8), DARK_WOOD(), knife, '자루끝', [0.068, 0, 0]);
+  return g;
+}
+
+// ── 단도 (로그 2차 무기 · shared/world.js JOB2.rogue.tool) ──
+// 단검 그대로 (손잡이·끈·자루끝·코등이·참나무 색) 날 모양만 다르다: 짧고 날렵하며, 단면을 마름모꼴로 깎아 날이 선다
+// 날 이름은 단검과 같게 '단검날' (기 모으기 빛줄기·휘두른 자국이 같은 자리에서 나온다)
+function windDagger() {
+  const g = new THREE.Group();
+  g.name = '바람단검';
+  // 손잡이: 단검보다 짧게 (코등이 쪽 끝은 그대로, 자루끝 쪽을 0.02 줄임)
+  part(new THREE.CylinderGeometry(0.0115, 0.0105, 0.055, 8), DARK_WOOD(), g, '단검손잡이', [0, -0.01, 0]);
+  for (let i = 0; i < 3; i++) {
+    const r = part(new THREE.TorusGeometry(0.012, 0.0026, 5, 12).rotateX(PI / 2), mat('#7a4a2a', { roughness: 0.7 }), g, '손잡이끈', [0, -0.027 + i * 0.016, 0]);
+    r.rotation.z = (i % 2 ? 0.25 : -0.25);
+  }
+  part(new THREE.SphereGeometry(0.0145, 10, 8), OAK(), g, '자루끝', [0, 0.024, 0]);
+  part(new THREE.BoxGeometry(0.014, 0.012, 0.06), DARK_WOOD(), g, '코등이', [0, -0.043, 0]);
+  // 날: 외날 칼 (아래쪽 -Y로). 칼등(+X 쪽)은 곧게 뻗고, 날(-X 쪽)만 배가 불룩하게 휘어 올라가 끝에서 칼등과 만난다
+  //   얇은 판에 큰 경사면을 한 단만 붙여 가장자리가 얇게 선다 (경사면만큼 모양이 바깥으로 0.0035 커진다)
+  const BACK = 0.0065, TIP = -0.172;
+  const s = new THREE.Shape();
+  s.moveTo(BACK, -0.047);
+  s.lineTo(BACK, TIP + 0.012); // 곧은 칼등
+  s.quadraticCurveTo(BACK, TIP, BACK - 0.004, TIP); // 끝: 칼등 쪽으로 뾰족
+  s.quadraticCurveTo(-0.02, -0.13, -0.0095, -0.047); // 날: 끝에서 불룩하게 휘어 내려와 코등이로 (배를 크게)
+  s.closePath();
+  const blade = new THREE.ExtrudeGeometry(s, { depth: 0.0008, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.0035, bevelSegments: 1, curveSegments: 14 });
+  smoothOutline(part(blade.translate(0, 0, -0.0004).rotateY(PI / 2), OAK(), g, '단검날'));
+  // 세운 날: 휜 날 가장자리를 따라 밝게 깎인 띠 (양면)
+  const e = new THREE.Shape();
+  e.moveTo(BACK - 0.004, TIP);
+  e.quadraticCurveTo(-0.02, -0.13, -0.0095, -0.047);
+  e.lineTo(-0.005, -0.05);
+  e.quadraticCurveTo(-0.0145, -0.126, BACK - 0.0045, TIP + 0.006);
+  e.closePath();
+  const EDGE = mat('#e3b77c', { roughness: 0.5 });
+  for (const sx of [-1, 1]) {
+    const band = part(new THREE.ShapeGeometry(e, 14).rotateY(PI / 2), EDGE, g, '날선띠', [sx * 0.0035, 0, 0]);
+    band.userData.noOutline = true;
+    if (sx < 0) band.scale.x = -1;
+    band.material.side = THREE.DoubleSide;
+  }
   return grip(g);
 }
 
@@ -730,6 +875,99 @@ function staff() {
   return grip(g);
 }
 
+// ── 불꽃 스태프 (화염술사 2차 무기, 시안: flamestaff-samples.js 다. 소용돌이 불꽃) ──
+// 비틀린 숯 가지가 주민 키만큼 길고, 끝이 셋으로 갈라져 빛나는 숯덩이를 감싼다. 빨강·노랑 불 리본 두 가닥이
+// 숯덩이 둘레를 나선으로 감아 오르며 돌고, 가운데 작은 심 불이 일렁이며, 불티가 위로 날아오른다 (움직임: userData.flameAnim)
+// 쥐는 곳(0)이 아래쪽 3분의 1. 숯덩이가 끝마개(crystal): 마법을 쓸 때 빛나고 볼이 거기서 나간다
+const FS = { BOTTOM: -0.24, TOP: 0.42 };
+// 점들을 잇는 관 (굵기는 길이 비율 t 마다 rf(t)). cap: 양 끝을 공으로 막음
+function bentTube(g, material, pts, rf, name, cap = true) {
+  const curve = new THREE.CatmullRomCurve3(pts);
+  const SEG = 64, RAD = 8;
+  const geo = new THREE.TubeGeometry(curve, SEG, 1, RAD);
+  const p = geo.attributes.position, c = V();
+  for (let i = 0; i <= SEG; i++) {
+    curve.getPointAt(i / SEG, c);
+    const r = rf(i / SEG);
+    for (let j = 0; j <= RAD; j++) { const k = i * (RAD + 1) + j; p.setXYZ(k, c.x + (p.getX(k) - c.x) * r, c.y + (p.getY(k) - c.y) * r, c.z + (p.getZ(k) - c.z) * r); }
+  }
+  geo.computeVertexNormals();
+  const m = part(geo, material, g, name);
+  if (cap) { part(new THREE.SphereGeometry(rf(0), 10, 6), material, g, name, pts[0].toArray()); part(new THREE.SphereGeometry(Math.max(rf(1), 1e-4), 10, 6), material, g, name, pts.at(-1).toArray()); }
+  return m;
+}
+const fireMat = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: opacity >= 1 }); // 투명이라 툰·외곽선 없음
+function flameStaff() {
+  const g = new THREE.Group();
+  g.name = '불꽃스태프';
+  const { BOTTOM, TOP } = FS;
+  const BARK = mat('#4a3226', { roughness: 0.9 });
+  const shaft = (t) => 0.0095 * (0.82 + 0.18 * Math.sin(Math.min(1, t / 0.06) * PI / 2)) * (1 - 0.18 * t);
+  const pts = [];
+  for (let i = 0; i <= 10; i++) { const t = i / 10; pts.push(V(Math.sin(t * 9) * 0.004, BOTTOM + (TOP - BOTTOM) * t, Math.cos(t * 7) * 0.003)); }
+  bentTube(g, BARK, pts, shaft, '가지대');
+  const tips = [];
+  for (let i = 0; i < 3; i++) { // 셋으로 갈라진 가지: 바깥으로 벌어졌다가 위에서 안으로 오므린다
+    const a = (i / 3) * PI * 2 + 0.4, ca = Math.cos(a), sa = Math.sin(a);
+    bentTube(g, BARK, [V(0, TOP - 0.01, 0), V(ca * 0.02, TOP + 0.02, sa * 0.02), V(ca * 0.033, TOP + 0.052, sa * 0.033), V(ca * 0.02, TOP + 0.088, sa * 0.02)], (t) => 0.006 * (1 - 0.7 * t), '갈래', false);
+    tips.push(part(new THREE.SphereGeometry(0.0026, 8, 6), mat('#ff8a30', { emissive: '#ff5a10', emissiveIntensity: 1.4 }), g, '탄끝', [ca * 0.02, TOP + 0.088, sa * 0.02])); // 불이 옮겨 붙은 가지 끝
+  }
+  g.traverse((m) => { if (m.isMesh) m.userData.outlineWidth = 0.003; });
+  // 숯덩이 = 끝마개 (staff 갱신이 빛 세기를 올리고 돌린다)
+  const crystal = part(new THREE.IcosahedronGeometry(0.012, 0), mat('#5a2414', { roughness: 0.6, flatShading: true, emissive: '#ff4a10', emissiveIntensity: 0.9 }), g, '끝마개', [0, TOP + 0.022, 0]);
+  crystal.userData.outlineWidth = 0.003;
+  // 불 리본 두 가닥: 숯덩이 둘레를 나선으로 감아 오른다 (가운데가 굵고 두 끝이 가늘다)
+  const spin = new THREE.Group();
+  spin.position.y = TOP + 0.018;
+  g.add(spin);
+  [['#ff6a1a', 0, 0.95], ['#ffc040', PI, 1]].forEach(([col, a0, op], i) => {
+    const rp = [];
+    for (let k = 0; k <= 24; k++) { const u = k / 24, a = a0 + u * PI * 2.2, r = 0.02 * (1 - u * 0.75); rp.push(V(Math.cos(a) * r, u * 0.075, Math.sin(a) * r)); }
+    const m = bentTube(spin, fireMat(col, op), rp, (t) => 0.0055 * Math.sin(PI * Math.min(1, t * 1.15)) + 0.0004, '불리본', false);
+    m.castShadow = false;
+    m.renderOrder = i;
+  });
+  // 가운데 작은 심 불: 주황 → 노랑 → 하양 겹 (밑동을 축으로 일렁인다)
+  const core = new THREE.Group();
+  core.position.y = TOP + 0.027;
+  g.add(core);
+  const drop = (h, w) => {
+    const prof = [];
+    for (let i = 0; i <= 12; i++) { const t = i / 12; prof.push(new THREE.Vector2(Math.max(1e-4, w * Math.sin(PI * t ** 0.55)), t * h)); }
+    return new THREE.LatheGeometry(prof, 10);
+  };
+  [['#ff8a1f', 1], ['#ffc83a', 0.7], ['#fff2c0', 0.4]].forEach(([col, k], i) => {
+    const m = new THREE.Mesh(drop(0.04 * k, 0.012 * k), fireMat(col));
+    m.position.y = -0.004 * k;
+    m.renderOrder = 2 + i;
+    core.add(m);
+  });
+  // 위로 날아오르며 작아지는 불티 넷
+  const SPARK = new THREE.SphereGeometry(0.0024, 6, 4);
+  const sparks = [0, 1, 2, 3].map((i) => { const m = new THREE.Mesh(SPARK, fireMat(i % 2 ? '#ffd070' : '#ff9a3a')); g.add(m); return m; });
+  g.userData.flameAnim = (t) => {
+    spin.rotation.y = -t * 3;
+    spin.scale.y = 1 + Math.sin(t * 6) * 0.08;
+    const k = Math.sin(t * 9) * 0.6 + Math.sin(t * 17) * 0.4;
+    core.scale.set(1 - k * 0.07, 1 + k * 0.16, 1 - k * 0.07);
+    core.rotation.z = Math.sin(t * 6.3) * 0.09;
+    sparks.forEach((m, i) => {
+      const u = (t * (0.55 + (i % 3) * 0.15) + i / 4) % 1, a = i * 2.4 + u * 3;
+      m.position.set(Math.cos(a) * 0.012 * (0.4 + u), TOP + 0.085 + u * 0.05, Math.sin(a) * 0.012 * (0.4 + u));
+      m.scale.setScalar(Math.max(0.01, 1 - u));
+    });
+  };
+  // 끝에 모이는 기: 늘 불빛 (지팡이 것과 같은 크기)
+  const orb = new THREE.Group();
+  orb.position.copy(crystal.position);
+  orb.add(new THREE.Mesh(new THREE.SphereGeometry(0.08 / 1.7, 12, 8), new THREE.MeshBasicMaterial({ color: '#fff1b0', transparent: true })));
+  orb.add(new THREE.Mesh(new THREE.SphereGeometry(0.13 / 1.7, 12, 8), new THREE.MeshBasicMaterial({ color: '#ff7a2a', transparent: true, opacity: 0.7, depthWrite: false })));
+  orb.visible = false;
+  g.add(orb);
+  g.userData.staff = { crystal, orb, fire: true, alwaysFire: true };
+  return grip(g);
+}
+
 // 장비 목록: right / left 는 각 손 소켓에 붙일 모델을 만드는 함수
 // carry: 대기·걷기처럼 도구를 쓰지 않는 동안 손목을 세워 도구를 비스듬히 드는 각도 [오른손, 왼손]
 // twoHand: 두 손 액션(fx.twoHand)에서 왼손이 잡을 자루 위치 (도구 공간 y, 오른손 = 0)
@@ -753,18 +991,29 @@ export const EQUIPMENT = {
     // guardAtk: 기본 공격(swordSlash…) 동안 왼팔: 어깨를 옆으로 더 벌려 방패를 몸 왼쪽 옆으로 치워 검이 방패를 지나가지 않게 (목검 공격은 왼팔을 가슴 앞으로 끌어온다)
     guardAtk: { 'shoulderL.rx': -0.16, 'shoulderL.ry': 0, 'shoulderL.rz': 1.3, 'elbowL.rx': -1.2, 'handL.rx': 0, 'handL.ry': 0, 'handL.rz': 0 } },
   twinSword: { label: '쌍둥이 검', right: woodSword, left: woodSword, carry: [-0.5, -0.5], softReach: 0.85 }, // softReach: 휘두른 끝에 팔이 다 펴져 멈췄다가 접힐 때 팔꿈치가 한 장면 만에 튕겼다 // 쌍검사(2차 전직): 지금은 목검을 양손에 하나씩 (새 모양은 나중에)
-  dagger: { label: '나무 단검', right: dagger, carry: [0.5, 0] }, // 역수: 날이 아래팔을 따라 뒤 위로 눕는다
+  dagger: { label: '단검', right: dagger, carry: [0.5, 0] },
+  woodKnife: { label: '나무 나이프', right: woodKnife, carry: [0, 0] }, // 암살자 2차 무기 (설계 중): 사시미칼처럼 바로 쥔다
+  windDagger: { label: '단도', right: windDagger, carry: [0.5, 0], as: 'dagger' }, // 로그 2차 무기: 단검처럼 역수로 쥐고 단검 동작을 그대로 쓴다 // 역수: 날이 아래팔을 따라 뒤 위로 눕는다
+    // 닌자 2차 무기: 오른손 손가락 사이에 나무 표창 · 허리 뒤에 짧은 단도 (표창과 단도가 한 벌) · 달리기는 닌자 뛰기(acts)
+  shuriken: { label: '나무 표창', right: shuriken, back: () => waistKnife(), carry: [0, 0], acts: { run: 'ninjaRun' } },
+  ninjaSet: { label: '나무 표창 + 단도', right: shuriken, left: windDagger, back: () => waistKnife(true), carry: [0, 0] }, // 닌자 대시·내리꽂기: 허리의 단도를 왼손으로 뽑아 쥔다 (ninja-actions.js leftHanded)
   // 활은 시위가 팔 뒤쪽(몸 뒤 안쪽)으로 가게 세워 든다 (carryL: 왼손 소켓 회전을 직접 정함)
   bow: { label: '활', left: bow, back: quiver, carry: [0, 0], carryL: [-0.75, 0.75, 0.2] },
   crossbow: { label: '참나무 석궁', right: crossbow, back: boltQuiver, carry: [0, 0], twoHand: CROSS_GRIP, guard: CROSS_GUARD, shoulderIn: 0 }, // 석궁수(2차 전직): 두 손으로 허리 앞에 들고 다닌다 (guard)
   longBow: { label: '숲 장궁', left: longBow, back: quiver, carry: [0, 0], carryL: [-0.75, 0.75, 0.2], as: 'bow' }, // 궁사(2차 전직): 활 동작을 그대로 (as)
   staff: { label: '마법 지팡이', right: staff, carry: [-0.3, 0] }, // 끝이 앞을 향하게 (살짝 위로)
+  // 서리 마법책(빙결술사): 왼손에 펼쳐 든다. armL: 거의 모든 동작에서 왼팔을 이 자세로 덮어써 책을 가슴 앞에 받친 채 (지팡이 동작은 오른손으로)
+  frostBook: { label: '서리 마법책', left: frostBook, carry: [0, 0], as: 'staff', acts: { staffBolt: 'bookBolt', staffCharge: 'bookCharge', staffFire: 'bookFire', staffBig: 'bookBig' }, armL: { 'shoulderL.rx': -0.42, 'shoulderL.ry': 0, 'shoulderL.rz': 0.32, 'elbowL.rx': -1.0, 'handL.rx': -0.65 } }, // 왼팔을 앞으로 내밀어 책이 가슴에 묻히지 않게 · 손목은 젖혀 손바닥이 위로 책을 받치게
+  // 번개 팔찌(전격술사): 두 손목에 하나씩 (소켓에 붙지만 매 장면 손목 위 아래팔로 옮긴다: stormband.js placeBand). 손이 비어 마법 동작은 서리 마법책의 빈 오른손 동작을 그대로
+  stormBand: { label: '번개 팔찌', right: stormBand, left: stormBand, carry: [0, 0], as: 'staff', acts: { staffBolt: 'bookBolt', staffCharge: 'bookCharge', staffFire: 'bookFire', staffBig: 'bookBig' } },
+  flameStaff: { label: '불꽃 스태프', right: flameStaff, carry: [-1.1, 0], as: 'staff' }, // 화염술사(2차 전직): 지팡이 동작을 그대로 (as) · 길어서 세워 든다
   // guard: 두 손으로 쥔 채 들고 다니는 자세 (서기·걷기·달리기에서도 두 손으로 쥐고 칼끝을 앞 아래로)
   greatSword: { label: '나무 대검', right: greatSword, carry: [0, 0], twoHand: GREAT_GRIP, guard: GREAT_GUARD, pose: GREAT_POSE, stance: GREAT_STANCE, shoulderIn: 0 }, // shoulderIn 0: 몸통을 튼 채 앞으로 뻗은 왼팔의 어깨 관절을 안쪽으로 당기면 몸통에 묻힌다
 };
 // 방패 팔을 옆으로 치우는(guardAtk) 목검 공격: 기본 공격 1~3타 · 점프 공격 · 더블 점프 공격 · 대시 공격
 const GUARD_ATK = new Set(['swordSlash1', 'swordSlash2', 'swordSlash3', 'swordSlash4', 'swordAir', 'swordSlam', 'swordDash']);
 const CARRY_ACTIONS = new Set(['idle', 'walk', 'run', 'jump', 'flip', 'roll', 'wave', 'cheer']);
+const ARM_FREE = new Set(['roll', 'faint', 'hurt', 'hit', 'cuffed', 'flip']);
 
 // 소켓을 비우고 새 장비를 쥐어 준다
 // 재질은 dispose 하지 않는다: 버리면 셰이더 프로그램까지 지워져, 다음에 쥘 때 다시 컴파일하느라 화면이 수십 ms 멈춘다
@@ -892,6 +1141,8 @@ export function attachEquipment(rig, id, stone = false) {
   // stance: 서 있을 때(idle)만 더하는 다리 자세 (걷기·달리기는 다리를 그대로 둔다)
   const still = e.stance ? { ...e.pose, ...e.stance } : e.pose;
   rig.carryPose = e.pose ? (action) => (action === 'idle' ? still : CARRY_ACTIONS.has(action) ? e.pose : null) : null;
+  // armL: 왼팔 관절을 덮어쓰는 값 (서리 마법책). 쓰러지기·구르기·아파하기처럼 몸 전체가 흔들리는 동작은 그대로
+  rig.carryArmL = e.armL ? (action) => (ARM_FREE.has(action) ? null : e.armL) : null;
   const R = stone ? stoneMake(id, e.right) : e.right;
   const L = stone ? stoneMake(id, e.left) : e.left;
   for (const [slot, sock, make] of [['R', rig.rightSocket, R], ['L', rig.leftSocket, L]]) {
@@ -1647,6 +1898,7 @@ const STRING = { amp: 0.04, hz: 11, decay: 6, time: 0.7 };
 const v1 = V();
 const v2 = V();
 const CARRY_OUT = 0.75; // 손목을 세운 각도에 곱해 바깥으로 돌리는 비율
+const bookQ = new THREE.Quaternion(), bookQ2 = new THREE.Quaternion();
 export function updateEquipment(rig, root, fx, t, dt, { equipment, action, arrows }) {
   // 화살통: 남은 화살만큼 보인다 (활에 메긴 한 발은 통에서 꺼낸 것). arrows 를 모르면(쇼룸) 가득
   if (rig.quiver) {
@@ -1759,9 +2011,18 @@ export function updateEquipment(rig, root, fx, t, dt, { equipment, action, arrow
   else rig.settleBase = null;
   // 활 당기기: 두 팔을 조준선 위에 놓는다 (시위·화살은 아래에서 오른손을 따라간다)
   if ((fx.bowL ?? 0) > 0.001 || (fx.bowR ?? 0) > 0.001) bowDraw(rig, root, fx.bowL ?? 0, fx.bowR ?? 0, fx.draw ?? 0, fx.bowPitch ?? 0, fx.drop ?? 0, fx.pull ?? 1, fx.bowTune); // pull·bowTune: 장궁은 더 길게 당기고 활 자리도 따로
+  if (equipment === 'frostBook' || rig.frostFx) frostCharge(rig, root, equipment === 'frostBook' ? fx.charge ?? 0 : 0, t); // 서리 마법책: 기를 모으면 오른손에 눈꽃 결정이 모인다
   for (const sock of [rig.rightSocket, rig.leftSocket]) {
     sock.traverse((o) => {
-      const { rod, bow: b, staff: st, dirt, cross: cb } = o.userData;
+      const { rod, bow: b, staff: st, dirt, cross: cb, flameAnim, book, band } = o.userData;
+      flameAnim?.(t); // 불꽃 스태프의 불 리본·심 불·불티
+      if (band) { placeBand(o); band.animate(t, fx.charge ?? 0); } // 번개 팔찌: 손목 위로 옮기고, 기를 모으면 전기가 더 튄다
+      if (book) { // 서리 마법책: 손이 어떻게 돌아가든 몸 앞에서 펼친 면이 위·얼굴 쪽 (몸 방향 × BOOK_TILT)
+        o.parent.getWorldQuaternion(bookQ).invert();
+        root.getWorldQuaternion(bookQ2);
+        o.quaternion.copy(bookQ.multiply(bookQ2).multiply(BOOK_TILT));
+        book.animate(t);
+      }
       if (dirt) {
         const d = fx.dirt ?? 0;
         dirt.visible = d > 0.01;
@@ -1815,14 +2076,28 @@ export function updateEquipment(rig, root, fx, t, dt, { equipment, action, arrow
         st.crystal.material.emissiveIntensity = 0.5 + glow * 2.2;
         st.crystal.rotation.y = t * 1.5;
         const c = fx.charge ?? 0;
-        st.orb.visible = c > 0.01;
+        const fire = !!fx.fire || !!st.alwaysFire; // 파이어볼·불꽃 스태프: 모이는 구체가 날아가는 화염 구체(fireball-mesh.js)와 같은 불덩이
+        const on = c > 0.01;
+        st.orb.visible = on && !fire;
         if (st.orb.visible) st.orb.scale.setScalar(c * (1 + Math.sin(t * 24) * 0.06)); // 살짝 일렁인다
-        const fire = !!fx.fire; // 파이어볼: 모이는 구체가 불빛 (심은 노랗게, 껍질은 주황)
-        if (st.orb.visible && st.fire !== fire) {
-          st.fire = fire;
-          st.orb.children[0].material.color.set(fire ? '#fff1b0' : '#f4fdff');
-          st.orb.children[1].material.color.set(fire ? '#ff7a2a' : '#7dd6ff');
-          st.orb.children[1].material.opacity = fire ? 0.7 : 0.5;
+        if (on && fire && !st.fireOrb) { // 처음 불빛으로 모을 때 만든다 (날아가는 불꽃 볼과 같은 크기: 0.6배, 도구 공간이라 캐릭터 배율로 나눔)
+          st.fireOrb = new THREE.Group();
+          st.fireOrb.position.copy(st.orb.position);
+          const f = makeFireball();
+          f.scale.setScalar(0.6 / 1.7);
+          st.fireOrb.add(f);
+          st.fireOrb.userData.animate = f.userData.animate;
+          st.orb.parent.add(st.fireOrb);
+        }
+        if (st.fireOrb) {
+          st.fireOrb.visible = on && fire;
+          if (st.fireOrb.visible) {
+            st.fireOrb.scale.setScalar(c);
+            // 날아가는 쪽(+Z)을 늘 땅 쪽으로 돌려 세운다: 불꽃 혀·불꼬리·불씨가 위로 타오른다 (지팡이가 기울어도)
+            st.fireOrb.parent.getWorldQuaternion(st.fireQ ??= new THREE.Quaternion()).invert().multiply(FIRE_UP);
+            st.fireOrb.quaternion.copy(st.fireQ);
+            st.fireOrb.userData.animate(t, Math.min(0.05, dt));
+          }
         }
       }
     });

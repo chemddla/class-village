@@ -226,7 +226,7 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
   // 이렇게 굽혀 두었다가 베면서 쭉 펴 힘 있게 보인다. 오른손 기준 값 (x+ 가 반대쪽)
   // 머리가 크고 팔이 짧아, 주먹을 얼굴 앞에 모으면 X 가 작고 어색했고, 옆·뒤로 보내거나 칼을 안쪽으로 세우면 칼이 머리를 지났다 (여러 값을 재 보고 고름)
   const X_CROSS_ARM = [-0.3, 0.7, 0.8]; // 어깨→주먹 방향: 바깥·위·앞 (앞으로 내밀어야 팔꿈치가 몸 뒤로 빠지지 않는다)
-  const X_CROSS_LEN = 0.17; // 더 줄이면(팔꿈치를 더 굽히면) 주먹이 얼굴로 당겨져 칼이 얼굴 한가운데를 지난다 // 어깨→주먹 거리 (팔꿈치 80° 남짓)
+  const X_CROSS_LEN = 0.12; // 팔꿈치를 깊이 굽혀 주먹을 어깨 가까이 (그만큼 몸·고개를 뒤로 젖혀 칼이 얼굴을 지나지 않게: twinSlash3 의 spine.rx · head.rx) // 어깨→주먹 거리 (팔꿈치 80° 남짓)
   const X_CROSS_DIR = [0.6, 0.75, 0.45]; // 칼끝: 반대쪽 위로 비스듬히 · 두 칼이 칼 0.4 쯤에서 엇갈려 위로도 길게 뻗는다 (더 세우면 칼끝끼리만 만나 八 자 · 머리에 살짝 닿는 건 괜찮다)
   const X_CROSS_POLE = [-0.7, -0.7, 0.1]; // 팔꿈치: 바깥 아래 (바깥·뒤로 두면 팔이 몸 뒤로 접혀 거꾸로 꺾인 것처럼 보였다)
   let xCrossR = null;
@@ -267,8 +267,8 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
       fx.shoulderIn *= 0.4;
       crouch(P, kf(u, [0, 0.1], [0.3, 0.05], [0.36, 0.1], [X3_HIT, 0.6, 'in'], [0.8, 0.5], [1, 0])); // 들 때 펴졌다가 풀며 낮게
       wideStance(P, kf(u, [0, 0.3], [0.3, 0.8], [0.85, 1], [1, 0]));
-      P['spine.rx'] += kf(u, [0, 0], [0.3, -0.2], [X3_HIT, 0.4, 'in'], [0.8, 0.3], [1, 0]); // 젖혔다가 숙이며 내리벤다
-      P['head.rx'] = kf(u, [0, 0], [0.3, 0.12], [X3_HIT, -0.25], [1, 0]);
+      P['spine.rx'] += kf(u, [0, 0], [0.3, -0.4], [X3_HIT, 0.4, 'in'], [0.8, 0.3], [1, 0]); // 젖혔다가 숙이며 내리벤다
+      P['head.rx'] = kf(u, [0, 0], [0.3, -0.05], [X3_HIT, -0.25], [1, 0]);
     },
   };
   // X 자 베기 두 팔: xu 는 3타 진행도 (0.3 엇갈려 듦 · 0.46 맞힘 · 0.6 벤 끝). fromL: 왼손이 출발하는 자리 (오른손 기준)
@@ -319,7 +319,10 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
     };
   };
   // 대시: 달려 들며 가슴 앞에서 엇갈렸다가 허리 앞으로 벤다 (작게 · 깊게 숙여 몸을 싣는다). 목검처럼 0.48 에 맞힘
-  const twinDash = xMove('swordDash', (u) => (u > 0.9 ? 2 : u * X3_HIT / 0.48), { lift: 0, low: -0.02, lean: 0.3 }, { hitAt: [0.48, 0.48 + X3_LAG * 0.48 / X3_HIT] });
+  // 끝내기: 두 번째로 맞힌 뒤(u1)부터 0.9 까지 X 자 진행도를 1 까지 마저 채운다. 0.9 에 진행도 0.86 쯤에서 곧장 '끝(2)' 으로 건너뛰면
+  // 맞힐 때 더 숙였던 몸(spine.rx)·고개가 한 장면에 툭 펴졌다
+  const finish = (f, u1) => (u) => (u > 0.9 ? 2 : u <= u1 ? f(u) : f(u1) + (1 - f(u1)) * (u - u1) / (0.9 - u1));
+  const twinDash = xMove('swordDash', finish((u) => u * X3_HIT / 0.48, 0.5 + X3_LAG * 0.48 / X3_HIT), { lift: 0, low: -0.02, lean: 0.3 }, { hitAt: [0.48, 0.48 + X3_LAG * 0.48 / X3_HIT] });
   // 점프: 공중에서 머리 위로 높이 엇갈렸다가 크게 벤다 (공중이라 덜 숙인다). 누른 뒤 0.19초에 맞힘
   const twinAir = xMove('swordAir', (u, sec, sec0) => { const v = (sec - (sec0 || 0.15)) / 0.38; return v < 0 ? null : v > 1.3 ? 2 : v * X3_HIT / 0.5; }, { lift: 0.06, low: 0, lean: 0.15 }, { hitAfter: [0.19, 0.19 + X3_LAG * 0.38 * 0.5 / X3_HIT], blendPrev: 'jump' });
   // 더블 점프: 공중제비를 돌며 머리 위로 가장 높이 엇갈렸다가, 착지하며 가장 크게 · 낮게 내리벤다 (몸은 목검 내려베기처럼 깊이 숙인다)
@@ -335,11 +338,10 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
   const D = ACTIONS.swordDash.duration;
   const { cross: C0, cut: C1 } = TWIN_RUSH;
   const LAG_S = X3_LAG * (C1 - C0) / (X1 - X0); // 왼칼이 늦는 시간(초)
-  const twinGale = xMove('swordDash', (u) => {
-    if (u > 0.9) return 2;
+  const twinGale = xMove('swordDash', finish((u) => {
     const t = u * D;
     return t < C0 ? X0 * t / C0 : X0 + (X1 - X0) * (t - C0) / (C1 - C0);
-  }, { lift: 0.07, low: -0.04, lean: 0.2 }, { hitAt: [C1 / D, (C1 + LAG_S) / D] });
+  }, (C1 + LAG_S) / D + 0.02), { lift: 0.07, low: -0.04, lean: 0.2 }, { hitAt: [C1 / D, (C1 + LAG_S) / D] });
   // 목검 대시 몸보다 낮게: 달리는 다리를 더 굽히고(LOW_LEG) 몸을 살짝 더 숙인다(LOW_LEAN). 달리는 걸음은 그대로 두고 그 위에 더한다
   const LOW_LEG = 0.35, LOW_LEAN = 0.12;
   const galeFn = twinGale.fn;

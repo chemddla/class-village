@@ -12,6 +12,7 @@ import { angerMark, angerPulse } from './anger.js';
 import { createMongdang } from './mongdang.js';
 import { createTtok } from './ttok.js';
 import { createKkreyong } from './kkreyong.js';
+import { warning } from './groundmark.js';
 
 const PI = Math.PI;
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
@@ -629,6 +630,8 @@ export function createChulBoss(scene, { id = null, onSpill, x: HX, z: HZ, r: ARE
   root.userData.batches = []; // 부품을 묶지 않음 (뚜껑·얼굴·찌그러짐이 따로 움직임)
   const ring = arenaRing(HX, HZ, ARENA);
   scene.add(ring);
+  const slamWarn = warning('disc'); // 쾅 내려찍기 예고: 닿는 순간까지 바닥에 빨간 원이 차오름 (숲 보스와 같음)
+  for (const m of slamWarn.meshes) scene.add(m);
 
   let px = HX, pz = HZ, heading = HOME_HEAD;
   let hp = STATS.hp;
@@ -651,6 +654,21 @@ export function createChulBoss(scene, { id = null, onSpill, x: HX, z: HZ, r: ARE
   let owned = false, followUntil = 0, foeSid = null, seenSeq = -1, snap = null, sentKey = '', sentAt = -1e9;
   const isFollow = () => !owned && performance.now() < followUntil;
   // 상대할 학생: 따르는 화면은 받은 학생 · 정하는 화면은 싸움터 안에서 싸우던 학생, 없으면 싸움터 안 가장 가까운 학생 (아무도 없으면 가장 가까운 학생)
+  // 은신한 학생만 싸움터에 있음: 알아보지 못해 둘레 아무 데나(ghost: 잠깐씩 바뀌는 헛자리)를 노리고 마구잡이로 공격한다
+  const ghost = { sid: null, x: 0, z: 0, at: 0 };
+  const ghostFoe = (ctx, ok) => {
+    if (!ctx.hidden?.some(ok)) return null;
+    const now = performance.now();
+    if (now - ghost.at > 1400) {
+      for (let i = 0; i < 6; i++) {
+        const a = Math.random() * Math.PI * 2, r = 1.5 + Math.random() * 3.5;
+        ghost.x = px + Math.sin(a) * r; ghost.z = pz + Math.cos(a) * r;
+        if (ok(ghost)) break;
+      }
+      ghost.at = now;
+    }
+    return ghost;
+  };
   const pickFoe = (meLocal, ctx, follow) => {
     if (!ctx) return meLocal;
     const find = (sid) => ctx.people.find((p) => p.sid === sid) ?? null;
@@ -660,7 +678,7 @@ export function createChulBoss(scene, { id = null, onSpill, x: HX, z: HZ, r: ARE
     let best = null, bd = Infinity;
     for (const p of ctx.people) { const d = Math.hypot(p.x - px, p.z - pz) + (meIn(p) ? 0 : 1000); if (d < bd) { bd = d; best = p; } }
     foeSid = best?.sid ?? null;
-    return best;
+    return best && meIn(best) ? best : ghostFoe(ctx, meIn) ?? best;
   };
   const startFight = () => { state = 'fight'; calm = 0; };
 
@@ -946,8 +964,11 @@ export function createChulBoss(scene, { id = null, onSpill, x: HX, z: HZ, r: ARE
       ring.visible = ringFade > 0;
       if (ring.visible) ring.userData.fit();
       ring.material.opacity = ringFade * (0.45 + Math.sin(clock * 4) * 0.12);
+      // 쾅 내려찍기 예고
+      if (state === 'fight' && motion.key === 'slam' && motionT < motion.hitAt) slamWarn.show(px, pz, 0, SLAM_R, SLAM_R, motionT / motion.hitAt);
+      else slamWarn.hide();
     },
-    // 다른 맵으로 가면 둘레를 숨김
-    setShown(on) { if (!on) ring.visible = false; },
+    // 다른 맵으로 가면 둘레·예고를 숨김
+    setShown(on) { if (!on) { ring.visible = false; slamWarn.hide(); } },
   };
 }

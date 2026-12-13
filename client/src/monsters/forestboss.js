@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { curveDrop, blobGeometry } from '../materials.js';
 import { outBack } from './forestkit.js';
 import { groundMark, shape, warning, warnMat, FAN_HALF } from './groundmark.js';
-import { monsterStats, defCut } from '../../../shared/world.js';
+import { monsterStats, defCut, STATUS } from '../../../shared/world.js';
 import { syncToon } from '../villager/toon.js';
 import { disposeTree } from '../villager/textures.js';
 import { FX } from '../fx.js';
@@ -229,6 +229,21 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
   // ── 함께 보기 (chul.js 와 같음) ──
   let owned = false, followUntil = 0, foeSid = null, seenSeq = -1, snap = null, sentKey = '', sentAt = -1e9;
   const isFollow = () => !owned && performance.now() < followUntil;
+  // 은신한 학생만 싸움터에 있음: 알아보지 못해 둘레 아무 데나(ghost: 잠깐씩 바뀌는 헛자리)를 노리고 마구잡이로 공격한다
+  const ghost = { sid: null, x: 0, z: 0, at: 0 };
+  const ghostFoe = (ctx, ok) => {
+    if (!ctx.hidden?.some(ok)) return null;
+    const now = performance.now();
+    if (now - ghost.at > 1400) {
+      for (let i = 0; i < 6; i++) {
+        const a = Math.random() * Math.PI * 2, r = 1.5 + Math.random() * 3.5;
+        ghost.x = px + Math.sin(a) * r; ghost.z = pz + Math.cos(a) * r;
+        if (ok(ghost)) break;
+      }
+      ghost.at = now;
+    }
+    return ghost;
+  };
   const pickFoe = (meLocal, ctx, follow) => {
     if (!ctx) return meLocal;
     const find = (sid) => ctx.people.find((p) => p.sid === sid) ?? null;
@@ -238,7 +253,7 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
     let best = null, bd = Infinity;
     for (const p of ctx.people) { const d = Math.hypot(p.x - px, p.z - pz) + (inArena(p) ? 0 : 1000); if (d < bd) { bd = d; best = p; } }
     foeSid = best?.sid ?? null;
-    return best;
+    return best && inArena(best) ? best : ghostFoe(ctx, inArena) ?? best;
   };
   let lastFoe = null; // 이번 장면에 상대하는 학생 (큰 공격 자리를 정할 때)
 
@@ -495,7 +510,22 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
       else if (hits(ex, ez)) at = [ex, ez];
       if (!at) return null;
       if (!power) return { x: at[0], z: at[1], y: 0.6, dmg: 0 };
-      return this.takeHit(at, power * defCut(STATS.def), byMe);
+      return this.takeHit(at, power * defCut(this.def), byMe);
+    },
+    // 화상 (plaza-monsters.js 와 같은 꼴): 타는 동안 방어력이 깎이고, 피해는 건 화면이 burnHit 로
+    get def() { return STATS.def * (this.burning ? 1 - STATUS.burn.def : 1); },
+    burn(sec) { if (sec > 0 && state !== 'gone' && state !== 'dead') this.burnUntil = Math.max(this.burnUntil ?? 0, performance.now() + sec * 1000); },
+    get burning() { return performance.now() < (this.burnUntil ?? 0) && state !== 'gone' && state !== 'dead'; },
+    get burnLeft() { return Math.max(0, ((this.burnUntil ?? 0) - performance.now()) / 1000); },
+    // 빙결 (plaza-monsters.js 와 같은 꼴): 얼어 있는 동안 갱신을 멈춰 자리·자세·공격이 그대로 선다
+    freeze(sec) { if (sec > 0 && state !== 'gone' && state !== 'dead' && !hidden()) this.freezeUntil = Math.max(this.freezeUntil ?? 0, performance.now() + sec * 1000); },
+    get frozen() { return performance.now() < (this.freezeUntil ?? 0) && state !== 'gone' && state !== 'dead'; },
+    burnHit(dmg) {
+      if (state === 'gone' || state === 'dead' || !(dmg > 0)) return null;
+      hp -= dmg;
+      calm = 0;
+      if (hp <= 0) { this.burnUntil = this.freezeUntil = 0; die(); }
+      return { x: px, z: pz, y: 0.6, dmg, kind, lv: STATS.lv, id, dead: hp <= 0 };
     },
     // 서버가 전해 준 졸개 부르기 (누구 화면의 보스가 부르려 했든 모두 같이)
     spill(kinds, ids) {
@@ -593,6 +623,7 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
 
   // meLocal: 내 캐릭터 · ctx: { sid, people: 같은 맵 학생들 }
   function update(dt, meLocal, ctx = null) {
+    if (self.frozen) { root.position.set(px, -curveDrop(px, pz), pz); return; } // 빙결: 모든 것이 멈춘다 (자리·자세·공격·기술 시간까지)
     const follow = isFollow();
     const me = pickFoe(meLocal, ctx, follow);
     lastFoe = me;

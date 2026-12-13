@@ -4,6 +4,7 @@ import { job2Pick, job2Quit, job2Add, job2Reset, job2Finish, job2Next, job2Compl
 import { questClearAll } from './shop.js';
 import { levelOf, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, TUT_STEPS, TOOLS, WEAPONS, canWield, weaponAtk, WEAPON_MULT, WEAPON_STAT, TOOL_DURABILITY, skillOf, swingAs, ANIM, SKILLS, JOB2_TOOL, JOB2_SKILLS, bowSpec, farMult, ARROW, BOLTS } from '../shared/world.js';
 import { rushMult, rushNext, rushKeep } from '../client/src/dual.js';
+import { TELEPORT, canTeleport, RUN_SPEED, STATUS, freezeRoll, iceRes, burnRoll } from '../shared/world.js';
 
 const xpAt = (lv) => 50 * lv * (lv - 1);
 assert.equal(levelOf(xpAt(JOB2_LEVEL)).lv, JOB2_LEVEL);
@@ -26,7 +27,8 @@ assert.equal(jobTitle(''), '모험가');
 assert.equal(job2Open('warrior', 29), false);
 assert.equal(job2Open('warrior', 30), true);
 assert.equal(job2Open('archer', 30), true, '궁수도 Lv30 에 열림 (궁사)');
-assert.equal(job2Open('mage', 30), false);
+assert.equal(job2Open('mage', 30), true, '마법사도 Lv30 에 열림 (화염술사)');
+assert.equal(job2Open('thief', 30), true, '도적도 Lv30 에 열림 (로그)');
 assert.equal(job2Open('warrior', 30, 'knight'), false, '이미 2차면 닫힘');
 assert.ok(job2Pick(fresh(29), 'knight'), 'Lv29 는 못 고름');
 assert.ok(job2Pick(fresh(30, 'archer'), 'knight'), '궁수는 기사를 못 고름');
@@ -211,4 +213,185 @@ assert.equal(skillOf('volley', 'archer', 'cross').weapons.crossbow, undefined, '
 const ar = { ...fresh(30), job: 'archer', own: 'bow', j2: 'long' };
 assert.equal(giveJob2Tool(ar), 'longBow');
 
+// 화염술사 (docs/2차_전직_마법사_설계.md 2-1): 2차 무기 불꽃 스태프 (지팡이 동작) · 패시브 불꽃 마력 (불 속성 · 불 공격력 +30% · 화상)
+{
+  const W = await import('../shared/world.js');
+  const F = JOB2.flame;
+  assert.equal(F.base, 'mage');
+  assert.deepEqual(job2Options('mage'), ['flame', 'frost', 'storm'], '마법사 2차는 화염술사·빙결술사·전격술사');
+  assert.equal(F.tool, 'flameStaff');
+  assert.ok(TOOLS.includes(F.tool) && WEAPONS.includes(F.tool));
+  assert.equal(swingAs('flameStaff'), 'staff', '지팡이 동작·마법 볼 그대로');
+  assert.equal(W.WEAPON_STAT.flameStaff, 'int');
+  assert.ok(WEAPON_MULT.flameStaff > WEAPON_MULT.staff, '지팡이보다 한 대가 세다');
+  assert.equal(weaponAtk('flameStaff'), F.atk);
+  assert.ok(canWield('flameStaff', 'mage', false, 'flame') && !canWield('flameStaff', 'mage', false, ''), '화염술사만 든다');
+  assert.equal(skillOf('fireball', 'mage', 'flame').weapons.flameStaff, undefined, '파이어볼은 지팡이로만');
+  assert.ok(skillOf('strike', 'mage', 'flame').weapons.flameStaff, '명상은 불꽃 스태프로도');
+  // 플레임볼 (화염술사 2차 액티브): 불꽃 스태프로만 · 파이어볼보다 크고 넓게 · 불 속성
+  const FB = SKILLS.flameball, FI = SKILLS.fireball;
+  assert.equal(FB.j2, 'flame');
+  assert.equal(FB.type, 'active');
+  assert.deepEqual(Object.keys(FB.weapons), ['flameStaff'], '불꽃 스태프로만');
+  assert.equal(FB.el, 'fire');
+  assert.ok(FB.radius > FI.radius && FB.power > FI.power && FB.splash > FI.splash && FB.size > 1.5, '파이어볼보다 크고 넓게');
+  assert.equal(new Set(Object.values(ANIM)).size, Object.keys(ANIM).length, '동작 번호가 겹치지 않음');
+  // 텔레포트: 마법사 2차 전직만 (1차 마법사·다른 직업은 구르기 그대로) · 한 번에 달리기 1초 거리보다 짧게 · 마나가 든다
+  assert.ok(canTeleport('mage', 'flame'));
+  assert.ok(!canTeleport('mage', ''), '1차 마법사는 구르기');
+  assert.ok(!canTeleport('warrior', 'knight'));
+  assert.ok(TELEPORT.dist > 2 && TELEPORT.dist < RUN_SPEED && TELEPORT.mp > 0 && TELEPORT.cool > 0);
+  const mg = { ...fresh(30), job: 'mage', own: 'staff', j2: 'flame' };
+  assert.equal(giveJob2Tool(mg), 'flameStaff');
+  const ab = W.abilitiesOf(W.statsOf(30, 'mage'), 30, 'mage', [], 'flame');
+  const ab0 = W.abilitiesOf(W.statsOf(30, 'mage'), 30, 'mage', []);
+  assert.ok(Math.abs(ab.elemAtk.fire - ab0.elemAtk.fire - 0.3) < 1e-9, '불 속성 공격력 +30%');
+  assert.equal(ab.elemAtk.water, ab0.elemAtk.water, '다른 속성은 그대로');
+  // 화상 확률·시간: 불 공격력이 높을수록 · 내성이 높을수록 덜
+  const r0 = W.burnRoll(0, 0), r1 = W.burnRoll(ab.elemAtk.fire, 0), r2 = W.burnRoll(ab.elemAtk.fire, 0.6);
+  assert.equal(r0.chance, W.STATUS.burn.chance);
+  assert.equal(r0.time, W.STATUS.burn.time);
+  assert.ok(r1.chance > r0.chance && r1.time > r0.time);
+  assert.ok(r2.chance < r1.chance && r2.time < r1.time);
+  assert.ok(W.burnRoll(5, 0).time <= W.STATUS.burn.max && W.burnRoll(0, 0.9).time >= W.STATUS.burn.min, '시간은 min ~ max');
+  // 화염 내성: 불 0.6 · 물 0.3 · 보스 0.4 · 보통 0
+  assert.equal(W.fireRes('haak'), 0.6);
+  assert.equal(W.fireRes('gaeguri'), 0.3);
+  assert.equal(W.fireRes('dotori'), 0);
+  assert.equal(W.fireRes('mulgam'), 0.4, '물 보스는 더 큰 쪽(보스 0.4)');
+}
+
 console.log('2차 전직 퀘스트 검사 통과');
+
+// 빙결술사: 2차 무기 서리 마법책 (지금은 무기만, 지팡이 동작·마법 볼을 빌려 쓴다)
+{
+  const R = JOB2.frost;
+  assert.equal(R.base, 'mage');
+  assert.equal(R.tool, 'frostBook');
+  assert.ok(TOOLS.includes('frostBook') && WEAPONS.includes('frostBook'));
+  assert.equal(swingAs('frostBook'), 'staff', '서리 마법책은 지팡이 동작을 빌려 쓴다');
+  assert.equal(canWield('frostBook', 'mage', false, 'frost'), true);
+  assert.equal(canWield('frostBook', 'mage', false, 'flame'), false, '화염술사는 서리 마법책을 못 든다');
+  assert.equal(canTeleport('mage', 'frost'), true, '빙결술사도 텔레포트');
+  // 패시브 서리 마력: 기본 공격 얼음 속성 · 얼음 속성 공격력 +30% · 빙결
+  assert.equal(R.el, 'ice');
+  assert.equal(R.elemAtk.ice, 0.3);
+  assert.ok(R.freeze && !R.burn && R.anyWeapon && R.traitReady);
+  const Z = STATUS.freeze;
+  assert.ok(Z && Z.time > 0 && Z.chance > 0 && Z.chance < 1 && Z.max <= 3 && Z.min > 0, '빙결은 짧게 (3초까지)');
+  const base = freezeRoll(0, 0), strong = freezeRoll(0.6, 0), resisted = freezeRoll(0.6, iceRes('udu'));
+  assert.ok(strong.chance > base.chance && strong.time > base.time, '얼음 속성 공격력이 높을수록 잘·오래');
+  assert.ok(resisted.chance < strong.chance && resisted.time < strong.time, '빙결 내성이 높으면 덜·짧게');
+  assert.ok(freezeRoll(99, 0).time <= Z.max && freezeRoll(0, 0.9).time >= Z.min);
+  assert.equal(iceRes('udu'), 0.5, '보스는 빙결 내성 0.5');
+  assert.equal(iceRes('gaeguri'), 0.2, '물 몬스터는 0.2');
+  assert.equal(iceRes('neukdae'), 0, '보통 몬스터는 0');
+  // 아이스 애로우: 빙결술사 2차 액티브 (서리 마법책으로만, 얼음 속성, 반드시 빙결)
+  const IA = SKILLS.iceArrow;
+  assert.ok(IA && IA.type === 'active' && IA.j2 === 'frost' && IA.lv === 30 && IA.el === 'ice' && IA.freeze);
+  assert.deepEqual(Object.keys(IA.weapons), ['frostBook']);
+  assert.equal(IA.weapons.frostBook, ANIM.ICE_ARROW);
+  assert.ok(IA.mp > 0 && IA.cool > 0 && IA.power > 1);
+  assert.deepEqual(burnRoll(0.3, 0.2), { chance: Math.min(1, STATUS.burn.chance * 1.3 * 0.8), time: Math.min(STATUS.burn.max, Math.max(STATUS.burn.min, STATUS.burn.time * 1.3 * 0.8)) }, '화상 셈은 그대로');
+}
+
+// 로그: 2차 무기 단도 · 특성 질풍(걷기·베기 빠르기, 가속) · 2차 액티브 쾌속
+{
+  const W = await import('../shared/world.js');
+  const R = W.JOB2.rogue;
+  assert.deepEqual(W.job2Options('thief'), ['rogue', 'ninja', 'assassin']);
+  assert.equal(R.base, 'thief');
+  assert.equal(R.tool, 'windDagger');
+  assert.ok(W.TOOLS.includes('windDagger') && W.WEAPONS.includes('windDagger'));
+  assert.equal(W.swingAs('windDagger'), 'dagger', '단도는 단검 동작을 빌려 쓴다');
+  assert.equal(W.canWield('windDagger', 'thief', false, 'rogue'), true);
+  assert.equal(W.canWield('windDagger', 'warrior', false, 'dual'), false);
+  assert.equal(W.WEAPON_STAT.windDagger, 'luk', '도적 무기라 운으로 센다');
+  assert.ok(R.swing > 1 && R.move > 1 && R.aspd > 1 && R.haste.step > 0 && R.haste.max > 0 && R.haste.gap > 0);
+  assert.equal(R.steps.length, 3);
+  assert.equal(R.steps.at(-1).by, 'make');
+  const H = W.SKILLS.haste;
+  assert.ok(H && H.type === 'active' && H.j2 === 'rogue' && H.lv === 30 && H.dur > 0 && H.move > 0 && H.aspd > 0);
+  assert.deepEqual(Object.keys(H.weapons), ['windDagger']);
+  assert.equal(Object.values(W.ANIM).filter((v) => v === W.ANIM.ROGUE_HASTE).length, 1, '쾌속 동작 번호는 하나뿐');
+  // 로그는 도적 스킬을 쓰지 않고, 쾌속 대신 어썰트를 배운다
+  assert.equal(W.skillOf('strike', 'thief', 'rogue').weapons.windDagger, undefined, '로그는 도적 스킬을 쓰지 않는다');
+  assert.equal(W.skillOf('gale', 'thief', 'rogue').weapons.windDagger, undefined);
+  assert.ok(!W.knowsSkill('haste', [], 'thief', 40, 'rogue'), '쾌속은 아직 배우지 않는다');
+  const GX = W.SKILLS.galeCross;
+  assert.ok(GX && GX.j2 === 'rogue' && GX.lv === 30 && GX.hits === 1 && GX.dist > W.SKILLS.gale.dist && GX.power * GX.hits > W.SKILLS.gale.power, '어썰트는 질풍베기보다 멀리·세게');
+  assert.ok(W.knowsSkill('galeCross', [], 'thief', 30, 'rogue') && !W.knowsSkill('galeCross', [], 'thief', 30, ''));
+  assert.equal(GX.weapons.windDagger, W.ANIM.ROGUE_GALE);
+  assert.equal(Object.values(W.ANIM).filter((v) => v === W.ANIM.ROGUE_GALE).length, 1);
+  // 단도 5~8타: 네 타의 세기 자료와 겹치지 않는 동작 번호
+  const C = W.JOB2.rogue.combo;
+  assert.equal(C.length, 4);
+  assert.ok(C.every((c) => c.power > 0 && c.hits >= 1), '5~8타 세기');
+  for (const k of ['ROGUE5', 'ROGUE6', 'ROGUE7', 'ROGUE8']) assert.ok(W.ANIM[k] && !Object.entries(W.ANIM).some(([n, v]) => n !== k && v === W.ANIM[k]), `${k} 번호는 겹치지 않게`);
+}
+
+// 닌자: 2차 무기 표창 · 던지는 표창(소모품) · 특성 그림자(회피율) · 기본 공격 3타 던지기
+{
+  const W = await import('../shared/world.js');
+  const S = await import('../shared/shop.js');
+  const N = W.JOB2.ninja;
+  assert.equal(N.base, 'thief');
+  assert.equal(N.tool, 'shuriken');
+  assert.ok(W.TOOLS.includes('shuriken') && W.WEAPONS.includes('shuriken'));
+  assert.equal(W.canWield('shuriken', 'thief', false, 'ninja'), true);
+  assert.equal(W.canWield('shuriken', 'archer', false, 'cross'), false);
+  assert.equal(W.WEAPON_STAT.shuriken, 'luk', '도적 무기라 운으로 센다');
+  assert.equal(W.TOOL_DURABILITY.shuriken, 500);
+  assert.ok(N.range > 0 && N.speed > 0 && W.bowSpec('shuriken').range === N.range, '표창 사거리');
+  assert.ok(N.eva > 0 && N.evaMax > N.eva && N.evaMax <= 0.5, '회피율 한도');
+  assert.equal(N.shadow, undefined, '그림자: 피한 뒤 표창 강화는 없앴다');
+  assert.ok(N.move > 1, '그림자: 표창을 들면 이동 속도가 오른다');
+  assert.equal(N.throws.length, 3);
+  assert.ok(N.throws.every((t) => t.n === 1 && t.power > 0), '세 타 모두 한 장씩');
+  assert.ok(N.throws[2].power > N.throws[0].power && N.throws[2].speed > 1, '3타는 더 빠르고 세게');
+  for (const k of ['STAR1', 'STAR2', 'STAR3']) assert.ok(W.ANIM[k] && !Object.entries(W.ANIM).some(([n, v]) => n !== k && v === W.ANIM[k]), `${k} 번호는 겹치지 않게`);
+  assert.ok(N.dash.power > 0 && N.dash.dash > 0 && N.dash.width > 0, '대시 공격: 허리 단도로 짧게 내달리며 베기');
+  assert.ok(W.ANIM.NINJA_DASH && !Object.entries(W.ANIM).some(([n, v]) => n !== 'NINJA_DASH' && v === W.ANIM.NINJA_DASH));
+  assert.equal(N.steps.length, 3);
+  assert.equal(N.steps.at(-1).by, 'make');
+  // 표창은 단도와 한 세트: 개수를 따로 세지 않는다 (작업대 표창 묶음·주머니 없음, 내구도만)
+  assert.equal(W.STARS, undefined);
+  assert.ok(!S.RECIPES.some((r) => r.item === 'stars'));
+  assert.equal(W.skillOf('strike', 'thief', 'ninja').weapons.shuriken, undefined, '닌자는 도적 스킬을 표창으로 쓰지 않는다');
+}
+
+// 전격술사: 2차 무기 번개 팔찌 · 기본 공격 전격 · 패시브 전류(감전)
+{
+  const W = await import('../shared/world.js');
+  // 체인 라이트닝: 전격술사 2차 액티브 (번개 팔찌로만, 전기 속성, 반드시 감전, 다섯 마리까지 잇는다)
+  const CL = W.SKILLS.chainLightning;
+  assert.ok(CL && CL.type === 'active' && CL.j2 === 'storm' && CL.lv === 30 && CL.el === 'electric' && CL.shock);
+  assert.deepEqual(Object.keys(CL.weapons), ['stormBand']);
+  assert.equal(CL.weapons.stormBand, W.ANIM.CHAIN_LIGHTNING);
+  assert.ok(CL.mp > 0 && CL.cool > 0 && CL.links === 5 && CL.hits > 0 && CL.flow > 0 && CL.power > 0);
+  assert.equal(Object.values(W.ANIM).filter((v) => v === W.ANIM.CHAIN_LIGHTNING).length, 1, '체인 라이트닝 동작 번호는 하나뿐');
+  const S = JOB2.storm;
+  assert.equal(S.base, 'mage');
+  assert.equal(S.tool, 'stormBand');
+  assert.ok(TOOLS.includes('stormBand') && WEAPONS.includes('stormBand'));
+  assert.equal(swingAs('stormBand'), 'staff', '번개 팔찌는 지팡이 동작을 빌려 쓴다');
+  assert.equal(canWield('stormBand', 'mage', false, 'storm'), true);
+  assert.equal(canWield('stormBand', 'mage', false, 'frost'), false, '빙결술사는 번개 팔찌를 못 찬다');
+  assert.equal(canTeleport('mage', 'storm'), true, '전격술사도 텔레포트');
+  assert.equal(S.steps.length, 3);
+  // 패시브 전류: 기본 공격 전기 속성 · 전기 속성 공격력 +30% · 감전
+  assert.equal(S.el, 'electric');
+  assert.equal(S.elemAtk.electric, 0.3);
+  assert.ok(S.shock && S.traitReady && !S.burn && !S.freeze);
+  const K = W.STATUS.shock;
+  assert.ok(K && K.time > 0 && K.chance > 0 && K.chance < 1 && K.min > 0 && K.max >= K.time && K.dmg > 0);
+  const kb = W.shockRoll(0, 0), ks = W.shockRoll(0.6, 0), kr = W.shockRoll(0.6, W.elecRes('udu'));
+  assert.ok(ks.time > kb.time, '전기 속성 공격력이 높을수록 오래');
+  assert.ok(kr.time < ks.time && kr.chance < ks.chance, '전기 내성이 높으면 덜·짧게');
+  assert.equal(W.elecRes('udu'), 0.5, '보스는 전기 내성 0.5');
+  assert.equal(W.elecRes('neukdae'), 0, '보통 몬스터는 0');
+  const Z = W.ZAP;
+  assert.ok(Z.range > 0 && Z.tick > 0 && Z.power > 0 && Z.chain === 0, '기본 공격 전격은 대상 하나만');
+  assert.ok(W.ANIM.STORM_ZAP && !Object.entries(W.ANIM).some(([k, v]) => k !== 'STORM_ZAP' && v === W.ANIM.STORM_ZAP), '전격 동작 번호는 겹치지 않게');
+}
+console.log('전격술사 검사 통과');

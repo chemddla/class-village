@@ -45,6 +45,7 @@ export function createInput({ onAction, onOrbit, onZoom }) {
   let runDir = null;
   let shift = false;
   let runBlock = false;
+  let noRun = false; // setNoRun
   const isShift = (code) => code === 'ShiftLeft' || code === 'ShiftRight';
   addEventListener('keydown', (e) => {
     if (isShift(e.code)) shift = true; // 대화 칸에서 눌러도 누른 상태는 따라간다
@@ -151,6 +152,8 @@ export function createInput({ onAction, onOrbit, onZoom }) {
   return {
     holding(name) { return enabled && held.has(name); },
     setFps(v) { if (fps !== v) { fps = v; keys.clear(); runDir = null; } },
+    // 달리기 막기 (마법사 2차 전직: 달리지 못하고 걷기만, 빨리 가려면 텔레포트). 두 번 눌러 달리기·조이스틱 끝까지 밀기 모두 걷기로
+    setNoRun(v) { noRun = v; if (v) runDir = null; },
     stopRun() { runBlock = true; runDir = null; joy.noRun = joy.id !== null; }, // 대시 공격 뒤 걷기로: 스틱은 한 번 덜 밀었다가 다시 끝까지 밀어야 달린다
     enable(v) { enabled = v; if (!v) { keys.clear(); held.clear(); runDir = null; joy.id = null; joy.x = joy.y = 0; base.classList.add('hidden'); } },
     // 화면 기준 이동 방향: x(오른쪽+), z(아래쪽+), 세기 0~1, 달리기 여부
@@ -175,6 +178,7 @@ export function createInput({ onAction, onOrbit, onZoom }) {
           run = run || (jm >= RUN_AT && !joy.noRun);
         }
       }
+      if (noRun) run = false;
       return { x, z, mag, run };
     },
   };

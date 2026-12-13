@@ -2,7 +2,7 @@
 // 가야 할 자리와 동작을 시계(Date.now)로 정하므로, 같은 서버에 들어온 사람들 화면에서 거의 같은 자리·같은 동작으로 보인다.
 // 맞는 판정도 (모두의 화면에 똑같이 보이는) 휘두르는 사람의 자리·방향으로 정하므로, 누가 때려도 모두의 화면에서 함께 맞는다.
 // (서버가 따로 몬스터를 관리하지 않는 맛보기용. 가까이 다가가면 내 화면에서만 깜짝 놀란다)
-import { PLAZA, PLAZA_PAVED, WORLD, FIELD_MAP, monsterStats, defCut } from '../../../shared/world.js';
+import { PLAZA, PLAZA_PAVED, WORLD, FIELD_MAP, monsterStats, defCut, STATUS } from '../../../shared/world.js';
 import * as THREE from 'three';
 import { curveDrop, blobGeometry } from '../materials.js';
 import { createNalgaekong } from './nalgaekong.js';
@@ -493,8 +493,9 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const BUSY = new Set(['hit', 'die', 'gone', 'spawn']);
 // 함께 보기: 학생을 상대하는 중인 할 일 · 주고받는 할 일 번호 (합동·나들이는 모든 화면이 시계로 같이 정하므로 '제 길'로 보냄)
 const ENGAGED = new Set(['rage', 'chase', 'spot', 'flee', 'spotAgain']);
-const MODES = ['route', 'rage', 'chase', 'spot', 'flee', 'hunt', 'sulk'];
-const MODE_CODE = { route: 0, duo: 0, trip: 0, rage: 1, chase: 2, spot: 3, spotAgain: 3, flee: 4, hunt: 5, sulk: 6 };
+const MODES = ['route', 'rage', 'chase', 'spot', 'flee', 'hunt', 'sulk', 'alert']; // alert: 은신한 학생에게 맞아 두리번거리며 경계 (알아보지는 못함)
+const ALERT_TIME = 4; // 은신한 학생에게 맞은 뒤 이만큼(초) 경계
+const MODE_CODE = { route: 0, duo: 0, trip: 0, rage: 1, chase: 2, spot: 3, spotAgain: 3, flee: 4, hunt: 5, sulk: 6, alert: 7 };
 const TAU = Math.PI * 2;
 
 // spot: 빙 도는 가운데와 반지름 (기본은 광장 분수 둘레, 분수와 벤치 사이 길) · phase: 일정을 이만큼(초) 어긋나게 (여럿이 같은 동작을 하지 않게)
@@ -672,6 +673,8 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
   let attackCool = 0;
   let attackT = -1; // 공격 동작을 시작한 지 (초), 공격 중이 아니면 -1
   let stunLeft = 0; // 움찔(stagger)로 공격이 멈춰 있는 남은 시간 (초): 이 동안 attackT 가 흐르지 않는다
+  let freezeUntil = 0; // 빙결이 끝나는 때 (performance.now ms): 이때까지 꼼짝 못 한다 (걷기·공격·동작이 멈추고 밀리지도 않음)
+  let burnUntil = 0; // 화상이 끝나는 때 (performance.now ms): 이때까지 방어력이 STATUS.burn.def 만큼 깎인다 (몬스터 갱신이 건너뛰어져도 시계로 셈)
   let flinchGuard = 0; // 이 시간(초) 동안은 맞아도 움찔하지 않음 (FLINCH_GUARD)
   let preyId = null; // 쫓는 곤충 번호
   let swatting = false; // 툭툭 치는 중인지
@@ -707,6 +710,8 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
     if (follow) return foeSid ? find(foeSid) : null;
     const cur = foeSid && find(foeSid);
     const now = performance.now();
+    // 상대하던(때린) 학생이 은신함: 알아보지 못하고 경계만 한다 (다시 맞으면 경계가 이어진다)
+    if (foeSid && !cur && angry && ctx.hidden?.some((p) => p.sid === foeSid)) { alertLeft = ALERT_TIME; angry = targeting = false; foeSid = null; }
     // 화난 건 때린 학생만 계속 노림(새로 때리면 그 학생으로 바뀜). 그 밖엔 몇 초마다 가장 가까운 학생으로 다시 고름
     const refresh = !angry && now >= refreshAt;
     if (refresh) refreshAt = now + AGGRO_REFRESH * 1000;
@@ -747,6 +752,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
   let post = null; // 이번 프레임 몬스터 자세 위에 덧씌울 것 (합동 모션 중 날개콩 고개 젖히기·물음표)
   let duoMood = false; // 합동 모션 중 화난 얼굴
   let qMark = null;
+  let alertLeft = 0; // 경계(은신한 학생에게 맞음) 남은 시간 (초)
   const nBody = kind === 'nalgae' ? mon.root.getObjectByName('몸') : null;
   const core = nBody?.parent;
   const bBody = kind === 'banjjok' ? mon.root.getObjectByName('몸') : null;
@@ -1178,7 +1184,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
     play: (n) => mon.play(n),
     setRate: (r) => { animRate = r; },
     setAir: (y) => { air = y; },
-    hurt: (mul, crit = 1) => onAttack?.(px, pz, { ...STATS, atk: Math.round(STATS.atk * mul), crit: STATS.crit * crit }, id),
+    hurt: (mul, crit = 1) => onAttack?.(px, pz, { ...STATS, atk: Math.round(STATS.atk * mul), crit: STATS.crit * crit, hitEl: MON_SKILLS[kind].el }, id), // hitEl: 스킬 속성 (피해 숫자 색)
     slow: (sec, msg) => onSlow?.(sec, msg),
     push: (x, z, d, msg) => onPush?.(x, z, d, msg),
     gy: (x, z) => groundY(x, z) - curveDrop(x, z),
@@ -1232,6 +1238,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
     kind,
     get hp() { return px === null || mon.state === 'gone' || mon.state === 'die' || mon.state === 'spawn' ? 0 : hp; }, // 남은 체력 (나무 그물로 잡을 수 있는지 볼 때 · 아직 자리를 안 잡았으면 0)
     get gone() { return mon.state === 'gone'; }, // 쓰러져 사라짐 (필드보스가 불러낸 졸개를 치울 때 봄)
+    get dying() { return mon.state === 'die'; }, // 쓰러지는 동작 중 (던전에서 동작이 끝날 때까지 기다렸다 치울 때 봄)
     // 재워도 되는지 (main 이 보이는 거리 밖 몬스터의 움직임을 아예 건너뛸 때 봄): 체력이 찬 채 제 길을 한가하게 도는 중.
     // 일정은 시계로 정해져 깨어나면 제 길로 종종걸음으로 돌아간다. 쫓기·도망·합동·나들이·스킬·맞는 중·맡은 몬스터는 끝까지 움직여야 해서 안 재운다
     get calm() { return px !== null && !owned && mode === 'route' && !angry && !self.duo && !trip && !skill?.active && !BUSY.has(mon.state) && hp >= STATS.hp; },
@@ -1242,7 +1249,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       if (px === null || mon.state === 'gone' || mon.state === 'die' || mon.state === 'spawn' || air > GUGU_HIGH) return null; // 높이 날고 있으면 안 닿음
       if (!hits(px, pz)) return null;
       if (!power) return { x: px, z: pz, y: 0.07 * S, dmg: 0 }; // 빗나감: 닿았지만 밀리지도 다치지도 않는다
-      return this.takeHit(ax, az, power * defCut(STATS.def) * (skill?.hurtMul(ax, az, byMe) ?? 1), byMe, push); // 스킬 중 피해 배수 (말린 고슴도치·사슴벌레 등) — 다른 화면엔 곱한 피해가 그대로 간다
+      return this.takeHit(ax, az, power * defCut(this.def) * (skill?.hurtMul(ax, az, byMe) ?? 1), byMe, push); // 스킬 중 피해 배수 (말린 고슴도치·사슴벌레 등) — 다른 화면엔 곱한 피해가 그대로 간다
     },
     id, // 모두의 화면에서 같은 몬스터를 가리키는 이름 (없으면 내 화면에서만 셈)
     // 다른 학생이 때린 피해를 그대로 받는다 (그 학생 화면에서 굴린 값이 서버를 거쳐 옴): 모두의 화면에서 체력이 같게
@@ -1322,6 +1329,31 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
     },
     // 움찔 (대검 묵직한 날): sec 초 동안 새 공격을 시작하지 못하고, 이미 휘두르는 중이면 닿는 순간이 그만큼 늦어진다
     // (공격 중에 맞아 'hit' 동작으로 끊기지 않을 때도 늦어지게. 다른 화면은 맡은 화면이 보낸 공격 횟수를 따라 그대로 늦게 본다)
+    // 지금 방어력 (화상이면 STATUS.burn.def 만큼 덜)
+    get def() { return STATS.def * (this.burning ? 1 - STATUS.burn.def : 1); },
+    // 화상: sec 초 동안 탄다 (이미 타는 중이면 더 긴 쪽). 피해는 건 화면이 burnHit 로 따로 넣는다
+    burn(sec) {
+      if (!(sec > 0) || px === null || mon.state === 'gone' || mon.state === 'die' || mon.state === 'spawn') return;
+      burnUntil = Math.max(burnUntil, performance.now() + sec * 1000);
+    },
+    get burning() { return performance.now() < burnUntil && mon.state !== 'gone' && mon.state !== 'die'; },
+    get burnLeft() { return Math.max(0, (burnUntil - performance.now()) / 1000); },
+    // 빙결: sec 초 동안 얼어붙는다 (이미 얼어 있으면 더 긴 쪽). 휘두르던 공격은 끊긴다
+    freeze(sec) {
+      if (!(sec > 0) || px === null || mon.state === 'gone' || mon.state === 'die' || mon.state === 'spawn') return;
+      freezeUntil = Math.max(freezeUntil, performance.now() + sec * 1000);
+      attackT = -1;
+      kx = kz = 0;
+    },
+    get frozen() { return performance.now() < freezeUntil && mon.state !== 'gone' && mon.state !== 'die'; },
+    // 화상 피해 한 번: 밀리지도 움찔하지도 않고 체력만 깎인다 (dmg 는 방어력까지 뺀 값). 쓰러지면 쓰러지는 동작
+    burnHit(dmg) {
+      if (px === null || mon.state === 'gone' || mon.state === 'die' || mon.state === 'spawn' || !(dmg > 0)) return null;
+      hp -= dmg;
+      sinceHit = 0;
+      if (hp <= 0) { attackT = -1; burnUntil = freezeUntil = 0; mon.play('die'); }
+      return { x: px, z: pz, y: 0.07 * S, dmg, kind, lv: STATS.lv, id, dead: hp <= 0 };
+    },
     stagger(sec) {
       if (!(sec > 0) || px === null || mon.state === 'gone' || mon.state === 'die') return;
       attackCool = Math.max(attackCool, sec);
@@ -1382,6 +1414,14 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       sinceHit += dt;
       let legs = 1; // 동작 빠르기 배수 (도망·쫓을 때 다리를 빨리 놀림)
       if (sinceHit > HP_RESET) hp = STATS.hp;
+      if (hp <= 0 && freezeUntil) freezeUntil = 0; // 쓰러지면 얼음이 풀린다 (쓰러지는 동작은 그대로)
+      if (performance.now() < freezeUntil && mon.state !== 'gone' && mon.state !== 'die') { // 빙결: 자리·자세를 그대로 멈춘다 (밀리지도, 걷지도, 공격하지도, 동작이 흐르지도 않음)
+        kx = kz = 0;
+        attackT = -1;
+        self.x = px; self.z = pz; self.h = heading;
+        mon.root.position.set(px, groundY(px, pz) - curveDrop(px, pz) + (FLY ? 0 : air), pz);
+        return;
+      }
 
       // 밀려나기: 처음엔 빠르게, 금방 멈춤
       px += kx * dt;
@@ -1420,7 +1460,9 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       // 나를 볼 수 있는지: 가까이 있고, 바라보는 쪽 앞에 있음 (뒤에서 다가가면 모른다)
       // 자는 중엔 눈을 감고 있어서 아주 가까이 와야(발소리) 깸
       const sees = me && (mon.state === 'sleep' ? near < WAKE_NEAR : near < SIGHT && Math.abs(wrap(Math.atan2(me.x - px, me.z - pz) - heading)) < VIEW);
-      if (busy || !me || trip) mode = 'route'; // 나들이 중엔 사람을 봐도 다녀와서 (깍깍이도 날아가는 동안은 안 덤빔)
+      alertLeft = Math.max(0, alertLeft - dt);
+      if (alertLeft > 0 && !busy && !trip && !angry) mode = 'alert'; // 은신한 학생에게 맞음: 누가 때렸는지 몰라 두리번 (그동안은 다른 학생도 노리지 않음)
+      else if (busy || !me || trip) mode = 'route'; // 나들이 중엔 사람을 봐도 다녀와서 (깍깍이도 날아가는 동안은 안 덤빔)
       // 방금 맞았으면(ANGRY_MEMORY 초 안) 멀리서 쏜 학생이라도 거리와 상관없이 쫓아감 (제 길에서 ANGRY_LEASH 넘게는 안 감)
       else if (hostile && ((angry && sinceHit < ANGRY_MEMORY) || (Math.hypot(me.x - tx, me.z - tz) < ZONE && (mode === 'chase' || mode === 'rage' || angry ? near < CHASE_LOSE : near < AGGRO_SIGHT)))) {
         if (!targeting) {
@@ -1482,7 +1524,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
         if (busy) { if (trip) stopTrip(); if (self.duo) endDuo(self.duo); } // 맞으면 나들이·합동 그만
         if (kind === 'gugu' && self.duo?.type === 'shoo' && self.duo.go && !self.duo.fled) shooed(self.duo); // 깍깍이가 덤빔
         // 나들이가 끝났는데(trip 없음) 'trip' 으로 남으면 runTrip 이 죽어 화면이 통째로 멈춘다 (따르는 화면은 위에서 mode 를 다시 정하지 않음)
-        mode = trip ? 'trip' : mode === 'trip' || (kind === 'gugu' && !angry) ? 'route' : mode; // 깍깍이는 나들이가 아니면 쫓기·화남 그대로 · 구구도 맞아서 화났으면 쫓아옴
+        mode = trip ? 'trip' : mode === 'trip' || (kind === 'gugu' && !angry && mode !== 'alert') ? 'route' : mode; // 깍깍이는 나들이가 아니면 쫓기·화남 그대로 · 구구도 맞아서 화났으면 쫓아옴
       } else if (self.duo) {
         if (!busy && (mode === 'route' || mode === 'duo')) mode = 'duo';
         else { endDuo(self.duo); if (mode === 'duo') mode = 'route'; }
@@ -1561,6 +1603,13 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       } else if (mon.state === 'attack' && mode !== 'duo' && mode !== 'trip') {
         // 공격하는 동안은 제자리에서 나를 바라봄
         if (me) heading += wrap(Math.atan2(me.x - px, me.z - pz) - heading) * Math.min(1, dt * 8);
+      } else if (mode === 'alert') {
+        // 경계: 멈춰 서서 고개를 이리저리 돌리며 두리번거리고 머리 위에 물음표 (누가 때렸는지 모른다)
+        if (mon.state === 'walk') mon.play('idle');
+        const c = performance.now() / 1000;
+        heading += Math.sin(c * 2.3 + px) * 2.2 * dt;
+        showQ(1, 0.145, c);
+        lastKey = s.key;
       } else if (mode === 'rage') {
         // 화가 나서 제자리에서 나를 째려보며 씩씩댐
         if (mon.state === 'walk') mon.play('idle');

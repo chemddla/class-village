@@ -1,6 +1,8 @@
 // 깊은 숲 몬스터 고유 스킬 (docs/숲_사냥터_설계.md 10장): 종류마다 하나. 화면(client/src/monsters/monskill.js)과 검사(monskill.check.js)가 같이 읽는다
 // 공통: 싸우는 중(쫓기·화남)에만, 싸움이 시작되고 SKILL_START 초 뒤부터 cool(±SKILL_JITTER)초마다. warn 초 동안 바닥 빨간 예고가 차오르고 다 차면 닿는다
 // mul: 아픔 (그 몬스터 atk 배수, 보스 큰 공격 1.2~1.8 보다 약하게) · 거리·크기는 m · 시간은 초
+// el: 스킬 속성 (shared/world.js ELEMENTS, 스킬 생김새에 맞춰). 학생은 속성이 없어 약점·반감은 없지만 그 속성 내성(abilitiesOf resist)만큼 덜 아프고, 맞으면 피해 숫자가 그 속성 색으로 뜬다
+//   몬스터 자기 속성과 다를 수 있다 (예: 풀 속성 나무자가 땅을 내려치면 땅, 부엉이의 한밤 급강하는 어둠)
 export const SKILL_START = 3;
 export const SKILL_JITTER = 1;
 export const SKILL_ELITE_COOL = 0.8; // 던전 정예는 쿨다운 ×0.8
@@ -8,15 +10,15 @@ export const SKILL_WARN = [1.0, 0.9, 0.8]; // 구역(어귀·골짜기·반딧�
 
 export const MON_SKILLS = {
   // 🌰 숲 어귀
-  dotori: { name: '도토리 세 발', icon: '🌰', warn: 1.0, cool: 7, mul: 1.0, range: [2.5, 7], n: 3, gap: 1.3, r: 0.9 }, // 학생 자리와 그 좌우 gap 에 원 n 개
-  gosum: { name: '가시 공', icon: '🦔', warn: 3.0, cool: 10, mul: 1.2, r: 2.2, hpBelow: 0.7, guard: 0.35, thorn: 0.5, thornR: 1.5 }, // 말린 warn 초: 받는 피해 ×guard · thornR 안에서 때리면 thorn 배 찔림 → 둘레 r 터뜨리기
-  beoseot: { name: '포자 구름', icon: '🍄', warn: 1.0, cool: 9, mul: 1.0, r: 2.0, cloud: 5, tick: 0.3, slow: 1.5 }, // 착지 둘레 r → 구름이 cloud 초 남아 1초마다 tick 배 + 느려짐
+  dotori: { name: '도토리 세 발', icon: '🌰', el: 'grass', warn: 1.0, cool: 7, mul: 1.0, range: [2.5, 7], n: 3, gap: 1.3, r: 0.9 }, // 학생 자리와 그 좌우 gap 에 원 n 개
+  gosum: { name: '가시 공', icon: '🦔', el: 'ground', warn: 3.0, cool: 10, mul: 1.2, r: 2.2, hpBelow: 0.7, guard: 0.35, thorn: 0.5, thornR: 1.5 }, // 말린 warn 초: 받는 피해 ×guard · thornR 안에서 때리면 thorn 배 찔림 → 둘레 r 터뜨리기
+  beoseot: { name: '포자 구름', icon: '🍄', el: 'grass', warn: 1.0, cool: 9, mul: 1.0, r: 2.0, cloud: 5, tick: 0.3, slow: 1.5 }, // 착지 둘레 r → 구름이 cloud 초 남아 1초마다 tick 배 + 느려짐
   // 🍄 이끼 골짜기
-  ikki: { name: '한 자 내려치기', icon: '📏', warn: 0.9, cool: 7, mul: 1.5, range: 4, len: 4.0, halfW: 0.5, stuck: 1.0 }, // 앞으로 직선 len · 반폭 halfW → stuck 초 박힘
-  gaeguri: { name: '쭉 혓바닥', icon: '🐸', warn: 0.9, cool: 8, mul: 0.8, range: 5.5, len: 5.5, halfW: 0.35, pullTo: 1.0 }, // 가는 직선 → 맞으면 개구리 앞 pullTo m 까지 끌려와 바로 덮치기
-  bueong: { name: '한밤 급강하', icon: '🦉', warn: 0.9, follow: 1.2, cool: 10, mul: 1.5, critMul: 2, range: 3, r: 1.4, high: 1.6, dizzy: 1.2 }, // follow 초 동안 그림자가 따라옴(날아 있어 안 맞음) → 멈추고 warn 초 → 내리꽂기 → dizzy 초 어질어질
+  ikki: { name: '한 자 내려치기', icon: '📏', el: 'ground', warn: 0.9, cool: 7, mul: 1.5, range: 4, len: 4.0, halfW: 0.5, stuck: 1.0 }, // 앞으로 직선 len · 반폭 halfW → stuck 초 박힘
+  gaeguri: { name: '쭉 혓바닥', icon: '🐸', el: 'water', warn: 0.9, cool: 8, mul: 0.8, range: 5.5, len: 5.5, halfW: 0.35, pullTo: 1.0 }, // 가는 직선 → 맞으면 개구리 앞 pullTo m 까지 끌려와 바로 덮치기
+  bueong: { name: '한밤 급강하', icon: '🦉', el: 'dark', warn: 0.9, follow: 1.2, cool: 10, mul: 1.5, critMul: 2, range: 3, r: 1.4, high: 1.6, dizzy: 1.2 }, // follow 초 동안 그림자가 따라옴(날아 있어 안 맞음) → 멈추고 warn 초 → 내리꽂기 → dizzy 초 어질어질
   // ✨ 반딧불 숲속
-  bandi: { name: '찌릿 번개 고리', icon: '✨', warn: 0.8, cool: 8, mul: 1.3, inner: 1.0, r: 3.2, slow: 1.5, dim: 1.5 }, // 띠(inner ~ r)만 아픔, 바짝 붙으면 안전 → dim 초 동안 회피 0
-  saseum: { name: '집어 던지기', icon: '🪲', warn: 0.8, cool: 9, mul: 1.4, range: 2.4, r: 2.4, half: 0.87, toss: 3.5, back: 1.5, backArc: 1.05 }, // 앞 부채꼴(반각 half) → 옆으로 toss m 던짐 · 예고 중 등(±backArc)을 때리면 back 배
-  neukdae: { name: '둘이서 몰이', icon: '🐺', warn: 0.8, cool: 11, soloCool: 8, mul: 1.3, range: 6, len: 7, halfW: 0.6, run: 0.35, mate: 0.25, pant: 1.0, mateR: 5 }, // 짝과 함께 학생 자리를 지나 len m 달려듦 (짝은 mate 초 늦게) → pant 초 헐떡임
+  bandi: { name: '찌릿 번개 고리', icon: '✨', el: 'electric', warn: 0.8, cool: 8, mul: 1.3, inner: 1.0, r: 3.2, slow: 1.5, dim: 1.5 }, // 띠(inner ~ r)만 아픔, 바짝 붙으면 안전 → dim 초 동안 회피 0
+  saseum: { name: '집어 던지기', icon: '🪲', el: 'ground', warn: 0.8, cool: 9, mul: 1.4, range: 2.4, r: 2.4, half: 0.87, toss: 3.5, back: 1.5, backArc: 1.05 }, // 앞 부채꼴(반각 half) → 옆으로 toss m 던짐 · 예고 중 등(±backArc)을 때리면 back 배
+  neukdae: { name: '둘이서 몰이', icon: '🐺', el: 'neutral', warn: 0.8, cool: 11, soloCool: 8, mul: 1.3, range: 6, len: 7, halfW: 0.6, run: 0.35, mate: 0.25, pant: 1.0, mateR: 5 }, // 짝과 함께 학생 자리를 지나 len m 달려듦 (짝은 mate 초 늦게) → pant 초 헐떡임
 };

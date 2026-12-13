@@ -203,6 +203,38 @@ console.log('world.check (스텟): ok');
   for (const [k, m] of Object.entries(M)) assert.ok(ELEMENTS[m.el], `${k} 속성`);
   console.log('world.check (속성): ok');
 }
+// 속성 내성: Lv1 은 0, 레벨마다 직업 res 만큼 무속성 빼고 모든 속성에, 무속성 공격은 그대로, 한도 RESIST_MAX
+{
+  const { abilitiesOf, statsOf, resistCut, RESIST_MAX, ELEMENTS } = await import('./world.js');
+  const at = (lv, job) => abilitiesOf(statsOf(lv, job), lv, job);
+  const one = at(1, '');
+  assert.deepEqual(Object.keys(one.resist).sort(), Object.keys(ELEMENTS).filter((e) => e !== 'neutral').sort());
+  for (const v of Object.values(one.resist)) assert.equal(v, 0);
+  const mage = at(30, 'mage');
+  assert.ok(Math.abs(mage.resist.fire - 0.145) < 1e-9, `마법사 Lv30 불 내성 ${mage.resist.fire}`);
+  assert.ok(mage.resist.fire > at(30, 'warrior').resist.fire, '마법사가 전사보다 내성이 높다');
+  assert.ok(Math.abs(resistCut(mage.resist, 'fire') - 0.855) < 1e-9);
+  assert.equal(resistCut(mage.resist, 'neutral'), 1); assert.equal(resistCut(mage.resist), 1);
+  assert.equal(resistCut({ fire: 0.9 }, 'fire'), 1 - RESIST_MAX);
+  assert.equal(resistCut(undefined, 'fire'), 1);
+  console.log('world.check (속성 내성): ok');
+}
+// 속성 공격력: Lv1 은 0, 레벨마다 직업 eatk 만큼 무속성 빼고 모든 속성에, 무속성 공격은 그대로, 한도 ELEM_ATK_MAX
+{
+  const { abilitiesOf, statsOf, elemAtkMult, ELEM_ATK_MAX, ELEMENTS } = await import('./world.js');
+  const at = (lv, job) => abilitiesOf(statsOf(lv, job), lv, job);
+  const one = at(1, '');
+  assert.deepEqual(Object.keys(one.elemAtk).sort(), Object.keys(ELEMENTS).filter((e) => e !== 'neutral').sort());
+  for (const v of Object.values(one.elemAtk)) assert.equal(v, 0);
+  const mage = at(30, 'mage');
+  assert.ok(Math.abs(mage.elemAtk.fire - 0.145) < 1e-9, `마법사 Lv30 불 공격력 ${mage.elemAtk.fire}`);
+  assert.ok(mage.elemAtk.fire > at(30, 'warrior').elemAtk.fire, '마법사가 전사보다 속성 공격력이 높다');
+  assert.ok(Math.abs(elemAtkMult(mage.elemAtk, 'fire') - 1.145) < 1e-9);
+  assert.equal(elemAtkMult(mage.elemAtk, 'neutral'), 1); assert.equal(elemAtkMult(mage.elemAtk), 1);
+  assert.equal(elemAtkMult({ fire: 3 }, 'fire'), 1 + ELEM_ATK_MAX);
+  assert.equal(elemAtkMult(undefined, 'fire'), 1);
+  console.log('world.check (속성 공격력): ok');
+}
 
 // 질풍베기: 다 달린 자리에서 지나온 길(뒤로 4.5m)과 앞 0.9m, 옆 0.8m 안만 맞는다
 import { inGale, SKILLS as SK, ANIM as AN } from './world.js';

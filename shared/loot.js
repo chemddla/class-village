@@ -9,7 +9,7 @@ export const LOOT = [
   { id: 'loot_pigeon', mon: 'gugu', name: '구구 깃털', mat: 'feather', icon: '🪶', color: 0xa5acb9, use: '활 깃 · 마을회관 장식' },
   { id: 'loot_sparrow', mon: 'jjaek', name: '짹짹이 깃털', mat: 'feather', icon: '🪶', color: 0x9b6a42, use: '활 깃 · 마을회관 장식' },
   { id: 'loot_magpie', mon: 'kkakkak', name: '까치 깃털', mat: 'feather', icon: '🪶', color: 0x2a4a8a, use: '활 깃 · 마을회관 장식' },
-  { id: 'loot_lead', mon: 'mongdang', name: '연필심 조각', mat: 'lead', icon: '✏️', color: 0x4a4a52, use: '나무 단검 날 · 마을 게시판' },
+  { id: 'loot_lead', mon: 'mongdang', name: '연필심 조각', mat: 'lead', icon: '✏️', color: 0x4a4a52, use: '단검 날 · 마을 게시판' },
   { id: 'loot_spring', mon: 'ttok', name: '볼펜 용수철', mat: 'spring', icon: '🌀', color: 0xc9ccd3, use: '낚싯대 릴 · 가구 공방' },
   { id: 'loot_crayon', mon: 'kkreyong', name: '크레파스 가루', mat: 'crayon', icon: '🖍️', color: 0x5b8ff0, use: '나무 지팡이 · 꽃집 칠하기' },
   { id: 'loot_eraser', mon: 'banjjok', name: '지우개 조각', mat: 'eraser', icon: '🧽', color: 0xf6f3ec, use: '목검 손잡이 · 가구 공방' },
