@@ -197,10 +197,15 @@ export const displayNear = (x, z, reach = 1.1) => {
   DISPLAYS.forEach(([mx, mz], i) => { const d = Math.hypot(x - mx, z - mz); if (d < bd) { bd = d; best = i; } });
   return best;
 };
+// 소품샵: 앞 왼쪽(문 왼편)의 유리 진열대. 안경·선글라스·머리 소품을 늘 판다 (shared/clothes.js ACC_ITEMS)
+export const ACC_SHOP = { x: 27.3, z: -307.4, w: 1.5, d: 0.62 };
+// 진열대 가장자리에서 reach(m) 안인가 (상자 둘레까지 거리)
+export const accShopNear = (x, z, reach = 0.8) => Math.hypot(Math.max(0, Math.abs(x - ACC_SHOP.x) - ACC_SHOP.w / 2), Math.max(0, Math.abs(z - ACC_SHOP.z) - ACC_SHOP.d / 2)) < reach;
 export function clothesBlocked(x, z, r = 0.3) {
   const R = CLOTHES_ROOM;
   if (Math.abs(x - R.x) > R.w / 2 - r - 0.1 || Math.abs(z - R.z) > R.d / 2 - r - 0.1) return true;
   if (MANNEQUINS.some(([mx, mz]) => Math.hypot(x - mx, z - mz) < MANNEQUIN_R + r)) return true;
+  if (accShopNear(x, z, r)) return true; // 소품샵 진열대
   return Math.abs(x - FITTING.x0) < 0.06 + r && z < FITTING.z1 - 0.05; // 피팅룸 왼쪽 칸막이
 }
 // 들어가는 가게 (미용실·옷가게): 마을 터 id → 방 번호 · 안 문 앞 · 바깥 문 앞 · 막힌 곳

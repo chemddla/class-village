@@ -1,6 +1,6 @@
 // 테스트 서버 전용 외형 꾸미기 창: 고른 값만 담은 look 객체를 onChange 로 넘긴다
-// 머리·눈·코·입은 여기 없다: 미용실 의자에서 머리 하기로 한꺼번에 바뀐다 (salon.js)
-import { COLORS, LOOK_BASES, LOOK_OUTFITS } from '../../shared/world.js';
+// 남자·여자와 머리·눈·코·입은 여기 없다: 미용실 의자에서 머리 하기로 한꺼번에 바뀐다 (salon.js)
+import { COLORS, LOOK_OUTFITS } from '../../shared/world.js';
 import { OUTFITS, HATS, SHOE_STYLES } from './villager/villager.js';
 import { lookFor } from './character.js';
 
@@ -9,7 +9,6 @@ const SKINS = ['#ffe2cc', '#ffd3b4', '#e3ad84', '#a8714f'];
 const SHOE_COLORS = ['#e2574c', '#f2d04b', '#4f9a5a', '#7ac8ff', '#8a6fd1', '#f28aa0', '#f7f4ec', '#2b2b33', '#8a5a3c'];
 const BOTTOMS = { shorts: '반바지', pants: '긴바지', skirt: '치마' };
 const BOTTOM_COLORS = ['#3f5f8f', '#2b2b33', '#6b4a35', '#c9b48a', '#4f6b45', '#8a8f99', '#fff3dc', '#f28aa0', '#e2574c'];
-const BASE_LABEL ={ boy: '남자', girl: '여자' };
 const TOGGLES = { glasses: '안경', crown: '왕관', backpack: '가방' };
 
 export function createLookEditor({ panel, button, getColor, onChange }) {
@@ -33,8 +32,6 @@ export function createLookEditor({ panel, button, getColor, onChange }) {
   };
   const cur = () => lookFor(getColor(), look);
 
-  const bases = row('체형');
-  for (const k of LOOK_BASES) add(bases, { label: BASE_LABEL[k], patch: { base: k }, isOn: () => (look.base ?? null) === k });
   // 상의: 모양과 색
   const fit = row('상의');
   for (const [k, f] of Object.entries(OUTFITS)) if (LOOK_OUTFITS.includes(k)) add(fit, { label: f.label, patch: { outfit: k }, isOn: () => (cur().outfit ?? 'tee') === k });

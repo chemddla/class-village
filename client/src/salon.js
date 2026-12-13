@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SALON_ROOM, SALON_CHAIRS, SALON_SHELF } from '../../shared/house.js';
 import { paint, vertexColorToon, addOutline } from './materials.js';
-import { SALON_QUIZ, SALON_PRICE } from '../../shared/world.js';
-import { HAIRSTYLES } from './villager/villager.js';
+import { SALON_QUIZ, SALON_PRICE, SALON_PICK_PRICE, SALON_COLORS, salonHairs, LOOK_EYES, LOOK_NOSES, LOOK_MOUTHS, LOOK_BLUSHES } from '../../shared/world.js';
+import { HAIRSTYLES, NOSE_STYLES } from './villager/villager.js';
+import { EYE_STYLES, MOUTH_STYLES, BLUSH_STYLES } from './villager/textures.js';
 
 const box = (w, h, d, x, y, z, color) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color);
 const cyl = (r, h, x, y, z, color, r2 = r, seg = 12) => paint(new THREE.CylinderGeometry(r2, r, h, seg).translate(x, y, z), color);
@@ -89,36 +90,81 @@ export function createSalonView(scene) {
 
 // ── 머리 하기 (미용실 창 맨 위): 질문에 하나씩 답하고 → 돈을 내면 서버가 머리를 정해 salonDone 으로 알린다 ──
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-export function createSalonQuiz(el, { send, money }) {
+const dot = (c) => `<span class="salon-dot" style="background:${esc(String(c).includes('/') ? `linear-gradient(${c.split('/').join(',')})` : c)}"></span>`;
+const FACE = [['eyeStyle', '👀 눈', LOOK_EYES, EYE_STYLES], ['noseStyle', '👃 코', LOOK_NOSES, NOSE_STYLES], ['mouthStyle', '👄 입', LOOK_MOUTHS, MOUTH_STYLES], ['blushStyle', '🌸 볼터치', LOOK_BLUSHES, BLUSH_STYLES]];
+// 순서: 남자·여자 → 얼굴(눈·코·입·볼터치) 직접 고르기 → 머리: 질문 답하고 무작위 (SALON_PRICE) 또는 직접 고르기 (SALON_PICK_PRICE)
+// current(): 지금 내 모습 (base·눈·코·입 기본값) · preview(patch | null): 고르는 동안 내 캐릭터에 미리 입혀 보기 (null = 원래대로)
+export function createSalonQuiz(el, { send, money, current, preview }) {
+  let step = 'base';
+  let base = null;
+  let face = {};
   let answers = [];
+  let pick = { hair: null, hairColor: null };
   let result = null;
   let waiting = false;
-  let free = false; // 돈 내고 한 다음 한 번은 공짜로 다시 (서버가 salonDone 의 free 로 알려 준다)
+  let free = false; // 무작위 머리를 돈 내고 한 다음 한 번은 공짜로 다시 (서버가 salonDone 의 free 로 알려 준다)
+  const show = () => preview({ base, ...face, ...(step === 'pick' && pick.hair ? { hair: pick.hair } : {}), ...(step === 'pick' && pick.hairColor ? { hairColor: pick.hairColor } : {}) });
+  const order = (extra) => { waiting = true; send('salonHair', { base, face, ...extra }); render(); setTimeout(() => { waiting = false; render(); }, 1500); };
   function render() {
-    const head = `<p class="inv-help">✂️ <b>머리 하기 · ${SALON_PRICE} C</b><br>질문에 답하면 어울리는 머리와 얼굴(눈·코·입)로 싹 바꿔 줘요. 어떻게 바뀔지는 해 봐야 알아요!</p>`;
-    let h = head;
-    if (result) {
-      h += `<p class="salon-done">🎉 새 머리: <b>${esc(HAIRSTYLES[result.hair]?.label ?? result.hair)}</b> <span class="salon-dot" style="background:${esc(String(result.hairColor).includes('/') ? `linear-gradient(${result.hairColor.split('/').join(',')})` : result.hairColor)}"></span><br>👀 얼굴도 새로 바뀌었어요</p>`
-        + `<div class="look-row"><button type="button" data-again="1">${free ? '🎁 마음에 안 들면 다시 하기 (1번 무료)' : `다시 하기 (${SALON_PRICE} C)`}</button></div>`;
-    } else if (answers.length < SALON_QUIZ.length) {
+    let h = `<p class="inv-help">✂️ <b>머리 하기</b> · 무작위 ${free ? '<b>무료 1번</b>' : `${SALON_PRICE} C`} · 직접 고르기 ${SALON_PICK_PRICE} C</p>`;
+    const poor = (n) => money() < n;
+    if (waiting) h += '<p class="salon-q">✂️ 싹둑싹둑… 두근두근…</p>';
+    else if (result) {
+      h += (result.faceOnly ? '<p class="salon-done">🎉 얼굴만 바꿨어요</p>' : `<p class="salon-done">🎉 새 머리: <b>${esc(HAIRSTYLES[result.hair]?.label ?? result.hair)}</b> ${dot(result.hairColor)}</p>`)
+        + `<div class="look-row">${free ? `<button type="button" data-redo="1">🎁 마음에 안 들면 다시 하기 (1번 무료)</button>` : ''}<button type="button" data-step="base">처음부터</button></div>`;
+    } else if (step === 'base') {
+      h += '<p class="salon-q">남자인가요, 여자인가요?</p><div class="look-row">'
+        + [['boy', '👦 남자'], ['girl', '👧 여자']].map(([k, t]) => `<button type="button" data-base="${k}">${t}</button>`).join('') + '</div>';
+    } else if (step === 'face') {
+      h += '<p class="salon-q">얼굴을 골라 주세요</p>';
+      for (const [k, t, list, styles] of FACE) {
+        h += `<p class="inv-help">${t}</p><div class="look-row">${list.map((v) => `<button type="button" class="${face[k] === v ? 'on' : ''}" data-face="${k}" data-v="${v}">${esc(styles[v]?.label ?? v)}</button>`).join('')}</div>`;
+      }
+      h += '<p class="salon-q">머리는 어떻게 할까요?</p><div class="look-row">'
+        + `<button type="button" data-step="quiz" ${!free && poor(SALON_PRICE) ? 'disabled' : ''}>🎲 맡기기 (${free ? '무료' : `${SALON_PRICE} C`})</button>`
+        + `<button type="button" data-step="pick" ${poor(SALON_PICK_PRICE) ? 'disabled' : ''}>💇 직접 고르기 (${SALON_PICK_PRICE} C)</button>`
+        + '<button type="button" data-step="base">뒤로</button></div>'
+        + '<div class="look-row"><button type="button" data-faceonly="1">🙂 머리는 그대로, 얼굴만 바꾸기 (무료)</button></div>';
+    } else if (step === 'quiz' && answers.length < SALON_QUIZ.length) {
       const q = SALON_QUIZ[answers.length];
       h += `<p class="salon-q">Q${answers.length + 1}. ${esc(q.q)}</p><div class="look-row">${q.a.map((a, i) => `<button type="button" data-a="${i}">${esc(a)}</button>`).join('')}</div>`;
-    } else if (waiting) {
-      h += '<p class="salon-q">✂️ 싹둑싹둑… 두근두근…</p>';
-    } else {
-      const poor = !free && money() < SALON_PRICE;
+    } else if (step === 'quiz') {
+      const no = !free && poor(SALON_PRICE);
       h += `<p class="salon-q">${answers.map((a, i) => esc(SALON_QUIZ[i].a[a])).join(' · ')}</p>`
-        + `<div class="look-row"><button type="button" data-go="1" ${poor || waiting ? 'disabled' : ''}>✂️ 머리 하기 (${free ? '무료' : `${SALON_PRICE} C`})</button><button type="button" data-again="1">다시 고르기</button></div>`
-        + (poor ? `<p class="inv-help">돈이 ${SALON_PRICE} C 있어야 해요</p>` : '');
+        + `<div class="look-row"><button type="button" data-go="1" ${no ? 'disabled' : ''}>✂️ 머리 하기 (${free ? '무료' : `${SALON_PRICE} C`})</button><button type="button" data-step="face">뒤로</button></div>`
+        + (no ? `<p class="inv-help">돈이 ${SALON_PRICE} C 있어야 해요</p>` : '');
+    } else if (step === 'pick') {
+      h += `<p class="inv-help">💇 머리 모양</p><div class="look-row">${salonHairs(base).map((v) => `<button type="button" class="${pick.hair === v ? 'on' : ''}" data-hair="${v}">${esc(HAIRSTYLES[v]?.label ?? v)}</button>`).join('')}</div>`
+        + `<p class="inv-help">🎨 머리색</p><div class="look-row">${SALON_COLORS.map((c) => `<button type="button" class="${pick.hairColor === c ? 'on' : ''}" data-color="${esc(c)}">${dot(c)}</button>`).join('')}</div>`
+        + `<div class="look-row"><button type="button" data-pick="1" ${!pick.hair || !pick.hairColor || poor(SALON_PICK_PRICE) ? 'disabled' : ''}>✂️ 이 머리로 하기 (${SALON_PICK_PRICE} C)</button><button type="button" data-step="face">뒤로</button></div>`
+        + (poor(SALON_PICK_PRICE) ? `<p class="inv-help">돈이 ${SALON_PICK_PRICE} C 있어야 해요</p>` : '');
     }
     el.innerHTML = h;
-    for (const b of el.querySelectorAll('button[data-a]')) b.onclick = () => { answers.push(Number(b.dataset.a)); render(); };
-    el.querySelector('button[data-again]')?.addEventListener('click', () => { answers = []; result = null; render(); });
-    el.querySelector('button[data-go]')?.addEventListener('click', () => { waiting = true; send('salonHair', answers); render(); setTimeout(() => { waiting = false; render(); }, 1500); });
+    const on = (sel, fn) => { for (const b of el.querySelectorAll(sel)) b.onclick = () => fn(b.dataset); };
+    on('button[data-base]', (d) => {
+      base = d.base;
+      const c = current();
+      face = Object.fromEntries(FACE.map(([k, , list]) => [k, list.includes(c[k]) ? c[k] : list[0]]));
+      step = 'face'; show(); render();
+    });
+    on('button[data-face]', (d) => { face = { ...face, [d.face]: d.v }; show(); render(); });
+    on('button[data-step]', (d) => {
+      step = d.step; answers = []; result = null;
+      if (step === 'pick') { const c = current(); pick = { hair: salonHairs(base).includes(c.hair) ? c.hair : null, hairColor: SALON_COLORS.includes(c.hairColor) ? c.hairColor : null }; }
+      if (step === 'base') { base = null; face = {}; preview(null); } else show();
+      render();
+    });
+    on('button[data-a]', (d) => { answers.push(Number(d.a)); render(); });
+    on('button[data-go]', () => order({ answers }));
+    on('button[data-hair]', (d) => { pick.hair = d.hair; show(); render(); });
+    on('button[data-color]', (d) => { pick.hairColor = d.color; show(); render(); });
+    on('button[data-pick]', () => order({ hair: pick.hair, hairColor: pick.hairColor }));
+    on('button[data-faceonly]', () => order({ faceOnly: true }));
+    on('button[data-redo]', () => { result = null; step = 'quiz'; answers = []; render(); });
   }
   render();
   return {
-    reset() { answers = []; result = null; waiting = false; render(); },
+    reset() { step = 'base'; base = null; face = {}; answers = []; result = null; waiting = false; render(); },
     done(got) { result = got; free = !!got.free; waiting = false; render(); },
     refresh: render,
   };
