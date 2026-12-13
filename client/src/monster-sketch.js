@@ -6103,6 +6103,8 @@ const SETS = {
   guguHaak: { list: guguHaak.map(pigeonLine), title: '구구·하악냥 어울림 시안', link: '?set=guguHaak', spacing: 0.9 }, // 둘이 같이 뛰노는 자리가 넓어 띄워 놓음
   jjaek: { list: jjaek.map(pigeonLine), title: '짹짹이 시안', link: '?set=jjaek', cols: 5 },
   jjaekWith: { list: jjaekWith.map(pigeonLine), title: '짹짹이 어울림 시안', link: '?set=jjaekWith', cols: 4, scale: 1.3, spacing: 1.15, rowGap: 1.25, dist: 5.2 }, // 상대가 달리고 날아다녀 작게·넓게 두 줄 (하악냥이 쫓는 원이 옆 장면에 안 들어가게) (하나씩 크게 보려면 &only=이름)
+  beoseot: { list: forestRow(createBeoseot, BEOSEOT_MOTIONS, 'spore'), title: '버섯 지우개 점검 시안', link: '?set=beoseot', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // Lv22 버섯 지우개
+  ikki: { list: forestRow(createIkki, IKKI_MOTIONS, 'measure'), title: '이끼 나무자 점검 시안', link: '?set=ikki', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // Lv26 이끼 나무자 (이끼 골짜기)
   dotori: { list: forestRow(createDotori, DOTORI_MOTIONS, 'nibble'), title: '도토리 다람쥐 점검 시안', link: '?set=dotori', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 깊은 숲 몬스터 하나씩 점검: Lv20 도토리 다람쥐 동작 8개를 두 줄로 크게
   gosum: { list: forestRow(createGosum, GOSUM_MOTIONS, 'curl'), title: '가시 고슴도치 점검 시안', link: '?set=gosum', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 깊은 숲 몬스터 하나씩 점검: Lv21 가시 고슴도치
   forest: { list: forest, title: '숲 어귀 몬스터 시안', link: '?set=forest', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 도토리 다람쥐 · 가시 고슴도치 · 버섯 지우개 (한 줄에 한 종류)
@@ -6129,6 +6131,8 @@ const HUNTS = [
     ['철필통대장 (필드보스)', ['chul']],
     ['애기곰 (애기곰의 숲길 던전)', ['aegom', 'aegomPot']],
   ]],
+    ['버섯 지우개', ['beoseot']],
+    ['이끼 나무자', ['ikki']],
   ['깊은 숲', [
     ['도토리 다람쥐', ['dotori']],
     ['가시 고슴도치', ['gosum']],
