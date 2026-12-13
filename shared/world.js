@@ -48,13 +48,13 @@ export const ANIM = {
   BOW_AIR: 39, BOW_SLAM: 40, BOW_BACK: 41, // 활 점프 공격(대각선 아래로) · 더블 점프 공격 · 달리기 공격(뒤돌아 쏘기)
   STAFF_CAST: 42, // 마법 지팡이: 앞으로 찔러 마법 에너지 볼 날리기
   HURT: 43, ANGRY: 44, // 맞아서 아파함 (질끈 감은 눈) · 자꾸 맞으면 발을 동동 구르며 화냄
-  DAGGER1: 45, DAGGER2: 46, DAGGER3: 47, DAGGER4: 48, // 나무 단검(역수): 가로 베기 · 되베기 · 내려찍기 · 3타에 이어 치는 1타
-  DAGGER_AIR: 49, DAGGER_SLAM: 50, DAGGER_DASH: 51, // 나무 단검 점프 베기 · 더블 점프 뒤 앞 아래로 내려가며 베기 · 숙여 달려들며 베기
-  DAGGER_AIR2: 52, // 나무 단검 점프 공격 2타 (팔꿈치를 펴며 되베기)
-  DAGGER5: 53, // 나무 단검 4타: 내려찍은 자세에서 그대로 올려 베기 (DAGGER4 는 4타에 이어 치는 1타)
-  DAGGER_DASH2: 54, // 나무 단검 대시 공격 2타 (팔꿈치를 펴며 되베기)
+  DAGGER1: 45, DAGGER2: 46, DAGGER3: 47, DAGGER4: 48, // 단검(역수): 가로 베기 · 되베기 · 내려찍기 · 3타에 이어 치는 1타
+  DAGGER_AIR: 49, DAGGER_SLAM: 50, DAGGER_DASH: 51, // 단검 점프 베기 · 더블 점프 뒤 앞 아래로 내려가며 베기 · 숙여 달려들며 베기
+  DAGGER_AIR2: 52, // 단검 점프 공격 2타 (팔꿈치를 펴며 되베기)
+  DAGGER5: 53, // 단검 4타: 내려찍은 자세에서 그대로 올려 베기 (DAGGER4 는 4타에 이어 치는 1타)
+  DAGGER_DASH2: 54, // 단검 대시 공격 2타 (팔꿈치를 펴며 되베기)
   STAFF_CHARGE: 55, STAFF_FIRE: 56, STAFF_BIG: 57, // 마법 지팡이: 꾹 눌러 기 모으기 · 다 모으기 전에 떼어 보통 볼 쏘기 · 다 모아 큰 볼 쏘기
-  STRIKE_CLUB: 58, STRIKE_SWORD: 59, STRIKE_DAGGER: 60, // 강타 스킬: 몽둥이 · 목검 · 나무 단검 (기본 공격 한 타를 더 크고 세게: 몽둥이·단검은 마지막 타, 목검은 2타 사선 베기)
+  STRIKE_CLUB: 58, STRIKE_SWORD: 59, STRIKE_DAGGER: 60, // 강타 스킬: 몽둥이 · 목검 · 단검 (기본 공격 한 타를 더 크고 세게: 몽둥이·단검은 마지막 타, 목검은 2타 사선 베기)
   STRIKE_BOW: 61, STRIKE_BOW_SHOT: 62, // 강타 스킬 · 활: A를 누르고 있는 동안 시위를 끝까지 당긴 채 기를 모으고, 떼면 쏜다 (화살이 하나를 꿰뚫고 다음 것까지 맞힌다)
   STRIKE_STAFF: 63, // 강타 스킬 · 지팡이: A를 누르고 있는 동안 제자리에서 눈을 감고 기를 모아 마나를 빠르게 채운다
   DIG: 64, // 삽질: 삽을 들어 앞 땅에 꽂았다가 흙을 떠서 옆으로 (구덩이 파기)
@@ -73,6 +73,19 @@ export const ANIM = {
   CROUCH: 79, CROUCH_WALK: 80, // 활쏘기 대결 앉기 (Ctrl 을 꾹): 한쪽 무릎 꿇기 · 쪼그려 걷기 (몸이 낮아져 엄폐물 뒤에 숨는다. 맞는 곳도 그린 몸 그대로 낮아진다)
   GALE: 87, // 질풍베기 (도적 Lv 20 스킬): 몸을 낮춰 앞으로 쏜살같이 내달리며 단검으로 베고 지나간다 (몬스터를 뚫고 지나간다)
   FIREBALL: 86, // 파이어볼 (마법사 Lv 20 스킬): 지팡이를 들어 화염 구체를 모았다가 찔러 날린다
+  ROGUE5: 133, ROGUE6: 134, ROGUE7: 135, ROGUE8: 136, // 로그 단도 5~8타: X자 대각선 베기 두 번 · 난도질 · 짧은 질풍베기 (단검 4타에서 이어진다)
+  NINJA_JUMP2: 142, NINJA_FLIP: 143, // 닌자 트리플 점프: 공중에서 한 번 더 도약 · 그다음 공중제비
+  NINJA_DIVE: 144, // 닌자 트리플 점프 공격: 방향키 쪽 아래로 빠르게 내리꽂으며 왼손 단도로 베고 착지
+  KNIFE1: 149, KNIFE2: 150, KNIFE3: 151, // 어쌔신 나무 나이프 찌르기 1~3타 (사시미칼처럼 바로 쥐고 쑤신다)
+  KNIFE_SLIP: 152, // 어쌔신 그림자 걸음: 대시·점프·더블 점프 공격 대신 앞쪽 몬스터 등 뒤로 스르륵 미끄러져 간다 (공격은 없음)
+  KNIFE_SHADOW: 153, // 섀도 스텝 (어쌔신 2차 액티브): 가장 강한 몬스터 등 뒤로 미끄러져 가 찌르고(1타) 뽑는다(2타)
+  NINJA_STEALTH: 148, // 은신 (닌자 2차 액티브): 두 손가락을 모아 인을 맺고 연기 속에 몸이 흐려진다
+  NINJA_STEP: 147, // 닌자 회피: 구르기 대신 순식간에 앞으로 미끄러지듯 내달린다
+  STAR_AIR: 145, STAR_AIR2: 146, // 닌자 점프·2단 도약 공격: 공중에서 앞 아래로 표창을 던진다
+  NINJA_DASH: 141, // 닌자 대시 공격: 허리의 단도를 뽑아 질풍베기처럼 짧게 내달리며 몬스터를 뚫고 벤다
+  STAR1: 138, STAR2: 139, STAR3: 140, // 닌자 표창 던지기 (오른손): 옆으로 채기 · 귀 옆에서 비스듬히 · 머리 위에서 세게
+  ROGUE_GALE: 137, // 어썰트 (로그 2차 액티브): 날끝을 앞으로 겨눴다가 찌르며 내달려 뚫고 지나간다
+  ROGUE_HASTE: 132, // 쾌속 (로그 2차 액티브): 단검을 휙 돌려 쥐고 몸을 낮췄다 일어나며 바람을 두른다
   CHAIN_LIGHTNING: 131, // 체인 라이트닝 (전격술사 2차 액티브): 두 손 사이에 전기를 모았다가 팔을 뻗어, 앞 몬스터와 둘레 몬스터들을 잇는 번개를 날린다
   STORM_ZAP: 130, // 전격술사 기본 공격: 팔을 앞으로 뻗어 손끝에서 대상까지 이어지는 번개를 내뿜는다 (꾹 누르는 동안 계속)
   ICE_ARROW: 129, // 아이스 애로우 (빙결술사 2차 액티브): 책을 받친 채 오른손에 기를 모았다가 큰 얼음 화살을 쭉 뻗어 쏜다
@@ -94,7 +107,7 @@ export const ANIM = {
 };
 export const ANIM_MAX = Math.max(...Object.values(ANIM));
 // 손에 드는 도구 (번호로 주고받음). 맨손은 채집
-export const TOOLS = ['none', 'axe', 'rod', 'club', 'woodSword', 'bow', 'net', 'staff', 'dagger', 'shovel', 'pickaxe', 'can', 'slingshot', 'knightSword', 'twinSword', 'greatSword', 'longBow', 'crossbow', 'flameStaff', 'frostBook', 'stormBand']; // stormBand: 번개 팔찌(전격술사 2차 무기, 두 손목) · frostBook: 서리 마법책(빙결술사) · flameStaff: 불꽃 스태프(화염술사) · slingshot: 새총(선물 풍선 맞히기), can: 물뿌리개, net: 잠자리채(+ 왼손 채집통), dagger: 나무 단검, shovel: 삽, pickaxe: 곡괭이
+export const TOOLS = ['none', 'axe', 'rod', 'club', 'woodSword', 'bow', 'net', 'staff', 'dagger', 'shovel', 'pickaxe', 'can', 'slingshot', 'knightSword', 'twinSword', 'greatSword', 'longBow', 'crossbow', 'flameStaff', 'frostBook', 'stormBand', 'windDagger', 'shuriken', 'woodKnife']; // woodKnife: 나무 나이프(어쌔신 2차 무기) · shuriken: 나무 표창(닌자 2차 무기) · windDagger: 단도(로그 2차 무기) · stormBand: 번개 팔찌(전격술사 2차 무기, 두 손목) · frostBook: 서리 마법책(빙결술사) · flameStaff: 불꽃 스태프(화염술사) · slingshot: 새총(선물 풍선 맞히기), can: 물뿌리개, net: 잠자리채(+ 왼손 채집통), dagger: 단검, shovel: 삽, pickaxe: 곡괭이
 // 활: 화살통에 넣고 다니는 화살 최대 개수 · 날아가는 빠르기(m/초) · 날아가는 거리(m)
 // 석궁 볼트: 화살과 따로 세는 석궁 전용 탄 (작업대에서 만든다). max 볼트통 · test 시험 명령(/cross)으로 넣어 주는 수
 export const BOLTS = { max: 60, test: 100 };
@@ -203,10 +216,10 @@ export function statsOf(lv, job = '') {
   return s;
 }
 // 싸움 무기: 몽둥이는 누구나, 그 밖의 무기는 전직한 직업의 무기만 (생활 도구는 언제나). 테스트 서버(free)에서는 무기 시험을 위해 모두 풀어 둔다
-export const WEAPONS = ['club', 'woodSword', 'bow', 'staff', 'dagger', 'knightSword', 'twinSword', 'greatSword', 'longBow', 'crossbow', 'flameStaff', 'frostBook', 'stormBand'];
+export const WEAPONS = ['club', 'woodSword', 'bow', 'staff', 'dagger', 'knightSword', 'twinSword', 'greatSword', 'longBow', 'crossbow', 'flameStaff', 'frostBook', 'stormBand', 'windDagger', 'shuriken', 'woodKnife'];
 export const canWield = (tool, job, free = false, j2 = '') => free || tool === 'club' || !WEAPONS.includes(tool) || JOBS[job]?.weapon === tool || JOB2[j2]?.tool === tool;
 // 2차 무기가 빌려 쓰는 1차 무기 동작 (휘두르기·연속 공격·맞는 범위는 그 무기 것 그대로, 세기·내구도만 2차 무기 것)
-export const WEAPON_BASE = { knightSword: 'woodSword', longBow: 'bow', flameStaff: 'staff', frostBook: 'staff', stormBand: 'staff' }; // 장궁도 활 동작·화살 그대로 (사거리·세기만 JOB2.long) · 불꽃 스태프도 지팡이 동작·마법 볼 그대로 (파이어볼은 지팡이만: SKILLS.fireball.weapons)
+export const WEAPON_BASE = { knightSword: 'woodSword', longBow: 'bow', flameStaff: 'staff', frostBook: 'staff', stormBand: 'staff', windDagger: 'dagger' }; // 장궁도 활 동작·화살 그대로 (사거리·세기만 JOB2.long) · 불꽃 스태프도 지팡이 동작·마법 볼 그대로 (파이어볼은 지팡이만: SKILLS.fireball.weapons)
 export const swingAs = (tool) => WEAPON_BASE[tool] ?? tool;
 // 무기마다 공격력에 쓰는 스텟 (그 밖의 도구는 힘)
 export const WEAPON_STAT = { club: 'str', woodSword: 'str', axe: 'str', bow: 'dex', staff: 'int', dagger: 'luk', knightSword: 'str' };
@@ -433,6 +446,32 @@ export const SKILLS = {
   iceArrow: { name: '아이스 애로우', icon: '🧊', type: 'active', job: 'mage', j2: 'frost', lv: 30, mp: 30, cool: 6, power: 2.6, size: 1.7, el: 'ice', freeze: true, key: 'D',
     weapons: { frostBook: ANIM.ICE_ARROW },
     desc: '오른손에 눈꽃 결정을 모아 큰 얼음 화살을 쏴요. 처음 맞힌 몬스터 하나에게 2.6배로 아프고, 반드시 얼려서 잠시 꼼짝 못 하게 해요. 얼음 속성이라 용 몬스터에게는 2배, 불 몬스터에게는 반만 아파요. 빙결술사로 2차 전직하면 저절로 배워요' },
+  // 쾌속 (로그 2차 액티브): dur 초 동안 이동 빠르기 +move · 공격 빠르기 +aspd, 쓰는 순간 가속(JOB2.rogue.haste)이 바로 최대 · 구르기 쿨타임 반. 단도로만
+  // 어썰트 (로그 2차 액티브): 날끝을 앞으로 겨눴다가 찌르며 보는 쪽으로 dist m 를 단숨에 내달린다(몬스터는 뚫고 지나간다).
+  //   지나는 길 옆 width m 안의 몬스터를 한 번에 power 배로 찌른다
+  galeCross: { name: '어썰트', icon: '🔪', type: 'active', job: 'thief', j2: 'rogue', lv: 30, mp: 30, cool: 7,
+    power: 4.4, hits: 1,
+    dist: 5.5, width: 0.9, key: 'D',
+    weapons: { windDagger: ANIM.ROGUE_GALE },
+    desc: '단도의 날끝을 앞으로 겨눴다가, 찌르며 앞으로 5.5m를 단숨에 내달려요. 몬스터를 뚫고 지나가며 지나는 길의 몬스터를 모두 4.4배로 찔러요. 나무·바위·벽은 뚫지 못해요. 로그로 2차 전직하면 저절로 배워요' },
+  // 쾌속: 나중에 배우도록 지금은 막아 둔다 (later: 저절로 배우지 않음 · 코드는 그대로)
+  haste: { name: '쾌속', icon: '💨', type: 'active', job: 'thief', j2: 'rogue', lv: 30, mp: 30, cool: 15, key: 'D', later: true,
+    dur: 6, move: 0.4, aspd: 0.4, dodge: 0.5,
+    weapons: { windDagger: ANIM.ROGUE_HASTE },
+    desc: '몸에 바람을 둘러 6초 동안 걷는 빠르기와 베는 빠르기가 40% 빨라져요. 쓰는 순간 가속이 바로 가득 차고, 구르기도 두 배로 자주 할 수 있어요. 로그로 2차 전직하면 저절로 배워요' },
+  // 은신 (닌자 2차 액티브): dur 초 동안 몸이 반투명해지고 몬스터가 알아보지 못한다 (쫓지도 노리지도 않음)
+  //   몬스터를 때려도 풀리지 않는다. 맞은 몬스터는 경계(두리번 · 물음표)만 하고, 보스는 둘레를 마구잡이로 공격한다 (그 공격에는 맞을 수 있다)
+  //   그만큼 세서 쿨타임이 길다. 나무 표창으로만
+  stealth: { name: '은신', icon: '👤', type: 'active', job: 'thief', j2: 'ninja', lv: 30, mp: 40, cool: 50, dur: 20, key: 'D',
+    weapons: { shuriken: ANIM.NINJA_STEALTH },
+    desc: '인을 맺고 연기 속으로 몸을 감춰요. 20초 동안 몸이 반투명해지고 몬스터가 나를 알아보지 못해요. 그동안 몬스터를 때려도 풀리지 않아요. 맞은 몬스터는 두리번거리며 경계만 하고, 보스는 나를 못 찾아 둘레를 마구잡이로 공격해요 (그 공격에는 맞을 수 있어요). 쿨타임 50초. 닌자로 2차 전직하면 저절로 배워요' },
+  // 섀도 스텝 (어쌔신 2차 액티브, id assassinStep: shadowStep 은 도적 패시브 그림자 몸놀림이 이미 쓴다): 둘레 range m 안에서 가장 강한 몬스터(레벨, 같으면 체력이 많은 쪽) 등 뒤로 time 초 동안 미끄러져 가서
+  //   찔러 넣으며 한 번, 뽑으며 한 번 power 배로 맞힌다 (등 뒤라 급소 백어택도 붙는다). 나무 나이프로만
+  assassinStep: { name: '섀도 스텝', icon: '🌑', type: 'active', job: 'thief', j2: 'assassin', lv: 30, mp: 30, cool: 10, key: 'D',
+    range: 5, time: 0.22, power: 1.6, hits: 2,
+    stun: 0.52, // 1타를 등 뒤에서(백어택) 맞힌 몬스터는 2타를 맞을 때까지 굳는다 (초: assassin-actions.js 1타~2타 사이 0.41초 + 여유. 게임에서 재면 0.45초 뒤에 2타)
+    weapons: { woodKnife: ANIM.KNIFE_SHADOW },
+    desc: '둘레 5m 안에서 가장 강한 몬스터 등 뒤로 그림자처럼 스르륵 파고들어, 나이프를 깊숙이 찔러 넣었다가 뽑아요. 찌를 때 한 번, 뽑을 때 한 번 맞혀요. 등 뒤에서 찌르면 몬스터가 뽑을 때까지 꼼짝 못 해요' },
   // 체인 라이트닝 (전격술사 2차 액티브): 기를 모았다가 앞쪽 range m 안 몬스터 하나에 번개를 날리고, 거기서 linkR m 안 몬스터를 links 마리까지 잇는다
   //   flow 초 동안 이어진 몬스터들 사이로 전류가 돌며 모두를 여러 번 지진다: 한 마리당 hits + 이어진 몬스터 수 번 (많이 이을수록 더 여러 번) · 한 번에 power 배
   //   맞으면 감전이 반드시 걸린다 (시간은 감전 굴리기 그대로). 번개 팔찌로만
@@ -512,7 +551,7 @@ export const STRIKE_JOBS = {
     desc: '키를 누르고 있는 동안 시위를 끝까지 당겨 기를 모으고, 떼면 쏴요. 화살이 2.2배로 세고, 맞힌 대상을 꿰뚫고 지나가 다음 대상까지 맞혀요' },
   mage: { name: '명상', icon: '🧘', needName: '나무 지팡이', mp: 0,
     desc: '키를 누르고 있는 동안 제자리에서 눈을 감고 기를 모아요. 마나가 들지 않고, 마나가 차는 빠르기가 2배가 되고, 오래 모을수록 더 빨라져 4초가 지나면 5배가 돼요. 움직이거나 맞으면 그쳐요' },
-  thief: { name: '올려베기', icon: '🗡️', needName: '나무 단검',
+  thief: { name: '올려베기', icon: '🗡️', needName: '단검',
     desc: '낮게 웅크려 기를 모았다가 뛰어오르며 단검으로 크게 올려 베어요. 보통 공격보다 멀리·넓게, 2.2배로 세게 베요' },
 };
 // 그 직업에게 보이는 스킬 (강타는 직업 강타로 바꿔서, 그 직업 무기로만 쓴다)
@@ -637,6 +676,54 @@ export const JOB2 = {
   //   기본 공격 '전격' (ZAP): 팔찌를 차고 공격하면 손끝에서 대상까지 번개가 이어지고, 이어진 동안 여러 번 맞는다 (전기 속성). 대상은 하나뿐 (여럿을 잇는 것은 체인 라이트닝)
   //   꾹 누르면 계속 내뿜고, 몬스터에게 맞으면 끊긴다. 패시브 전류: 전기 속성 공격력 +30% · 전기 속성으로 맞히면 감전(STATUS.shock, shockRoll · 전기 내성 elecRes)
   //   천둥 소나기(2차 액티브)는 다음에
+  // 로그 (도적 2차): 단도는 단검 동작·연속 베기를 그대로 쓰고(WEAPON_BASE) 더 빠르게 벤다
+  //   swing 단도로 단검 베기를 하는 빠르기 · 특성 질풍: move 걷는 빠르기 · aspd 베는 빠르기 (단도를 들었을 때)
+  //   haste 가속: 몬스터를 맞힐 때마다 베는 빠르기가 step 씩, max 까지 오르고 gap 초 동안 못 맞히면 풀린다
+  rogue: { base: 'thief', name: '로그', icon: '🌪️', weapon: '단도', hold: '한손 단검', look: '누구보다 빠르게 달리고, 쉴 새 없이 베는 사람',
+    tool: 'windDagger', toolName: '단도', mult: 0.7, atk: 18, dura: 500, ready: true, traitReady: true,
+    swing: 1.3, move: 1.15, aspd: 1.15, haste: { step: 0.02, max: 0.2, gap: 2 },
+    // 단도 5~8타 (기본 공격 4타에서 이어짐): power 한 번 맞힐 때 세기 배수 · hits 맞히는 횟수
+    // wide 강타처럼 앞쪽 넓게 · dash 질풍베기처럼 앞으로 내달리는 거리(m) · width 지나온 길에서 맞는 좌우 폭(m)
+    combo: [{ power: 1.0, hits: 1, wide: true }, { power: 1.1, hits: 1, wide: true }, { power: 0.3, hits: 5 }, { power: 2.0, hits: 1, dash: 2.5, width: 0.8 }],
+    trait: '질풍', traitDesc: '단도를 들면 걷는 빠르기 +15%, 베는 빠르기 +15%. 몬스터를 맞힐 때마다 베는 빠르기가 2%씩, 최대 20%까지 더 빨라져요 (2초 동안 못 맞히면 풀려요)',
+    steps: [
+      { by: 'chain', n: 20, gap: 6, xp: 1500, what: '쉬지 않는 손: 6초 안에 다음 몬스터를 쓰러뜨리며 20마리 잇기', tip: '몬스터를 쓰러뜨리고 6초 안에 다음 몬스터를 쓰러뜨려야 이어져요. 끊기거나 쓰러지면 처음부터' },
+      { by: 'kinds', kinds: ['dotori', 'bandi'], n: 35, xp: 2500, what: '날쌘 놈 잡기: 도토리 다람쥐·반딧불이 35마리', tip: '깊은 숲에서 가장 잘 피하는 두 몬스터예요' },
+      { by: 'make', n: 1, what: '작업대에서 단도 만들기' },
+    ] },
+  // 닌자 (도적 2차, docs/2차_전직_도적_설계.md): 표창을 들고 다니며 던진다. 표창은 허리의 단도와 한 세트 무기: 따로 세거나 채우지 않고 맞힐 때 무기 내구도만 닳는다
+  //   range 표창이 날아가는 거리(m) · speed 빠르기(m/초) · throws 기본 공격 1~3타 (모두 표창을 쥔 오른손으로 한 장씩): power 세기 배수 · speed 날아가는 빠르기 배수
+  //   특성 그림자: 표창을 들면 회피율 +eva (모두 더해 evaMax 까지) · 이동 속도 move 배
+  ninja: { base: 'thief', name: '닌자', icon: '🥷', weapon: '나무 표창', hold: '손에 쥔 나무 표창', look: '날쌔게 뛰어다니며 멀리서 표창을 던지는 사람. 잘 피하는 대신 몸은 약함',
+    tool: 'shuriken', toolName: '나무 표창', mult: 0.8, atk: 18, dura: 500, ready: true, traitReady: true,
+    range: 11, speed: 22, eva: 0.15, evaMax: 0.5, move: 1.15,
+    // 대시 공격 (달리다 공격): 허리 단도로 dash m 를 내달리며 지나온 길 폭 width m 의 몬스터를 power 배로 한 번 벤다 (몬스터를 뚫고 지나간다)
+    dash: { power: 1.6, hits: 1, dash: 4, width: 0.8 },
+    step: { dist: 4, time: 0.14, mp: 8 }, // 회피(Space, 달릴 때만): 구르기 대신 time 초 만에 dist m 를 순식간에 내달린다 (그동안은 구르기처럼 안 맞는다). 마나 mp 를 쓰고, 모자라면 그냥 구른다
+    dive: { power: 1.5, hits: 1, dash: 3.6, width: 0.9, raise: 0.05, time: 0.15 }, // 트리플 점프 공격: raise 초 떠 있다가 time 초 만에 dash m 를 대각선으로 내려가며 벤다 (지나온 길 전체가 맞는다)
+    // roll: 날아가는 표창 판이 기우는 각 (라디안, 손을 뿌린 길을 따라): 1타 옆으로 채기 → 눕혀서 · 2타 오른 귀 옆에서 왼쪽 아래로 → 비스듬히 · 3타 머리 위에서 내리꽂기 → 세워서 (바퀴처럼 앞으로 돈다)
+    throws: [{ n: 1, power: 1, roll: 0 }, { n: 1, power: 1.1, roll: -0.8 }, { n: 1, power: 1.6, speed: 1.6, roll: Math.PI / 2 }], // 3타: 머리 위에서 더 빠르고 세게
+    trait: '그림자', traitDesc: '표창을 들면 회피율 +15% (모두 더해 최대 50%) · 이동 속도 +15%',
+    steps: [
+      { by: 'nohit', n: 15, xp: 1500, what: '맞지 않기: 한 대도 맞지 않고 숲 몬스터 15마리를 연달아 쓰러뜨리기', tip: '몬스터에게 한 대라도 맞으면 처음부터예요. 피한 것은 괜찮아요' },
+      { by: 'kinds', kinds: ['bueong', 'gaeguri'], n: 35, xp: 2500, what: '날개 떨어뜨리기: 부엉이·개굴이 35마리', tip: '이끼 골짜기에서 높이 뛰고 날아다니는 두 몬스터예요' },
+      { by: 'make', n: 1, what: '작업대에서 나무 표창 만들기' },
+    ] },
+  // 어쌔신 (도적 2차, docs/2차_전직_도적_설계.md · 설계 중): 나무 나이프를 사시미칼처럼 바로 쥐고 쑤시듯 찌른다
+  //   지금은 무기와 기본 공격 3타만. 특성·스킬·전직 단계는 아직 정하지 않아 단계는 임시 (로그와 같은 틀)
+  assassin: { base: 'thief', name: '어쌔신', icon: '🔪', weapon: '나무 나이프', hold: '바로 쥔 나무 나이프', look: '조용히 다가가 칼끝으로 깊숙이 찌르는 사람',
+    tool: 'woodKnife', toolName: '나무 나이프', mult: 0.8, atk: 18, dura: 500, ready: true, traitReady: true,
+    // 특성 급소 (나이프를 들었을 때): crit 치명타 확률 더하기 · critDmg 치명타 피해 배수 더하기 · back 몬스터 등 뒤에서 찌르면 피해 배수 (backArc: 몬스터 정면에서 이 각(도) 넘게 뒤면 등 뒤)
+    //   치명타가 나면 출혈(STATUS.bleed)을 건다
+    crit: 0.15, critDmg: 0.3, back: 1.3, backArc: 110,
+    // 그림자 걸음 (나이프로 대시·점프·더블 점프 공격): 공격하지 않고 앞쪽 range m 안, 보는 쪽 좌우 cone 도 안에서 가장 가까운 몬스터 등 뒤로 time 초 동안 미끄러져 간다
+    slip: { range: 6, cone: 50, time: 0.28 },
+    trait: '급소', traitDesc: '나이프를 들면 치명타 확률 +15%, 치명타 피해 +30%. 몬스터 등 뒤에서 찌르면 피해 +30% (백어택). 치명타가 나면 5초 동안 출혈을 걸어 1초마다 피해를 줘요',
+    steps: [
+      { by: 'chain', n: 15, gap: 8, xp: 1500, what: '(임시) 쉬지 않는 칼끝: 8초 안에 다음 몬스터를 쓰러뜨리며 15마리 잇기', tip: '몬스터를 쓰러뜨리고 8초 안에 다음 몬스터를 쓰러뜨려야 이어져요' },
+      { by: 'kinds', kinds: ['dotori', 'bandi'], n: 35, xp: 2500, what: '(임시) 날쌘 놈 잡기: 도토리 다람쥐·반딧불이 35마리', tip: '깊은 숲에서 가장 잘 피하는 두 몬스터예요' },
+      { by: 'make', n: 1, what: '작업대에서 나무 나이프 만들기' },
+    ] },
   storm: { base: 'mage', name: '전격술사', icon: '⚡', weapon: '번개 팔찌', hold: '두 손목에 찬 팔찌', look: '쉴 새 없이 지지는 사람. 여러 번 맞히고 저리게',
     tool: 'stormBand', toolName: '번개 팔찌', mult: 1.6, atk: 18, dura: 500,
     el: 'electric', elemAtk: { electric: 0.3 }, shock: true, anyWeapon: true, ready: true, traitReady: true,
@@ -656,6 +743,8 @@ export const STATUS = {
   burn: { name: '화상', icon: '🔥', color: '#ff7a2e', time: 4, tick: 1, dmg: 0.15, def: 0.2, chance: 0.2, min: 0.5, max: 8 },
   freeze: { name: '빙결', icon: '🧊', color: '#8fdcff', time: 1.6, chance: 0.15, min: 0.3, max: 3 },
   // shock 감전: 걸린 동안 전기 속성 피해를 dmg 만큼 더 받는다 (전격은 여러 번 맞히니 한 번마다 확률은 낮게)
+  // bleed 출혈 (어쌔신 특성 급소): 치명타로 걸린다. time 초 동안 tick 초마다 건 사람 공격력 × dmg 피해 (다시 걸면 시간만 새로)
+  bleed: { name: '출혈', icon: '🩸', color: '#d8323c', time: 5, tick: 1, dmg: 0.12 },
   shock: { name: '감전', icon: '⚡', color: '#ffd21a', time: 2.5, chance: 0.06, min: 0.5, max: 5, dmg: 0.25 },
 };
 // 화염 내성 (0 ~ 0.9): 화상이 걸릴 확률과 시간을 이만큼 줄인다. 불 몬스터 0.6 · 물 몬스터 0.3 · 필드보스·던전 보스 0.4 (더 큰 쪽)
@@ -713,6 +802,9 @@ export const JOB2_SKILLS = {
   storm: {
     strike: { anim: ANIM.STRIKE_STAFF, desc: '번개 팔찌로도 명상할 수 있어요' },
   },
+  // 로그: 단도로도 올려베기 · 질풍베기
+  ninja: {}, // 닌자도 도적 스킬(올려베기·질풍베기)을 쓰지 않는다 (단검 동작이 없다)
+  rogue: {}, // 로그는 도적 스킬(올려베기·질풍베기)을 쓰지 않는다: 단도 전용 어썰트만
   // 궁수 2차(궁사…): 관통 화살·연사는 없음. 무기 종류 '활'(SKILLS 의 weapons.bow)을 들었을 때만 쓴다 (2026-12-11). 2차 무기는 2차 액티브(차지샷 등)만
 };
 // 2차 무기 → 그 2차 직업 데이터 (JOB2[…] 에 tool 이 있는 것만)
@@ -735,7 +827,7 @@ export function inGale(ax, az, rot, bx, bz, len = SKILLS.gale.dist, width = SKIL
 }
 // 스킬을 아는지: 퀘스트로 배운 것(sk) 이거나, 퀘스트가 없는 직업 스킬이면 그 직업으로 그 레벨이 됐는지
 // j2: 2차 직업. 2차 직업 액티브(SKILLS[…].j2)는 그 2차 직업이어야 안다
-export const knowsSkill = (id, sk, job, lv, j2 = '') => sk.includes(id) || (!SKILL_QUESTS[id] && !!SKILLS[id]?.job && SKILLS[id].job === job && lv >= SKILLS[id].lv && (!SKILLS[id].j2 || SKILLS[id].j2 === j2));
+export const knowsSkill = (id, sk, job, lv, j2 = '') => sk.includes(id) || (!SKILL_QUESTS[id] && !!SKILLS[id]?.job && SKILLS[id].job === job && lv >= SKILLS[id].lv && (!SKILLS[id].j2 || SKILLS[id].j2 === j2) && !SKILLS[id].later); // later: 아직 배울 수 없는 스킬
 // 강타에 맞는지: 보통 휘두르기보다 멀리·넓게 (앞쪽 1.8m · 좌우 약 69°)
 export function inStrike(ax, az, rot, bx, bz) {
   const dx = bx - ax;

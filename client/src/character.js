@@ -5,6 +5,7 @@ import { blobGeometry, curveDrop } from './materials.js';
 import { makeLabel, makeBubble } from './label.js';
 import { createVillager, PRESETS } from './villager/villager.js';
 import { ACTIONS, SHAKE, BOBBER, MOVE, bowDrawn, DIVE } from './villager/actions.js';
+import { NINJA_JUMP, NINJA_DIVE } from './villager/ninja-actions.js';
 import { GREAT_SLASH3C } from './villager/great-actions.js';
 import { syncToon, mergeOutlines, mergeMeshes, mergeSkinned, batchRigid, addOutline, lodGeometry } from './villager/toon.js';
 import { FX } from './fx.js';
@@ -105,6 +106,8 @@ const ACTS = {
   [ANIM.STAFF_CAST]: 'staffBolt', [ANIM.STAFF_CHARGE]: 'staffCharge', [ANIM.STAFF_FIRE]: 'staffFire', [ANIM.STAFF_BIG]: 'staffBig',
   [ANIM.DAGGER1]: 'daggerStab1', [ANIM.DAGGER2]: 'daggerStab2', [ANIM.DAGGER3]: 'daggerStab3', [ANIM.DAGGER4]: 'daggerStab4',
   [ANIM.DAGGER_AIR]: 'daggerAir', [ANIM.DAGGER_SLAM]: 'daggerSlam', [ANIM.DAGGER_DASH]: 'daggerDash', [ANIM.DAGGER_AIR2]: 'daggerAir2', [ANIM.DAGGER5]: 'daggerStab5', [ANIM.DAGGER_DASH2]: 'daggerDash2',
+  [ANIM.ROGUE_GALE]: 'daggerGaleX', // 어썰트
+  [ANIM.ROGUE5]: 'daggerStab6', [ANIM.ROGUE6]: 'daggerStab7', [ANIM.ROGUE7]: 'daggerStab8', [ANIM.ROGUE8]: 'daggerStab9', // 로그 5~8타
   [ANIM.STRIKE_CLUB]: 'clubStrike', [ANIM.STRIKE_SWORD]: 'swordStrike', [ANIM.STRIKE_DAGGER]: 'daggerStrike', [ANIM.STRIKE_BOW]: 'bowStrike', [ANIM.STRIKE_BOW_SHOT]: 'bowStrikeShot', [ANIM.STRIKE_STAFF]: 'staffMeditate', // 강타 스킬
   [ANIM.WHIRL]: 'swordWhirl', // 회전베기 (전사 스킬)
   [ANIM.STRIKE_KNIGHT]: 'knightStrike', [ANIM.WHIRL_KNIGHT]: 'knightWhirl', [ANIM.BLOCK_KNIGHT]: 'knightBlock', [ANIM.GUARD_KNIGHT]: 'knightGuard', // 기사(2차 전직) 강베기 · 회전베기 · 방패 막기
@@ -112,11 +115,15 @@ const ACTS = {
   [ANIM.TWIN1]: 'twinSlash1', [ANIM.TWIN2]: 'twinSlash2', [ANIM.TWIN3]: 'twinSlash3', [ANIM.TWIN_STRIKE]: 'twinStrike', [ANIM.TWIN_WHIRL]: 'twinWhirl', [ANIM.TWIN_AIR]: 'twinAir', [ANIM.TWIN_SLAM]: 'twinSlam', [ANIM.TWIN_DASH]: 'twinDash', [ANIM.TWIN_GALE]: 'twinGale', // 쌍검사 (2차 전직, villager/dual-actions.js)
   [ANIM.VOLLEY]: 'bowVolley', // 연사 (궁수 스킬)
   [ANIM.CROSS_SHOT]: 'crossShot', [ANIM.CROSS_SHOT2]: 'crossShot2', [ANIM.CROSS_RELOAD]: 'crossReload', [ANIM.STREAM_SHOT]: 'streamShot', // 석궁수 (cross-actions.js)
+  [ANIM.NINJA_DASH]: 'ninjaDash', // 닌자 대시 공격 (ninja-actions.js)
+  [ANIM.NINJA_JUMP2]: 'ninjaJump2', [ANIM.NINJA_FLIP]: 'ninjaFlip', [ANIM.NINJA_DIVE]: 'ninjaDive', [ANIM.KNIFE1]: 'knifeStab1', [ANIM.KNIFE2]: 'knifeStab2', [ANIM.KNIFE3]: 'knifeStab3', [ANIM.KNIFE_SLIP]: 'knifeSlip', [ANIM.KNIFE_SHADOW]: 'knifeShadow', [ANIM.STAR_AIR]: 'starAir', [ANIM.STAR_AIR2]: 'starAir2', [ANIM.NINJA_STEP]: 'ninjaStep', [ANIM.NINJA_STEALTH]: 'ninjaStealth', // 닌자 트리플 점프·공중 공격 · 회피 대시
+  [ANIM.STAR1]: 'starThrow1', [ANIM.STAR2]: 'starThrow2', [ANIM.STAR3]: 'starThrow3', // 닌자 표창 던지기 (ninja-actions.js)
   [ANIM.CHARGE]: 'longCharge', [ANIM.CHARGE_SHOT]: 'longChargeShot', [ANIM.CHARGE_SHOT2]: 'longChargeShot2', // 차지샷 (궁사 2차 액티브)
   [ANIM.GALE]: 'daggerGale', // 질풍베기 (도적 스킬)
   [ANIM.FIREBALL]: 'staffFireball', // 파이어볼 (마법사 스킬)
   [ANIM.FLAMEBALL]: 'staffFlameball', // 플레임볼 (화염술사 2차 액티브)
   [ANIM.STORM_ZAP]: 'bandZap', // 전격 (전격술사 기본 공격, 꾹 누르는 동안 계속)
+  [ANIM.ROGUE_HASTE]: 'rogueHaste', // 쾌속 (로그 2차 액티브)
   [ANIM.CHAIN_LIGHTNING]: 'bandChain', // 체인 라이트닝 (전격술사 2차 액티브)
   [ANIM.ICE_ARROW]: 'bookIceArrow', // 아이스 애로우 (빙결술사 2차 액티브)
   [ANIM.TALK]: 'talk', [ANIM.NOD]: 'nod', // 이야기하기 · 들으며 끄덕이기 (고양이 NPC 끼리)
@@ -124,6 +131,7 @@ const ACTS = {
 // 앞 동작을 이어받는 동작: 뛰어오른 도중의 공중 공격은 점프가 흐른 만큼 지난 자리에서 시작해 높이가 끊기지 않는다
 const CONTINUES = { [ANIM.SMASH_AIR]: ANIM.JUMP, [ANIM.SMASH_SLAM]: ANIM.FLIP, [ANIM.SLASH_AIR]: ANIM.JUMP, [ANIM.SLASH_SLAM]: ANIM.FLIP, [ANIM.TWIN_AIR]: ANIM.JUMP, [ANIM.TWIN_SLAM]: ANIM.FLIP, [ANIM.DAGGER_AIR]: ANIM.JUMP, [ANIM.DAGGER_SLAM]: ANIM.FLIP, [ANIM.DAGGER_AIR2]: ANIM.DAGGER_AIR,
   [ANIM.BOW_AIR]: ANIM.JUMP, [ANIM.BOW_SLAM]: ANIM.FLIP, [ANIM.GREAT_AIR]: ANIM.JUMP, [ANIM.GREAT_SLAM]: ANIM.FLIP,
+  [ANIM.STAR_AIR]: ANIM.JUMP, [ANIM.STAR_AIR2]: ANIM.NINJA_JUMP2, [ANIM.NINJA_DIVE]: ANIM.NINJA_FLIP, // 닌자 공중 던지기·내리꽂기
   [ANIM.GREAT_SLASH3C]: ANIM.GREAT_SLASH3 }; // 기 모은 3타는 3타를 칼을 들어 올린 자리에서 이어받는다
 // 앞 동작을 정해 둔 자리부터 되받는 동작: [앞 동작, 시작할 때(초)]. 기를 모으다 떼면 3타를 칼을 들어 올린 자리부터 내려벤다 (main.js)
 const RESUMES = { [ANIM.GREAT_SLASH3]: [ANIM.GREAT_SLASH3C, GREAT_SLASH3C.raise] };
@@ -151,6 +159,8 @@ function shakeStep(x, z) {
   return Math.max(0, Math.min(SHAKE_STEP_MAX, gap - HAND_REACH - SHAKE_GAP) / SCALE);
 }
 
+// 로그(단도)가 빠르게 하는 단검 베기: 연속 베기 1~5타 · 대시 베기 (Character.aspd 배로 재생)
+export const QUICK_SWINGS = new Set([ANIM.DAGGER1, ANIM.DAGGER2, ANIM.DAGGER3, ANIM.DAGGER4, ANIM.DAGGER5, ANIM.DAGGER_DASH, ANIM.DAGGER_DASH2, ANIM.ROGUE5, ANIM.ROGUE6, ANIM.ROGUE7]); // 로그 8타(짧은 질풍베기)는 내달리는 거리가 줄지 않게 빼 둔다
 export const actTime = (a) => LOOP_TIME[ACTS[a]] ?? ACTIONS[ACTS[a]]?.duration ?? 0;
 
 // 말풍선 그림 모음: 말 → 처음 만든 말풍선 (최근 BUBBLE_KEEP 개만, 오래된 것부터 버림)
@@ -375,7 +385,9 @@ export class Character {
     }
     this.root.rotation.y = lerpAngle(this.root.rotation.y, this.targetRot, Math.min(1, dt * 14));
 
-    if (this.actLeft > 0) this.actLeft -= dt;
+    const rate = QUICK_SWINGS.has(this.anim) ? this.aspd ?? 1 : 1; // 로그: 단검 베기를 빠르게 (main.js 가 aspd 를 정한다)
+    if (this.actLeft > 0) this.actLeft -= dt * rate;
+    this.villager.actSpeed = rate;
     // 붙잡고 있는 동작(입질 기다리기·조준·기 모으기 등, 60초 이상)은 스스로 끝내지 않는다: 보낸 쪽이 끝낼 때까지.
     // 화면마다 이 동작을 받은 때가 달라(늦게 들어옴·맞아서 끊김) 60초를 따로 세면, 내 화면과 친구 화면 모습이 어긋났다
     const held = LOOP_TIME[ACTS[this.anim]] >= 60 || this.anim === ANIM.FAINT; // 쓰러짐도 보낸 쪽이 일어날 때까지 누워 있다 (대결장: 다음 라운드·부활까지. 끝나면 대기 자세로 일어서던 것)
@@ -523,18 +535,21 @@ export class Character {
     // 점프: 도약하는 순간 쭉 늘어나고, 착지하는 순간 납작 → 탄성 복원 + 발밑 먼지
     const cur = this.current;
     const M = this.marks;
-    if (cur === 'jump' || cur === 'clubAir' || cur === 'swordAir' || cur === 'bowAir' || cur === 'daggerAir' || cur === 'daggerAir2' || cur === 'greatAir' || cur === 'twinAir') {
+    if (cur === 'jump' || cur === 'clubAir' || cur === 'swordAir' || cur === 'bowAir' || cur === 'daggerAir' || cur === 'daggerAir2' || cur === 'greatAir' || cur === 'twinAir' || cur === 'starAir') {
       // 공격(점프 공격)일 때는 발밑 먼지를 내지 않는다 (그냥 점프만)
       const puff = cur === 'jump';
       if (!M.up && this.actSec >= 0.07) { M.up = 1; this.squash(0.88, 1.15, 0.88); if (puff) this.footPuff(5, 0.7); }
       // 발이 땅에 닿는 순간(진행도 0.78 = 0.74초)에 맞춘다: 더 이르면 아직 공중에서 납작해지고 먼지가 난다
       if (!M.down && this.actSec >= LAND.jump) { M.down = 1; if (puff) this.footPuff(10, 1, true); } // 착지는 먼지만 (몸을 납작하게 튕기면 머리가 출렁인다)
-    } else if (cur === 'flip' || cur === 'clubSlam' || cur === 'swordSlam' || cur === 'bowSlam' || cur === 'daggerSlam' || cur === 'greatSlam' || cur === 'twinSlam') {
-      const puff = cur === 'flip'; // 공격(더블 점프 공격)일 때는 먼지를 내지 않는다 (그냥 공중제비만)
-      if (!M.up) { M.up = 1; this.squash(0.86, 1.18, 0.86); if (puff) FX.burst('dust', 8, this.x, this.groundY + 0.6, this.z, { ring: true, floor: this.groundY, power: 0.8 }); }
-      if (puff && !M.down && this.actSec >= (cur === 'bowSlam' ? BOW_SLAM_LAND : cur === 'daggerSlam' ? (this.actStart || 0.2) + DIVE.raise + DIVE.time / DIVE.rate : LAND.flip)) { M.down = 1; this.footPuff(12, 1.2, true); }
+    } else if (cur === 'ninjaJump2' || cur === 'starAir2') { // 닌자 2단 도약 (공중이라 몸은 아주 살짝만 늘인다: 크게 늘이면 한 장면에 툭 튄다): 공중에서 차고 오르는 바람 고리 · 착지 먼지
+      if (!M.up) { M.up = 1; if (cur === 'ninjaJump2') this.squash(0.96, 1.05, 0.96); if (cur === 'ninjaJump2') FX.burst('dust', 6, this.x, this.groundY + 0.5, this.z, { ring: true, floor: this.groundY, power: 0.6 }); }
+      if (!M.down && this.actSec >= NINJA_JUMP.land) { M.down = 1; if (cur === 'ninjaJump2') this.footPuff(10, 1, true); }
+    } else if (cur === 'flip' || cur === 'ninjaFlip' || cur === 'ninjaDive' || cur === 'clubSlam' || cur === 'swordSlam' || cur === 'bowSlam' || cur === 'daggerSlam' || cur === 'greatSlam' || cur === 'twinSlam') {
+      const puff = cur === 'flip' || cur === 'ninjaFlip'; // 공격(더블 점프 공격)일 때는 먼지를 내지 않는다 (그냥 공중제비만)
+      if (!M.up) { M.up = 1; if (cur === 'ninjaFlip') this.squash(0.96, 1.05, 0.96); else if (cur !== 'ninjaDive') this.squash(0.86, 1.18, 0.86); if (puff) FX.burst('dust', 8, this.x, this.groundY + 0.6, this.z, { ring: true, floor: this.groundY, power: 0.8 }); }
+      if (puff && !M.down && this.actSec >= (cur === 'bowSlam' ? BOW_SLAM_LAND : cur === 'daggerSlam' ? (this.actStart || 0.2) + DIVE.raise + DIVE.time / DIVE.rate : cur === 'ninjaDive' ? (this.actStart || 0.2) + NINJA_DIVE.raise + NINJA_DIVE.time : LAND.flip)) { M.down = 1; this.footPuff(12, 1.2, true); }
       // 공중제비 잔상: 머리~골반을 잇는 띠가 몸이 돈 자리를 따라 남는다
-      if (cur === 'flip' && this.actSec < 0.55) {
+      if ((cur === 'flip' || cur === 'ninjaFlip') && this.actSec < 0.55) {
         rig.head.getWorldPosition(vB);
         rig.pelvis.getWorldPosition(vA);
         this.trail('flip', { life: 0.16, color: 0xffffff, alpha: 0.55 }).push(this.time, vA, vB);
@@ -574,7 +589,8 @@ export class Character {
     const def = ACTIONS[cur];
     const u = this.villager.progress;
     if (((def?.trail && u >= def.trail[0] && u <= def.trail[1]) || this.villager.trailOn) && toolEnds(rig, vA, vB, def?.trailL ? 'leftSocket' : 'rightSocket')) {
-      this.trail('swing', { life: 0.15, color: 0xfffbe8, alpha: 0.95 }).push(this.time, vA, vB);
+      // 액션에 trailColor 가 있으면 그 색 자국 (로그 5~8타: 연두빛 바람)
+      this.trail(def?.trailColor ? 'swingWind' : 'swing', { life: 0.15, color: def?.trailColor ?? 0xfffbe8, alpha: 0.95 }).push(this.time, vA, vB);
       if (cur?.startsWith('net')) {
         this.netPath.push(vB.toArray()); // 잠자리채: 그물 테(채 끝)가 지나간 길
         this.netSegs.push([vA.toArray(), vB.toArray()]); // 채 전체(손잡이 쪽 → 끝): 물체에 부딪히는지 볼 때
@@ -588,8 +604,8 @@ export class Character {
     for (const k in this.trails) this.trails[k].update(this.time);
 
     // 상체 기울기: 달릴수록 앞으로 숙이고, 도는 쪽으로 몸을 눕힘 (공중제비 도약 때는 앞으로 확)
-    let leanX = run * 0.16 + (cur === 'flip' ? 0.2 * (1 - Math.min(1, this.actSec / 0.5)) : 0);
-    if (ACTS[this.anim] && cur !== 'jump' && cur !== 'flip' && cur !== 'clubDash' && cur !== 'swordDash' && cur !== 'daggerDash' && cur !== 'daggerDash2' && cur !== 'greatDash' && cur !== 'twinDash') leanX = 0; // 생활·공격 동작 중에는 똑바로
+    let leanX = run * 0.16 + (cur === 'flip' || cur === 'ninjaFlip' ? 0.2 * (1 - Math.min(1, this.actSec / 0.5)) : 0);
+    if (ACTS[this.anim] && cur !== 'jump' && cur !== 'flip' && cur !== 'ninjaFlip' && cur !== 'ninjaJump2' && cur !== 'clubDash' && cur !== 'swordDash' && cur !== 'daggerDash' && cur !== 'daggerDash2' && cur !== 'greatDash' && cur !== 'twinDash') leanX = 0; // 생활·공격 동작 중에는 똑바로
     const leanZ = THREE.MathUtils.clamp(-turn * 0.035, -0.22, 0.22) * run;
     const a = 1 - Math.exp(-dt * 10);
     this.body.rotation.x += (leanX - this.body.rotation.x) * a;

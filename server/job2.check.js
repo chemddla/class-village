@@ -28,7 +28,7 @@ assert.equal(job2Open('warrior', 29), false);
 assert.equal(job2Open('warrior', 30), true);
 assert.equal(job2Open('archer', 30), true, '궁수도 Lv30 에 열림 (궁사)');
 assert.equal(job2Open('mage', 30), true, '마법사도 Lv30 에 열림 (화염술사)');
-assert.equal(job2Open('thief', 30), false);
+assert.equal(job2Open('thief', 30), true, '도적도 Lv30 에 열림 (로그)');
 assert.equal(job2Open('warrior', 30, 'knight'), false, '이미 2차면 닫힘');
 assert.ok(job2Pick(fresh(29), 'knight'), 'Lv29 는 못 고름');
 assert.ok(job2Pick(fresh(30, 'archer'), 'knight'), '궁수는 기사를 못 고름');
@@ -293,6 +293,71 @@ console.log('2차 전직 퀘스트 검사 통과');
   assert.equal(IA.weapons.frostBook, ANIM.ICE_ARROW);
   assert.ok(IA.mp > 0 && IA.cool > 0 && IA.power > 1);
   assert.deepEqual(burnRoll(0.3, 0.2), { chance: Math.min(1, STATUS.burn.chance * 1.3 * 0.8), time: Math.min(STATUS.burn.max, Math.max(STATUS.burn.min, STATUS.burn.time * 1.3 * 0.8)) }, '화상 셈은 그대로');
+}
+
+// 로그: 2차 무기 단도 · 특성 질풍(걷기·베기 빠르기, 가속) · 2차 액티브 쾌속
+{
+  const W = await import('../shared/world.js');
+  const R = W.JOB2.rogue;
+  assert.deepEqual(W.job2Options('thief'), ['rogue', 'ninja', 'assassin']);
+  assert.equal(R.base, 'thief');
+  assert.equal(R.tool, 'windDagger');
+  assert.ok(W.TOOLS.includes('windDagger') && W.WEAPONS.includes('windDagger'));
+  assert.equal(W.swingAs('windDagger'), 'dagger', '단도는 단검 동작을 빌려 쓴다');
+  assert.equal(W.canWield('windDagger', 'thief', false, 'rogue'), true);
+  assert.equal(W.canWield('windDagger', 'warrior', false, 'dual'), false);
+  assert.equal(W.WEAPON_STAT.windDagger, 'luk', '도적 무기라 운으로 센다');
+  assert.ok(R.swing > 1 && R.move > 1 && R.aspd > 1 && R.haste.step > 0 && R.haste.max > 0 && R.haste.gap > 0);
+  assert.equal(R.steps.length, 3);
+  assert.equal(R.steps.at(-1).by, 'make');
+  const H = W.SKILLS.haste;
+  assert.ok(H && H.type === 'active' && H.j2 === 'rogue' && H.lv === 30 && H.dur > 0 && H.move > 0 && H.aspd > 0);
+  assert.deepEqual(Object.keys(H.weapons), ['windDagger']);
+  assert.equal(Object.values(W.ANIM).filter((v) => v === W.ANIM.ROGUE_HASTE).length, 1, '쾌속 동작 번호는 하나뿐');
+  // 로그는 도적 스킬을 쓰지 않고, 쾌속 대신 어썰트를 배운다
+  assert.equal(W.skillOf('strike', 'thief', 'rogue').weapons.windDagger, undefined, '로그는 도적 스킬을 쓰지 않는다');
+  assert.equal(W.skillOf('gale', 'thief', 'rogue').weapons.windDagger, undefined);
+  assert.ok(!W.knowsSkill('haste', [], 'thief', 40, 'rogue'), '쾌속은 아직 배우지 않는다');
+  const GX = W.SKILLS.galeCross;
+  assert.ok(GX && GX.j2 === 'rogue' && GX.lv === 30 && GX.hits === 1 && GX.dist > W.SKILLS.gale.dist && GX.power * GX.hits > W.SKILLS.gale.power, '어썰트는 질풍베기보다 멀리·세게');
+  assert.ok(W.knowsSkill('galeCross', [], 'thief', 30, 'rogue') && !W.knowsSkill('galeCross', [], 'thief', 30, ''));
+  assert.equal(GX.weapons.windDagger, W.ANIM.ROGUE_GALE);
+  assert.equal(Object.values(W.ANIM).filter((v) => v === W.ANIM.ROGUE_GALE).length, 1);
+  // 단도 5~8타: 네 타의 세기 자료와 겹치지 않는 동작 번호
+  const C = W.JOB2.rogue.combo;
+  assert.equal(C.length, 4);
+  assert.ok(C.every((c) => c.power > 0 && c.hits >= 1), '5~8타 세기');
+  for (const k of ['ROGUE5', 'ROGUE6', 'ROGUE7', 'ROGUE8']) assert.ok(W.ANIM[k] && !Object.entries(W.ANIM).some(([n, v]) => n !== k && v === W.ANIM[k]), `${k} 번호는 겹치지 않게`);
+}
+
+// 닌자: 2차 무기 표창 · 던지는 표창(소모품) · 특성 그림자(회피율) · 기본 공격 3타 던지기
+{
+  const W = await import('../shared/world.js');
+  const S = await import('../shared/shop.js');
+  const N = W.JOB2.ninja;
+  assert.equal(N.base, 'thief');
+  assert.equal(N.tool, 'shuriken');
+  assert.ok(W.TOOLS.includes('shuriken') && W.WEAPONS.includes('shuriken'));
+  assert.equal(W.canWield('shuriken', 'thief', false, 'ninja'), true);
+  assert.equal(W.canWield('shuriken', 'archer', false, 'cross'), false);
+  assert.equal(W.WEAPON_STAT.shuriken, 'luk', '도적 무기라 운으로 센다');
+  assert.equal(W.TOOL_DURABILITY.shuriken, 500);
+  assert.ok(N.range > 0 && N.speed > 0 && W.bowSpec('shuriken').range === N.range, '표창 사거리');
+  assert.ok(N.eva > 0 && N.evaMax > N.eva && N.evaMax <= 0.5, '회피율 한도');
+  assert.equal(N.shadow, undefined, '그림자: 피한 뒤 표창 강화는 없앴다');
+  assert.ok(N.move > 1, '그림자: 표창을 들면 이동 속도가 오른다');
+  assert.equal(N.throws.length, 3);
+  assert.ok(N.throws.every((t) => t.n === 1 && t.power > 0), '세 타 모두 한 장씩');
+  assert.ok(N.throws[2].power > N.throws[0].power && N.throws[2].speed > 1, '3타는 더 빠르고 세게');
+  for (const k of ['STAR1', 'STAR2', 'STAR3']) assert.ok(W.ANIM[k] && !Object.entries(W.ANIM).some(([n, v]) => n !== k && v === W.ANIM[k]), `${k} 번호는 겹치지 않게`);
+  assert.ok(N.dash.power > 0 && N.dash.dash > 0 && N.dash.width > 0, '대시 공격: 허리 단도로 짧게 내달리며 베기');
+  assert.ok(W.ANIM.NINJA_DASH && !Object.entries(W.ANIM).some(([n, v]) => n !== 'NINJA_DASH' && v === W.ANIM.NINJA_DASH));
+  assert.equal(N.steps.length, 3);
+  assert.equal(N.steps.at(-1).by, 'make');
+  // 표창은 단도와 한 세트: 개수를 따로 세지 않는다 (작업대 표창 묶음·주머니 없음, 내구도만)
+  assert.equal(W.STARS, undefined);
+  assert.ok(!S.RECIPES.some((r) => r.item === 'stars'));
+  assert.equal(W.skillOf('strike', 'thief', 'ninja').weapons.shuriken, undefined, '닌자는 도적 스킬을 표창으로 쓰지 않는다');
 }
 
 // 전격술사: 2차 무기 번개 팔찌 · 기본 공격 전격 · 패시브 전류(감전)

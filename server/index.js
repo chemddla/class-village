@@ -1470,7 +1470,7 @@ class VillageRoom extends Room {
       const dist = Math.hypot(x - prev.x, z - prev.z);
       // 허용 거리: 달리기 속도 × 시간 × 여유를 '모아 둔 여유(b)'에 쌓고, 움직인 만큼 쓴다 (+ 작은 오차).
       // 메시지 사이 시간만 보면, 통신이 잠깐 밀려 두 메시지가 한꺼번에 도착할 때(사이 시간 0) 달리던 학생이 뒤로 튕긴다
-      const budget = Math.min((prev.b ?? 0) + RUN_SPEED * dt * 1.6, RUN_SPEED * 1.5 * 1.6);
+      const budget = Math.min((prev.b ?? 0) + RUN_SPEED * dt * 1.6, RUN_SPEED * 1.5 * 1.6 + (Date.now() - (prev.stepAt ?? 0) < 600 ? JOB2.ninja.step.dist + 0.3 : 0) + (Date.now() - (prev.slipAt ?? 0) < 800 ? prev.slipD ?? 0 : 0)); // 닌자 대시 · 어쌔신 미끄러지기 직후에는 그 몫만큼 상한도 더
       const tp = prev.tp ?? 0; // 텔레포트를 알렸으면 이번 한 번만 그만큼 더 (마법사 2차)
       const cuffed = p.cuff; // 수갑 찬 동안은 제자리 (동작 번호만 받는다)
       // 밑동에 걸터앉은 자리는 밑동 둘레 안쪽이라 막힌 곳이지만 앉아 있을 때는 괜찮다
@@ -1482,7 +1482,7 @@ class VillageRoom extends Room {
         client.send('fix', [toCm(prev.x), toCm(prev.z)]);
         return;
       }
-      this.last.set(client.sessionId, { x, z, t: now, b: Math.max(0, budget - Math.max(0, dist - tp)), tpAt: prev.tpAt }); // 텔레포트 여유는 한 번 쓰면 끝
+      this.last.set(client.sessionId, { x, z, t: now, b: Math.max(0, budget - Math.max(0, dist - tp)), tpAt: prev.tpAt, stepAt: prev.stepAt, slipAt: prev.slipAt, slipD: prev.slipD }); // 텔레포트 여유는 한 번 쓰면 끝
       if (!cuffed && inField(x, z) && inField(prev.x, prev.z)) questRun(p, dist); // 도적 패시브 퀘스트(바람 걸음): 들판에서 움직인 거리
       if (dt > 0.03) this.speeds.set(client.sessionId, { v: dist / dt, t: now });
       p.x = cx;
@@ -1508,6 +1508,32 @@ class VillageRoom extends Room {
       prev.tp = TELEPORT.dist + 0.3;
       prev.tpAt = now;
       this.broadcast('tp', [client.sessionId, toCm(prev.x), toCm(prev.z), toCm(x), toCm(z)], { except: client });
+    });
+
+    // 닌자 회피 대시 (Space, 표창을 들고 달릴 때): 순식간에 JOB2.ninja.step.dist m 를 내달린다.
+    // 달리는 동안은 허용 거리(b)가 거의 쌓이지 않아 대시를 잇달아 쓰면 바닥나 뒤로 되돌려졌다 → 알려 오면 그만큼 허용 거리에 더해 준다
+    this.onMessage('ninjaStep', (client) => {
+      const p = this.state.players.get(client.sessionId);
+      const prev = this.last.get(client.sessionId);
+      if (!p || !prev || p.cuff || p.j2 !== 'ninja') return;
+      const now = Date.now();
+      if (now - (prev.stepAt ?? 0) < 250) return; // 너무 잦으면 봐 주지 않는다 (대시 쿨타임보다 짧게: 통신이 밀린 만큼 여유)
+      prev.stepAt = now;
+      prev.b = (prev.b ?? 0) + JOB2.ninja.step.dist + 0.3;
+    });
+
+    // 어쌔신 미끄러지기 (그림자 걸음 · 섀도 스텝): [닿을 곳 x, z (cm)]. 몬스터 등 뒤로 짧은 시간에 미끄러져 가므로 그 거리만큼 허용 거리에 더한다
+    this.onMessage('slip', (client, m) => {
+      const p = this.state.players.get(client.sessionId);
+      const prev = this.last.get(client.sessionId);
+      if (!p || !prev || !Array.isArray(m) || p.cuff || p.j2 !== 'assassin') return;
+      const now = Date.now();
+      if (now - (prev.slipAt ?? 0) < 200) return;
+      const d = Math.hypot(fromCm(Number(m[0]) | 0) - prev.x, fromCm(Number(m[1]) | 0) - prev.z);
+      if (!(d <= Math.max(SKILLS.assassinStep.range, JOB2.assassin.slip.range) + 3)) return; // 몬스터 몸집만큼 여유 (등 뒤는 몬스터 너머)
+      prev.slipAt = now;
+      prev.slipD = d + 0.3;
+      prev.b = (prev.b ?? 0) + d + 0.3;
     });
 
     this.onMessage('perf', (client, m) => {

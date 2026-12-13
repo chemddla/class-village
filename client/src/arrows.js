@@ -1,7 +1,7 @@
 // 날아가는 화살: 활을 놓는 순간(bowRelease 의 타격 시점) 쏜 사람 손에 든 활에서 바라보는 쪽으로 날아간다.
 // 내 화살이든 다른 학생의 화살이든 모두 각자 화면에서 똑같이 날려 보고, 맞았는지는 main.js 가 정한다 (hit 콜백).
 import * as THREE from 'three';
-import { makeArrow, ARROW_LEN, WAND_TOP } from './villager/equipment.js';
+import { makeArrow, makeStar, ARROW_LEN, WAND_TOP } from './villager/equipment.js';
 import { syncToon } from './villager/toon.js';
 import { curveDrop } from './materials.js';
 import { makeFireball, FIRE_PARTS } from './fireball-mesh.js';
@@ -30,6 +30,8 @@ const ARENA_STUCK = { scale: SCALE * 1.6, droop: 0.22, side: 0.14, floor: 0.6 };
 const ARENA_STUCK_TIME = 10; // 대결장: 엄폐물·바닥에 꽂힌 화살은 더 오래 남는다 (어디에 꽂혔는지 보이게)
 // 조준 길잡이 선: 선 굵기(m)·꺾는 간격(m)·활 앞 빈 거리(m)·흐린 정도·최대 마디 수
 const GUIDE = { width: 0.025, gap: 0.25, skip: 0.8, opacity: 0.5, max: 100, hitColor: [1, 0.15, 0.1] }; // hitColor: 몬스터에 닿을 때 (빨강)
+const STAR_SCALE = 1.5; // 날아가는 표창 크기 (손에 쥔 것의 배: 멀리서도 보이게)
+const STAR_SPIN = 28; // 날아가는 표창이 도는 빠르기 (라디안/초)
 const MAX = 40; // 한꺼번에 있을 수 있는 화살 수 (넘으면 오래된 것부터 치운다)
 
 const v = new THREE.Vector3();
@@ -342,6 +344,7 @@ const blocked = (x, z, y, covers = true) => (inArena(x, z) ? arenaShotBlocked(x,
 // coverRay(a, b): 대결장에서 화살이 a→b 로 지나가며 엄폐물 그린 모양에 닿은 자리 (client/src/duel.js). 닿은 자리에 박힌다
 // seek(a): 석궁 볼트(a.cross)가 휘어 갈 과녁 자리 {x, z} (없으면 null). 볼트는 날아가며 그쪽으로 SEEK_TURN 만큼씩 꺾인다
 const SEEK_TURN = 2.5; // 초당 꺾는 최대 각 (라디안): 부드럽게 휜다
+const STAR_SEEK = { turn: 0.8, max: 0.07 }; // 표창: 아주 살짝만 휜다 (초당 약 46° · 한 발에 4° 까지)
 const SEEK_MAX = 0.2; // 한 발이 처음 쏜 쪽에서 휠 수 있는 가장 큰 각 (라디안, 약 11°): 과녁 옆에서 갈고리처럼 꺾이지 않게
 export function createArrows(scene, hit, onBurst, coverRay = null, seek = null) {
   const list = [];
@@ -464,7 +467,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null) 
   // 꽂기: 촉 끝이 tipIn 자리에 박힌 채로 멈춘다. 대결장 화살은 크게 그리고, 엄폐물에 꽂힌 것은 꼬리를 살짝 늘어뜨린다 (droop)
   function stick(a, tipIn, droop, floor = false) {
     const d = a.vel.clone().normalize();
-    let len = ARROW_LEN * SCALE;
+    let len = a.star ? 0 : ARROW_LEN * SCALE; // 표창은 가운데가 원점
     if (a.arena) {
       len = ARROW_LEN * ARENA_STUCK.scale;
       a.mesh.scale.setScalar(ARENA_STUCK.scale);
@@ -487,8 +490,45 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null) 
   }
 
   // 사람 몸에 꽂기 (대결장): 맞은 자리 at 에 촉이 박히게 놓고, 맞은 부위 관절(bone) 아래로 옮겨 그 사람이 움직이면 함께 따라간다
-  function stickBody(a, { bone, at }) {
+  function stickBody(a, { bone, at, mon = false }) {
     const d = a.vel.clone().normalize();
+    if (a.star) { // 표창: 기울기 그대로 맞은 몬스터(또는 사람) 몸 겉에 조금 박혀 함께 움직인다 (돌기는 멈춘다)
+      // 맞음 판정은 몸 둘레 0.4m 라 그 자리에 두면 허공에 꽂힌다: 몸 가운데 쪽으로 광선을 쏴 닿은 겉면에 붙인다
+      if (mon) {
+        bone.updateMatrixWorld(true);
+        const from = a.mesh.getWorldPosition(new THREE.Vector3());
+        // 몸 모델만 (머리 위 화남 표시 같은 스프라이트는 광선이 못 다룬다 · 먼저 꽂힌 표창·화살은 건너뛴다)
+        const body = [];
+        const walk = (o) => { if (!o.visible || o.userData.stuckArrow) return; if (o.isMesh) body.push(o); o.children.forEach(walk); };
+        walk(bone);
+        const box = new THREE.Box3();
+        body.forEach((m) => box.expandByObject(m));
+        const c = box.getCenter(new THREE.Vector3());
+        // 겨누는 곳을 몸 가운데에서 옆·위아래로 조금씩 흩는다: 늘 가운데로 쏘면 여러 개가 한 점에 겹쳐 박혀 어색했다
+        const size = box.getSize(new THREE.Vector3());
+        const side = new THREE.Vector3(c.z - from.z, 0, from.x - c.x);
+        if (side.lengthSq() > 1e-8) c.addScaledVector(side.normalize(), (Math.random() - 0.5) * 0.7 * Math.min(size.x, size.z) / 2);
+        c.y = THREE.MathUtils.clamp(from.y + (Math.random() - 0.5) * 0.6 * size.y / 2, box.min.y + 0.05, box.max.y - 0.05); // 날아온 높이 둘레 (몸 높이 안으로)
+        const to = c.clone().sub(from);
+        const len = to.length();
+        if (len > 1e-4 && body.length) {
+          to.divideScalar(len);
+          const hitAt = new THREE.Raycaster(from, to, 0, len + 0.5).intersectObjects(body, false)[0];
+          const at = hitAt ? hitAt.point.addScaledVector(to, 0.03) : c;
+          a.mesh.position.copy(a.mesh.parent ? a.mesh.parent.worldToLocal(at) : at);
+        }
+      } else a.mesh.position.addScaledVector(d, 0.04);
+      a.mesh.rotateX((Math.random() - 0.5) * 0.5); // 박힌 기울기도 하나하나 조금씩 다르게
+      a.mesh.rotateZ((Math.random() - 0.5) * 0.5);
+      a.mesh.updateMatrixWorld(true);
+      bone.attach(a.mesh);
+      a.mesh.userData.stuckArrow = true;
+      a.stuck = 0;
+      a.onBody = true;
+      a.onMon = mon; // 몬스터에 꽂힌 것은 대결장 밖이라고 빠지지 않는다
+      a.bodyAt = performance.now();
+      return;
+    }
     a.mesh.scale.setScalar(ARENA_STUCK.scale);
     if (!a.outlined) { syncToon(a.mesh, true, OUTLINE_SCALE); a.outlined = true; }
     a.mesh.position.copy(at).addScaledVector(d, 0.06 - ARROW_LEN * ARENA_STUCK.scale); // 맞은 자리에서 촉이 조금 더 들어간다
@@ -523,15 +563,28 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null) 
     // opts.fire: 파이어볼 (볼 대신 화염 구체, 값은 터지는 둘레 m) · opts.skill: 그 화염 구체를 낸 스킬 (플레임볼이면 'flameball', main.js boltBurst 가 세기를 읽는다)
     // 날아가는 거리·빠르기는 든 활의 bowSpec (장궁은 더 멀리·빠르게 · 석궁은 짧고 빠르게) · opts.range: 따로 정한 거리
     // 석궁을 들었으면 석궁 볼트: 짧고 굵게, 오른손(석궁 개머리 쪽)에서 석궁 앞으로 나간다
-    shoot(char, mine, pitch = 0, bolt = false, power = 1, { pierce = 0, dmg = 1, at: from = null, dir: aim = null, straight = false, view = false, speed = 0, fire = 0, range = 0, skill = '' } = {}) {
-      const spec = bowSpec(TOOLS[char.tool]);
+    shoot(char, mine, pitch = 0, bolt = false, power = 1, { pierce = 0, dmg = 1, at: from = null, dir: aim = null, straight = false, view = false, speed = 0, fire = 0, range = 0, skill = '', star = false, hand = 'R', roll = 0 } = {}) {
+      const spec = bowSpec(TOOLS[char.tool]); // 표창도 JOB2.ninja 의 range·speed
       const cross = !bolt && !fire && TOOLS[char.tool] === 'crossbow';
       const flameStaff = bolt && TOOLS[char.tool] === 'flameStaff'; // 불꽃 스태프로 쏜 볼: 불빛 볼 · 그 무기 세기 (main.js boltBurst 의 a.weapon)
       const frostBook = bolt && !fire && TOOLS[char.tool] === 'frostBook'; // 서리 마법책으로 쏜 볼: 날카로운 얼음 조각 · 그 무기 세기
-      const mesh = fire ? makeFireball() : bolt ? makeBolt(flameStaff, frostBook || skill === 'iceArrow', skill === 'iceArrow') : makeArrow();
+      // star: 닌자 표창 (판이 땅과 나란히 누워 빙글빙글 돌며 곧게 날아간다. 안쪽 spin 무리를 돌린다)
+      let mesh;
+      if (star) {
+        mesh = new THREE.Group();
+        const spin = makeStar();
+        spin.rotation.x = Math.PI / 2; // 판(XY)을 눕힌다: 날아가는 쪽(+Z)과 옆(X)이 이루는 면
+        const turn = new THREE.Group();
+        turn.add(spin);
+        const tilt = new THREE.Group(); // roll: 판을 날아가는 쪽(+Z) 둘레로 기울인다 (+X 가 왼쪽: - 면 오른쪽 위에서 왼쪽 아래로 비스듬히 · π/2 면 세로)
+        tilt.rotation.z = roll;
+        tilt.add(turn);
+        mesh.add(tilt);
+        mesh.userData.spin = turn;
+      } else mesh = fire ? makeFireball() : bolt ? makeBolt(flameStaff, frostBook || skill === 'iceArrow', skill === 'iceArrow') : makeArrow();
       if (bolt) mesh.scale.setScalar(power);
       if (!bolt) {
-        mesh.scale.setScalar(SCALE);
+        mesh.scale.setScalar(star ? SCALE * STAR_SCALE : SCALE);
         if (cross) mesh.scale.set(SCALE * 1.6, SCALE * 1.6, SCALE * 0.55);
         if (!view) syncToon(mesh, true, OUTLINE_SCALE);
       }
@@ -540,14 +593,14 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null) 
       pitch += (Math.random() * 2 - 1) * WEAK.pitch * weak;
       const dir = aim ? aim.clone().normalize() : new THREE.Vector3(Math.sin(rot) * Math.cos(pitch), -Math.sin(pitch), Math.cos(rot) * Math.cos(pitch));
       // 활 손잡이 자리에서 출발 (화살 꼬리가 원점이므로 반 길이만큼 뒤에서)
-      const socket = char.villager.rig[bolt || cross ? 'rightSocket' : 'leftSocket'];
+      const socket = char.villager.rig[star ? (hand === 'L' ? 'leftSocket' : 'rightSocket') : bolt || cross ? 'rightSocket' : 'leftSocket'];
       let tipMesh = null; // 볼은 손에 든 완드 끝마개 자리에서 (equipment.js staff 의 userData.staff.crystal)
       if (bolt) socket.traverse((o) => { tipMesh ??= o.userData.staff?.crystal ?? null; });
       const at = from ?? (tipMesh ?? socket).getWorldPosition(new THREE.Vector3());
       // 활 손잡이는 조준선 위에 있다 (equipment.js bowDraw): 메긴 화살 자리 그대로 꼬리가 손잡이 조금 뒤에서 출발
       // 둥근 지평선: 땅과 캐릭터는 화면 가운데에서 멀수록 아래로 내려 그린다(curveDrop). 화살은 '평평한 땅 기준 높이'로 날리고
       // 그릴 때만 그 자리만큼 내린다 → 곧게 쏘아도 땅에서 떠오르지 않고 땅을 따라 날아간다
-      const pos = at.clone().addScaledVector(dir, bolt ? (tipMesh ? 0 : WAND_TOP * SCALE) : view ? 0 : cross ? 0.04 : -0.15); // 완드를 못 찾으면 손에서 완드 길이만큼 앞
+      const pos = at.clone().addScaledVector(dir, bolt ? (tipMesh ? 0 : WAND_TOP * SCALE) : view || star ? 0 : cross ? 0.04 : -0.15); // 완드를 못 찾으면 손에서 완드 길이만큼 앞
       let off = null;
       if (bolt) { // 볼이 날아가는 길은 몸 가운데 줄(정면). 출발은 지팡이 끝이고, 벌어진 만큼(off)은 날아가며 줄어든다 (boltAt)
         const cx = char.x, cz = char.z;
@@ -559,7 +612,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null) 
       pos.y += curveDrop(at.x, at.z);
       const a = { mesh, pos, vel: dir.clone().multiplyScalar(bolt ? BOLT.speed : (speed || spec.speed) * (1 - (1 - WEAK.speed) * weak)), dir: dir.clone().setY(0).normalize(), from: char, mine, flown: 0, stuck: -1, bolt, size: bolt ? power : 1, power: bolt ? 1 : power, off, age: 0,
         gravity: straight ? 0 : (bolt ? GRAVITY : GRAVITY * spec.fall) + WEAK.gravity * weak ** 1.5, // 거의 다 당겼으면 조금만 더 떨어진다
-        range: range || spec.range, cross, sx: at.x, sz: at.z, // sx·sz: 쏜 자리 (먼 과녁)
+        range: range || spec.range, cross, star, sx: at.x, sz: at.z, // sx·sz: 쏜 자리 (먼 과녁)
         pierce, dmg, fire, skill: skill || undefined, weapon: flameStaff ? 'flameStaff' : frostBook ? 'frostBook' : undefined, struck: new Set(), arena: !bolt && inArena(at.x, at.z), outlined: bolt || !view }; // struck: 이미 맞힌 대상 (꿰뚫고 지나가는 동안 다시 맞지 않게)
       place(a);
       scene.add(mesh);
@@ -575,22 +628,24 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null) 
         if (a.stuck >= 0) {
           a.stuck += dt;
           if (a.stuck > (a.arena ? ARENA_STUCK_TIME : STUCK_TIME)) remove(a);
-          else if (a.onBody && !inArena(...xz(a.mesh.getWorldPosition(here)))) remove(a); // 꽂힌 사람이 대결장을 나가면 빠진다
+          else if (a.onBody && !a.onMon && !inArena(...xz(a.mesh.getWorldPosition(here)))) remove(a); // 꽂힌 사람이 대결장을 나가면 빠진다
           else if (!a.onBody) place(a); // 화면이 움직이면 땅이 내려가는 정도도 바뀌므로 꽂힌 화살도 매번 다시 놓는다 (몸에 꽂힌 것은 관절을 따른다)
           continue;
         }
         if (!a.bolt) a.vel.y -= a.gravity * dt;
-        const aim = a.cross && seek ? seek(a) : null;
+        const aim = (a.cross || a.star) && seek ? seek(a) : null;
+        const seekTurn = a.star ? STAR_SEEK.turn : SEEK_TURN, seekMax = a.star ? STAR_SEEK.max : SEEK_MAX;
         if (aim) { // 석궁 유도: 수평으로만 과녁 쪽으로 돈다
           const now = Math.atan2(a.vel.x, a.vel.z);
           a.bent ??= 0;
-          let turn = THREE.MathUtils.clamp(Math.atan2(Math.sin(Math.atan2(aim.x - a.pos.x, aim.z - a.pos.z) - now), Math.cos(Math.atan2(aim.x - a.pos.x, aim.z - a.pos.z) - now)), -SEEK_TURN * dt, SEEK_TURN * dt);
-          turn = THREE.MathUtils.clamp(a.bent + turn, -SEEK_MAX, SEEK_MAX) - a.bent;
+          let turn = THREE.MathUtils.clamp(Math.atan2(Math.sin(Math.atan2(aim.x - a.pos.x, aim.z - a.pos.z) - now), Math.cos(Math.atan2(aim.x - a.pos.x, aim.z - a.pos.z) - now)), -seekTurn * dt, seekTurn * dt);
+          turn = THREE.MathUtils.clamp(a.bent + turn, -seekMax, seekMax) - a.bent;
           a.bent += turn;
           const h = Math.hypot(a.vel.x, a.vel.z);
           a.vel.x = Math.sin(now + turn) * h;
           a.vel.z = Math.cos(now + turn) * h;
         }
+        if (a.star) a.mesh.userData.spin.rotation.y += STAR_SPIN * dt;
         a.mesh.userData.animate?.(a.age, dt); // 파이어볼·플레임볼: 불꽃 혀가 돌며 일렁이고 불씨가 뒤로 흩날린다
         const move = a.vel.length() * dt;
         const n = Math.max(1, Math.ceil(move / STEP));
@@ -600,7 +655,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null) 
           a.age += dt / n;
           a.flown += move / n;
           // 화살촉 자리로 맞았는지 본다
-          const tip = a.bolt ? boltAt(a, v) : v.copy(a.vel).normalize().multiplyScalar(ARROW_LEN * SCALE).add(a.pos);
+          const tip = a.bolt ? boltAt(a, v) : a.star ? v.copy(a.pos) : v.copy(a.vel).normalize().multiplyScalar(ARROW_LEN * SCALE).add(a.pos); // 표창은 가운데가 원점
           // 촉 자리 벡터는 화살마다 둘씩 두고 번갈아 쓴다 (지난 걸음 것과 이번 것이 따로 있어야 해서. 걸음마다 새로 만들지 않게)
           a.tips ??= [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
           a.last = a.tip; // 지난 걸음의 촉 자리: 그 사이 길로 맞았는지 본다 (대결장)
@@ -618,7 +673,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null) 
           if (a.bolt && (tip.y <= 0.01 || blocked(tip.x, tip.z, tip.y) || a.flown > BOLT.range)) { remove(a); done = true; } // 볼은 펑 사라진다
           else if (tip.y <= 0.01 || blocked(tip.x, tip.z, tip.y, !arena)) { // 평평한 땅 기준이라 땅 높이는 0
             // 땅·나무에 꽂혀 잠시 남는다 (촉이 조금 박히게)
-            stick(a, a.pos.clone().addScaledVector(a.vel.clone().normalize(), ARROW_LEN * SCALE + 0.08), false, tip.y <= 0.01);
+            stick(a, a.pos.clone().addScaledVector(a.vel.clone().normalize(), a.star ? 0.03 : ARROW_LEN * SCALE + 0.08), false, tip.y <= 0.01); // 표창은 가운데가 조금 박힌다
             done = true;
           } else if (a.flown > (a.arena ? DUEL_RANGE : a.range)) { remove(a); done = true; } // 멀리 가면 사라진다 (대결장은 맵이 넓어 더 멀리)
         }

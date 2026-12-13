@@ -229,6 +229,21 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
   // ── 함께 보기 (chul.js 와 같음) ──
   let owned = false, followUntil = 0, foeSid = null, seenSeq = -1, snap = null, sentKey = '', sentAt = -1e9;
   const isFollow = () => !owned && performance.now() < followUntil;
+  // 은신한 학생만 싸움터에 있음: 알아보지 못해 둘레 아무 데나(ghost: 잠깐씩 바뀌는 헛자리)를 노리고 마구잡이로 공격한다
+  const ghost = { sid: null, x: 0, z: 0, at: 0 };
+  const ghostFoe = (ctx, ok) => {
+    if (!ctx.hidden?.some(ok)) return null;
+    const now = performance.now();
+    if (now - ghost.at > 1400) {
+      for (let i = 0; i < 6; i++) {
+        const a = Math.random() * Math.PI * 2, r = 1.5 + Math.random() * 3.5;
+        ghost.x = px + Math.sin(a) * r; ghost.z = pz + Math.cos(a) * r;
+        if (ok(ghost)) break;
+      }
+      ghost.at = now;
+    }
+    return ghost;
+  };
   const pickFoe = (meLocal, ctx, follow) => {
     if (!ctx) return meLocal;
     const find = (sid) => ctx.people.find((p) => p.sid === sid) ?? null;
@@ -238,7 +253,7 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
     let best = null, bd = Infinity;
     for (const p of ctx.people) { const d = Math.hypot(p.x - px, p.z - pz) + (inArena(p) ? 0 : 1000); if (d < bd) { bd = d; best = p; } }
     foeSid = best?.sid ?? null;
-    return best;
+    return best && inArena(best) ? best : ghostFoe(ctx, inArena) ?? best;
   };
   let lastFoe = null; // 이번 장면에 상대하는 학생 (큰 공격 자리를 정할 때)
 

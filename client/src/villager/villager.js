@@ -9,6 +9,8 @@ import {
 import { ACTIONS, ARM_REST, createAnimator } from './actions.js';
 import './great-actions.js'; // 대검사 대검 동작 (ACTIONS 에 더한다)
 import './cross-actions.js'; // 석궁수 석궁 동작 (ACTIONS 에 더한다)
+import './ninja-actions.js'; // 닌자 표창 던지기·닌자 뛰기 (ACTIONS 에 더한다)
+import './assassin-actions.js'; // 어쌔신 나이프 찌르기 (ACTIONS 에 더한다)
 import { EQUIPMENT, attachEquipment, disposeEquipment, updateEquipment, straightenWrists } from './equipment.js';
 import { resolveArmCollision } from './collision.js';
 
@@ -3624,6 +3626,6 @@ export function createVillager(options = {}, { texScale = 1, hairSegs = 720, seg
     live.eyes.forEach((t) => t.dispose());
     root.removeFromParent();
   }
-  const api = { root, buildSteps, setSteps, get rig() { return rig; }, get progress() { return player.progress; }, get trailOn() { return trailOn; }, get trailOnL() { return trailOnL; }, options: o, state, set, setExpression, setAction, equip, setStone, update, dispose, onChange: null };
+  const api = { root, buildSteps, setSteps, get rig() { return rig; }, get progress() { return player.progress; }, set actSpeed(v) { player.speed = v; }, get trailOn() { return trailOn; }, get trailOnL() { return trailOnL; }, options: o, state, set, setExpression, setAction, equip, setStone, update, dispose, onChange: null };
   return api;
 }

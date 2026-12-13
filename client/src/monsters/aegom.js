@@ -11,6 +11,7 @@ import { syncToon } from '../villager/toon.js';
 import { FX } from '../fx.js';
 import { createVillager, SHOULDER } from '../villager/villager.js';
 import { curveDrop } from '../materials.js';
+import { warning } from './groundmark.js';
 import { monsterStats, defCut } from '../../../shared/world.js';
 
 const PI = Math.PI;
@@ -1593,7 +1594,7 @@ export const AEGOM_MOTIONS = [
 export const AEGOM_BY_KEY = Object.fromEntries(AEGOM_MOTIONS.map((m) => [m.key, m]));
 
 // ── 던전 보스 ── (설계: docs/애기곰_던전_설계.md 4장)
-// 잠(꿀단지 안고) → 맞거나 가까이 오면 깨어남 → 싸움: 앞발 휘두르기 · 데굴데굴 구르기 · 엉덩방아 쿵 (바닥 예고 표시 없음: 몸짓으로 알아챔)
+// 잠(꿀단지 안고) → 맞거나 가까이 오면 깨어남 → 싸움: 앞발 휘두르기 · 데굴데굴 구르기 · 엉덩방아 쿵 · 꿀 던지기 (큰 공격은 바닥에 빨간 예고가 차오르고 다 차면 닿음, 숲 보스와 같음)
 // 체력 50% 에서 한 번 꿀단지를 먹으며 체력이 참 (먹는 동안 세게 때리면 으앙 하고 끊김) · 30% 아래면 떼쓰기: 빨라지고 꿀 던지기(밟으면 느려짐)
 // 곰굴(싸움터) 밖으로 모두 나가면 제자리로 돌아가 체력이 서서히 참. 쓰러지면 다시 나타나지 않는다 (판마다 한 번)
 // 함께 보기는 철필통대장과 같다: 서버가 맡긴 화면 하나가 패턴을 고르고(syncOut), 다른 화면은 받은 동작을 같은 때 튼다(syncIn)
@@ -1688,6 +1689,11 @@ export function createAegomBoss(scene, { id = null, x: HX, z: HZ, heading: HOME_
     aegomLook(pool); aegomLook(glob); // 꿀도 시안 빛깔로
     return { pool, glob, x: 0, z: 0, fx: 0, fz: 0, fly: -1, left: 0 };
   });
+  // 큰 공격 예고 (groundmark.js): 구르기 직선 · 엉덩방아 원 · 꿀 떨어질 자리 원 둘
+  const warns = { lane: warning('lane'), disc: warning('disc'), spots: [warning('disc'), warning('disc')] };
+  const warnList = [warns.lane, warns.disc, ...warns.spots];
+  for (const w of warnList) for (const m of w.meshes) scene.add(m);
+  const hideWarns = () => { for (const w of warnList) w.hide(); };
 
   let px = HX, pz = HZ, heading = HOME_HEAD;
   let hp = STATS.hp;
@@ -1708,6 +1714,21 @@ export function createAegomBoss(scene, { id = null, x: HX, z: HZ, heading: HOME_
   let owned = false, followUntil = 0, foeSid = null, seenSeq = -1, snap = null, sentKey = '', sentAt = -1e9;
   const isFollow = () => !owned && performance.now() < followUntil;
   // 상대: 따르는 화면은 받은 학생 · 정하는 화면은 AGGRO_EVERY 초마다 싸움터 안에서 가장 많이 때린 학생 (없으면 가장 가까운 학생)
+  // 은신한 학생만 싸움터에 있음: 알아보지 못해 둘레 아무 데나(ghost: 잠깐씩 바뀌는 헛자리)를 노리고 마구잡이로 공격한다
+  const ghost = { sid: null, x: 0, z: 0, at: 0 };
+  const ghostFoe = (ctx, ok) => {
+    if (!ctx.hidden?.some(ok)) return null;
+    const now = performance.now();
+    if (now - ghost.at > 1400) {
+      for (let i = 0; i < 6; i++) {
+        const a = Math.random() * Math.PI * 2, r = 1.5 + Math.random() * 3.5;
+        ghost.x = px + Math.sin(a) * r; ghost.z = pz + Math.cos(a) * r;
+        if (ok(ghost)) break;
+      }
+      ghost.at = now;
+    }
+    return ghost;
+  };
   function pickFoe(meLocal, ctx, follow, dt) {
     if (!ctx) return meLocal;
     const find = (sid) => ctx.people.find((p) => p.sid === sid) ?? null;
@@ -1723,7 +1744,7 @@ export function createAegomBoss(scene, { id = null, x: HX, z: HZ, heading: HOME_
       if (sc > bs) { bs = sc; best = p; }
     }
     foeSid = best?.sid ?? null;
-    return best;
+    return best ?? ghostFoe(ctx, inArena);
   }
   const people = (ctx, meLocal) => (ctx ? ctx.people : meLocal ? [meLocal] : []).filter(inArena);
   const free = (x, z) => Math.hypot(x - AX, z - AZ) < AR - BODY_R * 0.5 && !blocked(x, z, BODY_R * 0.6);
@@ -1809,6 +1830,25 @@ export function createAegomBoss(scene, { id = null, x: HX, z: HZ, heading: HOME_
     if (!free(nx, nz)) { bonk = true; motionT = ROLL.t1; return; }
     px = nx; pz = nz; rolled += step;
     if (me && !rollHit && Math.hypot(me.x - px, me.z - pz) < BODY_R * 0.7 + ROLL.halfW) { rollHit = true; onAttack?.(px, pz, { ...STATS, atk: Math.round(STATS.atk * 1.5) }, id); }
+  }
+
+  // 예고: 웅크리는 동안(구르기) · 뛰어오르는 동안(엉덩방아) · 던져서 꿀이 떨어질 때까지(꿀 던지기) 바닥에 차오름
+  function showWarns() {
+    hideWarns();
+    if (state !== 'fight' || !root.visible) return;
+    const key = motion.key;
+    if (key === 'roll' && motionT < ROLL.t0 && !bonk) {
+      warns.lane.show(px, pz, heading, BODY_R * 0.7 + ROLL.halfW, ROLL.len + BODY_R, motionT / ROLL.t0);
+    } else if (key === 'slam' && motionT < motion.hitAt) {
+      warns.disc.show(px, pz, 0, SLAM_R, SLAM_R, motionT / motion.hitAt);
+    } else {
+      const H = AEGOM_BY_KEY.throw.hitAt, all = H + THROW_FLY * SK.spd; // 동작 시각 기준 (공격 동작은 SK.spd 배로 지나감)
+      spots.forEach((sp, i) => {
+        let k = 0;
+        if (key === 'throw' && motionT < H && targets[i]) { k = motionT / all; warns.spots[i].show(targets[i][0], targets[i][1], 0, PUDDLE_R, PUDDLE_R, Math.max(0.01, k)); }
+        else if (sp.fly >= 0 && sp.fly < 1) { k = (H + sp.fly * THROW_FLY * SK.spd) / all; warns.spots[i].show(sp.x, sp.z, 0, PUDDLE_R, PUDDLE_R, k); }
+      });
+    }
   }
 
   return {
@@ -2019,11 +2059,12 @@ export function createAegomBoss(scene, { id = null, x: HX, z: HZ, heading: HOME_
           if (meLocal && Math.hypot(meLocal.x - sp.x, meLocal.z - sp.z) < PUDDLE_R) onSlow?.(SLOW_TIME);
         }
       });
+      showWarns();
     },
     // 던전을 나가면 땅에 그린 것도 숨김
-    setShown(on) { if (!on) spots.forEach((sp) => { sp.pool.visible = false; sp.glob.visible = false; sp.fly = -1; sp.left = 0; }); },
+    setShown(on) { if (!on) { spots.forEach((sp) => { sp.pool.visible = false; sp.glob.visible = false; sp.fly = -1; sp.left = 0; }); hideWarns(); } },
     // 치울 때 (판이 바뀜·던전을 나감): 땅에 그린 것까지 장면에서 뺌
     // 그래픽 장치에서도 내린다 (얼굴·입 캔버스 그림, 몸 도형·재질): 예전에는 떼기만 해서 판이 바뀔 때마다 쌓였다
-    dispose() { spots.forEach((sp) => { sp.pool.removeFromParent(); sp.glob.removeFromParent(); disposeTree(sp.pool); disposeTree(sp.glob); }); root.removeFromParent(); disposeTree(root); },
+    dispose() { spots.forEach((sp) => { sp.pool.removeFromParent(); sp.glob.removeFromParent(); disposeTree(sp.pool); disposeTree(sp.glob); }); for (const w of warnList) for (const m of w.meshes) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); } root.removeFromParent(); disposeTree(root); },
   };
 }

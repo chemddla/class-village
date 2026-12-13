@@ -319,7 +319,10 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
     };
   };
   // 대시: 달려 들며 가슴 앞에서 엇갈렸다가 허리 앞으로 벤다 (작게 · 깊게 숙여 몸을 싣는다). 목검처럼 0.48 에 맞힘
-  const twinDash = xMove('swordDash', (u) => (u > 0.9 ? 2 : u * X3_HIT / 0.48), { lift: 0, low: -0.02, lean: 0.3 }, { hitAt: [0.48, 0.48 + X3_LAG * 0.48 / X3_HIT] });
+  // 끝내기: 두 번째로 맞힌 뒤(u1)부터 0.9 까지 X 자 진행도를 1 까지 마저 채운다. 0.9 에 진행도 0.86 쯤에서 곧장 '끝(2)' 으로 건너뛰면
+  // 맞힐 때 더 숙였던 몸(spine.rx)·고개가 한 장면에 툭 펴졌다
+  const finish = (f, u1) => (u) => (u > 0.9 ? 2 : u <= u1 ? f(u) : f(u1) + (1 - f(u1)) * (u - u1) / (0.9 - u1));
+  const twinDash = xMove('swordDash', finish((u) => u * X3_HIT / 0.48, 0.5 + X3_LAG * 0.48 / X3_HIT), { lift: 0, low: -0.02, lean: 0.3 }, { hitAt: [0.48, 0.48 + X3_LAG * 0.48 / X3_HIT] });
   // 점프: 공중에서 머리 위로 높이 엇갈렸다가 크게 벤다 (공중이라 덜 숙인다). 누른 뒤 0.19초에 맞힘
   const twinAir = xMove('swordAir', (u, sec, sec0) => { const v = (sec - (sec0 || 0.15)) / 0.38; return v < 0 ? null : v > 1.3 ? 2 : v * X3_HIT / 0.5; }, { lift: 0.06, low: 0, lean: 0.15 }, { hitAfter: [0.19, 0.19 + X3_LAG * 0.38 * 0.5 / X3_HIT], blendPrev: 'jump' });
   // 더블 점프: 공중제비를 돌며 머리 위로 가장 높이 엇갈렸다가, 착지하며 가장 크게 · 낮게 내리벤다 (몸은 목검 내려베기처럼 깊이 숙인다)
@@ -335,11 +338,10 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
   const D = ACTIONS.swordDash.duration;
   const { cross: C0, cut: C1 } = TWIN_RUSH;
   const LAG_S = X3_LAG * (C1 - C0) / (X1 - X0); // 왼칼이 늦는 시간(초)
-  const twinGale = xMove('swordDash', (u) => {
-    if (u > 0.9) return 2;
+  const twinGale = xMove('swordDash', finish((u) => {
     const t = u * D;
     return t < C0 ? X0 * t / C0 : X0 + (X1 - X0) * (t - C0) / (C1 - C0);
-  }, { lift: 0.07, low: -0.04, lean: 0.2 }, { hitAt: [C1 / D, (C1 + LAG_S) / D] });
+  }, (C1 + LAG_S) / D + 0.02), { lift: 0.07, low: -0.04, lean: 0.2 }, { hitAt: [C1 / D, (C1 + LAG_S) / D] });
   // 목검 대시 몸보다 낮게: 달리는 다리를 더 굽히고(LOW_LEG) 몸을 살짝 더 숙인다(LOW_LEAN). 달리는 걸음은 그대로 두고 그 위에 더한다
   const LOW_LEG = 0.35, LOW_LEAN = 0.12;
   const galeFn = twinGale.fn;
