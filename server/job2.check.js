@@ -12,7 +12,10 @@ const fresh = (lv, job = 'warrior') => ({ xp: xpAt(lv), job, own: 'woodSword', s
 
 // 데이터: 갈래마다 3단계, 마지막은 무기 만들기, 1·2단계는 경험치를 준다
 assert.deepEqual(job2Options('warrior'), ['knight', 'dual', 'great']);
-assert.deepEqual(job2Options('archer'), ['long', 'cross'], '궁수 2차는 지금 궁사·석궁수');
+assert.deepEqual(job2Options('archer'), ['long', 'cross', 'hunt'], '궁수 2차는 궁사·석궁수·사냥꾼');
+assert.equal(JOB2.hunt.tool, 'huntBow');
+assert.equal(swingAs('huntBow'), 'bow', '사냥 활은 활 동작 그대로');
+assert.ok(JOB2.hunt.mult < 1 && JOB2.hunt.dog.bite > 0 && JOB2.hunt.dog.leash < JOB2.hunt.dog.warp);
 assert.deepEqual(job2Options(''), []);
 for (const [id, j] of Object.entries(JOB2)) {
   assert.equal(j.steps.length, 3, id);
@@ -207,6 +210,9 @@ assert.ok(C.mag > 0 && C.rate > 0 && C.reload > 0 && C.defIgnore > 0 && C.push >
 assert.equal(SKILLS.streamShot.j2, 'cross');
 assert.equal(SKILLS.streamShot.weapons.crossbow, ANIM.STREAM_SHOT);
 assert.ok(Math.abs(SKILLS.streamShot.hits * SKILLS.streamShot.power - 4) < 0.05, '스트림샷 다 맞으면 약 4배');
+assert.equal(SKILLS.setTrap.j2, 'hunt');
+assert.equal(SKILLS.setTrap.weapons.huntBow, ANIM.SET_TRAP, '덫 설치는 사냥 활로');
+assert.ok(SKILLS.setTrap.bind > 0 && SKILLS.setTrap.bind * 10 <= 50, '묶는 시간은 서버가 5초까지 전한다');
 assert.equal(SKILLS.boltRain, undefined, '볼트 난사는 없앰');
 assert.ok(BOLTS.max > ARROW.max && BOLTS.test >= BOLTS.max);
 assert.equal(skillOf('volley', 'archer', 'cross').weapons.crossbow, undefined, '연사는 석궁으로 못 씀');

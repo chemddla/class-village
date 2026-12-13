@@ -37,6 +37,7 @@ import { createGeobuk, GEOBUK_MOTIONS } from './monsters/geobuk.js';
 import { createGeomi, GEOMI_MOTIONS } from './monsters/geomi.js';
 import { createManyeon, MANYEON_MOTIONS } from './monsters/manyeon.js';
 import { createAkeo, AKEO_MOTIONS } from './monsters/akeo.js';
+import { createDog, DOG_MOTIONS, COATS } from './dog.js';
 import { createMulgam, MULGAM_MOTIONS } from './monsters/mulgam.js';
 import { createUdu, UDU_MOTIONS } from './monsters/udu.js';
 import { createDaram, DARAM_MOTIONS } from './monsters/daram.js';
@@ -3922,6 +3923,9 @@ const swampBoss = [
   ...forestRow(createManyeon, MANYEON_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'howl', 'tail', 'phase', 'hit', 'die']),
   ...forestRow(createAkeo, AKEO_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'tail', 'phase', 'hit', 'die']), // 늪 던전 보스 왕악어
 ];
+// 사냥꾼 사냥개 (monsters.html?set=dog): 털색 셋 × 동작 (맨 위 줄은 늑대와 크기 비교)
+const dogRow = (coat) => forestRow((o) => createDog({ ...o, coat }), DOG_MOTIONS, null, ['idle', 'walk', 'run', 'sit', 'bite', 'hit', 'down', 'up']);
+const dogs = [...COATS.flatMap((_, i) => dogRow(i))];
 // 깊은 숲 필드보스 둘 · 숲 던전 보스 둘 (monsters.html?set=forestBoss): 게임에서는 forestboss.js 가 키운다
 const forestBoss = [
   ...forestRow(createMulgam, MULGAM_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'swing', 'spray', 'splat', 'spill', 'phase', 'hit', 'die']),
@@ -6114,6 +6118,7 @@ const SETS = {
   forest: { list: forest, title: '숲 어귀 몬스터 시안', link: '?set=forest', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 도토리 다람쥐 · 가시 고슴도치 · 버섯 지우개 (한 줄에 한 종류)
   forestMoss: { list: forestMoss, title: '이끼 골짜기 몬스터 시안', link: '?set=forestMoss', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 이끼 나무자 · 개굴이 · 부엉이
   forestBoss: { list: forestBoss, title: '깊은 숲 보스 시안', link: '?set=forestBoss', cols: 11, spacing: 0.5, rowGap: 0.9, dist: 5.2, onlyFront: true, onlySpacing: 0.6 }, // 물감통 대장 · 늑대 우두머리
+  dog: { list: dogs, title: '사냥개 시안 (사냥꾼)', link: '?set=dog', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 },
   somgeum: { list: forestRow(createSomgeum, SOMGEUM_MOTIONS, 'skate'), title: '소금쟁이 점검 시안', link: '?set=somgeum', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 갈대 어귀 Lv20
   ureong: { list: forestRow(createUreong, UREONG_MOTIONS, 'hide'), title: '우렁이 점검 시안', link: '?set=ureong', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 갈대 어귀 Lv21
   swamp: { list: swamp, title: '갈대 어귀 몬스터 시안', link: '?set=swamp', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 소금쟁이 · 우렁이 · 물풀이
