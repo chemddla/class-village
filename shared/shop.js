@@ -10,6 +10,7 @@ import {
 import { MATS, countMat, petOf, BUILDINGS } from './ages.js';
 import { LOOT_BY_ID } from './loot.js';
 import { houseItem } from './house.js';
+import { ARMORS, ARMOR_TIERS, ARMOR_SLOTS, armorText } from './armor.js';
 
 export { SHOP_COUNTER, WORKBENCH };
 export const MONEY = 'C'; // 돈의 단위
@@ -108,7 +109,9 @@ export const RECIPES = [
   { id: 'bag5', bag: 5, slots: 5, name: '모험가 배낭 Lv5', lv: 5, minLv: 10, price: 500, cost: { peachwood: 12, oldwood: 2, eraser: 8, crayon: 8, shinystone: 3 }, note: '가방 칸이 5칸 더 늘어요' },
   // 들판 던전 보스 애기곰의 부산물로 만드는 가방: 털은 '쉬움'(Lv5)부터, 발톱은 '어려움'(Lv15)부터 나온다
   { id: 'bag6', bag: 6, slots: 5, name: '곰털 배낭 Lv6', lv: 5, minLv: 12, price: 800, cost: { bearfur: 6, hardwood: 6, peachwood: 10, spring: 8 }, note: '애기곰의 털로 짠 푹신한 배낭이에요. 가방 칸이 5칸 더 늘어요' },
-  { id: 'bag7', bag: 7, slots: 5, name: '곰발톱 탐험 배낭 Lv7', lv: 5, minLv: 18, price: 1500, cost: { bearclaw: 3, bearfur: 10, oldwood: 2, whisker: 8 }, note: '애기곰의 발톱으로 단단히 여민 탐험 배낭이에요. 가방 칸이 5칸 더 늘어요' },
+  { id: 'bag7', bag: 7, slots: 5, name: '곰발톱 탐험 배낭 Lv7', lv: 5, minLv: 18, price: 1500, cost: { bearclaw: 3, bearfur: 10, oldwood: 2, whisker: 8 }, note: '애기곰의 발톱으로 단단히 여민 탐험 배낭이에요. 가방 칸이 5칸 더 늘어요' },  // 방어구 (shared/armor.js): 머리·몸·신발. 직업 구분 없이 누구나, 등급마다 내 레벨이 되어야 만든다. 만들면 그 부위가 비었거나 더 좋은 등급일 때 저절로 입는다
+  ...ARMORS.map((a) => ({ id: a.id, armor: a.id, name: a.name, lv: 1, minLv: ARMOR_TIERS[a.tier].minLv, price: a.price, cost: a.cost,
+    note: `${ARMOR_SLOTS[a.slot].icon} ${ARMOR_SLOTS[a.slot].name} 방어구 · ${armorText(a)}. ${ARMOR_TIERS[a.tier].name} 방어구 세 부위를 모두 입으면 세트 효과(${armorText(ARMOR_TIERS[a.tier].set)})가 있어요` })),
 ].filter((r) => !r.tool || TOOLS.includes(r.tool));
 
 // 약제소 약제대에서 만드는 회복 물약 (가방에 드는 1회용 stock · pharm: 작업장이 아니라 약제소 레벨로 열린다)
@@ -171,7 +174,8 @@ export function cannotJob2Make(r, { job, lv, j2 = '', jq = '', js = 0 }) {
 }
 export const needSmith = (r) => `${r.pharm ? '약제소가' : '작업장이'} ${lvGa(r.lv)} 되면 만들 수 있어요`;
 // j2 · jq · js: 2차 직업 · 진행 중인 2차 전직 갈래 · 그 단계 (2차 무기 제작법만 본다, job2Recipe)
-export function cannotMake(r, { bag, own, lv, job, smith = 0, shop = 0, money = 0, bl = 0, up = [], j2 = '', jq = '', js = 0 }) {
+export function cannotMake(r, { bag, own, lv, job, smith = 0, shop = 0, money = 0, bl = 0, up = [], j2 = '', jq = '', js = 0, armors = [] }) {
+  if (r.armor && armors.includes(r.armor)) return '이미 가지고 있어요';
   if (r.tool && own.includes(r.tool)) return up.includes(r.tool) ? `${eul(STONE_UP[r.tool].name)} 가지고 있어요` : '이미 가지고 있어요';
   if (r.up && up.includes(r.up)) return '이미 가지고 있어요';
   if (r.forJob && job !== r.forJob) return `${JOBS[r.forJob].name}만 만들 수 있어요`;

@@ -185,21 +185,27 @@ export const tutXp = (from, to) => TUT_REWARDS.slice(from, to).reduce((a, [x]) =
 // 한 장의 경험치는 다음 장까지 드는 경험치의 15~27% 쯤: 나머지는 사냥·생활·일일 퀘스트·던전으로 (quest.check.js 가 30% 를 넘지 않게 본다)
 //   Lv30 장은 2차 전직 퀘스트(4000)도 함께 받아서 장 몫을 줄였다
 export const MAIN_QUEST = [
-  { lv: 3, xp: [80, 80] }, // 1장 친구와 함께: 파티 · 다른 생활
+  { lv: 3, xp: [80, 80, 40] }, // 1장 친구와 함께: 파티 · 다른 생활 · 나무 방어구
   { lv: 5, xp: [120, 60, 100] }, // 2장 나만의 집: 오두막 · 집 들어가기 · 가방 Lv3
   { lv: 7, xp: [200, 150] }, // 3장 첫 던전: 쉬움 던전 · 가방 Lv4
-  { lv: 10, need: 'job', xp: [250, 250] }, // 4장 새 직업으로: 돌 생활 도구 · 가방 Lv5
+  { lv: 10, need: 'job', xp: [250, 250, 100] }, // 4장 새 직업으로: 돌 생활 도구 · 가방 Lv5 · 들판 방어구 세트
   { lv: 12, xp: [350, 300] }, // 5장 곰의 숲길: 보통 던전 · 곰털 배낭
   { lv: 15, xp: [400, 500] }, // 6장 단단한 무기: 돌 무기 · 어려움 던전
-  { lv: 18, xp: [600] }, // 7장 탐험 준비: 곰발톱 배낭
+  { lv: 18, xp: [600, 400] }, // 7장 탐험 준비: 곰발톱 배낭 · 곰 방어구 세트
   { lv: 20, xp: [500, 600] }, // 8장 들판의 왕: 필드보스 · 매우 어려움(깊은 숲 열기)
   { lv: 22, xp: [700, 700] }, // 9장 숲과 늪: 깊은 숲 · 안개 늪 들어가기
-  { lv: 25, xp: [1200, 1200] }, // 10장 숲속 던전: 엄마곰의 굴 쉬움 · 왕악어의 연꽃 늪 보통
+  { lv: 25, xp: [1200, 1200, 800] }, // 10장 숲속 던전: 엄마곰의 굴 쉬움 · 왕악어의 연꽃 늪 보통 · 숲 방어구 세트
   { lv: 30, need: 'j2', xp: [1000, 1000] }, // 11장 두 번째 길: 숲 필드보스(Lv30) · 엄마곰의 굴 보통
-  { lv: 35, xp: [2000, 2000] }, // 12장 더 깊이: 엄마곰의 굴 어려움 · 왕악어의 연꽃 늪 매우 어려움
+  { lv: 35, xp: [2000, 2000, 1500] }, // 12장 더 깊이: 엄마곰의 굴 어려움 · 왕악어의 연꽃 늪 매우 어려움 · 늪 방어구 세트
   { lv: 40, xp: [2000, 2000, 2000] }, // 13장 전설의 모험가: 숲 우두머리 · 늪 필드보스 · 엄마곰의 굴 매우 어려움
 ];
 // 모든 장의 단계를 한 줄로: { ch: 장 번호(0~), xp, lv, need }
+// 메인 퀘스트 판(버전): 단계를 끼워 넣으면 올리고, 예전 판의 저장 mq 를 새 차례로 옮긴다 (server/index.js loadInto)
+// 판 1 (2026-12-13): 방어구 단계 다섯 개를 1·4·7·10·12장 끝에 넣음. MQ_INSERTS[판-1] = 예전 차례로 센, 새 단계가 들어간 자리
+export const MQ_VER = 1;
+export const MQ_INSERTS = [[2, 9, 14, 20, 24]];
+// 예전 판(ver)의 mq → 지금 판의 mq: 끼워 넣은 자리가 이미 지나간 단계 앞이면 다 한 것으로 센다 (막 끝낸 장 끝에 들어간 단계는 이제 할 차례)
+export const mqMigrate = (mq, ver = 0) => { for (let v = ver; v < MQ_VER; v++) mq += MQ_INSERTS[v].filter((at) => at < mq).length; return mq; };
 export const MAIN_STEPS = MAIN_QUEST.flatMap((c, ch) => c.xp.map((xp) => ({ ch, xp, lv: c.lv, need: c.need ?? '' })));
 // 그 단계(의 장)가 열렸나: 레벨 · 전직 조건
 export const mainOpen = (s, lv, job, j2) => !!s && lv >= s.lv && (s.need !== 'job' || !!job) && (s.need !== 'j2' || !!j2);
@@ -278,7 +284,7 @@ export const WEAPON_STAT = { club: 'str', woodSword: 'str', axe: 'str', bow: 'de
 export const WEAPON_MULT = { club: 1, woodSword: 1, axe: 1, bow: 1.1, staff: 1.45, dagger: 0.6, knightSword: 0.95 }; // 목검은 조금 빠르고 전사 부스텟 덕에 1로도 모험가보다 약간 셈 · 기사 검은 방패를 든 만큼 조금 약하게
 // 능력치: 스텟 → 실제로 쓰는 값. Lv1(모두 1)이면 지금까지 쓰던 기본값 그대로. 몬스터와 싸울 때만 쓰고, 학생끼리는 기본값
 // lv·job: 방어력 계산용 (없으면 Lv1 모험가) · sk: 배운 스킬 id 목록 (패시브 효과용)
-export function abilitiesOf(s, lv = 1, job = '', sk = [], j2 = '') { // j2: 2차 직업 (화염술사 패시브처럼 속성 공격력을 더함)
+export function abilitiesOf(s, lv = 1, job = '', sk = [], j2 = '', arm = null) { // j2: 2차 직업 (화염술사 패시브처럼 속성 공격력을 더함) · arm: 입은 방어구 효과 (shared/armor.js armorBonus)
   const b = (k) => s[k] - 1;
   const attack = {};
   // 스텟 1당 +6%: 몬스터 체력(+16%)·방어력(+0.6)이 오르는 만큼 따라가서, 몇 레벨이든 같은 레벨 몬스터는 거의 같은 타수로 잡힌다
@@ -290,17 +296,17 @@ export function abilitiesOf(s, lv = 1, job = '', sk = [], j2 = '') { // j2: 2차
     passives: pas, // 배운 패시브 스킬들 (Lv 차례, 없으면 빈 목록)
     hurt: mul('hurt'), // 몬스터에게 받는 피해 배수 (방어력에 더해 곱함)
     dmg: mul('dmg'), // 몬스터에게 주는 피해 배수
-    move: mul('move'), // 걷고 달리는 빠르기 배수 (경주장·대결장에서는 쓰지 않음)
-    eva: add('eva'), // 몬스터 공격을 피하는 확률 (도적 패시브)
-    def: defenseOf(lv, job),
+    move: mul('move') * (arm?.move ?? 1), // 걷고 달리는 빠르기 배수 (경주장·대결장에서는 쓰지 않음) · 방어구 신발
+    eva: add('eva') + (arm?.eva ?? 0), // 몬스터 공격을 피하는 확률 (도적 패시브 · 방어구)
+    def: Math.round((defenseOf(lv, job) + (arm?.def ?? 0)) * 10) / 10, // 레벨 방어력 + 방어구
     // 속성마다 공격력 (무속성 빼고): 레벨·직업 몫 + 패시브 몫, ELEM_ATK_MAX 한도
     elemAtk: Object.fromEntries(Object.keys(ELEMENTS).filter((e) => e !== 'neutral')
       .map((e) => [e, Math.min(ELEM_ATK_MAX, Math.round((elemAtkOf(lv, job) + pas.reduce((a, p) => a + (p.elemAtk?.[e] ?? 0), 0) + (JOB2[j2]?.elemAtk?.[e] ?? 0)) * 1000) / 1000)])),
     // 속성마다 내성 (무속성 빼고): 레벨·직업 몫 + 패시브 몫, RESIST_MAX 한도
     resist: Object.fromEntries(Object.keys(ELEMENTS).filter((e) => e !== 'neutral')
-      .map((e) => [e, Math.min(RESIST_MAX, Math.round((resistOf(lv, job) + pas.reduce((a, p) => a + (p.resist?.[e] ?? 0), 0)) * 1000) / 1000)])),
+      .map((e) => [e, Math.min(RESIST_MAX, Math.round((resistOf(lv, job) + pas.reduce((a, p) => a + (p.resist?.[e] ?? 0), 0) + (arm?.resist?.[e] ?? 0)) * 1000) / 1000)])), // 방어구 내성도 더함
     spread: (JOBS[job] ?? JOBS['']).spread, // 피해 흔들림 범위 (dmgRoll)
-    hpMax: Math.round((100 + 3 * b('str') + b('dex') + b('int') + b('luk')) * mul('hp')), // 전사 패시브(거인의 심장)면 더 많이
+    hpMax: Math.round((100 + 3 * b('str') + b('dex') + b('int') + b('luk')) * mul('hp')) + (arm?.hp ?? 0), // 전사 패시브(거인의 심장)면 더 많이 · 방어구 몸은 더하기
     mpMax: Math.round((100 + 3 * b('int') + b('str') + b('dex') + b('luk')) * mul('mp')), // 마법사 패시브(마나의 샘)면 더 많이
     hpRegen: 2 * Math.min(2, 1 + 0.02 * b('str')),
     mpRegen: 3 * Math.min(2, 1 + 0.02 * b('int')),

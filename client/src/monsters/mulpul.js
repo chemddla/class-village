@@ -8,6 +8,7 @@ export const MULPUL_MOTIONS = {
   walk: { label: '걷기 (통통)', loop: true },
   squeeze: { label: '꾹 눌러 풀 방울', dur: 2.4 },
   attack: { label: '공격 (끈적 풀 찍)', dur: 1.4 },
+  skill: { label: '스킬 (끈적 풀)', dur: 2.6 }, // 닿는 순간 1.1초 (monskill.js SKILL_HIT)
 };
 
 const TOP = 0.12;
@@ -46,6 +47,10 @@ export function createMulpul({ fxParent = null, onDone = null, outlineScale = 1 
     add(new THREE.BoxGeometry(0.008, len, 0.0015).translate(0, len / 2, 0), WEED, tilt, '물풀 잎', 0.001);
     leaves.push(tilt);
   }
+  // 스킬 때 주둥이 끝에 맺히는 끈적 풀 덩어리 (주둥이에 붙은 채 커짐)
+  const gob = add(sph(0.011, 14, 10), GLUE, head, '풀 덩어리', 0.0008);
+  gob.position.set(0, 0.038, 0);
+  gob.visible = false;
 
   hooks.lie = 0.028;
   hooks.topY = TOP;
@@ -56,7 +61,7 @@ export function createMulpul({ fxParent = null, onDone = null, outlineScale = 1 
   hooks.dieFx = () => C.chips(blob, [GLUE, WEED], core, 0.05, 8);
 
   hooks.pose = (P, { state, u, t, once }) => {
-    P.tilt = 0; P.sway = Math.sin(t * 1.8); // 머리(뚜껑) 앞으로 기울임 · 잎 너풀
+    P.tilt = 0; P.sway = Math.sin(t * 1.8); P.gob = 0; // 머리(뚜껑) 앞으로 기울임 · 잎 너풀 · 주둥이 끝 풀 덩어리 크기
     if (state === 'idle') return false;
     if (state === 'walk') {
       const f = (u * 2.2) % 1;
@@ -89,11 +94,36 @@ export function createMulpul({ fxParent = null, onDone = null, outlineScale = 1 
       if (u >= 0.47 && u < 0.75) P.rz = Math.sin(u * 60) * 0.05;
       return true;
     }
+    if (state === 'skill') {
+      // 끈적 풀: 몸을 뒤로 젖히며 주둥이 끝에 풀 덩어리를 부풀려 모음 (바르르) → 닿는 순간(1.1초) 앞으로 휙 숙이며 덩어리를 던짐
+      // → 앞뒤로 출렁이며 제자리
+      const HIT = 1.1;
+      const lean = smooth(seg(u, 0, 0.7));
+      const fling = smooth(seg(u, HIT - 0.12, HIT)); // 닿기 직전에 휙 숙이기 시작해 닿는 순간 다 숙임
+      const back = smooth(seg(u, HIT + 0.2, HIT + 0.6));
+      const sh = smooth(seg(u, 0.6, 0.8)) * (u < HIT - 0.12 ? 1 : 0);
+      P.eyes = u < HIT ? 'squint' : 'angry';
+      P.mouth = u < HIT ? 'o' : 'grit';
+      P.rx = lerp(-0.28 * lean, 0.5, fling) * (1 - back) + 0.12 * wobble(Math.max(0, u - HIT - 0.4), 5, 12) * (u > HIT + 0.4 ? 1 : 0);
+      P.tilt = lerp(-0.25 * lean, 0.55, fling) * (1 - back);
+      P.rz = Math.sin(u * 52) * 0.03 * sh;
+      P.sway += 1.5 * fling * (1 - back); // 던질 때 잎이 휙
+      P.gob = u < HIT ? smooth(seg(u, 0.15, HIT - 0.15)) * (1 + 0.06 * Math.sin(u * 30) * sh) : 0;
+      if (once('throw', HIT)) {
+        const f = C.forward();
+        C.fall(blob, GLUE, C.at(head, 0, 0.04, 0), f.clone().multiplyScalar(0.55).add(new THREE.Vector3(0, 0.3, 0)), { life: 1.0 });
+        C.fall(blob, GLUE, C.at(head, 0, 0.04, 0), f.clone().multiplyScalar(0.42).add(new THREE.Vector3(0, 0.36, 0)), { life: 1.0 });
+        C.chips(blob, [GLUE, WEED], head, 0.035, 5, 0.25); // 풀 조각
+      }
+      return true;
+    }
     return false;
   };
 
   hooks.apply = (P) => {
     head.rotation.x = P.tilt;
+    gob.visible = P.gob > 0.02;
+    gob.scale.setScalar(Math.max(0.001, P.gob));
     leaves.forEach((g, i) => { g.rotation.x = 0.6 + 0.25 * Math.sin(P.sway + i) + 0.6 * P.limp; });
   };
 

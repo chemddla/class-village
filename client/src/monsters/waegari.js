@@ -8,6 +8,7 @@ export const WAEGARI_MOTIONS = {
   walk: { label: '걷기 (성큼성큼)', loop: true },
   fish: { label: '물고기 콕', dur: 2.6 },
   attack: { label: '공격 (부리 쭉 찌르기)', dur: 1.4 },
+  skill: { label: '스킬 (긴 부리)', dur: 2.6 }, // 닿는 순간 1.1초 (monskill.js SKILL_HIT)
 };
 
 const TOP = 0.2;
@@ -81,7 +82,7 @@ export function createWaegari({ fxParent = null, onDone = null, outlineScale = 1
   hooks.dieFx = () => C.chips(feather, [GREY, WHITE, DARK], body, 0, 9, 0.3);
 
   hooks.pose = (P, { state, u, t, once }) => {
-    P.neck = 0; P.stab = 0; P.step = 0; // 목 움츠림(+)·펴기(−) · 부리 앞으로 쭉 · 걸음
+    P.neck = 0; P.stab = 0; P.step = 0; P.aim = 0; // 목 움츠림(+)·펴기(−) · 부리 앞으로 쭉 · 걸음 · 고개를 들어 부리를 앞으로 겨눔
     if (state === 'idle') {
       // 꼿꼿이 서서 고개만 갸웃
       P.tilt = Math.sin(t * 0.9) * 0.25;
@@ -115,6 +116,26 @@ export function createWaegari({ fxParent = null, onDone = null, outlineScale = 1
       if (u >= 0.47 && u < 0.7) P.rz = Math.sin(u * 60) * 0.03;
       return true;
     }
+    if (state === 'skill') {
+      // 긴 부리: 목을 S 자로 깊이 접어 뒤로 당기며 겨눔 (부르르) → 닿는 순간(1.1초) 목과 부리를 앞으로 쭉 내리꽂듯 찌름 → 잠깐 버티다 천천히 목을 되돌림
+      const HIT = 1.1;
+      const pull = smooth(seg(u, 0, 0.6));
+      const go = seg(u, 0.95, HIT);
+      const back = smooth(seg(u, 1.55, 2.4));
+      const sh = smooth(seg(u, 0.5, 0.65)) * (1 - go); // 겨누며 부르르
+      P.eyes = 'angry';
+      P.neck = 1.0 * pull * (1 - go);
+      P.stab = 1.05 * smooth(go) * (1 - back);
+      P.dip = 0.1 * smooth(go) * (1 - back); // 앞쪽 살짝 아래로 꽂듯
+      P.aim = 1.15 * smooth(go) * (1 - back); // 목이 앞으로 누워도 부리는 땅이 아닌 앞을 향해 곧게
+      P.z = -0.016 * pull * (1 - go) + 0.016 * P.stab;
+      P.rx = -0.08 * pull * (1 - go) + 0.06 * P.stab; // 뒤로 젖혔다가 앞으로 숙이며 찌름
+      P.rz = Math.sin(u * 55) * 0.025 * sh;
+      P.tilt = Math.sin(u * 70) * 0.06 * sh;
+      if (u >= HIT && u < 1.4) P.rz = Math.sin(u * 60) * 0.03 * (1 - seg(u, HIT, 1.4)); // 꽂힌 부리가 파르르
+      if (once('stab', HIT)) C.puffs(head, 0.0, 3, { size: 0.5, spread: 0.015, rise: 0.02 }); // 찌른 자리에 바람 몽글
+      return true;
+    }
     return false;
   };
 
@@ -124,7 +145,7 @@ export function createWaegari({ fxParent = null, onDone = null, outlineScale = 1
     necks[0].rotation.x = 0.35 + 0.35 * n + 1.0 * s + 0.5 * d;
     necks[1].rotation.x = -0.6 - 0.5 * n + 0.5 * s + 0.4 * d;
     necks[2].rotation.x = 0.1 + 0.3 * n - 0.1 * s + 0.4 * d;
-    head.rotation.set(-0.2 * s - 0.3 * d + 0.25, 0, P.tilt ?? 0);
+    head.rotation.set(-0.2 * s - 0.3 * d + 0.25 - P.aim, 0, P.tilt ?? 0);
     head.scale.setScalar(1 + 0.06 * (P.gulp ?? 0));
     for (const [i, g] of legs.entries()) {
       const k = P.step ? Math.sin(P.step * PI + i * PI) : 0;

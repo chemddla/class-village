@@ -10,6 +10,7 @@ export const IKKI_MOTIONS = {
   walk: { label: '걷기 (콩콩)', loop: true },
   measure: { label: '땅 재 보기', dur: 2.4 },
   attack: { label: '공격 (휙 내리치기)', dur: 1.5 },
+  skill: { label: '스킬 (한 자 내려치기)', dur: 2.8 }, // 0.9초에 꽂힘 → 1초 박혀 있음 (monskill.js SKILL_HIT)
 };
 
 const W = 0.036, H = 0.15, D = 0.011; // 자 너비·길이·두께
@@ -218,6 +219,30 @@ export function createIkki({ fxParent = null, onDone = null, outlineScale = 1 } 
       P.y = Math.max(0, (D / 2 + 0.0014) * Math.sin(P.rx));
       if (once('thud', 0.47)) { const f = C.forward(); for (let i = 0; i < 5; i++) thudAt(f); }
       P.sp = -0.6 * wind * (1 - smooth(seg(u, 0.32, 0.47))) + 0.8 * smooth(seg(u, 0.44, 0.52)) * (1 - smooth(seg(u, 0.8, 1.05))) + 0.4 * bounce(u - 0.47, 7, 22); // 새싹: 뒤로 젖혀졌다가 휙 앞으로 쏠리고 출렁
+      return true;
+    }
+    if (state === 'skill') {
+      // 한 자 내려치기: 몸을 쭉 늘이며(자가 길어짐) 크게 뒤로 젖혀 부들부들 → 휙! 0.9초에 길게 꽂힘 → 땅에 박혀 끙끙 빠져나오려 버둥 → 쑥 빠져 벌떡 → 어질
+      const HIT = 0.9, OUT = 1.9;
+      const wind = smooth(seg(u, 0, 0.65));
+      const grow = smooth(seg(u, 0.05, 0.6)) * (1 - smooth(seg(u, HIT + 0.1, HIT + 0.45)));
+      P.sy *= 1 + 0.2 * grow; // 자가 쭉 길어짐 (꽂힌 뒤 원래 길이로)
+      P.sxz *= 1 - 0.05 * grow;
+      const tremble = smooth(seg(u, 0.4, 0.55)) * (u < 0.7 ? 1 : 0);
+      P.rx = -0.5 * wind + Math.sin(u * 40) * 0.025 * tremble;
+      if (u >= 0.7) P.rx = lerp(-0.5, HIT_RX, seg(u, 0.7, HIT) ** 2);
+      if (u >= HIT) {
+        const pull = smooth(seg(u, OUT, OUT + 0.35));
+        P.rx = lerp(HIT_RX - 0.05 * bounce(u - HIT, 9, 30), 0, pull) - 0.15 * Math.sin(pull * PI); // 빠질 때 반대로 살짝 넘어갔다 섬
+        const stuck = smooth(seg(u, HIT + 0.15, HIT + 0.3)) * (1 - smooth(seg(u, OUT - 0.1, OUT)));
+        P.rz = Math.sin(u * 16) * 0.07 * stuck; // 꽂힌 채 버둥버둥
+        P.sp = lerp(P.sp, Math.sin(u * 14) * 0.6, stuck);
+        if (u < OUT) { P.eyes = 'squint'; P.mouth = 'wavy'; P.sweat = stuck > 0.3; }
+        if (u >= OUT + 0.35) { const w = bounce(u - OUT - 0.35, 5, 12); P.rz = 0.12 * w; P.sp += 0.3 * w; P.eyes = 'dizzy'; P.mouth = 'wavy'; }
+      } else { P.eyes = 'angry'; P.mouth = 'grit'; P.sp = -0.7 * wind; }
+      P.y = Math.max(0, (D / 2 + 0.0014) * Math.sin(P.rx));
+      if (once('thud', HIT)) { const f = C.forward(); for (let i = 0; i < 9; i++) thudAt(f); C.puffs(core, 0.02, 5, { size: 1, spread: 0.05, rise: 0.02 }); }
+      if (once('pop', OUT + 0.05)) thud(0.01);
       return true;
     }
     return false;

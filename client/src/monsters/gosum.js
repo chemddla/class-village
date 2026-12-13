@@ -9,6 +9,7 @@ export const GOSUM_MOTIONS = {
   walk: { label: '걷기 (종종)', loop: true },
   curl: { label: '데굴데굴 구르기', dur: 3.0 },
   attack: { label: '공격 (데굴 박치기)', dur: 1.5 },
+  skill: { label: '스킬 (가시 공 펑!)', dur: 3.6 }, // 2.6초에 터짐 (monskill.js SKILL_HIT)
 };
 
 const TOP = 0.13;
@@ -227,6 +228,30 @@ export function createGosum({ fxParent = null, onDone = null, outlineScale = 1 }
       P.quill += 0.18 * P.curl + 0.1 * smooth(seg(u, 1.0, 1.2)) * (1 - smooth(seg(u, 1.3, 1.5))); // 펴고 나서 가시를 씩씩하게 세웠다가 살며시 내림
       if (once('bump', 0.47)) C.puffs(ball, 0.0, 4, { size: 0.8, spread: 0.02, rise: 0.03 });
       if (u > 1.1) { P.eyes = 'angry'; P.mouth = 'grit'; }
+      return true;
+    }
+    if (state === 'skill') {
+      // 가시 공: 폭 말기 → 웅크린 채 부들부들, 가시가 점점 길어짐 (힘 모으기) → 펑! 가시를 사방으로 터뜨리며 통 튀어오름 → 내려앉아 펴고 씩씩
+      const HIT = 2.6;
+      P.curl = smooth(seg(u, 0, 0.35)) * (1 - smooth(seg(u, HIT + 0.3, HIT + 0.65)));
+      const charge = smooth(seg(u, 0.35, HIT)) * (u < HIT ? 1 : 0);
+      const sh = smooth(seg(u, 0.4, 0.65)) * (u < HIT ? 1 : 0);
+      P.rz = Math.sin(u * 48) * 0.035 * sh * (0.4 + 0.6 * charge);
+      P.x = Math.sin(u * 61) * 0.0016 * sh * charge;
+      P.roll = Math.sin(u * 3.2) * 0.18 * sh; // 공이 앞뒤로 들썩
+      P.sy *= 1 - 0.08 * charge; // 터지기 직전까지 꾹 눌림
+      P.sxz *= 1 + 0.04 * charge;
+      P.quill += 0.1 * P.curl + 0.35 * charge;
+      if (u >= HIT) {
+        const k = u - HIT;
+        P.y = Math.max(0, Math.sin(Math.min(1, k / 0.35) * PI)) * 0.03;
+        P.quill = 1 + 0.1 * P.curl + 0.9 * Math.exp(-5 * k); // 가시가 확 길어졌다 돌아옴
+        const pop = Math.exp(-8 * k) * (k < 0.35 ? 1 : 0);
+        P.sy *= 1 + 0.12 * pop; P.sxz *= 1 - 0.05 * pop;
+        if (k > 0.35) { const w = bounce(k - 0.35, 6, 22); P.sy *= 1 - 0.12 * w; P.sxz *= 1 + 0.07 * w; }
+      }
+      if (once('pop', HIT)) { C.chips(quillBit, [QUILL], ball, 0.01, 14, 0.5); C.puffs(ball, 0.0, 6, { size: 0.9, spread: 0.03, rise: 0.03 }); }
+      if (u > HIT + 0.6) { P.eyes = 'angry'; P.mouth = 'grit'; }
       return true;
     }
     if (state === 'hit') P.quill = 1 + 0.25 * Math.exp(-5 * u); // 가시가 바짝

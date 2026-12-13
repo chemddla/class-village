@@ -17,6 +17,7 @@ import { HOUSE_ITEMS, TREES, nearLot, houseSolid, newHome, roomAt, roomBlocked, 
 import { CLOTH_BY_ID, clothesDay, clothesStock, clothList, wearLook, origList } from '../../shared/clothes.js';
 import { createClothesView, renderMannequin, renderFitting, renderWardrobe } from './clothes.js';
 import { createSalonView, createSalonQuiz } from './salon.js';
+import { armorList, wornList, armorBonus, wornBySlot, ARMOR_BY_ID, ARMOR_TIERS, ARMOR_SLOTS, armorText } from '../../shared/armor.js';
 import { ownList, SHOP_REACH, SHOP_COUNTER, WORKBENCH, GOOD_BY_ID, RECIPE_BY_ID, RECIPES, costText, itemName, bagRoom, bagSlots, bagUsed, fullText, BAG_INF, BAG_TIP, POTIONS, POTION_CD } from '../../shared/shop.js';
 import { LOOT, LOOT_BY_ID, dgBoxDiff, dgBoxOf, DG_BOX, DG_BOXES } from '../../shared/loot.js';
 import { buildVillage, fishModel, bugModel, treePerch, SEASON, CLOUD_MAT } from './village.js';
@@ -24,7 +25,7 @@ import { buildField } from './field.js';
 import { buildForest } from './forest.js';
 import { buildSwamp } from './swamp.js';
 import { inSwamp, swampMudAt, SWAMP_MUD_SLOW, SWAMP_MOBS, SWAMP_BOSS } from '../../shared/swamp.js';
-import { inForest, FOREST_MOBS, FOREST_BOSSES } from '../../shared/forest.js';
+import { inForest, FOREST_MOBS, FOREST_BOSSES, FOREST_MAP } from '../../shared/forest.js';
 import { Character, actTime, LAND, BOW_SLAM_LAND, QUICK_SWINGS } from './character.js';
 import { STREAM_AT } from './villager/cross-actions.js';
 import { NINJA_JUMP, NINJA_DIVE, STAR_AIR_HIT } from './villager/ninja-actions.js';
@@ -718,7 +719,9 @@ const activeTask = () => { const st = ACTIVE_QUEST.steps[activeStep(myActiveKill
 // 패시브 퀘스트 할 일 한 줄: "Lv 14~18 몬스터에게 준 피해 1234 / 9000"
 const passiveTask = (q, n) => `${q.mon ? `Lv ${q.mon[0]}~${q.mon[1]} ` : ''}${q.what} ${Math.min(n, q.n).toLocaleString()}${q.unit ?? ''} / ${q.n.toLocaleString()}${q.unit ?? ''}`;
 // 내 능력치를 다시 계산 (레벨·직업·배운 패시브가 바뀌면)
-const calcAb = () => { const lv = levelOf(myXp).lv; ab = abilitiesOf(statsOf(lv, myJob), lv, myJob, mySkills, myJ2); }; // 2차 직업 몫 (화염술사 불 속성 공격력)
+let myArmors = []; // 가진 방어구 id (서버 Player.ao, shared/armor.js)
+let myWorn = []; // 입은 방어구 id (서버 Player.aw: 머리·몸·신발에 하나씩)
+const calcAb = () => { const lv = levelOf(myXp).lv; ab = abilitiesOf(statsOf(lv, myJob), lv, myJob, mySkills, myJ2, armorBonus(myWorn)); }; // 2차 직업 몫 (화염술사 불 속성 공격력) · 입은 방어구
 // 좌측 상단 맨 위 줄: "Lv 23 어쌔신 홍길동" (2차 전직을 했으면 2차 직업 이름)
 function renderWho() {
   const w = $id('who');
@@ -2209,7 +2212,7 @@ const guguPerches = () => [...TREE_PERCHES, ...roofPerches(), ...CAT_PERCHES,...
 // 자리와 동작은 시계로 정해지므로 늦게 만들어도 모두의 화면에서 같다
 // 어느 자리에 무엇이 몇 레벨로 있는지는 shared/world.js FIELD_MONSTERS (포탈 가까이 낮은 레벨, 멀수록 높은 레벨, 같은 종류 무리)
 // 나는 종류(구구·깍깍이)는 나무 꼭대기·가만히 선 캐릭터 머리에 앉으러 다닌다
-const FLIES = new Set(['gugu', 'kkakkak', 'jjaek']);
+const FLIES = new Set(['gugu', 'kkakkak', 'jjaek', 'bueong']);
 const fieldMonsters = [];
 // 들판을 떠나(마을·숲·던전) FIELD_IDLE 초가 지나면 들판 몬스터(FIELD_MOBS)를 치우고, 다시 들어서면 내게 가까운 것부터 장면마다 하나씩 다시 만든다 (fieldTick).
 // 마을에 있는 동안 한 마리 부품 0.26MB·물체 80개 × 96마리를 들고 있지 않게. 보스와 보스가 부른 졸개는 그대로 둔다
@@ -2297,7 +2300,7 @@ function forestBoss(b, list = forestMonsters, shown = () => onForest) {
       return true;
     },
     summon(kind, x, z, lv, id) {
-      const m = createPlazaMonsters(scene, { ...monsterOpts, id, x, z, r: 0.6, kind, lv, temper: 'aggro', phase: id ? (Number(id.slice(1)) * 7.3) % 30 : Math.random() * 30 });
+      const m = createPlazaMonsters(scene, { ...monsterOpts, id, x, z, r: 0.6, kind, lv, temper: 'aggro', phase: id ? (Number(id.slice(1)) * 7.3) % 30 : Math.random() * 30, stay: true }); // stay: 졸개 부엉이가 싸움터를 떠나 나들이 가지 않게
       m.root.visible = shown();
       list.push(m);
       return m;
@@ -2321,8 +2324,14 @@ function swampMonstersOn(on) {
 function swampMake(m) {
   swampMonsters.push(createPlazaMonsters(scene, { ...monsterOpts, id: m.id, x: m.x, z: m.z, r: m.r, kind: m.kind, lv: m.lv, phase: m.phase }));
 }
+// 깊은 숲 나무 꼭대기 (부엉이가 날아가 앉음): 둥근·길쭉한 나무만. 숲 나무는 들판보다 1.3배 크고 키는 1.35배 더 (forest.js buildTrees)
+const FOREST_PERCHES = FOREST_MAP.trees.map((t) => {
+  const p = treePerch({ x: t.x, z: t.z, s: t.s * 1.3 }, 0, t.look);
+  return p && { x: p.x, z: p.z, get: () => ({ x: p.x, y: p.y * 1.35 - curveDrop(p.x, p.z), z: p.z }) };
+}).filter(Boolean);
+const forestPerches = () => FOREST_PERCHES;
 function forestMake(m) {
-  const mon = createPlazaMonsters(scene, { ...monsterOpts, id: m.id, x: m.x, z: m.z, r: m.r, kind: m.kind, lv: m.lv, phase: m.phase });
+  const mon = createPlazaMonsters(scene, { ...monsterOpts, id: m.id, x: m.x, z: m.z, r: m.r, kind: m.kind, lv: m.lv, phase: m.phase, perches: FLIES.has(m.kind) ? forestPerches : null });
   mon.root.visible = onForest;
   forestMonsters.push(mon);
 }
@@ -2873,6 +2882,31 @@ function renderInv() {
   }
   ui.inv.appendChild(qRow);
 
+  // 방어구 (머리·몸·신발): 입은 것을 누르면 벗는다. 가진 방어구는 아래 가방 칸에 있고, 누르면 그 부위에 입는다 (가방 칸을 차지하지 않는다)
+  if (myArmors.length) {
+    const set = armorBonus(myWorn).set;
+    const aTitle = document.createElement('p');
+    aTitle.className = 'inv-label';
+    aTitle.textContent = `방어구 · 눌러서 벗어요${set ? ` · ✨ ${ARMOR_TIERS[set].name} 세트` : ''}`;
+    ui.inv.appendChild(aTitle);
+    const aRow = document.createElement('div');
+    aRow.className = 'inv-quick inv-armor';
+    const by = wornBySlot(myWorn);
+    for (const [slot, s] of Object.entries(ARMOR_SLOTS)) {
+      const a = ARMOR_BY_ID[by[slot]];
+      const b = a
+        ? cell(s.icon, { cls: 'on', badge: s.name, color: ARMOR_TIERS[a.tier].color, title: `${a.name} (눌러서 벗기)` })
+        : cell(s.icon, { cls: 'empty', badge: s.name, title: `${s.name}: 아래 가방의 방어구를 눌러 입어요` });
+      b.onclick = () => {
+        if (!a) { invInfo = `${s.name} 칸이 비었어요. 아래 가방에서 ${s.name} 방어구를 눌러 입어요`; renderInv(); return; }
+        room?.send('wear', a.id);
+        invInfo = `${eul(a.name)} 벗었어요`;
+      };
+      aRow.appendChild(b);
+    }
+    ui.inv.appendChild(aRow);
+  }
+
   // 가방 칸
   const gTitle = document.createElement('p');
   gTitle.className = 'inv-label';
@@ -2915,6 +2949,16 @@ function renderInv() {
       equipTool(t === local.equip ? 0 : t);
     };
     add(`t:${t}`, b);
+  }
+  // 안 입은 방어구: 누르면 그 부위에 입는다 (입고 있던 것은 가방으로)
+  for (const id of myArmors.filter((x) => !myWorn.includes(x))) {
+    const a = ARMOR_BY_ID[id];
+    const b = cell(ARMOR_SLOTS[a.slot].icon, { cls: 'armor', color: ARMOR_TIERS[a.tier].color, title: `${a.name} (눌러서 입기)` });
+    b.onclick = () => {
+      room?.send('wear', id);
+      invInfo = `${eul(a.name)} 입었어요: ${armorText(a)}`;
+    };
+    add(`ar:${id}`, b);
   }
   // 소모품·모은 것: 누르면 이름과 설명만 보여 준다
   const info = (b, text) => { b.onclick = () => { invInfo = text; renderInv(); }; return b; };
@@ -3200,7 +3244,7 @@ function renderShop() {
   else if (shopOpen === 'town') renderDecorPanel(shopPanel, { v: villageBuild, hall: buildLevel(villageBuild, 'townhall'), shop: buildLevel(villageBuild, 'shop'), bag, money, send });
   else if (shopOpen === 'pharm') renderPharmPanel(shopPanel, { bag, lv: buildLevel(villageBuild, 'pharmacy'), shop: buildLevel(villageBuild, 'shop'), money, send });
   else if (shopOpen === 'furn') renderFurnPanel(shopPanel, { bag, lv: buildLevel(villageBuild, 'workshop'), shop: buildLevel(villageBuild, 'shop'), money, tree: furnTree, setTree: (t) => { furnTree = t; renderShop(); }, send });
-  else if (shopOpen === 'make') renderMakePanel(shopPanel, { bag, own: ownTools, lv: levelOf(myXp).lv, job: myJob, j2: myJ2, jq: myJq, js: myJs, smith: buildLevel(villageBuild, 'smithy'), shop: buildLevel(villageBuild, 'shop'), money, arrows: local.arrows, bolts: local.bolts, bl: myBl, up: myUp, worn: WEAR_TOOLS.filter((k) => ownTools.includes(k) && local.dura[k] > 0 && local.dura[k] < maxDura(k)).map((k) => [k, local.dura[k], maxDura(k)]), send });
+  else if (shopOpen === 'make') renderMakePanel(shopPanel, { bag, own: ownTools, lv: levelOf(myXp).lv, job: myJob, j2: myJ2, jq: myJq, js: myJs, smith: buildLevel(villageBuild, 'smithy'), shop: buildLevel(villageBuild, 'shop'), money, arrows: local.arrows, bolts: local.bolts, bl: myBl, up: myUp, armors: myArmors, worn: WEAR_TOOLS.filter((k) => ownTools.includes(k) && local.dura[k] > 0 && local.dura[k] < maxDura(k)).map((k) => [k, local.dura[k], maxDura(k)]), send });
 }
 function openShop(which = 'shop') {
   shopOpen = which;
@@ -3238,7 +3282,7 @@ const cardQuest = () => (tutStep < TUT.length ? 'tut' : 'main');
 function tutCtx() {
   if (onForest) tutFlags.forest = true;
   if (onSwamp) tutFlags.swamp = true;
-  return { bag, money, bl: myBl, own: ownTools, up: myUp, dex, lv: levelOf(myXp).lv, job: myJob, j2: myJ2, dc: myDc, skills: mySkills, flags: tutFlags, shopLv: buildLevel(villageBuild, 'shop'), smithLv: buildLevel(villageBuild, 'smithy'), hallLv: buildLevel(villageBuild, 'townhall'), workLv: buildLevel(villageBuild, 'workshop'), storeLv: villageBuild?.store?.lv ?? 0, hasDoor: !!myLot && !!homeList.get(myLot) && hasDoor(homeList.get(myLot).home) };
+  return { bag, money, bl: myBl, own: ownTools, up: myUp, dex, lv: levelOf(myXp).lv, job: myJob, j2: myJ2, dc: myDc, worn: myWorn, skills: mySkills, flags: tutFlags, shopLv: buildLevel(villageBuild, 'shop'), smithLv: buildLevel(villageBuild, 'smithy'), hallLv: buildLevel(villageBuild, 'townhall'), workLv: buildLevel(villageBuild, 'workshop'), storeLv: villageBuild?.store?.lv ?? 0, hasDoor: !!myLot && !!homeList.get(myLot) && hasDoor(homeList.get(myLot).home) };
 }
 function renderTut() {
   if (!me || tutSaved < 0 || mqSaved < 0) return;
@@ -3847,6 +3891,12 @@ function renderInfo() {
   const row = (k, v) => `<div class="info-row"><span>${k}</span><b>${v}</b></div>`;
   const pct = (v) => `${Math.round(v * 1000) / 10}%`;
   const tag = (k) => (k === job.main ? '<span class="tag">주</span>' : k === job.sub ? '<span class="tag sub">부</span>' : '');
+  // 입은 방어구: 이름(효과) 한 줄씩 + 세트 효과 (없으면 만드는 곳 안내)
+  const arm = armorBonus(myWorn);
+  const armDef = arm.def ? ` <small>(방어구 +${arm.def})</small>` : '';
+  const armRow = (detail) => row('방어구', myWorn.length
+    ? [...myWorn.map((id) => `${ARMOR_SLOTS[ARMOR_BY_ID[id].slot].icon} ${ARMOR_BY_ID[id].name}${detail ? ` <small>(${armorText(ARMOR_BY_ID[id])})</small>` : ''}`), ...(arm.set ? [`✨ ${ARMOR_TIERS[arm.set].name} 세트${detail ? ` <small>(${armorText(ARMOR_TIERS[arm.set].set)})</small>` : ''}`] : [])].join('<br>')
+    : `<small>작업대에서 만들어요 (Lv ${ARMOR_TIERS.wood.minLv}부터)</small>`);
   const caught = (list) => { const got = list.filter((f) => dex.get(f.id) > 0); return `${got.reduce((n, f) => n + dex.get(f.id), 0)}마리 (${got.length}/${list.length}종)`; };
   infoPanel.innerHTML = `<h3>📋 내 정보 <small>(P)</small></h3>
     <div class="who">${room?.state.players.get(room.sessionId)?.name ?? ''} <small>Lv ${lv} · ${jobTitle(myJob, myJ2)}</small></div>
@@ -3859,12 +3909,12 @@ function renderInfo() {
     <h4>능력치</h4>
     ${row('최대 HP', Math.round(ab.hpMax))}${row('최대 MP', Math.round(ab.mpMax))}
     ${infoDetail ? '' : `${[job.weapon, JOB2[myJ2]?.tool].filter(Boolean).map((w) => row(`공격력 (${WEAPON_NAMES[w]})`, atkOf(true, w).toFixed(1))).join('')}
-    ${row('방어력', ab.def.toFixed(1))}
+    ${row('방어력', `${ab.def.toFixed(1)}${armDef}`)}${armRow(false)}
     <button type="button" class="info-more">🔍 세부정보 보기</button>`}
     ${infoDetail ? `${row('HP 회복', `${ab.hpRegen.toFixed(1)} / 초`)}${row('MP 회복', `${ab.mpRegen.toFixed(1)} / 초`)}
     ${[job.weapon, JOB2[myJ2]?.tool].filter(Boolean).map((w) => row(`공격력 (${WEAPON_NAMES[w]})`, `${atkOf(true, w).toFixed(1)}${weaponAtk(w, myUp) ? ` <small>(${toolLabel(w)} +${weaponAtk(w, myUp)})</small>` : ''}${WEAPON_MULT[w] !== 1 ? ` <small>(무기 ×${WEAPON_MULT[w]})</small>` : ''}`)).join('')}
     ${row('피해 범위', `${Math.round(atkOf(true, job.weapon) * (1 - ab.spread))} ~ ${Math.round(atkOf(true, job.weapon) * (1 + ab.spread))} <small>(±${Math.round(ab.spread * 100)}%)</small>`)}
-    ${row('방어력', `${ab.def.toFixed(1)} <small>(받는 피해 −${Math.round((1 - defCut(ab.def) * ab.hurt) * 100)}%)</small>`)}
+    ${row('방어력', `${ab.def.toFixed(1)} <small>(받는 피해 −${Math.round((1 - defCut(ab.def) * ab.hurt) * 100)}%)</small>${armDef}`)}${armRow(true)}
     ${row('치명타 확률', pct(ab.crit))}${row('치명타 피해', `${ab.critMult.toFixed(2)}배`)}
     ${row('빗나감', pct(ab.miss))}${row('회피', pct(myEva()))}${row('다시 구르기까지', `${ab.dodgeCool.toFixed(2)}초`)}
     ${row('패시브', [...ab.passives.map((ps) => `${ps.icon} ${ps.name} <small>(${ps.effect})</small>`), ...(JOB2[myJ2] ? [`${JOB2[myJ2].icon} ${JOB2[myJ2].trait} <small>(${JOB2[myJ2].traitDesc} · ${JOB2[myJ2].anyWeapon ? '무기 상관없이 늘' : `${eul(WEAPON_KINDS[JOB2[myJ2].tool])} 들고 있을 때`})</small>`] : [])].join('<br>') || `<small>${myJob ? `Lv ${PASSIVE_LV}·25 스킬 퀘스트로 배워요` : `전직한 뒤 Lv ${PASSIVE_LV}·25 스킬 퀘스트로 배워요`}</small>`)}${JOB2[myJ2]?.tool && JOB2[myJ2].traitReady ? row(`공격력 (${WEAPON_NAMES[JOB2[myJ2].tool]})`, `${atkOf(true, JOB2[myJ2].tool).toFixed(1)} <small>(+${weaponAtk(JOB2[myJ2].tool)} · 한 대 ×${WEAPON_MULT[JOB2[myJ2].tool]})</small>`) : ''}${ab.eva ? row('회피율', pct(ab.eva)) : ''}
@@ -5706,6 +5756,17 @@ function attach(r) {
         renderQuests();
       });
       $(p).listen('bl', (v) => { myBl = v ?? 0; renderInv(); renderShop(); renderTut(); });
+      $(p).listen('ao', (v) => { myArmors = armorList(v); renderShop(); renderInv(); });
+      $(p).listen('aw', (v, prev) => { // 방어구를 입거나 벗음: 능력치 다시 (최대 체력이 줄면 지금 체력도 맞춘다)
+        myWorn = wornList(v, myArmors.length ? myArmors : null);
+        calcAb();
+        stats.hp = Math.min(stats.hp, ab.hpMax);
+        const was = wornList(prev ?? '');
+        const set = armorBonus(myWorn).set;
+        if (prev !== undefined && set && armorBonus(was).set !== set) toast(`✨ ${ARMOR_TIERS[set].name} 방어구 세트를 모두 입었어요! 세트 효과: ${armorText(ARMOR_TIERS[set].set)}`);
+        renderInfo();
+        renderInv();
+      });
       $(p).listen('tut', (v) => { tutSaved = Math.max(tutSaved, v ?? 0); renderTut(); });
       $(p).listen('mq', (v) => { mqSaved = Math.max(mqSaved, v ?? 0); renderTut(); });
       $(p).listen('dc', (v) => { myDc = v ?? 0; renderTut(); }); // 던전 클리어 기록 (메인 퀘스트 던전 단계)
@@ -6227,6 +6288,7 @@ function attach(r) {
   });
   r.onMessage('made', (id) => {
     const rc = RECIPE_BY_ID[id];
+    if (rc?.armor) { toast(`🛡️ ${eul(rc.name)} 만들었어요! ${myWorn.includes(rc.armor) ? '바로 입었어요' : '가지고 있는 것이 더 좋아서 그대로 입고 있어요'} (${armorText(ARMOR_BY_ID[rc.armor])})`); return; }
     if (rc?.bag) { toast(`🎒 ${eul(rc.name)} 만들었어요! 가방 칸이 ${bagSlots(rc.bag)}칸이 됐어요`); return; }
     if (rc?.item === 'bolts') { setBolts(local.bolts + rc.n); renderShop(); toast(`🔩 석궁 볼트 ${rc.n}개를 만들었어요! (볼트통 ${local.bolts}/${BOLTS.max})`); return; }
     if (rc?.item === 'arrows') { setArrows(local.arrows + rc.n); renderShop(); toast(`🏹 화살 ${rc.n}개를 만들었어요! (화살통 ${local.arrows}/${ARROW.max})`); return; }

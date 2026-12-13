@@ -306,6 +306,8 @@ button, input, textarea, select { font-family: inherit; }
 .inv-cell:hover:not(.empty) { border-color: #c9b58f; }
 .inv-cell.empty { background: rgba(255, 250, 240, 0.45); border-style: dashed; cursor: default; }
 .inv-quick .inv-cell.empty { cursor: default; }
+.inv-armor .inv-cell.empty i { opacity: 0.25; } /* 빈 방어구 칸: 부위 그림만 흐리게 */
+.inv-armor .inv-cell b, .inv-cell.armor b { height: 4px; } /* 방어구 등급 색 */
 .inv-cell.on { border-color: var(--accent-dark); background: #eef8e6; }
 .inv-cell.in-quick { border-color: #d8b46a; background: #fff3d6; }
 .inv-cell.in-quick small { color: #a5761c; }

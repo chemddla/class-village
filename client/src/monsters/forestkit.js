@@ -15,6 +15,12 @@ export const smooth = (x) => x * x * (3 - 2 * x);
 export const outBack = (x, s = 2) => 1 + (s + 1) * Math.pow(x - 1, 3) + s * Math.pow(x - 1, 2);
 export const wobble = (u, k = 7, w = 24) => (u < 0 ? 0 : Math.exp(-k * u) * Math.cos(w * u));
 export const lerp = (a, b, k) => a + (b - a) * k;
+// 열쇠 자세 잇기: [[시각, 값], ...] 사이를 부드럽게 (스킬 동작처럼 같은 몸짓을 여러 번 되풀이할 때)
+export const keys = (u, list) => {
+  if (u <= list[0][0]) return list[0][1];
+  for (let i = 1; i < list.length; i++) if (u < list[i][0]) { const [t0, v0] = list[i - 1], [t1, v1] = list[i]; return lerp(v0, v1, smooth((u - t0) / (t1 - t0))); }
+  return list[list.length - 1][1];
+};
 // 0에서 시작해 한 번 크게 출렁이고 잦아드는 튕김 (wobble 은 1에서 시작해 첫 장면에 툭 튐)
 export const bounce = (u, k = 6, w = 26) => (u < 0 ? 0 : Math.exp(-k * u) * Math.sin(w * u));
 
@@ -146,6 +152,22 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
     decals.push(m);
     return m;
   };
+  // 겉면을 따라 휜 그림판: 넓은 그림(개구리 입처럼)도 둥근 몸에 그림처럼 딱 붙어 끝이 떠 보이지 않는다
+  // 판의 꼭짓점마다 타원 겉면 위 자리로 옮긴다 (판 귀퉁이가 몸 둘레 밖이면 둘레에 붙임: 그 자리는 그림이 없는 투명한 곳)
+  const wrapDecal = (m, shape, w, h, x, y, push = 0.0006) => {
+    const g = new THREE.PlaneGeometry(w, h, 16, 10);
+    const P = g.getAttribute('position');
+    const inv = new THREE.Matrix4().compose(m.position, m.quaternion, new THREE.Vector3(1, 1, 1)).invert();
+    const v = new THREE.Vector3();
+    for (let i = 0; i < P.count; i++) {
+      v.copy(onShape(shape, x + P.getX(i), y + P.getY(i), push).p).applyMatrix4(inv);
+      P.setXYZ(i, v.x, v.y, v.z);
+    }
+    g.computeVertexNormals();
+    m.geometry.dispose();
+    m.geometry = g;
+    return m;
+  };
   const face = { eyes: [], mouth: null };
   // eye: 눈 크기 · gap: 두 눈 사이 반 · y: 눈 높이 · mouthY · mouthW · blush: [반 간격, 높이, 너비]
   // eyeShapes: [왼눈, 오른눈] 눈만 따로 붙일 겉면 (개구리 눈알·부엉이 얼굴판처럼 눈이 다른 부품 위에 있을 때) · mouthShape: 입만 다른 겉면에
@@ -154,7 +176,8 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
     if (sclera) for (const s of [-1, 1]) decal(eyeShapes?.[s < 0 ? 0 : 1] ?? shape, eye * sclera, eye * sclera, s * gap, y, scleraTex(), '흰자', 0.0004);
     if (blush) for (const s of [-1, 1]) decal(shape, blush[2], blush[2] * 0.58, s * blush[0], blush[1], blushTex(), '볼');
     face.eyes = [-1, 1].map((s) => ({ s, kind: 'open', m: decal(eyeShapes?.[s < 0 ? 0 : 1] ?? shape, eye, eye, s * gap, y, faceTex('open', s, EYE_DRAW.open), '눈', sclera ? 0.0009 : 0.0006) }));
-    face.mouth = { kind: mouth, base: mouth, m: decal(mouthShape ?? shape, mouthW, mouthH, 0, mouthY, faceTex(mouth, 1, MOUTH_DRAW[mouth]), '입') };
+    const ms = mouthShape ?? shape;
+    face.mouth = { kind: mouth, base: mouth, m: wrapDecal(decal(ms, mouthW, mouthH, 0, mouthY, faceTex(mouth, 1, MOUTH_DRAW[mouth]), '입'), ms, mouthW, mouthH, 0, mouthY) }; // 입은 겉면을 따라 휘어 붙임
   }
 
   const sweat = add(new THREE.SphereGeometry(0.005, 12, 9).scale(0.8, 1.3, 0.8), mat('#bfe8ff', 0.2), core, '땀');

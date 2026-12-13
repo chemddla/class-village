@@ -1,0 +1,110 @@
+// 방어구 (서버·화면이 같이 쓴다): 머리·몸·신발 세 부위. 작업장 작업대에서 사냥터 재료로 만들고, 부위마다 하나씩 입는다
+// - 직업 구분 없이 누구나 입는다. 등급은 사냥터를 따라간다: 나무(마을) → 들판 → 곰(들판 던전) → 숲 → 늪
+//   숲·늪은 같은 레벨대(Lv20~40)의 나란한 사냥터라, 재료를 주는 몬스터가 나오는 깊이로 나눈다:
+//   숲 등급 = 숲·늪 어귀(Lv20~26) 몬스터 재료 · 늪 등급 = 늪 깊은 곳(안개 수렁, Lv33~40) 몬스터 재료
+//   (열리는 레벨 minLv 은 그 재료를 주는 몬스터가 나오는 레벨에 맞춘다: 재료가 훨씬 높은 레벨에서만 나오면 열려도 못 만든다)
+// - 부위마다 맡는 일: 몸 = 방어력 크게 + 최대 체력 · 머리 = 방어력 조금 + 속성 내성 · 신발 = 방어력 조금 + 걷는 빠르기(곰·늪은 회피도)
+// - 같은 등급 세 부위를 모두 입으면 세트 효과 (set)
+// - 내구도는 없다 (한 번 만들면 계속 쓴다). 몬스터와 싸울 때만 쓰고, 학생끼리 대결할 때는 쓰지 않는다 (abilitiesOf 를 거치지 않음)
+// - 세트 방어력은 열리는 레벨의 기본 방어력(shared/world.js defenseOf)쯤: 늪 세트를 모두 입으면 +28 (DEF_HALF 50 이라 받는 피해 1/3 쯤 줄어듦)
+// - 세트 최대 체력은 등급마다 늘어난다: 나무 20 → 들판 40 → 곰 65 → 숲 85 → 늪 100
+// - 내성은 그 사냥터에 실제로 나오는 몬스터 속성만 (곰 던전·들판 = 땅 · 숲 = 풀·땅 · 늪 = 물·전기)
+// 서버 Player.ao = 가진 방어구 id 를 쉼표로 · Player.aw = 입은 방어구 id 를 쉼표로 (부위마다 하나)
+
+export const ARMOR_SLOTS = {
+  head: { name: '머리', icon: '⛑️' },
+  body: { name: '몸', icon: '🦺' },
+  feet: { name: '신발', icon: '👢' },
+};
+
+// 등급: minLv 이 레벨부터 만든다 · set: 같은 등급 세 부위를 모두 입으면 더하는 것 · color: 가방·장비 칸에 보이는 등급 색
+export const ARMOR_TIERS = {
+  wood: { name: '나무', color: '#b5834f', minLv: 3, set: { def: 1, hp: 10 } },
+  field: { name: '들판', color: '#8cc265', minLv: 8, set: { def: 1, hp: 20 } },
+  bear: { name: '곰', color: '#d99a5b', minLv: 15, set: { def: 2, hp: 30 } }, // Lv15: 장화의 발톱이 애기곰 던전 '어려움'(Lv15)부터 나온다
+  forest: { name: '숲', color: '#3f8a4e', minLv: 24, set: { def: 2, hp: 30, resist: { grass: 0.05, ground: 0.05 } } },
+  swamp: { name: '늪', color: '#4f9a9a', minLv: 34, set: { def: 4, hp: 30, resist: { water: 0.05, electric: 0.05 } } }, // Lv34: 바위 거북·찌릿 장어(Lv33~40)
+};
+
+// 방어구 하나: def 방어력 · hp 최대 체력 더하기 · move 걷는 빠르기 배수 · eva 회피 확률 더하기 · resist { 속성: 비율 } 내성 더하기
+// cost 는 shared/ages.js MATS 묶음 (작업대 제작법과 같은 모양) · price 는 작업대에서 함께 내는 돈 (C)
+export const ARMORS = [
+  // ── 나무 (Lv3, 마을·들판 입구 재료) ──
+  { id: 'woodHelm', tier: 'wood', slot: 'head', name: '나무 투구', def: 1, resist: { ground: 0.02 }, price: 40, cost: { wood: 4, branch: 3, fluff: 2 } },
+  { id: 'woodMail', tier: 'wood', slot: 'body', name: '나무 조끼 갑옷', def: 3, hp: 10, price: 60, cost: { wood: 8, branch: 4, fluff: 3 } },
+  { id: 'woodShoes', tier: 'wood', slot: 'feet', name: '나무 굽 신발', def: 1, move: 1.02, price: 40, cost: { wood: 4, fluff: 2, feather: 2 } },
+  // ── 들판 (Lv8, 들판 몬스터 부산물) ──
+  { id: 'fieldHelm', tier: 'field', slot: 'head', name: '부싯돌 투구', def: 2, resist: { ground: 0.04 }, price: 150, cost: { hardwood: 2, flint: 6, eraser: 4, lead: 3 } },
+  { id: 'fieldMail', tier: 'field', slot: 'body', name: '털뭉치 누빔 갑옷', def: 5, hp: 20, price: 250, cost: { maple: 6, whisker: 6, fluff: 6, spring: 3 } },
+  { id: 'fieldShoes', tier: 'field', slot: 'feet', name: '깃털 장화', def: 2, move: 1.03, price: 150, cost: { birch: 4, feather: 6, crayon: 3 } },
+  // ── 곰 (Lv15, 들판 던전 애기곰: 털은 쉬움부터 · 발톱은 어려움부터) ──
+  { id: 'bearHelm', tier: 'bear', slot: 'head', name: '곰털 모자', def: 3, resist: { ground: 0.05 }, price: 400, cost: { bearfur: 3, hardwood: 3, whisker: 4 } },
+  { id: 'bearMail', tier: 'bear', slot: 'body', name: '곰털 갑옷', def: 7, hp: 35, price: 600, cost: { bearfur: 6, hardwood: 4, spring: 6, flint: 6 } },
+  { id: 'bearShoes', tier: 'bear', slot: 'feet', name: '곰발톱 장화', def: 3, move: 1.04, eva: 0.01, price: 500, cost: { bearclaw: 2, bearfur: 2, peachwood: 6 } },
+  // ── 숲 (Lv24, 숲·늪 어귀 재료: 다람쥐·버섯 지우개·소금쟁이·물풀이 Lv20~26 · 이끼 나무자·가물치 26~. 숲에 몇 마리 없는 고슴도치 가시는 조금만) ──
+  { id: 'forestHelm', tier: 'forest', slot: 'head', name: '고슴도치 가시 투구', def: 4, resist: { grass: 0.06 }, price: 900, cost: { foak: 6, squirrel: 5, spore: 3, quill: 2 } },
+  { id: 'forestMail', tier: 'forest', slot: 'body', name: '이끼 덩굴 갑옷', def: 9, hp: 55, price: 1300, cost: { foak: 10, mossstone: 6, moss: 4, glue: 4 } },
+  { id: 'forestShoes', tier: 'forest', slot: 'feet', name: '소금쟁이 장화', def: 4, move: 1.05, price: 1000, cost: { fir: 6, strider: 5, snakescale: 3 } },
+  // ── 늪 (Lv34, 늪 깊은 곳 안개 수렁 재료: 찌릿 장어 Lv33~40 · 바위 거북 34~40 · 테이프 거미 36~40(몇 마리 없어 조금만)) ──
+  { id: 'swampHelm', tier: 'swamp', slot: 'head', name: '거북 등딱지 투구', def: 6, resist: { water: 0.06, electric: 0.06 }, price: 1500, cost: { willow: 6, shellstone: 6, turtleshell: 3, tape: 2 } },
+  { id: 'swampMail', tier: 'swamp', slot: 'body', name: '거북 등딱지 갑옷', def: 12, hp: 70, price: 2200, cost: { willow: 10, shellstone: 8, turtleshell: 5, eelskin: 4 } },
+  { id: 'swampShoes', tier: 'swamp', slot: 'feet', name: '장어 가죽 장화', def: 6, move: 1.05, eva: 0.02, price: 1800, cost: { fir: 6, eelskin: 5, tape: 2 } },
+];
+export const ARMOR_BY_ID = Object.fromEntries(ARMORS.map((a) => [a.id, a]));
+
+// 가진 방어구 (Player.ao): 쉼표로 이은 id → 목록 (모르는 id·겹친 id 는 뺀다)
+export const armorList = (s) => [...new Set(String(s ?? '').split(','))].filter((id) => Object.hasOwn(ARMOR_BY_ID, id));
+// 입은 방어구 (Player.aw): 가진 것만, 부위마다 하나 (뒤에 온 것이 이긴다)
+export function wornList(s, own = null) {
+  const by = {};
+  for (const id of armorList(s)) if (!own || own.includes(id)) by[ARMOR_BY_ID[id].slot] = id;
+  return Object.keys(ARMOR_SLOTS).map((k) => by[k]).filter(Boolean);
+}
+// 부위 → 입은 방어구 id
+export const wornBySlot = (worn) => Object.fromEntries(worn.map((id) => [ARMOR_BY_ID[id].slot, id]));
+// 한 벌을 입거나 벗은 뒤의 입은 목록: 이미 입은 것이면 벗고, 아니면 그 부위 것을 바꿔 입는다
+export function toggleWear(worn, id) {
+  if (worn.includes(id)) return worn.filter((x) => x !== id);
+  return wornList([...worn.filter((x) => ARMOR_BY_ID[x].slot !== ARMOR_BY_ID[id].slot), id].join(','));
+}
+// 입은 세트 등급 (세 부위가 모두 같은 등급이면 그 등급, 아니면 '')
+export function setTier(worn) {
+  if (worn.length !== Object.keys(ARMOR_SLOTS).length) return '';
+  const t = ARMOR_BY_ID[worn[0]].tier;
+  return worn.every((id) => ARMOR_BY_ID[id].tier === t) ? t : '';
+}
+
+// 입은 방어구 효과를 모두 합친다 (shared/world.js abilitiesOf 의 arm 으로 넘긴다)
+export function armorBonus(worn = []) {
+  const b = { def: 0, hp: 0, move: 1, eva: 0, resist: {}, set: setTier(worn) };
+  const addOne = (a) => {
+    b.def += a.def ?? 0;
+    b.hp += a.hp ?? 0;
+    b.move *= a.move ?? 1;
+    b.eva += a.eva ?? 0;
+    for (const [e, v] of Object.entries(a.resist ?? {})) b.resist[e] = (b.resist[e] ?? 0) + v;
+  };
+  for (const id of worn) if (ARMOR_BY_ID[id]) addOne(ARMOR_BY_ID[id]);
+  if (b.set) addOne(ARMOR_TIERS[b.set].set);
+  b.def = Math.round(b.def * 10) / 10;
+  return b;
+}
+
+// 새로 만든 방어구를 저절로 입을까: 그 부위가 비었거나 지금 입은 것보다 높은 등급이면
+const TIER_ORDER = Object.keys(ARMOR_TIERS);
+export const betterArmor = (worn, id) => {
+  const cur = wornBySlot(worn)[ARMOR_BY_ID[id].slot];
+  return !cur || TIER_ORDER.indexOf(ARMOR_BY_ID[id].tier) > TIER_ORDER.indexOf(ARMOR_BY_ID[cur].tier);
+};
+
+// 효과를 한 줄로 (작업대 설명·장비 창)
+export function armorText(a) {
+  const el = { fire: '불', water: '물', grass: '풀', ground: '땅', electric: '전기', ice: '얼음', dragon: '용', dark: '어둠' };
+  return [
+    a.def && `방어력 +${a.def}`,
+    a.hp && `최대 체력 +${a.hp}`,
+    a.move && a.move !== 1 && `빠르기 +${Math.round((a.move - 1) * 100)}%`,
+    a.eva && `회피 +${Math.round(a.eva * 100)}%`,
+    ...Object.entries(a.resist ?? {}).map(([e, v]) => `${el[e] ?? e} 내성 +${Math.round(v * 100)}%`),
+  ].filter(Boolean).join(' · ');
+}

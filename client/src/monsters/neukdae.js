@@ -8,6 +8,7 @@ export const NEUKDAE_MOTIONS = {
   walk: { label: '걷기 (총총)', loop: true },
   howl: { label: '아우우~', dur: 2.6 },
   attack: { label: '공격 (덤벼 물기)', dur: 1.4 },
+  skill: { label: '스킬 (둘이서 몰이)', dur: 2.5 }, // 0.8초부터 0.35초 쏜살같이 달림 → 1초 헥헥 (monskill.js SKILL_HIT)
 };
 
 const TOP = 0.135;
@@ -117,6 +118,30 @@ export function createNeukdae({ fxParent = null, onDone = null, outlineScale = 1
       P.tx = 0.4 * low;
       P.tw = 0;
       if (once('bite', 0.47)) C.puffs(head, 0, 2, { size: 0.5, spread: 0.02, rise: 0.03 });
+      return true;
+    }
+    if (state === 'skill') {
+      // 둘이서 몰이: 고개를 쳐들고 짧게 아우! (짝 부르기) → 몸을 바짝 낮춰 엉덩이를 씰룩 → 0.8초에 쏜살같이 달려듦 → 멈춰 서서 헥헥
+      const HIT = 0.8, RUN = 0.35, PANT = HIT + RUN;
+      const call = smooth(seg(u, 0, 0.12)) * (1 - smooth(seg(u, 0.35, 0.48)));
+      P.hx = -0.85 * call;
+      if (u > 0.1 && u < 0.4) { P.mouth = 'o'; P.eyes = 'closed'; P.hx += Math.sin(u * 40) * 0.02 * Math.sin(seg(u, 0.1, 0.4) * PI); }
+      if (once('call', 0.15)) C.drift(noteGeo, NOTE, C.at(head, 0, 0.03, 0.02), { life: 1.1, size: 1, v: new THREE.Vector3(0, 0.08, 0) });
+      // 낮추기 → 질주 → 헥헥을 서로 더해 이어 붙임 (한 자세에서 다음 자세로 툭 끊기지 않게)
+      const low = smooth(seg(u, 0.4, 0.62)) * (1 - smooth(seg(u, HIT, HIT + 0.08)));
+      const run = smooth(seg(u, HIT, HIT + 0.06)) * (1 - smooth(seg(u, PANT - 0.05, PANT + 0.1)));
+      const pant = smooth(seg(u, PANT, PANT + 0.15)) * (1 - smooth(seg(u, PANT + 1.0, PANT + 1.3)));
+      const gal = u >= HIT && u < PANT ? (u - HIT) / RUN : 0; // 질주 동안 다리 세 번 (끝에서 다리가 제자리)
+      P.step = gal * 3;
+      P.y = Math.abs(Math.sin(gal * 3 * PI)) * 0.012 * run;
+      P.sy *= (1 - 0.13 * low) * (1 - 0.06 * run) * (1 + 0.045 * Math.sin(u * 26) * pant);
+      P.sxz *= (1 + 0.05 * low) * (1 + 0.03 * run);
+      P.rx = 0.12 * low + 0.08 * run;
+      P.hx += 0.15 * low - 0.1 * run + 0.18 * pant + Math.sin(u * 26) * 0.03 * pant;
+      P.tx = 0.3 * low + 0.7 * run - 0.25 * pant;
+      P.tw = P.tw * (1 - Math.max(low, run)) + Math.sin(u * 30) * 0.5 * low; // 엉덩이·꼬리 씰룩
+      if (low > 0.3 || run > 0.3) { P.eyes = 'angry'; P.mouth = 'grit'; }
+      if (pant > 0.3) { P.mouth = 'o'; P.eyes = 'closed'; P.sweat = true; } // 헥헥: 고개를 떨구고 숨이 가쁨
       return true;
     }
     if (state === 'notice' || state === 'angry') P.tx = 0.5;

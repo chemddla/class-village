@@ -2,12 +2,13 @@
 // 특기: 앞을 번쩍 들고 집게를 딱딱딱 · 공격: 집게를 벌리고 덤벼 집은 뒤 고개를 휙 쳐들어 던짐 (0.47초에 닿음)
 // 몸 묶음·얼굴·공통 동작은 forestkit.js
 import * as THREE from 'three';
-import { createCritter, PI, seg, smooth, wobble, lerp } from './forestkit.js';
+import { createCritter, PI, seg, smooth, wobble, lerp, keys } from './forestkit.js';
 
 export const SASEUM_MOTIONS = {
   walk: { label: '걷기 (사각사각)', loop: true },
   clack: { label: '집게 딱딱딱', dur: 2.2 },
   attack: { label: '공격 (집어 던지기)', dur: 1.5 },
+  skill: { label: '스킬 (집어 던지기)', dur: 2.1 }, // 0.8초에 콱 집음 (monskill.js SKILL_HIT)
 };
 
 const TOP = 0.075;
@@ -109,6 +110,30 @@ export function createSaseum({ fxParent = null, onDone = null, outlineScale = 1 
       P.eyes = 'angry';
       P.mouth = 'grit';
       if (once('pinch', 0.47)) clackFx();
+      return true;
+    }
+    if (state === 'skill') {
+      // 집어 던지기: 앞을 번쩍 들고 집게를 쫙 벌려 부들부들 → 0.8초에 앞으로 덤벼 콱 → 고개를 치켜든 채 몸을 휙 돌려 옆으로 내던짐 → 제자리로 딱딱
+      const HIT = 0.8;
+      const rear = smooth(seg(u, 0, 0.45)) * (1 - smooth(seg(u, 0.62, HIT)));
+      const open = smooth(seg(u, 0, 0.5));
+      P.rx = -0.38 * rear;
+      P.y = 0.006 * rear;
+      P.jaw = 0.25 + 0.85 * open + Math.sin(u * 45) * 0.06 * smooth(seg(u, 0.35, 0.5));
+      if (u >= 0.62) { const l = seg(u, 0.62, HIT); P.z = 0.055 * l * l; P.rx = lerp(-0.38, 0.12, l); P.jaw = lerp(P.jaw, -0.15, smooth(seg(u, HIT - 0.07, HIT))); } // 덤비며 콱 다묾
+      if (u >= HIT) {
+        const lift = smooth(seg(u, HIT, HIT + 0.2)) * (1 - smooth(seg(u, 1.35, 1.7)));
+        const back = smooth(seg(u, HIT + 0.1, 1.5));
+        P.z = lerp(0.055, 0, back);
+        P.rx = lerp(0.12, 0, smooth(seg(u, HIT, HIT + 0.2)));
+        P.hx = -0.75 * lift;
+        P.ry = keys(u, [[HIT + 0.1, 0], [1.08, -0.35], [1.22, 0.75], [1.75, 0]]); // 반대로 감았다가 휙
+        P.jaw = lerp(-0.15, lerp(0.7, 0.25, smooth(seg(u, 1.3, 1.8))), smooth(seg(u, 1.17, 1.25))); // 휙 돌리는 끝에서 탁 놓음
+      }
+      P.eyes = u < 1.5 ? 'angry' : 'happy';
+      P.mouth = 'grit';
+      if (once('pinch', HIT)) clackFx();
+      if (once('toss', 1.2)) C.puffs(head, 0.004, 3, { size: 0.6, spread: 0.02, rise: 0.04 });
       return true;
     }
     if (state === 'hit') P.jaw = 0.6 * Math.exp(-5 * u);

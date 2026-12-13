@@ -2,12 +2,13 @@
 // 진흙 위를 꼬리로 퍼덕퍼덕 밀며 다닌다. 특기: 진흙 속으로 쏙 잠겼다가 퐁 · 공격: 웅크렸다 튀어 올라 덮침 (0.47초에 닿음)
 // 몸 묶음·얼굴·공통 동작은 forestkit.js
 import * as THREE from 'three';
-import { createCritter, PI, seg, smooth, wobble, lerp } from './forestkit.js';
+import { createCritter, PI, seg, smooth, wobble, bounce, lerp } from './forestkit.js';
 
 export const GAMUL_MOTIONS = {
   walk: { label: '걷기 (퍼덕퍼덕)', loop: true },
   dive: { label: '진흙 속에 쏙', dur: 2.8 },
   attack: { label: '공격 (튀어 올라 덮침)', dur: 1.4 },
+  skill: { label: '스킬 (물에서 덮치기)', dur: 3.0 }, // 닿는 순간 1.4초 (monskill.js SKILL_HIT)
 };
 
 const TOP = 0.08;
@@ -88,6 +89,38 @@ export function createGamul({ fxParent = null, onDone = null, outlineScale = 1 }
       }
       if (u >= 0.47 && u < 0.75) { const w = wobble(u - 0.47, 8, 26); P.sy = 1 - 0.22 * w; P.sxz = 1 + 0.14 * w; P.mouth = 'grit'; }
       if (once('splat', 0.47)) C.chips(dropGeo, [mud], core, 0.01, 8, 0.4);
+      return true;
+    }
+    if (state === 'skill') {
+      // 물에서 덮치기: 몸을 비틀며 머리부터 쑥 잠수 → 물속에 숨어 잠깐 (물방울 보글) → 닿는 순간(1.4초) 아래에서 펄쩍 튀어 올라 입을 쩍 → 떨어져 제자리
+      const HIT = 1.4;
+      const down = smooth(seg(u, 0.2, 0.6)); // 잠기기
+      const up = smooth(seg(u, 1.18, 1.32)); // 솟아오르기
+      P.sink = down * (1 - up);
+      const twist = smooth(seg(u, 0, 0.2)) * (1 - down); // 잠기기 전 몸 비틀기
+      P.ry = Math.sin(u * 24) * 0.3 * (twist + 0.6 * P.sink);
+      P.rx = 0.45 * down * (1 - up); // 머리부터 아래로
+      P.tail = Math.sin(u * 30) * 0.8 * (1 - 0.5 * P.sink);
+      P.eyes = 'angry';
+      P.mouth = 'grit'; // 잠기기 전 이를 앙
+      const j = seg(u, 1.22, 1.85); // 튀어 오른 몸이 떠 있는 동안 (꼭대기 1.53초)
+      if (u >= 1.22) {
+        P.y = Math.sin(j * PI) * 0.07;
+        P.rx = -0.6 * Math.sin(j * PI) * (1 - smooth(seg(u, 1.6, 1.85))); // 머리를 쳐들고 위로
+        P.tail = Math.sin(u * 40) * 0.7 * (1 - smooth(seg(u, 1.85, 2.3)));
+        P.dorsal = 1;
+      }
+      if (u >= 1.18 && u < 1.85) P.mouth = 'o'; // 튀어 오르며 입을 쩍
+      if (u >= 1.85) {
+        const w = bounce(u - 1.85, 6, 22); // 떨어져 앞뒤로 살짝 끄덕 (몸 크기는 그대로)
+        P.rx = 0.18 * w;
+        P.y = Math.abs(w) * 0.004;
+        P.mouth = 'grit';
+      }
+      if (once('in', 0.45)) C.chips(dropGeo, [mud], core, 0.01, 8, 0.35); // 잠길 때 물보라
+      if (once('bub', 0.9)) C.puffs(C.body, 0.0, 3, { size: 0.5, spread: 0.012, rise: 0.015 }); // 물속에서 보글
+      if (once('out', 1.22)) { C.chips(dropGeo, [mud], C.body, 0.01, 10, 0.45); C.puffs(C.body, 0.0, 5, { size: 0.8, spread: 0.02, rise: 0.03 }); } // 솟구치는 물보라
+      if (once('land', 1.85)) C.chips(dropGeo, [mud], core, 0.01, 6, 0.3);
       return true;
     }
     return false;

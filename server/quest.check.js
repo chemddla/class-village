@@ -1,7 +1,7 @@
 // 강타 스킬 퀘스트 검사: node server/quest.check.js
 import assert from 'node:assert/strict';
 import { questKill, questRun, questMana, questDie, checkQuest, questClearAll, tutTo, mainTo } from './shop.js';
-import { levelOf, SKILL_QUESTS, PASSIVE_QUESTS, TUT_STEPS, TUT_REWARDS, MAIN_QUEST, MAIN_STEPS, mainFirst, skillOf } from '../shared/world.js';
+import { levelOf, SKILL_QUESTS, PASSIVE_QUESTS, TUT_STEPS, TUT_REWARDS, MAIN_QUEST, MAIN_STEPS, mainFirst, skillOf, MQ_VER, MQ_INSERTS, mqMigrate } from '../shared/world.js';
 import { cannotMake, RECIPE_BY_ID } from '../shared/shop.js';
 
 const xpAt = (lv) => { let x = 0; while (levelOf(x).lv < lv) x += 10; return x; };
@@ -213,5 +213,15 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
   assert.equal(lifeXp('bug', 20), XP.bug * 10);
   assert.equal(lifeXp('grab', 20), XP.grab * 5);
   assert.ok(lifeXp('fossil', 40) > lifeXp('fossil', 10));
+}
+// 메인 퀘스트에 단계를 끼워 넣은 판: 예전 저장 mq 를 새 차례로 옮긴다
+{
+  assert.equal(MQ_INSERTS.length, MQ_VER);
+  assert.equal(mqMigrate(0), 0);
+  assert.equal(mqMigrate(2), 2, '1장을 막 끝냈으면 새로 넣은 1장 방어구 단계가 다음 차례');
+  assert.equal(mqMigrate(3), 4, '2장에 들어갔으면 1장 방어구 단계는 지나간 것으로');
+  assert.equal(mqMigrate(27), MAIN_STEPS.length, '다 마쳤으면 새 판에서도 다 마침');
+  assert.equal(mqMigrate(10, MQ_VER), 10, '이미 새 판이면 그대로');
+  for (let m = 0; m <= 27; m++) assert.ok(mqMigrate(m) >= m && mqMigrate(m) <= MAIN_STEPS.length);
 }
 console.log('quest.check: ok');

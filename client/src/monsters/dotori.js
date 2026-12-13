@@ -2,12 +2,13 @@
 // 특기: 도토리 오물오물 갉아 먹기 · 공격: 도토리를 머리 위로 들었다가 휙 던짐 (볼주머니에서 새 도토리가 또 나옴)
 // 몸 묶음·얼굴·공통 동작은 forestkit.js. 몸 크기 단위는 몽당연필과 같다 (광장 몬스터가 SCALE 배로 키움)
 import * as THREE from 'three';
-import { createCritter, PI, seg, smooth, outBack, bounce, lerp } from './forestkit.js';
+import { createCritter, PI, seg, smooth, outBack, bounce, lerp, keys } from './forestkit.js';
 
 export const DOTORI_MOTIONS = {
   walk: { label: '걷기 (폴짝폴짝)', loop: true },
   nibble: { label: '도토리 오물오물', dur: 2.6 },
   attack: { label: '공격 (도토리 던지기)', dur: 1.5 },
+  skill: { label: '스킬 (도토리 세 발)', dur: 1.9 }, // 1.25초에 세 알이 떨어짐 (monskill.js SKILL_HIT)
 };
 
 const TOP = 0.15;
@@ -397,6 +398,26 @@ export function createDotori({ fxParent = null, onDone = null, outlineScale = 1 
         P.mouth = u < 1.0 ? 'cat' : 'smile';
         P.cheek = 1 + 0.3 * Math.sin(PI * seg(u, 0.75, 1.15)); // 볼주머니에서 꺼냄: 볼이 부풀었다 가라앉음
       }
+      return true;
+    }
+    if (state === 'skill') {
+      // 도토리 세 발: 볼주머니를 빵빵하게 채움 → 머리 위로 들었다 휙 · 휙 · 휙 (왼쪽·가운데·오른쪽으로 몸을 돌려 가며) → 1.25초에 셋 다 떨어짐 → 뿌듯
+      const TH = [0.42, 0.68, 0.94]; // 손을 떠나는 순간
+      const up = (i) => TH[i] - 0.15; // 머리 위로 다 든 순간
+      const K = (rest, high, low) => [[0, rest], [up(0), high], [TH[0], low], [up(1), high], [TH[1], low], [up(2), high], [TH[2], low], [1.4, rest]];
+      P.rx = keys(u, K(0, -0.3, 0.35));
+      P.tx = keys(u, K(0, 0.3, -0.4));
+      P.nut = [0.006 * (u > 0.1 && u < 1.3 ? 1 : 0), keys(u, K(NUT_HOLD[1], 0.135, 0.09)), keys(u, K(NUT_HOLD[2], -0.005, 0.07))];
+      P.ry = keys(u, [[0, 0], [up(0), -0.35], [TH[0], -0.38], [up(1), 0], [TH[1], 0], [up(2), 0.35], [TH[2], 0.38], [1.4, 0]]);
+      P.cheek = 1 + 0.35 * smooth(seg(u, 0, 0.22)) * (1 - smooth(seg(u, 0.9, 1.15))) + 0.06 * Math.sin(PI * seg(u, TH[0], TH[1])) + 0.06 * Math.sin(PI * seg(u, TH[1], TH[2]));
+      TH.forEach((th, i) => { if (once(`t${i}`, th - 0.02)) throwAcorn(); });
+      // 손에 든 도토리: 던지면 없어졌다가 볼주머니에서 쏙 (마지막 알 뒤에는 떨어질 때 다시)
+      let ns = 1;
+      for (let i = 0; i < 3; i++) if (u >= TH[i] - 0.02) ns = i < 2 ? (u < TH[i] + 0.03 ? 0 : outBack(seg(u, TH[i] + 0.03, TH[i] + 0.12), 3)) : (u < 1.3 ? 0 : outBack(seg(u, 1.3, 1.45), 3));
+      P.ns = ns;
+      if (u > 0.2 && u < 1.1) { P.eyes = 'squint'; P.mouth = 'grit'; }
+      if (u >= 1.1) { P.eyes = 'happy'; P.mouth = 'cat'; }
+      if (u >= 1.25) { const w = bounce(u - 1.25, 6, 22); P.sy *= 1 + 0.08 * w; P.sxz *= 1 - 0.04 * w; P.tx += 0.3 * w; } // 셋 다 떨어지면 신나서 통
       return true;
     }
     // 공통 동작 (발견·화남·맞음·쓰러짐·등장): 꼬리는 바짝 서고, 쓰러지면 축 늘어진다

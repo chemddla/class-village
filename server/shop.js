@@ -2,11 +2,13 @@
 // 화면과 주고받는 것:
 //   학생 → 서버  sell: [물건 id, 개수] · buy: [상품 id, 개수] · make: 만들 것 id (작업장 터의 작업대) · repair: [고칠 도구 이름, 남은 횟수] (작업대) · toolBroke: 도구 이름 (다 닳아 부서짐)
 //                tut: 튜토리얼에서 다 한 단계 수 · mq: 메인 퀘스트에서 다 한 단계 수 (레벨·전직 조건을 서버가 다시 본다)
+//                wear: 방어구 id (입었으면 벗고, 아니면 그 부위에 입는다 · shared/armor.js)
 //   서버 → 학생  sold: [물건 id, 개수, 받은 C] · bought: [상품 id, 개수, 쓴 C] · made: 만든 것 id · shopNo: 못 한 까닭
 import { fromCm, levelOf, SKILLS, SKILL_QUESTS, strikeQuest, skillOf, PASSIVE_LV, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, MAIN_STEPS, mainOpen, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
 import { job2Complete, job2Finish } from './job2.js';
 import { SHOP_COUNTER, WORKBENCH, SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText } from '../shared/shop.js';
 import { pickMat, buildLevel } from '../shared/ages.js';
+import { ARMOR_BY_ID, armorList, wornList, toggleWear, betterArmor } from '../shared/armor.js';
 
 export const TUT_MAX = 60; // 튜토리얼 단계 수의 넉넉한 끝 (저장 값 검사용. 예전 튜토리얼은 44단계까지 있어서, 그 값이 남아 있어도 '다 마침'으로 읽는다)
 export const MQ_MAX = 200; // 메인 퀘스트 단계 수의 넉넉한 끝 (저장 값 검사용)
@@ -215,7 +217,7 @@ export function setupShop(room) {
     if (!nearTo(p, r.pharm ? PHARM_BENCH : WORKBENCH)) { client.send('shopNo', `${r.pharm ? PHARM_BENCH.name : '작업대'}에 더 가까이 가 봐요`); return; }
     const own = ownList(p.own);
     const shop = buildLevel(room.village, 'shop');
-    const why = cannotMake(r, { bag: p.bag, own, lv: levelOf(p.xp).lv, job: p.job, smith: buildLevel(room.village, r.pharm ? 'pharmacy' : 'smithy'), shop, money: p.c ?? 0, bl: p.bl, up: upList(p.up), j2: p.j2, jq: p.jq, js: p.js });
+    const why = cannotMake(r, { bag: p.bag, own, lv: levelOf(p.xp).lv, job: p.job, smith: buildLevel(room.village, r.pharm ? 'pharmacy' : 'smithy'), shop, money: p.c ?? 0, bl: p.bl, up: upList(p.up), j2: p.j2, jq: p.jq, js: p.js, armors: armorList(p.ao) });
     if (why) { client.send('shopNo', why); return; }
     if (r.stock) { // 재료를 다 써서 칸이 비면 그 칸에 넣을 수 있다 (가방이 꽉 차도 솜털 1개를 쓰면 그물이 들어감)
       const after = new Map(p.bag);
@@ -229,6 +231,11 @@ export function setupShop(room) {
       own.splice(0, own.length, ...own.filter((t) => t !== 'club'));
     }
     if (r.bag) p.bl = r.bag; // 가방: 바로 칸이 는다
+    if (r.armor) { // 방어구: 가진 목록에 넣고, 그 부위가 비었거나 더 좋은 등급이면 바로 입는다
+      p.ao = [...armorList(p.ao), r.armor].join(',');
+      const worn = wornList(p.aw, armorList(p.ao));
+      if (betterArmor(worn, r.armor)) p.aw = toggleWear(worn, r.armor).join(',');
+    }
     if (r.stock) p.bag.set(r.stock, (p.bag.get(r.stock) ?? 0) + (r.n ?? 1)); // 나무 그물·물약처럼 가방에 드는 1회용
     if (r.up) { // 돌 도구·돌 무기: 그 종류를 돌로 바꾼다 (돌 생활 도구는 나무 것이 없었어도 갖게 된다)
       p.up = [...upList(p.up), r.up].join(',');
@@ -240,6 +247,15 @@ export function setupShop(room) {
     checkQuest(p); // 몽둥이(전직했으면 직업 무기)를 만들어 강타 퀘스트가 끝날 수도 있다
     if (r.j2) client.send('job2Tool', r.tool); // 화면이 새 2차 무기를 새것으로 채우고 손에 쥔다
     client.send('made', id);
+  });
+
+  // 방어구 입기·벗기: 가진 것만, 부위마다 하나 (어디서든 바꿔 입는다)
+  room.onMessage('wear', (client, id) => {
+    const p = room.state.players.get(client.sessionId);
+    if (!p || typeof id !== 'string' || !Object.hasOwn(ARMOR_BY_ID, id) || !ready(client)) return;
+    const own = armorList(p.ao);
+    if (!own.includes(id)) return;
+    p.aw = toggleWear(wornList(p.aw, own), id).join(',');
   });
 
   // 튜토리얼 진행 (화면이 정한다, 되돌아가지는 않는다)

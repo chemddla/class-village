@@ -10,6 +10,7 @@ export const BEOSEOT_MOTIONS = {
   walk: { label: '걷기 (통통)', loop: true },
   spore: { label: '포자 퐁퐁', dur: 2.4 },
   attack: { label: '공격 (갓 박치기)', dur: 1.4 },
+  skill: { label: '스킬 (포자 구름)', dur: 1.9 }, // 1.0초에 쿵 (게임에선 높이 뛰는 건 plaza 가 띄움 · monskill.js SKILL_HIT)
 };
 
 const TOP = 0.1;
@@ -198,6 +199,31 @@ export function createBeoseot({ fxParent = null, onDone = null, outlineScale = 1
       if (u > 0.6) { P.eyes = 'angry'; P.mouth = 'frown'; }
       if (u < 0.47) trickle(0.18); // 웅크리고 뛰는 동안 갓에서 폴폴
       else if (u > 0.8) trickle(0.5);
+      return true;
+    }
+    if (state === 'skill') {
+      // 포자 구름: 꾹 웅크림 → 쭉 늘어나며 높이 뛰어 공중에서 갓을 빙글 돌려 포자를 흩뿌림 → 1.0초에 쿵! 포자 구름이 확 → 부르르 털고 뿌듯
+      const HIT = 1.0;
+      const crouch = smooth(seg(u, 0, 0.28)) * (1 - smooth(seg(u, 0.28, 0.36)));
+      const air = u < HIT ? smooth(seg(u, 0.28, 0.4)) * (1 - smooth(seg(u, 0.86, 0.97))) : 0;
+      const brace = u < HIT ? smooth(seg(u, 0.86, 0.97)) : 0; // 떨어지기 직전 갓을 움츠림
+      P.sy *= 1 - 0.22 * crouch + 0.12 * air - 0.06 * brace;
+      P.sxz *= 1 + 0.12 * crouch - 0.05 * air + 0.03 * brace;
+      P.y = 0.004 * air;
+      P.ry = PI * 2 * smooth(seg(u, 0.38, 0.88)); // 공중에서 빙글
+      P.cy = 0.008 * air - 0.004 * brace;
+      P.cz = Math.sin(u * 30) * 0.12 * air;
+      if (u > 0.4 && u < 0.9) { sporeClock += dt; if (sporeClock > 0.05) { sporeClock = 0; sporeOne(new THREE.Vector3((Math.random() - 0.5) * 0.15, -0.02, (Math.random() - 0.5) * 0.15)); } }
+      P.eyes = u < HIT ? 'squint' : 'closed';
+      P.mouth = u < HIT ? 'grit' : 'cat';
+      if (u >= HIT) {
+        const k = u - HIT, w = wobble(k, 6, 24);
+        P.sy *= 1 - 0.28 * w; P.sxz *= 1 + 0.15 * w;
+        P.cs = 1 + 0.15 * w; P.cy = -0.008 * w;
+        if (k > 0.35 && k < 0.75) { const e = Math.sin(seg(k, 0.35, 0.75) * PI); P.cz = Math.sin(k * 40) * 0.14 * e; P.rz = Math.sin(k * 40) * 0.04 * e; } // 부르르
+        if (k > 0.75) { P.eyes = 'happy'; P.mouth = 'o'; }
+      }
+      if (once('slam', HIT)) { sporeBurst(18); C.puffs(cap, 0.0, 7, { size: 1.1, spread: 0.04, rise: 0.02 }); }
       return true;
     }
     if (state === 'hit') { P.cx = -0.3 * wobble(u, 5, 20); P.cy = 0.01 * Math.exp(-6 * u); if (once('hitSpore', 0)) sporeBurst(4); trickle(0.3); }

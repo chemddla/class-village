@@ -74,7 +74,9 @@ const KINDS = {
   beoseot: { create: createBeoseot, r: 0.032, special: 'spore', temper: 'neutral', size: 1.2 }, // 버섯 지우개: 갓이 넓어 크게
   ikki: { create: createIkki, r: 0.022, special: 'measure', temper: 'neutral', size: 1.3, shadow: [0.9, 0.6] }, // 이끼 나무자: 길쭉하고 납작
   gaeguri: { create: createGaeguri, r: 0.045, special: 'croak', temper: 'neutral', size: 1.15, shadow: [1.1, 1] }, // 개굴이: 넓적
-  bueong: { create: createBueong, r: 0.04, special: 'hoot', temper: 'neutral', size: 1.15 }, // 부엉이
+  // 부엉이: 구구·깍깍이처럼 나들이를 다님 — 숲 나무 꼭대기에 날아가 앉아 쉬거나, 멀리 날아가 부엉부엉 하고 돌아옴 (멀리 간 자리에서 하는 동작 act)
+  bueong: { create: createBueong, r: 0.04, special: 'hoot', temper: 'neutral', size: 1.15,
+    flies: { speed: 2.6, chance: 0.08, cool: 9, far: 0.35, farDist: [10, 18], farArc: 3.5, nearArc: 1.2, act: 'hoot' } },
   bandi: { create: createBandi, r: 0.03, special: 'glow', temper: 'neutral', size: 1.25, shadow: [0.7, 1] }, // 반딧불이: 떠 있어 그림자는 작게
   saseum: { create: createSaseum, r: 0.042, special: 'clack', temper: 'neutral', size: 1.35, shadow: [1, 1.35] }, // 큰 사슴벌레: 앞뒤로 길쭉
   neukdae: { create: createNeukdae, r: 0.036, special: 'howl', temper: 'neutral', size: 1.25, shadow: [0.8, 1.3] }, // 숲 늑대: 앞뒤로 길쭉
@@ -858,9 +860,9 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
     startTrip([
       { fly: () => at, land: true, arc: FLY.farArc },
       { wait: true, dur: 2.5 },
-      { wait: true, act: 'peck', dur: 2 },
+      { wait: true, act: FLY.act ?? 'peck', dur: 2.6 },
       { fly: () => there, land: true, arc: 0.3 },
-      { wait: true, act: 'peck', dur: 2 },
+      { wait: true, act: FLY.act ?? 'peck', dur: 2.6 },
       { wait: true, dur: 3 + ((r * 5.3) % 1) * 4 },
       { fly: home, land: true, arc: FLY.farArc },
     ]);
@@ -1183,7 +1185,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
     go(nx, nz) { [px, pz] = move(px, pz, nx, nz); },
     play: (n) => mon.play(n),
     setRate: (r) => { animRate = r; },
-    setAir: (y) => { air = y; },
+    setAir: (y) => { air = y; if (FLY) mon.setAir(y / S); }, // 나는 종류(부엉이)는 높이를 스스로 (root 높이에 air 를 더하지 않음)
     hurt: (mul, crit = 1) => onAttack?.(px, pz, { ...STATS, atk: Math.round(STATS.atk * mul), crit: STATS.crit * crit, hitEl: MON_SKILLS[kind].el }, id), // hitEl: 스킬 속성 (피해 숫자 색)
     slow: (sec, msg) => onSlow?.(sec, msg),
     push: (x, z, d, msg) => onPush?.(x, z, d, msg),

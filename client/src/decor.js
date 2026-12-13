@@ -5,7 +5,7 @@ import { storeUpRow } from './village-store.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MATS, countMat } from '../../shared/ages.js';
 import { DECOR, DECOR_BY_ID, DECOR_CATS, SPOT_BY_ID, cannotDecor, decorPrice, spotCount, spotPoint, SWING, SEESAW, swingAngle, swingOffset, seesawTilt, seesawRise } from '../../shared/decor.js';
-import { paint, vertexColorToon, addOutline, basic, terrainH, TIME, CURVE, LAMPS, LAMP_N, curveOnly } from './materials.js';
+import { paint, vertexColorToon, addOutline, basic, terrainH, TIME, CURVE, LAMPS, LAMP_N, LAMP_TINT, liveGlows, curveOnly } from './materials.js';
 import { fireRing, flower, rock, leafCluster, FLOWERS, makeFx } from './build.js';
 import { fmtC } from './shop.js';
 import { LACK } from '../../shared/shop.js';
@@ -265,17 +265,23 @@ export function makeDecor(id, s) { // 시안 화면(client/decor.html)도 쓴다
 // 캐릭터(CURVE.center)에 가장 가까운 등 LAMP_N 개를 골라 두고, 그릴 때 카메라 기준으로 옮겨 셰이더에 넘긴다 (materials.js LAMPS)
 const nearLamps = [];
 let lampHooked = false;
-function pickLamps(items, spread, group) {
+let glowNight = 0;
+function pickLamps(items, spread, group, night = 0) {
   nearLamps.length = 0;
+  glowNight = night;
   let shown = true;
   for (let o = group; o; o = o.parent) shown &&= o.visible; // 마을이 숨으면(집 안·던전) 끈다
   if (lampLit > 0 && shown) {
     const { x: cx, y: cz } = CURVE.center;
     for (const it of items.values()) for (const l of it.lights) nearLamps.push({ l, d: ((l.x - cx) ** 2 + (l.z - cz) ** 2) * (l.fire ? 0.1 : 1) }); // 모닥불은 둘레 가로등에 밀려 빠지지 않게
-    nearLamps.sort((a, b) => a.d - b.d).length = Math.min(nearLamps.length, LAMP_N);
   }
+  { // 움직이는 빛(반딧불이 등): 마을이 숨어도(숲·던전) 늘 함께 고른다
+    const { x: cx, y: cz } = CURVE.center;
+    for (const g of liveGlows()) nearLamps.push({ g, d: ((g.p.x - cx) ** 2 + (g.p.z - cz) ** 2) * 0.5 });
+  }
+  nearLamps.sort((a, b) => a.d - b.d).length = Math.min(nearLamps.length, LAMP_N);
   const t = TIME.value;
-  for (let i = 0; i < LAMP_N; i++) { const n = nearLamps[i]; if (n) n.R = n.l.r * spread * (n.l.fire ? 1 + Math.sin(t * 7.3) * 0.04 + Math.sin(t * 12.1 + 1) * 0.03 : 1); } // 모닥불 빛은 불꽃 따라 일렁인다
+  for (let i = 0; i < LAMP_N; i++) { const n = nearLamps[i]; if (n?.g) n.R = n.g.r; else if (n) n.R = n.l.r * spread * (n.l.fire ? 1 + Math.sin(t * 7.3) * 0.04 + Math.sin(t * 12.1 + 1) * 0.03 : 1); } // 모닥불 빛은 불꽃 따라 일렁인다
   if (!nearLamps.length) LAMPS[LAMP_N].x = 0; // 마을을 안 그리는 동안(집 안·던전)에도 다른 장면에 빛이 남지 않게
   if (lampHooked) return;
   let root = group;
@@ -288,11 +294,14 @@ function pickLamps(items, spread, group) {
     before.call(this, r, sc, cam, ...rest);
     for (let i = 0; i < LAMP_N; i++) {
       const n = nearLamps[i];
-      if (!n) { LAMPS[i].set(0, 0, 1e5, 1); continue; } // 빈 칸: 카메라 한참 뒤에 둬서 아무것도 안 밝힌다
-      v.set(n.l.x, n.l.y - curveOnly(n.l.x, n.l.z), n.l.z).applyMatrix4(cam.matrixWorldInverse);
+      if (!n) { LAMPS[i].set(0, 0, 1e5, 1); LAMP_TINT[i].w = 0; continue; } // 빈 칸: 카메라 한참 뒤에 둬서 아무것도 안 밝힌다
+      const p = n.g ? n.g.p : n.l;
+      v.set(p.x, p.y - curveOnly(p.x, p.z), p.z).applyMatrix4(cam.matrixWorldInverse);
       LAMPS[i].set(v.x, v.y, v.z, 1 / (n.R * n.R));
+      if (n.g) LAMP_TINT[i].set(n.g.tint[0], n.g.tint[1], n.g.tint[2], n.g.k * (0.7 + 0.6 * glowNight)); // 반딧불이: 낮에도 은은히, 밤엔 더 밝게
+      else LAMP_TINT[i].set(1, 0.78, 0.45, lampLit * 0.55);
     }
-    LAMPS[LAMP_N].x = nearLamps.length ? lampLit * 0.55 : 0;
+    LAMPS[LAMP_N].x = nearLamps.length ? 1 : 0;
   };
 }
 
@@ -327,7 +336,7 @@ export function createDecorView(parent) {
     tick(dt, riders = new Map(), night = 0) {
       const t = TIME.value;
       setLampLight(THREE.MathUtils.clamp((night - 0.02) / 0.08, 0, 1), night); // 해질녘(night≈0.1)에 다 켜지고 새벽이 지나면 꺼진다
-      pickLamps(items, 1 + 0.6 * night, group);
+      pickLamps(items, 1 + 0.6 * night, group, night);
       const spread = 1 + 0.6 * night;
       for (const c of riding) if (![...riders.values()].includes(c)) c.ride = null; // 내린 사람
       riding.clear();
