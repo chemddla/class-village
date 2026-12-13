@@ -275,7 +275,7 @@ export const TUT = [
   { icon: '👑', title: `Lv ${FIELD_BOSS.lv} 필드보스 철필통대장`, say: {}, go: 'boss',
     text: '들판 <b>북서쪽 맨 끝 구석</b>에 잠든 필드보스 <b>철필통대장</b>을 친구들과 함께 쓰러뜨려요. 👑<br>필통을 와르르 쏟아 졸개를 불러내니 조심해요!',
     done: (c) => c.flags.boss, ack: 'bossAck', ackText: '나중에 할래요' },
-  lvStep(20, '🏆', `Lv 20이 되면 내 직업의 <b>새 액티브 스킬</b>(S 키)을 저절로 배워요!`),
+  lvStep(20, '🏆', `Lv 20이 되면 내 직업의 <b>새 액티브 스킬</b>(S 키) 퀘스트가 열려요! J 퀘스트 창에서 두 단계를 깨 봐요`),
 ];
 if (TUT.length !== TUT_STEPS) console.warn(`튜토리얼 단계 수(${TUT.length})가 shared/world.js 의 TUT_STEPS(${TUT_STEPS})와 달라요`);
 // guide(): 길 안내가 이 튜토리얼을 가리키고 있나 · onGuide(): 길 안내 켜기/끄기 단추를 눌렀다

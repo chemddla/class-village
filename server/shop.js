@@ -3,7 +3,7 @@
 //   학생 → 서버  sell: [물건 id, 개수] · buy: [상품 id, 개수] · make: 만들 것 id (작업장 터의 작업대) · repair: [고칠 도구 이름, 남은 횟수] (작업대) · toolBroke: 도구 이름 (다 닳아 부서짐)
 //                tut: 튜토리얼에서 다 한 단계 수 (저장만 한다)
 //   서버 → 학생  sold: [물건 id, 개수, 받은 C] · bought: [상품 id, 개수, 쓴 C] · made: 만든 것 id · shopNo: 못 한 까닭
-import { fromCm, levelOf, SKILLS, SKILL_QUESTS, strikeQuest, skillOf, PASSIVE_LV, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH } from '../shared/world.js';
+import { fromCm, levelOf, SKILLS, SKILL_QUESTS, strikeQuest, skillOf, PASSIVE_LV, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
 import { job2Complete } from './job2.js';
 import { SHOP_COUNTER, WORKBENCH, SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText } from '../shared/shop.js';
 import { pickMat, buildLevel } from '../shared/ages.js';
@@ -18,6 +18,7 @@ export const skillList = (s) => String(s ?? '').split(',').filter((k) => Object.
 //   강타 (Player.qk 가 쓰러뜨린 수): 누구나 (전직했으면 직업 강타로 배운다: 몽둥이 대신 그 직업 무기를 가져야 한다, strikeQuest)
 //   직업 패시브 (Player.pk 가 쌓은 양, PASSIVE_QUESTS): 전직한 뒤 그 패시브 레벨(15·25)부터, 지금 직업의 패시브를 Lv 차례대로 하나씩
 //     (하나를 배우면 pk 를 0으로 비우고 다음 패시브를 센다)
+//   직업 액티브 Lv 20 (Player.aq, ACTIVE_QUEST): 전직한 뒤 Lv 20 부터 1단계(몬스터 수) → 2단계(필드보스)
 const questOpen = (p, id) => !!id && (SKILLS[id].job === '' || p.job === SKILLS[id].job) && levelOf(p.xp).lv >= SKILLS[id].lv && !skillList(p.sk).includes(id);
 const learn = (p, id) => { p.sk = [...skillList(p.sk), id].join(','); };
 // 다 했고 필요한 도구도 가졌으면 배운다 (몬스터를 쓰러뜨릴 때와 도구를 만들 때, 경험치가 오를 때 본다)
@@ -43,6 +44,10 @@ function passiveAdd(p, n) {
   if (whole > 0) p.pk = Math.min(q.n, p.pk + whole);
   checkQuest(p);
 }
+// Lv 20 직업 액티브 (회전베기·연사·파이어볼·질풍베기): 그 직업의 1차 액티브 스킬 id (모험가는 null)
+export const jobActive = (job) => (job && Object.keys(SKILLS).find((k) => SKILLS[k].type === 'active' && SKILLS[k].job === job && !SKILLS[k].j2 && SKILL_QUESTS[k]?.active)) || null;
+// 그 학생의 액티브 스킬 퀘스트가 열려 있으면 그 스킬 id (전직했고 Lv 20 이 넘었고 아직 안 배움)
+const openActive = (p) => { const id = jobActive(p?.job); return id && questOpen(p, id) ? id : null; };
 // 몬스터를 쓰러뜨림 (함께 잡은 학생마다): 퀘스트 레벨에 맞는 몬스터면 센다
 // mine: 그 몬스터와 싸우며 이 학생이 { dealt 준 피해, taken 받은 피해, crit 치명타 횟수, critDmg 치명타로 준 피해, dodge 피한 횟수 } (패시브 퀘스트용, 없으면 0)
 //   연달아 쓰러뜨리기(streak)는 한 마리에 1
@@ -51,6 +56,12 @@ export function questKill(p, kind, lv, mine = {}) {
   const L = monsterStats(kind, lv).lv;
   const q = SKILL_QUESTS.strike;
   if (questOpen(p, 'strike') && L >= q.mon[0] && L <= q.mon[1] && p.qk < q.n) p.qk += 1;
+  const aid = openActive(p); // Lv 20 액티브 스킬 퀘스트: 1단계는 수를 세고, 2단계는 필드보스를 쓰러뜨리면 배운다
+  if (aid) {
+    const [s1] = ACTIVE_QUEST.steps;
+    if (activeStep(p.aq) === 1) { if (L >= s1.mon[0] && L <= s1.mon[1]) p.aq = Math.min(s1.n, p.aq + 1); }
+    else if (kind === FIELD_BOSS.kind && L >= FIELD_BOSS.lv) learn(p, aid);
+  }
   const pq = openPassive(p);
   if (pq?.mon && L >= pq.mon[0] && L <= pq.mon[1]) passiveAdd(p, pq.by === 'streak' ? 1 : mine[pq.by] ?? 0);
   checkQuest(p);
@@ -81,6 +92,8 @@ export function questClearAll(p, becomeJob, pickJob) {
   if (questOpen(p, 'strike')) { p.qk = SKILL_QUESTS.strike.n; learn(p, 'strike'); done.push(`${skillOf('strike', p.job).name} 스킬`); }
   if (!p.job && lv() >= JOB_LEVEL && pickJob) { becomeJob(pickJob); done.push('전직'); }
   for (let id = nextPassive(p); questOpen(p, id); id = nextPassive(p)) { learnPassive(p, id); done.push(`${SKILLS[id].name} 스킬`); } // 지금 레벨에 열린 패시브를 차례대로 모두
+  const aid = openActive(p);
+  if (aid) { p.aq = ACTIVE_QUEST.steps[0].n; learn(p, aid); done.push(`${SKILLS[aid].name} 스킬`); } // Lv 20 액티브 스킬 퀘스트
   if (job2Open(p.job, lv(), p.j2)) { // 2차 전직: 진행 중인 갈래, 안 골랐으면 아무 갈래나
     const opts = job2Options(p.job);
     if (!job2Complete(p, p.jq || opts[Math.floor(Math.random() * opts.length)])) done.push(`${JOB2[p.j2].name} 2차 전직`);

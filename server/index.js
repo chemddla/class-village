@@ -21,7 +21,7 @@ import { setupHome } from './home.js';
 import { decorSolid } from '../shared/decor.js'; // 마을 꾸밈도 막힌 곳 (처음 자리·끼임 탈출)
 import { setupDaily } from './daily.js';
 import { cleanDaily } from '../shared/daily.js';
-import { setupShop, hasTool, TUT_MAX, questKill, questRun, questMana, questDie, questClearAll, skillList } from './shop.js';
+import { setupShop, hasTool, TUT_MAX, questKill, questRun, questMana, questDie, questClearAll, skillList, jobActive } from './shop.js';
 import { setupParty } from './party.js';
 import { setupJob2, job2Next, job2Complete, job2Clear, giveJob2Tool } from './job2.js';
 import { setupRace } from './race.js';
@@ -127,6 +127,7 @@ const Player = schema({
   js: 'uint8', // 2차 전직 퀘스트: 진행 중인 단계 (1~3, 0 = 안 고름)
   jn: 'uint16', // 2차 전직 퀘스트: 지금 단계에 쌓은 양
   dc: 'uint16', // 던전 클리어 기록: 던전마다 깬 난이도 비트 (shared/dungeon.js dgClearBit). 애기곰의 숲길 매우 어려움을 깨면 깊은 숲이 열린다
+  aq: 'uint8', // Lv 20 직업 액티브 스킬 퀘스트: 1단계에 쓰러뜨린 수 (shared/world.js ACTIVE_QUEST, 다 차면 2단계 필드보스)
   pk: 'uint16', // 직업 패시브 스킬 퀘스트: 지금 퀘스트에 쌓은 양 (PASSIVE_QUESTS, 전직한 뒤 Lv 15·25 패시브를 차례대로, 하나를 배우면 0부터)
   tut: 'uint8', // 튜토리얼에서 다 한 단계 수 (client/src/shop.js TUT)
   fps: 'uint8', // 선생님 관찰용 (tools/observe.js): 화면이 10초마다 알려 주는 평균 FPS · 가장 느린 0.5초의 FPS · 가장 긴 장면(×10ms) · 화질
@@ -1295,6 +1296,7 @@ class VillageRoom extends Room {
         p.own = ownText([...ownList(p.own).filter((k) => k !== 'club'), JOBS[job].weapon]);
         p.sk = skillList(p.sk).filter((k) => k === 'strike' || SKILLS[k]?.job === job).join(','); // 강타는 직업 강타로 바뀌어 남는다
         p.pk = 0; // 패시브 퀘스트는 직업마다 처음부터
+        p.aq = 0; // Lv 20 액티브 스킬 퀘스트도
       };
       // 전직 명령을 마치면 그 직업의 기본 무기(2차면 2차 무기, 아직 없으면 1차 무기)를 손에 쥐게 화면에 알린다 (활이면 화살통도 가득)
       const giveJobWeapon = () => { const w = JOB2[p.j2]?.tool || JOBS[p.job]?.weapon; if (w) client.send('jobGive', w); };
@@ -1821,7 +1823,7 @@ class VillageRoom extends Room {
     const who = p && this.who?.get(sessionId);
     if (!who) return;
     classes.storeSave(this.classCode || '_guest', who.id, {
-      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, sk: p.sk, qk: p.qk, pk: p.pk, j2: p.j2, jq: p.jq, js: p.js, jn: p.jn, dc: p.dc, bl: p.bl, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq,
+      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, jq: p.jq, js: p.js, jn: p.jn, dc: p.dc, bl: p.bl, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq,
     });
   }
   saveAll() {
@@ -1844,6 +1846,9 @@ class VillageRoom extends Room {
     p.sk = skillList(save.sk).join(',');
     p.qk = n(save.qk, 255);
     p.pk = n(save.pk, 65535);
+    p.aq = n(save.aq, 255);
+    // Lv 20 직업 액티브가 퀘스트로 바뀌기 전(저장에 aq 가 없음)에 이미 저절로 배운 학생은 그대로 배운 것으로 둔다
+    { const aid = jobActive(p.job); if (save.aq === undefined && aid && levelOf(p.xp).lv >= SKILLS[aid].lv && !skillList(p.sk).includes(aid)) p.sk = [...skillList(p.sk), aid].join(','); }
     // 2차 전직: 1차 직업에 맞는 갈래만 받는다 (아니면 처음부터)
     const j2ok = (k) => typeof k === 'string' && Object.hasOwn(JOB2, k) && JOB2[k].base === p.job;
     p.j2 = j2ok(save.j2) ? save.j2 : '';
@@ -1904,6 +1909,7 @@ class VillageRoom extends Room {
     p.tut = 0;
     p.sk = '';
     p.qk = 0;
+    p.aq = 0;
     p.pk = 0;
     p.j2 = '';
     p.jq = '';

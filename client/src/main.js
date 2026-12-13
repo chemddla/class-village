@@ -4,7 +4,7 @@ import { Client, getStateCallbacks } from 'colyseus.js';
 import {
   ANIM, COLORS, TOOLS, STONE_UP, ZAP_UP, weaponAtk, mergeLook, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
   ARROW, BOLTS, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, dgGateOf, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, PLAZA_BIRDS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FOREST_FRUIT, FRUIT_NAMES, FRUIT_HEAL, fruitHealText, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, statsOf, abilitiesOf, defCut, resistCut, RESIST_MAX, elemAtkMult, ELEM_ATK_MAX, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, swingAs, JOB2_TOOL, JOB2_SKILLS, bowSpec, farMult, STATUS, burnRoll, fireRes, freezeRoll, iceRes, shockRoll, elecRes, ZAP,
-  SKILLS, SKILL_TYPES, SKILL_QUESTS, PASSIVE_LV, passiveId, passiveIds, skillOf, strikeQuest, inStrike, inWhirl, inGale, knowsSkill as knowsSkillOf, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, MUSHROOMS, MUSH_BY_ID, flowerSpotItem, PICK_FLOWER_REACH, FLOWERS_GONE, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
+  SKILLS, SKILL_TYPES, SKILL_QUESTS, PASSIVE_LV, passiveId, passiveIds, skillOf, strikeQuest, inStrike, inWhirl, inGale, knowsSkill as knowsSkillOf, ACTIVE_QUEST, activeStep, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, MUSHROOMS, MUSH_BY_ID, flowerSpotItem, PICK_FLOWER_REACH, FLOWERS_GONE, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
   BUILT_HOOK, BRIDGE, RIVER_HALF_WIDTH, riverCenterZ, GIFT_TIERS, giftTier, giftHall, PLOTS, FURN_BENCH, PHARM_BENCH, HOUSE_LOTS, HOUSE_LOT, FIELD, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
   TELEPORT, canTeleport,
 } from '../../shared/world.js';
@@ -707,11 +707,14 @@ let myJn = 0;
 let job2QuitAsk = false; // 퀘스트 창에서 '포기하기'를 한 번 눌러 되묻는 중
 let mySkills = []; // 배운 스킬 id (서버 Player.sk: 스킬 퀘스트를 깨면 생기고, 모험가 스킬은 전직하면 사라짐)
 let myQuestKills = 0; // 강타 스킬 퀘스트: 쓰러뜨린 수 (Player.qk)
+let myActiveKills = 0; // Lv 20 직업 액티브 스킬 퀘스트: 1단계에 쓰러뜨린 수 (Player.aq, 다 차면 2단계 필드보스)
 let myPassiveKills = 0; // 직업 패시브 스킬 퀘스트: 지금 퀘스트에 쌓은 양 (Player.pk · 받은 피해·치명타 횟수·준 피해·달린 거리·연달아 잡은 수·치명타 피해·쓴 마나·피한 횟수)
 // 지금 할 차례인 패시브 스킬 id (Lv 15 → Lv 25 차례, 다 배웠거나 모험가면 null)
 const myPassive = () => passiveId(myJob, mySkills);
 let mpSpent = 0; // 사냥터에서 쓴 마나: 모아 두었다가 1초마다 서버에 알린다 (마법사 패시브 퀘스트 '마나의 샘'을 할 때만)
 let mpSendT = 0;
+// Lv 20 액티브 스킬 퀘스트 지금 단계 할 일 한 줄: "Lv 16~22 몬스터 30마리 쓰러뜨리기 12 / 30"
+const activeTask = () => { const st = ACTIVE_QUEST.steps[activeStep(myActiveKills) - 1]; return `${st.what}${st.n > 1 ? ` ${Math.min(myActiveKills, st.n)} / ${st.n}` : ''}`; };
 // 패시브 퀘스트 할 일 한 줄: "Lv 14~18 몬스터에게 준 피해 1234 / 9000"
 const passiveTask = (q, n) => `${q.mon ? `Lv ${q.mon[0]}~${q.mon[1]} ` : ''}${q.what} ${Math.min(n, q.n).toLocaleString()}${q.unit ?? ''} / ${q.n.toLocaleString()}${q.unit ?? ''}`;
 // 내 능력치를 다시 계산 (레벨·직업·배운 패시브가 바뀌면)
@@ -731,7 +734,7 @@ function showXp(total, prev) {
   if (lv > levelOf(prev).lv) {
     toast(lv === JOB_LEVEL && !myJob ? `🎉 Lv ${lv}! 전직 퀘스트가 열렸어요! 작업대에서 직업 무기를 만들어 봐요`
       : lv === SKILLS.strike.lv && !mySkills.includes('strike') ? `🎉 Lv ${lv}! ${mySkill('strike').name} 스킬 퀘스트가 열렸어요! K를 눌러 봐요`
-        : jobActive(myJob) && lv === SKILLS[jobActive(myJob)].lv ? (() => { const s = SKILLS[jobActive(myJob)]; return `🎉 Lv ${lv}! ${s.icon} ${s.name} 스킬을 배웠어요! ${eul(weaponList(s))} 들고 ${slotKey(jobActive(myJob)) ? `${slotKey(jobActive(myJob))}를` : 'K 스킬 창에서 칸을 골라'} 눌러 봐요`; })()
+        : jobActive(myJob) && lv === SKILLS[jobActive(myJob)].lv && !mySkills.includes(jobActive(myJob)) ? (() => { const s = SKILLS[jobActive(myJob)]; return `🎉 Lv ${lv}! ${s.icon} ${s.name} 스킬 퀘스트가 열렸어요! J를 눌러 봐요`; })()
         : passiveIds(myJob).some((k) => SKILLS[k].lv === lv && !mySkills.includes(k)) ? (() => { const s = SKILLS[passiveIds(myJob).find((k) => SKILLS[k].lv === lv)]; return `🎉 Lv ${lv}! ${s.icon} ${s.name} 패시브 스킬 퀘스트가 열렸어요! J를 눌러 봐요`; })()
           : lv === JOB2_LEVEL && job2Open(myJob, lv, myJ2) ? `🎉 Lv ${lv}! 2차 전직 퀘스트가 열렸어요! J 퀘스트 창에서 길을 골라 봐요` : `🎉 레벨 업! 이제 Lv ${lv}`);
     FX.burst('star', 14, me.x, me.groundY + 1.6, me.z, { floor: me.groundY, spread: Math.PI, power: 1 });
@@ -3476,6 +3479,7 @@ function renderSkills() {
           : lv < s.lv ? `<div class="skill-meta"><span>Lv ${s.lv}에 스킬 퀘스트가 열려요</span></div>`
             : before ? `<div class="skill-meta"><span>먼저 ${eul(before.name)} 배우면 스킬 퀘스트가 열려요</span></div>`
             : s.type === 'passive' ? `<div class="skill-meta"><span>📜 퀘스트: ${passiveTask(q, kills)}</span></div>`
+              : q.active ? `<div class="skill-meta"><span>📜 퀘스트 ${activeStep(myActiveKills)} / ${ACTIVE_QUEST.steps.length}단계: ${activeTask()}</span></div>`
               : `<div class="skill-meta"><span>📜 퀘스트: Lv ${q.mon[0]}~${q.mon[1]} 몬스터 ${Math.min(kills, q.n)} / ${q.n}</span>${q.need ? `<span>${ownTools.includes(q.need) ? '✔' : '✖'} ${q.needName} 가지기</span>` : ''}</div>`;
     const meta = s.type === 'active'
       // 피해가 없는 스킬(은신처럼 몸에 거는 것)은 지속 시간을 보이고 피해·속성은 뺀다
@@ -3552,6 +3556,21 @@ function renderQuests() {
     strikeOn ? `<p>${eul(ss.name)} 배웠어요!${slotKey('strike') ? ` (${slotKey('strike')} 키)` : ''}${myJob ? '' : ' 전직하면 그 직업에 맞는 스킬로 바뀌어요.'}</p>`
         : lv < SKILLS.strike.lv ? `<p>🔒 Lv ${SKILLS.strike.lv}에 열려요.</p>`
           : `<p>Lv ${q.mon[0]}~${q.mon[1]} 몬스터 ${Math.min(myQuestKills, q.n)} / ${q.n}</p>${bar(myQuestKills, q.n)}<p>${ownTools.includes(q.need) ? '✔' : '✖'} ${q.needName} 가지기</p>`, 'strike');
+  // Lv 20 직업 액티브 스킬 퀘스트 (전직한 뒤 Lv 20: 1단계 몬스터 → 2단계 필드보스)
+  const aid = jobActive(myJob);
+  const as = aid && SKILLS[aid];
+  const aOn = !!aid && mySkills.includes(aid);
+  const aAt = activeStep(myActiveKills);
+  const activeHtml = !myJob ? card(false, '⚔️ 직업 스킬 퀘스트', '잠김', `<p>🔒 전직한 뒤 Lv ${ACTIVE_QUEST.lv}에 열려요. 두 단계를 깨면 직업 액티브 스킬을 배워요.</p>`)
+    : card(aOn, `${as.icon} ${as.name} 스킬 퀘스트`, aOn ? '완료' : lv < as.lv ? `Lv ${as.lv}` : `${aAt} / ${ACTIVE_QUEST.steps.length}단계`,
+      aOn ? `<p>${eul(as.name)} 배웠어요!${slotKey(aid) ? ` (${slotKey(aid)} 키)` : ''}</p>`
+        : lv < as.lv ? `<p>🔒 Lv ${as.lv}에 열려요. 두 단계를 깨면 ${eul(as.name)} 배워요.</p>`
+          : `<ul class="quest-steps">${ACTIVE_QUEST.steps.map((st, i) => {
+            const at = i + 1;
+            if (at < aAt) return `<li class="ok">✔ ${st.what}</li>`;
+            if (at > aAt) return `<li>🔒 ${st.what}</li>`;
+            return `<li>▶ <b>${st.what}</b>${st.n > 1 ? `<b> ${Math.min(myActiveKills, st.n)} / ${st.n}</b>${bar(myActiveKills, st.n)}` : ''}<small>${st.tip}</small></li>`;
+          }).join('')}</ul>`, 'active');
   // 직업 패시브 스킬 퀘스트 (전직한 뒤 Lv 15·25에 하나씩, 차례대로 열림)
   const nowPid = myPassive();
   const passiveHtml = !myJob ? card(false, '✨ 패시브 스킬 퀘스트', '잠김', `<p>🔒 전직한 뒤 Lv ${PASSIVE_LV}·25에 하나씩 열려요.</p>`)
@@ -3610,7 +3629,7 @@ function renderQuests() {
         + `<small>보상: 경험치 +${d.xp} · ${fmtC(d.c)} · ${itemName(d.it)} ${d.m}개</small>`
         + (done && !d.ok ? `<button type="button" data-daily-claim="${i}">🎁 보상 받기</button>` : '') + '</li>';
     }).join('')}</ul><p class="inv-help">자정이 지나면 새 퀘스트가 나와요. 도구가 많을수록 여러 가지가 나와요.</p>`);
-  questPanel.innerHTML = `<h3>📜 퀘스트 <small>(J)</small></h3>${dailyHtml}${tutHtml}${homeHtml}${skillHtml}${jobHtml}${job2Html}${passiveHtml}`;
+  questPanel.innerHTML = `<h3>📜 퀘스트 <small>(J)</small></h3>${dailyHtml}${tutHtml}${homeHtml}${skillHtml}${jobHtml}${activeHtml}${job2Html}${passiveHtml}`;
   const again = questPanel.querySelector('[data-tut-again]');
   if (again) again.onclick = () => { tutSkipped = false; store.set(sessionStorage, 'tutSkip', '0'); renderTut(); };
   for (const b of questPanel.querySelectorAll('[data-job2-pick]')) b.onclick = () => room?.send('job2Pick', b.dataset.job2Pick);
@@ -3629,7 +3648,7 @@ function renderQuests() {
 // ── 길 안내 (튜토리얼 카드·퀘스트 창에서 켬): 켜 둔 퀘스트에서 지금 할 일이 있는 곳을 캐릭터 둘레 노란 화살표로 가리킨다 (client/src/guide.js) ──
 // guideQuest: 'tut' · 'home' · 'strike' · 'job' · 'passive' 또는 '' (꺼짐). 이 기기에 기억한다
 // 켜 둔 퀘스트를 다 깨면 다음으로 할 수 있는 퀘스트로 저절로 넘어간다 (QUEST_ORDER 차례)
-const QUEST_ORDER = ['tut', 'home', 'strike', 'job', 'passive'];
+const QUEST_ORDER = ['tut', 'home', 'strike', 'job', 'active', 'passive'];
 let guideQuest = store.get(localStorage, 'guideQuest') ?? '';
 if (!QUEST_ORDER.includes(guideQuest)) guideQuest = '';
 const guide = createGuide(scene);
@@ -3650,6 +3669,7 @@ function questActive(key) {
   if (key === 'strike') return lv >= SKILLS.strike.lv && !mySkills.includes('strike');
   if (key === 'job') return lv >= JOB_LEVEL && !myJob;
   if (key === 'passive') { const pid = myPassive(); return !!pid && lv >= SKILLS[pid].lv; }
+  if (key === 'active') { const aid = jobActive(myJob); return !!aid && lv >= SKILLS[aid].lv && !mySkills.includes(aid); }
   if (key === 'home') { const h = homeList.get(myLot)?.home; return !!h && homeQuestOpen(h) && HOME_QUESTS.some((q, i) => !(myHq & (1 << i)) && !q.done(h)); }
   return false;
 }
@@ -3713,6 +3733,7 @@ function guideTarget() {
   if (guideQuest === 'tut') at = guidePlace(tutGo(tutStep, tutCtx()));
   else if (guideQuest === 'strike') at = guidePlace('strike');
   else if (guideQuest === 'job') at = guidePlace('workbench');
+  else if (guideQuest === 'active') { const st = ACTIVE_QUEST.steps[activeStep(myActiveKills) - 1]; at = st.mon ? nearMob(st.mon[0], st.mon[1]) : guidePlace('boss'); }
   else if (guideQuest === 'passive') {
     const q = SKILL_QUESTS[myPassive()];
     at = !q ? null : q.mon ? nearMob(q.mon[0], q.mon[1]) : onField ? null : { x: FIELD.x, z: FIELD.z }; // 달리기·마나 퀘스트는 들판으로만
@@ -5582,6 +5603,14 @@ function attach(r) {
         const q = strikeQuest(myJob);
         const nm = mySkill('strike').name;
         if (prev !== undefined && v > prev) toast(v >= q.n && !ownTools.includes(q.need) ? `📜 ${nm} 퀘스트 ${v}/${q.n}: 이제 ${q.needName}만 만들면 돼요` : `📜 ${nm} 퀘스트 ${v}/${q.n}`);
+        renderSkills();
+        renderQuests();
+      });
+      $(p).listen('aq', (v, prev) => {
+        myActiveKills = v ?? 0;
+        const aid = jobActive(myJob);
+        const [s1] = ACTIVE_QUEST.steps;
+        if (aid && prev !== undefined && v > prev) toast(v >= s1.n ? `📜 ${SKILLS[aid].name} 퀘스트 1단계 완료! 이제 2단계: ${ACTIVE_QUEST.steps[1].what}` : `📜 ${SKILLS[aid].name} 퀘스트 1단계 ${v}/${s1.n}`);
         renderSkills();
         renderQuests();
       });
