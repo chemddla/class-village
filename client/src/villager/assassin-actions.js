@@ -18,8 +18,8 @@ const KNIFE_STYLES = {
       key(0.38, [0.05, -0.4, 1], HIT, [0.05, -0.29, 1], [-0.6, -0.8, -0.1]),
       key(0.52, [0.02, -0.45, 1], 0.18, [0.05, -0.43, 1], [-0.5, -0.8, -0.2])],
     twist: [[0, 0], [0.18, -0.35], [0.38, 0.35], [0.6, 0.3]],
-    lean: [[0, 0.05], [0.38, 0.22], [0.6, 0.18], [1, 0]],
-    sink: [[0, 0.15], [0.38, 0.35], [0.7, 0.3], [1, 0]] },
+    lean: [[0, 0], [0.38, 0.22], [0.6, 0.18], [1, 0]], // 처음은 0: 평소 자세(또는 3타 끝)에서 몸이 튀지 않게
+    sink: [[0, 0], [0.38, 0.35], [0.7, 0.3], [1, 0]] },
   // 2타: 1타로 뻗은 팔을 확 당겼다가 가슴 높이로 한 번 더 쑤신다 (허리를 더 튼다)
   stab2: { duration: 0.38, hitAt: 0.4, from: 'stab1',
     keys: [key(0.2, [-0.25, -0.7, -0.35], 0.15, [0, 0, 1], [-0.2, -0.2, -1]),
@@ -76,7 +76,8 @@ function knifeStab(name) {
       P['shoulderR.rx'] = -0.1;
       P['elbowR.rx'] = -0.08;
       const g = swordPath(Math.min(u, 0.95), keys);
-      fx.oneHand = { arm: g.pos.map((x, n) => x - SHOULDER_R[n]), dir: g.dir, pole: g.pole, body: true, w: 1 - sm(u, 0.93, 1) };
+      // 쥐는 정도: 처음 타는 평소 들고 있던 손에서 서서히 쥐어 들어간다 (바로 1이면 첫 장면에 손이 휙 튄다)
+      fx.oneHand = { arm: g.pos.map((x, n) => x - SHOULDER_R[n]), dir: g.dir, pole: g.pole, body: true, w: (prev ? 1 : sm(u, 0, 0.15)) * (1 - sm(u, 0.93, 1)) };
       const tilt = KNIFE_TILT * (prev ? 1 : sm(u, 0, 0.15)) * (1 - sm(u, REL, 0.95)); // 손 안의 칼을 앞으로 기울여 쥐어 손목을 덜 꺾고 칼끝을 정면으로 (처음 타는 들며 기울이고, 돌아오며 바로 쥔다)
       if (tilt) fx.oneHand.tilt = tilt;
       fx.trail = u > H - 0.12 && u < H + 0.04;
@@ -110,7 +111,7 @@ ACTIONS.knifeSlip = {
     const keys = [{ ...READY, u: 0 }, { ...SLIP_HOLD, u: 0.08 / SLIP_D }, { ...SLIP_HOLD, u: SLIP_T / SLIP_D }, { ...READY, u: 0.95 }];
     const u = sec0;
     const g = swordPath(Math.min(u, 0.95), keys);
-    fx.oneHand = { arm: g.pos.map((x, n) => x - SHOULDER_R[n]), dir: g.dir, pole: g.pole, body: true, w: 1 - sm(u, 0.93, 1) };
+    fx.oneHand = { arm: g.pos.map((x, n) => x - SHOULDER_R[n]), dir: g.dir, pole: g.pole, body: true, w: sm(sec, 0, 0.08) * (1 - sm(u, 0.93, 1)) }; // 달리던·뛰던 팔에서 서서히 쥔다
     fx.oneHand.tilt = KNIFE_TILT * k;
   },
 };
@@ -148,7 +149,7 @@ ACTIONS.knifeShadow = (() => {
       // 떨림: 몸은 그대로 두고, 손 안의 칼만 잘게 떤다 (박힌 칼이 부르르: 빠른 사인파 두 개를 섞어 기계적이지 않게)
       const q = SH_SHAKE(sec), jit = (Math.sin(sec * 110) * 0.6 + Math.sin(sec * 77 + 1.3) * 0.4) * q;
       const g = swordPath(Math.min(u, 0.95), keys);
-      fx.oneHand = { arm: g.pos.map((x, n) => x - SHOULDER_R[n]), dir: g.dir, pole: g.pole, body: true, w: 1 - sm(u, 0.93, 1) };
+      fx.oneHand = { arm: g.pos.map((x, n) => x - SHOULDER_R[n]), dir: g.dir, pole: g.pole, body: true, w: sm(sec, 0, 0.08) * (1 - sm(u, 0.93, 1)) }; // 하던 자세에서 서서히 쥔다
       fx.oneHand.tilt = KNIFE_TILT * (1 - sm(u, 0.8, 0.95)) * sm(u, 0, 0.1) + 0.12 * jit;
     },
   };
