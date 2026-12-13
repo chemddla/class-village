@@ -872,6 +872,8 @@ function slipStep(dt) {
   }
 }
 // ── 백어택 · 출혈 (어쌔신 특성 급소, JOB2.assassin) ──
+// 백어택으로 이어 찌르는 중인 몬스터 → 백어택이 이어지는 끝 (ms). 맞은 몬스터가 때린 쪽을 돌아봐도 연속 찌르기는 백어택으로 (JOB2.assassin.backKeep)
+const backKept = new WeakMap();
 // 몬스터가 바라보는 쪽(root.rotation.y, 앞이 +Z)에서 때린 사람이 backArc 도 넘게 돌아가 있으면 등 뒤
 function behindMon(mon, char) {
   const p = mon.root.position, f = mon.root.rotation.y;
@@ -1259,7 +1261,8 @@ function hitFx(char, action, n = 1) {
       if (char !== me && m.id) return null;
       const mine2 = tw2 && myJ2 && JOB2[myJ2] === tw2; // 내 2차 무기를 내 2차 직업으로 휘둘렀다
       const k = rollHit(char === me, m.stats, mine2 ? tw2.crit ?? 0 : 0, mine2 ? tw2.critDmg ?? 0 : 0);
-      const bk = char === me && mine2 && tw2.back && k && behindMon(m, char) ? tw2.back : 1; // 어쌔신 백어택: 몬스터 등 뒤에서 찌르면 더 아프다
+      const bk = char === me && mine2 && tw2.back && k && (behindMon(m, char) || (backKept.get(m) ?? 0) > performance.now()) ? tw2.back : 1; // 어쌔신 백어택: 몬스터 등 뒤에서 찌르면 더 아프다 (백어택으로 이어 찌르는 중이면 돌아봤어도)
+      if (bk > 1) backKept.set(m, performance.now() + tw2.backKeep * 1000);
       const em = elemOn(m, char === me ? myEl() : 'neutral'); // 근접 공격은 무속성 (전기 손잡이면 전기)
       const heavy = great ? heavyMult(m.stats?.def) : 1; // 대검 묵직한 날: 방어력의 30% 를 무시
       // 몰아치기 (쌍검사): 같은 몬스터를 이어 맞힐수록 세진다. 맞을 범위 안인지 먼저 보고 나서 센다 (빗나간 것은 세지 않음)
@@ -1269,6 +1272,7 @@ function hitFx(char, action, n = 1) {
       const h = m.tryHit(char.x, char.z, (bx, bz) => hits(char.x, char.z, char.targetRot, bx, bz), char === me, k * dmgRoll((char === me ? ab : BASE_AB).spread) * atkOf(char === me, meleeWeapon) * power * em * elemAtkOn(char === me, myEl()) * heavy * rk * bk);
       if (h && rush) rushKeep(m, rush.n, now);
       if (h && char === me && mine2 && myJ2 === 'assassin' && k > 1) tryBleed(m, h, meleeWeapon); // 어쌔신 급소: 치명타면 출혈
+      if (h && !h.dead && char === me && bk > 1) m.freeze?.(JOB2.assassin.backStun); // 어쌔신 백어택: 맞은 몬스터가 순간 굳는다 (이 화면에서만)
       if (h && !h.dead && char === me && shadowHit && bk > 1 && local.shadowN === 0) m.freeze?.(SKILLS.assassinStep.stun); // 섀도 스텝 1타를 등 뒤에서: 2타까지 굳는다 (얼음 껍질 없이 이 화면에서만)
       const st = great && h?.dmg > 0 && !h.dead ? GREAT_FLINCH : 0; // 맞은 몬스터는 움찔해 공격이 늦어진다
       if (st) m.stagger?.(st);
@@ -4884,7 +4888,8 @@ const input = createInput({
         const dash = local.actLeft <= 0 && inp0.run && inp0.mag > 0;
         const S0 = JOB2.assassin.slip;
         const t = (air || dash) && myJ2 === 'assassin' ? knifeTarget(S0.range, S0.cone, false) : null;
-        if (t && startSlip(t, S0.time)) { local.act = ANIM.KNIFE_SLIP; local.actLeft = actTime(ANIM.KNIFE_SLIP); input.stopRun(); return; }
+        if (t && stats.mp < S0.mp) statShort('mp'); // 마나가 모자라면 미끄러지지 않고 평소대로 (알림 글은 띄우지 않는다: 달리며 누를 때마다 뜨면 시끄럽다)
+        else if (t && startSlip(t, S0.time)) { useMana(S0.mp); local.act = ANIM.KNIFE_SLIP; local.actLeft = actTime(ANIM.KNIFE_SLIP); input.stopRun(); return; }
       }
       const A = knife ? { first: ANIM.KNIFE1 }
         : great ? { air: ANIM.GREAT_AIR, slam: ANIM.GREAT_SLAM, dash: ANIM.GREAT_DASH, first: ANIM.GREAT_SLASH }
