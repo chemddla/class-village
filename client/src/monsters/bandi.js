@@ -64,7 +64,7 @@ export function createBandi({ fxParent = null, onDone = null, outlineScale = 1 }
   // 가운데가 볼록하고 양옆으로 갈수록 내려가 머리를 감쌈 (혹처럼 얹힌 모자로 보이지 않게)
   const HZ0 = 0.031, HZ1 = 0.014; // 앞끝 · 뒤끝 (z): 앞끝을 머리 정수리 근처에서 멈춰 얼굴이 등판 앞으로 쏙 나오게
   const hoodW = (t) => (t < 0.62 ? 0.022 * Math.sqrt(Math.max(0.02, 1 - ((0.62 - t) / 0.62) ** 2)) : 0.022 - 0.003 * (t - 0.62) / 0.38); // 앞은 반달, 뒤는 거의 곧게
-  const hoodY = (x, t) => 0.0442 - 0.011 * (x / 0.022) ** 2 - Math.max(0, lerp(HZ0, HZ1, t) - 0.028) * 0.3; // 머리 정수리에 닿게 얹고 양옆은 머리를 따라 내려감 (뜨지 않게)
+  const hoodY = (x, t) => 0.0458 - 0.012 * (x / 0.022) ** 2 - Math.max(0, lerp(HZ0, HZ1, t) - 0.028) * 0.3; // 머리 정수리에 닿게 얹고 양옆은 머리를 따라 내려감 (뜨지 않게)
   add(curvedPlate(14, 12, (t, v) => {
     const x = lerp(-hoodW(t), hoodW(t), v);
     return [x, hoodY(x, t), lerp(HZ0, HZ1, t)];
