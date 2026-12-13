@@ -6104,6 +6104,7 @@ const SETS = {
   jjaek: { list: jjaek.map(pigeonLine), title: '짹짹이 시안', link: '?set=jjaek', cols: 5 },
   jjaekWith: { list: jjaekWith.map(pigeonLine), title: '짹짹이 어울림 시안', link: '?set=jjaekWith', cols: 4, scale: 1.3, spacing: 1.15, rowGap: 1.25, dist: 5.2 }, // 상대가 달리고 날아다녀 작게·넓게 두 줄 (하악냥이 쫓는 원이 옆 장면에 안 들어가게) (하나씩 크게 보려면 &only=이름)
   dotori: { list: forestRow(createDotori, DOTORI_MOTIONS, 'nibble'), title: '도토리 다람쥐 점검 시안', link: '?set=dotori', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 깊은 숲 몬스터 하나씩 점검: Lv20 도토리 다람쥐 동작 8개를 두 줄로 크게
+  gosum: { list: forestRow(createGosum, GOSUM_MOTIONS, 'curl'), title: '가시 고슴도치 점검 시안', link: '?set=gosum', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 깊은 숲 몬스터 하나씩 점검: Lv21 가시 고슴도치
   forest: { list: forest, title: '숲 어귀 몬스터 시안', link: '?set=forest', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 도토리 다람쥐 · 가시 고슴도치 · 버섯 지우개 (한 줄에 한 종류)
   forestMoss: { list: forestMoss, title: '이끼 골짜기 몬스터 시안', link: '?set=forestMoss', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 이끼 나무자 · 개굴이 · 부엉이
   forestBoss: { list: forestBoss, title: '깊은 숲 보스 시안', link: '?set=forestBoss', cols: 11, spacing: 0.5, rowGap: 0.9, dist: 5.2, onlyFront: true, onlySpacing: 0.6 }, // 물감통 대장 · 늑대 우두머리
@@ -6125,7 +6126,7 @@ const GROUPS = [
   ['짹짹이', ['jjaek', 'jjaekLook', 'jjaekWith']],
   ['철필통대장', ['chul']],
   ['애기곰', ['aegom', 'aegomPot']],
-  ['깊은 숲', ['dotori', 'forest', 'forestMoss', 'forestGlow', 'forestBoss']],
+  ['깊은 숲', ['dotori', 'gosum', 'forest', 'forestMoss', 'forestGlow', 'forestBoss']],
   ['안개 늪', ['swamp', 'swampDeep', 'swampBoss']],
   ['후보', ['basic', 'field', 'stationery', 'school', 'eraser', 'crayon', 'cat', 'pigeon', 'magpie', 'pilbox']],
 ];

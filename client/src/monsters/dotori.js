@@ -2,7 +2,7 @@
 // 특기: 도토리 오물오물 갉아 먹기 · 공격: 도토리를 머리 위로 들었다가 휙 던짐 (볼주머니에서 새 도토리가 또 나옴)
 // 몸 묶음·얼굴·공통 동작은 forestkit.js. 몸 크기 단위는 몽당연필과 같다 (광장 몬스터가 SCALE 배로 키움)
 import * as THREE from 'three';
-import { createCritter, PI, seg, smooth, outBack, wobble, lerp } from './forestkit.js';
+import { createCritter, PI, seg, smooth, outBack, bounce, lerp } from './forestkit.js';
 
 export const DOTORI_MOTIONS = {
   walk: { label: '걷기 (폴짝폴짝)', loop: true },
@@ -339,7 +339,8 @@ export function createDotori({ fxParent = null, onDone = null, outlineScale = 1 
       const air = Math.sin(f * PI);
       P.y = air * 0.022;
       P.rx = 0.12 + 0.12 * air;
-      const land = f < 0.14 ? 1 - f / 0.14 : 0;
+      const near = Math.min(f, 1 - f); // 땅에 닿는 순간까지 남은 거리 (앞뒤 모두)
+      const land = near < 0.12 ? Math.cos((near / 0.12) * PI / 2) ** 2 : 0; // 닿기 직전부터 찌부가 차올랐다 풀림 (닿는 순간 툭 찌그러지지 않게)
       P.sy *= 1 - 0.12 * land + 0.06 * air;
       P.sxz *= 1 + 0.07 * land;
       P.tx = -0.35 * Math.sin((f - 0.2) * PI * 2);
@@ -354,16 +355,17 @@ export function createDotori({ fxParent = null, onDone = null, outlineScale = 1 
       P.nut = [0, lerp(NUT_HOLD[1], 0.081, up), lerp(NUT_HOLD[2], 0.062, up)];
       if (u > 0.35 && u < 2.15) {
         const chew = Math.sin(u * 28);
-        P.hx = 0.08 + 0.04 * chew;
-        P.nut[1] += 0.002 * chew;
+        const e = smooth(seg(u, 0.35, 0.5)) * (1 - smooth(seg(u, 1.95, 2.15))); // 오물오물은 살며시 시작해 살며시 멎음
+        P.hx = (0.08 + 0.04 * chew) * e;
+        P.nut[1] += 0.002 * chew * e;
         P.eyes = 'happy';
         P.mouth = 'cat';
-        P.cheek = 1 + 0.35 * smooth(seg(u, 0.35, 1.2)) + 0.025 * chew * seg(u, 0.5, 1.0); // 차오르면서 씹을 때마다 볼이 살짝 들썩
-        P.tz += Math.sin(u * 9) * 0.1;
+        P.cheek = 1 + 0.35 * smooth(seg(u, 0.35, 1.2)) + 0.025 * chew * e; // 차오르면서 씹을 때마다 볼이 살짝 들썩
+        P.tz += Math.sin(u * 9) * 0.1 * e;
         if (once('c1', 0.6) || once('c2', 1.1) || once('c3', 1.6) || once('c4', 2.0)) crumbs();
       }
-      P.ns = u > 1.5 && u < 2.2 ? 1 - 0.3 * seg(u, 1.5, 2.1) : 1; // 조금 갉아 먹혀 작아짐
-      if (u >= 2.15) { const w = wobble(u - 2.15, 7, 22); P.sy = 1 - 0.1 * w; P.sxz = 1 + 0.06 * w; P.eyes = 'happy'; P.cheek = 1.35 - 0.35 * smooth(seg(u, 2.15, 2.55)); }
+      P.ns = u < 2.15 ? 1 - 0.3 * seg(u, 1.5, 2.1) : 0.7 + 0.3 * smooth(seg(u, 2.2, 2.5)); // 조금 갉아 먹혀 작아졌다가, 볼주머니에서 채워 넣어 살며시 다시 통통
+      if (u >= 2.15) { const w = bounce(u - 2.15, 6, 22); P.sy *= 1 - 0.1 * w; P.sxz *= 1 + 0.06 * w; P.eyes = 'happy'; P.cheek = 1.35 - 0.35 * smooth(seg(u, 2.15, 2.55)); } // 꿀꺽: 숨 쉬던 몸에서 이어 출렁
       return true;
     }
     if (state === 'attack') {
@@ -382,12 +384,15 @@ export function createDotori({ fxParent = null, onDone = null, outlineScale = 1 
         P.tx = lerp(0.3, -0.4, f);
       }
       if (once('throw', 0.42)) throwAcorn();
-      if (u > 0.42) {
-        P.ns = u < 1.0 ? 0 : outBack(seg(u, 1.0, 1.2), 3);
+      if (u >= 0.45) { // 다 던진 자세에서 이어서 천천히 되돌아옴 (손도 던진 자리에서 쥐는 자리로)
         const back = smooth(seg(u, 0.55, 0.95));
         P.rx = lerp(0.35, 0, back);
         P.tx = lerp(-0.4, 0, back);
-        P.nut = [...NUT_HOLD];
+        const hb = smooth(seg(u, 0.5, 1.0));
+        P.nut = [lerp(0.006, NUT_HOLD[0], hb), lerp(0.09, NUT_HOLD[1], hb), lerp(0.07, NUT_HOLD[2], hb)];
+      }
+      if (u > 0.42) {
+        P.ns = u < 1.0 ? 0 : outBack(seg(u, 1.0, 1.2), 3);
         P.eyes = u < 1.0 ? 'happy' : 'open';
         P.mouth = u < 1.0 ? 'cat' : 'smile';
         P.cheek = 1 + 0.3 * Math.sin(PI * seg(u, 0.75, 1.15)); // 볼주머니에서 꺼냄: 볼이 부풀었다 가라앉음
