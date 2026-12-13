@@ -176,7 +176,7 @@ assert.equal(DG_MOBS[DG_BOSS].zone, DG_BOSS_ZONE);
 assert.equal(DG_BOSS_ZONE, DG_GATES, '곰굴은 마지막 구역 (뒤에 문이 없다)');
 assert.deepEqual(DG_DIFFS.map((_, d) => dgMobLv(AG, DG_BOSS, d)), [10, 15, 20, 25]);
 assert.equal(monsterStats('aegom', 25).hp, 3060, '매우 어려움 애기곰 체력 (설계 문서 4장)');
-assert.ok(monsterStats('aegom', 20).hp > monsterStats('chul', 20).hp * 2, '같은 Lv20 이면 철필통대장보다 훨씬 단단');
+assert.ok(monsterStats('aegom', 20).hp > monsterStats('chul', 20).hp * 1.3, '같은 Lv20 이면 철필통대장보다 단단 (2026-12-13 철필통대장을 메인 퀘스트 필드보스답게 올려 2배 → 1.3배)');
 {
   const all = new Set(DG_MOBS.map((_, i) => i).filter((i) => i !== DG_BOSS));
   assert.equal(dgOpenCount(AG, all), DG_GATES, '구역 몬스터를 다 잡으면 곰굴까지 열림 (보스는 세지 않음)');

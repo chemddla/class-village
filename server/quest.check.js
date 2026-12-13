@@ -1,7 +1,7 @@
 // 강타 스킬 퀘스트 검사: node server/quest.check.js
 import assert from 'node:assert/strict';
-import { questKill, questRun, questMana, questDie, checkQuest, questClearAll, tutTo } from './shop.js';
-import { levelOf, SKILL_QUESTS, PASSIVE_QUESTS, TUT_STEPS, TUT_REWARDS, skillOf } from '../shared/world.js';
+import { questKill, questRun, questMana, questDie, checkQuest, questClearAll, tutTo, mainTo } from './shop.js';
+import { levelOf, SKILL_QUESTS, PASSIVE_QUESTS, TUT_STEPS, TUT_REWARDS, MAIN_QUEST, MAIN_STEPS, mainFirst, skillOf } from '../shared/world.js';
 import { cannotMake, RECIPE_BY_ID } from '../shared/shop.js';
 
 const xpAt = (lv) => { let x = 0; while (levelOf(x).lv < lv) x += 10; return x; };
@@ -108,7 +108,7 @@ assert.match(cannotMake(RECIPE_BY_ID.staff, { ...c, job: '', lv: 9 }), /Lv 10/);
 // 테스트 서버 /quest: 레벨이 모자라면 Lv 25 로 올려서 퀘스트를 모두 깬다 (튜토리얼 · 강타 · 전직 · 패시브 둘)
 const become = (x) => (job) => { x.job = job; x.pk = 0; }; // 배운 강타는 직업 강타로 남는다
 const qa = { xp: xpAt(5), job: '', own: '', sk: '', qk: 0, pk: 0, tut: 3 };
-assert.deepEqual(questClearAll(qa, become(qa), 'warrior'), ['Lv 25', '튜토리얼', '강타 스킬', '전직', '강철 피부 스킬', '거인의 심장 스킬', '회전베기 스킬'], 'Lv5: 레벨을 올려 모두');
+assert.deepEqual(questClearAll(qa, become(qa), 'warrior').slice(0, 7), ['Lv 25', '튜토리얼', '강타 스킬', '전직', '강철 피부 스킬', '거인의 심장 스킬', '회전베기 스킬'], 'Lv5: 레벨을 올려 모두');
 assert.equal(qa.tut, TUT_STEPS, '튜토리얼 끝까지');
 assert.equal(qa.sk, 'strike,ironSkin,giantHeart,whirl');
 assert.deepEqual(questClearAll(qa, become(qa), 'warrior'), [], '다시 하면 깰 것이 없음');
@@ -116,12 +116,12 @@ const qb = { xp: xpAt(30), job: '', own: '', sk: '', qk: 0, pk: 0, tut: TUT_STEP
 { // 2차 직업은 고를 수 있는 것 중 아무거나 (궁수: 궁사·석궁수)
   const got = questClearAll(qb, become(qb), 'archer');
   assert.deepEqual(got.slice(0, 5), ['강타 스킬', '전직', '매의 눈 스킬', '급소 저격 스킬', '연사 스킬'], 'Lv30 모험가: 레벨은 그대로, 강타 → 전직 → 패시브 → 액티브 → 2차 전직');
-  assert.ok(['궁사 2차 전직', '석궁수 2차 전직'].includes(got[5]) && got.length === 6, got.join(','));
+  assert.ok(['궁사 2차 전직', '석궁수 2차 전직'].includes(got[5]) && got.length === 7 && got[6].startsWith('메인 퀘스트'), got.join(','));
 }
 assert.ok(levelOf(qb.xp).lv >= 30, '레벨이 넉넉하면 내리지 않음 (2차 전직 단계 경험치로 오를 수는 있음)');
 assert.equal(qb.job, 'archer');
 const qc = { xp: xpAt(12), job: 'thief', own: '', sk: '', qk: 0, pk: 0, tut: TUT_STEPS };
-assert.deepEqual(questClearAll(qc, become(qc)), ['Lv 25', '올려베기 스킬', '바람 걸음 스킬', '그림자 몸놀림 스킬', '질풍베기 스킬'], '전직한 도적: 올려베기 → 패시브 둘 → 질풍베기');
+assert.deepEqual(questClearAll(qc, become(qc)).slice(0, 5), ['Lv 25', '올려베기 스킬', '바람 걸음 스킬', '그림자 몸놀림 스킬', '질풍베기 스킬'], '전직한 도적: 올려베기 → 패시브 둘 → 질풍베기');
 // Lv 20 직업 액티브 스킬 퀘스트 (2단계): 저절로 배우지 않고, 1단계 Lv 16~22 몬스터 → 2단계 필드보스
 {
   const { ACTIVE_QUEST, FIELD_BOSS, knowsSkill } = await import('../shared/world.js');
@@ -148,22 +148,70 @@ assert.deepEqual(questClearAll(qc, become(qc)), ['Lv 25', '올려베기 스킬',
   questKill(a0, 'haak', 18);
   assert.equal(a0.aq, 0, '모험가는 직업 스킬 퀘스트가 없음');
 }
-// 튜토리얼: 화면이 끝까지 넘겨도 레벨이 모자란 단계에서 멈춤
+// 튜토리얼 (2026-12-13 개편): 기초 조작만, 모두 Lv1 에 끝까지 갈 수 있다
 const tz = { xp: 0, tut: 0, job: '', sk: '', qk: 0, pk: 0 };
 tutTo(tz, TUT_STEPS);
-assert.ok(tz.tut > 0 && tz.tut < TUT_STEPS && levelOf(tz.xp).lv < TUT_REWARDS[tz.tut][1]);
-// 튜토리얼을 따라가면 Lv 20: 'Lv N 되기' 단계마다 튜토리얼 경험치만으로는 닿지 않아 사냥이 들고 (건너뛰지 않음), 마지막 단계가 Lv 20
+assert.equal(tz.tut, TUT_STEPS, 'Lv1 에서 튜토리얼 끝까지');
+assert.ok(TUT_REWARDS.every(([, lv]) => lv === 1));
+assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 넘지 않음');
+// 메인 퀘스트: 장마다 열리는 레벨이 있고, Lv10 장은 전직 · Lv30 장은 2차 전직을 마쳐야 열린다
 {
-  const at = (L) => { let x = 0; while (levelOf(x).lv < L) x += 10; return x; };
+  assert.ok(MAIN_QUEST.every((c, k) => !k || c.lv >= MAIN_QUEST[k - 1].lv), '장 레벨은 차례대로 높아짐');
+  const ch10 = MAIN_QUEST.findIndex((c) => c.lv === 10);
+  const ch30 = MAIN_QUEST.findIndex((c) => c.lv === 30);
+  assert.equal(MAIN_QUEST[ch10].need, 'job');
+  assert.equal(MAIN_QUEST[ch30].need, 'j2');
+  const m = { xp: xpAt(1), job: '', j2: '', mq: 0 };
+  assert.ok(!mainTo(m, MAIN_STEPS.length), 'Lv1 에는 1장도 아직 안 열림');
+  m.xp = xpAt(9);
+  mainTo(m, MAIN_STEPS.length);
+  assert.equal(m.mq, mainFirst(ch10), 'Lv9 에서 4장 앞까지 (장 경험치로 레벨이 올라도 전직 없이는 멈춤)');
+  m.xp = Math.max(m.xp, xpAt(12));
+  mainTo(m, MAIN_STEPS.length);
+  assert.equal(m.mq, mainFirst(ch10), 'Lv10 이 넘어도 전직 전에는 4장이 안 열림');
+  m.job = 'warrior';
+  mainTo(m, mainFirst(ch10) + 1);
+  assert.equal(m.mq, mainFirst(ch10) + 1, '전직하면 4장이 열림 (화면이 보낸 데까지만)');
+  m.xp = Math.max(m.xp, xpAt(35));
+  mainTo(m, MAIN_STEPS.length);
+  assert.equal(m.mq, mainFirst(ch30), 'Lv35 여도 2차 전직 전에는 11장 앞에서 멈춤');
+  m.j2 = 'knight';
+  mainTo(m, MAIN_STEPS.length);
+  assert.equal(MAIN_STEPS[m.mq].lv, 40, '2차 전직하면 Lv35 장까지, Lv40 장 앞에서 멈춤');
+  const before = m.xp;
+  assert.ok(!mainTo(m, m.mq), '같은 단계는 두 번 못 받음');
+  assert.equal(m.xp, before);
+  // 장 경험치는 다음 장 레벨까지 사냥 없이 닿을 만큼 크지 않음 (장 사이에 사냥이 든다)
   let x = 0;
-  let hunt = 0;
-  let top = 1; // 지금까지 나온 가장 높은 단계 레벨: 이보다 높으면 'Lv N 되기' 단계
-  for (const [i, [r, lv]] of TUT_REWARDS.entries()) {
-    if (lv > top) { top = lv; assert.ok(levelOf(x).lv < lv, `튜토리얼 ${i + 1}단계(Lv ${lv})는 튜토리얼 경험치만으로 닿으면 안 됨`); hunt += at(lv) - x; x = at(lv); }
-    x += r;
+  for (const [k, c] of MAIN_QUEST.entries()) {
+    x = Math.max(x, xpAt(c.lv)) + c.xp.reduce((a, b) => a + b, 0);
+    const nx = MAIN_QUEST[k + 1];
+    if (nx) assert.ok(levelOf(x).lv < nx.lv, `${k + 1}장 경험치만으로 ${k + 2}장(Lv ${nx.lv})에 닿으면 안 됨`);
   }
-  assert.equal(TUT_REWARDS.at(-1)[1], 20);
-  assert.ok(levelOf(x).lv >= 20);
-  console.log(`튜토리얼 ${TUT_STEPS}단계: 튜토리얼 경험치 ${x - hunt} · 사냥·생활로 ${hunt}`);
+  // 퀘스트로만 레벨이 오르지 않게: 한 장의 경험치는 다음 장까지 드는 경험치의 30% 를 넘지 않는다 (나머지는 사냥·생활·일일 퀘스트)
+  const cum = (L) => { let t = 0; while (levelOf(t).lv < L) t += 10; return t; };
+  for (const [k, c] of MAIN_QUEST.entries()) {
+    const nx = MAIN_QUEST[k + 1];
+    if (!nx) continue;
+    const share = c.xp.reduce((a, b) => a + b, 0) / (cum(nx.lv) - cum(c.lv));
+    assert.ok(share <= 0.3, `${k + 1}장 경험치가 다음 장까지의 ${Math.round(share * 100)}%`);
+  }
+  console.log(`메인 퀘스트 ${MAIN_QUEST.length}장 ${MAIN_STEPS.length}단계`);
+}
+// 생활 경험치: Lv1 은 XP 그대로, 레벨이 오르면 레벨업 경험치를 따라 커진다 (줍기는 덜)
+{
+  const { lifeXp, XP, gatherXp, gatherLv } = await import('../shared/world.js');
+  // 채집 대상마다: 희귀할수록 · 높은 레벨 사냥터 것일수록 많이, 내 레벨이 대상보다 많이 높으면 거의 안 줌
+  assert.equal(gatherXp('grab', 'oak', 1), XP.grab, 'Lv1 이 마을 나무 목재');
+  assert.equal(gatherXp('grab', 'oak', 40), 1, 'Lv40 이 마을 나무를 캐도 레벨업은 못 함');
+  assert.ok(gatherXp('bug', 'goldbeetle', 3) === 8 * gatherXp('bug', 'ladybug', 3), '전설 곤충은 흔한 곤충의 8배');
+  assert.equal(gatherLv('kingstag'), 30);
+  assert.ok(gatherXp('bug', 'ladybug', 15, true) > 10 * gatherXp('bug', 'ladybug', 15), '들판에서 잡으면 들판 레벨로');
+  assert.ok(gatherXp('bug', 'katydid', 30) > 10 * gatherXp('bug', 'ladybug', 30), 'Lv30 에게 숲 곤충이 마을 곤충보다 훨씬 많이');
+  assert.ok(gatherXp('fossil', 'trexskull', 5) > gatherXp('fossil', 'shellfossil', 5));
+  assert.equal(lifeXp('bug', 1), XP.bug);
+  assert.equal(lifeXp('bug', 20), XP.bug * 10);
+  assert.equal(lifeXp('grab', 20), XP.grab * 5);
+  assert.ok(lifeXp('fossil', 40) > lifeXp('fossil', 10));
 }
 console.log('quest.check: ok');

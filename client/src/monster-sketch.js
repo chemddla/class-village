@@ -6116,23 +6116,38 @@ const SETS = {
 };
 const cur = SETS[SET] ? SET : 'basic';
 // 시안 목록은 몬스터마다 한 줄씩 (새 세트를 만들면 그 몬스터 줄에 넣기). 처음 여러 마리를 그려 보던 아이디어 시안은 맨 아래 '후보' 줄에
-const GROUPS = [
-  ['구구', ['gugu', 'guguWith', 'guguHaak']],
-  ['똑딱이', ['ttok', 'ttokWith']],
-  ['끄레용', ['jooljool', 'jooljoolWith']],
-  ['반쪽이', ['banjjok', 'banjjokEyes']],
-  ['하악냥', ['haak', 'haakEyes']],
-  ['깍깍이', ['kkakkak', 'kkakkakLook', 'kkakkakWith', 'kkakkakGame']],
-  ['짹짹이', ['jjaek', 'jjaekLook', 'jjaekWith']],
-  ['철필통대장', ['chul']],
-  ['애기곰', ['aegom', 'aegomPot']],
-  ['깊은 숲', ['dotori', 'gosum', 'forest', 'forestMoss', 'forestGlow', 'forestBoss']],
-  ['안개 늪', ['swamp', 'swampDeep', 'swampBoss']],
-  ['후보', ['basic', 'field', 'stationery', 'school', 'eraser', 'crayon', 'cat', 'pigeon', 'magpie', 'pilbox']],
+// 시안 목록: 사냥터 → 몬스터 → 시안. 사냥터 이름을 누르면 그 사냥터 몬스터 목록이 펼쳐진다 (지금 보는 시안의 사냥터는 처음부터 펼침)
+const HUNTS = [
+  ['들판', [
+    ['짹짹이', ['jjaek', 'jjaekLook', 'jjaekWith']],
+    ['구구', ['gugu', 'guguWith', 'guguHaak']],
+    ['똑딱이', ['ttok', 'ttokWith']],
+    ['끄레용', ['jooljool', 'jooljoolWith']],
+    ['반쪽이', ['banjjok', 'banjjokEyes']],
+    ['하악냥', ['haak', 'haakEyes']],
+    ['깍깍이', ['kkakkak', 'kkakkakLook', 'kkakkakWith', 'kkakkakGame']],
+    ['철필통대장 (필드보스)', ['chul']],
+    ['애기곰 (애기곰의 숲길 던전)', ['aegom', 'aegomPot']],
+  ]],
+  ['깊은 숲', [
+    ['도토리 다람쥐', ['dotori']],
+    ['가시 고슴도치', ['gosum']],
+    ['숲 몬스터 묶음', ['forest', 'forestMoss', 'forestGlow', 'forestBoss']],
+  ]],
+  ['안개 늪', [
+    ['늪 몬스터 묶음', ['swamp', 'swampDeep', 'swampBoss']],
+  ]],
+  ['후보', [
+    ['옛 후보 모음', ['basic', 'field', 'stationery', 'school', 'eraser', 'crayon', 'cat', 'pigeon', 'magpie', 'pilbox']],
+  ]],
 ];
 const setLink = (k) => (k === cur ? `<b>${SETS[k].title.replace(' 시안', '')}</b>` : `<a href="${SETS[k].link}">${SETS[k].title.replace(' 시안', '')}</a>`);
 document.getElementById('title').innerHTML = `${SETS[cur].title}<span>마우스로 돌려 보기 · 휠로 확대 · 맨 오른쪽은 크기 비교용 주민</span>${
-  GROUPS.map(([name, keys]) => `<span>${name}: ${keys.map(setLink).join(' · ')}</span>`).join('')}`;
+  HUNTS.map(([hunt, mons]) => {
+    const here = mons.some(([, keys]) => keys.includes(cur));
+    return `<details class="hunt"${here ? ' open' : ''}><summary>${hunt}</summary>${
+      mons.map(([name, keys]) => `<span>${name}: ${keys.map(setLink).join(' · ')}</span>`).join('')}</details>`;
+  }).join('')}`;
 // &only=툭툭,실망: 이름이 맞는 것만 골라 한 줄로 크게, 비스듬히 옆에서 보이게
 const ONLY = new URLSearchParams(location.search).get('only')?.split(',').map((x) => x.trim()).filter(Boolean);
 const built = SETS[cur].list.map((make) => make()).filter((m) => !ONLY || ONLY.includes(m.name));

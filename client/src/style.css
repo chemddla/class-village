@@ -85,6 +85,11 @@ button, input, textarea, select { font-family: inherit; }
 /* 체력·마나: 아이콘 + 막대 + 숫자. 줄어든 만큼은 연한 잔상이 잠깐 남았다가 따라 줄어든다 */
 #stats { display: flex; flex-direction: column; gap: 5px; padding: 8px 12px 8px 8px; border-radius: 18px; }
 #stats .stat { display: flex; align-items: center; gap: 6px; }
+/* 맨 위 줄: 레벨 · 직업 · 이름 */
+#stats .who { display: flex; align-items: baseline; gap: 6px; padding: 0 2px 1px 4px; font-size: 13px; white-space: nowrap; max-width: 200px; }
+#stats .who .lv { font-weight: 900; color: #c98a12; }
+#stats .who .job { font-weight: 800; color: var(--muted); font-size: 12px; }
+#stats .who .nm { font-weight: 900; overflow: hidden; text-overflow: ellipsis; }
 #stats .ic { width: 22px; font-size: 11px; font-weight: 900; letter-spacing: -0.3px; text-align: center; flex: none; }
 #stats .bar {
   position: relative; width: 140px; height: 13px; border-radius: 999px; overflow: hidden;
@@ -103,6 +108,8 @@ button, input, textarea, select { font-family: inherit; }
 #stats .xp .ic { color: #c98a12; }
 #stats .xp i { background: linear-gradient(90deg, #e0a526, #ffd45e); transition: width 0.4s ease-out; }
 #stats .xp .bar { height: 9px; }
+#stats .xp .ic { font-size: 9px; }
+#stats .xp em { width: 30px; }
 /* 얼마 안 남았을 때: 막대가 깜빡깜빡 */
 #stats .stat.low i { animation: stat-low 0.8s ease-in-out infinite; }
 #stats .stat.low em { color: #d9534f; }

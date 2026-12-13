@@ -1,14 +1,15 @@
 // 상점 (서버): 상점 건물 계산대 가까이에서 가방 물건을 팔아 C를 받고, C로 꽃씨를 산다 (도구는 팔지 않는다 · 값은 shared/shop.js)
 // 화면과 주고받는 것:
 //   학생 → 서버  sell: [물건 id, 개수] · buy: [상품 id, 개수] · make: 만들 것 id (작업장 터의 작업대) · repair: [고칠 도구 이름, 남은 횟수] (작업대) · toolBroke: 도구 이름 (다 닳아 부서짐)
-//                tut: 튜토리얼에서 다 한 단계 수 (저장만 한다)
+//                tut: 튜토리얼에서 다 한 단계 수 · mq: 메인 퀘스트에서 다 한 단계 수 (레벨·전직 조건을 서버가 다시 본다)
 //   서버 → 학생  sold: [물건 id, 개수, 받은 C] · bought: [상품 id, 개수, 쓴 C] · made: 만든 것 id · shopNo: 못 한 까닭
-import { fromCm, levelOf, SKILLS, SKILL_QUESTS, strikeQuest, skillOf, PASSIVE_LV, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
-import { job2Complete } from './job2.js';
+import { fromCm, levelOf, SKILLS, SKILL_QUESTS, strikeQuest, skillOf, PASSIVE_LV, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, MAIN_STEPS, mainOpen, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
+import { job2Complete, job2Finish } from './job2.js';
 import { SHOP_COUNTER, WORKBENCH, SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText } from '../shared/shop.js';
 import { pickMat, buildLevel } from '../shared/ages.js';
 
-export const TUT_MAX = 60; // 튜토리얼 단계 수의 넉넉한 끝 (저장 값 검사용)
+export const TUT_MAX = 60; // 튜토리얼 단계 수의 넉넉한 끝 (저장 값 검사용. 예전 튜토리얼은 44단계까지 있어서, 그 값이 남아 있어도 '다 마침'으로 읽는다)
+export const MQ_MAX = 200; // 메인 퀘스트 단계 수의 넉넉한 끝 (저장 값 검사용)
 
 const SHOP_GAP = 200; // 너무 빠른 연속 사고팔기는 무시 (ms)
 
@@ -87,6 +88,7 @@ export function questClearAll(p, becomeJob, pickJob) {
   const lv = () => levelOf(p.xp).lv;
   // 퀘스트를 전부 깨려면 필요한 레벨(튜토리얼 · 전직 · 가장 높은 스킬 퀘스트)까지 먼저 올린다
   const need = Math.max(JOB_LEVEL, ...TUT_REWARDS.map((r) => r[1]), ...Object.keys(SKILL_QUESTS).map((k) => SKILLS[k]?.lv ?? 0));
+  const mq0 = p.mq ?? 0;
   if (lv() < need) { p.xp = 50 * need * (need - 1); done.push(`Lv ${need}`); } // levelOf 가 need 가 되는 첫 경험치 (/level 과 같게)
   if (tutTo(p, TUT_STEPS)) done.push('튜토리얼'); // 튜토리얼: 지금 레벨로 끝낼 수 있는 단계까지 (화면은 tut 을 듣고 안내를 넘긴다)
   if (questOpen(p, 'strike')) { p.qk = SKILL_QUESTS.strike.n; learn(p, 'strike'); done.push(`${skillOf('strike', p.job).name} 스킬`); }
@@ -98,6 +100,8 @@ export function questClearAll(p, becomeJob, pickJob) {
     const opts = job2Options(p.job);
     if (!job2Complete(p, p.jq || opts[Math.floor(Math.random() * opts.length)])) done.push(`${JOB2[p.j2].name} 2차 전직`);
   }
+  mainTo(p, MAIN_STEPS.length); // 메인 퀘스트: 지금 레벨·전직으로 열린 장까지
+  if ((p.mq ?? 0) > mq0) done.push(`메인 퀘스트 ${MAIN_STEPS[p.mq - 1].ch + 1}장까지`);
   return done;
 }
 
@@ -108,6 +112,16 @@ export function tutTo(p, n) {
   let i = was;
   for (; i < Math.min(n, TUT_STEPS) && levelOf(p.xp).lv >= TUT_REWARDS[i][1]; i++) p.xp += TUT_REWARDS[i][0];
   p.tut = i;
+  return i > was;
+}
+
+// 메인 퀘스트를 n 단계까지 마쳤다: 새로 마친 단계마다 경험치 (되돌아가지 않으니 한 번만)
+// 그 단계의 장이 아직 안 열렸으면(레벨 · Lv10 전직 · Lv30 2차 전직) 거기서 멈춘다. 돌려줌: 넘어갔나
+export function mainTo(p, n) {
+  const was = p.mq ?? 0;
+  let i = was;
+  for (; i < Math.min(n, MAIN_STEPS.length) && mainOpen(MAIN_STEPS[i], levelOf(p.xp).lv, p.job, p.j2); i++) p.xp += MAIN_STEPS[i].xp;
+  p.mq = i;
   return i > was;
 }
 
@@ -201,7 +215,7 @@ export function setupShop(room) {
     if (!nearTo(p, r.pharm ? PHARM_BENCH : WORKBENCH)) { client.send('shopNo', `${r.pharm ? PHARM_BENCH.name : '작업대'}에 더 가까이 가 봐요`); return; }
     const own = ownList(p.own);
     const shop = buildLevel(room.village, 'shop');
-    const why = cannotMake(r, { bag: p.bag, own, lv: levelOf(p.xp).lv, job: p.job, smith: buildLevel(room.village, r.pharm ? 'pharmacy' : 'smithy'), shop, money: p.c ?? 0, bl: p.bl, up: upList(p.up) });
+    const why = cannotMake(r, { bag: p.bag, own, lv: levelOf(p.xp).lv, job: p.job, smith: buildLevel(room.village, r.pharm ? 'pharmacy' : 'smithy'), shop, money: p.c ?? 0, bl: p.bl, up: upList(p.up), j2: p.j2, jq: p.jq, js: p.js });
     if (why) { client.send('shopNo', why); return; }
     if (r.stock) { // 재료를 다 써서 칸이 비면 그 칸에 넣을 수 있다 (가방이 꽉 차도 솜털 1개를 쓰면 그물이 들어감)
       const after = new Map(p.bag);
@@ -220,8 +234,11 @@ export function setupShop(room) {
       p.up = [...upList(p.up), r.up].join(',');
       if (STONE_UP[r.up] && !own.includes(r.up)) p.own = ownText([...own, r.up]); // 전기 손잡이(zap)는 도구가 아님
     }
+    // 2차 전직 퀘스트 3단계: 그 갈래 무기를 만들면 2차 직업이 정해진다 (이미 그 2차 직업이면 부서진 무기를 다시 만든 것)
+    if (r.j2 && !p.j2) job2Finish(p);
     if (r.tool) p.own = ownText([...own, r.tool]); // 화살처럼 도구가 아닌 것은 화면이 받아 넣는다 (화살은 아직 브라우저에 저장)
     checkQuest(p); // 몽둥이(전직했으면 직업 무기)를 만들어 강타 퀘스트가 끝날 수도 있다
+    if (r.j2) client.send('job2Tool', r.tool); // 화면이 새 2차 무기를 새것으로 채우고 손에 쥔다
     client.send('made', id);
   });
 
@@ -231,6 +248,13 @@ export function setupShop(room) {
     n = Math.floor(Number(n));
     if (!p || !Number.isInteger(n) || n <= (p.tut ?? 0) || n > TUT_MAX) return;
     if (tutTo(p, n)) checkQuest(p);
+  });
+  // 메인 퀘스트 진행 (화면이 정하고, 장이 열렸는지는 서버가 다시 본다)
+  room.onMessage('mq', (client, n) => {
+    const p = room.state.players.get(client.sessionId);
+    n = Math.floor(Number(n));
+    if (!p || !Number.isInteger(n) || n <= (p.mq ?? 0) || n > MQ_MAX) return;
+    if (mainTo(p, n)) checkQuest(p);
   });
 
   // 도구가 다 닳아 부서짐 (내구도는 화면이 센다): 가진 도구에서 뺀다 → 상점에서 다시 산다

@@ -1,7 +1,7 @@
 // 곤충 채집 (서버): 마을에 늘 BUG_COUNT 마리쯤의 곤충을 두고 움직이며, 다가오는 학생에 놀라 도망가거나
 // 잠자리채에 잡힌다. 위치는 상태(state.bugs)로 모두에게 같게 보이고, 잡혔는지·도망갔는지는 서버가 정한다.
 import {
-  ANIM, BUGS, BUG_SHY, RARITY, NET_CATCH, NET_ROOM, BUG_COUNT, FOREST_BUG_COUNT, SWAMP_BUG_COUNT, XP,
+  ANIM, BUGS, BUG_SHY, RARITY, NET_CATCH, NET_ROOM, BUG_COUNT, FOREST_BUG_COUNT, SWAMP_BUG_COUNT, gatherXp, levelOf,
   WORLD, HALF, PLAZA, riverCenterZ, RIVER_HALF_WIDTH, onGrass, toCm, fromCm, FIELD, FIELD_POND, inField, isBlocked, FOREST_GATHER, SWAMP_GATHER,
 } from '../shared/world.js';
 import { FOREST, inForest, forestEdge, FOREST_SPRINGS } from '../shared/forest.js';
@@ -351,7 +351,7 @@ export function setupBugs(room, Bug, speedOf) {
       if (bagRoom(p.bag, s.sp.id, p.bl) <= 0) { client.send('netResult', { full: true }); return; }
       p.bag.set(s.sp.id, have + 1);
       p.dex.set(s.sp.id, Math.min(65535, (p.dex.get(s.sp.id) ?? 0) + 1));
-      p.xp += XP.bug;
+      p.xp += gatherXp('bug', s.sp.id, levelOf(p.xp).lv, inField(fromCm(p.x), fromCm(p.z))); // 곤충마다: 희귀할수록 · 높은 레벨 사냥터(들판·숲·늪) 것일수록 많이, 내 레벨보다 많이 낮은 곳 것은 적게 (gatherXp)
       room.daily?.(client.sessionId, 'bug');
       room.broadcast('bugCaught', [client.sessionId, best, s.sp.id]); // 모두의 화면에서 머리 위로 들어 보임
       remove(best, 'caught');

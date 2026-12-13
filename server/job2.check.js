@@ -395,3 +395,86 @@ console.log('2차 전직 퀘스트 검사 통과');
   assert.ok(W.ANIM.STORM_ZAP && !Object.entries(W.ANIM).some(([k, v]) => k !== 'STORM_ZAP' && v === W.ANIM.STORM_ZAP), '전격 동작 번호는 겹치지 않게');
 }
 console.log('전격술사 검사 통과');
+
+// ── 숲·늪에서 단계 세기 (job2Kill · job2Hurt · job2Died · job2Multi) ──
+{
+  const { job2Kill, job2Hurt, job2Died, job2Multi, wildKind } = await import('./job2.js');
+  const { FOREST_MOBS } = await import('../shared/forest.js');
+  const { SWAMP_MOBS } = await import('../shared/swamp.js');
+  const { RECIPES, cannotMake } = await import('../shared/shop.js');
+  const { MATS } = await import('../shared/ages.js');
+  const fid = (k) => `s${FOREST_MOBS.findIndex((m) => m.kind === k)}`;
+  const nid = (k) => `n${SWAMP_MOBS.findIndex((m) => m.kind === k)}`;
+  assert.equal(wildKind(fid('dotori')), 'dotori');
+  assert.equal(wildKind(nid('somgeum')), 'somgeum');
+  assert.equal(wildKind('b1'), 'mulgam');
+  assert.equal(wildKind('b3'), 'manyeon');
+  assert.equal(wildKind('b0'), null, '들판 철필통대장은 안 셈');
+  assert.equal(wildKind('d3'), null, '던전 몬스터는 안 셈');
+  assert.equal(wildKind('w1'), null);
+  // 2단계 몬스터는 숲 하나 이상 · 늪 하나 이상 (두 곳을 다 다니게), 모두 실제로 숲·늪에 사는 것
+  const forestKinds = new Set(FOREST_MOBS.map((m) => m.kind)), swampKinds = new Set(SWAMP_MOBS.map((m) => m.kind));
+  for (const [id, J] of Object.entries(JOB2)) {
+    const ks = J.steps[1].kinds ?? [];
+    if (J.steps[1].by === 'boss') assert.ok(forestKinds.size && J.steps[1].mon === 'mulgam', `${id} 2단계 보스`); // 기사는 숲 보스 · 1단계와 무기 재료가 늪
+    else assert.ok(ks.every((k) => forestKinds.has(k) || swampKinds.has(k)), `${id} 2단계 몬스터가 숲·늪에 있음`);
+    if (ks.length) assert.ok(ks.some((k) => forestKinds.has(k)) && ks.some((k) => swampKinds.has(k)), `${id} 2단계는 숲·늪 몬스터를 함께`);
+    const r = RECIPES.find((x) => x.j2 === id);
+    assert.ok(r && r.tool === J.tool, `${id} 3단계 제작법`);
+    assert.ok(Object.keys(r.cost).every((m) => MATS[m]), `${id} 재료 이름`);
+    assert.ok(Object.keys(r.cost).some((m) => MATS[m].age === 2), `${id} 숲·늪 재료`);
+  }
+  const t = 1e6;
+  const k = fresh(30); job2Pick(k, 'dual');
+  for (let i = 0; i < 14; i++) assert.equal(job2Kill(k, { id: fid('dotori'), dealt: 10, now: t + i * 5000 }), 0);
+  assert.equal(k.jn, 14);
+  job2Kill(k, { id: fid('dotori'), dealt: 10, now: t + 14 * 5000 + 9000 });
+  assert.equal(k.jn, 1, '8초 넘게 끊기면 그 마리부터 다시');
+  job2Kill(k, { id: 'd1', dealt: 10, now: t + 14 * 5000 + 10000 });
+  assert.equal(k.jn, 1, '던전 몬스터는 안 셈');
+  job2Died(k);
+  assert.equal(k.jn, 0, '쓰러지면 처음부터');
+  job2Next(k);
+  job2Kill(k, { id: fid('dotori'), dealt: 1 }); job2Kill(k, { id: nid('somgeum'), dealt: 1 }); job2Kill(k, { id: fid('gosum'), dealt: 1 });
+  job2Kill(k, { id: nid('somgeum'), dealt: 0, taken: 5 });
+  assert.equal(k.jn, 2, '정한 몬스터를 때려서 잡은 것만');
+  // 기사: 가장 많이 맞기 · 보스를 잡는 동안 안 쓰러지기
+  const kn = fresh(30); job2Pick(kn, 'knight');
+  job2Kill(kn, { id: nid('ureong'), dealt: 5, taken: 30, top: 50 });
+  job2Kill(kn, { id: nid('ureong'), dealt: 5, taken: 0, top: 0 });
+  job2Kill(kn, { id: nid('ureong'), dealt: 5, taken: 50, top: 50 });
+  assert.equal(kn.jn, 1);
+  job2Next(kn);
+  job2Died(kn, 5000);
+  assert.equal(job2Kill(kn, { id: 'b1', dealt: 100, t0: 4000, now: 9000 }), 0, '보스 싸움 중 쓰러짐');
+  assert.equal(job2Kill(kn, { id: 'b2', dealt: 100, t0: 6000, now: 9000 }), 0, '다른 보스');
+  assert.equal(job2Kill(kn, { id: 'b1', dealt: 100, t0: 6000, now: 9000 }), 2, '쓰러지기 전 싸움이 아니면 됨');
+  // 3단계: 무기 단계에서만 만든다
+  const rk = RECIPES.find((x) => x.j2 === 'knight');
+  const full = new Map(); // 재료가 넉넉한 가방
+  assert.equal(cannotMake(rk, { bag: full, own: [], lv: 30, job: 'warrior', smith: 1, jq: 'knight', js: 2 }), '기사 2차 전직 퀘스트 1·2단계를 먼저 마쳐요');
+  assert.notEqual(cannotMake(rk, { bag: full, own: [], lv: 30, job: 'warrior', smith: 1, jq: 'knight', js: 3 }), '기사 2차 전직 퀘스트 1·2단계를 먼저 마쳐요');
+  assert.match(cannotMake(rk, { bag: full, own: [], lv: 30, job: 'warrior', smith: 1, jq: 'dual', js: 3 }), /골라야/);
+  // 궁수: 먼 과녁·물러서지 않기는 마지막 한 대를 친 학생만
+  const lo = fresh(30, 'archer'); job2Pick(lo, 'long');
+  job2Kill(lo, { id: fid('bueong'), dealt: 5, killer: true, dist: 16 });
+  job2Kill(lo, { id: fid('bueong'), dealt: 5, killer: false, dist: 20 });
+  job2Kill(lo, { id: fid('bueong'), dealt: 5, killer: true, dist: 12 });
+  assert.equal(lo.jn, 1);
+  // 빙결술사: 안 맞고 잡기 · 어쌔신: 안 맞고 5초 안에
+  const fr = fresh(30, 'mage'); job2Pick(fr, 'frost');
+  job2Kill(fr, { id: fid('ikki'), dealt: 5, taken: 0 }); job2Kill(fr, { id: fid('ikki'), dealt: 5, taken: 3 });
+  assert.equal(fr.jn, 1);
+  const as = fresh(30, 'thief'); job2Pick(as, 'assassin');
+  job2Kill(as, { id: fid('ikki'), dealt: 5, t0: 0, now: 4000 }); job2Kill(as, { id: fid('ikki'), dealt: 5, t0: 0, now: 6000 });
+  assert.equal(as.jn, 1);
+  // 닌자: 숲·늪 몬스터에게 맞으면 처음부터
+  const nj = fresh(30, 'thief'); job2Pick(nj, 'ninja');
+  job2Kill(nj, { id: fid('ikki'), dealt: 5 }); job2Kill(nj, { id: fid('ikki'), dealt: 5 });
+  job2Hurt(nj, 'w3'); assert.equal(nj.jn, 2, '마을 몬스터에게 맞은 것은 상관없음');
+  job2Hurt(nj, nid('gamul')); assert.equal(nj.jn, 0);
+  // 한꺼번에 맞히기
+  const gr = fresh(30); job2Pick(gr, 'great');
+  assert.equal(job2Multi(gr, 2), 0); assert.equal(job2Multi(gr, 3), 0); assert.equal(gr.jn, 1);
+}
+console.log('2차 전직 숲·늪 퀘스트 세기 검사 통과');

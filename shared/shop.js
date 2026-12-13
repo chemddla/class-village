@@ -5,7 +5,7 @@
 // 처음 들어온 학생은 아무 장비도 없이 시작해 튜토리얼(client/src/shop.js)을 따라 하나씩 해 본다
 import {
   TOOLS, FISH_BY_ID, BUG_BY_ID, WOOD_BY_ID, STONE_BY_ID, FOSSIL_BY_ID, FLOWER_BY_ID, MUSH_BY_ID, SEED_BY_ID, SEEDS, FRUIT_NAMES, SHOP_COUNTER, WORKBENCH,
-  JOBS, JOB_LEVEL, BAG_MAX, MONSTERS, STONE_UP, TOOL_DURABILITY,
+  JOBS, JOB_LEVEL, BAG_MAX, MONSTERS, STONE_UP, TOOL_DURABILITY, JOB2, JOB2_LEVEL,
 } from './world.js';
 import { MATS, countMat, petOf, BUILDINGS } from './ages.js';
 import { LOOT_BY_ID } from './loot.js';
@@ -85,6 +85,20 @@ export const RECIPES = [
   { id: 'stoneBow', up: 'bow', forJob: 'archer', name: '돌촉 활', lv: 5, price: 400, cost: { maple: 10, flint: 12, graystone: 8, feather: 10 }, note: '활 끝에 돌을 묶고 돌 화살촉을 써요. 공격력이 +9 올라요' },
   { id: 'stoneStaff', up: 'staff', forJob: 'mage', name: '돌 지팡이', lv: 5, price: 400, cost: { peachwood: 8, shinystone: 6, flint: 8, crayon: 10 }, note: '지팡이 끝에 돌을 달았어요. 공격력이 +9 올라요' },
   { id: 'stoneDagger', up: 'dagger', forJob: 'thief', name: '돌 단검', lv: 5, price: 400, cost: { birch: 8, flint: 15, redstone: 8, lead: 10 }, note: '단검 날에 갈아 낸 돌을 붙였어요. 공격력이 +9 올라요' },
+  // 2차 전직 무기 = 2차 전직 퀘스트 3단계 (j2: 그 갈래. JOB2[j2].tool 을 만든다): 그 갈래의 1·2단계를 마쳐야 만들고, 만들면 그 2차 직업이 정해진다 (server/shop.js make → job2Finish)
+  // 재료는 깊은 숲·안개 늪 것을 섞는다: 2단계에서 잡는 두 몬스터(숲 하나·늪 하나)의 부산물이 들고, 2단계를 하며 대부분 모인다 (부산물 20%: 35~40마리에 7~8개)
+  // 작업장 레벨 조건은 두지 않는다 (lv 1: 반 공사가 늦어도 기다리지 않게). 2차 직업이 된 뒤 무기가 다 닳아 부서지면 같은 제작법으로 다시 만든다
+  { id: 'knightSword', tool: 'knightSword', j2: 'knight', name: '숲지기의 검과 방패', lv: 1, price: 1500, cost: { foak: 12, mossstone: 10, quill: 5, snailshell: 5, paint: 2 }, note: '숲 참나무 검에, 고슴도치 가시로 테를 두르고 우렁이 껍데기를 박은 나무 방패예요. 물감 덩어리는 물감통 대장이 떨어뜨려요. 만들면 기사가 돼요' },
+  { id: 'twinSword', tool: 'twinSword', j2: 'dual', name: '쌍둥이 검', lv: 1, price: 1500, cost: { foak: 10, mudstone: 8, squirrel: 5, strider: 5 }, note: '다람쥐 꼬리털과 소금쟁이 다리로 손잡이를 감은 가벼운 검 두 자루예요. 만들면 쌍검사가 돼요' },
+  { id: 'greatSword', tool: 'greatSword', j2: 'great', name: '나무 대검', lv: 1, price: 1500, cost: { foak: 12, fhard: 3, mossstone: 12, quill: 5, turtleshell: 2 }, note: '단단한 숲 원목을 깎고 거북 등딱지로 날밑을 단 커다란 대검이에요. 만들면 대검사가 돼요' },
+  { id: 'longBow', tool: 'longBow', j2: 'long', name: '숲 장궁', lv: 1, price: 1500, cost: { willow: 12, fir: 6, owl: 5, heron: 5 }, note: '잘 휘는 버드나무로 길게 깎고 부엉이·왜가리 깃털로 화살 깃을 단 장궁이에요. 만들면 궁사가 돼요' },
+  { id: 'crossbow', tool: 'crossbow', j2: 'cross', name: '참나무 석궁', lv: 1, price: 1500, cost: { foak: 12, shellstone: 8, snailshell: 5, pincer: 3 }, note: '숲 참나무 몸통에 사슴벌레 집게로 방아쇠를 단 석궁이에요. 만들면 석궁수가 돼요' },
+  { id: 'flameStaff', tool: 'flameStaff', j2: 'flame', name: '불꽃 스태프', lv: 1, price: 1500, cost: { deadwood: 10, foak: 4, mossstone: 6, spore: 5, glue: 5 }, note: '바짝 마른 고사목 끝에 버섯 포자 가루와 끈적 물풀을 먹여 불이 잘 붙어요. 만들면 화염술사가 돼요' },
+  { id: 'frostBook', tool: 'frostBook', j2: 'frost', name: '서리 마법책', lv: 1, price: 1500, cost: { fir: 10, shellstone: 8, frogegg: 5, snakescale: 5 }, note: '전나무 표지에 가물치 비늘을 붙이고 차가운 개구리알로 책장을 적신 마법책이에요. 만들면 빙결술사가 돼요' },
+  { id: 'stormBand', tool: 'stormBand', j2: 'storm', name: '번개 팔찌', lv: 1, price: 1500, cost: { willow: 8, mudstone: 6, strider: 5, ink: 5 }, note: '버드나무 고리 두 겹을 먹물로 물들이고 소금쟁이 다리로 엮은 팔찌 한 쌍이에요. 만들면 전격술사가 돼요' },
+  { id: 'windDagger', tool: 'windDagger', j2: 'rogue', name: '단도', lv: 1, price: 1500, cost: { fir: 8, mossstone: 6, squirrel: 5, strider: 5 }, note: '가벼운 전나무 날에 다람쥐 꼬리털과 소금쟁이 다리를 감아 바람처럼 휘둘러요. 만들면 로그가 돼요' },
+  { id: 'shuriken', tool: 'shuriken', j2: 'ninja', name: '나무 표창', lv: 1, price: 1500, cost: { foak: 8, mudstone: 8, frogegg: 5, heron: 5 }, note: '숲 참나무를 얇게 깎아 왜가리 깃털처럼 가볍게 날아가는 표창이에요. 만들면 닌자가 돼요' },
+  { id: 'woodKnife', tool: 'woodKnife', j2: 'assassin', name: '나무 나이프', lv: 1, price: 1500, cost: { deadwood: 8, shellstone: 6, owl: 5, snakescale: 5 }, note: '단단한 고사목을 날카롭게 갈아 가물치 비늘로 손잡이를 감은 나이프예요. 만들면 어쌔신이 돼요' },
   // 안개 늪 재료로 다는 전기 손잡이 (up 'zap', shared/world.js ZAP_UP): 무기를 바꾸지 않고 내 무기 공격에 전기 속성을 입힌다 (숲 파이어볼의 불과 짝)
   { id: 'zapGrip', up: 'zap', name: '장어 가죽 전기 손잡이', lv: 7, minLv: 25, price: 800, cost: { eelskin: 8, willow: 10, shellstone: 6, ink: 4 }, note: '장어 가죽으로 무기 손잡이를 감싸 찌릿찌릿! 내 무기 공격이 전기 속성이 돼요. 물 몬스터에게 두 배, 땅 몬스터에게는 반만 들어가요' },
   { id: 'bag1', bag: 1, slots: 3, name: '천 가방 Lv1', lv: 1, minLv: 1, price: 30, cost: { wood: 6, fluff: 4 }, note: '만들면 바로 가방 칸이 3칸 늘어요' },
@@ -143,8 +157,21 @@ export const costText = (cost) => Object.entries(cost).map(([m, n]) => `${MATS[m
 export const makePrice = (r, shopLv = 0) => (shopLv >= 1 ? r.price ?? 0 : 0);
 // 만들 수 없는 까닭 (만들 수 있으면 ''): { bag, own, lv: 학생 레벨, job, smith: 작업장 건물 레벨 0~5, shop: 상점 레벨, money: 가진 C }
 // 작업장 Lv1(흔들어 모은 목재로 짓는다)에 도끼·곡괭이·몽둥이. 나머지는 반이 재료를 모아 작업장 레벨을 올려야 하나씩 열린다
+// 2차 무기 제작법 (r.j2): 그 갈래 2차 전직 퀘스트의 무기 단계(마지막)에 와 있어야 만든다. 이미 그 2차 직업이면 (부서져서) 다시 만든다
+export const job2MakeStep = (r, jq, js) => !!r.j2 && jq === r.j2 && JOB2[r.j2]?.steps[(js || 1) - 1]?.by === 'make';
+export function cannotJob2Make(r, { job, lv, j2 = '', jq = '', js = 0 }) {
+  const J = JOB2[r.j2];
+  if (!J) return '없는 무기예요';
+  if (j2) return j2 === r.j2 ? '' : `${JOB2[j2].name}는 ${J.name} 무기를 만들 수 없어요`;
+  if (job !== J.base) return `${JOBS[J.base].name}의 2차 전직 무기예요`;
+  if (lv < JOB2_LEVEL) return `Lv ${JOB2_LEVEL}에 2차 전직 퀘스트가 열려요`;
+  if (jq !== r.j2) return `퀘스트 창(J)에서 ${J.name} 2차 전직 퀘스트를 골라야 만들 수 있어요`;
+  if (!job2MakeStep(r, jq, js)) return `${J.name} 2차 전직 퀘스트 1·2단계를 먼저 마쳐요`;
+  return '';
+}
 export const needSmith = (r) => `${r.pharm ? '약제소가' : '작업장이'} ${lvGa(r.lv)} 되면 만들 수 있어요`;
-export function cannotMake(r, { bag, own, lv, job, smith = 0, shop = 0, money = 0, bl = 0, up = [] }) {
+// j2 · jq · js: 2차 직업 · 진행 중인 2차 전직 갈래 · 그 단계 (2차 무기 제작법만 본다, job2Recipe)
+export function cannotMake(r, { bag, own, lv, job, smith = 0, shop = 0, money = 0, bl = 0, up = [], j2 = '', jq = '', js = 0 }) {
   if (r.tool && own.includes(r.tool)) return up.includes(r.tool) ? `${eul(STONE_UP[r.tool].name)} 가지고 있어요` : '이미 가지고 있어요';
   if (r.up && up.includes(r.up)) return '이미 가지고 있어요';
   if (r.forJob && job !== r.forJob) return `${JOBS[r.forJob].name}만 만들 수 있어요`;
@@ -157,12 +184,13 @@ export function cannotMake(r, { bag, own, lv, job, smith = 0, shop = 0, money = 
   if (r.needs && !own.includes(r.needs)) return r.needs === 'crossbow' ? '참나무 석궁이 있어야 만들 수 있어요' : '나무 활이 있어야 만들 수 있어요. 활을 먼저 만들어요';
   if (r.job && lv < JOB_LEVEL) return `내 레벨이 Lv ${JOB_LEVEL}이 되면 만들 수 있어요. 만들면 ${iga(JOBS[r.job].name)} 돼요`;
   if (r.job && job && job !== r.job) return '직업을 이미 골랐어요. 다른 직업 무기는 만들 수 없어요';
+  if (r.j2) { const why = cannotJob2Make(r, { job, lv, j2, jq, js }); if (why) return why; }
   for (const [m, n] of Object.entries(r.cost)) if (countMat(bag, m) < n) return LACK;
   if (money < makePrice(r, shop)) return `돈이 모자라요. ${makePrice(r, shop) - money} ${MONEY} 더 모아 봐요`;
   return '';
 }
 // 작업대에서 닳은 도구·무기 고치기 (내구도는 화면이 세고, 남은 횟수 left 도 화면이 알려 준다): 그 도구를 만든 제작법(돌로 바꿨으면 돌 제작법)의 재료·값의 반에
-// 닳은 비율(쓴 횟수 / 새것 횟수)을 곱한다 (올림: 조금만 닳았으면 재료 1개씩). 제작법이 없는 것(2차 무기)·새것·다 닳아 부서진 것은 고칠 수 없다
+// 닳은 비율(쓴 횟수 / 새것 횟수)을 곱한다 (올림: 조금만 닳았으면 재료 1개씩). 2차 무기도 제작법(JOB2 무기)으로 고친다. 제작법이 없는 것·새것·다 닳아 부서진 것은 고칠 수 없다
 export const maxDuraOf = (tool, up = []) => (up.includes(tool) && STONE_UP[tool]?.dura) || TOOL_DURABILITY[tool];
 export function repairRecipe(tool, up = [], left = 0) {
   const r = RECIPES.find((x) => (up.includes(tool) ? x.up : x.tool) === tool);

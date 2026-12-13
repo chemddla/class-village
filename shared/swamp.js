@@ -37,8 +37,9 @@ export const SWAMP_ENTRY = { x: SWAMP.x1 - 10, z: Math.round(SWAMP_MID.z) };
 export const SWAMP_ZONES = [
   { id: 'reed', name: '갈대 어귀', to: 65, lv: [20, 26] },
   { id: 'willow', name: '버들 웅덩이', to: 130, lv: [26, 33] },
-  { id: 'fog', name: '안개 수렁', to: Infinity, lv: [33, 39] },
+  { id: 'fog', name: '안개 수렁', to: Infinity, lv: [33, 43] }, // 끝은 MON_TOP 에서 자른다 (깊은 숲 반딧불 숲속과 같다: Lv38~40 사냥감을 늘림)
 ];
+const MON_TOP = 40; // 늪 몬스터의 가장 높은 레벨 (world.js MON_MAX_LV 와 같게. 이 파일은 world.js 를 불러오지 않는다)
 export const swampDepth = (x, z) => Math.hypot(x - SWAMP_ENTRY.x, z - SWAMP_ENTRY.z);
 export const swampZone = (x, z) => { const d = swampDepth(x, z); return SWAMP_ZONES.findIndex((zn) => d < zn.to); };
 // 입구에서 본 방향 θ: 0 = 서쪽(늪 안쪽) · 음수 = 북쪽 · 양수 = 남쪽
@@ -179,7 +180,7 @@ function placeSwampMonsters() {
       const { x, z } = at(d, (rand() - 0.5) * 0.95 * Math.PI);
       const r = 2 + rand() * 0.6;
       if (!ok(x, z, r)) continue;
-      const lv = Math.round(zone.lv[0] + Math.min(1, (d - from) / (to - from)) * (zone.lv[1] - zone.lv[0]));
+      const lv = Math.min(MON_TOP, Math.round(zone.lv[0] + Math.min(1, (d - from) / (to - from)) * (zone.lv[1] - zone.lv[0])));
       const kinds = ZK.kinds.filter(([, b]) => b <= lv).map(([k]) => k);
       const kind = kinds[Math.floor(rand() * kinds.length)];
       const mobs = [{ kind, lv }];

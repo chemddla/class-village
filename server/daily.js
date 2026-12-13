@@ -2,14 +2,16 @@
 // 화면과 주고받는 것:
 //   학생 → 서버  daily: 오늘 퀘스트 달라 · dailyClaim: 다 한 퀘스트 번호 (보상 받기)
 //   서버 → 학생  daily: dq (한 만큼이 바뀔 때마다) · dailyGot: [번호, xp, C, 재료 id, 개수] · dailyNo: 못 받은 까닭
-import { rollDaily, dailyDay } from '../shared/daily.js';
+import { rollDaily, dailyDay, fitDaily } from '../shared/daily.js';
 import { levelOf, monsterStats, MONSTERS } from '../shared/world.js';
 import { MONEY_MAX, ownList, bagRoom, fullText, itemName } from '../shared/shop.js';
 import { checkQuest } from './shop.js';
 
-// 오늘 것이 아니면 새로 뽑는다 (지금 레벨·가진 도구로)
+// 오늘 것이 아니면 새로 뽑는다 (지금 레벨·가진 도구로) · 오늘 것이면 그사이 오른 레벨에 맞춘다 (덜 한 것만, fitDaily)
 export function dailyOf(who, p) {
-  if (who.dq?.d !== dailyDay()) who.dq = rollDaily(levelOf(p.xp).lv, ownList(p.own));
+  const lv = levelOf(p.xp).lv;
+  if (who.dq?.d !== dailyDay()) who.dq = rollDaily(lv, ownList(p.own));
+  else fitDaily(who.dq, lv);
   return who.dq;
 }
 

@@ -257,6 +257,21 @@
         "DATA_DIR": "C:/Users/김성진/AppData/Local/Temp/claude/s/063373698435/scratchpad/thrust-data"
       },
       "port": 5172
+    },
+    {
+      "name": "village-job2q",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "concurrently",
+        "node server/index.js",
+        "vite client --host --port 5174 --strictPort"
+      ],
+      "env": {
+        "GAME_PORT": "2574",
+        "VITE_GAME_PORT": "2574",
+        "DATA_DIR": "C:/Users/김성진/AppData/Local/Temp/claude/s/946127258154/scratchpad/job2q-data"
+      },
+      "port": 5174
     }
   ]
 }
