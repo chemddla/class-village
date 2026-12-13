@@ -1542,13 +1542,14 @@ export const byteToAngle = (b) => (b / 256) * Math.PI * 2;
 
 // ── 외형 꾸미기 (테스트 서버 전용): 정해진 키·값만 통과시켜 JSON 문자열로 ──
 export const LOOK_BASES = ['boy', 'girl'];
-export const LOOK_HAIRS = ['side', 'bob', 'pony', 'twin', 'bun', 'long', 'curly', 'twoblock', 'bowl', 'half', 'spiky', 'zigzag', 'hime', 'pigtail', 'wave', 'calm', 'longwave', 'neat', 'mushroom', 'lift', 'topbun', 'lowtails', 'sidebuns', 'sidebob', 'centerpart', 'pompadour'];
+export const LOOK_HAIRS = ['side', 'bob', 'pony', 'twin', 'bun', 'long', 'curly', 'twoblock', 'bowl', 'half', 'spiky', 'zigzag', 'hime', 'pigtail', 'wave', 'calm', 'longwave', 'neat', 'mushroom', 'lift', 'topbun', 'lowtails', 'sidebuns', 'sidebob', 'centerpart', 'buzz', 'asperm', 'shaggy'];
 // 'base'(맨몸)는 아이들이 들어오는 동안 일단 숨김: 빼 두면 이미 고른 학생도 서버가 걸러 기본 티로 보인다 (다시 열 때 넣기)
 export const LOOK_OUTFITS = ['tee', 'street', 'hoodie', 'track', 'layered', 'sweat', 'shirt', 'dress', 'raincoat'];
 export const LOOK_HATS = ['none', 'beanie', 'cap', 'cat', 'straw', 'boater', 'bucket', 'beret', 'floppy'];
 // 눈·코·입 모양 이름 (client/src/villager 의 EYE_STYLES·NOSE_STYLES·MOUTH_STYLES 와 같아야 한다)
 export const LOOK_EYES = ['basic', 'shine', 'sleepy', 'dot', 'bean', 'smile', 'star', 'heart', 'twotone'];
 export const LOOK_NOSES = ['classic', 'bead', 'button', 'big', 'tri', 'block', 'pointy', 'hook'];
+export const LOOK_BLUSHES = ['soft', 'deep', 'round', 'line', 'freckle', 'none'];
 export const LOOK_MOUTHS = ['classic', 'small', 'wide', 'cat', 'wavy', 'flat', 'open', 'tri', 'teeth', 'fang', 'tongue', 'kiss'];
 const HEX = /^#[0-9a-f]{6}$/i;
 // 머리색은 한 색 '#rrggbb' 또는 투톤 '#뿌리색/#끝색'
@@ -1557,12 +1558,14 @@ const LOOK_RULES = {
   base: (v) => LOOK_BASES.includes(v),
   hair: (v) => LOOK_HAIRS.includes(v),
   outfit: (v) => LOOK_OUTFITS.includes(v), hat: (v) => LOOK_HATS.includes(v),
-  eyeStyle: (v) => LOOK_EYES.includes(v), noseStyle: (v) => LOOK_NOSES.includes(v), mouthStyle: (v) => LOOK_MOUTHS.includes(v),
+  eyeStyle: (v) => LOOK_EYES.includes(v), noseStyle: (v) => LOOK_NOSES.includes(v), mouthStyle: (v) => LOOK_MOUTHS.includes(v), blushStyle: (v) => LOOK_BLUSHES.includes(v),
   hairColor: (v) => HAIR_HEX.test(v), top: (v) => HEX.test(v), skin: (v) => HEX.test(v),
   glasses: (v) => typeof v === 'boolean',
   // 안경 모양 · 테 색 · 선글라스 렌즈 색 (client/src/villager/villager.js GLASSES)
   glassesStyle: (v) => ['square', 'half', 'thin', 'big', 'heart', 'sport'].includes(v), glassesColor: (v) => HEX.test(v), lensColor: (v) => HEX.test(v),
   crown: (v) => typeof v === 'boolean', backpack: (v) => typeof v === 'boolean',
+  // 머리 소품 모양 · 색 (client/src/villager/villager.js HAIR_ACCS · 옷가게 소품샵)
+  hairAcc: (v) => ['bar', 'bar2', 'star', 'star2', 'heart', 'heart2', 'flower', 'bow', 'band', 'padband', 'ribbonband', 'catband', 'bunnyband'].includes(v), hairAccColor: (v) => HEX.test(v),
   // 옷가게 옷 (shared/clothes.js): 배색 · 카라 · 하의 종류·색 · 신발 · 모자 색 · 허리에 묶은 체크 셔츠 세 가지 색
   accent: (v) => HEX.test(v), collar: (v) => HEX.test(v), bottom: (v) => ['shorts', 'skirt', 'pants'].includes(v), bottomColor: (v) => HEX.test(v),
   bottomSet: (v) => v === true, shoes: (v) => HEX.test(v), shoeStyle: (v) => ['sneaker', 'boots', 'rain', 'maryjane', 'sandals', 'longboots', 'loafer', 'oxford', 'flats', 'chelsea', 'slide', 'flipflop', 'fluffy', 'rainshort'].includes(v), hatColor: (v) => HEX.test(v), print: (v) => v === 'snowman',
@@ -1573,10 +1576,12 @@ const LOOK_RULES = {
   bottomStyle: (v) => ['jeans', 'ripped', 'slacks', 'jogger', 'skinny', 'tennis', 'long', 'check'].includes(v), tights: (v) => HEX.test(v),
   plaid: (v) => v === null || (Array.isArray(v) && v.length === 3 && v.every((c) => HEX.test(c))),
 };
-// 미용실 의자에서만 바꾸는 것: 머리 모양·머리색·눈·코·입 (꾸미기 창에는 없다)
-export const SALON_KEYS = ['hair', 'hairColor', 'eyeStyle', 'noseStyle', 'mouthStyle'];
-// 머리 하기: 돈을 내고 질문에 답하면 답에 맞는 머리 모양·머리색·눈·코·입이 한꺼번에 무작위로 나온다 (옷은 꾸미기 창)
+// 미용실 의자에서만 바꾸는 것: 남자·여자 · 머리 모양·머리색·눈·코·입 (꾸미기 창에는 없다)
+export const SALON_KEYS = ['base', 'hair', 'hairColor', 'eyeStyle', 'noseStyle', 'mouthStyle', 'blushStyle'];
+// 머리 하기: 남자·여자를 고르고 얼굴(눈·코·입)은 직접 고른 뒤, 질문에 답하면 머리 모양·머리색이 무작위로 (SALON_PRICE · 다음 한 번은 공짜)
+// 또는 SALON_PICK_PRICE 를 내고 머리 모양·머리색을 직접 고른다
 export const SALON_PRICE = 100;
+export const SALON_PICK_PRICE = 300;
 // 질문은 일부러 머리와 상관없어 보이게 (답이 무엇을 정하는지는 해 봐야 안다)
 export const SALON_QUIZ = [
   { q: '지금 딱 먹고 싶은 건?', a: ['🍠 호호 불어 먹는 군고구마', '🍧 머리가 띵한 팥빙수'] }, // 머리색: 따뜻한 · 차가운
@@ -1587,8 +1592,8 @@ export const SALON_QUIZ = [
 // 남자(boy)·여자(girl) 머리를 따로: [길이][앞머리] → 잘 어울리는 머리 (조금 낮은 확률로 같은 쪽 다른 머리도 나온다)
 const QUIZ_HAIR = {
   boy: [
-    [['twoblock', 'spiky', 'pompadour', 'side'], ['bowl', 'zigzag']], // 짧게: 이마 드러내기 · 내리기
-    [['neat', 'lift', 'centerpart'], ['calm', 'side']], // 조금 길게: 이마 드러내기 · 내리기
+    [['twoblock', 'spiky', 'buzz', 'side'], ['bowl', 'zigzag', 'asperm']], // 짧게: 이마 드러내기 · 내리기
+    [['neat', 'lift', 'centerpart'], ['calm', 'side', 'asperm', 'shaggy']], // 조금 길게: 이마 드러내기 · 내리기
   ],
   girl: [
     [['wave', 'sidebob', 'bun'], ['bob', 'mushroom', 'curly', 'pigtail', 'sidebuns', 'topbun']], // 짧게: 이마 드러내기 · 내리기
@@ -1605,6 +1610,24 @@ const QUIZ_COLOR = [
 // [기분] → 눈·입 후보 (차분 · 톡톡). 코는 아무거나
 const QUIZ_EYES = [['basic', 'sleepy', 'dot', 'bean', 'smile'], ['shine', 'star', 'heart', 'twotone']];
 const QUIZ_MOUTH = [['classic', 'small', 'flat', 'wavy', 'kiss'], ['wide', 'cat', 'open', 'tri', 'teeth', 'fang', 'tongue']];
+// 직접 고르기에서 고를 수 있는 머리색 · 남자·여자별 머리 모양
+export const SALON_COLORS = [...new Set(QUIZ_COLOR.flat(2))];
+export const salonHairs = (base) => [...new Set((QUIZ_HAIR[base] ?? QUIZ_HAIR.boy).flat(2))];
+// 미용실 주문 확인: { base, face: { eyeStyle, noseStyle, mouthStyle }, answers } (머리는 무작위) · { base, face, hair, hairColor } (직접 고르기)
+// · { base, face, faceOnly: true } (얼굴만, 공짜) → { pick, faceOnly, got: 바꿀 외형 } · 틀리면 null
+export function salonOrder(m, rand = Math.random) {
+  if (!m || typeof m !== 'object' || !QUIZ_HAIR[m.base]) return null;
+  const f = m.face ?? {};
+  if (!LOOK_EYES.includes(f.eyeStyle) || !LOOK_NOSES.includes(f.noseStyle) || !LOOK_MOUTHS.includes(f.mouthStyle) || !LOOK_BLUSHES.includes(f.blushStyle ?? 'soft')) return null;
+  const face = { base: m.base, eyeStyle: f.eyeStyle, noseStyle: f.noseStyle, mouthStyle: f.mouthStyle, blushStyle: f.blushStyle ?? 'soft' };
+  if (m.faceOnly === true) return { pick: false, faceOnly: true, got: face };
+  if ('hair' in m) {
+    if (!salonHairs(m.base).includes(m.hair) || !SALON_COLORS.includes(m.hairColor)) return null;
+    return { pick: true, got: { ...face, hair: m.hair, hairColor: m.hairColor } };
+  }
+  const r = salonHair(m.answers, m.base, rand);
+  return r && { pick: false, got: { ...face, hair: r.hair, hairColor: r.hairColor } };
+}
 // answers: 질문마다 0 또는 1. 맞지 않으면 null · base: 'boy' 또는 'girl' (그쪽 머리만 나온다)
 export function salonHair(answers, base = 'boy', rand = Math.random) {
   if (!Array.isArray(answers) || answers.length !== SALON_QUIZ.length || !answers.every((x) => x === 0 || x === 1)) return null;

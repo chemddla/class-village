@@ -310,6 +310,9 @@ const spike = (phi, c, tip, slopeL, slopeR = slopeL, soft = 0) => {
 // side: 귀 위 옆머리 끝, burn: 구레나룻 끝, back: 뒷머리 끝 (모두 π 배수 극각. 귀는 0.50π~0.62π)
 // nape: 목덜미 가운데로 더 내려오는 길이, wisp: 다발 끝이 맺히는 길이
 // whorl: 머릿결이 퍼져 나오는 가마 [방위각, 극각(π 배수), 둘레 다발 수] (포니테일은 묶은 자리), relief: 다발 굴곡 깊이
+// 일자 앞머리 (바가지·공주·버섯·똥머리·낮은 양갈래): 풀뱅 보브 단발과 같은 둥근 앞머리에 이마가 비치는 가는 틈 2개.
+// 보브보다 살짝 짧게 올려 이마가 조금 보이게
+const fullBang = (phi) => 0.425 + 0.035 * Math.min(1, phi * phi) - notch(phi, -0.22, 0.08, 0.06) - notch(phi, 0.33, 0.07, 0.05);
 export const HAIRSTYLES = {
   side: {
     label: '시스루 댄디컷', whorl: [2.6, 0.1, 15], side: 0.485, burn: 0.6, back: 0.68, nape: 0.045, press: 1.6,
@@ -364,8 +367,8 @@ export const HAIRSTYLES = {
   },
   bowl: {
     label: '동글 바가지 머리', whorl: [PI, 0.02, 16], relief: 0.016, side: 0.49, back: 0.56, nape: 0.015, press: 0.5, wisp: 0.004,
-    // 눈썹 위에서 일자로 똑 자른 앞머리가 귀 위까지 그대로 이어진다
-    front: (phi) => 0.415 + 0.012 * phi * phi,
+    // 눈썹 위 일자 앞머리 (풀뱅 보브와 같은 모양)가 귀 위까지 이어진다
+    front: (phi) => fullBang(phi),
     volume: (phi, th) => 0.035 * gauss(th - PI * 0.3, 0.45),
   },
   half: {
@@ -396,7 +399,7 @@ export const HAIRSTYLES = {
     label: '일자 공주 생머리', whorl: [PI, 0.03, 20], relief: 0.016, side: 0.66, burn: 0.66, back: 0.7, press: 0.6, wisp: 0.002,
     extra: ['curtain'], curtain: { flat: true, ph0: 0.95 },
     // 눈썹 위 일자 앞머리가 관자놀이에서 바로 꺾여 볼 옆으로 곧게 떨어진다
-    front: (phi) => 0.43 + 0.006 * phi * phi + 0.25 * smooth(0.72, 0.95, Math.abs(phi)),
+    front: (phi) => fullBang(phi) + 0.25 * smooth(0.72, 0.95, Math.abs(phi)),
   },
   pigtail: {
     label: '높이 묶은 양갈래', whorl: [0, 0.05, 18], relief: 0.018, side: 0.5, burn: 0.58, back: 0.56, nape: 0.01, press: 1, wisp: 0.004,
@@ -439,14 +442,15 @@ export const HAIRSTYLES = {
   neat: {
     label: '단정한 옆가르마', whorl: [0.7, 0.15, 14], relief: 0.012, side: 0.46, burn: 0.53, back: 0.58, nape: 0.03, press: 1.5, wisp: 0.004,
     // 가르마(캐릭터 왼쪽)에서 매끈하게 빗어 넘겨, 반대쪽 이마를 비스듬히 둥글게 덮는다
-    front: (phi) => (phi >= 0.55 ? 0.33 + 0.12 * smooth(0.55, 1.15, phi) : 0.33 + 0.115 * smooth(0.55, -0.3, phi) + 0.02 * smooth(-0.5, -1.0, phi)),
+    // 가르마 쪽 이마는 살짝만 보이게 (너무 깊게 파이지 않게)
+    front: (phi) => (phi >= 0.55 ? 0.385 + 0.065 * smooth(0.55, 1.15, phi) : 0.385 + 0.06 * smooth(0.55, -0.3, phi) + 0.02 * smooth(-0.5, -1.0, phi)),
     // 가르마 반대쪽 윗머리만 살짝 봉긋 (넘긴 머리의 두께)
     volume: (phi, th) => 0.035 * gauss(phi + 0.2, 0.6) * gauss(th - PI * 0.24, 0.25),
   },
   mushroom: {
     label: '동글 버섯 단발', whorl: [PI, 0.03, 18], relief: 0.016, side: 0.68, back: 0.68, press: 0.3, wisp: 0.003, bell: true, curl: 0.075,
-    // 눈썹 위에서 반듯한 일자 앞머리 (틈 없이)
-    front: (phi) => 0.435 + 0.006 * phi * phi,
+    // 눈썹 위 일자 앞머리 (풀뱅 보브와 같은 모양)
+    front: (phi) => fullBang(phi),
     // 귀 높이에서 동그랗게 부풀어 버섯·항아리처럼 둥근 실루엣
     volume: (phi, th) => 0.035 * smooth(0, PI * 0.3, th) + 0.09 * gauss(th - PI * 0.47, 0.42) * smooth(0.6, 1.3, Math.abs(phi)),
   },
@@ -460,15 +464,14 @@ export const HAIRSTYLES = {
   topbun: {
     label: '일자 앞머리 똥머리', whorl: [PI, 0.04, 22], relief: 0.016, side: 0.5, burn: 0.6, back: 0.56, nape: 0.01, press: 1.2, wisp: 0.003,
     extra: ['bun'], bun: { th: 0.05, R: 0.08 },
-    // 눈썹 위 반듯한 일자 앞머리 (옆·뒤는 정수리로 빗어 올렸다)
-    // 눈썹 위 반듯한 일자 앞머리 (옆·뒤는 정수리로 빗어 올렸다)
-    front: (phi) => 0.43 + 0.008 * phi * phi + 0.06 * smooth(0.75, 0.95, Math.abs(phi)),
+    // 눈썹 위 일자 앞머리 (옆·뒤는 정수리로 빗어 올렸다)
+    front: (phi) => fullBang(phi) + 0.06 * smooth(0.75, 0.95, Math.abs(phi)),
   },
   lowtails: {
     label: '낮게 묶은 양갈래', whorl: [0, 0.04, 18], relief: 0.016, side: 0.6, burn: 0.64, back: 0.64, nape: 0.01, press: 0.8, wisp: 0.004,
     extra: ['lowtails'],
     // 일자 앞머리, 옆머리는 귀를 덮고 귀 아래에서 묶인다
-    front: (phi) => 0.43 + 0.01 * phi * phi,
+    front: (phi) => fullBang(phi),
   },
   sidebuns: {
     label: '양쪽 쪽머리', whorl: [0, 0.05, 18], relief: 0.016, side: 0.5, burn: 0.58, back: 0.56, nape: 0.01, press: 1, wisp: 0.004,
@@ -478,8 +481,8 @@ export const HAIRSTYLES = {
   },
   sidebob: {
     label: '옆가르마 단발', whorl: [0.55, 0.12, 18], relief: 0.016, side: 0.68, back: 0.66, press: 0.5, wisp: 0.004, bell: true, curl: 0.03,
-    // 캐릭터 왼쪽 옆가르마: 가르마 쪽은 이마가 보이고, 앞머리가 반대쪽 눈썹 위까지 비스듬히 매끈하게 덮는다
-    front: (phi) => 0.34 + 0.11 * smooth(0.55, -0.45, phi) + 0.12 * smooth(0.6, 1.0, phi),
+    // 캐릭터 왼쪽 옆가르마: 가르마 쪽은 이마가 살짝만 보이고 (너무 깊게 파이지 않게), 앞머리가 반대쪽 눈썹 위까지 비스듬히 매끈하게 덮는다
+    front: (phi) => 0.39 + 0.065 * smooth(0.7, -0.45, phi) + 0.05 * smooth(0.7, 1.05, phi),
     volume: (phi, th) => 0.02 * gauss(phi + 0.2, 0.7) * gauss(th - PI * 0.22, 0.25),
   },
   centerpart: {
@@ -489,15 +492,38 @@ export const HAIRSTYLES = {
     // 가르마 양옆이 둥글게 부푼 볼륨
     volume: (phi, th) => 0.05 * gauss(Math.abs(phi) - 0.45, 0.35) * gauss(th - PI * 0.27, 0.22),
   },
-  pompadour: {
-    label: '올려 넘긴 퐁파두르', whorl: [PI, 0.2, 15], relief: 0.018, side: 0.38, burn: 0.44, back: 0.5, nape: 0, press: 1.5, wisp: 0.004,
-    extra: ['undercut'],
-    // 앞머리를 위·뒤로 높게 올려 넘겨 이마가 훤히 드러난다
-    front: (phi) => 0.3 + 0.07 * smooth(0.3, 1.0, Math.abs(phi)),
-    // 이마 위가 높게 솟았다가 뒤로 매끈하게 이어진다
-    volume: (phi, th) => 0.12 * gauss(th - PI * 0.2, 0.2) * gauss(phi, 0.85) + 0.03 * gauss(th - PI * 0.1, 0.3),
+  buzz: {
+    label: '빡빡머리', whorl: [PI, 0.12, 30], relief: 0.003, side: 0.43, burn: 0.47, back: 0.63, nape: 0.02, press: 1, wisp: 0, skinMix: 0.08,
+    // 아주 짧게 민 머리: 머리 모양 그대로 얇게 붙고 (덮개 높이를 피부 바로 위로), 이마선은 둥글게 드러난다. 색은 살이 비쳐 조금 옅게
+    front: (phi) => 0.33 + 0.04 * Math.min(1, phi * phi),
+    volume: (phi, th) => 1.03 - capS(phi, th, 1),
+  },
+  asperm: {
+    label: '애즈펌', whorl: [PI, 0.1, 20], relief: 0.03, side: 0.52, burn: 0.58, back: 0.62, nape: 0.035, press: 1.1, wisp: 0.012,
+    // 눈썹까지 내려온 웨이브 앞머리가 가운데에서 둥글게 살짝 갈라져 이마가 조금 보이고, 끝은 동글동글한 웨이브 덩어리
+    front: (phi) => 0.45 + 0.02 * Math.min(1, phi * phi) - 0.04 * gauss(phi - 0.04, 0.2) - 0.016 * Math.abs(Math.sin(phi * 4.5 + 0.3)) ** 1.5,
+    // 윗머리가 봉긋하게 부풀고 웨이브 덩어리가 굽이친다
+    volume: (phi, th) => 0.055 * gauss(th - PI * 0.22, 0.3) + 0.014 * (Math.sin(phi * 7 + 0.4) * Math.sin(th * 11)) ** 2,
+  },
+  shaggy: {
+    label: '덥수룩 볼륨펌', whorl: [PI, 0.1, 16], relief: 0.03, side: 0.58, burn: 0.6, back: 0.64, nape: 0.04, press: 0.2, wisp: 0.014,
+    flicks: [[-1.75, 0.3], [1.75, 0.3]], flickOut: 0.05,
+    // 눈썹을 살짝 덮는 앞머리가 뾰족한 가닥으로 갈라지고, 가닥 끝은 가운데 쪽으로 모인다 (가닥 사이로 이마가 조금 비친다)
+    front: (phi) => smax(70, 0.4 + 0.02 * Math.min(1, phi * phi),
+      spike(phi, -0.78, 0.462, 0.35, 0.8, 0.03), spike(phi, -0.46, 0.468, 0.35, 0.8, 0.03), spike(phi, -0.16, 0.472, 0.4, 0.8, 0.03),
+      spike(phi, 0.16, 0.47, 0.8, 0.4, 0.03), spike(phi, 0.46, 0.466, 0.8, 0.35, 0.03), spike(phi, 0.78, 0.46, 0.8, 0.35, 0.03)),
+    // 윗머리가 크게 부풀고, 옆머리도 귀 위에서 붕 떠서 머리 전체가 둥글고 덥수룩하게
+    volume: (phi, th) => 0.1 * gauss(th - PI * 0.2, 0.36) + 0.05 * gauss(Math.abs(phi) - 1.5, 0.6) * gauss(th - PI * 0.38, 0.22),
   },
 };
+
+// 빡빡머리처럼 살이 비치는 머리는 머리색을 피부색 쪽으로 섞는다 (투톤이면 뿌리색 기준)
+function skinMixed(o) {
+  const k = HAIRSTYLES[o.hair]?.skinMix;
+  if (!k) return o.hairColor;
+  const c = new THREE.Color(String(o.hairColor).split('/')[0]).lerp(new THREE.Color(o.skin ?? '#ffd3b4'), k);
+  return `#${c.getHexString()}`;
+}
 
 // hairSegs: 머리 곡면의 둘레 칸 수 (이마 경계선의 섬세함 ↔ 정점 수)
 function buildHair(head, o, { hairSegs = 720 } = {}, hat = null) {
@@ -506,7 +532,7 @@ function buildHair(head, o, { hairSegs = 720 } = {}, hat = null) {
   head.add(hair);
   // 매끈한 파스텔 재질: 반사는 낮추고 결 방향 sheen만 은은하게
   const mat = new THREE.MeshPhysicalMaterial({
-    map: hairTexture(o.hairColor), roughness: 0.62, specularIntensity: 0.35,
+    map: hairTexture(skinMixed(o)), roughness: 0.62, specularIntensity: 0.35,
     sheen: 0.3, sheenRoughness: 0.7, sheenColor: new THREE.Color(0xffffff), side: THREE.DoubleSide,
   });
   const style = HAIRSTYLES[o.hair] ? o.hair : 'side';
@@ -583,6 +609,14 @@ function buildHair(head, o, { hairSegs = 720 } = {}, hat = null) {
       return surf(phi, th, s + (hug(phi, th) + out - s) * smooth(tm - PI * 0.1, tm, th) ** 1.3);
     });
   }
+  // 머리 겉면 높이 (머리 소품이 얹히는 자리, buildHairAcc): 끝선 밖은 피부 바로 위
+  hair.userData.outer = (phi, th) => {
+    const tm = thetaMax(phi);
+    if (th > tm) return SKIN_HUG;
+    const s = height(phi, th);
+    if (style === 'bob' || S.bell) return s + 0.06 * smooth(PI * 0.35, tm, th) ** 1.5 * smooth(0.9, 1.5, Math.abs(phi));
+    return s + (hug(phi, th) - s) * smooth(tm - PI * 0.1, tm, th) ** 1.3;
+  };
   // 머리 외곽선은 절반 두께: 단발 뒷머리 외곽선이 턱 아래 목선 쪽으로 비치지 않게
   mesh(thetaUV(g), mat, hair, '머리').userData.outlineWidth = BODY_LINE;
   if (style === 'pony') buildPonytail(hair, mat, o);
@@ -1434,6 +1468,166 @@ function buildGlasses(head, o = {}) {
 // 안경에는 툰 외곽선을 긋지 않는다: 가는 테에 검은 선이 둘리면 펜으로 그려 붙인 것처럼 보인다
 function noLines(g) { g.traverse((m) => { if (m.isMesh) m.userData.noOutline = true; }); }
 
+// ───────────── 머리 소품 (o.hairAcc · o.hairAccColor, 옷가게 소품샵 shared/clothes.js) ─────────────
+// pin: 한쪽 귀 위에 꽂는 핀 모양 (pair: 위아래로 두 개) · band: 머리 위를 넘어가는 머리띠 [반폭, 반두께] · ears: 머리띠 위 귀 · bow: 머리띠 옆 리본
+export const HAIR_ACCS = {
+  bar: { label: '일자 핀', pin: 'bar' }, bar2: { label: '일자 핀 한 쌍', pin: 'bar', pair: true },
+  star: { label: '별 핀', pin: 'star' }, star2: { label: '별 핀 한 쌍', pin: 'star', pair: true },
+  heart: { label: '하트 핀', pin: 'heart' }, heart2: { label: '하트 핀 한 쌍', pin: 'heart', pair: true },
+  flower: { label: '꽃 핀', pin: 'flower' }, bow: { label: '큰 리본 핀', pin: 'bow' },
+  band: { label: '머리띠', band: [0.0075, 0.0035] }, padband: { label: '도톰 머리띠', band: [0.0135, 0.009] },
+  ribbonband: { label: '리본 머리띠', band: [0.0075, 0.0035], bow: true },
+  catband: { label: '고양이 귀 머리띠', band: [0.0075, 0.0035], ears: 'cat' }, bunnyband: { label: '토끼 귀 머리띠', band: [0.0075, 0.0035], ears: 'bunny' },
+};
+const ACC_PINK = '#f6a5b5'; // 귀 안쪽
+// 별 · 하트 윤곽 (판 위 x·y, 가운데가 원점)
+function starShape(R, r) {
+  const sh = new THREE.Shape();
+  for (let i = 0; i < 10; i++) { const a = PI / 2 + (i * PI) / 5, k = i % 2 ? r : R; sh[i ? 'lineTo' : 'moveTo'](Math.cos(a) * k, Math.sin(a) * k); }
+  return sh;
+}
+const heartShape = (a) => new THREE.Shape(glassesOutline({ heart: true, a }, 48));
+// 도톰한 판: 뒷면이 z 0 (머리에 닿는 쪽), 앞으로 두께
+const slab = (shape, depth = 0.005) => new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: 0.0018, bevelSize: 0.0016, bevelSegments: 2, curveSegments: 10 }).translate(0, 0, 0.0018);
+// 리본: 양쪽 고리 + 가운데 매듭 + 아래로 늘어진 두 자락 (판 위 x·y, 앞이 +z)
+function accBow(mat, parent) {
+  for (const s of [-1, 1]) {
+    const loop = mesh(ellipsoid(0.025, 0.016, 0.009, 20), mat, parent, '리본');
+    loop.position.set(s * 0.021, 0.002, 0.009);
+    loop.rotation.z = s * 0.28;
+    const tail = mesh(new THREE.BoxGeometry(0.009, 0.026, 0.004), mat, parent, '리본자락');
+    tail.position.set(s * 0.009, -0.017, 0.006);
+    tail.rotation.z = s * 0.38;
+  }
+  mesh(ellipsoid(0.009, 0.011, 0.009, 14), mat, parent, '리본매듭').position.z = 0.012;
+}
+// 머리 위 한 점에 붙일 틀: 위치 + 방향 (z = 머리 바깥, y = 정수리 쪽, x = 방위각이 느는 쪽)
+function accFrame(at, phi, th, lift = 0) {
+  const e = 0.05;
+  const dx = at(phi + e, th).sub(at(phi - e, th)).normalize();
+  const up = at(phi, th - e).sub(at(phi, th + e));
+  const n = V().crossVectors(dx, up).normalize();
+  const y = V().crossVectors(n, dx);
+  const g = new THREE.Group();
+  g.position.copy(at(phi, th)).addScaledVector(n, lift);
+  g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(dx, y, n));
+  return g;
+}
+function buildHairAcc(head, o, hair) {
+  const A = HAIR_ACCS[o.hairAcc];
+  const g = new THREE.Group();
+  g.name = '머리 소품';
+  head.add(g);
+  const mat = new THREE.MeshStandardMaterial({ color: o.hairAccColor ?? '#f28aa0', roughness: 0.42 });
+  const outer = hair?.userData.outer ?? (() => SKIN_HUG);
+  // 머릿결 굴곡에 걸리지 않게 둘레 몇 점 가운데 가장 높은 겉면에 얹는다
+  const top = (phi, th) => Math.max(outer(phi, th), outer(phi + 0.06, th), outer(phi - 0.06, th), outer(phi, th + 0.06), outer(phi, th - 0.06));
+  const at = (phi, th) => surf(phi, th, top(phi, th));
+  if (A.pin) {
+    // 핀: 오른쪽(+x) 귀 위 관자놀이 쪽 머리에. 쌍은 비스듬히 위아래로 둘
+    const spots = A.pair ? [[0.92, PI * 0.25], [1.12, PI * 0.33]] : A.pin === 'bow' ? [[1.0, PI * 0.23]] : [[1.0, PI * 0.29]]; // 큰 리본은 조금 더 위로
+    for (const [phi, th] of spots) {
+      const f = accFrame(at, phi, th, 0.001);
+      g.add(f);
+      if (A.pin === 'bar') {
+        const m = mesh(new THREE.CapsuleGeometry(0.0055, 0.046, 4, 10).rotateZ(PI / 2).scale(1, 1, 0.55).translate(0, 0, 0.003), mat, f, '머리핀');
+        m.rotation.z = 0.55; // 비스듬히 (앞쪽이 위로)
+      } else if (A.pin === 'star') mesh(slab(starShape(0.025, 0.011)), mat, f, '머리핀').rotation.z = 0.2;
+      else if (A.pin === 'heart') mesh(slab(heartShape(0.022)), mat, f, '머리핀').rotation.z = -0.25;
+      else if (A.pin === 'flower') {
+        const fl = flower(o.hairAccColor ?? '#f28aa0', f);
+        fl.rotation.x = PI / 2; // 꽃잎이 머리 바깥(+z)을 보게
+        fl.position.z = 0.006;
+        fl.scale.setScalar(1.45);
+      } else if (A.pin === 'bow') {
+        f.scale.setScalar(1.75);
+        f.rotateZ(-0.3);
+        accBow(mat, f);
+      }
+    }
+  }
+  if (A.band) {
+    // 머리띠: 정수리 조금 앞을 지나 양쪽 귀 위까지 이어지는 띠 (머리 겉면을 따라, 납작한 단면)
+    const [w, h] = A.band;
+    const al = 0.55; // 앞으로 기운 각도
+    const tEnd = Math.acos(Math.cos(PI * 0.45) / Math.cos(al)); // 양 끝이 귀 위 높이에서 끝난다
+    const N = 56;
+    const pts = [], nrm = [], rs = [];
+    const ang = [];
+    for (let i = 0; i <= N; i++) {
+      const t = -tEnd + (2 * tEnd * i) / N;
+      const v = V(Math.sin(t), Math.cos(t) * Math.cos(al), Math.cos(t) * Math.sin(al));
+      const th = Math.acos(v.y), phi = Math.atan2(v.x, v.z);
+      ang.push([phi, th]);
+      rs.push(top(phi, th));
+    }
+    // 높이를 이웃과 고르게 (굴곡 따라 띠가 울퉁불퉁하지 않게)
+    const sm = rs.map((r, i) => Math.max(r, (rs[Math.max(0, i - 2)] + rs[Math.max(0, i - 1)] + r + rs[Math.min(N, i + 1)] + rs[Math.min(N, i + 2)]) / 5));
+    ang.forEach(([phi, th], i) => {
+      const n = surfNormal(phi, th, sm[i]);
+      nrm.push(n);
+      pts.push(surf(phi, th, sm[i]).addScaledVector(n, h + 0.0012));
+    });
+    const M = 14, pos = [], idx = [];
+    for (let i = 0; i <= N; i++) {
+      const T = pts[Math.min(N, i + 1)].clone().sub(pts[Math.max(0, i - 1)]).normalize();
+      const B = V().crossVectors(T, nrm[i]).normalize();
+      const u = Math.min(1, Math.min(i, N - i) / 2.5);
+      const k = Math.sqrt(1 - (1 - u) ** 2); // 끝은 둥글게 닫힌다
+      for (let j = 0; j < M; j++) {
+        const a = (j / M) * PI * 2;
+        pos.push(...pts[i].clone().addScaledVector(B, Math.cos(a) * w * Math.max(k, 0.02)).addScaledVector(nrm[i], Math.sin(a) * h * Math.max(k, 0.02)).toArray());
+      }
+    }
+    for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) {
+      const a = i * M + j, b = i * M + ((j + 1) % M), c = a + M, d = b + M;
+      idx.push(a, c, b, b, c, d);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    mesh(geo, mat, g, '머리띠').userData.outlineWidth = 0.003;
+    // 띠 위 한 점의 틀 (y = 띠 바깥, x = 띠 방향, z = 앞쪽)
+    const onBand = (f) => {
+      const i = Math.round(f * N);
+      const x = pts[Math.min(N, i + 1)].clone().sub(pts[Math.max(0, i - 1)]).normalize();
+      const y = nrm[i].clone();
+      const z = V().crossVectors(x, y);
+      if (z.z < 0) { x.negate(); z.negate(); }
+      const q = new THREE.Group();
+      q.position.copy(pts[i]).addScaledVector(y, h * 0.6);
+      q.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+      g.add(q);
+      return q;
+    };
+    if (A.ears) {
+      const pink = new THREE.MeshStandardMaterial({ color: ACC_PINK, roughness: 0.6 });
+      for (const s of [-1, 1]) {
+        const q = onBand(0.5 + s * (A.ears === 'cat' ? 0.15 : 0.1));
+        const tilt = (q.position.x > 0 ? -1 : 1) * (A.ears === 'cat' ? 0.25 : 0.12); // 바깥으로 살짝 벌어진다
+        q.rotateZ(tilt);
+        if (A.ears === 'cat') {
+          mesh(new THREE.ConeGeometry(0.04, 0.066, 16).scale(1, 1, 0.42).translate(0, 0.028, 0), mat, q, '귀');
+          mesh(new THREE.ConeGeometry(0.024, 0.042, 16).scale(1, 1, 0.3).translate(0, 0.022, 0.008), pink, q, '귀안');
+        } else {
+          mesh(ellipsoid(0.016, 0.052, 0.008, 18).translate(0, 0.046, 0), mat, q, '귀');
+          mesh(ellipsoid(0.008, 0.038, 0.004, 14).translate(0, 0.046, 0.006), pink, q, '귀안');
+        }
+      }
+    }
+    if (A.bow) {
+      const q = onBand(0.72);
+      const b = new THREE.Group();
+      b.rotation.x = -PI / 2; // 리본 앞면이 띠 바깥(y)을 보게
+      b.scale.setScalar(1.5);
+      q.add(b);
+      accBow(mat, b);
+    }
+  }
+  g.traverse((m) => { if (m.isMesh && m.userData.outlineWidth === undefined) m.userData.outlineWidth = 0.0025; });
+}
+
 // 등에 메는 백팩: 둥근 몸통 + 덮개 + 앞주머니 + 어깨끈
 function buildBackpack(torso, color) {
   const g = new THREE.Group();
@@ -2248,6 +2442,7 @@ function* buildBody(root, o, live, detail) {
   if (hat) buildHat(head, o, hat);
   else if (o.crown) buildFlowerCrown(head);
   if (o.glasses) buildGlasses(head, o);
+  if (!hat && HAIR_ACCS[o.hairAcc] && !(o.crown && HAIR_ACCS[o.hairAcc].band)) buildHairAcc(head, o, head.getObjectByName('헤어')); // 머리 소품: 모자를 쓰면 안 보인다 (머리띠는 화관과 겹쳐 화관만)
   if (o.backpack) buildBackpack(torso, o.bagColor ?? '#f0a848');
   P.eyes = head.getObjectByName('눈');
   P.colliders.push({ joint: head, ell: HEAD_COLLIDER });
@@ -3417,13 +3612,13 @@ export const PRESETS = {
     top: '#ffffff', bottom: 'shorts', bottomColor: '#3f5f8f', shoes: null, shoeStyle: null, // 신발 없음 = 맨발
     plaid: null, collar: null, crown: false, glasses: false, backpack: false, // 허리에 묶는 체크셔츠는 기본에서 뺐다
     outfit: 'tee', hat: 'none', hatBand: null, shoeAccent: null,
-    accent: null, print: null, pattern: null, bottomStyle: null, tights: null, shoePattern: null, glassesStyle: null, glassesColor: null, lensColor: null, // 옷가게 옷 값 (없으면 기본 모습)
+    accent: null, print: null, pattern: null, bottomStyle: null, tights: null, shoePattern: null, glassesStyle: null, glassesColor: null, lensColor: null, hairAcc: null, hairAccColor: null, // 옷가게 옷 값 (없으면 기본 모습)
   },
   girl: {
     skin: '#ffd6b8', nose: '#ff8f6a', noseStyle: 'classic', mouthStyle: 'classic', hair: 'bob', hairColor: '#e4b660', iris: '#3d6fc4', lash: true, eyeStyle: 'basic',
     top: '#f28aa0', bottom: 'skirt', bottomColor: '#fff3dc', shoes: null, shoeStyle: null, plaid: null,
     collar: null, crown: true, glasses: false, backpack: false, outfit: 'tee', hat: 'none', hatBand: null, shoeAccent: null,
-    accent: null, print: null, pattern: null, bottomStyle: null, tights: null, shoePattern: null, glassesStyle: null, glassesColor: null, lensColor: null,
+    accent: null, print: null, pattern: null, bottomStyle: null, tights: null, shoePattern: null, glassesStyle: null, glassesColor: null, lensColor: null, hairAcc: null, hairAccColor: null,
   },
 };
 
@@ -3470,7 +3665,7 @@ export const EXPRESSIONS = {
 };
 
 // 이 키가 바뀌면 얼굴·눈 텍스처를 다시 그린다
-const FACE_KEYS = ['skin', 'nose', 'iris', 'lash', 'eyeStyle', 'noseStyle', 'mouthStyle'];
+const FACE_KEYS = ['skin', 'nose', 'iris', 'lash', 'eyeStyle', 'noseStyle', 'mouthStyle', 'blushStyle'];
 
 // texScale: 표정 텍스처 해상도 배율 (마을처럼 여러 명이 동시에 보일 때는 낮춰 메모리를 아낀다)
 // hairSegs: 머리 곡면 해상도 (기본 720, 마을은 낮춤) · segScale: 몸 곡면 칸 수 배율 (마을은 0.5)
@@ -3491,7 +3686,7 @@ export function createVillager(options = {}, { texScale = 1, hairSegs = 720, seg
 
   function redrawFace() {
     const e = EXPRESSIONS[state.expression] ?? EXPRESSIONS.smile;
-    drawFace(live.face, o.skin, e, { mouthStyle: o.mouthStyle, noseStyle: o.noseStyle, noseColor: o.nose });
+    drawFace(live.face, o.skin, e, { mouthStyle: o.mouthStyle, noseStyle: o.noseStyle, noseColor: o.nose, blushStyle: o.blushStyle });
     e.eyes.forEach((mode, i) => drawEye(live.eyes[i], { iris: o.iris, lash: o.lash, mode, style: o.eyeStyle }));
   }
 

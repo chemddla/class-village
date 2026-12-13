@@ -1,8 +1,8 @@
 // 우리 집 서버 자가 점검: node server/home.check.js (가짜 방에서 공방 작업대 만들기)
 import assert from 'node:assert/strict';
 import { toCm, fromCm, FURN_BENCH, HOUSE_LOTS } from '../shared/world.js';
-import { putPart, doors, roomAt, roomOrigin, furnWorld, CLOTHES_IN, FITTING } from '../shared/house.js';
-import { CLOTHES, CLOTH_BY_ID, clothesDay, clothesStock } from '../shared/clothes.js';
+import { putPart, doors, roomAt, roomOrigin, furnWorld, CLOTHES_IN, FITTING, ACC_SHOP } from '../shared/house.js';
+import { CLOTHES, CLOTH_BY_ID, clothesDay, clothesStock, ACC_SLOTS } from '../shared/clothes.js';
 import { newVillage, BUILDINGS } from '../shared/ages.js';
 import { setupHome } from './home.js';
 
@@ -198,6 +198,15 @@ assert.equal(p.c, 1000 - price);
 assert.match(buy([cid, false])[1], /이미 가진/);
 assert.match(buy([CLOTHES.find((c) => !today.includes(c.id)).id, false])[1], /진열/);
 assert.equal(p.look, '{}', '사기만 하면 안 입는다');
+// 소품(안경·머리 소품)은 진열에 없고 소품샵 진열대 앞에서만 산다
+assert.ok(!today.some((id) => ACC_SLOTS.includes(CLOTH_BY_ID[id].slot)), '진열에 소품 없음');
+const acc1 = CLOTHES.find((c) => c.slot === 'hairAcc').id;
+assert.match(buy([acc1, false])[1], /소품샵/, '소품샵 밖에서는 소품을 못 산다');
+p.x = toCm(ACC_SHOP.x); p.z = toCm(ACC_SHOP.z + ACC_SHOP.d / 2 + 0.4);
+assert.deepEqual(buy([acc1, false]), ['clothDone', [acc1, false, false]], '소품샵 앞에서 소품 사기');
+assert.match(buy([CLOTHES.find((c) => !today.includes(c.id) && !ACC_SLOTS.includes(c.slot)).id, false])[1], /진열/, '소품샵 앞이라도 진열 안 된 옷은 못 산다');
+p.cl = cid; p.c = 1000 - price;
+p.x = toCm(CLOTHES_IN[0]); p.z = toCm(CLOTHES_IN[1]);
 assert.match(wear([CLOTH_BY_ID[cid].slot, cid])[1], /옷장/, '피팅룸 밖 가게에서는 못 갈아입는다');
 p.x = toCm((FITTING.x0 + FITTING.x1) / 2); p.z = toCm((FITTING.z0 + FITTING.z1) / 2);
 wear([CLOTH_BY_ID[cid].slot, cid]);

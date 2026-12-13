@@ -12,9 +12,9 @@ import { createBuildSites, renderBuildPanel, renderProgress, nearSite } from './
 import { createCounter, createWorkbench, renderShopPanel, renderMakePanel, renderPharmPanel, createTutorial, tutAdvance, tutGo, TUT, fmtC } from './shop.js';
 import { renderFurnPanel, houseIcon, createHomes, renderHomePanel, createRoomView, renderDecoPanel } from './home.js';
 import { DAILY } from '../../shared/daily.js';
-import { HOUSE_ITEMS, TREES, nearLot, houseSolid, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestOpen, SALON_LOT, SALON_ROOM, SALON_SHELF, SALON_CHAIRS, SALON_CHAIR_R, salonChairNear, CLOTHES_LOT, VISITS, visitOf, inFitting, FITTING, FIT_AT, FIT_DOOR, displayNear, nearFurn } from '../../shared/house.js';
+import { HOUSE_ITEMS, TREES, nearLot, houseSolid, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestOpen, SALON_LOT, SALON_ROOM, SALON_SHELF, SALON_CHAIRS, SALON_CHAIR_R, salonChairNear, CLOTHES_LOT, VISITS, visitOf, inFitting, FITTING, FIT_AT, FIT_DOOR, displayNear, nearFurn, accShopNear } from '../../shared/house.js';
 import { CLOTH_BY_ID, clothesDay, clothesStock, clothList, wearLook, origList } from '../../shared/clothes.js';
-import { createClothesView, renderMannequin, renderFitting, renderWardrobe } from './clothes.js';
+import { createClothesView, renderMannequin, renderFitting, renderWardrobe, renderAccShop } from './clothes.js';
 import { createSalonView, createSalonQuiz } from './salon.js';
 import { ownList, SHOP_REACH, SHOP_COUNTER, WORKBENCH, GOOD_BY_ID, RECIPE_BY_ID, itemName, bagRoom, bagSlots, bagUsed, fullText, BAG_INF, BAG_TIP, POTIONS, POTION_CD } from '../../shared/shop.js';
 import { LOOT, LOOT_BY_ID, dgBoxDiff, dgBoxOf, DG_BOX, DG_BOXES } from '../../shared/loot.js';
@@ -24,7 +24,7 @@ import { buildForest } from './forest.js';
 import { buildSwamp } from './swamp.js';
 import { inSwamp, swampMudAt, SWAMP_MUD_SLOW, SWAMP_MOBS, SWAMP_BOSS } from '../../shared/swamp.js';
 import { inForest, FOREST_MOBS, FOREST_BOSSES } from '../../shared/forest.js';
-import { Character, actTime, LAND, BOW_SLAM_LAND } from './character.js';
+import { Character, lookFor, actTime, LAND, BOW_SLAM_LAND } from './character.js';
 import { STREAM_AT } from './villager/cross-actions.js';
 import { BOW_PITCH, BOW_STRIKE, CHARGE, DIVE, DASH_RATE, DAGGER_CHARGE, WHIRL, GALE, KNIGHT_BASH, bowDrawn } from './villager/actions.js';
 import { TWIN_RUSH } from './villager/dual-actions.js'; // 돌진베기: 베면서 내달리는 동안
@@ -3657,6 +3657,8 @@ function standUp() {
     const [cx, cz] = SALON_CHAIRS[local.sitting.chair];
     local.sitting = null;
     $id('salon-panel').classList.add('hidden');
+    salonQuiz.reset();
+    if (!local.salonFx) me.setLook(parseLook(mergeLook(myLookStr(), myLookStr(), true))); // 미리 입혀 보던 것을 원래대로
     if (inRoom === SALON_LOT) me.setPose(cx - 0.7, cz, -Math.PI / 2); // 의자 뒤(방 가운데 쪽)로 한 걸음
     return;
   }
@@ -4059,6 +4061,7 @@ const input = createInput({
       local.clickDrop = null;
       const door = !d && !onField && doorNear(me.x, me.z); // 집 문 앞: 들어가기 · 나가기
       if (door) { if (door.visit) room?.send(door.out ? 'visitOut' : 'visitIn', door.visit); else room?.send(door.in ? 'homeIn' : 'homeOut', door.in); return; }
+      if (!d && inRoom === CLOTHES_LOT && accShopNear(me.x, me.z)) { openCloth(clothOpen?.acc ? null : { acc: true }); return; } // 소품샵 진열대 앞: 소품 창
       const doll = !d && inRoom === CLOTHES_LOT ? displayNear(me.x, me.z) : -1; // 옷가게 마네킹·벽 진열 앞: 그 옷 창
       if (doll >= 0) { openCloth({ doll }); return; }
       if (!d && atWardrobe()) { openCloth(clothOpen?.wardrobe ? null : { wardrobe: true }); return; } // 내 집 옷장 앞: 갈아입기
@@ -4158,7 +4161,7 @@ const lookEditor = createLookEditor({
 });
 // ── 옷가게 창 (마네킹 앞 · 피팅룸 · 집 옷장) ──
 let myClothes = []; // 산 옷 id (서버 cl)
-let clothOpen = null; // { doll: 마네킹 번호 } · { fitting: true } · { wardrobe: true } · null
+let clothOpen = null; // { doll: 마네킹 번호 } · { fitting: true } · { acc: true } (소품샵) · { wardrobe: true } · null
 let clothTrying = {}; // 피팅룸에서 입어 보는 옷: 자리 → 옷 id (내 화면에서만)
 const clothPanel = $id('cloth-panel');
 const myLook = () => parseLook(room?.state.players.get(room?.sessionId)?.look);
@@ -4178,16 +4181,19 @@ function openCloth(what) {
   clothPanel.classList.toggle('hidden', !what);
   renderCloth();
 }
+// 입어 보기 · 써 보기: 누르면 입고, 다시 누르면 벗는다 (내 화면에서만)
+function toggleTry(id) {
+  const c = CLOTH_BY_ID[id];
+  if (clothTrying[c.slot] === id) delete clothTrying[c.slot]; else clothTrying[c.slot] = id;
+  showTrying();
+  renderCloth();
+}
 function renderCloth() {
   if (!clothOpen) return;
   const send = (t, m) => room?.send(t, m);
   if (clothOpen.doll !== undefined) renderMannequin(clothPanel, { id: clothesView.idAt(clothOpen.doll), own: myClothes, money, send });
-  else if (clothOpen.fitting) renderFitting(clothPanel, { stock: todayStock(), own: myClothes, money, trying: clothTrying, send, setTrying: (id) => {
-    const c = CLOTH_BY_ID[id];
-    if (clothTrying[c.slot] === id) delete clothTrying[c.slot]; else clothTrying[c.slot] = id;
-    showTrying();
-    renderCloth();
-  } });
+  else if (clothOpen.fitting) renderFitting(clothPanel, { stock: todayStock(), own: myClothes, money, trying: clothTrying, send, setTrying: toggleTry });
+  else if (clothOpen.acc) renderAccShop(clothPanel, { own: myClothes, money, trying: clothTrying, send, setTrying: toggleTry });
   else if (clothOpen.wardrobe) renderWardrobe(clothPanel, { own: myClothes, look: myLook(), send, orig: origList(room?.state.players.get(room?.sessionId)?.co) });
   else if (clothOpen.ask) { // 피팅룸 앞: 쓸지 묻는다
     clothPanel.innerHTML = '<h3>👗 피팅룸</h3><p class="salon-q">피팅룸을 이용할까요?</p><div class="look-row"><button type="button" data-yes="1">예</button><button type="button" data-no="1">아니오</button></div>';
@@ -4298,13 +4304,20 @@ function clothTick() {
   else if (!local.fitting && clothOpen?.fitting) openCloth(null);
   else if (clothOpen?.doll !== undefined && (inRoom !== CLOTHES_LOT || displayNear(me.x, me.z, 1.8) !== clothOpen.doll)) openCloth(null);
   else if (clothOpen?.wardrobe && !atWardrobe()) openCloth(null);
+  else if (clothOpen?.acc && (inRoom !== CLOTHES_LOT || !accShopNear(me.x, me.z, 1.5))) openCloth(null); // 소품샵에서 멀어지면 (써 보던 것은 원래대로)
   if (inRoom === CLOTHES_LOT) clothesView.show(true, todayStock());
 }
 // 미용실 의자 창: 머리 하기 질문뿐 (머리 모양·머리색·눈·코·입이 한꺼번에 바뀐다)
 $id('salon-panel').innerHTML = '<h3>💇 미용실</h3>';
 const salonQuizEl = document.createElement('div');
 $id('salon-panel').append(salonQuizEl);
-const salonQuiz = createSalonQuiz(salonQuizEl, { send: (t, m) => room?.send(t, m), money: () => money });
+const myLookStr = () => room?.state.players.get(room?.sessionId)?.look;
+const salonQuiz = createSalonQuiz(salonQuizEl, {
+  send: (t, m) => room?.send(t, m), money: () => money,
+  current: () => { const p = room?.state.players.get(room?.sessionId); return p ? lookFor(p.color, parseLook(p.look)) : {}; },
+  // 고르는 동안 내 캐릭터에 미리 입혀 본다 (서버에는 머리 하기를 눌러야 바뀐다)
+  preview: (patch) => { if (me && !local.salonFx) me.setLook(parseLook(patch ? mergeLook(myLookStr(), patch, true) : mergeLook(myLookStr(), myLookStr(), true))); },
+});
 // 머리 바뀌는 효과: 분홍 빛줄기가 머리로 모여들고 (0.8초) → 하얀 구름이 펑 · 별·꽃잎 색종이가 터지며 새 머리 (reveal)
 const SALON_FX_GATHER = 0.8;
 function salonFx(char, reveal) {
@@ -5341,7 +5354,7 @@ function attach(r) {
   r.onMessage('salonDone', (got) => {
     const look = parseLook(mergeLook(room?.state.players.get(room?.sessionId)?.look, got, true));
     local.salonFx = true;
-    salonFx(me, () => { local.salonFx = false; me?.setLook(look); salonQuiz.done(got); flashScreen(); toast('✂️ 짜잔! 새 머리·새 얼굴이 됐어요'); });
+    salonFx(me, () => { local.salonFx = false; me?.setLook(look); salonQuiz.done(got); flashScreen(); toast(got.faceOnly ? '🙂 짜잔! 새 얼굴이 됐어요' : got.pick ? '✂️ 짜잔! 고른 머리로 바뀌었어요' : '✂️ 짜잔! 새 머리가 됐어요'); });
     const free = parseLook(mergeLook(lookEditor.look, look)); // 꾸미기 창(테스트 서버)도 같은 머리·얼굴로
     lookEditor.set(free);
     store.set(localStorage, 'look', JSON.stringify(free));
@@ -5954,14 +5967,15 @@ function updateMe(dt) {
     if (shopOpen && (onField || (shopOpen === 'deco' ? inRoom !== myLot : shopOpen === 'home' ? !nearLot(myLot, me.x, me.z, 3) : ({ shop: counter, make: bench, furn: furnBench, pharm: pharmBench, town: decorBench, store: storeChest }[shopOpen]).dist(me.x, me.z) > SHOP_REACH + 1.5))) closeShop(); // 계산대·작업대에서 멀어지면 닫는다
     const shut = door?.in && door.in !== myLot && homeList.get(door.in).home.door; // 남의 집 문 표지
     const chairNear = !grab && !door && inRoom === SALON_LOT && !local.sitting && salonChairNear(me.x, me.z) >= 0;
-    const dollNear = !grab && !door && inRoom === CLOTHES_LOT && displayNear(me.x, me.z) >= 0;
+    const accNear = !grab && !door && inRoom === CLOTHES_LOT && accShopNear(me.x, me.z); // 소품샵 진열대 앞
+    const dollNear = !accNear && !grab && !door && inRoom === CLOTHES_LOT && displayNear(me.x, me.z) >= 0;
     const wardrobeNear = !grab && !door && atWardrobe();
-    if (dollNear || wardrobeNear) ui.pickBtn.classList.remove('hidden');
+    if (dollNear || accNear || wardrobeNear) ui.pickBtn.classList.remove('hidden');
     clothTick();
     const seatHere = !grab && !door && !onField && !inRoom && !local.sitting && !!villageBuild && !!seatNear(me.x, me.z, villageBuild.decor, takenSeats()); // 마을 꾸밈 의자 앞
     if (seatHere) ui.pickBtn.classList.remove('hidden');
     if (chairNear) ui.pickBtn.classList.remove('hidden');
-    const label = catchable ? '🤲<span>X 잡기</span>' : door?.visit ? (door.out ? '🚪<span>X 나가기</span>' : `${door.visit === 'salon' ? '💇' : '👗'}<span>X ${VISITS[door.visit].name} 들어가기</span>`) : dollNear ? '👗<span>X 옷 보기</span>' : wardrobeNear ? '🚪<span>X 옷장</span>' : chairNear ? '💇<span>X 의자에 앉기</span>' : seatHere ? '🪑<span>X 앉기</span>' : door ? (shut === 2 ? '🔒<span>닫힘</span>' : `🚪<span>F ${door.in ? '들어가기' : '나가기'}</span>`) : shopNear === 'shop' ? '🛒<span>X 상점</span>' : shopNear === 'make' ? '🔨<span>X 작업대</span>' : shopNear === 'furn' ? '🪑<span>X 공방 작업대</span>' : shopNear === 'pharm' ? '🧪<span>X 약제대</span>' : shopNear === 'town' ? '🎨<span>X 꾸미기 작업대</span>' : shopNear === 'store' ? '📦<span>X 마을 창고</span>' : shopNear === 'home' ? '🏠<span>X 내 집 짓기</span>' : shopNear === 'deco' ? '🪑<span>X 꾸미기</span>' : grab ? (dgBoxDiff(drops.get(grab.id)?.f) >= 0 ? `${DG_BOX.icon}<span>X 열기</span>` : `${FRUIT_ICON[drops.get(grab.id)?.f] ?? LOOT_BY_ID[drops.get(grab.id)?.f]?.icon ?? (WOOD_BY_ID[drops.get(grab.id)?.f] ? '🪵' : '🪨')}<span>X 줍기</span>`) : site ? '🔨<span>X 공사</span>' : '🌳<span>X 흔들기</span>';
+    const label = catchable ? '🤲<span>X 잡기</span>' : door?.visit ? (door.out ? '🚪<span>X 나가기</span>' : `${door.visit === 'salon' ? '💇' : '👗'}<span>X ${VISITS[door.visit].name} 들어가기</span>`) : accNear ? '🎀<span>X 소품샵</span>' : dollNear ? '👗<span>X 옷 보기</span>' : wardrobeNear ? '🚪<span>X 옷장</span>' : chairNear ? '💇<span>X 의자에 앉기</span>' : seatHere ? '🪑<span>X 앉기</span>' : door ? (shut === 2 ? '🔒<span>닫힘</span>' : `🚪<span>F ${door.in ? '들어가기' : '나가기'}</span>`) : shopNear === 'shop' ? '🛒<span>X 상점</span>' : shopNear === 'make' ? '🔨<span>X 작업대</span>' : shopNear === 'furn' ? '🪑<span>X 공방 작업대</span>' : shopNear === 'pharm' ? '🧪<span>X 약제대</span>' : shopNear === 'town' ? '🎨<span>X 꾸미기 작업대</span>' : shopNear === 'store' ? '📦<span>X 마을 창고</span>' : shopNear === 'home' ? '🏠<span>X 내 집 짓기</span>' : shopNear === 'deco' ? '🪑<span>X 꾸미기</span>' : grab ? (dgBoxDiff(drops.get(grab.id)?.f) >= 0 ? `${DG_BOX.icon}<span>X 열기</span>` : `${FRUIT_ICON[drops.get(grab.id)?.f] ?? LOOT_BY_ID[drops.get(grab.id)?.f]?.icon ?? (WOOD_BY_ID[drops.get(grab.id)?.f] ? '🪵' : '🪨')}<span>X 줍기</span>`) : site ? '🔨<span>X 공사</span>' : '🌳<span>X 흔들기</span>';
     // 공사 창을 연 채 표지판에서 멀어지면 닫는다
     if (buildOpen) { const g = signOf(buildOpen); if (onField || Math.hypot(me.x - g.x, me.z - g.z) > BUILD_REACH + 1.5) closeBuild(); }
     if (ui.pickBtn.dataset.label !== label) { ui.pickBtn.dataset.label = label; ui.pickBtn.innerHTML = label; }
