@@ -60,6 +60,10 @@ const MOUTH_DRAW = {
     g.beginPath(); g.roundRect(-8, -3.5, 16, 7, 2.5); g.fillStyle = '#ffffff'; g.fill(); stroke(g, 2.2);
     g.beginPath(); g.moveTo(-7, 0); g.lineTo(7, 0); g.moveTo(-2.7, -3.5); g.lineTo(-2.7, 3.5); g.moveTo(2.7, -3.5); g.lineTo(2.7, 3.5); stroke(g, 1.3);
   },
+  snout: (g) => { // 동물 주둥이 입: 코 밑에서 내려온 짧은 세로줄 + 작은 ω (다람쥐)
+    g.beginPath(); g.moveTo(0, -6); g.lineTo(0, -0.5); stroke(g, 2.2);
+    g.beginPath(); g.moveTo(-6, -1.5); g.quadraticCurveTo(-3, 3, 0, -0.5); g.quadraticCurveTo(3, 3, 6, -1.5); stroke(g, 2.4);
+  },
   tooth: (g) => { // 다람쥐 앞니 두 개
     g.beginPath(); g.moveTo(-6, -2); g.quadraticCurveTo(0, 2, 6, -2); stroke(g, 2.4);
     g.beginPath(); g.rect(-3, 0, 6, 5); g.fillStyle = '#ffffff'; g.fill(); stroke(g, 1.6);
