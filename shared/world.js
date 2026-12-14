@@ -1878,6 +1878,7 @@ export const LOOK_HATS = ['none', 'beanie', 'cap', 'cat', 'straw', 'boater', 'bu
 export const LOOK_EYES = ['basic', 'shine', 'sleepy', 'dot', 'bean', 'smile', 'star', 'heart', 'twotone'];
 export const LOOK_NOSES = ['classic', 'bead', 'button', 'big', 'tri', 'block', 'pointy', 'hook'];
 export const LOOK_BLUSHES = ['soft', 'deep', 'round', 'line', 'freckle', 'none'];
+export const LOOK_BEARDS = ['none', 'stache', 'curl', 'thin']; // 콧수염 (client/src/villager/textures.js BEARD_STYLES)
 export const LOOK_MOUTHS = ['classic', 'small', 'wide', 'cat', 'wavy', 'flat', 'open', 'tri', 'teeth', 'fang', 'tongue', 'kiss'];
 const HEX = /^#[0-9a-f]{6}$/i;
 // 머리색은 한 색 '#rrggbb' 또는 투톤 '#뿌리색/#끝색'
@@ -1886,7 +1887,7 @@ const LOOK_RULES = {
   base: (v) => LOOK_BASES.includes(v),
   hair: (v) => LOOK_HAIRS.includes(v),
   outfit: (v) => LOOK_OUTFITS.includes(v), hat: (v) => LOOK_HATS.includes(v),
-  eyeStyle: (v) => LOOK_EYES.includes(v), noseStyle: (v) => LOOK_NOSES.includes(v), mouthStyle: (v) => LOOK_MOUTHS.includes(v), blushStyle: (v) => LOOK_BLUSHES.includes(v),
+  eyeStyle: (v) => LOOK_EYES.includes(v), noseStyle: (v) => LOOK_NOSES.includes(v), mouthStyle: (v) => LOOK_MOUTHS.includes(v), blushStyle: (v) => LOOK_BLUSHES.includes(v), beardStyle: (v) => LOOK_BEARDS.includes(v),
   hairColor: (v) => HAIR_HEX.test(v), top: (v) => HEX.test(v), skin: (v) => HEX.test(v),
   glasses: (v) => typeof v === 'boolean',
   // 안경 모양 · 테 색 · 선글라스 렌즈 색 (client/src/villager/villager.js GLASSES)
@@ -1894,6 +1895,8 @@ const LOOK_RULES = {
   crown: (v) => typeof v === 'boolean', backpack: (v) => typeof v === 'boolean',
   // 머리 소품 모양 · 색 (client/src/villager/villager.js HAIR_ACCS · 옷가게 소품샵)
   hairAcc: (v) => ['bar', 'bar2', 'star', 'star2', 'heart', 'heart2', 'flower', 'bow', 'band', 'padband', 'ribbonband', 'catband', 'bunnyband'].includes(v), hairAccColor: (v) => HEX.test(v),
+  // 우산 모양 · 덮개 색 · 배색 (client/src/villager/villager.js UMBRELLAS · 옷가게 소품샵)
+  umbrella: (v) => ['basic', 'stripe', 'rainbow', 'dot', 'frill', 'clear', 'lace', 'flower', 'star', 'frog', 'cat', 'bear'].includes(v), umbrellaColor: (v) => HEX.test(v), umbrellaAccent: (v) => HEX.test(v),
   // 옷가게 옷 (shared/clothes.js): 배색 · 카라 · 하의 종류·색 · 신발 · 모자 색 · 허리에 묶은 체크 셔츠 세 가지 색
   accent: (v) => HEX.test(v), collar: (v) => HEX.test(v), bottom: (v) => ['shorts', 'skirt', 'pants'].includes(v), bottomColor: (v) => HEX.test(v),
   bottomSet: (v) => v === true, shoes: (v) => HEX.test(v), shoeStyle: (v) => ['sneaker', 'boots', 'rain', 'maryjane', 'sandals', 'longboots', 'loafer', 'oxford', 'flats', 'chelsea', 'slide', 'flipflop', 'fluffy', 'rainshort'].includes(v), hatColor: (v) => HEX.test(v), print: (v) => v === 'snowman',
@@ -1905,7 +1908,7 @@ const LOOK_RULES = {
   plaid: (v) => v === null || (Array.isArray(v) && v.length === 3 && v.every((c) => HEX.test(c))),
 };
 // 미용실 의자에서만 바꾸는 것: 남자·여자 · 머리 모양·머리색·눈·코·입 (꾸미기 창에는 없다)
-export const SALON_KEYS = ['base', 'hair', 'hairColor', 'eyeStyle', 'noseStyle', 'mouthStyle', 'blushStyle'];
+export const SALON_KEYS = ['base', 'hair', 'hairColor', 'eyeStyle', 'noseStyle', 'mouthStyle', 'blushStyle', 'beardStyle'];
 // 머리 하기: 남자·여자를 고르고 얼굴(눈·코·입)은 직접 고른 뒤, 질문에 답하면 머리 모양·머리색이 무작위로 (SALON_PRICE · 다음 한 번은 공짜)
 // 또는 SALON_PICK_PRICE 를 내고 머리 모양·머리색을 직접 고른다
 export const SALON_PRICE = 100;
@@ -1946,8 +1949,8 @@ export const salonHairs = (base) => [...new Set((QUIZ_HAIR[base] ?? QUIZ_HAIR.bo
 export function salonOrder(m, rand = Math.random) {
   if (!m || typeof m !== 'object' || !QUIZ_HAIR[m.base]) return null;
   const f = m.face ?? {};
-  if (!LOOK_EYES.includes(f.eyeStyle) || !LOOK_NOSES.includes(f.noseStyle) || !LOOK_MOUTHS.includes(f.mouthStyle) || !LOOK_BLUSHES.includes(f.blushStyle ?? 'soft')) return null;
-  const face = { base: m.base, eyeStyle: f.eyeStyle, noseStyle: f.noseStyle, mouthStyle: f.mouthStyle, blushStyle: f.blushStyle ?? 'soft' };
+  if (!LOOK_EYES.includes(f.eyeStyle) || !LOOK_NOSES.includes(f.noseStyle) || !LOOK_MOUTHS.includes(f.mouthStyle) || !LOOK_BLUSHES.includes(f.blushStyle ?? 'soft') || !LOOK_BEARDS.includes(f.beardStyle ?? 'none')) return null;
+  const face = { base: m.base, eyeStyle: f.eyeStyle, noseStyle: f.noseStyle, mouthStyle: f.mouthStyle, blushStyle: f.blushStyle ?? 'soft', beardStyle: f.beardStyle ?? 'none' };
   if (m.faceOnly === true) return { pick: false, faceOnly: true, got: face };
   if ('hair' in m) {
     if (!salonHairs(m.base).includes(m.hair) || !SALON_COLORS.includes(m.hairColor)) return null;
