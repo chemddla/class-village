@@ -185,7 +185,7 @@ const bagStep = (bag, icon, tip) => { const r = RECIPES.find((x) => x.bag === ba
 const ARMOR_ORDER = Object.keys(ARMOR_TIERS);
 const armorStep = (tier, icon, set, tip) => {
   const t = ARMOR_TIERS[tier];
-  const names = ARMORS.filter((a) => a.tier === tier).map((a) => `${ARMOR_SLOTS[a.slot].icon} ${a.name}`).join(' · ');
+  const names = ARMORS.filter((a) => a.tier === tier).map((a) => a.name).join(' · ');
   const atLeast = (id) => ARMOR_ORDER.indexOf(ARMOR_BY_ID[id].tier) >= ARMOR_ORDER.indexOf(tier);
   return { icon, title: set ? `${t.name} 방어구 세트 갖추기` : `${t.name} 방어구 입기`, go: 'workbench',
     text: `작업대에서 <b>${t.name} 방어구</b>(Lv ${t.minLv}부터)를 ${set ? '<b>세 부위 모두</b>' : '<b>하나</b>'} 만들어 입어요. 만들면 바로 입어요.<br>${names}<br>${tip}`
@@ -242,7 +242,7 @@ if (TUT.length !== TUT_STEPS) console.warn(`튜토리얼 단계 수(${TUT.length
 // ── 메인 퀘스트: 튜토리얼 다음 큰 줄기. 장마다 열리는 레벨(shared/world.js MAIN_QUEST)이 있어, 한 장을 마치면 다음 장 레벨까지 사냥하며 기다린다 ──
 // Lv10 장은 1차 전직, Lv30 장은 2차 전직을 마쳐야 열린다 (전직 퀘스트·스킬 퀘스트는 퀘스트 창에 따로)
 // 장: { icon, title, intro: 열릴 때 한 줄, steps: [{ icon, title, text, go, done(c), ack? }] }
-const dgName = (k, d) => `${DUNGEONS[k].icon} ${DUNGEONS[k].name} ${DG_DIFFS[d].icon} ${DG_DIFFS[d].name}`;
+const dgName = (k, d) => `${DUNGEONS[k].name} ${DG_DIFFS[d].name}`;
 const dgStep = (k, d, tip, ack) => ({ icon: DUNGEONS[k].icon, title: `${DUNGEONS[k].name} ${DG_DIFFS[d].name} 깨기`, go: `dgGate:${k}`,
   text: `<b>${dgName(k, d)}</b>(Lv ${dgEntryLv(k, d)}부터)에 들어가 맨 안쪽 보스 <b>${DUNGEONS[k].bossName}</b>을 쓰러뜨려요.<br>${tip}`,
   done: (c) => DG_DIFFS.slice(d).some((_, i) => dgCleared(c.dc, k, d + i)), ack, ackText: ack ? '나중에 할래요' : undefined });
@@ -373,7 +373,7 @@ function cardOf(tutStep, mq, c) {
     return { key: `t${tutStep}`, rank: tutStep, ack: t.ack && (t.ackIf?.(c) ?? true) ? t : null, // ackIf: 넘김 단추를 보여 줄 때 (창고 단계: 창고가 아직 없을 때만)
       top: `<div class="tut-dots">${TUT.map((_, i) => `<i class="${i < tutStep ? 'done' : i === tutStep ? 'now' : ''}"></i>`).join('')}</div>`
         + `<div class="tut-label">튜토리얼 <span>${tutStep + 1} / ${TUT.length}</span><em>끝내면 경험치 +${TUT_REWARDS[tutStep][0]}</em></div>`,
-      head: `${t.icon} ${t.title}`, text: t.text };
+      head: t.title, text: t.text };
   }
   if (mq >= MAIN_FLAT.length) return null;
   const s = MAIN_STEPS[mq];
@@ -388,8 +388,8 @@ function cardOf(tutStep, mq, c) {
   const st = MAIN_FLAT[mq];
   const blk = st.done(c) ? '' : st.blocked?.(c) ?? ''; // 건물이 덜 지어져 지금은 못 하는 까닭: 카드에 보여 주고 '나중에 할래요'로 넘길 수 있다
   return { key: `m${mq}${blk ? 'b' : ''}`, rank: 101 + mq * 2, ack: st.ack ? st : blk ? { ack: `blk_${mq}`, ackText: '나중에 할래요' } : null,
-    top: `${dots}<div class="tut-label">메인 퀘스트 ${s.ch + 1}장 · ${ch.icon} ${ch.title} <span>${st.i + 1} / ${ch.steps.length}</span><em>끝내면 경험치 +${s.xp}</em></div>`,
-    head: `${st.icon} ${st.title}`, text: st.text + (blk ? `<span class="tut-blk">${blk}</span>` : '') };
+    top: `${dots}<div class="tut-label">메인 퀘스트 ${s.ch + 1}장 · ${ch.title} <span>${st.i + 1} / ${ch.steps.length}</span><em>끝내면 경험치 +${s.xp}</em></div>`,
+    head: st.title, text: st.text + (blk ? `<span class="tut-blk">${blk}</span>` : '') };
 }
 // 화면 위 가운데 '지금 할 일' 카드: 튜토리얼 → 다 마치면 메인 퀘스트 (잠긴 장이면 무엇을 하며 기다릴지)
 // guide(): 길 안내가 이 카드(튜토리얼·메인 퀘스트)를 가리키고 있나 · onGuide(): 길 안내 켜기/끄기 단추를 눌렀다

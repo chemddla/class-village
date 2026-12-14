@@ -637,7 +637,7 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
     panel.dataset.view = ''; // 활쏘기 대결 방 목록(duel.js)도 닫힌 것으로
     panel.innerHTML = `<h3>놀이터</h3>
       <p class="party-note">무엇을 하고 놀까요?</p>
-      ${PLAYS.map((o) => `<button type="button" class="party-main" data-act="play" data-id="${o.id}">${o.icon} ${esc(o.name)}</button>
+      ${PLAYS.map((o) => `<button type="button" class="party-main" data-act="play" data-id="${o.id}">${esc(o.name)}</button>
         <p class="party-note">${esc(o.about).replace(/([.!]) /g, '$1<br>')}</p>`).join('')}
       <div class="party-btns"><button type="button" data-act="close">닫기</button></div>`;
     panel.classList.remove('hidden');

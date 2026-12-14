@@ -87,7 +87,7 @@ export function createBurger({ toast, getRoom, setInput }) {
         <li>레벨 2부터는 🛢️ <b>튀김기</b>와 🥤 <b>음료 기계</b>도 써요<br>음료는 알맞게 차면 꺼내요 (오래 두면 넘쳐요)</li>
       </ol>
       <div class="bg-levels">${LEVELS.map((L, i) => `<button type="button" class="bg-lv" data-act="start" data-lv="${i + 1}">
-        <b>레벨 ${i + 1} · ${L.name} <small>· 최대 ${BURGER_PRIZE_MAX[i]}코인</small></b><small>${L.about}</small>${best[i + 1] ? `<small class="bg-best">⭐ 최고 ${best[i + 1]}점</small>` : ''}</button>`).join('')}</div>
+        <b>레벨 ${i + 1} · ${L.name} <small>· 최대 ${BURGER_PRIZE_MAX[i]}코인</small></b><small>${L.about}</small>${best[i + 1] ? `<small class="bg-best">최고 ${best[i + 1]}점</small>` : ''}</button>`).join('')}</div>
       <div class="bg-btns"><button type="button" data-act="close">나가기</button></div>
     </div>`;
   }

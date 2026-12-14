@@ -384,7 +384,7 @@ export function renderDecorPanel(el, { v, hall = 0, shop = 0, bag, money = 0, se
     const list = DECOR.filter((k) => k.cat === cat).sort((a, b) => a.lv - b.lv);
     if (!list.length) continue;
     const { used, all } = spotCount(decor, list[0].id);
-    h += `<p class="inv-label">${list[0].icon} ${DECOR_CATS[cat]} <small>자리 ${used} / ${all}</small></p>`;
+    h += `<p class="inv-label">${DECOR_CATS[cat]} <small>자리 ${used} / ${all}</small></p>`;
     for (const k of list) {
       const why = cannotDecor(k.id, { bag, hall, shop, money, decor });
       const price = decorPrice(k.id, shop);
