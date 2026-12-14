@@ -42,7 +42,7 @@ import { createParty } from './party.js';
 import { createRace } from './race.js';
 import { inRace } from '../../shared/race.js';
 import { createDungeon } from './dungeon.js';
-import { forestOpen, inDungeon, dgSlot, DG, DG_SLOTS, DG_CREEK, creekAt, creekHalf, DG_ELITE, dgMobId, dgMobLv, dgMobMul, dgWorld, dgExitPortal, DG_PORTAL, DUNGEONS, DG_KIND, dgOf } from '../../shared/dungeon.js';
+import { dgBossHp, forestOpen, inDungeon, dgSlot, DG, DG_SLOTS, DG_CREEK, creekAt, creekHalf, DG_ELITE, dgMobId, dgMobLv, dgMobMul, dgWorld, dgExitPortal, DG_PORTAL, DUNGEONS, DG_KIND, dgOf } from '../../shared/dungeon.js';
 import { createDuel, coverRay } from './duel.js';
 import { createBurger } from './burger.js';
 import { createFpsBow } from './fps-bow.js';
@@ -2451,7 +2451,7 @@ function dgMake(i) {
   if (d.boss && D.key === 'aegom') { // 곰굴 보스 애기곰: 굴 속(DG_DEN)에서 입구 쪽(+z)을 보고 잠. 곰굴 빈터와 굴 속이 싸움터 (굴 속까지 닿게 반지름 +3)
     const zn = D.zones[d.zone];
     const before = new Set(scene.children);
-    const b = createAegomBoss(scene, { ...monsterOpts, id: dgMobId(k, i), x: at.x, z: at.z, heading: 0, arena: { ...dgWorld(k, zn.dx, zn.dz), r: zn.r + 3 }, lv: dgMobLv(D, i, diff), diff, hpMul: dgMobMul(D, i, n),
+    const b = createAegomBoss(scene, { ...monsterOpts, id: dgMobId(k, i), x: at.x, z: at.z, heading: 0, arena: { ...dgWorld(k, zn.dx, zn.dz), r: zn.r + 3 }, lv: dgMobLv(D, i, diff), diff, hpMul: dgMobMul(D, i, n) * dgBossHp(D, i, diff),
       onSlow: honeySlow, onPush: wavePush });
     Object.assign(b, { dgI: i, dgSlot: k, dgDiff: diff, dgN: n });
     b.root.visible = onDungeon;
@@ -2465,7 +2465,7 @@ function dgMake(i) {
     const zn = D.zones[d.zone];
     const before = new Set(scene.children);
     const b = createForestBoss(scene, { ...monsterOpts, id: dgMobId(k, i), kind: d.kind, lv: dgMobLv(D, i, diff), x: at.x, z: at.z, arena: zn.r + 1, heading: 0, onSlow: honeySlow,
-      hpMul: dgMobMul(D, i, n), onCall: dgCallCub });
+      hpMul: dgMobMul(D, i, n) * dgBossHp(D, i, diff), onCall: dgCallCub });
     Object.assign(b, { dgI: i, dgSlot: k, dgDiff: diff, dgN: n });
     b.root.visible = onDungeon;
     dungeonMonsters.push(b);
