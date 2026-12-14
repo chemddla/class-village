@@ -50,14 +50,13 @@
       <button type="button" data-key="KeyV">🎥<span>V 시점</span></button>
     </div>
     <div class="main-btns">
-      <button type="button" id="tool-btn" class="small" data-key="KeyQ"></button>
       <button type="button" id="pick-btn" class="hidden" data-key="KeyX">🌳<span>X 흔들기</span></button>
       <button type="button" id="life-btn" data-key="KeyG"></button>
-      <!-- 스킬 칸 A·S·D·F: 넣을 스킬은 스킬 창(K)에서 고른다. 비었거나 아직 못 쓰는 칸은 숨긴다 (main.js showCombatBtns) -->
-      <button type="button" id="slot-btn-0" class="small skill hidden" data-key="KeyA"></button>
-      <button type="button" id="slot-btn-1" class="small skill hidden" data-key="KeyS"></button>
-      <button type="button" id="slot-btn-2" class="small skill hidden" data-key="KeyD"></button>
-      <button type="button" id="slot-btn-3" class="small skill hidden" data-key="KeyF"></button>
+      <!-- 스킬 칸 Q·W·E·R: 넣을 스킬은 스킬 창(K)에서 고른다. 비었거나 아직 못 쓰는 칸은 숨긴다 (main.js showCombatBtns) -->
+      <button type="button" id="slot-btn-0" class="small skill hidden" data-key="KeyQ"></button>
+      <button type="button" id="slot-btn-1" class="small skill hidden" data-key="KeyW"></button>
+      <button type="button" id="slot-btn-2" class="small skill hidden" data-key="KeyE"></button>
+      <button type="button" id="slot-btn-3" class="small skill hidden" data-key="KeyR"></button>
       <button type="button" id="jump-btn" data-key="KeyC">⤴️<span>점프</span></button>
     </div>
     <!-- 활쏘기 대결장 버튼 (대결장에서만 보이고 위 두 줄은 숨는다): 활쏘기 조작키 그대로 -->
@@ -71,7 +70,7 @@
       <button type="button" data-act="attack">🏹<span>클릭 쏘기</span></button>
     </div>
   </div>
-  <!-- 퀵슬롯: 가방에서 넣은 장비. Q 로 차례로 바꿔 들고, 칸을 눌러 바로 든다 -->
+  <!-- 아래쪽 줄: 장비 창에 넣은 생활 도구. F 로 차례로 바꿔 들고, 칸을 눌러 바로 든다 (무기는 장비 창에서) -->
   <div id="quick" class="hidden"></div>
   <canvas id="minimap" class="hidden"></canvas>
   <div id="map-size" class="hidden" title="끌어서 작은 지도 크기를 바꿔요"></div>
@@ -92,6 +91,7 @@
     <button id="menu-btn" type="button" aria-expanded="false">☰ 메뉴</button>
     <div id="menu-list">
       <button id="inv-btn" class="hidden" type="button" data-key="KeyI">🎒 가방</button>
+      <button id="equip-btn" class="hidden" type="button">🛡️ 장비</button>
       <button id="dex-btn" class="hidden" type="button" data-key="KeyB">📖 도감</button>
       <button id="info-btn" class="hidden" type="button" data-key="KeyP">📋 내 정보</button>
       <button id="skills-btn" class="hidden" type="button" data-key="KeyK">⚡ 스킬</button>
@@ -108,11 +108,10 @@
         <dl id="keys-list">
           <dt>← ↑ → ↓</dt><dd>걷기 (두 번 톡톡 누르면 달리기)</dd>
           <dt>Z</dt><dd>공격 (꾹 누르면 계속 공격)</dd>
-          <dt>A S D F</dt><dd>스킬 (K 스킬 창에서 칸마다 넣을 스킬을 골라요)</dd>
+          <dt>Q W E R</dt><dd>스킬 (K 스킬 창에서 칸마다 넣을 스킬을 골라요)</dd>
           <dt>C</dt><dd>점프</dd>
           <dt>Space</dt><dd>구르기 (공격 피하기)</dd>
-          <dt>Q</dt><dd>무기 바꾸기 (아래쪽 빠른 칸)</dd>
-          <dt>R</dt><dd>생활 도구 바꾸기</dd>
+          <dt>F</dt><dd>생활 도구 바꾸기</dd>
           <dt>G</dt><dd>생활 도구 쓰기</dd>
           <dt>X</dt><dd>흔들기·줍기·문·상점</dd>
           <dt>V</dt><dd>보는 방향 바꾸기</dd>
@@ -152,6 +151,9 @@
 
   <!-- 퀘스트 (J): 튜토리얼 · 스킬 퀘스트 · 전직 퀘스트 -->
   <div id="quest-panel" class="card hidden"></div>
+
+  <!-- 장비 (메뉴 → 장비): 무기·방어구 장착 -->
+  <div id="equip-panel" class="card hidden"></div>
 
   <!-- 파티 (메뉴 → 파티): 생성·탈퇴·해체·추방 -->
   <div id="party-panel" class="card hidden"></div>

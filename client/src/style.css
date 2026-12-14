@@ -206,6 +206,7 @@ button, input, textarea, select { font-family: inherit; }
 #quick button small { position: absolute; left: 5px; top: 3px; font-size: 11px; font-weight: 800; color: var(--muted); }
 #quick button .ammo { position: absolute; right: 4px; top: 2px; font-size: 11px; font-weight: 800; font-style: normal; color: #7a4a24; }
 #quick button .ammo.out { color: #d9534f; }
+#quick .ammo-cell { cursor: default; } /* 남은 화살·볼트: 보기만 하는 칸 */
 /* 도끼 내구도 막대: 칸 아래쪽에 가늘게, 많이 닳으면 빨갛게 */
 .dura { position: absolute; left: 7px; right: 7px; bottom: 4px; height: 4px; border-radius: 2px; background: rgba(0, 0, 0, 0.12); overflow: hidden; }
 .dura i { display: block; height: 100%; background: #5aa04a; border-radius: 2px; }
@@ -483,11 +484,15 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 #skill-panel h4 small { font-weight: 700; }
 
 /* 퀘스트 창 (J): 내 정보 버튼 아래 (꾸미기 왼쪽, 위에 뜨는 튜토리얼 카드에 안 가리게), 창은 내 정보·스킬과 같은 자리 */
-#quest-panel {
+#quest-panel, #equip-panel {
   position: fixed; top: max(144px, calc(env(safe-area-inset-top) + 132px)); left: 12px;
   width: min(300px, calc(100% - 24px)); max-height: calc(100% - 170px); overflow: auto; padding: 14px 16px;
 }
-#quest-panel h3 { margin: 0 0 6px; font-size: 14px; cursor: move; user-select: none; touch-action: none; }
+/* 장비 창: 왼쪽 무기 4칸 · 가운데 방어구 · 오른쪽 생활 도구 (두 줄) */
+.equip-grid { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 8px; }
+.equip-col { display: grid; grid-template-columns: 1fr; gap: 6px; padding: 6px; border-radius: 12px; background: #f6efe1; }
+.equip-life .equip-col { grid-template-columns: 1fr 1fr; }
+#quest-panel h3, #equip-panel h3 { margin: 0 0 6px; font-size: 14px; cursor: move; user-select: none; touch-action: none; }
 .quest-card { padding: 10px 12px; border-radius: 12px; background: #fff8ea; margin-bottom: 8px; font-size: 13px; }
 .quest-card.done { opacity: 0.6; }
 .quest-card h4 { margin: 0 0 4px; font-size: 14px; }

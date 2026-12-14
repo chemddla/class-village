@@ -373,7 +373,6 @@ function showArena(on) {
     if (document.pointerLockElement) document.exitPointerLock();
     unlockKeys(); // 대결장을 나가면 전체 화면·키보드 잠금도 푼다
   }
-  showTool();
   duel.group.visible = on;
   village.group.visible = !onField && !inRoom && !onRace && !on;
   document.getElementById('minimap').classList.toggle('hidden', !!inRoom); // 대결장에서도 미니맵 (엄폐물 자리와 같은 팀만)
@@ -503,7 +502,7 @@ const ui = {
   joinBtn: $id('join-btn'), error: $id('join-error'), hud: $id('hud'), people: $id('people'),
   fps: $id('fps'), actions: $id('actions'), reconnect: $id('reconnect'),
   hp: $id('hp-bar'), mp: $id('mp-bar'), xp: $id('xp-bar'),
-  toolBtn: $id('tool-btn'), lifeBtn: $id('life-btn'), pickBtn: $id('pick-btn'), quick: $id('quick'), toast: $id('toast'), inv: $id('inv-panel'), invBtn: $id('inv-btn'),
+  lifeBtn: $id('life-btn'), pickBtn: $id('pick-btn'), quick: $id('quick'), toast: $id('toast'), inv: $id('inv-panel'), invBtn: $id('inv-btn'),
 };
 let toastTimer = 0;
 function toast(text, ms = 1800) {
@@ -2170,7 +2169,7 @@ const iga = (name) => { const c = name.charCodeAt(name.length - 1) - 0xac00; ret
 // 가방에 든 장비 목록 정하기 (부서진 도구는 뺀다)
 function setInvItems(list) {
   invItems = list.filter((t) => !toolBroken(TOOLS[t]) && EQUIPMENT[TOOLS[t]]); // 아직 모형이 없는 도구(다른 갈래 2차 무기)는 숨긴다
-  if (local.equip && !invItems.includes(local.equip)) equipTool(0);
+  if (!local.equip || !invItems.includes(local.equip)) equipTool(myWeapon()); // 들 것이 없어졌거나 맨손이면 무기를
 }
 // 생활 도구를 한 번 썼다: 닳게 하고, 다 닳으면 부서진다 (낚싯대는 그 낚시를 마친 뒤에 부서진다)
 function wearTool(name) {
@@ -2731,11 +2730,25 @@ if (!store.get(localStorage, 'daggerGiven')) {
 // 생활 도구(도끼·낚싯대)는 따로 생활 도구 칸에 있고, 퀵슬롯(1~4)에는 무기만 넣는다
 const LIFE_ITEMS = [TOOLS.indexOf('axe'), TOOLS.indexOf('pickaxe'), TOOLS.indexOf('rod'), TOOLS.indexOf('net'), TOOLS.indexOf('shovel'), TOOLS.indexOf('can'), TOOLS.indexOf('slingshot')];
 const isLifeItem = (t) => LIFE_ITEMS.includes(t);
+// 생활 도구 칸 (장비 창 오른쪽): 칸마다 생활 도구 번호 또는 null. 넣은 것만 아래 생활 도구 줄·R 에 나오고 가방 칸을 차지하지 않는다
+const LIFE_SLOTS = 8;
+const lifeQuick = (() => {
+  try {
+    const v = JSON.parse(store.get(localStorage, 'lifeQuick') ?? 'null');
+    if (Array.isArray(v)) return Array.from({ length: LIFE_SLOTS }, (_, i) => (isLifeItem(v[i]) ? v[i] : null));
+  } catch { /* 저장된 값이 깨졌으면 처음부터 */ }
+  return Array.from({ length: LIFE_SLOTS }, (_, i) => LIFE_ITEMS[i] ?? null); // 처음에는 모두 넣어 둔다 (가진 것만 보인다)
+})();
+const saveLife = () => store.set(localStorage, 'lifeQuick', JSON.stringify(lifeQuick));
+const lifeTools = () => lifeQuick.filter((t) => t !== null && invItems.includes(t));
 const slotItem = (i) => (quick[i] !== null && invItems.includes(quick[i]) && !isLifeItem(quick[i]) ? quick[i] : null); // 가방에 없는 장비·생활 도구는 빈칸으로 본다
 
-function showTool() {
-  const t = TOOLS[local.equip];
-  ui.toolBtn.innerHTML = `${TOOL_ICON[t]}<span>Q 바꾸기</span>`;
+// 평소 손에 드는 무기: 마지막에 든 무기, 없으면 장비 창 무기 칸에서 쓸 수 있는 가장 좋은 것 (없으면 0 = 맨손)
+// 무기를 바꿔 드는 키가 없어서, 생활 도구를 내려놓거나 마을에 들어올 때 이것을 저절로 든다
+let lastWeapon = 0;
+function myWeapon() {
+  const ok = quick.filter((v, i) => slotItem(i) === v && wieldable(v));
+  return ok.includes(lastWeapon) ? lastWeapon : Math.max(0, ...ok); // 뒤 번호일수록 윗단계 무기 (몽둥이 < 1차 < 2차)
 }
 // 생활 버튼: 가까이 있는 생활 대상에 맞춰 무엇을 할지 보여 준다
 let lifeShown = '';
@@ -2777,21 +2790,14 @@ function equipTool(t) {
   if (local.actLeft > 0) return;
   if (!wieldable(t)) { toast(myJob ? `${eun(JOBS[myJob].name)} 몽둥이와 ${WEAPON_NAMES[JOBS[myJob].weapon]}만 쓸 수 있어요` : '지금은 몽둥이만 쓸 수 있어요. Lv 10에 전직하면 새 무기를 써요'); return; }
   local.equip = t;
+  if (!isLifeItem(t) && t) lastWeapon = t;
   holdTool(t);
-  showTool();
   renderQuick();
   renderInv();
 }
-// Q: 맨손과 퀵슬롯에 넣은 무기를 차례로 돌려 든다 (생활 도구를 들고 있었으면 첫 무기부터)
-function nextQuick() {
-  const list = [0, ...quick.map((_, i) => slotItem(i)).filter((t) => t !== null && wieldable(t))];
-  if (list.length === 1) { toast('바꿀 무기가 없어요. 가방(I)에서 무기를 빠른 칸(퀵슬롯)에 넣어 봐요'); return; }
-  const i = list.indexOf(local.equip);
-  equipTool(list[(i + 1) % list.length]);
-}
-// R: 맨손 → 도끼 → 낚싯대 → 맨손 (생활 도구를 든 채 돌아다닐 수 있다)
+// F: 무기 → 도끼 → 낚싯대 → … → 무기 (생활 도구를 든 채 돌아다닐 수 있다)
 function nextLifeTool() {
-  const list = [0, ...LIFE_ITEMS.filter((t) => invItems.includes(t))];
+  const list = [myWeapon(), ...lifeTools()];
   const i = list.indexOf(local.equip);
   equipTool(list[(i + 1) % list.length]);
 }
@@ -2805,44 +2811,31 @@ function durabilityBar(t) {
 const duraText = (t) => (WEAR_TOOLS.includes(TOOLS[t]) ? ` · 남은 횟수 ${local.dura[TOOLS[t]]}/${maxDura(TOOLS[t])}` : '');
 function renderQuick() {
   ui.quick.innerHTML = '';
-  // 왼쪽: 생활 도구 칸 (R) — 누르면 들고, 든 것을 다시 누르면 내려놓는다
+  // 생활 도구 칸 (F) — 누르면 들고, 든 것을 다시 누르면 내려놓고 무기를 든다 (무기 칸은 없다: 장비 창에서)
   const life = document.createElement('div');
   life.className = 'life-group';
-  for (const t of LIFE_ITEMS.filter((x) => invItems.includes(x))) {
+  for (const t of lifeTools()) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = t === local.equip ? 'on' : '';
     b.title = `${toolLabel(TOOLS[t])} (생활 도구)`;
     b.innerHTML = TOOL_ICON[TOOLS[t]] + durabilityBar(t);
     b.title += duraText(t);
-    b.onclick = () => equipTool(t === local.equip ? 0 : t);
+    b.onclick = () => equipTool(t === local.equip ? myWeapon() : t);
     life.appendChild(b);
   }
   const rk = document.createElement('span');
   rk.className = 'quick-key';
-  rk.textContent = 'R';
+  rk.textContent = 'F';
   life.appendChild(rk);
   ui.quick.appendChild(life);
-  // 오른쪽: 무기 퀵슬롯 1~4 (Q)
-  for (let i = 0; i < QUICK_SLOTS; i++) {
-    const t = slotItem(i);
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = t !== null && t === local.equip ? 'on' : t === null ? 'empty' : '';
-    b.title = t === null ? '빈칸이에요. 가방에서 무기를 넣어 봐요' : toolLabel(TOOLS[t]) + duraText(t);
-    b.innerHTML = `<small>${i + 1}</small>${t === null ? '' : TOOL_ICON[TOOLS[t]] + durabilityBar(t)}`
-      + (isBow(t) ? `<em class="ammo${local.arrows ? '' : ' out'}">${local.arrows}</em>` : t === CROSS ? `<em class="ammo${local.bolts ? '' : ' out'}">${local.bolts}</em>` : ''); // 활 칸에는 남은 화살 · 석궁 칸에는 볼트 개수
-    // 든 장비 칸을 다시 누르면 내려놓고 맨손이 된다
-    b.onclick = () => { if (t === null) ui.inv.classList.remove('hidden'); else equipTool(t === local.equip ? 0 : t); };
-    ui.quick.appendChild(b);
+  // 생활 도구 옆: 남은 화살·볼트 (활·석궁이 있거나 남은 것이 있을 때만. 보기만 하는 칸)
+  for (const [show, icon, n, name] of [[invItems.some(isBow) || local.arrows > 0, '➶', local.arrows, '화살'], [invItems.includes(CROSS) || local.bolts > 0, '🔩', local.bolts, '석궁 볼트']]) {
+    if (show) ui.quick.insertAdjacentHTML('beforeend', `<button type="button" class="ammo-cell" title="${name} ×${n}">${icon}<em class="ammo${n ? '' : ' out'}">${n}</em></button>`);
   }
-  const q = document.createElement('span');
-  q.className = 'quick-key';
-  q.textContent = 'Q';
-  ui.quick.appendChild(q);
 }
-// 가방: 위에는 퀵슬롯 4칸, 아래에는 네모 칸마다 물건 하나씩 (아이콘 + 개수)
-// 무기 칸을 누르면 빈 퀵슬롯에 넣고, 이미 넣은 무기를 누르면 뺀다. 무기를 퀵슬롯 칸으로 끌어다 놓아도 된다
+// 가방: 네모 칸마다 물건 하나씩 (아이콘 + 개수)
+// 무기·생활 도구 칸을 누르면 장비 창의 빈칸에 넣는다 (넣은 것은 가방에서 빠진다). 빼기는 장비 창에서
 const INV_COLS = 5;
 const INV_MIN_CELLS = 15; // 물건이 적어도 빈칸을 보여 가방처럼 보이게
 let invInfo = ''; // 마지막으로 누른 칸의 설명 (손가락으로 누를 때도 이름을 볼 수 있게)
@@ -2886,6 +2879,7 @@ function itemIcon(id) {
   return { icon: '📦' };
 }
 function renderInv() {
+  renderEquip(); // 장비 창도 같은 것(가진 도구·방어구·든 무기)을 보여 준다
   const scroll = ui.inv.querySelector('.inv-grid')?.scrollTop ?? 0; // 다시 그려도 보던 자리 그대로
   ui.inv.innerHTML = '<h3>🎒 가방(인벤토리) <small>(I)</small></h3>';
   const cell = (icon, { count, title, cls = '', badge, color } = {}) => {
@@ -2900,65 +2894,6 @@ function renderInv() {
     return b;
   };
 
-  // 퀵슬롯 (1~4): 누르면 뺀다
-  const qTitle = document.createElement('p');
-  qTitle.className = 'inv-label';
-  qTitle.textContent = '빠른 칸(퀵슬롯) · Q로 바꿔 들어요';
-  ui.inv.appendChild(qTitle);
-  const qRow = document.createElement('div');
-  qRow.className = 'inv-quick';
-  for (let i = 0; i < QUICK_SLOTS; i++) {
-    const t = slotItem(i);
-    const b = t === null
-      ? cell('', { cls: 'empty', badge: i + 1, title: '빈칸: 아래 무기를 눌러 넣어요' })
-      : cell(TOOL_ICON[TOOLS[t]], { cls: t === local.equip ? 'on' : '', badge: i + 1, title: `${toolLabel(TOOLS[t])} (눌러서 빼기)` });
-    b.onclick = () => {
-      if (t === null) return;
-      quick[i] = null;
-      if (local.equip === t) equipTool(0);
-      invInfo = `${toolLabel(TOOLS[t])}을(를) 빠른 칸에서 뺐어요`;
-      saveQuick();
-      renderQuick();
-      renderInv();
-    };
-    // 가방의 무기를 끌어다 놓으면 이 칸에 넣는다
-    b.ondragover = (e) => { e.preventDefault(); b.classList.add('drop'); };
-    b.ondragleave = () => b.classList.remove('drop');
-    b.ondrop = (e) => {
-      e.preventDefault();
-      const k = e.dataTransfer.getData('text/plain');
-      const d = k.startsWith('t:') ? Number(k.slice(2)) : NaN;
-      if (invItems.includes(d) && !isLifeItem(d)) setQuickSlot(i, d);
-    };
-    qRow.appendChild(b);
-  }
-  ui.inv.appendChild(qRow);
-
-  // 방어구 (머리·몸·신발): 입은 것을 누르면 벗는다. 가진 방어구는 아래 가방 칸에 있고, 누르면 그 부위에 입는다 (가방 칸을 차지하지 않는다)
-  if (myArmors.length) {
-    const set = armorBonus(myWorn).set;
-    const aTitle = document.createElement('p');
-    aTitle.className = 'inv-label';
-    aTitle.textContent = `방어구 · 눌러서 벗어요${set ? ` · ✨ ${ARMOR_TIERS[set].name} 세트` : ''}`;
-    ui.inv.appendChild(aTitle);
-    const aRow = document.createElement('div');
-    aRow.className = 'inv-quick inv-armor';
-    const by = wornBySlot(myWorn);
-    for (const [slot, s] of Object.entries(ARMOR_SLOTS)) {
-      const a = ARMOR_BY_ID[by[slot]];
-      const b = a
-        ? cell(s.icon, { cls: 'on', badge: s.name, color: ARMOR_TIERS[a.tier].color, title: `${a.name} (눌러서 벗기)` })
-        : cell(s.icon, { cls: 'empty', badge: s.name, title: `${s.name}: 아래 가방의 방어구를 눌러 입어요` });
-      b.onclick = () => {
-        if (!a) { invInfo = `${s.name} 칸이 비었어요. 아래 가방에서 ${s.name} 방어구를 눌러 입어요`; renderInv(); return; }
-        room?.send('wear', a.id);
-        invInfo = `${eul(a.name)} 벗었어요`;
-      };
-      aRow.appendChild(b);
-    }
-    ui.inv.appendChild(aRow);
-  }
-
   // 가방 칸
   const gTitle = document.createElement('p');
   gTitle.className = 'inv-label';
@@ -2969,36 +2904,20 @@ function renderInv() {
   grid.style.gridTemplateColumns = `repeat(${INV_COLS}, 1fr)`;
   const cells = [];
   const add = (key, b) => { b.dataset.key = key; cells.push(b); return b; };
-  // 무기: 퀵슬롯에 넣거나 뺀다
-  for (const t of invItems.filter((x) => !isLifeItem(x))) {
-    const slot = quick.findIndex((v, i) => v === t && slotItem(i) === t);
+  // 장비 창에 안 넣은 무기·생활 도구: 누르면 장비 창의 빈칸에 넣는다 (넣은 것은 가방 칸을 차지하지 않는다)
+  for (const t of invItems.filter((x) => (isLifeItem(x) ? !lifeQuick.includes(x) : !quick.some((v, i) => v === x && slotItem(i) === x)))) {
+    const life = isLifeItem(t);
     const name = toolLabel(TOOLS[t]);
-    const b = cell(TOOL_ICON[TOOLS[t]] + durabilityBar(t), { cls: slot >= 0 ? 'in-quick' : '', badge: slot >= 0 ? slot + 1 : undefined, title: name + duraText(t) });
+    const b = cell(TOOL_ICON[TOOLS[t]] + durabilityBar(t), { cls: life ? 'life' : '', title: name + duraText(t) });
     b.onclick = () => {
-      if (slot >= 0) {
-        quick[slot] = null;
-        if (local.equip === t) equipTool(0);
-        invInfo = `${name}을(를) 빠른 칸에서 뺐어요`;
-      } else {
-        const empty = quick.findIndex((_, i) => slotItem(i) === null);
-        if (empty < 0) { toast('빠른 칸이 꽉 찼어요. 넣어 둔 무기를 눌러 하나 빼 볼까요?'); return; }
-        quick[empty] = t;
-        invInfo = `${name}을(를) 빠른 칸 ${empty + 1}번에 넣었어요`;
-      }
-      saveQuick();
+      const arr = life ? lifeQuick : quick;
+      const empty = arr.findIndex((v) => v === null || !invItems.includes(v));
+      if (empty < 0) { toast('장비 창 칸이 꽉 찼어요. 메뉴 → 장비에서 하나를 눌러 빼 볼까요?'); return; }
+      arr[empty] = t;
+      invInfo = `${name}을(를) 장비 창 ${life ? '생활 도구' : '무기'} 칸에 넣었어요`;
+      (life ? saveLife : saveQuick)();
       renderQuick();
       renderInv();
-    };
-    add(`t:${t}`, b);
-  }
-  // 생활 도구: 누르면 들고, 든 것을 다시 누르면 내려놓는다
-  for (const t of LIFE_ITEMS.filter((x) => invItems.includes(x))) {
-    const name = toolLabel(TOOLS[t]);
-    const dura = duraText(t);
-    const b = cell(TOOL_ICON[TOOLS[t]] + durabilityBar(t), { cls: `life${t === local.equip ? ' on' : ''}`, title: `${name} (생활 도구, R)${dura}` });
-    b.onclick = () => {
-      invInfo = (t === local.equip ? `${name}을(를) 내려놓았어요` : `${name}을(를) 들었어요 (생활 도구는 R로도 들어요)`) + dura;
-      equipTool(t === local.equip ? 0 : t);
     };
     add(`t:${t}`, b);
   }
@@ -3169,7 +3088,7 @@ function renderInv() {
 
   const help = document.createElement('p');
   help.className = 'inv-help inv-info';
-  help.textContent = invInfo || '무기는 누르거나 빠른 칸으로 끌면 넣어져요. 땅으로 끌면 버려요 (Shift+누르기: 여러 개). 모으기: 과일·줍기 X · 물고기·곤충 G · 목재·돌은 도끼·곡괭이로';
+  help.textContent = invInfo || '무기·생활 도구·방어구는 누르면 장비 창(메뉴 → 장비)에 들어가요. 땅으로 끌면 버려요 (Shift+누르기: 여러 개). 모으기: 과일·줍기 X · 물고기·곤충 G · 목재·돌은 도끼·곡괭이로';
   ui.inv.appendChild(help);
 }
 
@@ -3424,9 +3343,9 @@ const skillCool = {}; // 스킬 id → 다시 쓸 수 있기까지 남은 시간
 const knowsSkill = (id) => knowsSkillOf(id, mySkills, myJob, levelOf(myXp).lv, myJ2); // 2차 직업 액티브는 그 2차 직업일 때만
 // 내 직업에게 보이는 스킬 (강타는 전직하면 강베기·관통 화살·명상·올려베기로 바뀐다: shared/world.js skillOf)
 const mySkill = (id) => skillOf(id, myJob, myJ2); // 기사 검을 들면 기사 강베기·회전베기
-// 스킬 칸: A·S·D·F 네 키(화면 버튼도 넷)에 액티브 스킬을 하나씩 넣는다. 스킬 창(K)에서 고르고, 이 기기에 기억한다
-// 처음(고른 적 없음)에는 A 강타 · S 회전베기. 패시브는 칸에 넣지 않아도 배우면 늘 켜진다
-const SLOT_KEYS = ['A', 'S', 'D', 'F'];
+// 스킬 칸: Q·W·E·R 네 키(화면 버튼도 넷)에 액티브 스킬을 하나씩 넣는다. 스킬 창(K)에서 고르고, 이 기기에 기억한다
+// 처음(고른 적 없음)에는 Q 강타 · W 회전베기. 패시브는 칸에 넣지 않아도 배우면 늘 켜진다
+const SLOT_KEYS = ['Q', 'W', 'E', 'R'];
 const slotBtns = SLOT_KEYS.map((k, i) => $id(`slot-btn-${i}`));
 const skillSlots = (() => {
   let v = null;
@@ -3492,7 +3411,11 @@ function useSkill(id) {
   if (!me || !s || s.type !== 'active' || local.hurt > 0) return;
   if (onArena) { toast('🏹 대결장에서는 스킬을 쓸 수 없어요'); return; }
   if (!knowsSkill(id)) { toast(SKILL_QUESTS[id] ? `${eun(s.name)} 아직 배우지 않았어요. 퀘스트(J)를 살펴봐요` : `${eun(s.name)} ${JOBS[s.job].name} Lv ${s.lv}이 되면 저절로 배워요`); return; }
-  const anim = s.weapons[TOOLS[local.tool]];
+  let anim = s.weapons[TOOLS[local.tool]];
+  if (!anim) { // 그 스킬의 무기가 장비 창 무기 칸에 있으면 저절로 바꿔 든다 (무기 바꾸기 키가 없다)
+    const t = quick.find((v, i) => slotItem(i) === v && wieldable(v) && s.weapons[TOOLS[v]]);
+    if (t) { equipTool(t); anim = s.weapons[TOOLS[local.tool]]; }
+  }
   if (!anim) { toast(`${eun(s.name)} ${eul(weaponList(s))} 들어야 쓸 수 있어요`); return; }
   if ((skillCool[id] ?? 0) > 0) { toast(`${s.name}: ${Math.ceil(skillCool[id])}초 뒤에 다시 쓸 수 있어요`); return; }
   const bow = anim === ANIM.STRIKE_BOW || anim === ANIM.VOLLEY || anim === ANIM.CHARGE;
@@ -3607,6 +3530,7 @@ function toggleSkillPanel() {
   skillTab = myJ2 ? 'j2' : myJob ? 'j1' : 'adv'; // 열 때는 지금 단계 탭부터
   infoPanel.classList.add('hidden');
   questPanel.classList.add('hidden');
+  equipPanel.classList.add('hidden');
   renderSkills();
 }
 function renderSkills() {
@@ -3632,7 +3556,7 @@ function renderSkills() {
       ? s.power == null && s.dur ? `<span>마나 ${s.mp}</span><span>다시 쓰기까지 ${s.cool}초</span><span>${s.dur}초 동안</span><span>${weaponList(s)}</span>`
       : `<span>마나 ${s.mp}</span><span>다시 쓰기까지 ${s.cool}초</span><span>${id === 'strike' && myJob === 'mage' ? `마나 차는 빠르기 ${s.meditate}배 → 오래 모으면 ${s.meditateMax}배` : `피해 ${s.power}배${s.hits ? ` × ${s.hits}번` : ''}${s.splash ? ` · 둘레 ${s.splash}배` : ''}`}</span><span>${weaponList(s)}</span>${id === 'strike' && myJob === 'mage' ? '' : `<span>${ELEMENTS[s.el ?? 'neutral'].icon} ${ELEMENTS[s.el ?? 'neutral'].name}</span>`}`
       : `<span>${s.effect}</span>`;
-    // 배운 액티브 스킬: 넣을 키(A·S·D·F)를 고르는 단추 (누른 칸에 넣고, 또 누르면 뺀다)
+    // 배운 액티브 스킬: 넣을 키(Q·W·E·R)를 고르는 단추 (누른 칸에 넣고, 또 누르면 뺀다)
     const k = s.type === 'active' ? slotKey(id) : null;
     const slots = on && s.type === 'active'
       ? `<div class="skill-slots"><span>단축키</span>${SLOT_KEYS.map((key, i) => `<button type="button" data-slot="${i}" data-skill="${id}" class="${skillSlots[i] === id ? 'on' : ''}" title="${skillSlots[i] && skillSlots[i] !== id ? `지금은 ${mySkill(skillSlots[i]).name}` : ''}">${key}</button>`).join('')}</div>` : '';
@@ -3644,7 +3568,7 @@ function renderSkills() {
   // 탭: 모험가(직업 없는 스킬) · 1차 직업 · 2차 직업
   const tabs = { adv: '모험가', j1: myJob ? JOBS[myJob].name : '1차 직업', j2: myJ2 ? JOB2[myJ2].name : '2차 직업' };
   const tabOf = (k) => SKILLS[k].j2 ? 'j2' : SKILLS[k].job ? 'j1' : 'adv';
-  skillPanel.innerHTML = `<h3>⚡ 스킬 <small>(K)</small></h3><div class="shop-tabs">${Object.entries(tabs).map(([t, name]) => `<button type="button" data-skill-tab="${t}" class="${skillTab === t ? 'on' : ''}">${name}</button>`).join('')}</div><p class="inv-help">액티브 스킬은 A·S·D·F 키에 넣어 써요. 패시브는 배우면 늘 켜져요 (사냥개는 켜고 끌 수 있어요).</p>${Object.entries(SKILL_TYPES).map(([type, label]) => {
+  skillPanel.innerHTML = `<h3>⚡ 스킬 <small>(K)</small></h3><div class="shop-tabs">${Object.entries(tabs).map(([t, name]) => `<button type="button" data-skill-tab="${t}" class="${skillTab === t ? 'on' : ''}">${name}</button>`).join('')}</div><p class="inv-help">액티브 스킬은 Q·W·E·R 키에 넣어 써요. 패시브는 배우면 늘 켜져요 (사냥개는 켜고 끌 수 있어요).</p>${Object.entries(SKILL_TYPES).map(([type, label]) => {
     // 직업 스킬(패시브·회전베기)은 전직했으면 내 직업 것만, 모험가면 네 직업 것을 모두 미리 보여 준다 (강타는 늘: 전직했으면 직업 강타로)
     const list = Object.keys(SKILLS).filter((k) => tabOf(k) === skillTab && SKILLS[k].type === type && (SKILLS[k].job === '' || !myJob || SKILLS[k].job === myJob)
       && (!SKILLS[k].j2 || (myJ2 ? SKILLS[k].j2 === myJ2 : job2Options(myJob).includes(SKILLS[k].j2)))); // 2차 액티브: 내 2차 직업 것만 (아직이면 고를 수 있는 갈래 것)
@@ -3685,11 +3609,68 @@ skillPanel.addEventListener('click', (e) => {
 });
 
 // ── 퀘스트 창 (J): 튜토리얼 · 강타 스킬 퀘스트 · 전직 퀘스트를 따로 보여 준다 ──
+// 장비 창 (메뉴 → 장비): 왼쪽 무기 퀵슬롯 4칸 · 가운데 방어구 세 부위 · 오른쪽 생활 도구 칸. 칸을 누르면 빼서 가방으로, 넣기는 가방에서 누르거나 끌어다 놓기
+const equipPanel = $id('equip-panel');
+const EQUIP_SLOTS = { w: [quick, saveQuick], l: [lifeQuick, saveLife] };
+function toggleEquipPanel() {
+  equipPanel.classList.toggle('hidden');
+  for (const p of [infoPanel, skillPanel, questPanel]) p.classList.add('hidden'); // 같은 자리에 열려서 하나만
+  renderEquip();
+}
+function renderEquip() {
+  if (equipPanel.classList.contains('hidden')) return;
+  const cell = (act, icon, { cls = '', badge = '', color = '', title = '' } = {}) => `<button type="button" class="inv-cell ${cls}" data-eq="${act}" title="${title}"><i>${icon}</i>${badge ? `<small>${badge}</small>` : ''}${color ? `<b style="background:${color}"></b>` : ''}</button>`;
+  const tools = (kind, arr, what) => arr.map((t, i) => (t !== null && invItems.includes(t)
+    ? cell(`${kind}:${i}`, TOOL_ICON[TOOLS[t]] + durabilityBar(t), { cls: t === local.equip ? 'on' : '', badge: kind === 'w' ? i + 1 : '', title: `${toolLabel(TOOLS[t])}${duraText(t)} (${kind === 'w' && t !== local.equip ? '눌러서 들기' : '눌러서 가방으로'})` })
+    : cell(`${kind}:${i}`, '', { cls: 'empty', badge: kind === 'w' ? i + 1 : '', title: `빈칸: 가방(I)에서 ${what} 눌러 넣어요` }))).join('');
+  const by = wornBySlot(myWorn);
+  const set = armorBonus(myWorn).set;
+  equipPanel.innerHTML = `<h3>🛡️ 장비</h3><div class="equip-grid">
+    <div><p class="inv-label">무기</p><div class="equip-col">${tools('w', quick, '무기를')}</div></div>
+    <div><p class="inv-label">방어구</p><div class="equip-col inv-armor">${Object.entries(ARMOR_SLOTS).map(([slot, s]) => {
+    const a = ARMOR_BY_ID[by[slot]];
+    return a ? cell(`a:${a.id}`, s.icon, { cls: 'on', badge: s.name, color: ARMOR_TIERS[a.tier].color, title: `${a.name}: ${armorText(a)} (눌러서 벗기)` }) : cell('', s.icon, { cls: 'empty', badge: s.name, title: `${s.name}: 가방(I)에서 방어구를 눌러 입어요` });
+  }).join('')}</div></div>
+    <div class="equip-life"><p class="inv-label">생활 도구 · F</p><div class="equip-col">${tools('l', lifeQuick, '생활 도구를')}</div></div>
+  </div><p class="inv-help">${set ? `✨ ${ARMOR_TIERS[set].name} 세트 효과: ${armorText(ARMOR_TIERS[set].set)}<br>` : ''}무기는 누르면 들고, 든 무기를 또 누르면 가방으로 가요. 생활 도구·방어구는 누르면 가방으로. 넣을 때는 가방(I)에서 눌러요</p>`;
+}
+equipPanel.addEventListener('click', (e) => {
+  const [kind, id] = (e.target.closest('[data-eq]')?.dataset.eq ?? '').split(':');
+  if (kind === 'a') { room?.send('wear', id); return; } // 서버가 벗기고 'aw' 로 돌아와 다시 그린다
+  if (!EQUIP_SLOTS[kind]) return;
+  const [arr, save] = EQUIP_SLOTS[kind];
+  const t = arr[id];
+  if (t === null || !invItems.includes(t)) { ui.inv.classList.remove('hidden'); return; } // 빈칸: 넣을 것을 고르게 가방을 연다
+  if (kind === 'w' && t !== local.equip) { equipTool(t); return; } // 무기: 누르면 든다 (든 무기를 또 누르면 뺀다)
+  arr[id] = null;
+  if (local.equip === t) equipTool(myWeapon());
+  save();
+  renderQuick();
+  renderInv();
+});
+// 가방 칸(무기·생활 도구·방어구)을 끌어다 놓으면 그 칸에 넣는다
+equipPanel.addEventListener('dragover', (e) => e.preventDefault());
+equipPanel.addEventListener('drop', (e) => {
+  e.preventDefault();
+  const k = e.dataTransfer.getData('text/plain');
+  if (k.startsWith('ar:') && myArmors.includes(k.slice(3))) { room?.send('wear', k.slice(3)); return; }
+  const t = k.startsWith('t:') ? Number(k.slice(2)) : NaN;
+  const [kind, i] = (e.target.closest('[data-eq]')?.dataset.eq ?? '').split(':');
+  if (!invItems.includes(t) || kind !== (isLifeItem(t) ? 'l' : 'w')) return;
+  if (kind === 'w') { setQuickSlot(Number(i), t); return; }
+  lifeQuick[i] = t; // 있던 도구는 가방으로 돌아간다
+  saveLife();
+  renderQuick();
+  renderInv();
+});
+$id('equip-btn').addEventListener('click', toggleEquipPanel);
+
 const questPanel = $id('quest-panel');
 function toggleQuestPanel() {
   questPanel.classList.toggle('hidden');
   infoPanel.classList.add('hidden'); // 내 정보·스킬·퀘스트 창은 같은 자리에 열려서 하나만
   skillPanel.classList.add('hidden');
+  equipPanel.classList.add('hidden');
   if (!questPanel.classList.contains('hidden')) { room?.send('daily'); tutFlags.questWin = true; renderTut(); } // 날이 바뀌었으면 새 퀘스트 · 튜토리얼 '퀘스트 창 열어 보기'
   renderQuests();
 }
@@ -4294,7 +4275,6 @@ function updateShows(dt) {
     if (s.t > 2.25) { scene.remove(s.mesh); shows.splice(i, 1); }
   }
 }
-showTool();
 renderQuick();
 renderInv();
 
@@ -4848,7 +4828,7 @@ if (chatBox.classList.contains('min')) $id('chat-min').textContent = '＋';
 $id('unstuck-btn').addEventListener('click', () => room?.send('unstuck')); // 끼임 탈출 (서버가 빈 자리를 찾아 'fix'로 옮겨 줌)
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    const panels = [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, $id('look-panel'), $id('party-panel')];
+    const panels = [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, equipPanel, $id('look-panel'), $id('party-panel')];
     const anyOpen = panels.some((p) => !p.classList.contains('hidden')) || (tossBox && !tossBox.classList.contains('hidden')) || buildOpen || local.fitting || clothOpen;
     for (const p of panels) p.classList.add('hidden'); if (local.sitting?.chair !== undefined) standUp(); if (local.fitting) endFitting(); else if (clothOpen) openCloth(null); closeBuild(); tossBox?.classList.add('hidden');
     if (onDungeon && !anyOpen && !(e.target instanceof HTMLInputElement)) dungeon.toggleMenu(); // 던전: 열린 창이 없으면 던전 메뉴 (던전 나가기)
@@ -4915,7 +4895,7 @@ ui.inv.addEventListener('click', (e) => {
 // 펼치는 칸(우리반 진행상황·조작키)의 ✕: 접는다
 for (const b of document.querySelectorAll('details > .win-x')) b.addEventListener('click', () => { b.parentNode.open = false; });
 // 창마다 오른쪽 위 ✕ 닫기 버튼. 창 내용을 innerHTML 로 다시 그리면 버튼이 지워지므로 그때마다 다시 붙인다
-for (const [panel, close] of [[ui.inv], [dexPanel], [infoPanel], [skillPanel], [questPanel], [$id('look-panel')], [$id('party-panel')], [buildPanel, closeBuild], [shopPanel, closeShop]]) {
+for (const [panel, close] of [[ui.inv], [dexPanel], [infoPanel], [skillPanel], [questPanel], [equipPanel], [$id('look-panel')], [$id('party-panel')], [buildPanel, closeBuild], [shopPanel, closeShop]]) {
   const x = document.createElement('button');
   x.type = 'button';
   x.className = 'win-x';
@@ -4986,7 +4966,7 @@ function makeDraggable(panel, { fixed = false } = {}) {
   addEventListener('pointerup', end);
   addEventListener('pointercancel', end);
 }
-for (const panel of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, $id('look-panel'), $id('salon-panel'), $id('cloth-panel'), $id('build-panel'), $id('party-panel'), $id('party-hud')]) makeDraggable(panel);
+for (const panel of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, equipPanel, $id('look-panel'), $id('salon-panel'), $id('cloth-panel'), $id('build-panel'), $id('party-panel'), $id('party-hud')]) makeDraggable(panel);
 for (const panel of [$id('progress-list'), $id('keys-list')]) makeDraggable(panel, { fixed: true });
 addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.isComposing || document.activeElement === chatInput) return;
@@ -5002,7 +4982,8 @@ const input = createInput({
     if (!name) return;
     if (name === 'menu') { if (onArena) openFpsMenu('main'); return; } // 대결장 메뉴 버튼 (Esc 와 같음)
     if (name === 'crouch') return; // 대결장 앉기: 누르고 있는 동안 (updateMe 가 본다)
-    if (/^skill[1-4]$/.test(name)) { useSlot(Number(name[5]) - 1); return; } // A·S·D·F: 스킬 칸
+    if (onArena && name === 'skill4') { duelReload(); return; } // 대결장: R 은 화살 채우기
+    if (/^skill[1-4]$/.test(name)) { useSlot(Number(name[5]) - 1); return; } // Q·W·E·R: 스킬 칸
     if (name === 'skills') { toggleSkillPanel(); return; } // K: 스킬 창
     if (name === 'quests') { toggleQuestPanel(); return; } // J: 퀘스트 창
     if (name === 'map') { minimap.toggleBig(); return; } // M: 큰 지도 (작은 지도를 눌러도 열림)
@@ -5052,9 +5033,7 @@ const input = createInput({
       me.setPose(me.x, me.z, local.dodgeRot);
     }
     else if (EMOTES[name] !== undefined) startAct(EMOTES[name]);
-    else if (name === 'tool') {
-      nextQuick();
-    } else if (name === 'lifeTool') {
+    else if (name === 'lifeTool') {
       if (onArena) { duelReload(); return; } // 대결장: R 은 화살 채우기
       if (local.fishing) stopFishing();
       nextLifeTool();
@@ -5067,6 +5046,7 @@ const input = createInput({
       infoDetail = false; // 열 때마다 간단히부터
       skillPanel.classList.add('hidden'); // 내 정보와 스킬 창은 같은 자리에 열려서 하나만
       questPanel.classList.add('hidden');
+      equipPanel.classList.add('hidden');
       renderInfo();
     } else if (name === 'dex') {
       renderDex();
@@ -5912,7 +5892,7 @@ function attach(r) {
         if (prev !== undefined) for (const a2 of job2Actives(v)) if (!skillSlots.includes(a2)) { const e = [2, 3, 1, 0].find((i) => !skillSlots[i]); if (e !== undefined) { skillSlots[e] = a2; saveSlots(); } }
         renderInfo();
         renderQuests();
-        if (!wieldable(local.equip)) equipTool(0); // 2차 전직을 지워 못 쓰게 된 2차 무기는 내려놓는다
+        if (!wieldable(local.equip) || !local.equip) equipTool(myWeapon()); // 2차 전직을 지워 못 쓰게 된 2차 무기는 내려놓는다
         // 막 2차 직업이 됐다: 2차 무기를 빈 빠른 칸(없으면 1차 무기 칸)에 넣고 바로 든다. 같은 소식의 own 이 들어온 뒤에 (setTimeout)
         const tool = prev !== undefined && JOB2[v]?.tool ? TOOLS.indexOf(JOB2[v].tool) : -1;
         if (tool > 0) setTimeout(() => {
@@ -5927,10 +5907,10 @@ function attach(r) {
         myJob = v ?? '';
         renderWho();
         renderTut(); // 메인 퀘스트 Lv10 장 (전직을 마쳐야 열림)
-        if (!slotsChosen) skillSlots[1] = jobActive(myJob); // 칸을 고른 적 없으면 S 는 직업 스킬
+        if (!slotsChosen) skillSlots[1] = jobActive(myJob); // 칸을 고른 적 없으면 W 는 직업 스킬
         calcAb();
         renderInfo();
-        if (!wieldable(local.equip)) equipTool(0); // 직업을 바꿔 못 쓰게 된 무기는 내려놓는다
+        if (!wieldable(local.equip) || !local.equip) equipTool(myWeapon()); // 직업을 바꿔 못 쓰게 된 무기는 내려놓는다
         renderShop(); // 작업대: 전직하면 직업 무기를 만들 수 있다
         showCombatBtns();
         renderTut();
@@ -6414,10 +6394,10 @@ function attach(r) {
     if (rc && WEAR_TOOLS.includes(rc.tool)) { local.dura[rc.tool] = TOOL_DURABILITY[rc.tool]; saveDura(); } // 새 도구는 새것
     if (rc?.up === ZAP_UP) { toast(`⚡ ${eul(rc.name)} 달았어요! 이제 내 무기 공격이 전기 속성이에요`); return; }
     if (rc?.up && STONE_UP[rc.up].dura) { local.dura[rc.up] = STONE_UP[rc.up].dura; saveDura(); } // 새 돌 도구도 새것
-    if (rc?.up) { toast(`🪨 ${eul(rc.name)} 만들었어요! ${STONE_UP[rc.up].atk ? `손에 든 무기가 돌 무기로 바뀌었어요. 공격력 +${STONE_UP[rc.up].atk}` : 'R로 들고 G로 써요'}`); return; }
+    if (rc?.up) { toast(`🪨 ${eul(rc.name)} 만들었어요! ${STONE_UP[rc.up].atk ? `손에 든 무기가 돌 무기로 바뀌었어요. 공격력 +${STONE_UP[rc.up].atk}` : 'F로 들고 G로 써요'}`); return; }
     if (rc?.pharm) { toast(`🧪 ${eul(rc.name)} ${rc.n > 1 ? `${rc.n}병 ` : ''}달였어요! 가방(I)에서 눌러 마셔요`); return; }
     if (rc?.stock) { toast(`🔨 ${eul(rc.name)} 만들었어요! 가방(I)에서 눌러 써요`); return; }
-    if (rc) toast(`🔨 ${eul(rc.name)} 만들었어요! ${isLifeItem(TOOLS.indexOf(rc.tool)) ? 'R로 들고 G로 써요' : '가방(I)에서 빠른 칸에 넣고 Q로 들어요'}`);
+    if (rc) toast(`🔨 ${eul(rc.name)} 만들었어요! ${isLifeItem(TOOLS.indexOf(rc.tool)) ? 'F로 들고 G로 써요' : '가방(I)에서 눌러 장비 창에 넣어요'}`);
   });
   r.onMessage('repaired', (tool) => {
     if (!WEAR_TOOLS.includes(tool)) return;
@@ -6430,7 +6410,7 @@ function attach(r) {
   r.onMessage('bought', ([id, n]) => {
     const g = GOOD_BY_ID[id];
     if (g?.tool && WEAR_TOOLS.includes(g.tool)) { local.dura[g.tool] = TOOL_DURABILITY[g.tool]; saveDura(); } // 새 도구는 새것
-    toast(g?.tool ? `🎉 ${eul(g.name)} 샀어요! ${isLifeItem(TOOLS.indexOf(g.tool)) ? 'R로 들고 G로 써 보세요' : '가방(I)에서 빠른 칸에 넣어 봐요'}` : `🌱 ${g?.name ?? id} ${n}개를 샀어요`);
+    toast(g?.tool ? `🎉 ${eul(g.name)} 샀어요! ${isLifeItem(TOOLS.indexOf(g.tool)) ? 'F로 들고 G로 써 보세요' : '가방(I)에서 눌러 장비 창에 넣어 봐요'}` : `🌱 ${g?.name ?? id} ${n}개를 샀어요`);
   });
   r.onMessage('homes', ({ mine, hq, list }) => {
     myLot = mine;
@@ -6683,6 +6663,7 @@ function enterGame() {
   $id('info-btn').classList.remove('hidden');
   $id('skills-btn').classList.remove('hidden');
   $id('quest-btn').classList.remove('hidden');
+  $id('equip-btn').classList.remove('hidden');
   $id('party-btn').classList.remove('hidden');
   $id('chat').classList.remove('hidden');
   $id('unstuck-btn').classList.remove('hidden');
