@@ -232,6 +232,11 @@ button, input, textarea, select { font-family: inherit; }
 /* 들판 던전: 화면 위 가운데 지금 구역 · 남은 몬스터 (client/src/dungeon.js) */
 #dgHud { position: fixed; left: 50%; top: max(12px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 4; pointer-events: none;
   background: rgba(48, 74, 40, 0.88); color: #f4f9e6; padding: 6px 16px; border-radius: 999px; box-shadow: var(--shadow); font-weight: 700; font-size: 15px; white-space: nowrap; }
+/* 좁은 화면(태블릿 세로 등): 맨 윗줄에서는 날씨·접속 칩에 가려서, 칩 아랫줄의 내 상태 창과 메뉴 단추 사이로 내리고 퀘스트 카드는 그만큼 민다 */
+@media (min-width: 601px) and (max-width: 1130px) {
+  #dgHud { left: 250px; right: 96px; top: 56px; transform: none; white-space: normal; text-align: center; border-radius: 16px; }
+  body:has(#dgHud:not(.hidden)) #tutorial { top: 118px; }
+}
 #dgHud b { color: #ffd96a; font-size: 17px; }
 #dgHud i { font-style: normal; background: rgba(255,255,255,0.16); border-radius: 999px; padding: 1px 8px; margin-right: 6px; }
 /* 들판 던전 난이도 고르기 창 (들판 포탈 앞) */
