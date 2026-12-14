@@ -385,6 +385,12 @@ function hullGeometry(geo) {
     if (geo.index) g.setIndex(geo.index);
     const h = weld(g); // mergeVertices 와 같은 결과, 6배 빠름 (소품 수백 개의 껍질을 만드느라 들어올 때 느렸다)
     h.computeVertexNormals();
+    // geo.userData.hullKeep(x, y, z): false 인 꼭짓점은 부풀리지 않는다 (다른 몸에 박힌 밑동 둘레에 선이 생기지 않게. 셰이더가 법선 0 은 제자리에 둠)
+    const keep = geo.userData.hullKeep;
+    if (keep) {
+      const p = h.attributes.position, n = h.attributes.normal;
+      for (let k = 0; k < p.count; k++) if (!keep(p.getX(k), p.getY(k), p.getZ(k))) n.setXYZ(k, 0, 0, 0);
+    }
     hullCache.set(geo, h);
   }
   return hullCache.get(geo);
