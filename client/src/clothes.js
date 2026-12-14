@@ -419,11 +419,12 @@ export function createClothesView(scene) {
       shown = !!v;
     },
     // x, z: 내 자리 (가장 가까운 마네킹 하나만 이름표). update(0): 그리기 준비만 하고 몸은 그대로 (숨 쉬기·까딱 없이)
-    update(x, z) {
+    // quiet: 이름표를 다 숨긴다 (소품샵 얼굴 시점: 뒤 마네킹 이름표가 얼굴 위로 뜨지 않게)
+    update(x, z, quiet = false) {
       if (job) for (const until = performance.now() + 8; !job.next().done || (job = null);) if (performance.now() > until) break; // 한 장면에 8ms 까지
       let near = null, nd = 2.2;
       for (const d of dolls) { d.char?.update(0); const k = Math.hypot(d.obj.position.x - x, d.obj.position.z - z); if (k < nd) { nd = k; near = d; } }
-      for (const d of dolls) d.label.visible = d === near;
+      for (const d of dolls) d.label.visible = !quiet && d === near;
     },
     idAt: (i) => stock[i] ?? null,
     // 피팅룸 커튼 닫기 · 걷기
@@ -434,10 +435,10 @@ export function createClothesView(scene) {
 // ── 옷 창 ──
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const dot = (c) => {
-  const col = c.look.top ?? c.look.bottomColor ?? c.look.shoes ?? c.look.hatColor ?? c.look.tights ?? c.look.plaid?.[0] ?? c.look.hairAccColor ?? c.look.lensColor ?? c.look.glassesColor ?? null;
+  const col = c.look.top ?? c.look.bottomColor ?? c.look.shoes ?? c.look.hatColor ?? c.look.tights ?? c.look.plaid?.[0] ?? c.look.hairAccColor ?? c.look.umbrellaColor ?? c.look.lensColor ?? c.look.glassesColor ?? null;
   return col ? `<span class="salon-dot" style="background:${esc(col)}"></span>` : '';
 };
-const ICON = { top: '👕', bottom: '👖', legs: '🧦', shoes: '👟', hat: '🧢', waist: '🧣', glasses: '👓', hairAcc: '🎀', backpack: '🎒', crown: '👑' };
+const ICON = { top: '👕', bottom: '👖', legs: '🧦', shoes: '👟', hat: '🧢', waist: '🧣', glasses: '👓', hairAcc: '🎀', umbrella: '☂️', backpack: '🎒', crown: '👑' };
 const row = (c, buttons) => `<div class="cloth-row"><span>${ICON[c.slot]} ${dot(c)} <b>${esc(c.name)}</b> <small>${fmtC(c.price)}</small></span><span class="btns">${buttons}</span></div>`;
 
 // 마네킹 앞 (X): 그 옷 하나 · 사기 (피팅룸에서 입어 볼 수 있다고 알려 줌)
@@ -474,9 +475,10 @@ const ACC_KINDS = [
   ['선글라스', (c) => c.slot === 'glasses' && !!c.look.lensColor],
   ['머리핀 · 리본', (c) => c.slot === 'hairAcc' && !c.look.hairAcc.includes('band')],
   ['머리띠', (c) => c.slot === 'hairAcc' && c.look.hairAcc.includes('band')],
+  ['우산', (c) => c.slot === 'umbrella'],
 ];
 export function renderAccShop(el, { own, money, trying, send, setTrying }) {
-  let h = '<h3>소품샵</h3><p class="inv-help">눌러서 써 볼 수 있어요.<br>사면 바로 하고, 집 <b>옷장</b>에서 바꿔요.<br>모자를 쓰면 머리 소품은 가려져요.</p>';
+  let h = '<h3>소품샵</h3><p class="inv-help">눌러서 써 볼 수 있어요.<br>사면 바로 하고, 집 <b>옷장</b>에서 바꿔요.<br>모자를 쓰면 머리 소품은 가려져요.<br>우산은 비나 눈이 오는 바깥에서 펴요.</p>';
   for (const [title, is] of ACC_KINDS) {
     h += `<p class="cloth-slot">${title}</p>`;
     for (const c of ACC_ITEMS.filter(is)) {

@@ -1521,6 +1521,172 @@ function accFrame(at, phi, th, lift = 0) {
   g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(dx, y, n));
   return g;
 }
+// ───────────── 우산 (o.umbrella · o.umbrellaColor · o.umbrellaAccent, 옷가게 소품샵 shared/clothes.js) ─────────────
+// 비·눈이 오는 바깥에서 왼손으로 머리 위에 펼쳐 든다 (update 가 손 위치에 맞춰 세운다). 원점 = 손으로 쥐는 곳, 위가 +y
+// ribs: 살 개수 · T: 덮개가 내려오는 각 (클수록 깊은 돔) · R: 덮개 반지름 · sag: 살 사이가 오목한 정도 · edge: 가장자리 모양
+export const UMBRELLAS = {
+  basic: { label: '장우산', ribs: 8 },
+  stripe: { label: '줄무늬 우산', ribs: 8, panels: 'stripe' },
+  rainbow: { label: '무지개 우산', ribs: 8, panels: 'rainbow' },
+  dot: { label: '물방울 우산', ribs: 8, dots: true },
+  frill: { label: '프릴 우산', ribs: 8, frill: true },
+  clear: { label: '투명 비닐 우산', ribs: 8, T: 1.25, clear: true },
+  lace: { label: '레이스 양산', ribs: 12, T: 0.85, R: 0.43, frill: true, sag: 0.02 },
+  flower: { label: '꽃잎 우산', ribs: 6, edge: 'petal', top: 'flower' },
+  star: { label: '별 우산', ribs: 5, edge: 'star', sag: 0.1 },
+  frog: { label: '개구리 우산', ribs: 8, top: 'frog' },
+  cat: { label: '고양이 우산', ribs: 8, top: 'cat' },
+  bear: { label: '곰돌이 우산', ribs: 8, top: 'bear' },
+};
+const RAINBOW = ['#ef6a6a', '#f4a259', '#f6d55c', '#8fd16f', '#6cc3ef', '#6f8fe0', '#a98be0', '#f28ab8'];
+export const UMB_SHAFT = 0.74; // 손에서 덮개 꼭대기까지
+const UMB_ACTS = new Set(['idle', 'walk', 'run', 'crouch', 'crouchWalk']); // 우산을 펴 드는 동작 (그 밖의 동작은 접어 둔다)
+const UMB_ARM = { 'shoulderL.rx': -0.2, 'shoulderL.ry': 0, 'shoulderL.rz': 1.5, 'elbowL.rx': -0.8, 'handL.rx': 0 }; // 왼팔을 옆으로 들어 귀 바깥에서 우산대를 쥔다 (가슴 앞에서 쥐면 대가 얼굴을 뚫고 지나간다)
+const umbHand = V(), umbHead = V(), umbAxis = V(), UP = V(0, 1, 0);
+// 손에 쥔 자리에서 위로 세운다: 대는 머리 옆(귀 바깥)을 지나고, 덮개는 머리 위를 덮게 안쪽으로 살짝 기울인다 (몸이 어떻게 움직여도 덮개는 위를 본다)
+function placeUmbrella(rig, on) {
+  const u = rig.umbrella;
+  u.visible = on;
+  if (!on) return;
+  rig.leftSocket.updateWorldMatrix(true, false);
+  rig.head.updateWorldMatrix(false, false);
+  rig.root.worldToLocal(rig.leftSocket.getWorldPosition(umbHand));
+  rig.root.worldToLocal(rig.head.getWorldPosition(umbHead));
+  umbAxis.copy(umbHead).add(V(0.18, 0.8, 0)).sub(umbHand).normalize(); // 머리 가운데보다 왼쪽 위를 겨눈다
+  if (umbAxis.y < 0.75) umbAxis.setY(0.75).normalize(); // 너무 눕지 않게
+  u.position.copy(umbHand);
+  u.quaternion.setFromUnitVectors(UP, umbAxis);
+}
+function buildUmbrella(root, o) {
+  const U = UMBRELLAS[o.umbrella];
+  const N = U.ribs, T = U.T ?? 1.05, R = U.R ?? 0.44, sag = U.sag ?? 0.05;
+  const base = new THREE.Color(o.umbrellaColor ?? '#7ac8ff'), acc = new THREE.Color(o.umbrellaAccent ?? '#fffaf2');
+  const g = new THREE.Group();
+  g.name = '우산';
+  // 덮개 위 한 점: k = 몇 번째 살 사이 (소수), v = 꼭대기 0 ~ 가장자리 1. 덮개 꼭대기가 원점 위 UMB_SHAFT
+  const tMax = (k) => {
+    const f = k - Math.floor(k); // 살 사이에서 어디쯤 (0·1 = 살)
+    if (U.edge === 'petal') return T * (0.8 + 0.2 * Math.sin(PI * f) ** 0.6);
+    if (U.edge === 'star') return T * (1.12 - 0.4 * Math.sin(PI * f) ** 0.8);
+    return T * (1 - 0.06 * Math.sin(PI * f)); // 살 끝이 조금 더 내려온다 (가장자리가 물결)
+  };
+  const at = (k, v, out = V()) => {
+    const a = (k / N) * PI * 2, f = k - Math.floor(k);
+    const t = v * tMax(k), r = R * (1 - sag * Math.sin(PI * f) * v);
+    return out.set(Math.sin(t) * Math.cos(a) * r, UMB_SHAFT - R * (1 - Math.cos(t)) * 0.95, Math.sin(t) * Math.sin(a) * r);
+  };
+  const panelColor = (i) => U.panels === 'rainbow' ? new THREE.Color(RAINBOW[i % RAINBOW.length]) : U.panels === 'stripe' && i % 2 ? acc : base;
+  const pos = [], col = [], idx = [];
+  const A = 10, B = 12;
+  for (let i = 0; i < N; i++) {
+    const c = panelColor(i), o0 = pos.length / 3;
+    for (let b = 0; b <= B; b++) for (let a = 0; a <= A; a++) {
+      const p = at(i + a / A, b / B);
+      pos.push(p.x, p.y, p.z);
+      col.push(c.r, c.g, c.b);
+    }
+    for (let b = 0; b < B; b++) for (let a = 0; a < A; a++) {
+      const q = o0 + b * (A + 1) + a;
+      idx.push(q, q + A + 1, q + 1, q + 1, q + A + 1, q + A + 2);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const canopy = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: U.clear ? 0.15 : 0.55, side: THREE.DoubleSide, transparent: !!U.clear, opacity: U.clear ? 0.42 : 1, depthWrite: !U.clear });
+  const cm = mesh(geo, canopy, g, '우산덮개');
+  if (U.clear) { cm.userData.noOutline = true; cm.castShadow = false; }
+  const dark = new THREE.MeshStandardMaterial({ color: U.clear ? '#f4f6f8' : '#5a4a42', roughness: 0.5 });
+  const accMat = new THREE.MeshStandardMaterial({ color: acc, roughness: 0.5 });
+  // 살 끝 꼭지 · 투명 우산은 살이 비쳐 보인다
+  for (let i = 0; i < N; i++) {
+    mesh(new THREE.SphereGeometry(0.011, 8, 6), U.clear ? dark : accMat, g, '살끝').position.copy(at(i, 1));
+    if (U.clear) {
+      const pts = Array.from({ length: 9 }, (_, j) => at(i, j / 8).multiplyScalar(0.995).setY(at(i, j / 8).y - 0.003));
+      mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, 0.0035, 5), dark, g, '우산살').userData.noOutline = true;
+    }
+  }
+  // 물방울: 살 사이마다 큰 점 하나 + 가장자리 쪽 작은 점
+  if (U.dots) {
+    const dot = new THREE.MeshStandardMaterial({ color: acc, roughness: 0.55 });
+    for (let i = 0; i < N; i++) for (const [k, v, r] of [[i + 0.5, 0.5, 0.034], [i, 0.82, 0.024], [i + 0.5, 0.92, 0.02]]) {
+      const p = at(k, v), n = p.clone().sub(V(0, UMB_SHAFT - R * 0.95, 0)).normalize();
+      const d = mesh(new THREE.CircleGeometry(r, 16), dot, g, '물방울');
+      d.position.copy(p).addScaledVector(n, 0.003);
+      d.lookAt(d.position.clone().add(n));
+      d.userData.noOutline = true;
+    }
+  }
+  // 프릴: 가장자리에 아래로 늘어진 주름 띠 (레이스 양산은 둥근 물결)
+  if (U.frill) {
+    const fp = [], fi = [], M = N * 16;
+    for (let j = 0; j <= M; j++) {
+      const k = (j / M) * N, p = at(k, 1), out = V(p.x, 0, p.z).normalize();
+      const w = 0.012 * Math.sin(j * PI * 0.5);
+      const drop = U.ribs > 8 ? 0.045 * (0.75 + 0.25 * Math.abs(Math.sin((j / M) * PI * N * 2))) : 0.04;
+      fp.push(p.x, p.y, p.z, p.x + out.x * (0.02 + w), p.y - drop, p.z + out.z * (0.02 + w));
+      if (j < M) fi.push(j * 2, j * 2 + 1, j * 2 + 2, j * 2 + 2, j * 2 + 1, j * 2 + 3);
+    }
+    const fg = new THREE.BufferGeometry();
+    fg.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3));
+    fg.setIndex(fi);
+    fg.computeVertexNormals();
+    mesh(fg, new THREE.MeshStandardMaterial({ color: acc, roughness: 0.6, side: THREE.DoubleSide }), g, '프릴');
+  }
+  // 꼭대기 장식
+  const topY = UMB_SHAFT;
+  if (U.top === 'frog') {
+    const skin = new THREE.MeshStandardMaterial({ color: base, roughness: 0.55 }), white = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4 }), black = new THREE.MeshStandardMaterial({ color: '#2b2b33', roughness: 0.4 });
+    for (const s of [-1, 1]) { // 꼭대기 앞쪽에 볼록한 두 눈
+      const e = V(s * 0.1, topY - 0.015, 0.11);
+      mesh(new THREE.SphereGeometry(0.06, 16, 12), skin, g, '개구리눈').position.copy(e);
+      mesh(new THREE.SphereGeometry(0.042, 14, 10), white, g, '눈흰자').position.copy(e).add(V(0, 0.012, 0.03));
+      mesh(new THREE.SphereGeometry(0.022, 10, 8), black, g, '눈동자').position.copy(e).add(V(0, 0.016, 0.066));
+    }
+  } else if (U.top === 'cat' || U.top === 'bear') {
+    const ear = new THREE.MeshStandardMaterial({ color: base, roughness: 0.55 }), inner = new THREE.MeshStandardMaterial({ color: U.top === 'cat' ? '#f6a5b5' : acc, roughness: 0.55 });
+    for (const s of [-1, 1]) {
+      const p = V(s * 0.17, topY - 0.06, 0.02);
+      if (U.top === 'cat') {
+        const e = mesh(new THREE.ConeGeometry(0.06, 0.1, 4), ear, g, '귀');
+        e.position.copy(p).add(V(0, 0.04, 0));
+        e.rotation.set(0, PI / 4, s * -0.35);
+        const ii = mesh(new THREE.ConeGeometry(0.035, 0.065, 4), inner, g, '귀안');
+        ii.position.copy(e.position).add(V(0, -0.006, 0.024));
+        ii.rotation.copy(e.rotation);
+      } else {
+        const e = mesh(new THREE.SphereGeometry(0.055, 16, 12), ear, g, '귀');
+        e.position.copy(p).add(V(0, 0.03, 0));
+        e.scale.set(1, 1, 0.6);
+        const ii = mesh(new THREE.SphereGeometry(0.032, 12, 10), inner, g, '귀안');
+        ii.position.copy(e.position).add(V(0, 0, 0.022));
+        ii.scale.set(1, 1, 0.5);
+      }
+    }
+  } else if (U.top === 'flower') {
+    const pet = new THREE.MeshStandardMaterial({ color: acc, roughness: 0.5 });
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * PI * 2, p = mesh(ellipsoid(0.03, 0.01, 0.018, 12), pet, g, '꽃잎');
+      p.position.set(Math.cos(a) * 0.026, topY + 0.008, Math.sin(a) * 0.026);
+      p.rotation.y = -a;
+    }
+    mesh(new THREE.SphereGeometry(0.016, 10, 8), new THREE.MeshStandardMaterial({ color: '#f6d55c', roughness: 0.5 }), g, '꽃술').position.y = topY + 0.016;
+  }
+  // 꼭지 · 대 · 손잡이 (J 자로 굽은 손잡이)
+  mesh(new THREE.CylinderGeometry(0.006, 0.01, 0.05, 8), dark, g, '꼭지').position.y = topY + 0.02;
+  const shaft = mesh(new THREE.CylinderGeometry(0.007, 0.007, UMB_SHAFT + 0.03, 8), dark, g, '우산대');
+  shaft.position.y = (UMB_SHAFT - 0.03) / 2;
+  const handleMat = new THREE.MeshStandardMaterial({ color: U.clear ? base : o.umbrellaHandle ?? '#9a6a44', roughness: 0.45 });
+  const grip = mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.06, 10), handleMat, g, '손잡이');
+  grip.position.y = -0.03;
+  const hook = mesh(new THREE.TorusGeometry(0.026, 0.011, 8, 16, PI), handleMat, g, '손잡이고리');
+  hook.position.set(0.026, -0.06, 0);
+  hook.rotation.z = PI;
+  root.add(g);
+  return g;
+}
 function buildHairAcc(head, o, hair) {
   const A = HAIR_ACCS[o.hairAcc];
   const g = new THREE.Group();
@@ -2464,6 +2630,7 @@ function* buildBody(root, o, live, detail) {
   if (o.glasses) buildGlasses(head, o);
   if (!hat && HAIR_ACCS[o.hairAcc] && !(o.crown && HAIR_ACCS[o.hairAcc].band)) buildHairAcc(head, o, head.getObjectByName('헤어')); // 머리 소품: 모자를 쓰면 안 보인다 (머리띠는 화관과 겹쳐 화관만)
   if (o.backpack) buildBackpack(torso, o.bagColor ?? '#f0a848');
+  P.umbrella = UMBRELLAS[o.umbrella] ? buildUmbrella(root, o) : null; // 우산: 평소엔 숨기고, 비·눈이 오는 바깥에서만 편다 (update)
   P.eyes = head.getObjectByName('눈');
   P.colliders.push({ joint: head, ell: HEAD_COLLIDER });
   // 도구는 목·어깨 위쪽도 지나가면 안 된다 (팔은 거기 붙어 있으므로 팔 검사에는 넣지 않는다)
@@ -2569,7 +2736,7 @@ function* buildBody(root, o, live, detail) {
   blendSleeveNormals(torso, P);
   evenNeckNormals(torso);
   bindLimbs(root);
-  for (const j of Object.values(P)) if (j.isObject3D) j.userData.rest = j.position.clone(); // colliders(배열)는 관절이 아님
+  for (const j of Object.values(P)) if (j?.isObject3D) j.userData.rest = j.position.clone(); // colliders(배열)는 관절이 아님 (우산이 없으면 null)
   return P;
 }
 
@@ -3632,13 +3799,13 @@ export const PRESETS = {
     top: '#ffffff', bottom: 'shorts', bottomColor: '#3f5f8f', shoes: null, shoeStyle: null, // 신발 없음 = 맨발
     plaid: null, collar: null, crown: false, glasses: false, backpack: false, // 허리에 묶는 체크셔츠는 기본에서 뺐다
     outfit: 'tee', hat: 'none', hatBand: null, shoeAccent: null,
-    accent: null, print: null, pattern: null, bottomStyle: null, tights: null, shoePattern: null, glassesStyle: null, glassesColor: null, lensColor: null, hairAcc: null, hairAccColor: null, // 옷가게 옷 값 (없으면 기본 모습)
+    accent: null, print: null, pattern: null, bottomStyle: null, tights: null, shoePattern: null, glassesStyle: null, glassesColor: null, lensColor: null, hairAcc: null, hairAccColor: null, umbrella: null, umbrellaColor: null, umbrellaAccent: null, beardStyle: 'none', // 옷가게 옷 값 (없으면 기본 모습)
   },
   girl: {
     skin: '#ffd6b8', nose: '#ff8f6a', noseStyle: 'classic', mouthStyle: 'classic', hair: 'bob', hairColor: '#e4b660', iris: '#3d6fc4', lash: true, eyeStyle: 'basic',
     top: '#f28aa0', bottom: 'skirt', bottomColor: '#fff3dc', shoes: null, shoeStyle: null, plaid: null,
     collar: null, crown: true, glasses: false, backpack: false, outfit: 'tee', hat: 'none', hatBand: null, shoeAccent: null,
-    accent: null, print: null, pattern: null, bottomStyle: null, tights: null, shoePattern: null, glassesStyle: null, glassesColor: null, lensColor: null, hairAcc: null, hairAccColor: null,
+    accent: null, print: null, pattern: null, bottomStyle: null, tights: null, shoePattern: null, glassesStyle: null, glassesColor: null, lensColor: null, hairAcc: null, hairAccColor: null, umbrella: null, umbrellaColor: null, umbrellaAccent: null, beardStyle: 'none',
   },
 };
 
@@ -3685,7 +3852,7 @@ export const EXPRESSIONS = {
 };
 
 // 이 키가 바뀌면 얼굴·눈 텍스처를 다시 그린다
-const FACE_KEYS = ['skin', 'nose', 'iris', 'lash', 'eyeStyle', 'noseStyle', 'mouthStyle', 'blushStyle'];
+const FACE_KEYS = ['skin', 'nose', 'iris', 'lash', 'eyeStyle', 'noseStyle', 'mouthStyle', 'blushStyle', 'beardStyle', 'hairColor']; // hairColor: 수염 색
 
 // texScale: 표정 텍스처 해상도 배율 (마을처럼 여러 명이 동시에 보일 때는 낮춰 메모리를 아낀다)
 // hairSegs: 머리 곡면 해상도 (기본 720, 마을은 낮춤) · segScale: 몸 곡면 칸 수 배율 (마을은 0.5)
@@ -3706,7 +3873,7 @@ export function createVillager(options = {}, { texScale = 1, hairSegs = 720, seg
 
   function redrawFace() {
     const e = EXPRESSIONS[state.expression] ?? EXPRESSIONS.smile;
-    drawFace(live.face, o.skin, e, { mouthStyle: o.mouthStyle, noseStyle: o.noseStyle, noseColor: o.nose, blushStyle: o.blushStyle });
+    drawFace(live.face, o.skin, e, { mouthStyle: o.mouthStyle, noseStyle: o.noseStyle, noseColor: o.nose, blushStyle: o.blushStyle, beardStyle: o.beardStyle, beardColor: shade(String(o.hairColor ?? '#4a3426').split('/')[0], 0.9) });
     e.eyes.forEach((mode, i) => drawEye(live.eyes[i], { iris: o.iris, lash: o.lash, mode, style: o.eyeStyle }));
   }
 
@@ -3812,6 +3979,9 @@ export function createVillager(options = {}, { texScale = 1, hairSegs = 720, seg
 
   function update(t, dt = 1 / 60) {
     if (playedAs(state.action) !== player.action) setAction(state.action); // state.action 을 직접 바꾼 경우도 받아 줌 (장비가 바꿔 끼운 동작은 그 이름과 견준다: 다르다고 매 장면 다시 틀면 끊기고 쏘지 못한다)
+    const eq = EQUIPMENT[state.equipment];
+    const umbOn = !!rig.umbrella && !!state.umbrellaOpen && !eq?.left && !eq?.guard; // 우산: 왼손이 비어 있을 때만 (방패·활·책·두 손 무기는 안 든다)
+    rig.umbrellaArmL = umbOn ? (name) => (UMB_ACTS.has(name) ? UMB_ARM : null) : null;
     const fx = player.update(rig, t, dt);
     trailOn = !!fx.trail;
     trailOnL = !!fx.trailL;
@@ -3827,6 +3997,7 @@ export function createVillager(options = {}, { texScale = 1, hairSegs = 720, seg
     if (rig.handTrap) rig.handTrap.visible = !!fx.trapHand;
     resolveArmCollision(rig, dt); // 팔이 몸·옷 속으로 들어가지 않게 (장비 IK까지 끝난 뒤)
     straightenWrists(rig); // 팔꿈치가 옮겨진 뒤에도 손목은 아래팔과 한 줄로
+    if (rig.umbrella) placeUmbrella(rig, umbOn && UMB_ACTS.has(player.action));
     rig.armPrev = [rig.shoulderR, rig.elbowR, rig.handR].map((o) => o.quaternion.clone()); // 이 장면의 최종 오른팔 자세 (팔 붙잡기의 기준)
     for (const s of ['R', 'L']) (rig.armDir ??= {})[s] = new THREE.Vector3(0, -1, 0).applyQuaternion(rig[`shoulder${s}`].quaternion); // 다음 장의 어깨 위치에 쓴다
     // 간헐적 눈 깜빡임
