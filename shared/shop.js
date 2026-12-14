@@ -103,7 +103,8 @@ export const RECIPES = [
   { id: 'shuriken', tool: 'shuriken', j2: 'ninja', name: '나무 표창', lv: 1, price: 1500, cost: { foak: 8, mudstone: 8, frogegg: 5, heron: 5 }, note: '만들면 닌자가 돼요. 가볍게 날아가는 표창이에요' },
   { id: 'woodKnife', tool: 'woodKnife', j2: 'assassin', name: '나무 나이프', lv: 1, price: 1500, cost: { deadwood: 8, mudstone: 6, owl: 5, snakescale: 5 }, note: '만들면 어쌔신이 돼요. 날카롭게 간 나이프예요' },
   // 안개 늪 재료로 다는 전기 손잡이 (up 'zap', shared/world.js ZAP_UP): 무기를 바꾸지 않고 내 무기 공격에 전기 속성을 입힌다 (숲 파이어볼의 불과 짝)
-  { id: 'zapGrip', up: 'zap', name: '장어 가죽 전기 손잡이', lv: 7, minLv: 25, price: 800, cost: { eelskin: 8, willow: 10, shellstone: 6, ink: 4 }, note: '장어 가죽 손잡이로 찌릿찌릿! 내 무기 공격이 전기 속성이 돼요. 물 몬스터에게 두 배, 땅 몬스터에게는 반만 들어가요' },
+  { id: 'zapGrip', up: 'zap', name: '장어 가죽 전기 손잡이', lv: 7, minLv: 33, // 2026-12-15 25 → 33: 장어 가죽·조개돌이 안개 수렁(찌릿 장어 Lv33)에서만 나와 Lv25 에 열려도 못 만들었다 (방어구와 같은 규칙: 재료 몬스터 레벨에 맞춘다)
+    price: 800, cost: { eelskin: 8, willow: 10, shellstone: 6, ink: 4 }, note: '장어 가죽 손잡이로 찌릿찌릿! 내 무기 공격이 전기 속성이 돼요. 물 몬스터에게 두 배, 땅 몬스터에게는 반만 들어가요' },
   { id: 'bag1', bag: 1, slots: 3, name: '천 가방 Lv1', lv: 1, minLv: 1, price: 30, cost: { wood: 6, fluff: 4 }, note: '만들면 바로 가방 칸이 3칸 늘어요' },
   { id: 'bag2', bag: 2, slots: 3, name: '튼튼한 천 가방 Lv2', lv: 2, minLv: 3, price: 80, cost: { birch: 8, fluff: 8, graystone: 4 }, note: '가방 칸이 3칸 더 늘어요' },
   { id: 'bag3', bag: 3, slots: 3, name: '가죽 가방 Lv3', lv: 3, minLv: 5, price: 150, cost: { pine: 10, hardwood: 3, spring: 6, redstone: 6 }, note: '가방 칸이 3칸 더 늘어요' },

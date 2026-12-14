@@ -165,9 +165,9 @@ console.log(`swamp.check (물길·진흙): ok — 구역 ${zoneArea.join(' · ')
   assert.deepEqual(upList('axe,zap,nope'), ['axe', 'zap']);
   const r = RECIPE_BY_ID.zapGrip;
   const bag = new Map([['loot_eelskin', 8], ['willow', 10], ['shellstone', 6], ['loot_ink', 4]]);
-  const base = { bag, own: [], lv: 25, job: 'warrior', smith: 7, shop: 0, money: 0, up: [] };
+  const base = { bag, own: [], lv: 33, job: 'warrior', smith: 7, shop: 0, money: 0, up: [] };
   assert.equal(cannotMake(r, base), '');
-  assert.ok(cannotMake(r, { ...base, lv: 24 }).includes('25'), '레벨 모자람');
+  assert.ok(cannotMake(r, { ...base, lv: 32 }).includes('33'), '레벨 모자람');
   assert.ok(cannotMake(r, { ...base, smith: 6 }).includes('작업장'), '작업장 레벨 모자람');
   assert.ok(cannotMake(r, { ...base, up: ['zap'] }), '이미 달았음');
   assert.equal(elemMult('electric', 'water'), 2);

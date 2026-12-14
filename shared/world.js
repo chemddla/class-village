@@ -251,7 +251,7 @@ export const JOBS = {
   warrior: { name: '전사', main: 'str', sub: 'dex', weapon: 'woodSword', def: 2, spread: 0.1, res: 0.002, eatk: 0.003 },
   archer: { name: '궁수', main: 'dex', sub: 'luk', weapon: 'bow', def: 0.8, spread: 0.06, res: 0.003, eatk: 0.003 },
   mage: { name: '마법사', main: 'int', sub: 'luk', weapon: 'staff', def: 0.6, spread: 0.2, res: 0.005, eatk: 0.005 },
-  thief: { name: '도적', main: 'luk', sub: 'dex', weapon: 'dagger', def: 1.2, spread: 0.3, res: 0.003, eatk: 0.003 },
+  thief: { name: '도적', main: 'luk', sub: 'dex', weapon: 'dagger', def: 1.6, hp: 1.3, spread: 0.3, res: 0.003, eatk: 0.003 }, // 2026-12-15 def 1.2 → 1.6 · hp 1.3배: 붙어 싸우는데 같은 레벨 몬스터에게 4~5대면 쓰러졌다 → 6대쯤 (전사 9~11대 · 궁수·마법사는 멀리서 3대)
 };
 // 속성 내성: 그 속성 공격(몬스터 스킬, shared/monskill.js el)을 덜 아프게 받는 비율. 0.2 면 그 속성 피해 −20%
 // 무속성(보통 공격)에는 내성이 없다 (방어력이 맡는다). 방어력에 더해 곱하고, RESIST_MAX 를 넘지 않는다
@@ -316,7 +316,7 @@ export function abilitiesOf(s, lv = 1, job = '', sk = [], j2 = '', arm = null) {
     resist: Object.fromEntries(Object.keys(ELEMENTS).filter((e) => e !== 'neutral')
       .map((e) => [e, Math.min(RESIST_MAX, Math.round((resistOf(lv, job) + pas.reduce((a, p) => a + (p.resist?.[e] ?? 0), 0) + (arm?.resist?.[e] ?? 0)) * 1000) / 1000)])), // 방어구 내성도 더함
     spread: (JOBS[job] ?? JOBS['']).spread, // 피해 흔들림 범위 (dmgRoll)
-    hpMax: Math.round((100 + 3 * b('str') + b('dex') + b('int') + b('luk')) * mul('hp')) + (arm?.hp ?? 0), // 전사 패시브(거인의 심장)면 더 많이 · 방어구 몸은 더하기
+    hpMax: Math.round((100 + 3 * b('str') + b('dex') + b('int') + b('luk')) * mul('hp') * ((JOBS[job] ?? JOBS['']).hp ?? 1)) + (arm?.hp ?? 0), // 직업 체력 배수 (도적 hp) // 전사 패시브(거인의 심장)면 더 많이 · 방어구 몸은 더하기
     mpMax: Math.round((100 + 3 * b('int') + b('str') + b('dex') + b('luk')) * mul('mp')), // 마법사 패시브(마나의 샘)면 더 많이
     hpRegen: 2 * Math.min(2, 1 + 0.02 * b('str')),
     mpRegen: 3 * Math.min(2, 1 + 0.02 * b('int')),

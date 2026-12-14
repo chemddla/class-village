@@ -163,8 +163,8 @@ export const dgOf = (k, kind = DG_KIND[k]) => DUNGEONS[kind] ?? DUNGEONS[0];
 // 그 던전·난이도 입장 레벨 · 몬스터 레벨 (구역이 깊을수록 높다) · 체력·경험치 배수 (정예 · 함께 들어간 사람 수 n)
 export const dgEntryLv = (kind, d) => DUNGEONS[kind].lv[d];
 export const dgMobLv = (D, i, d) => D.lv[d] + D.mobs[i].up;
-// 보스 체력: 쉬움·보통은 반 (2026-12-15: 그 장 레벨 학생이 50~100대를 쳐야 해서 첫 던전 보스가 들판 필드보스보다 어려웠다). 어려움·매우 어려움은 그대로. 체력은 화면이 세므로 화면에서만 곱한다 (경험치 배수 dgMobMul 은 그대로)
-export const DG_EASY_BOSS_HP = 0.5;
+// 보스 체력: 쉬움·보통은 0.75배 (2026-12-15 처음엔 반이었으나 정예(체력 2배)보다 약해져 0.75로. 그 장 레벨 학생이 50~100대를 쳐야 해서 첫 던전 보스가 들판 필드보스보다 어려웠다). 어려움·매우 어려움은 그대로. 체력은 화면이 세므로 화면에서만 곱한다 (경험치 배수 dgMobMul 은 그대로)
+export const DG_EASY_BOSS_HP = 0.75;
 export const dgBossHp = (D, i, d) => (D.mobs[i].boss && d <= 1 ? DG_EASY_BOSS_HP : 1);
 export const DG_CUB = 0.35; // 도우미 체력·경험치 배수 (엄마곰이 부르는 애기곰: 혼자서는 보스였으니 약하게)
 export const dgMobMul = (D, i, n) => (D.mobs[i].elite ? DG_ELITE.hp : D.mobs[i].cub ? DG_CUB : 1) * dgCrowd(n);
