@@ -62,4 +62,57 @@ assert.ok(levelOf(p.xp).lv >= 1);
   const { dailyOf } = await import('./daily.js');
   assert.ok(dailyOf(who2, p2).q.every((q) => q.l === 20));
 }
+// 메인 퀘스트 진행도 (다 끝낸 장 수): 새 종류가 열리고 보상이 커진다
+{
+  const { DAILY, dailyBonus, dailyNext } = await import('../shared/daily.js');
+  const { mainChDone, mainFirst, MAIN_QUEST, MAIN_STEPS } = await import('../shared/world.js');
+  const { itemName } = await import('../shared/shop.js');
+  assert.equal(mainChDone(0), 0);
+  assert.equal(mainChDone(mainFirst(3)), 3, '3장까지 끝냄');
+  assert.equal(mainChDone(mainFirst(3) - 1), 2, '3장 마지막 단계가 남음');
+  assert.equal(mainChDone(MAIN_STEPS.length), MAIN_QUEST.length);
+  const all = ['axe', 'pickaxe', 'rod', 'net'];
+  const day = (lv, ch) => rollDaily(lv, all, Math.random, dailyDay(), ch);
+  for (let t = 0; t < 200; t++) {
+    assert.ok(day(9, 2).q.every((q) => !DAILY[q.k].ch), '3장 전에는 던전·필드보스 퀘스트가 없음');
+    assert.equal(day(12, 3).q[0].k, 'dg', '3장을 끝내면 던전 퀘스트가 한 칸에 꼭');
+    assert.ok(!day(12, 7).q.some((q) => q.k === 'boss'), '8장 전에는 필드보스 퀘스트가 없음');
+    const d = day(40, 13);
+    assert.equal(d.q.filter((q) => DAILY[q.k].ch).length, 1, '열린 것 가운데 하나만');
+    assert.equal(new Set(d.q.map((q) => q.k)).size, DAILY_N, '겹치지 않음');
+    assert.notEqual(itemName(d.q[0].it), d.q[0].it, `재료 이름이 있음: ${d.q[0].it}`);
+    assert.equal(d.q[0].m, 4, '9장을 끝내면 숲·늪 재료 4개');
+  }
+  const xpOf = (lv, ch, k) => { for (;;) { const q = day(lv, ch).q.find((e) => e.k === k); if (q) return q; } };
+  assert.ok(xpOf(20, 5, 'grab').xp > xpOf(20, 0, 'grab').xp, '끝낸 장이 많으면 보상이 큼');
+  assert.equal(xpOf(20, 5, 'grab').xp, Math.round(20 * 100 * 0.3 * 1.15));
+  assert.ok(xpOf(20, 5, 'dg').xp > xpOf(20, 5, 'grab').xp, '던전 퀘스트는 보상이 더 큼');
+  assert.equal(dailyBonus(99), dailyBonus(MAIN_QUEST.length));
+  assert.deepEqual(dailyNext(0), { k: 'dg', ch: 3 });
+  assert.deepEqual(dailyNext(3), { k: 'boss', ch: 8 });
+  assert.equal(dailyNext(8), null);
+  // 그날 장을 끝내면 덜 한 퀘스트의 보상이 커진다 (레벨은 그대로여도)
+  const dq = day(20, 0);
+  const was = dq.q[0].xp;
+  assert.ok(fitDaily(dq, 20, 4) && dq.q[0].xp > was && dq.q[0].p === 4);
+  assert.ok(!fitDaily(dq, 20, 4));
+  assert.equal(cleanDaily(dq).q[0].p, 4, '맞춘 장 수도 저장');
+  // 서버: 던전 보스 · 필드보스를 센다 · 팝업을 본 것을 기억한다
+  const p3 = { xp: 50 * 40 * 39, own: '', c: 0, bl: 0, bag: new Map(), sk: '', job: '', qk: 0, pk: 0, mq: MAIN_STEPS.length };
+  const who3 = { dq: { d: dailyDay(), q: [{ ...xpOf(40, 13, 'dg') }, { ...xpOf(40, 13, 'boss') }, { ...xpOf(40, 13, 'mon') }] } };
+  room.who.set('t', who3);
+  room.state.players.set('t', p3);
+  const c3 = { sessionId: 't', send() {} };
+  room.clients.push(c3);
+  const [dg, boss, mon] = who3.dq.q;
+  room.daily('t', 'dg');
+  assert.equal(dg.h, 1);
+  room.daily('t', 'mon', 1, ['neukdae', 40, 'f12']);
+  assert.deepEqual([boss.h, mon.h], [0, 1], '보통 몬스터는 필드보스로 안 셈');
+  room.daily('t', 'mon', 1, ['udu', 40, 'b2']);
+  assert.deepEqual([boss.h, mon.h], [1, 2], '필드보스는 둘 다 셈');
+  assert.ok(!cleanDaily(who3.dq).s);
+  handlers.dailySeen(c3);
+  assert.equal(cleanDaily(who3.dq).s, 1, '팝업을 본 것을 저장');
+}
 console.log('daily ok');

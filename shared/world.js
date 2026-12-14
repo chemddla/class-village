@@ -215,6 +215,8 @@ export const MQ_INSERTS = [[2, 9, 14, 20, 24]];
 // 예전 판(ver)의 mq → 지금 판의 mq: 끼워 넣은 자리가 이미 지나간 단계 앞이면 다 한 것으로 센다 (막 끝낸 장 끝에 들어간 단계는 이제 할 차례)
 export const mqMigrate = (mq, ver = 0) => { for (let v = ver; v < MQ_VER; v++) mq += MQ_INSERTS[v].filter((at) => at < mq).length; return mq; };
 export const MAIN_STEPS = MAIN_QUEST.flatMap((c, ch) => c.xp.map((xp) => ({ ch, xp, lv: c.lv, need: c.need ?? '' })));
+// 다 끝낸 장 수 (mq = 다 한 단계 수): 일일 퀘스트가 이 수에 따라 달라진다 (shared/daily.js)
+export const mainChDone = (mq = 0) => MAIN_STEPS[mq]?.ch ?? MAIN_QUEST.length;
 // 그 단계(의 장)가 열렸나: 레벨 · 전직 조건
 export const mainOpen = (s, lv, job, j2) => !!s && lv >= s.lv && (s.need !== 'job' || !!job) && (s.need !== 'j2' || !!j2);
 // 메인 퀘스트 from 단계부터 to 단계 앞까지 받는 경험치

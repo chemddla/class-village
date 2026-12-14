@@ -99,6 +99,8 @@
   <!-- 오른쪽 메뉴: 누르면 아래로 펼쳐진다 -->
   <div id="menu" class="hidden">
     <button id="menu-btn" type="button" aria-expanded="false">☰ 메뉴</button>
+    <!-- 일일 퀘스트: 메뉴를 펼치지 않아도 늘 보인다. 숫자는 아직 안 끝난(보상을 안 받은) 퀘스트 수 -->
+    <button id="daily-btn" type="button" aria-label="일일 퀘스트">📅 일일<b id="daily-badge" class="hidden"></b></button>
     <div id="menu-list">
       <button id="inv-btn" class="hidden" type="button" data-key="KeyI">가방</button>
       <button id="equip-btn" class="hidden" type="button">장비</button>
@@ -161,6 +163,8 @@
 
   <!-- 퀘스트 (J): 튜토리얼 · 스킬 퀘스트 · 전직 퀘스트 -->
   <div id="quest-panel" class="card hidden"></div>
+  <div id="daily-pop" class="card hidden"></div>
+  <div id="daily-panel" class="card hidden"></div>
 
   <!-- 장비 (메뉴 → 장비): 무기·방어구 장착 -->
   <div id="equip-panel" class="card hidden"></div>

@@ -12,7 +12,7 @@ import { BUILDINGS, CRAFTED, CRAFT_BY_ID, onNewBridge, BRIDGE_PLOTS, bridgeX, bu
 import { createBuildSites, renderBuildPanel, renderProgress, nearSite } from './build.js';
 import { createCounter, createWorkbench, renderShopPanel, renderMakePanel, renderPharmPanel, createTutorial, tutAdvance, tutGo, TUT, MAIN, MAIN_FLAT, mainAdvance, mainGo, mainLock, fmtC } from './shop.js';
 import { renderFurnPanel, houseIcon, createHomes, renderHomePanel, createRoomView, renderDecoPanel } from './home.js';
-import { DAILY } from '../../shared/daily.js';
+import { DAILY, dailyBonus, dailyNext } from '../../shared/daily.js';
 import { HOUSE_ITEMS, TREES, nearLot, houseSolid, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestOpen, SALON_LOT, SALON_ROOM, SALON_SHELF, SALON_CHAIRS, SALON_CHAIR_R, salonChairNear, CLOTHES_LOT, CLOTHES_ROOM, ACC_SHOP, VISITS, visitOf, inFitting, FITTING, FIT_AT, FIT_DOOR, displayNear, nearFurn, accShopNear } from '../../shared/house.js';
 import { CLOTH_BY_ID, clothesDay, clothesStock, clothList, wearLook, origList } from '../../shared/clothes.js';
 import { createClothesView, renderMannequin, renderFitting, renderWardrobe, renderAccShop } from './clothes.js';
@@ -3666,6 +3666,50 @@ equipPanel.addEventListener('drop', (e) => {
   renderInv();
 });
 $id('equip-btn').addEventListener('click', toggleEquipPanel);
+// 일일 퀘스트 안내 한 줄: 메인 퀘스트를 끝낸 만큼 붙는 보상 덤 · 다음에 열릴 퀘스트 (shared/daily.js)
+function dailyTipHtml() {
+  const ch = Math.max(0, ...(myDaily?.q ?? []).map((d) => d.p ?? 0));
+  const next = dailyNext(ch);
+  return (ch ? `메인 퀘스트 ${ch}장 완료: 경험치·돈 +${Math.round(dailyBonus(ch) * 100)}%` : '메인 퀘스트 장을 끝낼 때마다 보상이 커져요.')
+    + (next ? `<br>메인 퀘스트 ${next.ch}장을 끝내면 ${DAILY[next.k].title} 퀘스트가 열려요.` : '');
+}
+const dailyRewardHtml = (d) => `<small class="q-reward"><span>경험치 +${d.xp.toLocaleString()}</span><span>${fmtC(d.c)}</span><span>${itemName(d.it)} ${d.m}개</span></small>`;
+// 오늘의 일일 퀘스트 팝업: 그날 처음 들어왔을 때 한 번 (서버가 dq.s 로 기억한다)
+const dailyPop = $id('daily-pop');
+function showDailyPop() {
+  dailyPop.innerHTML = '<h3>오늘의 일일 퀘스트</h3><div class="quest-card"><ul class="quest-steps">'
+    + myDaily.q.map((d) => `<li><div class="q-head"><span><b>${DAILY[d.k].title}</b></span><b class="q-num">${Math.min(d.h, d.n)} / ${d.n}</b></div><small>${DAILY[d.k].text(d)}</small>${dailyRewardHtml(d)}</li>`).join('')
+    + `</ul></div><p class="inv-help">${dailyTipHtml()}<br>다 하면 오른쪽 📅 일일 단추에서 보상을 받아요.<br>자정이 지나면 새 퀘스트가 나와요.</p>`
+    + '<div class="pop-btns"><button type="button" class="sub" data-pop-quest>진행 상황 보기</button><button type="button" data-pop-ok>확인</button></div>';
+  dailyPop.classList.remove('hidden');
+  dailyPop.querySelector('[data-pop-ok]').onclick = () => dailyPop.classList.add('hidden');
+  dailyPop.querySelector('[data-pop-quest]').onclick = () => { dailyPop.classList.add('hidden'); if (dailyPanel.classList.contains('hidden')) toggleDailyPanel(); };
+}
+// 일일 퀘스트 창: 퀘스트 창(J)과 따로, 오른쪽 📅 일일 단추로 연다 (2026-12-14). 단추의 숫자 = 아직 보상을 안 받은 퀘스트 수 (다 받으면 숫자가 없다)
+const dailyPanel = $id('daily-panel');
+function toggleDailyPanel() {
+  dailyPanel.classList.toggle('hidden');
+  if (!dailyPanel.classList.contains('hidden')) room?.send('daily'); // 날이 바뀌었으면 새 퀘스트
+  renderDaily();
+}
+$id('daily-btn').addEventListener('click', toggleDailyPanel);
+function renderDaily() {
+  const left = myDaily ? myDaily.q.filter((d) => !d.ok).length : 0;
+  const badge = $id('daily-badge');
+  badge.textContent = left;
+  badge.classList.toggle('hidden', !left);
+  if (dailyPanel.classList.contains('hidden')) return;
+  if (!myDaily) { dailyPanel.innerHTML = '<h3>📅 일일 퀘스트</h3><p class="inv-help">오늘의 퀘스트를 가져오고 있어요…</p>'; return; }
+  const all = !left;
+  dailyPanel.innerHTML = `<h3>📅 일일 퀘스트 <small>${myDaily.q.length - left} / ${myDaily.q.length}</small></h3><div class="quest-card"><ul class="quest-steps">${myDaily.q.map((d, i) => {
+    const D = DAILY[d.k];
+    const done = d.h >= d.n;
+    return `<li class="${d.ok ? 'ok' : ''}"><div class="q-head"><span>${d.ok ? '✔ ' : ''}${D.text(d)}</span><b class="q-num">${Math.min(d.h, d.n)} / ${d.n}</b></div><div class="bar"><i style="width:${Math.min(100, (d.h / d.n) * 100)}%"></i></div>`
+      + dailyRewardHtml(d)
+      + (d.ok ? '<small>보상을 받았어요</small>' : done ? `<button type="button" data-daily-claim="${i}">보상 받기</button>` : '') + '</li>';
+  }).join('')}</ul></div><p class="inv-help">${all ? '오늘 퀘스트를 모두 끝냈어요! 🎉<br>' : ''}${dailyTipHtml()}<br>자정이 지나면 새 퀘스트가 나와요.</p>`;
+  for (const b of dailyPanel.querySelectorAll('[data-daily-claim]')) b.onclick = () => room?.send('dailyClaim', Number(b.dataset.dailyClaim));
+}
 
 const questPanel = $id('quest-panel');
 let questTab = 'doing'; // 퀘스트 창 탭: 'doing' 진행중 · 'done' 완료
@@ -3674,7 +3718,7 @@ function toggleQuestPanel() {
   infoPanel.classList.add('hidden'); // 내 정보·스킬·퀘스트 창은 같은 자리에 열려서 하나만
   skillPanel.classList.add('hidden');
   equipPanel.classList.add('hidden');
-  if (!questPanel.classList.contains('hidden')) { room?.send('daily'); tutFlags.questWin = true; renderTut(); } // 날이 바뀌었으면 새 퀘스트 · 튜토리얼 '퀘스트 창 열어 보기'
+  if (!questPanel.classList.contains('hidden')) { tutFlags.questWin = true; renderTut(); } // 튜토리얼 '퀘스트 창 열어 보기'
   renderQuests();
 }
 function renderQuests() {
@@ -3774,18 +3818,10 @@ function renderQuests() {
         const ok = myHq & (1 << i) || q.done(myHome);
         return `<li class="${ok ? 'ok' : ''}">${ok ? '✔' : workLv < q.lv ? '🔒' : '·'} ${q.title}${ok ? '' : `<small>${workLv < q.lv ? `가구 공방 Lv${q.lv}에 열려요` : q.text}</small>`}</li>`;
       }).join('')}</ul><p>단계마다 경험치 +30</p>`, 'home');
-  // 일일 퀘스트 (하루 3개, 자정에 바뀜)
-  const dailyHtml = !myDaily ? '' : card(myDaily.q.every((d) => d.ok), '일일 퀘스트', `${myDaily.q.filter((d) => d.ok).length} / ${myDaily.q.length}`,
-    `<ul class="quest-steps">${myDaily.q.map((d, i) => {
-      const D = DAILY[d.k];
-      const done = d.h >= d.n;
-      return `<li class="${d.ok ? 'ok' : ''}">${d.ok ? '✔' : '·'} ${D.text(d)} <b>${Math.min(d.h, d.n)} / ${d.n}</b>${bar(d.h, d.n)}`
-        + `<small>보상: 경험치 +${d.xp} · ${fmtC(d.c)} · ${itemName(d.it)} ${d.m}개</small>`
-        + (done && !d.ok ? `<button type="button" data-daily-claim="${i}">보상 받기</button>` : '') + '</li>';
-    }).join('')}</ul><p class="inv-help">자정이 지나면 새 퀘스트가 나와요.</p>`);
+  // 일일 퀘스트는 이 창에 없다: 오른쪽 📅 일일 단추의 창 (renderDaily)
   // 진행중 / 완료 탭: 카드를 한 번 그린 뒤 done 표시로 나눈다
   const box = document.createElement('div');
-  box.innerHTML = `${tutDone ? mainHtml + dailyHtml + tutHtml : tutHtml + mainHtml + dailyHtml}${homeHtml}${skillHtml}${jobHtml}${activeHtml}${job2Html}${passiveHtml}`;
+  box.innerHTML = `${tutDone ? mainHtml + tutHtml : tutHtml + mainHtml}${homeHtml}${skillHtml}${jobHtml}${activeHtml}${job2Html}${passiveHtml}`;
   const cards = [...box.children];
   const doneCards = cards.filter((c) => c.classList.contains('done'));
   const doingCards = cards.filter((c) => !c.classList.contains('done'));
@@ -3808,7 +3844,6 @@ function renderQuests() {
   }
   const jp = questPanel.querySelector('[data-job-pick]');
   if (jp) jp.onclick = () => openJobPick({ name: myPName(), look: myLook(), onPick: (j) => { toast(`${JOBS[j].name}의 길! 작업대에서 ${JOB_INFO[j].obj} 만들어 전직해요`); renderQuests(); renderShop(); } });
-  for (const b of questPanel.querySelectorAll('[data-daily-claim]')) b.onclick = () => room?.send('dailyClaim', Number(b.dataset.dailyClaim));
   for (const b of questPanel.querySelectorAll('[data-guide]')) b.onclick = () => setGuide(guideQuest === b.dataset.guide ? '' : b.dataset.guide);
 }
 
@@ -4838,7 +4873,7 @@ if (chatBox.classList.contains('min')) $id('chat-min').textContent = '＋';
 $id('unstuck-btn').addEventListener('click', () => room?.send('unstuck')); // 끼임 탈출 (서버가 빈 자리를 찾아 'fix'로 옮겨 줌)
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    const panels = [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, equipPanel, $id('look-panel'), $id('party-panel')];
+    const panels = [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, dailyPanel, equipPanel, $id('look-panel'), $id('party-panel')];
     const anyOpen = panels.some((p) => !p.classList.contains('hidden')) || (tossBox && !tossBox.classList.contains('hidden')) || buildOpen || local.fitting || clothOpen;
     for (const p of panels) p.classList.add('hidden'); if (local.sitting?.chair !== undefined) standUp(); if (local.fitting) endFitting(); else if (clothOpen) openCloth(null); closeBuild(); tossBox?.classList.add('hidden');
     if (onDungeon && !anyOpen && !(e.target instanceof HTMLInputElement)) dungeon.toggleMenu(); // 던전: 열린 창이 없으면 던전 메뉴 (던전 나가기)
@@ -4905,7 +4940,7 @@ ui.inv.addEventListener('click', (e) => {
 // 펼치는 칸(우리반 진행상황·조작키)의 ✕: 접는다
 for (const b of document.querySelectorAll('details > .win-x')) b.addEventListener('click', () => { b.parentNode.open = false; });
 // 창마다 오른쪽 위 ✕ 닫기 버튼. 창 내용을 innerHTML 로 다시 그리면 버튼이 지워지므로 그때마다 다시 붙인다
-for (const [panel, close] of [[ui.inv], [dexPanel], [infoPanel], [skillPanel], [questPanel], [equipPanel], [$id('look-panel')], [$id('party-panel')], [buildPanel, closeBuild], [shopPanel, closeShop]]) {
+for (const [panel, close] of [[ui.inv], [dexPanel], [infoPanel], [skillPanel], [questPanel], [dailyPanel], [equipPanel], [$id('look-panel')], [$id('party-panel')], [buildPanel, closeBuild], [shopPanel, closeShop]]) {
   const x = document.createElement('button');
   x.type = 'button';
   x.className = 'win-x';
@@ -4976,7 +5011,7 @@ function makeDraggable(panel, { fixed = false } = {}) {
   addEventListener('pointerup', end);
   addEventListener('pointercancel', end);
 }
-for (const panel of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, equipPanel, $id('look-panel'), $id('salon-panel'), $id('cloth-panel'), $id('build-panel'), $id('party-panel'), $id('party-hud')]) makeDraggable(panel);
+for (const panel of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, dailyPanel, equipPanel, $id('look-panel'), $id('salon-panel'), $id('cloth-panel'), $id('build-panel'), $id('party-panel'), $id('party-hud')]) makeDraggable(panel);
 for (const panel of [$id('progress-list'), $id('keys-list')]) makeDraggable(panel, { fixed: true });
 addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.isComposing || document.activeElement === chatInput) return;
@@ -5875,7 +5910,7 @@ function attach(r) {
         renderInv();
       });
       $(p).listen('tut', (v) => { tutSaved = Math.max(tutSaved, v ?? 0); renderTut(); });
-      $(p).listen('mq', (v) => { mqSaved = Math.max(mqSaved, v ?? 0); renderTut(); });
+      $(p).listen('mq', (v, prev) => { mqSaved = Math.max(mqSaved, v ?? 0); renderTut(); if (prev !== undefined && (v ?? 0) > (prev ?? 0)) room?.send('daily'); }); // 메인 퀘스트 장을 끝내면 일일 퀘스트 보상이 커진다 (덜 한 것은 서버가 맞춤)
       $(p).listen('dc', (v) => { myDc = v ?? 0; renderTut(); }); // 던전 클리어 기록 (메인 퀘스트 던전 단계)
       if (!p.tut && !p.own && !p.c) setArrows(0); // 처음 시작한 학생: 이 브라우저에 예전 화살이 남아 있어도 비운다 (화살은 아직 브라우저에 저장)
       $(p).listen('cuff', (v) => { // 친구를 너무 많이 때림: 수갑을 차고 잠깐 꼼짝 못 함 (서버가 풀어 준다)
@@ -6441,10 +6476,11 @@ function attach(r) {
   r.onMessage('daily', (dq) => {
     for (const [i, d] of dq.q.entries()) {
       const was = myDaily?.d === dq.d ? myDaily.q[i] : null;
-      if (was && was.h < was.n && d.h >= d.n) toast(`일일 퀘스트 완료: ${DAILY[d.k].title}! 퀘스트 창(J)에서 보상을 받아요`);
+      if (was && was.h < was.n && d.h >= d.n) toast(`일일 퀘스트 완료: ${DAILY[d.k].title}! 오른쪽 📅 일일 단추에서 보상을 받아요`);
     }
     myDaily = dq;
-    renderQuests();
+    renderDaily();
+    if (!dq.s) { dq.s = 1; showDailyPop(); r.send('dailySeen'); } // 그날 처음 들어옴: 오늘의 퀘스트 팝업
   });
   r.send('daily');
   r.onMessage('dailyGot', ([i, xp, c, it, m]) => { toast(`일일 퀘스트 보상: 경험치 +${xp} · ${fmtC(c)} · ${itemName(it)} ${m}개`); FX.burst('star', 24, me.x, 0.6, me.z, { spread: Math.PI, power: 1.5 }); });
