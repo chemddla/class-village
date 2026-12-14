@@ -34,6 +34,7 @@ import { TWIN_RUSH } from './villager/dual-actions.js'; // 돌진베기: 베면�
 import { rushNext, rushKeep, rushText } from './dual.js'; // 쌍검사 특성 몰아치기
 import { LIFE, findTarget, findLife, findFruit, buildLifeSpots, fruitLeft, bugSpots, flowerPlants, balloonSpots } from './life.js';
 import { createLookEditor } from './look-editor.js';
+import { openJobPick, getJobPick, JOB_INFO } from './job-pick.js';
 import { createMinimap } from './minimap.js';
 import { createGuide } from './guide.js';
 import { createParty } from './party.js';
@@ -49,7 +50,7 @@ import { createWeather } from './weather.js';
 import { createSnow } from './snow.js';
 import { SNOW, SNOW_GOOD_BY_ID } from '../../shared/snow.js';
 import { phaseOf, WEATHER_BY_ID } from '../../shared/weather.js';
-import { createDecorView, renderDecorPanel } from './decor.js';
+import { createDecorView, renderDecorPanel, makeDecor } from './decor.js';
 import { createStoreChest, renderStorePanel } from './village-store.js';
 import { STORE } from '../../shared/store.js';
 import { DECOR_BY_ID, DECOR_BENCH, decorSolid, seatNear, SPOT_BY_ID } from '../../shared/decor.js';
@@ -59,7 +60,7 @@ import { EQUIPMENT } from './villager/equipment.js';
 import { GREAT_TOOL, GREAT_WHIRL, GREAT_AIR, GREAT_DASH, GREAT_FLINCH, greatMelee, heavyMult, addGreatTables, greatChargeAt, greatReleaseAt, greatThrustAim } from './great.js'; // 대검사 나무 대검
 import { createInput } from './input.js';
 import { fossilIconHtml } from './fossil-art.js';
-import { setCurveCenter, setCurveStrength, CURVE_STRENGTH, curveDrop, terrainH, HOLE, VIEW, viewReach, setLines, setObjSnow, LAMPS } from './materials.js';
+import { setCurveCenter, setCurveStrength, CURVE_STRENGTH, curveDrop, terrainH, HOLE, VIEW, viewReach, setLines, setObjSnow, LAMPS, litToon, vertexColorToon, addOutline } from './materials.js';
 import { FX } from './fx.js';
 import { canvasTexture, setMaxAnisotropy } from './villager/textures.js';
 import { createPlazaMonsters } from './monsters/plaza-monsters.js';
@@ -743,7 +744,7 @@ function showXp(total, prev) {
   if (total < prev) { FX.damage(`-${prev - total} XP`, me.x, me.groundY + 2.2, me.z, '#9aa3ad'); return; } // 쓰러져서 잃음
   FX.damage(`+${total - prev} XP`, me.x, me.groundY + 2.2, me.z, '#ffd45e');
   if (lv > levelOf(prev).lv) {
-    toast(lv === JOB_LEVEL && !myJob ? `🎉 Lv ${lv}! 전직 퀘스트가 열렸어요! 작업대에서 직업 무기를 만들어 봐요`
+    toast(lv === JOB_LEVEL && !myJob ? `🎉 Lv ${lv}! 전직 퀘스트가 열렸어요! J 퀘스트 창에서 직업을 골라 봐요`
       : lv === SKILLS.strike.lv && !mySkills.includes('strike') ? `🎉 Lv ${lv}! ${mySkill('strike').name} 스킬 퀘스트가 열렸어요! K를 눌러 봐요`
         : jobActive(myJob) && lv === SKILLS[jobActive(myJob)].lv && !mySkills.includes(jobActive(myJob)) ? (() => { const s = SKILLS[jobActive(myJob)]; return `🎉 Lv ${lv}! ${s.icon} ${s.name} 스킬 퀘스트가 열렸어요! J를 눌러 봐요`; })()
         : passiveIds(myJob).some((k) => SKILLS[k].lv === lv && !mySkills.includes(k)) ? (() => { const s = SKILLS[passiveIds(myJob).find((k) => SKILLS[k].lv === lv)]; return `🎉 Lv ${lv}! ${s.icon} ${s.name} 패시브 스킬 퀘스트가 열렸어요! J를 눌러 봐요`; })()
@@ -3198,6 +3199,7 @@ const shopPanel = $id('shop-panel'); // 상점 창과 작업대 창이 같은 �
 const moneyEl = $id('money');
 let money = 0;
 let ownTools = []; // 서버가 알려 준 가진 도구 이름 (작업대에서 만든 것)
+let myStore = null; // 내 개인 창고 { items, c }: 창고 창을 열 때 서버에 달라고 한다 (server/store.js)
 let shopOpen = null; // 열어 둔 창: 'shop' 상점 · 'make' 작업대 · 'furn' 공방 작업대 · 'pharm' 약제대 · 'town' 꾸미기 작업대 · 'store' 마을 창고 · 'home' 내 집 짓기 · 'deco' 집 꾸미기 · null
 let shopTab = 'sell';
 const hasLifeTool = (tool) => tool === 'none' || invItems.includes(TOOLS.indexOf(tool));
@@ -3240,14 +3242,15 @@ function renderShop() {
   if (shopOpen === 'shop') renderShopPanel(shopPanel, { tab: shopTab, bag, money, own: ownTools, shopLv: buildLevel(villageBuild, 'shop'), send, setTab: (t) => { shopTab = t; renderShop(); } });
   else if (shopOpen === 'deco') renderDecoPanel(shopPanel, { lot: myLot, home: homeList.get(myLot)?.home ?? newHome(), bag, lv: buildLevel(villageBuild, 'workshop'), shop: buildLevel(villageBuild, 'shop'), money, send });
   else if (shopOpen === 'home') renderHomePanel(shopPanel, { lot: myLot, home: homeList.get(myLot)?.home ?? newHome(), bag, lv: buildLevel(villageBuild, 'workshop'), shop: buildLevel(villageBuild, 'shop'), money, send });
-  else if (shopOpen === 'store') renderStorePanel(shopPanel, { store: villageBuild?.store, bag, money, icon: itemIcon, send: (t, m) => { tutFlags.store = true; send(t, m); renderTut(); } }); // 튜토리얼: 창고에 넣거나 꺼냈다
+  else if (shopOpen === 'store') renderStorePanel(shopPanel, { store: villageBuild?.store, mine: myStore, bag, money, icon: itemIcon, send: (t, m) => { tutFlags.store = true; send(t, m); renderTut(); } }); // 튜토리얼: 창고에 넣거나 꺼냈다
   else if (shopOpen === 'town') renderDecorPanel(shopPanel, { v: villageBuild, hall: buildLevel(villageBuild, 'townhall'), shop: buildLevel(villageBuild, 'shop'), bag, money, send });
   else if (shopOpen === 'pharm') renderPharmPanel(shopPanel, { bag, lv: buildLevel(villageBuild, 'pharmacy'), shop: buildLevel(villageBuild, 'shop'), money, send });
   else if (shopOpen === 'furn') renderFurnPanel(shopPanel, { bag, lv: buildLevel(villageBuild, 'workshop'), shop: buildLevel(villageBuild, 'shop'), money, tree: furnTree, setTree: (t) => { furnTree = t; renderShop(); }, send });
-  else if (shopOpen === 'make') renderMakePanel(shopPanel, { bag, own: ownTools, lv: levelOf(myXp).lv, job: myJob, j2: myJ2, jq: myJq, js: myJs, smith: buildLevel(villageBuild, 'smithy'), shop: buildLevel(villageBuild, 'shop'), money, arrows: local.arrows, bolts: local.bolts, bl: myBl, up: myUp, armors: myArmors, worn: WEAR_TOOLS.filter((k) => ownTools.includes(k) && local.dura[k] > 0 && local.dura[k] < maxDura(k)).map((k) => [k, local.dura[k], maxDura(k)]), send });
+  else if (shopOpen === 'make') renderMakePanel(shopPanel, { bag, own: ownTools, lv: levelOf(myXp).lv, job: myJob, pick: jobPick(), j2: myJ2, jq: myJq, js: myJs, smith: buildLevel(villageBuild, 'smithy'), shop: buildLevel(villageBuild, 'shop'), money, arrows: local.arrows, bolts: local.bolts, bl: myBl, up: myUp, armors: myArmors, worn: WEAR_TOOLS.filter((k) => ownTools.includes(k) && local.dura[k] > 0 && local.dura[k] < maxDura(k)).map((k) => [k, local.dura[k], maxDura(k)]), send });
 }
 function openShop(which = 'shop') {
   shopOpen = which;
+  if (which === 'store') room?.send('myStore');
   // 튜토리얼: 팔기 단계면 팔기부터, 도구 사기 단계면 사기부터
   if (which === 'shop') shopTab = 'sell'; // 상점은 모은 것 사 주기가 먼저 (사기는 꽃씨뿐)
   for (const p of [ui.inv, dexPanel, buildPanel]) p.classList.add('hidden'); // 같은 자리에 열리는 창은 하나만
@@ -3650,6 +3653,7 @@ function renderQuests() {
       const S = MAIN_STEPS[first];
       const cond = `Lv ${S.lv}${S.need === 'job' ? ' · 전직 후' : S.need === 'j2' ? ' · 2차 전직 후' : ''}`;
       if (k < mqCh) return `<li class="ok">✔ ${k + 1}장 ${ch.icon} ${ch.title}</li>`;
+      if (k > mqCh + (mqLockNow ? 0 : 1)) return ''; // 다음 장까지만 보인다 (지금 장이 잠겨 있으면 그 장이 다음 장)
       if (k > mqCh) return `<li>🔒 ${k + 1}장 ${ch.icon} ${ch.title}<small>${cond}에 열려요</small></li>`;
       if (mqLockNow === 'tut') return `<li>🔒 ${k + 1}장 ${ch.icon} ${ch.title}<small>튜토리얼을 마치면 시작해요</small></li>`;
       if (mqLockNow) return `<li>▶ <b>${k + 1}장 ${ch.icon} ${ch.title}</b><small>🔒 ${mqLockNow === 'job' ? `Lv ${JOB_LEVEL} 전직 퀘스트를 먼저 마쳐요` : mqLockNow === 'j2' ? `Lv ${JOB2_LEVEL} 2차 전직 퀘스트를 먼저 마쳐요` : `${cond}에 열려요 (지금 Lv ${lv}) · 사냥하며 레벨을 올려요`}</small></li>`;
@@ -3662,20 +3666,18 @@ function renderQuests() {
   const q = strikeQuest(myJob);
   const ss = mySkill('strike');
   const strikeOn = mySkills.includes('strike');
-  const skillHtml = card(strikeOn, `${ss.icon} ${ss.name} 스킬 퀘스트`, strikeOn ? '완료' : `Lv ${SKILLS.strike.lv}`,
+  const skillHtml = !strikeOn && lv < SKILLS.strike.lv ? '' : card(strikeOn, `${ss.icon} ${ss.name} 스킬 퀘스트`, strikeOn ? '완료' : `Lv ${SKILLS.strike.lv}`,
     strikeOn ? `<p>${eul(ss.name)} 배웠어요!${slotKey('strike') ? ` (${slotKey('strike')} 키)` : ''}${myJob ? '' : ' 전직하면 그 직업에 맞는 스킬로 바뀌어요.'}</p>`
-        : lv < SKILLS.strike.lv ? `<p>🔒 Lv ${SKILLS.strike.lv}에 열려요.</p>`
-          : `<p>Lv ${q.mon[0]}~${q.mon[1]} 몬스터 ${Math.min(myQuestKills, q.n)} / ${q.n}</p>${bar(myQuestKills, q.n)}<p>${ownTools.includes(q.need) ? '✔' : '✖'} ${q.needName} 가지기</p>`, 'strike');
+        : `<p>Lv ${q.mon[0]}~${q.mon[1]} 몬스터 ${Math.min(myQuestKills, q.n)} / ${q.n}</p>${bar(myQuestKills, q.n)}<p>${ownTools.includes(q.need) ? '✔' : '✖'} ${q.needName} 가지기</p>`, 'strike');
   // Lv 20 직업 액티브 스킬 퀘스트 (전직한 뒤 Lv 20: 1단계 몬스터 → 2단계 필드보스)
   const aid = jobActive(myJob);
   const as = aid && SKILLS[aid];
   const aOn = !!aid && mySkills.includes(aid);
   const aAt = activeStep(myActiveKills);
-  const activeHtml = !myJob ? card(false, '⚔️ 직업 스킬 퀘스트', '잠김', `<p>🔒 전직한 뒤 Lv ${ACTIVE_QUEST.lv}에 열려요. 두 단계를 깨면 직업 액티브 스킬을 배워요.</p>`)
-    : card(aOn, `${as.icon} ${as.name} 스킬 퀘스트`, aOn ? '완료' : lv < as.lv ? `Lv ${as.lv}` : `${aAt} / ${ACTIVE_QUEST.steps.length}단계`,
+  const activeHtml = !myJob || (!aOn && lv < as.lv) ? ''
+    : card(aOn, `${as.icon} ${as.name} 스킬 퀘스트`, aOn ? '완료' : `${aAt} / ${ACTIVE_QUEST.steps.length}단계`,
       aOn ? `<p>${eul(as.name)} 배웠어요!${slotKey(aid) ? ` (${slotKey(aid)} 키)` : ''}</p>`
-        : lv < as.lv ? `<p>🔒 Lv ${as.lv}에 열려요. 두 단계를 깨면 ${eul(as.name)} 배워요.</p>`
-          : `<ul class="quest-steps">${ACTIVE_QUEST.steps.map((st, i) => {
+        : `<ul class="quest-steps">${ACTIVE_QUEST.steps.map((st, i) => {
             const at = i + 1;
             if (at < aAt) return `<li class="ok">✔ ${st.what}</li>`;
             if (at > aAt) return `<li>🔒 ${st.what}</li>`;
@@ -3683,29 +3685,27 @@ function renderQuests() {
           }).join('')}</ul>`, 'active');
   // 직업 패시브 스킬 퀘스트 (전직한 뒤 Lv 15·25에 하나씩, 차례대로 열림)
   const nowPid = myPassive();
-  const passiveHtml = !myJob ? card(false, '✨ 패시브 스킬 퀘스트', '잠김', `<p>🔒 전직한 뒤 Lv ${PASSIVE_LV}·25에 하나씩 열려요.</p>`)
+  const passiveHtml = !myJob ? ''
     : passiveIds(myJob).map((pid) => {
       const ps = SKILLS[pid];
       const pq = SKILL_QUESTS[pid];
       const on = mySkills.includes(pid);
+      if (!on && (lv < ps.lv || pid !== nowPid)) return ''; // 레벨·앞 패시브 조건을 채워야 보인다
       return card(on, `${ps.icon} ${ps.name} 스킬 퀘스트`, on ? '완료' : `Lv ${ps.lv}`,
         on ? `<p>${ps.name} 스킬을 배웠어요! (${ps.effect})</p>`
-          : lv < ps.lv ? `<p>🔒 Lv ${ps.lv}에 열려요. 배우면 ${ps.effect}</p>`
-            : pid !== nowPid ? `<p>🔒 먼저 ${SKILLS[nowPid].icon} ${eul(SKILLS[nowPid].name)} 배우면 열려요. 배우면 ${ps.effect}</p>`
-              : `<p>${passiveTask(pq, myPassiveKills)}</p>${bar(myPassiveKills, pq.n)}<p class="inv-help">${pq.tip}</p><p>배우면 ${ps.effect}</p>`, pid === nowPid ? 'passive' : null);
+          : `<p>${passiveTask(pq, myPassiveKills)}</p>${bar(myPassiveKills, pq.n)}<p class="inv-help">${pq.tip}</p><p>배우면 ${ps.effect}</p>`, pid === nowPid ? 'passive' : null);
     }).join('');
   // 전직 퀘스트
-  const jobHtml = card(!!myJob, '🌟 전직 퀘스트', myJob ? '완료' : `Lv ${JOB_LEVEL}`,
+  const jobHtml = !myJob && lv < JOB_LEVEL ? '' : card(!!myJob, '🌟 전직 퀘스트', myJob ? '완료' : `Lv ${JOB_LEVEL}`,
     myJob ? `<p>${JOBS[myJob].name} 전직을 마쳤어요!</p>`
-      : lv < JOB_LEVEL ? `<p>🔒 Lv ${JOB_LEVEL}에 열려요.</p>`
-        : '<p>작업대에서 목검·활·지팡이·단검 중 하나를 만들면 그 직업으로 전직해요.</p><p>⚠️ 한 번 정하면 바꿀 수 없어요.</p>', 'job');
+      : !jobPick() ? '<p>전사·궁수·마법사·도적 가운데 내 직업을 골라 퀘스트를 시작해요.</p><button type="button" data-job-pick>🌟 직업 고르기</button>'
+        : `<p>${JOBS[jobPick()].name}의 길: 작업대에서 <b>${JOB_INFO[jobPick()].obj}</b> 만들면 전직해요.</p><p>⚠️ 전직하면 바꿀 수 없어요.</p><button type="button" data-job-pick>다시 고르기</button>`, 'job');
   // 2차 전직 퀘스트 (1차 직업 Lv 30: 셋 중 하나를 골라 3단계 · 몇 번이든 포기하고 바꿀 수 있음 · 3단계 무기를 만들면 정해짐)
   const opts2 = job2Options(myJob);
   const j2now = JOB2[myJq];
-  const job2Html = !opts2.length ? '' : card(!!myJ2, '🌟 2차 전직 퀘스트', myJ2 ? '완료' : j2now ? `${j2now.name} ${myJs} / ${j2now.steps.length}단계` : `Lv ${JOB2_LEVEL}`,
+  const job2Html = !opts2.length || (!myJ2 && lv < JOB2_LEVEL) ? '' : card(!!myJ2, '🌟 2차 전직 퀘스트', myJ2 ? '완료' : j2now ? `${j2now.name} ${myJs} / ${j2now.steps.length}단계` : `Lv ${JOB2_LEVEL}`,
     myJ2 ? `<p>${JOB2[myJ2].icon} ${JOB2[myJ2].name} 2차 전직을 마쳤어요! (${JOB2[myJ2].hold})</p><p>특성 · ${JOB2[myJ2].trait}: ${JOB2[myJ2].traitDesc}</p>`
-      : lv < JOB2_LEVEL ? `<p>🔒 Lv ${JOB2_LEVEL}에 열려요. ${opts2.map((k) => `${JOB2[k].icon} ${JOB2[k].name}`).join(' · ')} 중 하나를 골라요.</p>`
-        : !j2now ? `<p>${opts2.length}갈래 중 하나를 골라 3단계를 마치면 2차 전직해요. 1·2단계는 깊은 숲과 안개 늪에서, 3단계는 작업대에서 그 직업 무기를 만들어요. 도중에 몇 번이든 포기하고 다른 길로 바꿀 수 있어요.</p>${opts2.map((k) => {
+      : !j2now ? `<p>${opts2.length}갈래 중 하나를 골라 3단계를 마치면 2차 전직해요. 1·2단계는 깊은 숲과 안개 늪에서, 3단계는 작업대에서 그 직업 무기를 만들어요. 도중에 몇 번이든 포기하고 다른 길로 바꿀 수 있어요.</p>${opts2.map((k) => {
           const J = JOB2[k];
           return `<div class="job2-opt"><b>${J.icon} ${J.name}</b> <small>${J.hold}</small><p>${J.look}</p><p class="inv-help">특성 · ${J.trait}: ${J.traitDesc}</p>`
             + `<ul class="quest-steps">${J.steps.map((st, i) => `<li>${i + 1}. ${st.what}</li>`).join('')}</ul><button type="button" data-job2-pick="${k}">이 길로 가기</button></div>`;
@@ -3752,6 +3752,8 @@ function renderQuests() {
       renderQuests();
     };
   }
+  const jp = questPanel.querySelector('[data-job-pick]');
+  if (jp) jp.onclick = () => openJobPick({ name: myPName(), look: myLook(), onPick: (j) => { toast(`🌟 ${JOBS[j].name}의 길! 작업대에서 ${JOB_INFO[j].obj} 만들어 전직해요`); renderQuests(); renderShop(); } });
   for (const b of questPanel.querySelectorAll('[data-daily-claim]')) b.onclick = () => room?.send('dailyClaim', Number(b.dataset.dailyClaim));
   for (const b of questPanel.querySelectorAll('[data-guide]')) b.onclick = () => setGuide(guideQuest === b.dataset.guide ? '' : b.dataset.guide);
 }
@@ -3779,7 +3781,7 @@ function questActive(key) {
   if (key === 'tut') return tutSaved >= 0 && tutStep < TUT.length;
   if (key === 'main') return tutSaved >= 0 && mqSaved >= 0 && tutStep >= TUT.length && mqStep < MAIN_FLAT.length && mainLock(mqStep, tutCtx()) !== 'j2'; // 2차 전직을 기다릴 때는 가리킬 곳이 없다
   if (key === 'strike') return lv >= SKILLS.strike.lv && !mySkills.includes('strike');
-  if (key === 'job') return lv >= JOB_LEVEL && !myJob;
+  if (key === 'job') return lv >= JOB_LEVEL && !myJob && !!jobPick(); // 직업을 골라야 작업대로 안내
   if (key === 'passive') { const pid = myPassive(); return !!pid && lv >= SKILLS[pid].lv; }
   if (key === 'active') { const aid = jobActive(myJob); return !!aid && lv >= SKILLS[aid].lv && !mySkills.includes(aid); }
   if (key === 'home') { const h = homeList.get(myLot)?.home; return !!h && homeQuestOpen(h) && HOME_QUESTS.some((q, i) => !(myHq & (1 << i)) && !q.done(h)); }
@@ -4634,7 +4636,7 @@ function standUp() {
     local.sitting = null;
     $id('salon-panel').classList.add('hidden');
     salonQuiz.reset();
-    if (!local.salonFx) me.setLook(parseLook(mergeLook(myLookStr(), myLookStr(), true))); // 미리 입혀 보던 것을 원래대로
+    if (!local.salonFx) setMyLook(parseLook(mergeLook(myLookStr(), myLookStr(), true))); // 미리 입혀 보던 것을 원래대로
     if (inRoom === SALON_LOT) me.setPose(cx - 0.7, cz, -Math.PI / 2); // 의자 뒤(방 가운데 쪽)로 한 걸음
     return;
   }
@@ -5171,7 +5173,7 @@ const lookEditor = createLookEditor({
   getColor: () => me?.colorIndex ?? chosenColor,
   onChange(look) {
     store.set(localStorage, 'look', JSON.stringify(look));
-    me?.setLook(parseLook(mergeLook(look, room?.state.players.get(room?.sessionId)?.look ?? look))); // 머리·얼굴은 서버가 아는 것 (미용실에서만 바뀐다)
+    setMyLook(parseLook(mergeLook(look, room?.state.players.get(room?.sessionId)?.look ?? look))); // 머리·얼굴은 서버가 아는 것 (미용실에서만 바뀐다)
     // 여러 번 연달아 고르면 마지막 것만 보냄 (서버는 너무 잦은 변경을 무시)
     clearTimeout(lookSendTimer);
     lookSendTimer = setTimeout(() => room?.send('look', look), 300);
@@ -5183,6 +5185,8 @@ let clothOpen = null; // { doll: 마네킹 번호 } · { fitting: true } · { ac
 let clothTrying = {}; // 피팅룸에서 입어 보는 옷: 자리 → 옷 id (내 화면에서만)
 const clothPanel = $id('cloth-panel');
 const myLook = () => parseLook(room?.state.players.get(room?.sessionId)?.look);
+const myPName = () => room?.state.players.get(room?.sessionId)?.name ?? '';
+const jobPick = () => getJobPick(myPName()); // 1차 전직 퀘스트에서 고른 직업 (이 기기에 기억, client/src/job-pick.js)
 function atWardrobe() {
   const e = myLot && inRoom === myLot && homeList.get(myLot);
   return !!e && nearFurn(myLot, e.home, 'wardrobe', me.x, me.z, 1.3);
@@ -5191,7 +5195,7 @@ function atWardrobe() {
 function showTrying() {
   let look = myLook();
   for (const [slot, id] of Object.entries(clothTrying)) look = wearLook(look, slot, CLOTH_BY_ID[id]);
-  me?.setLook(look);
+  setMyLook(look);
 }
 function openCloth(what) {
   clothOpen = what;
@@ -5334,7 +5338,7 @@ const salonQuiz = createSalonQuiz(salonQuizEl, {
   send: (t, m) => room?.send(t, m), money: () => money,
   current: () => { const p = room?.state.players.get(room?.sessionId); return p ? lookFor(p.color, parseLook(p.look)) : {}; },
   // 고르는 동안 내 캐릭터에 미리 입혀 본다 (서버에는 머리 하기를 눌러야 바뀐다)
-  preview: (patch) => { if (me && !local.salonFx) me.setLook(parseLook(patch ? mergeLook(myLookStr(), patch, true) : mergeLook(myLookStr(), myLookStr(), true))); },
+  preview: (patch) => { if (me && !local.salonFx) setMyLook(parseLook(patch ? mergeLook(myLookStr(), patch, true) : mergeLook(myLookStr(), myLookStr(), true))); },
 });
 // 머리 바뀌는 효과: 분홍 빛줄기가 머리로 모여들고 (0.8초) → 하얀 구름이 펑 · 별·꽃잎 색종이가 터지며 새 머리 (reveal)
 const SALON_FX_GATHER = 0.8;
@@ -5396,9 +5400,26 @@ function slowStep(what, t0) {
   const ms = performance.now() - t0;
   if (ms > 100) try { room?.send('slow', [what, Math.round(ms)]); } catch { /* 연결 끊김 */ }
 }
+// 내 외형 바꾸기 (옷 입어 보기·미용실·꾸미기 창): 몸을 한꺼번에 다시 만들면 버튼을 누를 때마다 학생 기기에서 0.3~0.5초 멈췄다 (2026-12-14 서버 기록 [멈춤] BUTTON.onclick).
+// 친구 외형처럼 조각내어 buildPending 이 장면마다 이어 간다. 새 몸은 다 만든 뒤에 바꿔 끼우므로 그동안 옛 모습이 그대로 보인다. 또 바꾸면 하던 것은 버린다
+function setMyLook(look) {
+  if (!me) return;
+  const key = JSON.stringify(look);
+  if (me.lookKey === key) return; // 꾸미기 창에서 고른 외형을 서버가 0.3초 뒤 되돌려 보낸 것: 같은 몸을 또 만들었다
+  me.lookKey = key;
+  local.myLook = { char: me, job: me.lookSteps(look) };
+}
 // 한 단계를 했으면 true (할 것이 없거나 셰이더 준비를 기다리는 중이면 undefined)
 function buildPending() {
   const now = performance.now();
+  if (local.myLook) { // 내 것은 한 장면에 8ms 까지 몰아서: 미리 보기가 늦게 바뀌면 답답하다 (조각 하나는 PC 에서 10ms 아래)
+    const { char, job } = local.myLook;
+    let done = char !== me;
+    while (!done && !(done = job.next().done) && performance.now() - now < 8);
+    if (done) local.myLook = null;
+    slowStep('내 외형 조각', now);
+    return true;
+  }
   for (const [k, s] of spareChars) if (now - s.at > SPARE_MS) { s.char.dispose(); spareChars.delete(k); slowStep('버리기', now); }
   // 외형을 바꾼 친구: 새 몸을 장면마다 한 조각씩 (한꺼번에 다시 만들면 학생 기기에서 0.5초 멈췄다)
   for (const o of others.values()) if (o.lookJob) {
@@ -5495,7 +5516,8 @@ function warmCompile(root) {
 const warmChars = [];
 const WARM_LOOKS = LOOK_OUTFITS.flatMap((outfit, i) => LOOK_BASES.map((base, b) => {
   const j = i * LOOK_BASES.length + b;
-  return { base, hair: LOOK_HAIRS[j % LOOK_HAIRS.length], outfit, hat: LOOK_HATS[j % LOOK_HATS.length], glasses: b === 0, crown: i % 2 === 0, backpack: i % 2 === 1 };
+  // print: 눈사람 티처럼 가슴 그림이 있는 옷은 그 그림 재질의 셰이더가 따로다 (2026-12-14 옷 782가지를 하나씩 만들어 본 결과 빠진 것은 이것뿐)
+  return { base, hair: LOOK_HAIRS[j % LOOK_HAIRS.length], outfit, hat: LOOK_HATS[j % LOOK_HATS.length], glasses: b === 0, crown: i % 2 === 0, backpack: i % 2 === 1, ...(j === 0 && { print: 'snowman' }) };
 }));
 const warmJobs = [
   ...WARM_LOOKS.map((look) => () => {
@@ -5528,6 +5550,18 @@ const warmJobs = [
       if (map) g.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true })));
     }
     g.add(new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true }), 1));
+    warmChars.push({ root: g }); // 붙잡아 둔다
+    warmCompile(g);
+  },
+  // 마을 꾸밈 (decor.js): 입장한 뒤 서버 상태로 세워서 장면 전체 준비에서도 빠졌다. 등불 바닥 빛(HALO_MAT, 투명·꼭짓점색 기본 재질)이
+  // 2026-12-11·14 테스트 서버 기록 [늦은 셰이더 무엇] 1위(64번). 꾸밈마다 하나씩 세워 셰이더를 만들어 둔다 (19가지, 모양은 어차피 캐시된다)
+  () => {
+    const g = new THREE.Group();
+    const spot = Object.values(SPOT_BY_ID)[0];
+    for (const id of Object.keys(DECOR_BY_ID)) g.add(makeDecor(id, spot).g);
+    // 학생 집(home.js: 밤에 창이 켜지는 litToon)·집 안 방(vertexColorToon)도 입장 뒤 서버 상태로 세운다 (기록 [늦은 셰이더 무엇] 'Mesh<Group MeshToonMaterial 꼭짓점색' 23번)
+    const box = new THREE.BoxGeometry(0.01, 0.01, 0.01);
+    for (const mat of [litToon(), vertexColorToon]) g.add(addOutline(new THREE.Mesh(box, mat), 0.02));
     warmChars.push({ root: g }); // 붙잡아 둔다
     warmCompile(g);
   },
@@ -5724,7 +5758,7 @@ function attach(r) {
         if (prev === undefined || v === prev) return;
         const look = parseLook(v);
         if (clothOpen?.fitting) showTrying(); // 피팅룸: 입어 보는 옷은 그대로 두고 나머지만
-        else if (!local.salonFx) me?.setLook(look); // 미용실 효과 중이면 구름이 펑 할 때 바꾼다
+        else if (!local.salonFx) setMyLook(look); // 미용실 효과 중이면 구름이 펑 할 때 바꾼다
         lookEditor.set(look);
         store.set(localStorage, 'look', JSON.stringify(look));
         renderCloth();
@@ -6245,6 +6279,7 @@ function attach(r) {
   r.onMessage('buildNo', (why) => toast(`🔨 ${why}`));
   // 마을 창고 (server/store.js): 넣고 꺼낼 때마다 창고만 · 개설·레벨 올리기는 마을 전체(village)와 함께
   r.onMessage('store', (st) => { if (villageBuild) { villageBuild.store = st; renderShop(); } });
+  r.onMessage('myStore', (st) => { myStore = st; renderShop(); }); // 내 개인 창고 (나에게만 온다)
   r.onMessage('storeUp', ([lv, who]) => { if (who === room?.state.players.get(room?.sessionId)?.name) tutFlags.store = true; renderTut(); toast(lv === 1 ? `📦 ${who} 친구가 광장에 마을 창고를 열었어요! 누구나 물건을 넣고 꺼낼 수 있어요` : `📦 마을 창고 Lv${lv}! 칸이 늘었어요 (${who} 친구)`); });
   // 마을 꾸미기 (server/decor.js): 내가 만들었으면 쓴 돈까지, 친구가 만들었으면 누가 무엇을
   r.onMessage('decorMade', ([kind, , cost]) => toast(`🎨 ${DECOR_BY_ID[kind]?.name ?? kind}을(를) 마을에 세웠어요!${cost ? ` (${fmtC(cost)})` : ''}`));
@@ -6409,7 +6444,7 @@ function attach(r) {
   r.onMessage('salonDone', (got) => {
     const look = parseLook(mergeLook(room?.state.players.get(room?.sessionId)?.look, got, true));
     local.salonFx = true;
-    salonFx(me, () => { local.salonFx = false; me?.setLook(look); salonQuiz.done(got); flashScreen(); toast(got.faceOnly ? '🙂 짜잔! 새 얼굴이 됐어요' : got.pick ? '✂️ 짜잔! 고른 머리로 바뀌었어요' : '✂️ 짜잔! 새 머리가 됐어요'); });
+    salonFx(me, () => { local.salonFx = false; setMyLook(look); salonQuiz.done(got); flashScreen(); toast(got.faceOnly ? '🙂 짜잔! 새 얼굴이 됐어요' : got.pick ? '✂️ 짜잔! 고른 머리로 바뀌었어요' : '✂️ 짜잔! 새 머리가 됐어요'); });
     const free = parseLook(mergeLook(lookEditor.look, look)); // 꾸미기 창(테스트 서버)도 같은 머리·얼굴로
     lookEditor.set(free);
     store.set(localStorage, 'look', JSON.stringify(free));
