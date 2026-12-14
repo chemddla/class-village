@@ -11,6 +11,8 @@ import './great-actions.js'; // 대검사 대검 동작 (ACTIONS 에 더한다)
 import './cross-actions.js'; // 석궁수 석궁 동작 (ACTIONS 에 더한다)
 import './ninja-actions.js'; // 닌자 표창 던지기·닌자 뛰기 (ACTIONS 에 더한다)
 import './assassin-actions.js'; // 어쌔신 나이프 찌르기 (ACTIONS 에 더한다)
+import './hunt-actions.js'; // 사냥꾼 덫 설치 동작 (ACTIONS 에 더한다)
+import { makeTrap } from '../trap-model.js';
 import { EQUIPMENT, attachEquipment, disposeEquipment, updateEquipment, straightenWrists } from './equipment.js';
 import { resolveArmCollision } from './collision.js';
 
@@ -3799,6 +3801,14 @@ export function createVillager(options = {}, { texScale = 1, hairSegs = 720, seg
     trailOnL = !!fx.trailL;
     followShoulders(rig, dt, fx.shoulderIn ?? EQUIPMENT[state.equipment]?.shoulderIn ?? 1); // 팔을 앞으로 뻗은 만큼 어깨를 안쪽으로 (두 손 쥐기 계산보다 먼저: 손은 옮긴 어깨에서 다시 뻗는다)
     updateEquipment(rig, root, fx, t, dt, state);
+    // 덫 설치: 키트에서 꺼낸 덫을 오른손에 (반쯤 접힌 채)
+    if (fx.trapHand && !rig.handTrap) {
+      rig.handTrap = makeTrap(0.045);
+      rig.handTrap.userData.set(0.75);
+      rig.handTrap.position.set(0, -0.03, 0.01);
+      rig.rightSocket.add(rig.handTrap);
+    }
+    if (rig.handTrap) rig.handTrap.visible = !!fx.trapHand;
     resolveArmCollision(rig, dt); // 팔이 몸·옷 속으로 들어가지 않게 (장비 IK까지 끝난 뒤)
     straightenWrists(rig); // 팔꿈치가 옮겨진 뒤에도 손목은 아래팔과 한 줄로
     rig.armPrev = [rig.shoulderR, rig.elbowR, rig.handR].map((o) => o.quaternion.clone()); // 이 장면의 최종 오른팔 자세 (팔 붙잡기의 기준)

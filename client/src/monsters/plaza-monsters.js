@@ -674,6 +674,8 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
   let rageLeft = 0; // '화남!' 동작이 끝나기까지 남은 시간 (초)
   let attackCool = 0;
   let attackT = -1; // 공격 동작을 시작한 지 (초), 공격 중이 아니면 -1
+  let bindLeft = 0; // 덫에 묶여 꼼짝 못 하는 남은 시간 (초, 사냥꾼 덫 설치): 이 동안 자리(bindAt)에 붙어 있고 공격하지 못한다
+  let bindAt = null;
   let stunLeft = 0; // 움찔(stagger)로 공격이 멈춰 있는 남은 시간 (초): 이 동안 attackT 가 흐르지 않는다
   let freezeUntil = 0; // 빙결이 끝나는 때 (performance.now ms): 이때까지 꼼짝 못 한다 (걷기·공격·동작이 멈추고 밀리지도 않음)
   let burnUntil = 0; // 화상이 끝나는 때 (performance.now ms): 이때까지 방어력이 STATUS.burn.def 만큼 깎인다 (몬스터 갱신이 건너뛰어져도 시계로 셈)
@@ -1360,6 +1362,15 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       if (!(sec > 0) || px === null || mon.state === 'gone' || mon.state === 'die') return;
       attackCool = Math.max(attackCool, sec);
       if ((mon.state === 'attack' && attackT >= 0 && attackT < STRIKE_AT) || skill?.active) stunLeft = Math.max(stunLeft, sec); // 스킬 예고도 그만큼 늦어짐
+    },
+    // 덫에 묶임 (사냥꾼 덫 설치): sec 초 동안 지금 자리에서 움직이지 못하고, 하던 공격·스킬이 끊기며 새 공격도 못 한다
+    bind(sec) {
+      if (!(sec > 0) || px === null || mon.state === 'gone' || mon.state === 'die' || mon.state === 'spawn') return;
+      if (skill?.active) skill.cancel();
+      attackT = -1;
+      attackCool = Math.max(attackCool, sec);
+      bindLeft = Math.max(bindLeft, sec);
+      bindAt ??= [px, pz];
     },
     // 패링 당함 (기사 방패 들기): 하던 공격·스킬이 끊기고 (ax, az) 쪽에서 튕겨 나 'hit' 동작으로 멈췄다가, sec 초 동안 새 공격을 못 한다. 다치지 않는다
     parry(ax, az, sec) {
@@ -2594,6 +2605,11 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
           [px, pz] = moveWall(px, pz, px + Math.sin(a) * k, pz + Math.cos(a) * k);
         }
       }
+      if (bindLeft > 0 && mon.state !== 'die' && mon.state !== 'gone') { // 덫에 묶임: 어떤 할 일이 옮겨도 그 자리로 되돌린다
+        bindLeft -= dt;
+        [px, pz] = bindAt;
+        attackT = -1;
+      } else { bindLeft = 0; bindAt = null; }
       self.x = px;
       self.z = pz;
       self.h = heading;

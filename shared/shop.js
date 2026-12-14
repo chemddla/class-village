@@ -93,6 +93,7 @@ export const RECIPES = [
   { id: 'twinSword', tool: 'twinSword', j2: 'dual', name: '쌍둥이 검', lv: 1, price: 1500, cost: { foak: 10, mudstone: 8, squirrel: 5, strider: 5 }, note: '다람쥐 꼬리털과 소금쟁이 다리로 손잡이를 감은 가벼운 검 두 자루예요. 만들면 쌍검사가 돼요' },
   { id: 'greatSword', tool: 'greatSword', j2: 'great', name: '나무 대검', lv: 1, price: 1500, cost: { foak: 12, fhard: 3, mossstone: 12, quill: 5, turtleshell: 2 }, note: '단단한 숲 원목을 깎고 거북 등딱지로 날밑을 단 커다란 대검이에요. 만들면 대검사가 돼요' },
   { id: 'longBow', tool: 'longBow', j2: 'long', name: '숲 장궁', lv: 1, price: 1500, cost: { willow: 12, fir: 6, owl: 5, heron: 5 }, note: '잘 휘는 버드나무로 길게 깎고 부엉이·왜가리 깃털로 화살 깃을 단 장궁이에요. 만들면 궁사가 돼요' },
+  { id: 'huntBow', tool: 'huntBow', j2: 'hunt', name: '사냥꾼의 활과 키트', lv: 1, price: 1500, cost: { foak: 10, wolf: 6, heron: 4, reed: 5 }, note: '참나무 활에 늑대 털로 줌통을 감고, 늪 풀로 엮은 허리 키트에 쇠 덫을 넣었어요. 만들면 사냥꾼 2차 전직을 마쳐요' },
   { id: 'crossbow', tool: 'crossbow', j2: 'cross', name: '참나무 석궁', lv: 1, price: 1500, cost: { foak: 12, shellstone: 8, snailshell: 5, pincer: 3 }, note: '숲 참나무 몸통에 사슴벌레 집게로 방아쇠를 단 석궁이에요. 만들면 석궁수가 돼요' },
   { id: 'flameStaff', tool: 'flameStaff', j2: 'flame', name: '불꽃 스태프', lv: 1, price: 1500, cost: { deadwood: 10, foak: 4, mossstone: 6, spore: 5, glue: 5 }, note: '바짝 마른 고사목 끝에 버섯 포자 가루와 끈적 물풀을 먹여 불이 잘 붙어요. 만들면 화염술사가 돼요' },
   { id: 'frostBook', tool: 'frostBook', j2: 'frost', name: '서리 마법책', lv: 1, price: 1500, cost: { fir: 10, shellstone: 8, frogegg: 5, snakescale: 5 }, note: '전나무 표지에 가물치 비늘을 붙이고 차가운 개구리알로 책장을 적신 마법책이에요. 만들면 빙결술사가 돼요' },
