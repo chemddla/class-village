@@ -12,7 +12,7 @@ import {
   PORTALS, PORTAL, portalArrive, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, gatherXp, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, JOB2, JOB2_LEVEL, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
   ELEMENTS, TELEPORT, canTeleport,
   MQ_VER, mqMigrate,
-  DOG_NAME,
+  DOG_NAME, DOG_COATS, DOG_ON, dogCoat, dogOn,
 } from '../shared/world.js';
 const ELEM_COUNT = Object.keys(ELEMENTS).length; // monHit 의 공격 속성 번호 범위
 import { setupBugs } from './bugs.js';
@@ -127,7 +127,8 @@ const Player = schema({
   aw: 'string', // 입은 방어구 id 를 쉼표로 (머리·몸·신발에 하나씩). 몬스터에게 받는 피해·최대 체력 등에 더한다
   bl: 'uint8', // 인벤토리 가방 Lv (0 = 처음 가방). 작업장에서 다음 Lv 가방을 만들면 오르고 가방 칸이 는다 (shared/shop.js bagSlots)
   qk: 'uint8', // 강타 스킬 퀘스트: 퀘스트 레벨 몬스터를 쓰러뜨린 수 (SKILL_QUESTS)
-  dog: 'string', // 사냥개 이름 (사냥꾼만. 비어 있으면 아직 짓지 않음 → 화면에 이름 짓기 창)
+  dog: 'string', // 사냥개 이름 (사냥꾼만)
+  dg: 'uint8', // 사냥개 패시브: 털색+1 (0 = 아직 안 고름) · DOG_ON 비트면 켬 (shared/world.js dogCoat·dogOn)
   j2: 'string', // 2차 직업 (shared/world.js JOB2 열쇠, 비어 있으면 아직). 2차 전직 퀘스트 마지막 단계에 무기를 만들면 정해지고 못 바꾼다 (server/job2.js)
   jq: 'string', // 2차 전직 퀘스트: 진행 중인 갈래 (JOB2 열쇠, 비어 있으면 안 고름). 포기하면 비운다
   js: 'uint8', // 2차 전직 퀘스트: 진행 중인 단계 (1~3, 0 = 안 고름)
@@ -1143,14 +1144,21 @@ class VillageRoom extends Room {
       this.broadcast('monHit', [client.sessionId, id, Math.round(x), Math.round(z), Math.round(dmg * 10), k === 2 ? 2 : k ? 1 : 0, ...tail], { except: client });
     });
     // 사냥개 (사냥꾼): 이름 짓기 · 개 주인 화면이 0.1초마다 보내는 개 자리 [x cm, z cm, 방향 byte, 동작, 체력 %] 를 같은 맵 친구들에게 전한다
-    this.onMessage('dogName', (client, name) => {
+    // 털색·이름 고르기 [털색 0~, 이름] (처음 켤 때 · 스킬 창에서 바꿀 때) · 켜고 끄기 (털색을 골라야 켤 수 있음)
+    this.onMessage('dogSet', (client, d) => {
       const p = this.state.players.get(client.sessionId);
-      if (!p || p.j2 !== 'hunt' || typeof name !== 'string') return;
-      p.dog = cleanDog(name);
+      if (!p || p.j2 !== 'hunt' || !Array.isArray(d) || !Number.isInteger(d[0]) || d[0] < 0 || d[0] >= DOG_COATS || typeof d[1] !== 'string') return;
+      p.dog = cleanDog(d[1]);
+      p.dg = (p.dg & DOG_ON) | (d[0] + 1);
+    });
+    this.onMessage('dogOn', (client, on) => {
+      const p = this.state.players.get(client.sessionId);
+      if (!p || p.j2 !== 'hunt' || dogCoat(p.dg) < 0) return;
+      p.dg = (p.dg & 7) | (on ? DOG_ON : 0);
     });
     this.onMessage('dogSync', (client, d) => {
       const p = this.state.players.get(client.sessionId);
-      if (!p || p.j2 !== 'hunt' || !Array.isArray(d) || d.length !== 5 || !d.every(Number.isFinite)) return;
+      if (!p || p.j2 !== 'hunt' || !dogOn(p.dg) || !Array.isArray(d) || d.length !== 5 || !d.every(Number.isFinite)) return;
       // 개는 주인 곁에만 있다 (멀리 떨어진 자리를 보내면 버림: 서버 cm 단위)
       if (Math.hypot(d[0] - p.x, d[1] - p.z) > 2500) return;
       const onMap = (q) => q && mapKey(fromCm(q.x), fromCm(q.z), inField(fromCm(q.x), fromCm(q.z)));
@@ -1866,7 +1874,7 @@ class VillageRoom extends Room {
     const who = p && this.who?.get(sessionId);
     if (!who) return;
     classes.storeSave(this.classCode || '_guest', who.id, {
-      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, mq: p.mq, mqv: MQ_VER, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, jq: p.jq, js: p.js, jn: p.jn, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq,
+      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, mq: p.mq, mqv: MQ_VER, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, jq: p.jq, js: p.js, jn: p.jn, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq,
     });
   }
   saveAll() {
@@ -1897,6 +1905,7 @@ class VillageRoom extends Room {
     const j2ok = (k) => typeof k === 'string' && Object.hasOwn(JOB2, k) && JOB2[k].base === p.job;
     p.j2 = j2ok(save.j2) ? save.j2 : '';
     p.dog = p.j2 === 'hunt' && typeof save.dog === 'string' ? cleanDog(save.dog) : '';
+    p.dg = p.j2 === 'hunt' && dogCoat(n(save.dg, 15)) < DOG_COATS ? n(save.dg, 15) : 0;
     p.jq = !p.j2 && j2ok(save.jq) ? save.jq : '';
     p.js = p.jq ? Math.max(1, Math.min(JOB2[p.jq].steps.length, n(save.js, 255))) : 0;
     p.jn = p.jq ? n(save.jn, 65535) : 0;
@@ -1961,6 +1970,7 @@ class VillageRoom extends Room {
     p.pk = 0;
     p.j2 = '';
     p.dog = '';
+    p.dg = 0;
     p.jq = '';
     p.js = 0;
     p.jn = 0;

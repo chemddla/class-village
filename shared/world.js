@@ -113,6 +113,12 @@ export const TOOLS = ['none', 'axe', 'rod', 'club', 'woodSword', 'bow', 'net', '
 // 석궁 볼트: 화살과 따로 세는 석궁 전용 탄 (작업대에서 만든다). max 볼트통 · test 시험 명령(/cross)으로 넣어 주는 수
 export const BOLTS = { max: 60, test: 100 };
 export const DOG_NAME = { max: 10, none: '바둑이' }; // 사냥개 이름: 학생 이름처럼 10자까지 · 비우면 바둑이
+// 사냥개 패시브 상태 (플레이어 dg): 아래 3비트 = 털색 + 1 (0 = 아직 안 고름, client/src/dog.js COATS 차례) · DOG_ON 비트 = 켬
+// 2차 전직하면 꺼져 있고, 처음 켤 때 털색·이름을 고른다. 털색·이름은 스킬 창에서 언제든 바꾼다
+export const DOG_COATS = 3;
+export const DOG_ON = 8;
+export const dogCoat = (dg) => ((dg ?? 0) & 7) - 1; // -1 = 아직 안 고름
+export const dogOn = (dg) => !!((dg ?? 0) & DOG_ON) && dogCoat(dg) >= 0;
 export const ARROW = { max: 30, speed: 24, range: 20, test: 100 }; // test: 테스트 서버 궁수 전직 명령(/archer · /long)으로 넣어 주는 수 (화살통 max 를 넘는다. 쓰면 줄기만 하고, 다시 채우면 max 까지)
 // 마법 지팡이: 에너지 볼 한 발에 드는 마나 · 날아가는 빠르기(m/초) · 날아가는 거리(m)
 // 전격술사 기본 공격 '전격' (번개 팔찌): 앞쪽 가장 가까운 몬스터에게 번개를 잇고, 이어진 동안 tick 초마다 다단히트 (전기 속성)
@@ -820,10 +826,10 @@ export const JOB2 = {
     ] },
   // 사냥꾼 (docs/2차_전직_사냥꾼_설계.md): 사냥 활은 나무 활 그대로(사거리·빠르기) · 한 대 0.95배 · 사냥개가 내 화살이 마지막으로 맞힌 몬스터(표적)를 따로 문다
   //   dog: bite 내 공격력 몇 배로 · every 몇 초마다 · reach 물 수 있는 거리(m) · chase 표적이 나와 이만큼 넘게 멀어지면 그만 · leash 나와 이만큼 넘게 떨어지면 돌아옴 · warp 이만큼 넘으면 내 곁으로 순간 이동 · sitAfter 내가 서 있으면 몇 초 뒤 앉음
-  hunt: { base: 'archer', name: '사냥꾼', icon: '🐕', weapon: '사냥꾼의 활과 키트', hold: '사냥 활과 허리 키트', look: '도구와 개로 사냥감을 몰아 잡는 사람',
+  hunt: { base: 'archer', name: '사냥꾼', icon: '🐕', weapon: '사냥꾼의 활과 키트', hold: '사냥활과 허리 키트', look: '도구와 개로 사냥감을 몰아 잡는 사람',
     tool: 'huntBow', toolName: '사냥꾼의 활과 키트', mult: 0.95, atk: 18, dura: 500, ready: true, traitReady: true,
     dog: { bite: 0.35, every: 1, reach: 0.9, chase: 12, leash: 10, warp: 20, sitAfter: 3, walk: 2.6, run: 6.5 },
-    trait: '사냥개', traitDesc: '사냥 활을 들면 사냥개가 따라다니며, 내 화살이 마지막으로 맞힌 몬스터를 1초마다 내 공격력의 0.35배로 물어요',
+    trait: '사냥개', traitDesc: '켜 두고 사냥활을 들면 사냥개가 따라다니며, 내 화살이 마지막으로 맞힌 몬스터를 1초마다 내 공격력의 0.35배로 물어요 (치명타·명중·이동 속도도 나를 따라요) · 스킬 창에서 켜고 끄고, 털색·이름을 바꿔요',
     steps: [
       { by: 'variety', n: 25, per: 5, xp: 1500, what: '흔적 쫓기: 숲 몬스터 다섯 종류를 5마리씩', tip: '여러 몬스터를 골고루 잡아요. 한 종류는 5마리까지만 세요' },
       { by: 'kinds', kinds: ['neukdae', 'waegari'], n: 30, xp: 2500, what: '늑대·왜가리 사냥: 늑대(숲)·왜가리(늪) 30마리', tip: '늑대는 반딧불 숲속에서 늘 둘이 다니고, 왜가리는 안개 늪 버들 웅덩이에 있어요' },

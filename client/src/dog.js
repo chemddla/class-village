@@ -3,6 +3,7 @@
 // 몸 묶음·얼굴·공통 동작은 forestkit.js. 움직임(어디로 갈지)은 hunt-dog.js
 import * as THREE from 'three';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const LEG_R = 0.021; // 다리를 흔드는 축(다리 묶음 원점, 몸 속)에서 발까지 (발 자리 y -0.0206)
 import { createCritter, PI, seg, smooth, wobble, lerp } from './monsters/forestkit.js';
 
 export const DOG_MOTIONS = {
@@ -25,7 +26,7 @@ export const COATS = [
 const TOP = 0.142;
 
 export function createDog({ coat = 0, fxParent = null, onDone = null, outlineScale = 1 } = {}) {
-  const C = createCritter({ name: '사냥개', motions: DOG_MOTIONS, top: TOP, fxParent, onDone, outlineScale });
+  const C = createCritter({ name: '사냥개', motions: DOG_MOTIONS, top: TOP, fxParent, onDone, outlineScale, lift: 0 }); // 발바닥이 땅에 딱 닿게 (공통 띄우기 없이)
   const { body, core, add, mat, hooks } = C;
   const K = COATS[coat % COATS.length];
   const BODY = mat(K.body, 0.9);
@@ -178,7 +179,7 @@ export function createDog({ coat = 0, fxParent = null, onDone = null, outlineSca
   add(tailGeo, PAINT, tail, '꼬리');
   add(sph(tailR(0), 12, 9), BODY, tail, '꼬리'); // 밑동 (엉덩이에 묻힘)
 
-  hooks.lie = 0.03;
+  hooks.lie = 0.0325;
   hooks.topY = TOP;
   hooks.sweatAt = [0.03, 0.1, 0.03];
   const fur = sph(0.005, 8, 6);
@@ -189,10 +190,18 @@ export function createDog({ coat = 0, fxParent = null, onDone = null, outlineSca
 
   // P 에 더하는 것: hx·hy 머리 · tw 꼬리 흔들기 · tx 꼬리 들기 · step 걸음 박자(바퀴) · gait 다리 흔드는 정도 · run 뛰는 걸음 섞기 · sit 앉음 · lie 누움 · ear 귀 쫑긋
   // 걸음 박자는 동작이 바뀌어도 이어지게 따로 센다 (0 으로 되감으면 넘어가는 동안 다리가 몇 바퀴를 휘저음)
-  let stepPh = 0;
+  // 실제로 움직이는 빠르기를 알려 주면(setSpeed, 모델 단위/초) 디딘 발이 땅에 붙어 밀리도록 박자를 맞춘다 (모르면 시안 박자)
+  //   한 바퀴에 몸이 나아가는 거리 = 디딘 동안 발이 쓸고 지나가는 거리 × 2 = 4 · 흔드는 축~발 0.021 · sin(흔드는 각)
+  //   뛰기는 앞발·뒷발이 다 뜬 채 날아가는 거리까지 더해 한 바퀴가 더 길다 (× 1.7). 너무 잦으면 다리가 떨리듯 보여 박자 위를 막는다
+  let stepPh = 0, speed = 0;
+  //   빨리 달릴수록 다리를 더 크게 뻗어 보폭을 넓힌다 (runAmp: 뛰기 흔드는 각)
+  const runAmp = () => (speed > 0 ? THREE.MathUtils.clamp(0.62 + (speed - 0.6) * 0.5, 0.62, 0.85) : 0.62);
+  const strideOf = (gait) => (gait === 'run' ? 4 * LEG_R * Math.sin(runAmp()) * 1.7 : 4 * LEG_R * Math.sin(0.42));
+  const MAX_HZ = { walk: 8, run: 9 };
   hooks.pose = (P, { state, u, t, dt, once }) => {
-    stepPh += dt * (state === 'run' ? 5.2 : state === 'walk' ? 3.4 : 0);
-    P.hx = 0; P.hy = 0; P.tw = Math.sin(t * 9) * 0.35; P.tx = 0.06; P.step = stepPh; P.gait = 0; P.run = 0; P.sit = 0; P.down = 0; P.ear = 0;
+    const gait = state === 'run' || state === 'walk' ? state : null;
+    if (gait) stepPh += dt * (speed > 0 ? Math.min(MAX_HZ[gait], Math.max(2.5, speed / strideOf(gait))) : gait === 'run' ? 5.2 : 3.4);
+    P.hx = 0; P.hy = 0; P.tw = Math.sin(t * 9) * 0.35; P.tx = 0.06; P.step = stepPh; P.gait = 0; P.run = 0; P.ramp = 0.62; P.sit = 0; P.down = 0; P.ear = 0;
     if (state === 'idle') {
       const c = t % 5;
       P.hy = c > 2.5 && c < 4 ? 0.45 * Math.sin(seg(c, 2.5, 4) * PI * 2) : 0; // 두리번
@@ -202,7 +211,7 @@ export function createDog({ coat = 0, fxParent = null, onDone = null, outlineSca
     }
     if (state === 'walk') {
       P.gait = 1;
-      P.y = Math.abs(Math.sin(stepPh * PI * 2)) * 0.0022; // 한 걸음마다 살짝 (다리 높이를 따로 맞추니 크게 띄우지 않음)
+      // 걷기는 몸을 띄우지 않는다 (몸이 뜨면 디딘 발까지 땅에서 떠 미끄러지듯 보임)
       P.hx = Math.sin(stepPh * PI * 2) * 0.04;
       P.tw = Math.sin(u * 12) * 0.45;
       P.mouth = 'wide';
@@ -212,8 +221,9 @@ export function createDog({ coat = 0, fxParent = null, onDone = null, outlineSca
       // 뛰기: 앞발 둘·뒷발 둘이 함께 (깡충깡충), 몸이 앞뒤로 출렁
       P.gait = 1;
       P.run = 1;
+      P.ramp = runAmp();
       const ph = stepPh * PI * 2;
-      P.y = 0.003 + Math.max(0, Math.sin(ph - 0.5)) * 0.009;
+      P.y = Math.max(0, Math.sin(ph - 0.5)) * 0.007; // 디딜 때는 땅에 닿고, 박차고 나간 뒤에만 살짝 뜸
       P.rx = Math.sin(ph + 0.6) * 0.08;
       P.hx = -Math.sin(ph) * 0.08;
       P.tw = Math.sin(u * 16) * 0.3;
@@ -225,7 +235,7 @@ export function createDog({ coat = 0, fxParent = null, onDone = null, outlineSca
     if (state === 'sit') {
       // 엉덩이를 깔고 앉아 꼬리를 바닥에서 살랑 · 가끔 고개를 갸웃
       P.sit = 1;
-      P.y = 0.002; // 다리가 짧아 조금만 띄워도 앞발이 뜬다 (엉덩이가 땅에 닿을 만큼만)
+      P.y = 0.0045; // 다리가 짧아 조금만 띄워도 앞발이 뜬다 (엉덩이가 땅에 닿을 만큼만)
       P.tw = Math.sin(t * 7) * 0.5;
       const c = t % 7;
       P.hy = c > 4 && c < 5.5 ? 0.25 * Math.sin(seg(c, 4, 5.5) * PI) : 0;
@@ -305,19 +315,20 @@ export function createDog({ coat = 0, fxParent = null, onDone = null, outlineSca
       if (P.gait > 0.001) {
         // 걷기는 대각선 두 발씩 번갈아, 뛰기는 앞발 둘·뒷발 둘이 함께 (조금씩 어긋나게) — 둘 사이도 섞어서 넘어감
         const ph = P.step * PI * 2 + lerp(diag * PI, (front ? 0 : PI * 0.75) + (i % 2) * 0.35, P.run);
-        const amp = lerp(0.42, 0.62, P.run) * P.gait, up = lerp(0.0065, 0.011, P.run) * P.gait;
+        const amp = lerp(0.42, P.ramp, P.run) * P.gait, up = lerp(0.0065, 0.011, P.run) * P.gait;
         a = Math.sin(ph) * amp;
         const swing = Math.max(0, -Math.cos(ph)); // 0 디딤 → 1 한창 내딛는 중
         lift = up * swing * swing;
         kick = Math.max(0, Math.sin(ph)) * Math.max(0, Math.cos(ph)) * 2 * P.gait; // 뒤로 다 밀고 떼는 순간 발끝을 꺾음
       }
-      const L = 0.038; // 흔들 때 원호만큼 발이 뜨는 것을 메우는 양 (실제 길이 0.05 보다 조금 덜: 다리를 너무 내리면 윗부분이 몸 밖으로 나옴)
+      const L = LEG_R; // 흔들 때 원호만큼 발이 뜨는 것을 메우는 양 = 흔드는 축(다리 묶음 원점)~발 거리
       g.rotation.x = a + (i < 2 ? 0.45 * P.sit : -1.2 * P.sit);
       g.rotation.z = (i % 2 ? -1 : 1) * 0.4 * P.limp;
-      g.position.y = y0 - L * (1 - Math.cos(a)) + lift;
+      g.position.y = y0 - L * (1 - Math.cos(a)) + lift + 0.006 * kick; // 발끝을 꺾을 때는 그만큼 들어 발끝이 땅에 묻히지 않게
       paw.rotation.x = -a * (1 - P.limp) + 0.9 * kick;
     }
   };
 
+  C.api.setSpeed = (v) => { speed = v; };
   return C.api;
 }
