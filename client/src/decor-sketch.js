@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { makeDecor, setLampLight, createDecorView } from './decor.js';
-import { vertexColorToon, TIME } from './materials.js';
+import { vertexColorToon, TIME, toon, setCurveStrength } from './materials.js';
+setCurveStrength(0); // 등불 자리 계산(decor.js)도 평평한 땅 기준으로
 import { DECOR, DECOR_BY_ID, spotsOf, swingAngle, seesawTilt } from '../../shared/decor.js';
 import { PLAZA } from '../../shared/world.js';
 
@@ -17,7 +18,7 @@ scene.add(new THREE.HemisphereLight(night ? 0x8ea2ff : 0xdbeeff, night ? 0x2f405
 const sun = new THREE.DirectionalLight(night ? 0xa9bcff : 0xfff1e0, night ? 0.45 : 2.0);
 sun.position.set(-20, 30, 25);
 scene.add(sun);
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshLambertMaterial({ color: 0x9fd27a }));
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), toon(0x9fd27a));
 ground.rotation.x = -Math.PI / 2;
 scene.add(ground);
 // 게임 재질의 둥근 지평선·언덕 높이를 끈다 (building-sketch.js 와 같음)
@@ -34,7 +35,7 @@ const rows = plaza ? [] : [1, 2, 3, 4, 5].map((lv) => DECOR.filter((k) => k.lv =
 const tags = [];
 const items = [];
 if (plaza) { // 모래 마당 + 가운데 돌판 + 의자 넷 (자리·방향은 shared/decor.js 그대로)
-  const sand = new THREE.Mesh(new THREE.CircleGeometry(PLAZA.r, 48).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xe8d6b0 }));
+  const sand = new THREE.Mesh(new THREE.CircleGeometry(PLAZA.r, 48).rotateX(-Math.PI / 2), toon(0xe8d6b0)); // 게임 땅처럼 등불 빛을 받는다
   sand.position.set(PLAZA.x, 0.01, PLAZA.z);
   const mid = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.06, 24), new THREE.MeshLambertMaterial({ color: 0xc6baa6 }));
   mid.position.set(PLAZA.x, 0.03, PLAZA.z);

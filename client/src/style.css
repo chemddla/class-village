@@ -487,6 +487,8 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 #skill-panel h3 { margin: 0 0 6px; font-size: 14px; cursor: move; user-select: none; touch-action: none; }
 #skill-panel h4 { margin: 12px 0 6px; font-size: 13px; color: var(--muted); }
 #skill-panel h4 small { font-weight: 700; }
+#skill-panel .shop-tabs { gap: 4px; }
+#skill-panel .shop-tabs button { padding: 6px 2px; white-space: nowrap; font-size: 12px; } /* 탭 넷이 한 줄에 */
 
 /* 퀘스트 창 (J): 내 정보 버튼 아래 (꾸미기 왼쪽, 위에 뜨는 튜토리얼 카드에 안 가리게), 창은 내 정보·스킬과 같은 자리 */
 #quest-panel, #equip-panel {

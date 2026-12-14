@@ -54,8 +54,8 @@ export const LAMPS = Array.from({ length: LAMP_N + 1 }, () => new THREE.Vector4(
 export const LAMP_TINT = Array.from({ length: LAMP_N }, () => new THREE.Vector4(1, 0.78, 0.45, 0));
 THREE.ShaderChunk.lamp_fragment = `if (uLamps[${LAMP_N}].x > 0.0) {
   vec3 lampL = vec3(0.0);
-  for (int i = 0; i < ${LAMP_N}; i++) { vec3 d = -vViewPosition - uLamps[i].xyz; float k = max(0.0, 1.0 - dot(d, d) * uLamps[i].w); lampL += uLampTint[i].rgb * (k * k * uLampTint[i].a); }
-  gl_FragColor.rgb += diffuseColor.rgb * min(lampL, vec3(1.0));
+  for (int i = 0; i < ${LAMP_N}; i++) { vec3 d = -vViewPosition - uLamps[i].xyz; float k = max(0.0, 1.0 - dot(d, d) * uLamps[i].w); vec3 c = uLampTint[i].rgb * (k * k * uLampTint[i].a); lampL += c * c; }
+  gl_FragColor.rgb += diffuseColor.rgb * min(sqrt(lampL), vec3(1.0)); // 제곱해 더한 뒤 제곱근: 그냥 더하면 빛 여럿이 겹친 빈 자리가 불 바로 옆보다 밝아진다
 }`;
 // 재질마다 uniform 을 복사할 때 배열은 얕게 복사되어(slice) 같은 Vector4 들을 함께 본다
 THREE.ShaderLib.toon.uniforms.uLamps = { value: LAMPS };

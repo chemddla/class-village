@@ -58,7 +58,7 @@ let lampLit = 1;
 export function setLampLight(lit, night = lit) {
   lampLit = lit;
   for (const m of glowMats.values()) m.color.lerpColors(m.userData.off, m.userData.on, lit);
-  HALO_MAT.opacity = lit * (0.2 + 0.15 * night); // 땅도 셰이더 빛(materials.js LAMPS)을 받으니 동그라미는 옅게 얹기만
+  HALO_MAT.opacity = lit * (0.08 + 0.07 * night); // 땅도 셰이더 빛(materials.js LAMPS)을 받으니 동그라미는 옅게 얹기만 (진하면 등 여럿이 겹친 자리가 하얗게 날아간다)
 }
 
 // 꾸밈 하나 → { parts: 굳힌 모양 조각들, fx: [{ type, x, y, z, s }] 불·연기, glow: [{ x, y, z, r, c, halo }] } (앞 +z 자기 기준)
@@ -147,7 +147,7 @@ function decorParts(id) {
         for (const e of [-1, 1]) parts.push(cyl(0.15, 0.02, x + Math.cos(ry) * e * 0.38, 0.3, z - Math.sin(ry) * e * 0.38, C.logEnd, { rz: Math.PI / 2, ry }));
       }
       fx.push({ type: 'fire', x: 0, y: 0.05, z: 0, s: 0.75 }, { type: 'smoke', x: 0, y: 0.9, z: 0, s: 0.35 });
-      glow.push({ x: 0, y: 0.3, z: 0, r: 0, c: 0xffb050, halo: 2.4, light: { y: 0.9, r: 8, fire: true } }); // 광장 가운데를 넓게 밝히고 일렁인다
+      glow.push({ x: 0, y: 0.3, z: 0, r: 0, c: 0xffb050, halo: 2.4, light: { y: 0.9, r: 6, fire: true } }); // 광장 가운데를 밝히고 일렁인다 (더 넓히면 불가와 먼 곳이 똑같이 밝아 불 둘레가 안 산다)
       break;
     case 'swing': // A 자 통나무 틀 + 그네 둘
       for (const sx of [-1.05, 1.05]) for (const sz of [-1, 1]) parts.push(cyl(0.07, 2.25, sx, 1.05, sz * 0.38, C.log, { rx: sz * 0.36 }));
@@ -299,7 +299,7 @@ function pickLamps(items, spread, group, night = 0) {
       v.set(p.x, p.y - curveOnly(p.x, p.z), p.z).applyMatrix4(cam.matrixWorldInverse);
       LAMPS[i].set(v.x, v.y, v.z, 1 / (n.R * n.R));
       if (n.g) LAMP_TINT[i].set(n.g.tint[0], n.g.tint[1], n.g.tint[2], n.g.k * (0.7 + 0.6 * glowNight)); // 반딧불이: 낮에도 은은히, 밤엔 더 밝게
-      else LAMP_TINT[i].set(1, 0.78, 0.45, lampLit * 0.55);
+      else LAMP_TINT[i].set(1, 0.78, 0.45, lampLit * (n.l.fire ? 0.9 : 0.55)); // 모닥불이 가장 밝게
     }
     LAMPS[LAMP_N].x = nearLamps.length ? 1 : 0;
   };
