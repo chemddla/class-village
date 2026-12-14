@@ -197,6 +197,7 @@ const armorStep = (tier, icon, set, tip) => {
     ack: `armorAck_${tier}`, ackText: '나중에 할래요' };
 };
 const CLUB_PRICE = RECIPES.find((r) => r.id === 'club').price;
+const eulOf = (name) => { const c = name.charCodeAt(name.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 ? '을' : '를'; }; // 받침 있으면 을, 없으면 를 (늑대 우두머리를)
 export const TUT = [
   { icon: '🌳', title: '나무 흔들기', go: 'tree',
     text: '먼저 나무 가까이 가 볼까요?<br>나무에 딱 붙어서 <b>X</b> 키를 누르면 나무가 흔들려요. 땅에 떨어진 <b>목재</b>도 <b>X</b>로 주워요.',
@@ -250,7 +251,7 @@ const dgStep = (k, d, tip, ack) => ({ icon: DUNGEONS[k].icon, title: `${DUNGEONS
   text: `<b>${dgName(k, d)}</b>(Lv ${dgEntryLv(k, d)}부터)에 들어가 맨 안쪽 보스 <b>${DUNGEONS[k].bossName}</b>을 쓰러뜨려요.<br>${tip}`,
   done: (c) => DG_DIFFS.slice(d).some((_, i) => dgCleared(c.dc, k, d + i)), ack, ackText: ack ? '나중에 할래요' : undefined });
 const bossStep = (b, where, tip) => ({ icon: '👑', title: `필드보스 ${MONSTERS[b.kind].name}`, go: `boss:${b.id}`,
-  text: `${where}에 잠든 <b>Lv ${b.lv} 필드보스 ${MONSTERS[b.kind].name}</b>을 친구들과 함께 쓰러뜨려요.<br>${tip}`,
+  text: `${where}에 잠든 <b>Lv ${b.lv} 필드보스 ${MONSTERS[b.kind].name}</b>${eulOf(MONSTERS[b.kind].name)} 친구들과 함께 쓰러뜨려요.<br>${tip}`,
   done: (c) => c.flags[`boss_${b.kind}`], ack: `bossAck_${b.kind}`, ackText: '나중에 할래요' });
 export const MAIN = [
   { icon: '👥', title: '친구와 함께', intro: '혼자보다 함께하면 더 쉬워요.', steps: [
