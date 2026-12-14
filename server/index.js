@@ -2010,7 +2010,7 @@ class VillageRoom extends Room {
       // 와이파이가 끊기거나 화면이 꺼진 경우: 잠시 기다린다
       p.a = ANIM.IDLE;
       const gone = Date.now();
-      const wait = this.allowReconnection(client, this.bye.has(client.sessionId) ? BYE_SECONDS : RECONNECT_SECONDS);
+      const wait = this.allowReconnection(client, this.bye.has(client.sessionId) && !inDungeon(fromCm(p.x), fromCm(p.z)) ? BYE_SECONDS : RECONNECT_SECONDS); // 던전 안에서는 새로 고쳐도 넉넉히: 느린 기기가 8초 안에 못 돌아오면 판에서 빠져 광장으로 갔다
       this.waiting.set(client.sessionId, { name: p.name, wait });
       try {
         const back = await wait;

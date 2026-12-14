@@ -56,9 +56,9 @@ export function storeUpRow(store, { bag, hall = 0, shop = 0, money = 0 }) {
   const why = cannotStoreUp(store, { bag, hall, shop, money });
   const price = storePrice(lv + 1, shop);
   const cost = Object.entries(next.cost).map(([m, n]) => `<span class="${countMat(bag, m) < n ? 'lack' : ''}">${esc(MATS[m].name)} ${n}</span>`).join(' · ');
-  const name = `${lv ? `창고 Lv${lv + 1}로 올리기` : '광장에 마을 창고 열기'} (개인 ${next.mine}칸 · 공유 ${next.slots}칸)`;
+  const name = lv ? `창고 Lv${lv + 1}로 올리기` : '광장에 마을 창고 열기'; // 칸 수까지 적으면 한 줄을 넘쳐 재료와 겹친다 → 아래 설명 줄에
   h += `<div class="shop-row"><div class="nm">📦 ${name}<span class="pr">${cost}${price ? ` · ${fmtC(price)}` : ''}</span></div>`
-    + '<p class="note">개인 창고는 나만, 공유 창고는 반 친구 모두 쓸 수 있어요. 올리면 둘 다 칸이 늘어요</p>'
+    + `<p class="note">${lv ? '올리면' : '열면'} 개인 ${next.mine}칸 · 공유 ${next.slots}칸이 돼요. 개인 창고는 나만, 공유 창고는 반 친구 모두 쓸 수 있어요</p>`
     + `<div class="btns"><button type="button" data-store-up ${why ? 'disabled' : ''}>${lv ? '올리기' : '열기'}</button>${why && why !== LACK ? `<span class="note">${esc(why)}</span>` : ''}</div></div>`;
   return h;
 }
@@ -89,7 +89,7 @@ export function renderStorePanel(el, opts) {
     return g;
   };
   let h = `<h3>📦 마을 창고 Lv${lv} <small>${items.length} / ${storeSlots(lv, mine)}칸 · 한 칸에 ${STORE_MAX}개까지</small></h3>`;
-  h += `<div class="btns"><button type="button" data-store-tab="mine" ${mine ? 'disabled' : ''}>🔒 개인 창고</button><button type="button" data-store-tab="share" ${mine ? '' : 'disabled'}>🤝 공유 창고</button></div>`;
+  h += `<div class="btns"><button type="button" data-store-tab="mine" ${mine ? 'disabled' : ''}>개인 창고</button><button type="button" data-store-tab="share" ${mine ? '' : 'disabled'}>공유 창고</button></div>`;
   h += mine ? '<p class="inv-help">나만 쓰는 창고예요. 넣어 둔 물건과 돈은 나만 꺼낼 수 있어요. 🔒</p>'
     : '<p class="inv-help">반 친구 모두가 함께 쓰는 창고예요. 물건도 돈도 맡길 수 있어요. 친구들이 쓸 수 있게 필요한 만큼만 꺼내 가요! 🤝</p>';
   const c = box?.c ?? 0;

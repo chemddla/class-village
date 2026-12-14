@@ -230,7 +230,7 @@ export const TUT = [
   { icon: '📦', title: '마을 창고 쓰기', go: (c) => (c.storeLv >= 1 ? 'store' : 'townBench'),
     text: '<b>광장 북서쪽</b>의 <b>마을 창고</b> 앞에서 <b>X</b>를 누르고 물건을 넣거나 꺼내요. 반 모두가 함께 써요! 🤝<br>'
       + '창고가 없다면 <b>마을회관 꾸미기 작업대</b>에서 한 친구가 재료와 돈을 내 열 수 있어요.',
-    done: (c) => c.flags.store || c.hallLv < 1, ack: 'storeAck', ackText: '나중에 할래요' }, // 창고는 한 학생이 재료를 내야 열려서, 아무도 안 열었으면 넘길 수 있게 // 마을회관이 아직 Lv1 이 아니면 (창고를 열 수 없으면) 넘어간다
+    done: (c) => c.flags.store || c.hallLv < 1, ack: 'storeAck', ackText: '나중에 할래요', ackIf: (c) => c.storeLv < 1 }, // 창고는 한 학생이 재료를 내야 열려서, 아무도 안 열었으면 넘길 수 있게 // 마을회관이 아직 Lv1 이 아니면 (창고를 열 수 없으면) 넘어간다
   { icon: '📜', title: '퀘스트 창 열어 보기', go: null,
     text: '<b>J</b> 키를 누르면 <b>퀘스트 창</b>이 열려요.<br>'
       + '🗺️ 무엇을 할지 모를 때는 <b>메인 퀘스트</b>를 따라가요!',
@@ -369,7 +369,7 @@ function mainLockText(step, c) {
 function cardOf(tutStep, mq, c) {
   if (tutStep < TUT.length) {
     const t = TUT[tutStep];
-    return { key: `t${tutStep}`, rank: tutStep, ack: t.ack ? t : null,
+    return { key: `t${tutStep}`, rank: tutStep, ack: t.ack && (t.ackIf?.(c) ?? true) ? t : null, // ackIf: 넘김 단추를 보여 줄 때 (창고 단계: 창고가 아직 없을 때만)
       top: `<div class="tut-dots">${TUT.map((_, i) => `<i class="${i < tutStep ? 'done' : i === tutStep ? 'now' : ''}"></i>`).join('')}</div>`
         + `<div class="tut-label">📖 튜토리얼 <span>${tutStep + 1} / ${TUT.length}</span><em>끝내면 경험치 +${TUT_REWARDS[tutStep][0]}</em></div>`,
       head: `${t.icon} ${t.title}`, text: t.text };
