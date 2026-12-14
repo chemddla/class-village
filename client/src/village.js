@@ -398,8 +398,14 @@ export const FAR_SEG = [8, 6];
 export const VERY_FAR_SEG = [6, 4]; // LOD_FAR 보다 먼 나무
 // 가까운 나무 기본 칸 수: [14, 10] → [12, 8] (2026-12-06: 마을 한 장면 삼각형 76만 개 중 가까운 나무 잎이 가장 컸다. 툰 명암·외곽선이라 차이가 거의 안 보인다)
 export function roundCanopy(seed = 7, BLOBS = ROUND_BLOBS, top = 3.1, seg = [12, 8]) {
-  const parts = BLOBS.map(([x, y, z, r]) => {
+  const parts = BLOBS.map(([x, y, z, r], bi) => {
     const g = new THREE.SphereGeometry(r, ...seg).translate(x, y, z); // 잎 덩어리 7개 × 나무 수십 그루 × 외곽선: 칸 수가 곧 장면 무게 (번호(index)를 남겨 맞닿은 꼭짓점을 한 번만 계산)
+    // 다른 공 속에 세 꼭짓점이 다 묻힌 면은 안 보이니 뺀다 (공은 볼록해 면 전체가 속에 있다 · 잎 삼각형의 3~4할). 0.9: 흔들림·외곽선 부풀림에도 안 비어져 나오게 넉넉히
+    const p = g.attributes.position;
+    const buried = (v) => BLOBS.some(([a, b, c, r2], j) => j !== bi && Math.hypot(p.getX(v) - a, p.getY(v) - b, p.getZ(v) - c) < r2 * 0.9);
+    const ix = g.index.array, keep = [];
+    for (let t = 0; t < ix.length; t += 3) if (!(buried(ix[t]) && buried(ix[t + 1]) && buried(ix[t + 2]))) keep.push(ix[t], ix[t + 1], ix[t + 2]);
+    g.setIndex(keep);
     g.deleteAttribute('uv');
     g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(g.attributes.position.count * 3).fill(1), 3));
     return g;

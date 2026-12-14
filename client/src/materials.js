@@ -560,11 +560,44 @@ export function tiled(geo, seg, material) {
       cullCurved(g.boundingSphere);
       const mesh = new THREE.Mesh(g, material);
       // 둥근 지평선 너머 땅 조각은 안 그린다 (넓은 마을에서 화면에 드는 땅의 절반이 넘는다). 땅은 낮아 tall 은 여유만
-      farCells.push({ mesh, s: g.boundingSphere, tall: 3, r: g.boundingSphere.radius });
+      // 먼 조각(LOD_NEAR 밖)은 두 칸씩 묶은 성긴 땅 (광장에서 땅이 장면 삼각형의 16%, 보이는 조각 대부분이 40m 넘게 멀다)
+      const lo = coarseTile(g, seg, tx, ty, w, h);
+      // [g, g, lo] · far LOD_NEAR: 가벼운 모드의 '가까운 칸도 한 단계 거칠게'(1단계)는 고운 땅 그대로 (발밑 강가·길 가장자리가 1m 계단으로 보인다)
+      farCells.push({ mesh, s: g.boundingSphere, tall: 3, r: g.boundingSphere.radius, lods: lo && [g, g, lo], near: LOD_NEAR, far: LOD_NEAR });
       tiles.add(mesh);
     }
   }
   return tiles;
+}
+
+// 땅 조각의 성긴 모양: 꼭짓점은 그대로 함께 쓰고 2×2 칸을 삼각형 둘로 (삼각형 약 1/3). 조각 둘레 칸은 둘레의 가운데 꼭짓점까지 부채꼴로 이어
+// 옆 조각이 고운 모양이어도 틈이 안 난다 (언덕 높이는 셰이더가 꼭짓점마다 더해서 가운데 점을 건너뛰면 갈라진다). 칸 수가 홀수인 조각은 null
+function coarseTile(g, seg, tx, ty, w, h) {
+  if (w % 2 || h % 2) return null;
+  const V = (x, y) => (ty + y) * (seg + 1) + tx + x;
+  const idx = [];
+  for (let y = 0; y < h; y += 2) {
+    for (let x = 0; x < w; x += 2) {
+      const L = x === 0, R = x + 2 === w, B = y === 0, T = y + 2 === h;
+      if (!(L || R || B || T)) { idx.push(V(x, y), V(x, y + 2), V(x + 2, y), V(x, y + 2), V(x + 2, y + 2), V(x + 2, y)); continue; }
+      // 둘레를 원래 삼각형과 같은 돌림 방향으로: 왼쪽 변 → 위 → 오른쪽 → 아래, 조각 둘레에 닿은 변만 가운데 점을 넣는다
+      const ring = [V(x, y)];
+      if (L) ring.push(V(x, y + 1));
+      ring.push(V(x, y + 2));
+      if (T) ring.push(V(x + 1, y + 2));
+      ring.push(V(x + 2, y + 2));
+      if (R) ring.push(V(x + 2, y + 1));
+      ring.push(V(x + 2, y));
+      if (B) ring.push(V(x + 1, y));
+      const m = V(x + 1, y + 1);
+      for (let k = 0; k < ring.length; k++) idx.push(m, ring[k], ring[(k + 1) % ring.length]);
+    }
+  }
+  const lo = new THREE.BufferGeometry();
+  for (const k in g.attributes) lo.setAttribute(k, g.attributes[k]);
+  lo.setIndex(new THREE.BufferAttribute(new g.index.array.constructor(idx), 1));
+  lo.boundingSphere = g.boundingSphere; // 같은 공: cullCells 가 지평선만큼 늘리는 것이 두 모양에 함께 든다
+  return lo;
 }
 
 // 꼭짓점마다 색을 넣은 도형을 하나로 합칠 때 쓰는 재질 (캐릭터 등)
