@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { createDog, COATS, DOG_BITE_AT } from './dog.js';
 import { makeLabel } from './label.js';
-import { curveDrop } from './materials.js';
+import { curveDrop, blobGeometry } from './materials.js';
 import { JOB2, DOG_NAME, resolveMove, WALK_SPEED, RUN_SPEED, toCm, fromCm, angleToByte, byteToAngle } from '../../shared/world.js';
 
 const D = JOB2.hunt.dog;
@@ -14,29 +14,37 @@ const SCALE = 5.6; // 시안 크기 → 마을 (늑대 6.4 보다 조금 작게:
 const OUTLINE_SCALE = 0.65;
 const ANIMS = ['idle', 'walk', 'run', 'sit', 'bite', 'hit', 'down', 'up']; // dogSync 동작 번호
 const SEND_EVERY = 0.1;
-const SIDE = [-0.9, -1.0]; // 따라가는 자리: 내 오른쪽(-x) 0.9m · 뒤 1.0m
+const SIDE = [-0.9, -1.0]; // 처음 나올 때 자리: 내 오른쪽(-x) 0.9m · 뒤 1.0m
+// 따라가기: 정해진 자리 없이, 나와 NEAR m 안이면 그 자리에서 쉬고 FAR m 넘게 멀어지면 내 쪽으로 NEAR 까지 다가온다 (개가 있던 쪽 그대로)
+const NEAR = 1.4, FAR = 2.4;
+const TROT = 1.8; // 이보다 빠르면 콩콩 뛰는 걸음 (다리가 짧아 사람 걷는 빠르기만 돼도 걸음으로는 못 따라감)
 const STALE = 1.5; // 친구 개 소식이 이만큼 끊기면 치운다 (초)
 const LABEL_Y = 0.95;
 
-// 털색: 주인 sessionId 로 정한다 (모두의 화면에서 같게)
-const coatOf = (sid) => [...String(sid)].reduce((a, c) => a + c.charCodeAt(0), 0) % COATS.length;
-
-function makeDogView(scene, sid, name) {
+// 털색: 주인이 고른 것 (플레이어 dg, shared/world.js dogCoat)
+// 발밑 그림자 (몬스터 그림자와 같은 꼴): 개와 함께 돌고, 앞뒤로 긴 몸에 맞게 조금 길쭉하게
+const SHADOW_MAT = new THREE.MeshBasicMaterial({ color: 0x2a3b1a, transparent: true, opacity: 0.24, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+function makeDogView(scene, coat, name) {
   const g = new THREE.Group();
-  const dog = createDog({ coat: coatOf(sid), outlineScale: OUTLINE_SCALE });
+  const shadow = new THREE.Mesh(blobGeometry, SHADOW_MAT);
+  shadow.position.y = 0.004;
+  shadow.scale.set(0.62, 1, 0.9);
+  shadow.renderOrder = 1;
+  g.add(shadow);
+  const dog = createDog({ coat, outlineScale: OUTLINE_SCALE });
   dog.root.scale.setScalar(SCALE);
   g.add(dog.root);
   const label = makeLabel(name, { size: 0.6 });
   label.position.y = LABEL_Y;
   g.add(label);
   scene.add(g);
-  return { g, dog, label, anim: 'idle' };
+  return { g, dog, label, anim: 'idle', coat };
 }
 const play = (v, anim) => { if (v.anim !== anim) { v.anim = anim; v.dog.play(anim); } };
 const angleTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
-// ctx (매 장면 update 에 넘김): me (내 캐릭터) · active (사냥 활을 들었고 개가 나올 곳) · name (개 이름) · monsters (지금 맵 몬스터들)
-//   bite(mon, x, z, dogX, dogZ) → 물기 피해 (main.js) · charOf(sid) 친구 캐릭터 · nameOf(sid) 친구 개 이름
+// ctx (매 장면 update 에 넘김): me (내 캐릭터) · active (사냥 활을 들었고 패시브를 켜서 개가 나올 곳) · name·coat (개 이름·털색) · move (주인 이동 속도 배수: 개도 같이 빨라짐)
+//   monsters (지금 맵 몬스터들) · bite(mon, x, z, dogX, dogZ) → 물기 피해 (main.js) · charOf(sid) 친구 캐릭터 · nameOf·coatOf(sid) 친구 개 이름·털색
 export function createHuntDogs(scene, { send, ground = () => 0 }) {
   const place = (v, x, z, rot) => { v.g.position.set(x, -curveDrop(x, z) + ground(x, z), z); v.g.rotation.y = rot; };
   // 표적 표시 (내 화면에만): 표적 몬스터 머리 위 🐾
@@ -64,10 +72,11 @@ export function createHuntDogs(scene, { send, ground = () => 0 }) {
       mark.visible = false;
       return;
     }
+    if (mine && mine.v.coat !== ctx.coat) { scene.remove(mine.v.g); mine = null; } // 털색을 바꿈: 새로 (일어나며 나옴)
     if (!mine) {
       const r = me.targetRot;
       const x = me.x + Math.cos(r) * SIDE[0] + Math.sin(r) * SIDE[1], z = me.z - Math.sin(r) * SIDE[0] + Math.cos(r) * SIDE[1];
-      mine = { v: makeDogView(scene, ctx.sid, ctx.name), x, z, rot: r, mode: 'follow', target: null, biteCd: 0, biting: 0, still: 0, sendT: 0, last: null, ox: me.x, oz: me.z };
+      mine = { v: makeDogView(scene, ctx.coat, ctx.name), x, z, rot: r, mode: 'follow', target: null, biteCd: 0, biting: 0, still: 0, sendT: 0, last: null, ox: me.x, oz: me.z };
       mine.v.dog.play('up');
       mine.v.anim = 'up';
     }
@@ -93,19 +102,25 @@ export function createHuntDogs(scene, { send, ground = () => 0 }) {
     if (dOwner > D.leash) m.mode = 'return';
     m.biteCd -= dt;
     let gx, gz, speed = 0, face = null;
+    const mv = ctx.move ?? 1;
     if (m.target && m.mode !== 'return') {
       const { x: tx, z: tz } = m.target;
       const d = Math.hypot(tx - m.x, tz - m.z);
       face = Math.atan2(tx - m.x, tz - m.z);
-      if (d > D.reach) { gx = tx - ((tx - m.x) / d) * D.reach * 0.7; gz = tz - ((tz - m.z) / d) * D.reach * 0.7; speed = RUN_SPEED * 1.15; }
+      if (d > D.reach) { gx = tx - ((tx - m.x) / d) * D.reach * 0.7; gz = tz - ((tz - m.z) / d) * D.reach * 0.7; speed = RUN_SPEED * 1.15 * mv; }
       else if (m.biteCd <= 0 && m.biting <= 0) { m.biting = DOG_MOTIONS_BITE; m.bit = false; m.biteCd = D.every; }
     } else {
-      const r = me.targetRot;
-      gx = me.x + Math.cos(r) * SIDE[0] + Math.sin(r) * SIDE[1];
-      gz = me.z - Math.sin(r) * SIDE[0] + Math.cos(r) * SIDE[1];
-      const d = Math.hypot(gx - m.x, gz - m.z);
-      if (d > 0.35) speed = d > 3 || ownerSpeed > WALK_SPEED * 1.2 || m.mode === 'return' ? RUN_SPEED * 1.15 : WALK_SPEED;
-      else face = me.targetRot;
+      // 나에게서 멀어지면(FAR) 다가오기 시작해 NEAR 까지 와서 멈춤 · 그 사이에선 그 자리에서 나를 바라봄
+      //   주인이 움직이는 동안엔 멈췄다 갔다 하지 않고 주인 빠르기에 맞춰 붙어 따라감 (멀수록 조금 더 빨리)
+      const ownerMoving = ownerSpeed > 0.3;
+      if (dOwner > FAR || m.mode === 'return') m.coming = true;
+      if (dOwner < NEAR + 0.1 && !ownerMoving) m.coming = false;
+      if (m.coming && dOwner > 1e-3) {
+        gx = me.x + ((m.x - me.x) / dOwner) * NEAR;
+        gz = me.z + ((m.z - me.z) / dOwner) * NEAR;
+        speed = Math.min(RUN_SPEED * 1.15 * mv, ownerSpeed * Math.min(1.2, dOwner / NEAR) + Math.max(0, dOwner - NEAR) * 2.5);
+        if (speed < 0.2) speed = 0;
+      } else if (dOwner > 0.5) face = Math.atan2(me.x - m.x, me.z - m.z);
     }
     // 물기: 동작 DOG_BITE_AT 초에 이빨이 닿을 때 피해
     if (m.biting > 0) {
@@ -122,8 +137,9 @@ export function createHuntDogs(scene, { send, ground = () => 0 }) {
     }
     if (face !== null) m.rot += angleTo(m.rot, face) * Math.min(1, dt * 10);
     // 동작
-    const anim = m.biting > 0 ? 'bite' : speed > WALK_SPEED * 1.1 ? 'run' : speed > 0 ? 'walk' : m.still > D.sitAfter && !m.target ? 'sit' : 'idle';
+    const anim = m.biting > 0 ? 'bite' : speed > TROT ? 'run' : speed > 0 ? 'walk' : m.still > D.sitAfter && !m.target ? 'sit' : 'idle';
     if (!(m.v.anim === 'up' && m.v.dog.state === 'up')) play(m.v, anim);
+    m.v.dog.setSpeed(speed / SCALE); // 움직이는 빠르기에 맞춰 다리 박자 (발이 미끄러지지 않게)
     m.v.dog.update(dt);
     place(m.v, m.x, m.z, m.rot);
     mark.visible = !!m.target;
@@ -143,9 +159,14 @@ export function createHuntDogs(scene, { send, ground = () => 0 }) {
       const owner = ctx.charOf(sid);
       if (o.at > STALE || !owner) { scene.remove(o.v.g); others.delete(sid); continue; }
       const k = 1 - Math.exp(-dt * 12);
+      const px = o.x, pz = o.z;
       o.x += (o.tx - o.x) * k;
       o.z += (o.tz - o.z) * k;
+      o.spd = (o.spd ?? 0) + (Math.hypot(o.x - px, o.z - pz) / Math.max(dt, 1e-3) - (o.spd ?? 0)) * Math.min(1, dt * 8); // 친구 개도 보이는 빠르기로 다리 박자
+      o.v.dog.setSpeed(o.spd / SCALE);
       o.rot += angleTo(o.rot, o.trot) * k;
+      const coat = ctx.coatOf(sid);
+      if (coat !== o.v.coat) { scene.remove(o.v.g); const a = o.v.anim; o.v = makeDogView(scene, coat, ctx.nameOf(sid)); play(o.v, a); }
       o.v.label.userData.setText(ctx.nameOf(sid));
       o.v.dog.update(dt);
       place(o.v, o.x, o.z, o.rot);
@@ -159,10 +180,10 @@ export function createHuntDogs(scene, { send, ground = () => 0 }) {
     get mine() { return mine; },
     update(dt, ctx) { updateMine(dt, ctx); updateOthers(dt, ctx); },
     // 친구 개 소식 [sid, x cm, z cm, 방향 byte, 동작, 체력 %]
-    syncIn([sid, x, z, r, a], name = DOG_NAME.none) {
+    syncIn([sid, x, z, r, a], name = DOG_NAME.none, coat = 0) {
       let o = others.get(sid);
       const tx = fromCm(x), tz = fromCm(z), trot = byteToAngle(r);
-      if (!o) { o = { v: makeDogView(scene, sid, name), x: tx, z: tz, rot: trot }; others.set(sid, o); }
+      if (!o) { o = { v: makeDogView(scene, coat, name), x: tx, z: tz, rot: trot }; others.set(sid, o); }
       Object.assign(o, { tx, tz, trot, at: 0 });
       play(o.v, ANIMS[a] ?? 'idle');
     },
@@ -171,27 +192,40 @@ export function createHuntDogs(scene, { send, ground = () => 0 }) {
 }
 const DOG_MOTIONS_BITE = 0.6; // 물기 동작 길이 (dog.js DOG_MOTIONS.bite.dur)
 
-// 사냥개 이름 짓기 창: 처음 사냥꾼이 되면 뜬다. onDone(이름) (비우면 바둑이)
-export function askDogName(onDone) {
-  if (document.getElementById('dog-name')) return;
+// 사냥개 고르기 창: 처음 패시브를 켤 때 · 스킬 창에서 바꿀 때. 털색 셋 중 하나와 이름 → onDone(털색, 이름) (이름을 비우면 바둑이). 닫으면 아무것도 안 함
+export function askDog({ coat = -1, name = '', first = false } = {}, onDone) {
+  document.getElementById('dog-name')?.remove();
   const box = document.createElement('div');
   box.id = 'dog-name';
   box.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(40,30,20,0.35);z-index:60';
-  box.innerHTML = `<form style="background:#fffaf0;border-radius:18px;padding:22px 26px;box-shadow:0 8px 30px rgba(0,0,0,0.25);text-align:center;font-family:inherit;max-width:320px">
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const swatch = (c, i) => `<button type="button" data-coat="${i}" style="border:3px solid transparent;border-radius:14px;background:#fff;padding:8px 10px;cursor:pointer;font-family:inherit">
+      <div style="width:46px;height:46px;border-radius:50%;margin:0 auto 4px;background:radial-gradient(circle at 50% 70%, ${c.light} 0 34%, ${c.body} 35%);box-shadow:inset 0 0 0 2px ${c.dark}"></div>
+      <div style="font-size:13px;color:#4a3b2a;font-weight:bold">${c.name}</div></button>`;
+  box.innerHTML = `<form style="background:#fffaf0;border-radius:18px;padding:22px 26px;box-shadow:0 8px 30px rgba(0,0,0,0.25);text-align:center;font-family:inherit;max-width:340px">
     <div style="font-size:42px">🐕</div>
-    <div style="font-weight:bold;font-size:18px;margin:6px 0 4px;color:#4a3b2a">사냥개 이름을 지어 주세요</div>
-    <div style="font-size:13px;color:#7a6a58;margin-bottom:12px">이름은 개 머리 위에 보여요 (${DOG_NAME.max}자까지)</div>
-    <input maxlength="${DOG_NAME.max}" placeholder="${DOG_NAME.none}" style="font-size:18px;padding:8px 12px;border-radius:10px;border:2px solid #d8c4a4;width:180px;text-align:center">
-    <div><button type="submit" style="margin-top:14px;font-size:16px;padding:8px 22px;border-radius:12px;border:none;background:#f0a04b;color:white;font-weight:bold">좋아요</button></div>
+    <div style="font-weight:bold;font-size:18px;margin:6px 0 4px;color:#4a3b2a">${first ? '함께 사냥할 사냥개를 골라 주세요' : '사냥개 바꾸기'}</div>
+    <div style="font-size:13px;color:#7a6a58;margin-bottom:10px">털색과 이름은 스킬 창(K)에서 언제든 바꿀 수 있어요</div>
+    <div class="dog-coats" style="display:flex;gap:8px;justify-content:center;margin-bottom:12px">${COATS.map(swatch).join('')}</div>
+    <input maxlength="${DOG_NAME.max}" placeholder="${DOG_NAME.none}" value="${esc(name)}" style="font-size:18px;padding:8px 12px;border-radius:10px;border:2px solid #d8c4a4;width:180px;text-align:center">
+    <div style="font-size:12px;color:#7a6a58;margin-top:4px">이름은 개 머리 위에 보여요 (${DOG_NAME.max}자까지)</div>
+    <div style="margin-top:14px;display:flex;gap:8px;justify-content:center">
+      <button type="button" data-close style="font-size:15px;padding:8px 18px;border-radius:12px;border:none;background:#e6dccb;color:#5a4a38">닫기</button>
+      <button type="submit" style="font-size:16px;padding:8px 22px;border-radius:12px;border:none;background:#f0a04b;color:white;font-weight:bold">좋아요</button></div>
   </form>`;
   document.body.appendChild(box);
+  let pick = coat >= 0 && coat < COATS.length ? coat : 0;
+  const mark = () => box.querySelectorAll('[data-coat]').forEach((b) => { b.style.borderColor = Number(b.dataset.coat) === pick ? '#f0a04b' : 'transparent'; });
+  mark();
+  box.querySelectorAll('[data-coat]').forEach((b) => { b.onclick = () => { pick = Number(b.dataset.coat); mark(); }; });
+  box.querySelector('[data-close]').onclick = () => box.remove();
   const input = box.querySelector('input');
   setTimeout(() => input.focus(), 50);
   box.querySelector('form').onsubmit = (e) => {
     e.preventDefault();
-    const name = input.value.trim().slice(0, DOG_NAME.max) || DOG_NAME.none;
+    const nm = input.value.trim().slice(0, DOG_NAME.max) || DOG_NAME.none;
     box.remove();
-    onDone(name);
+    onDone(pick, nm);
   };
   // 이 창에서 누르는 키가 게임(이동·공격)으로 가지 않게
   box.addEventListener('keydown', (e) => e.stopPropagation());

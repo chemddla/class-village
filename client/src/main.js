@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Client, getStateCallbacks } from 'colyseus.js';
 import {
   ANIM, COLORS, TOOLS, STONE_UP, ZAP_UP, weaponAtk, mergeLook, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
-  ARROW, BOLTS, DOG_NAME, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, dgGateOf, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, PLAZA_BIRDS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FOREST_FRUIT, FRUIT_NAMES, FRUIT_HEAL, fruitHealText, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, mainXp, MAIN_STEPS, statsOf, abilitiesOf, defCut, resistCut, RESIST_MAX, elemAtkMult, ELEM_ATK_MAX, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, swingAs, JOB2_TOOL, JOB2_SKILLS, bowSpec, farMult, STATUS, burnRoll, fireRes, freezeRoll, iceRes, shockRoll, elecRes, ZAP,
+  ARROW, BOLTS, DOG_NAME, dogCoat, dogOn, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, dgGateOf, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, PLAZA_BIRDS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FOREST_FRUIT, FRUIT_NAMES, FRUIT_HEAL, fruitHealText, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, mainXp, MAIN_STEPS, statsOf, abilitiesOf, defCut, resistCut, RESIST_MAX, elemAtkMult, ELEM_ATK_MAX, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, swingAs, JOB2_TOOL, JOB2_SKILLS, bowSpec, farMult, STATUS, burnRoll, fireRes, freezeRoll, iceRes, shockRoll, elecRes, ZAP,
   SKILLS, SKILL_TYPES, SKILL_QUESTS, PASSIVE_LV, passiveId, passiveIds, skillOf, strikeQuest, inStrike, inWhirl, inGale, knowsSkill as knowsSkillOf, ACTIVE_QUEST, activeStep, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, MUSHROOMS, MUSH_BY_ID, flowerSpotItem, PICK_FLOWER_REACH, FLOWERS_GONE, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
   BUILT_HOOK, BRIDGE, RIVER_HALF_WIDTH, riverCenterZ, GIFT_TIERS, giftTier, giftHall, PLOTS, FURN_BENCH, PHARM_BENCH, HOUSE_LOTS, HOUSE_LOT, FIELD, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
   TELEPORT, canTeleport,
@@ -65,7 +65,8 @@ import { FX } from './fx.js';
 import { canvasTexture, setMaxAnisotropy } from './villager/textures.js';
 import { createPlazaMonsters } from './monsters/plaza-monsters.js';
 import { createCatNpcs, CAT_RADIUS } from './cat-npcs.js';
-import { createHuntDogs, askDogName } from './hunt-dog.js';
+import { createHuntDogs, askDog } from './hunt-dog.js';
+import { COATS } from './dog.js';
 import { createTraps } from './traps.js';
 import { createChulBoss } from './monsters/chul.js';
 import { createAegomBoss } from './monsters/aegom.js';
@@ -249,12 +250,14 @@ const race = createRace({ scene, toast, getRoom: () => room, villageGroup: villa
 // 사냥꾼 사냥개 (hunt-dog.js): 내 개는 내 화면이 움직이고, 친구 개는 dogSync 로 따라간다
 const huntDogs = createHuntDogs(scene, { send: (t, m) => room?.send(t, m), ground: (x, z) => bridgeY(x, z) });
 let myDog = '';
-// 사냥꾼인데 개 이름이 아직 없으면 이름 짓기 창
-// (들어올 때 j2 소식이 dog 보다 먼저 오므로 같은 소식이 다 들어온 뒤에 본다)
-const checkDogName = () => setTimeout(() => {
-  if (myJ2 === 'hunt' && !myDog && room) askDogName((name) => room?.send('dogName', name));
-  else if (myDog) document.getElementById('dog-name')?.remove();
-});
+let myDg = 0; // 사냥개 패시브: 털색·켬 (shared/world.js dogCoat·dogOn)
+// 사냥개 패시브 켜고 끄기 (스킬 창): 처음 켤 때는 털색·이름부터 고른다
+function setDogOn(on) {
+  if (!on) { room?.send('dogOn', false); return; }
+  if (dogCoat(myDg) >= 0) { room?.send('dogOn', true); return; }
+  askDog({ name: myDog, first: true }, (coat, name) => { room?.send('dogSet', [coat, name]); room?.send('dogOn', true); });
+}
+const editDog = () => askDog({ coat: dogCoat(myDg), name: myDog }, (coat, name) => room?.send('dogSet', [coat, name]));
 // 사냥개가 물었다: 화살처럼 몬스터를 맞히고 (내 공격력 × dog.bite) 함께 잡는 친구에게 알린다
 function dogBite(mon, tx, tz, dx, dz) {
   if (!hereMonsters().includes(mon)) return;
@@ -502,11 +505,11 @@ const ui = {
   lifeBtn: $id('life-btn'), pickBtn: $id('pick-btn'), quick: $id('quick'), toast: $id('toast'), inv: $id('inv-panel'), invBtn: $id('inv-btn'),
 };
 let toastTimer = 0;
-function toast(text) {
+function toast(text, ms = 1800) {
   ui.toast.textContent = text;
   ui.toast.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => ui.toast.classList.remove('show'), 1800);
+  toastTimer = setTimeout(() => ui.toast.classList.remove('show'), ms);
 }
 
 let chosenColor = Number(store.get(localStorage, 'color') ?? Math.floor(Math.random() * COLORS.length)) % COLORS.length;
@@ -3399,7 +3402,7 @@ for (const J of Object.values(JOB2)) if (J.tool) WEAPON_NAMES[J.tool] ??= J.tool
 // 지팡이 강타는 치지 않고 가만히 기를 모아 마나를 채운다: 마나가 들지 않는다 (가득해도 쓸 수 있다)
 const skillCost = (s, anim) => (anim === ANIM.STRIKE_STAFF ? 0 : s.mp);
 // 스킬·패시브 조건은 장비 이름이 아니라 종류로 (목검·돌검 → 한손검, 나무 대검 → 대검)
-const WEAPON_KINDS = { club: '몽둥이', woodSword: '한손검', dagger: '단검', windDagger: '단검', bow: '활', staff: '지팡이', knightSword: '한손검과 방패', twinSword: '쌍검', greatSword: '대검', longBow: '장궁', huntBow: '사냥 활', crossbow: '석궁', flameStaff: '스태프', frostBook: '마법책', stormBand: '팔찌', shuriken: '표창', woodKnife: '나이프' };
+const WEAPON_KINDS = { club: '몽둥이', woodSword: '한손검', dagger: '단검', windDagger: '단검', bow: '활', staff: '지팡이', knightSword: '한손검과 방패', twinSword: '쌍검', greatSword: '대검', longBow: '장궁', huntBow: '사냥활', crossbow: '석궁', flameStaff: '스태프', frostBook: '마법책', stormBand: '팔찌', shuriken: '표창', woodKnife: '나이프' };
 const weaponList = (s) => Object.keys(s.weapons).map((w) => WEAPON_KINDS[w] ?? WEAPON_NAMES[w]).join('·');
 // 지팡이·마법책으로 볼을 쏘는 동작들 (이 동작 중에 누른 스킬은 끝나자마자 쓴다)
 const STAFF_SHOTS = new Set([ANIM.STAFF_CAST, ANIM.STAFF_FIRE, ANIM.STAFF_BIG, ANIM.STORM_ZAP]);
@@ -3566,7 +3569,7 @@ function renderSkills() {
   // 탭: 모험가(직업 없는 스킬) · 1차 직업 · 2차 직업
   const tabs = { adv: '모험가', j1: myJob ? JOBS[myJob].name : '1차 직업', j2: myJ2 ? JOB2[myJ2].name : '2차 직업' };
   const tabOf = (k) => SKILLS[k].j2 ? 'j2' : SKILLS[k].job ? 'j1' : 'adv';
-  skillPanel.innerHTML = `<h3>⚡ 스킬 <small>(K)</small></h3><div class="shop-tabs">${Object.entries(tabs).map(([t, name]) => `<button type="button" data-skill-tab="${t}" class="${skillTab === t ? 'on' : ''}">${name}</button>`).join('')}<button type="button" data-skill-detail class="${skillDetail ? 'on' : ''}">세부정보</button></div><p class="inv-help">액티브 스킬은 Q·W·E·R 키에 넣어 써요. 패시브는 배우면 늘 켜져요.</p>${Object.entries(SKILL_TYPES).map(([type, label]) => {
+  skillPanel.innerHTML = `<h3>⚡ 스킬 <small>(K)</small></h3><div class="shop-tabs">${Object.entries(tabs).map(([t, name]) => `<button type="button" data-skill-tab="${t}" class="${skillTab === t ? 'on' : ''}">${name}</button>`).join('')}<button type="button" data-skill-detail class="${skillDetail ? 'on' : ''}">세부정보</button></div><p class="inv-help">액티브 스킬은 Q·W·E·R 키에 넣어 써요. 패시브는 배우면 늘 켜져요 (사냥개는 켜고 끌 수 있어요).</p>${Object.entries(SKILL_TYPES).map(([type, label]) => {
     // 직업 스킬(패시브·회전베기)은 전직했으면 내 직업 것만, 모험가면 네 직업 것을 모두 미리 보여 준다 (강타는 늘: 전직했으면 직업 강타로)
     const list = Object.keys(SKILLS).filter((k) => tabOf(k) === skillTab && SKILLS[k].type === type && (SKILLS[k].job === '' || !myJob || SKILLS[k].job === myJob)
       && (!SKILLS[k].j2 || (myJ2 ? SKILLS[k].j2 === myJ2 : job2Options(myJob).includes(SKILLS[k].j2)))); // 2차 액티브: 내 2차 직업 것만 (아직이면 고를 수 있는 갈래 것)
@@ -3582,8 +3585,18 @@ function job2TraitCards() {
     return `<div class="skill-card${myJ2 ? '' : ' locked'}">
       <div class="skill-ico">${J.icon}</div>
       <div class="skill-body"><div class="skill-name">${J.trait} <small>${J.name} · Lv ${JOB2_LEVEL}${myJ2 ? ' · 배움' : ' · 아직 못 배움'}</small></div>
-        <div class="skill-desc">${skillDetail ? J.traitDesc : J.traitDesc.split(' · ')[0]}</div>${skillDetail ? `<div class="skill-meta"><span>${J.anyWeapon ? '무기 상관없이 늘' : `${eul(WEAPON_KINDS[J.tool])} 들고 있을 때`}</span></div>` : ''}${myJ2 ? '' : `<div class="skill-meta"><span>Lv ${JOB2_LEVEL}에 ${J.name}로 2차 전직하면 저절로 배워요</span></div>`}</div></div>`;
+        <div class="skill-desc">${skillDetail ? J.traitDesc : J.traitDesc.split(' · ')[0]}</div>${skillDetail ? `<div class="skill-meta"><span>${J.anyWeapon ? '무기 상관없이 늘' : `${eul(WEAPON_KINDS[J.tool])} 들고 있을 때`}</span></div>` : ''}${myJ2 ? '' : `<div class="skill-meta"><span>Lv ${JOB2_LEVEL}에 ${J.name}로 2차 전직하면 저절로 배워요</span></div>`}${k === 'hunt' && myJ2 === 'hunt' ? dogCard() : ''}</div></div>`;
   });
+}
+// 사냥개 패시브: 켜고 끄기 · 털색·이름 바꾸기 · 사냥개 능력치 (사냥활을 든 내 능력치를 그대로 따름)
+function dogCard() {
+  const on = dogOn(myDg), coat = dogCoat(myDg);
+  const pct = (v) => `${Math.round(v * 1000) / 10}%`;
+  const D = JOB2.hunt.dog;
+  const who = coat >= 0 ? `${COATS[coat].name} · ${myDog || DOG_NAME.none}` : '아직 안 골랐어요';
+  return `<div class="skill-meta"><span>🐕 ${who}</span></div>
+    <div class="skill-meta"><span>물기 ${Math.round(atkOf(true, 'huntBow') * D.bite)} (내 공격력 × ${D.bite}) · ${D.every}초마다 · 치명타 ${pct(ab.crit)} · 치명타 피해 ${ab.critMult.toFixed(2)}배 · 빗나감 ${pct(ab.miss)} · 이동 속도 ${pct(ab.move * (JOB2_TOOL.huntBow?.move ?? 1))}</span></div>
+    <div class="skill-slots"><button type="button" data-dog="toggle" class="${on ? 'on' : ''}">${on ? '켜짐 · 끄기' : '꺼짐 · 켜기'}</button>${coat >= 0 ? '<button type="button" data-dog="edit">털색·이름 바꾸기</button>' : ''}</div>`;
 }
 
 // 스킬 창의 단축키 단추: 그 칸에 그 스킬을 넣는다 (또 누르면 뺀다)
@@ -3593,6 +3606,8 @@ skillPanel.addEventListener('click', (e) => {
   if (e.target.closest('[data-skill-detail]')) { skillDetail = !skillDetail; renderSkills(); return; }
   const b = e.target.closest('[data-slot]');
   if (b && SKILLS[b.dataset.skill]) setSlot(Number(b.dataset.slot), b.dataset.skill);
+  const dg = e.target.closest('[data-dog]');
+  if (dg) { if (dg.dataset.dog === 'edit') editDog(); else setDogOn(!dogOn(myDg)); }
 });
 
 // ── 퀘스트 창 (J): 튜토리얼 · 강타 스킬 퀘스트 · 전직 퀘스트를 따로 보여 준다 ──
@@ -5860,7 +5875,12 @@ function attach(r) {
         else if (prev && !v && !p.j2) toast('2차 전직 퀘스트를 포기했어요. 다른 길을 골라 봐요');
         renderQuests();
       });
-      $(p).listen('dog', (v) => { myDog = v ?? ''; checkDogName(); });
+      $(p).listen('dog', (v) => { myDog = v ?? ''; renderSkills(); });
+      $(p).listen('dg', (v, prev) => {
+        myDg = v ?? 0;
+        if (prev !== undefined && dogOn(myDg) !== dogOn(prev)) toast(dogOn(myDg) ? `🐕 ${myDog || DOG_NAME.none}${TOOLS[local.tool] === 'huntBow' ? '가 함께 사냥해요!' : '가 함께해요! 사냥활을 들면 따라 나와요'}` : '🐕 사냥개 패시브를 껐어요');
+        renderSkills();
+      });
       $(p).listen('js', (v) => { myJs = v ?? 0; renderQuests(); });
       $(p).listen('jn', (v) => { myJn = v ?? 0; renderQuests(); });
       $(p).listen('j2', (v, prev) => {
@@ -5869,7 +5889,7 @@ function attach(r) {
         renderTut(); // 메인 퀘스트 Lv30 장 (2차 전직을 마쳐야 열림)
         calcAb(); // 2차 직업 몫 능력치 (화염술사 불 속성 공격력)
         if (prev !== undefined && v && JOB2[v]) toast(`✨ ${JOB2[v].icon} ${JOB2[v].name}가 됐어요! (${jobTitle(myJob, v)})${JOB2[v].tool ? ` ${eul(WEAPON_NAMES[JOB2[v].tool])} 손에 들었어요` : ''} · 패시브 스킬 ${eul(JOB2[v].trait)}${job2Actives(v).length ? `과 액티브 스킬 ${eul(job2Actives(v).map((k) => SKILLS[k].name).join('·'))}` : ''} 배웠어요`);
-        checkDogName();
+        if (prev !== undefined && v === 'hunt') setTimeout(() => toast('🐕 스킬 창(K) → 사냥꾼 탭에서 사냥개 패시브를 켜면 사냥개와 함께 사냥할 수 있어요', 6000), 2600); // 전직 소식 다음에
         // 2차 액티브 스킬은 빈 스킬 칸(D 부터)에 넣는다. 이미 어느 칸에 있으면 그대로
         if (prev !== undefined) for (const a2 of job2Actives(v)) if (!skillSlots.includes(a2)) { const e = [2, 3, 1, 0].find((i) => !skillSlots[i]); if (e !== undefined) { skillSlots[e] = a2; saveSlots(); } }
         renderInfo();
@@ -6202,7 +6222,7 @@ function attach(r) {
   catNpcs.setHost(false);
   r.onMessage('catHost', (on) => catNpcs.setHost(!!on));
   r.onMessage('catSync', (list) => catNpcs.syncIn(list));
-  r.onMessage('dogSync', (d) => huntDogs.syncIn(d, others.get(d[0])?.p?.dog || DOG_NAME.none));
+  r.onMessage('dogSync', (d) => huntDogs.syncIn(d, others.get(d[0])?.p?.dog || DOG_NAME.none, Math.max(0, dogCoat(others.get(d[0])?.p?.dg))));
   r.onMessage('catSay', (m) => catNpcs.sayIn(m));
   r.onMessage('catThrow', (m) => catNpcs.throwIn(m));
   r.onMessage('catGreet', (m) => catNpcs.greetIn(m)); // 누가 고양이에게 인사했다 (이 화면이 고양이를 맡았을 때만 옴)
@@ -7651,8 +7671,9 @@ function frame() {
   traps.update(dt, { monsters: hereMonsters(), snap: trapSnap });
   huntDogs.update(dt, {
     me, sid: room?.sessionId, name: myDog || DOG_NAME.none, monsters: hereMonsters(), bite: dogBite,
-    active: !!me && myJ2 === 'hunt' && TOOLS[local.tool] === 'huntBow' && !onArena,
-    charOf: (sid) => others.get(sid)?.char, nameOf: (sid) => others.get(sid)?.p?.dog || DOG_NAME.none,
+    active: !!me && myJ2 === 'hunt' && dogOn(myDg) && TOOLS[local.tool] === 'huntBow' && !onArena,
+    coat: Math.max(0, dogCoat(myDg)), move: ab.move * (JOB2_TOOL.huntBow?.move ?? 1) * rogueMove(), // 개도 주인 이동 속도(신발·패시브)를 따라 빨라짐
+    charOf: (sid) => others.get(sid)?.char, nameOf: (sid) => others.get(sid)?.p?.dog || DOG_NAME.none, coatOf: (sid) => Math.max(0, dogCoat(others.get(sid)?.p?.dg)),
   });
   // 활을 당기는 동안: 지금 놓으면 화살이 날아갈 길을 희미하게 보여 준다 (당긴 만큼 길어진다)
   const aiming = me && local.act === ANIM.BOW_AIM && local.actLeft > 0 && me.anim === ANIM.BOW_AIM && me.aimAt != null;
