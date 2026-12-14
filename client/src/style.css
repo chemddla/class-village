@@ -187,9 +187,13 @@ button, input, textarea, select { font-family: inherit; }
 .emotes, .main-btns, .duel-btns { display: flex; gap: 8px; align-items: flex-end; }
 .emotes button, #actions .duel-btns.top button { width: 58px; height: 58px; font-size: 22px; }
 .main-btns button, .duel-btns button { width: 84px; height: 84px; font-size: 30px; }
-.main-btns button.small, .duel-btns button.small { width: 66px; height: 66px; font-size: 24px; }
+.main-btns button.small, .duel-btns button.small, .skill-btns button { width: 66px; height: 66px; font-size: 24px; }
+/* 스킬 칸 여덟: 윗줄 Q·W·E·R, 아랫줄 A·S·D·F. 보이는 버튼이 없는 줄은 자리도 차지하지 않는다 */
+.skill-btns { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.skill-row { display: flex; gap: 8px; }
+.skill-row:not(:has(button:not(.hidden))) { display: none; }
 /* 활쏘기 대결장: 마을 버튼 대신 활쏘기 버튼만 */
-#actions.duel .emotes, #actions.duel .main-btns, #actions:not(.duel) .duel-btns { display: none; }
+#actions.duel .emotes, #actions.duel .main-btns, #actions.duel .skill-btns, #actions:not(.duel) .duel-btns { display: none; }
 
 #actions button.dim { opacity: 0.7; }
 
@@ -516,8 +520,8 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 .skill-name { font-weight: 800; font-size: 14px; }
 .skill-name small { color: var(--muted); font-weight: 700; font-size: 11px; margin-left: 2px; }
 .skill-desc { font-size: 12px; margin: 3px 0; line-height: 1.4; }
-/* 스킬 창: 액티브 스킬을 넣을 키(A·S·D·F) 고르기 */
-.skill-slots { display: flex; align-items: center; gap: 4px; margin-top: 5px; font-size: 11px; font-weight: 700; color: var(--muted); }
+/* 스킬 창: 액티브 스킬을 넣을 키(Q·W·E·R·A·S·D·F) 고르기 */
+.skill-slots { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 5px; font-size: 11px; font-weight: 700; color: var(--muted); }
 .skill-slots span { margin-right: 2px; }
 .skill-slots button { min-width: 28px; height: 26px; padding: 0 6px; border: 0; border-radius: 7px; background: #fff; box-shadow: inset 0 0 0 2px #eee3cf; font: 800 12px/1 inherit; color: #6b5a44; cursor: pointer; }
 .skill-slots button.on { background: var(--accent-dark, #c98a12); color: #fff; box-shadow: none; }

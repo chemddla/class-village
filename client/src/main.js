@@ -2795,7 +2795,7 @@ function equipTool(t) {
   renderQuick();
   renderInv();
 }
-// F: 무기 → 도끼 → 낚싯대 → … → 무기 (생활 도구를 든 채 돌아다닐 수 있다)
+// T: 무기 → 도끼 → 낚싯대 → … → 무기 (생활 도구를 든 채 돌아다닐 수 있다)
 function nextLifeTool() {
   const list = [myWeapon(), ...lifeTools()];
   const i = list.indexOf(local.equip);
@@ -2811,7 +2811,7 @@ function durabilityBar(t) {
 const duraText = (t) => (WEAR_TOOLS.includes(TOOLS[t]) ? ` · 남은 횟수 ${local.dura[TOOLS[t]]}/${maxDura(TOOLS[t])}` : '');
 function renderQuick() {
   ui.quick.innerHTML = '';
-  // 생활 도구 칸 (F) — 누르면 들고, 든 것을 다시 누르면 내려놓고 무기를 든다 (무기 칸은 없다: 장비 창에서)
+  // 생활 도구 칸 (T) — 누르면 들고, 든 것을 다시 누르면 내려놓고 무기를 든다 (무기 칸은 없다: 장비 창에서)
   const life = document.createElement('div');
   life.className = 'life-group';
   for (const t of lifeTools()) {
@@ -2826,7 +2826,7 @@ function renderQuick() {
   }
   const rk = document.createElement('span');
   rk.className = 'quick-key';
-  rk.textContent = 'F';
+  rk.textContent = 'T';
   life.appendChild(rk);
   ui.quick.appendChild(life);
   // 생활 도구 옆: 남은 화살·볼트 (활·석궁이 있거나 남은 것이 있을 때만. 보기만 하는 칸)
@@ -3343,17 +3343,18 @@ const skillCool = {}; // 스킬 id → 다시 쓸 수 있기까지 남은 시간
 const knowsSkill = (id) => knowsSkillOf(id, mySkills, myJob, levelOf(myXp).lv, myJ2); // 2차 직업 액티브는 그 2차 직업일 때만
 // 내 직업에게 보이는 스킬 (강타는 전직하면 강베기·관통 화살·명상·올려베기로 바뀐다: shared/world.js skillOf)
 const mySkill = (id) => skillOf(id, myJob, myJ2); // 기사 검을 들면 기사 강베기·회전베기
-// 스킬 칸: Q·W·E·R 네 키(화면 버튼도 넷)에 액티브 스킬을 하나씩 넣는다. 스킬 창(K)에서 고르고, 이 기기에 기억한다
+// 스킬 칸: Q·W·E·R·A·S·D·F 여덟 키(화면 버튼도 여덟)에 액티브 스킬을 하나씩 넣는다. 스킬 창(K)에서 고르고, 이 기기에 기억한다
 // 처음(고른 적 없음)에는 Q 강타 · W 회전베기. 패시브는 칸에 넣지 않아도 배우면 늘 켜진다
-const SLOT_KEYS = ['Q', 'W', 'E', 'R'];
+// (네 칸이던 때 기억해 둔 것은 앞 네 칸으로 그대로 읽힌다)
+const SLOT_KEYS = ['Q', 'W', 'E', 'R', 'A', 'S', 'D', 'F'];
 const slotBtns = SLOT_KEYS.map((k, i) => $id(`slot-btn-${i}`));
 const skillSlots = (() => {
   let v = null;
   try { v = JSON.parse(store.get(localStorage, 'skillSlots') ?? 'null'); } catch { /* 처음 */ }
   const ok = (id) => (typeof id === 'string' && SKILLS[id]?.type === 'active' ? id : null);
   return Array.isArray(v) ? SLOT_KEYS.map((k, i) => ok(v[i])) : null;
-})() ?? ['strike', null, null, null];
-// 고른 적이 없으면 S 칸은 지금 직업의 액티브 스킬 (전사 회전베기 · 궁수 연사 …)
+})() ?? SLOT_KEYS.map((k, i) => (i ? null : 'strike'));
+// 고른 적이 없으면 W 칸은 지금 직업의 액티브 스킬 (전사 회전베기 · 궁수 연사 …)
 let slotsChosen = !!store.get(localStorage, 'skillSlots');
 // 그 직업이 레벨로 저절로 배우는 액티브 스킬 id (없으면 null)
 function jobActive(job) { return (job && Object.keys(SKILLS).find((k) => SKILLS[k].type === 'active' && SKILLS[k].job === job && !SKILLS[k].j2)) || null; }
@@ -3557,7 +3558,7 @@ function renderSkills() {
       ? s.power == null && s.dur ? `<span>마나 ${s.mp}</span><span>다시 쓰기까지 ${s.cool}초</span><span>${s.dur}초 동안</span><span>${weaponList(s)}</span>`
       : `<span>마나 ${s.mp}</span><span>다시 쓰기까지 ${s.cool}초</span><span>${id === 'strike' && myJob === 'mage' ? `마나 차는 빠르기 ${s.meditate}배 → 오래 모으면 ${s.meditateMax}배` : `피해 ${s.power}배${s.hits ? ` × ${s.hits}번` : ''}${s.splash ? ` · 둘레 ${s.splash}배` : ''}`}</span><span>${weaponList(s)}</span>${id === 'strike' && myJob === 'mage' ? '' : `<span>${ELEMENTS[s.el ?? 'neutral'].icon} ${ELEMENTS[s.el ?? 'neutral'].name}</span>`}`
       : `<span>${s.effect}</span>`;
-    // 배운 액티브 스킬: 넣을 키(Q·W·E·R)를 고르는 단추 (누른 칸에 넣고, 또 누르면 뺀다)
+    // 배운 액티브 스킬: 넣을 키(Q·W·E·R·A·S·D·F)를 고르는 단추 (누른 칸에 넣고, 또 누르면 뺀다)
     const k = s.type === 'active' ? slotKey(id) : null;
     const slots = on && s.type === 'active'
       ? `<div class="skill-slots"><span>단축키</span>${SLOT_KEYS.map((key, i) => `<button type="button" data-slot="${i}" data-skill="${id}" class="${skillSlots[i] === id ? 'on' : ''}" title="${skillSlots[i] && skillSlots[i] !== id ? `지금은 ${mySkill(skillSlots[i]).name}` : ''}">${key}</button>`).join('')}</div>` : '';
@@ -3569,7 +3570,7 @@ function renderSkills() {
   // 탭: 모험가(직업 없는 스킬) · 1차 직업 · 2차 직업
   const tabs = { adv: '모험가', j1: myJob ? JOBS[myJob].name : '1차 직업', j2: myJ2 ? JOB2[myJ2].name : '2차 직업' };
   const tabOf = (k) => SKILLS[k].j2 ? 'j2' : SKILLS[k].job ? 'j1' : 'adv';
-  skillPanel.innerHTML = `<h3>⚡ 스킬 <small>(K)</small></h3><div class="shop-tabs">${Object.entries(tabs).map(([t, name]) => `<button type="button" data-skill-tab="${t}" class="${skillTab === t ? 'on' : ''}">${name}</button>`).join('')}<button type="button" data-skill-detail class="${skillDetail ? 'on' : ''}">세부정보</button></div><p class="inv-help">액티브 스킬은 Q·W·E·R 키에 넣어 써요. 패시브는 배우면 늘 켜져요 (사냥개는 켜고 끌 수 있어요).</p>${Object.entries(SKILL_TYPES).map(([type, label]) => {
+  skillPanel.innerHTML = `<h3>⚡ 스킬 <small>(K)</small></h3><div class="shop-tabs">${Object.entries(tabs).map(([t, name]) => `<button type="button" data-skill-tab="${t}" class="${skillTab === t ? 'on' : ''}">${name}</button>`).join('')}<button type="button" data-skill-detail class="${skillDetail ? 'on' : ''}">세부정보</button></div><p class="inv-help">액티브 스킬은 Q·W·E·R·A·S·D·F 키에 넣어 써요. 패시브는 배우면 늘 켜져요 (사냥개는 켜고 끌 수 있어요).</p>${Object.entries(SKILL_TYPES).map(([type, label]) => {
     // 직업 스킬(패시브·회전베기)은 전직했으면 내 직업 것만, 모험가면 네 직업 것을 모두 미리 보여 준다 (강타는 늘: 전직했으면 직업 강타로)
     const list = Object.keys(SKILLS).filter((k) => tabOf(k) === skillTab && SKILLS[k].type === type && (SKILLS[k].job === '' || !myJob || SKILLS[k].job === myJob)
       && (!SKILLS[k].j2 || (myJ2 ? SKILLS[k].j2 === myJ2 : job2Options(myJob).includes(SKILLS[k].j2)))); // 2차 액티브: 내 2차 직업 것만 (아직이면 고를 수 있는 갈래 것)
@@ -3633,7 +3634,7 @@ function renderEquip() {
     const a = ARMOR_BY_ID[by[slot]];
     return a ? cell(`a:${a.id}`, s.icon, { cls: 'on', badge: s.name, color: ARMOR_TIERS[a.tier].color, title: `${a.name}: ${armorText(a)} (눌러서 벗기)` }) : cell('', s.icon, { cls: 'empty', badge: s.name, title: `${s.name}: 가방(I)에서 방어구를 눌러 입어요` });
   }).join('')}</div></div>
-    <div class="equip-life"><p class="inv-label">생활 도구 · F</p><div class="equip-col">${tools('l', lifeQuick, '생활 도구를')}</div></div>
+    <div class="equip-life"><p class="inv-label">생활 도구 · T</p><div class="equip-col">${tools('l', lifeQuick, '생활 도구를')}</div></div>
   </div><p class="inv-help">${set ? `✨ ${ARMOR_TIERS[set].name} 세트 효과: ${armorText(ARMOR_TIERS[set].set)}<br>` : ''}무기는 누르면 들고, 든 무기를 또 누르면 가방으로 가요. 생활 도구·방어구는 누르면 가방으로. 넣을 때는 가방(I)에서 눌러요</p>`;
 }
 equipPanel.addEventListener('click', (e) => {
@@ -4984,8 +4985,8 @@ const input = createInput({
     if (!name) return;
     if (name === 'menu') { if (onArena) openFpsMenu('main'); return; } // 대결장 메뉴 버튼 (Esc 와 같음)
     if (name === 'crouch') return; // 대결장 앉기: 누르고 있는 동안 (updateMe 가 본다)
-    if (onArena && name === 'skill4') { duelReload(); return; } // 대결장: R 은 화살 채우기
-    if (/^skill[1-4]$/.test(name)) { useSlot(Number(name[5]) - 1); return; } // Q·W·E·R: 스킬 칸
+    if (onArena && (name === 'skill4' || name === 'skill8')) { duelReload(); return; } // 대결장: R(F 도) 은 화살 채우기
+    if (/^skill[1-8]$/.test(name)) { useSlot(Number(name[5]) - 1); return; } // Q·W·E·R·A·S·D·F: 스킬 칸
     if (name === 'skills') { toggleSkillPanel(); return; } // K: 스킬 창
     if (name === 'quests') { toggleQuestPanel(); return; } // J: 퀘스트 창
     if (name === 'map') { minimap.toggleBig(); return; } // M: 큰 지도 (작은 지도를 눌러도 열림)
@@ -5890,8 +5891,8 @@ function attach(r) {
         calcAb(); // 2차 직업 몫 능력치 (화염술사 불 속성 공격력)
         if (prev !== undefined && v && JOB2[v]) toast(`✨ ${JOB2[v].icon} ${JOB2[v].name}가 됐어요! (${jobTitle(myJob, v)})${JOB2[v].tool ? ` ${eul(WEAPON_NAMES[JOB2[v].tool])} 손에 들었어요` : ''} · 패시브 스킬 ${eul(JOB2[v].trait)}${job2Actives(v).length ? `과 액티브 스킬 ${eul(job2Actives(v).map((k) => SKILLS[k].name).join('·'))}` : ''} 배웠어요`);
         if (prev !== undefined && v === 'hunt') setTimeout(() => toast('🐕 스킬 창(K) → 사냥꾼 탭에서 사냥개 패시브를 켜면 사냥개와 함께 사냥할 수 있어요', 6000), 2600); // 전직 소식 다음에
-        // 2차 액티브 스킬은 빈 스킬 칸(D 부터)에 넣는다. 이미 어느 칸에 있으면 그대로
-        if (prev !== undefined) for (const a2 of job2Actives(v)) if (!skillSlots.includes(a2)) { const e = [2, 3, 1, 0].find((i) => !skillSlots[i]); if (e !== undefined) { skillSlots[e] = a2; saveSlots(); } }
+        // 2차 액티브 스킬은 빈 스킬 칸(E 부터 차례로)에 넣는다. 이미 어느 칸에 있으면 그대로
+        if (prev !== undefined) for (const a2 of job2Actives(v)) if (!skillSlots.includes(a2)) { const e = [2, 3, 4, 5, 6, 7, 1, 0].find((i) => !skillSlots[i]); if (e !== undefined) { skillSlots[e] = a2; saveSlots(); } }
         renderInfo();
         renderQuests();
         if (!wieldable(local.equip) || !local.equip) equipTool(myWeapon()); // 2차 전직을 지워 못 쓰게 된 2차 무기는 내려놓는다
@@ -6396,10 +6397,10 @@ function attach(r) {
     if (rc && WEAR_TOOLS.includes(rc.tool)) { local.dura[rc.tool] = TOOL_DURABILITY[rc.tool]; saveDura(); } // 새 도구는 새것
     if (rc?.up === ZAP_UP) { toast(`⚡ ${eul(rc.name)} 달았어요! 이제 내 무기 공격이 전기 속성이에요`); return; }
     if (rc?.up && STONE_UP[rc.up].dura) { local.dura[rc.up] = STONE_UP[rc.up].dura; saveDura(); } // 새 돌 도구도 새것
-    if (rc?.up) { toast(`🪨 ${eul(rc.name)} 만들었어요! ${STONE_UP[rc.up].atk ? `손에 든 무기가 돌 무기로 바뀌었어요. 공격력 +${STONE_UP[rc.up].atk}` : 'F로 들고 G로 써요'}`); return; }
+    if (rc?.up) { toast(`🪨 ${eul(rc.name)} 만들었어요! ${STONE_UP[rc.up].atk ? `손에 든 무기가 돌 무기로 바뀌었어요. 공격력 +${STONE_UP[rc.up].atk}` : 'T로 들고 G로 써요'}`); return; }
     if (rc?.pharm) { toast(`🧪 ${eul(rc.name)} ${rc.n > 1 ? `${rc.n}병 ` : ''}달였어요! 가방(I)에서 눌러 마셔요`); return; }
     if (rc?.stock) { toast(`🔨 ${eul(rc.name)} 만들었어요! 가방(I)에서 눌러 써요`); return; }
-    if (rc) toast(`🔨 ${eul(rc.name)} 만들었어요! ${isLifeItem(TOOLS.indexOf(rc.tool)) ? 'F로 들고 G로 써요' : '가방(I)에서 눌러 장비 창에 넣어요'}`);
+    if (rc) toast(`🔨 ${eul(rc.name)} 만들었어요! ${isLifeItem(TOOLS.indexOf(rc.tool)) ? 'T로 들고 G로 써요' : '가방(I)에서 눌러 장비 창에 넣어요'}`);
   });
   r.onMessage('repaired', (tool) => {
     if (!WEAR_TOOLS.includes(tool)) return;
@@ -6412,7 +6413,7 @@ function attach(r) {
   r.onMessage('bought', ([id, n]) => {
     const g = GOOD_BY_ID[id];
     if (g?.tool && WEAR_TOOLS.includes(g.tool)) { local.dura[g.tool] = TOOL_DURABILITY[g.tool]; saveDura(); } // 새 도구는 새것
-    toast(g?.tool ? `🎉 ${eul(g.name)} 샀어요! ${isLifeItem(TOOLS.indexOf(g.tool)) ? 'F로 들고 G로 써 보세요' : '가방(I)에서 눌러 장비 창에 넣어 봐요'}` : `🌱 ${g?.name ?? id} ${n}개를 샀어요`);
+    toast(g?.tool ? `🎉 ${eul(g.name)} 샀어요! ${isLifeItem(TOOLS.indexOf(g.tool)) ? 'T로 들고 G로 써 보세요' : '가방(I)에서 눌러 장비 창에 넣어 봐요'}` : `🌱 ${g?.name ?? id} ${n}개를 샀어요`);
   });
   r.onMessage('homes', ({ mine, hq, list }) => {
     myLot = mine;
