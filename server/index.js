@@ -81,6 +81,8 @@ const VIEW_MIN = 30;
 const VIEW_MAX = 130; // 가장 멀리 당긴 넓은 화면이 약 115m
 const VIEW_IN = 5;
 const VIEW_OUT = 15;
+// 곤충은 이만큼(m) 안의 것만 보낸다: 220마리가 0.1초마다 움직여 혼자 들어와도 15KB/초를 받았다. 화면은 30m 밖 곤충을 안 그린다 (client/src/village.js BUG_FAR)
+const BUG_VIEW = 40;
 const VIEW_EVERY = 250; // 이만큼(ms)마다 누가 보이는지 다시 따진다
 const RECONNECT_SECONDS = 60;
 // 화면을 닫거나 다른 곳으로 갈 때 '나가요(bye)'를 보낸 경우: 새로고침해서 돌아올 만큼만 기다린다
@@ -210,7 +212,7 @@ const VillageState = schema({
   wx: 'string', // 지금 날씨 (shared/weather.js WEATHERS id)
   fruitLeft: ['uint8'], // 과일나무마다 남은 과일 개수 (WORLD.fruitTrees 순서)
   drops: { map: Drop }, // 땅에 떨어진 과일·목재: 번호 → 자리
-  bugs: { map: Bug }, // 곤충: 번호 → 종류·자리
+  bugs: { map: Bug, view: true }, // 곤충: 번호 → 종류·자리. 학생마다 가까운 곤충만 받는다 (updateViews)
   holes: { map: Hole }, // 삽으로 판 구덩이: 번호 → 자리
   rocksGone: { map: 'uint8' }, // 곡괭이로 깨뜨려 지금 없는 바위: 바위 번호 → 1
   flowersGone: { map: 'uint8' }, // 꺾여서 다시 피기를 기다리는 꽃: 꽃 번호 → 1
@@ -1268,6 +1270,7 @@ class VillageRoom extends Room {
     this.patchRate = 100; // 초당 10회만 바뀐 부분 전송
     this.reach = new Map(); // sessionId → 그 학생 화면에 보이는 거리(m)
     this.shown = new Map(); // sessionId → 그 학생에게 지금 보내는 친구 sessionId 들
+    this.bugShown = new Map(); // sessionId → 그 학생에게 지금 보내는 곤충 번호들
     this.watchers = new Set(); // 모두를 보는 관찰 도구 (tools/observe.js)
     this.onMessage('reach', (client, m) => {
       const v = Number(m);
@@ -1730,6 +1733,21 @@ class VillageRoom extends Room {
         else if (!see && was) { view.remove(p); shown.delete(sid); }
       }
       for (const sid of shown) if (!this.state.players.has(sid)) shown.delete(sid); // 나간 친구 (상태에서 지우면 화면에서도 저절로 빠진다)
+      // 곤충: 내 둘레 BUG_VIEW 안. 고양이를 맡은 화면은 고양이가 곤충을 찾으므로 고양이 둘레도 (server/cats.js)
+      let bugs = this.bugShown.get(client.sessionId);
+      if (!bugs) this.bugShown.set(client.sessionId, (bugs = new Set()));
+      const eyes = [[mx, mz], ...(client.sessionId === this.cats?.host ? this.cats.pos.filter(Boolean).map((c) => [c.x, c.z]) : [])];
+      const seeAll = this.watchers.has(client.sessionId);
+      for (const [id, b] of this.state.bugs) {
+        const x = fromCm(b.x);
+        const z = fromCm(b.z);
+        const was = bugs.has(id);
+        const r = BUG_VIEW + (was ? VIEW_OUT : 0);
+        const see = seeAll || eyes.some(([ex, ez]) => (x - ex) ** 2 + (z - ez) ** 2 < r * r);
+        if (see && !was) { view.add(b); bugs.add(id); }
+        else if (!see && was) { view.remove(b); bugs.delete(id); }
+      }
+      for (const id of bugs) if (!this.state.bugs.has(id)) bugs.delete(id); // 잡히거나 날아간 곤충
     }
   }
 
@@ -2049,6 +2067,7 @@ class VillageRoom extends Room {
     client.view = new StateView();
     client.view.add(p);
     this.shown.set(client.sessionId, new Set());
+    this.bugShown.set(client.sessionId, new Set());
     if (options.watch === true) this.watchers.add(client.sessionId);
     this.last.set(client.sessionId, { x, z, t: Date.now() });
     this.updateViews();
@@ -2100,6 +2119,7 @@ class VillageRoom extends Room {
     this.mpAt?.delete(client.sessionId);
     this.reach.delete(client.sessionId);
     this.shown.delete(client.sessionId);
+    this.bugShown.delete(client.sessionId);
     this.watchers.delete(client.sessionId);
     console.log(`퇴장: ${p.name} (현재 ${this.clients.length}명)${why ? ` · ${why}` : ''}`);
   }

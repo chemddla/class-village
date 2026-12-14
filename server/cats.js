@@ -164,6 +164,8 @@ export function setupCats(room) {
   });
 
   return {
+    get host() { return host; }, // 고양이를 맡은 학생 (server/index.js updateViews 가 고양이 둘레 곤충도 그 학생에게 보낸다)
+    pos, // 고양이마다 마지막 자리 { x, z } (m) 또는 null
     join(client) {
       if (!host) setHost(client.sessionId);
       else if (last) client.send('catSync', last);
