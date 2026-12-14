@@ -13,7 +13,7 @@ import { createBuildSites, renderBuildPanel, renderProgress, nearSite } from './
 import { createCounter, createWorkbench, renderShopPanel, renderMakePanel, renderPharmPanel, createTutorial, tutAdvance, tutGo, TUT, fmtC } from './shop.js';
 import { renderFurnPanel, houseIcon, createHomes, renderHomePanel, createRoomView, renderDecoPanel } from './home.js';
 import { DAILY } from '../../shared/daily.js';
-import { HOUSE_ITEMS, TREES, nearLot, houseSolid, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestOpen, SALON_LOT, SALON_ROOM, SALON_SHELF, SALON_CHAIRS, SALON_CHAIR_R, salonChairNear, CLOTHES_LOT, VISITS, visitOf, inFitting, FITTING, FIT_AT, FIT_DOOR, displayNear, nearFurn, accShopNear } from '../../shared/house.js';
+import { HOUSE_ITEMS, TREES, nearLot, houseSolid, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestOpen, SALON_LOT, SALON_ROOM, SALON_SHELF, SALON_CHAIRS, SALON_CHAIR_R, salonChairNear, CLOTHES_LOT, CLOTHES_ROOM, ACC_SHOP, VISITS, visitOf, inFitting, FITTING, FIT_AT, FIT_DOOR, displayNear, nearFurn, accShopNear } from '../../shared/house.js';
 import { CLOTH_BY_ID, clothesDay, clothesStock, clothList, wearLook, origList } from '../../shared/clothes.js';
 import { createClothesView, renderMannequin, renderFitting, renderWardrobe, renderAccShop } from './clothes.js';
 import { createSalonView, createSalonQuiz } from './salon.js';
@@ -4927,7 +4927,10 @@ const input = createInput({
       local.clickDrop = null;
       const door = !d && !onField && doorNear(me.x, me.z); // 집 문 앞: 들어가기 · 나가기
       if (door) { if (door.visit) room?.send(door.out ? 'visitOut' : 'visitIn', door.visit); else room?.send(door.in ? 'homeIn' : 'homeOut', door.in); return; }
-      if (!d && inRoom === CLOTHES_LOT && accShopNear(me.x, me.z)) { openCloth(clothOpen?.acc ? null : { acc: true }); return; } // 소품샵 진열대 앞: 소품 창
+      if (!d && inRoom === CLOTHES_LOT && accShopNear(me.x, me.z)) { // 소품샵 진열대 앞: 소품 창 (열면 진열대를 보고 서고, 카메라가 얼굴 앞으로)
+        if (!clothOpen?.acc) { me.setPose(me.x, me.z, Math.atan2(ACC_SHOP.x - me.x, ACC_SHOP.z - me.z)); local.salonYaw = 0.35; local.salonPitch = 0.1; }
+        openCloth(clothOpen?.acc ? null : { acc: true }); return;
+      }
       const doll = !d && inRoom === CLOTHES_LOT ? displayNear(me.x, me.z) : -1; // 옷가게 마네킹·벽 진열 앞: 그 옷 창
       if (doll >= 0) { openCloth({ doll }); return; }
       if (!d && atWardrobe()) { openCloth(clothOpen?.wardrobe ? null : { wardrobe: true }); return; } // 내 집 옷장 앞: 갈아입기
@@ -4996,7 +4999,7 @@ const input = createInput({
   },
   onOrbit(dx, dy) {
     if (local.fitting) { local.fitYaw -= dx * 0.006; local.fitPitch = THREE.MathUtils.clamp(local.fitPitch + dy * 0.004, -0.3, 1.0); return; } // 피팅룸: 나를 둘러 돌려 본다
-    if (local.sitting?.chair !== undefined) { local.salonYaw = THREE.MathUtils.clamp((local.salonYaw ?? 0) - dx * 0.006, -1.4, 1.4); local.salonPitch = THREE.MathUtils.clamp((local.salonPitch ?? 0.12) + dy * 0.004, -0.2, 0.8); return; } // 미용실 의자: 머리 둘레를 돌려 본다 (뒤로는 거울·벽이라 옆까지만)
+    if (local.sitting?.chair !== undefined || clothOpen?.acc) { local.salonYaw = THREE.MathUtils.clamp((local.salonYaw ?? 0) - dx * 0.006, -1.4, 1.4); local.salonPitch = THREE.MathUtils.clamp((local.salonPitch ?? 0.12) + dy * 0.004, -0.2, 0.8); return; } // 미용실 의자: 머리 둘레를 돌려 본다 (뒤로는 거울·벽이라 옆까지만)
     if (fpsOn()) { if (performance.now() - fpsMouseAt > 500) fpsTurn(dx, dy); return; } // 1인칭: 마우스는 움직임으로 (위 mousemove), 터치는 끌어서
     const sa = local.act === ANIM.SLING_AIM && local.actLeft > 0 && local.slingAim;
     if (sa) { sa.goal = null; sa.yaw -= dx * SLING.drag; sa.pitch = THREE.MathUtils.clamp(sa.pitch - dy * SLING.drag, SLING.pitchMin, SLING.pitchMax); return; }
@@ -5116,7 +5119,8 @@ const SALON_CAM = { dist: 3.4, side: -0.5, ease: 4 }; // 머리에서 떨어진 
 let salonBlend = 0; // 1 이면 미용실 카메라
 const salonHead = new THREE.Vector3(), salonEye = new THREE.Vector3(), salonLook = new THREE.Vector3(), salonSide = new THREE.Vector3();
 function salonCamera(dt) {
-  const on = local.sitting?.chair !== undefined && inRoom === SALON_LOT && !!me;
+  const acc = !!clothOpen?.acc && inRoom === CLOTHES_LOT && !!me; // 소품샵: 써 보는 소품이 잘 보이게 같은 얼굴 시점
+  const on = (local.sitting?.chair !== undefined && inRoom === SALON_LOT && !!me) || acc;
   salonBlend += ((on ? 1 : 0) - salonBlend) * Math.min(1, dt * SALON_CAM.ease);
   if (salonBlend < 0.001) {
     if (salonBlend > 0 && !fitBlend && !fpsOn() && camera.near !== 0.5) { camera.near = 0.5; camera.updateProjectionMatrix(); } // 일어나면 보통 시점 그대로
@@ -5127,8 +5131,10 @@ function salonCamera(dt) {
   if (head) { head.updateWorldMatrix(true, false); head.getWorldPosition(salonHead); salonHead.y += 0.12; } // 머리 가운데쯤
   else salonHead.set(me.x, 1.1, me.z);
   const yaw = local.salonYaw ?? 0, p = local.salonPitch ?? 0.12;
-  // 앉으면 거울(+x)을 보므로 카메라는 +x 쪽(얼굴 앞)에서 머리를 본다. yaw 0 = 정면
-  const dx = Math.cos(yaw) * Math.cos(p), dz = -Math.sin(yaw) * Math.cos(p), dy = Math.sin(p);
+  // 앉으면 거울(+x)을 보므로 카메라는 +x 쪽(얼굴 앞)에서 머리를 본다. 소품샵은 진열대 쪽이 얼굴 앞. yaw 0 = 정면
+  if (on) { local.camAcc = acc; local.camFront = acc ? Math.atan2(ACC_SHOP.z - me.z, ACC_SHOP.x - me.x) : 0; } // (보통 시점으로 돌아오는 동안은 그대로)
+  const a = (local.camFront ?? 0) - yaw;
+  const dx = Math.cos(a) * Math.cos(p), dz = Math.sin(a) * Math.cos(p), dy = Math.sin(p);
   salonEye.set(salonHead.x + dx * SALON_CAM.dist, salonHead.y + dy * SALON_CAM.dist, salonHead.z + dz * SALON_CAM.dist);
   salonSide.set(-dz, 0, dx).normalize(); // 카메라에서 본 오른쪽
   salonLook.copy(salonHead).addScaledVector(salonSide, SALON_CAM.side);
@@ -5141,7 +5147,8 @@ function salonCamera(dt) {
     camera.lookAt(fromLook.lerp(salonLook, salonBlend));
   }
   // 카메라가 방 벽(거울 벽) 바깥에 있으면, 머리 쪽으로 방 안에 들어서는 곳까지는 그리지 않는다 (벽이 가리지 않게, 피팅룸과 같은 방법)
-  const R = SALON_ROOM, lo = [R.x - R.w / 2 + 0.05, R.z - R.d / 2 + 0.05], hi = [R.x + R.w / 2 - SALON_SHELF - 0.05, R.z + R.d / 2 - 0.05]; // 거울 벽 앞 선반까지 넘어서 비춘다
+  const R = local.camAcc ? CLOTHES_ROOM : SALON_ROOM, lo = [R.x - R.w / 2 + 0.05, R.z - R.d / 2 + 0.05];
+  const hi = local.camAcc ? [R.x + R.w / 2 - 0.05, ACC_SHOP.z - ACC_SHOP.d / 2 - 0.05] : [R.x + R.w / 2 - SALON_SHELF - 0.05, R.z + R.d / 2 - 0.05]; // 거울 벽 앞 선반 · 소품 진열대까지 넘어서 비춘다
   const c = camera.position, dir = salonHead.clone().sub(c), len = dir.length();
   dir.divideScalar(len);
   let enter = 0;
@@ -7351,7 +7358,10 @@ function frame() {
     }
     catNpcs.update(dt, catPeople);
   }
-  if (me) clothesView.update(me.x, me.z); // 옷가게 마네킹: 가까운 것만 이름표
+  if (me) clothesView.update(me.x, me.z, !!clothOpen?.acc); // 옷가게 마네킹: 가까운 것만 이름표 (소품샵 창을 열면 숨긴다)
+  const wxNow = onRace ? 'clear' : room?.state.wx;
+  Character.rainOut = inRoom === 0 && (wxNow === 'rain' || wxNow === 'snow'); // 우산: 비·눈 오는 바깥에서 편다
+  if (me) me.umbrellaShow = !!(clothOpen?.acc || clothOpen?.wardrobe); // 소품샵·옷장에서는 써 볼 때 실내에서도 편다
   checkNetBonks(); // 다른 학생들도 움직인 뒤에
   // 화면 밖 몬스터는 두 장면에 한 번만 움직인다 (그동안 흐른 시간을 모아서 넘긴다): 들판 27마리의 움직임 계산이 장면당 3.5ms 라 크다
   // 공은 넉넉히 6m: 높이 나는 종류(구구·깍깍이)와 둥근 지평선으로 내려 그려지는 만큼

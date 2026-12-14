@@ -168,6 +168,8 @@ const BUBBLES = new Map();
 const BUBBLE_KEEP = 24;
 
 export class Character {
+  // 우산을 펴는가: rainOut = 비·눈이 오는 바깥에 있다 (main.js 가 장면마다) · 캐릭터마다 umbrellaShow = 소품샵·옷장에서 써 볼 때 늘 편다
+  static rainOut = false;
   // deferToon: 툰·외곽선은 부르는 쪽이 다음 장면에 toon() 으로 (다른 학생 캐릭터를 여러 장면에 나눠 만들 때)
   // seg: 곡면 칸 수 배율 (다른 학생은 늘 몇 m 떨어져 보이므로 더 낮게: 삼각형이 배율의 제곱만큼 준다)
   constructor(name, colorIndex, look = {}, { deferToon = false, seg = 0.5, lazy = false } = {}) { // lazy: 몸은 villager.buildSteps() 로 나눠 만든다 (deferToon 과 함께)
@@ -378,6 +380,7 @@ export class Character {
 
   update(dt) {
     this.time += dt;
+    this.villager.state.umbrellaOpen = Character.rainOut || !!this.umbrellaShow;
     if (this.bubble) {
       this.bubbleT -= dt;
       this.bubble.material.opacity = Math.min(1, this.bubbleT / 0.4);
@@ -438,7 +441,7 @@ export class Character {
         if (this.pelvisY0 == null) this.pelvisY0 = y - lift; // 서 있을 때 골반 높이를 한 번 재 둔다
       } else if (this.pelvisY0 != null) lift = y - this.pelvisY0 - TUCK_DROP * spin;
     }
-    lift = Math.max(0, lift);
+    lift = Math.max(0, lift) + (this.villager.rig?.umbrella?.visible ? 0.3 : 0); // 우산을 펴면 이름표·말풍선을 덮개 위로
     this.label.position.y = this.labelY + lift;
     if (this.bubble) this.bubble.position.y = this.labelY + 0.2 + this.bubble.scale.y / 2 + lift;
     this.updateCuffs(this.current === 'cuffed');
