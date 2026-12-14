@@ -998,6 +998,10 @@ body:has(#burger-game:not(.hidden)) #toast { z-index: 60; } /* 주방 화면 위
   #fps { display: none; }
   #menu { top: max(72px, calc(env(safe-area-inset-top) + 60px)); }
   #tutorial { top: max(136px, calc(env(safe-area-inset-top) + 124px)); }
+  /* 던전 위쪽 안내: 한 줄이면 화면 양옆으로 넘쳐 잘렸다 → 내 상태 창 아래 줄에 두 줄까지, 퀘스트 카드는 그 아래로 */
+  #dgHud { left: 12px; right: 12px; top: max(136px, calc(env(safe-area-inset-top) + 124px)); transform: none; white-space: normal; text-align: center; border-radius: 16px; font-size: 13px; padding: 6px 12px; }
+  #dgHud b { font-size: 15px; }
+  body:has(#dgHud:not(.hidden)) #tutorial { top: max(196px, calc(env(safe-area-inset-top) + 184px)); }
   /* 창을 열면 안내 카드보다 위에 보인다 (좁아서 자리가 겹치므로 창의 제목·닫기 단추가 가려지지 않게) */
   #quest-panel, #info-panel, #skill-panel, #equip-panel, #inv-panel, #dex-panel, #shop-panel, #build-panel, #party-panel, #look-panel { z-index: 6; }
 }
