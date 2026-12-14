@@ -89,7 +89,7 @@ export function renderStorePanel(el, opts) {
     return g;
   };
   let h = `<h3>📦 마을 창고 Lv${lv} <small>${items.length} / ${storeSlots(lv, mine)}칸 · 한 칸에 ${STORE_MAX}개까지</small></h3>`;
-  h += `<div class="btns"><button type="button" data-store-tab="mine" ${mine ? 'disabled' : ''}>개인 창고</button><button type="button" data-store-tab="share" ${mine ? '' : 'disabled'}>공유 창고</button></div>`;
+  h += `<div class="shop-tabs"><button type="button" data-store-tab="mine" class="${mine ? 'on' : ''}">개인 창고</button><button type="button" data-store-tab="share" class="${mine ? '' : 'on'}">공유 창고</button></div>`;
   h += mine ? '<p class="inv-help">나만 쓰는 창고예요. 넣어 둔 물건과 돈은 나만 꺼낼 수 있어요. 🔒</p>'
     : '<p class="inv-help">반 친구 모두가 함께 쓰는 창고예요. 물건도 돈도 맡길 수 있어요. 친구들이 쓸 수 있게 필요한 만큼만 꺼내 가요! 🤝</p>';
   const c = box?.c ?? 0;
