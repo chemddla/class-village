@@ -6114,13 +6114,15 @@ const SETS = {
   ikki: { list: forestRow(createIkki, IKKI_MOTIONS, 'measure'), title: '이끼 나무자 점검 시안', link: '?set=ikki', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // Lv26 이끼 나무자 (이끼 골짜기)
   gaeguri: { list: forestRow(createGaeguri, GAEGURI_MOTIONS, 'croak'), title: '개굴이 점검 시안', link: '?set=gaeguri', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // Lv27 개굴이 (이끼 골짜기)
   bueong: { list: forestRow(createBueong, BUEONG_MOTIONS, 'hoot', ['idle', 'walk', 'hoot', 'notice', 'angry', 'attack', 'soar', 'air', 'perch', 'hit', 'die']), title: '부엉이 점검 시안', link: '?set=bueong', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // Lv28 부엉이 (이끼 골짜기)
-  bandi: { list: forestRow(createBandi, BANDI_MOTIONS, 'glow'), title: '반딧불이 점검 시안', link: '?set=bandi', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // Lv33 반딧불이 (반딧불 숲속)
+  bandi: { list: forestRow(createBandi, BANDI_MOTIONS, 'glow', ['idle', 'walk', 'glow', 'notice', 'angry', 'attack', 'skill', 'air', 'perch', 'hit', 'die']), title: '반딧불이 점검 시안', link: '?set=bandi', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // Lv33 반딧불이 (반딧불 숲속)
+  saseum: { list: forestRow(createSaseum, SASEUM_MOTIONS, 'clack'), title: '큰 사슴벌레 점검 시안', link: '?set=saseum', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // Lv34 큰 사슴벌레 (반딧불 숲속)
   forest: { list: forest, title: '숲 어귀 몬스터 시안', link: '?set=forest', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 도토리 다람쥐 · 가시 고슴도치 · 버섯 지우개 (한 줄에 한 종류)
   forestMoss: { list: forestMoss, title: '이끼 골짜기 몬스터 시안', link: '?set=forestMoss', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 이끼 나무자 · 개굴이 · 부엉이
   forestBoss: { list: forestBoss, title: '깊은 숲 보스 시안', link: '?set=forestBoss', cols: 11, spacing: 0.5, rowGap: 0.9, dist: 5.2, onlyFront: true, onlySpacing: 0.6 }, // 물감통 대장 · 늑대 우두머리
   dog: { list: dogs, title: '사냥개 시안 (사냥꾼)', link: '?set=dog', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 },
   somgeum: { list: forestRow(createSomgeum, SOMGEUM_MOTIONS, 'skate'), title: '소금쟁이 점검 시안', link: '?set=somgeum', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 갈대 어귀 Lv20
   ureong: { list: forestRow(createUreong, UREONG_MOTIONS, 'hide'), title: '우렁이 점검 시안', link: '?set=ureong', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 갈대 어귀 Lv21
+  mulpul: { list: forestRow(createMulpul, MULPUL_MOTIONS, 'squeeze'), title: '물풀이 점검 시안', link: '?set=mulpul', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 갈대 어귀 Lv22
   swamp: { list: swamp, title: '갈대 어귀 몬스터 시안', link: '?set=swamp', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 소금쟁이 · 우렁이 · 물풀이
   swampDeep: { list: swampDeep, title: '버들·수렁 몬스터 시안', link: '?set=swampDeep', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 6.2, onlyFront: true, onlySpacing: 0.6 }, // 가물치 · 왜가리 · 먹물 벼루 · 찌릿 장어 · 바위 거북 · 테이프 거미
   swampBoss: { list: swampBoss, title: '늪 보스 시안', link: '?set=swampBoss', cols: 11, spacing: 0.6, rowGap: 1.0, dist: 5.2, onlyFront: true, onlySpacing: 0.7 }, // 늪지기 만년필 · 왕악어
@@ -6150,11 +6152,13 @@ const HUNTS = [
     ['개굴이', ['gaeguri']],
     ['부엉이', ['bueong']],
     ['반딧불이', ['bandi']],
+    ['큰 사슴벌레', ['saseum']],
     ['숲 몬스터 묶음', ['forest', 'forestMoss', 'forestGlow', 'forestBoss']],
   ]],
   ['안개 늪', [
     ['소금쟁이', ['somgeum']],
     ['우렁이', ['ureong']],
+    ['물풀이', ['mulpul']],
     ['늪 몬스터 묶음', ['swamp', 'swampDeep', 'swampBoss']],
   ]],
   ['후보', [

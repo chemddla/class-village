@@ -2263,7 +2263,7 @@ const guguPerches = () => [...TREE_PERCHES, ...roofPerches(), ...CAT_PERCHES,...
 // 자리와 동작은 시계로 정해지므로 늦게 만들어도 모두의 화면에서 같다
 // 어느 자리에 무엇이 몇 레벨로 있는지는 shared/world.js FIELD_MONSTERS (포탈 가까이 낮은 레벨, 멀수록 높은 레벨, 같은 종류 무리)
 // 나는 종류(구구·깍깍이)는 나무 꼭대기·가만히 선 캐릭터 머리에 앉으러 다닌다
-const FLIES = new Set(['gugu', 'kkakkak', 'jjaek', 'bueong']);
+const FLIES = new Set(['gugu', 'kkakkak', 'jjaek', 'bueong', 'bandi']); // 반딧불이도 부엉이처럼 숲 나무 꼭대기에 내려앉으러 다님
 const fieldMonsters = [];
 // 들판을 떠나(마을·숲·던전) FIELD_IDLE 초가 지나면 들판 몬스터(FIELD_MOBS)를 치우고, 다시 들어서면 내게 가까운 것부터 장면마다 하나씩 다시 만든다 (fieldTick).
 // 마을에 있는 동안 한 마리 부품 0.26MB·물체 80개 × 96마리를 들고 있지 않게. 보스와 보스가 부른 졸개는 그대로 둔다

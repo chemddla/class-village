@@ -9,11 +9,14 @@ export const BANDI_MOTIONS = {
   walk: { label: '날기 (둥실)', loop: true },
   glow: { label: '반짝반짝 빙그르르', dur: 2.4 },
   attack: { label: '공격 (찌릿 들이받기)', dur: 1.4 },
-  skill: { label: '스킬 (찌릿 번개 고리)', dur: 2.6 }, // 0.8초에 번쩍 → 1.5초 불이 꺼져 지침 (monskill.js SKILL_HIT)
+  skill: { label: '스킬 (찌릿 번개 고리)', dur: 2.6 },
+  air: { label: '숲 나들이 (높이 날기)', loop: true }, // 부엉이처럼 숲을 날아다님: 높이·빠르기는 게임이 setAir 로 (plaza-monsters.js)
+  perch: { label: '나무 위에 앉아 쉬기', loop: true }, // 나뭇가지에 내려앉아 날개 접고 등불만 깜박 // 0.8초에 번쩍 → 1.5초 불이 꺼져 지침 (monskill.js SKILL_HIT)
 };
 
 const HOVER = 0.045; // 땅에서 떠 있는 높이
-const TOP = HOVER + 0.06;
+const BODY = 0.65; // 몸 전체 크기 배율 (떠 있는 높이는 그대로)
+const TOP = HOVER + 0.06 * BODY;
 
 export function createBandi({ fxParent = null, onDone = null, outlineScale = 1 } = {}) {
   const C = createCritter({ name: '반딧불이', motions: BANDI_MOTIONS, top: TOP, fxParent, onDone, outlineScale });
@@ -57,6 +60,7 @@ export function createBandi({ fxParent = null, onDone = null, outlineScale = 1 }
   // 떠 있는 몸 (core 안의 fly). 반딧불이답게 앞뒤로 길쭉한 한 몸:
   // 동그란 머리(얼굴) 위를 주황 방패 등판이 덮고, 등은 까만 겉날개 두 장, 꽁무니는 빛나는 등불
   const fly = new THREE.Group();
+  fly.scale.setScalar(BODY);
   core.add(fly);
   const HEAD = { parent: fly, c: [0, 0.027, 0.024], r: [0.019, 0.018, 0.017] };
   add(sph(1, 22, 16).scale(...HEAD.r).translate(...HEAD.c), BLACK, fly, '머리');
@@ -85,7 +89,7 @@ export function createBandi({ fxParent = null, onDone = null, outlineScale = 1 }
   const EA = 0.0168, EW = 0.0225; // 폭을 넉넉히 잡아 옆으로 흘러내림이 완만 (판 모서리처럼 각지지 않게) // 껍질 높이 · 둥근 폭
   const shells = [-1, 1].map((s) => {
     const g = new THREE.Group();
-    const hinge = [s * 0.0006, EA, -0.01];
+    const hinge = [s * 0.0006, EA, 0.006]; // 축을 어깨(머리 쪽) 가까이: 퍼덕일 때 앞쪽은 거의 그대로, 뒤쪽이 들림
     g.position.set(...hinge);
     abd.add(g);
     const sh = add(curvedPlate(18, 8, (t, v) => {
@@ -123,9 +127,9 @@ export function createBandi({ fxParent = null, onDone = null, outlineScale = 1 }
   });
   // 더듬이 둘: 이마에서 앞으로 활처럼 휘어 뻗고 끝이 동그람
   for (const s of [-1, 1]) {
-    const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(s * 0.006, 0.036, 0.039), new THREE.Vector3(s * 0.016, 0.05, 0.062), new THREE.Vector3(s * 0.03, 0.062, 0.078));
+    const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(s * 0.006, 0.036, 0.039), new THREE.Vector3(s * 0.012, 0.0444, 0.0528), new THREE.Vector3(s * 0.0204, 0.0516, 0.0624)); // 길이 약 60%
     add(new THREE.TubeGeometry(curve, 12, 0.0009, 5), BLACK, fly, '더듬이', 0.0007);
-    add(sph(0.0014, 8, 6).translate(s * 0.03, 0.062, 0.078), BLACK, fly, '더듬이', 0.0006);
+    add(sph(0.0014, 8, 6).translate(s * 0.0204, 0.0516, 0.0624), BLACK, fly, '더듬이', 0.0006);
   }
   // 앞가슴 속: 등판 뒤쪽 밑과 머리 뒤를 채워 등판이 머리·몸에 붙어 보이게
   add(sph(1, 18, 12).scale(0.015, 0.008, 0.011).translate(0, 0.036, 0.016), BLACK, fly, '앞가슴 속');
@@ -140,31 +144,127 @@ export function createBandi({ fxParent = null, onDone = null, outlineScale = 1 }
     add(new THREE.CapsuleGeometry(0.001, 0.011, 3, 6).translate(0, -0.0062, 0), BLACK, g, '다리', 0.0006);
     const shin = add(new THREE.CapsuleGeometry(0.0008, 0.012, 3, 6).translate(0, -0.0065, 0), BLACK, g, '다리', 0.0006);
     shin.position.y = -0.0125; shin.rotation.z = -s * 1.45; // 무릎에서 꺾여 아래로
+    // 발: 정강이 끝에서 꺾여 땅 위에 납작하게 눕는 가는 마디 (앞·바깥쪽을 향함)
+    const foot = new THREE.Group();
+    foot.position.y = -0.013;
+    shin.add(foot);
+    g.updateMatrix(); shin.updateMatrix();
+    const parentQ = g.quaternion.clone().multiply(shin.quaternion); // 몸 기준으로 본 정강이 방향
+    // 다리가 뻗은 쪽을 그대로 이어 봄: 앞다리 발은 앞으로, 가운뎃다리는 옆으로, 뒷다리는 뒤로 (거의 수평)
+    const dir = new THREE.Vector3(s, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), -(1 - i) * 0.85 * s);
+    dir.y = -0.12; dir.normalize();
+    foot.quaternion.copy(parentQ.invert().multiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir)));
+    add(new THREE.CapsuleGeometry(0.0006, 0.006, 3, 5).translate(0, -0.0035, 0), BLACK, foot, '발', 0.0004);
   });
   C.makeFace(HEAD, { eye: 0.024, gap: 0.0092, y: 0.026, sclera: 0.68, mouthY: 0.0155, mouthW: 0.008, blush: [0.0145, 0.019, 0.008] });
 
   hooks.lie = 0.022;
   hooks.topY = TOP;
-  hooks.sweatAt = [0.022, HOVER + 0.04, 0.02];
-  const spark = new THREE.MeshStandardMaterial({ color: '#fff27a', emissive: '#ffe23a', emissiveIntensity: 1 });
-  const sparkGeo = new THREE.OctahedronGeometry(0.0045);
+  hooks.sweatAt = [0.022 * BODY, HOVER + 0.04 * BODY, 0.02 * BODY];
   const glowGeo = new THREE.SphereGeometry(0.004, 6, 5);
-  hooks.hitFx = () => C.chips(sparkGeo, [spark], fly, HOVER + 0.03, 4);
+  // 찌릿 전격 (전격술사 번개 줄기 zap.js 처럼): 꺾인 번개 가닥 = 흰노랑 심 + 주황 빛 테두리, 0.045초마다 모양을 새로 뽑아 지글지글하다 사라짐
+  const ARC_CORE = new THREE.MeshBasicMaterial({ color: '#fffbd6', transparent: true, depthWrite: false, toneMapped: false }); // 흰노랑 심
+  const ARC_HALO = new THREE.MeshBasicMaterial({ color: '#ffc21a', transparent: true, opacity: 0.75, depthWrite: false }); // 노란 빛 테두리
+  const ARC_GLOW = new THREE.MeshBasicMaterial({ color: '#ffd84a', transparent: true, opacity: 0.25, depthWrite: false }); // 바깥 번진 빛
+  if (!createBandi.arcTex) { // 끝마다 맺히는 빛 방울 (zap.js 의 맞은 자리 빛 덩이처럼)
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+    const x = cv.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,230,1)'); gr.addColorStop(0.35, 'rgba(255,214,60,0.6)'); gr.addColorStop(1, 'rgba(255,190,0,0)');
+    x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+    createBandi.arcTex = new THREE.CanvasTexture(cv);
+  }
+  const arcs = [];
+  const _v = new THREE.Vector3(), _w = new THREE.Vector3();
+  function arcShape(a) {
+    const n = 4 + Math.floor(Math.random() * 2), len = a.from.distanceTo(a.to), jag = len * 0.38;
+    const pts = [a.from.clone()];
+    for (let k = 1; k < n; k++) pts.push(a.from.clone().lerp(a.to, k / n).add(_v.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(jag)));
+    pts.push(a.to.clone());
+    const path = new THREE.CurvePath();
+    for (let k = 0; k < pts.length - 1; k++) path.add(new THREE.LineCurve3(pts[k], pts[k + 1]));
+    a.core.geometry.dispose(); a.halo.geometry.dispose(); a.glow.geometry.dispose();
+    a.core.geometry = new THREE.TubeGeometry(path, pts.length * 2, 0.0008 * a.w, 4, false);
+    a.halo.geometry = new THREE.TubeGeometry(path, pts.length * 2, 0.0022 * a.w, 5, false);
+    a.glow.geometry = new THREE.TubeGeometry(path, pts.length * 2, 0.0045 * a.w, 5, false);
+    a.dot.position.copy(a.to); a.dot.scale.setScalar(0.014 * a.w * (0.8 + Math.random() * 0.4));
+  }
+  // c 에서 사방으로 n 가닥 (len 길이 · flat 클수록 옆으로 눕힘 · w 굵기)
+  function zap(c, n, len, { life = 0.3, w = 1, flat = 0.5, delay = 0 } = {}) {
+    for (let i = 0; i < n; i++) {
+      const ang = (i / n) * PI * 2 + Math.random() * 0.8;
+      _w.set(Math.cos(ang), (Math.random() * 2 - 1) * (1 - flat), Math.sin(ang)).normalize();
+      const core = new THREE.Mesh(new THREE.BufferGeometry(), ARC_CORE.clone());
+      const halo = new THREE.Mesh(new THREE.BufferGeometry(), ARC_HALO.clone());
+      const glow = new THREE.Mesh(new THREE.BufferGeometry(), ARC_GLOW.clone());
+      const dot = new THREE.Sprite(new THREE.SpriteMaterial({ map: createBandi.arcTex, transparent: true, depthWrite: false }));
+      [glow, halo, core, dot].forEach((m, k) => { m.userData.noOutline = true; m.userData.glow = true; m.userData.noBatch = true; m.castShadow = false; m.frustumCulled = false; m.renderOrder = 3 + k; fly.add(m); });
+      const from = c.clone().addScaledVector(_w, 0.006);
+      arcs.push({ core, halo, glow, dot, from, to: c.clone().addScaledVector(_w, len * (0.6 + Math.random() * 0.6)), w, t: -delay - Math.random() * 0.06, life, next: 0 });
+    }
+  }
+  function arcTick(dt) {
+    for (let i = arcs.length - 1; i >= 0; i--) {
+      const a = arcs[i];
+      a.t += dt;
+      const on = a.t >= 0;
+      a.core.visible = a.halo.visible = a.glow.visible = a.dot.visible = on && Math.random() > 0.12; // 깜빡깜빡
+      if (!on) continue;
+      if ((a.next -= dt) <= 0) { arcShape(a); a.next = 0.045; }
+      const f = 1 - a.t / a.life;
+      a.core.material.opacity = Math.max(0, f) * 0.99;
+      a.halo.material.opacity = Math.max(0, f) * 0.75;
+      a.glow.material.opacity = Math.max(0, f) * 0.25;
+      a.dot.material.opacity = Math.max(0, f);
+      if (a.t >= a.life) {
+        for (const m of [a.core, a.halo, a.glow, a.dot]) { fly.remove(m); if (!m.isSprite) m.geometry.dispose(); m.material.dispose(); } // 그림 판(Sprite)의 모양은 모두가 함께 쓰므로 버리지 않음
+        arcs.splice(i, 1);
+      }
+    }
+  }
+  const BODY_C = new THREE.Vector3(0, 0.03, -0.005); // 몸 가운데 (fly 안)
+  const LAMP_C = new THREE.Vector3(0, 0.0, -0.046); // 꽁무니 등불 자리 (fly 안)
+  hooks.hitFx = () => zap(BODY_C, 3, 0.03, { life: 0.22 });
   hooks.dieFx = () => { for (let i = 0; i < 8; i++) C.drift(glowGeo, LAMP, C.at(abd, 0, 0, -0.044), { life: 1.6 + Math.random(), size: 1.2, v: new THREE.Vector3((Math.random() - 0.5) * 0.1, 0.06 + Math.random() * 0.05, (Math.random() - 0.5) * 0.1) }); };
-  let flutter = 0;
+  let flutter = 0, idleZap = 1.5;
   // 꽁무니 빛이 둘레(땅·나무·캐릭터)를 실제로 밝힌다: 매 화면 등불 자리를 GLOWS 에 적음 (materials.js · decor.js 가 셰이더 등 칸에 넣음)
   const glow = { p: new THREE.Vector3(), r: 0.5, tint: [0.75, 1, 0.35], k: 0, at: 0 };
   const lampAt = new THREE.Vector3(0, -0.002, -0.046);
   const inScene = () => { let o = C.api.root; for (; o.parent; o = o.parent) if (!o.visible) return false; return o.isScene && o.visible; };
 
+  // 나들이 (게임이 setAir 로 정함): airLift 땅에서 더 뜬 높이(몬스터 크기 기준) · move 앞으로 나는 정도 · brake 내려앉는 정도 · shake 흔들림 · down 아래로
+  let airLift = 0, move = 0, brake = 0, shake = 0, down = 0;
+  C.api.setAir = (h, mv = 0, br = 0, sh = 0, dn = 0) => { airLift = h; move = mv; brake = br; shake = sh; down = dn; };
   hooks.pose = (P, { state, u, t, dt, once }) => {
     P.hover = 1; P.lamp = 0.6 + 0.25 * Math.sin(t * 2.5); P.flap = 1; P.tail = 0;
+    // 평소에도 가끔 등불에서 잔 전기가 지직 (대기·날기·나들이·앉아 쉬기)
+    if (state === 'idle' || state === 'walk' || state === 'air' || state === 'perch') {
+      if ((idleZap -= dt) <= 0) { zap(LAMP_C, 1 + (Math.random() < 0.4), 0.022, { life: 0.16, w: 0.6, flat: 0.3 }); idleZap = 1.8 + Math.random() * 2.5; }
+    }
     if (state === 'idle') {
       // 둥실둥실 떠서 꽁무니를 살랑, 등불이 숨 쉬듯 밝아졌다 어두워짐
       P.y = Math.sin(t * 2.2) * 0.006;
       P.tail = Math.sin(t * 1.6) * 0.15;
       P.rz = Math.sin(t * 1.3) * 0.06;
       return false;
+    }
+    if (state === 'air') {
+      // 숲 위를 둥실둥실: 앞으로 날면 몸을 숙이고 붕붕 빠르게, 내려앉을 땐 몸을 세우고 천천히 · 등불은 날며 깜박깜박
+      const glide = move * (1 - brake);
+      P.y = Math.sin(t * 3) * 0.008;
+      P.rx = 0.3 * glide - 0.2 * brake + 0.4 * down;
+      P.rz = Math.sin(t * 1.7) * 0.1 + shake * 0.3 * Math.sin(t * 25);
+      P.flap = 1.4 + 0.4 * glide;
+      P.tail = Math.sin(t * 4) * 0.12;
+      P.lamp = 0.7 + 0.45 * Math.max(0, Math.sin(t * 3.4)) ** 2; // 날며 반짝반짝
+      return true;
+    }
+    if (state === 'perch') {
+      // 나뭇가지 위에 내려앉아 쉼: 겉날개를 접고(속날개 숨김) 몸을 낮춰, 꽁무니 등불만 천천히 깜박
+      P.hover = 0.25;
+      P.flap = 0;
+      P.tail = Math.sin(t * 0.9) * 0.08;
+      P.lamp = 0.5 + 0.6 * (0.5 + 0.5 * Math.sin(t * 1.4)) ** 3;
+      return true;
     }
     if (state === 'walk') {
       // 앞으로 살짝 숙여 날아감
@@ -181,7 +281,7 @@ export function createBandi({ fxParent = null, onDone = null, outlineScale = 1 }
       for (const [a, b] of [[0.3, 0.7], [0.9, 1.3], [1.5, 1.9]]) if (u > a && u < b) P.lamp = 0.6 + 2.2 * Math.sin(seg(u, a, b) * PI);
       P.eyes = u > 0.3 && u < 2.0 ? 'happy' : 'open';
       P.mouth = 'cat';
-      if (once('g1', 0.5) || once('g2', 1.1) || once('g3', 1.7)) C.drift(glowGeo, LAMP, C.at(abd, 0, 0, -0.044), { life: 1.8, size: 1.1 });
+      if (once('g1', 0.5) || once('g2', 1.1) || once('g3', 1.7)) { C.drift(glowGeo, LAMP, C.at(abd, 0, 0, -0.044), { life: 1.8, size: 1.1 }); zap(LAMP_C, 4, 0.04, { life: 0.3, w: 0.9 }); } // 반짝일 때마다 등불에서 찌릿
       return true;
     }
     if (state === 'attack') {
@@ -196,7 +296,7 @@ export function createBandi({ fxParent = null, onDone = null, outlineScale = 1 }
       P.eyes = 'angry';
       P.mouth = 'grit';
       P.red = 0;
-      if (once('zap', 0.47)) C.chips(sparkGeo, [spark], fly, HOVER + 0.03, 8, 0.45);
+      if (once('zap', 0.47)) { zap(BODY_C, 6, 0.05, { life: 0.35, w: 1.2 }); zap(new THREE.Vector3(0, 0.03, 0.05), 3, 0.035, { life: 0.3 }); } // 들이받는 순간 머리 앞에서 찌릿
       return true;
     }
     if (state === 'skill') {
@@ -211,7 +311,7 @@ export function createBandi({ fxParent = null, onDone = null, outlineScale = 1 }
         P.rz = Math.sin(u * 55) * 0.05 * charge;
         P.tail = 0.25 * charge; // 꽁무니를 바짝 듦
         P.eyes = 'squint'; P.mouth = 'grit';
-        if (once('c1', 0.3) || once('c2', 0.5) || once('c3', 0.65)) C.chips(sparkGeo, [spark], abd, 0, 2, 0.15);
+        if (once('c1', 0.3) || once('c2', 0.5) || once('c3', 0.65)) zap(LAMP_C, 2, 0.025, { life: 0.18, w: 0.8 }); // 모으는 동안 등불에서 잔 전기
       } else {
         const k = u - HIT;
         const jolt = Math.exp(-10 * k);
@@ -225,17 +325,22 @@ export function createBandi({ fxParent = null, onDone = null, outlineScale = 1 }
         if (tired > 0.3) { P.eyes = 'closed'; P.mouth = 'wavy'; P.sweat = true; }
         if (u > REST + 0.1) { P.eyes = 'open'; P.mouth = 'cat'; }
       }
-      if (once('zap', HIT)) { C.chips(sparkGeo, [spark], fly, HOVER + 0.03, 16, 0.6); for (let i = 0; i < 6; i++) C.drift(glowGeo, LAMP, C.at(abd, 0, 0, -0.044), { life: 0.9, size: 1.3, v: new THREE.Vector3(Math.cos(i) * 0.12, 0.02, Math.sin(i) * 0.12) }); }
+      if (once('zap', HIT)) { zap(BODY_C, 10, 0.09, { life: 0.45, w: 1.5, flat: 0.85 }); zap(BODY_C, 6, 0.06, { life: 0.35, w: 1.1, delay: 0.12 }); for (let i = 0; i < 6; i++) C.drift(glowGeo, LAMP, C.at(abd, 0, 0, -0.044), { life: 0.9, size: 1.3, v: new THREE.Vector3(Math.cos(i) * 0.12, 0.02, Math.sin(i) * 0.12) }); }
       return true;
     }
+    if (state === 'notice' && once('nz', 0.12)) zap(BODY_C, 3, 0.032, { life: 0.25, w: 0.9 }); // 깜짝! 몸에서 찌릿
+    if (state === 'angry' && (once('az1', 0.1) || once('az2', 0.45) || once('az3', 0.8))) zap(BODY_C, 3, 0.038, { life: 0.22 }); // 화나서 파직파직
+    if (state === 'die') { if (once('dz1', 0.05)) zap(BODY_C, 5, 0.045, { life: 0.4, w: 1.1 }); if (once('dz2', 0.55)) zap(LAMP_C, 2, 0.025, { life: 0.25, w: 0.6 }); } // 쓰러지며 찌직, 마지막으로 등불에서 피식
     if (state === 'hit') P.lamp = 1.6 * Math.exp(-6 * u) + 0.3;
     if (state === 'die') { P.lamp = 0.6 * (1 - seg(u, 0.2, 1.0)); P.flap = 1 - seg(u, 0, 0.4); }
     return false;
   };
 
   hooks.apply = (P, { dt }) => {
+    arcTick(dt);
     // 떠 있는 높이: 쓰러지면 땅으로 툭
-    fly.position.y = HOVER * (1 - P.limp);
+    fly.position.y = HOVER * P.hover * (1 - P.limp); // 앉아 쉴 땐 낮게
+    core.position.y = airLift; // 나들이 높이
     abd.rotation.set(0.12 + 0.2 * P.limp, P.tail, 0);
     LAMP.emissiveIntensity = Math.max(0.05, P.lamp * 0.55);
     if (inScene()) {
@@ -250,7 +355,7 @@ export function createBandi({ fxParent = null, onDone = null, outlineScale = 1 }
     flutter += dt * 38 * P.flap;
     const lift = 0.22 * Math.min(1, P.flap) * (1 - P.limp); // 날 땐 겉날개를 살짝 듦
     const beat = Math.sin(flutter - 0.6) * 0.09 * Math.min(1, P.flap) * (1 - P.limp); // 겉날개도 속날개를 따라 함께 퍼덕 (살짝 늦게)
-    for (const { g, s } of shells) g.rotation.set(0, -s * lift * 0.06, s * (lift * 0.6 + beat)); // 옆으로 거의 안 벌려 끝 이음선이 붙어 있게 // 날 땐 겉날개를 위·옆으로 벌리고, 그 밑에서 속날개가 나와 붕붕
+    for (const { g, s } of shells) g.rotation.set(lift * 0.35 + beat * 0.7, -s * lift * 0.06, s * (lift * 0.4 + beat * 0.45)); // 뒤끝을 들어 올리는 쪽(x)으로 주로 움직여 머리 쪽은 덜 흔들림 // 옆으로 거의 안 벌려 끝 이음선이 붙어 있게 // 날 땐 겉날개를 위·옆으로 벌리고, 그 밑에서 속날개가 나와 붕붕
     for (const { g, s } of wings) {
       g.rotation.z = s * (0.2 + 0.22 * Math.sin(flutter)) * Math.min(1, P.flap); // 겉날개 밑에서 옆으로 뻗어 붕붕 (몸 위로 넘어오지 않게)
       g.visible = P.flap > 0.05;

@@ -77,7 +77,9 @@ const KINDS = {
   // 부엉이: 구구·깍깍이처럼 나들이를 다님 — 숲 나무 꼭대기에 날아가 앉아 쉬거나, 멀리 날아가 부엉부엉 하고 돌아옴 (멀리 간 자리에서 하는 동작 act)
   bueong: { create: createBueong, r: 0.04, special: 'hoot', temper: 'neutral', size: 1.15,
     flies: { speed: 2.6, chance: 0.08, cool: 9, far: 0.35, farDist: [10, 18], farArc: 3.5, nearArc: 1.2, act: 'hoot' } },
-  bandi: { create: createBandi, r: 0.03, special: 'glow', temper: 'neutral', size: 1.25, shadow: [0.7, 1] }, // 반딧불이: 떠 있어 그림자는 작게
+  // 반딧불이: 부엉이처럼 숲을 날아다님 — 나무 꼭대기에 내려앉아 등불을 깜박이며 쉬거나, 멀리 날아가 반짝반짝 하고 돌아옴 (부엉이보다 자주·가볍게)
+  bandi: { create: createBandi, r: 0.03, special: 'glow', temper: 'neutral', size: 1.25, shadow: [0.7, 1],
+    flies: { speed: 2.2, chance: 0.1, cool: 7, far: 0.4, farDist: [8, 15], farArc: 2.5, nearArc: 1.0, act: 'glow' } },
   saseum: { create: createSaseum, r: 0.042, special: 'clack', temper: 'neutral', size: 1.35, shadow: [1, 1.35] }, // 큰 사슴벌레: 앞뒤로 길쭉
   neukdae: { create: createNeukdae, r: 0.036, special: 'howl', temper: 'neutral', size: 1.25, shadow: [0.8, 1.3] }, // 숲 늑대: 앞뒤로 길쭉
   // 안개 늪 갈대 어귀 (shared/swamp.js SWAMP_MOBS)

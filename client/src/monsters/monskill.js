@@ -5,6 +5,8 @@
 import { MON_SKILLS, SKILL_START, SKILL_JITTER, SKILL_ELITE_COOL } from '../../../shared/monskill.js';
 import { warning } from './groundmark.js';
 import { FX } from '../fx.js';
+import { createZaps } from '../zap.js';
+import * as THREE from 'three';
 
 const PI = Math.PI;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -38,6 +40,23 @@ export function createSkill(scene, kind, M) {
   const SELF = kind === 'gosum' || kind === 'beoseot' || kind === 'jangeo'; // 제 둘레 원
   const FAN = kind === 'saseum' || kind === 'geomi'; // 앞 부채꼴
   let dim = 0; // 반딧불이: 빛이 꺼져 회피 0 인 남은 시간
+  // 반딧불이 번개 고리: 전격술사 번개 줄기(zap.js)로 땅 위에 지글거리는 고리 + 몸에서 고리로 뻗는 가지 (처음 쓸 때 만듦)
+  let zaps = null, bolt = null; // bolt: { t, x, z, gy }
+  const BOLT_LIFE = 0.55;
+  function boltTick(dt) {
+    if (!bolt) return;
+    bolt.t += dt;
+    if (bolt.t < BOLT_LIFE) {
+      const a = Math.max(0, 1 - bolt.t / BOLT_LIFE) ** 0.6, R = (SK.inner + SK.r) / 2, y = bolt.gy + 0.12, N = 14;
+      const ringPts = [];
+      for (let i = 0; i <= N; i++) { const q = (i / N) * PI * 2; ringPts.push(new THREE.Vector3(bolt.x + Math.sin(q) * R, y, bolt.z + Math.cos(q) * R)); }
+      const col = { core: '#fff27a', halo: '#ffb300', haloA: 0.7 }; // 밝은 숲 바닥에서 바래지 않게 진한 노랑 심 + 주황 테두리
+      zaps.set('ring', ringPts, { w: 1.3, alpha: a, dots: false, ...col });
+      const body = new THREE.Vector3(bolt.x, bolt.gy + 0.45, bolt.z);
+      for (let i = 0; i < 6; i++) { const q = (i / 6) * PI * 2 + bolt.spin; zaps.set(`arm${i}`, [body, new THREE.Vector3(bolt.x + Math.sin(q) * R, y, bolt.z + Math.cos(q) * R)], { w: 0.8, alpha: a, ...col }); }
+    } else bolt = null;
+    zaps.update(performance.now() / 1000); // 이번 장면에 set 하지 않은 줄기는 지움 (끝나면 모두 치워짐)
+  }
   const eva0 = M.stats.eva;
   const coolOf = (solo) => ((solo ? SK.soloCool : SK.cool) ?? SK.cool) * (M.elite ? SKILL_ELITE_COOL : 1) + (Math.random() * 2 - 1) * SKILL_JITTER;
   const toward = (x, z) => Math.atan2(x - M.x, z - M.z);
@@ -79,11 +98,11 @@ export function createSkill(scene, kind, M) {
       const inSpot = me && cur.spots.some((s) => Math.hypot(me.x - s.x, me.z - s.z) < SK.r + 0.2);
       for (const s of cur.spots) fxAt(kind === 'dotori' ? 'wood' : kind === 'mulpul' ? 'leaf' : 'stone', 6, s.x, s.z);
       if (inSpot) M.hurt(SK.mul);
-      if (inSpot && kind === 'mulpul') M.slow(SK.slow, '🌿 끈적 풀에 붙었어요! 잠깐 느려져요');
+      if (inSpot && kind === 'mulpul') M.slow(SK.slow, '끈적 풀에 붙었어요! 잠깐 느려져요');
       if (kind === 'meok') { pools = cur.spots.map((s) => ({ x: s.x, z: s.z, left: SK.pool })); poolTick = 1; }
     } else if (kind === 'jangeo') {
       ring('star', 14, SK.r * 0.7);
-      if (d < SK.r + 0.2) { M.hurt(SK.mul); M.slow(SK.slow, '⚡ 찌릿! 어질어질 저려요'); }
+      if (d < SK.r + 0.2) { M.hurt(SK.mul); M.slow(SK.slow, '찌릿! 어질어질 저려요'); }
     } else if (kind === 'gamul') {
       fxAt('dust', 10, cur.tx, cur.tz, { ring: true });
       if (me && Math.hypot(me.x - cur.tx, me.z - cur.tz) < SK.r + 0.2) M.hurt(SK.mul);
@@ -92,7 +111,7 @@ export function createSkill(scene, kind, M) {
       if (me && inLane(me, cur.x0, cur.z0, cur.a, SK.len, SK.halfW)) M.hurt(SK.mul);
     } else if (kind === 'geomi') {
       const ang = Math.abs(wrap(toward(me?.x ?? 0, me?.z ?? 0) - M.heading));
-      if (me && ang < SK.half + 0.1 && d < SK.r + 0.3) { M.hurt(SK.mul); M.slow(SK.slow, '🕷️ 테이프에 칭칭 감겼어요!'); }
+      if (me && ang < SK.half + 0.1 && d < SK.r + 0.3) { M.hurt(SK.mul); M.slow(SK.slow, '테이프에 칭칭 감겼어요!'); }
     } else if (kind === 'gosum') {
       ring('stone', 12, SK.r * 0.7);
       if (d < SK.r + 0.2) M.hurt(SK.mul);
@@ -108,15 +127,16 @@ export function createSkill(scene, kind, M) {
       if (me && inLane(me, cur.x0, cur.z0, cur.a, SK.len, SK.halfW)) {
         M.hurt(SK.mul);
         const pull = d - M.bodyR - SK.pullTo;
-        if (pull > 0.2) M.push(me.x + (me.x - M.x) / d, me.z + (me.z - M.z) / d, -pull, '🐸 혓바닥에 끌려가요!'); // 개구리 쪽으로
+        if (pull > 0.2) M.push(me.x + (me.x - M.x) / d, me.z + (me.z - M.z) / d, -pull, '혓바닥에 끌려가요!'); // 개구리 쪽으로
         M.attackNow(); // 끌려오면 바로 덮치기
       }
     } else if (kind === 'bueong') {
       fxAt('leaf', 8, M.x, M.z, { ring: true });
       if (d < SK.r + 0.2) M.hurt(SK.mul, SK.critMul);
     } else if (kind === 'bandi') {
-      ring('star', 14, (SK.inner + SK.r) / 2);
-      if (d > SK.inner - 0.1 && d < SK.r + 0.2) { M.hurt(SK.mul); M.slow(SK.slow, '⚡ 찌릿찌릿! 잠깐 저려요'); }
+      if (!zaps) zaps = createZaps(scene);
+      bolt = { t: 0, x: M.x, z: M.z, gy: M.gy(M.x, M.z), spin: Math.random() * PI };
+      if (d > SK.inner - 0.1 && d < SK.r + 0.2) { M.hurt(SK.mul); M.slow(SK.slow, '찌릿찌릿! 잠깐 저려요'); }
       dim = SK.dim;
       M.stats.eva = 0;
     } else if (kind === 'saseum') {
@@ -125,7 +145,7 @@ export function createSkill(scene, kind, M) {
       if (me && ang < SK.half + 0.1 && d < SK.r + 0.3) {
         M.hurt(SK.mul);
         const s = cur.side, px = Math.cos(M.heading) * s, pz = -Math.sin(M.heading) * s; // 옆으로 휙
-        M.push(me.x - px, me.z - pz, SK.toss, '🪲 집게에 집혀 휙 던져졌어요!');
+        M.push(me.x - px, me.z - pz, SK.toss, '집게에 집혀 휙 던져졌어요!');
       }
     }
   }
@@ -135,6 +155,7 @@ export function createSkill(scene, kind, M) {
     get air() { return kind === 'bueong' && !!cur; },
     // 싸우는 중이면 쿨다운이 줄고, 아니면 다음 싸움을 위해 SKILL_START 로 돌려 둔다
     tick(dt, fighting) {
+      if (zaps) boltTick(dt);
       if (!cur) cool = fighting ? cool - dt : Math.max(cool, SKILL_START);
       if (pools.length) { // 먹물 웅덩이: 남은 시간 동안 검게 남았다가 옅어짐
         pools.forEach((p, i) => { p.left -= dt; const w = mark(`pool${i}`, 'disc', { color: '#2b2238', wob: 0.08 }); if (p.left <= 0) w.hide(); else w.show(p.x, p.z, 0, SK.r, SK.r, Math.min(1, p.left / 0.6)); });
@@ -157,7 +178,7 @@ export function createSkill(scene, kind, M) {
       }
       if (!cloud || !me) return;
       if (Math.hypot(me.x - cloud.x, me.z - cloud.z) > SK.r) { cloud.tick = Math.min(cloud.tick, 0.3); return; }
-      if ((cloud.tick -= dt) <= 0) { cloud.tick = 1; M.hurt(SK.tick); M.slow(SK.slow, '🍄 지우개 포자 구름! 잠깐 느려져요'); }
+      if ((cloud.tick -= dt) <= 0) { cloud.tick = 1; M.hurt(SK.tick); M.slow(SK.slow, '지우개 포자 구름! 잠깐 느려져요'); }
     },
     // 쓸 때인지 (맡은 화면이 쫓는 중에 묻는다) · near: 상대까지 거리 · hpK: 남은 체력 비율
     ready(near, hpK) {
@@ -255,6 +276,7 @@ export function createSkill(scene, kind, M) {
     cancel() { if (cur) end(); },
     dispose() {
       M.stats.eva = eva0;
+      if (zaps) { bolt = null; zaps.update(0); zaps.update(0); } // 남은 번개 줄기 치움 (두 번: 이번 장면에 그린 것까지)
       for (const w of Object.values(marks)) for (const m of w.meshes) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); }
     },
   };
