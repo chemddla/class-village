@@ -22,6 +22,7 @@ import { setupHome } from './home.js';
 import { decorSolid } from '../shared/decor.js'; // 마을 꾸밈도 막힌 곳 (처음 자리·끼임 탈출)
 import { setupDaily } from './daily.js';
 import { cleanDaily } from '../shared/daily.js';
+import { cleanStore } from '../shared/store.js';
 import { setupShop, hasTool, TUT_MAX, MQ_MAX, questKill, questRun, questMana, questDie, questClearAll, skillList, jobActive } from './shop.js';
 import { setupParty } from './party.js';
 import { setupJob2, job2Next, job2Complete, job2Clear, giveJob2Tool, job2Kill, job2Hurt, job2Died } from './job2.js';
@@ -1842,7 +1843,7 @@ class VillageRoom extends Room {
     const who = p && this.who?.get(sessionId);
     if (!who) return;
     classes.storeSave(this.classCode || '_guest', who.id, {
-      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, mq: p.mq, mqv: MQ_VER, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, jq: p.jq, js: p.js, jn: p.jn, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq,
+      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, mq: p.mq, mqv: MQ_VER, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, jq: p.jq, js: p.js, jn: p.jn, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, ms: who.ms,
     });
   }
   saveAll() {
@@ -1956,7 +1957,7 @@ class VillageRoom extends Room {
       }
       const save = classes.loadSave(this.classCode || '_guest', id);
       this.loadInto(p, save);
-      this.who.set(client.sessionId, { id, ...this.homeJoin(id, p.name, auth.no, save), dq: cleanDaily(save?.dq) }); // 우리 집 { lot: 집 터 번호, home } (server/home.js) 은 Player 가 아니라 여기에
+      this.who.set(client.sessionId, { id, ...this.homeJoin(id, p.name, auth.no, save), dq: cleanDaily(save?.dq), ms: cleanStore(save?.ms) }); // ms: 개인 창고 (server/store.js) · 우리 집 { lot: 집 터 번호, home } (server/home.js) 은 Player 가 아니라 여기에
     }
     p.cuff = this.cuffUntil.has(p.name); // 수갑을 찬 채 새로 고쳐도 그대로
     // 같은 이름으로 새로 들어오면, 연결이 끊겨 기다리던 예전 캐릭터는 바로 지운다 (새 탭·다른 기기로 다시 들어온 경우)
