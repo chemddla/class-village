@@ -145,7 +145,15 @@ export function renderMakePanel(el, { bag, own, lv, job, pick = '', j2 = '', jq 
         : `<div class="btns"><button type="button" data-make="${r.id}" ${why ? 'disabled' : ''}>만들기</button>${why && why !== LACK ? `<span class="note">${esc(why)}</span>` : ''}</div>`)
       + '</div>';
   }
-  h += `<p class="inv-help">목재는 나무, 돌멩이는 바위에서,<br>몬스터 재료는 몬스터에게서 얻어요.<br><b>직업 무기</b>: Lv ${JOB_LEVEL}에 J 퀘스트 창에서 직업을 고르면 나타나요.<br><b>돌 생활 도구</b>: Lv ${STONE_UP.axe.lv}부터<br><b>돌 무기</b>: 전직한 뒤 Lv ${STONE_UP.woodSword.lv}부터<br><b>곰털 배낭</b>: Lv ${RECIPES.find((x) => x.bag === 6).minLv}부터 (애기곰의 털 · 던전 쉬움부터)<br><b>곰발톱 탐험 배낭</b>: Lv ${RECIPES.find((x) => x.bag === 7).minLv}부터 (애기곰의 발톱 · 어려움부터)</p>`;
+  // 아래 안내는 아직 해당되는 줄만 (이미 전직했거나 그 레벨·배낭을 지났으면 뺀다)
+  const tips = [
+    !job && `<b>직업 무기</b>: Lv ${JOB_LEVEL}에 J 퀘스트 창에서 직업을 고르면 나타나요.`,
+    lv < STONE_UP.axe.lv && `<b>돌 생활 도구</b>: Lv ${STONE_UP.axe.lv}부터`,
+    lv < STONE_UP.woodSword.lv && `<b>돌 무기</b>: 전직한 뒤 Lv ${STONE_UP.woodSword.lv}부터`,
+    bl < 6 && `<b>곰털 배낭</b>: Lv ${RECIPES.find((x) => x.bag === 6).minLv}부터 (애기곰의 털 · 던전 쉬움부터)`,
+    bl < 7 && `<b>곰발톱 탐험 배낭</b>: Lv ${RECIPES.find((x) => x.bag === 7).minLv}부터 (애기곰의 발톱 · 어려움부터)`,
+  ].filter(Boolean);
+  h += `<p class="inv-help">목재는 나무, 돌멩이는 바위에서,<br>몬스터 재료는 몬스터에게서 얻어요.${tips.map((t) => `<br>${t}`).join('')}</p>`;
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-make]')) b.onclick = () => send('make', b.dataset.make);
   for (const b of el.querySelectorAll('button[data-repair]')) b.onclick = () => send('repair', [b.dataset.repair, Number(b.dataset.left)]);
@@ -165,7 +173,7 @@ export function renderPharmPanel(el, { bag, lv = 0, shop = 0, money = 0, send })
       + `<p class="note">${brHtml(esc(r.note), 30)}</p>`
       + `<div class="btns"><button type="button" data-make="${r.id}" ${why ? 'disabled' : ''}>달이기</button>${why && why !== LACK ? `<span class="note">${esc(why)}</span>` : ''}</div></div>`;
   }
-  h += '<p class="inv-help">과일은 과일나무를 흔들어서, 꽃은 G로 꺾어서 얻어요.<br>버섯·도토리는 깊은 숲에서 나와요.<br>물약은 가방(I)에서 눌러 마셔요.<br>한 병 마시면 잠깐 뒤에 또 마실 수 있어요.</p>';
+  h += '<p class="inv-help">과일은 과일나무를 흔들어서, 꽃은 G로 꺾어서 얻어요.<br>버섯·도토리는 깊은 숲에서 나와요.</p>';
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-make]')) b.onclick = () => send('make', b.dataset.make);
 }
@@ -218,13 +226,13 @@ export const TUT = [
     text: '<b>T</b> 키로 곡괭이로 바꿔 들어요.<br>바위 앞에서 <b>G</b> 키로 찍으면 <b>돌멩이</b>가 나와요. 떨어진 돌멩이는 <b>X</b>로 주워요.',
     done: (c) => c.flags.mined }, // 돌멩이를 가졌는지로 보면 고양이가 준 돌로도 넘어간다
   { icon: '🏛️', title: '마을회관 함께 짓기', go: 'sign:townhall',
-    text: '<b>남쪽 큰길</b> <b>마을회관 표지판</b> 앞에서 <b>X</b>를 누르고 <b>참나무 목재</b>·<b>소나무 목재</b>·<b>회색 돌멩이</b> 중 하나를 내요.<br>참나무는 잎이 둥근 나무, 소나무는 뾰족한 나무예요.<br>마을회관이 <b>Lv1</b>이 되어야 다른 건물을 지을 수 있어요.<br>몽둥이를 만들 <b>참나무 목재 4개·회색 돌멩이 2개</b>는 남겨 둬요.',
+    text: '<b>남쪽 큰길</b> <b>마을회관 표지판</b> 앞에서 <b>X</b>를 누르고 <b>참나무 목재</b>·<b>소나무 목재</b>·<b>회색 돌멩이</b> 중 하나를 내요.<br>참나무는 잎이 둥근 나무, 소나무는 뾰족한 나무예요.<br>몽둥이를 만들 <b>참나무 목재 4개·회색 돌멩이 2개</b>는 남겨 둬요.',
     done: (c) => c.flags.hall || c.hallLv >= 1 },
   { icon: '🏪', title: '상점 짓기', go: 'sign:shop',
     text: '<b>서쪽</b>의 <b>상점 표지판</b>에도 재료를 내 봐요.<br>건물은 마을회관 레벨만큼 높일 수 있어요.',
     done: (c) => c.flags.gaveShop || c.shopLv >= 1 || c.hallLv < 1 }, // 상점에 낸 것만 센다 (작업장에 낸 것으로 넘어가지 않게) · 마을회관이 아직 Lv1 이 아니면 상점에 낼 수 없으니 넘어간다
   { icon: '🏏', title: '몽둥이 만들기', go: (c) => (c.shopLv >= 1 && c.money < CLUB_PRICE ? 'counter' : 'workbench'), // 돈이 모자라면 먼저 상점으로
-    text: `작업장이 <b>Lv1</b>이 되면 작업대에서 <b>나무 몽둥이</b>(참나무 목재 4 · 회색 돌멩이 2)를 만들어요.<br>몬스터를 만났을 때 쓰는 무기예요.<br>상점이 지어진 뒤에는 <b>${CLUB_PRICE} C</b>도 들어요.<br>돈이 없으면 과일을 주워 <b>서쪽 상점 계산대</b>에서 팔아요.`,
+    text: `작업장이 <b>Lv1</b>이 되면 작업대에서 <b>나무 몽둥이</b>(참나무 목재 4 · 회색 돌멩이 2)를 만들어요.<br>상점이 지어진 뒤에는 <b>${CLUB_PRICE} C</b>도 들어요.<br>돈이 없으면 과일을 주워 <b>서쪽 상점 계산대</b>에서 팔아요.`,
     done: (c) => c.own.includes('club') || c.smithLv < 1 }, // 작업장이 아직 Lv1 이 아니면 넘어간다
   { icon: '⚔️', title: '첫 사냥', go: 'monster',
     text: '몽둥이는 만들면 저절로 손에 들어요 (무기 바꾸기는 메뉴 → <b>장비</b>).<br>마을 남쪽 <b>포탈</b>로 들판에 가서 몬스터에게 <b>Z</b>로 공격해요.',

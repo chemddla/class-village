@@ -21,7 +21,7 @@ export function houseIcon(id) {
 const treeName = (t) => WOOD_BY_ID[t].name.replace(' 목재', '');
 
 // ── 공방 작업대 창 ── tree: 고른 나무 · setTree(나무) · lv: 가구 공방 레벨 · shop: 상점 레벨
-export function renderFurnPanel(el, { bag, lv = 0, shop = 0, money = 0, tree, setTree, send }) {
+export function renderFurnPanel(el, { bag, lv = 0, shop = 0, money = 0, tree, setTree, built = false, send }) {
   let h = `<h3>${lv ? `가구 공방 Lv${lv}` : '공방 작업대'} <small>집 부품과 가구를 만들어요</small></h3>`;
   if (!lv) h += '<p class="inv-help">가구 공방이 <b>Lv1</b>이 되면 집 부품을 만들 수 있어요.<br>가구 공방 표지판 앞에서 <b>X</b>를 눌러 친구들과 함께 지어요.</p>';
   else if (lv < 5) h += '<p class="inv-help">가구 공방 레벨이 오르면 만들 것이 늘어요.<br><b>내 집 터</b>도 넓어져요.</p>';
@@ -44,7 +44,7 @@ export function renderFurnPanel(el, { bag, lv = 0, shop = 0, money = 0, tree, se
   const byLv = (a, b) => a.lv - b.lv;
   h += '<p class="inv-label">집 부품</p>' + [...PARTS].sort(byLv).map(row).join('');
   h += '<p class="inv-label">가구</p>' + FURNITURE.filter((d) => !d.gift).sort(byLv).map(row).join('');
-  h += '<p class="inv-help">첫 오두막: 바닥 4 · 벽 7 · 문 1 · 풀 지붕 조각 4<br>다 만들면 내 집 터 앞에서 <b>X</b>로 지어요.</p>';
+  if (!built) h += '<p class="inv-help">첫 오두막: 바닥 4 · 벽 7 · 문 1 · 풀 지붕 조각 4<br>다 만들면 내 집 터 앞에서 <b>X</b>로 지어요.</p>'; // 집을 지은 뒤에는 뺀다
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-tree]')) b.onclick = () => setTree(b.dataset.tree);
   for (const b of el.querySelectorAll('button[data-craft]')) b.onclick = () => send('homeCraft', [b.dataset.craft, Number(b.dataset.n)]);

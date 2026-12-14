@@ -473,14 +473,14 @@ export function renderFitting(el, { stock, own, money, trying, send, setTrying, 
 const ACC_KINDS = [
   ['안경', (c) => c.slot === 'glasses' && !c.look.lensColor],
   ['선글라스', (c) => c.slot === 'glasses' && !!c.look.lensColor],
-  ['머리핀 · 리본', (c) => c.slot === 'hairAcc' && !c.look.hairAcc.includes('band')],
-  ['머리띠', (c) => c.slot === 'hairAcc' && c.look.hairAcc.includes('band')],
-  ['우산', (c) => c.slot === 'umbrella'],
+  ['머리핀 · 리본', (c) => c.slot === 'hairAcc' && !c.look.hairAcc.includes('band'), '모자를 쓰면 가려져요'],
+  ['머리띠', (c) => c.slot === 'hairAcc' && c.look.hairAcc.includes('band'), '모자를 쓰면 가려져요'],
+  ['우산', (c) => c.slot === 'umbrella', '비나 눈이 오는 바깥에서 펴요'],
 ];
 export function renderAccShop(el, { own, money, trying, send, setTrying }) {
-  let h = '<h3>소품샵</h3><p class="inv-help">눌러서 써 볼 수 있어요.<br>사면 바로 하고, 집 <b>옷장</b>에서 바꿔요.<br>모자를 쓰면 머리 소품은 가려져요.<br>우산은 비나 눈이 오는 바깥에서 펴요.</p>';
-  for (const [title, is] of ACC_KINDS) {
-    h += `<p class="cloth-slot">${title}</p>`;
+  let h = '<h3>소품샵</h3><p class="inv-help">눌러서 써 볼 수 있어요.<br>사면 바로 하고, 집 <b>옷장</b>에서 바꿔요.</p>';
+  for (const [title, is, note] of ACC_KINDS) {
+    h += `<p class="cloth-slot">${title}${note ? ` <small>${note}</small>` : ''}</p>`;
     for (const c of ACC_ITEMS.filter(is)) {
       const have = own.includes(c.id);
       const on = trying[c.slot] === c.id;

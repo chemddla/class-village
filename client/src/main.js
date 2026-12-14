@@ -1493,7 +1493,7 @@ function hitFx(char, action, n = 1) {
       const w = WOOD_BY_ID[f] ?? STONE_BY_ID[f] ?? FOSSIL_BY_ID[f];
       const l = LOOT_BY_ID[f];
       room?.send('grab', pend.grab);
-      if (l) toast(`${l.name} ${Math.max(1, many)}개 주웠어요! (${l.use})`);
+      if (l) toast(`${l.name} ${Math.max(1, many)}개 주웠어요!${seenLoot.has(f) ? '' : ` (${l.use})`}`), seenLoot.add(f); // 쓰임새는 이번 접속에서 처음 주울 때만
       else if (many > 1) toast(`${eul(tossName(f))} ${many}개 주웠어요!`);
       else if (w) toast(`${eul(w.name)} 주웠어요! ${stars(w.rarity)} ${RARITY[w.rarity].name}`);
     }
@@ -2166,6 +2166,7 @@ const toolLabel = (name) => (myUp.includes(name) ? STONE_UP[name].name : EQUIPME
 const toolBroken = (name) => WEAR_TOOLS.includes(name) && local.dura[name] <= 0;
 const wearWarn = (name) => Math.ceil(maxDura(name) * 0.2); // 이만큼 남으면 한 번 알려 준다
 // 이름 뒤에 받침에 맞는 '이/가'
+const seenLoot = new Set(); // 줍기 알림에 쓰임새를 붙인 재료
 const iga = (name) => { const c = name.charCodeAt(name.length - 1) - 0xac00; return `${name}${c >= 0 && c <= 11171 && c % 28 ? '이' : '가'}`; };
 // 가방에 든 장비 목록 정하기 (부서진 도구는 뺀다)
 function setInvItems(list) {
@@ -3087,7 +3088,7 @@ function renderInv() {
 
   const help = document.createElement('p');
   help.className = 'inv-help inv-info';
-  help.textContent = brText(invInfo || '무기·도구·방어구: 누르면 장비 창으로 가요\n버리기: 땅으로 끌어요 (Shift+누르기: 여러 개)\n모으기: 과일·줍기 X · 물고기·곤충 G\n목재·돌: 도끼·곡괭이로', 30);
+  help.textContent = brText(invInfo || '무기·도구·방어구: 누르면 장비 창으로 가요\n버리기: 땅으로 끌어요 (Shift+누르기: 여러 개)\n모으기: 과일·줍기 X · 물고기·곤충 G', 30);
   ui.inv.appendChild(help);
 }
 
@@ -3214,7 +3215,7 @@ function renderShop() {
   else if (shopOpen === 'store') renderStorePanel(shopPanel, { store: villageBuild?.store, mine: myStore, bag, money, icon: itemIcon, send: (t, m) => { tutFlags.store = true; send(t, m); renderTut(); } }); // 튜토리얼: 창고에 넣거나 꺼냈다
   else if (shopOpen === 'town') renderDecorPanel(shopPanel, { v: villageBuild, hall: buildLevel(villageBuild, 'townhall'), shop: buildLevel(villageBuild, 'shop'), bag, money, send });
   else if (shopOpen === 'pharm') renderPharmPanel(shopPanel, { bag, lv: buildLevel(villageBuild, 'pharmacy'), shop: buildLevel(villageBuild, 'shop'), money, send });
-  else if (shopOpen === 'furn') renderFurnPanel(shopPanel, { bag, lv: buildLevel(villageBuild, 'workshop'), shop: buildLevel(villageBuild, 'shop'), money, tree: furnTree, setTree: (t) => { furnTree = t; renderShop(); }, send });
+  else if (shopOpen === 'furn') renderFurnPanel(shopPanel, { bag, lv: buildLevel(villageBuild, 'workshop'), shop: buildLevel(villageBuild, 'shop'), money, tree: furnTree, setTree: (t) => { furnTree = t; renderShop(); }, built: !!homeList.get(myLot) && hasDoor(homeList.get(myLot).home), send });
   else if (shopOpen === 'make') renderMakePanel(shopPanel, { bag, own: ownTools, lv: levelOf(myXp).lv, job: myJob, pick: jobPick(), j2: myJ2, jq: myJq, js: myJs, smith: buildLevel(villageBuild, 'smithy'), shop: buildLevel(villageBuild, 'shop'), money, arrows: local.arrows, bolts: local.bolts, bl: myBl, up: myUp, armors: myArmors, worn: WEAR_TOOLS.filter((k) => ownTools.includes(k) && local.dura[k] > 0 && local.dura[k] < maxDura(k)).map((k) => [k, local.dura[k], maxDura(k)]), send });
 }
 function openShop(which = 'shop') {
@@ -3544,8 +3545,8 @@ function renderSkills() {
     const kills = s.type === 'passive' ? (id === myPassive() ? myPassiveKills : 0) : myQuestKills;
     const before = s.type === 'passive' && myJob === s.job && id !== myPassive() && SKILLS[myPassive()]; // 앞 패시브를 아직 못 배움
     // 아직 못 배운 스킬: 퀘스트 진행을 보여 준다 (모험가 스킬은 전직하면 사라진다, 직업 패시브는 전직한 뒤에 열린다)
-    const quest = on ? '' : s.j2 ? `<div class="skill-meta"><span>Lv ${s.lv}에 ${JOB2[s.j2].name}로 2차 전직하면 저절로 배워요</span></div>`
-      : !q ? `<div class="skill-meta"><span>${JOBS[s.job].name}${myJob === s.job ? '' : '로 전직한 뒤'} Lv ${s.lv}이 되면 저절로 배워요</span></div>`
+    const quest = on ? '' : s.j2 ? `<div class="skill-meta"><span>Lv ${s.lv}에 ${ro(JOB2[s.j2].name)} 2차 전직하면 저절로 배워요</span></div>`
+      : !q ? `<div class="skill-meta"><span>${myJob === s.job ? JOBS[s.job].name : `${ro(JOBS[s.job].name)} 전직한 뒤`} Lv ${s.lv}이 되면 저절로 배워요</span></div>`
       : s.job && myJob !== s.job ? `<div class="skill-meta"><span>${JOBS[s.job].name} 전직 뒤 Lv ${s.lv}에 스킬 퀘스트가 열려요</span></div>`
           : lv < s.lv ? `<div class="skill-meta"><span>Lv ${s.lv}에 스킬 퀘스트가 열려요</span></div>`
             : before ? `<div class="skill-meta"><span>먼저 ${eul(before.name)} 배우면 스킬 퀘스트가 열려요</span></div>`
@@ -3585,7 +3586,7 @@ function job2TraitCards() {
     return `<div class="skill-card${myJ2 ? '' : ' locked'}">
       <div class="skill-ico">${J.icon}</div>
       <div class="skill-body"><div class="skill-name">${J.trait} <small>${J.name} · Lv ${JOB2_LEVEL}${myJ2 ? ' · 배움' : ' · 아직 못 배움'}</small></div>
-        <div class="skill-desc">${skillDetail ? J.traitDesc.split(' · ').join('<br>') : J.traitDesc.split(' · ')[0]}</div>${skillDetail ? `<div class="skill-meta"><span>${J.anyWeapon ? '무기 상관없이 늘' : `${eul(WEAPON_KINDS[J.tool])} 들고 있을 때`}</span></div>` : ''}${myJ2 ? '' : `<div class="skill-meta"><span>Lv ${JOB2_LEVEL}에 ${J.name}로 2차 전직하면 저절로 배워요</span></div>`}${k === 'hunt' && myJ2 === 'hunt' ? dogCard() : ''}</div></div>`;
+        <div class="skill-desc">${skillDetail ? J.traitDesc.split(' · ').join('<br>') : J.traitDesc.split(' · ')[0]}</div>${skillDetail ? `<div class="skill-meta"><span>${J.anyWeapon ? '무기 상관없이 늘' : `${eul(WEAPON_KINDS[J.tool])} 들고 있을 때`}</span></div>` : ''}${myJ2 ? '' : `<div class="skill-meta"><span>Lv ${JOB2_LEVEL}에 ${ro(J.name)} 2차 전직하면 저절로 배워요</span></div>`}${k === 'hunt' && myJ2 === 'hunt' ? dogCard() : ''}</div></div>`;
   });
 }
 // 사냥개 패시브: 켜고 끄기 · 털색·이름 바꾸기 · 사냥개 능력치 (사냥활을 든 내 능력치를 그대로 따름)
@@ -3681,7 +3682,7 @@ const dailyPop = $id('daily-pop');
 function showDailyPop() {
   dailyPop.innerHTML = '<h3>오늘의 일일 퀘스트</h3><div class="quest-card"><ul class="quest-steps">'
     + myDaily.q.map((d) => `<li><div class="q-head"><span><b>${DAILY[d.k].title}</b></span><b class="q-num">${Math.min(d.h, d.n)} / ${d.n}</b></div><small>${DAILY[d.k].text(d)}</small>${dailyRewardHtml(d)}</li>`).join('')
-    + `</ul></div><p class="inv-help">${dailyTipHtml()}<br>다 하면 오른쪽 📅 일일 단추에서 보상을 받아요.<br>자정이 지나면 새 퀘스트가 나와요.</p>`
+    + `</ul></div><p class="inv-help">${dailyTipHtml()}<br>다 하면 오른쪽 📅 일일 단추에서 보상을 받아요.</p>`
     + '<div class="pop-btns"><button type="button" class="sub" data-pop-quest>진행 상황 보기</button><button type="button" data-pop-ok>확인</button></div>';
   dailyPop.classList.remove('hidden');
   dailyPop.querySelector('[data-pop-ok]').onclick = () => dailyPop.classList.add('hidden');
@@ -3791,8 +3792,8 @@ function renderQuests() {
   const opts2 = job2Options(myJob);
   const j2now = JOB2[myJq];
   const job2Html = !opts2.length || (!myJ2 && lv < JOB2_LEVEL) ? '' : card(!!myJ2, '2차 전직 퀘스트', myJ2 ? '완료' : j2now ? `${j2now.name} ${myJs} / ${j2now.steps.length}단계` : `Lv ${JOB2_LEVEL}`,
-    myJ2 ? `<p>${JOB2[myJ2].name} 2차 전직을 마쳤어요! (${JOB2[myJ2].hold})</p><p>특성 · ${JOB2[myJ2].trait}: ${JOB2[myJ2].traitDesc}</p>`
-      : !j2now ? `<p>${opts2.length}갈래 중 하나를 골라 3단계를 마치면 2차 전직해요.<br>1·2단계: 깊은 숲과 안개 늪에서 사냥<br>3단계: 작업대에서 직업 무기 만들기<br>도중에 다른 길로 바꿀 수 있어요.</p><button type="button" data-job2-open>2차 직업 고르기</button>`
+    myJ2 ? `<p>${JOB2[myJ2].name} 2차 전직을 마쳤어요! (${JOB2[myJ2].hold})</p><p>특성 · ${JOB2[myJ2].trait}<br>${JOB2[myJ2].traitDesc.split(' · ').join('<br>')}</p>`
+      : !j2now ? `<p>${opts2.length}갈래 중 하나를 골라 3단계를 마치면 2차 전직해요.<br>도중에 다른 길로 바꿀 수 있어요.</p><button type="button" data-job2-open>2차 직업 고르기</button>`
           : `<ul class="quest-steps">${j2now.steps.map((st, i) => {
             const at = i + 1;
             if (at < myJs) return `<li class="ok">✔ ${st.what}</li>`;
@@ -5935,7 +5936,7 @@ function attach(r) {
         renderWho();
         renderTut(); // 메인 퀘스트 Lv30 장 (2차 전직을 마쳐야 열림)
         calcAb(); // 2차 직업 몫 능력치 (화염술사 불 속성 공격력)
-        if (prev !== undefined && v && JOB2[v]) toast(`${JOB2[v].name}가 됐어요! (${jobTitle(myJob, v)})${JOB2[v].tool ? ` ${eul(WEAPON_NAMES[JOB2[v].tool])} 손에 들었어요` : ''} · 패시브 스킬 ${eul(JOB2[v].trait)}${job2Actives(v).length ? `과 액티브 스킬 ${eul(job2Actives(v).map((k) => SKILLS[k].name).join('·'))}` : ''} 배웠어요`);
+        if (prev !== undefined && v && JOB2[v]) toast(`${iga(JOB2[v].name)} 됐어요! 새 스킬은 스킬 창(K)에서 봐요`);
         if (prev !== undefined && v === 'hunt') setTimeout(() => toast('스킬 창(K) → 사냥꾼 탭에서 사냥개를 켜면 함께 사냥해요', 6000), 2600); // 전직 소식 다음에
         // 2차 액티브 스킬은 빈 스킬 칸(E 부터 차례로)에 넣는다. 이미 어느 칸에 있으면 그대로
         if (prev !== undefined) for (const a2 of job2Actives(v)) if (!skillSlots.includes(a2)) { const e = [2, 3, 4, 5, 6, 7, 1, 0].find((i) => !skillSlots[i]); if (e !== undefined) { skillSlots[e] = a2; saveSlots(); } }
@@ -6435,7 +6436,7 @@ function attach(r) {
   });
   r.onMessage('made', (id) => {
     const rc = RECIPE_BY_ID[id];
-    if (rc?.armor) { toast(`${eul(rc.name)} 만들었어요! ${myWorn.includes(rc.armor) ? '바로 입었어요' : '가지고 있는 것이 더 좋아서 그대로 입고 있어요'} (${armorText(ARMOR_BY_ID[rc.armor])})`); return; }
+    if (rc?.armor) { toast(`${eul(rc.name)} 만들었어요! ${myWorn.includes(rc.armor) ? `바로 입었어요 (${armorText(ARMOR_BY_ID[rc.armor])})` : '더 좋은 것을 입고 있어요'}`); return; }
     if (rc?.bag) { toast(`${eul(rc.name)} 만들었어요! 가방 칸이 ${bagSlots(rc.bag)}칸이 됐어요`); return; }
     if (rc?.item === 'bolts') { setBolts(local.bolts + rc.n); renderShop(); toast(`석궁 볼트 ${rc.n}개를 만들었어요! (볼트통 ${local.bolts}/${BOLTS.max})`); return; }
     if (rc?.item === 'arrows') { setArrows(local.arrows + rc.n); renderShop(); toast(`화살 ${rc.n}개를 만들었어요! (화살통 ${local.arrows}/${ARROW.max})`); return; }

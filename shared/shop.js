@@ -62,7 +62,7 @@ export const RECIPES = [
   { id: 'club', tool: 'club', name: '나무 몽둥이', lv: 1, price: 30, cost: { oak: 4, graystone: 2 }, note: '누구나 쓸 수 있는 무기예요. 손에 들고 Z를 눌러 몬스터를 때려요' },
   { id: 'axe', tool: 'axe', name: '나무 도끼', lv: 1, cost: { wood: 3 }, note: '나무를 찍으면 목재와 원목이 나와요. 재료 목재는 나무를 X로 흔들면 떨어져요' },
   { id: 'pickaxe', tool: 'pickaxe', name: '나무 곡괭이', lv: 1, cost: { wood: 4 }, note: '바위를 찍으면 돌멩이가 나와요' },
-  { id: 'slingshot', tool: 'slingshot', name: '새총', lv: 1, price: 20, cost: { branch: 2, wood: 1 }, note: '선물 풍선이 뜨면 G를 꾹 눌러 겨눠요. 조준점을 풍선에 맞추고 떼면 쏴요. 떨어진 선물 상자를 주워요' },
+  { id: 'slingshot', tool: 'slingshot', name: '새총', lv: 1, price: 20, cost: { branch: 2, wood: 1 }, note: '선물 풍선을 쏘아 떨어뜨려요. G를 꾹 눌러 겨누고 떼면 쏴요' },
   { id: 'can', tool: 'can', name: '물뿌리개', lv: 1, price: 20, cost: { wood: 3, stone: 2 }, note: '심은 꽃에 하루에 한 번 물을 줘요. 그러면 꽃이 한 단계씩 자라요' },
   // 나무 그물: 가방에 드는 1회용 (stock). 체력이 절반 아래인 몬스터에게 던지면 잡을 수 있다 (shared/ages.js catchChance) → 사육장에 풀어 준다
   { id: 'woodnet', stock: 'woodnet', name: '나무 그물', lv: 1, price: 10, cost: { pine: 2, branch: 3, fluff: 1 }, note: '한 번 쓰면 없어져요. 체력이 절반 아래인 몬스터 가까이에서 써요. 가방(I)에서 눌러 던져요' },
@@ -89,19 +89,19 @@ export const RECIPES = [
   // 2차 전직 무기 = 2차 전직 퀘스트 3단계 (j2: 그 갈래. JOB2[j2].tool 을 만든다): 그 갈래의 1·2단계를 마쳐야 만들고, 만들면 그 2차 직업이 정해진다 (server/shop.js make → job2Finish)
   // 재료는 깊은 숲·안개 늪 것을 섞는다: 2단계에서 잡는 두 몬스터(숲 하나·늪 하나)의 부산물이 들고, 2단계를 하며 대부분 모인다 (부산물 20%: 35~40마리에 7~8개)
   // 작업장 레벨 조건은 두지 않는다 (lv 1: 반 공사가 늦어도 기다리지 않게). 2차 직업이 된 뒤 무기가 다 닳아 부서지면 같은 제작법으로 다시 만든다
-  { id: 'knightSword', tool: 'knightSword', j2: 'knight', name: '숲지기의 검과 방패', lv: 1, price: 1500, cost: { foak: 12, mossstone: 10, quill: 5, snailshell: 5, paint: 2 }, note: '숲 참나무 검과, 고슴도치 가시·우렁이 껍데기로 꾸민 나무 방패예요. 물감 덩어리는 물감통 대장이 떨어뜨려요. 만들면 기사가 돼요' },
-  { id: 'twinSword', tool: 'twinSword', j2: 'dual', name: '쌍둥이 검', lv: 1, price: 1500, cost: { foak: 10, mudstone: 8, squirrel: 5, strider: 5 }, note: '다람쥐 꼬리털과 소금쟁이 다리로 손잡이를 감은 가벼운 검 두 자루예요. 만들면 쌍검사가 돼요' },
+  { id: 'knightSword', tool: 'knightSword', j2: 'knight', name: '숲지기의 검과 방패', lv: 1, price: 1500, cost: { foak: 12, mossstone: 10, quill: 5, snailshell: 5, paint: 2 }, note: '만들면 기사가 돼요. 물감 덩어리는 물감통 대장이 떨어뜨려요' },
+  { id: 'twinSword', tool: 'twinSword', j2: 'dual', name: '쌍둥이 검', lv: 1, price: 1500, cost: { foak: 10, mudstone: 8, squirrel: 5, strider: 5 }, note: '만들면 쌍검사가 돼요. 가벼운 검 두 자루예요' },
   // 2026-12-14: 2차 전직 무기는 Lv30 에 갈 수 있는 곳 재료로만 (조개돌·거북 등딱지는 Lv33~ 안개 수렁에서만 나와 전직이 늦어졌다 → 진흙 돌·우렁이 껍데기. 늑대 털(Lv35)·사슴벌레 집게(Lv34) → 다람쥐 꼬리털·소금쟁이 다리) · 볼트는 고슴도치 가시 없이
-  { id: 'greatSword', tool: 'greatSword', j2: 'great', name: '나무 대검', lv: 1, price: 1500, cost: { foak: 12, fhard: 3, mossstone: 12, quill: 5, snailshell: 2 }, note: '단단한 숲 원목을 깎고 우렁이 껍데기로 날밑을 단 커다란 대검이에요. 만들면 대검사가 돼요' },
-  { id: 'longBow', tool: 'longBow', j2: 'long', name: '숲 장궁', lv: 1, price: 1500, cost: { willow: 12, fir: 6, owl: 5, heron: 5 }, note: '잘 휘는 버드나무로 길게 깎고 부엉이·왜가리 깃털로 화살 깃을 단 장궁이에요. 만들면 궁사가 돼요' },
-  { id: 'huntBow', tool: 'huntBow', j2: 'hunt', name: '사냥꾼의 활과 키트', lv: 1, price: 1500, cost: { foak: 10, squirrel: 6, heron: 4, reed: 5 }, note: '다람쥐 꼬리털을 감은 참나무 활과, 쇠 덫을 넣은 허리 키트예요. 만들면 사냥꾼 2차 전직을 마쳐요' },
-  { id: 'crossbow', tool: 'crossbow', j2: 'cross', name: '참나무 석궁', lv: 1, price: 1500, cost: { foak: 12, mudstone: 8, snailshell: 5, strider: 3 }, note: '숲 참나무 몸통에 소금쟁이 다리로 방아쇠를 단 석궁이에요. 만들면 석궁수가 돼요' },
-  { id: 'flameStaff', tool: 'flameStaff', j2: 'flame', name: '불꽃 스태프', lv: 1, price: 1500, cost: { deadwood: 10, foak: 4, mossstone: 6, spore: 5, glue: 5 }, note: '바짝 마른 고사목 끝에 버섯 포자 가루와 끈적 물풀을 먹여 불이 잘 붙어요. 만들면 화염술사가 돼요' },
-  { id: 'frostBook', tool: 'frostBook', j2: 'frost', name: '서리 마법책', lv: 1, price: 1500, cost: { fir: 10, mudstone: 8, frogegg: 5, snakescale: 5 }, note: '전나무 표지에 가물치 비늘을 붙이고 차가운 개구리알로 책장을 적신 마법책이에요. 만들면 빙결술사가 돼요' },
-  { id: 'stormBand', tool: 'stormBand', j2: 'storm', name: '번개 팔찌', lv: 1, price: 1500, cost: { willow: 8, mudstone: 6, strider: 5, ink: 5 }, note: '버드나무 고리 두 겹을 먹물로 물들이고 소금쟁이 다리로 엮은 팔찌 한 쌍이에요. 만들면 전격술사가 돼요' },
-  { id: 'windDagger', tool: 'windDagger', j2: 'rogue', name: '단도', lv: 1, price: 1500, cost: { fir: 8, mossstone: 6, squirrel: 5, strider: 5 }, note: '가벼운 전나무 날에 다람쥐 꼬리털과 소금쟁이 다리를 감아 바람처럼 휘둘러요. 만들면 로그가 돼요' },
-  { id: 'shuriken', tool: 'shuriken', j2: 'ninja', name: '나무 표창', lv: 1, price: 1500, cost: { foak: 8, mudstone: 8, frogegg: 5, heron: 5 }, note: '숲 참나무를 얇게 깎아 왜가리 깃털처럼 가볍게 날아가는 표창이에요. 만들면 닌자가 돼요' },
-  { id: 'woodKnife', tool: 'woodKnife', j2: 'assassin', name: '나무 나이프', lv: 1, price: 1500, cost: { deadwood: 8, mudstone: 6, owl: 5, snakescale: 5 }, note: '단단한 고사목을 날카롭게 갈아 가물치 비늘로 손잡이를 감은 나이프예요. 만들면 어쌔신이 돼요' },
+  { id: 'greatSword', tool: 'greatSword', j2: 'great', name: '나무 대검', lv: 1, price: 1500, cost: { foak: 12, fhard: 3, mossstone: 12, quill: 5, snailshell: 2 }, note: '만들면 대검사가 돼요. 두 손으로 드는 커다란 대검이에요' },
+  { id: 'longBow', tool: 'longBow', j2: 'long', name: '숲 장궁', lv: 1, price: 1500, cost: { willow: 12, fir: 6, owl: 5, heron: 5 }, note: '만들면 궁사가 돼요. 멀리 쏘는 커다란 장궁이에요' },
+  { id: 'huntBow', tool: 'huntBow', j2: 'hunt', name: '사냥꾼의 활과 키트', lv: 1, price: 1500, cost: { foak: 10, squirrel: 6, heron: 4, reed: 5 }, note: '만들면 사냥꾼이 돼요. 활과 쇠 덫을 넣은 허리 키트예요' },
+  { id: 'crossbow', tool: 'crossbow', j2: 'cross', name: '참나무 석궁', lv: 1, price: 1500, cost: { foak: 12, mudstone: 8, snailshell: 5, strider: 3 }, note: '만들면 석궁수가 돼요. 가까이서 빠르게 쏘는 석궁이에요' },
+  { id: 'flameStaff', tool: 'flameStaff', j2: 'flame', name: '불꽃 스태프', lv: 1, price: 1500, cost: { deadwood: 10, foak: 4, mossstone: 6, spore: 5, glue: 5 }, note: '만들면 화염술사가 돼요. 끝에 불이 잘 붙는 스태프예요' },
+  { id: 'frostBook', tool: 'frostBook', j2: 'frost', name: '서리 마법책', lv: 1, price: 1500, cost: { fir: 10, mudstone: 8, frogegg: 5, snakescale: 5 }, note: '만들면 빙결술사가 돼요. 책장이 차가운 마법책이에요' },
+  { id: 'stormBand', tool: 'stormBand', j2: 'storm', name: '번개 팔찌', lv: 1, price: 1500, cost: { willow: 8, mudstone: 6, strider: 5, ink: 5 }, note: '만들면 전격술사가 돼요. 두 손목에 차는 팔찌 한 쌍이에요' },
+  { id: 'windDagger', tool: 'windDagger', j2: 'rogue', name: '단도', lv: 1, price: 1500, cost: { fir: 8, mossstone: 6, squirrel: 5, strider: 5 }, note: '만들면 로그가 돼요. 바람처럼 휘두르는 가벼운 단도예요' },
+  { id: 'shuriken', tool: 'shuriken', j2: 'ninja', name: '나무 표창', lv: 1, price: 1500, cost: { foak: 8, mudstone: 8, frogegg: 5, heron: 5 }, note: '만들면 닌자가 돼요. 가볍게 날아가는 표창이에요' },
+  { id: 'woodKnife', tool: 'woodKnife', j2: 'assassin', name: '나무 나이프', lv: 1, price: 1500, cost: { deadwood: 8, mudstone: 6, owl: 5, snakescale: 5 }, note: '만들면 어쌔신이 돼요. 날카롭게 간 나이프예요' },
   // 안개 늪 재료로 다는 전기 손잡이 (up 'zap', shared/world.js ZAP_UP): 무기를 바꾸지 않고 내 무기 공격에 전기 속성을 입힌다 (숲 파이어볼의 불과 짝)
   { id: 'zapGrip', up: 'zap', name: '장어 가죽 전기 손잡이', lv: 7, minLv: 25, price: 800, cost: { eelskin: 8, willow: 10, shellstone: 6, ink: 4 }, note: '장어 가죽 손잡이로 찌릿찌릿! 내 무기 공격이 전기 속성이 돼요. 물 몬스터에게 두 배, 땅 몬스터에게는 반만 들어가요' },
   { id: 'bag1', bag: 1, slots: 3, name: '천 가방 Lv1', lv: 1, minLv: 1, price: 30, cost: { wood: 6, fluff: 4 }, note: '만들면 바로 가방 칸이 3칸 늘어요' },
@@ -167,7 +167,7 @@ export const job2MakeStep = (r, jq, js) => !!r.j2 && jq === r.j2 && JOB2[r.j2]?.
 export function cannotJob2Make(r, { job, lv, j2 = '', jq = '', js = 0 }) {
   const J = JOB2[r.j2];
   if (!J) return '없는 무기예요';
-  if (j2) return j2 === r.j2 ? '' : `${JOB2[j2].name}는 ${J.name} 무기를 만들 수 없어요`;
+  if (j2) return j2 === r.j2 ? '' : `${J.name} 무기는 ${J.name}만 만들 수 있어요`;
   if (job !== J.base) return `${JOBS[J.base].name}의 2차 전직 무기예요`;
   if (lv < JOB2_LEVEL) return `Lv ${JOB2_LEVEL}에 2차 전직 퀘스트가 열려요`;
   if (jq !== r.j2) return `퀘스트 창(J)에서 ${J.name} 2차 전직 퀘스트를 골라야 만들 수 있어요`;

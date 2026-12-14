@@ -115,7 +115,7 @@ export function openJob2Pick({ look, ids, onPick }) {
     detail: (k) => {
       const J = JOB2[k];
       return `<p><b style="color:color-mix(in srgb, ${J2_COLORS[ids.indexOf(k) % 4]} 70%, var(--ink))">${J.name}</b><br>${J.look.replaceAll('. ', '.<br>')}</p>
-        <p>특성 · ${J.trait}: ${J.traitDesc}</p>
+        <p>특성 · ${J.trait}<br>${J.traitDesc.split(' · ').join('<br>')}</p>
         <p class="jp-steps">${J.steps.map((st, i) => `${i + 1}. ${st.what}`).join('<br>')}</p>
         <p class="jp-warn">도중에 포기하고 다른 길로 바꿀 수 있어요.<br>3단계 무기를 만들면 정해져 바꿀 수 없어요.</p>`;
     },

@@ -379,7 +379,7 @@ export function renderDecorPanel(el, { v, hall = 0, shop = 0, bag, money = 0, se
   const decor = v?.decor ?? {};
   let h = `<h3>꾸미기 작업대 <small>마을회관 Lv${hall} · 가진 돈 <b class="shop-money">${fmtC(money)}</b></small></h3>`;
   h += storeUpRow(v?.store, { bag, hall, shop, money }); // 마을 창고 개설·레벨 올리기 (client/src/village-store.js)
-  h += '<p class="inv-help">꾸밈을 만들면 마을의 정해진 자리에 <b>바로 생겨요</b>.<br>또 만들면 다음 빈자리에 하나 더!<br>마을회관 레벨이 오르면 꾸밈이 늘어요.</p>';
+  h += '<p class="inv-help">꾸밈을 만들면 마을의 정해진 자리에 <b>바로 생겨요</b>.<br>마을회관 레벨이 오르면 꾸밈이 늘어요.</p>';
   for (const cat of Object.keys(DECOR_CATS)) {
     const list = DECOR.filter((k) => k.cat === cat).sort((a, b) => a.lv - b.lv);
     if (!list.length) continue;
