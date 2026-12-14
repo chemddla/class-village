@@ -6116,6 +6116,7 @@ const SETS = {
   bueong: { list: forestRow(createBueong, BUEONG_MOTIONS, 'hoot', ['idle', 'walk', 'hoot', 'notice', 'angry', 'attack', 'soar', 'air', 'perch', 'hit', 'die']), title: '부엉이 점검 시안', link: '?set=bueong', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // Lv28 부엉이 (이끼 골짜기)
   bandi: { list: forestRow(createBandi, BANDI_MOTIONS, 'glow', ['idle', 'walk', 'glow', 'notice', 'angry', 'attack', 'skill', 'air', 'perch', 'hit', 'die']), title: '반딧불이 점검 시안', link: '?set=bandi', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // Lv33 반딧불이 (반딧불 숲속)
   saseum: { list: forestRow(createSaseum, SASEUM_MOTIONS, 'clack'), title: '큰 사슴벌레 점검 시안', link: '?set=saseum', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // Lv34 큰 사슴벌레 (반딧불 숲속)
+  neukdae: { list: forestRow(createNeukdae, NEUKDAE_MOTIONS, 'howl'), title: '숲 늑대 점검 시안', link: '?set=neukdae', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // Lv35 숲 늑대 (반딧불 숲속)
   forest: { list: forest, title: '숲 어귀 몬스터 시안', link: '?set=forest', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 도토리 다람쥐 · 가시 고슴도치 · 버섯 지우개 (한 줄에 한 종류)
   forestMoss: { list: forestMoss, title: '이끼 골짜기 몬스터 시안', link: '?set=forestMoss', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 이끼 나무자 · 개굴이 · 부엉이
   forestBoss: { list: forestBoss, title: '깊은 숲 보스 시안', link: '?set=forestBoss', cols: 11, spacing: 0.5, rowGap: 0.9, dist: 5.2, onlyFront: true, onlySpacing: 0.6 }, // 물감통 대장 · 늑대 우두머리
@@ -6155,6 +6156,7 @@ const HUNTS = [
     ['반딧불이', ['bandi']],
     ['큰 사슴벌레', ['saseum']],
     ['숲 몬스터 묶음', ['forest', 'forestMoss', 'forestGlow', 'forestBoss']],
+    ['숲 늑대', ['neukdae']],
   ]],
   ['안개 늪', [
     ['소금쟁이', ['somgeum']],
