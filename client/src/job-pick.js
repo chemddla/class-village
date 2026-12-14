@@ -67,7 +67,7 @@ export function openJobPick({ name, look, onPick }) {
   const box = document.createElement('div');
   box.id = 'job-pick';
   box.innerHTML = `<div class="jp-frame">
-    <p class="jp-head">직업을 선택하시면 상세 설명을 확인할 수 있어요</p>
+    <p class="jp-head">직업을 누르면 설명이 나와요</p>
     <button type="button" class="jp-close" aria-label="닫기">✕</button>
     <div class="jp-cards">${IDS.map((j) => `<button type="button" class="jp-card" data-job="${j}" style="--jc:${JOB_INFO[j].color}">
       <span class="jp-emblem">✦</span>

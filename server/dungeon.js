@@ -93,7 +93,7 @@ export function setupDungeon(room) {
   const lvOk = (client, p, d, kind) => {
     const D = DG_DIFFS[d], lv = dgEntryLv(kind, d);
     if (levelOf(p.xp).lv >= lv) return true;
-    client.send('dgNo', `${D.icon} ${DUNGEONS[kind].name} ${D.name}은 Lv ${lv}부터 들어갈 수 있어요`);
+    client.send('dgNo', `${DUNGEONS[kind].name} ${D.name}은 Lv ${lv}부터 들어갈 수 있어요`);
     return false;
   };
   // 출발 전인 판에 함께 들어감
@@ -124,7 +124,7 @@ export function setupDungeon(room) {
     if (friend >= 0) { join(client, p, friend); return; }
     if (!lvOk(client, p, d, kind)) return;
     const k = runs.findIndex((r) => r.diff < 0); // 빈 칸 (아무도 없는 판은 EMPTY_END 뒤에 비워진다). 던전 셋이 칸을 함께 쓴다
-    if (k < 0) { client.send('dgNo', `${DUNGEONS[kind].icon} 지금은 던전 칸이 모두 탐험 중이에요. 조금 뒤에 다시 와요`); return; }
+    if (k < 0) { client.send('dgNo', `지금은 던전 칸이 모두 탐험 중이에요. 조금 뒤에 다시 와요`); return; }
     reset(k);
     const r = runs[k];
     r.kind = kind;
@@ -147,7 +147,7 @@ export function setupDungeon(room) {
     let k = runOf(leader);
     if (k < 0) k = runs.findIndex((r) => r.diff >= 0 && !r.started && mates.some((m) => r.members.has(m))); // 처음 들어간 친구가 나갔어도 파티원이 남은 판으로
     if (k < 0) { client.send('dgNo', '그 판은 벌써 끝났어요'); return; }
-    if (!nearGate(p, DG_ASK_NEAR + 3, runs[k].kind)) { client.send('dgNo', `${DUNGEONS[runs[k].kind].icon} ${DUNGEONS[runs[k].kind].name} 포탈 가까이에서 함께 갈 수 있어요`); return; }
+    if (!nearGate(p, DG_ASK_NEAR + 3, runs[k].kind)) { client.send('dgNo', `${DUNGEONS[runs[k].kind].name} 포탈 가까이에서 함께 갈 수 있어요`); return; }
     join(client, p, k);
   });
   // 출발: 0번 문이 열리고 사람 수가 정해진다 (몬스터 체력·경험치 배수)

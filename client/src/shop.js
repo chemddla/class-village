@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { toon, addOutline } from './materials.js';
 import { brHtml } from './lines.js';
 import { WOOD_BY_ID, STONE_BY_ID, FRUIT_NAMES, FLOWER_BY_ID, JOB_LEVEL, ARROW, BOLTS, TUT_STEPS, TUT_REWARDS, STONE_UP, JOBS, FIELD_BOSS, MONSTERS, MAIN_QUEST, MAIN_STEPS, mainOpen, JOB2_LEVEL } from '../../shared/world.js';
-import { SHOP_COUNTER, WORKBENCH, MONEY, SHOP_REACH, GOODS, RECIPES, sellPrice, itemName, costText, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, BUY_LEVEL, lvGa, POTIONS, LACK, job2MakeStep } from '../../shared/shop.js';
+import { SHOP_COUNTER, WORKBENCH, MONEY, SHOP_REACH, GOODS, RECIPES, sellPrice, itemName, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, BUY_LEVEL, lvGa, POTIONS, LACK, job2MakeStep } from '../../shared/shop.js';
 import { MATS, countMat } from '../../shared/ages.js';
 import { LOOT } from '../../shared/loot.js';
 import { DG_DIFFS, dgEntryLv, dgCleared, DUNGEONS, forestOpen } from '../../shared/dungeon.js';
@@ -56,7 +56,7 @@ export function renderShopPanel(el, { tab, bag, money, own, shopLv = 1, send, se
     const all = [...bag].filter(([id, n]) => n > 0 && sellPrice(id) > 0).sort((a, b) => sellPrice(b[0]) - sellPrice(a[0]));
     const items = all.filter(([id]) => !cannotSell(id, shopLv));
     const shut = all.filter(([id]) => cannotSell(id, shopLv));
-    if (!all.length) h += '<p class="inv-help">아직 팔 물건이 없어요. 과일·꽃·곤충·물고기·화석을 모아서 다시 와요!</p>';
+    if (!all.length) h += '<p class="inv-help">아직 팔 물건이 없어요.<br>과일·꽃·곤충·물고기·화석을 모아 와요!</p>';
     for (const [id, n] of items) {
       const p = sellPrice(id);
       h += `<div class="shop-row"><div class="nm">${esc(itemName(id))} <small>×${n}</small><span class="pr">${fmtC(p)}</span></div>`
@@ -97,11 +97,14 @@ export function renderShopPanel(el, { tab, bag, money, own, shopLv = 1, send, se
   };
 }
 
+// 재료·값 꼬리표: 물건 이름 아래에 나란히 놓는다 (꼬리표 가운데서는 줄이 바뀌지 않음 · 가방에 모자란 재료는 빨갛게)
+const costChips = (cost, price, bag) => `<div class="chips">${Object.entries(cost).map(([m, k]) => `<span class="${countMat(bag, m) < k ? 'lack' : ''}">${esc(MATS[m].name)} ${k}</span>`).join('')}${price ? `<span class="c">${fmtC(price)}</span>` : ''}</div>`;
+
 // ── 작업대 창: 목재·돌로 몽둥이·생활 도구, 전직하면 제 직업 무기 ──
 export function renderMakePanel(el, { bag, own, lv, job, pick = '', j2 = '', jq = '', js = 0, smith = 0, shop = 0, money = 0, arrows = 0, bolts = 0, bl = 0, up = [], armors = [], worn = [], send }) {
   let h = `<h3>${smith ? `작업장 Lv${smith}` : '작업대'} <small>목재·돌·몬스터 재료로 만들어요</small></h3>`;
   if (smith < 5) h += '<p class="inv-help">작업장 레벨이 오르면 만들 수 있는 것이 늘어나요.<br>작업장 표지판 앞에서 <b>X</b>를 눌러 친구들과 함께 레벨을 올려요.</p>';
-  // 가방의 재료: 목재·돌은 늘 보이고, 몬스터 부산물은 가진 것만
+  // 가방의 재료: 가진 것만 꼬리표로 보인다 (없는 재료는 제작법 쪽에서 빨갛게 보임)
   const loot = [...new Set(LOOT.map((l) => l.mat))].filter((m) => countMat(bag, m) > 0);
   // 2차 전직 무기 (j2 제작법): 진행 중인 갈래 것 · 2차 직업이 된 뒤에는 제 것만 (다 닳아 부서지면 다시 만든다)
   const j2Shown = (x) => (j2 ? x.j2 === j2 : jq === x.j2);
@@ -109,8 +112,8 @@ export function renderMakePanel(el, { bag, own, lv, job, pick = '', j2 = '', jq 
   const armorTop = Math.min(...RECIPES.filter((x) => x.armor && x.minLv > lv).map((x) => x.minLv), Infinity);
   const armorShown = (x) => !x.armor || x.minLv <= armorTop;
   const j2Mats = RECIPES.filter((x) => (x.j2 && j2Shown(x)) || (x.armor && x.minLv <= lv)).flatMap((x) => Object.keys(x.cost)).filter((m) => !LOOT.some((l) => l.mat === m)); // 숲·늪 목재·돌도 보이게 (2차 무기·열린 방어구 재료)
-  const mats = [...new Set(['oak', 'pine', 'birch', 'peachwood', 'maple', 'branch', 'hardwood', 'graystone', 'redstone', 'darkstone', 'flint', 'shinystone', ...j2Mats, ...loot])].map((m) => `${MATS[m].name} ${countMat(bag, m)}`).join(' · ');
-  h += `<p class="inv-help">가방: ${mats}${shop ? ` · 가진 돈 ${fmtC(money)}` : ''}</p>`;
+  const mats = [...new Set(['oak', 'pine', 'birch', 'peachwood', 'maple', 'branch', 'hardwood', 'graystone', 'redstone', 'darkstone', 'flint', 'shinystone', ...j2Mats, ...loot])].filter((m) => countMat(bag, m) > 0).map((m) => `<span>${esc(MATS[m].name)} ${countMat(bag, m)}</span>`).join('');
+  h += `<p class="inv-label">가방에 든 재료</p><div class="chips have">${mats || '<span>아직 없어요</span>'}${shop ? `<span class="c">${fmtC(money)}</span>` : ''}</div>`;
   // 닳은 도구 고치기 (worn: [도구 이름, 남은 횟수, 새것 횟수]): 많이 닳을수록 재료·값이 많이 든다 (다 닳으면 만든 것의 반)
   const fix = worn.map(([t, left, max]) => [t, left, max, repairRecipe(t, up, left)]).filter(([, , , r]) => r);
   if (fix.length) {
@@ -118,7 +121,7 @@ export function renderMakePanel(el, { bag, own, lv, job, pick = '', j2 = '', jq 
     for (const [t, left, max, r] of fix) {
       const why = cannotRepair(t, left, { bag, own, shop, money, up });
       const price = makePrice(r, shop);
-      h += `<div class="shop-row"><div class="nm">${esc(r.name)} <small>${left}/${max}</small><span class="pr">${esc(costText(r.cost))}${price ? ` · ${fmtC(price)}` : ''}</span></div>`
+      h += `<div class="shop-row"><div class="nm">${esc(r.name)} <small>${left}/${max}</small></div>${costChips(r.cost, price, bag)}`
         + `<div class="btns"><button type="button" data-repair="${esc(t)}" data-left="${left}" ${why ? 'disabled' : ''}>고치기</button>${why && why !== LACK ? `<span class="note">${esc(why)}</span>` : ''}</div></div>`;
     }
   }
@@ -136,13 +139,13 @@ export function renderMakePanel(el, { bag, own, lv, job, pick = '', j2 = '', jq 
     // 아직 열리지 않은 것 (작업장 레벨이나 내 레벨이 모자람): 이름과 잠금 표시만 보이고 설명·재료·값은 숨긴다
     const locked = !owned && ((r.lv ?? 0) > smith || (r.minLv && lv < r.minLv) || (r.up && lv < (STONE_UP[r.up]?.lv ?? 0)) || (r.job && lv < JOB_LEVEL) || (r.j2 && !j2 && !job2MakeStep(r, jq, js)));
     if (locked) { h += `<div class="shop-row owned"><div class="nm">🔒 ${esc(r.name)}</div>${why ? `<p class="note">${esc(why)}</p>` : ''}</div>`; continue; }
-    h += `<div class="shop-row${owned ? ' owned' : ''}"><div class="nm">${esc(r.name)}<span class="pr">${esc(costText(r.cost))}${price ? ` · ${fmtC(price)}` : ''}</span></div>`
+    h += `<div class="shop-row${owned ? ' owned' : ''}"><div class="nm">${esc(r.name)}</div>${costChips(r.cost, price, bag)}`
       + `<p class="note">${brHtml(esc(r.note), 30)}</p>`
       + (owned ? '<p class="note ok">✔ 가지고 있어요</p>'
         : `<div class="btns"><button type="button" data-make="${r.id}" ${why ? 'disabled' : ''}>만들기</button>${why && why !== LACK ? `<span class="note">${esc(why)}</span>` : ''}</div>`)
       + '</div>';
   }
-  h += `<p class="inv-help">목재는 나무, 돌멩이는 바위, 몬스터 재료는 몬스터에게서 얻어요.<br><b>직업 무기</b>: Lv ${JOB_LEVEL}에 J 퀘스트 창에서 직업을 고르면 나타나요.<br><b>돌 생활 도구</b>: Lv ${STONE_UP.axe.lv}부터<br><b>돌 무기</b>: 전직한 뒤 Lv ${STONE_UP.woodSword.lv}부터<br><b>곰털 배낭</b>: Lv ${RECIPES.find((x) => x.bag === 6).minLv}부터 (애기곰의 털 · 던전 쉬움부터)<br><b>곰발톱 탐험 배낭</b>: Lv ${RECIPES.find((x) => x.bag === 7).minLv}부터 (애기곰의 발톱 · 어려움부터)</p>`;
+  h += `<p class="inv-help">목재는 나무, 돌멩이는 바위에서,<br>몬스터 재료는 몬스터에게서 얻어요.<br><b>직업 무기</b>: Lv ${JOB_LEVEL}에 J 퀘스트 창에서 직업을 고르면 나타나요.<br><b>돌 생활 도구</b>: Lv ${STONE_UP.axe.lv}부터<br><b>돌 무기</b>: 전직한 뒤 Lv ${STONE_UP.woodSword.lv}부터<br><b>곰털 배낭</b>: Lv ${RECIPES.find((x) => x.bag === 6).minLv}부터 (애기곰의 털 · 던전 쉬움부터)<br><b>곰발톱 탐험 배낭</b>: Lv ${RECIPES.find((x) => x.bag === 7).minLv}부터 (애기곰의 발톱 · 어려움부터)</p>`;
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-make]')) b.onclick = () => send('make', b.dataset.make);
   for (const b of el.querySelectorAll('button[data-repair]')) b.onclick = () => send('repair', [b.dataset.repair, Number(b.dataset.left)]);
@@ -158,7 +161,7 @@ export function renderPharmPanel(el, { bag, lv = 0, shop = 0, money = 0, send })
     const why = cannotMake(r, { bag, own: [], lv: 0, smith: lv, shop, money });
     if (r.lv > lv) { h += `<div class="shop-row owned"><div class="nm">🔒 ${esc(r.name)}</div><p class="note">${esc(why)}</p></div>`; continue; }
     const price = makePrice(r, shop);
-    h += `<div class="shop-row"><div class="nm"><span style="color:${r.color}">●</span> ${esc(r.name)}${have ? ` <small>가방 ${have}</small>` : ''}<span class="pr">${esc(costText(r.cost))}${price ? ` · ${fmtC(price)}` : ''}</span></div>`
+    h += `<div class="shop-row"><div class="nm"><span style="color:${r.color}">●</span> ${esc(r.name)}${have ? ` <small>가방 ${have}</small>` : ''}</div>${costChips(r.cost, price, bag)}`
       + `<p class="note">${brHtml(esc(r.note), 30)}</p>`
       + `<div class="btns"><button type="button" data-make="${r.id}" ${why ? 'disabled' : ''}>달이기</button>${why && why !== LACK ? `<span class="note">${esc(why)}</span>` : ''}</div></div>`;
   }
@@ -185,7 +188,7 @@ const bagStep = (bag, icon, tip) => { const r = RECIPES.find((x) => x.bag === ba
 const ARMOR_ORDER = Object.keys(ARMOR_TIERS);
 const armorStep = (tier, icon, set, tip) => {
   const t = ARMOR_TIERS[tier];
-  const names = ARMORS.filter((a) => a.tier === tier).map((a) => `${ARMOR_SLOTS[a.slot].icon} ${a.name}`).join(' · ');
+  const names = ARMORS.filter((a) => a.tier === tier).map((a) => a.name).join(' · ');
   const atLeast = (id) => ARMOR_ORDER.indexOf(ARMOR_BY_ID[id].tier) >= ARMOR_ORDER.indexOf(tier);
   return { icon, title: set ? `${t.name} 방어구 세트 갖추기` : `${t.name} 방어구 입기`, go: 'workbench',
     text: `작업대에서 <b>${t.name} 방어구</b>(Lv ${t.minLv}부터)를 ${set ? '<b>세 부위 모두</b>' : '<b>하나</b>'} 만들어 입어요. 만들면 바로 입어요.<br>${names}<br>${tip}`
@@ -208,10 +211,10 @@ export const TUT = [
     text: '작업대에서 <b>나무 곡괭이</b>도 만들어요. 바위를 캐는 도구예요.',
     done: (c) => c.own.includes('pickaxe') },
   { icon: '🌲', title: '나무 베기', go: 'tree',
-    text: '<b>F</b> 키로 도끼를 손에 들어요.<br>나무 앞에 서서 <b>G</b> 키로 쿵쿵 찍어 봐요.',
+    text: '<b>T</b> 키로 도끼를 손에 들어요.<br>나무 앞에 서서 <b>G</b> 키로 쿵쿵 찍어 봐요.',
     done: (c) => c.flags.chopped },
   { icon: '🪨', title: '바위 캐기', go: 'rock',
-    text: '<b>F</b> 키로 곡괭이로 바꿔 들어요.<br>바위 앞에서 <b>G</b> 키로 찍으면 <b>돌멩이</b>가 나와요. 떨어진 돌멩이는 <b>X</b>로 주워요.',
+    text: '<b>T</b> 키로 곡괭이로 바꿔 들어요.<br>바위 앞에서 <b>G</b> 키로 찍으면 <b>돌멩이</b>가 나와요. 떨어진 돌멩이는 <b>X</b>로 주워요.',
     done: (c) => c.flags.mined }, // 돌멩이를 가졌는지로 보면 고양이가 준 돌로도 넘어간다
   { icon: '🏛️', title: '마을회관 함께 짓기', go: 'sign:townhall',
     text: '<b>남쪽 큰길</b> <b>마을회관 표지판</b> 앞에서 <b>X</b>를 누르고 <b>참나무 목재</b>·<b>소나무 목재</b>·<b>회색 돌멩이</b> 중 하나를 내요.<br>참나무는 잎이 둥근 나무, 소나무는 뾰족한 나무예요.<br>마을회관이 <b>Lv1</b>이 되어야 다른 건물을 지을 수 있어요.<br>몽둥이를 만들 <b>참나무 목재 4개·회색 돌멩이 2개</b>는 남겨 둬요.',
@@ -242,7 +245,7 @@ if (TUT.length !== TUT_STEPS) console.warn(`튜토리얼 단계 수(${TUT.length
 // ── 메인 퀘스트: 튜토리얼 다음 큰 줄기. 장마다 열리는 레벨(shared/world.js MAIN_QUEST)이 있어, 한 장을 마치면 다음 장 레벨까지 사냥하며 기다린다 ──
 // Lv10 장은 1차 전직, Lv30 장은 2차 전직을 마쳐야 열린다 (전직 퀘스트·스킬 퀘스트는 퀘스트 창에 따로)
 // 장: { icon, title, intro: 열릴 때 한 줄, steps: [{ icon, title, text, go, done(c), ack? }] }
-const dgName = (k, d) => `${DUNGEONS[k].icon} ${DUNGEONS[k].name} ${DG_DIFFS[d].icon} ${DG_DIFFS[d].name}`;
+const dgName = (k, d) => `${DUNGEONS[k].name} ${DG_DIFFS[d].name}`;
 const dgStep = (k, d, tip, ack) => ({ icon: DUNGEONS[k].icon, title: `${DUNGEONS[k].name} ${DG_DIFFS[d].name} 깨기`, go: `dgGate:${k}`,
   text: `<b>${dgName(k, d)}</b>(Lv ${dgEntryLv(k, d)}부터)에 들어가 맨 안쪽 보스 <b>${DUNGEONS[k].bossName}</b>을 쓰러뜨려요.<br>${tip}`,
   done: (c) => DG_DIFFS.slice(d).some((_, i) => dgCleared(c.dc, k, d + i)), ack, ackText: ack ? '나중에 할래요' : undefined });
@@ -373,7 +376,7 @@ function cardOf(tutStep, mq, c) {
     return { key: `t${tutStep}`, rank: tutStep, ack: t.ack && (t.ackIf?.(c) ?? true) ? t : null, // ackIf: 넘김 단추를 보여 줄 때 (창고 단계: 창고가 아직 없을 때만)
       top: `<div class="tut-dots">${TUT.map((_, i) => `<i class="${i < tutStep ? 'done' : i === tutStep ? 'now' : ''}"></i>`).join('')}</div>`
         + `<div class="tut-label">튜토리얼 <span>${tutStep + 1} / ${TUT.length}</span><em>끝내면 경험치 +${TUT_REWARDS[tutStep][0]}</em></div>`,
-      head: `${t.icon} ${t.title}`, text: t.text };
+      head: t.title, text: t.text };
   }
   if (mq >= MAIN_FLAT.length) return null;
   const s = MAIN_STEPS[mq];
@@ -388,8 +391,8 @@ function cardOf(tutStep, mq, c) {
   const st = MAIN_FLAT[mq];
   const blk = st.done(c) ? '' : st.blocked?.(c) ?? ''; // 건물이 덜 지어져 지금은 못 하는 까닭: 카드에 보여 주고 '나중에 할래요'로 넘길 수 있다
   return { key: `m${mq}${blk ? 'b' : ''}`, rank: 101 + mq * 2, ack: st.ack ? st : blk ? { ack: `blk_${mq}`, ackText: '나중에 할래요' } : null,
-    top: `${dots}<div class="tut-label">메인 퀘스트 ${s.ch + 1}장 · ${ch.icon} ${ch.title} <span>${st.i + 1} / ${ch.steps.length}</span><em>끝내면 경험치 +${s.xp}</em></div>`,
-    head: `${st.icon} ${st.title}`, text: st.text + (blk ? `<span class="tut-blk">${blk}</span>` : '') };
+    top: `${dots}<div class="tut-label">메인 퀘스트 ${s.ch + 1}장 · ${ch.title} <span>${st.i + 1} / ${ch.steps.length}</span><em>끝내면 경험치 +${s.xp}</em></div>`,
+    head: st.title, text: st.text + (blk ? `<span class="tut-blk">${blk}</span>` : '') };
 }
 // 화면 위 가운데 '지금 할 일' 카드: 튜토리얼 → 다 마치면 메인 퀘스트 (잠긴 장이면 무엇을 하며 기다릴지)
 // guide(): 길 안내가 이 카드(튜토리얼·메인 퀘스트)를 가리키고 있나 · onGuide(): 길 안내 켜기/끄기 단추를 눌렀다

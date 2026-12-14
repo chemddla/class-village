@@ -25,8 +25,8 @@ export function renderFurnPanel(el, { bag, lv = 0, shop = 0, money = 0, tree, se
   let h = `<h3>${lv ? `가구 공방 Lv${lv}` : '공방 작업대'} <small>집 부품과 가구를 만들어요</small></h3>`;
   if (!lv) h += '<p class="inv-help">가구 공방이 <b>Lv1</b>이 되면 집 부품을 만들 수 있어요.<br>가구 공방 표지판 앞에서 <b>X</b>를 눌러 친구들과 함께 지어요.</p>';
   else if (lv < 5) h += '<p class="inv-help">가구 공방 레벨이 오르면 만들 것이 늘어요.<br><b>내 집 터</b>도 넓어져요.</p>';
-  h += '<div class="shop-tabs">' + TREES.map((t) => `<button type="button" data-tree="${t}" class="${t === tree ? 'on' : ''}" style="border-bottom:3px solid ${treeColor(t)}">${esc(treeName(t))} ${countMat(bag, t)}</button>`).join('') + '</div>';
-  h += '<p class="inv-help">위에서 고른 나무 색으로 만들어져요. 가방: ' + ['branch', 'stone', 'hardwood', 'oldwood', 'flower'].map((m) => `${MATS[m].name} ${countMat(bag, m)}`).join(' · ') + (shop ? ` · 가진 돈 ${fmtC(money)}` : '') + '</p>';
+  h += '<div class="shop-tabs">' + TREES.map((t) => `<button type="button" data-tree="${t}" class="${t === tree ? 'on' : ''}" style="border-bottom:3px solid ${treeColor(t)}">${esc(treeName(t))}<br>${countMat(bag, t)}개</button>`).join('') + '</div>';
+  h += '<p class="inv-help">위에서 고른 나무 색으로 만들어져요.</p><p class="inv-label">가방에 든 재료</p><div class="chips have">' + (['branch', 'stone', 'hardwood', 'oldwood', 'flower'].filter((m) => countMat(bag, m) > 0).map((m) => `<span>${esc(MATS[m].name)} ${countMat(bag, m)}</span>`).join('') || '<span>아직 없어요</span>') + (shop ? `<span class="c">${fmtC(money)}</span>` : '') + '</div>';
   const row = (def) => {
     const id = 'tree' in def.cost ? `${def.id}_${tree}` : def.id;
     const it = HOUSE_ITEMS[id];
@@ -34,8 +34,8 @@ export function renderFurnPanel(el, { bag, lv = 0, shop = 0, money = 0, tree, se
     const opts = { bag, lv, shop, money, have };
     const why = cannotCraft(id, 1, opts);
     const price = craftPrice(id, shop);
-    const cost = Object.entries(craftCost(id)).map(([m, k]) => `${MATS[m].name} ${k}`).join(' · ');
-    const head = `<div class="nm">${def.icon} ${esc(it.name)}${have ? ` <small>가방 ${have}</small>` : ''}<span class="pr">${esc(cost)}${price ? ` · ${fmtC(price)}` : ''}</span></div>`;
+    const cost = Object.entries(craftCost(id)).map(([m, k]) => `<span class="${countMat(bag, m) < k ? 'lack' : ''}">${esc(MATS[m].name)} ${k}</span>`).join('');
+    const head = `<div class="nm">${def.icon} ${esc(it.name)}${have ? ` <small>가방 ${have}</small>` : ''}</div><div class="chips">${cost}${price ? `<span class="c">${fmtC(price)}</span>` : ''}</div>`;
     if (def.lv > lv) return `<div class="shop-row owned">${head}<p class="note">${esc(why)}</p></div>`;
     const five = !cannotCraft(id, 5, opts);
     return `<div class="shop-row">${head}<div class="btns"><button type="button" data-craft="${id}" data-n="1" ${why ? 'disabled' : ''}>만들기</button>`
@@ -789,7 +789,7 @@ export function renderHomePanel(el, { lot, home, bag, lv = 0, shop = 0, money = 
   h += '<div class="home-pick">' + (mine.length ? mine.map(([id, n]) => {
     const it = houseItem(id);
     return `<button type="button" data-pick="${id}" class="${id === pick ? 'on' : ''}" style="${it.tree ? `border-color:${treeColor(it.tree)}` : ''}">${it.def.icon} ${esc(it.name)} <b>${n}</b></button>`;
-  }).join('') : '<p class="inv-help">가방에 집 부품이 없어요. 가구 공방 작업대에서 먼저 만들어 와요.</p>') + '</div>';
+  }).join('') : '<p class="inv-help">가방에 집 부품이 없어요.<br>가구 공방 작업대에서 먼저 만들어 와요.</p>') + '</div>';
   const kind = pick && houseItem(pick).def.kind;
   h += `<p class="inv-help">${pick ? `<b>${esc(houseItem(pick).name)}</b>: ${kind === 'floor' ? '빈 칸' : kind === 'deco' ? '마당 칸' : '칸 사이 줄'}을 눌러 끼워요.` : '먼저 부품을 고르고, 아래 네모 칸을 눌러요.'} 끼운 것을 다시 누르면 빠져서 가방으로 돌아와요.</p>`;
   // 격자: 줄(행) 1 ~ 2*ROWS+1 이 뒤 → 앞 (홀수 줄 = 가로 벽 자리, 짝수 줄 = 칸과 세로 벽 자리), 그 아래 마당 두 줄
@@ -851,7 +851,7 @@ export function renderDecoPanel(el, { lot, home, bag, lv = 0, shop = 0, money = 
   h += mine.length ? mine.map(([id, n]) => {
     const it = houseItem(id);
     return `<button type="button" data-pick="${id}" class="${id === deco.pick ? 'on' : ''}" style="${it.tree ? `border-color:${treeColor(it.tree)}` : ''}">${it.def.icon} ${esc(it.name)} <b>${n}</b></button>`;
-  }).join('') : '<p class="inv-help">가방에 가구가 없어요. 가구 공방 작업대에서 먼저 만들어 와요.</p>';
+  }).join('') : '<p class="inv-help">가방에 가구가 없어요.<br>가구 공방 작업대에서 먼저 만들어 와요.</p>';
   h += '</div>';
   if (d?.holds) {
     h += helds.length ? `<div class="home-pick">${helds.map(([id]) => `<button type="button" data-held="${id}" class="${id === deco.held ? 'on' : ''}">${esc(itemName(id) ?? id)}</button>`).join('')}</div>`

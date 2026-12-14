@@ -542,6 +542,9 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 /* 스킬 창: 액티브 스킬을 넣을 키(Q·W·E·R·A·S·D·F) 고르기 */
 .skill-slots { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 5px; font-size: 11px; font-weight: 700; color: var(--muted); }
 .skill-slots span { margin-right: 2px; }
+/* 단축키 여덟 칸: 자판처럼 Q·W·E·R / A·S·D·F 두 줄로 나란히 */
+.skill-slots.keys { display: grid; grid-template-columns: auto repeat(4, 30px); justify-content: start; }
+.skill-slots.keys span { grid-row: span 2; }
 .skill-slots button { min-width: 28px; height: 26px; padding: 0 6px; border: 0; border-radius: 7px; background: #fff; box-shadow: inset 0 0 0 2px #eee3cf; font: 800 12px/1 inherit; color: #6b5a44; cursor: pointer; }
 .skill-slots button.on { background: var(--accent-dark, #c98a12); color: #fff; box-shadow: none; }
 .skill-meta { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -593,7 +596,13 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 .shop-row .nm { font-size: 13px; font-weight: 800; display: flex; gap: 6px; align-items: baseline; white-space: nowrap; } /* 물건 이름은 한 줄로, 값·재료만 줄바꿈 */
 .shop-row .nm small { color: var(--muted); }
 .shop-row .pr { margin-left: auto; color: #c98a12; font-size: 12px; white-space: normal; text-align: right; }
-.shop-row .note { margin: 2px 0; font-size: 11px; color: var(--muted); }
+.shop-row .note { margin: 2px 0; font-size: 11px; line-height: 1.5; color: var(--muted); }
+/* 재료·값 꼬리표 (작업대·약제소): 나란히 놓이고 꼬리표 가운데서는 줄이 바뀌지 않는다 */
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; font-size: 11px; font-weight: 700; color: #7a5a2e; }
+.chips span { padding: 1px 7px; border-radius: 8px; background: #f3e8d2; white-space: nowrap; }
+.chips span.lack { background: #fde3df; color: #d0453a; }
+.chips span.c { background: #fff0c9; color: #c98a12; }
+.chips.have { margin-bottom: 8px; }
 .shop-row .note.ok { color: #4d7a2c; font-weight: 800; }
 .shop-row.owned { opacity: 0.7; }
 .shop-row .pr .lack { color: #d0453a; font-weight: 800; } /* 꾸미기 작업대: 모자란 재료 */
@@ -981,3 +990,14 @@ body:has(#burger-game:not(.hidden)) #toast { z-index: 60; } /* 주방 화면 위
 #job-pick .jp-warn { color: #ffd98a; font-size: 12px; }
 #job-pick .jp-go { margin-top: 8px; padding: 8px 18px; border: 1px solid #f2d27a; border-radius: 8px; background: linear-gradient(#b8862e, #7a5418); color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
 @media (max-width: 560px) { #job-pick .jp-cards { grid-template-columns: repeat(2, 1fr); } }
+
+/* 휴대폰 세로: 위쪽 칸들이 서로 겹치지 않게 (날씨·접속 칸은 작게 세로로 쌓고, 메뉴 단추와 안내 카드는 그 아래로 내린다) */
+@media (max-width: 600px) {
+  #hud .hud-right { flex-direction: column; align-items: flex-end; gap: 4px; }
+  #hud .hud-right .pill { padding: 3px 10px; font-size: 12px; white-space: nowrap; }
+  #fps { display: none; }
+  #menu { top: max(72px, calc(env(safe-area-inset-top) + 60px)); }
+  #tutorial { top: max(136px, calc(env(safe-area-inset-top) + 124px)); }
+  /* 창을 열면 안내 카드보다 위에 보인다 (좁아서 자리가 겹치므로 창의 제목·닫기 단추가 가려지지 않게) */
+  #quest-panel, #info-panel, #skill-panel, #equip-panel, #inv-panel, #dex-panel, #shop-panel, #build-panel, #party-panel, #look-panel { z-index: 6; }
+}

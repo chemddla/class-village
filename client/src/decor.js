@@ -384,12 +384,12 @@ export function renderDecorPanel(el, { v, hall = 0, shop = 0, bag, money = 0, se
     const list = DECOR.filter((k) => k.cat === cat).sort((a, b) => a.lv - b.lv);
     if (!list.length) continue;
     const { used, all } = spotCount(decor, list[0].id);
-    h += `<p class="inv-label">${list[0].icon} ${DECOR_CATS[cat]} <small>자리 ${used} / ${all}</small></p>`;
+    h += `<p class="inv-label">${DECOR_CATS[cat]} <small>자리 ${used} / ${all}</small></p>`;
     for (const k of list) {
       const why = cannotDecor(k.id, { bag, hall, shop, money, decor });
       const price = decorPrice(k.id, shop);
-      const cost = Object.entries(k.cost).map(([m, n]) => { const have = countMat(bag, m); return `<span class="${have < n ? 'lack' : ''}">${esc(MATS[m].name)} ${n}</span>`; }).join(' · ');
-      const head = `<div class="nm">${k.icon} ${esc(k.name)}<span class="pr">${cost}${price ? ` · ${fmtC(price)}` : ''}</span></div><p class="note">${esc(k.desc).replaceAll('. ', '.<br>')}</p>`;
+      const cost = Object.entries(k.cost).map(([m, n]) => { const have = countMat(bag, m); return `<span class="${have < n ? 'lack' : ''}">${esc(MATS[m].name)} ${n}</span>`; }).join('');
+      const head = `<div class="nm">${k.icon} ${esc(k.name)}</div><div class="chips">${cost}${price ? `<span class="c">${fmtC(price)}</span>` : ''}</div><p class="note">${esc(k.desc).replaceAll('. ', '.<br>')}</p>`;
       if (k.lv > hall) h += `<div class="shop-row owned">${head}<p class="note">${esc(why)}</p></div>`;
       else h += `<div class="shop-row">${head}<div class="btns"><button type="button" data-decor="${k.id}" ${why ? 'disabled' : ''}>만들기</button>${why && why !== LACK ? `<span class="note">${esc(why)}</span>` : ''}</div></div>`;
     }

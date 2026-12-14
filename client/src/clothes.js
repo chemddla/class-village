@@ -452,7 +452,7 @@ export function renderMannequin(el, { id, own, money, send }) {
 
 // 피팅룸: 오늘의 옷을 눌러 입어 보고 (내 화면에서만), 사기 · 사서 바로 입기
 export function renderFitting(el, { stock, own, money, trying, send, setTrying, leave }) {
-  let h = '<h3>피팅룸</h3><p class="inv-help">옷을 눌러 입어 봐요. 나가면 사지 않은 옷은 원래 옷으로 돌아가요</p><div class="btns"><button type="button" data-leave="1">피팅룸 나가기</button></div>';
+  let h = '<h3>피팅룸</h3><p class="inv-help">옷을 눌러 입어 봐요.<br>나가면 사지 않은 옷은 원래 옷으로 돌아가요</p><div class="btns"><button type="button" data-leave="1">피팅룸 나가기</button></div>';
   for (const id of stock) {
     const c = CLOTH_BY_ID[id];
     if (!c) continue;
@@ -496,7 +496,7 @@ export function renderAccShop(el, { own, money, trying, send, setTrying }) {
 // 집 옷장: 가진 옷을 자리마다 · 입기 · 벗기
 export function renderWardrobe(el, { own, look, send, orig = {} }) {
   let h = '<h3>옷장</h3>';
-  if (!own.length && !Object.keys(orig).length) h += '<p class="inv-help">아직 옷이 없어요. 옷가게에서 옷을 사면 여기에 모여요</p>';
+  if (!own.length && !Object.keys(orig).length) h += '<p class="inv-help">아직 옷이 없어요.<br>옷가게에서 옷을 사면 여기에 모여요</p>';
   for (const [slot, s] of Object.entries(SLOTS)) {
     const mine = own.filter((id) => CLOTH_BY_ID[id]?.slot === slot);
     if (!mine.length && !orig[slot]) continue;

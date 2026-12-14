@@ -620,7 +620,7 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
   build(1);
   const send = (type, msg) => getRoom()?.send(type, msg);
   // ESC 메뉴: 경주장 안에서만 (방 나가기 = 광장으로). 태블릿에는 ESC 키가 없어서 화면에도 메뉴 단추
-  const menu = makeBox('raceMenu', '<h3>장애물 달리기</h3><p>나가면 광장으로 돌아가요. 경주 중이면 이 판에서 빠져요</p><button type="button" data-act="leave" class="dg-leave">방 나가기</button><button type="button" data-act="close">계속하기</button>', {
+  const menu = makeBox('raceMenu', '<h3>장애물 달리기</h3><p>나가면 광장으로 돌아가요.<br>경주 중이면 이 판에서 빠져요</p><button type="button" data-act="leave" class="dg-leave">방 나가기</button><button type="button" data-act="close">계속하기</button>', {
     leave: () => { menu.classList.add('hidden'); send('raceLeave'); },
     close: () => menu.classList.add('hidden'),
   });
@@ -637,7 +637,7 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
     panel.dataset.view = ''; // 활쏘기 대결 방 목록(duel.js)도 닫힌 것으로
     panel.innerHTML = `<h3>놀이터</h3>
       <p class="party-note">무엇을 하고 놀까요?</p>
-      ${PLAYS.map((o) => `<button type="button" class="party-main" data-act="play" data-id="${o.id}">${o.icon} ${esc(o.name)}</button>
+      ${PLAYS.map((o) => `<button type="button" class="party-main" data-act="play" data-id="${o.id}">${esc(o.name)}</button>
         <p class="party-note">${esc(o.about).replace(/([.!]) /g, '$1<br>')}</p>`).join('')}
       <div class="party-btns"><button type="button" data-act="close">닫기</button></div>`;
     panel.classList.remove('hidden');
