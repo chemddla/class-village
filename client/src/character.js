@@ -118,6 +118,7 @@ const ACTS = {
   [ANIM.NINJA_DASH]: 'ninjaDash', // 닌자 대시 공격 (ninja-actions.js)
   [ANIM.NINJA_JUMP2]: 'ninjaJump2', [ANIM.NINJA_FLIP]: 'ninjaFlip', [ANIM.NINJA_DIVE]: 'ninjaDive', [ANIM.KNIFE1]: 'knifeStab1', [ANIM.KNIFE2]: 'knifeStab2', [ANIM.KNIFE3]: 'knifeStab3', [ANIM.KNIFE_SLIP]: 'knifeSlip', [ANIM.KNIFE_SHADOW]: 'knifeShadow', [ANIM.STAR_AIR]: 'starAir', [ANIM.STAR_AIR2]: 'starAir2', [ANIM.NINJA_STEP]: 'ninjaStep', [ANIM.NINJA_STEALTH]: 'ninjaStealth', // 닌자 트리플 점프·공중 공격 · 회피 대시
   [ANIM.STAR1]: 'starThrow1', [ANIM.STAR2]: 'starThrow2', [ANIM.STAR3]: 'starThrow3', // 닌자 표창 던지기 (ninja-actions.js)
+  [ANIM.SET_TRAP]: 'setTrap', // 사냥꾼 (hunt-actions.js)
   [ANIM.CHARGE]: 'longCharge', [ANIM.CHARGE_SHOT]: 'longChargeShot', [ANIM.CHARGE_SHOT2]: 'longChargeShot2', // 차지샷 (궁사 2차 액티브)
   [ANIM.GALE]: 'daggerGale', // 질풍베기 (도적 스킬)
   [ANIM.FIREBALL]: 'staffFireball', // 파이어볼 (마법사 스킬)
@@ -241,7 +242,9 @@ export class Character {
   *lookSteps(look) {
     yield* this.villager.setSteps(lookFor(this.colorIndex, look));
     this.batched = false; // 몸을 새로 만들었으니 다시 묶는다
-    this.toon(); // 다시 만든 몸에도 툰·외곽선
+    // 다시 만든 몸에도 툰·외곽선. 첫 조각(syncToon)은 새 몸을 끼운 것과 같은 next() 에서 돈다: 툰 없는 몸이 한 장면도 그려지지 않는다.
+    // 그 뒤 조각(합치기·LOD)은 그려도 다 된 모습과 거의 같다 (2026-12-14 조각마다 그려 견줌: 몸 16000 픽셀 중 30여 픽셀, 곧 0). 한 번에 하면 이 조각이 바꾸기 시간의 3/4 이었다
+    yield* this.toonSteps();
   }
 
   // 툰 명암·외곽선을 입히고, 같은 관절에 붙은 몸 부품과 그 외곽선은 하나로 합친다 (손에 든 도구·등에 멘 화살통은 부품이 따로 움직여서 뺀다)

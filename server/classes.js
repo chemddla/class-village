@@ -45,6 +45,7 @@ export function flush() {
     try {
       if (key === '') writeJson(CLASSES_FILE, classes);
       else if (key.startsWith('v:')) writeJson(path.join(SAVES_DIR, `${key.slice(2)}.village.json`), villages.get(key.slice(2)) ?? {});
+      else if (key.startsWith('d:')) writeJson(path.join(SAVES_DIR, `${key.slice(2)}.dungeon.json`), dungeons.get(key.slice(2)) ?? []);
       else if (key.startsWith('g:')) writeJson(path.join(SAVES_DIR, `${key.slice(2)}.garden.json`), gardens.get(key.slice(2)) ?? []);
       else writeJson(path.join(SAVES_DIR, `${key}.json`), saves.get(key) ?? {});
     } catch (err) {
@@ -254,6 +255,16 @@ export function loadGarden(code) {
 export function storeGarden(code, list) {
   gardens.set(code, list);
   markDirty(`g:${code}`);
+}
+// 던전 판 저장: 학급마다 하나 (체험 마을은 '_guest'). 서버가 다시 켜져도(배포) 하던 판으로 돌아가게 (server/dungeon.js). 없으면 []
+const dungeons = new Map();
+export function loadDungeon(code) {
+  if (!dungeons.has(code)) dungeons.set(code, readJson(path.join(SAVES_DIR, `${code}.dungeon.json`), []));
+  return dungeons.get(code);
+}
+export function storeDungeon(code, list) {
+  dungeons.set(code, list);
+  markDirty(`d:${code}`);
 }
 export function storeSave(code, id, data) {
   if (code !== '_guest' && !classes[code]?.students[id]) return; // 그사이 선생님이 뺀 학생 (체험 학생은 '_guest' 에 이름으로)

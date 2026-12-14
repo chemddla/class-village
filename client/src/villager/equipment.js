@@ -843,6 +843,46 @@ function longBow() {
   return grip(g);
 }
 
+// 사냥꾼 사냥 활: 나무 활보다 조금 짧고(0.9배) 짙은 활대 · 줌통에 감은 가죽 띠 · 아래 끝에 털 장식 (시위·화살은 bow 와 같은 짜임)
+function huntBow() {
+  const g = new THREE.Group();
+  g.name = '활';
+  const top = V(0, 0.225, -0.07);
+  const bottom = V(0, -0.225, -0.07);
+  const curve = new THREE.QuadraticBezierCurve3(top, V(0, 0, 0.055), bottom);
+  part(taperTube(curve, 32, 8, 0.0115, 0.0035), mat('#6b4426', { roughness: 0.8 }), g, '활대').userData.outlineWidth = 0.0045;
+  part(new THREE.CylinderGeometry(0.0128, 0.0128, 0.055, 8), LEATHER(), g, '줌통');
+  part(new THREE.CylinderGeometry(0.0132, 0.0132, 0.008, 8), mat('#b8452f', { roughness: 0.6 }), g, '붉은띠', [0, 0.024, 0]);
+  const tuft = part(new THREE.SphereGeometry(0.011, 8, 6).scale(0.8, 1.4, 0.8), mat('#c9b08a', { roughness: 1 }), g, '털장식', curve.getPointAt(0.93).toArray());
+  tuft.position.y -= 0.012;
+  const rest = V(0, 0, -0.07);
+  const str = line([top, rest.clone(), bottom], '#fffaf0');
+  g.add(str);
+  const arrow = makeArrow();
+  arrow.visible = false;
+  g.add(arrow);
+  g.userData.bow = { top, bottom, rest, string: str, arrow, nock: rest.clone() };
+  return grip(g);
+}
+// 사냥 키트: 허리띠 오른쪽에 매단 가죽 주머니 · 위로 꽂힌 쇠 덫(둥근 이빨 고리) · 끈에 달린 호루라기
+function huntKit() {
+  const g = new THREE.Group();
+  g.name = '사냥키트';
+  part(new THREE.BoxGeometry(0.05, 0.055, 0.03), LEATHER(), g, '주머니', [0, -0.03, 0]);
+  part(new THREE.BoxGeometry(0.054, 0.018, 0.034), mat('#4a2e20', { roughness: 0.4 }), g, '덮개', [0, -0.004, 0.001]);
+  part(new THREE.SphereGeometry(0.005, 8, 6), METAL(), g, '단추', [0, -0.01, 0.018]);
+  const trap = part(new THREE.TorusGeometry(0.016, 0.003, 6, 14), METAL(), g, '덫', [0.008, 0.012, -0.004]);
+  trap.rotation.y = PI / 2;
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * PI;
+    const t = part(new THREE.ConeGeometry(0.0025, 0.007, 4), METAL(), trap, '덫이빨', [Math.cos(a) * 0.014, Math.sin(a) * 0.014, 0]);
+    t.rotation.z = a + PI / 2;
+  }
+  part(new THREE.CylinderGeometry(0.0045, 0.0055, 0.026, 8), mat('#c8a24a', { roughness: 0.35, metalness: 0.5 }), g, '호루라기', [-0.022, -0.05, 0.012]).rotation.z = 0.5;
+  part(new THREE.CylinderGeometry(0.0012, 0.0012, 0.03, 4), ROPE(), g, '호루라기끈', [-0.017, -0.032, 0.012]).rotation.z = 0.2;
+  return g;
+}
+
 // 연습용 짧은 나무 완드 (장식 없음, 시안: staff-samples.js). 손잡이는 고른 굵기, 손잡이 위부터 끝으로 갈수록 가늘어져 날카롭다
 export const WAND_TOP = 0.255; // 쥐는 곳에서 끝까지 길이 (에너지 볼 출발 자리, arrows.js)
 function staff() {
@@ -1000,6 +1040,7 @@ export const EQUIPMENT = {
   // 활은 시위가 팔 뒤쪽(몸 뒤 안쪽)으로 가게 세워 든다 (carryL: 왼손 소켓 회전을 직접 정함)
   bow: { label: '활', left: bow, back: quiver, carry: [0, 0], carryL: [-0.75, 0.75, 0.2] },
   crossbow: { label: '참나무 석궁', right: crossbow, back: boltQuiver, carry: [0, 0], twoHand: CROSS_GRIP, guard: CROSS_GUARD, shoulderIn: 0 }, // 석궁수(2차 전직): 두 손으로 허리 앞에 들고 다닌다 (guard)
+  huntBow: { label: '사냥꾼의 활과 키트', left: huntBow, back: quiver, belt: huntKit, carry: [0, 0], carryL: [-0.75, 0.75, 0.2], as: 'bow' }, // 사냥꾼(2차 전직): 활 동작 그대로 · 허리 오른쪽에 키트
   longBow: { label: '숲 장궁', left: longBow, back: quiver, carry: [0, 0], carryL: [-0.75, 0.75, 0.2], as: 'bow' }, // 궁사(2차 전직): 활 동작을 그대로 (as)
   staff: { label: '마법 지팡이', right: staff, carry: [-0.3, 0] }, // 끝이 앞을 향하게 (살짝 위로)
   // 서리 마법책(빙결술사): 왼손에 펼쳐 든다. armL: 거의 모든 동작에서 왼팔을 이 자세로 덮어써 책을 가슴 앞에 받친 채 (지팡이 동작은 오른손으로)
@@ -1167,7 +1208,21 @@ export function attachEquipment(rig, id, stone = false) {
     rig.spine.add(b);
     rig.quiver = b.userData.quiver ?? null;
   }
+  // 허리에 차는 것 (사냥 키트): 골반에 붙인다 (몸을 틀어도 허리를 따라감)
+  for (const c of rig.pelvis.children.filter((x) => x.userData.belt)) {
+    rig.pelvis.remove(c);
+    putAway(rig, 'W', c);
+  }
+  if (e.belt) {
+    const b = takeOut(rig, 'W', e.belt);
+    b.userData.belt = true;
+    b.position.set(...BELT_AT.pos);
+    b.rotation.set(...BELT_AT.rot);
+    rig.pelvis.add(b);
+  }
 }
+// 허리에 차는 자리 (골반 기준): 오른쪽(-x) 옆구리, 살짝 앞
+const BELT_AT = { pos: [-0.07, -0.022, 0.045], rot: [0, -0.75, 0.08] };
 // 등에 메는 자리 (몸통 기준): 허리 위 등 뒤, 입구가 오른쪽(-x) 어깨 뒤로 오게 비스듬히
 const BACK_AT = { pos: [0.015, 0.06, -0.07], rot: [-0.2, 0, 0.7] }; // 깃이 큰 머리(머리카락)에 닿지 않을 만큼 눕힌다
 

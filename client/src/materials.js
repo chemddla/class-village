@@ -48,19 +48,44 @@ const uniforms = {
 };
 
 // 밤 가로등 빛: 모든 툰 재질(캐릭터·물체·건물)이 가까운 등 LAMP_N 개에 실제로 밝아진다 (진짜 조명은 무거워서 대신 셰이더에서 거리만 잰다)
-// LAMPS[i] = (카메라 기준 자리 xyz, 1/반지름²) · LAMPS[LAMP_N].x = 켜진 정도 (0 이면 낮이라 통째로 건너뛴다). decor.js 가 채운다
+// LAMPS[i] = (카메라 기준 자리 xyz, 1/반지름²) · LAMP_TINT[i] = (빛 색 rgb, 세기) · LAMPS[LAMP_N].x = 켜진 등이 있는지 (0 이면 통째로 건너뛴다). decor.js 가 채운다
 export const LAMP_N = 8;
 export const LAMPS = Array.from({ length: LAMP_N + 1 }, () => new THREE.Vector4());
+export const LAMP_TINT = Array.from({ length: LAMP_N }, () => new THREE.Vector4(1, 0.78, 0.45, 0));
 THREE.ShaderChunk.lamp_fragment = `if (uLamps[${LAMP_N}].x > 0.0) {
-  float lampL = 0.0;
-  for (int i = 0; i < ${LAMP_N}; i++) { vec3 d = -vViewPosition - uLamps[i].xyz; float k = max(0.0, 1.0 - dot(d, d) * uLamps[i].w); lampL += k * k; }
-  gl_FragColor.rgb += diffuseColor.rgb * vec3(1.0, 0.78, 0.45) * min(lampL, 1.0) * uLamps[${LAMP_N}].x;
+  vec3 lampL = vec3(0.0);
+  for (int i = 0; i < ${LAMP_N}; i++) { vec3 d = -vViewPosition - uLamps[i].xyz; float k = max(0.0, 1.0 - dot(d, d) * uLamps[i].w); vec3 c = uLampTint[i].rgb * (k * k * uLampTint[i].a); lampL += c * c; }
+  gl_FragColor.rgb += diffuseColor.rgb * min(sqrt(lampL), vec3(1.0)); // 제곱해 더한 뒤 제곱근: 그냥 더하면 빛 여럿이 겹친 빈 자리가 불 바로 옆보다 밝아진다
 }`;
 // 재질마다 uniform 을 복사할 때 배열은 얕게 복사되어(slice) 같은 Vector4 들을 함께 본다
 THREE.ShaderLib.toon.uniforms.uLamps = { value: LAMPS };
+THREE.ShaderLib.toon.uniforms.uLampTint = { value: LAMP_TINT };
 THREE.ShaderLib.toon.fragmentShader = THREE.ShaderLib.toon.fragmentShader
-  .replace('#include <common>', `#include <common>\nuniform vec4 uLamps[${LAMP_N + 1}];`)
+  .replace('#include <common>', `#include <common>\nuniform vec4 uLamps[${LAMP_N + 1}];\nuniform vec4 uLampTint[${LAMP_N}];`)
   .replace('#include <fog_fragment>', '#include <lamp_fragment>\n#include <fog_fragment>');
+
+// 움직이는 빛(반딧불이 꽁무니 등): 몬스터가 매 화면 자기 빛을 GLOWS 에 적어 두면 decor.js 가 가까운 것을 등 칸에 함께 넣는다
+// { p: 월드 자리(Vector3, 둥근 지평선 적용 전), r: 반지름, tint: [r, g, b], k: 세기, at: 마지막으로 적은 시각(performance.now) }
+// 잠깐(0.3초) 안 적으면 사라진 것으로 보고 뺀다 (몬스터가 없어지거나 숨어도 빛이 남지 않게)
+export const GLOWS = new Set();
+export function liveGlows(now = performance.now()) {
+  const out = [];
+  for (const g of GLOWS) { if (now - g.at > 300) GLOWS.delete(g); else if (g.k > 0) out.push(g); }
+  return out;
+}
+// 꾸밈 빛이 없는 화면(몬스터 시안 등)에서 GLOWS 만으로 등 칸을 채운다
+export function fillGlowLamps(cam) {
+  const gl = liveGlows();
+  const v = new THREE.Vector3();
+  for (let i = 0; i < LAMP_N; i++) {
+    const g = gl[i];
+    if (!g) { LAMPS[i].set(0, 0, 1e5, 1); LAMP_TINT[i].w = 0; continue; }
+    v.copy(g.p).applyMatrix4(cam.matrixWorldInverse);
+    LAMPS[i].set(v.x, v.y, v.z, 1 / (g.r * g.r));
+    LAMP_TINT[i].set(g.tint[0], g.tint[1], g.tint[2], g.k);
+  }
+  LAMPS[LAMP_N].x = gl.length ? 1 : 0;
+}
 
 // 둥근 지평선만큼 내려가는 양 (땅 높이는 빼고)
 export function curveOnly(x, z) {
@@ -360,6 +385,12 @@ function hullGeometry(geo) {
     if (geo.index) g.setIndex(geo.index);
     const h = weld(g); // mergeVertices 와 같은 결과, 6배 빠름 (소품 수백 개의 껍질을 만드느라 들어올 때 느렸다)
     h.computeVertexNormals();
+    // geo.userData.hullKeep(x, y, z): false 인 꼭짓점은 부풀리지 않는다 (다른 몸에 박힌 밑동 둘레에 선이 생기지 않게. 셰이더가 법선 0 은 제자리에 둠)
+    const keep = geo.userData.hullKeep;
+    if (keep) {
+      const p = h.attributes.position, n = h.attributes.normal;
+      for (let k = 0; k < p.count; k++) if (!keep(p.getX(k), p.getY(k), p.getZ(k))) n.setXYZ(k, 0, 0, 0);
+    }
     hullCache.set(geo, h);
   }
   return hullCache.get(geo);

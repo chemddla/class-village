@@ -1,14 +1,17 @@
 // 상점 (서버): 상점 건물 계산대 가까이에서 가방 물건을 팔아 C를 받고, C로 꽃씨를 산다 (도구는 팔지 않는다 · 값은 shared/shop.js)
 // 화면과 주고받는 것:
 //   학생 → 서버  sell: [물건 id, 개수] · buy: [상품 id, 개수] · make: 만들 것 id (작업장 터의 작업대) · repair: [고칠 도구 이름, 남은 횟수] (작업대) · toolBroke: 도구 이름 (다 닳아 부서짐)
-//                tut: 튜토리얼에서 다 한 단계 수 (저장만 한다)
+//                tut: 튜토리얼에서 다 한 단계 수 · mq: 메인 퀘스트에서 다 한 단계 수 (레벨·전직 조건을 서버가 다시 본다)
+//                wear: 방어구 id (입었으면 벗고, 아니면 그 부위에 입는다 · shared/armor.js)
 //   서버 → 학생  sold: [물건 id, 개수, 받은 C] · bought: [상품 id, 개수, 쓴 C] · made: 만든 것 id · shopNo: 못 한 까닭
-import { fromCm, levelOf, SKILLS, SKILL_QUESTS, strikeQuest, skillOf, PASSIVE_LV, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH } from '../shared/world.js';
-import { job2Complete } from './job2.js';
+import { fromCm, levelOf, SKILLS, SKILL_QUESTS, strikeQuest, skillOf, PASSIVE_LV, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, MAIN_STEPS, mainOpen, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
+import { job2Complete, job2Finish } from './job2.js';
 import { SHOP_COUNTER, WORKBENCH, SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText } from '../shared/shop.js';
 import { pickMat, buildLevel } from '../shared/ages.js';
+import { ARMOR_BY_ID, armorList, wornList, toggleWear, betterArmor } from '../shared/armor.js';
 
-export const TUT_MAX = 60; // 튜토리얼 단계 수의 넉넉한 끝 (저장 값 검사용)
+export const TUT_MAX = 60; // 튜토리얼 단계 수의 넉넉한 끝 (저장 값 검사용. 예전 튜토리얼은 44단계까지 있어서, 그 값이 남아 있어도 '다 마침'으로 읽는다)
+export const MQ_MAX = 200; // 메인 퀘스트 단계 수의 넉넉한 끝 (저장 값 검사용)
 
 const SHOP_GAP = 200; // 너무 빠른 연속 사고팔기는 무시 (ms)
 
@@ -18,6 +21,7 @@ export const skillList = (s) => String(s ?? '').split(',').filter((k) => Object.
 //   강타 (Player.qk 가 쓰러뜨린 수): 누구나 (전직했으면 직업 강타로 배운다: 몽둥이 대신 그 직업 무기를 가져야 한다, strikeQuest)
 //   직업 패시브 (Player.pk 가 쌓은 양, PASSIVE_QUESTS): 전직한 뒤 그 패시브 레벨(15·25)부터, 지금 직업의 패시브를 Lv 차례대로 하나씩
 //     (하나를 배우면 pk 를 0으로 비우고 다음 패시브를 센다)
+//   직업 액티브 Lv 20 (Player.aq, ACTIVE_QUEST): 전직한 뒤 Lv 20 부터 1단계(몬스터 수) → 2단계(필드보스)
 const questOpen = (p, id) => !!id && (SKILLS[id].job === '' || p.job === SKILLS[id].job) && levelOf(p.xp).lv >= SKILLS[id].lv && !skillList(p.sk).includes(id);
 const learn = (p, id) => { p.sk = [...skillList(p.sk), id].join(','); };
 // 다 했고 필요한 도구도 가졌으면 배운다 (몬스터를 쓰러뜨릴 때와 도구를 만들 때, 경험치가 오를 때 본다)
@@ -43,6 +47,10 @@ function passiveAdd(p, n) {
   if (whole > 0) p.pk = Math.min(q.n, p.pk + whole);
   checkQuest(p);
 }
+// Lv 20 직업 액티브 (회전베기·연사·파이어볼·질풍베기): 그 직업의 1차 액티브 스킬 id (모험가는 null)
+export const jobActive = (job) => (job && Object.keys(SKILLS).find((k) => SKILLS[k].type === 'active' && SKILLS[k].job === job && !SKILLS[k].j2 && SKILL_QUESTS[k]?.active)) || null;
+// 그 학생의 액티브 스킬 퀘스트가 열려 있으면 그 스킬 id (전직했고 Lv 20 이 넘었고 아직 안 배움)
+const openActive = (p) => { const id = jobActive(p?.job); return id && questOpen(p, id) ? id : null; };
 // 몬스터를 쓰러뜨림 (함께 잡은 학생마다): 퀘스트 레벨에 맞는 몬스터면 센다
 // mine: 그 몬스터와 싸우며 이 학생이 { dealt 준 피해, taken 받은 피해, crit 치명타 횟수, critDmg 치명타로 준 피해, dodge 피한 횟수 } (패시브 퀘스트용, 없으면 0)
 //   연달아 쓰러뜨리기(streak)는 한 마리에 1
@@ -51,6 +59,12 @@ export function questKill(p, kind, lv, mine = {}) {
   const L = monsterStats(kind, lv).lv;
   const q = SKILL_QUESTS.strike;
   if (questOpen(p, 'strike') && L >= q.mon[0] && L <= q.mon[1] && p.qk < q.n) p.qk += 1;
+  const aid = openActive(p); // Lv 20 액티브 스킬 퀘스트: 1단계는 수를 세고, 2단계는 필드보스를 쓰러뜨리면 배운다
+  if (aid) {
+    const [s1] = ACTIVE_QUEST.steps;
+    if (activeStep(p.aq) === 1) { if (L >= s1.mon[0] && L <= s1.mon[1]) p.aq = Math.min(s1.n, p.aq + 1); }
+    else if (kind === FIELD_BOSS.kind && L >= FIELD_BOSS.lv) learn(p, aid);
+  }
   const pq = openPassive(p);
   if (pq?.mon && L >= pq.mon[0] && L <= pq.mon[1]) passiveAdd(p, pq.by === 'streak' ? 1 : mine[pq.by] ?? 0);
   checkQuest(p);
@@ -76,15 +90,20 @@ export function questClearAll(p, becomeJob, pickJob) {
   const lv = () => levelOf(p.xp).lv;
   // 퀘스트를 전부 깨려면 필요한 레벨(튜토리얼 · 전직 · 가장 높은 스킬 퀘스트)까지 먼저 올린다
   const need = Math.max(JOB_LEVEL, ...TUT_REWARDS.map((r) => r[1]), ...Object.keys(SKILL_QUESTS).map((k) => SKILLS[k]?.lv ?? 0));
+  const mq0 = p.mq ?? 0;
   if (lv() < need) { p.xp = 50 * need * (need - 1); done.push(`Lv ${need}`); } // levelOf 가 need 가 되는 첫 경험치 (/level 과 같게)
   if (tutTo(p, TUT_STEPS)) done.push('튜토리얼'); // 튜토리얼: 지금 레벨로 끝낼 수 있는 단계까지 (화면은 tut 을 듣고 안내를 넘긴다)
   if (questOpen(p, 'strike')) { p.qk = SKILL_QUESTS.strike.n; learn(p, 'strike'); done.push(`${skillOf('strike', p.job).name} 스킬`); }
   if (!p.job && lv() >= JOB_LEVEL && pickJob) { becomeJob(pickJob); done.push('전직'); }
   for (let id = nextPassive(p); questOpen(p, id); id = nextPassive(p)) { learnPassive(p, id); done.push(`${SKILLS[id].name} 스킬`); } // 지금 레벨에 열린 패시브를 차례대로 모두
+  const aid = openActive(p);
+  if (aid) { p.aq = ACTIVE_QUEST.steps[0].n; learn(p, aid); done.push(`${SKILLS[aid].name} 스킬`); } // Lv 20 액티브 스킬 퀘스트
   if (job2Open(p.job, lv(), p.j2)) { // 2차 전직: 진행 중인 갈래, 안 골랐으면 아무 갈래나
     const opts = job2Options(p.job);
     if (!job2Complete(p, p.jq || opts[Math.floor(Math.random() * opts.length)])) done.push(`${JOB2[p.j2].name} 2차 전직`);
   }
+  mainTo(p, MAIN_STEPS.length); // 메인 퀘스트: 지금 레벨·전직으로 열린 장까지
+  if ((p.mq ?? 0) > mq0) done.push(`메인 퀘스트 ${MAIN_STEPS[p.mq - 1].ch + 1}장까지`);
   return done;
 }
 
@@ -95,6 +114,16 @@ export function tutTo(p, n) {
   let i = was;
   for (; i < Math.min(n, TUT_STEPS) && levelOf(p.xp).lv >= TUT_REWARDS[i][1]; i++) p.xp += TUT_REWARDS[i][0];
   p.tut = i;
+  return i > was;
+}
+
+// 메인 퀘스트를 n 단계까지 마쳤다: 새로 마친 단계마다 경험치 (되돌아가지 않으니 한 번만)
+// 그 단계의 장이 아직 안 열렸으면(레벨 · Lv10 전직 · Lv30 2차 전직) 거기서 멈춘다. 돌려줌: 넘어갔나
+export function mainTo(p, n) {
+  const was = p.mq ?? 0;
+  let i = was;
+  for (; i < Math.min(n, MAIN_STEPS.length) && mainOpen(MAIN_STEPS[i], levelOf(p.xp).lv, p.job, p.j2); i++) p.xp += MAIN_STEPS[i].xp;
+  p.mq = i;
   return i > was;
 }
 
@@ -117,7 +146,7 @@ export function setupShop(room) {
     const [id] = m;
     if (typeof id !== 'string' || id.length > 40) return;
     const shopLv = buildLevel(room.village, 'shop');
-    if (shopLv < 1) { client.send('shopNo', '상점이 아직 없어요. 상점 터 표지판 앞에서 F를 눌러 다 같이 지어요'); return; }
+    if (shopLv < 1) { client.send('shopNo', '상점이 아직 없어요. 상점 터 표지판 앞에서 X를 눌러 다 같이 지어요'); return; }
     if (!near(p)) { client.send('shopNo', '상점 계산대에 더 가까이 가 봐요'); return; }
     const shut = cannotSell(id, shopLv);
     if (shut) { client.send('shopNo', shut); return; }
@@ -188,7 +217,7 @@ export function setupShop(room) {
     if (!nearTo(p, r.pharm ? PHARM_BENCH : WORKBENCH)) { client.send('shopNo', `${r.pharm ? PHARM_BENCH.name : '작업대'}에 더 가까이 가 봐요`); return; }
     const own = ownList(p.own);
     const shop = buildLevel(room.village, 'shop');
-    const why = cannotMake(r, { bag: p.bag, own, lv: levelOf(p.xp).lv, job: p.job, smith: buildLevel(room.village, r.pharm ? 'pharmacy' : 'smithy'), shop, money: p.c ?? 0, bl: p.bl, up: upList(p.up) });
+    const why = cannotMake(r, { bag: p.bag, own, lv: levelOf(p.xp).lv, job: p.job, smith: buildLevel(room.village, r.pharm ? 'pharmacy' : 'smithy'), shop, money: p.c ?? 0, bl: p.bl, up: upList(p.up), j2: p.j2, jq: p.jq, js: p.js, armors: armorList(p.ao) });
     if (why) { client.send('shopNo', why); return; }
     if (r.stock) { // 재료를 다 써서 칸이 비면 그 칸에 넣을 수 있다 (가방이 꽉 차도 솜털 1개를 쓰면 그물이 들어감)
       const after = new Map(p.bag);
@@ -202,14 +231,31 @@ export function setupShop(room) {
       own.splice(0, own.length, ...own.filter((t) => t !== 'club'));
     }
     if (r.bag) p.bl = r.bag; // 가방: 바로 칸이 는다
+    if (r.armor) { // 방어구: 가진 목록에 넣고, 그 부위가 비었거나 더 좋은 등급이면 바로 입는다
+      p.ao = [...armorList(p.ao), r.armor].join(',');
+      const worn = wornList(p.aw, armorList(p.ao));
+      if (betterArmor(worn, r.armor)) p.aw = toggleWear(worn, r.armor).join(',');
+    }
     if (r.stock) p.bag.set(r.stock, (p.bag.get(r.stock) ?? 0) + (r.n ?? 1)); // 나무 그물·물약처럼 가방에 드는 1회용
     if (r.up) { // 돌 도구·돌 무기: 그 종류를 돌로 바꾼다 (돌 생활 도구는 나무 것이 없었어도 갖게 된다)
       p.up = [...upList(p.up), r.up].join(',');
       if (STONE_UP[r.up] && !own.includes(r.up)) p.own = ownText([...own, r.up]); // 전기 손잡이(zap)는 도구가 아님
     }
+    // 2차 전직 퀘스트 3단계: 그 갈래 무기를 만들면 2차 직업이 정해진다 (이미 그 2차 직업이면 부서진 무기를 다시 만든 것)
+    if (r.j2 && !p.j2) job2Finish(p);
     if (r.tool) p.own = ownText([...own, r.tool]); // 화살처럼 도구가 아닌 것은 화면이 받아 넣는다 (화살은 아직 브라우저에 저장)
     checkQuest(p); // 몽둥이(전직했으면 직업 무기)를 만들어 강타 퀘스트가 끝날 수도 있다
+    if (r.j2) client.send('job2Tool', r.tool); // 화면이 새 2차 무기를 새것으로 채우고 손에 쥔다
     client.send('made', id);
+  });
+
+  // 방어구 입기·벗기: 가진 것만, 부위마다 하나 (어디서든 바꿔 입는다)
+  room.onMessage('wear', (client, id) => {
+    const p = room.state.players.get(client.sessionId);
+    if (!p || typeof id !== 'string' || !Object.hasOwn(ARMOR_BY_ID, id) || !ready(client)) return;
+    const own = armorList(p.ao);
+    if (!own.includes(id)) return;
+    p.aw = toggleWear(wornList(p.aw, own), id).join(',');
   });
 
   // 튜토리얼 진행 (화면이 정한다, 되돌아가지는 않는다)
@@ -218,6 +264,13 @@ export function setupShop(room) {
     n = Math.floor(Number(n));
     if (!p || !Number.isInteger(n) || n <= (p.tut ?? 0) || n > TUT_MAX) return;
     if (tutTo(p, n)) checkQuest(p);
+  });
+  // 메인 퀘스트 진행 (화면이 정하고, 장이 열렸는지는 서버가 다시 본다)
+  room.onMessage('mq', (client, n) => {
+    const p = room.state.players.get(client.sessionId);
+    n = Math.floor(Number(n));
+    if (!p || !Number.isInteger(n) || n <= (p.mq ?? 0) || n > MQ_MAX) return;
+    if (mainTo(p, n)) checkQuest(p);
   });
 
   // 도구가 다 닳아 부서짐 (내구도는 화면이 센다): 가진 도구에서 뺀다 → 상점에서 다시 산다

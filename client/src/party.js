@@ -27,19 +27,19 @@ export function createParty({ toast, getRoom, getMe, others, onChange }) {
   function render() {
     if (panel.classList.contains('hidden')) return;
     const pct = (v) => Math.round(v * 100);
-    const bonus = `<p class="party-note"><b>🎁 함께 사냥하면 좋은 점</b><br>
+    const bonus = `<p class="party-note"><b>함께 사냥하면 좋은 점</b><br>
         파티 친구와 가까이 붙어서 사냥하면<br>
         · 경험치 +${pct(PARTY_XP)}%<br>
         · 재료가 나올 확률 +${pct(PARTY_LOOT)}%<br>
         (친구가 여러 명이어도 똑같아요)<br>
         · 내가 안 때려도 곁의 친구가 잡으면<br>
         &nbsp;&nbsp;경험치를 조금(${pct(PARTY_SHARE)}%) 받아요</p>`;
-    const how = `<p class="party-note"><b>👋 친구 초대하기</b><br>
+    const how = `<p class="party-note"><b>친구 초대하기</b><br>
         친구 바로 옆에 가서 <b>P</b> 키를 눌러요.</p>`;
     if (!party) {
-      panel.innerHTML = `<h3>👥 파티</h3>
+      panel.innerHTML = `<h3>파티</h3>
         <p class="party-note">아직 파티가 없어요.<br>
-        파티를 만들면 내가 <b>파티장 👑</b>이 돼요.</p>
+        파티를 만들면 내가 <b>파티장</b>이 돼요.</p>
         <button type="button" class="party-main" data-act="create">파티 만들기</button>
         ${how}
         ${bonus}`;
@@ -51,7 +51,7 @@ export function createParty({ toast, getRoom, getMe, others, onChange }) {
         <span>${party.leader === sid ? '👑 ' : ''}${esc(name)}${sid === mySid() ? ' <small>(나)</small>' : ''}</span>
         ${lead && sid !== mySid() ? `<button type="button" data-act="kick" data-sid="${esc(sid)}">내보내기</button>` : ''}
       </div>`).join('');
-    panel.innerHTML = `<h3>👥 파티 <small>(${party.members.length}/${PARTY_MAX})</small></h3>
+    panel.innerHTML = `<h3>파티 <small>(${party.members.length}/${PARTY_MAX})</small></h3>
       <div class="party-list">${rows}</div>
       ${lead ? how : ''}
       ${bonus}
@@ -59,7 +59,7 @@ export function createParty({ toast, getRoom, getMe, others, onChange }) {
         <button type="button" data-act="leave">파티 나가기</button>
         ${lead ? '<button type="button" class="danger" data-act="disband">파티 없애기</button>' : ''}
       </div>
-      ${lead && party.members.length > 1 ? '<p class="party-note">👑 파티장이 나가면<br>다음 친구가 파티장이 돼요.</p>' : ''}`;
+      ${lead && party.members.length > 1 ? '<p class="party-note">파티장이 나가면<br>다음 친구가 파티장이 돼요.</p>' : ''}`;
   }
 
   // 오른쪽 가운데 미니 체력바: 나를 뺀 파티원마다 이름과 체력 막대 (파티가 없거나 혼자면 숨김)
@@ -103,7 +103,7 @@ export function createParty({ toast, getRoom, getMe, others, onChange }) {
   }
   function showAsk(from, name) {
     ask = { from, name, until: performance.now() + PARTY_ASK_TIME * 1000 };
-    askBox.innerHTML = `<p>👥 <b>${esc(name)}</b>님이<br>같은 파티를 하재요!</p>
+    askBox.innerHTML = `<p><b>${esc(name)}</b>님이<br>같은 파티를 하재요!</p>
       <div><button type="button" class="yes">좋아요</button><button type="button" class="no">다음에요</button></div>
       <small></small>`;
     askBox.classList.remove('hidden');

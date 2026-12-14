@@ -109,7 +109,7 @@ export function setupSnow(room) {
         const d = Math.hypot(fromCm(b.x) - x, fromCm(b.z) - z) - b.d / 200;
         if (d < SNOW.grab + 0.3 && d < best) { best = d; near = k; }
       }
-      if (!near) return no(st.snowballs.size ? '광장이나 건물 근처에 굴릴 눈덩이가 있어요. 찾아 봐요 ❄️' : st.wx === 'snow' && ground >= SNOW.need ? '곧 광장·건물 근처에 눈덩이가 생겨요. 조금만 기다려요 ❄️' : '눈이 와서 쌓이면 광장·건물 근처에 눈덩이가 생겨요 ⛄');
+      if (!near) return no(st.snowballs.size ? '광장이나 건물 근처에 굴릴 눈덩이가 있어요. 찾아 봐요' : st.wx === 'snow' && ground >= SNOW.need ? '곧 광장·건물 근처에 눈덩이가 생겨요. 조금만 기다려요' : '눈이 와서 쌓이면 광장·건물 근처에 눈덩이가 생겨요');
       p.sb = Math.max(1, Math.round(st.snowballs.get(near).d * (1 - st.snowballs.get(near).m / 200))); // 녹은 만큼 작아져 있다
       st.snowballs.delete(near);
       nextBall = Date.now() + SNOW.refill * 1000;

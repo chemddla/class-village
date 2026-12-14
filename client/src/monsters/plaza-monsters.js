@@ -74,8 +74,12 @@ const KINDS = {
   beoseot: { create: createBeoseot, r: 0.032, special: 'spore', temper: 'neutral', size: 1.2 }, // 버섯 지우개: 갓이 넓어 크게
   ikki: { create: createIkki, r: 0.022, special: 'measure', temper: 'neutral', size: 1.3, shadow: [0.9, 0.6] }, // 이끼 나무자: 길쭉하고 납작
   gaeguri: { create: createGaeguri, r: 0.045, special: 'croak', temper: 'neutral', size: 1.15, shadow: [1.1, 1] }, // 개굴이: 넓적
-  bueong: { create: createBueong, r: 0.04, special: 'hoot', temper: 'neutral', size: 1.15 }, // 부엉이
-  bandi: { create: createBandi, r: 0.03, special: 'glow', temper: 'neutral', size: 1.25, shadow: [0.7, 1] }, // 반딧불이: 떠 있어 그림자는 작게
+  // 부엉이: 구구·깍깍이처럼 나들이를 다님 — 숲 나무 꼭대기에 날아가 앉아 쉬거나, 멀리 날아가 부엉부엉 하고 돌아옴 (멀리 간 자리에서 하는 동작 act)
+  bueong: { create: createBueong, r: 0.04, special: 'hoot', temper: 'neutral', size: 1.15,
+    flies: { speed: 2.6, chance: 0.08, cool: 9, far: 0.35, farDist: [10, 18], farArc: 3.5, nearArc: 1.2, act: 'hoot' } },
+  // 반딧불이: 부엉이처럼 숲을 날아다님 — 나무 꼭대기에 내려앉아 등불을 깜박이며 쉬거나, 멀리 날아가 반짝반짝 하고 돌아옴 (부엉이보다 자주·가볍게)
+  bandi: { create: createBandi, r: 0.03, special: 'glow', temper: 'neutral', size: 1.25, shadow: [0.7, 1],
+    flies: { speed: 2.2, chance: 0.1, cool: 7, far: 0.4, farDist: [8, 15], farArc: 2.5, nearArc: 1.0, act: 'glow' } },
   saseum: { create: createSaseum, r: 0.042, special: 'clack', temper: 'neutral', size: 1.35, shadow: [1, 1.35] }, // 큰 사슴벌레: 앞뒤로 길쭉
   neukdae: { create: createNeukdae, r: 0.036, special: 'howl', temper: 'neutral', size: 1.25, shadow: [0.8, 1.3] }, // 숲 늑대: 앞뒤로 길쭉
   // 안개 늪 갈대 어귀 (shared/swamp.js SWAMP_MOBS)
@@ -83,7 +87,9 @@ const KINDS = {
   ureong: { create: createUreong, r: 0.035, special: 'hide', temper: 'neutral', size: 1.15, shadow: [0.9, 1.2] }, // 우렁이
   // 안개 늪 버들 웅덩이 · 안개 수렁
   gamul: { create: createGamul, r: 0.04, special: 'dive', temper: 'neutral', size: 1.25, shadow: [0.9, 1.4] }, // 가물치: 앞뒤로 길쭉
-  waegari: { create: createWaegari, r: 0.035, special: 'fish', temper: 'neutral', size: 1.2, shadow: [0.8, 1.1] }, // 왜가리: 키가 큼
+  // 왜가리: 키가 큼. 부엉이처럼 늪 위를 날아다님 — 높은 곳에 내려앉아 외다리로 쉬거나, 멀리 날아가 물고기를 콕 하고 돌아옴
+  waegari: { create: createWaegari, r: 0.035, special: 'fish', temper: 'neutral', size: 1.2, shadow: [0.8, 1.1],
+    flies: { speed: 2.4, chance: 0.07, cool: 10, far: 0.5, farDist: [10, 18], farArc: 3, nearArc: 1.0, act: 'fish' } },
   meok: { create: createMeok, r: 0.045, special: 'grind', temper: 'neutral', size: 1.2, shadow: [1, 1.2] }, // 먹물 벼루: 네모
   jangeo: { create: createJangeo, r: 0.03, special: 'zap', temper: 'neutral', size: 1.3, shadow: [0.7, 1.3] }, // 찌릿 장어: 꼬리가 뒤로 길게
   geobuk: { create: createGeobuk, r: 0.06, special: 'rock', temper: 'neutral', size: 1.3, shadow: [1.3, 1.5] }, // 바위 거북: 넓적
@@ -672,6 +678,8 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
   let rageLeft = 0; // '화남!' 동작이 끝나기까지 남은 시간 (초)
   let attackCool = 0;
   let attackT = -1; // 공격 동작을 시작한 지 (초), 공격 중이 아니면 -1
+  let bindLeft = 0; // 덫에 묶여 꼼짝 못 하는 남은 시간 (초, 사냥꾼 덫 설치): 이 동안 자리(bindAt)에 붙어 있고 공격하지 못한다
+  let bindAt = null;
   let stunLeft = 0; // 움찔(stagger)로 공격이 멈춰 있는 남은 시간 (초): 이 동안 attackT 가 흐르지 않는다
   let freezeUntil = 0; // 빙결이 끝나는 때 (performance.now ms): 이때까지 꼼짝 못 한다 (걷기·공격·동작이 멈추고 밀리지도 않음)
   let burnUntil = 0; // 화상이 끝나는 때 (performance.now ms): 이때까지 방어력이 STATUS.burn.def 만큼 깎인다 (몬스터 갱신이 건너뛰어져도 시계로 셈)
@@ -858,9 +866,9 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
     startTrip([
       { fly: () => at, land: true, arc: FLY.farArc },
       { wait: true, dur: 2.5 },
-      { wait: true, act: 'peck', dur: 2 },
+      { wait: true, act: FLY.act ?? 'peck', dur: 2.6 },
       { fly: () => there, land: true, arc: 0.3 },
-      { wait: true, act: 'peck', dur: 2 },
+      { wait: true, act: FLY.act ?? 'peck', dur: 2.6 },
       { wait: true, dur: 3 + ((r * 5.3) % 1) * 4 },
       { fly: home, land: true, arc: FLY.farArc },
     ]);
@@ -1183,7 +1191,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
     go(nx, nz) { [px, pz] = move(px, pz, nx, nz); },
     play: (n) => mon.play(n),
     setRate: (r) => { animRate = r; },
-    setAir: (y) => { air = y; },
+    setAir: (y) => { air = y; if (FLY) mon.setAir(y / S); }, // 나는 종류(부엉이)는 높이를 스스로 (root 높이에 air 를 더하지 않음)
     hurt: (mul, crit = 1) => onAttack?.(px, pz, { ...STATS, atk: Math.round(STATS.atk * mul), crit: STATS.crit * crit, hitEl: MON_SKILLS[kind].el }, id), // hitEl: 스킬 속성 (피해 숫자 색)
     slow: (sec, msg) => onSlow?.(sec, msg),
     push: (x, z, d, msg) => onPush?.(x, z, d, msg),
@@ -1358,6 +1366,15 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       if (!(sec > 0) || px === null || mon.state === 'gone' || mon.state === 'die') return;
       attackCool = Math.max(attackCool, sec);
       if ((mon.state === 'attack' && attackT >= 0 && attackT < STRIKE_AT) || skill?.active) stunLeft = Math.max(stunLeft, sec); // 스킬 예고도 그만큼 늦어짐
+    },
+    // 덫에 묶임 (사냥꾼 덫 설치): sec 초 동안 지금 자리에서 움직이지 못하고, 하던 공격·스킬이 끊기며 새 공격도 못 한다
+    bind(sec) {
+      if (!(sec > 0) || px === null || mon.state === 'gone' || mon.state === 'die' || mon.state === 'spawn') return;
+      if (skill?.active) skill.cancel();
+      attackT = -1;
+      attackCool = Math.max(attackCool, sec);
+      bindLeft = Math.max(bindLeft, sec);
+      bindAt ??= [px, pz];
     },
     // 패링 당함 (기사 방패 들기): 하던 공격·스킬이 끊기고 (ax, az) 쪽에서 튕겨 나 'hit' 동작으로 멈췄다가, sec 초 동안 새 공격을 못 한다. 다치지 않는다
     parry(ax, az, sec) {
@@ -2592,6 +2609,11 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
           [px, pz] = moveWall(px, pz, px + Math.sin(a) * k, pz + Math.cos(a) * k);
         }
       }
+      if (bindLeft > 0 && mon.state !== 'die' && mon.state !== 'gone') { // 덫에 묶임: 어떤 할 일이 옮겨도 그 자리로 되돌린다
+        bindLeft -= dt;
+        [px, pz] = bindAt;
+        attackT = -1;
+      } else { bindLeft = 0; bindAt = null; }
       self.x = px;
       self.z = pz;
       self.h = heading;
@@ -2600,6 +2622,13 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       if (mon.state === 'spawn') shownH = heading; // 새로 나타날 땐 바로 그 방향
       shownH += THREE.MathUtils.clamp(wrap(heading - shownH), -TURN_MAX * dt, TURN_MAX * dt);
       mon.root.rotation.y = shownH;
+      if (mon.setSpeed) { // 걷는 다리 박자를 실제로 움직인 빠르기에 맞추는 몬스터 (숲 늑대): 배수 대신 빠르기를 알려 줌
+        const v = Math.min(8, Math.hypot(px - (self.gx ?? px), pz - (self.gz ?? pz)) / Math.max(dt, 1e-3));
+        self.gv = (self.gv ?? 0) + (v - (self.gv ?? 0)) * Math.min(1, dt * 10);
+        self.gx = px; self.gz = pz;
+        mon.setSpeed(Math.max(self.gv, 0.05) / S);
+        legs = 1;
+      }
       mon.update((mon.state === 'walk' ? dt * legs : dt) * animRate, legs); // legs: 달리기 모션이 있는 몬스터(하악냥)는 빨리 갈 때 달림
       blendPose(dt);
       post?.();

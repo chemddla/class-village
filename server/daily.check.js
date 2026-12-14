@@ -1,6 +1,6 @@
 // 일일 퀘스트 검사: node server/daily.check.js
 import assert from 'node:assert/strict';
-import { rollDaily, cleanDaily, dailyDay, DAILY_N } from '../shared/daily.js';
+import { rollDaily, cleanDaily, dailyDay, DAILY_N, fitDaily } from '../shared/daily.js';
 import { setupDaily } from './daily.js';
 import { levelOf } from '../shared/world.js';
 
@@ -37,4 +37,29 @@ assert.equal(p.bag.get(q.it), q.m);
 handlers.dailyClaim(client, i);
 assert.equal(p.xp, q.xp, '두 번 못 받음');
 assert.ok(levelOf(p.xp).lv >= 1);
+// 그날 레벨이 오르면: 덜 한 퀘스트는 지금 레벨에 맞게 커지고, 다 한 것·받은 것은 그대로
+{
+  const dq = rollDaily(1, [], Math.random, dailyDay());
+  const [a, b, c] = dq.q;
+  b.h = b.n; // 다 함 (보상만 남음)
+  c.h = c.n; c.ok = 1; // 받음
+  const before = [b.xp, c.xp, b.n, c.n];
+  a.h = 1;
+  assert.ok(fitDaily(dq, 30));
+  assert.equal(a.l, 30);
+  assert.equal(a.xp, rollDaily(30, []).q[0].xp, '덜 한 것은 Lv30 보상');
+  assert.ok(a.n > rollDaily(1, []).q.find((q) => q.k === a.k).n, '목표도 커짐');
+  assert.equal(a.h, 1, '한 만큼은 그대로');
+  if (a.k === 'mon') assert.equal(a.lo, 25);
+  assert.deepEqual([b.xp, c.xp, b.n, c.n], before, '다 한 것·받은 것은 그대로');
+  assert.ok(!fitDaily(dq, 30), '같은 레벨이면 다시 안 바꿈');
+  assert.ok(!fitDaily(dq, 20), '레벨이 낮아지면(그럴 일은 없지만) 안 줄임');
+  assert.equal(cleanDaily(dq).q[0].l, 30, '맞춘 레벨도 저장');
+  // 서버: 레벨이 오른 뒤 퀘스트를 열면 맞춰져 있다
+  const p2 = { xp: 0, own: '' };
+  const who2 = { dq: rollDaily(1, [], Math.random, dailyDay()) };
+  p2.xp = 50 * 20 * 19; // Lv20
+  const { dailyOf } = await import('./daily.js');
+  assert.ok(dailyOf(who2, p2).q.every((q) => q.l === 20));
+}
 console.log('daily ok');

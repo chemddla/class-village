@@ -1,13 +1,15 @@
 // 먹물 벼루: 안개 늪 버들 웅덩이(Lv28~)의 네모난 검은 벼루(학용품). 앞쪽에 오목한 연지(먹물 고인 곳), 등에 먹 한 자루를 꽂고 다닌다
 // 짧은 네 발로 뒤뚱뒤뚱. 특기: 먹을 앞뒤로 쓱쓱 갈아 먹물을 만듦 · 공격: 몸을 기울여 먹물을 찍 쏨 (0.47초에 닿음)
+// 스킬 '먹물 웅덩이': 뒤로 기울여 먹물을 모았다가 앞쪽 세 방향으로 촥 뿌림 (1.0초에 닿음)
 // 몸 묶음·얼굴·공통 동작은 forestkit.js
 import * as THREE from 'three';
-import { createCritter, PI, seg, smooth, wobble } from './forestkit.js';
+import { createCritter, PI, seg, smooth, wobble, bounce } from './forestkit.js';
 
 export const MEOK_MOTIONS = {
   walk: { label: '걷기 (뒤뚱뒤뚱)', loop: true },
   grind: { label: '먹 갈기', dur: 2.6 },
   attack: { label: '공격 (먹물 찍)', dur: 1.4 },
+  skill: { label: '스킬 (먹물 웅덩이)', dur: 2.3 }, // 닿는 순간 1.0초 (monskill.js SKILL_HIT)
 };
 
 const TOP = 0.11;
@@ -54,6 +56,20 @@ export function createMeok({ fxParent = null, onDone = null, outlineScale = 1 } 
   const chip = new THREE.BoxGeometry(0.006, 0.004, 0.006);
   hooks.hitFx = () => C.chips(blob, [INK], slab, 0.035, 5);
   hooks.dieFx = () => C.chips(chip, [STONE, INK], slab, 0.03, 8);
+  // 스킬: 연지 앞에서 앞쪽 세 방향(왼앞·앞·오른앞)으로 검은 먹물 방울을 촥 뿌림
+  const drop = new THREE.SphereGeometry(0.0065, 8, 6);
+  const splash = () => {
+    const f = C.forward();
+    const from = C.at(slab, 0, 0.008 + H + 0.004, D);
+    for (const a of [-0.6, 0, 0.6]) {
+      const dx = f.x * Math.cos(a) + f.z * Math.sin(a), dz = -f.x * Math.sin(a) + f.z * Math.cos(a);
+      for (let i = 0; i < 4; i++) {
+        const sp = 0.22 + 0.1 * i + Math.random() * 0.05;
+        const side = (Math.random() - 0.5) * 0.06;
+        C.fall(i % 2 ? blob : drop, INK, from, new THREE.Vector3(dx * sp - dz * side, 0.3 + Math.random() * 0.15, dz * sp + dx * side), { life: 1.4, spin: 6 });
+      }
+    }
+  };
 
   hooks.pose = (P, { state, u, t, once }) => {
     P.rub = 0; P.step = 0; P.lean = 0; // 먹 앞뒤 · 걸음 · 앞으로 기울임
@@ -84,6 +100,29 @@ export function createMeok({ fxParent = null, onDone = null, outlineScale = 1 } 
       P.ink = 1 - 0.7 * smooth(shot) * (1 - back);
       if (once('shot', 0.47)) C.chips(blob, [INK], slab, 0.04, 8, 0.5);
       if (u >= 0.47 && u < 0.75) { const w = wobble(u - 0.47, 8, 26); P.sy = 1 - 0.1 * w; }
+      return true;
+    }
+    if (state === 'skill') {
+      // 먹물 웅덩이: 몸을 뒤로 기울이며 먹물을 출렁출렁 모음 → 1.0초에 앞으로 확 숙이며 앞쪽 세 방향으로 먹물을 촥 → 기우뚱 제자리
+      const HIT = 1.0;
+      const gather = smooth(seg(u, 0, 0.35)) * (u < HIT ? 1 : 0); // 뒤로 기울인 정도
+      const fill = smooth(seg(u, 0.15, HIT - 0.12)); // 먹물이 차오름
+      const throwK = smooth(seg(u, HIT - 0.14, HIT)); // 앞으로 확 숙임
+      const back = smooth(seg(u, HIT + 0.45, HIT + 1.1)); // 제자리로
+      P.eyes = u < HIT ? 'squint' : 'angry';
+      P.mouth = 'grit';
+      const slosh = Math.sin(u * 16) * smooth(seg(u, 0.2, 0.4)) * (1 - throwK); // 출렁출렁
+      P.lean = (-0.28 * gather * (1 - throwK) + 0.5 * throwK) * (1 - back);
+      P.rz = 0.045 * slosh;
+      P.rub = 0.6 * slosh; // 먹도 따라 흔들
+      P.ink = u < HIT ? 0.5 + 0.7 * fill + 0.12 * slosh : 0.3 + 0.7 * back; // 뿌리고 나면 거의 비었다가 다시 고임
+      if (u >= HIT) {
+        const k = u - HIT;
+        P.rz = 0.16 * bounce(k - 0.1, 4, 13); // 뿌린 힘에 기우뚱
+        P.rx = -0.05 * bounce(k, 5, 16);
+      }
+      if (once('splash', HIT)) splash();
+      if (u > HIT + 1.1) { P.eyes = 'happy'; P.mouth = 'cat'; }
       return true;
     }
     return false;

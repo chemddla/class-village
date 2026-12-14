@@ -1,15 +1,21 @@
-// 깊은 숲 몬스터 고유 스킬 실행 (수치는 shared/monskill.js · 설계는 docs/숲_사냥터_설계.md 10장)
+// 깊은 숲·안개 늪 몬스터 고유 스킬 실행 (수치는 shared/monskill.js · 설계는 docs/숲_사냥터_설계.md 10장 · docs/늪_사냥터_설계.md)
 // plaza-monsters.js 가 몬스터마다 하나 만들고, 맡은 화면이 쓰기로 정하면(start) 겨눈 자리를 다른 화면에 보낸다. 모든 화면이 같은 순서로 틀고(step),
 // 닿았는지는 화면마다 제 캐릭터(me)로 본다 (보통 공격·숲 보스와 같음). 예고 판은 처음 쓸 때 만든다 (숲 몬스터 106마리가 미리 들고 있지 않게)
-// 동작은 몬스터에 이미 있는 것(attack·curl·spore·croak·glow·clack·howl)을 빠르기만 바꿔 쓴다. 부엉이만 날기(soar)를 더했다
+// 동작은 몬스터마다 스킬 전용 동작(skill)을 튼다: 예고(warn) 동안은 닿는 순간(SKILL_HIT)이 예고 끝에 맞게 빠르기를 바꾸고, 닿은 뒤로는 제 빠르기. 부엉이는 날기(soar)
 import { MON_SKILLS, SKILL_START, SKILL_JITTER, SKILL_ELITE_COOL } from '../../../shared/monskill.js';
 import { warning } from './groundmark.js';
 import { FX } from '../fx.js';
+import { createZaps } from '../zap.js';
+import * as THREE from 'three';
 
 const PI = Math.PI;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const sm = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
 const STRIKE = 0.47; // 몬스터 attack 동작에서 닿는 순간 (plaza-monsters STRIKE_AT)
+// 몬스터 skill 동작에서 닿는 순간 (초, 빠르기 1 기준 · 각 몬스터 파일 MOTIONS.skill 의 설명과 같게)
+const SKILL_HIT = { dotori: 1.25, gosum: 2.6, beoseot: 1.0, ikki: 0.9, gaeguri: 0.9, bandi: 0.8, saseum: 0.8, neukdae: 0.8,
+  // 늪 몬스터 (동작만 먼저 만듦 · shared/monskill.js 에 수치가 들어가면 쓰임)
+  ureong: 0.35, somgeum: 1.0, mulpul: 1.1, gamul: 1.4, waegari: 1.1, meok: 1.0, jangeo: 1.1, geobuk: 1.0, geomi: 1.0 };
 
 // M: 몬스터 쪽 손잡이 — x·z·heading(읽고 씀) · bodyR · stats · go(x, z) 막히면 미끄러지며 옮김 · play(동작) · setRate(동작 빠르기) · setAir(m)
 //   · hurt(배수, 치명 배수) 내 캐릭터가 맞음 · slow(초, 알림) · push(x, z, m) 그 자리에서 바깥으로 밀림(음수면 끌려옴) · gy(x, z) 땅 높이 · attackNow() 보통 공격 쿨다운 없앰
@@ -26,7 +32,31 @@ export function createSkill(scene, kind, M) {
   let cur = null; // 쓰는 중: { t, W, tx, tz, a, spots, hit, ... }
   let cool = SKILL_START;
   let cloud = null; // 포자 구름 { x, z, left, tick, puff }
+  let pools = []; // 먹물 웅덩이 [{ x, z, left }] (밟으면 1초마다)
+  let poolTick = 1;
+  const SPOTS = kind === 'dotori' || kind === 'mulpul' || kind === 'meok'; // 학생 자리(와 그 좌우)에 원
+  const DASH = kind === 'neukdae' || kind === 'somgeum' || kind === 'geobuk'; // 직선으로 달려듦·미끄러짐·굴러옴
+  const LANE = kind === 'ikki' || kind === 'gaeguri' || kind === 'waegari'; // 제자리에서 앞으로 직선
+  const SELF = kind === 'gosum' || kind === 'beoseot' || kind === 'jangeo'; // 제 둘레 원
+  const FAN = kind === 'saseum' || kind === 'geomi'; // 앞 부채꼴
   let dim = 0; // 반딧불이: 빛이 꺼져 회피 0 인 남은 시간
+  // 반딧불이 번개 고리: 전격술사 번개 줄기(zap.js)로 땅 위에 지글거리는 고리 + 몸에서 고리로 뻗는 가지 (처음 쓸 때 만듦)
+  let zaps = null, bolt = null; // bolt: { t, x, z, gy }
+  const BOLT_LIFE = 0.55;
+  function boltTick(dt) {
+    if (!bolt) return;
+    bolt.t += dt;
+    if (bolt.t < BOLT_LIFE) {
+      const a = Math.max(0, 1 - bolt.t / BOLT_LIFE) ** 0.6, R = (SK.inner + SK.r) / 2, y = bolt.gy + 0.12, N = 14;
+      const ringPts = [];
+      for (let i = 0; i <= N; i++) { const q = (i / N) * PI * 2; ringPts.push(new THREE.Vector3(bolt.x + Math.sin(q) * R, y, bolt.z + Math.cos(q) * R)); }
+      const col = { core: '#fff27a', halo: '#ffb300', haloA: 0.7 }; // 밝은 숲 바닥에서 바래지 않게 진한 노랑 심 + 주황 테두리
+      zaps.set('ring', ringPts, { w: 1.3, alpha: a, dots: false, ...col });
+      const body = new THREE.Vector3(bolt.x, bolt.gy + 0.45, bolt.z);
+      for (let i = 0; i < 6; i++) { const q = (i / 6) * PI * 2 + bolt.spin; zaps.set(`arm${i}`, [body, new THREE.Vector3(bolt.x + Math.sin(q) * R, y, bolt.z + Math.cos(q) * R)], { w: 0.8, alpha: a, ...col }); }
+    } else bolt = null;
+    zaps.update(performance.now() / 1000); // 이번 장면에 set 하지 않은 줄기는 지움 (끝나면 모두 치워짐)
+  }
   const eva0 = M.stats.eva;
   const coolOf = (solo) => ((solo ? SK.soloCool : SK.cool) ?? SK.cool) * (M.elite ? SKILL_ELITE_COOL : 1) + (Math.random() * 2 - 1) * SKILL_JITTER;
   const toward = (x, z) => Math.atan2(x - M.x, z - M.z);
@@ -44,21 +74,14 @@ export function createSkill(scene, kind, M) {
     cur = { t: 0, W: SK.warn + mateDelay, tx, tz, a, hit: false, side: Math.random() < 0.5 ? 1 : -1 };
     cool = coolOf(kind === 'neukdae' && !M.mate());
     M.heading = a;
-    if (kind === 'dotori') {
+    if (SPOTS) {
       const px = Math.cos(a), pz = -Math.sin(a); // 겨눈 쪽에 수직 (가로로 늘어섬)
       cur.spots = [-1, 0, 1].slice(0, SK.n).map((k) => ({ x: tx + px * SK.gap * k, z: tz + pz * SK.gap * k }));
-      M.play('attack'); M.setRate(STRIKE / SK.warn);
-    } else if (kind === 'gosum') { M.play('curl'); M.setRate(3.0 / SK.warn); }
-    else if (kind === 'beoseot') { M.play('spore'); M.setRate(2.4 / (SK.warn + 0.4)); }
-    else if (kind === 'ikki') { cur.x0 = M.x; cur.z0 = M.z; M.play('attack'); M.setRate(STRIKE / SK.warn); }
-    else if (kind === 'gaeguri') { cur.x0 = M.x; cur.z0 = M.z; M.play('croak'); M.setRate(1.6); }
-    else if (kind === 'bueong') { cur.W = SK.follow + SK.warn; M.play('soar'); M.setRate(1); }
-    else if (kind === 'bandi') { M.play('glow'); M.setRate(2.4 / (SK.warn + 0.2)); }
-    else if (kind === 'saseum') { M.play('clack'); M.setRate(2.2 / (SK.warn + 0.3)); }
-    else if (kind === 'neukdae') {
-      cur.x0 = M.x; cur.z0 = M.z;
-      if (mateDelay) { M.play('angry'); M.setRate(1.1 / cur.W); } else { M.play('howl'); M.setRate(1.6); }
     }
+    if (LANE || DASH) { cur.x0 = M.x; cur.z0 = M.z; }
+    if (kind === 'bueong') { cur.W = SK.follow + SK.warn; M.play('soar'); M.setRate(1); }
+    else if (kind === 'ureong') { M.play('skill'); M.setRate(1); } // 숨기는 공격이 없어 제 빠르기 (숨어 있는 동안이 곧 예고 시간)
+    else { M.play('skill'); M.setRate(SKILL_HIT[kind] / cur.W); } // 짝을 따라 늦게 달려드는 늑대는 그만큼 천천히 몸을 낮춤
   }
 
   function end() {
@@ -71,9 +94,24 @@ export function createSkill(scene, kind, M) {
   // 내 캐릭터가 맞았는지·효과 (닿는 순간 한 번)
   function strike(me) {
     const d = me ? Math.hypot(me.x - M.x, me.z - M.z) : Infinity;
-    if (kind === 'dotori') {
-      for (const s of cur.spots) fxAt('wood', 6, s.x, s.z);
-      if (me && cur.spots.some((s) => Math.hypot(me.x - s.x, me.z - s.z) < SK.r + 0.2)) M.hurt(SK.mul);
+    if (SPOTS) {
+      const inSpot = me && cur.spots.some((s) => Math.hypot(me.x - s.x, me.z - s.z) < SK.r + 0.2);
+      for (const s of cur.spots) fxAt(kind === 'dotori' ? 'wood' : kind === 'mulpul' ? 'leaf' : 'stone', 6, s.x, s.z);
+      if (inSpot) M.hurt(SK.mul);
+      if (inSpot && kind === 'mulpul') M.slow(SK.slow, '끈적 풀에 붙었어요! 잠깐 느려져요');
+      if (kind === 'meok') { pools = cur.spots.map((s) => ({ x: s.x, z: s.z, left: SK.pool })); poolTick = 1; }
+    } else if (kind === 'jangeo') {
+      ring('star', 14, SK.r * 0.7);
+      if (d < SK.r + 0.2) { M.hurt(SK.mul); M.slow(SK.slow, '찌릿! 어질어질 저려요'); }
+    } else if (kind === 'gamul') {
+      fxAt('dust', 10, cur.tx, cur.tz, { ring: true });
+      if (me && Math.hypot(me.x - cur.tx, me.z - cur.tz) < SK.r + 0.2) M.hurt(SK.mul);
+    } else if (kind === 'waegari') {
+      for (let k = 1; k <= 5; k++) fxAt('dust', 1, cur.x0 + Math.sin(cur.a) * SK.len * k / 5, cur.z0 + Math.cos(cur.a) * SK.len * k / 5);
+      if (me && inLane(me, cur.x0, cur.z0, cur.a, SK.len, SK.halfW)) M.hurt(SK.mul);
+    } else if (kind === 'geomi') {
+      const ang = Math.abs(wrap(toward(me?.x ?? 0, me?.z ?? 0) - M.heading));
+      if (me && ang < SK.half + 0.1 && d < SK.r + 0.3) { M.hurt(SK.mul); M.slow(SK.slow, '테이프에 칭칭 감겼어요!'); }
     } else if (kind === 'gosum') {
       ring('stone', 12, SK.r * 0.7);
       if (d < SK.r + 0.2) M.hurt(SK.mul);
@@ -85,28 +123,29 @@ export function createSkill(scene, kind, M) {
       for (let k = 1; k <= 5; k++) fxAt('dust', 2, cur.x0 + Math.sin(cur.a) * SK.len * k / 5, cur.z0 + Math.cos(cur.a) * SK.len * k / 5);
       if (me && inLane(me, cur.x0, cur.z0, cur.a, SK.len, SK.halfW)) M.hurt(SK.mul);
     } else if (kind === 'gaeguri') {
-      M.play('idle'); M.setRate(1); // 혀는 분홍 띠로 (덮치기 동작은 끝난 뒤 보통 공격으로)
+      M.setRate(1); // 혀는 스킬 동작이 입에서 쭉 · 바닥엔 분홍 띠 (덮치기 동작은 끝난 뒤 보통 공격으로)
       if (me && inLane(me, cur.x0, cur.z0, cur.a, SK.len, SK.halfW)) {
         M.hurt(SK.mul);
         const pull = d - M.bodyR - SK.pullTo;
-        if (pull > 0.2) M.push(me.x + (me.x - M.x) / d, me.z + (me.z - M.z) / d, -pull, '🐸 혓바닥에 끌려가요!'); // 개구리 쪽으로
+        if (pull > 0.2) M.push(me.x + (me.x - M.x) / d, me.z + (me.z - M.z) / d, -pull, '혓바닥에 끌려가요!'); // 개구리 쪽으로
         M.attackNow(); // 끌려오면 바로 덮치기
       }
     } else if (kind === 'bueong') {
       fxAt('leaf', 8, M.x, M.z, { ring: true });
       if (d < SK.r + 0.2) M.hurt(SK.mul, SK.critMul);
     } else if (kind === 'bandi') {
-      ring('star', 14, (SK.inner + SK.r) / 2);
-      if (d > SK.inner - 0.1 && d < SK.r + 0.2) { M.hurt(SK.mul); M.slow(SK.slow, '⚡ 찌릿찌릿! 잠깐 저려요'); }
+      if (!zaps) zaps = createZaps(scene);
+      bolt = { t: 0, x: M.x, z: M.z, gy: M.gy(M.x, M.z), spin: Math.random() * PI };
+      if (d > SK.inner - 0.1 && d < SK.r + 0.2) { M.hurt(SK.mul); M.slow(SK.slow, '찌릿찌릿! 잠깐 저려요'); }
       dim = SK.dim;
       M.stats.eva = 0;
     } else if (kind === 'saseum') {
-      M.play('attack'); M.setRate(1);
+      M.setRate(1); // 집어서 휙 돌려 던지는 건 스킬 동작이 이어서
       const ang = Math.abs(wrap(toward(me?.x ?? 0, me?.z ?? 0) - M.heading));
       if (me && ang < SK.half + 0.1 && d < SK.r + 0.3) {
         M.hurt(SK.mul);
         const s = cur.side, px = Math.cos(M.heading) * s, pz = -Math.sin(M.heading) * s; // 옆으로 휙
-        M.push(me.x - px, me.z - pz, SK.toss, '🪲 집게에 집혀 휙 던져졌어요!');
+        M.push(me.x - px, me.z - pz, SK.toss, '집게에 집혀 휙 던져졌어요!');
       }
     }
   }
@@ -116,7 +155,12 @@ export function createSkill(scene, kind, M) {
     get air() { return kind === 'bueong' && !!cur; },
     // 싸우는 중이면 쿨다운이 줄고, 아니면 다음 싸움을 위해 SKILL_START 로 돌려 둔다
     tick(dt, fighting) {
+      if (zaps) boltTick(dt);
       if (!cur) cool = fighting ? cool - dt : Math.max(cool, SKILL_START);
+      if (pools.length) { // 먹물 웅덩이: 남은 시간 동안 검게 남았다가 옅어짐
+        pools.forEach((p, i) => { p.left -= dt; const w = mark(`pool${i}`, 'disc', { color: '#2b2238', wob: 0.08 }); if (p.left <= 0) w.hide(); else w.show(p.x, p.z, 0, SK.r, SK.r, Math.min(1, p.left / 0.6)); });
+        pools = pools.filter((p) => p.left > 0);
+      }
       if (dim > 0 && (dim -= dt) <= 0) M.stats.eva = eva0;
       if (cloud) {
         const c = cloud;
@@ -128,9 +172,13 @@ export function createSkill(scene, kind, M) {
     },
     // 포자 구름 속에 있으면 1초마다 (내 캐릭터)
     cloudStep(dt, me) {
+      if (pools.length && me) { // 먹물 웅덩이를 밟고 있으면 1초마다
+        if (!pools.some((p) => Math.hypot(me.x - p.x, me.z - p.z) < SK.r)) poolTick = Math.min(poolTick, 0.3);
+        else if ((poolTick -= dt) <= 0) { poolTick = 1; M.hurt(SK.tick); }
+      }
       if (!cloud || !me) return;
       if (Math.hypot(me.x - cloud.x, me.z - cloud.z) > SK.r) { cloud.tick = Math.min(cloud.tick, 0.3); return; }
-      if ((cloud.tick -= dt) <= 0) { cloud.tick = 1; M.hurt(SK.tick); M.slow(SK.slow, '🍄 지우개 포자 구름! 잠깐 느려져요'); }
+      if ((cloud.tick -= dt) <= 0) { cloud.tick = 1; M.hurt(SK.tick); M.slow(SK.slow, '지우개 포자 구름! 잠깐 느려져요'); }
     },
     // 쓸 때인지 (맡은 화면이 쫓는 중에 묻는다) · near: 상대까지 거리 · hpK: 남은 체력 비율
     ready(near, hpK) {
@@ -148,16 +196,22 @@ export function createSkill(scene, kind, M) {
       const c = cur;
       if (!(hold && c.t < c.W)) c.t += dt;
       const W = c.W, k = c.t / W;
-      if (kind === 'dotori') {
+      if (SPOTS) {
         for (let i = 0; i < c.spots.length; i++) if (c.t < W) mark(`s${i}`, 'disc').show(c.spots[i].x, c.spots[i].z, 0, SK.r, SK.r, k);
         if (c.t >= W && !c.hit) { c.hit = true; hideAll(); M.setRate(1); strike(me); }
         if (c.t >= W + 0.6) end();
-      } else if (kind === 'gosum' || kind === 'beoseot') {
+      } else if (kind === 'ureong') { // 껍데기 속에서 버팀 (예고 판 없음 · 맞는 피해만 줄어듦, hurtMul)
+        if (c.t >= W + 0.6) end();
+      } else if (kind === 'gamul') { // 학생 자리에 원 → 다 차면 그 자리로 솟아오름
+        if (c.t < W) mark('d', 'disc').show(c.tx, c.tz, 0, SK.r, SK.r, k);
+        if (c.t >= W && !c.hit) { c.hit = true; hideAll(); M.setRate(1); M.go(c.tx, c.tz); strike(me); }
+        if (c.t >= W + 0.6) end();
+      } else if (SELF) {
         if (c.t < W) mark('d', 'disc').show(M.x, M.z, 0, SK.r, SK.r, k);
         if (kind === 'beoseot') M.setAir(c.t < W ? Math.sin(Math.min(1, c.t / W) * PI) * 0.6 : 0); // 폴짝 뛰었다 쿵
-        if (c.t >= W && !c.hit) { c.hit = true; hideAll(); M.setRate(1); M.play('idle'); strike(me); }
+        if (c.t >= W && !c.hit) { c.hit = true; hideAll(); M.setRate(1); strike(me); }
         if (c.t >= W + 0.4) end();
-      } else if (kind === 'ikki' || kind === 'gaeguri') {
+      } else if (LANE) {
         M.heading = c.a;
         if (c.t < W) mark('l', 'lane').show(c.x0, c.z0, c.a, SK.halfW, SK.len, k);
         if (c.t >= W && !c.hit) {
@@ -169,7 +223,7 @@ export function createSkill(scene, kind, M) {
           const tk = Math.sin(Math.min(1, c.tongue / 0.3) * PI);
           if (tk > 0.01) mark('tongue', 'lane', { color: '#ff7aa8' }).show(M.x, M.z, c.a, 0.12, SK.len * tk, 1); else marks.tongue?.hide();
         }
-        if (c.t >= W + (kind === 'ikki' ? SK.stuck : 0.35)) end();
+        if (c.t >= W + (kind === 'gaeguri' ? 0.35 : SK.stuck)) end();
       } else if (kind === 'bueong') {
         const F = SK.follow;
         if (c.t < F && foe) { c.tx = foe.x; c.tz = foe.z; } // 그림자가 따라다님 → 멈춤
@@ -187,23 +241,23 @@ export function createSkill(scene, kind, M) {
         if (c.t >= W + SK.dizzy) end();
       } else if (kind === 'bandi') {
         if (c.t < W) mark('r', 'ring', { inner: SK.inner / SK.r }).show(M.x, M.z, 0, SK.r, SK.r, k);
-        if (c.t >= W && !c.hit) { c.hit = true; hideAll(); M.setRate(1); M.play('idle'); strike(me); }
+        if (c.t >= W && !c.hit) { c.hit = true; hideAll(); M.setRate(1); strike(me); }
         if (c.t >= W + 0.3) end();
-      } else if (kind === 'saseum') {
+      } else if (FAN) {
         if (c.t < W) { M.heading = c.a; mark('f', 'fan', { half: SK.half }).show(M.x, M.z, c.a, SK.r, SK.r, k); }
         if (c.t >= W && !c.hit) { c.hit = true; hideAll(); strike(me); }
-        if (c.t >= W + 0.9) end();
-      } else if (kind === 'neukdae') {
+        if (c.t >= W + (kind === 'geomi' ? 0.6 : 0.9)) end();
+      } else if (DASH) {
         M.heading = c.a;
         if (c.t < W) mark('l', 'lane').show(c.x0, c.z0, c.a, SK.halfW, SK.len, Math.max(0, (c.t - (W - SK.warn)) / SK.warn) || 0.01);
         if (c.t >= W && c.t < W + SK.run) { // 쏜살같이 달려듦 (막히면 멈춤)
-          if (!c.run) { c.run = true; hideAll(); M.play('walk'); M.setRate(4); }
+          if (!c.run) { c.run = true; hideAll(); M.setRate(1); } // 달리기·헥헥은 스킬 동작이 이어서
           const s = (SK.len / SK.run) * dt;
           M.go(M.x + Math.sin(c.a) * s, M.z + Math.cos(c.a) * s);
           if (Math.floor(c.t * 20) !== Math.floor((c.t - dt) * 20)) fxAt('dust', 2, M.x, M.z, { dir: [-Math.sin(c.a), -Math.cos(c.a)], spread: 0.6 });
           if (me && !c.hit && Math.hypot(me.x - M.x, me.z - M.z) < M.bodyR + 0.6) { c.hit = true; M.hurt(SK.mul); }
         }
-        if (c.t >= W + SK.run && !c.pant) { c.pant = true; M.play('idle'); M.setRate(1); }
+        if (c.t >= W + SK.run && !c.pant) c.pant = true;
         if (c.t >= W + SK.run + SK.pant) end();
       }
     },
@@ -214,6 +268,7 @@ export function createSkill(scene, kind, M) {
         if (byMe && Math.hypot(ax - M.x, az - M.z) < SK.thornR) M.hurt(SK.thorn);
         return SK.guard;
       }
+      if (kind === 'ureong') return SK.guard;
       if (kind === 'saseum' && Math.abs(wrap(toward(ax, az) - M.heading)) > PI - SK.backArc) return SK.back;
       return 1;
     },
@@ -221,6 +276,7 @@ export function createSkill(scene, kind, M) {
     cancel() { if (cur) end(); },
     dispose() {
       M.stats.eva = eva0;
+      if (zaps) { bolt = null; zaps.update(0); zaps.update(0); } // 남은 번개 줄기 치움 (두 번: 이번 장면에 그린 것까지)
       for (const w of Object.values(marks)) for (const m of w.meshes) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); }
     },
   };

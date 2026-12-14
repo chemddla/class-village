@@ -2,24 +2,28 @@
 // 특기: 고개를 뒤로 빙 돌렸다가 부엉부엉 · 공격: 날개를 펴고 퍼덕 날아올라 앞으로 내리꽂기 (0.47초에 닿음)
 // 몸 묶음·얼굴·공통 동작은 forestkit.js
 import * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createCritter, PI, seg, smooth, wobble, lerp } from './forestkit.js';
 
 export const BUEONG_MOTIONS = {
   walk: { label: '걷기 (뒤뚱)', loop: true },
   hoot: { label: '고개 빙 · 부엉부엉', dur: 2.6 },
   attack: { label: '공격 (날아 내리꽂기)', dur: 1.5 },
-  soar: { label: '날아올라 빙빙 (한밤 급강하)', loop: true }, // 스킬: 높이는 plaza-monsters 가 정함 (monskill.js)
+  soar: { label: '날아올라 빙빙 (한밤 급강하)', loop: true },
+  air: { label: '날기 (숲 나들이)', loop: true }, // 나들이: 높이·빠르기는 게임이 setAir 로 (plaza-monsters.js)
+  perch: { label: '나무 위에 앉아 쉬기', loop: true }, // 스킬: 높이는 plaza-monsters 가 정함 (monskill.js)
 };
 
-const TOP = 0.12;
+const TOP = 0.13;
+const LEG = 0.009; // 다리 길이: 몸을 이만큼 띄우고 발은 땅에 (다리가 몸 밑으로 보이게)
 
 export function createBueong({ fxParent = null, onDone = null, outlineScale = 1 } = {}) {
-  const C = createCritter({ name: '부엉이', motions: BUEONG_MOTIONS, top: TOP, fxParent, onDone, outlineScale });
+  const C = createCritter({ name: '부엉이', motions: BUEONG_MOTIONS, top: TOP, fxParent, onDone, outlineScale, lift: 0.0025 + LEG });
   const { core, add, mat, hooks } = C;
   const BROWN = mat('#8b6a4a', 0.9);
   const DARK = mat('#5e4430', 0.9);
   const CREAM = mat('#ecdcbc', 0.95);
-  const DISC = mat('#f4e8d0', 0.95);
+  const DISC = mat('#f2c08a', 0.95); // 살구빛 얼굴판
   const BEAK = mat('#f0a43a', 0.5);
   const sph = (r, w = 18, h = 12) => new THREE.SphereGeometry(r, w, h);
 
@@ -38,29 +42,185 @@ export function createBueong({ fxParent = null, onDone = null, outlineScale = 1 
   core.add(head);
   const HEAD = { parent: head, c: [0, 0.006, 0], r: [0.038, 0.032, 0.034] };
   add(sph(1, 22, 16).scale(...HEAD.r).translate(...HEAD.c), BROWN, head, '머리');
-  const discs = [-1, 1].map((s) => ({ parent: head, c: [s * 0.0155, 0.008, 0.024], r: [0.0155, 0.016, 0.008] }));
-  for (const d of discs) add(sph(1, 18, 12).scale(...d.r).translate(...d.c), DISC, head, '얼굴판');
+  // 얼굴판: 큼직한 동그라미 둘이 가운데에서 거의 맞닿음 (부엉이 눈테)
+  // 얼굴판: 머리 겉면에 그대로 덮은 동그란 판 (앞에서 보면 딱 동그라미 · 머리에 가려지지 않음, 가운데만 살짝 볼록)
+  const LIFT = 0.0012;
+  const DISC_SHAPE = { parent: head, c: HEAD.c, r: HEAD.r.map((v) => v + LIFT) }; // 눈 그림은 판 겉면 위에
+  const discs = [-1, 1].map(() => DISC_SHAPE);
+  const onHead = (x, y, push) => {
+    const [cx, cy, cz] = HEAD.c, [rx, ry, rz] = HEAD.r;
+    const z = cz + rz * Math.sqrt(Math.max(0, 1 - ((x - cx) / rx) ** 2 - ((y - cy) / ry) ** 2));
+    const n = new THREE.Vector3((x - cx) / rx ** 2, (y - cy) / ry ** 2, (z - cz) / rz ** 2).normalize();
+    return new THREE.Vector3(x, y, z).addScaledVector(n, push);
+  };
+  for (const s of [-1, 1]) {
+    const DX = s * 0.0158, DY = 0.007, R = 0.0152, RN = 10, AN = 48, pos = [], idx = [];
+    for (let i = 0; i <= RN; i++) for (let j = 0; j < (i ? AN : 1); j++) {
+      const rho = i / RN, a = (j / AN) * PI * 2;
+      const p = onHead(DX + Math.cos(a) * R * rho, DY + Math.sin(a) * R * rho, LIFT * 0.5 + 0.0012 * (1 - rho * rho));
+      pos.push(p.x, p.y, p.z);
+    }
+    for (let j = 0; j < AN; j++) idx.push(0, 1 + j, 1 + ((j + 1) % AN));
+    for (let i = 1; i < RN; i++) for (let j = 0; j < AN; j++) {
+      const a0 = 1 + (i - 1) * AN + j, a1 = 1 + (i - 1) * AN + ((j + 1) % AN);
+      idx.push(a0, a0 + AN, a1, a1, a0 + AN, a1 + AN);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    const o = add(g, DISC, head, '얼굴판', 0);
+    o.material.polygonOffset = true; o.material.polygonOffsetFactor = -1;
+  }
   const beak = add(new THREE.ConeGeometry(0.0055, 0.014, 8).rotateX(PI * 0.62), BEAK, head, '부리');
-  beak.position.set(0, -0.002, 0.034);
+  beak.position.set(0, -0.003, 0.036);
   for (const s of [-1, 1]) {
     const tuft = add(new THREE.ConeGeometry(0.008, 0.02, 8), BROWN, head, '귀깃');
     tuft.position.set(s * 0.024, 0.036, 0.004);
     tuft.rotation.set(-0.15, 0, -s * 0.45);
   }
-  C.makeFace(HEAD, { eye: 0.026, gap: 0.0155, y: 0.009, eyeShapes: discs, mouth: 'smile', mouthY: -0.014, mouthW: 0.009, blush: [0.027, -0.006, 0.01] });
-  // 날개: 몸 옆에 접어 둠 (퍼덕일 때 벌어짐)
+  C.makeFace(HEAD, { eye: 0.05, gap: 0.0158, y: 0.007, eyeShapes: discs, mouth: 'smile', mouthY: -0.014, mouthW: 0.009 }); // 볼터치는 얼굴판에 덮여 뺌
+  // 날개: 다른 새들처럼 몸 옆구리 겉면을 따라 휘어 착 붙은 접은 날개 (어깨는 둥글고 아래·뒤로 갈수록 뾰족, 끝에 깃털 결)
+  // 몸(타원) 겉면 위 자리로 바로 잼: t 어깨(0) → 날개 끝(1), v 앞(-1) ~ 뒤(+1). 어깨를 축으로 퍼덕일 때 벌어짐
+  const BODY_C = [0, 0.042, 0], BODY_R = [0.04, 0.042, 0.037];
+  const WING_TEX = (() => {
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 256;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#6b4a30'; g.fillRect(0, 0, 128, 256); // 접은 날개 바탕: 몸보다 진한 밤색
+    g.fillStyle = '#82603f'; g.beginPath(); g.ellipse(64, 30, 72, 58, 0, 0, PI * 2); g.fill(); // 어깨 덮깃은 조금 밝게
+    g.fillStyle = '#e6cfa2'; // 덮깃의 크림 점
+    for (const [x, y] of [[38, 30], [70, 22], [96, 40], [52, 58], [84, 66]]) { g.beginPath(); g.ellipse(x, y, 5, 4, 0, 0, PI * 2); g.fill(); }
+    g.fillStyle = 'rgba(226,200,150,0.6)'; // 긴 깃의 옅은 가로 줄무늬 두 줄 (부엉이 날개깃 무늬)
+    for (const y of [140, 190]) g.fillRect(0, y, 128, 10);
+    g.strokeStyle = 'rgba(60,38,22,0.55)'; g.lineWidth = 3; // 깃 사이 결
+    for (let x = 22; x < 128; x += 28) { g.beginPath(); g.moveTo(x, 110); g.lineTo(x + 6, 256); g.stroke(); }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  })();
+  const WING = new THREE.MeshStandardMaterial({ map: WING_TEX, roughness: 0.9 });
+  const onBody = (sx, phi, y, push) => { // 몸 옆 자리 (phi: 옆에서 뒤쪽으로 돈 각도)
+    const k = Math.sqrt(Math.max(0, 1 - ((y - BODY_C[1]) / BODY_R[1]) ** 2));
+    const p = new THREE.Vector3(sx * BODY_R[0] * k * Math.cos(phi), y, -BODY_R[2] * k * Math.sin(phi));
+    const n = new THREE.Vector3(p.x / BODY_R[0] ** 2, (y - BODY_C[1]) / BODY_R[1] ** 2, p.z / BODY_R[2] ** 2).normalize();
+    return p.addScaledVector(n, push);
+  };
+  // 접은 날개: 어깨에서 발 바로 위까지 옆구리를 넓게 덮음. 앞 가장자리는 가슴 옆까지, 아래 끝은 깃 끝처럼 들쭉날쭉
+  const Y0 = 0.066, Y1 = 0.009; // 어깨 높이 · 아래 끝 높이
+  const FRONT = (t) => lerp(-0.85, -0.7, t), BACK = (t) => lerp(0.45, 0.75, t); // 앞·뒤 가장자리 (옆에서 뒤로 돈 각도)
+  const round = (t) => (t < 0.38 ? Math.sqrt(1 - ((0.38 - t) / 0.38) ** 2) : 1); // 어깨는 둥글게 모임
+  const narrow = (t) => (t < 0.55 ? 1 : 1 - 0.25 * smooth((t - 0.55) / 0.45)) * (t < 0.8 ? 1 : 0.6 + 0.4 * Math.sqrt(1 - ((t - 0.8) / 0.2) ** 2)); // 아래로 갈수록 살짝 모이고 끝은 둥글게 (U 자)
+  const half = (t) => ((BACK(t) - FRONT(t)) / 2) * round(t) * narrow(t);
+  const mid = (t) => (BACK(t) + FRONT(t)) / 2;
+  const tipY = (v) => 0.0035 * Math.abs(Math.sin((v + 1) * PI * 2.5)) * (0.4 + 0.6 * (v + 1) / 2); // 아래 끝 깃 다섯 가닥 (뒤로 갈수록 길게)
+  // 깃털처럼 말랑한 판: 찍은 점을 지나는 매끈한 윤곽(x 바깥, y 앞)을 둥글게 부풀려 뽑고, 뿌리는 두툼·끝은 얇게, 위로 살짝 불룩
+  const outline = (pts, n = 96) => new THREE.CatmullRomCurve3(pts.map(([x, y]) => new THREE.Vector3(x, y, 0)), true, 'centripetal')
+    .getPoints(n).slice(0, -1).map((v) => new THREE.Vector2(v.x, v.y));
+  const softPlate = (pts, s, warp) => {
+    let geo = new THREE.ExtrudeGeometry(new THREE.Shape(outline(pts)), { depth: 0.001, bevelEnabled: true, bevelThickness: 0.0028, bevelSize: 0.0018, bevelSegments: 4, curveSegments: 4 })
+      .translate(0, 0, -0.0005).rotateX(PI / 2);
+    geo.deleteAttribute('uv'); geo.deleteAttribute('normal');
+    geo = mergeVertices(geo);
+    geo.computeBoundingBox();
+    const bb = geo.boundingBox, pos = geo.attributes.position, uv = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) {
+      let u = (pos.getX(i) - bb.min.x) / (bb.max.x - bb.min.x);
+      if (s < 0) u = 1 - u;
+      const v = (pos.getZ(i) - bb.min.z) / (bb.max.z - bb.min.z); // 0 뒤 ~ 1 앞 (rotateX 로 윤곽의 앞(+y)이 +z 가 됨)
+      const [sy, oy] = warp(u, v);
+      pos.setY(i, pos.getY(i) * sy + oy);
+      uv[i * 2] = u; uv[i * 2 + 1] = v;
+    }
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.computeVertexNormals();
+    return geo;
+  };
+  const wingWarp = (t0, t1) => (u, v) => { const t = t0 + (t1 - t0) * u; return [(1 - 0.55 * t) * (0.65 + 0.5 * v), 0.0022 * (1 - (2 * v - 1) ** 2) - 0.004 * t * t]; };
+  // 팔: 앞 가장자리는 둥글고 넓게, 뒤 가장자리는 깃 끝처럼 물결
+  const ARM_SHAPE = [[0, 0.012], [0.012, 0.015], [0.026, 0.014], [0.035, 0.009], [0.037, -0.004], [0.035, -0.022], [0.029, -0.027], [0.023, -0.024],
+    [0.017, -0.028], [0.011, -0.025], [0.005, -0.027], [-0.002, -0.019], [-0.004, 0]];
+  // 손: 둥근 끝에 손가락처럼 갈라진 첫째날개깃 다섯 가닥
+  const HAND_SHAPE = [[-0.004, 0.009], [0.01, 0.011], [0.021, 0.009], [0.03, 0.005], [0.038, 0.0], [0.033, -0.003], [0.039, -0.007], [0.033, -0.01],
+    [0.037, -0.014], [0.03, -0.016], [0.032, -0.021], [0.024, -0.021], [0.023, -0.026], [0.016, -0.024], [0.01, -0.027], [0.004, -0.024], [-0.004, -0.023]];
+  // 편 날개 무늬 (가로 u 뿌리→끝, 세로 위가 앞 가장자리): 앞쪽은 크림 점이 박힌 덮깃, 뒤쪽 날개깃은 옅은 가로띠, 손 끝은 짙게
+  const wingTex = (hand) => {
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 64;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#6b4a30'; g.fillRect(0, 0, 128, 64);
+    g.fillStyle = '#82603f'; g.fillRect(0, 0, 128, hand ? 18 : 26); // 앞쪽 덮깃
+    g.fillStyle = '#e6cfa2';
+    for (let x = 10; x < 128; x += 22) { g.beginPath(); g.ellipse(x, hand ? 9 : 12, 4, 3, 0, 0, PI * 2); g.fill(); }
+    g.fillStyle = 'rgba(226,200,150,0.6)'; // 날개깃 가로띠 두 줄: 깃 길이를 가로지름 (앞 가장자리와 나란히, 옅게)
+    for (const y of hand ? [32, 48] : [38, 52]) g.fillRect(0, y, 128, 6);
+    g.strokeStyle = 'rgba(60,38,22,0.35)'; g.lineWidth = 2; // 깃 사이 결: 뒤쪽으로 (옅게, 띄엄띄엄)
+    for (let x = 12; x < 128; x += 24) { g.beginPath(); g.moveTo(x, hand ? 18 : 26); g.lineTo(x + (hand ? 10 : 3), 64); g.stroke(); }
+    if (hand) { const gr = g.createLinearGradient(90, 0, 128, 0); gr.addColorStop(0, 'rgba(58,38,24,0)'); gr.addColorStop(1, 'rgba(58,38,24,0.75)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 64); }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 });
+  };
+  const WS = 1.15; // 날개 크기 (부엉이는 몸에 비해 날개가 넓음)
+  const ARM_MAT = wingTex(false), HAND_MAT = wingTex(true);
   const wings = [-1, 1].map((s) => {
-    const g = new THREE.Group();
-    g.position.set(s * 0.036, 0.062, -0.002);
-    core.add(g);
-    const w = add(sph(1, 14, 10).scale(0.009, 0.03, 0.026), DARK, g, '날개');
-    w.position.set(0, -0.022, 0);
-    return g;
+    const NT = 24, NV = 14, pos = [], uv = [], idx = [];
+    const pivot = onBody(s, 0, Y0, 0);
+    for (let i = 0; i <= NT; i++) {
+      const t = i / NT;
+      for (let j = 0; j <= NV; j++) {
+        const v = (j / NV) * 2 - 1;
+        const edge = Math.min(1, (1 - Math.abs(v)) / 0.25) * Math.min(1, (1 - t) / 0.08) * Math.min(1, t / 0.08 + 0.3);
+        const p = onBody(s, mid(t) + v * half(t), lerp(Y0, Y1 + tipY(v), t), 0.0008 + 0.0032 * smooth(edge)).sub(pivot); // 가장자리는 몸에 딱, 가운데는 도톰
+        pos.push(p.x, p.y, p.z);
+        uv.push((v + 1) / 2, 1 - t);
+      }
+    }
+    for (let i = 0; i < NT; i++) for (let j = 0; j < NV; j++) {
+      const a0 = i * (NV + 1) + j, b0 = a0 + NV + 1;
+      if (s > 0) idx.push(a0, b0, a0 + 1, a0 + 1, b0, b0 + 1); else idx.push(a0, a0 + 1, b0, a0 + 1, b0 + 1, b0); // 겉면이 바깥을 보게
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const shell = add(geo, WING, core, '접은날개', 0.0012);
+    shell.position.copy(pivot);
+
+    // 편 날개: 비둘기·까치처럼 팔·손 두 마디 날개판. 넓고 둥근 부엉이 날개, 손 끝은 손가락처럼 갈라진 깃
+    const arm = new THREE.Group();
+    arm.position.set(s * 0.03, 0.062, -0.002); // 어깨: 몸 겉면 조금 안쪽 (날개를 젖혀도 뿌리가 뜨지 않게)
+    core.add(arm);
+    add(softPlate(ARM_SHAPE.map(([x, y]) => [s * x * WS, y * WS]), s, wingWarp(0, 0.5)), ARM_MAT, arm, '날개', 0.0012);
+    const hand = new THREE.Group();
+    hand.position.set(s * 0.032 * WS, 0, 0);
+    arm.add(hand);
+    add(softPlate(HAND_SHAPE.map(([x, y]) => [s * x * WS, y * WS]), s, wingWarp(0.5, 1)), HAND_MAT, hand, '날개', 0.0012);
+    // 접은 자세: 날개 끝은 뒤·아래로, 앞 가장자리는 위로 세워 옆구리에 붙임 (손은 팔 위로 겹쳐 접힘)
+    const qFold = new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.0, s * PI / 2, s * PI / 2, 'XZY'));
+    return { s, arm, hand, shell, qFold };
   });
-  for (const s of [-1, 1]) {
-    const f = add(sph(1, 10, 8).scale(0.009, 0.004, 0.011), BEAK, core, '발');
-    f.position.set(s * 0.014, 0.003, 0.02);
-  }
+  // 발: 비둘기·참새처럼 발가락이 갈라진 새 발. 부엉이답게 깃털 덮인 짧은 발목, 통통한 노란 발가락 셋 + 뒤로 하나, 끝엔 휘어진 까만 발톱
+  const TOE = mat('#f0b442', 0.55), CLAW = mat('#2e2620', 0.45);
+  const feet = [-1, 1].map((s) => {
+    const hip = new THREE.Group(); // 다리 뿌리 (날 때 여기서 발을 뒤로 접음)
+    hip.position.set(s * 0.0095, 0.0058, 0.004); // 몸 한가운데 밑 (무게 중심 아래): 몸은 다리 길이만큼 떠 있음
+    core.add(hip);
+    const f = new THREE.Group();
+    f.position.set(0, -0.003 - LEG, 0); // 발은 땅에
+    f.rotation.y = s * 0.18; // 발끝이 살짝 바깥으로
+    hip.add(f);
+    add(new THREE.CapsuleGeometry(0.0045, LEG, 4, 12).translate(0, 0.003 + LEG / 2, 0), BROWN, f, '다리'); // 깃털 덮인 통통한 다리: 발에서 몸 속까지
+    for (const [yaw, len] of [[-0.45, 0.0095], [0, 0.0115], [0.45, 0.0095], [PI, 0.005]]) {
+      const tg = new THREE.Group();
+      tg.rotation.y = yaw;
+      f.add(tg);
+      add(new THREE.CapsuleGeometry(0.0026, len, 4, 10).rotateX(PI / 2).translate(0, 0, len / 2), TOE, tg, '발가락', 0.0012);
+      const claw = add(new THREE.ConeGeometry(0.0012, 0.0032, 10).rotateX(PI / 2).translate(0, 0, 0.0016), CLAW, tg, '발톱', 0.001);
+      claw.position.set(0, -0.0004, len + 0.0018);
+      claw.rotation.x = 0.55; // 끝이 땅 쪽으로 휘어 내려감
+    }
+    return hip;
+  });
 
   hooks.lie = 0.038;
   hooks.topY = TOP;
@@ -71,8 +231,32 @@ export function createBueong({ fxParent = null, onDone = null, outlineScale = 1 
   hooks.hitFx = () => C.chips(feather, [BROWN, CREAM], core, 0.07, 5);
   hooks.dieFx = () => C.chips(feather, [BROWN, CREAM, DARK], core, 0.06, 8);
 
+  // 나들이 (게임이 setAir 로 정함): lift 땅에서 뜬 높이(몬스터 크기 기준) · move 앞으로 나는 정도 · brake 내려앉는 정도 · shake 흔들림 · down 아래로 내리꽂음
+  let lift = 0, move = 0, brake = 0, shake = 0, down = 0;
   hooks.pose = (P, { state, u, t, once }) => {
-    P.hy = 0; P.hz = 0; P.hx = 0; P.wing = 0; // 머리 돌림·갸웃·숙임 · 날개 펼침
+    P.hy = 0; P.hz = 0; P.hx = 0; P.wing = 0; P.tuck = 0; // 머리 돌림·갸웃·숙임 · 날개 펼침 · 발 접기
+    if (state === 'air') {
+      // 숲 위를 훨훨: 뜰 땐 크게 퍼덕, 앞으로 날면 몸을 숙이고 발을 뒤로 접어 미끄러지듯 (부엉이답게 가끔만 퍼덕), 내려앉을 땐 날개 활짝·발을 앞으로
+      const glide = move * (1 - brake);
+      const flap = Math.sin(u * lerp(20, 13, glide));
+      const beat = lerp(1, 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(u * 2.1)) ** 2, glide); // 날 때는 퍼덕퍼덕 몇 번 하고 쭉 미끄러짐 (부드럽게 오감)
+      P.wing = 0.7 + 0.5 * flap * beat + 0.15 * brake;
+      P.rx = 0.45 * glide - 0.35 * brake + 0.5 * down;
+      P.hx = -0.35 * glide + 0.2 * brake; // 몸을 숙여도 눈은 앞을
+      P.y = 0.004 * flap * beat;
+      P.tuck = smooth(Math.min(1, lift * 20)) * (1 - brake);
+      P.hz = shake * 0.3 * Math.sin(t * 25);
+      return true;
+    }
+    if (state === 'perch') {
+      // 나무 위에 앉아 쉼: 깃털을 부풀리고 느긋하게 두리번, 가끔 눈을 가늘게
+      P.sxz *= 1.04;
+      P.hz = Math.sin(t * 0.6) * 0.12;
+      const c = t % 9;
+      if (c > 3 && c < 4.6) P.hy = 1.1 * Math.sin(seg(c, 3, 4.6) * PI);
+      if (c > 6 && c < 7.5) P.eyes = 'closed';
+      return true;
+    }
     if (state === 'idle') {
       // 천천히 갸웃갸웃, 느릿느릿 눈 끔뻑
       P.hz = Math.sin(t * 0.8) * 0.15;
@@ -94,7 +278,11 @@ export function createBueong({ fxParent = null, onDone = null, outlineScale = 1 
       // 고개를 뒤로 빙 (거꾸로 갔다가 다시) → 부엉부엉 두 번 (몸이 들썩)
       const turn = smooth(seg(u, 0.1, 0.7)) - smooth(seg(u, 0.9, 1.4));
       P.hy = PI * 0.95 * turn;
-      for (const [a, b] of [[1.5, 1.9], [2.0, 2.4]]) if (u > a && u < b) { const k = Math.sin(seg(u, a, b) * PI); P.sy *= 1 + 0.08 * k; P.hx = -0.25 * k; P.mouth = 'o'; P.eyes = 'happy'; P.wing = 0.15 * k; }
+      for (const [a, b] of [[1.5, 1.9], [2.0, 2.4]]) if (u > a && u < b) { // 부엉: 살며시 부풀었다 가라앉음 (시작·끝이 툭 튀지 않게 sin²)
+        const k = Math.sin(seg(u, a, b) * PI) ** 2;
+        P.sy *= 1 + 0.08 * k; P.hx = -0.25 * k; P.wing = 0.1 * k; // 날개는 접은 채 살짝만 들썩
+        if (k > 0.25) { P.mouth = 'o'; P.eyes = 'happy'; }
+      }
       return true;
     }
     if (state === 'attack') {
@@ -104,7 +292,7 @@ export function createBueong({ fxParent = null, onDone = null, outlineScale = 1 
       const dive = seg(u, 0.32, 0.47);
       const land = smooth(seg(u, 0.6, 1.0));
       P.wing = (spread + 0.4 * Math.sin(u * 40) * (u < 0.47 ? 1 : 0)) * (1 - land);
-      P.y = lerp(Math.sin(rise * PI / 2) * 0.05 * (1 - dive), 0, land);
+      P.y = lerp(smooth(rise) * 0.05 * (1 - dive), 0, land); // 떠오름도 살며시 시작
       P.z = lerp(0.07 * dive * dive, 0, land);
       P.rx = u < 0.47 ? 0.7 * dive : lerp(0.7, 0, smooth(seg(u, 0.47, 0.8)));
       P.eyes = 'angry';
@@ -122,15 +310,33 @@ export function createBueong({ fxParent = null, onDone = null, outlineScale = 1 
       P.mouth = 'grit';
       return true;
     }
-    if (state === 'notice') P.wing = 0.4 * Math.sin(seg(u, 0.12, 0.6) * PI);
-    if (state === 'angry') P.wing = 0.5 * Math.abs(Math.sin(u * 12)) * (u < 0.9 ? 1 : 0);
+    if (state === 'notice') P.wing = 0.75 * Math.sin(seg(u, 0.12, 0.7) * PI) ** 2; // 깜짝! 날개를 위로 확 들었다 내림 (옆으로 쭉 뻗어 굳지 않게)
+    if (state === 'angry') { const on = smooth(seg(u, 0.1, 0.25)) * (1 - smooth(seg(u, 0.85, 1.05))); P.wing = on * (0.6 + 0.25 * Math.sin(u * 20)); } // 화남: 날개를 치켜들고 파닥파닥 (살며시 들었다 살며시 내림)
     return false;
   };
 
-  hooks.apply = (P) => {
+  const _q = new THREE.Quaternion(), _e = new THREE.Euler();
+  let openK = 0, openHold = 0; // 날개 편 정도 (0 접음 ~ 1 폄) · 편 채로 남은 시간
+  hooks.apply = (P, { dt }) => {
     head.rotation.set(P.hx, P.hy, P.hz);
-    wings.forEach((g, i) => { g.rotation.z = (i ? 1 : -1) * (1.3 * P.wing + 0.6 * P.limp); });
+    core.position.y = lift; // 나들이 높이
+    feet.forEach((f) => (f.rotation.x = 1.3 * (P.tuck ?? 0))); // 날 때는 발을 뒤로 접음
+    const spread = Math.max(0, P.wing + 0.6 * P.limp);
+    // 접고 펴기는 따로 천천히: 퍼덕이다 잠깐 날개가 내려와도(화남·급강하) 접은 날개로 깜빡 바뀌지 않게, 벌어지면 0.35초 동안은 편 채로 둠
+    if (spread > 0.12) openHold = 0.25; else openHold -= dt;
+    const want = openHold > 0 ? 1 : 0;
+    openK += (want - openK) * Math.min(1, dt * (want ? 12 : 5)); // 펼 땐 재빨리, 접을 땐 천천히 (날개를 차곡차곡 접어 넣듯)
+    const fold = 1 - smooth(openK);
+    wings.forEach(({ s, arm, hand, shell, qFold }) => {
+      _q.setFromEuler(_e.set(0, 0, s * (1.3 * spread - 0.35))); // 편 날개: 어깨에서 위아래로 퍼덕 (가만히 펴면 살짝 처짐)
+      arm.quaternion.slerpQuaternions(_q, qFold, fold);
+      hand.rotation.set(0, s * 2.6 * fold, s * -0.25 * (1 - fold)); // 접을 때 손은 팔 위로 뒤로 접히고, 펼 때 끝이 살짝 처짐
+      arm.scale.setScalar(1 - 0.3 * fold); // 접을수록 몸에 붙은 접은 날개 크기로 줄여, 바뀌는 순간이 튀지 않게
+      const shut = fold > 0.5; // 반 넘게 접히면 몸에 붙은 접은 날개로
+      shell.visible = shut; arm.visible = !shut;
+    });
   };
 
+  C.api.setAir = (h, mv = 0, br = 0, sh = 0, dn = 0) => { lift = h; move = mv; brake = br; shake = sh; down = dn; };
   return C.api;
 }

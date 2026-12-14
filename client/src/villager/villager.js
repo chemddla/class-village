@@ -11,11 +11,17 @@ import './great-actions.js'; // 대검사 대검 동작 (ACTIONS 에 더한다)
 import './cross-actions.js'; // 석궁수 석궁 동작 (ACTIONS 에 더한다)
 import './ninja-actions.js'; // 닌자 표창 던지기·닌자 뛰기 (ACTIONS 에 더한다)
 import './assassin-actions.js'; // 어쌔신 나이프 찌르기 (ACTIONS 에 더한다)
+import './hunt-actions.js'; // 사냥꾼 덫 설치 동작 (ACTIONS 에 더한다)
+import { makeTrap } from '../trap-model.js';
 import { EQUIPMENT, attachEquipment, disposeEquipment, updateEquipment, straightenWrists } from './equipment.js';
 import { resolveArmCollision } from './collision.js';
 
 const PI = Math.PI;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+// 후드 모자 껍질 캐시 (buildBody hooded): 모자 모양은 상의 겉면과 상수만으로 정해진다. 같은 몸·같은 옷이면 64×64 격자 펴기를 다시 하지 않는다
+// (매번 하면 후드티·우비 한 명 만드는 데 다른 옷의 10배: 2026-12-14 측정 PC 170ms · 태블릿 약 0.8초)
+const HOOD_SHELL = new Map();
+const floatKey = (a) => { const u = new Uint32Array(a.buffer, a.byteOffset, a.length); let h = 2166136261; for (let i = 0; i < u.length; i++) h = Math.imul(h ^ u[i], 16777619); return `${a.length}:${h >>> 0}`; };
 
 // ───────────── 머리 모양: 볼살이 아래로 처진 가로로 넓은 둥근 사각 구 ─────────────
 export const HEAD_R = 0.2;
@@ -2186,9 +2192,14 @@ function* buildBody(root, o, live, detail) {
     // 모자가 얹히는 몸 겉면을 하나의 매끈한 덩어리로 만든다: 상의 겉면 ∪ 쉬는 자세의 소매 윗부분(어깨 캡슐)을 부드럽게 합친다.
     // 모자는 이 덩어리에서 두께만큼 떠 있는 껍질(같은 거리의 면)이라 골·꺾임·건너뜀 없이 어깨 위를 타고 넘는다.
     // (실제 옷 메시를 그대로 따라가면 삼각형 면 잔물결에 선이 톱니처럼 갈라지고, 몸 중심에서 수평으로 재면 어깨 윗면을 못 따라간다)
-    const shirtR = radialSurface(shirtMesh.geometry);
+    const hoodKey = floatKey(shirtMesh.geometry.attributes.position.array);
     // 상의 겉면 반지름 격자 (각도 × 높이). 빈 칸(목 위 등)은 아래 칸 값으로 채우고, 바깥으로만 펴 잔물결·좁은 골을 지운다
-    const GT = 96, GY0 = 0.09, GDY = 0.003, GN = 61, SG = new Float32Array((GT + 1) * GN);
+    // 뒤에서 읽기만 하므로 같은 상의면 캐시해 둔 것을 함께 쓴다 (HOOD_SHELL)
+    const GT = 96, GY0 = 0.09, GDY = 0.003, GN = 61;
+    let SG = HOOD_SHELL.get(`sg:${hoodKey}`);
+    if (!SG) {
+    const shirtR = radialSurface(shirtMesh.geometry);
+    SG = new Float32Array((GT + 1) * GN);
     for (let t = 0; t <= GT; t++) {
       const th = -PI + (t / GT) * 2 * PI;
       let last = null;
@@ -2206,6 +2217,8 @@ function* buildBody(root, o, live, detail) {
         }
       }
     }
+    HOOD_SHELL.set(`sg:${hoodKey}`, SG);
+    } // !SG
     yield;
     const GG = new Float32Array(SG.length); // 높이 방향 기울기
     for (let t = 0; t <= GT; t++) for (let q = 0; q < GN; q++) GG[t * GN + q] = (SG[t * GN + Math.min(q + 1, GN - 1)] - SG[t * GN + Math.max(q - 1, 0)]) / (GDY * (q > 0 && q < GN - 1 ? 2 : 1));
@@ -2298,9 +2311,12 @@ function* buildBody(root, o, live, detail) {
       return SPAN[q] + (SPAN[q + 1] - SPAN[q]) * (f - q);
     };
     yield;
-    const NU = 64, NV = 64, W = NU + 1, hpos = [], idx = [];
+    const NU = 64, NV = 64, W = NU + 1;
+    const hoodHit = HOOD_SHELL.get(hoodKey);
+    let hpos = hoodHit ? hoodHit.hpos.slice() : [], idx = hoodHit ? hoodHit.idx : [], VJ = hoodHit?.VJ;
+    if (!hoodHit) {
     // 줄마다 v: 옆 끝선을 따라 같은 간격이 되게 (그냥 고르게 나누면 둥근 아래 끝에서 점이 2cm 넘게 벌어져 끝이 각지게 꺾인다)
-    const VJ = (() => {
+    VJ = (() => {
       const M = 1024, L = [0];
       let prev = null;
       for (let q = 0; q <= M; q++) {
@@ -2427,6 +2443,8 @@ function* buildBody(root, o, live, detail) {
       const p = j * (NU + 1) + i, q = p + NU + 1;
       idx.push(p, p + 1, q, p + 1, q + 1, q);
     }
+    HOOD_SHELL.set(hoodKey, { hpos: hpos.slice(), idx, VJ });
+    } // !hoodHit
     yield;
     const hg = new THREE.BufferGeometry();
     hg.setAttribute('position', new THREE.Float32BufferAttribute(hpos, 3));
@@ -3969,6 +3987,14 @@ export function createVillager(options = {}, { texScale = 1, hairSegs = 720, seg
     trailOnL = !!fx.trailL;
     followShoulders(rig, dt, fx.shoulderIn ?? EQUIPMENT[state.equipment]?.shoulderIn ?? 1); // 팔을 앞으로 뻗은 만큼 어깨를 안쪽으로 (두 손 쥐기 계산보다 먼저: 손은 옮긴 어깨에서 다시 뻗는다)
     updateEquipment(rig, root, fx, t, dt, state);
+    // 덫 설치: 키트에서 꺼낸 덫을 오른손에 (반쯤 접힌 채)
+    if (fx.trapHand && !rig.handTrap) {
+      rig.handTrap = makeTrap(0.045);
+      rig.handTrap.userData.set(0.75);
+      rig.handTrap.position.set(0, -0.03, 0.01);
+      rig.rightSocket.add(rig.handTrap);
+    }
+    if (rig.handTrap) rig.handTrap.visible = !!fx.trapHand;
     resolveArmCollision(rig, dt); // 팔이 몸·옷 속으로 들어가지 않게 (장비 IK까지 끝난 뒤)
     straightenWrists(rig); // 팔꿈치가 옮겨진 뒤에도 손목은 아래팔과 한 줄로
     if (rig.umbrella) placeUmbrella(rig, umbOn && UMB_ACTS.has(player.action));

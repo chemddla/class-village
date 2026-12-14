@@ -1238,14 +1238,14 @@ export function renderBuildPanel(el, { v, id, bag, money = 0, send }) {
   const st = siteStep(v, id);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const lv = buildLevel(v, id);
-  let h = `<h3>🔨 ${b.name} <small>${!st ? `Lv${lv} 완성` : lv ? `Lv${lv}` : '빈 터'}</small></h3>`;
+  let h = `<h3>${b.name} <small>${!st ? `Lv${lv} 완성` : lv ? `Lv${lv}` : '빈 터'}</small></h3>`;
   // 레벨마다 열리는 것 (✔ 열림 · ▶ 다음 레벨에 열림). 지금 시대 다섯 개만 (Lv6 부터는 Lv6~10)
   const opens = opensOf(id);
   const from = lv >= WOOD_LEVELS && opens.length > WOOD_LEVELS ? WOOD_LEVELS : 0;
   if (opens.length) h += `<ul class="build-goal">${opens.slice(from, from + WOOD_LEVELS).map((t, j) => { const i = from + j; return `<li class="${i < lv ? 'ok' : ''}">${i < lv ? '✔' : i === lv ? '▶' : '○'} Lv${i + 1} ${esc(t)}</li>`; }).join('')}</ul>`;
   if (done) h += `<p class="inv-help">지금 모습: ${esc(b.ages[lv > WOOD_LEVELS ? 1 : 0].look)}</p>`;
-  if (!st) h += `<p class="build-note">다 지었어요! 🎉 Lv${lv}이 가장 높은 레벨이에요.</p>`;
-  else if (!v.open.includes(id)) h += '<p class="build-note">이 공사는 아직 시작할 수 없어요. 선생님이 열어 주시면 지을 수 있어요.</p>';
+  if (!st) h += `<p class="build-note">다 지었어요! Lv${lv}이 가장 높은 레벨이에요.</p>`;
+  else if (!v.open.includes(id)) h += '<p class="build-note">아직 시작할 수 없는 공사예요.<br>선생님이 열어 주시면 지을 수 있어요.</p>';
   else if (!canBuild(v, id)) {
     h += `<p class="build-note">다음은 Lv${lv + 1} ${esc(b.ages[st.age - 1].look)}.<br>${esc(waitText(v, id))}</p>`;
   } else {
@@ -1256,18 +1256,18 @@ export function renderBuildPanel(el, { v, id, bag, money = 0, send }) {
       const coin = m === 'coin'; // 돈은 가방이 아니라 가진 C 에서 낸다
       const have = coin ? money : countMat(bag, m);
       const full = got >= need;
-      h += `<div class="build-mat${full ? ' full' : ''}"><div class="nm">${coin ? '💰 돈' : MATS[m].name} <small>${got} / ${need}${coin ? ' C' : ''}</small> <span class="have">${coin ? `가진 돈 ${have} C` : `가방 ${have}`}</span></div>`
+      h += `<div class="build-mat${full ? ' full' : ''}"><div class="nm">${coin ? '돈' : MATS[m].name} <small>${got} / ${need}${coin ? ' C' : ''}</small> <span class="have">${coin ? `가진 돈 ${have} C` : `가방 ${have}`}</span></div>`
         + `<div class="bar"><i style="width:${(got / need) * 100}%"></i></div>`
         + (full ? '' : `<div class="btns">${(coin ? [10, 100] : [1, 10]).map((n) => `<button type="button" data-m="${m}" data-n="${n}" ${have ? '' : 'disabled'}>${n}${coin ? ' C' : '개'}</button>`).join('')}`
           + `<button type="button" data-m="${m}" data-n="999" ${have ? '' : 'disabled'}>전부</button></div>`)
         + '</div>';
     }
-    h += '<p class="inv-help">재료를 1개 낼 때마다 경험치 ' + XP.give + '를 받아요. ' + (st.age >= 2 ? 'Lv6 부터는 깊은 숲에서 나는 재료만 써요. 판자·돌블록은 작업장에서 숲 목재·숲 돌로 다듬어요.' : '\'목재\'는 어떤 나무에서 얻은 것이든 괜찮아요.')
-      + (st.need.coin ? '<br>💰 상점이 생긴 뒤로는 공사에 돈도 필요해요. 모은 물건을 상점에 팔면 돈을 벌 수 있어요.' : '') + '</p>';
+    h += '<p class="inv-help">재료 1개를 낼 때마다 경험치 ' + XP.give + '!<br>' + (st.age >= 2 ? 'Lv6부터는 깊은 숲 재료만 써요.<br>판자·돌블록은 작업장에서 다듬어요.' : st.need.wood ? '\'목재\'는 어떤 나무에서 얻은 것이든 괜찮아요.' : '이름에 적힌 나무·돌만 낼 수 있어요.<br>참나무는 잎이 둥근 나무, 소나무는 뾰족한 나무예요.')
+      + (st.need.coin ? '<br>공사에는 돈도 들어요.<br>모은 물건을 상점에 팔아 벌어요.' : '') + '</p>';
   }
   // 작업장: 깊은 숲 재료 다듬기 (작업장 Lv1 부터, 숲 목재·숲 돌이 있으면)
   if (id === 'smithy' && lv >= 1) {
-    h += '<h4>⚒️ 숲 재료 다듬기</h4>';
+    h += '<h4>숲 재료 다듬기</h4>';
     for (const c of CRAFTED) {
       const [[src, per]] = Object.entries(MATS[c.id].from);
       const have = countMat(bag, src);
@@ -1275,18 +1275,18 @@ export function renderBuildPanel(el, { v, id, bag, money = 0, send }) {
         + `<div class="btns">${[1, 10].map((n) => `<button type="button" data-c="${c.id}" data-n="${n}" ${have >= per ? '' : 'disabled'}>${n}개</button>`).join('')}</div>`
         + '</div>';
     }
-    h += '<p class="inv-help">숲 목재(숲 참나무·전나무)와 숲 돌(이끼 돌·푸른 빛돌)은 깊은 숲에서 나무를 베고 바위를 캐서 얻어요.</p>';
+    h += '<p class="inv-help">숲 목재(숲 참나무·전나무)와 숲 돌(이끼 돌·푸른 빛돌)은<br>깊은 숲에서 베고 캐서 얻어요.</p>';
   }
   // 사육장: 지금 기르는 몬스터
   if (id === 'ranch') {
     const pets = v.ranch ?? [];
-    h += `<h4>🐾 기르는 몬스터 ${pets.length} / ${ranchMax(lv)}</h4>`
+    h += `<h4>기르는 몬스터 ${pets.length} / ${ranchMax(lv)}</h4>`
       + (pets.length ? `<p class="build-thanks">${pets.map(([k, l, who]) => `${esc(MONSTERS[k]?.name ?? k)} Lv${l} <small>${esc(who)}</small>`).join(' · ')}</p>` : '')
-      + `<p class="inv-help">작업대에서 만든 <b>나무 그물</b>을 던져 몬스터를 잡아요. 몬스터 체력이 절반보다 적을 때 던져요.<br>체력이 적을수록, 나보다 레벨이 낮을수록 잘 잡혀요.<br>`
-      + (lv ? `잡은 몬스터는 울타리 가까이에서 가방(I)을 열고 몬스터를 눌러 풀어 줘요. 지금 기를 수 있는 몬스터: ${ranchKinds(lv).map((k) => MONSTERS[k].name).join('·')}` : '사육장이 Lv1 이 되면 잡은 몬스터를 풀어 줄 수 있어요') + '</p>';
+      + `<p class="inv-help"><b>나무 그물</b>(작업대)을 던져 몬스터를 잡아요.<br>체력이 절반 아래일 때 던져요.<br>체력이 적고 레벨이 낮을수록 잘 잡혀요.<br>`
+      + (lv ? `잡은 몬스터는 울타리 옆에서 가방(I)의 몬스터를 눌러 풀어 줘요.<br>기를 수 있는 몬스터: ${ranchKinds(lv).map((k) => MONSTERS[k].name).join('·')}` : '사육장이 Lv1 이 되면 잡은 몬스터를 풀어 줄 수 있어요') + '</p>';
   }
   const thanks = Object.entries(v.thanks?.[id] ?? {}).sort((x, y) => y[1] - x[1]).slice(0, 5);
-  if (thanks.length) h += `<h4>💛 고마운 친구들</h4><p class="build-thanks">${thanks.map(([n, k]) => `${esc(n)} <small>${k}</small>`).join(' · ')}</p>`;
+  if (thanks.length) h += `<h4>고마운 친구들</h4><p class="build-thanks">${thanks.map(([n, k]) => `${esc(n)} <small>${k}</small>`).join(' · ')}</p>`;
   el.innerHTML = h;
   for (const btn of el.querySelectorAll('button[data-m]')) btn.onclick = () => send('give', [id, btn.dataset.m, Number(btn.dataset.n)]);
   for (const btn of el.querySelectorAll('button[data-c]')) btn.onclick = () => send('craft', [btn.dataset.c, Number(btn.dataset.n)]);
@@ -1313,7 +1313,7 @@ export function renderProgress(el, v) {
     let need = 0;
     let got = 0;
     for (const [m, n] of Object.entries(st?.need ?? {})) { if (m === 'coin') continue; need += n; got += Math.min(n, st.got[m] ?? 0); }
-    const note = !st ? '다 지었어요 🎉' : !v.open.includes(id) ? '아직 못 지어요' : `${stepNames(st.age, id)[st.s]} 재료 ${got}/${need}`;
+    const note = !st ? '다 지었어요' : !v.open.includes(id) ? '아직 못 지어요' : `${stepNames(st.age, id)[st.s]} 재료 ${got}/${need}`;
     const pct = st && need ? (got / need) * 100 : st ? 0 : 100;
     return `<li><div class="nm"><b>${b.name}</b> <small>${state}</small><span>${note}</span></div><div class="bar"><i style="width:${pct}%"></i></div></li>`;
   });

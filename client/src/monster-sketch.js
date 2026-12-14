@@ -1,5 +1,6 @@
 // 쪼렙 몬스터 시안 화면: 마을과 같은 툰 그림체로 하찮고 귀여운 몬스터 여러 마리를 나란히 세워 본다
 import * as THREE from 'three';
+import { fillGlowLamps } from './materials.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -36,6 +37,7 @@ import { createGeobuk, GEOBUK_MOTIONS } from './monsters/geobuk.js';
 import { createGeomi, GEOMI_MOTIONS } from './monsters/geomi.js';
 import { createManyeon, MANYEON_MOTIONS } from './monsters/manyeon.js';
 import { createAkeo, AKEO_MOTIONS } from './monsters/akeo.js';
+import { createDog, DOG_MOTIONS, COATS } from './dog.js';
 import { createMulgam, MULGAM_MOTIONS } from './monsters/mulgam.js';
 import { createUdu, UDU_MOTIONS } from './monsters/udu.js';
 import { createDaram, DARAM_MOTIONS } from './monsters/daram.js';
@@ -3871,7 +3873,7 @@ const kkakkakGame = Object.entries(KKAK_STATES).map(([name, { label, dur }]) => 
 });
 
 // ── 깊은 숲 어귀 몬스터 (monsters.html?set=forest): 게임과 같은 만드는 함수로 동작 하나씩 되풀이. 한 줄에 한 종류 ──
-const forestRow = (create, motions, special, names = ['idle', 'walk', special, 'notice', 'angry', 'attack', 'hit', 'die']) => names.map((name) => () => {
+const forestRow = (create, motions, special, names = ['idle', 'walk', special, 'notice', 'angry', 'attack', ...(motions.skill ? ['skill'] : []), 'hit', 'die']) => names.map((name) => () => {
   const M = { ...COMMON_MOTIONS, ...motions }[name];
   const K = create();
   const T = (M.dur ?? 2.5) + 0.8;
@@ -3894,7 +3896,7 @@ const forest = [
 const forestMoss = [
   ...forestRow(createIkki, IKKI_MOTIONS, 'measure'),
   ...forestRow(createGaeguri, GAEGURI_MOTIONS, 'croak'),
-  ...forestRow(createBueong, BUEONG_MOTIONS, 'hoot'),
+  ...forestRow(createBueong, BUEONG_MOTIONS, 'hoot', ['idle', 'walk', 'hoot', 'notice', 'angry', 'attack', 'soar', 'hit', 'die']), // 스킬 칸은 날아올라 빙빙
 ];
 const forestGlow = [
   ...forestRow(createBandi, BANDI_MOTIONS, 'glow'),
@@ -3921,6 +3923,9 @@ const swampBoss = [
   ...forestRow(createManyeon, MANYEON_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'howl', 'tail', 'phase', 'hit', 'die']),
   ...forestRow(createAkeo, AKEO_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'tail', 'phase', 'hit', 'die']), // 늪 던전 보스 왕악어
 ];
+// 사냥꾼 사냥개 (monsters.html?set=dog): 털색 셋 × 동작 (맨 위 줄은 늑대와 크기 비교)
+const dogRow = (coat) => forestRow((o) => createDog({ ...o, coat }), DOG_MOTIONS, null, ['idle', 'walk', 'run', 'sit', 'bite', 'hit', 'down', 'up']);
+const dogs = [...COATS.flatMap((_, i) => dogRow(i))];
 // 깊은 숲 필드보스 둘 · 숲 던전 보스 둘 (monsters.html?set=forestBoss): 게임에서는 forestboss.js 가 키운다
 const forestBoss = [
   ...forestRow(createMulgam, MULGAM_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'swing', 'spray', 'splat', 'spill', 'phase', 'hit', 'die']),
@@ -6103,34 +6108,80 @@ const SETS = {
   guguHaak: { list: guguHaak.map(pigeonLine), title: '구구·하악냥 어울림 시안', link: '?set=guguHaak', spacing: 0.9 }, // 둘이 같이 뛰노는 자리가 넓어 띄워 놓음
   jjaek: { list: jjaek.map(pigeonLine), title: '짹짹이 시안', link: '?set=jjaek', cols: 5 },
   jjaekWith: { list: jjaekWith.map(pigeonLine), title: '짹짹이 어울림 시안', link: '?set=jjaekWith', cols: 4, scale: 1.3, spacing: 1.15, rowGap: 1.25, dist: 5.2 }, // 상대가 달리고 날아다녀 작게·넓게 두 줄 (하악냥이 쫓는 원이 옆 장면에 안 들어가게) (하나씩 크게 보려면 &only=이름)
-  forest: { list: forest, title: '숲 어귀 몬스터 시안', link: '?set=forest', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 도토리 다람쥐 · 가시 고슴도치 · 버섯 지우개 (한 줄에 한 종류)
-  forestMoss: { list: forestMoss, title: '이끼 골짜기 몬스터 시안', link: '?set=forestMoss', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 이끼 나무자 · 개굴이 · 부엉이
+  dotori: { list: forestRow(createDotori, DOTORI_MOTIONS, 'nibble'), title: '도토리 다람쥐 점검 시안', link: '?set=dotori', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 깊은 숲 몬스터 하나씩 점검: Lv20 도토리 다람쥐 동작 8개를 두 줄로 크게
+  beoseot: { list: forestRow(createBeoseot, BEOSEOT_MOTIONS, 'spore'), title: '버섯 지우개 점검 시안', link: '?set=beoseot', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // Lv22 버섯 지우개
+  gosum: { list: forestRow(createGosum, GOSUM_MOTIONS, 'curl'), title: '가시 고슴도치 점검 시안', link: '?set=gosum', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 깊은 숲 몬스터 하나씩 점검: Lv21 가시 고슴도치
+  ikki: { list: forestRow(createIkki, IKKI_MOTIONS, 'measure'), title: '이끼 나무자 점검 시안', link: '?set=ikki', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // Lv26 이끼 나무자 (이끼 골짜기)
+  gaeguri: { list: forestRow(createGaeguri, GAEGURI_MOTIONS, 'croak'), title: '개굴이 점검 시안', link: '?set=gaeguri', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // Lv27 개굴이 (이끼 골짜기)
+  bueong: { list: forestRow(createBueong, BUEONG_MOTIONS, 'hoot', ['idle', 'walk', 'hoot', 'notice', 'angry', 'attack', 'soar', 'air', 'perch', 'hit', 'die']), title: '부엉이 점검 시안', link: '?set=bueong', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // Lv28 부엉이 (이끼 골짜기)
+  bandi: { list: forestRow(createBandi, BANDI_MOTIONS, 'glow', ['idle', 'walk', 'glow', 'notice', 'angry', 'attack', 'skill', 'air', 'perch', 'hit', 'die']), title: '반딧불이 점검 시안', link: '?set=bandi', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // Lv33 반딧불이 (반딧불 숲속)
+  saseum: { list: forestRow(createSaseum, SASEUM_MOTIONS, 'clack'), title: '큰 사슴벌레 점검 시안', link: '?set=saseum', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // Lv34 큰 사슴벌레 (반딧불 숲속)
+  neukdae: { list: forestRow(createNeukdae, NEUKDAE_MOTIONS, 'howl'), title: '숲 늑대 점검 시안', link: '?set=neukdae', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // Lv35 숲 늑대 (반딧불 숲속)
+  forest: { list: forest, title: '숲 어귀 몬스터 시안', link: '?set=forest', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 도토리 다람쥐 · 가시 고슴도치 · 버섯 지우개 (한 줄에 한 종류)
+  forestMoss: { list: forestMoss, title: '이끼 골짜기 몬스터 시안', link: '?set=forestMoss', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 이끼 나무자 · 개굴이 · 부엉이
+  mulgam: { list: forestRow(createMulgam, MULGAM_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'swing', 'spray', 'splat', 'spill', 'phase', 'hit', 'die']), title: '물감통 대장 점검 시안', link: '?set=mulgam', cols: 4, spacing: 1.6, rowGap: 1.9, dist: 6.5, onlyFront: true, onlySpacing: 2.0, real: 2.6 }, // 게임 속 실제 크기(forestboss.js size 2.6)로, 주민과 비교 // 깊은 숲 필드 보스
+  udu: { list: forestRow(createUdu, UDU_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'howl', 'tail', 'phase', 'hit', 'die']), title: '늑대 우두머리 점검 시안', link: '?set=udu', cols: 4, spacing: 1.6, rowGap: 1.9, dist: 6.5, onlyFront: true, onlySpacing: 2.0, real: 3.2 }, // 게임 속 실제 크기(forestboss.js size 3.2)로, 주민과 비교 // 깊은 숲 보스
   forestBoss: { list: forestBoss, title: '깊은 숲 보스 시안', link: '?set=forestBoss', cols: 11, spacing: 0.5, rowGap: 0.9, dist: 5.2, onlyFront: true, onlySpacing: 0.6 }, // 물감통 대장 · 늑대 우두머리
+  dog: { list: dogs, title: '사냥개 시안 (사냥꾼)', link: '?set=dog', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 },
+  somgeum: { list: forestRow(createSomgeum, SOMGEUM_MOTIONS, 'skate'), title: '소금쟁이 점검 시안', link: '?set=somgeum', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 갈대 어귀 Lv20
+  ureong: { list: forestRow(createUreong, UREONG_MOTIONS, 'hide'), title: '우렁이 점검 시안', link: '?set=ureong', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 갈대 어귀 Lv21
+  mulpul: { list: forestRow(createMulpul, MULPUL_MOTIONS, 'squeeze'), title: '물풀이 점검 시안', link: '?set=mulpul', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 갈대 어귀 Lv22
+  gamul: { list: forestRow(createGamul, GAMUL_MOTIONS, 'dive'), title: '가물치 점검 시안', link: '?set=gamul', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 버들 웅덩이 Lv26
+  waegari: { list: forestRow(createWaegari, WAEGARI_MOTIONS, 'fish', ['idle', 'walk', 'fish', 'notice', 'angry', 'attack', 'skill', 'air', 'perch', 'hit', 'die']), title: '왜가리 점검 시안', link: '?set=waegari', cols: 4, spacing: 0.8, rowGap: 1.2, dist: 3.8, onlyFront: true, onlySpacing: 0.7 }, // 버들 웅덩이 Lv27
   swamp: { list: swamp, title: '갈대 어귀 몬스터 시안', link: '?set=swamp', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 소금쟁이 · 우렁이 · 물풀이
   swampDeep: { list: swampDeep, title: '버들·수렁 몬스터 시안', link: '?set=swampDeep', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 6.2, onlyFront: true, onlySpacing: 0.6 }, // 가물치 · 왜가리 · 먹물 벼루 · 찌릿 장어 · 바위 거북 · 테이프 거미
   swampBoss: { list: swampBoss, title: '늪 보스 시안', link: '?set=swampBoss', cols: 11, spacing: 0.6, rowGap: 1.0, dist: 5.2, onlyFront: true, onlySpacing: 0.7 }, // 늪지기 만년필 · 왕악어
-  forestGlow: { list: forestGlow, title: '반딧불 숲속 몬스터 시안', link: '?set=forestGlow', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 반딧불이 · 큰 사슴벌레 · 숲 늑대
+  forestGlow: { list: forestGlow, title: '반딧불 숲속 몬스터 시안', link: '?set=forestGlow', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 반딧불이 · 큰 사슴벌레 · 숲 늑대
   jjaekLook: { list: jjaekLook.map(pigeonLine), title: '짹짹이 체형 시안', link: '?set=jjaekLook', cols: 2, spacing: 0.5, rowGap: 0.6, side: true, dist: 2 }, // 옆모습 크게 두 줄
 };
 const cur = SETS[SET] ? SET : 'basic';
 // 시안 목록은 몬스터마다 한 줄씩 (새 세트를 만들면 그 몬스터 줄에 넣기). 처음 여러 마리를 그려 보던 아이디어 시안은 맨 아래 '후보' 줄에
-const GROUPS = [
-  ['구구', ['gugu', 'guguWith', 'guguHaak']],
-  ['똑딱이', ['ttok', 'ttokWith']],
-  ['끄레용', ['jooljool', 'jooljoolWith']],
-  ['반쪽이', ['banjjok', 'banjjokEyes']],
-  ['하악냥', ['haak', 'haakEyes']],
-  ['깍깍이', ['kkakkak', 'kkakkakLook', 'kkakkakWith', 'kkakkakGame']],
-  ['짹짹이', ['jjaek', 'jjaekLook', 'jjaekWith']],
-  ['철필통대장', ['chul']],
-  ['애기곰', ['aegom', 'aegomPot']],
-  ['깊은 숲', ['forest', 'forestMoss', 'forestGlow', 'forestBoss']],
-  ['안개 늪', ['swamp', 'swampDeep', 'swampBoss']],
-  ['후보', ['basic', 'field', 'stationery', 'school', 'eraser', 'crayon', 'cat', 'pigeon', 'magpie', 'pilbox']],
+// 시안 목록: 사냥터 → 몬스터 → 시안. 사냥터 이름을 누르면 그 사냥터 몬스터 목록이 펼쳐진다 (지금 보는 시안의 사냥터는 처음부터 펼침)
+const HUNTS = [
+  ['들판', [
+    ['짹짹이', ['jjaek', 'jjaekLook', 'jjaekWith']],
+    ['구구', ['gugu', 'guguWith', 'guguHaak']],
+    ['똑딱이', ['ttok', 'ttokWith']],
+    ['끄레용', ['jooljool', 'jooljoolWith']],
+    ['반쪽이', ['banjjok', 'banjjokEyes']],
+    ['하악냥', ['haak', 'haakEyes']],
+    ['깍깍이', ['kkakkak', 'kkakkakLook', 'kkakkakWith', 'kkakkakGame']],
+    ['철필통대장 (필드보스)', ['chul']],
+    ['애기곰 (애기곰의 숲길 던전)', ['aegom', 'aegomPot']],
+  ]],
+  ['깊은 숲', [
+    ['도토리 다람쥐', ['dotori']],
+    ['가시 고슴도치', ['gosum']],
+    ['버섯 지우개', ['beoseot']],
+    ['이끼 나무자', ['ikki']],
+    ['개굴이', ['gaeguri']],
+    ['부엉이', ['bueong']],
+    ['반딧불이', ['bandi']],
+    ['큰 사슴벌레', ['saseum']],
+    ['숲 늑대', ['neukdae']],
+    ['늑대 우두머리', ['udu']],
+    ['물감통 대장', ['mulgam']],
+    ['숲 몬스터 묶음', ['forest', 'forestMoss', 'forestGlow', 'forestBoss']],
+  ]],
+  ['안개 늪', [
+    ['소금쟁이', ['somgeum']],
+    ['우렁이', ['ureong']],
+    ['물풀이', ['mulpul']],
+    ['가물치', ['gamul']],
+    ['왜가리', ['waegari']],
+    ['늪 몬스터 묶음', ['swamp', 'swampDeep', 'swampBoss']],
+  ]],
+  ['후보', [
+    ['옛 후보 모음', ['basic', 'field', 'stationery', 'school', 'eraser', 'crayon', 'cat', 'pigeon', 'magpie', 'pilbox']],
+  ]],
 ];
 const setLink = (k) => (k === cur ? `<b>${SETS[k].title.replace(' 시안', '')}</b>` : `<a href="${SETS[k].link}">${SETS[k].title.replace(' 시안', '')}</a>`);
 document.getElementById('title').innerHTML = `${SETS[cur].title}<span>마우스로 돌려 보기 · 휠로 확대 · 맨 오른쪽은 크기 비교용 주민</span>${
-  GROUPS.map(([name, keys]) => `<span>${name}: ${keys.map(setLink).join(' · ')}</span>`).join('')}`;
+  HUNTS.map(([hunt, mons]) => {
+    const here = mons.some(([, keys]) => keys.includes(cur));
+    return `<details class="hunt"${here ? ' open' : ''}><summary>${hunt}</summary>${
+      mons.map(([name, keys]) => `<span>${name}: ${keys.map(setLink).join(' · ')}</span>`).join('')}</details>`;
+  }).join('')}`;
 // &only=툭툭,실망: 이름이 맞는 것만 골라 한 줄로 크게, 비스듬히 옆에서 보이게
 const ONLY = new URLSearchParams(location.search).get('only')?.split(',').map((x) => x.trim()).filter(Boolean);
 const built = SETS[cur].list.map((make) => make()).filter((m) => !ONLY || ONLY.includes(m.name));
@@ -6138,6 +6189,7 @@ const COLS = ONLY ? built.length : SETS[cur].cols ?? built.length; // 한 줄에
 const ROWS = Math.ceil(built.length / COLS);
 const GRID = ROWS > 1;
 const SPACING = (ONLY && SETS[cur].onlySpacing) || (SETS[cur].spacing ?? (GRID ? 0.6 : 0.36));
+const REAL_SCALE = 1.5 * 2; // 게임 몬스터 배율(plaza-monsters·forestboss SCALE = 1.5×1.7×2)에서 캐릭터 배율 1.7(character.js)을 뺀 값 → 시안 주민 옆 실제 크기
 const MON_SCALE = SETS[cur].scale ?? (GRID ? 2.4 : 1.5); // 한 줄일 땐 주민 무릎 높이쯤
 const ROW_GAP = SETS[cur].rowGap ?? 1.1;
 const startX = -(COLS * SPACING) / 2;
@@ -6153,7 +6205,7 @@ built.forEach((m, i) => {
   const row = Math.floor(i / COLS), col = i % COLS;
   m.g.position.x = startX + col * SPACING + (GRID ? SPACING / 2 : 0);
   m.g.position.z = GRID ? (row - (ROWS - 1) / 2) * ROW_GAP : 0;
-  m.g.scale.setScalar((ONLY ? 3.2 : MON_SCALE) * (SETS[cur].sizeK ?? 1)); // sizeK: 세트마다 몸 크기 배율 (애기곰은 작게)
+  m.g.scale.setScalar(SETS[cur].real ? REAL_SCALE * SETS[cur].real : (ONLY ? 3.2 : MON_SCALE) * (SETS[cur].sizeK ?? 1)); // sizeK: 세트마다 몸 크기 배율 (애기곰은 작게) · real: 게임 속 크기 배율 그대로 (주민과 실제 크기 비교)
   if ((ONLY && !SETS[cur].onlyFront) || SETS[cur].side) m.g.rotation.y = -1.35; // 다리 움직임·몸 비율이 잘 보이게 거의 옆모습으로
   m.g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   scene.add(m.g);
@@ -6163,8 +6215,14 @@ if (built[0] && new URLSearchParams(location.search).has('top')) { // &top: 첫 
   controls.target.set(built[0].g.position.x, 0.12, 0);
   camera.position.set(controls.target.x, 1.2, 0.05);
 } else if (built[0] && new URLSearchParams(location.search).has('near')) { // &near: 첫 몬스터를 가운데 두고 옆에서
-  controls.target.set(built[0].g.position.x, 0.1, 0);
-  camera.position.set(controls.target.x, 0.14, 1);
+  const q = new URLSearchParams(location.search);
+  const ty = Number(q.get('ty') ?? 0.1); // &ty=0.3: 바라볼 높이 (키 큰 몬스터의 머리를 가까이 볼 때)
+  controls.target.set(built[0].g.position.x, ty, 0);
+  camera.position.set(controls.target.x, ty + 0.04, 1);
+  if (q.has('yaw')) { // &yaw=90&pitch=20: 몬스터 둘레 어느 쪽에서 볼지 (도). 0 앞 · 90 오른쪽 옆 · 180 뒤
+    const yw = Number(q.get('yaw')) * PI / 180, pt = Number(q.get('pitch') ?? 8) * PI / 180, d = Number(q.get('dist')) || 1;
+    camera.position.set(controls.target.x + Math.sin(yw) * Math.cos(pt) * d, ty + Math.sin(pt) * d, Math.cos(yw) * Math.cos(pt) * d);
+  }
 }
 
 // 크기 비교용 주민 (맨 오른쪽)
@@ -6209,6 +6267,8 @@ renderer.setAnimationLoop(() => {
   built.forEach((m) => syncToon(m.g, true));
   syncToon(vRoot, true);
   controls.update();
+  camera.updateMatrixWorld();
+  fillGlowLamps(camera); // 반딧불이 꽁무니 빛이 둘레를 밝힘 (materials.js GLOWS)
   renderer.render(scene, camera);
   built.forEach((m, i) => {
     tmp.set(m.g.position.x, -0.03, m.g.position.z + 0.16).project(camera);

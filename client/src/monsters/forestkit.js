@@ -15,6 +15,14 @@ export const smooth = (x) => x * x * (3 - 2 * x);
 export const outBack = (x, s = 2) => 1 + (s + 1) * Math.pow(x - 1, 3) + s * Math.pow(x - 1, 2);
 export const wobble = (u, k = 7, w = 24) => (u < 0 ? 0 : Math.exp(-k * u) * Math.cos(w * u));
 export const lerp = (a, b, k) => a + (b - a) * k;
+// 열쇠 자세 잇기: [[시각, 값], ...] 사이를 부드럽게 (스킬 동작처럼 같은 몸짓을 여러 번 되풀이할 때)
+export const keys = (u, list) => {
+  if (u <= list[0][0]) return list[0][1];
+  for (let i = 1; i < list.length; i++) if (u < list[i][0]) { const [t0, v0] = list[i - 1], [t1, v1] = list[i]; return lerp(v0, v1, smooth((u - t0) / (t1 - t0))); }
+  return list[list.length - 1][1];
+};
+// 0에서 시작해 한 번 크게 출렁이고 잦아드는 튕김 (wobble 은 1에서 시작해 첫 장면에 툭 튐)
+export const bounce = (u, k = 6, w = 26) => (u < 0 ? 0 : Math.exp(-k * u) * Math.sin(w * u));
 
 // 여러 몬스터가 똑같이 쓰는 동작 (길이는 몬스터 파일이 바꿀 수 있다)
 export const COMMON_MOTIONS = {
@@ -59,6 +67,10 @@ const MOUTH_DRAW = {
   grit: (g) => {
     g.beginPath(); g.roundRect(-8, -3.5, 16, 7, 2.5); g.fillStyle = '#ffffff'; g.fill(); stroke(g, 2.2);
     g.beginPath(); g.moveTo(-7, 0); g.lineTo(7, 0); g.moveTo(-2.7, -3.5); g.lineTo(-2.7, 3.5); g.moveTo(2.7, -3.5); g.lineTo(2.7, 3.5); stroke(g, 1.3);
+  },
+  snout: (g) => { // 동물 주둥이 입: 코 밑에서 내려온 짧은 세로줄 + 작은 ω (다람쥐)
+    g.beginPath(); g.moveTo(0, -6); g.lineTo(0, -0.5); stroke(g, 2.2);
+    g.beginPath(); g.moveTo(-6, -1.5); g.quadraticCurveTo(-3, 3, 0, -0.5); g.quadraticCurveTo(3, 3, 6, -1.5); stroke(g, 2.4);
   },
   tooth: (g) => { // 다람쥐 앞니 두 개
     g.beginPath(); g.moveTo(-6, -2); g.quadraticCurveTo(0, 2, 6, -2); stroke(g, 2.4);
@@ -140,6 +152,22 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
     decals.push(m);
     return m;
   };
+  // 겉면을 따라 휜 그림판: 넓은 그림(개구리 입처럼)도 둥근 몸에 그림처럼 딱 붙어 끝이 떠 보이지 않는다
+  // 판의 꼭짓점마다 타원 겉면 위 자리로 옮긴다 (판 귀퉁이가 몸 둘레 밖이면 둘레에 붙임: 그 자리는 그림이 없는 투명한 곳)
+  const wrapDecal = (m, shape, w, h, x, y, push = 0.0006) => {
+    const g = new THREE.PlaneGeometry(w, h, 16, 10);
+    const P = g.getAttribute('position');
+    const inv = new THREE.Matrix4().compose(m.position, m.quaternion, new THREE.Vector3(1, 1, 1)).invert();
+    const v = new THREE.Vector3();
+    for (let i = 0; i < P.count; i++) {
+      v.copy(onShape(shape, x + P.getX(i), y + P.getY(i), push).p).applyMatrix4(inv);
+      P.setXYZ(i, v.x, v.y, v.z);
+    }
+    g.computeVertexNormals();
+    m.geometry.dispose();
+    m.geometry = g;
+    return m;
+  };
   const face = { eyes: [], mouth: null };
   // eye: 눈 크기 · gap: 두 눈 사이 반 · y: 눈 높이 · mouthY · mouthW · blush: [반 간격, 높이, 너비]
   // eyeShapes: [왼눈, 오른눈] 눈만 따로 붙일 겉면 (개구리 눈알·부엉이 얼굴판처럼 눈이 다른 부품 위에 있을 때) · mouthShape: 입만 다른 겉면에
@@ -148,7 +176,8 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
     if (sclera) for (const s of [-1, 1]) decal(eyeShapes?.[s < 0 ? 0 : 1] ?? shape, eye * sclera, eye * sclera, s * gap, y, scleraTex(), '흰자', 0.0004);
     if (blush) for (const s of [-1, 1]) decal(shape, blush[2], blush[2] * 0.58, s * blush[0], blush[1], blushTex(), '볼');
     face.eyes = [-1, 1].map((s) => ({ s, kind: 'open', m: decal(eyeShapes?.[s < 0 ? 0 : 1] ?? shape, eye, eye, s * gap, y, faceTex('open', s, EYE_DRAW.open), '눈', sclera ? 0.0009 : 0.0006) }));
-    face.mouth = { kind: mouth, base: mouth, m: decal(mouthShape ?? shape, mouthW, mouthH, 0, mouthY, faceTex(mouth, 1, MOUTH_DRAW[mouth]), '입') };
+    const ms = mouthShape ?? shape;
+    face.mouth = { kind: mouth, base: mouth, m: wrapDecal(decal(ms, mouthW, mouthH, 0, mouthY, faceTex(mouth, 1, MOUTH_DRAW[mouth]), '입'), ms, mouthW, mouthH, 0, mouthY) }; // 입은 겉면을 따라 휘어 붙임
   }
 
   const sweat = add(new THREE.SphereGeometry(0.005, 12, 9).scale(0.8, 1.3, 0.8), mat('#bfe8ff', 0.2), core, '땀');
@@ -251,8 +280,31 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
   let moodT = 0;
   const fired = new Set();
   const once = (key, when) => (u >= when && !fired.has(key) ? (fired.add(key), true) : false);
+  // 동작이 바뀔 때 앞 동작의 마지막 자세에서 새 동작으로 잠깐 섞어 넘어감 (툭 끊기지 않게)
+  // 맞음·쓰러짐은 탁 맞는 맛이 살도록 아주 짧게, 나타남·번쩍임은 섞지 않음
+  let lastP = null;
+  let fromP = null;
+  let blendDur = 0.2;
+  const NO_BLEND = new Set(['show', 'flash']);
+  const PERIOD = { rx: PI * 2, ry: PI * 2, rz: PI * 2, roll: PI * 2, step: 2 }; // 돌기는 가까운 쪽으로 (여러 바퀴 구른 뒤 되감기지 않게)
+  function mixPose(P, A, k) {
+    for (const key in P) {
+      if (NO_BLEND.has(key)) continue;
+      let a = A[key];
+      const b = P[key];
+      if (typeof b === 'number' && typeof a === 'number') {
+        const per = PERIOD[key];
+        if (per) a = b + (((a - b) % per) + per * 1.5) % per - per / 2;
+        P[key] = lerp(a, b, k);
+      } else if (Array.isArray(b) && Array.isArray(a) && a.length === b.length) {
+        P[key] = b.map((v, i) => lerp(a[i], v, k));
+      }
+    }
+  }
   function play(nm) {
     if (!MOTIONS[nm] && nm !== 'gone') return;
+    fromP = lastP && state !== 'gone' && nm !== 'gone' && nm !== 'spawn' ? lastP : null;
+    blendDur = nm === 'hit' || nm === 'die' ? 0.06 : 0.2;
     state = nm;
     u = 0;
     fired.clear();
@@ -264,10 +316,16 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
   // 여러 몬스터가 똑같이 하는 동작
   function commonPose(P) {
     if (state === 'notice') {
-      if (u < 0.12) { P.sy = 1 - 0.15 * (u / 0.12); P.sxz = 1 + 0.08 * (u / 0.12); }
+      // 웅크림 → 폴짝 (늘어남은 재빨리 이어서) → 내려앉으며 찌부 출렁 (모두 앞 자세에서 이어짐)
+      if (u < 0.12) { const k = smooth(u / 0.12); P.sy = 1 - 0.15 * k; P.sxz = 1 + 0.08 * k; }
       const j = seg(u, 0.12, 0.5);
-      if (u >= 0.12 && u < 0.5) { P.y = Math.sin(j * PI) * 0.035; P.sy = 1.12 - 0.12 * j; P.sxz = 0.95; }
-      if (u >= 0.5) { const w = wobble(u - 0.5); P.sy = 1 - 0.15 * w; P.sxz = 1 + 0.08 * w; }
+      if (u >= 0.12 && u < 0.5) {
+        const k = smooth(seg(u, 0.12, 0.2));
+        P.y = Math.sin(j * PI) * 0.035;
+        P.sy = lerp(0.85, 1.12 - 0.12 * j, k);
+        P.sxz = lerp(1.08, 0.95 + 0.05 * j, k);
+      }
+      if (u >= 0.5) { const w = bounce(u - 0.5); P.sy = 1 - 0.18 * w; P.sxz = 1 + 0.09 * w; }
       const surprise = u < 0.12 ? 0 : u < 1.0 ? 1 : 1 - seg(u, 1.0, 1.3);
       P.eyeS = 1 + 0.35 * surprise;
       P.blink = 1;
@@ -277,12 +335,12 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
     } else if (state === 'angry') {
       const crouch = smooth(seg(u, 0, 0.14)) * (1 - seg(u, 0.14, 0.22));
       const puff = smooth(seg(u, 0.14, 0.3)) * (1 - smooth(seg(u, 0.85, 1.1)));
-      const shake = u > 0.14 && u < 0.85 ? 1 : 0;
+      const shake = smooth(seg(u, 0.14, 0.2)) * (1 - smooth(seg(u, 0.78, 0.85))); // 떨기는 살며시 시작해 살며시 멎음
       P.sy = 1 - 0.14 * crouch + 0.07 * puff;
       P.sxz = 1 + 0.07 * crouch + 0.05 * puff;
       P.rz = Math.sin(u * 55) * 0.05 * shake;
       P.x = Math.sin(u * 70) * 0.0025 * shake;
-      if (shake) P.y = Math.abs(Math.sin(u * PI * 4.5)) * 0.008; // 쿵쿵 구르기
+      P.y = Math.abs(Math.sin(u * PI * 4.5)) * 0.008 * shake; // 쿵쿵 구르기
       P.eyes = 'angry';
       P.blink = 1;
       P.mouth = 'grit';
@@ -303,7 +361,7 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
       // 번쩍 → 폴짝 뛰며 옆으로 쿵 → 어질어질 누워 있다가 → 펑
       if (once('fx', 0)) hooks.hitFx();
       P.flash = u < 0.15 ? 1 - u / 0.15 : 0;
-      if (u < 0.15) { const w = wobble(u, 6, 26); P.sy = 1 - 0.25 * w; P.sxz = 1 + 0.15 * w; }
+      { const w = wobble(u, 6, 26); P.sy = 1 - 0.25 * w; P.sxz = 1 + 0.15 * w; } // 찌부 출렁은 끊지 않고 저절로 잦아들게
       const j = seg(u, 0.15, 0.55);
       P.rz = (PI / 2) * smooth(j);
       P.y = Math.sin(j * PI) * 0.03 + hooks.lie * smooth(j);
@@ -343,6 +401,8 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
       if (P.mouth === face.mouth?.base) P.mouth = 'frown';
       if (state !== 'angry') P.anger = Math.max(P.anger, 0.75 * angerPulse(moodT, t));
     }
+    if (fromP && u < blendDur) mixPose(P, fromP, smooth(u / blendDur));
+    lastP = P;
     if (M && !M.loop && u >= M.dur) {
       const ended = state;
       play(ended === 'die' ? 'gone' : 'idle');
@@ -357,9 +417,10 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
     let eyeKind = P.eyes;
     if (eyeKind === 'open') eyeKind = P.blink < 0.5 ? 'closed' : P.eyeS > 1.15 ? 'wide' : 'open';
     for (const e of face.eyes) {
-      if (e.kind === eyeKind) continue;
-      e.kind = eyeKind;
-      e.m.material.map = faceTex(eyeKind, e.s, EYE_DRAW[eyeKind]);
+      const k = hooks.eyeOf ? hooks.eyeOf(e.s, eyeKind) : eyeKind; // 몬스터마다 한쪽 눈만 따로 (예: 흉터 난 눈은 늘 감음)
+      if (e.kind === k) continue;
+      e.kind = k;
+      e.m.material.map = faceTex(k, e.s, EYE_DRAW[k]);
     }
     if (face.mouth && face.mouth.kind !== P.mouth) {
       face.mouth.kind = P.mouth;

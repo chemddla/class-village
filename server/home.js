@@ -343,7 +343,7 @@ export function setupHome(room) {
     }
     upHouse(w.home);
     room.broadcast('homeSync', [w.lot, room.homes.get(w.lot).name, w.home]);
-    client.send('homeNo', `🎉 집 Lv${w.home.lv}! 집 안이 넓어졌어요`);
+    client.send('homeNo', `집 Lv${w.home.lv}! 집 안이 넓어졌어요`);
   });
   room.onMessage('homeDoor', (client, n) => {
     const p = room.state.players.get(client.sessionId);

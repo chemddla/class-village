@@ -1,10 +1,24 @@
 // 2차 전직 퀘스트 (서버): 갈래 고르기 · 포기하기 · 단계 쌓기 · 무기를 만들면 2차 직업이 됨 (데이터는 shared/world.js JOB2, 설계는 docs/2차_전직_설계.md)
 // 학생 저장 항목: j2 2차 직업 (정해지면 못 바꿈) · jq 진행 중인 갈래 · js 진행 중인 단계(1~) · jn 지금 단계에 쌓은 양
 // 화면과 주고받는 것:
-//   학생 → 서버  job2Pick: 2차 직업 id (그 갈래로 시작) · job2Quit (진행 중인 갈래 포기)
+//   학생 → 서버  job2Pick: 2차 직업 id (그 갈래로 시작) · job2Quit (진행 중인 갈래 포기) · job2Multi: 공격 한 번에 맞힌 몬스터 번호들
+//   1·2단계 세기: 몬스터 처치·피해·쓰러짐은 server/index.js 가 job2Kill · job2Hurt · job2Died 로 알려 준다 · 3단계는 작업대 제작(server/shop.js make)
 //   서버 → 학생  job2No: 못 한 까닭 · job2Step: [갈래 id, 마친 단계, 받은 경험치] (단계를 마쳤을 때)
 import { levelOf, JOB2, job2Open } from '../shared/world.js';
 import { ownList, ownText } from '../shared/shop.js';
+import { FOREST_MOBS, FOREST_BOSSES } from '../shared/forest.js';
+import { SWAMP_MOBS, SWAMP_BOSS } from '../shared/swamp.js';
+
+// 2차 전직 퀘스트가 세는 몬스터: 깊은 숲('s' 번호) · 안개 늪('n' 번호) 몬스터와 두 곳의 필드보스 (던전 'd' · 들판 · 마을 몬스터는 안 셈)
+const WILD_BOSS = new Map([...FOREST_BOSSES, SWAMP_BOSS].map((b) => [b.id, b.kind]));
+// 몬스터 번호 → 종류 (숲·늪 몬스터가 아니면 null). 종류는 화면이 보낸 것이 아니라 번호로 정한다
+export function wildKind(id) {
+  if (typeof id !== 'string') return null;
+  if (WILD_BOSS.has(id)) return WILD_BOSS.get(id);
+  const i = Number(id.slice(1));
+  if (!Number.isInteger(i) || String(i) !== id.slice(1)) return null;
+  return (id[0] === 's' ? FOREST_MOBS[i] : id[0] === 'n' ? SWAMP_MOBS[i] : null)?.kind ?? null;
+}
 
 // 지금 진행 중인 단계 데이터 (없으면 null)
 export const job2Step = (p) => (p?.jq && !p.j2 ? JOB2[p.jq]?.steps[(p.js || 1) - 1] ?? null : null);
@@ -84,11 +98,60 @@ export function giveJob2Tool(p) {
   p.own = ownText([...ownList(p.own), t]);
   return t;
 }
+// ── 단계 세기 (서버가 정한다: 화면이 알려 준 처치·피해를 숲·늪 몬스터 번호로 거른다) ──
+const chainAt = new WeakMap(); // 학생 → 이어서 세는 일(chain)에서 마지막으로 쓰러뜨린 시각 (ms)
+const diedAt = new WeakMap(); // 학생 → 마지막으로 쓰러진 시각 (ms, 보스 단계: 그 싸움 동안 쓰러졌는지)
+// 숲·늪 몬스터 하나가 쓰러짐 (그 싸움에 함께한 학생마다 부른다). 돌려줌: 마친 단계 번호 (안 마쳤으면 0)
+// f: { id 몬스터 번호, dealt 이 학생이 준 피해, taken 이 학생이 받은 피해, top 함께 싸운 사람 가운데 가장 많이 받은 피해,
+//      killer 이 학생이 마지막 한 대를 쳤나, dist 마지막 한 대를 친 자리와 몬스터 사이(m, 모르면 NaN), t0 그 싸움을 시작한 시각(ms), now }
+export function job2Kill(p, f) {
+  const st = job2Step(p);
+  const kind = wildKind(f?.id);
+  if (!st || !kind || st.by === 'make') return 0;
+  const now = f.now ?? Date.now();
+  const dealt = f.dealt > 0, hurt = f.taken > 0;
+  switch (st.by) {
+    case 'kinds': return dealt && st.kinds.includes(kind) ? job2Add(p, 'kinds') : 0;
+    case 'chain': {
+      if (!dealt) return 0;
+      const last = chainAt.get(p);
+      chainAt.set(p, now);
+      if (!(last && now - last <= st.gap * 1000)) p.jn = 0; // 끊겼으면 이 마리부터 다시 1
+      return job2Add(p, 'chain');
+    }
+    case 'nohit': return dealt ? job2Add(p, 'nohit') : 0; // 맞으면 job2Hurt 가 처음부터
+    case 'clean': return dealt && !hurt ? job2Add(p, 'clean') : 0;
+    case 'quiet': return dealt && !hurt && Number.isFinite(f.t0) && now - f.t0 <= st.sec * 1000 ? job2Add(p, 'quiet') : 0;
+    case 'tank': return hurt && f.taken >= (f.top ?? 0) ? job2Add(p, 'tank') : 0;
+    case 'boss': return kind === st.mon && (dealt || hurt) && !((diedAt.get(p) ?? 0) >= (f.t0 ?? now)) ? job2Add(p, 'boss') : 0;
+    case 'far': return f.killer && f.dist > st.min ? job2Add(p, 'far') : 0;
+    case 'near': return f.killer && f.dist <= st.max ? job2Add(p, 'near') : 0;
+    default: return 0;
+  }
+}
+// 숲·늪 몬스터에게 맞음: 안 맞고 이어 가는 일(nohit)은 처음부터
+export function job2Hurt(p, id) {
+  if (wildKind(id)) job2Reset(p, 'nohit');
+}
+// 쓰러짐: 이어 가는 일(chain · nohit)은 처음부터, 보스 단계는 이번 싸움을 놓친다
+export function job2Died(p, now = Date.now()) {
+  diedAt.set(p, now);
+  chainAt.delete(p);
+  job2Reset(p, 'chain');
+  job2Reset(p, 'nohit');
+}
+// 공격 한 번에 숲·늪 몬스터 n 마리를 맞힘 (화면이 알려 줌, multi). 돌려줌: 마친 단계 번호
+export function job2Multi(p, n) {
+  const st = job2Step(p);
+  return st?.by === 'multi' && Number.isInteger(n) && n >= st.min ? job2Add(p, 'multi') : 0;
+}
+
 // 1차 직업이 바뀜 (시험 서버 바로 전직): 2차 전직도 처음부터
 export function job2Clear(p) {
   const tool = JOB2[p.j2]?.tool;
   if (tool) p.own = ownText(ownList(p.own).filter((k) => k !== tool));
   p.j2 = '';
+  p.dg = 0; // 사냥개: 다시 사냥꾼이 되면 꺼진 채로
   p.jq = '';
   p.js = 0;
   p.jn = 0;
@@ -105,6 +168,20 @@ export function setupJob2(room) {
   room.onMessage('job2Quit', (client) => {
     const p = room.state.players.get(client.sessionId);
     if (p) job2Quit(p);
+  });
+  // job2Multi: [몬스터 번호들] 공격 한 번에 함께 맞힌 숲·늪 몬스터 (한꺼번에 맞히기 단계만 센다)
+  // 번호가 숲·늪 몬스터인 것만, 서로 다른 것만 센다. 회전베기처럼 여러 번 치는 공격이 한 번에 너무 많이 쌓이지 않게 MULTI_GAP 마다 한 번만
+  const MULTI_GAP = 600;
+  const multiAt = new WeakMap();
+  room.onMessage('job2Multi', (client, ids) => {
+    const p = room.state.players.get(client.sessionId);
+    if (!p || !Array.isArray(ids) || ids.length > 40 || job2Step(p)?.by !== 'multi') return;
+    const now = Date.now();
+    if (now - (multiAt.get(p) ?? 0) < MULTI_GAP) return;
+    const n = new Set(ids.filter((id) => wildKind(id))).size;
+    const done = job2Multi(p, n);
+    if (n >= (job2Step(p)?.min ?? Infinity) || done) multiAt.set(p, now);
+    tell(client, p, done);
   });
   return { tell };
 }

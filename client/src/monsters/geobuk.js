@@ -2,15 +2,18 @@
 // 느릿느릿 쿵쿵. 특기: 머리·다리를 쏙 넣고 바위인 척 (가끔 실눈으로 빼꼼) · 공격: 쏙 숨은 채 앞으로 쿵 들이받기 (0.47초에 닿음)
 // 몸 묶음·얼굴·공통 동작은 forestkit.js
 import * as THREE from 'three';
-import { createCritter, PI, seg, smooth, wobble, lerp } from './forestkit.js';
+import { createCritter, PI, seg, smooth, wobble, bounce, lerp } from './forestkit.js';
 
 export const GEOBUK_MOTIONS = {
   walk: { label: '걷기 (쿵쿵)', loop: true },
   rock: { label: '바위인 척', dur: 3.2 },
   attack: { label: '공격 (쿵 들이받기)', dur: 1.5 },
+  skill: { label: '스킬 (바위 구르기)', dur: 2.6 }, // 닿는 순간 1.0초 (monskill.js SKILL_HIT) → 0.65초 데굴데굴 → 멈춰서 머리·다리 꺼냄
 };
 
 const TOP = 0.11;
+const MID = 0.035; // 몸 가운데 높이 (바위 구르기 때 여기를 축으로 구른다)
+const HALF = 0.063; // 등딱지 앞뒤 반지름 (구를 때 바닥에 묻히지 않게 이만큼 띄움)
 const HEAD = { c: [0, 0, 0.006], r: [0.018, 0.016, 0.02] };
 
 // 바위 등딱지: 반구를 울퉁불퉁하게 (꼭짓점을 자리마다 정해진 만큼 밀고 당김)
@@ -105,6 +108,32 @@ export function createGeobuk({ fxParent = null, onDone = null, outlineScale = 1 
       if (once('thud', 0.47)) C.puffs(core, 0.0, 5, { size: 0.9, spread: 0.03, rise: 0.03 });
       if (u >= 0.47 && u < 0.8) { const w = wobble(u - 0.47, 7, 22); P.sy = 1 - 0.15 * w; P.sxz = 1 + 0.08 * w; }
       if (u > 1.2) { P.eyes = 'angry'; P.mouth = 'grit'; }
+      return true;
+    }
+    if (state === 'skill') {
+      // 바위 구르기: 머리·다리를 쏙 넣음 → 제자리에서 들썩들썩 힘 모으기 (뒤로 살짝 젖힘) → 1.0초에 앞으로 데굴데굴 두 바퀴 (흙먼지) → 멈춰 휘청 → 머리·다리 꺼냄
+      // 앞으로 나아가는 건 게임 쪽이 몬스터 자리를 옮긴다 (여기서는 제자리에서 구르기만)
+      const HIT = 1.0, ROLL = 0.65;
+      P.hide = smooth(seg(u, 0, 0.3)) * (1 - smooth(seg(u, HIT + ROLL + 0.45, HIT + ROLL + 0.85)));
+      const charge = smooth(seg(u, 0.3, 0.5)) * (u < HIT ? 1 : 0);
+      const wind = smooth(seg(u, 0.3, HIT - 0.1)) * (1 - smooth(seg(u, HIT - 0.05, HIT + 0.08)));
+      P.y = Math.abs(Math.sin(u * 22)) * 0.004 * charge; // 쿵쿵 들썩
+      P.rz = Math.sin(u * 37) * 0.03 * charge;
+      const r = seg(u, HIT, HIT + ROLL);
+      const roll = PI * 4 * (1 - (1 - r) * (1 - r)); // 닿는 순간 가장 빠르게 굴러 나가 점점 느려짐
+      P.rx = -0.18 * wind + (r < 1 ? roll : 0);
+      if (u >= HIT + ROLL) P.rx = 0.12 * bounce(u - HIT - ROLL, 5, 18); // 멈추며 앞뒤로 휘청
+      if (r > 0 && r < 1) {
+        // 구르는 축을 몸 가운데로: 바닥 기준 기울기를 가운데 기준으로 옮기고, 등딱지 끝이 땅에 묻히지 않게 띄움
+        const s = Math.sin(roll), c = Math.cos(roll);
+        P.y += MID * (1 - c) + (HALF - MID) * Math.abs(s);
+        P.z += -MID * s;
+      }
+      if (once('roll', HIT)) C.puffs(core, 0.0, 6, { size: 1, spread: 0.04, rise: 0.03 });
+      for (const k of [0.2, 0.4]) if (once('dust' + k, HIT + k)) C.puffs(core, 0.0, 3, { size: 0.7, spread: 0.03, rise: 0.02 });
+      if (once('stop', HIT + ROLL)) C.chips(pebble, [ROCK], shell, 0.0, 3, 0.25);
+      if (u < HIT + ROLL) P.eyes = 'angry';
+      else if (u < HIT + ROLL + 0.7) { P.eyes = 'dizzy'; P.mouth = 'wavy'; }
       return true;
     }
     if (state === 'hit') P.hide = 0.6 * Math.exp(-3 * u);

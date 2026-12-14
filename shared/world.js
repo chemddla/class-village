@@ -102,15 +102,23 @@ export const ANIM = {
   TWIN1: 110, TWIN2: 111, TWIN3: 117, TWIN_STRIKE: 112, TWIN_WHIRL: 113, TWIN_AIR: 114, TWIN_SLAM: 115, TWIN_DASH: 116, TWIN_GALE: 118, // 쌍검사(2차 전직): 기본 공격 3동작(오른손 · 왼손 · 두 칼 X자) · X자 강베기 · 두 팔 벌려 회전베기 · 점프·더블 점프·대시 공격 · 2차 액티브 X자 돌진베기
   GUARD_KNIGHT: 119, // 기사 2차 액티브 '방패 들기': 키를 누르고 있는 동안 방패를 앞에 세우고 버틴다
   CROSS_SHOT: 124, CROSS_SHOT2: 125, CROSS_RELOAD: 126, STREAM_SHOT: 127, // 석궁수: 어깨에 대고 한 발 (SHOT·SHOT2 번갈아: 이어 쏴도 새로 쏜 줄 알게) · 크랭크 장전 · 2차 액티브 '볼트 난사'
+  SET_TRAP: 154, // 사냥꾼 2차 액티브 '덫 설치': 허리 키트에서 덫을 꺼내 쪼그려 앉아 발 앞에 놓는다
   CHARGE: 121, CHARGE_SHOT: 122, CHARGE_SHOT2: 123, // 궁사 2차 액티브 '차지샷': 누르고 있는 동안 장궁에 기를 모으고(단계가 오름), 떼면 1단계·2단계로 쏜다
   BOW_SHOT2: 78, // 활쏘기 대결 연사: BOW_SHOT 과 번갈아 (같은 동작이 이어지면 새로 쏜 줄 모르므로, 내 화면·친구 화면 모두 한 발마다 화살이 나가게)
 };
 export const ANIM_MAX = Math.max(...Object.values(ANIM));
 // 손에 드는 도구 (번호로 주고받음). 맨손은 채집
-export const TOOLS = ['none', 'axe', 'rod', 'club', 'woodSword', 'bow', 'net', 'staff', 'dagger', 'shovel', 'pickaxe', 'can', 'slingshot', 'knightSword', 'twinSword', 'greatSword', 'longBow', 'crossbow', 'flameStaff', 'frostBook', 'stormBand', 'windDagger', 'shuriken', 'woodKnife']; // woodKnife: 나무 나이프(어쌔신 2차 무기) · shuriken: 나무 표창(닌자 2차 무기) · windDagger: 단도(로그 2차 무기) · stormBand: 번개 팔찌(전격술사 2차 무기, 두 손목) · frostBook: 서리 마법책(빙결술사) · flameStaff: 불꽃 스태프(화염술사) · slingshot: 새총(선물 풍선 맞히기), can: 물뿌리개, net: 잠자리채(+ 왼손 채집통), dagger: 단검, shovel: 삽, pickaxe: 곡괭이
+export const TOOLS = ['none', 'axe', 'rod', 'club', 'woodSword', 'bow', 'net', 'staff', 'dagger', 'shovel', 'pickaxe', 'can', 'slingshot', 'knightSword', 'twinSword', 'greatSword', 'longBow', 'crossbow', 'flameStaff', 'frostBook', 'stormBand', 'windDagger', 'shuriken', 'woodKnife', 'huntBow']; // woodKnife: 나무 나이프(어쌔신 2차 무기) · shuriken: 나무 표창(닌자 2차 무기) · windDagger: 단도(로그 2차 무기) · stormBand: 번개 팔찌(전격술사 2차 무기, 두 손목) · frostBook: 서리 마법책(빙결술사) · flameStaff: 불꽃 스태프(화염술사) · slingshot: 새총(선물 풍선 맞히기), can: 물뿌리개, net: 잠자리채(+ 왼손 채집통), dagger: 단검, shovel: 삽, pickaxe: 곡괭이
 // 활: 화살통에 넣고 다니는 화살 최대 개수 · 날아가는 빠르기(m/초) · 날아가는 거리(m)
 // 석궁 볼트: 화살과 따로 세는 석궁 전용 탄 (작업대에서 만든다). max 볼트통 · test 시험 명령(/cross)으로 넣어 주는 수
 export const BOLTS = { max: 60, test: 100 };
+export const DOG_NAME = { max: 10, none: '바둑이' }; // 사냥개 이름: 학생 이름처럼 10자까지 · 비우면 바둑이
+// 사냥개 패시브 상태 (플레이어 dg): 아래 3비트 = 털색 + 1 (0 = 아직 안 고름, client/src/dog.js COATS 차례) · DOG_ON 비트 = 켬
+// 2차 전직하면 꺼져 있고, 처음 켤 때 털색·이름을 고른다. 털색·이름은 스킬 창에서 언제든 바꾼다
+export const DOG_COATS = 3;
+export const DOG_ON = 8;
+export const dogCoat = (dg) => ((dg ?? 0) & 7) - 1; // -1 = 아직 안 고름
+export const dogOn = (dg) => !!((dg ?? 0) & DOG_ON) && dogCoat(dg) >= 0;
 export const ARROW = { max: 30, speed: 24, range: 20, test: 100 }; // test: 테스트 서버 궁수 전직 명령(/archer · /long)으로 넣어 주는 수 (화살통 max 를 넘는다. 쓰면 줄기만 하고, 다시 채우면 max 까지)
 // 마법 지팡이: 에너지 볼 한 발에 드는 마나 · 날아가는 빠르기(m/초) · 날아가는 거리(m)
 // 전격술사 기본 공격 '전격' (번개 팔찌): 앞쪽 가장 가까운 몬스터에게 번개를 잇고, 이어진 동안 tick 초마다 다단히트 (전기 속성)
@@ -141,22 +149,78 @@ export const BAG_MAX = 99; // 가방에 넣을 수 있는 과일 한 종류의 �
 // fossil: 화석 캐기 · gift: 풍선 선물 상자 · give: 마을 공사·꾸미기에 낸 재료 1개당
 // 꽃은 꺾어도 그대로 남아 0.5초마다 되풀이할 수 있어 경험치가 없다 (과일 줍기처럼)
 export const XP = { grab: 2, bug: 8, fish: 5, monster: 8, fossil: 10, gift: 5, give: 2 };
-// 튜토리얼 단계마다 [끝내면 받는 경험치, 그 단계를 끝낼 수 있는 레벨] (client/src/shop.js 의 TUT 와 같은 차례·길이)
-// 따라가면 Lv 20 까지 (2026-12-08): 'Lv N 되기' 단계 사이사이에 할 일을 넣고, 경험치는 다음 레벨까지의 절반 안쪽만 줘서 나머지는 사냥으로 채운다
-//   (튜토리얼 경험치만으로는 다음 'Lv N 되기' 에 닿지 않는다 · server/quest.check.js 가 검사)
+// 생활 경험치 (곤충·물고기·화석·줍기): 채집 대상마다 레벨이 있어 몬스터처럼 그 레벨만큼 준다 (2026-12-13)
+//   대상 레벨 GATHER_LV: 마을 것 1 · 화석 5 · 들판 것 10 · 깊은 숲·안개 늪 것 30 (생활도 높은 레벨 사냥터에서 해야 많이 오른다)
+//   희귀도 배수 GATHER_RARITY_XP (흔함 1 · 보통 2 · 희귀 4 · 전설 8)
+//   내 레벨이 대상보다 5 넘게 높으면 한 레벨마다 10% 씩 덜 준다 (가장 적게 10%): Lv40 이 광장 나무를 캐서 레벨업하지 못하게
+// lifeXp(kind, lv): 그 레벨 대상의 흔한 것 하나 몫. XP 의 값이 Lv1 몫이고, 레벨업 경험치(xpNeed = 레벨 × 100)를 따라 k 배 커진다
+//   곤충·물고기·화석은 k = 0.5 · 줍기는 자주 하니 k = 0.25 → 내 레벨에 맞는 곳에서 생활만 해도 사냥의 1/3~1/2 빠르기
+// 마을 공사·꾸미기에 재료를 내는 것(give)·선물 풍선(gift)은 늘 같은 값
+export const LIFE_XP_K = { grab: 0.25, bug: 0.5, fish: 0.5, fossil: 0.5 };
+export const lifeXp = (kind, lv) => Math.round(XP[kind] * Math.max(1, (xpNeed(lv) / 100) * (LIFE_XP_K[kind] ?? 0)));
+export const GATHER_LV = { village: 1, fossil: 5, field: 10, deep: 30 };
+export const GATHER_RARITY_XP = { common: 1, uncommon: 2, rare: 4, legend: 8 };
+// 채집 대상 레벨 (곤충·물고기·화석·목재·돌 데이터의 forest·swamp·where·field 로. 그 밖의 것은 마을 것)
+export function gatherLv(id) {
+  const it = GATHER_ITEMS[id];
+  if (it?.forest || it?.swamp || it?.where === 'creek') return GATHER_LV.deep;
+  if (it?.field) return GATHER_LV.field;
+  if (FOSSIL_BY_ID[id]) return GATHER_LV.fossil;
+  return GATHER_LV.village;
+}
+// kind: 'bug' · 'fish' · 'fossil' · 'grab' · id: 잡거나 캐거나 주운 것 · lv: 내 레벨
+// field: 들판(숲·늪 포함)에서 했으면 참 → 마을과 같은 곤충·물고기·목재라도 들판 레벨(GATHER_LV.field)로 친다 (Lv10~20 에도 생활할 곳이 있게)
+export function gatherXp(kind, id, lv, field = false) {
+  const t = Math.max(gatherLv(id), field ? GATHER_LV.field : 0);
+  const low = Math.max(0.1, 1 - 0.1 * Math.max(0, lv - t - 5));
+  return Math.max(1, Math.round(lifeXp(kind, t) * (GATHER_RARITY_XP[GATHER_ITEMS[id]?.rarity] ?? 1) * low));
+}
+// 튜토리얼: 처음 들어온 학생에게 마을 생활의 기초 조작만 하나씩 (모두 Lv1 에 끝낼 수 있다)
+// 단계마다 [끝내면 받는 경험치, 그 단계를 끝낼 수 있는 레벨] (client/src/shop.js 의 TUT 와 같은 차례·길이)
+// 2026-12-13 개편: 예전에는 Lv20 까지 44단계가 이어졌는데, 'Lv N 되기'·던전·필드보스 같은 성장 단계는 메인 퀘스트(MAIN_QUEST)로 옮겼다
 export const TUT_REWARDS = [
-  [20, 1], [30, 1], [20, 1], [20, 1], [20, 1], [20, 1], // 목재 · 작업장 · 도끼 · 곡괭이 · 나무 베기 · 바위 캐기
-  [40, 1], [30, 1], [30, 1], [40, 1], [60, 3], // 마을회관 · 상점 · 몽둥이 · 첫 사냥 · Lv3
-  [50, 1], [50, 1], [40, 1], [100, 4], [120, 5], [200, 5], // 파티 · 팔기 · 마을 창고 · Lv4 · Lv5 · 강타
-  [60, 1], [100, 1], [40, 1], [80, 5], [150, 5], // 다른 생활 · 오두막 · 집 들어가기 · 가방 Lv3 · 쉬움 던전
-  [200, 7], [100, 7], [250, 8], [300, 9], [300, 10], // Lv7 · 가방 Lv4 · Lv8 · Lv9 · Lv10
-  [300, 10], [200, 10], [200, 10], [400, 12], [300, 12], // 전직 · 돌 생활 도구 · 가방 Lv5 · Lv12 · 곰털 배낭
-  [450, 13], [500, 14], [500, 15], [500, 15], [300, 15], [400, 15], // Lv13 · Lv14 · Lv15 · 패시브 · 돌 무기 · 어려움 던전
-  [600, 17], [650, 18], [400, 18], [700, 19], [500, 19], [1000, 20], // Lv17 · Lv18 · 곰발톱 배낭 · Lv19 · 필드보스 · Lv20
+  [20, 1], [30, 1], [20, 1], [20, 1], [20, 1], [20, 1], // 나무 흔들기 · 작업장 · 도끼 · 곡괭이 · 나무 베기 · 바위 캐기
+  [40, 1], [30, 1], [30, 1], [40, 1], [50, 1], [40, 1], [50, 1], // 마을회관 · 상점 · 몽둥이 · 첫 사냥 · 팔기 · 마을 창고 · 퀘스트 창 열기
 ];
 export const TUT_STEPS = TUT_REWARDS.length;
 // 튜토리얼 from 단계부터 to 단계 앞까지 받는 경험치
 export const tutXp = (from, to) => TUT_REWARDS.slice(from, to).reduce((a, [x]) => a + x, 0);
+
+// 메인 퀘스트: 튜토리얼 다음, 학생이 무엇을 할지 따라가며 레벨을 올리는 큰 줄기 (client/src/shop.js 의 MAIN 과 같은 차례·길이)
+// 장(chapter)마다 열리는 레벨 lv 가 있어 쭉 이어지지 않는다: 한 장을 마치면 다음 장 레벨이 될 때까지 사냥하며 기다린다
+// need: 'job' = 1차 전직(Lv10)을 마쳐야 열림 · 'j2' = 2차 전직(Lv30)을 마쳐야 열림 (전직 퀘스트·스킬 퀘스트는 따로 있다)
+// xp: 그 장의 단계마다 끝내면 받는 경험치 (학생 저장 항목 mq = 모든 장을 이어 센 다 한 단계 수)
+// 한 장의 경험치는 다음 장까지 드는 경험치의 15~27% 쯤: 나머지는 사냥·생활·일일 퀘스트·던전으로 (quest.check.js 가 30% 를 넘지 않게 본다)
+//   Lv30 장은 2차 전직 퀘스트(4000)도 함께 받아서 장 몫을 줄였다
+export const MAIN_QUEST = [
+  { lv: 3, xp: [80, 80, 40] }, // 1장 친구와 함께: 파티 · 다른 생활 · 나무 방어구
+  { lv: 5, xp: [120, 60, 100] }, // 2장 나만의 집: 오두막 · 집 들어가기 · 가방 Lv3
+  { lv: 7, xp: [200, 150] }, // 3장 첫 던전: 쉬움 던전 · 가방 Lv4
+  { lv: 10, need: 'job', xp: [250, 250, 100] }, // 4장 새 직업으로: 돌 생활 도구 · 가방 Lv5 · 들판 방어구 세트
+  { lv: 12, xp: [350, 300] }, // 5장 곰의 숲길: 보통 던전 · 곰털 배낭
+  { lv: 15, xp: [400, 500] }, // 6장 단단한 무기: 돌 무기 · 어려움 던전
+  { lv: 18, xp: [600, 400] }, // 7장 탐험 준비: 곰발톱 배낭 · 곰 방어구 세트
+  { lv: 20, xp: [500, 600] }, // 8장 들판의 왕: 필드보스 · 매우 어려움(깊은 숲 열기)
+  { lv: 22, xp: [700, 700] }, // 9장 숲과 늪: 깊은 숲 · 안개 늪 들어가기
+  { lv: 25, xp: [1200, 1200, 800] }, // 10장 숲속 던전: 엄마곰의 굴 쉬움 · 왕악어의 연꽃 늪 보통 · 숲 방어구 세트
+  { lv: 30, need: 'j2', xp: [1000, 1000] }, // 11장 두 번째 길: 숲 필드보스(Lv30) · 엄마곰의 굴 보통
+  { lv: 35, xp: [2000, 2000, 1500] }, // 12장 더 깊이: 엄마곰의 굴 어려움 · 왕악어의 연꽃 늪 매우 어려움 · 늪 방어구 세트
+  { lv: 40, xp: [2000, 2000, 2000] }, // 13장 전설의 모험가: 숲 우두머리 · 늪 필드보스 · 엄마곰의 굴 매우 어려움
+];
+// 모든 장의 단계를 한 줄로: { ch: 장 번호(0~), xp, lv, need }
+// 메인 퀘스트 판(버전): 단계를 끼워 넣으면 올리고, 예전 판의 저장 mq 를 새 차례로 옮긴다 (server/index.js loadInto)
+// 판 1 (2026-12-13): 방어구 단계 다섯 개를 1·4·7·10·12장 끝에 넣음. MQ_INSERTS[판-1] = 예전 차례로 센, 새 단계가 들어간 자리
+export const MQ_VER = 1;
+export const MQ_INSERTS = [[2, 9, 14, 20, 24]];
+// 예전 판(ver)의 mq → 지금 판의 mq: 끼워 넣은 자리가 이미 지나간 단계 앞이면 다 한 것으로 센다 (막 끝낸 장 끝에 들어간 단계는 이제 할 차례)
+export const mqMigrate = (mq, ver = 0) => { for (let v = ver; v < MQ_VER; v++) mq += MQ_INSERTS[v].filter((at) => at < mq).length; return mq; };
+export const MAIN_STEPS = MAIN_QUEST.flatMap((c, ch) => c.xp.map((xp) => ({ ch, xp, lv: c.lv, need: c.need ?? '' })));
+// 그 단계(의 장)가 열렸나: 레벨 · 전직 조건
+export const mainOpen = (s, lv, job, j2) => !!s && lv >= s.lv && (s.need !== 'job' || !!job) && (s.need !== 'j2' || !!j2);
+// 메인 퀘스트 from 단계부터 to 단계 앞까지 받는 경험치
+export const mainXp = (from, to) => MAIN_STEPS.slice(from, to).reduce((a, s) => a + s.xp, 0);
+// 그 장의 첫 단계 번호 (한 줄로 센 차례)
+export const mainFirst = (ch) => MAIN_QUEST.slice(0, ch).reduce((a, c) => a + c.xp.length, 0);
 export const xpNeed = (lv) => lv * 100; // lv → lv+1 에 필요한 경험치 (2026-12-05 200 → 100: 학생들이 두 수업에 Lv2~4 에 머물러 전직(Lv10)이 너무 멀었다)
 // 모은 경험치 → { lv, xp: 이번 레벨에서 모은 만큼, need: 다음 레벨까지 필요한 만큼 }
 export function levelOf(total) {
@@ -216,10 +280,10 @@ export function statsOf(lv, job = '') {
   return s;
 }
 // 싸움 무기: 몽둥이는 누구나, 그 밖의 무기는 전직한 직업의 무기만 (생활 도구는 언제나). 테스트 서버(free)에서는 무기 시험을 위해 모두 풀어 둔다
-export const WEAPONS = ['club', 'woodSword', 'bow', 'staff', 'dagger', 'knightSword', 'twinSword', 'greatSword', 'longBow', 'crossbow', 'flameStaff', 'frostBook', 'stormBand', 'windDagger', 'shuriken', 'woodKnife'];
+export const WEAPONS = ['club', 'woodSword', 'bow', 'staff', 'dagger', 'knightSword', 'twinSword', 'greatSword', 'longBow', 'crossbow', 'flameStaff', 'frostBook', 'stormBand', 'windDagger', 'shuriken', 'woodKnife', 'huntBow'];
 export const canWield = (tool, job, free = false, j2 = '') => free || tool === 'club' || !WEAPONS.includes(tool) || JOBS[job]?.weapon === tool || JOB2[j2]?.tool === tool;
 // 2차 무기가 빌려 쓰는 1차 무기 동작 (휘두르기·연속 공격·맞는 범위는 그 무기 것 그대로, 세기·내구도만 2차 무기 것)
-export const WEAPON_BASE = { knightSword: 'woodSword', longBow: 'bow', flameStaff: 'staff', frostBook: 'staff', stormBand: 'staff', windDagger: 'dagger' }; // 장궁도 활 동작·화살 그대로 (사거리·세기만 JOB2.long) · 불꽃 스태프도 지팡이 동작·마법 볼 그대로 (파이어볼은 지팡이만: SKILLS.fireball.weapons)
+export const WEAPON_BASE = { knightSword: 'woodSword', longBow: 'bow', flameStaff: 'staff', frostBook: 'staff', stormBand: 'staff', windDagger: 'dagger', huntBow: 'bow' }; // 장궁도 활 동작·화살 그대로 (사거리·세기만 JOB2.long) · 불꽃 스태프도 지팡이 동작·마법 볼 그대로 (파이어볼은 지팡이만: SKILLS.fireball.weapons)
 export const swingAs = (tool) => WEAPON_BASE[tool] ?? tool;
 // 무기마다 공격력에 쓰는 스텟 (그 밖의 도구는 힘)
 export const WEAPON_STAT = { club: 'str', woodSword: 'str', axe: 'str', bow: 'dex', staff: 'int', dagger: 'luk', knightSword: 'str' };
@@ -228,7 +292,7 @@ export const WEAPON_STAT = { club: 'str', woodSword: 'str', axe: 'str', bow: 'de
 export const WEAPON_MULT = { club: 1, woodSword: 1, axe: 1, bow: 1.1, staff: 1.45, dagger: 0.6, knightSword: 0.95 }; // 목검은 조금 빠르고 전사 부스텟 덕에 1로도 모험가보다 약간 셈 · 기사 검은 방패를 든 만큼 조금 약하게
 // 능력치: 스텟 → 실제로 쓰는 값. Lv1(모두 1)이면 지금까지 쓰던 기본값 그대로. 몬스터와 싸울 때만 쓰고, 학생끼리는 기본값
 // lv·job: 방어력 계산용 (없으면 Lv1 모험가) · sk: 배운 스킬 id 목록 (패시브 효과용)
-export function abilitiesOf(s, lv = 1, job = '', sk = [], j2 = '') { // j2: 2차 직업 (화염술사 패시브처럼 속성 공격력을 더함)
+export function abilitiesOf(s, lv = 1, job = '', sk = [], j2 = '', arm = null) { // j2: 2차 직업 (화염술사 패시브처럼 속성 공격력을 더함) · arm: 입은 방어구 효과 (shared/armor.js armorBonus)
   const b = (k) => s[k] - 1;
   const attack = {};
   // 스텟 1당 +6%: 몬스터 체력(+16%)·방어력(+0.6)이 오르는 만큼 따라가서, 몇 레벨이든 같은 레벨 몬스터는 거의 같은 타수로 잡힌다
@@ -240,17 +304,17 @@ export function abilitiesOf(s, lv = 1, job = '', sk = [], j2 = '') { // j2: 2차
     passives: pas, // 배운 패시브 스킬들 (Lv 차례, 없으면 빈 목록)
     hurt: mul('hurt'), // 몬스터에게 받는 피해 배수 (방어력에 더해 곱함)
     dmg: mul('dmg'), // 몬스터에게 주는 피해 배수
-    move: mul('move'), // 걷고 달리는 빠르기 배수 (경주장·대결장에서는 쓰지 않음)
-    eva: add('eva'), // 몬스터 공격을 피하는 확률 (도적 패시브)
-    def: defenseOf(lv, job),
+    move: mul('move') * (arm?.move ?? 1), // 걷고 달리는 빠르기 배수 (경주장·대결장에서는 쓰지 않음) · 방어구 신발
+    eva: add('eva') + (arm?.eva ?? 0), // 몬스터 공격을 피하는 확률 (도적 패시브 · 방어구)
+    def: Math.round((defenseOf(lv, job) + (arm?.def ?? 0)) * 10) / 10, // 레벨 방어력 + 방어구
     // 속성마다 공격력 (무속성 빼고): 레벨·직업 몫 + 패시브 몫, ELEM_ATK_MAX 한도
     elemAtk: Object.fromEntries(Object.keys(ELEMENTS).filter((e) => e !== 'neutral')
       .map((e) => [e, Math.min(ELEM_ATK_MAX, Math.round((elemAtkOf(lv, job) + pas.reduce((a, p) => a + (p.elemAtk?.[e] ?? 0), 0) + (JOB2[j2]?.elemAtk?.[e] ?? 0)) * 1000) / 1000)])),
     // 속성마다 내성 (무속성 빼고): 레벨·직업 몫 + 패시브 몫, RESIST_MAX 한도
     resist: Object.fromEntries(Object.keys(ELEMENTS).filter((e) => e !== 'neutral')
-      .map((e) => [e, Math.min(RESIST_MAX, Math.round((resistOf(lv, job) + pas.reduce((a, p) => a + (p.resist?.[e] ?? 0), 0)) * 1000) / 1000)])),
+      .map((e) => [e, Math.min(RESIST_MAX, Math.round((resistOf(lv, job) + pas.reduce((a, p) => a + (p.resist?.[e] ?? 0), 0) + (arm?.resist?.[e] ?? 0)) * 1000) / 1000)])), // 방어구 내성도 더함
     spread: (JOBS[job] ?? JOBS['']).spread, // 피해 흔들림 범위 (dmgRoll)
-    hpMax: Math.round((100 + 3 * b('str') + b('dex') + b('int') + b('luk')) * mul('hp')), // 전사 패시브(거인의 심장)면 더 많이
+    hpMax: Math.round((100 + 3 * b('str') + b('dex') + b('int') + b('luk')) * mul('hp')) + (arm?.hp ?? 0), // 전사 패시브(거인의 심장)면 더 많이 · 방어구 몸은 더하기
     mpMax: Math.round((100 + 3 * b('int') + b('str') + b('dex') + b('luk')) * mul('mp')), // 마법사 패시브(마나의 샘)면 더 많이
     hpRegen: 2 * Math.min(2, 1 + 0.02 * b('str')),
     mpRegen: 3 * Math.min(2, 1 + 0.02 * b('int')),
@@ -291,6 +355,9 @@ export function elemMult(atk = 'neutral', def = 'neutral') {
   return 1;
 }
 // el: 몬스터 속성 (생김새에 맞춰). 어둠은 무속성 공격을 반만 받아 모든 학생에게 단단해지므로 아직 용 속성 공격이 없는 지금은 쓰지 않는다
+// DEEP_GROW: 숲·늪 가장 깊은 구역(반딧불 숲속·안개 수렁) 몬스터의 성장 비율 (MONSTERS 의 grow). 기본 체력이 커서 MON_GROW 그대로면 기본 레벨(33~35)보다
+//   다섯 레벨만 올라도 체력이 학생 공격력보다 훨씬 빨리 붙어, Lv37~40 은 한 마리에 15~18대가 들었다 (다른 곳은 9~13대). 체력(+16% → +4%)·방어력·경험치를 덜 붙여 Lv33~40 모두 11~12대 · 레벨당 8~10마리로 (2026-12-13)
+export const DEEP_GROW = { hp: 0.04, def: 0.3, xp: 0.1 };
 export const MONSTERS = {
   nalgae: { name: '날개콩', lv: 1, hp: 90, atk: 19, def: 0, eva: 0.08, crit: 0.05, xp: 20, el: 'grass' }, // 작고 말랑한 콩: 파닥여서 조금 잘 피함
   gugu: { name: '구구', lv: 1, hp: 72, atk: 17, def: 0, eva: 0.12, crit: 0.05, xp: 18, el: 'neutral' }, // 비둘기: 약하지만 푸드덕 잘 피함
@@ -300,7 +367,7 @@ export const MONSTERS = {
   kkreyong: { name: '끄레용', lv: 2, hp: 130, atk: 24, def: 6, eva: 0.02, crit: 0.05, xp: 32, el: 'water' }, // 크레파스: 종이옷 덕에 단단, 느릿느릿
   banjjok: { name: '반쪽이', lv: 3, hp: 165, atk: 29, def: 10, eva: 0, crit: 0.05, xp: 40, el: 'ground' }, // 납작한 몸통: 맷집이 가장 좋지만 피하지는 못함
   kkakkak: { name: '깍깍이', lv: 3, hp: 110, atk: 32, def: 2, eva: 0.12, crit: 0.1, xp: 33, el: 'neutral' }, // 까치 깡패: 부리가 매섭고 날쌤
-  chul: { name: '철필통대장', lv: 15, hp: 520, atk: 60, def: 10, eva: 0, crit: 0.1, xp: 300, el: 'ground' }, // 필드보스 (들판 북서쪽 끝 FIELD_BOSS 자리에 Lv20 으로): 크고 단단, 피하지는 못함
+  chul: { name: '철필통대장', lv: 15, hp: 900, atk: 60, def: 10, eva: 0, crit: 0.1, xp: 450, el: 'ground' }, // 2026-12-13 체력 520 → 900 · 경험치 300 → 450: 메인 퀘스트 8장 '들판의 왕'인데 Lv20 학생 혼자 21대면 쓰러져, 숲 필드보스(같은 레벨 학생 혼자 45~57대)에 가깝게 (같은 레벨 던전 보스 애기곰보다는 무르게) // 필드보스 (들판 북서쪽 끝 FIELD_BOSS 자리에 Lv20 으로): 크고 단단, 피하지는 못함
   aegom: { name: '애기곰', lv: 10, hp: 900, atk: 52, def: 6, eva: 0.03, crit: 0.1, xp: 220, el: 'ground' }, // 들판 던전 '애기곰의 숲길' 보스 (난이도마다 Lv10·15·20·25): 철필통대장보다 체력이 훨씬 많음
   haak: { name: '하악냥', lv: 4, hp: 125, atk: 36, def: 3, eva: 0.15, crit: 0.15, xp: 40, el: 'fire' }, // 고양이: 가장 날쌔고 할퀴기가 매서움
   // 깊은 숲 (Lv20~40, shared/forest.js FOREST_MOBS): 기본 레벨이 높아 들판 몬스터를 같은 레벨로 올린 것과 비슷한 세기
@@ -310,21 +377,21 @@ export const MONSTERS = {
   ikki: { name: '이끼 나무자', lv: 26, hp: 560, atk: 120, def: 16, eva: 0.03, crit: 0.1, xp: 220, el: 'grass' }, // 이끼 골짜기: 이끼 낀 나무 자, 몸째 휘둘러 내리침
   gaeguri: { name: '개굴이', lv: 27, hp: 500, atk: 125, def: 12, eva: 0.12, crit: 0.08, xp: 225, el: 'water' }, // 이끼 골짜기: 개구리, 폴짝 뛰어 덮침
   bueong: { name: '부엉이', lv: 28, hp: 480, atk: 135, def: 10, eva: 0.15, crit: 0.15, xp: 230, el: 'neutral' }, // 이끼 골짜기: 퍼덕 날아올라 내리꽂기, 치명타가 잦음
-  bandi: { name: '반딧불이', lv: 33, hp: 560, atk: 150, def: 14, eva: 0.18, crit: 0.1, xp: 290, el: 'electric' }, // 반딧불 숲속: 가장 잘 피함, 찌릿
-  saseum: { name: '큰 사슴벌레', lv: 34, hp: 820, atk: 150, def: 26, eva: 0, crit: 0.08, xp: 320, el: 'ground' }, // 반딧불 숲속: 가장 단단함, 집게로 집어 던짐
-  neukdae: { name: '숲 늑대', lv: 35, hp: 700, atk: 170, def: 18, eva: 0.1, crit: 0.15, xp: 320, el: 'neutral' }, // 반딧불 숲속: 둘이 함께 다님, 가장 아프게 물음
+  bandi: { name: '반딧불이', lv: 33, hp: 560, atk: 150, def: 14, eva: 0.18, crit: 0.1, xp: 290, el: 'electric', grow: DEEP_GROW }, // 반딧불 숲속: 가장 잘 피함, 찌릿
+  saseum: { name: '큰 사슴벌레', lv: 34, hp: 820, atk: 150, def: 26, eva: 0, crit: 0.08, xp: 320, el: 'ground', grow: DEEP_GROW }, // 반딧불 숲속: 가장 단단함, 집게로 집어 던짐
+  neukdae: { name: '숲 늑대', lv: 35, hp: 700, atk: 170, def: 18, eva: 0.1, crit: 0.15, xp: 320, el: 'neutral', grow: DEEP_GROW }, // 반딧불 숲속: 둘이 함께 다님, 가장 아프게 물음
   // 깊은 숲 필드보스 (shared/forest.js FOREST_BOSSES): 여럿이 함께 잡는 세기. 같은 레벨 숲 몬스터보다 체력 약 3배
   // 안개 늪 (Lv20~40, shared/swamp.js SWAMP_MOBS): 깊은 숲의 같은 자리 몬스터와 같은 세기, 물이 많아 전기 공격이 유리
   somgeum: { name: '소금쟁이', lv: 20, hp: 360, atk: 95, def: 10, eva: 0.15, crit: 0.1, xp: 150, el: 'water' }, // 갈대 어귀: 물 위를 쭉 미끄러짐, 가장 날쌤
   ureong: { name: '우렁이', lv: 21, hp: 480, atk: 90, def: 18, eva: 0.02, crit: 0.05, xp: 170, el: 'ground' }, // 갈대 어귀: 단단하고 껍데기에 쏙 숨음
-  akeo: { name: '왕악어', lv: 25, hp: 3300, atk: 135, def: 18, eva: 0.03, crit: 0.12, xp: 950, el: 'water' }, // 안개 늪 던전 '왕악어의 연꽃 늪' 보스 (난이도마다 Lv25·30·35·40): 연꽃 왕관을 쓴 악어, 데굴데굴 굴러 돌진
+  akeo: { name: '왕악어', lv: 25, hp: 2400, atk: 135, def: 18, eva: 0.03, crit: 0.12, xp: 950, el: 'water' }, // 안개 늪 던전 '왕악어의 연꽃 늪' 보스 (난이도마다 Lv25·30·35·40): 연꽃 왕관을 쓴 악어, 데굴데굴 굴러 돌진. 2026-12-13 체력 3300 → 2400: 기본 레벨이 엄마곰보다 5 낮아 같은 Lv30 에서 엄마곰(4300)보다 40% 단단했다 (메인 퀘스트 10장에 둘이 함께 나옴)
   manyeon: { name: '늪지기 만년필', lv: 40, hp: 3900, atk: 230, def: 24, eva: 0.05, crit: 0.15, xp: 2000, el: 'water' }, // 안개 늪 서쪽 끝 잉크 웅덩이의 필드보스 (shared/swamp.js SWAMP_BOSS): 늑대 우두머리와 같은 세기, 전기에 약함
   gamul: { name: '가물치', lv: 26, hp: 560, atk: 120, def: 16, eva: 0.03, crit: 0.1, xp: 220, el: 'water' }, // 버들 웅덩이: 진흙 속에 숨었다가 튀어 올라 덮침
   waegari: { name: '왜가리', lv: 27, hp: 500, atk: 125, def: 12, eva: 0.12, crit: 0.15, xp: 225, el: 'neutral' }, // 버들 웅덩이: 긴 부리로 멀리 콕, 치명타가 잦음
   meok: { name: '먹물 벼루', lv: 28, hp: 480, atk: 135, def: 10, eva: 0.08, crit: 0.08, xp: 230, el: 'water' }, // 버들 웅덩이: 벼루(학용품)에서 먹물을 쏨
-  jangeo: { name: '찌릿 장어', lv: 33, hp: 560, atk: 150, def: 14, eva: 0.18, crit: 0.1, xp: 290, el: 'electric' }, // 안개 수렁: 가장 잘 피함, 찌릿
-  geobuk: { name: '바위 거북', lv: 34, hp: 820, atk: 150, def: 26, eva: 0, crit: 0.08, xp: 320, el: 'ground' }, // 안개 수렁: 가장 단단함, 바위인 척하다 기습
-  geomi: { name: '테이프 거미', lv: 35, hp: 700, atk: 170, def: 18, eva: 0.1, crit: 0.15, xp: 320, el: 'neutral' }, // 안개 수렁: 투명 테이프(학용품) 거미, 둘이 함께 다님
+  jangeo: { name: '찌릿 장어', lv: 33, hp: 560, atk: 150, def: 14, eva: 0.18, crit: 0.1, xp: 290, el: 'electric', grow: DEEP_GROW }, // 안개 수렁: 가장 잘 피함, 찌릿
+  geobuk: { name: '바위 거북', lv: 34, hp: 820, atk: 150, def: 26, eva: 0, crit: 0.08, xp: 320, el: 'ground', grow: DEEP_GROW }, // 안개 수렁: 가장 단단함, 바위인 척하다 기습
+  geomi: { name: '테이프 거미', lv: 35, hp: 700, atk: 170, def: 18, eva: 0.1, crit: 0.15, xp: 320, el: 'neutral', grow: DEEP_GROW }, // 안개 수렁: 투명 테이프(학용품) 거미, 둘이 함께 다님
   mulpul: { name: '물풀이', lv: 22, hp: 440, atk: 100, def: 12, eva: 0.05, crit: 0.08, xp: 175, el: 'grass' }, // 갈대 어귀: 물풀 통이자 물풀, 끈적 풀을 찍 쏨
   mulgam: { name: '물감통 대장', lv: 30, hp: 2700, atk: 150, def: 20, eva: 0, crit: 0.1, xp: 1200, el: 'water' }, // 이끼 골짜기 끝 웅덩이: 물감을 뿌려 느리게 하고 웅덩이를 남김 (전기에 약함)
   udu: { name: '늑대 우두머리', lv: 40, hp: 3900, atk: 230, def: 24, eva: 0.05, crit: 0.15, xp: 2000, el: 'neutral' }, // 가장 깊은 공터: 숲에서 가장 센 필드보스, 일직선으로 달려들어 물고 늑대를 부름
@@ -344,13 +411,14 @@ export function monsterStats(kind, lv) {
   const b = MONSTERS[kind];
   const L = Math.max(1, Math.min(MON_TOP_LV, Math.round(lv ?? b.lv)));
   const g = Math.max(-0.8, L - b.lv); // 기본 레벨보다 낮아도 너무 약해지지는 않게
+  const G = b.grow ? { ...MON_GROW, ...b.grow } : MON_GROW; // 몬스터마다 따로 정한 성장 비율 (grow)
   return {
     ...b,
     lv: L,
-    hp: Math.round(b.hp * (1 + MON_GROW.hp * g)),
-    atk: Math.round(b.atk * (1 + MON_GROW.atk * g)),
-    def: Math.round((b.def + MON_GROW.def * Math.max(0, g)) * 10) / 10,
-    xp: Math.round(b.xp * (1 + MON_GROW.xp * g)),
+    hp: Math.round(b.hp * (1 + G.hp * g)),
+    atk: Math.round(b.atk * (1 + G.atk * g)),
+    def: Math.round((b.def + G.def * Math.max(0, g)) * 10) / 10,
+    xp: Math.round(b.xp * (1 + G.xp * g)),
   };
 }
 // 쓰러뜨려 얻는 경험치: 나보다 5레벨 넘게 낮은 몬스터는 한 레벨마다 15%씩 덜 준다 (가장 적게 20%)
@@ -388,64 +456,64 @@ export const SKILLS = {
     pierce: 1, // 활 강타: 화살이 이만큼 꿰뚫고 지나가 다음 대상까지 맞는다
     meditate: 2, // 지팡이 강타(명상): 마나는 들지 않고, 모으는 동안 마나가 차는 빠르기가 이만큼 배가 된다
     meditateMax: 5, meditateRamp: 4, // 오래 모을수록 빨라져, meditateRamp 초를 넘기면 meditateMax 배
-    desc: '몽둥이를 온몸으로 크게 휘둘러 세게 쳐요. 다른 공격을 하는 중에도 바로 쓸 수 있어요. 전직하면 그 직업에 맞는 스킬(강베기·관통 화살·명상·올려베기)로 바뀌어요' }, // 직업마다 바뀐 모습은 STRIKE_JOBS · skillOf // 목검·단검·활·지팡이 동작은 테스트 서버(모든 무기를 쥘 수 있음)에서만 쓰인다
-  // 직업 액티브: 그 직업으로 lv 가 되면 저절로 배운다 (퀘스트 없음, knowsSkill)
+    desc: '몽둥이를 크게 휘둘러 세게 쳐요. 다른 공격 중에도 바로 쓸 수 있어요. 전직하면 직업 스킬로 바뀌어요' }, // 직업마다 바뀐 모습은 STRIKE_JOBS · skillOf // 목검·단검·활·지팡이 동작은 테스트 서버(모든 무기를 쥘 수 있음)에서만 쓰인다
+  // 직업 액티브: 그 직업으로 lv(20) 가 되면 2단계 스킬 퀘스트가 열리고, 깨야 배운다 (ACTIVE_QUEST)
   // 회전베기: 세 바퀴 도는 동안 둘레 radius m 안을 hits 번 벤다 (한 번에 power 배). 다 맞으면 강타(2.2배)보다 조금 센 3.75배 + 여럿을 한꺼번에
   whirl: { name: '회전베기', icon: '🌀', type: 'active', job: 'warrior', lv: 20, mp: 30, cool: 8, power: 0.75, hits: 5, radius: 2.0, key: 'S',
     weapons: { woodSword: ANIM.WHIRL },
-    desc: '한손검을 쭉 뻗고 팽이처럼 빙글빙글 세 바퀴 돌며 둘레의 몬스터를 다섯 번 베어요. 도는 동안 방향키로 천천히 움직일 수 있어요. 전사 Lv 20이 되면 저절로 배워요' },
+    desc: '빙글빙글 세 바퀴 돌며 둘레의 몬스터를 다섯 번 베어요. 도는 동안 천천히 움직일 수 있어요' },
   // 연사: 0.8초 동안 화살 hits 발을 잇달아 쏜다 (한 발에 끝까지 당긴 화살의 power 배, 화살도 hits 개 든다)
   //   다 맞으면 2.55배: 활 강타(2.2배, 1초 모아 쏨)보다 조금 세고 빠르지만, 멀리서 안전한 궁수라 회전베기(3.75배)보다는 약하게
   volley: { name: '연사', icon: '🎯', type: 'active', job: 'archer', lv: 20, mp: 25, cool: 6, power: 0.85, hits: 3, key: 'S',
     weapons: { bow: ANIM.VOLLEY },
-    desc: '활을 겨눈 채 시위를 빠르게 세 번 당겼다 놓아 화살 세 발을 잇달아 쏴요. 쏘는 동안 방향키로 겨눈 쪽을 조금씩 돌릴 수 있어요. 화살이 3개 있어야 해요. 궁수 Lv 20이 되면 저절로 배워요' },
+    desc: '화살 세 발을 빠르게 잇달아 쏴요. 화살이 3개 있어야 해요' },
   // 파이어볼: 불 속성 화염 구체. 몬스터에 닿거나 막히면 radius m 둘레가 화염 폭발한다
   //   맞은 몬스터는 power 배 · 둘레의 다른 몬스터는 splash 배 (지팡이 공격력 기준, 마법 볼 한 발 = 1배)
   //   불에 약한 풀·얼음 몬스터는 2배, 불에 강한 물 몬스터는 반만 (elemMult)
   fireball: { name: '파이어볼', icon: '☄️', type: 'active', job: 'mage', lv: 20, mp: 30, cool: 7, power: 1.8, splash: 0.9, radius: 2.5, el: 'fire', key: 'S',
     weapons: { staff: ANIM.FIREBALL },
-    desc: '지팡이 끝에 화염 구체를 모아 날려요. 몬스터에 맞으면 둘레 2.5m가 화염 폭발해요. 불 속성이라 풀·얼음 몬스터에게는 2배, 물 몬스터에게는 반만 아파요. 마법사 Lv 20이 되면 저절로 배워요' },
+    desc: '불덩이를 날려 맞은 자리 둘레를 함께 터뜨려요. 풀·얼음 몬스터에게 강하고, 물 몬스터에게 약해요' },
   // 질풍베기: 보는 쪽으로 dist m 를 단숨에 내달리며(몬스터는 뚫고 지나간다) 지나온 길 옆 width m 안의 몬스터를 모두 한 번에 power 배로 벤다
   //   한 마리만 맞혀도 강타(2.2배)보다 세고, 줄지어 선 몬스터를 한꺼번에 베며 몬스터 무리를 빠져나가는 데도 쓴다
   gale: { name: '질풍베기', icon: '⚡', type: 'active', job: 'thief', lv: 20, mp: 25, cool: 6, power: 3.0, dist: 4.5, width: 0.8, key: 'S',
     weapons: { dagger: ANIM.GALE },
-    desc: '몸을 낮추고 바람처럼 앞으로 4.5m를 단숨에 내달리며 단검으로 베어요. 몬스터를 뚫고 지나가며 지나온 길의 몬스터를 모두 3배로 베어요. 나무·바위·벽은 뚫지 못해요. 도적 Lv 20이 되면 저절로 배워요' },
+    desc: '앞으로 단숨에 내달리며 지나가는 길의 몬스터를 모두 베어요' },
   // 2차 직업 액티브: j2 로 2차 전직하면 저절로 배운다 (퀘스트 없음, knowsSkill). lv 는 2차 전직 레벨(JOB2_LEVEL)과 같게
   // 대검 찌르기: 기를 모았다가 앞으로 뛰어들며 찔러, 앞으로 reach m · 좌우 width m 안의 몬스터를 모두 한 번에 power 배로 꿰뚫는다
   //   (대검 기본 공격은 넓은 부채꼴, 이것은 멀리 한 줄. 세기는 목검 기준: 대검 한 대 배수 2.1 은 붙지 않는다 · client/src/great.js)
   greatThrust: { name: '대검 찌르기', icon: '🗡️', type: 'active', job: 'warrior', j2: 'great', lv: 30, mp: 35, cool: 9, power: 4.0,
     reach: 3.2, width: 0.7, key: 'D',
     weapons: { greatSword: ANIM.GREAT_THRUST },
-    desc: '대검을 왼 허리로 끌어와 기를 모았다가, 앞으로 뛰어들며 곧게 찔러요. 앞쪽 한 줄로 늘어선 몬스터를 모두 꿰뚫어 4배로 찔러요. 기를 모으는 동안 방향키로 찌를 쪽을 맞출 수 있어요. 대검사로 2차 전직하면 저절로 배워요' },
+    desc: '기를 모았다가 앞으로 뛰어들며 찔러, 한 줄로 선 몬스터를 모두 꿰뚫어요' },
   // X자 돌진베기: 질풍베기처럼 보는 쪽으로 dist m 를 단숨에 내달리며(몬스터는 뚫고 지나간다) 두 칼을 X 자로 엇갈려 벤다.
   //   지나온 길 옆 width m 안의 몬스터를 오른칼 · 왼칼 두 번(hits) 한 번에 power 배씩 (합 4배: 대검 찌르기와 같게, 몰아치기도 두 번 쌓인다)
   twinGale: { name: '돌진베기', icon: '❌', type: 'active', job: 'warrior', j2: 'dual', lv: 30, mp: 35, cool: 8, power: 2.0, hits: 2,
     dist: 4.5, width: 0.9, key: 'D',
     weapons: { twinSword: ANIM.TWIN_GALE },
-    desc: '두 칼을 X 자로 엇갈려 들고 앞으로 4.5m를 단숨에 내달리며 베어요. 몬스터를 뚫고 지나가며 지나온 길의 몬스터를 모두 두 번(2배씩) 베어요. 나무·바위·벽은 뚫지 못해요. 쌍검사로 2차 전직하면 저절로 배워요' },
+    desc: '앞으로 단숨에 내달리며 지나가는 길의 몬스터를 X 자로 두 번 베어요' },
   // 방패 들기: 키를 누르고 있는 동안 방패를 세운 채 버틴다 (못 움직임). 그동안 맞으면 어느 쪽에서 오든 take 만큼만 아프고, 막아 낸 피해 1 마다 blockMp 마나가 든다
   //   (마나가 모자라면 방패가 풀려 그대로 맞는다). 드는 동안은 마나가 저절로 차지 않는다
   //   누른 지 parry 초 안에 맞으면 패링: 피해 없이 공격을 튕겨 내고, 때린 몬스터는 공격이 끊겨 stun 초 동안 멈춘다 (서버가 1초까지만 전함)
   guard: { name: '방패 들기', icon: '🛡️', type: 'active', job: 'warrior', j2: 'knight', lv: 30, mp: 0, cool: 1.5, take: 0.2, blockMp: 0.5, parry: 0.25, stun: 1, key: 'D',
     weapons: { knightSword: ANIM.GUARD_KNIGHT },
-    desc: '키를 누르고 있는 동안 방패를 세워 막아요. 막으면 피해를 20%만 받고, 막아 낸 피해의 절반만큼 마나가 들어요. 막는 동안은 마나가 차지 않아요. 맞기 바로 전에 누르면 패링! 공격을 튕겨 내 아프지 않고, 때린 몬스터는 공격이 끊겨 잠깐 멈춰요. 기사로 2차 전직하면 저절로 배워요' },
+    desc: '누르는 동안 방패로 막아 덜 아파요 (마나가 들어요). 맞기 바로 전에 누르면 공격을 튕겨 내요 (패링)' },
   // 차지샷: 키를 누르고 있는 동안 기를 모은다. stages[n].at 초를 넘기면 그 단계 (1단계 = 끝까지 당긴 보통 자세, 2단계 = 엉덩이를 더 빼고 더 깊이 앉아 더 세게 당김)
   //   떼면 그 단계로 쏜다 (1단계 전에 떼면 1단계가 될 때 쏜다). power 한 발 배수 · pierce 꿰뚫고 더 맞히는 몬스터 수 · 화살 1개
   charge: { name: '차지샷', icon: '💫', type: 'active', job: 'archer', j2: 'long', lv: 30, mp: 30, cool: 7, key: 'F',
     stages: [{ at: 0.9, power: 2.2, pierce: 1 }, { at: 2.0, power: 3.6, pierce: 3 }],
     weapons: { longBow: ANIM.CHARGE },
-    desc: '키를 누르고 있는 동안 장궁에 기를 모았다가 떼면 쏴요. 끝까지 당기면 1단계(2.2배, 하나를 꿰뚫음), 더 버티면 엉덩이를 빼고 깊이 앉아 시위를 더 세게 당긴 2단계(3.6배, 셋을 꿰뚫음)가 돼요. 모으는 동안 방향키로 겨눌 쪽을 돌릴 수 있어요. 화살 1개가 들어요. 궁사로 2차 전직하면 저절로 배워요' },
+    desc: '누르고 있다가 떼면 쏴요. 오래 모을수록 세지고 더 많이 꿰뚫어요' },
   // 플레임볼: 파이어볼보다 큰 화염 구체를 날려, 닿은 자리 둘레 radius m 를 화염 폭발 (곧바로 닿은 몬스터 power 배 · 둘레 splash 배)
   //   불 속성이라 화상도 건다 (패시브 불꽃 마력). 불꽃 스태프로만 · size: 날아가는 구체 크기 (파이어볼 1.5)
   // (임시 2026-12-11: 시험하려고 마나 0 · 쿨타임 0. 원래 mp: 45, cool: 10)
   flameball: { name: '플레임볼', icon: '🔥', type: 'active', job: 'mage', j2: 'flame', lv: 30, mp: 45, cool: 10, power: 2.4, splash: 1.5, radius: 4.5, size: 2.6, el: 'fire', key: 'D',
     weapons: { flameStaff: ANIM.FLAMEBALL },
-    desc: '불꽃 스태프 끝에 큰 화염 구체를 모아 날려요. 닿으면 둘레 4.5m가 크게 화염 폭발해요 (곧바로 맞으면 2.4배, 둘레는 1.5배). 불 속성이라 풀·얼음 몬스터에게는 2배, 물 몬스터에게는 반만 아프고, 화상도 걸어요. 화염술사로 2차 전직하면 저절로 배워요' },
+    desc: '큰 불덩이를 날려 넓게 터뜨리고 화상을 걸어요' },
   // 아이스 애로우 (빙결술사 2차 액티브): 오른손에 눈꽃 결정을 모았다가 큰 얼음 화살을 쏜다. 처음 맞힌 몬스터 하나만 power 배 (터지지 않음)
   //   맞으면 빙결이 반드시 걸린다 (시간은 빙결 굴리기 그대로: 얼음 속성 공격력이 높을수록 길게, 빙결 내성이 높으면 짧게). 서리 마법책으로만 · size: 날아가는 화살 크기
   iceArrow: { name: '아이스 애로우', icon: '🧊', type: 'active', job: 'mage', j2: 'frost', lv: 30, mp: 30, cool: 6, power: 2.6, size: 1.7, el: 'ice', freeze: true, key: 'D',
     weapons: { frostBook: ANIM.ICE_ARROW },
-    desc: '오른손에 눈꽃 결정을 모아 큰 얼음 화살을 쏴요. 처음 맞힌 몬스터 하나에게 2.6배로 아프고, 반드시 얼려서 잠시 꼼짝 못 하게 해요. 얼음 속성이라 용 몬스터에게는 2배, 불 몬스터에게는 반만 아파요. 빙결술사로 2차 전직하면 저절로 배워요' },
+    desc: '큰 얼음 화살로 몬스터 하나를 세게 맞히고 꼭 얼려요' },
   // 쾌속 (로그 2차 액티브): dur 초 동안 이동 빠르기 +move · 공격 빠르기 +aspd, 쓰는 순간 가속(JOB2.rogue.haste)이 바로 최대 · 구르기 쿨타임 반. 단도로만
   // 어썰트 (로그 2차 액티브): 날끝을 앞으로 겨눴다가 찌르며 보는 쪽으로 dist m 를 단숨에 내달린다(몬스터는 뚫고 지나간다).
   //   지나는 길 옆 width m 안의 몬스터를 한 번에 power 배로 찌른다
@@ -453,58 +521,64 @@ export const SKILLS = {
     power: 4.4, hits: 1,
     dist: 5.5, width: 0.9, key: 'D',
     weapons: { windDagger: ANIM.ROGUE_GALE },
-    desc: '단도의 날끝을 앞으로 겨눴다가, 찌르며 앞으로 5.5m를 단숨에 내달려요. 몬스터를 뚫고 지나가며 지나는 길의 몬스터를 모두 4.4배로 찔러요. 나무·바위·벽은 뚫지 못해요. 로그로 2차 전직하면 저절로 배워요' },
+    desc: '찌르며 앞으로 단숨에 내달려, 지나가는 길의 몬스터를 모두 세게 찔러요' },
   // 쾌속: 나중에 배우도록 지금은 막아 둔다 (later: 저절로 배우지 않음 · 코드는 그대로)
   haste: { name: '쾌속', icon: '💨', type: 'active', job: 'thief', j2: 'rogue', lv: 30, mp: 30, cool: 15, key: 'D', later: true,
     dur: 6, move: 0.4, aspd: 0.4, dodge: 0.5,
     weapons: { windDagger: ANIM.ROGUE_HASTE },
-    desc: '몸에 바람을 둘러 6초 동안 걷는 빠르기와 베는 빠르기가 40% 빨라져요. 쓰는 순간 가속이 바로 가득 차고, 구르기도 두 배로 자주 할 수 있어요. 로그로 2차 전직하면 저절로 배워요' },
+    desc: '잠깐 동안 걷기·베기가 아주 빨라지고, 구르기도 자주 할 수 있어요' },
   // 은신 (닌자 2차 액티브): dur 초 동안 몸이 반투명해지고 몬스터가 알아보지 못한다 (쫓지도 노리지도 않음)
   //   몬스터를 때려도 풀리지 않는다. 맞은 몬스터는 경계(두리번 · 물음표)만 하고, 보스는 둘레를 마구잡이로 공격한다 (그 공격에는 맞을 수 있다)
   //   그만큼 세서 쿨타임이 길다. 나무 표창으로만
   stealth: { name: '은신', icon: '👤', type: 'active', job: 'thief', j2: 'ninja', lv: 30, mp: 40, cool: 50, dur: 20, key: 'D',
     weapons: { shuriken: ANIM.NINJA_STEALTH },
-    desc: '인을 맺고 연기 속으로 몸을 감춰요. 20초 동안 몸이 반투명해지고 몬스터가 나를 알아보지 못해요. 그동안 몬스터를 때려도 풀리지 않아요. 맞은 몬스터는 두리번거리며 경계만 하고, 보스는 나를 못 찾아 둘레를 마구잡이로 공격해요 (그 공격에는 맞을 수 있어요). 쿨타임 50초. 닌자로 2차 전직하면 저절로 배워요' },
+    desc: '몸을 감춰 몬스터가 나를 못 찾아요. 때려도 풀리지 않아요 (보스의 마구잡이 공격은 조심)' },
   // 섀도 스텝 (어쌔신 2차 액티브, id assassinStep: shadowStep 은 도적 패시브 그림자 몸놀림이 이미 쓴다): 둘레 range m 안에서 가장 강한 몬스터(레벨, 같으면 체력이 많은 쪽) 등 뒤로 time 초 동안 미끄러져 가서
   //   찔러 넣으며 한 번, 뽑으며 한 번 power 배로 맞힌다 (등 뒤라 급소 백어택도 붙는다). 나무 나이프로만
   assassinStep: { name: '섀도 스텝', icon: '🌑', type: 'active', job: 'thief', j2: 'assassin', lv: 30, mp: 30, cool: 10, key: 'D',
     range: 5, time: 0.22, power: 1.6, hits: 2,
     stun: 0.52, // 1타를 등 뒤에서(백어택) 맞힌 몬스터는 2타를 맞을 때까지 굳는다 (초: assassin-actions.js 1타~2타 사이 0.41초 + 여유. 게임에서 재면 0.45초 뒤에 2타)
     weapons: { woodKnife: ANIM.KNIFE_SHADOW },
-    desc: '둘레 5m 안에서 가장 강한 몬스터 등 뒤로 그림자처럼 스르륵 파고들어, 나이프를 깊숙이 찔러 넣었다가 뽑아요. 찌를 때 한 번, 뽑을 때 한 번 맞혀요. 등 뒤에서 찌르면 몬스터가 뽑을 때까지 꼼짝 못 해요' },
+    desc: '가까이 있는 가장 센 몬스터 등 뒤로 순식간에 가서 찔렀다 뽑아요 (두 번 맞혀요)' },
   // 체인 라이트닝 (전격술사 2차 액티브): 기를 모았다가 앞쪽 range m 안 몬스터 하나에 번개를 날리고, 거기서 linkR m 안 몬스터를 links 마리까지 잇는다
   //   flow 초 동안 이어진 몬스터들 사이로 전류가 돌며 모두를 여러 번 지진다: 한 마리당 hits + 이어진 몬스터 수 번 (많이 이을수록 더 여러 번) · 한 번에 power 배
   //   맞으면 감전이 반드시 걸린다 (시간은 감전 굴리기 그대로). 번개 팔찌로만
   chainLightning: { name: '체인 라이트닝', icon: '🌩️', type: 'active', job: 'mage', j2: 'storm', lv: 30, mp: 35, cool: 8, el: 'electric', shock: true, key: 'D',
     range: 10, links: 5, linkR: 4.5, hits: 2, power: 0.45, flow: 1.2,
     weapons: { stormBand: ANIM.CHAIN_LIGHTNING },
-    desc: '두 손 사이에 전기를 모았다가, 앞에 있는 몬스터와 그 둘레 몬스터 5마리까지 번개로 이어요. 이어진 몬스터들 사이로 전류가 돌며 여러 번 지지는데, 많이 이을수록 더 여러 번 맞아요 (한 번에 0.45배). 맞은 몬스터는 반드시 감전돼요. 전격술사로 2차 전직하면 저절로 배워요' },
+    desc: '앞과 둘레의 몬스터를 번개로 이어 여러 번 지지고 꼭 감전시켜요. 많이 이을수록 더 많이 맞아요' },
   // 스트림샷: gap 초 간격으로 볼트 hits 발을 앞으로 잇달아 쏜다 (한 발 power 배, 사거리는 석궁 그대로). 쏘는 동안 방향키로 돌린다. 볼트 hits 개 (탄창과 따로)
   streamShot: { name: '스트림샷', icon: '⚡', type: 'active', job: 'archer', j2: 'cross', lv: 30, mp: 30, cool: 6, key: 'D',
     hits: 5, gap: 0.09, power: 0.8,
     weapons: { crossbow: ANIM.STREAM_SHOT },
-    desc: '석궁 볼트 5발을 눈 깜짝할 새에 잇달아 쏴요 (한 발 0.8배, 다 맞으면 4배). 쏘는 동안 방향키로 겨눌 쪽을 돌릴 수 있어요. 볼트가 5개 있어야 해요. 석궁수로 2차 전직하면 저절로 배워요' },
+    desc: '볼트 5발을 눈 깜짝할 새에 잇달아 쏴요. 볼트가 5개 있어야 해요' },
+  // 덫 설치: 발 앞 ahead m 에 덫을 놓는다. life 초 동안 기다리다 몬스터가 radius m 안에 들어오면 탁 물어 power 배 피해 + bind 초 동안 묶는다 (움직이지도 공격하지도 못함)
+  //   덫은 한 번에 max 개까지 (더 놓으면 가장 오래된 것이 사라짐). 덫에 걸린 몬스터는 사냥개 표적이 된다
+  setTrap: { name: '덫 설치', icon: '🪤', type: 'active', job: 'archer', j2: 'hunt', lv: 30, mp: 25, cool: 6, key: 'D',
+    power: 2.0, bind: 3, life: 20, radius: 0.9, ahead: 0.9, max: 2,
+    weapons: { huntBow: ANIM.SET_TRAP },
+    desc: '쇠 덫을 발 앞에 놓아요 (20초 동안 남아요). 밟은 몬스터에게 2배 피해를 주고 3초 동안 묶어요. 덫은 2개까지 깔 수 있어요. 걸린 몬스터는 사냥개가 물러 가요. 사냥꾼으로 2차 전직하면 저절로 배워요' },
   // 직업 패시브: 직업마다 Lv 15·25 에 하나씩. 전직한 직업으로 그 레벨이 되면 패시브 스킬 퀘스트가 열리고, 깨면 배운다 (abilitiesOf 가 효과를 넣는다, 몬스터와 싸울 때만)
   //   퀘스트는 차례대로: Lv 15 패시브를 배워야 Lv 25 패시브 퀘스트가 열린다 (쌓는 칸 Player.pk 하나를 이어 쓴다)
   // 목표: 직업마다 사냥이 6~15% 쯤 편해지게. 궁수 치명타 +12%p 는 치명타 피해(1.6배쯤)를 생각하면 초당 피해 +7% 쯤
   ironSkin: { name: '강철 피부', icon: '🛡️', type: 'passive', job: 'warrior', lv: 15, hurt: 0.85, effect: '받는 피해 −15%',
-    desc: '단련된 몸으로 버텨요. 몬스터에게 맞을 때 방어력에 더해 피해를 15% 덜 받아요' },
+    desc: '몬스터에게 맞을 때 덜 아파요' },
   hawkEye: { name: '매의 눈', icon: '🦅', type: 'passive', job: 'archer', lv: 15, crit: 0.12, effect: '치명타 확률 +12%p',
-    desc: '급소를 꿰뚫어 봐요. 치명타 확률이 12%p 올라요 (치명타 한도 30%를 넘어 42%까지)' },
+    desc: '치명타가 더 자주 나요' },
   manaSurge: { name: '마력 증폭', icon: '🔮', type: 'passive', job: 'mage', lv: 15, dmg: 1.12, effect: '주는 피해 +12%',
-    desc: '마력을 한껏 끌어올려요. 몬스터에게 주는 피해가 12% 늘어요' },
+    desc: '몬스터에게 더 세게 공격해요' },
   windStep: { name: '바람 걸음', icon: '💨', type: 'passive', job: 'thief', lv: 15, move: 1.12, effect: '이동 속도 +12%',
-    desc: '바람처럼 가볍게 움직여요. 걷고 달리는 빠르기가 12% 빨라져요 (경주장·활쏘기 대결장에서는 모두 같은 빠르기)' },
+    desc: '더 빨리 걷고 달려요 (경주장·대결장 빼고)' },
   // Lv 25 패시브: 직업의 성격을 한 번 더 키운다 (전사 버티기 · 궁수 한 방 · 마법사 마나 · 도적 날쌤)
   //   전사: Lv 25 전사 최대 체력 340쯤 → 408쯤 · 궁수: 치명타 피해 1.74배쯤 → 2.04배 · 마법사: 최대 마나 340쯤 → 425쯤 · 도적: 몬스터 공격 8번에 1번꼴로 피함
   giantHeart: { name: '거인의 심장', icon: '❤️', type: 'passive', job: 'warrior', lv: 25, hp: 1.2, effect: '최대 체력 +20%',
-    desc: '거인처럼 튼튼한 심장으로 오래 버텨요. 최대 체력이 20% 늘어요' },
+    desc: '최대 체력이 늘어요' },
   deadlyShot: { name: '급소 저격', icon: '💘', type: 'passive', job: 'archer', lv: 25, critDmg: 0.3, effect: '치명타 피해 +0.3배',
-    desc: '급소를 정확히 꿰뚫어요. 치명타로 맞히면 피해가 0.3배 더 세져요 (치명타 피해 한도 2배를 넘어 2.3배까지)' },
+    desc: '치명타가 더 아파요' },
   manaWell: { name: '마나의 샘', icon: '⛲', type: 'passive', job: 'mage', lv: 25, mp: 1.25, effect: '최대 마나 +25%',
-    desc: '몸속에 마르지 않는 마나의 샘이 생겨요. 최대 마나가 25% 늘어요' },
+    desc: '최대 마나가 늘어요' },
   shadowStep: { name: '그림자 몸놀림', icon: '🌫️', type: 'passive', job: 'thief', lv: 25, eva: 0.12, effect: '회피율 +12%',
-    desc: '그림자처럼 스르르 비켜요. 몬스터 공격을 12% 확률로 피해요 (구르기와 따로)' },
+    desc: '몬스터 공격을 가끔 저절로 피해요' },
 };
 export const PASSIVE_LV = 15; // 첫 직업 패시브가 열리는 레벨
 // 그 직업의 패시브 스킬 id 들 (Lv 차례, 모험가는 빈 목록)
@@ -523,36 +597,47 @@ export const passivesOf = (job, sk = []) => passiveIds(job).filter((k) => sk.inc
 //   궁수: 치명타 25%쯤 · 한 마리에 10대쯤 → 60번이면 24마리쯤
 //   마법사: Lv 14~18 몬스터 체력 250~550 → 9000 이면 혼자 25마리쯤
 export const PASSIVE_QUESTS = {
-  ironSkin: { by: 'taken', mon: [14, 18], n: 1500, what: '몬스터에게 맞으며 버틴 피해', tip: '앞장서서 맞으며 버티고 그 몬스터를 쓰러뜨리면 받은 피해만큼 쌓여요' },
-  hawkEye: { by: 'crit', mon: [14, 18], n: 60, what: '치명타로 맞힌 횟수', tip: '치명타로 맞히고 그 몬스터를 쓰러뜨리면 쌓여요' },
-  manaSurge: { by: 'dealt', mon: [14, 18], n: 9000, what: '몬스터에게 준 피해', tip: '마법으로 피해를 주고 그 몬스터를 쓰러뜨리면 준 피해만큼 쌓여요' },
-  windStep: { by: 'run', n: 3000, unit: 'm', what: '들판을 누빈 거리', tip: '들판(사냥터)에서 걷고 달린 만큼 쌓여요' },
+  ironSkin: { by: 'taken', mon: [14, 18], n: 1500, what: '몬스터에게 맞으며 버틴 피해', tip: '앞장서서 맞으며 몬스터를 쓰러뜨리면 쌓여요' },
+  hawkEye: { by: 'crit', mon: [14, 18], n: 60, what: '치명타로 맞힌 횟수', tip: '치명타로 맞힌 몬스터를 쓰러뜨리면 쌓여요' },
+  manaSurge: { by: 'dealt', mon: [14, 18], n: 9000, what: '몬스터에게 준 피해', tip: '마법으로 몬스터를 쓰러뜨리면 쌓여요' },
+  windStep: { by: 'run', n: 3000, unit: 'm', what: '들판을 누빈 거리', tip: '들판에서 걷고 달린 만큼 쌓여요' },
   // Lv 25 패시브 퀘스트: mon Lv 17~25 는 들판 북쪽 끝(16~19)·필드보스(20)·던전 '어려움'·'매우 어려움'. 어느 것이든 30마리 안팎 사냥하는 만큼
   //   전사(최대 체력): 오래 버티는 몸 → 한 번도 쓰러지지 않고 25마리를 연달아
   //   궁수(치명타 피해): Lv 25 궁수 치명타 한 방 80쯤 · Lv 18~19 몬스터 한 마리에 치명타 3번쯤 → 7000 이면 30마리쯤
   //   마법사(최대 마나): 마나를 바닥까지 쓰고 다시 채우기를 되풀이 → Lv 25 마법사 마나가 차는 빠르기 초당 6 → 4000 이면 사냥 12분쯤
   //   도적(회피): 구르기로 피하거나 저절로 피한 몬스터 공격 → 한 마리에 2~3번 → 80번이면 30마리쯤
-  giantHeart: { by: 'streak', mon: [17, 25], n: 25, unit: '마리', what: '몬스터를 쓰러지지 않고 연달아', tip: '한 번도 쓰러지지 않고 몬스터를 연달아 쓰러뜨려요. 쓰러지면 처음부터 다시 세요!' },
-  deadlyShot: { by: 'critDmg', mon: [17, 25], n: 7000, what: '몬스터에게 치명타로 준 피해', tip: '치명타로 맞히고 그 몬스터를 쓰러뜨리면 치명타 피해만큼 쌓여요' },
-  manaWell: { by: 'mp', n: 4000, what: '사냥터(들판·던전)에서 쓴 마나', tip: '마나를 바닥까지 쓰고 다시 채우기를 되풀이해 마나 그릇을 넓혀요. 들판·던전에서 마법과 스킬에 쓴 마나만큼 쌓여요' },
-  shadowStep: { by: 'dodge', mon: [17, 25], n: 80, unit: '번', what: '몬스터 공격을 피한 횟수', tip: '구르기(Space)로 몬스터 공격을 피하고 그 몬스터를 쓰러뜨리면 쌓여요' },
+  giantHeart: { by: 'streak', mon: [17, 25], n: 25, unit: '마리', what: '몬스터를 쓰러지지 않고 연달아', tip: '내가 쓰러지면 처음부터 다시 세요' },
+  deadlyShot: { by: 'critDmg', mon: [17, 25], n: 7000, what: '몬스터에게 치명타로 준 피해', tip: '치명타로 맞힌 몬스터를 쓰러뜨리면 쌓여요' },
+  manaWell: { by: 'mp', n: 4000, what: '사냥터(들판·던전)에서 쓴 마나', tip: '들판·던전에서 마나를 쓴 만큼 쌓여요' },
+  shadowStep: { by: 'dodge', mon: [17, 25], n: 80, unit: '번', what: '몬스터 공격을 피한 횟수', tip: '구르기(Space)로 피하며 몬스터를 쓰러뜨리면 쌓여요' },
 };
+// Lv 20 직업 액티브 스킬 퀘스트 (회전베기·연사·파이어볼·질풍베기): 전직한 뒤 Lv 20 이 되면 열리고 두 단계를 차례로 깬다 (서버 Player.aq 가 센다)
+//   1단계: mon 레벨 몬스터를 n 마리 (함께 잡아도 센다) · 2단계: 필드보스(FIELD_BOSS, Lv 20 철필통대장)를 쓰러뜨리기 (파티로 함께 잡아도 된다)
+//   aq: 1단계에 쓰러뜨린 수 (n 이 되면 2단계) · 2단계를 깨면 그 스킬을 배운다
+//   mon Lv 16~22 는 들판 북쪽 끝(16~19)·필드보스(20)·던전 '어려움' (Lv 20 이 30마리 안팎 사냥하는 만큼)
+export const ACTIVE_QUEST = { lv: 20, steps: [
+  { by: 'kill', mon: [16, 22], n: 30, what: 'Lv 16~22 몬스터 30마리 쓰러뜨리기', tip: '들판 북쪽 끝이나 던전 \'어려움\'에서 사냥해요. 친구와 함께 잡아도 세요' },
+  { by: 'boss', n: 1, what: '필드보스 철필통대장 쓰러뜨리기', tip: '들판 북서쪽 끝 구석에 있어요. 친구와 함께 잡아도 돼요' },
+] };
+// 1단계를 다 하면 2단계 (aq: Player.aq)
+export const activeStep = (aq) => (aq >= ACTIVE_QUEST.steps[0].n ? 2 : 1);
 export const SKILL_QUESTS = {
   strike: { mon: [4, 7], n: 20, need: 'club', needName: '나무 몽둥이' },
   ...PASSIVE_QUESTS,
+  whirl: { active: true }, volley: { active: true }, fireball: { active: true }, gale: { active: true }, // ACTIVE_QUEST (있으면 knowsSkill 이 저절로 배우게 하지 않는다)
 };
 // 직업 강타: 모험가 스킬 강타는 전직하면 그 직업 무기에 맞는 스킬로 바뀐다 (스킬 id 는 그대로 'strike', 배운 것도 이어진다)
 //   전사 강베기(목검 사선 내리베기) · 궁수 관통 화살(기를 모아 꿰뚫는 화살) · 마법사 명상(기를 모아 마나 채우기) · 도적 올려베기(뛰어오르며 단검 올려 베기)
 //   전직한 뒤에 강타 퀘스트를 깨면 몽둥이 대신 그 직업 무기를 가지고 있어야 한다
 export const STRIKE_JOBS = {
   warrior: { name: '강베기', icon: '⚔️', needName: '목검',
-    desc: '한손검을 높이 들어 기를 모았다가 사선으로 크게 내리베어요. 보통 공격보다 멀리·넓게, 2.2배로 세게 베요. 다른 공격을 하는 중에도 바로 쓸 수 있어요' },
+    desc: '한손검으로 크게 내리베어요. 보통 공격보다 멀리·넓게 닿아요. 다른 공격 중에도 바로 쓸 수 있어요' },
   archer: { name: '관통 화살', icon: '🏹', needName: '나무 활',
-    desc: '키를 누르고 있는 동안 시위를 끝까지 당겨 기를 모으고, 떼면 쏴요. 화살이 2.2배로 세고, 맞힌 대상을 꿰뚫고 지나가 다음 대상까지 맞혀요' },
+    desc: '누르고 있다가 떼면 쏴요. 화살이 꿰뚫고 지나가 뒤의 몬스터까지 맞혀요' },
   mage: { name: '명상', icon: '🧘', needName: '나무 지팡이', mp: 0,
-    desc: '키를 누르고 있는 동안 제자리에서 눈을 감고 기를 모아요. 마나가 들지 않고, 마나가 차는 빠르기가 2배가 되고, 오래 모을수록 더 빨라져 4초가 지나면 5배가 돼요. 움직이거나 맞으면 그쳐요' },
+    desc: '누르고 있는 동안 제자리에서 마나를 빨리 채워요. 오래 할수록 더 빨라요. 움직이거나 맞으면 멈춰요' },
   thief: { name: '올려베기', icon: '🗡️', needName: '단검',
-    desc: '낮게 웅크려 기를 모았다가 뛰어오르며 단검으로 크게 올려 베어요. 보통 공격보다 멀리·넓게, 2.2배로 세게 베요' },
+    desc: '뛰어오르며 단검으로 크게 올려 베어요. 보통 공격보다 멀리·넓게 닿아요' },
 };
 // 그 직업에게 보이는 스킬 (강타는 직업 강타로 바꿔서, 그 직업 무기로만 쓴다)
 // j2: 2차 직업. 2차 무기를 들고 쓰면 그 2차 직업 모습으로 (JOB2_SKILLS, 세기는 그대로)
@@ -575,9 +660,13 @@ export function strikeQuest(job) {
 //   1·2단계: 그 직업다운 일을 n 만큼 (Player.jn 이 센다) · 3단계: 작업대에서 그 직업 무기 만들기 → 2차 직업(Player.j2)이 정해지고 못 바꾼다
 //   도중에는 몇 번이든 포기하고 다른 갈래로 바꿀 수 있다 (쌓은 것은 사라진다). Player.job 은 1차 직업 그대로 둔다
 // steps[i]: by 무엇을 세는지 · n 얼마나 · what 할 일 · tip 도움말 · xp 그 단계를 마치면 받는 경험치
-//   tank 파티로 잡은 숲 몬스터 중 내가 가장 많이 맞은 것 · boss 물감통 대장을 잡을 때 끝까지 쓰러지지 않음
-//   chain 8초 안에 이어서 쓰러뜨린 수(끊기면 처음부터) · kinds 정한 몬스터 · multi 한 번 휘둘러 셋 이상 맞힘 · make 작업대에서 무기 만들기
-// 세기는 깊은 숲 몬스터·보스·재료가 생기면 잇는다 (지금은 틀만: 시험 서버 /job2 next 로 단계를 넘긴다)
+//   1·2단계는 아직 2차 무기·특성이 없으니 1차 직업 무기로 할 수 있는 일만. 깊은 숲·안개 늪 몬스터(필드보스 포함, 던전 몬스터는 안 셈)만 센다 (server/job2.js job2Kill)
+//   1단계는 숲·늪 어디서든 그 직업다운 솜씨 · 2단계는 숲 몬스터 하나 + 늪 몬스터 하나처럼 두 곳을 다 다니게 · 3단계 무기 재료도 숲·늪 것을 섞는다 (shared/shop.js JOB2_RECIPES)
+//   tank 함께 싸운 사람 가운데 내가 가장 많이 맞고 쓰러뜨림(혼자도 한 대는 맞아야) · boss 그 보스(mon)를 잡을 때 싸움 내내 쓰러지지 않음
+//   chain gap 초 안에 이어서 쓰러뜨린 수(끊기거나 쓰러지면 처음부터) · kinds 정한 몬스터 · multi 공격 한 번에 min 마리 넘게 맞힘
+//   far 마지막 한 대를 min m 보다 멀리서 · near 마지막 한 대를 max m 안에서 · nohit 한 대도 안 맞고 연달아(맞거나 쓰러지면 처음부터)
+//   clean 그 몬스터에게 한 대도 안 맞고 쓰러뜨림 · quiet clean 이면서 그 몬스터와 싸움을 시작하고 sec 초 안에 쓰러뜨림 · make 작업대에서 무기 만들기
+//   시험 서버 /job2 next 로 지금 단계를 넘길 수 있다
 export const JOB2_LEVEL = 30;
 // 텔레포트: 마법사가 2차 전직하면 Space 구르기 대신 방향키 쪽(없으면 보는 쪽)으로 dist m 를 순간이동한다 (마나 mp · 다시 쓰기까지 cool 초)
 //   벽·나무·바위는 뚫지 못하고 그 앞까지만 간다. 서버는 텔레포트를 알린 뒤 한 번만 dist 만큼 더 움직이게 봐 준다 (server/index.js 'tp')
@@ -585,27 +674,27 @@ export const TELEPORT = { dist: 3.5, mp: 8, cool: 0.6 };
 export const canTeleport = (job, j2) => job === 'mage' && !!j2;
 export const JOB2 = {
   knight: { base: 'warrior', name: '기사', icon: '🛡️', weapon: '숲지기의 검과 방패', hold: '한손검 + 방패', look: '앞에서 막아 주는 사람. 덜 아프게, 오래 버텨요',
-    trait: '방패 막기', traitDesc: '앞에서 오는 몬스터 공격을 25% 확률로 방패로 막아 피해를 30%만 받아요',
+    trait: '방패 막기', traitDesc: '앞에서 오는 공격을 가끔(25%) 방패로 막아 덜 아파요',
     tool: 'knightSword', atk: 18, // 손에 드는 2차 무기 (TOOLS) · 무기가 더해 주는 공격력 (돌검 +9 의 두 배)
     // 방패 막기 (2차 무기를 들고 있을 때만, 늘 저절로): 보는 쪽 ±arc 안에서 온 몬스터 공격을 chance 확률로 막아 take 만큼만 아프다
     block: { chance: 0.25, take: 0.3, arc: Math.PI / 3 },
     whirlHurt: 0.7, // 기사 회전베기: 방패를 몸에 붙이고 도는 동안 받는 피해 배수 (−30%)
     shove: 3, // 기사 강베기: 방패로 밀칠 때 앞쪽 몬스터가 밀려나는 세기 (보통 맞을 때 밀려나는 것의 배수)
     steps: [
-      { by: 'tank', n: 30, xp: 1500, what: '앞장서기: 파티로 숲 몬스터를 잡을 때 내가 가장 많이 맞기', tip: '파티 친구보다 앞에 서서 몬스터 공격을 받아 내요. 그 몬스터를 쓰러뜨리면 쌓여요' },
-      { by: 'boss', n: 1, xp: 2500, what: '끝까지 지키기: 물감통 대장을 쓰러뜨릴 때 한 번도 쓰러지지 않기', tip: '깊은 숲 개울가의 물감통 대장과 싸우는 동안 쓰러지면 다시 도전해요' },
+      { by: 'tank', n: 30, xp: 1500, what: '앞장서기: 숲·늪 몬스터에게 가장 많이 맞으며 버티기 30번', tip: '친구보다 앞에 서서 공격을 받아 내요. 혼자 잡아도 한 대는 맞아야 쌓여요' },
+      { by: 'boss', mon: 'mulgam', n: 1, xp: 2500, what: '끝까지 지키기: 한 번도 쓰러지지 않고 물감통 대장 잡기', tip: '깊은 숲 이끼 골짜기 끝 웅덩이에 있어요' },
       { by: 'make', n: 1, what: '작업대에서 숲지기의 검과 방패 만들기' },
     ] },
   dual: { base: 'warrior', name: '쌍검사', icon: '⚔️', weapon: '쌍둥이 검', hold: '양손에 검', look: '빠르게 몰아치는 사람. 작은 피해를 많이, 연달아',
-    trait: '몰아치기', traitDesc: '같은 몬스터를 쉬지 않고 맞히면 한 대마다 피해가 3%씩, 최대 30%까지 세져요 · 치명타 확률 +5%p',
+    trait: '몰아치기', traitDesc: '같은 몬스터를 쉬지 않고 때릴수록 세져요 (최대 +30%) · 치명타 +5%p',
     // 2차 무기: tool 손에 드는 번호 이름(TOOLS) · mult 한 대 배수 · atk 더해 주는 공격력 · dura 내구도 · crit 2차 무기를 들면 치명타 확률 더하기
     // 기본 공격은 목검 1타를 오른손 → 왼손(좌우로 뒤집어) → 두 칼을 X자로 (TWIN1 → TWIN2 → TWIN3 → TWIN1 …), 목검보다 조금 빠르게
     tool: 'twinSword', toolName: '쌍둥이 검', mult: 0.8, atk: 18, dura: 500, crit: 0.05, traitReady: true, // traitReady: 특성이 실제로 붙음 (내 정보 창에 '아직 준비 중'을 떼고 보임)
     // 몰아치기 (DUAL_RUSH): 같은 몬스터를 gap 초 안에 이어 맞힐 때마다 step 씩, max 까지 (10번째부터 최대)
     rush: { step: 0.03, max: 0.3, gap: 1.5 },
     steps: [
-      { by: 'chain', n: 15, gap: 8, xp: 1500, what: '쉬지 않는 칼날: 8초 안에 다음 몬스터를 쓰러뜨리며 15마리 잇기', tip: '몬스터를 쓰러뜨리고 8초 안에 다음 몬스터를 쓰러뜨려야 이어져요. 끊기거나 쓰러지면 처음부터' },
-      { by: 'kinds', kinds: ['dotori', 'bandi'], n: 40, xp: 2500, what: '날쌘 놈 잡기: 도토리 다람쥐·반딧불이 40마리', tip: '깊은 숲에서 가장 잘 피하는 두 몬스터예요' },
+      { by: 'chain', n: 15, gap: 8, xp: 1500, what: '쉬지 않는 칼날: 숲·늪 몬스터를 8초 안에 이어서 15마리 잡기', tip: '끊기거나 쓰러지면 처음부터예요. 몬스터가 많은 숲 어귀·갈대 어귀가 좋아요' },
+      { by: 'kinds', kinds: ['dotori', 'somgeum'], n: 40, xp: 2500, what: '날쌘 놈 잡기: 도토리 다람쥐(숲)·소금쟁이(늪) 40마리', tip: '숲 어귀와 늪 갈대 어귀에 있어요' },
       { by: 'make', n: 1, what: '작업대에서 쌍둥이 검 만들기' },
     ] },
   // 대검사: tool 손에 드는 2차 무기 · mult 한 대 배수 · atk 더해 주는 공격력 · dura 내구도 (TOOL_DURABILITY 아래에서 WEAPON_MULT·TOOL_DURABILITY 에 넣는다)
@@ -616,10 +705,10 @@ export const JOB2 = {
   //   ready: 특성이 실제로 돌아간다 (내 정보 창에 '아직 준비 중' 을 떼는 표시)
   great: { base: 'warrior', name: '대검사', icon: '🗡️', weapon: '나무 대검', hold: '두손 대검', look: '한 방이 묵직한 사람. 느리지만 넓고 세게',
     tool: 'greatSword', mult: 2.1, atk: 18, dura: 500, pierce: 0.3, flinch: 0.3, move: 0.95, ready: true,
-    trait: '묵직한 날', traitDesc: '대검으로 벨 때 몬스터 방어력의 30%를 무시하고, 맞은 몬스터는 잠깐 움찔해 공격이 늦어져요. 무거워서 걷는 빠르기 −5%',
+    trait: '묵직한 날', traitDesc: '방어력을 30% 뚫고, 맞은 몬스터가 움찔해요 · 대신 조금 느리게 걸어요',
     steps: [
-      { by: 'multi', n: 20, min: 3, xp: 1500, what: '한 번에 여럿: 한 번 휘둘러 숲 몬스터 셋 이상 맞히기 20번', tip: '몬스터가 모인 곳에서 크게 휘둘러요. 기본 공격·강베기·회전베기 모두 쳐요' },
-      { by: 'kinds', kinds: ['gosum', 'saseum'], n: 35, xp: 2500, what: '단단한 껍질 부수기: 가시 고슴도치·큰 사슴벌레 35마리', tip: '깊은 숲에서 가장 단단한 두 몬스터예요. 파티로 잡으면 더 빨라요' },
+      { by: 'multi', n: 20, min: 3, xp: 1500, what: '한 번에 여럿: 한 번 휘둘러 숲·늪 몬스터 셋 이상 맞히기 20번', tip: '몬스터가 모인 곳에서 휘둘러요' },
+      { by: 'kinds', kinds: ['gosum', 'geobuk'], n: 35, xp: 2500, what: '단단한 껍질 부수기: 가시 고슴도치(숲)·바위 거북(늪) 35마리', tip: '숲 어귀와 늪 안개 수렁에 있어요. 바위 거북은 세니 친구와 함께 가요' },
       { by: 'make', n: 1, what: '작업대에서 나무 대검 만들기' },
     ] },
   // 궁사 (docs/2차_전직_궁수_설계.md 2-1): 장궁은 활 동작·화살을 그대로 쓰고(WEAPON_BASE) 아래 숫자만 다르다 (bowSpec)
@@ -629,10 +718,10 @@ export const JOB2 = {
   long: { base: 'archer', name: '궁사', icon: '🏹', weapon: '숲 장궁', hold: '커다란 장궁', look: '멀리서 한 발. 느리지만 멀리, 세게',
     tool: 'longBow', toolName: '숲 장궁', mult: 1.5, atk: 18, dura: 500, ready: true,
     range: 30, speed: 32, draw: 1.3, far: { from: 10, per: 0.02, max: 0.2 },
-    trait: '먼 과녁', traitDesc: '장궁으로 10m보다 멀리 맞히면 1m마다 피해가 2%씩, 최대 20%(20m부터)까지 세져요',
+    trait: '먼 과녁', traitDesc: '멀리서 맞힐수록 세져요 (10m부터, 최대 +20%)',
     steps: [
-      { by: 'far', n: 30, min: 15, xp: 1500, what: '먼 과녁: 15m보다 멀리서 숲 몬스터를 마지막 한 대로 쓰러뜨리기 30번', tip: '멀리서 겨눠 쏴요. 마지막 한 대를 쏜 자리가 15m보다 멀어야 쌓여요' },
-      { by: 'kinds', kinds: ['bueong', 'bandi'], n: 35, xp: 2500, what: '날개 떨어뜨리기: 부엉이·반딧불이 35마리', tip: '깊은 숲에서 날아다니는 두 몬스터예요' },
+      { by: 'far', n: 30, min: 15, xp: 1500, what: '먼 과녁: 15m보다 멀리서 숲·늪 몬스터 마무리하기 30번', tip: '마지막 한 대를 멀리서 쏴요' },
+      { by: 'kinds', kinds: ['bueong', 'waegari'], n: 35, xp: 2500, what: '날개 떨어뜨리기: 부엉이(숲)·왜가리(늪) 35마리', tip: '숲 이끼 골짜기와 늪 버들 웅덩이에 있어요' },
       { by: 'make', n: 1, what: '작업대에서 숲 장궁 만들기' },
     ] },
   // 석궁수 (docs/2차_전직_궁수_설계.md 2-2): 당기기 없이 누르고 있으면 rate 초마다 한 발 · 탄창 mag 발을 다 쓰면 reload 초 장전
@@ -640,10 +729,10 @@ export const JOB2 = {
   cross: { base: 'archer', name: '석궁수', icon: '🎯', weapon: '참나무 석궁', hold: '두 손 석궁', look: '가까이서 쉴 새 없이. 사거리는 짧고 빠르게',
     tool: 'crossbow', toolName: '참나무 석궁', mult: 0.7, atk: 18, dura: 500, ready: true,
     range: 13, speed: 34, fall: 1, rate: 0.35, mag: 6, reload: 1, defIgnore: 0.25, push: 1.5,
-    trait: '단단한 볼트', traitDesc: '석궁 볼트는 몬스터 방어력의 25%를 무시하고, 맞은 몬스터를 보통보다 1.5배 밀어내요',
+    trait: '단단한 볼트', traitDesc: '볼트가 방어력을 25% 뚫고, 몬스터를 더 멀리 밀어내요',
     steps: [
-      { by: 'near', n: 30, max: 5, xp: 1500, what: '물러서지 않기: 숲 몬스터를 5m 안에서 마지막 한 대로 쓰러뜨리기 30번', tip: '가까이 붙어 쏴요. 마지막 한 대를 쏜 자리가 5m 안이어야 쌓여요' },
-      { by: 'kinds', kinds: ['gosum', 'saseum'], n: 35, xp: 2500, what: '단단한 껍질 뚫기: 가시 고슴도치·큰 사슴벌레 35마리', tip: '깊은 숲에서 가장 단단한 두 몬스터예요' },
+      { by: 'near', n: 30, max: 5, xp: 1500, what: '물러서지 않기: 5m 안에서 숲·늪 몬스터 마무리하기 30번', tip: '마지막 한 대를 가까이 붙어서 쏴요' },
+      { by: 'kinds', kinds: ['ureong', 'saseum'], n: 35, xp: 2500, what: '단단한 껍질 뚫기: 우렁이(늪)·큰 사슴벌레(숲) 35마리', tip: '늪 갈대 어귀와 숲 반딧불 숲속에 있어요. 큰 사슴벌레는 세니 친구와 함께 가요' },
       { by: 'make', n: 1, what: '작업대에서 참나무 석궁 만들기' },
     ] },
   // 화염술사 (docs/2차_전직_마법사_설계.md 2-1): 2차 무기는 불꽃 스태프 (숯 가지 끝의 소용돌이 불꽃, 시안: flamestaff-samples.js 다)
@@ -653,10 +742,10 @@ export const JOB2 = {
   flame: { base: 'mage', name: '화염술사', icon: '🔥', weapon: '불꽃 스태프', hold: '긴 스태프', look: '넓게 태우는 사람. 몰려 있는 무리를 한꺼번에',
     tool: 'flameStaff', toolName: '불꽃 스태프', mult: 1.6, atk: 18, dura: 500,
     el: 'fire', elemAtk: { fire: 0.3 }, burn: true, anyWeapon: true, ready: true, traitReady: true,
-    trait: '불꽃 마력', traitDesc: '기본 공격이 불 속성이 되고 불 속성 공격력이 30% 올라요. 불 속성 공격을 맞히면 일정 확률로 화상을 걸어요 (불 속성 공격력이 높을수록 잘 걸리고 오래 타요, 불에 강한 몬스터는 덜 걸려요)',
+    trait: '불꽃 마력', traitDesc: '기본 공격이 불이 되고 불 공격 +30% · 맞히면 가끔 화상을 걸어요',
     steps: [
-      { by: 'multi', n: 20, min: 3, xp: 1500, what: '한꺼번에 태우기: 마법 볼·파이어볼 한 번으로 숲 몬스터 셋 이상 맞히기 20번', tip: '몬스터가 모인 곳에 쏴요. 터지는 둘레에 셋 이상 들어야 쌓여요' },
-      { by: 'kinds', kinds: ['dotori', 'beoseot', 'ikki'], n: 40, xp: 2500, what: '숲 태우기: 도토리 다람쥐·버섯 지우개·이끼 나무자 40마리', tip: '깊은 숲의 풀 몬스터예요. 불에 약해요' },
+      { by: 'multi', n: 20, min: 3, xp: 1500, what: '한꺼번에 태우기: 한 방에 숲·늪 몬스터 셋 이상 맞히기 20번', tip: '몬스터가 모인 곳에 쏴요' },
+      { by: 'kinds', kinds: ['dotori', 'beoseot', 'ikki', 'mulpul'], n: 40, xp: 2500, what: '풀 태우기: 도토리 다람쥐·버섯 지우개·이끼 나무자(숲)·물풀이(늪) 40마리', tip: '숲과 늪의 풀 몬스터예요. 불에 약해요' },
       { by: 'make', n: 1, what: '작업대에서 불꽃 스태프 만들기' },
     ] },
   // 빙결술사 (docs/2차_전직_마법사_설계.md 2-2): 2차 무기는 서리 마법책 (왼손에 펼쳐 든 참나무 책, 시안: frostbook-samples.js 바)
@@ -666,10 +755,10 @@ export const JOB2 = {
   frost: { base: 'mage', name: '빙결술사', icon: '❄️', weapon: '서리 마법책', hold: '왼손에 펼친 책', look: '얼려서 묶어 두는 사람. 느리게 하고 꽁꽁 얼린다',
     tool: 'frostBook', toolName: '서리 마법책', mult: 1.6, atk: 18, dura: 500,
     el: 'ice', elemAtk: { ice: 0.3 }, freeze: true, anyWeapon: true, ready: true, traitReady: true,
-    trait: '서리 마력', traitDesc: '기본 공격이 날카로운 얼음 조각(얼음 속성)이 되고 얼음 속성 공격력이 30% 올라요. 얼음 속성 공격을 맞히면 일정 확률로 몬스터를 얼려 잠시 꼼짝 못 하게 해요 (얼음 속성 공격력이 높을수록 잘 걸리고 오래 얼어요, 얼음에 강한 몬스터는 덜 걸려요)',
+    trait: '서리 마력', traitDesc: '기본 공격이 얼음 조각이 되고 얼음 공격 +30% · 맞히면 가끔 몬스터를 얼려요',
     steps: [
-      { by: 'multi', n: 20, min: 3, xp: 1500, what: '한꺼번에 맞히기: 마법 볼·파이어볼 한 번으로 숲 몬스터 셋 이상 맞히기 20번', tip: '몬스터가 모인 곳에 쏴요' },
-      { by: 'kinds', kinds: ['neukdae', 'dotori'], n: 40, xp: 2500, what: '날쌘 놈 묶기: 숲 늑대·도토리 다람쥐 40마리', tip: '깊은 숲에서 빠르게 달려드는 두 몬스터예요. 멀리서 먼저 맞혀요' },
+      { by: 'clean', n: 30, xp: 1500, what: '다가오지 못하게: 한 대도 안 맞고 숲·늪 몬스터 잡기 30번', tip: '멀리서 쏘고 물러나며 싸워요' },
+      { by: 'kinds', kinds: ['gaeguri', 'gamul'], n: 40, xp: 2500, what: '달려드는 놈 막기: 개굴이(숲)·가물치(늪) 40마리', tip: '숲 이끼 골짜기와 늪 버들 웅덩이에 있어요' },
       { by: 'make', n: 1, what: '작업대에서 서리 마법책 만들기' },
     ] },
   // 전격술사 (docs/2차_전직_마법사_설계.md 2-3): 2차 무기는 번개 팔찌 (두 손목에 찬 나무 고리 두 겹 한 쌍, 시안: thunderband-samples.js 라)
@@ -685,10 +774,10 @@ export const JOB2 = {
     // 단도 5~8타 (기본 공격 4타에서 이어짐): power 한 번 맞힐 때 세기 배수 · hits 맞히는 횟수
     // wide 강타처럼 앞쪽 넓게 · dash 질풍베기처럼 앞으로 내달리는 거리(m) · width 지나온 길에서 맞는 좌우 폭(m)
     combo: [{ power: 1.0, hits: 1, wide: true }, { power: 1.1, hits: 1, wide: true }, { power: 0.3, hits: 5 }, { power: 2.0, hits: 1, dash: 2.5, width: 0.8 }],
-    trait: '질풍', traitDesc: '단도를 들면 걷는 빠르기 +15%, 베는 빠르기 +15%. 몬스터를 맞힐 때마다 베는 빠르기가 2%씩, 최대 20%까지 더 빨라져요 (2초 동안 못 맞히면 풀려요)',
+    trait: '질풍', traitDesc: '걷기·베기 +15% · 쉬지 않고 맞힐수록 베기가 더 빨라져요 (최대 +20%)',
     steps: [
-      { by: 'chain', n: 20, gap: 6, xp: 1500, what: '쉬지 않는 손: 6초 안에 다음 몬스터를 쓰러뜨리며 20마리 잇기', tip: '몬스터를 쓰러뜨리고 6초 안에 다음 몬스터를 쓰러뜨려야 이어져요. 끊기거나 쓰러지면 처음부터' },
-      { by: 'kinds', kinds: ['dotori', 'bandi'], n: 35, xp: 2500, what: '날쌘 놈 잡기: 도토리 다람쥐·반딧불이 35마리', tip: '깊은 숲에서 가장 잘 피하는 두 몬스터예요' },
+      { by: 'chain', n: 20, gap: 6, xp: 1500, what: '쉬지 않는 손: 숲·늪 몬스터를 6초 안에 이어서 20마리 잡기', tip: '끊기거나 쓰러지면 처음부터예요' },
+      { by: 'kinds', kinds: ['dotori', 'somgeum'], n: 35, xp: 2500, what: '날쌘 놈 잡기: 도토리 다람쥐(숲)·소금쟁이(늪) 35마리', tip: '숲 어귀와 늪 갈대 어귀에 있어요' },
       { by: 'make', n: 1, what: '작업대에서 단도 만들기' },
     ] },
   // 닌자 (도적 2차, docs/2차_전직_도적_설계.md): 표창을 들고 다니며 던진다. 표창은 허리의 단도와 한 세트 무기: 따로 세거나 채우지 않고 맞힐 때 무기 내구도만 닳는다
@@ -703,10 +792,10 @@ export const JOB2 = {
     dive: { power: 1.5, hits: 1, dash: 3.6, width: 0.9, raise: 0.05, time: 0.15 }, // 트리플 점프 공격: raise 초 떠 있다가 time 초 만에 dash m 를 대각선으로 내려가며 벤다 (지나온 길 전체가 맞는다)
     // roll: 날아가는 표창 판이 기우는 각 (라디안, 손을 뿌린 길을 따라): 1타 옆으로 채기 → 눕혀서 · 2타 오른 귀 옆에서 왼쪽 아래로 → 비스듬히 · 3타 머리 위에서 내리꽂기 → 세워서 (바퀴처럼 앞으로 돈다)
     throws: [{ n: 1, power: 1, roll: 0 }, { n: 1, power: 1.1, roll: -0.8 }, { n: 1, power: 1.6, speed: 1.6, roll: Math.PI / 2 }], // 3타: 머리 위에서 더 빠르고 세게
-    trait: '그림자', traitDesc: '표창을 들면 회피율 +15% (모두 더해 최대 50%) · 이동 속도 +15%',
+    trait: '그림자', traitDesc: '회피율 +15% · 이동 속도 +15%',
     steps: [
-      { by: 'nohit', n: 15, xp: 1500, what: '맞지 않기: 한 대도 맞지 않고 숲 몬스터 15마리를 연달아 쓰러뜨리기', tip: '몬스터에게 한 대라도 맞으면 처음부터예요. 피한 것은 괜찮아요' },
-      { by: 'kinds', kinds: ['bueong', 'gaeguri'], n: 35, xp: 2500, what: '날개 떨어뜨리기: 부엉이·개굴이 35마리', tip: '이끼 골짜기에서 높이 뛰고 날아다니는 두 몬스터예요' },
+      { by: 'nohit', n: 15, xp: 1500, what: '맞지 않기: 한 대도 안 맞고 숲·늪 몬스터 15마리 연달아 잡기', tip: '맞으면 처음부터예요. 구르기로 피하면 괜찮아요' },
+      { by: 'kinds', kinds: ['gaeguri', 'waegari'], n: 35, xp: 2500, what: '높이 뛰는 놈 잡기: 개굴이(숲)·왜가리(늪) 35마리', tip: '숲 이끼 골짜기와 늪 버들 웅덩이에 있어요' },
       { by: 'make', n: 1, what: '작업대에서 나무 표창 만들기' },
     ] },
   // 어쌔신 (도적 2차, docs/2차_전직_도적_설계.md · 설계 중): 나무 나이프를 사시미칼처럼 바로 쥐고 쑤시듯 찌른다
@@ -720,20 +809,31 @@ export const JOB2 = {
     backStun: 0.15, // 백어택을 맞은 몬스터가 순간 굳는 시간 (초): 걷기·공격·동작이 멈춘다 (섀도 스텝은 2타까지 더 길게, SKILLS.assassinStep.stun)
     // 그림자 걸음 (나이프로 대시·점프·더블 점프 공격): 마나 mp 를 쓰고, 공격하지 않고 앞쪽 range m 안, 보는 쪽 좌우 cone 도 안에서 가장 가까운 몬스터 등 뒤로 time 초 동안 미끄러져 간다
     slip: { range: 6, cone: 50, time: 0.28, mp: 8 }, // mp: 미끄러질 때 드는 마나 (모자라면 미끄러지지 않고 평소대로)
-    trait: '급소', traitDesc: '나이프를 들면 치명타 확률 +15%, 치명타 피해 +30%. 몬스터 등 뒤에서 찌르면 피해 +30%, 맞은 몬스터는 순간 굳어요 (백어택). 치명타가 나면 5초 동안 출혈을 걸어 1초마다 피해를 줘요',
+    trait: '급소', traitDesc: '치명타 +15%, 치명타 피해 +30% · 등 뒤에서 찌르면 피해 +30% (백어택) · 치명타가 나면 출혈',
     steps: [
-      { by: 'chain', n: 15, gap: 8, xp: 1500, what: '(임시) 쉬지 않는 칼끝: 8초 안에 다음 몬스터를 쓰러뜨리며 15마리 잇기', tip: '몬스터를 쓰러뜨리고 8초 안에 다음 몬스터를 쓰러뜨려야 이어져요' },
-      { by: 'kinds', kinds: ['dotori', 'bandi'], n: 35, xp: 2500, what: '(임시) 날쌘 놈 잡기: 도토리 다람쥐·반딧불이 35마리', tip: '깊은 숲에서 가장 잘 피하는 두 몬스터예요' },
+      { by: 'quiet', n: 25, sec: 5, xp: 1500, what: '소리 없이: 안 맞고 5초 안에 숲·늪 몬스터 잡기 25번', tip: '첫 대를 맞힌 뒤 5초 안에 끝내요' },
+      { by: 'kinds', kinds: ['bueong', 'gamul'], n: 35, xp: 2500, what: '숨은 사냥꾼 잡기: 부엉이(숲)·가물치(늪) 35마리', tip: '숲 이끼 골짜기와 늪 진흙 속에 있어요' },
       { by: 'make', n: 1, what: '작업대에서 나무 나이프 만들기' },
     ] },
   storm: { base: 'mage', name: '전격술사', icon: '⚡', weapon: '번개 팔찌', hold: '두 손목에 찬 팔찌', look: '쉴 새 없이 지지는 사람. 여러 번 맞히고 저리게',
     tool: 'stormBand', toolName: '번개 팔찌', mult: 1.6, atk: 18, dura: 500,
     el: 'electric', elemAtk: { electric: 0.3 }, shock: true, anyWeapon: true, ready: true, traitReady: true,
-    trait: '전류', traitDesc: '기본 공격이 전기 속성이 되고 전기 속성 공격력이 30% 올라요. 번개 팔찌로 공격하면 앞의 몬스터 하나에게 번개가 이어져 여러 번 맞혀요. 전기 속성 공격을 맞히면 일정 확률로 감전을 걸어요 (감전된 몬스터는 전기 피해를 25% 더 받아요. 전기 속성 공격력이 높을수록 오래, 전기에 강한 몬스터는 덜 걸려요)',
+    trait: '전류', traitDesc: '기본 공격이 번개가 되어 여러 번 맞혀요 · 전기 공격 +30% · 맞히면 가끔 감전 (감전되면 전기에 더 아파요)',
     steps: [
-      { by: 'chain', n: 15, gap: 8, xp: 1500, what: '쉬지 않는 번개: 8초 안에 다음 몬스터를 쓰러뜨리며 15마리 잇기', tip: '몬스터를 쓰러뜨리고 8초 안에 다음 몬스터를 쓰러뜨려야 이어져요. 끊기면 처음부터' },
-      { by: 'kinds', kinds: ['somgeum', 'gamul', 'meok'], n: 40, xp: 2500, what: '늪 지지기: 안개 늪 소금쟁이·가물치·먹물 벼루 40마리', tip: '안개 늪의 물 몬스터예요. 전기에 약해요' },
+      { by: 'chain', n: 15, gap: 8, xp: 1500, what: '쉬지 않는 번개: 숲·늪 몬스터를 8초 안에 이어서 15마리 잡기', tip: '끊기거나 쓰러지면 처음부터예요' },
+      { by: 'kinds', kinds: ['somgeum', 'meok', 'gaeguri'], n: 40, xp: 2500, what: '물 몬스터 지지기: 소금쟁이·먹물 벼루(늪)·개굴이(숲) 40마리', tip: '늪 갈대 어귀·버들 웅덩이와 숲 이끼 골짜기에 있어요. 전기에 약해요' },
       { by: 'make', n: 1, what: '작업대에서 번개 팔찌 만들기' },
+    ] },
+  // 사냥꾼 (docs/2차_전직_사냥꾼_설계.md): 사냥 활은 나무 활 그대로(사거리·빠르기) · 한 대 0.95배 · 사냥개가 내 화살이 마지막으로 맞힌 몬스터(표적)를 따로 문다
+  //   dog: bite 내 공격력 몇 배로 · every 몇 초마다 · reach 물 수 있는 거리(m) · chase 표적이 나와 이만큼 넘게 멀어지면 그만 · leash 나와 이만큼 넘게 떨어지면 돌아옴 · warp 이만큼 넘으면 내 곁으로 순간 이동 · sitAfter 내가 서 있으면 몇 초 뒤 앉음
+  hunt: { base: 'archer', name: '사냥꾼', icon: '🐕', weapon: '사냥꾼의 활과 키트', hold: '사냥활과 허리 키트', look: '도구와 개로 사냥감을 몰아 잡는 사람',
+    tool: 'huntBow', toolName: '사냥꾼의 활과 키트', mult: 0.95, atk: 18, dura: 500, ready: true, traitReady: true,
+    dog: { bite: 0.35, every: 1, reach: 0.9, chase: 12, leash: 10, warp: 20, sitAfter: 3, walk: 2.6, run: 6.5 },
+    trait: '사냥개', traitDesc: '켜 두고 사냥활을 들면 사냥개가 따라다녀요 · 내 화살이 마지막으로 맞힌 몬스터를 1초마다 내 공격력의 0.35배로 물어요 · 치명타·명중·이동 속도는 나를 따라요 · 스킬 창에서 켜고 끄고, 털색·이름을 바꿔요',
+    steps: [
+      { by: 'variety', n: 25, per: 5, xp: 1500, what: '흔적 쫓기: 숲 몬스터 다섯 종류를 5마리씩', tip: '여러 몬스터를 골고루 잡아요. 한 종류는 5마리까지만 세요' },
+      { by: 'kinds', kinds: ['neukdae', 'waegari'], n: 30, xp: 2500, what: '늑대·왜가리 사냥: 늑대(숲)·왜가리(늪) 30마리', tip: '늑대는 반딧불 숲속에서 늘 둘이 다니고, 왜가리는 안개 늪 버들 웅덩이에 있어요' },
+      { by: 'make', n: 1, what: '작업대에서 사냥꾼의 활과 키트 만들기' },
     ] },
 };
 // ── 상태 이상 ── (docs/2차_전직_마법사_설계.md 0장. 화상 · 빙결)
@@ -788,11 +888,11 @@ export const farMult = (tool, d) => {
 // 회전베기는 대검·쌍검에도 없다: 한손검(목검)을 들었을 때만 (2026-12-10)
 export const JOB2_SKILLS = {
   great: {
-    strike: { anim: ANIM.GREAT_STRIKE, desc: '대검을 머리 위로 높이 들었다가 땅을 쾅 내리찍어 앞쪽 둥근 자리를 모두 베어요' },
+    strike: { anim: ANIM.GREAT_STRIKE, desc: '대검으로 땅을 쾅 내리찍어 앞쪽을 넓게 베어요' },
   },
   // 쌍검사: 강베기는 X 자로 두 번(hits·power: 1.1 씩, 합 2.2) · 회전베기는 없음 (한손검일 때만, 2026-12-10)
   dual: {
-    strike: { anim: ANIM.TWIN_STRIKE, hits: 2, power: 1.1, desc: '두 칼을 머리 위로 엇갈려 들었다가 X 자로 두 번 내리베어요 (한 번에 1.1배씩)' },
+    strike: { anim: ANIM.TWIN_STRIKE, hits: 2, power: 1.1, desc: '두 칼로 X 자를 그리며 두 번 내리베어요' },
   },
   // 화염술사: 불꽃 스태프로도 명상 (파이어볼은 지팡이로만, 2026-12-11)
   flame: {
@@ -1268,7 +1368,9 @@ export function fieldEdge(x, z) {
   return FIELD.r + 3.6 * Math.sin(3 * a + 1) + 2.2 * Math.sin(5 * a + 0.3) + 1.0 * Math.sin(11 * a);
 }
 export const FIELD_POND = { x: FIELD.x - 36, z: FIELD.z - 14, r: 3.4 }; // 작은 연못 (못 들어감)
-// ── 들판 몬스터 자리 ── Lv1~20 사냥터: 남쪽 끝 포탈에서 멀어질수록 레벨이 높다 (입구 근처에는 높은 레벨이 없다)
+// ── 들판 몬스터 자리 ── Lv1~20 사냥터 (메인 퀘스트 1~8장):
+//   2026-12-13 메인 퀘스트 흐름에 맞춰 마리 수가 적던 Lv5·6·11·15 를 거리 띠 안에서 레벨만 바꿔 채웠다 (2장 Lv5 · 6장 Lv15 둘레 사냥감)
+// 남쪽 끝 포탈에서 멀어질수록 레벨이 높다 (입구 근처에는 높은 레벨이 없다)
 //   포탈에서 31m 안 Lv1~3 · 50m 안 Lv3~7 · 78m 안 Lv7~12 · 105m 안 Lv12~16 · 그 너머 Lv16~19
 //   Lv20 은 FIELD_BOSS 자리의 필드보스 철필통대장 몫: 들어서서 왼쪽(서쪽) 맨 끝 구석, 포탈에서 가장 먼 쪽 (r 둘레는 비워 둔다 · 싸움터는 arena)
 // 자리마다 가운데 x,z 를 몬스터가 빙 돈다: 첫째는 반지름 r, 둘째는 그 안쪽 r/2 (같은 원이면 서로 막혀 줄만 선다)
@@ -1280,13 +1382,13 @@ export const FIELD_MONSTERS = [
   [-9, 53, 2.2, ['nalgae', 1], ['nalgae', 1]], [-17, 46, 2.2, ['nalgae', 2]], [9, 51, 2.2, ['nalgae', 1], ['nalgae', 2]],
   [17, 42, 2.2, ['nalgae', 2], ['nalgae', 3]], [-22, 56, 2, ['nalgae', 3]],
   // 안쪽 들판 (Lv3~7): 서쪽은 섞여 사는 곳 (날개 달아 주기·그림 그려 주기·들어 올리기), 동쪽은 몽당연필 무리 (똑딱이·끄레용 색칠과 함께)
-  [-24, 32, 2.2, ['mongdang', 4], ['nalgae', 3]], [-38, 44, 2.2, ['kkreyong', 5], ['nalgae', 4]], [-32, 51, 1.6, ['gugu', 3]],
+  [-24, 32, 2.2, ['mongdang', 4], ['nalgae', 6]], [-38, 44, 2.2, ['kkreyong', 5], ['nalgae', 4]], [-32, 51, 1.6, ['gugu', 3]],
   [11, 24, 2.2, ['banjjok', 5], ['nalgae', 4]],
-  [24, 33, 2.2, ['mongdang', 4], ['ttok', 5]], [34, 42, 2.2, ['mongdang', 3], ['ttok', 6]], [31, 29, 2.2, ['mongdang', 6], ['kkreyong', 7]],
+  [24, 33, 2.2, ['mongdang', 4], ['ttok', 5]], [34, 42, 2.2, ['mongdang', 5], ['ttok', 6]], [31, 29, 2.2, ['mongdang', 6], ['kkreyong', 7]],
   // 가운데 (Lv7~12): 서쪽 반쪽이 무리 · 연필 넘어뜨리기 · 지우다 번짐 · 낮잠 · 구구 나들이
-  [-40, 11, 2.4, ['banjjok', 9], ['banjjok', 8]], [-50, 22, 2.2, ['banjjok', 8]], [-30, 1, 2.4, ['banjjok', 10], ['banjjok', 9]],
+  [-40, 11, 2.4, ['banjjok', 9], ['banjjok', 8]], [-50, 22, 2.2, ['banjjok', 8]], [-30, 1, 2.4, ['banjjok', 11], ['banjjok', 10]],
   [-13, 7, 2.2, ['mongdang', 8], ['haak', 8]], [18, 4, 2.2, ['kkreyong', 9], ['banjjok', 8]],
-  [49, 13, 2.4, ['banjjok', 10], ['haak', 10]], [9, -9, 2.2, ['haak', 11], ['gugu', 10]],
+  [49, 13, 2.4, ['banjjok', 10], ['haak', 11]], [9, -9, 2.2, ['haak', 11], ['gugu', 10]],
   // 북쪽 (Lv12~16): 동쪽 하악냥 낮잠터 무리 · 연못가 · 끄레용 툭툭 · 깍깍이 · 박박 문지르기
   [38, -13, 2.4, ['haak', 13], ['haak', 12]], [51, -21, 2.2, ['haak', 14]], [61, -4, 2.4, ['haak', 13], ['haak', 12]],
   [-48, -6, 2.2, ['nalgae', 12], ['gugu', 12]], [-22, -27, 2.4, ['banjjok', 14], ['nalgae', 13]],
@@ -1300,13 +1402,13 @@ export const FIELD_MONSTERS = [
   // 입구 (Lv1~3): 짹짹이
   [14, 60, 1.8, ['jjaek', 1], ['jjaek', 1]], [6, 34, 1.8, ['jjaek', 2], ['jjaek', 1]], [-12, 63, 1.6, ['jjaek', 2]],
   // 안쪽 (Lv3~7): 똑딱이 색칠 · 똑딱이 앉기 · 하트 그리기 · 구구
-  [-6, 22, 2.2, ['ttok', 5], ['kkreyong', 6]], [40, 48, 2.2, ['ttok', 4], ['gugu', 4]], [-30, 40, 2.2, ['mongdang', 6], ['ttok', 7]], [20, 20, 1.6, ['gugu', 3]],
+  [-6, 22, 2.2, ['ttok', 5], ['kkreyong', 6]], [40, 48, 2.2, ['ttok', 4], ['gugu', 4]], [-30, 40, 2.2, ['mongdang', 6], ['ttok', 6]], [20, 20, 1.6, ['gugu', 5]],
   // 가운데 (Lv7~12)
   [-20, -8, 2.2, ['ttok', 9], ['kkreyong', 10]], [36, 14, 2.2, ['kkreyong', 10], ['gugu', 9]], [-52, 40, 2.2, ['ttok', 11], ['gugu', 10]],
   [0, -5, 2.2, ['mongdang', 9]], [-40, 22, 1.6, ['gugu', 8]],
   // 북쪽 (Lv12~16)
-  [48, -5, 2.2, ['ttok', 13], ['kkreyong', 14]], [-14, -20, 2.2, ['kkreyong', 14], ['gugu', 13]], [5, -27, 2.2, ['kkakkak', 15], ['ttok', 16]],
-  [-60, -2, 2.2, ['mongdang', 13]], [60, -30, 1.6, ['gugu', 16]],
+  [48, -5, 2.2, ['ttok', 13], ['kkreyong', 14]], [-14, -20, 2.2, ['kkreyong', 14], ['gugu', 15]], [5, -27, 2.2, ['kkakkak', 15], ['ttok', 15]],
+  [-60, -2, 2.2, ['mongdang', 15]], [60, -30, 1.6, ['gugu', 16]],
   // 북쪽 끝 (Lv16~19): 깍깍이 나들이
   [40, -40, 2.4, ['kkakkak', 17], ['ttok', 16]], [5, -62, 2.4, ['kkakkak', 18], ['kkreyong', 17]], [20, -48, 2.2, ['kkakkak', 19]],
 ].map(([x, z, r, ...mobs]) => ({ x: FIELD.x + x, z: FIELD.z + z, r, mobs: mobs.map(([kind, lv]) => ({ kind, lv })) }));
@@ -1922,6 +2024,8 @@ export const BUGS = [
   { id: 'golddiver', name: '황금 물방개', rarity: 'legend', forest: true, swamp: true, move: 'ground', model: 'goldbeetle', price: 8500, color: 0xe6b83a, color2: 0x8a6a1a, size: 1.1 },
 ];
 export const BUG_BY_ID = Object.fromEntries(BUGS.map((b) => [b.id, b]));
+// 채집 경험치(gatherXp)용: 물건 id → 그 데이터 (희귀도·숲/늪 것인지). 목재·돌·화석은 아래에서 정의된 뒤에 더한다
+const GATHER_ITEMS = Object.fromEntries([...BUGS, ...FISH].map((x) => [x.id, x]));
 // 희귀도별로 얼마나 잘 도망가는지: run 달려서 이만큼 안에 오면 · walk 걸어서 이만큼 안에 오면 (m, 0 이면 안 도망감) · miss 헛손질에 놀라 도망감
 // 곤충은 바로 옆에서 움직이면 놀라 날아간다. 희귀할수록 멀리서부터 놀라고 잘 놀라니 살금살금 다가가 멈춘 뒤 휘둘러야 한다
 // (멈춰 서 있거나 잠자리채를 휘두르는 동안 내딛는 한 발에는 놀라지 않는다)
@@ -1984,7 +2088,7 @@ export const WOOD_STOCK = 5; // 나무 한 그루에서 연달아 나오는 목�
 export const WOOD_REGROW = 40; // 쉰 나무에 목재가 하나씩 다시 차는 시간 (초)
 export const TREE_REGROW = 180; // 목재를 다 베어 쓰러진 나무가 밑동에서 다시 자라기까지 (초)
 // 생활 도구 내구도: 이만큼 쓰면 부서진다 (작업장에서 새로 만든다). 도끼는 한 번 찍을 때 · 낚싯대는 한 번 던질 때 · 잠자리채는 한 번 휘두를 때 1씩 닳는다
-export const TOOL_DURABILITY = { axe: 40, rod: 30, net: 50, shovel: 40, pickaxe: 40, can: 60, slingshot: 50, club: 80, woodSword: 120, bow: 120, staff: 120, dagger: 150, knightSword: 500 }; // 무기는 몬스터를 맞힌 공격 한 번에 1씩 (단검은 빨리 쳐서 넉넉히). 나무 것은 금방 닳는다 (Lv10 에 더 튼튼한 돌 도구로 바꾼다)
+export const TOOL_DURABILITY = { axe: 40, rod: 30, net: 50, shovel: 40, pickaxe: 40, can: 60, slingshot: 50, club: 150, woodSword: 120, bow: 120, staff: 120, dagger: 150, knightSword: 500 }; // 무기는 몬스터를 맞힌 공격 한 번에 1씩 (단검은 빨리 쳐서 넉넉히). 나무 것은 금방 닳는다 (Lv10 에 더 튼튼한 돌 도구로 바꾼다)
 // 2차 전직 무기 (JOB2[].tool): 표에 따로 적지 않았으면 그 갈래 데이터(mult·dura)로 무기 표(공격 스텟·한 대 배수·내구도)를 채운다
 for (const j of Object.values(JOB2)) {
   if (!j.tool) continue;
@@ -2146,6 +2250,7 @@ export const FOSSILS = [
   { id: 'trexskull', name: '티라노 머리뼈 화석', rarity: 'legend', price: 12000, shape: 'bone', color: 0xefe4ca },
 ];
 export const FOSSIL_BY_ID = Object.fromEntries(FOSSILS.map((f) => [f.id, f]));
+for (const x of [...WOODS, ...STONES, ...FOSSILS]) GATHER_ITEMS[x.id] = x; // 채집 경험치(gatherXp)
 // 화석 하나 고르기 (희귀도 weight 비율로)
 export function pickFossil(rand = Math.random) {
   const total = FOSSILS.reduce((a, f) => a + RARITY[f.rarity].weight, 0);

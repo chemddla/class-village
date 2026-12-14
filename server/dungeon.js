@@ -1,6 +1,6 @@
 // 던전 (서버, 던전 셋이 칸을 함께 씀 · 판마다 kind): 들어가고 나가기, 파티 함께 가기, 출발, 판 상태(쓰러뜨린 몬스터 · 열린 문), 구역을 다 잡으면 다음 문 열기,
 // 시간 한도·아무도 없으면 판 끝 (규칙·맵은 shared/dungeon.js)
-// 판은 메모리에만 둔다 (방마다 칸마다 하나). 판마다 함께하는 사람(members)이 정해진다: 처음 들어간 학생 + 출발 전에 따라 들어온 파티원
+// 판은 메모리에 두고(방마다 칸마다 하나), 서버가 다시 켜져도(배포) 이어 하도록 파일에도 적어 둔다 (맨 아래 '서버가 다시 켜져도'). 판마다 함께하는 사람(members)이 정해진다: 처음 들어간 학생 + 출발 전에 따라 들어온 파티원
 // 화면 → 서버  'dgEnter' 난이도 번호 또는 [난이도, 던전 번호] (그 던전 들어가는 포탈 앞에서) · 'dgJoin' 함께 갈 파티원 sid (함께 갈까요? 에 '함께 가기')
 //              'dgGo' 출발 (0구역에서) · 'dgPortal' 1 나가기(던전 0구역 포탈 앞) · 'dgLeave' 나가기 (던전 안 어디서든, ESC 메뉴)
 //              'dg' 내 칸 판 상태 달라고 하기
@@ -12,12 +12,14 @@ import {
   DG_SLOTS, DG_OPEN, DG_KIND, DG_DIFFS, DG_TIME, DG_MAX, DG_ASK_NEAR, dgDiffOk, dgKindOk, dgSlot, dgMobOf, dgMobMul, dgOpenCount, dgExitPortal, dgClearPortal, dgArrive, DG_PORTAL, dgClearBit, forestOpen,
   dgEntryLv, DUNGEONS,
 } from '../shared/dungeon.js';
+import * as classes from './classes.js';
 
+const BACK_WAIT = 60000; // 서버가 다시 켜진 뒤, 하던 학생이 돌아오기를 이만큼(ms) 기다린다 (그 뒤로도 칸이 비어 있으면 판을 끝낸다)
 const EMPTY_END = 5000; // 칸이 이만큼(ms) 비어 있으면 판을 끝낸다 (스스로 나가면 판에서 빠지므로, 이것은 접속이 끊긴 채 칸에 남은 경우)
 
 export function setupDungeon(room) {
   const players = room.state.players;
-  const fresh = () => ({ kind: 0, diff: -1, dead: new Set(), open: 0, started: false, members: new Set(), n: 1, until: 0, emptyAt: 0 });
+  const fresh = () => ({ kind: 0, diff: -1, dead: new Set(), open: 0, started: false, members: new Set(), back: new Map(), n: 1, until: 0, emptyAt: 0 }); // back: 서버가 다시 켜지기 전에 하던 학생 (저장 열쇠 → [x, z, 방향])
   const runs = DG_SLOTS.map(fresh); // diff: 난이도 (-1 = 비어 있는 칸)
   const slotOf = (p) => (p ? dgSlot(fromCm(p.x), fromCm(p.z)) : -1);
   const clientOf = (sid) => room.clients.find((c) => c.sessionId === sid);
@@ -95,8 +97,8 @@ export function setupDungeon(room) {
   // 출발 전인 판에 함께 들어감
   function join(client, p, k) {
     const r = runs[k];
-    if (r.started) { client.send('dgNo', '🌲 친구들이 벌써 출발했어요. 다음 판에 함께 가요'); return; }
-    if (r.members.size >= DG_MAX) { client.send('dgNo', `🌲 한 번에 ${DG_MAX}명까지 들어갈 수 있어요`); return; }
+    if (r.started) { client.send('dgNo', '친구들이 벌써 출발했어요. 다음 판에 함께 가요'); return; }
+    if (r.members.size >= DG_MAX) { client.send('dgNo', `한 번에 ${DG_MAX}명까지 들어갈 수 있어요`); return; }
     if (!lvOk(client, p, r.diff, r.kind)) return;
     r.members.add(client.sessionId);
     warpIn(client, p, k);
@@ -139,10 +141,10 @@ export function setupDungeon(room) {
     const p = players.get(client.sessionId);
     if (!p || typeof leader !== 'string' || runOf(client.sessionId) >= 0) return;
     const mates = room.party.members(client.sessionId);
-    if (!mates.includes(leader)) { client.send('dgNo', '🌲 그 판은 벌써 끝났어요'); return; }
+    if (!mates.includes(leader)) { client.send('dgNo', '그 판은 벌써 끝났어요'); return; }
     let k = runOf(leader);
     if (k < 0) k = runs.findIndex((r) => r.diff >= 0 && !r.started && mates.some((m) => r.members.has(m))); // 처음 들어간 친구가 나갔어도 파티원이 남은 판으로
-    if (k < 0) { client.send('dgNo', '🌲 그 판은 벌써 끝났어요'); return; }
+    if (k < 0) { client.send('dgNo', '그 판은 벌써 끝났어요'); return; }
     if (!nearGate(p, DG_ASK_NEAR + 3, runs[k].kind)) { client.send('dgNo', `${DUNGEONS[runs[k].kind].icon} ${DUNGEONS[runs[k].kind].name} 포탈 가까이에서 함께 갈 수 있어요`); return; }
     join(client, p, k);
   });
@@ -186,12 +188,49 @@ export function setupDungeon(room) {
     const n = here();
     runs.forEach((r, k) => {
       if (r.diff < 0) return;
-      if (now > r.until) { end(k, `🌙 날이 어두워졌어요… ${DUNGEONS[r.kind].out}(으)로 돌아왔어요 (시간이 다 됐어요)`); return; }
+      if (r.back.size && now > r.backUntil) r.back.clear(); // 서버가 다시 켜진 뒤 끝내 돌아오지 않은 학생은 잊는다 (한참 뒤에 들어와 던전으로 끌려가지 않게)
+      if (now > r.until) { end(k, `날이 어두워졌어요… ${DUNGEONS[r.kind].out}(으)로 돌아왔어요 (시간이 다 됐어요)`); return; }
       if (n[k]) { r.emptyAt = 0; return; }
       if (!r.emptyAt) r.emptyAt = now;
       else if (now - r.emptyAt > EMPTY_END) reset(k);
     });
   }, 1000);
+
+  // ── 서버가 다시 켜져도(배포) 하던 판으로 ──
+  // 판과 함께하는 학생의 자리를 파일에 적어 두고(바뀌면 1초 안에 · 서버를 끌 때 한 번 더), 방이 새로 열릴 때 되살린다.
+  // 접속 번호(sid)는 서버가 다시 켜지면 바뀌므로 학생은 저장 열쇠로 적는다. 돌아온 학생은 onJoin 이 back() 으로 판에 다시 넣는다
+  const code = room.classCode || '_guest';
+  const idOf = (sid) => room.who?.get(sid)?.id;
+  let saved = '';
+  function persist() {
+    const list = runs.flatMap((r, k) => {
+      if (r.diff < 0) return [];
+      const who = Object.fromEntries(r.back);
+      for (const sid of r.members) { const p = players.get(sid), id = idOf(sid); if (p && id && slotOf(p) === k) who[id] = [p.x, p.z, p.r]; }
+      return [{ k, kind: r.kind, diff: r.diff, dead: [...r.dead], started: r.started, n: r.n, until: r.until, who }];
+    });
+    const text = JSON.stringify(list);
+    if (text === saved) return;
+    saved = text;
+    classes.storeDungeon(code, list);
+  }
+  for (const s of classes.loadDungeon(code) ?? []) {
+    if (!runs[s?.k] || !dgKindOk(s.kind) || !dgDiffOk(s.diff) || !(s.until > Date.now())) continue; // 시간이 다 된 판은 버린다
+    const D = DUNGEONS[s.kind];
+    const r = runs[s.k] = fresh();
+    r.kind = s.kind;
+    r.diff = s.diff;
+    r.dead = new Set((Array.isArray(s.dead) ? s.dead : []).filter((i) => D.mobs[i]));
+    r.started = !!s.started;
+    r.n = Math.max(1, Math.min(DG_MAX, Number(s.n) || 1));
+    r.until = s.until;
+    r.open = dgOpenCount(D, r.dead, r.started);
+    for (const [id, at] of Object.entries(s.who ?? {})) if (Array.isArray(at) && dgSlot(fromCm(at[0]), fromCm(at[1])) === s.k) r.back.set(id, at.slice(0, 3).map(Number));
+    r.emptyAt = Date.now() + BACK_WAIT;
+    r.backUntil = Date.now() + BACK_WAIT;
+    use(s.k);
+  }
+  room.clock.setInterval(persist, 1000);
 
   return {
     use,
@@ -225,10 +264,10 @@ export function setupDungeon(room) {
       r.dead.add(m.i);
       if (m.mob.boss) {
         const opened = cleared(m.slot, r.diff);
-        const text = `🏆 ${m.D.bossName}을(를) 쓰러뜨렸어요! ${m.D.zones.at(-1).name}에 열린 포탈로 나갈 수 있어요`;
+        const text = `${m.D.bossName}을(를) 쓰러뜨렸어요! ${m.D.zones.at(-1).name}에 열린 포탈로 나갈 수 있어요`;
         // 알림 글은 하나씩만 보이므로(뒤 글이 앞 글을 덮음) 숲이 막 열린 학생에게는 한 글로 합쳐 보낸다
         for (const c of room.clients) if (slotOf(players.get(c.sessionId)) === m.slot) c.send('dgMsg', opened.has(c.sessionId) ? `${text}
-🌲 깊은 숲으로 가는 길이 열렸어요!` : text);
+깊은 숲으로 가는 길이 열렸어요!` : text);
       }
       const open = dgOpenCount(m.D, r.dead, true);
       if (open !== r.open) {
@@ -238,6 +277,25 @@ export function setupDungeon(room) {
       }
       tell(m.slot);
       return true;
+    },
+    persist,
+    // 서버가 다시 켜진 뒤 새로 들어온 학생: 하던 판이 있으면 그 판에 다시 넣고 있던 자리 [x, z, 방향] 을 돌려준다 (없으면 null)
+    back(id, sid) {
+      const k = runs.findIndex((r) => r.diff >= 0 && r.back.has(id));
+      if (k < 0) return null;
+      const at = runs[k].back.get(id);
+      runs[k].back.delete(id);
+      runs[k].members.add(sid);
+      return at;
+    },
+    // 같은 학생이 새 접속으로 다시 들어옴 (새로 고침이 늦어 예전 자리로 못 돌아온 경우): 판의 자리를 새 접속으로 옮기고 있던 자리를 돌려준다 (판에 없으면 null)
+    swap(old, sid) {
+      const r = runs[runOf(old)];
+      const p = players.get(old);
+      if (!r || !p || slotOf(p) < 0) return null;
+      r.members.delete(old);
+      r.members.add(sid);
+      return [p.x, p.z, p.r];
     },
     // 방을 아주 떠난 학생 (다시 접속을 기다린 뒤): 판에서 빼고, 아무도 남지 않은 판은 비운다
     gone(sid) {

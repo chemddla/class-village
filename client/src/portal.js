@@ -65,7 +65,7 @@ export function buildPortal(p) {
   glow.position.y = 0.02;
   group.add(glow);
 
-  const label = makeLabel(`🌀 ${p.name}`, { bg: 'rgba(245,236,255,0.92)', size: 0.9 });
+  const label = makeLabel(`${p.name}`, { bg: 'rgba(245,236,255,0.92)', size: 0.9 });
   label.userData.base = new THREE.Vector3(p.x, H + w + 0.6, p.z);
   return {
     group,

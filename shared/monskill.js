@@ -1,4 +1,4 @@
-// 깊은 숲 몬스터 고유 스킬 (docs/숲_사냥터_설계.md 10장): 종류마다 하나. 화면(client/src/monsters/monskill.js)과 검사(monskill.check.js)가 같이 읽는다
+// 깊은 숲·안개 늪 몬스터 고유 스킬 (docs/숲_사냥터_설계.md 10장 · docs/늪_사냥터_설계.md): 종류마다 하나. 화면(client/src/monsters/monskill.js)과 검사(monskill.check.js)가 같이 읽는다
 // 공통: 싸우는 중(쫓기·화남)에만, 싸움이 시작되고 SKILL_START 초 뒤부터 cool(±SKILL_JITTER)초마다. warn 초 동안 바닥 빨간 예고가 차오르고 다 차면 닿는다
 // mul: 아픔 (그 몬스터 atk 배수, 보스 큰 공격 1.2~1.8 보다 약하게) · 거리·크기는 m · 시간은 초
 // el: 스킬 속성 (shared/world.js ELEMENTS, 스킬 생김새에 맞춰). 학생은 속성이 없어 약점·반감은 없지만 그 속성 내성(abilitiesOf resist)만큼 덜 아프고, 맞으면 피해 숫자가 그 속성 색으로 뜬다
@@ -21,4 +21,16 @@ export const MON_SKILLS = {
   bandi: { name: '찌릿 번개 고리', icon: '✨', el: 'electric', warn: 0.8, cool: 8, mul: 1.3, inner: 1.0, r: 3.2, slow: 1.5, dim: 1.5 }, // 띠(inner ~ r)만 아픔, 바짝 붙으면 안전 → dim 초 동안 회피 0
   saseum: { name: '집어 던지기', icon: '🪲', el: 'ground', warn: 0.8, cool: 9, mul: 1.4, range: 2.4, r: 2.4, half: 0.87, toss: 3.5, back: 1.5, backArc: 1.05 }, // 앞 부채꼴(반각 half) → 옆으로 toss m 던짐 · 예고 중 등(±backArc)을 때리면 back 배
   neukdae: { name: '둘이서 몰이', icon: '🐺', el: 'neutral', warn: 0.8, cool: 11, soloCool: 8, mul: 1.3, range: 6, len: 7, halfW: 0.6, run: 0.35, mate: 0.25, pant: 1.0, mateR: 5 }, // 짝과 함께 학생 자리를 지나 len m 달려듦 (짝은 mate 초 늦게) → pant 초 헐떡임
+  // 🌾 늪 갈대 어귀 (docs/늪_사냥터_설계.md 고유 스킬 표)
+  ureong: { name: '껍데기 숨기', icon: '🐌', el: 'ground', warn: 3.0, cool: 10, mul: 0, range: 2.5, hpBelow: 0.8, guard: 0.5 }, // 공격 없이 warn 초 동안 껍데기 속: 받는 피해 ×guard (방어 2배)
+  somgeum: { name: '물 미끄럼', icon: '💧', el: 'water', warn: 1.0, cool: 8, mul: 1.2, range: [2, 6], len: 6, halfW: 0.5, run: 0.3, pant: 0.6 }, // 학생 쪽 직선으로 len m 쭉 미끄러지며 부딪힘 (늑대 몰이 혼자판)
+  mulpul: { name: '끈적 풀', icon: '🌿', el: 'grass', warn: 1.0, cool: 8, mul: 0.9, range: [2, 6], n: 1, gap: 0, r: 1.2, slow: 2 }, // 학생 자리에 원 하나 → 맞으면 slow 초 느려짐
+  // 🌳 버들 웅덩이
+  gamul: { name: '물에서 덮치기', icon: '🐟', el: 'water', warn: 1.4, cool: 10, mul: 1.4, range: [2.5, 7], r: 1.3 }, // 물속으로 사라졌다가 학생 자리 원에서 튀어 오름 (몬스터가 그 자리로 옮겨감)
+  waegari: { name: '긴 부리', icon: '🪶', el: 'neutral', warn: 0.9, cool: 8, mul: 1.4, range: 6, len: 6, halfW: 0.3, stuck: 0.5 }, // 앞쪽 가늘고 긴 직선
+  meok: { name: '먹물 웅덩이', icon: '🖋️', el: 'dark', warn: 0.9, cool: 10, mul: 0.8, range: [2.5, 7], n: 3, gap: 1.4, r: 1.0, pool: 6, tick: 0.3 }, // 원 셋 → 먹물이 pool 초 남아 밟으면 1초마다 tick 배
+  // 🌫️ 안개 수렁
+  jangeo: { name: '찌릿 고리', icon: '⚡', el: 'electric', warn: 0.8, cool: 9, mul: 1.2, r: 2.4, slow: 1 }, // 제 둘레 원 → 맞으면 slow 초 어질 (저려서 느려짐)
+  geobuk: { name: '바위 구르기', icon: '🐢', el: 'ground', warn: 1.0, cool: 10, mul: 1.5, range: [2, 7], len: 6, halfW: 0.7, run: 0.65, pant: 1.2 }, // 몸을 숨기고 직선으로 len m 굴러옴 → pant 초 머리·다리 꺼냄
+  geomi: { name: '칭칭 테이프', icon: '🕷️', el: 'neutral', warn: 0.8, cool: 9, mul: 0.9, range: 3, r: 3.0, half: 0.7, slow: 1 }, // 앞 부채꼴(반각 half) → 맞으면 slow 초 묶임 (느려짐)
 };

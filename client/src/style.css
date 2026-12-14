@@ -85,6 +85,11 @@ button, input, textarea, select { font-family: inherit; }
 /* 체력·마나: 아이콘 + 막대 + 숫자. 줄어든 만큼은 연한 잔상이 잠깐 남았다가 따라 줄어든다 */
 #stats { display: flex; flex-direction: column; gap: 5px; padding: 8px 12px 8px 8px; border-radius: 18px; }
 #stats .stat { display: flex; align-items: center; gap: 6px; }
+/* 맨 위 줄: 레벨 · 직업 · 이름 */
+#stats .who { display: flex; align-items: baseline; gap: 6px; padding: 0 2px 1px 4px; font-size: 13px; white-space: nowrap; max-width: 200px; }
+#stats .who .lv { font-weight: 900; color: #c98a12; }
+#stats .who .job { font-weight: 800; color: var(--muted); font-size: 12px; }
+#stats .who .nm { font-weight: 900; overflow: hidden; text-overflow: ellipsis; }
 #stats .ic { width: 22px; font-size: 11px; font-weight: 900; letter-spacing: -0.3px; text-align: center; flex: none; }
 #stats .bar {
   position: relative; width: 140px; height: 13px; border-radius: 999px; overflow: hidden;
@@ -103,6 +108,8 @@ button, input, textarea, select { font-family: inherit; }
 #stats .xp .ic { color: #c98a12; }
 #stats .xp i { background: linear-gradient(90deg, #e0a526, #ffd45e); transition: width 0.4s ease-out; }
 #stats .xp .bar { height: 9px; }
+#stats .xp .ic { font-size: 9px; }
+#stats .xp em { width: 30px; }
 /* 얼마 안 남았을 때: 막대가 깜빡깜빡 */
 #stats .stat.low i { animation: stat-low 0.8s ease-in-out infinite; }
 #stats .stat.low em { color: #d9534f; }
@@ -180,9 +187,13 @@ button, input, textarea, select { font-family: inherit; }
 .emotes, .main-btns, .duel-btns { display: flex; gap: 8px; align-items: flex-end; }
 .emotes button, #actions .duel-btns.top button { width: 58px; height: 58px; font-size: 22px; }
 .main-btns button, .duel-btns button { width: 84px; height: 84px; font-size: 30px; }
-.main-btns button.small, .duel-btns button.small { width: 66px; height: 66px; font-size: 24px; }
+.main-btns button.small, .duel-btns button.small, .skill-btns button { width: 66px; height: 66px; font-size: 24px; }
+/* 스킬 칸 여덟: 윗줄 Q·W·E·R, 아랫줄 A·S·D·F. 보이는 버튼이 없는 줄은 자리도 차지하지 않는다 */
+.skill-btns { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.skill-row { display: flex; gap: 8px; }
+.skill-row:not(:has(button:not(.hidden))) { display: none; }
 /* 활쏘기 대결장: 마을 버튼 대신 활쏘기 버튼만 */
-#actions.duel .emotes, #actions.duel .main-btns, #actions:not(.duel) .duel-btns { display: none; }
+#actions.duel .emotes, #actions.duel .main-btns, #actions.duel .skill-btns, #actions:not(.duel) .duel-btns { display: none; }
 
 #actions button.dim { opacity: 0.7; }
 
@@ -199,6 +210,7 @@ button, input, textarea, select { font-family: inherit; }
 #quick button small { position: absolute; left: 5px; top: 3px; font-size: 11px; font-weight: 800; color: var(--muted); }
 #quick button .ammo { position: absolute; right: 4px; top: 2px; font-size: 11px; font-weight: 800; font-style: normal; color: #7a4a24; }
 #quick button .ammo.out { color: #d9534f; }
+#quick .ammo-cell { cursor: default; } /* 남은 화살·볼트: 보기만 하는 칸 */
 /* 도끼 내구도 막대: 칸 아래쪽에 가늘게, 많이 닳으면 빨갛게 */
 .dura { position: absolute; left: 7px; right: 7px; bottom: 4px; height: 4px; border-radius: 2px; background: rgba(0, 0, 0, 0.12); overflow: hidden; }
 .dura i { display: block; height: 100%; background: #5aa04a; border-radius: 2px; }
@@ -211,12 +223,12 @@ button, input, textarea, select { font-family: inherit; }
 #quick .life-group button { background: #e6f5f1; }
 #quick .life-group button.on { border-color: #3f9c8c; background: #cdeee6; }
 #quick .life-group .quick-key { color: #3f9c8c; }
-.inv-help { margin: 0 0 8px; font-size: 12px; font-weight: 500; color: var(--muted); }
+.inv-help { margin: 0 0 8px; font-size: 12px; font-weight: 500; line-height: 1.5; color: var(--muted); }
 
 #toast {
   /* 튜토리얼 카드가 떠 있으면 그 바로 아래로 (--tut-h: 카드 높이 + 틈, client/src/shop.js 가 정함) */
   position: fixed; left: 50%; top: calc(70px + var(--tut-h, 0px)); transform: translateX(-50%); pointer-events: none; z-index: 5;
-  background: rgba(255, 250, 240, 0.95); padding: 8px 16px; border-radius: 999px; box-shadow: var(--shadow);
+  background: rgba(255, 250, 240, 0.95); padding: 8px 16px; border-radius: 18px; box-shadow: var(--shadow);
   font-weight: 700; font-size: 15px; opacity: 0; transition: opacity 0.2s; max-width: calc(100% - 32px); text-align: center;
 }
 #toast.show { opacity: 1; }
@@ -224,6 +236,11 @@ button, input, textarea, select { font-family: inherit; }
 /* 들판 던전: 화면 위 가운데 지금 구역 · 남은 몬스터 (client/src/dungeon.js) */
 #dgHud { position: fixed; left: 50%; top: max(12px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 4; pointer-events: none;
   background: rgba(48, 74, 40, 0.88); color: #f4f9e6; padding: 6px 16px; border-radius: 999px; box-shadow: var(--shadow); font-weight: 700; font-size: 15px; white-space: nowrap; }
+/* 좁은 화면(태블릿 세로 등): 맨 윗줄에서는 날씨·접속 칩에 가려서, 칩 아랫줄의 내 상태 창과 메뉴 단추 사이로 내리고 퀘스트 카드는 그만큼 민다 */
+@media (min-width: 601px) and (max-width: 1130px) {
+  #dgHud { left: 250px; right: 96px; top: 56px; transform: none; white-space: normal; text-align: center; border-radius: 16px; }
+  body:has(#dgHud:not(.hidden)) #tutorial { top: 118px; }
+}
 #dgHud b { color: #ffd96a; font-size: 17px; }
 #dgHud i { font-style: normal; background: rgba(255,255,255,0.16); border-radius: 999px; padding: 1px 8px; margin-right: 6px; }
 /* 들판 던전 난이도 고르기 창 (들판 포탈 앞) */
@@ -299,6 +316,8 @@ button, input, textarea, select { font-family: inherit; }
 .inv-cell:hover:not(.empty) { border-color: #c9b58f; }
 .inv-cell.empty { background: rgba(255, 250, 240, 0.45); border-style: dashed; cursor: default; }
 .inv-quick .inv-cell.empty { cursor: default; }
+.inv-armor .inv-cell.empty i { opacity: 0.25; } /* 빈 방어구 칸: 부위 그림만 흐리게 */
+.inv-armor .inv-cell b, .inv-cell.armor b { height: 4px; } /* 방어구 등급 색 */
 .inv-cell.on { border-color: var(--accent-dark); background: #eef8e6; }
 .inv-cell.in-quick { border-color: #d8b46a; background: #fff3d6; }
 .inv-cell.in-quick small { color: #a5761c; }
@@ -306,8 +325,12 @@ button, input, textarea, select { font-family: inherit; }
 .inv-cell.life.on { border-color: #3f9c8c; background: #cdeee6; }
 .inv-cell.drop { border-color: var(--accent); border-style: solid; background: #eef8e6; }
 .inv-cell.active, .inv-cell.active:hover { border-color: #3d8bfd; } /* 지금 쏘는 화살 */
-.inv-info { margin: 8px 0 0; min-height: 2.6em; }
+.inv-info { margin: 8px 0 0; min-height: 2.6em; white-space: pre-line; } /* 문장마다 줄바꿈 (client/src/lines.js brText) */
 #look-panel h3:first-child, #salon-panel h3:first-child, #cloth-panel h3:first-child { margin-top: 0; cursor: move; user-select: none; touch-action: none; }
+/* 꾸미기 창 안쪽 탭 (부위 여섯이 한 줄에) · 탭 안의 종류/색 작은 제목 */
+.look-tabs { gap: 4px; }
+.look-tabs button { padding: 6px 2px; white-space: nowrap; font-size: 12px; }
+#look-panel h4 { margin: 10px 0 6px; font-size: 12px; font-weight: 800; color: var(--muted); }
 .look-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .look-row button:not(.swatch) {
   border: 2px solid transparent; background: #f3ead8; border-radius: 10px; padding: 6px 10px;
@@ -363,7 +386,7 @@ button, input, textarea, select { font-family: inherit; }
   cursor: pointer;
 }
 .join-main:disabled { opacity: 0.6; }
-.error { color: #d0543c; min-height: 1.2em; margin: 10px 0 0; font-size: 14px; }
+.error { color: #d0543c; min-height: 1.2em; margin: 10px 0 0; font-size: 14px; white-space: pre-line; }
 
 /* 로딩 화면: 마을을 만드는 동안 화면이 멈춰 있어도 돌아가게, 동그라미는 transform 으로만 돌린다 */
 #loading {
@@ -472,13 +495,19 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 #skill-panel h3 { margin: 0 0 6px; font-size: 14px; cursor: move; user-select: none; touch-action: none; }
 #skill-panel h4 { margin: 12px 0 6px; font-size: 13px; color: var(--muted); }
 #skill-panel h4 small { font-weight: 700; }
+#skill-panel .shop-tabs { gap: 4px; }
+#skill-panel .shop-tabs button { padding: 6px 2px; white-space: nowrap; font-size: 12px; } /* 탭 넷이 한 줄에 */
 
 /* 퀘스트 창 (J): 내 정보 버튼 아래 (꾸미기 왼쪽, 위에 뜨는 튜토리얼 카드에 안 가리게), 창은 내 정보·스킬과 같은 자리 */
-#quest-panel {
+#quest-panel, #equip-panel {
   position: fixed; top: max(144px, calc(env(safe-area-inset-top) + 132px)); left: 12px;
   width: min(300px, calc(100% - 24px)); max-height: calc(100% - 170px); overflow: auto; padding: 14px 16px;
 }
-#quest-panel h3 { margin: 0 0 6px; font-size: 14px; cursor: move; user-select: none; touch-action: none; }
+/* 장비 창: 왼쪽 무기 4칸 · 가운데 방어구 · 오른쪽 생활 도구 (두 줄) */
+.equip-grid { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 8px; }
+.equip-col { display: grid; grid-template-columns: 1fr; gap: 6px; padding: 6px; border-radius: 12px; background: #f6efe1; }
+.equip-life .equip-col { grid-template-columns: 1fr 1fr; }
+#quest-panel h3, #equip-panel h3 { margin: 0 0 6px; font-size: 14px; cursor: move; user-select: none; touch-action: none; }
 .quest-card { padding: 10px 12px; border-radius: 12px; background: #fff8ea; margin-bottom: 8px; font-size: 13px; }
 .quest-card.done { opacity: 0.6; }
 .quest-card h4 { margin: 0 0 4px; font-size: 14px; }
@@ -495,8 +524,8 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 .skill-name { font-weight: 800; font-size: 14px; }
 .skill-name small { color: var(--muted); font-weight: 700; font-size: 11px; margin-left: 2px; }
 .skill-desc { font-size: 12px; margin: 3px 0; line-height: 1.4; }
-/* 스킬 창: 액티브 스킬을 넣을 키(A·S·D·F) 고르기 */
-.skill-slots { display: flex; align-items: center; gap: 4px; margin-top: 5px; font-size: 11px; font-weight: 700; color: var(--muted); }
+/* 스킬 창: 액티브 스킬을 넣을 키(Q·W·E·R·A·S·D·F) 고르기 */
+.skill-slots { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 5px; font-size: 11px; font-weight: 700; color: var(--muted); }
 .skill-slots span { margin-right: 2px; }
 .skill-slots button { min-width: 28px; height: 26px; padding: 0 6px; border: 0; border-radius: 7px; background: #fff; box-shadow: inset 0 0 0 2px #eee3cf; font: 800 12px/1 inherit; color: #6b5a44; cursor: pointer; }
 .skill-slots button.on { background: var(--accent-dark, #c98a12); color: #fff; box-shadow: none; }
@@ -576,9 +605,17 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 #tutorial .tut-dots i { flex: 1; height: 4px; border-radius: 99px; background: #efe5d2; }
 #tutorial .tut-dots i.done { background: #9fd27a; }
 #tutorial .tut-dots i.now { background: #ffc14d; }
-#tutorial .tut-skip { margin-top: 6px; float: right; border: 0; background: none; color: var(--muted); font-size: 11px; cursor: pointer; text-decoration: underline; }
-#tutorial .tut-guide { margin-top: 6px; padding: 4px 10px; border: 2px solid #ffc14d; border-radius: 10px; background: #fff; color: #b5772a; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+/* 아래 단추 줄: 길 안내 · 알았어요/나중에 할래요 · (오른쪽 끝) 안내 숨기기. 좁으면 다음 줄로 넘어간다 */
+#tutorial .tut-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+#tutorial .tut-skip { margin-left: auto; padding: 4px 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 11px; cursor: pointer; text-decoration: underline; }
+#tutorial .tut-guide, #tutorial .tut-ack { padding: 4px 10px; border: 2px solid #ffc14d; border-radius: 10px; background: #fff; color: #b5772a; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap; }
 #tutorial .tut-guide.on { background: #ffd23f; border-color: #e0a100; color: #6b4a00; }
+#tutorial .tut-ack { background: #e6f4d9; border-color: #9fd27a; color: #3f7a1f; } /* 알았어요: 읽고 넘어가는 단추 */
+#tutorial .tut-ack.later { background: #f6f0e3; border-color: #e2d6bd; color: #7a6a50; } /* 나중에 할래요: 미루는 단추라 차분하게 */
+#tutorial .tut-ack:hover { filter: brightness(0.96); }
+#tutorial .tut-ack:active { transform: translateY(1px); }
+/* 건물이 덜 지어져 지금은 못 하는 까닭 (cardOf 의 blk) */
+#tutorial .tut-blk { display: block; margin-top: 6px; padding: 6px 9px; border-radius: 8px; background: #fff6e0; border-left: 3px solid #ffc14d; font-size: 12px; line-height: 1.4; }
 .quest-card button.guide-btn { background: #fff; color: #b5772a; border: 2px solid #ffc14d; padding: 3px 9px; }
 .quest-card button.guide-btn.on { background: #ffd23f; border-color: #e0a100; color: #6b4a00; }
 #tutorial.pop { animation: tut-pop 0.45s ease-out; }
@@ -894,3 +931,27 @@ body:has(#burger-game:not(.hidden)) #toast { z-index: 60; } /* 주방 화면 위
 /* 내 정보: 간단히 ↔ 세부정보 단추 */
 #info-panel .info-more { display: block; width: 100%; margin: 10px 0 0; padding: 6px 0; border: 0; border-radius: 10px; background: #f3e7d2; color: #7a5a2e; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
 #info-panel .info-more:hover { background: #ecdcc0; }
+
+/* 1차 전직 직업 고르기 창 (client/src/job-pick.js): 어두운 밤하늘에 금테 세로 카드 넷 */
+#job-pick { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(8, 6, 20, 0.72); }
+#job-pick .jp-frame { position: relative; width: min(820px, calc(100% - 20px)); max-height: calc(100% - 20px); overflow: auto; padding: 14px 16px 16px; border-radius: 14px;
+  background: radial-gradient(ellipse at 50% 120%, #4b2f7a 0%, #1a1530 55%, #0d0b1a 100%); border: 1px solid #b8964e; box-shadow: 0 0 40px rgba(120, 90, 220, 0.45); color: #f3e9d2; }
+#job-pick .jp-head { margin: 0 0 12px; text-align: center; font-size: 13px; color: #e8cf8f; letter-spacing: 0.5px; }
+#job-pick .jp-close { position: absolute; top: 8px; right: 10px; border: 0; background: none; color: #e8cf8f; font-size: 18px; cursor: pointer; }
+#job-pick .jp-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+#job-pick .jp-card { position: relative; display: flex; flex-direction: column; align-items: center; padding: 10px 6px 0; overflow: hidden; cursor: pointer; font: inherit; color: inherit;
+  aspect-ratio: 3 / 5; border-radius: 6px; border: 2px solid #8a6d35; outline: 1px solid #3a2c14; outline-offset: -5px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--jc) 35%, #120f22) 0%, #15112a 60%, #0d0a18 100%); transition: transform 0.15s, filter 0.15s, box-shadow 0.15s; }
+#job-pick .jp-card:hover, #job-pick .jp-card.on { transform: translateY(-3px); border-color: #f2d27a; box-shadow: 0 0 18px var(--jc), inset 0 0 22px color-mix(in srgb, var(--jc) 40%, transparent); }
+#job-pick .jp-cards.picking .jp-card:not(.on) { filter: grayscale(0.85) brightness(0.55); }
+#job-pick .jp-emblem { font-size: 22px; color: #bfe6ff; text-shadow: 0 0 10px #7fc8ff, 0 0 20px #4f8fff; line-height: 1; }
+#job-pick .jp-name { margin-top: 4px; font-size: 17px; color: #fff; text-shadow: 0 0 8px var(--jc), 0 2px 0 #000; }
+#job-pick .jp-en { font-size: 11px; color: #e8cf8f; font-style: normal; }
+#job-pick .jp-wp { font-size: 11px; color: #d8d0ff; }
+#job-pick .jp-card img { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 78%; object-fit: cover; object-position: top; pointer-events: none;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--jc) 70%, transparent)); }
+#job-pick .jp-detail { margin-top: 12px; padding: 10px 12px; min-height: 48px; border-radius: 8px; background: rgba(0, 0, 0, 0.35); border: 1px solid #5a4825; font-size: 13px; text-align: center; }
+#job-pick .jp-detail p { margin: 2px 0; }
+#job-pick .jp-warn { color: #ffd98a; font-size: 12px; }
+#job-pick .jp-go { margin-top: 8px; padding: 8px 18px; border: 1px solid #f2d27a; border-radius: 8px; background: linear-gradient(#b8862e, #7a5418); color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
+@media (max-width: 560px) { #job-pick .jp-cards { grid-template-columns: repeat(2, 1fr); } }
