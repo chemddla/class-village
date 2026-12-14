@@ -61,7 +61,7 @@ export function setupStore(room, v, share, save) {
     const from = put ? (p.bag.get(id) ?? 0) : Object.hasOwn(box.items, id) ? box.items[id] : 0;
     if (from <= 0) return;
     const room1 = put ? storeRoom(box, storeSlots(v.store.lv, mine), id) : bagRoom(p.bag, id, p.bl);
-    if (room1 <= 0) return no(put ? `${mine ? '개인' : '공유'} 창고 칸이 다 찼어요. 마을회관에서 창고 레벨을 올리면 칸이 늘어요` : fullText(p.bag, id, itemName(id)));
+    if (room1 <= 0) return no(put ? `${mine ? '개인' : '공유'} 창고 칸이 다 찼어요. 마을회관에서 창고 레벨을 올려요` : fullText(p.bag, id, itemName(id)));
     const n = Math.min(want, from, room1);
     const bagLeft = (p.bag.get(id) ?? 0) + (put ? -n : n);
     if (bagLeft > 0) p.bag.set(id, bagLeft); else p.bag.delete(id);

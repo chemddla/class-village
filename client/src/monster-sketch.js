@@ -6119,6 +6119,7 @@ const SETS = {
   neukdae: { list: forestRow(createNeukdae, NEUKDAE_MOTIONS, 'howl'), title: '숲 늑대 점검 시안', link: '?set=neukdae', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // Lv35 숲 늑대 (반딧불 숲속)
   forest: { list: forest, title: '숲 어귀 몬스터 시안', link: '?set=forest', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 도토리 다람쥐 · 가시 고슴도치 · 버섯 지우개 (한 줄에 한 종류)
   forestMoss: { list: forestMoss, title: '이끼 골짜기 몬스터 시안', link: '?set=forestMoss', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 이끼 나무자 · 개굴이 · 부엉이
+  mulgam: { list: forestRow(createMulgam, MULGAM_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'swing', 'spray', 'splat', 'spill', 'phase', 'hit', 'die']), title: '물감통 대장 점검 시안', link: '?set=mulgam', cols: 4, spacing: 1.6, rowGap: 1.9, dist: 6.5, onlyFront: true, onlySpacing: 2.0, real: 2.6 }, // 게임 속 실제 크기(forestboss.js size 2.6)로, 주민과 비교 // 깊은 숲 필드 보스
   udu: { list: forestRow(createUdu, UDU_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'howl', 'tail', 'phase', 'hit', 'die']), title: '늑대 우두머리 점검 시안', link: '?set=udu', cols: 4, spacing: 1.6, rowGap: 1.9, dist: 6.5, onlyFront: true, onlySpacing: 2.0, real: 3.2 }, // 게임 속 실제 크기(forestboss.js size 3.2)로, 주민과 비교 // 깊은 숲 보스
   forestBoss: { list: forestBoss, title: '깊은 숲 보스 시안', link: '?set=forestBoss', cols: 11, spacing: 0.5, rowGap: 0.9, dist: 5.2, onlyFront: true, onlySpacing: 0.6 }, // 물감통 대장 · 늑대 우두머리
   dog: { list: dogs, title: '사냥개 시안 (사냥꾼)', link: '?set=dog', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 },
@@ -6126,6 +6127,7 @@ const SETS = {
   ureong: { list: forestRow(createUreong, UREONG_MOTIONS, 'hide'), title: '우렁이 점검 시안', link: '?set=ureong', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 갈대 어귀 Lv21
   mulpul: { list: forestRow(createMulpul, MULPUL_MOTIONS, 'squeeze'), title: '물풀이 점검 시안', link: '?set=mulpul', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 갈대 어귀 Lv22
   gamul: { list: forestRow(createGamul, GAMUL_MOTIONS, 'dive'), title: '가물치 점검 시안', link: '?set=gamul', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 버들 웅덩이 Lv26
+  waegari: { list: forestRow(createWaegari, WAEGARI_MOTIONS, 'fish', ['idle', 'walk', 'fish', 'notice', 'angry', 'attack', 'skill', 'air', 'perch', 'hit', 'die']), title: '왜가리 점검 시안', link: '?set=waegari', cols: 4, spacing: 0.8, rowGap: 1.2, dist: 3.8, onlyFront: true, onlySpacing: 0.7 }, // 버들 웅덩이 Lv27
   swamp: { list: swamp, title: '갈대 어귀 몬스터 시안', link: '?set=swamp', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 소금쟁이 · 우렁이 · 물풀이
   swampDeep: { list: swampDeep, title: '버들·수렁 몬스터 시안', link: '?set=swampDeep', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 6.2, onlyFront: true, onlySpacing: 0.6 }, // 가물치 · 왜가리 · 먹물 벼루 · 찌릿 장어 · 바위 거북 · 테이프 거미
   swampBoss: { list: swampBoss, title: '늪 보스 시안', link: '?set=swampBoss', cols: 11, spacing: 0.6, rowGap: 1.0, dist: 5.2, onlyFront: true, onlySpacing: 0.7 }, // 늪지기 만년필 · 왕악어
@@ -6158,6 +6160,7 @@ const HUNTS = [
     ['큰 사슴벌레', ['saseum']],
     ['숲 늑대', ['neukdae']],
     ['늑대 우두머리', ['udu']],
+    ['물감통 대장', ['mulgam']],
     ['숲 몬스터 묶음', ['forest', 'forestMoss', 'forestGlow', 'forestBoss']],
   ]],
   ['안개 늪', [
@@ -6165,6 +6168,7 @@ const HUNTS = [
     ['우렁이', ['ureong']],
     ['물풀이', ['mulpul']],
     ['가물치', ['gamul']],
+    ['왜가리', ['waegari']],
     ['늪 몬스터 묶음', ['swamp', 'swampDeep', 'swampBoss']],
   ]],
   ['후보', [
@@ -6211,12 +6215,13 @@ if (built[0] && new URLSearchParams(location.search).has('top')) { // &top: 첫 
   controls.target.set(built[0].g.position.x, 0.12, 0);
   camera.position.set(controls.target.x, 1.2, 0.05);
 } else if (built[0] && new URLSearchParams(location.search).has('near')) { // &near: 첫 몬스터를 가운데 두고 옆에서
-  controls.target.set(built[0].g.position.x, 0.1, 0);
-  camera.position.set(controls.target.x, 0.14, 1);
   const q = new URLSearchParams(location.search);
+  const ty = Number(q.get('ty') ?? 0.1); // &ty=0.3: 바라볼 높이 (키 큰 몬스터의 머리를 가까이 볼 때)
+  controls.target.set(built[0].g.position.x, ty, 0);
+  camera.position.set(controls.target.x, ty + 0.04, 1);
   if (q.has('yaw')) { // &yaw=90&pitch=20: 몬스터 둘레 어느 쪽에서 볼지 (도). 0 앞 · 90 오른쪽 옆 · 180 뒤
     const yw = Number(q.get('yaw')) * PI / 180, pt = Number(q.get('pitch') ?? 8) * PI / 180, d = Number(q.get('dist')) || 1;
-    camera.position.set(controls.target.x + Math.sin(yw) * Math.cos(pt) * d, 0.1 + Math.sin(pt) * d, Math.cos(yw) * Math.cos(pt) * d);
+    camera.position.set(controls.target.x + Math.sin(yw) * Math.cos(pt) * d, ty + Math.sin(pt) * d, Math.cos(yw) * Math.cos(pt) * d);
   }
 }
 

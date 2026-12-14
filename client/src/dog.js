@@ -193,15 +193,26 @@ export function createDog({ coat = 0, fxParent = null, onDone = null, outlineSca
   // 실제로 움직이는 빠르기를 알려 주면(setSpeed, 모델 단위/초) 디딘 발이 땅에 붙어 밀리도록 박자를 맞춘다 (모르면 시안 박자)
   //   한 바퀴에 몸이 나아가는 거리 = 디딘 동안 발이 쓸고 지나가는 거리 × 2 = 4 · 흔드는 축~발 0.021 · sin(흔드는 각)
   //   뛰기는 앞발·뒷발이 다 뜬 채 날아가는 거리까지 더해 한 바퀴가 더 길다 (× 1.7). 너무 잦으면 다리가 떨리듯 보여 박자 위를 막는다
-  let stepPh = 0, speed = 0;
-  //   빨리 달릴수록 다리를 더 크게 뻗어 보폭을 넓힌다 (runAmp: 뛰기 흔드는 각)
-  const runAmp = () => (speed > 0 ? THREE.MathUtils.clamp(0.62 + (speed - 0.6) * 0.5, 0.62, 0.85) : 0.62);
-  const strideOf = (gait) => (gait === 'run' ? 4 * LEG_R * Math.sin(runAmp()) * 1.7 : 4 * LEG_R * Math.sin(0.42));
-  const MAX_HZ = { walk: 8, run: 9 };
+  //   다리가 짧아 발을 땅에 딱 붙이려면 초당 7~9 걸음이 돼 다리가 떨리듯 보인다. 그래서 박자 위를 낮게 막고(걷기 3.6 · 뛰기 4.8),
+  //   느릴 땐 보폭을 줄여 천천히 · 빠를 땐 보폭을 넓혀 성큼성큼. 뛰기는 박자를 빠르기에 따라 조금만 올리고 나머지는 떠서 나아간다
+  let stepPh = 0, speed = 0, hz = 0;
+  const clamp = THREE.MathUtils.clamp;
+  //   빨리 갈수록 다리를 더 크게 뻗어 보폭을 넓힌다 (walkAmp·runAmp: 걷기·뛰기 흔드는 각)
+  const walkAmp = () => (speed > 0 ? clamp(0.28 + speed * 1.6, 0.28, 0.6) : 0.42);
+  const runAmp = () => (speed > 0 ? clamp(0.62 + (speed - 0.6) * 0.5, 0.62, 0.85) : 0.62);
+  const hzOf = (gait) => {
+    if (!(speed > 0)) return gait === 'run' ? 5.2 : 3.4; // 빠르기를 모름: 시안 박자
+    if (gait === 'run') return clamp(3 + speed * 1.6, 3, 4.8);
+    return clamp(speed / (4 * LEG_R * Math.sin(walkAmp())), 0.8, 3.6);
+  };
   hooks.pose = (P, { state, u, t, dt, once }) => {
     const gait = state === 'run' || state === 'walk' ? state : null;
-    if (gait) stepPh += dt * (speed > 0 ? Math.min(MAX_HZ[gait], Math.max(2.5, speed / strideOf(gait))) : gait === 'run' ? 5.2 : 3.4);
-    P.hx = 0; P.hy = 0; P.tw = Math.sin(t * 9) * 0.35; P.tx = 0.06; P.step = stepPh; P.gait = 0; P.run = 0; P.ramp = 0.62; P.sit = 0; P.down = 0; P.ear = 0;
+    if (gait) {
+      const want = hzOf(gait);
+      hz = hz > 0 ? hz + (want - hz) * Math.min(1, dt * 8) : want; // 박자가 툭 바뀌지 않게 부드럽게
+      stepPh += dt * hz;
+    } else hz = 0;
+    P.hx = 0; P.hy = 0; P.tw = Math.sin(t * 9) * 0.35; P.tx = 0.06; P.step = stepPh; P.gait = 0; P.run = 0; P.ramp = 0.62; P.wamp = walkAmp(); P.sit = 0; P.down = 0; P.ear = 0;
     if (state === 'idle') {
       const c = t % 5;
       P.hy = c > 2.5 && c < 4 ? 0.45 * Math.sin(seg(c, 2.5, 4) * PI * 2) : 0; // 두리번
@@ -223,7 +234,7 @@ export function createDog({ coat = 0, fxParent = null, onDone = null, outlineSca
       P.run = 1;
       P.ramp = runAmp();
       const ph = stepPh * PI * 2;
-      P.y = Math.max(0, Math.sin(ph - 0.5)) * 0.007; // 디딜 때는 땅에 닿고, 박차고 나간 뒤에만 살짝 뜸
+      P.y = Math.max(0, Math.sin(ph - 0.5)) * (speed > 0 ? clamp(0.005 + speed * 0.005, 0.005, 0.01) : 0.007); // 디딜 때는 땅에 닿고, 박차고 나간 뒤에만 살짝 뜸 (빠를수록 더 멀리 뛰니 조금 더 높이)
       P.rx = Math.sin(ph + 0.6) * 0.08;
       P.hx = -Math.sin(ph) * 0.08;
       P.tw = Math.sin(u * 16) * 0.3;
@@ -315,7 +326,7 @@ export function createDog({ coat = 0, fxParent = null, onDone = null, outlineSca
       if (P.gait > 0.001) {
         // 걷기는 대각선 두 발씩 번갈아, 뛰기는 앞발 둘·뒷발 둘이 함께 (조금씩 어긋나게) — 둘 사이도 섞어서 넘어감
         const ph = P.step * PI * 2 + lerp(diag * PI, (front ? 0 : PI * 0.75) + (i % 2) * 0.35, P.run);
-        const amp = lerp(0.42, P.ramp, P.run) * P.gait, up = lerp(0.0065, 0.011, P.run) * P.gait;
+        const amp = lerp(P.wamp ?? 0.42, P.ramp, P.run) * P.gait, up = lerp(0.0065, 0.011, P.run) * P.gait;
         a = Math.sin(ph) * amp;
         const swing = Math.max(0, -Math.cos(ph)); // 0 디딤 → 1 한창 내딛는 중
         lift = up * swing * swing;

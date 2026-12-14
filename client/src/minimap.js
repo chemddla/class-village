@@ -207,7 +207,7 @@ const MARKS = {
   arena: [],
 };
 const EDGE = { village: '#78bee6', field: '#5f9655', forest: '#466e42', swamp: '#4a5a44', arena: '#7fb865' }; // 배경 그림 밖 (작은 지도가 나를 따라갈 때)
-const TITLE = { village: '🗺️ 마을 지도', field: '🌾 들판 지도', forest: '🌲 깊은 숲 지도', swamp: '🌫️ 안개 늪 지도', arena: '🏹 대결장 지도' };
+const TITLE = { village: '마을 지도', field: '들판 지도', forest: '깊은 숲 지도', swamp: '안개 늪 지도', arena: '대결장 지도' };
 const EMOJI = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
 const ZOOM = 48; // 작은 지도: 나를 가운데 두고 이만큼(m)까지 (마을 전체는 큰 지도로)
 
@@ -332,7 +332,7 @@ export function createMinimap(canvas) {
   const big = document.createElement('div');
   big.id = 'bigmap';
   big.className = 'hidden';
-  big.innerHTML = '<div class="bigmap-card"><div class="bigmap-head"><b></b><span><button type="button" data-zoom="-1" aria-label="멀리">－</button><button type="button" data-zoom="1" aria-label="가까이">＋</button><button type="button" data-close aria-label="닫기">✕</button></span></div><canvas></canvas><p>🔺 나 · ● 친구 · ＋－ 로 가까이·멀리 · M 키나 바깥을 누르면 닫혀요</p></div>';
+  big.innerHTML = '<div class="bigmap-card"><div class="bigmap-head"><b></b><span><button type="button" data-zoom="-1" aria-label="멀리">－</button><button type="button" data-zoom="1" aria-label="가까이">＋</button><button type="button" data-close aria-label="닫기">✕</button></span></div><canvas></canvas><p>나 · ● 친구 · ＋－ 가까이·멀리<br>M 키나 바깥을 누르면 닫혀요</p></div>';
   document.body.append(big);
   const bigCanvas = big.querySelector('canvas');
   const bigCtx = bigCanvas.getContext('2d');

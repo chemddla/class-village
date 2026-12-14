@@ -287,7 +287,7 @@ function makePicker(onPick, onClose) {
         const need = dgEntryLv(k, d);
         const lv = dgLvRange(DN, d);
         b.disabled = myLv < need;
-        b.innerHTML = `<b>${D.icon} ${D.name}</b><span>${b.disabled ? `🔒 Lv ${need}부터` : `입장 Lv ${need} · 몬스터 Lv ${lv[0]}~${lv[1]}`}</span>`;
+        b.innerHTML = `<b>${D.icon} ${D.name}</b><span>${b.disabled ? `Lv ${need}부터` : `입장 Lv ${need} · 몬스터 Lv ${lv[0]}~${lv[1]}`}</span>`;
       });
       el.classList.remove('hidden');
     },
@@ -366,7 +366,7 @@ export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
   const hud = makeHud();
   const picker = makePicker((d, kind) => { picker.close(); onPick(d, kind); }, () => picker.close());
   // 출발 단추: 출발 전, 던전 안에 있는 동안 (함께 갈 친구를 기다렸다가 누른다)
-  const go = makeBox('dgGo', '<button type="button" data-act="go">🚩 출발!</button><span></span>', { go: () => onGo() });
+  const go = makeBox('dgGo', '<button type="button" data-act="go">출발!</button><span></span>', { go: () => onGo() });
   const goSpan = go.querySelector('span');
   // 파티원이 들어감: 함께 갈까요? (20초 뒤 저절로 닫힘)
   let ask = null;
@@ -375,7 +375,7 @@ export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
     no: () => { askBox.classList.add('hidden'); ask = null; },
   });
   // ESC 메뉴: 던전 안에서만
-  const menu = makeBox('dgMenu', `<h3></h3><p></p><button type="button" data-act="leave" class="dg-leave">🚪 던전 나가기</button><button type="button" data-act="close">계속하기</button>`, {
+  const menu = makeBox('dgMenu', `<h3></h3><p></p><button type="button" data-act="leave" class="dg-leave">던전 나가기</button><button type="button" data-act="close">계속하기</button>`, {
     leave: () => { menu.classList.add('hidden'); onLeave(); },
     close: () => menu.classList.add('hidden'),
   });
@@ -393,9 +393,9 @@ export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
       const [, open, dead, d, n, started, endAt, kind] = st;
       const D = DG_DIFFS[d], DN = DUNGEONS[kind];
       const tag = `<i>${D.icon} ${D.name}</i>`;
-      const time = `&nbsp;&nbsp;⏱ ${mmss(Math.max(0, endAt - performance.now()))}`;
+      const time = `&nbsp;&nbsp;남은 시간 ${mmss(Math.max(0, endAt - performance.now()))}`;
       if (!started) text = `${tag} 입구 · 함께 <b>${n}</b>명 · 출발하면 1구역 길이 열려요${time}`;
-      else if (dead.has(DN.boss)) text = `${tag} 🏆 ${DN.bossName}을(를) 쓰러뜨렸어요! ${DN.zones.at(-1).name}에 열린 포탈로 나가요${time}`;
+      else if (dead.has(DN.boss)) text = `${tag} ${DN.bossName}을(를) 쓰러뜨렸어요! ${DN.zones.at(-1).name}에 열린 포탈로 나가요${time}`;
       else if (open >= DN.gates) text = `${tag} ${DN.icon} ${DN.zones.at(-1).name} · 보스 <b>${DN.bossName}</b> Lv ${dgMobLv(DN, DN.boss, d)}${time}`;
       else text = `${tag} ${open}구역 · ${DN.zones[open].name}&nbsp;&nbsp;남은 몬스터 <b>${zoneLeft(DN, open, dead)}</b> / ${DN.zoneMobs[open].length}${time}`;
     } else if (on) text = `${dgOf(slot).icon} ${dgOf(slot).name}`;
@@ -471,7 +471,7 @@ export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
       if (slot < 0) return false;
       const st = mine();
       menu.querySelector('h3').textContent = `${dgOf(slot).icon} ${dgOf(slot).name}`;
-      menu.querySelector('p').textContent = st ? `${DG_DIFFS[st[3]].icon} ${DG_DIFFS[st[3]].name} · 남은 시간 ${mmss(Math.max(0, st[6] - performance.now()))} · 나가면 이 판에서 빠져요 (친구들은 계속하고, 다시 들어오면 새 판이에요)` : '';
+      menu.querySelector('p').textContent = st ? `${DG_DIFFS[st[3]].icon} ${DG_DIFFS[st[3]].name} · 남은 시간 ${mmss(Math.max(0, st[6] - performance.now()))} · 나가면 이 판에서 빠져요 (다시 들어오면 새 판)` : '';
       menu.classList.toggle('hidden');
       return true;
     },

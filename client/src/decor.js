@@ -377,9 +377,9 @@ export function createDecorView(parent) {
 // v: 마을 상태 · hall: 마을회관 레벨 · shop: 상점 레벨
 export function renderDecorPanel(el, { v, hall = 0, shop = 0, bag, money = 0, send }) {
   const decor = v?.decor ?? {};
-  let h = `<h3>🎨 꾸미기 작업대 <small>마을회관 Lv${hall} · 가진 돈 <b class="shop-money">${fmtC(money)}</b></small></h3>`;
+  let h = `<h3>꾸미기 작업대 <small>마을회관 Lv${hall} · 가진 돈 <b class="shop-money">${fmtC(money)}</b></small></h3>`;
   h += storeUpRow(v?.store, { bag, hall, shop, money }); // 마을 창고 개설·레벨 올리기 (client/src/village-store.js)
-  h += '<p class="inv-help">내 재료와 돈으로 꾸밈을 만들면 마을의 정해진 자리에 <b>바로 하나 생겨요</b>. 같은 꾸밈을 또 만들면 다음 빈자리에 하나 더! 마을회관 레벨이 오르면 만들 수 있는 꾸밈이 늘어요.</p>';
+  h += '<p class="inv-help">꾸밈을 만들면 마을의 정해진 자리에 <b>바로 생겨요</b>.<br>또 만들면 다음 빈자리에 하나 더!<br>마을회관 레벨이 오르면 꾸밈이 늘어요.</p>';
   for (const cat of Object.keys(DECOR_CATS)) {
     const list = DECOR.filter((k) => k.cat === cat).sort((a, b) => a.lv - b.lv);
     if (!list.length) continue;
@@ -389,8 +389,8 @@ export function renderDecorPanel(el, { v, hall = 0, shop = 0, bag, money = 0, se
       const why = cannotDecor(k.id, { bag, hall, shop, money, decor });
       const price = decorPrice(k.id, shop);
       const cost = Object.entries(k.cost).map(([m, n]) => { const have = countMat(bag, m); return `<span class="${have < n ? 'lack' : ''}">${esc(MATS[m].name)} ${n}</span>`; }).join(' · ');
-      const head = `<div class="nm">${k.icon} ${esc(k.name)}<span class="pr">${cost}${price ? ` · ${fmtC(price)}` : ''}</span></div><p class="note">${esc(k.desc)}</p>`;
-      if (k.lv > hall) h += `<div class="shop-row owned">${head}<p class="note">🔒 ${esc(why)}</p></div>`;
+      const head = `<div class="nm">${k.icon} ${esc(k.name)}<span class="pr">${cost}${price ? ` · ${fmtC(price)}` : ''}</span></div><p class="note">${esc(k.desc).replaceAll('. ', '.<br>')}</p>`;
+      if (k.lv > hall) h += `<div class="shop-row owned">${head}<p class="note">${esc(why)}</p></div>`;
       else h += `<div class="shop-row">${head}<div class="btns"><button type="button" data-decor="${k.id}" ${why ? 'disabled' : ''}>만들기</button>${why && why !== LACK ? `<span class="note">${esc(why)}</span>` : ''}</div></div>`;
     }
   }

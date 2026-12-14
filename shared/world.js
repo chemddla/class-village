@@ -456,7 +456,7 @@ export const SKILLS = {
     pierce: 1, // 활 강타: 화살이 이만큼 꿰뚫고 지나가 다음 대상까지 맞는다
     meditate: 2, // 지팡이 강타(명상): 마나는 들지 않고, 모으는 동안 마나가 차는 빠르기가 이만큼 배가 된다
     meditateMax: 5, meditateRamp: 4, // 오래 모을수록 빨라져, meditateRamp 초를 넘기면 meditateMax 배
-    desc: '몽둥이를 크게 휘둘러 세게 쳐요. 다른 공격 중에도 바로 쓸 수 있어요. 전직하면 직업에 맞는 스킬로 바뀌어요' }, // 직업마다 바뀐 모습은 STRIKE_JOBS · skillOf // 목검·단검·활·지팡이 동작은 테스트 서버(모든 무기를 쥘 수 있음)에서만 쓰인다
+    desc: '몽둥이를 크게 휘둘러 세게 쳐요. 다른 공격 중에도 바로 쓸 수 있어요. 전직하면 직업 스킬로 바뀌어요' }, // 직업마다 바뀐 모습은 STRIKE_JOBS · skillOf // 목검·단검·활·지팡이 동작은 테스트 서버(모든 무기를 쥘 수 있음)에서만 쓰인다
   // 직업 액티브: 그 직업으로 lv(20) 가 되면 2단계 스킬 퀘스트가 열리고, 깨야 배운다 (ACTIVE_QUEST)
   // 회전베기: 세 바퀴 도는 동안 둘레 radius m 안을 hits 번 벤다 (한 번에 power 배). 다 맞으면 강타(2.2배)보다 조금 센 3.75배 + 여럿을 한꺼번에
   whirl: { name: '회전베기', icon: '🌀', type: 'active', job: 'warrior', lv: 20, mp: 30, cool: 8, power: 0.75, hits: 5, radius: 2.0, key: 'S',
@@ -496,7 +496,7 @@ export const SKILLS = {
   //   누른 지 parry 초 안에 맞으면 패링: 피해 없이 공격을 튕겨 내고, 때린 몬스터는 공격이 끊겨 stun 초 동안 멈춘다 (서버가 1초까지만 전함)
   guard: { name: '방패 들기', icon: '🛡️', type: 'active', job: 'warrior', j2: 'knight', lv: 30, mp: 0, cool: 1.5, take: 0.2, blockMp: 0.5, parry: 0.25, stun: 1, key: 'D',
     weapons: { knightSword: ANIM.GUARD_KNIGHT },
-    desc: '누르고 있는 동안 방패로 막아 훨씬 덜 아파요 (막을 때 마나가 들어요). 맞기 바로 전에 누르면 공격을 튕겨 내요 (패링)' },
+    desc: '누르는 동안 방패로 막아 덜 아파요 (마나가 들어요). 맞기 바로 전에 누르면 공격을 튕겨 내요 (패링)' },
   // 차지샷: 키를 누르고 있는 동안 기를 모은다. stages[n].at 초를 넘기면 그 단계 (1단계 = 끝까지 당긴 보통 자세, 2단계 = 엉덩이를 더 빼고 더 깊이 앉아 더 세게 당김)
   //   떼면 그 단계로 쏜다 (1단계 전에 떼면 1단계가 될 때 쏜다). power 한 발 배수 · pierce 꿰뚫고 더 맞히는 몬스터 수 · 화살 1개
   charge: { name: '차지샷', icon: '💫', type: 'active', job: 'archer', j2: 'long', lv: 30, mp: 30, cool: 7, key: 'F',
@@ -546,7 +546,7 @@ export const SKILLS = {
   chainLightning: { name: '체인 라이트닝', icon: '🌩️', type: 'active', job: 'mage', j2: 'storm', lv: 30, mp: 35, cool: 8, el: 'electric', shock: true, key: 'D',
     range: 10, links: 5, linkR: 4.5, hits: 2, power: 0.45, flow: 1.2,
     weapons: { stormBand: ANIM.CHAIN_LIGHTNING },
-    desc: '앞의 몬스터와 둘레 몬스터들을 번개로 이어 여러 번 지지고 꼭 감전시켜요. 많이 이을수록 더 많이 맞아요' },
+    desc: '앞과 둘레의 몬스터를 번개로 이어 여러 번 지지고 꼭 감전시켜요. 많이 이을수록 더 많이 맞아요' },
   // 스트림샷: gap 초 간격으로 볼트 hits 발을 앞으로 잇달아 쏜다 (한 발 power 배, 사거리는 석궁 그대로). 쏘는 동안 방향키로 돌린다. 볼트 hits 개 (탄창과 따로)
   streamShot: { name: '스트림샷', icon: '⚡', type: 'active', job: 'archer', j2: 'cross', lv: 30, mp: 30, cool: 6, key: 'D',
     hits: 5, gap: 0.09, power: 0.8,
@@ -557,7 +557,7 @@ export const SKILLS = {
   setTrap: { name: '덫 설치', icon: '🪤', type: 'active', job: 'archer', j2: 'hunt', lv: 30, mp: 25, cool: 6, key: 'D',
     power: 2.0, bind: 3, life: 20, radius: 0.9, ahead: 0.9, max: 2,
     weapons: { huntBow: ANIM.SET_TRAP },
-    desc: '허리 키트에서 쇠 덫을 꺼내 발 앞에 놓아요. 20초 동안 기다리다 밟은 몬스터를 덥석 물어 2배 피해를 주고 3초 동안 묶어 꼼짝 못 하게 해요. 덫은 2개까지 깔 수 있고, 걸린 몬스터는 사냥개가 물러 가요. 사냥꾼으로 2차 전직하면 저절로 배워요' },
+    desc: '쇠 덫을 발 앞에 놓아요 (20초 동안 남아요). 밟은 몬스터에게 2배 피해를 주고 3초 동안 묶어요. 덫은 2개까지 깔 수 있어요. 걸린 몬스터는 사냥개가 물러 가요. 사냥꾼으로 2차 전직하면 저절로 배워요' },
   // 직업 패시브: 직업마다 Lv 15·25 에 하나씩. 전직한 직업으로 그 레벨이 되면 패시브 스킬 퀘스트가 열리고, 깨면 배운다 (abilitiesOf 가 효과를 넣는다, 몬스터와 싸울 때만)
   //   퀘스트는 차례대로: Lv 15 패시브를 배워야 Lv 25 패시브 퀘스트가 열린다 (쌓는 칸 Player.pk 하나를 이어 쓴다)
   // 목표: 직업마다 사냥이 6~15% 쯤 편해지게. 궁수 치명타 +12%p 는 치명타 피해(1.6배쯤)를 생각하면 초당 피해 +7% 쯤
@@ -829,7 +829,7 @@ export const JOB2 = {
   hunt: { base: 'archer', name: '사냥꾼', icon: '🐕', weapon: '사냥꾼의 활과 키트', hold: '사냥활과 허리 키트', look: '도구와 개로 사냥감을 몰아 잡는 사람',
     tool: 'huntBow', toolName: '사냥꾼의 활과 키트', mult: 0.95, atk: 18, dura: 500, ready: true, traitReady: true,
     dog: { bite: 0.35, every: 1, reach: 0.9, chase: 12, leash: 10, warp: 20, sitAfter: 3, walk: 2.6, run: 6.5 },
-    trait: '사냥개', traitDesc: '켜 두고 사냥활을 들면 사냥개가 따라다니며, 내 화살이 마지막으로 맞힌 몬스터를 1초마다 내 공격력의 0.35배로 물어요 (치명타·명중·이동 속도도 나를 따라요) · 스킬 창에서 켜고 끄고, 털색·이름을 바꿔요',
+    trait: '사냥개', traitDesc: '켜 두고 사냥활을 들면 사냥개가 따라다녀요 · 내 화살이 마지막으로 맞힌 몬스터를 1초마다 내 공격력의 0.35배로 물어요 · 치명타·명중·이동 속도는 나를 따라요 · 스킬 창에서 켜고 끄고, 털색·이름을 바꿔요',
     steps: [
       { by: 'variety', n: 25, per: 5, xp: 1500, what: '흔적 쫓기: 숲 몬스터 다섯 종류를 5마리씩', tip: '여러 몬스터를 골고루 잡아요. 한 종류는 5마리까지만 세요' },
       { by: 'kinds', kinds: ['neukdae', 'waegari'], n: 30, xp: 2500, what: '늑대·왜가리 사냥: 늑대(숲)·왜가리(늪) 30마리', tip: '늑대는 반딧불 숲속에서 늘 둘이 다니고, 왜가리는 안개 늪 버들 웅덩이에 있어요' },

@@ -121,30 +121,30 @@ const JELLY = [0xff9fb8, 0xffd23f, 0x9be38a, 0x8fd3f7, 0xc6a6f0];
 
 // 구간마다 바닥 색 · 안내판
 const LOOK = {
-  logs: [0xa8d8a0, '🪵 굴러오는 통나무: 옆으로 피하거나 점프!'],
-  punch: [0xf5d6a8, '🥊 쿠션 주먹: 움츠리면 곧 튀어나와요'],
-  bar: [0xb5c9ef, '🌀 빙글 막대: 다가올 때 점프!'],
-  ropes: [0xd8ecc0, '🪢 줄넘기 둘: 줄이 발밑에 올 때 점프!'],
-  turns: [0xe3d6f5, '🚪 회전문: 빈칸으로 쏙!'],
+  logs: [0xa8d8a0, '굴러오는 통나무: 옆으로 피하거나 점프!'],
+  punch: [0xf5d6a8, '쿠션 주먹: 움츠리면 곧 튀어나와요'],
+  bar: [0xb5c9ef, '빙글 막대: 다가올 때 점프!'],
+  ropes: [0xd8ecc0, '줄넘기 둘: 줄이 발밑에 올 때 점프!'],
+  turns: [0xe3d6f5, '회전문: 빈칸으로 쏙!'],
   belt: [0x6f7fb8, '↩️ 거꾸로 길: 사과를 피하며 힘껏!'],
-  cross: [0xb5c9ef, '🌀 십자 막대: 끝 공도 조심!'],
-  fans: [0xcdeee3, '🌸 선풍기: 바람이 옆으로 밀어요'],
-  seesaw: [0xf3e3c3, '⚖️ 시소: 가운데로 건너요'],
-  disc: [0xb5c9ef, '💿 빙글 원판: 서면 몸이 돌아가요'],
-  tiles: [0xf3e3c3, '❓ 꽝 발판: 진짜 발판을 찾아요'],
-  doors: [0xf3e3c3, '📜 종이 문: 진짜 종이 문을 찾아요'],
-  pillars: [0xf3e3c3, '🏛️ 오르락 기둥: 올라온 기둥으로!'],
-  acorns: [0xd8ecc0, '🌰 도토리: 그림자를 피해요'],
-  hammers: [0xf0b9b0, '🔨 흔들 망치: 때를 보고 지나가요'],
-  spin: [0xdcd0f2, '🎠 담장 원판: 거꾸로도 돌아요!'],
-  rollers: [0xfde2c4, '🍥 롤러 허들: 점프로 넘어요'],
-  tops: [0xe3d6f5, '🪀 팽이: 닿으면 튕겨 나가요'],
-  clouds: [0xf3e3c3, '☁️ 둥실 구름: 나란히 올 때 폴짝!'],
-  pads: [0xf3e3c3, '🪷 연잎: 떨면 곧 가라앉아요'],
-  bridges: [0xf3e3c3, '🌉 무너지는 다리: 멈추지 말고 달려요!'],
-  moles: [0xfde2c4, '🐹 두더지: 구멍이 들썩이면 비켜요'],
-  squirts: [0xcdeee3, '🌷 물총 꽃: 꽃잎을 오므리면 쏴요'],
-  bubbles: [0xd8ecc0, '🫧 비눗방울: 닿으면 퐁 튕겨요'],
+  cross: [0xb5c9ef, '십자 막대: 끝 공도 조심!'],
+  fans: [0xcdeee3, '선풍기: 바람이 옆으로 밀어요'],
+  seesaw: [0xf3e3c3, '시소: 가운데로 건너요'],
+  disc: [0xb5c9ef, '빙글 원판: 서면 몸이 돌아가요'],
+  tiles: [0xf3e3c3, '꽝 발판: 진짜 발판을 찾아요'],
+  doors: [0xf3e3c3, '종이 문: 진짜 종이 문을 찾아요'],
+  pillars: [0xf3e3c3, '오르락 기둥: 올라온 기둥으로!'],
+  acorns: [0xd8ecc0, '도토리: 그림자를 피해요'],
+  hammers: [0xf0b9b0, '흔들 망치: 때를 보고 지나가요'],
+  spin: [0xdcd0f2, '담장 원판: 거꾸로도 돌아요!'],
+  rollers: [0xfde2c4, '롤러 허들: 점프로 넘어요'],
+  tops: [0xe3d6f5, '팽이: 닿으면 튕겨 나가요'],
+  clouds: [0xf3e3c3, '둥실 구름: 나란히 올 때 폴짝!'],
+  pads: [0xf3e3c3, '연잎: 떨면 곧 가라앉아요'],
+  bridges: [0xf3e3c3, '무너지는 다리: 멈추지 말고 달려요!'],
+  moles: [0xfde2c4, '두더지: 구멍이 들썩이면 비켜요'],
+  squirts: [0xcdeee3, '물총 꽃: 꽃잎을 오므리면 쏴요'],
+  bubbles: [0xd8ecc0, '비눗방울: 닿으면 퐁 튕겨요'],
 };
 const FLOOR = 0xf3e3c3; // 대기실 · 구간 사이 빈 바닥
 const PCOL = [0xff9fb8, 0xffd23f, 0x9be38a, 0x8fd3f7, 0xc6a6f0];
@@ -224,8 +224,8 @@ function buildCourse(group, C) {
   const water = new THREE.Mesh(new THREE.PlaneGeometry(240, 420).rotateX(-Math.PI / 2), WATER_MAT);
   water.position.set(R.x, -4, (R.z0 + R.z1) / 2);
   root.add(water);
-  sign('⏳ 출발 대기실', R.gate - 3);
-  const finish = makeLabel('🏁 결승선', { bg: 'rgba(255,240,240,0.95)', size: 1 });
+  sign('출발 대기실', R.gate - 3);
+  const finish = makeLabel('결승선', { bg: 'rgba(255,240,240,0.95)', size: 1 });
   finish.userData.base = new THREE.Vector3(R.x, 5.2, R.finish);
   signs.push(finish);
 
@@ -620,7 +620,7 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
   build(1);
   const send = (type, msg) => getRoom()?.send(type, msg);
   // ESC 메뉴: 경주장 안에서만 (방 나가기 = 광장으로). 태블릿에는 ESC 키가 없어서 화면에도 메뉴 단추
-  const menu = makeBox('raceMenu', '<h3>🏃 장애물 달리기</h3><p>나가면 광장으로 돌아가요. 경주 중이면 이 판에서 빠져요</p><button type="button" data-act="leave" class="dg-leave">🚪 방 나가기</button><button type="button" data-act="close">계속하기</button>', {
+  const menu = makeBox('raceMenu', '<h3>장애물 달리기</h3><p>나가면 광장으로 돌아가요. 경주 중이면 이 판에서 빠져요</p><button type="button" data-act="leave" class="dg-leave">방 나가기</button><button type="button" data-act="close">계속하기</button>', {
     leave: () => { menu.classList.add('hidden'); send('raceLeave'); },
     close: () => menu.classList.add('hidden'),
   });
@@ -635,10 +635,10 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
   function openMenu() {
     listOpen = false;
     panel.dataset.view = ''; // 활쏘기 대결 방 목록(duel.js)도 닫힌 것으로
-    panel.innerHTML = `<h3>🎪 놀이터</h3>
+    panel.innerHTML = `<h3>놀이터</h3>
       <p class="party-note">무엇을 하고 놀까요?</p>
       ${PLAYS.map((o) => `<button type="button" class="party-main" data-act="play" data-id="${o.id}">${o.icon} ${esc(o.name)}</button>
-        <p class="party-note">${esc(o.about)}</p>`).join('')}
+        <p class="party-note">${esc(o.about).replace(/([.!]) /g, '$1<br>')}</p>`).join('')}
       <div class="party-btns"><button type="button" data-act="close">닫기</button></div>`;
     panel.classList.remove('hidden');
   }
@@ -646,9 +646,9 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
     if (!listOpen) return;
     const row = (r) => `<div class="party-row">
         <span>${esc(r.name)} <small>${r.n}/${r.max}명</small></span>
-        ${r.ph !== 'lobby' ? '<small>🏃 경주 중</small>' : r.n >= r.max ? '<small>꽉 찼어요</small>' : `<button type="button" class="join" data-act="join" data-id="${r.id}">들어가기</button>`}
+        ${r.ph !== 'lobby' ? '<small>경주 중</small>' : r.n >= r.max ? '<small>꽉 찼어요</small>' : `<button type="button" class="join" data-act="join" data-id="${r.id}">들어가기</button>`}
       </div>`;
-    panel.innerHTML = `<h3>🏃 장애물 달리기</h3>
+    panel.innerHTML = `<h3>장애물 달리기</h3>
       <p class="party-note">친구 방에 들어가거나, 새 방을 만들어요.<br>방장은 친구들이 모두 준비하면 출발할 수 있어요.</p>
       <div class="party-list race-list">${rooms.length ? rooms.map(row).join('') : '<p class="party-note">아직 방이 없어요. 첫 방을 만들어 봐요!</p>'}</div>
       <button type="button" class="party-main" data-act="make">＋ 방 만들기 (내가 방장)</button>
@@ -676,15 +676,15 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
       const meReady = st.members.some(([sid, , ready]) => sid === me && ready);
       const rows = st.members.map(([sid, name, ready]) => `<div class="party-row">
           <span>${sid === st.host ? '👑 ' : ''}${esc(name)}${sid === me ? ' <small>(나)</small>' : ''}</span>
-          <small>${sid === st.host ? '방장' : ready ? '✅ 준비 완료' : '⏳ 준비 중'}</small>
+          <small>${sid === st.host ? '방장' : ready ? '준비 완료' : '준비 중'}</small>
         </div>`).join('');
-      html = `<h3>🏃 ${esc(st.name)} <small>(${st.members.length}명)</small></h3>
+      html = `<h3>${esc(st.name)} <small>(${st.members.length}명)</small></h3>
         <div class="party-list">${rows}</div>
         ${host
-          ? `<button type="button" class="party-main" data-act="go" ${waiting ? 'disabled' : ''}>🏁 출발!</button>
+          ? `<button type="button" class="party-main" data-act="go" ${waiting ? 'disabled' : ''}>출발!</button>
              <p class="party-note">${waiting ? `친구 ${waiting}명이 아직 준비 중이에요` : st.members.length > 1 ? '모두 준비됐어요! 출발을 눌러요' : '혼자서도 출발할 수 있어요'}</p>`
-          : `<button type="button" class="party-main${meReady ? ' off' : ''}" data-act="ready">${meReady ? '준비 취소' : '✅ 준비 완료'}</button>
-             <p class="party-note">모두 준비하면 방장 👑 이 출발을 눌러요</p>`}
+          : `<button type="button" class="party-main${meReady ? ' off' : ''}" data-act="ready">${meReady ? '준비 취소' : '준비 완료'}</button>
+             <p class="party-note">모두 준비하면 방장이 출발을 눌러요</p>`}
         <div class="party-btns"><button type="button" data-act="leave">방 나가기</button></div>`;
     }
     if (html === roomShown) return;
@@ -704,16 +704,16 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
   function hudText() {
     const sec = Math.max(0, Math.ceil((endAt - performance.now()) / 1000));
     const mmss = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
-    if (!st) return '🏃 장애물 달리기<br><small>방이 없어요. 포탈로 마을에 돌아가요</small>';
+    if (!st) return '장애물 달리기<br><small>방이 없어요. 포탈로 마을에 돌아가요</small>';
     if (st.ph === 'lobby') return '';
     if (st.ph === 'ready') return `<b class="big">${sec || '출발!'}</b>`;
     if (st.ph === 'run') {
       const k = myDone();
-      if (k >= 0) return `🏁 <b>${k + 1}등</b>으로 들어왔어요! +${st.done[k][2]}코인<br><small>다른 친구들을 기다려요 · ${mmss}</small>`;
-      return racer() ? `⏱ 남은 시간 <b>${mmss}</b><br><small>결승선까지 달려요!</small>` : `친구들이 달리는 중이에요<br><small>${mmss}</small>`;
+      if (k >= 0) return `<b>${k + 1}등</b>으로 들어왔어요! +${st.done[k][2]}코인<br><small>다른 친구들을 기다려요 · ${mmss}</small>`;
+      return racer() ? `남은 시간 <b>${mmss}</b><br><small>결승선까지 달려요!</small>` : `친구들이 달리는 중이에요<br><small>${mmss}</small>`;
     }
     const rows = st.done.map(([, name, coin], i) => `${['🥇', '🥈', '🥉'][i] ?? `${i + 1}.`} ${esc(name)} <small>+${coin}코인</small>`).join('<br>');
-    return `🏆 경주 끝!<br>${rows || '<small>아무도 들어오지 못했어요</small>'}`;
+    return `경주 끝!<br>${rows || '<small>아무도 들어오지 못했어요</small>'}`;
   }
 
   // 통나무: 하늘에서 떨어져 구르다 끝에서 부서진다
@@ -839,7 +839,7 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
     toggleMenu() { if (!sent.here) return; menu.classList.toggle('hidden'); },
     attach(r) {
       sent.here = false; // 새로 붙으면 다시 묻는다
-      r.onMessage('raceGrabbed', (name) => { grabbedUntil = performance.now() + GRAB.time * 1000; toast(`🤲 ${name} 친구가 나를 잡았어요!`); });
+      r.onMessage('raceGrabbed', (name) => { grabbedUntil = performance.now() + GRAB.time * 1000; toast(`${name} 친구가 나를 잡았어요!`); });
       r.onMessage('raceMsg', (text) => toast(text));
       r.onMessage('raceRooms', (list) => { rooms = list; renderList(); });
       r.onMessage('race', (m) => {
@@ -854,7 +854,7 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
         real = tilesOf(m.seed);
         realDoors = doorsOf(m.seed);
         if (m.ph !== 'run') sent.finish = false;
-        if (m.ph === 'run' && !wasRun && racer()) toast('🏃 출발! 결승선까지 달려요!');
+        if (m.ph === 'run' && !wasRun && racer()) toast('출발! 결승선까지 달려요!');
       });
     },
     // 매 장면: 장애물 움직이기
@@ -1098,10 +1098,10 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
         const col = doorAt(x);
         const di = w * 5 + col;
         if (col >= 0 && !doorOpen(di)) {
-          if (realDoors[di]) { openLocal.add(di); send('raceDoor', di); toast('📜 부욱! 진짜 종이 문이에요'); }
+          if (realDoors[di]) { openLocal.add(di); send('raceDoor', di); toast('부욱! 진짜 종이 문이에요'); }
           else {
             me.setPose(me.x, dz - PLAYER_RADIUS - 0.15, me.targetRot);
-            if (!push) { hit(0, -6); doorBump.set(di, performance.now()); toast('🚪 통! 단단한 가짜 문이에요. 다른 문으로!'); }
+            if (!push) { hit(0, -6); doorBump.set(di, performance.now()); toast('통! 단단한 가짜 문이에요. 다른 문으로!'); }
           }
         }
       });
@@ -1110,13 +1110,13 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
         // 쿠션 주먹: 튀어나온 주먹에 닿으면 길 가운데 쪽으로 밀려난다
         for (const p of C.punches) {
           const f = punchAt(p, ct);
-          if (!push && f.ext > 0.6 && Math.abs(x - f.x) < 0.5 * PUNCH.size + R && Math.abs(me.z - p.z) < PUNCH.size + R) { hit(-p.side * (f.punching ? PUNCH.push : 5), 0, f.punching ? PUNCH.time : 0.35); toast('🥊 퐁! 쿠션 주먹에 맞았어요'); }
+          if (!push && f.ext > 0.6 && Math.abs(x - f.x) < 0.5 * PUNCH.size + R && Math.abs(me.z - p.z) < PUNCH.size + R) { hit(-p.side * (f.punching ? PUNCH.push : 5), 0, f.punching ? PUNCH.time : 0.35); toast('퐁! 쿠션 주먹에 맞았어요'); }
         }
         // 줄넘기: 줄이 발 높이로 지나갈 때 서 있으면 걸린다
         if (!airborne && !push) {
           for (const rp of C.ropes) {
             const r = ropeAt(rp, x, ct);
-            if (!push && r.y < 0.8 && Math.abs(me.z - r.z) < R + 0.1) { hit(0, -6); toast('🪢 줄에 걸렸어요! 줄이 발밑에 올 때 점프!'); }
+            if (!push && r.y < 0.8 && Math.abs(me.z - r.z) < R + 0.1) { hit(0, -6); toast('줄에 걸렸어요! 줄이 발밑에 올 때 점프!'); }
           }
         }
         // 회전문: 문짝에 닿으면 문짝이 도는 쪽으로 밀려난다
@@ -1133,19 +1133,19 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
           if (dist * Math.abs(Math.sin(diff)) < 0.1 + R) {
             const k = -d.dir * 6; // 문짝이 도는 쪽 (atan2 각으로 -dir)
             hit(-Math.sin(phi) * k, Math.cos(phi) * k, 0.25);
-            toast('🚪 회전문에 밀렸어요! 빈칸으로 쏙 들어가요');
+            toast('회전문에 밀렸어요! 빈칸으로 쏙 들어가요');
           }
         }
         // 굴러오는 사과
-        if (!airborne && !push) for (const a of applesAt(C, ct)) if (Math.abs(x - a.x) < BELT.apple + R && Math.abs(me.z - a.z) < BELT.apple + R && a.u < 0.97) { hit(0, -7); toast('🍎 데굴! 사과에 맞았어요'); break; }
+        if (!airborne && !push) for (const a of applesAt(C, ct)) if (Math.abs(x - a.x) < BELT.apple + R && Math.abs(me.z - a.z) < BELT.apple + R && a.u < 0.97) { hit(0, -7); toast('데굴! 사과에 맞았어요'); break; }
         // 도토리: 떨어지는 순간 그 자리에 있으면
         for (let k = 0; C.acorns && k < ACORN.n && !push; k++) {
           const a = acornAt(C, k, ct);
           const d = Math.hypot(x - a.x, me.z - a.z);
-          if (a.u > 0.49 && a.u < 0.57 && d < ACORN.r + R) { hit(((x - a.x) / (d || 1)) * 8, ((me.z - a.z) / (d || 1)) * 8); toast('🌰 쿵! 도토리에 맞았어요. 그림자를 피해요'); }
+          if (a.u > 0.49 && a.u < 0.57 && d < ACORN.r + R) { hit(((x - a.x) / (d || 1)) * 8, ((me.z - a.z) / (d || 1)) * 8); toast('쿵! 도토리에 맞았어요. 그림자를 피해요'); }
         }
         if (!airborne && !push && C.logs) {
-          for (const l of logsAt(C, ct)) if (logLift((C.logs.from - l.z) / LOG.speed) < 0.8 && x > l.x0 - R && x < l.x1 + R && Math.abs(me.z - l.z) < LOG.r + R) { hit(0, -7); toast('🪵 쿵! 통나무에 맞았어요 (점프로 넘을 수 있어요)'); break; }
+          for (const l of logsAt(C, ct)) if (logLift((C.logs.from - l.z) / LOG.speed) < 0.8 && x > l.x0 - R && x < l.x1 + R && Math.abs(me.z - l.z) < LOG.r + R) { hit(0, -7); toast('쿵! 통나무에 맞았어요 (점프로 넘을 수 있어요)'); break; }
         }
         for (const s of C.sweepers) {
           if (airborne || push) break;
@@ -1160,7 +1160,7 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
             if ((Math.abs(along) < s.len + R && Math.abs(across) < 0.17 + R) || tipHit) {
               const k = Math.sign(s.w) * Math.sign(along || 1) * (s.tip ? 9 : 8); // 막대가 움직이는 쪽으로 튕긴다
               hit(-Math.sin(a) * k, Math.cos(a) * k);
-              toast(s.tip ? '🌀 퐁! 십자 막대에 맞았어요. 다가올 때 점프!' : '🌀 빙글 막대에 맞았어요! 다가올 때 점프!');
+              toast(s.tip ? '퐁! 십자 막대에 맞았어요. 다가올 때 점프!' : '빙글 막대에 맞았어요! 다가올 때 점프!');
             }
           }
         }
@@ -1170,7 +1170,7 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
           const touch = h.round ? Math.hypot(hdx / (h.hx + R), hdz / (h.hz + R)) < 1 : Math.abs(hdx) < h.hx + R && Math.abs(hdz) < h.hz + R;
           if (!push && touch) {
             hit(Math.sign(Math.cos(h.w * ct + h.ph) || 1) * h.push, -2, 0.4);
-            toast({ hammer: '🔨 쾅! 망치에 맞았어요', squeaky: '🔨 뿅! 뿅망치에 맞았어요', ball: '⚽ 통! 공에 맞았어요' }[h.kind]);
+            toast({ hammer: '쾅! 망치에 맞았어요', squeaky: '뿅! 뿅망치에 맞았어요', ball: '통! 공에 맞았어요' }[h.kind]);
           }
         }
         // 담장 원판: 도는 담장에 닿으면 담장이 움직이는 쪽으로 (거의 멈췄을 때는 담장 밖으로) 밀린다. 담장은 낮아서 점프로 넘는다
@@ -1186,27 +1186,27 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
             if (along > SPIN.arm0 - R && along < SPIN.arm1 + R && Math.abs(across) < 0.15 + R) {
               const sg = Math.abs(w) > 0.2 ? Math.sign(w) : Math.sign(across || 1);
               hit(Math.sin(phi) * sg * 7, Math.cos(phi) * sg * 7, 0.3);
-              toast('🎠 담장에 밀렸어요! 점프로 넘어도 돼요');
+              toast('담장에 밀렸어요! 점프로 넘어도 돼요');
             }
           }
         }
         // 롤러 허들: 점프로 넘는다. 걸리면 출발 쪽으로 굴러 밀린다
-        if (!airborne && !push) for (const r of C.rollers) if (Math.abs(me.z - r.z) < ROLLER.r + R) { hit(0, -7); toast('🍥 롤러에 걸렸어요! 점프로 넘어요'); break; }
+        if (!airborne && !push) for (const r of C.rollers) if (Math.abs(me.z - r.z) < ROLLER.r + R) { hit(0, -7); toast('롤러에 걸렸어요! 점프로 넘어요'); break; }
         // 팽이: 닿으면 팽이 밖으로 튕겨 나간다
         for (let k = 0; C.tops && k < TOP.n && !push; k++) {
           const p = topAt(C, k, ct);
           const d = Math.hypot(x - p.x, me.z - p.z);
-          if (d < TOP.r + R) { hit(((x - p.x) / (d || 1)) * 10, ((me.z - p.z) / (d || 1)) * 10); toast('🪀 핑! 팽이에 튕겼어요'); }
+          if (d < TOP.r + R) { hit(((x - p.x) / (d || 1)) * 10, ((me.z - p.z) / (d || 1)) * 10); toast('핑! 팽이에 튕겼어요'); }
         }
         // 두더지: 솟아 있을 때 구멍 위면 하늘로 붕 → 뒤로
-        if (!push) for (const ml of C.moles) if (moleUp(moleU(ml, ct)) && Math.hypot(x - ml.x, me.z - ml.z) < MOLE.r + R) { hit(0, -9, 0.45); toast('🐹 뿅! 두더지가 튕겨 냈어요'); break; }
+        if (!push) for (const ml of C.moles) if (moleUp(moleU(ml, ct)) && Math.hypot(x - ml.x, me.z - ml.z) < MOLE.r + R) { hit(0, -9, 0.45); toast('뿅! 두더지가 튕겨 냈어요'); break; }
         // 물총 꽃: 물줄기 (가슴 높이라 점프로는 못 피한다) 에 닿으면 꽃 반대쪽으로 밀린다
         for (const q of C.squirts) {
           if (push) break;
           const { u, aim } = squirtAt(q, ct);
           const sj = (q.side * (RACE.half + 0.6) - (x - RACE.x)) * q.side / (RACE.half * 2 + 0.6); // 꽃에서 건너편까지 몇 째쯤
           const sm = THREE.MathUtils.smoothstep;
-          if (sj > sm(u, 0.6, 0.66) && sj < sm(u, 0.27, 0.32) && Math.abs(me.z - (q.z + aim * sj)) < 0.3 + R) { hit(-q.side * SQUIRT.push, 0, 0.3); toast('🌷 촤악! 물총에 맞았어요'); }
+          if (sj > sm(u, 0.6, 0.66) && sj < sm(u, 0.27, 0.32) && Math.abs(me.z - (q.z + aim * sj)) < 0.3 + R) { hit(-q.side * SQUIRT.push, 0, 0.3); toast('촤악! 물총에 맞았어요'); }
         }
         // 비눗방울: 닿으면 퐁 터지며 뒤로 튕긴다 (높이 뜬 방울은 점프하면 밑으로 지나가지 않게, 낮은 방울은 점프로 넘는다)
         for (let k = 0; C.bubbles && k < BUBBLE.n && !push; k++) {
@@ -1219,7 +1219,7 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
             popped.set(k, cycle);
             FX.burst('sparkle', 10, b.x + group.position.x, b.y, b.z);
             hit(((x - b.x) / (d || 1)) * 4, -7, 0.35);
-            toast('🫧 퐁! 비눗방울에 튕겼어요');
+            toast('퐁! 비눗방울에 튕겼어요');
           }
         }
       }
@@ -1233,13 +1233,13 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
         shakeTile = -1;
         sent.fall = performance.now();
         falling = { at: performance.now(), x: me.x, z: me.z, i, sent: false, splash: false };
-        toast('💦 퐁당! 꽝 발판이었어요. 발판 앞에서 다시 해요');
+        toast('퐁당! 꽝 발판이었어요. 발판 앞에서 다시 해요');
       }
       // 물 구간 (시소·기둥·구름·연잎·다리): 발판 밖이나 가라앉은 곳에 서 있으면 퐁당 → 그 구간 앞에서 다시
       if (ph() === 'run' && !airborne && groundAt(C, x, me.z, ct) === null && performance.now() - sent.fall > 1500) {
         sent.fall = performance.now();
         falling = { at: performance.now(), x: me.x, z: me.z, i: -1, sent: false, splash: false };
-        toast('💦 퐁당! 물에 빠졌어요. 앞에서 다시 해요');
+        toast('퐁당! 물에 빠졌어요. 앞에서 다시 해요');
       }
       if (ph() === 'run' && racer() && !sent.finish && myDone() < 0 && me.z > RACE.finish) { sent.finish = true; send('raceFinish'); }
       const atExit = RACE_EXITS.some((p) => Math.hypot(x - p.x, me.z - p.z) < PORTAL.reach);

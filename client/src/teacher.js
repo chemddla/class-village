@@ -208,7 +208,7 @@ function render() {
   $('print-cards').replaceChildren(...cls.students.map((s) => {
     const d = document.createElement('div');
     d.className = 'ticket';
-    d.innerHTML = '<div>🌱 우리 반 마을</div><b></b><div>학급 코드: <span class="c"></span></div><div>개인 코드: <span class="k"></span></div>';
+    d.innerHTML = '<div>우리 반 마을</div><b></b><div>학급 코드: <span class="c"></span></div><div>개인 코드: <span class="k"></span></div>';
     d.querySelector('b').textContent = `${s.no}번 ${s.name}`;
     d.querySelector('.c').textContent = cls.code;
     d.querySelector('.k').textContent = s.key;

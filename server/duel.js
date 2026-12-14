@@ -163,7 +163,7 @@ export function setupDuel(room) {
     if (r.ph === 'ready' || r.ph === 'fight') {
       r.hp.set(sid, 0);
       if (r.kind === 'tdm') r.dead.set(sid, Date.now() + DUEL_TDM.respawn * 1000); // 데스매치: 곧 우리 팀 자리에서 살아난다
-      client.send('duelMsg', r.kind === 'tdm' ? `🏹 점수 대결 중이에요. ${DUEL_TDM.respawn}초 뒤 우리 팀 자리에서 시작해요!` : '🏹 대결 중이에요. 다음 라운드부터 함께 싸워요!');
+      client.send('duelMsg', r.kind === 'tdm' ? `점수 대결 중이에요. ${DUEL_TDM.respawn}초 뒤 우리 팀 자리에서 시작해요!` : '대결 중이에요. 다음 라운드부터 함께 싸워요!');
     }
     toWait(client, p, r);
     tell(r);
@@ -226,7 +226,7 @@ export function setupDuel(room) {
     r.hp.set(String(to), hp);
     clientOf(String(to))?.send('duelHurt', [dmg, head ? 1 : 0]);
     if (!hp && r.kind === 'tdm') { r.score[r.team.get(sid)]++; r.dead.set(String(to), Date.now() + DUEL_TDM.respawn * 1000); }
-    if (!hp) for (const m of r.members) clientOf(m)?.send('duelMsg', `🏹 ${p.name} 친구가 ${q.name} 친구를 쓰러뜨렸어요!`);
+    if (!hp) for (const m of r.members) clientOf(m)?.send('duelMsg', `${p.name} 친구가 ${q.name} 친구를 쓰러뜨렸어요!`);
     tell(r);
   });
   // 1인칭으로 쏜 화살 길: 같은 방 다른 사람 화면에 그대로 날린다 (그림뿐. 맞았는지는 쏜 사람 화면이 duelHit 으로)

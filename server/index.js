@@ -1383,7 +1383,7 @@ class VillageRoom extends Room {
       // /forest = 깊은 숲 열기·닫기 (테스트 서버): 애기곰의 숲길 매우 어려움 클리어 기록을 켜고 끈다
       if (FREE_LOOK && t === '/forest') {
         p.dc ^= dgClearBit(0, DG_DIFFS.length - 1);
-        client.send('dgMsg', forestOpen(p.dc) ? '🌲 (시험) 깊은 숲이 열렸어요' : '🔒 (시험) 깊은 숲을 닫았어요');
+        client.send('dgMsg', forestOpen(p.dc) ? '(시험) 깊은 숲이 열렸어요' : '(시험) 깊은 숲을 닫았어요');
         return;
       }
       // /go village|field|forest|deep|pond|dg0… = 그 맵 포탈 앞(deep 은 깊은 숲 가장 깊은 공터 · pond 는 물감통 대장 웅덩이 앞 · dg0 은 0번 던전 들어가는 포탈 앞)으로 순간이동 (테스트 서버, 숲 잠금도 건너뜀)
@@ -1488,7 +1488,7 @@ class VillageRoom extends Room {
       const p = this.state.players.get(client.sessionId);
       const from = PORTALS[Number(i)];
       if (!p || !from || Math.hypot(fromCm(p.x) - from.x, fromCm(p.z) - from.z) > PORTAL.reach + 1) return;
-      if (from.lock === 'forest' && !forestOpen(p.dc)) { client.send('dgMsg', '🔒 애기곰의 숲길 💀매우 어려움을 클리어하면 열려요'); return; } // 깊은 숲 · 안개 늪
+      if (from.lock === 'forest' && !forestOpen(p.dc)) { client.send('dgMsg', '애기곰의 숲길 매우 어려움을 클리어하면 열려요'); return; } // 깊은 숲 · 안개 늪
       const to = portalArrive(PORTALS[from.to]);
       this.stopFishing(client.sessionId);
       p.x = toCm(to.x);

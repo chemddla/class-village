@@ -87,7 +87,9 @@ const KINDS = {
   ureong: { create: createUreong, r: 0.035, special: 'hide', temper: 'neutral', size: 1.15, shadow: [0.9, 1.2] }, // 우렁이
   // 안개 늪 버들 웅덩이 · 안개 수렁
   gamul: { create: createGamul, r: 0.04, special: 'dive', temper: 'neutral', size: 1.25, shadow: [0.9, 1.4] }, // 가물치: 앞뒤로 길쭉
-  waegari: { create: createWaegari, r: 0.035, special: 'fish', temper: 'neutral', size: 1.2, shadow: [0.8, 1.1] }, // 왜가리: 키가 큼
+  // 왜가리: 키가 큼. 부엉이처럼 늪 위를 날아다님 — 높은 곳에 내려앉아 외다리로 쉬거나, 멀리 날아가 물고기를 콕 하고 돌아옴
+  waegari: { create: createWaegari, r: 0.035, special: 'fish', temper: 'neutral', size: 1.2, shadow: [0.8, 1.1],
+    flies: { speed: 2.4, chance: 0.07, cool: 10, far: 0.5, farDist: [10, 18], farArc: 3, nearArc: 1.0, act: 'fish' } },
   meok: { create: createMeok, r: 0.045, special: 'grind', temper: 'neutral', size: 1.2, shadow: [1, 1.2] }, // 먹물 벼루: 네모
   jangeo: { create: createJangeo, r: 0.03, special: 'zap', temper: 'neutral', size: 1.3, shadow: [0.7, 1.3] }, // 찌릿 장어: 꼬리가 뒤로 길게
   geobuk: { create: createGeobuk, r: 0.06, special: 'rock', temper: 'neutral', size: 1.3, shadow: [1.3, 1.5] }, // 바위 거북: 넓적
@@ -2620,6 +2622,13 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       if (mon.state === 'spawn') shownH = heading; // 새로 나타날 땐 바로 그 방향
       shownH += THREE.MathUtils.clamp(wrap(heading - shownH), -TURN_MAX * dt, TURN_MAX * dt);
       mon.root.rotation.y = shownH;
+      if (mon.setSpeed) { // 걷는 다리 박자를 실제로 움직인 빠르기에 맞추는 몬스터 (숲 늑대): 배수 대신 빠르기를 알려 줌
+        const v = Math.min(8, Math.hypot(px - (self.gx ?? px), pz - (self.gz ?? pz)) / Math.max(dt, 1e-3));
+        self.gv = (self.gv ?? 0) + (v - (self.gv ?? 0)) * Math.min(1, dt * 10);
+        self.gx = px; self.gz = pz;
+        mon.setSpeed(Math.max(self.gv, 0.05) / S);
+        legs = 1;
+      }
       mon.update((mon.state === 'walk' ? dt * legs : dt) * animRate, legs); // legs: 달리기 모션이 있는 몬스터(하악냥)는 빨리 갈 때 달림
       blendPose(dt);
       post?.();

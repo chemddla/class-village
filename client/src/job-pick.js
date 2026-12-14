@@ -5,10 +5,10 @@ import { Character } from './character.js';
 import { TOOLS, JOBS, ANIM } from '../../shared/world.js';
 
 export const JOB_INFO = {
-  warrior: { en: 'Warrior', weapon: '목검', obj: '목검을', color: '#ff7a4d', text: '튼튼한 몸으로 앞에 서서 목검을 크게 휘둘러요. 방어력이 가장 높아 오래 버텨요.' },
-  archer: { en: 'Archer', weapon: '활', obj: '활을', color: '#6fd36b', text: '멀리서 활을 쏘아 몬스터가 오기 전에 쓰러뜨려요. 화살은 작업대에서 만들어요.' },
-  mage: { en: 'Mage', weapon: '지팡이', obj: '지팡이를', color: '#7aa8ff', text: '지팡이로 마법을 날려요. 몸은 약하지만 속성 공격과 내성이 가장 강해요.' },
-  thief: { en: 'Thief', weapon: '단검', obj: '단검을', color: '#c78bff', text: '단검으로 재빠르게 여러 번 찔러요. 급소를 노려 피해가 크게 들쭉날쭉해요.' },
+  warrior: { en: 'Warrior', weapon: '목검', obj: '목검을', color: '#ff7a4d', text: '앞에 서서 목검을 크게 휘둘러요. 방어력이 가장 높아 오래 버텨요.' },
+  archer: { en: 'Archer', weapon: '활', obj: '활을', color: '#6fd36b', text: '멀리서 활을 쏘아 쓰러뜨려요. 화살은 작업대에서 만들어요.' },
+  mage: { en: 'Mage', weapon: '지팡이', obj: '지팡이를', color: '#7aa8ff', text: '지팡이로 마법을 날려요. 몸은 약하지만 속성 공격이 가장 강해요.' },
+  thief: { en: 'Thief', weapon: '단검', obj: '단검을', color: '#c78bff', text: '단검으로 재빠르게 여러 번 찔러요. 급소를 노려 피해가 들쭉날쭉해요.' },
 };
 const IDS = Object.keys(JOB_INFO);
 const JOB_POSE = { warrior: [ANIM.SLASH1, 0.25], archer: [ANIM.BOW_AIM, 0.6], mage: [ANIM.STAFF_CAST, 0.3], thief: [ANIM.DAGGER1, 0.2] }; // [동작, 몇 초째]
@@ -85,8 +85,8 @@ export function openJobPick({ name, look, onPick }) {
     const j = b.dataset.job;
     for (const o of box.querySelectorAll('.jp-card')) o.classList.toggle('on', o === b);
     box.querySelector('.jp-cards').classList.add('picking');
-    detail.innerHTML = `<p><b style="color:${JOB_INFO[j].color}">${JOBS[j].name}</b> · ${JOB_INFO[j].text}</p>
-      <p class="jp-warn">작업대에서 <b>${JOB_INFO[j].obj}</b> 만들면 전직해요. 만들기 전에는 다시 고를 수 있지만, 전직하면 바꿀 수 없어요.</p>
+    detail.innerHTML = `<p><b style="color:${JOB_INFO[j].color}">${JOBS[j].name}</b><br>${JOB_INFO[j].text.replaceAll('. ', '.<br>')}</p>
+      <p class="jp-warn">작업대에서 <b>${JOB_INFO[j].obj}</b> 만들면 전직해요.<br>만들기 전에는 다시 고를 수 있어요.<br>전직하면 바꿀 수 없어요.</p>
       <button type="button" class="jp-go">${JOBS[j].name}의 길로 퀘스트 시작</button>`;
     detail.querySelector('.jp-go').onclick = () => { setJobPick(name, j); close(); onPick(j); };
   };

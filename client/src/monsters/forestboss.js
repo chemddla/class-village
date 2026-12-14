@@ -310,7 +310,7 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
       if (!any) return;
       broken |= 1 << i;
       pileBurst(i);
-      if (i !== right) { if (mine) { hurt(0.6, meLocal); onSlow?.(0.01, '🌰 빈 더미였어요! 도토리가 와르르'); } }
+      if (i !== right) { if (mine) { hurt(0.6, meLocal); onSlow?.(0.01, '빈 더미였어요! 도토리가 와르르'); } }
       else if (!follow) play('dizzy');
     });
     if (!follow && key === 'hide' && hideT > SP.hide.time) play('pop');
@@ -344,9 +344,9 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
     if (key === 'swing' || key === 'bite') {
       if (ang < 1.1 && d < BODY_R + SP.reach) hurt(1, me);
     } else if (key === 'spray') {
-      if (ang < FAN_HALF + 0.1 && d < SP.spray + 0.3) { hurt(SP.sprayMul ?? 1.2, me); if (SP.slow) onSlow?.(SP.slow, '🎨 물감을 뒤집어썼어요! 잠깐 느려져요'); }
+      if (ang < FAN_HALF + 0.1 && d < SP.spray + 0.3) { hurt(SP.sprayMul ?? 1.2, me); if (SP.slow) onSlow?.(SP.slow, '물감을 뒤집어썼어요! 잠깐 느려져요'); }
     } else if (key === 'roar') {
-      if (d < SP.roar.r) { hurt(0.3, me); onSlow?.(SP.roar.slow, '🐻 엄마곰의 포효! 잠깐 느려져요'); }
+      if (d < SP.roar.r) { hurt(0.3, me); onSlow?.(SP.roar.slow, '엄마곰의 포효! 잠깐 느려져요'); }
     } else if (key === 'tail') {
       if (d < SP.tailR) hurt(1.3, me);
     } else if (key === 'pop') {
@@ -750,6 +750,13 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
     }
 
     // 자세 · 자리
+    if (body.setSpeed) { // 걷는 다리 박자를 실제로 움직인 빠르기에 맞춤 (늑대 우두머리)
+      const g = (body.gaitAt ??= { x: px, z: pz, v: 0 });
+      const v = Math.min(8, Math.hypot(px - g.x, pz - g.z) / Math.max(dt, 1e-3));
+      g.v += (v - g.v) * Math.min(1, dt * 10);
+      g.x = px; g.z = pz;
+      body.setSpeed(Math.max(g.v, 0.05) / (SCALE * SP.size));
+    }
     body.update(dt);
     blendPose(dt);
     root.position.set(px, -curveDrop(px, pz), pz);

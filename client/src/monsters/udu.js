@@ -456,12 +456,18 @@ export function createUdu({ fxParent = null, onDone = null, outlineScale = 1 } =
 
   // P 에 더하는 것: hx·hy 머리 · tw 꼬리 흔들기 · tx 꼬리 들기 · tyw 꼬리 옆으로 감기 · step 걸음 박자 · gait 다리 흔드는 정도 · run 뛰는 걸음 섞기
   // sit 앉음 · down 엎드림 · jaw 입 벌림 · ear 귀 젖힘 · lf·lh 앞·뒷다리 더 젖히기(+ 뒤로) · kf·kh 앞·뒷무릎 접기
-  let stepPh = 0, speed = 0;
-  const strideOf = () => 4 * LEG_R * Math.sin(0.4);
+  // 실제로 움직이는 빠르기를 알려 주면(setSpeed, 모델 단위/초) 그에 맞춰 걷는다: 느릴 땐 보폭을 줄여 천천히 · 빠를 땐 보폭을 넓혀 성큼성큼
+  //   박자 위는 초당 2.6 걸음에서 막는다 (덩치 큰 우두머리는 묵직하게). 모르면 시안 박자
+  let stepPh = 0, speed = 0, hz = 0;
+  const walkAmp = () => (speed > 0 ? THREE.MathUtils.clamp(0.26 + speed * 1.4, 0.26, 0.55) : 0.36);
   hooks.pose = (P, { state, u, t, dt, once }) => {
     tickFx(dt);
-    if (state === 'walk') stepPh += dt * (speed > 0 ? Math.min(6, Math.max(1.8, speed / strideOf())) : 2.4);
-    P.hx = 0; P.hy = 0; P.tw = Math.sin(t * 2) * 0.15; P.tx = 0; P.tyw = 0; P.step = stepPh; P.gait = 0; P.run = 0; P.ramp = 0.7;
+    if (state === 'walk') {
+      const want = speed > 0 ? THREE.MathUtils.clamp(speed / (4 * LEG_R * Math.sin(walkAmp())), 0.7, 2.6) : 2.4;
+      hz = hz > 0 ? hz + (want - hz) * Math.min(1, dt * 8) : want; // 박자가 툭 바뀌지 않게 부드럽게
+      stepPh += dt * hz;
+    } else hz = 0;
+    P.hx = 0; P.hy = 0; P.tw = Math.sin(t * 2) * 0.15; P.tx = 0; P.tyw = 0; P.step = stepPh; P.gait = 0; P.run = 0; P.ramp = 0.7; P.wamp = walkAmp();
     P.sit = 0; P.down = 0; P.jaw = 0; P.ear = 0; P.lf = 0; P.lh = 0; P.kf = 0; P.kh = 0;
     if (state === 'idle') {
       // 어깨를 세우고 천천히 두리번 · 꼬리가 느릿 · 가끔 코를 킁킁
@@ -539,7 +545,7 @@ export function createUdu({ fxParent = null, onDone = null, outlineScale = 1 } =
       const crouch = smooth(seg(u, 0, 0.4)) * (1 - smooth(seg(u, 0.95, 1.05)));
       const run = smooth(seg(u, 0.98, 1.06)) * (1 - smooth(seg(u, 1.55, 1.68)));
       const skid = u >= 1.6 ? 1 - seg(u, 1.6, 2.2) : 0;
-      if (run > 0.01) stepPh += dt * 6;
+      if (run > 0.01) stepPh += dt * 4.5;
       P.gait = run; P.run = 1; P.ramp = 0.85;
       const ph = stepPh * PI * 2;
       P.y = Math.max(0, Math.sin(ph - 0.5)) * 0.012 * run * BIG;
@@ -628,7 +634,7 @@ export function createUdu({ fxParent = null, onDone = null, outlineScale = 1 } =
       let a = 0, lift = 0, kick = 0, fold = 0;
       if (P.gait > 0.001) {
         const ph = P.step * PI * 2 + lerp(diag * PI, (front ? 0 : PI * 0.75) + (i % 2) * 0.35, P.run);
-        const amp = lerp(0.36, P.ramp, P.run) * P.gait, up = lerp(0.009, 0.012, P.run) * P.gait;
+        const amp = lerp(P.wamp ?? 0.36, P.ramp, P.run) * P.gait, up = lerp(0.009, 0.012, P.run) * P.gait;
         const back = front ? 0.12 : 0.22;
         a = Math.sin(ph) * amp + back * amp * Math.max(0, Math.sin(ph));
         const sw = (((ph - PI / 2) % (PI * 2)) + PI * 2) % (PI * 2) / PI;

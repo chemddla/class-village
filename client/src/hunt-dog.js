@@ -17,7 +17,8 @@ const SEND_EVERY = 0.1;
 const SIDE = [-0.9, -1.0]; // 처음 나올 때 자리: 내 오른쪽(-x) 0.9m · 뒤 1.0m
 // 따라가기: 정해진 자리 없이, 나와 NEAR m 안이면 그 자리에서 쉬고 FAR m 넘게 멀어지면 내 쪽으로 NEAR 까지 다가온다 (개가 있던 쪽 그대로)
 const NEAR = 1.4, FAR = 2.4;
-const TROT = 1.8; // 이보다 빠르면 콩콩 뛰는 걸음 (다리가 짧아 사람 걷는 빠르기만 돼도 걸음으로는 못 따라감)
+const TROT = 1.2; // 이보다 빠르면 콩콩 뛰는 걸음 (다리가 짧아 사람 걷는 빠르기만 돼도 걸음으로는 못 따라감). 한번 뛰면 TROT_OFF 아래로 느려져야 다시 걸음 (왔다 갔다 하지 않게)
+const TROT_OFF = 0.9;
 const STALE = 1.5; // 친구 개 소식이 이만큼 끊기면 치운다 (초)
 const LABEL_Y = 0.95;
 
@@ -47,7 +48,7 @@ const angleTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 //   monsters (지금 맵 몬스터들) · bite(mon, x, z, dogX, dogZ) → 물기 피해 (main.js) · charOf(sid) 친구 캐릭터 · nameOf·coatOf(sid) 친구 개 이름·털색
 export function createHuntDogs(scene, { send, ground = () => 0 }) {
   const place = (v, x, z, rot) => { v.g.position.set(x, -curveDrop(x, z) + ground(x, z), z); v.g.rotation.y = rot; };
-  // 표적 표시 (내 화면에만): 표적 몬스터 머리 위 🐾
+  // 표적 표시 (내 화면에만): 표적 몬스터 머리 위
   const mark = makeLabel('🐾', { size: 0.9 });
   mark.visible = false;
   scene.add(mark);
@@ -128,18 +129,23 @@ export function createHuntDogs(scene, { send, ground = () => 0 }) {
       speed = 0;
       if (!m.bit && DOG_MOTIONS_BITE - m.biting >= DOG_BITE_AT && m.target) { m.bit = true; ctx.bite(m.target.mon, m.target.x, m.target.z, m.x, m.z); }
     }
+    let moved = 0; // 이번 장면에 실제로 간 거리 (다 왔거나 벽에 막히면 내려던 빠르기보다 느리다)
     if (speed > 0 && gx !== undefined) {
       const d = Math.hypot(gx - m.x, gz - m.z);
       const step = Math.min(d, speed * dt);
       const [nx, nz] = resolveMove(m.x, m.z, m.x + ((gx - m.x) / d) * step, m.z + ((gz - m.z) / d) * step);
       face = Math.atan2(gx - m.x, gz - m.z);
+      moved = Math.hypot(nx - m.x, nz - m.z);
       m.x = nx; m.z = nz;
     }
     if (face !== null) m.rot += angleTo(m.rot, face) * Math.min(1, dt * 10);
+    // 다리 박자는 실제로 움직인 빠르기에 맞춘다 (부드럽게 따라가게)
+    m.spd = speed > 0 ? (m.spd ?? 0) + (moved / Math.max(dt, 1e-3) - (m.spd ?? 0)) * Math.min(1, dt * 10) : 0;
     // 동작
-    const anim = m.biting > 0 ? 'bite' : speed > TROT ? 'run' : speed > 0 ? 'walk' : m.still > D.sitAfter && !m.target ? 'sit' : 'idle';
+    m.trot = speed > 0 && (m.spd > TROT || (m.trot && m.spd > TROT_OFF));
+    const anim = m.biting > 0 ? 'bite' : m.trot ? 'run' : speed > 0 ? 'walk' : m.still > D.sitAfter && !m.target ? 'sit' : 'idle';
     if (!(m.v.anim === 'up' && m.v.dog.state === 'up')) play(m.v, anim);
-    m.v.dog.setSpeed(speed / SCALE); // 움직이는 빠르기에 맞춰 다리 박자 (발이 미끄러지지 않게)
+    m.v.dog.setSpeed(Math.max(m.spd, speed > 0 ? 0.05 : 0) / SCALE); // 움직이는 빠르기에 맞춰 다리 박자
     m.v.dog.update(dt);
     place(m.v, m.x, m.z, m.rot);
     mark.visible = !!m.target;

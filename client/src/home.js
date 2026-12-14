@@ -22,9 +22,9 @@ const treeName = (t) => WOOD_BY_ID[t].name.replace(' 목재', '');
 
 // ── 공방 작업대 창 ── tree: 고른 나무 · setTree(나무) · lv: 가구 공방 레벨 · shop: 상점 레벨
 export function renderFurnPanel(el, { bag, lv = 0, shop = 0, money = 0, tree, setTree, send }) {
-  let h = `<h3>🪑 ${lv ? `가구 공방 Lv${lv}` : '공방 작업대'} <small>집 부품과 가구를 만들어요</small></h3>`;
-  if (!lv) h += '<p class="inv-help">🔒 가구 공방이 <b>Lv1</b>이 되면 집 부품을 만들 수 있어요.<br>가구 공방 표지판 앞에서 <b>X</b>를 눌러 친구들과 함께 지어요.</p>';
-  else if (lv < 5) h += '<p class="inv-help">가구 공방 레벨이 오르면 만들 수 있는 것이 늘어요. <b>내 집 터</b>도 넓어져요.</p>';
+  let h = `<h3>${lv ? `가구 공방 Lv${lv}` : '공방 작업대'} <small>집 부품과 가구를 만들어요</small></h3>`;
+  if (!lv) h += '<p class="inv-help">가구 공방이 <b>Lv1</b>이 되면 집 부품을 만들 수 있어요.<br>가구 공방 표지판 앞에서 <b>X</b>를 눌러 친구들과 함께 지어요.</p>';
+  else if (lv < 5) h += '<p class="inv-help">가구 공방 레벨이 오르면 만들 것이 늘어요.<br><b>내 집 터</b>도 넓어져요.</p>';
   h += '<div class="shop-tabs">' + TREES.map((t) => `<button type="button" data-tree="${t}" class="${t === tree ? 'on' : ''}" style="border-bottom:3px solid ${treeColor(t)}">${esc(treeName(t))} ${countMat(bag, t)}</button>`).join('') + '</div>';
   h += '<p class="inv-help">위에서 고른 나무 색으로 만들어져요. 가방: ' + ['branch', 'stone', 'hardwood', 'oldwood', 'flower'].map((m) => `${MATS[m].name} ${countMat(bag, m)}`).join(' · ') + (shop ? ` · 가진 돈 ${fmtC(money)}` : '') + '</p>';
   const row = (def) => {
@@ -36,15 +36,15 @@ export function renderFurnPanel(el, { bag, lv = 0, shop = 0, money = 0, tree, se
     const price = craftPrice(id, shop);
     const cost = Object.entries(craftCost(id)).map(([m, k]) => `${MATS[m].name} ${k}`).join(' · ');
     const head = `<div class="nm">${def.icon} ${esc(it.name)}${have ? ` <small>가방 ${have}</small>` : ''}<span class="pr">${esc(cost)}${price ? ` · ${fmtC(price)}` : ''}</span></div>`;
-    if (def.lv > lv) return `<div class="shop-row owned">${head}<p class="note">🔒 ${esc(why)}</p></div>`;
+    if (def.lv > lv) return `<div class="shop-row owned">${head}<p class="note">${esc(why)}</p></div>`;
     const five = !cannotCraft(id, 5, opts);
     return `<div class="shop-row">${head}<div class="btns"><button type="button" data-craft="${id}" data-n="1" ${why ? 'disabled' : ''}>만들기</button>`
       + `<button type="button" data-craft="${id}" data-n="5" ${five ? '' : 'disabled'}>5개</button>${why && why !== LACK ? `<span class="note">${esc(why)}</span>` : ''}</div></div>`;
   };
   const byLv = (a, b) => a.lv - b.lv;
-  h += '<p class="inv-label">🏠 집 부품</p>' + [...PARTS].sort(byLv).map(row).join('');
-  h += '<p class="inv-label">🛋️ 가구</p>' + FURNITURE.filter((d) => !d.gift).sort(byLv).map(row).join('');
-  h += '<p class="inv-help">첫 오두막에는 바닥 4 · 벽 7 · 문 1 · 풀 지붕 조각 4가 필요해요. 다 만들면 내 집 터 앞에서 <b>X</b>를 눌러 지어요. 🏠</p>';
+  h += '<p class="inv-label">집 부품</p>' + [...PARTS].sort(byLv).map(row).join('');
+  h += '<p class="inv-label">가구</p>' + FURNITURE.filter((d) => !d.gift).sort(byLv).map(row).join('');
+  h += '<p class="inv-help">첫 오두막: 바닥 4 · 벽 7 · 문 1 · 풀 지붕 조각 4<br>다 만들면 내 집 터 앞에서 <b>X</b>로 지어요.</p>';
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-tree]')) b.onclick = () => setTree(b.dataset.tree);
   for (const b of el.querySelectorAll('button[data-craft]')) b.onclick = () => send('homeCraft', [b.dataset.craft, Number(b.dataset.n)]);
@@ -760,18 +760,18 @@ export function createRoomView(scene) {
 
 // 문 앞 표지 (home.door): 0 열림 · 1 내가 집에 있을 때만 · 2 닫힘
 export const DOOR_SIGN = [{ icon: '🟢', name: '열림' }, { icon: '🟡', name: '내가 있을 때만', sign: '주인이 있을 때만' }, { icon: '🔒', name: '닫힘' }];
-const doorSignHtml = (home) => hasDoorPart(home) ? `<p class="inv-help">🚪 <b>문 표지</b>: 친구가 우리 집에 들어올 수 있는지 골라요</p><div class="btns">${DOOR_SIGN.map((d, i) => `<button type="button" data-door="${i}" class="${home.door === i ? 'on' : ''}">${d.icon} ${d.name}</button>`).join('')}</div>` : '';
+const doorSignHtml = (home) => hasDoorPart(home) ? `<p class="inv-help"><b>문 표지</b>: 친구가 우리 집에 들어올 수 있는지 골라요</p><div class="btns">${DOOR_SIGN.map((d, i) => `<button type="button" data-door="${i}" class="${home.door === i ? 'on' : ''}">${d.icon} ${d.name}</button>`).join('')}</div>` : '';
 // 집 레벨 (집 안 크기) · 넓히기 버튼
 function houseLvHtml(home, { bag, lv, shop, money }) {
   const now = home.lv ?? 1;
   const [W, D] = roomSize(home).map((n) => n * FC);
-  let h = `<p class="inv-help">🏠 <b>집 Lv${now}</b> · 집 안 ${W} × ${D}m</p>`;
+  let h = `<p class="inv-help"><b>집 Lv${now}</b> · 집 안 ${W} × ${D}m</p>`;
   if (!hasDoorPart(home) || now >= HOUSE_LV_MAX) return h;
   const up = HOUSE_UP[now - 1];
   const price = houseUpPrice(home, shop);
   const why = cannotUpHouse(home, { bag, lv, shop, money });
   const need = Object.entries(up.cost).map(([m, k]) => `${MATS[m].name} ${Math.min(countMat(bag, m), k)}/${k}`).join(' · ') + (price ? ` · ${fmtC(price)}` : '');
-  return `${h}<div class="btns"><button type="button" data-homeup="1" ${why ? 'disabled' : ''}>⬆️ 집 넓히기 → Lv${now + 1}</button></div><p class="inv-help">${need}${why && why !== LACK ? `<br>${esc(why)}` : ''}</p>`;
+  return `${h}<div class="btns"><button type="button" data-homeup="1" ${why ? 'disabled' : ''}>집 넓히기 → Lv${now + 1}</button></div><p class="inv-help">${need}${why && why !== LACK ? `<br>${esc(why)}` : ''}</p>`;
 }
 const bindHouseLv = (el, send) => el.querySelector('button[data-homeup]')?.addEventListener('click', () => send('homeUp'));
 const hasDoorPart = (home) => home.parts.some(([id]) => houseItem(id)?.def.kind === 'door');
@@ -781,9 +781,9 @@ const bindDoorSign = (el, send) => { for (const b of el.querySelectorAll('button
 // 격자는 길에서 집을 바라본 모습: 아래가 앞(마당·길), 칸 사이 가는 줄이 벽 자리
 let pick = null; // 고른 부품 id
 export function renderHomePanel(el, { lot, home, bag, lv = 0, shop = 0, money = 0, send }) {
-  let h = `<h3>🏠 내 집 터 ${lot}번 <small>${lv ? `가구 공방 Lv${lv}${lv < 5 ? ' · 레벨이 오르면 땅이 넓어져요' : ''}` : ''}</small></h3>`;
+  let h = `<h3>내 집 터 ${lot}번 <small>${lv ? `가구 공방 Lv${lv}${lv < 5 ? ' · 레벨이 오르면 땅이 넓어져요' : ''}` : ''}</small></h3>`;
   if (!lot) { el.innerHTML = `${h}<p class="inv-help">아직 내 집 터가 없어요. 선생님께 여쭤봐요.</p>`; return; }
-  if (!lv) { el.innerHTML = `${h}<p class="inv-help">🔒 가구 공방이 <b>Lv1</b>이 되면 집을 지을 수 있어요.</p>`; return; }
+  if (!lv) { el.innerHTML = `${h}<p class="inv-help">가구 공방이 <b>Lv1</b>이 되면 집을 지을 수 있어요.</p>`; return; }
   const mine = [...bag].filter(([id, n]) => n > 0 && houseItem(id) && !houseItem(id).furn && !['roof', 'trim'].includes(houseItem(id).def.kind));
   if (pick && !mine.some(([id]) => id === pick)) pick = null;
   h += '<div class="home-pick">' + (mine.length ? mine.map(([id, n]) => {
@@ -817,9 +817,9 @@ export function renderHomePanel(el, { lot, home, bag, lv = 0, shop = 0, money = 
   h += '<div class="btns">';
   if (home.roof) h += `<button type="button" data-roofoff="1">${houseItem(home.roof[0]).def.icon} 지붕 내리기</button>`;
   else for (const [id, k] of roofs) h += `<button type="button" data-roof="${id}" ${k >= n && n ? '' : 'disabled'}>${houseItem(id).def.icon} 지붕 올리기 (${esc(houseItem(id).name)} ${k}/${n})</button>`;
-  for (const [id] of [...bag].filter(([i, k]) => k > 0 && houseItem(i)?.def.kind === 'trim')) h += `<button type="button" data-trim="${id}">🪨 주춧돌 테두리 두르기</button>`;
+  for (const [id] of [...bag].filter(([i, k]) => k > 0 && houseItem(i)?.def.kind === 'trim')) h += `<button type="button" data-trim="${id}">주춧돌 테두리 두르기</button>`;
   h += '</div>';
-  if (!home.roof && !roofs.length) h += `<p class="inv-help">지붕 조각이 바닥 칸 수(${n})만큼 있으면 지붕을 올릴 수 있어요. 바닥을 넓히면 지붕이 내려와요.</p>`;
+  if (!home.roof && !roofs.length) h += `<p class="inv-help">지붕 조각이 바닥 칸 수(${n})만큼 있으면 지붕을 올려요.<br>바닥을 넓히면 지붕이 내려와요.</p>`;
   h += houseLvHtml(home, { bag, lv, shop, money });
   h += doorSignHtml(home);
   el.innerHTML = h;
@@ -847,7 +847,7 @@ export function renderDecoPanel(el, { lot, home, bag, lv = 0, shop = 0, money = 
   const d = deco.pick && houseItem(deco.pick).def;
   const helds = d?.holds ? [...bag].filter(([id, n]) => n > 0 && HOLDS[d.holds][id]) : [];
   if (!helds.some(([id]) => id === deco.held)) deco.held = helds[0]?.[0] ?? null;
-  let h = `<h3>🪑 집 꾸미기 <small>가구 ${home.furn.length}개</small></h3><div class="home-pick">`;
+  let h = `<h3>집 꾸미기 <small>가구 ${home.furn.length}개</small></h3><div class="home-pick">`;
   h += mine.length ? mine.map(([id, n]) => {
     const it = houseItem(id);
     return `<button type="button" data-pick="${id}" class="${id === deco.pick ? 'on' : ''}" style="${it.tree ? `border-color:${treeColor(it.tree)}` : ''}">${it.def.icon} ${esc(it.name)} <b>${n}</b></button>`;
@@ -857,8 +857,8 @@ export function renderDecoPanel(el, { lot, home, bag, lv = 0, shop = 0, money = 
     h += helds.length ? `<div class="home-pick">${helds.map(([id]) => `<button type="button" data-held="${id}" class="${id === deco.held ? 'on' : ''}">${esc(itemName(id) ?? id)}</button>`).join('')}</div>`
       : `<p class="inv-help">${esc(d.name)}에 넣을 물건이 가방에 없어요. 먼저 모아 와요.</p>`;
   }
-  if (d && !d.wall) h += `<div class="btns"><button type="button" data-rot="1">🔄 돌리기 (바라보는 쪽 ${['▲', '▶', '▼', '◀'][deco.rot]})</button></div>`;
-  h += `<p class="inv-help">${d ? `<b>${esc(houseItem(deco.pick).name)}</b>: ${d.wall ? '벽 바로 옆 칸' : '바닥 칸'}을 눌러 놓아요. 누른 칸이 가구의 왼쪽 아래가 돼요.` : '먼저 가구를 고르고, 바닥 칸을 눌러요.'} 놓은 가구를 다시 누르면 가방으로 돌아와요. ▲ 뒤 · ▼ 앞(마당 쪽)</p>`;
+  if (d && !d.wall) h += `<div class="btns"><button type="button" data-rot="1">돌리기 (바라보는 쪽 ${['▲', '▶', '▼', '◀'][deco.rot]})</button></div>`;
+  h += `<p class="inv-help">${d ? `<b>${esc(houseItem(deco.pick).name)}</b>: ${d.wall ? '벽 바로 옆 칸' : '바닥 칸'}을 눌러 놓아요.<br>누른 칸이 가구의 왼쪽 아래예요.` : '먼저 가구를 고르고 바닥 칸을 눌러요.'}<br>놓은 가구를 다시 누르면 가방으로 와요.<br>▲ 뒤 · ▼ 앞(마당 쪽)</p>`;
   // 격자: 집 안 네모 방 전체. 위가 뒤(큰 z), 아래 가운데 두 칸이 문
   const [W, D] = roomSize(home);
   const door = new Set(roomDoorCells(home).map(String));

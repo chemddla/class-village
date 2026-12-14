@@ -406,7 +406,7 @@ export function createClothesView(scene) {
         mesh = addOutline(new THREE.Mesh(roomGeometry(), vertexColorToon), 0.02);
         mesh.frustumCulled = false;
         // 소품샵 간판: 진열대 위에 늘 떠 있는 이름표
-        const sign = makeLabel('🎀 소품샵', { bg: 'rgba(255,228,236,0.95)', size: 0.6 });
+        const sign = makeLabel('소품샵', { bg: 'rgba(255,228,236,0.95)', size: 0.6 });
         sign.position.set(ACC_SHOP.x, 1.45, ACC_SHOP.z);
         mesh.add(sign);
         scene.add(mesh);
@@ -445,14 +445,14 @@ export function renderMannequin(el, { id, own, money, send }) {
   const c = CLOTH_BY_ID[id];
   if (!c) { el.innerHTML = ''; return; }
   const have = own.includes(id);
-  el.innerHTML = `<h3>👗 옷가게</h3>${row(c, have ? '<button type="button" disabled>가진 옷</button>' : `<button type="button" data-buy="${id}" ${money < c.price ? 'disabled' : ''}>사서 입기</button>`)}`
-    + `<p class="inv-help">${SLOTS[c.slot].name} · 사면 바로 입어요 (원래 입던 옷은 집 <b>옷장</b>에 들어가요). 오른쪽 뒤 <b>피팅룸</b>에서 먼저 입어 볼 수도 있어요${money < c.price && !have ? '<br>돈이 모자라요' : ''}</p>`;
+  el.innerHTML = `<h3>옷가게</h3>${row(c, have ? '<button type="button" disabled>가진 옷</button>' : `<button type="button" data-buy="${id}" ${money < c.price ? 'disabled' : ''}>사서 입기</button>`)}`
+    + `<p class="inv-help">${SLOTS[c.slot].name} · 사면 바로 입어요<br>입던 옷은 집 <b>옷장</b>으로 가요<br>오른쪽 뒤 <b>피팅룸</b>에서 먼저 입어 볼 수 있어요${money < c.price && !have ? '<br>돈이 모자라요' : ''}</p>`;
   el.querySelector('button[data-buy]')?.addEventListener('click', () => send('clothBuy', [id, true]));
 }
 
 // 피팅룸: 오늘의 옷을 눌러 입어 보고 (내 화면에서만), 사기 · 사서 바로 입기
 export function renderFitting(el, { stock, own, money, trying, send, setTrying, leave }) {
-  let h = '<h3>👗 피팅룸</h3><p class="inv-help">옷을 눌러 입어 봐요. 나가면 사지 않은 옷은 원래 옷으로 돌아가요</p><div class="btns"><button type="button" data-leave="1">👋 피팅룸 나가기</button></div>';
+  let h = '<h3>피팅룸</h3><p class="inv-help">옷을 눌러 입어 봐요. 나가면 사지 않은 옷은 원래 옷으로 돌아가요</p><div class="btns"><button type="button" data-leave="1">피팅룸 나가기</button></div>';
   for (const id of stock) {
     const c = CLOTH_BY_ID[id];
     if (!c) continue;
@@ -470,13 +470,13 @@ export function renderFitting(el, { stock, own, money, trying, send, setTrying, 
 
 // 소품샵 진열대 앞: 안경 · 선글라스 · 머리핀 · 머리띠를 모두 (날마다 바뀌지 않는다). 써 보기 (내 화면에서만) · 사서 하기
 const ACC_KINDS = [
-  ['👓 안경', (c) => c.slot === 'glasses' && !c.look.lensColor],
-  ['🕶️ 선글라스', (c) => c.slot === 'glasses' && !!c.look.lensColor],
-  ['📌 머리핀 · 리본', (c) => c.slot === 'hairAcc' && !c.look.hairAcc.includes('band')],
-  ['🎀 머리띠', (c) => c.slot === 'hairAcc' && c.look.hairAcc.includes('band')],
+  ['안경', (c) => c.slot === 'glasses' && !c.look.lensColor],
+  ['선글라스', (c) => c.slot === 'glasses' && !!c.look.lensColor],
+  ['머리핀 · 리본', (c) => c.slot === 'hairAcc' && !c.look.hairAcc.includes('band')],
+  ['머리띠', (c) => c.slot === 'hairAcc' && c.look.hairAcc.includes('band')],
 ];
 export function renderAccShop(el, { own, money, trying, send, setTrying }) {
-  let h = '<h3>🎀 소품샵</h3><p class="inv-help">눌러서 써 볼 수 있어요. 사면 바로 하고, 집 <b>옷장</b>에서 바꿔 할 수 있어요 (모자를 쓰면 머리 소품은 가려져요)</p>';
+  let h = '<h3>소품샵</h3><p class="inv-help">눌러서 써 볼 수 있어요.<br>사면 바로 하고, 집 <b>옷장</b>에서 바꿔요.<br>모자를 쓰면 머리 소품은 가려져요.</p>';
   for (const [title, is] of ACC_KINDS) {
     h += `<p class="cloth-slot">${title}</p>`;
     for (const c of ACC_ITEMS.filter(is)) {
@@ -495,7 +495,7 @@ export function renderAccShop(el, { own, money, trying, send, setTrying }) {
 
 // 집 옷장: 가진 옷을 자리마다 · 입기 · 벗기
 export function renderWardrobe(el, { own, look, send, orig = {} }) {
-  let h = '<h3>🚪 옷장</h3>';
+  let h = '<h3>옷장</h3>';
   if (!own.length && !Object.keys(orig).length) h += '<p class="inv-help">아직 옷이 없어요. 옷가게에서 옷을 사면 여기에 모여요</p>';
   for (const [slot, s] of Object.entries(SLOTS)) {
     const mine = own.filter((id) => CLOTH_BY_ID[id]?.slot === slot);

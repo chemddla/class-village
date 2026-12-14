@@ -95,8 +95,8 @@ export function setupDungeon(room) {
   // 출발 전인 판에 함께 들어감
   function join(client, p, k) {
     const r = runs[k];
-    if (r.started) { client.send('dgNo', '🌲 친구들이 벌써 출발했어요. 다음 판에 함께 가요'); return; }
-    if (r.members.size >= DG_MAX) { client.send('dgNo', `🌲 한 번에 ${DG_MAX}명까지 들어갈 수 있어요`); return; }
+    if (r.started) { client.send('dgNo', '친구들이 벌써 출발했어요. 다음 판에 함께 가요'); return; }
+    if (r.members.size >= DG_MAX) { client.send('dgNo', `한 번에 ${DG_MAX}명까지 들어갈 수 있어요`); return; }
     if (!lvOk(client, p, r.diff, r.kind)) return;
     r.members.add(client.sessionId);
     warpIn(client, p, k);
@@ -139,10 +139,10 @@ export function setupDungeon(room) {
     const p = players.get(client.sessionId);
     if (!p || typeof leader !== 'string' || runOf(client.sessionId) >= 0) return;
     const mates = room.party.members(client.sessionId);
-    if (!mates.includes(leader)) { client.send('dgNo', '🌲 그 판은 벌써 끝났어요'); return; }
+    if (!mates.includes(leader)) { client.send('dgNo', '그 판은 벌써 끝났어요'); return; }
     let k = runOf(leader);
     if (k < 0) k = runs.findIndex((r) => r.diff >= 0 && !r.started && mates.some((m) => r.members.has(m))); // 처음 들어간 친구가 나갔어도 파티원이 남은 판으로
-    if (k < 0) { client.send('dgNo', '🌲 그 판은 벌써 끝났어요'); return; }
+    if (k < 0) { client.send('dgNo', '그 판은 벌써 끝났어요'); return; }
     if (!nearGate(p, DG_ASK_NEAR + 3, runs[k].kind)) { client.send('dgNo', `${DUNGEONS[runs[k].kind].icon} ${DUNGEONS[runs[k].kind].name} 포탈 가까이에서 함께 갈 수 있어요`); return; }
     join(client, p, k);
   });
@@ -186,7 +186,7 @@ export function setupDungeon(room) {
     const n = here();
     runs.forEach((r, k) => {
       if (r.diff < 0) return;
-      if (now > r.until) { end(k, `🌙 날이 어두워졌어요… ${DUNGEONS[r.kind].out}(으)로 돌아왔어요 (시간이 다 됐어요)`); return; }
+      if (now > r.until) { end(k, `날이 어두워졌어요… ${DUNGEONS[r.kind].out}(으)로 돌아왔어요 (시간이 다 됐어요)`); return; }
       if (n[k]) { r.emptyAt = 0; return; }
       if (!r.emptyAt) r.emptyAt = now;
       else if (now - r.emptyAt > EMPTY_END) reset(k);
@@ -225,10 +225,10 @@ export function setupDungeon(room) {
       r.dead.add(m.i);
       if (m.mob.boss) {
         const opened = cleared(m.slot, r.diff);
-        const text = `🏆 ${m.D.bossName}을(를) 쓰러뜨렸어요! ${m.D.zones.at(-1).name}에 열린 포탈로 나갈 수 있어요`;
+        const text = `${m.D.bossName}을(를) 쓰러뜨렸어요! ${m.D.zones.at(-1).name}에 열린 포탈로 나갈 수 있어요`;
         // 알림 글은 하나씩만 보이므로(뒤 글이 앞 글을 덮음) 숲이 막 열린 학생에게는 한 글로 합쳐 보낸다
         for (const c of room.clients) if (slotOf(players.get(c.sessionId)) === m.slot) c.send('dgMsg', opened.has(c.sessionId) ? `${text}
-🌲 깊은 숲으로 가는 길이 열렸어요!` : text);
+깊은 숲으로 가는 길이 열렸어요!` : text);
       }
       const open = dgOpenCount(m.D, r.dead, true);
       if (open !== r.open) {

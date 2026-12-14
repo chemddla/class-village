@@ -29,7 +29,7 @@ export function setupJoin({ apiBase, store }) {
     el.colorsStep.classList.toggle('hidden', step !== 'guest' && step !== 'saved' && step !== 'key');
     el.guestBtn.classList.toggle('hidden', !guestOk);
     el.guestBtn.textContent = step === 'guest' ? '← 학급 코드로 들어가기' : '체험으로 들어가기 (이름만 쓰면 돼요 · 기록은 남지 않아요)';
-    el.sub.textContent = step === 'guest' ? '마을에서 쓸 이름과 색깔을 골라 주세요' : step === 'saved' ? '다시 왔네요, 반가워요! 바로 들어갈 수 있어요 👋' : '선생님이 알려 준 학급 코드를 넣어 주세요';
+    el.sub.textContent = step === 'guest' ? '마을에서 쓸 이름과 색깔을 골라 주세요' : step === 'saved' ? '다시 왔네요, 반가워요! 바로 들어갈 수 있어요' : '선생님이 알려 준 학급 코드를 넣어 주세요';
     el.error.textContent = '';
     current = step;
   };
@@ -65,7 +65,7 @@ export function setupJoin({ apiBase, store }) {
       if (!r.students.length) el.list.textContent = '아직 우리 반 이름표가 없어요. 선생님께 알려 주세요';
       show('pick');
     } catch {
-      el.error.textContent = '마을에 연결하지 못했어요. 잠시 뒤에 다시 눌러 보고, 그래도 안 되면 선생님께 알려 주세요.';
+      el.error.textContent = '마을에 연결하지 못했어요.\n잠시 뒤 다시 눌러 보고, 안 되면 선생님께 알려 주세요.';
     } finally {
       el.codeBtn.disabled = false;
     }
@@ -93,7 +93,7 @@ export function setupJoin({ apiBase, store }) {
         mode = 'guest';
       } else if (current === 'key') {
         if (el.key.value.length !== 4) { el.error.textContent = '개인 코드 숫자 4개를 모두 넣어 주세요'; return false; }
-        const r = await api('check', { code: roster.code, id: picked.id, key: el.key.value }).catch(() => ({ error: '마을에 연결하지 못했어요. 잠시 뒤에 다시 눌러 보고, 그래도 안 되면 선생님께 알려 주세요.' }));
+        const r = await api('check', { code: roster.code, id: picked.id, key: el.key.value }).catch(() => ({ error: '마을에 연결하지 못했어요.\n잠시 뒤 다시 눌러 보고, 안 되면 선생님께 알려 주세요.' }));
         if (r.error) { el.error.textContent = r.error; return false; }
         saved = { code: roster.code, className: r.className, id: picked.id, no: r.no, name: r.name, key: el.key.value };
         store.set(localStorage, 'class', JSON.stringify(saved));

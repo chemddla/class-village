@@ -14,12 +14,32 @@ const TOGGLES = { glasses: '안경', crown: '왕관', backpack: '가방' };
 export function createLookEditor({ panel, button, getColor, onChange }) {
   let look = {};
   const groups = [];
+  // 부위마다 안쪽 탭 하나: 탭을 고르면 그 부위의 종류·색 줄만 보인다 (다 펼치면 창이 너무 길었다)
+  const title = document.createElement('h3');
+  title.textContent = '꾸미기';
+  const tabBar = document.createElement('div');
+  tabBar.className = 'shop-tabs look-tabs';
+  panel.append(title, tabBar);
+  const tabs = [];
+  let pane = null;
+  const showTab = (t) => { for (const x of tabs) { x.b.classList.toggle('on', x === t); x.pane.classList.toggle('hidden', x !== t); } };
+  const tab = (name) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = name;
+    pane = document.createElement('div');
+    const t = { b, pane };
+    b.onclick = () => showTab(t);
+    tabs.push(t);
+    tabBar.appendChild(b);
+    panel.appendChild(pane);
+  };
   const row = (title) => {
-    const h = document.createElement('h3');
+    const h = document.createElement('h4');
     h.textContent = title;
     const d = document.createElement('div');
     d.className = 'look-row';
-    panel.append(h, d);
+    pane.append(h, d);
     return d;
   };
   const add = (parent, { label, color, patch, isOn }) => {
@@ -33,28 +53,36 @@ export function createLookEditor({ panel, button, getColor, onChange }) {
   const cur = () => lookFor(getColor(), look);
 
   // 상의: 모양과 색
-  const fit = row('상의');
+  tab('상의');
+  const fit = row('종류');
   for (const [k, f] of Object.entries(OUTFITS)) if (LOOK_OUTFITS.includes(k)) add(fit, { label: f.label, patch: { outfit: k }, isOn: () => (cur().outfit ?? 'tee') === k });
-  const top = row('상의 색');
+  const top = row('색');
   for (const c of COLORS.map(hex)) add(top, { label: c, color: c, patch: { top: c }, isOn: () => cur().top === c });
   // 하의: 고르면 bottomSet 으로 못 박아, 긴바지가 딸린 상의를 입어도 고른 하의를 그대로 입는다 (villager.js buildBody)
   const shownBottom = () => { const o = cur(); return o.bottomSet ? o.bottom : OUTFITS[o.outfit]?.pants ? 'pants' : o.bottom; };
-  const bottoms = row('하의');
+  tab('하의');
+  const bottoms = row('종류');
   for (const [k, label] of Object.entries(BOTTOMS)) add(bottoms, { label, patch: { bottom: k, bottomSet: true }, isOn: () => shownBottom() === k });
-  const bottomCol = row('하의 색');
+  const bottomCol = row('색');
   for (const c of BOTTOM_COLORS) add(bottomCol, { label: c, color: c, patch: () => ({ bottomColor: c, bottom: shownBottom(), bottomSet: true }), isOn: () => cur().bottomColor === c });
-  const hats = row('모자');
+  tab('모자');
+  const hats = row('종류');
   for (const [k, h] of Object.entries(HATS)) add(hats, { label: h.label, patch: () => ({ hat: cur().hat === k ? 'none' : k }), isOn: () => cur().hat === k });
   // 신발: 기본은 맨발. 모양을 고르면 지금 색(없으면 빨강)으로, 색을 고르면 지금 모양(없으면 운동화)으로 신는다
-  const shoes = row('신발');
+  tab('신발');
+  const shoes = row('종류');
   add(shoes, { label: '맨발', patch: { shoes: null, shoeStyle: null }, isOn: () => !cur().shoes });
   for (const [k, s] of Object.entries(SHOE_STYLES)) add(shoes, { label: s.label, patch: () => ({ shoeStyle: k, shoes: cur().shoes ?? SHOE_COLORS[0] }), isOn: () => !!cur().shoes && (cur().shoeStyle ?? 'sneaker') === k });
-  const shoeCol = row('신발 색');
+  const shoeCol = row('색');
   for (const c of SHOE_COLORS) add(shoeCol, { label: c, color: c, patch: () => ({ shoes: c, shoeStyle: cur().shoeStyle ?? 'sneaker' }), isOn: () => cur().shoes === c });
-  const skin = row('피부');
+  tab('피부');
+  const skin = row('색');
   for (const c of SKINS) add(skin, { label: c, color: c, patch: { skin: c }, isOn: () => cur().skin === c });
-  const acc = row('소품');
+  tab('소품');
+  const acc = row('종류');
   for (const [k, label] of Object.entries(TOGGLES)) add(acc, { label, patch: () => ({ [k]: !cur()[k] }), isOn: () => !!cur()[k] });
+
+  showTab(tabs[0]);
 
   function refresh() { for (const g of groups) g.b.classList.toggle('on', g.isOn()); }
   button.onclick = () => { panel.classList.toggle('hidden'); refresh(); };

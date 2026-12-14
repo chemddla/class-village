@@ -250,12 +250,17 @@ export function createNeukdae({ fxParent = null, onDone = null, outlineScale = 1
 
   // P 에 더하는 것: hx·hy 머리 · tw 꼬리 흔들기 · tx 꼬리 들기 · step 걸음 박자(바퀴) · gait 다리 흔드는 정도 · run 뛰는 걸음 섞기 · sit 앉음 · ear 귀 젖힘
   // 걸음 박자는 동작이 바뀌어도 이어지게 따로 센다 (사냥개와 같음)
-  let stepPh = 0, speed = 0;
-  const runAmp = () => (speed > 0 ? THREE.MathUtils.clamp(0.62 + (speed - 0.6) * 0.5, 0.62, 0.85) : 0.62);
-  const strideOf = (gait) => (gait === 'run' ? 4 * LEG_R * Math.sin(runAmp()) * 1.7 : 4 * LEG_R * Math.sin(0.42));
+  // 실제로 움직이는 빠르기를 알려 주면(setSpeed, 모델 단위/초) 그에 맞춰 걷는다: 느릴 땐 보폭을 줄여 천천히 · 빠를 땐 보폭을 넓혀 성큼성큼
+  //   박자 위는 초당 3.4 걸음에서 막는다 (더 잦으면 다리가 떨리듯 보임). 모르면 시안 박자
+  let stepPh = 0, speed = 0, hz = 0;
+  const walkAmp = () => (speed > 0 ? THREE.MathUtils.clamp(0.26 + speed * 1.0, 0.26, 0.6) : 0.42);
   hooks.pose = (P, { state, u, t, dt, once }) => {
-    if (state === 'walk') stepPh += dt * (speed > 0 ? Math.min(8, Math.max(2.5, speed / strideOf('walk'))) : 3.4);
-    P.hx = 0; P.hy = 0; P.tw = Math.sin(t * 2.4) * 0.2; P.tx = 0; P.step = stepPh; P.gait = 0; P.run = 0; P.ramp = 0.62; P.sit = 0; P.ear = 0;
+    if (state === 'walk') {
+      const want = speed > 0 ? THREE.MathUtils.clamp(speed / (4 * LEG_R * Math.sin(walkAmp())), 0.8, 3.4) : 3.4;
+      hz = hz > 0 ? hz + (want - hz) * Math.min(1, dt * 8) : want; // 박자가 툭 바뀌지 않게 부드럽게
+      stepPh += dt * hz;
+    } else hz = 0;
+    P.hx = 0; P.hy = 0; P.tw = Math.sin(t * 2.4) * 0.2; P.tx = 0; P.step = stepPh; P.gait = 0; P.run = 0; P.ramp = 0.62; P.wamp = walkAmp(); P.sit = 0; P.ear = 0;
     P.lf = 0; P.lh = 0; P.kf = 0; P.kh = 0; // 앞·뒷다리 더 젖히기(+ 뒤로) · 앞·뒷무릎 접기
     if (state === 'idle') {
       // 꼬리 살랑, 귀 쫑긋하며 두리번
@@ -320,7 +325,7 @@ export function createNeukdae({ fxParent = null, onDone = null, outlineScale = 1
       const low = smooth(seg(u, 0.4, 0.62)) * (1 - smooth(seg(u, HIT, HIT + 0.08)));
       const run = smooth(seg(u, HIT, HIT + 0.06)) * (1 - smooth(seg(u, PANT - 0.05, PANT + 0.1)));
       const pant = smooth(seg(u, PANT, PANT + 0.15)) * (1 - smooth(seg(u, PANT + 1.0, PANT + 1.3)));
-      if (run > 0.01) stepPh += dt * 7; // 질주: 사냥개 뛰기 걸음 (앞발 둘·뒷발 둘)
+      if (run > 0.01) stepPh += dt * 5; // 질주: 사냥개 뛰기 걸음 (앞발 둘·뒷발 둘)
       P.gait = run; P.run = 1; P.ramp = 0.8;
       const ph = stepPh * PI * 2;
       P.y = Math.max(0, Math.sin(ph - 0.5)) * 0.009 * run;
@@ -350,7 +355,7 @@ export function createNeukdae({ fxParent = null, onDone = null, outlineScale = 1
       let a = 0, lift = 0, kick = 0, fold = 0;
       if (P.gait > 0.001) {
         const ph = P.step * PI * 2 + lerp(diag * PI, (front ? 0 : PI * 0.75) + (i % 2) * 0.35, P.run);
-        const amp = lerp(0.42, P.ramp, P.run) * P.gait, up = lerp(0.0065, 0.011, P.run) * P.gait;
+        const amp = lerp(P.wamp ?? 0.42, P.ramp, P.run) * P.gait, up = lerp(0.0065, 0.011, P.run) * P.gait;
         // 디딘 동안(다리가 앞→뒤)은 곧게 펴서 땅을 밀고, 뒤에서 발을 떼면 아랫다리를 접어 발을 끌어올린 채 앞으로 가져와 내딛기 직전에 폄
         const back = front ? 0.12 : 0.22; // 뒷다리는 뒤로 더 차 냄
         a = Math.sin(ph) * amp + back * amp * Math.max(0, Math.sin(ph));

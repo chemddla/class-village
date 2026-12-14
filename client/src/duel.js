@@ -9,8 +9,8 @@ import { stoneGeometry, shadeFacets } from './props.js';
 
 // 게임 방식 설명 (방 목록 · 대기 창)
 const KIND_NOTE = {
-  round: `라운드 대결: 상대 팀을 모두 쓰러뜨리면 그 판을 이겨요. ${DUEL_WIN}판을 먼저 이기는 팀이 우승!`,
-  tdm: `점수 대결: ${DUEL_TDM.time / 60}분 동안 상대를 맞혀 쓰러뜨릴 때마다 1점! 점수가 많은 팀이 우승! 쓰러져도 ${DUEL_TDM.respawn}초 뒤 다시 일어나고, 일어난 뒤 ${DUEL_TDM.safe}초는 안 맞아요`,
+  round: `라운드 대결: 상대 팀을 모두 쓰러뜨리면 한 판 승리.<br>${DUEL_WIN}판을 먼저 이기면 우승!`,
+  tdm: `점수 대결: ${DUEL_TDM.time / 60}분 동안 쓰러뜨릴 때마다 1점!<br>쓰러져도 ${DUEL_TDM.respawn}초 뒤 일어나요 (그 뒤 ${DUEL_TDM.safe}초는 안 맞아요)`,
 };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const box = (w, h, d, x, y, z, c) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c);
@@ -429,13 +429,13 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
   function renderList() {
     if (!listOpen()) return;
     const row = (r) => `<div class="party-row">
-        <span>${esc(r.name)} <small>${DUEL_KINDS[r.kind] ?? ''} · ${r.n}/${r.max}명${r.ph !== 'lobby' ? ' · 🏹 대결 중' : ''}</small></span>
+        <span>${esc(r.name)} <small>${DUEL_KINDS[r.kind] ?? ''} · ${r.n}/${r.max}명${r.ph !== 'lobby' ? ' · 대결 중' : ''}</small></span>
         ${r.n >= r.max ? '<small>꽉 찼어요</small>' : r.kind === 'tdm' && r.t
     ? TEAM.map((t, i) => `<button type="button" class="join team t${i}" data-act="djoin" data-id="${r.id}" data-team="${i}" ${duelTeamOk(i, r.t) ? '' : 'disabled title="이 팀은 꽉 찼어요"'}>${t.icon} ${r.t[i]}</button>`).join('')
     : `<button type="button" class="join" data-act="djoin" data-id="${r.id}">들어가기</button>`}
       </div>`;
-    panel.innerHTML = `<h3>🏹 활쏘기 대결</h3>
-      <p class="party-note">친구 방에 들어가거나, 새 방을 만들어요.<br>최대 ${DUEL_TEAM_MAX}:${DUEL_TEAM_MAX} · 모이는 대로 시작! 대결 중에도 들어갈 수 있어요.<br>방장이 게임 방식을 골라요: ${KIND_NOTE.round} · ${KIND_NOTE.tdm}</p>
+    panel.innerHTML = `<h3>활쏘기 대결</h3>
+      <p class="party-note">친구 방에 들어가거나 새 방을 만들어요.<br>최대 ${DUEL_TEAM_MAX}:${DUEL_TEAM_MAX} · 모이는 대로 시작!<br>대결 중에도 들어갈 수 있어요.<br><b>방장이 방식을 골라요</b><br>${KIND_NOTE.round}<br>${KIND_NOTE.tdm}</p>
       <div class="party-list race-list">${rooms.length ? rooms.map(row).join('') : '<p class="party-note">아직 방이 없어요. 첫 방을 만들어 봐요!</p>'}</div>
       <button type="button" class="party-main" data-act="dmake">＋ 방 만들기</button>
       <div class="party-btns"><button type="button" data-act="back">← 놀이 고르기</button><button type="button" data-act="close">닫기</button></div>`;
@@ -472,16 +472,16 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
       const cnt = (t) => st.members.filter((m) => m[2] === t).length;
       const canSwap = cnt(other) < st.max && (st.kind !== 'tdm' || cnt(other) < cnt(1 - other)); // 점수 대결: 옮겨서 2명 넘게 벌어지면 안 된다
       const kinds = Object.entries(DUEL_KINDS).map(([k, name]) => `<button type="button" data-act="kind" data-kind="${k}" class="${st.kind === k ? 'on' : ''}" ${host ? '' : 'disabled'}>${name}</button>`).join('');
-      html = `<h3>🏹 ${esc(st.name)}</h3>
+      html = `<h3>${esc(st.name)}</h3>
         <div class="duel-kind">${kinds}</div>
         <p class="party-note">${KIND_NOTE[st.kind]}${host ? '' : ' <b>(방장이 골라요)</b>'}</p>
         <div class="duel-teams">${team(0)}${team(1)}</div>
         ${canSwap ? `<div class="party-btns"><button type="button" data-act="team">${TEAM[other].icon} ${TEAM[other].name} 팀으로 옮기기</button></div>` : ''}
         ${host
-          ? `<button type="button" class="party-main" data-act="go" ${!full || waiting ? 'disabled' : ''}>🏹 시작!</button>
+          ? `<button type="button" class="party-main" data-act="go" ${!full || waiting ? 'disabled' : ''}>시작!</button>
              <p class="party-note">${!full ? '두 팀에 한 명씩은 있어야 시작할 수 있어요' : waiting ? `친구 ${waiting}명이 아직 준비하고 있어요` : '모두 준비됐어요! 시작을 눌러요'}</p>`
-          : `<button type="button" class="party-main${meReady ? ' off' : ''}" data-act="ready">${meReady ? '준비 취소' : '✅ 준비 완료'}</button>
-             <p class="party-note">모두 준비하면 방장 👑 이 시작을 눌러요</p>`}
+          : `<button type="button" class="party-main${meReady ? ' off' : ''}" data-act="ready">${meReady ? '준비 취소' : '준비 완료'}</button>
+             <p class="party-note">모두 준비하면 방장이 시작을 눌러요</p>`}
         <div class="party-btns"><button type="button" data-act="leave">방 나가기</button></div>`;
     }
     if (html === roomShown) return;
@@ -505,7 +505,7 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
   const watch = () => (down() ? st.members.find((m) => m[2] === mine()[2] && m[0] !== mySid() && m[4] > 0)?.[0] : undefined);
 
   function hudText() {
-    if (!st) return '🏹 활쏘기 대결<br><small>방이 없어요. Esc 메뉴에서 나가요</small>';
+    if (!st) return '활쏘기 대결<br><small>방이 없어요. Esc 메뉴에서 나가요</small>';
     if (st.ph === 'lobby') return '';
     const sec = Math.max(0, Math.ceil((endAt - performance.now()) / 1000));
     if (st.kind === 'tdm') return tdmText(sec);
@@ -518,14 +518,14 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
     const ours = st.members.filter((m) => m[2] === myTeam).map(hp).join(' · ');
     const hps = `<small>생존 ${alive(0)} : ${alive(1)}${ours ? `<br>우리 팀 ${ours}` : ''}</small>`;
     if (st.ph === 'ready') return `${board}<br><b class="big">${sec || '시작!'}</b>`;
-    const quiver = ammo() >= 0 ? `🏹 ${ammo()} / ${DUEL_AMMO.n} · R 채우기` : '🏹 화살 채우는 중…';
+    const quiver = ammo() >= 0 ? `${ammo()} / ${DUEL_AMMO.n} · R 채우기` : '화살 채우는 중…';
     const mate = memberOf(watch());
-    const downText = `💤 쓰러졌어요${mate ? ` · ${esc(mate[1])} 보는 중` : ''}`;
-    if (st.ph === 'fight') return `${board}<br>⏱ <b>${sec}</b>초 &nbsp; ${(mine()?.[4] ?? 1) > 0 ? quiver : downText}<br>${hps}`;
+    const downText = `쓰러졌어요${mate ? ` · ${esc(mate[1])} 보는 중` : ''}`;
+    if (st.ph === 'fight') return `${board}<br><b>${sec}</b>초 &nbsp; ${(mine()?.[4] ?? 1) > 0 ? quiver : downText}<br>${hps}`;
     const w = st.win;
     const who = w < 0 ? '비겼어요! 다시 해요' : `${TEAM[w].icon} ${TEAM[w].name} 팀 ${w === myTeam ? '(우리 팀!) ' : ''}`;
     if (st.ph === 'round') return `${board}<br>${w < 0 ? who : `${who}라운드 승리!`}`;
-    return `${board}<br>🏆 ${who}승리!<br><small>${w === myTeam ? '이겼어요' : '수고했어요'} 🪙 +${w === myTeam ? DUEL_PRIZE.win : DUEL_PRIZE.lose}코인 · 곧 대기로 돌아가요</small>`;
+    return `${board}<br>${who}승리!<br><small>${w === myTeam ? '이겼어요' : '수고했어요'} +${w === myTeam ? DUEL_PRIZE.win : DUEL_PRIZE.lose}코인 · 곧 대기로 돌아가요</small>`;
   }
 
   // 데스매치 점수판: 두 팀 쓰러뜨린 수 · 남은 시간 · 화살 (쓰러지면 다시 살아나기까지)
@@ -537,14 +537,14 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
     if (st.ph === 'fight') {
       const back = Math.max(1, Math.ceil((respawnAt - performance.now()) / 1000));
       const mate = memberOf(watch());
-      const quiver = ammo() >= 0 ? `🏹 ${ammo()} / ${DUEL_AMMO.n} · R 채우기` : '🏹 화살 채우는 중…';
+      const quiver = ammo() >= 0 ? `${ammo()} / ${DUEL_AMMO.n} · R 채우기` : '화살 채우는 중…';
       const safe = Math.ceil(((safeUntil.get(mySid()) ?? 0) - performance.now()) / 1000);
-      const state = (mine()?.[4] ?? 1) > 0 ? (safe > 0 ? `🛡 ${safe}초 동안 안 맞아요 · ` : '') + quiver : `💤 ${back}초 뒤 다시 일어나요${mate ? ` · ${esc(mate[1])} 보는 중` : ''}`;
-      return `${board}<br>⏱ <b>${mm}</b> &nbsp; ${state}<br><small>상대를 쓰러뜨리면 1점! 점수가 많은 팀이 우승</small>`;
+      const state = (mine()?.[4] ?? 1) > 0 ? (safe > 0 ? `${safe}초 동안 안 맞아요 · ` : '') + quiver : `${back}초 뒤 다시 일어나요${mate ? ` · ${esc(mate[1])} 보는 중` : ''}`;
+      return `${board}<br><b>${mm}</b> &nbsp; ${state}<br><small>상대를 쓰러뜨리면 1점! 점수가 많은 팀이 우승</small>`;
     }
     const w = st.win;
-    const who = w < 0 ? '비겼어요!' : `🏆 ${TEAM[w].icon} ${TEAM[w].name} 팀 ${w === myTeam ? '(우리 팀!) ' : ''}우승!`;
-    return `${board}<br>${who}<br><small>${w === myTeam ? '이겼어요' : '수고했어요'} 🪙 +${w === myTeam ? DUEL_PRIZE.win : DUEL_PRIZE.lose}코인 · 곧 대기로 돌아가요</small>`;
+    const who = w < 0 ? '비겼어요!' : `${TEAM[w].icon} ${TEAM[w].name} 팀 ${w === myTeam ? '(우리 팀!) ' : ''}우승!`;
+    return `${board}<br>${who}<br><small>${w === myTeam ? '이겼어요' : '수고했어요'} +${w === myTeam ? DUEL_PRIZE.win : DUEL_PRIZE.lose}코인 · 곧 대기로 돌아가요</small>`;
   }
 
   return {
@@ -569,7 +569,7 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
         for (const mm of m.members) if (mm[6] > 0) safeUntil.set(mm[0], performance.now() + mm[6]);
         if (m.kind === 'tdm' && m.ph === 'fight' && wasDown && !down()) setYaw(mine()?.[2] ? 0 : Math.PI); // 데스매치: 다시 살아나면 상대 쪽을 본다
         if (m.ph === 'ready' && was !== 'ready') { hold = null; setYaw(mine()?.[2] ? 0 : Math.PI); } // 빨강(-z 끝)은 +z 쪽을 본다
-        if (m.ph === 'fight' && was !== 'fight') toast('🏹 시작! 상대 팀을 맞혀요!');
+        if (m.ph === 'fight' && was !== 'fight') toast('시작! 상대 팀을 맞혀요!');
       });
     },
     // 매 장면 (내가 움직인 뒤): 대기 창 · 점수판 · 3·2·1 동안 제자리
