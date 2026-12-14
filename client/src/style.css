@@ -507,6 +507,21 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 .equip-grid { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 8px; }
 .equip-col { display: grid; grid-template-columns: 1fr; gap: 6px; padding: 6px; border-radius: 12px; background: #f6efe1; }
 .equip-life .equip-col { grid-template-columns: 1fr 1fr; }
+#quest-panel { width: min(330px, calc(100% - 24px)); }
+/* 일일 퀘스트 단추 (오른쪽 메뉴 단추 바로 아래, 늘 보임) · 남은 수 숫자 알림 · 진행 상황 창 (단추 왼쪽에 뜬다) */
+#menu #daily-btn { position: relative; }
+#daily-badge { position: absolute; top: -6px; left: -6px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; background: #e5484d; color: #fff; font-size: 12px; line-height: 20px; text-align: center; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); }
+#daily-panel { position: fixed; top: max(56px, calc(env(safe-area-inset-top) + 44px)); right: 124px; z-index: 6; width: min(330px, calc(100% - 136px)); max-height: calc(100% - 80px); overflow: auto; padding: 14px 16px; }
+#daily-panel h3 { margin: 0 0 6px; font-size: 14px; cursor: move; user-select: none; touch-action: none; }
+#daily-panel h3 small { color: var(--muted); margin-left: 4px; }
+@media (max-width: 560px) { #daily-panel { top: max(150px, calc(env(safe-area-inset-top) + 138px)); right: 12px; width: min(330px, calc(100% - 24px)); max-height: calc(100% - 170px); } }
+/* 오늘의 일일 퀘스트 팝업: 그날 처음 들어오면 화면 가운데에 */
+#daily-pop { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 60; width: min(340px, calc(100% - 24px)); max-height: calc(100% - 40px); overflow: auto; padding: 16px 18px; }
+#daily-pop h3 { margin: 0 0 4px; font-size: 16px; }
+#daily-pop .quest-card { margin: 8px 0; }
+#daily-pop .pop-btns { display: flex; gap: 8px; justify-content: flex-end; }
+#daily-pop .pop-btns button { padding: 7px 14px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
+#daily-pop .pop-btns button.sub { background: #fff; color: #b5772a; border: 2px solid #ffc14d; }
 #quest-panel h3, #equip-panel h3 { margin: 0 0 6px; font-size: 14px; cursor: move; user-select: none; touch-action: none; }
 .quest-card { padding: 10px 12px; border-radius: 12px; background: #fff8ea; margin-bottom: 8px; font-size: 13px; }
 .quest-card.done { opacity: 0.6; }
@@ -645,7 +660,18 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 .quest-steps { list-style: none; margin: 6px 0; padding: 0; font-size: 13px; }
 .quest-steps li { padding: 2px 0; }
 .quest-steps li.ok { color: var(--muted); }
-.quest-steps small { display: block; margin-left: 18px; color: var(--muted); font-size: 11px; }
+.quest-steps small { display: block; margin-left: 18px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.quest-steps li + li { margin-top: 8px; }
+/* 퀘스트 한 줄: 왼쪽에 할 일, 오른쪽 끝에 진행 숫자 (숫자는 줄이 바뀌지 않는다) */
+.q-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.q-head > span:first-child { min-width: 0; }
+.q-num { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.q-xp { color: var(--muted); font-size: 11px; font-weight: 700; }
+.q-chap { display: block; color: var(--muted); font-size: 11px; font-weight: 700; margin-bottom: 2px; }
+/* 보상: 작은 꼬리표로 나란히 (꼬리표 가운데서는 줄이 바뀌지 않는다) */
+.quest-steps small.q-reward { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 0; }
+.q-reward span { padding: 1px 7px; border-radius: 8px; background: #f3e8d2; white-space: nowrap; font-weight: 700; }
+.quest-card .inv-help { margin-top: 6px; }
 .deco-grid { display: grid; gap: 0; margin: 6px 0; max-width: 288px; }
 .deco-grid button { aspect-ratio: 1; border: 0; padding: 0; margin: 0; cursor: pointer; font-size: 12px; line-height: 1; overflow: visible; background: transparent; }
 .deco-grid button:disabled { cursor: default; }

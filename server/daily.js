@@ -1,17 +1,18 @@
 // 일일 퀘스트 (서버): 학생마다 하루 3개 (shared/daily.js). 상태는 Player 가 아니라 room.who 의 dq 에 두고 저장한다 (집 퀘스트 hq 처럼)
 // 화면과 주고받는 것:
-//   학생 → 서버  daily: 오늘 퀘스트 달라 · dailyClaim: 다 한 퀘스트 번호 (보상 받기)
+//   학생 → 서버  daily: 오늘 퀘스트 달라 · dailyClaim: 다 한 퀘스트 번호 (보상 받기) · dailySeen: 오늘의 퀘스트 팝업을 봤다
 //   서버 → 학생  daily: dq (한 만큼이 바뀔 때마다) · dailyGot: [번호, xp, C, 재료 id, 개수] · dailyNo: 못 받은 까닭
 import { rollDaily, dailyDay, fitDaily } from '../shared/daily.js';
-import { levelOf, monsterStats, MONSTERS } from '../shared/world.js';
+import { levelOf, monsterStats, MONSTERS, mainChDone } from '../shared/world.js';
 import { MONEY_MAX, ownList, bagRoom, fullText, itemName } from '../shared/shop.js';
 import { checkQuest } from './shop.js';
 
-// 오늘 것이 아니면 새로 뽑는다 (지금 레벨·가진 도구로) · 오늘 것이면 그사이 오른 레벨에 맞춘다 (덜 한 것만, fitDaily)
+// 오늘 것이 아니면 새로 뽑는다 (지금 레벨·가진 도구·메인 퀘스트 진행도로) · 오늘 것이면 그사이 오른 레벨·끝낸 장에 맞춘다 (덜 한 것만, fitDaily)
 export function dailyOf(who, p) {
   const lv = levelOf(p.xp).lv;
-  if (who.dq?.d !== dailyDay()) who.dq = rollDaily(lv, ownList(p.own));
-  else fitDaily(who.dq, lv);
+  const ch = mainChDone(p.mq ?? 0);
+  if (who.dq?.d !== dailyDay()) who.dq = rollDaily(lv, ownList(p.own), Math.random, dailyDay(), ch);
+  else fitDaily(who.dq, lv, ch);
   return who.dq;
 }
 
@@ -21,13 +22,18 @@ export function setupDaily(room) {
     const p = room.state.players.get(sid);
     if (who && p) room.clients.find((c) => c.sessionId === sid)?.send('daily', dailyOf(who, p));
   };
-  // 한 일을 센다 (index.js · bugs.js 에서). mon 이면 arg = [몬스터 종류, 레벨]
+  // 한 일을 센다 (index.js · bugs.js · dungeon.js 에서). mon 이면 arg = [몬스터 종류, 레벨, 몬스터 id]
+  //   필드보스(id b0~b3: 철필통대장 · 숲 둘 · 늪)면 '필드보스 사냥'(boss)도 함께 센다 · 던전 보스를 쓰러뜨리면 dungeon.js 가 dg 를 센다
   room.daily = (sid, kind, n = 1, arg) => {
     const who = room.who?.get(sid);
     const p = room.state.players.get(sid);
     if (!who || !p || !(n > 0)) return;
     let monLv = 0;
-    if (kind === 'mon') { if (!Object.hasOwn(MONSTERS, arg?.[0])) return; monLv = monsterStats(arg[0], arg[1]).lv; }
+    if (kind === 'mon') {
+      if (!Object.hasOwn(MONSTERS, arg?.[0])) return;
+      monLv = monsterStats(arg[0], arg[1]).lv;
+      if (/^b\d$/.test(arg[2] ?? '')) room.daily(sid, 'boss', n);
+    }
     let changed = false;
     for (const q of dailyOf(who, p).q) {
       if (q.k !== kind || q.h >= q.n || (kind === 'mon' && monLv < q.lo)) continue;
@@ -37,6 +43,11 @@ export function setupDaily(room) {
     if (changed) send(sid);
   };
   room.onMessage('daily', (client) => send(client.sessionId));
+  room.onMessage('dailySeen', (client) => {
+    const who = room.who?.get(client.sessionId);
+    const p = room.state.players.get(client.sessionId);
+    if (who && p) dailyOf(who, p).s = 1;
+  });
   room.onMessage('dailyClaim', (client, i) => {
     const who = room.who?.get(client.sessionId);
     const p = room.state.players.get(client.sessionId);
