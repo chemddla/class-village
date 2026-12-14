@@ -34,7 +34,7 @@ import { TWIN_RUSH } from './villager/dual-actions.js'; // 돌진베기: 베면�
 import { rushNext, rushKeep, rushText } from './dual.js'; // 쌍검사 특성 몰아치기
 import { LIFE, findTarget, findLife, findFruit, buildLifeSpots, fruitLeft, bugSpots, flowerPlants, balloonSpots } from './life.js';
 import { createLookEditor } from './look-editor.js';
-import { openJobPick, getJobPick, JOB_INFO } from './job-pick.js';
+import { openJobPick, openJob2Pick, getJobPick, JOB_INFO } from './job-pick.js';
 import { createMinimap } from './minimap.js';
 import { createGuide } from './guide.js';
 import { brText, brHtml } from './lines.js';
@@ -3792,11 +3792,7 @@ function renderQuests() {
   const j2now = JOB2[myJq];
   const job2Html = !opts2.length || (!myJ2 && lv < JOB2_LEVEL) ? '' : card(!!myJ2, '2차 전직 퀘스트', myJ2 ? '완료' : j2now ? `${j2now.name} ${myJs} / ${j2now.steps.length}단계` : `Lv ${JOB2_LEVEL}`,
     myJ2 ? `<p>${JOB2[myJ2].name} 2차 전직을 마쳤어요! (${JOB2[myJ2].hold})</p><p>특성 · ${JOB2[myJ2].trait}: ${JOB2[myJ2].traitDesc}</p>`
-      : !j2now ? `<p>${opts2.length}갈래 중 하나를 골라 3단계를 마치면 2차 전직해요.<br>1·2단계: 깊은 숲과 안개 늪에서 사냥<br>3단계: 작업대에서 직업 무기 만들기<br>도중에 다른 길로 바꿀 수 있어요.</p>${opts2.map((k) => {
-          const J = JOB2[k];
-          return `<div class="job2-opt"><b>${J.name}</b> <small>${J.hold}</small><p>${J.look}</p><p class="inv-help">특성 · ${J.trait}: ${J.traitDesc}</p>`
-            + `<ul class="quest-steps">${J.steps.map((st, i) => `<li>${i + 1}. ${st.what}</li>`).join('')}</ul><button type="button" data-job2-pick="${k}">이 길로 가기</button></div>`;
-        }).join('')}`
+      : !j2now ? `<p>${opts2.length}갈래 중 하나를 골라 3단계를 마치면 2차 전직해요.<br>1·2단계: 깊은 숲과 안개 늪에서 사냥<br>3단계: 작업대에서 직업 무기 만들기<br>도중에 다른 길로 바꿀 수 있어요.</p><button type="button" data-job2-open>2차 직업 고르기</button>`
           : `<ul class="quest-steps">${j2now.steps.map((st, i) => {
             const at = i + 1;
             if (at < myJs) return `<li class="ok">✔ ${st.what}</li>`;
@@ -3833,7 +3829,8 @@ function renderQuests() {
   for (const b of questPanel.querySelectorAll('[data-quest-tab]')) b.onclick = () => { questTab = b.dataset.questTab; renderQuests(); };
   const again = questPanel.querySelector('[data-tut-again]');
   if (again) again.onclick = () => { tutSkipped = false; store.set(sessionStorage, 'tutSkip', '0'); renderTut(); };
-  for (const b of questPanel.querySelectorAll('[data-job2-pick]')) b.onclick = () => room?.send('job2Pick', b.dataset.job2Pick);
+  const j2o = questPanel.querySelector('[data-job2-open]');
+  if (j2o) j2o.onclick = () => openJob2Pick({ look: myLook(), ids: opts2, onPick: (k) => room?.send('job2Pick', k) });
   for (const b of questPanel.querySelectorAll('[data-job2-quit]')) {
     b.onclick = () => {
       const a = b.dataset.job2Quit;
