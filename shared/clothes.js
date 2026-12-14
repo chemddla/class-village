@@ -12,6 +12,7 @@ export const SLOTS = {
   waist: { name: '허리 셔츠', keys: ['plaid'] },
   glasses: { name: '안경', keys: ['glasses', 'glassesStyle', 'glassesColor', 'lensColor'] },
   hairAcc: { name: '머리 소품', keys: ['hairAcc', 'hairAccColor'] }, // 머리핀 · 머리띠 · 리본 · 꽃 (모양은 client/src/villager/villager.js HAIR_ACCS)
+  umbrella: { name: '우산', keys: ['umbrella', 'umbrellaColor', 'umbrellaAccent'] }, // 비·눈 오는 바깥에서 펴 든다 (모양은 client/src/villager/villager.js UMBRELLAS)
   backpack: { name: '가방', keys: ['backpack'] },
   crown: { name: '왕관', keys: ['crown'] },
 };
@@ -155,6 +156,24 @@ pick(['검은', '베이지', '분홍', '라벤더', '빨간']).forEach(([n, c], 
 pick(['검은', '빨간', '분홍', '하늘색', '하얀']).forEach(([n, c], i) => add(`hrb${i}`, 'hairAcc', `${n} 리본 머리띠`, 160, acc('ribbonband', c)));
 pick(['검은', '하얀', '분홍', '회색']).forEach(([n, c], i) => add(`hct${i}`, 'hairAcc', `${n} 고양이 귀 머리띠`, 180, acc('catband', c)));
 pick(['하얀', '분홍', '검은']).forEach(([n, c], i) => add(`hbn${i}`, 'hairAcc', `${n} 토끼 귀 머리띠`, 200, acc('bunnyband', c)));
+// 우산: umbrella = 모양 · umbrellaColor = 덮개 색 · umbrellaAccent = 배색 (줄무늬·물방울·프릴·레이스·별 꼭지·곰 귀 안쪽)
+const umb = (style, c, a) => ({ umbrella: style, ...(c ? { umbrellaColor: c } : {}), ...(a ? { umbrellaAccent: a } : {}) });
+const WHITE = '#fffaf2';
+pick(['빨간', '노란', '하늘색', '파란', '남색', '초록', '분홍', '검은']).forEach(([n, c], i) => add(`umb${i}`, 'umbrella', `${n} 장우산`, 150, umb('basic', c)));
+add('umc0', 'umbrella', '투명 비닐 우산', 120, umb('clear', '#eef6ff'));
+add('umc1', 'umbrella', '분홍 투명 우산', 140, umb('clear', '#ffe3ec'));
+[['빨강·하양', '빨간'], ['남색·하양', '남색'], ['민트·하양', '민트'], ['노랑·하양', '노란']].forEach(([n, c], i) => add(`ums${i}`, 'umbrella', `${n} 줄무늬 우산`, 200, umb('stripe', C[c], WHITE)));
+add('umr0', 'umbrella', '무지개 우산', 300, umb('rainbow'));
+pick(['노란', '분홍', '남색', '빨간']).forEach(([n, c], i) => add(`umd${i}`, 'umbrella', `${n} 물방울 우산`, 220, umb('dot', c, WHITE)));
+pick(['분홍', '하늘색', '라벤더']).forEach(([n, c], i) => add(`umf${i}`, 'umbrella', `${n} 프릴 우산`, 260, umb('frill', c, WHITE)));
+[['하얀', '#fffaf2'], ['베이지', '#efe0c4']].forEach(([n, c], i) => add(`uml${i}`, 'umbrella', `${n} 레이스 양산`, 320, umb('lace', c, '#fffdf8')));
+pick(['라벤더', '분홍', '노란']).forEach(([n, c], i) => add(`umfl${i}`, 'umbrella', `${n} 꽃잎 우산`, 280, umb('flower', c, WHITE)));
+[['남색', '남색'], ['보라', '보라']].forEach(([n, c], i) => add(`umst${i}`, 'umbrella', `${n} 별 우산`, 280, umb('star', C[c], '#f6d55c')));
+add('umfr0', 'umbrella', '개구리 우산', 350, umb('frog', '#8fd16f'));
+add('umct0', 'umbrella', '회색 고양이 우산', 350, umb('cat', '#9aa1a8'));
+add('umct1', 'umbrella', '까만 고양이 우산', 350, umb('cat', '#3a3a44'));
+add('umbr0', 'umbrella', '갈색 곰돌이 우산', 350, umb('bear', '#a0704c', '#e8c9a8'));
+add('umbr1', 'umbrella', '하얀 곰돌이 우산', 350, umb('bear', '#f4efe6', '#f6c8d2'));
 add('bp0', 'backpack', '책가방', 200, { backpack: true });
 add('cr0', 'crown', '반짝 왕관', 800, { crown: true });
 // 눈사람 굿즈 옷 (shared/snow.js): 가게에서 팔지 않고 눈사람을 만들면 받는다. 가슴에 눈사람 그림 (print)
@@ -167,7 +186,7 @@ export const CLOTHES = list;
 export const CLOTH_BY_ID = Object.fromEntries(list.map((c) => [c.id, c]));
 
 // 소품(안경·선글라스·머리 소품)은 마네킹·벽 진열에 걸지 않고 옷가게 안 소품샵(shared/house.js ACC_SHOP)에서 늘 판다
-export const ACC_SLOTS = ['glasses', 'hairAcc'];
+export const ACC_SLOTS = ['glasses', 'hairAcc', 'umbrella'];
 export const isAcc = (c) => ACC_SLOTS.includes(c?.slot);
 export const ACC_ITEMS = list.filter((c) => !c.gift && isAcc(c));
 

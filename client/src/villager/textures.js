@@ -187,6 +187,47 @@ function drawBlush(g, at, style = 'soft', blush = 1) {
   }
 }
 
+// 콧수염 모양 (미용실에서 고른다). 없으면 none · 색은 머리색
+export const BEARD_STYLES = {
+  none: { label: '콧수염 없음' },
+  stache: { label: '콧수염' },
+  curl: { label: '말린 콧수염' },
+  thin: { label: '가는 콧수염' },
+};
+// at: 얼굴 자리 → 캔버스 · color: 콧수염 색. 입보다 먼저 그려 입이 위에 보인다
+function drawBeard(g, at, style, color) {
+  if (!BEARD_STYLES[style] || style === 'none') return;
+  const [mx, my] = at(0, FACE.mouthTh), [, ny] = at(0, FACE.noseTh);
+  const sy = ny + (my - ny) * 0.5 - 6; // 콧수염 자리: 코와 입 사이 (입에 닿지 않게)
+  g.save();
+  g.fillStyle = color;
+  g.strokeStyle = color;
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  // 콧수염 윤곽: 가운데가 살짝 갈라진 두 덩이
+  const stachePath = (w, h) => {
+    const p = new Path2D();
+    for (const s of [-1, 1]) {
+      p.moveTo(mx + s * 6, sy - h * 0.55);
+      p.quadraticCurveTo(mx + s * w * 0.55, sy - h * 0.95, mx + s * w, sy + h * 0.15);
+      p.quadraticCurveTo(mx + s * w * 0.55, sy + h * 0.55, mx + s * 6, sy + h * 0.45);
+      p.closePath();
+    }
+    return p;
+  };
+  // 만화처럼 매끈한 덩어리로 (털 결은 그리지 않는다) · 반쯤 비치게 칠하고 테두리만 살짝 흐리게 해 얼굴에 녹아들게
+  const soft = (path, alpha, blur) => { g.save(); g.globalAlpha = alpha; g.filter = `blur(${blur}px)`; g.fill(path); g.restore(); };
+  const stache = (w, h, a = 0.72) => soft(stachePath(w, h), a, 2.5);
+  if (style === 'stache') stache(80, 32);
+  else if (style === 'thin') { g.save(); g.globalAlpha = 0.6; g.filter = 'blur(1.5px)'; g.lineWidth = 8; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(mx + s * 8, sy - 4); g.quadraticCurveTo(mx + s * 44, sy - 12, mx + s * 72, sy + 4); g.stroke(); } g.restore(); }
+  else if (style === 'curl') {
+    stache(60, 26);
+    g.save(); g.globalAlpha = 0.62; g.filter = 'blur(1.5px)'; g.lineWidth = 10;
+    for (const s of [-1, 1]) { g.beginPath(); g.moveTo(mx + s * 56, sy + 2); g.bezierCurveTo(mx + s * 90, sy + 10, mx + s * 100, sy - 20, mx + s * 82, sy - 26); g.stroke(); }
+    g.restore();
+  }
+  g.restore();
+}
+
 // ── 얼굴 피부 (볼 터치 + 입). mouth: smile | grin | o | pout ──
 // 머리 메시의 UV: u = (방위각+π)/2π (정면 0.5), v = 위에서부터 θ/π
 // look: 고른 입 모양(mouthStyle)·코 모양(noseStyle)·코 색(noseColor). 입 모양은 평소 미소일 때만 쓴다.
@@ -213,6 +254,9 @@ export function drawFace(tex, skin, { mouth = 'smile', blush = 1 } = {}, look = 
     drawnNose(g, shade(css(look.noseColor ?? '#ff8a62'), 0.5));
     g.restore();
   }
+
+  // 수염 (입보다 먼저: 입이 수염 위에 보인다)
+  drawBeard(g, at, look.beardStyle, look.beardColor ?? '#4a3426');
 
   const [mx, my] = at(0, FACE.mouthTh);
   // 입은 모든 모양을 가로로 넓게 (도안은 그대로 두고 입 자리에서 가로로만 늘린다)

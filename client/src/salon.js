@@ -3,9 +3,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SALON_ROOM, SALON_CHAIRS, SALON_SHELF } from '../../shared/house.js';
 import { paint, vertexColorToon, addOutline } from './materials.js';
-import { SALON_QUIZ, SALON_PRICE, SALON_PICK_PRICE, SALON_COLORS, salonHairs, LOOK_EYES, LOOK_NOSES, LOOK_MOUTHS, LOOK_BLUSHES } from '../../shared/world.js';
+import { SALON_QUIZ, SALON_PRICE, SALON_PICK_PRICE, SALON_COLORS, salonHairs, LOOK_EYES, LOOK_NOSES, LOOK_MOUTHS, LOOK_BLUSHES, LOOK_BEARDS } from '../../shared/world.js';
 import { HAIRSTYLES, NOSE_STYLES } from './villager/villager.js';
-import { EYE_STYLES, MOUTH_STYLES, BLUSH_STYLES } from './villager/textures.js';
+import { EYE_STYLES, MOUTH_STYLES, BLUSH_STYLES, BEARD_STYLES } from './villager/textures.js';
 
 const box = (w, h, d, x, y, z, color) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color);
 const cyl = (r, h, x, y, z, color, r2 = r, seg = 12) => paint(new THREE.CylinderGeometry(r2, r, h, seg).translate(x, y, z), color);
@@ -91,7 +91,7 @@ export function createSalonView(scene) {
 // ── 머리 하기 (미용실 창 맨 위): 질문에 하나씩 답하고 → 돈을 내면 서버가 머리를 정해 salonDone 으로 알린다 ──
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const dot = (c) => `<span class="salon-dot" style="background:${esc(String(c).includes('/') ? `linear-gradient(${c.split('/').join(',')})` : c)}"></span>`;
-const FACE = [['eyeStyle', '눈', LOOK_EYES, EYE_STYLES], ['noseStyle', '코', LOOK_NOSES, NOSE_STYLES], ['mouthStyle', '입', LOOK_MOUTHS, MOUTH_STYLES], ['blushStyle', '볼터치', LOOK_BLUSHES, BLUSH_STYLES]];
+const FACE = [['eyeStyle', '눈', LOOK_EYES, EYE_STYLES], ['noseStyle', '코', LOOK_NOSES, NOSE_STYLES], ['mouthStyle', '입', LOOK_MOUTHS, MOUTH_STYLES], ['blushStyle', '볼터치', LOOK_BLUSHES, BLUSH_STYLES], ['beardStyle', '콧수염', LOOK_BEARDS, BEARD_STYLES]];
 // 순서: 남자·여자 → 얼굴(눈·코·입·볼터치) 직접 고르기 → 머리: 질문 답하고 무작위 (SALON_PRICE) 또는 직접 고르기 (SALON_PICK_PRICE)
 // current(): 지금 내 모습 (base·눈·코·입 기본값) · preview(patch | null): 고르는 동안 내 캐릭터에 미리 입혀 보기 (null = 원래대로)
 export function createSalonQuiz(el, { send, money, current, preview }) {

@@ -2911,6 +2911,8 @@ export function createAnimator(rate = 18) {
       if (add) for (const k in add) target[k] = (target[k] ?? REST[k] ?? 0) + add[k];
       const armL = rig.carryArmL?.(name); // 왼팔을 덮어쓰는 장비 (서리 마법책: 책을 가슴 앞에 받친 채)
       if (armL) for (const k in armL) target[k] = armL[k];
+      const umbL = rig.umbrellaArmL?.(name); // 우산: 왼손으로 머리 위에 펴 든다
+      if (umbL) for (const k in umbL) target[k] = umbL[k];
       // 처음 BLEND_IN 초: 시작하기 전 자세(대검 평소 자세: 몸을 오른쪽으로 크게 틀고 숙임)에서 섞어 나온다.
       // 들고 다니는 자세가 몸을 바꾸는 장비(대검)만: 첫 장면에 몸이 반쯤 한 번에 풀리며 팔과 칼이 툭 튀는 것을 막는다
       if (blendFrom && (rig.carryPose || def.blendPrev) && progress >= 0) {
