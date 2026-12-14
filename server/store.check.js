@@ -18,6 +18,7 @@ const p = { name: '시험', x: 0, z: 0, xp: 0, c: 0, bl: 0, bag: new Map() };
 const room = {
   classCode: CODE,
   state: { players: new Map([['s1', p]]), drops: new Map() },
+  who: new Map([['s1', { id: 'a' }]]),
   onMessage: (t, fn) => { handlers[t] = fn; },
   broadcast: (t, m) => sent.push([t, m]),
   clock: { setInterval: () => {} },
@@ -82,6 +83,30 @@ assert.equal(v.store.c, 0);
 assert.match(call('storeCoin', -1)[1], /창고에 돈이 없어요/);
 call('storeCoin', 'x');
 call('storeCoin', 25);
+
+// 개인 창고: 나만 보이고 (모두에게 알리지 않음), 공유 창고와 칸·돈이 따로. Lv1 은 개인 20칸 · 공유 40칸
+assert.equal(STORE_LV[0].mine, 20);
+assert.equal(STORE_LV[0].slots, 40);
+sent.length = 0;
+p.bag.set('pear', 3);
+call('storePut', ['pear', 2, true]);
+const ms = room.who.get('s1').ms;
+assert.equal(ms.items.pear, 2, '개인 창고에 넣음');
+assert.equal(v.store.items.pear, undefined, '공유 창고와 따로');
+assert.equal(said.at(-1)[0], 'myStore', '나에게만 알림');
+assert.ok(!sent.some(([t]) => t === 'store'), '모두에게는 안 알림');
+call('storeTake', ['pear', 1, true]);
+assert.equal(ms.items.pear, 1);
+assert.equal(p.bag.get('pear'), 2);
+for (let i = 1; i < STORE_LV[0].mine; i++) ms.items[`y${i}`] = 1;
+assert.match(call('storePut', ['oak', 1, true])[1], /개인 창고 칸이 다 찼어요/, '개인 창고는 20칸');
+const c0 = v.store.c;
+call('storeCoin', [10, true]);
+assert.equal(ms.c, 10, '개인 창고 돈');
+assert.equal(v.store.c, c0, '공유 창고 돈은 그대로');
+call('storeCoin', [-10, true]);
+assert.equal(ms.c, 0);
+assert.deepEqual(call('myStore'), ['myStore', ms]);
 
 // 다시 읽어도 창고가 남는다
 classes.storeVillage(CODE, v);
