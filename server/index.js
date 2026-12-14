@@ -1982,10 +1982,12 @@ class VillageRoom extends Room {
     p.sb = 0;
     { // 체험 학생은 이름이 곧 저장 열쇠
       const id = auth.guest ? `n:${p.name}` : auth.id;
+      let dgAt = null; // 하던 던전 판이 있으면 그 자리 [x, z, 방향] (cm)
       // 같은 학생이 다른 기기·새 탭·새로 고침으로 들어오면 예전 자리를 먼저 저장하고 내보낸다 (저장이 엇갈려 지워지지 않게)
       for (const [sid, w] of this.who) {
         if (w.id !== id) continue;
         this.saveOf(sid);
+        dgAt = this.dungeon.swap(sid, client.sessionId) ?? dgAt; // 던전 판에 있었으면 그 자리를 이어받는다 (아래에서 그 자리에 세운다)
         this.who.delete(sid);
         this.replaced.add(sid);
         this.waiting.get(sid)?.wait.reject(false);
@@ -1994,6 +1996,9 @@ class VillageRoom extends Room {
       const save = classes.loadSave(this.classCode || '_guest', id);
       this.loadInto(p, save);
       this.who.set(client.sessionId, { id, ...this.homeJoin(id, p.name, auth.no, save), dq: cleanDaily(save?.dq), ms: cleanStore(save?.ms) }); // ms: 개인 창고 (server/store.js) · 우리 집 { lot: 집 터 번호, home } (server/home.js) 은 Player 가 아니라 여기에
+      // 던전에서 서버가 다시 켜졌으면(배포) 광장이 아니라 하던 판의 그 자리로 돌아간다 (판과 자리는 서버가 적어 둔 것: server/dungeon.js)
+      dgAt ??= this.dungeon.back(id, client.sessionId);
+      if (dgAt) { [p.x, p.z, p.r] = dgAt; x = fromCm(p.x); z = fromCm(p.z); }
     }
     p.cuff = this.cuffUntil.has(p.name); // 수갑을 찬 채 새로 고쳐도 그대로
     // 같은 이름으로 새로 들어오면, 연결이 끊겨 기다리던 예전 캐릭터는 바로 지운다 (새 탭·다른 기기로 다시 들어온 경우)
@@ -2061,6 +2066,7 @@ class VillageRoom extends Room {
 
   onDispose() {
     this.saveAll();
+    this.dungeon.persist(); // 모두 나가 닫히는 방: 끝난 판이 파일에 남지 않게
     rooms.delete(this);
   }
 }
@@ -2189,7 +2195,7 @@ console.log(`마을 서버 시작: 포트 ${PORT}`);
 // 서버를 끌 때 들어와 있는 학생을 모두 저장 (Ctrl+C·systemctl restart)
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, () => {
-    for (const r of rooms) r.saveAll();
+    for (const r of rooms) { r.saveAll(); r.dungeon.persist(); } // 던전 판도: 다시 켜지면 하던 자리로 돌아간다
     classes.flush();
     process.exit(0);
   });
