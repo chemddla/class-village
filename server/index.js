@@ -391,6 +391,7 @@ class VillageRoom extends Room {
     this.dropAt = new Map(); // 떨어진 과일 번호 → 사라질 시각(ms)
     this.tossed = new Set(); // 학생이 가방에서 버린 물건 번호 (주워도 경험치 없음)
     this.dropId = 0;
+    this.dungeon.restoreDrops(); // 서버가 다시 켜지기 전 던전 땅에 놓여 있던 것 (판은 위 setupDungeon 이 되살렸다)
     // 떨어뜨린 과일은 FRUIT_REGROW 초 뒤에 하나씩 다시 열리고, 오래 안 주운 과일은 사라진다
     this.clock.setInterval(() => {
       const now = Date.now();
@@ -1092,7 +1093,7 @@ class VillageRoom extends Room {
           if (!hitters.includes(client.sessionId)) hitters.push(client.sessionId);
           this.dropLoot(kind, at, hitters, dgDiff, dgKind);
           // 스킬 퀘스트도 함께 잡은 학생 모두에게 (패시브 퀘스트는 그 몬스터와 싸우며 자기가 주고받은 몫만큼)
-          for (const sid of got.keys()) this.daily(sid, 'mon', 1, [kind, lv]);
+          for (const sid of got.keys()) this.daily(sid, 'mon', 1, [kind, lv, id]);
           for (const sid of got.keys()) questKill(this.state.players.get(sid), kind, lv, { dealt: f.dealt.get(sid) ?? 0, taken: f.taken.get(sid) ?? 0, crit: f.crits.get(sid) ?? 0, critDmg: f.critDmg.get(sid) ?? 0, dodge: f.dodges.get(sid) ?? 0 });
           // 2차 전직 퀘스트 (숲·늪 몬스터만, server/job2.js): 마지막 한 대를 친 학생만 거리(먼 과녁·물러서지 않기)를 잰다
           const top = Math.max(0, ...f.taken.values());
@@ -1101,7 +1102,7 @@ class VillageRoom extends Room {
         }
       }
       p.xp += Math.round((known ? killXp(kind, lv, levelOf(p.xp).lv) * dgMul : XP.monster) * this.party.bonus(client.sessionId).xp);
-      if (known) { this.dropLoot(kind, at, [client.sessionId], dgDiff, dgKind); questKill(p, kind, lv); this.daily(client.sessionId, 'mon', 1, [kind, lv]); this.partyShare(kind, lv, [client.sessionId]); }
+      if (known) { this.dropLoot(kind, at, [client.sessionId], dgDiff, dgKind); questKill(p, kind, lv); this.daily(client.sessionId, 'mon', 1, [kind, lv, id]); this.partyShare(kind, lv, [client.sessionId]); }
       if (known && id) this.job2Kill(client.sessionId, { id, dealt: 1, taken: 0, top: 0, killer: true, dist: killDist, t0: now, now }); // 싸움 기록 없이 한 번에 쓰러뜨림
     });
     // 몬스터 피해 나누기: 몬스터는 각자 화면이 움직이므로, 누가 때린 피해(그 화면에서 굴린 값)를 모두에게 그대로 전해
@@ -1850,6 +1851,45 @@ class VillageRoom extends Room {
       this.dropAt.delete(id);
       this.boxRoll?.delete(id);
     }
+  }
+  // ── 던전 땅에 놓인 것을 서버가 다시 켜져도(배포) 되살리기: 판과 함께 파일에 적는다 (server/dungeon.js) ──
+  // 던전 칸 k 땅에 놓인 것 모두. 주울 수 있는 학생(Drop.o 는 접속 번호라 서버가 다시 켜지면 바뀐다)은 저장 열쇠로 적는다 (who · 누구나면 null)
+  dgDropsOf(k) {
+    const out = [];
+    for (const [id, d] of this.state.drops) {
+      if (dgSlot(fromCm(d.x), fromCm(d.z)) !== k) continue;
+      const who = d.o ? [...new Set([...(this.dropWho?.get(id) ?? []), ...d.o.split(',').map((s) => this.who.get(s)?.id).filter(Boolean)])] : null;
+      out.push({ x: d.x, z: d.z, f: d.f, k: d.k, n: d.n || 1, who, at: this.dropAt.get(id) ?? 0, t: this.tossed.has(id) ? 1 : 0, roll: this.boxRoll?.get(id) });
+    }
+    return out;
+  }
+  // 적어 둔 것을 다시 땅에 놓는다 (사라질 시각·버린 것 표시·뽑아 둔 상자 내용도 그대로). 주인이 있던 것은 주인이 돌아올 때까지 아무도 못 줍는다 ('-')
+  putDgDrops(list) {
+    this.dropWho ??= new Map(); // 되살린 물건 번호 → 주울 수 있는 학생 저장 열쇠들
+    for (const s of list) {
+      if (!(s.at > Date.now())) continue;
+      const id = this.putDrop(0, 0, s.f, s.k ?? -1);
+      const d = this.state.drops.get(id);
+      d.x = s.x;
+      d.z = s.z;
+      this.dropAt.set(id, s.at);
+      if (s.n > 1) d.n = s.n;
+      if (s.who) { d.o = '-'; this.dropWho.set(id, s.who); }
+      if (s.t) this.tossed.add(id);
+      if (s.roll) (this.boxRoll ??= new Map()).set(id, s.roll);
+    }
+  }
+  // 하던 학생이 돌아옴 (저장 열쇠 id → 새 접속 번호 sid): 그 학생 것이던 물건을 다시 주울 수 있게
+  dgDropsBack(id, sid) {
+    for (const [did, ids] of this.dropWho ?? []) {
+      const d = this.state.drops.get(did);
+      if (!d) { this.dropWho.delete(did); continue; }
+      if (ids.includes(id) && !d.o.split(',').includes(sid)) d.o = d.o === '-' ? sid : `${d.o},${sid}`;
+    }
+  }
+  // 같은 학생이 새 접속으로 다시 들어옴 (old → sid): 주울 수 있는 학생 표시도 새 접속 번호로
+  dropsSwap(old, sid) {
+    for (const d of this.state.drops.values()) if (d.o?.split(',').includes(old)) d.o = d.o.split(',').map((s) => (s === old ? sid : s)).join(',');
   }
   // 자리(at) 둘레(spread m 안)에 땅에 놓기 (갈 수 없는 곳은 피함). o: 주울 수 있는 학생들
   dropNear(at, f, n, o, life = DROP_LIFE * 2, spread = 0.7) {

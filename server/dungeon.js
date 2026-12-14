@@ -69,7 +69,9 @@ export function setupDungeon(room) {
     const opened = new Set();
     for (const sid of runs[k].members) {
       const p = players.get(sid);
-      if (!p || slotOf(p) !== k || p.dc & bit) continue;
+      if (!p || slotOf(p) !== k) continue;
+      room.daily?.(sid, 'dg'); // 일일 퀘스트 '던전 클리어': 이미 깬 난이도를 다시 깨도 센다
+      if (p.dc & bit) continue;
       const before = forestOpen(p.dc);
       p.dc |= bit;
       room.saveOf?.(sid);
@@ -207,13 +209,14 @@ export function setupDungeon(room) {
       if (r.diff < 0) return [];
       const who = Object.fromEntries(r.back);
       for (const sid of r.members) { const p = players.get(sid), id = idOf(sid); if (p && id && slotOf(p) === k) who[id] = [p.x, p.z, p.r]; }
-      return [{ k, kind: r.kind, diff: r.diff, dead: [...r.dead], started: r.started, n: r.n, until: r.until, who }];
+      return [{ k, kind: r.kind, diff: r.diff, dead: [...r.dead], started: r.started, n: r.n, until: r.until, who, drops: room.dgDropsOf?.(k) ?? [] }];
     });
     const text = JSON.stringify(list);
     if (text === saved) return;
     saved = text;
     classes.storeDungeon(code, list);
   }
+  const lost = []; // 되살릴 땅의 물건 (방이 다 차려진 뒤 restoreDrops 가 놓는다)
   for (const s of classes.loadDungeon(code) ?? []) {
     if (!runs[s?.k] || !dgKindOk(s.kind) || !dgDiffOk(s.diff) || !(s.until > Date.now())) continue; // 시간이 다 된 판은 버린다
     const D = DUNGEONS[s.kind];
@@ -226,6 +229,7 @@ export function setupDungeon(room) {
     r.until = s.until;
     r.open = dgOpenCount(D, r.dead, r.started);
     for (const [id, at] of Object.entries(s.who ?? {})) if (Array.isArray(at) && dgSlot(fromCm(at[0]), fromCm(at[1])) === s.k) r.back.set(id, at.slice(0, 3).map(Number));
+    for (const d of Array.isArray(s.drops) ? s.drops : []) if (dgSlot(fromCm(d?.x), fromCm(d?.z)) === s.k) lost.push(d);
     r.emptyAt = Date.now() + BACK_WAIT;
     r.backUntil = Date.now() + BACK_WAIT;
     use(s.k);
@@ -279,6 +283,7 @@ export function setupDungeon(room) {
       return true;
     },
     persist,
+    restoreDrops() { room.putDgDrops(lost.splice(0)); },
     // 서버가 다시 켜진 뒤 새로 들어온 학생: 하던 판이 있으면 그 판에 다시 넣고 있던 자리 [x, z, 방향] 을 돌려준다 (없으면 null)
     back(id, sid) {
       const k = runs.findIndex((r) => r.diff >= 0 && r.back.has(id));
@@ -286,6 +291,7 @@ export function setupDungeon(room) {
       const at = runs[k].back.get(id);
       runs[k].back.delete(id);
       runs[k].members.add(sid);
+      room.dgDropsBack(id, sid); // 내 부산물·보상 상자도 다시 주울 수 있게
       return at;
     },
     // 같은 학생이 새 접속으로 다시 들어옴 (새로 고침이 늦어 예전 자리로 못 돌아온 경우): 판의 자리를 새 접속으로 옮기고 있던 자리를 돌려준다 (판에 없으면 null)
@@ -295,6 +301,7 @@ export function setupDungeon(room) {
       if (!r || !p || slotOf(p) < 0) return null;
       r.members.delete(old);
       r.members.add(sid);
+      room.dropsSwap(old, sid);
       return [p.x, p.z, p.r];
     },
     // 방을 아주 떠난 학생 (다시 접속을 기다린 뒤): 판에서 빼고, 아무도 남지 않은 판은 비운다
