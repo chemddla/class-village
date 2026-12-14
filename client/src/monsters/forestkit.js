@@ -417,9 +417,10 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
     let eyeKind = P.eyes;
     if (eyeKind === 'open') eyeKind = P.blink < 0.5 ? 'closed' : P.eyeS > 1.15 ? 'wide' : 'open';
     for (const e of face.eyes) {
-      if (e.kind === eyeKind) continue;
-      e.kind = eyeKind;
-      e.m.material.map = faceTex(eyeKind, e.s, EYE_DRAW[eyeKind]);
+      const k = hooks.eyeOf ? hooks.eyeOf(e.s, eyeKind) : eyeKind; // 몬스터마다 한쪽 눈만 따로 (예: 흉터 난 눈은 늘 감음)
+      if (e.kind === k) continue;
+      e.kind = k;
+      e.m.material.map = faceTex(k, e.s, EYE_DRAW[k]);
     }
     if (face.mouth && face.mouth.kind !== P.mouth) {
       face.mouth.kind = P.mouth;

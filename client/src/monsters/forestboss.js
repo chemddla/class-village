@@ -46,10 +46,10 @@ export const FOREST_BOSS_SPECS = {
     slow: 2.5,
   },
   udu: {
-    create: createUdu, motions: UDU_MOTIONS, size: 2.3, bodyR: 1.0, speed: 2.4, home: 3.2,
+    create: createUdu, motions: UDU_MOTIONS, size: 3.2, bodyR: 1.4, speed: 2.4, home: 3.2, // 숲 늑대(1.25)보다 훨씬 큰 우두머리: 서면 주민 키를 넘음
     reach: 1.6, // 물기
-    dash: { len: 14, halfW: 1.3 }, // 달려들기: 길이 · 맞는 반폭 (m)
-    tailR: 4.4, // 꼬리 휘감기 둘레
+    dash: { len: 14, halfW: 1.8 }, // 달려들기: 길이 · 맞는 반폭 (m) · 큰 몸통만큼
+    tailR: 5.6, // 꼬리 휘감기 둘레 (큰 몸·긴 꼬리만큼)
     phaseHp: 0.3, // 체력 30% 아래: 더 빨라짐
     howlHp: 0.75, // 이 아래로 떨어지면 울부짖어 늑대 둘을 부름
     minions: ['neukdae'], spillN: 2,

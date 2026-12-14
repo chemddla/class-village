@@ -6119,6 +6119,7 @@ const SETS = {
   neukdae: { list: forestRow(createNeukdae, NEUKDAE_MOTIONS, 'howl'), title: '숲 늑대 점검 시안', link: '?set=neukdae', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // Lv35 숲 늑대 (반딧불 숲속)
   forest: { list: forest, title: '숲 어귀 몬스터 시안', link: '?set=forest', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 도토리 다람쥐 · 가시 고슴도치 · 버섯 지우개 (한 줄에 한 종류)
   forestMoss: { list: forestMoss, title: '이끼 골짜기 몬스터 시안', link: '?set=forestMoss', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 이끼 나무자 · 개굴이 · 부엉이
+  udu: { list: forestRow(createUdu, UDU_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'howl', 'tail', 'phase', 'hit', 'die']), title: '늑대 우두머리 점검 시안', link: '?set=udu', cols: 4, spacing: 1.6, rowGap: 1.9, dist: 6.5, onlyFront: true, onlySpacing: 2.0, real: 3.2 }, // 게임 속 실제 크기(forestboss.js size 3.2)로, 주민과 비교 // 깊은 숲 보스
   forestBoss: { list: forestBoss, title: '깊은 숲 보스 시안', link: '?set=forestBoss', cols: 11, spacing: 0.5, rowGap: 0.9, dist: 5.2, onlyFront: true, onlySpacing: 0.6 }, // 물감통 대장 · 늑대 우두머리
   dog: { list: dogs, title: '사냥개 시안 (사냥꾼)', link: '?set=dog', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 },
   somgeum: { list: forestRow(createSomgeum, SOMGEUM_MOTIONS, 'skate'), title: '소금쟁이 점검 시안', link: '?set=somgeum', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 갈대 어귀 Lv20
@@ -6155,8 +6156,9 @@ const HUNTS = [
     ['부엉이', ['bueong']],
     ['반딧불이', ['bandi']],
     ['큰 사슴벌레', ['saseum']],
-    ['숲 몬스터 묶음', ['forest', 'forestMoss', 'forestGlow', 'forestBoss']],
     ['숲 늑대', ['neukdae']],
+    ['늑대 우두머리', ['udu']],
+    ['숲 몬스터 묶음', ['forest', 'forestMoss', 'forestGlow', 'forestBoss']],
   ]],
   ['안개 늪', [
     ['소금쟁이', ['somgeum']],
@@ -6183,6 +6185,7 @@ const COLS = ONLY ? built.length : SETS[cur].cols ?? built.length; // 한 줄에
 const ROWS = Math.ceil(built.length / COLS);
 const GRID = ROWS > 1;
 const SPACING = (ONLY && SETS[cur].onlySpacing) || (SETS[cur].spacing ?? (GRID ? 0.6 : 0.36));
+const REAL_SCALE = 1.5 * 2; // 게임 몬스터 배율(plaza-monsters·forestboss SCALE = 1.5×1.7×2)에서 캐릭터 배율 1.7(character.js)을 뺀 값 → 시안 주민 옆 실제 크기
 const MON_SCALE = SETS[cur].scale ?? (GRID ? 2.4 : 1.5); // 한 줄일 땐 주민 무릎 높이쯤
 const ROW_GAP = SETS[cur].rowGap ?? 1.1;
 const startX = -(COLS * SPACING) / 2;
@@ -6198,7 +6201,7 @@ built.forEach((m, i) => {
   const row = Math.floor(i / COLS), col = i % COLS;
   m.g.position.x = startX + col * SPACING + (GRID ? SPACING / 2 : 0);
   m.g.position.z = GRID ? (row - (ROWS - 1) / 2) * ROW_GAP : 0;
-  m.g.scale.setScalar((ONLY ? 3.2 : MON_SCALE) * (SETS[cur].sizeK ?? 1)); // sizeK: 세트마다 몸 크기 배율 (애기곰은 작게)
+  m.g.scale.setScalar(SETS[cur].real ? REAL_SCALE * SETS[cur].real : (ONLY ? 3.2 : MON_SCALE) * (SETS[cur].sizeK ?? 1)); // sizeK: 세트마다 몸 크기 배율 (애기곰은 작게) · real: 게임 속 크기 배율 그대로 (주민과 실제 크기 비교)
   if ((ONLY && !SETS[cur].onlyFront) || SETS[cur].side) m.g.rotation.y = -1.35; // 다리 움직임·몸 비율이 잘 보이게 거의 옆모습으로
   m.g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   scene.add(m.g);
