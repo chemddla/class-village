@@ -146,7 +146,7 @@ export function setupShop(room) {
     const [id] = m;
     if (typeof id !== 'string' || id.length > 40) return;
     const shopLv = buildLevel(room.village, 'shop');
-    if (shopLv < 1) { client.send('shopNo', '상점이 아직 없어요. 상점 터 표지판 앞에서 F를 눌러 다 같이 지어요'); return; }
+    if (shopLv < 1) { client.send('shopNo', '상점이 아직 없어요. 상점 터 표지판 앞에서 X를 눌러 다 같이 지어요'); return; }
     if (!near(p)) { client.send('shopNo', '상점 계산대에 더 가까이 가 봐요'); return; }
     const shut = cannotSell(id, shopLv);
     if (shut) { client.send('shopNo', shut); return; }

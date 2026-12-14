@@ -7,7 +7,7 @@ import { WOOD_BY_ID, STONE_BY_ID, FRUIT_NAMES, FLOWER_BY_ID, JOB_LEVEL, ARROW, B
 import { SHOP_COUNTER, WORKBENCH, MONEY, SHOP_REACH, GOODS, RECIPES, sellPrice, itemName, costText, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, BUY_LEVEL, lvGa, POTIONS, LACK, job2MakeStep } from '../../shared/shop.js';
 import { MATS, countMat } from '../../shared/ages.js';
 import { LOOT } from '../../shared/loot.js';
-import { DG_DIFFS, dgEntryLv, dgCleared, DUNGEONS } from '../../shared/dungeon.js';
+import { DG_DIFFS, dgEntryLv, dgCleared, DUNGEONS, forestOpen } from '../../shared/dungeon.js';
 import { FOREST_BOSSES } from '../../shared/forest.js';
 import { SWAMP_BOSS } from '../../shared/swamp.js';
 import { ARMORS, ARMOR_BY_ID, ARMOR_TIERS, ARMOR_SLOTS, armorText } from '../../shared/armor.js';
@@ -170,11 +170,15 @@ export function renderPharmPanel(el, { bag, lv = 0, shop = 0, money = 0, send })
 // ── 튜토리얼: 마을 생활의 기초 조작을 하나씩 (모두 Lv1). done(c): 이 단계를 했는지 (c = { bag, money, own, dex, lv, job, j2, dc: 던전 클리어 기록, skills: 배운 스킬 id, flags, shopLv, smithLv, hallLv: 상점·작업장·마을회관 건물 레벨, workLv: 가구 공방 레벨, storeLv: 마을 창고 레벨, hasDoor: 내 집에 문이 있다 }) ──
 const hasItem = (bag, test) => [...bag].some(([id, n]) => n > 0 && test(id));
 // 사냥할 곳: 들판은 포탈에서 멀어질수록 몬스터 레벨이 높다 (shared/world.js FIELD_MONSTERS) · Lv20 부터는 깊은 숲·안개 늪 (Lv20~40)
-export const huntAt = (lv) => (lv <= 3 ? '들판 포탈 가까운 <b>입구 풀밭</b>' : lv <= 7 ? '들판 <b>안쪽</b>(입구 풀밭 너머)' : lv <= 12 ? '들판 <b>가운데</b>' : lv <= 16 ? '들판 <b>북쪽</b>' : lv <= 21 ? '들판 <b>북쪽 끝</b>' : '<b>깊은 숲</b>이나 <b>안개 늪</b>(안쪽일수록 세요)');
+export const huntAt = (lv, far = true) => (lv > 21 && !far ? '들판 던전 <b>애기곰의 숲길 💀 매우 어려움</b>(깨면 깊은 숲·안개 늪이 열려요)이나 들판 <b>북쪽 끝</b>' : lv <= 3 ? '들판 포탈 가까운 <b>입구 풀밭</b>' : lv <= 7 ? '들판 <b>안쪽</b>(입구 풀밭 너머)' : lv <= 12 ? '들판 <b>가운데</b>' : lv <= 16 ? '들판 <b>북쪽</b>' : lv <= 21 ? '들판 <b>북쪽 끝</b>' : '<b>깊은 숲</b>이나 <b>안개 늪</b>(안쪽일수록 세요)');
+// blocked(c): 건물이 덜 지어져 지금은 할 수 없는 까닭 ('' = 할 수 있음). 저절로 넘기지 않고 카드에 까닭을 보여 주며 '나중에 할래요'로 넘길 수 있게 한다 (cardOf · mainAdvance)
+// 예전에는 done 이 바로 참이 되어, 건물이 늦은 반은 장이 통째로 경험치만 받고 지나갔다 (2장 '나만의 집' 등)
+const needSmith = (id) => (c) => (smithOk(c, id) ? '' : `<b>작업장</b>이 <b>${lvGa(RECIPES.find((r) => r.id === id)?.lv)}</b> 되어야 만들 수 있어요. 작업장 표지판에 재료를 내 함께 올려요.`);
+const needWork = (c) => (c.workLv >= 1 ? '' : '<b>가구 공방</b>이 지어져야 할 수 있어요. 광장 서쪽 가구 공방 표지판에 재료를 내 함께 지어요.');
 const smithOk = (c, id) => c.smithLv >= (RECIPES.find((r) => r.id === id)?.lv ?? 0); // 그 물건을 만들 만큼 작업장이 지어졌다 (아니면 그 단계는 넘어간다)
 const bagStep = (bag, icon, tip) => { const r = RECIPES.find((x) => x.bag === bag); return { icon, title: `${r.name} 만들기`, go: 'workbench',
-  text: `작업대에서 <b>${r.name}</b>을 만들어요. 가방 칸이 늘어나 재료를 더 많이 들고 다닐 수 있어요. 🎒<br>${tip}`,
-  done: (c) => c.bl >= bag || !smithOk(c, r.id) }; };
+  text: `작업대에서 <b>${r.name}</b>을 만들어요. 가방 칸이 늘어나 재료를 더 많이 들고 다닐 수 있어요. 🎒<br>가방은 <b>Lv1부터 차례로</b> 만들어요 (작업대에는 바로 다음 가방만 보여요).<br>${tip}`,
+  done: (c) => c.bl >= bag, blocked: needSmith(r.id) }; };
 // 방어구 단계: 그 등급(또는 더 높은 등급) 방어구를 입었나. set 이면 세 부위 모두 · 아니면 하나라도
 // 재료를 모으는 데 시간이 걸리니 '나중에 할래요'로 넘길 수 있다 (작업장이 덜 지어졌으면 저절로 넘어간다)
 const ARMOR_ORDER = Object.keys(ARMOR_TIERS);
@@ -185,15 +189,16 @@ const armorStep = (tier, icon, set, tip) => {
   return { icon, title: set ? `${t.name} 방어구 세트 갖추기` : `${t.name} 방어구 입기`, go: 'workbench',
     text: `작업대에서 <b>${t.name} 방어구</b>(Lv ${t.minLv}부터)를 ${set ? '<b>세 부위 모두</b>' : '<b>하나</b>'} 만들어 입어요. 만들면 바로 입어요.<br>${names}<br>${tip}`
       + (set ? `<br>✨ 세 부위를 모두 입으면 세트 효과: ${armorText(t.set)}` : ''),
-    done: (c) => (set ? Object.keys(ARMOR_SLOTS).every((sl) => c.worn.some((id) => ARMOR_BY_ID[id].slot === sl && atLeast(id))) : c.worn.some(atLeast)) || !smithOk(c, ARMORS.find((a) => a.tier === tier).id),
+    done: (c) => (set ? Object.keys(ARMOR_SLOTS).every((sl) => c.worn.some((id) => ARMOR_BY_ID[id].slot === sl && atLeast(id))) : c.worn.some(atLeast)), blocked: needSmith(ARMORS.find((a) => a.tier === tier).id),
     ack: `armorAck_${tier}`, ackText: '나중에 할래요' };
 };
+const CLUB_PRICE = RECIPES.find((r) => r.id === 'club').price;
 export const TUT = [
   { icon: '🌳', title: '나무 흔들기', go: 'tree',
     text: '먼저 나무 가까이 가 볼까요? 🌳<br>나무에 딱 붙어서 <b>X</b> 키를 누르면 나무가 흔들려요. 땅에 떨어진 <b>목재</b>도 <b>X</b>로 주워요.',
     done: (c) => hasItem(c.bag, (id) => WOOD_BY_ID[id]) || c.own.length > 0 },
   { icon: '🏗️', title: '작업장 함께 짓기', go: 'sign:smithy',
-    text: '<b>동쪽 큰길</b>의 <b>작업장 표지판</b> 앞에서 <b>X</b>를 누르고 <b>목재</b>를 내요. 친구들과 함께 다 지으면 <b>작업대</b>가 생겨요.',
+    text: '<b>동쪽 큰길</b>의 <b>작업장 표지판</b> 앞에서 <b>X</b>를 누르고 <b>목재</b>를 내요. 친구들과 함께 다 지으면 <b>작업대</b>가 생겨요.<br>💡 다 지으면 도끼·곡괭이를 만들 <b>목재 7개</b>가 또 필요해요. 나무를 더 흔들어 모아 둬요.',
     done: (c) => c.smithLv >= 1 || c.own.includes('axe') },
   { icon: '🪓', title: '나무 도끼 만들기', go: 'workbench',
     text: '<b>작업대</b> 앞에서 <b>X</b>를 누르고 <b>나무 도끼</b>를 만들어요.',
@@ -202,30 +207,30 @@ export const TUT = [
     text: '작업대에서 <b>나무 곡괭이</b>도 만들어요. 바위를 캐는 도구예요.',
     done: (c) => c.own.includes('pickaxe') },
   { icon: '🌲', title: '나무 베기', go: 'tree',
-    text: '<b>R</b> 키로 도끼를 손에 들어요.<br>나무 앞에 서서 <b>G</b> 키로 쿵쿵 찍어 봐요. 🪓',
+    text: '<b>F</b> 키로 도끼를 손에 들어요.<br>나무 앞에 서서 <b>G</b> 키로 쿵쿵 찍어 봐요. 🪓',
     done: (c) => c.flags.chopped },
   { icon: '🪨', title: '바위 캐기', go: 'rock',
-    text: '<b>R</b> 키로 곡괭이로 바꿔 들어요.<br>바위 앞에서 <b>G</b> 키로 찍으면 <b>돌멩이</b>가 나와요. 떨어진 돌멩이는 <b>X</b>로 주워요.',
-    done: (c) => hasItem(c.bag, (id) => STONE_BY_ID[id]) },
+    text: '<b>F</b> 키로 곡괭이로 바꿔 들어요.<br>바위 앞에서 <b>G</b> 키로 찍으면 <b>돌멩이</b>가 나와요. 떨어진 돌멩이는 <b>X</b>로 주워요.',
+    done: (c) => c.flags.mined }, // 돌멩이를 가졌는지로 보면 고양이가 준 돌로도 넘어간다
   { icon: '🏛️', title: '마을회관 함께 짓기', go: 'sign:townhall',
-    text: '<b>남쪽 큰길</b>의 <b>마을회관 표지판</b> 앞에서 <b>X</b>를 누르고 목재와 돌을 내요.<br>마을회관이 <b>Lv1</b>이 되어야 다른 건물을 더 지을 수 있어요. 🤝',
+    text: '<b>남쪽 큰길</b>의 <b>마을회관 표지판</b> 앞에서 <b>X</b>를 누르고 <b>참나무 목재</b>·<b>소나무 목재</b>·<b>회색 돌멩이</b> 가운데 하나를 내요.<br>🌳 잎이 둥근 나무에서 참나무, 🌲 뾰족한 나무에서 소나무 목재가 나와요. 마을회관이 <b>Lv1</b>이 되어야 다른 건물을 더 지을 수 있어요. 🤝<br>💡 몽둥이를 만들 <b>참나무 목재 4개·회색 돌멩이 2개</b>는 남겨 둬요.',
     done: (c) => c.flags.hall || c.hallLv >= 1 },
   { icon: '🏪', title: '상점 짓기', go: 'sign:shop',
     text: '<b>서쪽</b>의 <b>상점 표지판</b>에도 재료를 내 봐요.<br>건물은 마을회관 레벨만큼 높일 수 있어요. ✨',
-    done: (c) => c.flags.gave },
-  { icon: '🏏', title: '몽둥이 만들기', go: 'workbench',
-    text: '작업장이 <b>Lv1</b>이 되면, 작업대에서 <b>나무 몽둥이</b>를 만들 수 있어요.<br>몬스터를 만났을 때 쓰는 무기예요.',
+    done: (c) => c.flags.gaveShop || c.shopLv >= 1 || c.hallLv < 1 }, // 상점에 낸 것만 센다 (작업장에 낸 것으로 넘어가지 않게) · 마을회관이 아직 Lv1 이 아니면 상점에 낼 수 없으니 넘어간다
+  { icon: '🏏', title: '몽둥이 만들기', go: (c) => (c.shopLv >= 1 && c.money < CLUB_PRICE ? 'counter' : 'workbench'), // 돈이 모자라면 먼저 상점으로
+    text: `작업장이 <b>Lv1</b>이 되면, 작업대에서 <b>나무 몽둥이</b>(참나무 목재 4 · 회색 돌멩이 2)를 만들 수 있어요.<br>몬스터를 만났을 때 쓰는 무기예요.<br>💰 상점이 지어진 뒤에는 <b>${CLUB_PRICE} C</b>도 들어요. 돈이 없으면 과일나무를 <b>X</b>로 흔들어 주운 과일을 <b>서쪽 상점 계산대</b>에서 먼저 팔아요.`,
     done: (c) => c.own.includes('club') || c.smithLv < 1 }, // 작업장이 아직 Lv1 이 아니면 넘어간다
   { icon: '⚔️', title: '첫 사냥', go: 'monster',
-    text: '몽둥이를 아래 <b>빠른 칸</b>에 넣고 <b>Q</b>로 손에 들어요.<br>마을 남쪽 <b>포탈</b>로 들판에 가서 몬스터에게 <b>Z</b>로 공격해요.',
+    text: '몽둥이는 만들면 저절로 손에 들어요 (무기 바꾸기는 메뉴 → <b>장비</b>).<br>마을 남쪽 <b>포탈</b>로 들판에 가서 몬스터에게 <b>Z</b>로 공격해요.',
     done: (c) => c.flags.hunted },
   { icon: '🛒', title: '상점에 팔기', go: 'counter',
-    text: `<b>서쪽 큰길</b>의 <b>상점 계산대</b> 앞에서 <b>X</b>를 눌러요.<br>과일이나 꽃, 부산물을 팔면 ${MONEY}를 벌 수 있어요. 💰`,
+    text: `<b>서쪽 큰길</b>의 <b>상점 계산대</b> 앞에서 <b>X</b>를 눌러요.<br>과일이나 꽃을 팔면 ${MONEY}를 벌 수 있어요. 💰`,
     done: (c) => c.money > 0 || c.shopLv < 1 }, // 상점이 아직 Lv1 이 아니면 넘어가고, 지은 뒤에 팔면 된다
   { icon: '📦', title: '마을 창고 쓰기', go: (c) => (c.storeLv >= 1 ? 'store' : 'townBench'),
     text: '<b>광장 북서쪽</b>의 <b>마을 창고</b> 앞에서 <b>X</b>를 누르고 물건을 넣거나 꺼내요. 반 모두가 함께 써요! 🤝<br>'
-      + '창고가 없다면 <b>마을회관 꾸미기 작업대</b>에서 열 수 있어요.',
-    done: (c) => c.flags.store || c.hallLv < 1 }, // 마을회관이 아직 Lv1 이 아니면 (창고를 열 수 없으면) 넘어간다
+      + '창고가 없다면 <b>마을회관 꾸미기 작업대</b>에서 한 친구가 재료와 돈을 내 열 수 있어요.',
+    done: (c) => c.flags.store || c.hallLv < 1, ack: 'storeAck', ackText: '나중에 할래요' }, // 창고는 한 학생이 재료를 내야 열려서, 아무도 안 열었으면 넘길 수 있게 // 마을회관이 아직 Lv1 이 아니면 (창고를 열 수 없으면) 넘어간다
   { icon: '📜', title: '퀘스트 창 열어 보기', go: null,
     text: '<b>J</b> 키를 누르면 <b>퀘스트 창</b>이 열려요.<br>'
       + '🗺️ 무엇을 할지 모를 때는 <b>메인 퀘스트</b>를 따라가요!',
@@ -253,27 +258,27 @@ export const MAIN = [
       done: (c) => c.flags.party, ack: 'partyAck', ackText: '나중에 할래요' },
     { icon: '🦋', title: '다른 생활도 해 보기', go: (c) => (['net', 'rod', 'shovel'].some((t) => c.own.includes(t)) ? null : 'workbench'),
       text: '작업대에서 <b>삽</b>·<b>잠자리채</b>·<b>낚싯대</b>를 만들어 곤충·물고기·화석을 하나 모아 봐요. <b>B</b> 키 <b>도감</b>에 쌓여요. 📖',
-      done: (c) => c.dex.size > 0 || c.smithLv < 3 },
+      done: (c) => c.dex.size > 0, blocked: needSmith('shovel') },
     armorStep('wood', '🦺', false, '<b>I</b> 가방 창 위쪽 <b>방어구 칸</b>에서 입고 벗어요. 방어력이 오르고 갑옷은 최대 체력도 올려 줘요.'),
   ] },
   { icon: '🏠', title: '나만의 집', intro: '내 집 터에 첫 오두막을 지어 봐요.', steps: [
     { icon: '🏠', title: '첫 오두막 짓기', go: 'cabin',
       text: '<b>가구 공방 작업대</b>에서 바닥·벽·문·지붕을 만들어요.<br>그다음 <b>내 집 터</b> 앞에서 <b>X</b>를 누르고, 만든 부품을 하나씩 끼워 나만의 집을 지어요! 🏠',
-      done: (c) => c.hasDoor || c.workLv < 1 }, // 가구 공방이 아직 Lv1 이 아니면 넘어간다
+      done: (c) => c.hasDoor, blocked: needWork },
     { icon: '🚪', title: '우리 집 들어가기', go: 'myDoor',
       text: '집 <b>문 앞</b>에서 <b>X</b>를 누르면 집 안으로 들어가요. 나올 때도 문 앞에서 <b>X</b>를 눌러요.<br>🏠 집을 지으면 퀘스트 창에 <b>집 꾸미기 퀘스트</b>도 열려요.',
-      done: (c) => c.flags.homeIn || c.workLv < 1 },
+      done: (c) => c.flags.homeIn, blocked: (c) => needWork(c) || (c.hasDoor ? '' : '먼저 내 집 터에 문 있는 오두막을 지어야 들어갈 수 있어요.') },
     bagStep(3, '👜', '재료는 나무·바위와 들판 몬스터에게서 모아요.'),
   ] },
   { icon: '🐻', title: '첫 던전', intro: '들판 안쪽 던전 포탈에 애기곰이 살아요.', steps: [
     dgStep(0, 0, '구역의 몬스터를 다 잡으면 <b>가시덤불 문</b>이 열려요. 보스를 쓰러뜨리면 <b>🎁 보상 상자</b>가 나와요.<br>👥 파티 친구와 함께 가면 훨씬 쉬워요!'),
-    bagStep(4, '🧳', '깃털·수염 같은 몬스터 부산물이 들어가요.'),
+    bagStep(4, '🧳', '깃털·고양이 털뭉치 같은 몬스터 부산물이 들어가요.'),
   ] },
   { icon: '🌟', title: '새 직업으로', intro: '이제 직업의 힘으로 더 멀리 가 봐요.', steps: [
     { icon: '🪨', title: '돌 생활 도구 만들기', go: 'workbench',
       text: `작업대에서 <b>돌 도끼</b>·<b>돌 곡괭이</b>·<b>돌 삽</b>을 만들어요. 더 튼튼하고 좋은 재료가 잘 나와요.<br>부싯돌은 들판의 <b>푸른 바위</b>에서 캐요.`,
-      done: (c) => ['axe', 'pickaxe', 'shovel'].some((t) => c.up.includes(t)) || !smithOk(c, 'stoneAxe') },
-    bagStep(5, '🎒', '지우개·크레파스는 들판의 몽당연필·끄레용 무리에게서 나와요.'),
+      done: (c) => ['axe', 'pickaxe', 'shovel'].some((t) => c.up.includes(t)), blocked: needSmith('stoneAxe') },
+    bagStep(5, '🎒', '지우개 조각은 들판의 반쪽이, 크레파스 가루는 끄레용 무리에게서 나와요.'),
     armorStep('field', '🪶', true, '재료는 들판 몬스터(연필심·지우개·털뭉치·용수철·깃털·크레파스)와 단풍나무·부싯돌이에요.'),
   ] },
   { icon: '🌿', title: '곰의 숲길', intro: '애기곰이 조금 더 세졌어요.', steps: [
@@ -283,7 +288,7 @@ export const MAIN = [
   { icon: '🗡️', title: '단단한 무기', intro: '돌로 무기를 바꾸고 더 센 곰에 도전해요.', steps: [
     { icon: '🗡️', title: '돌 무기 만들기', go: 'workbench',
       text: `Lv ${STONE_UP.woodSword.lv}부터 작업대에서 내 직업의 <b>돌 무기</b>(돌검·돌촉 활·돌 지팡이·돌 단검)를 만들 수 있어요. 공격력이 <b>+${STONE_UP.woodSword.atk}</b> 올라요!`,
-      done: (c) => !c.job || c.up.includes(JOBS[c.job].weapon) || !smithOk(c, 'stoneSword') },
+      done: (c) => !c.job || c.up.includes(JOBS[c.job].weapon), blocked: needSmith('stoneSword') },
     // 넘기지 못한다: 7장 곰발톱 배낭의 발톱이 어려움부터 나온다
     dgStep(0, 2, '🐾 <b>애기곰의 발톱</b>이 나와요. 혼자는 힘드니 파티 친구와 함께 가요!'),
   ] },
@@ -336,7 +341,7 @@ export function mainLock(step, c) {
   return '';
 }
 export function mainAdvance(step, c) {
-  while (step < MAIN_FLAT.length && mainOpen(MAIN_STEPS[step], c.lv, c.job, c.j2) && (MAIN_FLAT[step].done(c) || (MAIN_FLAT[step].ack && c.flags[ackFlag(MAIN_FLAT[step])]))) step++;
+  while (step < MAIN_FLAT.length && mainOpen(MAIN_STEPS[step], c.lv, c.job, c.j2) && (MAIN_FLAT[step].done(c) || (MAIN_FLAT[step].ack && c.flags[ackFlag(MAIN_FLAT[step])]) || (MAIN_FLAT[step].blocked?.(c) && c.flags[`blk_${step}`]))) step++;
   return step;
 }
 // 메인 퀘스트 길 안내: 열린 단계면 그 단계의 곳 · 레벨이 모자라면 사냥터 · 1차 전직이 먼저면 작업대 · 2차 전직은 퀘스트 창에서 (가리키지 않음)
@@ -354,9 +359,9 @@ function mainLockText(step, c) {
   const ch = MAIN[s.ch];
   const name = `${s.ch + 1}장 「${ch.title}」`;
   const lock = mainLock(step, c);
-  if (lock === 'job') return [`🌟 Lv ${JOB_LEVEL} 전직을 먼저!`, `메인 퀘스트 <b>${name}</b>은 <b>전직</b>을 마쳐야 열려요.<br>작업대에서 <b>목검·활·지팡이·단검</b> 가운데 하나를 만들면 그 직업이 돼요. ⚠️ 한 번 고르면 바꿀 수 없으니 천천히 골라요!<br>자세한 것은 <b>J</b> 퀘스트 창의 <b>🌟 전직 퀘스트</b>에서 봐요.`];
+  if (lock === 'job') return [`🌟 Lv ${JOB_LEVEL} 전직을 먼저!`, `메인 퀘스트 <b>${name}</b>은 <b>전직</b>을 마쳐야 열려요.<br><b>작업장이 ${lvGa(RECIPES.find((r) => r.id === 'woodSword').lv)}</b> 되면 작업대에서 <b>목검·활·지팡이·단검</b> 가운데 하나를 만들면 그 직업이 돼요. ⚠️ 한 번 고르면 바꿀 수 없으니 천천히 골라요!<br>자세한 것은 <b>J</b> 퀘스트 창의 <b>🌟 전직 퀘스트</b>에서 봐요.`];
   if (lock === 'j2') return [`🌟 Lv ${JOB2_LEVEL} 2차 전직을 먼저!`, `메인 퀘스트 <b>${name}</b>은 <b>2차 전직</b>을 마쳐야 열려요.<br><b>J</b> 퀘스트 창의 <b>🌟 2차 전직 퀘스트</b>에서 갈 길을 골라 단계를 하나씩 마쳐요.`];
-  return [`🔒 ${name}은 Lv ${s.lv}에 열려요`, `${huntAt(c.lv)}에서 내 레벨과 비슷한 몬스터를 사냥해 <b>Lv ${s.lv}</b>까지 올라가요. (지금 Lv ${c.lv})<br>`
+  return [`🔒 ${name}은 Lv ${s.lv}에 열려요`, `${huntAt(c.lv, forestOpen(c.dc))}에서 내 레벨과 비슷한 몬스터를 사냥해 <b>Lv ${s.lv}</b>까지 올라가요. (지금 Lv ${c.lv})<br>`
     + `${s.need === 'job' ? `⚠️ 이 장은 <b>Lv ${JOB_LEVEL} 전직</b>도 마쳐야 열려요.<br>` : s.need === 'j2' ? `⚠️ 이 장은 <b>Lv ${JOB2_LEVEL} 2차 전직</b>도 마쳐야 열려요.<br>` : ''}`
     + '기다리는 동안 <b>J</b> 퀘스트 창의 💥 스킬 퀘스트 · 📅 일일 퀘스트도 해 봐요!'];
 }
@@ -380,9 +385,10 @@ function cardOf(tutStep, mq, c) {
       top: `${dots}<div class="tut-label">🗺️ 메인 퀘스트 <span>${s.ch + 1} / ${MAIN.length}장</span><em>다음 장 준비 중</em></div>`, head, text };
   }
   const st = MAIN_FLAT[mq];
-  return { key: `m${mq}`, rank: 101 + mq * 2, ack: st.ack ? st : null,
+  const blk = st.done(c) ? '' : st.blocked?.(c) ?? ''; // 건물이 덜 지어져 지금은 못 하는 까닭: 카드에 보여 주고 '나중에 할래요'로 넘길 수 있다
+  return { key: `m${mq}${blk ? 'b' : ''}`, rank: 101 + mq * 2, ack: st.ack ? st : blk ? { ack: `blk_${mq}`, ackText: '나중에 할래요' } : null,
     top: `${dots}<div class="tut-label">🗺️ 메인 퀘스트 ${s.ch + 1}장 · ${ch.icon} ${ch.title} <span>${st.i + 1} / ${ch.steps.length}</span><em>끝내면 경험치 +${s.xp}</em></div>`,
-    head: `${st.icon} ${st.title}`, text: st.text };
+    head: `${st.icon} ${st.title}`, text: st.text + (blk ? `<br>🔨 ${blk}` : '') };
 }
 // 화면 위 가운데 '지금 할 일' 카드: 튜토리얼 → 다 마치면 메인 퀘스트 (잠긴 장이면 무엇을 하며 기다릴지)
 // guide(): 길 안내가 이 카드(튜토리얼·메인 퀘스트)를 가리키고 있나 · onGuide(): 길 안내 켜기/끄기 단추를 눌렀다
