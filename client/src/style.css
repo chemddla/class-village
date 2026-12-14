@@ -903,3 +903,27 @@ body:has(#burger-game:not(.hidden)) #toast { z-index: 60; } /* 주방 화면 위
 /* 내 정보: 간단히 ↔ 세부정보 단추 */
 #info-panel .info-more { display: block; width: 100%; margin: 10px 0 0; padding: 6px 0; border: 0; border-radius: 10px; background: #f3e7d2; color: #7a5a2e; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
 #info-panel .info-more:hover { background: #ecdcc0; }
+
+/* 1차 전직 직업 고르기 창 (client/src/job-pick.js): 어두운 밤하늘에 금테 세로 카드 넷 */
+#job-pick { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(8, 6, 20, 0.72); }
+#job-pick .jp-frame { position: relative; width: min(820px, calc(100% - 20px)); max-height: calc(100% - 20px); overflow: auto; padding: 14px 16px 16px; border-radius: 14px;
+  background: radial-gradient(ellipse at 50% 120%, #4b2f7a 0%, #1a1530 55%, #0d0b1a 100%); border: 1px solid #b8964e; box-shadow: 0 0 40px rgba(120, 90, 220, 0.45); color: #f3e9d2; }
+#job-pick .jp-head { margin: 0 0 12px; text-align: center; font-size: 13px; color: #e8cf8f; letter-spacing: 0.5px; }
+#job-pick .jp-close { position: absolute; top: 8px; right: 10px; border: 0; background: none; color: #e8cf8f; font-size: 18px; cursor: pointer; }
+#job-pick .jp-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+#job-pick .jp-card { position: relative; display: flex; flex-direction: column; align-items: center; padding: 10px 6px 0; overflow: hidden; cursor: pointer; font: inherit; color: inherit;
+  aspect-ratio: 3 / 5; border-radius: 6px; border: 2px solid #8a6d35; outline: 1px solid #3a2c14; outline-offset: -5px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--jc) 35%, #120f22) 0%, #15112a 60%, #0d0a18 100%); transition: transform 0.15s, filter 0.15s, box-shadow 0.15s; }
+#job-pick .jp-card:hover, #job-pick .jp-card.on { transform: translateY(-3px); border-color: #f2d27a; box-shadow: 0 0 18px var(--jc), inset 0 0 22px color-mix(in srgb, var(--jc) 40%, transparent); }
+#job-pick .jp-cards.picking .jp-card:not(.on) { filter: grayscale(0.85) brightness(0.55); }
+#job-pick .jp-emblem { font-size: 22px; color: #bfe6ff; text-shadow: 0 0 10px #7fc8ff, 0 0 20px #4f8fff; line-height: 1; }
+#job-pick .jp-name { margin-top: 4px; font-size: 17px; color: #fff; text-shadow: 0 0 8px var(--jc), 0 2px 0 #000; }
+#job-pick .jp-en { font-size: 11px; color: #e8cf8f; font-style: normal; }
+#job-pick .jp-wp { font-size: 11px; color: #d8d0ff; }
+#job-pick .jp-card img { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 78%; object-fit: cover; object-position: top; pointer-events: none;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--jc) 70%, transparent)); }
+#job-pick .jp-detail { margin-top: 12px; padding: 10px 12px; min-height: 48px; border-radius: 8px; background: rgba(0, 0, 0, 0.35); border: 1px solid #5a4825; font-size: 13px; text-align: center; }
+#job-pick .jp-detail p { margin: 2px 0; }
+#job-pick .jp-warn { color: #ffd98a; font-size: 12px; }
+#job-pick .jp-go { margin-top: 8px; padding: 8px 18px; border: 1px solid #f2d27a; border-radius: 8px; background: linear-gradient(#b8862e, #7a5418); color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
+@media (max-width: 560px) { #job-pick .jp-cards { grid-template-columns: repeat(2, 1fr); } }
