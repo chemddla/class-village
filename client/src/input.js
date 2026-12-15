@@ -61,9 +61,15 @@ export const keyLabel = (action) => { const c = Object.keys(binds).find((k) => b
 // 글 속의 기본 키 글자를 지금 키로 바꾼다 ("X를 눌러" → "H를 눌러"). 키로 읽히는 자리만: 뒤에 를·을·로·키·")"·"!" 가 붙거나
 // "(I)" 처럼 괄호 안, 버튼 글 맨 앞 ("X 잡기"). "X 자로" · "100 C" · "돈(C)" 같은 것은 그대로
 const KEY_TOK = '(Space|[CTGXIBPZVQWERASDFKJMUOLN])';
-const KEY_RE = new RegExp(`(?<![A-Za-z0-9_])(?<!돈\\()(?<!\\d )${KEY_TOK}(?![A-Za-z0-9_])(?=를|을|로|으로| 키| 퀘스트 창| 칸이|\\)|!)|^${KEY_TOK}(?= (?!자)[가-힣])`, 'g');
+const KEY_RE = new RegExp(`(?<![A-Za-z0-9_])(?<!돈\\()(?<!\\d )${KEY_TOK}(?![A-Za-z0-9_])(?:(를|을|으로|로)|(?= 키| 퀘스트 창| 칸이|\\)|!))|^${KEY_TOK}(?= (?!자)[가-힣])`, 'g');
 export const nowKey = (tok) => { const a = DEFAULT_KEYS[tok === 'Space' ? tok : `Key${tok}`]; return a ? keyLabel(a) ?? '키 없음' : tok; };
-export const keyText = (s) => s.replace(KEY_RE, (m, a, b) => nowKey(a ?? b));
+// 키 이름을 읽은 소리의 받침에 맞춘 조사 (엘·알·일·칠·팔은 ㄹ 받침이라 '을'·'로', 엠·엔·홈 같은 받침은 '을'·'으로')
+const BATCHIM = { L: 'ㄹ', R: 'ㄹ', 1: 'ㄹ', 7: 'ㄹ', 8: 'ㄹ', '=': 'ㄹ', M: 1, N: 1, 0: 1, 3: 1, 6: 1, '`': 1, ';': 1, Home: 1, PgUp: 1, PgDn: 1, '키 없음': 1 };
+export const josa = (label, p) => {
+  const b = BATCHIM[label];
+  return p === '를' || p === '을' ? (b ? '을' : '를') : b && b !== 'ㄹ' ? '으로' : '로';
+};
+export const keyText = (s) => s.replace(KEY_RE, (m, a, p, b) => { const k = nowKey(a ?? b); return p ? k + josa(k, p) : k; });
 export const isKeyTok = (s) => new RegExp(`^${KEY_TOK}$`).test(s);
 // 감정 표현은 Ctrl 을 누른 채 숫자를 눌러야 나온다 (숫자만 누르면 아무 일 없음)
 const isEmote = (name) => name.startsWith('emote');

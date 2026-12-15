@@ -1,7 +1,7 @@
 // 키 설정 창: 자판 그림 위에 행동 아이콘을 끌어다 놓아 단축키를 바꾼다 (이 컴퓨터에 저장, input.js)
 // 끌기: 아래 행동 → 키 (놓기) · 키 → 다른 키 (옮기기) · 키 → 아래 행동 칸 (빼기)
 // 누르기 (태블릿·끌기 어려울 때): 행동이나 키를 눌러 집고 → 키를 눌러 놓기 · 행동 칸을 누르면 내려놓기
-import { BIND_ACTIONS, getBinds, setBind, resetBinds, onBindsChange, codeLabel, keyText, isKeyTok, nowKey } from './input.js';
+import { BIND_ACTIONS, getBinds, setBind, resetBinds, onBindsChange, codeLabel, keyText, isKeyTok, nowKey, josa } from './input.js';
 
 const R = (s) => s.split(' ').map((c) => (/^\d$/.test(c) ? `Digit${c}` : /^[A-Z]$/.test(c) ? `Key${c}` : c));
 const ROWS = [
@@ -90,8 +90,14 @@ export function createKeyset(panel) {
 // 알림·창 글 속의 기본 키 글자 ("X를 눌러", "<b>T</b> 키", "(I)")를 지금 키로 바꿔 보인다: 그 안에 글이 새로 그려질 때마다
 const fixText = (t) => {
   const v = t.data;
-  const w = isKeyTok(v.trim()) && /^(B|KBD|SMALL|BUTTON)$/.test(t.parentNode?.nodeName) ? v.replace(v.trim(), nowKey(v.trim())) : keyText(v);
-  if (w !== v) t.data = w;
+  const whole = isKeyTok(v.trim()) && /^(B|KBD|SMALL|BUTTON)$/.test(t.parentNode?.nodeName); // <b>X</b> 처럼 키 글자만 든 칸
+  const w = whole ? v.replace(v.trim(), nowKey(v.trim())) : keyText(v);
+  if (w === v) return;
+  t.data = w;
+  // '<b>X</b>를' 처럼 조사가 다음 글 조각에 있으면 그것도 새 키에 맞춘다
+  const next = whole && t.parentNode.nextSibling;
+  const m = next?.nodeType === 3 && next.data.match(/^(를|을|으로|로)/);
+  if (m) next.data = josa(w.trim(), m[1]) + next.data.slice(m[1].length);
 };
 const fixTree = (n) => {
   if (n.nodeType === 3) { fixText(n); return; }
