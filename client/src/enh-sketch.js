@@ -20,7 +20,7 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 
 const LEVELS = [0, 3, 5, 7, 9, 10];
-const WEAPONS = [['woodSword', false, '목검'], ['woodSword', true, '곰발톱 검'], ['bow', false, '나무 활'], ['staff', false, '나무 지팡이'], ['dagger', false, '단검']];
+const WEAPONS = [['woodSword', false, '나무 한손검'], ['woodSword', true, '곰발톱 한손검'], ['bow', false, '나무 활'], ['staff', false, '나무 지팡이'], ['dagger', false, '나무 단검']];
 // 밑에 2차 전직 무기 (두 손 무기는 한 손 것만: 시안에선 무기 모양만 본다)
 for (const j of Object.values(JOB2)) if (j.tool) WEAPONS.push([j.tool, false, `${j.toolName ?? j.weapon} (${j.name})`]);
 const GX = 0.7;

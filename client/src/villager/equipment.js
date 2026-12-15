@@ -1022,7 +1022,7 @@ export const EQUIPMENT = {
   slingshot: { label: '새총', right: slingshot, carry: [-0.5, 0] },
   net: { label: '잠자리채', right: bugNet, left: bugCase, carry: [-1.0, 0] }, // 오른손 잠자리채 + 왼손 채집통
   swordShield: { label: '검 + 방패', right: sword, left: shield, carry: [-0.5, 0] },
-  woodSword: { label: '목검', right: woodSword, carry: [-0.5, 0] },
+  woodSword: { label: '나무 한손검', right: woodSword, carry: [-0.5, 0] },
   // 기사 2차 무기: 오른손 목검 + 왼손 나무 방패. as: 목검 동작을 그대로 쓴다 (목검 동작이 목검으로 바꿔 쥐지 않게, villager.js setAction)
   knightSword: { label: '나무 검방패', right: woodSword, left: woodShield, carry: [-0.5, 0], carryL: [0, 0.79, 0], as: 'woodSword',
     // guardL: 들고 다닐 때 왼팔 관절을 이 값으로 (관절.축 → 각도). 팔을 몸에서 조금 떼고 팔꿈치를 꺾어 방패를 몸 왼쪽 앞에 자연스럽게 든다
@@ -1031,18 +1031,18 @@ export const EQUIPMENT = {
     // guardAtk: 기본 공격(swordSlash…) 동안 왼팔: 어깨를 옆으로 더 벌려 방패를 몸 왼쪽 옆으로 치워 검이 방패를 지나가지 않게 (목검 공격은 왼팔을 가슴 앞으로 끌어온다)
     guardAtk: { 'shoulderL.rx': -0.16, 'shoulderL.ry': 0, 'shoulderL.rz': 1.3, 'elbowL.rx': -1.2, 'handL.rx': 0, 'handL.ry': 0, 'handL.rz': 0 } },
   twinSword: { label: '나무 쌍검', right: woodSword, left: woodSword, carry: [-0.5, -0.5], softReach: 0.85 }, // softReach: 휘두른 끝에 팔이 다 펴져 멈췄다가 접힐 때 팔꿈치가 한 장면 만에 튕겼다 // 쌍검사(2차 전직): 지금은 목검을 양손에 하나씩 (새 모양은 나중에)
-  dagger: { label: '단검', right: dagger, carry: [0.5, 0] },
+  dagger: { label: '나무 단검', right: dagger, carry: [0.5, 0] },
   woodKnife: { label: '나무 나이프', right: woodKnife, carry: [0, 0] }, // 암살자 2차 무기 (설계 중): 사시미칼처럼 바로 쥔다
   windDagger: { label: '나무 단도', right: windDagger, carry: [0.5, 0], as: 'dagger' }, // 로그 2차 무기: 단검처럼 역수로 쥐고 단검 동작을 그대로 쓴다 // 역수: 날이 아래팔을 따라 뒤 위로 눕는다
     // 닌자 2차 무기: 오른손 손가락 사이에 나무 표창 · 허리 뒤에 짧은 단도 (표창과 단도가 한 벌) · 달리기는 닌자 뛰기(acts)
   shuriken: { label: '나무 표창', right: shuriken, back: () => waistKnife(), carry: [0, 0], acts: { run: 'ninjaRun' } },
   ninjaSet: { label: '나무 표창 + 나무 단도', right: shuriken, left: windDagger, back: () => waistKnife(true), carry: [0, 0] }, // 닌자 대시·내리꽂기: 허리의 단도를 왼손으로 뽑아 쥔다 (ninja-actions.js leftHanded)
   // 활은 시위가 팔 뒤쪽(몸 뒤 안쪽)으로 가게 세워 든다 (carryL: 왼손 소켓 회전을 직접 정함)
-  bow: { label: '활', left: bow, back: quiver, carry: [0, 0], carryL: [-0.75, 0.75, 0.2] },
+  bow: { label: '나무 활', left: bow, back: quiver, carry: [0, 0], carryL: [-0.75, 0.75, 0.2] },
   crossbow: { label: '나무 석궁', right: crossbow, back: boltQuiver, carry: [0, 0], twoHand: CROSS_GRIP, guard: CROSS_GUARD, shoulderIn: 0 }, // 석궁수(2차 전직): 두 손으로 허리 앞에 들고 다닌다 (guard)
   huntBow: { label: '나무 사냥활', left: huntBow, back: quiver, belt: huntKit, carry: [0, 0], carryL: [-0.75, 0.75, 0.2], as: 'bow' }, // 사냥꾼(2차 전직): 활 동작 그대로 · 허리 오른쪽에 키트
   longBow: { label: '나무 장궁', left: longBow, back: quiver, carry: [0, 0], carryL: [-0.75, 0.75, 0.2], as: 'bow' }, // 궁사(2차 전직): 활 동작을 그대로 (as)
-  staff: { label: '마법 지팡이', right: staff, carry: [-0.3, 0] }, // 끝이 앞을 향하게 (살짝 위로)
+  staff: { label: '나무 지팡이', right: staff, carry: [-0.3, 0] }, // 끝이 앞을 향하게 (살짝 위로)
   // 나무 마법책(빙결술사): 왼손에 펼쳐 든다. armL: 거의 모든 동작에서 왼팔을 이 자세로 덮어써 책을 가슴 앞에 받친 채 (지팡이 동작은 오른손으로)
   frostBook: { label: '나무 마법책', left: frostBook, carry: [0, 0], as: 'staff', acts: { staffBolt: 'bookBolt', staffCharge: 'bookCharge', staffFire: 'bookFire', staffBig: 'bookBig' }, armL: { 'shoulderL.rx': -0.42, 'shoulderL.ry': 0, 'shoulderL.rz': 0.32, 'elbowL.rx': -1.0, 'handL.rx': -0.65 } }, // 왼팔을 앞으로 내밀어 책이 가슴에 묻히지 않게 · 손목은 젖혀 손바닥이 위로 책을 받치게
   // 나무 팔찌(전격술사): 두 손목에 하나씩 (소켓에 붙지만 매 장면 손목 위 아래팔로 옮긴다: stormband.js placeBand). 손이 비어 마법 동작은 나무 마법책의 빈 오른손 동작을 그대로

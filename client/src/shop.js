@@ -409,7 +409,7 @@ function mainLockText(step, c) {
   const ch = MAIN[s.ch];
   const name = `${s.ch + 1}장 「${ch.title}」`;
   const lock = mainLock(step, c);
-  if (lock === 'job') return [`Lv ${JOB_LEVEL} 전직을 먼저!`, `메인 퀘스트 <b>${name}</b>은 <b>전직</b>을 마쳐야 열려요.<br><b>작업장이 ${lvGa(RECIPES.find((r) => r.id === 'woodSword').lv)}</b> 되면 작업대에서 <b>목검·활·지팡이·단검</b> 중 하나를 만들어요. 만든 무기의 직업이 돼요.<br>한 번 고르면 못 바꾸니 천천히 골라요!<br>자세한 것은 <b>J</b> 퀘스트 창의 <b>전직 퀘스트</b>에서 봐요.`];
+  if (lock === 'job') return [`Lv ${JOB_LEVEL} 전직을 먼저!`, `메인 퀘스트 <b>${name}</b>은 <b>전직</b>을 마쳐야 열려요.<br><b>작업장이 ${lvGa(RECIPES.find((r) => r.id === 'woodSword').lv)}</b> 되면 작업대에서 <b>나무 한손검·활·지팡이·단검</b> 중 하나를 만들어요. 만든 무기의 직업이 돼요.<br>한 번 고르면 못 바꾸니 천천히 골라요!<br>자세한 것은 <b>J</b> 퀘스트 창의 <b>전직 퀘스트</b>에서 봐요.`];
   if (lock === 'j2') return [`Lv ${JOB2_LEVEL} 2차 전직을 먼저!`, `메인 퀘스트 <b>${name}</b>은 <b>2차 전직</b>을 마쳐야 열려요.<br><b>J</b> 퀘스트 창의 <b>2차 전직 퀘스트</b>에서 갈 길을 골라 단계를 하나씩 마쳐요.`];
   return [`${name}은 Lv ${s.lv}에 열려요`, `${huntAt(c.lv, forestOpen(c.dc))}에서 내 레벨과 비슷한 몬스터를 사냥해 <b>Lv ${s.lv}</b>까지 올라가요. (지금 Lv ${c.lv})<br>`
     + `${s.need === 'job' ? `이 장은 <b>Lv ${JOB_LEVEL} 전직</b>도 마쳐야 열려요.<br>` : s.need === 'j2' ? `이 장은 <b>Lv ${JOB2_LEVEL} 2차 전직</b>도 마쳐야 열려요.<br>` : ''}`

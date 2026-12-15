@@ -134,13 +134,13 @@ const LIFE_ACTIONS = { gather: '채집', treeShake: '나무 흔들기', pocket: 
 const COMBAT_ACTIONS = {
   slash1: '기본 베기', slash2: '연속 횡베기', smash: '강공격 내려찍기', guard: '방어', bowShot: '활 쏘기',
   castSpell: '마법 시전', hit: '피격', faint: '기절',
-  swordSlash1: '목검 1타 · 대각선 베기', swordSlash2: '목검 2타 · 가로 되베기', swordSlash3: '목검 3타 · 찌르기', swordAir: '목검 점프 공격', swordSlam: '목검 내려베기(더블 점프)', swordDash: '목검 대시 공격',
+  swordSlash1: '한손검 1타 · 대각선 베기', swordSlash2: '한손검 2타 · 가로 되베기', swordSlash3: '한손검 3타 · 찌르기', swordAir: '한손검 점프 공격', swordSlam: '한손검 내려베기(더블 점프)', swordDash: '한손검 대시 공격',
   daggerStab1: '단검 1타 · 가로 베기', daggerStab2: '단검 2타 · 되베기', daggerStab3: '단검 3타 · 내려찍기', daggerStab5: '단검 4타 · 올려 베기',
   daggerAir: '단검 점프 베기', daggerAir2: '단검 점프 2타', daggerSlam: '단검 내려가며 베기(더블 점프)', daggerDash: '단검 대시 베기', daggerDash2: '단검 대시 2타',
   // 몽둥이 휘두르기 시안 (비교용)
   clubSmash: '몽둥이 A · 대각선(1타)', clubSmash2: '몽둥이 2타', clubSmash3: '몽둥이 3타(야구 스윙)', clubSmash4: '몽둥이 4타(이어 치는 1타)', clubAir: '몽둥이 공중 공격', clubSlam: '몽둥이 내리찍기(더블 점프)', clubDash: '몽둥이 대시 공격', clubOverhead: '몽둥이 B · 내려찍기', clubSide: '몽둥이 C · 옆으로', clubUpper: '몽둥이 D · 올려치기',
   // 스킬
-  clubStrike: '강타 · 몽둥이', swordStrike: '강베기 · 목검', daggerStrike: '올려베기 · 단검', bowStrike: '관통 화살 · 기 모으기', bowStrikeShot: '관통 화살 · 쏘기', staffMeditate: '명상 · 지팡이 기 모으기(마나 채우기)',
+  clubStrike: '강타 · 몽둥이', swordStrike: '강베기 · 한손검', daggerStrike: '올려베기 · 단검', bowStrike: '관통 화살 · 기 모으기', bowStrikeShot: '관통 화살 · 쏘기', staffMeditate: '명상 · 지팡이 기 모으기(마나 채우기)',
 };
 // 타격 시점 콜백을 눈으로 확인할 수 있도록 잠깐 띄우는 문구
 const HIT_TEXT = {
@@ -212,7 +212,7 @@ button($('combat-action'), {
   isOn: () => false,
 });
 button($('combat-action'), {
-  label: '목검 연속(1→2→3→1타)',
+  label: '한손검 연속(1→2→3→1타)',
   onClick: () => {
     villager.setAction('swordSlash1', onHit);
     [['swordSlash2', 384], ['swordSlash3', 719], ['swordSlash4', 1277]].forEach(([a, ms]) => setTimeout(() => villager.setAction(a, onHit), ms));

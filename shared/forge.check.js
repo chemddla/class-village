@@ -17,8 +17,8 @@ assert.deepEqual(enhOf(enhText({ club: 10 })), { club: 10 });
 assert.equal(enhAtk('woodSword', [], 3), 3);
 assert.equal(enhAtk('woodSword', ['woodSword'], 3), 6);
 assert.equal(enhAtk('axe', [], 3), 0, '생활 도구는 강화 몫 없음');
-assert.equal(enhName('woodSword', ['woodSword']), '곰발톱 검');
-assert.equal(enhName('woodSword'), '목검');
+assert.equal(enhName('woodSword', ['woodSword']), '곰발톱 한손검');
+assert.equal(enhName('woodSword'), '나무 한손검');
 assert.equal(enhName('bearMail'), '곰털 갑옷');
 
 // 방어구: 몸 갑옷 +5 = 방어력 50% · 체력 5%×5

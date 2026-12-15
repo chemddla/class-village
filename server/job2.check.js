@@ -500,3 +500,13 @@ for (const [k, J] of Object.entries(JOB2)) {
   assert.equal(J.toolName ?? J.weapon, J.weapon, `${k}: toolName 과 weapon 이 같다`);
 }
 console.log('job2 무기 이름: ok');
+// 1차 무기도: 작업대 이름 = '나무 ' + 종류 · 곰 무기 = '곰발톱 ' + 종류
+{
+  const { WEAPON_KIND, STONE_UP } = await import('../shared/world.js');
+  const { RECIPES } = await import('../shared/shop.js');
+  for (const [w, kind] of Object.entries(WEAPON_KIND)) {
+    assert.equal(RECIPES.find((r) => r.tool === w)?.name, `나무 ${kind}`, `${w}: 작업대 이름`);
+    if (STONE_UP[w]) assert.equal(STONE_UP[w].name, `곰발톱 ${kind}`, `${w}: 곰 무기 이름`);
+  }
+  console.log('1차 무기 이름: ok');
+}

@@ -71,18 +71,18 @@ export const RECIPES = [
   { id: 'rod', tool: 'rod', name: '나무 낚싯대', lv: 4, price: 50, cost: { birch: 3, spring: 2 }, note: '물고기를 낚아요. 볼펜 용수철로 줄 감개를 달아요' },
   // 직업 무기 = 전직 퀘스트 (Lv10): 만들면 그 직업으로 전직한다. 부산물은 Lv8~12 들판 몬스터 것으로 마흔 마리쯤 잡아야 모인다 (부산물 확률 20%: 8개에 평균 40마리)
 // 직업 무기마다 들판 전용 재료가 든다: 목검·단검은 부싯돌, 활·지팡이는 단풍나무 목재
-  { id: 'woodSword', tool: 'woodSword', name: '목검', lv: 1, price: 150, cost: { oak: 12, hardwood: 4, flint: 8, eraser: 8 }, job: 'warrior', note: '만들면 전사가 돼요. 부싯돌은 들판의 푸른 바위에서 캐요. 지우개 조각은 반쪽이가 떨어뜨려요' },
+  { id: 'woodSword', tool: 'woodSword', name: '나무 한손검', lv: 1, price: 150, cost: { oak: 12, hardwood: 4, flint: 8, eraser: 8 }, job: 'warrior', note: '만들면 전사가 돼요. 부싯돌은 들판의 푸른 바위에서 캐요. 지우개 조각은 반쪽이가 떨어뜨려요' },
   { id: 'bow', tool: 'bow', name: '나무 활', lv: 1, price: 150, cost: { maple: 10, branch: 12, feather: 8, whisker: 6 }, job: 'archer', note: '만들면 궁수가 돼요. 단풍나무 목재는 들판의 빨간 단풍나무에서 나와요. 깃털은 구구, 털뭉치는 하악냥이 떨어뜨려요' },
   { id: 'staff', tool: 'staff', name: '나무 지팡이', lv: 1, price: 150, cost: { peachwood: 6, maple: 6, hardwood: 4, shinystone: 2, crayon: 8 }, job: 'mage', note: '만들면 마법사가 돼요. 단풍나무 목재는 들판의 빨간 단풍나무에서 나와요. 크레파스 가루는 끄레용이 떨어뜨려요' },
   { id: 'bolts', item: 'bolts', n: 10, needs: 'crossbow', name: '석궁 볼트 10개', lv: 3, price: 30, cost: { foak: 2 }, note: '석궁으로 쏘는 짧고 굵은 볼트예요. 볼트통에는 60개까지 들어가요' },
   { id: 'arrows', item: 'arrows', n: 10, needs: 'bow', name: '화살 10개', lv: 1, price: 10, cost: { branch: 3, feather: 1 }, note: '활로 쏘는 화살이에요. 화살통에는 30개까지 들어가요' },
-  { id: 'dagger', tool: 'dagger', name: '단검', lv: 1, price: 150, cost: { birch: 8, flint: 6, redstone: 4, lead: 8 }, job: 'thief', note: '만들면 도적이 돼요. 부싯돌은 들판의 푸른 바위에서 캐요. 연필심 조각은 몽당연필이 떨어뜨려요' },
+  { id: 'dagger', tool: 'dagger', name: '나무 단검', lv: 1, price: 150, cost: { birch: 8, flint: 6, redstone: 4, lead: 8 }, job: 'thief', note: '만들면 도적이 돼요. 부싯돌은 들판의 푸른 바위에서 캐요. 연필심 조각은 몽당연필이 떨어뜨려요' },
   // 돌 도구·돌 무기 (up: 돌로 바꾸는 종류, shared/world.js STONE_UP): 나무 것보다 한 단계 좋다. 학생 레벨 Lv10 에 돌 생활 도구, Lv20 에 제 직업의 곰 무기 (작업장 Lv3, 애기곰 털·발톱으로 · 곰 방어구와 같은 등급)
   // 돌 생활 도구는 나무 것이 없어도 바로 만든다 (만들면 그 도구를 갖게 된다). 돌 무기는 그 직업만 (forJob)
   { id: 'stoneAxe', up: 'axe', name: '돌 도끼', lv: 1, price: 100, cost: { oak: 6, darkstone: 8, flint: 4, fluff: 3 }, note: '나무 도끼보다 튼튼하고(100번), 좋은 목재가 더 잘 나와요. 부싯돌은 들판의 푸른 바위에서 캐요' },
   { id: 'stonePickaxe', up: 'pickaxe', name: '돌 곡괭이', lv: 1, price: 100, cost: { pine: 6, graystone: 8, flint: 4, fluff: 3 }, note: '나무 곡괭이보다 튼튼하고(100번), 반짝이는 돌이 두 배 잘 나와요' },
   { id: 'stoneShovel', up: 'shovel', name: '돌 삽', lv: 2, price: 100, cost: { birch: 6, redstone: 8, flint: 3, fluff: 3 }, note: '나무 삽보다 튼튼해요(100번). 밑동을 파면 좋은 목재가 더 잘 나와요' },
-  { id: 'stoneSword', up: 'woodSword', forJob: 'warrior', name: '곰발톱 검', lv: 3, price: 400, cost: { hardwood: 6, bearclaw: 2, bearfur: 4, eraser: 10 }, note: '목검 날에 애기곰의 발톱을 박고 곰털로 감았어요. 공격력이 +12 올라요' },
+  { id: 'stoneSword', up: 'woodSword', forJob: 'warrior', name: '곰발톱 한손검', lv: 3, price: 400, cost: { hardwood: 6, bearclaw: 2, bearfur: 4, eraser: 10 }, note: '한손검 날에 애기곰의 발톱을 박고 곰털로 감았어요. 공격력이 +12 올라요' },
   { id: 'stoneBow', up: 'bow', forJob: 'archer', name: '곰발톱 활', lv: 3, price: 400, cost: { maple: 10, bearclaw: 2, bearfur: 4, feather: 10 }, note: '활 끝에 곰발톱을 묶고 곰발톱 화살촉을 써요. 공격력이 +12 올라요' },
   { id: 'stoneStaff', up: 'staff', forJob: 'mage', name: '곰발톱 지팡이', lv: 3, price: 400, cost: { peachwood: 8, bearclaw: 2, bearfur: 4, crayon: 10 }, note: '지팡이 끝을 곰발톱으로 감싸고 곰털로 묶었어요. 공격력이 +12 올라요' },
   { id: 'stoneDagger', up: 'dagger', forJob: 'thief', name: '곰발톱 단검', lv: 3, price: 400, cost: { birch: 8, bearclaw: 2, bearfur: 4, lead: 10 }, note: '단검 날에 애기곰의 발톱을 박았어요. 공격력이 +12 올라요' },

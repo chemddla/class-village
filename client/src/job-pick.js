@@ -6,10 +6,10 @@ import { Character } from './character.js';
 import { TOOLS, JOBS, JOB2, ANIM } from '../../shared/world.js';
 
 export const JOB_INFO = {
-  warrior: { icon: '🗡️', en: 'Warrior', weapon: '목검', obj: '목검을', color: '#ff7a4d', text: '앞에 서서 목검을 크게 휘둘러요. 방어력이 가장 높아 오래 버텨요.' },
-  archer: { icon: '🏹', en: 'Archer', weapon: '활', obj: '활을', color: '#6fd36b', text: '멀리서 활을 쏘아 쓰러뜨려요. 화살은 작업대에서 만들어요.' },
-  mage: { icon: '🪄', en: 'Mage', weapon: '지팡이', obj: '지팡이를', color: '#7aa8ff', text: '지팡이로 마법을 날려요. 몸은 약하지만 속성 공격이 가장 강해요.' },
-  thief: { icon: '🥷', en: 'Thief', weapon: '단검', obj: '단검을', color: '#c78bff', text: '단검으로 재빠르게 여러 번 찔러요. 급소를 노려 피해가 들쭉날쭉해요.' },
+  warrior: { icon: '🗡️', en: 'Warrior', weapon: '나무 한손검 (한손검)', obj: '나무 한손검을', color: '#ff7a4d', text: '앞에 서서 한손검을 크게 휘둘러요. 방어력이 가장 높아 오래 버텨요.' },
+  archer: { icon: '🏹', en: 'Archer', weapon: '나무 활 (활)', obj: '나무 활을', color: '#6fd36b', text: '멀리서 활을 쏘아 쓰러뜨려요. 화살은 작업대에서 만들어요.' },
+  mage: { icon: '🪄', en: 'Mage', weapon: '나무 지팡이 (지팡이)', obj: '나무 지팡이를', color: '#7aa8ff', text: '지팡이로 마법을 날려요. 몸은 약하지만 속성 공격이 가장 강해요.' },
+  thief: { icon: '🥷', en: 'Thief', weapon: '나무 단검 (단검)', obj: '나무 단검을', color: '#c78bff', text: '단검으로 재빠르게 여러 번 찔러요. 급소를 노려 피해가 들쭉날쭉해요.' },
 };
 const IDS = Object.keys(JOB_INFO);
 const JOB_POSE = { warrior: [ANIM.SLASH1, 0.25], archer: [ANIM.BOW_AIM, 0.6], mage: [ANIM.STAFF_CAST, 0.3], thief: [ANIM.DAGGER1, 0.2] }; // [동작, 몇 초째]

@@ -289,6 +289,9 @@ export const canWield = (tool, job, free = false, j2 = '') => free || tool === '
 export const WEAPON_BASE = { knightSword: 'woodSword', longBow: 'bow', flameStaff: 'staff', frostBook: 'staff', stormBand: 'staff', windDagger: 'dagger', huntBow: 'bow' }; // 장궁도 활 동작·화살 그대로 (사거리·세기만 JOB2.long) · 나무 스태프도 지팡이 동작·마법 볼 그대로 (파이어볼은 지팡이만: SKILLS.fireball.weapons)
 export const swingAs = (tool) => WEAPON_BASE[tool] ?? tool;
 // 무기마다 공격력에 쓰는 스텟 (그 밖의 도구는 힘)
+// 무기 종류 (이름 없이, 화면의 '공격력 (한손검)'·'한손검을 들고 있을 때' 같은 곳): 1차 무기 · 2차 무기는 JOB2.kind
+// 무기 이름은 재료 + 종류 (나무 한손검 · 곰발톱 한손검 · 나무 쌍검): 작업대 이름(shared/shop.js) · 장비 이름표(equipment.js label) · STONE_UP.name
+export const WEAPON_KIND = { club: '몽둥이', woodSword: '한손검', bow: '활', staff: '지팡이', dagger: '단검' };
 export const WEAPON_STAT = { club: 'str', woodSword: 'str', axe: 'str', bow: 'dex', staff: 'int', dagger: 'luk', knightSword: 'str' };
 // 무기마다 한 대 피해 배수: 빨리 휘두르는 무기는 낮게, 느린 무기는 높게 (초당 피해를 맞추려고)
 // 목표: 근접 직업 모험가의 100~110% · 궁수 80~90%(멀리서 안전) · 마법사 70~80%(멀리서 + 터지면 여럿)
@@ -767,7 +770,7 @@ export const JOB2 = {
   // 로그 (도적 2차): 단도는 단검 동작·연속 베기를 그대로 쓰고(WEAPON_BASE) 더 빠르게 벤다
   //   swing 단도로 단검 베기를 하는 빠르기 · 특성 질풍: move 걷는 빠르기 · aspd 베는 빠르기 (단도를 들었을 때)
   //   haste 가속: 몬스터를 맞힐 때마다 베는 빠르기가 step 씩, max 까지 오르고 gap 초 동안 못 맞히면 풀린다
-  rogue: { base: 'thief', name: '로그', icon: '🌪️', weapon: '나무 단도', kind: '단도', hold: '한손 단검', look: '누구보다 빠르게 달리고, 쉴 새 없이 베는 사람',
+  rogue: { base: 'thief', name: '로그', icon: '🌪️', weapon: '나무 단도', kind: '단도', hold: '한손 단도', look: '누구보다 빠르게 달리고, 쉴 새 없이 베는 사람',
     tool: 'windDagger', toolName: '나무 단도', mult: 0.7, atk: 18, dura: 1000, ready: true, traitReady: true,
     swing: 1.3, move: 1.15, aspd: 1.15, haste: { step: 0.02, max: 0.2, gap: 2 },
     // 단도 5~8타 (기본 공격 4타에서 이어짐): power 한 번 맞힐 때 세기 배수 · hits 맞히는 횟수
@@ -2113,7 +2116,7 @@ export const STONE_UP = {
   shovel: { name: '돌 삽', lv: 10, dura: 100 },
   // 돌 무기 (2026-12-15 Lv15 +9 → Lv20 +12 · 내구도 600 → 800: 나무 직업 무기 500·600 보다 튼튼하게): 레벨 공격력에 더하는 몫이 2차 무기(Lv30 +18)와 같은 27% 쯤
   // 이름은 곰 무기 (곰 방어구와 맞춤, 재료도 애기곰 털·발톱). 저장 키(Player.up)는 돌 도구와 같은 칸을 그대로 쓴다
-  woodSword: { dura: 800, name: '곰발톱 검', lv: 20, atk: 12 },
+  woodSword: { dura: 800, name: '곰발톱 한손검', lv: 20, atk: 12 },
   bow: { dura: 800, name: '곰발톱 활', lv: 20, atk: 12 },
   staff: { dura: 800, name: '곰발톱 지팡이', lv: 20, atk: 12 },
   dagger: { dura: 800, name: '곰발톱 단검', lv: 20, atk: 12 },
