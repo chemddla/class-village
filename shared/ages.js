@@ -298,6 +298,18 @@ export function pickMat(bag, mat, n) {
   }
   return out;
 }
+// 재료 묶음 {재료: 개수} 를 mult 배만큼 가방에서 뺀다 (많이 가진 것부터) → 뺀 개수
+export function takeMats(bag, cost, mult = 1) {
+  let used = 0;
+  for (const [mat, k] of Object.entries(cost)) {
+    for (const [item, t] of pickMat(bag, mat, k * mult)) {
+      const left = (bag.get(item) ?? 0) - t;
+      if (left > 0) bag.set(item, left); else bag.delete(item);
+      used += t;
+    }
+  }
+  return used;
+}
 export const countMat = (bag, mat) => pickMat(bag, mat, Infinity).reduce((s, [, k]) => s + k, 0);
 export const signOf = (id) => plotSign(PLOTS.find((p) => p.id === id));
 

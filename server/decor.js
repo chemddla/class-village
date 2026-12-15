@@ -5,7 +5,7 @@
 //                buildNo: 못 만든 까닭 · village: 마을 상태 전체 (v.decor 가 들어 있다)
 import { fromCm, XP } from '../shared/world.js';
 import { SHOP_REACH, MONEY_MAX } from '../shared/shop.js';
-import { pickMat, buildLevel } from '../shared/ages.js';
+import { takeMats, buildLevel } from '../shared/ages.js';
 import { DECOR_BY_ID, DECOR_BENCH, cannotDecor, decorPrice, freeSpot } from '../shared/decor.js';
 import { checkQuest } from './shop.js';
 
@@ -28,14 +28,7 @@ export function setupDecor(room, v, share) {
     const spot = freeSpot(v.decor, kind);
     const cost = decorPrice(kind, shop);
     p.c = Math.max(0, Math.min(MONEY_MAX, (p.c ?? 0) - cost));
-    let used = 0;
-    for (const [mat, k] of Object.entries(DECOR_BY_ID[kind].cost)) {
-      for (const [item, t] of pickMat(p.bag, mat, k)) {
-        const left = (p.bag.get(item) ?? 0) - t;
-        if (left > 0) p.bag.set(item, left); else p.bag.delete(item);
-        used += t;
-      }
-    }
+    const used = takeMats(p.bag, DECOR_BY_ID[kind].cost);
     const name = p.name.slice(0, 12);
     v.decor[spot.id] = [kind, name];
     p.xp += used * DECOR_XP;

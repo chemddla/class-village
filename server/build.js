@@ -10,7 +10,7 @@
 import { fromCm, levelOf, MON_MAX_LV, XP } from '../shared/world.js';
 import { bagRoom, fullText } from '../shared/shop.js';
 import {
-  BUILDINGS, MATS, CRAFT_BY_ID, BUILD_REACH, cleanVillage, newVillage, siteStep, pickMat, signOf,
+  BUILDINGS, MATS, CRAFT_BY_ID, BUILD_REACH, cleanVillage, newVillage, siteStep, pickMat, takeMats, signOf,
   canBuild, builtAge, waitText, buildLevel, RANCH, ranchMax, ranchKinds, petKey, petOf, catchChance, inRanch,
   ranchSpot, RANCH_DROP, ranchDropK,
 } from '../shared/ages.js';
@@ -67,13 +67,8 @@ export function setupBuild(room, { all }) {
       if (!k) return no('돈(C)이 없어요. 모은 것을 상점에 팔면 돈이 생겨요');
       p.c -= k;
     } else {
-      const take = pickMat(p.bag, mat, Math.min(n, left));
-      k = take.reduce((s, [, t]) => s + t, 0);
+      k = takeMats(p.bag, { [mat]: Math.min(n, left) });
       if (!k) return no(`가방에 ${MATS[mat].name}이(가) 없어요. 먼저 모아 와요`);
-      for (const [item, t] of take) {
-        const have = (p.bag.get(item) ?? 0) - t;
-        if (have > 0) p.bag.set(item, have); else p.bag.delete(item);
-      }
     }
     const w = (v.work[id] ??= { s: 0, got: {} });
     w.got[mat] = (w.got[mat] ?? 0) + k;
@@ -115,10 +110,7 @@ export function setupBuild(room, { all }) {
     const room1 = bagRoom(p.bag, what, p.bl);
     const can = Math.min(n, room1, Math.floor(pickMat(p.bag, src, Infinity).reduce((s, [, t]) => s + t, 0) / per));
     if (can <= 0) return no(room1 <= 0 ? fullText(p.bag, what, CRAFT_BY_ID[what].name) : `${MATS[src].name} ${per}개가 있어야 ${CRAFT_BY_ID[what].name} 1개를 만들어요`);
-    for (const [item, t] of pickMat(p.bag, src, can * per)) {
-      const have = (p.bag.get(item) ?? 0) - t;
-      if (have > 0) p.bag.set(item, have); else p.bag.delete(item);
-    }
+    takeMats(p.bag, { [src]: can * per });
     p.bag.set(what, (p.bag.get(what) ?? 0) + can);
     client.send('crafted', [what, can]);
   });

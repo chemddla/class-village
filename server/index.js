@@ -431,14 +431,7 @@ class VillageRoom extends Room {
         const tz = t.z + Math.sin(a) * d;
         if (!isBlocked(tx, tz, 0.15)) { x = tx; z = tz; break; }
       }
-      const id = String(++this.dropId);
-      const d = new Drop();
-      d.x = toCm(x);
-      d.z = toCm(z);
-      d.f = f;
-      Object.assign(d, extra);
-      this.state.drops.set(id, d);
-      this.dropAt.set(id, Date.now() + DROP_LIFE * 1000);
+      Object.assign(this.state.drops.get(this.putDrop(x, z, f)), extra);
     };
     // 흔들기·찍기·캐기는 학생(client)도 고양이 NPC(server/cats.js)도 같은 길로: client 는 { userData, send } 만 쓰고, o 가 있으면 떨어진 것은 그 주인만 줍는다
     this.shakeBy = (client, p, i, o = '') => {
@@ -601,16 +594,8 @@ class VillageRoom extends Room {
         const tz = t.z + Math.cos(a) * d;
         if (!isBlocked(tx, tz, 0.15)) { x = tx; z = tz; break; }
       }
-      const id = String(++this.dropId);
-      const d = new Drop();
-      d.x = toCm(x);
-      d.z = toCm(z);
-      d.f = rollWood(i, Math.random, upList(p.up).includes('axe') ? STONE_WOOD_ODDS : WOOD_ODDS); // 돌 도끼는 좋은 목재가 더 잘 나온다
-      d.k = -1;
-      d.t = i >= 0 ? i + 1 : i;
-      d.o = o;
-      this.state.drops.set(id, d);
-      this.dropAt.set(id, now + DROP_LIFE * 1000);
+      const wood = rollWood(i, Math.random, upList(p.up).includes('axe') ? STONE_WOOD_ODDS : WOOD_ODDS); // 돌 도끼는 좋은 목재가 더 잘 나온다
+      Object.assign(this.state.drops.get(this.putDrop(x, z, wood)), { t: i >= 0 ? i + 1 : i, o });
       // 과일나무를 찍으면 흔들린 가지에서 과일도 하나 떨어진다 (남은 과일이 있을 때. 흔들기처럼 나중에 다시 열린다)
       const k = WORLD.fruitTrees.indexOf(i);
       if (k >= 0 && this.state.fruitLeft[k] > 0) {
@@ -624,15 +609,7 @@ class VillageRoom extends Room {
           const tz = t.z + Math.sin(a) * r;
           if (!isBlocked(tx, tz, 0.15) && Math.hypot(tx - x, tz - z) > 0.4) { fx = tx; fz = tz; break; }
         }
-        const fid = String(++this.dropId);
-        const f = new Drop();
-        f.x = toCm(fx);
-        f.z = toCm(fz);
-        f.f = fruitOf(k);
-        f.k = k;
-        f.o = o;
-        this.state.drops.set(fid, f);
-        this.dropAt.set(fid, now + DROP_LIFE * 1000);
+        this.state.drops.get(this.putDrop(fx, fz, fruitOf(k), k)).o = o;
         this.regrow.push({ k, at: now + FRUIT_REGROW * 1000 });
       }
     };
@@ -712,14 +689,7 @@ class VillageRoom extends Room {
         const pz = fromCm(p.z) - z;
         const L = Math.hypot(px, pz) || 1;
         const side = Math.random() < 0.5 ? 1 : -1;
-        const d = new Drop();
-        d.x = toCm(x + (px / L) * 0.15 + (pz / L) * 0.75 * side); // 구덩이 옆 (판 학생 발밑이 아니라)
-        d.z = toCm(z + (pz / L) * 0.15 - (px / L) * 0.75 * side);
-        d.f = fossil;
-        d.k = -1;
-        const id = String(++this.dropId);
-        this.state.drops.set(id, d);
-        this.dropAt.set(id, Date.now() + DROP_LIFE * 1000);
+        this.putDrop(x + (px / L) * 0.15 + (pz / L) * 0.75 * side, z + (pz / L) * 0.15 - (px / L) * 0.75 * side, fossil); // 구덩이 옆 (판 학생 발밑이 아니라)
       }
     });
     // ── 심은 꽃·과일나무 ── 학급마다 저장해 두어 서버를 껐다 켜도 이어서 자란다 (classes.storeGarden)
@@ -897,19 +867,12 @@ class VillageRoom extends Room {
         const tz = r.z + Math.cos(a) * d;
         if (!isBlocked(tx, tz, 0.15)) { x = tx; z = tz; break; }
       }
-      const dr = new Drop();
-      dr.x = toCm(x);
-      dr.z = toCm(z);
       // 찍을 때마다 하나: 금광석 · 철광석 (ORE_ODDS) → 반짝이는 돌 → 그 바위 돌멩이. 돌 곡괭이는 광석·반짝이는 돌이 더 잘 나온다
       const grade = upList(p.up).includes('pickaxe') ? 'stone' : 'wood';
       const roll = Math.random();
       const ore = ORE_ODDS[grade];
-      dr.f = roll < ore.goldore ? 'goldore' : roll < ore.goldore + ore.ironore ? 'ironore' : Math.random() < SHINY_ODDS[grade] ? 'shinystone' : rockStone(i).id;
-      dr.k = -1;
-      dr.o = o;
-      const id = String(++this.dropId);
-      this.state.drops.set(id, dr);
-      this.dropAt.set(id, now + DROP_LIFE * 1000);
+      const got = roll < ore.goldore ? 'goldore' : roll < ore.goldore + ore.ironore ? 'ironore' : Math.random() < SHINY_ODDS[grade] ? 'shinystone' : rockStone(i).id;
+      this.state.drops.get(this.putDrop(x, z, got)).o = o;
       if (hp > 0) { this.rockHp.set(i, hp); return; }
       // 깨짐: 바위가 사라지고, 한참 뒤 다시 생긴다
       this.rockHp.delete(i);
@@ -1002,14 +965,7 @@ class VillageRoom extends Room {
       let gx = at.x;
       let gz = at.z;
       for (let k = 0; k < 20 && isBlocked(gx, gz, 0.3); k++) { gx += (fromCm(p.x) - gx) * 0.15; gz += (fromCm(p.z) - gz) * 0.15; }
-      const d = new Drop();
-      d.x = toCm(gx);
-      d.z = toCm(gz);
-      d.f = giftId(b.g);
-      d.k = -1;
-      const did = String(++this.dropId);
-      this.state.drops.set(did, d);
-      this.dropAt.set(did, now + DROP_LIFE * 1000 * 3); // 선물은 오래 남겨 둔다
+      this.putDrop(gx, gz, giftId(b.g), -1, DROP_LIFE * 3); // 선물은 오래 남겨 둔다
       this.broadcast('pop', [String(id), toCm(at.x), toCm(at.y), toCm(at.z), client.sessionId]);
     });
 
@@ -1048,15 +1004,8 @@ class VillageRoom extends Room {
       }
       const n = p.bag.get(item) - count;
       if (n > 0) p.bag.set(item, n); else p.bag.delete(item);
-      const d = new Drop();
-      d.x = toCm(x);
-      d.z = toCm(z);
-      d.f = item;
-      d.k = -1;
-      if (count > 1) d.n = count;
-      const id = String(++this.dropId);
-      this.state.drops.set(id, d);
-      this.dropAt.set(id, now + DROP_LIFE * 1000);
+      const id = this.putDrop(x, z, item);
+      if (count > 1) this.state.drops.get(id).n = count;
       this.tossed.add(id);
     });
 

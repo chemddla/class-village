@@ -12,7 +12,7 @@
 import { fromCm, toCm, BAG_MAX, FURN_BENCH, HOUSE_LOTS, mergeLook, cleanLook, SALON_PRICE, SALON_PICK_PRICE, salonOrder } from '../shared/world.js';
 import { CLOTH_BY_ID, SLOTS, clothesDay, clothBuyable, isAcc, clothList, wearLook, origList, slotLook, wornId, ORIG } from '../shared/clothes.js';
 import { SHOP_REACH, MONEY_MAX, bagRoom, bagUsed, bagSlots, fullText, BAG_TIP } from '../shared/shop.js';
-import { pickMat, buildLevel } from '../shared/ages.js';
+import { takeMats, buildLevel } from '../shared/ages.js';
 import { cannotUpHouse, upHouse, houseUpPrice, HOUSE_UP, HOUSE_ITEMS, HOME_QUESTS, HOME_QUEST_XP, homeQuestsNew, CRAFT_MAX, cannotCraft, craftCost, craftPrice, cleanHome, lotOk, nearLot, putPart, takePart, putRoof, takeRoof, putTrim, putFurn, takeFurn, roomAt, roomBlocked, doors, cellAt, SALON_LOT, salonChairNear, CLOTHES_LOT, VISITS, visitOf, inFitting, nearFurn, accShopNear } from '../shared/house.js';
 import * as classes from './classes.js';
 import { checkQuest } from './shop.js';
@@ -74,12 +74,7 @@ export function setupHome(room) {
     if (bagRoom(p.bag, id, p.bl) < n) { client.send('shopNo', fullText(p.bag, id, HOUSE_ITEMS[id].name)); return; }
     const cost = craftPrice(id, shop) * n;
     p.c = Math.max(0, Math.min(MONEY_MAX, (p.c ?? 0) - cost));
-    for (const [mat, k] of Object.entries(craftCost(id))) {
-      for (const [item, t] of pickMat(p.bag, mat, k * n)) {
-        const left = (p.bag.get(item) ?? 0) - t;
-        if (left > 0) p.bag.set(item, left); else p.bag.delete(item);
-      }
-    }
+    takeMats(p.bag, craftCost(id), n);
     p.bag.set(id, (p.bag.get(id) ?? 0) + n);
     client.send('homeMade', [id, n, cost]);
   });
@@ -335,12 +330,7 @@ export function setupHome(room) {
     const why = cannotUpHouse(w.home, { bag: p.bag, lv: buildLevel(room.village, 'workshop'), shop, money: p.c ?? 0 });
     if (why) return no(why);
     p.c = Math.max(0, (p.c ?? 0) - houseUpPrice(w.home, shop));
-    for (const [mat, k] of Object.entries(HOUSE_UP[w.home.lv - 1].cost)) {
-      for (const [item, t] of pickMat(p.bag, mat, k)) {
-        const left = (p.bag.get(item) ?? 0) - t;
-        if (left > 0) p.bag.set(item, left); else p.bag.delete(item);
-      }
-    }
+    takeMats(p.bag, HOUSE_UP[w.home.lv - 1].cost);
     upHouse(w.home);
     room.broadcast('homeSync', [w.lot, room.homes.get(w.lot).name, w.home]);
     client.send('homeNo', `집 Lv${w.home.lv}! 집 안이 넓어졌어요`);

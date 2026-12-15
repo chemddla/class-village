@@ -5,7 +5,7 @@
 // 개인 창고는 room.who 의 학생 자리(ms)에 두고 학생 저장과 함께 저장된다 (server/index.js saveOf)
 import { fromCm } from '../shared/world.js';
 import { SHOP_REACH, MONEY_MAX, bagRoom, fullText, itemName } from '../shared/shop.js';
-import { pickMat, buildLevel } from '../shared/ages.js';
+import { takeMats, buildLevel } from '../shared/ages.js';
 import { DECOR_BENCH } from '../shared/decor.js';
 import { STORE, STORE_LV, cannotStoreUp, storePrice, storeRoom, storeSlots, cleanStore } from '../shared/store.js';
 
@@ -35,12 +35,7 @@ export function setupStore(room, v, share, save) {
     if (why) return no(why);
     const lv = v.store.lv + 1;
     p.c = Math.max(0, Math.min(MONEY_MAX, (p.c ?? 0) - storePrice(lv, shop)));
-    for (const [mat, k] of Object.entries(STORE_LV[lv - 1].cost)) {
-      for (const [item, t] of pickMat(p.bag, mat, k)) {
-        const left = (p.bag.get(item) ?? 0) - t;
-        if (left > 0) p.bag.set(item, left); else p.bag.delete(item);
-      }
-    }
+    takeMats(p.bag, STORE_LV[lv - 1].cost);
     v.store.lv = lv;
     room.broadcast('storeUp', [lv, p.name.slice(0, 12)]);
     share();

@@ -8,7 +8,7 @@ import { SMITHY_BENCH, SHOP_IN_COUNTER } from '../shared/house.js';
 import { fromCm, levelOf, SKILLS, SKILL_QUESTS, PASSIVE_LV, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, MAIN_STEPS, mainOpen, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, FORGE_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
 import { job2Complete, job2Finish } from './job2.js';
 import { SHOP_COUNTER, WORKBENCH, SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText } from '../shared/shop.js';
-import { pickMat, buildLevel } from '../shared/ages.js';
+import { pickMat, takeMats, buildLevel } from '../shared/ages.js';
 import { ARMOR_BY_ID, armorList, wornList, toggleWear, betterArmor } from '../shared/armor.js';
 import { enhOf, enhText, enhCost, cannotEnhance, enhRoll, enhKind } from '../shared/forge.js';
 
@@ -190,12 +190,7 @@ export function setupShop(room) {
   // 만들기·고치기 값 내기: 돈과 재료 묶음을 가방에서 뺀다
   const pay = (p, r, shop) => {
     p.c -= makePrice(r, shop);
-    for (const [m, n] of Object.entries(r.cost)) {
-      for (const [k, t] of pickMat(p.bag, m, n)) {
-        const left = (p.bag.get(k) ?? 0) - t;
-        if (left > 0) p.bag.set(k, left); else p.bag.delete(k);
-      }
-    }
+    takeMats(p.bag, r.cost);
   };
 
   // 제련대에서 닳은 도구 고치기: [도구 이름, 남은 횟수] → 닳은 만큼 재료·값을 내면 화면이 내구도를 새것으로 채운다

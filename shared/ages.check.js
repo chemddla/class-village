@@ -1,7 +1,7 @@
 // 마을 시대 규칙 자가 점검: node shared/ages.check.js
 import assert from 'node:assert/strict';
 import { PLOTS } from './world.js';
-import { AGES, MATS, BUILDINGS, WOOD_LEVELS, MAX_LEVEL, matOf, canBuild, buildLevel, standing, inBuilt, siteStep, BUILD_COIN, newVillage, cleanVillage, MAT_FROM, FOREST_FROM, BRIDGE_PLOTS, opensOf, stepNames, RANCH, ranchSpot, inRanch } from './ages.js';
+import { AGES, MATS, BUILDINGS, WOOD_LEVELS, MAX_LEVEL, matOf, canBuild, buildLevel, standing, inBuilt, siteStep, BUILD_COIN, newVillage, cleanVillage, MAT_FROM, FOREST_FROM, BRIDGE_PLOTS, opensOf, stepNames, RANCH, ranchSpot, inRanch, takeMats } from './ages.js';
 import { RECIPE_BY_ID, cannotMake } from './shop.js';
 
 // 건물 터마다 공사가 있고, 나무 시대 Lv1~5 · 돌 시대 Lv6~10 (레벨마다 열리는 것 하나씩, 다리는 Lv5 까지).
@@ -150,5 +150,13 @@ assert.equal(RANCH.length, MAX_LEVEL);
   assert.equal(cannotMake(RECIPE_BY_ID.club, { ...g, shop: 1, money: 30 }), '');
   assert.equal(cannotMake(RECIPE_BY_ID.axe, { ...c, smith: 1, shop: 1, money: 0 }), '', '도끼는 늘 공짜');
   assert.match(cannotMake(RECIPE_BY_ID.axe, c), /작업장이 Lv1/, '도끼도 작업장 Lv1 이 서야');
+}
+// 재료 빼기: 많이 가진 것부터, 다 쓴 칸은 지우고, 뺀 개수를 돌려준다
+{
+  const [a, b] = ['oak', 'pine'];
+  const bag = new Map([[a, 3], [b, 1]]);
+  assert.equal(takeMats(bag, { wood: 2 }, 2), 4);
+  assert.equal(bag.size, 0, '다 쓴 재료 칸이 남음');
+  assert.equal(takeMats(new Map([[a, 1]]), { wood: 5 }), 1, '가진 만큼만');
 }
 console.log('ages.check: ok');
