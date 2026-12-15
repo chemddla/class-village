@@ -1164,14 +1164,15 @@ function buildMeadow(group, { low = false } = {}) {
   }, { tall: 0, lo: puffGeometry(true) });
 
   // 장미: 낮은 잎 덤불(초록) + 크기가 다른 꽃송이 세 개 (흰색으로 그려 두고 인스턴스 색으로 물들임)
-  const roseBush = (() => { const parts = []; bushParts(parts, 'rose', 6, 0.075, 0.03, 0.055); return mergeGeometries(parts).scale(1.5, 1.5, 1.5); })();
+  const roseBush = (seg) => { const parts = []; bushParts(parts, 'rose', 6, 0.075, 0.03, 0.055, seg); return mergeGeometries(parts).scale(1.5, 1.5, 1.5); };
   const roseHeads = (lod) => { const parts = []; for (const [x, y, z, k] of BLOOMS) bloomParts(parts, 'rose', new THREE.Color(0xffffff), x, y, z, k, 0, lod); return mergeGeometries(parts).scale(1.5, 1.5, 1.5); };
   const roseMat = buryToon(0xffffff, { vertexColors: true }); // 눈이 쌓이면 덤불째 묻힌다
   const rTurn = roses.map(() => rand() * Math.PI * 2);
   const rPose = (i) => m.compose(p.set(roses[i].x, 0, roses[i].z), q.setFromEuler(e.set(0, rTurn[i], 0)), s.setScalar(roses[i].s));
   const roseColor = [0, ...WILD_ROSE_COLORS.map((c) => new THREE.Color(FLOWER_COLORS[c].color))];
   const bushMat = buryToon(0xffffff, { vertexColors: true }); // 잎은 인스턴스 색 없이 (꽃송이와 재질을 나눠 둔다)
-  instancedCells(group, roses, (n) => addOutline(new THREE.InstancedMesh(roseBush, bushMat, n), 0.012, { bury: true }), (mesh, j, i) => mesh.setMatrixAt(j, rPose(i)), { tall: 0 });
+  instancedCells(group, roses, (n) => addOutline(new THREE.InstancedMesh(roseBush(), bushMat, n), 0.012, { bury: true }), (mesh, j, i) => mesh.setMatrixAt(j, rPose(i)),
+    { tall: 0, lo: [roseBush([6, 4]), roseBush([5, 3])], near: 5, far: 30, cell: 15, eye: true }); // 잎 덤불도 꽃송이와 같은 거리로 성기게 (덤불 540 삼각형이 광장에 80포기)
   const roseAt = instancedCells(group, roses, (n) => addOutline(new THREE.InstancedMesh(roseHeads(1), roseMat, n), 0.012, { bury: true }), (mesh, j, i) => {
     mesh.setMatrixAt(j, rPose(i));
     mesh.setColorAt(j, roseColor[roses[i].c]);
@@ -2303,7 +2304,7 @@ function bloomParts(parts, species, base, x, y, z, k, turn = 0, lod = 0) {
     // 장미 (기본): 동그란 공 모양 봉오리를 둥근 꽃잎 두 겹이 꼭 끌어안고, 꼭대기에 짙은 소용돌이 (활짝 눕지 않아 연꽃과 다르다)
     const ring = (n, r, w, h, tilt, y, spin, dark) => {
       for (let i = 0; i < n; i++) {
-        put(new THREE.SphereGeometry(1, ...[[12, 8], [8, 5], [5, 3]][lod]).scale(w, h, w * 0.3).rotateX(tilt).translate(0, y, r).rotateY((i / n) * Math.PI * 2 + spin),
+        put(new THREE.SphereGeometry(1, ...[[12, 8], [8, 5], [4, 2]][lod]).scale(w, h, w * 0.3).rotateX(tilt).translate(0, y, r).rotateY((i / n) * Math.PI * 2 + spin),
           (c, X, Y) => c.copy(base).lerp(deep, dark).multiplyScalar(0.8 + Math.min(1, Y / 0.05) * 0.3));
       }
     };
@@ -2334,7 +2335,8 @@ function stalkPart(parts, x, y, z, r) {
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(x, y, z).normalize()));
   parts.push(tint(g, 0x5fa83c));
 }
-function bushParts(parts, species, n, r, y, size) {
+// seg: 장미·팬지 잎 공의 [가로, 세로] 칸 수 (먼 장미 덤불은 성기게)
+function bushParts(parts, species, n, r, y, size, seg = [9, 6]) {
   if (species === 'cosmos') { // 코스모스 잎: 실처럼 가는 잎이 밑동에서 사방으로
     for (let k = 0; k < 12; k++) stalkPart(parts, Math.cos(k * 2.4) * 0.06, 0.05 + (k % 3) * 0.02, Math.sin(k * 2.4) * 0.06, 0.004);
     return;
@@ -2346,7 +2348,7 @@ function bushParts(parts, species, n, r, y, size) {
         (c, X, Y) => c.multiplyScalar(0.8 + Y * 2.2)));
       continue;
     }
-    parts.push(tint(new THREE.SphereGeometry(size, 9, 6).scale(1.25, 0.42, 1).rotateZ(-0.3).translate(r, y, 0).rotateY(a), species === 'rose' ? 0x4f9a3a : FLOWER_LEAF, // 장미 잎은 짙은 초록
+    parts.push(tint(new THREE.SphereGeometry(size, ...seg).scale(1.25, 0.42, 1).rotateZ(-0.3).translate(r, y, 0).rotateY(a), species === 'rose' ? 0x4f9a3a : FLOWER_LEAF, // 장미 잎은 짙은 초록
       (c, X, Y, Z) => c.multiplyScalar(0.78 + 0.3 * Math.min(1, Math.hypot(X, Z) / (r + size)) + Y * 0.8))); // 안쪽은 짙고 잎끝·위쪽이 밝게
   }
 }

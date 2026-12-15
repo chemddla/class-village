@@ -85,6 +85,16 @@ export function cumulusGeometry(rand, { tall = 0.5 } = {}) {
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.deleteAttribute('uv');
+    // 다른 덩이 속에 세 꼭짓점이 다 묻힌 면은 빼기 (빛 없이 그려 속면도 다 그렸다: 구름이 광장 장면 삼각형의 15%).
+    // 묻힘: 그 덩이 반지름 0.9 안(울퉁불퉁 0.93 · 면이 둥근 겉보다 안으로 처지는 것까지 여유) + 밑면 FLOOR 위(그 아래는 납작하게 눌려 덩이가 줄었다). 공 안은 볼록해 면째 속에 든다
+    const buried = (i) => pos.getY(i) > FLOOR && balls.some(([cx, cy, cz, cr], j) => j !== bi && Math.hypot(pos.getX(i) - cx, pos.getY(i) - cy, pos.getZ(i) - cz) < cr * 0.9);
+    const keep = [];
+    for (let i = 0; i < pos.count; i += 3) if (!(buried(i) && buried(i + 1) && buried(i + 2))) keep.push(i, i + 1, i + 2); // 번호 없는 도형: 세 꼭짓점씩 한 면
+    for (const k of Object.keys(g.attributes)) {
+      const a = g.attributes[k], n = a.itemSize, out = new Float32Array(keep.length * n);
+      keep.forEach((v, t) => { for (let e = 0; e < n; e++) out[t * n + e] = a.array[v * n + e]; });
+      g.setAttribute(k, new THREE.BufferAttribute(out, n));
+    }
     return g;
   });
   return mergeGeometries(parts);
