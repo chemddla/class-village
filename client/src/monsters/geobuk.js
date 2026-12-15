@@ -1,4 +1,4 @@
-// 바위 거북: 안개 늪 안개 수렁(Lv34~)의 등딱지가 이끼 낀 바위인 거북. 울퉁불퉁 잿빛 바위 등, 그 위에 이끼·풀 한 포기, 짧고 굵은 네 다리
+// 바위 거북: 안개 늪 안개 수렁(Lv34~)의 등딱지가 이끼 낀 바위인 거북. 등딱지는 납작한 바위 판을 겹겹이 얹은 지붕(판 사이는 어두운 틈), 이끼 방석과 새싹 한 포기, 모래빛 배딱지, 올리브빛 머리·굵은 기둥 다리·발톱
 // 느릿느릿 쿵쿵. 특기: 머리·다리를 쏙 넣고 바위인 척 (가끔 실눈으로 빼꼼) · 공격: 쏙 숨은 채 앞으로 쿵 들이받기 (0.47초에 닿음)
 // 몸 묶음·얼굴·공통 동작은 forestkit.js
 import * as THREE from 'three';
@@ -14,65 +14,127 @@ export const GEOBUK_MOTIONS = {
 const TOP = 0.11;
 const MID = 0.035; // 몸 가운데 높이 (바위 구르기 때 여기를 축으로 구른다)
 const HALF = 0.063; // 등딱지 앞뒤 반지름 (구를 때 바닥에 묻히지 않게 이만큼 띄움)
-const HEAD = { c: [0, 0, 0.006], r: [0.018, 0.016, 0.02] };
+const HEAD = { c: [0, 0, 0.006], r: [0.018, 0.0165, 0.021] }; // 둥글고 앞으로 조금 길쭉한 머리
 
-// 바위 등딱지: 반구를 울퉁불퉁하게 (꼭짓점을 자리마다 정해진 만큼 밀고 당김)
-function shellGeometry() {
-  const g = new THREE.SphereGeometry(0.056, 20, 12, 0, PI * 2, 0, PI / 2);
+// 등딱지 바탕: 둥근 지붕 (바위 판들 사이 틈으로 보이는 어두운 돌)
+const DOME = [0.056, 0.046, 0.063]; // 반지름 (옆 · 높이 · 앞뒤)
+// 지붕 위 한 자리 (위에서 잰 각 th, 둘레 각 ph) → 겉면 자리와 바깥 방향
+function domeAt(th, ph, out = 0) {
+  const d = new THREE.Vector3(Math.sin(th) * Math.sin(ph), Math.cos(th), Math.sin(th) * Math.cos(ph));
+  const p = new THREE.Vector3(d.x * DOME[0], d.y * DOME[1], d.z * DOME[2]);
+  const n = new THREE.Vector3(d.x / DOME[0], d.y / DOME[1], d.z / DOME[2]).normalize();
+  return { p: p.addScaledVector(n, out), n };
+}
+// 바위 판 하나: 모서리가 살짝 깎인 납작한 돌 (판마다 조금씩 다른 모양)
+function slabGeometry(r, seed) {
+  const g = new THREE.DodecahedronGeometry(1, 0);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const k = 1 + 0.08 * Math.sin(x * 140 + z * 60) * Math.cos(z * 120 - y * 50) + 0.05 * Math.sin((x + y) * 210);
-    p.setXYZ(i, x * k, y * k * 0.8, z * k * 1.12);
+    const k = 1 + 0.12 * Math.sin(x * 5.1 + seed * 2.3) * Math.cos(z * 4.3 - seed);
+    p.setXYZ(i, x * r * k, (y > 0 ? y * 0.42 : y * 0.2) * r, z * r * k);
   }
   g.computeVertexNormals();
   return g;
 }
-
 export function createGeobuk({ fxParent = null, onDone = null, outlineScale = 1 } = {}) {
   const C = createCritter({ name: '바위 거북', motions: GEOBUK_MOTIONS, top: TOP, fxParent, onDone, outlineScale });
   const { core, add, mat, hooks } = C;
-  const ROCK = mat('#8a8a82', 0.95);
-  const MOSS = mat('#6e9a4a', 0.9);
-  const SKIN = mat('#9aa87a', 0.75);
-  const RIM = mat('#6a6a62', 0.9);
+  // 돌 빛깔: 따뜻한 잿빛 몇 가지를 판마다 돌려 씀 · 틈은 어두운 돌
+  const STONES = [mat('#948c7e', 0.92), mat('#837d71', 0.92), mat('#a49b89', 0.9), mat('#7a776a', 0.93), mat('#8d8c79', 0.92)];
+  const ROCK = STONES[0];
+  const GAP = mat('#55514a', 0.95);
+  const MOSS = mat('#7aa64c', 0.88);
+  const MOSS_D = mat('#5f8a3c', 0.9);
+  const LEAF = mat('#8cc05a', 0.75);
+  const SKIN = mat('#93ad6b', 0.75); // 올리브빛 풀색 살갗
+  const SPOT = mat('#6f8a4f', 0.8);
+  const BELLY = mat('#d8c896', 0.8); // 배딱지: 모래빛
+  const NAIL = mat('#efe3c2', 0.6);
   const sph = (r, w = 16, h = 12) => new THREE.SphereGeometry(r, w, h);
+  const UP = new THREE.Vector3(0, 1, 0);
 
   const shell = new THREE.Group();
   shell.position.y = 0.02;
   core.add(shell);
-  add(shellGeometry(), ROCK, shell, '바위 등');
-  add(new THREE.CylinderGeometry(0.06, 0.058, 0.012, 22).scale(1, 1, 1.12), RIM, shell, '등 테두리');
-  for (const [x, z, r] of [[0.012, -0.01, 0.018], [-0.02, 0.014, 0.012], [0.024, 0.024, 0.009]]) { // 이끼 덩이
-    const m = add(sph(r, 12, 8).scale(1, 0.35, 1), MOSS, shell, '이끼');
-    m.position.set(x, 0.043 - Math.hypot(x, z) * 0.25, z);
+  // 지붕 바탕 (어두운 돌: 판 사이 틈)
+  add(new THREE.SphereGeometry(1, 28, 14, 0, PI * 2, 0, PI / 2).scale(...DOME), GAP, shell, '바위 등');
+  // 배딱지: 등딱지 아래 가장자리를 따라 살짝 보이는 모래빛 판
+  add(sph(1, 24, 10).scale(DOME[0] * 0.97, 0.012, DOME[2] * 0.97).translate(0, -0.002, 0), BELLY, shell, '배딱지', 0.0012);
+  // 바위 판: 꼭대기 하나 · 둘레 여섯 · 가장자리 열둘 (가장자리 판은 바깥으로 살짝 들려 테두리를 이룸)
+  const slabs = [];
+  const putSlab = (th, ph, r, k, tilt = 0) => {
+    const { p, n } = domeAt(th, ph, r * 0.08);
+    const m = add(slabGeometry(r, k), STONES[k % STONES.length], shell, '바위 판', 0.0012);
+    m.position.copy(p);
+    m.quaternion.setFromUnitVectors(UP, n);
+    m.rotateY(k * 1.7);
+    if (tilt) m.rotateX(tilt);
+    slabs.push(m);
+    return m;
+  };
+  putSlab(0, 0, 0.0235, 0);
+  for (let i = 0; i < 6; i++) putSlab(0.66, (i / 6) * PI * 2 + 0.26, 0.021 * (0.94 + 0.1 * ((i * 7) % 3) / 2), i + 1);
+  for (let i = 0; i < 12; i++) putSlab(1.27, (i / 12) * PI * 2, 0.0148 * (0.92 + 0.12 * ((i * 5) % 4) / 3), i + 7);
+  // 이끼: 꼭대기와 판 틈 몇 군데에 몽글몽글 덩이 (작은 덩이 서넛이 모여 한 무더기)
+  for (const [th, ph, r, n0] of [[0.2, 2.4, 0.0085, 4], [0.95, 3.5, 0.0065, 3], [0.98, 0.75, 0.0055, 3], [1.15, 4.6, 0.005, 2]]) {
+    for (let k = 0; k < n0; k++) {
+      const a = (k / n0) * PI * 2 + th * 3, d = k ? r * 0.9 : 0;
+      const { p, n } = domeAt(th + Math.cos(a) * d / DOME[1], ph + Math.sin(a) * d / (DOME[0] * Math.max(0.3, Math.sin(th))), th < 0.5 ? 0.0095 : 0.0062); // 판 위로 올라앉게
+      const m = add(sph(r * (k ? 0.8 : 1), 14, 10).scale(1, 0.5, 1), k % 2 ? MOSS_D : MOSS, shell, '이끼', 0.0008);
+      m.position.copy(p);
+      m.quaternion.setFromUnitVectors(UP, n);
+    }
   }
-  for (const a of [-0.3, 0, 0.35]) { // 풀 한 포기
-    const b = add(new THREE.ConeGeometry(0.003, 0.03, 4).translate(0, 0.015, 0), MOSS, shell, '풀', 0.0008);
-    b.position.set(0.012, 0.045, -0.01);
-    b.rotation.set(a * 0.5, 0, a);
+  // 새싹 한 포기: 꼭대기 이끼에서 돋아난 줄기 + 동그란 잎 둘 + 가는 풀잎
+  const sprout = new THREE.Group();
+  { const { p } = domeAt(0.2, 2.4, 0.0125); sprout.position.copy(p); }
+  shell.add(sprout);
+  add(new THREE.CylinderGeometry(0.0011, 0.0014, 0.02, 6).translate(0, 0.01, 0), LEAF, sprout, '풀', 0.0007);
+  const leafShape = new THREE.Shape();
+  leafShape.moveTo(0, 0); leafShape.quadraticCurveTo(0.008, 0.0065, 0.015, 0); leafShape.quadraticCurveTo(0.008, -0.0065, 0, 0);
+  const leaves = [-1, 1].map((s) => {
+    const piv = new THREE.Group();
+    piv.position.y = 0.019;
+    sprout.add(piv);
+    const l = add(new THREE.ShapeGeometry(leafShape, 6), LEAF, piv, '풀', 0.0007);
+    l.material = l.material.clone(); l.material.side = THREE.DoubleSide;
+    l.rotation.set(-0.5, s > 0 ? 0 : PI, s * 0.3);
+    return piv;
+  });
+  for (const a of [-0.45, 0.4]) { // 가는 풀잎
+    const b = add(new THREE.ConeGeometry(0.0016, 0.016, 4).translate(0, 0.008, 0), MOSS, sprout, '풀', 0.0006);
+    b.rotation.set(a * 0.4, 0, a);
   }
   // 머리 (목째 쏙 들어감)
   const neck = new THREE.Group();
   neck.position.set(0, 0.024, 0.056);
   core.add(neck);
-  add(new THREE.CylinderGeometry(0.011, 0.013, 0.026, 12).rotateX(PI / 2).translate(0, 0, -0.004), SKIN, neck, '목');
+  add(new THREE.CylinderGeometry(0.0105, 0.013, 0.028, 14).rotateX(PI / 2).translate(0, 0, -0.004), SKIN, neck, '목');
+  for (const z of [-0.008, 0.0]) add(new THREE.TorusGeometry(0.0118, 0.0011, 6, 18).translate(0, 0, z), SPOT, neck, '목 주름', 0); // 목 주름
   const head = new THREE.Group();
   head.position.set(0, 0.008, 0.016);
   neck.add(head);
-  add(sph(1, 18, 14).scale(...HEAD.r).translate(...HEAD.c), SKIN, head, '머리');
-  C.makeFace({ parent: head, ...HEAD }, { eye: 0.013, gap: 0.0085, y: 0.004, mouthY: -0.006, mouthW: 0.01, blush: [0.012, -0.001, 0.008] });
-  // 다리 넷 (짧고 굵게) · 꼬리
+  add(sph(1, 20, 16).scale(...HEAD.r).translate(...HEAD.c), SKIN, head, '머리');
+  for (const [x, y, z, r] of [[0.006, 0.013, -0.004, 0.0032], [-0.007, 0.012, -0.006, 0.0026], [0.0, 0.0145, -0.011, 0.0022], [-0.012, 0.008, -0.009, 0.002], [0.012, 0.007, -0.01, 0.0021]]) { // 정수리 얼룩
+    add(sph(r, 8, 6).scale(1, 0.4, 1), SPOT, head, '얼룩', 0).position.set(x, y, z + HEAD.c[2]);
+  }
+  C.makeFace({ parent: head, ...HEAD }, { eye: 0.013, gap: 0.0085, y: 0.004, mouthY: -0.007, mouthW: 0.011, blush: [0.012, -0.002, 0.008] });
+  // 다리 넷: 짧고 굵은 기둥 · 발끝 발톱 셋 · 위쪽은 등딱지 속으로
   const legs = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([sx, sz]) => {
     const g = new THREE.Group();
-    g.position.set(sx * 0.044, 0.016, sz * 0.036);
+    g.position.set(sx * 0.042, 0.016, sz * 0.038);
     core.add(g);
-    add(sph(1, 12, 10).scale(0.014, 0.016, 0.016).translate(0, -0.004, 0), SKIN, g, '다리');
+    add(new THREE.CapsuleGeometry(0.0115, 0.012, 6, 12).scale(1, 1, 1.1).translate(0, -0.002, 0), SKIN, g, '다리');
+    for (const a of [-0.45, 0, 0.45]) { // 발톱: 발 앞쪽 아래
+      const n = add(sph(0.0028, 8, 6).scale(1, 0.7, 1.2), NAIL, g, '발톱', 0.0006);
+      n.position.set(Math.sin(a) * 0.0105, -0.0135, Math.cos(a) * 0.0105 * (sz > 0 ? 1 : 0.9));
+    }
     g.userData.home = g.position.clone();
     g.userData.s = [sx, sz];
     return g;
   });
-  const tail = add(new THREE.ConeGeometry(0.006, 0.018, 8).rotateX(-PI / 2), SKIN, core, '꼬리');
+  const tail = add(new THREE.ConeGeometry(0.0065, 0.02, 10).rotateX(-PI / 2), SKIN, core, '꼬리');
   tail.position.set(0, 0.02, -0.066);
 
   hooks.lie = 0.045;
@@ -81,7 +143,7 @@ export function createGeobuk({ fxParent = null, onDone = null, outlineScale = 1 
   hooks.breath = 1.6;
   const pebble = new THREE.DodecahedronGeometry(0.006);
   hooks.hitFx = () => C.chips(pebble, [ROCK], shell, 0.03, 4, 0.3);
-  hooks.dieFx = () => C.chips(pebble, [ROCK, MOSS], shell, 0.03, 8, 0.3);
+  hooks.dieFx = () => C.chips(pebble, [ROCK, STONES[1], MOSS], shell, 0.03, 8, 0.3);
 
   hooks.pose = (P, { state, u, t, once }) => {
     P.hide = 0; P.step = 0; P.peek = 0; P.head = 0; // 쏙 숨은 정도 · 걸음 · 빼꼼 · 머리 내밀기
@@ -140,7 +202,10 @@ export function createGeobuk({ fxParent = null, onDone = null, outlineScale = 1 
     return false;
   };
 
-  hooks.apply = (P) => {
+  hooks.apply = (P, { t }) => {
+    sprout.rotation.z = 0.08 * Math.sin(t * 1.7); // 새싹이 살랑
+    sprout.rotation.x = 0.05 * Math.sin(t * 1.3 + 1);
+    leaves.forEach((l, i) => (l.rotation.z = (i ? 1 : -1) * 0.12 * Math.sin(t * 2.2 + i)));
     const out = 1 - P.hide + 0.35 * P.peek;
     neck.position.z = lerp(0.03, 0.056 + 0.01 * P.head, Math.min(1, out));
     neck.scale.setScalar(Math.max(0.05, Math.min(1, out)));

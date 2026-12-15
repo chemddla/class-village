@@ -6130,6 +6130,7 @@ const SETS = {
   waegari: { list: forestRow(createWaegari, WAEGARI_MOTIONS, 'fish', ['idle', 'walk', 'fish', 'notice', 'angry', 'attack', 'skill', 'air', 'perch', 'hit', 'die']), title: '왜가리 점검 시안', link: '?set=waegari', cols: 4, spacing: 0.8, rowGap: 1.2, dist: 3.8, onlyFront: true, onlySpacing: 0.7 }, // 버들 웅덩이 Lv27
   meok: { list: forestRow(createMeok, MEOK_MOTIONS, 'grind'), title: '먹물 벼루 점검 시안', link: '?set=meok', cols: 4, spacing: 0.6, rowGap: 0.8, dist: 2.6, onlyFront: true, onlySpacing: 0.6 }, // 버들 웅덩이 Lv28
   jangeo: { list: forestRow(createJangeo, JANGEO_MOTIONS, 'zap'), title: '찌릿 장어 점검 시안', link: '?set=jangeo', cols: 4, spacing: 0.6, rowGap: 0.8, dist: 2.6, onlyFront: true, onlySpacing: 0.6 }, // 안개 수렁 Lv33
+  geobuk: { list: forestRow(createGeobuk, GEOBUK_MOTIONS, 'rock'), title: '바위 거북 점검 시안', link: '?set=geobuk', cols: 4, spacing: 0.6, rowGap: 0.8, dist: 2.6, onlyFront: true, onlySpacing: 0.6 }, // 안개 수렁
   swamp: { list: swamp, title: '갈대 어귀 몬스터 시안', link: '?set=swamp', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 소금쟁이 · 우렁이 · 물풀이
   swampDeep: { list: swampDeep, title: '버들·수렁 몬스터 시안', link: '?set=swampDeep', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 6.2, onlyFront: true, onlySpacing: 0.6 }, // 가물치 · 왜가리 · 먹물 벼루 · 찌릿 장어 · 바위 거북 · 테이프 거미
   swampBoss: { list: swampBoss, title: '늪 보스 시안', link: '?set=swampBoss', cols: 11, spacing: 0.6, rowGap: 1.0, dist: 5.2, onlyFront: true, onlySpacing: 0.7 }, // 늪지기 만년필 · 왕악어
@@ -6173,6 +6174,7 @@ const HUNTS = [
     ['왜가리', ['waegari']],
     ['먹물 벼루', ['meok']],
     ['찌릿 장어', ['jangeo']],
+    ['바위 거북', ['geobuk']],
     ['늪 몬스터 묶음', ['swamp', 'swampDeep', 'swampBoss']],
   ]],
   ['후보', [
