@@ -4033,6 +4033,100 @@ function renderInfo() {
     <button type="button" class="info-more">▲ 간단히 보기</button>` : ''}`;
 }
 
+// ── 친구 우클릭: 작은 메뉴(세부 정보 · 파티 초대/가입 신청) → 친구 정보 창 (그 친구의 스텟·능력치·장비) ──
+// 보이는 친구는 경험치·직업·방어구가 모두 와 있어서 (서버 Player) 내 정보 창과 같은 계산으로 그린다. 파티 일은 client/src/party.js
+const peekMenu = document.createElement('div');
+peekMenu.id = 'peek-menu';
+peekMenu.className = 'card hidden';
+document.body.appendChild(peekMenu);
+const peekPanel = document.createElement('div');
+peekPanel.id = 'peek-panel';
+peekPanel.className = 'card hidden';
+document.body.appendChild(peekPanel);
+let peekSid = null;
+const peekV = new THREE.Vector3();
+// 화면 (cx, cy) 를 누른 곳에 서 있는 친구 sid (겹치면 가장 앞 친구). 발과 머리를 화면에 옮겨 그 사이 기둥을 누른 것으로 본다
+function pickOther(cx, cy) {
+  const r = canvas.getBoundingClientRect();
+  const toScreen = (x, y, z) => { peekV.set(x, y, z).project(camera); return [r.left + ((peekV.x + 1) / 2) * r.width, r.top + ((1 - peekV.y) / 2) * r.height, peekV.z]; };
+  let best = null;
+  let bestZ = Infinity;
+  for (const [sid, o] of others) {
+    const c = o.char;
+    if (!c.root.visible) continue;
+    const y = c.root.position.y;
+    const [fx, fy, fz] = toScreen(c.x, y, c.z);
+    const hy = toScreen(c.x, y + 1.8, c.z)[1];
+    const h = fy - hy;
+    if (fz > 1 || h <= 0 || fz >= bestZ) continue;
+    if (Math.abs(cx - fx) <= Math.max(14, h * 0.3) && cy <= fy + 6 && cy >= hy - 6) { best = sid; bestZ = fz; }
+  }
+  return best;
+}
+function renderPeekMenu() {
+  const p = room?.state.players.get(peekSid);
+  if (!p) { peekMenu.classList.add('hidden'); return; }
+  const a = party.actFor(peekSid);
+  peekMenu.innerHTML = `<div class="peek-who">${escHtml(p.name)} <small>Lv ${levelOf(p.xp ?? 0).lv} · ${jobTitle(p.job, p.j2)}</small></div>
+    <button type="button" data-peek="info">🔍 세부 정보</button>
+    <button type="button" data-peek="party"${a.off ? ' disabled' : ''}>🤝 ${a.label}</button>`;
+}
+canvas.addEventListener('contextmenu', (e) => {
+  if (onArena || !room || !me) return;
+  peekSid = pickOther(e.clientX, e.clientY);
+  if (!peekSid) return;
+  party.refresh(); // 그 친구가 어느 파티인지 새로 묻는다 (오면 메뉴를 다시 그린다)
+  renderPeekMenu();
+  peekMenu.classList.remove('hidden');
+  peekMenu.style.left = `${Math.max(8, Math.min(e.clientX, innerWidth - peekMenu.offsetWidth - 8))}px`;
+  peekMenu.style.top = `${Math.max(8, Math.min(e.clientY, innerHeight - peekMenu.offsetHeight - 8))}px`;
+});
+addEventListener('pointerdown', (e) => { if (!peekMenu.contains(e.target)) peekMenu.classList.add('hidden'); }, true); // 메뉴 밖을 누르면 닫는다
+peekMenu.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-peek]');
+  if (!b || b.disabled) return;
+  peekMenu.classList.add('hidden');
+  if (b.dataset.peek === 'info') { peekPanel.classList.remove('hidden'); renderPeek(); }
+  else party.act(peekSid, room?.state.players.get(peekSid)?.name ?? '친구');
+});
+function renderPeek() {
+  if (peekPanel.classList.contains('hidden')) return;
+  const p = room?.state.players.get(peekSid);
+  if (!p) { peekPanel.innerHTML = '<h3>친구 정보</h3><p class="inv-help">친구가 멀리 가서 볼 수 없어요</p>'; return; }
+  const { lv } = levelOf(p.xp ?? 0);
+  const job = JOBS[p.job] ?? JOBS[''];
+  const worn = wornList(p.aw ?? '');
+  const arm = armorBonus(worn);
+  const up = upList(p.up);
+  const st = statsOf(lv, p.job);
+  const a = abilitiesOf(st, lv, p.job, String(p.sk ?? '').split(',').filter((k) => SKILLS[k]), p.j2, arm);
+  const atk = (w) => ((a.attack[WEAPON_STAT[w] ?? 'str'] + weaponAtk(w, up)) * a.dmg * (WEAPON_MULT[w] ?? 1)).toFixed(1);
+  const row = (k, v) => `<div class="info-row"><span>${k}</span><b>${v}</b></div>`;
+  const pct = (v) => `${Math.round(v * 1000) / 10}%`;
+  const tool = TOOLS[p.t] ?? 'none';
+  const toolName = up.includes(tool) ? STONE_UP[tool].name : EQUIPMENT[tool]?.label ?? '맨손';
+  const by = wornBySlot(worn);
+  const cell = (icon, badge, title, color) => `<div class="inv-cell ${color ? 'on' : 'empty'}" title="${title}"><i>${icon}</i>${badge ? `<small>${badge}</small>` : ''}${color ? `<b style="background:${color}"></b>` : ''}</div>`;
+  peekPanel.innerHTML = `<h3>친구 정보</h3>
+    <div class="who">${escHtml(p.name)} <small>Lv ${lv} · ${jobTitle(p.job, p.j2)}</small></div>
+    <h4>장비</h4>
+    <div class="equip-grid peek-equip">
+      <div><p class="inv-label">손에 든 것</p><div class="equip-col">${cell(TOOL_ICON[tool] ?? '✋', '', toolName, tool !== 'none' ? '#e9dcc3' : '')}</div></div>
+      <div><p class="inv-label">방어구</p><div class="equip-col inv-armor">${Object.entries(ARMOR_SLOTS).map(([slot, s]) => {
+    const ar = ARMOR_BY_ID[by[slot]];
+    return ar ? cell(s.icon, s.name, `${ar.name}: ${armorText(ar)}`, ARMOR_TIERS[ar.tier].color) : cell(s.icon, s.name, `${s.name}: 안 입었어요`, '');
+  }).join('')}</div></div>
+    </div>
+    ${row('손에 든 것', toolName)}
+    ${row('방어구', worn.length ? [...worn.map((id) => ARMOR_BY_ID[id].name), ...(arm.set ? [`${ARMOR_TIERS[arm.set].name} 세트`] : [])].join('<br>') : '<small>없음</small>')}
+    <h4>스텟</h4>
+    ${Object.entries(STAT_NAMES).map(([k, n]) => row(n, st[k])).join('')}
+    <h4>능력치</h4>
+    ${row('최대 HP', Math.round(a.hpMax))}${row('최대 MP', Math.round(a.mpMax))}
+    ${[job.weapon, JOB2[p.j2]?.tool].filter(Boolean).map((w) => row(`공격력 (${WEAPON_KINDS[w] ?? WEAPON_NAMES[w]})`, atk(w))).join('')}
+    ${row('방어력', a.def.toFixed(1))}${row('치명타 확률', pct(a.crit))}${row('치명타 피해', `${a.critMult.toFixed(2)}배`)}${a.eva ? row('회피율', pct(a.eva)) : ''}`;
+}
+
 // ── 낚시: 물가에서 G → 던지기 → 물고기가 찌로 다가와 4~5번 톡톡(찌가 까딱) → 덥석(찌가 쏙, 머리 위 ❗) → 바로 G ──
 // 톡톡 건드릴 때 누르면 놀라 도망가고, 쏙 들어간 뒤 너무 늦게 누르면 놓친다 (희귀할수록 누를 시간이 짧다)
 // 머리 위 느낌표 (덥석 물었을 때)
@@ -4888,7 +4982,7 @@ if (chatBox.classList.contains('min')) $id('chat-min').textContent = '＋';
 $id('unstuck-btn').addEventListener('click', () => room?.send('unstuck')); // 끼임 탈출 (서버가 빈 자리를 찾아 'fix'로 옮겨 줌)
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    const panels = [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, dailyPanel, equipPanel, $id('look-panel'), $id('party-panel'), $id('keyset-panel')];
+    const panels = [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, dailyPanel, equipPanel, $id('look-panel'), $id('party-panel'), $id('keyset-panel'), peekPanel, peekMenu];
     const anyOpen = panels.some((p) => !p.classList.contains('hidden')) || (tossBox && !tossBox.classList.contains('hidden')) || buildOpen || local.fitting || clothOpen;
     for (const p of panels) p.classList.add('hidden'); if (local.sitting?.chair !== undefined) standUp(); if (local.fitting) endFitting(); else if (clothOpen) openCloth(null); closeBuild(); tossBox?.classList.add('hidden');
     if (onDungeon && !anyOpen && !(e.target instanceof HTMLInputElement)) dungeon.toggleMenu(); // 던전: 열린 창이 없으면 던전 메뉴 (던전 나가기)
@@ -4955,7 +5049,7 @@ ui.inv.addEventListener('click', (e) => {
 // 펼치는 칸(우리반 진행상황·조작키)의 ✕: 접는다
 for (const b of document.querySelectorAll('details > .win-x')) b.addEventListener('click', () => { b.parentNode.open = false; });
 // 창마다 오른쪽 위 ✕ 닫기 버튼. 창 내용을 innerHTML 로 다시 그리면 버튼이 지워지므로 그때마다 다시 붙인다
-for (const [panel, close] of [[ui.inv], [dexPanel], [infoPanel], [skillPanel], [questPanel], [dailyPanel], [equipPanel], [$id('look-panel')], [$id('party-panel')], [buildPanel, closeBuild], [shopPanel, closeShop]]) {
+for (const [panel, close] of [[ui.inv], [dexPanel], [infoPanel], [skillPanel], [questPanel], [dailyPanel], [equipPanel], [$id('look-panel')], [$id('party-panel')], [peekPanel], [buildPanel, closeBuild], [shopPanel, closeShop]]) {
   const x = document.createElement('button');
   x.type = 'button';
   x.className = 'win-x';
@@ -5026,7 +5120,7 @@ function makeDraggable(panel, { fixed = false } = {}) {
   addEventListener('pointerup', end);
   addEventListener('pointercancel', end);
 }
-for (const panel of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, dailyPanel, equipPanel, $id('look-panel'), $id('salon-panel'), $id('cloth-panel'), $id('build-panel'), $id('party-panel'), $id('party-hud'), $id('keyset-panel')]) makeDraggable(panel);
+for (const panel of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, dailyPanel, equipPanel, $id('look-panel'), $id('salon-panel'), $id('cloth-panel'), $id('build-panel'), $id('party-panel'), $id('party-hud'), $id('keyset-panel'), peekPanel]) makeDraggable(panel);
 for (const panel of [$id('progress-list'), $id('keys-list')]) makeDraggable(panel, { fixed: true });
 addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.isComposing || document.activeElement === chatInput) return;
@@ -7350,7 +7444,7 @@ if (import.meta.env.DEV) window.__game = { openShop, openBuild, toast, weather, 
 const clock = new THREE.Clock();
 const minimap = createMinimap($id('minimap'));
 // 파티: 메뉴의 파티 창 · P 로 초대 · 오른쪽 초대 창 · 작은 지도의 파티원 (client/src/party.js)
-const party = createParty({ toast, getRoom: () => room, getMe: () => me, others, onChange: (pt) => { if (pt?.members.length > 1) { tutFlags.party = true; renderTut(); } } }); // 튜토리얼: 친구와 파티를 맺었다
+const party = createParty({ toast, getRoom: () => room, getMe: () => me, others, onChange: (pt) => { if (pt?.members.length > 1) { tutFlags.party = true; renderTut(); } }, onList: () => { if (!peekMenu.classList.contains('hidden')) renderPeekMenu(); } }); // 튜토리얼: 친구와 파티를 맺었다
 $id('party-btn').addEventListener('click', () => party.toggle());
 // 미니맵 크기: 왼쪽 위 손잡이를 끌어 키우고 줄인다 (이 브라우저에 기억). 고르기 전에는 화면 크기에 맞춘 기본 크기 (style.css)
 const MAP_MIN = 90;

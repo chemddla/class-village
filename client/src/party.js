@@ -8,7 +8,8 @@ const hex = (c) => `#${c.toString(16).padStart(6, '0')}`;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // toast(글): 알림 · getRoom(): 지금 방 · getMe(): 내 캐릭터 · others: sessionId → { char } · onChange(파티 또는 null): 파티가 바뀔 때 (튜토리얼)
-export function createParty({ toast, getRoom, getMe, others, onChange }) {
+// onList(): 파티 목록을 새로 받았을 때 (친구 우클릭 메뉴를 다시 그린다)
+export function createParty({ toast, getRoom, getMe, others, onChange, onList }) {
   const panel = document.getElementById('party-panel');
   const askBox = document.getElementById('party-ask');
   const hud = document.getElementById('party-hud');
@@ -18,7 +19,8 @@ export function createParty({ toast, getRoom, getMe, others, onChange }) {
   let sentHp = -1; // 마지막으로 서버에 알린 내 체력 %
   let sentAt = 0;
   let hudOff = false; // 대결장 등에서는 숨긴다
-  let ask = null; // { from, name, until }
+  let ask = null; // { from, name, until, req: 가입 신청이면 true (나는 파티장) }
+  let list = []; // 지금 있는 파티들 [[파티 번호, 파티장 sid, [[sid, 이름, 색], …]], …] (서버 'partyList')
   let askTimer = 0;
   const send = (type, msg) => getRoom()?.send(type, msg);
   const mySid = () => getRoom()?.sessionId;
@@ -35,12 +37,20 @@ export function createParty({ toast, getRoom, getMe, others, onChange }) {
         · 내가 안 때려도 곁의 친구가 잡으면<br>
         &nbsp;&nbsp;경험치를 조금(${pct(PARTY_SHARE)}%) 받아요</p>`;
     const how = `<p class="party-note"><b>친구 초대하기</b><br>
-        친구 바로 옆에 가서 <b>P</b> 키를 눌러요.</p>`;
+        친구를 <b>우클릭</b>하거나, 바로 옆에 가서 <b>P</b> 키를 눌러요.</p>`;
+    // 지금 있는 다른 파티들: 내가 파티가 없으면 가입 신청 (파티장이 받아 주면 들어가요)
+    const rest = list.filter((e) => !party || !e[2].some((m) => m[0] === mySid()));
+    const listHtml = `<h4 class="party-sub">지금 있는 파티 <small>(${rest.length})</small></h4>${rest.length ? rest.map(([id, leader, ms]) => `<div class="party-row">
+        <i style="background:${hex(COLORS[(ms.find((m) => m[0] === leader)?.[2] ?? 0) % COLORS.length])}"></i>
+        <span>👑 ${esc(ms.find((m) => m[0] === leader)?.[1] ?? '?')}의 파티 <small>(${ms.length}/${PARTY_MAX}) ${esc(ms.filter((m) => m[0] !== leader).map((m) => m[1]).join(', '))}</small></span>
+        ${!party && ms.length < PARTY_MAX ? `<button type="button" class="join" data-act="join" data-id="${id}">가입 신청</button>` : ''}
+      </div>`).join('') : '<p class="party-note">아직 다른 파티가 없어요.</p>'}`;
     if (!party) {
       panel.innerHTML = `<h3>파티</h3>
         <p class="party-note">아직 파티가 없어요.<br>
         파티를 만들면 내가 <b>파티장</b>이 돼요.</p>
         <button type="button" class="party-main" data-act="create">파티 만들기</button>
+        ${listHtml}
         ${how}
         ${bonus}`;
       return;
@@ -54,6 +64,7 @@ export function createParty({ toast, getRoom, getMe, others, onChange }) {
     panel.innerHTML = `<h3>파티 <small>(${party.members.length}/${PARTY_MAX})</small></h3>
       <div class="party-list">${rows}</div>
       ${lead ? how : ''}
+      ${listHtml}
       ${bonus}
       <div class="party-btns">
         <button type="button" data-act="leave">파티 나가기</button>
@@ -88,6 +99,7 @@ export function createParty({ toast, getRoom, getMe, others, onChange }) {
     if (!b || b.disabled) return;
     const act = b.dataset.act;
     if (act === 'create') send('partyCreate');
+    else if (act === 'join') send('partyJoin', Number(b.dataset.id));
     else if (act === 'leave') send('partyLeave');
     else if (act === 'disband') { if (confirm('파티를 없앨까요?\n모두 파티에서 나가게 돼요.')) send('partyDisband'); }
     else if (act === 'kick') {
@@ -101,9 +113,9 @@ export function createParty({ toast, getRoom, getMe, others, onChange }) {
     clearInterval(askTimer);
     askBox.classList.add('hidden');
   }
-  function showAsk(from, name) {
-    ask = { from, name, until: performance.now() + PARTY_ASK_TIME * 1000 };
-    askBox.innerHTML = `<p><b>${esc(name)}</b>님이<br>같은 파티를 하재요!</p>
+  function showAsk(from, name, req = false) {
+    ask = { from, name, req, until: performance.now() + PARTY_ASK_TIME * 1000 };
+    askBox.innerHTML = `<p><b>${esc(name)}</b>님이<br>${req ? '우리 파티에 들어오고 싶대요!' : '같은 파티를 하재요!'}</p>
       <div><button type="button" class="yes">좋아요</button><button type="button" class="no">다음에요</button></div>
       <small></small>`;
     askBox.classList.remove('hidden');
@@ -119,7 +131,7 @@ export function createParty({ toast, getRoom, getMe, others, onChange }) {
   askBox.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b || !ask) return;
-    send('partyAnswer', [ask.from, b.classList.contains('yes')]);
+    send(ask.req ? 'partyReqAnswer' : 'partyAnswer', [ask.from, b.classList.contains('yes')]);
     hideAsk();
   });
 
@@ -132,6 +144,7 @@ export function createParty({ toast, getRoom, getMe, others, onChange }) {
         for (const sid of pos.keys()) if (!ids.has(sid)) pos.delete(sid);
         for (const sid of hpOf.keys()) if (!ids.has(sid)) hpOf.delete(sid);
         sentHp = -1; // 새 파티원도 내 체력을 바로 알게
+        if (!panel.classList.contains('hidden')) send('partyList');
         render();
         renderHud();
         onChange?.(party);
@@ -145,12 +158,42 @@ export function createParty({ toast, getRoom, getMe, others, onChange }) {
         renderHud();
       });
       r.onMessage('partyAsk', ([from, name]) => showAsk(from, name));
+      r.onMessage('partyReq', ([from, name]) => showAsk(from, name, true));
+      r.onMessage('partyList', (v) => { list = Array.isArray(v) ? v : []; render(); onList?.(); });
       r.onMessage('partyMsg', (text) => { toast(text); render(); });
       r.send('partyHello');
     },
     toggle() {
       panel.classList.toggle('hidden');
+      if (!panel.classList.contains('hidden')) send('partyList');
       render();
+    },
+    // 친구 우클릭 메뉴: 파티 목록을 새로 묻는다 (오면 onList)
+    refresh() { send('partyList'); },
+    // 그 친구에게 할 수 있는 파티 일 → { label, off: 못 함 }
+    // 나도 파티 없음·친구도 없음: 초대(파티를 먼저 만든다) · 나는 파티장·친구는 없음: 초대 · 나는 없음·친구는 있음: 가입 신청 · 둘 다 있음: 안 됨
+    actFor(sid) {
+      if (party?.members.some((m) => m[0] === sid)) return { label: '같은 파티 친구예요', off: true };
+      const theirs = list.find((e) => e[2].some((m) => m[0] === sid));
+      if (theirs) {
+        if (party) return { label: '파티 가입 (내 파티가 있어 안 돼요)', off: true };
+        if (theirs[2].length >= PARTY_MAX) return { label: `파티 가입 (꽉 찼어요 ${PARTY_MAX}/${PARTY_MAX})`, off: true };
+        return { label: '파티 가입 신청', act: 'join' };
+      }
+      if (party && !isLeader()) return { label: '파티 초대 (파티장만 할 수 있어요)', off: true };
+      if (party && party.members.length >= PARTY_MAX) return { label: `파티 초대 (꽉 찼어요 ${PARTY_MAX}/${PARTY_MAX})`, off: true };
+      return { label: '파티 초대', act: 'invite' };
+    },
+    act(sid, name) {
+      const a = this.actFor(sid);
+      if (a.act === 'join') send('partyJoin', sid);
+      else if (a.act === 'invite') {
+        if (!party) {
+          if (!confirm(`아직 파티가 없어요.\n파티를 만들고 ${name}님을 초대할까요?`)) return;
+          send('partyCreate'); // 서버가 차례대로 받으니 바로 다음 초대는 새 파티로 간다
+        }
+        send('partyInvite', sid);
+      }
     },
     render,
     // 장면마다: 내 체력 비율(0~1)을 파티원에게 알리고 (바뀌었을 때만, 0.3초에 한 번까지), 대결장에서는 체력바를 숨긴다
