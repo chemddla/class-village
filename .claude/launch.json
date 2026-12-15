@@ -2,21 +2,6 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "village-store",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": [
-        "concurrently",
-        "node server/index.js",
-        "vite client --host --port 5171 --strictPort"
-      ],
-      "env": {
-        "GAME_PORT": "2571",
-        "VITE_GAME_PORT": "2571",
-        "DATA_DIR": "C:/Users/USER/AppData/Local/Temp/claude/s/127978594227/scratchpad/store-data"
-      },
-      "port": 5171
-    },
-    {
       "name": "village",
       "url": "http://localhost:5173",
       "port": 5173
@@ -29,157 +14,6 @@
         "dev"
       ],
       "port": 5173
-    },
-    {
-      "name": "village-knight",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": [
-        "vite",
-        "../class village-knight/client",
-        "--port",
-        "5181",
-        "--strictPort"
-      ],
-      "port": 5181
-    },
-    {
-      "name": "village-knight-game",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": [
-        "concurrently",
-        "node \"../class village-knight/server/index.js\"",
-        "vite \"../class village-knight/client\" --host --port 5177 --strictPort"
-      ],
-      "env": {
-        "GAME_PORT": "2577",
-        "VITE_GAME_PORT": "2577"
-      },
-      "port": 5177
-    },
-    {
-      "name": "village-great-game",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": [
-        "concurrently",
-        "node \"../class village-great/server/index.js\"",
-        "vite \"../class village-great/client\" --host --port 5175 --strictPort"
-      ],
-      "env": {
-        "GAME_PORT": "2575",
-        "VITE_GAME_PORT": "2575"
-      },
-      "port": 5175
-    },
-    {
-      "name": "village-sketch",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": [
-        "vite",
-        "client",
-        "--port",
-        "5199"
-      ],
-      "port": 5199
-    },
-    {
-      "name": "village-own",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": [
-        "concurrently",
-        "node server/index.js",
-        "vite client --host --port 5191 --strictPort"
-      ],
-      "env": {
-        "GAME_PORT": "2591",
-        "VITE_GAME_PORT": "2591"
-      },
-      "port": 5191
-    },
-    {
-      "name": "village-own2",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": [
-        "concurrently",
-        "node server/index.js",
-        "vite client --host --port 5193 --strictPort"
-      ],
-      "env": {
-        "GAME_PORT": "2593",
-        "VITE_GAME_PORT": "2593"
-      },
-      "port": 5193
-    },
-    {
-      "name": "village-own3",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": [
-        "concurrently",
-        "node server/index.js",
-        "vite client --host --port 5197 --strictPort"
-      ],
-      "env": {
-        "GAME_PORT": "2597",
-        "VITE_GAME_PORT": "2597"
-      },
-      "port": 5197
-    },
-    {
-      "name": "village-own4",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": [
-        "concurrently",
-        "node server/index.js",
-        "vite client --host --port 5185 --strictPort"
-      ],
-      "env": {
-        "GAME_PORT": "2585",
-        "VITE_GAME_PORT": "2585"
-      },
-      "port": 5185
-    },
-    {
-      "name": "village-cats",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": [
-        "concurrently",
-        "node server/index.js",
-        "vite client --host --port 5183 --strictPort"
-      ],
-      "env": {
-        "GAME_PORT": "2583",
-        "VITE_GAME_PORT": "2583"
-      },
-      "port": 5183
-    },
-    {
-      "name": "village-ranch",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": [
-        "concurrently",
-        "node server/index.js",
-        "vite client --host --port 5189 --strictPort"
-      ],
-      "env": {
-        "GAME_PORT": "2589",
-        "VITE_GAME_PORT": "2589",
-        "DATA_DIR": "C:/Users/USER/AppData/Local/Temp/claude/8b5b6de8f4f8785e/bcea2dc9-7978-466a-8195-f4258bcf598e/scratchpad/ranchdata"
-      },
-      "port": 5189
-    },
-    {
-      "name": "village-duel",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": [
-        "concurrently",
-        "node server/index.js",
-        "vite client --host --port 5187 --strictPort"
-      ],
-      "env": {
-        "GAME_PORT": "2587",
-        "VITE_GAME_PORT": "2587",
-        "DATA_DIR": "C:/Users/USER/AppData/Local/Temp/claude/1acd48e476cc3cc8/ff958e96-b256-431c-8b75-d2f3c211927c/scratchpad/duel-data"
-      },
-      "port": 5187
     },
     {
       "name": "village-probe",
@@ -197,21 +31,6 @@
       "port": 5179
     },
     {
-      "name": "village-probe3",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": [
-        "vite",
-        "preview",
-        "client",
-        "--outDir",
-        "C:/Users/USER/AppData/Local/Temp/claude/s/285767546617/scratchpad/probe-dist",
-        "--port",
-        "5196",
-        "--strictPort"
-      ],
-      "port": 5196
-    },
-    {
       "name": "village-probe2",
       "runtimeExecutable": "npx",
       "runtimeArgs": [
@@ -227,51 +46,6 @@
         "C:/Users/USER/AppData/Local/Temp/claude/8b5b6de8f4f8785e/3d3a87c3-39ae-4574-9cad-261b9b331dd7/scratchpad/vite.probe.config.js"
       ],
       "port": 5194
-    },
-    {
-      "name": "village-pharm",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": [
-        "concurrently",
-        "node server/index.js",
-        "vite client --host --port 5195 --strictPort"
-      ],
-      "env": {
-        "GAME_PORT": "2595",
-        "VITE_GAME_PORT": "2595",
-        "DATA_DIR": "C:/Users/USER/AppData/Local/Temp/claude/s/707106639144/scratchpad/pharm-data"
-      },
-      "port": 5195
-    },
-    {
-      "name": "village-thrust",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": [
-        "concurrently",
-        "node server/index.js",
-        "vite client --host --port 5172 --strictPort"
-      ],
-      "env": {
-        "GAME_PORT": "2572",
-        "VITE_GAME_PORT": "2572",
-        "DATA_DIR": "C:/Users/김성진/AppData/Local/Temp/claude/s/063373698435/scratchpad/thrust-data"
-      },
-      "port": 5172
-    },
-    {
-      "name": "village-job2q",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": [
-        "concurrently",
-        "node server/index.js",
-        "vite client --host --port 5174 --strictPort"
-      ],
-      "env": {
-        "GAME_PORT": "2574",
-        "VITE_GAME_PORT": "2574",
-        "DATA_DIR": "C:/Users/김성진/AppData/Local/Temp/claude/s/946127258154/scratchpad/job2q-data"
-      },
-      "port": 5174
     }
   ]
 }
