@@ -4,6 +4,7 @@
 //                tut: 튜토리얼에서 다 한 단계 수 · mq: 메인 퀘스트에서 다 한 단계 수 (레벨·전직 조건을 서버가 다시 본다)
 //                wear: 방어구 id (입었으면 벗고, 아니면 그 부위에 입는다 · shared/armor.js)
 //   서버 → 학생  sold: [물건 id, 개수, 받은 C] · bought: [상품 id, 개수, 쓴 C] · made: 만든 것 id · repaired: 도구 이름 · enhanced: [id, 'up'|'keep'|'down'|'break', 새 수치] · shopNo: 못 한 까닭
+import { SMITHY_BENCH, SHOP_IN_COUNTER } from '../shared/house.js';
 import { fromCm, levelOf, SKILLS, SKILL_QUESTS, PASSIVE_LV, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, MAIN_STEPS, mainOpen, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, FORGE_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
 import { job2Complete, job2Finish } from './job2.js';
 import { SHOP_COUNTER, WORKBENCH, SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText } from '../shared/shop.js';
@@ -139,7 +140,7 @@ export function setupShop(room) {
     return true;
   };
   const nearTo = (p, who) => Math.hypot(fromCm(p.x) - who.x, fromCm(p.z) - who.z) <= SHOP_REACH + 0.8; // 걷는 중 어긋남을 조금 봐준다
-  const near = (p) => nearTo(p, SHOP_COUNTER);
+  const near = (p) => nearTo(p, SHOP_IN_COUNTER); // 상점 안 계산대 (바깥 계산대는 없앴다: 앞문으로 들어가 안에서 사고판다)
 
   room.onMessage('sell', (client, m) => {
     const p = room.state.players.get(client.sessionId);
@@ -240,11 +241,12 @@ export function setupShop(room) {
   });
 
   // 작업대에서 만들기: 재료 묶음을 가방에서 빼고 도구를 준다 (무기는 Lv10 전직한 제 직업 것만)
+  // 작업장 안 장인 작업대(SMITHY_BENCH)에서도 바깥 작업대와 똑같이 만든다
   room.onMessage('make', (client, id) => {
     const p = room.state.players.get(client.sessionId);
     if (!p || typeof id !== 'string' || !Object.hasOwn(RECIPE_BY_ID, id) || !ready(client)) return;
     const r = RECIPE_BY_ID[id];
-    if (!nearTo(p, r.pharm ? PHARM_BENCH : WORKBENCH)) { client.send('shopNo', `${r.pharm ? PHARM_BENCH.name : '작업대'}에 더 가까이 가 봐요`); return; }
+    if (!(r.pharm ? nearTo(p, PHARM_BENCH) : nearTo(p, WORKBENCH) || nearTo(p, SMITHY_BENCH))) { client.send('shopNo', `${r.pharm ? PHARM_BENCH.name : '작업대'}에 더 가까이 가 봐요`); return; }
     const own = ownList(p.own);
     const shop = buildLevel(room.village, 'shop');
     const why = cannotMake(r, { bag: p.bag, own, lv: levelOf(p.xp).lv, job: p.job, smith: buildLevel(room.village, r.pharm ? 'pharmacy' : 'smithy'), shop, money: p.c ?? 0, bl: p.bl, up: upList(p.up), j2: p.j2, jq: p.jq, js: p.js, armors: armorList(p.ao) });

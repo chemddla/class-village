@@ -43,7 +43,7 @@ import { MONEY_MAX, ownList, ownText, bagRoom, BAG_INF, POTION_BY_ID, POTION_CD 
 import { rollLoot, LOOT, bossExtraLoot, dgBoxId, dgBoxDiff, dgBoxKind, rollDgBox } from '../shared/loot.js';
 import { BUILDINGS, ALWAYS_OPEN, WOOD_LEVELS, cleanVillage, onNewBridge, standing, inBuilt, CRAFTED, buildLevel } from '../shared/ages.js';
 import * as classes from './classes.js';
-import { houseSolid, inRooms, mapKey, HOUSE_ITEMS, roomAt, SALON_LOT, salonChairNear } from '../shared/house.js';
+import { houseSolid, inRooms, mapKey, HOUSE_ITEMS, roomAt, SALON_LOT, salonChairNear, HALL_LOT, hallSeatNear } from '../shared/house.js';
 import { clothList, CLOTH_KEYS, origList } from '../shared/clothes.js';
 import { armorList, wornList } from '../shared/armor.js';
 import { enhOf, enhText } from '../shared/forge.js';
@@ -1543,7 +1543,8 @@ class VillageRoom extends Room {
       // 밑동에 걸터앉은 자리는 밑동 둘레 안쪽이라 막힌 곳이지만 앉아 있을 때는 괜찮다
       const seated = a === ANIM.SIT && [...TREES_DOWN].some((i) => !STUMPS_GONE.has(i) && Math.hypot(x - WORLD.trees[i].x, z - WORLD.trees[i].z) < STUMP_R * WORLD.trees[i].s + 0.6); // 앉으러 밑동 위로 옮겨 가는 중도
       this.dungeon.useAt(x, z); // 던전 가시덤불: 이 학급 방의 판 상태로 막힌 곳을 본다
-      const chairSeat = roomAt(x, z) === SALON_LOT && salonChairNear(x, z, 0.6) >= 0 && (a === ANIM.SIT || a === ANIM.SIT_DOWN || salonChairNear(fromCm(p.x), fromCm(p.z), 0.6) >= 0); // 미용실 의자에 앉은 자리 · 거기서 일어나 나오는 길 (의자는 막힌 곳)
+      const chairSeat = roomAt(x, z) === SALON_LOT && salonChairNear(x, z, 0.6) >= 0 && (a === ANIM.SIT || a === ANIM.SIT_DOWN || salonChairNear(fromCm(p.x), fromCm(p.z), 0.6) >= 0)
+        || (roomAt(x, z) === HALL_LOT && hallSeatNear(x, z, 0.6, new Set(), false) >= 0 && (a === ANIM.SIT || a === ANIM.SIT_DOWN || hallSeatNear(fromCm(p.x), fromCm(p.z), 0.6, new Set(), false) >= 0)); // 마을회관 의자·소파도 · 미용실 의자에 앉은 자리 · 거기서 일어나 나오는 길 (의자는 막힌 곳)
       if (dist > (cuffed ? 0.05 : budget + 0.4 + tp) || (!seated && !chairSeat && (inRooms(x, z) ? this.roomBlockedAt(x, z, 0.2) : isBlocked(x, z, 0.2) && !onNewBridge(x, z, standing(this.village), 0.2)))) {
         // 이상한 이동 → 마지막 정상 위치로 되돌림
         client.send('fix', [toCm(prev.x), toCm(prev.z)]);

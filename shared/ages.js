@@ -2,7 +2,7 @@
 // Lv1~5 '나무 시대' 모습 = 들판 사냥터 (Lv1~20) 재료: 나무·돌을 캔 그대로 쓴다. 건물은 통나무로 짓는다.
 // Lv6~10 '돌 시대' 모습 = 깊은 숲 사냥터 (Lv20~40) 재료만 쓴다: 숲 목재·숲 돌을 작업장에서 다듬은 판자·돌블록 · 숲 몬스터 부산물 …
 // 시대를 넘기는 문은 따로 없다: Lv5 를 다 지으면 바로 Lv6 공사로 이어진다 (재료가 숲에서만 나오므로 숲을 연 학생이 가져와야 나아간다)
-import { WOODS, WOOD_BY_ID, STONES, STONE_BY_ID, FLOWER_BY_ID, FRUITS, FOREST_FRUIT, FISH_BY_ID, BUG_BY_ID, FOSSIL_BY_ID, MUSH_BY_ID, PLOTS, plotSign, SHOP_COUNTER, WORKBENCH, FURN_BENCH, DECOR_BENCH, PHARM_BENCH, FORGE_BENCH, STORE, BRIDGE, riverCenterZ, RIVER_HALF_WIDTH, MONSTERS, MON_MAX_LV } from './world.js';
+import { WOODS, WOOD_BY_ID, STONES, STONE_BY_ID, FLOWER_BY_ID, FRUITS, FOREST_FRUIT, FISH_BY_ID, BUG_BY_ID, FOSSIL_BY_ID, MUSH_BY_ID, PLOTS, plotSign, WORKBENCH, FURN_BENCH, DECOR_BENCH, PHARM_BENCH, FORGE_BENCH, STORE, BRIDGE, riverCenterZ, RIVER_HALF_WIDTH, MONSTERS, MON_MAX_LV } from './world.js';
 import { LOOT } from './loot.js';
 
 // 시대 = 건물 모습 묶음 (레벨 다섯 개씩). field: 그 재료가 나오는 사냥터 · lv: 사냥터 몬스터 레벨
@@ -325,8 +325,6 @@ export function inBuilt(x, z, built, radius = 0.3) {
     const hd = ((p.d - 1.4) * k + 0.2) / 2 + radius;
     if (Math.abs(x - p.x) < hw && Math.abs(z - p.z) < hd) return true;
   }
-  // 상점 건물 앞 계산대 판 (터 바깥으로 나와 있다. client/src/build.js 상점 모양)
-  if (built?.shop > 0 && Math.abs(x - SHOP_COUNTER.x) < 2.3 + radius && Math.abs(z - 0.6) < 0.3 + radius) return true;
   // 작업대 (작업장·가구 공방·마을회관·약제소·제련소가 Lv1 로 서면 건물 앞에 생긴다)
   for (const [id, b] of [['smithy', WORKBENCH], ['workshop', FURN_BENCH], ['townhall', DECOR_BENCH], ['pharmacy', PHARM_BENCH], ['forge', FORGE_BENCH]]) if (built?.[id] > 0 && Math.abs(x - b.x) < 0.75 + radius && Math.abs(z - b.z) < 0.35 + radius) return true;
   // 마을 창고 상자 (1.4 × 0.85, 광장 가운데로 비스듬히 돌아 있어 둥글게 막는다)
