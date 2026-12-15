@@ -141,13 +141,13 @@ assert.equal(skillOf('slash', 'warrior', 'dual').weapons.knightSword, undefined)
 // 쌍검사 무기·스킬 (docs/2차_전직_설계.md 2-3)
 const D = JOB2.dual;
 assert.equal(D.tool, 'twinSword');
-assert.ok(TOOLS.includes('twinSword') && WEAPONS.includes('twinSword'), '쌍둥이 검은 도구이자 무기');
+assert.ok(TOOLS.includes('twinSword') && WEAPONS.includes('twinSword'), '나무 쌍검은 도구이자 무기');
 assert.equal(WEAPON_MULT.twinSword, 0.8);
 assert.equal(TOOL_DURABILITY.twinSword, 1000);
 assert.equal(weaponAtk('twinSword'), 18);
 assert.equal(JOB2_TOOL.twinSword, D);
 assert.ok(!JOB2_TOOL.woodSword, '1차 무기는 2차 무기가 아님');
-assert.ok(canWield('twinSword', 'warrior', false, 'dual'), '쌍검사는 쌍둥이 검을 든다');
+assert.ok(canWield('twinSword', 'warrior', false, 'dual'), '쌍검사는 나무 쌍검을 든다');
 assert.ok(canWield('woodSword', 'warrior', false, 'dual'), '1차 무기도 그대로 든다');
 assert.ok(!canWield('twinSword', 'warrior', false, 'knight'), '기사는 못 든다');
 assert.ok(!canWield('twinSword', 'warrior'), '2차 전직 전에는 못 든다');
@@ -219,7 +219,7 @@ assert.equal(skillOf('volley', 'archer', 'cross').weapons.crossbow, undefined, '
 const ar = { ...fresh(30), job: 'archer', own: 'bow', j2: 'long' };
 assert.equal(giveJob2Tool(ar), 'longBow');
 
-// 화염술사 (docs/2차_전직_마법사_설계.md 2-1): 2차 무기 불꽃 스태프 (지팡이 동작) · 패시브 불꽃 마력 (불 속성 · 불 공격력 +30% · 화상)
+// 화염술사 (docs/2차_전직_마법사_설계.md 2-1): 2차 무기 나무 스태프 (지팡이 동작) · 패시브 불꽃 마력 (불 속성 · 불 공격력 +30% · 화상)
 {
   const W = await import('../shared/world.js');
   const F = JOB2.flame;
@@ -233,12 +233,12 @@ assert.equal(giveJob2Tool(ar), 'longBow');
   assert.equal(weaponAtk('flameStaff'), F.atk);
   assert.ok(canWield('flameStaff', 'mage', false, 'flame') && !canWield('flameStaff', 'mage', false, ''), '화염술사만 든다');
   assert.equal(skillOf('fireball', 'mage', 'flame').weapons.flameStaff, undefined, '파이어볼은 지팡이로만');
-  assert.ok(skillOf('meditate', 'mage', 'flame').weapons.flameStaff, '명상은 불꽃 스태프로도');
-  // 플레임볼 (화염술사 2차 액티브): 불꽃 스태프로만 · 파이어볼보다 크고 넓게 · 불 속성
+  assert.ok(skillOf('meditate', 'mage', 'flame').weapons.flameStaff, '명상은 나무 스태프로도');
+  // 플레임볼 (화염술사 2차 액티브): 나무 스태프로만 · 파이어볼보다 크고 넓게 · 불 속성
   const FB = SKILLS.flameball, FI = SKILLS.fireball;
   assert.equal(FB.j2, 'flame');
   assert.equal(FB.type, 'active');
-  assert.deepEqual(Object.keys(FB.weapons), ['flameStaff'], '불꽃 스태프로만');
+  assert.deepEqual(Object.keys(FB.weapons), ['flameStaff'], '나무 스태프로만');
   assert.equal(FB.el, 'fire');
   assert.ok(FB.radius > FI.radius && FB.power > FI.power && FB.splash > FI.splash && FB.size > 1.5, '파이어볼보다 크고 넓게');
   assert.equal(new Set(Object.values(ANIM)).size, Object.keys(ANIM).length, '동작 번호가 겹치지 않음');
@@ -269,15 +269,15 @@ assert.equal(giveJob2Tool(ar), 'longBow');
 
 console.log('2차 전직 퀘스트 검사 통과');
 
-// 빙결술사: 2차 무기 서리 마법책 (지금은 무기만, 지팡이 동작·마법 볼을 빌려 쓴다)
+// 빙결술사: 2차 무기 나무 마법책 (지금은 무기만, 지팡이 동작·마법 볼을 빌려 쓴다)
 {
   const R = JOB2.frost;
   assert.equal(R.base, 'mage');
   assert.equal(R.tool, 'frostBook');
   assert.ok(TOOLS.includes('frostBook') && WEAPONS.includes('frostBook'));
-  assert.equal(swingAs('frostBook'), 'staff', '서리 마법책은 지팡이 동작을 빌려 쓴다');
+  assert.equal(swingAs('frostBook'), 'staff', '나무 마법책은 지팡이 동작을 빌려 쓴다');
   assert.equal(canWield('frostBook', 'mage', false, 'frost'), true);
-  assert.equal(canWield('frostBook', 'mage', false, 'flame'), false, '화염술사는 서리 마법책을 못 든다');
+  assert.equal(canWield('frostBook', 'mage', false, 'flame'), false, '화염술사는 나무 마법책을 못 든다');
   assert.equal(canTeleport('mage', 'frost'), true, '빙결술사도 텔레포트');
   // 패시브 서리 마력: 기본 공격 얼음 속성 · 얼음 속성 공격력 +30% · 빙결
   assert.equal(R.el, 'ice');
@@ -292,7 +292,7 @@ console.log('2차 전직 퀘스트 검사 통과');
   assert.equal(iceRes('udu'), 0.5, '보스는 빙결 내성 0.5');
   assert.equal(iceRes('gaeguri'), 0.2, '물 몬스터는 0.2');
   assert.equal(iceRes('neukdae'), 0, '보통 몬스터는 0');
-  // 아이스 애로우: 빙결술사 2차 액티브 (서리 마법책으로만, 얼음 속성, 반드시 빙결)
+  // 아이스 애로우: 빙결술사 2차 액티브 (나무 마법책으로만, 얼음 속성, 반드시 빙결)
   const IA = SKILLS.iceArrow;
   assert.ok(IA && IA.type === 'active' && IA.j2 === 'frost' && IA.lv === 30 && IA.el === 'ice' && IA.freeze);
   assert.deepEqual(Object.keys(IA.weapons), ['frostBook']);
@@ -366,10 +366,10 @@ console.log('2차 전직 퀘스트 검사 통과');
   assert.equal(W.skillOf('upper', 'thief', 'ninja').weapons.shuriken, undefined, '닌자는 도적 스킬을 표창으로 쓰지 않는다');
 }
 
-// 전격술사: 2차 무기 번개 팔찌 · 기본 공격 전격 · 패시브 전류(감전)
+// 전격술사: 2차 무기 나무 팔찌 · 기본 공격 전격 · 패시브 전류(감전)
 {
   const W = await import('../shared/world.js');
-  // 체인 라이트닝: 전격술사 2차 액티브 (번개 팔찌로만, 전기 속성, 반드시 감전, 다섯 마리까지 잇는다)
+  // 체인 라이트닝: 전격술사 2차 액티브 (나무 팔찌로만, 전기 속성, 반드시 감전, 다섯 마리까지 잇는다)
   const CL = W.SKILLS.chainLightning;
   assert.ok(CL && CL.type === 'active' && CL.j2 === 'storm' && CL.lv === 30 && CL.el === 'electric' && CL.shock);
   assert.deepEqual(Object.keys(CL.weapons), ['stormBand']);
@@ -380,9 +380,9 @@ console.log('2차 전직 퀘스트 검사 통과');
   assert.equal(S.base, 'mage');
   assert.equal(S.tool, 'stormBand');
   assert.ok(TOOLS.includes('stormBand') && WEAPONS.includes('stormBand'));
-  assert.equal(swingAs('stormBand'), 'staff', '번개 팔찌는 지팡이 동작을 빌려 쓴다');
+  assert.equal(swingAs('stormBand'), 'staff', '나무 팔찌는 지팡이 동작을 빌려 쓴다');
   assert.equal(canWield('stormBand', 'mage', false, 'storm'), true);
-  assert.equal(canWield('stormBand', 'mage', false, 'frost'), false, '빙결술사는 번개 팔찌를 못 찬다');
+  assert.equal(canWield('stormBand', 'mage', false, 'frost'), false, '빙결술사는 나무 팔찌를 못 찬다');
   assert.equal(canTeleport('mage', 'storm'), true, '전격술사도 텔레포트');
   assert.equal(S.steps.length, 3);
   // 패시브 전류: 기본 공격 전기 속성 · 전기 속성 공격력 +30% · 감전
@@ -494,3 +494,9 @@ console.log('2차 전직 숲·늪 퀘스트 세기 검사 통과');
   assert.deepEqual(W.skillOf('strike', 'archer').weapons, { club: W.ANIM.STRIKE_CLUB }, '강타는 몽둥이로만');
 }
 console.log('job2.check: club ok');
+// 2차 무기: 이름(나무 ○○)과 종류(○○)를 따로 · 작업대 이름·장비 이름표도 같은 이름
+for (const [k, J] of Object.entries(JOB2)) {
+  assert.ok(J.weapon.startsWith('나무 ') && J.kind && J.weapon === `나무 ${J.kind}`, `${k}: 무기 이름은 '나무 ' + 종류`);
+  assert.equal(J.toolName ?? J.weapon, J.weapon, `${k}: toolName 과 weapon 이 같다`);
+}
+console.log('job2 무기 이름: ok');

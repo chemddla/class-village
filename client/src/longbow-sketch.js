@@ -1,4 +1,4 @@
-// 궁사 장궁 시안: 나무 활(왼쪽)과 숲 장궁(오른쪽)을 나란히 세워 같은 동작의 같은 순간을 견준다
+// 궁사 장궁 시안: 나무 활(왼쪽)과 나무 장궁(오른쪽)을 나란히 세워 같은 동작의 같은 순간을 견준다
 // ?equip=bow,longBow (기본, 쉼표로 나란히 세울 장비) · ?pose=bowAim (기본) · longCharge · bowVolley … · ?at=초 (그 순간에 멈춤, 안 주면 되풀이) · ?turn=라디안 (몸 방향) · ?zoom=배
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';

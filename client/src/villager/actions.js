@@ -2472,7 +2472,7 @@ Object.assign(ACTIONS, {
       fx.fire = true;
     },
   },
-  // 플레임볼(화염술사 2차 액티브): 같은 몸짓을 더 천천히, 불꽃 스태프 끝에 더 큰 화염 구체를 모았다가 찔러 날린다
+  // 플레임볼(화염술사 2차 액티브): 같은 몸짓을 더 천천히, 나무 스태프 끝에 더 큰 화염 구체를 모았다가 찔러 날린다
   //   드는 것·찌르는 것은 마법 볼 빠르기 그대로, 든 자세로 기를 모으는 동안만 길게 (FLAMEBALL_T 초: 들기 · 모으기 끝 · 쏘기 · 끝)
   staffFlameball: {
     duration: FLAMEBALL_T.end, hitAt: FLAMEBALL_T.fire / FLAMEBALL_T.end, equip: 'flameStaff',
@@ -2531,7 +2531,7 @@ Object.assign(ACTIONS, {
       const br = Math.sin(sec * 2.6) * sm(sec, 0.3, 0.9); // 천천히 숨 쉬기
       crouch(P, 0.12 * k);
       // 위팔은 앞으로, 팔꿈치를 굽혀 아래팔이 앞으로 눕게 하고 손목을 살짝 앞으로 꺾어, 지팡이 끝이 얼굴 앞으로 비스듬히 선다
-      // (불꽃 스태프는 주민 키만큼 길어서, 곧게 세우면 숙인 머리를 뚫었다). 두 손을 몸 가운데로 모은다
+      // (나무 스태프는 주민 키만큼 길어서, 곧게 세우면 숙인 머리를 뚫었다). 두 손을 몸 가운데로 모은다
       P['shoulderR.rx'] = (-0.55 + br * 0.02) * k;
       P['elbowR.rx'] = -1.0 * k;
       P['handR.rx'] = 0.2 * k;
@@ -2549,7 +2549,7 @@ Object.assign(ACTIONS, {
   // 기를 모으던 자세에서 앞으로 찔러 쏘기: staffBolt 의 찌르기 부분만 (staffFire 보통 볼 · staffBig 다 모은 큰 볼)
   staffFire: fireFromRaised(1),
   staffBig: fireFromRaised(BOLT.big),
-  // ── 서리 마법책 (빙결술사): 지팡이 동작 대신 (equipment.js EQUIPMENT.frostBook.acts 가 바꿔 끼운다. 길이·쏘는 때는 지팡이와 같다) ──
+  // ── 나무 마법책 (빙결술사): 지팡이 동작 대신 (equipment.js EQUIPMENT.frostBook.acts 가 바꿔 끼운다. 길이·쏘는 때는 지팡이와 같다) ──
   // 왼손은 책을 받친 채(armL), 오른팔을 몸 앞으로 들어 손바닥을 앞으로 세우고 기를 모았다가(손에 눈꽃 결정이 모인다: frostbook.js) 앞으로 쭉 뻗어 쏜다
   bookBolt: {
     duration: 0.95, hitAt: 0.76, equip: 'staff',
@@ -2578,7 +2578,7 @@ Object.assign(ACTIONS, {
     },
   },
   bookFire: fireFromRaised(1, 'bookBolt'),
-  // ── 번개 팔찌 (전격술사) 기본 공격 '전격': 오른팔을 앞으로 쭉 뻗어 손바닥을 펴고, 손끝에서 대상까지 번개를 내뿜는다 (꾹 누르는 동안 계속)
+  // ── 나무 팔찌 (전격술사) 기본 공격 '전격': 오른팔을 앞으로 쭉 뻗어 손바닥을 펴고, 손끝에서 대상까지 번개를 내뿜는다 (꾹 누르는 동안 계속)
   // 왼팔은 오른팔 아래를 받치듯 반쯤 앞으로. 번개가 뿜어지는 동안 팔이 부르르 떨리고 몸이 살짝 뒤로 밀린다. 팔찌 사이 전기는 fx.charge 로 세게
   bandZap: {
     duration: 0.18, hold: true, equip: 'staff',
@@ -2909,7 +2909,7 @@ export function createAnimator(rate = 18) {
       // 장비가 들고 다니는 동안 몸 자세에 더하는 값 (equipment.js EQUIPMENT[].pose · 대검)
       const add = rig.carryPose?.(name);
       if (add) for (const k in add) target[k] = (target[k] ?? REST[k] ?? 0) + add[k];
-      const armL = rig.carryArmL?.(name); // 왼팔을 덮어쓰는 장비 (서리 마법책: 책을 가슴 앞에 받친 채)
+      const armL = rig.carryArmL?.(name); // 왼팔을 덮어쓰는 장비 (나무 마법책: 책을 가슴 앞에 받친 채)
       if (armL) for (const k in armL) target[k] = armL[k];
       const umbL = rig.umbrellaArmL?.(name); // 우산: 왼손으로 머리 위에 펴 든다
       if (umbL) for (const k in umbL) target[k] = umbL[k];

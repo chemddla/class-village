@@ -547,7 +547,7 @@ const local = { dodge: -1, dodgeRot: 0, sendTimer: 0, act: ANIM.IDLE, actLeft: 0
 const HIT_DELAY = { [ANIM.SMASH]: 360, [ANIM.SMASH2]: 310, [ANIM.SMASH3]: 390, [ANIM.SMASH4]: 310, [ANIM.SMASH_AIR]: 190, [ANIM.SMASH_SLAM]: 400, [ANIM.SMASH_DASH]: 300,
   [ANIM.SLASH1]: 282, [ANIM.SLASH2]: 232, [ANIM.SLASH3]: 264, [ANIM.SLASH4]: 282, // 목검: 동작 길이 × hitAt
   [ANIM.SLASH_AIR]: 190, [ANIM.SLASH_SLAM]: 400, [ANIM.SLASH_DASH]: 300, // 목검 공중·내려베기·대시 (몽둥이와 같은 때)
-  [ANIM.TWIN_AIR]: 190, [ANIM.TWIN_SLAM]: 400, [ANIM.TWIN_DASH]: 300, // 쌍둥이 검도 목검 것 그대로
+  [ANIM.TWIN_AIR]: 190, [ANIM.TWIN_SLAM]: 400, [ANIM.TWIN_DASH]: 300, // 나무 쌍검도 목검 것 그대로
   [ANIM.DAGGER1]: 184, [ANIM.DAGGER2]: 136, [ANIM.DAGGER3]: 207, [ANIM.DAGGER5]: 168, [ANIM.DAGGER4]: 184, // 단검: 짧고 빠르게
   [ANIM.DAGGER_AIR]: 150, [ANIM.DAGGER_AIR2]: 120, [ANIM.DAGGER_DASH2]: 120 / DASH_RATE, [ANIM.DAGGER_SLAM]: (DIVE.raise + DIVE.time / DIVE.rate) * 1000 + 20, [ANIM.DAGGER_DASH]: 360 / DASH_RATE, // 단검 점프 베기 · 내려가며 베기(착지 때) · 대시 베기
   [ANIM.STRIKE_CLUB]: 546, [ANIM.STRIKE_SWORD]: 500, [ANIM.STRIKE_DAGGER]: 260 + DAGGER_CHARGE.sec * 1000,
@@ -562,7 +562,7 @@ const NEXT_SWING = { [ANIM.SMASH]: ANIM.SMASH2, [ANIM.SMASH2]: ANIM.SMASH3, [ANI
   [ANIM.DAGGER1]: ANIM.DAGGER2, [ANIM.DAGGER2]: ANIM.DAGGER3, [ANIM.DAGGER3]: ANIM.DAGGER5, [ANIM.DAGGER5]: ANIM.DAGGER4, [ANIM.DAGGER4]: ANIM.DAGGER2,
   // 단도(로그): 4타 뒤 5타(대각선 베기) → 6타 → 7타 → 8타(마무리)에서 끝. 4타 → 5타는 들고 있는 무기를 보고 고른다 (nextSwing)
   [ANIM.ROGUE5]: ANIM.ROGUE6, [ANIM.ROGUE6]: ANIM.ROGUE7, [ANIM.ROGUE7]: ANIM.ROGUE8,
-  // 쌍둥이 검(쌍검사): 오른손 사선 → 왼손 사선 → 두 칼 X자 → 오른손 사선 …
+  // 나무 쌍검(쌍검사): 오른손 사선 → 왼손 사선 → 두 칼 X자 → 오른손 사선 …
   [ANIM.TWIN1]: ANIM.TWIN2, [ANIM.TWIN2]: ANIM.TWIN3, [ANIM.TWIN3]: ANIM.TWIN1 };
 // 다음 타로 넘어가는 때(초): 휘두른 몽둥이가 관성 끝까지 간 직후, 왼손을 놓기 전
 const COMBO_AT = { [ANIM.SMASH]: 0.47, [ANIM.SMASH2]: 0.405, [ANIM.SMASH3]: 0.55, [ANIM.SMASH4]: 0.405, // 3타는 크게 휘둘러 끝까지 넘긴 뒤에 이어진다
@@ -570,11 +570,11 @@ const COMBO_AT = { [ANIM.SMASH]: 0.47, [ANIM.SMASH2]: 0.405, [ANIM.SMASH3]: 0.55
   [ANIM.SLASH1]: 0.384, [ANIM.SLASH2]: 0.335, [ANIM.SLASH3]: 0.558, [ANIM.SLASH4]: 0.384, // 3타는 찌른 자세로 버틴 뒤에 이어진다
   [ANIM.DAGGER1]: 0.322, [ANIM.DAGGER2]: 0.204, [ANIM.DAGGER3]: 0.285, [ANIM.DAGGER5]: 0.24, [ANIM.DAGGER4]: 0.322,
   [ANIM.ROGUE5]: 0.244, [ANIM.ROGUE6]: 0.26, [ANIM.ROGUE7]: 0.476, // 로그 5~7타: 휘두른 끝 자세 (길이 × 끝 키)
-  [ANIM.TWIN1]: 0.307, [ANIM.TWIN2]: 0.307, [ANIM.TWIN3]: 0.45 }; // 쌍둥이 검: 목검 1타(0.384초)를 0.8배로 빠르게, 오른손 ↔ 왼손 · X자는 벤 끝 자세에서 // 단검: 휘두른 끝 자세에 닿자마자
+  [ANIM.TWIN1]: 0.307, [ANIM.TWIN2]: 0.307, [ANIM.TWIN3]: 0.45 }; // 나무 쌍검: 목검 1타(0.384초)를 0.8배로 빠르게, 오른손 ↔ 왼손 · X자는 벤 끝 자세에서 // 단검: 휘두른 끝 자세에 닿자마자
 // 쌍검사 대시·더블 점프 X자 베기가 벤 끝 자세(= 3타 끝 = 1타 시작 자세)에 닿는 때(초, dual-actions.js twinDash·twinSlam): 여기부터 공격키로 곧장 1타
 const TWIN_X_END = { [ANIM.TWIN_DASH]: 0.62 * 0.59 * 0.48 / 0.46, [ANIM.TWIN_SLAM]: 0.74 * 0.85 + 0.02 + (0.59 - 0.46) * 0.6 };
 // 2차 전직 무기(단도·기사 검·대검): 대시 공격·더블 점프 공격으로 벤 직후 공격키를 누르면(누르고 있어도) 곧장 기본 1타로 잇는다.
-// 단검 대시는 1타 뒤 저절로 2타를 베므로 그 2타(DAGGER_DASH2)에서 잇는다 · 쌍둥이 검은 twinChain
+// 단검 대시는 1타 뒤 저절로 2타를 베므로 그 2타(DAGGER_DASH2)에서 잇는다 · 나무 쌍검은 twinChain
 const JOB2_CHAIN = new Set([ANIM.NINJA_DASH, ANIM.NINJA_DIVE, ANIM.DAGGER_DASH2, ANIM.DAGGER_SLAM, ANIM.SLASH_DASH, ANIM.SLASH_SLAM, ANIM.GREAT_DASH, ANIM.GREAT_SLAM]);
 function job2Chain() {
   const tool = TOOLS[local.tool];
@@ -1319,16 +1319,16 @@ function hitFx(char, action, n = 1) {
   const slam = action === 'clubSlam' || action === 'swordSlam' || action === 'greatSlam' || action === 'twinSlam'; // 대검 더블 점프 공격도 땅을 찍는다
   const great = greatMelee(action); // 대검사 나무 대검: 맞는 자리·세기 (client/src/great.js)
   const lunge = great?.kind === 'thrust'; // 대검 찌르기 (2차 액티브)
-  const twin = /^twin/.test(action); // 쌍둥이 검 (쌍검사 2차 무기)
+  const twin = /^twin/.test(action); // 나무 쌍검 (쌍검사 2차 무기)
   const shadowHit = action === 'knifeShadow'; // 섀도 스텝 (아래에서 action 이 clubSmash 로 바뀌기 전에 기억)
   // 휘두른 무기 (동작 이름으로: 남이 친 것도 그 무기로 셈). 목검 동작을 기사 검으로 휘둘렀으면 기사 검 (세기·내구도)
   const meleeWeapon = great ? GREAT_TOOL : twin ? 'twinSword' : /^(sword|knight)/.test(action) ? (TOOLS[char.tool] === 'knightSword' ? 'knightSword' : 'woodSword') : action === 'ninjaDash' || action === 'ninjaDive' ? 'shuriken' : /^knife/.test(action) ? 'woodKnife' : /^dagger/.test(action) ? (TOOLS[char.tool] === 'windDagger' ? 'windDagger' : 'dagger') : 'club'; // 닌자 단도 대시는 표창 무기의 세기로
   const rc = ROGUE_COMBO[action]; // 로그 5~8타: 세기·맞는 범위 (JOB2.rogue.combo)
   const galeS = action === 'daggerGale' ? SKILLS.gale : action === 'twinGale' ? SKILLS.twinGale : action === 'daggerGaleX' ? SKILLS.galeCross : null; // 질풍베기·X자 돌진베기: 다 내달린 순간 지나온 길 전체를 한 번에 power 배로 벤다 (X자는 두 번)
   const gale = !!galeS;
-  const whirl = action === 'swordWhirl' || action === 'knightWhirl' || action === 'twinWhirl'; // 회전베기: 둘레 어느 쪽이든 맞고, 한 번에 SKILLS.whirl.power 배 (다섯 번 · 쌍둥이 검은 여덟 번에 나눠서)
+  const whirl = action === 'swordWhirl' || action === 'knightWhirl' || action === 'twinWhirl'; // 회전베기: 둘레 어느 쪽이든 맞고, 한 번에 SKILLS.whirl.power 배 (다섯 번 · 나무 쌍검은 여덟 번에 나눠서)
   const strike = /^(club|sword|dagger|knight|twin)Strike$/.test(action) ? SKILLS.strike : null; // 강타 스킬: 더 멀리·넓게, 더 세게
-  const up = twin ? JOB2_SKILLS.dual : {}; // 쌍둥이 검은 강베기·회전베기를 여러 번에 나눠 벤다 (합은 같게)
+  const up = twin ? JOB2_SKILLS.dual : {}; // 나무 쌍검은 강베기·회전베기를 여러 번에 나눠 벤다 (합은 같게)
   const power = action === 'knifeShadow' ? SKILLS.assassinStep.power : rc ? rc.power : great ? great.power : gale ? galeS.power : whirl ? up.whirl?.power ?? SKILLS.whirl.power : strike ? up.slash?.power ?? strike.power : 1;
   const tw2 = JOB2_TOOL[meleeWeapon]; // 2차 무기 데이터 (치명타 더하기·몰아치기)
   const thrust = action === 'swordSlash3'; // 찌르기는 앞으로 길고 좁게 맞는다
@@ -1675,7 +1675,7 @@ function boltBurst(a, at) {
   const fb = a.fire ? SKILLS[a.skill ?? 'fireball'] : a.skill === 'iceArrow' ? SKILLS.iceArrow : null;
   const R = fb ? a.fire || 0 : BOLT.splash * a.size; // 다 모아 쏜 큰 볼은 터지는 둘레도 크다
   if (mine) spookBugs((b) => Math.hypot(b.x - at.x, b.y - at.y, b.z - at.z) < R + 0.3); // 터진 둘레의 곤충도 놀라 날아감
-  const hot = (fb && a.fire) || a.weapon === 'flameStaff'; // 불꽃 스태프 볼도 파이어볼처럼 불꽃이 튄다 (둘레는 볼 그대로)
+  const hot = (fb && a.fire) || a.weapon === 'flameStaff'; // 나무 스태프 볼도 파이어볼처럼 불꽃이 튄다 (둘레는 볼 그대로)
   const star = (px, py, pz, dx, dz) => FX.burst(hot ? 'flame' : 'star', 8, px, py, pz, { floor: py - 1, dir: [dx, dz], spread: Math.PI, power: 0.8 });
   if (hot) FX.burst('flame', fb ? Math.round(22 * Math.min(2, fb.radius / 2.5)) : 14, at.x, at.y, at.z, { floor: at.y - 1, spread: Math.PI, power: fb ? 1.6 * Math.min(1.8, fb.radius / 2.5) : 1.1 }); // 화염 폭발 불꽃 (넓게 터질수록 많이·멀리)
   // 파이어볼에 곧바로 닿은 몬스터 (닿았는지만 묻는다)
@@ -1687,7 +1687,7 @@ function boltBurst(a, at) {
   }
   let any = false;
   let wore = false;
-  const wpn = a.weapon ?? 'staff'; // 쏜 무기 (불꽃 스태프면 그 세기·내구도)
+  const wpn = a.weapon ?? 'staff'; // 쏜 무기 (나무 스태프면 그 세기·내구도)
   for (const mon of hereMonsters()) {
     if (!mine && mon.id) continue; // 남의 마법 볼: 함께 잡는 몬스터는 쏜 학생이 보낸 피해로 (monHit)
     if (fb && !fb.splash && mon !== direct) continue; // 아이스 애로우: 곧바로 맞은 몬스터만
@@ -2171,7 +2171,7 @@ const BOW = TOOLS.indexOf('bow');
 const isBow = (t) => swingAs(TOOLS[t]) === 'bow'; // 나무 활·장궁 (장궁은 활 동작·화살 그대로, 숫자만 bowSpec)
 const NET = TOOLS.indexOf('net');
 const STAFF = TOOLS.indexOf('staff');
-const isStaff = (t) => swingAs(TOOLS[t]) === 'staff'; // 나무·돌 지팡이와 불꽃 스태프 (불꽃 스태프는 지팡이 동작·마법 볼 그대로, 세기만 JOB2.flame)
+const isStaff = (t) => swingAs(TOOLS[t]) === 'staff'; // 나무·돌 지팡이와 나무 스태프 (나무 스태프는 지팡이 동작·마법 볼 그대로, 세기만 JOB2.flame)
 const DAGGER = TOOLS.indexOf('dagger');
 const isDagger = (t) => swingAs(TOOLS[t]) === 'dagger'; // 단검 · 단도(로그)
 const SHOVEL = TOOLS.indexOf('shovel');
@@ -3005,7 +3005,7 @@ function renderInv() {
   }
   if (invItems.includes(CROSS) || local.bolts > 0) {
     add('bolt', info(cell('🔩', { count: local.bolts, title: `석궁 볼트 ×${local.bolts}` }),
-      local.bolts ? `석궁 볼트 ×${local.bolts}: 참나무 석궁으로 한 발에 하나씩 써요 (볼트통 ${BOLTS.max}개)` : '석궁 볼트를 다 썼어요. 작업대에서 볼트를 새로 만들어 봐요'));
+      local.bolts ? `석궁 볼트 ×${local.bolts}: 석궁으로 한 발에 하나씩 써요 (볼트통 ${BOLTS.max}개)` : '석궁 볼트를 다 썼어요. 작업대에서 볼트를 새로 만들어 봐요'));
   }
   // 나무 그물 (1회용): 누르면 가까운 몬스터에게 던진다. 재료가 많아도 스크롤 없이 보이게 도구 바로 뒤에 둔다
   if (bag.get('woodnet') > 0) {
@@ -3472,7 +3472,8 @@ for (const J of Object.values(JOB2)) if (J.tool) WEAPON_NAMES[J.tool] ??= J.tool
 // 지팡이 강타는 치지 않고 가만히 기를 모아 마나를 채운다: 마나가 들지 않는다 (가득해도 쓸 수 있다)
 const skillCost = (s, anim) => (anim === ANIM.STRIKE_STAFF ? 0 : s.mp);
 // 스킬·패시브 조건은 장비 이름이 아니라 종류로 (목검·돌검 → 한손검, 나무 대검 → 대검)
-const WEAPON_KINDS = { club: '몽둥이', woodSword: '한손검', dagger: '단검', windDagger: '단검', bow: '활', staff: '지팡이', knightSword: '검방패', twinSword: '쌍검', greatSword: '대검', longBow: '장궁', huntBow: '사냥활', crossbow: '석궁', flameStaff: '스태프', frostBook: '마법책', stormBand: '팔찌', shuriken: '표창', woodKnife: '나이프' };
+const WEAPON_KINDS = { club: '몽둥이', woodSword: '한손검', dagger: '단검', bow: '활', staff: '지팡이' };
+for (const J of Object.values(JOB2)) if (J.tool) WEAPON_KINDS[J.tool] = J.kind; // 2차 무기 종류 (shared/world.js JOB2.kind)
 const weaponList = (s) => Object.keys(s.weapons).map((w) => WEAPON_KINDS[w] ?? WEAPON_NAMES[w]).join('·');
 // 지팡이·마법책으로 볼을 쏘는 동작들 (이 동작 중에 누른 스킬은 끝나자마자 쓴다)
 const STAFF_SHOTS = new Set([ANIM.STAFF_CAST, ANIM.STAFF_FIRE, ANIM.STAFF_BIG, ANIM.STORM_ZAP]);
@@ -3545,11 +3546,11 @@ const STRIKE_CHARGE = {
   // 지팡이: 자세를 다 잡은 뒤로 모으는 내내 둘레에서 파란 빛줄기가 천천히 지팡이 끝으로 모여든다 (마나 기운)
   // 스트림샷: 어깨에 다 올린 뒤 쏘기 전까지 석궁에 얹힌 볼트 촉으로 하늘빛 빛줄기가 빠르게 모여든다
   [ANIM.STREAM_SHOT]: { at: STREAM_AT.raise - 0.05, tip: '화살촉', dur: STREAM_AT.fire - STREAM_AT.raise - 0.08, rate: 130, life: 0.12, radius: [0.5, 0.85], colors: [0xfff3a0, 0xbfeaff, 0x7dd6ff] },
-  // 플레임볼: 구체가 부푸는 동안 둘레에서 불빛 줄기가 불꽃 스태프 끝으로 모여든다
+  // 플레임볼: 구체가 부푸는 동안 둘레에서 불빛 줄기가 나무 스태프 끝으로 모여든다
   [ANIM.FLAMEBALL]: { at: FLAMEBALL_T.raise + 0.05, tip: '끝마개', dur: FLAMEBALL_T.charge - FLAMEBALL_T.raise, rate: 110, life: 0.16, radius: [0.7, 1.2], colors: [0xfff1b0, 0xffa040, 0xff5a1f] },
   // 아이스 애로우: 손에 눈꽃이 모이는 동안 둘레에서 하늘빛 줄기가 오른손으로 모여든다 (책에는 끝마개가 없어 손 자리로)
   [ANIM.CHAIN_LIGHTNING]: { at: 0.12, fwd: 0.1, dur: CHAIN_T.charge - 0.12, rate: 120, life: 0.14, radius: [0.55, 0.95], colors: [0xfffbd0, 0xffe14a, 0xffb800] }, // 체인 라이트닝: 손 앞으로 노란 빛가루가 모인다
-  [ANIM.ICE_ARROW]: { at: ICE_ARROW_T.raise + 0.05, fwd: 0.07, // 손 소켓에서 몸 앞쪽으로 (손바닥 앞 · 서리 마법책 눈꽃 모으기와 같은 자리)
+  [ANIM.ICE_ARROW]: { at: ICE_ARROW_T.raise + 0.05, fwd: 0.07, // 손 소켓에서 몸 앞쪽으로 (손바닥 앞 · 나무 마법책 눈꽃 모으기와 같은 자리)
     dur: ICE_ARROW_T.charge - ICE_ARROW_T.raise, rate: 110, life: 0.16, radius: [0.7, 1.2], colors: [0xffffff, 0xbfeaff, 0x5fb8ff] },
   [ANIM.STRIKE_STAFF]: { at: 0.4, tip: '끝마개', dur: 600, rate: 26, life: 0.45, radius: [0.8, 1.4], colors: [0x7dd6ff, 0xbfeaff, 0x4fb4ff] },
 };
@@ -5271,7 +5272,7 @@ const input = createInput({
       if (local.tool === CROSS) { crossFire(); return; }
       if (local.tool === SHURI) { starFire(true); return; }
       if (isBow(local.tool)) { drawBow(); return; }
-      if (TOOLS[local.tool] === 'stormBand') { // 번개 팔찌 (전격술사): 앞쪽 몬스터에게 번개를 잇는다 (꾹 누르면 계속, updateMe 가 지진다)
+      if (TOOLS[local.tool] === 'stormBand') { // 나무 팔찌 (전격술사): 앞쪽 몬스터에게 번개를 잇는다 (꾹 누르면 계속, updateMe 가 지진다)
         if (local.actLeft > 0 || !useMana(ZAP.cost)) return;
         startAct(ANIM.STORM_ZAP);
         local.zapT = 0;
@@ -5289,7 +5290,7 @@ const input = createInput({
       // 단검도 같은 흐름: 점프 중이면 공중에서 베기, 더블 점프 중이면 앞 아래로 내려가며 베기, 달리는 중이면 숙여 달려들며 베기
       const sword = swingAs(TOOLS[local.tool]) === 'woodSword'; // 기사 검도 목검 동작
       const great = TOOLS[local.tool] === GREAT_TOOL; // 대검: 점프하면 내려베기, 더블 점프하면 착지하며 내려찍기, 달리면 올려베기 (1타는 누르고 있으면 2타·3타로)
-      const twin = TOOLS[local.tool] === 'twinSword'; // 쌍둥이 검 (쌍검사): 목검과 같은 흐름, 땅에서는 양손 번갈아 베기
+      const twin = TOOLS[local.tool] === 'twinSword'; // 나무 쌍검 (쌍검사): 목검과 같은 흐름, 땅에서는 양손 번갈아 베기
       const knife = TOOLS[local.tool] === 'woodKnife'; // 어쌔신 나무 나이프: 땅에서 찌르기 1~3타만 (점프·대시 공격은 아직 없음)
       if (!sword && !great && !twin && !knife && TOOLS[local.tool] !== 'club' && !isDagger(local.tool)) return;
       // 점프·더블 점프·대시 공격은 어느 무기든 마나를 쓰지 않는다
@@ -7383,7 +7384,7 @@ function updateMe(dt) {
     else if (stats.mp >= need) { stats.mp -= need; mpSpent += need; }
     else { statShort('mp'); toast('마나(MP)가 모자라요. 조금 기다리면 다시 차요'); fire(ANIM.STAFF_FIRE); }
   }
-  // 전격 (번개 팔찌): 공격키를 누르고 있는 동안 계속 내뿜는다 (짧게 눌러도 ZAP.tap 초는). 마나가 초마다 들고, 맞거나 팔찌를 내려놓으면 끊긴다
+  // 전격 (나무 팔찌): 공격키를 누르고 있는 동안 계속 내뿜는다 (짧게 눌러도 ZAP.tap 초는). 마나가 초마다 들고, 맞거나 팔찌를 내려놓으면 끊긴다
   if (local.act === ANIM.STORM_ZAP && local.actLeft > 0) {
     local.zapT += dt;
     if (TOOLS[local.tool] !== 'stormBand' || local.hurt > 0 || (!input.holding('attack') && local.zapT >= ZAP.tap)) local.actLeft = 0;

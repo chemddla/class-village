@@ -1,4 +1,4 @@
-// 불꽃 스태프(화염술사 2차 무기) 디자인 시안: 칸마다 주민이 다른 스태프를 들고 빙글 돈다 (고른 것을 equipment.js 로 옮긴다)
+// 나무 스태프(화염술사 2차 무기) 디자인 시안: 칸마다 주민이 다른 스태프를 들고 빙글 돈다 (고른 것을 equipment.js 로 옮긴다)
 // 시안 스태프는 이 화면에서만 EQUIPMENT·ACTIONS 에 잠깐 끼워 넣는다 (게임 표는 건드리지 않음). 화면: /flamestaff.html
 import * as THREE from 'three';
 import { createVillager, PRESETS } from './villager/villager.js';

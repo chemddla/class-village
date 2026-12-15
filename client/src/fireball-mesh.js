@@ -1,4 +1,4 @@
-// 화염 구체 모양: 파이어볼·플레임볼·불꽃 스태프 볼이 날아갈 때(arrows.js), 지팡이 끝에 모일 때(villager/equipment.js) 함께 쓴다
+// 화염 구체 모양: 파이어볼·플레임볼·나무 스태프 볼이 날아갈 때(arrows.js), 지팡이 끝에 모일 때(villager/equipment.js) 함께 쓴다
 import * as THREE from 'three';
 
 // 파이어볼·플레임볼: 뒤로 불꽃이 휘날리는 혜성 꼴 화염 구체 (+Z 가 날아가는 쪽, place 가 lookAt 으로 돌린다)

@@ -111,7 +111,7 @@ export function openJob2Pick({ look, ids, onPick }) {
   openPick({
     head: '2차 전직: 갈래를 누르면 설명이 나와요',
     pics: portraits(look, ids.map((k) => [k, JOB2[k].tool])),
-    cards: ids.map((k, i) => ({ id: k, color: J2_COLORS[i % 4], emblem: JOB2[k].icon, name: JOB2[k].name, en: JOB2[k].hold, wp: JOB2[k].weapon, alt: `${JOB2[k].weapon} 든 ${JOB2[k].name}` })),
+    cards: ids.map((k, i) => ({ id: k, color: J2_COLORS[i % 4], emblem: JOB2[k].icon, name: JOB2[k].name, en: JOB2[k].hold, wp: `${JOB2[k].weapon} (${JOB2[k].kind})`, alt: `${JOB2[k].weapon} 든 ${JOB2[k].name}` })),
     detail: (k) => {
       const J = JOB2[k];
       return `<p><b style="color:color-mix(in srgb, ${J2_COLORS[ids.indexOf(k) % 4]} 70%, var(--ink))">${J.name}</b><br>${J.look.replaceAll('. ', '.<br>')}</p>

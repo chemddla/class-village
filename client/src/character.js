@@ -653,7 +653,7 @@ export class Character {
 // 오른손 도구의 손잡이 쪽(a)과 머리 끝(b)의 세계 좌표. 도구가 없으면 false
 // 끝점은 도구를 처음 볼 때 한 번 재서 기억해 둔다 (소켓 기준 가장 먼 부품까지)
 const inv = new THREE.Matrix4();
-// side: 자취를 그릴 손 소켓 (쌍둥이 검 왼손 베기는 leftSocket: 동작의 trailL)
+// side: 자취를 그릴 손 소켓 (나무 쌍검 왼손 베기는 leftSocket: 동작의 trailL)
 function toolEnds(rig, a, b, side = 'rightSocket') {
   const tool = rig[side]?.children[0];
   if (!tool) return false;

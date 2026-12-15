@@ -1,4 +1,4 @@
-// 석궁수(2차 전직) 참나무 석궁 동작: 어깨에 대고 한 발 쏘기 · 크랭크 장전 · 스트림샷
+// 석궁수(2차 전직) 나무 석궁 동작: 어깨에 대고 한 발 쏘기 · 크랭크 장전 · 스트림샷
 // 두 손으로 쥔다 (equipment.js CROSS_GRIP). 쥔 자리·석궁 방향을 몸통 기준으로 fx.grip 에 넣는다 (x 오른쪽(-)·왼쪽(+), y 위, z 앞)
 // 언제 몇 발 쏘는지·볼트·탄창은 client/src/main.js, 숫자는 shared/world.js JOB2.cross · SKILLS.streamShot
 import { ACTIONS, POSE } from './actions.js';

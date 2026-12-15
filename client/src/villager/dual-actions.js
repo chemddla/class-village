@@ -401,7 +401,7 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
   // 기본 공격 세 타는 손목을 덜 꺾는다 (한 손 쥐기 기본 한계 1.3 → TWIN_WRIST): 짧은 칼을 빠르게 번갈아 휘두르는 동안 칼을 겨눈 방향에 맞추느라
   // 손목이 70~80° 씩 꺾여 팔이 이상하게 꺾여 보였다. 넘치는 만큼은 칼이 주먹을 따라간다 (칼끝이 조금 덜 겨눠진다)
   const TWIN_WRIST = 0.8;
-  // 팔 펴기 한계(soft: 팔 길이의 이만큼부터 덜 편다 · 쌍둥이 검 기본 0.85): X 자 베기는 벤 끝까지 0.98 로 풀어 두 팔을 쭉 뻗어 베어 내고,
+  // 팔 펴기 한계(soft: 팔 길이의 이만큼부터 덜 편다 · 나무 쌍검 기본 0.85): X 자 베기는 벤 끝까지 0.98 로 풀어 두 팔을 쭉 뻗어 베어 내고,
   // 1타가 그 끝 자세에서 시작하므로 1타 처음에 기본값으로 천천히 되돌린다 (한 번에 바꾸면 곧게 편 팔이 한 장면 만에 굽는다)
   const SOFT = 0.85, SOFT_X = 0.98;
   const softOf = { twinSlash1: (u) => kf(u, [0, SOFT_X], [0.3, SOFT]), twinSlash2: () => SOFT, twinSlash3: (u) => kf(u, [X0, SOFT], [X1, SOFT_X]) };

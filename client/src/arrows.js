@@ -41,9 +41,9 @@ const BOLT_PARTS = [
   [new THREE.SphereGeometry(0.08, 12, 8), new THREE.MeshBasicMaterial({ color: '#f4fdff' })],
   [new THREE.SphereGeometry(0.13, 12, 8), new THREE.MeshBasicMaterial({ color: '#7dd6ff', transparent: true, opacity: 0.5, depthWrite: false })],
 ];
-// 불꽃 스태프(화염술사)로 쏜 볼: 파이어볼을 마법 볼 크기로 줄인 작은 불덩이 (불꽃 혀·불꼬리·불씨가 그대로 일렁인다)
+// 나무 스태프(화염술사)로 쏜 볼: 파이어볼을 마법 볼 크기로 줄인 작은 불덩이 (불꽃 혀·불꼬리·불씨가 그대로 일렁인다)
 const FIRE_BOLT_SCALE = 0.6;
-// 서리 마법책(빙결술사)으로 쏜 볼: 날카로운 얼음 조각. 길쭉한 팔면체 심(밝은 하늘빛) + 반투명 얼음 껍질 + 옆에 붙은 작은 조각 둘, 날아가며 빙글 돈다
+// 나무 마법책(빙결술사)으로 쏜 볼: 날카로운 얼음 조각. 길쭉한 팔면체 심(밝은 하늘빛) + 반투명 얼음 껍질 + 옆에 붙은 작은 조각 둘, 날아가며 빙글 돈다
 const ICE_BOLT = {
   core: new THREE.MeshBasicMaterial({ color: '#e8f8ff' }),
   shell: new THREE.MeshBasicMaterial({ color: '#7fd0ff', transparent: true, opacity: 0.55, depthWrite: false }),
@@ -355,7 +355,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null) 
     a.mesh.removeFromParent(); // 몸에 꽂힌 화살은 그 관절 아래에 있다
     if (a.bolt && pop) { // 볼은 사라지는 자리(화면에 그린 자리)에서 펑
       const at = a.tip ?? a.mesh.position;
-      const b = a.fire ? makeFireBurst(at, a.fire, a.skill === 'flameball') : a.weapon === 'flameStaff' ? makeFireBurst(at, BOLT.splash * a.size) : a.weapon === 'frostBook' ? makeIceBurst(at, a.size) : makeBurst(at, a.size); // 서리 마법책 얼음 조각은 깨지며 파편 // 불꽃 스태프 볼도 파이어볼처럼 불꽃 폭발 (크기는 볼이 맞히는 둘레만큼)
+      const b = a.fire ? makeFireBurst(at, a.fire, a.skill === 'flameball') : a.weapon === 'flameStaff' ? makeFireBurst(at, BOLT.splash * a.size) : a.weapon === 'frostBook' ? makeIceBurst(at, a.size) : makeBurst(at, a.size); // 나무 마법책 얼음 조각은 깨지며 파편 // 나무 스태프 볼도 파이어볼처럼 불꽃 폭발 (크기는 볼이 맞히는 둘레만큼)
       scene.add(b.obj);
       bursts.push(b);
       onBurst?.(a, at);
@@ -566,8 +566,8 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null) 
     shoot(char, mine, pitch = 0, bolt = false, power = 1, { pierce = 0, dmg = 1, at: from = null, dir: aim = null, straight = false, view = false, speed = 0, fire = 0, range = 0, skill = '', star = false, hand = 'R', roll = 0 } = {}) {
       const spec = bowSpec(TOOLS[char.tool]); // 표창도 JOB2.ninja 의 range·speed
       const cross = !bolt && !fire && TOOLS[char.tool] === 'crossbow';
-      const flameStaff = bolt && TOOLS[char.tool] === 'flameStaff'; // 불꽃 스태프로 쏜 볼: 불빛 볼 · 그 무기 세기 (main.js boltBurst 의 a.weapon)
-      const frostBook = bolt && !fire && TOOLS[char.tool] === 'frostBook'; // 서리 마법책으로 쏜 볼: 날카로운 얼음 조각 · 그 무기 세기
+      const flameStaff = bolt && TOOLS[char.tool] === 'flameStaff'; // 나무 스태프로 쏜 볼: 불빛 볼 · 그 무기 세기 (main.js boltBurst 의 a.weapon)
+      const frostBook = bolt && !fire && TOOLS[char.tool] === 'frostBook'; // 나무 마법책으로 쏜 볼: 날카로운 얼음 조각 · 그 무기 세기
       // star: 닌자 표창 (판이 땅과 나란히 누워 빙글빙글 돌며 곧게 날아간다. 안쪽 spin 무리를 돌린다)
       let mesh;
       if (star) {

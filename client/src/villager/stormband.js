@@ -1,4 +1,4 @@
-// 번개 팔찌 (전격술사 2차 무기, 시안: thunderband-samples.js 라 "두 겹 고리")
+// 나무 팔찌 (전격술사 2차 무기, 시안: thunderband-samples.js 라 "두 겹 고리")
 // 손목에 나무 고리 두 개를 겹쳐 차고, 그 사이에서 노란 전기가 위아래로 탁탁 튄다. 두 손목에 한 쌍 (equipment.js 가 양손 소켓에 하나씩)
 // 소켓은 주먹 가운데라, 매 장면 placeBand 가 아래팔(팔꿈치 관절) 기준 손목 바로 위 자리로 옮긴다 (손을 꺾어도 팔찌는 팔에 붙어 있게)
 import * as THREE from 'three';

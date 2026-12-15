@@ -581,7 +581,7 @@ function greatSword() {
   g.traverse((m) => { if (m.isMesh) m.userData.outlineWidth = 0.004; });
   return grip(g);
 }
-// ── 참나무 석궁 (석궁수 2차 무기 · shared/world.js JOB2.cross.tool) ──
+// ── 나무 석궁 (석궁수 2차 무기 · shared/world.js JOB2.cross.tool) ──
 // 도구 공간 +y 가 쏘는 쪽 (오른손 = 0 에서 개머리 쪽을 쥐고, 왼손은 CROSS_GRIP 에서 앞 몸통을 받친다) · +z 가 볼트를 얹는 윗면
 // 개머리(뒤 끝)를 어깨에 대고, 앞 끝에 가로로 누운 짧은 활(활대)이 달렸다. 시위는 활대 두 끝에서 걸쇠(가운데)까지
 export const CROSS_GRIP = 0.065; // 주민 팔이 짧아 두 손이 가깝다 (어깨에 대고도 왼손이 닿게)
@@ -818,7 +818,7 @@ function bow() {
   g.userData.bow = { top, bottom, rest, string: str, arrow, nock: rest.clone() };
   return grip(g);
 }
-// 궁사 숲 장궁: 나무 활보다 1.7배쯤 긴 짙은 원목 활대 · 긴 가죽 줌통 · 두 끝 가까이 묶은 끈 (시위·화살은 bow 와 같은 짜임이라 bowDraw 가 그대로 당긴다)
+// 궁사 나무 장궁: 나무 활보다 1.7배쯤 긴 짙은 원목 활대 · 긴 가죽 줌통 · 두 끝 가까이 묶은 끈 (시위·화살은 bow 와 같은 짜임이라 bowDraw 가 그대로 당긴다)
 function longBow() {
   const g = new THREE.Group();
   g.name = '활';
@@ -915,7 +915,7 @@ function staff() {
   return grip(g);
 }
 
-// ── 불꽃 스태프 (화염술사 2차 무기, 시안: flamestaff-samples.js 다. 소용돌이 불꽃) ──
+// ── 나무 스태프 (화염술사 2차 무기, 시안: flamestaff-samples.js 다. 소용돌이 불꽃) ──
 // 비틀린 숯 가지가 주민 키만큼 길고, 끝이 셋으로 갈라져 빛나는 숯덩이를 감싼다. 빨강·노랑 불 리본 두 가닥이
 // 숯덩이 둘레를 나선으로 감아 오르며 돌고, 가운데 작은 심 불이 일렁이며, 불티가 위로 날아오른다 (움직임: userData.flameAnim)
 // 쥐는 곳(0)이 아래쪽 3분의 1. 숯덩이가 끝마개(crystal): 마법을 쓸 때 빛나고 볼이 거기서 나간다
@@ -1030,24 +1030,24 @@ export const EQUIPMENT = {
     guardL: { 'shoulderL.rx': -0.16, 'shoulderL.ry': -0.74, 'shoulderL.rz': 0.69, 'elbowL.rx': -1.7, 'handL.rx': 0, 'handL.ry': 0, 'handL.rz': 0 },
     // guardAtk: 기본 공격(swordSlash…) 동안 왼팔: 어깨를 옆으로 더 벌려 방패를 몸 왼쪽 옆으로 치워 검이 방패를 지나가지 않게 (목검 공격은 왼팔을 가슴 앞으로 끌어온다)
     guardAtk: { 'shoulderL.rx': -0.16, 'shoulderL.ry': 0, 'shoulderL.rz': 1.3, 'elbowL.rx': -1.2, 'handL.rx': 0, 'handL.ry': 0, 'handL.rz': 0 } },
-  twinSword: { label: '쌍둥이 검', right: woodSword, left: woodSword, carry: [-0.5, -0.5], softReach: 0.85 }, // softReach: 휘두른 끝에 팔이 다 펴져 멈췄다가 접힐 때 팔꿈치가 한 장면 만에 튕겼다 // 쌍검사(2차 전직): 지금은 목검을 양손에 하나씩 (새 모양은 나중에)
+  twinSword: { label: '나무 쌍검', right: woodSword, left: woodSword, carry: [-0.5, -0.5], softReach: 0.85 }, // softReach: 휘두른 끝에 팔이 다 펴져 멈췄다가 접힐 때 팔꿈치가 한 장면 만에 튕겼다 // 쌍검사(2차 전직): 지금은 목검을 양손에 하나씩 (새 모양은 나중에)
   dagger: { label: '단검', right: dagger, carry: [0.5, 0] },
   woodKnife: { label: '나무 나이프', right: woodKnife, carry: [0, 0] }, // 암살자 2차 무기 (설계 중): 사시미칼처럼 바로 쥔다
-  windDagger: { label: '단도', right: windDagger, carry: [0.5, 0], as: 'dagger' }, // 로그 2차 무기: 단검처럼 역수로 쥐고 단검 동작을 그대로 쓴다 // 역수: 날이 아래팔을 따라 뒤 위로 눕는다
+  windDagger: { label: '나무 단도', right: windDagger, carry: [0.5, 0], as: 'dagger' }, // 로그 2차 무기: 단검처럼 역수로 쥐고 단검 동작을 그대로 쓴다 // 역수: 날이 아래팔을 따라 뒤 위로 눕는다
     // 닌자 2차 무기: 오른손 손가락 사이에 나무 표창 · 허리 뒤에 짧은 단도 (표창과 단도가 한 벌) · 달리기는 닌자 뛰기(acts)
   shuriken: { label: '나무 표창', right: shuriken, back: () => waistKnife(), carry: [0, 0], acts: { run: 'ninjaRun' } },
-  ninjaSet: { label: '나무 표창 + 단도', right: shuriken, left: windDagger, back: () => waistKnife(true), carry: [0, 0] }, // 닌자 대시·내리꽂기: 허리의 단도를 왼손으로 뽑아 쥔다 (ninja-actions.js leftHanded)
+  ninjaSet: { label: '나무 표창 + 나무 단도', right: shuriken, left: windDagger, back: () => waistKnife(true), carry: [0, 0] }, // 닌자 대시·내리꽂기: 허리의 단도를 왼손으로 뽑아 쥔다 (ninja-actions.js leftHanded)
   // 활은 시위가 팔 뒤쪽(몸 뒤 안쪽)으로 가게 세워 든다 (carryL: 왼손 소켓 회전을 직접 정함)
   bow: { label: '활', left: bow, back: quiver, carry: [0, 0], carryL: [-0.75, 0.75, 0.2] },
-  crossbow: { label: '참나무 석궁', right: crossbow, back: boltQuiver, carry: [0, 0], twoHand: CROSS_GRIP, guard: CROSS_GUARD, shoulderIn: 0 }, // 석궁수(2차 전직): 두 손으로 허리 앞에 들고 다닌다 (guard)
-  huntBow: { label: '사냥꾼의 활과 키트', left: huntBow, back: quiver, belt: huntKit, carry: [0, 0], carryL: [-0.75, 0.75, 0.2], as: 'bow' }, // 사냥꾼(2차 전직): 활 동작 그대로 · 허리 오른쪽에 키트
-  longBow: { label: '숲 장궁', left: longBow, back: quiver, carry: [0, 0], carryL: [-0.75, 0.75, 0.2], as: 'bow' }, // 궁사(2차 전직): 활 동작을 그대로 (as)
+  crossbow: { label: '나무 석궁', right: crossbow, back: boltQuiver, carry: [0, 0], twoHand: CROSS_GRIP, guard: CROSS_GUARD, shoulderIn: 0 }, // 석궁수(2차 전직): 두 손으로 허리 앞에 들고 다닌다 (guard)
+  huntBow: { label: '나무 사냥활', left: huntBow, back: quiver, belt: huntKit, carry: [0, 0], carryL: [-0.75, 0.75, 0.2], as: 'bow' }, // 사냥꾼(2차 전직): 활 동작 그대로 · 허리 오른쪽에 키트
+  longBow: { label: '나무 장궁', left: longBow, back: quiver, carry: [0, 0], carryL: [-0.75, 0.75, 0.2], as: 'bow' }, // 궁사(2차 전직): 활 동작을 그대로 (as)
   staff: { label: '마법 지팡이', right: staff, carry: [-0.3, 0] }, // 끝이 앞을 향하게 (살짝 위로)
-  // 서리 마법책(빙결술사): 왼손에 펼쳐 든다. armL: 거의 모든 동작에서 왼팔을 이 자세로 덮어써 책을 가슴 앞에 받친 채 (지팡이 동작은 오른손으로)
-  frostBook: { label: '서리 마법책', left: frostBook, carry: [0, 0], as: 'staff', acts: { staffBolt: 'bookBolt', staffCharge: 'bookCharge', staffFire: 'bookFire', staffBig: 'bookBig' }, armL: { 'shoulderL.rx': -0.42, 'shoulderL.ry': 0, 'shoulderL.rz': 0.32, 'elbowL.rx': -1.0, 'handL.rx': -0.65 } }, // 왼팔을 앞으로 내밀어 책이 가슴에 묻히지 않게 · 손목은 젖혀 손바닥이 위로 책을 받치게
-  // 번개 팔찌(전격술사): 두 손목에 하나씩 (소켓에 붙지만 매 장면 손목 위 아래팔로 옮긴다: stormband.js placeBand). 손이 비어 마법 동작은 서리 마법책의 빈 오른손 동작을 그대로
-  stormBand: { label: '번개 팔찌', right: stormBand, left: stormBand, carry: [0, 0], as: 'staff', acts: { staffBolt: 'bookBolt', staffCharge: 'bookCharge', staffFire: 'bookFire', staffBig: 'bookBig' } },
-  flameStaff: { label: '불꽃 스태프', right: flameStaff, carry: [-1.1, 0], as: 'staff' }, // 화염술사(2차 전직): 지팡이 동작을 그대로 (as) · 길어서 세워 든다
+  // 나무 마법책(빙결술사): 왼손에 펼쳐 든다. armL: 거의 모든 동작에서 왼팔을 이 자세로 덮어써 책을 가슴 앞에 받친 채 (지팡이 동작은 오른손으로)
+  frostBook: { label: '나무 마법책', left: frostBook, carry: [0, 0], as: 'staff', acts: { staffBolt: 'bookBolt', staffCharge: 'bookCharge', staffFire: 'bookFire', staffBig: 'bookBig' }, armL: { 'shoulderL.rx': -0.42, 'shoulderL.ry': 0, 'shoulderL.rz': 0.32, 'elbowL.rx': -1.0, 'handL.rx': -0.65 } }, // 왼팔을 앞으로 내밀어 책이 가슴에 묻히지 않게 · 손목은 젖혀 손바닥이 위로 책을 받치게
+  // 나무 팔찌(전격술사): 두 손목에 하나씩 (소켓에 붙지만 매 장면 손목 위 아래팔로 옮긴다: stormband.js placeBand). 손이 비어 마법 동작은 나무 마법책의 빈 오른손 동작을 그대로
+  stormBand: { label: '나무 팔찌', right: stormBand, left: stormBand, carry: [0, 0], as: 'staff', acts: { staffBolt: 'bookBolt', staffCharge: 'bookCharge', staffFire: 'bookFire', staffBig: 'bookBig' } },
+  flameStaff: { label: '나무 스태프', right: flameStaff, carry: [-1.1, 0], as: 'staff' }, // 화염술사(2차 전직): 지팡이 동작을 그대로 (as) · 길어서 세워 든다
   // guard: 두 손으로 쥔 채 들고 다니는 자세 (서기·걷기·달리기에서도 두 손으로 쥐고 칼끝을 앞 아래로)
   greatSword: { label: '나무 대검', right: greatSword, carry: [0, 0], twoHand: GREAT_GRIP, guard: GREAT_GUARD, pose: GREAT_POSE, stance: GREAT_STANCE, shoulderIn: 0 }, // shoulderIn 0: 몸통을 튼 채 앞으로 뻗은 왼팔의 어깨 관절을 안쪽으로 당기면 몸통에 묻힌다
 };
@@ -1186,7 +1186,7 @@ export function attachEquipment(rig, id, stone = false) {
   // stance: 서 있을 때(idle)만 더하는 다리 자세 (걷기·달리기는 다리를 그대로 둔다)
   const still = e.stance ? { ...e.pose, ...e.stance } : e.pose;
   rig.carryPose = e.pose ? (action) => (action === 'idle' ? still : CARRY_ACTIONS.has(action) ? e.pose : null) : null;
-  // armL: 왼팔 관절을 덮어쓰는 값 (서리 마법책). 쓰러지기·구르기·아파하기처럼 몸 전체가 흔들리는 동작은 그대로
+  // armL: 왼팔 관절을 덮어쓰는 값 (나무 마법책). 쓰러지기·구르기·아파하기처럼 몸 전체가 흔들리는 동작은 그대로
   rig.carryArmL = e.armL ? (action) => (ARM_FREE.has(action) ? null : e.armL) : null;
   const R = stone ? stoneMake(id, e.right) : e.right;
   const L = stone ? stoneMake(id, e.left) : e.left;
@@ -1650,7 +1650,7 @@ function twoHandGrip(rig, y, w, dt, aim) {
 // (주먹을 아래팔과 한 줄로 펴고 칼만 손 안에서 돌려 맞추면, 칼이 주먹을 가로지르지 않고 손끝에서 뻗어 나온 것처럼 보인다)
 // 그래서 찌르기처럼 아래팔과 칼이 같은 쪽을 향하면 손목이 새끼손가락 쪽으로 크게 꺾인다
 const WRIST_BEND = 1.3; // 이보다 더 꺾어야 하면 넘친 만큼만 주먹을 팔 쪽으로 되돌린다 (칼끝도 그만큼 덜 겨눠진다)
-// s: 쥐는 손 ('R' 오른손 · 'L' 왼손: 쌍둥이 검 왼손 베기). 왼손이면 aim 은 왼쪽으로 뒤집어 둔 값이고, 기억해 두는 값은 따로(…L)
+// s: 쥐는 손 ('R' 오른손 · 'L' 왼손: 나무 쌍검 왼손 베기). 왼손이면 aim 은 왼쪽으로 뒤집어 둔 값이고, 기억해 두는 값은 따로(…L)
 // 한 손 쥐는 정도(rig.oneHandW…)를 w 쪽으로. 쥘 때(twice)는 두 번 걸러 S자로 쥔다: 한 번만 거르면 첫 장면에 28% 를 한꺼번에 쥐어
 // 서 있다가 첫 타를 칠 때 손이 한 장면에 25도 넘게 휙 돈다 (두 손 쥐기를 놓을 때와 같은 까닭). 놓을 때는 한 번만
 function gripTo(rig, sx, w, rate, twice, dt) {
@@ -1659,7 +1659,7 @@ function gripTo(rig, sx, w, rate, twice, dt) {
   const mid = rig[`oneHandW1${sx}`] = twice && w > cur ? (rig[`oneHandW1${sx}`] ?? cur) + (w - (rig[`oneHandW1${sx}`] ?? cur)) * k : w;
   return cur + (mid - cur) * k;
 }
-// soft: 팔 길이의 이만큼부터 뻗는 길이를 부드럽게 줄인다 (armIK softAt. 1 이면 그대로: 쌍둥이 검만 EQUIPMENT.softReach 로 켠다)
+// soft: 팔 길이의 이만큼부터 뻗는 길이를 부드럽게 줄인다 (armIK softAt. 1 이면 그대로: 나무 쌍검만 EQUIPMENT.softReach 로 켠다)
 function oneHandGrip(rig, w, aim, s = 'R', soft = 1) {
   if (aim.soft != null) soft = aim.soft; // 동작이 정한 팔 펴기 한계 (쌍검 X 자 베기: 끝까지 쭉 편다)
   const torso = rig.shoulderR.parent;
@@ -1699,7 +1699,7 @@ function oneHandGrip(rig, w, aim, s = 'R', soft = 1) {
   // 주먹 회전 뒤집기: 몸 기준으로 옮겨 좌우(x)로 뒤집고 다시 세상으로 (세상 기준으로 양쪽에서 뒤집으면 몸이 정면·뒤를 볼 때만 맞고, 비스듬히 서면 칼을 거꾸로 쥔다)
   const frameInv = frameQ.clone().invert();
   const reflQ = (q) => { const l = frameInv.clone().multiply(q); return frameQ.clone().multiply(new THREE.Quaternion(l.x, -l.y, -l.z, l.w)); };
-  // 앞 장면에 주먹을 돌린 쪽을 조금 섞는다 (몸통 기준으로 기억): 칼이 아래팔과 거의 나란해지는 순간 주먹이 칼 둘레로 한 장면에 반 바퀴 돌았다 (쌍둥이 검 3타 왼손).
+  // 앞 장면에 주먹을 돌린 쪽을 조금 섞는다 (몸통 기준으로 기억): 칼이 아래팔과 거의 나란해지는 순간 주먹이 칼 둘레로 한 장면에 반 바퀴 돌았다 (나무 쌍검 3타 왼손).
   // 두 손 쥐기의 prevY 와 같은 방법. 나란하지 않을 때는 거의 영향이 없게 작게
   const prevY = rig[`oneY${sx}`] ? V(...rig[`oneY${sx}`]).applyQuaternion(torsoQ).multiplyScalar(1) : null;
   let lastY = null;
@@ -1855,7 +1855,7 @@ function settleArm(rig, w) {
 export function straightenWrists(rig) {
   // 한 손 쥐기: 충돌 보정이 팔꿈치를 비틀면 거기 매달린 주먹도 같이 돌아 칼끝이 비껴나므로, 쥔 주먹 방향을 되돌려 놓는다
   if (rig.oneFist && (rig.oneHandW ?? 0) > 0.001) blendWorld(rig.handR, rig.oneFist, 1);
-  if (rig.oneFistL && (rig.oneHandWL ?? 0) > 0.001) blendWorld(rig.handL, rig.oneFistL, 1); // 왼손 한 손 쥐기 (쌍둥이 검)
+  if (rig.oneFistL && (rig.oneHandWL ?? 0) > 0.001) blendWorld(rig.handL, rig.oneFistL, 1); // 왼손 한 손 쥐기 (나무 쌍검)
   const w = rig.twoHandW ?? 0;
   if (w < 0.001) return;
   const limit = WRIST_MAX + (1 - w) * 0.4;
@@ -2056,7 +2056,7 @@ export function updateEquipment(rig, root, fx, t, dt, { equipment, action, arrow
   const softOne = EQUIPMENT[equipment]?.softReach ?? 1;
   if (rig.oneAim && rig.oneHandW > 0.001) oneHandGrip(rig, rig.oneHandW, rig.oneAim, 'R', softOne);
   else { rig.oneAim = null; rig.elbowPrev = null; rig.oneFist = null; rig.oneY = null; }
-  // 왼손 한 손 쥐기 (쌍둥이 검 왼손 베기: fx.oneHandL 은 오른손 것을 좌우로 뒤집은 값). 오른손과 따로 쥐고 놓는다
+  // 왼손 한 손 쥐기 (나무 쌍검 왼손 베기: fx.oneHandL 은 오른손 것을 좌우로 뒤집은 값). 오른손과 따로 쥐고 놓는다
   if (fx.oneHandL) rig.oneAimL = fx.oneHandL;
   const w1L = fx.oneHandL ? (fx.oneHandL.w ?? 1) : 0;
   rig.oneHandWL = gripTo(rig, 'L', w1L, w1L ? 40 : 14, fx.oneHandL?.w == null, dt);
@@ -2070,13 +2070,13 @@ export function updateEquipment(rig, root, fx, t, dt, { equipment, action, arrow
   else rig.settleBase = null;
   // 활 당기기: 두 팔을 조준선 위에 놓는다 (시위·화살은 아래에서 오른손을 따라간다)
   if ((fx.bowL ?? 0) > 0.001 || (fx.bowR ?? 0) > 0.001) bowDraw(rig, root, fx.bowL ?? 0, fx.bowR ?? 0, fx.draw ?? 0, fx.bowPitch ?? 0, fx.drop ?? 0, fx.pull ?? 1, fx.bowTune); // pull·bowTune: 장궁은 더 길게 당기고 활 자리도 따로
-  if (equipment === 'frostBook' || rig.frostFx) frostCharge(rig, root, equipment === 'frostBook' ? fx.charge ?? 0 : 0, t); // 서리 마법책: 기를 모으면 오른손에 눈꽃 결정이 모인다
+  if (equipment === 'frostBook' || rig.frostFx) frostCharge(rig, root, equipment === 'frostBook' ? fx.charge ?? 0 : 0, t); // 나무 마법책: 기를 모으면 오른손에 눈꽃 결정이 모인다
   for (const sock of [rig.rightSocket, rig.leftSocket]) {
     sock.traverse((o) => {
       const { rod, bow: b, staff: st, dirt, cross: cb, flameAnim, book, band } = o.userData;
-      flameAnim?.(t); // 불꽃 스태프의 불 리본·심 불·불티
-      if (band) { placeBand(o); band.animate(t, fx.charge ?? 0); } // 번개 팔찌: 손목 위로 옮기고, 기를 모으면 전기가 더 튄다
-      if (book) { // 서리 마법책: 손이 어떻게 돌아가든 몸 앞에서 펼친 면이 위·얼굴 쪽 (몸 방향 × BOOK_TILT)
+      flameAnim?.(t); // 나무 스태프의 불 리본·심 불·불티
+      if (band) { placeBand(o); band.animate(t, fx.charge ?? 0); } // 나무 팔찌: 손목 위로 옮기고, 기를 모으면 전기가 더 튄다
+      if (book) { // 나무 마법책: 손이 어떻게 돌아가든 몸 앞에서 펼친 면이 위·얼굴 쪽 (몸 방향 × BOOK_TILT)
         o.parent.getWorldQuaternion(bookQ).invert();
         root.getWorldQuaternion(bookQ2);
         o.quaternion.copy(bookQ.multiply(bookQ2).multiply(BOOK_TILT));
@@ -2135,7 +2135,7 @@ export function updateEquipment(rig, root, fx, t, dt, { equipment, action, arrow
         st.crystal.material.emissiveIntensity = 0.5 + glow * 2.2;
         st.crystal.rotation.y = t * 1.5;
         const c = fx.charge ?? 0;
-        const fire = !!fx.fire || !!st.alwaysFire; // 파이어볼·불꽃 스태프: 모이는 구체가 날아가는 화염 구체(fireball-mesh.js)와 같은 불덩이
+        const fire = !!fx.fire || !!st.alwaysFire; // 파이어볼·나무 스태프: 모이는 구체가 날아가는 화염 구체(fireball-mesh.js)와 같은 불덩이
         const on = c > 0.01;
         st.orb.visible = on && !fire;
         if (st.orb.visible) st.orb.scale.setScalar(c * (1 + Math.sin(t * 24) * 0.06)); // 살짝 일렁인다
