@@ -107,7 +107,7 @@ const coatButtons = Object.entries(CAT_COATS).map(([k, c]) => {
     villager.set(body(k)); // 몸을 다시 만들면 머리도 사람 머리로 돌아가므로 고양이 머리를 다시 붙인다
     buildCatHead(villager.rig, k, HEAD);
     buildCatBody(villager.rig, k);
-    shortenBody(villager.rig, BODY);
+    shortenBody(villager.rig, { ...BODY, ...CAT_COATS[k].short });
     if (apron) apron = CAT_APRON[k];
     buildApron(villager.rig, apron);
     apronButtons.forEach((x) => x.classList.toggle('on', x.dataset.apron === String(apron)));
@@ -132,6 +132,50 @@ button('끄덕', () => villager.setAction('nod'));
 button('외곽선: ON', (b) => { toon = !toon; b.textContent = `외곽선: ${toon ? 'ON' : 'OFF'}`; });
 button('자동 회전', (b) => { spin = !spin; b.classList.toggle('on', spin); });
 
+// 여러 마리 나란히 보기: cat.html?show=persian,mainecoon,… (털 이름) → 고른 고양이들을 네 마리씩 줄지어 세우고 머리 위에 이름을 단다
+const lineup = [];
+const show = new URLSearchParams(location.search).get('show')?.split(',').filter((k) => CAT_COATS[k]) ?? [];
+if (show.length) {
+  villager.root.visible = false;
+  contact.visible = false;
+  top.style.display = 'none';
+  const PER = 4, GAP = 0.8;
+  const rows = Math.ceil(show.length / PER);
+  show.forEach((k, i) => {
+    const v = createVillager(body(k));
+    scene.add(v.root);
+    buildCatHead(v.rig, k, HEAD); // 몸 다듬기는 제자리(원점)에서 잰 뒤 자리로 옮긴다
+    buildCatBody(v.rig, k);
+    shortenBody(v.rig, { ...BODY, ...CAT_COATS[k].short });
+    buildApron(v.rig, CAT_APRON[k]);
+    const row = Math.floor(i / PER), n = Math.min(PER, show.length - row * PER);
+    v.root.position.set((i % PER - (n - 1) / 2 + (row % 2 ? 0.5 : 0) - (rows > 1 ? 0.25 : 0)) * GAP, 0, (rows - 1) * 0.85 - row * 1.7); // 뒷줄일수록 멀리 · 줄마다 반 칸 어긋나게 (앞줄에 가리지 않게)
+    const cv = document.createElement('canvas');
+    cv.width = 512; cv.height = 128;
+    const g = cv.getContext('2d');
+    g.font = '700 60px "Malgun Gothic", sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = 12; g.strokeStyle = '#ffffff'; g.lineJoin = 'round';
+    g.strokeText(CAT_COATS[k].label, 256, 64);
+    g.fillStyle = '#5a3b2c';
+    g.fillText(CAT_COATS[k].label, 256, 64);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
+    tag.scale.set(0.64, 0.16, 1);
+    tag.position.set(v.root.position.x, 0.02, v.root.position.z + 0.32); // 발 앞 바닥에: 머리 위에 달면 뒷줄 고양이와 겹친다
+    tag.renderOrder = 10;
+    scene.add(tag);
+    lineup.push(v);
+  });
+  Object.assign(key.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2 });
+  key.shadow.camera.updateProjectionMatrix();
+  const fit = Math.max(1, 1.45 / (innerWidth / innerHeight)); // 세로로 긴 창에서는 양 끝이 잘리지 않게 물러선다
+  camera.position.set(0, 3.4 * fit, 6 * fit);
+  controls.target.set(0, 0.5, 0);
+  controls.maxDistance = 10;
+}
+
 function resize() {
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
@@ -147,6 +191,11 @@ renderer.setAnimationLoop(() => {
   villager.update(clock.elapsedTime, dt);
   updateCatBody(villager.rig, clock.elapsedTime);
   syncToon(villager.root, toon);
+  for (const v of lineup) {
+    v.update(clock.elapsedTime, dt);
+    updateCatBody(v.rig, clock.elapsedTime);
+    syncToon(v.root, toon);
+  }
   controls.update();
   renderer.render(scene, camera);
 });

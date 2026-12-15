@@ -71,6 +71,7 @@ import { FX } from './fx.js';
 import { canvasTexture, setMaxAnisotropy } from './villager/textures.js';
 import { createPlazaMonsters } from './monsters/plaza-monsters.js';
 import { createCatNpcs, CAT_RADIUS } from './cat-npcs.js';
+import { createDutyMenu } from './cat-duty.js';
 import { createHuntDogs, askDog } from './hunt-dog.js';
 import { COATS } from './dog.js';
 import { createTraps } from './traps.js';
@@ -242,6 +243,18 @@ const catNpcs = createCatNpcs(village.group, {
   charOf: (sid) => (sid === room?.sessionId ? me : others.get(sid)?.char),
   weather: () => room?.state.wx, // 날씨 반응 (비·눈·벚꽃잎·낙엽)
   snowy: () => room?.state.wx === 'snow' && (room.state.sg ?? 0) >= SNOW.need * 100, // 눈이 쌓인 날: 고양이도 눈사람·눈싸움
+  level: (id) => (villageBuild ? buildLevel(villageBuild, id) : 0), // 맡은 건물이 서 있나 (Lv1 부터 그 자리에서 일한다)
+  scene, inRoom: () => inRoom, // 미용실·옷가게 안 고양이: 그 방에 들어간 화면에만 보인다
+});
+// 건물 담당 고양이에게 말 걸기 창: 건물 기능 · 건물 키우기 · 이야기 (client/src/cat-duty.js)
+const dutyMenu = createDutyMenu({
+  open: (kind) => { // 고양이 건너편에서 말을 걸었으면 작업대가 멀 수 있다: 서버가 받아 주는 거리(SHOP_REACH + 0.8) 밖이면 다가오라고만
+    const b = { shop: counter, make: bench, furn: furnBench, pharm: pharmBench, forge: forgeBench, town: decorBench }[kind];
+    if (me && b && b.dist(me.x, me.z) > SHOP_REACH + 0.7) { toast('작업대(계산대)에 조금 더 다가가서 다시 말을 걸어 줘요'); return; }
+    openShop(kind);
+  },
+  build: (id) => { closeShop(); openBuild(id, me && { x: me.x, z: me.z }); }, // 같은 자리에 열리는 창은 하나만
+  talk: (i) => room?.send('catGreet', [i, 'talk']),
 });
 // 들판 던전 · 애기곰의 숲길 (들판 가운데 공터 곁 포탈, 난이도 고르기 · 출발 · 파티원 함께 가기 · ESC 메뉴 나가기, client/src/dungeon.js)
 const dungeon = createDungeon({
@@ -3167,8 +3180,10 @@ function renderBuild() {
   if (!buildOpen || !villageBuild) return;
   renderBuildPanel(buildPanel, { v: villageBuild, id: buildOpen, bag, money, send: (t, m) => { if (t === 'give') { tutFlags[m[0] === 'townhall' ? 'hall' : m[0] === 'shop' ? 'gaveShop' : 'gave'] = true; setTimeout(renderTut, 300); } room?.send(t, m); } }); // 튜토리얼: 공사에 재료를 냈다
 }
-function openBuild(id) {
+let buildAt = null; // 담당 고양이에게서 공사 창을 열었으면 그 자리 { x, z }: 표지판 대신 여기서 멀어지면 닫는다
+function openBuild(id, at = null) {
   buildOpen = id;
+  buildAt = at;
   for (const p of [ui.inv, dexPanel]) p.classList.add('hidden'); // 같은 자리에 열리는 창은 하나만
   buildPanel.classList.remove('hidden');
   if (!villageBuild) buildPanel.innerHTML = '<h3>공사</h3><p class="inv-help">마을 소식을 받는 중이에요…</p>';
@@ -5420,7 +5435,9 @@ const input = createInput({
         me.setPose(me.x, me.z, Math.atan2(char.x - me.x, char.z - me.z));
         holdTool(0);
         startAct(ANIM.WAVE);
-        room?.send('catGreet', cat);
+        const duty = catNpcs.dutyAt(cat); // 일하는 자리의 담당 고양이: 건물 창 고르기 (고양이는 손님 맞는 한마디)
+        if (duty) dutyMenu.show({ i: cat, name: catNpcs.cats[cat].def.name, ...duty, x: char.x, z: char.z });
+        room?.send('catGreet', duty ? [cat, 'serve'] : cat);
         return;
       }
       // 잠자리채를 들고 있으면 G = 바라보는 쪽으로 휘두르기 (곤충이 없어도)
@@ -7495,7 +7512,7 @@ function updateMe(dt) {
     if (chairNear) ui.pickBtn.classList.remove('hidden');
     const label = catchable ? '🤲<span>X 잡기</span>' : door?.visit ? (door.out ? '🚪<span>X 나가기</span>' : `${{ salon: '💇', clothes: '👗', smithy: '🔨', townhall: '🏛️', shop: '🏪' }[door.visit]}<span>X ${VISITS[door.visit].name} 들어가기</span>`) : accNear ? '🎀<span>X 소품샵</span>' : dollNear ? '👗<span>X 옷 보기</span>' : wardrobeNear ? '🚪<span>X 옷장</span>' : chairNear ? '💇<span>X 의자에 앉기</span>' : seatHere ? '🪑<span>X 앉기</span>' : door ? (shut === 2 ? '🔒<span>닫힘</span>' : `🚪<span>X ${door.in ? '들어가기' : '나가기'}</span>`) : shopNear === 'shop' ? '🛒<span>X 무인 계산대</span>' : shopNear === 'make' ? '🔨<span>X 작업대</span>' : shopNear === 'furn' ? '🪑<span>X 공방 작업대</span>' : shopNear === 'pharm' ? '🧪<span>X 약제대</span>' : shopNear === 'forge' ? '⚒️<span>X 제련대</span>' : shopNear === 'town' ? '🎨<span>X 꾸미기 작업대</span>' : shopNear === 'store' ? '📦<span>X 마을 창고</span>' : shopNear === 'home' ? '🏠<span>X 내 집 짓기</span>' : shopNear === 'deco' ? '🪑<span>X 꾸미기</span>' : grab ? (dgBoxDiff(drops.get(grab.id)?.f) >= 0 ? `${DG_BOX.icon}<span>X 열기</span>` : `${FRUIT_ICON[drops.get(grab.id)?.f] ?? LOOT_BY_ID[drops.get(grab.id)?.f]?.icon ?? (WOOD_BY_ID[drops.get(grab.id)?.f] ? '🪵' : '🪨')}<span>X 줍기</span>`) : site ? '🔨<span>X 공사</span>' : '🌳<span>X 흔들기</span>';
     // 공사 창을 연 채 표지판에서 멀어지면 닫는다
-    if (buildOpen) { const g = signOf(buildOpen); if (onField || Math.hypot(me.x - g.x, me.z - g.z) > BUILD_REACH + 1.5) closeBuild(); }
+    if (buildOpen) { const g = buildAt ?? signOf(buildOpen); if (onField || Math.hypot(me.x - g.x, me.z - g.z) > BUILD_REACH + 1.5) closeBuild(); }
     if (ui.pickBtn.dataset.label !== label) { ui.pickBtn.dataset.label = label; ui.pickBtn.innerHTML = label; }
   }
   if (local.crouch && anim === ANIM.IDLE) anim = ANIM.CROUCH;
@@ -7951,6 +7968,7 @@ function frame() {
     }
     catNpcs.update(dt, catPeople);
   }
+  dutyMenu.update(me); // 담당 고양이 창: 멀어지면 닫는다
   if (me) clothesView.update(me.x, me.z, !!clothOpen?.acc); // 옷가게 마네킹: 가까운 것만 이름표 (소품샵 창을 열면 숨긴다)
   const wxNow = onRace ? 'clear' : room?.state.wx;
   Character.rainOut = inRoom === 0 && (wxNow === 'rain' || wxNow === 'snow'); // 우산: 비·눈 오는 바깥에서 편다

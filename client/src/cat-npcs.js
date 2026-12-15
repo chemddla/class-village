@@ -26,7 +26,8 @@ import {
   riverCenterZ, waterNear, inField, isBlocked, toCm, angleToByte, byteToAngle,
 } from '../../shared/world.js';
 import { PLAY_PORTAL } from '../../shared/race.js';
-import { CATS, catLevel, catWeapon } from '../../shared/cats.js';
+import { CATS, CAT_POSTS, PLAZA_CATS, catLevel, catWeapon } from '../../shared/cats.js';
+import { roomAt, inRooms, VISITS, visitOf } from '../../shared/house.js';
 import { lyingSpot } from '../../shared/snow.js';
 import { toon } from './materials.js';
 
@@ -223,6 +224,9 @@ const JOBS = {
   }] },
   pick: { steps: [ANIM.POCKET], hit: [GRAB_AT, (cat) => cat.grab(cat.plan.item)] }, // 떨어진 재료 줍기
   walk: { steps: [], say: ['산책 중이다냥', '날씨 좋다냥'] },
+  post: { steps: [], say: ['자, 오늘도 열심히 하자냥', '어서 오세요냥~', '준비 다 됐다냥'] }, // 맡은 건물에서 일하기 (steps 는 startJob 이 postSteps 로 · 끝나면 다시 · shift 초 지나면 볼일 보러)
+  putter: { steps: [[ANIM.IDLE, 1, 2.5], ANIM.GATHER, [ANIM.IDLE, 1, 2]], say: ['어디 보자냥…', '정리 좀 해야지냥', '흠흠~', '이건 여기 두고…'] }, // 일하다 자리 둘레 서성이기
+  visit: { steps: [[ANIM.IDLE, 2, 4], ANIM.WAVE, [ANIM.IDLE, 3, 6], [ANIM.NOD, 1.5, 2.4]], say: ['놀러 왔다냥~', '구경 좀 할게냥', '잘 지내냥?', '여기 좋다냥'] }, // 다른 건물 구경
   // 눈사람: 쪼그려 눈을 모으고 · 톡톡 다지고 · 다 세우면(서버가 발 앞에 눈사람을 세운다) 만세
   snowman: { steps: [ANIM.GATHER, ANIM.FILL, ANIM.GATHER, ANIM.FILL, ANIM.CHEER], say: ['눈사람 만들자냥!', '눈을 꼭꼭 뭉쳐야 한다냥'],
     hit: [0.1, (cat, i) => { if (i === 4) cat.act('snowman', [toCm(cat.plan.fx), toCm(cat.plan.fz)]); }] },
@@ -345,6 +349,86 @@ const MOODS = {
       { lines: ['숲속 큰 나무에 얽힌 옛날이야기 들어 볼래냥?', '좋다냥!', '옛날 옛적에 고양이 한 마리가…', '그게 너잖냥!'], end: ANIM.CHEER },
     ],
   },
+  calm: { // 페르: 점잖음 · 뛰지 않고 천천히 걸으며, 화를 거의 안 내고, 예의 바르게 고개를 끄덕인다
+    speed: 0.8, run: 0.1, rest: 1.6, trip: 0.6, anger: 5, sulk: 0.6, flee: 0.5, look: 1.2, fidget: 0.2, moves: [ANIM.NOD],
+    greet: ['안녕하시냥. 좋은 날이다냥', '어서 오시라냥', '오늘도 평안하시냥?'], ouch: ['아야… 그러면 못쓴다냥', '어머나, 놀랐다냥'], angry: ['이제 그만하시라냥'],
+    sulky: ['잠시 혼자 있겠다냥', '마음을 가라앉히는 중이다냥'], gift: ['작은 성의다냥, 받으시라냥', '곱게 모아 둔 거다냥'],
+    mutter: ['천천히 해도 괜찮다냥', '털은 매일 빗어야 한다냥', '햇볕이 참 따뜻하다냥', '차 한 잔 하고 싶다냥'],
+    talks: [
+      { lines: ['서두르지 않아도 꽃은 핀다냥', '그래도 나는 급하다냥!', '그러다 넘어진다냥, 천천히 가라냥'], end: ANIM.NOD },
+      { lines: ['털 빗는 데 한 시간 걸렸다냥', '한 시간이나냥?!', '긴 털은 정성이 필요하다냥', '대단하다냥…'], end: ANIM.NOD },
+    ],
+  },
+  sturdy: { // 메인쿤: 듬직 · 덩치는 크지만 순하고, 맞아도 끄떡없이 버티며, 힘쓰는 일을 맡아 한다
+    speed: 0.95, run: 0.6, rest: 0.8, anger: 6, sulk: 0.4, flee: 0, look: 1.3, give: 1.4, fidget: 0.2, moves: [ANIM.CHEER, ANIM.NOD],
+    greet: ['어이, 반갑다냥!', '왔냥? 든든하게 지켜 줄게냥', '하하, 안녕이다냥!'], ouch: ['하하, 간지럽다냥', '응? 뭐가 닿았냥?'], angry: ['허허, 그만하라냥'],
+    sulky: ['괜찮다냥, 잠깐 쉬고 올게냥'], gift: ['많이 모았으니 나눠 준다냥', '힘쓰고 얻은 거다냥, 가져가라냥'],
+    mutter: ['무거운 건 내가 든다냥', '영차! 이 정도는 가볍다냥', '밥을 든든히 먹어야 한다냥', '다들 잘 있나 둘러봐야겠다냥'],
+    talks: [
+      { lines: ['무거운 거 있으면 나한테 말하라냥', '저 큰 바위도 되냥?', '하하, 한 손이면 된다냥!', '우와, 듬직하다냥'], end: ANIM.CHEER },
+      { lines: ['너는 왜 그렇게 크냥?', '밥을 잘 먹어서 그렇다냥', '나도 많이 먹는데냥…', '그럼 곧 클 거다냥, 하하'], end: ANIM.NOD },
+    ],
+  },
+  cozy: { // 스핑: 추위쟁이 · 털이 없어 늘 춥고, 햇볕·따뜻한 곳을 찾아 오래 쉬며, 들판에는 잘 안 나간다
+    speed: 0.95, rest: 1.5, trip: 0.5, chat: 1.2, look: 1.2, fidget: 0.3, moves: [ANIM.NOD, ANIM.WAVE],
+    greet: ['안녕냥… 오늘 좀 춥지 않냥?', '어서 와라냥, 옆에 있으면 따뜻하다냥', '반갑다냥! 햇볕 쬐러 왔냥?'], ouch: ['아얏! 맨살이라 더 아프다냥!', '으으, 따갑다냥'], angry: ['털도 없는데 너무하다냥!'],
+    sulky: ['이불 속에 들어가고 싶다냥…', '흥, 따뜻한 데로 갈 거다냥'], gift: ['따뜻한 마음을 담았다냥', '이거 주니까 목도리 하나만… 농담이다냥'],
+    mutter: ['에취! 춥다냥…', '햇볕 드는 자리가 최고다냥', '목도리가 있으면 좋겠다냥', '따끈한 우유 마시고 싶다냥'],
+    talks: [
+      { lines: ['너는 털이 있어서 좋겠다냥', '여름엔 덥다냥!', '그럼 여름에만 바꾸자냥', '하하, 그게 되냥?'], end: ANIM.WAVE },
+      { lines: ['오늘 바람이 차다냥…', '내 옆에 붙어 있어라냥', '오, 따뜻하다냥~', '너 손이 얼음이다냥!'], end: ANIM.NOD },
+    ],
+  },
+  sporty: { // 벵갈: 운동꾼 · 늘 뛰어다니고 쉬는 틈이 짧으며, 물놀이와 사냥을 좋아한다
+    speed: 1.2, run: 2.5, rest: 0.5, trip: 1.6, talky: 1.2, anger: 4, fidget: 0.35, moves: [ANIM.JUMP, ANIM.FLIP],
+    greet: ['안녕냥! 같이 한 바퀴 뛸래냥?', '반갑다냥! 몸은 풀었냥?', '오, 왔냥! 준비 운동 하자냥'], ouch: ['앗! 좋은 반사 신경 훈련이다냥', '으앗, 방심했다냥!'],
+    sulky: ['흥, 한 바퀴 뛰고 올 거다냥'], gift: ['운동하다 주운 거다냥!', '이거 받고 같이 뛰자냥'],
+    mutter: ['하나 둘, 하나 둘!', '강에 뛰어들고 싶다냥', '오늘은 열 바퀴다냥!', '몸이 근질근질하다냥'],
+    talks: [
+      { lines: ['나는 물이 하나도 안 무섭다냥', '고양이가 물을 좋아한다고냥?!', '수영이 얼마나 재밌는데냥!', '나는 사양하겠다냥…'], end: ANIM.JUMP },
+      { lines: ['광장 열 바퀴 같이 돌자냥', '여, 열 바퀴냥?', '싫으면 스무 바퀴다냥!', '열 바퀴 하겠다냥!'], end: ANIM.FLIP },
+    ],
+  },
+  cuddly: { // 스코: 애교쟁이 · 사람을 오래 반기고 선물도 잘 주며, 혼나면 금방 풀린다
+    speed: 0.9, run: 0.6, give: 1.8, look: 1.6, chat: 1.4, anger: 4, sulk: 0.4, flee: 0.6, fidget: 0.35, moves: [ANIM.WAVE, ANIM.CHEER],
+    greet: ['왔냥~? 기다렸다냥!', '안녕냥! 쓰다듬어 줄 거냥?', '헤헤, 반갑다냥~'], ouch: ['히잉, 아프다냥…', '너무하다냥~'], angry: ['이제 안 놀아 줄 거다냥! …조금만!'],
+    sulky: ['히잉… 쓰다듬어 주면 풀린다냥', '삐졌다냥… 진짜다냥'], gift: ['좋아하니까 주는 거다냥~', '헤헤, 받아 줘라냥'],
+    mutter: ['누가 쓰다듬어 줬으면 좋겠다냥', '골골골…', '오늘도 다들 보고 싶다냥', '헤헤, 기분 좋다냥'],
+    talks: [
+      { lines: ['나 오늘 귀엽지 않냥?', '너는 매일 귀엽다냥', '헤헤, 한 번 더 말해 줘라냥', '귀엽다냥, 귀엽다냥!'], end: ANIM.CHEER },
+      { lines: ['같이 꽃 보러 갈래냥?', '좋다냥, 지금 가자냥', '와아, 손잡고 가자냥~'], end: ANIM.WAVE },
+    ],
+  },
+  mystic: { // 나비: 신비 · 말수가 적고 알쏭달쏭한 말을 하며, 살금살금 다니고 좀처럼 놀라지 않는다
+    speed: 0.9, run: 0.5, chat: 0.7, talky: 0.8, anger: 4, flee: 0.7, look: 1.5, fidget: 0.2, moves: [ANIM.NOD],
+    greet: ['…올 줄 알았다냥', '별이 네가 온다고 알려 줬다냥', '후후, 안녕이다냥'], ouch: ['…그것도 알고 있었다냥', '앗… 이건 몰랐다냥'], angry: ['검은 고양이를 화나게 하면 안 된다냥…'],
+    sulky: ['그림자 속으로 사라질 거다냥', '후후… 두고 보라냥'], gift: ['행운이 깃든 물건이다냥', '오늘 네게 필요한 거다냥, 후후'],
+    mutter: ['오늘 밤은 달이 밝겠다냥', '후후후…', '바람이 비밀을 속삭인다냥', '검은 고양이는 행운이다냥'],
+    talks: [
+      { lines: ['네 내일이 보인다냥…', '저, 정말냥? 뭐가 보이냥?', '…아침밥을 먹는다냥', '그건 나도 안다냥!'], end: ANIM.NOD },
+      { lines: ['어젯밤 지붕 위에서 별을 셌다냥', '몇 개였냥?', '세다가 잠들었다냥', '후후, 나도 그런다냥'], end: ANIM.WAVE },
+    ],
+  },
+  curious: { // 먼치킨: 호기심쟁이 · 다리는 짧아도 종종걸음으로 바삐 다니고, 뭐든 들여다보며 묻는다
+    speed: 1.1, run: 1.6, rest: 0.7, chat: 1.5, talky: 1.5, look: 1.6, fidget: 0.3, moves: [ANIM.JUMP, ANIM.NOD],
+    greet: ['안녕냥! 그건 뭐냥? 뭐 들고 있냥?', '어디 갔다 왔냥? 궁금하다냥!', '반갑다냥! 오늘 뭐 했냥?'], ouch: ['아얏! 방금 그건 뭐였냥?', '으앗! 왜 때리냥?'],
+    sulky: ['흥… 그래도 궁금하긴 하다냥', '이유를 말해 줄 때까지 삐질 거다냥'], gift: ['이게 뭔지 모르겠는데 주겠다냥', '반짝여서 주웠다냥, 가져라냥'],
+    mutter: ['저건 뭐냥?', '바위 속에는 뭐가 들었을까냥', '왜 하늘은 파랗냥?', '다리가 짧아도 빠르다냥!'],
+    talks: [
+      { lines: ['왜 물고기는 물에 사냥?', '음… 헤엄을 잘 쳐서냥?', '그럼 헤엄 잘 치면 나도 물에 사냥?', '그, 그건 모르겠다냥'], end: ANIM.NOD },
+      { lines: ['저 높은 데 뭐가 있는지 봐 줘라냥', '직접 뛰어 보면 되잖냥', '다리가 짧아서 안 닿는다냥!', '하하, 업어 줄게냥'], end: ANIM.JUMP },
+    ],
+  },
+  proud: { // 사바: 자신만만 · 높이 뛰기와 달리기가 자랑이고, 사냥을 자주 나가며, 맞으면 금방 발끈한다
+    speed: 1.15, run: 1.8, trip: 2, anger: 2, sulk: 1.2, flee: 0.4, give: 0.8, fidget: 0.3, moves: [ANIM.JUMP, ANIM.CHEER],
+    greet: ['왔냥? 내 높이 뛰기 볼래냥?', '안녕냥. 마을에서 제일 빠른 고양이다냥', '흠, 반갑다냥!'], ouch: ['감히 나를 건드렸냥!', '흥, 스친 것뿐이다냥'], angry: ['사바나의 고양이를 얕보지 마라냥!'],
+    sulky: ['흥, 나는 원래 혼자가 편하다냥', '다음엔 안 봐준다냥'], gift: ['내가 잡은 거다냥, 대단하지냥?', '특별히 나눠 주는 거다냥'],
+    mutter: ['내 다리가 제일 길다냥', '저 나무쯤은 한 번에 뛴다냥', '오늘 사냥감은 어디 있냥', '흠, 역시 나다냥'],
+    talks: [
+      { lines: ['나는 지붕까지 한 번에 뛴다냥', '거짓말 마라냥', '보여 줄까냥? …오늘은 다리가 좀 그렇다냥', '하하, 그럴 줄 알았다냥'], end: ANIM.JUMP },
+      { lines: ['마을에서 누가 제일 빠르냥?', '음… 너냥?', '정답이다냥! 흠흠'], end: ANIM.CHEER },
+    ],
+  },
 };
 // 머리 위에 광장 새(구구·짹짹이·깍깍이)가 내려앉았을 때 성격마다 (main.js 가 새 앉을 자리로 고양이 머리를 내준다)
 // say: 하는 말 · anim: 몸짓 · shoo: 그 몸짓에 새가 놀라 날아감 · still: 새가 앉아 있는 동안 걷지 않고 가만히 서 있음
@@ -360,6 +444,14 @@ const BIRD_REACT = {
   diligent: { say: ['바쁘다냥, 앉아 있어도 된다냥', '같이 일하러 가자냥!'] }, // 아숏: 신경 안 쓰고 하던 일 (태우고 다님)
   brave: { say: ['사냥감이다냥!', '내 머리 위를 노리다니냥!'], anim: ANIM.CHEER, shoo: true }, // 아비: 사냥 본능에 두 팔 번쩍
   chatty: { say: ['안녕 새야! 그거 아냥? 비둘기는…', '오, 손님이다냥! 내 이야기 들어 볼래냥?'], anim: ANIM.TALK }, // 노르: 새한테 수다 (새는 그냥 앉아 있음)
+  calm: { say: ['어서 오시라냥, 편히 쉬다 가라냥', '귀한 손님이 오셨다냥'], still: true }, // 페르: 점잖게 가만히 서 줌
+  sturdy: { say: ['하하, 내 머리가 넓긴 하다냥', '꽉 잡아라냥, 일하러 간다냥'] }, // 메인쿤: 아랑곳 않고 하던 일 (태우고 다님)
+  cozy: { say: ['오, 따뜻한 깃털 모자다냥…', '가지 마라냥, 머리가 따뜻하다냥'], still: true }, // 스핑: 따뜻해서 가만히 있음
+  sporty: { say: ['새도 같이 뛸래냥?', '좋아, 머리 위 균형 잡기 훈련이다냥!'], anim: ANIM.JUMP, shoo: true }, // 벵갈: 폴짝 뛰어 새가 날아감
+  cuddly: { say: ['헤헤, 간지럽다냥~', '새 친구다냥! 같이 있자냥'], still: true }, // 스코: 좋아서 가만히 있음
+  mystic: { say: ['…올 줄 알았다냥', '후후, 무슨 소식을 가져왔냥?'] }, // 나비: 놀라지 않고 하던 대로 (태우고 다님)
+  curious: { say: ['머리 위에 뭐냥? 뭐가 앉았냥?', '새냥? 보고 싶은데 안 보인다냥!'], anim: ANIM.SURPRISE, shoo: true }, // 먼치킨: 보려고 두리번거리다 새가 날아감
+  proud: { say: ['흠, 새도 내가 멋진 걸 안다냥', '내 머리가 마음에 들었냥? 당연하다냥'], still: true }, // 사바: 으쓱하며 가만히 서 있음
 };
 const BIRD_DELAY = 0.8; // 새가 앉은 뒤 이만큼(초) 지나 알아챈다 (앉는 모습이 먼저 보이게)
 const BIRD_STILL = 10; // still 인 고양이가 새 때문에 서 있는 가장 긴 시간 (초, 새 쪽 GUGU_SIT 은 3~6초)
@@ -437,14 +529,14 @@ function makeCat(def) {
   const c = new Character(def.name, 0, {}, { deferToon: true, seg: 0.28 }); // 곡면 칸 수: 학생보다 한 단계 낮게 (늘 몇 m 떨어져 보이고 10마리가 함께 보인다. 0.5 → 0.35 → 0.28)
   const v = c.villager;
   const holder = v.root.parent;
-  const s = v.root.scale.x;
+  const s = v.root.scale.x * (def.size ?? 1); // 메인쿤처럼 덩치 큰 고양이
   holder.remove(v.root);
   v.root.scale.setScalar(1);
   v.root.updateMatrixWorld(true);
   v.set({ ...PRESETS.boy, hair: 'none', skin: CAT_COATS[def.coat].fur, outfit: 'base' });
   buildCatHead(v.rig, def.coat, HEAD);
   buildCatBody(v.rig, def.coat);
-  shortenBody(v.rig, BODY);
+  shortenBody(v.rig, { ...BODY, ...CAT_COATS[def.coat].short }); // short: 먼치킨은 다리 짧게, 사바나는 길게
   buildApron(v.rig, CAT_APRON[def.coat]);
   v.root.scale.setScalar(s);
   holder.add(v.root);
@@ -478,6 +570,122 @@ function inReach(o, from) {
   const field = inField(from.x, from.z);
   if (inField(o.x, o.z) !== field || Math.hypot(o.x - from.x, o.z - from.z) >= REACH) return false;
   return field ? fromGate(o) < FIELD_ROAM : fromPlaza(o) < ROAM;
+}
+
+// ── 건물 담당 (shared/cats.js home · CAT_POSTS) ──
+// 맡은 건물이 서 있으면 그 자리(post)에서 shift 초 일하고, 볼일 보러 errand 초 나갔다 온다 (생활 일·사냥·다른 건물 구경)
+// 광장을 돌아다니는 고양이가 PLAZA_CATS 를 넘으면 맡은 건물이 있는 고양이는 일찍 일하러 가고, 없는 고양이는 집에 가서 낮잠(NAP)
+const POST = { shift: [70, 150], errand: [40, 90], visit: 0.3, near: 1.0, nap: [25, 50], runFrom: 25 };
+// 일하다가 가끔 자리 둘레를 서성인다 (선반 정리·물건 만지기): 동작 하나 끝날 때마다 odds 확률 · 서성일 거리 (m)
+// 계산대·창구 뒤(via) 자리는 좁아서 옆으로 side m 만 비켜 섰다 돌아온다
+const PUTTER = { odds: 0.18, near: 1.4, far: 3.2, side: 0.6 };
+// 낮잠 자리: 아무 맵도 아닌 곳 (집 안 줄보다 북쪽, 미용실·옷가게·집 방·대결장 밖). 모든 화면이 자리만 보고 숨긴다
+const NAP = { x: -60, z: -325 };
+const napping = (x, z) => inRooms(x, z) && !roomAt(x, z);
+const POST_SAY = {
+  go: ['일하러 가야지냥', '가게 문 열 시간이다냥', '손님 기다리겠다냥!'],
+  leave: ['잠깐 볼일 보고 올게냥', '금방 다녀오겠다냥', '쉬는 시간이다냥~'],
+  nap: ['하암… 집에 가서 낮잠 자야지냥', '졸려서 들어간다냥', '이따 보자냥~'],
+  wake: ['잘 잤다냥!', '기지개 쭉~ 냥', '다시 나왔다냥'],
+  serve: ['어서 와라냥! 무엇을 도와줄까냥?', '반갑다냥, 필요한 거 있냥?', '어서 오세요냥~'],
+};
+const POST_MOVES = [[ANIM.IDLE, 3, 7], ANIM.GATHER, [ANIM.IDLE, 2, 5], [ANIM.NOD, 1.5, 2.4], [ANIM.IDLE, 3, 6], [ANIM.TALK, 1.5, 2.5]];
+const postSteps = () => Array.from({ length: 12 }, () => pick(POST_MOVES));
+const span = ([lo, hi]) => lo + Math.random() * (hi - lo);
+// 건물 터 바깥 (문 쪽 가장자리에서 d m): 미용실·옷가게 바깥 문 앞, 낮잠 자러 들어가는 곳
+function outside(id, d) {
+  const p = PLOTS.find((q) => q.id === id);
+  if (!p) return null;
+  const [nx, nz] = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }[p.door];
+  return { x: p.x + nx * (p.w / 2 + d), z: p.z + nz * (p.d / 2 + d) };
+}
+
+// 마을 안 먼 길 (1m 칸 A*): 부두·등대처럼 곧게 못 가는 곳. 지나는 점 목록 (곧게 갈 수 있는 점은 건너뛴다) · 못 찾으면 null
+const ROUTE = { margin: 20, max: 40000, ahead: 24 };
+function findRoute(a, b) {
+  if (clearPath(a, b)) return [{ x: b.x, z: b.z }];
+  const x0 = Math.floor(Math.min(a.x, b.x) - ROUTE.margin), z0 = Math.floor(Math.min(a.z, b.z) - ROUTE.margin);
+  const W = Math.ceil(Math.abs(a.x - b.x)) + ROUTE.margin * 2 + 2, H = Math.ceil(Math.abs(a.z - b.z)) + ROUTE.margin * 2 + 2;
+  const free = new Int8Array(W * H); // 0 아직 모름 · 1 갈 수 있음 · 2 막힘
+  const ok = (i, j) => {
+    if (i < 0 || j < 0 || i >= W || j >= H) return false;
+    const k = j * W + i;
+    if (!free[k]) free[k] = standable(x0 + i, z0 + j) ? 1 : 2;
+    return free[k] === 1;
+  };
+  const snap = (p) => { // p 에서 곧게 갈 수 있는 가장 가까운 칸
+    let best = -1, bd = Infinity;
+    for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) {
+      const i = Math.round(p.x - x0) + di, j = Math.round(p.z - z0) + dj;
+      const d = Math.hypot(x0 + i - p.x, z0 + j - p.z);
+      if (d < bd && ok(i, j) && clearPath(p, { x: x0 + i, z: z0 + j })) { bd = d; best = j * W + i; }
+    }
+    return best;
+  };
+  const s = snap(a), e = snap(b);
+  if (s < 0 || e < 0) return null;
+  const g = new Float32Array(W * H).fill(Infinity), from = new Int32Array(W * H).fill(-1);
+  const heap = []; // [f, k] 작은 f 가 위로
+  const push = (f, k) => { heap.push([f, k]); let c = heap.length - 1; while (c > 0) { const p = (c - 1) >> 1; if (heap[p][0] <= heap[c][0]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; c = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let c = 0; for (;;) { const l = c * 2 + 1, r = l + 1; let m = c; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; c = m; } } return top; };
+  const ei = e % W, ej = (e / W) | 0;
+  const h = (i, j) => { const dx = Math.abs(i - ei), dz = Math.abs(j - ej); return Math.max(dx, dz) + 0.414 * Math.min(dx, dz); };
+  g[s] = 0;
+  push(h(s % W, (s / W) | 0), s);
+  let n = 0;
+  while (heap.length && n++ < ROUTE.max) {
+    const [, k] = pop();
+    if (k === e) break;
+    const i = k % W, j = (k / W) | 0;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      if (!di && !dj) continue;
+      if (!ok(i + di, j + dj) || (di && dj && (!ok(i + di, j) || !ok(i, j + dj)))) continue; // 모서리를 깎아 지나가지 않게
+      const nk = (j + dj) * W + i + di, ng = g[k] + (di && dj ? 1.414 : 1);
+      if (ng >= g[nk]) continue;
+      g[nk] = ng;
+      from[nk] = k;
+      push(ng + h(i + di, j + dj), nk);
+    }
+  }
+  if (g[e] === Infinity) return null;
+  const cells = [];
+  for (let k = e; k >= 0; k = from[k]) cells.unshift({ x: x0 + (k % W), z: z0 + ((k / W) | 0) });
+  const pts = [...cells, { x: b.x, z: b.z }];
+  const out = [];
+  let cur = { x: a.x, z: a.z }, i = -1;
+  while (i < pts.length - 1) { // 곧게 갈 수 있는 가장 먼 점으로 (앞으로 ahead 점까지만 본다)
+    let j = Math.min(pts.length - 1, i + ROUTE.ahead);
+    while (j > i + 1 && !clearPath(cur, pts[j])) j--;
+    out.push(pts[j]);
+    cur = pts[j];
+    i = j;
+  }
+  return out;
+}
+// from 에서 to 까지 지나갈 점들 [{ x, z, port? }]: 미용실·옷가게 방은 문으로 드나든다 (port: 그 점에 닿으면 문 건너편으로 옮겨진다)
+function routeTo(from, to) {
+  const out = [];
+  let at = { x: from.x, z: from.z };
+  const fromLot = roomAt(at.x, at.z), toLot = roomAt(to.x, to.z);
+  if (fromLot && fromLot !== toLot) { // 방에서 나간다 (방 안도 진열대·탁자를 돌아서)
+    const v = VISITS[visitOf(fromLot)];
+    const leg = v && findRoute(at, { x: v.in[0], z: v.in[1] });
+    if (!leg) return null;
+    leg[leg.length - 1].port = { x: v.out[0], z: v.out[1] };
+    out.push(...leg);
+    at = { x: v.out[0], z: v.out[1] };
+  }
+  if (toLot && toLot === roomAt(at.x, at.z)) { const leg = findRoute(at, to); return leg && [...out, ...leg]; } // 같은 방 안
+  if (toLot) { // 방으로 들어간다
+    const v = VISITS[visitOf(toLot)];
+    const leg = v && findRoute(at, { x: v.out[0], z: v.out[1] });
+    const inside = v && findRoute({ x: v.in[0], z: v.in[1] }, to);
+    if (!leg || !inside) return null;
+    leg[leg.length - 1].port = { x: v.in[0], z: v.in[1] };
+    return [...out, ...leg, ...inside];
+  }
+  const leg = findRoute(at, to);
+  return leg && [...out, ...leg];
 }
 
 // 일거리 후보: 이 고양이가 갈 수 있는 [{ x, z(설 자리), fx, fz(바라볼 곳), ref(나무·바위·꽃·곤충·몬스터 번호) }]
@@ -541,16 +749,33 @@ export function createCatNpcs(parent, env = {}) {
   let host = true; // 이 화면이 고양이를 움직이는가 (서버에 붙으면 main.js 가 setHost 로 정한다)
   let syncT = 0;
 
+  // 방(미용실·옷가게) 안에 있는 고양이는 방마다 따로 묶어 그 방에 들어간 화면에만 보인다 · 낮잠 자는 고양이는 늘 숨긴다
+  const napGroup = new THREE.Group();
+  napGroup.visible = false;
+  parent.add(napGroup);
+  const roomGroups = new Map();
+  const roomGroup = (lot) => {
+    let g = roomGroups.get(lot);
+    if (!g) { g = new THREE.Group(); g.name = `고양이 방 ${lot}`; (env.scene ?? parent).add(g); roomGroups.set(lot, g); }
+    return g;
+  };
+  const sameHome = {}; // 건물마다 담당 고양이 몇 번째인지 (일하는 자리를 나눠 선다)
+
   const cats = CATS.map((def, idx) => {
     const char = makeCat(def);
     let at = ringPoint(def.angle, 5);
     if (!standable(at.x, at.z)) at = ringPoint(def.angle, 3.6);
+    const nap = idx >= PLAZA_CATS; // 처음부터 광장이 붐비지 않게: 넘치는 고양이는 집에서 자다가 나온다 (맡은 건물이 서 있으면 곧장 일하러)
+    if (nap) at = { x: NAP.x + idx * 2, z: NAP.z };
     char.setPose(at.x, at.z, faceTo(PLAZA.x - at.x, PLAZA.z - at.z)); // 처음엔 광장 가운데를 바라본다
     char.root.rotation.y = char.targetRot;
     group.add(char.root);
     const cat = {
       def, char, idx, mood: moodOf(def),
-      mode: 'idle', wait: 1 + Math.random() * 4,
+      mode: nap ? 'nap' : 'idle', wait: 1 + Math.random() * 4,
+      home: def.home, post: (sameHome[def.home] = (sameHome[def.home] ?? -1) + 1), // 맡은 건물 · 그 건물 담당 가운데 몇 번째
+      errand: Math.random() * 15, shift: 0, // 볼일 남은 초 (0 이 되면 일하러 간다) · 일할 남은 초
+      napT: 1 + Math.random() * 6, napAt: null, // 낮잠 남은 초 · 자러 들어간 자리 (깨면 거기서 나온다)
       plan: null, // 가서 할 일 { kind, x, z, fx, fz, ref | item }
       job: null, // 하고 있는 일 { kind, steps, i(몇 번째 동작), hold(붙잡는 동작 남은 초), t(이 동작 시작 뒤 지난 초), hit(그 순간이 지났나) }
       giveCool: 20 + Math.random() * 40, // 다음에 선물을 줄 수 있을 때까지 남은 초
@@ -603,6 +828,152 @@ export function createCatNpcs(parent, env = {}) {
 
   // 다른 고양이가 가 있거나 가려는 자리는 피한다
   const taken = (cat, p) => cats.some((o) => o !== cat && (Math.hypot(p.x - o.char.x, p.z - o.char.z) < BUMP * 1.5 || (o.plan && Math.hypot(p.x - o.plan.x, p.z - o.plan.z) < BUMP * 2)));
+
+  // ── 건물 담당 ──
+  const opened = (id) => (env.level?.(id) ?? 0) >= 1 && !!CAT_POSTS[id];
+  // 맡은 건물이 서 있으면 일하는 자리 [x, z, 바라볼 x, z] (아니면 null)
+  const postOf = (cat) => { if (!opened(cat.home)) return null; const l = CAT_POSTS[cat.home].spots; return l[cat.post % l.length]; };
+  // 일하는 자리에 서 있나 (모든 화면에서 자리만 보고 정한다: 말 걸기 창)
+  const atPost = (cat) => { const p = postOf(cat); return !!p && Math.hypot(cat.char.x - p[0], cat.char.z - p[1]) < POST.near; };
+  // 광장(마을 바깥)을 돌아다니는 다른 고양이 수: 들판·방 안·낮잠·일하는 자리에 선 고양이는 빼고
+  const roamers = (cat) => cats.filter((o) => o !== cat && o.mode !== 'nap' && !inField(o.char.x, o.char.z) && !inRooms(o.char.x, o.char.z) && !atPost(o) && o.job?.kind !== 'putter' && o.plan?.kind !== 'putter').length; // 자리 둘레를 서성이는 고양이도 일하는 중
+  // 막힌 곳(계산대·창구 뒤)에 서 있으면 나오는 길 (막힘을 무시하고 곧게): 제 자리의 via 를 거꾸로 앞자리까지, 아니면 가장 가까운 빈자리로
+  // (드나드는 도중에 맡은 화면이 바뀌어 막힌 칸 한가운데서 다시 시작해도 갇히지 않게)
+  function exitPath(cat) {
+    const { char } = cat;
+    if (standable(char.x, char.z)) return [];
+    const spot = postOf(cat), via = spot?.[4]?.via;
+    if (via) {
+      const chain = [[spot[0], spot[1]], ...[...via].reverse()]; // 일하는 자리 → … → 앞자리(via[0])
+      let k = 0, bd = Infinity;
+      chain.forEach(([x, z], i) => { const d = Math.hypot(x - char.x, z - char.z); if (d < bd) { bd = d; k = i; } });
+      if (bd < 2.5) return chain.slice(Math.max(k, 1)).map(([x, z]) => ({ x, z, glide: true }));
+    }
+    for (let r = 0.5; r <= 3; r += 0.5) for (let a = 0; a < 12; a++) {
+      const p = { x: char.x + Math.sin((a / 12) * Math.PI * 2) * r, z: char.z + Math.cos((a / 12) * Math.PI * 2) * r };
+      if (standable(p.x, p.z) && roomAt(p.x, p.z) === roomAt(char.x, char.z)) return [{ ...p, glide: true }];
+    }
+    return [];
+  }
+  // 먼 곳으로 걸어가기 (문 드나들기·돌아가는 길 포함). 못 가면 false
+  // 막힌 곳(계산대·창구 뒤)에 서 있으면 exitPath 로 막힘을 무시하고(glide) 먼저 나온 뒤 길을 찾는다 · tail: 길 끝에 이어 갈 점들
+  function goRoute(cat, to, kind, extra = {}, tail = []) {
+    const pre = exitPath(cat);
+    const route = routeTo(pre.length ? pre[pre.length - 1] : cat.char, to);
+    if (!route) return false;
+    const path = [...pre, ...route, ...tail];
+    if (!path.length) return false;
+    const far = path.reduce((s, p, i) => s + Math.hypot(p.x - (i ? path[i - 1].x : cat.char.x), p.z - (i ? path[i - 1].z : cat.char.z)), 0);
+    const leg = path.shift();
+    cat.plan = { kind, run: far > POST.runFrom && Math.random() < 0.5 * cat.mood.run, ...extra, x: leg.x, z: leg.z, leg, path };
+    cat.mode = 'walk'; cat.walkT = 0; cat.stuck = 0;
+    return true;
+  }
+  // 다른 건물 구경: 그 건물에서 일하는 자리 둘레 1.5m 의 빈자리에서 일하는 고양이(자리)를 바라본다
+  function visitSpot(cat) {
+    const ids = Object.keys(CAT_POSTS).filter((id) => id !== cat.home && opened(id));
+    if (!ids.length) return null;
+    const [px, pz] = CAT_POSTS[pick(ids)].spots[0];
+    const a0 = Math.random() * Math.PI * 2;
+    for (let k = 0; k < 8; k++) {
+      const a = a0 + (k / 8) * Math.PI * 2, p = { x: px + Math.sin(a) * 1.5, z: pz + Math.cos(a) * 1.5 };
+      if (standable(p.x, p.z) && roomAt(p.x, p.z) === roomAt(px, pz)) return { ...p, fx: px, fz: pz }; // 일하는 자리와 같은 방(또는 같은 바깥) 안
+    }
+    return null;
+  }
+  // 집에 들어가 낮잠 (자리를 NAP 으로 옮겨 숨긴다)
+  function goNap(cat) {
+    const { char } = cat;
+    cat.napAt = { x: char.x, z: char.z };
+    cat.mode = 'nap'; cat.plan = null; cat.job = null;
+    cat.napT = span(POST.nap);
+    quitChat(cat);
+    char.setAnim(ANIM.IDLE);
+    char.setPose(NAP.x + cat.idx * 2, NAP.z, 0);
+  }
+  // 낮잠에서 깨어 들어갔던 자리(처음이면 맡은 건물 터 앞 · 광장 둘레)로 나온다
+  function wake(cat) {
+    let at = cat.napAt ?? outside(cat.home, 1.2);
+    if (!at || !standable(at.x, at.z)) at = ringPoint(cat.def.angle, 5);
+    cat.char.setPose(at.x, at.z, faceTo(PLAZA.x - at.x, PLAZA.z - at.z));
+    cat.char.root.rotation.y = cat.char.targetRot;
+    cat.mode = 'idle'; cat.wait = 0.8 + Math.random();
+    if (Math.random() < 0.5) say(cat, pick(POST_SAY.wake), 2.5);
+  }
+  // 일하다 자리 둘레 서성이기: 가까운 빈자리로 걸어가 물건을 만지작거리다(putter) 제자리로 돌아온다 (cat.putBack). 못 가면 false
+  function putter(cat) {
+    const spot = postOf(cat);
+    if (!spot) return false;
+    const [sx, sz, fx, fz] = spot;
+    const home = { x: sx, z: sz };
+    let to = null, face = null;
+    if (spot[4]?.via) { // 계산대·창구 뒤: 바라보는 쪽의 옆으로 조금 비켜 선다 (막힌 칸 안이라 곧게 미끄러져)
+      const a = Math.atan2(fx - sx, fz - sz) + (Math.random() < 0.5 ? 1 : -1) * Math.PI / 2;
+      const d = PUTTER.side * (0.5 + Math.random() * 0.5);
+      to = { x: sx + Math.sin(a) * d, z: sz + Math.cos(a) * d, glide: true };
+      if (roomAt(to.x, to.z) !== roomAt(sx, sz) || cats.some((o) => o !== cat && Math.hypot(o.char.x - to.x, o.char.z - to.z) < BUMP)) return false;
+      face = { x: fx, z: fz };
+    } else { // 같은 방(같은 바깥) 안의 곧게 갈 수 있는 빈자리 · 자리에서 멀어지는 쪽을 바라본다 (선반·물건)
+      for (let k = 0; k < 8 && !to; k++) {
+        const a = Math.random() * Math.PI * 2, d = PUTTER.near + Math.random() * (PUTTER.far - PUTTER.near);
+        const p = { x: sx + Math.sin(a) * d, z: sz + Math.cos(a) * d };
+        if (standable(p.x, p.z) && roomAt(p.x, p.z) === roomAt(sx, sz) && clearPath(home, p) && !taken(cat, p)) { to = p; face = { x: p.x + Math.sin(a), z: p.z + Math.cos(a) }; }
+      }
+      if (!to) return false;
+    }
+    cat.job = null;
+    cat.plan = { kind: 'putter', x: to.x, z: to.z, leg: to, path: [], fx: face.x, fz: face.z };
+    cat.putBack = { kind: 'post', x: sx, z: sz, leg: { x: sx, z: sz, glide: !!to.glide }, path: [], fx, fz };
+    cat.mode = 'walk'; cat.walkT = 0; cat.stuck = 0;
+    return true;
+  }
+  // 일을 마치고 볼일 보러 나간다
+  function leavePost(cat) {
+    cat.shift = 0;
+    cat.putBack = null;
+    cat.errand = span(POST.errand);
+    if (Math.random() < 0.6 * cat.mood.talky) say(cat, pick(POST_SAY.leave), 2.5);
+    endJob(cat);
+  }
+  // 쉬다가 다음 할 일 (건물 담당 쪽): 일하러 가기 · 방에서 나가기 · 광장이 붐비면 낮잠 · 가끔 다른 건물 구경. 할 일을 정했으면 true
+  function dutyNext(cat) {
+    const { char } = cat;
+    if (inField(char.x, char.z)) return false; // 들판에서는 사냥을 마치고 돌아온 뒤에
+    const post = postOf(cat);
+    const busy = !inRooms(char.x, char.z) && roamers(cat) >= PLAZA_CATS;
+    if (post && (cat.errand <= 0 || busy)) { // 일하러 간다 (광장이 붐비면 일찍) · 막힌 곳 자리면 앞자리(via[0])까지 걸어가 나머지는 미끄러져 들어간다
+      const via = post[4]?.via;
+      const to = via ? { x: via[0][0], z: via[0][1] } : { x: post[0], z: post[1] };
+      const tail = via ? [...via.slice(1), [post[0], post[1]]].map(([x, z]) => ({ x, z, glide: true })) : [];
+      if (goRoute(cat, to, 'post', { fx: post[2], fz: post[3] }, tail)) {
+        if (Math.random() < 0.4 * cat.mood.talky) say(cat, pick(POST_SAY.go), 2.5);
+        return true;
+      }
+      cat.errand = 5; // 길이 막혔다: 조금 있다 다시
+    }
+    const lot = roomAt(char.x, char.z);
+    if (lot) { // 방 안에 구경 왔다(일을 마쳤다): 문으로 나간다
+      const out = outside(visitOf(lot), 1.5);
+      if (out && goRoute(cat, out, 'walk')) return true;
+      return false;
+    }
+    if (busy) { // 맡은 건물이 없는데 광장이 붐빈다: 맡은 건물 터(없으면 이 자리)에서 집에 들어가 잔다
+      if (Math.random() < 0.6) say(cat, pick(POST_SAY.nap), 2.5);
+      const door = outside(cat.home, 1.2);
+      if (door && Math.hypot(door.x - char.x, door.z - char.z) > 1 && standable(door.x, door.z) && goRoute(cat, door, 'nap')) return true;
+      goNap(cat);
+      return true;
+    }
+    if (post && Math.random() < POST.visit) { // 볼일: 다른 건물 구경
+      const v = visitSpot(cat);
+      if (v && goRoute(cat, v, 'visit', { fx: v.fx, fz: v.fz })) return true;
+    }
+    if (fromPlaza(char) > ROAM - 5) { // 광장에서 먼 일하는 자리(부두·등대)에서 나왔다: 광장 쪽으로
+      const p = ringPoint(Math.random() * Math.PI * 2, 6 + Math.random() * 10);
+      if (standable(p.x, p.z) && goRoute(cat, p, 'walk')) return true;
+    }
+    return false;
+  }
 
   // 이야기할 상대 찾기: 같은 쪽(마을·들판)의 가까운 쉬는 고양이. 가끔은 둘레의 쉬는 고양이 여럿을 불러 모은다 (눈싸움은 둘만)
   // 모인 고양이들의 가운데를 둘러 원으로 설 자리를 정해(둘이면 gap 만큼 마주 보게) 모두 걸어간다
@@ -788,8 +1159,9 @@ export function createCatNpcs(parent, env = {}) {
     cat.mode = 'work';
     cat.walkT = 0;
     cat.chasing = false;
-    cat.job = { kind, steps: kind === 'hunt' ? HUNT[cat.def.weapon].steps : job.steps, i: 0, hold: 0, t: 0, hit: false };
+    cat.job = { kind, steps: kind === 'hunt' ? HUNT[cat.def.weapon].steps : kind === 'post' ? postSteps() : job.steps, i: 0, hold: 0, t: 0, hit: false };
     if (kind === 'hunt') cat.hunts++;
+    if (kind === 'post' && !(cat.shift > 0)) cat.shift = span(POST.shift); // 서성이다 돌아왔으면 남은 일 시간 그대로
     const lines = kind === 'hunt' ? HUNT_SAY[cat.def.weapon] : job.say;
     if (lines && Math.random() < 0.35 * cat.mood.talky) say(cat, pick(lines), 3);
     if (!startStep(cat)) endJob(cat);
@@ -970,6 +1342,11 @@ export function createCatNpcs(parent, env = {}) {
     const { char } = cat;
     cat.rest = Math.max(0, cat.rest - dt);
     cat.sulk = Math.max(0, cat.sulk - dt);
+    if (cat.job?.kind !== 'post') cat.errand -= dt;
+    if (cat.mode === 'nap') { // 집에서 낮잠: 맡은 건물이 섰거나 광장에 자리가 나면 나온다
+      if ((cat.napT -= dt) <= 0) { if (postOf(cat) || roamers(cat) < PLAZA_CATS - 1) wake(cat); else cat.napT = span(POST.nap); }
+      return 0;
+    }
     const who = spot(cat);
     // 가까이 새로 온 사람에게 하던 걸 잠깐 멈추고 돌아보며 인사한다 (이야기 중·삐친 동안은 안 함 · 이야기를 나누려면 G)
     if (who && ['idle', 'walk', 'work'].includes(cat.mode) && !cat.talk && cat.rest <= 0 && cat.sulk <= 0) {
@@ -1035,6 +1412,7 @@ export function createCatNpcs(parent, env = {}) {
       cat.wait -= dt;
       if (cat.wait <= 0) {
         if (nextItem(cat)) endJob(cat); // 늦게 떨어진 내 재료부터 줍는다
+        else if (dutyNext(cat)) { /* 일하러 · 방에서 나가기 · 낮잠 · 다른 건물 구경 */ }
         else if (cat.chatCool <= 0 && cat.sulk <= 0 && Math.random() < CHAT.odds * cat.mood.chat && startChat(cat)) { /* 이야기하러 간다 */ }
         else if (Math.random() < cat.mood.fidget) { // 성격대로 쉬다가 몸짓 하나 · 가끔 혼잣말 (그동안 조금 더 쉰다)
           play(cat, pick(cat.mood.moves));
@@ -1051,14 +1429,25 @@ export function createCatNpcs(parent, env = {}) {
       const d = Math.hypot(plan.x - char.x, plan.z - char.z);
       const step = (plan.run ? RUN : SPEED) * cat.mood.speed * dt;
       cat.walkT += dt;
-      if (d <= Math.max(step, 0.08)) {
+      if (d <= Math.max(step, 0.08) && (plan.leg?.port || plan.path?.length)) { // 먼 길의 한 점에 닿았다: 문이면 건너편으로 옮겨지고, 다음 점으로
+        if (plan.leg.port) { char.setPose(plan.leg.port.x, plan.leg.port.z, char.targetRot); char.root.rotation.y = char.targetRot; }
+        const leg = plan.path.shift();
+        Object.assign(plan, { leg, x: leg.x, z: leg.z });
+        cat.walkT = 0; cat.stuck = 0;
+      } else if (d <= Math.max(step, 0.08)) {
         char.setPose(plan.x, plan.z, plan.fx !== undefined ? faceTo(plan.fx - plan.x, plan.fz - plan.z) : char.targetRot);
-        if (plan.kind === 'flee') { say(cat, pick(cat.mood.sulky), 2.5); endJob(cat); }
+        if (plan.kind === 'nap') goNap(cat);
+        else if (plan.kind === 'flee') { say(cat, pick(cat.mood.sulky), 2.5); endJob(cat); }
         else if (plan.kind === 'walk') { if (Math.random() < 0.25 * cat.mood.talky) say(cat, pick(Math.random() < 0.5 ? JOBS.walk.say : cat.mood.mutter), 3); endJob(cat); }
         else if (plan.kind === 'trip') { crossPortal(cat); endJob(cat); }
         else if (plan.kind === 'bridge') { cat.plan = { kind: 'walk', ...plan.to, run: plan.run }; cat.walkT = 0; } // 다리 끝에 왔으면 건너편 끝으로
         else if (plan.kind === 'chat') { cat.mode = 'chat'; cat.chatT = 0; char.setAnim(ANIM.IDLE); }
         else startJob(cat);
+      } else if (plan.leg?.glide) { // 계산대·창구 뒤 드나들기: 막힘을 무시하고 곧게
+        const s = Math.min(step, d);
+        char.setPose(char.x + ((plan.x - char.x) / d) * s, char.z + ((plan.z - char.z) / d) * s, faceTo(plan.x - char.x, plan.z - char.z));
+        char.setAnim(ANIM.WALK);
+        cat.stuck = 0;
       } else if (stepToward(cat, plan.x, plan.z, Math.min(step, d))) {
         cat.stuck = 0;
         char.setAnim(plan.run ? ANIM.RUN : ANIM.WALK);
@@ -1080,10 +1469,17 @@ export function createCatNpcs(parent, env = {}) {
       const hitAt = def.hit && (typeof def.hit[0] === 'function' ? def.hit[0](cat) : def.hit[0]);
       if (def.hit && !job.hit && job.t >= hitAt) { job.hit = true; def.hit[1](cat, job.i); }
       if (job.hold > 0) job.hold -= dt; // 붙잡는 동작 (낚시 입질 기다리기 · 활 겨누기)
+      if (job.kind === 'post') cat.shift -= dt;
       if (job.hold <= 0 && (char.actLeft <= 0 || job.hold < 0)) {
         def.after?.(cat, job.i);
         job.i++;
-        if (!startStep(cat)) endJob(cat);
+        if (job.kind === 'post' && (cat.shift <= 0 || !postOf(cat))) leavePost(cat); // 다 일했다 (건물이 처음으로 되돌려졌어도)
+        else if (job.kind === 'post' && Math.random() < PUTTER.odds && putter(cat)) { /* 자리 둘레를 서성이러 */ }
+        else if (job.kind === 'post' && job.i >= job.steps.length) { job.steps = postSteps(); job.i = 0; startStep(cat); }
+        else if (!startStep(cat)) {
+          if (job.kind === 'putter' && cat.putBack && postOf(cat)) { cat.job = null; cat.plan = cat.putBack; cat.putBack = null; cat.mode = 'walk'; cat.walkT = 0; cat.stuck = 0; } // 제자리로
+          else endJob(cat);
+        }
       }
     }
     return headYaw;
@@ -1124,7 +1520,7 @@ export function createCatNpcs(parent, env = {}) {
     cat.bird = null;
   }
   // 새가 i 번 고양이 머리에 앉을 수 있나: 보이고, 뛰거나 놀라는 동작 중이 아닐 때 (모든 화면에서 같은 동작을 보고 정한다)
-  const perchOk = (i) => { const c = cats[i]?.char; return !!c && !!c.root.parent?.visible && !BIRD_SHOO.has(c.anim); };
+  const perchOk = (i) => { const c = cats[i]?.char; return !!c && !!c.root.parent?.visible && !inRooms(c.x, c.z) && !BIRD_SHOO.has(c.anim); }; // 방 안 고양이에게는 안 앉는다
 
   // 따르는 화면: 맡은 화면이 보낸 자리로 부드럽게 따라가고, 같은 동작을 건다 (멀리 떨어졌으면 — 포탈을 건넜으면 — 바로 옮긴다)
   function follow(cat, dt) {
@@ -1143,14 +1539,19 @@ export function createCatNpcs(parent, env = {}) {
   // people: 마을·들판에 보이는 캐릭터들 (Character: x, z 를 가진 것)
   function update(dt, list) {
     people = list;
+    const here = env.inRoom?.() ?? 0;
+    for (const [lot, g] of roomGroups) g.visible = here === lot; // 방 안 고양이는 그 방에 있는 화면에만
     if (host) { separate(); weatherReact(dt); }
     flyBalls(dt);
     for (const cat of cats) {
       const { char } = cat;
       const headYaw = host ? think(cat, dt) : follow(cat, dt);
       if (host) char.setTool(inField(char.x, char.z) ? TOOLS.indexOf(catWeapon(cat.def, catLevel(env.hall?.()))) : 0); // 마을에선 맨손, 들판에서만 직업 무기 (고양이 Lv30 을 넘으면 2차 무기) (일할 때는 동작마다 생활 도구로 바꿔 쥔다)
-      const g = env.field && inField(char.x, char.z) ? env.field : group; // 들판에 가 있으면 들판 그룹에 (마을 그룹과 함께 숨지 않게)
+      // 들판에 가 있으면 들판 그룹에 (마을 그룹과 함께 숨지 않게) · 방 안이면 그 방 그룹 · 낮잠이면 숨긴 그룹
+      const lot = roomAt(char.x, char.z);
+      const g = napping(char.x, char.z) ? napGroup : lot ? roomGroup(lot) : env.field && inField(char.x, char.z) ? env.field : group;
       if (char.root.parent !== g) g.add(char.root);
+      if (g === napGroup) continue; // 자는 동안은 자세를 계산하지 않는다
       // 화면 밖·먼 고양이는 몇 장면에 한 번만 자세를 계산한다 (그동안 흐른 시간을 모아서): 한 마리 0.3ms 라 다섯이면 크다. animEvery 는 main.js 가 정한다
       cat.lag = (cat.lag ?? 0) + dt;
       cat.tick = (cat.tick ?? cats.indexOf(cat)) + 1; // 처음 값을 고양이마다 달리해 같은 장면에 몰리지 않게
@@ -1181,7 +1582,7 @@ export function createCatNpcs(parent, env = {}) {
     if (!on) return;
     for (const cat of cats) {
       if (cat.net) { cat.char.setPose(cat.net.x, cat.net.z, cat.net.rot); cat.char.root.rotation.y = cat.net.rot; }
-      Object.assign(cat, { mode: 'idle', wait: 0.5 + Math.random() * 2, plan: null, job: null, look: null, meTalk: null, talk: null, chasing: false, resume: null, hunts: inField(cat.char.x, cat.char.z) ? HUNTS - 1 : 0 });
+      Object.assign(cat, { mode: napping(cat.char.x, cat.char.z) ? 'nap' : 'idle', napT: 1 + Math.random() * 4, wait: 0.5 + Math.random() * 2, plan: null, job: null, look: null, meTalk: null, talk: null, chasing: false, resume: null, hunts: inField(cat.char.x, cat.char.z) ? HUNTS - 1 : 0 });
       cat.near.clear();
     }
   }
@@ -1203,10 +1604,19 @@ export function createCatNpcs(parent, env = {}) {
   }
 
   // 학생이 가까이 와서 G 로 말을 걸었다 (서버 catGreet → 맡은 화면): 하던 것을 멈추고 돌아서서 이야기를 들려준다 (삐쳐 있으면 흥)
-  function greetIn([i, sid]) {
+  // how 'serve': 일하는 자리에서 손님을 맞는다 (main.js 가 건물 창을 띄운다) · 고양이는 돌아보며 한마디만
+  function greetIn([i, sid, how]) {
     const cat = cats[i];
     const who = env.charOf?.(sid);
     if (!cat || !host || !who) return;
+    if (how === 'serve' && cat.sulk <= 0 && ['idle', 'walk', 'work', 'look'].includes(cat.mode)) {
+      if (cat.mode !== 'look') cat.resume = cat.mode;
+      Object.assign(cat, { mode: 'look', look: who, giving: null, meTalk: null, chasing: false, lookLeft: 5, lookFor: 5 });
+      cat.near.add(who);
+      play(cat, ANIM.WAVE);
+      say(cat, pick(POST_SAY.serve), 3);
+      return;
+    }
     if (cat.mode === 'hurt' || cat.sulk > 0 || cat.plan?.kind === 'flee') { say(cat, pick(cat.mood.sulky), 2); return; }
     if (cat.meTalk && cat.look === who) return; // 이미 이 학생과 이야기하는 중
     if (cat.mode !== 'look') cat.resume = cat.mode; // 이야기 뒤 하던 일로 (resume)
@@ -1231,5 +1641,13 @@ export function createCatNpcs(parent, env = {}) {
     return best;
   }
 
-  return { group, cats, update, bonk, setHost, syncIn, sayIn, throwIn, gaveIn, greetIn, nearCat, birdOn, birdOff, perchOk };
+  // i 번 고양이가 맡은 건물의 일하는 자리에 서 있으면 { home: 건물 id, open: 여는 창 종류 } (아니면 null): 말을 걸면 건물 창 고르기
+  const dutyAt = (i) => {
+    const c = cats[i];
+    if (!c || !atPost(c)) return null;
+    const more = postOf(c)[4];
+    return { home: c.home, open: more && 'open' in more ? more.open : CAT_POSTS[c.home].open ?? null }; // 자리마다 다른 창 (마을회관 안 창구는 없음)
+  };
+
+  return { group, cats, update, bonk, setHost, syncIn, sayIn, throwIn, gaveIn, greetIn, nearCat, birdOn, birdOff, perchOk, dutyAt };
 }

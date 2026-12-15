@@ -2,19 +2,55 @@
 // job2: 고양이 레벨이 CAT_JOB2_LV 를 넘으면 들고 사냥하는 2차 무기 (동작은 1차 무기 그대로)
 // 털색(animal-head.js CAT_COATS) · 머리 위 이름 · 처음 서 있을 광장 둘레 각도 · 즐겨 하는 일(자주 고른다) · 직업 무기(들판에서만 꺼내 들고 사냥한다)
 // · 성격(mood): 말투와 행동(걷는 빠르기·쉬는 시간·수다·화내는 정도 …)이 달라진다 (client/src/cat-npcs.js MOODS)
+// · home: 맡은 건물 (PLOTS id, 아래 CAT_POSTS). 그 건물이 Lv1 로 서면 그 자리에서 일하고, 아직 없으면 예전처럼 광장을 돌아다닌다
 export const CATS = [
-  { coat: 'cheese', name: '치즈', angle: 0.3, likes: ['chop', 'shake'], weapon: 'club', job2: 'greatSword', mood: 'lively' }, // 전사
-  { coat: 'gray', name: '고등어', angle: 1.55, likes: ['fish', 'fish'], weapon: 'bow', job2: 'longBow', mood: 'lazy' }, // 궁수 · 고등어는 역시 낚시
-  { coat: 'siamese', name: '샴', angle: 2.8, likes: ['gather', 'bug'], weapon: 'staff', job2: 'flameStaff', mood: 'prim' }, // 마법사
-  { coat: 'russian', name: '러블', angle: 4.05, likes: ['mine', 'hunt'], weapon: 'woodSword', job2: 'knightSword', mood: 'shy' }, // 전사
-  { coat: 'black', name: '턱시도', angle: 5.3, likes: ['bug', 'hunt'], weapon: 'dagger', job2: 'windDagger', mood: 'prank' }, // 도적
+  { coat: 'cheese', name: '치즈', angle: 0.3, likes: ['chop', 'shake'], weapon: 'club', job2: 'greatSword', mood: 'lively', home: 'smithy' }, // 전사
+  { coat: 'gray', name: '고등어', angle: 1.55, likes: ['fish', 'fish'], weapon: 'bow', job2: 'longBow', mood: 'lazy', home: 'dock' }, // 궁수 · 고등어는 역시 낚시
+  { coat: 'siamese', name: '샴', angle: 2.8, likes: ['gather', 'bug'], weapon: 'staff', job2: 'flameStaff', mood: 'prim', home: 'salon' }, // 마법사
+  { coat: 'russian', name: '러블', angle: 4.05, likes: ['mine', 'hunt'], weapon: 'woodSword', job2: 'knightSword', mood: 'shy', home: 'forge' }, // 전사
+  { coat: 'black', name: '턱시도', angle: 5.3, likes: ['bug', 'hunt'], weapon: 'dagger', job2: 'windDagger', mood: 'prank', home: 'shop' }, // 도적
   // 처음 자리는 앞 다섯 마리 사이사이
-  { coat: 'ragdoll', name: '랙돌', angle: 0.925, likes: ['water', 'gather'], weapon: 'staff', job2: 'stormBand', mood: 'kind' }, // 마법사 · 순한 랙돌은 꽃 가꾸기
-  { coat: 'british', name: '브숏', angle: 2.175, likes: ['shake', 'mine'], weapon: 'club', job2: 'greatSword', mood: 'foodie' }, // 전사 · 통통한 힘
-  { coat: 'american', name: '아숏', angle: 3.425, likes: ['chop', 'bug'], weapon: 'woodSword', job2: 'twinSword', mood: 'diligent' }, // 전사 · 부지런한 일꾼
-  { coat: 'abyssinian', name: '아비', angle: 4.675, likes: ['bug', 'hunt'], weapon: 'bow', job2: 'huntBow', mood: 'brave' }, // 궁수 · 날쌘 사냥꾼
-  { coat: 'norwegian', name: '노르', angle: 5.925, likes: ['fish', 'chop'], weapon: 'dagger', job2: 'woodKnife', mood: 'chatty' }, // 도적 · 숲 고양이는 물가·나무
+  { coat: 'ragdoll', name: '랙돌', angle: 0.925, likes: ['water', 'gather'], weapon: 'staff', job2: 'stormBand', mood: 'kind', home: 'seed' }, // 마법사 · 순한 랙돌은 꽃 가꾸기
+  { coat: 'british', name: '브숏', angle: 2.175, likes: ['shake', 'mine'], weapon: 'club', job2: 'greatSword', mood: 'foodie', home: 'shop' }, // 전사 · 통통한 힘
+  { coat: 'american', name: '아숏', angle: 3.425, likes: ['chop', 'bug'], weapon: 'woodSword', job2: 'twinSword', mood: 'diligent', home: 'workshop' }, // 전사 · 부지런한 일꾼
+  { coat: 'abyssinian', name: '아비', angle: 4.675, likes: ['bug', 'hunt'], weapon: 'bow', job2: 'huntBow', mood: 'brave', home: 'ranch' }, // 궁수 · 날쌘 사냥꾼
+  { coat: 'norwegian', name: '노르', angle: 5.925, likes: ['fish', 'chop'], weapon: 'dagger', job2: 'woodKnife', mood: 'chatty', home: 'townhall' }, // 도적 · 숲 고양이는 물가·나무
+  // size: 몸 크기 배율 (없으면 1)
+  { coat: 'persian', name: '페르', angle: 0.6125, likes: ['water', 'shake'], weapon: 'staff', job2: 'frostBook', mood: 'calm', home: 'clothes' }, // 마법사 · 점잖은 페르시안은 꽃 물 주기·과일 따기
+  { coat: 'mainecoon', name: '메인쿤', angle: 3.7375, likes: ['chop', 'mine'], weapon: 'club', job2: 'greatSword', mood: 'sturdy', home: 'smithy', size: 1.1 }, // 전사 · 덩치 큰 메인쿤은 힘쓰는 일
+  { coat: 'sphynx', name: '스핑', angle: 1.2375, likes: ['shake', 'gather'], weapon: 'staff', job2: 'stormBand', mood: 'cozy', home: 'pharmacy' }, // 마법사 · 추위를 타서 따뜻한 것만 찾는다
+  { coat: 'bengal', name: '벵갈', angle: 1.8625, likes: ['fish', 'hunt'], weapon: 'dagger', job2: 'windDagger', mood: 'sporty', home: 'lighthouse' }, // 도적 · 물을 좋아하는 운동꾼
+  { coat: 'scottish', name: '스코', angle: 2.4875, likes: ['gather', 'water'], weapon: 'bow', job2: 'longBow', mood: 'cuddly', home: 'clothes' }, // 궁수 · 애교쟁이
+  { coat: 'blackcat', name: '나비', angle: 3.1125, likes: ['bug', 'gather'], weapon: 'staff', job2: 'flameStaff', mood: 'mystic', home: 'museum' }, // 마법사 · 알쏭달쏭 신비로운 고양이
+  { coat: 'munchkin', name: '먼치킨', angle: 4.3625, likes: ['mine', 'bug'], weapon: 'woodSword', job2: 'knightSword', mood: 'curious', home: 'townhall' }, // 전사 · 다리는 짧아도 궁금한 건 못 참는다
+  { coat: 'savannah', name: '사바', angle: 4.9875, likes: ['hunt', 'chop'], weapon: 'bow', job2: 'huntBow', mood: 'proud', home: 'orchard', size: 1.05 }, // 궁수 · 높이 뛰기가 자랑
 ];
+
+// 건물마다 담당 고양이가 일하는 자리 (2026-12-15, 1단계)
+// spots: [x, z, 바라볼 x, 바라볼 z, 더 { via, open }?] 담당 고양이가 여럿이면 차례대로 한 자리씩 · open: 말을 걸면 여는 창 (client/src/main.js openShop 의 종류, 없으면 건물 키우기·이야기만)
+// 자리마다 더: via 막힌 곳(계산대·창구 뒤) 자리면 [[걸어서 갈 수 있는 앞자리], [그다음 지나갈 점] …] (앞자리까지 걸어간 뒤 나머지는 막힘을 무시하고 들어간다 · 나올 때는 거꾸로)
+//   open 그 자리만 여는 창이 다르면 (null = 기능 버튼 없음)
+// 방 안 자리면 고양이가 문(shared/house.js VISITS)으로 드나든다. 건물 안이 없는 건물은 건물 앞 작업대 옆에 선다
+export const CAT_POSTS = {
+  // 상점 안 무인 계산대 뒤 (shared/house.js SHOP_IN_COUNTER · 계산대 뒤 막힌 칸): 뒤쪽 빈자리에서 들어간다
+  shop: { open: 'shop', spots: [[-55.55, -308.9, -57.5, -308.9, { via: [[-55.4, -310.45]] }], [-55.55, -307.75, -57.5, -307.75, { via: [[-55.4, -310.45], [-55.55, -309.6]] }]] },
+  smithy: { open: 'make', spots: [[62.1, -312.5, 60, -312.1], [58.2, -312.5, 60, -312.1]] }, // 작업장 안 장인 작업대 양끝 (shared/house.js SMITHY_BENCH)
+  workshop: { open: 'furn', spots: [[-11.7, 6.2, -13.2, 6.2]] },
+  pharmacy: { open: 'pharm', spots: [[11.7, 6.2, 13.2, 6.2]] },
+  forge: { open: 'forge', spots: [[30.5, 0.3, 29, 0.3], [27.5, 0.5, 29, 0.3]] },
+  // 마을회관: 하나는 안 민원 창구 1 뒤 (shared/house.js HALL_DESKS · 창구 끝을 돌아 들어간다) · 하나는 바깥 꾸미기 작업대 옆 (꾸미기 창은 서버가 그 작업대 가까이에서만 받는다)
+  townhall: { open: 'town', spots: [[-32.3, -313.1, -32.3, -311, { via: [[-34.6, -311.75], [-34.4, -312.9]], open: null }], [-0.85, 27.2, -2.35, 27.2]] },
+  seed: { spots: [[2.6, 20.0, 7.5, 19]] }, // 꽃집 문 앞
+  museum: { spots: [[-3.9, -26.0, -10, -27]] },
+  orchard: { spots: [[40.6, 7.5, 42, 14]] },
+  ranch: { spots: [[24.6, 7.8, 26, 12.5]] },
+  dock: { spots: [[-1.4, 113.5, 0, 117]] },
+  lighthouse: { spots: [[1.5, -112.2, 0, -116]] },
+  salon: { spots: [[0.2, -310.4, 1.1, -310.4]] }, // 미용실 안: 두 의자 사이 (손님 머리를 만지는 자리)
+  clothes: { spots: [[27.3, -308.2, 27.3, -306], [32.6, -307.6, 30, -307.6]] }, // 옷가게 안: 소품 진열대 뒤 · 피팅룸 앞
+};
+// 광장(마을 바깥)을 돌아다니는 고양이가 이보다 많아지지 않게 한다 (그리기 부담): 넘치면 집에 가서 낮잠 · 담당 건물이 있으면 일찍 일하러 간다
+export const PLAZA_CATS = 8;
 
 // 사냥·채집 세기: 학생 몫을 거의 빼앗지 않게 가끔만 (2026-12-07)
 // netOdds: 잠자리채로 곤충을 잡을 확률 (못 잡으면 놀라 날아감)

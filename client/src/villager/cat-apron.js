@@ -21,6 +21,14 @@ export const APRONS = {
   burgundy: { label: '버건디 헤링본', pattern: 'herringbone', base: '#7c2636', stitch: '#ead2ae', leather: '#2f2a2c', metal: '#c3c7cc' },
   teal: { label: '청록 데님', pattern: 'denim', base: '#1f6a6a', stitch: '#f0c46a', leather: '#6b3f24', metal: '#cfa95e' },
   forest: { label: '초록 깅엄', pattern: 'gingham', base: '#f7f2e6', line: '#2f6b45', stitch: '#1f4a30', leather: '#6b4129', metal: '#cfa95e' },
+  rose: { label: '장밋빛 캔버스', pattern: 'canvas', base: '#c9788a', stitch: '#fbeedd', leather: '#7a4a3a', metal: '#cfa95e' },
+  charcoal: { label: '차콜 줄무늬', pattern: 'stripe', base: '#3a3d44', line: '#d9b36a', stitch: '#e2b36b', leather: '#8a5a34', metal: '#c3c7cc' },
+  plum: { label: '자주색 헤링본', pattern: 'herringbone', base: '#6a3d6e', stitch: '#f0d9a8', leather: '#3a2a2e', metal: '#cfa95e' },
+  olive: { label: '올리브 캔버스', pattern: 'canvas', base: '#5f6b34', stitch: '#f0d28a', leather: '#6b4129', metal: '#cfa95e' },
+  mint: { label: '민트 깅엄', pattern: 'gingham', base: '#f7f5ec', line: '#5fb59a', stitch: '#2f7a64', leather: '#8a5a3a', metal: '#c3c7cc' },
+  pumpkin: { label: '호박색 줄무늬', pattern: 'stripe', base: '#e58a2e', line: '#fbf1dc', stitch: '#5a3320', leather: '#3a2a22', metal: '#cfa95e' },
+  lemon: { label: '레몬 깅엄', pattern: 'gingham', base: '#fbf6e2', line: '#e2b83a', stitch: '#9a7a1c', leather: '#8a5a3a', metal: '#cfa95e' },
+  khaki: { label: '카키 데님', pattern: 'denim', base: '#8a7a4e', stitch: '#3a2c1c', leather: '#5e3a24', metal: '#b88f45' },
 };
 // 고양이마다 어울리는 앞치마
 // · 치즈: 따뜻한 주황 털에 같은 계열 브라운 캔버스
@@ -33,7 +41,15 @@ export const APRONS = {
 // · 아메리칸숏헤어: 은빛·검정 줄무늬 위에 진한 버건디 헤링본, 검은 가죽끈
 // · 아비시니안: 붉은 갈색 털과 반대색인 청록 데님, 금빛 눈과 맞춘 금색 바느질
 // · 노르웨이숲: 갈색 줄무늬·흰 털에 초록 눈과 맞춘 초록 깅엄 (숲 느낌)
-export const CAT_APRON = { cheese: 'brown', gray: 'navy', siamese: 'denim', russian: 'mustard', black: 'gingham', ragdoll: 'sky', british: 'copper', american: 'burgundy', abyssinian: 'teal', norwegian: 'forest' };
+// · 페르시안: 새하얀 털 위에서 고운 장밋빛 캔버스, 금색 고리
+// · 메인쿤: 짙은 갈색 줄무늬에 듬직한 차콜 바탕·금빛 눈과 맞춘 겨자색 줄
+// · 스핑크스: 살구빛 맨살에 따뜻하고 포근한 자주색 헤링본
+// · 벵갈: 금빛 점박이에 밀림 느낌 올리브 캔버스
+// · 스코티시 폴드: 크림 털에 산뜻한 민트 깅엄
+// · 검은 고양이: 까만 털 위에서 가장 또렷한 호박색 줄무늬
+// · 먼치킨: 모카 털에 밝은 레몬 깅엄
+// · 사바나 캣: 모래빛 점박이에 사파리 느낌 카키 데님
+export const CAT_APRON = { cheese: 'brown', gray: 'navy', siamese: 'denim', russian: 'mustard', black: 'gingham', ragdoll: 'sky', british: 'copper', american: 'burgundy', abyssinian: 'teal', norwegian: 'forest', persian: 'rose', mainecoon: 'charcoal', sphynx: 'plum', bengal: 'olive', scottish: 'mint', blackcat: 'pumpkin', munchkin: 'lemon', savannah: 'khaki' };
 
 const lerp = THREE.MathUtils.lerp;
 const CLEAR = 0.004; // 몸 겉면에서 띄우는 틈

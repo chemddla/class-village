@@ -70,6 +70,24 @@ export const CAT_COATS = {
   abyssinian: { label: '아비시니안', fur: '#c27a46', stripe: '#8c4c28', cream: '#e3ad7e', white: '#ecc39c', iris: ['#f6f2a6', '#bca434'], irisRim: ['#8c6a1c', '#5a400e'], irisShade: '60,40,10', inner: '#eea2a4', whisker: '#fbf2e6', solid: true, ticked: true, nose: '#b8564e', mouth: '#4a2a1e', face: 'cool', ear: { w: 0.165, h: 0.19, tip: 0.012, a: 0.96, th: 0.25, out: 0.45 }, tail: { r: 0.85, tip: true } },
   // 노르웨이숲: 진갈색 줄무늬에 흰 주둥이·가슴
   norwegian: { label: '노르웨이숲', fur: '#8c6c50', stripe: '#3f2b1f', cream: '#c8a988', white: '#fbf6ee', iris: ['#e4f4c0', '#5a9a4a'], inner: '#eaa6ae', whisker: '#fbf8f2', ear: { w: 0.15, h: 0.16, tip: 0.012, lynx: true }, cheekTufts: true, tail: { r: 2, fluff: 0.4 } },
+  // 페르시안(장묘종): 무늬 없는 새하얀 긴 털 (solid), 구릿빛 동그란 눈, 작고 둥근 귀가 낮게 벌어지고, 볼털·꼬리가 가장 풍성하다
+  persian: { label: '페르시안', fur: '#f5f1ea', stripe: '#cdc4b8', cream: '#fffdf8', white: '#fffdf8', iris: ['#ffe9a8', '#e8962c'], irisRim: ['#b0661c', '#6e3c10'], irisShade: '70,40,10', inner: '#f0aab4', whisker: '#ffffff', solid: true, nose: '#f0a0a8', mouth: '#6a4a44', face: 'round', ear: { w: 0.125, h: 0.1, tip: 0.03, a: 1.1, th: 0.3, out: 0.72 }, cheekTufts: true, tail: { r: 1.8, fluff: 0.4 } },
+  // 메인쿤: 짙은 고동색 바탕에 검은 줄무늬, 금빛 눈에 늠름한 눈매, 귀 끝 붓털이 달린 큰 귀, 갈기 같은 볼털과 굵은 꼬리 (덩치는 shared/cats.js size)
+  mainecoon: { label: '메인쿤', fur: '#7a5a42', stripe: '#2e1f17', cream: '#d6c0a2', white: '#f6efe4', iris: ['#fff0a0', '#d9a520'], irisRim: ['#a06c14', '#5e3c0c'], irisShade: '70,40,10', inner: '#e3a0a6', whisker: '#fbf6ee', face: 'cool', ear: { w: 0.165, h: 0.19, tip: 0.012, a: 0.98, th: 0.25, out: 0.5, lynx: true }, cheekTufts: true, tail: { r: 1.9, fluff: 0.4 } },
+  // wrinkle: 이마 주름 · noWhisker: 수염 없음 · earFluff: 귓속 솜털 색 · ear.fold: 귀 윗부분을 앞으로 꺾는 각 · spots: 몸 점박이 (size 점 크기 배율, ring 가운데가 옅은 로제트)
+  // short: 몸 비율 (shortenBody 에 덮어쓸 값 · 먼치킨은 다리 짧게, 사바나는 다리 길게)
+  // 스핑크스: 털 없는 살구빛 맨살 (solid), 이마 주름, 아주 큰 귀, 수염 없음, 가는 꼬리, 청록 눈
+  sphynx: { label: '스핑크스', fur: '#e3bba8', stripe: '#b98878', cream: '#f0d3c4', white: '#f0d3c4', iris: ['#e6fbd0', '#5fb7a0'], inner: '#eea0a8', whisker: '#f0d3c4', solid: true, wrinkle: true, noWhisker: true, nose: '#d98c90', mouth: '#7a4a44', ear: { w: 0.2, h: 0.2, tip: 0.02, a: 0.95, th: 0.26, out: 0.6 }, tail: { r: 0.6 } },
+  // 벵갈: 금빛 주황 바탕에 진갈색 로제트 점박이 (머리·다리·꼬리는 줄무늬), 초록 눈
+  bengal: { label: '벵갈', fur: '#d99a44', stripe: '#3d2414', cream: '#f0c98c', white: '#fbf1e0', iris: ['#e8f7b0', '#58a84a'], inner: '#eea2a4', whisker: '#fbf6ec', spots: { size: 1.25, ring: true } },
+  // 스코티시 폴드: 옅은 크림 줄무늬, 앞으로 접힌 작은 귀, 동글동글한 호박색 눈
+  scottish: { label: '스코티시 폴드', fur: '#ecd4ae', stripe: '#cba473', cream: '#f8e8cc', white: '#fffaf0', iris: ['#fff0b0', '#e0a030'], irisRim: ['#b0661c', '#6e3c10'], irisShade: '70,40,10', inner: '#f0aab4', whisker: '#fffaf2', face: 'round', ear: { w: 0.14, h: 0.1, tip: 0.03, a: 1.0, th: 0.28, out: 0.55, fold: 2.1 }, tail: { r: 1.3 } },
+  // 검은 고양이: 흰 털 하나 없이 온몸이 까만색 (solid), 샛노란 눈
+  blackcat: { label: '검은 고양이', fur: '#2c2a30', stripe: '#1b191e', cream: '#3b383f', white: '#3b383f', iris: ['#fff7a0', '#f2c21c'], irisRim: ['#b07c10', '#6a4608'], irisShade: '50,35,5', inner: '#8a5a68', whisker: '#f4efe6', solid: true, earFluff: 'rgba(170,125,140,.5)', nose: '#4a4048', mouth: '#77717c', tail: { r: 0.9 } },
+  // 먼치킨: 연한 모카 줄무늬, 다리·팔이 아주 짧다
+  munchkin: { label: '먼치킨', fur: '#c2a688', stripe: '#806650', cream: '#e2cfb6', white: '#fbf6ee', iris: ['#fbf0b0', '#b98a3c'], irisRim: ['#8c6a1c', '#5a400e'], irisShade: '60,40,10', inner: '#f2aab2', whisker: '#fbf8f2', short: { leg: 0.22, arm: 0.62 } },
+  // 사바나 캣: 모래빛 바탕에 작고 까만 점, 높이 선 아주 큰 귀, 긴 다리, 황록색 눈
+  savannah: { label: '사바나 캣', fur: '#d8b47c', stripe: '#241a14', cream: '#ecd6ae', white: '#fbf3e2', iris: ['#f4f4a8', '#9cb03c'], inner: '#e8a4a4', whisker: '#fbf6ec', face: 'cool', spots: { size: 0.8 }, ear: { w: 0.17, h: 0.21, tip: 0.02, a: 0.85, th: 0.22, out: 0.35 }, tail: { r: 0.9 }, short: { leg: 0.82, torso: 0.84, arm: 0.8 } },
 };
 
 // ── 얼굴 배치 (a: 정면에서 +x 쪽으로 돈 각, th: 정수리에서 내려온 각 · π 배수) ──
@@ -171,6 +189,12 @@ function paintFurTexture(coat) {
           let m = Math.max(brush(a, th, [0, 0.12], [0.01, 0.25], [0, 0.4], 0.03), brush(aa, th, [0.12, 0.16], [0.14, 0.28], [0.2, 0.4], 0.026));
           m = Math.max(m, brush(aa, th, [0.6, 0.56], [0.8, 0.55], [1.0, 0.53], 0.022));
           c.lerp(stripe, 0.85 * m);
+        }
+        if (coat.wrinkle) { // 스핑크스: 이마 가로 주름 셋 · 미간 세로 주름
+          let w = 0;
+          for (const t of [0.3, 0.36, 0.42]) w = Math.max(w, brush(aa, th, [0, t], [0.15, t - 0.01], [0.3, t + 0.01], 0.008)); // 눈썹 너비까지만: 길면 옆에서 뺨의 긁힌 자국처럼 보인다
+          w = Math.max(w, brush(aa, th, [0.07, 0.44], [0.06, 0.48], [0.08, 0.52], 0.007));
+          c.lerp(stripe, 0.42 * w);
         }
         const i = (y * W + x) * 4;
         img.data[i] = c.r * 255;
@@ -506,7 +530,7 @@ function paintInnerEar(coat) {
   gr.addColorStop(1, coat.cream);
   g.fillStyle = gr;
   g.fillRect(0, 0, S, S);
-  g.strokeStyle = 'rgba(255,250,244,.75)';
+  g.strokeStyle = coat.earFluff ?? 'rgba(255,250,244,.75)';
   g.lineCap = 'round';
   for (let i = 0; i < 26; i++) {
     const t = i / 25;
@@ -618,8 +642,17 @@ export function buildCatHead(rig, coatName = 'cheese', { sink = 0, lite = false 
 
   // 귀: 끝이 둥근 세모를 평평한 정수리 양 끝에 넓게, 위쪽 대각선으로 쫑긋 세운다. 안쪽은 분홍 솜털
   const E = { w: 0.14, h: 0.13, tip: 0.015, a: 1.02, th: 0.27, out: 0.62, ...coat.ear };
-  const earGeo = new THREE.ExtrudeGeometry(roundTri(E.w, E.h, 0.026, E.tip), { depth: 0.02, bevelThickness: 0.007, bevelSize: 0.007, bevelSegments: 3, curveSegments: 8 });
-  earGeo.translate(0, 0, -0.01);
+  const EAR_EX = { depth: 0.02, bevelThickness: 0.007, bevelSize: 0.007, bevelSegments: 3, curveSegments: 8 };
+  let earGeo;
+  if (E.fold) {
+    // 접힌 귀 (스코티시 폴드): 밑동(사다리꼴)은 서 있고, 윗부분(세모 덮개)만 앞으로 꺾여 이마 쪽으로 내려온다 (fold: 꺾는 각)
+    // 귀 판을 통째로 눕히면 귀가 머리 옆으로 막대처럼 튀어나와 보였다
+    const k = 0.42, wk = E.w * (1 - k) + 0.012;
+    const base = new THREE.Shape();
+    base.moveTo(-E.w / 2, 0); base.lineTo(E.w / 2, 0); base.lineTo(wk / 2, E.h * k); base.lineTo(-wk / 2, E.h * k); base.closePath();
+    const flap = new THREE.ExtrudeGeometry(roundTri(wk, E.h * (1 - k) + 0.012, 0.02, E.tip), EAR_EX).translate(0, 0, -0.01).rotateX(E.fold).translate(0, E.h * k, 0.004);
+    earGeo = mergeGeometries([new THREE.ExtrudeGeometry(base, EAR_EX).translate(0, 0, -0.01), flap]);
+  } else earGeo = new THREE.ExtrudeGeometry(roundTri(E.w, E.h, 0.026, E.tip), EAR_EX).translate(0, 0, -0.01);
   const innerGeo = fitUV(new THREE.ExtrudeGeometry(roundTri(E.w * 0.68, E.h * 0.71, 0.018, E.tip * 0.73), { depth: 0.003, bevelEnabled: false, curveSegments: 8 }));
   innerGeo.translate(0, 0.01, 0.0185);
   const innerMat = new THREE.MeshStandardMaterial({ map: innerEarTexture(coat), roughness: 0.9 });
@@ -630,9 +663,11 @@ export function buildCatHead(rig, coatName = 'cheese', { sink = 0, lite = false 
     ear.rotation.set(-0.12, s * 0.4, -s * E.out, 'YXZ'); // 머리 위 양끝에 넓게, 바깥 대각선으로 쫑긋
     cat.add(ear);
     add(ear, earGeo, earMat, '귀');
-    const inner = add(ear, innerGeo, innerMat, '속귀');
-    inner.userData.noOutline = true;
-    inner.castShadow = false;
+    if (!E.fold) { // 접힌 귀는 덮개에 가려 속귀가 보이지 않는다
+      const inner = add(ear, innerGeo, innerMat, '속귀');
+      inner.userData.noOutline = true;
+      inner.castShadow = false;
+    }
     if (E.lynx) { // 노르웨이숲: 귀 끝 붓털 + 귓속에서 삐져나온 흰 털
       tufts(ear, [[new THREE.Vector3(0, E.h - 0.004, 0.005), new THREE.Vector3(0, 1, 0), 0.055, 0.009]], coat.stripe, '귀털');
       tufts(ear, [-1, 1].map((k) => [new THREE.Vector3(k * 0.018, 0.02, 0.018), new THREE.Vector3(k * 0.35, 1, 0.6), 0.04, 0.008]), coat.cream, '귀털');
@@ -816,7 +851,7 @@ export function buildCatHead(rig, coatName = 'cheese', { sink = 0, lite = false 
   const len = 0.1;
   const SEG = 12;
   const whiskerGeos = [];
-  for (const s of [-1, 1]) {
+  for (const s of coat.noWhisker ? [] : [-1, 1]) {
     for (const [lift, th] of [[0.14, 0.648], [0, 0.66], [-0.13, 0.672]]) {
       const base = surfaceAt(s * 0.15, PI * th, -0.002);
       const d = new THREE.Vector3(s, lift, 0.3).normalize();
@@ -845,10 +880,12 @@ export function buildCatHead(rig, coatName = 'cheese', { sink = 0, lite = false 
     }
   }
   // 여섯 가닥을 한 조각으로
-  const wm = add(cat, mergeGeometries(whiskerGeos), whiskerMat, '수염');
-  wm.userData.noOutline = true;
-  wm.castShadow = false;
-  wm.receiveShadow = false;
+  if (whiskerGeos.length) {
+    const wm = add(cat, mergeGeometries(whiskerGeos), whiskerMat, '수염');
+    wm.userData.noOutline = true;
+    wm.castShadow = false;
+    wm.receiveShadow = false;
+  }
   // 머리 윤곽선: 몸 선보다 살짝만 굵게 (기본 1.2cm 는 몸 선과 굵기 차이가 커서 머리만 따로 덧그린 듯 보인다)
   cat.traverse((m) => {
     if (m.isMesh && m.userData.outlineWidth === undefined) m.userData.outlineWidth = m.name === '얼굴' ? 0.009 : 0.007;
@@ -977,6 +1014,27 @@ const BULL_PAINT = {
   상의: (u, v, y) => { const [, w, c] = COAT_PAINT.상의(u, v, y); return [bull(u, y), w, c]; },
   바지허리: (u, v, y) => { const [, w, c] = COAT_PAINT.바지허리(u, v, y); return [bull(u, y), w, c]; },
 };
+// 벵갈·사바나(spots): 등·옆구리 점박이. 몸 둘레(u)와 실제 높이(y)로 칸을 나눠 칸마다 조금씩 어긋난 점 하나
+// size: 점 크기 배율 · ring: 로제트 (가운데가 옅고 테두리가 진한 점)
+const spotAt = (u, y, sp) => {
+  const nu = Math.round(11 / sp.size), ch = 0.5 / nu; // 둘레 칸 수 (이어 붙는 자리가 맞게 정수) · 칸 높이 (m)
+  const cu = u * nu, cy = y / ch;
+  let s = 0;
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+    const ix = Math.floor(cu) + i, iy = Math.floor(cy) + j;
+    const wx = ((ix % nu) + nu) % nu;
+    const ox = ix + 0.5 + 0.5 * (tick(wx, iy) - 0.5), oy = iy + 0.5 + 0.5 * (tick(iy + 31, wx) - 0.5);
+    const d = Math.hypot((cu - ox) * 0.8, cy - oy) / (0.3 + 0.12 * tick(wx + 7, iy + 3));
+    const dot = smooth(1, 0.75, d);
+    s = Math.max(s, sp.ring ? dot * (0.4 + 0.6 * smooth(0.35, 0.62, d)) : dot);
+  }
+  return 0.92 * s * smooth(0.08, 0.17, fromFront(u)); // 하얀 배 앞에서 사라진다
+};
+const SPOT_PAINT = (sp) => ({
+  ...COAT_PAINT,
+  상의: (u, v, y) => { const [, w, c] = COAT_PAINT.상의(u, v, y); return [spotAt(u, y, sp), w, c]; },
+  바지허리: (u, v, y) => { const [, w, c] = COAT_PAINT.바지허리(u, v, y); return [spotAt(u, y, sp), w, c]; },
+});
 // 무늬 줄 v → 실제 높이: 조각 정점들의 (v, 높이) 를 모아 v 칸마다 평균을 내고 빈 칸은 이웃으로 메운다 (어깨 관절 기준)
 function heightOfV(m, base) {
   const N = 64;
@@ -1250,7 +1308,7 @@ function bakeCatBody(rig, coatName) {
   const coat = CAT_COATS[coatName] ?? CAT_COATS.cheese;
   const mats = {};
   const whiteMat = new THREE.MeshStandardMaterial({ color: coat.mitted ? coat.white : coat.points ? coat.stripe : coat.solid ? coat.fur : coat.white, roughness: 0.85 }); // 샴은 앞발도 진한 갈색, 러시안블루는 털빛 그대로
-  const PAINT = coat.mitted ? MITTED_PAINT : coat.points ? POINT_PAINT : coat.ticked ? TICKED_PAINT : coat.solid ? SOLID_PAINT : coat.bullseye ? BULL_PAINT : COAT_PAINT;
+  const PAINT = coat.mitted ? MITTED_PAINT : coat.points ? POINT_PAINT : coat.ticked ? TICKED_PAINT : coat.solid ? SOLID_PAINT : coat.spots ? SPOT_PAINT(coat.spots) : coat.bullseye ? BULL_PAINT : COAT_PAINT;
   rig.root.updateMatrixWorld(true);
   const base = rig.shoulderR.getWorldPosition(new THREE.Vector3()).y;
   rig.root.traverse((m) => {
