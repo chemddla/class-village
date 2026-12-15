@@ -5,7 +5,8 @@
 // 맡은 화면이 STALE 동안 소식이 없으면(탭을 내렸거나 나갔으면) 다음 학생에게 넘긴다
 import { FIELD_MOBS, FISH, WORLD, FLOWER_ITEMS, flowerSpotItem, PICK_FLOWER_REACH, toCm, fromCm, waterNear, isBlocked } from '../shared/world.js';
 import { bagRoom } from '../shared/shop.js';
-import { CATS, CAT_HUNT } from '../shared/cats.js';
+import { CATS, CAT_HUNT, catLevel, catDmg } from '../shared/cats.js';
+import { buildLevel } from '../shared/ages.js';
 
 const STALE = 3000; // ms
 const REACH = 3.5; // 줍기·사냥 판정: 고양이가 대상에서 이만큼(m) 안이어야
@@ -153,13 +154,14 @@ export function setupCats(room) {
       if (now - (ud[i].netAt ?? 0) < NET_GAP) return;
       ud[i].netAt = now;
       room.catNet(owner(i), at.x, at.z, CAT_HUNT.netOdds);
-    } else if (kind === 'hit') { // 들판 낮은 레벨 몬스터 한 대: 모두의 화면에서 체력이 같게 깎인다 (경험치·부산물은 없음)
+    } else if (kind === 'hit') { // 들판에서 고양이 레벨까지의 몬스터 한 대: 모두의 화면에서 체력이 같게 깎인다 (경험치·부산물은 없음)
       const k = Number(String(arg).slice(1));
       const mob = String(arg)[0] === 'f' && Number.isInteger(k) ? FIELD_MOBS[k] : null;
-      if (!mob || mob.lv > CAT_HUNT.maxLv || Math.hypot(mob.x - at.x, mob.z - at.z) > SHOOT) return;
+      const lv = catLevel(room.village ? buildLevel(room.village, 'townhall') : 0); // 고양이 능력치는 마을회관 레벨에 비례
+      if (!mob || mob.lv > lv || Math.hypot(mob.x - at.x, mob.z - at.z) > SHOOT) return;
       if (now - (ud[i].hitAt ?? 0) < HIT_GAP) return;
       ud[i].hitAt = now;
-      room.broadcast('monHit', ['', `f${k}`, p.x, p.z, CAT_HUNT.dmg * 10, 1]);
+      room.broadcast('monHit', ['', `f${k}`, p.x, p.z, catDmg(lv) * 10, 1]);
     }
   });
 

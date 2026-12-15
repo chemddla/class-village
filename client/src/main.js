@@ -233,6 +233,7 @@ const catNpcs = createCatNpcs(village.group, {
   drops: () => drops,
   bugs: () => bugSpots,
   monster: (id) => { const m = monById(id); return m && m.hp > 0 ? m.root.position : null; },
+  hall: () => (villageBuild ? buildLevel(villageBuild, 'townhall') : 0), // 고양이 레벨 = 마을회관 레벨 × 4 (shared/cats.js catLevel)
   sidOf: (c) => (c === me ? room?.sessionId : [...others].find(([, o]) => o.char === c)?.[0]),
   charOf: (sid) => (sid === room?.sessionId ? me : others.get(sid)?.char),
   weather: () => room?.state.wx, // 날씨 반응 (비·눈·벚꽃잎·낙엽)

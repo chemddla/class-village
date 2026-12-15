@@ -26,7 +26,7 @@ import {
   riverCenterZ, waterNear, inField, isBlocked, toCm, angleToByte, byteToAngle,
 } from '../../shared/world.js';
 import { PLAY_PORTAL } from '../../shared/race.js';
-import { CATS, CAT_HUNT } from '../../shared/cats.js';
+import { CATS, catLevel, catWeapon } from '../../shared/cats.js';
 import { lyingSpot } from '../../shared/snow.js';
 import { toon } from './materials.js';
 
@@ -495,7 +495,7 @@ function spotsFor(kind, from, cat, env) {
   else if (kind === 'bug') for (const [id, b] of env.bugs?.() ?? []) { if (b.y < 2.2 && near(b)) out.push(around(b, 1.1, id)); }
   else if (kind === 'hunt') {
     const h = HUNT[cat.def.weapon];
-    FIELD_MOBS.forEach((m, k) => { if (m.lv <= CAT_HUNT.maxLv && near(m)) out.push(around(m, Math.max(h.reach, m.r + 1.2), `f${k}`)); });
+    FIELD_MOBS.forEach((m, k) => { if (m.lv <= catLevel(env.hall?.()) && near(m)) out.push(around(m, Math.max(h.reach, m.r + 1.2), `f${k}`)); });
   } else if (kind === 'trip') out.push(before(inField(from.x, from.z) ? GATE_F : GATE_V, 3)); // 포탈 바로 앞까지
   else if (kind === 'fish') {
     // 강둑: 강 가운데 줄에서 강 폭 + 0.7m 떨어진 곳, 강 쪽을 바라본다 (다리 위·둘레는 뺀다)
@@ -1148,7 +1148,7 @@ export function createCatNpcs(parent, env = {}) {
     for (const cat of cats) {
       const { char } = cat;
       const headYaw = host ? think(cat, dt) : follow(cat, dt);
-      if (host) char.setTool(inField(char.x, char.z) ? TOOLS.indexOf(cat.def.weapon) : 0); // 마을에선 맨손, 들판에서만 직업 무기 (일할 때는 동작마다 생활 도구로 바꿔 쥔다)
+      if (host) char.setTool(inField(char.x, char.z) ? TOOLS.indexOf(catWeapon(cat.def, catLevel(env.hall?.()))) : 0); // 마을에선 맨손, 들판에서만 직업 무기 (고양이 Lv30 을 넘으면 2차 무기) (일할 때는 동작마다 생활 도구로 바꿔 쥔다)
       const g = env.field && inField(char.x, char.z) ? env.field : group; // 들판에 가 있으면 들판 그룹에 (마을 그룹과 함께 숨지 않게)
       if (char.root.parent !== g) g.add(char.root);
       // 화면 밖·먼 고양이는 몇 장면에 한 번만 자세를 계산한다 (그동안 흐른 시간을 모아서): 한 마리 0.3ms 라 다섯이면 크다. animEvery 는 main.js 가 정한다
