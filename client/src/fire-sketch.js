@@ -30,10 +30,10 @@ vertexColorToon.onBeforeCompile = (shader, r) => {
 const ORANGE = 0xff6a1e, AMBER = 0xff9a2e, YELLOW = 0xffc83a, PALE = 0xfff2b0, RED = 0xe8401c;
 const flat = (c, o = {}) => new THREE.MeshBasicMaterial({ color: c, ...o });
 
-// 모닥불 받침: 울퉁불퉁한 돌 테두리 + 세워 기댄 장작 넷 (마을회관 모닥불과 같은 모양)
+// 모닥불 받침: 울퉁불퉁한 돌 테두리 + 세워 기댄 장작 넷 (꾸밈 모닥불 자리와 같은 모양)
 function campfireBase() {
   const parts = [];
-  fireRing(parts, 0, 0, 0.6); // 게임 마을회관 모닥불과 같은 돌 테두리 (build.js)
+  fireRing(parts, 0, 0, 0.6); // 꾸밈 모닥불 자리와 같은 돌 테두리 (build.js)
   for (let i = 0; i < 4; i++) {
     const r = (i * Math.PI) / 2 + 0.4;
     parts.push(paint(new THREE.CylinderGeometry(0.07, 0.07, 0.7, 8).rotateZ(0.55).rotateY(r).translate(Math.cos(r) * 0.26, 0.28, -Math.sin(r) * 0.26), 0x7d5434));

@@ -668,7 +668,7 @@ function building(id, age, W, D, lv = 5) {
   // 나무 시대는 나무와 돌이 주 재료: 엇갈려 짠 통나무 벽 · 돌 기초 · 판자 문과 문틀 · 짚·너와·돌판 지붕의 줄 · 덧문 달린 나무 창
   //   상점: 밝은 자작나무 통나무 + 앞으로 기운 너와 외지붕 · 통나무 계산대(Lv2 과일 바구니) · Lv2 줄무늬 천 차양 · 판자 과일 상자 · Lv3 나무 통·동전 간판
   //   작업장: 아래는 돌벽, 위는 짙은 통나무 + 잿빛 돌판 지붕 + 돌을 쌓은 큰 굴뚝(Lv2 부터 연기) · Lv2 돌 화덕·장작더미 · Lv3 그루터기 위 모루·풀무·물통
-  //   마을회관: 높은 벽 + 짚을 세 겹 얹은 모임지붕 + 넓은 문 · Lv2 문 위 작은 지붕·모닥불 · Lv3 종 달린 작은 탑·통나무 의자
+  //   마을회관: 높은 벽 + 짚을 세 겹 얹은 모임지붕 + 넓은 문 · Lv2 문 위 작은 지붕 · Lv3 종 달린 작은 탑
   //   꽃집: 복숭아빛 통나무 오두막 + 이끼 지붕(Lv2 부터 꽃이 핌) + 옆에 덩굴 시렁 꽃밭(돌 시대는 유리 온실) · 흙 화분
   //   가구 공방: 앞이 오각형인 너와 헛간 지붕 + 둥근 창 + 엑스 자 버팀목 큰 문 · 통나무 더미 · Lv2 판자 더미 · Lv3 톱 간판·톱질 모탕
   //   박물관: 두 단 돌 기단(계단) + 앞에 통나무 기둥 줄(레벨마다 늘어남) + 앞으로 세모난 너와 박공 지붕 · Lv2 화석 돌판 · Lv3 화석 뼈 무늬
@@ -897,15 +897,6 @@ function building(id, age, W, D, lv = 5) {
         parts.push(cyl(0.27, 0.34, 0, y + 0.66, 0, 0xc8913a, { r2: 0.1, seg: 12 })); // 종: 아래로 벌어진 모양
         parts.push(ball(0.09, 0, y + 0.85, 0, 0xc8913a), ball(0.06, 0, y + 0.46, 0, 0x5a4a3a), cyl(0.28, 0.04, 0, y + 0.5, 0, 0xa8742a, { seg: 12 }));
         parts.push(paint(new THREE.ConeGeometry(Math.SQRT1_2, 0.7, 4).rotateY(Math.PI / 4).scale(1.4, 1, 1.4).translate(0, y + 1.35, 0), C.thatchDark));
-      }
-      if (f2) { // 모닥불 마당: 크기·색이 다른 돌로 두르고 장작을 세워 기댄다
-        fireRing(parts, 0, front + 1.9, 0.6);
-        for (let i = 0; i < 4; i++) { const r = i * Math.PI / 2 + 0.4; parts.push(cyl(0.07, 0.7, Math.cos(r) * 0.26, 0.28, front + 1.9 - Math.sin(r) * 0.26, C.logDark, { rz: 0.55, ry: r })); } // 세워 기댄 장작
-        fx('fire', 0, 0.05, front + 1.9, 1.15); fx('smoke', 0, 1.1, front + 1.9, 0.45);
-      }
-      if (f3) for (const s of [-1, 1]) { // 둘러앉는 통나무 의자 (짧은 다리 둘)
-        parts.push(cyl(0.18, 1.2, s * 1.5, 0.36, front + 1.9, C.log, { rx: Math.PI / 2 }));
-        for (const e of [-1, 1]) parts.push(cyl(0.15, 0.03, s * 1.5, 0.36, front + 1.9 + e * 0.6, C.logEnd, { rx: Math.PI / 2 }), box(0.3, 0.2, 0.1, s * 1.5, 0.1, front + 1.9 + e * 0.4, C.logDark));
       }
     } else { // 돌 시대: 종탑
       const ty = H + rise * 0.6;
