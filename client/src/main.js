@@ -2080,7 +2080,7 @@ TOOL_ICON.shuriken = STAR_ICON; // 닌자 나무 표창은 직업 그림(🥷) �
 for (const j of Object.values(JOB2)) if (j.tool) TOOL_ICON[j.tool] ??= j.icon; // 2차 전직 무기는 그 2차 직업 그림
 const LIFE_ICON = { none: '🌼', axe: '🌳', rod: '🐟', net: NET_ICON, shovel: SHOVEL_ICON, pickaxe: '🪨', can: '💧', slingshot: '🎈' };
 const LIFE_LABEL = { none: '채집', axe: '벌목', rod: '낚시', net: '곤충', shovel: '삽질', pickaxe: '채광', can: '물주기', slingshot: '풍선' };
-const QUICK_SLOTS = 4;
+const QUICK_SLOTS = 1; // 장비 창 무기 칸 (2026-12-15 4칸 → 1칸)
 // 과일 먹기·물약 마시기: 가방에서 하나 빼고(서버) 체력·마나를 채운다(화면). 알림 글을 돌려준다. 물약(cd)은 한 병 마시면 POTION_CD 동안 쉰다
 let drinkAt = 0;
 const drinkPotion = (r) => eatHeal({ ...r, icon: '🧪', verb: '마셨어요', cd: true });
@@ -2714,13 +2714,16 @@ function showDungeon(on) {
   else dgDead = new Set(); // 지난 판에서 쓰러뜨린 것도 잊는다
   dgFill(); // 나가면 모두 뺀다
 }
-// 퀵슬롯: 칸마다 장비 번호 또는 null. Q 를 누르면 맨손 → 1칸 → 2칸 → … 차례로 바꿔 든다
+// 무기 칸: 칸마다 장비 번호 또는 null (지금은 한 칸)
 const quick = (() => {
   try {
     const v = JSON.parse(store.get(localStorage, 'quick') ?? 'null');
-    if (Array.isArray(v)) return Array.from({ length: QUICK_SLOTS }, (_, i) => (Number.isInteger(v[i]) && v[i] > 0 && v[i] < TOOLS.length ? v[i] : null));
+    if (Array.isArray(v)) { // 예전 4칸 저장이면 가장 윗단계(뒤 번호) 무기 하나만 남긴다
+      const ok = v.filter((x) => Number.isInteger(x) && x > 0 && x < TOOLS.length);
+      return Array.from({ length: QUICK_SLOTS }, (_, i) => (i === 0 && ok.length ? Math.max(...ok) : null));
+    }
   } catch { /* 저장된 값이 깨졌으면 처음부터 */ }
-  return [3, 4, null, null]; // 처음에는 몽둥이를 1칸, 목검을 2칸에 넣어 둔다 (가방에 있을 때만 보인다)
+  return [3]; // 처음에는 몽둥이 (가방에 있을 때만 보인다)
 })();
 const saveQuick = () => store.set(localStorage, 'quick', JSON.stringify(quick));
 // 단검을 처음 받으면 빈 퀵슬롯에 넣어 준다 (한 번만)
@@ -2835,7 +2838,7 @@ function renderQuick() {
   }
 }
 // 가방: 네모 칸마다 물건 하나씩 (아이콘 + 개수)
-// 무기·생활 도구 칸을 누르면 장비 창의 빈칸에 넣는다 (넣은 것은 가방에서 빠진다). 빼기는 장비 창에서
+// 무기·생활 도구·방어구 칸을 누르거나 우클릭하면 장착한다 (무기·방어구는 있던 것과 바꾼다. 넣은 것은 가방에서 빠진다). 빼기는 장비 창에서
 const INV_COLS = 5;
 const INV_MIN_CELLS = 15; // 물건이 적어도 빈칸을 보여 가방처럼 보이게
 let invInfo = ''; // 마지막으로 누른 칸의 설명 (손가락으로 누를 때도 이름을 볼 수 있게)
@@ -2908,17 +2911,28 @@ function renderInv() {
   for (const t of invItems.filter((x) => (isLifeItem(x) ? !lifeQuick.includes(x) : !quick.some((v, i) => v === x && slotItem(i) === x)))) {
     const life = isLifeItem(t);
     const name = toolLabel(TOOLS[t]);
-    const b = cell(TOOL_ICON[TOOLS[t]] + durabilityBar(t), { cls: life ? 'life' : '', title: name + duraText(t) });
+    const b = cell(TOOL_ICON[TOOLS[t]] + durabilityBar(t), { cls: life ? 'life' : '', title: `${name}${duraText(t)} (눌러서 장착)` });
     b.onclick = () => {
-      const arr = life ? lifeQuick : quick;
+      if (!life) { // 무기 칸은 하나: 있던 무기는 가방으로, 새 무기를 바로 든다
+        if (!wieldable(t)) { equipTool(t); return; } // 못 쓰는 무기는 까닭만 알린다
+        quick[0] = t;
+        saveQuick();
+        invInfo = `${eul(name)} 장착했어요`;
+        equipTool(t);
+        renderQuick();
+        renderInv();
+        return;
+      }
+      const arr = lifeQuick;
       const empty = arr.findIndex((v) => v === null || !invItems.includes(v));
       if (empty < 0) { toast('장비 창 칸이 꽉 찼어요. 메뉴 → 장비에서 하나를 눌러 빼 볼까요?'); return; }
       arr[empty] = t;
-      invInfo = `${name}을(를) 장비 창 ${life ? '생활 도구' : '무기'} 칸에 넣었어요`;
-      (life ? saveLife : saveQuick)();
+      invInfo = `${eul(name)} 장비 창 생활 도구 칸에 넣었어요`;
+      saveLife();
       renderQuick();
       renderInv();
     };
+    b.oncontextmenu = (e) => { e.preventDefault(); b.onclick(); };
     add(`t:${t}`, b);
   }
   // 안 입은 방어구: 누르면 그 부위에 입는다 (입고 있던 것은 가방으로)
@@ -2929,6 +2943,7 @@ function renderInv() {
       room?.send('wear', id);
       invInfo = `${eul(a.name)} 입었어요: ${armorText(a)}`;
     };
+    b.oncontextmenu = (e) => { e.preventDefault(); b.onclick(); };
     add(`ar:${id}`, b);
   }
   // 소모품·모은 것: 누르면 이름과 설명만 보여 준다
@@ -3088,7 +3103,7 @@ function renderInv() {
 
   const help = document.createElement('p');
   help.className = 'inv-help inv-info';
-  help.textContent = brText(invInfo || '무기·도구·방어구: 누르면 장비 창으로 가요\n버리기: 땅으로 끌어요 (Shift+누르기: 여러 개)\n모으기: 과일·줍기 X · 물고기·곤충 G', 30);
+  help.textContent = brText(invInfo || '무기·도구·방어구: 누르거나 우클릭하면 장착해요\n버리기: 땅으로 끌어요 (Shift+누르기: 여러 개)\n모으기: 과일·줍기 X · 물고기·곤충 G', 30);
   ui.inv.appendChild(help);
 }
 
@@ -3612,7 +3627,7 @@ skillPanel.addEventListener('click', (e) => {
 });
 
 // ── 퀘스트 창 (J): 튜토리얼 · 강타 스킬 퀘스트 · 전직 퀘스트를 따로 보여 준다 ──
-// 장비 창 (메뉴 → 장비): 왼쪽 무기 퀵슬롯 4칸 · 가운데 방어구 세 부위 · 오른쪽 생활 도구 칸. 칸을 누르면 빼서 가방으로, 넣기는 가방에서 누르거나 끌어다 놓기
+// 장비 창 (메뉴 → 장비): 왼쪽 무기 1칸 · 가운데 방어구 세 부위 · 오른쪽 생활 도구 칸. 칸을 누르면 빼서 가방으로, 넣기는 가방에서 누르거나 끌어다 놓기
 const equipPanel = $id('equip-panel');
 const EQUIP_SLOTS = { w: [quick, saveQuick], l: [lifeQuick, saveLife] };
 function toggleEquipPanel() {
@@ -3624,8 +3639,8 @@ function renderEquip() {
   if (equipPanel.classList.contains('hidden')) return;
   const cell = (act, icon, { cls = '', badge = '', color = '', title = '' } = {}) => `<button type="button" class="inv-cell ${cls}" data-eq="${act}" title="${title}"><i>${icon}</i>${badge ? `<small>${badge}</small>` : ''}${color ? `<b style="background:${color}"></b>` : ''}</button>`;
   const tools = (kind, arr, what) => arr.map((t, i) => (t !== null && invItems.includes(t)
-    ? cell(`${kind}:${i}`, TOOL_ICON[TOOLS[t]] + durabilityBar(t), { cls: t === local.equip ? 'on' : '', badge: kind === 'w' ? i + 1 : '', title: `${toolLabel(TOOLS[t])}${duraText(t)} (${kind === 'w' && t !== local.equip ? '눌러서 들기' : '눌러서 가방으로'})` })
-    : cell(`${kind}:${i}`, '', { cls: 'empty', badge: kind === 'w' ? i + 1 : '', title: `빈칸: 가방(I)에서 ${what} 눌러 넣어요` }))).join('');
+    ? cell(`${kind}:${i}`, TOOL_ICON[TOOLS[t]] + durabilityBar(t), { cls: t === local.equip ? 'on' : '', title: `${toolLabel(TOOLS[t])}${duraText(t)} (${kind === 'w' && t !== local.equip ? '눌러서 들기' : '눌러서 가방으로'})` })
+    : cell(`${kind}:${i}`, '', { cls: 'empty', title: `빈칸: 가방(I)에서 ${what} 눌러 넣어요` }))).join('');
   const by = wornBySlot(myWorn);
   const set = armorBonus(myWorn).set;
   equipPanel.innerHTML = `<h3>장비</h3><div class="equip-grid">
@@ -3635,7 +3650,7 @@ function renderEquip() {
     return a ? cell(`a:${a.id}`, s.icon, { cls: 'on', badge: s.name, color: ARMOR_TIERS[a.tier].color, title: `${a.name}: ${armorText(a)} (눌러서 벗기)` }) : cell('', s.icon, { cls: 'empty', badge: s.name, title: `${s.name}: 가방(I)에서 방어구를 눌러 입어요` });
   }).join('')}</div></div>
     <div class="equip-life"><p class="inv-label">생활 도구 · T</p><div class="equip-col">${tools('l', lifeQuick, '생활 도구를')}</div></div>
-  </div><p class="inv-help">${set ? `${ARMOR_TIERS[set].name} 세트 효과: ${armorText(ARMOR_TIERS[set].set)}<br>` : ''}무기: 누르면 들고, 또 누르면 가방으로 가요.<br>생활 도구·방어구: 누르면 가방으로 가요.<br>넣을 때는 가방(I)에서 눌러요.</p>`;
+  </div><p class="inv-help">${set ? `${ARMOR_TIERS[set].name} 세트 효과: ${armorText(ARMOR_TIERS[set].set)}<br>` : ''}무기: 누르면 들고, 또 누르면 가방으로 가요.<br>생활 도구·방어구: 누르면 가방으로 가요.<br>넣을 때는 가방(I)에서 누르거나 우클릭해요.</p>`;
 }
 equipPanel.addEventListener('click', (e) => {
   const [kind, id] = (e.target.closest('[data-eq]')?.dataset.eq ?? '').split(':');

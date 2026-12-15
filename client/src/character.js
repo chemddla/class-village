@@ -256,7 +256,8 @@ export class Character {
     const { rig } = this.villager;
     const { rightSocket, leftSocket } = rig;
     // 대결장에서 몸에 꽂힌 화살(stuckArrow)도 뺀다: 합쳐지면 몸 그림의 일부가 되어 다시 일어나도 빠지지 않았다
-    const held = (o) => o === rightSocket || o === leftSocket || o.userData.back || o.userData.stuckArrow;
+    // 허리에 찬 사냥 키트(belt)도: 합쳐지면 다른 무기로 바꿔 쥐어도 허리에 남았다
+    const held = (o) => o === rightSocket || o === leftSocket || o.userData.back || o.userData.belt || o.userData.stuckArrow;
     // 리그에 이름이 올라 있는 것만 스스로 움직이는 관절이다. 그 밖의 묶음(꽃관의 꽃송이·안경·가방)은 붙어 있는 관절째로 합친다
     const joints = new Set([...Object.values(rig), ...(rig.colliders ?? []).map((c) => c.joint)].filter((o) => o?.isObject3D));
     const isJoint = (o) => joints.has(o);
@@ -270,9 +271,9 @@ export class Character {
     if (!this.batched) { batchRigid(this.villager.root, held, { paint: true }); this.batched = true; }
     // 손에 든 도구·등에 멘 것도 도구마다 재질별 한 메시로: 부품은 그대로 움직이고(찌·릴·화살) 묶은 메시가 그 자리를 따라 그린다.
     // 낚싯대 하나가 부품 25개라 외곽선까지 그리기 50번이었다 (광장 고양이 넷이 낚싯대를 들면 200번). 도구는 바꿔 쥐어도 다시 쓰므로(takeOut) 한 번만 묶는다
-    for (const sock of [rightSocket, leftSocket, rig.spine]) {
+    for (const sock of [rightSocket, leftSocket, rig.spine, rig.pelvis]) {
       for (const c of sock.children) {
-        if (!c.userData.make || c.userData.toolBatched || (sock === rig.spine && !c.userData.back)) continue;
+        if (!c.userData.make || c.userData.toolBatched || (sock === rig.spine && !c.userData.back) || (sock === rig.pelvis && !c.userData.belt)) continue;
         batchRigid(c, null, { paint: true }); // 부품마다 재질이 따로라 색은 꼭짓점에 칠해 한 메시로
         c.userData.toolBatched = true;
       }
@@ -289,7 +290,7 @@ export class Character {
     const { rightSocket, leftSocket } = this.villager.rig;
     const todo = [];
     const walk = (o) => {
-      if (o === rightSocket || o === leftSocket || o.userData.back) return;
+      if (o === rightSocket || o === leftSocket || o.userData.back || o.userData.belt) return;
       for (const c of o.children) walk(c);
       if (o.isMesh && o.layers.mask & 1 && o.geometry.index && !o.userData.lodTried) todo.push(o); // layers: batchRigid 가 묶고 남긴 부품은 안 그린다
     };
