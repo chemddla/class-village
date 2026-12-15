@@ -1458,11 +1458,11 @@ const SWAMP_GATE_AT = { x: 72, z: 40 }; // 안개 늪 포탈: 들판 가운데�
 export const PORTALS = [
   { name: '들판', x: 5.4, z: 8.4, rot: Math.atan2(PLAZA.x - 5.4, PLAZA.z - 8.4), to: 1 }, // 광장 남동쪽, 분수를 바라봄
   { name: '마을', x: FIELD.x, z: FIELD.z + 62, rot: Math.PI, to: 0 }, // 들판 남쪽 끝, 들판 안쪽(-z)을 바라봄
-  // 깊은 숲 (shared/forest.js): 들판 서쪽 가장자리 가운데쯤 (몬스터 자리·보스 싸움터에서 떨어진 곳), 들판 가운데를 바라봄.
+  // 깊은 숲 (shared/forest.js): 들판 북동쪽(오른쪽 위) 가장자리 (몬스터 자리·보스 싸움터에서 떨어진 곳, 서쪽 안개 늪 포탈과 따로), 들판 가운데를 바라봄.
   // lock: 애기곰의 숲길 매우 어려움을 깬 학생만 지나간다 (shared/dungeon.js forestOpen, 서버도 막음)
-  { name: '깊은 숲', x: FIELD.x - 72.2, z: FIELD.z + 26, rot: Math.atan2(72.2, -26), to: 3, lock: 'forest' },
+  { name: '깊은 숲', x: FIELD.x + 52, z: FIELD.z - 48, rot: Math.atan2(-52, 48), to: 3, lock: 'forest' },
   { name: '들판', x: FOREST_ENTRY.x, z: FOREST_ENTRY.z, rot: Math.atan2(-1, -1), to: 2 }, // 깊은 숲 남동쪽 끝 입구, 숲 안쪽(북서)을 바라봄
-  // 안개 늪 (shared/swamp.js): 들판 서쪽, 깊은 숲 포탈 바로 남쪽 (두 사냥터 갈림길). 잠금은 깊은 숲과 같다
+  // 안개 늪 (shared/swamp.js): 들판 서쪽 가장자리. 잠금은 깊은 숲과 같다
   { name: '안개 늪', x: FIELD.x - SWAMP_GATE_AT.x, z: FIELD.z + SWAMP_GATE_AT.z, rot: Math.atan2(SWAMP_GATE_AT.x, -SWAMP_GATE_AT.z), to: 5, lock: 'forest' },
   { name: '들판', x: SWAMP_ENTRY.x, z: SWAMP_ENTRY.z, rot: -Math.PI / 2, to: 4 }, // 안개 늪 동쪽 가운데 입구, 늪 안쪽(서쪽)을 바라봄
 ];
@@ -2665,7 +2665,8 @@ function addSpots(spots, want, seed, { x0, x1, z0, z1, gap, ok, lvRange, rMax = 
     }
     if (!near || isBlocked(x, z, 0.6)) continue;
     const [lo, hi] = lvRange(x, z);
-    const mobs = near.mobs.map((m) => ({ kind: m.kind, lv: Math.min(hi, Math.max(lo, MONSTERS[m.kind].lv, m.lv)) }));
+    const mobs = near.mobs.slice(0, 2).map((m) => // 무리 자리(5~8마리)를 따라도 둘까지만 (무리는 forest.js·swamp.js 의 원래 자리에만)
+       ({ kind: m.kind, lv: Math.min(hi, Math.max(lo, MONSTERS[m.kind].lv, m.lv)) }));
     out.push({ x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, r, mobs });
     got += mobs.length;
   }

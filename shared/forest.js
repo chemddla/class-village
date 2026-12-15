@@ -187,6 +187,9 @@ function placeForestMonsters() {
   const spots = [];
   ZONE_KINDS.forEach((ZK, zi) => {
     const rand = seeded(ZK.seed);
+    const swarm = seeded(ZK.seed + 1000); // 무리 여부는 따로 뽑아 자리·종류는 전과 같다
+    const z0 = spots.length;
+    let plain = 0; // 무리가 없었을 때 이 구역 몬스터 수
     const zone = FOREST_ZONES[zi];
     const from = zi ? FOREST_ZONES[zi - 1].to + 6 : 20; // 앞 구역 덤불 벽 바로 너머부터 (어귀는 포탈 앞 20m 를 비운다)
     const to = Math.min(zone.to, FOREST_FAR) - 6;
@@ -221,8 +224,24 @@ function placeForestMonsters() {
         const k2 = pair || rand() < 0.6 ? kind : pool[Math.floor(rand() * pool.length)];
         mobs.push({ kind: k2, lv: Math.max(MON_BASE[k2], lv - (rand() < 0.5 ? 1 : 0)) }); // 둘째는 한 레벨 낮을 때도 (기본 레벨 밑으로는 안 감)
       }
+      plain += mobs.length;
+      if (swarm() < 0.06) { // 무리 출몰: 열여섯 자리에 하나꼴로 같은 종류 5~8마리
+        const n = 5 + Math.floor(swarm() * 4);
+        while (mobs.length < n) mobs.push({ kind, lv: Math.max(MON_BASE[kind], lv - (swarm() < 0.5 ? 1 : 0)) });
+      }
       spots.push({ x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, r: Math.round(r * 10) / 10, mobs });
       got++;
+    }
+    // 무리로 늘어난 만큼 둘이 다니는 자리를 뒤에서부터 한 마리로 줄여 구역 몬스터 수는 전과 같다 (마리마다 그리므로 그래픽 부하가 늘지 않게)
+    // 자리는 빼지 않는다: 나무가 몬스터 자리를 피해 놓여(world.js) 자리가 바뀌면 나무 번호가 바뀐다
+    let total = spots.slice(z0).reduce((n, s) => n + s.mobs.length, 0);
+    for (let i = spots.length - 1; i >= z0 && total > plain; i--) if (spots[i].mobs.length === 2 && !ZK.pairs?.includes(spots[i].mobs[0].kind)) { spots[i].mobs.pop(); total--; }
+    for (let i = spots.length - 1; i >= z0 && total > plain; i--) { // 그래도 넘치면 (무리가 한 구역에 몰림) 뒤쪽 무리를 줄이거나 푼다
+      const m = spots[i].mobs;
+      if (m.length < 5) continue;
+      const keep = m.length - (total - plain), to = keep >= 5 ? keep : ZK.pairs?.includes(m[0].kind) ? 2 : 1;
+      total -= m.length - to;
+      m.length = to;
     }
   });
   return spots;

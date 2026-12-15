@@ -83,7 +83,7 @@ console.log(`swamp.check (물길·진흙): ok — 구역 ${zoneArea.join(' · ')
   const { MONSTERS } = await import('./world.js');
   const { LOOT_OF } = await import('./loot.js');
   for (const ZK of SWAMP_ZONE_KINDS) for (const [k, lv] of ZK.kinds) { assert.equal(MONSTERS[k]?.lv, lv, `${k} 기본 레벨`); assert.ok(LOOT_OF[k], `${k} 부산물`); }
-  assert.equal(SWAMP_MONSTERS.length, SWAMP_ZONE_KINDS.reduce((s, z) => s + z.n, 0), '자리 수');
+  assert.ok(SWAMP_MONSTERS.length <= SWAMP_ZONE_KINDS.reduce((s, z) => s + z.n, 0), '자리 수 (무리만큼 자리를 뺀다)');
   for (const m of SWAMP_MOBS) {
     const zi = SWAMP_ZONE_KINDS.findIndex((z) => z.kinds.some(([k]) => k === m.kind)), lv = SWAMP_ZONES[zi].lv;
     assert.ok(swampZone(m.x, m.z) === zi && m.lv >= lv[0] && m.lv <= lv[1] && m.lv >= MONSTERS[m.kind].lv, `${m.kind} Lv${m.lv} 자리`);
@@ -91,7 +91,7 @@ console.log(`swamp.check (물길·진흙): ok — 구역 ${zoneArea.join(' · ')
     assert.ok(Math.hypot(m.x - SWAMP_ENTRY.x, m.z - SWAMP_ENTRY.z) > 18, '포탈 앞은 비움');
   }
   assert.ok(SWAMP_MOBS.length < 10000, "번호 'n' + 네 자리");
-  for (const s of SWAMP_MONSTERS) if (s.mobs[0].kind === 'geomi') assert.ok(s.mobs.length === 2 && s.mobs[1].kind === 'geomi', '거미는 늘 둘');
+  for (const s of SWAMP_MONSTERS) if (s.mobs[0].kind === 'geomi') assert.ok((s.mobs.length === 2 || s.mobs.length >= 5) && s.mobs[1].kind === 'geomi', '거미는 늘 둘 (무리면 5~8)');
   const n = Object.fromEntries(SWAMP_ZONE_KINDS.flatMap((z) => z.kinds.map(([k]) => k)).map((k) => [k, SWAMP_MOBS.filter((m) => m.kind === k).length]));
   assert.ok(Object.values(n).every((c) => c >= 4), `종류마다 넉넉히 ${JSON.stringify(n)}`);
   console.log(`swamp.check (몬스터): ok · ${SWAMP_MONSTERS.length}자리 ${SWAMP_MOBS.length}마리 ${JSON.stringify(n)}`);

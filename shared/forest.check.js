@@ -116,7 +116,7 @@ for (const m of FOREST_MOBS) {
   for (let a = 0; a < 8; a++) assert.ok(!isBlocked(m.x + Math.sin(a * Math.PI / 4) * m.r, m.z + Math.cos(a * Math.PI / 4) * m.r), `숲 몬스터 길 (${m.kind})`);
 }
 for (let lv = 20; lv <= 37; lv++) assert.ok(FOREST_MOBS.some((m) => m.lv === lv), `숲에 Lv${lv} 몬스터 없음`);
-for (const s of FOREST_MONSTERS) if (s.mobs.some((m) => m.kind === 'neukdae')) assert.ok(s.mobs.length === 2 && s.mobs.every((m) => m.kind === 'neukdae'), '숲 늑대는 둘이 함께');
+for (const s of FOREST_MONSTERS) if (s.mobs.some((m) => m.kind === 'neukdae')) assert.ok((s.mobs.length === 2 || s.mobs.length >= 5) && s.mobs.every((m) => m.kind === 'neukdae'), '숲 늑대는 둘이 함께 (무리면 5~8)');
 assert.ok(FOREST_MOBS.length < 1000, '몬스터 번호 s0~s999 (서버 monId 정규식)');
 console.log(`forest.check (몬스터): ok — ${FOREST_MONSTERS.length}자리 ${FOREST_MOBS.length}마리`);
 
