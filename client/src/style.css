@@ -541,6 +541,9 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
   font-family: inherit; font-size: 11px; font-weight: 900; line-height: 15px; text-align: center; color: #9a7a45;
   background: #fff; border: 1px solid #e0d3b8; border-bottom-width: 2px; border-radius: 5px; }
 #menu-list kbd[hidden] { display: none; }
+/* 메뉴 안 단추: 이름은 왼쪽, 단축키는 오른쪽 끝에 줄 맞춤 */
+#menu-list > button, #menu-list summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; }
+#menu-list summary::-webkit-details-marker { display: none; }
 .skill-name { font-weight: 800; font-size: 14px; }
 .skill-name small { color: var(--muted); font-weight: 700; font-size: 11px; margin-left: 2px; }
 .skill-desc { font-size: 12px; margin: 3px 0; line-height: 1.4; }
