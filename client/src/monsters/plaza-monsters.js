@@ -515,7 +515,7 @@ const TAU = Math.PI * 2;
 // roam(d): 걸은 거리 d(m) → 있을 자리. 주면 빙 도는 길 대신 이 길로 (모든 화면에서 같음)
 // stay: 나는 종류도 나들이(멀리 날아가 앉았다 오기)를 떠나지 않는다 (들판 던전: 자기 구역을 떠나지 않게)
 // hpMul: 체력 배수 (던전 정예·함께 들어간 사람 수) · grow: 크기 배수 (던전 정예)
-// onSlow(초, 알림) · onPush(x, z, m, 알림): 숲 몬스터 스킬에 내 캐릭터가 느려짐 · 밀려남(음수면 끌려옴) (monskill.js)
+// onSlow(초, 알림) · onStun(초, 알림) · onPush(x, z, m, 알림): 숲 몬스터 스킬에 내 캐릭터가 느려짐 · 기절 · 밀려남(음수면 끌려옴) (monskill.js)
 // 같은 종류 몬스터는 묶은 모양이 꼭짓점까지 똑같다: 처음 것을 함께 써서 그래픽 장치에 한 벌만 올린다 (한 마리 평균 0.44MB, 들판 96마리면 42MB였다).
 // 값을 하나하나 견줘 똑같을 때만 바꾸므로, 색·크기가 마리마다 다른 종류는 그대로 제 것을 쓴다. 함께 쓰는 모양은 치우지 않는다 (disposeTree 가 shared 를 건너뜀)
 const SHARED_GEOS = new Map(); // '종류:묶음 번호' → 지금까지 나온 모양들
@@ -546,7 +546,7 @@ function shareBatches(kind, batches) {
   return batches;
 }
 
-export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z, r: R = 3.0, phase = 0, kind = 'nalgae', lv, temper, onAttack, prey, onSwat, perches = null, blocked: blockedAt = () => false, pen = false, stay = false, hpMul = 1, grow = 1, onSlow, onPush, roam = null } = {}) {
+export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z, r: R = 3.0, phase = 0, kind = 'nalgae', lv, temper, onAttack, prey, onSwat, perches = null, blocked: blockedAt = () => false, pen = false, stay = false, hpMul = 1, grow = 1, onSlow, onStun, onPush, roam = null } = {}) {
   const f = { x, z };
   const K = KINDS[kind];
   const STATS = monsterStats(kind, lv); // 레벨·체력·공격력·방어력·회피·치명타 (lv 가 없으면 그 종류의 기본 레벨)
@@ -681,6 +681,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
   let bindLeft = 0; // 덫에 묶여 꼼짝 못 하는 남은 시간 (초, 사냥꾼 덫 설치): 이 동안 자리(bindAt)에 붙어 있고 공격하지 못한다
   let bindAt = null;
   let stunLeft = 0; // 움찔(stagger)로 공격이 멈춰 있는 남은 시간 (초): 이 동안 attackT 가 흐르지 않는다
+  let stunUntil = 0; // 기절이 끝나는 때 (performance.now ms, STATUS.stun): 머리 위 별 표시용 (묶임은 bindLeft 가 맡음)
   let freezeUntil = 0; // 빙결이 끝나는 때 (performance.now ms): 이때까지 꼼짝 못 한다 (걷기·공격·동작이 멈추고 밀리지도 않음)
   let burnUntil = 0; // 화상이 끝나는 때 (performance.now ms): 이때까지 방어력이 STATUS.burn.def 만큼 깎인다 (몬스터 갱신이 건너뛰어져도 시계로 셈)
   let flinchGuard = 0; // 이 시간(초) 동안은 맞아도 움찔하지 않음 (FLINCH_GUARD)
@@ -1194,6 +1195,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
     setAir: (y) => { air = y; if (FLY) mon.setAir(y / S); }, // 나는 종류(부엉이)는 높이를 스스로 (root 높이에 air 를 더하지 않음)
     hurt: (mul, crit = 1) => onAttack?.(px, pz, { ...STATS, atk: Math.round(STATS.atk * mul), crit: STATS.crit * crit, hitEl: MON_SKILLS[kind].el }, id), // hitEl: 스킬 속성 (피해 숫자 색)
     slow: (sec, msg) => onSlow?.(sec, msg),
+    stun: (sec, msg) => onStun?.(sec, msg),
     push: (x, z, d, msg) => onPush?.(x, z, d, msg),
     gy: (x, z) => groundY(x, z) - curveDrop(x, z),
     attackNow: () => { attackCool = 0; },
@@ -1376,15 +1378,20 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       bindLeft = Math.max(bindLeft, sec);
       bindAt ??= [px, pz];
     },
-    // 패링 당함 (기사 방패 들기): 하던 공격·스킬이 끊기고 (ax, az) 쪽에서 튕겨 나 'hit' 동작으로 멈췄다가, sec 초 동안 새 공격을 못 한다. 다치지 않는다
+    // 기절 (STATUS.stun): sec 초 동안 행동불능 — 덫에 묶인 것과 같이 못 걷고 공격·스킬도 못 함. stunned 로 별을 그린다
+    stun(sec) {
+      if (!(sec > 0) || px === null || mon.state === 'gone' || mon.state === 'die' || mon.state === 'spawn') return;
+      this.bind(sec);
+      stunUntil = Math.max(stunUntil, performance.now() + sec * 1000);
+    },
+    get stunned() { return performance.now() < stunUntil && mon.state !== 'gone' && mon.state !== 'die'; },
+    // 패링 당함 (기사 방패 들기): 하던 공격·스킬이 끊기고 (ax, az) 쪽에서 튕겨 나 'hit' 동작을 한 뒤, sec 초 동안 기절한다. 다치지 않는다
     parry(ax, az, sec) {
       if (px === null || mon.state === 'gone' || mon.state === 'die' || mon.state === 'spawn') return;
-      if (skill?.active) skill.cancel();
-      attackT = -1;
-      attackCool = Math.max(attackCool, sec);
       flinchGuard = 0;
       this.shove(ax, az, 1);
       mon.play('hit');
+      this.stun(sec);
     },
     // 맞음: (ax, az) 쪽에서 dmg(방어력까지 뺀 값)만큼 맞는다
     takeHit(ax, az, dmg, byMe, push = 1) {
@@ -2611,6 +2618,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       }
       if (bindLeft > 0 && mon.state !== 'die' && mon.state !== 'gone') { // 덫에 묶임: 어떤 할 일이 옮겨도 그 자리로 되돌린다
         bindLeft -= dt;
+        if (performance.now() < stunUntil) bindAt = moveWall(bindAt[0], bindAt[1], bindAt[0] + kx * dt, bindAt[1] + kz * dt); // 기절은 패링에 튕겨 난 밀림까지는 따라간다
         [px, pz] = bindAt;
         attackT = -1;
       } else { bindLeft = 0; bindAt = null; }

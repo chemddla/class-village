@@ -6,7 +6,7 @@ import {
   ARROW, BOLTS, DOG_NAME, dogCoat, dogOn, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, dgGateOf, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, PLAZA_BIRDS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FOREST_FRUIT, FRUIT_NAMES, FRUIT_HEAL, fruitHealText, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, mainXp, MAIN_STEPS, statsOf, abilitiesOf, defCut, resistCut, RESIST_MAX, elemAtkMult, ELEM_ATK_MAX, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, swingAs, JOB2_TOOL, JOB2_SKILLS, bowSpec, farMult, STATUS, burnRoll, fireRes, freezeRoll, iceRes, shockRoll, elecRes, ZAP,
   SKILLS, SKILL_TYPES, SKILL_QUESTS, PASSIVE_LV, passiveId, passiveIds, skillOf, strikeQuest, inStrike, inWhirl, inGale, knowsSkill as knowsSkillOf, ACTIVE_QUEST, activeStep, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, MUSHROOMS, MUSH_BY_ID, flowerSpotItem, PICK_FLOWER_REACH, FLOWERS_GONE, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
   BUILT_HOOK, BRIDGE, RIVER_HALF_WIDTH, riverCenterZ, GIFT_TIERS, giftTier, giftHall, PLOTS, FURN_BENCH, PHARM_BENCH, HOUSE_LOTS, HOUSE_LOT, FIELD, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
-  TELEPORT, canTeleport,
+  TELEPORT, canTeleport, PLAYER_STATUS,
 } from '../../shared/world.js';
 import { BUILDINGS, CRAFTED, CRAFT_BY_ID, onNewBridge, BRIDGE_PLOTS, bridgeX, builtAge, inBuilt, ageOf, opensOf, WOOD_LEVELS, BUILD_REACH, signOf, buildLevel, standing, petOf, petKey, NET_HP, inRanch, ranchSpot, ranchDropOf } from '../../shared/ages.js';
 import { createBuildSites, renderBuildPanel, renderProgress, nearSite } from './build.js';
@@ -881,7 +881,7 @@ function reportHit(mon, h, ax, az, k, st = 0, burn = 0, el = 'neutral', frz = 0,
 function monHitFrom(sid, id, ax, az, dmg, k, st = 0, burn = 0, el = 'neutral', frz = 0, shk = 0, bd = 0) {
   const mon = monById(id);
   if (burn === -1) { const h = mon?.burnHit?.(dmg); if (h && mon.root.visible) burnNumber(mon, h); return; } // 남이 건 화상의 피해 한 번: 밀리지 않고 체력만
-  if (k && !dmg && st > 0) { mon?.parry?.(ax, az, st); return; } // 기사 패링: 피해 없이 공격이 끊긴다
+  if (k && !dmg && st > 0) { mon?.parry?.(ax, az, st); stunMon(mon, st); return; } // 기사 패링: 피해 없이 공격이 끊기고 기절
   const h = mon?.applyHit(ax, az, k ? dmg : 0, sid);
   if (h && shk > 0 && !h.dead) shockMon(mon, shk); // 전격술사가 감전시켰다: 몸에 튀는 번개·전기 피해 증가는 모든 화면에서
   if (h && st > 0 && k) mon.stagger?.(st); // 대검 묵직한 날: 맡은 화면에서 공격이 늦어진다
@@ -1110,14 +1110,39 @@ function burnStep(now) {
     reportHit(mon, h, h.x, h.z, 1, 0, -1);
     if (h.dead) burns.delete(mon);
   }
-  if (now - burnFxAt < 140) return;
-  burnFxAt = now;
-  for (const mon of burnSeen) {
-    if (!mon.burning) { burnSeen.delete(mon); continue; }
+  if (now - burnFxAt >= 140) {
+    burnFxAt = now;
+    for (const mon of burnSeen) {
+      if (!mon.burning) { burnSeen.delete(mon); continue; }
+      if (!mon.root.visible) continue;
+      const p = mon.root.position;
+      FX.burst('flame', 2, p.x, p.y + 0.35, p.z, { floor: p.y, spread: Math.PI, power: 0.35 });
+    }
+  }
+  if (now - stunFxAt < 280) return;
+  stunFxAt = now;
+  for (const c of [me, ...[...others.values()].map((o) => o.char)]) { // 상태 이상 걸린 학생 (나·친구)
+    if (!c?.root.visible) continue;
+    if (c.stunUntil > now) FX.burst('star', 3, c.x, c.groundY + 2.1, c.z, { floor: c.groundY, ring: true, power: 0.35 }); // 기절: 머리 위에 별
+    if (c.slowUntil > now) FX.burst('goo', 4, c.x, c.groundY + 0.6, c.z, { floor: c.groundY, ring: true, power: 0.3 }); // 느려짐: 발밑에 꿀방울
+  }
+  for (const [mon, top] of stunSeen) { // 기절한 몬스터: 머리 위에 별이 빙글
+    if (!mon.stunned) { stunSeen.delete(mon); continue; }
     if (!mon.root.visible) continue;
     const p = mon.root.position;
-    FX.burst('flame', 2, p.x, p.y + 0.35, p.z, { floor: p.y, spread: Math.PI, power: 0.35 });
+    FX.burst('star', 3, p.x, p.y + top, p.z, { floor: p.y, ring: true, power: 0.35 });
   }
+}
+// ── 기절 (STATUS.stun · 기사 패링) ── 행동불능은 몬스터 stun() 이 맡고, 여기서는 "기절!" 글자와 머리 위 별만
+const stunSeen = new Map(); // 기절한 몬스터 → 머리 높이 (m, 별을 띄울 곳)
+let stunFxAt = 0;
+function stunMon(mon, sec) {
+  if (!mon?.stun) return;
+  mon.stun(sec);
+  if (!mon.stunned) return;
+  const top = new THREE.Box3().setFromObject(mon.root.children[0] ?? mon.root).max.y - mon.root.position.y + 0.2;
+  stunSeen.set(mon, Math.min(4, Math.max(0.5, top)));
+  if (mon.root.visible) FX.damage('기절!', mon.root.position.x, mon.root.position.y + top + 0.4, mon.root.position.z, STATUS.stun.color, 0.8);
 }
 // 몬스터에게 맞음: mon 은 때린 몬스터의 능력치 (공격력·치명타), id 는 그 몬스터 이름. 내 방어력만큼 덜 아프다
 // 기사 방패 들기 (SKILLS.guard): 키를 누르고 방패를 세운 채 버티는 중
@@ -1131,6 +1156,7 @@ function getHit(fromX, fromZ, mon = null, id = null) {
     shieldFlash(me);
     const m = id && monById(id);
     m?.parry?.(me.x, me.z, G.stun);
+    stunMon(m, G.stun);
     if (m) room?.send('monHit', [id, toCm(me.x), toCm(me.z), 0, 1, Math.round(G.stun * 100)]); // 피해 0 + 멈춤: 몬스터를 맡은 화면도 끊는다 (monHitFrom)
     return;
   }
@@ -2206,12 +2232,13 @@ const PLAZA_MONSTERS = false; // 일단 꺼 둠: 몬스터는 들판에서만 (�
 // 몬스터 공통 설정: 공격이 닿으면 내가 맞음 (구르는 중·이미 맞는 중이면 피함) · 도망·쫓을 때 벽·분수·광장 나무에 막힘
 const monsterOpts = {
   onAttack(x, z, mon, id) {
-    if (me && local.dodge <= 0 && local.hurt <= 0) getHit(x, z, mon, id);
+    if (me && local.dodge <= 0 && (local.hurt <= 0 || stunnedMe())) getHit(x, z, mon, id);
     else if (me && local.dodge > 0 && id) room?.send('monDodge', id); // 구르기로 피함: 도적 패시브 퀘스트(그림자 몸놀림)
   },
   blocked: (x, z, r) => isBlocked(x, z, r) || (lifeSpots.length > 0 && LIFE_COLLIDERS.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + r)),
   // 숲 몬스터 스킬 (monsters/monskill.js): 느려짐 · 밀려남/끌려옴 (구르는 중엔 안 받음)
   onSlow: (sec, msg) => { if (me && local.dodge <= 0) honeySlow(sec, msg); },
+  onStun: (sec, msg) => { if (me && local.dodge <= 0) stunMe(sec, msg); },
   onPush: (x, z, dist, msg) => { if (me && local.dodge <= 0) { wavePush(x, z, dist); if (msg) toast(msg); } },
 };
 // 구구(비둘기)가 날아가 앉을 만한 곳: 마을 둥근 나무 꼭대기 언저리, 한동안 가만히 서 있는 캐릭터 머리 위
@@ -2501,10 +2528,32 @@ function wavePush(x, z, dist) {
   const rot = Math.hypot(me.x - x, me.z - z) > 0.01 ? Math.atan2(me.x - x, me.z - z) : Math.random() * Math.PI * 2;
   local.push = { rot, dist, t: 0 };
 }
+// 기절 (STATUS.stun): sec 초 동안 행동불능 — 걷기·공격·스킬·구르기가 모두 막힌다 (local.hurt 를 기절 끝까지 붙잡아 둠, 프레임에서)
+// 맞아 움찔하는 동안과 달리 기절 중에는 몬스터 공격을 그대로 맞는다 (monsterOpts.onAttack)
+const stunnedMe = () => local.stunUntil > performance.now();
+function stunMe(sec, msg) {
+  if (!me || !(sec > 0)) return;
+  if (!stunnedMe()) { toast(msg ?? '기절했어요! 잠깐 꼼짝 못 해요'); FX.damage('기절!', me.x, me.groundY + 2.35, me.z, STATUS.stun.color, 0.9); }
+  if (local.fishing) stopFishing();
+  local.stunUntil = me.stunUntil = Math.max(local.stunUntil ?? 0, performance.now() + sec * 1000);
+  sendStatus('stun', local.stunUntil);
+  local.act = ANIM.HURT;
+  local.actLeft = actTime(ANIM.HURT);
+  local.hurt = Math.max(local.hurt, sec);
+}
 function honeySlow(sec, msg = '끈적끈적 꿀을 밟았어요! 잠깐 느려져요') {
   const now = performance.now();
   if (!(local.slowUntil > now)) toast(msg);
-  local.slowUntil = now + sec * 1000;
+  local.slowUntil = me.slowUntil = now + sec * 1000;
+  sendStatus('slow', local.slowUntil);
+}
+// 내 상태 이상을 친구 화면에 알린다 (PLAYER_STATUS → 친구 화면의 char[이름 + 'Until']). 꿀 웅덩이처럼 매 장면 다시 걸려도
+// 끝나는 때가 보낸 것보다 0.5초 넘게 늘었을 때만 보낸다
+const statusSent = {};
+function sendStatus(kind, until) {
+  if (until - (statusSent[kind] ?? 0) < 500) return;
+  statusSent[kind] = until;
+  room?.send('status', [kind, Math.round((until - performance.now()) / 100)]);
 }
 // 마을 몬스터: 마을 곳곳 풀밭에 드문드문 한 마리씩 (shared/world.js VILLAGE_MOBS). 들판 몬스터처럼 첫 화면 뒤에 한 마리씩 만든다
 const villageMonsters = [];
@@ -6366,6 +6415,13 @@ function attach(r) {
   });
   // 함께 잡는 몬스터: 다른 학생이 때린 피해 (그 학생 화면에서 굴린 값)
   // 다른 학생이 텔레포트했다: 미끄러져 오지 않고 그 자리에 바로 나타난다 (빛가루는 그 학생이 보이는 맵일 때만)
+  r.onMessage('status', ([sid, kind, t10]) => { // 친구에게 상태 이상이 걸렸다 (기절: 머리 위 별 · 느려짐: 발밑 꿀방울, burnStep 에서 그림)
+    const c = others.get(sid)?.char;
+    if (!c || !PLAYER_STATUS.includes(kind)) return;
+    const key = `${kind}Until`, S = STATUS[kind];
+    if (!(c[key] > performance.now()) && c.root.visible) FX.damage(`${S.name}!`, c.x, c.groundY + 2.35, c.z, S.color, 0.8);
+    c[key] = performance.now() + t10 * 100;
+  });
   r.onMessage('tp', ([sid, , , x1, z1]) => {
     const o = others.get(sid);
     if (!o?.char) return;
@@ -6911,6 +6967,7 @@ function updateMe(dt) {
   // 대결장 앉기: Ctrl 을 꾹 누르는 동안 (떠 있을 때·맞는 중에는 안 됨). 느리게 걷고 달리지 못하며, 눈높이·몸이 낮아진다
   local.crouch = fpsOn() && input.holding('crouch') && !inAir() && local.hurt <= 0;
   if (local.hurt > 0) local.hurt -= dt;
+  if (stunnedMe()) local.hurt = Math.max(local.hurt, (local.stunUntil - performance.now()) / 1000); // 기절 중에 맞아 움찔해도(ouch) 기절은 끝까지
   updateStats(dt);
   updateSkills(dt);
   local.attackHeld = input.holding('attack') ? (local.attackHeld ?? 0) + dt : 0; // 공격 키를 떼지 않고 계속 누른 시간 (대검 기 모은 3타)
@@ -7439,7 +7496,7 @@ function updateOthers(now) {
 
 // 개발 중 점검용 (그리기 횟수 등 확인)
 // step: 화면이 가려져 그리기가 멈춘 동안에도 내 캐릭터만 정해진 시간만큼 움직여 보는 점검용
-if (import.meta.env.DEV) window.__game = { openShop, openBuild, toast, weather, LAMPS, fpsBow, field, forest, VIEW, viewReach, setCurveCenter, village, renderer, scene, camera, others, cam, local, input, FX, goLow, arrows, huntDogs, traps, setArrows, hereMonsters, fieldMonsters, showMap, stats, catNpcs, getHit, get me() { return me; }, get room() { return room; }, step(dt) { updateMe(dt); me?.update(dt); } };
+if (import.meta.env.DEV) window.__game = { openShop, openBuild, toast, weather, LAMPS, fpsBow, field, forest, VIEW, viewReach, setCurveCenter, village, renderer, scene, camera, others, cam, local, input, FX, goLow, arrows, huntDogs, traps, setArrows, hereMonsters, fieldMonsters, showMap, stats, catNpcs, getHit, stunMe, honeySlow, get me() { return me; }, get room() { return room; }, step(dt) { updateMe(dt); me?.update(dt); } };
 
 // ── 매 장면 ──
 const clock = new THREE.Clock();

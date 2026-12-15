@@ -10,7 +10,7 @@ import {
   WORLD, WOODS, STONES, FRUITS, FOREST_FRUIT, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, FLOWER_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind,
   FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, flowerSpotItem, MUSHROOMS, FISH, BUGS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, SEEDS, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
   PORTALS, PORTAL, portalArrive, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, gatherXp, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, JOB2, JOB2_LEVEL, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
-  ELEMENTS, TELEPORT, canTeleport,
+  ELEMENTS, TELEPORT, canTeleport, PLAYER_STATUS,
   MQ_VER, mqMigrate,
   DOG_NAME, DOG_COATS, DOG_ON, dogCoat, dogOn,
 } from '../shared/world.js';
@@ -1566,6 +1566,17 @@ class VillageRoom extends Room {
       prev.tp = TELEPORT.dist + 0.3;
       prev.tpAt = now;
       this.broadcast('tp', [client.sessionId, toCm(prev.x), toCm(prev.z), toCm(x), toCm(z)], { except: client });
+    });
+
+    // 학생 상태 이상 (PLAYER_STATUS: 기절 · 느려짐): [이름, 시간 1/10초]. 다른 학생 화면에 표시만 하게 전한다 (5초까지, 종류마다 0.3초에 한 번)
+    this.onMessage('status', (client, m) => {
+      const prev = this.last.get(client.sessionId);
+      if (!prev || !Array.isArray(m) || !PLAYER_STATUS.includes(m[0])) return;
+      const now = Date.now(), key = `${m[0]}At`;
+      if (now - (prev[key] ?? 0) < 300) return;
+      prev[key] = now;
+      const t = Math.min(50, Math.max(1, Number(m[1]) | 0));
+      this.broadcast('status', [client.sessionId, m[0], t], { except: client });
     });
 
     // 닌자 회피 대시 (Space, 표창을 들고 달릴 때): 순식간에 JOB2.ninja.step.dist m 를 내달린다.

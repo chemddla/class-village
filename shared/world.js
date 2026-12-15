@@ -850,7 +850,13 @@ export const STATUS = {
   // bleed 출혈 (어쌔신 특성 급소): 치명타로 걸린다. time 초 동안 tick 초마다 건 사람 공격력 × dmg 피해 (다시 걸면 시간만 새로)
   bleed: { name: '출혈', icon: '🩸', color: '#d8323c', time: 5, tick: 1, dmg: 0.12 },
   shock: { name: '감전', icon: '⚡', color: '#ffd21a', time: 2.5, chance: 0.06, min: 0.5, max: 5, dmg: 0.25 },
+  // stun 기절 (몬스터: 기사 패링 · 학생: 찌릿 장어 스킬): time 초 동안 행동불능 — 걷지도, 공격·스킬도 못 함 (하던 공격·스킬은 끊김). 빙결과 달리 동작은 흐르고 머리 위에 별이 돈다
+  stun: { name: '기절', icon: '💫', color: '#ffe066', time: 1 },
+  // slow 느려짐 (학생, 몬스터 스킬·꿀 웅덩이): 걷기가 느려진다 (배수는 client main.js HONEY_SLOW). 발밑에 꿀빛 방울
+  slow: { name: '느려짐', icon: '🍯', color: '#f2b53a' },
 };
+// 학생에게 걸려 친구 화면에도 보이는 상태 (서버 'status' 메시지가 이 이름만 전한다)
+export const PLAYER_STATUS = ['stun', 'slow'];
 // 화염 내성 (0 ~ 0.9): 화상이 걸릴 확률과 시간을 이만큼 줄인다. 불 몬스터 0.6 · 물 몬스터 0.3 · 필드보스·던전 보스 0.4 (더 큰 쪽)
 export const BOSS_KINDS = new Set(['chul', 'aegom', 'akeo', 'manyeon', 'mulgam', 'udu', 'daram', 'eomgom']);
 export const FIRE_RES_EL = { fire: 0.6, water: 0.3 };

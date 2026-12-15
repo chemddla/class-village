@@ -102,7 +102,7 @@ export function createSkill(scene, kind, M) {
       if (kind === 'meok') { pools = cur.spots.map((s) => ({ x: s.x, z: s.z, left: SK.pool })); poolTick = 1; }
     } else if (kind === 'jangeo') {
       ring('star', 14, SK.r * 0.7);
-      if (d < SK.r + 0.2) { M.hurt(SK.mul); M.slow(SK.slow, '찌릿! 어질어질 저려요'); }
+      if (d < SK.r + 0.2) { M.hurt(SK.mul); M.stun(SK.stun, '찌릿! 몸이 저려 꼼짝 못 해요'); }
     } else if (kind === 'gamul') {
       fxAt('dust', 10, cur.tx, cur.tz, { ring: true });
       if (me && Math.hypot(me.x - cur.tx, me.z - cur.tz) < SK.r + 0.2) M.hurt(SK.mul);

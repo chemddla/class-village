@@ -30,7 +30,7 @@ export const MON_SKILLS = {
   waegari: { name: '긴 부리', icon: '🪶', el: 'neutral', warn: 0.9, cool: 8, mul: 1.4, range: 6, len: 6, halfW: 0.3, stuck: 0.5 }, // 앞쪽 가늘고 긴 직선
   meok: { name: '먹물 웅덩이', icon: '🖋️', el: 'dark', warn: 0.9, cool: 10, mul: 0.8, range: [2.5, 7], n: 3, gap: 1.4, r: 1.0, pool: 6, tick: 0.3 }, // 원 셋 → 먹물이 pool 초 남아 밟으면 1초마다 tick 배
   // 🌫️ 안개 수렁
-  jangeo: { name: '찌릿 고리', icon: '⚡', el: 'electric', warn: 0.8, cool: 9, mul: 1.2, r: 2.4, slow: 1 }, // 제 둘레 원 → 맞으면 slow 초 어질 (저려서 느려짐)
+  jangeo: { name: '찌릿 고리', icon: '⚡', el: 'electric', warn: 0.8, cool: 9, mul: 1.2, r: 2.4, stun: 1 }, // 제 둘레 원 → 맞으면 stun 초 기절 (저려서 꼼짝 못 함, STATUS.stun)
   geobuk: { name: '바위 구르기', icon: '🐢', el: 'ground', warn: 1.0, cool: 10, mul: 1.5, range: [2, 7], len: 6, halfW: 0.7, run: 0.65, pant: 1.2 }, // 몸을 숨기고 직선으로 len m 굴러옴 → pant 초 머리·다리 꺼냄
   geomi: { name: '칭칭 테이프', icon: '🕷️', el: 'neutral', warn: 0.8, cool: 9, mul: 0.9, range: 3, r: 3.0, half: 0.7, slow: 1 }, // 앞 부채꼴(반각 half) → 맞으면 slow 초 묶임 (느려짐)
 };
