@@ -6,8 +6,9 @@ const RUN_AT = 0.8; // 이만큼 이상 밀면 달리기
 
 // 키 → 행동 이름 기본값 (화면 버튼은 data-key 로 이 기본 배치의 행동을 한다: 키를 바꿔도 버튼은 그대로)
 const DEFAULT_KEYS = {
-  KeyC: 'jump', Space: 'dodge', KeyT: 'lifeTool', KeyG: 'life', KeyX: 'pick', KeyI: 'inv', KeyB: 'dex', KeyP: 'info', KeyZ: 'attack', KeyV: 'behind',
+  KeyC: 'jump', Space: 'dodge', KeyT: 'lifeTool', KeyG: 'life', KeyX: 'pick', KeyI: 'inv', KeyB: 'dex', KeyU: 'info', KeyZ: 'attack', KeyV: 'behind',
   KeyQ: 'skill1', KeyW: 'skill2', KeyE: 'skill3', KeyR: 'skill4', KeyA: 'skill5', KeyS: 'skill6', KeyD: 'skill7', KeyF: 'skill8', KeyK: 'skills', KeyJ: 'quests', KeyM: 'map',
+  KeyP: 'party', KeyO: 'equip', KeyL: 'look', KeyN: 'progress', Backslash: 'unstuck', // Party · Outfit · Look · News(마을 소식)
 };
 // 감정 표현 (Ctrl+숫자) 은 바꿀 수 없다
 const EMOTE_KEYS = {
@@ -18,6 +19,7 @@ const EMOTE_KEYS = {
 export const BIND_ACTIONS = {
   attack: ['⚔️', '공격'], jump: ['⤴️', '점프'], dodge: ['💨', '구르기'], pick: ['🌳', '흔들기·줍기'], lifeTool: ['🪓', '도구 바꾸기'], life: ['✋', '도구 쓰기'], behind: ['🎥', '시점'],
   inv: ['🎒', '가방'], dex: ['📖', '도감'], info: ['🙂', '내 정보'], skills: ['✨', '스킬 창'], quests: ['📜', '퀘스트'], map: ['🗺️', '큰 지도'],
+  equip: ['🛡️', '장비'], party: ['🤝', '파티'], look: ['🎨', '꾸미기'], progress: ['📊', '진행상황'], unstuck: ['🆘', '끼임 탈출'],
   skill1: ['1️⃣', '스킬 1'], skill2: ['2️⃣', '스킬 2'], skill3: ['3️⃣', '스킬 3'], skill4: ['4️⃣', '스킬 4'],
   skill5: ['5️⃣', '스킬 5'], skill6: ['6️⃣', '스킬 6'], skill7: ['7️⃣', '스킬 7'], skill8: ['8️⃣', '스킬 8'],
 };
@@ -26,7 +28,14 @@ const BIND_STORE = 'keyBinds';
 let binds = (() => {
   try {
     const v = JSON.parse(localStorage.getItem(BIND_STORE));
-    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).filter(([c, a]) => BIND_ACTIONS[a] && !EMOTE_KEYS[c]));
+    if (v && typeof v === 'object') {
+      const b = Object.fromEntries(Object.entries(v).filter(([c, a]) => BIND_ACTIONS[a] && !EMOTE_KEYS[c]));
+      // 2026-12-15 에 새로 생긴 행동 (장비·파티·꾸미기·진행상황·끼임 탈출): 그 전에 저장한 배치에도 기본 키가 비어 있으면 넣어 준다
+      // shortcut: 일부러 뺀 이 다섯도 다시 들어옴, 그게 문제 되면 저장에 판 번호를 둔다
+      if (b.KeyP === 'info' && !Object.values(b).includes('party') && !b.KeyU) { b.KeyU = 'info'; b.KeyP = 'party'; } // 같은 날 P 가 내 정보에서 파티로 바뀜
+      for (const [c, a] of Object.entries(DEFAULT_KEYS)) if (['equip', 'party', 'look', 'progress', 'unstuck'].includes(a) && !b[c] && !Object.values(b).includes(a)) b[c] = a;
+      return b;
+    }
   } catch { /* 망가진 값은 기본으로 */ }
   return { ...DEFAULT_KEYS };
 })();
@@ -44,9 +53,18 @@ export function setBind(code, action) {
 export function resetBinds() { binds = {}; for (const [c, a] of Object.entries(DEFAULT_KEYS)) setBind(c, a); }
 export const onBindsChange = (f) => bindListeners.push(f);
 // e.code → 화면에 보일 글자 (KeyJ → J, Digit5 → 5, Space → Space)
-export const codeLabel = (code) => code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ');
+const CODE_NAMES = { Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Insert: 'Ins', Delete: 'Del', PageUp: 'PgUp', PageDown: 'PgDn' };
+export const codeLabel = (code) => CODE_NAMES[code] ?? code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ');
 // 그 행동을 놓은 키 글자 (여럿이면 첫 키, 없으면 null)
 export const keyLabel = (action) => { const c = Object.keys(binds).find((k) => binds[k] === action); return c ? codeLabel(c) : null; };
+
+// 글 속의 기본 키 글자를 지금 키로 바꾼다 ("X를 눌러" → "H를 눌러"). 키로 읽히는 자리만: 뒤에 를·을·로·키·")"·"!" 가 붙거나
+// "(I)" 처럼 괄호 안, 버튼 글 맨 앞 ("X 잡기"). "X 자로" · "100 C" · "돈(C)" 같은 것은 그대로
+const KEY_TOK = '(Space|[CTGXIBPZVQWERASDFKJMUOLN])';
+const KEY_RE = new RegExp(`(?<![A-Za-z0-9_])(?<!돈\\()(?<!\\d )${KEY_TOK}(?![A-Za-z0-9_])(?=를|을|로|으로| 키| 퀘스트 창| 칸이|\\)|!)|^${KEY_TOK}(?= (?!자)[가-힣])`, 'g');
+export const nowKey = (tok) => { const a = DEFAULT_KEYS[tok === 'Space' ? tok : `Key${tok}`]; return a ? keyLabel(a) ?? '키 없음' : tok; };
+export const keyText = (s) => s.replace(KEY_RE, (m, a, b) => nowKey(a ?? b));
+export const isKeyTok = (s) => new RegExp(`^${KEY_TOK}$`).test(s);
 // 감정 표현은 Ctrl 을 누른 채 숫자를 눌러야 나온다 (숫자만 누르면 아무 일 없음)
 const isEmote = (name) => name.startsWith('emote');
 // 키보드로 누른 키가 어떤 행동인지: Ctrl 조합이 맞지 않으면 없음

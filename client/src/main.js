@@ -60,7 +60,7 @@ import { bodyHit } from './duel-hit.js';
 import { EQUIPMENT } from './villager/equipment.js';
 import { GREAT_TOOL, GREAT_WHIRL, GREAT_AIR, GREAT_DASH, GREAT_FLINCH, greatMelee, heavyMult, addGreatTables, greatChargeAt, greatReleaseAt, greatThrustAim } from './great.js'; // 대검사 나무 대검
 import { createInput, keyLabel, onBindsChange } from './input.js';
-import { createKeyset } from './keyset.js';
+import { createKeyset, watchKeyText } from './keyset.js';
 import { fossilIconHtml } from './fossil-art.js';
 import { setCurveCenter, setCurveStrength, CURVE_STRENGTH, curveDrop, terrainH, HOLE, VIEW, viewReach, setLines, setObjSnow, LAMPS, litToon, vertexColorToon, addOutline } from './materials.js';
 import { FX } from './fx.js';
@@ -3377,8 +3377,8 @@ function jobActive(job) { return (job && Object.keys(SKILLS).find((k) => SKILLS[
 // 그 2차 직업이 전직하며 저절로 배우는 액티브 스킬 id 들 (궁사: 차지샷)
 function job2Actives(j2) { return j2 ? Object.keys(SKILLS).filter((k) => SKILLS[k].type === 'active' && SKILLS[k].j2 === j2) : []; }
 const saveSlots = () => { slotsChosen = true; store.set(localStorage, 'skillSlots', JSON.stringify(skillSlots)); };
-const slotLabel = (i) => keyLabel(`skill${i + 1}`) ?? '·'; // 그 칸을 쓰는 키 글자 (키 설정에서 바뀜)
-const slotKey = (id) => (skillSlots.includes(id) ? slotLabel(skillSlots.indexOf(id)) : null); // 그 스킬을 넣은 키 (없으면 null)
+const slotLabel = (i) => keyLabel(`skill${i + 1}`) ?? '·'; // 그 칸을 쓰는 지금 키 글자 (조작키 목록용. 창·알림 글은 기본 글자로 쓰면 watchKeyText 가 바꾼다)
+const slotKey = (id) => SLOT_KEYS[skillSlots.indexOf(id)] ?? null; // 그 스킬을 넣은 키 (없으면 null)
 // 스킬 창에서 칸 고르기: 같은 칸을 또 누르면 빼고, 다른 칸에 있던 같은 스킬은 옮긴다
 function setSlot(i, id) {
   if (skillSlots[i] === id) skillSlots[i] = null;
@@ -3394,7 +3394,7 @@ function setSlot(i, id) {
 // 키를 누름: 그 칸의 스킬을 쓴다. 누른 키를 기억해 둔다 (활·지팡이 강타는 그 키를 떼는 것을 본다)
 function useSlot(i) {
   const id = skillSlots[i];
-  if (!id) { toast(`${slotLabel(i)} 칸이 비어 있어요. 스킬 창(K)에서 넣을 스킬을 골라요`); return; }
+  if (!id) { toast(`${SLOT_KEYS[i]} 칸이 비어 있어요. 스킬 창(K)에서 넣을 스킬을 골라요`); return; }
   local.skillKey = `skill${i + 1}`;
   useSkill(id);
 }
@@ -3409,7 +3409,7 @@ function showCombatBtns() {
     const on = armed && !!s && knowsSkill(skillSlots[i]);
     btn.classList.toggle('hidden', !on);
     if (!on) return;
-    btn.innerHTML = `${s.icon}<span>${slotLabel(i)} ${s.name}</span><b></b>`;
+    btn.innerHTML = `${s.icon}<span>${SLOT_KEYS[i]} ${s.name}</span><b></b>`;
     btn.title = `${s.name}: ${s.desc}`;
     skillBtnState[i] = ''; // 대기 시간 표시를 새로 그린다
   });
@@ -3578,7 +3578,7 @@ function renderSkills() {
     // 배운 액티브 스킬: 넣을 키(Q·W·E·R·A·S·D·F)를 고르는 단추 (누른 칸에 넣고, 또 누르면 뺀다)
     const k = s.type === 'active' ? slotKey(id) : null;
     const slots = on && s.type === 'active'
-      ? `<div class="skill-slots keys"><span>단축키</span>${SLOT_KEYS.map((key, i) => `<button type="button" data-slot="${i}" data-skill="${id}" class="${skillSlots[i] === id ? 'on' : ''}" title="${skillSlots[i] && skillSlots[i] !== id ? `지금은 ${mySkill(skillSlots[i]).name}` : ''}">${slotLabel(i)}</button>`).join('')}</div>` : '';
+      ? `<div class="skill-slots keys"><span>단축키</span>${SLOT_KEYS.map((key, i) => `<button type="button" data-slot="${i}" data-skill="${id}" class="${skillSlots[i] === id ? 'on' : ''}" title="${skillSlots[i] && skillSlots[i] !== id ? `지금은 ${mySkill(skillSlots[i]).name}` : ''}">${key}</button>`).join('')}</div>` : '';
     return `<div class="skill-card${on ? '' : ' locked'}">
       <div class="skill-ico">${s.icon}${k ? `<kbd>${k}</kbd>` : ''}</div>
       <div class="skill-body"><div class="skill-name">${s.name} <small>${s.j2 ? JOB2[s.j2].name : JOBS[id === 'strike' ? myJob : s.job].name} · Lv ${s.lv}${on ? ' · 배움' : ' · 아직 못 배움'}</small></div>
@@ -4004,7 +4004,7 @@ function renderInfo() {
     ? [...myWorn.map((id) => `${ARMOR_BY_ID[id].name}${detail ? ` <small>(${armorText(ARMOR_BY_ID[id])})</small>` : ''}`), ...(arm.set ? [`${ARMOR_TIERS[arm.set].name} 세트${detail ? ` <small>(${armorText(ARMOR_TIERS[arm.set].set)})</small>` : ''}`] : [])].join('<br>')
     : `<small>작업대에서 만들어요 (Lv ${ARMOR_TIERS.wood.minLv}부터)</small>`);
   const caught = (list) => { const got = list.filter((f) => dex.get(f.id) > 0); return `${got.reduce((n, f) => n + dex.get(f.id), 0)}마리 (${got.length}/${list.length}종)`; };
-  infoPanel.innerHTML = `<h3>내 정보 <small>(P)</small></h3>
+  infoPanel.innerHTML = `<h3>내 정보 <small>(U)</small></h3>
     <div class="who">${room?.state.players.get(room.sessionId)?.name ?? ''} <small>Lv ${lv} · ${jobTitle(myJob, myJ2)}</small></div>
     ${row('경험치', `${xp} / ${need}`)}
     ${myJob ? '' : lv >= JOB_LEVEL ? `<p class="note">전직 퀘스트: 작업대에서 직업 무기를 만들면 그 직업이 돼요.<br>한 번 고르면 바꿀 수 없어요.<br>몽둥이는 사라지고, 강타는 직업 스킬로 바뀌어요.</p>
@@ -5046,6 +5046,9 @@ const input = createInput({
     if (/^skill[1-8]$/.test(name)) { useSlot(Number(name[5]) - 1); return; } // Q·W·E·R·A·S·D·F: 스킬 칸
     if (name === 'skills') { toggleSkillPanel(); return; } // K: 스킬 창
     if (name === 'quests') { toggleQuestPanel(); return; } // J: 퀘스트 창
+    if (name === 'party' && party.invite()) return; // 파티장이 친구 곁에 있으면 파티 키는 초대
+    if (name === 'equip' || name === 'party' || name === 'look' || name === 'unstuck') { $id(`${name}-btn`).click(); return; } // 메뉴 단추와 같은 일
+    if (name === 'progress') { const d = $id('progress'); d.open = !d.open; $id('menu').classList.toggle('open', d.open); return; } // 진행상황: 메뉴를 펼쳐 보여 준다
     if (name === 'map') { minimap.toggleBig(); return; } // M: 큰 지도 (작은 지도를 눌러도 열림)
     if (name === 'behind') { local.recenter = me.targetRot + Math.PI; return; } // V: 누른 순간 보던 쪽의 등 뒤로 스르르 (그 뒤에 돌아도 따라가지 않음)
     if (name === 'jump') {
@@ -5101,7 +5104,6 @@ const input = createInput({
       ui.inv.classList.toggle('hidden');
       dexPanel.classList.add('hidden'); // 가방과 도감은 같은 자리에 열려서 하나만
     } else if (name === 'info') {
-      if (party.invite()) return; // 파티장이 친구 곁에 있으면 P 는 파티 초대
       infoPanel.classList.toggle('hidden');
       infoDetail = false; // 열 때마다 간단히부터
       skillPanel.classList.add('hidden'); // 내 정보와 스킬 창은 같은 자리에 열려서 하나만
@@ -6728,9 +6730,12 @@ function showKeyLabels() {
   $id('keys-skill').innerHTML = `${[0, 1, 2, 3].map(slotLabel).join(' ')}<br>${[4, 5, 6, 7].map(slotLabel).join(' ')}`;
   showCombatBtns();
   renderSkills();
+  lifeShown = null; ui.pickBtn.dataset.label = ''; // 생활·줍기 단추 글도 다음 그림에서 새 키로
 }
 showKeyLabels();
 onBindsChange(showKeyLabels);
+// 알림·튜토리얼 카드·창·행동 단추 글 속 단축키 (채팅·키 설정 창·조작키 목록은 빼고)
+watchKeyText(['toast', 'actions', 'tutorial', 'inv-panel', 'dex-panel', 'build-panel', 'shop-panel', 'info-panel', 'skill-panel', 'quest-panel', 'daily-pop', 'daily-panel', 'equip-panel', 'party-panel', 'look-panel', 'salon-panel', 'cloth-panel'].map($id));
 
 function enterGame() {
   ui.join.classList.add('hidden');

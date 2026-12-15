@@ -103,17 +103,17 @@
     <button id="daily-btn" type="button" aria-label="일일 퀘스트">📅 일일<b id="daily-badge" class="hidden"></b></button>
     <div id="menu-list">
       <button id="inv-btn" class="hidden" type="button" data-key="KeyI">가방 <kbd data-bind="inv">I</kbd></button>
-      <button id="equip-btn" class="hidden" type="button">장비</button>
+      <button id="equip-btn" class="hidden" type="button">장비 <kbd data-bind="equip">O</kbd></button>
       <button id="dex-btn" class="hidden" type="button" data-key="KeyB">도감 <kbd data-bind="dex">B</kbd></button>
-      <button id="info-btn" class="hidden" type="button" data-key="KeyP">내 정보 <kbd data-bind="info">P</kbd></button>
+      <button id="info-btn" class="hidden" type="button" data-key="KeyP">내 정보 <kbd data-bind="info">U</kbd></button>
       <button id="skills-btn" class="hidden" type="button" data-key="KeyK">스킬 <kbd data-bind="skills">K</kbd></button>
       <button id="quest-btn" class="hidden" type="button" data-key="KeyJ">퀘스트 <kbd data-bind="quests">J</kbd></button>
-      <button id="party-btn" class="hidden" type="button">파티</button>
-      <button id="look-btn" class="hidden" type="button">꾸미기</button>
+      <button id="party-btn" class="hidden" type="button">파티 <kbd data-bind="party">P</kbd></button>
+      <button id="look-btn" class="hidden" type="button">꾸미기 <kbd data-bind="look">L</kbd></button>
       <button id="keyset-btn" class="hidden" type="button">⌨️ 키 설정</button>
-      <button id="unstuck-btn" class="hidden" type="button" title="벽이나 물건 사이에 끼었나요? 누르면 가까운 빈자리로 옮겨 줘요. 1분에 한 번 쓸 수 있어요">🆘 끼임 탈출</button>
+      <button id="unstuck-btn" class="hidden" type="button" title="벽이나 물건 사이에 끼었나요? 누르면 가까운 빈자리로 옮겨 줘요. 1분에 한 번 쓸 수 있어요">🆘 끼임 탈출 <kbd data-bind="unstuck">\</kbd></button>
       <details id="progress">
-        <summary>진행상황</summary>
+        <summary>진행상황 <kbd data-bind="progress">N</kbd></summary>
         <div id="progress-list"><p class="build-age">마을 소식을 가져오고 있어요…</p></div>
       </details>
       <details id="keys-help">
@@ -130,9 +130,14 @@
           <dt data-bind="behind">V</dt><dd>보는 방향 바꾸기</dd>
           <dt data-bind="inv">I</dt><dd>가방</dd>
           <dt data-bind="dex">B</dt><dd>도감 (모은 것 보기)</dd>
-          <dt data-bind="info">P</dt><dd>내 정보 · 파티장은 친구 옆에서 누르면 파티 초대</dd>
+          <dt data-bind="info">U</dt><dd>내 정보</dd>
           <dt data-bind="skills">K</dt><dd>스킬 (기술)</dd>
           <dt data-bind="quests">J</dt><dd>퀘스트 (할 일)</dd>
+          <dt data-bind="equip">O</dt><dd>장비</dd>
+          <dt data-bind="party">P</dt><dd>파티 · 파티장은 친구 옆에서 누르면 초대</dd>
+          <dt data-bind="look">L</dt><dd>꾸미기</dd>
+          <dt data-bind="progress">N</dt><dd>진행상황</dd>
+          <dt data-bind="unstuck">\</dt><dd>끼임 탈출</dd>
           <dt data-bind="map">M</dt><dd>큰 지도 (작은 지도를 눌러도 열려요)</dd>
           <dt>Enter</dt><dd>말하기</dd>
           <dt>Ctrl+1~4</dt><dd>몸짓 (인사·환호·깜짝·벌러덩)</dd>

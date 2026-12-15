@@ -1,7 +1,7 @@
 // 키 설정 창: 자판 그림 위에 행동 아이콘을 끌어다 놓아 단축키를 바꾼다 (이 컴퓨터에 저장, input.js)
 // 끌기: 아래 행동 → 키 (놓기) · 키 → 다른 키 (옮기기) · 키 → 아래 행동 칸 (빼기)
 // 누르기 (태블릿·끌기 어려울 때): 행동이나 키를 눌러 집고 → 키를 눌러 놓기 · 행동 칸을 누르면 내려놓기
-import { BIND_ACTIONS, getBinds, setBind, resetBinds, onBindsChange, codeLabel } from './input.js';
+import { BIND_ACTIONS, getBinds, setBind, resetBinds, onBindsChange, codeLabel, keyText, isKeyTok, nowKey } from './input.js';
 
 const R = (s) => s.split(' ').map((c) => (/^\d$/.test(c) ? `Digit${c}` : /^[A-Z]$/.test(c) ? `Key${c}` : c));
 const ROWS = [
@@ -12,9 +12,8 @@ const ROWS = [
   ['Space'],
 ];
 const SIDE = [['Insert', 'Home', 'PageUp'], ['Delete', 'End', 'PageDown']];
-const NAMES = { Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Insert: 'Ins', Delete: 'Del', PageUp: 'PgUp', PageDown: 'PgDn' };
 const LOCKED = { Digit1: '몸짓', Digit2: '몸짓', Digit3: '몸짓', Digit4: '몸짓' }; // Ctrl+1~4 감정 표현
-const label = (c) => NAMES[c] ?? codeLabel(c);
+const label = codeLabel;
 
 export function createKeyset(panel) {
   let held = null; // 눌러서 집은 행동
@@ -86,4 +85,27 @@ export function createKeyset(panel) {
       render();
     },
   };
+}
+
+// 알림·창 글 속의 기본 키 글자 ("X를 눌러", "<b>T</b> 키", "(I)")를 지금 키로 바꿔 보인다: 그 안에 글이 새로 그려질 때마다
+const fixText = (t) => {
+  const v = t.data;
+  const w = isKeyTok(v.trim()) && /^(B|KBD|SMALL|BUTTON)$/.test(t.parentNode?.nodeName) ? v.replace(v.trim(), nowKey(v.trim())) : keyText(v);
+  if (w !== v) t.data = w;
+};
+const fixTree = (n) => {
+  if (n.nodeType === 3) { fixText(n); return; }
+  if (n.nodeType !== 1) return;
+  const walk = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);
+  for (let t = walk.nextNode(); t; t = walk.nextNode()) fixText(t);
+};
+export function watchKeyText(roots) {
+  const ob = new MutationObserver((list) => {
+    for (const m of list) {
+      if (m.type === 'characterData') fixText(m.target);
+      else for (const n of m.addedNodes) fixTree(n);
+    }
+    ob.takeRecords(); // 방금 바꾼 것은 다시 보지 않는다 (X↔G 처럼 맞바꾼 키가 되돌아가지 않게)
+  });
+  for (const r of roots) if (r) { ob.observe(r, { childList: true, subtree: true, characterData: true }); fixTree(r); }
 }
