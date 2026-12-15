@@ -6178,8 +6178,7 @@ const HUNTS = [
 const setLink = (k) => (k === cur ? `<b>${SETS[k].title.replace(' 시안', '')}</b>` : `<a href="${SETS[k].link}">${SETS[k].title.replace(' 시안', '')}</a>`);
 document.getElementById('title').innerHTML = `${SETS[cur].title}<span>마우스로 돌려 보기 · 휠로 확대 · 맨 오른쪽은 크기 비교용 주민</span>${
   HUNTS.map(([hunt, mons]) => {
-    const here = mons.some(([, keys]) => keys.includes(cur));
-    return `<details class="hunt"${here ? ' open' : ''}><summary>${hunt}</summary>${
+    return `<details class="hunt"><summary>${hunt}</summary>${ // 처음엔 모두 접어 둠 (펼치면 몬스터를 가림)
       mons.map(([name, keys]) => `<span>${name}: ${keys.map(setLink).join(' · ')}</span>`).join('')}</details>`;
   }).join('')}`;
 // &only=툭툭,실망: 이름이 맞는 것만 골라 한 줄로 크게, 비스듬히 옆에서 보이게
