@@ -586,7 +586,6 @@ export const KKAK_STATES = {
   perch: { label: '앉아 쉬기 (나무·머리 위)', loop: true },
   jab: { label: '콕! (괴롭힐 때 한 번 쪼기, 땅·공중)', dur: 0.55 },
 };
-export const KKAK_STRIKE = 0.47; // 공격에서 부리·발톱이 닿는 순간 (초) — 다른 몬스터와 같음
 export const KKAK_JAB = 0.3; // 콕!(jab)에서 부리가 닿는 순간 (초)
 const FLY_Y = 0.13; // makePigeon 의 fly 기본 높이 (공중)
 

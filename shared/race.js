@@ -45,7 +45,6 @@ const slotNear = (x) => SLOT_X.findIndex((sx) => Math.abs(x - sx) < 25);
 export const localX = (x) => { const k = slotNear(x); return k < 0 ? x : x - slotOff(k); }; // 기준 길 좌표로
 export const raceSlot = (x, z) => (z > RACE.z0 - 20 && z < RACE.z1 + 20 ? slotNear(x) : -1);
 export const inRace = (x, z) => raceSlot(x, z) >= 0;
-export const inRaceWait = (x, z) => inRace(x, z) && z < RACE.gate;
 const EXIT_PILLARS = RACE_EXITS.flatMap((p) => [-0.85, 0.85].map((k) => ({ x: p.x + k, z: p.z }))); // 나가는 포탈 기둥 (PORTAL.half, 포탈이 z 쪽을 바라봄)
 
 // ── 장애물 구간 ── 구간마다 길이(len m)와 물 자리(water: 구간 안 z 범위, 발판 밖이면 퐁당). 아래 자리는 모두 구간 앞에서 잰 z

@@ -19,11 +19,6 @@ export function rushNext(mon, now) {
 export function rushKeep(mon, n, now) {
   streak.set(mon, { n, at: now });
 }
-// 몬스터에 지금 쌓인 배수 (끊겼으면 1). 빗나가도 이어 친 것으로 보지 않는다
-export function rushNow(mon, now) {
-  const s = streak.get(mon);
-  return s && now - s.at <= RUSH.gap ? rushMult(s.n) : 1;
-}
 // 몰아치기 배수 글씨: 피해 숫자 옆 위에 작게 (×1.12). 최대면 진한 색
 export function rushText(k) {
   return { text: `×${k.toFixed(2)}`, color: k >= 1 + RUSH.max - 1e-9 ? '#ff7a2e' : '#ffc070', size: 0.6 };

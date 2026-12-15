@@ -83,27 +83,6 @@ function deepest(colliders, p, rad, out) {
   return out;
 }
 
-// 두 손(손목·주먹)이 몸에 가장 깊이 박힌 깊이와 그 바깥 방향(세계)을 nOut에
-export function handPenetration(rig, nOut) {
-  let worst = 0;
-  for (const s of ['R', 'L']) {
-    for (const smp of SAMPLES) {
-      if (smp.joint !== 'hand') continue;
-      const j = rig[`hand${s}`];
-      j.localToWorld(pw.set(...smp.at));
-      deepest(rig.colliders, pw, smp.r * j.getWorldScale(E).x, hit);
-      if (hit.depth > worst) { worst = hit.depth; nOut.copy(hit.n); }
-    }
-  }
-  return worst;
-}
-
-// 세계 좌표 점 p(반지름 rad)가 몸에 박힌 깊이 (안 박혔으면 0)
-const tmpHit = { depth: 0, n: V() };
-export function pointDepth(colliders, p, rad) {
-  return colliders?.length ? deepest(colliders, p, rad, tmpHit).depth : 0;
-}
-
 // 세계 좌표 점 p(반지름 rad)가 박힌 깊이를 돌려주고, out.n 에 바깥 방향(세계)을 담는다 (도구 밀어내기용)
 export function pointHit(colliders, p, rad, out) {
   return deepest(colliders, p, rad, out).depth;

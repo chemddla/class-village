@@ -127,7 +127,6 @@ export const ARROW = { max: 30, speed: 24, range: 20, test: 100 }; // test: 테�
 export const ZAP = { range: 6, tick: 0.2, power: 0.22, chain: 0, chainR: 3.5, chainMult: 0.55, tap: 0.6, cost: 7, drain: 6, aim: 0.75 }; // aim: 앞쪽으로 이만큼(cos) 안의 몬스터만
 export const BOLT = { cost: 7, speed: 8, range: 16, splash: 1, // speed: m/초 (눈으로 따라갈 수 있게 화살보다 느리게), splash: 터질 때 맞는 반지름(m)
   charge: 1.2, chargeCost: 15, big: 2 }; // 기 모으기: 다 모으는 데 걸리는 시간(초) · 모으는 동안 1초에 드는 마나 · 다 모아 쏜 볼의 크기·터지는 둘레 배수
-export const LIFE_TOOLS = 3; // Q는 앞의 생활 도구만 돌림. 그 뒤(몽둥이·목검)는 인벤토리에서 꺼냄
 // 테스트 서버에서 광장에 놓는 생활 체험용 나무
 export const LIFE_SPOTS = []; // 광장 가운데 체험용 나무는 없앴다 (빈 광장. 나무는 숲에서 흔들고 찍는다)
 
@@ -1113,7 +1112,6 @@ export function lakeDist(x, z) {
   }
   return best;
 }
-export const lakeAt = (x, z) => LAKES.find((l) => Math.hypot(x - l.x, z - l.z) < lakeEdge(l, Math.atan2(z - l.z, x - l.x))) ?? null;
 
 // 꽃밭: 숲 사이 둥근 빈터에 꽃이 모여 핀다 (나무가 나지 않음)
 export const MEADOWS = [
@@ -1824,7 +1822,6 @@ export const TREES_DOWN = new Set();
 // 삽으로 밑동까지 파낸 나무 번호 (다시 자랄 때까지 그 자리는 비어 있다)
 export const STUMPS_GONE = new Set();
 export const STUMP_R = 0.3; // 밑동 반지름 (나무 크기 1일 때, m)
-export const STUMP_H = 0.31; // 밑동 높이 (나무 크기 1일 때, m): 앉는 자리
 
 // 테스트 서버 광장 요소의 부딪힘 원
 export const LIFE_COLLIDERS = LIFE_SPOTS.map((s) => ({ x: s.x, z: s.z, r: 0.3 }));

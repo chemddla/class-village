@@ -10,7 +10,6 @@ export const AGES = [
   { n: 1, id: 'wood', name: '나무 시대', field: 'field', lv: [1, 20], look: '통나무 벽 · 나뭇가지·풀 지붕 · 돌 주춧돌' },
   { n: 2, id: 'stone', name: '돌 시대', field: 'forest', lv: [20, 40], look: '판자 벽 · 돌블록 기초와 굴뚝 · 나무 기와 지붕' },
 ];
-export const AGE_MAX = AGES.length;
 export const ageOf = (n) => AGES[n - 1];
 
 // 건축 재료 묶음: 재료 목록에는 낱개 id 대신 이 묶음을 쓴다 ('목재 300' = 흔한 목재 아무거나 300, '참나무 목재 30' = 참나무 목재만).

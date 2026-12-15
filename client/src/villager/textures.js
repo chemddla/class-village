@@ -923,29 +923,6 @@ export function soleBump() {
   }, { color: false });
 }
 
-// ── 주머니: 테두리 봉제선 + 덮개 선 ──
-export function pocketTexture(color) {
-  return canvasTexture(`pocket:${color}`, 256, 256, (g, W, H) => {
-    const base = shade(css(color), 0.96);
-    g.fillStyle = base;
-    g.fillRect(0, 0, W, H);
-    g.setLineDash([12, 9]);
-    g.lineWidth = 5;
-    g.strokeStyle = shade(base, 0.7);
-    g.strokeRect(22, 22, W - 44, H - 44);
-    g.beginPath();
-    g.moveTo(22, 70);
-    g.lineTo(W - 22, 70);
-    g.stroke();
-    g.setLineDash([]);
-    const grad = g.createLinearGradient(0, 0, 0, 76);
-    grad.addColorStop(0, 'rgba(0,0,0,0.12)');
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = grad;
-    g.fillRect(0, 0, W, 76);
-  });
-}
-
 // ── 옷·모자에 붙이는 글자 로고 (바탕색 + 굵은 글자, border: 테두리 선) ──
 export function logoTexture(text, bg, fg, { w = 256, h = 128, border = false } = {}) {
   return canvasTexture(`logo:${text}:${bg}:${fg}:${w}x${h}:${border}`, w, h, (g, W, H) => {
