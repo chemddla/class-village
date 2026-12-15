@@ -464,8 +464,13 @@ class VillageRoom extends Room {
       }
       if (s.n <= 0) client.send('shakeRest', 0); // 방금 마지막으로 흔들었다
     };
-    // 접속 버튼: 이 마을에 들어와 있는 모든 학생 이름 (players 는 서버에 다 있고, 각 화면에는 보이는 친구만 간다)
-    this.onMessage('who', (client) => client.send('who', [...this.state.players.values()].map((p) => p.name).sort((a, b) => a.localeCompare(b, 'ko'))));
+    // 접속 버튼: 이 마을에 들어와 있는 모든 학생 [sid, 이름, 경험치], 레벨 높은 순 (players 는 서버에 다 있고, 각 화면에는 보이는 친구만 간다)
+    this.onMessage('who', (client) => client.send('who', [...this.state.players.entries()].map(([sid, p]) => [sid, p.name, p.xp]).sort((a, b) => b[2] - a[2] || a[1].localeCompare(b[1], 'ko'))));
+    // 접속 목록에서 고른 친구 정보: 멀어서 내 화면에 없는 친구도 친구 정보 창을 그릴 만큼만
+    this.onMessage('peek', (client, sid) => {
+      const p = typeof sid === 'string' ? this.state.players.get(sid) : null;
+      if (p) client.send('peek', [sid, { name: p.name, xp: p.xp, job: p.job, j2: p.j2, aw: p.aw, up: p.up, sk: p.sk, t: p.t }]);
+    });
     this.onMessage('shake', (client, i) => this.shakeBy(client, this.state.players.get(client.sessionId), i));
 
     // ── 낚시: 던지기(cast) → 서버가 물고기와 그 물고기가 오는 흐름(나타남·톡톡·덥석)을 정해 알려 줌(fishOn)

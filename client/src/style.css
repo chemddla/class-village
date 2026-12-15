@@ -66,6 +66,8 @@ button, input, textarea, select { font-family: inherit; }
   position: absolute; top: calc(100% + 6px); right: 0; min-width: 120px; max-height: calc(100vh - 80px); overflow: auto; margin: 0; padding: 8px 14px;
   list-style: none; border-radius: 16px; background: var(--card); box-shadow: var(--shadow); font-weight: 700; font-size: 14px; white-space: nowrap; }
 #people-list li { padding: 3px 0; }
+#people-list li[data-sid] { cursor: pointer; }
+#people-list li[data-sid]:hover { text-decoration: underline; }
 /* 키 설정 창 맨 위 조작키 설명 (접었다 펴기) */
 .ks-help { margin: 0 0 8px; font-size: 13px; }
 .ks-help summary { cursor: pointer; font-weight: 800; color: #b5772a; }

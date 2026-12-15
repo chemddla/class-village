@@ -4094,6 +4094,8 @@ peekPanel.id = 'peek-panel';
 peekPanel.className = 'card hidden';
 document.body.appendChild(peekPanel);
 let peekSid = null;
+const peekFar = new Map(); // 접속 목록에서 고른, 내 화면에 없는 친구 sid → 서버 'peek' 가 보낸 정보
+const peekP = (sid) => room?.state.players.get(sid) ?? peekFar.get(sid);
 const peekV = new THREE.Vector3();
 // 화면 (cx, cy) 를 누른 곳에 서 있는 친구 sid (겹치면 가장 앞 친구). 발과 머리를 화면에 옮겨 그 사이 기둥을 누른 것으로 본다
 function pickOther(cx, cy) {
@@ -4114,7 +4116,7 @@ function pickOther(cx, cy) {
   return best;
 }
 function renderPeekMenu() {
-  const p = room?.state.players.get(peekSid);
+  const p = peekP(peekSid);
   if (!p) { peekMenu.classList.add('hidden'); return; }
   const a = party.actFor(peekSid);
   peekMenu.innerHTML = `<div class="peek-who">${escHtml(p.name)} <small>Lv ${levelOf(p.xp ?? 0).lv} · ${jobTitle(p.job, p.j2)}</small></div>
@@ -4137,11 +4139,11 @@ peekMenu.addEventListener('click', (e) => {
   if (!b || b.disabled) return;
   peekMenu.classList.add('hidden');
   if (b.dataset.peek === 'info') { peekPanel.classList.remove('hidden'); renderPeek(); }
-  else party.act(peekSid, room?.state.players.get(peekSid)?.name ?? '친구');
+  else party.act(peekSid, peekP(peekSid)?.name ?? '친구');
 });
 function renderPeek() {
   if (peekPanel.classList.contains('hidden')) return;
-  const p = room?.state.players.get(peekSid);
+  const p = peekP(peekSid);
   if (!p) { peekPanel.innerHTML = '<h3>친구 정보</h3><p class="inv-help">친구가 멀리 가서 볼 수 없어요</p>'; return; }
   const { lv } = levelOf(p.xp ?? 0);
   const job = JOBS[p.job] ?? JOBS[''];
@@ -5635,6 +5637,19 @@ ui.people.addEventListener('click', () => {
   ui.people.blur(); // 버튼에 남은 초점 때문에 Space(구르기)가 버튼을 또 누르지 않게
   if (!peopleList.classList.toggle('hidden')) room?.send('who');
 });
+// 접속 목록의 친구를 누르면 우클릭과 같은 작은 메뉴 (세부 정보 · 파티 초대/가입 신청). 멀리 있는 친구 정보는 서버에 묻는다
+peopleList.addEventListener('click', (e) => {
+  const li = e.target.closest('li[data-sid]');
+  if (!li || !room || !me) return;
+  peekSid = li.dataset.sid;
+  if (!room.state.players.has(peekSid)) room.send('peek', peekSid);
+  party.refresh();
+  renderPeekMenu();
+  peekMenu.classList.remove('hidden');
+  const b = li.getBoundingClientRect();
+  peekMenu.style.left = `${Math.max(8, Math.min(b.left, innerWidth - peekMenu.offsetWidth - 8))}px`;
+  peekMenu.style.top = `${Math.max(8, Math.min(b.bottom + 4, innerHeight - peekMenu.offsetHeight - 8))}px`;
+});
 
 // 다른 학생 캐릭터 만들기는 무거워서 (느린 기기에서 0.3초 넘게, 처음 보는 꾸미기면 셰이더 준비까지 1초 가까이) 모두의 화면이 멈칫했다.
 // 그래서 한 장면에 한 단계씩만 한다: 몸 만들기 → 툰·외곽선 → 셰이더는 그리기를 막지 않고 미리 준비(compileAsync) → 다 되면 장면에 넣기.
@@ -6527,8 +6542,16 @@ function attach(r) {
     if (typeof text === 'string' && text !== OUCH_LINE && text !== ANGRY_LINE) logChat(name ?? r.state.players.get(sid)?.name ?? '?', text);
   });
   // 혼자 잇달아 너무 많이 말하면 서버가 잠깐 채팅을 막는다: [남은 초]
-  r.onMessage('who', (names) => {
-    peopleList.replaceChildren(...names.map((n) => Object.assign(document.createElement('li'), { textContent: n })));
+  r.onMessage('who', (list) => {
+    peopleList.replaceChildren(...list.map(([sid, n, xp]) => {
+      const li = Object.assign(document.createElement('li'), { textContent: `Lv ${levelOf(xp ?? 0).lv} ${n}` });
+      if (sid !== r.sessionId) li.dataset.sid = sid; // 나는 누를 수 없다
+      return li;
+    }));
+  });
+  r.onMessage('peek', ([sid, p]) => {
+    peekFar.set(sid, p);
+    if (sid === peekSid) { if (!peekMenu.classList.contains('hidden')) renderPeekMenu(); renderPeek(); }
   });
   r.onMessage('muted', (sec) => {
     const msg = `혼자 너무 많이 말했어요. ${sec}초 뒤에 다시 말할 수 있어요`;
