@@ -16,7 +16,7 @@ export const LOOT = [
   { id: 'loot_whisker', mon: 'haak', name: '고양이 털뭉치', mat: 'whisker', icon: '🐈', color: 0xcfc8c0, use: '활 · 여행 가방 · 흔들의자' }, // id·mat 이름은 맨 처음(수염) 그대로 둔다 (저장된 가방·건축 기록과 맞추려고)
   { id: 'loot_ironcase', mon: 'chul', name: '철필통 조각', mat: 'ironcase', icon: '🔩', color: 0x3d8fe0, boss: true, use: '박물관 첫 전시 · 등대' },
   { id: 'loot_bearfur', mon: 'aegom', name: '애기곰의 털', mat: 'bearfur', icon: '🧸', color: 0xd99a5b, boss: true, use: '곰털 배낭(Lv12) · 곰 인형' }, // 들판 던전 보스: 모든 난이도
-  { id: 'loot_bearclaw', from: 'aegom', name: '애기곰의 발톱', mat: 'bearclaw', icon: '🐾', color: 0xf3ead8, boss: true, use: '곰발톱 탐험 배낭(Lv18) · 곰털 깔개' }, // 어려움부터 (BEAR_CLAW)
+  { id: 'loot_bearclaw', from: 'aegom', name: '애기곰의 발톱', mat: 'bearclaw', icon: '🐾', color: 0xf3ead8, boss: true, use: '곰발톱 탐험 배낭(Lv18) · 곰 무기(Lv20) · 곰털 깔개' }, // 어려움부터 (BEAR_CLAW)
   // ── 깊은 숲 (Lv20~40) ── 마을 시설 Lv6부터 쓰는 재료는 여기서만 나온다
   { id: 'loot_squirrel', mon: 'dotori', name: '다람쥐 꼬리털', mat: 'squirrel', icon: '🐿️', color: 0xc8743a, use: '깊은 숲 재료 · 마을 시설 Lv6부터' },
   { id: 'loot_quill', mon: 'gosum', name: '고슴도치 가시', mat: 'quill', icon: '🦔', color: 0x8a6248, use: '깊은 숲 재료 · 마을 시설 Lv6부터' },

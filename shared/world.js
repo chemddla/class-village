@@ -2090,7 +2090,7 @@ export const WOOD_STOCK = 5; // 나무 한 그루에서 연달아 나오는 목�
 export const WOOD_REGROW = 40; // 쉰 나무에 목재가 하나씩 다시 차는 시간 (초)
 export const TREE_REGROW = 180; // 목재를 다 베어 쓰러진 나무가 밑동에서 다시 자라기까지 (초)
 // 생활 도구 내구도: 이만큼 쓰면 부서진다 (작업장에서 새로 만든다). 도끼는 한 번 찍을 때 · 낚싯대는 한 번 던질 때 · 잠자리채는 한 번 휘두를 때 1씩 닳는다
-export const TOOL_DURABILITY = { axe: 40, rod: 30, net: 50, shovel: 40, pickaxe: 40, can: 60, slingshot: 50, club: 300, woodSword: 240, bow: 240, staff: 240, dagger: 300, knightSword: 1000 }; // 무기는 몬스터를 맞힌 공격 한 번에 1씩 (단검은 빨리 쳐서 넉넉히). 나무 것은 금방 닳는다 (Lv10 에 더 튼튼한 돌 도구로 바꾼다)
+export const TOOL_DURABILITY = { axe: 40, rod: 30, net: 50, shovel: 40, pickaxe: 40, can: 60, slingshot: 50, club: 300, woodSword: 500, bow: 500, staff: 500, dagger: 600, knightSword: 1000 }; // 2026-12-15 나무 직업 무기 240 → 500 (단검 300 → 600): 곰 무기가 Lv20 으로 늦어져 Lv10~20 을 버틴다 (그동안 1000~1500번 치니 두세 번 고친다) // 무기는 몬스터를 맞힌 공격 한 번에 1씩 (단검은 빨리 쳐서 넉넉히). 나무 것은 금방 닳는다 (Lv10 에 더 튼튼한 돌 도구로 바꾼다)
 // 2차 전직 무기 (JOB2[].tool): 표에 따로 적지 않았으면 그 갈래 데이터(mult·dura)로 무기 표(공격 스텟·한 대 배수·내구도)를 채운다
 for (const j of Object.values(JOB2)) {
   if (!j.tool) continue;
@@ -2106,12 +2106,12 @@ export const STONE_UP = {
   axe: { name: '돌 도끼', lv: 10, dura: 100 },
   pickaxe: { name: '돌 곡괭이', lv: 10, dura: 100 },
   shovel: { name: '돌 삽', lv: 10, dura: 100 },
-  // 돌 무기 (2026-12-15 Lv15 +9 → Lv20 +12): 레벨 공격력에 더하는 몫이 2차 무기(Lv30 +18)와 같은 27% 쯤
+  // 돌 무기 (2026-12-15 Lv15 +9 → Lv20 +12 · 내구도 600 → 800: 나무 직업 무기 500·600 보다 튼튼하게): 레벨 공격력에 더하는 몫이 2차 무기(Lv30 +18)와 같은 27% 쯤
   // 이름은 곰 무기 (곰 방어구와 맞춤, 재료도 애기곰 털·발톱). 저장 키(Player.up)는 돌 도구와 같은 칸을 그대로 쓴다
-  woodSword: { dura: 600, name: '곰발톱 검', lv: 20, atk: 12 },
-  bow: { dura: 600, name: '곰발톱 활', lv: 20, atk: 12 },
-  staff: { dura: 600, name: '곰발톱 지팡이', lv: 20, atk: 12 },
-  dagger: { dura: 600, name: '곰발톱 단검', lv: 20, atk: 12 },
+  woodSword: { dura: 800, name: '곰발톱 검', lv: 20, atk: 12 },
+  bow: { dura: 800, name: '곰발톱 활', lv: 20, atk: 12 },
+  staff: { dura: 800, name: '곰발톱 지팡이', lv: 20, atk: 12 },
+  dagger: { dura: 800, name: '곰발톱 단검', lv: 20, atk: 12 },
 };
 // 무기가 더해 주는 공격력: 돌 > 나무(0). 스텟 공격력에 더한 뒤 무기 배수(WEAPON_MULT)를 곱한다
 // 2차 무기는 JOB2[…].atk (돌로 바꾸지 않는다)

@@ -1093,9 +1093,13 @@ const STONE_PARTS = {
   staff: { stone: ['끝마개'], edge: [] },
   bow: { stone: ['화살촉'], edge: [] },
 };
-const STONE_COLOR = { stone: '#7d8288', edge: '#a3a8ad' }; // 너무 밝으면 쇠처럼 보인다
+const STONE_COLOR_TOOL = { stone: '#7d8288', edge: '#a3a8ad' }; // 너무 밝으면 쇠처럼 보인다
+// 곰 무기 (2026-12-15 돌 무기 → 곰 방어구와 맞춤): 모양은 돌 무기 그대로, stone 자리는 곰털 갈색 · edge 자리는 곰발톱 상아색
+const BEAR_COLOR = { stone: '#6b4630', edge: '#e6d6b4' };
+const BEAR_WEAPONS = new Set(['woodSword', 'dagger', 'staff', 'bow']);
 function toStone(root, id) {
   const { stone, edge } = STONE_PARTS[id];
+  const STONE_COLOR = BEAR_WEAPONS.has(id) ? BEAR_COLOR : STONE_COLOR_TOOL;
   root.traverse((m) => {
     if (!m.isMesh) return;
     const k = stone.includes(m.name) ? 'stone' : edge.includes(m.name) ? 'edge' : null;
@@ -1108,14 +1112,14 @@ function toStone(root, id) {
   const g = root.children[0];
   // 무기에는 묶어 단 돌 장식: 활은 위아래 끝, 지팡이는 끝마개 아래, 검·단검은 코등이 옆
   const gem = (r, at) => part(new THREE.IcosahedronGeometry(r, 0), mat(STONE_COLOR.stone, { roughness: 0.9 }), g, '돌장식', at);
-  if (id === 'bow') stoneBow(g);
-  if (id === 'staff') stoneStaff(g);
+  if (id === 'bow') stoneBow(g, STONE_COLOR);
+  if (id === 'staff') stoneStaff(g, STONE_COLOR);
   if (id === 'woodSword') { gem(0.009, [0.026, 0.045, 0]); gem(0.009, [-0.026, 0.045, 0]); }
   if (id === 'dagger') { gem(0.008, [0, -0.043, 0.034]); gem(0.008, [0, -0.043, -0.034]); }
   return root;
 }
 // 돌촉 활: 활 두 끝에 뾰족하게 깎은 돌 끝(끈으로 묶음) + 줌통 위아래에 덧댄 납작한 돌판 (화살촉은 위 STONE_PARTS 로 돌)
-function stoneBow(g) {
+function stoneBow(g, STONE_COLOR) {
   const { top, bottom } = g.userData.bow;
   const ctrl = V(0, 0, 0.06); // 활대 곡선의 가운데 조절점 (bow 와 같게)
   for (const end of [top, bottom]) {
@@ -1142,7 +1146,7 @@ function stoneBow(g) {
 }
 // 돌 지팡이: 끝으로 갈수록 가늘어지는 완드 대신 고른 굵기의 나무 막대를 스틱으로 쓰고, 그 끝에 돌 장식을 단다
 // (돌 받침 컵에 길쭉한 팔면체 돌을 꽂고 받침 밑을 끈으로 감음). 끝의 돌은 끝마개라서 마법을 쓸 때 빛나며 돌아간다 (아래 staff 갱신)
-function stoneStaff(g) {
+function stoneStaff(g, STONE_COLOR) {
   const stick = g.getObjectByName('지팡이대');
   const R = 0.0078, BOTTOM = -0.04, TOP = WAND_TOP - 0.018; // 막대: 밑동부터 돌 받침 밑까지
   stick.geometry.dispose();

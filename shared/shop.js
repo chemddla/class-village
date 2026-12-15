@@ -57,7 +57,7 @@ export const GOOD_BY_ID = Object.fromEntries(GOODS.map((g) => [g.id, g]));
 // 작업대에서 만드는 것: 재료는 shared/ages.js 의 묶음 ('목재' = 흔한 목재 아무거나, '참나무 목재' = 참나무만). 도끼·곡괭이는 처음 흔든 나무가 무엇이든 만들게 아무 목재
 // job: 이 직업으로 전직(Lv10)해야 만들 수 있는 무기 (없으면 누구나)
 // price: 상점이 Lv1 로 선 뒤(팔아서 돈을 벌 수 있게 된 뒤)부터 만들 때 함께 내는 돈 (C, makePrice). 처음부터 만드는 도끼·곡괭이는 늘 공짜
-// lv: 작업장 건물 레벨이 이만큼 되어야 만든다 (작업대는 작업장 Lv1 부터 있다). Lv1 도끼·곡괭이·몽둥이·직업 무기·화살 (2026-12-14: 공사가 늦은 반도 Lv10 에 전직할 수 있게 Lv3 → Lv1) · Lv2 삽 · Lv3 잠자리채 · Lv4 낚싯대 · Lv5 돌 무기
+// lv: 작업장 건물 레벨이 이만큼 되어야 만든다 (작업대는 작업장 Lv1 부터 있다). Lv1 도끼·곡괭이·몽둥이·직업 무기·화살 (2026-12-14: 공사가 늦은 반도 Lv10 에 전직할 수 있게 Lv3 → Lv1) · Lv2 삽 · Lv3 잠자리채·곰 무기 (2026-12-15 Lv5 → Lv3) · Lv4 낚싯대 · Lv5 큰 배낭
 export const RECIPES = [
   { id: 'club', tool: 'club', name: '나무 몽둥이', lv: 1, price: 30, cost: { oak: 4, graystone: 2 }, note: '누구나 쓸 수 있는 무기예요. 손에 들고 Z를 눌러 몬스터를 때려요' },
   { id: 'axe', tool: 'axe', name: '나무 도끼', lv: 1, cost: { wood: 3 }, note: '나무를 찍으면 목재와 원목이 나와요. 재료 목재는 나무를 X로 흔들면 떨어져요' },
@@ -77,15 +77,15 @@ export const RECIPES = [
   { id: 'bolts', item: 'bolts', n: 10, needs: 'crossbow', name: '석궁 볼트 10개', lv: 3, price: 30, cost: { foak: 2 }, note: '참나무 석궁으로 쏘는 짧고 굵은 볼트예요. 볼트통에는 60개까지 들어가요' },
   { id: 'arrows', item: 'arrows', n: 10, needs: 'bow', name: '화살 10개', lv: 1, price: 10, cost: { branch: 3, feather: 1 }, note: '나무 활로 쏘는 화살이에요. 화살통에는 30개까지 들어가요' },
   { id: 'dagger', tool: 'dagger', name: '단검', lv: 1, price: 150, cost: { birch: 8, flint: 6, redstone: 4, lead: 8 }, job: 'thief', note: '만들면 도적이 돼요. 부싯돌은 들판의 푸른 바위에서 캐요. 연필심 조각은 몽당연필이 떨어뜨려요' },
-  // 돌 도구·돌 무기 (up: 돌로 바꾸는 종류, shared/world.js STONE_UP): 나무 것보다 한 단계 좋다. 학생 레벨 Lv10 에 돌 생활 도구, Lv15 에 제 직업의 돌 무기
+  // 돌 도구·돌 무기 (up: 돌로 바꾸는 종류, shared/world.js STONE_UP): 나무 것보다 한 단계 좋다. 학생 레벨 Lv10 에 돌 생활 도구, Lv20 에 제 직업의 곰 무기 (작업장 Lv3, 애기곰 털·발톱으로 · 곰 방어구와 같은 등급)
   // 돌 생활 도구는 나무 것이 없어도 바로 만든다 (만들면 그 도구를 갖게 된다). 돌 무기는 그 직업만 (forJob)
   { id: 'stoneAxe', up: 'axe', name: '돌 도끼', lv: 1, price: 100, cost: { oak: 6, darkstone: 8, flint: 4, fluff: 3 }, note: '나무 도끼보다 튼튼하고(100번), 좋은 목재가 더 잘 나와요. 부싯돌은 들판의 푸른 바위에서 캐요' },
   { id: 'stonePickaxe', up: 'pickaxe', name: '돌 곡괭이', lv: 1, price: 100, cost: { pine: 6, graystone: 8, flint: 4, fluff: 3 }, note: '나무 곡괭이보다 튼튼하고(100번), 반짝이는 돌이 두 배 잘 나와요' },
   { id: 'stoneShovel', up: 'shovel', name: '돌 삽', lv: 2, price: 100, cost: { birch: 6, redstone: 8, flint: 3, fluff: 3 }, note: '나무 삽보다 튼튼해요(100번). 밑동을 파면 좋은 목재가 더 잘 나와요' },
-  { id: 'stoneSword', up: 'woodSword', forJob: 'warrior', name: '돌검', lv: 5, price: 400, cost: { hardwood: 6, flint: 15, darkstone: 10, eraser: 10 }, note: '목검 날에 갈아 낸 돌을 붙였어요. 공격력이 +9 올라요' },
-  { id: 'stoneBow', up: 'bow', forJob: 'archer', name: '돌촉 활', lv: 5, price: 400, cost: { maple: 10, flint: 12, graystone: 8, feather: 10 }, note: '활 끝에 돌을 묶고 돌 화살촉을 써요. 공격력이 +9 올라요' },
-  { id: 'stoneStaff', up: 'staff', forJob: 'mage', name: '돌 지팡이', lv: 5, price: 400, cost: { peachwood: 8, shinystone: 6, flint: 8, crayon: 10 }, note: '지팡이 끝에 돌을 달았어요. 공격력이 +9 올라요' },
-  { id: 'stoneDagger', up: 'dagger', forJob: 'thief', name: '돌 단검', lv: 5, price: 400, cost: { birch: 8, flint: 15, redstone: 8, lead: 10 }, note: '단검 날에 갈아 낸 돌을 붙였어요. 공격력이 +9 올라요' },
+  { id: 'stoneSword', up: 'woodSword', forJob: 'warrior', name: '곰발톱 검', lv: 3, price: 400, cost: { hardwood: 6, bearclaw: 2, bearfur: 4, eraser: 10 }, note: '목검 날에 애기곰의 발톱을 박고 곰털로 감았어요. 공격력이 +12 올라요' },
+  { id: 'stoneBow', up: 'bow', forJob: 'archer', name: '곰발톱 활', lv: 3, price: 400, cost: { maple: 10, bearclaw: 2, bearfur: 4, feather: 10 }, note: '활 끝에 곰발톱을 묶고 곰발톱 화살촉을 써요. 공격력이 +12 올라요' },
+  { id: 'stoneStaff', up: 'staff', forJob: 'mage', name: '곰발톱 지팡이', lv: 3, price: 400, cost: { peachwood: 8, bearclaw: 2, bearfur: 4, crayon: 10 }, note: '지팡이 끝을 곰발톱으로 감싸고 곰털로 묶었어요. 공격력이 +12 올라요' },
+  { id: 'stoneDagger', up: 'dagger', forJob: 'thief', name: '곰발톱 단검', lv: 3, price: 400, cost: { birch: 8, bearclaw: 2, bearfur: 4, lead: 10 }, note: '단검 날에 애기곰의 발톱을 박았어요. 공격력이 +12 올라요' },
   // 2차 전직 무기 = 2차 전직 퀘스트 3단계 (j2: 그 갈래. JOB2[j2].tool 을 만든다): 그 갈래의 1·2단계를 마쳐야 만들고, 만들면 그 2차 직업이 정해진다 (server/shop.js make → job2Finish)
   // 재료는 깊은 숲·안개 늪 것을 섞는다: 2단계에서 잡는 두 몬스터(숲 하나·늪 하나)의 부산물이 들고, 2단계를 하며 대부분 모인다 (부산물 20%: 35~40마리에 7~8개)
   // 작업장 레벨 조건은 두지 않는다 (lv 1: 반 공사가 늦어도 기다리지 않게). 2차 직업이 된 뒤 무기가 다 닳아 부서지면 같은 제작법으로 다시 만든다

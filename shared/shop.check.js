@@ -23,9 +23,9 @@ assert.equal(cannotMake(RECIPE_BY_ID.bag6, bear), '');
 assert.match(cannotMake(RECIPE_BY_ID.bag6, { ...bear, lv: 11 }), /Lv12가/);
 assert.match(cannotMake(RECIPE_BY_ID.bag7, bear), /가방 Lv6/);
 assert.equal(cannotMake(RECIPE_BY_ID.bag7, { ...bear, bl: 6 }), '');
-// 무기 공격력은 더하기: 나무 0 · 돌 +9
+// 무기 공격력은 더하기: 나무 0 · 돌 +12
 assert.equal(weaponAtk('woodSword'), 0);
-assert.equal(weaponAtk('woodSword', ['woodSword']), 9);
+assert.equal(weaponAtk('woodSword', ['woodSword']), 12);
 assert.equal(weaponAtk('axe', ['axe']), 0); // 돌 생활 도구는 공격력이 없다
 console.log('shop.check ok');
 

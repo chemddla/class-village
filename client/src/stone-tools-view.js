@@ -47,7 +47,7 @@ KINDS.forEach((id, i) => {
 });
 const lv = (y, text) => { const d = document.createElement('div'); d.className = 'row'; d.textContent = text; document.body.appendChild(d); labels.push({ el: d, at: new THREE.Vector3(-(KINDS.length / 2) * GAP - 0.05, y, 0), left: true }); };
 lv(0.32, '나무');
-lv(-0.32, '돌 (도구 Lv10 · 무기 Lv15)');
+lv(-0.32, '돌 (도구 Lv10 · 곰 무기 Lv20)');
 
 function resize() {
   renderer.setSize(innerWidth, innerHeight, false);

@@ -149,7 +149,7 @@ export function renderMakePanel(el, { bag, own, lv, job, pick = '', j2 = '', jq 
   const tips = [
     !job && `<b>직업 무기</b>: Lv ${JOB_LEVEL}에 J 퀘스트 창에서 직업을 고르면 나타나요.`,
     lv < STONE_UP.axe.lv && `<b>돌 생활 도구</b>: Lv ${STONE_UP.axe.lv}부터`,
-    lv < STONE_UP.woodSword.lv && `<b>돌 무기</b>: 전직한 뒤 Lv ${STONE_UP.woodSword.lv}부터`,
+    lv < STONE_UP.woodSword.lv && `<b>곰 무기</b>: 전직한 뒤 Lv ${STONE_UP.woodSword.lv}부터`,
     bl < 6 && `<b>곰털 배낭</b>: Lv ${RECIPES.find((x) => x.bag === 6).minLv}부터 (애기곰의 털 · 던전 쉬움부터)`,
     bl < 7 && `<b>곰발톱 탐험 배낭</b>: Lv ${RECIPES.find((x) => x.bag === 7).minLv}부터 (애기곰의 발톱 · 어려움부터)`,
   ].filter(Boolean);
@@ -194,7 +194,7 @@ const bagStep = (bag, icon, tip) => { const r = RECIPES.find((x) => x.bag === ba
 // 방어구 단계: 그 등급(또는 더 높은 등급) 방어구를 입었나. set 이면 세 부위 모두 · 아니면 하나라도
 // 재료를 모으는 데 시간이 걸리니 '나중에 할래요'로 넘길 수 있다 (작업장이 덜 지어졌으면 저절로 넘어간다)
 const ARMOR_ORDER = Object.keys(ARMOR_TIERS);
-const armorStep = (tier, icon, set, tip) => {
+const armorStep = (tier, icon, set, tip, ack = `armorAck_${tier}`) => { // ack: 같은 등급의 하나·세트 단계를 따로 넘기게
   const t = ARMOR_TIERS[tier];
   const names = ARMORS.filter((a) => a.tier === tier).map((a) => a.name).join(' · ');
   const atLeast = (id) => ARMOR_ORDER.indexOf(ARMOR_BY_ID[id].tier) >= ARMOR_ORDER.indexOf(tier);
@@ -202,7 +202,7 @@ const armorStep = (tier, icon, set, tip) => {
     text: `작업대에서 <b>${t.name} 방어구</b>(Lv ${t.minLv}부터)를 ${set ? '<b>세 부위 모두</b>' : '<b>하나</b>'} 만들어 입어요. 만들면 바로 입어요.<br>${names}<br>${tip}`
       + (set ? `<br>세 부위를 모두 입으면 세트 효과: ${armorText(t.set)}` : ''),
     done: (c) => (set ? Object.keys(ARMOR_SLOTS).every((sl) => c.worn.some((id) => ARMOR_BY_ID[id].slot === sl && atLeast(id))) : c.worn.some(atLeast)), blocked: needSmith(ARMORS.find((a) => a.tier === tier).id),
-    ack: `armorAck_${tier}`, ackText: '나중에 할래요' };
+    ack, ackText: '나중에 할래요' };
 };
 const CLUB_PRICE = RECIPES.find((r) => r.id === 'club').price;
 const eulOf = (name) => { const c = name.charCodeAt(name.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 ? '을' : '를'; }; // 받침 있으면 을, 없으면 를 (늑대 우두머리를)
@@ -298,10 +298,8 @@ export const MAIN = [
     dgStep(0, 1, `<b>애기곰의 털</b>이 나와요. 혼자 힘들면 파티 친구와 함께 가요!`),
     bagStep(6, '🧸', '<b>애기곰의 털</b>은 들판 던전의 애기곰을 쓰러뜨려 얻어요.'),
   ] },
-  { icon: '🗡️', title: '단단한 무기', intro: '돌로 무기를 바꾸고 더 센 곰에 도전해요.', steps: [
-    { icon: '🗡️', title: '돌 무기 만들기', go: 'workbench',
-      text: `Lv ${STONE_UP.woodSword.lv}부터 작업대에서 내 직업의 <b>돌 무기</b>를 만들 수 있어요. 공격력이 <b>+${STONE_UP.woodSword.atk}</b> 올라요!`,
-      done: (c) => !c.job || c.up.includes(JOBS[c.job].weapon), blocked: needSmith('stoneSword') },
+  { icon: '🐻', title: '단단한 몸', intro: '곰털 방어구를 입고 더 센 곰에 도전해요.', steps: [
+    armorStep('bear', '🧸', false, '곰털 모자·갑옷은 <b>애기곰의 털</b>로 만들어요. 털은 들판 던전 모든 단계에서 나와요.', 'armorAck_bearOne'),
     // 넘기지 못한다: 7장 곰발톱 배낭의 발톱이 어려움부터 나온다
     dgStep(0, 2, '<b>애기곰의 발톱</b>이 나와요. 혼자는 힘드니 파티 친구와 함께 가요!'),
   ] },
@@ -309,7 +307,10 @@ export const MAIN = [
     bagStep(7, '🐾', '<b>애기곰의 발톱</b>이 들어가요.'),
     armorStep('bear', '🐻', true, '<b>애기곰의 털</b>은 들판 던전 모든 단계, <b>발톱</b>은 어려움부터 나와요.'),
   ] },
-  { icon: '👑', title: '들판의 왕', intro: '들판에서 가장 센 적과, 깊은 숲으로 가는 문이 기다려요.', steps: [
+  { icon: '👑', title: '들판의 왕', intro: '곰 무기로 바꾸고, 들판에서 가장 센 적과 깊은 숲으로 가는 문에 도전해요.', steps: [
+    { icon: '🐾', title: '곰 무기 만들기', go: 'workbench',
+      text: `Lv ${STONE_UP.woodSword.lv}부터 작업대에서 내 직업의 <b>곰 무기</b>를 만들 수 있어요. 공격력이 <b>+${STONE_UP.woodSword.atk}</b> 올라요!<br>재료 <b>애기곰의 털·발톱</b>은 들판 던전에서 나와요 (발톱은 어려움부터).`,
+      done: (c) => !c.job || c.up.includes(JOBS[c.job].weapon), blocked: needSmith('stoneSword') },
     { ...bossStep({ id: 'b0', kind: FIELD_BOSS.kind, lv: FIELD_BOSS.lv }, '들판 <b>북서쪽 맨 끝 구석</b>', '필통을 와르르 쏟아 졸개를 불러내니 조심해요!'), go: 'boss' },
     // 넘기지 못한다: 깨야 깊은 숲·안개 늪이 열려 9장부터 할 수 있다
     dgStep(0, 3, '깨면 <b>깊은 숲</b>과 <b>안개 늪</b>으로 가는 포탈이 열려요! 혼자는 아주 힘드니 꼭 파티 친구와 함께 가요.'),
