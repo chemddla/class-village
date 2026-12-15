@@ -143,11 +143,14 @@ export function houseSolid(x, z, homes, r = 0.3) {
 const ROOM_GAP = 20;
 export const inRooms = (x, z) => z < ROOMS_Z && !inArena(x, z); // 활쏘기 대결장은 집 방이 아니다
 export const roomOrigin = (lot) => [(((lot - 1) % 6) - 2.5) * ROOM_GAP, -200 - Math.floor((lot - 1) / 6) * ROOM_GAP];
-// 이 자리가 몇 번 집 안인지 (0 = 집 안이 아님 · SALON_LOT = 미용실 안 · CLOTHES_LOT = 옷가게 안)
+// 이 자리가 몇 번 집 안인지 (0 = 집 안이 아님 · SALON_LOT = 미용실 안 · CLOTHES_LOT = 옷가게 안 · SMITHY_LOT = 작업장 안 · HALL_LOT = 마을회관 안 · SHOP_LOT = 상점 안)
 export function roomAt(x, z) {
   if (!inRooms(x, z)) return 0;
   if (Math.abs(x - SALON_ROOM.x) < 10 && Math.abs(z - SALON_ROOM.z) < 10) return SALON_LOT;
   if (Math.abs(x - CLOTHES_ROOM.x) < 12 && Math.abs(z - CLOTHES_ROOM.z) < 10) return CLOTHES_LOT;
+  if (Math.abs(x - SMITHY_ROOM.x) < 12 && Math.abs(z - SMITHY_ROOM.z) < 10) return SMITHY_LOT;
+  if (Math.abs(x - HALL_ROOM.x) < 12 && Math.abs(z - HALL_ROOM.z) < 10) return HALL_LOT;
+  if (Math.abs(x - SHOP_ROOM.x) < 12 && Math.abs(z - SHOP_ROOM.z) < 10) return SHOP_LOT;
   const col = Math.round(x / ROOM_GAP + 2.5);
   const row = Math.round((-200 - z) / ROOM_GAP);
   return col >= 0 && col < 6 && row >= 0 && row < 5 ? row * 6 + col + 1 : 0;
@@ -208,10 +211,95 @@ export function clothesBlocked(x, z, r = 0.3) {
   if (accShopNear(x, z, r)) return true; // 소품샵 진열대
   return Math.abs(x - FITTING.x0) < 0.06 + r && z < FITTING.z1 - 0.05; // 피팅룸 왼쪽 칸막이
 }
-// 들어가는 가게 (미용실·옷가게): 마을 터 id → 방 번호 · 안 문 앞 · 바깥 문 앞 · 막힌 곳
+// ── 작업장 안 ── 옷가게 옆 (마을 PLOTS 의 smithy 가 Lv1 로 서면 들어간다). 앞(문 쪽)이 +z
+// 나무 공방: 뒤 벽 가운데 큰 장인 작업대 (바깥 작업대와 같은 만들기 창) · 왼쪽 뒤 돌 화덕과 모루 · 오른쪽 벽 목재 선반 · 톱질 받침 · 물통
+export const SMITHY_LOT = 97;
+export const SMITHY_ROOM = { x: 60, z: -310, w: 9, d: 7 };
+export const SMITHY_BENCH = { x: 60, z: -312.55, w: 2.4, d: 0.9, name: '장인 작업대' };
+// 막힌 네모 [가운데 x, z, 폭, 깊이]
+export const SMITHY_SOLIDS = [
+  [SMITHY_BENCH.x, SMITHY_BENCH.z, SMITHY_BENCH.w, SMITHY_BENCH.d],
+  [56.45, -312.75, 1.5, 1.3], // 왼쪽 뒤 돌 화덕
+  [57.4, -310.5, 0.6, 0.6], // 그루터기 위 모루
+  [64.05, -311.8, 0.8, 2.8], // 오른쪽 벽 목재 선반
+  [62.9, -308.9, 1.3, 0.5], // 톱질 받침
+  [56.05, -307.35, 0.6, 0.6], // 물통
+];
+export const SMITHY_IN = [SMITHY_ROOM.x, SMITHY_ROOM.z + SMITHY_ROOM.d / 2 - 0.5];
+export const SMITHY_OUT = doorOut('smithy');
+export function smithyBlocked(x, z, r = 0.3) {
+  const R = SMITHY_ROOM;
+  if (Math.abs(x - R.x) > R.w / 2 - r - 0.1 || Math.abs(z - R.z) > R.d / 2 - r - 0.1) return true;
+  return SMITHY_SOLIDS.some(([sx, sz, w, d]) => Math.abs(x - sx) < w / 2 + r && Math.abs(z - sz) < d / 2 + r);
+}
+// ── 마을회관 안 ── 미용실 서쪽 (마을 PLOTS 의 townhall 이 Lv1 로 서면 들어간다). 앞(문 쪽)이 +z
+// 동네 주민센터: 뒤쪽 긴 민원 창구 셋 (창구 뒤 HALL_DESKS 는 나중에 마을 일을 맡을 사람이 설 자리) · 가운데 기다리는 의자 · 오른쪽 앞 소파 쉼터 · 게시판 · 번호표 기계
+export const HALL_LOT = 96;
+export const HALL_ROOM = { x: -30, z: -310, w: 11, d: 8 };
+export const HALL_COUNTER = { x: -30, z: -312, w: 7, d: 0.7 }; // 창구 (앞 높은 판)
+export const HALL_DESKS = [[-32.3, -313.1], [-30, -313.1], [-27.7, -313.1]]; // 창구 셋 뒤 (창구 1 · 2 · 3)
+export const HALL_SOLIDS = [
+  [HALL_COUNTER.x, HALL_COUNTER.z, HALL_COUNTER.w + 0.1, HALL_COUNTER.d + 0.1], // 창구
+  [-30, -313.2, 11, 1.6], // 창구 뒤 (벽 끝까지 막아 돌아 들어갈 수 없다 · 정수기·뒤 화분도 여기)
+  [-32.1, -309.5, 3.0, 0.6], // 기다리는 의자 줄
+  [-25.35, -309.4, 0.8, 2.0], // 소파
+  [-27.2, -309.4, 0.7, 0.7], // 둥근 탁자 (소파 앞을 지나다닐 틈을 둔다)
+  [-35.0, -311.0, 0.5, 0.4], // 번호표 기계
+  [-35.05, -306.45, 0.5, 0.5], [-24.95, -306.45, 0.5, 0.5], // 앞 구석 화분
+];
+// 앉는 자리 [x, z, 보는 방향]: 기다리는 의자 다섯 (창구 -z 를 봄) · 소파 둘 (-x 를 봄). X 를 누르거나 그쪽으로 방향키를 꾹 밀면 앉는다
+export const HALL_SEATS = [...[0, 1, 2, 3, 4].map((i) => [-33.3 + i * 0.6, -309.5, Math.PI]), [-25.4, -309.9, -Math.PI / 2], [-25.4, -308.9, -Math.PI / 2]];
+export const HALL_SIT = 0.9; // 자리 가운데에서 이만큼(m) 안이면 X 로 앉을 수 있다
+// 앞(보는 쪽)에서 reach 안의 가장 가까운 자리 번호 (없으면 -1) · taken: 친구가 앉은 자리 번호
+export function hallSeatNear(x, z, reach = HALL_SIT, taken = new Set(), front = true) {
+  let best = -1, bd = reach;
+  HALL_SEATS.forEach(([sx, sz, rot], i) => {
+    const d = Math.hypot(x - sx, z - sz);
+    if (taken.has(i) || d >= bd || (front && (x - sx) * Math.sin(rot) + (z - sz) * Math.cos(rot) < 0)) return;
+    bd = d; best = i;
+  });
+  return best;
+}
+// 일어나면 서는 자리 (자리 앞 0.75m)
+export const hallSeatOut = (i) => { const [sx, sz, rot] = HALL_SEATS[i]; return [sx + Math.sin(rot) * 0.75, sz + Math.cos(rot) * 0.75]; };
+export const HALL_IN = [HALL_ROOM.x, HALL_ROOM.z + HALL_ROOM.d / 2 - 0.5];
+export const HALL_OUT = doorOut('townhall');
+export function hallBlocked(x, z, r = 0.3) {
+  const R = HALL_ROOM;
+  if (Math.abs(x - R.x) > R.w / 2 - r - 0.1 || Math.abs(z - R.z) > R.d / 2 - r - 0.1) return true;
+  return HALL_SOLIDS.some(([sx, sz, w, d]) => Math.abs(x - sx) < w / 2 + r && Math.abs(z - sz) < d / 2 + r);
+}
+// ── 상점 안 ── 마을회관 서쪽 (상점이 Lv1 로 서면 앞문으로 들어간다. 사고파는 계산대는 안에만 있다). 앞(문 쪽)이 +z
+// 아늑한 마을 잡화점: 뒤 벽 선반 (곤충 병·화석·버섯) · 왼쪽 벽 층층 꽃 양동이 · 가운데 과일 탁자·꽃씨 진열대·버섯 통 · 오른쪽 뒤 생선 상자
+// 오른쪽 앞 무인 계산대 (X 로 상점 창). 계산대 뒤는 나중에 상점 사람(NPC)이 설 자리
+export const SHOP_LOT = 95;
+export const SHOP_ROOM = { x: -60, z: -310, w: 11, d: 8 };
+export const SHOP_IN_COUNTER = { x: -56.6, z: -308.4, w: 0.7, d: 2.2, name: '무인 계산대' }; // 손님은 왼쪽(-x)에서 쓴다
+export const SHOP_SOLIDS = [
+  [-61, -313.6, 7.2, 0.8], // 뒤 벽 선반장
+  [-55.4, -313.4, 1.2, 0.7], // 생선 상자
+  [-64.9, -310.5, 1.0, 4.1], // 왼쪽 벽 층층 꽃 진열대
+  [-62.0, -310.2, 1.3, 2.3], // 과일 탁자
+  [-59.2, -310.8, 0.75, 1.45], [-59.2, -309.2, 0.6, 0.6], // 꽃씨 진열대 · 버섯 통
+  [SHOP_IN_COUNTER.x, SHOP_IN_COUNTER.z, SHOP_IN_COUNTER.w + 0.1, SHOP_IN_COUNTER.d + 0.1], // 계산대
+  [-55.4, -308.4, 1.8, 2.6], // 계산대 뒤 (오른쪽 벽까지 막는다)
+  [-63.6, -306.6, 0.5, 0.5], [-65.0, -306.5, 0.5, 0.5], // 장바구니 · 앞 구석 화분
+];
+export const SHOP_IN = [SHOP_ROOM.x, SHOP_ROOM.z + SHOP_ROOM.d / 2 - 0.5];
+export const SHOP_OUT = doorOut('shop'); // 바깥 문 앞 (가운데 앞문)
+export function shopBlocked(x, z, r = 0.3) {
+  const R = SHOP_ROOM;
+  if (Math.abs(x - R.x) > R.w / 2 - r - 0.1 || Math.abs(z - R.z) > R.d / 2 - r - 0.1) return true;
+  return SHOP_SOLIDS.some(([sx, sz, w, d]) => Math.abs(x - sx) < w / 2 + r && Math.abs(z - sz) < d / 2 + r);
+}
+// 들어가는 가게 (미용실·옷가게·작업장·마을회관·상점): 마을 터 id → 방 번호 · 안 문 앞 · 바깥 문 앞 · 막힌 곳
+// reach: 바깥 문 앞에서 '들어가기'가 뜨는 거리 (m, 없으면 2.4). 작업장은 문 옆에 작업대·표지판이 있어 짧게
 export const VISITS = {
   salon: { lot: SALON_LOT, in: SALON_IN, out: SALON_OUT, blocked: salonBlocked, name: '미용실' },
   clothes: { lot: CLOTHES_LOT, in: CLOTHES_IN, out: CLOTHES_OUT, blocked: clothesBlocked, name: '옷가게' },
+  smithy: { lot: SMITHY_LOT, in: SMITHY_IN, out: SMITHY_OUT, blocked: smithyBlocked, name: '작업장', reach: 1.3 },
+  townhall: { lot: HALL_LOT, in: HALL_IN, out: HALL_OUT, blocked: hallBlocked, name: '마을회관', reach: 1.3 },
+  shop: { lot: SHOP_LOT, in: SHOP_IN, out: SHOP_OUT, blocked: shopBlocked, name: '상점', reach: 1.8 },
 };
 // 집 안에서 이 가구(종류 id, 나무는 아무거나: 'wardrobe' → 'wardrobe_oak' 등) 가까이 있나 (가구가 차지한 칸 가운데 하나에서 reach 안): 옷장 열기
 export function nearFurn(lot, h, id, x, z, reach = 1.2) {
