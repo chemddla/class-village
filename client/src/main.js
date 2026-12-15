@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Client, getStateCallbacks } from 'colyseus.js';
 import {
   ANIM, COLORS, TOOLS, STONE_UP, ZAP_UP, weaponAtk, mergeLook, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
-  ARROW, BOLTS, DOG_NAME, dogCoat, dogOn, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, dgGateOf, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, PLAZA_BIRDS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FOREST_FRUIT, FRUIT_NAMES, FRUIT_HEAL, fruitHealText, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, mainXp, MAIN_STEPS, statsOf, abilitiesOf, defCut, resistCut, RESIST_MAX, elemAtkMult, ELEM_ATK_MAX, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, swingAs, JOB2_TOOL, JOB2_SKILLS, bowSpec, farMult, STATUS, burnRoll, fireRes, freezeRoll, iceRes, shockRoll, elecRes, ZAP,
+  ARROW, BOLTS, DOG_NAME, dogCoat, dogOn, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, dgGateOf, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, PLAZA_BIRDS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FOREST_FRUIT, FRUIT_NAMES, FRUIT_HEAL, fruitHealText, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, mainXp, MAIN_STEPS, statsOf, abilitiesOf, defCut, resistCut, RESIST_MAX, elemAtkMult, ELEM_ATK_MAX, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS, weaponStat, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, swingAs, JOB2_TOOL, JOB2_SKILLS, bowSpec, farMult, STATUS, burnRoll, fireRes, freezeRoll, iceRes, shockRoll, elecRes, ZAP,
   SKILLS, SKILL_TYPES, SKILL_QUESTS, PASSIVE_LV, passiveId, passiveIds, skillOf, strikeQuest, inStrike, inWhirl, inGale, knowsSkill as knowsSkillOf, ACTIVE_QUEST, activeStep, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, MUSHROOMS, MUSH_BY_ID, flowerSpotItem, PICK_FLOWER_REACH, FLOWERS_GONE, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
   BUILT_HOOK, BRIDGE, RIVER_HALF_WIDTH, riverCenterZ, GIFT_TIERS, giftTier, giftHall, PLOTS, FURN_BENCH, PHARM_BENCH, HOUSE_LOTS, HOUSE_LOT, FIELD, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
   TELEPORT, canTeleport, PLAYER_STATUS,
@@ -836,7 +836,7 @@ function rollHit(mine = false, mon = null, crit = 0, critDmg = 0) { // crit: 더
   return r < miss ? 0 : r < miss + a.crit + (mine ? crit : 0) ? a.critMult + (mine ? critDmg : 0) : 1;
 }
 // 몬스터를 칠 때 한 대 공격력: 무기가 쓰는 스텟의 공격력 × 무기 배수(WEAPON_MULT). 남이 친 것은 기본값 × 무기 배수
-const atkOf = (mine, weapon) => (mine ? (ab.attack[WEAPON_STAT[weapon] ?? 'str'] + weaponAtk(weapon, myUp)) * ab.dmg : STAT.hit) * (WEAPON_MULT[weapon] ?? 1); // 돌 무기는 공격력을 더한다 (shared/world.js weaponAtk)
+const atkOf = (mine, weapon) => (mine ? (ab.attack[weaponStat(weapon, myJob)] + weaponAtk(weapon, myUp)) * ab.dmg : STAT.hit) * (WEAPON_MULT[weapon] ?? 1); // 돌 무기는 공격력을 더한다 (shared/world.js weaponAtk)
 // 피해 숫자: 공격 속성의 색 (ELEMENTS color, 무속성은 하얀색), 치명타(k > 1)면 그 속성의 더 진한 색(deep)에 '!' · 빗나가면 '빗나감'
 // dmg: 실제로 깎인 체력 (방어력까지 뺀 것) · em: 속성 배수 (elemMult) · el: 공격 속성
 // 글은 붙이지 않고 크기로만 알린다: 약점을 찌르면(2배) 크게, 상대가 강하면(반감) 작게. 치명타도 크게
@@ -1413,8 +1413,6 @@ function hitFx(char, action, n = 1) {
       // 나뭇조각은 맞은 자리에서 때린 사람 쪽으로 튀고, 잎은 위에서 팔랑팔랑
       burst('wood', 9, at(t.x - fx * t.r, t.z - fz * t.r, 0.6), { dir: [-fx, -fz] });
       burst('leaf', 7, at(t.x, t.z, 1.9 * t.s), { spread: Math.PI, power: 0.8 });
-    } else {
-      burst('stone', 4, at(hx, hz, 0.05), { spread: Math.PI, power: 0.6 });
     }
   } else if (action === 'mine') {
     // 곡괭이 끝이 바위에 박히는 순간: (내 캐릭터면) 서버에 알려 돌이 하나 바위 옆에 떨어진다. 바위가 흔들리고 돌 조각·불꽃이 튄다
@@ -3481,7 +3479,8 @@ function useSkill(id) {
   if (!knowsSkill(id)) { toast(SKILL_QUESTS[id] ? `${eun(s.name)} 아직 배우지 않았어요. 퀘스트(J)를 살펴봐요` : `${eun(s.name)} ${JOBS[s.job].name} Lv ${s.lv}이 되면 저절로 배워요`); return; }
   let anim = s.weapons[TOOLS[local.tool]];
   if (!anim) { // 그 스킬의 무기가 장비 창 무기 칸에 있으면 저절로 바꿔 든다 (무기 바꾸기 키가 없다)
-    const t = quick.find((v, i) => slotItem(i) === v && wieldable(v) && s.weapons[TOOLS[v]]);
+    const ok = (v, i) => slotItem(i) === v && wieldable(v) && s.weapons[TOOLS[v]];
+    const t = quick.find((v, i) => ok(v, i) && TOOLS[v] !== 'club') ?? quick.find(ok); // 직업 무기를 먼저, 없으면 몽둥이
     if (t) { equipTool(t); anim = s.weapons[TOOLS[local.tool]]; }
   }
   if (!anim) { toast(`${eun(s.name)} ${eul(weaponList(s))} 들어야 쓸 수 있어요`); return; }
@@ -4152,7 +4151,7 @@ function renderPeek() {
   const up = upList(p.up);
   const st = statsOf(lv, p.job);
   const a = abilitiesOf(st, lv, p.job, String(p.sk ?? '').split(',').filter((k) => SKILLS[k]), p.j2, arm);
-  const atk = (w) => ((a.attack[WEAPON_STAT[w] ?? 'str'] + weaponAtk(w, up)) * a.dmg * (WEAPON_MULT[w] ?? 1)).toFixed(1);
+  const atk = (w) => ((a.attack[weaponStat(w, p.job)] + weaponAtk(w, up)) * a.dmg * (WEAPON_MULT[w] ?? 1)).toFixed(1);
   const row = (k, v) => `<div class="info-row"><span>${k}</span><b>${v}</b></div>`;
   const pct = (v) => `${Math.round(v * 1000) / 10}%`;
   const tool = TOOLS[p.t] ?? 'none';

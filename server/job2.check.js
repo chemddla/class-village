@@ -132,7 +132,7 @@ assert.ok(K.shove > 1);
 for (const id of ['strike', 'whirl']) {
   const s1 = skillOf(id, 'warrior');
   const s2 = skillOf(id, 'warrior', 'knight');
-  assert.deepEqual(Object.keys(s2.weapons), ['woodSword'], `${id} 는 목검만`);
+  assert.deepEqual(Object.keys(s2.weapons).filter((k) => k !== 'club'), ['woodSword'], `${id} 는 목검만 (강타는 몽둥이도)`);
   assert.equal(s2.weapons.woodSword, s1.weapons.woodSword, `${id} 목검 모습은 그대로`);
   assert.equal(s2.power, SKILLS[id].power);
   assert.equal(s2.mp, s1.mp);
@@ -484,3 +484,14 @@ console.log('전격술사 검사 통과');
   assert.equal(job2Multi(gr, 2), 0); assert.equal(job2Multi(gr, 3), 0); assert.equal(gr.jn, 1);
 }
 console.log('2차 전직 숲·늪 퀘스트 세기 검사 통과');
+
+// 몽둥이: 전직해도 누구나 · 공격 스텟은 그 직업 주 스텟 · 직업 강타도 몽둥이로 쓴다
+{
+  const W = await import('../shared/world.js');
+  assert.equal(W.weaponStat('club', ''), 'str');
+  assert.equal(W.weaponStat('club', 'mage'), 'int');
+  assert.equal(W.weaponStat('bow', 'mage'), 'dex');
+  assert.equal(W.skillOf('strike', 'archer').weapons.club, W.ANIM.STRIKE_CLUB);
+  assert.ok(W.skillOf('strike', 'archer').weapons.bow);
+}
+console.log('job2.check: club ok');

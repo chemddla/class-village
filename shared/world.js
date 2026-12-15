@@ -290,6 +290,8 @@ export const swingAs = (tool) => WEAPON_BASE[tool] ?? tool;
 export const WEAPON_STAT = { club: 'str', woodSword: 'str', axe: 'str', bow: 'dex', staff: 'int', dagger: 'luk', knightSword: 'str' };
 // 무기마다 한 대 피해 배수: 빨리 휘두르는 무기는 낮게, 느린 무기는 높게 (초당 피해를 맞추려고)
 // 목표: 근접 직업 모험가의 100~110% · 궁수 80~90%(멀리서 안전) · 마법사 70~80%(멀리서 + 터지면 여럿)
+// 무기가 쓰는 공격 스텟: 몽둥이는 누구나 쓰므로 전직했으면 그 직업 주 스텟으로
+export const weaponStat = (weapon, job = '') => (weapon === 'club' && JOBS[job]?.main) || WEAPON_STAT[weapon] || 'str';
 export const WEAPON_MULT = { club: 1, woodSword: 1, axe: 1, bow: 1.1, staff: 1.45, dagger: 0.6, knightSword: 0.95 }; // 목검은 조금 빠르고 전사 부스텟 덕에 1로도 모험가보다 약간 셈 · 기사 검은 방패를 든 만큼 조금 약하게
 // 능력치: 스텟 → 실제로 쓰는 값. Lv1(모두 1)이면 지금까지 쓰던 기본값 그대로. 몬스터와 싸울 때만 쓰고, 학생끼리는 기본값
 // lv·job: 방어력 계산용 (없으면 Lv1 모험가) · sk: 배운 스킬 id 목록 (패시브 효과용)
@@ -646,7 +648,7 @@ export function skillOf(id, job, j2 = '') {
   const s = SKILLS[id];
   const j = id === 'strike' && job && STRIKE_JOBS[job];
   const w = j ? JOBS[job].weapon : null;
-  const out = j ? { ...s, name: j.name, icon: j.icon, desc: j.desc, mp: j.mp ?? s.mp, weapons: { [w]: s.weapons[w] } } : s;
+  const out = j ? { ...s, name: j.name, icon: j.icon, desc: j.desc, mp: j.mp ?? s.mp, weapons: { [w]: s.weapons[w], club: s.weapons.club } } : s; // 몽둥이는 누구나 들므로 몽둥이로도 쓴다
   const k = JOB2[j2]?.base === job ? JOB2_SKILLS[j2]?.[id] : null;
   return k ? { ...out, desc: `${out.desc}. ${JOB2[j2].name}: ${k.desc}`, weapons: { ...out.weapons, [JOB2[j2].tool]: k.anim } } : out;
 }

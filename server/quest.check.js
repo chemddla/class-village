@@ -56,7 +56,7 @@ wq.own = 'woodSword';
 checkQuest(wq);
 assert.equal(wq.sk, 'strike', '목검이 있으면 강베기를 배움');
 assert.equal(skillOf('strike', 'warrior').name, '강베기');
-assert.deepEqual(Object.keys(skillOf('strike', 'archer').weapons), ['bow'], '관통 화살은 활로만');
+assert.deepEqual(Object.keys(skillOf('strike', 'archer').weapons), ['bow', 'club'], '관통 화살은 활로 (몽둥이를 들면 몽둥이 강타)');
 assert.equal(skillOf('strike', 'mage').name, '명상');
 assert.equal(skillOf('strike', 'thief').name, '올려베기');
 assert.equal(skillOf('strike', '').name, '강타');
