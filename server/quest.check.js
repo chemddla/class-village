@@ -230,8 +230,13 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
   assert.equal(mqMigrate(10, MQ_VER), 10, '이미 새 판이면 그대로');
   for (let m = 0; m <= 27; m++) assert.ok(mqMigrate(m) >= m && mqMigrate(m) <= MAIN_STEPS.length);
   // 판 1 → 2: 8장 맨 앞(17)에 돌 무기 단계
-  assert.equal(mqMigrate(17, 1), 17, '7장을 막 끝냈으면 돌 무기 단계가 다음 차례');
-  assert.equal(mqMigrate(18, 1), 19, '필드보스를 깼으면 돌 무기 단계는 지나간 것으로');
+  // (판 3 에서 4장에 한 단계가 더 들어가 그 앞을 지난 값은 1 씩 더 밀린다)
+  assert.equal(mqMigrate(17, 1), 18, '7장을 막 끝냈으면 돌 무기 단계가 다음 차례');
+  assert.equal(mqMigrate(18, 1), 20, '필드보스를 깼으면 돌 무기 단계는 지나간 것으로');
   assert.equal(mqMigrate(32, 1), MAIN_STEPS.length);
+  // 판 2 → 3: 4장 돌 생활 도구 다음(9)에 제련소 강화 단계
+  assert.equal(mqMigrate(9, 2), 9, '돌 생활 도구를 막 했으면 강화 단계가 다음 차례');
+  assert.equal(mqMigrate(10, 2), 11, '가방 Lv5 로 넘어갔으면 강화 단계는 지나간 것으로');
+  assert.equal(mqMigrate(33, 2), MAIN_STEPS.length);
 }
 console.log('quest.check: ok');

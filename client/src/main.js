@@ -3323,7 +3323,7 @@ const cardQuest = () => (tutStep < TUT.length ? 'tut' : 'main');
 function tutCtx() {
   if (onForest) tutFlags.forest = true;
   if (onSwamp) tutFlags.swamp = true;
-  return { bag, money, bl: myBl, own: ownTools, up: myUp, dex, lv: levelOf(myXp).lv, job: myJob, j2: myJ2, dc: myDc, worn: myWorn, skills: mySkills, flags: tutFlags, shopLv: buildLevel(villageBuild, 'shop'), smithLv: buildLevel(villageBuild, 'smithy'), hallLv: buildLevel(villageBuild, 'townhall'), workLv: buildLevel(villageBuild, 'workshop'), storeLv: villageBuild?.store?.lv ?? 0, hasDoor: !!myLot && !!homeList.get(myLot) && hasDoor(homeList.get(myLot).home) };
+  return { bag, money, bl: myBl, own: ownTools, up: myUp, dex, lv: levelOf(myXp).lv, job: myJob, j2: myJ2, dc: myDc, worn: myWorn, skills: mySkills, flags: tutFlags, shopLv: buildLevel(villageBuild, 'shop'), smithLv: buildLevel(villageBuild, 'smithy'), hallLv: buildLevel(villageBuild, 'townhall'), workLv: buildLevel(villageBuild, 'workshop'), forgeLv: buildLevel(villageBuild, 'forge'), en: myEn, storeLv: villageBuild?.store?.lv ?? 0, hasDoor: !!myLot && !!homeList.get(myLot) && hasDoor(homeList.get(myLot).home) };
 }
 function renderTut() {
   if (!me || tutSaved < 0 || mqSaved < 0 || !villageBuild) return; // 마을 건물 상태가 오기 전에는 따지지 않는다: 건물 레벨이 0 으로 읽혀 '건물이 없으면 넘어간다' 단계가 새로 고칠 때마다 건너뛰어졌다
@@ -3973,6 +3973,7 @@ function guidePlace(key) {
   if (!key) return null;
   if (key.startsWith('sign:')) { const g = signOf(key.slice(5)); return g && { x: g.x + g.nx * 0.8, z: g.z + g.nz * 0.8 }; }
   if (key === 'workbench') return buildLevel(villageBuild, 'smithy') >= 1 ? { x: WORKBENCH.x, z: WORKBENCH.z + 0.8 } : guidePlace('sign:smithy');
+  if (key === 'forge') return buildLevel(villageBuild, 'forge') >= 1 ? { x: FORGE_BENCH.x, z: FORGE_BENCH.z + 0.8 } : guidePlace('sign:forge');
   if (key === 'counter') return { x: SHOP_COUNTER.x, z: SHOP_COUNTER.z };
   if (key === 'store') return { x: STORE.x, z: STORE.z + 1 };
   if (key === 'townBench') return { x: DECOR_BENCH.x, z: DECOR_BENCH.z + 0.8 };
@@ -6080,7 +6081,7 @@ function attach(r) {
       });
       $(p).listen('bl', (v) => { myBl = v ?? 0; renderInv(); renderShop(); renderTut(); });
       $(p).listen('ao', (v) => { myArmors = armorList(v); renderShop(); renderInv(); });
-      $(p).listen('en', (v) => { myEn = enhOf(v); me?.setEnh(myEn); calcAb(); stats.hp = Math.min(stats.hp, ab.hpMax); renderShop(); renderInv(); renderQuick(); renderInfo(); });
+      $(p).listen('en', (v) => { myEn = enhOf(v); me?.setEnh(myEn); calcAb(); stats.hp = Math.min(stats.hp, ab.hpMax); renderShop(); renderInv(); renderQuick(); renderInfo(); renderTut(); });
       $(p).listen('aw', (v, prev) => { // 방어구를 입거나 벗음: 능력치 다시 (최대 체력이 줄면 지금 체력도 맞춘다)
         myWorn = wornList(v, myArmors.length ? myArmors : null);
         calcAb();

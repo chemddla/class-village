@@ -195,7 +195,7 @@ export const MAIN_QUEST = [
   { lv: 3, xp: [80, 80, 40] }, // 1장 친구와 함께: 파티 · 다른 생활 · 나무 방어구
   { lv: 5, xp: [120, 60, 100] }, // 2장 나만의 집: 오두막 · 집 들어가기 · 가방 Lv3
   { lv: 7, xp: [200, 150] }, // 3장 첫 던전: 쉬움 던전 · 가방 Lv4
-  { lv: 10, need: 'job', xp: [250, 250, 100] }, // 4장 새 직업으로: 돌 생활 도구 · 가방 Lv5 · 들판 방어구 세트
+  { lv: 10, need: 'job', xp: [200, 100, 200, 100] }, // 4장 새 직업으로: 돌 생활 도구 · 제련소 강화 +1 · 가방 Lv5 · 들판 방어구 세트
   { lv: 12, xp: [350, 300] }, // 5장 곰의 숲길: 보통 던전 · 곰털 배낭
   { lv: 15, xp: [400, 500] }, // 6장 단단한 몸: 곰 방어구 하나 · 어려움 던전 (2026-12-15 돌 무기가 Lv20 으로 → 8장)
   { lv: 18, xp: [600, 400] }, // 7장 탐험 준비: 곰발톱 배낭 · 곰 방어구 세트
@@ -210,8 +210,9 @@ export const MAIN_QUEST = [
 // 메인 퀘스트 판(버전): 단계를 끼워 넣으면 올리고, 예전 판의 저장 mq 를 새 차례로 옮긴다 (server/index.js loadInto)
 // 판 1 (2026-12-13): 방어구 단계 다섯 개를 1·4·7·10·12장 끝에 넣음. MQ_INSERTS[판-1] = 예전 차례로 센, 새 단계가 들어간 자리
 // 판 2 (2026-12-15): 돌 무기(Lv20) 단계를 8장 맨 앞(예전 차례 17)에 넣음. 6장 첫 단계는 같은 자리에서 곰 방어구 하나로 바뀜
-export const MQ_VER = 2;
-export const MQ_INSERTS = [[2, 9, 14, 20, 24], [17]];
+// 판 3 (2026-12-15): 제련소 강화 +1 단계를 4장 돌 생활 도구 다음(예전 차례 9)에 넣음
+export const MQ_VER = 3;
+export const MQ_INSERTS = [[2, 9, 14, 20, 24], [17], [9]];
 // 예전 판(ver)의 mq → 지금 판의 mq: 끼워 넣은 자리가 이미 지나간 단계 앞이면 다 한 것으로 센다 (막 끝낸 장 끝에 들어간 단계는 이제 할 차례)
 export const mqMigrate = (mq, ver = 0) => { for (let v = ver; v < MQ_VER; v++) mq += MQ_INSERTS[v].filter((at) => at < mq).length; return mq; };
 export const MAIN_STEPS = MAIN_QUEST.flatMap((c, ch) => c.xp.map((xp) => ({ ch, xp, lv: c.lv, need: c.need ?? '' })));
