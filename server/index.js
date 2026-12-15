@@ -294,6 +294,8 @@ function cleanName(n) {
 
 class VillageRoom extends Room {
   maxClients = MAX_CLIENTS;
+  // 있기만 하면 Colyseus 가 메시지·타이머·입장 처리를 try/catch 로 감싼다: 이상한 메시지 하나가 서버 전체를 끄지 않게
+  onUncaughtException(err, where) { console.error('[방 오류]', where, err); }
 
   onCreate(options = {}) {
     // 학급마다 마을(방)이 따로다 (filterBy classCode). 코드가 없으면 체험 마을
@@ -358,6 +360,7 @@ class VillageRoom extends Room {
     }
     TREES_DOWN.clear();
     STUMPS_GONE.clear();
+    ROCKS_GONE.clear(); // 앞 방이 깨진 바위를 남긴 채 닫혔으면 다시 자라는 타이머도 사라졌다
     this.state.plants = new MapSchema();
     this.state.fossils = new MapSchema();
     this.fossilId = 0;
@@ -1300,7 +1303,9 @@ class VillageRoom extends Room {
     this.onMessage('pvp', (client, sid) => {
       const now = Date.now();
       const p = this.state.players.get(sid);
-      if (!p || sid === client.sessionId || !this.state.players.has(client.sessionId)) return;
+      const me = this.state.players.get(client.sessionId);
+      if (!p || !me || sid === client.sessionId) return;
+      if (Math.hypot(fromCm(p.x) - fromCm(me.x), fromCm(p.z) - fromCm(me.z)) > 40) return; // 멀리 있는 친구를 거짓으로 일러 수갑 채우지 못하게 (화살도 이보다 멀리 안 감)
       if (now - (client.userData?.pvpAt ?? 0) < 400) return; // 맞은 쪽이 너무 잦게 알리면 무시 (아파하는 동안은 또 맞지 않는다)
       client.userData = { ...client.userData, pvpAt: now };
       if (p.cuff) return; // 벌 받는 중에는 세지 않는다
@@ -2256,12 +2261,16 @@ const httpServer = http.createServer((req, res) => {
   if (req.url === '/' || req.url === '/health') {
     res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
     res.end('마을 서버 동작 중');
+    return;
   }
   // 지금 접속한 수 (숫자만): tools/deploy.sh 가 테스트판을 올리기 전에 서버 안에서만 묻는다 (수업 중이면 다시 켜지 않으려고)
   if (req.url === '/online') {
     res.writeHead(200, { 'content-type': 'text/plain' });
     res.end(String(connectedCount()));
+    return;
   }
+  res.writeHead(404);
+  res.end();
 });
 
 const gameServer = new Server({

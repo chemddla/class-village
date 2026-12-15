@@ -21,7 +21,10 @@ const KEY_LEN = 4; // 학생 개인 코드: 숫자 4자리 (어린 학생도 치
 
 // ── 파일 읽고 쓰기 (쓰다가 꺼져도 깨지지 않게 임시 파일에 쓴 뒤 바꿔 끼운다) ──
 function readJson(file, fallback) {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; }
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (err) {
+    if (err.code === 'ENOENT') return fallback;
+    throw err; // 깨진 파일을 빈 것으로 읽으면 다음 저장이 학급 전체를 지운다: 차라리 멈춘다
+  }
 }
 function writeJson(file, data) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -121,7 +124,8 @@ export function teacherLogin(code, pw) {
   const now = Date.now();
   const list = (fails.get(k) ?? []).filter((t) => now - t < FAIL_WINDOW);
   if (list.length >= FAIL_MAX) return { error: '비밀번호를 너무 많이 틀렸어요. 5분 뒤에 다시 해 보세요' };
-  if (!c?.hash || !samePw(pw, c)) {
+  if (!c?.hash) return { error: '학급 코드나 비밀번호가 맞지 않아요' }; // 없는 학급은 세지 않는다: 아무 코드나 보내 fails 가 끝없이 커지지 않게
+  if (!samePw(pw, c)) {
     list.push(now);
     fails.set(k, list);
     return { error: '학급 코드나 비밀번호가 맞지 않아요' };

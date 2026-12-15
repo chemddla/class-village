@@ -220,6 +220,7 @@ export function setupBugs(room, Bug, speedOf) {
     const s = sims.get(id);
     if (!s) return;
     if (s.spot) taken.delete(s.spot);
+    if (s.trip) taken.delete(`f${s.trip.i}`); // 꽃으로 날아가다 잡힌 나비: 맡아 둔 꽃을 풀어야 꽃자리가 줄지 않는다
     sims.delete(id);
     if (reason !== 'caught') room.broadcast('bugGone', [id, reason]);
     room.state.bugs.delete(id);
