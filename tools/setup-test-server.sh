@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 실제 서버(Oracle)에 동시 작업용 테스트판을 만든다 (한 번만 실행하면 됨, 다시 실행해도 안전)
-# 사용법 (Git Bash): bash tools/setup-test-server.sh
+# 사용법 (Git Bash): bash tools/setup-test-server.sh        → test  (포트 2577)
+#                   bash tools/setup-test-server.sh test2  → test2 (포트 2587, https://test2.class-village.duckdns.org)
 #
 # - 주소: https://test.class-village.duckdns.org  (실제 수업 서버 https://class-village.duckdns.org 와 따로)
 # - 게임 서버: class-village-test 서비스, 포트 2577 (/opt/class-village-test)
@@ -10,6 +11,8 @@
 #   원격 main이 바뀔 때마다 올려 준다. 처음 한 번은: DEPLOY_TARGET=test DEPLOY_REF=origin/main bash tools/deploy.sh
 set -euo pipefail
 
+NAME="${1:-test}"
+case "$NAME" in test) PORT=2577 ;; test2) PORT=2587 ;; *) echo "test 또는 test2 만 됩니다" >&2; exit 1 ;; esac
 HOST="${DEPLOY_HOST:-ubuntu@161.33.17.35}"
 KEY="${DEPLOY_KEY:-$USERPROFILE/.ssh/class-village.key}"
 SSH="ssh"
@@ -18,20 +21,21 @@ if [ -x /c/Windows/System32/OpenSSH/ssh.exe ]; then
   KEY="$(cygpath -w "$KEY" 2>/dev/null || echo "$KEY")"
 fi
 
-"$SSH" -i "$KEY" -o BatchMode=yes "$HOST" 'bash -s' <<'REMOTE'
+"$SSH" -i "$KEY" -o BatchMode=yes "$HOST" bash -s -- "$NAME" "$PORT" <<'REMOTE'
 set -euo pipefail
-sudo mkdir -p /opt/class-village-test && sudo chown ubuntu:ubuntu /opt/class-village-test
+N="$1"; P="$2"
+sudo mkdir -p /opt/class-village-$N && sudo chown ubuntu:ubuntu /opt/class-village-$N
 
-sudo tee /etc/systemd/system/class-village-test.service >/dev/null <<'EOF'
+sudo tee /etc/systemd/system/class-village-$N.service >/dev/null <<EOF
 [Unit]
-Description=Class Village test server (follows origin/main)
+Description=Class Village $N server
 After=network.target
 
 [Service]
 User=ubuntu
-WorkingDirectory=/opt/class-village-test
+WorkingDirectory=/opt/class-village-$N
 Environment=NODE_ENV=production
-Environment=GAME_PORT=2577
+Environment=GAME_PORT=$P
 Environment=FREE_LOOK=1
 ExecStart=/usr/bin/node server/index.js
 Restart=always
@@ -41,23 +45,23 @@ RestartSec=3
 WantedBy=multi-user.target
 EOF
 sudo systemctl daemon-reload
-sudo systemctl enable class-village-test >/dev/null 2>&1
+sudo systemctl enable class-village-$N >/dev/null 2>&1
 
-if ! grep -q '^test.class-village.duckdns.org' /etc/caddy/Caddyfile; then
+if ! grep -q "^$N.class-village.duckdns.org" /etc/caddy/Caddyfile; then
   backup="/etc/caddy/Caddyfile.bak-$(date +%Y%m%d%H%M%S)"
   sudo cp /etc/caddy/Caddyfile "$backup"
-  sudo tee -a /etc/caddy/Caddyfile >/dev/null <<'EOF'
+  sudo tee -a /etc/caddy/Caddyfile >/dev/null <<EOF
 
-# 동시 작업용 테스트판: 원격 main을 따라간다 (게임 서버 2577)
-test.class-village.duckdns.org {
+# 테스트판 $N (게임 서버 $P)
+$N.class-village.duckdns.org {
 	encode zstd gzip
 
 	handle_path /colyseus/* {
-		reverse_proxy localhost:2577
+		reverse_proxy localhost:$P
 	}
 
 	handle {
-		root * /opt/class-village-test/client/dist
+		root * /opt/class-village-$N/client/dist
 		@assets path /assets/*
 		header @assets Cache-Control "public, max-age=31536000, immutable"
 		file_server
@@ -73,4 +77,4 @@ EOF
 fi
 echo "caddy: $(systemctl is-active caddy) · 실제 수업 서버: $(systemctl is-active class-village)"
 REMOTE
-echo "▶ 테스트판 준비 완료: https://test.class-village.duckdns.org (내용은 deploy.sh DEPLOY_TARGET=test 로 올림)"
+echo "▶ 테스트판 준비 완료: https://$NAME.class-village.duckdns.org (내용은 deploy.sh DEPLOY_TARGET=$NAME 로 올림)"

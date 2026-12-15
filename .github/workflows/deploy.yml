@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: '올릴 곳 (main: 수업 서버, test: 테스트판 test.class-village.duckdns.org)'
+        description: '올릴 곳 (main: 수업 서버, test: 테스트판 test.class-village.duckdns.org, test2: 테스트판2 test2.class-village.duckdns.org)'
         type: choice
-        options: [main, test]
+        options: [main, test, test2]
         default: main
       force:
         description: '접속한 사람이 있어도 올리기 (수업 중이면 끊긴다)'
@@ -29,5 +29,8 @@ jobs:
           printf '%s\n' "${{ secrets.DEPLOY_KEY }}" > ~/.ssh/class-village.key
           chmod 600 ~/.ssh/class-village.key
           ssh-keyscan 161.33.17.35 >> ~/.ssh/known_hosts
+      - name: 테스트판2 준비 (없으면 만들고, 있으면 그대로)
+        if: inputs.target == 'test2'
+        run: DEPLOY_KEY=~/.ssh/class-village.key bash tools/setup-test-server.sh test2
       - name: 배포
-        run: DEPLOY_KEY=~/.ssh/class-village.key DEPLOY_TARGET=${{ inputs.target == 'test' && 'test' || '' }} DEPLOY_FORCE=${{ inputs.force && '1' || '' }} bash tools/deploy.sh
+        run: DEPLOY_KEY=~/.ssh/class-village.key DEPLOY_TARGET=${{ inputs.target != 'main' && inputs.target || '' }} DEPLOY_FORCE=${{ inputs.force && '1' || '' }} bash tools/deploy.sh

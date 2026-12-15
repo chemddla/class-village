@@ -21,6 +21,10 @@ if [ "${DEPLOY_TARGET:-}" = test ]; then
   REMOTE_DIR=/opt/class-village-test
   SERVICE=class-village-test
   SITE=https://test.class-village.duckdns.org
+elif [ "${DEPLOY_TARGET:-}" = test2 ]; then
+  REMOTE_DIR=/opt/class-village-test2
+  SERVICE=class-village-test2
+  SITE=https://test2.class-village.duckdns.org
 else
   REMOTE_DIR=/opt/class-village
   SERVICE=class-village
@@ -31,8 +35,9 @@ cd "$(dirname "$0")/.."
 # 테스트판에 학생이 여럿 들어와 있으면 올리지 않는다 (올리면 서버가 다시 켜져 모두의 화면이 새로 고쳐진다:
 # 2026-12-01 수업 중 다른 컴퓨터에서 올린 것이 자동으로 올라가 30명 가까이 튕겼다). 끝나 사람이 빠지면 상시 서버가 1분 뒤 다시 시도한다.
 # 혼자 시험하는 한두 명은 막지 않는다. 그래도 올리려면 DEPLOY_FORCE=1
-if [ "${DEPLOY_TARGET:-}" = test ] && [ -z "${DEPLOY_FORCE:-}" ]; then
-  ONLINE="$("$SSH" -i "$KEY" -o BatchMode=yes "$HOST" "curl -s -m 3 http://localhost:2577/online || echo 0" | tr -dc '0-9')"
+PORT=2577; [ "${DEPLOY_TARGET:-}" = test2 ] && PORT=2587
+if [ -n "${DEPLOY_TARGET:-}" ] && [ -z "${DEPLOY_FORCE:-}" ]; then
+  ONLINE="$("$SSH" -i "$KEY" -o BatchMode=yes "$HOST" "curl -s -m 3 http://localhost:$PORT/online || echo 0" | tr -dc '0-9')"
   if [ "${ONLINE:-0}" -ge 3 ]; then
     echo "▶ 테스트판에 지금 ${ONLINE}명이 들어와 있어 올리지 않습니다 (수업 중일 수 있음). 그래도 올리려면 DEPLOY_FORCE=1"
     exit 3
