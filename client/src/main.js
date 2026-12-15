@@ -5535,7 +5535,7 @@ function salonCamera(dt) {
   const acc = !!clothOpen?.acc && inRoom === CLOTHES_LOT && !!me; // 소품샵: 써 보는 소품이 잘 보이게 같은 얼굴 시점
   const on = (local.sitting?.chair !== undefined && inRoom === SALON_LOT && !!me) || acc;
   salonBlend += ((on ? 1 : 0) - salonBlend) * Math.min(1, dt * SALON_CAM.ease);
-  if (salonBlend < 0.001) {
+  if (salonBlend < 0.001 || !me) { // 다시 접속하는 동안(me 없음)에는 바로 보통 시점으로
     if (salonBlend > 0 && !fitBlend && !fpsOn() && camera.near !== 0.5) { camera.near = 0.5; camera.updateProjectionMatrix(); } // 일어나면 보통 시점 그대로
     salonBlend = 0;
     return;
