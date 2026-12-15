@@ -7,6 +7,7 @@ import { brHtml } from './lines.js';
 import { WOOD_BY_ID, STONE_BY_ID, FRUIT_NAMES, FLOWER_BY_ID, JOB_LEVEL, ARROW, BOLTS, TUT_STEPS, TUT_REWARDS, STONE_UP, JOBS, FIELD_BOSS, MONSTERS, MAIN_QUEST, MAIN_STEPS, mainOpen, JOB2_LEVEL } from '../../shared/world.js';
 import { SHOP_COUNTER, WORKBENCH, MONEY, SHOP_REACH, GOODS, RECIPES, sellPrice, itemName, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, BUY_LEVEL, lvGa, POTIONS, LACK, job2MakeStep } from '../../shared/shop.js';
 import { MATS, countMat } from '../../shared/ages.js';
+import { houseItem } from '../../shared/house.js';
 import { LOOT } from '../../shared/loot.js';
 import { DG_DIFFS, dgEntryLv, dgCleared, DUNGEONS, forestOpen } from '../../shared/dungeon.js';
 import { FOREST_BOSSES } from '../../shared/forest.js';
@@ -68,8 +69,9 @@ export function renderShopPanel(el, { tab, bag, money, own, shopLv = 1, send, se
       h += `<div class="shop-row owned"><div class="nm">${esc(itemName(id))} <small>×${n}</small><span class="pr">${fmtC(sellPrice(id))}</span></div>`
         + `<p class="note">${esc(cannotSell(id, shopLv))}</p></div>`;
     }
-    if (items.length) h += `<button type="button" class="shop-all" data-sellall="1">모두 팔기 · ${fmtC(items.reduce((a, [id, n]) => a + sellPrice(id) * n, 0))}</button>`;
-    h += '<p class="inv-help">목재와 돌은 팔 수 없어요.<br>건물과 도구를 만드는 소중한 재료예요.</p>';
+    const bulk = items.filter(([id]) => !houseItem(id)); // 집 부품·가구는 '모두 팔기'에서 뺀다 (모아 둔 집 재료를 한 번에 날리지 않게, 줄마다 따로 판다)
+    if (bulk.length) h += `<button type="button" class="shop-all" data-sellall="1">모두 팔기 · ${fmtC(bulk.reduce((a, [id, n]) => a + sellPrice(id) * n, 0))}</button>`;
+    h += '<p class="inv-help">목재와 돌은 팔 수 없어요.<br>건물과 도구를 만드는 소중한 재료예요.<br>집 부품·가구는 '모두 팔기'에 들어가지 않아요.</p>';
   } else if (shopLv < BUY_LEVEL) {
     h += `<p class="inv-help">상점이 ${lvGa(BUY_LEVEL)} 되면 꽃씨를 살 수 있어요.<br>상점 표지판 앞에서 X를 눌러 함께 레벨을 올려요.</p>`;
   } else {
@@ -93,7 +95,7 @@ export function renderShopPanel(el, { tab, bag, money, own, shopLv = 1, send, se
   const allBtn = el.querySelector('button[data-sellall]');
   if (allBtn) allBtn.onclick = () => {
     // 한 번에 하나씩 보내면 서버가 너무 빠르다고 무시하므로 조금씩 띄워 보낸다
-    const items = [...bag].filter(([id, n]) => n > 0 && sellPrice(id) > 0 && !cannotSell(id, shopLv));
+    const items = [...bag].filter(([id, n]) => n > 0 && sellPrice(id) > 0 && !cannotSell(id, shopLv) && !houseItem(id));
     items.forEach(([id, n], i) => setTimeout(() => send('sell', [id, n]), i * 230));
   };
 }

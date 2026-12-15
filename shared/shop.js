@@ -27,6 +27,8 @@ export function sellPrice(id) {
   if (FRUIT_NAMES[id]) return FRUIT_PRICE;
   if (FLOWER_BY_ID[id]) return FLOWER_BY_ID[id].price ?? FLOWER_PRICE; // 희귀한 색일수록 비싸다
   if (SEED_BY_ID[id]) return Math.floor(SEED_BY_ID[id].price / 2);
+  const hi = houseItem(id); // 가구 공방에서 만든 집 부품·가구: 공방 레벨 × 5 + 만들 때 낸 돈 (눈사람 굿즈는 안 판다)
+  if (hi && !hi.def.gift) return hi.def.lv * 5 + (hi.def.price ?? 0);
   return 0;
 }
 // 상점 레벨(shared/ages.js 상점 Lv1~5)마다 사 주는 것이 하나씩 늘어난다: Lv1 과일·꽃 · Lv2 곤충 · Lv3 물고기 · Lv4 꽃씨 사고팔기 · Lv5 화석

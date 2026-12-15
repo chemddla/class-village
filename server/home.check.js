@@ -242,3 +242,11 @@ assert.equal(p.look, was, '안 산 옷은 못 입는다');
 p.x = toCm(wx + 4); p.z = toCm(wz + 3);
 assert.match(wear([CLOTH_BY_ID[cid].slot, null])[1], /옷장/, '옷장에서 멀면 안 됨');
 console.log('home.check: ok');
+
+// 집 부품·가구도 상점에 판다 (공방 레벨 × 5 + 만들 때 낸 돈) · 눈사람 굿즈는 안 판다
+{
+  const { sellPrice } = await import('../shared/shop.js');
+  assert.equal(sellPrice('floor_oak'), 5);
+  assert.equal(sellPrice('trim'), 35);
+  assert.equal(sellPrice('snowdoll'), 0);
+}

@@ -3084,7 +3084,7 @@ function renderInv() {
   // 집 부품·가구 (가구 공방 작업대에서 만든 것)
   for (const [id, n] of bag) {
     const hi = n > 0 && houseIcon(id);
-    if (hi) add(`home:${id}`, info(cell(hi.icon, { count: n, title: `${HOUSE_ITEMS[id].name} ×${n}`, color: hi.color }), `${HOUSE_ITEMS[id].name} ×${n}: 가구 공방에서 만든 ${HOUSE_ITEMS[id].furn ? '가구' : '집 부품'}이에요`));
+    if (hi) add(`home:${id}`, info(cell(hi.icon, { count: n, title: `${HOUSE_ITEMS[id].name} ×${n}`, color: hi.color }), `${HOUSE_ITEMS[id].name} ×${n}: 가구 공방에서 만든 ${HOUSE_ITEMS[id].furn ? '가구' : '집 부품'}이에요. 상점에 팔거나 땅에 버릴 수도 있어요`));
   }
   for (const w of WOODS.filter((x) => bag.get(x.id) > 0)) {
     const color = `#${w.inner.toString(16).padStart(6, '0')}`;
@@ -5052,12 +5052,12 @@ canvas.addEventListener('dragover', (e) => e.preventDefault());
 canvas.addEventListener('drop', (e) => {
   e.preventDefault();
   const key = e.dataTransfer.getData('text/plain');
-  const m = /^(?:f|flower|seed|dug|fossil|fish|stone|craft|wood|loot|bug):(.+)$/.exec(key);
+  const m = /^(?:f|flower|seed|dug|fossil|fish|stone|craft|wood|loot|bug|home):(.+)$/.exec(key);
   if (!m || !(bag.get(m[1]) > 0)) return;
   room?.send('toss', m[1]);
   toast(`${eul(tossName(m[1]))} 땅에 버렸어요`);
 });
-const TOSSABLE = /^(?:f|flower|seed|dug|fossil|fish|stone|craft|wood|loot|bug):(.+)$/; // 버릴 수 있는 가방 칸 (도구·화살·몬스터는 못 버림)
+const TOSSABLE = /^(?:f|flower|seed|dug|fossil|fish|stone|craft|wood|loot|bug|home):(.+)$/; // 버릴 수 있는 가방 칸 (도구·화살·몬스터는 못 버림)
 const tossName = (id) => (id.includes('@') ? plantLabel(id) : CRAFT_BY_ID[id]?.name ?? itemName(id));
 // Shift 를 누른 채 가방 물건을 누르면 몇 개 버릴지 적는 칸이 뜬다. 버린 만큼이 한 덩이로 발 옆에 떨어지고 (모양은 한 개일 때와 같다),
 // 주우면 그 개수만큼 가방에 들어온다 (서버 'toss' [물건, 개수] · 'grab'). 버린 것을 주우면 경험치는 없다
