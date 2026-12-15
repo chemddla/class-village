@@ -3637,7 +3637,7 @@ function renderSkills() {
   const tabs = { adv: '모험가', j1: myJob ? JOBS[myJob].name : '1차 직업', j2: myJ2 ? JOB2[myJ2].name : '2차 직업' };
   const tabOf = (k) => SKILLS[k].j2 ? 'j2' : SKILLS[k].job ? 'j1' : 'adv';
   skillPanel.innerHTML = `<h3>스킬 <small>(K)</small></h3><div class="shop-tabs">${Object.entries(tabs).map(([t, name]) => `<button type="button" data-skill-tab="${t}" class="${skillTab === t ? 'on' : ''}">${name}</button>`).join('')}<button type="button" data-skill-detail class="${skillDetail ? 'on' : ''}">세부정보</button></div><p class="inv-help">액티브 스킬은 Q·W·E·R·A·S·D·F 키에 넣어 써요.<br>패시브는 배우면 늘 켜져요 (사냥개는 켜고 꺼요).</p>${Object.entries(SKILL_TYPES).map(([type, label]) => {
-    // 직업 스킬(패시브·회전베기)은 전직했으면 내 직업 것만, 모험가면 네 직업 것을 모두 미리 보여 준다 (강타는 늘: 전직했으면 직업 강타로)
+    // 직업 스킬(패시브·회전베기)은 전직했으면 내 직업 것만, 모험가면 네 직업 것을 모두 미리 보여 준다 (강타는 늘)
     const list = Object.keys(SKILLS).filter((k) => tabOf(k) === skillTab && SKILLS[k].type === type && (SKILLS[k].job === '' || !myJob || SKILLS[k].job === myJob)
       && (!SKILLS[k].j2 || (myJ2 ? SKILLS[k].j2 === myJ2 : job2Options(myJob).includes(SKILLS[k].j2)))); // 2차 액티브: 내 2차 직업 것만 (아직이면 고를 수 있는 갈래 것)
     const cards = [...list.map(card), ...(type === 'passive' && skillTab === 'j2' ? job2TraitCards() : [])];
@@ -4056,7 +4056,7 @@ function renderInfo() {
   infoPanel.innerHTML = `<h3>내 정보 <small>(U)</small></h3>
     <div class="who">${room?.state.players.get(room.sessionId)?.name ?? ''} <small>Lv ${lv} · ${jobTitle(myJob, myJ2)}</small></div>
     ${row('경험치', `${xp} / ${need}`)}
-    ${myJob ? '' : lv >= JOB_LEVEL ? `<p class="note">전직 퀘스트: 작업대에서 직업 무기를 만들면 그 직업이 돼요.<br>한 번 고르면 바꿀 수 없어요.<br>몽둥이는 사라지고, 강타는 직업 스킬로 바뀌어요.</p>
+    ${myJob ? '' : lv >= JOB_LEVEL ? `<p class="note">전직 퀘스트: 작업대에서 직업 무기를 만들면 그 직업이 돼요.<br>한 번 고르면 바꿀 수 없어요.<br>전직하면 그 직업 스킬(강베기·관통 화살·명상·올려베기)을 배워요. 몽둥이와 강타는 그대로 써요.</p>
       <div class="job-pick">${Object.entries(JOBS).filter(([, j]) => j.main).map(([k, j]) => `<button type="button" disabled>${JOB_ICON[k]} ${j.name} · ${WEAPON_NAMES[j.weapon]}<small>${STAT_NAMES[j.main]}·${STAT_NAMES[j.sub]}</small></button>`).join('')}</div>`
     : `<p class="inv-help">Lv ${JOB_LEVEL}에 전직 퀘스트가 열려요</p>`}
     <h4>스텟 <small>(${myJob ? '레벨이 오르면 저절로 올라요' : '모험가는 힘만 올라요'})</small></h4>
