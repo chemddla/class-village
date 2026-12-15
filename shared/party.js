@@ -9,7 +9,7 @@ export const PARTY_ASK_TIME = 30; // 초대에 이만큼(초) 안에 답하지 �
 export const PARTY_POS_EVERY = 500; // 파티원 자리를 이만큼(ms)마다 알려 준다 (작은 지도용)
 
 // 파티 사냥 보너스: 몬스터를 쓰러뜨릴 때 둘레 PARTY_NEAR m 안(같은 맵)에 같은 파티 친구가 한 명이라도 있으면
-// (나까지 2명 이상) 경험치 +PARTY_XP (친구 수와 상관없이 한 번만), 부산물이 떨어질 확률은 둘레 친구 한 명마다 +PARTY_LOOT (4명이면 ×1.9)
+// (나까지 2명 이상) 둘레 친구 한 명마다 경험치 +PARTY_XP, 부산물이 떨어질 확률 +PARTY_LOOT (4명이면 경험치 ×1.3, 부산물 ×1.9)
 export const PARTY_NEAR = 30;
 export const PARTY_XP = 0.1;
 export const PARTY_LOOT = 0.3;
@@ -18,6 +18,6 @@ export const PARTY_SHARE = 0.3;
 
 // mates: 둘레에 있는 같은 파티 친구 수 (나 빼고) → { xp: 경험치 배수, loot: 부산물 확률 배수 }
 export function partyBonus(mates) {
-  const on = (mates | 0) > 0 ? 1 : 0;
-  return { xp: 1 + PARTY_XP * on, loot: 1 + PARTY_LOOT * Math.max(0, mates | 0) };
+  const n = Math.max(0, mates | 0);
+  return { xp: 1 + PARTY_XP * n, loot: 1 + PARTY_LOOT * n };
 }
