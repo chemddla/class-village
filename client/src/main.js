@@ -409,7 +409,7 @@ function showArena(on) {
 // eye: 눈 높이(m) · turn: 마우스 1px 에 도는 양 · pitchMax: 위아래로 보는 한계 · gap: 다음 화살까지 (초, 서버 DUEL_HIT_GAP 보다 길게)
 // arrowSpeed: 1인칭으로 쏜 화살 속도 (m/초): 서든어택 활처럼 거의 바로 닿는다 (사거리 DUEL_RANGE 80m 를 1초)
 // crouchEye: 앉으면(한쪽 무릎 꿇기) 눈높이가 이만큼(m) 내려간다 (머리가 실제로 내려가는 만큼: 앉아 있기 0.30 · 앉아 조준 0.21 사이) · crouchSpeed: 앉아 걷는 빠르기 (걷기의 몇 배)
-const FPS = { eye: 1.3, turn: 0.0032, pitchMax: 1.2, gap: 0.15, arrowSpeed: 80, crouchEye: 0.26, crouchSpeed: 0.5 };
+const FPS = { eye: 1.3, turn: 0.0032, pitchMax: 1.2, gap: 0.15, arrowSpeed: 80, crouchEye: 0.26, crouchSpeed: 0.5, keyYaw: 2.2, keyPitch: 1.3 }; // keyYaw·keyPitch: 방향키로 도는 빠르기 (라디안/초)
 const fpsOn = () => onArena && !!me && !duel.down();
 const fpsBow = createFpsBow(scene, camera); // 1인칭으로 든 활 (client/src/fps-bow.js)
 const lookYaw = () => cam.yaw + Math.PI;
@@ -460,7 +460,7 @@ document.body.appendChild(fpsMenu);
 // 조작키: 묶음마다 [키, 하는 일] (초등학생이 읽기 쉬운 말로)
 const FPS_KEYS = [
   ['움직이기', [['W A S D', '걷기'], ['Shift + 걷기', '달리기'], ['스페이스바', '점프'], ['Ctrl 꾹', '앉기 (숨기 좋아요)']]],
-  ['활 쏘기', [['마우스', '둘러보기 · 겨누기'], ['왼쪽 버튼 꾹', '시위 당기기 (동그라미가 작아져요)'], ['왼쪽 버튼 떼기', '쏘기'], ['R', '화살 채우기']]],
+  ['활 쏘기', [['마우스 · 방향키', '둘러보기 · 겨누기'], ['왼쪽 버튼 · Z 꾹', '시위 당기기 (동그라미가 작아져요)'], ['왼쪽 버튼 · Z 떼기', '쏘기'], ['R', '화살 채우기']]],
   ['그 밖에', [['Esc', '메뉴 열기 (마우스 풀기)']]],
 ];
 const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`); // 방 이름(학생 이름)을 그대로 넣지 않게
@@ -7552,6 +7552,12 @@ function updateMe(dt) {
     if (duel.phase() === 'ready' && local.arrows < DUEL_AMMO.n) { local.reloadAt = 0; setArrows(DUEL_AMMO.n); }
     if (local.reloadAt && performance.now() >= local.reloadAt) { local.reloadAt = 0; setArrows(DUEL_AMMO.n); }
     else if (!local.reloadAt && local.arrows <= 0) duelReload();
+    // 방향키 둘러보기 (마우스 없이): 시위를 당기는 동안은 반 빠르기로 잘게 겨눈다
+    const lk = input.look();
+    if ((lk.x || lk.y) && fpsOn() && !fpsMenuOpen()) {
+      const k = (local.fpsAimAt ? 0.5 : 1) * dt / FPS.turn;
+      fpsTurn(lk.x * FPS.keyYaw * k, lk.y * FPS.keyPitch * k);
+    }
     fpsAimStep();
   }
   race.step(me, dt, { airborne: AIRBORNE.has(local.act) && local.actLeft > 0, hurt: local.hurt > 0, stun: () => { local.act = ANIM.HURT; local.actLeft = local.hurt = actTime(ANIM.HURT); } });

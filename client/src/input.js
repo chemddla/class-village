@@ -1,6 +1,6 @@
 // 조작: 화면 조이스틱(태블릿, 끝까지 밀면 달리기) + 방향키(컴퓨터, 같은 방향 두 번 연타 후 누르고 있으면 달리기. 활쏘기 대결장은 Shift 를 누른 채)
 // Space 회피 구르기(방향키 쪽으로, 안 누르면 정면으로) · C 점프 · Ctrl+1~4 감정 표현 · T 생활 도구(도끼·곡괭이·낚싯대·잠자리채·삽) 들기 · G 생활 행동(필요한 도구는 알아서 듦) · X 과일나무 흔들기·떨어진 과일 줍기 · V 카메라를 등 뒤로 · I 인벤토리 · B 도감 · Z 공격(꾹 누르면 연속, 활은 누르면 조준·떼면 발사) · Q·W·E·R·A·S·D·F 스킬 칸 여덟 (K 스킬 창에서 넣음) · K 스킬 창 · J 퀘스트 창 · M 큰 지도 · 마우스 왼쪽 끌기 시점 돌리기 · 휠 확대/축소
-// 활쏘기 대결장: W·A·S·D(방향키도) 이동 · 마우스로 둘러보기 · 마우스 왼쪽 클릭 쏘기 · Space 점프 · Ctrl 꾹 앉기 · Esc 메뉴
+// 활쏘기 대결장: W·A·S·D 이동 · 마우스나 방향키로 둘러보기 · 마우스 왼쪽 클릭이나 Z 쏘기 · Space 점프 · Ctrl 꾹 앉기 · Esc 메뉴
 const JOY_RADIUS = 58; // 손잡이가 움직일 수 있는 최대 거리(px)
 const RUN_AT = 0.8; // 이만큼 이상 밀면 달리기
 
@@ -100,7 +100,9 @@ export function createInput({ onAction, onOrbit, onZoom }) {
   // 대결장(setFps): W·A·S·D 도 방향키로 쓰고 (그 키의 원래 행동은 끔), 마우스 왼쪽 누르기는 공격
   const WASD = { KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right' };
   let fps = false;
-  const dirOf = (code) => KEYMAP[code] ?? (fps ? WASD[code] : undefined);
+  // 대결장: 방향키는 걷기가 아니라 둘러보기 (마우스 없이도 겨누게. 걷기는 WASD)
+  const dirOf = (code) => (fps ? WASD[code] : KEYMAP[code]);
+  const lookKeys = new Set();
   const TAP_MS = 300;
   let lastTap = { dir: null, t: 0 };
   let runDir = null;
@@ -112,6 +114,7 @@ export function createInput({ onAction, onOrbit, onZoom }) {
     if (isShift(e.code)) shift = true; // 대화 칸에서 눌러도 누른 상태는 따라간다
     if (!enabled) return;
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return; // 대화 칸 등에 글자를 쓰는 중
+    if (fps && KEYMAP[e.code]) { lookKeys.add(KEYMAP[e.code]); e.preventDefault(); return; }
     const dir = dirOf(e.code);
     if (dir) {
       const now = performance.now();
@@ -131,14 +134,15 @@ export function createInput({ onAction, onOrbit, onZoom }) {
     if (name) { held.add(name); if (!e.repeat) onAction(name); e.preventDefault(); } // Ctrl+숫자의 브라우저 탭 넘기기도 막는다
   });
   addEventListener('keyup', (e) => {
-    const dir = dirOf(e.code) ?? WASD[e.code]; // 누르는 동안 대결장을 나가도 떼면 풀리게
+    lookKeys.delete(KEYMAP[e.code]);
+    const dir = KEYMAP[e.code] ?? WASD[e.code]; // 누르는 동안 대결장을 드나들어도 떼면 풀리게
     if (dir) { keys.delete(dir); if (!keys.size) { runBlock = false; runDir = null; } } // 방향키를 다 뗐다 → 멈췄으니 달리기 풀림
     if (isShift(e.code)) { shift = false; runBlock = false; }
     if (ACTION_KEYS[e.code]) held.delete(ACTION_KEYS[e.code]);
     if (e.code === 'Space') held.delete('jump');
     if (e.code === 'ControlLeft' || e.code === 'ControlRight') held.delete('crouch');
   });
-  addEventListener('blur', () => { keys.clear(); held.clear(); shift = false; runBlock = false; runDir = null; });
+  addEventListener('blur', () => { keys.clear(); held.clear(); lookKeys.clear(); shift = false; runBlock = false; runDir = null; });
 
   // ── 마우스: 왼쪽 버튼으로 끌면 시점 회전, 휠로 확대/축소 ──
   const canvas = document.getElementById('game');
@@ -212,7 +216,9 @@ export function createInput({ onAction, onOrbit, onZoom }) {
 
   return {
     holding(name) { return enabled && held.has(name); },
-    setFps(v) { if (fps !== v) { fps = v; keys.clear(); runDir = null; } },
+    setFps(v) { if (fps !== v) { fps = v; keys.clear(); lookKeys.clear(); runDir = null; } },
+    // 대결장 방향키 둘러보기: x 오른쪽+, y 아래쪽+ (-1·0·1)
+    look() { return enabled ? { x: lookKeys.has('right') - lookKeys.has('left'), y: lookKeys.has('down') - lookKeys.has('up') } : { x: 0, y: 0 }; },
     // 달리기 막기 (마법사 2차 전직: 달리지 못하고 걷기만, 빨리 가려면 텔레포트). 두 번 눌러 달리기·조이스틱 끝까지 밀기 모두 걷기로
     setNoRun(v) { noRun = v; if (v) runDir = null; },
     stopRun() { runBlock = true; runDir = null; joy.noRun = joy.id !== null; }, // 대시 공격 뒤 걷기로: 스틱은 한 번 덜 밀었다가 다시 끝까지 밀어야 달린다
