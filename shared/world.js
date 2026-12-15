@@ -291,6 +291,8 @@ export const swingAs = (tool) => WEAPON_BASE[tool] ?? tool;
 // 무기마다 공격력에 쓰는 스텟 (그 밖의 도구는 힘)
 // 무기 종류 (이름 없이, 화면의 '공격력 (한손검)'·'한손검을 들고 있을 때' 같은 곳): 1차 무기 · 2차 무기는 JOB2.kind
 // 무기 이름은 재료 + 종류 (나무 한손검 · 곰발톱 한손검 · 나무 쌍검): 작업대 이름(shared/shop.js) · 장비 이름표(equipment.js label) · STONE_UP.name
+// 도구 종류도 같은 방식: 이름은 나무 도끼 · 돌 도끼 (작업대 이름 · 장비 이름표 · STONE_UP.name)
+export const TOOL_KIND = { axe: '도끼', pickaxe: '곡괭이', shovel: '삽', rod: '낚싯대', net: '잠자리채', can: '물뿌리개', slingshot: '새총' };
 export const WEAPON_KIND = { club: '몽둥이', woodSword: '한손검', bow: '활', staff: '지팡이', dagger: '단검' };
 export const WEAPON_STAT = { club: 'str', woodSword: 'str', axe: 'str', bow: 'dex', staff: 'int', dagger: 'luk', knightSword: 'str' };
 // 무기마다 한 대 피해 배수: 빨리 휘두르는 무기는 낮게, 느린 무기는 높게 (초당 피해를 맞추려고)

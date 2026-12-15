@@ -510,3 +510,13 @@ console.log('job2 무기 이름: ok');
   }
   console.log('1차 무기 이름: ok');
 }
+// 도구: 작업대 이름 = '나무 ' + 종류 · 돌 도구 = '돌 ' + 종류
+{
+  const { TOOL_KIND, STONE_UP } = await import('../shared/world.js');
+  const { RECIPES } = await import('../shared/shop.js');
+  for (const [t, kind] of Object.entries(TOOL_KIND)) {
+    assert.equal(RECIPES.find((r) => r.tool === t)?.name, `나무 ${kind}`, `${t}: 작업대 이름`);
+    if (STONE_UP[t]) assert.equal(STONE_UP[t].name, `돌 ${kind}`, `${t}: 돌 도구 이름`);
+  }
+  console.log('도구 이름: ok');
+}

@@ -1013,14 +1013,14 @@ function flameStaff() {
 // twoHand: 두 손 액션(fx.twoHand)에서 왼손이 잡을 자루 위치 (도구 공간 y, 오른손 = 0)
 export const EQUIPMENT = {
   none: { label: '맨손' },
-  axe: { label: '도끼', right: axe, carry: [-0.9, 0], twoHand: -0.07 },
+  axe: { label: '나무 도끼', right: axe, carry: [-0.9, 0], twoHand: -0.07 },
   club: { label: '나무 몽둥이', right: club, carry: [-0.9, 0], twoHand: -0.056 }, // 두 주먹이 맞닿는 간격
-  rod: { label: '낚싯대', right: fishingRod, carry: [-0.7, 0], twoHand: -0.07 },
-  shovel: { label: '삽', right: shovel, carry: [-0.9, 0], twoHand: -0.17 }, // 왼손은 D자 손잡이 쪽
-  pickaxe: { label: '곡괭이', right: pickaxe, carry: [-0.9, 0], twoHand: -0.08 },
-  can: { label: '물뿌리개', right: wateringCan, carry: [0, 0] }, // 손잡이를 쥐고 아래로 든다
-  slingshot: { label: '새총', right: slingshot, carry: [-0.5, 0] },
-  net: { label: '잠자리채', right: bugNet, left: bugCase, carry: [-1.0, 0] }, // 오른손 잠자리채 + 왼손 채집통
+  rod: { label: '나무 낚싯대', right: fishingRod, carry: [-0.7, 0], twoHand: -0.07 },
+  shovel: { label: '나무 삽', right: shovel, carry: [-0.9, 0], twoHand: -0.17 }, // 왼손은 D자 손잡이 쪽
+  pickaxe: { label: '나무 곡괭이', right: pickaxe, carry: [-0.9, 0], twoHand: -0.08 },
+  can: { label: '나무 물뿌리개', right: wateringCan, carry: [0, 0] }, // 손잡이를 쥐고 아래로 든다
+  slingshot: { label: '나무 새총', right: slingshot, carry: [-0.5, 0] },
+  net: { label: '나무 잠자리채', right: bugNet, left: bugCase, carry: [-1.0, 0] }, // 오른손 잠자리채 + 왼손 채집통
   swordShield: { label: '검 + 방패', right: sword, left: shield, carry: [-0.5, 0] },
   woodSword: { label: '나무 한손검', right: woodSword, carry: [-0.5, 0] },
   // 기사 2차 무기: 오른손 목검 + 왼손 나무 방패. as: 목검 동작을 그대로 쓴다 (목검 동작이 목검으로 바꿔 쥐지 않게, villager.js setAction)
