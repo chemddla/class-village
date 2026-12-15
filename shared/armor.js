@@ -12,9 +12,10 @@
 // 서버 Player.ao = 가진 방어구 id 를 쉼표로 · Player.aw = 입은 방어구 id 를 쉼표로 (부위마다 하나)
 
 export const ARMOR_SLOTS = {
-  head: { name: '머리', icon: '⛑️' },
-  body: { name: '몸', icon: '🦺' },
-  feet: { name: '신발', icon: '👢' },
+  // kind: 그 부위 방어구 종류 · 방어구 이름은 재료 + 종류 (나무 투구 · 곰털 갑옷 · 장어 가죽 장화), 무기·도구와 같은 방식
+  head: { name: '머리', icon: '⛑️', kind: '투구' },
+  body: { name: '몸', icon: '🦺', kind: '갑옷' },
+  feet: { name: '신발', icon: '👢', kind: '장화' },
 };
 
 // 등급: minLv 이 레벨부터 만든다 · set: 같은 등급 세 부위를 모두 입으면 더하는 것 · color: 가방·장비 칸에 보이는 등급 색
@@ -31,14 +32,14 @@ export const ARMOR_TIERS = {
 export const ARMORS = [
   // ── 나무 (Lv3, 마을·들판 입구 재료) ──
   { id: 'woodHelm', tier: 'wood', slot: 'head', name: '나무 투구', def: 1, resist: { ground: 0.02 }, price: 40, cost: { wood: 4, branch: 3, fluff: 2 } },
-  { id: 'woodMail', tier: 'wood', slot: 'body', name: '나무 조끼 갑옷', def: 3, hp: 10, price: 60, cost: { wood: 8, branch: 4, fluff: 3 } },
-  { id: 'woodShoes', tier: 'wood', slot: 'feet', name: '나무 굽 신발', def: 1, move: 1.02, price: 40, cost: { wood: 4, fluff: 2, feather: 2 } },
+  { id: 'woodMail', tier: 'wood', slot: 'body', name: '나무 갑옷', def: 3, hp: 10, price: 60, cost: { wood: 8, branch: 4, fluff: 3 } },
+  { id: 'woodShoes', tier: 'wood', slot: 'feet', name: '나무 장화', def: 1, move: 1.02, price: 40, cost: { wood: 4, fluff: 2, feather: 2 } },
   // ── 들판 (Lv8, 들판 몬스터 부산물) ──
   { id: 'fieldHelm', tier: 'field', slot: 'head', name: '부싯돌 투구', def: 2, resist: { ground: 0.04 }, price: 150, cost: { hardwood: 2, flint: 6, eraser: 4, lead: 3 } },
-  { id: 'fieldMail', tier: 'field', slot: 'body', name: '털뭉치 누빔 갑옷', def: 5, hp: 20, price: 250, cost: { maple: 6, whisker: 6, fluff: 6, spring: 3 } },
+  { id: 'fieldMail', tier: 'field', slot: 'body', name: '털뭉치 갑옷', def: 5, hp: 20, price: 250, cost: { maple: 6, whisker: 6, fluff: 6, spring: 3 } },
   { id: 'fieldShoes', tier: 'field', slot: 'feet', name: '깃털 장화', def: 2, move: 1.03, price: 150, cost: { birch: 4, feather: 6, crayon: 3 } },
   // ── 곰 (Lv15, 들판 던전 애기곰: 털은 쉬움부터 · 발톱은 어려움부터) ──
-  { id: 'bearHelm', tier: 'bear', slot: 'head', name: '곰털 모자', def: 3, resist: { ground: 0.05 }, price: 400, cost: { bearfur: 3, hardwood: 3, whisker: 4 } },
+  { id: 'bearHelm', tier: 'bear', slot: 'head', name: '곰털 투구', def: 3, resist: { ground: 0.05 }, price: 400, cost: { bearfur: 3, hardwood: 3, whisker: 4 } },
   { id: 'bearMail', tier: 'bear', slot: 'body', name: '곰털 갑옷', def: 7, hp: 35, price: 600, cost: { bearfur: 6, hardwood: 4, spring: 6, flint: 6 } },
   { id: 'bearShoes', tier: 'bear', slot: 'feet', name: '곰발톱 장화', def: 3, move: 1.04, eva: 0.01, price: 500, cost: { bearclaw: 2, bearfur: 2, peachwood: 6 } },
   // ── 숲 (Lv24, 숲·늪 어귀 재료: 다람쥐·버섯 지우개·소금쟁이·물풀이 Lv20~26 · 이끼 나무자·가물치 26~. 숲에 몇 마리 없는 고슴도치 가시는 조금만) ──

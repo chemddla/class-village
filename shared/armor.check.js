@@ -78,3 +78,6 @@ assert.equal(cannotMake(RECIPE_BY_ID.woodHelm, ok), '');
 assert.match(cannotMake(RECIPE_BY_ID.woodHelm, { ...ok, lv: 2 }), /Lv3이/);
 assert.equal(cannotMake(RECIPE_BY_ID.woodHelm, { ...ok, armors: ['woodHelm'] }), '이미 가지고 있어요');
 console.log('armor.check ok');
+// 방어구 이름 = 재료 + 그 부위 종류 (투구 · 갑옷 · 장화)
+for (const a of ARMORS) assert.ok(a.name.endsWith(` ${ARMOR_SLOTS[a.slot].kind}`), `${a.id}: '${a.name}' 은 ${ARMOR_SLOTS[a.slot].kind} 로 끝나야`);
+console.log('방어구 이름: ok');
