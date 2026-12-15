@@ -1349,11 +1349,11 @@ class VillageRoom extends Room {
         return;
       }
       if (FREE_LOOK && t === '/equipment') { p.own = ownText(TOOLS); client.send('equipment'); return; } // 무기를 포함한 도구를 하나씩 모두 (화면이 내구도·화살을 새것으로)
-      // 바로 전직 (작업대에서 직업 무기를 만든 것과 같게): 몽둥이는 거두고 그 직업 무기를 주고, 다른 직업 스킬은 뺀다. 스텟은 레벨·직업으로 다시 계산된다
+      // 바로 전직 (작업대에서 직업 무기를 만든 것과 같게): 그 직업 무기를 주고, 다른 직업 스킬은 뺀다. 스텟은 레벨·직업으로 다시 계산된다
       const becomeJob = (job) => {
         if (p.job !== job) job2Clear(p); // 2차 전직도 처음부터
         p.job = job;
-        p.own = ownText([...ownList(p.own).filter((k) => k !== 'club'), JOBS[job].weapon]);
+        p.own = ownText([...ownList(p.own), JOBS[job].weapon]); // 몽둥이는 남긴다 (누구나 쓴다)
         p.sk = skillList(p.sk).filter((k) => k === 'strike' || SKILLS[k]?.job === job).join(','); // 강타는 직업 강타로 바뀌어 남는다
         p.pk = 0; // 패시브 퀘스트는 직업마다 처음부터
         p.aq = 0; // Lv 20 액티브 스킬 퀘스트도

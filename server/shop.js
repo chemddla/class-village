@@ -226,9 +226,8 @@ export function setupShop(room) {
     }
     pay(p, r, shop);
     if (r.job && !p.job) {
-      // 전직 퀘스트: 직업 무기를 처음 만들면 그 직업이 된다. 몽둥이는 거둬 가고, 배운 강타는 직업 강타(강베기·관통 화살·명상·올려베기)로 바뀐다 (skillOf)
+      // 전직 퀘스트: 직업 무기를 처음 만들면 그 직업이 된다. 몽둥이는 남겨 둔다(직업 무기가 부서져도 재료를 모으게), 배운 강타는 직업 강타(강베기·관통 화살·명상·올려베기)로 바뀐다 (skillOf)
       p.job = r.job;
-      own.splice(0, own.length, ...own.filter((t) => t !== 'club'));
     }
     if (r.bag) p.bl = r.bag; // 가방: 바로 칸이 는다
     if (r.armor) { // 방어구: 가진 목록에 넣고, 그 부위가 비었거나 더 좋은 등급이면 바로 입는다

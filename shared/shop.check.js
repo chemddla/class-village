@@ -45,12 +45,12 @@ console.log('shop.check: potions ok');
 
 // 고치기: 닳은 비율만큼 (다 닳기 직전이면 만든 재료·값의 반, 조금 닳으면 1개씩). 돌로 바꿨으면 돌 제작법 것. 새것·부서진 것·안 가진 것은 못 고친다
 {
-  assert.deepEqual(repairRecipe('club', [], 1).cost, { oak: 2, graystone: 1 }); // 150 중 1 남음: 반에 가깝다
+  assert.deepEqual(repairRecipe('club', [], 1).cost, { oak: 2, graystone: 1 }); // 300 중 1 남음: 반에 가깝다
   assert.equal(repairRecipe('club', [], 1).price, 15);
-  assert.deepEqual(repairRecipe('club', [], 149).cost, { oak: 1, graystone: 1 }); // 조금 닳음: 1개씩
-  assert.equal(repairRecipe('club', [], 149).price, 1);
-  assert.equal(repairRecipe('club', [], 75).price, 8); // 반 닳음: 30C 의 1/4 올림
-  assert.equal(repairRecipe('club', [], 150), null);
+  assert.deepEqual(repairRecipe('club', [], 299).cost, { oak: 1, graystone: 1 }); // 조금 닳음: 1개씩
+  assert.equal(repairRecipe('club', [], 299).price, 1);
+  assert.equal(repairRecipe('club', [], 150).price, 8); // 반 닳음: 30C 의 1/4 올림
+  assert.equal(repairRecipe('club', [], 300), null);
   assert.equal(repairRecipe('club', [], 0), null);
   assert.equal(repairRecipe('club', [], 1.5), null);
   assert.equal(repairRecipe('axe', ['axe'], 1).name, '돌 도끼');

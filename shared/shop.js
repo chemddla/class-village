@@ -184,7 +184,6 @@ export function cannotMake(r, { bag, own, lv, job, smith = 0, shop = 0, money = 
   if (r.forJob && job !== r.forJob) return `${JOBS[r.forJob].name}만 만들 수 있어요`;
   if (r.bag && bl >= r.bag) return '이미 가지고 있어요';
   if (r.bag && bl < r.bag - 1) return `가방 Lv${r.bag - 1}부터 먼저 만들어요`; // 작업장 레벨보다 먼저 알려 준다
-  if (r.id === 'club' && job) return '전직하면 몽둥이는 쓰지 않아요';
   if ((r.lv ?? 0) > smith) return needSmith(r);
   if (r.minLv && lv < r.minLv) return `내 레벨이 ${lvGa(r.minLv)} 되면 만들 수 있어요`;
   if (r.up && lv < (STONE_UP[r.up]?.lv ?? 0)) return `내 레벨이 ${lvGa(STONE_UP[r.up].lv)} 되면 만들 수 있어요`;

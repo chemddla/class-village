@@ -100,9 +100,9 @@ assert.equal(t3.sk, 'strike,windStep,shadowStep,gale', '/quest 는 열린 패시
 const m = { xp: xpAt(15), job: '', own: 'club', sk: 'strike', qk: 20, pk: 0 };
 questKill(m, 'haak', 15, { taken: 100 });
 assert.equal(m.pk, 0, '모험가는 패시브 퀘스트가 없음');
-// 전직 뒤: 몽둥이·다른 직업 무기는 못 만듦
+// 전직 뒤: 몽둥이는 누구나 만들고, 다른 직업 무기는 못 만듦
 const c = { bag: new Map(), own: [], lv: 10, job: 'archer', smith: 5 };
-assert.equal(cannotMake(RECIPE_BY_ID.club, c), '전직하면 몽둥이는 쓰지 않아요');
+assert.doesNotMatch(cannotMake(RECIPE_BY_ID.club, c), /전직/);
 assert.match(cannotMake(RECIPE_BY_ID.staff, c), /다른 직업/);
 assert.match(cannotMake(RECIPE_BY_ID.staff, { ...c, job: '', lv: 9 }), /Lv 10/);
 // 테스트 서버 /quest: 레벨이 모자라면 Lv 25 로 올려서 퀘스트를 모두 깬다 (튜토리얼 · 강타 · 전직 · 패시브 둘)

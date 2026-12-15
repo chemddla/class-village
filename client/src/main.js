@@ -2862,7 +2862,7 @@ function durabilityBar(t) {
   const k = Math.min(1, local.dura[name] / maxDura(name));
   return `<span class="dura${local.dura[name] <= wearWarn(name) ? ' low' : ''}"><i style="width:${Math.round(k * 100)}%"></i></span>`;
 }
-const duraText = (t) => (WEAR_TOOLS.includes(TOOLS[t]) ? ` · 남은 횟수 ${local.dura[TOOLS[t]]}/${maxDura(TOOLS[t])}` : '');
+const duraText = (t) => (WEAR_TOOLS.includes(TOOLS[t]) && !WEAPONS.includes(TOOLS[t]) ? ` · 남은 횟수 ${local.dura[TOOLS[t]]}/${maxDura(TOOLS[t])}` : '');
 function renderQuick() {
   ui.quick.innerHTML = '';
   // 생활 도구 칸 (T) — 누르면 들고, 든 것을 다시 누르면 내려놓고 무기를 든다 (무기 칸은 없다: 장비 창에서)
