@@ -197,9 +197,9 @@ export const MAIN_QUEST = [
   { lv: 7, xp: [200, 150] }, // 3장 첫 던전: 쉬움 던전 · 가방 Lv4
   { lv: 10, need: 'job', xp: [250, 250, 100] }, // 4장 새 직업으로: 돌 생활 도구 · 가방 Lv5 · 들판 방어구 세트
   { lv: 12, xp: [350, 300] }, // 5장 곰의 숲길: 보통 던전 · 곰털 배낭
-  { lv: 15, xp: [400, 500] }, // 6장 단단한 무기: 돌 무기 · 어려움 던전
+  { lv: 15, xp: [400, 500] }, // 6장 단단한 몸: 곰 방어구 하나 · 어려움 던전 (2026-12-15 돌 무기가 Lv20 으로 → 8장)
   { lv: 18, xp: [600, 400] }, // 7장 탐험 준비: 곰발톱 배낭 · 곰 방어구 세트
-  { lv: 20, xp: [500, 600] }, // 8장 들판의 왕: 필드보스 · 매우 어려움(깊은 숲 열기)
+  { lv: 20, xp: [200, 400, 600] }, // 8장 들판의 왕: 돌 무기 · 필드보스 · 매우 어려움(깊은 숲 열기)
   { lv: 22, xp: [700, 700] }, // 9장 숲과 늪: 깊은 숲 · 안개 늪 들어가기
   { lv: 25, xp: [1200, 1200, 800] }, // 10장 숲속 던전: 엄마곰의 굴 쉬움 · 왕악어의 연꽃 늪 보통 · 숲 방어구 세트
   { lv: 30, need: 'j2', xp: [1000, 1000] }, // 11장 두 번째 길: 숲 필드보스(Lv30) · 엄마곰의 굴 보통
@@ -209,8 +209,9 @@ export const MAIN_QUEST = [
 // 모든 장의 단계를 한 줄로: { ch: 장 번호(0~), xp, lv, need }
 // 메인 퀘스트 판(버전): 단계를 끼워 넣으면 올리고, 예전 판의 저장 mq 를 새 차례로 옮긴다 (server/index.js loadInto)
 // 판 1 (2026-12-13): 방어구 단계 다섯 개를 1·4·7·10·12장 끝에 넣음. MQ_INSERTS[판-1] = 예전 차례로 센, 새 단계가 들어간 자리
-export const MQ_VER = 1;
-export const MQ_INSERTS = [[2, 9, 14, 20, 24]];
+// 판 2 (2026-12-15): 돌 무기(Lv20) 단계를 8장 맨 앞(예전 차례 17)에 넣음. 6장 첫 단계는 같은 자리에서 곰 방어구 하나로 바뀜
+export const MQ_VER = 2;
+export const MQ_INSERTS = [[2, 9, 14, 20, 24], [17]];
 // 예전 판(ver)의 mq → 지금 판의 mq: 끼워 넣은 자리가 이미 지나간 단계 앞이면 다 한 것으로 센다 (막 끝낸 장 끝에 들어간 단계는 이제 할 차례)
 export const mqMigrate = (mq, ver = 0) => { for (let v = ver; v < MQ_VER; v++) mq += MQ_INSERTS[v].filter((at) => at < mq).length; return mq; };
 export const MAIN_STEPS = MAIN_QUEST.flatMap((c, ch) => c.xp.map((xp) => ({ ch, xp, lv: c.lv, need: c.need ?? '' })));
@@ -450,16 +451,30 @@ export function shareXp(base, dealt, taken) {
 }
 // ── 스킬 ──
 // type: 'active' 는 키를 눌러 쓰고 마나·대기 시간이 든다, 'passive' 는 배우면 늘 저절로 효과가 붙는다
-// job: 배우는 직업 ('' = 모험가 스킬: 강타는 전직하면 직업 강타로 바뀐다, STRIKE_JOBS) · lv: 스킬 퀘스트가 열리는 레벨 (퀘스트를 깨야 배운다, SKILL_QUESTS)
+// job: 배우는 직업 ('' = 모험가 스킬) · lv: 스킬 퀘스트가 열리는 레벨 (퀘스트를 깨야 배운다, SKILL_QUESTS). 퀘스트가 없는 직업 스킬은 그 직업으로 그 레벨이면 저절로 (knowsSkill)
 // 액티브: mp 마나 · cool 다시 쓸 수 있기까지(초) · power 피해 배수 · weapons 들고 쓸 수 있는 무기 · key 단축키
 export const SKILL_TYPES = { active: '액티브 (눌러서 써요)', passive: '패시브 (늘 저절로 돼요)' };
 export const SKILLS = {
+  // 강타: 강타 퀘스트로 배우고, 전직해도 그대로. 몽둥이를 들었을 때만 쓴다
   strike: { name: '강타', icon: '💥', type: 'active', job: '', lv: 5, mp: 15, cool: 3, power: 2.2, key: 'A',
-    weapons: { club: ANIM.STRIKE_CLUB, woodSword: ANIM.STRIKE_SWORD, dagger: ANIM.STRIKE_DAGGER, bow: ANIM.STRIKE_BOW, staff: ANIM.STRIKE_STAFF },
-    pierce: 1, // 활 강타: 화살이 이만큼 꿰뚫고 지나가 다음 대상까지 맞는다
-    meditate: 2, // 지팡이 강타(명상): 마나는 들지 않고, 모으는 동안 마나가 차는 빠르기가 이만큼 배가 된다
+    weapons: { club: ANIM.STRIKE_CLUB },
+    desc: '몽둥이를 크게 휘둘러 세게 쳐요. 다른 공격 중에도 바로 쓸 수 있어요. 몽둥이를 들었을 때만 써요' },
+  // 직업 강타: Lv 10 에 전직하면 저절로 배운다 (퀘스트 없음). 세기·마나·대기 시간은 강타와 같다
+  slash: { name: '강베기', icon: '⚔️', type: 'active', job: 'warrior', lv: JOB_LEVEL, mp: 15, cool: 3, power: 2.2, key: 'A',
+    weapons: { woodSword: ANIM.STRIKE_SWORD },
+    desc: '한손검으로 크게 내리베어요. 보통 공격보다 멀리·넓게 닿아요. 다른 공격 중에도 바로 쓸 수 있어요' },
+  pierceShot: { name: '관통 화살', icon: '🏹', type: 'active', job: 'archer', lv: JOB_LEVEL, mp: 15, cool: 3, power: 2.2, key: 'A',
+    weapons: { bow: ANIM.STRIKE_BOW },
+    pierce: 1, // 화살이 이만큼 꿰뚫고 지나가 다음 대상까지 맞는다
+    desc: '누르고 있다가 떼면 쏴요. 화살이 꿰뚫고 지나가 뒤의 몬스터까지 맞혀요' },
+  meditate: { name: '명상', icon: '🧘', type: 'active', job: 'mage', lv: JOB_LEVEL, mp: 0, cool: 3, power: 2.2, key: 'A',
+    weapons: { staff: ANIM.STRIKE_STAFF },
+    meditate: 2, // 마나는 들지 않고, 모으는 동안 마나가 차는 빠르기가 이만큼 배가 된다
     meditateMax: 5, meditateRamp: 4, // 오래 모을수록 빨라져, meditateRamp 초를 넘기면 meditateMax 배
-    desc: '몽둥이를 크게 휘둘러 세게 쳐요. 다른 공격 중에도 바로 쓸 수 있어요. 전직하면 직업 스킬로 바뀌어요' }, // 직업마다 바뀐 모습은 STRIKE_JOBS · skillOf // 목검·단검·활·지팡이 동작은 테스트 서버(모든 무기를 쥘 수 있음)에서만 쓰인다
+    desc: '누르고 있는 동안 제자리에서 마나를 빨리 채워요. 오래 할수록 더 빨라요. 움직이거나 맞으면 멈춰요' },
+  upper: { name: '올려베기', icon: '🗡️', type: 'active', job: 'thief', lv: JOB_LEVEL, mp: 15, cool: 3, power: 2.2, key: 'A',
+    weapons: { dagger: ANIM.STRIKE_DAGGER },
+    desc: '뛰어오르며 단검으로 크게 올려 베어요. 보통 공격보다 멀리·넓게 닿아요' },
   // 직업 액티브: 그 직업으로 lv(20) 가 되면 2단계 스킬 퀘스트가 열리고, 깨야 배운다 (ACTIVE_QUEST)
   // 회전베기: 세 바퀴 도는 동안 둘레 radius m 안을 hits 번 벤다 (한 번에 power 배). 다 맞으면 강타(2.2배)보다 조금 센 3.75배 + 여럿을 한꺼번에
   whirl: { name: '회전베기', icon: '🌀', type: 'active', job: 'warrior', lv: 20, mp: 30, cool: 8, power: 0.75, hits: 5, radius: 2.0, key: 'S',
@@ -629,34 +644,13 @@ export const SKILL_QUESTS = {
   ...PASSIVE_QUESTS,
   whirl: { active: true }, volley: { active: true }, fireball: { active: true }, gale: { active: true }, // ACTIVE_QUEST (있으면 knowsSkill 이 저절로 배우게 하지 않는다)
 };
-// 직업 강타: 모험가 스킬 강타는 전직하면 그 직업 무기에 맞는 스킬로 바뀐다 (스킬 id 는 그대로 'strike', 배운 것도 이어진다)
-//   전사 강베기(목검 사선 내리베기) · 궁수 관통 화살(기를 모아 꿰뚫는 화살) · 마법사 명상(기를 모아 마나 채우기) · 도적 올려베기(뛰어오르며 단검 올려 베기)
-//   전직한 뒤에 강타 퀘스트를 깨면 몽둥이 대신 그 직업 무기를 가지고 있어야 한다
-export const STRIKE_JOBS = {
-  warrior: { name: '강베기', icon: '⚔️', needName: '목검',
-    desc: '한손검으로 크게 내리베어요. 보통 공격보다 멀리·넓게 닿아요. 다른 공격 중에도 바로 쓸 수 있어요' },
-  archer: { name: '관통 화살', icon: '🏹', needName: '나무 활',
-    desc: '누르고 있다가 떼면 쏴요. 화살이 꿰뚫고 지나가 뒤의 몬스터까지 맞혀요' },
-  mage: { name: '명상', icon: '🧘', needName: '나무 지팡이', mp: 0,
-    desc: '누르고 있는 동안 제자리에서 마나를 빨리 채워요. 오래 할수록 더 빨라요. 움직이거나 맞으면 멈춰요' },
-  thief: { name: '올려베기', icon: '🗡️', needName: '단검',
-    desc: '뛰어오르며 단검으로 크게 올려 베어요. 보통 공격보다 멀리·넓게 닿아요' },
-};
-// 그 직업에게 보이는 스킬 (강타는 직업 강타로 바꿔서, 그 직업 무기로만 쓴다)
-// j2: 2차 직업. 2차 무기를 들고 쓰면 그 2차 직업 모습으로 (JOB2_SKILLS, 세기는 그대로)
+// 직업 강타 (전직하면 저절로 배움): 직업 → 스킬 id
+export const JOB_STRIKE = { warrior: 'slash', archer: 'pierceShot', mage: 'meditate', thief: 'upper' };
+// 그 직업에게 보이는 스킬. j2: 2차 직업. 2차 무기를 들고 쓰면 그 2차 직업 모습으로 (JOB2_SKILLS, 세기는 그대로)
 export function skillOf(id, job, j2 = '') {
   const s = SKILLS[id];
-  const j = id === 'strike' && job && STRIKE_JOBS[job];
-  const w = j ? JOBS[job].weapon : null;
-  const out = j ? { ...s, name: j.name, icon: j.icon, desc: j.desc, mp: j.mp ?? s.mp, weapons: { [w]: s.weapons[w], club: s.weapons.club } } : s; // 몽둥이는 누구나 들므로 몽둥이로도 쓴다
   const k = JOB2[j2]?.base === job ? JOB2_SKILLS[j2]?.[id] : null;
-  return k ? { ...out, desc: `${out.desc}. ${JOB2[j2].name}: ${k.desc}`, weapons: { ...out.weapons, [JOB2[j2].tool]: k.anim } } : out;
-}
-// 그 직업의 강타 스킬 퀘스트 (모험가는 몽둥이, 전직했으면 그 직업 무기를 가지고 있어야 배운다)
-export function strikeQuest(job) {
-  const q = SKILL_QUESTS.strike;
-  const j = job && STRIKE_JOBS[job];
-  return j ? { ...q, need: JOBS[job].weapon, needName: j.needName } : q;
+  return k ? { ...s, desc: `${s.desc}. ${JOB2[j2].name}: ${k.desc}`, weapons: { ...s.weapons, [JOB2[j2].tool]: k.anim } } : s;
 }
 // ── 2차 전직 (docs/2차_전직_설계.md) ──
 // 1차 직업(base)으로 JOB2_LEVEL 이 되면 퀘스트가 열린다. 갈래 하나를 골라(Player.jq) 단계(Player.js)를 차례로 깬다
@@ -678,7 +672,7 @@ export const canTeleport = (job, j2) => job === 'mage' && !!j2;
 export const JOB2 = {
   knight: { base: 'warrior', name: '기사', icon: '🛡️', weapon: '숲지기의 검과 방패', hold: '한손검 + 방패', look: '앞에서 막아 주는 사람. 덜 아프게, 오래 버텨요',
     trait: '방패 막기', traitDesc: '앞에서 오는 공격을 가끔(25%) 방패로 막아 덜 아파요',
-    tool: 'knightSword', atk: 18, // 손에 드는 2차 무기 (TOOLS) · 무기가 더해 주는 공격력 (돌검 +9 의 두 배)
+    tool: 'knightSword', atk: 18, // 손에 드는 2차 무기 (TOOLS) · 무기가 더해 주는 공격력 (돌검 +12 보다 한 단계 위)
     // 방패 막기 (2차 무기를 들고 있을 때만, 늘 저절로): 보는 쪽 ±arc 안에서 온 몬스터 공격을 chance 확률로 막아 take 만큼만 아프다
     block: { chance: 0.25, take: 0.3, arc: Math.PI / 3 },
     whirlHurt: 0.7, // 기사 회전베기: 방패를 몸에 붙이고 도는 동안 받는 피해 배수 (−30%)
@@ -897,21 +891,21 @@ export const farMult = (tool, d) => {
 // 회전베기는 대검·쌍검에도 없다: 한손검(목검)을 들었을 때만 (2026-12-10)
 export const JOB2_SKILLS = {
   great: {
-    strike: { anim: ANIM.GREAT_STRIKE, desc: '대검으로 땅을 쾅 내리찍어 앞쪽을 넓게 베어요' },
+    slash: { anim: ANIM.GREAT_STRIKE, desc: '대검으로 땅을 쾅 내리찍어 앞쪽을 넓게 베어요' },
   },
   // 쌍검사: 강베기는 X 자로 두 번(hits·power: 1.1 씩, 합 2.2) · 회전베기는 없음 (한손검일 때만, 2026-12-10)
   dual: {
-    strike: { anim: ANIM.TWIN_STRIKE, hits: 2, power: 1.1, desc: '두 칼로 X 자를 그리며 두 번 내리베어요' },
+    slash: { anim: ANIM.TWIN_STRIKE, hits: 2, power: 1.1, desc: '두 칼로 X 자를 그리며 두 번 내리베어요' },
   },
   // 화염술사: 불꽃 스태프로도 명상 (파이어볼은 지팡이로만, 2026-12-11)
   flame: {
-    strike: { anim: ANIM.STRIKE_STAFF, desc: '불꽃 스태프로도 명상할 수 있어요' },
+    meditate: { anim: ANIM.STRIKE_STAFF, desc: '불꽃 스태프로도 명상할 수 있어요' },
   },
   frost: {
-    strike: { anim: ANIM.STRIKE_STAFF, desc: '서리 마법책으로도 명상할 수 있어요' },
+    meditate: { anim: ANIM.STRIKE_STAFF, desc: '서리 마법책으로도 명상할 수 있어요' },
   },
   storm: {
-    strike: { anim: ANIM.STRIKE_STAFF, desc: '번개 팔찌로도 명상할 수 있어요' },
+    meditate: { anim: ANIM.STRIKE_STAFF, desc: '번개 팔찌로도 명상할 수 있어요' },
   },
   // 로그: 단도로도 올려베기 · 질풍베기
   ninja: {}, // 닌자도 도적 스킬(올려베기·질풍베기)을 쓰지 않는다 (단검 동작이 없다)
@@ -2112,10 +2106,12 @@ export const STONE_UP = {
   axe: { name: '돌 도끼', lv: 10, dura: 100 },
   pickaxe: { name: '돌 곡괭이', lv: 10, dura: 100 },
   shovel: { name: '돌 삽', lv: 10, dura: 100 },
-  woodSword: { dura: 600, name: '돌검', lv: 15, atk: 9 },
-  bow: { dura: 600, name: '돌촉 활', lv: 15, atk: 9 },
-  staff: { dura: 600, name: '돌 지팡이', lv: 15, atk: 9 },
-  dagger: { dura: 600, name: '돌 단검', lv: 15, atk: 9 },
+  // 돌 무기 (2026-12-15 Lv15 +9 → Lv20 +12): 레벨 공격력에 더하는 몫이 2차 무기(Lv30 +18)와 같은 27% 쯤
+  // 이름은 곰 무기 (곰 방어구와 맞춤, 재료도 애기곰 털·발톱). 저장 키(Player.up)는 돌 도구와 같은 칸을 그대로 쓴다
+  woodSword: { dura: 600, name: '곰발톱 검', lv: 20, atk: 12 },
+  bow: { dura: 600, name: '곰발톱 활', lv: 20, atk: 12 },
+  staff: { dura: 600, name: '곰발톱 지팡이', lv: 20, atk: 12 },
+  dagger: { dura: 600, name: '곰발톱 단검', lv: 20, atk: 12 },
 };
 // 무기가 더해 주는 공격력: 돌 > 나무(0). 스텟 공격력에 더한 뒤 무기 배수(WEAPON_MULT)를 곱한다
 // 2차 무기는 JOB2[…].atk (돌로 바꾸지 않는다)

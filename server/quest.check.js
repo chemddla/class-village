@@ -47,19 +47,25 @@ assert.equal(w.pk, 0, '쓰러지면 처음부터');
 for (let i = 0; i < PASSIVE_QUESTS.giantHeart.n; i++) questKill(w, 'chul', 20);
 assert.equal(w.sk, 'ironSkin,giantHeart');
 assert.equal(w.qk, 0, '강타 퀘스트 레벨이 아닌 몬스터는 안 셈');
-// 전직한 뒤에도 강타 퀘스트를 깰 수 있다: 몽둥이 대신 그 직업 무기가 있어야 직업 강타(강베기)를 배운다
-const wq = { xp: xpAt(10), job: 'warrior', own: 'club', sk: '', qk: 0, pk: 0 };
+// 전직한 뒤에도 강타 퀘스트를 깰 수 있다: 몽둥이가 있어야 강타를 배운다 (강타는 몽둥이로만)
+const wq = { xp: xpAt(10), job: 'warrior', own: 'woodSword', sk: '', qk: 0, pk: 0 };
 for (let i = 0; i < q.n; i++) questKill(wq, 'haak', 5);
 assert.equal(wq.qk, q.n, '전직해도 강타 퀘스트를 셈');
-assert.equal(wq.sk, '', '전사는 몽둥이로는 못 배움');
-wq.own = 'woodSword';
+assert.equal(wq.sk, '', '목검으로는 강타를 못 배움');
+wq.own = 'club';
 checkQuest(wq);
-assert.equal(wq.sk, 'strike', '목검이 있으면 강베기를 배움');
-assert.equal(skillOf('strike', 'warrior').name, '강베기');
-assert.deepEqual(Object.keys(skillOf('strike', 'archer').weapons), ['bow', 'club'], '관통 화살은 활로 (몽둥이를 들면 몽둥이 강타)');
-assert.equal(skillOf('strike', 'mage').name, '명상');
-assert.equal(skillOf('strike', 'thief').name, '올려베기');
-assert.equal(skillOf('strike', '').name, '강타');
+assert.equal(wq.sk, 'strike', '몽둥이가 있으면 강타를 배움');
+assert.deepEqual(Object.keys(skillOf('strike', 'archer').weapons), ['club'], '강타는 전직해도 몽둥이로만');
+// 직업 강타: Lv 10 에 전직하면 저절로 배운다 (퀘스트 없음)
+{
+  const { JOB_STRIKE, knowsSkill, SKILLS: S } = await import('../shared/world.js');
+  assert.deepEqual(Object.values(JOB_STRIKE).map((k) => S[k].name), ['강베기', '관통 화살', '명상', '올려베기']);
+  assert.equal(SKILL_QUESTS.slash, undefined);
+  assert.ok(knowsSkill('slash', [], 'warrior', 10));
+  assert.ok(!knowsSkill('slash', [], 'archer', 10), '다른 직업 강타는 모름');
+  assert.ok(!knowsSkill('meditate', [], '', 10), '전직 전에는 모름');
+  assert.deepEqual(Object.keys(S.pierceShot.weapons), ['bow']);
+}
 const a = { xp: xpAt(15), job: 'archer', sk: '', pk: 0 };
 questKill(a, 'haak', 16, { dealt: 900, taken: 300, crit: 4 });
 assert.equal(a.pk, 4, '궁수는 치명타 횟수');
@@ -121,7 +127,7 @@ const qb = { xp: xpAt(30), job: '', own: '', sk: '', qk: 0, pk: 0, tut: TUT_STEP
 assert.ok(levelOf(qb.xp).lv >= 30, '레벨이 넉넉하면 내리지 않음 (2차 전직 단계 경험치로 오를 수는 있음)');
 assert.equal(qb.job, 'archer');
 const qc = { xp: xpAt(12), job: 'thief', own: '', sk: '', qk: 0, pk: 0, tut: TUT_STEPS };
-assert.deepEqual(questClearAll(qc, become(qc)).slice(0, 5), ['Lv 25', '올려베기 스킬', '바람 걸음 스킬', '그림자 몸놀림 스킬', '질풍베기 스킬'], '전직한 도적: 올려베기 → 패시브 둘 → 질풍베기');
+assert.deepEqual(questClearAll(qc, become(qc)).slice(0, 5), ['Lv 25', '강타 스킬', '바람 걸음 스킬', '그림자 몸놀림 스킬', '질풍베기 스킬'], '전직한 도적: 강타 → 패시브 둘 → 질풍베기 (올려베기는 전직하면 저절로)');
 // Lv 20 직업 액티브 스킬 퀘스트 (2단계): 저절로 배우지 않고, 1단계 Lv 16~22 몬스터 → 2단계 필드보스
 {
   const { ACTIVE_QUEST, FIELD_BOSS, knowsSkill } = await import('../shared/world.js');
@@ -223,5 +229,9 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
   assert.equal(mqMigrate(27), MAIN_STEPS.length, '다 마쳤으면 새 판에서도 다 마침');
   assert.equal(mqMigrate(10, MQ_VER), 10, '이미 새 판이면 그대로');
   for (let m = 0; m <= 27; m++) assert.ok(mqMigrate(m) >= m && mqMigrate(m) <= MAIN_STEPS.length);
+  // 판 1 → 2: 8장 맨 앞(17)에 돌 무기 단계
+  assert.equal(mqMigrate(17, 1), 17, '7장을 막 끝냈으면 돌 무기 단계가 다음 차례');
+  assert.equal(mqMigrate(18, 1), 19, '필드보스를 깼으면 돌 무기 단계는 지나간 것으로');
+  assert.equal(mqMigrate(32, 1), MAIN_STEPS.length);
 }
 console.log('quest.check: ok');

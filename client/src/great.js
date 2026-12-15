@@ -47,7 +47,7 @@ export function greatMelee(action) {
   if (action === 'greatDash' || action === 'greatAir') return { hits: inGreatSwing, power: GREAT_MOVE_POWER[action], kind: 'slash' };
   if (action === 'greatSlam') return { hits: inGreatSlam, power: GREAT_MOVE_POWER.greatSlam, kind: 'slam' };
   if (action === 'greatThrust') return { hits: inGreatThrust, power: SKILLS.greatThrust.power / G.mult, kind: 'thrust' };
-  if (action === 'greatStrike') return { hits: inGreatSlam, power: SKILLS.strike.power / G.mult, kind: 'slam' };
+  if (action === 'greatStrike') return { hits: inGreatSlam, power: SKILLS.slash.power / G.mult, kind: 'slam' };
   return null;
 }
 

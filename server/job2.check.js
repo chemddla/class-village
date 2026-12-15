@@ -117,27 +117,27 @@ assert.ok(!canWield('knightSword', 'warrior', false, 'dual'));
 assert.ok(canWield('knightSword', 'thief', true), '시험 서버는 누구나');
 assert.equal(weaponAtk('knightSword'), 18, '무기 공격력 +18');
 assert.equal(weaponAtk('knightSword', ['woodSword']), 18);
-assert.equal(weaponAtk('woodSword', ['woodSword']), 9, '돌검은 그대로');
+assert.equal(weaponAtk('woodSword', ['woodSword']), 12, '돌검은 그대로');
 assert.equal(WEAPON_MULT.knightSword, 0.95);
 assert.equal(WEAPON_STAT.knightSword, 'str');
 assert.equal(TOOL_DURABILITY.knightSword, 1000);
 assert.equal(swingAs('knightSword'), 'woodSword', '기본 공격은 목검 동작');
-// Lv30 전사 스텟 공격력(60 쯤)에서 기사 검 한 대가 돌검 한 대보다 세다: (60 + 18) × 0.95 > 60 + 9
-assert.ok((60 + 18) * WEAPON_MULT.knightSword > 60 + 9, 'Lv30 이면 기사 검이 돌검보다 세다');
+// Lv30 전사 스텟 공격력(60 쯤)에서 기사 검 한 대가 돌검 한 대보다 세다: (60 + 18) × 0.95 > 60 + 12
+assert.ok((60 + 18) * WEAPON_MULT.knightSword > 60 + 12, 'Lv30 이면 기사 검이 돌검보다 세다');
 // 방패 막기 · 회전베기 −30% · 강베기 밀치기
 assert.deepEqual(K.block, { chance: 0.25, take: 0.3, arc: Math.PI / 3 });
 assert.equal(K.whirlHurt, 0.7);
 assert.ok(K.shove > 1);
 // 강베기·회전베기: 한손검(목검)을 들었을 때만. 기사가 돼도 기사 검과 방패로는 못 쓴다
-for (const id of ['strike', 'whirl']) {
+for (const id of ['slash', 'whirl']) {
   const s1 = skillOf(id, 'warrior');
   const s2 = skillOf(id, 'warrior', 'knight');
-  assert.deepEqual(Object.keys(s2.weapons).filter((k) => k !== 'club'), ['woodSword'], `${id} 는 목검만 (강타는 몽둥이도)`);
+  assert.deepEqual(Object.keys(s2.weapons), ['woodSword'], `${id} 는 목검만`);
   assert.equal(s2.weapons.woodSword, s1.weapons.woodSword, `${id} 목검 모습은 그대로`);
   assert.equal(s2.power, SKILLS[id].power);
   assert.equal(s2.mp, s1.mp);
 }
-assert.equal(skillOf('strike', 'warrior', 'dual').weapons.knightSword, undefined);
+assert.equal(skillOf('slash', 'warrior', 'dual').weapons.knightSword, undefined);
 // 쌍검사 무기·스킬 (docs/2차_전직_설계.md 2-3)
 const D = JOB2.dual;
 assert.equal(D.tool, 'twinSword');
@@ -151,13 +151,13 @@ assert.ok(canWield('twinSword', 'warrior', false, 'dual'), '쌍검사는 쌍둥�
 assert.ok(canWield('woodSword', 'warrior', false, 'dual'), '1차 무기도 그대로 든다');
 assert.ok(!canWield('twinSword', 'warrior', false, 'knight'), '기사는 못 든다');
 assert.ok(!canWield('twinSword', 'warrior'), '2차 전직 전에는 못 든다');
-assert.equal(skillOf('strike', 'warrior', 'dual').weapons.twinSword, ANIM.TWIN_STRIKE);
+assert.equal(skillOf('slash', 'warrior', 'dual').weapons.twinSword, ANIM.TWIN_STRIKE);
 assert.equal(skillOf('whirl', 'warrior', 'dual').weapons.twinSword, undefined, '회전베기는 한손검일 때만');
 assert.equal(skillOf('whirl', 'warrior', 'great').weapons.greatSword, undefined, '회전베기는 한손검일 때만');
 assert.ok(skillOf('whirl', 'warrior', 'dual').weapons.woodSword, '목검 회전베기도 남음');
 assert.equal(skillOf('whirl', 'warrior', 'knight').weapons.twinSword, undefined);
 // 강베기 1.1 두 번 = 2.2
-assert.equal(JOB2_SKILLS.dual.strike.power * JOB2_SKILLS.dual.strike.hits, 2.2);
+assert.equal(JOB2_SKILLS.dual.slash.power * JOB2_SKILLS.dual.slash.hits, 2.2);
 // 2차 전직을 끝내면 무기를 받는다 (두 번 받지 않음)
 const w = { ...fresh(30), j2: 'dual' };
 assert.equal(giveJob2Tool(w), 'twinSword');
@@ -193,7 +193,7 @@ assert.ok(Math.abs(farMult('longBow', 15) - 1.1) < 1e-9);
 assert.ok(Math.abs(farMult('longBow', 40) - 1.2) < 1e-9, '최대 +20%');
 assert.equal(farMult('bow', 30), 1, '나무 활에는 없음');
 // 관통 화살·연사는 무기 종류 '활'로만 (장궁 불가)
-assert.equal(skillOf('strike', 'archer', 'long').weapons.longBow, undefined);
+assert.equal(skillOf('pierceShot', 'archer', 'long').weapons.longBow, undefined);
 assert.equal(skillOf('volley', 'archer', 'long').weapons.longBow, undefined);
 assert.equal(skillOf('volley', 'archer', 'long').weapons.bow, ANIM.VOLLEY);
 // 차지샷: 궁사 2차 액티브. 장궁으로만 · 2단계가 1단계보다 늦게, 더 세고 더 많이 꿰뚫는다
@@ -233,7 +233,7 @@ assert.equal(giveJob2Tool(ar), 'longBow');
   assert.equal(weaponAtk('flameStaff'), F.atk);
   assert.ok(canWield('flameStaff', 'mage', false, 'flame') && !canWield('flameStaff', 'mage', false, ''), '화염술사만 든다');
   assert.equal(skillOf('fireball', 'mage', 'flame').weapons.flameStaff, undefined, '파이어볼은 지팡이로만');
-  assert.ok(skillOf('strike', 'mage', 'flame').weapons.flameStaff, '명상은 불꽃 스태프로도');
+  assert.ok(skillOf('meditate', 'mage', 'flame').weapons.flameStaff, '명상은 불꽃 스태프로도');
   // 플레임볼 (화염술사 2차 액티브): 불꽃 스태프로만 · 파이어볼보다 크고 넓게 · 불 속성
   const FB = SKILLS.flameball, FI = SKILLS.fireball;
   assert.equal(FB.j2, 'flame');
@@ -321,7 +321,7 @@ console.log('2차 전직 퀘스트 검사 통과');
   assert.deepEqual(Object.keys(H.weapons), ['windDagger']);
   assert.equal(Object.values(W.ANIM).filter((v) => v === W.ANIM.ROGUE_HASTE).length, 1, '쾌속 동작 번호는 하나뿐');
   // 로그는 도적 스킬을 쓰지 않고, 쾌속 대신 어썰트를 배운다
-  assert.equal(W.skillOf('strike', 'thief', 'rogue').weapons.windDagger, undefined, '로그는 도적 스킬을 쓰지 않는다');
+  assert.equal(W.skillOf('upper', 'thief', 'rogue').weapons.windDagger, undefined, '로그는 도적 스킬을 쓰지 않는다');
   assert.equal(W.skillOf('gale', 'thief', 'rogue').weapons.windDagger, undefined);
   assert.ok(!W.knowsSkill('haste', [], 'thief', 40, 'rogue'), '쾌속은 아직 배우지 않는다');
   const GX = W.SKILLS.galeCross;
@@ -363,7 +363,7 @@ console.log('2차 전직 퀘스트 검사 통과');
   // 표창은 단도와 한 세트: 개수를 따로 세지 않는다 (작업대 표창 묶음·주머니 없음, 내구도만)
   assert.equal(W.STARS, undefined);
   assert.ok(!S.RECIPES.some((r) => r.item === 'stars'));
-  assert.equal(W.skillOf('strike', 'thief', 'ninja').weapons.shuriken, undefined, '닌자는 도적 스킬을 표창으로 쓰지 않는다');
+  assert.equal(W.skillOf('upper', 'thief', 'ninja').weapons.shuriken, undefined, '닌자는 도적 스킬을 표창으로 쓰지 않는다');
 }
 
 // 전격술사: 2차 무기 번개 팔찌 · 기본 공격 전격 · 패시브 전류(감전)
@@ -485,13 +485,12 @@ console.log('전격술사 검사 통과');
 }
 console.log('2차 전직 숲·늪 퀘스트 세기 검사 통과');
 
-// 몽둥이: 전직해도 누구나 · 공격 스텟은 그 직업 주 스텟 · 직업 강타도 몽둥이로 쓴다
+// 몽둥이: 전직해도 누구나 · 공격 스텟은 그 직업 주 스텟 · 강타는 몽둥이로
 {
   const W = await import('../shared/world.js');
   assert.equal(W.weaponStat('club', ''), 'str');
   assert.equal(W.weaponStat('club', 'mage'), 'int');
   assert.equal(W.weaponStat('bow', 'mage'), 'dex');
-  assert.equal(W.skillOf('strike', 'archer').weapons.club, W.ANIM.STRIKE_CLUB);
-  assert.ok(W.skillOf('strike', 'archer').weapons.bow);
+  assert.deepEqual(W.skillOf('strike', 'archer').weapons, { club: W.ANIM.STRIKE_CLUB }, '강타는 몽둥이로만');
 }
 console.log('job2.check: club ok');
