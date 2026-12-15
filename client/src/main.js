@@ -7385,6 +7385,9 @@ let frameNo = 0;
 let slowFrames = 0;
 let slowTime = 0;
 let slowFor = 0;
+let fastFor = 0; // 넉넉히 빠른 0.5초 구간이 이어진 수 (낮춘 해상도를 되돌릴 때)
+let raised = false; // 해상도를 되돌린 적이 있나
+let raiseLock = false; // 되돌렸다가 다시 느려진 적이 있으면 이 탭에서는 더 올리지 않는다 (오르내리며 깜빡이지 않게)
 let wasLoading = true; // 바로 앞 장면에 로딩 화면이 떠 있었나 (frame)
 let qStep = 0; // 가벼운 모드에서 화질을 더 낮춘 횟수 (기억하지 않는다: 새로 고치면 처음 화질로)
 let noLines = LOW; // 다른 학생의 외곽선을 끈 상태인지 (자동 화질 2단계 · 가벼운 모드는 처음부터)
@@ -7807,9 +7810,12 @@ function frame() {
     // 자동 화질: 2초 넘게 27fps 에 못 미치면 한 단계씩 낮춘다. 고화질이면 먼저 가벼운 모드로 (풀·나무 수와 안티에일리어싱은
     // 처음 만들 때 정해져 화면을 새로 고쳐 바꾼다, 이 탭에 기억) → 다른 학생 외곽선 끄기 → 해상도 0.5배까지(20%씩)
     // 해상도는 화면 전체가 흐려져 가장 티가 나므로 맨 나중에 (외곽선은 그리기 횟수가, 해상도는 화면 칠하기가 벅찬 기기에 듣는다)
-    // shortcut: 한 번 낮추면 다시 올리지 않는다 (오르내리며 깜빡이지 않게), 올려야 하면 새로고침
+    // 해상도만은 10초 넘게 넉넉히 빠르면(한 장면 20ms 안) 한 단계씩 되돌린다: 들어올 때·창을 오갈 때 잠깐 느린 탓에 0.5배로 굳어 흐렸다. 되돌린 뒤 다시 느려지면 그 탭에서는 그만
+    // shortcut: 가벼운 모드·외곽선은 되돌리지 않는다 (새로 고쳐야 바뀐다), FPS 를 눌러 처음 화질로
     // 기준은 27fps: 화면이 30Hz 인 기기는 멀쩡해도 딱 30fps 라, 30을 기준으로 하면 끝 단계까지 내려가 (기억까지 돼) 머문다
     slowFor = slowFrames > 5 && slowTime / slowFrames > 1 / 27 ? slowFor + 1 : 0;
+    fastFor = slowFrames > 5 && slowTime / slowFrames < 1 / 50 ? fastFor + 1 : 0;
+    const prTop = Math.min(devicePixelRatio, LOW ? 0.75 : 1);
     slowFrames = slowTime = 0;
     if (slowFor >= 4 && !LOW && params.get('q') !== 'high') { // ?q=high 는 새로 고쳐도 고화질이라 되풀이되므로 아래 단계로
       // 예전에는 새로 고쳐 바꿨다: 그때마다 마을을 다시 만드느라 3~4초 멈췄다 (2026-12-01 수업: 3시간에 27번)
@@ -7819,9 +7825,17 @@ function frame() {
       if (!noLines) {
         noLines = true;
         for (const o of others.values()) o.char.setOutline(false);
-      } else renderer.setPixelRatio(Math.max(0.5, renderer.getPixelRatio() * 0.8));
+      } else {
+        if (raised) raiseLock = true; // 되돌린 해상도가 벅찼다
+        renderer.setPixelRatio(Math.max(0.5, renderer.getPixelRatio() * 0.8));
+      }
       qStep++;
       slowFor = -4; // 낮춘 효과가 보일 때까지 잠깐 기다린다
+    } else if (fastFor >= 20 && !raiseLock && renderer.getPixelRatio() < prTop) {
+      renderer.setPixelRatio(Math.min(prTop, renderer.getPixelRatio() / 0.8));
+      raised = true;
+      qStep = Math.max(0, qStep - 1);
+      fastFor = 0;
     }
     fpsFrames = 0;
     fpsTime = 0;
