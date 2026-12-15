@@ -509,7 +509,7 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 .equip-life .equip-col { grid-template-columns: 1fr 1fr; }
 #quest-panel { width: min(330px, calc(100% - 24px)); }
 /* 일일 퀘스트 단추 (오른쪽 메뉴 단추 바로 아래, 늘 보임) · 남은 수 숫자 알림 · 진행 상황 창 (단추 왼쪽에 뜬다) */
-#menu #daily-btn { position: relative; }
+#menu #daily-btn { position: relative; text-align: left; }
 #daily-badge { position: absolute; top: -6px; left: -6px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; background: #e5484d; color: #fff; font-size: 12px; line-height: 20px; text-align: center; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); }
 #daily-panel { position: fixed; top: max(56px, calc(env(safe-area-inset-top) + 44px)); right: 124px; z-index: 6; width: min(330px, calc(100% - 136px)); max-height: calc(100% - 80px); overflow: auto; padding: 14px 16px; }
 #daily-panel h3 { margin: 0 0 6px; font-size: 14px; cursor: move; user-select: none; touch-action: none; }
