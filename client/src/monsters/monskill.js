@@ -43,10 +43,37 @@ export function createSkill(scene, kind, M) {
   // 반딧불이 번개 고리: 전격술사 번개 줄기(zap.js)로 땅 위에 지글거리는 고리 + 몸에서 고리로 뻗는 가지 (처음 쓸 때 만듦)
   let zaps = null, bolt = null; // bolt: { t, x, z, gy }
   const BOLT_LIFE = 0.55;
+  // 찌릿 장어 '찌릿 고리': 몸에서 땅으로 번개가 퍼지며 고리가 바깥(SK.r)까지 확 번져 나가고, 뒤따라 안쪽 고리 · 고리 끝에서 바깥으로 갈라지는 잔가지
+  const EEL_LIFE = 0.75;
+  function eelTick() {
+    const t = bolt.t, gy = bolt.gy, y = gy + 0.08, col = { core: '#fff27a', halo: '#ffb300', haloA: 0.7 };
+    const fade = (a, b) => Math.max(0, 1 - Math.max(0, t - a) / (b - a)) ** 0.7;
+    const ringAt = (key, R, w, alpha, n = 26) => { // 톱니처럼 안팎으로 꺾인 고리 (둥근 테가 아니라 번개로 보이게)
+      const pts = [];
+      for (let i = 0; i <= n; i++) { const q = (i / n) * PI * 2 + bolt.spin, r = R * (1 + (i % n % 2 ? 0.1 : -0.07) * (0.6 + 0.4 * Math.sin(i * 2.3 + bolt.spin))); pts.push(new THREE.Vector3(bolt.x + Math.sin(q) * r, y, bolt.z + Math.cos(q) * r)); }
+      zaps.set(key, pts, { w, alpha, dots: false, ...col });
+    };
+    const R1 = 0.35 + (SK.r - 0.35) * sm(t / 0.28); // 바깥 고리: 0.28초에 끝까지 번짐
+    ringAt('ring', R1, 1.4, fade(0.3, EEL_LIFE));
+    if (t > 0.08) ringAt('ring2', 0.25 + (SK.r * 0.55 - 0.25) * sm((t - 0.08) / 0.3), 1, fade(0.3, EEL_LIFE) * 0.85, 16); // 뒤따르는 안쪽 고리
+    const body = new THREE.Vector3(bolt.x, gy + 0.32, bolt.z); // 일어선 몸 가운데쯤
+    if (t < 0.45) for (let i = 0; i < 5; i++) { // 몸에서 고리로 뻗는 줄기: 가닥마다 각도·꺾인 자리가 달라 거미줄처럼 가지런하지 않게
+      const q = bolt.arms[i], k = 0.4 + 0.25 * ((i * 53) % 7) / 7, side = (i % 2 ? 1 : -1) * 0.35;
+      const Ri = R1 * (0.8 + 0.2 * ((i * 31) % 5) / 5);
+      const mid = new THREE.Vector3(bolt.x + Math.sin(q + side) * Ri * k, y + 0.05, bolt.z + Math.cos(q + side) * Ri * k);
+      zaps.set(`arm${i}`, [body, mid, new THREE.Vector3(bolt.x + Math.sin(q) * Ri, y, bolt.z + Math.cos(q) * Ri)], { w: 1, alpha: fade(0.15, 0.45), ...col });
+    }
+    if (t > 0.22 && t < 0.6) for (let i = 0; i < 7; i++) { // 고리 끝에서 바깥으로 갈라져 나가는 잔가지
+      const q = bolt.forks[i], r0 = SK.r * 0.97, r1 = SK.r + 0.45 + 0.35 * ((i * 37) % 10) / 10;
+      zaps.set(`fork${i}`, [new THREE.Vector3(bolt.x + Math.sin(q) * r0, y, bolt.z + Math.cos(q) * r0), new THREE.Vector3(bolt.x + Math.sin(q + 0.12) * r1, y, bolt.z + Math.cos(q + 0.12) * r1)], { w: 0.9, alpha: fade(0.35, 0.6), ...col });
+    }
+    if (t >= EEL_LIFE) bolt = null;
+  }
   function boltTick(dt) {
     if (!bolt) return;
     bolt.t += dt;
-    if (bolt.t < BOLT_LIFE) {
+    if (bolt.eel) eelTick();
+    else if (bolt.t < BOLT_LIFE) {
       const a = Math.max(0, 1 - bolt.t / BOLT_LIFE) ** 0.6, R = (SK.inner + SK.r) / 2, y = bolt.gy + 0.12, N = 14;
       const ringPts = [];
       for (let i = 0; i <= N; i++) { const q = (i / N) * PI * 2; ringPts.push(new THREE.Vector3(bolt.x + Math.sin(q) * R, y, bolt.z + Math.cos(q) * R)); }
@@ -101,7 +128,8 @@ export function createSkill(scene, kind, M) {
       if (inSpot && kind === 'mulpul') M.slow(SK.slow, '끈적 풀에 붙었어요! 잠깐 느려져요');
       if (kind === 'meok') { pools = cur.spots.map((s) => ({ x: s.x, z: s.z, left: SK.pool })); poolTick = 1; }
     } else if (kind === 'jangeo') {
-      ring('star', 14, SK.r * 0.7);
+      if (!zaps) zaps = createZaps(scene);
+      bolt = { eel: true, t: 0, x: M.x, z: M.z, gy: M.gy(M.x, M.z), spin: Math.random() * PI, forks: Array.from({ length: 7 }, (_, i) => (i / 7) * PI * 2 + Math.random() * 0.6), arms: Array.from({ length: 5 }, (_, i) => (i / 5) * PI * 2 + (Math.random() - 0.5) * 0.9) };
       if (d < SK.r + 0.2) { M.hurt(SK.mul); M.stun(SK.stun, '찌릿! 몸이 저려 꼼짝 못 해요'); }
     } else if (kind === 'gamul') {
       fxAt('dust', 10, cur.tx, cur.tz, { ring: true });
