@@ -1172,11 +1172,11 @@ export function onRoad(x, z, margin = 0) {
 // 건물 터 (학생들이 재료를 모아 함께 짓는 자리, 위치 고정). door: 길이 있는 쪽 (표지판이 그쪽에 선다) 'n' -z · 's' +z · 'w' -x · 'e' +x
 export const PLOTS = [
   { id: 'board', name: '마을 게시판 터', x: -4.5, z: 14.5, w: 3, d: 2, door: 'e' },
-  { id: 'shop', name: '상점 터', x: -16, z: -2.5, w: 8, d: 6, door: 's', signDx: 3.4 }, // 공사가 늘 열려 있다 (ages.js ALWAYS_OPEN) · 표지판은 계산대 오른쪽에
+  { id: 'shop', name: '상점 터', x: -16, z: -2.5, w: 8, d: 6, door: 's', signDx: 3.4 }, // 공사가 늘 열려 있다 (ages.js ALWAYS_OPEN) · 앞문으로 들어가 안 계산대에서 사고판다 (shared/house.js SHOP_ROOM) · 표지판은 오른쪽 진열 창 옆
   { id: 'workshop', name: '가구 공방 터', x: -16, z: 9, w: 8, d: 6, door: 'n' },
-  { id: 'smithy', name: '작업장 터', x: 16, z: -2.5, w: 8, d: 6, door: 's' },
+  { id: 'smithy', name: '작업장 터', x: 16, z: -2.5, w: 8, d: 6, door: 's', signDx: -2, signOut: 0.8 }, // 문으로 들어간다 (shared/house.js SMITHY_ROOM) · 표지판은 문 왼쪽 모루 앞 (오른쪽엔 작업대)
   { id: 'seed', name: '꽃집 터', x: 7.5, z: 19, w: 8, d: 6, door: 'w' },
-  { id: 'townhall', name: '마을회관 터', x: -9, z: 23.5, w: 12, d: 9, door: 'e' },
+  { id: 'townhall', name: '마을회관 터', x: -9, z: 23.5, w: 12, d: 9, door: 'e', signDx: -2.2 }, // 문으로 들어간다 (shared/house.js HALL_ROOM) · 표지판은 문 남쪽 (북쪽엔 꾸미기 작업대)
   { id: 'orchard', name: '공동 과수원 터', x: 42, z: 14, w: 16, d: 12, door: 'n' },
   { id: 'ranch', name: '사육장 터', x: 26, z: 12.5, w: 10, d: 8, door: 'n' }, // 나무 그물로 잡은 몬스터를 풀어 기른다 (shared/ages.js RANCH)
   { id: 'museum', name: '박물관 터', x: -10, z: -27, w: 10, d: 7, door: 'e' },
@@ -1192,11 +1192,11 @@ export const PLOTS = [
   { id: 'pharmacy', name: '약제소 터', x: 16, z: 9, w: 8, d: 6, door: 'n', late: true }, // 동쪽 큰길 남쪽, 작업장 맞은편 (가구 공방과 광장을 사이에 두고 마주 본다) · 회복 물약을 만든다 (shared/shop.js POTIONS)
 ];
 // 표지판 자리: 터의 길 쪽 가장자리 가운데에서 0.2m 바깥 · 판이 길게 놓이는 방향 (ax, az) · 바깥 방향 (nx, nz)
-// signDx: 표지판을 가장자리를 따라 옆으로 비켜 세우는 거리 (다리처럼 길 한가운데를 막으면 안 될 때)
+// signDx: 표지판을 가장자리를 따라 옆으로 비켜 세우는 거리 (다리처럼 길 한가운데를 막으면 안 될 때) · signOut: 바깥(길 쪽)으로 더 내미는 거리
 export function plotSign(p) {
   const g = plotSignAt(p);
-  const dx = p.signDx ?? 0;
-  return { ...g, x: g.x + g.ax * dx, z: g.z + g.az * dx };
+  const dx = p.signDx ?? 0, out = p.signOut ?? 0;
+  return { ...g, x: g.x + g.ax * dx + g.nx * out, z: g.z + g.az * dx + g.nz * out };
 }
 function plotSignAt(p) {
   const out = 0.2;
@@ -1205,8 +1205,7 @@ function plotSignAt(p) {
   if (p.door === 'e') return { x: p.x + p.w / 2 + out, z: p.z, ax: 0, az: 1, nx: 1, nz: 0 };
   return { x: p.x, z: p.z + p.d / 2 + out, ax: 1, az: 0, nx: 0, nz: 1 };
 }
-// 상점 건물 앞 계산대: 사람(상인) 없이 계산대 앞에서 F로 팔고 산다 (shared/shop.js). 반이 상점을 다 지어야 쓸 수 있다
-// x, z 는 학생이 서는 계산대 앞자리 · 계산대 판은 x -18.3 ~ -13.7, z 0.3 ~ 0.9 (client/src/build.js 상점 모양)
+// 상점 앞자리 (예전 바깥 계산대 자리). 지금 사고파는 계산대는 상점 안에만 있다 (shared/house.js SHOP_IN_COUNTER)
 export const SHOP_COUNTER = { x: -16, z: 1.4, name: '상점' };
 // 작업장 작업대: 작업장이 Lv1 로 서면 건물 앞(표지판 오른쪽)에 생겨 F로 목재·돌·부산물로 도구를 만든다 (부딪힘은 ages.js inBuilt)
 // 마을 사람(NPC)은 두지 않는다. 상점 계산대·작업대 모두 사람 없이 물건만

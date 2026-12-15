@@ -666,7 +666,7 @@ function building(id, age, W, D, lv = 5) {
   }
   // 일반 건물: 건물마다 지붕 모양·벽 재료·색이 다르다 (나무 시대는 레벨마다 자라고 꾸밈이 붙는다, 돌 시대는 판자·돌·기와로)
   // 나무 시대는 나무와 돌이 주 재료: 엇갈려 짠 통나무 벽 · 돌 기초 · 판자 문과 문틀 · 짚·너와·돌판 지붕의 줄 · 덧문 달린 나무 창
-  //   상점: 밝은 자작나무 통나무 + 앞으로 기운 너와 외지붕 · 통나무 계산대(Lv2 과일 바구니) · Lv2 줄무늬 천 차양 · 판자 과일 상자 · Lv3 나무 통·동전 간판
+  //   상점: 밝은 자작나무 통나무 + 앞으로 기운 너와 외지붕 · 가운데 문 · 양옆 진열 창(과일·꽃 화분) · 문 위 간판 · Lv2 꽃 양동이·판자 과일 상자 · Lv3 나무 통·동전 간판
   //   작업장: 아래는 돌벽, 위는 짙은 통나무 + 잿빛 돌판 지붕 + 돌을 쌓은 큰 굴뚝(Lv2 부터 연기) · Lv2 돌 화덕·장작더미 · Lv3 그루터기 위 모루·풀무·물통
   //   마을회관: 높은 벽 + 짚을 세 겹 얹은 모임지붕 + 넓은 문 · Lv2 문 위 작은 지붕 · Lv3 종 달린 작은 탑
   //   꽃집: 복숭아빛 통나무 오두막 + 이끼 지붕(Lv2 부터 꽃이 핌) + 옆에 덩굴 시렁 꽃밭(돌 시대는 유리 온실) · 흙 화분
@@ -687,29 +687,34 @@ function building(id, age, W, D, lv = 5) {
     else { stoneBase(parts, bw + 0.5, bd + 0.5, 1.1); logWalls(parts, bw, bd, H, { a: 0xbf9f76, b: 0xd9c19b }); }
     if (stone) shedRoof(parts, bw, bd, H, rise, [C.tile], C.plank, 0.45, { lines: C.tileDark });
     else shedRoof(parts, bw, bd, H, rise, [0x9a6a45], 0xbf9f76, 0.45, { lines: 0x7d5434, alt: 0x8a5d3c });
-    // 계산대는 집 크기와 상관없이 늘 같은 자리 (SHOP_COUNTER: 사고파는 곳 · inBuilt 가 막는 판): 판자 앞판 + 두툼한 윗판 + 양 끝 통나무 기둥
-    const cw = (W - 1.4) * 0.7, cz = (D - 1.4) / 2 + 0.8;
-    parts.push(box(cw, 0.68, 0.5, 0, 0.34, cz, stone ? C.plankDark : C.plankDark), box(cw + 0.16, 0.09, 0.66, 0, 0.73, cz, C.plank));
-    for (let x = -cw / 2 + 0.3; x < cw / 2 - 0.1; x += 0.32) parts.push(box(0.03, 0.6, 0.02, x, 0.34, cz + 0.26, 0x9c6b40));
-    for (const s of [-1, 1]) parts.push(cyl(0.1, 0.78, s * (cw / 2 + 0.02), 0.39, cz + 0.2, C.log), cyl(0.085, 0.03, s * (cw / 2 + 0.02), 0.79, cz + 0.2, C.logEnd));
-    if (f2) { // 과일 바구니 셋 (계산대 위)
-      [[-cw / 3, 'apple'], [0, 'orange'], [cw / 3, 'grape']].forEach(([x, kind]) => { // 엮은 바구니 (사과 · 귤 · 포도)
-        parts.push(cyl(0.2, 0.15, x, 0.85, cz, 0xa77c4a, { r2: 0.25, seg: 10 }), cyl(0.255, 0.04, x, 0.92, cz, 0x8a6236, { seg: 10 }));
-        for (const f of [0.82, 0.88]) parts.push(cyl(0.22 + (f - 0.82) * 0.5, 0.015, x, f, cz, 0x8a6236, { seg: 10 })); // 바구니 엮은 줄
-        if (kind === 'grape') { fruit(parts, x - 0.06, 0.95, cz, 'grape'); fruit(parts, x + 0.08, 0.95, cz + 0.05, 'grape'); }
-        else for (let k = 0; k < 4; k++) fruit(parts, x + Math.cos(k * 1.6) * 0.1, 0.97 + (k === 3 ? 0.07 : 0), cz + Math.sin(k * 1.6) * 0.1, kind, k);
-      });
-      // 줄무늬 천 차양 (계산대 위로) + 통나무 받침대 둘 + 앞 끝에 통나무 막대와 늘어진 천 띠
-      const aw = cw + 0.5, z0 = front + 0.1, y0 = H - 0.3, z1 = cz + 0.55, y1 = Math.max(1.75, H - 0.85);
-      const len = Math.hypot(z1 - z0, y0 - y1), th = Math.atan2(y0 - y1, z1 - z0), n = 7;
-      for (let k = 0; k < n; k++) {
-        const c = k % 2 ? C.cloth2 : C.cloth;
-        parts.push(paint(new THREE.BoxGeometry(aw / n, 0.05, len).rotateX(th).translate(-aw / 2 + (k + 0.5) * (aw / n), (y0 + y1) / 2, (z0 + z1) / 2), c));
-        parts.push(box(aw / n, 0.22, 0.03, -aw / 2 + (k + 0.5) * (aw / n), y1 - 0.13, z1 + 0.03, c)); // 늘어진 천 띠
+    // 앞: 가운데 문 (안으로 들어간다, shared/house.js SHOP_ROOM) · 양옆 큰 진열 창 (왼쪽 과일 · 오른쪽 꽃 화분) · 문 위 상점 간판 (동전 · 사과 · 꽃)
+    const z = front + (stone ? 0.03 : 0.17), ww = Math.min(1.2, bw / 2 - 0.95);
+    for (const s of [-1, 1]) {
+      const wx = s * (0.75 + ww / 2);
+      parts.push(box(ww + 0.18, 1.08, 0.08, wx, 1.22, z, stone ? 0xfdf6e8 : C.logDark), box(ww, 0.92, 0.04, wx, 1.24, z + 0.03, 0xd3e9f0)); // 창틀 · 유리
+      parts.push(box(0.04, 0.92, 0.05, wx, 1.24, z + 0.05, stone ? 0xfdf6e8 : C.logDark), box(ww, 0.04, 0.05, wx, 1.45, z + 0.05, stone ? 0xfdf6e8 : C.logDark)); // 창살
+      parts.push(box(ww + 0.3, 0.07, 0.34, wx, 0.72, z + 0.16, C.plank), box(ww + 0.3, 0.05, 0.05, wx, 0.66, z + 0.31, C.plankDark)); // 진열 턱
+      if (s < 0) { // 과일 (아래 줄 넷 + 위 둘)
+        for (let k = 0; k < 4; k++) fruit(parts, wx - ww / 2 + 0.17 + k * ((ww - 0.34) / 3), 0.76, z + 0.18, k % 2 ? 'orange' : 'apple', k);
+        fruit(parts, wx - 0.12, 0.9, z + 0.14, 'apple', 1); fruit(parts, wx + 0.12, 0.9, z + 0.14, 'grape');
+      } else for (let k = 0; k < 3; k++) { // 작은 꽃 화분 셋
+        const fx = wx - ww / 2 + 0.2 + k * ((ww - 0.4) / 2);
+        parts.push(cyl(0.08, 0.14, fx, 0.83, z + 0.17, 0xc8714a, { r2: 0.1, seg: 10 }));
+        flower(parts, fx, 0.92, z + 0.17, FLOWERS[(k + 1) % FLOWERS.length], 0.14);
       }
-      parts.push(cyl(0.05, aw + 0.25, 0, y1 + 0.01, z1 + 0.02, C.log, { rz: Math.PI / 2 })); // 앞 끝 통나무 막대
-      for (const s of [-1, 1]) parts.push(cyl(0.06, y1, s * aw / 2, y1 / 2, z1 - 0.05, C.logDark));
+      if (f2) { // 진열 창 앞 꽃 양동이 (팔려고 꽂아 둔 꽃)
+        parts.push(cyl(0.16, 0.32, wx, 0.16, front + 0.55, 0x9aa3ad, { r2: 0.19, seg: 12 }), cyl(0.18, 0.03, wx, 0.31, front + 0.55, 0x7d858e, { seg: 12 }));
+        for (let k = 0; k < 4; k++) flower(parts, wx + Math.cos(k * 1.7) * 0.08, 0.42 + (k % 2) * 0.08, front + 0.55 + Math.sin(k * 1.7) * 0.08, FLOWERS[(k + (s > 0 ? 2 : 0)) % FLOWERS.length], 0.13);
+      }
     }
+    { // 문 위 상점 간판: 테 두른 판 + 금빛 동전 · 빨간 사과 · 분홍 꽃 (누가 봐도 물건을 사고파는 곳)
+      const sy = Math.min(H - 0.22, 2.12), sz = z + 0.05;
+      parts.push(box(1.7, 0.44, 0.08, 0, sy, sz, stone ? 0xfffaf0 : C.plank), box(1.82, 0.06, 0.1, 0, sy + 0.23, sz, C.logDark), box(1.82, 0.06, 0.1, 0, sy - 0.23, sz, C.logDark));
+      parts.push(cyl(0.16, 0.04, -0.5, sy, sz + 0.06, 0xf2c94c, { rx: Math.PI / 2, seg: 14 }), cyl(0.09, 0.05, -0.5, sy, sz + 0.07, 0xd9a92e, { rx: Math.PI / 2, seg: 10 }));
+      fruit(parts, 0, sy - 0.12, sz + 0.08, 'apple');
+      flower(parts, 0.5, sy - 0.05, sz + 0.07, FLOWERS[0], 0.2);
+    }
+    wins = [];
     if (f2) { // 판자 과일 상자 (건물 왼쪽 옆)
       const x = -bw / 2 - 0.55;
       crate(parts, x, 0, front - 0.45, 0.7, 0.45, 0.6, wood); crate(parts, x, 0, front - 1.15, 0.7, 0.45, 0.6, wood); crate(parts, x, 0.45, front - 0.8, 0.66, 0.4, 0.56, wood);
