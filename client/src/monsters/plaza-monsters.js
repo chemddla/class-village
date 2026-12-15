@@ -1297,7 +1297,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       if (owned) return;
       const t = performance.now();
       const fresh = t >= followUntil; // 한동안 소식이 없다가 처음 받음
-      followUntil = t + 1500;
+      followUntil = t + 2500; // 한가할 때 2초마다 오므로 그보다 길게 (짧으면 2초마다 혼자 판단하다 다시 맞춰져 튐)
       const nx = x / 100, nz = z / 100;
       let vx = 0, vz = 0;
       if (snap && !fresh) {

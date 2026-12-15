@@ -553,7 +553,7 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
       if (owned) return;
       const t = performance.now();
       const fresh = t >= followUntil;
-      followUntil = t + 1500;
+      followUntil = t + 2500; // 한가할 때 2초마다 오므로 그보다 길게 (짧으면 2초마다 혼자 판단하다 다시 맞춰져 튐)
       snap = { x: x / 100, z: z / 100, h: (h / 256) * PI * 2 };
       foeSid = fs || null;
       if (p2 && SP.phaseKey === 'call' && state !== 'dead' && state !== 'gone') onCall?.(); // 늦게 온 화면도 애기곰이 나와 있게
