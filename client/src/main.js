@@ -3986,7 +3986,7 @@ function guidePlace(key) {
   if (key === 'boss') return { x: FIELD_BOSS.x, z: FIELD_BOSS.z };
   if (key.startsWith('boss:')) { const b = [...FOREST_BOSSES, SWAMP_BOSS].find((x) => x.id === key.slice(5)); return b && { x: b.x, z: b.z }; } // 숲·늪 필드보스
   if (key.startsWith('dgGate:')) { const k = Number(key.slice(7)); return k > 0 && !forestOpen(myDc) ? null : { x: dgGateOf(k).x, z: dgGateOf(k).z }; } // 던전 포탈 (숲·늪 던전은 숲이 열려야)
-  if (key === 'forestGate') return { x: PORTALS[2].x, z: PORTALS[2].z }; // 들판 서쪽 깊은 숲 포탈
+  if (key === 'forestGate') return { x: PORTALS[2].x, z: PORTALS[2].z }; // 들판 북동쪽 깊은 숲 포탈
   if (key === 'swampGate') return { x: PORTALS[4].x, z: PORTALS[4].z }; // 들판 서쪽 안개 늪 포탈
   if (key === 'friend') return nearest([...others.values()].map((o) => o.char).filter((c) => !inDungeon(c.x, c.z)));
   if (key === 'myDoor') return myLot ? lotDoor() : null;

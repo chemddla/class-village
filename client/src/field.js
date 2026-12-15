@@ -280,11 +280,11 @@ export function buildField(scene, { low = false } = {}) {
   const portal = buildPortal(GATE);
   group.add(portal.group, portal.label);
   labels.push(portal.label);
-  // 깊은 숲 포탈 (서쪽 가장자리): 애기곰의 숲길 매우 어려움을 깨야 지나간다 (서버가 막고 알림을 보냄)
+  // 깊은 숲 포탈 (북동쪽 가장자리): 애기곰의 숲길 매우 어려움을 깨야 지나간다 (서버가 막고 알림을 보냄)
   const woods = buildPortal(PORTALS.find((p) => p.lock === 'forest'));
   group.add(woods.group, woods.label);
   labels.push(woods.label);
-  const marsh = buildPortal(PORTALS.find((p) => p.name === '안개 늪')); // 안개 늪 포탈 (깊은 숲 포탈 바로 남쪽, 잠금도 같다)
+  const marsh = buildPortal(PORTALS.find((p) => p.name === '안개 늪')); // 안개 늪 포탈 (서쪽 가장자리, 잠금은 깊은 숲과 같다)
   group.add(marsh.group, marsh.label);
   labels.push(marsh.label);
   group.visible = false;
