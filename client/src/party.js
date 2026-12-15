@@ -32,8 +32,8 @@ export function createParty({ toast, getRoom, getMe, others, onChange, onList })
     const bonus = `<p class="party-note"><b>함께 사냥하면 좋은 점</b><br>
         파티 친구와 가까이 붙어서 사냥하면<br>
         · 경험치 +${pct(PARTY_XP)}%<br>
-        · 재료가 나올 확률 +${pct(PARTY_LOOT)}%<br>
-        (친구가 여러 명이어도 똑같아요)<br>
+        · 재료가 나올 확률: 곁의 친구 한 명마다 +${pct(PARTY_LOOT)}%<br>
+        &nbsp;&nbsp;(4명이 함께면 +${pct(PARTY_LOOT * (PARTY_MAX - 1))}%)<br>
         · 내가 안 때려도 곁의 친구가 잡으면<br>
         &nbsp;&nbsp;경험치를 조금(${pct(PARTY_SHARE)}%) 받아요</p>`;
     const how = `<p class="party-note"><b>친구 초대하기</b><br>
