@@ -5,12 +5,12 @@ import {
   ANIM, COLORS, TOOLS, STONE_UP, ZAP_UP, weaponAtk, mergeLook, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
   ARROW, BOLTS, DOG_NAME, dogCoat, dogOn, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, dgGateOf, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, PLAZA_BIRDS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FOREST_FRUIT, FRUIT_NAMES, FRUIT_HEAL, fruitHealText, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, mainXp, MAIN_STEPS, statsOf, abilitiesOf, defCut, resistCut, RESIST_MAX, elemAtkMult, ELEM_ATK_MAX, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS, weaponStat, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, swingAs, JOB2_TOOL, JOB2_SKILLS, bowSpec, farMult, STATUS, burnRoll, fireRes, freezeRoll, iceRes, shockRoll, elecRes, ZAP,
   SKILLS, SKILL_TYPES, SKILL_QUESTS, PASSIVE_LV, passiveId, passiveIds, skillOf, JOB_STRIKE, inStrike, inWhirl, inGale, knowsSkill as knowsSkillOf, ACTIVE_QUEST, activeStep, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, MUSHROOMS, MUSH_BY_ID, flowerSpotItem, PICK_FLOWER_REACH, FLOWERS_GONE, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
-  BUILT_HOOK, BRIDGE, RIVER_HALF_WIDTH, riverCenterZ, GIFT_TIERS, giftTier, giftHall, PLOTS, FURN_BENCH, PHARM_BENCH, HOUSE_LOTS, HOUSE_LOT, FIELD, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
+  BUILT_HOOK, BRIDGE, RIVER_HALF_WIDTH, riverCenterZ, GIFT_TIERS, giftTier, giftHall, PLOTS, FURN_BENCH, PHARM_BENCH, FORGE_BENCH, HOUSE_LOTS, HOUSE_LOT, FIELD, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
   TELEPORT, canTeleport, PLAYER_STATUS,
 } from '../../shared/world.js';
 import { BUILDINGS, CRAFTED, CRAFT_BY_ID, onNewBridge, BRIDGE_PLOTS, bridgeX, builtAge, inBuilt, ageOf, opensOf, WOOD_LEVELS, BUILD_REACH, signOf, buildLevel, standing, petOf, petKey, NET_HP, inRanch, ranchSpot, ranchDropOf } from '../../shared/ages.js';
 import { createBuildSites, renderBuildPanel, renderProgress, nearSite } from './build.js';
-import { createCounter, createWorkbench, renderShopPanel, renderMakePanel, renderPharmPanel, createTutorial, tutAdvance, tutGo, TUT, MAIN, MAIN_FLAT, mainAdvance, mainGo, mainLock, fmtC } from './shop.js';
+import { createCounter, createWorkbench, renderShopPanel, renderMakePanel, renderPharmPanel, renderForgePanel, createTutorial, tutAdvance, tutGo, TUT, MAIN, MAIN_FLAT, mainAdvance, mainGo, mainLock, fmtC } from './shop.js';
 import { renderFurnPanel, houseIcon, createHomes, renderHomePanel, createRoomView, renderDecoPanel } from './home.js';
 import { DAILY, dailyBonus, dailyNext } from '../../shared/daily.js';
 import { HOUSE_ITEMS, TREES, nearLot, houseSolid, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestOpen, SALON_LOT, SALON_ROOM, SALON_SHELF, SALON_CHAIRS, SALON_CHAIR_R, salonChairNear, CLOTHES_LOT, CLOTHES_ROOM, ACC_SHOP, VISITS, visitOf, inFitting, FITTING, FIT_AT, FIT_DOOR, displayNear, nearFurn, accShopNear } from '../../shared/house.js';
@@ -18,6 +18,7 @@ import { CLOTH_BY_ID, clothesDay, clothesStock, clothList, wearLook, origList } 
 import { createClothesView, renderMannequin, renderFitting, renderWardrobe, renderAccShop } from './clothes.js';
 import { createSalonView, createSalonQuiz } from './salon.js';
 import { armorList, wornList, armorBonus, wornBySlot, ARMOR_BY_ID, ARMOR_TIERS, ARMOR_SLOTS, armorText } from '../../shared/armor.js';
+import { enhOf, enhAtk } from '../../shared/forge.js';
 import { ownList, SHOP_REACH, SHOP_COUNTER, WORKBENCH, GOOD_BY_ID, RECIPE_BY_ID, RECIPES, costText, itemName, bagRoom, bagSlots, bagUsed, fullText, BAG_INF, BAG_TIP, POTIONS, POTION_CD } from '../../shared/shop.js';
 import { LOOT, LOOT_BY_ID, dgBoxDiff, dgBoxOf, DG_BOX, DG_BOXES } from '../../shared/loot.js';
 import { buildVillage, fishModel, bugModel, treePerch, SEASON, CLOUD_MAT } from './village.js';
@@ -766,7 +767,8 @@ const passiveTask = (q, n) => `${q.mon ? `Lv ${q.mon[0]}~${q.mon[1]} ` : ''}${q.
 // 내 능력치를 다시 계산 (레벨·직업·배운 패시브가 바뀌면)
 let myArmors = []; // 가진 방어구 id (서버 Player.ao, shared/armor.js)
 let myWorn = []; // 입은 방어구 id (서버 Player.aw: 머리·몸·신발에 하나씩)
-const calcAb = () => { const lv = levelOf(myXp).lv; ab = abilitiesOf(statsOf(lv, myJob), lv, myJob, mySkills, myJ2, armorBonus(myWorn)); }; // 2차 직업 몫 (화염술사 불 속성 공격력) · 입은 방어구
+let myEn = {}; // 제련소에서 강화한 무기·방어구 { id: 수치 } (서버 Player.en, shared/forge.js)
+const calcAb = () => { const lv = levelOf(myXp).lv; ab = abilitiesOf(statsOf(lv, myJob), lv, myJob, mySkills, myJ2, armorBonus(myWorn, myEn)); }; // 2차 직업 몫 (화염술사 불 속성 공격력) · 입은 방어구
 // 좌측 상단 맨 위 줄: "Lv 23 어쌔신 홍길동" (2차 전직을 했으면 2차 직업 이름)
 function renderWho() {
   const w = $id('who');
@@ -836,7 +838,7 @@ function rollHit(mine = false, mon = null, crit = 0, critDmg = 0) { // crit: 더
   return r < miss ? 0 : r < miss + a.crit + (mine ? crit : 0) ? a.critMult + (mine ? critDmg : 0) : 1;
 }
 // 몬스터를 칠 때 한 대 공격력: 무기가 쓰는 스텟의 공격력 × 무기 배수(WEAPON_MULT). 남이 친 것은 기본값 × 무기 배수
-const atkOf = (mine, weapon) => (mine ? (ab.attack[weaponStat(weapon, myJob)] + weaponAtk(weapon, myUp)) * ab.dmg : STAT.hit) * (WEAPON_MULT[weapon] ?? 1); // 돌 무기는 공격력을 더한다 (shared/world.js weaponAtk)
+const atkOf = (mine, weapon) => (mine ? (ab.attack[weaponStat(weapon, myJob)] + weaponAtk(weapon, myUp) + enhAtk(weapon, myUp, myEn[weapon])) * ab.dmg : STAT.hit) * (WEAPON_MULT[weapon] ?? 1); // 돌 무기는 공격력을 더한다 (shared/world.js weaponAtk)
 // 피해 숫자: 공격 속성의 색 (ELEMENTS color, 무속성은 하얀색), 치명타(k > 1)면 그 속성의 더 진한 색(deep)에 '!' · 빗나가면 '빗나감'
 // dmg: 실제로 깎인 체력 (방어력까지 뺀 것) · em: 속성 배수 (elemMult) · el: 공격 속성
 // 글은 붙이지 않고 크기로만 알린다: 약점을 찌르면(2배) 크게, 상대가 강하면(반감) 작게. 치명타도 크게
@@ -2188,7 +2190,7 @@ let myUp = []; // 돌로 바꾼 도구·무기 종류 (서버 Player.up, shared/
 // 이 도구가 새것일 때 쓸 수 있는 횟수 (돌 도구는 더 많다)
 const maxDura = (name) => (myUp.includes(name) && STONE_UP[name]?.dura) || TOOL_DURABILITY[name];
 // 손에 드는 것의 이름 (돌로 바꿨으면 '돌 도끼'처럼)
-const toolLabel = (name) => (myUp.includes(name) ? STONE_UP[name].name : EQUIPMENT[name].label);
+const toolLabel = (name) => `${myEn[name] ? `+${myEn[name]} ` : ''}${myUp.includes(name) ? STONE_UP[name].name : EQUIPMENT[name].label}`; // 강화했으면 '+3 목검'
 const toolBroken = (name) => WEAR_TOOLS.includes(name) && local.dura[name] <= 0;
 const wearWarn = (name) => Math.ceil(maxDura(name) * 0.2); // 이만큼 남으면 한 번 알려 준다
 // 이름 뒤에 받침에 맞는 '이/가'
@@ -3190,6 +3192,7 @@ const bench = createWorkbench(scene, undefined, () => buildLevel(villageBuild, '
 const furnBench = createWorkbench(scene, FURN_BENCH, () => buildLevel(villageBuild, 'workshop') >= 1); // 가구 공방 작업대: 집 부품·가구 (client/src/home.js, 공방 Lv1 부터)
 let furnTree = TREES[0]; // 공방 작업대에서 고른 나무
 const pharmBench = createWorkbench(scene, PHARM_BENCH, () => buildLevel(villageBuild, 'pharmacy') >= 1); // 약제소 약제대: 회복 물약 (약제소 Lv1 부터)
+const forgeBench = createWorkbench(scene, FORGE_BENCH, () => buildLevel(villageBuild, 'forge') >= 1); // 제련소 제련대: 고치기·강화 (제련소 Lv1 부터, shared/forge.js)
 const decorBench = createWorkbench(scene, DECOR_BENCH, () => buildLevel(villageBuild, 'townhall') >= 1); // 마을회관 꾸미기 작업대: 의자·가로등 … (client/src/decor.js, 마을회관 Lv1 부터)
 const storeChest = createStoreChest(scene, () => (villageBuild?.store?.lv ?? 0) >= 1); // 광장 마을 창고 (client/src/village-store.js, 마을회관에서 개설)
 const decorView = createDecorView(village.group); // 마을 꾸밈 (마을이 숨으면 같이 숨는다)
@@ -3234,7 +3237,7 @@ const moneyEl = $id('money');
 let money = 0;
 let ownTools = []; // 서버가 알려 준 가진 도구 이름 (작업대에서 만든 것)
 let myStore = null; // 내 개인 창고 { items, c }: 창고 창을 열 때 서버에 달라고 한다 (server/store.js)
-let shopOpen = null; // 열어 둔 창: 'shop' 상점 · 'make' 작업대 · 'furn' 공방 작업대 · 'pharm' 약제대 · 'town' 꾸미기 작업대 · 'store' 마을 창고 · 'home' 내 집 짓기 · 'deco' 집 꾸미기 · null
+let shopOpen = null; // 열어 둔 창: 'shop' 상점 · 'make' 작업대 · 'furn' 공방 작업대 · 'pharm' 약제대 · 'forge' 제련대 · 'town' 꾸미기 작업대 · 'store' 마을 창고 · 'home' 내 집 짓기 · 'deco' 집 꾸미기 · null
 let shopTab = 'sell';
 const hasLifeTool = (tool) => tool === 'none' || invItems.includes(TOOLS.indexOf(tool));
 // 가진 도구를 가방 장비로 (다 닳은 도구는 setInvItems 가 뺀다)
@@ -3281,6 +3284,7 @@ function renderShop() {
   else if (shopOpen === 'pharm') renderPharmPanel(shopPanel, { bag, lv: buildLevel(villageBuild, 'pharmacy'), shop: buildLevel(villageBuild, 'shop'), money, send });
   else if (shopOpen === 'furn') renderFurnPanel(shopPanel, { bag, lv: buildLevel(villageBuild, 'workshop'), shop: buildLevel(villageBuild, 'shop'), money, tree: furnTree, setTree: (t) => { furnTree = t; renderShop(); }, built: !!homeList.get(myLot) && hasDoor(homeList.get(myLot).home), send });
   else if (shopOpen === 'make') renderMakePanel(shopPanel, { bag, own: ownTools, lv: levelOf(myXp).lv, job: myJob, pick: jobPick(), j2: myJ2, jq: myJq, js: myJs, smith: buildLevel(villageBuild, 'smithy'), shop: buildLevel(villageBuild, 'shop'), money, arrows: local.arrows, bolts: local.bolts, bl: myBl, up: myUp, armors: myArmors, worn: WEAR_TOOLS.filter((k) => ownTools.includes(k) && local.dura[k] > 0 && local.dura[k] < maxDura(k)).map((k) => [k, local.dura[k], maxDura(k)]), send });
+  else if (shopOpen === 'forge') renderForgePanel(shopPanel, { bag, own: ownTools, up: myUp, armors: myArmors, en: myEn, forge: buildLevel(villageBuild, 'forge'), shop: buildLevel(villageBuild, 'shop'), money, worn: WEAR_TOOLS.filter((k) => ownTools.includes(k) && local.dura[k] > 0 && local.dura[k] < maxDura(k)).map((k) => [k, local.dura[k], maxDura(k)]), send });
 }
 function openShop(which = 'shop') {
   shopOpen = which;
@@ -3463,7 +3467,7 @@ function showCombatBtns() {
   });
 }
 showCombatBtns();
-const WEAPON_NAMES = { club: '몽둥이', woodSword: '목검', dagger: '단검', bow: '활', staff: '지팡이', knightSword: '숲지기의 검과 방패' };
+const WEAPON_NAMES = { club: '몽둥이', woodSword: '목검', dagger: '단검', bow: '활', staff: '지팡이', knightSword: '나무 검방패' };
 for (const J of Object.values(JOB2)) if (J.tool) WEAPON_NAMES[J.tool] ??= J.toolName ?? J.weapon; // 2차 무기
 // 지팡이 강타는 치지 않고 가만히 기를 모아 마나를 채운다: 마나가 들지 않는다 (가득해도 쓸 수 있다)
 const skillCost = (s, anim) => (anim === ANIM.STRIKE_STAFF ? 0 : s.mp);
@@ -4047,10 +4051,10 @@ function renderInfo() {
   const pct = (v) => `${Math.round(v * 1000) / 10}%`;
   const tag = (k) => (k === job.main ? '<span class="tag">주</span>' : k === job.sub ? '<span class="tag sub">부</span>' : '');
   // 입은 방어구: 이름(효과) 한 줄씩 + 세트 효과 (없으면 만드는 곳 안내)
-  const arm = armorBonus(myWorn);
+  const arm = armorBonus(myWorn, myEn);
   const armDef = arm.def ? ` <small>(방어구 +${arm.def})</small>` : '';
   const armRow = (detail) => row('방어구', myWorn.length
-    ? [...myWorn.map((id) => `${ARMOR_BY_ID[id].name}${detail ? ` <small>(${armorText(ARMOR_BY_ID[id])})</small>` : ''}`), ...(arm.set ? [`${ARMOR_TIERS[arm.set].name} 세트${detail ? ` <small>(${armorText(ARMOR_TIERS[arm.set].set)})</small>` : ''}`] : [])].join('<br>')
+    ? [...myWorn.map((id) => `${myEn[id] ? `+${myEn[id]} ` : ''}${ARMOR_BY_ID[id].name}${detail ? ` <small>(${armorText(ARMOR_BY_ID[id])})</small>` : ''}`), ...(arm.set ? [`${ARMOR_TIERS[arm.set].name} 세트${detail ? ` <small>(${armorText(ARMOR_TIERS[arm.set].set)})</small>` : ''}`] : [])].join('<br>')
     : `<small>작업대에서 만들어요 (Lv ${ARMOR_TIERS.wood.minLv}부터)</small>`);
   const caught = (list) => { const got = list.filter((f) => dex.get(f.id) > 0); return `${got.reduce((n, f) => n + dex.get(f.id), 0)}마리 (${got.length}/${list.length}종)`; };
   infoPanel.innerHTML = `<h3>내 정보 <small>(U)</small></h3>
@@ -4067,7 +4071,7 @@ function renderInfo() {
     ${row('방어력', `${ab.def.toFixed(1)}${armDef}`)}${armRow(false)}
     <button type="button" class="info-more">세부정보 보기</button>`}
     ${infoDetail ? `${row('HP 회복', `${ab.hpRegen.toFixed(1)} / 초`)}${row('MP 회복', `${ab.mpRegen.toFixed(1)} / 초`)}
-    ${[job.weapon, JOB2[myJ2]?.tool].filter(Boolean).map((w) => row(`공격력 (${WEAPON_KINDS[w] ?? WEAPON_NAMES[w]})`, `${atkOf(true, w).toFixed(1)}${weaponAtk(w, myUp) ? ` <small>(${toolLabel(w)} +${weaponAtk(w, myUp)})</small>` : ''}${WEAPON_MULT[w] !== 1 ? ` <small>(무기 ×${WEAPON_MULT[w]})</small>` : ''}`)).join('')}
+    ${[job.weapon, JOB2[myJ2]?.tool].filter(Boolean).map((w) => row(`공격력 (${WEAPON_KINDS[w] ?? WEAPON_NAMES[w]})`, `${atkOf(true, w).toFixed(1)}${weaponAtk(w, myUp) + enhAtk(w, myUp, myEn[w]) ? ` <small>(${toolLabel(w)} +${Math.round((weaponAtk(w, myUp) + enhAtk(w, myUp, myEn[w])) * 10) / 10})</small>` : ''}${WEAPON_MULT[w] !== 1 ? ` <small>(무기 ×${WEAPON_MULT[w]})</small>` : ''}`)).join('')}
     ${row('피해 범위', `${Math.round(atkOf(true, job.weapon) * (1 - ab.spread))} ~ ${Math.round(atkOf(true, job.weapon) * (1 + ab.spread))} <small>(±${Math.round(ab.spread * 100)}%)</small>`)}
     ${row('방어력', `${ab.def.toFixed(1)} <small>(받는 피해 −${Math.round((1 - defCut(ab.def) * ab.hurt) * 100)}%)</small>${armDef}`)}${armRow(true)}
     ${row('치명타 확률', pct(ab.crit))}${row('치명타 피해', `${ab.critMult.toFixed(2)}배`)}
@@ -4147,11 +4151,12 @@ function renderPeek() {
   const { lv } = levelOf(p.xp ?? 0);
   const job = JOBS[p.job] ?? JOBS[''];
   const worn = wornList(p.aw ?? '');
-  const arm = armorBonus(worn);
+  const en = enhOf(p.en);
+  const arm = armorBonus(worn, en);
   const up = upList(p.up);
   const st = statsOf(lv, p.job);
   const a = abilitiesOf(st, lv, p.job, String(p.sk ?? '').split(',').filter((k) => SKILLS[k]), p.j2, arm);
-  const atk = (w) => ((a.attack[weaponStat(w, p.job)] + weaponAtk(w, up)) * a.dmg * (WEAPON_MULT[w] ?? 1)).toFixed(1);
+  const atk = (w) => ((a.attack[weaponStat(w, p.job)] + weaponAtk(w, up) + enhAtk(w, up, en[w])) * a.dmg * (WEAPON_MULT[w] ?? 1)).toFixed(1);
   const row = (k, v) => `<div class="info-row"><span>${k}</span><b>${v}</b></div>`;
   const pct = (v) => `${Math.round(v * 1000) / 10}%`;
   const tool = TOOLS[p.t] ?? 'none';
@@ -5342,7 +5347,7 @@ const input = createInput({
       if (chair >= 0) { sitChair(chair); return; }
       const seat = !d && !onField && !inRoom && villageBuild ? seatNear(me.x, me.z, villageBuild.decor, takenSeats()) : null; // 마을 꾸밈 의자·모닥불 둘레
       if (seat) { sitDecor(seat); return; }
-      const npcAt = !d && !onField ? (counter.near(me.x, me.z) ? 'shop' : bench.near(me.x, me.z) ? 'make' : furnBench.near(me.x, me.z) ? 'furn' : pharmBench.near(me.x, me.z) ? 'pharm' : decorBench.near(me.x, me.z) ? 'town' : storeChest.near(me.x, me.z) ? 'store' : myLot && nearLot(myLot, me.x, me.z, 0.8) ? 'home' : myLot && inRoom === myLot ? 'deco' : null) : null; // 계산대 앞: 상점 창 · 작업대 앞: 만들기 창 · 공방 작업대 앞: 집 부품·가구 · 내 집 터: 짓기
+      const npcAt = !d && !onField ? (counter.near(me.x, me.z) ? 'shop' : bench.near(me.x, me.z) ? 'make' : furnBench.near(me.x, me.z) ? 'furn' : pharmBench.near(me.x, me.z) ? 'pharm' : forgeBench.near(me.x, me.z) ? 'forge' : decorBench.near(me.x, me.z) ? 'town' : storeChest.near(me.x, me.z) ? 'store' : myLot && nearLot(myLot, me.x, me.z, 0.8) ? 'home' : myLot && inRoom === myLot ? 'deco' : null) : null; // 계산대 앞: 상점 창 · 작업대 앞: 만들기 창 · 공방 작업대 앞: 집 부품·가구 · 내 집 터: 짓기
       if (npcAt) { if (shopOpen === npcAt) closeShop(); else openShop(npcAt); return; }
       const site = !d && !onField && nearSite(me.x, me.z); // 공사 표지판 앞: 공사 창을 열고 닫는다
       if (site) { if (buildOpen === site) closeBuild(); else openBuild(site); return; }
@@ -5988,6 +5993,7 @@ function attach(r) {
       me.setTool(local.tool);
       me.setArrows(local.arrows);
       me.setStone(myUp);
+      me.setEnh(myEn);
       me.setPose(fromCm(p.x), fromCm(p.z), byteToAngle(p.r));
       me.root.rotation.y = me.targetRot;
       scene.add(me.root);
@@ -6074,6 +6080,7 @@ function attach(r) {
       });
       $(p).listen('bl', (v) => { myBl = v ?? 0; renderInv(); renderShop(); renderTut(); });
       $(p).listen('ao', (v) => { myArmors = armorList(v); renderShop(); renderInv(); });
+      $(p).listen('en', (v) => { myEn = enhOf(v); me?.setEnh(myEn); calcAb(); stats.hp = Math.min(stats.hp, ab.hpMax); renderShop(); renderInv(); renderQuick(); renderInfo(); });
       $(p).listen('aw', (v, prev) => { // 방어구를 입거나 벗음: 능력치 다시 (최대 체력이 줄면 지금 체력도 맞춘다)
         myWorn = wornList(v, myArmors.length ? myArmors : null);
         calcAb();
@@ -6159,6 +6166,7 @@ function attach(r) {
       char.setTool(p.t);
       char.setArrows(p.q);
       char.setStone(upList(p.up));
+      char.setEnh(enhOf(p.en));
       char.setPose(fromCm(p.x), fromCm(p.z), byteToAngle(p.r));
       char.root.rotation.y = char.targetRot;
       scene.add(char.root);
@@ -6187,6 +6195,7 @@ function attach(r) {
         char.setTool(p.t);
         char.setArrows(p.q);
         char.setStone(upList(p.up));
+        if (p.en !== o.en) { o.en = p.en; char.setEnh(enhOf(p.en)); } // 강화한 무기의 빛
       };
       push();
       $(p).onChange(push);
@@ -6650,6 +6659,13 @@ function attach(r) {
     renderQuick();
     renderShop();
     toast(`${eul(toolLabel(tool))} 고쳤어요! 다시 ${maxDura(tool)}번 쓸 수 있어요`);
+  });
+  r.onMessage('enhanced', ([id, res, n] = []) => { // 제련대 강화 결과 (수치는 Player.en 으로도 온다)
+    const name = ARMOR_BY_ID[id]?.name ?? (myUp.includes(id) ? STONE_UP[id]?.name : EQUIPMENT[id]?.label) ?? id;
+    if (res === 'up') { FX.burst('star', 10, me.x, me.groundY + 1.4, me.z, { floor: me.groundY, spread: Math.PI, power: 0.9 }); toast(`강화 성공! ${eul(`+${n} ${name}`)} 만들었어요`); }
+    else if (res === 'keep') toast(`강화 실패… ${name}은(는) 그대로 +${n}이에요`);
+    else if (res === 'down') toast(`강화 실패! ${name}이(가) +${n}로 내려갔어요`);
+    else if (res === 'break') { FX.burst('wood', 14, me.x, me.groundY + 1.0, me.z, { floor: me.groundY, spread: Math.PI, power: 1.1 }); toast(`앗, ${name}이(가) 부서졌어요… 작업장 작업대에서 다시 만들어요`); }
   });
   r.onMessage('bought', ([id, n]) => {
     const g = GOOD_BY_ID[id];
@@ -7408,12 +7424,12 @@ function updateMe(dt) {
     showLife(TOOLS[local.equip] === 'net' || TOOLS[local.equip] === 'shovel' ? TOOLS[local.equip] : findLife(me.x, me.z, lifeSpots, hasLifeTool)?.tool ?? null); // 잠자리채를 들면 G = 휘두르기
     const grab = nearDrop(me.x, me.z);
     const door = !grab && !onField && doorNear(me.x, me.z);
-    const shopNear = !grab && !door && !onField && (counter.near(me.x, me.z) ? 'shop' : bench.near(me.x, me.z) ? 'make' : furnBench.near(me.x, me.z) ? 'furn' : pharmBench.near(me.x, me.z) ? 'pharm' : decorBench.near(me.x, me.z) ? 'town' : storeChest.near(me.x, me.z) ? 'store' : myLot && nearLot(myLot, me.x, me.z, 0.8) ? 'home' : myLot && inRoom === myLot ? 'deco' : null);
+    const shopNear = !grab && !door && !onField && (counter.near(me.x, me.z) ? 'shop' : bench.near(me.x, me.z) ? 'make' : furnBench.near(me.x, me.z) ? 'furn' : pharmBench.near(me.x, me.z) ? 'pharm' : forgeBench.near(me.x, me.z) ? 'forge' : decorBench.near(me.x, me.z) ? 'town' : storeChest.near(me.x, me.z) ? 'store' : myLot && nearLot(myLot, me.x, me.z, 0.8) ? 'home' : myLot && inRoom === myLot ? 'deco' : null);
     const site = !grab && !shopNear && !onField && nearSite(me.x, me.z);
     const shake = !grab && !site && !shopNear && findFruit(me.x, me.z);
     const catchable = onRace && race.catchable(me, others); // 경주장: 곁의 친구 잡기
     ui.pickBtn.classList.toggle('hidden', !grab && !shake && !site && !shopNear && !door && !catchable);
-    if (shopOpen && (onField || (shopOpen === 'deco' ? inRoom !== myLot : shopOpen === 'home' ? !nearLot(myLot, me.x, me.z, 3) : ({ shop: counter, make: bench, furn: furnBench, pharm: pharmBench, town: decorBench, store: storeChest }[shopOpen]).dist(me.x, me.z) > SHOP_REACH + 1.5))) closeShop(); // 계산대·작업대에서 멀어지면 닫는다
+    if (shopOpen && (onField || (shopOpen === 'deco' ? inRoom !== myLot : shopOpen === 'home' ? !nearLot(myLot, me.x, me.z, 3) : ({ shop: counter, make: bench, furn: furnBench, pharm: pharmBench, forge: forgeBench, town: decorBench, store: storeChest }[shopOpen]).dist(me.x, me.z) > SHOP_REACH + 1.5))) closeShop(); // 계산대·작업대에서 멀어지면 닫는다
     const shut = door?.in && door.in !== myLot && homeList.get(door.in).home.door; // 남의 집 문 표지
     const chairNear = !grab && !door && inRoom === SALON_LOT && !local.sitting && salonChairNear(me.x, me.z) >= 0;
     const accNear = !grab && !door && inRoom === CLOTHES_LOT && accShopNear(me.x, me.z); // 소품샵 진열대 앞
@@ -7424,7 +7440,7 @@ function updateMe(dt) {
     const seatHere = !grab && !door && !onField && !inRoom && !local.sitting && !!villageBuild && !!seatNear(me.x, me.z, villageBuild.decor, takenSeats()); // 마을 꾸밈 의자 앞
     if (seatHere) ui.pickBtn.classList.remove('hidden');
     if (chairNear) ui.pickBtn.classList.remove('hidden');
-    const label = catchable ? '🤲<span>X 잡기</span>' : door?.visit ? (door.out ? '🚪<span>X 나가기</span>' : `${door.visit === 'salon' ? '💇' : '👗'}<span>X ${VISITS[door.visit].name} 들어가기</span>`) : accNear ? '🎀<span>X 소품샵</span>' : dollNear ? '👗<span>X 옷 보기</span>' : wardrobeNear ? '🚪<span>X 옷장</span>' : chairNear ? '💇<span>X 의자에 앉기</span>' : seatHere ? '🪑<span>X 앉기</span>' : door ? (shut === 2 ? '🔒<span>닫힘</span>' : `🚪<span>X ${door.in ? '들어가기' : '나가기'}</span>`) : shopNear === 'shop' ? '🛒<span>X 상점</span>' : shopNear === 'make' ? '🔨<span>X 작업대</span>' : shopNear === 'furn' ? '🪑<span>X 공방 작업대</span>' : shopNear === 'pharm' ? '🧪<span>X 약제대</span>' : shopNear === 'town' ? '🎨<span>X 꾸미기 작업대</span>' : shopNear === 'store' ? '📦<span>X 마을 창고</span>' : shopNear === 'home' ? '🏠<span>X 내 집 짓기</span>' : shopNear === 'deco' ? '🪑<span>X 꾸미기</span>' : grab ? (dgBoxDiff(drops.get(grab.id)?.f) >= 0 ? `${DG_BOX.icon}<span>X 열기</span>` : `${FRUIT_ICON[drops.get(grab.id)?.f] ?? LOOT_BY_ID[drops.get(grab.id)?.f]?.icon ?? (WOOD_BY_ID[drops.get(grab.id)?.f] ? '🪵' : '🪨')}<span>X 줍기</span>`) : site ? '🔨<span>X 공사</span>' : '🌳<span>X 흔들기</span>';
+    const label = catchable ? '🤲<span>X 잡기</span>' : door?.visit ? (door.out ? '🚪<span>X 나가기</span>' : `${door.visit === 'salon' ? '💇' : '👗'}<span>X ${VISITS[door.visit].name} 들어가기</span>`) : accNear ? '🎀<span>X 소품샵</span>' : dollNear ? '👗<span>X 옷 보기</span>' : wardrobeNear ? '🚪<span>X 옷장</span>' : chairNear ? '💇<span>X 의자에 앉기</span>' : seatHere ? '🪑<span>X 앉기</span>' : door ? (shut === 2 ? '🔒<span>닫힘</span>' : `🚪<span>X ${door.in ? '들어가기' : '나가기'}</span>`) : shopNear === 'shop' ? '🛒<span>X 상점</span>' : shopNear === 'make' ? '🔨<span>X 작업대</span>' : shopNear === 'furn' ? '🪑<span>X 공방 작업대</span>' : shopNear === 'pharm' ? '🧪<span>X 약제대</span>' : shopNear === 'forge' ? '⚒️<span>X 제련대</span>' : shopNear === 'town' ? '🎨<span>X 꾸미기 작업대</span>' : shopNear === 'store' ? '📦<span>X 마을 창고</span>' : shopNear === 'home' ? '🏠<span>X 내 집 짓기</span>' : shopNear === 'deco' ? '🪑<span>X 꾸미기</span>' : grab ? (dgBoxDiff(drops.get(grab.id)?.f) >= 0 ? `${DG_BOX.icon}<span>X 열기</span>` : `${FRUIT_ICON[drops.get(grab.id)?.f] ?? LOOT_BY_ID[drops.get(grab.id)?.f]?.icon ?? (WOOD_BY_ID[drops.get(grab.id)?.f] ? '🪵' : '🪨')}<span>X 줍기</span>`) : site ? '🔨<span>X 공사</span>' : '🌳<span>X 흔들기</span>';
     // 공사 창을 연 채 표지판에서 멀어지면 닫는다
     if (buildOpen) { const g = signOf(buildOpen); if (onField || Math.hypot(me.x - g.x, me.z - g.z) > BUILD_REACH + 1.5) closeBuild(); }
     if (ui.pickBtn.dataset.label !== label) { ui.pickBtn.dataset.label = label; ui.pickBtn.innerHTML = label; }
@@ -7930,6 +7946,7 @@ function frame() {
   bench.root.visible = !onField && bench.ready();
   furnBench.root.visible = !onField && furnBench.ready();
   pharmBench.root.visible = !onField && pharmBench.ready();
+  forgeBench.root.visible = !onField && forgeBench.ready();
   decorBench.root.visible = !onField && decorBench.ready();
   storeChest.root.visible = !onField && storeChest.ready();
   storeChest.open(shopOpen === 'store', dt);

@@ -2,7 +2,7 @@
 // Lv1~5 '나무 시대' 모습 = 들판 사냥터 (Lv1~20) 재료: 나무·돌을 캔 그대로 쓴다. 건물은 통나무로 짓는다.
 // Lv6~10 '돌 시대' 모습 = 깊은 숲 사냥터 (Lv20~40) 재료만 쓴다: 숲 목재·숲 돌을 작업장에서 다듬은 판자·돌블록 · 숲 몬스터 부산물 …
 // 시대를 넘기는 문은 따로 없다: Lv5 를 다 지으면 바로 Lv6 공사로 이어진다 (재료가 숲에서만 나오므로 숲을 연 학생이 가져와야 나아간다)
-import { WOODS, WOOD_BY_ID, STONES, STONE_BY_ID, FLOWER_BY_ID, FRUITS, FOREST_FRUIT, FISH_BY_ID, BUG_BY_ID, FOSSIL_BY_ID, MUSH_BY_ID, PLOTS, plotSign, SHOP_COUNTER, WORKBENCH, FURN_BENCH, DECOR_BENCH, PHARM_BENCH, STORE, BRIDGE, riverCenterZ, RIVER_HALF_WIDTH, MONSTERS, MON_MAX_LV } from './world.js';
+import { WOODS, WOOD_BY_ID, STONES, STONE_BY_ID, FLOWER_BY_ID, FRUITS, FOREST_FRUIT, FISH_BY_ID, BUG_BY_ID, FOSSIL_BY_ID, MUSH_BY_ID, PLOTS, plotSign, SHOP_COUNTER, WORKBENCH, FURN_BENCH, DECOR_BENCH, PHARM_BENCH, FORGE_BENCH, STORE, BRIDGE, riverCenterZ, RIVER_HALF_WIDTH, MONSTERS, MON_MAX_LV } from './world.js';
 import { LOOT } from './loot.js';
 
 // 시대 = 건물 모습 묶음 (레벨 다섯 개씩). field: 그 재료가 나오는 사냥터 · lv: 사냥터 몬스터 레벨
@@ -31,6 +31,9 @@ export const MATS = {
   // 돌멩이 종류마다 (graystone · redstone · darkstone · 들판 전용 부싯돌 flint). 회색 돌멩이의 물건 id 는 예전 그대로 'stone'
   ...Object.fromEntries(STONES.filter((t) => t.rarity === 'common').map((t) => [t.id === 'stone' ? 'graystone' : t.id, { name: t.name, age: t.forest ? 2 : 1, has: (id) => id === t.id }])), // 이끼 돌 mossstone · 푸른 빛돌 glowstone 은 2
   shinystone: { name: '반짝이는 돌', age: 1, has: (id) => id === 'shinystone' },
+  // 곡괭이로 바위를 찍으면 가끔 나오는 광석 (shared/world.js ORE_ODDS): 제련소에서 무기·방어구를 강화하는 재료 (shared/forge.js)
+  ironore: { name: '철광석', age: 1, has: (id) => id === 'ironore' },
+  goldore: { name: '금광석', age: 1, has: (id) => id === 'goldore' },
   flower: { name: '꽃', age: 1, has: (id) => !!FLOWER_BY_ID[id] },
   fruit: { name: '과일', age: 1, has: (id) => FRUITS.includes(id) },
   // 낚시·곤충 채집·화석 캐기로 얻는 것 (아무 종류나). 도구가 작업장 레벨 따라 열리므로 그 뒤 레벨 공사에만 쓴다 (MAT_FROM)
@@ -162,6 +165,13 @@ export const BUILDINGS = {
     { look: '판자 약제소 (유리 약장)', steps: [{ plank: 40, foak: 20, acorn: 20, mush: 15 }, { plank: 50, stoneblock: 20, mush: 30, spore: 15 }, { plank: 60, stoneblock: 30, moss: 20, frogegg: 15 }, { plank: 70, stoneblock: 40, glowmush: 20, glow: 15 }, { plank: 90, stoneblock: 50, glowmush: 30, goldacorn: 2 }],
       opens: null },
   ] },
+  // 제련소: 닳은 무기·도구 고치기 · 무기·방어구 강화 (shared/forge.js · 레벨마다 강화 한도가 +2 씩 오른다)
+  forge: { name: '제련소', ages: [
+    { look: '돌 용광로 + 통나무 지붕 제련소', steps: [{ graystone: 30, darkstone: 20, pine: 20 }, { darkstone: 40, redstone: 40, oak: 30, ironore: 5 }, { graystone: 50, darkstone: 50, hardwood: 15, flint: 20, ironore: 10, spring: 10 }, { darkstone: 70, redstone: 50, hardwood: 25, ironore: 15, goldore: 3, eraser: 15 }, { stone: 120, oldwood: 4, shinystone: 15, ironore: 20, goldore: 6, whisker: 15 }],
+      opens: ['제련대: 닳은 무기·도구 고치기 · 무기·방어구 강화 +2까지', '강화 +4까지', '강화 +6까지', '강화 +8까지', '강화 +10까지'] }, // 한도는 shared/forge.js enhCap
+    { look: '돌블록 큰 용광로 제련소', steps: [{ stoneblock: 50, mossstone: 30, foak: 20, quill: 10 }, { stoneblock: 60, plank: 30, fhard: 15, snailshell: 10 }, { stoneblock: 80, plank: 40, fir: 30, owl: 10 }, { stoneblock: 100, glowstone: 30, pincer: 15, fold: 3 }, { stoneblock: 120, plank: 60, wolf: 20, mane: 2 }],
+      opens: ['강화 한도 그대로 · 숲 재료 강화 (준비 중)', '보호 주문서 (준비 중)', '빛나는 강화 (준비 중)', '세트 강화 (준비 중)', '전설 강화 (준비 중)'] },
+  ] },
   ranch: { name: '사육장', ages: [
     { look: '통나무 울타리 사육장', steps: [{ oak: 30, branch: 30 }, { oak: 40, pine: 40, graystone: 30, fluff: 15 }, { birch: 50, pine: 50, maple: 20, hardwood: 20, fruit: 20, crayon: 10 }, { oak: 60, peachwood: 60, redstone: 40, flower: 30, spring: 15, bug: 10 }, { wood: 120, hardwood: 30, oldwood: 4, fruit: 40, whisker: 15, fossil: 5, fish: 15 }],
       opens: null }, // 아래 RANCH 에서 채운다 (Lv1~5)
@@ -232,7 +242,7 @@ export const ranchDropOf = (k) => (k <= -2 ? -2 - k : -1);
 export const BUILD_REACH = 3.5; // 공사 표지판에서 이만큼(m) 안이어야 재료를 낼 수 있다
 // 새 마을: 아무것도 안 지음. open: 선생님이 연 공사 (학급 마을은 다리 둘부터, 체험 마을은 모두)
 // 늘 열려 있는 공사 (선생님이 닫을 수 없다): 마을회관 (이게 서야 다른 건물을 짓는다) · 상점 (사람 상인 없이 반이 지은 상점 계산대에서 사고판다) · 작업장 (지어야 도끼·곡괭이 말고 다른 것도 만든다)
-export const ALWAYS_OPEN = ['townhall', 'shop', 'smithy', 'salon', 'clothes', 'pharmacy']; // 미용실·옷가게·약제소도 처음부터 지을 수 있다
+export const ALWAYS_OPEN = ['townhall', 'shop', 'smithy', 'salon', 'clothes', 'pharmacy', 'forge']; // 미용실·옷가게·약제소·제련소도 처음부터 지을 수 있다
 export function newVillage(all = false) {
   return { built: {}, open: all ? Object.keys(BUILDINGS) : [...ALWAYS_OPEN, 'bridgeW', 'bridgeE'], work: {}, thanks: {}, ranch: [] };
 }
@@ -317,8 +327,8 @@ export function inBuilt(x, z, built, radius = 0.3) {
   }
   // 상점 건물 앞 계산대 판 (터 바깥으로 나와 있다. client/src/build.js 상점 모양)
   if (built?.shop > 0 && Math.abs(x - SHOP_COUNTER.x) < 2.3 + radius && Math.abs(z - 0.6) < 0.3 + radius) return true;
-  // 작업대 (작업장·가구 공방·마을회관·약제소가 Lv1 로 서면 건물 앞에 생긴다)
-  for (const [id, b] of [['smithy', WORKBENCH], ['workshop', FURN_BENCH], ['townhall', DECOR_BENCH], ['pharmacy', PHARM_BENCH]]) if (built?.[id] > 0 && Math.abs(x - b.x) < 0.75 + radius && Math.abs(z - b.z) < 0.35 + radius) return true;
+  // 작업대 (작업장·가구 공방·마을회관·약제소·제련소가 Lv1 로 서면 건물 앞에 생긴다)
+  for (const [id, b] of [['smithy', WORKBENCH], ['workshop', FURN_BENCH], ['townhall', DECOR_BENCH], ['pharmacy', PHARM_BENCH], ['forge', FORGE_BENCH]]) if (built?.[id] > 0 && Math.abs(x - b.x) < 0.75 + radius && Math.abs(z - b.z) < 0.35 + radius) return true;
   // 마을 창고 상자 (1.4 × 0.85, 광장 가운데로 비스듬히 돌아 있어 둥글게 막는다)
   if (built?.store > 0 && Math.hypot(x - STORE.x, z - STORE.z) < 0.6 + radius) return true;
   return false;

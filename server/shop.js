@@ -1,14 +1,15 @@
 // 상점 (서버): 상점 건물 계산대 가까이에서 가방 물건을 팔아 C를 받고, C로 꽃씨를 산다 (도구는 팔지 않는다 · 값은 shared/shop.js)
 // 화면과 주고받는 것:
-//   학생 → 서버  sell: [물건 id, 개수] · buy: [상품 id, 개수] · make: 만들 것 id (작업장 터의 작업대) · repair: [고칠 도구 이름, 남은 횟수] (작업대) · toolBroke: 도구 이름 (다 닳아 부서짐)
+//   학생 → 서버  sell: [물건 id, 개수] · buy: [상품 id, 개수] · make: 만들 것 id (작업장 터의 작업대) · repair: [고칠 도구 이름, 남은 횟수] (제련대) · enhance: 무기·방어구 id (제련대, shared/forge.js) · toolBroke: 도구 이름 (다 닳아 부서짐)
 //                tut: 튜토리얼에서 다 한 단계 수 · mq: 메인 퀘스트에서 다 한 단계 수 (레벨·전직 조건을 서버가 다시 본다)
 //                wear: 방어구 id (입었으면 벗고, 아니면 그 부위에 입는다 · shared/armor.js)
-//   서버 → 학생  sold: [물건 id, 개수, 받은 C] · bought: [상품 id, 개수, 쓴 C] · made: 만든 것 id · shopNo: 못 한 까닭
-import { fromCm, levelOf, SKILLS, SKILL_QUESTS, PASSIVE_LV, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, MAIN_STEPS, mainOpen, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
+//   서버 → 학생  sold: [물건 id, 개수, 받은 C] · bought: [상품 id, 개수, 쓴 C] · made: 만든 것 id · repaired: 도구 이름 · enhanced: [id, 'up'|'keep'|'down'|'break', 새 수치] · shopNo: 못 한 까닭
+import { fromCm, levelOf, SKILLS, SKILL_QUESTS, PASSIVE_LV, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, MAIN_STEPS, mainOpen, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, FORGE_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
 import { job2Complete, job2Finish } from './job2.js';
 import { SHOP_COUNTER, WORKBENCH, SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText } from '../shared/shop.js';
 import { pickMat, buildLevel } from '../shared/ages.js';
 import { ARMOR_BY_ID, armorList, wornList, toggleWear, betterArmor } from '../shared/armor.js';
+import { enhOf, enhText, enhCost, cannotEnhance, enhRoll, enhKind } from '../shared/forge.js';
 
 export const TUT_MAX = 60; // 튜토리얼 단계 수의 넉넉한 끝 (저장 값 검사용. 예전 튜토리얼은 44단계까지 있어서, 그 값이 남아 있어도 '다 마침'으로 읽는다)
 export const MQ_MAX = 200; // 메인 퀘스트 단계 수의 넉넉한 끝 (저장 값 검사용)
@@ -196,17 +197,46 @@ export function setupShop(room) {
     }
   };
 
-  // 작업대에서 닳은 도구 고치기: [도구 이름, 남은 횟수] → 닳은 만큼 재료·값을 내면 화면이 내구도를 새것으로 채운다
+  // 제련대에서 닳은 도구 고치기: [도구 이름, 남은 횟수] → 닳은 만큼 재료·값을 내면 화면이 내구도를 새것으로 채운다
+  const atForge = (client, p) => {
+    if (buildLevel(room.village, 'forge') < 1) { client.send('shopNo', '제련소가 아직 없어요. 작업장 옆 제련소 터 표지판 앞에서 X를 눌러 다 같이 지어요'); return false; }
+    if (!nearTo(p, FORGE_BENCH)) { client.send('shopNo', '제련대에 더 가까이 가 봐요'); return false; }
+    return true;
+  };
   room.onMessage('repair', (client, [tool, left] = []) => {
     const p = room.state.players.get(client.sessionId);
     if (!p || typeof tool !== 'string' || !ready(client)) return;
-    if (!nearTo(p, WORKBENCH)) { client.send('shopNo', '작업대에 더 가까이 가 봐요'); return; }
+    if (!atForge(client, p)) return;
     const shop = buildLevel(room.village, 'shop');
     const up = upList(p.up);
     const why = cannotRepair(tool, left, { bag: p.bag, own: ownList(p.own), shop, money: p.c ?? 0, up });
     if (why) { client.send('shopNo', why); return; }
     pay(p, repairRecipe(tool, up, left), shop);
     client.send('repaired', tool);
+  });
+
+  // 제련대에서 강화: 무기·방어구 id → 철광석·돈을 내고 굴린다 (성공 +1 · 실패는 그대로 / +5 부터 한 단계 내려감 · 낮은 확률로 부서짐)
+  room.onMessage('enhance', (client, id) => {
+    const p = room.state.players.get(client.sessionId);
+    if (!p || typeof id !== 'string' || !enhKind(id) || !ready(client)) return;
+    if (!atForge(client, p)) return;
+    const own = ownList(p.own);
+    const armors = armorList(p.ao);
+    const up = upList(p.up);
+    const en = enhOf(p.en);
+    const shop = buildLevel(room.village, 'shop');
+    const why = cannotEnhance(id, { own, armors, up, en, forge: buildLevel(room.village, 'forge'), shop, bag: p.bag, money: p.c ?? 0 });
+    if (why) { client.send('shopNo', why); return; }
+    const n = en[id] ?? 0;
+    pay(p, enhCost(id, n, up), shop);
+    const res = enhRoll(n);
+    en[id] = res === 'up' ? n + 1 : res === 'down' ? n - 1 : res === 'break' ? 0 : n;
+    if (res === 'break') { // 부서짐: 가진 것에서 뺀다 (작업대에서 다시 만든다 · 무기가 다 닳아 부서진 것과 같게)
+      if (enhKind(id) === 'weapon') { p.own = ownText(own.filter((t) => t !== id)); p.up = up.filter((t) => t !== id).join(','); }
+      else { p.ao = armors.filter((a) => a !== id).join(','); p.aw = wornList(p.aw, armorList(p.ao)).join(','); }
+    }
+    p.en = enhText(en);
+    client.send('enhanced', [id, res, en[id]]);
   });
 
   // 작업대에서 만들기: 재료 묶음을 가방에서 빼고 도구를 준다 (무기는 Lv10 전직한 제 직업 것만)
@@ -238,6 +268,7 @@ export function setupShop(room) {
     if (r.stock) p.bag.set(r.stock, (p.bag.get(r.stock) ?? 0) + (r.n ?? 1)); // 나무 그물·물약처럼 가방에 드는 1회용
     if (r.up) { // 돌 도구·돌 무기: 그 종류를 돌로 바꾼다 (돌 생활 도구는 나무 것이 없었어도 갖게 된다)
       p.up = [...upList(p.up), r.up].join(',');
+      { const en = enhOf(p.en); if (en[r.up]) { delete en[r.up]; p.en = enhText(en); } } // 곰 무기는 새 무기: 강화는 +0 부터
       if (STONE_UP[r.up] && !own.includes(r.up)) p.own = ownText([...own, r.up]); // 전기 손잡이(zap)는 도구가 아님
     }
     // 2차 전직 퀘스트 3단계: 그 갈래 무기를 만들면 2차 직업이 정해진다 (이미 그 2차 직업이면 부서진 무기를 다시 만든 것)
@@ -279,5 +310,7 @@ export function setupShop(room) {
     const own = ownList(p.own);
     if (own.includes(tool)) p.own = ownText(own.filter((t) => t !== tool));
     if (upList(p.up).includes(tool)) p.up = upList(p.up).filter((t) => t !== tool).join(','); // 돌 도구도 부서지면 다시 나무부터
+    const en = enhOf(p.en);
+    if (en[tool]) { delete en[tool]; p.en = enhText(en); } // 부서진 무기의 강화도 사라진다
   });
 }

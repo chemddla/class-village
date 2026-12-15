@@ -74,8 +74,10 @@ export function setTier(worn) {
   return worn.every((id) => ARMOR_BY_ID[id].tier === t) ? t : '';
 }
 
-// 입은 방어구 효과를 모두 합친다 (shared/world.js abilitiesOf 의 arm 으로 넘긴다)
-export function armorBonus(worn = []) {
+// 제련소 강화(shared/forge.js)로 더하는 몫: 한 단계마다 그 방어구 방어력의 10% (적어도 0.5) · 최대 체력이 있는 몸 방어구는 체력 5% (올림)
+export const armorEnh = (a, n = 0) => ({ def: Math.round(Math.max(0.5, (a.def ?? 0) * 0.1) * n * 10) / 10, hp: a.hp ? Math.ceil(a.hp * 0.05) * n : 0 });
+// 입은 방어구 효과를 모두 합친다 (shared/world.js abilitiesOf 의 arm 으로 넘긴다) · en: { 방어구 id: 강화 수치 } (shared/forge.js enhOf)
+export function armorBonus(worn = [], en = {}) {
   const b = { def: 0, hp: 0, move: 1, eva: 0, resist: {}, set: setTier(worn) };
   const addOne = (a) => {
     b.def += a.def ?? 0;
@@ -84,7 +86,7 @@ export function armorBonus(worn = []) {
     b.eva += a.eva ?? 0;
     for (const [e, v] of Object.entries(a.resist ?? {})) b.resist[e] = (b.resist[e] ?? 0) + v;
   };
-  for (const id of worn) if (ARMOR_BY_ID[id]) addOne(ARMOR_BY_ID[id]);
+  for (const id of worn) if (ARMOR_BY_ID[id]) { addOne(ARMOR_BY_ID[id]); if (en[id]) addOne(armorEnh(ARMOR_BY_ID[id], en[id])); }
   if (b.set) addOne(ARMOR_TIERS[b.set].set);
   b.def = Math.round(b.def * 10) / 10;
   return b;

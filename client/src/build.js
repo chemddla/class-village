@@ -875,6 +875,39 @@ function building(id, age, W, D, lv = 5) {
       parts.push(cyl(0.025, 0.4, bx + 0.62, 0.42, bz - 0.15, C.logDark, { rx: Math.PI / 2 }));
       barrel(parts, -bw / 2 - 0.5, 0, front - 0.25, 0.28, 0.65, C.water);
     }
+  } else if (id === 'forge') { // 제련소: 아래 돌벽 + 위 통나무 · 붉은 돌판 박공지붕 · 옆에 돌을 쌓은 용광로(벌건 아궁이 · 불꽃 · 연기) · Lv2 문 위 모루 간판 · Lv3 광석 수레·담금 물통
+    const rise = Math.min(1.5, bd * 0.34);
+    if (stone) stoneWalls(parts, bw, bd, H, { color: 0x8f8a86, dark: 0x6f6a66 });
+    else {
+      stoneWalls(parts, bw + 0.3, bd + 0.3, 1.1, { dh: 2, panel: false });
+      logWalls(parts, bw, bd, H, { a: 0x6a4630, b: 0x80573c, y0: 1.1 });
+    }
+    gableRoof(parts, bw, bd, H, rise, 0x8a4a3e, 0x733c32, stone ? 0x8f8a86 : 0x6a4630, wood ? { lines: 0x6a362d, alt: 0x9a5a4c, ridge: 0x5a2e26, fillLine: 0x4a3020, step: 0.32 } : {});
+    // 용광로 (앞 오른쪽 구석, 집 안쪽에 묻혀 앞벽으로 아궁이가 보인다): 아래가 넓은 돌 더미 + 지붕을 뚫는 굴뚝 · 벌건 아궁이 · 불꽃 · 연기
+    const fw = Math.min(1.3, bw / 2 - 0.6), fx0 = bw / 2 - fw / 2 - 0.05, fz = front - fw / 2 + 0.08, fh = H + rise + 0.7;
+    stoneStack(parts, fx0, fz, fw, 1.3);
+    stoneStack(parts, fx0, fz - 0.2, 0.7, fh);
+    parts.push(box(0.9, 0.18, 0.9, fx0, fh + 0.05, fz - 0.2, C.stoneDark), box(0.42, 0.05, 0.42, fx0, fh + 0.15, fz - 0.2, 0x2e2a28));
+    const mz = fz + fw / 2 + 0.01;
+    parts.push(box(fw * 0.5, 0.5, 0.05, fx0, 0.42, mz, 0x3a2a22), box(fw * 0.65, 0.1, 0.1, fx0, 0.72, mz + 0.01, C.stoneDark)); // 아궁이 + 이맛돌
+    for (const [dx, c] of [[-0.15, 0xff5a1e], [0, 0xffc040], [0.15, 0xff7a2a]]) parts.push(box(0.13, 0.12, 0.06, fx0 + dx * fw, 0.24, mz + 0.01, c)); // 녹는 쇳물빛
+    fx('fire', fx0, 0.35, mz + 0.08, 0.5);
+    fx('smoke', fx0, fh + 0.25, fz, 1);
+    if (f2) { // 문 위 간판: 판자 + 모루 + 망치
+      const y = H + 0.28, z = front + 0.1;
+      parts.push(box(1.1, 0.46, 0.06, 0, y, z, C.plank), box(1.2, 0.06, 0.08, 0, y + 0.24, z + 0.01, C.logDark), box(1.2, 0.06, 0.08, 0, y - 0.24, z + 0.01, C.logDark));
+      parts.push(box(0.42, 0.1, 0.04, -0.1, y + 0.02, z + 0.06, 0x4b4b55), box(0.16, 0.12, 0.04, -0.1, y - 0.1, z + 0.06, 0x3e3e46));
+      parts.push(paint(new THREE.BoxGeometry(0.04, 0.32, 0.03).rotateZ(-0.6).translate(0.26, y, z + 0.06), C.logDark), paint(new THREE.BoxGeometry(0.16, 0.08, 0.05).rotateZ(-0.6).translate(0.35, y + 0.12, z + 0.07), 0x6a6a74));
+    }
+    if (f3) { // 왼쪽 앞: 광석을 담은 나무 수레 + 담금 물통
+      const x = -bw / 2 + 0.6, z = front + 0.8;
+      crate(parts, x, 0.32, z, 0.8, 0.4, 0.55);
+      for (const s2 of [-1, 1]) parts.push(cyl(0.17, 0.06, x + s2 * 0.3, 0.17, z + 0.3, C.logDark, { rx: Math.PI / 2, seg: 10 }));
+      [[-0.2, 0, 0x8a6a58], [0.05, 0.1, 0x8f8a80], [0.22, -0.05, 0x8a6a58]].forEach(([dx, dz, c], k) => parts.push(rock(x + dx, 0.6, z + dz, 0.13, c, k + 1)));
+      parts.push(ball(0.05, x + 0.05, 0.72, z + 0.1, 0xffd23f)); // 금빛 반짝
+      barrel(parts, -bw / 2 - 0.45, 0, front - 0.3, 0.28, 0.65, C.water);
+    }
+    lamps = [-0.85];
   } else if (id === 'townhall') {
     const rise = Math.min(2.6, bd * 0.42);
     if (stone) plankWalls(parts, bw, bd, H, { dw: 1.8, dh: 2.0, wall: 0xe8d2a8, line: 0xcdb085 });

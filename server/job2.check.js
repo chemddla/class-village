@@ -106,7 +106,7 @@ assert.equal(s.j2, 'dual');
 const t = { ...fresh(29), tut: TUT_STEPS }; // 튜토리얼 경험치로 Lv30 이 되지 않게
 assert.ok(!questClearAll(t, () => {}, 'warrior').some((d) => d.includes('2차')), 'Lv29 는 2차 전직 안 함');
 
-// 기사 무기 (숲지기의 검과 방패): 기사만 쥔다 (시험 서버는 누구나) · 목검·돌검도 그대로 쥔다
+// 기사 무기 (나무 검방패): 기사만 쥔다 (시험 서버는 누구나) · 목검·돌검도 그대로 쥔다
 const K = JOB2.knight;
 assert.equal(K.tool, 'knightSword');
 assert.ok(TOOLS.includes(K.tool) && WEAPONS.includes(K.tool));
@@ -128,7 +128,7 @@ assert.ok((60 + 18) * WEAPON_MULT.knightSword > 60 + 12, 'Lv30 이면 기사 검
 assert.deepEqual(K.block, { chance: 0.25, take: 0.3, arc: Math.PI / 3 });
 assert.equal(K.whirlHurt, 0.7);
 assert.ok(K.shove > 1);
-// 강베기·회전베기: 한손검(목검)을 들었을 때만. 기사가 돼도 기사 검과 방패로는 못 쓴다
+// 강베기·회전베기: 한손검(목검)을 들었을 때만. 기사가 돼도 검방패로는 못 쓴다
 for (const id of ['slash', 'whirl']) {
   const s1 = skillOf(id, 'warrior');
   const s2 = skillOf(id, 'warrior', 'knight');

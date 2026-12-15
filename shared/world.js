@@ -670,7 +670,7 @@ export const JOB2_LEVEL = 30;
 export const TELEPORT = { dist: 3.5, mp: 8, cool: 0.6 };
 export const canTeleport = (job, j2) => job === 'mage' && !!j2;
 export const JOB2 = {
-  knight: { base: 'warrior', name: '기사', icon: '🛡️', weapon: '숲지기의 검과 방패', hold: '한손검 + 방패', look: '앞에서 막아 주는 사람. 덜 아프게, 오래 버텨요',
+  knight: { base: 'warrior', name: '기사', icon: '🛡️', weapon: '나무 검방패', hold: '한손검 + 방패', look: '앞에서 막아 주는 사람. 덜 아프게, 오래 버텨요',
     trait: '방패 막기', traitDesc: '앞에서 오는 공격을 가끔(25%) 방패로 막아 덜 아파요',
     tool: 'knightSword', atk: 18, // 손에 드는 2차 무기 (TOOLS) · 무기가 더해 주는 공격력 (돌검 +12 보다 한 단계 위)
     // 방패 막기 (2차 무기를 들고 있을 때만, 늘 저절로): 보는 쪽 ±arc 안에서 온 몬스터 공격을 chance 확률로 막아 take 만큼만 아프다
@@ -680,7 +680,7 @@ export const JOB2 = {
     steps: [
       { by: 'tank', n: 30, xp: 1500, what: '앞장서기: 숲·늪 몬스터에게 가장 많이 맞으며 버티기 30번', tip: '친구보다 앞에 서서 공격을 받아 내요. 혼자 잡아도 한 대는 맞아야 쌓여요' },
       { by: 'boss', mon: 'mulgam', n: 1, xp: 2500, what: '끝까지 지키기: 한 번도 쓰러지지 않고 물감통 대장 잡기', tip: '깊은 숲 이끼 골짜기 끝 웅덩이에 있어요' },
-      { by: 'make', n: 1, what: '작업대에서 숲지기의 검과 방패 만들기' },
+      { by: 'make', n: 1, what: '작업대에서 나무 검방패 만들기' },
     ] },
   dual: { base: 'warrior', name: '쌍검사', icon: '⚔️', weapon: '쌍둥이 검', hold: '양손에 검', look: '빠르게 몰아치는 사람. 작은 피해를 많이, 연달아',
     trait: '몰아치기', traitDesc: '같은 몬스터를 쉬지 않고 때릴수록 세져요 (최대 +30%) · 치명타 +5%p',
@@ -887,7 +887,7 @@ export const farMult = (tool, d) => {
   return f ? 1 + Math.min(f.max, Math.max(0, d - f.from) * f.per) : 1;
 };
 // 2차 직업이 2차 무기를 들고 쓰는 전사 스킬 모습 (세기·마나·대기 시간은 그대로, 동작과 덤 효과만 다르다)
-// 기사는 없음: 강베기·회전베기는 한손검(목검)을 들었을 때만 쓰고, 기사 검과 방패를 들면 못 쓴다 (2026-12-09)
+// 기사는 없음: 강베기·회전베기는 한손검(목검)을 들었을 때만 쓰고, 검방패를 들면 못 쓴다 (2026-12-09)
 // 회전베기는 대검·쌍검에도 없다: 한손검(목검)을 들었을 때만 (2026-12-10)
 export const JOB2_SKILLS = {
   great: {
@@ -1181,6 +1181,7 @@ export const PLOTS = [
   // (터 안에 든 나무·바위는 아래에서 터 밖으로 밀어낸다)
   { id: 'salon', name: '미용실 터', x: -6.5, z: -18.5, w: 8, d: 6, door: 'e', signDx: 2.2, late: true }, // 북쪽 다리 건너 왼쪽: 큰길을 사이에 두고 옷가게와 마주 본다 · 표지판은 문 옆에
   { id: 'clothes', name: '옷가게 터', x: 7.5, z: -15.5, w: 8, d: 6, door: 'w', signDx: 2.2, late: true }, // 북쪽 다리 건너 바로 오른쪽 (북쪽 큰길 옆): 길을 따라 올라가며 쇼윈도가 보인다
+  { id: 'forge', name: '제련소 터', x: 26.5, z: -2.5, w: 7, d: 6, door: 's', late: true }, // 작업장 바로 동쪽: 무기·방어구 고치기·강화 (shared/forge.js)
   { id: 'pharmacy', name: '약제소 터', x: 16, z: 9, w: 8, d: 6, door: 'n', late: true }, // 동쪽 큰길 남쪽, 작업장 맞은편 (가구 공방과 광장을 사이에 두고 마주 본다) · 회복 물약을 만든다 (shared/shop.js POTIONS)
 ];
 // 표지판 자리: 터의 길 쪽 가장자리 가운데에서 0.2m 바깥 · 판이 길게 놓이는 방향 (ax, az) · 바깥 방향 (nx, nz)
@@ -1210,6 +1211,8 @@ export const DECOR_BENCH = { x: -2.35, z: 27.2, name: '꾸미기 작업대' };
 export const STORE = { x: -5.0, z: -2.6, name: '마을 창고' }; // 마을 창고 상자: 광장 북서쪽 (의자·화단·가로등 자리 사이, 남서쪽은 놀이터 포탈)
 // 약제소 약제대: 약제소가 Lv1 로 서면 생겨 회복 물약을 만든다 (shared/shop.js POTIONS). 가구 공방 작업대와 광장을 사이에 둔 거울 자리
 export const PHARM_BENCH = { x: 13.2, z: 6.2, name: '약제대' };
+// 제련소 제련대: 제련소가 Lv1 로 서면 생겨 닳은 무기·도구를 고치고 무기·방어구를 강화한다 (shared/forge.js). 작업대처럼 건물 앞 오른쪽
+export const FORGE_BENCH = { x: 29, z: 0.3, name: '제련대' };
 
 // 집 터 30칸 (주택 마을): 동서로 난 길 세 줄(1·2·3번 길) 양쪽에 5칸씩. 한 칸 7m × 6.5m, 문은 길 쪽
 // 번호: 1번 길 북쪽 1~5 · 남쪽 6~10 · 2번 길 북쪽 11~15 · 남쪽 16~20 · 3번 길 북쪽 21~25 · 남쪽 26~30 (동쪽 → 서쪽)

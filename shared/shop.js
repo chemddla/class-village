@@ -89,7 +89,7 @@ export const RECIPES = [
   // 2차 전직 무기 = 2차 전직 퀘스트 3단계 (j2: 그 갈래. JOB2[j2].tool 을 만든다): 그 갈래의 1·2단계를 마쳐야 만들고, 만들면 그 2차 직업이 정해진다 (server/shop.js make → job2Finish)
   // 재료는 깊은 숲·안개 늪 것을 섞는다: 2단계에서 잡는 두 몬스터(숲 하나·늪 하나)의 부산물이 들고, 2단계를 하며 대부분 모인다 (부산물 20%: 35~40마리에 7~8개)
   // 작업장 레벨 조건은 두지 않는다 (lv 1: 반 공사가 늦어도 기다리지 않게). 2차 직업이 된 뒤 무기가 다 닳아 부서지면 같은 제작법으로 다시 만든다
-  { id: 'knightSword', tool: 'knightSword', j2: 'knight', name: '숲지기의 검과 방패', lv: 1, price: 1500, cost: { foak: 12, mossstone: 10, quill: 5, snailshell: 5, paint: 2 }, note: '만들면 기사가 돼요. 물감 덩어리는 물감통 대장이 떨어뜨려요' },
+  { id: 'knightSword', tool: 'knightSword', j2: 'knight', name: '나무 검방패', lv: 1, price: 1500, cost: { foak: 12, mossstone: 10, quill: 5, snailshell: 5, paint: 2 }, note: '만들면 기사가 돼요. 물감 덩어리는 물감통 대장이 떨어뜨려요' },
   { id: 'twinSword', tool: 'twinSword', j2: 'dual', name: '쌍둥이 검', lv: 1, price: 1500, cost: { foak: 10, mudstone: 8, squirrel: 5, strider: 5 }, note: '만들면 쌍검사가 돼요. 가벼운 검 두 자루예요' },
   // 2026-12-14: 2차 전직 무기는 Lv30 에 갈 수 있는 곳 재료로만 (조개돌·거북 등딱지는 Lv33~ 안개 수렁에서만 나와 전직이 늦어졌다 → 진흙 돌·우렁이 껍데기. 늑대 털(Lv35)·사슴벌레 집게(Lv34) → 다람쥐 꼬리털·소금쟁이 다리) · 볼트는 고슴도치 가시 없이
   { id: 'greatSword', tool: 'greatSword', j2: 'great', name: '나무 대검', lv: 1, price: 1500, cost: { foak: 12, fhard: 3, mossstone: 12, quill: 5, snailshell: 2 }, note: '만들면 대검사가 돼요. 두 손으로 드는 커다란 대검이에요' },

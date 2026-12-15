@@ -44,6 +44,7 @@ import * as classes from './classes.js';
 import { houseSolid, inRooms, mapKey, HOUSE_ITEMS, roomAt, SALON_LOT, salonChairNear } from '../shared/house.js';
 import { clothList, CLOTH_KEYS, origList } from '../shared/clothes.js';
 import { armorList, wornList } from '../shared/armor.js';
+import { enhOf, enhText } from '../shared/forge.js';
 import { verifyGoogle, FIREBASE_PROJECT } from './google-auth.js';
 
 const PORT = Number(process.env.GAME_PORT || 2567);
@@ -128,6 +129,7 @@ const Player = schema({
   sk: 'string', // 배운 스킬 id 를 쉼표로 ('strike'). 스킬 퀘스트를 깨면 배운다 (server/shop.js). 직업 강타처럼 퀘스트가 없는 직업 스킬은 여기 적지 않고 저절로 (shared/world.js knowsSkill)
   ao: 'string', // 가진 방어구 id 를 쉼표로 (shared/armor.js). 작업대에서 만든다
   aw: 'string', // 입은 방어구 id 를 쉼표로 (머리·몸·신발에 하나씩). 몬스터에게 받는 피해·최대 체력 등에 더한다
+  en: 'string', // 제련소에서 강화한 무기·방어구 'id:수치' 를 쉼표로 (shared/forge.js enhOf)
   bl: 'uint8', // 인벤토리 가방 Lv (0 = 처음 가방). 작업장에서 다음 Lv 가방을 만들면 오르고 가방 칸이 는다 (shared/shop.js bagSlots)
   qk: 'uint8', // 강타 스킬 퀘스트: 퀘스트 레벨 몬스터를 쓰러뜨린 수 (SKILL_QUESTS)
   dog: 'string', // 사냥개 이름 (사냥꾼만)
@@ -1949,7 +1951,7 @@ class VillageRoom extends Room {
     const who = p && this.who?.get(sessionId);
     if (!who) return;
     classes.storeSave(this.classCode || '_guest', who.id, {
-      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, mq: p.mq, mqv: MQ_VER, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, jq: p.jq, js: p.js, jn: p.jn, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, ms: who.ms,
+      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, mq: p.mq, mqv: MQ_VER, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, jq: p.jq, js: p.js, jn: p.jn, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, en: p.en, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, ms: who.ms,
     });
   }
   saveAll() {
@@ -1988,6 +1990,7 @@ class VillageRoom extends Room {
     p.bl = FREE_LOOK && save.bl === BAG_INF ? BAG_INF : n(save.bl, 7); // 끝없는 가방은 테스트 서버에서만
     p.ao = armorList(save.ao).join(',');
     p.aw = wornList(save.aw, armorList(p.ao)).join(','); // 가진 것만, 부위마다 하나
+    p.en = enhText(enhOf(save.en));
     // 색은 들어올 때 입장 화면에서 고른 것을 그대로 쓴다 (저장한 색은 나중에 다른 기기에서 처음 들어올 때 쓰려고 남겨 둠)
     if (FREE_LOOK && typeof save.look === 'string' && save.look.length > 2 && !p.look.length) p.look = cleanLook(safeJson(save.look));
     else if (!FREE_LOOK && typeof save.look === 'string') { // 수업 서버: 미용실에서 바꾼 머리·얼굴과 옷가게 옷만 남긴다 (꾸미기 창이 없다)
@@ -2053,6 +2056,7 @@ class VillageRoom extends Room {
     p.bl = 0;
     p.ao = '';
     p.aw = '';
+    p.en = '';
     p.sb = 0;
     { // 체험 학생은 이름이 곧 저장 열쇠
       const id = auth.guest ? `n:${p.name}` : auth.id;

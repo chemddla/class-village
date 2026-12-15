@@ -10,6 +10,7 @@ import { GREAT_SLASH3C } from './villager/great-actions.js';
 import { syncToon, mergeOutlines, mergeMeshes, mergeSkinned, batchRigid, addOutline, lodGeometry } from './villager/toon.js';
 import { FX } from './fx.js';
 import { drawFossil } from './fossil-art.js';
+import { createEnhAura } from './enh-aura.js';
 
 const wrapAngle = (d) => Math.atan2(Math.sin(d), Math.cos(d));
 const RUN_SPEED_REF = 5.6;
@@ -184,6 +185,8 @@ export class Character {
     // 도구를 바꿔 쥐면 새로 생긴 도구에도 툰 명암·외곽선을 입힌다 (몸은 처음 한 번이면 되지만 도구는 쥘 때마다 새로 만들어진다)
     this.villager.onChange = () => this.toon();
     // body: 주민 모델을 한 겹 감싸 탄성(늘어남·눌림)·기울기·흔들림을 애니메이션과 따로 얹는다 (발바닥이 축)
+    this.en = {};
+    this.aura = createEnhAura(this.root);
     this.body = new THREE.Group();
     this.body.add(this.villager.root);
     this.root.add(this.body);
@@ -330,6 +333,9 @@ export class Character {
   // 돌로 바꾼 도구·무기 종류 (shared/world.js STONE_UP): 그 도구를 들면 돌 모양으로 보인다
   setStone(list) { this.villager.setStone(list); }
 
+  // 강화한 무기 { 무기 id: 수치 } (shared/forge.js enhOf): 그 무기를 들면 수치에 맞는 빛이 난다
+  setEnh(en) { this.en = en ?? {}; }
+
   // 머리 위 말풍선: secs 초 동안 보였다가 흐려지며 사라진다 (새로 말하면 바꿔 끼움)
   say(text, secs = 4) {
     this.unsay();
@@ -422,6 +428,7 @@ export class Character {
     this.body.scale.set(1, 1, 1);
     this.body.updateMatrixWorld(true);
     this.villager.update(this.time, dt);
+    this.aura.update(this.villager.rig, this.en[this.villager.state.equipment] ?? 0, this.time); // 강화한 무기의 빛 (client/src/enh-aura.js)
     this.body.scale.copy(this.sq);
     this.body.updateMatrixWorld(true);
     // 발밑에 딱 맞는 크기로, 뛰어오르면 작아져 높이가 읽힌다

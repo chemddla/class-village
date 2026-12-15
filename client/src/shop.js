@@ -12,6 +12,7 @@ import { DG_DIFFS, dgEntryLv, dgCleared, DUNGEONS, forestOpen } from '../../shar
 import { FOREST_BOSSES } from '../../shared/forest.js';
 import { SWAMP_BOSS } from '../../shared/swamp.js';
 import { ARMORS, ARMOR_BY_ID, ARMOR_TIERS, ARMOR_SLOTS, armorText } from '../../shared/armor.js';
+import { ENH_MAX, ENH_DROP, enhCap, enhKind, enhCost, enhName, enhStep, enhOdds, cannotEnhance } from '../../shared/forge.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const fmtC = (n) => `${Number(n || 0).toLocaleString('ko-KR')} ${MONEY}`;
@@ -114,17 +115,7 @@ export function renderMakePanel(el, { bag, own, lv, job, pick = '', j2 = '', jq 
   const j2Mats = RECIPES.filter((x) => (x.j2 && j2Shown(x)) || (x.armor && x.minLv <= lv)).flatMap((x) => Object.keys(x.cost)).filter((m) => !LOOT.some((l) => l.mat === m)); // 숲·늪 목재·돌도 보이게 (2차 무기·열린 방어구 재료)
   const mats = [...new Set(['oak', 'pine', 'birch', 'peachwood', 'maple', 'branch', 'hardwood', 'graystone', 'redstone', 'darkstone', 'flint', 'shinystone', ...j2Mats, ...loot])].filter((m) => countMat(bag, m) > 0).map((m) => `<span>${esc(MATS[m].name)} ${countMat(bag, m)}</span>`).join('');
   h += `<p class="inv-label">가방에 든 재료</p><div class="chips have">${mats || '<span>아직 없어요</span>'}${shop ? `<span class="c">${fmtC(money)}</span>` : ''}</div>`;
-  // 닳은 도구 고치기 (worn: [도구 이름, 남은 횟수, 새것 횟수]): 많이 닳을수록 재료·값이 많이 든다 (다 닳으면 만든 것의 반)
-  const fix = worn.map(([t, left, max]) => [t, left, max, repairRecipe(t, up, left)]).filter(([, , , r]) => r);
-  if (fix.length) {
-    h += '<p class="inv-label">닳은 도구 고치기</p>';
-    for (const [t, left, max, r] of fix) {
-      const why = cannotRepair(t, left, { bag, own, shop, money, up });
-      const price = makePrice(r, shop);
-      h += `<div class="shop-row"><div class="nm">${esc(r.name)} <small>${left}/${max}</small></div>${costChips(r.cost, price, bag)}`
-        + `<div class="btns"><button type="button" data-repair="${esc(t)}" data-left="${left}" ${why ? 'disabled' : ''}>고치기</button>${why && why !== LACK ? `<span class="note">${esc(why)}</span>` : ''}</div></div>`;
-    }
-  }
+  if (worn.length) h += '<p class="inv-help">닳은 도구는 작업장 옆 <b>제련소</b> 제련대에서 고쳐요.</p>';
   // 작업장 레벨 순서로 (지금 만들 수 있는 것이 위에)
   // 나무 직업 무기는 전직 퀘스트가 열려 직업을 골라야(Lv JOB_LEVEL, pick) 그 직업 것만 보이고, 전직한 뒤에는 제 직업 것만 보인다. 돌 무기도 그 직업으로 전직해야 제 직업 것만 보인다
   // 화살처럼 다른 도구가 있어야 하는 것(needs)은 그 도구(나무 활)를 가져야 보인다
@@ -156,7 +147,44 @@ export function renderMakePanel(el, { bag, own, lv, job, pick = '', j2 = '', jq 
   h += `<p class="inv-help">목재는 나무, 돌멩이는 바위에서,<br>몬스터 재료는 몬스터에게서 얻어요.${tips.map((t) => `<br>${t}`).join('')}</p>`;
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-make]')) b.onclick = () => send('make', b.dataset.make);
+}
+
+// ── 제련대 창 (제련소 앞): 닳은 무기·도구 고치기 · 무기·방어구 강화 (shared/forge.js) ──
+// worn: [도구 이름, 남은 횟수, 새것 횟수] (닳은 것) · en: { id: 강화 수치 }
+export function renderForgePanel(el, { bag, own, up = [], armors = [], worn = [], en = {}, forge = 0, shop = 0, money = 0, send }) {
+  const cap = enhCap(forge);
+  let h = `<h3>제련소 Lv${forge} <small>고치고 강화해요 · 강화 +${cap}까지</small></h3>`;
+  const ores = ['ironore', 'goldore'].map((m) => `<span>${esc(MATS[m].name)} ${countMat(bag, m)}</span>`).join('');
+  h += `<p class="inv-label">가방에 든 광석</p><div class="chips have">${ores}${shop ? `<span class="c">${fmtC(money)}</span>` : ''}</div>`;
+  // 닳은 도구 고치기: 많이 닳을수록 재료·값이 많이 든다 (다 닳으면 만든 것의 반)
+  const fix = worn.map(([t, left, max]) => [t, left, max, repairRecipe(t, up, left)]).filter(([, , , r]) => r);
+  if (fix.length) {
+    h += '<p class="inv-label">닳은 도구 고치기</p>';
+    for (const [t, left, max, r] of fix) {
+      const why = cannotRepair(t, left, { bag, own, shop, money, up });
+      h += `<div class="shop-row"><div class="nm">${esc(r.name)} <small>${left}/${max}</small></div>${costChips(r.cost, makePrice(r, shop), bag)}`
+        + `<div class="btns"><button type="button" data-repair="${esc(t)}" data-left="${left}" ${why ? 'disabled' : ''}>고치기</button>${why && why !== LACK ? `<span class="note">${esc(why)}</span>` : ''}</div></div>`;
+    }
+  }
+  // 강화: 가진 무기 → 가진 방어구
+  const list = [...own.filter((t) => enhKind(t) === 'weapon'), ...armors];
+  h += '<p class="inv-label">무기·방어구 강화</p>';
+  if (!list.length) h += '<p class="inv-help">강화할 무기나 방어구가 없어요.<br>작업장 작업대에서 먼저 만들어요.</p>';
+  for (const id of list) {
+    const n = en[id] ?? 0;
+    const top = n >= ENH_MAX;
+    const c = top ? null : enhCost(id, n, up);
+    const why = cannotEnhance(id, { own, armors, up, en, forge, shop, bag, money });
+    h += `<div class="shop-row${top ? ' owned' : ''}"><div class="nm">${n ? `<b>+${n}</b> ` : ''}${esc(enhName(id, up))} <small>한 단계: ${esc(enhStep(id, up))}</small></div>`
+      + (top ? `<p class="note ok">✔ +${ENH_MAX} 다 강화했어요</p>`
+        : `${costChips(c.cost, makePrice(c, shop), bag)}<p class="note">+${n} → +${n + 1} · ${esc(enhOdds(n))}</p>`
+        + `<div class="btns"><button type="button" data-enh="${esc(id)}" ${why ? 'disabled' : ''}>강화</button>${why && why !== LACK ? `<span class="note">${esc(why)}</span>` : ''}</div>`)
+      + '</div>';
+  }
+  h += `<p class="inv-help">철광석·금광석은 곡괭이로 바위를 찍으면 가끔 나와요.<br>+${ENH_DROP}부터는 실패하면 한 단계 내려가고, 드물게 부서져요.<br>부서진 것은 작업대에서 다시 만들어요.</p>`;
+  el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-repair]')) b.onclick = () => send('repair', [b.dataset.repair, Number(b.dataset.left)]);
+  for (const b of el.querySelectorAll('button[data-enh]')) b.onclick = () => send('enhance', b.dataset.enh);
 }
 
 // ── 약제대 창 (약제소 앞): 과일·꽃·버섯·몬스터 재료로 회복 물약 (shared/shop.js POTIONS) ──

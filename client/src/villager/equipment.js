@@ -656,7 +656,7 @@ function shield() {
   return g;
 }
 
-// 나무 방패 (기사 2차 무기 '숲지기의 검과 방패'의 왼손): 쇠붙이 없이 나무로만. 왼쪽 아래팔 바깥에 차는 둥근 방패 (면이 손의 +X = 바깥쪽)
+// 나무 방패 (기사 2차 무기 '나무 검방패'의 왼손): 쇠붙이 없이 나무로만. 왼쪽 아래팔 바깥에 차는 둥근 방패 (면이 손의 +X = 바깥쪽)
 // 밝은 판자·짙은 판자를 번갈아 이어 붙이고, 짙은 원목 테두리 + 가운데 둥근 나무 징 + 판자를 붙든 나무못
 // 막을 때 반짝이는 부품: '방패판' (main.js 가 emissive 를 잠깐 올린다)
 const SHIELD_R = 0.12;
@@ -1024,7 +1024,7 @@ export const EQUIPMENT = {
   swordShield: { label: '검 + 방패', right: sword, left: shield, carry: [-0.5, 0] },
   woodSword: { label: '목검', right: woodSword, carry: [-0.5, 0] },
   // 기사 2차 무기: 오른손 목검 + 왼손 나무 방패. as: 목검 동작을 그대로 쓴다 (목검 동작이 목검으로 바꿔 쥐지 않게, villager.js setAction)
-  knightSword: { label: '숲지기의 검과 방패', right: woodSword, left: woodShield, carry: [-0.5, 0], carryL: [0, 0.79, 0], as: 'woodSword',
+  knightSword: { label: '나무 검방패', right: woodSword, left: woodShield, carry: [-0.5, 0], carryL: [0, 0.79, 0], as: 'woodSword',
     // guardL: 들고 다닐 때 왼팔 관절을 이 값으로 (관절.축 → 각도). 팔을 몸에서 조금 떼고 팔꿈치를 꺾어 방패를 몸 왼쪽 앞에 자연스럽게 든다
     // (손목은 곧게, carryL 은 손을 아래팔 둘레로만 돌려 방패 면이 왼쪽 앞을 보게)
     guardL: { 'shoulderL.rx': -0.16, 'shoulderL.ry': -0.74, 'shoulderL.rz': 0.69, 'elbowL.rx': -1.7, 'handL.rx': 0, 'handL.ry': 0, 'handL.rz': 0 },

@@ -61,7 +61,7 @@ function hilt(g, guardMat = BRASS) {
 // ── A: 곧은 강철 검 + 둥근 참나무 방패 ──
 function swordA() {
   const g = new THREE.Group();
-  g.name = '숲지기검';
+  g.name = '나무 검방패';
   hilt(g);
   // 코등이: 가운데 놋쇠 + 양쪽으로 뻗은 잎 두 장
   part(new THREE.BoxGeometry(0.018, 0.016, 0.03), BRASS(), g, '코등이', [0, 0.046, 0]);

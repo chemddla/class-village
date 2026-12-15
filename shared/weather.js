@@ -50,6 +50,7 @@ export const weatherLast = (w, test, rand = Math.random) => w.last[0] + rand() *
 export const HOURS = {
   shop: [0.1, 0.86], // 상점: 새벽 끝 ~ 밤 초반
   smithy: [0.12, 0.8], // 작업장: 일찍 닫는다
+  forge: [0.12, 0.8], // 제련소
   workshop: [0.12, 0.8], // 가구 공방
   seed: [0.1, 0.78], // 꽃집
   townhall: [0.12, 0.9], // 마을회관: 밤 모임까지
