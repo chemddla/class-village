@@ -1213,6 +1213,7 @@ export const WORKBENCH = { x: 18.8, z: 0.3, name: '작업대' };
 export const FURN_BENCH = { x: -13.2, z: 6.2, name: '공방 작업대' };
 // 마을회관 꾸미기 작업대: 마을회관이 Lv1 로 서면 생겨 마을 꾸밈(의자·가로등 …)을 만든다 (shared/decor.js). 남쪽 큰길 서쪽, 마을회관 터 동쪽 가장자리 바깥
 export const DECOR_BENCH = { x: -2.35, z: 27.2, name: '꾸미기 작업대' };
+export const STORE = { x: -5.0, z: -2.6, name: '마을 창고' }; // 마을 창고 상자: 광장 북서쪽 (의자·화단·가로등 자리 사이, 남서쪽은 놀이터 포탈)
 // 약제소 약제대: 약제소가 Lv1 로 서면 생겨 회복 물약을 만든다 (shared/shop.js POTIONS). 가구 공방 작업대와 광장을 사이에 둔 거울 자리
 export const PHARM_BENCH = { x: 13.2, z: 6.2, name: '약제대' };
 

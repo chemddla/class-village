@@ -6,7 +6,7 @@
 import { MATS, countMat } from './ages.js';
 import { lvGa, MONEY_MAX, LACK } from './shop.js';
 
-export const STORE = { x: -5.0, z: -2.6, name: '마을 창고' }; // 광장 북서쪽 (의자·화단·가로등 자리 사이, 남서쪽은 놀이터 포탈)
+export { STORE } from './world.js'; // 광장 상자 자리 (ages.js 의 부딪히기도 쓴다)
 export const STORE_MAX = 999; // 한 칸에 넣을 수 있는 가장 많은 개수
 // 레벨마다: slots 공유 창고 칸 수 · mine 개인 창고 칸 수 · cost 재료 묶음(MATS) → 개수 · price 돈 (상점 Lv1 뒤부터). 마을회관 레벨까지만 올린다
 export const STORE_LV = [

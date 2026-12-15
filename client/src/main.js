@@ -7930,6 +7930,7 @@ function frame() {
   pharmBench.root.visible = !onField && pharmBench.ready();
   decorBench.root.visible = !onField && decorBench.ready();
   storeChest.root.visible = !onField && storeChest.ready();
+  storeChest.open(shopOpen === 'store', dt);
   homes.group.visible = !onField && !inRoom;
   arrows.update(dt);
   nets.update(dt);

@@ -19,15 +19,19 @@ export function createStoreChest(scene, ready) {
   const WOOD = 0xa8703f, DARK = 0x7a4a26, IRON = 0x5d626c, GOLD = 0xe2b84a;
   const top = FOOT + H; // 몸통 윗면 = 뚜껑 밑면
   const add = (m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; };
+  const lid = new THREE.Group(); // 뚜껑 경첩: 몸통 윗면 뒤 모서리. 뚜껑에 붙은 것은 이 안에 (open() 이 연다)
+  lid.position.set(0, top, -D / 2);
+  g.add(lid);
+  const addLid = (m, x, y, z) => { m.position.set(x, y - top, z + D / 2); lid.add(m); return m; };
   add(paint(new THREE.BoxGeometry(W, H, D), WOOD), 0, FOOT + H / 2, 0);
   for (const y of [FOOT + H / 3, FOOT + (2 * H) / 3]) { // 앞·뒤 널판 사이 홈
     for (const z of [D / 2 + 0.005, -D / 2 - 0.005]) add(new THREE.Mesh(new THREE.BoxGeometry(W - 0.02, 0.025, 0.01), toon(DARK)), 0, y, z);
   }
   add(paint(new THREE.BoxGeometry(W + 0.04, 0.06, D + 0.04), DARK), 0, top - 0.03, 0); // 몸통 위 테두리
-  add(paint(dome(D / 2 + 0.03, W + 0.06, LID / (D / 2 + 0.03)), 0x95602f), 0, top, 0); // 뚜껑 (살짝 넓게 덮는다)
+  addLid(paint(dome(D / 2 + 0.03, W + 0.06, LID / (D / 2 + 0.03)), 0x95602f), 0, top, 0); // 뚜껑 (살짝 넓게 덮는다)
   for (const x of [-0.42, 0.42]) { // 쇠띠: 몸통 앞·뒤·밑 + 뚜껑 둥근 면
     add(paint(new THREE.BoxGeometry(0.1, H + 0.02, D + 0.03), IRON), x, FOOT + H / 2, 0);
-    add(paint(dome(D / 2 + 0.05, 0.1, (LID + 0.02) / (D / 2 + 0.05)), IRON), x, top, 0);
+    addLid(paint(dome(D / 2 + 0.05, 0.1, (LID + 0.02) / (D / 2 + 0.05)), IRON), x, top, 0);
   }
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) { // 아래 모서리 쇠 + 발
     add(paint(new THREE.BoxGeometry(0.12, 0.16, 0.12), IRON), sx * (W / 2 - 0.045), FOOT + 0.08, sz * (D / 2 - 0.045));
@@ -37,14 +41,16 @@ export function createStoreChest(scene, ready) {
     add(paint(new THREE.TorusGeometry(0.09, 0.022, 6, 12, Math.PI).rotateZ(Math.PI).rotateY(Math.PI / 2), IRON), sx * (W / 2 + 0.02), FOOT + H * 0.72, 0);
   }
   add(paint(new THREE.BoxGeometry(0.26, 0.26, 0.05), GOLD), 0, top - 0.04, D / 2 + 0.035); // 자물쇠 판 (뚜껑과 몸통 이음새에 걸친다)
-  add(paint(new THREE.CylinderGeometry(0.075, 0.075, 0.04, 14, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI / 2), GOLD), 0, top + 0.09, D / 2 + 0.035); // 판 위 둥근 머리
+  addLid(paint(new THREE.CylinderGeometry(0.075, 0.075, 0.04, 14, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI / 2), GOLD), 0, top + 0.09, D / 2 + 0.035); // 판 위 둥근 머리
   add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.02, 10).rotateX(Math.PI / 2), toon(0x3a2a1a)), 0, top - 0.02, D / 2 + 0.065); // 열쇠 구멍
   add(new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.06, 0.02), toon(0x3a2a1a)), 0, top - 0.065, D / 2 + 0.065);
   g.position.set(STORE.x, 0, STORE.z);
   g.rotation.y = Math.atan2(-STORE.x, 3 - STORE.z); // 앞(자물쇠)이 광장 가운데를 본다
   scene.add(g);
   const dist = (x, z) => Math.hypot(x - STORE.x, z - STORE.z);
-  return { root: g, ready, dist, near: (x, z) => ready() && dist(x, z) <= SHOP_REACH };
+  // on: 창고 창을 쓰는 중 → 뚜껑이 뒤로 젖혀진다 (매 프레임 부른다)
+  const open = (on, dt) => { lid.rotation.x += ((on ? -1.9 : 0) - lid.rotation.x) * Math.min(1, dt * 10); };
+  return { root: g, ready, dist, open, near: (x, z) => ready() && dist(x, z) <= SHOP_REACH };
 }
 
 // 꾸미기 작업대 창 맨 위: 마을 창고 개설·레벨 올리기 한 줄 (HTML, 버튼은 data-store-up)
