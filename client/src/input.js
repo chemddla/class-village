@@ -4,13 +4,49 @@
 const JOY_RADIUS = 58; // 손잡이가 움직일 수 있는 최대 거리(px)
 const RUN_AT = 0.8; // 이만큼 이상 밀면 달리기
 
-// 키 → 행동 이름 (화면 버튼은 data-key 로 같은 키를 누른 것처럼 동작)
-const ACTION_KEYS = {
+// 키 → 행동 이름 기본값 (화면 버튼은 data-key 로 이 기본 배치의 행동을 한다: 키를 바꿔도 버튼은 그대로)
+const DEFAULT_KEYS = {
   KeyC: 'jump', Space: 'dodge', KeyT: 'lifeTool', KeyG: 'life', KeyX: 'pick', KeyI: 'inv', KeyB: 'dex', KeyP: 'info', KeyZ: 'attack', KeyV: 'behind',
   KeyQ: 'skill1', KeyW: 'skill2', KeyE: 'skill3', KeyR: 'skill4', KeyA: 'skill5', KeyS: 'skill6', KeyD: 'skill7', KeyF: 'skill8', KeyK: 'skills', KeyJ: 'quests', KeyM: 'map',
+};
+// 감정 표현 (Ctrl+숫자) 은 바꿀 수 없다
+const EMOTE_KEYS = {
   Digit1: 'emote1', Digit2: 'emote2', Digit3: 'emote3', Digit4: 'emote4',
   Numpad1: 'emote1', Numpad2: 'emote2', Numpad3: 'emote3', Numpad4: 'emote4',
 };
+// 키 설정 창에 놓을 수 있는 행동 (그림 · 이름)
+export const BIND_ACTIONS = {
+  attack: ['⚔️', '공격'], jump: ['⤴️', '점프'], dodge: ['💨', '구르기'], pick: ['🌳', '흔들기·줍기'], lifeTool: ['🪓', '도구 바꾸기'], life: ['✋', '도구 쓰기'], behind: ['🎥', '시점'],
+  inv: ['🎒', '가방'], dex: ['📖', '도감'], info: ['🙂', '내 정보'], skills: ['✨', '스킬 창'], quests: ['📜', '퀘스트'], map: ['🗺️', '큰 지도'],
+  skill1: ['1️⃣', '스킬 1'], skill2: ['2️⃣', '스킬 2'], skill3: ['3️⃣', '스킬 3'], skill4: ['4️⃣', '스킬 4'],
+  skill5: ['5️⃣', '스킬 5'], skill6: ['6️⃣', '스킬 6'], skill7: ['7️⃣', '스킬 7'], skill8: ['8️⃣', '스킬 8'],
+};
+const BIND_STORE = 'keyBinds';
+// 내 키 배치 (이 컴퓨터에 저장). 한 행동을 여러 키에 둘 수 있다
+let binds = (() => {
+  try {
+    const v = JSON.parse(localStorage.getItem(BIND_STORE));
+    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).filter(([c, a]) => BIND_ACTIONS[a] && !EMOTE_KEYS[c]));
+  } catch { /* 망가진 값은 기본으로 */ }
+  return { ...DEFAULT_KEYS };
+})();
+let ACTION_KEYS = { ...binds, ...EMOTE_KEYS };
+const bindListeners = [];
+export const getBinds = () => ({ ...binds });
+// 키 하나에 행동을 놓거나 (action 이 null 이면) 비운다
+export function setBind(code, action) {
+  if (EMOTE_KEYS[code]) return;
+  if (action) binds[code] = action; else delete binds[code];
+  ACTION_KEYS = { ...binds, ...EMOTE_KEYS };
+  localStorage.setItem(BIND_STORE, JSON.stringify(binds));
+  for (const f of bindListeners) f();
+}
+export function resetBinds() { binds = {}; for (const [c, a] of Object.entries(DEFAULT_KEYS)) setBind(c, a); }
+export const onBindsChange = (f) => bindListeners.push(f);
+// e.code → 화면에 보일 글자 (KeyJ → J, Digit5 → 5, Space → Space)
+export const codeLabel = (code) => code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ');
+// 그 행동을 놓은 키 글자 (여럿이면 첫 키, 없으면 null)
+export const keyLabel = (action) => { const c = Object.keys(binds).find((k) => binds[k] === action); return c ? codeLabel(c) : null; };
 // 감정 표현은 Ctrl 을 누른 채 숫자를 눌러야 나온다 (숫자만 누르면 아무 일 없음)
 const isEmote = (name) => name.startsWith('emote');
 // 키보드로 누른 키가 어떤 행동인지: Ctrl 조합이 맞지 않으면 없음
@@ -139,7 +175,7 @@ export function createInput({ onAction, onOrbit, onZoom }) {
   canvas.addEventListener('pointercancel', end);
 
   for (const b of document.querySelectorAll('[data-key]')) {
-    const name = b.dataset.act ?? ACTION_KEYS[b.dataset.key]; // data-act: 키 없이 행동 이름 바로 (대결장 버튼)
+    const name = b.dataset.act ?? DEFAULT_KEYS[b.dataset.key]; // data-act: 키 없이 행동 이름 바로 (대결장 버튼)
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (enabled) { held.add(name); onAction(name); } });
     for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, () => held.delete(name));
   }

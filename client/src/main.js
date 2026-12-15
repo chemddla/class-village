@@ -59,7 +59,8 @@ import { inArena, DUEL_AMMO, duelDamage, CLIMB, climbHeight } from '../../shared
 import { bodyHit } from './duel-hit.js';
 import { EQUIPMENT } from './villager/equipment.js';
 import { GREAT_TOOL, GREAT_WHIRL, GREAT_AIR, GREAT_DASH, GREAT_FLINCH, greatMelee, heavyMult, addGreatTables, greatChargeAt, greatReleaseAt, greatThrustAim } from './great.js'; // 대검사 나무 대검
-import { createInput } from './input.js';
+import { createInput, keyLabel, onBindsChange } from './input.js';
+import { createKeyset } from './keyset.js';
 import { fossilIconHtml } from './fossil-art.js';
 import { setCurveCenter, setCurveStrength, CURVE_STRENGTH, curveDrop, terrainH, HOLE, VIEW, viewReach, setLines, setObjSnow, LAMPS, litToon, vertexColorToon, addOutline } from './materials.js';
 import { FX } from './fx.js';
@@ -3376,7 +3377,8 @@ function jobActive(job) { return (job && Object.keys(SKILLS).find((k) => SKILLS[
 // 그 2차 직업이 전직하며 저절로 배우는 액티브 스킬 id 들 (궁사: 차지샷)
 function job2Actives(j2) { return j2 ? Object.keys(SKILLS).filter((k) => SKILLS[k].type === 'active' && SKILLS[k].j2 === j2) : []; }
 const saveSlots = () => { slotsChosen = true; store.set(localStorage, 'skillSlots', JSON.stringify(skillSlots)); };
-const slotKey = (id) => SLOT_KEYS[skillSlots.indexOf(id)] ?? null; // 그 스킬을 넣은 키 (없으면 null)
+const slotLabel = (i) => keyLabel(`skill${i + 1}`) ?? '·'; // 그 칸을 쓰는 키 글자 (키 설정에서 바뀜)
+const slotKey = (id) => (skillSlots.includes(id) ? slotLabel(skillSlots.indexOf(id)) : null); // 그 스킬을 넣은 키 (없으면 null)
 // 스킬 창에서 칸 고르기: 같은 칸을 또 누르면 빼고, 다른 칸에 있던 같은 스킬은 옮긴다
 function setSlot(i, id) {
   if (skillSlots[i] === id) skillSlots[i] = null;
@@ -3392,7 +3394,7 @@ function setSlot(i, id) {
 // 키를 누름: 그 칸의 스킬을 쓴다. 누른 키를 기억해 둔다 (활·지팡이 강타는 그 키를 떼는 것을 본다)
 function useSlot(i) {
   const id = skillSlots[i];
-  if (!id) { toast(`${SLOT_KEYS[i]} 칸이 비어 있어요. 스킬 창(K)에서 넣을 스킬을 골라요`); return; }
+  if (!id) { toast(`${slotLabel(i)} 칸이 비어 있어요. 스킬 창(K)에서 넣을 스킬을 골라요`); return; }
   local.skillKey = `skill${i + 1}`;
   useSkill(id);
 }
@@ -3407,7 +3409,7 @@ function showCombatBtns() {
     const on = armed && !!s && knowsSkill(skillSlots[i]);
     btn.classList.toggle('hidden', !on);
     if (!on) return;
-    btn.innerHTML = `${s.icon}<span>${SLOT_KEYS[i]} ${s.name}</span><b></b>`;
+    btn.innerHTML = `${s.icon}<span>${slotLabel(i)} ${s.name}</span><b></b>`;
     btn.title = `${s.name}: ${s.desc}`;
     skillBtnState[i] = ''; // 대기 시간 표시를 새로 그린다
   });
@@ -3576,7 +3578,7 @@ function renderSkills() {
     // 배운 액티브 스킬: 넣을 키(Q·W·E·R·A·S·D·F)를 고르는 단추 (누른 칸에 넣고, 또 누르면 뺀다)
     const k = s.type === 'active' ? slotKey(id) : null;
     const slots = on && s.type === 'active'
-      ? `<div class="skill-slots keys"><span>단축키</span>${SLOT_KEYS.map((key, i) => `<button type="button" data-slot="${i}" data-skill="${id}" class="${skillSlots[i] === id ? 'on' : ''}" title="${skillSlots[i] && skillSlots[i] !== id ? `지금은 ${mySkill(skillSlots[i]).name}` : ''}">${key}</button>`).join('')}</div>` : '';
+      ? `<div class="skill-slots keys"><span>단축키</span>${SLOT_KEYS.map((key, i) => `<button type="button" data-slot="${i}" data-skill="${id}" class="${skillSlots[i] === id ? 'on' : ''}" title="${skillSlots[i] && skillSlots[i] !== id ? `지금은 ${mySkill(skillSlots[i]).name}` : ''}">${slotLabel(i)}</button>`).join('')}</div>` : '';
     return `<div class="skill-card${on ? '' : ' locked'}">
       <div class="skill-ico">${s.icon}${k ? `<kbd>${k}</kbd>` : ''}</div>
       <div class="skill-body"><div class="skill-name">${s.name} <small>${s.j2 ? JOB2[s.j2].name : JOBS[id === 'strike' ? myJob : s.job].name} · Lv ${s.lv}${on ? ' · 배움' : ' · 아직 못 배움'}</small></div>
@@ -4886,7 +4888,7 @@ if (chatBox.classList.contains('min')) $id('chat-min').textContent = '＋';
 $id('unstuck-btn').addEventListener('click', () => room?.send('unstuck')); // 끼임 탈출 (서버가 빈 자리를 찾아 'fix'로 옮겨 줌)
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    const panels = [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, dailyPanel, equipPanel, $id('look-panel'), $id('party-panel')];
+    const panels = [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, dailyPanel, equipPanel, $id('look-panel'), $id('party-panel'), $id('keyset-panel')];
     const anyOpen = panels.some((p) => !p.classList.contains('hidden')) || (tossBox && !tossBox.classList.contains('hidden')) || buildOpen || local.fitting || clothOpen;
     for (const p of panels) p.classList.add('hidden'); if (local.sitting?.chair !== undefined) standUp(); if (local.fitting) endFitting(); else if (clothOpen) openCloth(null); closeBuild(); tossBox?.classList.add('hidden');
     if (onDungeon && !anyOpen && !(e.target instanceof HTMLInputElement)) dungeon.toggleMenu(); // 던전: 열린 창이 없으면 던전 메뉴 (던전 나가기)
@@ -5024,7 +5026,7 @@ function makeDraggable(panel, { fixed = false } = {}) {
   addEventListener('pointerup', end);
   addEventListener('pointercancel', end);
 }
-for (const panel of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, dailyPanel, equipPanel, $id('look-panel'), $id('salon-panel'), $id('cloth-panel'), $id('build-panel'), $id('party-panel'), $id('party-hud')]) makeDraggable(panel);
+for (const panel of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, dailyPanel, equipPanel, $id('look-panel'), $id('salon-panel'), $id('cloth-panel'), $id('build-panel'), $id('party-panel'), $id('party-hud'), $id('keyset-panel')]) makeDraggable(panel);
 for (const panel of [$id('progress-list'), $id('keys-list')]) makeDraggable(panel, { fixed: true });
 addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.isComposing || document.activeElement === chatInput) return;
@@ -6718,6 +6720,18 @@ $id('menu-list').addEventListener('click', (e) => {
   $id('menu-btn').setAttribute('aria-expanded', false);
 });
 
+// 키 설정 창 (메뉴): 바꾼 키는 메뉴 · 조작키 목록 · 스킬 칸 글자에 바로 보인다
+const keyset = createKeyset($id('keyset-panel'));
+$id('keyset-btn').addEventListener('click', () => keyset.toggle());
+function showKeyLabels() {
+  for (const el of document.querySelectorAll('[data-bind]')) { const k = keyLabel(el.dataset.bind); el.textContent = k ?? (el.tagName === 'KBD' ? '' : '—'); el.hidden = !k && el.tagName === 'KBD'; }
+  $id('keys-skill').innerHTML = `${[0, 1, 2, 3].map(slotLabel).join(' ')}<br>${[4, 5, 6, 7].map(slotLabel).join(' ')}`;
+  showCombatBtns();
+  renderSkills();
+}
+showKeyLabels();
+onBindsChange(showKeyLabels);
+
 function enterGame() {
   ui.join.classList.add('hidden');
   ui.hud.classList.remove('hidden');
@@ -6732,6 +6746,7 @@ function enterGame() {
   $id('party-btn').classList.remove('hidden');
   $id('chat').classList.remove('hidden');
   $id('unstuck-btn').classList.remove('hidden');
+  $id('keyset-btn').classList.remove('hidden');
   ui.quick.classList.remove('hidden');
   $id('minimap').classList.remove('hidden');
   $id('map-size').classList.remove('hidden');

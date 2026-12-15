@@ -102,14 +102,15 @@
     <!-- 일일 퀘스트: 메뉴를 펼치지 않아도 늘 보인다. 숫자는 아직 안 끝난(보상을 안 받은) 퀘스트 수 -->
     <button id="daily-btn" type="button" aria-label="일일 퀘스트">📅 일일<b id="daily-badge" class="hidden"></b></button>
     <div id="menu-list">
-      <button id="inv-btn" class="hidden" type="button" data-key="KeyI">가방</button>
+      <button id="inv-btn" class="hidden" type="button" data-key="KeyI">가방 <kbd data-bind="inv">I</kbd></button>
       <button id="equip-btn" class="hidden" type="button">장비</button>
-      <button id="dex-btn" class="hidden" type="button" data-key="KeyB">도감</button>
-      <button id="info-btn" class="hidden" type="button" data-key="KeyP">내 정보</button>
-      <button id="skills-btn" class="hidden" type="button" data-key="KeyK">스킬</button>
-      <button id="quest-btn" class="hidden" type="button" data-key="KeyJ">퀘스트</button>
+      <button id="dex-btn" class="hidden" type="button" data-key="KeyB">도감 <kbd data-bind="dex">B</kbd></button>
+      <button id="info-btn" class="hidden" type="button" data-key="KeyP">내 정보 <kbd data-bind="info">P</kbd></button>
+      <button id="skills-btn" class="hidden" type="button" data-key="KeyK">스킬 <kbd data-bind="skills">K</kbd></button>
+      <button id="quest-btn" class="hidden" type="button" data-key="KeyJ">퀘스트 <kbd data-bind="quests">J</kbd></button>
       <button id="party-btn" class="hidden" type="button">파티</button>
       <button id="look-btn" class="hidden" type="button">꾸미기</button>
+      <button id="keyset-btn" class="hidden" type="button">⌨️ 키 설정</button>
       <button id="unstuck-btn" class="hidden" type="button" title="벽이나 물건 사이에 끼었나요? 누르면 가까운 빈자리로 옮겨 줘요. 1분에 한 번 쓸 수 있어요">🆘 끼임 탈출</button>
       <details id="progress">
         <summary>진행상황</summary>
@@ -119,26 +120,29 @@
         <summary>조작키</summary>
         <dl id="keys-list">
           <dt>← ↑ → ↓</dt><dd>걷기 (두 번 톡톡 누르면 달리기)</dd>
-          <dt>Z</dt><dd>공격 (꾹 누르면 계속 공격)</dd>
-          <dt>Q W E R<br>A S D F</dt><dd>스킬 (K 스킬 창에서 칸마다 골라 넣어요)</dd>
-          <dt>C</dt><dd>점프</dd>
-          <dt>Space</dt><dd>구르기 (공격 피하기)</dd>
-          <dt>T</dt><dd>생활 도구 바꾸기</dd>
-          <dt>G</dt><dd>생활 도구 쓰기</dd>
-          <dt>X</dt><dd>흔들기·줍기·문·상점</dd>
-          <dt>V</dt><dd>보는 방향 바꾸기</dd>
-          <dt>I</dt><dd>가방</dd>
-          <dt>B</dt><dd>도감 (모은 것 보기)</dd>
-          <dt>P</dt><dd>내 정보 · 파티장은 친구 옆에서 누르면 파티 초대</dd>
-          <dt>K</dt><dd>스킬 (기술)</dd>
-          <dt>J</dt><dd>퀘스트 (할 일)</dd>
-          <dt>M</dt><dd>큰 지도 (작은 지도를 눌러도 열려요)</dd>
+          <dt data-bind="attack">Z</dt><dd>공격 (꾹 누르면 계속 공격)</dd>
+          <dt id="keys-skill">Q W E R<br>A S D F</dt><dd>스킬 (K 스킬 창에서 칸마다 골라 넣어요)</dd>
+          <dt data-bind="jump">C</dt><dd>점프</dd>
+          <dt data-bind="dodge">Space</dt><dd>구르기 (공격 피하기)</dd>
+          <dt data-bind="lifeTool">T</dt><dd>생활 도구 바꾸기</dd>
+          <dt data-bind="life">G</dt><dd>생활 도구 쓰기</dd>
+          <dt data-bind="pick">X</dt><dd>흔들기·줍기·문·상점</dd>
+          <dt data-bind="behind">V</dt><dd>보는 방향 바꾸기</dd>
+          <dt data-bind="inv">I</dt><dd>가방</dd>
+          <dt data-bind="dex">B</dt><dd>도감 (모은 것 보기)</dd>
+          <dt data-bind="info">P</dt><dd>내 정보 · 파티장은 친구 옆에서 누르면 파티 초대</dd>
+          <dt data-bind="skills">K</dt><dd>스킬 (기술)</dd>
+          <dt data-bind="quests">J</dt><dd>퀘스트 (할 일)</dd>
+          <dt data-bind="map">M</dt><dd>큰 지도 (작은 지도를 눌러도 열려요)</dd>
           <dt>Enter</dt><dd>말하기</dd>
           <dt>Ctrl+1~4</dt><dd>몸짓 (인사·환호·깜짝·벌러덩)</dd>
         </dl>
       </details>
     </div>
   </div>
+
+  <!-- 키 설정 (메뉴) -->
+  <div id="keyset-panel" class="card hidden"></div>
 
   <!-- 인벤토리 (I) -->
   <div id="inv-panel" class="card hidden"></div>
