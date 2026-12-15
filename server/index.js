@@ -14,6 +14,8 @@ import {
   MQ_VER, mqMigrate,
   DOG_NAME, DOG_COATS, DOG_ON, dogCoat, dogOn,
 } from '../shared/world.js';
+// 11-30 꽃 키우기 전 꺾은 꽃 이름 → 지금 이름 (보라 장미는 없어서 보라 튤립)
+const OLD_FLOWER = { flower_pink: 'flower_rose_pink', flower_yellow: 'flower_rose_yellow', flower_white: 'flower_rose_white', flower_purple: 'flower_tulip_purple' };
 const ELEM_COUNT = Object.keys(ELEMENTS).length; // monHit 의 공격 속성 번호 범위
 import { setupBugs } from './bugs.js';
 import { setupCats } from './cats.js';
@@ -1961,8 +1963,8 @@ class VillageRoom extends Room {
   loadInto(p, save) {
     if (!save) return;
     const n = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v)) || 0));
-    for (const [k, v] of Object.entries(save.bag ?? {})) if (typeof k === 'string' && k.length <= 40 && n(v, BAG_MAX) > 0) p.bag.set(k, n(v, BAG_MAX));
-    for (const [k, v] of Object.entries(save.dex ?? {})) if (typeof k === 'string' && k.length <= 40 && n(v, 65535) > 0) p.dex.set(k, n(v, 65535));
+    for (const [k0, v] of Object.entries(save.bag ?? {})) { const k = OLD_FLOWER[k0] ?? k0; if (typeof k === 'string' && k.length <= 40 && n(v, BAG_MAX) > 0) p.bag.set(k, n((p.bag.get(k) ?? 0) + n(v, BAG_MAX), BAG_MAX)); }
+    for (const [k0, v] of Object.entries(save.dex ?? {})) { const k = OLD_FLOWER[k0] ?? k0; if (typeof k === 'string' && k.length <= 40 && n(v, 65535) > 0) p.dex.set(k, n((p.dex.get(k) ?? 0) + n(v, 65535), 65535)); }
     p.xp = n(save.xp, 4e9);
     if (typeof save.job === 'string' && (save.job === '' || JOBS[save.job]?.main)) p.job = save.job;
     p.c = n(save.c, MONEY_MAX);
