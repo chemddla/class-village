@@ -5122,7 +5122,7 @@ function makeDraggable(panel, { fixed = false } = {}) {
   addEventListener('pointercancel', end);
 }
 for (const panel of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, dailyPanel, equipPanel, $id('look-panel'), $id('salon-panel'), $id('cloth-panel'), $id('build-panel'), $id('party-panel'), $id('party-hud'), $id('keyset-panel'), peekPanel]) makeDraggable(panel);
-for (const panel of [$id('progress-list'), $id('keys-list')]) makeDraggable(panel, { fixed: true });
+for (const panel of [$id('progress-list')]) makeDraggable(panel, { fixed: true });
 addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.isComposing || document.activeElement === chatInput) return;
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;

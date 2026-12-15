@@ -104,20 +104,27 @@
     <div id="menu-list">
       <button id="inv-btn" class="hidden" type="button" data-key="KeyI">가방 <kbd data-bind="inv">I</kbd></button>
       <button id="equip-btn" class="hidden" type="button">장비 <kbd data-bind="equip">O</kbd></button>
-      <button id="dex-btn" class="hidden" type="button" data-key="KeyB">도감 <kbd data-bind="dex">B</kbd></button>
-      <button id="info-btn" class="hidden" type="button" data-key="KeyP">내 정보 <kbd data-bind="info">U</kbd></button>
       <button id="skills-btn" class="hidden" type="button" data-key="KeyK">스킬 <kbd data-bind="skills">K</kbd></button>
-      <button id="quest-btn" class="hidden" type="button" data-key="KeyJ">퀘스트 <kbd data-bind="quests">J</kbd></button>
-      <button id="party-btn" class="hidden" type="button">파티 <kbd data-bind="party">P</kbd></button>
-      <button id="look-btn" class="hidden" type="button">꾸미기 <kbd data-bind="look">L</kbd></button>
-      <button id="keyset-btn" class="hidden" type="button">키 설정</button>
-      <button id="unstuck-btn" class="hidden" type="button" title="벽이나 물건 사이에 끼었나요? 누르면 가까운 빈자리로 옮겨 줘요. 1분에 한 번 쓸 수 있어요">끼임 탈출 <kbd data-bind="unstuck">\</kbd></button>
+      <button id="info-btn" class="hidden" type="button" data-key="KeyU">내 정보 <kbd data-bind="info">U</kbd></button>
+      <button id="quest-btn" class="hidden grp" type="button" data-key="KeyJ">퀘스트 <kbd data-bind="quests">J</kbd></button>
       <details id="progress">
         <summary>진행상황 <kbd data-bind="progress">N</kbd></summary>
         <div id="progress-list"><p class="build-age">마을 소식을 가져오고 있어요…</p></div>
       </details>
-      <details id="keys-help">
-        <summary>조작키</summary>
+      <button id="dex-btn" class="hidden" type="button" data-key="KeyB">도감 <kbd data-bind="dex">B</kbd></button>
+      <button id="party-btn" class="hidden grp" type="button">파티 <kbd data-bind="party">P</kbd></button>
+      <button id="look-btn" class="hidden" type="button">꾸미기 <kbd data-bind="look">L</kbd></button>
+      <button id="keyset-btn" class="hidden grp" type="button">키 설정</button>
+      <button id="unstuck-btn" class="hidden" type="button" title="벽이나 물건 사이에 끼었나요? 누르면 가까운 빈자리로 옮겨 줘요. 1분에 한 번 쓸 수 있어요">끼임 탈출 <kbd data-bind="unstuck">\</kbd></button>
+    </div>
+  </div>
+
+  <!-- 키 설정 (메뉴) -->
+  <div id="keyset-panel" class="card hidden">
+    <h3>⌨️ 키 설정 <small>아이콘을 키로 끌어다 놓아요</small></h3>
+    <!-- 조작키 설명 (예전 메뉴의 '조작키'): 키 글자는 바꾼 키를 따라간다 -->
+    <details class="ks-help">
+      <summary>조작키 설명 보기</summary>
         <dl id="keys-list">
           <dt>← ↑ → ↓</dt><dd>걷기 (두 번 톡톡 누르면 달리기)</dd>
           <dt data-bind="attack">Z</dt><dd>공격 (꾹 누르면 계속 공격)</dd>
@@ -142,12 +149,9 @@
           <dt>Enter</dt><dd>말하기</dd>
           <dt>Ctrl+1~4</dt><dd>몸짓 (인사·환호·깜짝·벌러덩)</dd>
         </dl>
-      </details>
-    </div>
+    </details>
+    <div class="ks-body"></div>
   </div>
-
-  <!-- 키 설정 (메뉴) -->
-  <div id="keyset-panel" class="card hidden"></div>
 
   <!-- 인벤토리 (I) -->
   <div id="inv-panel" class="card hidden"></div>

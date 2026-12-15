@@ -66,11 +66,12 @@ button, input, textarea, select { font-family: inherit; }
   position: absolute; top: calc(100% + 6px); right: 0; min-width: 120px; max-height: calc(100vh - 80px); overflow: auto; margin: 0; padding: 8px 14px;
   list-style: none; border-radius: 16px; background: var(--card); box-shadow: var(--shadow); font-weight: 700; font-size: 14px; white-space: nowrap; }
 #people-list li { padding: 3px 0; }
-#keys-help dl {
-  position: absolute; top: 0; right: calc(100% + 8px); width: max-content; padding: 10px 14px; border-radius: 16px;
-  background: var(--card); box-shadow: var(--shadow); display: grid; grid-template-columns: auto auto; gap: 4px 10px; margin: 0; font-size: 13px; max-height: calc(100vh - 80px); overflow: auto; } /* 메뉴 왼쪽, 메뉴 맨 위에 맞춰 펼쳐진다 */
-#keys-help dt { font-weight: 900; text-align: right; }
-#keys-help dd { margin: 0; font-weight: 500; }
+/* 키 설정 창 맨 위 조작키 설명 (접었다 펴기) */
+.ks-help { margin: 0 0 8px; font-size: 13px; }
+.ks-help summary { cursor: pointer; font-weight: 800; color: #b5772a; }
+.ks-help dl { display: grid; grid-template-columns: repeat(2, auto 1fr); gap: 4px 10px; margin: 8px 0 0; padding: 10px 14px; border-radius: 14px; background: #f6efe1; }
+.ks-help dt { font-weight: 900; text-align: right; }
+.ks-help dd { margin: 0; font-weight: 500; }
 #progress-list {
   position: absolute; top: 0; right: calc(100% + 8px); width: min(280px, calc(100vw - 160px)); max-height: calc(100vh - 80px); overflow: auto;
   padding: 10px 14px; border-radius: 16px; background: var(--card); box-shadow: var(--shadow); font-weight: 700; text-align: left;
@@ -542,8 +543,20 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
   background: #fff; border: 1px solid #e0d3b8; border-bottom-width: 2px; border-radius: 5px; }
 #menu-list kbd[hidden] { display: none; }
 /* 메뉴 안 단추: 이름은 왼쪽, 단축키는 오른쪽 끝에 줄 맞춤 */
-#menu-list > button, #menu-list summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; }
+/* 펼친 메뉴: 흰 카드 하나 안의 줄 목록 (단추마다 그림자 대신), 묶음 사이는 점선 */
+#menu-list { padding: 6px; gap: 2px; border-radius: 18px; background: var(--card); box-shadow: var(--shadow); }
+#menu-list > button, #menu-list summary {
+  display: flex; align-items: center; gap: 8px; text-align: left; background: none; box-shadow: none; border-radius: 11px; padding: 7px 10px 7px 12px; font-size: 14px; }
+#menu-list > button:hover, #menu-list summary:hover { background: #f6efe1; }
+#menu-list kbd { margin-left: auto; }
 #menu-list summary::-webkit-details-marker { display: none; }
+#menu-list .grp { position: relative; margin-top: 9px; } /* 묶음: 내 캐릭터 · 할 일 · 함께 · 설정 */
+#menu-list .grp::before { content: ''; position: absolute; left: 10px; right: 10px; top: -6px; border-top: 1px dashed #e6dcc8; pointer-events: none; }
+/* 옆에 창이 펼쳐지는 줄은 › 로 구별 (누르면 바로 열리는 단추와 다르게) */
+#progress summary::after { content: '›'; order: 1; margin-left: auto; font-size: 16px; line-height: 1; color: var(--muted); }
+#progress summary kbd { order: 2; margin-left: 0; } /* › 를 키 앞에 두어 키는 다른 줄과 같은 오른쪽 끝 */
+/* 끼임 탈출: 자주 안 쓰고 잘못 누르면 자리가 옮겨져서 맨 아래 작고 흐리게 */
+#menu-list #unstuck-btn { font-size: 12px; font-weight: 700; color: var(--muted); }
 .skill-name { font-weight: 800; font-size: 14px; }
 .skill-name small { color: var(--muted); font-weight: 700; font-size: 11px; margin-left: 2px; }
 .skill-desc { font-size: 12px; margin: 3px 0; line-height: 1.4; }
@@ -1063,4 +1076,4 @@ body:has(#burger-game:not(.hidden)) #toast { z-index: 60; } /* 주방 화면 위
 .ks-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
 .ks-btns button { padding: 7px 14px; border: 2px solid #ffc14d; border-radius: 10px; background: #fff; color: #b5772a; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
 .ks-btns button:last-child { background: var(--accent); border-color: transparent; color: #fff; }
-@media (max-width: 600px) { .ks-board { flex-direction: column; } .ks-side { width: auto; grid-template-columns: 1fr 1fr; } .ks-main .ks-row { padding-left: 0 !important; } }
+@media (max-width: 600px) { .ks-help dl { grid-template-columns: auto 1fr; } .ks-board { flex-direction: column; } .ks-side { width: auto; grid-template-columns: 1fr 1fr; } .ks-main .ks-row { padding-left: 0 !important; } }

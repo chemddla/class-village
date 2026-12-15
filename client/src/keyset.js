@@ -17,6 +17,7 @@ const label = codeLabel;
 
 export function createKeyset(panel) {
   let held = null; // 눌러서 집은 행동
+  const body = panel.querySelector('.ks-body'); // 다시 그리는 곳 (제목·조작키 설명은 그대로)
 
   function render() {
     const binds = getBinds();
@@ -27,8 +28,7 @@ export function createKeyset(panel) {
       return `<button type="button" class="${cls}" data-code="${c}" ${a ? 'draggable="true"' : ''}><b>${label(c)}</b>${body}</button>`;
     };
     const keysOf = (a) => Object.keys(binds).filter((c) => binds[c] === a).map(label).join(' ');
-    panel.innerHTML = `
-      <h3>⌨️ 키 설정 <small>아이콘을 키로 끌어다 놓아요</small></h3>
+    body.innerHTML = `
       <div class="ks-board">
         <div class="ks-main">${ROWS.map((r) => `<div class="ks-row">${r.map(key).join('')}</div>`).join('')}</div>
         <div class="ks-side">${SIDE.map((r) => `<div class="ks-row">${r.map(key).join('')}</div>`).join('')}
