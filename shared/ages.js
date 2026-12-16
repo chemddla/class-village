@@ -339,8 +339,11 @@ export function inBuilt(x, z, built, radius = 0.3) {
   }
   // 작업대 (작업장·가구 공방·마을회관·약제소·제련소가 Lv1 로 서면 건물 앞에 생긴다)
   for (const [id, b] of [['smithy', WORKBENCH], ['workshop', FURN_BENCH], ['townhall', DECOR_BENCH], ['pharmacy', PHARM_BENCH], ['forge', FORGE_BENCH]]) if (built?.[id] > 0 && Math.abs(x - b.x) < 0.75 + radius && Math.abs(z - b.z) < 0.35 + radius) return true;
-  // 마을 창고 상자 (1.4 × 0.85, 광장 가운데로 비스듬히 돌아 있어 둥글게 막는다)
-  if (built?.store > 0 && Math.hypot(x - STORE.x, z - STORE.z) < 0.6 + radius) return true;
+  // 마을 창고 상자 (손잡이까지 1.6 × 0.94, STORE.rot 만큼 돈 네모로 막는다: 둥글게 막으면 양 끝으로 파고들었다)
+  if (built?.store > 0) {
+    const dx = x - STORE.x, dz = z - STORE.z, c = Math.cos(STORE.rot), s = Math.sin(STORE.rot);
+    if (Math.abs(dx * c - dz * s) < 0.8 + radius && Math.abs(dx * s + dz * c) < 0.47 + radius) return true;
+  }
   return false;
 }
 // v: 마을 상태 { built: { [건물 id]: 다 지은 시대 수 (0 = 아직, 1 = Lv5 까지, 2 = Lv10 까지) }, work: { [건물 id]: { s: 짓는 시대 안에서 다 채운 레벨 수, got } } }

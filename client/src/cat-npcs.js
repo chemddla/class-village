@@ -231,8 +231,11 @@ const JOBS = {
   snowman: { steps: [ANIM.GATHER, ANIM.FILL, ANIM.GATHER, ANIM.FILL, ANIM.CHEER], say: ['눈사람 만들자냥!', '눈을 꼭꼭 뭉쳐야 한다냥'],
     hit: [0.1, (cat, i) => { if (i === 4) cat.act('snowman', [toCm(cat.plan.fx), toCm(cat.plan.fz)]); }] },
   trip: { steps: [] }, // 포탈까지 걸어가 건너편으로
+  // 마을 창고에 바구니 것(가끔 돈도)을 넣고 간다: 서버가 뚜껑을 열게 모두에게 알린다 (server/store.js catStash)
+  stash: { steps: [[ANIM.IDLE, 0.4, 0.8], ANIM.GATHER, ANIM.GATHER, [ANIM.NOD, 0.8, 1.2]], say: ['창고에 넣어 둘게냥', '모아 둔 거 맡기러 왔다냥', '나중에 다들 쓰라냥~'],
+    after: (cat, i) => { if (i === 1) { cat.act('stash'); cat.stashAt = performance.now(); } } },
 };
-const TOWN_KINDS = ['chop', 'mine', 'shake', 'gather', 'water', 'fish', 'bug', 'walk', 'walk', 'bridge'];
+const TOWN_KINDS = ['chop', 'mine', 'shake', 'gather', 'water', 'fish', 'bug', 'walk', 'walk', 'bridge', 'stash'];
 const BRIDGE_XS = [BRIDGE.x, ...PLOTS.filter((p) => p.id.startsWith('bridge')).map((p) => p.x)]; // 가운데 다리 + 동·서 다리 터 (다 지어야 건넌다)
 const FIELD_KINDS = ['hunt', 'hunt', 'hunt', 'bug', 'gather', 'walk'];
 const SNOW_KINDS = ['snowman', 'snowman', 'snowman']; // 눈 쌓인 날 마을에서 더하는 일거리
@@ -730,6 +733,10 @@ function spotsFor(kind, from, cat, env) {
       const p = { x, z: cz + side * end, to: { x, z: cz - side * end } };
       if (near(p) && standable(p.to.x, p.to.z)) out.push(p);
     }
+  } else if (kind === 'stash') { // 창고 앞 (자물쇠 쪽) 1m · 창고가 열려 있을 때만
+    const st = env.storeAt?.();
+    const p = st && { x: st.x + Math.sin(st.rot) * 1.05, z: st.z + Math.cos(st.rot) * 1.05, fx: st.x, fz: st.z };
+    if (p && near(p) && !(performance.now() - (cat.stashAt ?? -1e9) < 120000)) out.push(p); // 서버도 한 마리에 2분에 한 번만 받는다
   } else if (kind === 'walk') {
     for (let k = 0; k < 12; k++) {
       const a = Math.random() * Math.PI * 2, d = 3 + Math.random() * (REACH - 3);

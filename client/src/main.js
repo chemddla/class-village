@@ -247,6 +247,7 @@ const catNpcs = createCatNpcs(village.group, {
   sidOf: (c) => (c === me ? room?.sessionId : [...others].find(([, o]) => o.char === c)?.[0]),
   charOf: (sid) => (sid === room?.sessionId ? me : others.get(sid)?.char),
   weather: () => room?.state.wx, // 날씨 반응 (비·눈·벚꽃잎·낙엽)
+  storeAt: () => (storeChest.ready() ? STORE : null), // 광장 마을 창고 (고양이가 가끔 바구니 것을 넣으러 간다)
   snowy: () => room?.state.wx === 'snow' && (room.state.sg ?? 0) >= SNOW.need * 100, // 눈이 쌓인 날: 고양이도 눈사람·눈싸움
   level: (id) => (villageBuild ? buildLevel(villageBuild, id) : 0), // 맡은 건물이 서 있나 (Lv1 부터 그 자리에서 일한다)
   scene, inRoom: () => inRoom, // 미용실·옷가게 안 고양이: 그 방에 들어간 화면에만 보인다
@@ -3299,6 +3300,17 @@ const shopPanel = $id('shop-panel'); // 상점 창과 작업대 창이 같은 �
 const moneyEl = $id('money');
 let money = 0;
 let ownTools = []; // 서버가 알려 준 가진 도구 이름 (작업대에서 만든 것)
+// 창고를 쓰는 친구·고양이: 세션 번호(고양이는 'cat:번호') → 이때까지 (performance.now). 친구는 창고 곁을 떠나면 닫힌다
+const chestUse = new Map();
+function chestBusy() {
+  const now = performance.now();
+  for (const [sid, until] of chestUse) {
+    const c = others.get(sid)?.char;
+    if (until < now || (!sid.startsWith('cat:') && (!c || storeChest.dist(c.x, c.z) > SHOP_REACH + 1.5))) chestUse.delete(sid);
+    else return true;
+  }
+  return false;
+}
 let myStore = null; // 내 개인 창고 { items, c }: 창고 창을 열 때 서버에 달라고 한다 (server/store.js)
 let shopOpen = null; // 열어 둔 창: 'shop' 상점 · 'make' 작업대 · 'furn' 공방 작업대 · 'pharm' 약제대 · 'forge' 제련대 · 'town' 꾸미기 작업대 · 'store' 마을 창고 · 'home' 내 집 짓기 · 'deco' 집 꾸미기 · null
 let shopTab = 'sell';
@@ -3360,6 +3372,7 @@ function openShop(which = 'shop') {
   renderShop();
 }
 function closeShop() {
+  if (shopOpen === 'store') room?.send('storeShut'); // 뚜껑을 닫으라고 모두에게
   shopOpen = null;
   shopPanel.classList.add('hidden');
 }
@@ -6685,6 +6698,12 @@ function attach(r) {
   // 마을 창고 (server/store.js): 넣고 꺼낼 때마다 창고만 · 개설·레벨 올리기는 마을 전체(village)와 함께
   r.onMessage('store', (st) => { if (villageBuild) { villageBuild.store = st; renderShop(); } });
   r.onMessage('myStore', (st) => { myStore = st; renderShop(); }); // 내 개인 창고 (나에게만 온다)
+  r.onMessage('storeUse', ([sid, on]) => { if (on) chestUse.set(sid, performance.now() + (sid.startsWith('cat:') ? 5000 : 60000)); else chestUse.delete(sid); }); // 친구·고양이가 창고를 쓴다: 뚜껑을 연다
+  r.onMessage('catStash', ([i, list, coin]) => { // 고양이가 창고에 넣었다: 가까이 있으면 알린다
+    if (!me || storeChest.dist(me.x, me.z) > 12) return;
+    const what = [...list.map(([f, n]) => `${tossName(f)} ${n}개`), ...(coin ? [fmtC(coin)] : [])].join(', ');
+    toast(`${iga(catNpcs.cats[i]?.def.name ?? '고양이')} 마을 창고에 ${what}을(를) 넣었어요`);
+  });
   r.onMessage('storeUp', ([lv, who]) => { if (who === room?.state.players.get(room?.sessionId)?.name) tutFlags.store = true; renderTut(); toast(lv === 1 ? `${who} 친구가 광장에 마을 창고를 열었어요! 누구나 물건을 넣고 꺼낼 수 있어요` : `마을 창고 Lv${lv}! 칸이 늘었어요 (${who} 친구)`); });
   // 마을 꾸미기 (server/decor.js): 내가 만들었으면 쓴 돈까지, 친구가 만들었으면 누가 무엇을
   r.onMessage('decorMade', ([kind, , cost]) => toast(`${DECOR_BY_ID[kind]?.name ?? kind}을(를) 마을에 세웠어요!${cost ? ` (${fmtC(cost)})` : ''}`));
@@ -8081,7 +8100,7 @@ function frame() {
   forgeBench.root.visible = !onField && forgeBench.ready();
   decorBench.root.visible = !onField && decorBench.ready();
   storeChest.root.visible = !onField && storeChest.ready();
-  storeChest.open(shopOpen === 'store', dt);
+  storeChest.open(shopOpen === 'store' || chestBusy(), dt);
   homes.group.visible = !onField && !inRoom;
   arrows.update(dt);
   nets.update(dt);

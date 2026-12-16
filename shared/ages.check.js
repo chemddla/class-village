@@ -1,6 +1,6 @@
 // 마을 시대 규칙 자가 점검: node shared/ages.check.js
 import assert from 'node:assert/strict';
-import { PLOTS } from './world.js';
+import { PLOTS, STORE } from './world.js';
 import { AGES, MATS, BUILDINGS, WOOD_LEVELS, MAX_LEVEL, matOf, canBuild, buildLevel, standing, inBuilt, siteStep, BUILD_COIN, newVillage, cleanVillage, MAT_FROM, FOREST_FROM, BRIDGE_PLOTS, opensOf, stepNames, RANCH, ranchSpot, inRanch, takeMats } from './ages.js';
 import { RECIPE_BY_ID, cannotMake } from './shop.js';
 
@@ -158,5 +158,12 @@ assert.equal(RANCH.length, MAX_LEVEL);
   assert.equal(takeMats(bag, { wood: 2 }, 2), 4);
   assert.equal(bag.size, 0, '다 쓴 재료 칸이 남음');
   assert.equal(takeMats(new Map([[a, 1]]), { wood: 5 }), 1, '가진 만큼만');
+}
+// 마을 창고 상자: 긴 쪽 끝(손잡이)까지 막고, 그 밖은 지나간다
+{
+  const at = (d) => [STORE.x + Math.cos(STORE.rot) * d, STORE.z - Math.sin(STORE.rot) * d];
+  assert.ok(inBuilt(...at(1.0), { store: 1 }, 0.35), '창고 끝으로 파고들지 못한다');
+  assert.ok(!inBuilt(...at(1.3), { store: 1 }, 0.35));
+  assert.ok(!inBuilt(...at(1.0), {}, 0.35), '창고가 없으면 지나간다');
 }
 console.log('ages.check: ok');

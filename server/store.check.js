@@ -108,6 +108,23 @@ call('storeCoin', [-10, true]);
 assert.equal(ms.c, 0);
 assert.deepEqual(call('myStore'), ['myStore', ms]);
 
+// 고양이가 바구니에서 창고에 넣는다: 창고 곁에서만 · 넣은 만큼 바구니에서 빠진다 · 뚜껑을 열라고 모두에게
+{
+  const bag = new Map([['apple', 3]]);
+  assert.equal(room.catStash('cat:0', bag, STORE.x + 20, STORE.z), null, '멀면 못 넣는다');
+  const before = v.store.items.apple ?? 0, c0 = v.store.c;
+  sent.length = 0;
+  const got = room.catStash('cat:0', bag, STORE.x, STORE.z + 1);
+  assert.deepEqual(got.put, [['apple', 3]]);
+  assert.equal(bag.size, 0);
+  assert.equal(v.store.items.apple, before + 3);
+  assert.equal(v.store.c, c0 + got.coin);
+  assert.ok(got.coin >= 0 && got.coin <= 30);
+  assert.ok(sent.some(([t, m]) => t === 'storeUse' && m[0] === 'cat:0' && m[1] === 1));
+  v.store.c = c0;
+  if (before) v.store.items.apple = before; else delete v.store.items.apple;
+}
+
 // 다시 읽어도 창고가 남는다
 classes.storeVillage(CODE, v);
 const room2 = { ...room, onMessage: () => {} };

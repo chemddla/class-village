@@ -19,6 +19,7 @@ const SNOWMAN_GAP = 60000; // 한 고양이가 눈사람을 세우는 사이 최
 const GREET_REACH = 3.5; // 인사: 학생이 고양이에서 이만큼(m) 안 (화면이 쓰는 거리 2.2m + 자리 어긋남)
 const BAG_CAP = 40; // 고양이 바구니에 이만큼까지만 모은다
 const FLOWER_GAP = 3000; // 꽃 한 송이 사이 최소 간격 (ms)
+const STASH_GAP = 120000; // 한 고양이가 창고에 넣는 사이 최소 간격 (ms)
 const GIVE = { gap: 60000, reach: 4, most: 3 }; // 한 고양이가 주는 사이 최소 간격 (ms) · 학생이 이만큼(m) 안 · 한 번에 1~most 개
 const RIVER_FISH = FISH.filter((f) => f.where === 'river' && f.rarity === 'common');
 // 마을(방)이 비어 사라져도 고양이가 있던 자리·바구니를 기억해 둔다: 혼자 들어와 있다가 새로고침하면
@@ -140,6 +141,12 @@ export function setupCats(room) {
       ud[i].giveAt = now;
       for (const [f, n] of got) p.bag.set(f, (p.bag.get(f) ?? 0) + n);
       room.broadcast('catGive', [i, String(arg), [...got]]);
+    } else if (kind === 'stash') { // 광장 마을 창고에 바구니에서 몇 가지 · 가끔 돈도 (모두의 화면에 알림: catStash [고양이, [[물건, 개수] …], 돈])
+      if (now - (ud[i].stashAt ?? 0) < STASH_GAP) return;
+      const got = room.catStash?.(owner(i), bags[i], at.x, at.z);
+      if (!got) return;
+      ud[i].stashAt = now;
+      room.broadcast('catStash', [i, got.put, got.coin]);
     } else if (kind === 'fish') { // 강에서 낚은 물고기를 옆 땅에
       if (waterNear(at.x, at.z) !== 'river' || now - (ud[i].fishAt ?? 0) < FISH_GAP) return;
       ud[i].fishAt = now;

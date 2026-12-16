@@ -21,6 +21,7 @@ ground.position.set(STORE.x, 0, STORE.z);
 scene.add(ground);
 const chest = createStoreChest(scene, () => true);
 chest.root.rotation.y = 0;
+const OPEN = new URLSearchParams(location.search).get('open') === '1'; // ?open=1: 뚜껑을 연 모습
 const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
 camera.position.set(STORE.x + 2.2, 2.0, STORE.z + 3.2);
 const controls = new OrbitControls(camera, canvas);
@@ -30,6 +31,7 @@ function frame() {
   const w = innerWidth, h = innerHeight;
   if (canvas.width !== w * renderer.getPixelRatio()) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
   controls.update();
+  chest.open(OPEN, 1 / 60);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }

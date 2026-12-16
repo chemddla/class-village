@@ -22,7 +22,7 @@ import { setupCats } from './cats.js';
 import { DAY_LEN, PHASES, PHASE_AT, WEATHER_BY_ID, pickWeather, weatherLast } from '../shared/weather.js';
 import { setupBuild } from './build.js';
 import { setupHome } from './home.js';
-import { decorSolid } from '../shared/decor.js'; // 마을 꾸밈도 막힌 곳 (처음 자리·끼임 탈출)
+import { decorSolid, cleanDecor } from '../shared/decor.js'; // 마을 꾸밈도 막힌 곳 (처음 자리·끼임 탈출)
 import { setupDaily } from './daily.js';
 import { cleanDaily } from '../shared/daily.js';
 import { cleanStore } from '../shared/store.js';
@@ -2165,7 +2165,8 @@ const TEACHER_API = {
 // 학급 마을 건설 상태: 마을이 열려 있으면 그 방의 것, 아니면 저장해 둔 것
 function villageOf(code) {
   for (const r of rooms) if (r.classCode === code) return { v: r.village, r };
-  return { v: cleanVillage(classes.loadVillage(code)), r: null };
+  const saved = classes.loadVillage(code); // 방에서 읽을 때(server/build.js)처럼 꾸밈·창고도 함께: 빼먹으면 다시 저장할 때 지워진다
+  return { v: { ...cleanVillage(saved), decor: cleanDecor(saved?.decor), store: cleanStore(saved?.store) }, r: null };
 }
 function changeVillage(code, fn, after) {
   const { v, r } = villageOf(code);

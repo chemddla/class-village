@@ -1,7 +1,7 @@
 // 마을 창고 (서버): 마을회관 꾸미기 작업대에서 개설·레벨 올리기, 광장 창고 상자 앞에서 넣기·꺼내기 (규칙은 shared/store.js)
 // 화면과 주고받는 것:
-//   학생 → 서버  storeUp (개설·다음 레벨) · storePut: [물건 id, 개수, 개인?] · storeTake: [물건 id, 개수, 개인?] · storeCoin: 돈 (+ 넣기, - 꺼내기) 또는 [돈, 개인?] · myStore (내 개인 창고 보여 줘)
-//   서버 → 학생  store: v.store (바뀔 때마다 모두에게) · myStore: 내 개인 창고 { items, c } (나에게만) · storeUp: 새 레벨 (모두에게) · buildNo: 못 한 까닭
+//   학생 → 서버  storeUp (개설·다음 레벨) · storePut: [물건 id, 개수, 개인?] · storeTake: [물건 id, 개수, 개인?] · storeCoin: 돈 (+ 넣기, - 꺼내기) 또는 [돈, 개인?] · myStore (내 개인 창고 보여 줘 = 창고 창을 열었다) · storeShut (창고 창을 닫았다)
+//   서버 → 학생  store: v.store (바뀔 때마다 모두에게) · myStore: 내 개인 창고 { items, c } (나에게만) · storeUp: 새 레벨 (모두에게) · storeUse: [누가, 1 열기 · 0 닫기] (뚜껑, 모두에게) · buildNo: 못 한 까닭
 // 개인 창고는 room.who 의 학생 자리(ms)에 두고 학생 저장과 함께 저장된다 (server/index.js saveOf)
 import { fromCm } from '../shared/world.js';
 import { SHOP_REACH, MONEY_MAX, bagRoom, fullText, itemName } from '../shared/shop.js';
@@ -23,7 +23,29 @@ export function setupStore(room, v, share, save) {
   const mineOf = (client) => { const w = room.who?.get(client.sessionId); if (w) w.ms ??= cleanStore(); return w?.ms; };
   // 개인 창고는 그 학생에게만 알린다 (저장은 학생이 나갈 때·주기 저장에서)
   const changed = (client, mine) => { if (mine) client.send('myStore', mineOf(client)); else { room.broadcast('store', v.store); save(); } };
-  room.onMessage('myStore', (client) => { const ms = mineOf(client); if (ms) client.send('myStore', ms); });
+  // 누가 창고를 쓰는 중인지 모두에게 (뚜껑이 열린다): [세션 번호, 1 열기 · 0 닫기]. 고양이는 'cat:번호' (room.catStash)
+  const using = (sid, on) => room.broadcast('storeUse', [sid, on ? 1 : 0]);
+  room.onMessage('myStore', (client) => { const ms = mineOf(client); if (ms) client.send('myStore', ms); if (v.store.lv >= 1) using(client.sessionId, true); });
+  room.onMessage('storeShut', (client) => using(client.sessionId, false));
+  // 고양이가 바구니(Map 물건 → 개수)에서 몇 가지를 공유 창고에 넣고 가끔 돈도 조금: 넣은 [[물건, 개수] …] 와 돈 (server/cats.js)
+  room.catStash = (sid, bag, x, z) => {
+    if (v.store.lv < 1 || Math.hypot(x - STORE.x, z - STORE.z) > SHOP_REACH + 1.5) return null;
+    const put = [];
+    for (const [id, n] of [...bag].sort(() => Math.random() - 0.5).slice(0, 1 + Math.floor(Math.random() * 3))) {
+      const k = Math.min(n, storeRoom(v.store, storeSlots(v.store.lv), id));
+      if (k <= 0) continue;
+      v.store.items[id] = (v.store.items[id] ?? 0) + k;
+      if (n > k) bag.set(id, n - k); else bag.delete(id);
+      put.push([id, k]);
+    }
+    const coin = Math.random() < 0.4 ? Math.min(5 + Math.floor(Math.random() * 26), MONEY_MAX - v.store.c) : 0; // 고양이 용돈 5~30 C
+    v.store.c += coin;
+    if (!put.length && !coin) return null;
+    using(sid, true);
+    room.broadcast('store', v.store);
+    save();
+    return { put, coin };
+  };
 
   room.onMessage('storeUp', (client) => {
     const p = ready(client);
