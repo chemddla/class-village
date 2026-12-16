@@ -20,6 +20,7 @@ assert.equal(new Set(DECOR_SPOTS.map((s) => s.id)).size, DECOR_SPOTS.length, '�
 const reach = (s) => Math.max(...DECOR.filter((k) => k.cat === s.cat).map((k) => Math.max(k.r, ...(k.seats ?? []).map(([x, z]) => Math.hypot(x, z) + 0.3))));
 const bad = [];
 for (const s of DECOR_SPOTS) {
+  if (s.cat === 'pave') continue; // 바닥은 점이 아니라 광장·길 넓이 (아래에서 따로)
   const r = s.cat === 'arch' ? 0.3 : reach(s);
   const why = [];
   for (const c of WORLD.colliders) if (Math.hypot(s.x - c.x, s.z - c.z) < r + c.r + 0.3) why.push(`나무·바위 (${c.x.toFixed(1)}, ${c.z.toFixed(1)})`);
@@ -33,9 +34,21 @@ for (const s of DECOR_SPOTS) {
   for (const p of [...PORTALS, PLAY_PORTAL]) if (Math.hypot(s.x - p.x, s.z - p.z) < r + 2.2) why.push(`${p.name} 포탈`);
   for (const m of VILLAGE_MOBS ?? []) if (Math.hypot(s.x - m.x, s.z - m.z) < r + (m.r ?? 2.2) + 1.5) why.push('몬스터 길');
   for (let a = 0; a < 8; a++) if (isBlocked(s.x + Math.sin(a * Math.PI / 4) * r, s.z + Math.cos(a * Math.PI / 4) * r, 0.05)) { why.push('막힌 땅(물·강·바다·지형)'); break; }
-  for (const o of DECOR_SPOTS) if (o !== s && Math.hypot(s.x - o.x, s.z - o.z) < r + (o.cat === 'arch' ? 0.3 : reach(o)) + 0.3) why.push(`자리 ${o.id}`);
+  for (const o of DECOR_SPOTS) if (o !== s && o.cat !== 'pave' && Math.hypot(s.x - o.x, s.z - o.z) < r + (o.cat === 'arch' ? 0.3 : reach(o)) + 0.3) why.push(`자리 ${o.id}`);
   if (why.length) bad.push(`${s.id} (${s.x}, ${s.z}): ${[...new Set(why)].join(' · ')}`);
 }
+// 바닥 자리: 광장이 먼저, 길 토막은 길 위에만 · 서로 겹치지 않음
+const paves = DECOR_SPOTS.filter((s) => s.cat === 'pave');
+assert.equal(paves[0].id, 'fP');
+assert.equal(paves[0].area.r, PLAZA.r);
+const rects = paves.flatMap((s) => s.area.rects ?? []);
+for (const [x0, x1, z0, z1] of rects) {
+  for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) assert.ok(onRoad((x0 + x1) / 2 + (x - (x0 + x1) / 2) * 0.99, (z0 + z1) / 2 + (z - (z0 + z1) / 2) * 0.99), `바닥 ${x0},${z0} 는 길 위`);
+  assert.ok(!inPlaza((x0 + x1) / 2, (z0 + z1) / 2), '길 토막은 광장 밖');
+}
+rects.forEach((a, i) => rects.forEach((b, j) => assert.ok(i >= j || a[1] <= b[0] || b[1] <= a[0] || a[3] <= b[2] || b[3] <= a[2], `바닥 토막 겹침 ${a} ${b}`)));
+assert.equal(freeSpot({}, 'pave_brick').id, 'fP', '바닥은 광장부터');
+assert.ok(!decorSolid(0, 3, { fP: ['pave_stone', ''] }), '바닥은 지나감');
 assert.deepEqual(bad, [], `꾸밈 자리가 겹침:\n${bad.join('\n')}`);
 assert.ok(hallBlocked(DECOR_BENCH.x, DECOR_BENCH.z) && !hallBlocked(DECOR_BENCH.x, DECOR_BENCH.z + 0.9), '꾸미기 창구: 마을회관 창구 위 · 앞에 설 수 있음');
 

@@ -85,8 +85,9 @@ function tyrannoBody() {
     [-2.35, 0, 0.2, 0.2, 0.2], [-1.9, 0, 2.1, 1.9, 2.0], [-0.9, 0, 2.7, 2.4, 2.6], [0.4, 0, 2.85, 2.5, 2.8], [1.4, 0, 2.7, 2.4, 3.0], [2.15, 0.05, 2.5, 2.25, 3.0],
     [2.8, 0.1, 2.35, 2.15, 2.4], [4.0, 0.1, 2.35, 2.0, 2.0], [5.2, 0, 2.3, 1.8, 1.9], [6.2, 0, 1.7, 1.2, 1.4], [6.7, 0, 0.25, 0.2, 0.2],
   ];
-  const secA = new THREE.CatmullRomCurve3(SEC.map(([y, zc, rx]) => V(y, zc, rx)), false, 'centripetal');
-  const secB = new THREE.CatmullRomCurve3(SEC.map(([y, , , rf, rb]) => V(rf, rb, 0)), false, 'centripetal');
+  const SLIM = 0.8; // 몸통 굵기 (살 빼기)
+  const secA = new THREE.CatmullRomCurve3(SEC.map(([y, zc, rx]) => V(y, zc * SLIM, rx * SLIM)), false, 'centripetal');
+  const secB = new THREE.CatmullRomCurve3(SEC.map(([y, , , rf, rb]) => V(rf * SLIM, rb * SLIM, 0)), false, 'centripetal');
   const bodyPt = (t, phi) => {
     const a = secA.getPoint(t), b = secB.getPoint(t), c = Math.cos(phi), r = b.y + (b.x - b.y) * (1 + c) / 2; // 앞뒤 반지름을 둘레를 따라 부드럽게 섞는다
     return V(a.z * Math.sin(phi), a.x, a.y + r * c);
@@ -288,11 +289,11 @@ function tyrannoBody() {
     strokeOn([-0.3, -0.15, 0, 0.15, 0.3].map((u) => at(...e.at.clone().addScaledVector(t1, k * (u + 0.22)).addScaledVector(t2, 0.62 - 0.5 * u * u - 0.75 * u).toArray()).at), 0.055); // 눈 위, 뒤통수 쪽으로 치우친 완만한 아치 · 뒷끝을 내리고 앞끝을 올려 순한 눈썹 (화나 보이지 않게)
     // 콧구멍: 콧등 앞 위쪽, 양옆으로 벌어져
     decal(at(k * 0.95, 3.6, 3.65), 0.18, 0.13, eyeMat, { lift: 0.015 });
-    // 송곳니 둘: 입가 양쪽 위턱 아랫선에 작게 매달림
-    const fs = at(k * 1.7, MOUTH_Y, 4.15);
+    // 송곳니 둘: 주둥이 앞쪽 위턱 아랫선에 매달림 (앞에서 보면 앞니 양옆) · 위턱과 아래턱이 만나는 자리를 재서 붙인다
+    const fs = seamAt(k * 1.15, 4.0) || at(k * 1.15, MOUTH_Y, 4.0);
     { const t = lift(fs, 0.02); face(put(neck, addOutline(new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.32, 12).rotateX(Math.PI).translate(0, -0.12, 0), tooth), 0.035), t.x, t.y, t.z)); }
-    // 분홍 볼: 눈 아래, 입꼬리 바로 위 · 얼굴 곡면에 밀착
-    decal(at(k * 2.45, 3.3, 2.3), 0.55, 0.42, blushMat, { lift: 0.018 });
+    // 분홍 볼: 눈 바로 아래 · 얼굴 곡면에 밀착
+    decal(at(k * 2.6, 2.15, 0.2), 0.5, 0.36, blushMat, { lift: 0.018 });
     // 머리 옆 점무늬: 볼 뒤로 셋, 뒤통수 곡선을 따라 고르게 · 긴 쪽이 곡선 방향으로 눕는다
     for (const [ph, r] of [[0.75, 0.34], [1.2, 0.38], [1.65, 0.33]]) {
       const dir = (a) => HO.clone().add(V(k * 0.95, Math.cos(a), -Math.sin(a)));
@@ -310,7 +311,7 @@ function tyrannoBody() {
   };
   // ── 작은 팔: 가슴 앞에서 접어 든 아주 짧은 팔 · 가는 위팔 → 앞으로 뻗은 아래팔 → 발톱 달린 손가락 둘
   const arms = [-1, 1].map((k) => {
-    const sh = joint(torso, k * 1.85, 2.1, 1.8);
+    const sh = joint(torso, k * 1.85 * SLIM, 2.1, 1.8 * SLIM);
     put(sh, ball(0.34, skin, 1, 1.7, 1), 0, -0.45, 0.05); // 위팔
     const el = joint(sh, 0, -0.95, 0.1);
     put(el, ball(0.3, skin, 1, 1, 1.8), 0, 0, 0.35); // 아래팔
@@ -323,8 +324,8 @@ function tyrannoBody() {
   });
   // ── 다리: 몸 옆으로 불룩한 굵은 허벅지 → 뒤로 꺾인 정강이 → 들린 발목 → 넓은 발과 발톱 셋 (새처럼 서는 티라노 다리)
   const legs = [-1, 1].map((k) => {
-    const hip = joint(hips, k * 1.9, 0.1, 0.0);
-    const thigh = put(hip, ball(1, skin, 1.35, 1.85, 1.75), k * 0.3, -0.55, 0.25); // 허벅지: 크고 둥근 북채 모양
+    const hip = joint(hips, k * 1.6, 0.1, 0.0);
+    const thigh = put(hip, ball(1, skin, 1.1, 1.7, 1.45), k * 0.2, -0.55, 0.2); // 허벅지: 크고 둥근 북채 모양
     thigh.rotation.x = -0.2;
     const knee = joint(hip, k * 0.3, -1.35, 0.75);
     const shin = put(knee, ball(1, skin, 0.72, 1.05, 0.75), 0, -0.5, -0.25); // 정강이: 아래로 가며 뒤로
@@ -342,7 +343,7 @@ function tyrannoBody() {
     return { hip, knee, k };
   });
   // ── 꼬리: 피규어처럼 짧고 통통한 뿌리에서 가늘어지며 뒤로 뻗다가 끝이 살짝 들린다 · 몸과 같은 초록 · 그린 점무늬 (가시 없음)
-  const TL = 6.2, tailR = (u) => 1.85 * (1 - u) ** 1.2 + 0.08, tailY = (u) => -0.9 * Math.max(0, u) + 1.7 * Math.max(0, u) ** 3; // u: 0 뿌리 → 1 끝 (뿌리 막음 점은 u<0 이라 0)
+  const TL = 6.2, tailR = (u) => 1.5 * (1 - u) ** 1.2 + 0.08, tailY = (u) => -0.9 * Math.max(0, u) + 1.7 * Math.max(0, u) ** 3; // u: 0 뿌리 → 1 끝 (뿌리 막음 점은 u<0 이라 0)
   const prof = [new THREE.Vector2(0.01, 0.5)];
   for (let i = 0; i <= 40; i++) { const u = i / 40; prof.push(new THREE.Vector2(tailR(u), -u * TL)); }
   const tailGeo = new THREE.LatheGeometry(prof.reverse(), 24).rotateX(Math.PI / 2).scale(0.85, 1.05, 1); // 옆으로 살짝 납작하고 위아래로 높은 꼬리
@@ -351,7 +352,7 @@ function tyrannoBody() {
     for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + tailY(-p.getZ(i) / TL));
   }
   tailGeo.computeVertexNormals();
-  const tailBase = joint(torso, 0, 0.3, -2.2);
+  const tailBase = joint(torso, 0, 0.3, -2.2 * SLIM);
   tailBase.rotation.x = -0.35; // 숙인 몸에서 꼬리가 하늘로 들리지 않고 뒤로 곧게 뻗게
   const tail = joint(tailBase, 0, 0, 0); // 엉덩이 뒤에서 등선을 이어 뻗는다 (뿌리는 몸 안에 묻힘)
   tail.add(addOutline(new THREE.Mesh(tailGeo, skin), LINE));
@@ -381,6 +382,73 @@ export function createRaidBoss(scene, { boss = RAID_BOSS_NOW, onAttack, onPush }
   for (const w of Object.values(warns)) for (const m of w.meshes) scene.add(m);
   const hideWarns = () => { for (const w of Object.values(warns)) w.hide(); };
 
+  // ── 기술 이펙트: 거대한 몸에 맞춘 큰 흙먼지·돌·충격파 (FX 입자는 사람 크기라 보스 곁에서는 티끌처럼 작아서 따로 둔다)
+  // 보스와 같은 부모(scene)에 붙여 같은 좌표를 쓴다 · 다 쓴 조각은 숨겨 두고 다시 쓴다
+  const fxParts = [];
+  const fxGeo = { puff: new THREE.IcosahedronGeometry(1, 1), rock: new THREE.DodecahedronGeometry(1, 0), star: new THREE.OctahedronGeometry(1, 0).scale(0.45, 1, 0.45),
+    ring: new THREE.RingGeometry(0.82, 1, 64).rotateX(-Math.PI / 2), arc: new THREE.RingGeometry(0.7, 1, 32, 1, -0.9, 1.8) };
+  const fxMat = {
+    dust: () => new THREE.MeshBasicMaterial({ color: 0xf1e6cf, transparent: true, depthWrite: false }),
+    rock: () => toon(0xa89878), grass: () => toon(0x6fae3e),
+    ring: () => new THREE.MeshBasicMaterial({ color: 0xfff4dc, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+    arc: () => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+    star: () => new THREE.MeshBasicMaterial({ color: 0xffe14d, transparent: true, depthWrite: false }),
+  };
+  // kind: dust(부풀며 옅어짐) · rock/grass(튀어 올랐다 떨어짐) · ring/arc(퍼지며 옅어짐) · star(반짝 돌며 사라짐)
+  const spawn = (kind, x, y, z, { vx = 0, vy = 0, vz = 0, size = 1, grow = 1, life = 0.8, g = 0, rotY = 0, tilt = 0 } = {}) => {
+    let p = fxParts.find((q) => !q.on && q.kind === kind);
+    if (!p) {
+      const geo = kind === 'dust' ? fxGeo.puff : kind === 'rock' || kind === 'grass' ? fxGeo.rock : kind === 'star' ? fxGeo.star : kind === 'ring' ? fxGeo.ring : fxGeo.arc;
+      p = { kind, m: new THREE.Mesh(geo, fxMat[kind]()) };
+      p.m.renderOrder = 2;
+      scene.add(p.m);
+      fxParts.push(p);
+    }
+    Object.assign(p, { on: true, t: 0, life, vx, vy, vz, g, size, grow, spin: (Math.random() - 0.5) * 8 });
+    p.m.visible = true;
+    p.m.position.set(x, y, z);
+    p.m.rotation.set(tilt, rotY, 0);
+    p.m.scale.setScalar(size);
+    if (p.m.material.transparent) p.m.material.opacity = kind === 'dust' ? 0.7 : 1;
+    return p;
+  };
+  const fxStep = (dt) => {
+    for (const p of fxParts) {
+      if (!p.on) continue;
+      p.t += dt;
+      const u = p.t / p.life;
+      if (u >= 1) { p.on = false; p.m.visible = false; continue; }
+      p.vy -= p.g * dt;
+      const drag = p.kind === 'dust' ? Math.exp(-3 * dt) : 1;
+      p.vx *= drag; p.vz *= drag; p.vy *= drag;
+      p.m.position.x += p.vx * dt; p.m.position.y += p.vy * dt; p.m.position.z += p.vz * dt;
+      if ((p.kind === 'rock' || p.kind === 'grass') && p.m.position.y < p.size * 0.5) { p.m.position.y = p.size * 0.5; p.vy *= -0.3; p.vx *= 0.5; p.vz *= 0.5; }
+      if (p.kind === 'rock' || p.kind === 'grass') { p.m.rotation.x += p.spin * dt; p.m.rotation.z += p.spin * 0.7 * dt; p.m.scale.setScalar(p.size * (u > 0.75 ? (1 - u) / 0.25 : 1)); }
+      else if (p.kind === 'star') { p.m.rotation.y += 10 * dt; p.m.scale.setScalar(p.size * Math.sin(Math.min(1, u * 1.3) * Math.PI)); p.m.material.opacity = 1 - u * u; }
+      else { // dust · ring · arc: 퍼지며 옅어진다
+        const e = 1 - (1 - u) ** 3;
+        p.m.scale.setScalar(p.size * (1 + (p.grow - 1) * e));
+        p.m.material.opacity = (p.kind === 'dust' ? 0.7 : 0.9) * (1 - u) ** 1.5;
+      }
+    }
+  };
+  const R = (a, b) => a + Math.random() * (b - a);
+  // 땅을 쾅: 충격파 고리 + 바깥으로 구르는 흙먼지 + 튀는 돌·풀
+  const quake = (x, z, r, { rocks = 12, puffs = 16 } = {}) => {
+    spawn('ring', x, 0.15, z, { size: 1, grow: r * 1.15, life: 0.5 });
+    spawn('ring', x, 0.12, z, { size: 1, grow: r * 0.7, life: 0.7 });
+    for (let i = 0; i < puffs; i++) {
+      const a = (i / puffs) * Math.PI * 2 + R(-0.15, 0.15), sp = R(r * 0.9, r * 1.6);
+      spawn('dust', x + Math.sin(a) * r * 0.25, R(0.6, 1.2), z + Math.cos(a) * r * 0.25, { vx: Math.sin(a) * sp, vz: Math.cos(a) * sp, vy: R(0.5, 2), size: R(0.9, 1.4), grow: R(2.2, 3.2), life: R(0.8, 1.2) });
+    }
+    for (let i = 0; i < rocks; i++) {
+      const a = R(0, Math.PI * 2), sp = R(2, 7);
+      spawn(i % 3 ? 'rock' : 'grass', x + Math.sin(a) * R(0, r * 0.4), 0.5, z + Math.cos(a) * R(0, r * 0.4), { vx: Math.sin(a) * sp, vz: Math.cos(a) * sp, vy: R(7, 13), g: 28, size: R(0.25, 0.55), life: R(0.9, 1.3) });
+    }
+  };
+  const fwd = (d) => [px + Math.sin(rot) * d, pz + Math.cos(rot) * d];
+  let fxT = 0, landed = false; // 돌진 발먼지 간격 · 쓰러질 때 쿵을 한 번만
+
   let px = 0, pz = 0, rot = 0, tx = 0, tz = 0, trot = 0, placed = false;
   let hp = 1, dead = false, deadT = 0, walk = 0, clock = 0;
   let act = null; // { k, x, z, rot, t, hit: 이미 닿았나 }
@@ -401,14 +469,20 @@ export function createRaidBoss(scene, { boss = RAID_BOSS_NOW, onAttack, onPush }
     b.neck.rotation.set(-0.12 + breathe * 0.03 + Math.abs(sw) * 0.05, 0, -sw * 0.05);
     b.jaw.rotation.x = 0.06 + Math.max(0, breathe) * 0.05;
     b.mouth.visible = !!act || dead; // 위턱 안쪽은 입을 벌리는 동작 때만 (닫힌 입 밑으로 삐져나오지 않게)
-    b.arms.forEach((a) => { a.sh.rotation.set(-0.3 + sw * 0.25 * a.k, 0, a.k * 0.3); a.el.rotation.set(-0.6, 0, 0); });
+    b.arms.forEach((a) => { a.sh.rotation.set(-0.3 + sw * 0.25 * a.k + breathe * 0.04, 0, a.k * 0.3); a.el.rotation.set(-0.6 - Math.max(0, breathe) * 0.08, 0, 0); });
+    b.hips.rotation.set(0, 0, 0);
     b.tail.rotation.set(0.04, Math.sin(clock * 1.4) * 0.12 + sw * 0.1, 0);
     if (dead) { // 옆으로 쿵 쓰러짐 · 입 벌림
-      const k = ease(Math.min(1, deadT / 1.4));
-      b.torso.rotation.z = 1.35 * k;
-      b.hips.position.y = HIP_Y - 1.2 * k;
-      b.jaw.rotation.x = 0.4 * k;
-      b.legs.forEach((l) => { l.hip.rotation.x = l.k * 0.4 * k; });
+      // 비틀(0~0.5초: 뒤로 휘청, 다리 풀림) → 엉덩이째 옆으로 쿵(다리도 같이 넘어간다) → 꼬리·발이 축 처짐
+      const wob = Math.min(1, deadT / 0.5), k = ease(Math.min(1, Math.max(0, (deadT - 0.35) / 0.9))), bump = Math.sin(Math.min(1, Math.max(0, (deadT - 1.25) / 0.35)) * Math.PI) * 0.25;
+      b.hips.rotation.z = 1.45 * k;
+      b.hips.position.y = HIP_Y - 0.9 * k + bump;
+      b.torso.rotation.x = -0.2 * Math.sin(wob * Math.PI) * (1 - k);
+      b.neck.rotation.set(-0.3 * wob + 0.35 * k, 0, 0.3 * k);
+      b.jaw.rotation.x = 0.1 + 0.3 * k;
+      b.arms.forEach((a) => { a.sh.rotation.set(-0.9 * k, 0, a.k * (0.3 + 0.4 * k)); a.el.rotation.set(-0.2, 0, 0); });
+      b.legs.forEach((l) => { l.hip.rotation.x = -0.35 * k * (l.k > 0 ? 1 : 0.4); l.knee.rotation.x = 0.4 * k; });
+      b.tail.rotation.set(0.25 * k, 0, 0);
       return;
     }
     if (!act) return;
@@ -423,18 +497,24 @@ export function createRaidBoss(scene, { boss = RAID_BOSS_NOW, onAttack, onPush }
       b.torso.rotation.x = -0.25 * k + 0.12 * down * (1 - rec);
       b.neck.rotation.x = -0.3 * k + 0.25 * down * (1 - rec);
       b.jaw.rotation.x = 0.15 + 0.35 * down * (1 - rec); // 쾅 하며 입을 벌림
+      b.arms.forEach((a) => { a.sh.rotation.x = -0.3 - 0.9 * k + 0.5 * down * (1 - rec); a.sh.rotation.z = a.k * (0.3 + 0.5 * k); });
+      b.tail.rotation.x = 0.04 - 0.25 * k + 0.2 * down * (1 - rec); // 발을 들 때 꼬리로 균형 · 쾅 하면 꼬리도 바닥 쪽으로
+      b.legs[0].knee.rotation.x = 0.25 * k; // 디딘 다리를 살짝 굽혀 버틴다
     } else if (act.k === 'sweep') { // 와앙 깨물기: 머리를 젖히며 입을 쩍 → 앞으로 휘두르며 와앙
       const wind = ease(Math.min(1, t / P.warn)), bite = after(t, P.warn, 0.18);
       b.neck.rotation.x = (-0.45 * wind + 0.75 * bite) * (1 - rec);
-      b.neck.rotation.y = (0.5 * wind - 1.0 * bite) * (1 - rec);
+      b.neck.rotation.y = (0.35 * wind - 0.7 * bite) * (1 - rec);
+      b.torso.rotation.y = (0.25 * wind - 0.45 * bite) * (1 - rec); // 몸통도 같이 비틀어 머리만 꺾이지 않게
+      b.arms.forEach((a) => { a.sh.rotation.x = -0.3 - 0.5 * wind * (1 - bite) * (1 - rec); });
       b.jaw.rotation.x = (0.75 * wind * (1 - bite) + 0.05) * (1 - rec) + 0.06 * rec;
       b.torso.rotation.x = (-0.1 * wind + 0.25 * bite) * (1 - rec);
       b.tail.rotation.y -= (0.3 * wind - 0.6 * bite) * (1 - rec);
     } else if (act.k === 'charge') { // 돌진: 머리를 낮추고 웅크렸다가 → 꼬리를 쭉 펴고 내달림
       const crouch = ease(Math.min(1, t / P.warn)), run = t > P.warn && t < P.warn + P.run;
       const k = crouch * (t < P.warn + P.run ? 1 : Math.max(0, 1 - (t - P.warn - P.run) / 0.6));
-      b.torso.rotation.x = 0.4 * k;
-      b.neck.rotation.x = 0.2 * k;
+      b.torso.rotation.x = 0.5 * k;
+      b.neck.rotation.x = 0.05 * k; // 머리는 앞을 노려본다
+      b.arms.forEach((a) => { a.sh.rotation.x = -0.3 + 0.4 * k + (run ? Math.sin(walk + a.k) * 0.3 : 0); });
       b.jaw.rotation.x = 0.06 + 0.3 * k;
       b.hips.position.y -= 0.6 * k * (run ? 0.3 : 1);
       b.tail.rotation.x = 0.04 - 0.2 * k; // 꼬리를 쭉 뻗음
@@ -456,10 +536,30 @@ export function createRaidBoss(scene, { boss = RAID_BOSS_NOW, onAttack, onPush }
       act.hit = true;
       const fx = act.k === 'slam' ? act.x : act.x + Math.sin(act.rot) * 4, fz = act.k === 'slam' ? act.z : act.z + Math.cos(act.rot) * 4;
       FX.burst('stone', 26, fx, 0.4, fz, { floor: 0, spread: Math.PI, power: 2.2, ring: true });
-      FX.burst('dust', 18, fx, 0.3, fz, { floor: 0, spread: Math.PI, power: 2.5, ring: true });
+      if (act.k === 'slam') {
+        quake(act.x, act.z, P.r, { rocks: 16, puffs: 20 }); // 노린 자리가 쾅
+        const [bx, bz] = fwd(1.5); quake(bx, bz, 4, { rocks: 4, puffs: 8 }); // 구른 발밑도 들썩
+      } else if (act.k === 'sweep') { // 와앙: 입 앞에서 하얀 이빨 자국 둘이 부채꼴로 퍼지고 노란 별이 튄다
+        const [mx, mz] = fwd(7);
+        spawn('arc', mx, 6.6, mz, { size: 2, grow: 3.2, life: 0.35, rotY: rot - Math.PI / 2, tilt: -0.25 });
+        spawn('arc', mx, 5.4, mz, { size: 1.8, grow: 3, life: 0.4, rotY: rot - Math.PI / 2, tilt: 0.25 });
+        for (let i = 0; i < 7; i++) { const a = rot + R(-1, 1); spawn('star', mx, R(5.5, 6.8), mz, { vx: Math.sin(a) * R(3, 7), vz: Math.cos(a) * R(3, 7), vy: R(1, 4), size: R(0.35, 0.6), life: R(0.4, 0.6) }); }
+        for (let i = 0; i < 9; i++) { const a = rot + (i / 8 - 0.5) * P.half * 2, d = R(5, P.r * 0.8); spawn('dust', px + Math.sin(a) * d, 0.8, pz + Math.cos(a) * d, { vx: Math.sin(a) * 4, vz: Math.cos(a) * 4, vy: 1, size: R(0.8, 1.2), grow: 2.4, life: 0.8 }); }
+      } else if (act.k === 'charge') { // 박차고 나감: 뒤로 흙먼지가 튄다
+        for (let i = 0; i < 10; i++) { const a = rot + Math.PI + R(-0.8, 0.8); spawn('dust', px + Math.sin(a) * 2, 0.8, pz + Math.cos(a) * 2, { vx: Math.sin(a) * R(4, 9), vz: Math.cos(a) * R(4, 9), vy: R(0.5, 2), size: R(1, 1.5), grow: 2.8, life: R(0.7, 1) }); }
+      }
       if (me && !dead && raidHits(act, me.x, me.z)) {
         onAttack?.(act.x, act.z, { atk: BS.atk * P.mul, crit: BS.crit }, RAID_ID);
         if (P.push) onPush?.(act.x, act.z, P.push, null);
+      }
+    }
+    // 돌진 중: 발이 닿을 때마다 뒤로 흙먼지 · 멈출 때 미끄러지며 먼지
+    if (act.k === 'charge' && act.t > P.warn && act.t < P.warn + P.run + 0.3) {
+      fxT -= dt;
+      if (fxT <= 0) {
+        fxT = 0.09;
+        const side = (Math.random() < 0.5 ? -1 : 1) * 1.6, back = act.t < P.warn + P.run ? 0 : 3;
+        spawn('dust', px + Math.cos(rot) * side - Math.sin(rot) * (2 - back), 0.5, pz - Math.sin(rot) * side - Math.cos(rot) * (2 - back), { vx: -Math.sin(rot) * R(2, 5) * (back ? -0.6 : 1), vz: -Math.cos(rot) * R(2, 5) * (back ? -0.6 : 1), vy: R(0.8, 2), size: R(0.5, 0.9), grow: R(2, 2.6), life: R(0.5, 0.8) }); // 발 뒤꿈치 쪽에서 (멈출 땐 앞발 앞)
       }
     }
     if (act.t >= P.end) act = null;
@@ -532,8 +632,17 @@ export function createRaidBoss(scene, { boss = RAID_BOSS_NOW, onAttack, onPush }
       px += (tx - px) * f;
       pz += (tz - pz) * f;
       rot += wrap(trot - rot) * Math.min(1, dt * 6);
-      if (dead) deadT += dt;
+      if (dead) {
+        deadT += dt;
+        if (!landed && deadT > 1.25) { // 옆으로 쿵: 몸이 닿는 자리에 흙먼지 · 머리 위로 별
+          landed = true;
+          const sx = px + Math.cos(rot) * 3, sz = pz - Math.sin(rot) * 3;
+          quake(sx, sz, 7, { rocks: 8, puffs: 18 });
+          for (let i = 0; i < 5; i++) spawn('star', sx + R(-2, 2), R(3, 5), sz + R(-2, 2), { vy: R(2, 4), size: R(0.4, 0.6), life: R(0.6, 0.9) });
+        }
+      } else landed = false;
       actStep(dt, me);
+      fxStep(dt);
       pose(dt, !act && Math.hypot(px - ox, pz - oz) > dt * 0.8);
       root.position.set(px, 0, pz);
       root.rotation.y = rot;
@@ -541,6 +650,7 @@ export function createRaidBoss(scene, { boss = RAID_BOSS_NOW, onAttack, onPush }
     setShown(on) { root.visible = !!on; if (!on) hideWarns(); },
     dispose() {
       root.removeFromParent();
+      for (const p of fxParts) { p.m.removeFromParent(); p.m.material.dispose(); }
       for (const w of Object.values(warns)) for (const m of w.meshes) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); }
     },
   };

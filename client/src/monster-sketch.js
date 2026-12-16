@@ -6173,7 +6173,7 @@ const SETS = {
   swampBoss: { list: swampBoss, title: '늪 보스 시안', link: '?set=swampBoss', cols: 11, spacing: 0.6, rowGap: 1.0, dist: 5.2, onlyFront: true, onlySpacing: 0.7 }, // 늪지기 만년필 · 왕악어
   forestGlow: { list: forestGlow, title: '반딧불 숲속 몬스터 시안', link: '?set=forestGlow', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 반딧불이 · 큰 사슴벌레 · 숲 늑대
   tyrannoHead: { list: tyrannoHeadRow, title: '티라노 머리 형태 시안', link: '?set=tyrannoHead', real: 1 / (1.7 * 3), spacing: 0, dist: 9, lookY: 5.4, onlyFront: true }, // 머리를 화면 가운데에 (spacing 0) · 새 몸에서 머리 가운데 높이
-  tyranno: { list: tyrannoRow.slice(0, 1), title: '티라노 (레이드 보스) 시안', link: '?set=tyranno', real: 1 / (1.7 * 3), spacing: 9, dist: 22, lookY: 3.5, onlyFront: true }, // 지금은 대기만 // 게임 속 크기(m)를 시안 단위로: 캐릭터 배율 1.7 로 나누고 REAL_SCALE(3)을 되돌림 · 깨물기 부채꼴(14m)이 옆과 겹치지 않게 넓게
+  tyranno: { list: tyrannoRow, title: '티라노 (레이드 보스) 시안', link: '?set=tyranno', real: 1 / (1.7 * 3), spacing: 11, dist: 75, lookY: 3.5, onlyFront: true, far: 400 }, // 대기 · 세 패턴 · 쓰러짐 // 게임 속 크기(m)를 시안 단위로: 캐릭터 배율 1.7 로 나누고 REAL_SCALE(3)을 되돌림 · 깨물기 부채꼴(14m)이 옆과 겹치지 않게 넓게
   jjaekLook: { list: jjaekLook.map(pigeonLine), title: '짹짹이 체형 시안', link: '?set=jjaekLook', cols: 2, spacing: 0.5, rowGap: 0.6, side: true, dist: 2 }, // 옆모습 크게 두 줄
 };
 const cur = SETS[SET] ? SET : 'basic';
@@ -6238,6 +6238,7 @@ const REAL_SCALE = 1.5 * 2; // 게임 몬스터 배율(plaza-monsters·forestbos
 const MON_SCALE = SETS[cur].scale ?? (GRID ? 2.4 : 1.5); // 한 줄일 땐 주민 무릎 높이쯤
 const ROW_GAP = SETS[cur].rowGap ?? 1.1;
 const startX = -(COLS * SPACING) / 2;
+if (SETS[cur].far) { camera.far = SETS[cur].far; camera.updateProjectionMatrix(); } // 큰 보스를 멀리서 볼 때
 if (SETS[cur].lookY) { controls.target.y = SETS[cur].lookY; camera.position.y = SETS[cur].lookY + 0.4; }
 if (GRID && SETS[cur].side) { // 옆모습 두 줄: 비스듬히 위에서 봐야 앞줄이 뒷줄을 가리지 않음
   camera.position.set(0, 1.4, 3.0);

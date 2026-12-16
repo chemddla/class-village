@@ -4,11 +4,11 @@
 // 마을 저장: v.decor = { [자리 id]: [꾸밈 id, 만든 학생 이름] }
 import { MATS, countMat } from './ages.js';
 import { lvGa, LACK } from './shop.js';
-import { DECOR_BENCH } from './world.js';
+import { DECOR_BENCH, PLAZA } from './world.js';
 
 // 분류: 자리마다 받는 분류가 하나 (의자 자리에는 의자 종류만)
 export const DECOR_CATS = {
-  seat: '의자', lamp: '가로등', bed: '꽃상자·화단', sign: '이정표', rest: '쉼터', play: '놀이터', arch: '꽃 아치', scare: '허수아비', monument: '기념물',
+  seat: '의자', lamp: '가로등', bed: '꽃상자·화단', sign: '이정표', rest: '쉼터', play: '놀이터', arch: '꽃 아치', scare: '허수아비', monument: '기념물', pave: '바닥',
 };
 
 // 꾸밈 종류. lv: 마을회관 레벨 · cost: 재료 묶음(shared/ages.js MATS) → 개수 · price: 돈(C)
@@ -48,6 +48,10 @@ export const DECOR = [
   // 기념물 (Lv5)
   { id: 'sundial', cat: 'monument', icon: '🕰️', name: '해시계', lv: 5, price: 120, r: 0.7, cost: { graystone: 12, shinystone: 1, flint: 4 }, desc: '돌판 위 바늘 그림자가 지금 시각을 가리켜요' },
   { id: 'flagpole', cat: 'monument', icon: '🚩', name: '반 깃발대', lv: 5, price: 150, r: 0.35, cost: { pine: 10, hardwood: 3, crayon: 4, oldwood: 1 }, desc: '높은 기둥에 우리 반 깃발' },
+  // 바닥 (광장·큰길에 깐다, 지나갈 수 있음): 자리 하나 = 광장 또는 큰길 한 토막 (DECOR_SPOTS 의 area)
+  { id: 'pave_pebble', cat: 'pave', icon: '🪨', name: '자갈 바닥', lv: 1, price: 30, r: 0, cost: { graystone: 12, darkstone: 4 }, desc: '동글동글 자갈을 촘촘히. 광장부터 큰길 한 토막씩 차례로 깔려요' },
+  { id: 'pave_stone', cat: 'pave', icon: '⬜', name: '돌판 바닥', lv: 2, price: 50, r: 0, cost: { graystone: 20, darkstone: 8 }, desc: '네모난 돌판을 반듯하게 깔아요. 광장부터 차례로' },
+  { id: 'pave_brick', cat: 'pave', icon: '🧱', name: '벽돌 바닥', lv: 3, price: 70, r: 0, cost: { redstone: 20, graystone: 8, wood: 4 }, desc: '붉은 벽돌을 바구니 엮듯이. 광장부터 차례로' },
 ];
 export const DECOR_BY_ID = Object.fromEntries(DECOR.map((d) => [d.id, d]));
 
@@ -81,6 +85,16 @@ export const DECOR_SPOTS = [
   spot('eK1', 'scare', 33, 17, Math.PI / 2), spot('eK2', 'scare', 51.5, 11, -Math.PI / 2),
   // ── 놀이터 (광장 남서쪽, 게시판 뒤) ──
   spot('yP1', 'play', -8.5, 15.5, Math.PI / 2), spot('yP2', 'play', -8.5, 11.2, Math.PI / 2),
+  // ── 바닥: 광장 → 큰길 가까운 토막 → 먼 토막. area: { r } 광장 동그라미 · { rects: [[x0, x1, z0, z1]] } 길 (shared/world.js ROADS 안, 광장 가장자리부터) ──
+  spot('fP', 'pave', PLAZA.x, PLAZA.z, 0, { r: PLAZA.r }),
+  spot('fS1', 'pave', 0, 20, 0, { rects: [[-1.5, 1.5, 11, 30], [-3, -1.5, 22.5, 24.5]] }), // 남쪽 큰길 + 마을회관 앞 샛길
+  spot('fW1', 'pave', -18, 3, 0, { rects: [[-28.5, -8, 1.5, 4.5]] }),
+  spot('fE1', 'pave', 19, 3, 0, { rects: [[8, 30, 1.5, 4.5]] }),
+  spot('fN1', 'pave', 0, -22, 0, { rects: [[-1.5, 1.5, -40, -5]] }), // 다리 밑 강은 비운다 (화면에서)
+  spot('fS2', 'pave', 0, 50, 0, { rects: [[-1.5, 1.5, 30, 70]] }),
+  spot('fE2', 'pave', 44, 3, 0, { rects: [[30, 58, 1.5, 4.5]] }),
+  spot('fS3', 'pave', 0, 92, 0, { rects: [[-1.5, 1.5, 70, 114]] }),
+  spot('fN2', 'pave', 0, -76, 0, { rects: [[-1.5, 1.5, -112, -40]] }),
 ];
 export const SPOT_BY_ID = Object.fromEntries(DECOR_SPOTS.map((s) => [s.id, s]));
 export const spotsOf = (cat) => DECOR_SPOTS.filter((s) => s.cat === cat);

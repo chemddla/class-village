@@ -9,6 +9,7 @@ import { paint, vertexColorToon, addOutline, basic, terrainH, TIME, CURVE, LAMPS
 import { fireRing, flower, rock, leafCluster, FLOWERS, makeFx } from './build.js';
 import { fmtC } from './shop.js';
 import { LACK } from '../../shared/shop.js';
+import { riverCenterZ, RIVER_HALF_WIDTH } from '../../shared/world.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -61,9 +62,57 @@ export function setLampLight(lit, night = lit) {
   HALO_MAT.opacity = lit * (0.08 + 0.07 * night); // 땅도 셰이더 빛(materials.js LAMPS)을 받으니 동그라미는 옅게 얹기만 (진하면 등 여럿이 겹친 자리가 하얗게 날아간다)
 }
 
+// 바닥: 자리 넓이(s.area)를 칸으로 채운다 (자리 가운데 기준 좌표, 자리는 돌리지 않는다). 강 위(다리 밑)는 비운다
+// 시안·미리 굽기처럼 넓이가 없는 자리면 3m 네모
+function paveParts(parts, id, s) {
+  const area = s.area || { rects: [[s.x - 1.5, s.x + 1.5, s.z - 1.5, s.z + 1.5]] };
+  let seed = 7;
+  for (const ch of `${id}${s.id ?? ''}`) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const pick = (list) => list[Math.floor(rand() * list.length)];
+  const wet = (x, z) => Math.abs(z - riverCenterZ(x)) < RIVER_HALF_WIDTH + 0.6;
+  const H = 0.04, Y = 0.012; // 얇게 (발이 묻히지 않게) · 밑은 땅에 조금 묻는다
+  const slab = (w, d, x, z, c, ry = 0, up = 0) => { if (!wet(x, z)) parts.push(paint(new THREE.BoxGeometry(w, H, d).rotateY(ry).translate(x - s.x, Y + up, z - s.z), c)); };
+  const STYLE = {
+    pave_pebble: { cell: 0.42, c: [0xc9c2b6, 0xb3ab9f, 0xd8d1c4, 0x9f988d], edge: 0x8c857a },
+    pave_stone: { cell: 0.6, c: [0xd8cfc0, 0xcfc4b2, 0xe2dacb, 0xc6baa6], edge: 0xa89c88 },
+    pave_brick: { cell: 0.8, c: [0xb8634a, 0xa8573f, 0xc4704f, 0x9e5a45], edge: 0x9a948a },
+  }[id];
+  const k = STYLE.cell;
+  // 칸 하나 (가운데 x, z): 자갈은 작은 오각 돌 둘 · 돌판은 살짝 비뚤게 하나 · 벽돌은 칸마다 방향을 바꾼 둘 (바구니 엮기)
+  const cell = (x, z, i, j) => {
+    if (id === 'pave_pebble') {
+      for (const [dx, dz] of [[-0.1, -0.08], [0.1, 0.1]]) {
+        const px = x + dx + (rand() - 0.5) * 0.08, pz = z + dz + (rand() - 0.5) * 0.08, r = 0.09 + rand() * 0.05;
+        if (!wet(px, pz)) parts.push(paint(new THREE.CircleGeometry(r, 5).rotateX(-Math.PI / 2).scale(1, 1, 0.75 + rand() * 0.4).rotateY(rand() * 6).translate(px - s.x, Y + H / 2, pz - s.z), pick(STYLE.c))); // 납작한 오각형만 (자갈은 수가 많아 옆면 없이)
+      }
+    } else if (id === 'pave_stone') slab(k - 0.07, k - 0.07, x, z, pick(STYLE.c), (rand() - 0.5) * 0.1);
+    else for (const o of [-1, 1]) (i + j) % 2 ? slab(k - 0.04, k / 2 - 0.04, x, z + o * k / 4, pick(STYLE.c)) : slab(k / 2 - 0.04, k - 0.04, x + o * k / 4, z, pick(STYLE.c));
+  };
+  if (area.r) { // 광장: 네모 칸으로 채우고, 들쭉날쭉한 가장자리는 테두리 돌 두 바퀴로 가린다 (칸보다 조금 높여 겹쳐도 깜빡이지 않게)
+    const R = area.r - 0.35;
+    for (let j = 0; j * k < 2 * R; j++) for (let i = 0; i * k < 2 * R; i++) {
+      const x = s.x - R + (i + 0.5) * k, z = s.z - R + (j + 0.5) * k;
+      if (Math.hypot(x - s.x, z - s.z) < R - 0.6) cell(x, z, i, j);
+    }
+    for (const [rr, w, col, up] of [[R - 0.4, 0.42, null, 0.003], [R + 0.1, 0.5, STYLE.edge, 0.006]]) {
+      const n = Math.floor((Math.PI * 2 * rr) / 0.5);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        slab(w, (Math.PI * 2 * rr) / n - 0.05, s.x + Math.cos(a) * rr, s.z + Math.sin(a) * rr, col ?? pick(STYLE.c), -a, up);
+      }
+    }
+  }
+  for (const [x0, x1, z0, z1] of area.rects ?? []) { // 길: 넓이에 꼭 맞게 칸 수를 정해 늘어놓는다 (끝에서 넘치지 않게)
+    const nx = Math.max(1, Math.round((x1 - x0) / k)), nz = Math.max(1, Math.round((z1 - z0) / k));
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) cell(x0 + (i + 0.5) * ((x1 - x0) / nx), z0 + (j + 0.5) * ((z1 - z0) / nz), i, j);
+  }
+}
+
 // 꾸밈 하나 → { parts: 굳힌 모양 조각들, fx: [{ type, x, y, z, s }] 불·연기, glow: [{ x, y, z, r, c, halo }] } (앞 +z 자기 기준)
-function decorParts(id) {
+function decorParts(id, s) {
   const parts = [], fx = [], glow = [], movers = []; // movers: 따로 움직이는 조각 (그네 줄·시소 판), at 은 도는 축 자리
+  if (DECOR_BY_ID[id]?.cat === 'pave') paveParts(parts, id, s);
   switch (id) {
     case 'bench_log': // 반 가른 통나무 (잘린 면이 위로 · 둥근 면이 아래로) + 그루터기 다리 둘
       parts.push(paint(new THREE.CylinderGeometry(0.2, 0.2, 1.45, 12, 1, false, 0, Math.PI).rotateZ(-Math.PI / 2).translate(0, 0.36, 0), C.log));
@@ -198,14 +247,15 @@ function decorParts(id) {
   }
   return { parts, fx, glow, movers };
 }
-const shapes = new Map(); // 꾸밈 id → { geo, fx, glow } (한 번만 빚는다)
-function shapeOf(id) {
-  if (!shapes.has(id)) {
-    const { parts, fx, glow, movers } = decorParts(id);
+const shapes = new Map(); // 꾸밈 id (바닥은 '꾸밈 id:자리 id') → { geo, fx, glow } (한 번만 빚는다)
+function shapeOf(id, s) {
+  const key = DECOR_BY_ID[id]?.cat === 'pave' ? `${id}:${s.id ?? `${s.x},${s.z}`}` : id; // 바닥 모양은 자리 넓이마다 다르다
+  if (!shapes.has(key)) {
+    const { parts, fx, glow, movers } = decorParts(id, s);
     const merge = (list) => mergeGeometries(list.map((g) => (g.index ? g.toNonIndexed() : g)));
-    shapes.set(id, { geo: merge(parts), fx, glow, movers: movers.map((m) => ({ ...m, geo: merge(m.parts) })) });
+    shapes.set(key, { geo: merge(parts), fx, glow, movers: movers.map((m) => ({ ...m, geo: merge(m.parts) })) });
   }
-  return shapes.get(id);
+  return shapes.get(key);
 }
 const SIT_H = 0.42; // 걸터앉는 동작(ANIM.SIT)이 맞춰진 자리 높이 (밑동 높이). 그네·시소 의자(0.5m)와의 차이만큼 몸을 올린다
 const BALL = new THREE.IcosahedronGeometry(1, 2);
@@ -222,12 +272,13 @@ const HALO_MAT = basic(0xffe7a0, { transparent: true, opacity: 0, depthWrite: fa
 
 // 꾸밈 하나를 자리에 세운 물체 (pop: 처음 생길 때 뿅 하고 커지기)
 export function makeDecor(id, s) { // 시안 화면(client/decor.html)도 쓴다
-  const sh = shapeOf(id);
+  const sh = shapeOf(id, s);
   const g = new THREE.Group();
   const y0 = terrainH(s.x, s.z);
   g.position.set(s.x, y0, s.z);
   g.rotation.y = s.rot;
-  g.add(addOutline(new THREE.Mesh(sh.geo, vertexColorToon), 0.02));
+  const body = new THREE.Mesh(sh.geo, vertexColorToon);
+  g.add(DECOR_BY_ID[id]?.cat === 'pave' ? body : addOutline(body, 0.02)); // 바닥 돌 수천 개에 테두리를 두르면 지저분하고 무겁다
   const bobs = [], halos = [], lights = []; // lights: 둘레 캐릭터·물체를 실제로 밝히는 빛 (세상 좌표, 반지름)
   for (const l of sh.glow) {
     if (l.r) {
