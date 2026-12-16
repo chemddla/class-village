@@ -112,7 +112,8 @@ let AUTO_LOW = params.get('q') !== 'low' && params.get('q') !== 'high' && store.
 store.del(localStorage, 'autoLow'); // 예전 판이 기기에 기억해 둔 것
 store.del(localStorage, 'quality');
 let LOW = params.get('q') === 'low' || AUTO_LOW;
-if (LOW) setLines(false); // 마을을 만들기 전에: 외곽선을 아예 만들지 않아 들어올 때도 빨라진다
+const NO_LINES = LOW || params.get('lines') === '0'; // ?lines=0: 화질은 그대로 두고 외곽선만 끄기 (윤곽선 없는 그림 시험)
+if (NO_LINES) setLines(false); // 마을을 만들기 전에: 외곽선을 아예 만들지 않아 들어올 때도 빨라진다
 const LOW_ANISO = 2; // 가벼운 모드의 선명도: 비스듬한 땅·벽 그림을 읽는 양을 줄인다 (보통은 8)
 if (LOW) setMaxAnisotropy(LOW_ANISO);
 
@@ -6078,7 +6079,7 @@ function attach(r) {
     if (id === r.sessionId) {
       if (spareMe?.key === charKey(p)) me = spareMe.char; // 잠깐 끊겼다 다시 붙음: 내 캐릭터도 그대로
       else { spareMe?.char.dispose(); me = new Character(p.name, p.color, parseLook(p.look)); uploadTextures(me.root); } // 그림은 지금 올린다 (견본이 내려놓은 그림을 첫 장면에 한꺼번에 올리지 않게)
-      if (LOW) me.setOutline(false);
+      if (NO_LINES || LOW) me.setOutline(false);
       spareMe = null;
       me.key = charKey(p);
       me.setTool(local.tool);
@@ -7744,7 +7745,7 @@ let raised = false; // 해상도를 되돌린 적이 있나
 let raiseLock = false; // 되돌렸다가 다시 느려진 적이 있으면 이 탭에서는 더 올리지 않는다 (오르내리며 깜빡이지 않게)
 let wasLoading = true; // 바로 앞 장면에 로딩 화면이 떠 있었나 (frame)
 let qStep = 0; // 가벼운 모드에서 화질을 더 낮춘 횟수 (기억하지 않는다: 새로 고치면 처음 화질로)
-let noLines = LOW; // 다른 학생의 외곽선을 끈 상태인지 (자동 화질 2단계 · 가벼운 모드는 처음부터)
+let noLines = NO_LINES; // 다른 학생의 외곽선을 끈 상태인지 (자동 화질 2단계 · 가벼운 모드는 처음부터)
 // FPS 를 누르면 처음 화질로 되돌린다 (어쩌다 한 번 느렸던 기기가 계속 낮은 화질에 머물지 않게)
 ui.fps.style.cssText += ';pointer-events:auto;cursor:pointer';
 ui.fps.onclick = () => {
