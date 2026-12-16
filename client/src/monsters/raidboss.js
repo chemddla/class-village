@@ -18,8 +18,10 @@ const ease = (t) => THREE.MathUtils.smoothstep(t, 0, 1);
 // 얼굴 옆·몸·꼬리의 짙은 초록 점무늬 · 머리 뒤에서 꼬리까지 두툼하고 끝이 둥근 등판 · 밝은 배 · 세 손가락 작은 팔 · 벌리고 선 굵은 다리와 발가락 셋 · 굵고 짧다가 끝이 위로 휜 꼬리
 // 관절(Group)만 돌리고 덩어리는 그 아래에 붙인다. 앞은 +z
 function tyrannoBody() {
-  const SKIN = 0x6fbf3c, BELLY = 0xdfe89a;
-  const skin = toon(SKIN), dark = toon(0x3f8f3a), belly = toon(BELLY), ink = toon(0x1c1c1c), white = toon(0xffffff), tooth = toon(0xfdf6dc), blush = toon(0xf2a3ab), lineMat = toon(0x2f5a26);
+  // 피규어 사진(앞·비스듬히·옆·뒤)을 그대로 옮긴 설계. 키 약 12m (머리 꼭대기 11.6m) · 머리가 몸통만큼 크고 목 없이 가슴 위에 바로 얹힌다
+  // 크기 기준: 머리 폭 5.8 · 머리 높이 약 5.2 (턱 밑 6.4m → 꼭대기 11.6m) · 몸통 폭 5.5 · 꼬리 약 7m
+  const SKIN = 0x6cbd3a;
+  const skin = toon(SKIN), dark = toon(0x3d8a35), ink = toon(0x161616), white = toon(0xffffff), tooth = toon(0xfdf6dc), blush = toon(0xf4a0aa), lineMat = toon(0x2c5524);
   const LINE = 0.08; // 멀리서도 몸 윤곽이 읽히게
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   const UP = V(0, 1, 0), FWD = V(0, 0, 1);
@@ -29,150 +31,342 @@ function tyrannoBody() {
   };
   const put = (parent, mesh, x, y, z) => { mesh.position.set(x, y, z); parent.add(mesh); return mesh; };
   const joint = (parent, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
-  // 겉면 위의 자리 { at: 점, n: 바깥 방향 }
-  const onEll = (c, r, d) => {
-    const k = 1 / Math.hypot(d[0] / r[0], d[1] / r[1], d[2] / r[2]);
-    const p = [d[0] * k, d[1] * k, d[2] * k];
-    return { at: V(c[0] + p[0], c[1] + p[1], c[2] + p[2]), n: V(p[0] / r[0] ** 2, p[1] / r[1] ** 2, p[2] / r[2] ** 2).normalize() };
+
+  // ── 덩어리 합치기: 가운데 O 에서 사방으로 쏜 빛이 각 덩어리 겉에 닿는 거리를 부드럽게 더 큰 쪽으로 합친다 (이음매 없는 한 몸)
+  // 덩어리 = [가운데, 반지름, 각진 정도 (2: 둥근 공 · 클수록 상자)]. 각진 덩어리는 O 를 품어야 한다 (둥근 공은 안 품어도 된다)
+  const rayPart = (O, d, c, r, p) => {
+    if (p === 2) {
+      const o = O.clone().sub(c);
+      const qa = (d.x / r.x) ** 2 + (d.y / r.y) ** 2 + (d.z / r.z) ** 2;
+      const qb = 2 * (o.x * d.x / r.x ** 2 + o.y * d.y / r.y ** 2 + o.z * d.z / r.z ** 2);
+      const qc = (o.x / r.x) ** 2 + (o.y / r.y) ** 2 + (o.z / r.z) ** 2 - 1;
+      const D = qb * qb - 4 * qa * qc;
+      return D > 0 ? Math.max(0, (-qb + Math.sqrt(D)) / (2 * qa)) : 0;
+    }
+    const inside = (t) => Math.abs((O.x + d.x * t - c.x) / r.x) ** p + Math.abs((O.y + d.y * t - c.y) / r.y) ** p + Math.abs((O.z + d.z * t - c.z) / r.z) ** p < 1;
+    let lo = 0, hi = 12;
+    for (let i = 0; i < 28; i++) { const m = (lo + hi) / 2; if (inside(m)) lo = m; else hi = m; }
+    return lo;
+  };
+  // cut: 다 만든 겉면 점을 깎는 함수 (덩어리를 더하는 것만으로는 못 만드는 홈·평평한 면)
+  const blobPt = (parts, O, d, P = 8, cut) => { const n = d.clone().normalize(); let sum = 0; for (const [c, r, p] of parts) sum += rayPart(O, n, c, r, p) ** P; const q = n.multiplyScalar(sum ** (1 / P)).add(O); return cut ? cut(q) : q; }; // P: 낮을수록 이음매가 둥글게 부푼다
+  const blobGeo = (parts, O, ws = 56, hs = 40, P = 8, cut) => {
+    const g = new THREE.SphereGeometry(1, ws, hs), p = g.attributes.position, v = V(0, 0, 0);
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); p.setXYZ(i, ...blobPt(parts, O, v, P, cut).toArray()); }
+    g.computeVertexNormals();
+    return g;
+  };
+  // 겉면 위의 자리 { at: 점, n: 바깥 방향 }: (x, y, z) 쪽으로 쏜 빛이 닿는 곳
+  const surf = (parts, O, P = 8, cut) => (x, y, z) => {
+    const n = V(x - O.x, y - O.y, z - O.z).normalize();
+    const t1 = V(0, 0, 0).crossVectors(n, Math.abs(n.y) < 0.9 ? UP : FWD).normalize(), t2 = V(0, 0, 0).crossVectors(n, t1);
+    const p0 = blobPt(parts, O, n, P, cut), p1 = blobPt(parts, O, n.clone().addScaledVector(t1, 0.01), P, cut), p2 = blobPt(parts, O, n.clone().addScaledVector(t2, 0.01), P, cut);
+    const nn = V(0, 0, 0).crossVectors(p1.sub(p0), p2.sub(p0)).normalize();
+    return { at: p0, n: nn.dot(n) < 0 ? nn.negate() : nn };
   };
   // 겉에 납작하게 붙는 무늬 (점·볼·콧구멍)
-  const patch = (parent, { at, n }, size, mat, flat = 0.22) => {
-    const m = put(parent, ball(size, mat, 1, 1, flat, 0), at.x, at.y, at.z);
+  const patch = (parent, { at, n }, size, mat, flat = 0.22, sx = 1, sy = 1) => {
+    const m = put(parent, ball(size, mat, sx, sy, flat, 0), at.x, at.y, at.z);
     m.quaternion.setFromUnitVectors(FWD, n);
-    return m;
-  };
-  // 등판: 두툼하고 끝이 둥근 젤리 모양 (옆으로 얇고 앞뒤로 도톰). 겉에서 솟아 살짝 뒤로 눕는다
-  const plateProf = [[0.01, -0.4], [1, 0], [0.97, 0.45], [0.8, 0.9], [0.5, 1.2], [0.01, 1.32]].map(([x, y]) => new THREE.Vector2(x, y));
-  const plateGeo = new THREE.LatheGeometry(plateProf, 16).scale(0.45, 1, 0.85);
-  const plate = (parent, { at, n }, size, lean = 0.35) => {
-    const m = put(parent, addOutline(new THREE.Mesh(plateGeo, dark), LINE / size), at.x, at.y, at.z);
-    m.scale.setScalar(size);
-    m.quaternion.setFromUnitVectors(UP, n.clone().add(V(0, 0, -lean)).normalize());
     return m;
   };
 
   const root = new THREE.Group();
   const hips = joint(root, 0, 3.0, -0.3);
-  const torso = joint(hips, 0, 0, 0);
-  // 몸통: 서양배 모양 · 가슴에서 사타구니까지 밝은 배
-  const BODY_C = [0, 2.0, 0], BODY_R = [2.75, 3.3, 2.65];
-  // 서양배: 위(가슴)로 갈수록 좁게 (몸 가운데 높이에서 잰 y 로 옆·앞뒤를 줄인다)
-  const pearK = (y) => 0.89 - 0.11 * THREE.MathUtils.clamp((y - BODY_C[1]) / BODY_R[1], -1, 1);
-  const pear = (geo) => { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const k = pearK(p.getY(i)); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } geo.computeVertexNormals(); return geo; };
-  const onBody = (d) => { const o = onEll(BODY_C, BODY_R, d), k = pearK(o.at.y); o.at.x *= k; o.at.z *= k; return o; };
-  torso.add(addOutline(new THREE.Mesh(pear(new THREE.SphereGeometry(1, 36, 26).scale(...BODY_R).translate(...BODY_C)), skin), LINE));
-  torso.add(new THREE.Mesh(pear(new THREE.SphereGeometry(1, 30, 22).scale(2.15, 2.9, 1.7).translate(0, 1.4, 1.3)), belly)); // 배가 앞으로 나온다
-  [0.42, 0.7, 0.98, 1.26, 1.52].forEach((a, i) => plate(torso, onBody([0, Math.cos(a), -Math.sin(a)]), 0.8 - i * 0.05));
-  for (const k of [-1, 1]) for (const d of [[0.55, 0.62, -0.5], [0.72, 0.32, -0.58], [0.82, -0.02, -0.5], [0.6, 0.08, -0.78], [0.74, -0.35, -0.55], [0.5, -0.45, -0.76]]) patch(torso, onBody([k * d[0], d[1], d[2]]), 0.45, dark);
+  // 티라노 자세: 몸통을 엉덩이에서 앞으로 숙이고(LEAN), 목은 다시 들어 머리를 세우고, 꼬리는 뒤로 곧게 → 옆에서 보면 S자
+  const LEAN = 0.15; // 피규어처럼 살짝만
+  const torsoJ = joint(hips, 0, 0, 0); // 동작이 돌리는 관절
+  const torso = joint(torsoJ, 0, 0, 0); // 숙인 몸통 (몸·목·팔·꼬리가 여기 붙는다)
+  torso.rotation.x = LEAN;
 
-  // 머리: 둥근 뒤통수 + 앞으로 내민 주둥이 (개구리처럼 넓적한 얼굴이 되지 않게 주둥이는 뒤통수보다 좁고 길다)
-  // 가운데 HO 에서 사방으로 쏜 빛이 두 덩어리 겉에 닿는 거리를 부드럽게 더 큰 쪽으로 합친다
-  const neck = joint(torso, 0, 4.0, 0.5);
-  neck.scale.setScalar(1.1);
-  const HO = V(0, 2.4, 1.2);
-  const HEAD_PARTS = [[V(0, 2.95, 0.1), V(2.45, 2.45, 2.35)], [V(0, 2.05, 2.55), V(1.85, 1.45, 2.3)]];
-  const rayEll = (d, c, r) => {
-    const o = HO.clone().sub(c);
-    const qa = (d.x / r.x) ** 2 + (d.y / r.y) ** 2 + (d.z / r.z) ** 2;
-    const qb = 2 * (o.x * d.x / r.x ** 2 + o.y * d.y / r.y ** 2 + o.z * d.z / r.z ** 2);
-    const qc = (o.x / r.x) ** 2 + (o.y / r.y) ** 2 + (o.z / r.z) ** 2 - 1;
-    return (-qb + Math.sqrt(qb * qb - 4 * qa * qc)) / (2 * qa);
+  // ── 몸통: 덩어리를 붙이지 않고, 아래에서 위로 단면(가로 타원)을 이어 한 장으로 만든다 → 등선이 뒤통수 밑에서 엉덩이까지 울퉁불퉁 없이 매끈하다
+  // 단면마다 [높이 y, 가운데 z, 옆 반지름, 앞 반지름, 뒤 반지름] · 피규어처럼 아래 배가 크고 위로 좁아지는 서양배 → 굵은 목이 머리 밑으로 들어간다
+  const SEC = [
+    [-2.35, 0, 0.2, 0.2, 0.2], [-1.9, 0, 2.1, 1.9, 2.0], [-0.9, 0, 2.7, 2.4, 2.6], [0.4, 0, 2.85, 2.5, 2.8], [1.4, 0, 2.7, 2.4, 3.0], [2.15, 0.05, 2.5, 2.25, 3.0],
+    [2.8, 0.1, 2.35, 2.15, 2.4], [4.0, 0.1, 2.35, 2.0, 2.0], [5.2, 0, 2.3, 1.8, 1.9], [6.2, 0, 1.7, 1.2, 1.4], [6.7, 0, 0.25, 0.2, 0.2],
+  ];
+  const secA = new THREE.CatmullRomCurve3(SEC.map(([y, zc, rx]) => V(y, zc, rx)), false, 'centripetal');
+  const secB = new THREE.CatmullRomCurve3(SEC.map(([y, , , rf, rb]) => V(rf, rb, 0)), false, 'centripetal');
+  const bodyPt = (t, phi) => {
+    const a = secA.getPoint(t), b = secB.getPoint(t), c = Math.cos(phi), r = b.y + (b.x - b.y) * (1 + c) / 2; // 앞뒤 반지름을 둘레를 따라 부드럽게 섞는다
+    return V(a.z * Math.sin(phi), a.x, a.y + r * c);
   };
-  const headPt = (d) => { const n = d.clone().normalize(); let sum = 0; for (const [c, r] of HEAD_PARTS) sum += rayEll(n, c, r) ** 6; return n.multiplyScalar(sum ** (1 / 6)).add(HO); };
-  const onHead = (d) => {
-    const n = V(...d).normalize();
-    const t1 = V(0, 0, 0).crossVectors(n, Math.abs(n.y) < 0.9 ? UP : FWD).normalize(), t2 = V(0, 0, 0).crossVectors(n, t1);
-    const p0 = headPt(n), p1 = headPt(n.clone().addScaledVector(t1, 0.01)), p2 = headPt(n.clone().addScaledVector(t2, 0.01));
-    const nn = V(0, 0, 0).crossVectors(p1.sub(p0), p2.sub(p0)).normalize();
-    return { at: p0, n: nn.dot(n) < 0 ? nn.negate() : nn };
+  {
+    const N = 90, M = 56, pos = [], idx = [];
+    for (let i = 0; i <= N; i++) for (let j = 0; j < M; j++) { const p = bodyPt(i / N, (j / M) * Math.PI * 2); pos.push(p.x, p.y, p.z); }
+    for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) {
+      const a = i * M + j, b = i * M + (j + 1) % M, c = a + M, d = b + M;
+      idx.push(a, b, c, b, d, c);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    torso.add(addOutline(new THREE.Mesh(g, skin), LINE));
+  }
+  // 몸 겉면의 한 점 (무늬 붙이기용): 높이로 단면을 찾고, 가운데에서 본 방향으로 둘레 위치를 정한다
+  const secT = Array.from({ length: 201 }, (_, i) => secA.getPoint(i / 200).x);
+  const tAtY = (y) => { let i = 0; while (i < 199 && secT[i + 1] < y) i++; return THREE.MathUtils.clamp((i + (y - secT[i]) / Math.max(1e-6, secT[i + 1] - secT[i])) / 200, 0, 1); };
+  const onBody = (x, y, z) => {
+    const t = tAtY(y), phi = Math.atan2(x, z - secA.getPoint(t).y);
+    const p = bodyPt(t, phi), dt = bodyPt(Math.min(1, t + 0.002), phi).sub(bodyPt(Math.max(0, t - 0.002), phi)), dp = bodyPt(t, phi + 0.01).sub(bodyPt(t, phi - 0.01));
+    const n = V(0, 0, 0).crossVectors(dp, dt).normalize();
+    if (n.dot(V(p.x, 0, p.z - secA.getPoint(t).y)) < 0) n.negate();
+    return { at: p, n };
   };
-  const headGeo = new THREE.SphereGeometry(1, 56, 40);
-  { const p = headGeo.attributes.position, v = V(0, 0, 0); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); p.setXYZ(i, ...headPt(v).toArray()); } }
-  headGeo.computeVertexNormals();
-  neck.add(addOutline(new THREE.Mesh(headGeo, skin), LINE));
-  const at = (x, y, z) => onHead([x - HO.x, y - HO.y, z - HO.z]);
-  // 아래턱: 닫으면 주둥이 밑선 안에 숨는다 (따로 붙은 턱받이처럼 보이지 않게) · 깨물 때 내려와 입속(어두운 안쪽)이 보인다
-  const jaw = joint(neck, 0, 1.2, 0.6);
-  put(jaw, ball(1, skin, 1.3, 0.45, 1.75), 0, 0.2, 2.0);
-  put(jaw, ball(1, toon(0xb5485a), 1.05, 0.2, 1.45, 0), 0, 0.5, 2.05); // 입속 · 혀: 벌리면 보인다
-  const mouth = put(neck, ball(1, toon(0x5a2030), 1.45, 0.9, 1.9, 0), 0, 1.45, 2.6); // 위턱 안쪽: 입을 벌릴 때만 보인다 (닫으면 주둥이 밑으로 삐져나온다)
-  [[0, 4.95, -0.9], [0, 4.0, -1.9], [0, 2.8, -2.2]].forEach(([x, y, z], i) => plate(neck, at(x, y, z), [0.7, 0.78, 0.8][i], 0.3));
-  for (const k of [-1, 1]) {
-    // 앞 송곳니 둘: 주둥이 앞 밑에 매달림
-    const t = at(k * 0.7, 0.75, 4.6).at;
-    const fang = put(neck, addOutline(new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.42, 10).rotateX(Math.PI).translate(0, -0.12, 0), tooth), 0.04), t.x, t.y, t.z);
-    put(fang, ball(0.06, tooth, 1, 1, 1, 0), 0, -0.33, 0);
-    // 눈: 뒤통수 앞면, 주둥이 콧등 위에 가깝게 모여 앞을 본다 (양옆으로 벌어지면 개구리가 된다) · 세로로 조금 긴 까만 눈 + 반짝이
-    const e = at(k * 1.0, 3.75, 2.4);
-    e.n.lerp(FWD, 0.55).normalize();
-    const eyeAt = e.at.clone().addScaledVector(e.n, 0.12);
-    const eye = put(neck, ball(0.5, ink, 1, 1.2, 0.7, 0), ...eyeAt.toArray());
-    eye.quaternion.setFromUnitVectors(FWD, e.n);
-    put(eye, ball(0.17, white, 1, 1, 1, 0), k * -0.15, 0.28, 0.33);
-    put(eye, ball(0.08, white, 1, 1, 1, 0), k * 0.16, -0.25, 0.35);
-    const b = at(k * 1.0, 4.65, 2.05);
-    b.n.lerp(FWD, 0.5).normalize();
-    const brow = put(neck, new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.08, 6, 12, 1.1).rotateZ(1.0), lineMat), ...b.at.addScaledVector(b.n, 0.05).toArray());
-    brow.quaternion.setFromUnitVectors(FWD, b.n);
-    // 입선: 주둥이 앞 밑에서 옆을 따라 볼까지, 끝은 위로 말려 웃는 얼굴
-    const smile = [[0.55, 0.62, 4.75], [1.2, 0.68, 4.1], [1.6, 0.9, 3.2], [1.8, 1.3, 2.5], [1.8, 1.7, 2.3]].map(([x, y, z]) => { const s = at(k * x, y, z); return s.at.addScaledVector(s.n, 0.04); });
-    neck.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(smile), 24, 0.09, 6), lineMat));
-    { const c = at(k * 2.0, 2.35, 1.9); const m = put(neck, ball(0.5, blush, 1.25, 0.85, 0.2, 0), c.at.x, c.at.y, c.at.z); m.quaternion.setFromUnitVectors(FWD, c.n); }
-    patch(neck, at(k * 0.4, 2.85, 4.85), 0.17, ink, 0.4); // 콧구멍
-    const bump = at(k * 1.15, 5.3, 0.6).at;
-    put(neck, ball(0.4, skin, 1, 0.75, 1), bump.x, bump.y, bump.z);
-    for (const [x, y, z] of [[2.4, 3.2, -0.2], [2.3, 2.3, -0.6], [2.0, 3.7, -1.2]]) patch(neck, at(k * x, y, z), 0.4, dark);
+
+  // ── 머리: 둥근 뒤통수에서 콧등까지 한 곡선으로 이어지는 통통한 아기 공룡 머리 · 목 없이 가슴에 얹힘
+  // 덩어리를 부드럽게 합쳐(HP 낮을수록 이음매가 둥글다) 이마와 콧등 사이에 각진 턱이 생기지 않게 한다
+  const neckBase = joint(torso, 0, 3.4, 0.6);
+  neckBase.rotation.x = -LEAN * 0.85; // 숙인 만큼 목을 다시 들어 머리는 거의 수평
+  const neck = joint(neckBase, 0, 0, 0); // 턱 밑 높이 (땅에서 6.4m)
+  const HEAD = [
+    [V(0, 2.85, 0.0), V(2.56, 2.05, 2.0), 2], // 뒤통수: 둥근 정수리
+    [V(0, 2.2, 1.85), V(2.34, 1.3, 2.15), 4], // 주둥이(위턱): 앞면·밑면이 각지게 서고 콧등이 평평한 상자 · 입선까지 내려온다
+    [V(0, 1.85, -0.5), V(2.1, 1.25, 1.55), 2], // 목덜미: 밑은 몸통의 굵은 목 안으로 들어가 이음매에 턱이 지지 않는다
+  ];
+  const HO = V(0, 2.6, 0.8), HP = 5;
+  // 눈자리 깎기: 머리 옆면에서 눈이 달릴 자리를 평평하게 깎아 낸다 · 깎지 않은 위쪽이 자연스럽게 눈두덩이가 되고 아래·뒤로는 옆 얼굴로 부드럽게 이어진다
+  const SOCK = { y: 3.55, z: 0.7, ry: 1.2, rz: 1.5, x: 2.05, tilt: 0.4 }; // tilt: 깎은 면이 위로 갈수록 안쪽으로 눕는 정도 (눈이 살짝 위를 본다)
+  const socket = (q) => {
+    const d2 = ((q.y - SOCK.y) / SOCK.ry) ** 2 + ((q.z - SOCK.z) / SOCK.rz) ** 2, ax = Math.abs(q.x), fx = SOCK.x - SOCK.tilt * (q.y - SOCK.y);
+    if (d2 >= 1 || ax <= fx) return q;
+    const w = 1 - THREE.MathUtils.smoothstep(Math.sqrt(d2), 0.7, 1); // 눈이 놓이는 가운데는 완전히 평평, 바깥 둘레만 부드럽게 이어진다
+    q.x = Math.sign(q.x) * (ax - w * (ax - fx));
+    return q;
+  };
+  const headCut = socket;
+  neck.add(addOutline(new THREE.Mesh(blobGeo(HEAD, HO, 128, 96, HP, headCut), skin), LINE));
+  const at = surf(HEAD, HO, HP, headCut);
+  // 아래턱: 위턱과 거의 같은 폭으로 둥글게 이어지는 통통한 턱 (위턱 밑으로 살짝만 들어간다). 깨물 때 뒤쪽 경첩으로 내려간다
+  const JAW_AT = V(0, 1.35, 0.2); // 경첩 자리
+  const jaw = joint(neck, JAW_AT.x, JAW_AT.y, JAW_AT.z);
+  const JAW = [[V(0, -0.31, 1.4), V(1.67, 0.45, 2.05), 4.5], [V(0, -0.6, 0.0), V(1.89, 0.6, 1.9), 2]], JO = V(0, -0.45, 0.8); // 턱뼈: 앞은 얇은 각진 판, 뒤는 둥근 덩어리 (머리 뒤로 삐져나오지 않게 짧게) · 밑선이 앞에서 목까지 부드럽게 내려간다
+  // 입을 벌렸을 때 모양: 뒤 덩어리 밑면을 앞판 밑선 높이로 끌어올려, 벌려도 턱 밑이 아래로 꺾이지 않는다 (닫았을 때 모양은 그대로)
+  const JAW_OPEN = [JAW[0], [V(0, -0.38, 0.3), V(1.85, 0.45, 1.6), 2], [V(0, -0.8, 0.3), V(1.7, 0.85, 1.5), 2]]; // 셋째: 벌리면 턱 밑과 목 사이를 채우는 목살 · 둘 다 뒤로 짧게 해서 벌릴 때 뒤끝이 뒤통수 밖으로 솟지 않게
+  const jawMesh = addOutline(new THREE.Mesh(blobGeo(JAW, JO, 80, 56, HP), skin), LINE);
+  jaw.add(jawMesh);
+  {
+    // 벌린 정도에 따라 닫힌 모양 → 벌린 모양으로 꼭짓점을 섞는다 (몸통과 외곽선 껍질 둘 다)
+    // 외곽선 껍질은 겹친 꼭짓점을 합친 따로 된 모양이라, 껍질 꼭짓점마다 같은 자리의 몸 꼭짓점을 찾아 따라가게 한다
+    const gA = jawMesh.geometry, gB = blobGeo(JAW_OPEN, JO, 80, 56, HP);
+    const mix = ['position', 'normal'].map((k) => [gA.attributes[k], gA.attributes[k].array.slice(), gB.attributes[k].array]);
+    // 외곽선 등 딸린 메시마다: 꼭짓점별로 같은 자리의 몸 꼭짓점을 찾아 둔다
+    const key = (x, y, z) => `${x.toFixed(4)},${y.toFixed(4)},${z.toFixed(4)}`, idx = new Map(), pA = gA.attributes.position;
+    for (let i = 0; i < pA.count; i++) idx.set(key(pA.getX(i), pA.getY(i), pA.getZ(i)), i);
+    // 외곽선·이음선 메시는 나중에 붙기도 해서, 처음 그릴 때 모은다
+    let subs = null;
+    const collect = () => { const set = new Set(); jawMesh.traverse((o) => { if (o.isMesh && o.geometry !== gA) set.add(o.geometry); }); return [...set].map((g) => {
+      const h = g.attributes.position, src = [];
+      for (let k = 0; k < h.count; k++) {
+        let i = idx.get(key(h.getX(k), h.getY(k), h.getZ(k)));
+        if (i === undefined) { // 반올림 경계에 걸린 꼭짓점: 가장 가까운 몸 꼭짓점
+          let best = Infinity;
+          for (let j = 0; j < pA.count; j++) {
+            const d = (pA.getX(j) - h.getX(k)) ** 2 + (pA.getY(j) - h.getY(k)) ** 2 + (pA.getZ(j) - h.getZ(k)) ** 2;
+            if (d < best) { best = d; i = j; }
+          }
+        }
+        src.push(i);
+      }
+      return [g, src];
+    }); };
+    let last = 0;
+    jawMesh.onBeforeRender = () => {
+      const t = THREE.MathUtils.smoothstep(jaw.rotation.x, 0.12, 0.5);
+      if (!subs && t > 0) subs = collect();
+      if (Math.abs(t - last) < 0.002) return;
+      last = t;
+      for (const [attr, A, B] of mix) {
+        const d = attr.array;
+        for (let i = 0; i < d.length; i++) d[i] = A[i] + (B[i] - A[i]) * t;
+        attr.needsUpdate = true;
+      }
+      for (const [g, src] of subs || []) {
+        const h = g.attributes.position;
+        for (let k = 0; k < src.length; k++) h.setXYZ(k, pA.getX(src[k]), pA.getY(src[k]), pA.getZ(src[k]));
+        h.needsUpdate = true;
+        g.computeVertexNormals();
+      }
+    };
+  }
+  const mouth = put(neck, ball(1, toon(0x5a2030), 2.2, 0.75, 1.6, 0), 0, 1.6, 2.0); // 위턱 안쪽: 입을 벌릴 때만 보인다
+  const face = (m, tag = true) => { m.userData.face = tag; return m; };
+
+  // 얼굴 겉면에 딱 붙는 무늬: 동그란 판의 점마다 머리 겉면에 내려앉힌다 (곡면을 따라 휘어 가장자리가 뜨거나 묻히지 않는다)
+  // dome: 가운데를 살짝 볼록하게 (눈) · 겹쳐 그릴 때 깜빡이지 않게 재질을 앞으로 당긴다
+  // 기울기에 비례해 당기는 값(factor)은 비스듬히 볼 때 머리 너머로 비쳐 보이게 해서 쓰지 않는다 · 겉면에서 띄운 높이로 가려짐을 막는다
+  const decalMat = (mat, k = 1) => { const m = mat.clone(); m.polygonOffset = true; m.polygonOffsetFactor = 0; m.polygonOffsetUnits = -4 * k; m.side = THREE.DoubleSide; return m; }; // 양면: 굽은 겉면에서 삼각형이 뒤집혀도 구멍이 나지 않게
+  const decal = (c, rx, ry, mat, { lift = 0.02, dome = 0, rot = 0 } = {}) => {
+    const g = new THREE.RingGeometry(0.0001, 1, 40, 8), p = g.attributes.position;
+    const n = c.n, t1 = V(0, 0, 0).crossVectors(UP, n).normalize(), t2 = V(0, 0, 0).crossVectors(n, t1);
+    const cs = Math.cos(rot), sn = Math.sin(rot);
+    for (let i = 0; i < p.count; i++) {
+      const u0 = p.getX(i), v0 = p.getY(i), rr = u0 * u0 + v0 * v0;
+      const u = (u0 * cs - v0 * sn) * rx, v = (u0 * sn + v0 * cs) * ry;
+      const q = at(...c.at.clone().addScaledVector(t1, u).addScaledVector(t2, v).toArray());
+      q.at.addScaledVector(q.n, lift + dome * (1 - rr));
+      p.setXYZ(i, q.at.x, q.at.y, q.at.z);
+    }
+    g.computeVertexNormals();
+    return face(neck.add(new THREE.Mesh(g, mat)).children.at(-1));
+  };
+  // 겉면을 따라가는 선 (입선·눈썹): 점을 촘촘히 겉면에 붙이고 조금만 띄운다
+  // 이은 곡선을 촘촘히 다시 나눠 점마다 겉면에 다시 붙인다 (점 사이가 머리 속으로 파고들어 끊겨 보이지 않게)
+  // 양 끝은 가늘게 줄여 뭉툭하거나 두껍게 꺾여 보이지 않게 한다
+  const lineOn = (pts, r, h = 0.03) => {
+    const cur = new THREE.CatmullRomCurve3(pts), n = Math.max(24, pts.length * 10);
+    const dense = new THREE.CatmullRomCurve3(cur.getSpacedPoints(n).map((p) => { const q = at(p.x, p.y, p.z); return q.at.addScaledVector(q.n, h); }));
+    const segs = n * 2, R = 8, g = new THREE.TubeGeometry(dense, segs, r, R), p = g.attributes.position, c = V(0, 0, 0), v = V(0, 0, 0);
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs, f = 0.25 + 0.75 * Math.min(THREE.MathUtils.smoothstep(t, 0, 0.18), THREE.MathUtils.smoothstep(1 - t, 0, 0.18));
+      dense.getPointAt(t, c);
+      for (let j = 0; j <= R; j++) { const k = i * (R + 1) + j; v.fromBufferAttribute(p, k).sub(c).multiplyScalar(f).add(c); p.setXYZ(k, v.x, v.y, v.z); }
+    }
+    g.computeVertexNormals();
+    return face(neck.add(new THREE.Mesh(g, lineMat)).children.at(-1));
+  };
+  const lift = (s, h) => s.at.clone().addScaledVector(s.n, h);
+  // 표면에 그린 붓선: 겉면을 따라 납작한 띠로 깐다 (튀어나오지 않는다) · 양 끝은 가늘게
+  const strokeMat = decalMat(lineMat, 1.5);
+  const strokeOn = (pts, w, h = 0.012) => {
+    const cur = new THREE.CatmullRomCurve3(pts), n = Math.max(24, pts.length * 10), P = cur.getSpacedPoints(n), pos = [], idx = [];
+    const S = P.map((p) => at(p.x, p.y, p.z));
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, tg = (i < n ? S[i + 1].at.clone().sub(S[i].at) : S[i].at.clone().sub(S[i - 1].at)).normalize();
+      const side = V(0, 0, 0).crossVectors(tg, S[i].n).normalize(), f = w * Math.max(0.2, Math.sin(Math.PI * t) ** 0.6);
+      const c = S[i].at.clone().addScaledVector(S[i].n, h);
+      pos.push(...c.clone().addScaledVector(side, f).toArray(), ...c.clone().addScaledVector(side, -f).toArray());
+      if (i < n) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, strokeMat); m.material.side = THREE.DoubleSide;
+    return face(neck.add(m).children.at(-1));
+  };
+  const eyeMat = decalMat(ink), shineMat = decalMat(white, 2), blushMat = decalMat(blush), spotMat = decalMat(dark);
+  // 몸 점무늬: 등과 옆구리에 겉면을 따라 납작하게 그린다 (붙인 판이 아니다)
+  const bodySpot = (c, rx, ry) => {
+    const g = new THREE.RingGeometry(0.0001, 1, 40, 6), p = g.attributes.position;
+    const t1 = V(0, 0, 0).crossVectors(UP, c.n).normalize(), t2 = V(0, 0, 0).crossVectors(c.n, t1);
+    for (let i = 0; i < p.count; i++) {
+      const q = onBody(...c.at.clone().addScaledVector(t1, p.getX(i) * rx).addScaledVector(t2, p.getY(i) * ry).toArray());
+      q.at.addScaledVector(q.n, 0.02);
+      p.setXYZ(i, q.at.x, q.at.y, q.at.z);
+    }
+    g.computeVertexNormals();
+    torso.add(new THREE.Mesh(g, spotMat));
+  };
+  for (const k of [-1, 1]) for (const [x, y, z, r] of [[1.9, 2.8, -1.4, 0.48], [2.4, 1.6, -1.2, 0.5], [1.4, 1.9, -2.2, 0.45], [2.0, 0.5, -1.7, 0.5], [2.6, 2.4, -0.3, 0.38]]) {
+    bodySpot(onBody(k * x, y, z), r * 1.25, r * 0.9);
   }
 
-  // 작은 팔: 손을 앞으로 살짝 내밀고 손가락 셋을 편다
+  // 입선은 따로 그리지 않는다: 위턱·아래턱 경계 자체가 입 모양이 된다 (송곳니 높이만 잰다)
+  // 위턱 겉면이 아래턱 안으로 들어가는 높이 = 두 턱이 만나는 경계 (아래턱은 기본 벌림 각도 0.08 로 놓고 잰다) · 송곳니가 여기 매달린다
+  const JAW_REST = 0.08, jc = Math.cos(-JAW_REST), js = Math.sin(-JAW_REST);
+  const inJaw = (p) => {
+    const ly = p.y - JAW_AT.y, lz = p.z - JAW_AT.z, q = V(p.x - JAW_AT.x, ly * jc - lz * js, ly * js + lz * jc), d = q.sub(JO);
+    return d.length() < blobPt(JAW, JO, d, HP).sub(JO).length();
+  };
+  const seamAt = (x, z) => {
+    let hi = 1.9, lo = 0.3;
+    if (inJaw(at(x, hi, z).at) || !inJaw(at(x, lo, z).at)) return null;
+    for (let i = 0; i < 22; i++) { const m = (hi + lo) / 2; if (inJaw(at(x, m, z).at)) lo = m; else hi = m; }
+    return at(x, hi + 0.05, z);
+  };
+  const MOUTH_Y = (seamAt(0, 4.25) || at(0, 1.05, 4.25)).at.y;
+
+  for (const k of [-1, 1]) {
+    // 눈: 뒤통수 앞 옆면, 옆을 본다 · 크고 둥근 까만 눈 (가운데가 살짝 볼록) + 오른쪽 위 반짝이 하나
+    const e = at(k * 2.8, 3.55, 0.7);
+    const n2 = e.n.clone() /* 깎은 옆면의 실제 방향 그대로: 눈이 기울거나 찌그러지지 않고 똑바로 선 동그라미가 된다 */, t1 = V(0, 0, 0).crossVectors(UP, n2).normalize(), t2 = V(0, 0, 0).crossVectors(n2, t1);
+    const ec = { at: e.at, n: n2 };
+    face(decal(ec, 0.42, 0.42, eyeMat, { lift: 0.06 }), 'eye'); // 표면에 그린 듯 납작하게 (볼록 솟지 않는다)
+    // 반짝이: 눈 안쪽 가운데 아래, 양쪽 모두 뒤통수 쪽 (t1 은 바깥에서 볼 때 오른쪽이라 왼눈·오른눈이 반대 · k 로 좌우 대칭)
+    const sAt = e.at.clone().addScaledVector(t1, k * 0.17).addScaledVector(t2, -0.2);
+    face(decal({ at: at(...sAt.toArray()).at, n: n2 }, 0.1, 0.1, shineMat, { lift: 0.075 }), 'eye');
+    // 눈썹: 눈 위의 짧고 가는 곡선 · 겉면에 납작하게 그린다
+    strokeOn([-0.3, -0.15, 0, 0.15, 0.3].map((u) => at(...e.at.clone().addScaledVector(t1, k * (u + 0.22)).addScaledVector(t2, 0.62 - 0.5 * u * u - 0.75 * u).toArray()).at), 0.055); // 눈 위, 뒤통수 쪽으로 치우친 완만한 아치 · 뒷끝을 내리고 앞끝을 올려 순한 눈썹 (화나 보이지 않게)
+    // 콧구멍: 콧등 앞 위쪽, 양옆으로 벌어져
+    decal(at(k * 0.95, 3.6, 3.65), 0.18, 0.13, eyeMat, { lift: 0.015 });
+    // 송곳니 둘: 입가 양쪽 위턱 아랫선에 작게 매달림
+    const fs = at(k * 1.7, MOUTH_Y, 4.15);
+    { const t = lift(fs, 0.02); face(put(neck, addOutline(new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.32, 12).rotateX(Math.PI).translate(0, -0.12, 0), tooth), 0.035), t.x, t.y, t.z)); }
+    // 분홍 볼: 눈 아래, 입꼬리 바로 위 · 얼굴 곡면에 밀착
+    decal(at(k * 2.45, 3.3, 2.3), 0.55, 0.42, blushMat, { lift: 0.018 });
+    // 머리 옆 점무늬: 볼 뒤로 셋, 뒤통수 곡선을 따라 고르게 · 긴 쪽이 곡선 방향으로 눕는다
+    for (const [ph, r] of [[0.75, 0.34], [1.2, 0.38], [1.65, 0.33]]) {
+      const dir = (a) => HO.clone().add(V(k * 0.95, Math.cos(a), -Math.sin(a)));
+      const c = at(...dir(ph).toArray()), tng = at(...dir(ph + 0.05).toArray()).at.sub(c.at).normalize();
+      const u1 = V(0, 0, 0).crossVectors(UP, c.n).normalize(), u2 = V(0, 0, 0).crossVectors(c.n, u1);
+      decal(c, r * 1.25, r * 0.85, spotMat, { lift: 0.015, rot: Math.atan2(tng.dot(u2), tng.dot(u1)) });
+    }
+  }
+
+  // 발톱·손톱: 끝이 뾰족한 짧은 뿔 (상아색)
+  const claw = (parent, x, y, z, r, len, tilt = 1.2) => {
+    const m = put(parent, addOutline(new THREE.Mesh(new THREE.ConeGeometry(r, len, 10).translate(0, len / 2, 0), tooth), LINE * 0.6), x, y, z);
+    m.rotation.x = tilt;
+    return m;
+  };
+  // ── 작은 팔: 가슴 앞에서 접어 든 아주 짧은 팔 · 가는 위팔 → 앞으로 뻗은 아래팔 → 발톱 달린 손가락 둘
   const arms = [-1, 1].map((k) => {
-    const sh = joint(torso, k * 2.15, 3.0, 1.5);
-    put(sh, ball(0.45, skin, 1, 1.8, 1), 0, -0.45, 0.2);
-    const el = joint(sh, 0, -0.9, 0.35);
-    const hand = put(el, ball(0.4, skin, 1, 0.8, 1.4), 0, 0.05, 0.5);
-    for (const f of [-1, 0, 1]) { const m = put(hand, ball(0.15, skin, 1, 1, 1.8, 0.04), f * 0.24, 0.05, 0.62 - Math.abs(f) * 0.08); m.rotation.y = f * 0.4; }
+    const sh = joint(torso, k * 1.85, 2.1, 1.8);
+    put(sh, ball(0.34, skin, 1, 1.7, 1), 0, -0.45, 0.05); // 위팔
+    const el = joint(sh, 0, -0.95, 0.1);
+    put(el, ball(0.3, skin, 1, 1, 1.8), 0, 0, 0.35); // 아래팔
+    for (const f of [-1, 1]) {
+      const fg = put(el, ball(0.13, skin, 1, 1, 2.2, 0.03), f * 0.13, -0.02, 0.85);
+      fg.rotation.y = f * 0.15;
+      claw(el, f * 0.14, -0.04, 1.1, 0.07, 0.22, 1.9);
+    }
     return { sh, el, k };
   });
-  // 다리: 바깥으로 불룩한 허벅지로 벌리고 선다 · 발끝이 살짝 바깥 · 발가락 셋
+  // ── 다리: 몸 옆으로 불룩한 굵은 허벅지 → 뒤로 꺾인 정강이 → 들린 발목 → 넓은 발과 발톱 셋 (새처럼 서는 티라노 다리)
   const legs = [-1, 1].map((k) => {
-    const hip = joint(hips, k * 2.0, 0.1, 0);
-    put(hip, ball(1, skin, 1.55, 1.75, 1.65), k * 0.35, -0.5, 0.1);
-    const knee = joint(hip, k * 0.35, -1.5, 0.3);
-    put(knee, ball(1, skin, 1.0, 1.0, 1.0), 0, -0.45, 0);
-    const foot = put(knee, ball(1, skin, 1.2, 0.5, 1.4), 0, -1.05, 0.5);
-    foot.rotation.y = k * 0.25;
-    for (const f of [-1, 0, 1]) put(foot, ball(0.42, skin, 1, 0.8, 1.15, 0.05), f * 0.62, -0.1, 1.3 - Math.abs(f) * 0.18);
+    const hip = joint(hips, k * 1.9, 0.1, 0.0);
+    const thigh = put(hip, ball(1, skin, 1.35, 1.85, 1.75), k * 0.3, -0.55, 0.25); // 허벅지: 크고 둥근 북채 모양
+    thigh.rotation.x = -0.2;
+    const knee = joint(hip, k * 0.3, -1.35, 0.75);
+    const shin = put(knee, ball(1, skin, 0.72, 1.05, 0.75), 0, -0.5, -0.25); // 정강이: 아래로 가며 뒤로
+    shin.rotation.x = 0.4;
+    const ankle = joint(knee, 0, -1.0, -0.45);
+    const meta = put(ankle, ball(1, skin, 0.5, 0.6, 0.5), 0, -0.25, 0.12); // 들린 발목
+    meta.rotation.x = -0.35;
+    const foot = put(ankle, ball(1, skin, 0.95, 0.32, 1.15), 0, -0.68, 0.5); // 발바닥
+    foot.rotation.y = k * 0.15;
+    for (const f of [-1, 0, 1]) {
+      const toe = put(foot, ball(0.33, skin, 1, 0.85, 1.6, 0.05), f * 0.6, 0, 1.1 - Math.abs(f) * 0.22);
+      toe.rotation.y = f * 0.3;
+      claw(foot, f * 0.68, 0.05, 1.62 - Math.abs(f) * 0.25, 0.12, 0.35, 1.75);
+    }
     return { hip, knee, k };
   });
-  // 꼬리: 굵고 짧게 거의 수평으로 뻗다가 끝이 위로 휜다 · 아랫면은 밝은 배색 · 등판과 점무늬
-  const TL = 7, tailR = (u) => 1.95 * (1 - u) ** 0.55 + 0.03, tailY = (u) => 3.2 * Math.max(0, u) ** 3.6; // 뿌리 막음 점은 u<0 이라 0 으로 (음수의 소수 제곱은 NaN → 꼬리가 사라진다) // u: 0 뿌리 → 1 끝
-  const prof = [new THREE.Vector2(0.01, 0.5)]; // 뿌리를 막는다 (열려 있으면 몸과 닿는 곳에 안쪽이 검게 비친다)
-  for (let i = 0; i <= 24; i++) { const u = i / 24; prof.push(new THREE.Vector2(tailR(u), -u * TL)); }
-  const tailGeo = new THREE.LatheGeometry(prof.reverse(), 24).rotateX(Math.PI / 2).scale(1, 0.9, 1);
+  // ── 꼬리: 피규어처럼 짧고 통통한 뿌리에서 가늘어지며 뒤로 뻗다가 끝이 살짝 들린다 · 몸과 같은 초록 · 그린 점무늬 (가시 없음)
+  const TL = 6.2, tailR = (u) => 1.85 * (1 - u) ** 1.2 + 0.08, tailY = (u) => -0.9 * Math.max(0, u) + 1.7 * Math.max(0, u) ** 3; // u: 0 뿌리 → 1 끝 (뿌리 막음 점은 u<0 이라 0)
+  const prof = [new THREE.Vector2(0.01, 0.5)];
+  for (let i = 0; i <= 40; i++) { const u = i / 40; prof.push(new THREE.Vector2(tailR(u), -u * TL)); }
+  const tailGeo = new THREE.LatheGeometry(prof.reverse(), 24).rotateX(Math.PI / 2).scale(0.85, 1.05, 1); // 옆으로 살짝 납작하고 위아래로 높은 꼬리
   {
-    const p = tailGeo.attributes.position, col = [], cs = new THREE.Color(SKIN), cb = new THREE.Color(BELLY), c = new THREE.Color();
-    for (let k = 0; k < p.count; k++) {
-      const y = p.getY(k), u = -p.getZ(k) / TL;
-      c.copy(cs).lerp(cb, THREE.MathUtils.smoothstep(-y / Math.max(0.2, tailR(u)), 0.1, 0.5));
-      col.push(c.r, c.g, c.b);
-      p.setY(k, y + tailY(u));
-    }
-    tailGeo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    const p = tailGeo.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + tailY(-p.getZ(i) / TL));
   }
   tailGeo.computeVertexNormals();
-  const tail = joint(torso, 0, 1.1, -0.9); // 뿌리가 몸 안에 묻히게 (밖으로 나오면 뿌리 단면이 검게 보인다)
-  tail.add(addOutline(new THREE.Mesh(tailGeo, toon(0xffffff, { vertexColors: true })), LINE));
-  for (const u of [0.1, 0.27, 0.44, 0.6, 0.75]) {
-    const slope = 11.5 * u ** 2.6 / TL; // 꼬리 윗선 기울기에 맞춰 눕힌다
-    const m = put(tail, addOutline(new THREE.Mesh(plateGeo, dark), LINE), 0, tailY(u) + tailR(u) * 0.82, -u * TL);
-    m.scale.setScalar(0.6 - u * 0.45);
-    m.rotation.x = -0.35 - Math.atan(slope);
-  }
-  for (const k of [-1, 1]) for (const u of [0.15, 0.32, 0.5]) {
-    const m = put(tail, ball(0.42 * (1 - u), dark, 1, 1, 0.25, 0), k * tailR(u) * 0.8, tailY(u) + tailR(u) * 0.42, -u * TL);
-    m.rotation.y = k * 1.25;
-  }
-  return { root, hips, torso, neck, jaw, mouth, arms, legs, tail };
+  const tailBase = joint(torso, 0, 0.3, -2.2);
+  tailBase.rotation.x = -0.35; // 숙인 몸에서 꼬리가 하늘로 들리지 않고 뒤로 곧게 뻗게
+  const tail = joint(tailBase, 0, 0, 0); // 엉덩이 뒤에서 등선을 이어 뻗는다 (뿌리는 몸 안에 묻힘)
+  tail.add(addOutline(new THREE.Mesh(tailGeo, skin), LINE));
+  // 꼬리 점무늬: 꼬리 겉면(둥근 단면)을 따라 납작하게 그린다
+  const tailSpot = (u0, a0, size) => {
+    const g = new THREE.RingGeometry(0.0001, 1, 32, 4), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const u = u0 + p.getX(i) * size * 1.3 / TL, r = tailR(u) + 0.02, a = a0 + p.getY(i) * size * 0.9 / tailR(u0);
+      p.setXYZ(i, 0.85 * r * Math.sin(a), tailY(u) + 1.05 * r * Math.cos(a), -u * TL);
+    }
+    g.computeVertexNormals();
+    tail.add(new THREE.Mesh(g, spotMat));
+  };
+  for (const k of [-1, 1]) for (const u of [0.15, 0.33, 0.52, 0.7]) tailSpot(u, k * 1.0, 0.45 * (1 - u * 0.8));
+  return { root, hips, torso: torsoJ, neck, jaw, mouth, arms, legs, tail };
 }
 
 export function createRaidBoss(scene, { boss = RAID_BOSS_NOW, onAttack, onPush } = {}) {
@@ -273,6 +467,7 @@ export function createRaidBoss(scene, { boss = RAID_BOSS_NOW, onAttack, onPush }
 
   const self = {
     root,
+    body, // 시안 화면이 부위를 숨겨 보려고 (monsters.html?set=tyrannoHead)
     kind: 'raid',
     id: RAID_ID,
     stats,
