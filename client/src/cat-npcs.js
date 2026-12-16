@@ -594,6 +594,13 @@ const POST_SAY = {
 };
 const POST_MOVES = [[ANIM.IDLE, 3, 7], ANIM.GATHER, [ANIM.IDLE, 2, 5], [ANIM.NOD, 1.5, 2.4], [ANIM.IDLE, 3, 6], [ANIM.TALK, 1.5, 2.5]];
 const postSteps = () => Array.from({ length: 12 }, () => pick(POST_MOVES));
+// 의자 자리(CAT_POSTS spots 의 seat)에서 일할 때: 털썩 앉은 뒤 계속 걸터앉아 있는다 (서서 하는 몸짓은 하지 않는다)
+const SIT_H = 0.42; // 걸터앉는 동작(ANIM.SIT)이 맞춰진 자리 높이 (client/src/decor.js SIT_H 와 같다). 의자가 높은 만큼 몸을 올린다
+const SEAT_NEAR = 0.25; // 앉는 자리에서 이만큼(m) 안에서 앉는 동작이면 그 의자에 앉은 것으로 본다 (모든 화면이 자리·동작만 보고 정한다)
+const SEATS = Object.values(CAT_POSTS).flatMap((p) => p.spots.filter((s) => s[4]?.seat).map(([x, z, , , m]) => ({ x, z, y: m.seat - SIT_H })));
+const seatAt = (x, z) => SEATS.find((s) => Math.hypot(x - s.x, z - s.z) < SEAT_NEAR);
+const SIT_DOWN_HOLD = 0.74; // 털썩 앉는 동작이 끝나기 조금 전에 걸터앉은 자세로 넘긴다 (main.js SIT_DOWN_TIME)
+const seatSteps = () => [[ANIM.SIT_DOWN, SIT_DOWN_HOLD, SIT_DOWN_HOLD], ...Array.from({ length: 12 }, () => [ANIM.SIT, 4, 9])];
 const span = ([lo, hi]) => lo + Math.random() * (hi - lo);
 // 건물 터 바깥 (문 쪽 가장자리에서 d m): 미용실·옷가게 바깥 문 앞, 낮잠 자러 들어가는 곳
 function outside(id, d) {
@@ -841,6 +848,8 @@ export function createCatNpcs(parent, env = {}) {
   // 맡은 건물이 서 있으면 일하는 자리 [x, z, 바라볼 x, z] (아니면 null)
   const postOf = (cat) => { if (!opened(cat.home)) return null; const l = CAT_POSTS[cat.home].spots; return l[cat.post % l.length]; };
   // 일하는 자리에 서 있나 (모든 화면에서 자리만 보고 정한다: 말 걸기 창)
+  const seated = (cat) => { const p = postOf(cat); return !!p?.[4]?.seat && atPost(cat); }; // 의자 자리에서 일하는 중
+  const sitting = (cat) => cat.job?.kind === 'post' && seated(cat) && (cat.char.anim === ANIM.SIT || cat.char.anim === ANIM.SIT_DOWN); // 지금 의자에 앉아 있다
   const atPost = (cat) => { const p = postOf(cat); return !!p && Math.hypot(cat.char.x - p[0], cat.char.z - p[1]) < POST.near; };
   // 광장(마을 바깥)을 돌아다니는 다른 고양이 수: 들판·방 안·낮잠·일하는 자리에 선 고양이는 빼고
   const roamers = (cat) => cats.filter((o) => o !== cat && o.mode !== 'nap' && !inField(o.char.x, o.char.z) && !inRooms(o.char.x, o.char.z) && !atPost(o) && o.job?.kind !== 'putter' && o.plan?.kind !== 'putter').length; // 자리 둘레를 서성이는 고양이도 일하는 중
@@ -1146,6 +1155,7 @@ export function createCatNpcs(parent, env = {}) {
 
   // 동작 하나 시작 (같은 동작을 잇달아 하려면 한 번 쉬었다가 다시 건다)
   function play(cat, anim) {
+    if (cat.char.anim === anim && anim === ANIM.SIT) return; // 앉은 채로 계속
     if (cat.char.anim === anim) cat.char.setAnim(ANIM.IDLE);
     cat.char.setAnim(anim);
     cat.seq = (cat.seq + 1) % 60000;
@@ -1166,7 +1176,7 @@ export function createCatNpcs(parent, env = {}) {
     cat.mode = 'work';
     cat.walkT = 0;
     cat.chasing = false;
-    cat.job = { kind, steps: kind === 'hunt' ? HUNT[cat.def.weapon].steps : kind === 'post' ? postSteps() : job.steps, i: 0, hold: 0, t: 0, hit: false };
+    cat.job = { kind, steps: kind === 'hunt' ? HUNT[cat.def.weapon].steps : kind === 'post' ? (seated(cat) ? seatSteps() : postSteps()) : job.steps, i: 0, hold: 0, t: 0, hit: false };
     if (kind === 'hunt') cat.hunts++;
     if (kind === 'post' && !(cat.shift > 0)) cat.shift = span(POST.shift); // 서성이다 돌아왔으면 남은 일 시간 그대로
     const lines = kind === 'hunt' ? HUNT_SAY[cat.def.weapon] : job.say;
@@ -1245,7 +1255,11 @@ export function createCatNpcs(parent, env = {}) {
   // 쳐다보기·아파하기가 끝나면 하던 것으로 (걷던 중이면 같은 곳으로, 일하던 중이면 하던 동작부터 다시)
   function resume(cat) {
     if (cat.resume === 'walk' && cat.plan) cat.mode = 'walk';
-    else if (cat.resume === 'work' && cat.job && !(cat.job.hit && cat.job.kind === 'pick')) { cat.mode = 'work'; startStep(cat); } else endJob(cat);
+    else if (cat.resume === 'work' && cat.job && !(cat.job.hit && cat.job.kind === 'pick')) {
+      cat.mode = 'work';
+      if (cat.job.kind === 'post' && seated(cat) && !sitting(cat)) { cat.job.steps = seatSteps(); cat.job.i = 0; }
+      startStep(cat);
+    } else endJob(cat);
   }
   // 잠자리채로 맞았다 (main.js netBonk): 때린 쪽으로 돌아보며 움찔. 짧은 시간에 자꾸 맞으면 화낸 뒤 달아난다
   // 맡은 화면에서만 (따르는 화면은 맡은 화면이 보낸 동작대로 아파한다)
@@ -1364,7 +1378,7 @@ export function createCatNpcs(parent, env = {}) {
       cat.lookFor = cat.lookLeft;
       cat.chasing = false;
       cat.giving = cat.giveCool <= 0 && Math.random() < GIVE.odds * cat.mood.give && env.sidOf?.(who); // 이번엔 바구니에서 몇 개 건넨다
-      play(cat, ANIM.WAVE);
+      if (!sitting(cat)) play(cat, ANIM.WAVE); // 의자에 앉아 일하던 고양이는 앉은 채로 돌아본다
       say(cat, pick(cat.mood.greet), 2.5);
     }
     birdReact(cat, dt);
@@ -1385,7 +1399,7 @@ export function createCatNpcs(parent, env = {}) {
     } else if (cat.mode === 'look') {
       cat.lookLeft -= dt;
       const want = faceTo(cat.look.x - char.x, cat.look.z - char.z);
-      char.targetRot = want; // 몸이 그쪽으로 천천히 돌아서고 (Character 가 부드럽게 돌림)
+      if (!sitting(cat)) char.targetRot = want; // 몸이 그쪽으로 천천히 돌아서고 (Character 가 부드럽게 돌림 · 앉은 고양이는 고개만)
       headYaw = THREE.MathUtils.clamp(wrap(want - char.root.rotation.y), -HEAD_TURN, HEAD_TURN); // 몸이 덜 돈 만큼 고개를 먼저 돌린다
       if (cat.giving && cat.lookFor - cat.lookLeft >= Math.min(GIVE.at, cat.lookFor * 0.6)) { // 건넨다: 서버가 바구니에서 꺼내 주면 손을 흔들며 말한다 (gaveIn · 바구니가 비었으면 아무 일 없음)
         cat.act('give', cat.giving);
@@ -1399,11 +1413,11 @@ export function createCatNpcs(parent, env = {}) {
         if (line) {
           me.t = ME_LINE[0] + Math.random() * (ME_LINE[1] - ME_LINE[0]);
           say(cat, line, me.t);
-          play(cat, ANIM.TALK);
+          if (!sitting(cat)) play(cat, ANIM.TALK);
           cat.lookLeft = me.t + 0.5;
         } else {
           cat.meTalk = null;
-          play(cat, ANIM.WAVE);
+          if (!sitting(cat)) play(cat, ANIM.WAVE);
           cat.lookLeft = CHAT.bye;
         }
       }
@@ -1481,8 +1495,8 @@ export function createCatNpcs(parent, env = {}) {
         def.after?.(cat, job.i);
         job.i++;
         if (job.kind === 'post' && (cat.shift <= 0 || !postOf(cat))) leavePost(cat); // 다 일했다 (건물이 처음으로 되돌려졌어도)
-        else if (job.kind === 'post' && Math.random() < PUTTER.odds && putter(cat)) { /* 자리 둘레를 서성이러 */ }
-        else if (job.kind === 'post' && job.i >= job.steps.length) { job.steps = postSteps(); job.i = 0; startStep(cat); }
+        else if (job.kind === 'post' && !seated(cat) && Math.random() < PUTTER.odds && putter(cat)) { /* 자리 둘레를 서성이러 (의자에 앉은 고양이는 안 함) */ }
+        else if (job.kind === 'post' && job.i >= job.steps.length) { job.steps = seated(cat) ? seatSteps().slice(1) : postSteps(); job.i = 0; startStep(cat); }
         else if (!startStep(cat)) {
           if (job.kind === 'putter' && cat.putBack && postOf(cat)) { cat.job = null; cat.plan = cat.putBack; cat.putBack = null; cat.mode = 'walk'; cat.walkT = 0; cat.stuck = 0; } // 제자리로
           else endJob(cat);
@@ -1568,6 +1582,8 @@ export function createCatNpcs(parent, env = {}) {
       // 지난 장면에 더한 고개 돌림을 먼저 빼 둔다: 동작이 머리를 지금 값에서 목표로 서서히 옮기는 식이면, 빼지 않을 때 계속 쌓인다
       const head = char.villager.rig.head;
       head.rotation.y -= cat.headAdd ?? 0;
+      const seat = (char.anim === ANIM.SIT || char.anim === ANIM.SIT_DOWN) && seatAt(char.x, char.z);
+      char.ride = seat ? { y: seat.y, z: 0 } : null; // 의자에 걸터앉은 몸 (Character 가 body 를 ride 만큼 올린다)
       char.update(step);
       updateCatBody(char.villager.rig, char.time);
       cat.headYaw = THREE.MathUtils.lerp(cat.headYaw ?? 0, headYaw, Math.min(1, step * 6));

@@ -163,9 +163,11 @@ function shopGeometry() {
   for (const s of [-1, 1]) parts.push(box(0.012, 0.35, 0.012, kx, 2.33, kz + s * 0.45, 0x8a9096));
   parts.push(box(0.04, 0.32, 1.1, kx, 2.05, kz, SAGE), box(0.01, 0.06, 0.5, kx - 0.025, 2.05, kz + 0.2, 0xffffff));
   parts.push(paint(new THREE.CylinderGeometry(0.1, 0.1, 0.01, 14).rotateZ(Math.PI / 2).translate(kx - 0.025, 2.05, kz - 0.3), 0xffffff), box(0.012, 0.1, 0.03, kx - 0.032, 2.07, kz - 0.3, SAGE));
-  // 계산대 뒤 (나중에 상점 사람이 설 자리 · 지금은 비어 있다): 둥근 나무 의자 · 오른쪽 벽 선반 · 칠판 값표
-  parts.push(cyl(0.18, 0.06, kx + 1.0, 0.62, kz - 0.2, HONEY_D, 0.18, 14));
-  for (const a of [0, 2.1, 4.2]) parts.push(box(0.04, 0.6, 0.04, kx + 1.0 + Math.cos(a) * 0.12, 0.3, kz - 0.2 + Math.sin(a) * 0.12, DARK));
+  // 계산대 뒤 (상점 고양이 둘이 앉는 자리 · shared/cats.js CAT_POSTS.shop): 둥근 나무 의자 둘 (자리 윗면 0.65m) · 오른쪽 벽 선반 · 칠판 값표
+  for (const dz of [-0.2, 0.65]) {
+    parts.push(cyl(0.18, 0.06, kx + 1.0, 0.62, kz + dz, HONEY_D, 0.18, 14));
+    for (const a of [0, 2.1, 4.2]) parts.push(box(0.04, 0.6, 0.04, kx + 1.0 + Math.cos(a) * 0.12, 0.3, kz + dz + Math.sin(a) * 0.12, DARK));
+  }
   const wx = R - 0.32;
   for (const [y, kind] of [[1.0, 0], [1.4, 1]]) {
     parts.push(box(0.36, 0.04, 2.2, wx, y, kz, HONEY_D));
