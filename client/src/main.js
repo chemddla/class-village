@@ -3246,7 +3246,7 @@ function renderPlotNames(v) {
     const lv = buildLevel(v, p.id); // 나무 시대 건물 레벨 (Lv1 부터 건물 이름)
     const working = !!v.work?.[p.id] && v.open?.includes(p.id);
     village.plotLabels[p.id]?.userData.setText(lv ? `${b.name} Lv${lv}` : working ? `${p.name} · 공사 중` : p.name);
-    if (village.plotSigns[p.id]) { village.plotSigns[p.id].visible = !lv; if (lv) SIGNS_GONE.add(p.id); else SIGNS_GONE.delete(p.id); } // 안이 있는 건물: 서면 표지판을 치우고 안에서 키운다
+    if (village.plotSigns[p.id]) { village.plotSigns[p.id].visible = village.plotLabels[p.id].visible = !lv; if (lv) SIGNS_GONE.add(p.id); else SIGNS_GONE.delete(p.id); } // 안이 있는 건물: 서면 표지판·이름표를 치우고 안에서 키운다
   }
 }
 function closeBuild() {
