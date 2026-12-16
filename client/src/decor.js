@@ -72,9 +72,10 @@ function paveParts(parts, id, s) {
   const pick = (list) => list[Math.floor(rand() * list.length)];
   const wet = (x, z) => Math.abs(z - riverCenterZ(x)) < RIVER_HALF_WIDTH + 0.6;
   const H = 0.04, Y = 0.012; // 얇게 (발이 묻히지 않게) · 밑은 땅에 조금 묻는다
-  const slab = (w, d, x, z, c, ry = 0, up = 0) => { if (!wet(x, z)) parts.push(paint(new THREE.BoxGeometry(w, H, d).rotateY(ry).translate(x - s.x, Y + up, z - s.z), c)); };
+  // 돌 하나 = 납작한 네모 판 (삼각형 2개, 상자면 12개): 4cm 옆면은 잘 안 보이고, 돌 사이 틈으로 땅이 비쳐 줄눈이 된다
+  const slab = (w, d, x, z, c, ry = 0, up = 0) => { if (!wet(x, z)) parts.push(paint(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).rotateY(ry).translate(x - s.x, Y + H / 2 + up, z - s.z), c)); };
   const STYLE = {
-    pave_pebble: { cell: 0.42, c: [0xc9c2b6, 0xb3ab9f, 0xd8d1c4, 0x9f988d], edge: 0x8c857a },
+    pave_pebble: { cell: 0.5, c: [0xc9c2b6, 0xb3ab9f, 0xd8d1c4, 0x9f988d], edge: 0x8c857a },
     pave_stone: { cell: 0.6, c: [0xd8cfc0, 0xcfc4b2, 0xe2dacb, 0xc6baa6], edge: 0xa89c88 },
     pave_brick: { cell: 0.8, c: [0xb8634a, 0xa8573f, 0xc4704f, 0x9e5a45], edge: 0x9a948a },
   }[id];
@@ -82,8 +83,8 @@ function paveParts(parts, id, s) {
   // 칸 하나 (가운데 x, z): 자갈은 작은 오각 돌 둘 · 돌판은 살짝 비뚤게 하나 · 벽돌은 칸마다 방향을 바꾼 둘 (바구니 엮기)
   const cell = (x, z, i, j) => {
     if (id === 'pave_pebble') {
-      for (const [dx, dz] of [[-0.1, -0.08], [0.1, 0.1]]) {
-        const px = x + dx + (rand() - 0.5) * 0.08, pz = z + dz + (rand() - 0.5) * 0.08, r = 0.09 + rand() * 0.05;
+      for (const [dx, dz] of [[-0.12, -0.1], [0.12, 0.12]]) {
+        const px = x + dx + (rand() - 0.5) * 0.08, pz = z + dz + (rand() - 0.5) * 0.08, r = 0.11 + rand() * 0.06;
         if (!wet(px, pz)) parts.push(paint(new THREE.CircleGeometry(r, 5).rotateX(-Math.PI / 2).scale(1, 1, 0.75 + rand() * 0.4).rotateY(rand() * 6).translate(px - s.x, Y + H / 2, pz - s.z), pick(STYLE.c))); // 납작한 오각형만 (자갈은 수가 많아 옆면 없이)
       }
     } else if (id === 'pave_stone') slab(k - 0.07, k - 0.07, x, z, pick(STYLE.c), (rand() - 0.5) * 0.1);
@@ -95,7 +96,7 @@ function paveParts(parts, id, s) {
       const x = s.x - R + (i + 0.5) * k, z = s.z - R + (j + 0.5) * k;
       if (Math.hypot(x - s.x, z - s.z) < R - 0.6) cell(x, z, i, j);
     }
-    for (const [rr, w, col, up] of [[R - 0.4, 0.42, null, 0.003], [R + 0.1, 0.5, STYLE.edge, 0.006]]) {
+    for (const [rr, w, col, up] of [[R - 0.4, 0.42, null, 0.006], [R + 0.1, 0.5, STYLE.edge, 0.012]]) {
       const n = Math.floor((Math.PI * 2 * rr) / 0.5);
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2;
