@@ -6,7 +6,7 @@ import {
   WEAPON_KIND, TOOL_KIND, ARROW, BOLTS, DOG_NAME, dogCoat, dogOn, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, dgGateOf, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, PLAZA_BIRDS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FOREST_FRUIT, FRUIT_NAMES, FRUIT_HEAL, fruitHealText, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, mainXp, MAIN_STEPS, statsOf, abilitiesOf, defCut, resistCut, RESIST_MAX, elemAtkMult, ELEM_ATK_MAX, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS, weaponStat, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, swingAs, JOB2_TOOL, JOB2_SKILLS, bowSpec, farMult, STATUS, burnRoll, fireRes, freezeRoll, iceRes, shockRoll, elecRes, ZAP,
   SKILLS, SKILL_TYPES, SKILL_QUESTS, PASSIVE_LV, passiveId, passiveIds, skillOf, JOB_STRIKE, inStrike, inWhirl, inGale, knowsSkill as knowsSkillOf, ACTIVE_QUEST, activeStep, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, MUSHROOMS, MUSH_BY_ID, flowerSpotItem, PICK_FLOWER_REACH, FLOWERS_GONE, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
   BUILT_HOOK, BRIDGE, RIVER_HALF_WIDTH, riverCenterZ, GIFT_TIERS, giftTier, giftHall, PLOTS, FURN_BENCH, PHARM_BENCH, FORGE_BENCH, HOUSE_LOTS, HOUSE_LOT, FIELD, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
-  TELEPORT, canTeleport, PLAYER_STATUS,
+  TELEPORT, canTeleport, PLAYER_STATUS, hitChance, monAvoid, dodgeChance, monAcc,
 } from '../../shared/world.js';
 import { BUILDINGS, CRAFTED, CRAFT_BY_ID, onNewBridge, BRIDGE_PLOTS, bridgeX, builtAge, inBuilt, ageOf, opensOf, WOOD_LEVELS, BUILD_REACH, signOf, buildLevel, standing, petOf, petKey, NET_HP, inRanch, ranchSpot, ranchDropOf } from '../../shared/ages.js';
 import { createBuildSites, renderBuildPanel, renderProgress, nearSite } from './build.js';
@@ -28,6 +28,9 @@ import { buildVillage, fishModel, bugModel, treePerch, SEASON, CLOUD_MAT } from 
 import { buildField } from './field.js';
 import { buildForest } from './forest.js';
 import { buildSwamp } from './swamp.js';
+import { buildRaid } from './raid.js';
+import { createRaidBoss } from './monsters/raidboss.js';
+import { inRaid, RAID_EXIT, RAID_CAM, RAID_PITCH, RAID_BOSSES, RAID_PATTERN_KEYS } from '../../shared/raid.js';
 import { inSwamp, swampMudAt, SWAMP_MUD_SLOW, SWAMP_MOBS, SWAMP_BOSS } from '../../shared/swamp.js';
 import { inForest, FOREST_MOBS, FOREST_BOSSES, FOREST_MAP } from '../../shared/forest.js';
 import { Character, lookFor, actTime, LAND, BOW_SLAM_LAND, QUICK_SWINGS } from './character.js';
@@ -231,6 +234,7 @@ BUILT_HOOK.room = (x, z, r) => { const lot = roomAt(x, z); if (lot === CLOTHES_L
 const field = buildField(scene, { low: LOW }); // 들판: 마을과 멀리 떨어진 곳, 포탈로 오간다
 const forest = buildForest(scene, { low: LOW }); // 깊은 숲: 들판 옆 따로 있는 사냥터 (애기곰의 숲길 매우 어려움을 깨야 포탈이 열림)
 const swamp = buildSwamp(scene, { low: LOW }); // 안개 늪: 깊은 숲 서쪽 너머 같은 레벨대 사냥터 (잠금도 숲과 같다)
+const raidMap = buildRaid(scene, { low: LOW }); // 레이드 싸움터: 들판 동쪽 너머 (shared/raid.js)
 // 마을·들판을 돌아다니는 앞치마 고양이들 (마을 그룹에 붙고, 들판에 가면 들판 그룹으로 옮겨 붙는다). 하는 일은 서버를 거쳐 실제로 일어난다
 const catNpcs = createCatNpcs(village.group, {
   field: field.group,
@@ -844,12 +848,13 @@ function updateStats(dt) {
 }
 // 몬스터를 칠 때 치명타·빗나감: 맞힐 때마다 굴려 피해 배수를 정한다 (0 = 빗나감)
 // mine: 내가 친 것이면 내 능력치(빗나감·치명타), 아니면 기본값 · mon: 맞는 몬스터의 능력치
-// 빗나감 = 내 빗나감 + 몬스터 회피 + (몬스터가 나보다 높은 레벨 1마다 2%)
-const LV_GAP_MISS = 0.02;
+// 내가 친 것: 메이플 명중 공식 (내 명중치 · 몬스터 회피치, shared/world.js hitChance)
+// 능력치 창에 보이는 명중률: 같은 레벨, 회피 보통(10%) 몬스터를 칠 때
+const hitRate = (a, lv) => hitChance(a.acc, monAvoid(lv, 0.1));
 function rollHit(mine = false, mon = null, crit = 0, critDmg = 0) { // crit: 더하는 치명타 확률 (쌍검사 2차 무기) · critDmg: 더하는 치명타 피해 배수 (어쌔신)
   const a = mine ? ab : BASE_AB;
-  const gap = mine && mon ? Math.max(0, mon.lv - levelOf(myXp).lv) : 0;
-  const miss = Math.min(0.9, a.miss + (mon?.eva ?? 0) + LV_GAP_MISS * gap);
+  const miss = mine && mon ? 1 - hitChance(a.acc, mon.eva ? mon.avoid ?? monAvoid(mon.lv || levelOf(myXp).lv, mon.eva) : 0) // 메이플 명중 공식 (shared/world.js hitChance) · 회피를 잃은 몬스터(eva 0)는 늘 맞음 · 레이드 보스(lv 0)는 내 레벨로
+    : Math.min(0.9, a.miss + (mon?.eva ?? 0)); // 남이 친 것(보여 주기만)은 예전 그대로
   const r = Math.random();
   return r < miss ? 0 : r < miss + a.crit + (mine ? crit : 0) ? a.critMult + (mine ? critDmg : 0) : 1;
 }
@@ -1179,9 +1184,10 @@ function getHit(fromX, fromZ, mon = null, id = null) {
     return;
   }
   const r = Math.random();
-  const miss = BASE_AB.miss;
-  const evade = !!mon && Math.random() < myEva(); // 도적 패시브(그림자 몸놀림) · 닌자 그림자: 몬스터 공격을 스르르 피한다
-  const k = evade || r < miss ? 0 : r < miss + (mon?.crit ?? BASE_AB.crit) ? (mon ? MON_CRIT_MULT : BASE_AB.critMult) : 1;
+  // 피하기: 내 회피치 · 몬스터 명중치 (shared/world.js dodgeChance) · 레이드 보스(lv 0)는 내 레벨로
+  const miss = mon ? dodgeChance(myAvoid(), mon.acc ?? monAcc(mon.lv || levelOf(myXp).lv)) : BASE_AB.miss;
+  const evade = !!mon && r < miss; // 몬스터 공격을 스르르 피한다 (회피치: 스텟 · 그림자 몸놀림 · 방어구 · 닌자 그림자)
+  const k = r < miss ? 0 : r < miss + (mon?.crit ?? BASE_AB.crit) ? (mon ? MON_CRIT_MULT : BASE_AB.critMult) : 1;
   // 기사 2차 특성 '방패 막기': 기사 검(+ 방패)을 들고 있으면 보는 쪽 앞에서 온 몬스터 공격을 확률로 막아 덜 아프다
   // 기사 회전베기: 방패를 몸에 붙이고 도는 동안은 늘 덜 아프다
   const K = JOB2.knight;
@@ -1785,8 +1791,9 @@ function zapHit() {
 // ── 닌자 (도적 2차, JOB2.ninja): 표창 던지기 · 특성 그림자(회피율 · 피한 뒤 다음 표창 세게) ──
 const ninja = { starAt: -1e9 }; // starAt: 마지막으로 던지기 시작한 때(ms)
 const ninjaOn = () => myJ2 === 'ninja' && local.tool === SHURI;
-// 내 회피율: 패시브(그림자 몸놀림) + 닌자 그림자 (모두 더해 evaMax 까지)
-const myEva = () => (ninjaOn() ? Math.min(JOB2.ninja.evaMax, ab.eva + JOB2.ninja.eva) : ab.eva);
+// 내 회피치: 능력치(스텟·패시브 그림자 몸놀림·방어구) + 닌자 그림자 (dodgeChance)
+const myAvoid = () => ab.avoid * (ninjaOn() ? JOB2.ninja.avoidMul : 1);
+// 내 회피치: 능력치(스텟·패시브 그림자 몸놀림·방어구) + 닌자 그림자
 // 표창이 날아간다: i 몇 번째 던지기(0~2). 모두 오른손에서 한 장 (3타는 더 빠르고 세게). 내 표창은 그림자로 세졌으면 그 배수 (한 번 쓰면 풀림)
 // 점프·2단 도약 공격이 표창을 아래로 기울이는 각 (약 29°·37°: 발밑이 아니라 앞쪽에 꽂히게)
 const STAR_AIR_PITCH = { starAir: 0.5, starAir2: 0.65 };
@@ -2655,7 +2662,7 @@ function launchNet(char) {
 const MON_CLAIM = 30; // 이만큼(m) 안의 몬스터만 알림 (서버 MON_CLAIM 과 같게)
 const ownedMons = new Set(); // 서버가 이 화면에 맡긴 몬스터 id
 let monNearAt = 0;
-const monById = (id) => plazaMonsters.find((m) => m.id === id) ?? fieldMonsters.find((m) => m.id === id) ?? villageMonsters.find((m) => m.id === id) ?? dungeonMonsters.find((m) => m.id === id) ?? forestMonsters.find((m) => m.id === id) ?? swampMonsters.find((m) => m.id === id);
+const monById = (id) => plazaMonsters.find((m) => m.id === id) ?? fieldMonsters.find((m) => m.id === id) ?? villageMonsters.find((m) => m.id === id) ?? dungeonMonsters.find((m) => m.id === id) ?? forestMonsters.find((m) => m.id === id) ?? swampMonsters.find((m) => m.id === id) ?? raidMonsters.find((m) => m.id === id);
 // 몬스터가 상대할 수 있는 학생: 나와 같은 맵에 있는 학생들 (다른 학생은 화면에 그리는 자리로)
 const monCtx = { sid: null, people: [], hidden: [] }; // hidden: 은신한 학생 (몬스터가 알아보지 못함 · 맞으면 경계, 보스는 마구잡이 공격)
 const monSpots = [];
@@ -2670,7 +2677,7 @@ function monPeople() {
   if (me) put(room.sessionId, me.x, me.z, stealthOn(me));
   for (const [sid, o] of others) {
     const c = o.char;
-    if (c.root.parent && inField(c.x, c.z) === onField && inForest(c.x, c.z) === onForest && inSwamp(c.x, c.z) === onSwamp) put(sid, c.x, c.z, stealthOn(c)); // 숲·늪도 들판 쪽이라 따로 본다
+    if (c.root.parent && inField(c.x, c.z) === onField && inForest(c.x, c.z) === onForest && inSwamp(c.x, c.z) === onSwamp && inRaid(c.x, c.z) === onRaid) put(sid, c.x, c.z, stealthOn(c)); // 숲·늪도 들판 쪽이라 따로 본다
   }
   return monCtx;
 }
@@ -2679,7 +2686,7 @@ function syncMonsters(now) {
   if (!room) return;
   const out = [];
   for (const m of hereMonsters()) {
-    if (!m.id) continue;
+    if (!m.id || m.server) continue; // m.server: 서버가 움직이는 레이드 보스 (맡기지 않는다)
     const own = ownedMons.has(m.id);
     if (own !== m.owned) m.setOwned(own);
     if (!own) continue;
@@ -2691,7 +2698,7 @@ function syncMonsters(now) {
     monNearAt = now;
     const near = [];
     for (const m of hereMonsters()) {
-      if (!m.id) continue;
+      if (!m.id || m.server) continue;
       const d = Math.hypot(m.root.position.x - me.x, m.root.position.z - me.z);
       if (d < MON_CLAIM) near.push([m.id, Math.round(d * 100)]);
     }
@@ -2704,7 +2711,9 @@ const FOREST_GATE = PORTALS.find((p) => p.to === PORTALS.findIndex((q) => q.lock
 let onForest = false; // 지금 깊은 숲에 있는지 (숲도 들판으로 친다: onField 도 참)
 let onSwamp = false; // 지금 안개 늪에 있는지 (늪도 들판으로 친다: onField 도 참)
 const SWAMP_GATE = PORTALS[PORTALS.find((p) => p.name === '안개 늪').to]; // 늪 → 들판 포탈 (늪 입구)
-const fieldShown = () => onField && !onDungeon && !onForest && !onSwamp; // 들판 풍경·몬스터가 보이는지
+let onRaid = false; // 지금 레이드 싸움터에 있는지 (레이드도 들판으로 친다: onField 도 참)
+const raidMonsters = []; // 레이드 보스 하나 (들어가면 만들고 나가면 치운다)
+const fieldShown = () => onField && !onDungeon && !onForest && !onSwamp && !onRaid; // 들판 풍경·몬스터가 보이는지
 // 지금 있는 맵의 날개콩만 (다른 맵 몬스터는 숨기고 움직이지 않는다)
 // 마을에서 광장 몬스터까지 함께 줄 때는 배열 하나를 다시 쓴다 (한 장면에 여러 번 불려 매번 새 배열을 만들면 메모리 정리 멈춤이 는다)
 const hereAll = [];
@@ -2712,6 +2721,7 @@ const hereMonsters = () => {
   if (onDungeon) return dungeonMonsters;
   if (onForest) return forestMonsters;
   if (onSwamp) return swampMonsters;
+  if (onRaid) return raidMonsters;
   if (onField) return fieldMonsters;
   if (!plazaMonsters.length) return villageMonsters;
   hereAll.length = 0;
@@ -2751,6 +2761,7 @@ function showMap(f) {
   field.group.visible = fieldShown();
   forest.group.visible = f && onForest;
   swamp.group.visible = f && onSwamp;
+  raidMap.group.visible = f && onRaid;
   for (const m of plazaMonsters) m.root.visible = !f;
   for (const m of villageMonsters) m.root.visible = !f;
   for (const m of fieldMonsters) m.root.visible = fieldShown();
@@ -2769,6 +2780,29 @@ function showSwamp(on) {
   if (on) setTimeout(renderTut); // 메인 퀘스트 '안개 늪 들어가기'
   swampMonstersOn(on);
   showMap(onField);
+}
+// 레이드에 들어가고 나옴: 싸움터만 보이고 들판은 숨긴다. 보스는 서버가 움직이므로 들어가면 만들고('raid' 로 자리를 받음) 나가면 치운다
+let raidBossKey = 'golem'; // 서버 'raidIn' 이 알려 준 이번 주 보스
+let raidUntil = 0; // 이번 입장이 끝나는 시각 (performance.now)
+function showRaid(on) {
+  onRaid = on;
+  for (const m of raidMonsters.splice(0)) m.dispose();
+  if (on) raidMonsters.push(createRaidBoss(scene, { boss: raidBossKey, onAttack: monsterOpts.onAttack, onPush: monsterOpts.onPush }));
+  showMap(onField);
+  $id('minimap').classList.toggle('hidden', on || !!inRoom); // 레이드 지도는 없다
+  raidHud.classList.toggle('hidden', !on);
+}
+// 레이드 체력 바 (화면 위 가운데): 이번 주 보스 남은 체력 · 내 남은 시간 · 함께 싸우는 사람 수
+const raidHud = document.createElement('div');
+raidHud.id = 'raid-hud';
+raidHud.className = 'hidden';
+raidHud.innerHTML = '<div class="raid-name"></div><div class="raid-bar"><i></i></div><div class="raid-sub"></div>';
+document.body.append(raidHud);
+function raidHudSet(hp, max, n) {
+  const left = Math.max(0, Math.ceil((raidUntil - performance.now()) / 1000));
+  raidHud.querySelector('.raid-name').textContent = RAID_BOSSES[raidBossKey]?.name ?? '레이드 보스';
+  raidHud.querySelector('i').style.width = `${(max > 0 ? (hp / max) * 100 : 0).toFixed(2)}%`;
+  raidHud.querySelector('.raid-sub').textContent = `${hp.toLocaleString()} / ${max.toLocaleString()} (${(max > 0 ? (hp / max) * 100 : 0).toFixed(1)}%) · 🟢 ${n}명 · 남은 시간 ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
 }
 showMap(false);
 // 던전에 들어가고 나옴: 던전 땅·숲만 보이고 들판(나무·몬스터·보스)은 숨긴다. 들어가면 서버에 판 상태를 묻는다
@@ -3695,7 +3729,7 @@ function dogCard() {
   const D = JOB2.hunt.dog;
   const who = coat >= 0 ? `${COATS[coat].name} · ${myDog || DOG_NAME.none}` : '아직 안 골랐어요';
   return `<div class="skill-meta"><span>${who}</span></div>
-    <div class="skill-meta"><span>물기 ${Math.round(atkOf(true, 'huntBow') * D.bite)} (내 공격력 × ${D.bite}) · ${D.every}초마다 · 치명타 ${pct(ab.crit)} · 치명타 피해 ${ab.critMult.toFixed(2)}배 · 빗나감 ${pct(ab.miss)} · 이동 속도 ${pct(ab.move * (JOB2_TOOL.huntBow?.move ?? 1))}</span></div>
+    <div class="skill-meta"><span>물기 ${Math.round(atkOf(true, 'huntBow') * D.bite)} (내 공격력 × ${D.bite}) · ${D.every}초마다 · 치명타 ${pct(ab.crit)} · 치명타 피해 ${ab.critMult.toFixed(2)}배 · 명중치 ${Math.round(ab.acc)} · 이동 속도 ${pct(ab.move * (JOB2_TOOL.huntBow?.move ?? 1))}</span></div>
     <div class="skill-slots"><button type="button" data-dog="toggle" class="${on ? 'on' : ''}">${on ? '켜짐 · 끄기' : '꺼짐 · 켜기'}</button>${coat >= 0 ? '<button type="button" data-dog="edit">털색·이름 바꾸기</button>' : ''}</div>`;
 }
 
@@ -4098,15 +4132,15 @@ function renderInfo() {
     <h4>능력치</h4>
     ${row('최대 HP', Math.round(ab.hpMax))}${row('최대 MP', Math.round(ab.mpMax))}
     ${infoDetail ? '' : `${[job.weapon, JOB2[myJ2]?.tool].filter(Boolean).map((w) => row(`공격력 (${WEAPON_KINDS[w] ?? WEAPON_NAMES[w]})`, atkOf(true, w).toFixed(1))).join('')}
-    ${row('방어력', `${ab.def.toFixed(1)}${armDef}`)}${armRow(false)}
+    ${row('방어력', `${ab.def.toFixed(1)}${armDef}`)}${row('명중치', Math.round(ab.acc))}${row('회피치', Math.round(ab.avoid))}${armRow(false)}
     <button type="button" class="info-more">세부정보 보기</button>`}
     ${infoDetail ? `${row('HP 회복', `${ab.hpRegen.toFixed(1)} / 초`)}${row('MP 회복', `${ab.mpRegen.toFixed(1)} / 초`)}
     ${[job.weapon, JOB2[myJ2]?.tool].filter(Boolean).map((w) => row(`공격력 (${WEAPON_KINDS[w] ?? WEAPON_NAMES[w]})`, `${atkOf(true, w).toFixed(1)}${weaponAtk(w, myUp) + enhAtk(w, myUp, myEn[w]) ? ` <small>(${toolLabel(w)} +${Math.round((weaponAtk(w, myUp) + enhAtk(w, myUp, myEn[w])) * 10) / 10})</small>` : ''}${WEAPON_MULT[w] !== 1 ? ` <small>(무기 ×${WEAPON_MULT[w]})</small>` : ''}`)).join('')}
     ${row('피해 범위', `${Math.round(atkOf(true, job.weapon) * (1 - ab.spread))} ~ ${Math.round(atkOf(true, job.weapon) * (1 + ab.spread))} <small>(±${Math.round(ab.spread * 100)}%)</small>`)}
     ${row('방어력', `${ab.def.toFixed(1)} <small>(받는 피해 −${Math.round((1 - defCut(ab.def) * ab.hurt) * 100)}%)</small>${armDef}`)}${armRow(true)}
     ${row('치명타 확률', pct(ab.crit))}${row('치명타 피해', `${ab.critMult.toFixed(2)}배`)}
-    ${row('빗나감', pct(ab.miss))}${row('회피', pct(myEva()))}${row('다시 구르기까지', `${ab.dodgeCool.toFixed(2)}초`)}
-    ${row('패시브', [...ab.passives.map((ps) => `${ps.name} <small>(${ps.effect})</small>`), ...(JOB2[myJ2] ? [`${JOB2[myJ2].trait} <small>(${JOB2[myJ2].traitDesc} · ${JOB2[myJ2].anyWeapon ? '무기 상관없이 늘' : `${eul(WEAPON_KINDS[JOB2[myJ2].tool])} 들고 있을 때`})</small>`] : [])].join('<br>') || `<small>${myJob ? `Lv ${PASSIVE_LV}·25 스킬 퀘스트로 배워요` : `전직한 뒤 Lv ${PASSIVE_LV}·25 스킬 퀘스트로 배워요`}</small>`)}${JOB2[myJ2]?.tool && JOB2[myJ2].traitReady ? row(`공격력 (${WEAPON_KINDS[JOB2[myJ2].tool] ?? WEAPON_NAMES[JOB2[myJ2].tool]})`, `${atkOf(true, JOB2[myJ2].tool).toFixed(1)} <small>(+${weaponAtk(JOB2[myJ2].tool)} · 한 대 ×${WEAPON_MULT[JOB2[myJ2].tool]})</small>`) : ''}${ab.eva ? row('회피율', pct(ab.eva)) : ''}
+    ${row('명중치', `${Math.round(ab.acc)} <small>(같은 레벨 보통 몬스터 ${pct(hitRate(ab, lv))} · 잘 피하는 몬스터·높은 레벨이면 낮아져요)</small>`)}${row('회피치', `${Math.round(myAvoid())} <small>(같은 레벨 몬스터 공격 ${pct(dodgeChance(myAvoid(), monAcc(lv)))} 피함 · 높은 레벨이면 낮아져요)</small>`)}${row('다시 구르기까지', `${ab.dodgeCool.toFixed(2)}초`)}
+    ${row('패시브', [...ab.passives.map((ps) => `${ps.name} <small>(${ps.effect})</small>`), ...(JOB2[myJ2] ? [`${JOB2[myJ2].trait} <small>(${JOB2[myJ2].traitDesc} · ${JOB2[myJ2].anyWeapon ? '무기 상관없이 늘' : `${eul(WEAPON_KINDS[JOB2[myJ2].tool])} 들고 있을 때`})</small>`] : [])].join('<br>') || `<small>${myJob ? `Lv ${PASSIVE_LV}·25 스킬 퀘스트로 배워요` : `전직한 뒤 Lv ${PASSIVE_LV}·25 스킬 퀘스트로 배워요`}</small>`)}${JOB2[myJ2]?.tool && JOB2[myJ2].traitReady ? row(`공격력 (${WEAPON_KINDS[JOB2[myJ2].tool] ?? WEAPON_NAMES[JOB2[myJ2].tool]})`, `${atkOf(true, JOB2[myJ2].tool).toFixed(1)} <small>(+${weaponAtk(JOB2[myJ2].tool)} · 한 대 ×${WEAPON_MULT[JOB2[myJ2].tool]})</small>`) : ''}
     <h4>속성 공격력 <small>(그 속성 피해 + · 최대 ${Math.round(ELEM_ATK_MAX * 100)}%)</small></h4>
     <div class="info-resist">${Object.entries(ab.elemAtk).map(([e, v]) => row(ELEMENTS[e].name, `+${pct(v)}`)).join('')}</div>
     <h4>속성 내성 <small>(그 속성 피해 − · 최대 ${Math.round(RESIST_MAX * 100)}%)</small></h4>
@@ -4210,7 +4244,7 @@ function renderPeek() {
     <h4>능력치</h4>
     ${row('최대 HP', Math.round(a.hpMax))}${row('최대 MP', Math.round(a.mpMax))}
     ${[job.weapon, JOB2[p.j2]?.tool].filter(Boolean).map((w) => row(`공격력 (${WEAPON_KINDS[w] ?? WEAPON_NAMES[w]})`, atk(w))).join('')}
-    ${row('방어력', a.def.toFixed(1))}${row('치명타 확률', pct(a.crit))}${row('치명타 피해', `${a.critMult.toFixed(2)}배`)}${a.eva ? row('회피율', pct(a.eva)) : ''}`;
+    ${row('방어력', a.def.toFixed(1))}${row('명중치', Math.round(a.acc))}${row('회피치', Math.round(a.avoid))}${row('치명타 확률', pct(a.crit))}${row('치명타 피해', `${a.critMult.toFixed(2)}배`)}`;
 }
 
 // ── 낚시: 물가에서 G → 던지기 → 물고기가 찌로 다가와 4~5번 톡톡(찌가 까딱) → 덥석(찌가 쏙, 머리 위 ❗) → 바로 G ──
@@ -6544,6 +6578,15 @@ function attach(r) {
   r.onMessage('dgOpen', ([k, open]) => { if (k === dungeon.slot && onDungeon) { const D = dgOf(k); toast(open === 1 ? `출발! 1구역 ${ro(D.zones[1].name)} 가요` : open >= D.gates ? `가시덤불이 걷혔어요! ${ro(D.zones[D.bossZone].name)} 가는 길이 열렸어요` : `가시덤불이 걷혔어요! ${open}구역으로 가요`); } });
   r.onMessage('dgAsk', ([sid, name, d, kind]) => dungeon.ask(sid, name, d, kind)); // 파티원이 숲길에 들어감: 함께 갈까요?
   r.onMessage('dgMsg', (text) => toast(text));
+  // 레이드 (server/raid.js): 보스 자리·체력은 서버 것 그대로, 패턴은 받는 순간 튼다
+  r.onMessage('raidIn', ([boss, ms]) => { raidBossKey = RAID_BOSSES[boss] ? boss : 'golem'; raidUntil = performance.now() + ms; });
+  r.onMessage('raid', ([x, z, rt, hp, max, n]) => { raidMonsters[0]?.setState(fromCm(x), fromCm(z), rt / 1000, hp, max); if (onRaid) raidHudSet(hp, max, n); });
+  r.onMessage('raidAct', ([k, x, z, rt, ms]) => raidMonsters[0]?.act(RAID_PATTERN_KEYS[k], fromCm(x), fromCm(z), rt / 1000, ms));
+  r.onMessage('raidKill', (name) => { raidMonsters[0]?.kill(); flashScreen(); toast(`${name}의 마지막 일격! ${RAID_BOSSES[raidBossKey]?.name ?? '레이드 보스'}를 쓰러뜨렸어요!`, 5000); });
+  r.onMessage('raidEnd', ([dmg, why]) => {
+    const n = dmg.toLocaleString();
+    toast(why === 'kill' ? `레이드 승리! 보스에게 ${n} 피해를 줬어요` : why === 'time' ? `레이드 시간이 끝났어요! 보스에게 ${n} 피해를 줬어요` : `레이드에서 나왔어요. 보스에게 ${n} 피해를 줬어요`, 4000);
+  });
   // 화석 자리를 팠다: 삽질이 끝나면 화석 돌을 두 손으로 번쩍 들고 좋아한다 (화석은 이미 가방에 들어 있다)
   r.onMessage('snowNo', (text) => toast(text));
   // 눈사람 완성: [선물 id ('' = 가방이 꽉 차 못 받음), 몇 번째, 함께 만든 친구]
@@ -6825,6 +6868,7 @@ function attach(r) {
     const warp = inField(nx, nz) !== inField(me.x, me.z); // 포탈을 탔다
     const forestWarp = inForest(nx, nz) !== inForest(me.x, me.z); // 들판 ↔ 깊은 숲 포탈 (둘 다 들판 쪽이라 warp 로는 모른다)
     const swampWarp = inSwamp(nx, nz) !== inSwamp(me.x, me.z); // 들판 ↔ 안개 늪 포탈
+    const raidWarp = inRaid(nx, nz) !== inRaid(me.x, me.z); // 들판 ↔ 레이드 포탈 · 시간이 다 됨
     const dgWarp = inDungeon(nx, nz) !== inDungeon(me.x, me.z) || (inDungeon(nx, nz) && Math.hypot(nx - me.x, nz - me.z) > 6); // 던전 포탈 · 던전에서 쓰러져 입구로
     const raceWarp = inRace(nx, nz) !== inRace(me.x, me.z) || (inRace(nx, nz) && Math.hypot(nx - me.x, nz - me.z) > 6); // 놀이터 포탈 · 꽝 발판에서 퐁당 · 경주 끝
     const arenaWarp = inArena(nx, nz) !== inArena(me.x, me.z) || (inArena(nx, nz) && Math.hypot(nx - me.x, nz - me.z) > 3); // 놀이터 포탈 · 라운드 시작 자리로
@@ -6853,6 +6897,12 @@ function attach(r) {
       me.setPose(nx, nz, (into ? FOREST_GATE : PORTALS[FOREST_GATE.to]).rot);
       camTarget.set(nx, 0, nz);
       if (!local.revive) toast(into ? '깊은 숲에 왔어요! 흙길을 벗어나면 지도가 안 보여요. 안쪽일수록 어둡고 몬스터가 세요' : '들판에 왔어요!');
+    } else if (raidWarp && !warp) {
+      if (local.fishing) stopFishing();
+      const into = inRaid(nx, nz);
+      me.setPose(nx, nz, (into ? RAID_EXIT : PORTALS.find((p) => p.raid)).rot);
+      camTarget.set(nx, 0, nz);
+      if (into) toast('레이드에 왔어요! 바닥에 빨간 예고가 차오르면 피해요. 반 친구들과 함께 보스 체력을 깎아요', 4000);
     } else if (swampWarp && !warp) {
       if (local.fishing) stopFishing();
       const into = inSwamp(nx, nz);
@@ -7812,8 +7862,10 @@ function frame() {
   if (me && inDungeon(me.x, me.z) !== onDungeon) showDungeon(!onDungeon);
   if (me && inForest(me.x, me.z) !== onForest) showForest(!onForest);
   if (me && inSwamp(me.x, me.z) !== onSwamp) showSwamp(!onSwamp);
+  if (me && inRaid(me.x, me.z) !== onRaid) showRaid(!onRaid);
   forest.update(now / 1000);
   swamp.update(now / 1000);
+  raidMap.update(now / 1000);
   for (let n = 0; n < 2 && forestQueue.length; n++) forestMake(forestQueue.shift());
   for (let n = 0; n < 2 && swampQueue.length; n++) swampMake(swampQueue.shift());
   fieldTick(now);
@@ -7863,8 +7915,9 @@ function frame() {
   cam.yaw += (camGoal.yaw - cam.yaw) * ease;
   cam.pitch += (camGoal.pitch - cam.pitch) * ease;
   cam.zoom *= (camGoal.zoom / cam.zoom) ** (ease * 0.7); // 거리는 배율로 (가까울 때·멀 때 똑같은 느낌), 조금 더 느긋하게
-  const d = cam.dist * camScale * cam.zoom;
-  VIEW.reach = viewReach(cam.zoom * camScale, camera.aspect); // 둥근 지평선 너머 먼 나무·풀·몬스터를 안 그릴 거리
+  const raidCam = onRaid ? RAID_CAM : 1; // 레이드: 거대 보스가 화면에 들어오게 멀리
+  const d = cam.dist * camScale * cam.zoom * raidCam;
+  VIEW.reach = viewReach(cam.zoom * camScale * raidCam, camera.aspect); // 둥근 지평선 너머 먼 나무·풀·몬스터를 안 그릴 거리
   VIEW.eye = camera.position; // 장미처럼 작은 것은 카메라 눈 거리로 모양을 고른다 (materials.js instancedCells eye)
   // 서버는 이 거리 안의 친구만 보내 준다: 5m 넘게 바뀌면 알리되 0.5초에 한 번까지만 (휠을 굴리는 동안 쏟아지지 않게)
   if (room && Math.abs(VIEW.reach - sentReach) > 5 && now - sentReachAt > 500) {
@@ -7872,7 +7925,8 @@ function frame() {
     sentReachAt = now;
     room.send('reach', Math.round(VIEW.reach));
   }
-  camOffset.set(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch));
+  const pitch = onRaid ? Math.min(cam.pitch, RAID_PITCH) : cam.pitch; // 레이드: 낮게 눕혀 거대 보스의 몸이 위로 잘리지 않게 (저장된 각도는 그대로)
+  camOffset.set(Math.sin(cam.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(cam.yaw) * Math.cos(pitch));
   camera.position.copy(camTarget).addScaledVector(camOffset, d);
   camera.position.y += camLift;
   // 잠자리채로 잡는 순간: 카메라가 살짝 다가가며 떨렸다가 돌아온다
@@ -7883,7 +7937,7 @@ function frame() {
     camera.position.y += Math.sin(now * 0.08) * 0.05 * k;
   }
   // 낮게 내릴수록 바라보는 점을 위로 올려 고개를 든다 (0.3 이상에선 예전 그대로)
-  const lookUp = Math.max(0, CAM_LOOKUP_FROM - cam.pitch) * CAM_LOOKUP_GAIN;
+  const lookUp = Math.max(0, CAM_LOOKUP_FROM - pitch) * CAM_LOOKUP_GAIN;
   const normalLook = lookV.set(camTarget.x, 0.8 + camLift + Math.tan(lookUp) * d, camTarget.z);
   camera.lookAt(normalLook);
   slingCamera(normalLook, realDt); // 새총을 겨누는 동안은 어깨 뒤 조준 시점으로
@@ -7926,7 +7980,7 @@ function frame() {
   local.crouchK = (local.crouchK ?? 0) + ((local.crouch ? 1 : 0) - (local.crouchK ?? 0)) * Math.min(1, realDt * 12); // 앉고 일어설 때 눈높이가 부드럽게
   fpsBow.update(realDt, { on: fps, moving: fps && input.read().mag > 0, ready: local.arrows > 0 && !local.reloadAt, draw: fpsDraw() });
   // 멀리 볼수록 안개를 옅게 (멀리 빼도 내 주변이 뿌옇게 되지 않게)
-  scene.fog.density = FOG_DENSITY / Math.max(1, cam.zoom * camScale) * (onArena ? 0.35 : 1) * weather.fogMul; // 대결장: 맵이 넓어 멀리까지 보이게 · 비·눈 오는 날은 짙게
+  scene.fog.density = FOG_DENSITY / Math.max(1, cam.zoom * camScale) * (onArena || onRaid ? 0.35 : 1) * weather.fogMul; // 대결장·레이드: 맵이 넓어 멀리까지 보이게 · 비·눈 오는 날은 짙게
   setCurveCenter(camTarget.x, camTarget.z, cam.yaw);
   // 둥근 지평선의 중심을 정한 뒤에 캐릭터를 내린다 (한 프레임 늦으면 걸을 때 발이 땅과 어긋남)
   // 그물이 턱 막히면 내 캐릭터만 잠깐 그 자세로 멈췄다가 휘두르기를 그만둔다 (세상과 카메라는 그대로 흘러 렉처럼 보이지 않는다)
@@ -7990,7 +8044,7 @@ function frame() {
   for (const m of hereMonsters()) {
     m.lag = (m.lag ?? 0) + dt;
     viewSphere.center.copy(m.root.position);
-    viewSphere.radius = 6;
+    viewSphere.radius = m.cullR ?? 6; // 레이드 보스는 몸이 커서 더 큰 공
     const far = Math.hypot(m.root.position.x - camTarget.x, m.root.position.z - camTarget.z);
     const seen = far < monFar && viewFrustum.intersectsSphere(viewSphere);
     m.root.visible = seen;
@@ -8049,7 +8103,7 @@ function frame() {
   FX.update(dt);
   updateShows(dt);
 
-  for (const list of onDungeon ? [dungeon.labels] : onForest ? [forest.labels] : onSwamp ? [swamp.labels] : onField ? [field.labels] : [village.labels, homes.labels, race.labels, duel.labels]) {
+  for (const list of onDungeon ? [dungeon.labels] : onForest ? [forest.labels] : onSwamp ? [swamp.labels] : onRaid ? [raidMap.labels] : onField ? [field.labels] : [village.labels, homes.labels, race.labels, duel.labels]) {
     for (const label of list) {
       const b = label.userData.base;
       label.position.set(b.x, b.y - curveDrop(b.x, b.z), b.z);

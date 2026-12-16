@@ -349,7 +349,7 @@ console.log('2차 전직 퀘스트 검사 통과');
   assert.equal(W.WEAPON_STAT.shuriken, 'luk', '도적 무기라 운으로 센다');
   assert.equal(W.TOOL_DURABILITY.shuriken, 1000);
   assert.ok(N.range > 0 && N.speed > 0 && W.bowSpec('shuriken').range === N.range, '표창 사거리');
-  assert.ok(N.eva > 0 && N.evaMax > N.eva && N.evaMax <= 0.5, '회피율 한도');
+  assert.ok(N.avoidMul > 1, '그림자: 회피치 곱하기');
   assert.equal(N.shadow, undefined, '그림자: 피한 뒤 표창 강화는 없앴다');
   assert.ok(N.move > 1, '그림자: 표창을 들면 이동 속도가 오른다');
   assert.equal(N.throws.length, 3);

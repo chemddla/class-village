@@ -1,0 +1,88 @@
+// 레이드 서버 검사: node server/raid.check.js (저장은 임시 폴더에)
+import assert from 'node:assert/strict';
+import os from 'node:os';
+import path from 'node:path';
+import fs from 'node:fs';
+
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'raid-check-'));
+const classes = await import('./classes.js');
+const { setupRaid } = await import('./raid.js');
+const { RAID, RAID_DPS_MAX, raidMaxHp, RAID_BOSS_NOW } = await import('../shared/raid.js');
+const { PORTALS, toCm } = await import('../shared/world.js');
+
+let now = Date.parse('2026-12-16T03:00:00Z');
+Date.now = () => now;
+const sent = [];
+const players = new Map();
+const room = {
+  classCode: '', state: { players }, who: new Map(), clients: [], last: new Map(), stopFishing() {},
+  clock: { setInterval: (f) => { room.tick = f; } }, onMessage() {},
+};
+const join = (sid, id) => {
+  const c = { sessionId: sid, send: (t, m) => sent.push([sid, t, m]) };
+  room.clients.push(c);
+  room.who.set(sid, { id });
+  players.set(sid, { name: id, x: toCm(RAID.x), z: toCm(RAID.z + 10) });
+  return c;
+};
+const got = (sid, t) => sent.filter((s) => s[0] === sid && s[1] === t);
+const raid = setupRaid(room);
+const max = raidMaxHp(RAID_BOSS_NOW, 0);
+
+// 들어가기: 하루 1번
+const a = join('a', 'n:가');
+assert.ok(raid.enter(a, players.get('a')));
+assert.equal(got('a', 'raidIn').length, 1);
+for (let i = 0; i < 40; i++) { now += 100; room.tick(); }
+assert.ok(got('a', 'raid').length > 0, '자리를 보냄');
+assert.ok(got('a', 'raidAct').length > 0, '혼자 있어도 패턴을 씀');
+
+// 피해: 1초에 RAID_DPS_MAX 까지만, 레이드 밖 학생 것은 버림
+assert.ok(raid.hit('a', 3000));
+assert.ok(raid.hit('a', 3000));
+assert.ok(!raid.hit('a', 10), '초당 상한');
+assert.ok(!raid.hit('zz', 100), '들어오지 않은 학생');
+now += 1000;
+room.tick();
+assert.equal(got('a', 'raid').at(-1)[2][3], max - RAID_DPS_MAX);
+
+// 접속이 끊겼다 같은 학생이 돌아오면 이어 싸운다 (다시 들어가기는 막힘)
+room.clients.splice(0, 1);
+players.delete('a');
+room.tick();
+const a2 = join('a2', 'n:가');
+room.tick();
+assert.equal(got('a2', 'raidIn').length, 1, '남은 시간으로 다시 들어옴');
+assert.ok(got('a2', 'raidIn')[0][2][1] < 5 * 60 * 1000);
+// 나가는 포탈로 나감 → 같은 날 다시는 못 들어감
+players.get('a2').x = toCm(PORTALS.find((g) => g.raid).x);
+room.tick();
+assert.equal(got('a2', 'raidEnd').at(-1)[2][1], 'out');
+assert.ok(!raid.enter(a2, players.get('a2')));
+assert.match(got('a2', 'dgMsg').at(-1)[2], /하루에 한 번/);
+
+// 다른 학생이 끝까지 깎으면 처치: 마지막 일격 · 그 주에는 못 들어감 · 잠시 뒤 들판으로
+const b = join('b', 'n:나');
+assert.ok(raid.enter(b, players.get('b')));
+while (got('b', 'raidKill').length === 0) { now += 1000; raid.hit('b', RAID_DPS_MAX); }
+assert.equal(got('b', 'raidKill')[0][2], 'n:나');
+assert.ok(!raid.hit('b', 10), '쓰러진 뒤에는 안 깎임');
+const c = join('c', 'n:다');
+assert.ok(!raid.enter(c, players.get('c')));
+players.get('c').x = toCm(0); // 못 들어갔으니 들판에
+assert.match(got('c', 'dgMsg').at(-1)[2], /쓰러졌어요/);
+now += 7000;
+room.tick();
+assert.equal(got('b', 'raidEnd').at(-1)[2][1], 'kill');
+assert.ok(got('b', 'fix').length, '들판으로 옮김');
+
+// 다음 주: 새 보스 (체력 가득)
+now += 7 * 86400e3;
+assert.ok(raid.enter(c, players.get('c')));
+Object.assign(players.get('c'), { x: toCm(RAID.x), z: toCm(RAID.z) }); // 포탈이 옮겨 줌 (index.js)
+room.tick();
+assert.equal(got('c', 'raid').at(-1)[2][3], max);
+
+classes.flush();
+fs.rmSync(process.env.DATA_DIR, { recursive: true, force: true });
+console.log('raid server check ok');

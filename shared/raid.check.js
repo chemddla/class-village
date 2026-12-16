@@ -1,0 +1,48 @@
+// 레이드 규칙 자가 점검: node shared/raid.check.js
+import assert from 'node:assert/strict';
+import { RAID, RAID_EXIT, inRaid, raidBlocked, raidWeek, raidWeekLeft, raidHits, raidClamp, raidMaxHp, RAID_PATTERNS, RAID_BOSSES, RAID_BOSS_NOW } from './raid.js';
+import { isBlocked, PORTALS, portalArrive, inField } from './world.js';
+import { mapKey } from './house.js';
+
+// 주차: 한국 시각 월요일 00:00 에 바뀐다 (UTC 일요일 15:00)
+assert.equal(raidWeek(Date.parse('2026-12-16T03:00:00Z')), '2026-12-14'); // 수요일
+assert.equal(raidWeek(Date.parse('2026-12-20T14:59:00Z')), '2026-12-14'); // 일요일 23:59 KST
+assert.equal(raidWeek(Date.parse('2026-12-20T15:00:00Z')), '2026-12-21'); // 월요일 00:00 KST
+assert.equal(raidWeekLeft(Date.parse('2026-12-20T14:59:00Z')), 60e3);
+
+// 맵: 들판 쪽이지만 따로 (보이는 친구·몬스터 맡기기가 들판과 섞이지 않게)
+assert.ok(inRaid(RAID.x, RAID.z) && inField(RAID.x, RAID.z));
+assert.equal(mapKey(RAID.x, RAID.z, true), 'a');
+assert.ok(!isBlocked(RAID.x, RAID.z));
+assert.ok(isBlocked(RAID.x + RAID.r + 1, RAID.z), '싸움터 밖은 막힘');
+assert.ok(!raidBlocked(RAID.x + RAID.r - 1, RAID.z, 0.4), '가장자리 안쪽까지 걸을 수 있음');
+// 포탈: 들판 → 레이드 → 들판
+const gate = PORTALS.find((p) => p.raid);
+assert.ok(gate && inField(gate.x, gate.z) && !inRaid(gate.x, gate.z));
+const exit = PORTALS[gate.to];
+assert.ok(inRaid(exit.x, exit.z) && exit.x === RAID_EXIT.x && PORTALS[exit.to] === gate);
+for (const p of [gate, exit]) {
+  assert.ok(!isBlocked(p.x, p.z), `${p.name} 포탈 가운데`);
+  assert.ok(!isBlocked(portalArrive(p).x, portalArrive(p).z), `${p.name} 포탈 도착 자리`);
+}
+
+// 패턴 맞기
+assert.ok(raidHits({ k: 'slam', x: 0, z: 0, rot: 0 }, 7.9, 0));
+assert.ok(!raidHits({ k: 'slam', x: 0, z: 0, rot: 0 }, 9, 0));
+assert.ok(raidHits({ k: 'sweep', x: 0, z: 0, rot: 0 }, 0, 10), '부채꼴 앞');
+assert.ok(!raidHits({ k: 'sweep', x: 0, z: 0, rot: 0 }, 0, -5), '부채꼴 뒤');
+assert.ok(raidHits({ k: 'sweep', x: 0, z: 0, rot: Math.PI / 2 }, 10, 0), '오른쪽을 보면 오른쪽');
+assert.ok(raidHits({ k: 'charge', x: 0, z: 0, rot: 0 }, 3, 20), '돌진 길 위');
+assert.ok(!raidHits({ k: 'charge', x: 0, z: 0, rot: 0 }, 5, 20), '돌진 길 옆');
+assert.ok(!raidHits({ k: 'charge', x: 0, z: 0, rot: 0 }, 0, RAID_PATTERNS.charge.len + 2), '돌진 길 끝 너머');
+assert.ok(!raidHits({ k: 'nope', x: 0, z: 0, rot: 0 }, 0, 0));
+
+// 보스는 싸움터 안
+const c = raidClamp(RAID.x + 100, RAID.z, 5);
+assert.ok(Math.abs(c.x - (RAID.x + RAID.r - 5)) < 1e-9 && c.z === RAID.z);
+// 체력: 학생 수가 적어도 RAID_MIN_STUDENTS 명 몫
+assert.equal(raidMaxHp(RAID_BOSS_NOW, 2), raidMaxHp(RAID_BOSS_NOW, 5));
+assert.equal(raidMaxHp(RAID_BOSS_NOW, 10, 2), RAID_BOSSES[RAID_BOSS_NOW].hp * 20);
+for (const k of RAID_BOSSES[RAID_BOSS_NOW].patterns) assert.ok(RAID_PATTERNS[k], k);
+
+console.log('raid.check ok');

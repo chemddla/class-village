@@ -287,13 +287,16 @@ export function buildField(scene, { low = false } = {}) {
   const marsh = buildPortal(PORTALS.find((p) => p.name === '안개 늪')); // 안개 늪 포탈 (서쪽 가장자리, 잠금은 깊은 숲과 같다)
   group.add(marsh.group, marsh.label);
   labels.push(marsh.label);
+  const raid = buildPortal(PORTALS.find((p) => p.raid)); // 레이드 포탈 (동쪽 가장자리, 하루 1번은 서버가 본다)
+  group.add(raid.group, raid.label);
+  labels.push(raid.label);
   group.visible = false;
   scene.add(group);
   return {
     group,
     labels,
     monsterSpots: FIELD_MONSTERS,
-    update(t) { if (group.visible) { portal.update(t); woods.update(t); marsh.update(t); cullTrees(); } },
+    update(t) { if (group.visible) { portal.update(t); woods.update(t); marsh.update(t); raid.update(t); cullTrees(); } },
     setLow() { for (const m of thinned) m.count = Math.ceil(m.count / 2); thinned.length = 0; },
   };
 }

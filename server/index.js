@@ -37,6 +37,8 @@ import { setupDungeon } from './dungeon.js';
 import { inDungeon, dgMobOf, dgSlot, forestOpen, dgClearBit, DG_DIFFS, dgArrive, DUNGEONS } from '../shared/dungeon.js';
 import { FOREST_DEEP, FOREST_POND } from '../shared/forest.js';
 import { SWAMP_NEST } from '../shared/swamp.js';
+import { RAID_ID } from '../shared/raid.js';
+import { setupRaid } from './raid.js';
 import { inArena, duelSlot } from '../shared/duel.js';
 import { PARTY_SHARE } from '../shared/party.js';
 import { MONEY_MAX, ownList, ownText, bagRoom, BAG_INF, POTION_BY_ID, POTION_CD } from '../shared/shop.js';
@@ -379,6 +381,7 @@ class VillageRoom extends Room {
     setupSnow(this); // 눈 오는 날 눈사람 만들기 (server/snow.js)
     this.party = setupParty(this); // 파티: 들판에서 만들기·초대·탈퇴·해체·추방, 파티원 자리, 파티 사냥 보너스 (server/party.js)
     this.dungeon = setupDungeon(this); // 들판 던전 · 애기곰의 숲길 (server/dungeon.js)
+    this.raid = setupRaid(this); // 레이드: 이번 주 공유 체력 거대 보스 (server/raid.js)
     setupDaily(this); // 일일 퀘스트 (server/daily.js)
     this.job2 = setupJob2(this); // 2차 전직 퀘스트: 갈래 고르기·포기 (server/job2.js)
     // 2차 전직 퀘스트 세기: 숲·늪 몬스터가 쓰러지면 함께 싸운 학생마다 (단계를 마치면 그 학생에게 알림)
@@ -1085,6 +1088,7 @@ class VillageRoom extends Room {
       const [x, z, d10, k] = m.slice(1).map(Number);
       if (!id || ![x, z, d10, k].every(Number.isFinite)) return;
       const dmg = Math.max(0, Math.min(MON_HIT_MAX, d10 / 10));
+      if (id === RAID_ID && !this.raid.hit(client.sessionId, dmg)) return; // 레이드 보스: 서버 체력에서 깎는다 (레이드 안 학생 것만)
       const now = Date.now();
       const f = fightOf(id, now);
       f.at = now;
@@ -1348,6 +1352,7 @@ class VillageRoom extends Room {
         return;
       }
       // /forest = 깊은 숲 열기·닫기 (테스트 서버): 애기곰의 숲길 매우 어려움 클리어 기록을 켜고 끈다
+      if (FREE_LOOK && t === '/raid') { this.raid.again(client.sessionId); client.send('dgMsg', '(시험) 오늘 레이드에 다시 들어갈 수 있어요'); return; }
       if (FREE_LOOK && t === '/forest') {
         p.dc ^= dgClearBit(0, DG_DIFFS.length - 1);
         client.send('dgMsg', forestOpen(p.dc) ? '(시험) 깊은 숲이 열렸어요' : '(시험) 깊은 숲을 닫았어요');
@@ -1456,6 +1461,7 @@ class VillageRoom extends Room {
       const from = PORTALS[Number(i)];
       if (!p || !from || Math.hypot(fromCm(p.x) - from.x, fromCm(p.z) - from.z) > PORTAL.reach + 1) return;
       if (from.lock === 'forest' && !forestOpen(p.dc)) { client.send('dgMsg', '애기곰의 숲길 매우 어려움을 클리어하면 열려요'); return; } // 깊은 숲 · 안개 늪
+      if (from.raid && !this.raid.enter(client, p)) return; // 레이드: 하루 1번
       const to = portalArrive(PORTALS[from.to]);
       this.stopFishing(client.sessionId);
       p.x = toCm(to.x);

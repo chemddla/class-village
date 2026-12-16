@@ -49,6 +49,7 @@ export function flush() {
       if (key === '') writeJson(CLASSES_FILE, classes);
       else if (key.startsWith('v:')) writeJson(path.join(SAVES_DIR, `${key.slice(2)}.village.json`), villages.get(key.slice(2)) ?? {});
       else if (key.startsWith('d:')) writeJson(path.join(SAVES_DIR, `${key.slice(2)}.dungeon.json`), dungeons.get(key.slice(2)) ?? []);
+      else if (key.startsWith('a:')) writeJson(path.join(SAVES_DIR, `${key.slice(2)}.raid.json`), raids.get(key.slice(2)) ?? null);
       else if (key.startsWith('g:')) writeJson(path.join(SAVES_DIR, `${key.slice(2)}.garden.json`), gardens.get(key.slice(2)) ?? []);
       else writeJson(path.join(SAVES_DIR, `${key}.json`), saves.get(key) ?? {});
     } catch (err) {
@@ -259,6 +260,16 @@ export function loadGarden(code) {
 export function storeGarden(code, list) {
   gardens.set(code, list);
   markDirty(`g:${code}`);
+}
+// 레이드 저장: 학급마다 하나 (체험 마을은 '_guest'). 이번 주 보스 체력·기여도·오늘 들어간 학생 (server/raid.js). 없으면 null
+const raids = new Map();
+export function loadRaid(code) {
+  if (!raids.has(code)) raids.set(code, readJson(path.join(SAVES_DIR, `${code}.raid.json`), null));
+  return raids.get(code);
+}
+export function storeRaid(code, data) {
+  raids.set(code, data);
+  markDirty(`a:${code}`);
 }
 // 던전 판 저장: 학급마다 하나 (체험 마을은 '_guest'). 서버가 다시 켜져도(배포) 하던 판으로 돌아가게 (server/dungeon.js). 없으면 []
 const dungeons = new Map();

@@ -90,6 +90,7 @@ function drawFieldBackground() {
   dots([{ ...PORTALS[1], r: 0.9 }], '#a98cff', 1);
   dots([{ ...FIELD_DG_GATE, r: 3.5 }], '#8a5cf0', 1); // 들판 던전 '애기곰의 숲길' 포탈 (보라 · 들판 한가운데라 눈에 띄게 크게)
   dots(PORTALS.filter((p) => p.lock === 'forest').map((p) => ({ ...p, r: 2.5 })), '#3f7a4a', 1); // 깊은 숲 포탈 (짙은 초록)
+  dots(PORTALS.filter((p) => p.raid).map((p) => ({ ...p, r: 2.5 })), '#d8323c', 1); // 레이드 포탈 (빨강)
   return bg;
 }
 
@@ -192,6 +193,7 @@ const MARKS = {
     { x: PORTALS[1].x, z: PORTALS[1].z, icon: '🌀', name: '마을 포탈' },
     ...PORTALS.filter((p) => p.lock === 'forest').map((p) => ({ x: p.x, z: p.z, icon: inSwamp(PORTALS[p.to].x, PORTALS[p.to].z) ? '🌫️' : '🌲', name: `${p.name} 포탈` })),
     ...gates('field'),
+    ...PORTALS.filter((p) => p.raid).map((p) => ({ x: p.x, z: p.z, icon: '⚔️', name: '레이드 포탈' })),
     { x: FIELD_BOSS.x, z: FIELD_BOSS.z, icon: '👑', name: '필드 보스' },
   ],
   forest: [

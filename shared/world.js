@@ -3,6 +3,7 @@
 import { inRace, raceBlocked, PLAY_PORTAL } from './race.js';
 import { inArena, arenaBlocked } from './duel.js';
 import { inDungeon, dungeonBlocked, DG_GATE, DUNGEONS } from './dungeon.js';
+import { inRaid, raidBlocked, RAID_EXIT, RAID_PILLARS } from './raid.js';
 import { inSwamp, swampBlocked, SWAMP_ENTRY, addSwampCollider, SWAMP, SWAMP_MAP, SWAMP_NEST, SWAMP_DG, SWAMP_MONSTERS, swampEdge, swampPathDist, SWAMP_PATH_HALF, swampDepth, swampZone } from './swamp.js';
 import { inForest, forestBlocked, FOREST_ENTRY, addForestCollider, FOREST_SPRINGS, forestSpringAt, FOREST, forestEdge, forestDepth, forestZone, forestPathDist, FOREST_PATH_HALF, FOREST_DEEP, FOREST_POND, FOREST_DG, FOREST_BOSSES, FOREST_MONSTERS, FOREST_WALLS, FOREST_MOBS, FOREST_ZONES } from './forest.js';
 
@@ -300,6 +301,30 @@ export const WEAPON_STAT = { club: 'str', woodSword: 'str', axe: 'str', bow: 'de
 // 무기가 쓰는 공격 스텟: 몽둥이는 누구나 쓰므로 전직했으면 그 직업 주 스텟으로
 export const weaponStat = (weapon, job = '') => (weapon === 'club' && JOBS[job]?.main) || WEAPON_STAT[weapon] || 'str';
 export const WEAPON_MULT = { club: 1, woodSword: 1, axe: 1, bow: 1.1, staff: 1.45, dagger: 0.6, knightSword: 0.95 }; // 목검은 조금 빠르고 전사 부스텟 덕에 1로도 모험가보다 약간 셈 · 기사 검은 방패를 든 만큼 조금 약하게
+// 명중 (메이플 옛 명중 공식): 내 명중치 ÷ (1.84 × 몬스터 회피치) − 1 = 맞힐 확률 (0~1)
+//   명중치 = 10 + 레벨마다 3 + 민첩 0.8 + 운 0.5 (+ 마법사는 지능 0.2, 메이플 마법 명중처럼 · 전사는 힘 0.2, 고레벨 전사만 크게 빗나가지 않게) (+ 장비·패시브 acc). 궁수·도적이 가장 잘 맞힌다
+//   회피치 = 그 몬스터의 실제 레벨 모험가 명중치로 '회피 eva' 만큼 빗나가게 맞춘 수 (eva 0 이면 95%, 0.18 이면 77%) · 회피 0 이면 늘 맞힘
+//   레벨 차이: 메이플의 0.07 × 레벨 차이 항은 뺐다. 들판·던전은 같은 종류를 레벨만 올려 쓰므로 회피치가 레벨 따라 오르고, 그것만으로 높은 몬스터를 덜 맞힌다
+//     (종류마다 고정 + 레벨 차이 항이던 2026-12-16 첫 판은 Lv20 날개콩을 모두 100% 맞히고 24~29% 피했다)
+//   맞힐 확률은 가장 낮아도 HIT_MIN (높은 몬스터에게 아예 못 맞히지는 않게)
+export const accOf = (lv, s, job = '') => 10 + 3 * (lv - 1) + 0.8 * (s.dex - 1) + 0.5 * (s.luk - 1) + (JOBS[job]?.main === 'int' ? 0.2 * (s.int - 1) : JOBS[job]?.main === 'str' ? 0.2 * (s.str - 1) : 0);
+// 높은 레벨일수록 같은 레벨끼리도 어렵게: 몬스터 명중치·회피치를 전직 레벨(Lv10) 뒤로 레벨마다 MON_SHARP(1%)씩 더 키운다 (2026-12-16)
+//   Lv10 까지는 그대로 (처음 하는 모험가가 덜 빗나가게) · 궁수·도적은 명중이 높아 같은 레벨이면 100% 그대로 (메이플처럼 명중이 그 직업의 강점)
+export const MON_SHARP = 0.01;
+const sharp = (lv) => 1 + MON_SHARP * Math.max(0, lv - JOB_LEVEL);
+export const monAvoid = (lv, eva) => (eva > 0 ? (accOf(Math.max(1, lv), { dex: 1, luk: 1 }) / (1.84 * (1.95 - eva))) * sharp(lv) : 0);
+export const HIT_MIN = 0.1;
+// 회피 (명중과 같은 짜임): 몬스터 공격을 피할 확률 = 내 회피치 ÷ (4.5 × 몬스터 명중치), DODGE_MAX 까지
+//   회피치 = 5 + 레벨마다 1 + 민첩 0.25 + 운 0.5 (메이플처럼 운이 크다, 도적이 가장 잘 피함) (+ 장비·패시브 avoid)
+//   몬스터 명중치 = 그 몬스터의 실제 레벨 모험가가 5% 피하게 (monsterStats acc) · 높은 몬스터일수록 명중치가 높아 덜 피함
+//   장비의 회피 확률은 회피치로 옮겼다 (2026-12-16): 회피 1%p ≈ 회피치 20 × (쓰는 레벨 + 4) · 곰발톱 장화 1% → 5 (Lv20) · 장어 가죽 장화 2% → 16 (Lv37)
+//   패시브·특성은 회피치에 곱한다 (avoidMul): 고정 숫자면 몬스터 명중치가 레벨 따라 올라 레벨업할수록 덜 피해서
+//     그림자 몸놀림 ×2 (도적 같은 레벨 약 12% → 24%) · 닌자 그림자 ×1.2 (합쳐 Lv30 에 약 30%)
+export const avoidOf = (lv, s) => 5 + (lv - 1) + 0.25 * (s.dex - 1) + 0.5 * (s.luk - 1);
+export const monAcc = (lv) => (avoidOf(Math.max(1, lv), { dex: 1, luk: 1 }) / (4.5 * 0.05)) * sharp(lv); // 레벨마다 더 키움 (MON_SHARP)
+export const DODGE_MAX = 0.5; // 닌자 그림자까지 더해도 절반까지
+export const dodgeChance = (avoid, acc) => Math.min(DODGE_MAX, avoid / (4.5 * acc));
+export const hitChance = (acc, avoid) => (avoid > 0 ? Math.min(1, Math.max(HIT_MIN, acc / (1.84 * avoid) - 1)) : 1);
 // 능력치: 스텟 → 실제로 쓰는 값. Lv1(모두 1)이면 지금까지 쓰던 기본값 그대로. 몬스터와 싸울 때만 쓰고, 학생끼리는 기본값
 // lv·job: 방어력 계산용 (없으면 Lv1 모험가) · sk: 배운 스킬 id 목록 (패시브 효과용)
 export function abilitiesOf(s, lv = 1, job = '', sk = [], j2 = '', arm = null) { // j2: 2차 직업 (화염술사 패시브처럼 속성 공격력을 더함) · arm: 입은 방어구 효과 (shared/armor.js armorBonus)
@@ -315,7 +340,8 @@ export function abilitiesOf(s, lv = 1, job = '', sk = [], j2 = '', arm = null) {
     hurt: mul('hurt'), // 몬스터에게 받는 피해 배수 (방어력에 더해 곱함)
     dmg: mul('dmg'), // 몬스터에게 주는 피해 배수
     move: mul('move') * (arm?.move ?? 1), // 걷고 달리는 빠르기 배수 (경주장·대결장에서는 쓰지 않음) · 방어구 신발
-    eva: add('eva') + (arm?.eva ?? 0), // 몬스터 공격을 피하는 확률 (도적 패시브 · 방어구)
+    avoid: (avoidOf(lv, s) + add('avoid') + (arm?.avoid ?? 0)) * mul('avoidMul'), // 회피치 (dodgeChance) · 방어구 avoid 는 더하기 · 패시브 avoidMul 은 곱하기
+    acc: accOf(lv, s, job) + add('acc') + (arm?.acc ?? 0), // 명중치 (hitChance) · 패시브 acc · 방어구 acc 는 명중치 더하기
     def: Math.round((defenseOf(lv, job) + (arm?.def ?? 0)) * 10) / 10, // 레벨 방어력 + 방어구
     // 속성마다 공격력 (무속성 빼고): 레벨·직업 몫 + 패시브 몫, ELEM_ATK_MAX 한도
     elemAtk: Object.fromEntries(Object.keys(ELEMENTS).filter((e) => e !== 'neutral')
@@ -429,6 +455,8 @@ export function monsterStats(kind, lv) {
     atk: Math.round(b.atk * (1 + G.atk * g)),
     def: Math.round((b.def + G.def * Math.max(0, g)) * 10) / 10,
     xp: Math.round(b.xp * (1 + G.xp * g)),
+    acc: monAcc(L), // 명중치·회피치도 레벨 따라 오른다 (dodgeChance · hitChance)
+    avoid: monAvoid(L, b.eva),
   };
 }
 // 쓰러뜨려 얻는 경험치: 나보다 5레벨 넘게 낮은 몬스터는 한 레벨마다 15%씩 덜 준다 (가장 적게 20%)
@@ -601,7 +629,7 @@ export const SKILLS = {
     desc: '치명타가 더 아파요' },
   manaWell: { name: '마나의 샘', icon: '⛲', type: 'passive', job: 'mage', lv: 25, mp: 1.25, effect: '최대 마나 +25%',
     desc: '최대 마나가 늘어요' },
-  shadowStep: { name: '그림자 몸놀림', icon: '🌫️', type: 'passive', job: 'thief', lv: 25, eva: 0.12, effect: '회피율 +12%',
+  shadowStep: { name: '그림자 몸놀림', icon: '🌫️', type: 'passive', job: 'thief', lv: 25, avoidMul: 2, effect: '회피치 +100%',
     desc: '몬스터 공격을 가끔 저절로 피해요' },
 };
 export const PASSIVE_LV = 15; // 첫 직업 패시브가 열리는 레벨
@@ -786,17 +814,17 @@ export const JOB2 = {
     ] },
   // 닌자 (도적 2차, docs/2차_전직_도적_설계.md): 표창을 들고 다니며 던진다. 표창은 허리의 단도와 한 세트 무기: 따로 세거나 채우지 않고 맞힐 때 무기 내구도만 닳는다
   //   range 표창이 날아가는 거리(m) · speed 빠르기(m/초) · throws 기본 공격 1~3타 (모두 표창을 쥔 오른손으로 한 장씩): power 세기 배수 · speed 날아가는 빠르기 배수
-  //   특성 그림자: 표창을 들면 회피율 +eva (모두 더해 evaMax 까지) · 이동 속도 move 배
+  //   특성 그림자: 표창을 들면 회피치 avoidMul 배 · 이동 속도 move 배
   ninja: { base: 'thief', name: '닌자', icon: '🥷', weapon: '나무 표창', kind: '표창', hold: '손에 쥔 표창', look: '날쌔게 뛰어다니며 멀리서 표창을 던지는 사람. 잘 피하는 대신 몸은 약함',
     tool: 'shuriken', toolName: '나무 표창', mult: 0.8, atk: 18, dura: 1000, ready: true, traitReady: true,
-    range: 11, speed: 22, eva: 0.15, evaMax: 0.5, move: 1.15,
+    range: 11, speed: 22, avoidMul: 1.2, move: 1.15,
     // 대시 공격 (달리다 공격): 허리 단도로 dash m 를 내달리며 지나온 길 폭 width m 의 몬스터를 power 배로 한 번 벤다 (몬스터를 뚫고 지나간다)
     dash: { power: 1.6, hits: 1, dash: 4, width: 0.8 },
     step: { dist: 4, time: 0.14, mp: 8 }, // 회피(Space, 달릴 때만): 구르기 대신 time 초 만에 dist m 를 순식간에 내달린다 (그동안은 구르기처럼 안 맞는다). 마나 mp 를 쓰고, 모자라면 그냥 구른다
     dive: { power: 1.5, hits: 1, dash: 3.6, width: 0.9, raise: 0.05, time: 0.15 }, // 트리플 점프 공격: raise 초 떠 있다가 time 초 만에 dash m 를 대각선으로 내려가며 벤다 (지나온 길 전체가 맞는다)
     // roll: 날아가는 표창 판이 기우는 각 (라디안, 손을 뿌린 길을 따라): 1타 옆으로 채기 → 눕혀서 · 2타 오른 귀 옆에서 왼쪽 아래로 → 비스듬히 · 3타 머리 위에서 내리꽂기 → 세워서 (바퀴처럼 앞으로 돈다)
     throws: [{ n: 1, power: 1, roll: 0 }, { n: 1, power: 1.1, roll: -0.8 }, { n: 1, power: 1.6, speed: 1.6, roll: Math.PI / 2 }], // 3타: 머리 위에서 더 빠르고 세게
-    trait: '그림자', traitDesc: '회피율 +15% · 이동 속도 +15%',
+    trait: '그림자', traitDesc: '회피치 +20% · 이동 속도 +15%',
     steps: [
       { by: 'nohit', n: 15, xp: 1500, what: '맞지 않기: 한 대도 안 맞고 숲·늪 몬스터 15마리 연달아 잡기', tip: '맞으면 처음부터예요. 구르기로 피하면 괜찮아요' },
       { by: 'kinds', kinds: ['gaeguri', 'waegari'], n: 35, xp: 2500, what: '높이 뛰는 놈 잡기: 개굴이(숲)·왜가리(늪) 35마리', tip: '숲 이끼 골짜기와 늪 버들 웅덩이에 있어요' },
@@ -1453,6 +1481,7 @@ export const VILLAGE_MOBS = VILLAGE_MONSTERS.flatMap((s) => s.mobs.map((m, k) =>
 // 포탈: 이 자리를 지나가면 to 번 포탈 앞(그 포탈이 바라보는 쪽 ARRIVE m)으로 순간이동
 // rot: 포탈이 바라보는 쪽 (나오는 사람이 걸어가는 쪽). 문 양쪽 기둥은 부딪힌다
 export const PORTAL = { reach: 0.7, arrive: 2.0, half: 0.85, pillar: 0.22 };
+const RAID_GATE_AT = { x: 64, z: 12 }; // 레이드 포탈: 들판 가운데에서 동쪽 x · 남쪽 z (m)
 const SWAMP_GATE_AT = { x: 72, z: 40 }; // 안개 늪 포탈: 들판 가운데에서 서쪽 x · 남쪽 z (m)
 export const PORTALS = [
   { name: '들판', x: 5.4, z: 8.4, rot: Math.atan2(PLAZA.x - 5.4, PLAZA.z - 8.4), to: 1 }, // 광장 남동쪽, 분수를 바라봄
@@ -1464,6 +1493,9 @@ export const PORTALS = [
   // 안개 늪 (shared/swamp.js): 들판 서쪽 가장자리. 잠금은 깊은 숲과 같다
   { name: '안개 늪', x: FIELD.x - SWAMP_GATE_AT.x, z: FIELD.z + SWAMP_GATE_AT.z, rot: Math.atan2(SWAMP_GATE_AT.x, -SWAMP_GATE_AT.z), to: 5, lock: 'forest' },
   { name: '들판', x: SWAMP_ENTRY.x, z: SWAMP_ENTRY.z, rot: -Math.PI / 2, to: 4 }, // 안개 늪 동쪽 가운데 입구, 늪 안쪽(서쪽)을 바라봄
+  // 레이드 (shared/raid.js): 들판 동쪽 가장자리, 들판 가운데를 바라봄. raid: 서버가 하루 1번 입장을 본다 (server/raid.js)
+  { name: '레이드', x: FIELD.x + RAID_GATE_AT.x, z: FIELD.z + RAID_GATE_AT.z, rot: Math.atan2(-RAID_GATE_AT.x, -RAID_GATE_AT.z), to: 7, raid: true },
+  { name: '들판', ...RAID_EXIT, to: 6 }, // 레이드 싸움터 남쪽 끝
 ];
 export const portalArrive = (p) => ({ x: p.x + Math.sin(p.rot) * PORTAL.arrive, z: p.z + Math.cos(p.rot) * PORTAL.arrive, rot: p.rot });
 const portalPillars = (p) => [-1, 1].map((k) => ({ x: p.x + Math.cos(p.rot) * PORTAL.half * k, z: p.z - Math.sin(p.rot) * PORTAL.half * k, r: PORTAL.pillar }));
@@ -1597,6 +1629,8 @@ WORLD.flowers.push(...FIELD_MAP.flowers);
 FIELD_MAP.colliders.push(...portalPillars(PORTALS[2])); // 깊은 숲 포탈 기둥 (뒤에 붙여 나무·바위 번호는 그대로)
 for (const c of portalPillars(PORTALS[3])) addForestCollider(c);
 FIELD_MAP.colliders.push(...portalPillars(PORTALS[4])); // 안개 늪 포탈 기둥
+FIELD_MAP.colliders.push(...portalPillars(PORTALS[6])); // 레이드 포탈 기둥
+RAID_PILLARS.push(...portalPillars(PORTALS[7]));
 for (const c of portalPillars(PORTALS[5])) addSwampCollider(c);
 for (const g of DG_ENTRY_GATES.filter((_, k) => DUNGEONS[k].gate.map === 'forest')) for (const c of portalPillars(g)) addForestCollider(c); // 숲 던전 포탈 기둥
 for (const g of DG_ENTRY_GATES.filter((_, k) => DUNGEONS[k].gate.map === 'swamp')) for (const c of portalPillars(g)) addSwampCollider(c); // 늪 던전 포탈 기둥
@@ -1800,6 +1834,7 @@ export function isBlocked(x, z, radius = PLAYER_RADIUS) {
   if (z < ROOMS_Z) return BUILT_HOOK.room ? BUILT_HOOK.room(x, z, radius) : true;
   if (inRace(x, z)) return raceBlocked(x, z, radius);
   if (inDungeon(x, z)) return dungeonBlocked(x, z, radius); // 들판 던전 (들판과 z 가 같아 들판보다 먼저 본다)
+  if (inRaid(x, z)) return raidBlocked(x, z, radius); // 레이드 싸움터 (들판과 z 가 같아 들판보다 먼저 본다)
   if (inSwamp(x, z)) return swampBlocked(x, z, radius) || forestGatherBlocked(x, z, radius); // 안개 늪 (들판과 z 가 같아 들판보다 먼저 본다)
   if (inForest(x, z)) return forestBlocked(x, z, radius) || forestGatherBlocked(x, z, radius) || !!forestSpringAt(x, z, -radius * 0.3); // 깊은 숲 (들판과 z 가 같아 들판보다 먼저 본다)
   if (inField(x, z)) return fieldBlocked(x, z, radius);

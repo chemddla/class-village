@@ -54,7 +54,7 @@ assert.equal(wood.move, 1.02);
 const swamp = armorBonus(['swampHelm', 'swampMail', 'swampShoes']);
 assert.ok(swamp.def >= 25 && swamp.def <= 30, `늪 세트 방어력 ${swamp.def}`);
 assert.ok(Math.abs(swamp.resist.water - 0.11) < 1e-9);
-assert.deepEqual(armorBonus([]), { def: 0, hp: 0, move: 1, eva: 0, resist: {}, set: '' });
+assert.deepEqual(armorBonus([]), { def: 0, hp: 0, move: 1, acc: 0, avoid: 0, resist: {}, set: '' });
 // 새로 만든 것을 저절로 입을까
 assert.ok(betterArmor([], 'woodHelm'));
 assert.ok(betterArmor(['woodHelm'], 'fieldHelm'));
@@ -67,7 +67,7 @@ assert.equal(Math.round((worn.def - base.def) * 10) / 10, swamp.def);
 assert.equal(worn.hpMax - base.hpMax, swamp.hp);
 assert.ok(worn.resist.water > base.resist.water && worn.resist.water <= RESIST_MAX);
 assert.ok(worn.move > base.move);
-assert.equal(worn.eva - base.eva, swamp.eva);
+assert.equal(worn.avoid - base.avoid, swamp.avoid);
 // 방어구 없이 부르면 예전과 같다
 assert.deepEqual(abilitiesOf(statsOf(10, 'warrior'), 10, 'warrior'), abilitiesOf(statsOf(10, 'warrior'), 10, 'warrior', [], '', armorBonus([])));
 

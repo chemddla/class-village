@@ -121,7 +121,7 @@ for (const m of PLAZA_BIRDS) for (let d = 0; d < 3000; d += 0.5) { const p = m.r
 console.log('world.check (마을 몬스터): ok');
 
 // 레벨: 경계에서 정확히 오르고, 남은 경험치가 다음 레벨 몫으로 넘어간다
-import { levelOf, afterDeath, statsOf, abilitiesOf, passiveId, passiveIds, defenseOf, defCut, DEF_HALF, MONSTERS, dmgRoll, DMG_SPREAD, shareXp } from './world.js';
+import { levelOf, afterDeath, statsOf, abilitiesOf, hitChance, monAvoid, HIT_MIN, dodgeChance, monAcc, DODGE_MAX, monsterStats, passiveId, passiveIds, defenseOf, defCut, DEF_HALF, MONSTERS, dmgRoll, DMG_SPREAD, shareXp } from './world.js';
 assert.deepEqual(levelOf(0), { lv: 1, xp: 0, need: 100 });
 assert.deepEqual(levelOf(99), { lv: 1, xp: 99, need: 100 });
 assert.deepEqual(levelOf(100), { lv: 2, xp: 0, need: 200 });
@@ -173,8 +173,27 @@ assert.equal(dmgRoll(DMG_SPREAD, () => 0), 1 - DMG_SPREAD); assert.equal(dmgRoll
   assert.ok(Math.abs(all(25, 'archer').critMult - ab(25, 'archer', []).critMult - 0.3) < 1e-9, '급소 저격: 치명타 피해 +0.3배');
   assert.ok(all(25, 'archer').critMult > 2, '치명타 피해 한도 2배 위로');
   assert.equal(all(25, 'mage').mpMax, Math.round(ab(25, 'mage', []).mpMax * 1.25), '마나의 샘: 최대 마나 +25%');
-  assert.equal(all(25, 'thief').eva, 0.12, '그림자 몸놀림: 회피 12%'); assert.equal(ab(25, 'thief', []).eva, 0);
+  assert.ok(Math.abs(all(25, 'thief').avoid / ab(25, 'thief', []).avoid - 2) < 1e-9, '그림자 몸놀림: 회피치 ×2');
   assert.equal(all(25, 'thief').move, 1.12);
+  assert.equal(abilitiesOf(statsOf(1), 1, '', [], '', { acc: 5 }).acc, 15, '방어구 명중치가 능력치로');
+  { // 메이플 명중: 같은 레벨 모험가는 회피 0.18 몬스터에게 77% · 궁수는 더 잘 맞힘 · 높은 몬스터에게는 덜 · 가장 낮아도 HIT_MIN
+    const mv = (lv, job) => abilitiesOf(statsOf(lv, job), lv, job).acc;
+    assert.ok(Math.abs(hitChance(mv(1, ''), monAvoid(1, 0.18)) - 0.77) < 1e-9);
+    assert.equal(hitChance(mv(20, ''), monAvoid(20, 0)), 1, '회피 0 이면 늘 맞힘');
+    assert.ok(hitChance(mv(40, 'mage'), monAvoid(40, 0.15)) < hitChance(mv(10, 'mage'), monAvoid(10, 0.15)), '높은 레벨은 같은 레벨끼리도 덜 맞힘 (MON_SHARP)');
+    assert.ok(mv(20, 'archer') > mv(20, 'warrior') && mv(20, 'warrior') > mv(20, ''));
+    assert.ok(hitChance(mv(20, ''), monAvoid(25, 0.1)) < hitChance(mv(20, ''), monAvoid(20, 0.1)));
+    assert.equal(hitChance(mv(1, ''), monAvoid(40, 0.2)), HIT_MIN);
+    assert.ok(mv(20, 'archer') > mv(20, 'mage') && mv(20, 'archer') > mv(20, 'warrior'), '마법사·전사는 지능·힘으로 명중치가 더 (궁수보다는 덜)');
+    assert.ok(Math.abs(hitChance(mv(9, ''), monAvoid(9, 0.1)) - 0.85) < 1e-9, 'Lv9 모험가는 예전처럼');
+    assert.equal(monsterStats('nalgae', 20).avoid, monAvoid(20, MONSTERS.nalgae.eva), '회피치·명중치는 실제 레벨로');
+    const av = (lv, job) => abilitiesOf(statsOf(lv, job), lv, job).avoid; // 회피: 같은 레벨 모험가 5% · 도적이 가장 잘 피함 · 높은 몬스터는 덜 · 한도
+    assert.ok(Math.abs(dodgeChance(av(1, ''), monAcc(1)) - 0.05) < 1e-9);
+    assert.ok(dodgeChance(av(30, 'thief'), monAcc(30)) < dodgeChance(av(10, 'thief'), monAcc(10)), '높은 레벨은 같은 레벨끼리도 덜 피함');
+    assert.ok(av(20, 'thief') > av(20, 'archer') && av(20, 'archer') > av(20, 'warrior'));
+    assert.ok(dodgeChance(av(20, 'thief'), monAcc(25)) < dodgeChance(av(20, 'thief'), monAcc(20)));
+    assert.equal(dodgeChance(av(40, 'thief'), monAcc(1)), DODGE_MAX);
+  }
   assert.equal(ab(15, 'warrior').hurt, 0.85); assert.equal(ab(15, 'mage').dmg, 1.12); assert.equal(ab(15, 'thief').move, 1.12);
   assert.ok(Math.abs(ab(15, 'archer').crit - ab(15, 'archer', []).crit - 0.12) < 1e-9, '매의 눈: 치명타 +12%p');
   assert.equal(ab(15, 'archer').hurt, 1); assert.equal(ab(15, 'warrior').move, 1);

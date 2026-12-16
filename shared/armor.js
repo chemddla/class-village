@@ -27,7 +27,7 @@ export const ARMOR_TIERS = {
   swamp: { name: '늪', color: '#4f9a9a', minLv: 34, set: { def: 4, hp: 30, resist: { water: 0.05, electric: 0.05 } } }, // Lv34: 바위 거북·찌릿 장어(Lv33~40)
 };
 
-// 방어구 하나: def 방어력 · hp 최대 체력 더하기 · move 걷는 빠르기 배수 · eva 회피 확률 더하기 · resist { 속성: 비율 } 내성 더하기
+// 방어구 하나: def 방어력 · hp 최대 체력 더하기 · move 걷는 빠르기 배수 · acc 명중치 더하기 · avoid 회피치 더하기 · resist { 속성: 비율 } 내성 더하기
 // cost 는 shared/ages.js MATS 묶음 (작업대 제작법과 같은 모양) · price 는 작업대에서 함께 내는 돈 (C)
 export const ARMORS = [
   // ── 나무 (Lv3, 마을·들판 입구 재료) ──
@@ -41,7 +41,7 @@ export const ARMORS = [
   // ── 곰 (Lv15, 들판 던전 애기곰: 털은 쉬움부터 · 발톱은 어려움부터) ──
   { id: 'bearHelm', tier: 'bear', slot: 'head', name: '곰털 투구', def: 3, resist: { ground: 0.05 }, price: 400, cost: { bearfur: 3, hardwood: 3, whisker: 4 } },
   { id: 'bearMail', tier: 'bear', slot: 'body', name: '곰털 갑옷', def: 7, hp: 35, price: 600, cost: { bearfur: 6, hardwood: 4, spring: 6, flint: 6 } },
-  { id: 'bearShoes', tier: 'bear', slot: 'feet', name: '곰발톱 장화', def: 3, move: 1.04, eva: 0.01, price: 500, cost: { bearclaw: 2, bearfur: 2, peachwood: 6 } },
+  { id: 'bearShoes', tier: 'bear', slot: 'feet', name: '곰발톱 장화', def: 3, move: 1.04, avoid: 5, price: 500, cost: { bearclaw: 2, bearfur: 2, peachwood: 6 } },
   // ── 숲 (Lv24, 숲·늪 어귀 재료: 다람쥐·버섯 지우개·소금쟁이·물풀이 Lv20~26 · 이끼 나무자·가물치 26~. 숲에 몇 마리 없는 고슴도치 가시는 조금만) ──
   { id: 'forestHelm', tier: 'forest', slot: 'head', name: '고슴도치 가시 투구', def: 4, resist: { grass: 0.06 }, price: 900, cost: { foak: 6, squirrel: 5, spore: 3, quill: 2 } },
   { id: 'forestMail', tier: 'forest', slot: 'body', name: '이끼 덩굴 갑옷', def: 9, hp: 55, price: 1300, cost: { foak: 10, mossstone: 6, moss: 4, glue: 4 } },
@@ -49,7 +49,7 @@ export const ARMORS = [
   // ── 늪 (Lv34, 늪 깊은 곳 안개 수렁 재료: 찌릿 장어 Lv33~40 · 바위 거북 34~40 · 테이프 거미 36~40(몇 마리 없어 조금만)) ──
   { id: 'swampHelm', tier: 'swamp', slot: 'head', name: '거북 등딱지 투구', def: 6, resist: { water: 0.06, electric: 0.06 }, price: 1500, cost: { willow: 6, shellstone: 6, turtleshell: 3, tape: 2 } },
   { id: 'swampMail', tier: 'swamp', slot: 'body', name: '거북 등딱지 갑옷', def: 12, hp: 70, price: 2200, cost: { willow: 10, shellstone: 8, turtleshell: 5, eelskin: 4 } },
-  { id: 'swampShoes', tier: 'swamp', slot: 'feet', name: '장어 가죽 장화', def: 6, move: 1.05, eva: 0.02, price: 1800, cost: { fir: 6, eelskin: 5, tape: 2 } },
+  { id: 'swampShoes', tier: 'swamp', slot: 'feet', name: '장어 가죽 장화', def: 6, move: 1.05, avoid: 16, price: 1800, cost: { fir: 6, eelskin: 5, tape: 2 } },
 ];
 export const ARMOR_BY_ID = Object.fromEntries(ARMORS.map((a) => [a.id, a]));
 
@@ -79,12 +79,13 @@ export function setTier(worn) {
 export const armorEnh = (a, n = 0) => ({ def: Math.round(Math.max(0.5, (a.def ?? 0) * 0.1) * n * 10) / 10, hp: a.hp ? Math.ceil(a.hp * 0.05) * n : 0 });
 // 입은 방어구 효과를 모두 합친다 (shared/world.js abilitiesOf 의 arm 으로 넘긴다) · en: { 방어구 id: 강화 수치 } (shared/forge.js enhOf)
 export function armorBonus(worn = [], en = {}) {
-  const b = { def: 0, hp: 0, move: 1, eva: 0, resist: {}, set: setTier(worn) };
+  const b = { def: 0, hp: 0, move: 1, acc: 0, avoid: 0, resist: {}, set: setTier(worn) };
   const addOne = (a) => {
     b.def += a.def ?? 0;
     b.hp += a.hp ?? 0;
     b.move *= a.move ?? 1;
-    b.eva += a.eva ?? 0;
+    b.acc += a.acc ?? 0;
+    b.avoid += a.avoid ?? 0;
     for (const [e, v] of Object.entries(a.resist ?? {})) b.resist[e] = (b.resist[e] ?? 0) + v;
   };
   for (const id of worn) if (ARMOR_BY_ID[id]) { addOne(ARMOR_BY_ID[id]); if (en[id]) addOne(armorEnh(ARMOR_BY_ID[id], en[id])); }
@@ -107,7 +108,8 @@ export function armorText(a) {
     a.def && `방어력 +${a.def}`,
     a.hp && `최대 체력 +${a.hp}`,
     a.move && a.move !== 1 && `빠르기 +${Math.round((a.move - 1) * 100)}%`,
-    a.eva && `회피 +${Math.round(a.eva * 100)}%`,
+    a.acc && `명중치 +${a.acc}`,
+    a.avoid && `회피치 +${a.avoid}`,
     ...Object.entries(a.resist ?? {}).map(([e, v]) => `${el[e] ?? e} 내성 +${Math.round(v * 100)}%`),
   ].filter(Boolean).join(' · ');
 }

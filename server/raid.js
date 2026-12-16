@@ -1,0 +1,199 @@
+// 레이드 (서버, docs/레이드_설계.md): 이번 주 공유 체력 · 하루 1번 입장 · 서버가 직접 움직이는 거대 보스
+// 보스는 학생 화면이 맡지 않는다 (monSync 아님): 서버가 0.1초마다 노릴 학생·걷기·패턴을 정하고 레이드 안 학생에게만 보낸다
+// 학생이 보스를 때리면 늘 하던 대로 monHit (id RAID_ID) → index.js 가 hit() 에 넘겨 체력을 깎는다. 보스에게 맞았는지는 화면이 스스로 본다 (raidHits)
+//
+// 화면 → 서버  'portal' 레이드 포탈 (index.js 가 enter() 를 먼저 묻는다)
+// 서버 → 화면  'raid' [x cm, z cm, 방향 ×1000, 체력, 최대 체력, 싸우는 사람 수] 0.2초마다 레이드 안에
+//              'raidAct' [패턴 번호, x cm, z cm, 방향 ×1000, 지난 ms] 패턴 시작 (들어온 학생에게는 하던 패턴을 지난 만큼 빼고)
+//              'raidIn' [보스, 남은 ms] 들어옴 · 'raidEnd' [준 피해, 까닭] 한 번 입장이 끝남 · 'raidKill' 마지막 일격 학생 이름
+import { fromCm, toCm, portalArrive, PORTALS } from '../shared/world.js';
+import { dailyDay } from '../shared/daily.js';
+import {
+  RAID, RAID_ID, RAID_TIME, RAID_DPS_MAX, RAID_PATTERNS, RAID_PATTERN_KEYS, RAID_BOSSES, RAID_BOSS_NOW,
+  inRaid, raidWeek, raidMaxHp, raidClamp,
+} from '../shared/raid.js';
+import * as classes from './classes.js';
+
+const TICK = 100; // 보스 움직임 (ms)
+const SEND = 200; // 자리 보내기 (ms)
+const PICK_AGAIN = 8; // 노리는 학생을 이만큼(초)마다 다시 고른다
+const REST = [0.6, 1.4]; // 패턴 사이 쉬는 초 (사이에서 무작위)
+const KILL_STAY = 6000; // 보스가 쓰러진 뒤 레이드에 머무는 시간 (ms): 쓰러지는 모습을 보고 나간다
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+export function setupRaid(room) {
+  const code = room.classCode || '_guest';
+  const players = room.state.players;
+  const inside = new Map(); // sid → { id: 저장 열쇠, until: 끝나는 시각, dmg: 이번에 준 피해, win: [초당 피해 세기 시각, 피해] }
+  const boss = { x: RAID.x, z: RAID.z - 20, rot: 0, act: null, actT: 0, foe: null, pickT: 0, rest: 2, cool: {} };
+  let S = classes.loadRaid(code);
+  const save = () => classes.storeRaid(code, S);
+  const B = () => RAID_BOSSES[S.boss] ?? RAID_BOSSES[RAID_BOSS_NOW];
+  const students = () => (room.classCode ? classes.publicRoster(code)?.students.length ?? 0 : 0);
+  // 주가 바뀌면 새 보스 (지난 주 것은 버린다: 보상은 4단계)
+  function week() {
+    const w = raidWeek();
+    if (S?.week === w) return;
+    const mult = S?.mult ?? 1;
+    S = { week: w, boss: RAID_BOSS_NOW, mult, max: raidMaxHp(RAID_BOSS_NOW, students(), mult), hp: 0, killedAt: 0, killer: '', contrib: {}, entered: {}, live: {} };
+    S.hp = S.max;
+    Object.assign(boss, { x: RAID.x, z: RAID.z - 20, rot: 0, act: null, foe: null, rest: 2, cool: {} });
+    save();
+  }
+  week();
+  const clientOf = (sid) => room.clients.find((c) => c.sessionId === sid);
+  const idOf = (sid) => room.who.get(sid)?.id ?? null;
+  const tellIn = (type, msg) => { for (const sid of inside.keys()) clientOf(sid)?.send(type, msg); };
+  const actMsg = () => [RAID_PATTERN_KEYS.indexOf(boss.act.k), toCm(boss.act.x), toCm(boss.act.z), Math.round(boss.act.rot * 1000), Math.round(boss.actT * 1000)];
+
+  // 레이드 포탈에 들어섬: 하루 1번 (들어가는 순간 씀). 들어가도 되면 true
+  function enter(client, p) {
+    week();
+    const id = idOf(client.sessionId);
+    if (!id) return false;
+    if (S.killedAt) { client.send('dgMsg', `이번 주 ${B().name}는 이미 쓰러졌어요! 다음 월요일에 새 보스가 나와요`); return false; }
+    if (S.entered[id] === dailyDay()) { client.send('dgMsg', '레이드는 하루에 한 번만 들어갈 수 있어요. 내일 또 와요!'); return false; }
+    S.entered[id] = dailyDay();
+    join(client.sessionId, id, Date.now() + RAID_TIME * 1000);
+    return true;
+  }
+  // 레이드 안에 넣기: 들어올 때 · 서버가 다시 켜지거나 접속이 끊겼다 돌아왔을 때 (S.live 에 적어 둔 끝나는 시각까지)
+  function join(sid, id, until) {
+    (S.live ??= {})[id] = until;
+    save();
+    inside.set(sid, { id, until, dmg: 0, win: [0, 0] });
+    if (inside.size === 1) boss.rest = 2.5; // 아무도 없던 레이드: 들어온 학생이 숨 돌릴 틈
+    clientOf(sid)?.send('raidIn', [S.boss, until - Date.now()]);
+    if (boss.act) clientOf(sid)?.send('raidAct', actMsg());
+  }
+  // 한 번 입장이 끝남 (나가는 포탈 · 쓰러짐 · 시간 다 됨 · 접속 끊김)
+  function end(sid, why) {
+    const r = inside.get(sid);
+    if (!r) return;
+    inside.delete(sid);
+    if (why !== 'gone') { delete S.live?.[r.id]; save(); } // 접속이 끊긴 것은 돌아오면 이어 싸운다
+    clientOf(sid)?.send('raidEnd', [Math.round(r.dmg), why]);
+    if (boss.foe === sid) boss.foe = null;
+  }
+  function warpOut(sid) {
+    const p = players.get(sid);
+    const c = clientOf(sid);
+    if (!p || !c) return;
+    const to = portalArrive(PORTALS.find((g) => g.raid)); // 들판 레이드 포탈 앞
+    room.stopFishing(sid);
+    p.x = toCm(to.x);
+    p.z = toCm(to.z);
+    room.last.set(sid, { x: to.x, z: to.z, t: Date.now() });
+    c.send('fix', [p.x, p.z]);
+  }
+
+  // 학생이 보스를 때림 (index.js monHit): 레이드 안 학생 것만, 한 사람 초당 RAID_DPS_MAX 까지. 받아들였으면 true (다른 화면에 피해 숫자를 전함)
+  function hit(sid, dmg) {
+    const r = inside.get(sid);
+    if (!r || !(dmg > 0) || S.killedAt || S.hp <= 0) return false;
+    const now = Date.now();
+    if (now - r.win[0] >= 1000) r.win = [now, 0];
+    const d = Math.min(dmg, RAID_DPS_MAX - r.win[1], S.hp);
+    if (!(d > 0)) return false;
+    r.win[1] += d;
+    r.dmg += d;
+    S.hp -= d;
+    const c = (S.contrib[r.id] ??= { name: players.get(sid)?.name ?? '', dmg: 0 });
+    c.dmg += d;
+    if (S.hp <= 0) {
+      S.hp = 0;
+      S.killedAt = now;
+      S.killer = players.get(sid)?.name ?? '';
+      boss.act = null;
+      tellIn('raidKill', S.killer);
+      send();
+    }
+    save();
+    return true;
+  }
+
+  // ── 보스 움직임 ──
+  // 노릴 학생: 지금 노리는 학생이 아직 안에 있으면 그대로, PICK_AGAIN 초마다 가까운 학생 쪽으로 (가끔은 아무나)
+  function pickFoe(people) {
+    boss.pickT -= TICK / 1000;
+    if (boss.foe && people.has(boss.foe) && boss.pickT > 0) return people.get(boss.foe);
+    boss.pickT = PICK_AGAIN;
+    const list = [...people.entries()];
+    let best = list[0];
+    if (Math.random() < 0.3) best = list[Math.floor(Math.random() * list.length)];
+    else for (const e of list) if (Math.hypot(e[1].x - boss.x, e[1].z - boss.z) < Math.hypot(best[1].x - boss.x, best[1].z - boss.z)) best = e;
+    boss.foe = best[0];
+    return best[1];
+  }
+  function startAct(k, foe) {
+    const P = RAID_PATTERNS[k];
+    const rot = Math.atan2(foe.x - boss.x, foe.z - boss.z);
+    boss.rot = rot;
+    let x = boss.x, z = boss.z;
+    if (P.at === 'foe') { // 노린 학생 자리 (보스에게서 reach 안, 싸움터 안)
+      const d = Math.min(P.reach, Math.hypot(foe.x - boss.x, foe.z - boss.z));
+      ({ x, z } = raidClamp(boss.x + Math.sin(rot) * d, boss.z + Math.cos(rot) * d, P.r * 0.3));
+    }
+    boss.act = { k, x, z, rot, runFrom: null };
+    boss.actT = 0;
+    boss.cool[k] = P.cool;
+    tellIn('raidAct', actMsg());
+  }
+  function step(dt, people) {
+    const BS = B();
+    for (const k in boss.cool) boss.cool[k] -= dt;
+    if (boss.act) {
+      const P = RAID_PATTERNS[boss.act.k];
+      boss.actT += dt;
+      if (P.run && boss.actT > P.warn) { // 돌진: 예고가 다 차면 직선을 따라 달린다 (몸이 싸움터 밖으로 나가지 않게)
+        const a = boss.act;
+        a.runFrom ??= { x: boss.x, z: boss.z };
+        const k = Math.min(1, (boss.actT - P.warn) / P.run);
+        Object.assign(boss, raidClamp(a.runFrom.x + Math.sin(a.rot) * P.len * k, a.runFrom.z + Math.cos(a.rot) * P.len * k, BS.body));
+      }
+      if (boss.actT >= P.end) { boss.act = null; boss.rest = REST[0] + Math.random() * (REST[1] - REST[0]); }
+      return;
+    }
+    if (!people.size) return; // 아무도 없으면 쉰다
+    const foe = pickFoe(people);
+    const want = Math.atan2(foe.x - boss.x, foe.z - boss.z);
+    const turn = wrap(want - boss.rot);
+    boss.rot = wrap(boss.rot + Math.sign(turn) * Math.min(Math.abs(turn), BS.turn * dt));
+    const d = Math.hypot(foe.x - boss.x, foe.z - boss.z);
+    boss.rest -= dt;
+    if (boss.rest <= 0 && Math.abs(turn) < 0.6) {
+      const ok = BS.patterns.filter((k) => (boss.cool[k] ?? 0) <= 0 && d <= RAID_PATTERNS[k].range && d >= (RAID_PATTERNS[k].min ?? 0));
+      if (ok.length) { startAct(ok[Math.floor(Math.random() * ok.length)], foe); return; }
+    }
+    if (d > BS.body + 2.5) Object.assign(boss, raidClamp(boss.x + Math.sin(boss.rot) * BS.speed * dt, boss.z + Math.cos(boss.rot) * BS.speed * dt, BS.body));
+  }
+  const send = () => tellIn('raid', [toCm(boss.x), toCm(boss.z), Math.round(boss.rot * 1000), Math.round(S.hp), S.max, inside.size]);
+
+  let sentAt = 0;
+  room.clock.setInterval(() => {
+    week();
+    const now = Date.now();
+    const people = new Map(); // 레이드 안에 서 있는 학생 → 자리
+    for (const [sid, p] of players) {
+      const x = fromCm(p.x), z = fromCm(p.z);
+      if (!inRaid(x, z)) continue;
+      if (!inside.has(sid)) { // 서버가 다시 켜졌거나 다시 접속함: 끝나는 시각 전이면 이어 싸우고, 아니면 들판으로
+        const id = idOf(sid);
+        if (id && S.live?.[id] > now && !S.killedAt) join(sid, id, S.live[id]);
+        else { warpOut(sid); continue; }
+      }
+      people.set(sid, { x, z });
+    }
+    for (const [sid, r] of inside) {
+      if (!players.has(sid)) end(sid, 'gone');
+      else if (!people.has(sid)) end(sid, 'out'); // 나가는 포탈 · 쓰러져 마을로
+      else if (now >= r.until || (S.killedAt && now - S.killedAt > KILL_STAY)) { end(sid, S.killedAt ? 'kill' : 'time'); warpOut(sid); }
+    }
+    if (!S.killedAt) step(TICK / 1000, people);
+    if (now - sentAt >= SEND && inside.size) { sentAt = now; send(); }
+  }, TICK);
+
+  // 시험 명령 /raid (테스트 서버): 오늘 들어간 기록을 지워 다시 들어가게
+  const again = (sid) => { delete S.entered[idOf(sid)]; save(); };
+  return { enter, hit, again };
+}
