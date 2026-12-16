@@ -3864,6 +3864,37 @@ function toggleDailyPanel() {
   renderDaily();
 }
 $id('daily-btn').addEventListener('click', toggleDailyPanel);
+// 이벤트 레이드 (2026-12-17): 들어가는 포탈 없이 오른쪽 ⚔️ 레이드 단추 → 창(보스 체력 · 오늘 입장 · 참여 인원) → 참가 (서버 'raidGo')
+// 레이드 안에서는 ESC 로 같은 자리에 나가기 메뉴 (서버 'raidOut', 마을 광장으로)
+const raidPop = $id('raid-pop');
+function showRaidPop([boss, hp, max, mine, joined, now]) {
+  const B = RAID_BOSSES[boss] ?? RAID_BOSSES[RAID_BOSS_NOW];
+  const pct = max > 0 ? Math.max(0, Math.min(100, (hp / max) * 100)) : 0;
+  const why = hp <= 0 ? '이번 주 보스는 쓰러졌어요' : mine ? '오늘은 이미 들어갔어요' : onRaid ? '레이드 안에 있어요' : '';
+  raidPop.classList.remove('center');
+  raidPop.innerHTML = `<h3>${B.by ? `${B.by}의 ` : ''}${B.name}</h3><p class="raid-sub">이번 주 이벤트 레이드 · 반 친구 모두가 함께 체력을 깎아요</p>`
+    + `<div class="raid-hp"><i style="width:${pct}%"></i><b>${hp.toLocaleString()} / ${max.toLocaleString()}</b></div>`
+    + `<dl><dt>오늘 입장</dt><dd>${mine} / 1</dd><dt>참여 인원</dt><dd>${joined}명${now ? ` (지금 싸우는 중 ${now}명)` : ''}</dd></dl>`
+    + `<div class="pop-btns"><button type="button" class="sub" data-raid-close>닫기</button><button type="button" data-raid-go${why ? ' disabled' : ''}>${why || '참가'}</button></div>`;
+  raidPop.classList.remove('hidden');
+  raidPop.querySelector('[data-raid-close]').onclick = () => raidPop.classList.add('hidden');
+  raidPop.querySelector('[data-raid-go]').onclick = () => { raidPop.classList.add('hidden'); room?.send('raidGo'); };
+}
+$id('raid-btn').addEventListener('click', () => {
+  if (onRaid) { toggleRaidMenu(); return; }
+  if (!raidPop.classList.contains('hidden')) { raidPop.classList.add('hidden'); return; }
+  room?.send('raidInfo');
+});
+function toggleRaidMenu() {
+  if (!raidPop.classList.contains('hidden')) { raidPop.classList.add('hidden'); return; }
+  const B = RAID_BOSSES[raidBossKey] ?? RAID_BOSSES[RAID_BOSS_NOW];
+  raidPop.classList.add('center');
+  raidPop.innerHTML = `<h3>${B.by ? `${B.by}의 ` : ''}${B.name} 레이드</h3><p class="raid-sub">나가면 오늘은 다시 들어올 수 없어요. 그동안 준 피해는 그대로 남아요</p>`
+    + '<div class="pop-btns"><button type="button" class="sub" data-raid-close>계속 싸우기</button><button type="button" data-raid-out>레이드 나가기</button></div>';
+  raidPop.classList.remove('hidden');
+  raidPop.querySelector('[data-raid-close]').onclick = () => raidPop.classList.add('hidden');
+  raidPop.querySelector('[data-raid-out]').onclick = () => { raidPop.classList.add('hidden'); room?.send('raidOut'); };
+}
 function renderDaily() {
   const left = myDaily ? myDaily.q.filter((d) => !d.ok).length : 0;
   const badge = $id('daily-badge');
@@ -5173,6 +5204,7 @@ addEventListener('keydown', (e) => {
     for (const p of panels) p.classList.add('hidden'); if (local.sitting?.chair !== undefined) standUp(); if (local.fitting) endFitting(); else if (clothOpen) openCloth(null); closeBuild(); tossBox?.classList.add('hidden');
     if (onDungeon && !anyOpen && !(e.target instanceof HTMLInputElement)) dungeon.toggleMenu(); // 던전: 열린 창이 없으면 던전 메뉴 (던전 나가기)
     else if (onRace && !anyOpen && !(e.target instanceof HTMLInputElement)) race.toggleMenu(); // 경주장: 방 나가기 메뉴
+    else if (onRaid && !anyOpen && !(e.target instanceof HTMLInputElement)) toggleRaidMenu(); // 레이드: 언제든 나가기 메뉴
   }
 });
 // 가방 칸을 게임 화면(땅)으로 끌어다 놓으면 하나를 발 옆에 버린다. 다른 친구도 주울 수 있고 3분 뒤 사라진다 (도구·화살은 못 버림)
@@ -6622,6 +6654,7 @@ function attach(r) {
   r.onMessage('dgAsk', ([sid, name, d, kind]) => dungeon.ask(sid, name, d, kind)); // 파티원이 숲길에 들어감: 함께 갈까요?
   r.onMessage('dgMsg', (text) => toast(text));
   // 레이드 (server/raid.js): 보스 자리·체력은 서버 것 그대로, 패턴은 받는 순간 튼다
+  r.onMessage('raidInfo', (msg) => showRaidPop(msg));
   r.onMessage('raidIn', ([boss, ms]) => { raidBossKey = RAID_BOSSES[boss] ? boss : RAID_BOSS_NOW; raidUntil = performance.now() + ms; });
   r.onMessage('raid', ([x, z, rt, hp, max, n]) => { raidMonsters[0]?.setState(fromCm(x), fromCm(z), rt / 1000, hp, max); if (onRaid) raidHudSet(hp, max, n); });
   r.onMessage('raidAct', ([k, x, z, rt, ms]) => raidMonsters[0]?.act(RAID_PATTERN_KEYS[k], fromCm(x), fromCm(z), rt / 1000, ms));
@@ -6940,18 +6973,21 @@ function attach(r) {
       me.setPose(nx, nz, inRace(nx, nz) ? 0 : me.targetRot);
       camTarget.set(nx, 0, nz);
       if (inRace(nx, nz) !== inRace(me.x, me.z)) toast(inRace(nx, nz) ? '장애물 달리기 대기실에 왔어요!' : '마을 광장으로 돌아왔어요!');
+    } else if (raidWarp) { // 레이드 참가 (마을·들판·숲·늪 어디서든) · 나가기 (마을 광장으로)
+      if (local.fishing) stopFishing();
+      const into = inRaid(nx, nz);
+      me.setPose(nx, nz, into ? RAID_EXIT.rot : PORTALS[0].rot);
+      camTarget.set(nx, 0, nz);
+      showMap(inField(nx, nz));
+      raidPop.classList.add('hidden');
+      if (into) toast('레이드에 왔어요! 바닥에 빨간 예고가 차오르면 피해요. 반 친구들과 함께 보스 체력을 깎아요 (ESC: 나가기)', 4000);
+      else if (!local.revive) toast('마을 광장으로 돌아왔어요!');
     } else if (forestWarp && !warp) {
       if (local.fishing) stopFishing();
       const into = inForest(nx, nz);
       me.setPose(nx, nz, (into ? FOREST_GATE : PORTALS[FOREST_GATE.to]).rot);
       camTarget.set(nx, 0, nz);
       if (!local.revive) toast(into ? '깊은 숲에 왔어요! 흙길을 벗어나면 지도가 안 보여요. 안쪽일수록 어둡고 몬스터가 세요' : '들판에 왔어요!');
-    } else if (raidWarp && !warp) {
-      if (local.fishing) stopFishing();
-      const into = inRaid(nx, nz);
-      me.setPose(nx, nz, (into ? RAID_EXIT : PORTALS.find((p) => p.raid)).rot);
-      camTarget.set(nx, 0, nz);
-      if (into) toast('레이드에 왔어요! 바닥에 빨간 예고가 차오르면 피해요. 반 친구들과 함께 보스 체력을 깎아요', 4000);
     } else if (swampWarp && !warp) {
       if (local.fishing) stopFishing();
       const into = inSwamp(nx, nz);
@@ -7083,7 +7119,7 @@ function showKeyLabels() {
 showKeyLabels();
 onBindsChange(showKeyLabels);
 // 알림·튜토리얼 카드·창·행동 단추 글 속 단축키 (채팅·키 설정 창·조작키 목록은 빼고)
-watchKeyText(['toast', 'actions', 'tutorial', 'inv-panel', 'dex-panel', 'build-panel', 'shop-panel', 'info-panel', 'skill-panel', 'quest-panel', 'daily-pop', 'daily-panel', 'equip-panel', 'party-panel', 'look-panel', 'salon-panel', 'cloth-panel'].map($id));
+watchKeyText(['toast', 'actions', 'tutorial', 'inv-panel', 'dex-panel', 'build-panel', 'shop-panel', 'info-panel', 'skill-panel', 'quest-panel', 'daily-pop', 'daily-panel', 'raid-pop', 'equip-panel', 'party-panel', 'look-panel', 'salon-panel', 'cloth-panel'].map($id));
 
 function enterGame() {
   ui.join.classList.add('hidden');

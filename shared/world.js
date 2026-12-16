@@ -1480,7 +1480,6 @@ export const VILLAGE_MOBS = VILLAGE_MONSTERS.flatMap((s) => s.mobs.map((m, k) =>
 // 포탈: 이 자리를 지나가면 to 번 포탈 앞(그 포탈이 바라보는 쪽 ARRIVE m)으로 순간이동
 // rot: 포탈이 바라보는 쪽 (나오는 사람이 걸어가는 쪽). 문 양쪽 기둥은 부딪힌다
 export const PORTAL = { reach: 0.7, arrive: 2.0, half: 0.85, pillar: 0.22 };
-const RAID_GATE_AT = { x: 64, z: 12 }; // 레이드 포탈: 들판 가운데에서 동쪽 x · 남쪽 z (m)
 const SWAMP_GATE_AT = { x: 72, z: 40 }; // 안개 늪 포탈: 들판 가운데에서 서쪽 x · 남쪽 z (m)
 export const PORTALS = [
   { name: '들판', x: 5.4, z: 8.4, rot: Math.atan2(PLAZA.x - 5.4, PLAZA.z - 8.4), to: 1 }, // 광장 남동쪽, 분수를 바라봄
@@ -1492,9 +1491,8 @@ export const PORTALS = [
   // 안개 늪 (shared/swamp.js): 들판 서쪽 가장자리. 잠금은 깊은 숲과 같다
   { name: '안개 늪', x: FIELD.x - SWAMP_GATE_AT.x, z: FIELD.z + SWAMP_GATE_AT.z, rot: Math.atan2(SWAMP_GATE_AT.x, -SWAMP_GATE_AT.z), to: 5, lock: 'forest' },
   { name: '들판', x: SWAMP_ENTRY.x, z: SWAMP_ENTRY.z, rot: -Math.PI / 2, to: 4 }, // 안개 늪 동쪽 가운데 입구, 늪 안쪽(서쪽)을 바라봄
-  // 레이드 (shared/raid.js): 들판 동쪽 가장자리, 들판 가운데를 바라봄. raid: 서버가 하루 1번 입장을 본다 (server/raid.js)
-  { name: '레이드', x: FIELD.x + RAID_GATE_AT.x, z: FIELD.z + RAID_GATE_AT.z, rot: Math.atan2(-RAID_GATE_AT.x, -RAID_GATE_AT.z), to: 7, raid: true },
-  { name: '들판', ...RAID_EXIT, to: 6 }, // 레이드 싸움터 남쪽 끝
+  // 레이드 (shared/raid.js): 들어가는 포탈은 없다 (오른쪽 ⚔️ 레이드 단추 → 서버 'raidGo'). 싸움터 남쪽 끝의 나가는 포탈은 마을 광장으로 (ESC 메뉴로도 나간다)
+  { name: '마을', ...RAID_EXIT, to: 0, raidOut: true },
 ];
 export const portalArrive = (p) => ({ x: p.x + Math.sin(p.rot) * PORTAL.arrive, z: p.z + Math.cos(p.rot) * PORTAL.arrive, rot: p.rot });
 const portalPillars = (p) => [-1, 1].map((k) => ({ x: p.x + Math.cos(p.rot) * PORTAL.half * k, z: p.z - Math.sin(p.rot) * PORTAL.half * k, r: PORTAL.pillar }));
@@ -1628,8 +1626,7 @@ WORLD.flowers.push(...FIELD_MAP.flowers);
 FIELD_MAP.colliders.push(...portalPillars(PORTALS[2])); // 깊은 숲 포탈 기둥 (뒤에 붙여 나무·바위 번호는 그대로)
 for (const c of portalPillars(PORTALS[3])) addForestCollider(c);
 FIELD_MAP.colliders.push(...portalPillars(PORTALS[4])); // 안개 늪 포탈 기둥
-FIELD_MAP.colliders.push(...portalPillars(PORTALS[6])); // 레이드 포탈 기둥
-RAID_PILLARS.push(...portalPillars(PORTALS[7]));
+RAID_PILLARS.push(...portalPillars(PORTALS.find((p) => p.raidOut))); // 레이드 나가는 포탈 기둥 (들판에는 레이드 포탈이 없다)
 for (const c of portalPillars(PORTALS[5])) addSwampCollider(c);
 for (const g of DG_ENTRY_GATES.filter((_, k) => DUNGEONS[k].gate.map === 'forest')) for (const c of portalPillars(g)) addForestCollider(c); // 숲 던전 포탈 기둥
 for (const g of DG_ENTRY_GATES.filter((_, k) => DUNGEONS[k].gate.map === 'swamp')) for (const c of portalPillars(g)) addSwampCollider(c); // 늪 던전 포탈 기둥

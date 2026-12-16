@@ -54,16 +54,22 @@ const a2 = join('a2', 'n:가');
 room.tick();
 assert.equal(got('a2', 'raidIn').length, 1, '남은 시간으로 다시 들어옴');
 assert.ok(got('a2', 'raidIn')[0][2][1] < 5 * 60 * 1000);
-// 나가는 포탈로 나감 → 같은 날 다시는 못 들어감
-players.get('a2').x = toCm(PORTALS.find((g) => g.raid).x);
-room.tick();
+// ESC 메뉴로 나감 → 마을 광장으로 · 같은 날 다시는 못 들어감
+raid.out(a2);
 assert.equal(got('a2', 'raidEnd').at(-1)[2][1], 'out');
-assert.ok(!raid.enter(a2, players.get('a2')));
+assert.ok(Math.abs(players.get('a2').x - toCm(PORTALS[0].x)) < 500, '마을 광장으로');
+assert.ok(!raid.go(a2, players.get('a2')));
 assert.match(got('a2', 'dgMsg').at(-1)[2], /하루에 한 번/);
+raid.info(a2);
+assert.deepEqual(got('a2', 'raidInfo').at(-1)[2].slice(3), [1, 1, 0], '오늘 들어감 · 참여 1명 · 지금 0명');
 
-// 다른 학생이 끝까지 깎으면 처치: 마지막 일격 · 그 주에는 못 들어감 · 잠시 뒤 들판으로
+// 다른 학생이 끝까지 깎으면 처치: 마지막 일격 · 그 주에는 못 들어감 · 잠시 뒤 마을로
+// 참가 단추: 레이드 밖 어디서든 나가는 포탈 앞 (레이드 안)으로 옮긴다
 const b = join('b', 'n:나');
-assert.ok(raid.enter(b, players.get('b')));
+players.get('b').x = toCm(0); players.get('b').z = toCm(0);
+assert.ok(raid.go(b, players.get('b')));
+assert.equal(players.get('b').z, toCm(RAID.z + RAID.r - 8), '레이드 안으로 (들판 남쪽 안쪽)');
+assert.ok(!raid.go(b, players.get('b')), '이미 안에 있음');
 while (got('b', 'raidKill').length === 0) { now += 1000; raid.hit('b', RAID_DPS_MAX); }
 assert.equal(got('b', 'raidKill')[0][2], 'n:나');
 assert.ok(!raid.hit('b', 10), '쓰러진 뒤에는 안 깎임');

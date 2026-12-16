@@ -456,6 +456,29 @@ export function createRaidBoss(scene, { boss = RAID_BOSS_NOW, onAttack, onPush }
 
   // 자세: t 는 패턴이 시작된 뒤 초. 관절만 돌린다
   const HIP_Y = 3.0;
+  // 땅에 묻히지 않게: 부위마다 꼭짓점을 몇 개씩 골라 두고, 자세를 잡은 뒤 가장 낮은 점이 땅(0) 밑이면 그만큼 엉덩이째 들어 올린다
+  // (웅크리기·발구르기·쓰러지기처럼 엉덩이를 내리는 동작이 발·머리를 땅에 박지 않는다. 걷다 뜨는 것은 그대로 둔다)
+  const groundPts = [];
+  root.updateMatrixWorld(true);
+  root.traverse((o) => {
+    if (!o.isMesh || o.material?.side === THREE.BackSide) return; // 외곽선 껍질은 빼고
+    const pos = o.geometry.attributes.position, step = Math.max(1, Math.floor(pos.count / 24));
+    const pts = [];
+    for (let i = 0; i < pos.count; i += step) pts.push(new THREE.Vector3().fromBufferAttribute(pos, i));
+    groundPts.push([o, pts]);
+  });
+  const gInv = new THREE.Matrix4(), gM = new THREE.Matrix4(), gV = new THREE.Vector3();
+  function keepAboveGround() {
+    root.updateMatrixWorld(true);
+    gInv.copy(root.matrixWorld).invert();
+    let lo = Infinity;
+    for (const [o, pts] of groundPts) {
+      if (!o.visible || !o.parent?.visible) continue;
+      gM.multiplyMatrices(gInv, o.matrixWorld);
+      for (const p of pts) { const y = gV.copy(p).applyMatrix4(gM).y; if (y < lo) lo = y; }
+    }
+    if (lo < 0) body.hips.position.y -= lo;
+  }
   const after = (t, a, d) => ease(Math.min(1, Math.max(0, (t - a) / d)));
   function pose(dt, moving) {
     clock += dt;
@@ -644,6 +667,7 @@ export function createRaidBoss(scene, { boss = RAID_BOSS_NOW, onAttack, onPush }
       actStep(dt, me);
       fxStep(dt);
       pose(dt, !act && Math.hypot(px - ox, pz - oz) > dt * 0.8);
+      keepAboveGround();
       root.position.set(px, 0, pz);
       root.rotation.y = rot;
     },

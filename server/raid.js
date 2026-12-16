@@ -2,9 +2,11 @@
 // 보스는 학생 화면이 맡지 않는다 (monSync 아님): 서버가 0.1초마다 노릴 학생·걷기·패턴을 정하고 레이드 안 학생에게만 보낸다
 // 학생이 보스를 때리면 늘 하던 대로 monHit (id RAID_ID) → index.js 가 hit() 에 넘겨 체력을 깎는다. 보스에게 맞았는지는 화면이 스스로 본다 (raidHits)
 //
-// 화면 → 서버  'portal' 레이드 포탈 (index.js 가 enter() 를 먼저 묻는다)
+// 화면 → 서버  'raidGo' 참가 (오른쪽 ⚔️ 레이드 창) · 'raidOut' ESC 메뉴로 나가기 · 'raidInfo' 레이드 창 열기
+//              나가는 포탈은 보통 포탈('portal')이라 마을 광장으로 옮겨진 뒤 tick 이 'out' 으로 끝낸다
 // 서버 → 화면  'raid' [x cm, z cm, 방향 ×1000, 체력, 최대 체력, 싸우는 사람 수] 0.2초마다 레이드 안에
 //              'raidAct' [패턴 번호, x cm, z cm, 방향 ×1000, 지난 ms] 패턴 시작 (들어온 학생에게는 하던 패턴을 지난 만큼 빼고)
+//              'raidInfo' [보스, 체력, 최대 체력, 오늘 내가 들어간 수, 이번 주 참여한 학생 수, 지금 싸우는 수]
 //              'raidIn' [보스, 남은 ms] 들어옴 · 'raidEnd' [준 피해, 까닭] 한 번 입장이 끝남 · 'raidKill' 마지막 일격 학생 이름
 import { fromCm, toCm, portalArrive, PORTALS } from '../shared/world.js';
 import { dailyDay } from '../shared/daily.js';
@@ -79,7 +81,7 @@ export function setupRaid(room) {
     const p = players.get(sid);
     const c = clientOf(sid);
     if (!p || !c) return;
-    const to = portalArrive(PORTALS.find((g) => g.raid)); // 들판 레이드 포탈 앞
+    const to = portalArrive(PORTALS[0]); // 마을 광장 (들판 포탈 앞)
     room.stopFishing(sid);
     p.x = toCm(to.x);
     p.z = toCm(to.z);
@@ -195,5 +197,28 @@ export function setupRaid(room) {
 
   // 시험 명령 /raid (테스트 서버): 오늘 들어간 기록을 지워 다시 들어가게
   const again = (sid) => { delete S.entered[idOf(sid)]; save(); };
-  return { enter, hit, again };
+  // 레이드 창 (오른쪽 ⚔️ 레이드 단추)
+  function info(client) {
+    week();
+    const id = idOf(client.sessionId);
+    client.send('raidInfo', [S.boss, Math.round(S.hp), Math.round(S.max), id && S.entered[id] === dailyDay() ? 1 : 0, Object.keys(S.entered).length, inside.size]);
+  }
+  // 참가: 어디서든 레이드 싸움터 안으로 (들어가도 되는지는 enter 가 본다)
+  function go(client, p) {
+    if (inside.has(client.sessionId) || !enter(client, p)) return false;
+    const to = { x: RAID.x, z: RAID.z + RAID.r - 8 }; // 들판 남쪽 안쪽 (나가는 포탈 골목은 숲에 둘러싸여 카메라가 가린다)
+    room.stopFishing(client.sessionId);
+    p.x = toCm(to.x);
+    p.z = toCm(to.z);
+    room.last.set(client.sessionId, { x: to.x, z: to.z, t: Date.now() });
+    client.send('fix', [p.x, p.z]);
+    return true;
+  }
+  // ESC 메뉴로 나가기: 이번 입장을 끝내고 마을 광장으로
+  function out(client) {
+    if (!inside.has(client.sessionId)) return;
+    end(client.sessionId, 'out');
+    warpOut(client.sessionId);
+  }
+  return { enter, hit, again, info, go, out };
 }

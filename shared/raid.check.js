@@ -16,12 +16,11 @@ assert.equal(mapKey(RAID.x, RAID.z, true), 'a');
 assert.ok(!isBlocked(RAID.x, RAID.z));
 assert.ok(isBlocked(RAID.x + RAID.r + 1, RAID.z), '싸움터 밖은 막힘');
 assert.ok(!raidBlocked(RAID.x + RAID.r - 1, RAID.z, 0.4), '가장자리 안쪽까지 걸을 수 있음');
-// 포탈: 들판 → 레이드 → 들판
-const gate = PORTALS.find((p) => p.raid);
-assert.ok(gate && inField(gate.x, gate.z) && !inRaid(gate.x, gate.z));
-const exit = PORTALS[gate.to];
-assert.ok(inRaid(exit.x, exit.z) && exit.x === RAID_EXIT.x && PORTALS[exit.to] === gate);
-for (const p of [gate, exit]) {
+// 포탈: 들어가는 포탈은 없다 (⚔️ 레이드 단추) · 나가는 포탈은 레이드 안에서 마을 광장으로
+assert.ok(!PORTALS.some((p) => p.raid), '들판에 레이드 포탈 없음');
+const exit = PORTALS.find((p) => p.raidOut);
+assert.ok(inRaid(exit.x, exit.z) && exit.x === RAID_EXIT.x && exit.to === 0 && !inField(PORTALS[0].x, PORTALS[0].z));
+for (const p of [exit, PORTALS[0]]) {
   assert.ok(!isBlocked(p.x, p.z), `${p.name} 포탈 가운데`);
   assert.ok(!isBlocked(portalArrive(p).x, portalArrive(p).z), `${p.name} 포탈 도착 자리`);
 }

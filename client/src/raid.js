@@ -66,7 +66,7 @@ export function buildRaid(scene, { low = false } = {}) {
   const group = new THREE.Group();
   group.add(buildGround(low));
   const cullTrees = buildTrees(group, low);
-  const portal = buildPortal({ name: '들판', ...RAID_EXIT });
+  const portal = buildPortal({ name: '마을', ...RAID_EXIT });
   group.add(portal.group, portal.label);
   group.visible = false;
   scene.add(group);

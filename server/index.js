@@ -40,6 +40,7 @@ import { SWAMP_NEST } from '../shared/swamp.js';
 import { RAID_ID } from '../shared/raid.js';
 import { setupRaid } from './raid.js';
 import { inArena, duelSlot } from '../shared/duel.js';
+import { inRace } from '../shared/race.js';
 import { PARTY_SHARE } from '../shared/party.js';
 import { MONEY_MAX, ownList, ownText, bagRoom, BAG_INF, POTION_BY_ID, POTION_CD } from '../shared/shop.js';
 import { rollLoot, LOOT, bossExtraLoot, dgBoxId, dgBoxDiff, dgBoxKind, rollDgBox } from '../shared/loot.js';
@@ -1461,7 +1462,6 @@ class VillageRoom extends Room {
       const from = PORTALS[Number(i)];
       if (!p || !from || Math.hypot(fromCm(p.x) - from.x, fromCm(p.z) - from.z) > PORTAL.reach + 1) return;
       if (from.lock === 'forest' && !forestOpen(p.dc)) { client.send('dgMsg', '애기곰의 숲길 매우 어려움을 클리어하면 열려요'); return; } // 깊은 숲 · 안개 늪
-      if (from.raid && !this.raid.enter(client, p)) return; // 레이드: 하루 1번
       const to = portalArrive(PORTALS[from.to]);
       this.stopFishing(client.sessionId);
       p.x = toCm(to.x);
@@ -1469,6 +1469,16 @@ class VillageRoom extends Room {
       this.last.set(client.sessionId, { x: to.x, z: to.z, t: Date.now() });
       client.send('fix', [p.x, p.z]);
     });
+    // 레이드 (server/raid.js): 오른쪽 ⚔️ 레이드 창 · 참가 · ESC 메뉴로 나가기
+    this.onMessage('raidInfo', (client) => this.raid.info(client));
+    this.onMessage('raidGo', (client) => {
+      const p = this.state.players.get(client.sessionId);
+      if (!p) return;
+      const x = fromCm(p.x), z = fromCm(p.z);
+      if (inDungeon(x, z) || inArena(x, z) || inRace(x, z)) { client.send('dgMsg', '던전·놀이터에서는 레이드에 들어갈 수 없어요. 마을이나 들판에서 참가해요'); return; }
+      this.raid.go(client, p);
+    });
+    this.onMessage('raidOut', (client) => this.raid.out(client));
     // 쓰러짐: 마을 포탈 앞(광장)에서 다시 일어난다 (던전에서는 그 던전 입구 구역). 체력은 화면이 세므로 서버는 옮기기만 한다
     this.onMessage('revive', (client) => {
       const p = this.state.players.get(client.sessionId);
