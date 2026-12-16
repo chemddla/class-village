@@ -38,6 +38,8 @@ import { createGeomi, GEOMI_MOTIONS } from './monsters/geomi.js';
 import { createManyeon, MANYEON_MOTIONS } from './monsters/manyeon.js';
 import { createAkeo, AKEO_MOTIONS } from './monsters/akeo.js';
 import { createDog, DOG_MOTIONS, COATS } from './dog.js';
+import { createRaidBoss } from './monsters/raidboss.js';
+import { RAID_PATTERNS } from '../../shared/raid.js';
 import { createMulgam, MULGAM_MOTIONS } from './monsters/mulgam.js';
 import { createUdu, UDU_MOTIONS } from './monsters/udu.js';
 import { createDaram, DARAM_MOTIONS } from './monsters/daram.js';
@@ -6077,6 +6079,28 @@ jwDuo('날개콩 귀찮게 하기', '머리 위를 빙빙 돌며 정수리 콕, 
 
 // ── 배치 ──
 const SET =new URLSearchParams(location.search).get('set');
+// 레이드 보스 티라노 (monsters.html?set=tyranno): 게임 속 크기 그대로 · 바닥 예고까지 (몸·동작은 monsters/raidboss.js)
+// 패턴은 서버가 'raidAct' 로 알려 주는 것을 흉내 낸다: 쿵쿵 발구르기는 앞 10m 를 노리고, 깨물기·돌진은 보스 자리에서
+const tyrannoRow = [['idle', '대기'], ['slam', RAID_PATTERNS.slam.name, 0, 10], ['sweep', RAID_PATTERNS.sweep.name, 0, 0], ['charge', RAID_PATTERNS.charge.name, 0, 0], ['die', '쓰러짐']].map(([k, label, ax, az]) => () => {
+  const g = new THREE.Group();
+  const B = createRaidBoss(g, {});
+  B.setState(0, 0, 0, 1, 1);
+  const T = (RAID_PATTERNS[k]?.end ?? 2.4) + 1.2;
+  let last = 0;
+  return {
+    g, name: '티라노', desc: label,
+    update(t) {
+      const dt = Math.min(0.1, Math.max(0, t - last));
+      if (Math.floor(t / T) !== Math.floor(last / T) || !last) {
+        if (RAID_PATTERNS[k]) B.act(k, ax, az, 0);
+        else if (k === 'die') { B.setState(0, 0, 0, 1, 1); B.kill(); }
+      }
+      last = t;
+      B.update(dt, null);
+    },
+  };
+});
+
 const SETS = {
   basic: { list: monsters, title: '쪼렙 몬스터 시안', link: '?' },
   stationery: { list: stationery, title: '필기도구 몬스터 시안', link: '?set=stationery' },
@@ -6136,6 +6160,7 @@ const SETS = {
   swampDeep: { list: swampDeep, title: '버들·수렁 몬스터 시안', link: '?set=swampDeep', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 6.2, onlyFront: true, onlySpacing: 0.6 }, // 가물치 · 왜가리 · 먹물 벼루 · 찌릿 장어 · 바위 거북 · 테이프 거미
   swampBoss: { list: swampBoss, title: '늪 보스 시안', link: '?set=swampBoss', cols: 11, spacing: 0.6, rowGap: 1.0, dist: 5.2, onlyFront: true, onlySpacing: 0.7 }, // 늪지기 만년필 · 왕악어
   forestGlow: { list: forestGlow, title: '반딧불 숲속 몬스터 시안', link: '?set=forestGlow', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 반딧불이 · 큰 사슴벌레 · 숲 늑대
+  tyranno: { list: tyrannoRow.slice(0, 1), title: '티라노 (레이드 보스) 시안', link: '?set=tyranno', real: 1 / (1.7 * 3), spacing: 9, dist: 22, lookY: 3.5, onlyFront: true }, // 지금은 대기만 // 게임 속 크기(m)를 시안 단위로: 캐릭터 배율 1.7 로 나누고 REAL_SCALE(3)을 되돌림 · 깨물기 부채꼴(14m)이 옆과 겹치지 않게 넓게
   jjaekLook: { list: jjaekLook.map(pigeonLine), title: '짹짹이 체형 시안', link: '?set=jjaekLook', cols: 2, spacing: 0.5, rowGap: 0.6, side: true, dist: 2 }, // 옆모습 크게 두 줄
 };
 const cur = SETS[SET] ? SET : 'basic';
