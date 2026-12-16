@@ -21,7 +21,7 @@ export function setupDecor(room, v, share) {
     client.userData = { ...client.userData, decorAt: now };
     const no = (why) => client.send('buildNo', why);
     if (buildLevel(v, 'townhall') < 1) return no('마을회관이 Lv1이 되면 꾸미기 작업대가 생겨요');
-    if (Math.hypot(fromCm(p.x) - DECOR_BENCH.x, fromCm(p.z) - DECOR_BENCH.z) > SHOP_REACH + 0.8) return no('꾸미기 작업대에 더 가까이 가 봐요');
+    if (Math.hypot(fromCm(p.x) - DECOR_BENCH.x, fromCm(p.z) - DECOR_BENCH.z) > SHOP_REACH + 0.8) return no('마을회관 안 창구에 더 가까이 가 봐요');
     const shop = buildLevel(v, 'shop');
     const why = cannotDecor(kind, { bag: p.bag, hall: buildLevel(v, 'townhall'), shop, money: p.c ?? 0, decor: v.decor });
     if (why) return no(why);

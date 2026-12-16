@@ -7,7 +7,7 @@
 import { SMITHY_BENCH, SHOP_IN_COUNTER } from '../shared/house.js';
 import { fromCm, levelOf, SKILLS, SKILL_QUESTS, PASSIVE_LV, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, MAIN_STEPS, mainOpen, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, FORGE_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
 import { job2Complete, job2Finish } from './job2.js';
-import { SHOP_COUNTER, WORKBENCH, SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText } from '../shared/shop.js';
+import { SHOP_COUNTER, SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText } from '../shared/shop.js';
 import { pickMat, takeMats, buildLevel } from '../shared/ages.js';
 import { ARMOR_BY_ID, armorList, wornList, toggleWear, betterArmor } from '../shared/armor.js';
 import { enhOf, enhText, enhCost, cannotEnhance, enhRoll, enhKind } from '../shared/forge.js';
@@ -236,12 +236,12 @@ export function setupShop(room) {
   });
 
   // 작업대에서 만들기: 재료 묶음을 가방에서 빼고 도구를 준다 (무기는 Lv10 전직한 제 직업 것만)
-  // 작업장 안 장인 작업대(SMITHY_BENCH)에서도 바깥 작업대와 똑같이 만든다
+  // 만들기는 작업장 안 장인 작업대(SMITHY_BENCH)에서 (바깥 작업대는 없앴다)
   room.onMessage('make', (client, id) => {
     const p = room.state.players.get(client.sessionId);
     if (!p || typeof id !== 'string' || !Object.hasOwn(RECIPE_BY_ID, id) || !ready(client)) return;
     const r = RECIPE_BY_ID[id];
-    if (!(r.pharm ? nearTo(p, PHARM_BENCH) : nearTo(p, WORKBENCH) || nearTo(p, SMITHY_BENCH))) { client.send('shopNo', `${r.pharm ? PHARM_BENCH.name : '작업대'}에 더 가까이 가 봐요`); return; }
+    if (!(r.pharm ? nearTo(p, PHARM_BENCH) : nearTo(p, SMITHY_BENCH))) { client.send('shopNo', `${r.pharm ? PHARM_BENCH.name : '작업대'}에 더 가까이 가 봐요`); return; }
     const own = ownList(p.own);
     const shop = buildLevel(room.village, 'shop');
     const why = cannotMake(r, { bag: p.bag, own, lv: levelOf(p.xp).lv, job: p.job, smith: buildLevel(room.village, r.pharm ? 'pharmacy' : 'smithy'), shop, money: p.c ?? 0, bl: p.bl, up: upList(p.up), j2: p.j2, jq: p.jq, js: p.js, armors: armorList(p.ao) });

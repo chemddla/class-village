@@ -51,7 +51,7 @@ export const DECOR = [
 ];
 export const DECOR_BY_ID = Object.fromEntries(DECOR.map((d) => [d.id, d]));
 
-export { DECOR_BENCH }; // 마을회관 앞 꾸미기 작업대 (자리는 shared/world.js)
+export { DECOR_BENCH }; // 마을회관 안 꾸미기 창구 (자리는 shared/world.js)
 
 // 꾸밈 자리: 같은 분류는 적힌 차례대로 채운다 (광장부터). rot: 꾸밈 앞이 보는 방향 (앞 = (sin rot, cos rot))
 // 광장 가운데는 (0, 3), 반지름 8m. 큰길 어귀·들판·놀이터 포탈 둘레는 비웠다. 자리 점검: node shared/decor.check.js

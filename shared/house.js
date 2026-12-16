@@ -170,12 +170,17 @@ function doorOut(id) {
   return [p.x + nx * (p.w / 2 + 0.3), p.z + nz * (p.d / 2 + 0.3)];
 }
 export const SALON_OUT = doorOut('salon'); // 바깥 문 앞
+// 공사 게시판 (무인): 기능 창구가 없는 가게 안에서 X 로 건물 업그레이드 창을 연다. 문 옆에 세워 둔 판 (막힘 반지름 BOARD_R)
+export const BUILD_BOARDS = { salon: [-2.6, -307.9], clothes: [31.6, -306.9] };
+export const BOARD_R = 0.3;
+export const boardNear = (id, x, z, reach = 1.1) => !!BUILD_BOARDS[id] && Math.hypot(x - BUILD_BOARDS[id][0], z - BUILD_BOARDS[id][1]) < reach;
 export const SALON_CHAIR_R = 0.35; // 의자가 막는 둘레 (m)
 export const SALON_SIT = 0.9; // 의자에서 이만큼(m) 안이면 앉을 수 있다
 export const salonChairNear = (x, z, reach = SALON_SIT) => SALON_CHAIRS.findIndex(([cx, cz]) => Math.hypot(x - cx, z - cz) < reach);
 export function salonBlocked(x, z, r = 0.3) {
   const R = SALON_ROOM;
   if (R.x - x > R.w / 2 - r - 0.1 || x - R.x > R.w / 2 - SALON_SHELF - r || Math.abs(z - R.z) > R.d / 2 - r - 0.1) return true;
+  if (boardNear('salon', x, z, BOARD_R + r)) return true; // 공사 게시판
   return salonChairNear(x, z, SALON_CHAIR_R + r) >= 0; // 의자에 부딪힌다 (방향키를 꾹 밀면 앉는다 · 앉은 자리는 서버가 따로 봐준다)
 }
 
@@ -210,6 +215,7 @@ export function clothesBlocked(x, z, r = 0.3) {
   if (Math.abs(x - R.x) > R.w / 2 - r - 0.1 || Math.abs(z - R.z) > R.d / 2 - r - 0.1) return true;
   if (MANNEQUINS.some(([mx, mz]) => Math.hypot(x - mx, z - mz) < MANNEQUIN_R + r)) return true;
   if (accShopNear(x, z, r)) return true; // 소품샵 진열대
+  if (boardNear('clothes', x, z, BOARD_R + r)) return true; // 공사 게시판
   return Math.abs(x - FITTING.x0) < 0.06 + r && z < FITTING.z1 - 0.05; // 피팅룸 왼쪽 칸막이
 }
 // ── 작업장 안 ── 옷가게 옆 (마을 PLOTS 의 smithy 가 Lv1 로 서면 들어간다). 앞(문 쪽)이 +z

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { WORLD, PLOTS, plotSign, HOUSE_LOTS, HOUSE_LOT, PORTALS, VILLAGE_MOBS, onRoad, isBlocked, SPAWN, PLAZA, inPlaza } from './world.js';
 import { PLAY_PORTAL } from './race.js';
 import { MATS } from './ages.js';
+import { hallBlocked } from './house.js';
 import { DECOR, DECOR_BY_ID, DECOR_SPOTS, DECOR_CATS, DECOR_BENCH, cleanDecor, freeSpot, cannotDecor, decorSolid, decorSeats, seatNear, spotPoint, SPOT_BY_ID, seesawTilt, seesawRise, swingAngle, swingOffset } from './decor.js';
 
 // 종류: 분류·재료 이름이 맞고, 분류마다 자리가 있다
@@ -32,12 +33,11 @@ for (const s of DECOR_SPOTS) {
   for (const p of [...PORTALS, PLAY_PORTAL]) if (Math.hypot(s.x - p.x, s.z - p.z) < r + 2.2) why.push(`${p.name} 포탈`);
   for (const m of VILLAGE_MOBS ?? []) if (Math.hypot(s.x - m.x, s.z - m.z) < r + (m.r ?? 2.2) + 1.5) why.push('몬스터 길');
   for (let a = 0; a < 8; a++) if (isBlocked(s.x + Math.sin(a * Math.PI / 4) * r, s.z + Math.cos(a * Math.PI / 4) * r, 0.05)) { why.push('막힌 땅(물·강·바다·지형)'); break; }
-  if (Math.hypot(s.x - DECOR_BENCH.x, s.z - DECOR_BENCH.z) < r + 1) why.push('꾸미기 작업대');
   for (const o of DECOR_SPOTS) if (o !== s && Math.hypot(s.x - o.x, s.z - o.z) < r + (o.cat === 'arch' ? 0.3 : reach(o)) + 0.3) why.push(`자리 ${o.id}`);
   if (why.length) bad.push(`${s.id} (${s.x}, ${s.z}): ${[...new Set(why)].join(' · ')}`);
 }
 assert.deepEqual(bad, [], `꾸밈 자리가 겹침:\n${bad.join('\n')}`);
-assert.ok(!onRoad(DECOR_BENCH.x, DECOR_BENCH.z, 0.4) && !isBlocked(DECOR_BENCH.x + 0.9, DECOR_BENCH.z), '꾸미기 작업대 자리');
+assert.ok(hallBlocked(DECOR_BENCH.x, DECOR_BENCH.z) && !hallBlocked(DECOR_BENCH.x, DECOR_BENCH.z + 0.9), '꾸미기 창구: 마을회관 창구 위 · 앞에 설 수 있음');
 
 // 처음 나타나는 자리: 광장 안, 광장 가운데(꾸밈 자리)에서 조금 비켜
 assert.ok(inPlaza(SPAWN.x, SPAWN.z) && Math.hypot(SPAWN.x - PLAZA.x, SPAWN.z - PLAZA.z) > 2, '처음 나타나는 자리는 광장 가운데에서 비킴');

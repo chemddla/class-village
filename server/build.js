@@ -15,6 +15,7 @@ import {
   ranchSpot, RANCH_DROP, ranchDropK,
 } from '../shared/ages.js';
 import { LOOT_OF } from '../shared/loot.js';
+import { VISITS, roomAt } from '../shared/house.js';
 import * as classes from './classes.js';
 import { cleanDecor } from '../shared/decor.js';
 import { setupDecor } from './decor.js';
@@ -39,8 +40,8 @@ export function setupBuild(room, { all }) {
   room.onMessage('village', (client) => client.send('village', v));
 
   const nearSign = (p, id) => {
-    const g = signOf(id);
-    return Math.hypot(fromCm(p.x) - g.x, fromCm(p.z) - g.z) <= BUILD_REACH;
+    const g = signOf(id), x = fromCm(p.x), z = fromCm(p.z);
+    return Math.hypot(x - g.x, z - g.z) <= BUILD_REACH || (!!VISITS[id] && roomAt(x, z) === VISITS[id].lot); // 안이 있는 건물은 안에서도 키운다
   };
 
   room.onMessage('give', (client, m) => {
@@ -53,7 +54,7 @@ export function setupBuild(room, { all }) {
     if (now - (client.userData?.giveAt ?? 0) < GIVE_GAP) return;
     client.userData = { ...client.userData, giveAt: now };
     const no = (why) => client.send('buildNo', why);
-    if (!nearSign(p, id)) return no('공사 표지판에 더 가까이 가서 내 봐요');
+    if (!nearSign(p, id)) return no(VISITS[id] && buildLevel(v, id) >= 1 ? '건물 안에 들어가서 내 봐요' : '공사 표지판에 더 가까이 가서 내 봐요');
     if (!v.open.includes(id)) return no('아직 열리지 않은 공사예요. 선생님이 열어 주면 지어요');
     if (!canBuild(v, id)) {
       return no(builtAge(v, id) >= BUILDINGS[id].ages.length ? '다 지었어요! 더 지을 건 없어요' : waitText(v, id));

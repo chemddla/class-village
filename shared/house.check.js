@@ -181,3 +181,15 @@ import('./world.js').then(({ HOUSE_LOTS, HOUSE_LOT }) => {
   assert.deepEqual(homeQuestsNew(qd, 0b011), [2]);
   console.log('house: 모두 통과');
 });
+
+// 공사 게시판: 가게 방 안에 서 있고 (막힘), 앞(방 안쪽 -z 0.8m)에 서서 X 를 누를 수 있다
+{
+  const { BUILD_BOARDS, boardNear, VISITS } = await import('./house.js');
+  for (const [id, [x, z]] of Object.entries(BUILD_BOARDS)) {
+    assert.equal(roomAt(x, z), VISITS[id].lot, `${id} 게시판은 그 가게 안`);
+    assert.ok(VISITS[id].blocked(x, z), `${id} 게시판 자리는 막힘`);
+    assert.ok(!VISITS[id].blocked(x, z - 0.8) && boardNear(id, x, z - 0.8), `${id} 게시판 앞에 서서 쓸 수 있음`);
+    assert.ok(Math.hypot(x - VISITS[id].in[0], z - VISITS[id].in[1]) > 1.2, `${id} 게시판은 안 문 앞을 막지 않음`);
+  }
+  console.log('house: 공사 게시판 통과');
+}

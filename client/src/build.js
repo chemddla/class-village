@@ -2,7 +2,7 @@
 // 서버가 보내는 'village' 상태를 그대로 따른다 (규칙은 shared/ages.js, 서버는 server/build.js)
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { PLOTS, riverCenterZ, RIVER_HALF_WIDTH, BRIDGE, MONSTERS, XP } from '../../shared/world.js';
+import { PLOTS, riverCenterZ, RIVER_HALF_WIDTH, BRIDGE, MONSTERS, XP, SIGNS_GONE } from '../../shared/world.js';
 import {
   ageOf, BUILDINGS, stepNames, buildLevel, MATS, CRAFTED, BUILD_REACH, siteStep, countMat, signOf, builtAge, canBuild, bridgeX, BRIDGE_PLOTS, waitText, GROW, ranchMax, ranchKinds, opensOf, WOOD_LEVELS,
 } from '../../shared/ages.js';
@@ -1326,6 +1326,7 @@ export function nearSite(x, z) {
   let best = null;
   let bd = BUILD_REACH;
   for (const p of PLOTS) {
+    if (SIGNS_GONE.has(p.id)) continue; // 치운 표지판: 건물 안에서 키운다
     const g = signOf(p.id);
     const d = Math.hypot(x - g.x, z - g.z);
     if (d < bd) { bd = d; best = p.id; }

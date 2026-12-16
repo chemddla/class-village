@@ -51,7 +51,7 @@ export function setupStore(room, v, share, save) {
     const p = ready(client);
     if (!p) return;
     const no = (why) => client.send('buildNo', why);
-    if (!near(p, DECOR_BENCH)) return no('마을회관 꾸미기 작업대에 더 가까이 가 봐요');
+    if (!near(p, DECOR_BENCH)) return no('마을회관 안 창구에 더 가까이 가 봐요');
     const shop = buildLevel(v, 'shop');
     const why = cannotStoreUp(v.store, { bag: p.bag, hall: buildLevel(v, 'townhall'), shop, money: p.c ?? 0 });
     if (why) return no(why);

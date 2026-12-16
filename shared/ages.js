@@ -2,7 +2,7 @@
 // Lv1~5 '나무 시대' 모습 = 들판 사냥터 (Lv1~20) 재료: 나무·돌을 캔 그대로 쓴다. 건물은 통나무로 짓는다.
 // Lv6~10 '돌 시대' 모습 = 깊은 숲 사냥터 (Lv20~40) 재료만 쓴다: 숲 목재·숲 돌을 작업장에서 다듬은 판자·돌블록 · 숲 몬스터 부산물 …
 // 시대를 넘기는 문은 따로 없다: Lv5 를 다 지으면 바로 Lv6 공사로 이어진다 (재료가 숲에서만 나오므로 숲을 연 학생이 가져와야 나아간다)
-import { WOODS, WOOD_BY_ID, STONES, STONE_BY_ID, FLOWER_BY_ID, FRUITS, FOREST_FRUIT, FISH_BY_ID, BUG_BY_ID, FOSSIL_BY_ID, MUSH_BY_ID, PLOTS, plotSign, WORKBENCH, FURN_BENCH, DECOR_BENCH, PHARM_BENCH, FORGE_BENCH, STORE, BRIDGE, riverCenterZ, RIVER_HALF_WIDTH, MONSTERS, MON_MAX_LV } from './world.js';
+import { WOODS, WOOD_BY_ID, STONES, STONE_BY_ID, FLOWER_BY_ID, FRUITS, FOREST_FRUIT, FISH_BY_ID, BUG_BY_ID, FOSSIL_BY_ID, MUSH_BY_ID, PLOTS, plotSign, FURN_BENCH, PHARM_BENCH, FORGE_BENCH, STORE, BRIDGE, riverCenterZ, RIVER_HALF_WIDTH, MONSTERS, MON_MAX_LV } from './world.js';
 import { LOOT } from './loot.js';
 
 // 시대 = 건물 모습 묶음 (레벨 다섯 개씩). field: 그 재료가 나오는 사냥터 · lv: 사냥터 몬스터 레벨
@@ -111,7 +111,7 @@ export const BUILDINGS = {
   ] },
   townhall: { name: '마을회관', ages: [
     { look: '큰 통나무집 (종탑)', steps: [{ oak: 30, pine: 30, graystone: 30 }, { oak: 60, birch: 60, graystone: 40, redstone: 40, fluff: 15 }, { oak: 50, pine: 50, birch: 50, peachwood: 50, maple: 30, hardwood: 30, lead: 20, fossil: 5 }, { graystone: 70, redstone: 70, darkstone: 70, flint: 40, hardwood: 30, feather: 40, eraser: 20, bug: 15 }, { wood: 150, oldwood: 8, shinystone: 15, flower: 60, fruit: 40, feather: 40, whisker: 20, fossil: 8, fish: 20 }],
-      opens: ['꾸미기 작업대: 통나무 벤치·그루터기 의자·꽃상자·이정표', '가로등(횃불·통나무 등불) · 등받이 벤치 · 둥근 돌 화단', '우물 · 모닥불 자리 · 꽃 벤치', '그네 · 시소 · 허수아비 · 꽃 아치 · 반딧불 등불', '해시계 · 반 깃발대 · 반짝이 등불'] }, // 꾸밈은 shared/decor.js
+      opens: ['꾸미기 창구: 통나무 벤치·그루터기 의자·꽃상자·이정표', '가로등(횃불·통나무 등불) · 등받이 벤치 · 둥근 돌 화단', '우물 · 모닥불 자리 · 꽃 벤치', '그네 · 시소 · 허수아비 · 꽃 아치 · 반딧불 등불', '해시계 · 반 깃발대 · 반짝이 등불'] }, // 꾸밈은 shared/decor.js
     { look: '판자 벽 + 돌 기초 회관 (종탑)', steps: [{ plank: 60, stoneblock: 40, foak: 40, acorn: 30, squirrel: 15, quill: 15 }, { plank: 80, stoneblock: 60, fir: 40, moss: 20, mush: 30, fhard: 20, reed: 20 }, { plank: 100, stoneblock: 80, owl: 30, frogegg: 20, cfish: 15, paint: 3 }, { plank: 120, stoneblock: 100, glowstone: 40, glow: 25, pincer: 15, fold: 5 }, { plank: 150, stoneblock: 120, glowmush: 30, wolf: 25, mane: 3, goldacorn: 3, momfur: 3 }],
       opens: ['돌 꾸밈 (준비 중)', '종탑 종 (준비 중)', '분수 (준비 중)', '빛나는 꾸밈 (준비 중)', '마을 축제 (준비 중)'] },
   ] },
@@ -337,8 +337,8 @@ export function inBuilt(x, z, built, radius = 0.3) {
     const hd = ((p.d - 1.4) * k + 0.2) / 2 + radius;
     if (Math.abs(x - p.x) < hw && Math.abs(z - p.z) < hd) return true;
   }
-  // 작업대 (작업장·가구 공방·마을회관·약제소·제련소가 Lv1 로 서면 건물 앞에 생긴다)
-  for (const [id, b] of [['smithy', WORKBENCH], ['workshop', FURN_BENCH], ['townhall', DECOR_BENCH], ['pharmacy', PHARM_BENCH], ['forge', FORGE_BENCH]]) if (built?.[id] > 0 && Math.abs(x - b.x) < 0.75 + radius && Math.abs(z - b.z) < 0.35 + radius) return true;
+  // 작업대 (가구 공방·약제소·제련소가 Lv1 로 서면 건물 앞에 생긴다. 작업장·마을회관은 건물 안에서)
+  for (const [id, b] of [['workshop', FURN_BENCH], ['pharmacy', PHARM_BENCH], ['forge', FORGE_BENCH]]) if (built?.[id] > 0 && Math.abs(x - b.x) < 0.75 + radius && Math.abs(z - b.z) < 0.35 + radius) return true;
   // 마을 창고 상자 (손잡이까지 1.6 × 0.94, STORE.rot 만큼 돈 네모로 막는다: 둥글게 막으면 양 끝으로 파고들었다)
   if (built?.store > 0) {
     const dx = x - STORE.x, dz = z - STORE.z, c = Math.cos(STORE.rot), s = Math.sin(STORE.rot);

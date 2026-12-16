@@ -11,6 +11,7 @@ import { LOOT_BY_ID, dgBoxDiff, dgBoxKind } from '../../shared/loot.js';
 import { inForest, FOREST_SPRINGS } from '../../shared/forest.js';
 import { SWAMP_MAP, inSwamp } from '../../shared/swamp.js';
 import { CRAFT_BY_ID } from '../../shared/ages.js';
+import { VISITS } from '../../shared/house.js';
 import { buildPortal } from './portal.js';
 import { cumulusGeometry, WIND, windGust } from './clouds.js';
 import { drawFossil } from './fossil-art.js';
@@ -1196,13 +1197,16 @@ function buildMeadow(group, { low = false } = {}) {
 
 
 // 건물 터: 길 쪽 표지판 (이름표). 집 터 30칸: 번호 말뚝 (터 테두리는 그리지 않는다)
-function buildPlots(group, labels, plotLabels) {
+// 안이 있는 건물(shared/house.js VISITS)의 표지판은 따로 그려 plotSigns 에 둔다: Lv1 이 되면 치운다 (main.js)
+function buildPlots(group, labels, plotLabels, plotSigns) {
   const parts = [];
   for (const p of PLOTS) {
     const g = plotSign(p);
     const rot = g.ax ? 0 : Math.PI / 2; // 판이 길게 놓이는 방향
-    parts.push(paint(new THREE.BoxGeometry(0.12, 1.0, 0.12).translate(g.x, 0.5, g.z), 0xa8764a));
-    parts.push(paint(new THREE.BoxGeometry(1.1, 0.55, 0.08).rotateY(rot).translate(g.x + g.nx * 0.07, 1.0, g.z + g.nz * 0.07), 0xe8c48a));
+    const own = VISITS[p.id] ? [] : parts;
+    own.push(paint(new THREE.BoxGeometry(0.12, 1.0, 0.12).translate(g.x, 0.5, g.z), 0xa8764a));
+    own.push(paint(new THREE.BoxGeometry(1.1, 0.55, 0.08).rotateY(rot).translate(g.x + g.nx * 0.07, 1.0, g.z + g.nz * 0.07), 0xe8c48a));
+    if (own !== parts) group.add(plotSigns[p.id] = addOutline(new THREE.Mesh(mergeGeometries(own), vertexColorToon), 0.02));
     const label = makeLabel(p.name, { bg: 'rgba(255,250,240,0.92)', size: 0.9 });
     label.userData.base = new THREE.Vector3(g.x, 1.85, g.z);
     labels.push(label);
@@ -3310,7 +3314,8 @@ export function buildVillage(scene, { low = false } = {}) {
   const meadow = buildMeadow(into, { low });
   const mushrooms = buildMushrooms(into);
   const plotLabels = {}; // 건물 터 id → 이름표
-  buildPlots(group, labels, plotLabels);
+  const plotSigns = {}; // 안이 있는 건물 터 id → 표지판
+  buildPlots(group, labels, plotLabels, plotSigns);
   if (PLAZA_PAVED) buildPlaza(group);
   buildLakes(group);
   buildProps(group);
@@ -3344,6 +3349,7 @@ export function buildVillage(scene, { low = false } = {}) {
     swampPart,
     labels,
     plotLabels,
+    plotSigns,
     size: HALF,
     nearTree: (x, z, reach = 1) => nearest(WORLD.trees, x, z, reach, TREES_DOWN), // 밑동만 남은 나무는 빼고
     nearRock: (x, z, reach = 1) => nearest(WORLD.rocks, x, z, reach, ROCKS_GONE), // 깨뜨린 바위는 빼고

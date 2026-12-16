@@ -46,8 +46,8 @@ export function raidWeekLeft(now = Date.now()) {
 // warn: 예고가 차오르는 초 (다 차는 순간 닿음) · end: 패턴이 끝나는 초 · range: 노린 학생이 이만큼(m) 안이면 쓸 수 있음 · min: 이보다 가까우면 안 씀
 // mul: 공격력 배수 · push: 맞으면 밀려나는 거리 (m) · run: (lane) 예고 뒤 보스가 직선을 따라 달리는 초 · cool: 다시 쓰기까지 초
 export const RAID_PATTERNS = {
-  slam: { name: '내려찍기', shape: 'disc', at: 'foe', r: 8, reach: 16, warn: 1.6, end: 2.8, range: 20, mul: 1.4, push: 4, cool: 5 },
-  sweep: { name: '휩쓸기', shape: 'fan', at: 'me', r: 14, half: 1.15, warn: 1.1, end: 2.2, range: 13, mul: 1, push: 3, cool: 3 },
+  slam: { name: '쿵쿵 발구르기', shape: 'disc', at: 'foe', r: 8, reach: 16, warn: 1.6, end: 2.8, range: 20, mul: 1.4, push: 4, cool: 5 },
+  sweep: { name: '와앙 깨물기', shape: 'fan', at: 'me', r: 14, half: 1.15, warn: 1.1, end: 2.2, range: 13, mul: 1, push: 3, cool: 3 },
   charge: { name: '돌진', shape: 'lane', at: 'me', len: 30, half: 3.6, warn: 1.3, run: 0.8, end: 3, range: 40, min: 10, mul: 1.6, push: 5, cool: 9 },
 };
 export const RAID_PATTERN_KEYS = Object.keys(RAID_PATTERNS);
@@ -56,9 +56,10 @@ export const RAID_PATTERN_KEYS = Object.keys(RAID_PATTERNS);
 // hp: 학생 한 명당 체력 (최대 체력 = hp × 학생 수 × 배율) · body: 몸 반지름 (m) · speed: 걷는 빠르기 (m/초) · turn: 도는 빠르기 (라디안/초)
 // 체력 어림: 학생 한 명이 5분에 3만쯤 깎는다고 보고, 반 전원이 하루 한 번씩 4일이면 쓰러지게 (shortcut: 실제 피해를 재서 다듬는다)
 export const RAID_BOSSES = {
-  golem: { name: '바위 거인', lv: 40, hp: 120000, atk: 260, def: 30, eva: 0, crit: 0.1, el: 'neutral', body: 5, height: 14, speed: 3.2, turn: 1.4, patterns: ['slam', 'sweep', 'charge'] },
+  // 티라노: 아이들이 그린 초록 아기 티라노 (2026-12-16 반 그림에서 고름)
+  tyranno: { name: '티라노', lv: 40, hp: 120000, atk: 260, def: 30, eva: 0, crit: 0.1, el: 'neutral', body: 5, height: 12, speed: 3.2, turn: 1.4, patterns: ['slam', 'sweep', 'charge'] },
 };
-export const RAID_BOSS_NOW = 'golem'; // 지금 나오는 보스 (보스가 여럿이 되면 단계대로)
+export const RAID_BOSS_NOW = 'tyranno'; // 지금 나오는 보스 (보스가 여럿이 되면 단계대로)
 export const raidMaxHp = (boss, students, mult = 1) => Math.round(RAID_BOSSES[boss].hp * Math.max(RAID_MIN_STUDENTS, students) * mult);
 
 // 패턴이 닿는 순간 (px, pz) 에 선 학생이 맞나 (pr: 학생 몸 반지름)

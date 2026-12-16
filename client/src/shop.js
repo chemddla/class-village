@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { toon, addOutline } from './materials.js';
 import { brHtml } from './lines.js';
 import { WOOD_BY_ID, STONE_BY_ID, FRUIT_NAMES, FLOWER_BY_ID, JOB_LEVEL, ARROW, BOLTS, TUT_STEPS, TUT_REWARDS, STONE_UP, JOBS, FIELD_BOSS, MONSTERS, MAIN_QUEST, MAIN_STEPS, mainOpen, JOB2_LEVEL } from '../../shared/world.js';
-import { SHOP_COUNTER, WORKBENCH, MONEY, SHOP_REACH, GOODS, RECIPES, sellPrice, itemName, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, BUY_LEVEL, lvGa, POTIONS, LACK, job2MakeStep } from '../../shared/shop.js';
+import { SHOP_COUNTER, MONEY, SHOP_REACH, GOODS, RECIPES, sellPrice, itemName, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, BUY_LEVEL, lvGa, POTIONS, LACK, job2MakeStep } from '../../shared/shop.js';
 import { MATS, countMat } from '../../shared/ages.js';
 import { houseItem } from '../../shared/house.js';
 import { LOOT } from '../../shared/loot.js';
@@ -25,7 +25,7 @@ export function createCounter() {
 }
 const paintMesh = (geo, color) => { const m = new THREE.Mesh(geo, toon(color)); addOutline(m, 0.02); return m; };
 // 작업대 (나무 받침 + 상판 + 모루 모양 돌 + 통나무): 사람 없이 앞에서 X로 만들기 창을 연다. 건물(작업장·가구 공방)이 Lv1 로 서야 생긴다
-export function createWorkbench(scene, at = WORKBENCH, ready = () => true) { // at: 놓는 자리 (가구 공방 작업대도 같은 모양) · ready(): 지금 있나
+export function createWorkbench(scene, at, ready = () => true) { // at: 놓는 자리 (가구 공방 작업대도 같은 모양) · ready(): 지금 있나
   const g = new THREE.Group();
   const top = paintMesh(new THREE.BoxGeometry(1.2, 0.12, 0.7), 0xb07a4a);
   top.position.y = 0.78;
@@ -48,6 +48,23 @@ export function createWorkbench(scene, at = WORKBENCH, ready = () => true) { // 
     near: (x, z) => ready() && Math.hypot(x - at.x, z - at.z) <= SHOP_REACH,
     dist: (x, z) => Math.hypot(x - at.x, z - at.z),
   };
+}
+
+// 공사 게시판 (shared/house.js BUILD_BOARDS): 다리 둘 + 판 + 위 띠 (마을 공사 표지판과 같은 색). 판은 +z(문 쪽 카메라)를 본다
+export function createBuildBoard(scene, [x, z]) {
+  const g = new THREE.Group();
+  for (const dx of [-0.36, 0.36]) { const leg = paintMesh(new THREE.BoxGeometry(0.07, 1.25, 0.07), 0xa8764a); leg.position.set(dx, 0.62, 0); g.add(leg); }
+  const board = paintMesh(new THREE.BoxGeometry(0.85, 0.6, 0.06), 0xe8c48a);
+  board.position.set(0, 0.95, 0.04);
+  const band = paintMesh(new THREE.BoxGeometry(0.85, 0.1, 0.07), 0xd9443a);
+  band.position.set(0, 1.2, 0.045);
+  const note = paintMesh(new THREE.BoxGeometry(0.3, 0.22, 0.02), 0xfffbf0); // 붙여 둔 종이
+  note.position.set(-0.15, 0.9, 0.08);
+  g.add(board, band, note);
+  g.position.set(x, 0.1, z);
+  g.visible = false;
+  scene.add(g);
+  return g;
 }
 
 // ── 상점 창: 팔기(가방에서 모은 것) · 사기(꽃씨) ──
@@ -272,7 +289,7 @@ export const TUT = [
     done: (c) => c.money > 0 || c.shopLv < 1 }, // 상점이 아직 Lv1 이 아니면 넘어가고, 지은 뒤에 팔면 된다
   { icon: '📦', title: '마을 창고 쓰기', go: (c) => (c.storeLv >= 1 ? 'store' : 'townBench'),
     text: '<b>광장 북서쪽</b>의 <b>마을 창고</b> 앞에서 <b>X</b>를 눌러 물건을 넣고 꺼내요.<br>반 모두가 함께 써요!<br>'
-      + '창고가 없으면 <b>마을회관 꾸미기 작업대</b>에서 열 수 있어요.',
+      + '창고가 없으면 <b>마을회관 안 꾸미기 창구</b>에서 열 수 있어요.',
     done: (c) => c.flags.store || c.hallLv < 1, ack: 'storeAck', ackText: '나중에 할래요', ackIf: (c) => c.storeLv < 1 }, // 창고는 한 학생이 재료를 내야 열려서, 아무도 안 열었으면 넘길 수 있게 // 마을회관이 아직 Lv1 이 아니면 (창고를 열 수 없으면) 넘어간다
   { icon: '📜', title: '퀘스트 창 열어 보기', go: null,
     text: '<b>J</b> 키를 누르면 <b>퀘스트 창</b>이 열려요.<br>'

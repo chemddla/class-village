@@ -1235,13 +1235,11 @@ function plotSignAt(p) {
 }
 // 상점 앞자리 (예전 바깥 계산대 자리). 지금 사고파는 계산대는 상점 안에만 있다 (shared/house.js SHOP_IN_COUNTER)
 export const SHOP_COUNTER = { x: -16, z: 1.4, name: '상점' };
-// 작업장 작업대: 작업장이 Lv1 로 서면 건물 앞(표지판 오른쪽)에 생겨 F로 목재·돌·부산물로 도구를 만든다 (부딪힘은 ages.js inBuilt)
-// 마을 사람(NPC)은 두지 않는다. 상점 계산대·작업대 모두 사람 없이 물건만
-export const WORKBENCH = { x: 18.8, z: 0.3, name: '작업대' };
+// 작업장 작업대는 작업장 안에만 있다 (shared/house.js SMITHY_BENCH)
 // 가구 공방 작업대: 가구 공방이 Lv1 로 서면 생겨 집 부품·가구를 만든다 (shared/house.js). 터 앞쪽 끝 (공방 문은 북쪽)
 export const FURN_BENCH = { x: -13.2, z: 6.2, name: '공방 작업대' };
-// 마을회관 꾸미기 작업대: 마을회관이 Lv1 로 서면 생겨 마을 꾸밈(의자·가로등 …)을 만든다 (shared/decor.js). 남쪽 큰길 서쪽, 마을회관 터 동쪽 가장자리 바깥
-export const DECOR_BENCH = { x: -2.35, z: 27.2, name: '꾸미기 작업대' };
+// 마을회관 꾸미기 창구: 마을회관이 Lv1 로 서면 안 창구에서 마을 꾸밈(의자·가로등 …)을 만든다 (shared/decor.js)
+export const DECOR_BENCH = { x: -30, z: -312, name: '꾸미기 창구' }; // 마을회관 안 창구 가운데 (shared/house.js HALL_COUNTER)
 export const STORE = { x: -5.0, z: -2.6, name: '마을 창고' }; // 마을 창고 상자: 광장 북서쪽 (의자·화단·가로등 자리 사이, 남서쪽은 놀이터 포탈)
 STORE.rot = Math.atan2(-STORE.x, 3 - STORE.z); // 앞(자물쇠)이 광장 가운데를 보게 돈 각 (그리기·부딪히기가 같이 쓴다)
 // 약제소 약제대: 약제소가 Lv1 로 서면 생겨 회복 물약을 만든다 (shared/shop.js POTIONS). 가구 공방 작업대와 광장을 사이에 둔 거울 자리
@@ -1385,7 +1383,7 @@ export function generateWorld(seed = 20261118) {
 
   const colliders = [...trees.map((o, i) => ({ x: o.x, z: o.z, r: o.r, tree: i, s: o.s })), ...rocks.map((o, i) => ({ x: o.x, z: o.z, r: o.r, rock: i })), ...propCircles];
   // 건물 터 표지판 기둥·판 (길 쪽)
-  for (const p of PLOTS) { const g = plotSign(p); colliders.push({ x: g.x + g.nx * 0.05, z: g.z + g.nz * 0.05, r: 0.35 }); }
+  for (const p of PLOTS) { const g = plotSign(p); colliders.push({ x: g.x + g.nx * 0.05, z: g.z + g.nz * 0.05, r: 0.35, sign: p.id }); }
   // 과일나무: 광장에서 조금 떨어진 둥근 나무 중 가까운 8그루 (번호 목록)
   const fruitTrees = trees
     .map((t, i) => ({ i, d: Math.hypot(t.x - PLAZA.x, t.z - PLAZA.z), k: t.kind }))
@@ -1847,6 +1845,7 @@ export function isBlocked(x, z, radius = PLAYER_RADIUS) {
   for (const c of (radius <= 1 ? villageCollidersNear(x, z) : WORLD.colliders)) {
     if (c.rock !== undefined && ROCKS_GONE.has(c.rock)) continue; // 곡괭이로 깨뜨린 바위는 지나갈 수 있다
     if (c.tree !== undefined && STUMPS_GONE.has(c.tree)) continue; // 밑동까지 파낸 나무 자리
+    if (c.sign !== undefined && SIGNS_GONE.has(c.sign)) continue; // 치운 공사 표지판
     const dx = x - c.x;
     const dz = z - c.z;
     const rr = (c.tree !== undefined && TREES_DOWN.has(c.tree) ? STUMP_R * c.s : c.r) + radius; // 쓰러진 나무는 밑동만큼만 막는다
@@ -1862,6 +1861,8 @@ export const FLOWERS_GONE = new Set();
 export const TREES_DOWN = new Set();
 // 삽으로 밑동까지 파낸 나무 번호 (다시 자랄 때까지 그 자리는 비어 있다)
 export const STUMPS_GONE = new Set();
+// 치운 공사 표지판 (건물 id): 안이 있는 건물은 Lv1 이 되면 표지판 대신 안에서 키운다 (화면만 채운다)
+export const SIGNS_GONE = new Set();
 export const STUMP_R = 0.3; // 밑동 반지름 (나무 크기 1일 때, m)
 
 // 테스트 서버 광장 요소의 부딪힘 원

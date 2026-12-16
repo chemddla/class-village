@@ -38,8 +38,8 @@ export const CAT_POSTS = {
   workshop: { open: 'furn', spots: [[-11.7, 6.2, -13.2, 6.2]] },
   pharmacy: { open: 'pharm', spots: [[11.7, 6.2, 13.2, 6.2]] },
   forge: { open: 'forge', spots: [[30.5, 0.3, 29, 0.3], [27.5, 0.5, 29, 0.3]] },
-  // 마을회관: 하나는 안 민원 창구 1 뒤 (shared/house.js HALL_DESKS · 창구 끝을 돌아 들어간다) · 하나는 바깥 꾸미기 작업대 옆 (꾸미기 창은 서버가 그 작업대 가까이에서만 받는다)
-  townhall: { open: 'town', spots: [[-32.3, -313.1, -32.3, -311, { via: [[-34.6, -311.75], [-34.4, -312.9]], open: null }], [-0.85, 27.2, -2.35, 27.2]] },
+  // 마을회관: 안 민원 창구 1·2 뒤 (shared/house.js HALL_DESKS · 창구 끝을 돌아 들어간다). 꾸미기 창은 창구 앞(shared/world.js DECOR_BENCH)에서
+  townhall: { open: 'town', spots: [[-32.3, -313.1, -32.3, -311, { via: [[-34.6, -311.75], [-34.4, -312.9]] }], [-30, -313.1, -30, -311, { via: [[-34.6, -311.75], [-34.4, -312.9]] }]] },
   seed: { spots: [[2.6, 20.0, 7.5, 19]] }, // 꽃집 문 앞
   museum: { spots: [[-3.9, -26.0, -10, -27]] },
   orchard: { spots: [[40.6, 7.5, 42, 14]] },

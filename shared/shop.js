@@ -4,7 +4,7 @@
 // - 목재·돌은 팔 수 없다: 건물을 짓고(공동 건설) 도구를 만드는 데 쓴다
 // 처음 들어온 학생은 아무 장비도 없이 시작해 튜토리얼(client/src/shop.js)을 따라 하나씩 해 본다
 import {
-  TOOLS, FISH_BY_ID, BUG_BY_ID, WOOD_BY_ID, STONE_BY_ID, FOSSIL_BY_ID, FLOWER_BY_ID, MUSH_BY_ID, SEED_BY_ID, SEEDS, FRUIT_NAMES, SHOP_COUNTER, WORKBENCH,
+  TOOLS, FISH_BY_ID, BUG_BY_ID, WOOD_BY_ID, STONE_BY_ID, FOSSIL_BY_ID, FLOWER_BY_ID, MUSH_BY_ID, SEED_BY_ID, SEEDS, FRUIT_NAMES, SHOP_COUNTER,
   JOBS, JOB_LEVEL, BAG_MAX, MONSTERS, STONE_UP, TOOL_DURABILITY, JOB2, JOB2_LEVEL,
 } from './world.js';
 import { MATS, countMat, petOf, BUILDINGS } from './ages.js';
@@ -12,7 +12,7 @@ import { LOOT_BY_ID } from './loot.js';
 import { houseItem } from './house.js';
 import { ARMORS, ARMOR_TIERS, ARMOR_SLOTS, armorText } from './armor.js';
 
-export { SHOP_COUNTER, WORKBENCH };
+export { SHOP_COUNTER };
 export const MONEY = 'C'; // 돈의 단위
 export const MONEY_MAX = 9_999_999;
 export const SHOP_REACH = 2.6; // 상점 계산대·작업대와 이만큼(m) 안이면 F로 창을 연다
