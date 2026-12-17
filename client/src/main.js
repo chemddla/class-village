@@ -3264,7 +3264,7 @@ function renderInv() {
   }
   for (const st of STONES.filter((x) => bag.get(x.id) > 0)) {
     add(`stone:${st.id}`, info(cell('🪨', { count: bag.get(st.id), title: `${st.name} ×${bag.get(st.id)}`, color: `#${st.color.toString(16).padStart(6, '0')}` }),
-      `${st.name} ×${bag.get(st.id)} (${RARITY[st.rarity].name}): 작업장에서 도구를 만드는 재료예요`));
+      `${st.name} ×${bag.get(st.id)} (${RARITY[st.rarity].name}): 작업장에서 도구를 만드는 재료예요${st.rarity === 'common' ? '' : `. 남으면 상점에 ${st.price} C에 팔 수도 있어요`}`));
   }
   for (const c of CRAFTED.filter((x) => bag.get(x.id) > 0)) {
     add(`craft:${c.id}`, info(cell(c.icon, { count: bag.get(c.id), title: `${c.name} ×${bag.get(c.id)}`, color: `#${c.color.toString(16).padStart(6, '0')}` }),

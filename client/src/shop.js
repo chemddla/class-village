@@ -87,7 +87,7 @@ export function renderShopPanel(el, { tab, bag, money, own, shopLv = 1, send, se
     }
     const bulk = items.filter(([id]) => !sellAllSkip(id)); // 집 부품·가구·목재는 '모두 팔기'에서 뺀다 (모아 둔 재료를 한 번에 날리지 않게, 줄마다 따로 판다)
     if (bulk.length) h += `<button type="button" class="shop-all" data-sellall="1">모두 팔기 · ${fmtC(bulk.reduce((a, [id, n]) => a + sellPrice(id) * n, 0))}</button>`;
-    h += `<p class="inv-help">흔한 목재와 돌은 팔 수 없어요.<br>건물과 도구를 만드는 소중한 재료예요.<br>단단한 원목·고목·황금 나무는 팔 수 있어요.<br>목재·집 부품·가구는 '모두 팔기'에 들어가지 않아요.</p>`;
+    h += `<p class="inv-help">흔한 목재와 돌멩이는 팔 수 없어요.<br>건물과 도구를 만드는 소중한 재료예요.<br>단단한 원목·고목·황금 나무와<br>반짝이는 돌·철광석·금광석은 팔 수 있어요.<br>목재·광물·집 부품·가구는 '모두 팔기'에 들어가지 않아요.</p>`;
   } else if (shopLv < BUY_LEVEL) {
     h += `<p class="inv-help">상점이 ${lvGa(BUY_LEVEL)} 되면 꽃씨를 살 수 있어요.<br>상점 표지판 앞에서 X를 눌러 함께 레벨을 올려요.</p>`;
   } else {
