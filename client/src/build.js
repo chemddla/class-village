@@ -855,13 +855,12 @@ function building(id, age, W, D, lv = 5) {
     stoneStack(parts, cx, cz, 0.85, ch);
     parts.push(box(1.05, 0.2, 1.05, cx, ch + 0.05, cz, C.stoneDark), box(0.5, 0.05, 0.5, cx, ch + 0.16, cz, 0x2e2a28));
     if (f2) fx('smoke', cx, ch + 0.25, cz, 1); // 굴뚝 연기
-    if (f2) { // 돌 화덕 (왼쪽 · 오른쪽 앞에는 작업대): 돌을 쌓은 몸통 + 아궁이에 벌건 숯 + 위로 불꽃
+    if (f2) { // 돌 화덕 (왼쪽 · 오른쪽 앞에는 작업대): 돌을 쌓은 몸통 + 아궁이에 벌건 숯 (위 불꽃은 없앰)
       const x = -bw / 2 + 0.4, z = front + 0.8;
       stoneStack(parts, x, z, 1.0, 0.85);
       parts.push(box(1.12, 0.12, 1.12, x, 0.91, z, C.stoneDark));
       parts.push(box(0.55, 0.42, 0.05, x, 0.33, z + 0.52, 0x3a2a22), box(0.7, 0.1, 0.1, x, 0.6, z + 0.53, C.stoneDark)); // 아궁이 구멍 + 이맛돌
       for (const [dx, c] of [[-0.15, 0xff5a1e], [0, 0xffa020], [0.15, 0xff7a2a]]) parts.push(box(0.14, 0.1, 0.06, x + dx, 0.2, z + 0.53, c)); // 숯
-      fx('fire', x, 0.97, z, 0.75);
       // 장작더미 (왼쪽 옆벽에 기대어)
       for (let r = 0; r < 3; r++) for (let k = 0; k < 4 - r; k++) {
         const zz = -bd / 2 + 0.5 + (k + r * 0.5) * 0.28;
