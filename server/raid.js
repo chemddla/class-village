@@ -27,7 +27,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // 이 값을 올리면 서버가 켜질 때 한 번: 이번 주 보스 최대 체력을 지금 기준(RAID_BOSSES.hp)으로 다시 정한다(깎인 비율은 그대로) · RAID_RESET_ENTRY 면 오늘 입장권도 비운다 · RAID_RESET_REVIVE 면 비율 대신 체력 가득으로 살리고 쓰러진 기록·기여도를 비운다 (받은 보상은 그대로, 다시 쓰러뜨리면 없는 것만)
 // 1: 2026-12-17 학생 한 명당 체력 12만 → 6만 + 입장권 비움 · 2: 6만 → 6천 (입장권은 그대로) · 3: 공격력 40·입장 무제한과 함께 지금 학생 수로 다시 (비율 그대로) · 4: 6천 → 1만 (5명 몫 5만)
 // 5: 2026-12-17 선생님: 이미 쓰러진 이번 주 티라노를 5만으로 새로 살림 (입장 횟수는 그대로)
-const RAID_RESET = 5, RAID_RESET_ENTRY = false, RAID_RESET_REVIVE = true;
+const RAID_RESET = 6, RAID_RESET_ENTRY = true, RAID_RESET_REVIVE = true;
 
 export function setupRaid(room) {
   const code = room.classCode || '_guest';

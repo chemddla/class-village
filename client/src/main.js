@@ -3901,13 +3901,13 @@ const dailyPop = $id('daily-pop');
 function showDailyPop() {
   dailyPop.innerHTML = '<h3>오늘의 일일 퀘스트</h3><div class="quest-card"><ul class="quest-steps">'
     + myDaily.q.map((d) => `<li><div class="q-head"><span><b>${DAILY[d.k].title}</b></span><b class="q-num">${Math.min(d.h, d.n)} / ${d.n}</b></div><small>${DAILY[d.k].text(d)}</small>${dailyRewardHtml(d)}</li>`).join('')
-    + `</ul></div><p class="inv-help">${dailyTipHtml()}<br>다 하면 오른쪽 📅 일일 단추에서 보상을 받아요.</p>`
+    + `</ul></div><p class="inv-help">${dailyTipHtml()}<br>다 하면 오른쪽 일일 단추에서 보상을 받아요.</p>`
     + '<div class="pop-btns"><button type="button" class="sub" data-pop-quest>진행 상황 보기</button><button type="button" data-pop-ok>확인</button></div>';
   dailyPop.classList.remove('hidden');
   dailyPop.querySelector('[data-pop-ok]').onclick = () => dailyPop.classList.add('hidden');
   dailyPop.querySelector('[data-pop-quest]').onclick = () => { dailyPop.classList.add('hidden'); if (dailyPanel.classList.contains('hidden')) toggleDailyPanel(); };
 }
-// 일일 퀘스트 창: 퀘스트 창(J)과 따로, 오른쪽 📅 일일 단추로 연다 (2026-12-14). 단추의 숫자 = 아직 보상을 안 받은 퀘스트 수 (다 받으면 숫자가 없다)
+// 일일 퀘스트 창: 퀘스트 창(J)과 따로, 오른쪽 일일 단추로 연다 (2026-12-14). 단추의 숫자 = 아직 보상을 안 받은 퀘스트 수 (다 받으면 숫자가 없다)
 const dailyPanel = $id('daily-panel');
 function toggleDailyPanel() {
   dailyPanel.classList.toggle('hidden');
@@ -3986,9 +3986,9 @@ function renderDaily() {
   badge.textContent = left;
   badge.classList.toggle('hidden', !left);
   if (dailyPanel.classList.contains('hidden')) return;
-  if (!myDaily) { dailyPanel.innerHTML = '<h3>📅 일일 퀘스트</h3><p class="inv-help">오늘의 퀘스트를 가져오고 있어요…</p>'; return; }
+  if (!myDaily) { dailyPanel.innerHTML = '<h3>일일 퀘스트</h3><p class="inv-help">오늘의 퀘스트를 가져오고 있어요…</p>'; return; }
   const all = !left;
-  dailyPanel.innerHTML = `<h3>📅 일일 퀘스트 <small>${myDaily.q.length - left} / ${myDaily.q.length}</small></h3><div class="quest-card"><ul class="quest-steps">${myDaily.q.map((d, i) => {
+  dailyPanel.innerHTML = `<h3>일일 퀘스트 <small>${myDaily.q.length - left} / ${myDaily.q.length}</small></h3><div class="quest-card"><ul class="quest-steps">${myDaily.q.map((d, i) => {
     const D = DAILY[d.k];
     const done = d.h >= d.n;
     return `<li class="${d.ok ? 'ok' : ''}"><div class="q-head"><span>${d.ok ? '✔ ' : ''}${D.text(d)}</span><b class="q-num">${Math.min(d.h, d.n)} / ${d.n}</b></div><div class="bar"><i style="width:${Math.min(100, (d.h / d.n) * 100)}%"></i></div>`
@@ -4099,7 +4099,7 @@ function renderQuests() {
         const ok = myHq & (1 << i) || q.done(myHome);
         return `<li class="${ok ? 'ok' : ''}">${ok ? '✔' : workLv < q.lv ? '🔒' : '·'} ${q.title}${ok ? '' : `<small>${workLv < q.lv ? `가구 공방 Lv${q.lv}에 열려요` : q.text}</small>`}</li>`;
       }).join('')}</ul><p>단계마다 경험치 +30</p>`, 'home');
-  // 일일 퀘스트는 이 창에 없다: 오른쪽 📅 일일 단추의 창 (renderDaily)
+  // 일일 퀘스트는 이 창에 없다: 오른쪽 일일 단추의 창 (renderDaily)
   // 진행중 / 완료 탭: 카드를 한 번 그린 뒤 done 표시로 나눈다
   const box = document.createElement('div');
   box.innerHTML = `${tutDone ? mainHtml + tutHtml : tutHtml + mainHtml}${homeHtml}${skillHtml}${jobHtml}${activeHtml}${job2Html}${passiveHtml}`;
@@ -6960,7 +6960,7 @@ function attach(r) {
   r.onMessage('daily', (dq) => {
     for (const [i, d] of dq.q.entries()) {
       const was = myDaily?.d === dq.d ? myDaily.q[i] : null;
-      if (was && was.h < was.n && d.h >= d.n) toast(`일일 퀘스트 완료: ${DAILY[d.k].title}! 오른쪽 📅 일일 단추에서 보상을 받아요`);
+      if (was && was.h < was.n && d.h >= d.n) toast(`일일 퀘스트 완료: ${DAILY[d.k].title}! 오른쪽 일일 단추에서 보상을 받아요`);
     }
     myDaily = dq;
     renderDaily();
