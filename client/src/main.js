@@ -3871,12 +3871,12 @@ const raidPop = $id('raid-pop');
 function showRaidPop([boss, hp, max, mine, joined, now]) {
   const B = RAID_BOSSES[boss] ?? RAID_BOSSES[RAID_BOSS_NOW];
   const pct = max > 0 ? Math.max(0, Math.min(100, (hp / max) * 100)) : 0;
-  const why = hp <= 0 ? '이번 주 보스는 쓰러졌어요' : mine ? '오늘은 이미 들어갔어요' : onRaid ? '레이드 안에 있어요' : '';
+  const why = hp <= 0 ? '이번 주 보스는 쓰러졌어요' : onRaid ? '레이드 안에 있어요' : '';
   raidPop.classList.remove('center');
   dailyPop.classList.add('hidden'); dailyPanel.classList.add('hidden'); // 같은 자리 창이 참가 단추를 가리지 않게
   raidPop.innerHTML = `<h3>${B.by ? `${B.by}의 ` : ''}${B.name}</h3><p class="raid-sub">이번 주 이벤트 레이드 · 반 친구 모두가 함께 체력을 깎아요</p>`
     + `<div class="raid-hp"><i style="width:${pct}%"></i><b>${hp.toLocaleString()} / ${max.toLocaleString()}</b></div>`
-    + `<dl><dt>오늘 입장</dt><dd>${mine} / 1</dd><dt>참여 인원</dt><dd>${joined}명${now ? ` (지금 싸우는 중 ${now}명)` : ''}</dd></dl>`
+    + `<dl><dt>오늘 입장</dt><dd>${mine}번 <small>(무제한)</small></dd><dt>참여 인원</dt><dd>${joined}명${now ? ` (지금 싸우는 중 ${now}명)` : ''}</dd></dl>`
     + `<div class="pop-btns"><button type="button" class="sub" data-raid-close>닫기</button><button type="button" data-raid-go${why ? ' disabled' : ''}>${why || '참가'}</button></div>`;
   raidPop.classList.remove('hidden');
   raidPop.querySelector('[data-raid-close]').onclick = () => raidPop.classList.add('hidden');
@@ -3891,7 +3891,7 @@ function toggleRaidMenu() {
   if (!raidPop.classList.contains('hidden')) { raidPop.classList.add('hidden'); return; }
   const B = RAID_BOSSES[raidBossKey] ?? RAID_BOSSES[RAID_BOSS_NOW];
   raidPop.classList.add('center');
-  raidPop.innerHTML = `<h3>${B.by ? `${B.by}의 ` : ''}${B.name} 레이드</h3><p class="raid-sub">나가면 오늘은 다시 들어올 수 없어요. 그동안 준 피해는 그대로 남아요</p>`
+  raidPop.innerHTML = `<h3>${B.by ? `${B.by}의 ` : ''}${B.name} 레이드</h3><p class="raid-sub">나가도 언제든 다시 들어올 수 있어요. 그동안 준 피해는 그대로 남아요</p>`
     + '<div class="pop-btns"><button type="button" class="sub" data-raid-close>계속 싸우기</button><button type="button" data-raid-out>레이드 나가기</button></div>';
   raidPop.classList.remove('hidden');
   raidPop.querySelector('[data-raid-close]').onclick = () => raidPop.classList.add('hidden');

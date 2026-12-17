@@ -1,4 +1,4 @@
-// 레이드 (서버, docs/레이드_설계.md): 이번 주 공유 체력 · 하루 1번 입장 · 서버가 직접 움직이는 거대 보스
+// 레이드 (서버, docs/레이드_설계.md): 이번 주 공유 체력 · 입장 무제한 (2026-12-17, 전에는 하루 1번) · 서버가 직접 움직이는 거대 보스
 // 보스는 학생 화면이 맡지 않는다 (monSync 아님): 서버가 0.1초마다 노릴 학생·걷기·패턴을 정하고 레이드 안 학생에게만 보낸다
 // 학생이 보스를 때리면 늘 하던 대로 monHit (id RAID_ID) → index.js 가 hit() 에 넘겨 체력을 깎는다. 보스에게 맞았는지는 화면이 스스로 본다 (raidHits)
 //
@@ -23,8 +23,8 @@ const REST = [0.6, 1.4]; // 패턴 사이 쉬는 초 (사이에서 무작위)
 const KILL_STAY = 6000; // 보스가 쓰러진 뒤 레이드에 머무는 시간 (ms): 쓰러지는 모습을 보고 나간다
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // 이 값을 올리면 서버가 켜질 때 한 번: 이번 주 보스 최대 체력을 지금 기준(RAID_BOSSES.hp)으로 다시 정한다(깎인 비율은 그대로) · RAID_RESET_ENTRY 면 오늘 입장권도 비운다
-// 1: 2026-12-17 학생 한 명당 체력 12만 → 6만 + 입장권 비움 · 2: 6만 → 6천 (입장권은 그대로)
-const RAID_RESET = 2, RAID_RESET_ENTRY = false;
+// 1: 2026-12-17 학생 한 명당 체력 12만 → 6만 + 입장권 비움 · 2: 6만 → 6천 (입장권은 그대로) · 3: 공격력 40·입장 무제한과 함께 지금 학생 수로 다시 (비율 그대로)
+const RAID_RESET = 3, RAID_RESET_ENTRY = false;
 
 export function setupRaid(room) {
   const code = room.classCode || '_guest';
@@ -59,14 +59,15 @@ export function setupRaid(room) {
   const tellIn = (type, msg) => { for (const sid of inside.keys()) clientOf(sid)?.send(type, msg); };
   const actMsg = () => [RAID_PATTERN_KEYS.indexOf(boss.act.k), toCm(boss.act.x), toCm(boss.act.z), Math.round(boss.act.rot * 1000), Math.round(boss.actT * 1000)];
 
-  // 레이드 포탈에 들어섬: 하루 1번 (들어가는 순간 씀). 들어가도 되면 true
+  // 레이드에 들어감: 몇 번이든 (오늘 들어간 횟수만 센다). 들어가도 되면 true
   function enter(client, p) {
     week();
     const id = idOf(client.sessionId);
     if (!id) return false;
     if (S.killedAt) { client.send('dgMsg', `이번 주 ${B().name}는 이미 쓰러졌어요! 다음 월요일에 새 보스가 나와요`); return false; }
-    if (S.entered[id] === dailyDay()) { client.send('dgMsg', '레이드는 하루에 한 번만 들어갈 수 있어요. 내일 또 와요!'); return false; }
-    S.entered[id] = dailyDay();
+    const day = dailyDay(), t = S.times ??= {};
+    t[id] = [day, (t[id]?.[0] === day ? t[id][1] : 0) + 1];
+    S.entered[id] = day; // 이번 주 참여한 학생 (참여 인원)
     join(client.sessionId, id, Date.now() + RAID_TIME * 1000);
     return true;
   }
@@ -207,12 +208,12 @@ export function setupRaid(room) {
   }, TICK);
 
   // 시험 명령 /raid (테스트 서버): 오늘 들어간 기록을 지워 다시 들어가게
-  const again = (sid) => { delete S.entered[idOf(sid)]; save(); };
+  const again = (sid) => { delete S.times?.[idOf(sid)]; save(); };
   // 레이드 창 (오른쪽 ⚔️ 레이드 단추)
   function info(client) {
     week();
     const id = idOf(client.sessionId);
-    client.send('raidInfo', [S.boss, Math.round(S.hp), Math.round(S.max), id && S.entered[id] === dailyDay() ? 1 : 0, Object.keys(S.entered).length, inside.size]);
+    client.send('raidInfo', [S.boss, Math.round(S.hp), Math.round(S.max), id && S.times?.[id]?.[0] === dailyDay() ? S.times[id][1] : 0, Object.keys(S.entered).length, inside.size]);
   }
   // 참가: 어디서든 레이드 싸움터 안으로 (들어가도 되는지는 enter 가 본다)
   function go(client, p) {

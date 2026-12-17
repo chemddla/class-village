@@ -29,7 +29,7 @@ const got = (sid, t) => sent.filter((s) => s[0] === sid && s[1] === t);
 const raid = setupRaid(room);
 const max = raidMaxHp(RAID_BOSS_NOW, 0);
 
-// 들어가기: 하루 1번
+// 들어가기 (몇 번이든)
 const a = join('a', 'n:가');
 assert.ok(raid.enter(a, players.get('a')));
 assert.equal(got('a', 'raidIn').length, 1);
@@ -54,14 +54,17 @@ const a2 = join('a2', 'n:가');
 room.tick();
 assert.equal(got('a2', 'raidIn').length, 1, '남은 시간으로 다시 들어옴');
 assert.ok(got('a2', 'raidIn')[0][2][1] < 5 * 60 * 1000);
-// ESC 메뉴로 나감 → 마을 광장으로 · 같은 날 다시는 못 들어감
+// ESC 메뉴로 나감 → 마을 광장으로 · 같은 날 또 들어갈 수 있다 (입장 무제한)
 raid.out(a2);
 assert.equal(got('a2', 'raidEnd').at(-1)[2][1], 'out');
 assert.ok(Math.abs(players.get('a2').x - toCm(PORTALS[0].x)) < 500, '마을 광장으로');
-assert.ok(!raid.go(a2, players.get('a2')));
-assert.match(got('a2', 'dgMsg').at(-1)[2], /하루에 한 번/);
 raid.info(a2);
-assert.deepEqual(got('a2', 'raidInfo').at(-1)[2].slice(3), [1, 1, 0], '오늘 들어감 · 참여 1명 · 지금 0명');
+const once = got('a2', 'raidInfo').at(-1)[2][3];
+assert.ok(once >= 1, '오늘 들어간 횟수');
+assert.ok(raid.go(a2, players.get('a2')), '또 들어감');
+raid.info(a2);
+assert.deepEqual(got('a2', 'raidInfo').at(-1)[2].slice(3), [once + 1, 1, 1], '오늘 횟수 +1 · 참여 1명 · 지금 1명');
+raid.out(a2);
 
 // 다른 학생이 끝까지 깎으면 처치: 마지막 일격 · 그 주에는 못 들어감 · 잠시 뒤 마을로
 // 참가 단추: 레이드 밖 어디서든 나가는 포탈 앞 (레이드 안)으로 옮긴다
