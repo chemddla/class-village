@@ -121,9 +121,11 @@ function cleanSlots(v) {
   return Array.from({ length: 8 }, (_, i) => (typeof v?.[i] === 'string' && SKILLS[v[i]]?.type === 'active' ? v[i] : null));
 }
 // 장비 창 칸 다시 검사: 무기 칸 q · 생활 도구 칸 l, 칸마다 장비 번호(TOOLS) 또는 null (어느 장비를 넣을 수 있는지는 화면이 다시 본다)
+// 소모품 칸 u (숫자 키 1~4): 칸마다 가방 칸 열쇠 ('pot:물약'·'f:과일'·'mush:연근') 또는 null (먹을 수 있는 것인지는 화면이 다시 본다)
 function cleanToolSlots(v) {
   const list = (a) => (Array.isArray(a) ? a.slice(0, 8).map((t) => (Number.isInteger(t) && t > 0 && t < TOOLS.length ? t : null)) : []);
-  return { q: list(v?.q), l: list(v?.l) };
+  const use = (a) => (Array.isArray(a) ? a.slice(0, 4).map((k) => (typeof k === 'string' && /^(pot|f|mush):[\w-]{1,30}$/.test(k) ? k : null)) : []);
+  return { q: list(v?.q), l: list(v?.l), u: use(v?.u) };
 }
 function cleanDura(v) {
   const out = {};
@@ -1541,7 +1543,7 @@ class VillageRoom extends Room {
       client.send('slots', [w.ks ?? null, w.ks === null ? 1 : 0]);
       client.send('tools', [w.qs ?? null, w.qs === null ? 1 : 0]);
     });
-    // 장비 창 무기 칸 · 생활 도구 칸: { q: [장비 번호 또는 null …], l: [생활 도구 번호 또는 null …] } (화면이 'tools' 로 알린다, who.qs 는 ks 와 같은 세 가지)
+    // 장비 창 무기 칸 · 생활 도구 칸 · 소모품 칸: { q: [장비 번호 또는 null …], l: [생활 도구 번호 또는 null …], u: [가방 칸 열쇠 또는 null …] } (화면이 'tools' 로 알린다, who.qs 는 ks 와 같은 세 가지)
     this.onMessage('tools', (client, m) => {
       const w = this.who?.get(client.sessionId);
       if (w && m && typeof m === 'object' && !Array.isArray(m)) w.qs = cleanToolSlots(m);

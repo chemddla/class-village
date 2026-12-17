@@ -226,6 +226,16 @@ button, input, textarea, select { font-family: inherit; }
 #quick .life-group button { background: #e6f5f1; }
 #quick .life-group button.on { border-color: #3f9c8c; background: #cdeee6; }
 #quick .life-group .quick-key { color: #3f9c8c; }
+/* 지금 쓰는 무기 칸: 생활 도구 칸과 소모품 칸 사이 */
+#quick .weapon-cell { margin-right: 2px; }
+#quick .weapon-cell + .use-group { padding-left: 8px; border-left: 2px dashed #e0d4bd; }
+/* 소모품 칸 1~4 (물약·과일): 생활 도구 칸 옆, 살구색 · 다 먹은 칸은 흐리게 · 물약 색은 아래 띠로 */
+#quick .use-group { display: flex; gap: 6px; align-items: center; padding-right: 8px; margin-right: 2px; border-right: 2px dashed #e0d4bd; }
+#quick .use-group:last-child { border-right: 0; padding-right: 0; margin-right: 0; } /* 뒤에 화살 칸이 없으면 나눔 점선도 없이 */
+#quick .use-group button { background: #fdf0e1; }
+#quick .use-group button.out { opacity: 0.55; }
+#quick .use-group button.drop { border-color: #e0913f; background: #fde1c2; }
+#quick .use-group .use-color { position: absolute; left: 9px; right: 9px; bottom: 4px; height: 4px; border-radius: 2px; }
 .inv-help { margin: 0 0 8px; font-size: 12px; font-weight: 500; line-height: 1.5; color: var(--muted); }
 
 #toast {

@@ -1,5 +1,5 @@
 // 조작: 화면 조이스틱(태블릿, 끝까지 밀면 달리기) + 방향키(컴퓨터, 같은 방향 두 번 연타 후 누르고 있으면 달리기. 활쏘기 대결장은 Shift 를 누른 채)
-// Space 회피 구르기(방향키 쪽으로, 안 누르면 정면으로) · C 점프 · Ctrl+1~4 감정 표현 · T 생활 도구(도끼·곡괭이·낚싯대·잠자리채·삽) 들기 · G 생활 행동(필요한 도구는 알아서 듦) · X 과일나무 흔들기·떨어진 과일 줍기 · V 카메라를 등 뒤로 · I 인벤토리 · B 도감 · Z 공격(꾹 누르면 연속, 활은 누르면 조준·떼면 발사) · Q·W·E·R·A·S·D·F 스킬 칸 여덟 (K 스킬 창에서 넣음) · K 스킬 창 · J 퀘스트 창 · M 큰 지도 · 마우스 왼쪽 끌기 시점 돌리기 · 휠 확대/축소
+// Space 회피 구르기(방향키 쪽으로, 안 누르면 정면으로) · C 점프 · Ctrl+1~4 감정 표현 · 1~4 소모품 칸 먹기 · T 생활 도구(도끼·곡괭이·낚싯대·잠자리채·삽) 들기 · G 생활 행동(필요한 도구는 알아서 듦) · X 과일나무 흔들기·떨어진 과일 줍기 · V 카메라를 등 뒤로 · I 인벤토리 · B 도감 · Z 공격(꾹 누르면 연속, 활은 누르면 조준·떼면 발사) · Q·W·E·R·A·S·D·F 스킬 칸 여덟 (K 스킬 창에서 넣음) · K 스킬 창 · J 퀘스트 창 · M 큰 지도 · 마우스 왼쪽 끌기 시점 돌리기 · 휠 확대/축소
 // 활쏘기 대결장: W·A·S·D 이동 · 마우스나 방향키로 둘러보기 · 마우스 왼쪽 클릭이나 Z 쏘기 · Space 점프 · Ctrl 꾹 앉기 · Esc 메뉴
 const JOY_RADIUS = 58; // 손잡이가 움직일 수 있는 최대 거리(px)
 const RUN_AT = 0.8; // 이만큼 이상 밀면 달리기
@@ -74,7 +74,10 @@ export const isKeyTok = (s) => new RegExp(`^${KEY_TOK}$`).test(s);
 // 감정 표현은 Ctrl 을 누른 채 숫자를 눌러야 나온다 (숫자만 누르면 아무 일 없음)
 const isEmote = (name) => name.startsWith('emote');
 // 키보드로 누른 키가 어떤 행동인지: Ctrl 조합이 맞지 않으면 없음
+// 숫자 키 1~4 (Ctrl 없이): 소모품 칸 먹기 (main.js 생활 도구 칸 옆 1~4 칸)
+const USE_KEYS = { Digit1: 'use1', Digit2: 'use2', Digit3: 'use3', Digit4: 'use4', Numpad1: 'use1', Numpad2: 'use2', Numpad3: 'use3', Numpad4: 'use4' };
 const keyAction = (e) => {
+  if (!e.ctrlKey && !e.altKey && !e.metaKey && USE_KEYS[e.code]) return USE_KEYS[e.code];
   const name = ACTION_KEYS[e.code];
   if (!name) return null;
   return isEmote(name) === e.ctrlKey ? name : null;

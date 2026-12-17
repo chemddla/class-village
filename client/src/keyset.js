@@ -12,7 +12,7 @@ const ROWS = [
   ['Space'],
 ];
 const SIDE = [['Insert', 'Home', 'PageUp'], ['Delete', 'End', 'PageDown']];
-const LOCKED = { Digit1: '몸짓', Digit2: '몸짓', Digit3: '몸짓', Digit4: '몸짓' }; // Ctrl+1~4 감정 표현
+const LOCKED = { Digit1: '먹기·몸짓', Digit2: '먹기·몸짓', Digit3: '먹기·몸짓', Digit4: '먹기·몸짓' }; // 1~4 소모품 칸 먹기 · Ctrl+1~4 감정 표현
 const label = codeLabel;
 
 export function createKeyset(panel) {
@@ -34,7 +34,7 @@ export function createKeyset(panel) {
         <div class="ks-side">${SIDE.map((r) => `<div class="ks-row">${r.map(key).join('')}</div>`).join('')}
           <div class="ks-arrows"><span>↑</span><span>← ↓ →</span><small>걷기</small></div></div>
       </div>
-      <p class="ks-tip">${held ? `<b>${BIND_ACTIONS[held][0]} ${BIND_ACTIONS[held][1]}</b> 을(를) 놓을 키를 눌러요 · 아래 칸을 누르면 내려놓아요` : '키에 놓인 아이콘을 아래로 끌어내면 그 키가 비어요 · Ctrl+1~4 몸짓, Enter 말하기는 바꿀 수 없어요'}</p>
+      <p class="ks-tip">${held ? `<b>${BIND_ACTIONS[held][0]} ${BIND_ACTIONS[held][1]}</b> 을(를) 놓을 키를 눌러요 · 아래 칸을 누르면 내려놓아요` : '키에 놓인 아이콘을 아래로 끌어내면 그 키가 비어요 · 1~4 소모품 먹기, Ctrl+1~4 몸짓, Enter 말하기는 바꿀 수 없어요'}</p>
       <div class="ks-pool">${Object.entries(BIND_ACTIONS).map(([a, [ico, nm]]) => `<button type="button" class="ks-act${held === a ? ' on' : ''}" data-act="${a}" draggable="true"><i>${ico}</i><small>${nm}</small><kbd>${keysOf(a)}</kbd></button>`).join('')}</div>
       <div class="ks-btns"><button type="button" data-ks="reset">기본값으로</button><button type="button" data-ks="close">닫기</button></div>`;
   }

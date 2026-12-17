@@ -2863,7 +2863,7 @@ const readQuick = (v) => {
 };
 const quick = readQuick(null);
 let toolsReady = false; // 서버 값을 받기 전에는 알리지 않는다 (처음 칸으로 덮어쓰지 않게)
-const saveTools = () => { if (toolsReady) room?.send('tools', { q: quick, l: lifeQuick }); };
+const saveTools = () => { if (toolsReady) room?.send('tools', { q: quick, l: lifeQuick, u: useQuick }); };
 const saveQuick = saveTools;
 // 단검을 처음 받으면 빈 퀵슬롯에 넣어 준다 (한 번만)
 if (!store.get(localStorage, 'daggerGiven')) {
@@ -2881,6 +2881,29 @@ const readLife = (v) => (Array.isArray(v)
   : Array.from({ length: LIFE_SLOTS }, (_, i) => LIFE_ITEMS[i] ?? null)); // 처음에는 모두 넣어 둔다 (가진 것만 보인다)
 const lifeQuick = readLife(null);
 const saveLife = saveTools;
+// 소모품 칸 (생활 도구 칸 T 옆, 숫자 키 1~4): 칸마다 가방 칸 열쇠('pot:물약'·'f:과일'·'mush:연근') 또는 null
+// 가방에서 물약·과일을 끌어다 놓고, 숫자 키나 칸을 눌러 먹는다. 다 먹어도 칸은 그대로 남아 다시 생기면 또 쓴다
+const USE_SLOTS = 4;
+const useQuick = Array(USE_SLOTS).fill(null);
+// 열쇠 → { id, name, icon, color, use() } (먹을 수 없는 것이면 null)
+function useItem(key) {
+  const m = /^(pot|f|mush):(.+)$/.exec(key ?? '');
+  if (!m) return null;
+  const [, kind, id] = m;
+  if (kind === 'pot') {
+    const r = POTIONS.find((x) => x.id === id);
+    return r ? { id, name: r.name, icon: '🧪', color: r.color, use: () => drinkPotion(r) } : null;
+  }
+  if (kind === 'f') {
+    if (![...FRUITS, FOREST_FRUIT].includes(id)) return null;
+    const name = FRUIT_NAMES[id];
+    return { id, name, icon: FRUIT_ICON[id], use: () => eatHeal({ id, name, icon: FRUIT_ICON[id], ...FRUIT_HEAL[id], verb: '먹었어요', note: `먹으면 ${fruitHealText(id)}` }) };
+  }
+  const mu = MUSHROOMS.find((x) => x.id === id);
+  if (!mu || !FRUIT_HEAL[id]) return null; // 먹을 수 있는 늪 풀(연근)만
+  return { id, name: mu.name, icon: '🪷', color: `#${mu.color.toString(16).padStart(6, '0')}`, use: () => eatHeal({ id, name: mu.name, icon: '🪷', ...FRUIT_HEAL[id], verb: '먹었어요', note: `먹으면 ${fruitHealText(id)}` }) };
+}
+const readUse = (v) => Array.from({ length: USE_SLOTS }, (_, i) => (Array.isArray(v) && useItem(v[i]) ? v[i] : null));
 // 서버가 알려 준 무기 칸·생활 도구 칸으로 (qs: 고른 적 없으면 null → 처음 칸). 예전 저장이라 서버가 모르면(old) 이 브라우저에 남은 칸을 한 번 옮겨 온다
 // 브라우저에 남은 칸은 옮기든 말든 지운다 (같은 컴퓨터로 들어온 다른 캐릭터가 이어받지 않게 · 칸에 있어도 가진 것만 보인다)
 function takeTools(qs, old) {
@@ -2895,6 +2918,7 @@ function takeTools(qs, old) {
   store.del(localStorage, 'lifeQuick');
   readQuick(q).forEach((t, i) => { quick[i] = t; });
   readLife(l).forEach((t, i) => { lifeQuick[i] = t; });
+  readUse(old ? null : qs?.u).forEach((k, i) => { useQuick[i] = k; });
   toolsReady = true;
   if (old && (Array.isArray(q) || Array.isArray(l))) saveTools(); // 옮겨 온 칸을 서버에 저장
   applyOwn(); // 무기 칸이 바뀌었으면 그 무기를 든다 · 칸 그림도 새로
@@ -2966,6 +2990,56 @@ function durabilityBar(t) {
   return `<span class="dura${local.dura[name] <= wearWarn(name) ? ' low' : ''}"><i style="width:${Math.round(k * 100)}%"></i></span>`;
 }
 const duraText = (t) => (WEAR_TOOLS.includes(TOOLS[t]) && !WEAPONS.includes(TOOLS[t]) ? ` · 남은 횟수 ${local.dura[TOOLS[t]]}/${maxDura(TOOLS[t])}` : '');
+// 소모품 칸 그림 (가방 개수가 바뀔 때마다 renderInv 가 다시 그린다)
+// (함수로 만들어 두어 이 줄보다 먼저 그려도 된다)
+function useGroupEl() { return (useGroupEl.el ??= Object.assign(document.createElement('div'), { className: 'use-group' })); }
+const ga = (name) => { const c = (name.charCodeAt(name.length - 1) - 0xac00) % 28; return `${name}${c > 0 ? '이' : '가'}`; };
+// i 번 칸 먹기 (숫자 키 · 칸 누르기)
+function eatSlot(i) {
+  const it = useItem(useQuick[i]);
+  if (!it) { toast(`${i + 1}번 칸이 비어 있어요. 가방(I)에서 물약이나 과일을 끌어다 놓아요`); return; }
+  if (!(bag.get(it.id) > 0)) { toast(`가방에 ${ga(it.name)} 없어요`); return; }
+  toast(it.use());
+  renderInv();
+}
+function setUseSlot(i, key) {
+  const was = useQuick.indexOf(key);
+  if (was >= 0) useQuick[was] = useQuick[i]; // 다른 칸에 있던 것이면 두 칸을 맞바꾼다
+  useQuick[i] = key;
+  saveTools();
+  renderUse();
+}
+function renderUse() {
+  const useGroup = useGroupEl();
+  useGroup.innerHTML = '';
+  useQuick.forEach((key, i) => {
+    const it = useItem(key);
+    const n = it ? bag.get(it.id) ?? 0 : 0;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = it ? (n ? '' : 'out') : 'empty';
+    b.title = it ? `${i + 1}: ${it.name} ×${n} (누르거나 ${i + 1} 키로 먹기 · 우클릭이나 밖으로 끌면 칸 비우기)` : `${i + 1}번 칸: 가방에서 물약이나 과일을 끌어다 놓아요`;
+    b.innerHTML = `<small>${i + 1}</small>${it ? `${it.icon}<em class="ammo${n ? '' : ' out'}">${n}</em>${it.color ? `<b class="use-color" style="background:${it.color}"></b>` : ''}` : ''}`;
+    b.onclick = () => eatSlot(i);
+    b.oncontextmenu = (e) => { e.preventDefault(); if (useQuick[i]) setUseSlot(i, null); };
+    if (it) {
+      b.draggable = true;
+      b.ondragstart = (e) => e.dataTransfer.setData('text/plain', `use:${i}`);
+    }
+    b.ondragover = (e) => { e.preventDefault(); b.classList.add('drop'); };
+    b.ondragleave = () => b.classList.remove('drop');
+    b.ondrop = (e) => {
+      e.preventDefault();
+      b.classList.remove('drop');
+      const from = e.dataTransfer.getData('text/plain');
+      const slot = /^use:(\d)$/.exec(from);
+      if (slot) { setUseSlot(i, useQuick[+slot[1]]); return; } // 칸끼리 옮기기 (맞바꾸기)
+      if (useItem(from)) setUseSlot(i, from);
+      else toast('소모품 칸에는 물약·과일처럼 먹는 것만 놓을 수 있어요');
+    };
+    useGroup.appendChild(b);
+  });
+}
 function renderQuick() {
   ui.quick.innerHTML = '';
   // 생활 도구 칸 (T) — 누르면 들고, 든 것을 다시 누르면 내려놓고 무기를 든다 (무기 칸은 없다: 장비 창에서)
@@ -2986,6 +3060,17 @@ function renderQuick() {
   rk.textContent = 'T';
   life.appendChild(rk);
   ui.quick.appendChild(life);
+  // 지금 쓰는 무기 칸 (생활 도구와 소모품 칸 사이): 생활 도구를 들고 있으면 눌러서 무기를 다시 든다. 무기 바꾸기는 장비 창에서
+  const w = myWeapon();
+  const wb = document.createElement('button');
+  wb.type = 'button';
+  wb.className = `weapon-cell${w ? (w === local.equip ? ' on' : '') : ' empty'}`;
+  wb.title = w ? `${toolLabel(TOOLS[w])} (지금 쓰는 무기${w === local.equip ? '' : ' · 눌러서 들기'})${duraText(w)}` : '무기가 없어요 (장비 창에서 무기를 넣어요)';
+  wb.innerHTML = w ? TOOL_ICON[TOOLS[w]] + durabilityBar(w) : '';
+  wb.onclick = () => { if (w && w !== local.equip) equipTool(w); };
+  ui.quick.appendChild(wb);
+  ui.quick.appendChild(useGroupEl()); // 소모품 칸 1~4
+  renderUse();
   // 생활 도구 옆: 남은 화살·볼트 (그 무기를 들었을 때만. 활이면 화살, 석궁이면 볼트. 보기만 하는 칸)
   for (const [show, icon, n, name] of [[isBow(local.equip), '➶', local.arrows, '화살'], [local.equip === CROSS, '🔩', local.bolts, '석궁 볼트']]) {
     if (show) ui.quick.insertAdjacentHTML('beforeend', `<button type="button" class="ammo-cell" title="${name} ×${n}">${icon}<em class="ammo${n ? '' : ' out'}">${n}</em></button>`);
@@ -3036,6 +3121,7 @@ function itemIcon(id) {
   return { icon: '📦' };
 }
 function renderInv() {
+  renderUse(); // 소모품 칸 개수도 같이
   renderEquip(); // 장비 창도 같은 것(가진 도구·방어구·든 무기)을 보여 준다
   const scroll = ui.inv.querySelector('.inv-grid')?.scrollTop ?? 0; // 다시 그려도 보던 자리 그대로
   ui.inv.innerHTML = '<h3>가방(인벤토리) <small>(I)</small></h3>';
@@ -5333,6 +5419,8 @@ canvas.addEventListener('dragover', (e) => e.preventDefault());
 canvas.addEventListener('drop', (e) => {
   e.preventDefault();
   const key = e.dataTransfer.getData('text/plain');
+  const slot = /^use:(\d)$/.exec(key); // 소모품 칸을 밖으로 끌어내면 그 칸을 비운다 (물건은 가방에 그대로)
+  if (slot) { setUseSlot(+slot[1], null); return; }
   const m = /^(?:f|flower|seed|dug|fossil|fish|stone|craft|wood|loot|bug|home):(.+)$/.exec(key);
   if (!m || !(bag.get(m[1]) > 0)) return;
   room?.send('toss', m[1]);
@@ -5533,6 +5621,8 @@ const input = createInput({
       if (onArena) { duelReload(); return; } // 대결장: R 은 화살 채우기
       if (local.fishing) stopFishing();
       nextLifeTool();
+    } else if (/^use[1-4]$/.test(name)) {
+      if (!onArena) eatSlot(Number(name[3]) - 1); // 숫자 키 1~4: 소모품 칸 먹기
     } else if (name === 'inv') {
       ui.inv.classList.toggle('hidden');
       dexPanel.classList.add('hidden'); // 가방과 도감은 같은 자리에 열려서 하나만
