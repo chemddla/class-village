@@ -270,7 +270,7 @@ export function setupShop(room) {
     }
     // 2차 전직 퀘스트 3단계: 그 갈래 무기를 만들면 2차 직업이 정해진다 (이미 그 2차 직업이면 부서진 무기를 다시 만든 것)
     if (r.j2 && !p.j2) job2Finish(p);
-    if (r.tool) p.own = ownText([...own, r.tool]); // 화살처럼 도구가 아닌 것은 화면이 받아 넣는다 (화살은 아직 브라우저에 저장)
+    if (r.tool) p.own = ownText([...own, r.tool]); // 화살처럼 도구가 아닌 것은 화면이 받아 넣는다 (화살·볼트 수는 화면이 서버에 알려 캐릭터에 저장: ammo)
     checkQuest(p); // 몽둥이(전직했으면 직업 무기)를 만들어 강타 퀘스트가 끝날 수도 있다
     if (r.j2) client.send('job2Tool', r.tool); // 화면이 새 2차 무기를 새것으로 채우고 손에 쥔다
     client.send('made', id);

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Client, getStateCallbacks } from 'colyseus.js';
 import {
   ANIM, COLORS, TOOLS, STONE_UP, ZAP_UP, weaponAtk, mergeLook, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
-  WEAPON_KIND, TOOL_KIND, ARROW, BOLTS, DOG_NAME, dogCoat, dogOn, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, dgGateOf, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, PLAZA_BIRDS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FOREST_FRUIT, FRUIT_NAMES, FRUIT_HEAL, fruitHealText, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, mainXp, MAIN_STEPS, statsOf, abilitiesOf, defCut, resistCut, RESIST_MAX, elemAtkMult, ELEM_ATK_MAX, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS, weaponStat, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, swingAs, JOB2_TOOL, JOB2_SKILLS, bowSpec, farMult, STATUS, burnRoll, fireRes, freezeRoll, iceRes, shockRoll, elecRes, ZAP,
+  WEAPON_KIND, TOOL_KIND, ARROW, BOLTS, AMMO_OLD, DOG_NAME, dogCoat, dogOn, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, dgGateOf, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, PLAZA_BIRDS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FOREST_FRUIT, FRUIT_NAMES, FRUIT_HEAL, fruitHealText, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, mainXp, MAIN_STEPS, statsOf, abilitiesOf, defCut, resistCut, RESIST_MAX, elemAtkMult, ELEM_ATK_MAX, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS, weaponStat, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, swingAs, JOB2_TOOL, JOB2_SKILLS, bowSpec, farMult, STATUS, burnRoll, fireRes, freezeRoll, iceRes, shockRoll, elecRes, ZAP,
   SKILLS, SKILL_TYPES, SKILL_QUESTS, PASSIVE_LV, passiveId, passiveIds, skillOf, JOB_STRIKE, inStrike, inWhirl, inGale, knowsSkill as knowsSkillOf, ACTIVE_QUEST, activeStep, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, MUSHROOMS, MUSH_BY_ID, flowerSpotItem, PICK_FLOWER_REACH, FLOWERS_GONE, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
   BUILT_HOOK, SIGNS_GONE, BRIDGE, RIVER_HALF_WIDTH, riverCenterZ, GIFT_TIERS, giftTier, giftHall, PLOTS, FURN_BENCH, PHARM_BENCH, FORGE_BENCH, HOUSE_LOTS, HOUSE_LOT, FIELD, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
   TELEPORT, canTeleport, PLAYER_STATUS, hitChance, monAvoid, dodgeChance, monAcc,
@@ -2169,24 +2169,44 @@ function nearDrop(x, z, any = false) {
   }
   return best;
 }
-// 화살통에 든 화살 (이 브라우저에 저장). 다 쓰면 화살통이 비어 활을 쏠 수 없다
-local.arrows = (() => { const v = store.get(localStorage, 'arrows'); const n = Number(v); return v !== null && Number.isInteger(n) && n >= 0 && n <= ARROW.test ? n : 0; })(); // 처음에는 화살이 없다
+// 화살통에 든 화살 · 석궁 볼트 (화살과 따로): 캐릭터에 저장한다 (서버 Player ar·bo). 들어오면 서버 값으로 채운다 (takeAmmo)
+// 다 쓰면 화살통이 비어 활을 쏠 수 없다 · 탄창: 남은 발 수 (다 쓰면 장전, 저장하지 않음)
+local.arrows = 0;
+local.bolts = 0;
+local.mag = JOB2.cross.mag;
+let ammoReady = false; // 서버 값을 받기 전에는 알리지 않는다 (0 으로 덮어쓰지 않게)
+// 서버에 알림 (쏘거나 만들거나 받을 때마다). 대결장 화살통은 저장하지 않고 들어가기 전 화살 수를 알린다
+function sendAmmo() {
+  if (!ammoReady) return;
+  const arrows = onArena ? local.duelSave?.arrows ?? local.arrows : local.arrows;
+  room?.send('ammo', [arrows, local.bolts]);
+}
 // cap: 넣을 수 있는 수. 보통은 화살통(ARROW.max)이지만, 시험 명령으로 그보다 많이 받았으면 쓰면서 줄어드는 것은 그대로 둔다
 function setArrows(n, cap = Math.max(ARROW.max, local.arrows ?? 0)) {
   local.arrows = Math.max(0, Math.min(cap, n));
-  if (!onArena) store.set(localStorage, 'arrows', String(local.arrows)); // 대결장 화살통은 저장하지 않는다
+  if (!onArena) sendAmmo(); // 대결장 화살통은 저장하지 않는다
   me?.setArrows(local.arrows);
   renderQuick();
   renderInv();
 }
-// 석궁 볼트 (화살과 따로, 이 브라우저에 저장) · 탄창: 남은 발 수 (다 쓰면 장전, 저장하지 않음)
-local.bolts = (() => { const n = Number(store.get(localStorage, 'bolts')); return Number.isInteger(n) && n >= 0 && n <= BOLTS.test ? n : 0; })();
-local.mag = JOB2.cross.mag;
 function setBolts(n, cap = Math.max(BOLTS.max, local.bolts ?? 0)) {
   local.bolts = Math.max(0, Math.min(cap, n));
-  store.set(localStorage, 'bolts', String(local.bolts));
+  sendAmmo();
   renderQuick();
   renderInv();
+}
+// 들어올 때: 캐릭터에 저장된 화살·볼트 수로. 예전 저장이라 서버가 모르면(AMMO_OLD) 이 브라우저에 남은 수를 한 번 옮겨 온다
+// 브라우저에 남은 수는 옮기든 말든 지운다 (같은 컴퓨터로 들어온 다른 캐릭터가 이어받지 않게)
+function takeAmmo(p) {
+  const old = (k, max) => { const n = Number(store.get(localStorage, k)); return Number.isInteger(n) && n >= 0 && n <= max ? n : 0; };
+  const arrows = p.ar === AMMO_OLD ? old('arrows', ARROW.test) : p.ar ?? 0;
+  const bolts = p.bo === AMMO_OLD ? old('bolts', BOLTS.test) : p.bo ?? 0;
+  store.del(localStorage, 'arrows');
+  store.del(localStorage, 'bolts');
+  ammoReady = true;
+  if (onArena && local.duelSave) local.duelSave.arrows = arrows;
+  else setArrows(arrows, Math.max(ARROW.max, arrows));
+  setBolts(bolts, Math.max(BOLTS.max, bolts)); // 서버에도 알린다 (옮겨 온 수가 저장되게)
 }
 const SHURI = TOOLS.indexOf('shuriken');
 const STAR_THROWS = [ANIM.STAR1, ANIM.STAR2, ANIM.STAR3];
@@ -6296,7 +6316,7 @@ function attach(r) {
       $(p).listen('tut', (v) => { tutSaved = Math.max(tutSaved, v ?? 0); renderTut(); });
       $(p).listen('mq', (v, prev) => { mqSaved = Math.max(mqSaved, v ?? 0); renderTut(); if (prev !== undefined && (v ?? 0) > (prev ?? 0)) room?.send('daily'); }); // 메인 퀘스트 장을 끝내면 일일 퀘스트 보상이 커진다 (덜 한 것은 서버가 맞춤)
       $(p).listen('dc', (v) => { myDc = v ?? 0; renderTut(); }); // 던전 클리어 기록 (메인 퀘스트 던전 단계)
-      if (!p.tut && !p.own && !p.c) setArrows(0); // 처음 시작한 학생: 이 브라우저에 예전 화살이 남아 있어도 비운다 (화살은 아직 브라우저에 저장)
+      takeAmmo(p); // 화살·볼트: 캐릭터에 저장된 수로 (새 캐릭터는 0)
       $(p).listen('cuff', (v) => { // 친구를 너무 많이 때림: 수갑을 차고 잠깐 꼼짝 못 함 (서버가 풀어 준다)
         local.cuffed = v;
         if (v) { me?.say('친구를 너무 많이 때려서 1분 동안 수갑!', 4); toast('친구를 너무 많이 때려서 1분 동안 움직일 수 없어요'); }

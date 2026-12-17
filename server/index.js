@@ -6,7 +6,7 @@ import { Server, Room, ServerError } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { schema, MapSchema, ArraySchema, StateView } from '@colyseus/schema';
 import {
-  ANIM, ANIM_MAX, TOOLS, ARROW, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook, mergeLook, BALLOON, balloonPath, balloonAt, rollGift, rollGiftTier, giftTier, giftId,
+  ANIM, ANIM_MAX, TOOLS, ARROW, BOLTS, AMMO_OLD, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook, mergeLook, BALLOON, balloonPath, balloonAt, rollGift, rollGiftTier, giftTier, giftId,
   WORLD, WOODS, STONES, FRUITS, FOREST_FRUIT, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, FLOWER_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind,
   FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, flowerSpotItem, MUSHROOMS, FISH, BUGS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, SEEDS, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
   PORTALS, PORTAL, portalArrive, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, gatherXp, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, JOB2, JOB2_LEVEL, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
@@ -121,6 +121,8 @@ const Player = schema({
   a: 'uint8', // 동작 번호
   t: 'uint8', // 든 도구 번호 (TOOLS)
   q: 'uint8', // 화살통에 든 화살 개수 (다른 학생 화면의 화살통에 보이게)
+  ar: 'uint8', // 내 화살 수 (캐릭터에 저장: 화면이 'ammo' 로 알려 준다) · AMMO_OLD = 예전 저장이라 아직 모름 (화면이 브라우저에 남은 수를 한 번 옮겨 온다)
+  bo: 'uint8', // 내 석궁 볼트 수 (ar 과 같게)
   name: 'string',
   color: 'uint8',
   look: 'string', // 꾸민 외형(JSON), 비어 있으면 색 번호로 정한 기본 모습
@@ -1498,6 +1500,15 @@ class VillageRoom extends Room {
       client.send('fix', [p.x, p.z]);
     });
 
+    // 화살·볼트 수 (쏘거나 만들거나 받을 때마다): [화살, 볼트]. 캐릭터에 저장한다 (대결장 화살통은 화면이 보내지 않는다)
+    this.onMessage('ammo', (client, m) => {
+      const p = this.state.players.get(client.sessionId);
+      if (!p || !Array.isArray(m)) return;
+      const n = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v)) || 0));
+      p.ar = n(m[0], ARROW.test);
+      p.bo = n(m[1], BOLTS.test);
+    });
+
     // 이동: [x(cm), z(cm), 방향(0~255), 동작, 도구, 화살 개수]
     this.onMessage('m', (client, msg) => {
       const p = this.state.players.get(client.sessionId);
@@ -1928,7 +1939,7 @@ class VillageRoom extends Room {
     const who = p && this.who?.get(sessionId);
     if (!who) return;
     classes.storeSave(this.classCode || '_guest', who.id, {
-      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, mq: p.mq, mqv: MQ_VER, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, jq: p.jq, js: p.js, jn: p.jn, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, en: p.en, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, ms: who.ms, ml: who.ml,
+      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, mq: p.mq, mqv: MQ_VER, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, jq: p.jq, js: p.js, jn: p.jn, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, en: p.en, ar: p.ar === AMMO_OLD ? undefined : p.ar, bo: p.bo === AMMO_OLD ? undefined : p.bo, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, ms: who.ms, ml: who.ml,
     });
   }
   saveAll() {
@@ -1968,6 +1979,9 @@ class VillageRoom extends Room {
     p.ao = armorList(save.ao).join(',');
     p.aw = wornList(save.aw, armorList(p.ao)).join(','); // 가진 것만, 부위마다 하나
     p.en = enhText(enhOf(save.en));
+    // 화살·볼트: 예전에는 브라우저에만 저장했다. 저장에 없으면 AMMO_OLD (화면이 그 브라우저에 남은 수를 한 번 옮겨 와 알려 준다)
+    p.ar = save.ar === undefined ? AMMO_OLD : n(save.ar, ARROW.test);
+    p.bo = save.bo === undefined ? AMMO_OLD : n(save.bo, BOLTS.test);
     // 색은 들어올 때 입장 화면에서 고른 것을 그대로 쓴다 (저장한 색은 나중에 다른 기기에서 처음 들어올 때 쓰려고 남겨 둠)
     if (FREE_LOOK && typeof save.look === 'string' && save.look.length > 2 && !p.look.length) p.look = cleanLook(safeJson(save.look));
     else if (!FREE_LOOK && typeof save.look === 'string') { // 수업 서버: 미용실에서 바꾼 머리·얼굴과 옷가게 옷만 남긴다 (꾸미기 창이 없다)
@@ -2035,6 +2049,8 @@ class VillageRoom extends Room {
     p.aw = '';
     p.en = '';
     p.sb = 0;
+    p.ar = 0; // 새 캐릭터는 화살·볼트 없이 (저장이 있으면 loadInto 가 되돌린다)
+    p.bo = 0;
     { // 체험 학생은 이름이 곧 저장 열쇠
       const id = auth.guest ? `n:${p.name}` : auth.id;
       let dgAt = null; // 하던 던전 판이 있으면 그 자리 [x, z, 방향] (cm)
