@@ -120,6 +120,11 @@ const SAVE_EVERY = 10000; // 들어와 있는 학생을 이만큼(ms)마다 저�
 function cleanSlots(v) {
   return Array.from({ length: 8 }, (_, i) => (typeof v?.[i] === 'string' && SKILLS[v[i]]?.type === 'active' ? v[i] : null));
 }
+// 장비 창 칸 다시 검사: 무기 칸 q · 생활 도구 칸 l, 칸마다 장비 번호(TOOLS) 또는 null (어느 장비를 넣을 수 있는지는 화면이 다시 본다)
+function cleanToolSlots(v) {
+  const list = (a) => (Array.isArray(a) ? a.slice(0, 8).map((t) => (Number.isInteger(t) && t > 0 && t < TOOLS.length ? t : null)) : []);
+  return { q: list(v?.q), l: list(v?.l) };
+}
 function cleanDura(v) {
   const out = {};
   if (!v || typeof v !== 'object') return out;
@@ -1534,6 +1539,12 @@ class VillageRoom extends Room {
       if (!w) return;
       client.send('dura', [w.du ?? {}, w.du ? 0 : 1]);
       client.send('slots', [w.ks ?? null, w.ks === null ? 1 : 0]);
+      client.send('tools', [w.qs ?? null, w.qs === null ? 1 : 0]);
+    });
+    // 장비 창 무기 칸 · 생활 도구 칸: { q: [장비 번호 또는 null …], l: [생활 도구 번호 또는 null …] } (화면이 'tools' 로 알린다, who.qs 는 ks 와 같은 세 가지)
+    this.onMessage('tools', (client, m) => {
+      const w = this.who?.get(client.sessionId);
+      if (w && m && typeof m === 'object' && !Array.isArray(m)) w.qs = cleanToolSlots(m);
     });
     this.onMessage('slots', (client, m) => {
       const w = this.who?.get(client.sessionId);
@@ -1974,7 +1985,7 @@ class VillageRoom extends Room {
     const who = p && this.who?.get(sessionId);
     if (!who) return;
     classes.storeSave(this.classCode || '_guest', who.id, {
-      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, mq: p.mq, mqv: MQ_VER, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, jq: p.jq, js: p.js, jn: p.jn, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, en: p.en, ar: p.ar === AMMO_OLD ? undefined : p.ar, bo: p.bo === AMMO_OLD ? undefined : p.bo, du: who.du ?? undefined, ks: who.ks === null ? undefined : who.ks ?? 0, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, ms: who.ms, ml: who.ml,
+      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, mq: p.mq, mqv: MQ_VER, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, jq: p.jq, js: p.js, jn: p.jn, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, en: p.en, ar: p.ar === AMMO_OLD ? undefined : p.ar, bo: p.bo === AMMO_OLD ? undefined : p.bo, du: who.du ?? undefined, ks: who.ks === null ? undefined : who.ks ?? 0, qs: who.qs === null ? undefined : who.qs ?? 0, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, ms: who.ms, ml: who.ml,
     });
   }
   saveAll() {
@@ -2101,7 +2112,7 @@ class VillageRoom extends Room {
       }
       const save = classes.loadSave(this.classCode || '_guest', id);
       this.loadInto(p, save);
-      this.who.set(client.sessionId, { id, ...this.homeJoin(id, p.name, auth.no, save), dq: cleanDaily(save?.dq), ms: cleanStore(save?.ms), ml: cleanMail(save?.ml), du: save && !save.du ? null : cleanDura(save?.du), ks: save && save.ks === undefined ? null : Array.isArray(save?.ks) ? cleanSlots(save.ks) : undefined }); // ml: 우편함 (server/mail.js) // ms: 개인 창고 (server/store.js) · 우리 집 { lot: 집 터 번호, home } (server/home.js) 은 Player 가 아니라 여기에
+      this.who.set(client.sessionId, { id, ...this.homeJoin(id, p.name, auth.no, save), dq: cleanDaily(save?.dq), ms: cleanStore(save?.ms), ml: cleanMail(save?.ml), du: save && !save.du ? null : cleanDura(save?.du), ks: save && save.ks === undefined ? null : Array.isArray(save?.ks) ? cleanSlots(save.ks) : undefined, qs: save && save.qs === undefined ? null : save?.qs ? cleanToolSlots(save.qs) : undefined }); // ml: 우편함 (server/mail.js) // ms: 개인 창고 (server/store.js) · 우리 집 { lot: 집 터 번호, home } (server/home.js) 은 Player 가 아니라 여기에
       // 던전에서 서버가 다시 켜졌으면(배포) 광장이 아니라 하던 판의 그 자리로 돌아간다 (판과 자리는 서버가 적어 둔 것: server/dungeon.js)
       dgAt ??= this.dungeon.back(id, client.sessionId);
       if (dgAt) { [p.x, p.z, p.r] = dgAt; x = fromCm(p.x); z = fromCm(p.z); }

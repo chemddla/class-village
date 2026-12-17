@@ -2850,17 +2850,18 @@ function showDungeon(on) {
   dgFill(); // 나가면 모두 뺀다
 }
 // 무기 칸: 칸마다 장비 번호 또는 null (지금은 한 칸)
-const quick = (() => {
-  try {
-    const v = JSON.parse(store.get(localStorage, 'quick') ?? 'null');
-    if (Array.isArray(v)) { // 예전 4칸 저장이면 가장 윗단계(뒤 번호) 무기 하나만 남긴다
-      const ok = v.filter((x) => Number.isInteger(x) && x > 0 && x < TOOLS.length);
-      return Array.from({ length: QUICK_SLOTS }, (_, i) => (i === 0 && ok.length ? Math.max(...ok) : null));
-    }
-  } catch { /* 저장된 값이 깨졌으면 처음부터 */ }
+// 무기 칸·생활 도구 칸은 캐릭터에 저장한다 (서버 학생 자리 qs): 들어오면 'mineGet' 으로 받은 값으로 채운다 (takeTools) · 바뀔 때마다 saveTools 로 알린다
+const readQuick = (v) => {
+  if (Array.isArray(v)) { // 예전 4칸 저장이면 가장 윗단계(뒤 번호) 무기 하나만 남긴다
+    const ok = v.filter((x) => Number.isInteger(x) && x > 0 && x < TOOLS.length);
+    return Array.from({ length: QUICK_SLOTS }, (_, i) => (i === 0 && ok.length ? Math.max(...ok) : null));
+  }
   return [3]; // 처음에는 몽둥이 (가방에 있을 때만 보인다)
-})();
-const saveQuick = () => store.set(localStorage, 'quick', JSON.stringify(quick));
+};
+const quick = readQuick(null);
+let toolsReady = false; // 서버 값을 받기 전에는 알리지 않는다 (처음 칸으로 덮어쓰지 않게)
+const saveTools = () => { if (toolsReady) room?.send('tools', { q: quick, l: lifeQuick }); };
+const saveQuick = saveTools;
 // 단검을 처음 받으면 빈 퀵슬롯에 넣어 준다 (한 번만)
 if (!store.get(localStorage, 'daggerGiven')) {
   store.set(localStorage, 'daggerGiven', '1');
@@ -2872,14 +2873,29 @@ const LIFE_ITEMS = [TOOLS.indexOf('axe'), TOOLS.indexOf('pickaxe'), TOOLS.indexO
 const isLifeItem = (t) => LIFE_ITEMS.includes(t);
 // 생활 도구 칸 (장비 창 오른쪽): 칸마다 생활 도구 번호 또는 null. 넣은 것만 아래 생활 도구 줄·R 에 나오고 가방 칸을 차지하지 않는다
 const LIFE_SLOTS = 8;
-const lifeQuick = (() => {
-  try {
-    const v = JSON.parse(store.get(localStorage, 'lifeQuick') ?? 'null');
-    if (Array.isArray(v)) return Array.from({ length: LIFE_SLOTS }, (_, i) => (isLifeItem(v[i]) ? v[i] : null));
-  } catch { /* 저장된 값이 깨졌으면 처음부터 */ }
-  return Array.from({ length: LIFE_SLOTS }, (_, i) => LIFE_ITEMS[i] ?? null); // 처음에는 모두 넣어 둔다 (가진 것만 보인다)
-})();
-const saveLife = () => store.set(localStorage, 'lifeQuick', JSON.stringify(lifeQuick));
+const readLife = (v) => (Array.isArray(v)
+  ? Array.from({ length: LIFE_SLOTS }, (_, i) => (isLifeItem(v[i]) ? v[i] : null))
+  : Array.from({ length: LIFE_SLOTS }, (_, i) => LIFE_ITEMS[i] ?? null)); // 처음에는 모두 넣어 둔다 (가진 것만 보인다)
+const lifeQuick = readLife(null);
+const saveLife = saveTools;
+// 서버가 알려 준 무기 칸·생활 도구 칸으로 (qs: 고른 적 없으면 null → 처음 칸). 예전 저장이라 서버가 모르면(old) 이 브라우저에 남은 칸을 한 번 옮겨 온다
+// 브라우저에 남은 칸은 옮기든 말든 지운다 (같은 컴퓨터로 들어온 다른 캐릭터가 이어받지 않게 · 칸에 있어도 가진 것만 보인다)
+function takeTools(qs, old) {
+  let q = qs?.q;
+  let l = qs?.l;
+  if (old) {
+    const get = (k) => { try { return JSON.parse(store.get(localStorage, k) ?? 'null'); } catch { return null; } };
+    q = get('quick');
+    l = get('lifeQuick');
+  }
+  store.del(localStorage, 'quick');
+  store.del(localStorage, 'lifeQuick');
+  readQuick(q).forEach((t, i) => { quick[i] = t; });
+  readLife(l).forEach((t, i) => { lifeQuick[i] = t; });
+  toolsReady = true;
+  if (old && (Array.isArray(q) || Array.isArray(l))) saveTools(); // 옮겨 온 칸을 서버에 저장
+  applyOwn(); // 무기 칸이 바뀌었으면 그 무기를 든다 · 칸 그림도 새로
+}
 const lifeTools = () => lifeQuick.filter((t) => t !== null && invItems.includes(t));
 const slotItem = (i) => (quick[i] !== null && invItems.includes(quick[i]) && !isLifeItem(quick[i]) ? quick[i] : null); // 가방에 없는 장비·생활 도구는 빈칸으로 본다
 
@@ -6244,7 +6260,7 @@ function attach(r) {
       me.key = charKey(p);
       me.setTool(local.tool);
       me.setArrows(local.arrows);
-      r.send('mineGet'); // 내구도·스킬 키 칸: 캐릭터에 저장된 값을 받는다 (takeDura · takeSlots)
+      r.send('mineGet'); // 내구도·스킬 키 칸·무기 칸·생활 도구 칸: 캐릭터에 저장된 값을 받는다 (takeDura · takeSlots · takeTools)
       me.setStone(myUp);
       me.setEnh(myEn);
       me.setPose(fromCm(p.x), fromCm(p.z), byteToAngle(p.r));
@@ -6877,6 +6893,7 @@ function attach(r) {
   });
   r.onMessage('dura', ([du, old]) => takeDura(du, old === 1));
   r.onMessage('slots', ([ks, old]) => takeSlots(ks, old === 1));
+  r.onMessage('tools', ([qs, old]) => takeTools(qs, old === 1));
   r.onMessage('released', ([kind, lv]) => toast(`${MONSTERS[kind]?.name ?? kind} Lv${lv}을(를) 사육장에 풀어 줬어요`));
   r.onMessage('shopNo', (why) => toast(`${why}`));
   r.onMessage('sold', ([id, n, gain]) => toast(`${itemName(id)} ${n}개를 팔아 ${fmtC(gain)}를 받았어요`));
