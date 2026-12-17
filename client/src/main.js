@@ -2802,7 +2802,8 @@ raidHud.innerHTML = '<div class="raid-name"></div><div class="raid-bar"><i></i><
 document.body.append(raidHud);
 function raidHudSet(hp, max, n) {
   const left = Math.max(0, Math.ceil((raidUntil - performance.now()) / 1000));
-  raidHud.querySelector('.raid-name').textContent = RAID_BOSSES[raidBossKey]?.name ?? '레이드 보스';
+  const B = RAID_BOSSES[raidBossKey];
+  raidHud.querySelector('.raid-name').textContent = B ? `${B.by ? `${B.by}의 ` : ''}${B.name}` : '레이드 보스';
   raidHud.querySelector('i').style.width = `${(max > 0 ? (hp / max) * 100 : 0).toFixed(2)}%`;
   raidHud.querySelector('.raid-sub').textContent = `${hp.toLocaleString()} / ${max.toLocaleString()} (${(max > 0 ? (hp / max) * 100 : 0).toFixed(1)}%) · 🟢 ${n}명 · 남은 시간 ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
 }
@@ -3872,6 +3873,7 @@ function showRaidPop([boss, hp, max, mine, joined, now]) {
   const pct = max > 0 ? Math.max(0, Math.min(100, (hp / max) * 100)) : 0;
   const why = hp <= 0 ? '이번 주 보스는 쓰러졌어요' : mine ? '오늘은 이미 들어갔어요' : onRaid ? '레이드 안에 있어요' : '';
   raidPop.classList.remove('center');
+  dailyPop.classList.add('hidden'); dailyPanel.classList.add('hidden'); // 같은 자리 창이 참가 단추를 가리지 않게
   raidPop.innerHTML = `<h3>${B.by ? `${B.by}의 ` : ''}${B.name}</h3><p class="raid-sub">이번 주 이벤트 레이드 · 반 친구 모두가 함께 체력을 깎아요</p>`
     + `<div class="raid-hp"><i style="width:${pct}%"></i><b>${hp.toLocaleString()} / ${max.toLocaleString()}</b></div>`
     + `<dl><dt>오늘 입장</dt><dd>${mine} / 1</dd><dt>참여 인원</dt><dd>${joined}명${now ? ` (지금 싸우는 중 ${now}명)` : ''}</dd></dl>`

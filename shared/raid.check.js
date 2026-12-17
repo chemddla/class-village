@@ -26,13 +26,14 @@ for (const p of [exit, PORTALS[0]]) {
 }
 
 // 패턴 맞기
-assert.ok(raidHits({ k: 'slam', x: 0, z: 0, rot: 0 }, 7.9, 0));
-assert.ok(!raidHits({ k: 'slam', x: 0, z: 0, rot: 0 }, 9, 0));
-assert.ok(raidHits({ k: 'sweep', x: 0, z: 0, rot: 0 }, 0, 10), '부채꼴 앞');
+const { slam: PS, sweep: PW, charge: PC } = RAID_PATTERNS;
+assert.ok(raidHits({ k: 'slam', x: 0, z: 0, rot: 0 }, PS.r - 0.1, 0));
+assert.ok(!raidHits({ k: 'slam', x: 0, z: 0, rot: 0 }, PS.r + 1, 0));
+assert.ok(raidHits({ k: 'sweep', x: 0, z: 0, rot: 0 }, 0, PW.r - 1), '부채꼴 앞');
 assert.ok(!raidHits({ k: 'sweep', x: 0, z: 0, rot: 0 }, 0, -5), '부채꼴 뒤');
-assert.ok(raidHits({ k: 'sweep', x: 0, z: 0, rot: Math.PI / 2 }, 10, 0), '오른쪽을 보면 오른쪽');
-assert.ok(raidHits({ k: 'charge', x: 0, z: 0, rot: 0 }, 3, 20), '돌진 길 위');
-assert.ok(!raidHits({ k: 'charge', x: 0, z: 0, rot: 0 }, 5, 20), '돌진 길 옆');
+assert.ok(raidHits({ k: 'sweep', x: 0, z: 0, rot: Math.PI / 2 }, PW.r - 1, 0), '오른쪽을 보면 오른쪽');
+assert.ok(raidHits({ k: 'charge', x: 0, z: 0, rot: 0 }, PC.half - 0.2, PC.len * 0.6), '돌진 길 위');
+assert.ok(!raidHits({ k: 'charge', x: 0, z: 0, rot: 0 }, PC.half + 1, PC.len * 0.6), '돌진 길 옆');
 assert.ok(!raidHits({ k: 'charge', x: 0, z: 0, rot: 0 }, 0, RAID_PATTERNS.charge.len + 2), '돌진 길 끝 너머');
 assert.ok(!raidHits({ k: 'nope', x: 0, z: 0, rot: 0 }, 0, 0));
 

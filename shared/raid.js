@@ -12,7 +12,7 @@ export const RAID_TIME = 5 * 60; // 한 번 들어가면 싸우는 시간 (초).
 export const RAID_MULT = { min: 0.5, max: 3 }; // 선생님 체력 배율 범위
 export const RAID_MIN_STUDENTS = 5; // 학생 수가 적어도 이만큼은 있는 셈 치고 체력을 정한다
 export const RAID_DPS_MAX = 4000; // 한 학생이 1초에 깎을 수 있는 가장 큰 피해 (넘는 만큼은 버림, 서버)
-export const RAID_CAM = 1.45; // 레이드 맵 안 카메라 거리 배수 (거대 보스가 화면에 들어오게)
+export const RAID_CAM = 1.15; // 레이드 맵 안 카메라 거리 배수 (보스가 화면에 들어오게 · 2026-12-17 보스 크기 절반이라 1.45 → 1.15)
 export const RAID_PITCH = 0.4; // 레이드 맵 안 카메라 높이각의 위 한도 (라디안, 마을 기본 약 0.75)
 
 // 나가는 포탈 (레이드 → 들판): 싸움터 남쪽 둘레 밖 좁은 골목 끝, 안쪽(북쪽)을 바라봄
@@ -46,9 +46,10 @@ export function raidWeekLeft(now = Date.now()) {
 // warn: 예고가 차오르는 초 (다 차는 순간 닿음) · end: 패턴이 끝나는 초 · range: 노린 학생이 이만큼(m) 안이면 쓸 수 있음 · min: 이보다 가까우면 안 씀
 // mul: 공격력 배수 · push: 맞으면 밀려나는 거리 (m) · run: (lane) 예고 뒤 보스가 직선을 따라 달리는 초 · cool: 다시 쓰기까지 초
 export const RAID_PATTERNS = {
-  slam: { name: '쿵쿵 발구르기', shape: 'disc', at: 'foe', r: 8, reach: 16, warn: 1.6, end: 2.8, range: 20, mul: 1.4, push: 4, cool: 5 },
-  sweep: { name: '와앙 깨물기', shape: 'fan', at: 'me', r: 14, half: 1.15, warn: 1.1, end: 2.2, range: 13, mul: 1, push: 3, cool: 3 },
-  charge: { name: '돌진', shape: 'lane', at: 'me', len: 30, half: 3.6, warn: 1.3, run: 0.8, end: 3, range: 40, min: 10, mul: 1.6, push: 5, cool: 9 },
+  // 2026-12-17 보스 크기 절반: 범위도 줄인다 (학생 크기는 그대로라 절반보다 조금 크게 · 피할 거리는 남긴다)
+  slam: { name: '쿵쿵 발구르기', shape: 'disc', at: 'foe', r: 5, reach: 10, warn: 1.6, end: 2.8, range: 12, mul: 1.4, push: 3, cool: 5 },
+  sweep: { name: '와앙 깨물기', shape: 'fan', at: 'me', r: 8, half: 1.15, warn: 1.1, end: 2.2, range: 7.5, mul: 1, push: 2.5, cool: 3 },
+  charge: { name: '돌진', shape: 'lane', at: 'me', len: 20, half: 2.2, warn: 1.3, run: 0.8, end: 3, range: 26, min: 6, mul: 1.6, push: 3.5, cool: 9 },
 };
 export const RAID_PATTERN_KEYS = Object.keys(RAID_PATTERNS);
 
@@ -57,7 +58,7 @@ export const RAID_PATTERN_KEYS = Object.keys(RAID_PATTERNS);
 // 체력 어림: 학생 한 명이 5분에 3만쯤 깎는다고 보고, 반 전원이 하루 한 번씩 4일이면 쓰러지게 (shortcut: 실제 피해를 재서 다듬는다)
 export const RAID_BOSSES = {
   // 티라노: 아이들이 그린 초록 아기 티라노 (2026-12-16 반 그림에서 고름)
-  tyranno: { name: '티라노', by: '손영민', lv: 40, hp: 120000, atk: 20, def: 30, eva: 0, crit: 0.1, el: 'neutral', body: 5, height: 12, speed: 3.2, turn: 1.4, patterns: ['slam', 'sweep', 'charge'] }, // 이벤트 레이드 (2026-12-17): atk 260 → 20 · 1레벨 학생도 몇 대는 버틴다 (날개콩 한 대가 19) · by: 디자인한 학생 (레이드 창 제목 '손영민의 티라노')
+  tyranno: { name: '티라노', by: '손영민', lv: 40, hp: 60000, atk: 20, def: 10, eva: 0, crit: 0.1, el: 'neutral', size: 0.5, body: 2.5, height: 6, speed: 3.2, turn: 1.4, patterns: ['slam', 'sweep', 'charge'] }, // 이벤트 레이드 (2026-12-17): atk 260 → 20 · 1레벨 학생도 몇 대는 버틴다 (날개콩 한 대가 19) · by: 디자인한 학생 (레이드 창·체력 바 제목 '손영민의 티라노') · 이벤트 밸런스: hp 120000 → 60000 (반 전원이 하루 한 번씩 이틀이면), def 30 → 10 (낮은 레벨도 잘 깎인다) · size: 화면 몸 배율 (절반)
 };
 export const RAID_BOSS_NOW = 'tyranno'; // 지금 나오는 보스 (보스가 여럿이 되면 단계대로)
 export const raidMaxHp = (boss, students, mult = 1) => Math.round(RAID_BOSSES[boss].hp * Math.max(RAID_MIN_STUDENTS, students) * mult);

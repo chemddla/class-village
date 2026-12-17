@@ -197,7 +197,7 @@ function tyrannoBody() {
   // 얼굴 겉면에 딱 붙는 무늬: 동그란 판의 점마다 머리 겉면에 내려앉힌다 (곡면을 따라 휘어 가장자리가 뜨거나 묻히지 않는다)
   // dome: 가운데를 살짝 볼록하게 (눈) · 겹쳐 그릴 때 깜빡이지 않게 재질을 앞으로 당긴다
   // 기울기에 비례해 당기는 값(factor)은 비스듬히 볼 때 머리 너머로 비쳐 보이게 해서 쓰지 않는다 · 겉면에서 띄운 높이로 가려짐을 막는다
-  const decalMat = (mat, k = 1) => { const m = mat.clone(); m.polygonOffset = true; m.polygonOffsetFactor = 0; m.polygonOffsetUnits = -4 * k; m.side = THREE.DoubleSide; return m; }; // 양면: 굽은 겉면에서 삼각형이 뒤집혀도 구멍이 나지 않게
+  const decalMat = (mat, k = 1) => { const m = mat.clone(); m.onBeforeCompile = mat.onBeforeCompile; m.customProgramCacheKey = mat.customProgramCacheKey; m.polygonOffset = true; m.polygonOffsetFactor = 0; m.polygonOffsetUnits = -4 * k; m.side = THREE.DoubleSide; return m; }; // 양면: 굽은 겉면에서 삼각형이 뒤집혀도 구멍이 나지 않게
   const decal = (c, rx, ry, mat, { lift = 0.02, dome = 0, rot = 0 } = {}) => {
     const g = new THREE.RingGeometry(0.0001, 1, 40, 8), p = g.attributes.position;
     const n = c.n, t1 = V(0, 0, 0).crossVectors(UP, n).normalize(), t2 = V(0, 0, 0).crossVectors(n, t1);
@@ -377,6 +377,8 @@ export function createRaidBoss(scene, { boss = RAID_BOSS_NOW, onAttack, onPush }
   const body = tyrannoBody();
   const root = body.root;
   root.userData.batches = []; // 부품을 묶지 않음
+  const S = BS.size ?? 1; // 화면 몸 배율 (관절·자세는 원래 크기로 잡고 통째로 줄인다) · 이펙트 크기·높이도 이만큼
+  root.scale.setScalar(S);
   scene.add(root);
   const warns = { disc: warning('disc'), fan: warning('fan', { half: RAID_PATTERNS.sweep.half }), lane: warning('lane') };
   for (const w of Object.values(warns)) for (const m of w.meshes) scene.add(m);
@@ -439,11 +441,11 @@ export function createRaidBoss(scene, { boss = RAID_BOSS_NOW, onAttack, onPush }
     spawn('ring', x, 0.12, z, { size: 1, grow: r * 0.7, life: 0.7 });
     for (let i = 0; i < puffs; i++) {
       const a = (i / puffs) * Math.PI * 2 + R(-0.15, 0.15), sp = R(r * 0.9, r * 1.6);
-      spawn('dust', x + Math.sin(a) * r * 0.25, R(0.6, 1.2), z + Math.cos(a) * r * 0.25, { vx: Math.sin(a) * sp, vz: Math.cos(a) * sp, vy: R(0.5, 2), size: R(0.9, 1.4), grow: R(2.2, 3.2), life: R(0.8, 1.2) });
+      spawn('dust', x + Math.sin(a) * r * 0.25, R(0.6, 1.2) * S, z + Math.cos(a) * r * 0.25, { vx: Math.sin(a) * sp, vz: Math.cos(a) * sp, vy: R(0.5, 2) * S, size: R(0.9, 1.4) * S, grow: R(2.2, 3.2), life: R(0.8, 1.2) });
     }
     for (let i = 0; i < rocks; i++) {
-      const a = R(0, Math.PI * 2), sp = R(2, 7);
-      spawn(i % 3 ? 'rock' : 'grass', x + Math.sin(a) * R(0, r * 0.4), 0.5, z + Math.cos(a) * R(0, r * 0.4), { vx: Math.sin(a) * sp, vz: Math.cos(a) * sp, vy: R(7, 13), g: 28, size: R(0.25, 0.55), life: R(0.9, 1.3) });
+      const a = R(0, Math.PI * 2), sp = R(2, 7) * S;
+      spawn(i % 3 ? 'rock' : 'grass', x + Math.sin(a) * R(0, r * 0.4), 0.5 * S, z + Math.cos(a) * R(0, r * 0.4), { vx: Math.sin(a) * sp, vz: Math.cos(a) * sp, vy: R(7, 13) * S, g: 28 * S, size: R(0.25, 0.55) * S, life: R(0.9, 1.3) });
     }
   };
   const fwd = (d) => [px + Math.sin(rot) * d, pz + Math.cos(rot) * d];
@@ -468,6 +470,19 @@ export function createRaidBoss(scene, { boss = RAID_BOSS_NOW, onAttack, onPush }
     groundPts.push([o, pts]);
   });
   const gInv = new THREE.Matrix4(), gM = new THREE.Matrix4(), gV = new THREE.Vector3();
+  // 자세 섞기: 바뀌는 순간 모든 관절을 찍어 두고, BLEND 초 동안 찍은 자세 → 새 동작 자세로 부드럽게 옮겨 간다 (한 프레임에 튀지 않게)
+  const BLEND = 0.3;
+  const blendJ = [body.hips, body.torso, body.neck, body.jaw, body.tail, ...body.arms.flatMap((a) => [a.sh, a.el]), ...body.legs.flatMap((l) => [l.hip, l.knee])];
+  const snapQ = blendJ.map(() => new THREE.Quaternion()), snapHip = new THREE.Vector3();
+  let poseKey = null, blendT = BLEND;
+  const snapPose = () => { blendJ.forEach((j, i) => snapQ[i].copy(j.quaternion)); snapHip.copy(body.hips.position); blendT = 0; };
+  const blendPose = (dt) => {
+    if (blendT >= BLEND) return;
+    blendT += dt;
+    const w = ease(Math.min(1, blendT / BLEND));
+    blendJ.forEach((j, i) => j.quaternion.slerpQuaternions(snapQ[i], j.quaternion.clone(), w));
+    body.hips.position.lerpVectors(snapHip, body.hips.position.clone(), w);
+  };
   function keepAboveGround() {
     root.updateMatrixWorld(true);
     gInv.copy(root.matrixWorld).invert();
@@ -479,12 +494,14 @@ export function createRaidBoss(scene, { boss = RAID_BOSS_NOW, onAttack, onPush }
     }
     if (lo < 0) body.hips.position.y -= lo;
   }
+  let walkAmp = 0;
   const after = (t, a, d) => ease(Math.min(1, Math.max(0, (t - a) / d)));
   function pose(dt, moving) {
     clock += dt;
-    walk += dt * (moving ? 3 : 0);
+    walk += dt * 3 * walkAmp;
+    walkAmp += ((moving ? 1 : 0) - walkAmp) * Math.min(1, dt * 5); // 걷기 ↔ 서기를 서서히
     const b = body;
-    const sw = moving ? Math.sin(walk) : 0, breathe = Math.sin(clock * 1.6);
+    const sw = Math.sin(walk) * walkAmp, breathe = Math.sin(clock * 1.6);
     // 기본: 뒤뚱뒤뚱 걷기 · 숨쉬기 · 꼬리 살랑
     b.legs.forEach((l) => { l.hip.rotation.x = sw * 0.5 * l.k; l.knee.rotation.x = Math.max(0, -sw * l.k) * 0.5; });
     b.hips.position.y = HIP_Y + Math.abs(sw) * 0.3 + breathe * 0.06;
@@ -533,15 +550,15 @@ export function createRaidBoss(scene, { boss = RAID_BOSS_NOW, onAttack, onPush }
       b.torso.rotation.x = (-0.1 * wind + 0.25 * bite) * (1 - rec);
       b.tail.rotation.y -= (0.3 * wind - 0.6 * bite) * (1 - rec);
     } else if (act.k === 'charge') { // 돌진: 머리를 낮추고 웅크렸다가 → 꼬리를 쭉 펴고 내달림
-      const crouch = ease(Math.min(1, t / P.warn)), run = t > P.warn && t < P.warn + P.run;
+      const crouch = ease(Math.min(1, t / P.warn)), rw = after(t, P.warn, 0.12) * (1 - after(t, P.warn + P.run, 0.35)); // 달리기를 서서히 켜고 끈다 (멈출 때 다리가 튀지 않게)
       const k = crouch * (t < P.warn + P.run ? 1 : Math.max(0, 1 - (t - P.warn - P.run) / 0.6));
       b.torso.rotation.x = 0.5 * k;
       b.neck.rotation.x = 0.05 * k; // 머리는 앞을 노려본다
-      b.arms.forEach((a) => { a.sh.rotation.x = -0.3 + 0.4 * k + (run ? Math.sin(walk + a.k) * 0.3 : 0); });
+      b.arms.forEach((a) => { a.sh.rotation.x = -0.3 + 0.4 * k + Math.sin(walk + a.k) * 0.3 * rw; });
       b.jaw.rotation.x = 0.06 + 0.3 * k;
-      b.hips.position.y -= 0.6 * k * (run ? 0.3 : 1);
+      b.hips.position.y -= 0.6 * k * (1 - 0.7 * rw);
       b.tail.rotation.x = 0.04 - 0.2 * k; // 꼬리를 쭉 뻗음
-      if (run) { walk += dt * 14; b.legs.forEach((l) => { l.hip.rotation.x = Math.sin(walk) * 0.9 * l.k; l.knee.rotation.x = Math.max(0, -Math.sin(walk) * l.k) * 0.8; }); }
+      if (rw > 0) { walk += dt * 14 * rw; const L = THREE.MathUtils.lerp; b.legs.forEach((l) => { l.hip.rotation.x = L(l.hip.rotation.x, Math.sin(walk) * 0.9 * l.k, rw); l.knee.rotation.x = L(l.knee.rotation.x, Math.max(0, -Math.sin(walk) * l.k) * 0.8, rw); }); }
     }
   }
   // 패턴 예고·닿기 (닿았는지는 내 캐릭터만 본다)
@@ -561,15 +578,15 @@ export function createRaidBoss(scene, { boss = RAID_BOSS_NOW, onAttack, onPush }
       FX.burst('stone', 26, fx, 0.4, fz, { floor: 0, spread: Math.PI, power: 2.2, ring: true });
       if (act.k === 'slam') {
         quake(act.x, act.z, P.r, { rocks: 16, puffs: 20 }); // 노린 자리가 쾅
-        const [bx, bz] = fwd(1.5); quake(bx, bz, 4, { rocks: 4, puffs: 8 }); // 구른 발밑도 들썩
+        const [bx, bz] = fwd(1.5 * S); quake(bx, bz, 4 * S, { rocks: 4, puffs: 8 }); // 구른 발밑도 들썩
       } else if (act.k === 'sweep') { // 와앙: 입 앞에서 하얀 이빨 자국 둘이 부채꼴로 퍼지고 노란 별이 튄다
-        const [mx, mz] = fwd(7);
-        spawn('arc', mx, 6.6, mz, { size: 2, grow: 3.2, life: 0.35, rotY: rot - Math.PI / 2, tilt: -0.25 });
-        spawn('arc', mx, 5.4, mz, { size: 1.8, grow: 3, life: 0.4, rotY: rot - Math.PI / 2, tilt: 0.25 });
-        for (let i = 0; i < 7; i++) { const a = rot + R(-1, 1); spawn('star', mx, R(5.5, 6.8), mz, { vx: Math.sin(a) * R(3, 7), vz: Math.cos(a) * R(3, 7), vy: R(1, 4), size: R(0.35, 0.6), life: R(0.4, 0.6) }); }
-        for (let i = 0; i < 9; i++) { const a = rot + (i / 8 - 0.5) * P.half * 2, d = R(5, P.r * 0.8); spawn('dust', px + Math.sin(a) * d, 0.8, pz + Math.cos(a) * d, { vx: Math.sin(a) * 4, vz: Math.cos(a) * 4, vy: 1, size: R(0.8, 1.2), grow: 2.4, life: 0.8 }); }
+        const [mx, mz] = fwd(7 * S);
+        spawn('arc', mx, 6.6 * S, mz, { size: 2 * S, grow: 3.2, life: 0.35, rotY: rot - Math.PI / 2, tilt: -0.25 });
+        spawn('arc', mx, 5.4 * S, mz, { size: 1.8 * S, grow: 3, life: 0.4, rotY: rot - Math.PI / 2, tilt: 0.25 });
+        for (let i = 0; i < 7; i++) { const a = rot + R(-1, 1); spawn('star', mx, R(5.5, 6.8) * S, mz, { vx: Math.sin(a) * R(3, 7) * S, vz: Math.cos(a) * R(3, 7) * S, vy: R(1, 4) * S, size: R(0.35, 0.6) * S, life: R(0.4, 0.6) }); }
+        for (let i = 0; i < 9; i++) { const a = rot + (i / 8 - 0.5) * P.half * 2, d = R(5 * S, P.r * 0.8); spawn('dust', px + Math.sin(a) * d, 0.8 * S, pz + Math.cos(a) * d, { vx: Math.sin(a) * 4 * S, vz: Math.cos(a) * 4 * S, vy: S, size: R(0.8, 1.2) * S, grow: 2.4, life: 0.8 }); }
       } else if (act.k === 'charge') { // 박차고 나감: 뒤로 흙먼지가 튄다
-        for (let i = 0; i < 10; i++) { const a = rot + Math.PI + R(-0.8, 0.8); spawn('dust', px + Math.sin(a) * 2, 0.8, pz + Math.cos(a) * 2, { vx: Math.sin(a) * R(4, 9), vz: Math.cos(a) * R(4, 9), vy: R(0.5, 2), size: R(1, 1.5), grow: 2.8, life: R(0.7, 1) }); }
+        for (let i = 0; i < 10; i++) { const a = rot + Math.PI + R(-0.8, 0.8); spawn('dust', px + Math.sin(a) * 2 * S, 0.8 * S, pz + Math.cos(a) * 2 * S, { vx: Math.sin(a) * R(4, 9) * S, vz: Math.cos(a) * R(4, 9) * S, vy: R(0.5, 2) * S, size: R(1, 1.5) * S, grow: 2.8, life: R(0.7, 1) }); }
       }
       if (me && !dead && raidHits(act, me.x, me.z)) {
         onAttack?.(act.x, act.z, { atk: BS.atk * P.mul, crit: BS.crit }, RAID_ID);
@@ -609,7 +626,7 @@ export function createRaidBoss(scene, { boss = RAID_BOSS_NOW, onAttack, onPush }
       const ex = px + ((ax - px) / d) * BS.body * 0.85, ez = pz + ((az - pz) / d) * BS.body * 0.85;
       const at = hits(px, pz) ? [px, pz] : hits(ex, ez) ? [ex, ez] : null;
       if (!at) return null;
-      if (!power) return { x: at[0], z: at[1], y: 4, dmg: 0 };
+      if (!power) return { x: at[0], z: at[1], y: 4 * S, dmg: 0 };
       return this.takeHit(at, power * defCut(BS.def));
     },
     applyHit(ax, az, dmg) {
@@ -620,7 +637,7 @@ export function createRaidBoss(scene, { boss = RAID_BOSS_NOW, onAttack, onPush }
     // 체력은 서버가 정한다: 여기서는 바로 깎아 보여 주기만 (0.2초 뒤 서버 값으로 맞춰짐). 쓰러뜨림도 서버가 알린다 (dead 는 늘 false)
     takeHit(at, dmg) {
       hp = Math.max(1, hp - dmg);
-      return { x: at[0], z: at[1], y: 4, dmg, kind: 'raid', lv: BS.lv, id: RAID_ID, dead: false };
+      return { x: at[0], z: at[1], y: 4 * S, dmg, kind: 'raid', lv: BS.lv, id: RAID_ID, dead: false };
     },
     burnHit(dmg) { return dead || !(dmg > 0) ? null : this.takeHit([px, pz], dmg); },
     burn(sec) { if (sec > 0 && !dead) burnUntil = Math.max(burnUntil, performance.now() + sec * 1000); },
@@ -646,7 +663,7 @@ export function createRaidBoss(scene, { boss = RAID_BOSS_NOW, onAttack, onPush }
       if (!RAID_PATTERNS[k] || dead) return;
       act = { k, x, z, rot: r, t: ms / 1000, hit: false };
       if (ms > RAID_PATTERNS[k].warn * 1000) act.hit = true; // 이미 닿은 뒤에 들어옴
-      rot = trot = r;
+      trot = r; // 몸은 부드럽게 돌아선다 (예고·닿기 판정은 act.rot 로 본다)
     },
     kill() { dead = true; deadT = 0; act = null; hideWarns(); hp = 0; },
     update(dt, me) {
@@ -659,15 +676,19 @@ export function createRaidBoss(scene, { boss = RAID_BOSS_NOW, onAttack, onPush }
         deadT += dt;
         if (!landed && deadT > 1.25) { // 옆으로 쿵: 몸이 닿는 자리에 흙먼지 · 머리 위로 별
           landed = true;
-          const sx = px + Math.cos(rot) * 3, sz = pz - Math.sin(rot) * 3;
-          quake(sx, sz, 7, { rocks: 8, puffs: 18 });
-          for (let i = 0; i < 5; i++) spawn('star', sx + R(-2, 2), R(3, 5), sz + R(-2, 2), { vy: R(2, 4), size: R(0.4, 0.6), life: R(0.6, 0.9) });
+          const sx = px + Math.cos(rot) * 3 * S, sz = pz - Math.sin(rot) * 3 * S;
+          quake(sx, sz, 7 * S, { rocks: 8, puffs: 18 });
+          for (let i = 0; i < 5; i++) spawn('star', sx + R(-2, 2) * S, R(3, 5) * S, sz + R(-2, 2) * S, { vy: R(2, 4) * S, size: R(0.4, 0.6) * S, life: R(0.6, 0.9) });
         }
       } else landed = false;
       actStep(dt, me);
       fxStep(dt);
+      const was = poseKey;
+      poseKey = dead ? 'dead' : act;
+      if (poseKey !== was) snapPose(); // 기술 시작·끝·쓰러짐: 직전 자세에서 새 자세로 섞어 넘어간다
       pose(dt, !act && Math.hypot(px - ox, pz - oz) > dt * 0.8);
-      keepAboveGround();
+      blendPose(dt);
+      keepAboveGround(); // 섞은 뒤에 재야 섞는 동안에도 땅에 묻히지 않는다
       root.position.set(px, 0, pz);
       root.rotation.y = rot;
     },
