@@ -7817,6 +7817,7 @@ const MON_FAR_ANIM = 15; // 화면 안 몬스터도 이보다 멀면 두 장면�
 const BODY_FAR = 16; // 내게서 이보다 먼 학생·고양이는 가벼운 몸(삼각형 약 40%)으로 그린다 (character.js setLod). 외곽선이 꺼진 뒤라 줄인 자국이 덜 보인다
 const LINE_LOD = 6; // 이보다 먼 학생·고양이는 외곽선만 가벼운 모양으로 (외곽선은 얇아 줄여도 티가 안 난다)
 // 학생·고양이를 얼마나 가볍게 그릴지 (character.js setLod): 경계에서 오락가락하지 않게 가벼워진 쪽은 조금 더 다가와야 돌아온다
+const FRIEND_BODY_FAR = 8; // 친구 학생은 이보다 멀면 가벼운 몸: 수업에 19명이 모이면 캐릭터만 50만 삼각형이 넘었다 (2026-12-17 로컬 점검, 한 명 4.6만 → 약 2만)
 const CAT_BODY_FAR = 6; // 고양이는 이보다 멀면 가벼운 몸: 광장에 열 마리가 모여 장면 삼각형의 3할이었고, 게임 화면 크기에선 두 몸이 구별되지 않았다 (2026-12-15 나란히 그려 봄)
 const lodLv = (char, far, bodyFar = BODY_FAR) => (far > bodyFar - (char.lodLv === 2 ? 2 : 0) ? 2 : far > LINE_LOD - (char.lodLv ? 1 : 0) ? 1 : 0);
 const LINE_FAR = 12; // 내게서 이보다 먼 학생·고양이·몬스터는 외곽선을 끈다 (예전 18m: 외곽선이 고양이 한 마리 삼각형의 60%라 줄임): 손톱만 해 티가 덜 나는데, 외곽선은 캐릭터를 한 번 더 그리는 것이라 여럿이면 크다
@@ -8091,7 +8092,7 @@ function frame() {
     const far = Math.hypot(char.x - camTarget.x, char.z - camTarget.z);
     const lines = !noLines && far < LINE_FAR + (char.noLine ? 0 : 2); // +2m: 경계에서 켜졌다 꺼졌다 깜빡이지 않게
     if (lines === !!char.noLine) char.setOutline(lines);
-    char.setLod(lodLv(char, far));
+    char.setLod(lodLv(char, far, FRIEND_BODY_FAR));
     if ((frameNo + nth++) % 2 && far > FAR_ANIM) continue;
     char.update(Math.min(char.lag, 0.1)); // 화면 밖에 오래 있다 돌아왔으면 한꺼번에 넘기지 않는다
     char.lag = 0;
