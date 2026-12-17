@@ -2220,28 +2220,17 @@ const isStaff = (t) => swingAs(TOOLS[t]) === 'staff'; // 나무·돌 지팡이�
 const DAGGER = TOOLS.indexOf('dagger');
 const isDagger = (t) => swingAs(TOOLS[t]) === 'dagger'; // 단검 · 단도(로그)
 const SHOVEL = TOOLS.indexOf('shovel');
-// 생활 도구 내구도: 쓸 때마다 1씩 닳고 0이 되면 부서져 가방에서 사라진다 (작업장에서 새로 만든다)
-// 캐릭터에 저장한다 (서버 학생 자리 du): 들어오면 'duraGet' 으로 묻고 받은 값으로 채운다 (takeDura) · 바뀔 때마다 saveDura 로 알린다
+// 생활 도구 내구도: 쓸 때마다 1씩 닳고 0이 되면 부서져 가방에서 사라진다 (이 브라우저에 저장. 작업장에서 새로 만든다)
 const WEAR_TOOLS = Object.keys(TOOL_DURABILITY); // 생활 도구 + 무기 (club · woodSword · bow · staff · dagger)
-// 기록 { 도구: 남은 수 } 에서 읽기 (없거나 이상한 것은 새것)
-const readDura = (saved) => Object.fromEntries(WEAR_TOOLS.map((k) => {
-  const n = saved?.[k];
-  return [k, Number.isInteger(n) && n >= 0 && n <= Math.max(TOOL_DURABILITY[k], STONE_UP[k]?.dura ?? 0) ? n : TOOL_DURABILITY[k]];
-}));
-local.dura = readDura({});
-let duraReady = false; // 서버 값을 받기 전에는 알리지 않는다 (새것으로 덮어쓰지 않게)
-const saveDura = () => { if (duraReady) room?.send('dura', local.dura); };
-// 서버가 알려 준 내구도로. 예전 저장이라 서버가 모르면(old) 이 브라우저에 남은 기록을 한 번 옮겨 온다
-// 브라우저에 남은 기록은 옮기든 말든 지운다 (같은 컴퓨터로 들어온 다른 캐릭터가 이어받지 않게)
-function takeDura(du, old) {
-  let saved = du;
-  if (old) { try { saved = JSON.parse(store.get(localStorage, 'dura') ?? '{}') ?? {}; } catch { saved = {}; } }
-  store.del(localStorage, 'dura');
-  local.dura = readDura(saved);
-  duraReady = true;
-  if (old) saveDura(); // 옮겨 온 기록을 서버에 저장
-  applyOwn(); // 부서진 도구는 가방에서 빼고, 남은 수 표시도 새로
-}
+local.dura = (() => {
+  let saved = {};
+  try { saved = JSON.parse(store.get(localStorage, 'dura') ?? '{}') ?? {}; } catch { /* 처음 */ }
+  return Object.fromEntries(WEAR_TOOLS.map((k) => {
+    const n = saved[k];
+    return [k, Number.isInteger(n) && n >= 0 && n <= Math.max(TOOL_DURABILITY[k], STONE_UP[k]?.dura ?? 0) ? n : TOOL_DURABILITY[k]];
+  }));
+})();
+const saveDura = () => store.set(localStorage, 'dura', JSON.stringify(local.dura));
 let myUp = []; // 돌로 바꾼 도구·무기 종류 (서버 Player.up, shared/world.js STONE_UP)
 // 이 도구가 새것일 때 쓸 수 있는 횟수 (돌 도구는 더 많다)
 const maxDura = (name) => (myUp.includes(name) && STONE_UP[name]?.dura) || TOOL_DURABILITY[name];
@@ -6227,7 +6216,6 @@ function attach(r) {
       me.key = charKey(p);
       me.setTool(local.tool);
       me.setArrows(local.arrows);
-      r.send('duraGet'); // 내구도: 캐릭터에 저장된 값을 받는다 (takeDura)
       me.setStone(myUp);
       me.setEnh(myEn);
       me.setPose(fromCm(p.x), fromCm(p.z), byteToAngle(p.r));
@@ -6858,7 +6846,6 @@ function attach(r) {
     }
     toast(`${name} Lv${lv}을(를) 잡았어요! 사육장 울타리 둘레에서 가방(I)의 발자국 칸을 눌러 풀어 줘요`);
   });
-  r.onMessage('dura', ([du, old]) => takeDura(du, old === 1));
   r.onMessage('released', ([kind, lv]) => toast(`${MONSTERS[kind]?.name ?? kind} Lv${lv}을(를) 사육장에 풀어 줬어요`));
   r.onMessage('shopNo', (why) => toast(`${why}`));
   r.onMessage('sold', ([id, n, gain]) => toast(`${itemName(id)} ${n}개를 팔아 ${fmtC(gain)}를 받았어요`));
