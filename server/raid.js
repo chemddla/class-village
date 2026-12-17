@@ -218,14 +218,14 @@ export function setupRaid(room) {
     if (!S.killedAt || !p) return false;
     // 기여도(이번 주 준 피해) topN 위 안이면 top 옷(노란 꼬리)도
     const top = Object.entries(S.contrib).sort((a, b) => b[1].dmg - a[1].dmg).slice(0, bs.topN ?? 0).map(([id]) => id);
-    const want = [bs.reward, top.includes(idOf(sid)) ? bs.top : null].filter((id) => CLOTH_BY_ID[id]);
+    const want = [bs.reward, top.includes(idOf(sid)) ? bs.top : null, top[0] === idOf(sid) ? bs.best : null].filter((id) => CLOTH_BY_ID[id]); // 1등은 best(검정 꼬리)도
     // 이미 가졌거나 아직 받지 않은 우편에 들어 있으면 또 보내지 않는다 (레이드가 되풀이돼도 꼬리는 한 벌씩)
     const own = clothList(p.cl), box = room.mailList?.(sid), got = want.filter((id) => !own.includes(id) && !mailHasCloth(box, id));
     if (!got.length || !room.sendMail) return false;
     const top5 = got.includes(bs.top);
     room.sendMail(sid, {
       from: '레이드', title: `${bs.by ? `${bs.by}의 ` : ''}${bs.name} 레이드 보상`,
-      text: `반 친구들과 함께 ${bs.name}를 쓰러뜨렸어요!${top5 ? ` 기여도 ${bs.topN}위 안에 들어 노란 꼬리도 함께 보내요.` : ''} 받기를 누르면 옷장에 들어가요.`,
+      text: `반 친구들과 함께 ${bs.name}를 쓰러뜨렸어요!${got.includes(bs.best) ? ' 기여도 1등! 검정 꼬리도 함께 보내요.' : ''}${top5 ? ` 기여도 ${bs.topN}위 안에 들어 노란 꼬리도 함께 보내요.` : ''} 받기를 누르면 옷장에 들어가요.`,
       items: got.map((id) => ['cl', id, 1]),
     }, client);
     (client ?? clientOf(sid))?.send('raidReward', got);

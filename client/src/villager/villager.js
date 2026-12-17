@@ -1831,6 +1831,7 @@ function buildBackpack(torso, color) {
 const TAILS = {
   trex: { color: '#6cbd3a', spot: '#3d8a35', len: 0.3, root: 0.046, tip: 0.011 },
   trexGold: { color: '#f5c93e', spot: '#e0902a', len: 0.3, root: 0.046, tip: 0.011 }, // 노란 꼬리: 레이드 기여도 5위까지
+  trexBlack: { color: '#33313b', spot: '#8a3a3a', len: 0.3, root: 0.046, tip: 0.011 }, // 검정 꼬리: 레이드 기여도 1등 (붉은 점)
 };
 function buildTail(hips, kind) {
   const T = TAILS[kind];

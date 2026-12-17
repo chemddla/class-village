@@ -185,6 +185,7 @@ gift('snowst', 'top', '눈사람 오버핏 반팔', { outfit: 'street', top: C['
 // 레이드 보상 (server/raid.js): 이번 주 보스를 쓰러뜨리면 반 전원이 받는다
 gift('trextail', 'tail', '손영민의 티라노 꼬리', { tail: 'trex' });
 gift('trextailgold', 'tail', '손영민의 노란 티라노 꼬리', { tail: 'trexGold' }); // 기여도 5위까지
+gift('trextailblack', 'tail', '손영민의 검정 티라노 꼬리', { tail: 'trexBlack' }); // 기여도 1등
 
 export const CLOTHES = list;
 export const CLOTH_BY_ID = Object.fromEntries(list.map((c) => [c.id, c]));

@@ -82,14 +82,17 @@ assert.ok(!raid.hit('b', 10), '쓰러진 뒤에는 안 깎임');
 const mailItems = (sid) => room.mailList(sid).filter((m) => !m.got).flatMap((m) => m.items.map((x) => x[1]));
 const cB = room.clients.find((x) => x.sessionId === 'b');
 for (const sid of players.keys()) assert.ok(mailItems(sid).includes('trextail'), `${sid} 꼬리 우편`);
-assert.deepEqual(mailItems('b'), ['trextail', 'trextailgold'], '기여도 5위 안: 노란 꼬리도');
+assert.deepEqual(mailItems('b'), ['trextail', 'trextailgold', 'trextailblack'], '기여도 1등: 노란·검정 꼬리도');
+players.set('a', { name: 'n:가', cl: '', bag: new Map(), c: 0, x: 0, z: 0 }); // 나갔던 2등이 다시 들어온다
+assert.ok(raid.reward('a'));
+assert.deepEqual(mailItems('a'), ['trextail', 'trextailgold'], '기여도 2등: 노란 꼬리까지 (검정은 1등만)');
 assert.equal(players.get('b').cl, '', '우편을 받기 전에는 옷장에 없음');
 assert.equal(got('b', 'mailN').at(-1)[2], 1, '읽지 않은 우편 알림');
 assert.ok(!raid.reward('b'), '받지 않은 우편에 있으면 또 안 보냄');
 // 우편 받기 → 옷장 · 알림 0
 const box = room.mailList('b'), m1 = box.at(-1);
 now += 200; room.h.mailTake(cB, m1.i);
-assert.equal(players.get('b').cl, 'trextail,trextailgold');
+assert.equal(players.get('b').cl, 'trextail,trextailgold,trextailblack');
 assert.ok(m1.got && m1.read);
 assert.equal(got('b', 'mailN').at(-1)[2], 0);
 assert.ok(!raid.reward('b'), '이미 있으면 또 안 줌');
@@ -108,7 +111,7 @@ assert.ok(!room.mailList('b').some((m) => m.i === m1.i), '받은 우편 지우�
 // 레이드가 또 열려 다시 쓰러뜨려도: 가진 꼬리는 또 안 주고, 노란 꼬리만 없으면 노란 꼬리만
 players.get('b').cl = 'trextail';
 assert.ok(raid.reward('b'));
-assert.deepEqual(got('b', 'raidReward').at(-1)[2], ['trextailgold']);
+assert.deepEqual(got('b', 'raidReward').at(-1)[2], ['trextailgold', 'trextailblack']);
 const c = join('c', 'n:다');
 assert.ok(raid.reward('c'));
 assert.deepEqual(mailItems('c'), ['trextail'], '나중에 들어온 학생 (5위 밖이라 초록 꼬리만)');
