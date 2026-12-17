@@ -62,3 +62,8 @@ git archive --format=tar "$REF" client server shared package.json package-lock.j
     systemctl is-active $SERVICE
   "
 echo "▶ 완료: $SITE"
+
+# 테스트판2는 늘 테스트판을 따라간다: 테스트판에 올린 같은 커밋을 이어서 올린다 (실패해도 테스트판 배포는 성공으로 둔다)
+if [ "${DEPLOY_TARGET:-}" = test ]; then
+  DEPLOY_TARGET=test2 DEPLOY_REF="$REF" bash tools/deploy.sh || echo "▶ 테스트판2에는 못 올림 (코드 $?)"
+fi

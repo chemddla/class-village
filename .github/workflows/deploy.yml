@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: '올릴 곳 (main: 수업 서버, test: 테스트판 test.class-village.duckdns.org, test2: 테스트판2 test2.class-village.duckdns.org)'
+        description: '올릴 곳 (main: 수업 서버, test: 테스트판 test.class-village.duckdns.org, test2: 테스트판2만 test2.class-village.duckdns.org — test 를 고르면 test2 도 같이 올라감)'
         type: choice
         options: [main, test, test2]
         default: main
