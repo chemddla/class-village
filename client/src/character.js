@@ -302,7 +302,8 @@ export class Character {
       o.userData.lodTried = true;
       const line = !!o.userData.isOutline;
       // 캐릭터 재질은 그림이 없어도 uv 로 명암·무늬를 그려서 늘 uv 조각을 나눈다. 외곽선은 몸을 감싼 얇은 껍데기라 칸을 더 작게 (몸과 어긋나 끊기지 않게)
-      const lo = lodGeometry(o.geometry, 0.4, true, line ? 1 / 30 : 1 / 15);
+      // 외곽선이 잘게는 안 줄면(고양이 머리·몸 외곽선: 먼 고양이 한 마리에 7천 삼각형이 그대로였다, 2026-12-18) 몸과 같은 칸으로 한 번 더
+      const lo = lodGeometry(o.geometry, 0.4, true, line ? 1 / 30 : 1 / 15) ?? (line ? lodGeometry(o.geometry, 0.4, true, 1 / 15) : null);
       if (lo) { this.lods.push([o, o.geometry, lo, line]); if ((this.lodLv ?? 0) >= (line ? 1 : 2)) o.geometry = lo; }
       yield;
     }
