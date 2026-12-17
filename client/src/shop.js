@@ -122,7 +122,7 @@ const costChips = (cost, price, bag) => `<div class="chips">${Object.entries(cos
 
 // ── 작업대 창: 목재·돌로 몽둥이·생활 도구, 전직하면 제 직업 무기 ──
 export function renderMakePanel(el, { bag, own, lv, job, pick = '', j2 = '', jq = '', js = 0, smith = 0, shop = 0, money = 0, arrows = 0, bolts = 0, bl = 0, up = [], armors = [], worn = [], send }) {
-  let h = `<h3>${smith ? `작업장 Lv${smith}` : '작업대'} <small>목재·돌·몬스터 재료로 만들어요</small></h3>`;
+  let h = `<h3>${smith ? `작업장 Lv${smith}` : '작업대'}</h3>`;
   if (smith < 5) h += '<p class="inv-help">작업장 레벨이 오르면 만들 수 있는 것이 늘어나요.<br>작업장 표지판 앞에서 <b>X</b>를 눌러 친구들과 함께 레벨을 올려요.</p>';
   // 가방의 재료: 가진 것만 꼬리표로 보인다 (없는 재료는 제작법 쪽에서 빨갛게 보임)
   const loot = [...new Set(LOOT.map((l) => l.mat))].filter((m) => countMat(bag, m) > 0);
@@ -141,7 +141,14 @@ export function renderMakePanel(el, { bag, own, lv, job, pick = '', j2 = '', jq 
   // 가방은 지금 가진 Lv 와 바로 다음 Lv 만 (앞 Lv 를 만들어야 다음 Lv 가 보인다)
   const shown = (x) => (!x.bag || (x.bag >= bl && x.bag <= bl + 1)) && (!x.job || (job ? x.job === job : lv >= JOB_LEVEL && x.job === pick))
     && (!x.forJob || (job && x.forJob === job)) && (!x.needs || own.includes(x.needs)) && (!x.j2 || j2Shown(x)) && armorShown(x);
-  for (const r of [...RECIPES].sort((x, y) => (x.lv ?? 0) - (y.lv ?? 0)).filter(shown)) {
+  // 종류별로 묶어 보인다: 무기 → 화살·볼트 → 생활 도구 → 방어구 → 가방
+  // 묶음 안에서는 제작법 목록 순서, 돌·곰발톱으로 바꾸는 것(up)은 바꾸기 전 도구 바로 뒤에 (나무 도끼 → 돌 도끼)
+  const kindOf = (x) => (x.armor ? 3 : x.bag ? 4 : x.item ? 1 : (x.id === 'club' || x.job || x.forJob || x.j2 || x.up === 'zap') ? 0 : 2);
+  const KIND_NAME = ['무기', '화살·볼트', '생활 도구', '방어구', '가방'];
+  const rankOf = (x) => { const i = x.up ? RECIPES.findIndex((b) => b.tool === x.up) : -1; return i >= 0 ? i + 0.5 : RECIPES.indexOf(x); };
+  let kindNow = -1;
+  for (const r of [...RECIPES].sort((x, y) => kindOf(x) - kindOf(y) || rankOf(x) - rankOf(y)).filter(shown)) {
+    if (kindOf(r) !== kindNow) { kindNow = kindOf(r); h += `<p class="inv-label">${KIND_NAME[kindNow]}</p>`; }
     const owned = own.includes(r.tool) || (r.bag && bl >= r.bag) || (r.up && up.includes(r.up)) || (r.armor && armors.includes(r.armor));
     const better = r.tool && up.includes(r.tool); // 나무 도구인데 이미 돌로 바꿨다
     const price = makePrice(r, shop);
@@ -155,15 +162,6 @@ export function renderMakePanel(el, { bag, own, lv, job, pick = '', j2 = '', jq 
         : `<div class="btns"><button type="button" data-make="${r.id}" ${why ? 'disabled' : ''}>만들기</button>${why && why !== LACK ? `<span class="note">${esc(why)}</span>` : ''}</div>`)
       + '</div>';
   }
-  // 아래 안내는 아직 해당되는 줄만 (이미 전직했거나 그 레벨·배낭을 지났으면 뺀다)
-  const tips = [
-    !job && `<b>직업 무기</b>: Lv ${JOB_LEVEL}에 J 퀘스트 창에서 직업을 고르면 나타나요.`,
-    lv < STONE_UP.axe.lv && `<b>돌 생활 도구</b>: Lv ${STONE_UP.axe.lv}부터`,
-    lv < STONE_UP.woodSword.lv && `<b>곰 무기</b>: 전직한 뒤 Lv ${STONE_UP.woodSword.lv}부터`,
-    bl < 6 && `<b>곰털 배낭</b>: Lv ${RECIPES.find((x) => x.bag === 6).minLv}부터 (애기곰의 털 · 던전 쉬움부터)`,
-    bl < 7 && `<b>곰발톱 탐험 배낭</b>: Lv ${RECIPES.find((x) => x.bag === 7).minLv}부터 (애기곰의 발톱 · 어려움부터)`,
-  ].filter(Boolean);
-  h += `<p class="inv-help">목재는 나무, 돌멩이는 바위에서,<br>몬스터 재료는 몬스터에게서 얻어요.${tips.map((t) => `<br>${t}`).join('')}</p>`;
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-make]')) b.onclick = () => send('make', b.dataset.make);
 }
@@ -254,6 +252,13 @@ const armorStep = (tier, icon, set, tip, ack = `armorAck_${tier}`) => { // ack: 
 const CLUB_PRICE = RECIPES.find((r) => r.id === 'club').price;
 const eulOf = (name) => { const c = name.charCodeAt(name.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 ? '을' : '를'; }; // 받침 있으면 을, 없으면 를 (늑대 우두머리를)
 export const TUT = [
+  { icon: '⌨️', title: '기본 조작키 익히기', go: null, // 2026-12-17 맨 앞에 넣음 (shared/world.js TUT_VER 1)
+    text: '<b>← ↑ → ↓</b> 방향키로 걸어요. 두 번 톡톡 누르면 달려요.<br>'
+      + '<b>C</b> 점프 · <b>Space</b> 구르기 · <b>Z</b> 공격<br>'
+      + '<b>X</b> 흔들기·줍기·문 열기 · <b>Enter</b> 말하기<br>'
+      + '<b>I</b> 가방 · <b>J</b> 퀘스트 · <b>M</b> 큰 지도<br>'
+      + '키는 메뉴의 <b>키 설정</b>에서 바꿀 수 있어요. 다 읽었으면 <b>알았어요</b>를 눌러요.',
+    done: () => false, ack: 'keysAck' },
   { icon: '🌳', title: '나무 흔들기', go: 'tree',
     text: '먼저 나무 가까이 가 볼까요?<br>나무에 딱 붙어서 <b>X</b> 키를 누르면 나무가 흔들려요. 땅에 떨어진 <b>목재</b>도 <b>X</b>로 주워요.',
     done: (c) => hasItem(c.bag, (id) => WOOD_BY_ID[id]) || c.own.length > 0 },

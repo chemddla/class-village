@@ -69,8 +69,8 @@ function openPick({ head, cards, pics, detail, go, onGo }) {
   box.id = 'job-pick';
   box.style.setProperty('--n', cards.length);
   box.innerHTML = `<div class="jp-frame">
-    <p class="jp-head">${head}</p>
     <button type="button" class="jp-close" aria-label="닫기">✕</button>
+    <p class="jp-head">${head}</p>
     <div class="jp-cards">${cards.map((c) => `<button type="button" class="jp-card" data-job="${c.id}" style="--jc:${c.color}">
       <span class="jp-emblem">${c.emblem ?? '✦'}</span>
       <b class="jp-name">${c.name}</b><i class="jp-en">${c.en}</i><small class="jp-wp">무기: ${c.wp}</small>

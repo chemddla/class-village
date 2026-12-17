@@ -712,9 +712,10 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 .quest-card button.guide-btn.on { background: #ffd23f; border-color: #e0a100; color: #6b4a00; }
 #tutorial.pop { animation: tut-pop 0.45s ease-out; }
 @keyframes tut-pop { 0% { transform: translateX(-50%) scale(0.85); } 60% { transform: translateX(-50%) scale(1.04); } }
-/* 창 오른쪽 위 닫기 버튼 (main.js 에서 창마다 붙임) */
+/* 창 오른쪽 위 닫기 버튼 (main.js 에서 창마다 붙임) · 창 안을 스크롤해도 오른쪽 위에 붙어 있다 (sticky):
+   창 첫 자식으로 오른쪽에 띄우고, 아래 여백을 버튼 높이만큼 빼서 뒤 내용 자리를 밀지 않는다 */
 .win-x {
-  position: absolute; top: 8px; right: 8px; z-index: 1; width: 26px; height: 26px; padding: 0;
+  position: sticky; top: -6px; float: right; margin: -6px -8px -26px 4px; /* top 은 창 안쪽 여백(14px) 기준이라 음수 */ z-index: 3; width: 26px; height: 26px; padding: 0;
   border: none; border-radius: 8px; background: #f3ead8; color: var(--ink); font-size: 14px; font-weight: 800;
   line-height: 26px; cursor: pointer; touch-action: manipulation;
 }
@@ -1053,8 +1054,8 @@ body:has(#burger-game:not(.hidden)) #toast { z-index: 60; } /* 주방 화면 위
 #job-pick { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(74, 59, 42, 0.38); }
 #job-pick .jp-frame { position: relative; width: min(calc(var(--n, 4) * 205px), calc(100% - 20px)); max-height: calc(100% - 20px); overflow: auto; padding: 16px 18px 18px;
   border-radius: 24px; background: var(--card); box-shadow: var(--shadow); color: var(--ink); font-weight: 700; }
-#job-pick .jp-head { margin: 0 0 12px; text-align: center; font-size: 15px; }
-#job-pick .jp-close { position: absolute; top: 10px; right: 12px; width: 30px; height: 30px; border: 0; border-radius: 50%; background: #efe5d2; color: var(--muted); font-size: 15px; cursor: pointer; }
+#job-pick .jp-head { margin: 0 0 12px; padding-left: 34px; text-align: center; font-size: 15px; }
+#job-pick .jp-close { position: sticky; top: -6px; float: right; z-index: 3; margin: -6px -6px -30px 4px; width: 30px; height: 30px; border: 0; border-radius: 50%; background: #efe5d2; color: var(--muted); font-size: 15px; cursor: pointer; }
 #job-pick .jp-cards { display: grid; grid-template-columns: repeat(var(--n, 4), 1fr); gap: 10px; }
 #job-pick .jp-card { position: relative; display: flex; flex-direction: column; align-items: center; padding: 10px 6px 0; overflow: hidden; cursor: pointer; font: inherit; color: inherit;
   aspect-ratio: 3 / 5; border-radius: 16px; border: 3px solid color-mix(in srgb, var(--jc) 45%, #fff);
