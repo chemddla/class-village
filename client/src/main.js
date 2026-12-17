@@ -2220,17 +2220,28 @@ const isStaff = (t) => swingAs(TOOLS[t]) === 'staff'; // 나무·돌 지팡이�
 const DAGGER = TOOLS.indexOf('dagger');
 const isDagger = (t) => swingAs(TOOLS[t]) === 'dagger'; // 단검 · 단도(로그)
 const SHOVEL = TOOLS.indexOf('shovel');
-// 생활 도구 내구도: 쓸 때마다 1씩 닳고 0이 되면 부서져 가방에서 사라진다 (이 브라우저에 저장. 작업장에서 새로 만든다)
+// 생활 도구 내구도: 쓸 때마다 1씩 닳고 0이 되면 부서져 가방에서 사라진다 (작업장에서 새로 만든다)
+// 캐릭터에 저장한다 (서버 학생 자리 du): 들어오면 'mineGet' 으로 묻고 받은 값으로 채운다 (takeDura) · 바뀔 때마다 saveDura 로 알린다
 const WEAR_TOOLS = Object.keys(TOOL_DURABILITY); // 생활 도구 + 무기 (club · woodSword · bow · staff · dagger)
-local.dura = (() => {
-  let saved = {};
-  try { saved = JSON.parse(store.get(localStorage, 'dura') ?? '{}') ?? {}; } catch { /* 처음 */ }
-  return Object.fromEntries(WEAR_TOOLS.map((k) => {
-    const n = saved[k];
-    return [k, Number.isInteger(n) && n >= 0 && n <= Math.max(TOOL_DURABILITY[k], STONE_UP[k]?.dura ?? 0) ? n : TOOL_DURABILITY[k]];
-  }));
-})();
-const saveDura = () => store.set(localStorage, 'dura', JSON.stringify(local.dura));
+// 기록 { 도구: 남은 수 } 에서 읽기 (없거나 이상한 것은 새것)
+const readDura = (saved) => Object.fromEntries(WEAR_TOOLS.map((k) => {
+  const n = saved?.[k];
+  return [k, Number.isInteger(n) && n >= 0 && n <= Math.max(TOOL_DURABILITY[k], STONE_UP[k]?.dura ?? 0) ? n : TOOL_DURABILITY[k]];
+}));
+local.dura = readDura({});
+let duraReady = false; // 서버 값을 받기 전에는 알리지 않는다 (새것으로 덮어쓰지 않게)
+const saveDura = () => { if (duraReady) room?.send('dura', local.dura); };
+// 서버가 알려 준 내구도로. 예전 저장이라 서버가 모르면(old) 이 브라우저에 남은 기록을 한 번 옮겨 온다
+// 브라우저에 남은 기록은 옮기든 말든 지운다 (같은 컴퓨터로 들어온 다른 캐릭터가 이어받지 않게)
+function takeDura(du, old) {
+  let saved = du;
+  if (old) { try { saved = JSON.parse(store.get(localStorage, 'dura') ?? '{}') ?? {}; } catch { saved = {}; } }
+  store.del(localStorage, 'dura');
+  local.dura = readDura(saved);
+  duraReady = true;
+  if (old) saveDura(); // 옮겨 온 기록을 서버에 저장
+  applyOwn(); // 부서진 도구는 가방에서 빼고, 남은 수 표시도 새로
+}
 let myUp = []; // 돌로 바꾼 도구·무기 종류 (서버 Player.up, shared/world.js STONE_UP)
 // 이 도구가 새것일 때 쓸 수 있는 횟수 (돌 도구는 더 많다)
 const maxDura = (name) => (myUp.includes(name) && STONE_UP[name]?.dura) || TOOL_DURABILITY[name];
@@ -3529,24 +3540,41 @@ const skillCool = {}; // 스킬 id → 다시 쓸 수 있기까지 남은 시간
 const knowsSkill = (id) => knowsSkillOf(id, mySkills, myJob, levelOf(myXp).lv, myJ2); // 2차 직업 액티브는 그 2차 직업일 때만
 // 내 직업에게 보이는 스킬 (2차 무기를 들면 그 모습: shared/world.js skillOf)
 const mySkill = (id) => skillOf(id, myJob, myJ2); // 기사 검을 들면 기사 강베기·회전베기
-// 스킬 칸: Q·W·E·R·A·S·D·F 여덟 키(화면 버튼도 여덟)에 액티브 스킬을 하나씩 넣는다. 스킬 창(K)에서 고르고, 이 기기에 기억한다
+// 스킬 칸: Q·W·E·R·A·S·D·F 여덟 키(화면 버튼도 여덟)에 액티브 스킬을 하나씩 넣는다. 스킬 창(K)에서 고르고, 캐릭터에 저장한다 (서버 학생 자리 ks, takeSlots)
 // 처음(고른 적 없음)에는 Q 강타 · W 회전베기. 패시브는 칸에 넣지 않아도 배우면 늘 켜진다
 // (네 칸이던 때 기억해 둔 것은 앞 네 칸으로 그대로 읽힌다)
 const SLOT_KEYS = ['Q', 'W', 'E', 'R', 'A', 'S', 'D', 'F'];
 const slotBtns = SLOT_KEYS.map((k, i) => $id(`slot-btn-${i}`));
-const skillSlots = (() => {
-  let v = null;
-  try { v = JSON.parse(store.get(localStorage, 'skillSlots') ?? 'null'); } catch { /* 처음 */ }
-  const ok = (id) => (typeof id === 'string' && SKILLS[id]?.type === 'active' ? id : null);
-  return Array.isArray(v) ? SLOT_KEYS.map((k, i) => ok(v[i])) : null;
-})() ?? SLOT_KEYS.map((k, i) => (i ? null : 'strike'));
+const SLOTS_FIRST = () => SLOT_KEYS.map((k, i) => (i ? null : 'strike'));
+const skillSlots = SLOTS_FIRST();
 // 고른 적이 없으면 W 칸은 지금 직업의 액티브 스킬 (전사 회전베기 · 궁수 연사 …)
-let slotsChosen = !!store.get(localStorage, 'skillSlots');
+let slotsChosen = false;
+let slotsReady = false; // 서버 값을 받기 전에는 알리지 않는다 (처음 칸으로 덮어쓰지 않게)
 // 그 직업이 레벨로 저절로 배우는 액티브 스킬 id (없으면 null)
 function jobActive(job) { return (job && Object.keys(SKILLS).find((k) => SKILLS[k].type === 'active' && SKILLS[k].job === job && !SKILLS[k].j2 && SKILL_QUESTS[k]?.active)) || null; } // Lv 20 퀘스트 스킬 (직업 강타는 빼고)
 // 그 2차 직업이 전직하며 저절로 배우는 액티브 스킬 id 들 (궁사: 차지샷)
 function job2Actives(j2) { return j2 ? Object.keys(SKILLS).filter((k) => SKILLS[k].type === 'active' && SKILLS[k].j2 === j2) : []; }
-const saveSlots = () => { slotsChosen = true; store.set(localStorage, 'skillSlots', JSON.stringify(skillSlots)); };
+const saveSlots = () => { slotsChosen = true; if (slotsReady) room?.send('slots', skillSlots); };
+// 서버가 알려 준 스킬 칸으로 (ks: 고른 적 없으면 null → 처음 칸). 예전 저장이라 서버가 모르면(old) 이 브라우저에 남은 칸을 한 번 옮겨 온다
+// 브라우저에 남은 칸은 옮기든 말든 지운다 (같은 컴퓨터로 들어온 다른 캐릭터가 이어받지 않게)
+function takeSlots(ks, old) {
+  let v = ks;
+  if (old) { try { v = JSON.parse(store.get(localStorage, 'skillSlots') ?? 'null'); } catch { v = null; } }
+  store.del(localStorage, 'skillSlots');
+  // 옮겨 온 칸에서는 이 캐릭터가 배운 스킬만 남긴다 (같은 컴퓨터를 쓰던 다른 캐릭터의 칸일 수 있다)
+  const ok = (id) => (typeof id === 'string' && SKILLS[id]?.type === 'active' && (!old || id === 'strike' || knowsSkill(id)) ? id : null); // 강타는 처음 칸에도 있는 것이라 그대로
+  const next = Array.isArray(v) ? SLOT_KEYS.map((k, i) => ok(v[i])) : SLOTS_FIRST();
+  next.forEach((id, i) => { skillSlots[i] = id; });
+  slotsChosen = Array.isArray(v);
+  slotsReady = true;
+  if (!slotsChosen) skillSlots[1] = jobActive(myJob); // 고른 적 없으면 W 는 직업 스킬
+  const js = JOB_STRIKE[myJob]; // 직업 강타는 어느 칸에도 없으면 빈 칸에 (job 소식이 먼저 와서 넣어 둔 것을 덮었을 수 있다)
+  let put = false;
+  if (js && !skillSlots.includes(js)) { const e = skillSlots.findIndex((id) => !id); if (e >= 0) { skillSlots[e] = js; put = true; } }
+  if (slotsChosen && (old || put)) saveSlots(); // 옮겨 온 칸 · 새로 넣은 직업 강타를 서버에 저장
+  showCombatBtns();
+  renderSkills();
+}
 const slotLabel = (i) => keyLabel(`skill${i + 1}`) ?? '·'; // 그 칸을 쓰는 지금 키 글자 (조작키 목록용. 창·알림 글은 기본 글자로 쓰면 watchKeyText 가 바꾼다)
 const slotKey = (id) => SLOT_KEYS[skillSlots.indexOf(id)] ?? null; // 그 스킬을 넣은 키 (없으면 null)
 // 스킬 창에서 칸 고르기: 같은 칸을 또 누르면 빼고, 다른 칸에 있던 같은 스킬은 옮긴다
@@ -6216,6 +6244,7 @@ function attach(r) {
       me.key = charKey(p);
       me.setTool(local.tool);
       me.setArrows(local.arrows);
+      r.send('mineGet'); // 내구도·스킬 키 칸: 캐릭터에 저장된 값을 받는다 (takeDura · takeSlots)
       me.setStone(myUp);
       me.setEnh(myEn);
       me.setPose(fromCm(p.x), fromCm(p.z), byteToAngle(p.r));
@@ -6846,6 +6875,8 @@ function attach(r) {
     }
     toast(`${name} Lv${lv}을(를) 잡았어요! 사육장 울타리 둘레에서 가방(I)의 발자국 칸을 눌러 풀어 줘요`);
   });
+  r.onMessage('dura', ([du, old]) => takeDura(du, old === 1));
+  r.onMessage('slots', ([ks, old]) => takeSlots(ks, old === 1));
   r.onMessage('released', ([kind, lv]) => toast(`${MONSTERS[kind]?.name ?? kind} Lv${lv}을(를) 사육장에 풀어 줬어요`));
   r.onMessage('shopNo', (why) => toast(`${why}`));
   r.onMessage('sold', ([id, n, gain]) => toast(`${itemName(id)} ${n}개를 팔아 ${fmtC(gain)}를 받았어요`));

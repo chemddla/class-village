@@ -6,7 +6,7 @@ import { Server, Room, ServerError } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { schema, MapSchema, ArraySchema, StateView } from '@colyseus/schema';
 import {
-  ANIM, ANIM_MAX, TOOLS, ARROW, BOLTS, AMMO_OLD, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook, mergeLook, BALLOON, balloonPath, balloonAt, rollGift, rollGiftTier, giftTier, giftId,
+  ANIM, ANIM_MAX, TOOLS, ARROW, BOLTS, AMMO_OLD, TOOL_DURABILITY, STONE_UP, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook, mergeLook, BALLOON, balloonPath, balloonAt, rollGift, rollGiftTier, giftTier, giftId,
   WORLD, WOODS, OLD_WOOD, STONES, FRUITS, FOREST_FRUIT, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, FLOWER_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind,
   FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, flowerSpotItem, MUSHROOMS, FISH, BUGS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, SEEDS, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
   PORTALS, PORTAL, portalArrive, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, gatherXp, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, JOB2, JOB2_LEVEL, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
@@ -114,6 +114,23 @@ const TEACHER_EMAILS = (process.env.TEACHER_EMAILS || '').split(',').map((e) => 
 const SAVE_EVERY = 10000; // 들어와 있는 학생을 이만큼(ms)마다 저장
 
 // ── 주고받는 상태 정의 ──
+// 내구도 기록 { 도구: 남은 수 } 다시 검사 (아는 도구만, 0 ~ 그 도구의 가장 큰 내구도)
+// 스킬 키 칸 다시 검사: 여덟 칸, 칸마다 액티브 스킬 id 또는 null
+// 학생 자리 who.ks: 배열 = 고른 칸 · undefined = 아직 안 고름 (저장에는 0) · null = 예전 저장이라 모름 (저장에 ks 가 없음, 화면이 브라우저 기록을 옮겨 온다)
+function cleanSlots(v) {
+  return Array.from({ length: 8 }, (_, i) => (typeof v?.[i] === 'string' && SKILLS[v[i]]?.type === 'active' ? v[i] : null));
+}
+function cleanDura(v) {
+  const out = {};
+  if (!v || typeof v !== 'object') return out;
+  for (const [k, n] of Object.entries(v)) {
+    if (!Object.hasOwn(TOOL_DURABILITY, k)) continue;
+    const max = Math.max(TOOL_DURABILITY[k], STONE_UP[k]?.dura ?? 0);
+    if (Number.isInteger(n) && n >= 0 && n <= max) out[k] = n;
+  }
+  return out;
+}
+
 const Player = schema({
   x: 'int32', // cm (int16 ±327m 를 넘는 땅이 생겨 넓힘)
   z: 'int32', // cm (int16 ±327m 를 넘는 땅이 생겨 넓힘)
@@ -1508,6 +1525,24 @@ class VillageRoom extends Room {
       p.ar = n(m[0], ARROW.test);
       p.bo = n(m[1], BOLTS.test);
     });
+    // 도구·무기 내구도 · 스킬 키 칸 (캐릭터에 저장, 학생 자리 who.du · who.ks). 화면이 들어오면 'mineGet' 으로 묻는다
+    // 바뀔 때마다 화면이 'dura' 로 { 도구: 남은 수 }, 'slots' 로 [Q·W·E·R·A·S·D·F 칸의 스킬 id 또는 null] 을 알린다
+    // 서버 → 화면 'dura': [{ 도구: 남은 수 }, 예전 저장이라 모름 1 · 0] · 'slots': [칸 (고른 적 없으면 null), 예전 저장이라 모름 1 · 0]
+    // (예전 저장이라 모르면 화면이 그 브라우저에 남은 기록을 한 번 옮겨 온다)
+    this.onMessage('mineGet', (client) => {
+      const w = this.who?.get(client.sessionId);
+      if (!w) return;
+      client.send('dura', [w.du ?? {}, w.du ? 0 : 1]);
+      client.send('slots', [w.ks ?? null, w.ks === null ? 1 : 0]);
+    });
+    this.onMessage('slots', (client, m) => {
+      const w = this.who?.get(client.sessionId);
+      if (w && Array.isArray(m)) w.ks = cleanSlots(m);
+    });
+    this.onMessage('dura', (client, m) => {
+      const w = this.who?.get(client.sessionId);
+      if (w && m && typeof m === 'object' && !Array.isArray(m)) w.du = { ...w.du, ...cleanDura(m) };
+    });
 
     // 이동: [x(cm), z(cm), 방향(0~255), 동작, 도구, 화살 개수]
     this.onMessage('m', (client, msg) => {
@@ -1939,7 +1974,7 @@ class VillageRoom extends Room {
     const who = p && this.who?.get(sessionId);
     if (!who) return;
     classes.storeSave(this.classCode || '_guest', who.id, {
-      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, mq: p.mq, mqv: MQ_VER, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, jq: p.jq, js: p.js, jn: p.jn, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, en: p.en, ar: p.ar === AMMO_OLD ? undefined : p.ar, bo: p.bo === AMMO_OLD ? undefined : p.bo, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, ms: who.ms, ml: who.ml,
+      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, mq: p.mq, mqv: MQ_VER, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, jq: p.jq, js: p.js, jn: p.jn, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, en: p.en, ar: p.ar === AMMO_OLD ? undefined : p.ar, bo: p.bo === AMMO_OLD ? undefined : p.bo, du: who.du ?? undefined, ks: who.ks === null ? undefined : who.ks ?? 0, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, ms: who.ms, ml: who.ml,
     });
   }
   saveAll() {
@@ -2066,7 +2101,7 @@ class VillageRoom extends Room {
       }
       const save = classes.loadSave(this.classCode || '_guest', id);
       this.loadInto(p, save);
-      this.who.set(client.sessionId, { id, ...this.homeJoin(id, p.name, auth.no, save), dq: cleanDaily(save?.dq), ms: cleanStore(save?.ms), ml: cleanMail(save?.ml) }); // ml: 우편함 (server/mail.js) // ms: 개인 창고 (server/store.js) · 우리 집 { lot: 집 터 번호, home } (server/home.js) 은 Player 가 아니라 여기에
+      this.who.set(client.sessionId, { id, ...this.homeJoin(id, p.name, auth.no, save), dq: cleanDaily(save?.dq), ms: cleanStore(save?.ms), ml: cleanMail(save?.ml), du: save && !save.du ? null : cleanDura(save?.du), ks: save && save.ks === undefined ? null : Array.isArray(save?.ks) ? cleanSlots(save.ks) : undefined }); // ml: 우편함 (server/mail.js) // ms: 개인 창고 (server/store.js) · 우리 집 { lot: 집 터 번호, home } (server/home.js) 은 Player 가 아니라 여기에
       // 던전에서 서버가 다시 켜졌으면(배포) 광장이 아니라 하던 판의 그 자리로 돌아간다 (판과 자리는 서버가 적어 둔 것: server/dungeon.js)
       dgAt ??= this.dungeon.back(id, client.sessionId);
       if (dgAt) { [p.x, p.z, p.r] = dgAt; x = fromCm(p.x); z = fromCm(p.z); }
