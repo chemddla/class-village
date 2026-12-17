@@ -2921,9 +2921,9 @@ function takeTools(qs, old) {
   readQuick(q).forEach((t, i) => { quick[i] = t; });
   readLife(l).forEach((t, i) => { lifeQuick[i] = t; });
   readUse(old ? null : qs?.u).forEach((k, i) => { useQuick[i] = k; });
+  setBagFree(bag, useQuick); // 소모품 칸에 넣은 것은 가방 칸을 차지하지 않는다
   toolsReady = true;
   if (old && (Array.isArray(q) || Array.isArray(l))) saveTools(); // 옮겨 온 칸을 서버에 저장
-  setBagFree(bag, useQuick); // 소모품 칸에 넣은 것은 가방 칸을 차지하지 않는다
   applyOwn(); // 무기 칸이 바뀌었으면 그 무기를 든다 · 칸 그림도 새로
 }
 const lifeTools = () => lifeQuick.filter((t) => t !== null && invItems.includes(t));
@@ -3005,8 +3005,6 @@ function eatSlot(i) {
   toast(it.use());
   renderInv();
 }
-function setUseSlot(i, key) {
-  const was = useQuick.indexOf(key);
 // 눌러서 넣기 (태블릿: 끌어다 놓기가 안 된다): 빈 칸을 누르거나 칸을 꾹 누르면 가방이 열리고, 먹는 것을 누르면 그 칸에 들어간다
 // 고르는 동안 그 칸을 다시 누르면 칸을 비우고 (빈 칸이면 그만둔다), 가방을 닫아도 그만둔다
 let usePick = null; // 고르는 중인 칸 번호
@@ -3039,14 +3037,16 @@ function tapUseSlot(i) {
 }
 // 소모품 칸에 넣은 것은 가방 칸을 차지하지 않고 가방 목록에도 안 나온다 (장비 창에 넣은 도구처럼)
 // 칸을 비우면 가방으로 돌아간다: 가방 칸이 다 찼으면 비울 수 없다 (바꿔 넣기·칸끼리 옮기기는 칸 수가 그대로라 괜찮다)
-  if (was >= 0) useQuick[was] = useQuick[i]; // 다른 칸에 있던 것이면 두 칸을 맞바꾼다
+function setUseSlot(i, key) {
   const it = useItem(useQuick[i]);
   if (!key && it && bag.get(it.id) > 0 && bagUsed(bag) >= bagSlots(myBl)) { toast(`가방 칸이 다 차서 ${eul(it.name)} 가방으로 돌려놓을 수 없어요. ${BAG_TIP}`); return false; }
+  const was = useQuick.indexOf(key);
+  if (was >= 0) useQuick[was] = useQuick[i]; // 다른 칸에 있던 것이면 두 칸을 맞바꾼다
   useQuick[i] = key;
+  setBagFree(bag, useQuick);
   saveTools();
   renderInv(); // 가방 목록·칸 수도 같이 (renderUse 포함)
   return true;
-  setBagFree(bag, useQuick);
 }
 function renderUse() {
   const useGroup = useGroupEl();
@@ -3353,8 +3353,6 @@ function renderInv() {
     };
     add(`pet:${key}`, b);
   }
-  // 자리 잡기: 옮겨 둔 물건은 그 칸에, 나머지는 빈칸을 앞에서부터
-  const at = [];
   // 소모품 칸 고르는 중 (눌러서 넣기): 먹는 것은 반짝이고, 누르면 먹지 않고 그 칸에 넣는다
   if (usePick !== null) {
     for (const c of cells) {
@@ -3369,6 +3367,8 @@ function renderInv() {
       };
     }
   }
+  // 자리 잡기: 옮겨 둔 물건은 그 칸에, 나머지는 빈칸을 앞에서부터
+  const at = [];
   for (const c of cells) { const p = invPos[c.dataset.key]; if (Number.isInteger(p) && p >= 0 && p < 100 && !at[p]) at[p] = c; }
   let free = 0;
   for (const c of cells) {
@@ -3390,8 +3390,6 @@ function renderInv() {
     c.ondrop = (e) => {
       e.preventDefault();
       const from = e.dataTransfer.getData('text/plain');
-      const src = at.findIndex((x) => x?.dataset.key === from);
-      const to = at[i]?.dataset.key;
       const back = /^use:(\d)$/.exec(from); // 소모품 칸을 가방으로 끌어 옴: 칸을 비우고 가방으로 돌려놓는다 (놓은 칸에)
       if (back) {
         const key = useQuick[+back[1]];
@@ -3399,6 +3397,8 @@ function renderInv() {
         if (!setUseSlot(+back[1], null)) renderInv();
         return;
       }
+      const src = at.findIndex((x) => x?.dataset.key === from);
+      const to = at[i]?.dataset.key;
       if (src >= 0 && src !== i) {
         at.forEach((x, j) => { invPos[x.dataset.key] = j; }); // 다른 물건이 밀려 움직이지 않게 지금 자리를 모두 적어 둔다
         if (to) invPos[to] = src;

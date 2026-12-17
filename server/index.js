@@ -2109,12 +2109,12 @@ class VillageRoom extends Room {
         this.replaced.add(sid);
         this.waiting.get(sid)?.wait.reject(false);
         this.clients.find((c) => c.sessionId === sid)?.leave(4001);
-      setBagFree(p.bag, this.who.get(client.sessionId).qs?.u); // 소모품 칸에 넣은 것은 가방 칸을 차지하지 않는다
       }
       const save = classes.loadSave(this.classCode || '_guest', id);
       this.loadInto(p, save);
       this.who.set(client.sessionId, { id, ...this.homeJoin(id, p.name, auth.no, save), dq: cleanDaily(save?.dq), ms: cleanStore(save?.ms), ml: cleanMail(save?.ml), du: save && !save.du ? null : cleanDura(save?.du), ks: save && save.ks === undefined ? null : Array.isArray(save?.ks) ? cleanSlots(save.ks) : undefined, qs: save && save.qs === undefined ? null : save?.qs ? cleanToolSlots(save.qs) : undefined }); // ml: 우편함 (server/mail.js) // ms: 개인 창고 (server/store.js) · 우리 집 { lot: 집 터 번호, home } (server/home.js) 은 Player 가 아니라 여기에
       // 던전에서 서버가 다시 켜졌으면(배포) 광장이 아니라 하던 판의 그 자리로 돌아간다 (판과 자리는 서버가 적어 둔 것: server/dungeon.js)
+      setBagFree(p.bag, this.who.get(client.sessionId).qs?.u); // 소모품 칸에 넣은 것은 가방 칸을 차지하지 않는다
       dgAt ??= this.dungeon.back(id, client.sessionId);
       if (dgAt) { [p.x, p.z, p.r] = dgAt; x = fromCm(p.x); z = fromCm(p.z); }
     }
