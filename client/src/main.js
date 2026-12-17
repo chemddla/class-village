@@ -3887,7 +3887,7 @@ function toggleDailyPanel() {
   renderDaily();
 }
 $id('daily-btn').addEventListener('click', toggleDailyPanel);
-// 이벤트 레이드 (2026-12-17): 들어가는 포탈 없이 오른쪽 ⚔️ 레이드 단추 → 창(보스 체력 · 오늘 입장 · 참여 인원) → 참가 (서버 'raidGo')
+// 이벤트 레이드 (2026-12-17): 들어가는 포탈 없이 오른쪽 레이드 단추 → 창(보스 체력 · 오늘 입장 · 참여 인원) → 참가 (서버 'raidGo')
 // 레이드 안에서는 ESC 로 같은 자리에 나가기 메뉴 (서버 'raidOut', 마을 광장으로)
 const raidPop = $id('raid-pop');
 function showRaidPop([boss, hp, max, mine, joined, now]) {
