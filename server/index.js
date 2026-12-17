@@ -2056,6 +2056,7 @@ class VillageRoom extends Room {
     if (auth.guest) for (const w of this.waiting.values()) if (w.name === p.name) w.wait.reject(false);
     this.state.players.set(client.sessionId, p);
     this.state.online = this.state.players.size;
+    this.raid.reward(client.sessionId, client); // 이번 주 레이드 보스가 쓰러졌으면 보상 옷 (못 받았으면)
     // 보이는 친구만 받는다: 처음에는 나만, 나머지는 바로 아래 updateViews 가 거리를 보고 넣는다
     client.view = new StateView();
     client.view.add(p);

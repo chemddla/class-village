@@ -58,7 +58,7 @@ export const RAID_PATTERN_KEYS = Object.keys(RAID_PATTERNS);
 // 체력 어림: 학생 한 명이 5분에 3만쯤 깎는다고 보고, 반 전원이 하루 한 번씩 4일이면 쓰러지게 (shortcut: 실제 피해를 재서 다듬는다)
 export const RAID_BOSSES = {
   // 티라노: 아이들이 그린 초록 아기 티라노 (2026-12-16 반 그림에서 고름)
-  tyranno: { name: '티라노', by: '손영민', lv: 40, hp: 6000, atk: 40, def: 10, eva: 0, crit: 0.1, el: 'neutral', size: 0.5, body: 2.5, height: 6, speed: 3.2, turn: 1.4, patterns: ['slam', 'sweep', 'charge'] }, // 이벤트 레이드 (2026-12-17): atk 260 → 20 → 40 (선생님: 두 배로) · by: 디자인한 학생 (레이드 창·체력 바 제목 '손영민의 티라노') · 이벤트 밸런스: hp 120000 → 60000 → 6000 (2026-12-17 선생님: 5명 몫 최소 체력이 3만), def 30 → 10 (낮은 레벨도 잘 깎인다) · size: 화면 몸 배율 (절반)
+  tyranno: { name: '티라노', by: '손영민', lv: 40, hp: 10000, atk: 40, def: 10, eva: 0, crit: 0.1, el: 'neutral', reward: 'trextail', size: 0.5, body: 2.5, height: 6, speed: 3.2, turn: 1.4, patterns: ['slam', 'sweep', 'charge'] }, // 이벤트 레이드 (2026-12-17): atk 260 → 20 → 40 (선생님: 두 배로) · by: 디자인한 학생 (레이드 창·체력 바 제목 '손영민의 티라노') · 이벤트 밸런스: hp 120000 → 60000 → 6000 → 10000 (2026-12-17 선생님: 5명 몫 최소 체력이 5만), def 30 → 10 (낮은 레벨도 잘 깎인다) · size: 화면 몸 배율 (절반) · reward: 쓰러뜨리면 반 전원이 받는 옷 (shared/clothes.js gift)
 };
 export const RAID_BOSS_NOW = 'tyranno'; // 지금 나오는 보스 (보스가 여럿이 되면 단계대로)
 export const raidMaxHp = (boss, students, mult = 1) => Math.round(RAID_BOSSES[boss].hp * Math.max(RAID_MIN_STUDENTS, students) * mult);

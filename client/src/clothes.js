@@ -438,7 +438,7 @@ const dot = (c) => {
   const col = c.look.top ?? c.look.bottomColor ?? c.look.shoes ?? c.look.hatColor ?? c.look.tights ?? c.look.plaid?.[0] ?? c.look.hairAccColor ?? c.look.umbrellaColor ?? c.look.lensColor ?? c.look.glassesColor ?? null;
   return col ? `<span class="salon-dot" style="background:${esc(col)}"></span>` : '';
 };
-const ICON = { top: '👕', bottom: '👖', legs: '🧦', shoes: '👟', hat: '🧢', waist: '🧣', glasses: '👓', hairAcc: '🎀', umbrella: '☂️', backpack: '🎒', crown: '👑' };
+const ICON = { top: '👕', bottom: '👖', legs: '🧦', shoes: '👟', hat: '🧢', waist: '🧣', glasses: '👓', hairAcc: '🎀', umbrella: '☂️', backpack: '🎒', crown: '👑', tail: '🦖' };
 const row = (c, buttons) => `<div class="cloth-row"><span>${ICON[c.slot]} ${dot(c)} <b>${esc(c.name)}</b> <small>${fmtC(c.price)}</small></span><span class="btns">${buttons}</span></div>`;
 
 // 마네킹 앞 (X): 그 옷 하나 · 사기 (피팅룸에서 입어 볼 수 있다고 알려 줌)

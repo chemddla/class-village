@@ -22,7 +22,7 @@ const join = (sid, id) => {
   const c = { sessionId: sid, send: (t, m) => sent.push([sid, t, m]) };
   room.clients.push(c);
   room.who.set(sid, { id });
-  players.set(sid, { name: id, x: toCm(RAID.x), z: toCm(RAID.z + 10) });
+  players.set(sid, { name: id, cl: '', x: toCm(RAID.x), z: toCm(RAID.z + 10) });
   return c;
 };
 const got = (sid, t) => sent.filter((s) => s[0] === sid && s[1] === t);
@@ -76,7 +76,12 @@ assert.ok(!raid.go(b, players.get('b')), '이미 안에 있음');
 while (got('b', 'raidKill').length === 0) { now += 1000; raid.hit('b', RAID_DPS_MAX); }
 assert.equal(got('b', 'raidKill')[0][2], 'n:나');
 assert.ok(!raid.hit('b', 10), '쓰러진 뒤에는 안 깎임');
+// 보상: 쓰러진 순간 접속한 학생은 모두 (레이드 밖이어도) 티라노 꼬리 · 한 벌만 · 나중에 들어온 학생은 들어올 때
+for (const sid of players.keys()) assert.ok(players.get(sid).cl.split(',').includes('trextail'), `${sid} 꼬리`);
+assert.equal(got('b', 'raidReward').at(-1)[2], 'trextail');
+assert.ok(!raid.reward('b'), '이미 있으면 또 안 줌');
 const c = join('c', 'n:다');
+assert.ok(raid.reward('c') && players.get('c').cl === 'trextail', '나중에 들어온 학생');
 assert.ok(!raid.enter(c, players.get('c')));
 players.get('c').x = toCm(0); // 못 들어갔으니 들판에
 assert.match(got('c', 'dgMsg').at(-1)[2], /쓰러졌어요/);

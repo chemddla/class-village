@@ -15,6 +15,7 @@ import {
   inRaid, raidWeek, raidMaxHp, raidClamp,
 } from '../shared/raid.js';
 import * as classes from './classes.js';
+import { clothList, CLOTH_BY_ID } from '../shared/clothes.js';
 
 const TICK = 100; // 보스 움직임 (ms)
 const SEND = 200; // 자리 보내기 (ms)
@@ -23,8 +24,8 @@ const REST = [0.6, 1.4]; // 패턴 사이 쉬는 초 (사이에서 무작위)
 const KILL_STAY = 6000; // 보스가 쓰러진 뒤 레이드에 머무는 시간 (ms): 쓰러지는 모습을 보고 나간다
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // 이 값을 올리면 서버가 켜질 때 한 번: 이번 주 보스 최대 체력을 지금 기준(RAID_BOSSES.hp)으로 다시 정한다(깎인 비율은 그대로) · RAID_RESET_ENTRY 면 오늘 입장권도 비운다
-// 1: 2026-12-17 학생 한 명당 체력 12만 → 6만 + 입장권 비움 · 2: 6만 → 6천 (입장권은 그대로) · 3: 공격력 40·입장 무제한과 함께 지금 학생 수로 다시 (비율 그대로)
-const RAID_RESET = 3, RAID_RESET_ENTRY = false;
+// 1: 2026-12-17 학생 한 명당 체력 12만 → 6만 + 입장권 비움 · 2: 6만 → 6천 (입장권은 그대로) · 3: 공격력 40·입장 무제한과 함께 지금 학생 수로 다시 (비율 그대로) · 4: 6천 → 1만 (5명 몫 5만)
+const RAID_RESET = 4, RAID_RESET_ENTRY = false;
 
 export function setupRaid(room) {
   const code = room.classCode || '_guest';
@@ -121,6 +122,7 @@ export function setupRaid(room) {
       boss.act = null;
       tellIn('raidKill', S.killer);
       send();
+      for (const id of players.keys()) reward(id); // 반 전원 (레이드 밖·접속 안 한 학생은 들어올 때 reward)
     }
     save();
     return true;
@@ -208,6 +210,17 @@ export function setupRaid(room) {
   }, TICK);
 
   // 시험 명령 /raid (테스트 서버): 오늘 들어간 기록을 지워 다시 들어가게
+  // 보상: 이번 주 보스를 쓰러뜨렸으면 그 보스의 옷(티라노 꼬리)을 옷장에 (이미 있으면 그만) · 쓰러뜨린 순간 접속한 학생 + 그 주에 나중에 들어온 학생
+  function reward(sid, client = null) { // client: 막 들어온 학생 (아직 room.clients 에 없을 수 있다)
+    week();
+    const id = B().reward, p = players.get(sid);
+    if (!S.killedAt || !p || !CLOTH_BY_ID[id]) return false;
+    const own = clothList(p.cl);
+    if (own.includes(id)) return false;
+    p.cl = [...own, id].join(',');
+    (client ?? clientOf(sid))?.send('raidReward', id);
+    return true;
+  }
   const again = (sid) => { delete S.times?.[idOf(sid)]; save(); };
   // 레이드 창 (오른쪽 ⚔️ 레이드 단추)
   function info(client) {
@@ -232,5 +245,5 @@ export function setupRaid(room) {
     end(client.sessionId, 'out');
     warpOut(client.sessionId);
   }
-  return { enter, hit, again, info, go, out };
+  return { enter, hit, again, info, go, out, reward };
 }

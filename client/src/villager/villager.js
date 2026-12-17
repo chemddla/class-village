@@ -1824,6 +1824,74 @@ function buildBackpack(torso, color) {
   }
 }
 
+// 꼬리 (look.tail, 레이드 보상 · shared/clothes.js TAILS): 엉덩이 뒤에 다는 꾸미기 꼬리
+// trex: 손영민의 티라노 꼬리 — 레이드 보스(client/src/monsters/raidboss.js)와 같은 모양을 아이 몸에 맞게 줄였다
+//   통통한 뿌리에서 가늘어지며 살짝 처졌다가 끝이 위로 들린다 · 옆으로 조금 납작 · 몸과 같은 초록에 짙은 초록 점무늬
+//   뿌리는 엉덩이 속에 묻혀 이음매가 안 보인다 · 움직임(tailWave): 뿌리에서 끝으로 물결이 전해지며 휜다 (끝일수록 늦고 크게) · 걸으면 발걸음에 맞춰 통통
+const TAILS = {
+  trex: { color: '#6cbd3a', spot: '#3d8a35', len: 0.3, root: 0.046, tip: 0.011 },
+};
+function buildTail(hips, kind) {
+  const T = TAILS[kind];
+  const g = new THREE.Group();
+  g.name = '꼬리';
+  g.position.set(0, -0.025, -0.058); // 엉덩이 뒤 가운데 · 뿌리를 몸속 깊이 묻는다
+  g.rotation.x = -0.32; // 아래로 비스듬히 뻗었다가 끝이 들린다
+  hips.add(g);
+  // R: 뿌리는 엉덩이 쪽으로 조금 퍼져 몸에 스며든다 · 끝은 √ 꼴로 굵기가 0까지 줄어 혹 없이 둥글게 닫힌다 · Y: 살짝 처졌다가 끝이 들린다
+  const L = T.len, R = (u) => (T.root - T.tip) * (1 - u) ** 1.15 + T.tip * Math.sqrt(Math.max(0, 1 - u)) + T.root * 0.15 * (1 - THREE.MathUtils.smoothstep(u, 0, 0.18)), Y = (u) => -0.04 * u + 0.13 * u ** 3;
+  const prof = [new THREE.Vector2(0.001, 0.03)];
+  for (let i = 0; i <= 48; i++) { const u = 1 - (1 - i / 48) ** 1.5; prof.push(new THREE.Vector2(Math.max(0.0004, R(u)), -u * L)); } // 끝 쪽을 촘촘히 (둥근 끝이 각지지 않게)
+  const geo = new THREE.LatheGeometry(prof.reverse(), 24).rotateX(PI / 2).scale(0.85, 1.05, 1);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + Y(Math.min(1, Math.max(0, -p.getZ(i) / L))));
+  geo.computeVertexNormals();
+  const body = mesh(geo, new THREE.MeshStandardMaterial({ color: T.color, roughness: 0.75 }), g, '꼬리몸');
+  body.userData.outlineGeometry = geo; // 외곽선 껍질도 같은 꼴을 써서 꼬리와 함께 휜다
+  fadeLine(body, (_x, _y, z) => 1 - THREE.MathUtils.smoothstep(-z / L, 0.12, 0.3)); // 뿌리 쪽은 외곽선을 거둔다 (몸과 만나는 곳에 테두리가 그어지지 않게)
+  const base = Float32Array.from(p.array);
+  // 점무늬: 꼬리 겉면을 따라 그린다 (얹은 알갱이가 아니라 겉면에 딱 붙은 얇은 막 → 볼록 튀어나오지 않는다) · 꼬리와 함께 휜다
+  const sPos = [], sIdx = [], sU = [];
+  for (const [u0, a0, s] of [[0.16, 1.15, 1], [0.2, -1.15, 1], [0.38, 0.95, 0.8], [0.42, -0.95, 0.8], [0.3, 0, 0.75], [0.6, 1.0, 0.6], [0.62, -1.0, 0.6], [0.78, 0.2, 0.45]]) {
+    const ring = new THREE.RingGeometry(0.0001, 1, 20, 4), rp = ring.attributes.position, at = sPos.length / 3, r0 = R(u0);
+    for (let i = 0; i < rp.count; i++) {
+      const u = u0 + (rp.getX(i) * r0 * 0.42 * s) / L, a = a0 + (rp.getY(i) * 0.42 * s * 1.2), r = R(u) + 0.0012;
+      sPos.push(0.85 * r * Math.sin(a), Y(u) + 1.05 * r * Math.cos(a), -u * L);
+      sU.push(u);
+    }
+    for (const k of ring.index.array) sIdx.push(at + k);
+  }
+  const sGeo = new THREE.BufferGeometry();
+  sGeo.setAttribute('position', new THREE.Float32BufferAttribute(sPos, 3));
+  sGeo.setIndex(sIdx);
+  sGeo.computeVertexNormals();
+  const spot = mesh(sGeo, new THREE.MeshStandardMaterial({ color: T.spot, roughness: 0.8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), g, '꼬리점');
+  spot.userData.noOutline = true;
+  const sp = sGeo.attributes.position, sBase = Float32Array.from(sp.array);
+  // 물결: 옆으로 휘는 양 sx(u) · 위아래 sy(u). 뿌리(u=0)는 그대로, 끝으로 갈수록 크게 · 위상이 끝으로 갈수록 늦다 (채찍처럼 따라온다)
+  // 휘어도 길이가 늘어 보이지 않게 휜 만큼 뒤로 조금 당긴다 (pull)
+  const off = (u, ph, side, bob, out) => {
+    const w = u ** 1.6;
+    const sx = Math.sin(ph - u * 2.4) * side * w, sy = Math.sin(ph * 2 - u * 2) * bob * w;
+    return out.set(sx, sy, (sx * sx + sy * sy) * 0.8 / L);
+  };
+  const o3 = new THREE.Vector3();
+  g.userData.wave = (ph, side, bob) => {
+    for (let i = 0; i < p.count; i++) {
+      const z = base[i * 3 + 2], u = Math.min(1, Math.max(0, -z / L));
+      off(u, ph, side, bob, o3);
+      p.setXYZ(i, base[i * 3] + o3.x, base[i * 3 + 1] + o3.y, z + o3.z);
+    }
+    p.needsUpdate = true;
+    geo.computeVertexNormals();
+    geo.computeBoundingSphere();
+    for (let i = 0; i < sp.count; i++) { off(sU[i], ph, side, bob, o3); sp.setXYZ(i, sBase[i * 3] + o3.x, sBase[i * 3 + 1] + o3.y, sBase[i * 3 + 2] + o3.z); }
+    sp.needsUpdate = true;
+    sGeo.computeBoundingSphere();
+  };
+  return g;
+}
+
 // 팔이 파고들면 안 되는 몸 부피 (collision.js): 겉옷보다 조금 안쪽으로 잡아,
 // 소매·팔꿈치가 옷에 살짝 스치는 기본 자세는 그대로 두고 눈에 띄게 박히는 것만 밀어낸다
 const COLLIDER_INSET = 0.012;
@@ -2630,6 +2698,7 @@ function* buildBody(root, o, live, detail) {
   if (o.glasses) buildGlasses(head, o);
   if (!hat && HAIR_ACCS[o.hairAcc] && !(o.crown && HAIR_ACCS[o.hairAcc].band)) buildHairAcc(head, o, head.getObjectByName('헤어')); // 머리 소품: 모자를 쓰면 안 보인다 (머리띠는 화관과 겹쳐 화관만)
   if (o.backpack) buildBackpack(torso, o.bagColor ?? '#f0a848');
+  P.tail = TAILS[o.tail] ? buildTail(hips, o.tail) : null;
   P.umbrella = UMBRELLAS[o.umbrella] ? buildUmbrella(root, o) : null; // 우산: 평소엔 숨기고, 비·눈이 오는 바깥에서만 편다 (update)
   P.eyes = head.getObjectByName('눈');
   P.colliders.push({ joint: head, ell: HEAD_COLLIDER });
@@ -3797,14 +3866,14 @@ export const PRESETS = {
   boy: {
     skin: '#ffd3b4', nose: '#ff8a62', noseStyle: 'classic', mouthStyle: 'classic', hair: 'side', hairColor: '#a65a2e', iris: '#6a4a33', lash: false, eyeStyle: 'basic',
     top: '#ffffff', bottom: 'shorts', bottomColor: '#3f5f8f', shoes: null, shoeStyle: null, // 신발 없음 = 맨발
-    plaid: null, collar: null, crown: false, glasses: false, backpack: false, // 허리에 묶는 체크셔츠는 기본에서 뺐다
+    plaid: null, collar: null, crown: false, glasses: false, backpack: false, tail: null, // 허리에 묶는 체크셔츠는 기본에서 뺐다
     outfit: 'tee', hat: 'none', hatBand: null, shoeAccent: null,
     accent: null, print: null, pattern: null, bottomStyle: null, tights: null, shoePattern: null, glassesStyle: null, glassesColor: null, lensColor: null, hairAcc: null, hairAccColor: null, umbrella: null, umbrellaColor: null, umbrellaAccent: null, beardStyle: 'none', // 옷가게 옷 값 (없으면 기본 모습)
   },
   girl: {
     skin: '#ffd6b8', nose: '#ff8f6a', noseStyle: 'classic', mouthStyle: 'classic', hair: 'bob', hairColor: '#e4b660', iris: '#3d6fc4', lash: true, eyeStyle: 'basic',
     top: '#f28aa0', bottom: 'skirt', bottomColor: '#fff3dc', shoes: null, shoeStyle: null, plaid: null,
-    collar: null, crown: true, glasses: false, backpack: false, outfit: 'tee', hat: 'none', hatBand: null, shoeAccent: null,
+    collar: null, crown: true, glasses: false, backpack: false, tail: null, outfit: 'tee', hat: 'none', hatBand: null, shoeAccent: null,
     accent: null, print: null, pattern: null, bottomStyle: null, tights: null, shoePattern: null, glassesStyle: null, glassesColor: null, lensColor: null, hairAcc: null, hairAccColor: null, umbrella: null, umbrellaColor: null, umbrellaAccent: null, beardStyle: 'none',
   },
 };
@@ -3998,6 +4067,13 @@ export function createVillager(options = {}, { texScale = 1, hairSegs = 720, seg
     resolveArmCollision(rig, dt); // 팔이 몸·옷 속으로 들어가지 않게 (장비 IK까지 끝난 뒤)
     straightenWrists(rig); // 팔꿈치가 옮겨진 뒤에도 손목은 아래팔과 한 줄로
     if (rig.umbrella) placeUmbrella(rig, umbOn && UMB_ACTS.has(player.action));
+    if (rig.tail) { // 꼬리 살랑: 서 있으면 느리게, 걸으면 발걸음처럼 크게
+      const go = player.action === 'run' ? 1 : player.action === 'walk' || player.action === 'crouchWalk' ? 0.7 : 0;
+      rig.tailAmp = (rig.tailAmp ?? 0) + (go - (rig.tailAmp ?? 0)) * Math.min(1, dt * 4);
+      rig.tailPh = (rig.tailPh ?? 0) + dt * (2.2 + 7 * rig.tailAmp); // 서 있으면 느긋하게, 걸으면 발걸음 빠르기로
+      rig.tail.rotation.y = Math.sin(rig.tailPh) * (0.08 + 0.1 * rig.tailAmp); // 뿌리째 조금
+      rig.tail.userData.wave(rig.tailPh, 0.035 + 0.05 * rig.tailAmp, 0.006 + 0.016 * rig.tailAmp); // 나머지는 물결로 휜다
+    }
     rig.armPrev = [rig.shoulderR, rig.elbowR, rig.handR].map((o) => o.quaternion.clone()); // 이 장면의 최종 오른팔 자세 (팔 붙잡기의 기준)
     for (const s of ['R', 'L']) (rig.armDir ??= {})[s] = new THREE.Vector3(0, -1, 0).applyQuaternion(rig[`shoulder${s}`].quaternion); // 다음 장의 어깨 위치에 쓴다
     // 간헐적 눈 깜빡임

@@ -35,6 +35,16 @@ const OUTFITS = [
     look: { hair: 'pony', hairColor: '#4a3226', outfit: 'layered', top: '#e2574c', bottomColor: '#3b4a63', shoes: '#f3efe6', crown: false } },
 ];
 
+// ?set=tail: 레이드 보상 '손영민의 티라노 꼬리' 시안 (옆모습이 기본 · 걷는 아이는 꼬리를 더 크게 흔든다)
+const SET = new URLSearchParams(location.search).get('set');
+const TAIL_LOOKS = [
+  { name: '티라노 꼬리 · 서 있기', note: '하얀 티 + 청반바지', base: 'boy', look: { hair: 'side', plaid: null, tail: 'trex' } },
+  { name: '티라노 꼬리 · 걷기', note: '걸으면 살랑살랑 크게', base: 'boy', act: 'walk', look: { hair: 'short', hairColor: '#3a2a22', top: '#ffd76a', bottomColor: '#34477a', plaid: null, tail: 'trex' } },
+  { name: '티라노 꼬리 · 치마', note: '분홍 카라 티 + 크림 치마', base: 'girl', look: { hair: 'bob', crown: false, tail: 'trex' } },
+  { name: '티라노 꼬리 · 뛰기', note: '초록 후드티 + 긴바지', base: 'girl', act: 'run', look: { hair: 'pony', hairColor: '#4a3226', outfit: 'hoodie', top: '#9fd27e', accent: '#ffffff', bottomColor: '#2b2b33', crown: false, tail: 'trex' } },
+];
+if (SET === 'tail') { OUTFITS.splice(0, OUTFITS.length, ...TAIL_LOOKS); document.querySelector('h1').textContent = '티라노 꼬리 시안 (레이드 보상)'; document.title = '티라노 꼬리 시안'; }
+
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -78,6 +88,7 @@ const cells = OUTFITS.map((def) => {
   const o = { ...PRESETS[def.base], ...def.look };
   const v = createVillager(o, { texScale: 0.5, hairSegs: 360 });
   v.root.visible = false;
+  if (def.act) v.setAction(def.act);
   scene.add(v.root);
   const card = document.createElement('div');
   card.className = 'card';
@@ -89,20 +100,21 @@ const cells = OUTFITS.map((def) => {
 });
 
 // 앞/뒤/빙글빙글
-let mode = 'front';
-for (const id of ['front', 'back', 'turn']) {
+let mode = SET === 'tail' ? 'side' : 'front';
+for (const id of ['front', 'side', 'back', 'turn']) {
   document.getElementById(id).onclick = () => {
     mode = id;
-    for (const b of ['front', 'back', 'turn']) document.getElementById(b).classList.toggle('on', b === id);
+    for (const b of ['front', 'side', 'back', 'turn']) document.getElementById(b).classList.toggle('on', b === id);
   };
 }
+for (const b of ['front', 'side', 'back', 'turn']) document.getElementById(b).classList.toggle('on', b === mode);
 
 const clock = new THREE.Clock();
 let yaw = -0.3;
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
-  const target = mode === 'front' ? -0.3 : mode === 'back' ? Math.PI - 0.3 : null;
+  const target = mode === 'front' ? -0.3 : mode === 'side' ? -Math.PI / 2 - 0.35 : mode === 'back' ? Math.PI - 0.3 : null;
   yaw = target === null ? yaw + dt * 0.8 : yaw + (target - yaw) * Math.min(1, dt * 8);
 
   const w = innerWidth;

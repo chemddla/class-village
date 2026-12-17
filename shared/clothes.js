@@ -15,6 +15,7 @@ export const SLOTS = {
   umbrella: { name: '우산', keys: ['umbrella', 'umbrellaColor', 'umbrellaAccent'] }, // 비·눈 오는 바깥에서 펴 든다 (모양은 client/src/villager/villager.js UMBRELLAS)
   backpack: { name: '가방', keys: ['backpack'] },
   crown: { name: '왕관', keys: ['crown'] },
+  tail: { name: '꼬리', keys: ['tail'] }, // 엉덩이에 다는 꼬리 (레이드 보상, 모양은 client/src/villager/villager.js TAILS)
 };
 export const CLOTH_KEYS = Object.values(SLOTS).flatMap((s) => s.keys);
 
@@ -181,6 +182,8 @@ const gift = (id, slot, name, look) => list.push({ id, slot, name, price: 0, loo
 gift('snowtee', 'top', '눈사람 티', { outfit: 'tee', top: C['하늘색'], print: 'snowman' });
 gift('snowhood', 'top', '눈사람 후드티', { outfit: 'hoodie', top: C['남색'], accent: C['하얀'], print: 'snowman' });
 gift('snowst', 'top', '눈사람 오버핏 반팔', { outfit: 'street', top: C['빨간'], accent: C['하얀'], print: 'snowman' });
+// 레이드 보상 (server/raid.js): 이번 주 보스를 쓰러뜨리면 반 전원이 받는다
+gift('trextail', 'tail', '손영민의 티라노 꼬리', { tail: 'trex' });
 
 export const CLOTHES = list;
 export const CLOTH_BY_ID = Object.fromEntries(list.map((c) => [c.id, c]));
