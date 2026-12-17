@@ -91,8 +91,8 @@ assert.equal(got('c', 'raid').at(-1)[2][3], max);
 
 classes.flush();
 fs.rmSync(process.env.DATA_DIR, { recursive: true, force: true });
-// 일회 초기화 (RAID_RESET): 예전 체력으로 저장된 이번 주 보스 → 새 체력 (깎인 비율 그대로) · 입장권 비움
+// 일회 초기화 (RAID_RESET): 예전 체력으로 저장된 이번 주 보스 → 새 체력 (깎인 비율 그대로)
 classes.storeRaid('_guest', { week: raidWeekNow(), boss: RAID_BOSS_NOW, mult: 1, max: 1000, hp: 750, killedAt: 0, killer: '', contrib: {}, entered: { 'n:가': 'x' }, live: {} });
 setupRaid(room);
-{ const r = classes.loadRaid('_guest'); assert.equal(r.max, max); assert.equal(r.hp, Math.round(max * 0.75)); assert.deepEqual(r.entered, {}); assert.ok(r.reset > 0); }
+{ const r = classes.loadRaid('_guest'); assert.equal(r.max, max); assert.equal(r.hp, Math.round(max * 0.75)); assert.ok(r.reset > 0); }
 console.log('raid server check ok');
