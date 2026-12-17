@@ -20,7 +20,7 @@ export const DECOR = [
     seats: [[-0.45, 0.05, 0], [0.45, 0.05, 0]], desc: '반 가른 통나무와 그루터기 다리. 둘이 나란히 앉아요' },
   { id: 'stool_stump', cat: 'seat', icon: '🪑', name: '그루터기 의자 셋', lv: 1, price: 20, r: 0.75, cost: { wood: 6, graystone: 3 },
     seats: [[0, 0.55, Math.PI], [-0.48, -0.28, Math.PI / 3], [0.48, -0.28, -Math.PI / 3]], desc: '낮은 그루터기 셋을 동그랗게. 셋이 마주 앉아요' },
-  { id: 'bench_back', cat: 'seat', icon: '🛋️', name: '등받이 벤치', lv: 2, price: 40, r: 0.55, cost: { birch: 8, pine: 4, darkstone: 3 },
+  { id: 'bench_back', cat: 'seat', icon: '🛋️', name: '등받이 벤치', lv: 2, price: 40, r: 0.55, cost: { oak: 8, pine: 4, darkstone: 3 },
     seats: [[-0.45, 0.05, 0], [0.45, 0.05, 0]], desc: '판 셋에 등받이와 팔걸이. 기대어 쉬어요' },
   { id: 'bench_flower', cat: 'seat', icon: '🌸', name: '꽃 벤치', lv: 3, price: 60, r: 0.8, cost: { peachwood: 8, flower: 8, redstone: 4 },
     seats: [[-0.45, 0.05, 0], [0.45, 0.05, 0]], desc: '등받이 벤치 양옆에 꽃상자' },
@@ -31,7 +31,7 @@ export const DECOR = [
   { id: 'signpost', cat: 'sign', icon: '🪧', name: '이정표', lv: 1, price: 15, r: 0.25, cost: { pine: 5, branch: 4 }, desc: '기둥에 팻말 셋. 길 찾기를 도와요' },
   // 가로등 (Lv2)
   { id: 'lamp_torch', cat: 'lamp', icon: '🔥', name: '횃불 기둥', lv: 2, price: 25, r: 0.25, cost: { pine: 4, branch: 6, darkstone: 2 }, desc: '돌 받침 위 통나무 기둥 꼭대기에 흔들리는 불꽃' },
-  { id: 'lamp_lantern', cat: 'lamp', icon: '🏮', name: '통나무 등불', lv: 2, price: 35, r: 0.25, cost: { pine: 5, birch: 3, crayon: 2 }, desc: '기둥 끝 가로대에 매단 종이 등' },
+  { id: 'lamp_lantern', cat: 'lamp', icon: '🏮', name: '통나무 등불', lv: 2, price: 35, r: 0.25, cost: { pine: 5, oak: 3, crayon: 2 }, desc: '기둥 끝 가로대에 매단 종이 등' },
   { id: 'lamp_firefly', cat: 'lamp', icon: '✨', name: '반딧불 등불', lv: 4, price: 50, r: 0.25, cost: { oak: 4, bug: 2, fluff: 3 }, desc: '유리병 안에 곤충 불빛이 둥실' },
   { id: 'lamp_shiny', cat: 'lamp', icon: '💎', name: '반짝이 등불', lv: 5, price: 80, r: 0.3, cost: { graystone: 8, shinystone: 1, hardwood: 2 }, desc: '반짝이는 돌을 얹은 돌기둥. 빛이 천천히 숨 쉬어요' },
   // 쉼터 (Lv3)

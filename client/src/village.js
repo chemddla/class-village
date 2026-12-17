@@ -623,11 +623,11 @@ export function trunkGeometry(far = false) {
   return mergeGeometries(parts); // 번호(index)를 남겨 맞닿은 꼭짓점을 한 번만 계산 (나무 수백 그루)
 }
 
-// 보이는 나무 종류: 0 둥근 나무 · 1 침엽수 · 2 키 큰 달걀꼴 나무 · 3 과일나무 (들판 단풍나무 t.kind 2 는 둥근 나무 모양에 붉은 잎)
+// 보이는 나무 종류: 0 둥근 나무 · 1 침엽수 · 2 키 큰 달걀꼴 나무 (들판 자작나무 t.kind 7) · 3 과일나무 (들판 단풍나무 t.kind 2 는 둥근 나무 모양에 붉은 잎)
 const FRUIT_TREE = new Set(WORLD.fruitTrees);
 // 숲 채집 나무: kind 3 숲 참나무는 둥근 나무 · kind 4 전나무는 뾰족한 나무 모양 (색은 buildTrees tintOf 에서 숲빛으로)
 // 4 늪 버드나무 (늘어진 잎) · 5 늪 고사목 (앙상한 가지)
-const looksLike = (t, i) => (FRUIT_TREE.has(i) ? 3 : t.kind === 5 ? 4 : t.kind === 6 ? 5 : t.kind === 1 || t.kind === 4 ? 1 : t.kind === 2 || t.kind === 3 ? 0 : i % 3 === 2 ? 2 : 0);
+const looksLike = (t, i) => (FRUIT_TREE.has(i) ? 3 : t.kind === 5 ? 4 : t.kind === 6 ? 5 : t.kind === 1 || t.kind === 4 ? 1 : t.kind === 2 || t.kind === 3 ? 0 : t.kind === 7 ? 2 : 0);
 
 // 나무 위 앉을 자리: 마을 둥근 나무의 잎 덩어리(공 여러 개) 겉면 중에서 평평한 곳만 고른다 (나무 기준 좌표, 크기 1)
 // 꼭대기 한가운데는 빼고(너무 눈에 띔), 기울기가 완만해 발을 딛기 좋은 둘레 자리들. 게임에서는 이 중 하나를 골라 날아가면 된다

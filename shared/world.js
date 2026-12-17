@@ -1568,9 +1568,9 @@ function generateField(seed = 20261123) {
   // 사과나무: 가운데 공터에서 가까운 둥근 나무 4그루 (FIELD_MAP.trees 번호)
   const fruitTrees = trees.map((t, i) => ({ i, d: Math.hypot(t.x - FIELD.x, t.z - FIELD.z), k: t.kind }))
     .filter((o) => o.k === 0 && o.d > 6).sort((a, b) => a.d - b.d).slice(0, 4).map((o) => o.i);
-  // 들판에만 있는 것: 둥근 나무 둘에 하나는 단풍나무(kind 2, 붉은 잎) · 바위 다섯에 둘은 부싯돌 바위 (stone: 'flint', 푸르스름한 회색)
+  // 들판에만 있는 것: 둥근 나무 둘에 하나는 단풍나무(kind 2, 붉은 잎), 나머지는 자작나무(kind 7, 하얀 껍질 달걀꼴) · 바위 다섯에 둘은 부싯돌 바위 (stone: 'flint', 푸르스름한 회색)
   // (무작위 수를 더 뽑지 않고 번호로 정한다: 다른 나무·바위·꽃 자리가 그대로 남게)
-  trees.forEach((t, i) => { if (t.kind === 0 && !fruitTrees.includes(i) && i % 2 === 0) t.kind = 2; });
+  trees.forEach((t, i) => { if (t.kind === 0 && !fruitTrees.includes(i)) t.kind = i % 2 === 0 ? 2 : 7; });
   rocks.forEach((o, k) => { if (k % 5 < 2) o.stone = 'flint'; });
   const colliders = [...trees, ...rocks].map((o) => ({ x: o.x, z: o.z, r: o.r }));
   rocks.forEach((_, k) => { colliders[trees.length + k].rock = k; }); // 마을 목록에 합칠 때 번호를 고친다 (아래)
@@ -2102,16 +2102,16 @@ export function onGrass(x, z) {
 }
 
 // ── 목재: 도끼로 나무를 한 번 찍을 때마다 하나씩 나무 밑동에 떨어진다 (F·클릭으로 주워 가방에, 나중에 작업장에서 무기·생활 도구를 만드는 재료) ──
-// 찍은 나무의 종류에서만 나온다: 흔함은 그 나무 목재, 보통은 단단한 원목, 희귀는 오래된 고목(같은 나무의 좋은 부분).
+// 흔함은 찍은 나무의 목재, 보통은 단단한 원목, 희귀는 고목 (보통·희귀는 나무 종류를 가리지 않고 마을·들판 것 하나, 숲·늪 것 하나).
 // 나뭇가지는 어느 나무에서나, 황금 나무(전설)는 어느 나무에서나 아주 드물게 나오는 신기한 나무다.
-// tree: oak 둥근 나무(참나무) · pine 침엽수(소나무) · birch 키 큰 달걀꼴 나무(자작나무) · fruit 과일나무(복숭아나무), 없으면 어느 나무에서나
-//   maple 단풍나무(붉은 잎 둥근 나무)는 들판에만 있다 (field: true). 단풍나무 목재는 '목재' 묶음에 안 들어가는 들판 전용 재료
+// tree: oak 둥근 나무(참나무) · pine 침엽수(소나무) · fruit 과일나무(복숭아나무), 없으면 어느 나무에서나
+//   maple 단풍나무(붉은 잎 둥근 나무) · birch 자작나무(키 큰 달걀꼴 나무)는 들판에만 있다 (field: true). 이 둘의 목재는 '목재' 묶음에 안 들어가는 들판 전용 재료
 // shape: log 통나무 · branch 나뭇가지 · bark 껍질 색 · inner 자른 면 색 · price 값 (희귀할수록 좋은 재료)
 const TREE_WOOD = [
   // [tree, id 앞부분, 이름, 껍질·자른 면 색 (흔함 · 보통 · 희귀)]
   ['oak', 'oak', '참나무', [0x8a5a36, 0xe3b87f], [0x6e4428, 0xc9925a], [0x4e2f1c, 0xa86a3c]],
   ['pine', 'pine', '소나무', [0x9a6a45, 0xf1d39c], [0x84562f, 0xe7b86a], [0x6b3f22, 0xd99a4a]],
-  ['birch', 'birch', '자작나무', [0xe9e3d6, 0xf3e2c0], [0xdcd4c4, 0xf0d6a8], [0xcdc3b0, 0xe8c48c]], // 하얀 껍질에 검은 가로 무늬 (village.js)
+  ['birch', 'birch', '자작나무', [0xe9e3d6, 0xf3e2c0], [0xdcd4c4, 0xf0d6a8], [0xcdc3b0, 0xe8c48c], true], // 하얀 껍질에 검은 가로 무늬 (village.js) · 2026-12-17 마을에서 들판으로 옮김 (들판 전용)
   ['fruit', 'peachwood', '복숭아나무', [0xa0614e, 0xf0c2a2], [0x8a4c3c, 0xe8a888], [0x6f3a2e, 0xd98a6e]],
   ['maple', 'maple', '단풍나무', [0x7a4a3a, 0xf2b07a], [0x633628, 0xe39058], [0x4a2418, 0xc8703c], true],
   // 깊은 숲 전용 (forest: true): 마을 '목재' 묶음·선물 상자에 안 들어간다. 시설 Lv6~10 · 판자 재료
@@ -2121,16 +2121,22 @@ const TREE_WOOD = [
   ['willow', 'willow', '버드나무', [0x8a7a5a, 0xf0dcb0], [0x75654a, 0xe0c490], [0x5a4a36, 0xc8a46a], false, true],
   ['deadwood', 'deadwood', '고사목', [0x6a6560, 0xd8ccb8], [0x57524c, 0xc4b498], [0x403c38, 0xa89470], false, true],
 ];
+// 보통·희귀 목재는 나무 종류를 가리지 않고 지역마다 하나씩 (2026-12-17 29가지 → 15가지로 줄임):
+//   마을·들판 나무 → 단단한 원목 hardwood · 고목 oldwood / 깊은 숲·늪 나무 → 단단한 숲 원목 fhard · 숲 고목 fold
+//   id 가 건축 재료 묶음(shared/ages.js MATS) 이름과 같다
 export const WOODS = [
   { id: 'branch', name: '나뭇가지', rarity: 'common', shape: 'branch', bark: 0x8a5a36, inner: 0xd9a86c, price: 5 },
-  ...TREE_WOOD.flatMap(([tree, id, name, c, u, r, field = false, forest = false]) => [
-    { id, name: `${name} 목재`, rarity: 'common', tree, field, forest, shape: 'log', bark: c[0], inner: c[1], price: forest ? 30 : field ? 25 : tree === 'fruit' ? 18 : 15 },
-    { id: `${id}Hard`, name: `단단한 ${name} 원목`, rarity: 'uncommon', tree, forest, shape: 'log', bark: u[0], inner: u[1], price: forest ? 70 : 45 },
-    { id: `${id}Old`, name: `오래된 ${name} 고목`, rarity: 'rare', tree, forest, shape: 'log', bark: r[0], inner: r[1], price: forest ? 200 : 140 },
-  ]),
+  ...TREE_WOOD.map(([tree, id, name, c, , , field = false, forest = false]) => (
+    { id, name: `${name} 목재`, rarity: 'common', tree, field, forest, shape: 'log', bark: c[0], inner: c[1], price: forest ? 30 : field ? 25 : tree === 'fruit' ? 18 : 15 })),
+  { id: 'hardwood', name: '단단한 원목', rarity: 'uncommon', shape: 'log', bark: 0x6e4428, inner: 0xc9925a, price: 45 },
+  { id: 'oldwood', name: '고목', rarity: 'rare', shape: 'log', bark: 0x4e2f1c, inner: 0xa86a3c, price: 140 },
+  { id: 'fhard', name: '단단한 숲 원목', rarity: 'uncommon', forest: true, shape: 'log', bark: 0x4a3022, inner: 0xbf8a52, price: 70 },
+  { id: 'fold', name: '숲 고목', rarity: 'rare', forest: true, shape: 'log', bark: 0x34201a, inner: 0x9a6234, price: 200 },
   { id: 'goldwood', name: '황금 나무', rarity: 'legend', shape: 'log', bark: 0xd4a537, inner: 0xffe27a, price: 600 },
 ];
 export const WOOD_BY_ID = Object.fromEntries(WOODS.map((w) => [w.id, w]));
+// 예전 나무 종류별 보통·희귀 목재 id → 합친 id (저장된 가방·창고를 불러올 때 바꾼다)
+export const OLD_WOOD = Object.fromEntries(TREE_WOOD.flatMap(([, id, , , , , , forest = false]) => [[`${id}Hard`, forest ? 'fhard' : 'hardwood'], [`${id}Old`, forest ? 'fold' : 'oldwood']]));
 export const WOOD_ODDS = { common: 72, uncommon: 20, rare: 7, legend: 1 }; // 한 번 찍을 때 희귀도별 확률(%)
 export const WOOD_STOCK = 5; // 나무 한 그루에서 연달아 나오는 목재 수 (다 나오면 잠시 쉼)
 export const WOOD_REGROW = 40; // 쉰 나무에 목재가 하나씩 다시 차는 시간 (초)
@@ -2180,7 +2186,7 @@ export function treeWoodKind(i) {
   if (k === 5) return 'willow'; // 늪 버드나무
   if (k === 6) return 'deadwood'; // 늪 고사목
   if (WORLD.fruitTrees.includes(i)) return 'fruit';
-  return k === 1 ? 'pine' : k === 2 ? 'maple' : k === 4 ? 'fir' : i % 3 === 2 ? 'birch' : 'oak';
+  return k === 1 ? 'pine' : k === 2 ? 'maple' : k === 4 ? 'fir' : k === 7 ? 'birch' : 'oak'; // 자작나무는 들판에만 (마을 둥근 나무는 모두 참나무)
 }
 // 흔들었을 때 떨어지는 목재 id: 그 나무의 흔한 목재 (과일나무는 복숭아나무 목재). 희귀한 것은 도끼로 찍어야 나온다
 export function shakeWood(i) {
@@ -2194,7 +2200,8 @@ export function rollWood(i, rnd = Math.random, odds = WOOD_ODDS) {
   for (const [k, p] of Object.entries(odds)) { if (r < p) { rarity = k; break; } r -= p; }
   const kind = treeWoodKind(i);
   if (rarity === 'common' && rnd() < 0.45) return 'branch';
-  const pool = WOODS.filter((w) => w.rarity === rarity && w.id !== 'branch' && (!w.tree || w.tree === kind));
+  const forest = !!WOODS.find((w) => w.tree === kind)?.forest; // 숲·늪 나무면 숲 원목·숲 고목, 마을·들판 나무면 그냥 원목·고목
+  const pool = WOODS.filter((w) => w.rarity === rarity && w.id !== 'branch' && (w.tree ? w.tree === kind : w.rarity === 'legend' || !!w.forest === forest));
   return pool[Math.floor(rnd() * pool.length)].id;
 }
 

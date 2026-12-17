@@ -54,8 +54,8 @@ assert.ok(AGES[0].lv[1] === 20 && AGES[0].field === 'field');
 // 물건 → 묶음
 assert.equal(matOf('oak'), 'wood');
 assert.equal(matOf('branch'), 'branch');
-assert.equal(matOf('pineHard'), 'hardwood');
-assert.equal(matOf('birchOld'), 'oldwood');
+assert.equal(matOf('hardwood'), 'hardwood');
+assert.equal(matOf('oldwood'), 'oldwood');
 assert.equal(matOf('stone'), 'stone');
 
 // 건물 레벨: 빈 터 0 → 짓는 중에는 다 채운 레벨 수 → 나무 시대 다 지으면 5 → 돌 시대에서 6~ → 다 지으면 10. Lv1 부터 서 있다

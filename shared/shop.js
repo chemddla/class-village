@@ -68,7 +68,7 @@ export const RECIPES = [
   { id: 'can', tool: 'can', name: '나무 물뿌리개', lv: 1, price: 20, cost: { wood: 3, stone: 2 }, note: '심은 꽃에 하루에 한 번 물을 줘요. 그러면 꽃이 한 단계씩 자라요' },
   // 나무 그물: 가방에 드는 1회용 (stock). 체력이 절반 아래인 몬스터에게 던지면 잡을 수 있다 (shared/ages.js catchChance) → 사육장에 풀어 준다
   { id: 'woodnet', stock: 'woodnet', name: '나무 그물', lv: 1, price: 10, cost: { pine: 2, branch: 3, fluff: 1 }, note: '한 번 쓰면 없어져요. 체력이 절반 아래인 몬스터 가까이에서 써요. 가방(I)에서 눌러 던져요' },
-  { id: 'shovel', tool: 'shovel', name: '나무 삽', lv: 2, price: 30, cost: { birch: 4, redstone: 1 }, note: '땅을 팔 수 있어요' },
+  { id: 'shovel', tool: 'shovel', name: '나무 삽', lv: 2, price: 30, cost: { oak: 4, redstone: 1 }, note: '땅을 팔 수 있어요' },
   { id: 'net', tool: 'net', name: '나무 잠자리채', lv: 3, price: 40, cost: { pine: 2, fluff: 3 }, note: '곤충을 잡는 채예요. 날개콩 솜털로 그물을 짜요' },
   { id: 'rod', tool: 'rod', name: '나무 낚싯대', lv: 4, price: 50, cost: { birch: 3, spring: 2 }, note: '물고기를 낚아요. 볼펜 용수철로 줄 감개를 달아요' },
   // 직업 무기 = 전직 퀘스트 (Lv10): 만들면 그 직업으로 전직한다. 부산물은 Lv8~12 들판 몬스터 것으로 마흔 마리쯤 잡아야 모인다 (부산물 확률 20%: 8개에 평균 40마리)
@@ -78,7 +78,7 @@ export const RECIPES = [
   { id: 'staff', tool: 'staff', name: '나무 지팡이', lv: 1, price: 150, cost: { peachwood: 6, maple: 6, hardwood: 4, shinystone: 2, crayon: 8 }, job: 'mage', note: '만들면 마법사가 돼요. 단풍나무 목재는 들판의 빨간 단풍나무에서 나와요. 크레파스 가루는 끄레용이 떨어뜨려요' },
   { id: 'bolts', item: 'bolts', n: 10, needs: 'crossbow', name: '석궁 볼트 10개', lv: 3, price: 30, cost: { foak: 2 }, note: '석궁으로 쏘는 짧고 굵은 볼트예요. 볼트통에는 60개까지 들어가요' },
   { id: 'arrows', item: 'arrows', n: 10, needs: 'bow', name: '화살 10개', lv: 1, price: 10, cost: { branch: 3, feather: 1 }, note: '활로 쏘는 화살이에요. 화살통에는 30개까지 들어가요' },
-  { id: 'dagger', tool: 'dagger', name: '나무 단검', lv: 1, price: 150, cost: { birch: 8, flint: 6, redstone: 4, lead: 8 }, job: 'thief', note: '만들면 도적이 돼요. 부싯돌은 들판의 푸른 바위에서 캐요. 연필심 조각은 몽당연필이 떨어뜨려요' },
+  { id: 'dagger', tool: 'dagger', name: '나무 단검', lv: 1, price: 150, cost: { birch: 8, flint: 6, redstone: 4, lead: 8 }, job: 'thief', note: '만들면 도적이 돼요. 자작나무와 부싯돌(푸른 바위)은 들판에서 얻어요. 연필심 조각은 몽당연필이 떨어뜨려요' },
   // 돌 도구·돌 무기 (up: 돌로 바꾸는 종류, shared/world.js STONE_UP): 나무 것보다 한 단계 좋다. 학생 레벨 Lv10 에 돌 생활 도구, Lv20 에 제 직업의 곰 무기 (작업장 Lv3, 애기곰 털·발톱으로 · 곰 방어구와 같은 등급)
   // 돌 생활 도구는 나무 것이 없어도 바로 만든다 (만들면 그 도구를 갖게 된다). 돌 무기는 그 직업만 (forJob)
   { id: 'stoneAxe', up: 'axe', name: '돌 도끼', lv: 1, price: 100, cost: { oak: 6, darkstone: 8, flint: 4, fluff: 3 }, note: '나무 도끼보다 튼튼하고(100번), 좋은 목재가 더 잘 나와요. 부싯돌은 들판의 푸른 바위에서 캐요' },
@@ -108,7 +108,7 @@ export const RECIPES = [
   { id: 'zapGrip', up: 'zap', name: '장어 가죽 전기 손잡이', lv: 7, minLv: 33, // 2026-12-15 25 → 33: 장어 가죽·조개돌이 안개 수렁(찌릿 장어 Lv33)에서만 나와 Lv25 에 열려도 못 만들었다 (방어구와 같은 규칙: 재료 몬스터 레벨에 맞춘다)
     price: 800, cost: { eelskin: 8, willow: 10, shellstone: 6, ink: 4 }, note: '장어 가죽 손잡이로 찌릿찌릿! 내 무기 공격이 전기 속성이 돼요. 물 몬스터에게 두 배, 땅 몬스터에게는 반만 들어가요' },
   { id: 'bag1', bag: 1, slots: 3, name: '천 가방 Lv1', lv: 1, minLv: 1, price: 30, cost: { wood: 6, fluff: 4 }, note: '만들면 바로 가방 칸이 3칸 늘어요' },
-  { id: 'bag2', bag: 2, slots: 3, name: '튼튼한 천 가방 Lv2', lv: 2, minLv: 3, price: 80, cost: { birch: 8, fluff: 8, graystone: 4 }, note: '가방 칸이 3칸 더 늘어요' },
+  { id: 'bag2', bag: 2, slots: 3, name: '튼튼한 천 가방 Lv2', lv: 2, minLv: 3, price: 80, cost: { pine: 8, fluff: 8, graystone: 4 }, note: '가방 칸이 3칸 더 늘어요' },
   { id: 'bag3', bag: 3, slots: 3, name: '가죽 가방 Lv3', lv: 3, minLv: 5, price: 150, cost: { pine: 10, hardwood: 3, spring: 6, redstone: 6 }, note: '가방 칸이 3칸 더 늘어요' },
   { id: 'bag4', bag: 4, slots: 3, name: '여행 가방 Lv4', lv: 4, minLv: 7, price: 300, cost: { oak: 12, hardwood: 6, feather: 10, whisker: 6 }, note: '가방 칸이 3칸 더 늘어요' },
   { id: 'bag5', bag: 5, slots: 5, name: '모험가 배낭 Lv5', lv: 5, minLv: 10, price: 500, cost: { peachwood: 12, oldwood: 2, eraser: 8, crayon: 8, shinystone: 3 }, note: '가방 칸이 5칸 더 늘어요' },

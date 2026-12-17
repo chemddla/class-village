@@ -124,7 +124,7 @@ console.log(`swamp.check (물길·진흙): ok — 구역 ${zoneArea.join(' · ')
   for (const [k, t] of G.trees.entries()) {
     assert.equal(WORLD.trees[G.base.trees + k], t);
     assert.ok(inSwamp(t.x, t.z) && ['willow', 'deadwood'].includes(treeWoodKind(G.base.trees + k)), '늪 나무');
-    for (let n = 0; n < 10; n++) { const w = WOOD_BY_ID[rollWood(G.base.trees + k)]; assert.ok(w.id === 'branch' || w.id === 'goldwood' || w.tree === treeWoodKind(G.base.trees + k), '늪 나무에서 늪 목재'); }
+    for (let n = 0; n < 10; n++) { const w = WOOD_BY_ID[rollWood(G.base.trees + k)]; assert.ok(w.id === 'branch' || w.id === 'goldwood' || w.tree === treeWoodKind(G.base.trees + k) || (!w.tree && w.forest), '늪 나무에서 늪 목재 (보통·희귀는 숲 원목·숲 고목)'); }
   }
   for (const [k, o] of G.rocks.entries()) assert.ok(inSwamp(o.x, o.z) && rockStone(G.base.rocks + k).swamp, '늪 바위는 늪 돌');
   for (const o of [...G.trees, ...G.rocks]) for (const m of SWAMP_MOBS) assert.ok(Math.hypot(o.x - m.x, o.z - m.z) > m.r + 1, '몬스터 도는 길을 막지 않음');

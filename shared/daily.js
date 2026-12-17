@@ -28,9 +28,9 @@ export const dailyNext = (ch = 0) => Object.keys(DAILY).filter((k) => (DAILY[k].
 export const DAILY_N = 3;
 // 재료 보상: Lv 1~9 · 10~19 · 20~ 마다 고를 재료와 개수 · 메인 퀘스트 9장(숲과 늪)을 끝냈으면 숲·늪 재료
 const MAT_TIERS = [
-  { m: 2, items: ['oakHard', 'pineHard', 'birchHard', 'shinystone'] },
-  { m: 2, items: ['ironore', 'shinystone', 'oakOld', 'pineOld'] },
-  { m: 3, items: ['goldore', 'ironore', 'birchOld', 'peachwoodOld'] },
+  { m: 2, items: ['hardwood', 'shinystone'] },
+  { m: 2, items: ['ironore', 'shinystone', 'oldwood'] },
+  { m: 3, items: ['goldore', 'ironore', 'oldwood'] },
   { m: 4, items: ['foak', 'fir', 'willow', 'mossstone', 'glowstone', 'goldore'] },
 ];
 const DEEP_CH = 9;
