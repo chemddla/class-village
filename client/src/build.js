@@ -1077,7 +1077,7 @@ function building(id, age, W, D, lv = 5) {
   return parts;
 }
 
-// 공사 중인 모습: 터 다지기 (흙바닥 + 쌓인 재료) · 뼈대 (기둥과 들보) · 이미 지은 건물을 올리는 중이면 비계
+// 공사 중인 모습: 터 다지기 (흙바닥) · 뼈대 (기둥과 들보) · 이미 지은 건물을 올리는 중이면 비계
 function construction(age, step, W, D, over) {
   const parts = [];
   const bw = W - 1.4;
@@ -1089,7 +1089,6 @@ function construction(age, step, W, D, over) {
       const y = 1 + k * 0.9;
       parts.push(box(bw + 1.1, 0.06, 0.3, 0, y, bd / 2 + 0.5, C.plank), box(bw + 1.1, 0.06, 0.3, 0, y, -bd / 2 - 0.5, C.plank));
     }
-    parts.push(...pile(age, bw / 2 + 0.6, bd / 2 + 1.2));
     return parts;
   }
   if (step >= 1) parts.push(box(bw + 0.6, 0.06, bd + 0.6, 0, 0.03, 0, C.dirt));
@@ -1102,17 +1101,7 @@ function construction(age, step, W, D, over) {
     for (const sx of [-1, 1]) parts.push(cyl(0.11, bd + 0.3, sx * bw / 2, H, 0, c, { rx: Math.PI / 2 }));
     parts.push(cyl(0.1, Math.hypot(bw / 2, 1.4) * 2, 0, H + 0.7, 0, c, { rz: Math.PI / 2 })); // 용마루
   }
-  parts.push(...pile(age, -bw / 2 + 0.3, bd / 2 + 0.9));
   return parts;
-}
-// 쌓인 재료 (통나무 더미 · 판자 더미)
-function pile(age, x, z) {
-  const out = [];
-  for (let k = 0; k < 3; k++) for (let j = 0; j < 3 - k; j++) {
-    if (age === 1) out.push(cyl(0.15, 1.3, x + (j - (2 - k) / 2) * 0.32, 0.15 + k * 0.27, z, C.log, { rz: Math.PI / 2, rx: Math.PI / 2 }));
-    else out.push(box(1.3, 0.08, 0.3, x, 0.04 + (k * 3 + j) * 0.09, z, (k + j) % 2 ? C.plank : C.plankDark));
-  }
-  return out;
 }
 
 // 새 다리: 강 남쪽 둑의 터 x 에서 강을 건넌다 (가운데 다리와 같은 폭)
@@ -1170,7 +1159,6 @@ function siteParts(p, v) {
     const parts = shown ? building(p.id, shown, W, D, Math.min(lv, WOOD_LEVELS)) : [];
     if (done >= 1 && st && st.age >= 2 && started) parts.push(...construction(st.age, st.s >= 2 ? 2 : 1, W, D, true)); // 돌 시대 레벨을 올리는 중: 비계
     else if (!shown && started && !plain) parts.push(...construction(1, 1, W, D, false)); // Lv0 에서 재료가 들어오는 중: 흙바닥
-    else if (started) parts.push(...pile(st.age, -W / 2 + 0.8, D / 2 - 0.5)); // 레벨을 올리는 중: 재료 더미
     return parts;
   });
   // 불·연기 자리도 건물과 똑같이 돌리고 옮긴다 (placed)
