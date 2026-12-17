@@ -234,7 +234,10 @@ button, input, textarea, select { font-family: inherit; }
 #quick .use-group:last-child { border-right: 0; padding-right: 0; margin-right: 0; } /* 뒤에 화살 칸이 없으면 나눔 점선도 없이 */
 #quick .use-group button { background: #fdf0e1; }
 #quick .use-group button.out { opacity: 0.55; }
-#quick .use-group button.drop { border-color: #e0913f; background: #fde1c2; }
+#quick .use-group button.drop, #quick .use-group button.picking { border-color: #e0913f; background: #fde1c2; }
+#quick .use-group button.picking { border-style: solid; animation: use-pick 1s ease-in-out infinite; } /* 눌러서 넣기: 고르는 중인 칸 */
+@keyframes use-pick { 50% { transform: translateY(-3px); } }
+.inv-cell.pick { border-color: #e0913f; box-shadow: 0 0 0 2px #fde1c2; } /* 소모품 칸에 넣을 수 있는 것 */
 #quick .use-group .use-color { position: absolute; left: 9px; right: 9px; bottom: 4px; height: 4px; border-radius: 2px; }
 .inv-help { margin: 0 0 8px; font-size: 12px; font-weight: 500; line-height: 1.5; color: var(--muted); }
 

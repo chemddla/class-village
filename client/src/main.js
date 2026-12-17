@@ -22,7 +22,7 @@ import { createClothesView, renderMannequin, renderFitting, renderWardrobe, rend
 import { createSalonView, createSalonQuiz } from './salon.js';
 import { armorList, wornList, armorBonus, wornBySlot, ARMOR_BY_ID, ARMOR_TIERS, ARMOR_SLOTS, armorText } from '../../shared/armor.js';
 import { enhOf, enhAtk } from '../../shared/forge.js';
-import { ownList, SHOP_REACH, SHOP_COUNTER, GOOD_BY_ID, RECIPE_BY_ID, RECIPES, costText, itemName, bagRoom, bagSlots, bagUsed, fullText, BAG_INF, BAG_TIP, POTIONS, POTION_CD } from '../../shared/shop.js';
+import { ownList, SHOP_REACH, SHOP_COUNTER, GOOD_BY_ID, RECIPE_BY_ID, RECIPES, costText, itemName, bagRoom, bagSlots, bagUsed, fullText, BAG_INF, BAG_TIP, POTIONS, POTION_CD, setBagFree } from '../../shared/shop.js';
 import { LOOT, LOOT_BY_ID, dgBoxDiff, dgBoxOf, DG_BOX, DG_BOXES } from '../../shared/loot.js';
 import { buildVillage, fishModel, bugModel, treePerch, SEASON, CLOUD_MAT } from './village.js';
 import { buildField } from './field.js';
@@ -2921,6 +2921,7 @@ function takeTools(qs, old) {
   readUse(old ? null : qs?.u).forEach((k, i) => { useQuick[i] = k; });
   toolsReady = true;
   if (old && (Array.isArray(q) || Array.isArray(l))) saveTools(); // 옮겨 온 칸을 서버에 저장
+  setBagFree(bag, useQuick); // 소모품 칸에 넣은 것은 가방 칸을 차지하지 않는다
   applyOwn(); // 무기 칸이 바뀌었으면 그 무기를 든다 · 칸 그림도 새로
 }
 const lifeTools = () => lifeQuick.filter((t) => t !== null && invItems.includes(t));
@@ -2997,17 +2998,53 @@ const ga = (name) => { const c = (name.charCodeAt(name.length - 1) - 0xac00) % 2
 // i 번 칸 먹기 (숫자 키 · 칸 누르기)
 function eatSlot(i) {
   const it = useItem(useQuick[i]);
-  if (!it) { toast(`${i + 1}번 칸이 비어 있어요. 가방(I)에서 물약이나 과일을 끌어다 놓아요`); return; }
+  if (!it) { toast(`${i + 1}번 칸이 비어 있어요. 칸을 누르거나 가방(I)에서 물약·과일을 끌어다 놓아요`); return; }
   if (!(bag.get(it.id) > 0)) { toast(`가방에 ${ga(it.name)} 없어요`); return; }
   toast(it.use());
   renderInv();
 }
 function setUseSlot(i, key) {
   const was = useQuick.indexOf(key);
+// 눌러서 넣기 (태블릿: 끌어다 놓기가 안 된다): 빈 칸을 누르거나 칸을 꾹 누르면 가방이 열리고, 먹는 것을 누르면 그 칸에 들어간다
+// 고르는 동안 그 칸을 다시 누르면 칸을 비우고 (빈 칸이면 그만둔다), 가방을 닫아도 그만둔다
+let usePick = null; // 고르는 중인 칸 번호
+function pickUseSlot(i) {
+  if (usePick === i) { // 다시 누름: 비우기 · 그만두기
+    usePick = null;
+    if (useQuick[i] && setUseSlot(i, null)) invInfo = `${i + 1}번 칸을 비우고 가방으로 돌려놓았어요`;
+    else invInfo = '';
+    renderInv();
+    return;
+  }
+  usePick = i;
+  invInfo = `${i + 1}번 칸에 넣을 물약·과일을 눌러요 (${i + 1}번 칸을 다시 누르면 ${useQuick[i] ? '가방으로 돌려놓아요' : '그만둬요'})`;
+  ui.inv.classList.remove('hidden');
+  dexPanel.classList.add('hidden'); // 가방과 도감은 같은 자리에 열려서 하나만
+  if (buildOpen) closeBuild();
+  renderInv();
+}
+// 가방이 어떤 식으로든 닫히면 (I · Esc · 다른 창) 고르기를 그만둔다
+new MutationObserver(() => {
+  if (usePick === null || !ui.inv.classList.contains('hidden')) return;
+  usePick = null;
+  invInfo = '';
+  renderUse();
+}).observe(ui.inv, { attributes: true, attributeFilter: ['class'] });
+// 칸을 누름: 고르는 중이면 그 칸 고르기, 빈 칸이면 고르기 시작, 아니면 먹기
+function tapUseSlot(i) {
+  if (usePick !== null || !useItem(useQuick[i])) pickUseSlot(i);
+  else eatSlot(i);
+}
+// 소모품 칸에 넣은 것은 가방 칸을 차지하지 않고 가방 목록에도 안 나온다 (장비 창에 넣은 도구처럼)
+// 칸을 비우면 가방으로 돌아간다: 가방 칸이 다 찼으면 비울 수 없다 (바꿔 넣기·칸끼리 옮기기는 칸 수가 그대로라 괜찮다)
   if (was >= 0) useQuick[was] = useQuick[i]; // 다른 칸에 있던 것이면 두 칸을 맞바꾼다
+  const it = useItem(useQuick[i]);
+  if (!key && it && bag.get(it.id) > 0 && bagUsed(bag) >= bagSlots(myBl)) { toast(`가방 칸이 다 차서 ${eul(it.name)} 가방으로 돌려놓을 수 없어요. ${BAG_TIP}`); return false; }
   useQuick[i] = key;
   saveTools();
-  renderUse();
+  renderInv(); // 가방 목록·칸 수도 같이 (renderUse 포함)
+  return true;
+  setBagFree(bag, useQuick);
 }
 function renderUse() {
   const useGroup = useGroupEl();
@@ -3017,14 +3054,26 @@ function renderUse() {
     const n = it ? bag.get(it.id) ?? 0 : 0;
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = it ? (n ? '' : 'out') : 'empty';
-    b.title = it ? `${i + 1}: ${it.name} ×${n} (누르거나 ${i + 1} 키로 먹기 · 우클릭이나 밖으로 끌면 칸 비우기)` : `${i + 1}번 칸: 가방에서 물약이나 과일을 끌어다 놓아요`;
+    b.className = `${it ? (n ? '' : 'out') : 'empty'}${usePick === i ? ' picking' : ''}`;
+    b.title = it ? `${i + 1}: ${it.name} ×${n} (누르거나 ${i + 1} 키로 먹기 · 꾹 누르면 바꾸기 · 우클릭하거나 가방·땅으로 끌면 가방으로 돌려놓기)` : `${i + 1}번 칸: 눌러서 가방의 물약·과일을 고르거나 끌어다 놓아요`;
     b.innerHTML = `<small>${i + 1}</small>${it ? `${it.icon}<em class="ammo${n ? '' : ' out'}">${n}</em>${it.color ? `<b class="use-color" style="background:${it.color}"></b>` : ''}` : ''}`;
-    b.onclick = () => eatSlot(i);
-    b.oncontextmenu = (e) => { e.preventDefault(); if (useQuick[i]) setUseSlot(i, null); };
+    // 손가락으로 꾹 누르면 (0.5초) 바꿀 것을 고른다. 꾹 누른 뒤 따라오는 누르기·길게 누르기 메뉴는 먹기·비우기로 치지 않는다
+    let touch = false;
+    let hold = 0;
+    let held = false;
+    const stopHold = () => clearTimeout(hold);
+    b.onpointerdown = (e) => {
+      touch = e.pointerType !== 'mouse';
+      held = false;
+      stopHold();
+      if (touch && it) hold = setTimeout(() => { held = true; pickUseSlot(i); }, 500);
+    };
+    b.onpointerup = b.onpointercancel = b.onpointerleave = stopHold;
+    b.onclick = () => { if (held) { held = false; return; } tapUseSlot(i); };
+    b.oncontextmenu = (e) => { e.preventDefault(); if (!touch && useQuick[i]) setUseSlot(i, null); };
     if (it) {
       b.draggable = true;
-      b.ondragstart = (e) => e.dataTransfer.setData('text/plain', `use:${i}`);
+      b.ondragstart = (e) => { stopHold(); e.dataTransfer.setData('text/plain', `use:${i}`); };
     }
     b.ondragover = (e) => { e.preventDefault(); b.classList.add('drop'); };
     b.ondragleave = () => b.classList.remove('drop');
@@ -3146,7 +3195,7 @@ function renderInv() {
   grid.className = 'inv-grid';
   grid.style.gridTemplateColumns = `repeat(${INV_COLS}, 1fr)`;
   const cells = [];
-  const add = (key, b) => { b.dataset.key = key; cells.push(b); return b; };
+  const add = (key, b) => { b.dataset.key = key; if (!useQuick.includes(key)) cells.push(b); return b; }; // 소모품 칸에 넣은 것은 가방에 안 보인다
   // 장비 창에 안 넣은 무기·생활 도구: 누르면 장비 창의 빈칸에 넣는다 (넣은 것은 가방 칸을 차지하지 않는다)
   for (const t of invItems.filter((x) => (isLifeItem(x) ? !lifeQuick.includes(x) : !quick.some((v, i) => v === x && slotItem(i) === x)))) {
     const life = isLifeItem(t);
@@ -3304,6 +3353,20 @@ function renderInv() {
   }
   // 자리 잡기: 옮겨 둔 물건은 그 칸에, 나머지는 빈칸을 앞에서부터
   const at = [];
+  // 소모품 칸 고르는 중 (눌러서 넣기): 먹는 것은 반짝이고, 누르면 먹지 않고 그 칸에 넣는다
+  if (usePick !== null) {
+    for (const c of cells) {
+      if (!useItem(c.dataset.key)) continue;
+      c.classList.add('pick');
+      c.onclick = () => {
+        const i = usePick;
+        usePick = null;
+        setUseSlot(i, c.dataset.key);
+        invInfo = `${i + 1}번 칸에 ${eul(useItem(c.dataset.key).name)} 넣었어요. ${i + 1} 키나 칸을 눌러 먹어요`;
+        renderInv();
+      };
+    }
+  }
   for (const c of cells) { const p = invPos[c.dataset.key]; if (Number.isInteger(p) && p >= 0 && p < 100 && !at[p]) at[p] = c; }
   let free = 0;
   for (const c of cells) {
@@ -3327,6 +3390,13 @@ function renderInv() {
       const from = e.dataTransfer.getData('text/plain');
       const src = at.findIndex((x) => x?.dataset.key === from);
       const to = at[i]?.dataset.key;
+      const back = /^use:(\d)$/.exec(from); // 소모품 칸을 가방으로 끌어 옴: 칸을 비우고 가방으로 돌려놓는다 (놓은 칸에)
+      if (back) {
+        const key = useQuick[+back[1]];
+        if (key && !at[i]) { invPos[key] = i; store.set(localStorage, 'invPos', JSON.stringify(invPos)); }
+        if (!setUseSlot(+back[1], null)) renderInv();
+        return;
+      }
       if (src >= 0 && src !== i) {
         at.forEach((x, j) => { invPos[x.dataset.key] = j; }); // 다른 물건이 밀려 움직이지 않게 지금 자리를 모두 적어 둔다
         if (to) invPos[to] = src;
@@ -5419,7 +5489,7 @@ canvas.addEventListener('dragover', (e) => e.preventDefault());
 canvas.addEventListener('drop', (e) => {
   e.preventDefault();
   const key = e.dataTransfer.getData('text/plain');
-  const slot = /^use:(\d)$/.exec(key); // 소모품 칸을 밖으로 끌어내면 그 칸을 비운다 (물건은 가방에 그대로)
+  const slot = /^use:(\d)$/.exec(key); // 소모품 칸을 땅으로 끌어내면 그 칸을 비우고 가방으로 돌려놓는다 (버리지 않는다)
   if (slot) { setUseSlot(+slot[1], null); return; }
   const m = /^(?:f|flower|seed|dug|fossil|fish|stone|craft|wood|loot|bug|home):(.+)$/.exec(key);
   if (!m || !(bag.get(m[1]) > 0)) return;

@@ -7,7 +7,7 @@
 import { SMITHY_BENCH, SHOP_IN_COUNTER } from '../shared/house.js';
 import { fromCm, levelOf, SKILLS, SKILL_QUESTS, PASSIVE_LV, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, MAIN_STEPS, mainOpen, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, FORGE_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
 import { job2Complete, job2Finish } from './job2.js';
-import { SHOP_COUNTER, SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText } from '../shared/shop.js';
+import { SHOP_COUNTER, SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText, copyBagFree } from '../shared/shop.js';
 import { pickMat, takeMats, buildLevel } from '../shared/ages.js';
 import { ARMOR_BY_ID, armorList, wornList, toggleWear, betterArmor } from '../shared/armor.js';
 import { enhOf, enhText, enhCost, cannotEnhance, enhRoll, enhKind } from '../shared/forge.js';
@@ -248,6 +248,7 @@ export function setupShop(room) {
     if (why) { client.send('shopNo', why); return; }
     if (r.stock) { // 재료를 다 써서 칸이 비면 그 칸에 넣을 수 있다 (가방이 꽉 차도 솜털 1개를 쓰면 그물이 들어감)
       const after = new Map(p.bag);
+      copyBagFree(p.bag, after); // 소모품 칸에 넣은 것은 칸을 차지하지 않는다
       for (const [m, n] of Object.entries(r.cost)) for (const [k, t] of pickMat(after, m, n)) after.set(k, after.get(k) - t);
       if (bagRoom(after, r.stock, p.bl) < (r.n ?? 1)) { client.send('shopNo', fullText(p.bag, r.stock, r.name)); return; }
     }

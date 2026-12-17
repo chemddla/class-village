@@ -44,7 +44,7 @@ import { cleanMail } from '../shared/mail.js';
 import { inArena, duelSlot } from '../shared/duel.js';
 import { inRace } from '../shared/race.js';
 import { PARTY_SHARE } from '../shared/party.js';
-import { MONEY_MAX, ownList, ownText, bagRoom, BAG_INF, POTION_BY_ID, POTION_CD } from '../shared/shop.js';
+import { MONEY_MAX, ownList, ownText, bagRoom, BAG_INF, POTION_BY_ID, POTION_CD, setBagFree } from '../shared/shop.js';
 import { rollLoot, LOOT, bossExtraLoot, dgBoxId, dgBoxDiff, dgBoxKind, rollDgBox } from '../shared/loot.js';
 import { BUILDINGS, ALWAYS_OPEN, WOOD_LEVELS, cleanVillage, onNewBridge, standing, inBuilt, CRAFTED, buildLevel } from '../shared/ages.js';
 import * as classes from './classes.js';
@@ -1546,7 +1546,10 @@ class VillageRoom extends Room {
     // 장비 창 무기 칸 · 생활 도구 칸 · 소모품 칸: { q: [장비 번호 또는 null …], l: [생활 도구 번호 또는 null …], u: [가방 칸 열쇠 또는 null …] } (화면이 'tools' 로 알린다, who.qs 는 ks 와 같은 세 가지)
     this.onMessage('tools', (client, m) => {
       const w = this.who?.get(client.sessionId);
-      if (w && m && typeof m === 'object' && !Array.isArray(m)) w.qs = cleanToolSlots(m);
+      if (!w || !m || typeof m !== 'object' || Array.isArray(m)) return;
+      w.qs = cleanToolSlots(m);
+      const p = this.state.players.get(client.sessionId);
+      if (p?.bag) setBagFree(p.bag, w.qs.u); // 소모품 칸에 넣은 것은 가방 칸을 차지하지 않는다
     });
     this.onMessage('slots', (client, m) => {
       const w = this.who?.get(client.sessionId);
@@ -2111,6 +2114,7 @@ class VillageRoom extends Room {
         this.replaced.add(sid);
         this.waiting.get(sid)?.wait.reject(false);
         this.clients.find((c) => c.sessionId === sid)?.leave(4001);
+      setBagFree(p.bag, this.who.get(client.sessionId).qs?.u); // 소모품 칸에 넣은 것은 가방 칸을 차지하지 않는다
       }
       const save = classes.loadSave(this.classCode || '_guest', id);
       this.loadInto(p, save);

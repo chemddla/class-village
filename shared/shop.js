@@ -5,7 +5,7 @@
 // 처음 들어온 학생은 아무 장비도 없이 시작해 튜토리얼(client/src/shop.js)을 따라 하나씩 해 본다
 import {
   TOOLS, FISH_BY_ID, BUG_BY_ID, WOOD_BY_ID, STONE_BY_ID, FOSSIL_BY_ID, FLOWER_BY_ID, MUSH_BY_ID, SEED_BY_ID, SEEDS, FRUIT_NAMES, SHOP_COUNTER,
-  JOBS, JOB_LEVEL, BAG_MAX, MONSTERS, STONE_UP, TOOL_DURABILITY, JOB2, JOB2_LEVEL,
+  JOBS, JOB_LEVEL, BAG_MAX, MONSTERS, STONE_UP, TOOL_DURABILITY, JOB2, JOB2_LEVEL, FRUIT_HEAL,
 } from './world.js';
 import { MATS, countMat, petOf, BUILDINGS } from './ages.js';
 import { LOOT_BY_ID } from './loot.js';
@@ -149,11 +149,24 @@ export const RECIPE_BY_ID = Object.fromEntries([...RECIPES, ...POTIONS].map((r) 
 export const BAG_SLOTS = 20;
 export const BAG_INF = 255; // 테스트 서버 /teacher 로 받는 끝없는 가방 (Player.bl 이 이 값이면 칸 제한 없음)
 export const bagSlots = (bl = 0) => bl >= BAG_INF ? Infinity : BAG_SLOTS + RECIPES.reduce((s, r) => s + (r.bag && r.bag <= bl ? r.slots : 0), 0);
-export const bagUsed = (bag) => [...bag.values()].filter((n) => n > 0).length;
-// 그 물건을 더 넣을 수 있는 개수: 처음 넣는 종류인데 칸이 다 찼으면 0
+// 소모품 칸 (숫자 키 1~4)에 넣은 먹는 것은 가방 칸을 차지하지 않는다 (장비 창에 넣은 도구처럼)
+// 열쇠 'pot:물약' · 'f:과일' · 'mush:연근' → 물건 id (먹을 수 없는 것이면 null)
+export const useKeyId = (k) => {
+  const m = /^(pot|f|mush):(.+)$/.exec(typeof k === 'string' ? k : '');
+  if (!m) return null;
+  const [, kind, id] = m;
+  if (kind === 'pot') return POTION_BY_ID[id] ? id : null;
+  return Object.hasOwn(FRUIT_HEAL, id) && (kind === 'mush') === !!MUSH_BY_ID[id] ? id : null;
+};
+const BAG_FREE = new WeakMap(); // 가방 → 소모품 칸에 넣은 물건 id 들
+export const setBagFree = (bag, keys) => { BAG_FREE.set(bag, new Set((Array.isArray(keys) ? keys : []).map(useKeyId).filter(Boolean))); };
+export const bagFree = (bag, id) => !!BAG_FREE.get(bag)?.has(id);
+export const copyBagFree = (from, to) => { if (BAG_FREE.has(from)) BAG_FREE.set(to, BAG_FREE.get(from)); };
+export const bagUsed = (bag) => { let n = 0; bag.forEach((v, id) => { if (v > 0 && !bagFree(bag, id)) n++; }); return n; };
+// 그 물건을 더 넣을 수 있는 개수: 처음 넣는 종류인데 칸이 다 찼으면 0 (소모품 칸에 있는 것은 칸이 없어도 들어간다)
 export function bagRoom(bag, id, bl = 0) {
   const have = bag.get(id) ?? 0;
-  if (have <= 0 && bagUsed(bag) >= bagSlots(bl)) return 0;
+  if (have <= 0 && !bagFree(bag, id) && bagUsed(bag) >= bagSlots(bl)) return 0;
   return Math.max(0, BAG_MAX - have);
 }
 // 가득 찬 까닭 (칸이 모자란지, 그 종류가 BAG_MAX 인지)
