@@ -7,7 +7,7 @@ import fs from 'node:fs';
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'raid-check-'));
 const classes = await import('./classes.js');
 const { setupRaid } = await import('./raid.js');
-const { RAID, RAID_DPS_MAX, raidMaxHp, RAID_BOSS_NOW } = await import('../shared/raid.js');
+const { RAID, RAID_DPS_MAX, raidMaxHp, RAID_BOSS_NOW, raidWeek: raidWeekNow } = await import('../shared/raid.js');
 const { PORTALS, toCm } = await import('../shared/world.js');
 
 let now = Date.parse('2026-12-16T03:00:00Z');
@@ -91,4 +91,8 @@ assert.equal(got('c', 'raid').at(-1)[2][3], max);
 
 classes.flush();
 fs.rmSync(process.env.DATA_DIR, { recursive: true, force: true });
+// 일회 초기화 (RAID_RESET): 예전 체력으로 저장된 이번 주 보스 → 새 체력 (깎인 비율 그대로) · 입장권 비움
+classes.storeRaid('_guest', { week: raidWeekNow(), boss: RAID_BOSS_NOW, mult: 1, max: 1000, hp: 750, killedAt: 0, killer: '', contrib: {}, entered: { 'n:가': 'x' }, live: {} });
+setupRaid(room);
+{ const r = classes.loadRaid('_guest'); assert.equal(r.max, max); assert.equal(r.hp, Math.round(max * 0.75)); assert.deepEqual(r.entered, {}); assert.ok(r.reset > 0); }
 console.log('raid server check ok');
