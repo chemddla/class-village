@@ -213,12 +213,15 @@ export function setupRaid(room) {
   // 보상: 이번 주 보스를 쓰러뜨렸으면 그 보스의 옷(티라노 꼬리)을 옷장에 (이미 있으면 그만) · 쓰러뜨린 순간 접속한 학생 + 그 주에 나중에 들어온 학생
   function reward(sid, client = null) { // client: 막 들어온 학생 (아직 room.clients 에 없을 수 있다)
     week();
-    const id = B().reward, p = players.get(sid);
-    if (!S.killedAt || !p || !CLOTH_BY_ID[id]) return false;
-    const own = clothList(p.cl);
-    if (own.includes(id)) return false;
-    p.cl = [...own, id].join(',');
-    (client ?? clientOf(sid))?.send('raidReward', id);
+    const p = players.get(sid), bs = B();
+    if (!S.killedAt || !p) return false;
+    // 기여도(이번 주 준 피해) topN 위 안이면 top 옷(노란 꼬리)도
+    const top = Object.entries(S.contrib).sort((a, b) => b[1].dmg - a[1].dmg).slice(0, bs.topN ?? 0).map(([id]) => id);
+    const want = [bs.reward, top.includes(idOf(sid)) ? bs.top : null].filter((id) => CLOTH_BY_ID[id]);
+    const own = clothList(p.cl), got = want.filter((id) => !own.includes(id));
+    if (!got.length) return false;
+    p.cl = [...own, ...got].join(',');
+    (client ?? clientOf(sid))?.send('raidReward', got);
     return true;
   }
   const again = (sid) => { delete S.times?.[idOf(sid)]; save(); };

@@ -41,6 +41,7 @@ const TAIL_LOOKS = [
   { name: '티라노 꼬리 · 서 있기', note: '하얀 티 + 청반바지', base: 'boy', look: { hair: 'side', plaid: null, tail: 'trex' } },
   { name: '티라노 꼬리 · 걷기', note: '걸으면 살랑살랑 크게', base: 'boy', act: 'walk', look: { hair: 'short', hairColor: '#3a2a22', top: '#ffd76a', bottomColor: '#34477a', plaid: null, tail: 'trex' } },
   { name: '티라노 꼬리 · 치마', note: '분홍 카라 티 + 크림 치마', base: 'girl', look: { hair: 'bob', crown: false, tail: 'trex' } },
+  { name: '노란 티라노 꼬리', note: '기여도 5위까지', base: 'boy', act: 'walk', look: { hair: 'side', hairColor: '#6b4a32', top: '#9fd27e', bottomColor: '#c9ad7f', plaid: null, tail: 'trexGold' } },
   { name: '티라노 꼬리 · 뛰기', note: '초록 후드티 + 긴바지', base: 'girl', act: 'run', look: { hair: 'pony', hairColor: '#4a3226', outfit: 'hoodie', top: '#9fd27e', accent: '#ffffff', bottomColor: '#2b2b33', crown: false, tail: 'trex' } },
 ];
 if (SET === 'tail') { OUTFITS.splice(0, OUTFITS.length, ...TAIL_LOOKS); document.querySelector('h1').textContent = '티라노 꼬리 시안 (레이드 보상)'; document.title = '티라노 꼬리 시안'; }

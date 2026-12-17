@@ -6660,7 +6660,7 @@ function attach(r) {
   r.onMessage('raidIn', ([boss, ms]) => { raidBossKey = RAID_BOSSES[boss] ? boss : RAID_BOSS_NOW; raidUntil = performance.now() + ms; });
   r.onMessage('raid', ([x, z, rt, hp, max, n]) => { raidMonsters[0]?.setState(fromCm(x), fromCm(z), rt / 1000, hp, max); if (onRaid) raidHudSet(hp, max, n); });
   r.onMessage('raidAct', ([k, x, z, rt, ms]) => raidMonsters[0]?.act(RAID_PATTERN_KEYS[k], fromCm(x), fromCm(z), rt / 1000, ms));
-  r.onMessage('raidReward', (id) => toast(`🦖 레이드 보상! ${CLOTH_BY_ID[id]?.name ?? '선물'}을 받았어요. 꾸미기 옷장에서 달 수 있어요`, 6000));
+  r.onMessage('raidReward', (ids) => toast(`🦖 레이드 보상! ${[].concat(ids).map((id) => CLOTH_BY_ID[id]?.name ?? '선물').join(' · ')}을 받았어요. 꾸미기 옷장에서 달 수 있어요`, 6000));
   r.onMessage('raidKill', (name) => { raidMonsters[0]?.kill(); flashScreen(); toast(`${name}의 마지막 일격! ${RAID_BOSSES[raidBossKey]?.name ?? '레이드 보스'}를 쓰러뜨렸어요!`, 5000); });
   r.onMessage('raidEnd', ([dmg, why]) => {
     const n = dmg.toLocaleString();

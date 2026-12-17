@@ -1938,7 +1938,7 @@ const LOOK_RULES = {
   // 안경 모양 · 테 색 · 선글라스 렌즈 색 (client/src/villager/villager.js GLASSES)
   glassesStyle: (v) => ['square', 'half', 'thin', 'big', 'heart', 'sport'].includes(v), glassesColor: (v) => HEX.test(v), lensColor: (v) => HEX.test(v),
   crown: (v) => typeof v === 'boolean', backpack: (v) => typeof v === 'boolean',
-  tail: (v) => ['trex'].includes(v), // 엉덩이 꼬리 (레이드 보상 · client/src/villager/villager.js TAILS)
+  tail: (v) => ['trex', 'trexGold'].includes(v), // 엉덩이 꼬리 (레이드 보상 · client/src/villager/villager.js TAILS)
   // 머리 소품 모양 · 색 (client/src/villager/villager.js HAIR_ACCS · 옷가게 소품샵)
   hairAcc: (v) => ['bar', 'bar2', 'star', 'star2', 'heart', 'heart2', 'flower', 'bow', 'band', 'padband', 'ribbonband', 'catband', 'bunnyband'].includes(v), hairAccColor: (v) => HEX.test(v),
   // 우산 모양 · 덮개 색 · 배색 (client/src/villager/villager.js UMBRELLAS · 옷가게 소품샵)

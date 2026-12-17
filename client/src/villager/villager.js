@@ -1830,6 +1830,7 @@ function buildBackpack(torso, color) {
 //   뿌리는 엉덩이 속에 묻혀 이음매가 안 보인다 · 움직임(tailWave): 뿌리에서 끝으로 물결이 전해지며 휜다 (끝일수록 늦고 크게) · 걸으면 발걸음에 맞춰 통통
 const TAILS = {
   trex: { color: '#6cbd3a', spot: '#3d8a35', len: 0.3, root: 0.046, tip: 0.011 },
+  trexGold: { color: '#f5c93e', spot: '#e0902a', len: 0.3, root: 0.046, tip: 0.011 }, // 노란 꼬리: 레이드 기여도 5위까지
 };
 function buildTail(hips, kind) {
   const T = TAILS[kind];

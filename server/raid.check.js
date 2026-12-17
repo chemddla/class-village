@@ -78,8 +78,14 @@ assert.equal(got('b', 'raidKill')[0][2], 'n:나');
 assert.ok(!raid.hit('b', 10), '쓰러진 뒤에는 안 깎임');
 // 보상: 쓰러진 순간 접속한 학생은 모두 (레이드 밖이어도) 티라노 꼬리 · 한 벌만 · 나중에 들어온 학생은 들어올 때
 for (const sid of players.keys()) assert.ok(players.get(sid).cl.split(',').includes('trextail'), `${sid} 꼬리`);
-assert.equal(got('b', 'raidReward').at(-1)[2], 'trextail');
+assert.deepEqual(got('b', 'raidReward').at(-1)[2], ['trextail', 'trextailgold'], '기여도 5위 안: 노란 꼬리도');
+assert.ok(!players.get('c')?.cl?.includes('trextailgold'));
 assert.ok(!raid.reward('b'), '이미 있으면 또 안 줌');
+// 레이드가 또 열려 다시 쓰러뜨려도: 가진 꼬리는 또 안 주고, 노란 꼬리만 없으면 노란 꼬리만
+players.get('b').cl = 'trextail';
+assert.ok(raid.reward('b'));
+assert.deepEqual(got('b', 'raidReward').at(-1)[2], ['trextailgold']);
+assert.equal(players.get('b').cl, 'trextail,trextailgold');
 const c = join('c', 'n:다');
 assert.ok(raid.reward('c') && players.get('c').cl === 'trextail', '나중에 들어온 학생');
 assert.ok(!raid.enter(c, players.get('c')));
