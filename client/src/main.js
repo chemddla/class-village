@@ -5835,6 +5835,7 @@ let sentReachAt = 0;
 function setPeople() {
   // players 에는 화면에 보이는 친구만 오므로 (서버 updateViews) 모두의 수는 online 으로 센다
   ui.people.textContent = `접속 ${room ? room.state.online || room.state.players.size : 0}명`;
+  if (!peopleList.classList.contains('hidden')) room?.send('who'); // 펼쳐 둔 명단도 들어오고 나갈 때마다 새로
 }
 // 접속 버튼: 누르면 서버에 모두의 이름을 물어 아래에 펼친다 (다시 누르면 접는다)
 const peopleList = $id('people-list');
