@@ -19,9 +19,11 @@ export const SHOP_REACH = 2.6; // 상점 계산대·작업대와 이만큼(m) �
 export const FRUIT_PRICE = 15; // 과일 하나 파는 값
 export const FLOWER_PRICE = 10; // 꺾은 꽃 하나 파는 값
 
-// 파는 값: 물건 id → C (팔 수 없는 것은 0). 목재·돌은 건축·제작 재료라 팔지 않는다. 꽃씨는 산 값의 반
+// 파는 값: 물건 id → C (팔 수 없는 것은 0). 흔한 목재·돌은 건축·제작 재료라 팔지 않는다. 꽃씨는 산 값의 반
+// 보통·희귀 목재(단단한 원목·고목·숲 원목·숲 고목)와 황금 나무는 판다 (2026-12-17: 쓰는 곳보다 많이 나와 남으므로). '모두 팔기'에는 안 든다 (sellAllSkip)
 export function sellPrice(id) {
-  if (WOOD_BY_ID[id] || STONE_BY_ID[id] || LOOT_BY_ID[id]) return 0; // 몬스터 부산물도 재료라 팔지 않는다
+  if (WOOD_BY_ID[id]) return WOOD_BY_ID[id].rarity === 'common' ? 0 : WOOD_BY_ID[id].price;
+  if (STONE_BY_ID[id] || LOOT_BY_ID[id]) return 0; // 몬스터 부산물도 재료라 팔지 않는다
   const it = FISH_BY_ID[id] ?? BUG_BY_ID[id] ?? FOSSIL_BY_ID[id] ?? MUSH_BY_ID[id]; // 숲 버섯도 판다 (꽃처럼 상점 Lv1)
   if (it?.price) return it.price;
   if (FRUIT_NAMES[id]) return FRUIT_PRICE;
@@ -45,6 +47,8 @@ export function sellLevel(id) {
   if (FOSSIL_BY_ID[id]) return 5;
   return 1;
 }
+// '모두 팔기'에서 빼는 것: 집 부품·가구 · 목재 (모아 둔 재료를 한 번에 날리지 않게, 줄마다 따로 판다)
+export const sellAllSkip = (id) => !!(houseItem(id) || WOOD_BY_ID[id]);
 // 팔 수 없는 까닭 (팔 수 있으면 ''): shopLv = 상점 건물 레벨
 export const cannotSell = (id, shopLv) => (shopLv < sellLevel(id) ? `상점이 ${lvGa(sellLevel(id))} 되면 팔 수 있어요` : '');
 // 가방 물건 이름

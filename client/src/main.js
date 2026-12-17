@@ -3192,7 +3192,7 @@ function renderInv() {
   for (const w of WOODS.filter((x) => bag.get(x.id) > 0)) {
     const color = `#${w.inner.toString(16).padStart(6, '0')}`;
     add(`wood:${w.id}`, info(cell(w.shape === 'branch' ? '🌿' : '🪵', { count: bag.get(w.id), title: `${w.name} ×${bag.get(w.id)}`, color }),
-      `${w.name} ×${bag.get(w.id)} (${RARITY[w.rarity].name}): 작업장에서 무기·도구를 만드는 재료예요`));
+      `${w.name} ×${bag.get(w.id)} (${RARITY[w.rarity].name}): 작업장에서 무기·도구를 만드는 재료예요${w.rarity === 'common' ? '' : `. 남으면 상점에 ${w.price} C에 팔 수도 있어요`}`));
   }
   // 몬스터 부산물: 팔지 않고 작업대 제작·건물 공사에 쓴다
   for (const l of LOOT.filter((x) => bag.get(x.id) > 0)) {
