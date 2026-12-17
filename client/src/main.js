@@ -2220,17 +2220,28 @@ const isStaff = (t) => swingAs(TOOLS[t]) === 'staff'; // 나무·돌 지팡이�
 const DAGGER = TOOLS.indexOf('dagger');
 const isDagger = (t) => swingAs(TOOLS[t]) === 'dagger'; // 단검 · 단도(로그)
 const SHOVEL = TOOLS.indexOf('shovel');
-// 생활 도구 내구도: 쓸 때마다 1씩 닳고 0이 되면 부서져 가방에서 사라진다 (이 브라우저에 저장. 작업장에서 새로 만든다)
+// 생활 도구 내구도: 쓸 때마다 1씩 닳고 0이 되면 부서져 가방에서 사라진다 (작업장에서 새로 만든다)
+// 캐릭터에 저장한다 (서버 학생 자리 du): 들어오면 'duraGet' 으로 묻고 받은 값으로 채운다 (takeDura) · 바뀔 때마다 saveDura 로 알린다
 const WEAR_TOOLS = Object.keys(TOOL_DURABILITY); // 생활 도구 + 무기 (club · woodSword · bow · staff · dagger)
-local.dura = (() => {
-  let saved = {};
-  try { saved = JSON.parse(store.get(localStorage, 'dura') ?? '{}') ?? {}; } catch { /* 처음 */ }
-  return Object.fromEntries(WEAR_TOOLS.map((k) => {
-    const n = saved[k];
-    return [k, Number.isInteger(n) && n >= 0 && n <= Math.max(TOOL_DURABILITY[k], STONE_UP[k]?.dura ?? 0) ? n : TOOL_DURABILITY[k]];
-  }));
-})();
-const saveDura = () => store.set(localStorage, 'dura', JSON.stringify(local.dura));
+// 기록 { 도구: 남은 수 } 에서 읽기 (없거나 이상한 것은 새것)
+const readDura = (saved) => Object.fromEntries(WEAR_TOOLS.map((k) => {
+  const n = saved?.[k];
+  return [k, Number.isInteger(n) && n >= 0 && n <= Math.max(TOOL_DURABILITY[k], STONE_UP[k]?.dura ?? 0) ? n : TOOL_DURABILITY[k]];
+}));
+local.dura = readDura({});
+let duraReady = false; // 서버 값을 받기 전에는 알리지 않는다 (새것으로 덮어쓰지 않게)
+const saveDura = () => { if (duraReady) room?.send('dura', local.dura); };
+// 서버가 알려 준 내구도로. 예전 저장이라 서버가 모르면(old) 이 브라우저에 남은 기록을 한 번 옮겨 온다
+// 브라우저에 남은 기록은 옮기든 말든 지운다 (같은 컴퓨터로 들어온 다른 캐릭터가 이어받지 않게)
+function takeDura(du, old) {
+  let saved = du;
+  if (old) { try { saved = JSON.parse(store.get(localStorage, 'dura') ?? '{}') ?? {}; } catch { saved = {}; } }
+  store.del(localStorage, 'dura');
+  local.dura = readDura(saved);
+  duraReady = true;
+  if (old) saveDura(); // 옮겨 온 기록을 서버에 저장
+  applyOwn(); // 부서진 도구는 가방에서 빼고, 남은 수 표시도 새로
+}
 let myUp = []; // 돌로 바꾼 도구·무기 종류 (서버 Player.up, shared/world.js STONE_UP)
 // 이 도구가 새것일 때 쓸 수 있는 횟수 (돌 도구는 더 많다)
 const maxDura = (name) => (myUp.includes(name) && STONE_UP[name]?.dura) || TOOL_DURABILITY[name];
@@ -3757,11 +3768,13 @@ function renderSkills() {
         <div class="skill-desc">${skillDetail ? brHtml(s.desc, 30) : s.desc.split('. ')[0]}</div>${skillDetail && meta ? `<div class="skill-meta">${meta}</div>` : ''}${slots}${quest}</div></div>`;
   };
   // 탭: 모험가(직업 없는 스킬) · 1차 직업 · 2차 직업
-  const tabs = { adv: '모험가', j1: myJob ? JOBS[myJob].name : '1차 직업', j2: myJ2 ? JOB2[myJ2].name : '2차 직업' };
+  // 1차·2차 직업 탭은 그 차수 전직을 마쳐야 보인다 (전직 전에 그 탭을 보고 있었으면 모험가 탭으로)
+  const tabs = { adv: '모험가', ...(myJob && { j1: JOBS[myJob].name }), ...(myJ2 && { j2: JOB2[myJ2].name }) };
+  if (!tabs[skillTab]) skillTab = 'adv';
   const tabOf = (k) => SKILLS[k].j2 ? 'j2' : SKILLS[k].job ? 'j1' : 'adv';
   skillPanel.innerHTML = `<h3>스킬 <small>(K)</small></h3><div class="shop-tabs">${Object.entries(tabs).map(([t, name]) => `<button type="button" data-skill-tab="${t}" class="${skillTab === t ? 'on' : ''}">${name}</button>`).join('')}<button type="button" data-skill-detail class="${skillDetail ? 'on' : ''}">세부정보</button></div><p class="inv-help">액티브 스킬은 Q·W·E·R·A·S·D·F 키에 넣어 써요.<br>패시브는 배우면 늘 켜져요 (사냥개는 켜고 꺼요).</p>${Object.entries(SKILL_TYPES).map(([type, label]) => {
-    // 직업 스킬(패시브·회전베기)은 전직했으면 내 직업 것만, 모험가면 네 직업 것을 모두 미리 보여 준다 (강타는 늘)
-    const list = Object.keys(SKILLS).filter((k) => tabOf(k) === skillTab && SKILLS[k].type === type && (SKILLS[k].job === '' || !myJob || SKILLS[k].job === myJob)
+    // 직업 스킬(패시브·회전베기)은 전직해야 내 직업 것만 보여 준다 (강타는 늘)
+    const list = Object.keys(SKILLS).filter((k) => tabOf(k) === skillTab && SKILLS[k].type === type && (SKILLS[k].job === '' || SKILLS[k].job === myJob)
       && (!SKILLS[k].j2 || (myJ2 ? SKILLS[k].j2 === myJ2 : job2Options(myJob).includes(SKILLS[k].j2)))); // 2차 액티브: 내 2차 직업 것만 (아직이면 고를 수 있는 갈래 것)
     const cards = [...list.map(card), ...(type === 'passive' && skillTab === 'j2' ? job2TraitCards() : [])];
     return `<h4>${label} 스킬 <small>${type === 'active' ? '(키를 눌러 써요)' : '(배우면 늘 저절로 켜져요)'}</small></h4>${cards.length ? cards.join('') : '<p class="inv-help">아직 없어요</p>'}`;
@@ -6214,6 +6227,7 @@ function attach(r) {
       me.key = charKey(p);
       me.setTool(local.tool);
       me.setArrows(local.arrows);
+      r.send('duraGet'); // 내구도: 캐릭터에 저장된 값을 받는다 (takeDura)
       me.setStone(myUp);
       me.setEnh(myEn);
       me.setPose(fromCm(p.x), fromCm(p.z), byteToAngle(p.r));
@@ -6844,6 +6858,7 @@ function attach(r) {
     }
     toast(`${name} Lv${lv}을(를) 잡았어요! 사육장 울타리 둘레에서 가방(I)의 발자국 칸을 눌러 풀어 줘요`);
   });
+  r.onMessage('dura', ([du, old]) => takeDura(du, old === 1));
   r.onMessage('released', ([kind, lv]) => toast(`${MONSTERS[kind]?.name ?? kind} Lv${lv}을(를) 사육장에 풀어 줬어요`));
   r.onMessage('shopNo', (why) => toast(`${why}`));
   r.onMessage('sold', ([id, n, gain]) => toast(`${itemName(id)} ${n}개를 팔아 ${fmtC(gain)}를 받았어요`));
