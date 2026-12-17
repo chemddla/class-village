@@ -447,7 +447,7 @@ export function renderMannequin(el, { id, own, money, send }) {
   if (!c) { el.innerHTML = ''; return; }
   const have = own.includes(id);
   el.innerHTML = `<h3>옷가게</h3>${row(c, have ? '<button type="button" disabled>가진 옷</button>' : `<button type="button" data-buy="${id}" ${money < c.price ? 'disabled' : ''}>사서 입기</button>`)}`
-    + `<p class="inv-help">${SLOTS[c.slot].name} · 사면 바로 입어요<br>입던 옷은 집 <b>옷장</b>으로 가요<br>오른쪽 뒤 <b>피팅룸</b>에서 먼저 입어 볼 수 있어요${money < c.price && !have ? '<br>돈이 모자라요' : ''}</p>`;
+    + `<p class="inv-help">${SLOTS[c.slot].name} · 사면 바로 입어요<br>입던 옷은 <b>꾸미기(L) 옷장</b>으로 가요<br>오른쪽 뒤 <b>피팅룸</b>에서 먼저 입어 볼 수 있어요${money < c.price && !have ? '<br>돈이 모자라요' : ''}</p>`;
   el.querySelector('button[data-buy]')?.addEventListener('click', () => send('clothBuy', [id, true]));
 }
 
@@ -478,7 +478,7 @@ const ACC_KINDS = [
   ['우산', (c) => c.slot === 'umbrella', '비나 눈이 오는 바깥에서 펴요'],
 ];
 export function renderAccShop(el, { own, money, trying, send, setTrying }) {
-  let h = '<h3>소품샵</h3><p class="inv-help">눌러서 써 볼 수 있어요.<br>사면 바로 하고, 집 <b>옷장</b>에서 바꿔요.</p>';
+  let h = '<h3>소품샵</h3><p class="inv-help">눌러서 써 볼 수 있어요.<br>사면 바로 하고, <b>꾸미기(L) 옷장</b>에서 바꿔요.</p>';
   for (const [title, is, note] of ACC_KINDS) {
     h += `<p class="cloth-slot">${title}${note ? ` <small>${note}</small>` : ''}</p>`;
     for (const c of ACC_ITEMS.filter(is)) {
@@ -495,10 +495,11 @@ export function renderAccShop(el, { own, money, trying, send, setTrying }) {
   for (const b of el.querySelectorAll('button[data-buy]')) b.onclick = () => send('clothBuy', [b.dataset.buy, true]);
 }
 
-// 집 옷장: 가진 옷을 자리마다 · 입기 · 벗기
+// 내 옷장 (메뉴의 꾸미기 L · 집 옷장): 가진 옷을 자리마다 · 입기 · 벗기 (어디서나)
 export function renderWardrobe(el, { own, look, send, orig = {} }) {
-  let h = '<h3>옷장</h3>';
-  if (!own.length && !Object.keys(orig).length) h += '<p class="inv-help">아직 옷이 없어요.<br>옷가게에서 옷을 사면 여기에 모여요</p>';
+  let h = '<h3>내 옷장</h3>';
+  if (!own.length && !Object.keys(orig).length) h += '<p class="inv-help">아직 옷이 없어요.<br>옷가게에서 옷을 사면 여기에 모여요.<br>산 옷은 어디서나 갈아입을 수 있어요</p>';
+  else h += '<p class="inv-help">산 옷은 어디서나 갈아입어요.<br>새 옷은 옷가게·소품샵에서 사요</p>';
   for (const [slot, s] of Object.entries(SLOTS)) {
     const mine = own.filter((id) => CLOTH_BY_ID[id]?.slot === slot);
     if (!mine.length && !orig[slot]) continue;

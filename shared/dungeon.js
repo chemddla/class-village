@@ -162,6 +162,14 @@ export const DG_KIND = DG_SLOTS.map(() => 0);
 export const dgOf = (k, kind = DG_KIND[k]) => DUNGEONS[kind] ?? DUNGEONS[0];
 // 그 던전·난이도 입장 레벨 · 몬스터 레벨 (구역이 깊을수록 높다) · 체력·경험치 배수 (정예 · 함께 들어간 사람 수 n)
 export const dgEntryLv = (kind, d) => DUNGEONS[kind].lv[d];
+// 입장료 (C, 2026-12-17 돈 쓸 곳): 던전 차례 × 난이도. 보상 상자 돈(shared/loot.js DG_BOXES)의 4분의 1쯤.
+// 처음 가는 애기곰의 숲길 쉬움은 공짜 · 상점이 Lv1 이 되기 전(팔아서 돈을 벌 수 없을 때)은 모두 공짜 · 출발 전에 나가면 돌려준다 (server/dungeon.js)
+export const DG_FEE = [
+  [0, 150, 250, 400], // 애기곰의 숲길
+  [450, 700, 1000, 1500], // 엄마곰의 굴
+  [300, 500, 800, 1200], // 왕악어의 연꽃 늪
+];
+export const dgFee = (kind, d, shopLv = 1) => (shopLv >= 1 ? DG_FEE[kind]?.[d] ?? 0 : 0);
 export const dgMobLv = (D, i, d) => D.lv[d] + D.mobs[i].up;
 // 보스 체력: 쉬움·보통은 0.75배 (2026-12-15 처음엔 반이었으나 정예(체력 2배)보다 약해져 0.75로. 그 장 레벨 학생이 50~100대를 쳐야 해서 첫 던전 보스가 들판 필드보스보다 어려웠다). 어려움·매우 어려움은 그대로. 체력은 화면이 세므로 화면에서만 곱한다 (경험치 배수 dgMobMul 은 그대로)
 export const DG_EASY_BOSS_HP = 0.75;

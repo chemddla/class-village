@@ -13,7 +13,7 @@ import { fromCm, toCm, BAG_MAX, FURN_BENCH, HOUSE_LOTS, mergeLook, cleanLook, SA
 import { CLOTH_BY_ID, SLOTS, clothesDay, clothBuyable, isAcc, clothList, wearLook, origList, slotLook, wornId, ORIG } from '../shared/clothes.js';
 import { SHOP_REACH, MONEY_MAX, bagRoom, bagUsed, bagSlots, fullText, BAG_TIP } from '../shared/shop.js';
 import { takeMats, buildLevel } from '../shared/ages.js';
-import { cannotUpHouse, upHouse, houseUpPrice, HOUSE_UP, HOUSE_ITEMS, HOME_QUESTS, HOME_QUEST_XP, homeQuestsNew, CRAFT_MAX, cannotCraft, craftCost, craftPrice, cleanHome, lotOk, nearLot, putPart, takePart, putRoof, takeRoof, putTrim, putFurn, takeFurn, roomAt, roomBlocked, doors, cellAt, SALON_LOT, salonChairNear, CLOTHES_LOT, VISITS, visitOf, inFitting, nearFurn, accShopNear } from '../shared/house.js';
+import { cannotUpHouse, upHouse, houseUpPrice, HOUSE_UP, HOUSE_ITEMS, HOME_QUESTS, HOME_QUEST_XP, homeQuestsNew, CRAFT_MAX, cannotCraft, craftCost, craftPrice, cleanHome, lotOk, nearLot, putPart, takePart, putRoof, takeRoof, putTrim, putFurn, takeFurn, roomAt, roomBlocked, doors, cellAt, SALON_LOT, salonChairNear, CLOTHES_LOT, VISITS, visitOf, accShopNear } from '../shared/house.js';
 import * as classes from './classes.js';
 import { checkQuest } from './shop.js';
 
@@ -228,7 +228,7 @@ export function setupHome(room) {
     if (room.who?.get(client.sessionId)?.lot === lot) sweep(lot); // 주인이 나가면
   });
   // ── 들어가는 가게 (미용실·옷가게, 마을 건물 Lv1 부터): 문 앞에서 visitIn [가게 id] · 안 문 앞에서 visitOut ──
-  // 미용실: 의자에 앉아 salonHair (돈 내고 머리·얼굴 한꺼번에) · 옷가게: clothBuy · clothWear (피팅룸 · 내 집 옷장)
+  // 미용실: 의자에 앉아 salonHair (돈 내고 머리·얼굴 한꺼번에) · 옷가게: clothBuy · clothWear (가진 옷은 어디서나: 꾸미기 L = 내 옷장)
   room.onMessage('visitIn', (client, id) => {
     const p = room.state.players.get(client.sessionId);
     const v = VISITS[id];
@@ -256,7 +256,7 @@ export function setupHome(room) {
     // 소품(안경·머리 소품)은 소품샵 진열대 앞에서만 (늘 판다) · 나머지는 오늘 진열된 옷만
     if (!clothBuyable(id, clothesDay(Date.now(), !!room.state.freeLook), accShopNear(fromCm(p.x), fromCm(p.z), 1.6))) return no(isAcc(c) ? '소품은 소품샵 진열대 앞에서 사요' : '오늘은 진열되지 않은 옷이에요. 진열이 바뀌었어요');
     const own = clothList(p.cl);
-    if (own.includes(id)) return no('이미 가진 옷이에요. 집 옷장에서 입을 수 있어요');
+    if (own.includes(id)) return no('이미 가진 옷이에요. 꾸미기(L) 옷장에서 입을 수 있어요');
     if ((p.c ?? 0) < c.price) return no(`${c.name}은(는) ${c.price} C 예요. 돈이 모자라요`);
     p.c -= c.price;
     p.cl = [...own, id].join(',');
@@ -273,18 +273,13 @@ export function setupHome(room) {
     p.look = cleanLook(wearLook(now, slot, c));
     return kept;
   }
-  // 갈아입기: [자리, 옷 id (원래 옷은 ORIG) 또는 null (벗기)]. 피팅룸 안이나 내 집 옷장 가까이에서, 가진 옷만
+  // 갈아입기: [자리, 옷 id (원래 옷은 ORIG) 또는 null (벗기)]. 가진 옷만, 어디서나 (2026-12-17: 메뉴의 꾸미기 = 내 옷장. 사는 것만 옷가게에서)
   room.onMessage('clothWear', (client, msg) => {
     const p = room.state.players.get(client.sessionId);
     const [slot, id] = Array.isArray(msg) ? msg : [];
     const orig = origList(p?.co);
     const c = id === ORIG ? (orig[slot] ? { look: orig[slot] } : null) : id ? CLOTH_BY_ID[id] : null;
     if (!p || !SLOTS[slot] || (id && (!c || (id !== ORIG && (c.slot !== slot || !clothList(p.cl).includes(id))))) || !gap(client, 200)) return;
-    const x = fromCm(p.x), z = fromCm(p.z);
-    const w = room.who?.get(client.sessionId);
-    const home = w?.lot && room.homes.get(w.lot)?.home;
-    const atWardrobe = home && roomAt(x, z) === w.lot && nearFurn(w.lot, home, 'wardrobe', x, z, 1.6);
-    if (!atWardrobe && !(roomAt(x, z) === CLOTHES_LOT && inFitting(x, z))) { client.send('homeNo', '집 옷장 앞이나 옷가게 피팅룸에서 갈아입어요'); return; }
     if (c && id !== ORIG) putOn(p, slot, c, clothList(p.cl));
     else p.look = cleanLook(wearLook(look(p), slot, c));
   });

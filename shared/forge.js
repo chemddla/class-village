@@ -45,12 +45,15 @@ export function enhStep(id, up = []) {
 const recipeOf = (id, up = []) => RECIPES.find((x) => (enhKind(id) === 'armor' ? x.armor : up.includes(id) ? x.up : x.tool) === id);
 export const enhName = (id, up = []) => ARMOR_BY_ID[id]?.name ?? (up.includes(id) ? STONE_UP[id]?.name : null) ?? recipeOf(id, up)?.name ?? id;
 
-// 지금 수치 n 에서 한 번 강화하는 값: 돈 = 만든 값의 (n+1)×10% · 철광석 1 + n/2 · +5 부터 금광석 n-4
+// 지금 수치 n 에서 한 번 강화하는 값: 돈 = 만든 값(적어도 100)의 30% × 1.7^n (10 C 단위로 올림) · 철광석 1 + n/2 · +5 부터 금광석 n-4
+// 2026-12-17: 돈 쓸 곳이 모자라 단계마다 크게 오르게 했다 (예전: 만든 값의 (n+1)×10%).
+//   나무 한손검(150 C) +0→+1 50 C · +9→+10 5,340 C / 곰 무기(400 C) 120 C · 14,240 C / 1500 C 무기 450 C · 53,370 C
+export const ENH_GROW = 1.7;
 export function enhCost(id, n, up = []) {
   const base = recipeOf(id, up)?.price ?? 30;
   const cost = { ironore: 1 + Math.floor(n / 2) };
   if (n >= ENH_DROP) cost.goldore = n - ENH_DROP + 1;
-  return { price: Math.ceil(base * (n + 1) * 0.1), cost };
+  return { price: Math.ceil(Math.max(100, base) * 0.3 * ENH_GROW ** n / 10) * 10, cost };
 }
 
 // 강화할 수 없는 까닭 (할 수 있으면 ''): own 가진 도구 · armors 가진 방어구 · forge 제련소 레벨 · shop 상점 레벨

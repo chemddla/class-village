@@ -328,3 +328,10 @@ for (const [kind, D] of ALL_DG.entries()) {
 }
 assert.equal(new Set(ALL_DG.map((D) => D.key)).size, ALL_DG.length, '던전 이름표가 겹치지 않음');
 console.log('dungeon.check (던전마다): ok');
+
+// 입장료 (2026-12-17): 애기곰 쉬움은 공짜 · 상점이 서기 전엔 모두 공짜 · 던전마다 어려울수록 비싸다
+import { DG_FEE, dgFee } from './dungeon.js';
+assert.equal(DG_FEE.length, ALL_DG.length, '던전마다 입장료 줄');
+assert.equal(dgFee(0, 0), 0, '처음 가는 애기곰의 숲길 쉬움은 공짜');
+assert.ok(DG_FEE.every((row, k) => row.length === DG_DIFFS.length && row.every((c, d) => dgFee(k, d, 0) === 0 && (d === 0 || c > row[d - 1]))), '상점 전엔 공짜 · 어려울수록 비쌈');
+console.log('dungeon.check (입장료): ok');

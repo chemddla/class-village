@@ -1252,6 +1252,8 @@ export const FURN_BENCH = { x: -13.2, z: 6.2, name: '공방 작업대' };
 export const DECOR_BENCH = { x: -30, z: -312, name: '꾸미기 창구' }; // 마을회관 안 창구 가운데 (shared/house.js HALL_COUNTER)
 export const STORE = { x: -5.0, z: -2.6, name: '마을 창고' }; // 마을 창고 상자: 광장 북서쪽 (의자·화단·가로등 자리 사이, 남서쪽은 놀이터 포탈)
 STORE.rot = Math.atan2(-STORE.x, 3 - STORE.z); // 앞(자물쇠)이 광장 가운데를 보게 돈 각 (그리기·부딪히기가 같이 쓴다)
+export const DONATE = { x: 5.0, z: -2.6, name: '학급 기부함' }; // 학급 기부함 (shared/donate.js): 마을 창고와 광장 가운데를 사이에 둔 거울 자리 (북동쪽)
+DONATE.rot = Math.atan2(-DONATE.x, 3 - DONATE.z); // 앞(돈 넣는 구멍·간판)이 광장 가운데를 본다
 // 약제소 약제대: 약제소가 Lv1 로 서면 생겨 회복 물약을 만든다 (shared/shop.js POTIONS). 가구 공방 작업대와 광장을 사이에 둔 거울 자리
 export const PHARM_BENCH = { x: 13.2, z: 6.2, name: '약제대' };
 // 제련소 제련대: 제련소가 Lv1 로 서면 생겨 닳은 무기·도구를 고치고 무기·방어구를 강화한다 (shared/forge.js). 작업대처럼 건물 앞 오른쪽

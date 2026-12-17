@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { dgGateOf } from '../../shared/world.js';
-import { DG, DG_SLOTS, DG_PATH, DG_LONG, DG_DIFFS, DUNGEONS, DG_KIND, dgOf, dgMobLv, dgLvRange, dgEntryLv, dgExitPortal, dgClearPortal, DG_OPEN, inDen } from '../../shared/dungeon.js';
+import { DG, DG_SLOTS, DG_PATH, DG_LONG, DG_DIFFS, DUNGEONS, DG_KIND, dgOf, dgMobLv, dgLvRange, dgEntryLv, dgFee, dgExitPortal, dgClearPortal, DG_OPEN, inDen } from '../../shared/dungeon.js';
 import { toon, swayToon, paint, vertexColorToon, addOutline, tiled, instancedCells } from './materials.js';
 import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, seasonLeaves, FAR_SEG } from './village.js';
 import { buildDecor } from './dungeon-decor.js';
@@ -278,7 +278,7 @@ function makePicker(onPick, onClose) {
   el.querySelector('.dg-close').addEventListener('click', onClose);
   document.body.appendChild(el);
   return {
-    open(myLv, k = 0) {
+    open(myLv, k = 0, shopLv = 0, money = 0) {
       kind = k;
       const DN = DUNGEONS[k];
       el.querySelector('h3').textContent = DN.name;
@@ -286,8 +286,10 @@ function makePicker(onPick, onClose) {
         const D = DG_DIFFS[d];
         const need = dgEntryLv(k, d);
         const lv = dgLvRange(DN, d);
-        b.disabled = myLv < need;
-        b.innerHTML = `<b>${D.name}</b><span>${b.disabled ? `Lv ${need}부터` : `입장 Lv ${need} · 몬스터 Lv ${lv[0]}~${lv[1]}`}</span>`;
+        const fee = dgFee(k, d, shopLv); // 입장료 (출발 전에 나가면 돌려받는다)
+        b.disabled = myLv < need || money < fee;
+        const feeText = fee > 0 ? ` · 입장료 ${fee.toLocaleString()} C` : ' · 입장료 없음';
+        b.innerHTML = `<b>${D.name}</b><span>${myLv < need ? `Lv ${need}부터` : `입장 Lv ${need} · 몬스터 Lv ${lv[0]}~${lv[1]}${feeText}${money < fee ? ' (돈이 모자라요)' : ''}`}</span>`;
       });
       el.classList.remove('hidden');
     },

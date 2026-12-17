@@ -1145,3 +1145,10 @@ body:has(#burger-game:not(.hidden)) #toast { z-index: 60; } /* 주방 화면 위
 #raid-hud .raid-bar { height: 14px; margin: 4px 0; border: 2px solid #2b1d14; border-radius: 8px; background: #3a2a22cc; overflow: hidden; }
 #raid-hud .raid-bar i { display: block; height: 100%; background: linear-gradient(#ff7a5a, #d8323c); transition: width 0.2s; }
 #raid-hud .raid-sub { font-size: 12px; }
+
+/* 학급 기부함 창 (client/src/donate.js): 모인 돈 막대 · 많이 낸 친구 순위 */
+.donate-bar { height: 14px; margin: 4px 0 8px; border-radius: 7px; background: #e8d8b8; border: 2px solid #8a5a3c; overflow: hidden; }
+.donate-bar i { display: block; height: 100%; background: linear-gradient(90deg, #f28aa0, #e2574c); }
+.donate-top { margin: 4px 0 6px; padding-left: 22px; }
+.donate-top li { margin: 2px 0; }
+.donate-top li.me { font-weight: bold; color: #c8443c; }

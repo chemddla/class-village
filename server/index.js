@@ -26,6 +26,7 @@ import { decorSolid, cleanDecor } from '../shared/decor.js'; // 마을 꾸밈도
 import { setupDaily } from './daily.js';
 import { cleanDaily } from '../shared/daily.js';
 import { cleanStore } from '../shared/store.js';
+import { feastXp } from '../shared/donate.js';
 import { setupShop, hasTool, TUT_MAX, MQ_MAX, questKill, questRun, questMana, questDie, questClearAll, skillList, jobActive } from './shop.js';
 import { setupParty } from './party.js';
 import { setupJob2, job2Next, job2Complete, job2Clear, giveJob2Tool, job2Kill, job2Hurt, job2Died } from './job2.js';
@@ -1097,7 +1098,7 @@ class VillageRoom extends Room {
           if (got.size) { this.partyShare(kind, lv, got.keys()); return; }
         }
       }
-      p.xp += Math.round((known ? killXp(kind, lv, levelOf(p.xp).lv) * dgMul : XP.monster) * this.party.bonus(client.sessionId).xp);
+      p.xp += Math.round((known ? killXp(kind, lv, levelOf(p.xp).lv) * dgMul : XP.monster) * this.party.bonus(client.sessionId).xp * feastXp(this.village?.donate)); // 마을 잔치 중이면 더 (shared/donate.js)
       if (known) { this.dropLoot(kind, at, [client.sessionId], dgDiff, dgKind); questKill(p, kind, lv); this.daily(client.sessionId, 'mon', 1, [kind, lv, id]); this.partyShare(kind, lv, [client.sessionId]); }
       if (known && id) this.job2Kill(client.sessionId, { id, dealt: 1, taken: 0, top: 0, killer: true, dist: killDist, t0: now, now }); // 싸움 기록 없이 한 번에 쓰러뜨림
     });
@@ -1752,15 +1753,9 @@ class VillageRoom extends Room {
       this.perfLog.clear();
     }, 60000);
 
-    // 외형 바꾸기 (테스트 서버에서만)
-    this.onMessage('look', (client, look) => {
-      const p = this.state.players.get(client.sessionId);
-      // 외형이 바뀌면 모두의 화면에서 캐릭터를 다시 만들므로 너무 잦은 변경은 무시
-      const now = Date.now();
-      if (!FREE_LOOK || !p || now - (client.userData?.lookAt ?? 0) < 250) return;
-      client.userData = { ...client.userData, lookAt: now };
-      p.look = mergeLook(look, p.look); // 머리·얼굴은 미용실에서만 바꾼다 (salonHair)
-    });
+    // 외형 바꾸기: 공짜 꾸미기 창을 없앴다 (2026-12-17). 옷은 옷가게·소품샵에서 돈 주고 사고, 머리·얼굴은 미용실에서 바꾼다.
+    // 예전 화면이 보내도 무시한다 (테스트 서버도 마찬가지)
+    this.onMessage('look', () => {});
   }
 
   // 학생마다 보이는 친구 고르기: 같은 맵(마을/들판)이고 보이는 거리 안이면 넣고, 그보다 넉넉히 멀어지면 뺀다.
@@ -2034,8 +2029,8 @@ class VillageRoom extends Room {
     p.ar = save.ar === undefined ? AMMO_OLD : n(save.ar, ARROW.test);
     p.bo = save.bo === undefined ? AMMO_OLD : n(save.bo, BOLTS.test);
     // 색은 들어올 때 입장 화면에서 고른 것을 그대로 쓴다 (저장한 색은 나중에 다른 기기에서 처음 들어올 때 쓰려고 남겨 둠)
-    if (FREE_LOOK && typeof save.look === 'string' && save.look.length > 2 && !p.look.length) p.look = cleanLook(safeJson(save.look));
-    else if (!FREE_LOOK && typeof save.look === 'string') { // 수업 서버: 미용실에서 바꾼 머리·얼굴과 옷가게 옷만 남긴다 (꾸미기 창이 없다)
+    // 미용실에서 바꾼 머리·얼굴과 옷 값만 남긴다 (공짜 꾸미기 창이 없다: 수업·테스트 서버 같음 · 예전에 꾸미기 창으로 입은 옷은 그대로 둔다)
+    if (typeof save.look === 'string') {
       const sv = safeJson(save.look) ?? {};
       p.look = mergeLook(Object.fromEntries(CLOTH_KEYS.filter((k) => k in sv).map((k) => [k, sv[k]])), sv);
     }
@@ -2071,7 +2066,7 @@ class VillageRoom extends Room {
     p.a = ANIM.IDLE;
     p.name = auth.guest ? cleanName(options.name) : auth.name; // 학급 학생은 선생님이 넣은 명단 이름
     p.color = Math.max(0, Math.min(COLORS.length - 1, Number(options.color) | 0));
-    p.look = FREE_LOOK ? cleanLook(options.look) : '';
+    p.look = ''; // 새 캐릭터는 입장 화면에서 고른 색 무지티 + 기본 하의로 시작 (client/src/character.js lookFor). 옷은 옷가게에서 산다
     if (!p.bag) p.bag = new MapSchema();
     // 꽃씨는 이제 상점에서 산다 (예전 테스트 서버처럼 공짜로 주면 팔아서 튜토리얼 첫 단계를 건너뛴다)
     if (!p.dex) p.dex = new MapSchema();

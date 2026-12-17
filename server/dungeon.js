@@ -10,8 +10,10 @@
 import { fromCm, toCm, portalArrive, dgGateOf, PORTAL, PORTALS, levelOf } from '../shared/world.js';
 import {
   DG_SLOTS, DG_OPEN, DG_KIND, DG_DIFFS, DG_TIME, DG_MAX, DG_ASK_NEAR, dgDiffOk, dgKindOk, dgSlot, dgMobOf, dgMobMul, dgOpenCount, dgExitPortal, dgClearPortal, dgArrive, DG_PORTAL, dgClearBit, forestOpen,
-  dgEntryLv, DUNGEONS,
+  dgEntryLv, dgFee, DUNGEONS,
 } from '../shared/dungeon.js';
+import { buildLevel } from '../shared/ages.js';
+import { MONEY_MAX } from '../shared/shop.js';
 import * as classes from './classes.js';
 
 const BACK_WAIT = 60000; // 서버가 다시 켜진 뒤, 하던 학생이 돌아오기를 이만큼(ms) 기다린다 (그 뒤로도 칸이 비어 있으면 판을 끝낸다)
@@ -19,7 +21,7 @@ const EMPTY_END = 5000; // 칸이 이만큼(ms) 비어 있으면 판을 끝낸�
 
 export function setupDungeon(room) {
   const players = room.state.players;
-  const fresh = () => ({ kind: 0, diff: -1, dead: new Set(), open: 0, started: false, members: new Set(), back: new Map(), n: 1, until: 0, emptyAt: 0 }); // back: 서버가 다시 켜지기 전에 하던 학생 (저장 열쇠 → [x, z, 방향])
+  const fresh = () => ({ kind: 0, diff: -1, dead: new Set(), open: 0, started: false, members: new Set(), back: new Map(), n: 1, until: 0, emptyAt: 0, paid: new Map() }); // paid: 낸 입장료 (sid → C, 출발 전에 나가면 돌려준다) · back: 서버가 다시 켜지기 전에 하던 학생 (저장 열쇠 → [x, z, 방향])
   const runs = DG_SLOTS.map(fresh); // diff: 난이도 (-1 = 비어 있는 칸)
   const slotOf = (p) => (p ? dgSlot(fromCm(p.x), fromCm(p.z)) : -1);
   const clientOf = (sid) => room.clients.find((c) => c.sessionId === sid);
@@ -51,6 +53,9 @@ export function setupDungeon(room) {
     room.openDgBoxesOf?.(client, k); // 안 연 내 보상 상자는 나가며 바로 열림
     const r = runs[k];
     warpOut(client, p, gate ?? dgGateOf(r.kind));
+    const back = r.started ? 0 : r.paid.get(client.sessionId) ?? 0; // 출발 전에 나가면 입장료를 돌려준다
+    if (back > 0) { p.c = Math.min(MONEY_MAX, (p.c ?? 0) + back); client.send('dgMsg', `출발 전에 나와서 입장료 ${back} C를 돌려받았어요`); }
+    r.paid.delete(client.sessionId);
     r.members.delete(client.sessionId);
     if (r.diff >= 0 && !r.members.size) reset(k);
     else tell(k);
@@ -96,12 +101,28 @@ export function setupDungeon(room) {
     client.send('dgNo', `${DUNGEONS[kind].name} ${D.name}은 Lv ${lv}부터 들어갈 수 있어요`);
     return false;
   };
+  // 입장료: 낼 수 있으면 금액(0 이면 공짜), 모자라면 알리고 -1. 실제로 빼는 것은 pay
+  const feeOf = (client, p, d, kind) => {
+    const fee = dgFee(kind, d, buildLevel(room.village, 'shop'));
+    if ((p.c ?? 0) >= fee) return fee;
+    client.send('dgNo', `${DUNGEONS[kind].name} ${DG_DIFFS[d].name} 입장료는 ${fee} C예요. ${fee - (p.c ?? 0)} C 더 모아 봐요`);
+    return -1;
+  };
+  const pay = (client, p, r, fee) => {
+    if (fee <= 0) return;
+    p.c = Math.max(0, (p.c ?? 0) - fee);
+    r.paid.set(client.sessionId, fee);
+    client.send('dgMsg', `입장료 ${fee} C를 냈어요 (출발 전에 나가면 돌려받아요)`);
+  };
   // 출발 전인 판에 함께 들어감
   function join(client, p, k) {
     const r = runs[k];
     if (r.started) { client.send('dgNo', '친구들이 벌써 출발했어요. 다음 판에 함께 가요'); return; }
     if (r.members.size >= DG_MAX) { client.send('dgNo', `한 번에 ${DG_MAX}명까지 들어갈 수 있어요`); return; }
     if (!lvOk(client, p, r.diff, r.kind)) return;
+    const fee = feeOf(client, p, r.diff, r.kind);
+    if (fee < 0) return;
+    pay(client, p, r, fee);
     r.members.add(client.sessionId);
     warpIn(client, p, k);
     tell(k);
@@ -125,8 +146,11 @@ export function setupDungeon(room) {
     if (!lvOk(client, p, d, kind)) return;
     const k = runs.findIndex((r) => r.diff < 0); // 빈 칸 (아무도 없는 판은 EMPTY_END 뒤에 비워진다). 던전 셋이 칸을 함께 쓴다
     if (k < 0) { client.send('dgNo', `지금은 던전 칸이 모두 탐험 중이에요. 조금 뒤에 다시 와요`); return; }
+    const fee = feeOf(client, p, d, kind);
+    if (fee < 0) return;
     reset(k);
     const r = runs[k];
+    pay(client, p, r, fee);
     r.kind = kind;
     r.diff = d;
     r.members.add(sid);

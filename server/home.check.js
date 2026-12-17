@@ -181,7 +181,7 @@ p.bag.delete('junk2');
 handlers.homes(client);
 assert.equal(p.bag.get('bed_oak'), 1);
 assert.equal(k.home.spill, undefined);
-// 옷가게: 가게 안에서 오늘 진열된 옷만 사고(사면 가게 어디서든 바로 입을 수 있다), 피팅룸이나 내 집 옷장 앞에서만 갈아입는다
+// 옷가게: 가게 안에서 오늘 진열된 옷만 사고(사면 가게 어디서든 바로 입을 수 있다), 가진 옷은 어디서나 갈아입는다 (꾸미기 L = 내 옷장)
 const wear = (m) => { client.userData.clothAt = 0; handlers.clothWear(client, m); return said.at(-1); };
 const buy = (m) => { client.userData.clothAt = 0; handlers.clothBuy(client, m); return said.at(-1); };
 room.state.freeLook = false;
@@ -207,10 +207,9 @@ assert.deepEqual(buy([acc1, false]), ['clothDone', [acc1, false, false]], '소�
 assert.match(buy([CLOTHES.find((c) => !today.includes(c.id) && !ACC_SLOTS.includes(c.slot)).id, false])[1], /진열/, '소품샵 앞이라도 진열 안 된 옷은 못 산다');
 p.cl = cid; p.c = 1000 - price;
 p.x = toCm(CLOTHES_IN[0]); p.z = toCm(CLOTHES_IN[1]);
-assert.match(wear([CLOTH_BY_ID[cid].slot, cid])[1], /옷장/, '피팅룸 밖 가게에서는 못 갈아입는다');
-p.x = toCm((FITTING.x0 + FITTING.x1) / 2); p.z = toCm((FITTING.z0 + FITTING.z1) / 2);
 wear([CLOTH_BY_ID[cid].slot, cid]);
-assert.ok(Object.entries(CLOTH_BY_ID[cid].look).every(([key, v]) => JSON.stringify(JSON.parse(p.look)[key]) === JSON.stringify(v)), '피팅룸에서 입음');
+assert.ok(Object.entries(CLOTH_BY_ID[cid].look).every(([key, v]) => JSON.stringify(JSON.parse(p.look)[key]) === JSON.stringify(v)), '피팅룸 밖 가게에서도 가진 옷은 입음');
+p.x = toCm((FITTING.x0 + FITTING.x1) / 2); p.z = toCm((FITTING.z0 + FITTING.z1) / 2);
 const cid2 = today[1];
 buy([cid2, true]);
 assert.ok(JSON.parse(p.look)[Object.keys(CLOTH_BY_ID[cid2].look)[0]] !== undefined, '피팅룸에서 사서 바로 입기');
@@ -240,7 +239,11 @@ const was = p.look;
 wear(['top', notMine]);
 assert.equal(p.look, was, '안 산 옷은 못 입는다');
 p.x = toCm(wx + 4); p.z = toCm(wz + 3);
-assert.match(wear([CLOTH_BY_ID[cid].slot, null])[1], /옷장/, '옷장에서 멀면 안 됨');
+wear([CLOTH_BY_ID[cid].slot, null]);
+assert.ok(!Object.keys(CLOTH_BY_ID[cid].look).some((key) => key in JSON.parse(p.look)), '옷장에서 멀어도 벗기 (꾸미기 L 옷장)');
+p.x = 0; p.z = 0;
+wear([CLOTH_BY_ID[cid].slot, cid]);
+assert.ok(Object.keys(CLOTH_BY_ID[cid].look).every((key) => key in JSON.parse(p.look)), '광장에서도 가진 옷 입기');
 console.log('home.check: ok');
 
 // 집 부품·가구도 상점에 판다 (공방 레벨 × 5 + 만들 때 낸 돈) · 눈사람 굿즈는 안 판다
