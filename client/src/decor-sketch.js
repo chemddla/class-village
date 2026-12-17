@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { makeDecor, setLampLight, createDecorView } from './decor.js';
 import { vertexColorToon, TIME, toon, setCurveStrength } from './materials.js';
 setCurveStrength(0); // 등불 자리 계산(decor.js)도 평평한 땅 기준으로
-import { DECOR, DECOR_BY_ID, SPOT_BY_ID, spotsOf, swingAngle, seesawTilt } from '../../shared/decor.js';
+import { DECOR, DECOR_BY_ID, SPOT_BY_ID, paveJoin, spotsOf, swingAngle, seesawTilt } from '../../shared/decor.js';
 import { PLAZA } from '../../shared/world.js';
 
 const canvas = document.getElementById('c');
@@ -49,8 +49,11 @@ if (plaza) { // 모래 마당 + 가운데 돌판 + 의자 넷 (자리·방향은
     tags.push({ text: `${s.id} ${k.name}`, pos: new THREE.Vector3(s.x, -0.2, s.z) });
   });
   tags.push({ text: '광장 가운데', pos: new THREE.Vector3(PLAZA.x, 0.2, PLAZA.z) });
-  const pave = new URLSearchParams(location.search).get('pave'); // ?plaza&pave=pave_brick: 광장 바닥을 깔아 본다
-  if (DECOR_BY_ID[pave]) scene.add(makeDecor(pave, SPOT_BY_ID.fP).g);
+  const q = new URLSearchParams(location.search), pave = q.get('pave'), road = q.get('road') ?? pave; // ?plaza&pave=pave_brick&road=pave_stone: 광장·가까운 큰길 바닥 (이음새 보기)
+  const laid = {}; // ?road=pave_stone 만 주면 길만 (광장과 구분되는지 보기)
+  if (DECOR_BY_ID[pave]) laid.fP = [pave, ''];
+  if (DECOR_BY_ID[road]) for (const id of ['fS1', 'fW1', 'fE1', 'fN1']) laid[id] = [road, ''];
+  for (const [id, [k]] of Object.entries(laid)) scene.add(makeDecor(k, { ...SPOT_BY_ID[id], join: paveJoin(id, laid) }).g);
 }
 rows.forEach((list, row) => list.forEach((k, col) => {
   const x = (col - (list.length - 1) / 2) * SX, z = (row - 2) * SZ;

@@ -85,18 +85,30 @@ export const DECOR_SPOTS = [
   spot('eK1', 'scare', 33, 17, Math.PI / 2), spot('eK2', 'scare', 51.5, 11, -Math.PI / 2),
   // ── 놀이터 (광장 남서쪽, 게시판 뒤) ──
   spot('yP1', 'play', -8.5, 15.5, Math.PI / 2), spot('yP2', 'play', -8.5, 11.2, Math.PI / 2),
-  // ── 바닥: 광장 → 큰길 가까운 토막 → 먼 토막. area: { r } 광장 동그라미 · { rects: [[x0, x1, z0, z1]] } 길 (shared/world.js ROADS 안, 광장 가장자리부터) ──
+  // ── 바닥: 광장 → 큰길 가까운 토막 → 먼 토막. area: { r } 광장 동그라미 · { rects: [[x0, x1, z0, z1]] } 길 (shared/world.js ROADS 안) ──
+  // 길 토막은 광장 테두리 안쪽(가운데에서 7.2m = 돌판 0.6m·벽돌 0.8m 칸의 배수)부터 시작: 광장을 깔면 그 어귀는 테두리를 끊고 길 바닥이 이어진다 (client/src/decor.js paveParts)
   spot('fP', 'pave', PLAZA.x, PLAZA.z, 0, { r: PLAZA.r }),
-  spot('fS1', 'pave', 0, 20, 0, { rects: [[-1.5, 1.5, 11, 30], [-3, -1.5, 22.5, 24.5]] }), // 남쪽 큰길 + 마을회관 앞 샛길
-  spot('fW1', 'pave', -18, 3, 0, { rects: [[-28.5, -8, 1.5, 4.5]] }),
-  spot('fE1', 'pave', 19, 3, 0, { rects: [[8, 30, 1.5, 4.5]] }),
-  spot('fN1', 'pave', 0, -22, 0, { rects: [[-1.5, 1.5, -40, -5]] }), // 다리 밑 강은 비운다 (화면에서)
+  spot('fS1', 'pave', 0, 20, 0, { rects: [[-1.5, 1.5, 10.2, 30], [-3, -1.5, 22.5, 24.5]] }), // 남쪽 큰길 + 마을회관 앞 샛길
+  spot('fW1', 'pave', -18, 3, 0, { rects: [[-28.5, -7.2, 1.5, 4.5]] }),
+  spot('fE1', 'pave', 19, 3, 0, { rects: [[7.2, 30, 1.5, 4.5]] }),
+  spot('fN1', 'pave', 0, -22, 0, { rects: [[-1.5, 1.5, -40, -4.2]] }), // 다리 밑 강은 비운다 (화면에서)
   spot('fS2', 'pave', 0, 50, 0, { rects: [[-1.5, 1.5, 30, 70]] }),
   spot('fE2', 'pave', 44, 3, 0, { rects: [[30, 58, 1.5, 4.5]] }),
   spot('fS3', 'pave', 0, 92, 0, { rects: [[-1.5, 1.5, 70, 114]] }),
   spot('fN2', 'pave', 0, -76, 0, { rects: [[-1.5, 1.5, -112, -40]] }),
 ];
 export const SPOT_BY_ID = Object.fromEntries(DECOR_SPOTS.map((s) => [s.id, s]));
+// 바닥 이음: 광장과 그 어귀 길 토막이 둘 다 깔렸을 때만 이어진다 (하나만 깔렸으면 광장 테두리로 나뉜다)
+// 광장 자리 → 깔린 어귀 길 자리 id 들 ('fS1,fW1') · 길 자리 → 광장이 깔렸으면 '1' · 그 밖은 ''
+const touchesPlaza = (road, plaza) => road.area.rects.some(([x0, x1, z0, z1]) =>
+  Math.hypot(Math.max(x0, Math.min(x1, plaza.x)) - plaza.x, Math.max(z0, Math.min(z1, plaza.z)) - plaza.z) < plaza.area.r - 0.5);
+export function paveJoin(id, decor = {}) {
+  const sp = SPOT_BY_ID[id];
+  if (sp?.cat !== 'pave') return '';
+  const plaza = DECOR_SPOTS.find((o) => o.cat === 'pave' && o.area.r);
+  if (sp === plaza) return DECOR_SPOTS.filter((o) => o.cat === 'pave' && o.area.rects && decor[o.id] && touchesPlaza(o, plaza)).map((o) => o.id).join(',');
+  return decor[plaza.id] && touchesPlaza(sp, plaza) ? '1' : '';
+}
 export const spotsOf = (cat) => DECOR_SPOTS.filter((s) => s.cat === cat);
 
 // 저장된 꾸밈을 다시 검사 (모르는 자리·종류·분류가 안 맞는 것은 버린다)

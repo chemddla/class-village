@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { storeUpRow } from './village-store.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MATS, countMat } from '../../shared/ages.js';
-import { DECOR, DECOR_BY_ID, DECOR_CATS, SPOT_BY_ID, cannotDecor, decorPrice, spotCount, spotPoint, SWING, SEESAW, swingAngle, swingOffset, seesawTilt, seesawRise } from '../../shared/decor.js';
+import { DECOR, DECOR_BY_ID, DECOR_CATS, DECOR_SPOTS, SPOT_BY_ID, cannotDecor, decorPrice, paveJoin, spotCount, spotPoint, SWING, SEESAW, swingAngle, swingOffset, seesawTilt, seesawRise } from '../../shared/decor.js';
 import { paint, vertexColorToon, addOutline, basic, terrainH, TIME, CURVE, LAMPS, LAMP_N, LAMP_TINT, liveGlows, curveOnly } from './materials.js';
 import { fireRing, flower, rock, leafCluster, FLOWERS, makeFx } from './build.js';
 import { fmtC } from './shop.js';
@@ -92,21 +92,31 @@ function paveParts(parts, id, s) {
   };
   if (area.r) { // 광장: 네모 칸으로 채우고, 들쭉날쭉한 가장자리는 테두리 돌 두 바퀴로 가린다 (칸보다 조금 높여 겹쳐도 깜빡이지 않게)
     const R = area.r - 0.35;
-    for (let j = 0; j * k < 2 * R; j++) for (let i = 0; i * k < 2 * R; i++) {
-      const x = s.x - R + (i + 0.5) * k, z = s.z - R + (j + 0.5) * k;
-      if (Math.hypot(x - s.x, z - s.z) < R - 0.6) cell(x, z, i, j);
+    // 길 어귀: 길 토막이 광장 테두리 안쪽까지 들어온다 (shared/decor.js). 길도 깔렸으면 그 자리는 광장 칸·테두리를 비워 길 바닥과 잇는다
+    const roads = (s.join ? s.join.split(',') : []).flatMap((id) => SPOT_BY_ID[id]?.area.rects ?? []); // 같이 깔린 어귀 길만 (shared/decor.js paveJoin)
+    const mouth = (x, z, m) => roads.some(([x0, x1, z0, z1]) => x > x0 - m && x < x1 + m && z > z0 - m && z < z1 + m);
+    // 칸 줄은 광장 가운데에서 시작 → 7.2m 에서 길 토막과 칸 경계가 맞물린다. 어귀 쪽은 테두리 자리까지 칸을 채워 길에 닿게
+    const N = Math.ceil(R / k);
+    for (let j = -N; j < N; j++) for (let i = -N; i < N; i++) {
+      const x = s.x + (i + 0.5) * k, z = s.z + (j + 0.5) * k, d = Math.hypot(x - s.x, z - s.z);
+      if ((d < R - 0.6 || (d < R + 0.3 && mouth(x, z, 1))) && !mouth(x, z, k / 2 - 0.01)) cell(x, z, i + N, j + N);
     }
     for (const [rr, w, col, up] of [[R - 0.4, 0.42, null, 0.006], [R + 0.1, 0.5, STYLE.edge, 0.012]]) {
       const n = Math.floor((Math.PI * 2 * rr) / 0.5);
       for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2;
-        slab(w, (Math.PI * 2 * rr) / n - 0.05, s.x + Math.cos(a) * rr, s.z + Math.sin(a) * rr, col ?? pick(STYLE.c), -a, up);
+        const a = (i / n) * Math.PI * 2, x = s.x + Math.cos(a) * rr, z = s.z + Math.sin(a) * rr;
+        if (!mouth(x, z, 0.2)) slab(w, (Math.PI * 2 * rr) / n - 0.05, x, z, col ?? pick(STYLE.c), -a, up);
       }
     }
   }
   for (const [x0, x1, z0, z1] of area.rects ?? []) { // 길: 넓이에 꼭 맞게 칸 수를 정해 늘어놓는다 (끝에서 넘치지 않게)
     const nx = Math.max(1, Math.round((x1 - x0) / k)), nz = Math.max(1, Math.round((z1 - z0) / k));
-    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) cell(x0 + (i + 0.5) * ((x1 - x0) / nx), z0 + (j + 0.5) * ((z1 - z0) / nz), i, j);
+    const P = SPOT_BY_ID.fP, cw = (x1 - x0) / nx, ch = (z1 - z0) / nz;
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      const x = x0 + (i + 0.5) * cw, z = z0 + (j + 0.5) * ch;
+      if (!s.join && s.area && Math.hypot(x - P.x, z - P.z) - Math.max(cw, ch) / 2 < P.area.r - 0.3) continue; // 광장이 안 깔렸으면 광장 가장자리에서 멈춘다
+      cell(x, z, i, j);
+    }
   }
 }
 
@@ -250,7 +260,7 @@ function decorParts(id, s) {
 }
 const shapes = new Map(); // 꾸밈 id (바닥은 '꾸밈 id:자리 id') → { geo, fx, glow } (한 번만 빚는다)
 function shapeOf(id, s) {
-  const key = DECOR_BY_ID[id]?.cat === 'pave' ? `${id}:${s.id ?? `${s.x},${s.z}`}` : id; // 바닥 모양은 자리 넓이마다 다르다
+  const key = DECOR_BY_ID[id]?.cat === 'pave' ? `${id}:${s.id ?? `${s.x},${s.z}`}:${s.join ?? ''}` : id; // 바닥 모양은 자리 넓이·이음마다 다르다
   if (!shapes.has(key)) {
     const { parts, fx, glow, movers } = decorParts(id, s);
     const merge = (list) => mergeGeometries(list.map((g) => (g.index ? g.toNonIndexed() : g)));
@@ -367,16 +377,19 @@ export function createDecorView(parent) {
     group,
     // 서버가 보낸 꾸밈 상태 ({ 자리 id: [꾸밈 id, 이름] }): 바뀐 자리만 다시 세운다
     update(decor = {}) {
+      const born = new Set(); // 다시 빚으려고 치운 바닥 (같은 종류)
       for (const [id, it] of items) {
-        if (decor[id]?.[0] === it.kind) continue;
+        if (decor[id]?.[0] === it.kind && paveJoin(id, decor) === it.join) continue; // 바닥은 이웃이 깔리면 이음새를 다시 빚는다
+        if (decor[id]?.[0] === it.kind) born.add(id);
         group.remove(it.g);
         it.fxg?.userData.dispose();
         items.delete(id);
       }
       for (const [id, [kind]] of Object.entries(decor)) {
         if (items.has(id) || !SPOT_BY_ID[id] || !DECOR_BY_ID[kind]) continue;
-        const it = { kind, ...makeDecor(kind, SPOT_BY_ID[id]), born: first ? -1 : 0 };
-        if (!first) it.g.scale.setScalar(0.01);
+        const join = paveJoin(id, decor), again = born.has(id); // 이음새만 바뀐 바닥은 뿅 없이 그대로 바꾼다
+        const it = { kind, join, ...makeDecor(kind, { ...SPOT_BY_ID[id], join }), born: first || again ? -1 : 0 };
+        if (it.born === 0) it.g.scale.setScalar(0.01);
         group.add(it.g);
         items.set(id, it);
       }
