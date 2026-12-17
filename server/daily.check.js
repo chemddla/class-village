@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { rollDaily, cleanDaily, dailyDay, DAILY_N, fitDaily } from '../shared/daily.js';
 import { setupDaily } from './daily.js';
-import { levelOf } from '../shared/world.js';
+import { levelOf, TUT_STEPS } from '../shared/world.js';
 
 // 도구가 없으면 도구 없이 하는 것만 (줍기·꽃·몬스터)
 const none = rollDaily(1, []);
@@ -17,13 +17,21 @@ assert.equal(cleanDaily({ d: 'x', q: [] }), null);
 // 방 흉내: 세고 · 다 하면 보상
 const handlers = {};
 const sent = [];
-const p = { xp: 0, own: '', c: 0, bl: 0, bag: new Map(), sk: '', job: '', qk: 0, pk: 0 };
+const p = { xp: 0, own: '', c: 0, bl: 0, bag: new Map(), sk: '', job: '', qk: 0, pk: 0, tut: 0 };
 const who = { dq: rollDaily(1, [], Math.random, dailyDay()) };
 const client = { sessionId: 's', send: (t, m) => sent.push([t, m]) };
 const room = { who: new Map([['s', who]]), state: { players: new Map([['s', p]]) }, clients: [client], onMessage: (t, f) => { handlers[t] = f; } };
 setupDaily(room);
 const i = who.dq.q.findIndex((q) => q.k === 'mon');
 const q = who.dq.q[i];
+// 튜토리얼을 마치기 전에는 세지도 보내지도 않는다
+room.daily('s', 'mon', 1, ['haak', 5]);
+handlers.daily(client);
+assert.equal(q.h, 0, '튜토리얼 전에는 안 셈');
+assert.equal(sent.length, 0, '튜토리얼 전에는 안 보냄');
+p.tut = TUT_STEPS;
+handlers.daily(client);
+assert.equal(sent.at(-1)?.[0], 'daily', '튜토리얼을 마치면 보냄');
 room.daily('s', 'mon', 1, ['haak', 0]);
 handlers.dailyClaim(client, i);
 assert.equal(q.ok, 0, '덜 하면 못 받음');
@@ -98,7 +106,7 @@ assert.ok(levelOf(p.xp).lv >= 1);
   assert.ok(!fitDaily(dq, 20, 4));
   assert.equal(cleanDaily(dq).q[0].p, 4, '맞춘 장 수도 저장');
   // 서버: 던전 보스 · 필드보스를 센다 · 팝업을 본 것을 기억한다
-  const p3 = { xp: 50 * 40 * 39, own: '', c: 0, bl: 0, bag: new Map(), sk: '', job: '', qk: 0, pk: 0, mq: MAIN_STEPS.length };
+  const p3 = { xp: 50 * 40 * 39, own: '', c: 0, bl: 0, bag: new Map(), sk: '', job: '', qk: 0, pk: 0, mq: MAIN_STEPS.length, tut: TUT_STEPS };
   const who3 = { dq: { d: dailyDay(), q: [{ ...xpOf(40, 13, 'dg') }, { ...xpOf(40, 13, 'boss') }, { ...xpOf(40, 13, 'mon') }] } };
   room.who.set('t', who3);
   room.state.players.set('t', p3);

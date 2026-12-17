@@ -3,7 +3,7 @@
 //   학생 → 서버  daily: 오늘 퀘스트 달라 · dailyClaim: 다 한 퀘스트 번호 (보상 받기) · dailySeen: 오늘의 퀘스트 팝업을 봤다
 //   서버 → 학생  daily: dq (한 만큼이 바뀔 때마다) · dailyGot: [번호, xp, C, 재료 id, 개수] · dailyNo: 못 받은 까닭
 import { rollDaily, dailyDay, fitDaily } from '../shared/daily.js';
-import { levelOf, monsterStats, MONSTERS, mainChDone } from '../shared/world.js';
+import { levelOf, monsterStats, MONSTERS, mainChDone, TUT_STEPS } from '../shared/world.js';
 import { MONEY_MAX, ownList, bagRoom, fullText, itemName } from '../shared/shop.js';
 import { checkQuest } from './shop.js';
 
@@ -16,18 +16,21 @@ export function dailyOf(who, p) {
   return who.dq;
 }
 
+// 일일 퀘스트는 튜토리얼을 다 마친 캐릭터에게만 (그 전에는 세지도 보내지도 않는다)
+export const dailyOpen = (p) => (p?.tut ?? 0) >= TUT_STEPS;
+
 export function setupDaily(room) {
   const send = (sid) => {
     const who = room.who?.get(sid);
     const p = room.state.players.get(sid);
-    if (who && p) room.clients.find((c) => c.sessionId === sid)?.send('daily', dailyOf(who, p));
+    if (who && p && dailyOpen(p)) room.clients.find((c) => c.sessionId === sid)?.send('daily', dailyOf(who, p));
   };
   // 한 일을 센다 (index.js · bugs.js · dungeon.js 에서). mon 이면 arg = [몬스터 종류, 레벨, 몬스터 id]
   //   필드보스(id b0~b3: 철필통대장 · 숲 둘 · 늪)면 '필드보스 사냥'(boss)도 함께 센다 · 던전 보스를 쓰러뜨리면 dungeon.js 가 dg 를 센다
   room.daily = (sid, kind, n = 1, arg) => {
     const who = room.who?.get(sid);
     const p = room.state.players.get(sid);
-    if (!who || !p || !(n > 0)) return;
+    if (!who || !p || !(n > 0) || !dailyOpen(p)) return;
     let monLv = 0;
     if (kind === 'mon') {
       if (!Object.hasOwn(MONSTERS, arg?.[0])) return;
@@ -46,12 +49,12 @@ export function setupDaily(room) {
   room.onMessage('dailySeen', (client) => {
     const who = room.who?.get(client.sessionId);
     const p = room.state.players.get(client.sessionId);
-    if (who && p) dailyOf(who, p).s = 1;
+    if (who && p && dailyOpen(p)) dailyOf(who, p).s = 1;
   });
   room.onMessage('dailyClaim', (client, i) => {
     const who = room.who?.get(client.sessionId);
     const p = room.state.players.get(client.sessionId);
-    if (!who || !p) return;
+    if (!who || !p || !dailyOpen(p)) return;
     const q = dailyOf(who, p).q[Number(i)];
     if (!q || q.ok || q.h < q.n) return;
     if (bagRoom(p.bag, q.it, p.bl) < q.m) { client.send('dailyNo', fullText(p.bag, q.it, itemName(q.it))); return; }

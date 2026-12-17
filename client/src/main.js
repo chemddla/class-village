@@ -3479,8 +3479,12 @@ function renderTut() {
   const next = tutAdvance(Math.max(tutStep, tutSaved), c);
   if (next > tutStep && next > tutSaved) room?.send('tut', next);
   if (next > tutStep && tutStep >= tutSaved && next < TUT.length) toast(`잘했어요! 경험치 +${tutXp(tutStep, next)} · 다음 튜토리얼: ${TUT[next].title}`);
-  if (next >= TUT.length && tutStep < TUT.length && tutStep >= tutSaved) toast(`튜토리얼을 모두 마쳤어요! 경험치 +${tutXp(tutStep, next)} · 이제 메인 퀘스트를 따라가 봐요!`);
+  if (next >= TUT.length && tutStep < TUT.length && tutStep >= tutSaved) {
+    toast(`튜토리얼을 모두 마쳤어요! 경험치 +${tutXp(tutStep, next)} · 이제 메인 퀘스트를 따라가 봐요!`);
+    dailyPopNext = true; room?.send('daily'); // 튜토리얼을 마치면 일일 퀘스트가 열린다: 받아서 바로 팝업 (서버는 'tut' 를 먼저 처리해 문을 연다)
+  }
   tutStep = next;
+  syncDailyBtn();
   if (tutStep >= TUT.length) { // 메인 퀘스트 (튜토리얼을 마친 뒤에만)
     const was = Math.max(mqStep, mqSaved);
     const mq = mainAdvance(was, c);
@@ -3928,6 +3932,14 @@ function showDailyPop() {
 }
 // 일일 퀘스트 창: 퀘스트 창(J)과 따로, 오른쪽 일일 단추로 연다 (2026-12-14). 단추의 숫자 = 아직 보상을 안 받은 퀘스트 수 (다 받으면 숫자가 없다)
 const dailyPanel = $id('daily-panel');
+// 일일 퀘스트는 튜토리얼을 마친 캐릭터에게만: 그 전에는 메뉴 단추·창·팝업을 모두 숨긴다 (서버도 보내지 않는다, server/daily.js dailyOpen)
+let dailyPopNext = false; // 튜토리얼을 막 마쳤다: 다음에 오는 일일 퀘스트는 팝업으로 보여 준다
+const dailyOpen = () => tutSaved >= 0 && tutStep >= TUT.length;
+function syncDailyBtn() {
+  const open = dailyOpen();
+  $id('daily-btn').classList.toggle('hidden', !open);
+  if (!open) { dailyPanel.classList.add('hidden'); dailyPop.classList.add('hidden'); }
+}
 function toggleDailyPanel() {
   dailyPanel.classList.toggle('hidden');
   if (!dailyPanel.classList.contains('hidden')) room?.send('daily'); // 날이 바뀌었으면 새 퀘스트
@@ -6990,7 +7002,8 @@ function attach(r) {
     }
     myDaily = dq;
     renderDaily();
-    if (!dq.s) { dq.s = 1; showDailyPop(); r.send('dailySeen'); } // 그날 처음 들어옴: 오늘의 퀘스트 팝업
+    if (!dailyOpen()) return; // 튜토리얼 전 (서버가 막지만 혹시 와도 보여 주지 않는다)
+    if (!dq.s || dailyPopNext) { dailyPopNext = false; dq.s = 1; showDailyPop(); r.send('dailySeen'); } // 그날 처음 들어옴 · 튜토리얼을 막 마침: 오늘의 퀘스트 팝업
   });
   r.send('daily');
   r.onMessage('dailyGot', ([i, xp, c, it, m]) => { toast(`일일 퀘스트 보상: 경험치 +${xp} · ${fmtC(c)} · ${itemName(it)} ${m}개`); FX.burst('star', 24, me.x, 0.6, me.z, { spread: Math.PI, power: 1.5 }); });
