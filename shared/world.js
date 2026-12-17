@@ -721,7 +721,7 @@ export const JOB2 = {
     trait: '몰아치기', traitDesc: '같은 몬스터를 쉬지 않고 때릴수록 세져요 (최대 +30%) · 치명타 +5%p',
     // 2차 무기: tool 손에 드는 번호 이름(TOOLS) · mult 한 대 배수 · atk 더해 주는 공격력 · dura 내구도 · crit 2차 무기를 들면 치명타 확률 더하기
     // 기본 공격은 목검 1타를 오른손 → 왼손(좌우로 뒤집어) → 두 칼을 X자로 (TWIN1 → TWIN2 → TWIN3 → TWIN1 …), 목검보다 조금 빠르게
-    tool: 'twinSword', toolName: '나무 쌍검', mult: 0.8, atk: 18, dura: 1000, crit: 0.05, traitReady: true, // traitReady: 특성이 실제로 붙음 (내 정보 창에 '아직 준비 중'을 떼고 보임)
+    tool: 'twinSword', toolName: '나무 쌍검', mult: 0.8, atk: 18, dura: 5000, crit: 0.05, traitReady: true, // traitReady: 특성이 실제로 붙음 (내 정보 창에 '아직 준비 중'을 떼고 보임)
     // 몰아치기 (DUAL_RUSH): 같은 몬스터를 gap 초 안에 이어 맞힐 때마다 step 씩, max 까지 (10번째부터 최대)
     rush: { step: 0.03, max: 0.3, gap: 1.5 },
     steps: [
@@ -736,7 +736,7 @@ export const JOB2 = {
   //   스킬 세기는 목검과 같은 기준이다: 대검 한 대 배수(mult 2.1)는 기본 공격에만 붙는다 (client/src/great.js)
   //   ready: 특성이 실제로 돌아간다 (내 정보 창에 '아직 준비 중' 을 떼는 표시)
   great: { base: 'warrior', name: '대검사', icon: '🗡️', weapon: '나무 대검', kind: '대검', hold: '두손 대검', look: '한 방이 묵직한 사람. 느리지만 넓고 세게',
-    tool: 'greatSword', mult: 2.1, atk: 18, dura: 1000, pierce: 0.3, flinch: 0.3, move: 0.95, ready: true,
+    tool: 'greatSword', mult: 2.1, atk: 18, dura: 5000, pierce: 0.3, flinch: 0.3, move: 0.95, ready: true,
     trait: '묵직한 날', traitDesc: '방어력을 30% 뚫고, 맞은 몬스터가 움찔해요 · 대신 조금 느리게 걸어요',
     steps: [
       { by: 'multi', n: 20, min: 3, xp: 1500, what: '한 번에 여럿: 한 번 휘둘러 숲·늪 몬스터 셋 이상 맞히기 20번', tip: '몬스터가 모인 곳에서 휘둘러요' },
@@ -748,7 +748,7 @@ export const JOB2 = {
   //   far 먼 과녁: 쏜 자리에서 from m 보다 멀리 맞히면 1m 마다 per 씩, max 까지 피해가 세진다 (farMult)
   //   한 대 1.5배 · 1.3배 오래 당김 → 시간당 피해는 활의 1.05배쯤 + 먼 과녁
   long: { base: 'archer', name: '궁사', icon: '🏹', weapon: '나무 장궁', kind: '장궁', hold: '커다란 장궁', look: '멀리서 한 발. 느리지만 멀리, 세게',
-    tool: 'longBow', toolName: '나무 장궁', mult: 1.5, atk: 18, dura: 1000, ready: true,
+    tool: 'longBow', toolName: '나무 장궁', mult: 1.5, atk: 18, dura: 5000, ready: true,
     range: 30, speed: 32, draw: 1.3, far: { from: 10, per: 0.02, max: 0.2 },
     trait: '먼 과녁', traitDesc: '멀리서 맞힐수록 세져요 (10m부터, 최대 +20%)',
     steps: [
@@ -759,7 +759,7 @@ export const JOB2 = {
   // 석궁수 (docs/2차_전직_궁수_설계.md 2-2): 당기기 없이 누르고 있으면 rate 초마다 한 발 · 탄창 mag 발을 다 쓰면 reload 초 장전
   //   range·speed 는 bowSpec (짧고 빠르게) · 단단한 볼트: 몬스터 방어력의 defIgnore 만큼 무시 · 맞으면 push 배 더 밀림. 화살 대신 볼트(BOLTS)를 쓴다
   cross: { base: 'archer', name: '석궁수', icon: '🎯', weapon: '나무 석궁', kind: '석궁', hold: '두 손 석궁', look: '가까이서 쉴 새 없이. 사거리는 짧고 빠르게',
-    tool: 'crossbow', toolName: '나무 석궁', mult: 0.7, atk: 18, dura: 1000, ready: true,
+    tool: 'crossbow', toolName: '나무 석궁', mult: 0.7, atk: 18, dura: 5000, ready: true,
     range: 13, speed: 34, fall: 1, rate: 0.35, mag: 6, reload: 1, defIgnore: 0.25, push: 1.5,
     trait: '단단한 볼트', traitDesc: '볼트가 방어력을 25% 뚫고, 몬스터를 더 멀리 밀어내요',
     steps: [
@@ -772,7 +772,7 @@ export const JOB2 = {
   //   패시브 불꽃 마력 (anyWeapon: 무기 상관없이 늘): 기본 공격(마법 볼)이 불 속성(el) · 불 속성 공격력(elemAtk) +30% ·
   //   불 속성 공격을 맞히면 화상(STATUS.burn)을 건다 — 확률·시간은 불 속성 공격력이 높을수록, 몬스터 화염 내성(fireRes)이 높을수록 (burnRoll)
   flame: { base: 'mage', name: '화염술사', icon: '🔥', weapon: '나무 스태프', kind: '스태프', hold: '긴 스태프', look: '넓게 태우는 사람. 몰려 있는 무리를 한꺼번에',
-    tool: 'flameStaff', toolName: '나무 스태프', mult: 1.6, atk: 18, dura: 1000,
+    tool: 'flameStaff', toolName: '나무 스태프', mult: 1.6, atk: 18, dura: 5000,
     el: 'fire', elemAtk: { fire: 0.3 }, burn: true, anyWeapon: true, ready: true, traitReady: true,
     trait: '불꽃 마력', traitDesc: '기본 공격이 불이 되고 불 공격 +30% · 맞히면 가끔 화상을 걸어요',
     steps: [
@@ -785,7 +785,7 @@ export const JOB2 = {
   //   얼음 속성 공격을 맞히면 빙결(STATUS.freeze)을 건다 — 확률·시간은 얼음 속성 공격력이 높을수록, 몬스터 빙결 내성(iceRes)이 높을수록 (freezeRoll)
   //   기본 공격 동작은 지팡이 마법 볼을 오른손으로 그대로 (서리 폭풍은 다음에)
   frost: { base: 'mage', name: '빙결술사', icon: '❄️', weapon: '나무 마법책', kind: '마법책', hold: '왼손에 펼친 책', look: '얼려서 묶어 두는 사람. 느리게 하고 꽁꽁 얼린다',
-    tool: 'frostBook', toolName: '나무 마법책', mult: 1.6, atk: 18, dura: 1000,
+    tool: 'frostBook', toolName: '나무 마법책', mult: 1.6, atk: 18, dura: 5000,
     el: 'ice', elemAtk: { ice: 0.3 }, freeze: true, anyWeapon: true, ready: true, traitReady: true,
     trait: '서리 마력', traitDesc: '기본 공격이 얼음 조각이 되고 얼음 공격 +30% · 맞히면 가끔 몬스터를 얼려요',
     steps: [
@@ -801,7 +801,7 @@ export const JOB2 = {
   //   swing 단도로 단검 베기를 하는 빠르기 · 특성 질풍: move 걷는 빠르기 · aspd 베는 빠르기 (단도를 들었을 때)
   //   haste 가속: 몬스터를 맞힐 때마다 베는 빠르기가 step 씩, max 까지 오르고 gap 초 동안 못 맞히면 풀린다
   rogue: { base: 'thief', name: '로그', icon: '🌪️', weapon: '나무 단도', kind: '단도', hold: '한손 단도', look: '누구보다 빠르게 달리고, 쉴 새 없이 베는 사람',
-    tool: 'windDagger', toolName: '나무 단도', mult: 0.7, atk: 18, dura: 1000, ready: true, traitReady: true,
+    tool: 'windDagger', toolName: '나무 단도', mult: 0.7, atk: 18, dura: 5000, ready: true, traitReady: true,
     swing: 1.3, move: 1.15, aspd: 1.15, haste: { step: 0.02, max: 0.2, gap: 2 },
     // 단도 5~8타 (기본 공격 4타에서 이어짐): power 한 번 맞힐 때 세기 배수 · hits 맞히는 횟수
     // wide 강타처럼 앞쪽 넓게 · dash 질풍베기처럼 앞으로 내달리는 거리(m) · width 지나온 길에서 맞는 좌우 폭(m)
@@ -816,7 +816,7 @@ export const JOB2 = {
   //   range 표창이 날아가는 거리(m) · speed 빠르기(m/초) · throws 기본 공격 1~3타 (모두 표창을 쥔 오른손으로 한 장씩): power 세기 배수 · speed 날아가는 빠르기 배수
   //   특성 그림자: 표창을 들면 회피치 avoidMul 배 · 이동 속도 move 배
   ninja: { base: 'thief', name: '닌자', icon: '🥷', weapon: '나무 표창', kind: '표창', hold: '손에 쥔 표창', look: '날쌔게 뛰어다니며 멀리서 표창을 던지는 사람. 잘 피하는 대신 몸은 약함',
-    tool: 'shuriken', toolName: '나무 표창', mult: 0.8, atk: 18, dura: 1000, ready: true, traitReady: true,
+    tool: 'shuriken', toolName: '나무 표창', mult: 0.8, atk: 18, dura: 5000, ready: true, traitReady: true,
     range: 11, speed: 22, avoidMul: 1.2, move: 1.15,
     // 대시 공격 (달리다 공격): 허리 단도로 dash m 를 내달리며 지나온 길 폭 width m 의 몬스터를 power 배로 한 번 벤다 (몬스터를 뚫고 지나간다)
     dash: { power: 1.6, hits: 1, dash: 4, width: 0.8 },
@@ -833,7 +833,7 @@ export const JOB2 = {
   // 어쌔신 (도적 2차, docs/2차_전직_도적_설계.md · 설계 중): 나무 나이프를 사시미칼처럼 바로 쥐고 쑤시듯 찌른다
   //   지금은 무기와 기본 공격 3타만. 특성·스킬·전직 단계는 아직 정하지 않아 단계는 임시 (로그와 같은 틀)
   assassin: { base: 'thief', name: '어쌔신', icon: '🔪', weapon: '나무 나이프', kind: '나이프', hold: '바로 쥔 나이프', look: '조용히 다가가 칼끝으로 깊숙이 찌르는 사람',
-    tool: 'woodKnife', toolName: '나무 나이프', mult: 0.8, atk: 18, dura: 1000, ready: true, traitReady: true,
+    tool: 'woodKnife', toolName: '나무 나이프', mult: 0.8, atk: 18, dura: 5000, ready: true, traitReady: true,
     // 특성 급소 (나이프를 들었을 때): crit 치명타 확률 더하기 · critDmg 치명타 피해 배수 더하기 · back 몬스터 등 뒤에서 찌르면 피해 배수 (backArc: 몬스터 정면에서 이 각(도) 넘게 뒤면 등 뒤)
     //   치명타가 나면 출혈(STATUS.bleed)을 건다
     crit: 0.15, critDmg: 0.3, back: 1.3, backArc: 110,
@@ -848,7 +848,7 @@ export const JOB2 = {
       { by: 'make', n: 1, what: '작업대에서 나무 나이프 만들기' },
     ] },
   storm: { base: 'mage', name: '전격술사', icon: '⚡', weapon: '나무 팔찌', kind: '팔찌', hold: '두 손목에 찬 팔찌', look: '쉴 새 없이 지지는 사람. 여러 번 맞히고 저리게',
-    tool: 'stormBand', toolName: '나무 팔찌', mult: 1.6, atk: 18, dura: 1000,
+    tool: 'stormBand', toolName: '나무 팔찌', mult: 1.6, atk: 18, dura: 5000,
     el: 'electric', elemAtk: { electric: 0.3 }, shock: true, anyWeapon: true, ready: true, traitReady: true,
     trait: '전류', traitDesc: '기본 공격이 번개가 되어 여러 번 맞혀요 · 전기 공격 +30% · 맞히면 가끔 감전 (감전되면 전기에 더 아파요)',
     steps: [
@@ -859,7 +859,7 @@ export const JOB2 = {
   // 사냥꾼 (docs/2차_전직_사냥꾼_설계.md): 사냥 활은 나무 활 그대로(사거리·빠르기) · 한 대 0.95배 · 사냥개가 내 화살이 마지막으로 맞힌 몬스터(표적)를 따로 문다
   //   dog: bite 내 공격력 몇 배로 · every 몇 초마다 · reach 물 수 있는 거리(m) · chase 표적이 나와 이만큼 넘게 멀어지면 그만 · leash 나와 이만큼 넘게 떨어지면 돌아옴 · warp 이만큼 넘으면 내 곁으로 순간 이동 · sitAfter 내가 서 있으면 몇 초 뒤 앉음
   hunt: { base: 'archer', name: '사냥꾼', icon: '🐕', weapon: '나무 사냥활', kind: '사냥활', hold: '사냥활과 허리 키트', look: '도구와 개로 사냥감을 몰아 잡는 사람',
-    tool: 'huntBow', toolName: '나무 사냥활', mult: 0.95, atk: 18, dura: 1000, ready: true, traitReady: true,
+    tool: 'huntBow', toolName: '나무 사냥활', mult: 0.95, atk: 18, dura: 5000, ready: true, traitReady: true,
     dog: { bite: 0.35, every: 1, reach: 0.9, chase: 12, leash: 10, warp: 20, sitAfter: 3, walk: 2.6, run: 6.5 },
     trait: '사냥개', traitDesc: '켜 두고 사냥활을 들면 사냥개가 따라다녀요 · 내 화살이 마지막으로 맞힌 몬스터를 물어요',
     steps: [
@@ -2141,7 +2141,7 @@ for (const j of Object.values(JOB2)) {
   if (!j.tool) continue;
   WEAPON_STAT[j.tool] ??= JOBS[j.base].main;
   WEAPON_MULT[j.tool] ??= j.mult ?? 1;
-  TOOL_DURABILITY[j.tool] ??= j.dura ?? 1000;
+  TOOL_DURABILITY[j.tool] ??= j.dura ?? 5000;
 }
 // ── 돌 도구·돌 무기: 나무 것보다 한 단계 좋은 것 (작업대에서 만든다) ──
 // 손에 드는 번호(TOOLS)는 나무 것과 같고, 학생마다 '돌로 바꾼 종류'를 Player.up 에 쉼표로 적는다 ('axe,woodSword').
@@ -2153,10 +2153,10 @@ export const STONE_UP = { // 돌 도구 내구도 2026-12-17 100 → 800 (나무
   shovel: { name: '돌 삽', lv: 10, dura: 800 },
   // 돌 무기 (2026-12-15 Lv15 +9 → Lv20 +12 · 내구도 600 → 800: 나무 직업 무기 500·600 보다 튼튼하게): 레벨 공격력에 더하는 몫이 2차 무기(Lv30 +18)와 같은 27% 쯤
   // 이름은 곰 무기 (곰 방어구와 맞춤, 재료도 애기곰 털·발톱). 저장 키(Player.up)는 돌 도구와 같은 칸을 그대로 쓴다
-  woodSword: { dura: 800, name: '곰발톱 한손검', lv: 20, atk: 12 },
-  bow: { dura: 800, name: '곰발톱 활', lv: 20, atk: 12 },
-  staff: { dura: 800, name: '곰발톱 지팡이', lv: 20, atk: 12 },
-  dagger: { dura: 800, name: '곰발톱 단검', lv: 20, atk: 12 },
+  woodSword: { dura: 4000, name: '곰발톱 한손검', lv: 20, atk: 12 },
+  bow: { dura: 4000, name: '곰발톱 활', lv: 20, atk: 12 },
+  staff: { dura: 4000, name: '곰발톱 지팡이', lv: 20, atk: 12 },
+  dagger: { dura: 4000, name: '곰발톱 단검', lv: 20, atk: 12 },
 };
 // 무기가 더해 주는 공격력: 돌 > 나무(0). 스텟 공격력에 더한 뒤 무기 배수(WEAPON_MULT)를 곱한다
 // 2차 무기는 JOB2[…].atk (돌로 바꾸지 않는다)
