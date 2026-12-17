@@ -252,13 +252,6 @@ const armorStep = (tier, icon, set, tip, ack = `armorAck_${tier}`) => { // ack: 
 const CLUB_PRICE = RECIPES.find((r) => r.id === 'club').price;
 const eulOf = (name) => { const c = name.charCodeAt(name.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 ? '을' : '를'; }; // 받침 있으면 을, 없으면 를 (늑대 우두머리를)
 export const TUT = [
-  { icon: '⌨️', title: '기본 조작키 익히기', go: null, // 2026-12-17 맨 앞에 넣음 (shared/world.js TUT_VER 1)
-    text: '<b>← ↑ → ↓</b> 방향키로 걸어요. 두 번 톡톡 누르면 달려요.<br>'
-      + '<b>C</b> 점프 · <b>Space</b> 구르기 · <b>Z</b> 공격<br>'
-      + '<b>X</b> 흔들기·줍기·문 열기 · <b>Enter</b> 말하기<br>'
-      + '<b>I</b> 가방 · <b>J</b> 퀘스트 · <b>M</b> 큰 지도<br>'
-      + '키는 메뉴의 <b>키 설정</b>에서 바꿀 수 있어요. 다 읽었으면 <b>알았어요</b>를 눌러요.',
-    done: () => false, ack: 'keysAck' },
   { icon: '🌳', title: '나무 흔들기', go: 'tree',
     text: '먼저 나무 가까이 가 볼까요?<br>나무에 딱 붙어서 <b>X</b> 키를 누르면 나무가 흔들려요. 땅에 떨어진 <b>목재</b>도 <b>X</b>로 주워요.',
     done: (c) => hasItem(c.bag, (id) => WOOD_BY_ID[id]) || c.own.length > 0 },
