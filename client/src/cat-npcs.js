@@ -1583,9 +1583,12 @@ export function createCatNpcs(parent, env = {}) {
       const head = char.villager.rig.head;
       head.rotation.y -= cat.headAdd ?? 0;
       const seat = (char.anim === ANIM.SIT || char.anim === ANIM.SIT_DOWN) && seatAt(char.x, char.z);
-      char.ride = seat ? { y: seat.y, z: 0 } : null; // 의자에 걸터앉은 몸 (Character 가 body 를 ride 만큼 올린다)
+      // 의자에 걸터앉은 몸 (Character 가 body 를 ride 만큼 올린다) · 다리를 줄여 골반을 낮춘 만큼(shortenBody · 몸 배율을 곱한 실제 m) 더 올려야
+      // 엉덩이가 의자에 파묻히지 않는다 (보통 고양이 약 16cm · 먼치킨 약 29cm)
+      const { rig, root } = char.villager;
+      char.ride = seat ? { y: seat.y + (rig.pelvis.userData.shortDrop ?? 0) * root.scale.y, z: 0 } : null;
       char.update(step);
-      updateCatBody(char.villager.rig, char.time);
+      updateCatBody(char.villager.rig, char.time, !!seat);
       cat.headYaw = THREE.MathUtils.lerp(cat.headYaw ?? 0, headYaw, Math.min(1, step * 6));
       cat.headAdd = cat.headYaw;
       head.rotation.y += cat.headAdd;

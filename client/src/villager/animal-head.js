@@ -1384,11 +1384,17 @@ function bakeCatBody(rig, coatName) {
 }
 
 // 매 장면: 꼬리를 천천히 살랑살랑
-export function updateCatBody(rig, t) {
+// seated: 의자에 걸터앉았으면 꼬리를 의자 뒤 아래로 늘어뜨려 살랑 (뒤로 뻗으면 등받이·의자 판을 뚫는다). 앉고 일어날 때 서서히 바뀐다
+export function updateCatBody(rig, t, seated = false) {
   applyShort(rig);
   if (!rig.tail) return;
-  rig.tail.rotation.z = 0.22 * Math.sin(t * 1.7);
-  rig.tail.rotation.x = 0.08 * Math.sin(t * 1.7 + 1.2);
+  const dt = Math.min(0.25, Math.max(0, t - (rig.tailT ?? t)));
+  rig.tailT = t;
+  rig.tailSit = THREE.MathUtils.lerp(rig.tailSit ?? 0, seated ? 1 : 0, Math.min(1, dt * 5));
+  const k = rig.tailSit;
+  rig.tail.rotation.z = THREE.MathUtils.lerp(0.22 * Math.sin(t * 1.7), 0.18 * Math.sin(t * 1.2), k);
+  rig.tail.rotation.x = THREE.MathUtils.lerp(0.08 * Math.sin(t * 1.7 + 1.2), -1.2 + 0.06 * Math.sin(t * 1.2 + 1.2), k);
+  rig.tail.rotation.y = 0.2 * k;
 }
 
 // 몸통·팔·다리를 짧게: 몸을 새로 만들지 않고 관절 크기만 세로로 줄인다 (손·발·머리는 원래 모양 그대로 되돌림)
@@ -1482,6 +1488,7 @@ export function shortenBody(rig, { torso = 0.8, arm = 0.75, leg = 0.7 } = {}) {
   const drop = (0.1 + 0.1) * (1 - leg) + FOOT_DEPTH * (1 - FOOT_H);
   rig.pelvis.userData.rest.y -= drop;
   rig.pelvis.position.y -= drop;
+  rig.pelvis.userData.shortDrop = (rig.pelvis.userData.shortDrop ?? 0) + drop; // 걸터앉을 때 이만큼 몸을 올려야 엉덩이가 자리 윗면에 닿는다 (cat-npcs.js)
 }
 // 동작이 이번 장면에 크기를 새로 정했으면 그 값을, 아니면 지난번 동작 값을 기준으로 배율을 곱한다 (곱한 값이 쌓이지 않게)
 export function applyShort(rig) {
