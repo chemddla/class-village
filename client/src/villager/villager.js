@@ -2699,7 +2699,7 @@ function* buildBody(root, o, live, detail) {
   if (o.glasses) buildGlasses(head, o);
   if (!hat && HAIR_ACCS[o.hairAcc] && !(o.crown && HAIR_ACCS[o.hairAcc].band)) buildHairAcc(head, o, head.getObjectByName('헤어')); // 머리 소품: 모자를 쓰면 안 보인다 (머리띠는 화관과 겹쳐 화관만)
   if (o.backpack) buildBackpack(torso, o.bagColor ?? '#f0a848');
-  P.tail = TAILS[o.tail] ? buildTail(hips, o.tail) : null;
+  P.tailAcc = TAILS[o.tail] ? buildTail(hips, o.tail) : null; // tailAcc: 고양이 주민 꼬리(animal-head.js rig.tail)와 이름이 겹치지 않게
   P.umbrella = UMBRELLAS[o.umbrella] ? buildUmbrella(root, o) : null; // 우산: 평소엔 숨기고, 비·눈이 오는 바깥에서만 편다 (update)
   P.eyes = head.getObjectByName('눈');
   P.colliders.push({ joint: head, ell: HEAD_COLLIDER });
@@ -4068,12 +4068,12 @@ export function createVillager(options = {}, { texScale = 1, hairSegs = 720, seg
     resolveArmCollision(rig, dt); // 팔이 몸·옷 속으로 들어가지 않게 (장비 IK까지 끝난 뒤)
     straightenWrists(rig); // 팔꿈치가 옮겨진 뒤에도 손목은 아래팔과 한 줄로
     if (rig.umbrella) placeUmbrella(rig, umbOn && UMB_ACTS.has(player.action));
-    if (rig.tail) { // 꼬리 살랑: 서 있으면 느리게, 걸으면 발걸음처럼 크게
+    if (rig.tailAcc) { // 꼬리 살랑: 서 있으면 느리게, 걸으면 발걸음처럼 크게
       const go = player.action === 'run' ? 1 : player.action === 'walk' || player.action === 'crouchWalk' ? 0.7 : 0;
       rig.tailAmp = (rig.tailAmp ?? 0) + (go - (rig.tailAmp ?? 0)) * Math.min(1, dt * 4);
       rig.tailPh = (rig.tailPh ?? 0) + dt * (2.2 + 7 * rig.tailAmp); // 서 있으면 느긋하게, 걸으면 발걸음 빠르기로
-      rig.tail.rotation.y = Math.sin(rig.tailPh) * (0.08 + 0.1 * rig.tailAmp); // 뿌리째 조금
-      rig.tail.userData.wave(rig.tailPh, 0.035 + 0.05 * rig.tailAmp, 0.006 + 0.016 * rig.tailAmp); // 나머지는 물결로 휜다
+      rig.tailAcc.rotation.y = Math.sin(rig.tailPh) * (0.08 + 0.1 * rig.tailAmp); // 뿌리째 조금
+      rig.tailAcc.userData.wave(rig.tailPh, 0.035 + 0.05 * rig.tailAmp, 0.006 + 0.016 * rig.tailAmp); // 나머지는 물결로 휜다
     }
     rig.armPrev = [rig.shoulderR, rig.elbowR, rig.handR].map((o) => o.quaternion.clone()); // 이 장면의 최종 오른팔 자세 (팔 붙잡기의 기준)
     for (const s of ['R', 'L']) (rig.armDir ??= {})[s] = new THREE.Vector3(0, -1, 0).applyQuaternion(rig[`shoulder${s}`].quaternion); // 다음 장의 어깨 위치에 쓴다
