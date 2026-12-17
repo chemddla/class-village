@@ -125,7 +125,7 @@ export function setupRaid(room) {
       boss.act = null;
       tellIn('raidKill', S.killer);
       send();
-      for (const id of players.keys()) reward(id); // 반 전원 (레이드 밖·접속 안 한 학생은 들어올 때 reward)
+      for (const id of players.keys()) reward(id); // 이번 주에 들어간 학생 모두 (레이드 밖·접속 안 한 학생은 들어올 때 reward)
     }
     save();
     return true;
@@ -213,11 +213,11 @@ export function setupRaid(room) {
   }, TICK);
 
   // 시험 명령 /raid (테스트 서버): 오늘 들어간 기록을 지워 다시 들어가게
-  // 보상: 이번 주 보스를 쓰러뜨렸으면 그 보스의 옷(티라노 꼬리)을 옷장에 (이미 있으면 그만) · 쓰러뜨린 순간 접속한 학생 + 그 주에 나중에 들어온 학생
+  // 보상: 이번 주 보스를 쓰러뜨렸으면 그 보스의 옷(티라노 꼬리)을 우편으로 (이미 있으면 그만) · 이번 주 레이드에 들어간 학생만 (2026-12-17 선생님: 참여 인원만) · 쓰러뜨린 순간 접속했거나 그 주에 나중에 들어올 때
   function reward(sid, client = null) { // client: 막 들어온 학생 (아직 room.clients 에 없을 수 있다)
     week();
     const p = players.get(sid), bs = B();
-    if (!S.killedAt || !p) return false;
+    if (!S.killedAt || !p || !S.entered[idOf(sid)]) return false;
     // 기여도(이번 주 준 피해) topN 위 안이면 top 옷(노란 꼬리)도
     const top = Object.entries(S.contrib).sort((a, b) => b[1].dmg - a[1].dmg).slice(0, bs.topN ?? 0).map(([id]) => id);
     const want = [bs.reward, top.includes(idOf(sid)) ? bs.top : null, top[0] === idOf(sid) ? bs.best : null].filter((id) => CLOTH_BY_ID[id]); // 1등은 best(검정 꼬리)도
@@ -227,7 +227,7 @@ export function setupRaid(room) {
     const top5 = got.includes(bs.top);
     room.sendMail(sid, {
       from: '레이드', title: `${bs.by ? `${bs.by}의 ` : ''}${bs.name} 레이드 보상`,
-      text: `반 친구들과 함께 ${bs.name}를 쓰러뜨렸어요!${got.includes(bs.best) ? ' 기여도 1등! 검정 꼬리도 함께 보내요.' : ''}${top5 ? ` 기여도 ${bs.topN}위 안에 들어 노란 꼬리도 함께 보내요.` : ''} 받기를 누르면 옷장에 들어가요.`,
+      text: `레이드에 함께해서 ${bs.name}를 쓰러뜨렸어요!${got.includes(bs.best) ? ' 기여도 1등! 검정 꼬리도 함께 보내요.' : ''}${top5 ? ` 기여도 ${bs.topN}위 안에 들어 노란 꼬리도 함께 보내요.` : ''} 받기를 누르면 옷장에 들어가요.`,
       items: got.map((id) => ['cl', id, 1]),
     }, client);
     (client ?? clientOf(sid))?.send('raidReward', got);

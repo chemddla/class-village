@@ -178,14 +178,16 @@ add('umbr1', 'umbrella', '하얀 곰돌이 우산', 350, umb('bear', '#f4efe6', 
 add('bp0', 'backpack', '책가방', 200, { backpack: true });
 add('cr0', 'crown', '반짝 왕관', 800, { crown: true });
 // 눈사람 굿즈 옷 (shared/snow.js): 가게에서 팔지 않고 눈사람을 만들면 받는다. 가슴에 눈사람 그림 (print)
-const gift = (id, slot, name, look) => list.push({ id, slot, name, price: 0, look, gift: true });
+const gift = (id, slot, name, look, more = {}) => list.push({ id, slot, name, price: 0, look, gift: true, ...more });
 gift('snowtee', 'top', '눈사람 티', { outfit: 'tee', top: C['하늘색'], print: 'snowman' });
 gift('snowhood', 'top', '눈사람 후드티', { outfit: 'hoodie', top: C['남색'], accent: C['하얀'], print: 'snowman' });
 gift('snowst', 'top', '눈사람 오버핏 반팔', { outfit: 'street', top: C['빨간'], accent: C['하얀'], print: 'snowman' });
 // 레이드 보상 (server/raid.js): 이번 주 보스를 쓰러뜨리면 반 전원이 받는다
-gift('trextail', 'tail', '손영민의 티라노 꼬리', { tail: 'trex' });
-gift('trextailgold', 'tail', '손영민의 노란 티라노 꼬리', { tail: 'trexGold' }); // 기여도 5위까지
-gift('trextailblack', 'tail', '손영민의 검정 티라노 꼬리', { tail: 'trexBlack' }); // 기여도 1등
+// group: 옷장에서 한 줄로 묶고 색을 고른다 (가진 색만 열린다) · color: [색 이름, 고르는 단추 색]
+const TREX = '손영민의 티라노 꼬리';
+gift('trextail', 'tail', TREX, { tail: 'trex' }, { group: TREX, color: ['초록', '#6cbd3a'] }); // 레이드에 들어간 학생
+gift('trextailgold', 'tail', '손영민의 노란 티라노 꼬리', { tail: 'trexGold' }, { group: TREX, color: ['노랑', '#f5c93e'] }); // 기여도 5위까지
+gift('trextailblack', 'tail', '손영민의 검정 티라노 꼬리', { tail: 'trexBlack' }, { group: TREX, color: ['검정', '#33313b'] }); // 기여도 1등
 
 export const CLOTHES = list;
 export const CLOTH_BY_ID = Object.fromEntries(list.map((c) => [c.id, c]));

@@ -113,8 +113,8 @@ players.get('b').cl = 'trextail';
 assert.ok(raid.reward('b'));
 assert.deepEqual(got('b', 'raidReward').at(-1)[2], ['trextailgold', 'trextailblack']);
 const c = join('c', 'n:다');
-assert.ok(raid.reward('c'));
-assert.deepEqual(mailItems('c'), ['trextail'], '나중에 들어온 학생 (5위 밖이라 초록 꼬리만)');
+assert.ok(!raid.reward('c'), '이번 주 레이드에 안 들어간 학생은 꼬리 없음 (참여 인원만)');
+assert.deepEqual(mailItems('c'), []);
 assert.ok(!raid.enter(c, players.get('c')));
 players.get('c').x = toCm(0); // 못 들어갔으니 들판에
 assert.match(got('c', 'dgMsg').at(-1)[2], /쓰러졌어요/);

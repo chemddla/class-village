@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CLOTHES_ROOM, MANNEQUINS, WALL_SHOWS, FITTING, ACC_SHOP } from '../../shared/house.js';
-import { CLOTH_BY_ID, SLOTS, wearLook, wornId, wearingOrig, ORIG, ACC_ITEMS } from '../../shared/clothes.js';
+import { CLOTHES, CLOTH_BY_ID, SLOTS, wearLook, wornId, wearingOrig, ORIG, ACC_ITEMS } from '../../shared/clothes.js';
 import { paint, vertexColorToon, addOutline } from './materials.js';
 import { Character } from './character.js';
 import { makeLabel } from './label.js';
@@ -507,7 +507,19 @@ export function renderWardrobe(el, { own, look, send, orig = {} }) {
     h += `<p class="cloth-slot">${ICON[slot]} ${s.name}${worn ? ` <button type="button" data-off="${slot}">벗기</button>` : ''}</p>`;
     // 원래 옷: 처음 사서 입을 때 입고 있던 옷
     if (orig[slot]) h += `<div class="cloth-row"><span>${ICON[slot]} <b>원래 입던 ${s.name}</b></span><span class="btns">${origOn ? '<button type="button" disabled>입는 중</button>' : `<button type="button" data-orig="${slot}">입기</button>`}</span></div>`;
-    for (const id of mine) h += row(CLOTH_BY_ID[id], worn === id ? '<button type="button" disabled>입는 중</button>' : `<button type="button" data-wear="${id}">입기</button>`);
+    const groups = new Set();
+    for (const id of mine) {
+      const c = CLOTH_BY_ID[id];
+      if (!c.group) { h += row(c, worn === id ? '<button type="button" disabled>입는 중</button>' : `<button type="button" data-wear="${id}">입기</button>`); continue; }
+      if (groups.has(c.group)) continue;
+      // 색이 여러 가지인 옷 (티라노 꼬리): 한 줄에 색 단추 · 얻은 색만 열린다
+      groups.add(c.group);
+      const all = CLOTHES.filter((x) => x.group === c.group), on = all.find((x) => x.id === worn);
+      h += `<div class="cloth-row cloth-group"><span>${ICON[slot]} <b>${esc(c.group)}</b>${on ? ` <small>${esc(on.color[0])} 입는 중</small>` : ''}</span><span class="btns">${all.map((x) => {
+        const have = own.includes(x.id);
+        return `<button type="button" class="cloth-color${x.id === worn ? ' on' : ''}" ${have ? `data-wear="${x.id}"` : 'disabled'} title="${have ? `${esc(x.color[0])} 꼬리 입기` : `${esc(x.color[0])}: 아직 얻지 못했어요`}" aria-label="${esc(x.color[0])}${have ? '' : ' (잠김)'}"><i style="background:${esc(x.color[1])}"></i>${have ? '' : '<b>🔒</b>'}</button>`;
+      }).join('')}</span></div>`;
+    }
   }
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-wear]')) b.onclick = () => { const c = CLOTH_BY_ID[b.dataset.wear]; send('clothWear', [c.slot, c.id]); };
