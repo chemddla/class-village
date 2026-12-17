@@ -24,9 +24,10 @@ const PICK_AGAIN = 8; // 노리는 학생을 이만큼(초)마다 다시 고른�
 const REST = [0.6, 1.4]; // 패턴 사이 쉬는 초 (사이에서 무작위)
 const KILL_STAY = 6000; // 보스가 쓰러진 뒤 레이드에 머무는 시간 (ms): 쓰러지는 모습을 보고 나간다
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-// 이 값을 올리면 서버가 켜질 때 한 번: 이번 주 보스 최대 체력을 지금 기준(RAID_BOSSES.hp)으로 다시 정한다(깎인 비율은 그대로) · RAID_RESET_ENTRY 면 오늘 입장권도 비운다
+// 이 값을 올리면 서버가 켜질 때 한 번: 이번 주 보스 최대 체력을 지금 기준(RAID_BOSSES.hp)으로 다시 정한다(깎인 비율은 그대로) · RAID_RESET_ENTRY 면 오늘 입장권도 비운다 · RAID_RESET_REVIVE 면 비율 대신 체력 가득으로 살리고 쓰러진 기록·기여도를 비운다 (받은 보상은 그대로, 다시 쓰러뜨리면 없는 것만)
 // 1: 2026-12-17 학생 한 명당 체력 12만 → 6만 + 입장권 비움 · 2: 6만 → 6천 (입장권은 그대로) · 3: 공격력 40·입장 무제한과 함께 지금 학생 수로 다시 (비율 그대로) · 4: 6천 → 1만 (5명 몫 5만)
-const RAID_RESET = 4, RAID_RESET_ENTRY = false;
+// 5: 2026-12-17 선생님: 이미 쓰러진 이번 주 티라노를 5만으로 새로 살림 (입장 횟수는 그대로)
+const RAID_RESET = 5, RAID_RESET_ENTRY = false, RAID_RESET_REVIVE = true;
 
 export function setupRaid(room) {
   const code = room.classCode || '_guest';
@@ -43,8 +44,9 @@ export function setupRaid(room) {
     if (S?.week === w) {
       if ((S.reset ?? 0) === RAID_RESET) return;
       const key = RAID_BOSSES[S.boss] ? S.boss : RAID_BOSS_NOW, max = raidMaxHp(key, students(), S.mult ?? 1);
-      S.hp = S.killedAt ? 0 : Math.round(max * (S.max > 0 ? S.hp / S.max : 1));
+      S.hp = RAID_RESET_REVIVE ? max : S.killedAt ? 0 : Math.round(max * (S.max > 0 ? S.hp / S.max : 1));
       Object.assign(S, { max, reset: RAID_RESET });
+      if (RAID_RESET_REVIVE) { Object.assign(S, { killedAt: 0, killer: '', contrib: {}, live: {} }); Object.assign(boss, { x: RAID.x, z: RAID.z - 20, rot: 0, act: null, foe: null, rest: 2, cool: {} }); }
       if (RAID_RESET_ENTRY) S.entered = {};
       save();
       return;
