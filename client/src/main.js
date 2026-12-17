@@ -6719,7 +6719,7 @@ function attach(r) {
   r.onMessage('mailN', (n) => setMailBadge(n));
   r.onMessage('mail', (list) => { myMail = Array.isArray(list) ? list : []; renderMail(); });
   r.onMessage('mailNo', (why) => toast(why));
-  r.onMessage('raidReward', (ids) => toast(`🦖 레이드 보상! ${[].concat(ids).map((id) => CLOTH_BY_ID[id]?.name ?? '선물').join(' · ')}이 우편으로 왔어요. 메뉴 → 우편에서 받아요`, 6000));
+  r.onMessage('raidReward', (ids) => toast(`레이드 보상! ${[].concat(ids).map((id) => CLOTH_BY_ID[id]?.name ?? '선물').join(' · ')}이 우편으로 왔어요. 메뉴 → 우편에서 받아요`, 6000));
   r.onMessage('raidKill', (name) => { raidMonsters[0]?.kill(); flashScreen(); toast(`${name}의 마지막 일격! ${RAID_BOSSES[raidBossKey]?.name ?? '레이드 보스'}를 쓰러뜨렸어요!`, 5000); });
   r.onMessage('raidEnd', ([dmg, why]) => {
     const n = dmg.toLocaleString();
