@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { toon, addOutline } from './materials.js';
 import { brHtml } from './lines.js';
-import { WOOD_BY_ID, STONE_BY_ID, FRUIT_NAMES, FLOWER_BY_ID, JOB_LEVEL, ARROW, BOLTS, TUT_STEPS, TUT_REWARDS, STONE_UP, JOBS, FIELD_BOSS, MONSTERS, MAIN_QUEST, MAIN_STEPS, mainOpen, JOB2_LEVEL } from '../../shared/world.js';
+import { WOOD_BY_ID, STONE_BY_ID, FRUIT_NAMES, FLOWER_BY_ID, FOSSIL_BY_ID, MUSH_BY_ID, FISH, BUGS, JOB_LEVEL, ARROW, BOLTS, TUT_STEPS, TUT_REWARDS, STONE_UP, JOBS, FIELD_BOSS, MONSTERS, MAIN_QUEST, MAIN_STEPS, mainOpen, JOB2_LEVEL } from '../../shared/world.js';
 import { SHOP_COUNTER, MONEY, SHOP_REACH, GOODS, RECIPES, sellPrice, itemName, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, BUY_LEVEL, lvGa, POTIONS, LACK, job2MakeStep } from '../../shared/shop.js';
 import { MATS, countMat } from '../../shared/ages.js';
 import { houseItem } from '../../shared/house.js';
@@ -252,6 +252,13 @@ const armorStep = (tier, icon, set, tip, ack = `armorAck_${tier}`) => { // ack: 
 const CLUB_PRICE = RECIPES.find((r) => r.id === 'club').price;
 const eulOf = (name) => { const c = name.charCodeAt(name.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 ? '을' : '를'; }; // 받침 있으면 을, 없으면 를 (늑대 우두머리를)
 export const TUT = [
+  { icon: '⌨️', title: '기본 조작키 익히기', go: null, // 2026-12-17 맨 앞에 넣음 (shared/world.js TUT_VER 1)
+    text: '<b>← ↑ → ↓</b> 방향키로 걸어요. 두 번 톡톡 누르면 달려요.<br>'
+      + '<b>C</b> 점프 · <b>Space</b> 구르기 · <b>Z</b> 공격<br>'
+      + '<b>X</b> 흔들기·줍기·문 열기 · <b>Enter</b> 말하기<br>'
+      + '<b>I</b> 가방 · <b>J</b> 퀘스트 · <b>M</b> 큰 지도<br>'
+      + '키는 메뉴의 <b>키 설정</b>에서 바꿀 수 있어요. 다 읽었으면 <b>알았어요</b>를 눌러요.',
+    done: () => false, ack: 'keysAck' },
   { icon: '🌳', title: '나무 흔들기', go: 'tree',
     text: '먼저 나무 가까이 가 볼까요?<br>나무에 딱 붙어서 <b>X</b> 키를 누르면 나무가 흔들려요. 땅에 떨어진 <b>목재</b>도 <b>X</b>로 주워요.',
     done: (c) => hasItem(c.bag, (id) => WOOD_BY_ID[id]) || c.own.length > 0 },
@@ -306,20 +313,42 @@ const dgStep = (k, d, tip, ack) => ({ icon: DUNGEONS[k].icon, title: `${DUNGEONS
 const bossStep = (b, where, tip) => ({ icon: '👑', title: `필드보스 ${MONSTERS[b.kind].name}`, go: `boss:${b.id}`,
   text: `${where}에 잠든 <b>Lv ${b.lv} 필드보스 ${MONSTERS[b.kind].name}</b>${eulOf(MONSTERS[b.kind].name)} 친구들과 함께 쓰러뜨려요.<br>${tip}`,
   done: (c) => c.flags[`boss_${b.kind}`], ack: `bossAck_${b.kind}`, ackText: '나중에 할래요' });
+// 생활 단계 (2026-12-17 판 4): 예전 '다른 생활도 해 보기' 한 단계를 채집·도구마다 하나씩 나눴다
+// 꽃·화석·버섯은 가방으로 가서 도감에 안 쌓이니, 이 탭에서 해 본 것(flags)이나 지금 가방에 든 것으로 본다
+const FISH_IDS = new Set(FISH.map((f) => f.id));
+const BUG_IDS = new Set(BUGS.map((b) => b.id));
+const dexHas = (c, ids) => [...c.dex].some(([id, n]) => n > 0 && ids.has(id));
+const toolGo = (tool, then) => (c) => (c.own.includes(tool) ? then : 'workbench'); // 도구가 없으면 작업대로, 있으면 쓸 곳으로
+const lifeStep = (tool, icon, title, text, done, then = null) => ({ icon, title, go: toolGo(tool, then), text, done, blocked: (c) => (c.own.includes(tool) ? '' : needSmith(tool)(c)) });
 export const MAIN = [
-  { icon: '👥', title: '친구와 함께', intro: '혼자보다 함께하면 더 쉬워요.', steps: [
+  { icon: '👥', title: '함께하는 마을 생활', intro: '친구와 함께하고, 마을의 여러 생활도 하나씩 해 봐요.', steps: [
     // 파티: 혼자 들판에 있으면 할 수 없으니 '나중에 할래요'로 넘길 수 있다
     { icon: '👥', title: '친구와 파티 맺기', go: 'friend',
       text: '① <b>메뉴 → 파티 → 파티 만들기</b>를 눌러 <b>파티장</b>이 돼요.<br>'
         + '② 친구 바로 옆에서 <b>P</b>를 누르면 초대해요. 친구가 부르면 오른쪽 창에서 <b>좋아요</b>를 눌러요.<br>'
         + '함께 사냥하면 <b>경험치</b>와 <b>재료</b>가 더 많이 나와요!',
       done: (c) => c.flags.party, ack: 'partyAck', ackText: '나중에 할래요' },
-    { icon: '🦋', title: '다른 생활도 해 보기', go: (c) => (['net', 'rod', 'shovel'].some((t) => c.own.includes(t)) ? null : 'workbench'),
-      text: '작업대에서 <b>삽</b>·<b>잠자리채</b>·<b>낚싯대</b>를 만들어요.<br>곤충·물고기·화석을 하나 모으면 <b>B</b> 키 <b>도감</b>에 쌓여요.',
-      done: (c) => c.dex.size > 0, blocked: needSmith('shovel') },
+    { icon: '🌼', title: '맨손으로 꽃 꺾기', go: 'flower',
+      text: '<b>채집</b>은 도구 없이 맨손으로 해요.<br>들꽃 바로 앞에서 <b>G</b>를 누르면 꽃을 꺾어 가방에 넣어요.<br>꺾은 꽃은 상점에 팔거나, 삽으로 판 구덩이에 심을 수 있어요.',
+      done: (c) => c.flags.flower || hasItem(c.bag, (id) => FLOWER_BY_ID[id]) },
+    lifeStep('shovel', '🦴', '삽으로 화석 캐기',
+      '작업대에서 <b>나무 삽</b>(Lv 2부터)을 만들어요.<br>땅에 난 <b>콩 모양 자국</b> 위에서 <b>G</b>를 누르면 땅을 파서 <b>화석</b>이 나와요.<br>귀한 화석일수록 경험치를 많이 받아요.',
+      (c) => c.flags.fossil || hasItem(c.bag, (id) => FOSSIL_BY_ID[id]), 'fossil'),
+    lifeStep('net', '🦋', '잠자리채로 곤충 잡기',
+      '작업대에서 <b>나무 잠자리채</b>(Lv 3부터)를 만들어요. 재료 <b>날개콩 솜털</b>은 들판 몬스터에게서 나와요.<br>꽃밭·나무 둘레를 나는 곤충 가까이에서 <b>G</b>로 휘둘러 잡아요. 잡은 곤충은 <b>B</b> 도감에 쌓여요.',
+      (c) => dexHas(c, BUG_IDS), 'flower'),
+    lifeStep('slingshot', '🎯', '새총 만들기',
+      '작업대에서 <b>나무 새총</b>을 만들어요.<br>가끔 하늘에 <b>선물 풍선</b>이 지나가요. <b>G</b>를 꾹 눌러 겨누고 떼면 쏴서 선물 상자를 떨어뜨려요!',
+      (c) => c.own.includes('slingshot')),
+    lifeStep('can', '🚿', '물뿌리개 만들기',
+      '작업대에서 <b>나무 물뿌리개</b>를 만들어요.<br>심은 꽃 앞에서 <b>G</b>를 누르면 물을 줘요. 하루에 한 번 물을 주면 꽃이 한 단계씩 자라요.',
+      (c) => c.own.includes('can')),
     armorStep('wood', '🦺', false, '<b>I</b> 가방 창 위쪽 <b>방어구 칸</b>에서 입고 벗어요. 방어력이 오르고 갑옷은 최대 체력도 올려 줘요.'),
   ] },
-  { icon: '🏠', title: '나만의 집', intro: '내 집 터에 첫 오두막을 지어 봐요.', steps: [
+  { icon: '🏠', title: '나만의 집', intro: '물고기도 낚고, 내 집 터에 첫 오두막을 지어 봐요.', steps: [
+    lifeStep('rod', '🎣', '낚싯대로 물고기 낚기',
+      '작업대에서 <b>나무 낚싯대</b>(Lv 4부터)를 만들어요. 재료 <b>볼펜 용수철</b>은 들판 몬스터에게서 나와요.<br>강이나 연못 가에서 <b>G</b>로 낚싯줄을 던지고, 찌가 쑥 들어가면 다시 <b>G</b>로 낚아채요.<br>낚은 물고기는 <b>B</b> 도감에 쌓여요.',
+      (c) => dexHas(c, FISH_IDS)),
     { icon: '🏠', title: '첫 오두막 짓기', go: 'cabin',
       text: '<b>가구 공방 작업대</b>에서 바닥·벽·문·지붕을 만들어요.<br><b>내 집 터</b> 앞에서 <b>X</b>를 누르고 부품을 하나씩 끼워 집을 지어요!',
       done: (c) => c.hasDoor, blocked: needWork },
@@ -372,9 +401,15 @@ export const MAIN = [
     { icon: '🌲', title: '깊은 숲 들어가기', go: 'forestGate',
       text: '들판 <b>오른쪽 위(북동쪽) 가장자리</b>의 <b>깊은 숲 포탈</b>로 들어가요.<br>입구에서 멀어질수록 몬스터가 세지니 조심해요.',
       done: (c) => c.flags.forest },
+    { icon: '🍄', title: '숲 버섯 따기', go: 'mushroom',
+      text: '깊은 숲 땅에 난 <b>버섯</b> 앞에서 맨손으로 <b>G</b>를 눌러 따요.<br>반딧불 숲속에는 스스로 빛나는 <b>빛버섯</b>도 숨어 있어요. 버섯은 상점에서 비싸게 팔려요!',
+      done: (c) => c.flags.mush || hasItem(c.bag, (id) => MUSH_BY_ID[id] && !MUSH_BY_ID[id].swamp) },
     { icon: '🌫️', title: '안개 늪 들어가기', go: 'swampGate',
       text: '들판 <b>서쪽 가장자리</b>의 <b>안개 늪 포탈</b>로 들어가요.<br>진흙물에 들어가면 느려지니 <b>길과 다리</b>로 다녀요.',
       done: (c) => c.flags.swamp },
+    { icon: '🪷', title: '늪 풀 따기', go: 'reed',
+      text: '안개 늪 물가의 <b>부들</b>·<b>연꽃</b>·<b>연근</b> 앞에서 맨손으로 <b>G</b>를 눌러 따요.<br>연꽃과 연근은 귀해서 상점에서 비싸게 팔려요.',
+      done: (c) => c.flags.reed || hasItem(c.bag, (id) => MUSH_BY_ID[id]?.swamp) },
   ] },
   { icon: '🍯', title: '숲속 던전', intro: '숲과 늪에도 던전이 숨어 있어요.', steps: [
     dgStep(1, 0, '<b>깊은 숲</b> 반딧불 숲속 서쪽, 커다란 고목 밑에 포탈이 있어요.'),

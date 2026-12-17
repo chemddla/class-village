@@ -1562,7 +1562,10 @@ function hitFx(char, action, n = 1) {
         const id = flowerSpotItem(WORLD.flowers[i]);
         const it = MUSH_BY_ID[id] ?? FLOWER_BY_ID[id];
         if (bagRoom(bag, it.id, myBl) <= 0) toast(fullText(bag, it.id, it.name));
-        else { room?.send('pickFlower', i); toast(MUSH_BY_ID[id] ? `${eul(it.name)} 땄어요!` : `${eul(it.name)} 꺾었어요!`); }
+        else {
+          room?.send('pickFlower', i); toast(MUSH_BY_ID[id] ? `${eul(it.name)} 땄어요!` : `${eul(it.name)} 꺾었어요!`);
+          tutFlags[MUSH_BY_ID[id] ? (MUSH_BY_ID[id].swamp ? 'reed' : 'mush') : 'flower'] = true; renderTut(); // 메인 퀘스트: 꽃 꺾기 · 숲 버섯 · 늪 풀
+        }
       }
     }
     burst('petal', 7, at(t.x, t.z, 0.3), { spread: Math.PI, power: 0.8 });
@@ -3455,7 +3458,7 @@ let mqSaved = -1; // 서버가 알려 준 값 (-1 = 아직 모름)
 let mqLock = null; // 지난번에 본 잠김 상태 (잠김 → 열림이 되면 '새 장이 열렸어요' 알림)
 let myDc = 0; // 던전 클리어 기록 (서버 Player.dc, shared/dungeon.js dgCleared)
 // 상태로 알 수 없는 것 (이 탭에서만 기억): 마을회관 · 다른 공사에 재료를 냈다 · 몬스터를 쓰러뜨렸다 · 안내를 읽었다 · 퀘스트 창을 열었다 · 숲·늪에 들어갔다 · boss_종류: 그 필드보스를 쓰러뜨렸다
-const tutFlags = { hall: false, gave: false, hunted: false, chopped: false, homeIn: false, party: false, partyAck: false, ack: false, dungeon: false, store: false, questWin: false, forest: false, swamp: false };
+const tutFlags = { flower: false, fossil: false, mush: false, reed: false, hall: false, gave: false, hunted: false, chopped: false, homeIn: false, party: false, partyAck: false, ack: false, dungeon: false, store: false, questWin: false, forest: false, swamp: false };
 const tut = createTutorial($id('tutorial'), {
   onSkip: () => { tutSkipped = true; store.set(sessionStorage, 'tutSkip', '1'); renderTut(); },
   onAck: (flag) => { tutFlags[flag] = true; renderTut(); },
@@ -4218,6 +4221,11 @@ function guidePlace(key) {
   if (key === 'furnBench') return { x: FURN_BENCH.x, z: FURN_BENCH.z - 0.8 };
   if (key === 'tree') return nearest(WORLD.trees, (t, i) => !TREES_DOWN.has(i));
   if (key === 'rock') return nearest(WORLD.rocks, (r, i) => !ROCKS_GONE.has(i));
+  // 채집 자리 (WORLD.flowers: 꽃 · m 이 붙은 숲 버섯 · 늪 풀). 꺾여서 다시 피기를 기다리는 자리는 뺀다
+  if (key === 'flower') return nearest(WORLD.flowers, (f, i) => !f.m && !FLOWERS_GONE.has(i));
+  if (key === 'mushroom') return nearest(WORLD.flowers, (f, i) => !!f.m && !MUSH_BY_ID[f.m]?.swamp && !FLOWERS_GONE.has(i));
+  if (key === 'reed') return nearest(WORLD.flowers, (f, i) => !!MUSH_BY_ID[f.m]?.swamp && !FLOWERS_GONE.has(i));
+  if (key === 'fossil') return room ? nearest([...room.state.fossils.values()].map((f) => ({ x: fromCm(f.x), z: fromCm(f.z) }))) : null; // 땅의 콩 모양 자국
   if (key === 'monster') { const lv = levelOf(myXp).lv; return nearMob(1, Math.max(3, lv + 2)); }
   if (key === 'hunt') { const lv = levelOf(myXp).lv; return nearMob(Math.max(1, lv - 2), Math.max(3, lv + 2)); } // 'Lv N 되기': 내 레벨 둘레 몬스터
   if (key === 'boss') return { x: FIELD_BOSS.x, z: FIELD_BOSS.z };
@@ -6782,6 +6790,7 @@ function attach(r) {
   r.onMessage('fossilDug', (id) => {
     const fo = FOSSIL_BY_ID[id];
     if (!fo) return;
+    tutFlags.fossil = true; renderTut(); // 메인 퀘스트: 삽으로 화석 캐기
     const until = performance.now() + 3000;
     const show = () => {
       if (local.actLeft > 0 && performance.now() < until) { setTimeout(show, 50); return; }
