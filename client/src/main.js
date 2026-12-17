@@ -3919,7 +3919,7 @@ function toggleRaidMenu() {
   raidPop.querySelector('[data-raid-close]').onclick = () => raidPop.classList.add('hidden');
   raidPop.querySelector('[data-raid-out]').onclick = () => { raidPop.classList.add('hidden'); room?.send('raidOut'); };
 }
-// 우편함 (2026-12-17, server/mail.js): 메뉴 → ✉️ 우편 · 읽지 않았거나 받을 것이 남은 우편 수를 메뉴·우편 단추에 빨간 숫자로 (일일 퀘스트처럼)
+// 우편함 (2026-12-17, server/mail.js): 메뉴 → 우편 · 읽지 않았거나 받을 것이 남은 우편 수를 메뉴·우편 단추에 빨간 숫자로 (일일 퀘스트처럼)
 const mailPanel = $id('mail-panel');
 let myMail = [], mailOpen = 0;
 const escH = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -3931,7 +3931,7 @@ function renderMail() {
   if (mailPanel.classList.contains('hidden')) return;
   const left = myMail.filter((m) => !m.got).length;
   const when = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
-  mailPanel.innerHTML = `<h3>✉️ 우편함 <small>${myMail.length}통</small>${left > 1 ? '<button type="button" data-mail-all>모두 받기</button>' : ''}</h3>`
+  mailPanel.innerHTML = `<h3>우편함 <small>${myMail.length}통</small>${left > 1 ? '<button type="button" data-mail-all>모두 받기</button>' : ''}</h3>`
     + (myMail.length ? [...myMail].reverse().map((m) => `<div class="mail${!m.read || !m.got ? ' new' : ''}${m.got ? ' got' : ''}" data-mail="${m.i}">`
       + `<div class="mail-head"><b>${!m.read ? '🔴 ' : ''}${escH(m.title)}</b><small>${escH(m.from)} · ${when(m.t)}</small></div>`
       + (mailOpen === m.i ? `<div class="mail-body"><p>${escH(m.text)}</p>${m.items.length ? `<div class="mail-items">${m.items.map((x) => `<span>${escH(mailItemName(x))}</span>`).join('')}</div>` : ''}`
