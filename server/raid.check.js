@@ -7,6 +7,7 @@ import fs from 'node:fs';
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'raid-check-'));
 const classes = await import('./classes.js');
 const { setupRaid } = await import('./raid.js');
+const { setupMail } = await import('./mail.js');
 const { RAID, RAID_DPS_MAX, raidMaxHp, RAID_BOSS_NOW, raidWeek: raidWeekNow } = await import('../shared/raid.js');
 const { PORTALS, toCm } = await import('../shared/world.js');
 
@@ -16,16 +17,17 @@ const sent = [];
 const players = new Map();
 const room = {
   classCode: '', state: { players }, who: new Map(), clients: [], last: new Map(), stopFishing() {},
-  clock: { setInterval: (f) => { room.tick = f; } }, onMessage() {},
+  clock: { setInterval: (f) => { room.tick = f; } }, h: {}, onMessage(n, f) { room.h[n] = f; },
 };
 const join = (sid, id) => {
   const c = { sessionId: sid, send: (t, m) => sent.push([sid, t, m]) };
   room.clients.push(c);
   room.who.set(sid, { id });
-  players.set(sid, { name: id, cl: '', x: toCm(RAID.x), z: toCm(RAID.z + 10) });
+  players.set(sid, { name: id, cl: '', bag: new Map(), c: 0, x: toCm(RAID.x), z: toCm(RAID.z + 10) });
   return c;
 };
 const got = (sid, t) => sent.filter((s) => s[0] === sid && s[1] === t);
+setupMail(room);
 const raid = setupRaid(room);
 const max = raidMaxHp(RAID_BOSS_NOW, 0);
 
@@ -76,18 +78,40 @@ assert.ok(!raid.go(b, players.get('b')), '이미 안에 있음');
 while (got('b', 'raidKill').length === 0) { now += 1000; raid.hit('b', RAID_DPS_MAX); }
 assert.equal(got('b', 'raidKill')[0][2], 'n:나');
 assert.ok(!raid.hit('b', 10), '쓰러진 뒤에는 안 깎임');
-// 보상: 쓰러진 순간 접속한 학생은 모두 (레이드 밖이어도) 티라노 꼬리 · 한 벌만 · 나중에 들어온 학생은 들어올 때
-for (const sid of players.keys()) assert.ok(players.get(sid).cl.split(',').includes('trextail'), `${sid} 꼬리`);
-assert.deepEqual(got('b', 'raidReward').at(-1)[2], ['trextail', 'trextailgold'], '기여도 5위 안: 노란 꼬리도');
-assert.ok(!players.get('c')?.cl?.includes('trextailgold'));
+// 보상: 쓰러진 순간 접속한 학생은 모두 (레이드 밖이어도) 우편으로 티라노 꼬리 · 한 벌만 · 나중에 들어온 학생은 들어올 때
+const mailItems = (sid) => room.mailList(sid).filter((m) => !m.got).flatMap((m) => m.items.map((x) => x[1]));
+const cB = room.clients.find((x) => x.sessionId === 'b');
+for (const sid of players.keys()) assert.ok(mailItems(sid).includes('trextail'), `${sid} 꼬리 우편`);
+assert.deepEqual(mailItems('b'), ['trextail', 'trextailgold'], '기여도 5위 안: 노란 꼬리도');
+assert.equal(players.get('b').cl, '', '우편을 받기 전에는 옷장에 없음');
+assert.equal(got('b', 'mailN').at(-1)[2], 1, '읽지 않은 우편 알림');
+assert.ok(!raid.reward('b'), '받지 않은 우편에 있으면 또 안 보냄');
+// 우편 받기 → 옷장 · 알림 0
+const box = room.mailList('b'), m1 = box.at(-1);
+now += 200; room.h.mailTake(cB, m1.i);
+assert.equal(players.get('b').cl, 'trextail,trextailgold');
+assert.ok(m1.got && m1.read);
+assert.equal(got('b', 'mailN').at(-1)[2], 0);
 assert.ok(!raid.reward('b'), '이미 있으면 또 안 줌');
+// 가방 물건은 가방 칸이 모자라면 못 받는다 (우편은 그대로 남는다)
+room.sendMail('b', { from: '시험', title: '물건', items: [['it', 'apple', 5], ['c', '', 30]] });
+players.get('b').bag = new Map(Array.from({ length: 80 }, (_, k) => [`x${k}`, 999]));
+now += 200; room.h.mailTake(cB, 'all');
+assert.match(got('b', 'mailNo').at(-1)[2], /가방/);
+assert.ok(!room.mailList('b').at(-1).got);
+players.get('b').bag = new Map();
+now += 200; room.h.mailTake(cB, 'all');
+assert.equal(players.get('b').bag.get('apple'), 5);
+assert.equal(players.get('b').c, 30);
+now += 200; room.h.mailDel(cB, m1.i);
+assert.ok(!room.mailList('b').some((m) => m.i === m1.i), '받은 우편 지우기');
 // 레이드가 또 열려 다시 쓰러뜨려도: 가진 꼬리는 또 안 주고, 노란 꼬리만 없으면 노란 꼬리만
 players.get('b').cl = 'trextail';
 assert.ok(raid.reward('b'));
 assert.deepEqual(got('b', 'raidReward').at(-1)[2], ['trextailgold']);
-assert.equal(players.get('b').cl, 'trextail,trextailgold');
 const c = join('c', 'n:다');
-assert.ok(raid.reward('c') && players.get('c').cl === 'trextail', '나중에 들어온 학생');
+assert.ok(raid.reward('c'));
+assert.deepEqual(mailItems('c'), ['trextail'], '나중에 들어온 학생 (5위 밖이라 초록 꼬리만)');
 assert.ok(!raid.enter(c, players.get('c')));
 players.get('c').x = toCm(0); // 못 들어갔으니 들판에
 assert.match(got('c', 'dgMsg').at(-1)[2], /쓰러졌어요/);

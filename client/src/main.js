@@ -3897,6 +3897,39 @@ function toggleRaidMenu() {
   raidPop.querySelector('[data-raid-close]').onclick = () => raidPop.classList.add('hidden');
   raidPop.querySelector('[data-raid-out]').onclick = () => { raidPop.classList.add('hidden'); room?.send('raidOut'); };
 }
+// 우편함 (2026-12-17, server/mail.js): 메뉴 → ✉️ 우편 · 읽지 않았거나 받을 것이 남은 우편 수를 메뉴·우편 단추에 빨간 숫자로 (일일 퀘스트처럼)
+const mailPanel = $id('mail-panel');
+let myMail = [], mailOpen = 0;
+const escH = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const mailItemName = ([k, id, n]) => (k === 'cl' ? `🎁 ${CLOTH_BY_ID[id]?.name ?? id}` : k === 'c' ? `💰 ${n.toLocaleString()} C` : `📦 ${itemName(id) ?? id}${n > 1 ? ` ×${n}` : ''}`);
+function setMailBadge(n) {
+  for (const id of ['menu-badge', 'mail-badge']) { const b = $id(id); b.textContent = n; b.classList.toggle('hidden', !n); }
+}
+function renderMail() {
+  if (mailPanel.classList.contains('hidden')) return;
+  const left = myMail.filter((m) => !m.got).length;
+  const when = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  mailPanel.innerHTML = `<h3>✉️ 우편함 <small>${myMail.length}통</small>${left > 1 ? '<button type="button" data-mail-all>모두 받기</button>' : ''}</h3>`
+    + (myMail.length ? [...myMail].reverse().map((m) => `<div class="mail${!m.read || !m.got ? ' new' : ''}${m.got ? ' got' : ''}" data-mail="${m.i}">`
+      + `<div class="mail-head"><b>${!m.read ? '🔴 ' : ''}${escH(m.title)}</b><small>${escH(m.from)} · ${when(m.t)}</small></div>`
+      + (mailOpen === m.i ? `<div class="mail-body"><p>${escH(m.text)}</p>${m.items.length ? `<div class="mail-items">${m.items.map((x) => `<span>${escH(mailItemName(x))}</span>`).join('')}</div>` : ''}`
+        + `<div class="pop-btns">${m.got ? `<button type="button" class="sub" data-mail-del="${m.i}">지우기</button>` : ''}${m.items.length ? `<button type="button" data-mail-take="${m.i}"${m.got ? ' disabled' : ''}>${m.got ? '받았어요' : '받기'}</button>` : ''}</div></div>` : '')
+      + '</div>').join('') : '<p class="inv-help">우편이 없어요.<br>레이드 보상 같은 선물이 오면 여기로 와요</p>');
+  for (const el of mailPanel.querySelectorAll('[data-mail]')) el.onclick = (e) => {
+    if (e.target.closest('button')) return;
+    const i = Number(el.dataset.mail);
+    mailOpen = mailOpen === i ? 0 : i;
+    if (mailOpen && !myMail.find((m) => m.i === i)?.read) room?.send('mailRead', i);
+    renderMail();
+  };
+  for (const b of mailPanel.querySelectorAll('[data-mail-take]')) b.onclick = () => room?.send('mailTake', Number(b.dataset.mailTake));
+  for (const b of mailPanel.querySelectorAll('[data-mail-del]')) b.onclick = () => room?.send('mailDel', Number(b.dataset.mailDel));
+  mailPanel.querySelector('[data-mail-all]')?.addEventListener('click', () => room?.send('mailTake', 'all'));
+}
+$id('mail-btn').addEventListener('click', () => {
+  mailPanel.classList.toggle('hidden');
+  if (!mailPanel.classList.contains('hidden')) { room?.send('mail'); renderMail(); }
+});
 function renderDaily() {
   const left = myDaily ? myDaily.q.filter((d) => !d.ok).length : 0;
   const badge = $id('daily-badge');
@@ -5201,7 +5234,7 @@ if (chatBox.classList.contains('min')) $id('chat-min').textContent = '＋';
 $id('unstuck-btn').addEventListener('click', () => room?.send('unstuck')); // 끼임 탈출 (서버가 빈 자리를 찾아 'fix'로 옮겨 줌)
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    const panels = [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, dailyPanel, equipPanel, $id('look-panel'), $id('party-panel'), $id('keyset-panel'), peekPanel, peekMenu];
+    const panels = [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, dailyPanel, mailPanel, equipPanel, $id('look-panel'), $id('party-panel'), $id('keyset-panel'), peekPanel, peekMenu];
     const anyOpen = panels.some((p) => !p.classList.contains('hidden')) || (tossBox && !tossBox.classList.contains('hidden')) || buildOpen || local.fitting || clothOpen;
     for (const p of panels) p.classList.add('hidden'); if (local.sitting?.chair !== undefined) standUp(); if (local.fitting) endFitting(); else if (clothOpen) openCloth(null); closeBuild(); tossBox?.classList.add('hidden');
     if (onDungeon && !anyOpen && !(e.target instanceof HTMLInputElement)) dungeon.toggleMenu(); // 던전: 열린 창이 없으면 던전 메뉴 (던전 나가기)
@@ -5340,7 +5373,7 @@ function makeDraggable(panel, { fixed = false } = {}) {
   addEventListener('pointerup', end);
   addEventListener('pointercancel', end);
 }
-for (const panel of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, dailyPanel, equipPanel, $id('look-panel'), $id('salon-panel'), $id('cloth-panel'), $id('build-panel'), $id('party-panel'), $id('party-hud'), $id('keyset-panel'), peekPanel]) makeDraggable(panel);
+for (const panel of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, dailyPanel, mailPanel, equipPanel, $id('look-panel'), $id('salon-panel'), $id('cloth-panel'), $id('build-panel'), $id('party-panel'), $id('party-hud'), $id('keyset-panel'), peekPanel]) makeDraggable(panel);
 for (const panel of [$id('progress-list')]) makeDraggable(panel, { fixed: true });
 addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.isComposing || document.activeElement === chatInput) return;
@@ -6660,7 +6693,10 @@ function attach(r) {
   r.onMessage('raidIn', ([boss, ms]) => { raidBossKey = RAID_BOSSES[boss] ? boss : RAID_BOSS_NOW; raidUntil = performance.now() + ms; });
   r.onMessage('raid', ([x, z, rt, hp, max, n]) => { raidMonsters[0]?.setState(fromCm(x), fromCm(z), rt / 1000, hp, max); if (onRaid) raidHudSet(hp, max, n); });
   r.onMessage('raidAct', ([k, x, z, rt, ms]) => raidMonsters[0]?.act(RAID_PATTERN_KEYS[k], fromCm(x), fromCm(z), rt / 1000, ms));
-  r.onMessage('raidReward', (ids) => toast(`🦖 레이드 보상! ${[].concat(ids).map((id) => CLOTH_BY_ID[id]?.name ?? '선물').join(' · ')}을 받았어요. 꾸미기 옷장에서 달 수 있어요`, 6000));
+  r.onMessage('mailN', (n) => setMailBadge(n));
+  r.onMessage('mail', (list) => { myMail = Array.isArray(list) ? list : []; renderMail(); });
+  r.onMessage('mailNo', (why) => toast(why));
+  r.onMessage('raidReward', (ids) => toast(`🦖 레이드 보상! ${[].concat(ids).map((id) => CLOTH_BY_ID[id]?.name ?? '선물').join(' · ')}이 우편으로 왔어요. 메뉴 → 우편에서 받아요`, 6000));
   r.onMessage('raidKill', (name) => { raidMonsters[0]?.kill(); flashScreen(); toast(`${name}의 마지막 일격! ${RAID_BOSSES[raidBossKey]?.name ?? '레이드 보스'}를 쓰러뜨렸어요!`, 5000); });
   r.onMessage('raidEnd', ([dmg, why]) => {
     const n = dmg.toLocaleString();
@@ -7139,6 +7175,7 @@ function enterGame() {
   $id('chat').classList.remove('hidden');
   $id('unstuck-btn').classList.remove('hidden');
   $id('keyset-btn').classList.remove('hidden');
+  $id('mail-btn').classList.remove('hidden');
   ui.quick.classList.remove('hidden');
   $id('minimap').classList.remove('hidden');
   $id('map-size').classList.remove('hidden');

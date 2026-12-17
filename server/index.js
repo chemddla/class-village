@@ -39,6 +39,8 @@ import { FOREST_DEEP, FOREST_POND } from '../shared/forest.js';
 import { SWAMP_NEST } from '../shared/swamp.js';
 import { RAID_ID } from '../shared/raid.js';
 import { setupRaid } from './raid.js';
+import { setupMail } from './mail.js';
+import { cleanMail } from '../shared/mail.js';
 import { inArena, duelSlot } from '../shared/duel.js';
 import { inRace } from '../shared/race.js';
 import { PARTY_SHARE } from '../shared/party.js';
@@ -382,6 +384,7 @@ class VillageRoom extends Room {
     setupSnow(this); // 눈 오는 날 눈사람 만들기 (server/snow.js)
     this.party = setupParty(this); // 파티: 들판에서 만들기·초대·탈퇴·해체·추방, 파티원 자리, 파티 사냥 보너스 (server/party.js)
     this.dungeon = setupDungeon(this); // 들판 던전 · 애기곰의 숲길 (server/dungeon.js)
+    setupMail(this); // 우편함 (server/mail.js): 레이드 보상 등을 우편으로 · 메뉴 우편에서 받기
     this.raid = setupRaid(this); // 레이드: 이번 주 공유 체력 거대 보스 (server/raid.js)
     setupDaily(this); // 일일 퀘스트 (server/daily.js)
     this.job2 = setupJob2(this); // 2차 전직 퀘스트: 갈래 고르기·포기 (server/job2.js)
@@ -1353,6 +1356,7 @@ class VillageRoom extends Room {
         return;
       }
       // /forest = 깊은 숲 열기·닫기 (테스트 서버): 애기곰의 숲길 매우 어려움 클리어 기록을 켜고 끈다
+      if (FREE_LOOK && t === '/mail') { this.sendMail(client.sessionId, { from: '시험', title: '시험 우편', text: '(시험) 우편함을 시험해요. 받기를 누르면 옷장·지갑으로 들어가요', items: [['cl', 'trextail', 1], ['cl', 'trextailgold', 1], ['c', '', 100]] }); return; }
       if (FREE_LOOK && t === '/raid') { this.raid.again(client.sessionId); client.send('dgMsg', '(시험) 오늘 레이드에 다시 들어갈 수 있어요'); return; }
       if (FREE_LOOK && t === '/forest') {
         p.dc ^= dgClearBit(0, DG_DIFFS.length - 1);
@@ -1924,7 +1928,7 @@ class VillageRoom extends Room {
     const who = p && this.who?.get(sessionId);
     if (!who) return;
     classes.storeSave(this.classCode || '_guest', who.id, {
-      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, mq: p.mq, mqv: MQ_VER, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, jq: p.jq, js: p.js, jn: p.jn, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, en: p.en, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, ms: who.ms,
+      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, mq: p.mq, mqv: MQ_VER, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, jq: p.jq, js: p.js, jn: p.jn, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, en: p.en, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, ms: who.ms, ml: who.ml,
     });
   }
   saveAll() {
@@ -2046,7 +2050,7 @@ class VillageRoom extends Room {
       }
       const save = classes.loadSave(this.classCode || '_guest', id);
       this.loadInto(p, save);
-      this.who.set(client.sessionId, { id, ...this.homeJoin(id, p.name, auth.no, save), dq: cleanDaily(save?.dq), ms: cleanStore(save?.ms) }); // ms: 개인 창고 (server/store.js) · 우리 집 { lot: 집 터 번호, home } (server/home.js) 은 Player 가 아니라 여기에
+      this.who.set(client.sessionId, { id, ...this.homeJoin(id, p.name, auth.no, save), dq: cleanDaily(save?.dq), ms: cleanStore(save?.ms), ml: cleanMail(save?.ml) }); // ml: 우편함 (server/mail.js) // ms: 개인 창고 (server/store.js) · 우리 집 { lot: 집 터 번호, home } (server/home.js) 은 Player 가 아니라 여기에
       // 던전에서 서버가 다시 켜졌으면(배포) 광장이 아니라 하던 판의 그 자리로 돌아간다 (판과 자리는 서버가 적어 둔 것: server/dungeon.js)
       dgAt ??= this.dungeon.back(id, client.sessionId);
       if (dgAt) { [p.x, p.z, p.r] = dgAt; x = fromCm(p.x); z = fromCm(p.z); }
@@ -2056,6 +2060,7 @@ class VillageRoom extends Room {
     if (auth.guest) for (const w of this.waiting.values()) if (w.name === p.name) w.wait.reject(false);
     this.state.players.set(client.sessionId, p);
     this.state.online = this.state.players.size;
+    this.mailJoin(client); // 읽지 않은 우편 알림
     this.raid.reward(client.sessionId, client); // 이번 주 레이드 보스가 쓰러졌으면 보상 옷 (못 받았으면)
     // 보이는 친구만 받는다: 처음에는 나만, 나머지는 바로 아래 updateViews 가 거리를 보고 넣는다
     client.view = new StateView();

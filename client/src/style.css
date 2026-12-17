@@ -517,6 +517,27 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 #daily-panel { position: fixed; top: max(56px, calc(env(safe-area-inset-top) + 44px)); right: 124px; z-index: 6; width: min(330px, calc(100% - 136px)); max-height: calc(100% - 80px); overflow: auto; padding: 14px 16px; }
 #daily-panel h3 { margin: 0 0 6px; font-size: 14px; cursor: move; user-select: none; touch-action: none; }
 #daily-panel h3 small { color: var(--muted); margin-left: 4px; }
+/* 우편: 메뉴 단추·우편 단추의 빨간 숫자 (일일 퀘스트처럼) · 우편함 창 (일일 창과 같은 자리) */
+#menu #menu-btn, #menu #mail-btn { position: relative; }
+#menu-badge, #mail-badge { position: absolute; top: -6px; left: -6px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; background: #e5484d; color: #fff; font-size: 12px; line-height: 20px; text-align: center; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); }
+#mail-panel { position: fixed; top: max(56px, calc(env(safe-area-inset-top) + 44px)); right: 124px; z-index: 8; width: min(340px, calc(100% - 136px)); max-height: calc(100% - 80px); overflow: auto; padding: 14px 16px; }
+#mail-panel h3 { margin: 0 0 8px; font-size: 14px; cursor: move; user-select: none; touch-action: none; display: flex; align-items: center; gap: 6px; }
+#mail-panel h3 small { color: var(--muted); }
+#mail-panel h3 button { margin-left: auto; }
+#mail-panel .mail { border: 2px solid #f1e3d0; border-radius: 12px; padding: 8px 10px; margin: 0 0 8px; background: #fff; cursor: pointer; }
+#mail-panel .mail.new { border-color: #ffc14d; background: #fffaf0; }
+#mail-panel .mail.got { opacity: 0.7; }
+#mail-panel .mail-head { display: flex; gap: 6px; align-items: baseline; }
+#mail-panel .mail-head b { flex: 1; font-size: 13px; }
+#mail-panel .mail-head small { color: var(--muted); font-size: 11px; white-space: nowrap; }
+#mail-panel .mail-body { margin-top: 6px; font-size: 12px; }
+#mail-panel .mail-body p { margin: 0 0 6px; }
+#mail-panel .mail-items { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 6px; }
+#mail-panel .mail-items span { background: #f6efe3; border-radius: 8px; padding: 2px 7px; font-size: 12px; font-weight: 700; }
+#mail-panel button { padding: 5px 12px; border-radius: 10px; border: 2px solid transparent; background: #e5a43a; color: #fff; font-weight: 800; cursor: pointer; }
+#mail-panel button.sub { background: #fff; color: #b5772a; border-color: #ffc14d; }
+#mail-panel button:disabled { background: #c9b8a8; cursor: default; }
+@media (max-width: 560px) { #mail-panel { top: max(150px, calc(env(safe-area-inset-top) + 138px)); right: 12px; width: min(340px, calc(100% - 24px)); max-height: calc(100% - 170px); } }
 @media (max-width: 560px) { #daily-panel { top: max(150px, calc(env(safe-area-inset-top) + 138px)); right: 12px; width: min(330px, calc(100% - 24px)); max-height: calc(100% - 170px); } }
 /* 이벤트 레이드 단추 (일일 단추 밑) · 레이드 창 (단추 왼쪽에 뜬다, 일일 창과 같은 자리) · 레이드 안 ESC 메뉴는 화면 가운데 */
 #menu #raid-btn { text-align: left; background: linear-gradient(135deg, #ff7a59, #e5484d); color: #fff; border-color: #c23a3f; font-weight: 800; animation: raid-glow 2.4s ease-in-out infinite; }
