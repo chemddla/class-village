@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
-  WORLD, HALF, LAKES, lakeEdge, lakeDist, MEADOWS, terrainH, PLOTS, plotSign, HOUSE_LOTS, HOUSE_LOT, ROADS, onRoad, inPlaza, BRIDGE, SPAWN, PLAZA, PLAZA_PAVED, RIVER_HALF_WIDTH, RIVER_BANK_CLEAR, riverCenterZ,
+  WORLD, HALF, LAKES, lakeEdge, lakeDist, MEADOWS, terrainH, PLOTS, plotSign, HOUSE_ZONES, inLot, ROADS, onRoad, inPlaza, BRIDGE, SPAWN, PLAZA, PLAZA_PAVED, RIVER_HALF_WIDTH, RIVER_BANK_CLEAR, riverCenterZ,
   islandN, shoreN, islandRadius, BEACH, FISH, FISH_APPROACH, LURE_HESITATE, NIBBLE_MS, shadowLen, rollFish, NOTICE,
   fruitOf, FIELD_POND, MUSHROOMS, inField, FRUIT_MAX, PORTALS, WOOD_BY_ID, LIFE_SPOTS, STONE_BY_ID, rockStone, DIG_HOLE, ROCKS_GONE, TREES_DOWN,
   FOSSIL_BY_ID, FLOWER_BY_ID, SEED_BY_ID, FLOWER_COLORS, WILD_ROSE_COLORS, balloonAt, BUG_BY_ID, GIFT_TIERS, giftTier,
@@ -995,7 +995,7 @@ function grassy(x, z) {
   if (Math.abs(z - riverCenterZ(x)) < RIVER_HALF_WIDTH + RIVER_BANK_CLEAR) return false; // 강둑은 낚시 자리라 비워 둠
   if (lakeDist(x, z) < 1.5) return false; // 호숫가도
   for (const p of PLOTS) if (Math.abs(x - p.x) < p.w / 2 + 0.6 && Math.abs(z - p.z) < p.d / 2 + 0.6) return false;
-  for (const l of HOUSE_LOTS) if (Math.abs(x - l.x) < HOUSE_LOT.w / 2 + 0.2 && Math.abs(z - l.z) < HOUSE_LOT.d / 2 + 0.2) return false;
+  if (inLot(x, z, 0.2)) return false; // 집 짓는 구역
   // 제곱으로 견준다 (hypot 은 느리다: 꽃 자리 후보 수만 개 × 나무·바위 수백 개)
   for (const t of WORLD.trees) { const dx = x - t.x, dz = z - t.z, r = t.r * 0.6; if (dx * dx + dz * dz < r * r) return false; }
   for (const k of WORLD.rocks) { const dx = x - k.x, dz = z - k.z, r = k.r * 0.9; if (dx * dx + dz * dz < r * r) return false; }
@@ -1213,13 +1213,11 @@ function buildPlots(group, labels, plotLabels, plotSigns) {
     plotLabels[p.id] = label; // 다 지으면 '○○ 터' → 건물 이름으로 바꾼다 (main.js)
     group.add(label);
   }
-  // 집 터: 칸마다 길 쪽 모서리에 작은 번호 말뚝
-  for (const l of HOUSE_LOTS) {
-    const sz = l.z + (l.door === 's' ? 1 : -1) * (HOUSE_LOT.d / 2 - 0.3);
-    const sx = l.x + HOUSE_LOT.w / 2 - 0.5;
-    parts.push(paint(new THREE.BoxGeometry(0.1, 0.6, 0.1).translate(sx, 0.3, sz), 0xa8764a));
-    const label = makeLabel(`${l.id}`, { bg: 'rgba(255,250,240,0.85)', size: 0.55 });
-    label.userData.base = new THREE.Vector3(sx, 0.95, sz);
+  // 집 짓는 구역: 네 모서리에 작은 말뚝 · 북서 말뚝에 '집 짓는 구역' 표지 (마을회관 창구 3 텐트 키트로 이 안 어디든 친다)
+  for (const l of HOUSE_ZONES) {
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push(paint(new THREE.BoxGeometry(0.1, 0.6, 0.1).translate(l.x + sx * (l.w / 2 - 0.15), 0.3, l.z + sz * (l.d / 2 - 0.15)), 0xa8764a));
+    const label = makeLabel('⛺ 집 짓는 구역', { bg: 'rgba(255,250,240,0.85)', size: 0.55 });
+    label.userData.base = new THREE.Vector3(l.x - l.w / 2 + 0.15, 0.95, l.z - l.d / 2 + 0.15); // 북서 모서리 말뚝 위 (가운데는 집이 덮는다)
     labels.push(label);
     group.add(label);
   }

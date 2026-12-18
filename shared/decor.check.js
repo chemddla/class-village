@@ -1,7 +1,7 @@
 // 마을 꾸미기 점검: node shared/decor.check.js
 // 꾸밈 자리가 나무·바위·길·건물 터·집 터·포탈·몬스터 길·강·호수와 겹치지 않는지, 규칙(만들기·빈자리·부딪힘·앉기)이 맞는지
 import assert from 'node:assert/strict';
-import { WORLD, PLOTS, plotSign, HOUSE_LOTS, HOUSE_LOT, PORTALS, VILLAGE_MOBS, onRoad, isBlocked, SPAWN, PLAZA, inPlaza } from './world.js';
+import { WORLD, PLOTS, plotSign, inLot, PORTALS, VILLAGE_MOBS, onRoad, isBlocked, SPAWN, PLAZA, inPlaza } from './world.js';
 import { PLAY_PORTAL } from './race.js';
 import { MATS } from './ages.js';
 import { hallBlocked } from './house.js';
@@ -30,7 +30,7 @@ for (const s of DECOR_SPOTS) {
     const g = plotSign(p);
     if (Math.hypot(s.x - g.x, s.z - g.z) < r + 0.8) why.push(`${p.name} 표지판`);
   }
-  for (const l of HOUSE_LOTS) if (Math.abs(s.x - l.x) < HOUSE_LOT.w / 2 + r && Math.abs(s.z - l.z) < HOUSE_LOT.d / 2 + r) why.push(`집 터 ${l.id}`);
+  if (inLot(s.x, s.z, r)) why.push('집 짓는 구역');
   for (const p of [...PORTALS, PLAY_PORTAL]) if (Math.hypot(s.x - p.x, s.z - p.z) < r + 2.2) why.push(`${p.name} 포탈`);
   for (const m of VILLAGE_MOBS ?? []) if (Math.hypot(s.x - m.x, s.z - m.z) < r + (m.r ?? 2.2) + 1.5) why.push('몬스터 길');
   for (let a = 0; a < 8; a++) if (isBlocked(s.x + Math.sin(a * Math.PI / 4) * r, s.z + Math.cos(a * Math.PI / 4) * r, 0.05)) { why.push('막힌 땅(물·강·바다·지형)'); break; }

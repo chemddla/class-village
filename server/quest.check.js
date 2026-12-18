@@ -225,25 +225,29 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
   assert.equal(MQ_INSERTS.length, MQ_VER);
   assert.equal(mqMigrate(0), 0);
   assert.equal(mqMigrate(2), 6, '1장을 막 끝냈으면 새로 넣은 1장 방어구 단계가 다음 차례');
-  assert.equal(mqMigrate(3), 9, '2장에 들어갔으면 1장 방어구 단계는 지나간 것으로');
+  assert.equal(mqMigrate(3), 10, '2장에 들어갔으면 1장 방어구 단계는 지나간 것으로');
   assert.equal(mqMigrate(27), MAIN_STEPS.length, '다 마쳤으면 새 판에서도 다 마침');
   assert.equal(mqMigrate(10, MQ_VER), 10, '이미 새 판이면 그대로');
   for (let m = 0; m <= 27; m++) assert.ok(mqMigrate(m) >= m && mqMigrate(m) <= MAIN_STEPS.length);
   // 판 1 → 2: 8장 맨 앞(17)에 돌 무기 단계
   // (판 3 에서 4장에 한 단계가 더 들어가 그 앞을 지난 값은 1 씩 더 밀린다 · 판 4 에서 1·2장에 다섯 단계가 더 들어가 5 씩 더 밀린다)
-  assert.equal(mqMigrate(17, 1), 23, '7장을 막 끝냈으면 돌 무기 단계가 다음 차례');
-  assert.equal(mqMigrate(18, 1), 25, '필드보스를 깼으면 돌 무기 단계는 지나간 것으로');
+  assert.equal(mqMigrate(17, 1), 24, '7장을 막 끝냈으면 돌 무기 단계가 다음 차례');
+  assert.equal(mqMigrate(18, 1), 26, '필드보스를 깼으면 돌 무기 단계는 지나간 것으로');
   assert.equal(mqMigrate(32, 1), MAIN_STEPS.length);
   // 판 2 → 3: 4장 돌 생활 도구 다음(9)에 제련소 강화 단계
-  assert.equal(mqMigrate(9, 2), 14, '돌 생활 도구를 막 했으면 강화 단계가 다음 차례');
-  assert.equal(mqMigrate(10, 2), 16, '가방 Lv5 로 넘어갔으면 강화 단계는 지나간 것으로');
+  assert.equal(mqMigrate(9, 2), 15, '돌 생활 도구를 막 했으면 강화 단계가 다음 차례');
+  assert.equal(mqMigrate(10, 2), 17, '가방 Lv5 로 넘어갔으면 강화 단계는 지나간 것으로');
   assert.equal(mqMigrate(33, 2), MAIN_STEPS.length);
   // 판 3 → 4: 생활 세분화 (1장 네 단계 · 2장 낚싯대 · 9장 숲 버섯·안개 늪)
   assert.equal(mqMigrate(1, 3), 1, "'다른 생활'을 하던 중이면 꽃 꺾기부터");
   assert.equal(mqMigrate(2, 3), 6, "'다른 생활'을 했으면 새 생활 단계는 지나간 것으로, 방어구 차례");
   assert.equal(mqMigrate(3, 3), 7, '1장을 막 끝냈으면 2장 낚싯대가 다음 차례');
-  assert.equal(mqMigrate(22, 3), 27, '깊은 숲에 들어갔으면 숲 버섯이 다음 차례');
-  assert.equal(mqMigrate(23, 3), 30, '9장을 마쳤으면 새 9장 단계는 지나간 것으로');
+  assert.equal(mqMigrate(22, 3), 28, '깊은 숲에 들어갔으면 숲 버섯이 다음 차례');
+  assert.equal(mqMigrate(23, 3), 31, '9장을 마쳤으면 새 9장 단계는 지나간 것으로');
   assert.equal(mqMigrate(34, 3), MAIN_STEPS.length);
+  // 판 4 → 5: 2장 오두막 짓기 앞(8)에 텐트 키트 받기 (판 5 에서 그 뒤를 지난 값은 1 씩 더 밀린다 · 위 숫자들도 그만큼)
+  assert.equal(mqMigrate(8, 4), 8, '오두막 짓기 차례였으면 텐트 키트 받기부터 (이미 집이 있으면 바로 넘어간다)');
+  assert.equal(mqMigrate(9, 4), 10, '오두막을 지었으면 키트 단계는 지나간 것으로');
+  assert.equal(mqMigrate(41, 4), MAIN_STEPS.length);
 }
 console.log('quest.check: ok');

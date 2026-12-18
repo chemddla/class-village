@@ -202,7 +202,7 @@ export const tutXp = (from, to) => TUT_REWARDS.slice(from, to).reduce((a, [x]) =
 //   Lv30 장은 2차 전직 퀘스트(4000)도 함께 받아서 장 몫을 줄였다
 export const MAIN_QUEST = [
   { lv: 3, xp: [50, 20, 30, 30, 15, 15, 40] }, // 1장 함께하는 마을 생활: 파티 · 꽃 꺾기 · 삽 화석 · 잠자리채 곤충 · 새총 · 물뿌리개 · 나무 방어구
-  { lv: 5, xp: [40, 120, 60, 100] }, // 2장 나만의 집: 낚싯대 물고기 · 오두막 · 집 들어가기 · 가방 Lv3
+  { lv: 5, xp: [40, 40, 80, 60, 100] }, // 2장 나만의 집: 낚싯대 물고기 · 텐트 키트 받기 · 텐트 치기 · 집 들어가기 · 가방 Lv3
   { lv: 7, xp: [200, 150] }, // 3장 첫 던전: 쉬움 던전 · 가방 Lv4
   { lv: 10, need: 'job', xp: [200, 100, 200, 100] }, // 4장 새 직업으로: 돌 생활 도구 · 제련소 강화 +1 · 가방 Lv5 · 들판 방어구 세트
   { lv: 12, xp: [350, 300] }, // 5장 곰의 숲길: 보통 던전 · 곰털 배낭
@@ -222,8 +222,9 @@ export const MAIN_QUEST = [
 // 판 3 (2026-12-15): 제련소 강화 +1 단계를 4장 돌 생활 도구 다음(예전 차례 9)에 넣음
 // 판 4 (2026-12-17): 생활 세분화. 1장 '다른 생활도 해 보기'(예전 차례 1) 앞에 꽃 꺾기·삽·잠자리채·새총 네 단계(그 자리는 물뿌리개로 바뀜),
 //   2장 맨 앞(예전 3)에 낚싯대, 9장 깊은 숲 다음(예전 22)에 숲 버섯 · 안개 늪 들어가기(예전 22 자리는 늪 풀 따기로 바뀜)
-export const MQ_VER = 4;
-export const MQ_INSERTS = [[2, 9, 14, 20, 24], [17], [9], [1, 1, 1, 1, 3, 22, 22]];
+// 판 5 (2026-12-18): 집 시스템 정비로 2장 오두막 짓기(예전 차례 8)가 '텐트 키트 받기' · '텐트 치기' 두 단계가 됨 (앞에 키트 단계를 넣음)
+export const MQ_VER = 5;
+export const MQ_INSERTS = [[2, 9, 14, 20, 24], [17], [9], [1, 1, 1, 1, 3, 22, 22], [8]];
 // 예전 판(ver)의 mq → 지금 판의 mq: 끼워 넣은 자리가 이미 지나간 단계 앞이면 다 한 것으로 센다 (막 끝낸 장 끝에 들어간 단계는 이제 할 차례)
 export const mqMigrate = (mq, ver = 0) => { for (let v = ver; v < MQ_VER; v++) mq += MQ_INSERTS[v].filter((at) => at < mq).length; return mq; };
 export const MAIN_STEPS = MAIN_QUEST.flatMap((c, ch) => c.xp.map((xp) => ({ ch, xp, lv: c.lv, need: c.need ?? '' })));
@@ -1269,10 +1270,14 @@ export const HOUSE_LOTS = [3, 19, 35].flatMap((street, row) => [-1, 1].flatMap((
   z: street + side * (1.5 + HOUSE_LOT.d / 2),
   door: side < 0 ? 's' : 'n',
 }))));
+// 집 짓는 구역 (2026-12-18): 텐트 키트로 이 네모들 안 어디든 집 자리(HOUSE_LOT 크기)를 잡는다 (shared/house.js spotWhy)
+// 위 집 터 30칸이 차지하던 띠를 그대로 이은 것: 길(1·2·3번 길)과 가운데 골목(x -50 ~ -48)은 비워 둔다. 길 사이 띠는 두 줄 깊이
+// HOUSE_LOTS 는 예전 저장(출석 번호 집 터)의 집을 그 자리에 옮겨 세울 때만 쓴다
+export const HOUSE_ZONES = [[-1.75, 6.5], [11, 13], [27, 13], [39.75, 6.5]].flatMap(([z, d]) => [{ x: -40, z, w: 16, d }, { x: -63, z, w: 25, d }]);
 // 주택 마을 전체 (나무를 비우는 범위)
 export const HOUSING = { x0: -80, x1: -28, z0: -5.5, z1: 43.5 };
 const inHousing = (x, z, margin = 0) => x > HOUSING.x0 - margin && x < HOUSING.x1 + margin && z > HOUSING.z0 - margin && z < HOUSING.z1 + margin;
-export const inLot = (x, z, margin = 0) => HOUSE_LOTS.some((l) => Math.abs(x - l.x) < HOUSE_LOT.w / 2 + margin && Math.abs(z - l.z) < HOUSE_LOT.d / 2 + margin);
+export const inLot = (x, z, margin = 0) => HOUSE_ZONES.some((l) => Math.abs(x - l.x) < l.w / 2 + margin && Math.abs(z - l.z) < l.d / 2 + margin);
 
 function inPlot(x, z, margin) {
   for (const p of PLOTS) {
@@ -2644,7 +2649,7 @@ const birdFree = (x, z) => {
     const r = BIRD_CLEAR + 0.71;
     ok = Math.hypot(cx - PLAZA.x, cz - PLAZA.z) < BIRD_ROAM && !inField(cx, cz) && !isBlocked(cx, cz, r)
       && !PLOTS.some((p) => Math.abs(cx - p.x) < p.w / 2 + r && Math.abs(cz - p.z) < p.d / 2 + r)
-      && !HOUSE_LOTS.some((p) => Math.abs(cx - p.x) < HOUSE_LOT.w / 2 + r && Math.abs(cz - p.z) < HOUSE_LOT.d / 2 + r); // 학생 집 터도
+      && !inLot(cx, cz, r); // 학생 집 짓는 구역도
     birdCell.set(key, ok);
   }
   return ok;

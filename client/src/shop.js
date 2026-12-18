@@ -231,7 +231,7 @@ export function renderPharmPanel(el, { bag, lv = 0, shop = 0, money = 0, send })
 }
 
 // go: 길 안내가 가리킬 곳 (글자 또는 c 를 받아 글자를 돌려주는 함수, null 이면 가리키지 않음 · 글자의 뜻은 main.js guidePlace)
-// ── 튜토리얼: 마을 생활의 기초 조작을 하나씩 (모두 Lv1). done(c): 이 단계를 했는지 (c = { bag, money, own, dex, lv, job, j2, dc: 던전 클리어 기록, skills: 배운 스킬 id, flags, shopLv, smithLv, hallLv: 상점·작업장·마을회관 건물 레벨, workLv: 가구 공방 레벨, storeLv: 마을 창고 레벨, hasDoor: 내 집에 문이 있다 }) ──
+// ── 튜토리얼: 마을 생활의 기초 조작을 하나씩 (모두 Lv1). done(c): 이 단계를 했는지 (c = { bag, money, own, dex, lv, job, j2, dc: 던전 클리어 기록, skills: 배운 스킬 id, flags, shopLv, smithLv, hallLv: 상점·작업장·마을회관 건물 레벨, workLv: 가구 공방 레벨, storeLv: 마을 창고 레벨, hasDoor: 내 집(텐트)을 쳤다, hasKit: 텐트 키트를 들고 있다 }) ──
 const hasItem = (bag, test) => [...bag].some(([id, n]) => n > 0 && test(id));
 // 사냥할 곳: 들판은 포탈에서 멀어질수록 몬스터 레벨이 높다 (shared/world.js FIELD_MONSTERS) · Lv20 부터는 깊은 숲·안개 늪 (Lv20~40)
 export const huntAt = (lv, far = true) => (lv > 21 && !far ? '들판 던전 <b>애기곰의 숲길 매우 어려움</b>(깨면 깊은 숲·안개 늪이 열려요)이나 들판 <b>북쪽 끝</b>' : lv <= 3 ? '들판 포탈 가까운 <b>입구 풀밭</b>' : lv <= 7 ? '들판 <b>안쪽</b>(입구 풀밭 너머)' : lv <= 12 ? '들판 <b>가운데</b>' : lv <= 16 ? '들판 <b>북쪽</b>' : lv <= 21 ? '들판 <b>북쪽 끝</b>' : '<b>깊은 숲</b>이나 <b>안개 늪</b>(안쪽일수록 세요)');
@@ -239,6 +239,7 @@ export const huntAt = (lv, far = true) => (lv > 21 && !far ? '들판 던전 <b>�
 // 예전에는 done 이 바로 참이 되어, 건물이 늦은 반은 장이 통째로 경험치만 받고 지나갔다 (2장 '나만의 집' 등)
 const needSmith = (id) => (c) => (smithOk(c, id) ? '' : `<b>작업장</b>이 <b>${lvGa(RECIPES.find((r) => r.id === id)?.lv)}</b> 되어야 만들 수 있어요.<br>작업장 표지판에 재료를 내 함께 올려요.`);
 const needWork = (c) => (c.workLv >= 1 ? '' : '<b>가구 공방</b>이 지어져야 할 수 있어요.<br>광장 서쪽 가구 공방 표지판에 재료를 내 함께 지어요.');
+const needHall = (c) => (c.hallLv >= 1 ? '' : '<b>마을회관</b>이 지어져야 할 수 있어요.<br>마을회관 표지판에 재료를 내 함께 지어요.');
 const smithOk = (c, id) => c.smithLv >= (RECIPES.find((r) => r.id === id)?.lv ?? 0); // 그 물건을 만들 만큼 작업장이 지어졌다 (아니면 그 단계는 넘어간다)
 const bagStep = (bag, icon, tip) => { const r = RECIPES.find((x) => x.bag === bag); return { icon, title: `${r.name} 만들기`, go: 'workbench',
   text: `작업대에서 <b>${r.name}</b>을 만들어요.<br>가방 칸이 늘어 재료를 더 많이 들 수 있어요.<br>가방은 <b>Lv1부터 차례로</b> 만들어요.<br>${tip}`,
@@ -352,16 +353,20 @@ export const MAIN = [
       (c) => c.own.includes('can')),
     armorStep('wood', '🦺', false, '<b>I</b> 가방 창 위쪽 <b>방어구 칸</b>에서 입고 벗어요. 방어력이 오르고 갑옷은 최대 체력도 올려 줘요.'),
   ] },
-  { icon: '🏠', title: '나만의 집', intro: '물고기도 낚고, 내 집 터에 첫 오두막을 지어 봐요.', steps: [
+  { icon: '🏠', title: '나만의 집', intro: '물고기도 낚고, 마을에 내 텐트를 쳐 봐요.', steps: [
     lifeStep('rod', '🎣', '낚싯대로 물고기 낚기',
       '작업대에서 <b>나무 낚싯대</b>(Lv 4부터)를 만들어요. 재료 <b>볼펜 용수철</b>은 들판 몬스터에게서 나와요.<br>강이나 연못 가에서 <b>G</b>로 낚싯줄을 던지고, 찌가 쑥 들어가면 다시 <b>G</b>로 낚아채요.<br>낚은 물고기는 <b>B</b> 도감에 쌓여요.',
       (c) => dexHas(c, FISH_IDS)),
-    { icon: '🏠', title: '첫 오두막 짓기', go: 'cabin',
-      text: '<b>가구 공방 작업대</b>에서 바닥·벽·문·지붕을 만들어요.<br><b>내 집 터</b> 앞에서 <b>X</b>를 누르고 부품을 하나씩 끼워 집을 지어요!',
-      done: (c) => c.hasDoor, blocked: needWork },
+    { icon: '⛺', title: '텐트 키트 받기', go: 'homeDesk',
+      text: '<b>마을회관</b>에 들어가 안쪽 <b>창구 3</b>(집 담당 주민) 앞에서 <b>X</b>를 눌러요.<br><b>텐트 키트</b>를 공짜로 받을 수 있어요.',
+      done: (c) => c.hasDoor || c.hasKit, blocked: needHall },
+    { icon: '🏕️', title: '텐트 치기', go: 'cabin',
+      text: '키트를 들고 <b>주택 마을</b>(광장 서쪽 길가의 집 짓는 구역)으로 가요. 길·광장 같은 마을 공용 공간에는 못 쳐요.<br>'
+        + '집을 세울 쪽을 바라보면 땅에 네모가 보여요. <b>초록</b>이면 <b>X</b>로 텐트를 쳐요!<br>나중에 마을회관 창구 3에서 대출로 <b>일반 집</b>으로 넓힐 수 있어요.',
+      done: (c) => c.hasDoor, blocked: needHall },
     { icon: '🚪', title: '우리 집 들어가기', go: 'myDoor',
-      text: '집 <b>문 앞</b>에서 <b>X</b>를 누르면 집 안으로 들어가요. 나올 때도 문 앞에서 <b>X</b>를 눌러요.<br>집을 지으면 퀘스트 창에 <b>집 꾸미기 퀘스트</b>도 열려요.',
-      done: (c) => c.flags.homeIn, blocked: (c) => needWork(c) || (c.hasDoor ? '' : '먼저 내 집 터에 문 있는 오두막을 지어야 들어갈 수 있어요.') },
+      text: '텐트 <b>문 앞</b>에서 <b>X</b>를 누르면 안으로 들어가요. 나올 때도 문 앞에서 <b>X</b>를 눌러요.<br>텐트를 치면 퀘스트 창에 <b>집 꾸미기 퀘스트</b>도 열려요.',
+      done: (c) => c.flags.homeIn, blocked: (c) => needHall(c) || (c.hasDoor ? '' : '먼저 텐트를 쳐야 들어갈 수 있어요.') },
     bagStep(3, '👜', '재료는 나무·바위와 들판 몬스터에게서 모아요.'),
   ] },
   { icon: '🐻', title: '첫 던전', intro: '들판 안쪽 던전 포탈에 애기곰이 살아요.', steps: [

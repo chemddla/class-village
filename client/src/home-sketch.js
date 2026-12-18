@@ -1,11 +1,11 @@
-// 우리 집 · 가구 시안 화면: 바깥 집 세 채(Lv1·Lv3·Lv5)와 가구를 다 놓은 집 안을 나란히 본다 (모양은 home.js 그대로)
+// 우리 집 · 가구 시안 화면: 바깥 집 단계 여섯(텐트~Lv5)과 가구를 다 놓은 집 안을 나란히 본다 (모양은 home.js 그대로)
 // ?v=house 바깥 집 · ?v=room 집 안 · ?v=furn 가구 가까이 · &tree=pine 처럼 나무를 바꿔 본다
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { homeGeometry, roomGeometry } from './home.js';
 import { vertexColorToon, addOutline } from './materials.js';
-import { HOUSE_LOTS, FOSSILS, BUGS, FISH } from '../../shared/world.js';
-import { newHome, putPart, putRoof, putTrim, putFurn, roomOrigin, TREES, FURNITURE, HOUSE_LV_MAX } from '../../shared/house.js';
+import { FOSSILS, BUGS, FISH } from '../../shared/world.js';
+import { newHome, stageParts, STAGE_NAMES, putFurn, roomOrigin, TREES, FURNITURE, HOUSE_LV_MAX } from '../../shared/house.js';
 
 const q = new URLSearchParams(location.search);
 const view = q.get('v') ?? 'house';
@@ -34,37 +34,16 @@ const add = (geo, x, z, text) => {
   if (text) tags.push({ text, pos: new THREE.Vector3(x, 0.2, z + 5) });
 };
 
-// 집 세 채: 나무 넷을 돌려 쓴다 (?tree= 이면 그 나무로만)
+// 집 단계 여섯 (텐트 · 일반 집 · Lv2~5): 게임과 같은 정해진 모양 (shared/house.js stageParts)
 const treeAt = (i) => q.get('tree') ?? TREES[i % TREES.length];
-const LOT = 1; // 1번 집 터 (문이 남쪽 = 카메라 쪽)
-const L = HOUSE_LOTS[LOT - 1];
+const AT = [0, 0, 's']; // 문이 남쪽 = 카메라 쪽
 function house(i, lv) {
-  const t = treeAt(i);
-  const h = newHome();
-  const P = (id, x, z, s) => { const e = putPart(h, 5, id, x, z, s).err; if (e) console.warn(id, x, z, s, e); };
-  const [x0, x1, z0, z1] = lv === 1 ? [2, 3, 1, 2] : lv === 3 ? [1, 4, 1, 3] : [0, 5, 0, 3];
-  for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) P(`floor_${t}`, x, z, -1);
-  const wall = lv === 5 ? 'logwall' : `wall_${t}`;
-  const doorX = Math.floor((x0 + x1) / 2);
-  for (let x = x0; x <= x1; x++) {
-    P(x === doorX ? (lv === 5 ? 'olddoor' : `door_${t}`) : lv > 1 && x % 2 ? `window_${t}` : wall, x, z0, 0);
-    P(wall, x, z1 + 1, 0);
-  }
-  for (let z = z0; z <= z1; z++) { P(lv > 1 && z === z0 + 1 ? `window_${t}` : wall, x0, z, 1); P(wall, x1 + 1, z, 1); }
-  putRoof(h, lv === 1 ? 'roof_grass' : `roof_log_${t}`, 99);
-  if (lv > 1) putTrim(h, 'trim');
-  if (lv === 5) {
-    for (let x = 0; x < 6; x++) if (x !== doorX && x !== doorX - 1) P('fence', x, -2, -1);
-    P('flowerbox', 0, -1, -1); P('mailbox', 5, -1, -1); P('nameplate', doorX - 1, -2, -1); P('flowerbox', 4, -1, -1);
-  }
-  return h;
+  return { ...newHome(), lv, at: AT, ...stageParts(lv) };
 }
 
 if (view === 'house') {
-  [1, 3, 5].forEach((lv, i) => {
-    const g = homeGeometry(LOT, house(i, lv));
-    g.translate(-L.x, 0, -L.z);
-    add(g, (i - 1) * 10, 0, `Lv${lv} · ${treeAt(i)}`);
+  [0, 1, 2, 3, 4, 5].forEach((lv, i) => {
+    add(homeGeometry(1, house(i, lv)), ((i % 3) - 1) * 10, Math.floor(i / 3) * -12, STAGE_NAMES[lv]); // 두 줄: 앞 줄 텐트·일반 집·Lv2
   });
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshLambertMaterial({ color: 0x9fd27a }));
   ground.rotation.x = -Math.PI / 2;
@@ -86,8 +65,8 @@ if (view === 'house') {
       fx += w + 1;
     }
   }
-  const g = roomGeometry(LOT, h);
-  const [ox, oz] = roomOrigin(LOT);
+  const g = roomGeometry(1, h);
+  const [ox, oz] = roomOrigin(1);
   g.translate(-ox, 0, -oz);
   add(g, 0, 0);
 }

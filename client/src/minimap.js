@@ -1,7 +1,7 @@
 // 우측 하단 미니맵: 섬 전체를 한눈에. 카메라가 보는 쪽이 늘 위로 오게 돌아간다
 import {
   FIELD_BOSS, DG_ENTRY_GATES,
-  WORLD, HALF, COLORS, PLAZA, PLOTS, lakeDist, terrainH, HOUSE_LOTS, HOUSE_LOT, onRoad, BRIDGE, RIVER_HALF_WIDTH, BEACH, islandN, shoreN, riverCenterZ,
+  WORLD, HALF, COLORS, PLAZA, PLOTS, lakeDist, terrainH, HOUSE_ZONES, onRoad, BRIDGE, RIVER_HALF_WIDTH, BEACH, islandN, shoreN, riverCenterZ,
   FIELD, FIELD_MAP, FIELD_POND, PORTALS, FIELD_DG_GATE, fieldEdge, inField,
   FOREST_GATHER,
 } from '../../shared/world.js';
@@ -44,11 +44,11 @@ function drawBackground() {
     g.arc(...at(t.x, t.z), Math.max(1.2, t.r * s * 1.6), 0, Math.PI * 2);
     g.fill();
   }
-  // 집 터 (옅게) · 건물 터 (진하게)
-  g.fillStyle = 'rgba(232, 150, 120, 0.45)';
-  for (const l of HOUSE_LOTS) {
-    const [x, z] = at(l.x - HOUSE_LOT.w / 2, l.z - HOUSE_LOT.d / 2);
-    g.fillRect(x, z, HOUSE_LOT.w * s, HOUSE_LOT.d * s);
+  // 집 짓는 구역 (옅게) · 건물 터 (진하게)
+  g.fillStyle = 'rgba(232, 150, 120, 0.3)';
+  for (const l of HOUSE_ZONES) {
+    const [x, z] = at(l.x - l.w / 2, l.z - l.d / 2);
+    g.fillRect(x, z, l.w * s, l.d * s);
   }
   g.fillStyle = 'rgba(160, 120, 80, 0.55)';
   for (const p of PLOTS) {
@@ -290,8 +290,8 @@ export function createMinimap(canvas) {
     g.translate((map.x - cx) * s, (map.z - cz) * s);
     g.drawImage(bgOf(map), -map.range * s, -map.range * s, map.range * 2 * s, map.range * 2 * s);
     const P = (x, z) => [(x - map.x) * s, (z - map.z) * s];
-    const marks = map.key === 'village' && home > 0 && HOUSE_LOTS[home - 1]
-      ? [...MARKS.village, { x: HOUSE_LOTS[home - 1].x, z: HOUSE_LOTS[home - 1].z, icon: '🏠', name: '우리 집' }] : MARKS[map.key];
+    const marks = map.key === 'village' && home
+      ? [...MARKS.village, { x: home[0], z: home[1], icon: '🏠', name: '우리 집' }] : MARKS[map.key];
     for (const label of o.labels ? [false, true] : [false]) {
       for (const m of marks) {
         const [x, z] = P(m.x, m.z);
@@ -397,9 +397,9 @@ export function createMinimap(canvas) {
     return { slot, map: slot >= 0 ? arena : me ? mapOf(me.x, me.z) : maps.village };
   }
 
-  // me: 내 캐릭터, others: 다른 학생 캐릭터 목록, yaw: 카메라 방향, home: 내 집 터 번호 (0 이면 없음)
+  // me: 내 캐릭터, others: 다른 학생 캐릭터 목록, yaw: 카메라 방향, home: 내 집 자리 [x, z, 문] (null 이면 없음)
   // party: 같은 파티 친구 [{ x, z, colorIndex }] (멀리 있어도 서버가 알려 준 자리. 같은 맵에 있을 때만 금테 두른 큰 점으로)
-  function draw(me, others, yaw, party = [], home = 0) {
+  function draw(me, others, yaw, party = [], home = null) {
     last = [me, others, yaw, party, home];
     const size = canvas.clientWidth;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
