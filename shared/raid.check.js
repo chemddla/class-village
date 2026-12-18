@@ -1,6 +1,6 @@
 // 레이드 규칙 자가 점검: node shared/raid.check.js
 import assert from 'node:assert/strict';
-import { RAID, RAID_EXIT, inRaid, raidBlocked, raidWeek, raidWeekLeft, raidHits, raidClamp, raidMaxHp, RAID_PATTERNS, RAID_BOSSES, RAID_BOSS_NOW } from './raid.js';
+import { raidSpots, RAID, RAID_EXIT, inRaid, raidBlocked, raidWeek, raidWeekLeft, raidHits, raidClamp, raidMaxHp, RAID_PATTERNS, RAID_BOSSES, RAID_BOSS_NOW } from './raid.js';
 import { isBlocked, PORTALS, portalArrive, inField } from './world.js';
 import { mapKey } from './house.js';
 
@@ -35,6 +35,14 @@ assert.ok(raidHits({ k: 'sweep', x: 0, z: 0, rot: Math.PI / 2 }, PW.r - 1, 0), '
 assert.ok(raidHits({ k: 'charge', x: 0, z: 0, rot: 0 }, PC.half - 0.2, PC.len * 0.6), '돌진 길 위');
 assert.ok(!raidHits({ k: 'charge', x: 0, z: 0, rot: 0 }, PC.half + 1, PC.len * 0.6), '돌진 길 옆');
 assert.ok(!raidHits({ k: 'charge', x: 0, z: 0, rot: 0 }, 0, RAID_PATTERNS.charge.len + 2), '돌진 길 끝 너머');
+const { roar: PR, rocks: PK } = RAID_PATTERNS;
+assert.ok(raidHits({ k: 'tailspin', x: 0, z: 0, rot: 0 }, 0, -5), '꼬리 돌기는 뒤도');
+assert.ok(!raidHits({ k: 'roar', x: 0, z: 0, rot: 0 }, PR.r0 - 1, 0), '포효 안쪽은 안전');
+assert.ok(raidHits({ k: 'roar', x: 0, z: 0, rot: 0 }, 0, PR.r0 + 3), '포효 띠');
+assert.ok(!raidHits({ k: 'roar', x: 0, z: 0, rot: 0 }, PR.r + 2, 0), '포효 밖');
+assert.equal(raidSpots({ k: 'rocks', x: 1, z: 2, rot: 0 }).length, PK.n + 1);
+for (const [x, z] of raidSpots({ k: 'rocks', x: 0, z: 0, rot: 0.3 })) assert.ok(raidHits({ k: 'rocks', x: 0, z: 0, rot: 0.3 }, x + PK.r - 0.2, z), '바위 자리');
+assert.ok(!raidHits({ k: 'rocks', x: 0, z: 0, rot: 0 }, 0, PK.gap), '바위 사이 (반 칸 비킨 둘레라 바로 앞은 빈자리)');
 assert.ok(!raidHits({ k: 'nope', x: 0, z: 0, rot: 0 }, 0, 0));
 
 // 보스는 싸움터 안

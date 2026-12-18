@@ -6093,7 +6093,7 @@ const tyrannoHeadRow = [() => {
 }];
 // 레이드 보스 티라노 (monsters.html?set=tyranno): 게임 속 크기 그대로 · 바닥 예고까지 (몸·동작은 monsters/raidboss.js)
 // 패턴은 서버가 'raidAct' 로 알려 주는 것을 흉내 낸다: 쿵쿵 발구르기는 앞 10m 를 노리고, 깨물기·돌진은 보스 자리에서
-const tyrannoRow = [['idle', '대기'], ['slam', RAID_PATTERNS.slam.name, 0, 10], ['sweep', RAID_PATTERNS.sweep.name, 0, 0], ['charge', RAID_PATTERNS.charge.name, 0, 0], ['die', '쓰러짐']].map(([k, label, ax, az]) => () => {
+const tyrannoRow = [['idle', '대기'], ['slam', RAID_PATTERNS.slam.name, 0, 10], ['sweep', RAID_PATTERNS.sweep.name, 0, 0], ['charge', RAID_PATTERNS.charge.name, 0, 0], ['tailspin', RAID_PATTERNS.tailspin.name, 0, 0], ['roar', RAID_PATTERNS.roar.name, 0, 0], ['rocks', RAID_PATTERNS.rocks.name, 0, 10], ['die', '쓰러짐']].map(([k, label, ax, az]) => () => {
   const g = new THREE.Group();
   const B = createRaidBoss(g, {});
   B.setState(0, 0, 0, 1, 1);
