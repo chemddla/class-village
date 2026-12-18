@@ -1213,11 +1213,10 @@ function buildPlots(group, labels, plotLabels, plotSigns) {
     plotLabels[p.id] = label; // 다 지으면 '○○ 터' → 건물 이름으로 바꾼다 (main.js)
     group.add(label);
   }
-  // 집 짓는 구역: 네 모서리에 작은 말뚝 · 북서 말뚝에 '집 짓는 구역' 표지 (마을회관 창구 3 텐트 키트로 이 안 어디든 친다)
+  // 집 짓는 구역: 북서 모서리에 '집 짓는 구역' 표지만 (말뚝은 없앰 2026-12-18 · 구역은 지도의 주황 칸) (마을회관 창구 1 텐트 키트로 이 안 어디든 친다)
   for (const l of HOUSE_ZONES) {
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push(paint(new THREE.BoxGeometry(0.1, 0.6, 0.1).translate(l.x + sx * (l.w / 2 - 0.15), 0.3, l.z + sz * (l.d / 2 - 0.15)), 0xa8764a));
     const label = makeLabel('⛺ 집 짓는 구역', { bg: 'rgba(255,250,240,0.85)', size: 0.55 });
-    label.userData.base = new THREE.Vector3(l.x - l.w / 2 + 0.15, 0.95, l.z - l.d / 2 + 0.15); // 북서 모서리 말뚝 위 (가운데는 집이 덮는다)
+    label.userData.base = new THREE.Vector3(l.x - l.w / 2 + 0.15, 0.7, l.z - l.d / 2 + 0.15); // 북서 모서리 (가운데는 집이 덮는다)
     labels.push(label);
     group.add(label);
   }

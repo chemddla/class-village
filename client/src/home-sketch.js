@@ -5,7 +5,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { homeGeometry, roomGeometry } from './home.js';
 import { vertexColorToon, addOutline } from './materials.js';
 import { FOSSILS, BUGS, FISH } from '../../shared/world.js';
-import { newHome, stageParts, STAGE_NAMES, putFurn, roomOrigin, TREES, FURNITURE, HOUSE_LV_MAX } from '../../shared/house.js';
+import { newHome, stageParts, STAGE_NAMES, putFurn, floorOrigin, floorHome, TREES, FURNITURE, HOUSE_LV_MAX } from '../../shared/house.js';
 
 const q = new URLSearchParams(location.search);
 const view = q.get('v') ?? 'house';
@@ -34,7 +34,7 @@ const add = (geo, x, z, text) => {
   if (text) tags.push({ text, pos: new THREE.Vector3(x, 0.2, z + 5) });
 };
 
-// 집 단계 여섯 (텐트 · 일반 집 · Lv2~5): 게임과 같은 정해진 모양 (shared/house.js stageParts)
+// 집 단계 열 (텐트 · 일반 집 · Lv2~5 · 2층집 · 큰 2층집 · 곁방 집 · 저택): 게임과 같은 정해진 모양 (shared/house.js stageParts)
 const treeAt = (i) => q.get('tree') ?? TREES[i % TREES.length];
 const AT = [0, 0, 's']; // 문이 남쪽 = 카메라 쪽
 function house(i, lv) {
@@ -42,9 +42,9 @@ function house(i, lv) {
 }
 
 if (view === 'house') {
-  [0, 1, 2, 3, 4, 5].forEach((lv, i) => {
-    add(homeGeometry(1, house(i, lv)), ((i % 3) - 1) * 10, Math.floor(i / 3) * -12, STAGE_NAMES[lv]); // 두 줄: 앞 줄 텐트·일반 집·Lv2
-  });
+  for (let lv = 0; lv <= HOUSE_LV_MAX; lv++) {
+    add(homeGeometry(1, house(lv, lv)), ((lv % 4) - 1.5) * 10, Math.floor(lv / 4) * -12, STAGE_NAMES[lv]); // 두 줄: 앞 줄 텐트 ~ Lv3
+  }
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshLambertMaterial({ color: 0x9fd27a }));
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
@@ -65,8 +65,10 @@ if (view === 'house') {
       fx += w + 1;
     }
   }
-  const g = roomGeometry(1, h);
-  const [ox, oz] = roomOrigin(1);
+  // ?v=room&fl=1 · 2 · 3: 가구 없는 2층 · 왼쪽 방 · 오른쪽 방 (계단·옆방 문 보기)
+  const fl = +(q.get('fl') ?? 0);
+  const g = roomGeometry(1, fl ? floorHome(h, fl) : h);
+  const [ox, oz] = floorOrigin(1, fl);
   g.translate(-ox, 0, -oz);
   add(g, 0, 0);
 }
@@ -77,6 +79,7 @@ const controls = new OrbitControls(camera, canvas);
 if (view === 'house') { const i = q.get('i'); if (i != null) { camera.position.set((+i - 1) * 10 - 3, 5, 9); controls.target.set((+i - 1) * 10, 1.4, 0); } else { camera.position.set(-8, 14, 26); controls.target.set(0, 1, 0); } }
 else if (view === 'room') { camera.position.set(0, 13, 12); controls.target.set(0, 0, -0.5); }
 else { const r = +(q.get('r') ?? 0), x = (+(q.get('c') ?? 0) - 1) * 3.6, z = (8.5 - 17 + 4 * r) * 0.5; camera.position.set(x, 2.6, z + 3.2); controls.target.set(x, 0.6, z); } // ?v=furn&r=줄 0~4&c=칸 0~2
+if (q.get('cam')) { const [x, y, z, tx, ty, tz] = q.get('cam').split(',').map(Number); camera.position.set(x, y, z); controls.target.set(tx, ty, tz); } // ?cam=카메라 x,y,z,볼 곳 x,y,z (방 가운데가 0,0,0)
 controls.enableDamping = true;
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();

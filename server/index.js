@@ -49,7 +49,7 @@ import { MONEY_MAX, ownList, ownText, bagRoom, BAG_INF, POTION_BY_ID, POTION_CD,
 import { rollLoot, LOOT, bossExtraLoot, dgBoxId, dgBoxDiff, dgBoxKind, rollDgBox } from '../shared/loot.js';
 import { BUILDINGS, ALWAYS_OPEN, WOOD_LEVELS, cleanVillage, onNewBridge, standing, inBuilt, CRAFTED, buildLevel } from '../shared/ages.js';
 import * as classes from './classes.js';
-import { houseSolid, inRooms, mapKey, HOUSE_ITEMS, roomAt, SALON_LOT, salonChairNear, HALL_LOT, hallSeatNear } from '../shared/house.js';
+import { houseSolid, inRooms, mapKey, HOUSE_ITEMS, HALL_OUT, roomAt, SALON_LOT, salonChairNear, HALL_LOT, hallSeatNear } from '../shared/house.js';
 import { clothList, CLOTH_KEYS, origList } from '../shared/clothes.js';
 import { armorList, wornList } from '../shared/armor.js';
 import { enhOf, enhText } from '../shared/forge.js';
@@ -1315,7 +1315,7 @@ class VillageRoom extends Room {
       if (!p || typeof text !== 'string') return;
       const t = text.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40); // 줄바꿈 등 제어 문자는 뺀다
       if (!t) return;
-      // 실험용 명령 (테스트 서버에서만, 다른 사람에게는 안 보임): /teacher = 돈·재료 가득·가방 칸 끝없이, /building = 집 부품·가구 가득, /equipment = 무기 포함 도구 하나씩, /warrior·/archer·/wizard·/thief = 그 직업으로 바로 전직, /knight·/dual·/great·/long = 바로 2차 전직, /job2 next·reset = 2차 전직 퀘스트 한 단계 넘기기·처음부터, /eliminate = 가방 비우기, /level n = 레벨 n 으로, /town n = 마을 건물을 모두 Lv n 으로, /quest = 퀘스트 모두 깨기(레벨이 모자라면 올림), /weather 날씨 · /time 하루 시간 = 모두의 날씨·시간 바꾸기, /snow = 눈 오게 하고 땅에 눈을 바로 가득 (눈사람 시험)
+      // 실험용 명령 (테스트 서버에서만, 다른 사람에게는 안 보임): /teacher = 돈·재료 가득·가방 칸 끝없이, /building = 가구 가득, /house = 집 시험 처음부터 (내 집 없애기 · 마을회관 짓고 돈 가득 · 마을회관 문 앞으로), /houselv 10 = 세운 집을 그 단계까지, /equipment = 무기 포함 도구 하나씩, /warrior·/archer·/wizard·/thief = 그 직업으로 바로 전직, /knight·/dual·/great·/long = 바로 2차 전직, /job2 next·reset = 2차 전직 퀘스트 한 단계 넘기기·처음부터, /eliminate = 가방 비우기, /level n = 레벨 n 으로, /town n = 마을 건물을 모두 Lv n 으로, /quest = 퀘스트 모두 깨기(레벨이 모자라면 올림), /weather 날씨 · /time 하루 시간 = 모두의 날씨·시간 바꾸기, /snow = 눈 오게 하고 땅에 눈을 바로 가득 (눈사람 시험)
       if (FREE_LOOK && t === '/teacher') {
         p.c = MONEY_MAX;
         p.bl = BAG_INF;
@@ -1337,8 +1337,25 @@ class VillageRoom extends Room {
         this.broadcast('village', v);
         return;
       }
-      if (FREE_LOOK && t === '/building') { // 집 부품(건축재료)·가구를 나무 종류까지 모두 BAG_MAX 개씩
-        for (const id of Object.keys(HOUSE_ITEMS)) p.bag.set(id, BAG_MAX);
+      if (FREE_LOOK && t === '/building') { // 가구를 나무 종류까지 모두 BAG_MAX 개씩 (집 부품은 이제 안 쓴다)
+        for (const [id, it] of Object.entries(HOUSE_ITEMS)) if (it.furn) p.bag.set(id, BAG_MAX);
+        return;
+      }
+      if (FREE_LOOK && t === '/house') { // 집 시험을 처음부터: 내 집을 없애고(키트·빚도), 마을회관이 없으면 Lv1 로 짓고, 돈을 가득 채워 마을회관 문 앞으로 (들어가서 창구 1 먼치킨에게 G, 또는 창구 앞에서 X)
+        this.homeReset?.(client);
+        if (!this.village.built.townhall) { this.village.built.townhall = 1; delete this.village.work.townhall; this.broadcast('village', this.village); }
+        p.c = MONEY_MAX;
+        this.stopFishing(client.sessionId);
+        const [hx, hz] = HALL_OUT;
+        p.x = toCm(hx);
+        p.z = toCm(hz);
+        this.last.set(client.sessionId, { x: hx, z: hz, t: Date.now() });
+        client.send('fix', [p.x, p.z]);
+        return;
+      }
+      if (FREE_LOOK && /^\/houselv [0-9]{1,2}$/.test(t)) { // 집 시험: 세운 내 집을 그 단계까지 빚 없이 (예: /houselv 10 = 큰 저택)
+        const why = this.homeLevel?.(client, +t.slice(9));
+        if (why) client.send('homeNo', why);
         return;
       }
       if (FREE_LOOK && t === '/dura all') { // 이 방에 들어와 있는 모두의 도구·무기 내구도를 가득 (돌로 바꾼 것은 돌 내구도로). 예전 화면도 'dura' 는 알아듣는다

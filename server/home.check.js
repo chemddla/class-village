@@ -13,6 +13,7 @@ const room = { village: newVillage(), state: { players: new Map([['s1', p]]) }, 
 const client = { sessionId: 's1', userData: {}, send: (t, m) => said.push([t, m]) };
 const craft = (id, n) => { client.userData.homeAt = 0; handlers.homeCraft(client, [id, n]); return said.at(-1); };
 setupHome(room);
+room.homes.clear(); // 이 컴퓨터에 저장된 체험 학생 집(로컬 시험)은 빼고 빈 마을에서
 
 // 가구 공방: 가구만 만든다 (집 부품은 이제 안 만든다)
 assert.match(craft('chair_oak', 1)[1], /가까이/);
@@ -35,7 +36,7 @@ assert.equal(p.c, 0);
 assert.ok(BUILDINGS.workshop);
 p.bag.delete('desk_oak');
 
-// 마을회관 창구 3: 체험 학생은 빈 집 번호를 받고, 창구 앞에서 키트를 받는다. 텐트를 안 치고 나가면 번호를 비운다
+// 마을회관 창구 1: 체험 학생은 빈 집 번호를 받고, 창구 앞에서 키트를 받는다. 텐트를 안 치고 나가면 번호를 비운다
 room.who = new Map();
 room.last = new Map();
 const sync = [];
@@ -47,7 +48,7 @@ room.who.set('s1', j);
 const act = (t, m) => { client.userData.homeAt = 0; handlers[t](client, m); return said.at(-1); };
 const toDesk = () => { p.x = toCm(HOME_DESK[0]); p.z = toCm(HOME_DESK[1]); };
 p.x = 0; p.z = 0;
-assert.match(act('homeKit')[1], /창구 3 앞/);
+assert.match(act('homeKit')[1], /창구 1 앞/);
 toDesk();
 assert.equal(act('homeKit')[0], 'homeDone');
 assert.ok(j.home.kit);
@@ -265,7 +266,7 @@ assert.ok(!Object.keys(CLOTH_BY_ID[cid].look).some((key) => key in JSON.parse(p.
 p.x = 0; p.z = 0;
 wear([CLOTH_BY_ID[cid].slot, cid]);
 assert.ok(Object.keys(CLOTH_BY_ID[cid].look).every((key) => key in JSON.parse(p.look)), '광장에서도 가진 옷 입기');
-console.log('home.check: ok');
+
 
 // 집 부품·가구도 상점에 판다 (공방 레벨 × 5 + 만들 때 낸 돈) · 눈사람 굿즈는 안 판다
 {
@@ -274,3 +275,32 @@ console.log('home.check: ok');
   assert.equal(sellPrice('trim'), 35);
   assert.equal(sellPrice('snowdoll'), 0);
 }
+
+// 2층집: 계단 앞에서 X → 다른 층 계단 앞으로 · 가구는 서 있는 층에
+{
+  const { stairsAt, floorHome, upOrigin } = await import('../shared/house.js');
+  Object.assign(k.home, { lv: 6, debt: 0, furn: [], furn2: [] });
+  const [ux, uz] = roomOrigin(k.lot);
+  p.x = toCm(ux); p.z = toCm(uz + 1);
+  assert.match(act('homeStairs')[1], /계단이나 방 문 앞/);
+  const [sx, sz] = stairsAt(k.lot, k.home, 0);
+  p.x = toCm(sx); p.z = toCm(sz);
+  const up = stairsAt(k.lot, k.home, 1);
+  assert.deepEqual(act('homeStairs'), ['fix', [toCm(up[0]), toCm(up[1])]], '2층으로');
+  p.x = toCm(up[0]); p.z = toCm(up[1]);
+  p.bag.set('partition_oak', 1);
+  act('homeFurn', ['partition_oak', 6, 2, 0]);
+  assert.equal(k.home.furn2.length, 1, '2층에 섰으면 2층에 놓인다');
+  assert.equal(k.home.furn.length, 0);
+  assert.ok(Math.abs(upOrigin(k.lot)[0] - up[0]) < 6);
+  assert.equal(floorHome(k.home, 1).furn[0][0], 'partition_oak');
+  // Lv9: 거실 오른쪽 벽 문 → 오른쪽 방 (옆방으로 걸어 들어가듯)
+  const { passages, floorOrigin, roomFloor } = await import('../shared/house.js');
+  Object.assign(k.home, { lv: 9 });
+  const door = passages(k.lot, k.home, 0).find((q) => q.to === 3);
+  p.x = toCm(door.at[0]); p.z = toCm(door.at[1]);
+  const [, [tx, tz]] = act('homeStairs');
+  assert.equal(roomFloor(fromCm(tx), fromCm(tz)), 3, '오른쪽 방으로');
+  assert.ok(Math.hypot(fromCm(tx) - floorOrigin(k.lot, 3)[0], fromCm(tz) - floorOrigin(k.lot, 3)[1]) < 6);
+}
+console.log('home.check: ok');

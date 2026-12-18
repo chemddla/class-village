@@ -90,7 +90,7 @@ assert.equal(back.debt, 700);
 assert.equal(back.furn.length, f.furn.length);
 assert.deepEqual(back.parts, f.parts);
 assert.deepEqual(cleanHome({ at: null, kit: true, lv: 3, furn: [] }), { ...newHome(), kit: true, lv: 3 }, '이사 중 (키트에 접은 집)');
-assert.deepEqual(cleanHome({ at: [0, 0, 's'], lv: 9, debt: -5, furn: [['bed_oak', -5, 0, 0]], door: 7 }), { ...newHome(), kit: true }, '망가진 자리는 키트로');
+assert.deepEqual(cleanHome({ at: [0, 0, 's'], lv: 99, debt: -5, furn: [['bed_oak', -5, 0, 0]], door: 7 }), { ...newHome(), kit: true }, '망가진 자리는 키트로');
 assert.deepEqual(cleanHome(null), newHome());
 // 예전 저장 (at 없음, 출석 번호 집 터에 부품을 끼워 지었다): 문 있는 집은 그 집 터 자리에 그 레벨로 서고, 부품은 refund
 const old = cleanHome({ parts: [['floor_oak', 2, 1, -1], ['floor_oak', 3, 1, -1], ['door_oak', 2, 1, 0], ['wall_oak', 3, 1, 0]], roof: ['roof_grass', 2], trim: 'trim', lv: 3, furn: [['chair_oak', 1, 1, 0]], door: 1 }, 7);
@@ -166,9 +166,9 @@ assert.deepEqual(homeQuestsNew({ ...newHome(), lv: 3 }), [], '안 친 집');
 const qd = { ...bare, furn: [['chair_oak', 1, 5, 0], ['desk_pine', 3, 5, 0], ['box_oak', 1, 3, 0]] };
 assert.deepEqual(homeQuestsNew(qd), [0, 1, 2]);
 assert.deepEqual(homeQuestsNew(qd, 0b011), [2]);
-// 마을회관 창구 3: 손님이 설 수 있는 자리이고, 창구 1·2 앞은 아니다
+// 마을회관 창구 1: 손님이 설 수 있는 자리이고, 창구 2·3 앞은 아니다
 assert.ok(!hallBlocked(...HOME_DESK) && roomAt(...HOME_DESK) === HALL_LOT && homeDeskNear(...HOME_DESK));
-assert.ok(!homeDeskNear(-30, HOME_DESK[1]) && !homeDeskNear(-32.3, HOME_DESK[1]) && !homeDeskNear(0, 0));
+assert.ok(!homeDeskNear(-30, HOME_DESK[1]) && !homeDeskNear(-27.7, HOME_DESK[1]) && !homeDeskNear(0, 0));
 console.log('house: 모두 통과');
 
 // 공사 게시판: 가게 방 안에 서 있고 (막힘), 앞(방 안쪽 -z 0.8m)에 서서 X 를 누를 수 있다
@@ -181,4 +181,116 @@ console.log('house: 모두 통과');
     assert.ok(Math.hypot(x - VISITS[id].in[0], z - VISITS[id].in[1]) > 1.2, `${id} 게시판은 안 문 앞을 막지 않음`);
   }
   console.log('house: 공사 게시판 통과');
+}
+
+// 2층집 (2026-12-18): Lv6 부터 계단 · 2층 방 · 2층 가구는 furn2 · 계단 자리 가구는 옮기거나 가방으로
+{
+  const { floorHome, stairsAt, stairCells, roomFloor, upOrigin, UP_LV, furnCells } = await import('./house.js');
+  assert.equal(HOUSE_LV_MAX, 10);
+  assert.equal(STAGE_NAMES.length, LOANS.length);
+  for (let lot = 1; lot <= 30; lot++) {
+    const [ux, uz] = upOrigin(lot);
+    assert.equal(roomAt(ux, uz), lot, `${lot} 2층도 그 집`);
+    assert.equal(roomFloor(ux, uz), 1);
+    assert.equal(roomFloor(...roomOrigin(lot)), 0);
+    assert.ok(Math.abs(ux) + 6.1 < 86, `${lot} 2층이 대결장에 닿지 않음`);
+    assert.notEqual(mapKey(ux, uz, false), mapKey(...roomOrigin(lot), false), '1층·2층 친구는 따로 보인다');
+  }
+  const h = { ...newHome(), lv: 5, debt: 0, furn: [], furn2: [] };
+  assert.equal(stairsAt(3, h, 0), null, 'Lv5 는 계단 없음');
+  assert.ok(roomBlocked(3, h, ...upOrigin(3)), 'Lv5 는 2층에 못 감');
+  assert.equal(putFurn(h, 'chair_oak', 0, 16, 2), '');  // 계단이 생길 자리
+  upHouse(h);
+  assert.equal(h.lv, UP_LV);
+  assert.equal(h.debt, LOANS[UP_LV]);
+  const keep = new Set(stairCells(h).map(String));
+  assert.ok(h.furn.length + (h.spill?.length ?? 0) === 1 && !h.furn.some((f) => furnCells(f).some((c) => keep.has(String(c)))), '계단 자리 가구는 비킴');
+  for (const fl of [0, 1]) {
+    const [sx, sz] = stairsAt(3, h, fl);
+    assert.equal(roomFloor(sx, sz), fl);
+    assert.ok(!roomBlocked(3, h, sx, sz), `${fl}층 계단 앞에 설 수 있음`);
+  }
+  assert.ok(!roomBlocked(3, h, ...upOrigin(3)), '2층 가운데 걸을 수 있음');
+  const up = floorHome(h, 1);
+  assert.equal(putFurn(up, 'partition_oak', 0, 0, 0), '', '2층에 칸막이');
+  assert.equal(putFurn(up, 'bed_oak', 0, 5, 2), '계단·문 앞은 비워 둬요');
+  assert.equal(h.furn2.length, 1, '2층 가구는 furn2 에');
+  const back = cleanHome(JSON.parse(JSON.stringify(h)));
+  assert.equal(back.furn2.length, 1, '2층 가구가 저장에서 살아남음');
+  const low = cleanHome({ ...JSON.parse(JSON.stringify(h)), lv: 5 });
+  assert.equal(low.furn2.length, 0, 'Lv5 저장의 2층 가구는 가방으로');
+  assert.ok(low.spill.length >= 1);
+  console.log('house: 2층집 통과');
+}
+
+// 옆방 (Lv8 왼쪽 방 · Lv9 오른쪽 방): 거실 옆 벽 문 앞에서 X → 그 방 문 앞. 방 넷은 칸 안에서 겹치지 않는다
+{
+  const { floorHome, passages, roomFloor, floorOrigin, hasFloor, roomSize: rs } = await import('./house.js');
+  for (let lot = 1; lot <= 30; lot++) {
+    const boxes = [0, 1, 2, 3].map((fl) => { const [ox, oz] = floorOrigin(lot, fl); const [W, D] = rs({ lv: 9, floor: fl }).map((n) => (n * FC) / 2); return [ox - W, ox + W, oz - D, oz + D, fl]; });
+    for (const [x0, x1, z0, z1, fl] of boxes) {
+      for (const [x, z] of [[x0 + 0.1, z0 + 0.1], [x1 - 0.1, z1 - 0.1]]) { assert.equal(roomAt(x, z), lot, `${lot}-${fl} 방 모서리도 그 집`); assert.equal(roomFloor(x, z), fl); }
+      assert.ok(Math.abs(x0) < 86 && Math.abs(x1) < 86, '대결장에 닿지 않음');
+    }
+    assert.equal(new Set([0, 1, 2, 3].map((fl) => mapKey(...floorOrigin(lot, fl), false))).size, 4, '방마다 따로 보인다');
+  }
+  const h = { ...newHome(), lv: 7, furn: [], furn2: [], furn3: [], furn4: [] };
+  assert.ok(!hasFloor(h, 2) && roomBlocked(5, h, ...floorOrigin(5, 2)), 'Lv7 은 옆방 없음');
+  assert.equal(putFurn(h, 'chair_oak', 0, 9, 2), ''); // 왼쪽 문이 날 자리
+  upHouse(h);
+  assert.ok(hasFloor(h, 2) && !hasFloor(h, 3), 'Lv8 왼쪽 방만');
+  assert.ok(!h.furn.some(([, x, z]) => x === 0 && z === 9), '문 자리 가구는 비킴');
+  upHouse(h);
+  assert.equal(h.lv, 9);
+  for (const fl of [0, 1, 2, 3]) {
+    for (const q of passages(5, h, fl)) {
+      assert.equal(roomFloor(...q.at), fl, `${fl} → ${q.to} 길은 그 방 안`);
+      assert.ok(!roomBlocked(5, h, ...q.at), `${fl} → ${q.to} 길 앞에 설 수 있음`);
+      assert.ok(passages(5, h, q.to).some((b) => b.to === fl), `${q.to} 에서 ${fl} 로 돌아오는 길`);
+    }
+  }
+  assert.deepEqual(passages(5, h, 0).map((q) => q.name).sort(), ['2층으로', '오른쪽 방으로', '왼쪽 방으로']);
+  const left = floorHome(h, 2);
+  assert.equal(putFurn(left, 'frame', 19, 7, 3), '문 자리에는 걸 수 없어요');
+  assert.equal(putFurn(left, 'bed_oak', 4, 4, 0), '');
+  assert.equal(h.furn3.length, 1);
+  assert.equal(cleanHome(JSON.parse(JSON.stringify(h))).furn3.length, 1, '옆방 가구가 저장에서 살아남음');
+  console.log('house: 옆방 통과');
+}
+
+// 안방 (Lv10): 거실 정면(뒤 벽) 문 ↔ 안방 앞 벽 문. 안방은 가게 방들 남쪽 빈 띠에 집마다 하나 (대결장·가게 방과 겹치지 않음)
+{
+  const { passages, roomFloor, floorOrigin, hasFloor, floorHome, roomSize: rs, FLOORS } = await import('./house.js');
+  const { duelSlot } = await import('./duel.js');
+  const seen = new Set();
+  for (let lot = 1; lot <= 30; lot++) {
+    const [ox, oz] = floorOrigin(lot, 4);
+    const [W, D] = rs({ lv: 10, floor: 4 }).map((n) => (n * FC) / 2);
+    for (const [x, z] of [[ox - W + 0.1, oz - D + 0.1], [ox + W - 0.1, oz + D - 0.1], [ox, oz]]) {
+      assert.equal(roomAt(x, z), lot, `${lot} 안방 모서리도 그 집`);
+      assert.equal(roomFloor(x, z), 4);
+      assert.equal(duelSlot(x, z), -1, '대결장 밖');
+      assert.ok(Math.abs(x) < 327 && Math.abs(z) < 327, 'cm 16비트 안');
+    }
+    seen.add(mapKey(ox, oz, false));
+    assert.equal(new Set(FLOORS.map((fl) => mapKey(...floorOrigin(lot, fl), false))).size, 5);
+  }
+  assert.equal(seen.size, 30);
+  const h = { ...newHome(), lv: 9 };
+  assert.ok(!hasFloor(h, 4) && roomBlocked(7, h, ...floorOrigin(7, 4)), 'Lv9 는 안방 없음');
+  assert.equal(putFurn(h, 'chair_oak', 12, 17, 2), ''); // 정면 문이 날 자리
+  upHouse(h);
+  assert.equal(h.lv, 10);
+  assert.ok(!h.furn.some(([, x, z]) => x === 12 && z === 17), '문 자리 가구는 비킴');
+  const inGo = passages(7, h, 0).find((q) => q.to === 4);
+  assert.equal(inGo.name, '안방으로');
+  assert.deepEqual(inGo.dir, [0, -1], '정면(뒤) 쪽으로 밀면 안방');
+  const back = passages(7, h, 4)[0];
+  assert.equal(back.to, 0);
+  assert.deepEqual(back.dir, [0, 1]);
+  assert.ok(!roomBlocked(7, h, ...back.at) && !roomBlocked(7, h, ...inGo.at));
+  assert.equal(putFurn(floorHome(h, 4), 'bed_oak', 9, 0, 0), '계단·문 앞은 비워 둬요');
+  assert.equal(putFurn(floorHome(h, 4), 'bed_oak', 2, 4, 0), '');
+  assert.equal(cleanHome(JSON.parse(JSON.stringify(h))).furn5.length, 1, '안방 가구가 저장에서 살아남음');
+  console.log('house: 안방 통과');
 }

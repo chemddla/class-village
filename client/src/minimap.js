@@ -44,12 +44,17 @@ function drawBackground() {
     g.arc(...at(t.x, t.z), Math.max(1.2, t.r * s * 1.6), 0, Math.PI * 2);
     g.fill();
   }
-  // 집 짓는 구역 (옅게) · 건물 터 (진하게)
-  g.fillStyle = 'rgba(232, 150, 120, 0.3)';
+  // 집 짓는 구역 (주황 칸 + 점선 테두리: 텐트 키트로 이 안 어디든 집을 친다) · 건물 터 (진하게)
+  g.fillStyle = 'rgba(255, 176, 92, 0.5)';
+  g.strokeStyle = 'rgba(200, 110, 40, 0.9)';
+  g.lineWidth = Math.max(1, s * 0.5);
+  g.setLineDash([s * 1.5, s]);
   for (const l of HOUSE_ZONES) {
     const [x, z] = at(l.x - l.w / 2, l.z - l.d / 2);
     g.fillRect(x, z, l.w * s, l.d * s);
+    g.strokeRect(x, z, l.w * s, l.d * s);
   }
+  g.setLineDash([]);
   g.fillStyle = 'rgba(160, 120, 80, 0.55)';
   for (const p of PLOTS) {
     const [x, z] = at(p.x - p.w / 2, p.z - p.d / 2);
@@ -200,6 +205,7 @@ const MARKS = {
   village: [
     ...PLOTS.map((p) => ({ x: p.x, z: p.z, icon: PLOT_ICON[p.id] ?? '🏗️', name: p.name.replace(/ 터$/, '') })),
     { x: PORTALS[0].x, z: PORTALS[0].z, icon: '🌀', name: '들판 포탈' },
+    { x: -49, z: 19, icon: '⛺', name: '집 짓는 구역' }, // 주택 마을 가운데 길 (구역 칸은 배경 그림에 주황으로)
   ],
   field: [
     { x: PORTALS[1].x, z: PORTALS[1].z, icon: '🌀', name: '마을 포탈' },
