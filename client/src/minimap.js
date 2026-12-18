@@ -5,7 +5,7 @@ import {
   FIELD, FIELD_MAP, FIELD_POND, PORTALS, FIELD_DG_GATE, fieldEdge, inField,
   FOREST_GATHER,
 } from '../../shared/world.js';
-import { ARENA, COVERS, DUEL_SLOT_X, duelSlot } from '../../shared/duel.js';
+import { ARENA, CAVE, mapCovers, SLOT_MAP, DUEL_SLOT_X, duelSlot } from '../../shared/duel.js';
 import { FOREST_MID, FOREST_MAP, FOREST_WALLS, forestEdge, forestPathDist, forestDepth, FOREST_PATH_HALF, inForest, FOREST_BOSSES, onForestPath } from '../../shared/forest.js';
 import { DUNGEONS } from '../../shared/dungeon.js';
 import { SWAMP_MID, SWAMP_MAP, SWAMP_NEST, NEST_WATER, swampEdge, swampPathDist, swampDepth, swampMudAt, inSwampRing, SWAMP_PATH_HALF, SWAMP_RINGS, inSwamp } from '../../shared/swamp.js';
@@ -156,13 +156,25 @@ function drawSwampBackground() {
 // 서든어택 레이더처럼 위에서 본 엄폐물 자리만 (상대 팀은 보이지 않는다: main.js 가 같은 팀만 넘긴다)
 const ARENA_RANGE = Math.hypot(ARENA.hx, ARENA.hz) + 2; // 모서리까지 둥근 지도 안에
 const COVER_COLOR = { step: '#e3c66a', deck: '#6e4a2a', tower: '#5e3f24', stair: '#a8784a', wall: '#7a5232', sill: '#a8784a', pillar: '#a8a39a', box: '#8a5f3b', crate: '#b07a45', crates: '#8f6236', low: '#d3bf8a', barrel: '#9a6a3e',
-  fence: '#a8784a', cart: '#d9b95a', rock: '#9a9a92', cliff: '#8c8c84', tree: '#4f8a3f', bush: '#6fae55', log: '#8a5f3b', stump: '#8a5f3b' };
-function drawArenaBackground() {
+  fence: '#a8784a', cart: '#d9b95a', crag: '#4f4840', stalag: '#80776a', crystal: '#8fe6f2', rubble: '#857c6f', ledge: '#6a6258', slab: '#b0a695', rock: '#9a9a92', cliff: '#8c8c84', tree: '#4f8a3f', bush: '#6fae55', log: '#8a5f3b', stump: '#8a5f3b' };
+function drawArenaBackground(id = 'field') {
   const bg = document.createElement('canvas');
   bg.width = bg.height = RES;
   const g = bg.getContext('2d');
   const s = RES / (ARENA_RANGE * 2);
   const at = (x, z) => [(x + ARENA_RANGE) * s, (z + ARENA_RANGE) * s];
+  if (id === 'cave') { // 석굴: 바위 바탕에 ㄱ자 돌바닥 · 팀 쪽 끝 (빨강 윗줄 왼쪽 · 파랑 오른쪽 줄 아래)
+    const { half: H, inner: I } = CAVE;
+    g.fillStyle = '#4a443d';
+    g.fillRect(0, 0, RES, RES);
+    g.fillStyle = '#766d62';
+    g.fillRect(...at(-H, I), H * 2 * s, (H - I) * s);
+    g.fillRect(...at(I, -H), (H - I) * s, H * 2 * s);
+    g.fillStyle = 'rgba(232, 88, 74, 0.35)';
+    g.fillRect(...at(-H, I), 4 * s, (H - I) * s);
+    g.fillStyle = 'rgba(74, 143, 232, 0.35)';
+    g.fillRect(...at(I, -H), (H - I) * s, 4 * s);
+  } else {
   g.fillStyle = '#7fb865';
   g.fillRect(0, 0, RES, RES);
   g.fillStyle = '#a6d585';
@@ -171,7 +183,8 @@ function drawArenaBackground() {
   g.fillRect(...at(-ARENA.hx, -ARENA.hz), ARENA.hx * 2 * s, 4 * s);
   g.fillStyle = 'rgba(74, 143, 232, 0.35)';
   g.fillRect(...at(-ARENA.hx, ARENA.hz - 4), ARENA.hx * 2 * s, 4 * s);
-  for (const c of COVERS) {
+  }
+  for (const c of mapCovers(id)) {
     g.fillStyle = COVER_COLOR[c.kind] ?? '#999';
     const [x, z] = at(c.x - c.w / 2, c.z - c.d / 2);
     g.fillRect(x, z, Math.max(1, c.w * s), Math.max(1, c.d * s));
@@ -255,7 +268,8 @@ export function createMinimap(canvas) {
     field: { key: 'field', make: drawFieldBackground, x: FIELD.x, z: FIELD.z, range: FIELD_RANGE },
     forest: { key: 'forest', make: drawForestBackground, x: FOREST_MID.x, z: FOREST_MID.z, range: FOREST_RANGE },
     swamp: { key: 'swamp', make: drawSwampBackground, x: SWAMP_MID.x, z: SWAMP_MID.z, range: SWAMP_RANGE },
-    arena: { key: 'arena', make: drawArenaBackground, x: 0, z: ARENA.z, range: ARENA_RANGE }, // x 는 내가 선 대결장 자리
+    arena: { key: 'arena', make: () => drawArenaBackground('field'), x: 0, z: ARENA.z, range: ARENA_RANGE }, // x 는 내가 선 대결장 자리
+    arenaCave: { key: 'arena', make: () => drawArenaBackground('cave'), x: 0, z: ARENA.z, range: ARENA_RANGE },
   };
   const bgOf = (m) => (m.bg ??= m.make());
   const idle = window.requestIdleCallback ?? setTimeout;
@@ -378,8 +392,9 @@ export function createMinimap(canvas) {
 
   function pick(me) {
     const slot = me ? duelSlot(me.x, me.z) : -1;
-    if (slot >= 0) maps.arena.x = DUEL_SLOT_X[slot];
-    return { slot, map: slot >= 0 ? maps.arena : me ? mapOf(me.x, me.z) : maps.village };
+    const arena = SLOT_MAP[slot] === 'cave' ? maps.arenaCave : maps.arena;
+    if (slot >= 0) arena.x = DUEL_SLOT_X[slot];
+    return { slot, map: slot >= 0 ? arena : me ? mapOf(me.x, me.z) : maps.village };
   }
 
   // me: 내 캐릭터, others: 다른 학생 캐릭터 목록, yaw: 카메라 방향, home: 내 집 터 번호 (0 이면 없음)

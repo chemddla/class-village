@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TERRAIN } from '../../shared/world.js';
-import { ARENA, COVERS, DUEL_SLOT_X, DUEL_TEAM_MAX, DUEL_KINDS, DUEL_TDM, duelTeamOk, DUEL_WIN, DUEL_AMMO, DUEL_PRIZE, DUEL_HP, TEAM, duelSlot } from '../../shared/duel.js';
+import { ARENA, CAVE, COVERS, mapCovers, duelCovers, SLOT_MAP, DUEL_MAPS, duelYaw, DUEL_SLOT_X, DUEL_TEAM_MAX, DUEL_KINDS, DUEL_TDM, duelTeamOk, DUEL_WIN, DUEL_AMMO, DUEL_PRIZE, DUEL_HP, TEAM, duelSlot } from '../../shared/duel.js';
 import { paint, vertexColorToon, addOutline, windToon } from './materials.js';
 import { stoneGeometry, shadeFacets } from './props.js';
 
@@ -28,7 +28,34 @@ function crateParts(w, h, d, x, y, z) {
     ...[-1, 1].flatMap((sx) => [-1, 1].map((sz) => box(0.12, h, 0.12, x + sx * (w / 2 - 0.04), y + h / 2, z + sz * (d / 2 - 0.04), c))),
   ];
 }
-function coverParts({ kind, w, d, h, x: lx = 0 }, x, z, seed) {
+// 석순 하나 (밑 반지름 r0 · 높이 h): 다섯 마디가 위로 갈수록 가늘어지며 조금씩 비껴 쌓이고, 마디 사이에 물방울 고리 · 꼭대기는 뾰족
+function spire(x, z, r0, h, seed) {
+  const p = [];
+  const n = 5;
+  let y = 0, px = x, pz = z;
+  for (let i = 0; i < n; i++) {
+    const t0 = i / n, t1 = (i + 1) / n;
+    const rb = r0 * (1 - t0 * 0.82), rt = r0 * (1 - t1 * 0.82);
+    const sh = (h * 0.88) / n;
+    const nx = px + (rnd(seed + i) - 0.5) * r0 * 0.25, nz = pz + (rnd(seed + i + 9) - 0.5) * r0 * 0.25;
+    p.push(shadeFacets(paint(new THREE.CylinderGeometry(rt, rb, sh, 7).toNonIndexed().rotateY(rnd(seed + i + 3) * 2).translate((px + nx) / 2, y + sh / 2, (pz + nz) / 2), [0x80776a, 0x877d70, 0x7b7266][i % 3]), seed + i));
+    if (i < n - 1) p.push(shadeFacets(paint(new THREE.CylinderGeometry(rt * 1.12, rt * 1.18, sh * 0.12, 7).toNonIndexed().translate(nx, y + sh, nz), 0x938a7c), seed + i + 5)); // 물방울 고리
+    y += sh; px = nx; pz = nz;
+  }
+  p.push(shadeFacets(paint(new THREE.ConeGeometry(r0 * 0.18, h * 0.12, 6).toNonIndexed().translate(px, y + h * 0.06, pz), 0x938a7c), seed + 7)); // 뾰족한 꼭대기
+  return p;
+}
+// 수정 기둥 하나 (반지름 r · 길이 len): 육각 기둥 + 뾰족한 머리 (끝은 밝게). 밑동 (x, y, z) 에서 a 쪽으로 tilt 만큼 기운다
+const crystalXf = new THREE.Matrix4();
+function crystalPrism(r, len, x, y, z, a, tilt, [body, tip], seed) {
+  crystalXf.makeRotationAxis(new THREE.Vector3(Math.sin(a), 0, -Math.cos(a)), tilt).setPosition(x, y, z);
+  return [
+    shadeFacets(paint(new THREE.CylinderGeometry(r, r * 1.1, len * 0.75, 6).toNonIndexed().translate(0, len * 0.375, 0).applyMatrix4(crystalXf), body), seed),
+    shadeFacets(paint(new THREE.ConeGeometry(r, len * 0.25, 6).toNonIndexed().translate(0, len * 0.875, 0).applyMatrix4(crystalXf), tip), seed + 1),
+  ];
+}
+
+function coverParts({ kind, w, d, h, x: lx = 0 }, x, z, seed, cave = false) { // cave: 석굴 맵 (바위 빛깔을 굴 벽과 맞춘다)
   if (kind === 'tower') { // 높은 망루: 판자 두른 나무 몸통 + 버팀 띠 + 판자 깐 윗면 + 둘레 난간 (앉으면 숨는 판자 벽 + 손잡이 가로대). 계단 쪽(대결장 바깥쪽 x)은 난간을 튼다
     const p = [box(w - 0.1, h - 0.06, d - 0.1, x, (h - 0.06) / 2, z, 0x8a5f3b)];
     const boards = Math.max(4, Math.round(w / 0.4));
@@ -86,7 +113,7 @@ function coverParts({ kind, w, d, h, x: lx = 0 }, x, z, seed) {
     const n = Math.max(2, Math.round(L / 0.72));
     const bag = L / n;
     const r = 0.17;
-    const p = [];
+    const p = [box(long ? L - 0.12 : S * 0.45, h * 0.88, long ? S * 0.45 : L - 0.12, x, h * 0.44, z, 0xb39c6e)]; // 속 (자루 사이 이음매로 화살이 새지 않게)
     for (let row = 0; row < 3; row++) {
       const m = n - (row % 2);
       const across = S * (0.62 - row * 0.05) / (2 * r);
@@ -225,10 +252,86 @@ function coverParts({ kind, w, d, h, x: lx = 0 }, x, z, seed) {
     }
     return p;
   }
+  if (kind === 'crag') { // 바위벽 (석굴): 크고 작은 바위를 두 층으로 엇갈려 쌓은 벽 + 군데군데 뾰족한 꼭대기 · 속 바위 (바위 사이 틈으로 화살이 새지 않게)
+    const long = w >= d;
+    const len = long ? w : d, th = long ? d : w;
+    const p = [shadeFacets(paint(new THREE.BoxGeometry(w * 0.7, h * 0.85, d * 0.7).toNonIndexed().translate(x, h * 0.425, z), 0x5f584f), seed)];
+    const along = (t, y, sx, sy, sz, sd, c) => {
+      const g = stoneGeometry(1, sd, 0.2).scale(...(long ? [sx, sy, sz] : [sz, sy, sx])).rotateY((rnd(sd + 5) - 0.5) * 0.5).rotateZ((rnd(sd + 6) - 0.5) * 0.3);
+      p.push(shadeFacets(paint(g.translate(long ? x + t : x, y, long ? z : z + t), c), sd));
+    };
+    const n0 = Math.max(1, Math.round(len / 2.2));
+    for (let i = 0; i < n0; i++) { // 아래 층: 크고 어둡게
+      const sd = seed * 13 + i;
+      along(-len / 2 + (i + 0.5) * (len / n0), h * 0.28, (len / n0) * (0.75 + rnd(sd) * 0.2), h * (0.32 + rnd(sd + 1) * 0.06), th * 0.72, sd, [0x5c544b, 0x635b51, 0x686057][i % 3]);
+    }
+    const n1 = Math.max(1, n0 - 1);
+    for (let i = 0; i < n1; i++) { // 위 층: 반 칸 엇갈려, 조금 작고 밝게
+      const sd = seed * 13 + 50 + i;
+      const t = -len / 2 + ((i + (n1 < n0 ? 1 : 0.5)) * len) / n0;
+      along(t, h * 0.66, (len / n0) * (0.7 + rnd(sd) * 0.2), h * (0.3 + rnd(sd + 1) * 0.08), th * 0.6, sd, [0x6f675d, 0x766d62, 0x6b6359][i % 3]);
+      if (rnd(sd + 2) < 0.5) along(t + (rnd(sd + 3) - 0.5), h * 0.92, 0.7, h * 0.22, th * 0.35, sd + 9, 0x7b7266); // 뾰족한 꼭대기
+    }
+    return p;
+  }
+  if (kind === 'rubble' || kind === 'ledge' || kind === 'slab') { // 석굴 올라서는 돌: 돌무더기 · 바위 단 · 디딤돌. 작은 속 네모를 큰 돌덩이로 빙 둘러 감싸고, 위에 납작하고 울퉁불퉁한 윗돌 (올라서는 높이 h)
+    const p = [shadeFacets(paint(new THREE.BoxGeometry(w * 0.8, h - 0.08, d * 0.8).toNonIndexed().translate(x, (h - 0.08) / 2, z), 0x5f584f), seed)];
+    p.push(shadeFacets(paint(stoneGeometry(1, seed, 0.9).scale(w * 0.62, 0.14, d * 0.62).rotateY(rnd(seed) * 6.28).translate(x, h - 0.08, z), 0x7b7266), seed)); // 윗돌 (바닥보다 조금 밝게: 올라설 곳이 보이게)
+    const n = kind === 'slab' ? 5 : 7;
+    for (let i = 0; i < n; i++) { // 둘레 돌덩이 (윗면보다 낮게: 올라서는 데 걸리지 않게)
+      const a = (i / n) * Math.PI * 2 + rnd(seed + i) * 0.6;
+      const r = Math.min(h * 0.55, 0.35 + rnd(seed + i + 4) * 0.25) * (kind === 'slab' ? 1 : 1.3);
+      p.push(shadeFacets(paint(stoneGeometry(1, seed + i, 0.3).scale(r * 1.2, Math.min(r, h * 0.5), r).rotateY(a).translate(x + Math.cos(a) * w * 0.38, Math.min(r, h * 0.5) * 0.85, z + Math.sin(a) * d * 0.38), [0x6b6359, 0x635b51, 0x746b60][i % 3]), seed + i));
+    }
+    return p;
+  }
+  if (kind === 'stalag') { // 석순: 마디마다 가늘어지며 조금씩 휜 큰 석순 (마디 사이 물방울 고리) + 옆에 작은 석순 둘 + 발치 바위
+    const r0 = Math.min(w, d) * 0.48;
+    const p = spire(x, z, r0, h, seed);
+    p.push(...spire(x + w * 0.42, z - d * 0.3, r0 * 0.5, h * 0.48, seed + 20), ...spire(x - w * 0.38, z - d * 0.35, r0 * 0.36, h * 0.3, seed + 40));
+    for (let i = 0; i < 3; i++) { // 발치 바위 (석순이 바닥에서 자라 오른 자리)
+      const a = (i / 3) * Math.PI * 2 + rnd(seed + i) * 1.2;
+      p.push(shadeFacets(paint(stoneGeometry(1, seed + i + 60, 0.3).scale(r0 * 0.75, r0 * 0.35, r0 * 0.6).rotateY(a).translate(x + Math.cos(a) * r0 * 0.9, r0 * 0.15, z + Math.sin(a) * r0 * 0.9), [0x5c544b, 0x655d53, 0x6b6359][i]), seed + i));
+    }
+    return p;
+  }
+  if (kind === 'crystal') { // 수정 무더기: 바위 받침 둘 + 육각 수정 기둥 (뾰족한 머리 · 끝은 밝게, 가운데가 가장 크고 둘레는 비스듬히) + 바닥에 떨어진 작은 조각
+    const p = [
+      shadeFacets(paint(stoneGeometry(1, seed, 0.4).scale(w * 0.5, h * 0.3, d * 0.5).translate(x, h * 0.12, z), 0x5c544b), seed),
+      shadeFacets(paint(stoneGeometry(1, seed + 1, 0.4).scale(w * 0.32, h * 0.22, d * 0.3).translate(x + w * 0.3, h * 0.08, z - d * 0.25), 0x655d53), seed + 1),
+    ];
+    const big = Math.min(w, d);
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 6) * Math.PI * 2 + rnd(seed + i) * 0.7;
+      const out = i ? 0.22 + rnd(seed + i + 2) * 0.12 : 0;
+      const len = h * (i ? 0.45 + rnd(seed + i + 3) * 0.35 : 0.95);
+      const r = big * (i ? 0.08 + rnd(seed + i + 5) * 0.05 : 0.15);
+      const tilt = i ? 0.3 + rnd(seed + i + 7) * 0.35 : 0.08;
+      const purple = (i + seed) % 3 === 0;
+      p.push(...crystalPrism(r, len, x + Math.cos(a) * out * w, h * 0.12, z + Math.sin(a) * out * d, a, tilt, purple ? [0x9b82e8, 0xe2d6ff] : [0x5fcfe0, 0xd6f8fc], seed + i));
+    }
+    for (let i = 0; i < 3; i++) { // 바닥 조각
+      const a = rnd(seed + i + 30) * 6.28;
+      p.push(...crystalPrism(big * 0.04, h * 0.18, x + Math.cos(a) * w * 0.6, 0, z + Math.sin(a) * d * 0.6, a, 1.1, [0x7fdbe8, 0xd6f8fc], seed + i + 30));
+    }
+    return p;
+  }
+  if (kind === 'rock' && cave) { // 석굴 바위: 모난 큰 바위 + 기대어 선 납작 바위 + 위에 얹힌 돌 + 발치 돌 (모두 굴 벽 빛깔)
+    const p = [
+      shadeFacets(paint(stoneGeometry(1, seed, 0.25).scale(w * 0.5, h * 0.5, d * 0.55).rotateY(rnd(seed) * 6.28).translate(x, h * 0.45, z), 0x6f675d), seed),
+      shadeFacets(paint(stoneGeometry(1, seed + 1, 0.2).scale(w * 0.2, h * 0.42, d * 0.42).rotateZ(-0.3).translate(x + w * 0.38, h * 0.35, z - d * 0.1), 0x766d62), seed + 1),
+      shadeFacets(paint(stoneGeometry(1, seed + 2, 0.5).scale(w * 0.26, h * 0.16, d * 0.24).rotateY(rnd(seed + 2) * 6.28).translate(x - w * 0.08, h * 0.9, z + d * 0.05), 0x7b7266), seed + 2),
+    ];
+    for (let i = 0; i < 3; i++) {
+      const a = rnd(seed + i + 10) * 6.28;
+      p.push(shadeFacets(paint(stoneGeometry(0.22 + rnd(seed + i + 11) * 0.18, seed + i + 10, 0.3).translate(x + Math.cos(a) * w * 0.55, 0.1, z + Math.sin(a) * d * 0.55), [0x5c544b, 0x655d53, 0x6b6359][i]), seed + i + 10));
+    }
+    return p;
+  }
   if (kind === 'rock') {
     return [
-      shadeFacets(paint(stoneGeometry(1, seed, 0).scale(w * 0.52, h * 0.55, d * 0.62).translate(x, h * 0.45, z), 0x9a9a92), seed),
-      shadeFacets(paint(stoneGeometry(1, seed + 1, 0.3).scale(w * 0.3, h * 0.28, d * 0.45).translate(x + w * 0.38, h * 0.12, z + d * 0.25), 0xa7a59b), seed + 1),
+      shadeFacets(paint(stoneGeometry(1, seed, 0).scale(w * 0.52, h * 0.55, d * 0.62).translate(x, h * 0.45, z), cave ? 0x766d62 : 0x9a9a92), seed),
+      shadeFacets(paint(stoneGeometry(1, seed + 1, 0.3).scale(w * 0.3, h * 0.28, d * 0.45).translate(x + w * 0.38, h * 0.12, z + d * 0.25), cave ? 0x6b6359 : 0xa7a59b), seed + 1),
     ];
   }
   if (kind === 'cliff') { // 큰 바위 더미: 커다란 바위 하나 + 양 옆에 기댄 바위 둘 + 발치 돌
@@ -237,10 +340,10 @@ function coverParts({ kind, w, d, h, x: lx = 0 }, x, z, seed) {
     const [ax, az] = side(-0.32);
     const [bx, bz] = side(0.34);
     return [
-      shadeFacets(paint(stoneGeometry(1, seed, 0.2).scale(w * 0.4, h * 0.6, d * 0.58).translate(x, h * 0.42, z), 0x95958d), seed),
-      shadeFacets(paint(stoneGeometry(1, seed + 1, 0.25).scale(long ? w * 0.26 : w * 0.5, h * 0.42, long ? d * 0.5 : d * 0.26).translate(ax, h * 0.32, az), 0xa3a197), seed + 1),
-      shadeFacets(paint(stoneGeometry(1, seed + 2, 0.25).scale(long ? w * 0.24 : w * 0.48, h * 0.36, long ? d * 0.48 : d * 0.24).translate(bx, h * 0.28, bz), 0x8c8c84), seed + 2),
-      shadeFacets(paint(stoneGeometry(0.5, seed + 3, 0.3).translate(x + (long ? w * 0.1 : d * 0.5 + 0.2), 0.2, z + (long ? d * 0.5 + 0.2 : w * 0.1)), 0xa7a59b), seed + 3),
+      shadeFacets(paint(stoneGeometry(1, seed, 0.2).scale(w * 0.4, h * 0.6, d * 0.58).translate(x, h * 0.42, z), cave ? 0x746b60 : 0x95958d), seed),
+      shadeFacets(paint(stoneGeometry(1, seed + 1, 0.25).scale(long ? w * 0.26 : w * 0.5, h * 0.42, long ? d * 0.5 : d * 0.26).translate(ax, h * 0.32, az), cave ? 0x7b7266 : 0xa3a197), seed + 1),
+      shadeFacets(paint(stoneGeometry(1, seed + 2, 0.25).scale(long ? w * 0.24 : w * 0.48, h * 0.36, long ? d * 0.48 : d * 0.24).translate(bx, h * 0.28, bz), cave ? 0x686157 : 0x8c8c84), seed + 2),
+      shadeFacets(paint(stoneGeometry(0.5, seed + 3, 0.3).translate(x + (long ? w * 0.1 : d * 0.5 + 0.2), 0.2, z + (long ? d * 0.5 + 0.2 : w * 0.1)), cave ? 0x6f675d : 0xa7a59b), seed + 3),
     ];
   }
   if (kind === 'bush') { // 덤불: 넓적하게 둥근 수풀 덩어리 하나 + 위에 작은 혹 몇 개 (공을 한 줄로 이으면 애벌레처럼 보여서)
@@ -293,11 +396,11 @@ export function coverRay(a, b) {
   rayTool.set(a, rayDir.subVectors(b, a).divideScalar(len));
   rayTool.far = len;
   let best = null;
-  COVERS.forEach((c, i) => {
+  duelCovers(k).forEach((c, i) => {
     if (Math.abs(b.x - cx - c.x) > c.w / 2 + 1.5 || Math.abs(b.z - ARENA.z - c.z) > c.d / 2 + 1.5 || b.y > c.h + 2) return;
-    const key = k * 100 + i;
+    const key = `${SLOT_MAP[k]}${k}:${i}`;
     if (!coverMeshes.has(key)) {
-      const geo = mergeGeometries(coverParts(c, cx + c.x, ARENA.z + c.z, k * 31 + i).map((g) => (g.index ? g.toNonIndexed() : g)));
+      const geo = mergeGeometries(coverParts(c, cx + c.x, ARENA.z + c.z, k * 31 + i, SLOT_MAP[k] === 'cave').map((g) => (g.index ? g.toNonIndexed() : g)));
       geo.computeBoundingSphere();
       coverMeshes.set(key, new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })));
     }
@@ -317,7 +420,18 @@ function buildArenas() {
   // 큰 삼각형이 통째로 기울어 대결장 바닥 위로 군데군데 솟았다 (친구 발이 바닥에 묻혀 보이던 것)
   const gz0 = z - hz - 60, gz1 = TERRAIN.z0 - 1;
   const ground = new THREE.Mesh(mergeGeometries([-1, 1].map((sx) => box(260, 0.1, gz1 - gz0, sx * 180, -0.08, (gz0 + gz1) / 2, 0x8cc46c).toNonIndexed())), vertexColorToon);
-  const slots = DUEL_SLOT_X.map((cx, k) => {
+  const slots = DUEL_SLOT_X.map(() => new THREE.Group()); // 대결장마다 고른 맵 그림 하나 (ensure 가 채운다)
+  const built = new Map(); // `${k}:${맵}` → 그림 (맵을 다시 고르면 그대로 쓴다)
+  // 대결장 k 를 지금 맵(SLOT_MAP)으로: 처음이면 그린다 (내가 들어간 대결장만 불린다)
+  function ensure(k) {
+    const key = `${k}:${SLOT_MAP[k]}`;
+    if (slots[k].userData.key === key) return;
+    if (!built.has(key)) built.set(key, (SLOT_MAP[k] === 'cave' ? buildCave : buildField)(DUEL_SLOT_X[k], k));
+    slots[k].clear();
+    slots[k].add(built.get(key));
+    slots[k].userData.key = key;
+  }
+  function buildField(cx, k) {
     const parts = [];
     // 바닥 윗면은 0 (발바닥 높이): 2~3cm 위에 깔면 모두 발이 바닥에 묻혀 보였다
     parts.push(box(hx * 2 + 1.2, 0.6, hz * 2 + 1.2, cx, -0.32, z, 0x8a6a48)); // 흙 가장자리
@@ -347,14 +461,80 @@ function buildArenas() {
     }
     COVERS.forEach((c, i) => parts.push(...coverParts(c, cx + c.x, z + c.z, k * 31 + i)));
     const slot = new THREE.Group();
-    slot.add(merged(parts), buildGrass(cx, k));
+    slot.add(merged(parts), buildGrass(cx, k, COVERS));
     return slot;
-  });
-  return { ground, slots };
+  }
+  // 석굴 (ㄱ자, shared/duel.js CAVE): 돌바닥 · 굴 벽 (울퉁불퉁한 큰 바위를 줄지어) · 벽 밖 바위 덩어리 (위에서 봐도 풀밭이 안 보이게) · 벽 발치 수정 · 엄폐물
+  // shortcut: 천장은 없다 (3인칭 카메라가 굴 위로 올라가면 천장에 가린다). 더 굴처럼 하려면 1인칭일 때만 천장을 그린다
+  function buildCave(cx, k) {
+    const { half: H, inner: I, wall: WH } = CAVE;
+    const parts = [];
+    const L = (H + I) / 2, LW = H - I; // 굴 한 줄 가운데 · 폭
+    // 바위 바닥 (윗면 0): 벽과 같은 어두운 잿빛 바위. 어두운 바닥 위에 납작하고 울퉁불퉁한 바위 판을 제멋대로 깔아 (크기·방향·빛깔이 조금씩 다름) 굴 바닥처럼
+    // 팀 쪽 끝 판만 빛깔을 살짝 (빨강 끝은 따뜻하게, 파랑 끝은 차갑게)
+    parts.push(box(H * 2 + 24, 0.6, H * 2 + 24, cx, -0.32, z, 0x4f4941)); // 굴 벽 밑까지 (벽 바위 사이 틈으로 밖 풀밭이 보이지 않게)
+    const T = 2.2; // 바위 판 간격 (m)
+    const SLAB = [0x6f675d, 0x766d62, 0x686157, 0x7b7266];
+    for (let j = 0; j < (H * 2) / T; j++) {
+      for (let i = 0; i < (H * 2) / T; i++) {
+        const s = 7000 + k * 2000 + j * 50 + i;
+        const mx = -H + (i + 0.5) * T + (rnd(s) - 0.5) * 0.7, mz = -H + (j + 0.5) * T + (rnd(s + 1) - 0.5) * 0.7;
+        if (!(mz > I || mx > I)) continue; // ㄱ 안쪽 바위 자리
+        const team = mx < -H + 3 && mz > I ? 0x7f6c58 : mz < -H + 3 && mx > I ? 0x5f6a6e : null; // 빨강 끝 · 파랑 끝
+        const r = T * (0.6 + rnd(s + 2) * 0.12);
+        const g = stoneGeometry(1, s, 0.5).scale(r, 0.07, r * (0.85 + rnd(s + 3) * 0.3)).rotateY(rnd(s + 4) * 3).translate(cx + mx, -0.03, z + mz);
+        parts.push(shadeFacets(paint(g, team ?? SLAB[Math.floor(rnd(s + 5) * SLAB.length)]), s));
+      }
+    }
+    // 굴 벽: 선분마다 크고 작은 바위를 세 층으로 엇갈려 쌓는다 (아래는 크고 어둡게, 위로 갈수록 작고 밝게). 굴 안으로는 0.3m 남짓만 내민다 (화살이 그 선에서 막힌다: shared/duel.js shotPad)
+    // 꼭대기는 뾰족한 바위를 군데군데 세워 들쭉날쭉하게. 평평한 뒷벽(아래 rockTop)은 바위 층 뒤로 물려 굴 안에서는 보이지 않는다
+    const LAYERS = [ // y 가운데 · 반지름 · 간격 · 굴 밖으로 물린 정도 (반지름 배) · 세로 늘림 · 빛깔
+      { y: 1.3, r: 2.0, step: 2.3, off: 0.9, sy: 0.85, c: [0x5c544b, 0x635b51, 0x585148] },
+      { y: 3.7, r: 1.8, step: 2.5, off: 0.88, sy: 1.0, c: [0x686057, 0x6f675d, 0x655d53] },
+      { y: 6.0, r: 1.6, step: 2.7, off: 0.85, sy: 1.05, c: [0x766d62, 0x6f675d, 0x7b7266] },
+    ];
+    const segs = [[-H, H, H, H], [H, H, H, -H], [H, -H, I, -H], [I, -H, I, I], [I, I, -H, I], [-H, I, -H, H]]; // [x0, z0, x1, z1] 굴을 시계 방향으로 한 바퀴
+    const rockAt = (sd, r, sx, sy, sz, x, y, zz, c) => parts.push(shadeFacets(paint(stoneGeometry(1, sd, 0.2).scale(r * sx, r * sy, r * sz)
+      .rotateY(rnd(sd + 7) * 6.28).rotateZ((rnd(sd + 8) - 0.5) * 0.35).translate(x, y, zz), c), sd));
+    segs.forEach(([x0, z0, x1, z1], si) => {
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      const ux = (x1 - x0) / len, uz = (z1 - z0) / len;
+      const ox = -uz, oz = ux; // 굴 밖 쪽 (시계 방향으로 돌면 왼쪽)
+      const at = (t, out) => [cx + x0 + ux * t + ox * out, z + z0 + uz * t + oz * out];
+      LAYERS.forEach((L, li) => {
+        const n = Math.ceil(len / L.step);
+        for (let i = 0; i <= n; i++) {
+          const sd = 8000 + k * 3000 + si * 400 + li * 120 + i;
+          const r = L.r * (0.85 + rnd(sd) * 0.35);
+          const t = ((i + (li % 2) * 0.5 + (rnd(sd + 1) - 0.5) * 0.4) / n) * len;
+          const [x, zz] = at(t, r * L.off);
+          rockAt(sd, r, 1.1 + rnd(sd + 2) * 0.3, L.sy * (0.8 + rnd(sd + 3) * 0.35), 0.95, x, L.y + (rnd(sd + 4) - 0.5) * 0.6, zz, L.c[i % 3]);
+        }
+      });
+      for (let t = 1 + rnd(si) * 3; t < len; t += 3 + rnd(si * 7 + t) * 4) { // 꼭대기 뾰족 바위
+        const sd = 9900 + k * 3000 + si * 97 + Math.round(t * 10);
+        const r = 1.1 + rnd(sd) * 0.5;
+        const [x, zz] = at(t, 1.6 + r * 0.5);
+        rockAt(sd, r, 0.8, 1.6 + rnd(sd + 1) * 0.8, 0.8, x, 7.6 + rnd(sd + 2) * 0.8, zz, rnd(sd + 3) < 0.5 ? 0x7b7266 : 0x6f675d);
+      }
+      for (let t = 2; t < len - 1; t += 5 + rnd(si + t) * 6) { // 벽 발치 수정 (보기만: 벽 쪽으로 붙여 걸리지 않게)
+        const sd = 9500 + k * 300 + si * 40 + Math.round(t);
+        if (rnd(sd) < 0.45) parts.push(...coverParts({ kind: 'crystal', w: 1.2, d: 1.2, h: 1 }, ...at(t, 0.4), sd));
+      }
+    });
+    // 벽 밖 바위 덩어리: 바위 층 뒤 3.5m 부터 (안쪽 바위 · 네모 둘레). 위에서 봐도 밖 풀밭이 보이지 않게
+    const B0 = 3.5;
+    const rockTop = (w, d, x, zz) => parts.push(box(w, WH * 0.85, d, cx + x, WH * 0.425, z + zz, 0x4f4941));
+    rockTop(H + I - B0, H + I - B0, (-H + I - B0) / 2, (-H + I - B0) / 2);
+    rockTop(H * 2 + 30, 20, 0, H + B0 + 10); rockTop(H * 2 + 30, 20, 0, -H - B0 - 10); rockTop(12, H * 2, H + B0 + 6, 0); rockTop(12, H * 2, -H - B0 - 6, 0);
+    mapCovers('cave').forEach((c, i) => parts.push(...coverParts(c, cx + c.x, z + c.z, k * 31 + i, true)));
+    return merged(parts);
+  }
+  return { ground, slots, ensure };
 }
 
 // 대결장 바닥 풀포기: 잎 다섯 가닥짜리 포기를 한 InstancedMesh 로 (바람에 흔들림, 외곽선 없음). 엄폐물 자리는 비운다
-function buildGrass(cx, k) {
+function buildGrass(cx, k, covers) {
   const { hx, hz, z } = ARENA;
   const blades = [];
   for (let i = 0; i < 5; i++) {
@@ -378,7 +558,7 @@ function buildGrass(cx, k) {
       const x = clump ? (rnd(g) * 2 - 1) * (hx - 1.5) + (rnd(s) - 0.5) * 2.4 : (rnd(s) * 2 - 1) * (hx - 0.6);
       const zz = clump ? (rnd(g + 0.5) * 2 - 1) * (hz - 1.5) + (rnd(s + 0.5) - 0.5) * 2.4 : (rnd(s + 0.5) * 2 - 1) * (hz - 0.6);
       if (Math.abs(x) > hx - 0.6 || Math.abs(zz) > hz - 0.6) continue;
-      if (COVERS.some((c) => Math.abs(x - c.x) < c.w / 2 + 0.4 && Math.abs(zz - c.z) < c.d / 2 + 0.4)) continue;
+      if (covers.some((c) => Math.abs(x - c.x) < c.w / 2 + 0.4 && Math.abs(zz - c.z) < c.d / 2 + 0.4)) continue;
       spots.push([cx + x, z + zz, s]);
       n++;
     }
@@ -429,7 +609,7 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
   function renderList() {
     if (!listOpen()) return;
     const row = (r) => `<div class="party-row">
-        <span>${esc(r.name)} <small>${DUEL_KINDS[r.kind] ?? ''} · ${r.n}/${r.max}명${r.ph !== 'lobby' ? ' · 대결 중' : ''}</small></span>
+        <span>${esc(r.name)} <small>${DUEL_KINDS[r.kind] ?? ''} · ${DUEL_MAPS[r.map] ?? ''} · ${r.n}/${r.max}명${r.ph !== 'lobby' ? ' · 대결 중' : ''}</small></span>
         ${r.n >= r.max ? '<small>꽉 찼어요</small>' : r.kind === 'tdm' && r.t
     ? TEAM.map((t, i) => `<button type="button" class="join team t${i}" data-act="djoin" data-id="${r.id}" data-team="${i}" ${duelTeamOk(i, r.t) ? '' : 'disabled title="이 팀은 꽉 찼어요"'}>${t.icon} ${r.t[i]}</button>`).join('')
     : `<button type="button" class="join" data-act="djoin" data-id="${r.id}">들어가기</button>`}
@@ -472,8 +652,10 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
       const cnt = (t) => st.members.filter((m) => m[2] === t).length;
       const canSwap = cnt(other) < st.max && (st.kind !== 'tdm' || cnt(other) < cnt(1 - other)); // 점수 대결: 옮겨서 2명 넘게 벌어지면 안 된다
       const kinds = Object.entries(DUEL_KINDS).map(([k, name]) => `<button type="button" data-act="kind" data-kind="${k}" class="${st.kind === k ? 'on' : ''}" ${host ? '' : 'disabled'}>${name}</button>`).join('');
+      const maps = Object.entries(DUEL_MAPS).map(([k, name]) => `<button type="button" data-act="map" data-map="${k}" class="${(st.map ?? 'field') === k ? 'on' : ''}" ${host ? '' : 'disabled'}>${k === 'cave' ? '🪨' : '🌳'} ${name}</button>`).join('');
       html = `<h3>${esc(st.name)}</h3>
         <div class="duel-kind">${kinds}</div>
+        <div class="duel-kind">${maps}</div>
         <p class="party-note">${KIND_NOTE[st.kind]}${host ? '' : ' <b>(방장이 골라요)</b>'}</p>
         <div class="duel-teams">${team(0)}${team(1)}</div>
         ${canSwap ? `<div class="party-btns"><button type="button" data-act="team">${TEAM[other].icon} ${TEAM[other].name} 팀으로 옮기기</button></div>` : ''}
@@ -498,6 +680,7 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
     else if (act === 'team') send('duelTeam');
     else if (act === 'leave') send('duelLeave');
     else if (act === 'kind') send('duelKind', b.dataset.kind);
+    else if (act === 'map') send('duelMap', b.dataset.map);
   });
 
   const down = () => (st?.ph === 'fight' || st?.ph === 'round') && (mine()?.[4] ?? 1) <= 0;
@@ -563,12 +746,13 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
         for (const [sid, , , , hp] of m?.members ?? []) if (hp > (memberOf(sid)?.[4] ?? hp)) onRevive(sid); // 체력이 다시 찼다 (다시 일어남 · 새 라운드)
         st = m;
         if (!m) return;
+        SLOT_MAP[m.slot] = m.map ?? 'field'; // 막힘 판정·그림이 이 방 맵을 쓴다
         endAt = performance.now() + m.left;
         respawnAt = performance.now() + (mine()?.[5] ?? 0);
         safeUntil.clear();
         for (const mm of m.members) if (mm[6] > 0) safeUntil.set(mm[0], performance.now() + mm[6]);
-        if (m.kind === 'tdm' && m.ph === 'fight' && wasDown && !down()) setYaw(mine()?.[2] ? 0 : Math.PI); // 데스매치: 다시 살아나면 상대 쪽을 본다
-        if (m.ph === 'ready' && was !== 'ready') { hold = null; setYaw(mine()?.[2] ? 0 : Math.PI); } // 빨강(-z 끝)은 +z 쪽을 본다
+        if (m.kind === 'tdm' && m.ph === 'fight' && wasDown && !down()) setYaw(duelYaw(m.slot, mine()?.[2] ?? 0)); // 데스매치: 다시 살아나면 상대 쪽을 본다
+        if (m.ph === 'ready' && was !== 'ready') { hold = null; setYaw(duelYaw(m.slot, mine()?.[2] ?? 0)); } // 우리 팀이 상대 쪽을 본다
         if (m.ph === 'fight' && was !== 'fight') toast('시작! 상대 팀을 맞혀요!');
       });
     },
@@ -576,6 +760,7 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
     step(me) {
       const k = duelSlot(me.x, me.z);
       const here = k >= 0;
+      if (here) arenas.ensure(k);
       arenas.slots.forEach((g, i) => { g.visible = i === k; }); // 내가 있는 대결장만 그린다 (다른 대결장은 100m 넘게 떨어져 안 보인다)
       if (here && !sent.here) send('duelHi');
       sent.here = here;

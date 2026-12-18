@@ -19,6 +19,7 @@
 //     데스매치: 3·2·1 → DUEL_TDM.time 초 동안 한 판. 상대를 쓰러뜨릴 때마다 우리 팀 점수 +1 (score)
 //     쓰러지면 DUEL_TDM.respawn 초 뒤 우리 팀 끝 자리에서 다시 살아난다 (살아난 뒤 DUEL_TDM.safe 초는 안 맞는다)
 //     시간이 다 되면 점수가 많은 팀이 승리 (같으면 비김: 모두 DUEL_PRIZE.lose). 대결 중에 들어오면 DUEL_TDM.respawn 초 뒤 바로 들어간다
+// 12. 맵 (방장이 대기 중에 고른다, DUEL_MAPS): field 들판 (세 갈래 길) · cave 석굴 (ㄱ자 굴, 두 팀이 굴 양 끝에서)
 
 export const DUEL_SLOT_X = [130, 230, -130, -230]; // 방마다 대결장 가운데 x (m). 맵이 넓어 네 곳 (cm 16비트 · 집 방 |x| < 60 안쪽은 못 쓴다)
 // 대결장: 섬 남쪽 바다 너머 (집 방들은 |x| < 60 이라 겹치지 않는다). 가운데 z · 반폭 hx · 반길이 hz (두 팀은 z 양 끝에서 마주 본다)
@@ -39,11 +40,13 @@ export const TEAM = [{ name: '빨강', icon: '🔴', color: 0xe8584a }, { name: 
 
 export const duelSlot = (x, z) => (Math.abs(z - ARENA.z) < ARENA.hz + 6 ? DUEL_SLOT_X.findIndex((sx) => Math.abs(x - sx) < ARENA.hx + 6) : -1);
 export const inArena = (x, z) => duelSlot(x, z) >= 0;
-// 팀 시작 자리 (i: 팀 안 차례, n: 팀 인원): 빨강은 -z 끝, 파랑은 +z 끝
-export const duelSpawn = (slot, team, i, n) => ({
-  x: DUEL_SLOT_X[slot] + (i - (n - 1) / 2) * 3,
-  z: ARENA.z + (team ? 1 : -1) * (ARENA.hz - 2),
-});
+// 팀 시작 자리 (i: 팀 안 차례, n: 팀 인원). 맵마다 다르다 (아래 MAPS)
+export const duelSpawn = (slot, team, i, n) => {
+  const p = duelMap(slot).spawn(team, i - (n - 1) / 2);
+  return { x: DUEL_SLOT_X[slot] + p.x, z: ARENA.z + p.z };
+};
+// 라운드 시작에 팀이 상대 쪽을 보는 카메라 방향 (cam.yaw: 0 이면 -z 쪽을 본다)
+export const duelYaw = (slot, team) => duelMap(slot).yaw[team];
 
 // 엄폐물 (대결장 가운데에서 떨어진 자리 x·z, 크기 w(x)·d(z)·높이 h, m). 가운데를 기준으로 반 바퀴 돌려 놓아 두 팀이 같은 조건 (아래 HALF)
 // 캐릭터 키 약 1.55m, 조준해 쏜 화살은 약 0.7m 높이로 날아간다. 모두 네모 칸 (막힘 판정이 x·z 네모라 벽·건물도 네모 여럿으로 짓는다)
@@ -55,14 +58,13 @@ export const duelSpawn = (slot, team, i, n) => ({
 //   올라서는 곳 (CLIMB): step 짚단 디딤돌 (땅에서 점프해 오른다) · deck 나무 망루 (디딤돌에서 한 번 더 점프해야 오른다. 높아서 멀리 보인다)
 //     tower 높은 망루 (3.9m: 울타리·장작 더미 너머 멀리 내려다본다. 둘레 난간 뒤에 숨는다) · stair 나무 계단 (한 칸 CLIMB_STEP 씩 높아져 걸어서 오른다. 칸마다 높이를 따로 적는다)
 //     점프는 발이 약 0.85m 까지 뜬다 (actions.js jump: 0.5 × 캐릭터 1.7배)
-const COVER_KIND = { step: 0.55, deck: 1.25, tower: 3.9, stair: 0.3, rock: 2.8, bush: 0.5, log: 1.0, tree: 4, stump: 0.9, cliff: 4.2, wall: 3.4, sill: 1.1, low: 1.0, crate: 1.2, crates: 2.4, box: 2.7, pillar: 3.4, barrel: 1.1, fence: 1.7, cart: 1.5 };
+const COVER_KIND = { crag: 4.5, stalag: 3.2, crystal: 1.3, rubble: 1.1, ledge: 1.25, slab: 0.55, step: 0.55, deck: 1.25, tower: 3.9, stair: 0.3, rock: 2.8, bush: 0.5, log: 1.0, tree: 4, stump: 0.9, cliff: 4.2, wall: 3.4, sill: 1.1, low: 1.0, crate: 1.2, crates: 2.4, box: 2.7, pillar: 3.4, barrel: 1.1, fence: 1.7, cart: 1.5 };
 // 빨강 쪽 반(-z)만 손으로 놓고, 파랑 쪽은 가운데를 기준으로 반 바퀴 돌린 자리 (x·z 둘 다 뒤집음). 두 팀이 보는 맵은 똑같다
 // 짜임: 세 갈래 길 (서든어택 맵처럼). 시작 자리 → 왼쪽 길 · 가운데 마당 · 오른쪽 길 → 가운데 목책 창고 줄 → 상대 시작 자리
 //   왼쪽 길 (x -40~-26): 장작 더미가 지그재그로 놓인 좁은 골목. 바깥은 높은 울타리, 안쪽도 울타리 (사이사이 돌기둥 문으로 가운데와 오간다)
 //   오른쪽 길 (x 26~40): 집 두 채가 늘어선 마을 골목 (창문 너머로 쏘고, 문으로 집 안을 지나갈 수도 있다)
 //   가운데 마당 (x -26~26): 모래주머니 진지 · 수레 · 바위 · 상자. 창고 줄 (z -10~10): 세 길이 만나는 곳
 //   반 바퀴 돌려 이으면, 빨강 쪽 왼쪽 길(장작 골목)은 파랑 쪽에서 마을 골목으로 이어진다 (양쪽 끝까지 이어진 길이 둘)
-// 나가는 포탈 (x -38.8, z 2.5) 의 짝 자리 (x 35~40, z -4~-1) 는 비워 둔다
 const W = 0.6; // 벽 두께
 const B = 0.9; // 나무통 지름
 const lane = (x) => [ // 길을 나누는 울타리 (z -46~-40 · -36~-30 · -26~-18 · -14~-4) + 문 양쪽 돌기둥. 문 셋으로 중간에 옆 길로 갈아탈 수 있다
@@ -102,12 +104,57 @@ const HALF = [
   ['tower', -6, -23, 3, 3], ...Array.from({ length: 12 }, (_, i) => ['stair', -12.1 + i * 0.4, -23, 0.4, 1.2, (i + 1) * 0.3]),
   ['deck', 20, -25, 2.6, 2.6], ['step', 17.9, -25, 1.6, 2.2], ['step', 12, -38, 2.2, 1.2],
 ];
-export const COVERS = [...HALF, ...HALF.map(([kind, x, z, w, d, h]) => [kind, -x, -z, w, d, h])]
-  .map(([kind, x, z, w, d, h]) => ({ kind, x, z, w, d, h: h ?? COVER_KIND[kind] }));
-const coverAt = (k, x, z, r, feet = null) => COVERS.find((c) => (feet === null ? !CLIMB_KINDS.has(c.kind) : !CLIMB_KINDS.has(c.kind) || feet < c.h - CLIMB_STEP - 1e-6)
+const cover = ([kind, x, z, w, d, h]) => ({ kind, x, z, w, d, h: h ?? COVER_KIND[kind] });
+export const COVERS = [...HALF, ...HALF.map(([kind, x, z, w, d, h]) => [kind, -x, -z, w, d, h])].map(cover); // 들판 맵
+
+// ── 석굴 맵 (ㄱ자) ── 80 × 80m 네모 안 ㄱ자 굴 (|x|·|z| ≤ 40). 굴 폭 28m: 윗줄 z 12~40 · 오른쪽 줄 x 12~40. 나머지는 바위 (못 들어가고 화살도 막힌다)
+//   빨강은 윗줄 왼쪽 끝 (x -38), 파랑은 오른쪽 줄 아래 끝 (z -38). 꺾이는 곳까지 두 줄 길이가 같다
+//   빨강 쪽 반(z > x)만 손으로 놓고, 파랑 쪽은 대각선(x = z)에 비춘 자리 (x·z 와 w·d 를 바꿈). 대각선 위에 놓인 네모(x = z, w = d)는 하나뿐
+//   crag 바위벽 (키보다 훨씬 높다) · stalag 석순 (몸 하나 숨는 뾰족 돌) · crystal 수정 무더기 (허리 높이: 앉으면 숨는다)
+//   올라서는 돌: rubble 돌무더기 (허리 높이, 땅에서 점프) · ledge 바위 단 (망루처럼 높다: slab 디딤돌에서 한 번 더 점프) · slab 디딤돌
+//   굴마다 바위벽이 줄을 둘로 나누고 (가운데 문 하나), 꺾이는 곳 가운데에 큰 바위 더미와 나무 망루 (두 줄을 다 내려다본다)
+export const CAVE = { half: 40, inner: 12, wall: 8 }; // 네모 반폭 · 안쪽 바위 모서리 (x < 12 이고 z < 12 는 바위) · 굴 벽 높이 (화살이 못 넘는다)
+const CAVE_HALF = [
+  // 시작 자리 (x -40~-33): 앞 가림 바위벽 · 바위 · 돌무더기 · 석순
+  ['crag', -31, 26, 2.4, 9], ['rock', -35, 16.5, 2.6, 2.6], ['rubble', -35, 37.6, 1.8, 1.3], ['stalag', -28, 14.5, 1.4, 1.4], ['stalag', -27, 37, 1.4, 1.4],
+  // 줄을 나누는 바위벽 (z 26, 가운데 문 x -12~-2)
+  ['crag', -18, 26, 12, 2.4], ['crag', 2.5, 26, 9, 2.4],
+  // 위쪽 길 (z 27~40)
+  ['rock', -18, 34, 3, 2.4], ['stalag', -10, 36.5, 1.4, 1.4], ['crystal', -6, 31, 2.2, 1.2], ['cliff', 0, 36, 3, 3], ['stalag', 6, 32, 1.4, 1.4], ['crystal', 9, 38.8, 2, 1.2],
+  // 아래쪽 길 (z 12~25)
+  ['crystal', -21, 20, 1.2, 2.2], ['stalag', -14, 16, 1.4, 1.4], ['rock', -7, 20, 3, 2.4], ['rubble', -1, 14.5, 2.4, 1.6], ['rubble', 7.4, 16.3, 1.6, 1.6], ['stalag', 10, 21, 1.4, 1.4],
+  // 꺾이는 곳 (x·z 12~40): 큰 바위 더미 · 바위 단 + 디딤돌 · 석순 · 벽에 붙은 바위 · 수정
+  ['cliff', 26, 26, 4, 4], ['ledge', 34, 34, 2.6, 2.6], ['slab', 31.9, 34, 1.6, 2.2], ['stalag', 17, 33, 1.4, 1.4], ['crag', 21, 38, 6, 2.4], ['crystal', 14, 20, 1.2, 2],
+];
+const CAVE_COVERS = [...CAVE_HALF, ...CAVE_HALF.filter(([, x, z, w, d]) => x !== z || w !== d).map(([kind, x, z, w, d, h]) => [kind, z, x, d, w, h])].map(cover);
+
+// 맵 (방장이 대기 중에 고른다): covers 엄폐물 · inside(x, z, r) 몸(반지름 r)이 들어갈 수 있는 곳 (대결장 가운데에서 떨어진 자리) · wall 바깥 벽 높이 (화살) · shotPad 화살이 막히는 벽 선 (inside 의 r)
+// spawn(team, t) 시작 자리 (t: 팀 줄 가운데에서 몇 번째, 음수도) · yaw[team] 시작할 때 보는 쪽
+export const DUEL_MAPS = { field: '들판', cave: '석굴' };
+const MAPS = {
+  field: {
+    covers: COVERS, wall: 0.5, shotPad: -0.2,
+    inside: (x, z, r) => Math.abs(x) <= ARENA.hx - r && Math.abs(z) <= ARENA.hz - r,
+    spawn: (team, t) => ({ x: t * 3, z: (team ? 1 : -1) * (ARENA.hz - 2) }),
+    yaw: [Math.PI, 0], // 빨강(-z 끝)은 +z 쪽을 본다
+  },
+  cave: {
+    covers: CAVE_COVERS, wall: CAVE.wall, shotPad: 0.3, ...CAVE, // shotPad: 굴 벽 바위가 굴 안으로 내민 만큼 화살을 일찍 막는다 (몸 반지름 0.35 보다 작게: 벽에 붙어서도 쏠 수 있게)
+    inside: (x, z, r) => Math.abs(x) <= CAVE.half - r && Math.abs(z) <= CAVE.half - r && !(x < CAVE.inner + r && z < CAVE.inner + r),
+    spawn: (team, t) => (team ? { x: 26 + t * 2.4, z: -38 } : { x: -38, z: 26 + t * 2.4 }),
+    yaw: [-Math.PI / 2, Math.PI], // 빨강은 +x 쪽, 파랑은 +z 쪽을 본다
+  },
+};
+// 방마다 고른 맵 (대결장 자리 k → 맵 이름). 서버는 방 맵을 바꿀 때, 화면은 'duel' 을 받을 때 채운다
+export const SLOT_MAP = DUEL_SLOT_X.map(() => 'field');
+export const duelMap = (k) => MAPS[SLOT_MAP[k]] ?? MAPS.field;
+export const mapCovers = (id) => (MAPS[id] ?? MAPS.field).covers;
+export const duelCovers = (k) => duelMap(k).covers;
+
+const coverAt = (k, x, z, r, feet = null) => duelCovers(k).find((c) => (feet === null ? !CLIMB_KINDS.has(c.kind) : !CLIMB_KINDS.has(c.kind) || feet < c.h - CLIMB_STEP - 1e-6)
   && Math.abs(x - DUEL_SLOT_X[k] - c.x) < c.w / 2 + r && Math.abs(z - ARENA.z - c.z) < c.d / 2 + r);
 // 올라서는 곳: 짚단 디딤돌 · 망루 + 낮은 엄폐물 (모래주머니 · 통나무 · 나무통 · 그루터기는 땅에서 점프, 상자는 그 위에서 한 번 더)
-export const CLIMB_KINDS = new Set(['step', 'deck', 'tower', 'stair', 'low', 'log', 'barrel', 'stump', 'crate']);
+export const CLIMB_KINDS = new Set(['rubble', 'ledge', 'slab', 'step', 'deck', 'tower', 'stair', 'low', 'log', 'barrel', 'stump', 'crate']);
 export const CLIMB_STEP = 0.3; // 발이 윗면보다 이만큼 낮아도 올라선다 (가장자리를 짚고 올라서기)
 // 내 화면만 채운다: 지금 내 발 높이 (m, 땅 위 + 점프). 서버는 null 이라 올라서는 곳은 막지 않는다 (높이를 모르니 화면을 믿는다)
 export const CLIMB = { feet: null };
@@ -116,7 +163,7 @@ export function climbHeight(x, z) {
   const k = duelSlot(x, z);
   if (k < 0) return 0;
   let h = 0;
-  for (const c of COVERS) {
+  for (const c of duelCovers(k)) {
     if (!CLIMB_KINDS.has(c.kind) || c.h <= h) continue;
     if (Math.abs(x - DUEL_SLOT_X[k] - c.x) < c.w / 2 + 0.2 && Math.abs(z - ARENA.z - c.z) < c.d / 2 + 0.2) h = c.h;
   }
@@ -126,8 +173,7 @@ export function climbHeight(x, z) {
 // 막힌 곳 (서버도 같은 판정): 울타리 밖 · 엄폐물
 export function arenaBlocked(x, z, radius) {
   const k = duelSlot(x, z);
-  const cx = DUEL_SLOT_X[k];
-  if (Math.abs(x - cx) > ARENA.hx - radius || Math.abs(z - ARENA.z) > ARENA.hz - radius) return true;
+  if (!duelMap(k).inside(x - DUEL_SLOT_X[k], z - ARENA.z, radius)) return true;
   return !!coverAt(k, x, z, radius, CLIMB.feet);
 }
 
@@ -135,7 +181,8 @@ export function arenaBlocked(x, z, radius) {
 // covers: false 면 울타리만 (화면은 엄폐물 그린 모양으로 따로 본다: client/src/duel.js coverRay)
 export function arenaShotBlocked(x, z, y, covers = true) {
   const k = duelSlot(x, z);
-  if (Math.abs(x - DUEL_SLOT_X[k]) > ARENA.hx + 0.2 || Math.abs(z - ARENA.z) > ARENA.hz + 0.2) return y < 0.5;
+  const m = duelMap(k);
+  if (!m.inside(x - DUEL_SLOT_X[k], z - ARENA.z, m.shotPad)) return y < m.wall;
   return covers && y < (coverAt(k, x, z, 0, -Infinity)?.h ?? 0); // 올라서는 곳도 화살은 막는다
 }
 
