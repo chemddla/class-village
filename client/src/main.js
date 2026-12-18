@@ -362,7 +362,7 @@ function showRace(on) {
 }
 // 놀이터 · 활쏘기 대결장 (client/src/duel.js): 섬 남쪽 바다 너머
 const duel = createDuel({
-  scene, toast, getRoom: () => room, setYaw: (y) => { cam.yaw = camGoal.yaw = y; local.fpsPitch = 0; },
+  scene, camera, toast, getRoom: () => room, setYaw: (y) => { cam.yaw = camGoal.yaw = y; local.fpsPitch = 0; },
   onHurt: (dmg, head) => {
     if (!me) return;
     showDamage(dmg, head ? 2 : 1, me.x, me.groundY + 1.9, me.z);

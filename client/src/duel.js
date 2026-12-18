@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TERRAIN } from '../../shared/world.js';
 import { ARENA, CAVE, COVERS, mapCovers, duelCovers, SLOT_MAP, DUEL_MAPS, duelYaw, DUEL_SLOT_X, DUEL_TEAM_MAX, DUEL_KINDS, DUEL_TDM, duelTeamOk, DUEL_WIN, DUEL_AMMO, DUEL_PRIZE, DUEL_HP, TEAM, duelSlot } from '../../shared/duel.js';
-import { paint, vertexColorToon, addOutline, windToon } from './materials.js';
+import { paint, vertexColorToon, addOutline, windToon, basic } from './materials.js';
 import { stoneGeometry, shadeFacets } from './props.js';
 
 // 게임 방식 설명 (방 목록 · 대기 창)
@@ -49,11 +49,58 @@ function spire(x, z, r0, h, seed) {
 const crystalXf = new THREE.Matrix4();
 function crystalPrism(r, len, x, y, z, a, tilt, [body, tip], seed) {
   crystalXf.makeRotationAxis(new THREE.Vector3(Math.sin(a), 0, -Math.cos(a)), tilt).setPosition(x, y, z);
-  return [
+  const p = [
     shadeFacets(paint(new THREE.CylinderGeometry(r, r * 1.1, len * 0.75, 6).toNonIndexed().translate(0, len * 0.375, 0).applyMatrix4(crystalXf), body), seed),
     shadeFacets(paint(new THREE.ConeGeometry(r, len * 0.25, 6).toNonIndexed().translate(0, len * 0.875, 0).applyMatrix4(crystalXf), tip), seed + 1),
   ];
+  for (const g of p) g.userData.glow = true; // 석굴: 빛을 받지 않고 스스로 빛나는 재질로 따로 그린다 (buildCave)
+  return p;
 }
+
+// 석굴 빛: 수정이 둘레를 비추는 것을 꼭짓점 빛깔에 한 번 구워 넣는다 (빛을 실제로 켜면 그릴 때마다 무겁다)
+// 굴 전체는 dark 배로 어둡게, 수정 빛(lights: {x, y, z, r, i, c: Color}) 안쪽은 그 빛깔로 밝게 물든다
+function bakeCaveLight(geos, lights, dark) {
+  const sphere = new THREE.Sphere();
+  for (const g of geos) {
+    g.computeBoundingSphere();
+    sphere.copy(g.boundingSphere);
+    const near = lights.filter((L) => sphere.center.distanceTo(new THREE.Vector3(L.x, L.y, L.z)) < L.r + sphere.radius);
+    const pos = g.attributes.position, col = g.attributes.color;
+    for (let i = 0; i < pos.count; i++) {
+      let r = 0, gg = 0, b = 0;
+      for (const L of near) {
+        const dx = pos.getX(i) - L.x, dy = pos.getY(i) - L.y, dz = pos.getZ(i) - L.z;
+        const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (d >= L.r) continue;
+        const f = (1 - d / L.r) ** 2 * L.i;
+        r += L.c.r * f; gg += L.c.g * f; b += L.c.b * f;
+      }
+      col.setXYZ(i, col.getX(i) * (dark + r * 1.3) + r * 0.05, col.getY(i) * (dark + gg * 1.3) + gg * 0.05, col.getZ(i) * (dark + b * 1.3) + b * 0.05);
+    }
+    col.needsUpdate = true;
+  }
+}
+// 수정 빛무리: 가운데가 밝고 가장자리로 사라지는 둥근 그림 (더해 그린다)
+let haloTex = null;
+function halo(x, y, z, size, color) {
+  if (!haloTex) {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 64;
+    const g = cv.getContext('2d');
+    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,0.9)');
+    gr.addColorStop(0.35, 'rgba(255,255,255,0.35)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 64, 64);
+    haloTex = new THREE.CanvasTexture(cv);
+  }
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));
+  sp.position.set(x, y, z);
+  sp.scale.setScalar(size);
+  return sp;
+}
+const CRYSTAL_LIGHT = [new THREE.Color(0x5fd6e8), new THREE.Color(0xa58af0)];
 
 function coverParts({ kind, w, d, h, x: lx = 0 }, x, z, seed, cave = false) { // cave: 석굴 맵 (바위 빛깔을 굴 벽과 맞춘다)
   if (kind === 'tower') { // 높은 망루: 판자 두른 나무 몸통 + 버팀 띠 + 판자 깐 윗면 + 둘레 난간 (앉으면 숨는 판자 벽 + 손잡이 가로대). 계단 쪽(대결장 바깥쪽 x)은 난간을 튼다
@@ -419,7 +466,7 @@ function buildArenas() {
   // 북쪽 끝은 언덕 높이 지도(TERRAIN, z > -136) 밖에서 멈춘다: 모서리 꼭짓점 하나가 그 안에 들어가면 셰이더가 그 점만 언덕만큼 올려
   // 큰 삼각형이 통째로 기울어 대결장 바닥 위로 군데군데 솟았다 (친구 발이 바닥에 묻혀 보이던 것)
   const gz0 = z - hz - 60, gz1 = TERRAIN.z0 - 1;
-  const ground = new THREE.Mesh(mergeGeometries([-1, 1].map((sx) => box(260, 0.1, gz1 - gz0, sx * 180, -0.08, (gz0 + gz1) / 2, 0x8cc46c).toNonIndexed())), vertexColorToon);
+  const ground = new THREE.Mesh(mergeGeometries([-1, 1].map((sx) => box(300, 0.1, gz1 - gz0, sx * 190, -0.08, (gz0 + gz1) / 2, 0x8cc46c).toNonIndexed())), vertexColorToon);
   const slots = DUEL_SLOT_X.map(() => new THREE.Group()); // 대결장마다 고른 맵 그림 하나 (ensure 가 채운다)
   const built = new Map(); // `${k}:${맵}` → 그림 (맵을 다시 고르면 그대로 쓴다)
   // 대결장 k 를 지금 맵(SLOT_MAP)으로: 처음이면 그린다 (내가 들어간 대결장만 불린다)
@@ -469,6 +516,7 @@ function buildArenas() {
   function buildCave(cx, k) {
     const { half: H, inner: I, wall: WH } = CAVE;
     const parts = [];
+    const lights = []; // 수정 빛 (bakeCaveLight · 빛무리)
     const L = (H + I) / 2, LW = H - I; // 굴 한 줄 가운데 · 폭
     // 바위 바닥 (윗면 0): 벽과 같은 어두운 잿빛 바위. 어두운 바닥 위에 납작하고 울퉁불퉁한 바위 판을 제멋대로 깔아 (크기·방향·빛깔이 조금씩 다름) 굴 바닥처럼
     // 팀 쪽 끝 판만 빛깔을 살짝 (빨강 끝은 따뜻하게, 파랑 끝은 차갑게)
@@ -519,16 +567,62 @@ function buildArenas() {
       }
       for (let t = 2; t < len - 1; t += 5 + rnd(si + t) * 6) { // 벽 발치 수정 (보기만: 벽 쪽으로 붙여 걸리지 않게)
         const sd = 9500 + k * 300 + si * 40 + Math.round(t);
-        if (rnd(sd) < 0.45) parts.push(...coverParts({ kind: 'crystal', w: 1.2, d: 1.2, h: 1 }, ...at(t, 0.4), sd));
+        if (rnd(sd) >= 0.45) continue;
+        const [qx, qz] = at(t, 0.4);
+        parts.push(...coverParts({ kind: 'crystal', w: 1.2, d: 1.2, h: 1 }, qx, qz, sd));
+        lights.push({ x: qx, y: 0.7, z: qz, r: 7.5, i: 0.75, c: CRYSTAL_LIGHT[sd % 2], halo: 2.2 });
       }
     });
-    // 벽 밖 바위 덩어리: 바위 층 뒤 3.5m 부터 (안쪽 바위 · 네모 둘레). 위에서 봐도 밖 풀밭이 보이지 않게
+    // 벽 밖 바위 덩어리: 바위 층 뒤 3.5m 부터 천장까지 (안쪽 바위 · 네모 둘레). 위에서 봐도 밖 풀밭이 보이지 않게
     const B0 = 3.5;
-    const rockTop = (w, d, x, zz) => parts.push(box(w, WH * 0.85, d, cx + x, WH * 0.425, z + zz, 0x4f4941));
+    const rockTop = (w, d, x, zz) => parts.push(box(w, CAVE.ceil + 0.2, d, cx + x, (CAVE.ceil + 0.2) / 2, z + zz, 0x4f4941)); // 천장까지 (벽 꼭대기와 천장 사이 틈으로 밖이 보이지 않게)
     rockTop(H + I - B0, H + I - B0, (-H + I - B0) / 2, (-H + I - B0) / 2);
     rockTop(H * 2 + 30, 20, 0, H + B0 + 10); rockTop(H * 2 + 30, 20, 0, -H - B0 - 10); rockTop(12, H * 2, H + B0 + 6, 0); rockTop(12, H * 2, -H - B0 - 6, 0);
-    mapCovers('cave').forEach((c, i) => parts.push(...coverParts(c, cx + c.x, z + c.z, k * 31 + i, true)));
-    return merged(parts);
+    mapCovers('cave').forEach((c, i) => {
+      parts.push(...coverParts(c, cx + c.x, z + c.z, k * 31 + i, true));
+      if (c.kind === 'crystal') lights.push({ x: cx + c.x, y: 0.9, z: z + c.z, r: 12, i: 1.1, c: CRYSTAL_LIGHT[i % 2], halo: 3.6 });
+    });
+    // 천장 (CAVE.ceil): 두꺼운 바위판 + 매달린 울퉁불퉁한 바위 덩이 + 종유석 + 군데군데 빛나는 수정. 3인칭 카메라가 천장 위로 올라가면 숨긴다 (createDuel step)
+    const C = CAVE.ceil;
+    const ceil = [box(H * 2 + 40, 1.2, H * 2 + 40, cx, C + 0.6, z, 0x4f4941)];
+    const inCave = (x, zz) => (x > I - 2 || zz > I - 2) && Math.abs(x) < H + 2 && Math.abs(zz) < H + 2;
+    for (let j = 0; j < (H * 2) / 4; j++) for (let i = 0; i < (H * 2) / 4; i++) { // 매달린 바위 (4m 간격)
+      const sd = 30000 + k * 3000 + j * 30 + i;
+      const x = -H + (i + 0.5) * 4 + (rnd(sd) - 0.5) * 2, zz = -H + (j + 0.5) * 4 + (rnd(sd + 1) - 0.5) * 2;
+      if (!inCave(x, zz)) continue;
+      const r = 2 + rnd(sd + 2) * 1.2;
+      ceil.push(shadeFacets(paint(stoneGeometry(1, sd, 0.3).scale(r, 0.5 + rnd(sd + 3) * 0.6, r * (0.8 + rnd(sd + 4) * 0.4)).rotateY(rnd(sd + 5) * 6.28).translate(cx + x, C + 0.1, z + zz), [0x5c544b, 0x655d53, 0x585148][(i + j) % 3]), sd));
+    }
+    const hang = (geos, x, zz) => geos.map((g) => g.translate(-x, 0, -zz).rotateX(Math.PI).translate(x, C + 0.2, zz)); // 땅에서 자라는 모양을 뒤집어 천장에 매단다
+    for (let i = 0; i < 70; i++) { // 종유석
+      const sd = 40000 + k * 500 + i;
+      const along = -H + 2 + rnd(sd) * (H * 2 - 4), across = I + 2 + rnd(sd + 1) * (LW - 4);
+      const [x, zz] = i % 2 ? [along, across] : [across, along];
+      ceil.push(...hang(spire(cx + x, z + zz, 0.35 + rnd(sd + 2) * 0.35, 1.2 + rnd(sd + 3) * 2, sd), cx + x, z + zz));
+    }
+    for (let i = 0; i < 10; i++) { // 천장 수정 (빛)
+      const sd = 45000 + k * 100 + i;
+      const along = -H + 6 + (i + rnd(sd)) * ((H * 2 - 12) / 10), across = I + 5 + rnd(sd + 1) * (LW - 10);
+      const [x, zz] = i % 2 ? [along, across] : [across, along];
+      ceil.push(...hang(coverParts({ kind: 'crystal', w: 1.6, d: 1.6, h: 1.3 }, cx + x, z + zz, sd), cx + x, z + zz));
+      lights.push({ x: cx + x, y: C - 1, z: z + zz, r: 13, i: 0.95, c: CRYSTAL_LIGHT[i % 2], halo: 3.2, ceil: true });
+    }
+    // 굴 전체를 어둡게 하고 수정 둘레만 밝게 (빛 받는 것만. 수정은 스스로 빛난다)
+    bakeCaveLight([...parts, ...ceil].filter((g) => !g.userData.glow), lights, 0.62);
+    const glowMat = basic(0xffffff, { vertexColors: true });
+    const split = (geos) => {
+      const g = new THREE.Group();
+      const lit = geos.filter((x) => !x.userData.glow), glow = geos.filter((x) => x.userData.glow);
+      g.add(merged(lit));
+      if (glow.length) g.add(addOutline(new THREE.Mesh(mergeGeometries(glow), glowMat), 0.02));
+      return g;
+    };
+    const group = split(parts);
+    const roof = split(ceil);
+    for (const L of lights) (L.ceil ? roof : group).add(halo(L.x, L.y + (L.ceil ? -0.2 : 0.1), L.z, L.halo, L.c));
+    group.add(roof);
+    group.userData.ceiling = roof;
+    return group;
   }
   return { ground, slots, ensure };
 }
@@ -577,7 +671,7 @@ function buildGrass(cx, k, covers) {
 
 // setYaw(yaw): 카메라 방향 (라운드 시작에 내 팀이 상대 쪽을 보게) · onHurt(피해, 머리): 내가 맞음 · ammo(): 내 화살통에 남은 화살 (-1: 채우는 중)
 // onShot(sid, [출발 x·y·z, 방향 x·y·z]): 친구가 1인칭으로 쏜 화살 길
-export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot, onRevive }) {
+export function createDuel({ scene, camera, toast, getRoom, setYaw, onHurt, ammo, onShot, onRevive }) {
   const group = new THREE.Group();
   group.visible = false;
   const arenas = buildArenas();
@@ -761,6 +855,8 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
       const k = duelSlot(me.x, me.z);
       const here = k >= 0;
       if (here) arenas.ensure(k);
+      const roof = here && arenas.slots[k].children[0]?.userData.ceiling;
+      if (roof) roof.visible = camera.position.y < CAVE.ceil - 0.3; // 3인칭 카메라가 천장 위로 올라가면 천장을 숨긴다 (굴 안이 보이게)
       arenas.slots.forEach((g, i) => { g.visible = i === k; }); // 내가 있는 대결장만 그린다 (다른 대결장은 100m 넘게 떨어져 안 보인다)
       if (here && !sent.here) send('duelHi');
       sent.here = here;
