@@ -6139,6 +6139,7 @@ function setMyLook(look) {
   local.myLook = { char: me, job: me.lookSteps(look) };
 }
 // 한 단계를 했으면 true (할 것이 없거나 셰이더 준비를 기다리는 중이면 undefined)
+let pendingAt = null; // 지금 만들고 있는 친구 (오류가 나면 그 친구만 버린다)
 function buildPending() {
   const now = performance.now();
   if (local.myLook) { // 내 것은 한 장면에 8ms 까지 몰아서: 미리 보기가 늦게 바뀌면 답답하다 (조각 하나는 PC 에서 10ms 아래)
@@ -6157,6 +6158,10 @@ function buildPending() {
     return true;
   }
   for (const [id, b] of pendingChars) {
+    pendingAt = id;
+    // 시야에 막 들어온 친구: 칸 값(색 번호·이름)이 아직 안 왔으면 올 때까지 기다린다
+    // (2026-12-18 레이드 보스를 잡고 모두 한꺼번에 광장으로 옮겨질 때 색 번호 없이 만들다 오류 → 장면마다 되풀이되어 다른 친구들이 모두 멈춰 보였다)
+    if (b.p.color == null || b.p.name == null) continue;
     if (!b.char) {
       const spare = spareChars.get(charKey(b.p));
       // 남겨 둔 캐릭터는 이미 툰·외곽선을 입혔고 셰이더도 준비돼 있다 (toned 를 빼면 다음 장면에 toon() 을 또 불러 몸을 다시 합쳤다)
@@ -8530,7 +8535,13 @@ function frame() {
     while (warmStep() && performance.now() < until);
   }
   // 로딩 화면이 떠 있는 동안은 한 장면에 여러 단계(40ms 까지): 몸을 조각내어 만들어도 로딩이 길어지지 않게. 게임 중이면 한 장면에 한 단계만
-  for (const until = performance.now() + (loading.isConnected ? 40 : 0); buildPending() && performance.now() < until;);
+  // 한 친구를 만들다 오류가 나면 그 친구만 버린다: 그대로 두면 장면마다 같은 오류로 이 뒤(다른 친구 움직이기·그리기)가 멈춘다
+  try { for (const until = performance.now() + (loading.isConnected ? 40 : 0); buildPending() && performance.now() < until;); } catch (e) {
+    const b = pendingChars.get(pendingAt);
+    try { b?.char?.dispose(); } catch { /* 반쯤 만든 몸 */ }
+    pendingChars.delete(pendingAt);
+    if (frameErrs++ < 3) { console.error(e); room?.send('err', `[친구 만들기] ${String(e?.stack ?? e).slice(0, 580)}`); }
+  }
   // 로딩 화면은 셰이더 미리 준비(warmStep)가 다 끝난 뒤에 걷는다. 새로 고쳐 자동으로 돌아오는 중이면 내 캐릭터와 둘레 친구들까지 그린 뒤에:
   // 안 그러면 로딩 화면이 걷히자마자 입장 처리(0.2~0.4초)와 내 캐릭터 첫 그리기(0.4~0.6초)로 화면이 두 번 멈췄다 (2026-12-01 기록)
   // shortcut: 25초가 지나면 그냥 걷는다 (아주 느린 기기). 새로 고쳐 돌아오는데 8초가 지나도 서버에 못 붙었으면 바로 걷는다 ("연결이 끊겼어요" 안내가 보여야 한다)
