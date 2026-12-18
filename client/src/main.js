@@ -64,7 +64,7 @@ import { createDonateBox, renderDonatePanel } from './donate.js';
 import { FEAST, DONATE } from '../../shared/donate.js';
 import { STORE } from '../../shared/store.js';
 import { DECOR_BY_ID, DECOR_BENCH, decorSolid, seatNear, SPOT_BY_ID } from '../../shared/decor.js';
-import { inArena, DUEL_AMMO, duelDamage, CLIMB, climbHeight } from '../../shared/duel.js';
+import { inArena, DUEL_AMMO, DUEL_HP, duelDamage, CLIMB, climbHeight } from '../../shared/duel.js';
 import { bodyHit } from './duel-hit.js';
 import { EQUIPMENT } from './villager/equipment.js';
 import { GREAT_TOOL, GREAT_WHIRL, GREAT_AIR, GREAT_DASH, GREAT_FLINCH, greatMelee, heavyMult, addGreatTables, greatChargeAt, greatReleaseAt, greatThrustAim } from './great.js'; // 대검사 나무 대검
@@ -833,21 +833,23 @@ function updateStats(dt) {
   if (!guarding() && !zapping) stats.mp = Math.min(ab.mpMax, stats.mp + ab.mpRegen * dt); // 기사 방패 들기 동안은 마나가 차지 않는다
   for (const k of ['hp', 'mp']) {
     // 잔상: 줄어든 자리에 잠깐(0.4초) 머물렀다가 빠르게 따라 내려온다 (차오를 때는 바로 같이)
+    const dh = k === 'hp' ? duel.myHp() : null; // 활쏘기 대결 방에 있으면 대결 체력을 보인다
+    const v = dh ?? stats[k];
     const g = ghost[k];
-    if (stats[k] >= g.v) { g.v = stats[k]; g.hold = 0.4; }
-    else if ((g.hold -= dt) < 0) g.v = Math.max(stats[k], g.v - 90 * dt);
+    if (v >= g.v) { g.v = v; g.hold = 0.4; }
+    else if ((g.hold -= dt) < 0) g.v = Math.max(v, g.v - 90 * dt);
     const row = ui[k];
     const fill = row.querySelector('i');
-    const max = k === 'hp' ? ab.hpMax : ab.mpMax;
-    const w = `${(stats[k] / max) * 100}%`;
+    const max = dh != null ? DUEL_HP : k === 'hp' ? ab.hpMax : ab.mpMax;
+    const w = `${(v / max) * 100}%`;
     if (fill.style.width !== w) fill.style.width = w;
     const gw = `${(g.v / max) * 100}%`;
     const gb = row.querySelector('b');
     if (gb.style.width !== gw) gb.style.width = gw;
-    const n = String(Math.floor(stats[k]));
+    const n = String(Math.floor(v));
     const em = row.querySelector('em');
     if (em.textContent !== n) em.textContent = n;
-    row.classList.toggle('low', stats[k] < max * 0.25);
+    row.classList.toggle('low', v < max * 0.25);
   }
 }
 // 몬스터를 칠 때 치명타·빗나감: 맞힐 때마다 굴려 피해 배수를 정한다 (0 = 빗나감)

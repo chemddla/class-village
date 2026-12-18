@@ -596,6 +596,7 @@ export function createDuel({ scene, toast, getRoom, setYaw, onHurt, ammo, onShot
     // 내가 쓰러져 있는지 (싸우는 중 · 라운드 끝 알림 동안)
     down,
     // 체력이 가득인지 (대결장 친구가 아니면 false)
+    myHp: () => mine()?.[4] ?? null, // 대결 방에 있을 때 내 대결 체력 (아니면 null)
     fullHp: (sid) => (memberOf(sid)?.[4] ?? 0) >= DUEL_HP,
     ally: (sid) => !!st && memberOf(sid)?.[2] === mine()?.[2], // 같은 팀 (미니맵에 보일 친구)
     // 이름표 바탕: 같은 팀 true (파티처럼 푸른색) · 상대 팀 'foe' (붉은색) · 방 밖 false

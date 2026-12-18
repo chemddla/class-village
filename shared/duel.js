@@ -24,7 +24,7 @@ export const DUEL_SLOT_X = [130, 230, -130, -230]; // 방마다 대결장 가운
 // 대결장: 섬 남쪽 바다 너머 (집 방들은 |x| < 60 이라 겹치지 않는다). 가운데 z · 반폭 hx · 반길이 hz (두 팀은 z 양 끝에서 마주 본다)
 // z 는 경주장(raceSlot: z > -166)과 겹치지 않게 -235 (대결장 판정은 z < -169)
 export const ARENA = { z: -235, hx: 40, hz: 60 }; // 80 × 120m (5:5). 시작 자리끼리 116m. 시작 자리 앞 벽이 상대 쪽을 가려 처음부터 서로 보이지 않는다
-export const DUEL_TIME = { ready: 3, round: 150, between: 3, end: 6 }; // 초 (맵이 넓어 라운드를 길게)
+export const DUEL_TIME = { ready: 3, round: 240, between: 3, end: 6 }; // 초 (맵이 넓어 라운드를 길게)
 export const DUEL_RANGE = 80; // 대결장 화살 사거리 (m)
 export const DUEL_WIN = 3;
 export const DUEL_HP = 100;
