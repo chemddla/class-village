@@ -802,8 +802,12 @@ export function createDuel({ scene, camera, toast, getRoom, setYaw, onHurt, ammo
   });
 
   const down = () => (st?.ph === 'fight' || st?.ph === 'round') && (mine()?.[4] ?? 1) <= 0;
-  // 쓰러져 있을 때 따라 볼 살아 있는 팀원 sid (없으면 undefined)
-  const watch = () => (down() ? st.members.find((m) => m[2] === mine()[2] && m[0] !== mySid() && m[4] > 0)?.[0] : undefined);
+  // 관전: 쓰러져 있을 때 따라 볼 살아 있는 팀원 sid (없으면 undefined). 스페이스(watchNext)로 다음 팀원. 보던 친구가 쓰러지면 다음 살아 있는 팀원으로
+  let watching = null;
+  const mates = () => (down() ? st.members.filter((m) => m[2] === mine()[2] && m[0] !== mySid() && m[4] > 0).map((m) => m[0]) : []);
+  const watch = () => { const ms = mates(); if (!ms.includes(watching)) watching = ms[0] ?? null; return watching ?? undefined; };
+  const watchNext = () => { const ms = mates(); if (ms.length) watching = ms[(ms.indexOf(watch()) + 1) % ms.length]; };
+  const watchHint = () => (mates().length > 1 ? ' <small>(스페이스·클릭: 다른 친구)</small>' : '');
 
   function hudText() {
     if (!st) return '활쏘기 대결<br><small>방이 없어요. Esc 메뉴에서 나가요</small>';
@@ -821,7 +825,7 @@ export function createDuel({ scene, camera, toast, getRoom, setYaw, onHurt, ammo
     if (st.ph === 'ready') return `${board}<br><b class="big">${sec || '시작!'}</b>`;
     const quiver = ammo() >= 0 ? `${ammo()} / ${DUEL_AMMO.n} · R 채우기` : '화살 채우는 중…';
     const mate = memberOf(watch());
-    const downText = `쓰러졌어요${mate ? ` · ${esc(mate[1])} 보는 중` : ''}`;
+    const downText = `쓰러졌어요${mate ? ` · ${esc(mate[1])} 보는 중${watchHint()}` : ''}`;
     if (st.ph === 'fight') return `${board}<br><b>${sec}</b>초 &nbsp; ${(mine()?.[4] ?? 1) > 0 ? quiver : downText}<br>${hps}`;
     const w = st.win;
     const who = w < 0 ? '비겼어요! 다시 해요' : `${TEAM[w].icon} ${TEAM[w].name} 팀 ${w === myTeam ? '(우리 팀!) ' : ''}`;
@@ -840,7 +844,7 @@ export function createDuel({ scene, camera, toast, getRoom, setYaw, onHurt, ammo
       const mate = memberOf(watch());
       const quiver = ammo() >= 0 ? `${ammo()} / ${DUEL_AMMO.n} · R 채우기` : '화살 채우는 중…';
       const safe = Math.ceil(((safeUntil.get(mySid()) ?? 0) - performance.now()) / 1000);
-      const state = (mine()?.[4] ?? 1) > 0 ? (safe > 0 ? `${safe}초 동안 안 맞아요 · ` : '') + quiver : `${back}초 뒤 다시 일어나요${mate ? ` · ${esc(mate[1])} 보는 중` : ''}`;
+      const state = (mine()?.[4] ?? 1) > 0 ? (safe > 0 ? `${safe}초 동안 안 맞아요 · ` : '') + quiver : `${back}초 뒤 다시 일어나요${mate ? ` · ${esc(mate[1])} 보는 중${watchHint()}` : ''}`;
       return `${board}<br><b>${mm}</b> &nbsp; ${state}<br><small>상대를 쓰러뜨리면 1점! 점수가 많은 팀이 우승</small>`;
     }
     const w = st.win;
@@ -907,6 +911,7 @@ export function createDuel({ scene, camera, toast, getRoom, setYaw, onHurt, ammo
     // 이름표 바탕: 같은 팀 true (파티처럼 푸른색) · 상대 팀 'foe' (붉은색) · 방 밖 false
     tag: (sid) => (!st || !memberOf(sid) || !mine() ? false : memberOf(sid)[2] === mine()[2] ? true : 'foe'),
     watch,
+    watchNext,
     hitMark(head) {
       mark.className = head ? 'head' : '';
       void mark.offsetWidth; // 연달아 맞혀도 애니메이션을 처음부터

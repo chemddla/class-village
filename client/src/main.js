@@ -452,12 +452,19 @@ const lockMouse = () => {
 };
 const unlockKeys = () => { navigator.keyboard?.unlock?.(); if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); };
 canvas.addEventListener('pointerdown', (e) => {
-  if (e.pointerType !== 'mouse' || !fpsOn()) return;
+  if (e.pointerType !== 'mouse' || !onArena || !me) return; // 쓰러져 관전하는 동안도 마우스를 잡는다 (움직여 둘러보기)
   if (fpsMenuOpen()) { e.stopImmediatePropagation(); closeFpsMenu(); lockMouse(); return; } // 메뉴가 열려 있으면 화면을 눌러도 쏘지 않고 메뉴만 닫는다
   if (!document.pointerLockElement) lockMouse();
 }, { capture: true });
+// 대결장에서 쓰러져 관전하는 동안: 왼쪽 클릭(끌지 않고 누르기)으로 볼 팀원 바꾸기 (끌면 시점 돌리기 그대로)
+let watchDown = null;
+canvas.addEventListener('pointerdown', (e) => { watchDown = e.pointerType === 'mouse' && e.button === 0 && onArena && duel.down() ? { x: e.clientX, y: e.clientY } : null; });
+canvas.addEventListener('pointerup', (e) => {
+  if (watchDown && e.button === 0 && onArena && duel.down() && Math.hypot(e.clientX - watchDown.x, e.clientY - watchDown.y) < 6) duel.watchNext();
+  watchDown = null;
+});
 document.addEventListener('mousemove', (e) => {
-  if (!fpsOn() || fpsMenuOpen() || (document.pointerLockElement !== canvas && e.target !== canvas)) return;
+  if (!onArena || !me || fpsMenuOpen() || (document.pointerLockElement !== canvas && e.target !== canvas)) return; // 쓰러져 관전하는 동안은 보는 친구 둘레를 돈다
   fpsMouseAt = performance.now();
   fpsTurn(e.movementX, e.movementY);
 });
@@ -471,6 +478,7 @@ document.body.appendChild(fpsMenu);
 const FPS_KEYS = [
   ['움직이기', [['W A S D', '걷기'], ['Shift + 걷기', '달리기'], ['스페이스바', '점프'], ['Ctrl 꾹', '앉기 (숨기 좋아요)']]],
   ['활 쏘기', [['마우스 · 방향키', '둘러보기 · 겨누기'], ['왼쪽 버튼 · Z 꾹', '시위 당기기 (동그라미가 작아져요)'], ['왼쪽 버튼 · Z 떼기', '쏘기'], ['R', '화살 채우기']]],
+  ['쓰러졌을 때 (관전)', [['스페이스바 · 왼쪽 클릭', '다른 친구 보기'], ['마우스 움직이기', '둘러보기']]],
   ['그 밖에', [['Esc', '메뉴 열기 (마우스 풀기)']]],
 ];
 const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`); // 방 이름(학생 이름)을 그대로 넣지 않게
@@ -5588,7 +5596,7 @@ function makeDraggable(panel, { fixed = false } = {}) {
   panel.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     const title = panel.querySelector('h3');
-    const onTitle = title && e.target.closest('h3') === title && !e.target.closest('.win-x, button'); // 제목줄 단추(옷장 ✕ 등)는 끌지 않고 누른다
+    const onTitle = title && e.target.closest('h3') === title && !e.target.closest('.win-x');
     if (!onTitle) {
       if (e.target.closest(NO_DRAG)) return;
       if (e.target === panel && e.offsetX > panel.clientWidth) return; // 스크롤 막대
@@ -5651,6 +5659,7 @@ const input = createInput({
     if (name === 'progress') { const d = $id('progress'); d.open = !d.open; $id('menu').classList.toggle('open', d.open); return; } // 진행상황: 메뉴를 펼쳐 보여 준다
     if (name === 'map') { minimap.toggleBig(); return; } // M: 큰 지도 (작은 지도를 눌러도 열림)
     if (name === 'behind') { local.recenter = me.targetRot + Math.PI; return; } // V: 누른 순간 보던 쪽의 등 뒤로 스르르 (그 뒤에 돌아도 따라가지 않음)
+    if (onArena && duel.down() && (name === 'jump' || name === 'dodge')) { duel.watchNext(); return; } // 대결장에서 쓰러져 관전하는 동안: 스페이스로 볼 팀원 바꾸기
     if (name === 'jump') {
       if (onArena) { if (!inAir() && local.hurt <= 0 && !local.crouch) startAct(ANIM.JUMP); return; } // 대결장: 점프만 (공중제비 없음, 앉아서는 못 뜀)
       // 더블 점프: 떠 있는 동안 한 번 더 누르면 앞으로 공중제비
