@@ -5588,7 +5588,7 @@ function makeDraggable(panel, { fixed = false } = {}) {
   panel.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     const title = panel.querySelector('h3');
-    const onTitle = title && e.target.closest('h3') === title && !e.target.closest('.win-x');
+    const onTitle = title && e.target.closest('h3') === title && !e.target.closest('.win-x, button'); // 제목줄 단추(옷장 ✕ 등)는 끌지 않고 누른다
     if (!onTitle) {
       if (e.target.closest(NO_DRAG)) return;
       if (e.target === panel && e.offsetX > panel.clientWidth) return; // 스크롤 막대

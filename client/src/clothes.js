@@ -509,7 +509,7 @@ export function renderWardrobe(el, { own, look, send, orig = {}, tab, setTab, cl
     if (slot !== tab) continue;
     const worn = wornId(look, slot, own);
     const origOn = !worn && wearingOrig(look, slot, orig);
-    h += `<p class="cloth-slot">${ICON[slot]} ${s.name}${worn ? ` <button type="button" data-off="${slot}">벗기</button>` : ''}</p>`;
+    h += `<p class="cloth-slot">${s.name}${worn ? ` <button type="button" data-off="${slot}">벗기</button>` : ''}</p>`;
     // 원래 옷: 처음 사서 입을 때 입고 있던 옷
     if (orig[slot]) h += `<div class="cloth-row"><span>${ICON[slot]} <b>원래 입던 ${s.name}</b></span><span class="btns">${origOn ? '<button type="button" disabled>입는 중</button>' : `<button type="button" data-orig="${slot}">입기</button>`}</span></div>`;
     const groups = new Set();
@@ -520,7 +520,7 @@ export function renderWardrobe(el, { own, look, send, orig = {}, tab, setTab, cl
       // 색이 여러 가지인 옷 (티라노 꼬리): 한 줄에 색 단추 · 얻은 색만 열린다
       groups.add(c.group);
       const all = CLOTHES.filter((x) => x.group === c.group), on = all.find((x) => x.id === worn);
-      h += `<div class="cloth-row cloth-group"><span>${ICON[slot]} <b>${esc(c.group)}</b>${on ? ` <small>${esc(on.color[0])} 입는 중</small>` : ''}</span><span class="btns">${all.map((x) => {
+      h += `<div class="cloth-row cloth-group"><span><b>${esc(c.group)}</b>${on ? ` <small>${esc(on.color[0])} 입는 중</small>` : ''}</span><span class="btns">${all.map((x) => {
         const have = own.includes(x.id);
         return `<button type="button" class="cloth-color${x.id === worn ? ' on' : ''}" ${have ? `data-wear="${x.id}"` : 'disabled'} title="${have ? `${esc(x.color[0])} 꼬리 입기` : `${esc(x.color[0])}: 아직 얻지 못했어요`}" aria-label="${esc(x.color[0])}${have ? '' : ' (잠김)'}"><i style="background:${esc(x.color[1])}"></i>${have ? '' : '<b>🔒</b>'}</button>`;
       }).join('')}</span></div>`;
