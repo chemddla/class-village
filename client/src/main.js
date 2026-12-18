@@ -8199,7 +8199,17 @@ addEventListener('pagehide', () => {
     hiddenAt ? Math.round(performance.now() - hiddenAt) : 0, Math.round(performance.now() / 1000), gpu.lost]));
 });
 let hiddenAt = 0; // 탭이 가려진 때 (보이면 0)
-document.addEventListener('visibilitychange', () => { hiddenAt = document.hidden ? performance.now() : 0; });
+document.addEventListener('visibilitychange', () => {
+  hiddenAt = document.hidden ? performance.now() : 0;
+  room?.send('away', document.hidden ? 1 : 0); // 고양이를 맡은 화면이면 서버가 바로 다른 학생에게 넘긴다 (server/cats.js)
+  // 걷다가 탭을 바꾸면 장면이 멈춰 '섰다'는 소식이 안 가서 남의 화면에서 제자리걸음을 한다: 지금 자리에 선 것으로 한 번 보낸다
+  const l = local.last;
+  if (document.hidden && room && me && l && (l[3] === ANIM.WALK || l[3] === ANIM.RUN || l[3] === ANIM.CROUCH_WALK)) {
+    const msg = [toCm(me.x), toCm(me.z), l[2], l[3] === ANIM.CROUCH_WALK ? ANIM.CROUCH : ANIM.IDLE, ...l.slice(4)];
+    room.send('m', [...msg, Math.round(performance.now() / 10) % 65535 + 1]);
+    local.last = msg;
+  }
+});
 function trackPerf(rawDt, behindLoading) {
   lastFrameAt = performance.now();
   if (rawDt > 3) return; // 탭을 내렸다 돌아온 것: 버벅임이 아니다

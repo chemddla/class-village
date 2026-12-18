@@ -29,6 +29,7 @@ const kept = new Map();
 export function setupCats(room) {
   let host = null;
   let heard = 0;
+  const away = new Set(); // 탭이 가려진 학생: 장면이 멈춰 고양이를 못 움직이니 맡기지 않는다
   const key = room.classCode || '';
   if (!kept.has(key)) kept.set(key, { last: null, bags: CATS.map(() => new Map()) });
   const keep = kept.get(key);
@@ -58,7 +59,9 @@ export function setupCats(room) {
   };
   // 다음 학생에게 (지금 맡은 학생 다음 차례, 관찰 도구는 빼고)
   const nextHost = () => {
-    const list = room.clients.filter((c) => room.state.players.has(c.sessionId) && !room.watchers?.has(c.sessionId));
+    const all = room.clients.filter((c) => room.state.players.has(c.sessionId) && !room.watchers?.has(c.sessionId));
+    const seen = all.filter((c) => !away.has(c.sessionId));
+    const list = seen.length ? seen : all; // 모두 가려졌으면 아무나 (돌아오면 바로 움직인다)
     const k = list.findIndex((c) => c.sessionId === host);
     setHost(list.length ? list[(k + 1) % list.length].sessionId : null);
   };
@@ -181,7 +184,13 @@ export function setupCats(room) {
       if (!host) setHost(client.sessionId);
       else if (last) client.send('catSync', last);
     },
-    gone(sid) { if (sid === host) nextHost(); },
+    gone(sid) { away.delete(sid); if (sid === host) nextHost(); },
+    // 탭이 가려짐(true) · 다시 보임(false): 맡은 화면이 가려지면 3초 기다리지 않고 바로 넘긴다
+    away(sid, hidden) {
+      if (hidden) away.add(sid); else away.delete(sid);
+      if (hidden && sid === host) nextHost();
+      else if (!hidden && host && away.has(host)) nextHost();
+    },
   };
 }
 

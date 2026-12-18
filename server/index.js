@@ -1769,6 +1769,7 @@ class VillageRoom extends Room {
     // 외형 바꾸기: 공짜 꾸미기 창을 없앴다 (2026-12-17). 옷은 옷가게·소품샵에서 돈 주고 사고, 머리·얼굴은 미용실에서 바꾼다.
     // 예전 화면이 보내도 무시한다 (테스트 서버도 마찬가지)
     this.onMessage('look', () => {});
+    this.onMessage('away', (client, hidden) => this.cats.away(client.sessionId, !!hidden)); // 탭이 가려짐 · 다시 보임 (고양이 맡기기)
   }
 
   // 학생마다 보이는 친구 고르기: 같은 맵(마을/들판)이고 보이는 거리 안이면 넣고, 그보다 넉넉히 멀어지면 뺀다.
