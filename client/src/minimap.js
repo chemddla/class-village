@@ -156,7 +156,7 @@ function drawSwampBackground() {
 // 서든어택 레이더처럼 위에서 본 엄폐물 자리만 (상대 팀은 보이지 않는다: main.js 가 같은 팀만 넘긴다)
 const ARENA_RANGE = Math.hypot(ARENA.hx, ARENA.hz) + 2; // 모서리까지 둥근 지도 안에
 const COVER_COLOR = { step: '#e3c66a', deck: '#6e4a2a', tower: '#5e3f24', stair: '#a8784a', wall: '#7a5232', sill: '#a8784a', pillar: '#a8a39a', box: '#8a5f3b', crate: '#b07a45', crates: '#8f6236', low: '#d3bf8a', barrel: '#9a6a3e',
-  fence: '#a8784a', cart: '#d9b95a', crag: '#4f4840', stalag: '#80776a', crystal: '#8fe6f2', rubble: '#857c6f', ledge: '#6a6258', slab: '#b0a695', rock: '#9a9a92', cliff: '#8c8c84', tree: '#4f8a3f', bush: '#6fae55', log: '#8a5f3b', stump: '#8a5f3b' };
+  fence: '#a8784a', cart: '#d9b95a', crag: '#3d3832', stalag: '#80776a', crystal: '#8fe6f2', rubble: '#857c6f', ledge: '#6a6258', slab: '#b0a695', rock: '#9a9a92', cliff: '#8c8c84', tree: '#4f8a3f', bush: '#6fae55', log: '#8a5f3b', stump: '#8a5f3b' };
 function drawArenaBackground(id = 'field') {
   const bg = document.createElement('canvas');
   bg.width = bg.height = RES;
@@ -165,9 +165,9 @@ function drawArenaBackground(id = 'field') {
   const at = (x, z) => [(x + ARENA_RANGE) * s, (z + ARENA_RANGE) * s];
   if (id === 'cave') { // 석굴: 바위 바탕에 ㄱ자 돌바닥 · 팀 쪽 끝 (빨강 윗줄 왼쪽 · 파랑 오른쪽 줄 아래)
     const { half: H, inner: I } = CAVE;
-    g.fillStyle = '#4a443d';
+    g.fillStyle = '#3d3832'; // 바위 (칸 바위 crag 와 같은 빛깔: 길만 밝게 드러난다)
     g.fillRect(0, 0, RES, RES);
-    g.fillStyle = '#766d62';
+    g.fillStyle = '#9a8f80';
     g.fillRect(...at(-H, I), H * 2 * s, (H - I) * s);
     g.fillRect(...at(I, -H), (H - I) * s, H * 2 * s);
     g.fillStyle = 'rgba(232, 88, 74, 0.35)';

@@ -299,6 +299,10 @@ function coverParts({ kind, w, d, h, x: lx = 0 }, x, z, seed, cave = false) { //
     }
     return p;
   }
+  if (kind === 'crag' && h > 6) { // 천장까지 닿는 바위벽: 바위벽 두 단을 쌓는다 (위 단은 조금 얇게)
+    const thin = w >= d ? { d: d * 0.85 } : { w: w * 0.85 };
+    return [...coverParts({ kind, w, d, h: h / 2 }, x, z, seed, cave), ...coverParts({ kind, w, d, h: h / 2, ...thin }, x, z, seed + 7, cave).map((g) => g.translate(0, h / 2 - 0.3, 0))];
+  }
   if (kind === 'crag') { // 바위벽 (석굴): 크고 작은 바위를 두 층으로 엇갈려 쌓은 벽 + 군데군데 뾰족한 꼭대기 · 속 바위 (바위 사이 틈으로 화살이 새지 않게)
     const long = w >= d;
     const len = long ? w : d, th = long ? d : w;
