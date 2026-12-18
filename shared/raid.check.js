@@ -1,6 +1,6 @@
 // 레이드 규칙 자가 점검: node shared/raid.check.js
 import assert from 'node:assert/strict';
-import { raidRage, raidSpots, RAID, RAID_EXIT, inRaid, raidBlocked, raidWeek, raidWeekLeft, raidHits, raidClamp, raidMaxHp, RAID_PATTERNS, RAID_BOSSES, RAID_BOSS_NOW } from './raid.js';
+import { raidXp, raidRage, raidSpots, RAID, RAID_EXIT, inRaid, raidBlocked, raidWeek, raidWeekLeft, raidHits, raidClamp, raidMaxHp, RAID_PATTERNS, RAID_BOSSES, RAID_BOSS_NOW } from './raid.js';
 import { isBlocked, PORTALS, portalArrive, inField } from './world.js';
 import { mapKey } from './house.js';
 
@@ -50,6 +50,10 @@ const TB = RAID_BOSSES.tyranno;
 assert.equal(raidRage(TB, 50, 100), 1);
 assert.equal(raidRage(TB, 29, 100), TB.rageMul);
 assert.equal(raidRage(TB, 0, 100), 1);
+// 경험치: 레벨이 오를수록 적게
+assert.equal(raidXp(TB, 1), TB.xp);
+assert.equal(raidXp(TB, 1, true), TB.xp / 5, '두 번째부터 5분의 1');
+assert.ok(raidXp(TB, 5) < raidXp(TB, 1) && raidXp(TB, 20) < raidXp(TB, 5) && raidXp(TB, 40) > 0);
 // 보스는 싸움터 안
 const c = raidClamp(RAID.x + 100, RAID.z, 5);
 assert.ok(Math.abs(c.x - (RAID.x + RAID.r - 5)) < 1e-9 && c.z === RAID.z);

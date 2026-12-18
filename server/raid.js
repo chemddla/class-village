@@ -8,11 +8,11 @@
 //              'raidAct' [패턴 번호, x cm, z cm, 방향 ×1000, 지난 ms] 패턴 시작 (들어온 학생에게는 하던 패턴을 지난 만큼 빼고)
 //              'raidInfo' [보스, 체력, 최대 체력, 오늘 내가 들어간 수, 이번 주 참여한 학생 수, 지금 싸우는 수]
 //              'raidIn' [보스, 남은 ms] 들어옴 · 'raidEnd' [준 피해, 까닭] 한 번 입장이 끝남 · 'raidKill' 마지막 일격 학생 이름
-import { fromCm, toCm, portalArrive, PORTALS } from '../shared/world.js';
+import { fromCm, toCm, portalArrive, PORTALS, levelOf } from '../shared/world.js';
 import { dailyDay } from '../shared/daily.js';
 import {
   RAID, RAID_ID, RAID_TIME, RAID_DPS_MAX, RAID_PATTERNS, RAID_PATTERN_KEYS, RAID_BOSSES, RAID_BOSS_NOW,
-  inRaid, raidWeek, raidMaxHp, raidClamp, raidRage,
+  inRaid, raidWeek, raidMaxHp, raidClamp, raidRage, raidXp,
 } from '../shared/raid.js';
 import * as classes from './classes.js';
 import { clothList, CLOTH_BY_ID } from '../shared/clothes.js';
@@ -129,6 +129,17 @@ export function setupRaid(room) {
       boss.act = null;
       tellIn('raidKill', S.killer);
       send();
+      // 경험치: 이번 판에 피해를 준, 지금 접속한 학생 (레벨이 낮을수록 많이 · 2026-12-18) · 그 주에 처음 잡을 때만 그대로, 두 번째부터 5분의 1 (S.xpGot)
+      for (const [s, q] of players) {
+        const id = idOf(s);
+        if (!(S.contrib[id]?.dmg > 0)) continue;
+        const again = !!S.xpGot?.[id];
+        const xp = raidXp(B(), levelOf(q.xp ?? 0).lv, again);
+        (S.xpGot ??= {})[id] = (S.xpGot[id] ?? 0) + 1;
+        if (!(xp > 0)) continue;
+        q.xp = (q.xp ?? 0) + xp;
+        clientOf(s)?.send('dgMsg', `${B().name}를 쓰러뜨려 경험치 +${xp.toLocaleString()}!`);
+      }
       for (const id of players.keys()) reward(id); // 이번 주에 들어간 학생 모두 (레이드 밖·접속 안 한 학생은 들어올 때 reward)
     }
     save();

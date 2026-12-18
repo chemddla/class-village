@@ -8,8 +8,8 @@ process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'raid-check-'));
 const classes = await import('./classes.js');
 const { setupRaid } = await import('./raid.js');
 const { setupMail } = await import('./mail.js');
-const { RAID, RAID_DPS_MAX, raidMaxHp, RAID_BOSS_NOW, raidWeek: raidWeekNow } = await import('../shared/raid.js');
-const { PORTALS, toCm } = await import('../shared/world.js');
+const { RAID, RAID_DPS_MAX, raidMaxHp, raidXp, RAID_BOSSES, RAID_BOSS_NOW, raidWeek: raidWeekNow } = await import('../shared/raid.js');
+const { PORTALS, toCm, levelOf } = await import('../shared/world.js');
 
 let now = Date.parse('2026-12-16T03:00:00Z');
 Date.now = () => now;
@@ -77,6 +77,9 @@ assert.equal(players.get('b').z, toCm(RAID.z + RAID.r - 8), '레이드 안으로
 assert.ok(!raid.go(b, players.get('b')), '이미 안에 있음');
 while (got('b', 'raidKill').length === 0) { now += 1000; raid.hit('b', RAID_DPS_MAX); }
 assert.equal(got('b', 'raidKill')[0][2], 'n:나');
+assert.equal(players.get('b').xp, raidXp(RAID_BOSSES[RAID_BOSS_NOW], 1), '판에 피해를 준 학생은 경험치 (Lv1 몫)');
+assert.match(got('b', 'dgMsg').at(-1)[2], /경험치/);
+const xp1 = players.get('b').xp;
 assert.ok(!raid.hit('b', 10), '쓰러진 뒤에는 안 깎임');
 // 보상: 쓰러진 순간 접속한 학생은 모두 (레이드 밖이어도) 우편으로 티라노 꼬리 · 한 벌만 · 나중에 들어온 학생은 들어올 때
 const mailItems = (sid) => room.mailList(sid).filter((m) => !m.got).flatMap((m) => m.items.map((x) => x[1]));
@@ -125,6 +128,9 @@ assert.ok(got('b', 'fix').length, '들판으로 옮김');
 // 잠시 뒤 다시 나타남 (주에 한 번이 아니라 잡을 때마다): 체력 가득 · 기여도 새로 · 보상 자격은 남음 · 다시 들어갈 수 있음
 { const r = classes.loadRaid('_guest'); assert.equal(r.killedAt, 0); assert.equal(r.hp, r.max); assert.deepEqual(r.contrib, {}); assert.ok(r.won.best.includes('n:나') && r.won.top.includes('n:가')); }
 assert.ok(raid.go(b, players.get('b')), '다시 들어감');
+while (got('b', 'raidKill').length < 2) { now += 1000; raid.hit('b', RAID_DPS_MAX); } // 또 잡음: 경험치는 5분의 1
+assert.equal(players.get('b').xp - xp1, raidXp(RAID_BOSSES[RAID_BOSS_NOW], levelOf(xp1).lv, true));
+now += 8000; room.tick();
 raid.out(b);
 
 // 다음 주: 새 보스 (체력 가득)
