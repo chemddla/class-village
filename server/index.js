@@ -1341,6 +1341,7 @@ class VillageRoom extends Room {
         for (const id of Object.keys(HOUSE_ITEMS)) p.bag.set(id, BAG_MAX);
         return;
       }
+      if (FREE_LOOK && t === '/dura') { client.send('duraFull'); return; } // 가진 도구·무기 내구도를 모두 새것으로 (화면이 센다)
       if (FREE_LOOK && t === '/equipment') { p.own = ownText(TOOLS); client.send('equipment'); return; } // 무기를 포함한 도구를 하나씩 모두 (화면이 내구도·화살을 새것으로)
       // 바로 전직 (작업대에서 직업 무기를 만든 것과 같게): 그 직업 무기를 주고, 다른 직업 스킬은 뺀다. 스텟은 레벨·직업으로 다시 계산된다
       const becomeJob = (job) => {

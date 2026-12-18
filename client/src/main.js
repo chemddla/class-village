@@ -7096,6 +7096,11 @@ function attach(r) {
     setArrows(ARROW.max);
     toast('무기를 포함한 도구를 하나씩 모두 받았어요');
   });
+  r.onMessage('duraFull', () => { // 테스트 서버 /dura: 모든 도구 내구도 가득
+    for (const k of WEAR_TOOLS) local.dura[k] = maxDura(k);
+    saveDura();
+    toast('모든 도구의 내구도를 가득 채웠어요');
+  });
   r.onMessage('jobGive', (name) => { // 테스트 서버 전직 명령: 그 직업 기본 무기를 손에 (활이면 화살통 가득)
     const t = TOOLS.indexOf(name);
     if (t <= 0) return;
