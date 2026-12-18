@@ -355,6 +355,9 @@ button, input, textarea, select { font-family: inherit; }
 .look-row button.on:not(.swatch) { border-color: var(--ink); }
 .look-row .swatch { width: 30px; }
 .look-row button:disabled { opacity: 0.5; cursor: default; }
+#cloth-panel h3 .cloth-x { float: right; border: 0; background: #efe5d2; border-radius: 8px; width: 28px; height: 28px; font-weight: 800; color: var(--ink); cursor: pointer; }
+.cloth-tabs { flex-wrap: wrap; }
+.cloth-tabs button { flex: 1 0 52px; line-height: 1.2; }
 .cloth-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 0; border-bottom: 1px dashed #e8dcc4; font-size: 13px; }
 .cloth-row small { color: var(--muted); font-weight: 700; }
 .cloth-row .btns { display: flex; gap: 4px; flex-shrink: 0; }

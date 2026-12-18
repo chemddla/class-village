@@ -269,7 +269,7 @@ export function setupHome(room) {
     const now = look(p);
     const orig = origList(p.co);
     let kept = false;
-    if (!orig[slot] && !wornId(now, slot, own)) { orig[slot] = slotLook(now, slot); p.co = JSON.stringify(orig); kept = true; }
+    if (!orig[slot] && !wornId(now, slot, own) && Object.keys(slotLook(now, slot)).length) { orig[slot] = slotLook(now, slot); p.co = JSON.stringify(orig); kept = true; }
     p.look = cleanLook(wearLook(now, slot, c));
     return kept;
   }

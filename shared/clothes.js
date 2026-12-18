@@ -242,7 +242,8 @@ export function origList(text) {
   if (!o || typeof o !== 'object') return out;
   for (const [slot, v] of Object.entries(o)) {
     if (!SLOTS[slot] || !v || typeof v !== 'object') continue;
-    out[slot] = Object.fromEntries(Object.entries(v).filter(([k]) => SLOTS[slot].keys.includes(k)));
+    const keep = Object.fromEntries(Object.entries(v).filter(([k]) => SLOTS[slot].keys.includes(k)));
+    if (Object.keys(keep).length) out[slot] = keep; // 빈 값 = 아무것도 안 입은 것 ('원래 입던 꼬리' 같은 빈 줄이 생겼었다): 벗기와 같으니 남기지 않는다
   }
   return out;
 }

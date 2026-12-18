@@ -496,13 +496,17 @@ export function renderAccShop(el, { own, money, trying, send, setTrying }) {
 }
 
 // 내 옷장 (메뉴의 꾸미기 L · 집 옷장): 가진 옷을 자리마다 · 입기 · 벗기 (어디서나)
-export function renderWardrobe(el, { own, look, send, orig = {} }) {
-  let h = '<h3>내 옷장</h3>';
-  if (!own.length && !Object.keys(orig).length) h += '<p class="inv-help">아직 옷이 없어요.<br>옷가게에서 옷을 사면 여기에 모여요.<br>산 옷은 어디서나 갈아입을 수 있어요</p>';
-  else h += '<p class="inv-help">산 옷은 어디서나 갈아입어요.<br>새 옷은 옷가게·소품샵에서 사요</p>';
+// 탭: 옷이 있는 자리만, 한 번에 한 자리 (tab 이 없거나 빈 자리면 첫 자리) · setTab(자리) · close: ✕ 닫기
+export function renderWardrobe(el, { own, look, send, orig = {}, tab, setTab, close }) {
+  const slots = Object.keys(SLOTS).filter((slot) => orig[slot] || own.some((id) => CLOTH_BY_ID[id]?.slot === slot));
+  if (!slots.includes(tab)) tab = slots[0];
+  let h = '<h3>내 옷장 <button type="button" class="cloth-x" data-close aria-label="닫기">✕</button></h3>';
+  if (!slots.length) h += '<p class="inv-help">아직 옷이 없어요.<br>옷가게에서 옷을 사면 여기에 모여요.<br>산 옷은 어디서나 갈아입을 수 있어요</p>';
+  else h += '<p class="inv-help">산 옷은 어디서나 갈아입어요.<br>새 옷은 옷가게·소품샵에서 사요</p>'
+    + `<div class="shop-tabs look-tabs cloth-tabs">${slots.map((slot) => `<button type="button" data-tab="${slot}" class="${slot === tab ? 'on' : ''}" title="${SLOTS[slot].name}">${ICON[slot]}<br>${SLOTS[slot].name}</button>`).join('')}</div>`;
   for (const [slot, s] of Object.entries(SLOTS)) {
     const mine = own.filter((id) => CLOTH_BY_ID[id]?.slot === slot);
-    if (!mine.length && !orig[slot]) continue;
+    if (slot !== tab) continue;
     const worn = wornId(look, slot, own);
     const origOn = !worn && wearingOrig(look, slot, orig);
     h += `<p class="cloth-slot">${ICON[slot]} ${s.name}${worn ? ` <button type="button" data-off="${slot}">벗기</button>` : ''}</p>`;
@@ -523,6 +527,8 @@ export function renderWardrobe(el, { own, look, send, orig = {} }) {
     }
   }
   el.innerHTML = h;
+  el.querySelector('button[data-close]').onclick = close;
+  for (const b of el.querySelectorAll('button[data-tab]')) b.onclick = () => setTab(b.dataset.tab);
   for (const b of el.querySelectorAll('button[data-wear]')) b.onclick = () => { const c = CLOTH_BY_ID[b.dataset.wear]; send('clothWear', [c.slot, c.id]); };
   for (const b of el.querySelectorAll('button[data-orig]')) b.onclick = () => send('clothWear', [b.dataset.orig, ORIG]);
   for (const b of el.querySelectorAll('button[data-off]')) b.onclick = () => send('clothWear', [b.dataset.off, null]);

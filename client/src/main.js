@@ -5927,7 +5927,7 @@ function renderCloth() {
   if (clothOpen.doll !== undefined) renderMannequin(clothPanel, { id: clothesView.idAt(clothOpen.doll), own: myClothes, money, send });
   else if (clothOpen.fitting) renderFitting(clothPanel, { stock: todayStock(), own: myClothes, money, trying: clothTrying, send, setTrying: toggleTry });
   else if (clothOpen.acc) renderAccShop(clothPanel, { own: myClothes, money, trying: clothTrying, send, setTrying: toggleTry });
-  else if (clothOpen.wardrobe) renderWardrobe(clothPanel, { own: myClothes, look: myLook(), send, orig: origList(room?.state.players.get(room?.sessionId)?.co) });
+  else if (clothOpen.wardrobe) renderWardrobe(clothPanel, { own: myClothes, look: myLook(), send, orig: origList(room?.state.players.get(room?.sessionId)?.co), tab: clothOpen.tab, setTab: (t) => { clothOpen.tab = t; renderCloth(); }, close: () => openCloth(null) });
   else if (clothOpen.ask) { // 피팅룸 앞: 쓸지 묻는다
     clothPanel.innerHTML = '<h3>피팅룸</h3><p class="salon-q">피팅룸을 이용할까요?</p><div class="look-row"><button type="button" data-yes="1">예</button><button type="button" data-no="1">아니오</button></div>';
     clothPanel.querySelector('button[data-yes]').onclick = startFitting;
