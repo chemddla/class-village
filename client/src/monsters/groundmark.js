@@ -33,27 +33,28 @@ export function groundMark(loc, idx, material) {
   };
 }
 // 부채꼴(fan, 반각 half) · 둥근 판(disc, wob 이면 가장자리가 울퉁불퉁) · 띠(ring, 안쪽 반지름 inner) · 직선(lane: 가로 -1~1, 앞으로 0~1)
+// 반지름 쪽으로도 M 칸, 직선은 가로로도 나눈다: 꼭짓점만 땅 높이에 맞추므로 한 칸이 넓으면 가운데가 둥근 지평선·언덕 밑으로 꺼져 안 보인다 (넓은 예고가 군데군데 빠지던 것)
 export function shape(kind, { inner = 0.9, wob = 0, half = FAN_HALF } = {}) {
   const loc = [], idx = [];
-  if (kind === 'lane') {
-    const N = 16;
-    for (let k = 0; k <= N; k++) { loc.push([-1, k / N], [1, k / N]); if (k < N) idx.push(k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 1, k * 2 + 3, k * 2 + 2); }
-  } else if (kind === 'ring') {
-    const N = 128;
-    for (let i = 0; i <= N; i++) {
-      const a = (i / N) * PI * 2;
-      loc.push([Math.sin(a) * inner, Math.cos(a) * inner], [Math.sin(a), Math.cos(a)]);
-      if (i < N) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
-    }
+  const grid = (cols, rows, at) => { // cols × rows 꼭짓점을 at(i, j) 로 놓고 칸마다 삼각형 둘
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) loc.push(at(i, j));
+    for (let j = 0; j < rows - 1; j++) for (let i = 0; i < cols - 1; i++) { const a = j * cols + i, b = a + 1, c = a + cols, d = c + 1; idx.push(a, c, b, b, c, d); }
+  };
+  if (kind === 'lane') grid(5, 17, (i, j) => [-1 + i / 2, j / 16]);
+  else if (kind === 'ring') {
+    const N = 128, M = Math.max(2, Math.ceil((1 - inner) * 16)); // 띠 너비 따라 가로 칸
+    grid(N + 1, M + 1, (i, j) => { const a = (i / N) * PI * 2, r = inner + ((1 - inner) * j) / M; return [Math.sin(a) * r, Math.cos(a) * r]; });
   } else {
-    const N = kind === 'fan' ? 24 : 40;
+    const N = kind === 'fan' ? 24 : 40, M = 8;
     loc.push([0, 0]);
-    for (let i = 0; i <= N; i++) {
+    for (let j = 1; j <= M; j++) for (let i = 0; i <= N; i++) {
       const a = kind === 'fan' ? -half + (2 * half * i) / N : (i / N) * PI * 2;
-      const r = 1 + wob * (Math.sin(a * 3 + 1.3) * 0.6 + Math.sin(a * 5 + 0.4) * 0.4);
+      const r = (1 + wob * (Math.sin(a * 3 + 1.3) * 0.6 + Math.sin(a * 5 + 0.4) * 0.4)) * (j / M);
       loc.push([Math.sin(a) * r, Math.cos(a) * r]);
-      if (i < N) idx.push(0, i + 1, i + 2);
     }
+    const at = (j, i) => 1 + (j - 1) * (N + 1) + i;
+    for (let i = 0; i < N; i++) idx.push(0, at(1, i), at(1, i + 1));
+    for (let j = 1; j < M; j++) for (let i = 0; i < N; i++) idx.push(at(j, i), at(j + 1, i), at(j, i + 1), at(j, i + 1), at(j + 1, i), at(j + 1, i + 1));
   }
   return [loc, idx];
 }

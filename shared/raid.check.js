@@ -1,6 +1,6 @@
 // 레이드 규칙 자가 점검: node shared/raid.check.js
 import assert from 'node:assert/strict';
-import { raidSpots, RAID, RAID_EXIT, inRaid, raidBlocked, raidWeek, raidWeekLeft, raidHits, raidClamp, raidMaxHp, RAID_PATTERNS, RAID_BOSSES, RAID_BOSS_NOW } from './raid.js';
+import { raidRage, raidSpots, RAID, RAID_EXIT, inRaid, raidBlocked, raidWeek, raidWeekLeft, raidHits, raidClamp, raidMaxHp, RAID_PATTERNS, RAID_BOSSES, RAID_BOSS_NOW } from './raid.js';
 import { isBlocked, PORTALS, portalArrive, inField } from './world.js';
 import { mapKey } from './house.js';
 
@@ -45,6 +45,11 @@ for (const [x, z] of raidSpots({ k: 'rocks', x: 0, z: 0, rot: 0.3 })) assert.ok(
 assert.ok(!raidHits({ k: 'rocks', x: 0, z: 0, rot: 0 }, 0, PK.gap), '바위 사이 (반 칸 비킨 둘레라 바로 앞은 빈자리)');
 assert.ok(!raidHits({ k: 'nope', x: 0, z: 0, rot: 0 }, 0, 0));
 
+// 광폭화: 30% 밑에서만 · 쓰러진 뒤엔 아님
+const TB = RAID_BOSSES.tyranno;
+assert.equal(raidRage(TB, 50, 100), 1);
+assert.equal(raidRage(TB, 29, 100), TB.rageMul);
+assert.equal(raidRage(TB, 0, 100), 1);
 // 보스는 싸움터 안
 const c = raidClamp(RAID.x + 100, RAID.z, 5);
 assert.ok(Math.abs(c.x - (RAID.x + RAID.r - 5)) < 1e-9 && c.z === RAID.z);

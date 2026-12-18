@@ -62,11 +62,13 @@ export const RAID_PATTERN_KEYS = Object.keys(RAID_PATTERNS);
 // 체력 어림: 학생 한 명이 5분에 3만쯤 깎는다고 보고, 반 전원이 하루 한 번씩 4일이면 쓰러지게 (shortcut: 실제 피해를 재서 다듬는다)
 export const RAID_BOSSES = {
   // 티라노: 아이들이 그린 초록 아기 티라노 (2026-12-16 반 그림에서 고름)
-  tyranno: { name: '티라노', by: '손영민', lv: 40, hp: 10000, atk: 40, def: 10, eva: 0, crit: 0.1, el: 'neutral', reward: 'trextail', top: 'trextailgold', topN: 5, best: 'trextailblack', size: 0.5, body: 2.5, height: 6, speed: 3.2, turn: 1.4, patterns: ['slam', 'sweep', 'charge', 'tailspin', 'roar', 'rocks'] }, // 이벤트 레이드 (2026-12-17): atk 260 → 20 → 40 (선생님: 두 배로) · by: 디자인한 학생 (레이드 창·체력 바 제목 '손영민의 티라노') · 이벤트 밸런스: hp 120000 → 60000 → 6000 → 10000 (2026-12-17 선생님: 5명 몫 최소 체력이 5만), def 30 → 10 (낮은 레벨도 잘 깎인다) · size: 화면 몸 배율 (절반) · reward: 쓰러뜨리면 반 전원이 받는 옷 (shared/clothes.js gift) · top: 기여도 topN 위까지 더 받는 옷 (노란 꼬리) · best: 기여도 1등이 더 받는 옷 (검정 꼬리)
+  tyranno: { name: '티라노', by: '손영민', lv: 40, hp: 10000, atk: 40, def: 10, eva: 0, crit: 0.1, el: 'neutral', reward: 'trextail', top: 'trextailgold', topN: 5, best: 'trextailblack', size: 0.5, body: 2.5, height: 6, speed: 3.2, turn: 1.4, patterns: ['slam', 'sweep', 'charge', 'tailspin', 'roar', 'rocks'], rage: 0.3, rageMul: 1.4 } // rage: 체력이 이 비율 밑이면 광폭화 (2026-12-18) · rageMul: 그때 걷기·돌기·패턴 시간·쉬는 틈이 모두 이만큼 빨라짐, // 이벤트 레이드 (2026-12-17): atk 260 → 20 → 40 (선생님: 두 배로) · by: 디자인한 학생 (레이드 창·체력 바 제목 '손영민의 티라노') · 이벤트 밸런스: hp 120000 → 60000 → 6000 → 10000 (2026-12-17 선생님: 5명 몫 최소 체력이 5만), def 30 → 10 (낮은 레벨도 잘 깎인다) · size: 화면 몸 배율 (절반) · reward: 쓰러뜨리면 반 전원이 받는 옷 (shared/clothes.js gift) · top: 기여도 topN 위까지 더 받는 옷 (노란 꼬리) · best: 기여도 1등이 더 받는 옷 (검정 꼬리)
 };
 export const RAID_BOSS_NOW = 'tyranno'; // 지금 나오는 보스 (보스가 여럿이 되면 단계대로)
 export const raidMaxHp = (boss, students, mult = 1) => Math.round(RAID_BOSSES[boss].hp * Math.max(RAID_MIN_STUDENTS, students) * mult);
 
+// 광폭화 배속: 체력 비율이 rage 밑이면 rageMul, 아니면 1 (서버는 보스 시간을, 화면은 동작·예고 시간을 이만큼 빨리 흘린다)
+export const raidRage = (bs, hp, max) => (bs.rage && max > 0 && hp > 0 && hp / max < bs.rage ? bs.rageMul : 1);
 // 패턴이 닿는 순간 (px, pz) 에 선 학생이 맞나 (pr: 학생 몸 반지름)
 // act: { k: 패턴 이름, x, z: 패턴 가운데(원) 또는 시작점(부채꼴·직선), rot: 방향 }
 export function raidHits(act, px, pz, pr = 0.4) {

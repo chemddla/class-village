@@ -8,7 +8,7 @@ import { toon, addOutline } from '../materials.js';
 import { warning } from './groundmark.js';
 import { FX } from '../fx.js';
 import { defCut } from '../../../shared/world.js';
-import { RAID_ID, RAID_BOSS_NOW, RAID_BOSSES, RAID_PATTERNS, raidHits, raidSpots } from '../../../shared/raid.js';
+import { RAID_ID, RAID_BOSS_NOW, RAID_BOSSES, RAID_PATTERNS, raidHits, raidSpots, raidRage } from '../../../shared/raid.js';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const ease = (t) => THREE.MathUtils.smoothstep(t, 0, 1);
@@ -452,7 +452,7 @@ export function createRaidBoss(scene, { boss = RAID_BOSS_NOW, onAttack, onPush }
     }
   };
   const fwd = (d) => [px + Math.sin(rot) * d, pz + Math.cos(rot) * d];
-  let fxT = 0, landed = false; // 돌진 발먼지 간격 · 쓰러질 때 쿵을 한 번만
+  let fxT = 0, steamT = 0, landed = false; // 돌진 발먼지 간격 · 쓰러질 때 쿵을 한 번만
 
   let px = 0, pz = 0, rot = 0, tx = 0, tz = 0, trot = 0, placed = false;
   let hp = 1, dead = false, deadT = 0, walk = 0, clock = 0;
@@ -729,13 +729,18 @@ export function createRaidBoss(scene, { boss = RAID_BOSS_NOW, onAttack, onPush }
           for (let i = 0; i < 5; i++) spawn('star', sx + R(-2, 2) * S, R(3, 5) * S, sz + R(-2, 2) * S, { vy: R(2, 4) * S, size: R(0.4, 0.6) * S, life: R(0.6, 0.9) });
         }
       } else landed = false;
-      actStep(dt, me);
+      const rage = raidRage(BS, hp, stats.hp); // 광폭화: 동작·예고를 서버와 같은 배속으로
+      if (rage > 1 && !dead) { // 콧김: 머리 앞에서 하얀 김이 푹푹
+        steamT -= dt;
+        if (steamT <= 0) { steamT = 0.35; const [hx, hz] = fwd(5.2 * S); spawn('dust', hx, 6 * S, hz, { vx: Math.sin(rot) * 3 * S, vz: Math.cos(rot) * 3 * S, vy: 1.5 * S, size: 0.5 * S, grow: 2.5, life: 0.6 }); }
+      }
+      actStep(dt * rage, me);
       fxStep(dt);
       const was = poseKey;
       poseKey = dead ? 'dead' : act;
       if (poseKey !== was) snapPose(); // 기술 시작·끝·쓰러짐: 직전 자세에서 새 자세로 섞어 넘어간다
-      pose(dt, !act && Math.hypot(px - ox, pz - oz) > dt * 0.8);
-      blendPose(dt);
+      pose(dt * rage, !act && Math.hypot(px - ox, pz - oz) > dt * 0.8);
+      blendPose(dt * rage);
       keepAboveGround(); // 섞은 뒤에 재야 섞는 동안에도 땅에 묻히지 않는다
       root.position.set(px, 0, pz);
       root.rotation.y = rot;

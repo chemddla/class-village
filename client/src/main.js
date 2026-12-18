@@ -30,7 +30,7 @@ import { buildForest } from './forest.js';
 import { buildSwamp } from './swamp.js';
 import { buildRaid } from './raid.js';
 import { createRaidBoss } from './monsters/raidboss.js';
-import { inRaid, RAID_EXIT, RAID_CAM, RAID_PITCH, RAID_BOSSES, RAID_BOSS_NOW, RAID_PATTERN_KEYS } from '../../shared/raid.js';
+import { inRaid, RAID_EXIT, RAID_CAM, RAID_PITCH, RAID_BOSSES, RAID_BOSS_NOW, RAID_PATTERN_KEYS, raidRage } from '../../shared/raid.js';
 import { inSwamp, swampMudAt, SWAMP_MUD_SLOW, SWAMP_MOBS, SWAMP_BOSS } from '../../shared/swamp.js';
 import { inForest, FOREST_MOBS, FOREST_BOSSES, FOREST_MAP } from '../../shared/forest.js';
 import { Character, lookFor, actTime, LAND, BOW_SLAM_LAND, QUICK_SWINGS } from './character.js';
@@ -2841,7 +2841,7 @@ function raidHudSet(hp, max, n) {
   const B = RAID_BOSSES[raidBossKey];
   raidHud.querySelector('.raid-name').textContent = B ? `${B.by ? `${B.by}의 ` : ''}${B.name}` : '레이드 보스';
   raidHud.querySelector('i').style.width = `${(max > 0 ? (hp / max) * 100 : 0).toFixed(2)}%`;
-  raidHud.querySelector('.raid-sub').textContent = `${(max > 0 ? (hp / max) * 100 : 0).toFixed(1)}% · 🟢 ${n}명 · 남은 시간 ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  raidHud.querySelector('.raid-sub').textContent = `${(max > 0 ? (hp / max) * 100 : 0).toFixed(1)}%${raidRage(RAID_BOSSES[RAID_BOSS_NOW], hp, max) > 1 ? ' 🔥광폭화' : ''} · 🟢 ${n}명 · 남은 시간 ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
 }
 showMap(false);
 // 던전에 들어가고 나옴: 던전 땅·숲만 보이고 들판(나무·몬스터·보스)은 숨긴다. 들어가면 서버에 판 상태를 묻는다

@@ -12,7 +12,7 @@ import { fromCm, toCm, portalArrive, PORTALS } from '../shared/world.js';
 import { dailyDay } from '../shared/daily.js';
 import {
   RAID, RAID_ID, RAID_TIME, RAID_DPS_MAX, RAID_PATTERNS, RAID_PATTERN_KEYS, RAID_BOSSES, RAID_BOSS_NOW,
-  inRaid, raidWeek, raidMaxHp, raidClamp,
+  inRaid, raidWeek, raidMaxHp, raidClamp, raidRage,
 } from '../shared/raid.js';
 import * as classes from './classes.js';
 import { clothList, CLOTH_BY_ID } from '../shared/clothes.js';
@@ -113,11 +113,13 @@ export function setupRaid(room) {
     if (now - r.win[0] >= 1000) r.win = [now, 0];
     const d = Math.min(dmg, RAID_DPS_MAX - r.win[1], S.hp);
     if (!(d > 0)) return false;
+    const calm = raidRage(B(), S.hp, S.max) === 1;
     r.win[1] += d;
     r.dmg += d;
     S.hp -= d;
     const c = (S.contrib[r.id] ??= { name: players.get(sid)?.name ?? '', dmg: 0 });
     c.dmg += d;
+    if (calm && raidRage(B(), S.hp, S.max) > 1) tellIn('dgMsg', `🔥 ${B().name}가 화가 났어요! 광폭화: 모든 움직임이 빨라져요`);
     if (S.hp <= 0) {
       S.hp = 0;
       S.killedAt = now;
@@ -160,6 +162,7 @@ export function setupRaid(room) {
   }
   function step(dt, people) {
     const BS = B();
+    dt *= raidRage(BS, S.hp, S.max); // 광폭화: 보스 시간을 빨리 흘린다 (걷기·돌기·패턴·쉬는 틈·다시 쓰기 모두)
     for (const k in boss.cool) boss.cool[k] -= dt;
     if (boss.act) {
       const P = RAID_PATTERNS[boss.act.k];
