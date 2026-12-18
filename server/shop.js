@@ -1,13 +1,13 @@
-// 상점 (서버): 상점 건물 계산대 가까이에서 가방 물건을 팔아 C를 받고, C로 꽃씨를 산다 (도구는 팔지 않는다 · 값은 shared/shop.js)
+// 상점 (서버): 상점 건물 계산대 가까이에서 가방 물건과 도구·무기를 팔아 C를 받고, C로 꽃씨를 산다 (sellTool: 도구 이름 · 값은 shared/shop.js)
 // 화면과 주고받는 것:
-//   학생 → 서버  sell: [물건 id, 개수] · buy: [상품 id, 개수] · make: 만들 것 id (작업장 터의 작업대) · repair: [고칠 도구 이름, 남은 횟수] (제련대) · enhance: 무기·방어구 id (제련대, shared/forge.js) · toolBroke: 도구 이름 (다 닳아 부서짐)
+//   학생 → 서버  sell: [물건 id, 개수] · sellTool: 도구 이름 · buy: [상품 id, 개수] · make: 만들 것 id (작업장 터의 작업대) · repair: [고칠 도구 이름, 남은 횟수] (제련대) · enhance: 무기·방어구 id (제련대, shared/forge.js) · toolBroke: 도구 이름 (다 닳아 부서짐)
 //                tut: 튜토리얼에서 다 한 단계 수 · mq: 메인 퀘스트에서 다 한 단계 수 (레벨·전직 조건을 서버가 다시 본다)
 //                wear: 방어구 id (입었으면 벗고, 아니면 그 부위에 입는다 · shared/armor.js)
-//   서버 → 학생  sold: [물건 id, 개수, 받은 C] · bought: [상품 id, 개수, 쓴 C] · made: 만든 것 id · repaired: 도구 이름 · enhanced: [id, 'up'|'keep'|'down'|'break', 새 수치] · shopNo: 못 한 까닭
+//   서버 → 학생  sold: [물건 id, 개수, 받은 C] · soldTool: [이름, 받은 C] · bought: [상품 id, 개수, 쓴 C] · made: 만든 것 id · repaired: 도구 이름 · enhanced: [id, 'up'|'keep'|'down'|'break', 새 수치] · shopNo: 못 한 까닭
 import { SMITHY_BENCH, SHOP_IN_COUNTER } from '../shared/house.js';
 import { fromCm, levelOf, SKILLS, SKILL_QUESTS, PASSIVE_LV, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, MAIN_STEPS, mainOpen, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, FORGE_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
 import { job2Complete, job2Finish } from './job2.js';
-import { SHOP_COUNTER, SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText, copyBagFree } from '../shared/shop.js';
+import { SHOP_COUNTER, SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, toolSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText, copyBagFree } from '../shared/shop.js';
 import { pickMat, takeMats, buildLevel } from '../shared/ages.js';
 import { ARMOR_BY_ID, armorList, wornList, toggleWear, betterArmor } from '../shared/armor.js';
 import { enhOf, enhText, enhCost, cannotEnhance, enhRoll, enhKind } from '../shared/forge.js';
@@ -160,6 +160,24 @@ export function setupShop(room) {
     if (have - n > 0) p.bag.set(id, have - n); else p.bag.delete(id);
     p.c = Math.min(MONEY_MAX, (p.c ?? 0) + gain);
     client.send('sold', [id, n, gain]);
+  });
+
+  // 도구·무기 팔기: 도구 이름 → 값의 반을 받고, 가진 것에서 뺀다 (부서진 것과 같게: 돌 바꿈·강화도 사라짐 · 다시 만들 수 있다)
+  room.onMessage('sellTool', (client, tool) => {
+    const p = room.state.players.get(client.sessionId);
+    if (!p || typeof tool !== 'string' || !ready(client)) return;
+    if (buildLevel(room.village, 'shop') < 1) { client.send('shopNo', '상점이 아직 없어요'); return; }
+    if (!near(p)) { client.send('shopNo', '상점 계산대에 더 가까이 가 봐요'); return; }
+    const own = ownList(p.own);
+    const up = upList(p.up);
+    const t = own.includes(tool) && toolSell(tool, up);
+    if (!t) return;
+    p.own = ownText(own.filter((x) => x !== tool));
+    if (up.includes(tool)) p.up = up.filter((x) => x !== tool).join(',');
+    const en = enhOf(p.en);
+    if (en[tool]) { delete en[tool]; p.en = enhText(en); }
+    p.c = Math.min(MONEY_MAX, (p.c ?? 0) + t.price);
+    client.send('soldTool', [t.name, t.price]);
   });
 
   room.onMessage('buy', (client, m) => {

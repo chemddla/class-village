@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { toon, addOutline } from './materials.js';
 import { brHtml } from './lines.js';
 import { WOOD_BY_ID, STONE_BY_ID, FRUIT_NAMES, FLOWER_BY_ID, FOSSIL_BY_ID, MUSH_BY_ID, FISH, BUGS, JOB_LEVEL, ARROW, BOLTS, TUT_STEPS, TUT_REWARDS, STONE_UP, JOBS, FIELD_BOSS, MONSTERS, MAIN_QUEST, MAIN_STEPS, mainOpen, JOB2_LEVEL } from '../../shared/world.js';
-import { SHOP_COUNTER, MONEY, SHOP_REACH, GOODS, RECIPES, sellPrice, sellAllSkip, itemName, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, BUY_LEVEL, lvGa, POTIONS, LACK, job2MakeStep } from '../../shared/shop.js';
+import { SHOP_COUNTER, MONEY, SHOP_REACH, GOODS, RECIPES, sellPrice, sellAllSkip, itemName, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, toolSell, BUY_LEVEL, lvGa, POTIONS, LACK, job2MakeStep } from '../../shared/shop.js';
 import { MATS, countMat } from '../../shared/ages.js';
 import { LOOT } from '../../shared/loot.js';
 import { DG_DIFFS, dgEntryLv, dgCleared, DUNGEONS, forestOpen } from '../../shared/dungeon.js';
@@ -67,14 +67,14 @@ export function createBuildBoard(scene, [x, z]) {
 }
 
 // ── 상점 창: 팔기(가방에서 모은 것) · 사기(꽃씨) ──
-export function renderShopPanel(el, { tab, bag, money, own, shopLv = 1, send, setTab }) {
+export function renderShopPanel(el, { tab, bag, money, own, up = [], en = {}, shopLv = 1, send, setTab }) {
   let h = `<h3>상점 Lv${shopLv} <small>가진 돈 <b class="shop-money">${fmtC(money)}</b></small></h3>`;
   h += `<div class="shop-tabs"><button type="button" data-tab="sell" class="${tab === 'sell' ? 'on' : ''}">팔기</button><button type="button" data-tab="buy" class="${tab === 'buy' ? 'on' : ''}">사기</button></div>`;
   if (tab === 'sell') {
     const all = [...bag].filter(([id, n]) => n > 0 && sellPrice(id) > 0).sort((a, b) => sellPrice(b[0]) - sellPrice(a[0]));
     const items = all.filter(([id]) => !cannotSell(id, shopLv));
     const shut = all.filter(([id]) => cannotSell(id, shopLv));
-    if (!all.length) h += '<p class="inv-help">아직 팔 물건이 없어요.<br>과일·꽃·곤충·물고기·화석을 모아 와요!</p>';
+    if (!all.length && !own.some((t) => toolSell(t, up))) h += '<p class="inv-help">아직 팔 물건이 없어요.<br>과일·꽃·곤충·물고기·화석을 모아 와요!</p>';
     for (const [id, n] of items) {
       const p = sellPrice(id);
       h += `<div class="shop-row"><div class="nm">${esc(itemName(id))} <small>×${n}</small><span class="pr">${fmtC(p)}</span></div>`
@@ -87,6 +87,13 @@ export function renderShopPanel(el, { tab, bag, money, own, shopLv = 1, send, se
     }
     const bulk = items.filter(([id]) => !sellAllSkip(id)); // 집 부품·가구·목재는 '모두 팔기'에서 뺀다 (모아 둔 재료를 한 번에 날리지 않게, 줄마다 따로 판다)
     if (bulk.length) h += `<button type="button" class="shop-all" data-sellall="1">모두 팔기 · ${fmtC(bulk.reduce((a, [id, n]) => a + sellPrice(id) * n, 0))}</button>`;
+    const tools = own.map((t) => [t, toolSell(t, up)]).filter(([, x]) => x); // 도구·무기도 판다 (만든 값의 반)
+    if (tools.length) h += '<p class="inv-help">도구·무기 <small>(팔면 강화도 사라져요. 작업대에서 다시 만들 수 있어요)</small></p>';
+    for (const [t, x] of tools) {
+      const nm = `${en[t] ? `+${en[t]} ` : ''}${x.name}`;
+      h += `<div class="shop-row"><div class="nm">${esc(nm)}<span class="pr">${fmtC(x.price)}</span></div>`
+        + `<div class="btns"><button type="button" data-selltool="${esc(t)}" data-nm="${esc(nm)}" data-pr="${x.price}">팔기</button></div></div>`;
+    }
     h += `<p class="inv-help">흔한 목재와 돌멩이는 팔 수 없어요.<br>건물과 도구를 만드는 소중한 재료예요.<br>단단한 원목·고목·황금 나무와<br>반짝이는 돌·철광석·금광석은 팔 수 있어요.<br>목재·광물·집 부품·가구는 '모두 팔기'에 들어가지 않아요.</p>`;
   } else if (shopLv < BUY_LEVEL) {
     h += `<p class="inv-help">상점이 ${lvGa(BUY_LEVEL)} 되면 꽃씨를 살 수 있어요.<br>상점 표지판 앞에서 X를 눌러 함께 레벨을 올려요.</p>`;
@@ -102,11 +109,12 @@ export function renderShopPanel(el, { tab, bag, money, own, shopLv = 1, send, se
           + (g.item ? `<button type="button" data-buy="${g.id}" data-n="5" ${money >= g.price * 5 ? '' : 'disabled'}>5개</button>` : '') + '</div>')
         + '</div>';
     }
-    h += '<p class="inv-help">도구와 무기는 여기서 팔지 않아요.<br>작업대에서 직접 만들어요.</p>';
+    h += '<p class="inv-help">도구와 무기는 작업대에서 직접 만들어요.<br>다 쓴 도구·무기는 팔기 쪽에서 팔 수 있어요.</p>';
   }
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-tab]')) b.onclick = () => setTab(b.dataset.tab);
   for (const b of el.querySelectorAll('button[data-sell]')) b.onclick = () => send('sell', [b.dataset.sell, Number(b.dataset.n)]);
+  for (const b of el.querySelectorAll('button[data-selltool]')) b.onclick = () => { if (confirm(`${b.dataset.nm}을(를) ${fmtC(Number(b.dataset.pr))}에 팔까요?`)) send('sellTool', b.dataset.selltool); };
   for (const b of el.querySelectorAll('button[data-buy]')) b.onclick = () => send('buy', [b.dataset.buy, Number(b.dataset.n)]);
   const allBtn = el.querySelector('button[data-sellall]');
   if (allBtn) allBtn.onclick = () => {

@@ -1,5 +1,5 @@
 // 상점·작업대와 돈 (서버·화면 같이 씀)
-// - 상점 건물 계산대 (사람 없이): 채집·낚시·곤충·화석처럼 '모은 것'을 팔아 C(돈)를 받고, C로 꽃씨를 산다 (도구는 팔지 않는다)
+// - 상점 건물 계산대 (사람 없이): 채집·낚시·곤충·화석처럼 '모은 것'과 도구·무기(toolSell)를 팔아 C(돈)를 받고, C로 꽃씨를 산다
 // - 작업장 터의 작업대 (사람 없이 물건만): 벌목·채광으로 얻은 목재·돌과 몬스터 부산물로 몽둥이와 생활 도구를 만든다. Lv10 에 직업 무기를 만들면 그 직업으로 전직 (그 뒤로 다른 직업 무기는 못 만듦)
 // - 목재·돌은 팔 수 없다: 건물을 짓고(공동 건설) 도구를 만드는 데 쓴다
 // 처음 들어온 학생은 아무 장비도 없이 시작해 튜토리얼(client/src/shop.js)을 따라 하나씩 해 본다
@@ -234,5 +234,12 @@ export function cannotRepair(tool, left, { bag, own, shop = 0, money = 0, up = [
 }
 
 // 가진 도구 목록: 서버 Player.own 은 쉼표로 이은 도구 이름 ('axe,net')
+// 상점에 도구·무기 팔기 (2026-12-18): 만든 제작법(돌·곰발톱으로 바꿨으면 그 제작법) 값의 반, 공짜로 만든 것(도끼·곡괭이)도 5 C
+// 팔면 부서진 것처럼 가진 것·돌 바꿈·강화가 사라진다 (server/shop.js sellTool). 제작법이 없는 것은 null
+export function toolSell(tool, up = []) {
+  const r = RECIPES.find((x) => (up.includes(tool) ? x.up : x.tool) === tool);
+  if (!r) return null;
+  return { name: up.includes(tool) ? STONE_UP[tool].name : r.name, price: Math.max(5, Math.floor((r.price ?? 0) / 2)) };
+}
 export const ownList = (s) => String(s ?? '').split(',').filter((t) => TOOLS.includes(t) && t !== 'none');
 export const ownText = (list) => [...new Set(list)].filter((t) => TOOLS.includes(t) && t !== 'none').join(',');
