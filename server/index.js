@@ -1341,6 +1341,18 @@ class VillageRoom extends Room {
         for (const id of Object.keys(HOUSE_ITEMS)) p.bag.set(id, BAG_MAX);
         return;
       }
+      if (FREE_LOOK && t === '/dura all') { // 이 방에 들어와 있는 모두의 도구·무기 내구도를 가득 (돌로 바꾼 것은 돌 내구도로). 예전 화면도 'dura' 는 알아듣는다
+        for (const c of this.clients) {
+          const w = this.who?.get(c.sessionId);
+          const q = this.state.players.get(c.sessionId);
+          if (!w || !q) continue;
+          const up = (q.up || '').split(',');
+          w.du = Object.fromEntries(Object.keys(TOOL_DURABILITY).map((k) => [k, (up.includes(k) && STONE_UP[k]?.dura) || TOOL_DURABILITY[k]]));
+          c.send('dura', [w.du, 0]);
+        }
+        client.send('dgMsg', `(시험) ${this.clients.length}명의 도구 내구도를 가득 채웠어요`);
+        return;
+      }
       if (FREE_LOOK && t === '/dura') { client.send('duraFull'); return; } // 가진 도구·무기 내구도를 모두 새것으로 (화면이 센다)
       if (FREE_LOOK && t === '/equipment') { p.own = ownText(TOOLS); client.send('equipment'); return; } // 무기를 포함한 도구를 하나씩 모두 (화면이 내구도·화살을 새것으로)
       // 바로 전직 (작업대에서 직업 무기를 만든 것과 같게): 그 직업 무기를 주고, 다른 직업 스킬은 뺀다. 스텟은 레벨·직업으로 다시 계산된다
