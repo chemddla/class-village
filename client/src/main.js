@@ -2841,7 +2841,7 @@ function raidHudSet(hp, max, n) {
   const B = RAID_BOSSES[raidBossKey];
   raidHud.querySelector('.raid-name').textContent = B ? `${B.by ? `${B.by}의 ` : ''}${B.name}` : '레이드 보스';
   raidHud.querySelector('i').style.width = `${(max > 0 ? (hp / max) * 100 : 0).toFixed(2)}%`;
-  raidHud.querySelector('.raid-sub').textContent = `${hp.toLocaleString()} / ${max.toLocaleString()} (${(max > 0 ? (hp / max) * 100 : 0).toFixed(1)}%) · 🟢 ${n}명 · 남은 시간 ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  raidHud.querySelector('.raid-sub').textContent = `${(max > 0 ? (hp / max) * 100 : 0).toFixed(1)}% · 🟢 ${n}명 · 남은 시간 ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
 }
 showMap(false);
 // 던전에 들어가고 나옴: 던전 땅·숲만 보이고 들판(나무·몬스터·보스)은 숨긴다. 들어가면 서버에 판 상태를 묻는다
@@ -4116,7 +4116,7 @@ function showRaidPop([boss, hp, max, mine, joined, now]) {
   raidPop.classList.remove('center');
   dailyPop.classList.add('hidden'); dailyPanel.classList.add('hidden'); // 같은 자리 창이 참가 단추를 가리지 않게
   raidPop.innerHTML = `<h3>${B.by ? `${B.by}의 ` : ''}${B.name}</h3><p class="raid-sub">이번 주 이벤트 레이드 · 반 친구 모두가 함께 체력을 깎아요</p>`
-    + `<div class="raid-hp"><i style="width:${pct}%"></i><b>${hp.toLocaleString()} / ${max.toLocaleString()}</b></div>`
+    + `<div class="raid-hp"><i style="width:${pct}%"></i><b>${pct.toFixed(1)}%</b></div>`
     + `<dl><dt>오늘 입장</dt><dd>${mine}번 <small>(무제한)</small></dd><dt>참여 인원</dt><dd>${joined}명${now ? ` (지금 싸우는 중 ${now}명)` : ''}</dd></dl>`
     + `<div class="pop-btns"><button type="button" class="sub" data-raid-close>닫기</button><button type="button" data-raid-go${why ? ' disabled' : ''}>${why || '참가'}</button></div>`;
   raidPop.classList.remove('hidden');
