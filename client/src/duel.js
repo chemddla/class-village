@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TERRAIN } from '../../shared/world.js';
-import { ARENA, CAVE, COVERS, mapCovers, duelCovers, SLOT_MAP, DUEL_MAPS, duelYaw, DUEL_SLOT_X, DUEL_TEAM_MAX, DUEL_KINDS, DUEL_TDM, duelTeamOk, DUEL_WIN, DUEL_AMMO, DUEL_PRIZE, DUEL_HP, TEAM, duelSlot } from '../../shared/duel.js';
+import { ARENA, CAVE, CAVE_ROOFS, COVERS, mapCovers, duelCovers, SLOT_MAP, DUEL_MAPS, duelYaw, DUEL_SLOT_X, DUEL_TEAM_MAX, DUEL_KINDS, DUEL_TDM, duelTeamOk, DUEL_WIN, DUEL_AMMO, DUEL_PRIZE, DUEL_HP, TEAM, duelSlot } from '../../shared/duel.js';
 import { paint, vertexColorToon, addOutline, windToon, basic } from './materials.js';
 import { stoneGeometry, shadeFacets } from './props.js';
 
@@ -517,6 +517,7 @@ function buildArenas() {
     const { half: H, inner: I, wall: WH } = CAVE;
     const parts = [];
     const lights = []; // 수정 빛 (bakeCaveLight · 빛무리)
+    const hangAt = (geos, x, zz, y) => geos.map((g) => g.translate(-x, 0, -zz).rotateX(Math.PI).translate(x, y, zz)); // 땅에서 자라는 모양을 뒤집어 (x, zz) 위 높이 y 에 매단다
     const L = (H + I) / 2, LW = H - I; // 굴 한 줄 가운데 · 폭
     // 바위 바닥 (윗면 0): 벽과 같은 어두운 잿빛 바위. 어두운 바닥 위에 납작하고 울퉁불퉁한 바위 판을 제멋대로 깔아 (크기·방향·빛깔이 조금씩 다름) 굴 바닥처럼
     // 팀 쪽 끝 판만 빛깔을 살짝 (빨강 끝은 따뜻하게, 파랑 끝은 차갑게)
@@ -582,6 +583,25 @@ function buildArenas() {
       parts.push(...coverParts(c, cx + c.x, z + c.z, k * 31 + i, true));
       if (c.kind === 'crystal') lights.push({ x: cx + c.x, y: 0.9, z: z + c.z, r: 12, i: 1.1, c: CRYSTAL_LIGHT[i % 2], halo: 3.6 });
     });
+    // 땅굴 지붕 (CAVE_ROOFS): 두꺼운 바위판 + 밑에 매달린 바위 덩이 · 짧은 종유석 + 윗면에 얹힌 돌 + 12m 마다 빛나는 수정 (통로 안을 밝힌다)
+    CAVE_ROOFS.forEach((r, ri) => {
+      const w = r.x1 - r.x0, d = r.z1 - r.z0, mx = (r.x0 + r.x1) / 2, mz = (r.z0 + r.z1) / 2;
+      parts.push(box(w, 0.8, d, cx + mx, r.y + 0.4, z + mz, 0x4f4941));
+      for (let a = 1.5; a < w; a += 3) for (let b = 1.5; b < d; b += 3) {
+        const sd = 50000 + k * 4000 + ri * 400 + Math.round(a) * 20 + Math.round(b);
+        const x = cx + r.x0 + a + (rnd(sd) - 0.5), zz = z + r.z0 + b + (rnd(sd + 1) - 0.5);
+        const rr = 1.3 + rnd(sd + 2) * 0.6;
+        parts.push(shadeFacets(paint(stoneGeometry(1, sd, 0.3).scale(rr, 0.3 + rnd(sd + 3) * 0.25, rr).rotateY(rnd(sd + 4) * 6.28).translate(x, r.y + 0.05, zz), [0x5c544b, 0x655d53, 0x585148][(a + b) % 3 | 0]), sd)); // 밑
+        parts.push(shadeFacets(paint(stoneGeometry(1, sd + 9, 0.5).scale(rr, 0.35 + rnd(sd + 5) * 0.35, rr).rotateY(rnd(sd + 6) * 6.28).translate(x, r.y + 0.8, zz), [0x6b6359, 0x635b51][(a + b) % 2 | 0]), sd + 9)); // 윗면
+        if (rnd(sd + 7) < 0.18) parts.push(...hangAt(spire(x, zz, 0.2 + rnd(sd + 8) * 0.15, 0.6 + rnd(sd + 10) * 0.6, sd), x, zz, r.y + 0.05));
+      }
+      const long = w >= d;
+      for (let t = 6; t < (long ? w : d) - 2; t += 12) { // 지붕 수정 (빛)
+        const x = cx + (long ? r.x0 + t : mx), zz = z + (long ? mz : r.z0 + t);
+        parts.push(...hangAt(coverParts({ kind: 'crystal', w: 1.1, d: 1.1, h: 0.9 }, x, zz, 52000 + k * 100 + ri * 10 + t), x, zz, r.y + 0.05));
+        lights.push({ x, y: r.y - 0.7, z: zz, r: 8.5, i: 0.9, c: CRYSTAL_LIGHT[(ri + Math.round(t)) % 2], halo: 2.4 });
+      }
+    });
     // 천장 (CAVE.ceil): 두꺼운 바위판 + 매달린 울퉁불퉁한 바위 덩이 + 종유석 + 군데군데 빛나는 수정. 3인칭 카메라가 천장 위로 올라가면 숨긴다 (createDuel step)
     const C = CAVE.ceil;
     const ceil = [box(H * 2 + 40, 1.2, H * 2 + 40, cx, C + 0.6, z, 0x4f4941)];
@@ -593,7 +613,7 @@ function buildArenas() {
       const r = 2 + rnd(sd + 2) * 1.2;
       ceil.push(shadeFacets(paint(stoneGeometry(1, sd, 0.3).scale(r, 0.5 + rnd(sd + 3) * 0.6, r * (0.8 + rnd(sd + 4) * 0.4)).rotateY(rnd(sd + 5) * 6.28).translate(cx + x, C + 0.1, z + zz), [0x5c544b, 0x655d53, 0x585148][(i + j) % 3]), sd));
     }
-    const hang = (geos, x, zz) => geos.map((g) => g.translate(-x, 0, -zz).rotateX(Math.PI).translate(x, C + 0.2, zz)); // 땅에서 자라는 모양을 뒤집어 천장에 매단다
+    const hang = (geos, x, zz) => hangAt(geos, x, zz, C + 0.2);
     for (let i = 0; i < 70; i++) { // 종유석
       const sd = 40000 + k * 500 + i;
       const along = -H + 2 + rnd(sd) * (H * 2 - 4), across = I + 2 + rnd(sd + 1) * (LW - 4);
