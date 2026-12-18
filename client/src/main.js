@@ -388,6 +388,8 @@ const HIT_SHAKE = { time: 0.35, freq: 50, rot: 0.02, roll: 0.03 }; // 초 · 떨
 function showArena(on) {
   onArena = on;
   local.reloadAt = 0;
+  ui.mp.classList.toggle('hidden', on); // 대결장에서는 대결 체력만 (MP·EXP 숨김)
+  ui.xp.classList.toggle('hidden', on);
   if (on) {
     local.duelSave = { equip: local.equip, arrows: local.arrows };
     local.equip = BOW;
@@ -804,6 +806,7 @@ function showXp(total, prev) {
   const { lv, xp, need } = levelOf(total);
   myXp = total;
   calcAb();
+  if (prev === undefined) { stats.hp = ab.hpMax; stats.mp = ab.mpMax; } // 처음 들어올 때는 내 최대치로 꽉 차서 (100에서 시작해 천천히 차오르던 것)
   renderInfo();
   renderSkills();
   ui.xp.querySelector('i').style.width = `${(xp / need) * 100}%`;
@@ -833,7 +836,7 @@ function updateStats(dt) {
   if (!guarding() && !zapping) stats.mp = Math.min(ab.mpMax, stats.mp + ab.mpRegen * dt); // 기사 방패 들기 동안은 마나가 차지 않는다
   for (const k of ['hp', 'mp']) {
     // 잔상: 줄어든 자리에 잠깐(0.4초) 머물렀다가 빠르게 따라 내려온다 (차오를 때는 바로 같이)
-    const dh = k === 'hp' ? duel.myHp() : null; // 활쏘기 대결 방에 있으면 대결 체력을 보인다
+    const dh = k === 'hp' && onArena ? duel.myHp() : null; // 대결장 안에서만 대결 체력을 보인다 (나와도 대결 방에는 남아 있다)
     const v = dh ?? stats[k];
     const g = ghost[k];
     if (v >= g.v) { g.v = v; g.hold = 0.4; }
