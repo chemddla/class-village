@@ -4114,7 +4114,7 @@ const raidPop = $id('raid-pop');
 function showRaidPop([boss, hp, max, mine, joined, now]) {
   const B = RAID_BOSSES[boss] ?? RAID_BOSSES[RAID_BOSS_NOW];
   const pct = max > 0 ? Math.max(0, Math.min(100, (hp / max) * 100)) : 0;
-  const why = hp <= 0 ? '이번 주 보스는 쓰러졌어요' : onRaid ? '레이드 안에 있어요' : '';
+  const why = hp <= 0 ? '방금 쓰러졌어요 · 곧 다시 나타나요' : onRaid ? '레이드 안에 있어요' : '';
   raidPop.classList.remove('center');
   dailyPop.classList.add('hidden'); dailyPanel.classList.add('hidden'); // 같은 자리 창이 참가 단추를 가리지 않게
   raidPop.innerHTML = `<h3>${B.by ? `${B.by}의 ` : ''}${B.name}</h3><p class="raid-sub">이번 주 이벤트 레이드 · 반 친구 모두가 함께 체력을 깎아요</p>`

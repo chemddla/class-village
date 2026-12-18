@@ -23,6 +23,7 @@ const SEND = 200; // 자리 보내기 (ms)
 const PICK_AGAIN = 8; // 노리는 학생을 이만큼(초)마다 다시 고른다
 const REST = [0.6, 1.4]; // 패턴 사이 쉬는 초 (사이에서 무작위)
 const KILL_STAY = 6000; // 보스가 쓰러진 뒤 레이드에 머무는 시간 (ms): 쓰러지는 모습을 보고 나간다
+const RESPAWN = KILL_STAY + 1000; // 쓰러진 뒤 이만큼(ms) 지나면 체력 가득으로 다시 나타난다 (2026-12-18: 주에 한 번이 아니라 잡을 때마다)
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // 이 값을 올리면 서버가 켜질 때 한 번: 이번 주 보스 최대 체력을 지금 기준(RAID_BOSSES.hp)으로 다시 정한다(깎인 비율은 그대로) · RAID_RESET_ENTRY 면 오늘 입장권도 비운다 · RAID_RESET_REVIVE 면 비율 대신 체력 가득으로 살리고 쓰러진 기록·기여도를 비운다 (받은 보상은 그대로, 다시 쓰러뜨리면 없는 것만)
 // 1: 2026-12-17 학생 한 명당 체력 12만 → 6만 + 입장권 비움 · 2: 6만 → 6천 (입장권은 그대로) · 3: 공격력 40·입장 무제한과 함께 지금 학생 수로 다시 (비율 그대로) · 4: 6천 → 1만 (5명 몫 5만)
@@ -46,7 +47,7 @@ export function setupRaid(room) {
       const key = RAID_BOSSES[S.boss] ? S.boss : RAID_BOSS_NOW, max = raidMaxHp(key, students(), S.mult ?? 1);
       S.hp = RAID_RESET_REVIVE ? max : S.killedAt ? 0 : Math.round(max * (S.max > 0 ? S.hp / S.max : 1));
       Object.assign(S, { max, reset: RAID_RESET });
-      if (RAID_RESET_REVIVE) { Object.assign(S, { killedAt: 0, killer: '', contrib: {}, live: {} }); Object.assign(boss, { x: RAID.x, z: RAID.z - 20, rot: 0, act: null, foe: null, rest: 2, cool: {} }); }
+      if (RAID_RESET_REVIVE) { Object.assign(S, { killedAt: 0, killer: '', contrib: {}, live: {}, won: null }); Object.assign(boss, { x: RAID.x, z: RAID.z - 20, rot: 0, act: null, foe: null, rest: 2, cool: {} }); }
       if (RAID_RESET_ENTRY) S.entered = {};
       save();
       return;
@@ -68,7 +69,7 @@ export function setupRaid(room) {
     week();
     const id = idOf(client.sessionId);
     if (!id) return false;
-    if (S.killedAt) { client.send('dgMsg', `이번 주 ${B().name}는 이미 쓰러졌어요! 다음 월요일에 새 보스가 나와요`); return false; }
+    if (S.killedAt) { client.send('dgMsg', `${B().name}가 방금 쓰러졌어요! 곧 다시 나타나요`); return false; }
     const day = dailyDay(), t = S.times ??= {};
     t[id] = [day, (t[id]?.[0] === day ? t[id][1] : 0) + 1];
     S.entered[id] = day; // 이번 주 참여한 학생 (참여 인원)
@@ -124,6 +125,7 @@ export function setupRaid(room) {
       S.hp = 0;
       S.killedAt = now;
       S.killer = players.get(sid)?.name ?? '';
+      S.won = wonNow();
       boss.act = null;
       tellIn('raidKill', S.killer);
       send();
@@ -131,6 +133,23 @@ export function setupRaid(room) {
     }
     save();
     return true;
+  }
+
+  // 보상 자격 (이번 주에 한 번이라도 쓰러뜨렸으면): 쓰러뜨릴 때마다 그 판 기여도 topN 위·1등을 더해 간다
+  // 다시 나타나면 기여도는 새로 세지만, 그 전 판에서 든 순위는 남아 나중에 들어온 학생도 우편을 받는다
+  function wonNow() {
+    const won = S.won ?? { n: 0, top: [], best: [] };
+    const top = Object.entries(S.contrib).sort((a, b) => b[1].dmg - a[1].dmg).slice(0, B().topN ?? 0).map(([id]) => id);
+    return { n: won.n + 1, top: [...new Set([...won.top, ...top])], best: [...new Set([...won.best, ...top.slice(0, 1)])] };
+  }
+  // 다시 나타남: 체력 가득 · 이번 판 기여도·마지막 일격 비움 (보상 자격 S.won 과 참여 명단은 그 주 내내 남는다)
+  function respawn() {
+    S.won ??= wonNow(); // 이 기능 전에 쓰러진 기록 (won 이 없다)
+    const key = RAID_BOSSES[S.boss] ? S.boss : RAID_BOSS_NOW;
+    Object.assign(S, { max: raidMaxHp(key, students(), S.mult ?? 1), killedAt: 0, killer: '', contrib: {}, live: {} });
+    S.hp = S.max;
+    Object.assign(boss, { x: RAID.x, z: RAID.z - 20, rot: 0, act: null, foe: null, rest: 2, cool: {} });
+    save();
   }
 
   // ── 보스 움직임 ──
@@ -211,6 +230,7 @@ export function setupRaid(room) {
       else if (!people.has(sid)) end(sid, 'out'); // 나가는 포탈 · 쓰러져 마을로
       else if (now >= r.until || (S.killedAt && now - S.killedAt > KILL_STAY)) { end(sid, S.killedAt ? 'kill' : 'time'); warpOut(sid); }
     }
+    if (S.killedAt && now - S.killedAt > RESPAWN) respawn();
     if (!S.killedAt) step(TICK / 1000, people);
     if (now - sentAt >= SEND && inside.size) { sentAt = now; send(); }
   }, TICK);
@@ -220,10 +240,10 @@ export function setupRaid(room) {
   function reward(sid, client = null) { // client: 막 들어온 학생 (아직 room.clients 에 없을 수 있다)
     week();
     const p = players.get(sid), bs = B();
-    if (!S.killedAt || !p || !S.entered[idOf(sid)]) return false;
-    // 기여도(이번 주 준 피해) topN 위 안이면 top 옷(노란 꼬리)도
-    const top = Object.entries(S.contrib).sort((a, b) => b[1].dmg - a[1].dmg).slice(0, bs.topN ?? 0).map(([id]) => id);
-    const want = [bs.reward, top.includes(idOf(sid)) ? bs.top : null, top[0] === idOf(sid) ? bs.best : null].filter((id) => CLOTH_BY_ID[id]); // 1등은 best(검정 꼬리)도
+    const won = S.won ?? (S.killedAt ? wonNow() : null);
+    if (!won || !p || !S.entered[idOf(sid)]) return false;
+    // 기여도(쓰러뜨린 판의 준 피해) topN 위 안에 든 적이 있으면 top 옷(노란 꼬리)도
+    const want = [bs.reward, won.top.includes(idOf(sid)) ? bs.top : null, won.best.includes(idOf(sid)) ? bs.best : null].filter((id) => CLOTH_BY_ID[id]); // 1등은 best(검정 꼬리)도
     // 이미 가졌거나 아직 받지 않은 우편에 들어 있으면 또 보내지 않는다 (레이드가 되풀이돼도 꼬리는 한 벌씩)
     const own = clothList(p.cl), box = room.mailList?.(sid), got = want.filter((id) => !own.includes(id) && !mailHasCloth(box, id));
     if (!got.length || !room.sendMail) return false;

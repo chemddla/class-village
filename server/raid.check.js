@@ -122,6 +122,10 @@ now += 7000;
 room.tick();
 assert.equal(got('b', 'raidEnd').at(-1)[2][1], 'kill');
 assert.ok(got('b', 'fix').length, '들판으로 옮김');
+// 잠시 뒤 다시 나타남 (주에 한 번이 아니라 잡을 때마다): 체력 가득 · 기여도 새로 · 보상 자격은 남음 · 다시 들어갈 수 있음
+{ const r = classes.loadRaid('_guest'); assert.equal(r.killedAt, 0); assert.equal(r.hp, r.max); assert.deepEqual(r.contrib, {}); assert.ok(r.won.best.includes('n:나') && r.won.top.includes('n:가')); }
+assert.ok(raid.go(b, players.get('b')), '다시 들어감');
+raid.out(b);
 
 // 다음 주: 새 보스 (체력 가득)
 now += 7 * 86400e3;
