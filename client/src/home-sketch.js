@@ -36,7 +36,7 @@ const add = (geo, x, z, text) => {
 
 // 집 단계 열 (텐트 · 일반 집 · Lv2~5 · 2층집 · 큰 2층집 · 곁방 집 · 저택): 게임과 같은 정해진 모양 (shared/house.js stageParts)
 const treeAt = (i) => q.get('tree') ?? TREES[i % TREES.length];
-const AT = [0, 0, 's']; // 문이 남쪽 = 카메라 쪽
+const AT = [0, 0, q.get('door') ?? 's']; // 문이 남쪽 = 카메라 쪽 (&door=n: 문이 북쪽, 뒤에서 본다)
 function house(i, lv) {
   return { ...newHome(), lv, at: AT, ...stageParts(lv) };
 }

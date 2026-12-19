@@ -515,7 +515,7 @@ function tentGeometry(lot, h) {
     for (let i = 0; i < p.count; i++) {
       const a = p.getX(i) + 0.5, v = p.getY(i) + 0.5;
       const t = s > 0 !== flip ? 1 - a : a; // 감는 방향이 늘 바깥(안쪽 면은 안)을 보게
-      p.setXYZ(i, ...P(s, u0 + t * (u1 - u0), f > 0 ? v : 1 - v, off));
+      p.setXYZ(i, ...P(s, u0 + t * (u1 - u0), v, off)); // 앞뒤로 같은 모양이라 v 를 뒤집지 않는다 (뒤집으면 문이 북쪽인 텐트는 천이 뒤집혀 안감만 보였다)
     }
     g.computeVertexNormals();
     return paint(g, color);
