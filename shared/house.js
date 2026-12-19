@@ -290,6 +290,7 @@ export function roomAt(x, z) {
   if (!inRooms(x, z)) return 0;
   if (Math.abs(x - SALON_ROOM.x) < 10 && Math.abs(z - SALON_ROOM.z) < 10) return SALON_LOT;
   if (Math.abs(x - FLOWER_ROOM.x) < 4 && Math.abs(z - FLOWER_ROOM.z) < 10) return FLOWER_LOT; // 미용실(x 10 까지)과 옷가게(x 18 부터) 사이
+  if (Math.abs(x - PHARM_ROOM.x) < 5 && Math.abs(z - PHARM_ROOM.z) < 10) return PHARM_LOT; // 옷가게(x 35 까지)와 작업장(x 55.5 부터) 사이 (둘보다 먼저: 칸 끝과 겹친다)
   if (Math.abs(x - CLOTHES_ROOM.x) < 12 && Math.abs(z - CLOTHES_ROOM.z) < 10) return CLOTHES_LOT;
   if (Math.abs(x - SMITHY_ROOM.x) < 12 && Math.abs(z - SMITHY_ROOM.z) < 10) return SMITHY_LOT;
   if (Math.abs(x - HALL_ROOM.x) < 12 && Math.abs(z - HALL_ROOM.z) < 10) return HALL_LOT;
@@ -322,7 +323,7 @@ export function visitDoor(id, v) {
 }
 export const SALON_OUT = doorOut('salon'); // 바깥 문 앞
 // 공사 게시판 (무인): 기능 창구가 없는 가게 안에서 X 로 건물 업그레이드 창을 연다. 문 옆에 세워 둔 판 (막힘 반지름 BOARD_R)
-export const BUILD_BOARDS = { salon: [-2.6, -307.9], clothes: [31.6, -306.9], seed: [11.2, -307.9] };
+export const BUILD_BOARDS = { salon: [-2.6, -307.9], clothes: [31.6, -306.9], seed: [11.2, -307.9], pharmacy: [42.0, -307.9] };
 export const BOARD_R = 0.3;
 export const boardNear = (id, x, z, reach = 1.1) => !!BUILD_BOARDS[id] && Math.hypot(x - BUILD_BOARDS[id][0], z - BUILD_BOARDS[id][1]) < reach;
 export const SALON_CHAIR_R = 0.35; // 의자가 막는 둘레 (m)
@@ -496,6 +497,29 @@ export function flowerBlocked(x, z, r = 0.3) {
   if (boardNear('seed', x, z, BOARD_R + r)) return true; // 공사 게시판
   return FLOWER_SOLIDS.some(([sx, sz, w, d]) => Math.abs(x - sx) < w / 2 + r && Math.abs(z - sz) < d / 2 + r);
 }
+// ── 약제소 안 ── 옷가게와 작업장 방 사이 (약제소가 Lv1 로 서면 북쪽 문으로 들어간다. 뒤 벽 계산대가 약제대: 회복 물약을 만든다 · 문 옆 공사 게시판). 앞(문 쪽)이 +z
+// 흰·민트 타일 · 뒤 벽 유리 진열 계산대와 약 서랍장 (초록 십자 간판) · 왼쪽 벽 철제 진열대 · 오른쪽 벽 혈압계·대기 의자 · 가운데 물약 진열대 (client/src/pharm-room.js)
+export const PHARM_LOT = 91;
+export const PHARM_ROOM = { x: 45, z: -310, w: 8, d: 6 };
+export const PHARM_COUNTER = { x: 45, z: -311.9, w: 3.0, d: 0.7 }; // 약제대 (shared/world.js PHARM_BENCH 와 같은 자리)
+export const PHARM_SOLIDS = [
+  [PHARM_COUNTER.x, PHARM_COUNTER.z, PHARM_COUNTER.w, PHARM_COUNTER.d],
+  [41.38, -310.7, 0.56, 3.8], // 왼쪽 벽 철제 진열대 (아래 칸이 깊다)
+  [48.45, -312.4, 0.65, 0.65], // 오른쪽 뒤 혈압계
+  [48.45, -311.78, 0.4, 0.4], // 혈압계 앞 둥근 의자
+  [48.55, -309.9, 0.6, 1.9], // 대기 의자 셋
+  [48.55, -308.45, 0.45, 0.45], // 작은 탁자
+  [48.5, -307.5, 0.5, 0.5], // 앞 오른쪽 큰 화분
+  [44.0, -309.8, 1.1, 0.7], // 가운데 물약 진열대
+];
+export const PHARM_IN = [PHARM_ROOM.x, PHARM_ROOM.z + PHARM_ROOM.d / 2 - 0.5];
+export const PHARM_OUT = doorOut('pharmacy');
+export function pharmBlocked(x, z, r = 0.3) {
+  const R = PHARM_ROOM;
+  if (Math.abs(x - R.x) > R.w / 2 - r - 0.1 || Math.abs(z - R.z) > R.d / 2 - r - 0.1) return true;
+  if (boardNear('pharmacy', x, z, BOARD_R + r)) return true; // 공사 게시판
+  return PHARM_SOLIDS.some(([sx, sz, w, d]) => Math.abs(x - sx) < w / 2 + r && Math.abs(z - sz) < d / 2 + r);
+}
 // 들어가는 가게 (미용실·옷가게·작업장·마을회관·상점·가구 공방·꽃집): 마을 터 id → 방 번호 · 안 문 앞 · 바깥 문 앞 · 막힌 곳
 // reach: 바깥 문 앞에서 '들어가기'가 뜨는 거리 (m, 없으면 2.4). 작업장은 문 옆에 작업대·표지판이 있어 짧게
 export const VISITS = {
@@ -506,6 +530,7 @@ export const VISITS = {
   shop: { lot: SHOP_LOT, in: SHOP_IN, out: SHOP_OUT, blocked: shopBlocked, name: '상점', reach: 1.8 },
   workshop: { lot: WORKSHOP_LOT, in: WORKSHOP_IN, out: WORKSHOP_OUT, blocked: workshopBlocked, name: '가구 공방', reach: 1.8 },
   seed: { lot: FLOWER_LOT, in: FLOWER_IN, out: FLOWER_OUT, blocked: flowerBlocked, name: '꽃집' },
+  pharmacy: { lot: PHARM_LOT, in: PHARM_IN, out: PHARM_OUT, blocked: pharmBlocked, name: '약제소' },
 };
 // 집 안에서 이 가구(종류 id, 나무는 아무거나: 'wardrobe' → 'wardrobe_oak' 등) 가까이 있나 (가구가 차지한 칸 가운데 하나에서 reach 안): 옷장 열기
 export function nearFurn(lot, home, id, x, z, reach = 1.2) {

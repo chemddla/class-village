@@ -212,7 +212,7 @@ export function renderForgePanel(el, { bag, own, up = [], armors = [], worn = []
   for (const b of el.querySelectorAll('button[data-enh]')) b.onclick = () => send('enhance', b.dataset.enh);
 }
 
-// ── 약제대 창 (약제소 앞): 과일·꽃·버섯·몬스터 재료로 회복 물약 (shared/shop.js POTIONS) ──
+// ── 약제대 창 (약제소 안 계산대): 과일·꽃·버섯·몬스터 재료로 회복 물약 (shared/shop.js POTIONS) ──
 export function renderPharmPanel(el, { bag, lv = 0, shop = 0, money = 0, send }) {
   let h = `<h3>약제소 Lv${lv} <small>재료를 달여 회복 물약을 만들어요</small></h3>`;
   if (lv < 10) h += '<p class="inv-help">약제소 레벨이 오르면 만들 수 있는 물약이 늘어나요.<br>약제소 표지판 앞에서 <b>X</b>를 눌러 친구들과 함께 레벨을 올려요.</p>';

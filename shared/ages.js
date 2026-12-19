@@ -341,8 +341,8 @@ export function inBuilt(x, z, built, radius = 0.3) {
     const hd = ((p.d - 1.4) * k + 0.2) / 2 + radius;
     if (Math.abs(x - p.x) < hw && Math.abs(z - p.z) < hd) return true;
   }
-  // 작업대 (가구 공방·약제소·제련소가 Lv1 로 서면 건물 앞에 생긴다. 작업장·마을회관은 건물 안에서)
-  for (const [id, b] of [['pharmacy', PHARM_BENCH], ['forge', FORGE_BENCH]]) if (built?.[id] > 0 && Math.abs(x - b.x) < 0.75 + radius && Math.abs(z - b.z) < 0.35 + radius) return true;
+  // 작업대 (제련소가 Lv1 로 서면 건물 앞에 생긴다. 작업장·마을회관·가구 공방·약제소는 건물 안에서)
+  for (const [id, b] of [['forge', FORGE_BENCH]]) if (built?.[id] > 0 && Math.abs(x - b.x) < 0.75 + radius && Math.abs(z - b.z) < 0.35 + radius) return true;
   // 마을 창고 상자 (손잡이까지 1.6 × 0.94, STORE.rot 만큼 돈 네모로 막는다: 둥글게 막으면 양 끝으로 파고들었다)
   if (built?.store > 0) {
     const dx = x - STORE.x, dz = z - STORE.z, c = Math.cos(STORE.rot), s = Math.sin(STORE.rot);
