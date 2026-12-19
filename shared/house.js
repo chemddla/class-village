@@ -285,10 +285,11 @@ export const FLOOR_NAMES = ['1층', '2층', '왼쪽 방', '오른쪽 방', '안�
 const roomFloorAt = (lot, x, z) => (lot < 1 || lot > 30 ? 0 : annexLot(x, z) ? 4 : (x > cellX(lot) ? 1 : 0) + (z < cellZ(lot) ? 2 : 0));
 // 이 자리가 집 안 몇 번 방인지 (0 = 1층 거실 · 집 밖도 0)
 export const roomFloor = (x, z) => roomFloorAt(roomAt(x, z), x, z);
-// 이 자리가 몇 번 집 안인지 (0 = 집 안이 아님 · SALON_LOT = 미용실 안 · CLOTHES_LOT = 옷가게 안 · SMITHY_LOT = 작업장 안 · HALL_LOT = 마을회관 안 · SHOP_LOT = 상점 안 · WORKSHOP_LOT = 가구 공방 안)
+// 이 자리가 몇 번 집 안인지 (0 = 집 안이 아님 · SALON_LOT = 미용실 안 · CLOTHES_LOT = 옷가게 안 · SMITHY_LOT = 작업장 안 · HALL_LOT = 마을회관 안 · SHOP_LOT = 상점 안 · WORKSHOP_LOT = 가구 공방 안 · FLOWER_LOT = 꽃집 안)
 export function roomAt(x, z) {
   if (!inRooms(x, z)) return 0;
   if (Math.abs(x - SALON_ROOM.x) < 10 && Math.abs(z - SALON_ROOM.z) < 10) return SALON_LOT;
+  if (Math.abs(x - FLOWER_ROOM.x) < 4 && Math.abs(z - FLOWER_ROOM.z) < 10) return FLOWER_LOT; // 미용실(x 10 까지)과 옷가게(x 18 부터) 사이
   if (Math.abs(x - CLOTHES_ROOM.x) < 12 && Math.abs(z - CLOTHES_ROOM.z) < 10) return CLOTHES_LOT;
   if (Math.abs(x - SMITHY_ROOM.x) < 12 && Math.abs(z - SMITHY_ROOM.z) < 10) return SMITHY_LOT;
   if (Math.abs(x - HALL_ROOM.x) < 12 && Math.abs(z - HALL_ROOM.z) < 10) return HALL_LOT;
@@ -321,7 +322,7 @@ export function visitDoor(id, v) {
 }
 export const SALON_OUT = doorOut('salon'); // 바깥 문 앞
 // 공사 게시판 (무인): 기능 창구가 없는 가게 안에서 X 로 건물 업그레이드 창을 연다. 문 옆에 세워 둔 판 (막힘 반지름 BOARD_R)
-export const BUILD_BOARDS = { salon: [-2.6, -307.9], clothes: [31.6, -306.9] };
+export const BUILD_BOARDS = { salon: [-2.6, -307.9], clothes: [31.6, -306.9], seed: [11.2, -307.9] };
 export const BOARD_R = 0.3;
 export const boardNear = (id, x, z, reach = 1.1) => !!BUILD_BOARDS[id] && Math.hypot(x - BUILD_BOARDS[id][0], z - BUILD_BOARDS[id][1]) < reach;
 export const SALON_CHAIR_R = 0.35; // 의자가 막는 둘레 (m)
@@ -473,7 +474,29 @@ export function workshopBlocked(x, z, r = 0.3) {
   if (Math.abs(x - R.x) > R.w / 2 - r - 0.1 || Math.abs(z - R.z) > R.d / 2 - r - 0.1) return true;
   return WORKSHOP_SOLIDS.some(([sx, sz, w, d]) => Math.abs(x - sx) < w / 2 + r && Math.abs(z - sz) < d / 2 + r);
 }
-// 들어가는 가게 (미용실·옷가게·작업장·마을회관·상점·가구 공방): 마을 터 id → 방 번호 · 안 문 앞 · 바깥 문 앞 · 막힌 곳
+// ── 꽃집 안 ── 미용실과 옷가게 사이 (꽃집이 Lv1 로 서면 서쪽 문으로 들어간다. 아직 파는 것은 없어 꾸민 가게 + 공사 게시판). 앞(문 쪽)이 +z
+// 체크무늬 테라코타 바닥 · 아래 세이지 판자, 위 연분홍 벽 · 뒤 벽 가운데 계산대 (포장지·리본·만들던 꽃다발) · 뒤에 칠판과 화분 선반
+// 왼쪽 벽 층층 꽃 양동이 단 · 오른쪽 벽 창 (꽃 상자) 아래 찻상 · 사다리 선반 · 가운데 둥근 진열 탁자 · 앞 오른쪽 큰 화분 (client/src/flower-room.js)
+export const FLOWER_LOT = 93;
+export const FLOWER_ROOM = { x: 14, z: -310, w: 7, d: 6 };
+export const FLOWER_COUNTER = { x: 14, z: -312.3, w: 2.2, d: 0.7 };
+export const FLOWER_SOLIDS = [
+  [FLOWER_COUNTER.x, FLOWER_COUNTER.z, FLOWER_COUNTER.w, FLOWER_COUNTER.d],
+  [11.0, -310.8, 0.95, 2.6], // 왼쪽 벽 층층 꽃 양동이 단
+  [17.05, -311.9, 0.7, 1.3], // 오른쪽 뒤 사다리 선반
+  [16.6, -309.4, 1.3, 1.3], // 오른쪽 창 아래 찻상과 의자
+  [13.3, -309.9, 1.0, 1.0], // 가운데 둥근 진열 탁자
+  [17.0, -307.5, 0.6, 0.6], // 앞 오른쪽 큰 화분
+];
+export const FLOWER_IN = [FLOWER_ROOM.x, FLOWER_ROOM.z + FLOWER_ROOM.d / 2 - 0.5];
+export const FLOWER_OUT = doorOut('seed');
+export function flowerBlocked(x, z, r = 0.3) {
+  const R = FLOWER_ROOM;
+  if (Math.abs(x - R.x) > R.w / 2 - r - 0.1 || Math.abs(z - R.z) > R.d / 2 - r - 0.1) return true;
+  if (boardNear('seed', x, z, BOARD_R + r)) return true; // 공사 게시판
+  return FLOWER_SOLIDS.some(([sx, sz, w, d]) => Math.abs(x - sx) < w / 2 + r && Math.abs(z - sz) < d / 2 + r);
+}
+// 들어가는 가게 (미용실·옷가게·작업장·마을회관·상점·가구 공방·꽃집): 마을 터 id → 방 번호 · 안 문 앞 · 바깥 문 앞 · 막힌 곳
 // reach: 바깥 문 앞에서 '들어가기'가 뜨는 거리 (m, 없으면 2.4). 작업장은 문 옆에 작업대·표지판이 있어 짧게
 export const VISITS = {
   salon: { lot: SALON_LOT, in: SALON_IN, out: SALON_OUT, blocked: salonBlocked, name: '미용실' },
@@ -482,6 +505,7 @@ export const VISITS = {
   townhall: { lot: HALL_LOT, in: HALL_IN, out: HALL_OUT, blocked: hallBlocked, name: '마을회관', reach: 1.3 },
   shop: { lot: SHOP_LOT, in: SHOP_IN, out: SHOP_OUT, blocked: shopBlocked, name: '상점', reach: 1.8 },
   workshop: { lot: WORKSHOP_LOT, in: WORKSHOP_IN, out: WORKSHOP_OUT, blocked: workshopBlocked, name: '가구 공방', reach: 1.8 },
+  seed: { lot: FLOWER_LOT, in: FLOWER_IN, out: FLOWER_OUT, blocked: flowerBlocked, name: '꽃집' },
 };
 // 집 안에서 이 가구(종류 id, 나무는 아무거나: 'wardrobe' → 'wardrobe_oak' 등) 가까이 있나 (가구가 차지한 칸 가운데 하나에서 reach 안): 옷장 열기
 export function nearFurn(lot, home, id, x, z, reach = 1.2) {

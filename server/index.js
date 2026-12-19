@@ -49,7 +49,7 @@ import { MONEY_MAX, ownList, ownText, bagRoom, BAG_INF, POTION_BY_ID, POTION_CD,
 import { rollLoot, LOOT, bossExtraLoot, dgBoxId, dgBoxDiff, dgBoxKind, rollDgBox } from '../shared/loot.js';
 import { BUILDINGS, ALWAYS_OPEN, WOOD_LEVELS, cleanVillage, onNewBridge, standing, inBuilt, CRAFTED, buildLevel } from '../shared/ages.js';
 import * as classes from './classes.js';
-import { houseSolid, inRooms, mapKey, HOUSE_ITEMS, HALL_OUT, roomAt, SALON_LOT, salonChairNear, HALL_LOT, hallSeatNear } from '../shared/house.js';
+import { visitDoor, houseSolid, inRooms, mapKey, HOUSE_ITEMS, HALL_OUT, roomAt, SALON_LOT, salonChairNear, HALL_LOT, hallSeatNear } from '../shared/house.js';
 import { clothList, CLOTH_KEYS, origList } from '../shared/clothes.js';
 import { armorList, wornList } from '../shared/armor.js';
 import { enhOf, enhText } from '../shared/forge.js';
@@ -1361,6 +1361,16 @@ class VillageRoom extends Room {
         p.x = toCm(hx);
         p.z = toCm(hz);
         this.last.set(client.sessionId, { x: hx, z: hz, t: Date.now() });
+        client.send('fix', [p.x, p.z]);
+        return;
+      }
+      if (FREE_LOOK && t === '/flower') { // 꽃집 안 시험: 꽃집이 없으면 Lv1 로 짓고 꽃집 문 앞으로
+        if (!this.village.built.seed) { this.village.built.seed = 1; delete this.village.work.seed; this.broadcast('village', this.village); }
+        const [fx, fz] = visitDoor('seed', this.village);
+        this.stopFishing(client.sessionId);
+        p.x = toCm(fx);
+        p.z = toCm(fz);
+        this.last.set(client.sessionId, { x: fx, z: fz, t: Date.now() });
         client.send('fix', [p.x, p.z]);
         return;
       }

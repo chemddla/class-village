@@ -212,6 +212,22 @@ console.log('house: 모두 통과');
   console.log('house: 공사 게시판 통과');
 }
 
+// 꽃집 안 (2026-12-19): 미용실·옷가게 방과 겹치지 않고, 안 문 앞은 비어 있고, 바깥 문 앞은 꽃집 서쪽
+{
+  const { FLOWER_LOT, FLOWER_ROOM: R, FLOWER_IN, FLOWER_SOLIDS, VISITS, SALON_LOT, CLOTHES_LOT } = await import('./house.js');
+  const v = VISITS.seed;
+  assert.equal(v.lot, FLOWER_LOT);
+  assert.equal(roomAt(...FLOWER_IN), FLOWER_LOT);
+  assert.ok(!v.blocked(...FLOWER_IN), '안 문 앞은 비어 있음');
+  for (const x of [R.x - R.w / 2 + 0.3, R.x + R.w / 2 - 0.3]) assert.equal(roomAt(x, R.z), FLOWER_LOT, '방 끝까지 꽃집');
+  assert.equal(roomAt(0, -310), SALON_LOT, '미용실은 그대로');
+  assert.equal(roomAt(30, -310), CLOTHES_LOT, '옷가게는 그대로');
+  for (const [x, z] of FLOWER_SOLIDS) assert.ok(v.blocked(x, z), '진열대는 막힘');
+  assert.ok(!v.blocked(14, -311.4), '계산대 앞에 설 수 있음');
+  assert.ok(v.out[0] < 7.5, '바깥 문 앞은 꽃집 서쪽');
+  console.log('house: 꽃집 안 통과');
+}
+
 // 2층집 (2026-12-18): Lv6 부터 계단 · 2층 방 · 2층 가구는 furn2 · 계단 자리 가구는 옮기거나 가방으로
 {
   const { floorHome, stairsAt, stairCells, roomFloor, upOrigin, UP_LV, furnCells } = await import('./house.js');
