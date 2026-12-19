@@ -1126,6 +1126,44 @@ export function paperParts(id, len, hgt, y0, inSide, rand) {
   if (id !== 'paper_panel' && hgt > 1) out.push(box(len, 0.04, 0.02, 0, y0 + 0.85, inSide * 0.115, id === 'paper_star' ? 0x8a93c8 : 0xffffff)); // 허리 띠
   return out;
 }
+// 텐트 안 뼈대 (벽 텐트처럼): 옆벽은 처마까지 서고 그 위로 비탈 천이 용마루 쪽으로 올라간다 (위에서 보이게 처마에서 T_CUT 만큼만)
+// 뒤는 용마루까지 닿는 박공 천 · 가운데 기둥 · 용마루 막대 · 앞은 문 위로 기대 선 ㅅ 자 기둥과 걷어 묶은 문 천
+// 처마 막대 · 옆벽 기둥 · 비탈의 서까래 · 용마루에 매단 등불 · 뒤 벽에 건 빨랫줄
+const T_EAVE = 1.9, T_RIDGE = 3.3, T_CUT = 0.6;
+function tentInside(parts, ox, oz, W, D, frontDoor) {
+  const y0 = 0.1, back = oz - D / 2, front = oz + D / 2;
+  const k = (T_RIDGE - T_EAVE) / (W / 2), a = Math.atan(k), sl = Math.hypot(T_CUT, T_CUT * k);
+  parts.push(tri(W / 2 + 0.05, T_RIDGE - T_EAVE, 0.06, CANVAS_D).translate(ox, y0 + T_EAVE, back - 0.03)); // 뒤 박공
+  for (let t = -W / 2 + 1; t < W / 2 - 0.3; t += 1) { const hh = (T_RIDGE - T_EAVE) * (1 - Math.abs(t) / (W / 2)); parts.push(box(0.04, hh, 0.07, ox + t, y0 + T_EAVE + hh / 2, back, dark(CANVAS_D, 0.94))); } // 박공 솔기
+  for (const s of [-1, 1]) {
+    const ex = ox + s * W / 2, cx = ex - s * (T_CUT / 2), cy = y0 + T_EAVE + (T_CUT * k) / 2;
+    parts.push(paint(new THREE.BoxGeometry(sl + 0.08, 0.05, D + 0.1).rotateZ(-s * a).translate(cx, cy, oz), s > 0 ? CANVAS : mix(CANVAS, CANVAS_D, 0.5))); // 비탈 천
+    parts.push(paint(new THREE.BoxGeometry(0.12, 0.07, D + 0.12).rotateZ(-s * a).translate(ex - s * (T_CUT - 0.04), y0 + T_EAVE + (T_CUT - 0.04) * k, oz), CANVAS_D)); // 비탈 끝 단
+    for (let z = back + 1; z < front - 0.3; z += 1) parts.push(line([ex, y0 + T_EAVE + 0.03, z], [ex - s * T_CUT, y0 + T_EAVE + T_CUT * k + 0.03, z], 0.025, POLE)); // 서까래
+    parts.push(cyl(0.05, D + 0.1, ex - s * 0.03, y0 + T_EAVE, oz, POLE, 'z', 6)); // 처마 막대
+    for (const z of [back, back + D / 3, back + (2 * D) / 3]) parts.push(cyl(0.05, T_EAVE, ex - s * 0.03, y0 + T_EAVE / 2, z + (z === back ? 0.03 : 0), POLE, 'y', 6)); // 옆벽 기둥
+    parts.push(cyl(0.05, 0.5, ex, 0.35, front, POLE, 'y', 6));
+  }
+  parts.push(cyl(0.06, T_RIDGE, ox, y0 + T_RIDGE / 2, back + 0.08, POLE, 'y', 6)); // 뒤 가운데 기둥
+  parts.push(cyl(0.045, D + 0.2, ox, y0 + T_RIDGE + 0.02, oz, POLE, 'z', 6)); // 용마루 막대
+  // 앞: 문 양옆에서 용마루 끝으로 기대 선 ㅅ 자 기둥 · 걷어 묶은 문 천 뭉치
+  const top = [ox, y0 + T_RIDGE + 0.02, front];
+  for (const s of [-1, 1]) {
+    const foot = [ox + s * 0.6, 0.1, front];
+    parts.push(line(foot, top, 0.035, POLE));
+    const t = 0.32, bx = foot[0] + (top[0] - foot[0]) * t, by = foot[1] + (top[1] - foot[1]) * t;
+    parts.push(sphere(0.13, bx + s * 0.1, by, front - 0.02, CANVAS_D, 1.3, 0.8, 0.8, 7), paint(new THREE.TorusGeometry(0.12, 0.016, 4, 10).rotateY(Math.PI / 2).translate(bx + s * 0.1, by, front - 0.02), 0x8a6a42));
+  }
+  // 용마루에 매단 등불 (방 가운데 조금 뒤)
+  const lz = oz - D * 0.12, ly = y0 + T_RIDGE - 0.75;
+  parts.push(line([ox, y0 + T_RIDGE, lz], [ox, ly + 0.2, lz], 0.01, 0x4a4038));
+  parts.push(box(0.22, 0.04, 0.22, ox, ly + 0.18, lz, 0x4a4038), box(0.17, 0.26, 0.17, ox, ly, lz, 0xffd98a), box(0.2, 0.04, 0.2, ox, ly - 0.15, lz, 0x4a4038));
+  for (const [dx, dz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) parts.push(box(0.02, 0.28, 0.02, ox + dx * 0.09, ly, lz + dz * 0.09, 0x4a4038));
+  // 뒤 벽 앞 빨랫줄: 가운데 기둥에서 왼쪽 기둥까지 처진 줄 + 걸린 수건 둘
+  const rx0 = ox - 0.06, rx1 = ox - W / 2 + 0.05, rz = back + 0.15, ry = y0 + 1.75, mid = (rx0 + rx1) / 2;
+  parts.push(line([rx0, ry, rz], [mid, ry - 0.12, rz], 0.008, 0xf2ead6), line([mid, ry - 0.12, rz], [rx1, ry, rz], 0.008, 0xf2ead6));
+  for (const [t, c] of [[0.3, 0x7fb0d8], [0.65, 0xf0a0a8]]) { const x = rx0 + (rx1 - rx0) * t, y = ry - 0.12 * (1 - Math.abs(t - 0.5) * 2) - 0.2; parts.push(box(0.32, 0.38, 0.02, x, y, rz + 0.02, c), box(0.32, 0.04, 0.025, x, y - 0.12, rz + 0.025, 0xffffff)); }
+}
 export function roomGeometry(lot, h) {
   const [ox, oz] = floorOrigin(lot, h.floor ?? 0);
   const well = (h.floor ?? 0) === 1 && stairCells(h).length > 0; // 2층: 계단 구멍 (마루를 비우고 아래로 계단이 보인다)
@@ -1160,7 +1198,8 @@ export function roomGeometry(lot, h) {
   // 통나무 벽: 길이 len, 가운데 (x, z), 옆벽이면 돌려서. inSide: 방 안쪽이 돌리기 전 +z(1) 인지 -z(-1) 인지 (결 무늬를 그쪽에)
   const hard = ww.tree === 'hard';
   const wall = (len, x, z, side, hgt, inSide, y0 = 0.1) => {
-    if (tent) { // 천 벽: 천 한 장 + 1m 마다 꿰맨 솔기 · 아래 초록 띠 (밖 텐트와 같은 천)
+    if (tent) { // 천 벽: 천 한 장 + 1m 마다 꿰맨 솔기 · 아래 초록 띠 (밖 텐트와 같은 천). 옆·뒤 벽은 처마(T_EAVE)까지, 그 위는 비탈 천
+      if (hgt === ROOM_H) hgt = T_EAVE;
       const gs = [box(len, hgt, 0.06, 0, y0 + hgt / 2, 0, CANVAS), box(len, Math.min(0.25, hgt * 0.4), 0.07, 0, y0 + Math.min(0.25, hgt * 0.4) / 2, 0, STRIPE)];
       for (let t = -len / 2 + 1; t < len / 2 - 0.3; t += 1) gs.push(box(0.04, hgt, 0.07, t, y0 + hgt / 2, 0, CANVAS_D));
       for (const g of gs) parts.push((side ? g.rotateY(Math.PI / 2) : g).translate(x, 0, z));
@@ -1218,12 +1257,9 @@ export function roomGeometry(lot, h) {
     wall(side + 0.1, ox - W / 2 + side / 2 - 0.05, oz + D / 2, false, 0.5, -1);
     wall(side + 0.1, ox + W / 2 - side / 2 + 0.05, oz + D / 2, false, 0.5, -1);
   }
-  if (tent) { // 뒤 벽 위로 세모 천 (지붕 끝) · 가운데 기둥
-    parts.push(tri(W / 2 + 0.05, 1.4, 0.06, CANVAS_D).translate(ox, 0.1 + ROOM_H, oz - D / 2 - 0.03));
-    parts.push(cyl(0.06, ROOM_H + 1.4, ox, 0.1 + (ROOM_H + 1.4) / 2, oz - D / 2 + 0.08, POLE, 'y', 6));
-  }
+  if (tent) tentInside(parts, ox, oz, W, D, frontDoor);
   for (const sx of [-1, 1]) {
-    if (tent) { parts.push(cyl(0.05, ROOM_H, ox + sx * W / 2, 0.1 + ROOM_H / 2, oz - D / 2, POLE, 'y', 6), cyl(0.05, 0.5, ox + sx * W / 2, 0.35, oz + D / 2, POLE, 'y', 6)); if (frontDoor) parts.push(cyl(0.05, 0.6, ox + sx * 0.55, 0.4, oz + D / 2, POLE, 'y', 6)); continue; }
+    if (tent) continue;
     if (!hard) parts.push(cyl(0.13, ROOM_H, ox + sx * W / 2, 0.1 + ROOM_H / 2, oz - D / 2, dark(ww.bark, 0.78)), cyl(0.13, 0.5, ox + sx * W / 2, 0.35, oz + D / 2, dark(ww.bark, 0.78)));
     if (frontDoor) parts.push(cyl(0.1, 0.5, ox + sx * 0.55, 0.35, oz + D / 2, dark(ww.bark, 0.78))); // 문틀
   }
