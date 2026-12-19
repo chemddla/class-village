@@ -12,6 +12,7 @@ import { DG_DIFFS, dgEntryLv, dgCleared, DUNGEONS, forestOpen } from '../../shar
 import { FOREST_BOSSES } from '../../shared/forest.js';
 import { SWAMP_BOSS } from '../../shared/swamp.js';
 import { ARMORS, ARMOR_BY_ID, ARMOR_TIERS, ARMOR_SLOTS, armorText } from '../../shared/armor.js';
+import { LOANS, STAGE_NAMES } from '../../shared/house.js';
 import { ENH_MAX, ENH_DROP, enhCap, enhKind, enhCost, enhName, enhStep, enhOdds, cannotEnhance } from '../../shared/forge.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -231,7 +232,7 @@ export function renderPharmPanel(el, { bag, lv = 0, shop = 0, money = 0, send })
 }
 
 // go: 길 안내가 가리킬 곳 (글자 또는 c 를 받아 글자를 돌려주는 함수, null 이면 가리키지 않음 · 글자의 뜻은 main.js guidePlace)
-// ── 튜토리얼: 마을 생활의 기초 조작을 하나씩 (모두 Lv1). done(c): 이 단계를 했는지 (c = { bag, money, own, dex, lv, job, j2, dc: 던전 클리어 기록, skills: 배운 스킬 id, flags, shopLv, smithLv, hallLv: 상점·작업장·마을회관 건물 레벨, workLv: 가구 공방 레벨, storeLv: 마을 창고 레벨, hasDoor: 내 집(텐트)을 쳤다, hasKit: 텐트 키트를 들고 있다 }) ──
+// ── 튜토리얼: 마을 생활의 기초 조작을 하나씩 (모두 Lv1). done(c): 이 단계를 했는지 (c = { bag, money, own, dex, lv, job, j2, dc: 던전 클리어 기록, skills: 배운 스킬 id, flags, shopLv, smithLv, hallLv: 상점·작업장·마을회관 건물 레벨, workLv: 가구 공방 레벨, storeLv: 마을 창고 레벨, hasDoor: 내 집(텐트)을 쳤다, hasKit: 텐트 키트를 들고 있다, houseLv: 내 집 단계 (0 텐트), debt: 집 빚 }) ──
 const hasItem = (bag, test) => [...bag].some(([id, n]) => n > 0 && test(id));
 // 사냥할 곳: 들판은 포탈에서 멀어질수록 몬스터 레벨이 높다 (shared/world.js FIELD_MONSTERS) · Lv20 부터는 깊은 숲·안개 늪 (Lv20~40)
 export const huntAt = (lv, far = true) => (lv > 21 && !far ? '들판 던전 <b>애기곰의 숲길 매우 어려움</b>(깨면 깊은 숲·안개 늪이 열려요)이나 들판 <b>북쪽 끝</b>' : lv <= 3 ? '들판 포탈 가까운 <b>입구 풀밭</b>' : lv <= 7 ? '들판 <b>안쪽</b>(입구 풀밭 너머)' : lv <= 12 ? '들판 <b>가운데</b>' : lv <= 16 ? '들판 <b>북쪽</b>' : lv <= 21 ? '들판 <b>북쪽 끝</b>' : '<b>깊은 숲</b>이나 <b>안개 늪</b>(안쪽일수록 세요)');
@@ -362,11 +363,16 @@ export const MAIN = [
       done: (c) => c.hasDoor || c.hasKit, blocked: needHall },
     { icon: '🏕️', title: '텐트 치기', go: 'cabin',
       text: '키트를 들고 <b>주택 마을</b>(광장 서쪽 길가의 집 짓는 구역)으로 가요. 길·광장 같은 마을 공용 공간에는 못 쳐요.<br>'
-        + '집을 세울 쪽을 바라보면 땅에 네모가 보여요. <b>초록</b>이면 <b>X</b>로 텐트를 쳐요!<br>나중에 마을회관 창구 1에서 대출로 <b>일반 집</b>으로 넓힐 수 있어요.',
+        + '집을 세울 쪽을 바라보면 땅에 네모가 보여요. <b>초록</b>이면 <b>X</b>로 텐트를 쳐요!',
       done: (c) => c.hasDoor, blocked: needHall },
     { icon: '🚪', title: '우리 집 들어가기', go: 'myDoor',
       text: '텐트 <b>문 앞</b>에서 <b>X</b>를 누르면 안으로 들어가요. 나올 때도 문 앞에서 <b>X</b>를 눌러요.<br>텐트를 치면 퀘스트 창에 <b>집 꾸미기 퀘스트</b>도 열려요.',
       done: (c) => c.flags.homeIn, blocked: (c) => needHall(c) || (c.hasDoor ? '' : '먼저 텐트를 쳐야 들어갈 수 있어요.') },
+    // 넓히기는 돈 없이 된다 (대출금이 빚이 됨). 집을 접고 키트를 든 이사 중이면 넓힐 수 없다
+    { icon: '🏡', title: '일반 집으로 넓히기', go: 'homeDesk',
+      text: `다시 <b>마을회관 창구 1</b>의 먼치킨에게 가서 <b>일반 집으로 넓히기</b>를 눌러요.<br>돈이 없어도 넓힐 수 있어요. 대신 <b>대출금 ${LOANS[1].toLocaleString()} C</b>가 빚이 돼요.<br>`
+        + '빚은 같은 창구에서 조금씩 갚아요. <b>다 갚아야</b> 다음 단계로 또 넓힐 수 있어요.',
+      done: (c) => c.houseLv >= 1, blocked: (c) => needHall(c) || (c.hasDoor ? '' : '먼저 텐트를 쳐야 넓힐 수 있어요.') },
     bagStep(3, '👜', '재료는 나무·바위와 들판 몬스터에게서 모아요.'),
   ] },
   { icon: '🐻', title: '첫 던전', intro: '들판 안쪽 던전 포탈에 애기곰이 살아요.', steps: [
@@ -391,6 +397,13 @@ export const MAIN = [
   { icon: '🌿', title: '곰의 숲길', intro: '애기곰이 조금 더 세졌어요.', steps: [
     dgStep(0, 1, `<b>애기곰의 털</b>이 나와요. 혼자 힘들면 파티 친구와 함께 가요!`),
     bagStep(6, '🧸', '<b>애기곰의 털</b>은 들판 던전의 애기곰을 쓰러뜨려 얻어요.'),
+    // 돈을 모으는 데 시간이 걸리니 '나중에 할래요'로 넘길 수 있다
+    { icon: '💰', title: '빚 갚고 집 넓히기', go: 'homeDesk',
+      text: `사냥·일일 퀘스트로 모은 돈으로 <b>마을회관 창구 1</b>에서 일반 집 대출금 <b>${LOANS[1].toLocaleString()} C</b>를 다 갚아요.<br>`
+        + `빚을 다 갚으면 <b>${STAGE_NAMES[2]}</b>로 넓혀요. 집 안이 넓어져 가구를 더 놓을 수 있어요!<br>`
+        + `계속 갚고 넓히면 <b>${STAGE_NAMES[6]}</b>(계단으로 2층) · 옆방 · 안방이 있는 <b>${STAGE_NAMES[10]}</b>까지 갈 수 있어요.`,
+      done: (c) => c.houseLv >= 2, blocked: (c) => (c.hasDoor ? '' : '먼저 텐트를 쳐야 넓힐 수 있어요.'),
+      ack: 'houseUpAck', ackText: '나중에 할래요' },
   ] },
   { icon: '🐻', title: '단단한 몸', intro: '곰털 방어구를 입고 더 센 곰에 도전해요.', steps: [
     armorStep('bear', '🧸', false, '곰털 투구·갑옷은 <b>애기곰의 털</b>로 만들어요. 털은 들판 던전 모든 단계에서 나와요.', 'armorAck_bearOne'),

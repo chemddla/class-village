@@ -114,11 +114,19 @@ export function setupHome(room) {
     // 집 안이 네모 방으로 바뀔 때 놓을 자리가 없던 가구 (shared/house.js cleanHome) → 주인 가방으로
     // shortcut: 가방 칸 수는 보지 않는다 (예전 저장을 옮길 때 한 번뿐이라)
     if (p) giveSpill(client, p, w);
-    // 예전에 끼워 지었던 집 부품 (2026-12-18 부터 집 모양은 단계로 정해진다): 가방에 돌려준다 (팔 수 있다)
-    if (p && w?.home?.refund) {
-      for (const [id, n] of Object.entries(w.home.refund)) p.bag.set(id, Math.min(BAG_MAX, (p.bag.get(id) ?? 0) + n));
-      client.send('homeNo', '이제 집은 마을회관 창구 1에서 넓혀요! 예전에 끼웠던 집 부품은 가방에 돌려줬어요 (상점에서 팔 수 있어요)');
-      delete w.home.refund;
+    // 예전에 부품을 끼워 지었던 집 (해체함): 지을 때 든 재료를 가방에 돌려준다. 가방에 안 들어가는 만큼은 남겨 두었다가 다음에 들어올 때
+    if (p && (w?.home?.refund || w?.home?.refundC)) {
+      const back = w.home.refundC ?? 0;
+      p.c = Math.min(MONEY_MAX, (p.c ?? 0) + back);
+      delete w.home.refundC;
+      let left = 0;
+      for (const [id, n] of Object.entries(w.home.refund ?? {})) {
+        const k = Math.min(n, bagRoom(p.bag, id, p.bl));
+        if (k > 0) p.bag.set(id, (p.bag.get(id) ?? 0) + k);
+        if (n > k) { w.home.refund[id] = n - k; left += n - k; } else delete w.home.refund[id];
+      }
+      if (!left) delete w.home.refund;
+      client.send('homeNo', `예전에 지은 집을 해체하고, 지을 때 든 재료를 가방에${back ? `, 낸 돈 ${back.toLocaleString()} C를 지갑에` : ''} 돌려줬어요.${left ? ` 가방이 차서 못 받은 재료 ${left}개는 가방을 비우고 다시 들어오면 받아요.` : ''} 새 집은 마을회관 창구에서 텐트 키트를 받아 지어요`);
     }
     client.send('homes', { mine: room.who?.get(client.sessionId)?.lot ?? 0, hq: room.who?.get(client.sessionId)?.hq ?? 0, list: [...room.homes].map(([lot, e]) => [lot, e.name, e.home]) });
   });
@@ -363,12 +371,13 @@ export function setupHome(room) {
     award(client, p, w);
     return `${STAGE_NAMES[h.lv]}(으)로 넓혔어요! 대출금 ${LOANS[h.lv].toLocaleString()} C는 이 창구에서 갚아요`;
   }));
-  room.onMessage('homePay', (client, n) => desk(client, (h, p, no) => {
+  room.onMessage('homePay', (client, n) => desk(client, (h, p, no, w) => {
     const pay = Math.min(Math.floor(Number(n)) || 0, h.debt, p.c ?? 0);
     if (h.debt <= 0) return no('갚을 빚이 없어요');
     if (pay <= 0) return no('갚을 돈이 없어요');
     p.c -= pay;
     h.debt -= pay;
+    award(client, p, w); // 꾸미기 퀘스트 '대출금 다 갚기'
     return h.debt ? `${pay.toLocaleString()} C를 갚았어요. 남은 빚 ${h.debt.toLocaleString()} C` : '빚을 다 갚았어요! 이제 집을 더 넓힐 수 있어요';
   }));
   room.onMessage('homeMove', (client) => desk(client, (h, p, no, w) => {

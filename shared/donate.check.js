@@ -20,7 +20,6 @@ assert.equal(feastXp(d, d.until), 1);
 d.c = DONATE_GOAL;
 assert.ok(!feastReady(d, 2000), '잔치 중엔 다음 잔치를 기다린다');
 assert.ok(feastReady(d, d.until), '끝나면 바로 다음');
-assert.equal(startFeast(cleanDonate({ c: DONATE_GOAL }), 0, true).until, FEAST.testMin * 60000, '테스트 서버는 짧게');
 
 // 순위 · 낼 수 있나
 assert.deepEqual(donateTop({ by: { a: 1, b: 9, c: 5 } }, 2), [['b', 9], ['c', 5]]);

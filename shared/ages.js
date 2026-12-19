@@ -287,6 +287,10 @@ export function siteStep(v, id) {
   return { age, s: w.s, need, got: w.got };
 }
 // 가방(Map 또는 [id, 개수] 목록)에서 이 묶음에 드는 물건을 가장 많은 것부터 n 개까지 고른다: [[물건 id, 개수], …]
+// 재료 묶음(MATS 열쇠)을 돌려줄 때 넣는 물건 하나: 그 묶음에 드는 첫 나무·돌·꽃·과일 (목재 → 참나무 등) · 따로 없으면 열쇠 그대로 (fluff 등)
+const MAT_ITEM_IDS = [...WOODS.map((w) => w.id), ...STONES.map((t) => t.id), ...Object.keys(FLOWER_BY_ID), ...FRUITS];
+export const matItem = (mat) => MAT_ITEM_IDS.find((id) => MATS[mat]?.has(id)) ?? mat;
+export const isMatItem = (id) => Object.values(MATS).some((m) => m.has(id));
 export function pickMat(bag, mat, n) {
   const list = [...bag].filter(([id, k]) => k > 0 && MATS[mat]?.has(id)).sort((a, b) => b[1] - a[1]);
   const out = [];

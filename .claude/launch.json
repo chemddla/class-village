@@ -46,6 +46,21 @@
         "C:/Users/USER/AppData/Local/Temp/claude/8b5b6de8f4f8785e/3d3a87c3-39ae-4574-9cad-261b9b331dd7/scratchpad/vite.probe.config.js"
       ],
       "port": 5194
+    },
+    {
+      "name": "village-view",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "preview",
+        "client",
+        "--outDir",
+        "C:/Users/daisu/AppData/Local/Temp/claude/s/461223777892/scratchpad/view-dist",
+        "--port",
+        "5183",
+        "--strictPort"
+      ],
+      "port": 5183
     }
   ]
 }

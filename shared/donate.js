@@ -8,7 +8,7 @@ import { MONEY_MAX } from './shop.js';
 
 export { DONATE } from './world.js'; // 광장 기부함 자리 (shared/ages.js 부딪히기도 쓴다)
 export const DONATE_GOAL = 50000; // 잔치 한 번에 모을 돈 (C)
-export const FEAST = { min: 60, xp: 1.5, testMin: 3 }; // 잔치 시간(분, 테스트 서버는 testMin) · 몬스터 경험치 배수
+export const FEAST = { min: 60, xp: 1.5 }; // 잔치 시간(분) · 몬스터 경험치 배수
 export const DONATE_STEPS = [100, 1000, 10000]; // 기부함 창의 내기 단추 (+ 전부)
 const BY_MAX = 300; // 순위에 남기는 사람 수 (넘치면 적게 낸 사람부터 뺀다)
 
@@ -28,9 +28,9 @@ export const feastXp = (d, now = Date.now()) => (feastOn(d, now) ? FEAST.xp : 1)
 // 지금 잔치를 열 수 있나 (목표가 찼고 잔치 중이 아님)
 export const feastReady = (d, now = Date.now()) => !feastOn(d, now) && (d?.c ?? 0) >= DONATE_GOAL;
 // 잔치 열기: 모인 돈에서 목표만큼 쓰고 끝나는 시각을 정한다 (d 를 바꾼다)
-export function startFeast(d, now = Date.now(), test = false) {
+export function startFeast(d, now = Date.now()) {
   d.c -= DONATE_GOAL;
-  d.until = now + (test ? FEAST.testMin : FEAST.min) * 60000;
+  d.until = now + FEAST.min * 60000;
   d.n += 1;
   return d;
 }

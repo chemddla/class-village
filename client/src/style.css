@@ -542,6 +542,15 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 /* 우편: 메뉴 단추·우편 단추의 빨간 숫자 (일일 퀘스트처럼) · 우편함 창 (일일 창과 같은 자리) */
 #menu #menu-btn, #menu #mail-btn { position: relative; }
 #menu-badge, #mail-badge { position: absolute; top: -6px; left: -6px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; background: #e5484d; color: #fff; font-size: 12px; line-height: 20px; text-align: center; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); }
+#title-panel { position: fixed; top: max(56px, calc(env(safe-area-inset-top) + 44px)); right: 124px; z-index: 8; width: min(320px, calc(100% - 136px)); max-height: calc(100% - 80px); overflow: auto; padding: 14px 16px; }
+#title-panel h3 { margin: 0 0 8px; font-size: 14px; cursor: move; user-select: none; touch-action: none; }
+#title-panel h3 small { color: var(--muted); }
+#title-panel .ttl { display: flex; align-items: center; gap: 8px; border: 2px solid #f1e3d0; border-radius: 12px; padding: 8px 10px; margin: 0 0 8px; background: #fff; }
+#title-panel .ttl.on { border-color: #ffc14d; background: #fffaf0; }
+#title-panel .ttl.lock { opacity: 0.55; }
+#title-panel .ttl div { flex: 1; font-size: 12px; }
+#title-panel .ttl b { display: block; font-size: 13px; }
+#title-panel .ttl small { color: var(--muted); display: block; }
 #mail-panel { position: fixed; top: max(56px, calc(env(safe-area-inset-top) + 44px)); right: 124px; z-index: 8; width: min(340px, calc(100% - 136px)); max-height: calc(100% - 80px); overflow: auto; padding: 14px 16px; }
 #mail-panel h3 { margin: 0 0 8px; font-size: 14px; cursor: move; user-select: none; touch-action: none; display: flex; align-items: center; gap: 6px; }
 #mail-panel h3 small { color: var(--muted); }

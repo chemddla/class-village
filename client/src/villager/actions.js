@@ -1654,6 +1654,38 @@ function fossilShow(u, P) {
   P['head.rz'] = Math.sin(u * 2.6 * 8) * 0.06 * joy;
 }
 
+// 먹기: 오른손을 턱 앞으로 올려 냠냠 두 번 베어 물고(고개를 끄덕) → 내린다. 싸우다 먹으니 짧게 (움직이는 중이면 다리는 걸음)
+const eatBite = (u) => Math.max(0, Math.sin((u - 0.22) / 0.52 * 2 * PI)) * sm(u, 0.22, 0.26) * (1 - sm(u, 0.7, 0.74)); // 두 번 베어 물기
+// 먹기·마시기에서 손에 든 것이 입에 얼마나 가 있는지 0(주먹) ~ 1(입): character.js 가 그림을 주먹과 입 사이에 둔다 (팔이 짧아 손만으로는 입에 못 닿는다)
+export const EAT_MOUTH = { at: [0, -0.13, 0.15] }; // 입 자리 (머리 관절 기준)
+export const eatReach = (u, drink) => drink ? kf(u, [0.05, 0], [0.25, 1]) : kf(u, [0.05, 0], [0.22, 0.7]) + 0.3 * eatBite(u);
+function eat(u, P) {
+  const up = kf(u, [0, 0], [0.2, 1, 'out'], [0.78, 1], [1, 0]);
+  const bite = eatBite(u);
+  P['shoulderR.rx'] = -1.95 * up + 0.12 * bite; // 손은 입 바로 앞 (팔꿈치를 덜 굽혀 주먹이 얼굴에 묻히지 않게: 과일이 그 사이에)
+  P['shoulderR.rz'] = 0.35 * up;
+  P['elbowR.rx'] = -0.35 * up - 0.12 * bite;
+  P['handR.rx'] = -0.3 * up;
+  P['shoulderL.rx'] = -0.25 * up;
+  P['head.rx'] = 0.12 * up + 0.12 * bite;
+  P['spine.rx'] = 0.05 * bite;
+  if (MOVE.legs) moveLegs(P);
+}
+// 마시기: 병을 입에 대고 고개를 살짝 젖혀 꿀꺽꿀꺽 → 내린다 (짧게)
+function drink(u, P) {
+  const up = kf(u, [0, 0], [0.2, 1, 'out'], [0.78, 1], [1, 0]);
+  const tilt = kf(u, [0.15, 0], [0.32, 1], [0.66, 1], [0.8, 0]);
+  const gulp = Math.sin((u - 0.32) / 0.34 * 2 * PI) * tilt;
+  P['shoulderR.rx'] = -1.95 * up; // 손은 입 앞에 그대로 (더 들면 큰 머리에 밀려 오히려 턱 밑으로 내려간다)
+  P['shoulderR.rz'] = 0.35 * up;
+  P['elbowR.rx'] = -0.35 * up;
+  P['handR.rx'] = -0.3 * up;
+  P['shoulderL.rz'] = 0.3 * up; // 왼손은 허리에
+  P['elbowL.rx'] = -0.6 * up;
+  P['head.rx'] = -0.08 * tilt + 0.05 * gulp; // 살짝만 젖힌다 (팔이 짧아 더 젖히면 입이 병에서 떨어진다)
+  if (MOVE.legs) moveLegs(P);
+}
+
 // 물 주기: 물뿌리개를 앞으로 내밀어 손목을 꺾어 기울이고 → 좌우로 살랑살랑 흔들며 물을 뿌리고 → 바로 세워 내린다
 // (물이 나오기 시작하는 때가 hitAt: main.js 가 서버에 알리고 물방울을 뿌린다)
 // 새총 쏘기: 오른손으로 새총을 하늘로 쳐들고, 왼손으로 고무줄을 턱 앞까지 당겼다가(조준) 탁 놓는다 (놓는 때가 hitAt) → 내린다
@@ -2282,6 +2314,8 @@ Object.assign(ACTIONS, {
   fishWait: { loop: fishWait, equip: 'rod' },
   fishCatch: { duration: 1.3, hitAt: 0.3, equip: 'rod', expression: 'grin', fn: fishCatch },
   fossilShow: { duration: 2.6, equip: 'none', expression: 'grin', fn: fossilShow },
+  eat: { duration: 0.7, equip: 'none', expression: 'grin', fn: eat },
+  drink: { duration: 0.7, equip: 'none', expression: 'grin', fn: drink },
   water: { duration: 1.8, hitAt: 0.24, equip: 'can', expression: 'grin', fn: water },
   slingshot: { duration: 1.1, hitAt: 0.52, equip: 'slingshot', fn: sling },
   // 새총 겨누기(G를 누르고 있는 동안): 쳐들고 고무줄을 턱 앞까지 당긴 채 버틴다 · 떼면 탁 놓고(hitAt) 내린다

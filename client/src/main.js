@@ -13,13 +13,14 @@ import { createBuildSites, renderBuildPanel, renderProgress, nearSite } from './
 import { createWorkbench, createBuildBoard, renderShopPanel, renderMakePanel, renderPharmPanel, renderForgePanel, createTutorial, tutAdvance, tutGo, TUT, MAIN, MAIN_FLAT, mainAdvance, mainGo, mainLock, fmtC } from './shop.js';
 import { renderFurnPanel, houseIcon, createHomes, renderHomePanel, renderHallPanel, createRoomView, renderDecoPanel } from './home.js';
 import { DAILY, dailyBonus, dailyNext } from '../../shared/daily.js';
-import { HOUSE_ITEMS, TREES, nearAt, roomFloor, passages, FLOOR_NAMES, stairY, spotAhead, spotWhy, homeDeskNear, HOME_DESK, houseSolid, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestOpen, SALON_LOT, SALON_ROOM, SALON_SHELF, SALON_CHAIRS, SALON_CHAIR_R, salonChairNear, CLOTHES_LOT, CLOTHES_ROOM, ACC_SHOP, SMITHY_LOT, SMITHY_BENCH, HALL_LOT, HALL_COUNTER, SHOP_LOT, SHOP_IN_COUNTER, HALL_SEATS, HALL_SIT, hallSeatNear, hallSeatOut, VISITS, visitOf, BUILD_BOARDS, boardNear, inFitting, FITTING, FIT_AT, FIT_DOOR, displayNear, nearFurn, accShopNear } from '../../shared/house.js';
+import { HOUSE_ITEMS, TREES, nearAt, roomFloor, passages, atPassage, FLOOR_NAMES, stairY, spotAhead, spotWhy, homeDeskNear, HOME_DESK, houseSolid, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestOpen, SALON_LOT, SALON_ROOM, SALON_SHELF, SALON_CHAIRS, SALON_CHAIR_R, salonChairNear, CLOTHES_LOT, CLOTHES_ROOM, ACC_SHOP, SMITHY_LOT, SMITHY_BENCH, HALL_LOT, HALL_COUNTER, SHOP_LOT, SHOP_IN_COUNTER, HALL_SEATS, HALL_SIT, hallSeatNear, hallSeatOut, VISITS, visitOf, BUILD_BOARDS, boardNear, inFitting, FITTING, FIT_AT, FIT_DOOR, displayNear, nearFurn, accShopNear } from '../../shared/house.js';
 import { CLOTH_BY_ID, clothesDay, clothesStock, clothList, wearLook, origList } from '../../shared/clothes.js';
 import { createSmithyView } from './smithy.js';
 import { createHallView } from './hall.js';
 import { createShopView } from './shop-room.js';
 import { createClothesView, renderMannequin, renderFitting, renderWardrobe, renderAccShop } from './clothes.js';
 import { createSalonView, createSalonQuiz } from './salon.js';
+import { TITLES, titleOk, titleName, titleUntil, withTitle } from '../../shared/title.js';
 import { armorList, wornList, armorBonus, wornBySlot, ARMOR_BY_ID, ARMOR_TIERS, ARMOR_SLOTS, armorText } from '../../shared/armor.js';
 import { enhOf, enhAtk } from '../../shared/forge.js';
 import { ownList, SHOP_REACH, SHOP_COUNTER, GOOD_BY_ID, RECIPE_BY_ID, RECIPES, costText, itemName, bagRoom, bagSlots, bagUsed, fullText, BAG_INF, BAG_TIP, POTIONS, POTION_CD, setBagFree } from '../../shared/shop.js';
@@ -804,8 +805,10 @@ const passiveTask = (q, n) => `${q.mon ? `Lv ${q.mon[0]}~${q.mon[1]} ` : ''}${q.
 // 내 능력치를 다시 계산 (레벨·직업·배운 패시브가 바뀌면)
 let myArmors = []; // 가진 방어구 id (서버 Player.ao, shared/armor.js)
 let myWorn = []; // 입은 방어구 id (서버 Player.aw: 머리·몸·신발에 하나씩)
+let myTitle = ''; // 단 칭호 id (서버 Player.ti, shared/title.js)
+let myTitleTimes = ''; // 받은 기간제 칭호 'id:끝나는초,…' (서버 Player.tt)
 let myEn = {}; // 제련소에서 강화한 무기·방어구 { id: 수치 } (서버 Player.en, shared/forge.js)
-const calcAb = () => { const lv = levelOf(myXp).lv; ab = abilitiesOf(statsOf(lv, myJob), lv, myJob, mySkills, myJ2, armorBonus(myWorn, myEn)); }; // 2차 직업 몫 (화염술사 불 속성 공격력) · 입은 방어구
+const calcAb = () => { const lv = levelOf(myXp).lv; ab = abilitiesOf(statsOf(lv, myJob), lv, myJob, mySkills, myJ2, withTitle(armorBonus(myWorn, myEn), myTitle)); }; // 단 칭호 효과도 방어구처럼 더한다 // 2차 직업 몫 (화염술사 불 속성 공격력) · 입은 방어구
 // 좌측 상단 맨 위 줄: "Lv 23 어쌔신 홍길동" (2차 전직을 했으면 2차 직업 이름)
 function renderWho() {
   const w = $id('who');
@@ -2166,6 +2169,8 @@ function eatHeal(r) {
   if (wait > 0) return `물약을 방금 마셨어요. ${Math.ceil(wait / 1000)}초 뒤에 다시 마실 수 있어요`;
   if (r.cd) drinkAt = performance.now();
   room?.send('eat', r.id);
+  me.eatIcon = r.icon; // 먹는 동작: 손에 든 그림 (친구 화면은 서버 'ate' 로)
+  startAct(r.cd ? ANIM.DRINK : ANIM.EAT); // 하던 동작이 있으면 건너뛴다
   stats.hp += hp;
   stats.mp += mp;
   if (hp > 0) FX.damage(`+${Math.round(hp)} HP`, me.x, me.groundY + 2.2, me.z, '#6fdc7a');
@@ -3574,7 +3579,7 @@ function doorNear(x, z) {
   for (const [id, v] of Object.entries(VISITS)) if (villageBuild && buildLevel(villageBuild, id) >= 1 && close(v.out, v.reach ?? 2.4)) return { visit: id }; // 가게 문 앞
   if (r) {
     const e = homeList.get(r);
-    const go = e && passages(r, e.home, roomFloor(x, z)).find((q) => close(q.at, q.reach));
+    const go = e && passages(r, e.home, roomFloor(x, z)).find((q) => atPassage(q, x, z));
     if (go) return { stairs: go.to, go }; // 계단 앞: 오르내리기 · 옆방 문 앞: 그 방으로
     return e && doors(r, e.home).some((d) => close(d.in, 0.9)) ? { out: r } : null; // 집 안은 좁아서 문 가까이만
   }
@@ -3696,7 +3701,7 @@ const cardQuest = () => (tutStep < TUT.length ? 'tut' : 'main');
 function tutCtx() {
   if (onForest) tutFlags.forest = true;
   if (onSwamp) tutFlags.swamp = true;
-  return { bag, money, bl: myBl, own: ownTools, up: myUp, dex, lv: levelOf(myXp).lv, job: myJob, j2: myJ2, dc: myDc, worn: myWorn, skills: mySkills, flags: tutFlags, shopLv: buildLevel(villageBuild, 'shop'), smithLv: buildLevel(villageBuild, 'smithy'), hallLv: buildLevel(villageBuild, 'townhall'), workLv: buildLevel(villageBuild, 'workshop'), forgeLv: buildLevel(villageBuild, 'forge'), en: myEn, storeLv: villageBuild?.store?.lv ?? 0, hasDoor: !!myHome()?.at, hasKit: !!myHome()?.kit };
+  return { bag, money, bl: myBl, own: ownTools, up: myUp, dex, lv: levelOf(myXp).lv, job: myJob, j2: myJ2, dc: myDc, worn: myWorn, skills: mySkills, flags: tutFlags, shopLv: buildLevel(villageBuild, 'shop'), smithLv: buildLevel(villageBuild, 'smithy'), hallLv: buildLevel(villageBuild, 'townhall'), workLv: buildLevel(villageBuild, 'workshop'), forgeLv: buildLevel(villageBuild, 'forge'), en: myEn, storeLv: villageBuild?.store?.lv ?? 0, hasDoor: !!myHome()?.at, hasKit: !!myHome()?.kit, houseLv: myHome()?.lv ?? 0, debt: myHome()?.debt ?? 0 };
 }
 function renderTut() {
   if (!me || tutSaved < 0 || mqSaved < 0 || !villageBuild) return; // 마을 건물 상태가 오기 전에는 따지지 않는다: 건물 레벨이 0 으로 읽혀 '건물이 없으면 넘어간다' 단계가 새로 고칠 때마다 건너뛰어졌다
@@ -4232,6 +4237,31 @@ function renderMail() {
   for (const b of mailPanel.querySelectorAll('[data-mail-del]')) b.onclick = () => room?.send('mailDel', Number(b.dataset.mailDel));
   mailPanel.querySelector('[data-mail-all]')?.addEventListener('click', () => room?.send('mailTake', 'all'));
 }
+// 칭호 (shared/title.js): 메뉴 → 칭호 · 얻은 칭호 하나를 달면 이름 위에 뜨고 효과가 붙는다 (다시 누르면 뗀다)
+const titlePanel = $id('title-panel');
+function renderTitles() {
+  if (titlePanel.classList.contains('hidden')) return;
+  const me0 = { xp: myXp, job: myJob, j2: myJ2, dex: Object.fromEntries(dex), dc: myDc, tt: myTitleTimes };
+  const ids = Object.keys(TITLES);
+  const got = ids.filter((id) => titleOk(id, me0));
+  // 기간제: 남은 기간 · 지났으면 '기한 지남' (흐리게, 달 수 없음)
+  const left = (ms) => { const h = Math.ceil(ms / 3600000); return h > 24 ? `${Math.floor(h / 24)}일 ${h % 24}시간` : h > 1 ? `${h}시간` : `${Math.max(1, Math.ceil(ms / 60000))}분`; };
+  const state = (id, ok) => {
+    const t = TITLES[id];
+    if (!t.days) return ok ? '얻었어요' : `얻는 법: ${t.how}`;
+    const until = titleUntil(id, me0);
+    if (ok) return `⏳ 기간제 · ${left(until - Date.now())} 남음`;
+    return until ? '⌛ 기한이 지나 쓸 수 없어요' : `⏳ 기간제 ${t.days}일 · 얻는 법: ${t.how}`;
+  };
+  titlePanel.innerHTML = `<h3>칭호 <small>${got.length} / ${ids.length}</small></h3>`
+    + ids.map((id) => {
+      const t = TITLES[id], ok = got.includes(id), on = myTitle === id;
+      return `<div class="ttl${on ? ' on' : ''}${ok ? '' : ' lock'}"><div><b>${t.name}</b>${armorText(t.fx)}<small>${state(id, ok)}</small></div>`
+        + (ok ? `<button type="button"${on ? ' class="sub"' : ''} data-title="${id}">${on ? '떼기' : '달기'}</button>` : '') + '</div>';
+    }).join('');
+  for (const b of titlePanel.querySelectorAll('[data-title]')) b.onclick = () => room?.send('title', b.dataset.title);
+}
+$id('title-btn').addEventListener('click', () => { titlePanel.classList.toggle('hidden'); renderTitles(); });
 $id('mail-btn').addEventListener('click', () => {
   mailPanel.classList.toggle('hidden');
   if (!mailPanel.classList.contains('hidden')) { room?.send('mail'); renderMail(); }
@@ -5546,7 +5576,7 @@ if (chatBox.classList.contains('min')) $id('chat-min').textContent = '＋';
 $id('unstuck-btn').addEventListener('click', () => room?.send('unstuck')); // 끼임 탈출 (서버가 빈 자리를 찾아 'fix'로 옮겨 줌)
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    const panels = [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, dailyPanel, mailPanel, equipPanel, $id('look-panel'), $id('party-panel'), $id('keyset-panel'), peekPanel, peekMenu];
+    const panels = [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, dailyPanel, mailPanel, titlePanel, equipPanel, $id('look-panel'), $id('party-panel'), $id('keyset-panel'), peekPanel, peekMenu];
     const anyOpen = panels.some((p) => !p.classList.contains('hidden')) || (tossBox && !tossBox.classList.contains('hidden')) || buildOpen || local.fitting || clothOpen;
     for (const p of panels) p.classList.add('hidden'); if (local.sitting?.chair !== undefined) standUp(); if (local.fitting) endFitting(); else if (clothOpen) openCloth(null); closeBuild(); tossBox?.classList.add('hidden');
     if (onDungeon && !anyOpen && !(e.target instanceof HTMLInputElement)) dungeon.toggleMenu(); // 던전: 열린 창이 없으면 던전 메뉴 (던전 나가기)
@@ -5617,7 +5647,7 @@ ui.inv.addEventListener('click', (e) => {
 for (const b of document.querySelectorAll('details > .win-x')) b.addEventListener('click', () => { b.parentNode.open = false; });
 // 창마다 오른쪽 위 ✕ 닫기 버튼. 창 내용을 innerHTML 로 다시 그리면 버튼이 지워지므로 그때마다 다시 붙인다
 for (const [panel, close] of [[ui.inv], [dexPanel], [infoPanel], [skillPanel], [questPanel], [dailyPanel], [equipPanel], [$id('look-panel')], [$id('party-panel')], [peekPanel], [buildPanel, closeBuild], [shopPanel, closeShop],
-  [mailPanel], [dailyPop], [raidPop], [fpsMenu, closeFpsMenu], [$id('salon-panel'), () => (local.sitting?.chair !== undefined ? standUp() : $id('salon-panel').classList.add('hidden'))]]) {
+  [mailPanel], [titlePanel], [dailyPop], [raidPop], [fpsMenu, closeFpsMenu], [$id('salon-panel'), () => (local.sitting?.chair !== undefined ? standUp() : $id('salon-panel').classList.add('hidden'))]]) {
   const x = document.createElement('button');
   x.type = 'button';
   x.className = 'win-x';
@@ -5688,7 +5718,7 @@ function makeDraggable(panel, { fixed = false } = {}) {
   addEventListener('pointerup', end);
   addEventListener('pointercancel', end);
 }
-for (const panel of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, dailyPanel, mailPanel, equipPanel, $id('look-panel'), $id('salon-panel'), $id('cloth-panel'), $id('build-panel'), $id('party-panel'), $id('party-hud'), $id('keyset-panel'), peekPanel]) makeDraggable(panel);
+for (const panel of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, dailyPanel, mailPanel, titlePanel, equipPanel, $id('look-panel'), $id('salon-panel'), $id('cloth-panel'), $id('build-panel'), $id('party-panel'), $id('party-hud'), $id('keyset-panel'), peekPanel]) makeDraggable(panel);
 for (const panel of [$id('progress-list')]) makeDraggable(panel, { fixed: true });
 addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.isComposing || document.activeElement === chatInput) return;
@@ -6621,6 +6651,15 @@ function attach(r) {
         renderInfo();
         renderInv();
       });
+      $(p).listen('tt', (v) => { myTitleTimes = v ?? ''; renderTitles(); }); // 기간제 칭호를 받음
+      $(p).listen('ti', (v) => { // 칭호를 달거나 뗌: 이름 위 표 · 능력치 다시
+        myTitle = v ?? '';
+        me?.setTitle(titleName(myTitle));
+        calcAb();
+        stats.hp = Math.min(stats.hp, ab.hpMax);
+        renderInfo();
+        renderTitles();
+      });
       $(p).listen('tut', (v) => { tutSaved = Math.max(tutSaved, v ?? 0); renderTut(); });
       $(p).listen('mq', (v, prev) => { mqSaved = Math.max(mqSaved, v ?? 0); renderTut(); if (prev !== undefined && (v ?? 0) > (prev ?? 0)) room?.send('daily'); }); // 메인 퀘스트 장을 끝내면 일일 퀘스트 보상이 커진다 (덜 한 것은 서버가 맞춤)
       $(p).listen('dc', (v) => { myDc = v ?? 0; renderTut(); }); // 던전 클리어 기록 (메인 퀘스트 던전 단계)
@@ -6726,6 +6765,7 @@ function attach(r) {
         char.setArrows(p.q);
         char.setStone(upList(p.up));
         if (p.en !== o.en) { o.en = p.en; char.setEnh(enhOf(p.en)); } // 강화한 무기의 빛
+        if (p.ti !== o.ti) { o.ti = p.ti; char.setTitle(titleName(p.ti)); } // 친구가 단 칭호
       };
       push();
       $(p).onChange(push);
@@ -6922,6 +6962,7 @@ function attach(r) {
       : `하늘에 ${GIFT_TIERS[b.g ?? 0].name}를 매단 선물 풍선이 떴어요! 새총을 들고 G를 꾹 눌렀다 떼면 쏴요`);
   });
   $(r.state).balloons.onRemove((_, id) => { village.balloons.remove(id, popped.has(id)); balloonSpots.delete(id); });
+  r.onMessage('ate', ([sid, item]) => { const o = others.get(sid); if (o) o.char.eatIcon = itemIcon(item).icon; }); // 친구가 먹는 것 (손에 든 그림)
   r.onMessage('pop', ([id, x, y, z, sid]) => {
     popped.add(id);
     village.balloons.remove(id, true);
@@ -7529,6 +7570,7 @@ function enterGame() {
   $id('unstuck-btn').classList.remove('hidden');
   $id('keyset-btn').classList.remove('hidden');
   $id('mail-btn').classList.remove('hidden');
+  $id('title-btn').classList.remove('hidden');
   ui.quick.classList.remove('hidden');
   $id('minimap').classList.remove('hidden');
   $id('map-size').classList.remove('hidden');
@@ -7808,7 +7850,7 @@ function updateMe(dt) {
     // 집 안 계단·방 문: 그 앞에서 그쪽(계단 · 문이 난 벽)으로 방향키를 밀면 건너간다 (X 와 같음, server/home.js homeStairs)
     // 건너간 뒤에는 방향키를 한 번 떼야 다시 건너간다 (계단은 오를 때·내릴 때 미는 쪽이 같아서 왔다 갔다 하지 않게)
     const goHome = !airborne && inRoom && homeList.get(inRoom)?.home;
-    const pushGo = goHome && passages(inRoom, goHome, inFloor).find((q) => Math.hypot(q.at[0] - me.x, q.at[1] - me.z) < q.reach && (q.dir[0] * wx + q.dir[1] * wz) / wl > 0.6);
+    const pushGo = goHome && passages(inRoom, goHome, inFloor).find((q) => atPassage(q, me.x, me.z) && (q.dir[0] * wx + q.dir[1] * wz) / wl > (q.anyDir ? -0.5 : 0.6)); // 2층 층계참은 되돌아 나가는 쪽 말고 어느 쪽으로 걸어도 내려간다
     local.goPush = pushGo ? (local.goPush ?? 0) + dt : 0;
     if (!pushGo) local.goArmed = true;
     if (pushGo && local.goArmed !== false && local.goPush > 0.2) { local.goArmed = false; local.goPush = 0; room?.send('homeStairs'); }

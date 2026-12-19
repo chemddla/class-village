@@ -9,12 +9,11 @@ import { DONATE, cannotDonate, feastReady, startFeast, feastOn } from '../shared
 const GAP = 250; // 너무 빠른 연속 내기는 무시 (ms)
 
 export function setupDonate(room, v, save) {
-  const test = !!room.state.freeLook; // 테스트 서버는 잔치가 짧다 (FEAST.testMin)
   const tell = () => { room.broadcast('donate', v.donate); save(); };
   // 목표가 찼고 잔치 중이 아니면 연다 (내는 순간 · 잔치가 끝날 때)
   const tryFeast = () => {
     if (!feastReady(v.donate)) return false;
-    startFeast(v.donate, Date.now(), test);
+    startFeast(v.donate, Date.now());
     room.broadcast('feast', [v.donate.until, v.donate.n]);
     return true;
   };

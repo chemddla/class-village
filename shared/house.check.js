@@ -92,21 +92,28 @@ assert.deepEqual(back.parts, f.parts);
 assert.deepEqual(cleanHome({ at: null, kit: true, lv: 3, furn: [] }), { ...newHome(), kit: true, lv: 3 }, '이사 중 (키트에 접은 집)');
 assert.deepEqual(cleanHome({ at: [0, 0, 's'], lv: 99, debt: -5, furn: [['bed_oak', -5, 0, 0]], door: 7 }), { ...newHome(), kit: true }, '망가진 자리는 키트로');
 assert.deepEqual(cleanHome(null), newHome());
-// 예전 저장 (at 없음, 출석 번호 집 터에 부품을 끼워 지었다): 문 있는 집은 그 집 터 자리에 그 레벨로 서고, 부품은 refund
+// 예전 저장 (at 없음, 출석 번호 집 터에 부품을 끼워 지었다): 집은 해체 (서지 않음), 부품·지붕·주춧돌을 만든 재료 + Lv 넓힌 재료를 refund
 const old = cleanHome({ parts: [['floor_oak', 2, 1, -1], ['floor_oak', 3, 1, -1], ['door_oak', 2, 1, 0], ['wall_oak', 3, 1, 0]], roof: ['roof_grass', 2], trim: 'trim', lv: 3, furn: [['chair_oak', 1, 1, 0]], door: 1 }, 7);
-assert.deepEqual(old.at, [HOUSE_LOTS[6].x, HOUSE_LOTS[6].z, HOUSE_LOTS[6].door]);
-assert.equal(old.lv, 3);
-assert.equal(old.debt, 0);
-assert.equal(old.door, 1);
-assert.deepEqual(old.refund, { floor_oak: 2, door_oak: 1, wall_oak: 1, roof_grass: 2, trim: 1 });
-assert.equal(old.furn.length, 1);
-assert.equal(cleanHome(JSON.parse(JSON.stringify(old)), 7).refund.floor_oak, 2, '아직 못 돌려준 refund 는 저장에 남는다');
+assert.ok(!old.at && !old.kit && old.lv === 0 && old.debt === 0, '예전 집은 해체 (텐트 키트부터)');
+// 바닥 2×2 참나무 + 문 3 참나무·1 돌 + 벽 3 참나무 = 참나무 10 · 돌 1, 풀 지붕 2×3 나뭇가지, 주춧돌 돌 20, Lv1→2 목재 20·돌 10, Lv2→3 목재 40·돌 20·나뭇가지 20
+assert.deepEqual(old.refund, { oak: 70, stone: 51, branch: 26 });
+assert.equal(old.refundC, 20 + 30 + 60, '낸 돈: 주춧돌 20 + Lv2 30 + Lv3 60 (바닥·벽·문·풀 지붕은 값이 없었다)');
+assert.equal(cleanHome(JSON.parse(JSON.stringify(old)), 7).refundC, 110, '못 돌려준 돈도 저장에 남는다');
+assert.equal(old.furn.length + (old.spill?.length ?? 0), 1, '가구는 그대로 (텐트에 안 맞으면 가방으로)');
+assert.equal(cleanHome(JSON.parse(JSON.stringify(old)), 7).refund.oak, 70, '아직 못 돌려준 refund 는 저장에 남는다');
 const noDoor = cleanHome({ parts: [['floor_oak', 2, 1, -1]], lv: 1, furn: [] }, 7);
-assert.ok(!noDoor.at && noDoor.lv === 0 && noDoor.refund.floor_oak === 1, '문 없던 예전 집은 텐트부터');
+assert.ok(!noDoor.at && noDoor.lv === 0, '문 없던 예전 집도 텐트부터');
+assert.deepEqual(noDoor.refund, { oak: 2 }, '문 없던 집은 넓힌 적이 없다');
+assert.equal(noDoor.refundC, undefined, '값 없는 바닥만');
+const lv5 = cleanHome({ parts: [['door_oak', 2, 1, 0]], lv: 5, furn: [] }, 7);
+// 문 3 참나무·1 돌 + Lv1→5 목재 200·돌 100·나뭇가지 20·단단한 원목 30·솜털 10·고목 2·꽃 20
+assert.deepEqual(lv5.refund, { oak: 203, stone: 101, branch: 20, hardwood: 30, fluff: 10, oldwood: 2, flower_dandelion: 20 });
+assert.deepEqual(cleanHome(JSON.parse(JSON.stringify(lv5)), 7).refund, lv5.refund, '저장했다 다시 읽어도 재료가 다 남는다');
+assert.equal(lv5.refundC, 30 + 60 + 100 + 150);
 // 아주 예전 저장 (lv 도 없음, 집 안이 바닥 모양이던 때): 안 맞는 가구는 빈 자리로, 자리가 없으면 spill (주인 가방으로)
 const oldParts = [['floor_oak', 2, 1, -1], ['door_oak', 2, 1, 0]];
 const crowd = cleanHome({ parts: oldParts, furn: Array.from({ length: 12 }, (_, i) => ['bed_oak', 30 + i, 0, 0]) }, 7);
-assert.ok(crowd.furn.length >= 4 && crowd.furn.length + crowd.spill.length === 12, '침대 12개 중 들어가는 만큼');
+assert.ok(crowd.furn.length + crowd.spill.length === 12, '침대 12개: 텐트에 들어가는 만큼 두고 나머지는 가방으로');
 assert.equal(cleanHome(JSON.parse(JSON.stringify(crowd)), 7).spill.length, crowd.spill.length, 'spill 은 저장에 남는다');
 
 // 집 자리 좌표: 짓는 자리는 집 자리 안, 앞(마당)은 문 쪽, 바닥이 길을 막는다
@@ -163,9 +170,11 @@ for (let i = 0; i < HOUSE_LV_MAX; i++) {
 assert.ok(ROOM_SIZE.every(([w, dd]) => w * FC < 19 && dd * FC < 19 && w % 2 === 0));
 // 꾸미기 퀘스트: 텐트를 안 쳤으면 닫혀 있고, 마친 단계만 새로, 받은 것은 다시 안 준다
 assert.deepEqual(homeQuestsNew({ ...newHome(), lv: 3 }), [], '안 친 집');
-const qd = { ...bare, furn: [['chair_oak', 1, 5, 0], ['desk_pine', 3, 5, 0], ['box_oak', 1, 3, 0]] };
+const qd = { ...bare, debt: 2000, furn: [['chair_oak', 1, 5, 0], ['desk_pine', 3, 5, 0], ['box_oak', 1, 3, 0]] };
 assert.deepEqual(homeQuestsNew(qd), [0, 1, 2]);
 assert.deepEqual(homeQuestsNew(qd, 0b011), [2]);
+assert.deepEqual(homeQuestsNew({ ...qd, debt: 0 }, 0b111), [7], '빚을 다 갚음');
+assert.deepEqual(homeQuestsNew({ ...qd, lv: HOUSE_LV_MAX, debt: 0, furn2: qd.furn }, 0b111), [5, 7, 8, 9, 10], '큰 저택 · 2층 가구');
 // 마을회관 창구 1: 손님이 설 수 있는 자리이고, 창구 2·3 앞은 아니다
 assert.ok(!hallBlocked(...HOME_DESK) && roomAt(...HOME_DESK) === HALL_LOT && homeDeskNear(...HOME_DESK));
 assert.ok(!homeDeskNear(-30, HOME_DESK[1]) && !homeDeskNear(-27.7, HOME_DESK[1]) && !homeDeskNear(0, 0));
@@ -297,7 +306,7 @@ console.log('house: 모두 통과');
 
 // 계단 걸어 오르기 (2026-12-19): 1층 계단은 앞에서 밟고 오르며 높아진다 · 옆 난간으로는 못 들어감 · 맨 위에서 2층으로
 {
-  const { stairY, passages, floorOrigin, roomSize: rs } = await import('./house.js');
+  const { stairY, passages, atPassage, floorOrigin, roomSize: rs } = await import('./house.js');
   const h = { ...newHome(), lv: 7 };
   const [ox, oz] = floorOrigin(2, 0);
   const [W, D] = rs(h).map((n) => n * FC);
@@ -309,12 +318,13 @@ console.log('house: 모두 통과');
   let prev = 0;
   for (let z = back + 1.99; z > back + 0.4; z -= 0.05) { const y = stairY(2, h, x, z); assert.ok(y >= prev, '뒤로 갈수록 높다'); prev = y; }
   for (let z = back + 1.95; z > back + 0.4; z -= 0.1) assert.ok(!roomBlocked(2, h, x, z), `계단 위 ${(z - back).toFixed(2)} 걸을 수 있음`);
-  assert.ok(roomBlocked(2, h, left + 1, back + 1), '오른쪽 난간은 막힘');
-  assert.ok(!roomBlocked(2, h, left + 1.3, back + 1), '난간 옆 바닥은 걸을 수 있음');
+  assert.ok(roomBlocked(2, h, left + 1.5, back + 1), '오른쪽 난간은 막힘');
+  assert.ok(!roomBlocked(2, h, left + 1.8, back + 1), '난간 옆 바닥은 걸을 수 있음');
   const goUp = passages(2, h, 0)[0];
-  assert.ok(Math.hypot(goUp.at[0] - x, goUp.at[1] - (back + 0.41)) < goUp.reach, '맨 위에 서면 2층으로 갈 수 있다');
-  assert.ok(Math.hypot(goUp.at[0] - x, goUp.at[1] - (back + 1.2)) > goUp.reach, '중간에서는 아직');
-  assert.ok(Math.hypot(goUp.land[0] - goUp.at[0], goUp.land[1] - goUp.at[1]) > goUp.reach, '내려와 선 자리에서 바로 다시 올라가지 않음');
+  for (const sx of [left + 0.4, left + 0.75, left + 1.1]) assert.ok(atPassage(goUp, sx, back + 0.41), '맨 위 어디에 서도 2층으로 갈 수 있다 (폭 1.5m)');
+  assert.ok(!roomBlocked(2, h, left + 1.1, back + 1), '넓어진 계단 오른쪽도 밟힘');
+  assert.ok(!atPassage(goUp, x, back + 1.2), '중간에서는 아직');
+  assert.ok(!atPassage(goUp, ...goUp.land), '내려와 선 자리에서 바로 다시 올라가지 않음');
   // 2층: 층계참(뒤 1m)은 걸을 수 있고, 앞 1m 구멍은 막힘. 층계참 구멍 쪽에서 1층으로
   const [ux, uz] = floorOrigin(2, 1);
   const [UW, UD] = rs({ lv: 7, floor: 1 }).map((n) => n * FC);
@@ -323,6 +333,7 @@ console.log('house: 모두 통과');
   assert.ok(roomBlocked(2, h, ul + 0.5, ub + 1.5), '구멍');
   const down = passages(2, h, 1)[0];
   assert.ok(!roomBlocked(2, h, ...down.land) && !roomBlocked(2, h, ...down.at));
-  assert.ok(Math.hypot(down.land[0] - down.at[0], down.land[1] - down.at[1]) > down.reach, '올라와 선 자리에서 바로 내려가지 않음');
+  assert.ok(!atPassage(down, ...down.land), '올라와 선 자리에서 바로 내려가지 않음');
+  for (const [dx, dz] of [[0.45, 0.45], [1.1, 0.45], [0.75, 0.9], [1.1, 0.9]]) assert.ok(atPassage(down, ul + dx, ub + dz) && !roomBlocked(2, h, ul + dx, ub + dz), `층계참 ${dx},${dz} 에 들어서면 내려간다`);
   console.log('house: 계단 걸어 오르기 통과');
 }

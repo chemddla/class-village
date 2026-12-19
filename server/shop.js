@@ -3,7 +3,9 @@
 //   학생 → 서버  sell: [물건 id, 개수] · sellTool: 도구 이름 · buy: [상품 id, 개수] · make: 만들 것 id (작업장 터의 작업대) · repair: [고칠 도구 이름, 남은 횟수] (제련대) · enhance: 무기·방어구 id (제련대, shared/forge.js) · toolBroke: 도구 이름 (다 닳아 부서짐)
 //                tut: 튜토리얼에서 다 한 단계 수 · mq: 메인 퀘스트에서 다 한 단계 수 (레벨·전직 조건을 서버가 다시 본다)
 //                wear: 방어구 id (입었으면 벗고, 아니면 그 부위에 입는다 · shared/armor.js)
+//                title: 칭호 id (얻은 칭호만, 같은 칭호·빈 글자면 뗀다 · shared/title.js)
 //   서버 → 학생  sold: [물건 id, 개수, 받은 C] · soldTool: [이름, 받은 C] · bought: [상품 id, 개수, 쓴 C] · made: 만든 것 id · repaired: 도구 이름 · enhanced: [id, 'up'|'keep'|'down'|'break', 새 수치] · shopNo: 못 한 까닭
+import { titleOk } from '../shared/title.js';
 import { SMITHY_BENCH, SHOP_IN_COUNTER } from '../shared/house.js';
 import { fromCm, levelOf, SKILLS, SKILL_QUESTS, PASSIVE_LV, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, MAIN_STEPS, mainOpen, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, FORGE_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
 import { job2Complete, job2Finish } from './job2.js';
@@ -302,6 +304,14 @@ export function setupShop(room) {
     const own = armorList(p.ao);
     if (!own.includes(id)) return;
     p.aw = toggleWear(wornList(p.aw, own), id).join(',');
+  });
+
+  // 칭호 달기·떼기: 얻은 칭호만, 하나만 (같은 칭호를 또 보내면 뗀다)
+  room.onMessage('title', (client, id) => {
+    const p = room.state.players.get(client.sessionId);
+    if (!p || typeof id !== 'string' || !ready(client)) return;
+    if (id === '' || id === p.ti) { p.ti = ''; return; }
+    if (titleOk(id, { xp: p.xp, job: p.job, j2: p.j2, dex: Object.fromEntries(p.dex), dc: p.dc, tt: p.tt })) p.ti = id; // 기간제는 기한 안에만
   });
 
   // 튜토리얼 진행 (화면이 정한다, 되돌아가지는 않는다)

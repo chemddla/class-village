@@ -183,19 +183,30 @@ act('homePlace', [-63, 30.25, 'n']);
 assert.deepEqual(k.home.at, [-63, 30.25, 'n']);
 assert.equal(floors(k.home).length, 6, 'Lv2 모양 그대로');
 assert.ok(HALL_OUT.length === 2);
-// 예전 저장에서 자리가 없던 가구·끼웠던 부품은 주인이 들어올 때 가방으로
+// 예전 저장에서 자리가 없던 가구 · 해체한 집의 재료는 주인이 들어올 때 가방으로 (가방에 안 들어가는 만큼은 남겨 둔다)
 k.home.spill = [['bed_oak', 0, 0, 0]];
-k.home.refund = { wall_oak: 3 };
-p.bag.delete('wall_oak');
+p.bag.set('oak', 90);
+k.home.refund = { oak: 30, branch: 5 };
+k.home.refundC = 110;
+const c0 = p.c ?? 0;
+p.bag.delete('branch');
 handlers.homes(client);
 assert.equal(p.bag.get('bed_oak'), 1);
-assert.equal(p.bag.get('wall_oak'), 3);
+assert.equal(p.bag.get('oak'), 99);
+assert.equal(p.bag.get('branch'), 5);
 assert.equal(k.home.spill, undefined);
+assert.deepEqual(k.home.refund, { oak: 21 }, '가방에 안 들어간 참나무는 남는다');
+assert.equal(p.c, c0 + 110, '낸 돈도 돌려받는다');
+assert.equal(k.home.refundC, undefined, '돈은 한 번만');
+p.bag.set('oak', 0);
+handlers.homes(client);
+assert.equal(p.bag.get('oak'), 21);
 assert.equal(k.home.refund, undefined);
-// 반 학생의 예전 집 (출석 번호 집 터): 그 자리 그대로 선다
+// 반 학생의 예전 집 (출석 번호 집 터): 해체되고 재료가 refund 로
 const kept = room.homeJoin('n:예전', '예전', undefined, { lot: 0, home: { parts: [['floor_oak', 2, 1, -1], ['door_oak', 2, 1, 0]], lv: 3, furn: [] } });
-assert.deepEqual(kept.home.at?.slice(0, 2), [HOUSE_LOTS[kept.lot - 1].x, HOUSE_LOTS[kept.lot - 1].z]);
-assert.equal(kept.home.lv, 3);
+assert.ok(!kept.home.at && kept.home.lv === 0);
+assert.equal(kept.home.refund.oak, 65);
+assert.equal(kept.home.refundC, 90, 'Lv2 30 + Lv3 60');
 // 가방 칸이 다 차면 가구를 만들지 못한다
 p.x = toCm(FURN_BENCH.x); p.z = toCm(FURN_BENCH.z);
 p.bag.set('oak', 5);

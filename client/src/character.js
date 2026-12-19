@@ -4,7 +4,7 @@ import { ANIM, COLORS, TOOLS, WORLD, WALK_SPEED, RUN_SPEED, bowSpec } from '../.
 import { blobGeometry, curveDrop } from './materials.js';
 import { makeLabel, makeBubble } from './label.js';
 import { createVillager, PRESETS } from './villager/villager.js';
-import { ACTIONS, SHAKE, BOBBER, MOVE, bowDrawn, DIVE } from './villager/actions.js';
+import { ACTIONS, SHAKE, BOBBER, MOVE, bowDrawn, DIVE, EAT_MOUTH, eatReach } from './villager/actions.js';
 import { NINJA_JUMP, NINJA_DIVE } from './villager/ninja-actions.js';
 import { GREAT_SLASH3C } from './villager/great-actions.js';
 import { syncToon, mergeOutlines, mergeMeshes, mergeSkinned, batchRigid, addOutline, lodGeometry } from './villager/toon.js';
@@ -26,6 +26,25 @@ const CUFF_RING = new THREE.TorusGeometry(0.075, 0.018, 6, 16);
 const CUFF_CHAIN = new THREE.CylinderGeometry(0.01, 0.01, 1, 6);
 // 화석을 캤을 때 두 손으로 들어 보이는 화석 돌: 남보라 조약돌에 크림색 소용돌이·반짝이 (처음 쓸 때 한 번 만든다)
 let fossilStone = null;
+// 먹기·마시기 동작 중 오른손에 든 그림: 그림 글자(🍑·🧪…) → 재질 (모든 캐릭터가 함께 쓴다)
+const EAT_MATS = new Map();
+function eatMat(icon) {
+  if (!EAT_MATS.has(icon)) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    g.font = '52px serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.translate(32, 32);
+    if (icon === '🧪') g.rotate(-Math.PI / 4); // 시험관 그림은 비스듬히 누워 있다: 입구가 위로 오게 세운다
+    g.fillText(icon, 0, 4);
+    const map = new THREE.CanvasTexture(c);
+    map.colorSpace = THREE.SRGBColorSpace;
+    EAT_MATS.set(icon, new THREE.SpriteMaterial({ map, depthWrite: false }));
+  }
+  return EAT_MATS.get(icon);
+}
 function makeFossilStone() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 256;
@@ -54,6 +73,7 @@ function makeFossilStone() {
 const SCALE = 1.7;
 const OUTLINE_SCALE = 0.65;
 const LABEL_Y = 2.0;
+const TITLE_GAP = 0.29; // 칭호 표를 이름표 가운데에서 이만큼(m) 위에 (이름표 높이 0.32 · 칭호 0.23 의 반씩 + 틈)
 const TUCK_DROP = 0.76; // 공중제비로 몸을 말았을 때 서 있을 때보다 키가 줄어드는 만큼 (이름표를 그만큼 내린다)
 export const HAIR_COLORS = ['#3a2a22', '#a65a2e', '#e4b660', '#6b4a32', '#2f2622', '#d9604a', '#5a3d2b', '#c99a5b'];
 const LOOKS = [
@@ -97,7 +117,7 @@ function lerpAngle(a, b, t) {
 const BASE = { [ANIM.IDLE]: 'idle', [ANIM.WALK]: 'walk', [ANIM.RUN]: 'run', [ANIM.CROUCH]: 'crouch', [ANIM.CROUCH_WALK]: 'crouchWalk' };
 // 잠깐 하는 동작: 번호 → 주민 액션 이름. 길이는 일회성은 액션 길이, 반복형은 정해 둔 시간
 const ACTS = {
-  [ANIM.WAVE]: 'wave', [ANIM.JUMP]: 'jump', [ANIM.FLIP]: 'flip', [ANIM.CHEER]: 'cheer', [ANIM.SURPRISE]: 'hit', [ANIM.HURT]: 'hurt', [ANIM.DIG]: 'dig', [ANIM.FILL]: 'fill', [ANIM.ANGRY]: 'angry', [ANIM.FAINT]: 'faint', [ANIM.CUFFED]: 'cuffed', [ANIM.FOSSIL_SHOW]: 'fossilShow', [ANIM.SIT]: 'sit', [ANIM.SIT_DOWN]: 'sitDown', [ANIM.WATER]: 'water', [ANIM.SLING]: 'slingshot', [ANIM.SLING_AIM]: 'slingAim', [ANIM.SLING_SHOT]: 'slingRelease',
+  [ANIM.WAVE]: 'wave', [ANIM.JUMP]: 'jump', [ANIM.FLIP]: 'flip', [ANIM.CHEER]: 'cheer', [ANIM.SURPRISE]: 'hit', [ANIM.HURT]: 'hurt', [ANIM.DIG]: 'dig', [ANIM.FILL]: 'fill', [ANIM.ANGRY]: 'angry', [ANIM.FAINT]: 'faint', [ANIM.CUFFED]: 'cuffed', [ANIM.FOSSIL_SHOW]: 'fossilShow', [ANIM.EAT]: 'eat', [ANIM.DRINK]: 'drink', [ANIM.SIT]: 'sit', [ANIM.SIT_DOWN]: 'sitDown', [ANIM.WATER]: 'water', [ANIM.SLING]: 'slingshot', [ANIM.SLING_AIM]: 'slingAim', [ANIM.SLING_SHOT]: 'slingRelease',
   [ANIM.GATHER]: 'gather', [ANIM.CHOP]: 'chop', [ANIM.FISH]: 'fish', [ANIM.SMASH]: 'clubSmash', [ANIM.SMASH2]: 'clubSmash2', [ANIM.SMASH3]: 'clubSmash3', [ANIM.SMASH4]: 'clubSmash4',
   [ANIM.CHOP2]: 'chopAgain', [ANIM.CHOP3]: 'chopAgain2', [ANIM.MINE]: 'mine', [ANIM.MINE2]: 'mineAgain', [ANIM.MINE3]: 'mineAgain2', [ANIM.SMASH_AIR]: 'clubAir', [ANIM.SMASH_SLAM]: 'clubSlam', [ANIM.SMASH_DASH]: 'clubDash',
   [ANIM.TREE_SHAKE]: 'treeShake', [ANIM.POCKET]: 'pocket', [ANIM.NET_THROW]: 'netThrow',
@@ -231,6 +251,17 @@ export class Character {
     const bg = on === 'foe' ? 'rgba(255, 214, 208, 0.94)' : on ? 'rgba(218, 236, 255, 0.94)' : 'rgba(255,255,255,0.85)';
     this.label.userData.setColors(bg, '#4a3b2a');
   }
+  // 칭호 (shared/title.js): 이름표 바로 위에 작은 금빛 표. 빈 글자면 숨긴다. 말풍선은 칭호 위로 올린다
+  setTitle(text) {
+    if (!text && !this.titleLabel) return;
+    if (!this.titleLabel) {
+      this.titleLabel = makeLabel(text, { bg: 'rgba(255, 236, 170, 0.92)', fg: '#7a4a00', size: 0.55 });
+      this.root.add(this.titleLabel);
+    } else this.titleLabel.userData.setText(text);
+    this.titleLabel.visible = !!text;
+    this.titleLift = text ? TITLE_GAP : 0;
+    this.titleLabel.position.y = this.label.position.y + TITLE_GAP;
+  }
   get x() { return this.root.position.x; }
   get z() { return this.root.position.z; }
 
@@ -351,7 +382,7 @@ export class Character {
     this.bubble = new THREE.Sprite(src.material.clone());
     this.bubble.scale.copy(src.scale);
     this.bubble.renderOrder = src.renderOrder;
-    this.bubble.position.y = this.labelY + 0.2 + this.bubble.scale.y / 2;
+    this.bubble.position.y = this.labelY + 0.2 + (this.titleLift ?? 0) + this.bubble.scale.y / 2;
     this.bubbleT = secs;
     this.root.add(this.bubble);
   }
@@ -455,9 +486,35 @@ export class Character {
     }
     lift = Math.max(0, lift) + (this.villager.rig?.umbrella?.visible ? 0.3 : 0); // 우산을 펴면 이름표·말풍선을 덮개 위로
     this.label.position.y = this.labelY + lift;
-    if (this.bubble) this.bubble.position.y = this.labelY + 0.2 + this.bubble.scale.y / 2 + lift;
+    if (this.titleLabel) this.titleLabel.position.y = this.label.position.y + TITLE_GAP;
+    if (this.bubble) this.bubble.position.y = this.labelY + 0.2 + (this.titleLift ?? 0) + this.bubble.scale.y / 2 + lift;
     this.updateCuffs(this.current === 'cuffed');
     this.updateFossilStone(this.current === 'fossilShow' ? this.actSec / ACTIONS.fossilShow.duration : -1);
+    this.updateEatProp(this.current === 'eat' || this.current === 'drink' ? this.actSec / ACTIONS.eat.duration : -1);
+  }
+
+  // 먹기·마시기 동작 중에는 오른손에 먹는 것 그림(eatIcon: main.js 가 정함, 모르면 동작에 맞는 그림)을 든다. 다 먹을 즈음 사라진다
+  updateEatProp(u) {
+    const on = u > 0.05 && u < (this.current === 'drink' ? 0.9 : 0.78);
+    if (!on && !this.eatProp) return;
+    if (!this.eatProp) {
+      this.eatProp = new THREE.Sprite(eatMat('🍑'));
+      this.eatProp.scale.setScalar(0.09 * SCALE);
+      this.root.add(this.eatProp);
+    }
+    this.eatProp.visible = on;
+    if (!on) return;
+    const mat = eatMat(this.eatIcon ?? (this.current === 'drink' ? '🧪' : '🍎'));
+    if (this.eatProp.material !== mat) this.eatProp.material = mat;
+    const rig = this.villager.rig;
+    const drink = this.current === 'drink';
+    rig.handR.localToWorld(vA.set(0, -0.045, 0)); // 주먹 가운데 (손 관절은 손목이라 거기 두면 과일이 주먹 밑에 달린다)
+    const [mx, my, mz] = EAT_MOUTH.at;
+    rig.head.localToWorld(vB.set(mx, my - (drink ? 0.035 : 0), mz)); // 입 (물약은 병 입구가 입술에 닿게 조금 아래)
+    this.root.worldToLocal(vA);
+    this.root.worldToLocal(vB);
+    this.eatProp.position.lerpVectors(vA, vB, eatReach(u, drink)); // 주먹에서 입으로: 냠냠 할 때마다 입에 쏙
+    this.eatProp.position.z += 0.02 * SCALE; // 얼굴·주먹에 묻히지 않게 조금 앞
   }
 
   // 화석 캐기 동작 중에는 두 손 사이(조금 앞)에 화석 돌을 든다. 쪼그려 집는 순간부터 내려놓기 직전까지 (u: 동작 진행도, 아니면 -1)
@@ -647,6 +704,8 @@ export class Character {
     for (const [, , lo] of this.lods ?? []) lo.dispose(); // 가벼운 모양의 index (속성은 원래 모양 것이라 위에서 함께 치워졌다)
     this.label.material.map.dispose();
     this.label.material.dispose();
+    this.titleLabel?.material.map.dispose();
+    this.titleLabel?.material.dispose();
     this.root.removeFromParent();
   }
 }

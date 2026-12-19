@@ -5,7 +5,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { homeGeometry, roomGeometry } from './home.js';
 import { vertexColorToon, addOutline } from './materials.js';
 import { FOSSILS, BUGS, FISH } from '../../shared/world.js';
-import { newHome, stageParts, STAGE_NAMES, putFurn, floorOrigin, floorHome, TREES, FURNITURE, HOUSE_LV_MAX } from '../../shared/house.js';
+import { newHome, stageParts, STAGE_NAMES, putFurn, floorOrigin, floorHome, TREES, FURNITURE, HOUSE_LV_MAX, houseItem } from '../../shared/house.js';
 
 const q = new URLSearchParams(location.search);
 const view = q.get('v') ?? 'house';
@@ -49,13 +49,19 @@ if (view === 'house') {
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
 } else {
-  // 집 안: Lv5 방에 가구를 하나씩 다 놓는다 (나무 가구는 나무를 돌려 가며)
-  const h = house(0, 5);
-  h.lv = HOUSE_LV_MAX;
-  const held = { fossil: FOSSILS[0].id, bug: BUGS[1].id, fish: FISH.at(-3).id };
+  // 집 안: Lv5 방(계단 없는 가장 큰 방)에 가구를 하나씩 다 놓는다. 나무 가구는 나무 둘씩, 가구마다 돌려 가며 (가구 40개 끝 안에 다 들게)
+  const fl = +(q.get('fl') ?? 0);
+  const h = house(0, fl ? HOUSE_LV_MAX : 5);
+  const held = { fossil: FOSSILS[+(q.get('h') ?? 0)].id, bug: BUGS[+(q.get('h') ?? 1)].id, fish: FISH.at(-3 - +(q.get('h') ?? 0)).id };
+  if (view === 'one') { // ?v=one&id=chair_oak&h=넣은 물건 번호: 가구 하나만 방 가운데에 (벽 가구는 뒤 벽에)
+    const id = q.get('id') ?? 'chair_oak', d = houseItem(id).def;
+    const e = putFurn(h, id, 12, d.wall ? 17 : 12, 2, d.holds ? held[d.holds] : null);
+    if (e) console.warn(id, e);
+    FURNITURE.length = 0;
+  }
   let fx = 1, fz = 17, k = 0;
-  for (const d of FURNITURE) {
-    for (const n of (q.get('tree') || !('tree' in d.cost) ? [0] : [0, 1, 2, 3])) {
+  for (const [i, d] of FURNITURE.entries()) {
+    for (const n of (q.get('tree') || !('tree' in d.cost) ? [i] : [i * 2, i * 2 + 1])) {
       const id = 'tree' in d.cost ? `${d.id}_${treeAt(n)}` : d.id;
       if (d.wall) { const e = putFurn(h, id, 2 + k * 2, 17, 2, d.holds ? held[d.holds] : null); k++; if (e) console.warn(id, e); continue; }
       const [w, l] = d.size;
@@ -66,7 +72,6 @@ if (view === 'house') {
     }
   }
   // ?v=room&fl=1 · 2 · 3: 가구 없는 2층 · 왼쪽 방 · 오른쪽 방 (계단·옆방 문 보기)
-  const fl = +(q.get('fl') ?? 0);
   const g = roomGeometry(1, fl ? floorHome(h, fl) : h);
   const [ox, oz] = floorOrigin(1, fl);
   g.translate(-ox, 0, -oz);
@@ -78,6 +83,7 @@ const camera = new THREE.PerspectiveCamera(35, 1, 0.3, 400);
 const controls = new OrbitControls(camera, canvas);
 if (view === 'house') { const i = q.get('i'); if (i != null) { camera.position.set((+i - 1) * 10 - 3, 5, 9); controls.target.set((+i - 1) * 10, 1.4, 0); } else { camera.position.set(-8, 14, 26); controls.target.set(0, 1, 0); } }
 else if (view === 'room') { camera.position.set(0, 13, 12); controls.target.set(0, 0, -0.5); }
+else if (view === 'one') { const wall = houseItem(q.get('id') ?? 'chair_oak').def.wall; camera.position.set(1.6, 1.8, wall ? 0 : 1.2); controls.target.set(0.25, wall ? 1.3 : 0.45, wall ? -4.25 : -1.5); }
 else { const r = +(q.get('r') ?? 0), x = (+(q.get('c') ?? 0) - 1) * 3.6, z = (8.5 - 17 + 4 * r) * 0.5; camera.position.set(x, 2.6, z + 3.2); controls.target.set(x, 0.6, z); } // ?v=furn&r=줄 0~4&c=칸 0~2
 if (q.get('cam')) { const [x, y, z, tx, ty, tz] = q.get('cam').split(',').map(Number); camera.position.set(x, y, z); controls.target.set(tx, ty, tz); } // ?cam=카메라 x,y,z,볼 곳 x,y,z (방 가운데가 0,0,0)
 controls.enableDamping = true;

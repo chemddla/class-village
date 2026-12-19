@@ -113,6 +113,7 @@
         <summary>진행상황 <kbd data-bind="progress">N</kbd></summary>
         <div id="progress-list"><p class="build-age">마을 소식을 가져오고 있어요…</p></div>
       </details>
+      <button id="title-btn" class="hidden" type="button">칭호</button>
       <button id="mail-btn" class="hidden" type="button">우편<b id="mail-badge" class="hidden"></b></button>
       <button id="dex-btn" class="hidden" type="button" data-key="KeyB">도감 <kbd data-bind="dex">B</kbd></button>
       <button id="party-btn" class="hidden grp" type="button">파티 <kbd data-bind="party">P</kbd></button>
@@ -184,6 +185,8 @@
   <div id="daily-panel" class="card hidden"></div>
   <!-- 우편함 (메뉴 → 우편): 레이드 보상 등. 받기를 누르면 옷장·가방으로 -->
   <div id="mail-panel" class="card hidden"></div>
+  <!-- 칭호 (메뉴 → 칭호): 얻은 칭호 하나를 달면 이름 위에 뜨고 효과가 붙는다 (shared/title.js) -->
+  <div id="title-panel" class="card hidden"></div>
   <div id="raid-pop" class="card hidden"></div>
 
   <!-- 장비 (메뉴 → 장비): 무기·방어구 장착 -->

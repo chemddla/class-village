@@ -27,7 +27,7 @@ export function createDonateBox(scene) {
   heart.position.set(0, 0.8, 0.212);
   g.add(heart);
   // 간판: 두 기둥 사이 판에 그림(canvas)을 붙인다 → set() 이 모인 돈을 다시 그린다
-  for (const sx of [-1, 1]) add(paint(new THREE.BoxGeometry(0.06, 1.0, 0.06), DARK), sx * 0.42, 0.95, -0.3);
+  for (const sx of [-1, 1]) add(paint(new THREE.BoxGeometry(0.06, 1.5, 0.06), DARK), sx * 0.42, 0.75, -0.3); // 땅(0)부터 간판 위(1.5)까지
   const cv = document.createElement('canvas');
   cv.width = 256; cv.height = 128;
   const tex = new THREE.CanvasTexture(cv);

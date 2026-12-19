@@ -53,6 +53,7 @@ import { houseSolid, inRooms, mapKey, HOUSE_ITEMS, HALL_OUT, roomAt, SALON_LOT, 
 import { clothList, CLOTH_KEYS, origList } from '../shared/clothes.js';
 import { armorList, wornList } from '../shared/armor.js';
 import { enhOf, enhText } from '../shared/forge.js';
+import { titleOk, grantTitle, TITLES } from '../shared/title.js';
 import { verifyGoogle, FIREBASE_PROJECT } from './google-auth.js';
 
 const PORT = Number(process.env.GAME_PORT || 2567);
@@ -163,6 +164,8 @@ const Player = schema({
   sk: 'string', // 배운 스킬 id 를 쉼표로 ('strike'). 스킬 퀘스트를 깨면 배운다 (server/shop.js). 직업 강타처럼 퀘스트가 없는 직업 스킬은 여기 적지 않고 저절로 (shared/world.js knowsSkill)
   ao: 'string', // 가진 방어구 id 를 쉼표로 (shared/armor.js). 작업대에서 만든다
   aw: 'string', // 입은 방어구 id 를 쉼표로 (머리·몸·신발에 하나씩). 몬스터에게 받는 피해·최대 체력 등에 더한다
+  tt: 'string', // 받은 기간제 칭호와 끝나는 때 'id:초,…' (shared/title.js grantTitle)
+  ti: 'string', // 단 칭호 id (shared/title.js TITLES, 비어 있으면 없음). 머리 위 이름 위에 뜬다
   en: 'string', // 제련소에서 강화한 무기·방어구 'id:수치' 를 쉼표로 (shared/forge.js enhOf)
   bl: 'uint8', // 인벤토리 가방 Lv (0 = 처음 가방). 작업장에서 다음 Lv 가방을 만들면 오르고 가방 칸이 는다 (shared/shop.js bagSlots)
   qk: 'uint8', // 강타 스킬 퀘스트: 퀘스트 레벨 몬스터를 쓰러뜨린 수 (SKILL_QUESTS)
@@ -339,6 +342,8 @@ class VillageRoom extends Room {
     this.setSeatReservationTime(30);
     this.replaced = new Set(); // 같은 학생이 다른 기기로 들어와 밀려난 자리 (기다리지 않고 지운다)
     this.clock.setInterval(() => this.saveAll(), SAVE_EVERY);
+    // 기간제 칭호 기한이 지나면 달고 있던 것을 뗀다 (shared/title.js)
+    this.clock.setInterval(() => { for (const p of this.state.players.values()) if (TITLES[p.ti]?.days && !titleOk(p.ti, { tt: p.tt })) p.ti = ''; }, SAVE_EVERY);
     this.setState(new VillageState());
     if (!this.state.players) this.state.players = new MapSchema();
     this.state.freeLook = FREE_LOOK;
@@ -1014,6 +1019,7 @@ class VillageRoom extends Room {
       client.userData = { ...client.userData, eatAt: now, ...(pot ? { drinkAt: now } : {}) };
       const n = p.bag.get(item) - 1;
       if (n > 0) p.bag.set(item, n); else p.bag.delete(item);
+      this.broadcast('ate', [client.sessionId, item], { except: client }); // 친구 화면: 먹는 동작 손에 든 그림
     });
 
     // 가방 물건 버리기: 물건 id 또는 [물건 id, 개수]. 그만큼을 한 덩이로 내 발 옆 땅에 놓는다 (모양은 한 개일 때와 같고, 주우면 개수만큼 들어온다.
@@ -1370,6 +1376,9 @@ class VillageRoom extends Room {
         client.send('dgMsg', `(시험) ${this.clients.length}명의 도구 내구도를 가득 채웠어요`);
         return;
       }
+      // 기간제 칭호 시험: /title raid [분] (분을 주면 그만큼만, 없으면 칭호의 days)
+      const titleCmd = FREE_LOOK && t.match(/^\/title (\w+)(?: (\d+))?$/);
+      if (titleCmd && TITLES[titleCmd[1]]?.days) { p.tt = grantTitle(p.tt, titleCmd[1], Date.now(), titleCmd[2] ? titleCmd[2] * 60000 : undefined, false); return; }
       if (FREE_LOOK && t === '/dura') { client.send('duraFull'); return; } // 가진 도구·무기 내구도를 모두 새것으로 (화면이 센다)
       if (FREE_LOOK && t === '/equipment') { p.own = ownText(TOOLS); client.send('equipment'); return; } // 무기를 포함한 도구를 하나씩 모두 (화면이 내구도·화살을 새것으로)
       // 바로 전직 (작업대에서 직업 무기를 만든 것과 같게): 그 직업 무기를 주고, 다른 직업 스킬은 뺀다. 스텟은 레벨·직업으로 다시 계산된다
@@ -2016,7 +2025,7 @@ class VillageRoom extends Room {
     const who = p && this.who?.get(sessionId);
     if (!who) return;
     classes.storeSave(this.classCode || '_guest', who.id, {
-      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, tutv: TUT_VER, mq: p.mq, mqv: MQ_VER, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, jq: p.jq, js: p.js, jn: p.jn, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, en: p.en, ar: p.ar === AMMO_OLD ? undefined : p.ar, bo: p.bo === AMMO_OLD ? undefined : p.bo, du: who.du ?? undefined, ks: who.ks === null ? undefined : who.ks ?? 0, qs: who.qs === null ? undefined : who.qs ?? 0, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, ms: who.ms, ml: who.ml,
+      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, tutv: TUT_VER, mq: p.mq, mqv: MQ_VER, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, jq: p.jq, js: p.js, jn: p.jn, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, ti: p.ti, tt: p.tt, en: p.en, ar: p.ar === AMMO_OLD ? undefined : p.ar, bo: p.bo === AMMO_OLD ? undefined : p.bo, du: who.du ?? undefined, ks: who.ks === null ? undefined : who.ks ?? 0, qs: who.qs === null ? undefined : who.qs ?? 0, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, ms: who.ms, ml: who.ml,
     });
   }
   saveAll() {
@@ -2056,6 +2065,8 @@ class VillageRoom extends Room {
     p.ao = armorList(save.ao).join(',');
     p.aw = wornList(save.aw, armorList(p.ao)).join(','); // 가진 것만, 부위마다 하나
     p.en = enhText(enhOf(save.en));
+    p.tt = grantTitle(save.tt, ''); // 아는 기간제 칭호만 (지난 것도 목록에 흐리게 남긴다)
+    p.ti = titleOk(save.ti, { xp: p.xp, job: p.job, j2: p.j2, dex: Object.fromEntries(p.dex), dc: p.dc, tt: p.tt }) ? save.ti : '';
     // 화살·볼트: 예전에는 브라우저에만 저장했다. 저장에 없으면 AMMO_OLD (화면이 그 브라우저에 남은 수를 한 번 옮겨 와 알려 준다)
     p.ar = save.ar === undefined ? AMMO_OLD : n(save.ar, ARROW.test);
     p.bo = save.bo === undefined ? AMMO_OLD : n(save.bo, BOLTS.test);
@@ -2124,6 +2135,8 @@ class VillageRoom extends Room {
     p.bl = 0;
     p.ao = '';
     p.aw = '';
+    p.ti = '';
+    p.tt = '';
     p.en = '';
     p.sb = 0;
     p.ar = 0; // 새 캐릭터는 화살·볼트 없이 (저장이 있으면 loadInto 가 되돌린다)
