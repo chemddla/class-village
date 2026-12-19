@@ -54,6 +54,9 @@ assert.equal(act('homeKit')[0], 'homeDone');
 assert.ok(j.home.kit);
 assert.equal(sync.at(-1)[1][0], j.lot, '모두에게 알림');
 assert.match(act('homeKit')[1], /이미 받았/);
+handlers.tossKit(client); // 가방에서 키트 버리기: 땅에 안 떨어지고 없어진다 → 창구에서 다시 받는다
+assert.ok(!j.home.kit);
+assert.equal(act('homeKit')[0], 'homeDone');
 assert.match(act('homeUp')[1], /텐트/);
 assert.equal(room.homes.get(j.lot).home, j.home, '방의 집 목록과 같은 물건');
 room.homeLeave(j);

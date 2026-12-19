@@ -329,14 +329,30 @@ export function setupShop(room) {
     if (mainTo(p, n)) checkQuest(p);
   });
 
+  // 가방에서 무기·도구·방어구 버리기: ['t', 도구] · ['ar', 방어구]. 땅에 떨어뜨리지 않고 아예 없앤다
+  // (직업 무기를 다른 친구가 주우면 안 되고, 내구도·강화가 딸린 내 것이라서 · 작업대에서 다시 만든다)
+  room.onMessage('tossGear', (client, m) => {
+    const p = room.state.players.get(client.sessionId);
+    if (!p || !Array.isArray(m) || typeof m[1] !== 'string') return;
+    if (m[0] === 't') { breakTool(p, m[1]); return; }
+    const armors = armorList(p.ao);
+    if (m[0] !== 'ar' || !armors.includes(m[1])) return;
+    p.ao = armors.filter((a) => a !== m[1]).join(',');
+    p.aw = wornList(p.aw, armorList(p.ao)).join(',');
+    const en = enhOf(p.en);
+    if (en[m[1]]) { delete en[m[1]]; p.en = enhText(en); }
+  });
+
   // 도구가 다 닳아 부서짐 (내구도는 화면이 센다): 가진 도구에서 뺀다 → 상점에서 다시 산다
   room.onMessage('toolBroke', (client, tool) => {
     const p = room.state.players.get(client.sessionId);
-    if (!p || typeof tool !== 'string') return;
+    if (p && typeof tool === 'string') breakTool(p, tool);
+  });
+  function breakTool(p, tool) {
     const own = ownList(p.own);
     if (own.includes(tool)) p.own = ownText(own.filter((t) => t !== tool));
     if (upList(p.up).includes(tool)) p.up = upList(p.up).filter((t) => t !== tool).join(','); // 돌 도구도 부서지면 다시 나무부터
     const en = enhOf(p.en);
     if (en[tool]) { delete en[tool]; p.en = enhText(en); } // 부서진 무기의 강화도 사라진다
-  });
+  }
 }

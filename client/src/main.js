@@ -5584,64 +5584,78 @@ addEventListener('keydown', (e) => {
     else if (onRaid && !anyOpen && !(e.target instanceof HTMLInputElement)) toggleRaidMenu(); // 레이드: 언제든 나가기 메뉴
   }
 });
-// 가방 칸을 게임 화면(땅)으로 끌어다 놓으면 하나를 발 옆에 버린다. 다른 친구도 주울 수 있고 3분 뒤 사라진다 (도구·화살은 못 버림)
+// 가방 칸을 게임 화면(땅)으로 끌어다 놓으면 하나를 발 옆에 버린다. 다른 친구도 주울 수 있고 3분 뒤 사라진다
+// 직업 무기·도구·방어구·텐트 키트·화살·볼트는 땅에 안 떨어지고 아예 없어진다 (tossWhat gone): 묻고 나서 버린다
 canvas.addEventListener('dragover', (e) => e.preventDefault());
 canvas.addEventListener('drop', (e) => {
   e.preventDefault();
   const key = e.dataTransfer.getData('text/plain');
   const slot = /^use:(\d)$/.exec(key); // 소모품 칸을 땅으로 끌어내면 그 칸을 비우고 가방으로 돌려놓는다 (버리지 않는다)
   if (slot) { setUseSlot(+slot[1], null); return; }
-  const m = /^(?:f|flower|seed|dug|fossil|fish|stone|craft|wood|loot|bug|home):(.+)$/.exec(key);
-  if (!m || !(bag.get(m[1]) > 0)) return;
-  room?.send('toss', m[1]);
-  toast(`${eul(tossName(m[1]))} 땅에 버렸어요`);
+  const w = tossWhat(key);
+  if (!w) return;
+  if (w.gone) { openToss(key, { left: e.clientX, bottom: e.clientY }); return; }
+  w.toss(1);
+  toast(`${eul(w.name)} 땅에 버렸어요`);
 });
-const TOSSABLE = /^(?:f|flower|seed|dug|fossil|fish|stone|craft|wood|loot|bug|home):(.+)$/; // 버릴 수 있는 가방 칸 (도구·화살·몬스터는 못 버림)
+const TOSSABLE = /^(?:f|flower|seed|dug|fossil|fish|stone|craft|wood|loot|bug|home|pot|mush|net|pet):(.+)$/; // 땅에 떨어뜨리는 가방 칸 (가방 물건)
 const tossName = (id) => (id.includes('@') ? plantLabel(id) : CRAFT_BY_ID[id]?.name ?? itemName(id));
+// 가방 칸 하나를 버리면 어떻게 되나: { name, have, gone: 땅에 안 떨어지고 없어짐, count: 개수를 묻는다, toss(n) } | null
+function tossWhat(key) {
+  const m = TOSSABLE.exec(key);
+  if (m) return bag.get(m[1]) > 0 && { name: tossName(m[1]), have: bag.get(m[1]), count: false, toss: (n) => room?.send('toss', n > 1 ? [m[1], n] : m[1]) };
+  const [k, id] = key.split(/:(.+)/);
+  if (k === 't' && invItems.includes(+id)) return { name: toolLabel(TOOLS[+id]), have: 1, gone: true, toss: () => room?.send('tossGear', ['t', TOOLS[+id]]) };
+  if (k === 'ar' && myArmors.includes(id)) return { name: ARMOR_BY_ID[id].name, have: 1, gone: true, toss: () => room?.send('tossGear', ['ar', id]) };
+  if (k === 'kit' && homeList.get(myLot)?.home?.kit) return { name: homeList.get(myLot).home.lv ? '집 키트' : '텐트 키트', have: 1, gone: true, toss: () => room?.send('tossKit') };
+  if (k === 'arrow' && local.arrows > 0) return { name: '화살', have: local.arrows, gone: true, count: true, toss: (n) => setArrows(local.arrows - n) };
+  if (k === 'bolt' && local.bolts > 0) return { name: '석궁 볼트', have: local.bolts, gone: true, count: true, toss: (n) => setBolts(local.bolts - n) };
+  return null;
+}
 // Shift 를 누른 채 가방 물건을 누르면 몇 개 버릴지 적는 칸이 뜬다. 버린 만큼이 한 덩이로 발 옆에 떨어지고 (모양은 한 개일 때와 같다),
 // 주우면 그 개수만큼 가방에 들어온다 (서버 'toss' [물건, 개수] · 'grab'). 버린 것을 주우면 경험치는 없다
+// 아예 없어지는 것은 한 번 더 묻는다 (개수 칸은 화살·볼트만)
 const tossBox = document.createElement('form');
 tossBox.id = 'toss-box';
 tossBox.className = 'card hidden';
 tossBox.innerHTML = '<p></p><div><input type="number" min="1" step="1" inputmode="numeric" aria-label="버릴 개수"><button type="submit">버리기</button><button type="button">그만</button></div>';
 document.body.appendChild(tossBox);
 const tossInput = tossBox.querySelector('input');
-let tossItem = null;
-const closeToss = () => { tossItem = null; tossBox.classList.add('hidden'); };
-function openToss(item, at) {
-  const have = bag.get(item) ?? 0;
-  if (have <= 0) return;
-  tossItem = item;
-  tossBox.querySelector('p').textContent = `${tossName(item)} 몇 개 버릴까요? (가진 것 ${have}개)`;
-  tossInput.max = String(have);
-  tossInput.value = String(have);
+let tossKey = null;
+const closeToss = () => { tossKey = null; tossBox.classList.add('hidden'); };
+function openToss(key, r) {
+  const w = tossWhat(key);
+  if (!w) return;
+  tossKey = key;
+  const ask = w.gone ? `${eul(w.name)} 버리면 땅에 떨어지지 않고 아예 없어져요.` : '';
+  const many = !w.gone || w.count;
+  tossBox.querySelector('p').textContent = many ? `${ask} ${w.name} 몇 개 버릴까요? (가진 것 ${w.have}개)`.trim() : `${ask} 버릴까요?`;
+  tossInput.hidden = !many;
+  tossInput.max = String(w.have);
+  tossInput.value = String(w.have);
   tossBox.classList.remove('hidden');
-  const r = at.getBoundingClientRect();
   tossBox.style.left = `${Math.max(8, Math.min(innerWidth - tossBox.offsetWidth - 8, r.left))}px`;
   tossBox.style.top = `${Math.max(8, Math.min(innerHeight - tossBox.offsetHeight - 8, r.bottom + 6))}px`;
-  tossInput.focus();
-  tossInput.select();
+  if (many) { tossInput.focus(); tossInput.select(); } else tossBox.querySelector('button[type="submit"]').focus();
 }
 tossBox.addEventListener('submit', (e) => {
   e.preventDefault();
-  const item = tossItem;
-  const have = item ? bag.get(item) ?? 0 : 0;
-  const n = Math.min(have, Math.floor(Number(tossInput.value)));
+  const w = tossKey && tossWhat(tossKey);
+  const n = w && (tossInput.hidden ? 1 : Math.min(w.have, Math.floor(Number(tossInput.value))));
   closeToss();
-  if (!item || !(n > 0)) return;
-  room?.send('toss', [item, n]);
-  toast(`${eul(tossName(item))} ${n}개 땅에 버렸어요`);
+  if (!w || !(n > 0)) return;
+  w.toss(n);
+  toast(w.gone ? `${eul(w.name)}${w.count ? ` ${n}개` : ''} 버렸어요` : `${eul(w.name)} ${n}개 땅에 버렸어요`);
 });
 tossBox.querySelector('button[type="button"]').addEventListener('click', closeToss);
-tossInput.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeToss(); });
+tossBox.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeToss(); });
 ui.inv.addEventListener('click', (e) => {
   if (!e.shiftKey) return;
   const c = e.target.closest('.inv-grid [data-key]');
-  const m = c && TOSSABLE.exec(c.dataset.key);
-  if (!m || !(bag.get(m[1]) > 0)) return;
+  if (!c || !tossWhat(c.dataset.key)) return;
   e.preventDefault();
   e.stopPropagation(); // 그 칸을 그냥 누른 것(먹기·들기 등)은 하지 않는다
-  openToss(m[1], c);
+  openToss(c.dataset.key, c.getBoundingClientRect());
 }, { capture: true });
 // 펼치는 칸(우리반 진행상황·조작키)의 ✕: 접는다
 for (const b of document.querySelectorAll('details > .win-x')) b.addEventListener('click', () => { b.parentNode.open = false; });

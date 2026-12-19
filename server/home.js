@@ -362,6 +362,13 @@ export function setupHome(room) {
     h.kit = true;
     return '텐트 키트를 받았어요! 주택 마을 집 짓는 구역에서 X로 텐트를 쳐요';
   }));
+  // 가방에서 텐트 키트(이사로 접은 집 키트) 버리기: 땅에 안 떨어지고 없어진다. 창구 1에서 다시 받는다 (접은 집은 단계·가구 그대로 돌아온다)
+  room.onMessage('tossKit', (client) => {
+    const w = room.who?.get(client.sessionId);
+    if (!w?.lot || !w.home.kit || w.home.at) return;
+    w.home.kit = false;
+    room.broadcast('homeSync', [w.lot, room.homes.get(w.lot).name, w.home]);
+  });
   room.onMessage('homeUp', (client) => desk(client, (h, p, no, w) => {
     const why = cannotUpHouse(h);
     if (why) return no(why);
