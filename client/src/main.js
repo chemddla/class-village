@@ -13,7 +13,7 @@ import { createBuildSites, renderBuildPanel, renderProgress, nearSite } from './
 import { createWorkbench, createBuildBoard, renderShopPanel, renderMakePanel, renderPharmPanel, renderForgePanel, createTutorial, tutAdvance, tutGo, TUT, MAIN, MAIN_FLAT, mainAdvance, mainGo, mainLock, fmtC } from './shop.js';
 import { renderFurnPanel, houseIcon, createHomes, renderHomePanel, renderHallPanel, createRoomView, renderDecoPanel } from './home.js';
 import { DAILY, dailyBonus, dailyNext } from '../../shared/daily.js';
-import { HOUSE_ITEMS, TREES, nearAt, roomFloor, passages, FLOOR_NAMES, spotAhead, spotWhy, homeDeskNear, HOME_DESK, houseSolid, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestOpen, SALON_LOT, SALON_ROOM, SALON_SHELF, SALON_CHAIRS, SALON_CHAIR_R, salonChairNear, CLOTHES_LOT, CLOTHES_ROOM, ACC_SHOP, SMITHY_LOT, SMITHY_BENCH, HALL_LOT, HALL_COUNTER, SHOP_LOT, SHOP_IN_COUNTER, HALL_SEATS, HALL_SIT, hallSeatNear, hallSeatOut, VISITS, visitOf, BUILD_BOARDS, boardNear, inFitting, FITTING, FIT_AT, FIT_DOOR, displayNear, nearFurn, accShopNear } from '../../shared/house.js';
+import { HOUSE_ITEMS, TREES, nearAt, roomFloor, passages, FLOOR_NAMES, stairY, spotAhead, spotWhy, homeDeskNear, HOME_DESK, houseSolid, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestOpen, SALON_LOT, SALON_ROOM, SALON_SHELF, SALON_CHAIRS, SALON_CHAIR_R, salonChairNear, CLOTHES_LOT, CLOTHES_ROOM, ACC_SHOP, SMITHY_LOT, SMITHY_BENCH, HALL_LOT, HALL_COUNTER, SHOP_LOT, SHOP_IN_COUNTER, HALL_SEATS, HALL_SIT, hallSeatNear, hallSeatOut, VISITS, visitOf, BUILD_BOARDS, boardNear, inFitting, FITTING, FIT_AT, FIT_DOOR, displayNear, nearFurn, accShopNear } from '../../shared/house.js';
 import { CLOTH_BY_ID, clothesDay, clothesStock, clothList, wearLook, origList } from '../../shared/clothes.js';
 import { createSmithyView } from './smithy.js';
 import { createHallView } from './hall.js';
@@ -315,6 +315,8 @@ function trapSnap(mon, tr) {
   showDamage(h.dmg, k, h.x, tr.g.position.y + h.y + 0.5, h.z, em);
   return true;
 }
+// 집 안 1층 계단 위: 한 단씩 높아진다 (shared/house.js stairY)
+const homeStairY = (x, z) => { const lot = roomAt(x, z); const e = lot >= 1 && lot <= 30 && homeList.get(lot); return e ? stairY(lot, e.home, x, z) : 0; };
 Character.ground = (x, z, char) => race.ground(x, z, char) || climbY(char, inArena(x, z) ? climbHeight(x, z) : bridgeY(x, z));
 // 다리 발판 윗면 높이 (m): 다리 위를 걸으면 발이 판자 위에 오게 (아니면 0). 모양은 village.js buildBridge · build.js bridge · dungeon-decor.js 돌다리
 const BRIDGE_END = RIVER_HALF_WIDTH + 1.1; // 다리 길이의 반 (강 가운데에서)
@@ -325,7 +327,7 @@ function bridgeY(x, z) {
     const { t, off } = creekAt(x - DG_SLOTS[k], z - DG.z);
     return Math.abs(t - B.t) < B.half - 0.2 && Math.abs(off) < creekHalf(B.t) + 0.75 ? 0.14 : 0;
   }
-  if (inRoom) return 0.1; // 집·미용실·옷가게 안: 마루(두께 0.1) 윗면에 선다 (0 이면 발이 마루에 묻혀 안 보인다)
+  if (inRoom) return 0.1 + homeStairY(x, z); // 집·미용실·옷가게 안: 마루(두께 0.1) 윗면에 선다 (0 이면 발이 마루에 묻혀 안 보인다) · 집 1층 계단 위면 그 단 높이만큼 더
   if (onField || onRace) return 0;
   if (Math.abs(x - BRIDGE.x) < BRIDGE.halfWidth && Math.abs(z - riverCenterZ(BRIDGE.x)) < BRIDGE_END) return 0.17; // 가운데 다리 판자
   if (!villageBuild) return 0;
@@ -3572,7 +3574,7 @@ function doorNear(x, z) {
   for (const [id, v] of Object.entries(VISITS)) if (villageBuild && buildLevel(villageBuild, id) >= 1 && close(v.out, v.reach ?? 2.4)) return { visit: id }; // 가게 문 앞
   if (r) {
     const e = homeList.get(r);
-    const go = e && passages(r, e.home, roomFloor(x, z)).find((q) => close(q.at, 0.9));
+    const go = e && passages(r, e.home, roomFloor(x, z)).find((q) => close(q.at, q.reach));
     if (go) return { stairs: go.to, go }; // 계단 앞: 오르내리기 · 옆방 문 앞: 그 방으로
     return e && doors(r, e.home).some((d) => close(d.in, 0.9)) ? { out: r } : null; // 집 안은 좁아서 문 가까이만
   }
@@ -7394,6 +7396,7 @@ function attach(r) {
     } else if (roomAt(nx, nz) && roomFloor(nx, nz) !== roomFloor(me.x, me.z)) { // 같은 집 안 계단·방 문: 그 방으로 화면을 바로 바꾼다 (카메라가 빈 곳을 미끄러져 가지 않게)
       const fl = roomFloor(nx, nz);
       me.setPose(nx, nz, me.targetRot);
+      me.climbY = null; // 계단 꼭대기 높이에서 2층 마루로 바로 (스르르 가라앉지 않게) · 내려오면 그 계단 단 높이로 바로
       camTarget.set(nx, 0, nz);
       showRoom(roomAt(nx, nz), fl);
       toast(fl === 1 ? '🪜 2층에 올라왔어요' : roomFloor(me.x, me.z) === 1 ? '🪜 1층으로 내려왔어요' : `🚪 ${FLOOR_NAMES[fl] === '1층' ? '거실' : FLOOR_NAMES[fl]}에 왔어요`);
@@ -7804,7 +7807,7 @@ function updateMe(dt) {
     // 집 안 계단·방 문: 그 앞에서 그쪽(계단 · 문이 난 벽)으로 방향키를 밀면 건너간다 (X 와 같음, server/home.js homeStairs)
     // 건너간 뒤에는 방향키를 한 번 떼야 다시 건너간다 (계단은 오를 때·내릴 때 미는 쪽이 같아서 왔다 갔다 하지 않게)
     const goHome = !airborne && inRoom && homeList.get(inRoom)?.home;
-    const pushGo = goHome && passages(inRoom, goHome, inFloor).find((q) => Math.hypot(q.at[0] - me.x, q.at[1] - me.z) < 0.9 && (q.dir[0] * wx + q.dir[1] * wz) / wl > 0.6);
+    const pushGo = goHome && passages(inRoom, goHome, inFloor).find((q) => Math.hypot(q.at[0] - me.x, q.at[1] - me.z) < q.reach && (q.dir[0] * wx + q.dir[1] * wz) / wl > 0.6);
     local.goPush = pushGo ? (local.goPush ?? 0) + dt : 0;
     if (!pushGo) local.goArmed = true;
     if (pushGo && local.goArmed !== false && local.goPush > 0.2) { local.goArmed = false; local.goPush = 0; room?.send('homeStairs'); }

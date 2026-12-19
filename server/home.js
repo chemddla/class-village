@@ -153,7 +153,7 @@ export function setupHome(room) {
       const [qx, qz] = [fromCm(q.x), fromCm(q.z)];
       if (!d || roomAt(qx, qz) !== w.lot || !roomBlocked(w.lot, w.home, qx, qz, 0.2)) continue;
       const c = room.clients?.find((k) => k.sessionId === sid);
-      if (c) warp(c, q, roomFloor(qx, qz) ? passages(w.lot, w.home, roomFloor(qx, qz))[0].at : d.in); // 1층 아닌 방은 그 방 계단·문 앞
+      if (c) warp(c, q, roomFloor(qx, qz) ? passages(w.lot, w.home, roomFloor(qx, qz))[0].land : d.in); // 1층 아닌 방은 그 방 계단·문 앞
     }
   };
   const floorOf = (h, p) => floorHome(h, roomFloor(fromCm(p.x), fromCm(p.z))); // 서 있는 층의 가구
@@ -178,7 +178,7 @@ export function setupHome(room) {
     const go = passages(lot, e.home, fl).find((q) => near(p, q.at));
     if (!go) { client.send('homeNo', '계단이나 방 문 앞에서 X 를 눌러요'); return; }
     const back = passages(lot, e.home, go.to).find((q) => q.to === fl);
-    if (back) warp(client, p, back.at);
+    if (back) warp(client, p, back.land); // 건너편 방의 그 길로 오는 자리 (계단은 층계참·계단 위쪽)
   });
 
   // ── 집 안 드나들기 ──

@@ -381,6 +381,20 @@ export const roomSize = (h) => FLOOR_SIZE[h.floor ?? 0][h.lv ?? 1] ?? (h.floor ?
 export const hasFloor = (h, fl) => !fl || roomSize({ lv: h.lv, floor: fl })[0] > 0;
 const originOf = (lot, h) => floorOrigin(lot, h.floor ?? 0);
 // 계단 (2층집부터, 1층·2층만): 뒤 왼쪽 구석 가구 칸 2 × 4 (막힘) · 그 앞 한 줄이 오르내리는 자리 (가구를 못 놓는다)
+// 계단은 걸어 오른다 (2026-12-19): 1층 계단 칸은 밟을 수 있고 (오른쪽 난간은 막힘) 한 단 오를 때마다 높아진다 (stairY)
+// 맨 위(뒤 벽 앞)에서 그대로 위로 밀면 2층 계단 옆 자리로 · 2층은 계단 구멍 뒤 1m 가 마루 높이 층계참 (밟을 수 있음), 앞 1m 는 뚫린 구멍 (막힘)
+//   층계참에서 왼쪽(구멍 쪽)으로 밀면 1층 계단 위쪽으로 내려간다
+export const STAIR_RISE = 2.4; // 계단 높이 = 방 벽 높이 (client/src/home.js ROOM_H)
+const stairBox = (lot, h) => { const [ox, oz] = originOf(lot, h); const [W, D] = roomSize(h).map((n) => n * FC); return { left: ox - W / 2, back: oz - D / 2 }; };
+// 1층 계단 위에 선 발 높이 (m) · 계단 밖은 0. 계단은 앞(back + 2)이 첫 단, 뒤 벽 쪽이 열 번째 단
+export function stairY(lot, home, x, z) {
+  if ((home.lv ?? 0) < UP_LV || roomFloorAt(lot, x, z) !== 0) return 0;
+  const { left, back } = stairBox(lot, home);
+  if (x < left || x > left + 1 || z < back || z > back + 2) return 0;
+  return Math.min(10, Math.floor((back + 2 - z) / 0.16) + 1) * (STAIR_RISE / 10); // 뒤 벽 0.4m 앞이 몸이 닿는 끝이라 그 1.6m 에 열 단을 나눈다 (맨 위에서 2.4m)
+}
+// 계단 칸 가운데 막힌 것: 1층은 없음 (밟고 오름) · 2층은 앞 두 줄 (뚫린 구멍)
+const stairSolid = (h) => { if ((h.lv ?? 0) < UP_LV || (h.floor ?? 0) !== 1) return []; const D = roomSize(h)[1]; return [[0, D - 4], [1, D - 4], [0, D - 3], [1, D - 3]]; };
 export const stairCells = (h) => { if ((h.lv ?? 0) < UP_LV || (h.floor ?? 0) > 1) return []; const D = roomSize(h)[1]; const out = []; for (let z = D - 4; z < D; z++) out.push([0, z], [1, z]); return out; };
 // 오가는 길: 방 v 의 [{ to: 가는 방, cells: 비워 둘 자리, wall: 문이 난 벽 칸, at: 서서 X 를 누르는 자리 칸 [fx, fz], kind: 'stairs' | 'door',
 //   side: 문이 난 벽 (0 앞 · 1 왼쪽 · 2 뒤 · 3 오른쪽), dir: 그쪽으로 방향키를 밀면 건너간다 (세상 x, z) }]
@@ -390,7 +404,10 @@ export function passageCells(v) {
   const [W, D] = roomSize(v);
   const out = [];
   const m = D / 2;
-  if (fl <= 1 && (v.lv ?? 0) >= UP_LV) out.push({ to: 1 - fl, kind: 'stairs', cells: [[0, D - 5], [1, D - 5]], wall: [], at: [0.5, D - 5], dir: [0, -1] }); // 계단 쪽(뒤)으로 밀면 오르내린다
+  // 계단: at = 건너가는 자리 (1층은 계단 맨 위 · 2층은 층계참 구멍 쪽), land = 건너편에서 이리로 올 때 서는 자리 (1층은 계단 위쪽 몇 단 아래 · 2층은 층계참 오른쪽)
+  // cells: 비워 둘 자리 (1층은 계단 아래 앞 한 줄 · 2층은 층계참 오른쪽 2 × 2)
+  if (fl === 0 && (v.lv ?? 0) >= UP_LV) out.push({ to: 1, kind: 'stairs', cells: [[0, D - 5], [1, D - 5]], wall: [], at: [0.5, D - 1.6], land: [0.5, D - 2.7], dir: [0, -1] });
+  if (fl === 1 && (v.lv ?? 0) >= UP_LV) out.push({ to: 0, kind: 'stairs', cells: [[2, D - 1], [2, D - 2], [3, D - 1], [3, D - 2]], wall: [], at: [0.5, D - 1.6], land: [2.5, D - 1.6], dir: [-1, 0] });
   // 벽 문 (폭 1m, 벽 가운데): 벽에 붙은 두 줄을 비워 두고, 벽에서 50cm 안쪽에 서서 X (또는 벽 쪽으로 방향키)
   const door = (to, side) => {
     if (side === 1 || side === 3) {
@@ -414,7 +431,8 @@ export const passageDoorCells = (v) => passageCells(v).flatMap((p) => p.wall); /
 const keepCells = (v) => [...stairCells(v), ...passageCells(v).flatMap((p) => p.cells)];
 // 그 방에서 오가는 길 (세상 좌표): [{ to, kind, at: [x, z], name: 'X 뒤 글자' }]
 const GO_NAME = (from, to) => (to === 1 ? '2층으로' : from === 1 ? '1층으로' : to === 2 ? '왼쪽 방으로' : to === 3 ? '오른쪽 방으로' : to === 4 ? '안방으로' : '거실로');
-export const passages = (lot, h, fl) => { const v = floorHome(h, fl); return passageCells(v).map((p) => ({ to: p.to, kind: p.kind, side: p.side, dir: p.dir, at: furnWorld(lot, v, ...p.at), name: GO_NAME(fl, p.to) })); };
+// reach: at 에서 이만큼 안이면 X · 방향키로 건너간다 (계단은 맨 위에 다 올라와서만)
+export const passages = (lot, h, fl) => { const v = floorHome(h, fl); return passageCells(v).map((p) => ({ to: p.to, kind: p.kind, side: p.side, dir: p.dir, at: furnWorld(lot, v, ...p.at), land: furnWorld(lot, v, ...(p.land ?? p.at)), reach: p.kind === 'stairs' ? 0.45 : 0.9, name: GO_NAME(fl, p.to) })); };
 // 그 방 계단 앞 자리 (세상 좌표) · 없으면 null
 export const stairsAt = (lot, h, fl) => passages(lot, h, fl).find((p) => p.kind === 'stairs')?.at ?? null;
 // 가구 칸 (0,0) = 앞(문 쪽) 왼쪽. 가구 칸 → 세상 좌표 (칸 가운데)
@@ -437,7 +455,11 @@ export function roomBlocked(lot, home, x, z, r = 0.3) {
   const [ox, oz] = originOf(lot, h);
   const [W, D] = roomSize(h);
   if (Math.abs(x - ox) > (W / 2) * FC - r - 0.1 || Math.abs(z - oz) > (D / 2) * FC - r - 0.1) return true;
-  const stairs = stairCells(h);
+  const stairs = stairSolid(h);
+  if (fl === 0 && stairCells(h).length) { // 1층 계단 오른쪽 난간: 옆에서 계단으로 넘어 들어가지 못한다 (앞 아래에서만 오른다)
+    const { left, back } = stairBox(lot, h);
+    if (Math.abs(x - (left + 1)) < 0.2 && z > back && z < back + 1.9) return true;
+  }
   if (!h.furn.length && !stairs.length) return false;
   const solid = new Set([...h.furn.filter(([id]) => !furnDef(id).wall && !furnDef(id).flat).flatMap(furnCells), ...stairs].map(String));
   const cell = (px, pz) => `${Math.floor((px - ox) / FC + W / 2)},${Math.floor(D / 2 - (pz - oz) / FC)}`;

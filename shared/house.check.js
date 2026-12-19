@@ -294,3 +294,35 @@ console.log('house: 모두 통과');
   assert.equal(cleanHome(JSON.parse(JSON.stringify(h))).furn5.length, 1, '안방 가구가 저장에서 살아남음');
   console.log('house: 안방 통과');
 }
+
+// 계단 걸어 오르기 (2026-12-19): 1층 계단은 앞에서 밟고 오르며 높아진다 · 옆 난간으로는 못 들어감 · 맨 위에서 2층으로
+{
+  const { stairY, passages, floorOrigin, roomSize: rs } = await import('./house.js');
+  const h = { ...newHome(), lv: 7 };
+  const [ox, oz] = floorOrigin(2, 0);
+  const [W, D] = rs(h).map((n) => n * FC);
+  const [left, back] = [ox - W / 2, oz - D / 2];
+  const x = left + 0.5;
+  assert.equal(stairY(2, h, x, back + 2.2), 0, '계단 앞 바닥');
+  assert.ok(Math.abs(stairY(2, h, x, back + 1.95) - 0.24) < 1e-9, '첫 단');
+  assert.equal(stairY(2, h, x, back + 0.41), 2.4, '맨 위 (몸이 닿는 끝)');
+  let prev = 0;
+  for (let z = back + 1.99; z > back + 0.4; z -= 0.05) { const y = stairY(2, h, x, z); assert.ok(y >= prev, '뒤로 갈수록 높다'); prev = y; }
+  for (let z = back + 1.95; z > back + 0.4; z -= 0.1) assert.ok(!roomBlocked(2, h, x, z), `계단 위 ${(z - back).toFixed(2)} 걸을 수 있음`);
+  assert.ok(roomBlocked(2, h, left + 1, back + 1), '오른쪽 난간은 막힘');
+  assert.ok(!roomBlocked(2, h, left + 1.3, back + 1), '난간 옆 바닥은 걸을 수 있음');
+  const goUp = passages(2, h, 0)[0];
+  assert.ok(Math.hypot(goUp.at[0] - x, goUp.at[1] - (back + 0.41)) < goUp.reach, '맨 위에 서면 2층으로 갈 수 있다');
+  assert.ok(Math.hypot(goUp.at[0] - x, goUp.at[1] - (back + 1.2)) > goUp.reach, '중간에서는 아직');
+  assert.ok(Math.hypot(goUp.land[0] - goUp.at[0], goUp.land[1] - goUp.at[1]) > goUp.reach, '내려와 선 자리에서 바로 다시 올라가지 않음');
+  // 2층: 층계참(뒤 1m)은 걸을 수 있고, 앞 1m 구멍은 막힘. 층계참 구멍 쪽에서 1층으로
+  const [ux, uz] = floorOrigin(2, 1);
+  const [UW, UD] = rs({ lv: 7, floor: 1 }).map((n) => n * FC);
+  const [ul, ub] = [ux - UW / 2, uz - UD / 2];
+  assert.ok(!roomBlocked(2, h, ul + 0.5, ub + 0.6), '층계참');
+  assert.ok(roomBlocked(2, h, ul + 0.5, ub + 1.5), '구멍');
+  const down = passages(2, h, 1)[0];
+  assert.ok(!roomBlocked(2, h, ...down.land) && !roomBlocked(2, h, ...down.at));
+  assert.ok(Math.hypot(down.land[0] - down.at[0], down.land[1] - down.at[1]) > down.reach, '올라와 선 자리에서 바로 내려가지 않음');
+  console.log('house: 계단 걸어 오르기 통과');
+}

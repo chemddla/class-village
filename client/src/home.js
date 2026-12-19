@@ -794,7 +794,7 @@ export function roomGeometry(lot, h) {
   const shades = [fw.inner, dark(fw.inner, 0.93), mix(fw.inner, fw.bark, 0.12)];
   for (let k = 0; k < D / 0.5; k++) {
     const z = oz - D / 2 + 0.25 + k * 0.5;
-    for (let x = well && k < 4 ? -W / 2 + 1 : -W / 2, first = true; x < W / 2 - 0.01; first = false) { // 계단 구멍 줄은 왼쪽 1m 를 비운다
+    for (let x = well && k >= 2 && k < 4 ? -W / 2 + 1 : -W / 2, first = true; x < W / 2 - 0.01; first = false) { // 계단 구멍 줄(앞 1m)은 왼쪽 1m 를 비운다 (뒤 1m 는 층계참 마루)
       const len = Math.min(W / 2 - x, first ? 0.3 + rand() * 1.1 : 1.2 + rand() * 0.9);
       const c = shades[Math.floor(rand() * shades.length)];
       parts.push(box(len - 0.016, 0.1, 0.48, ox + x + len / 2, 0.05, z, c));
@@ -885,15 +885,18 @@ export function roomGeometry(lot, h) {
       parts.push(box(0.13, 1.15, 0.13, sx + 0.44, 0.1 + 0.575, front + 0.03, post), sphere(0.08, sx + 0.44, 0.1 + 1.2, front + 0.03, dark(ww.bark, 0.6))); // 아래 기둥
       parts.push(box(1.1, 0.03, 0.55, sx, 0.115, front + 0.35, 0x8a5a3a), box(1.0, 0.035, 0.08, sx, 0.117, front + 0.35, 0xc9a06a)); // 계단 앞 깔개
     } else {
-      for (let j = 0; j < n; j++) step(back + (j + 0.5) * run, 0.1 - j * rise, -2.3); // 뒤 벽 쪽 맨 위 단부터 앞으로 내려간다
+      // 뒤 1m 는 층계참 (마루가 깔림, 여기로 걸어 들어가면 내려간다) · 앞 1m 는 뚫린 구멍: 계단이 앞으로 갈수록 깊어진다 (1층 계단의 아래쪽 단들)
+      const mid = back + 1;
+      for (let j = 5; j < n; j++) step(back + (j + 0.5) * run, 0.1 - j * rise, -2.3);
       const wellC = dark(fw.inner, 0.5);
-      parts.push(box(0.04, 2.4, 2, sx + 0.5, -1.1, back + 1, wellC), box(1, 2.4, 0.04, sx, -1.1, front, wellC), box(0.04, 2.4, 2, sx - 0.5, -1.1, back + 1, wellC), box(1, 0.02, 2, sx, -2.3, back + 1, 0x1e1a17)); // 구멍 안벽 · 바닥
+      parts.push(box(0.04, 2.4, 1, sx + 0.5, -1.1, mid + 0.5, wellC), box(1, 2.4, 0.04, sx, -1.1, front, wellC), box(0.04, 2.4, 1, sx - 0.5, -1.1, mid + 0.5, wellC), box(1, 2.4, 0.04, sx, -1.1, mid, wellC), box(1, 0.02, 1, sx, -2.3, mid + 0.5, 0x1e1a17)); // 구멍 안벽 · 바닥
       const edge = mix(tread, 0xfff2dc, 0.2);
-      parts.push(box(0.08, 0.12, 2.04, sx + 0.52, 0.06, back + 1, edge), box(1.08, 0.12, 0.08, sx, 0.06, front + 0.02, edge)); // 구멍 테두리 판
-      for (let t = 0.2; t < 1.99; t += 0.2) parts.push(cyl(0.02, 0.82, sx + 0.5, 0.52, back + t, post, 'y', 6)); // 오른쪽 난간 살
+      parts.push(box(0.08, 0.12, 1.04, sx + 0.52, 0.06, mid + 0.5, edge), box(1.08, 0.12, 0.08, sx, 0.06, front + 0.02, edge), box(1.0, 0.03, 0.08, sx, 0.115, mid + 0.02, mix(edge, 0x000000, 0.15))); // 구멍 테두리 판 · 층계참 끝 디딤판 코
+      parts.push(box(0.5, 0.012, 0.96, sx, 0.112, back + 0.5, runner)); // 층계참 깔개 (계단 깔개가 이어진다)
+      for (let t = 0.2; t < 0.99; t += 0.2) parts.push(cyl(0.02, 0.82, sx + 0.5, 0.52, mid + t, post, 'y', 6)); // 오른쪽 난간 살 (층계참 옆은 열려 있다)
       for (let t = 0.1; t < 0.95; t += 0.2) parts.push(cyl(0.02, 0.82, sx - 0.5 + t, 0.52, front, post, 'y', 6)); // 앞 난간 살
-      parts.push(box(0.07, 0.06, 2.1, sx + 0.5, 0.95, back + 1, dark(ww.bark, 0.65)), box(1.07, 0.06, 0.07, sx, 0.95, front, dark(ww.bark, 0.65)));
-      for (const [px, pz] of [[sx + 0.5, front], [sx + 0.5, back + 0.06]]) parts.push(box(0.12, 1.05, 0.12, px, 0.1 + 0.5, pz, post), sphere(0.075, px, 0.1 + 1.08, pz, dark(ww.bark, 0.6)));
+      parts.push(box(0.07, 0.06, 1.1, sx + 0.5, 0.95, mid + 0.5, dark(ww.bark, 0.65)), box(1.07, 0.06, 0.07, sx, 0.95, front, dark(ww.bark, 0.65)));
+      for (const [px, pz] of [[sx + 0.5, front], [sx + 0.5, mid]]) parts.push(box(0.12, 1.05, 0.12, px, 0.1 + 0.5, pz, post), sphere(0.075, px, 0.1 + 1.08, pz, dark(ww.bark, 0.6)));
     }
   }
   // 창문 벽을 끼운 집이면 옆벽에 창 (벽 가구가 안 걸린 벽만): 빛 드는 유리 · 나뭇가지 창살 · 창턱

@@ -285,7 +285,8 @@ assert.ok(Object.keys(CLOTH_BY_ID[cid].look).every((key) => key in JSON.parse(p.
   assert.match(act('homeStairs')[1], /계단이나 방 문 앞/);
   const [sx, sz] = stairsAt(k.lot, k.home, 0);
   p.x = toCm(sx); p.z = toCm(sz);
-  const up = stairsAt(k.lot, k.home, 1);
+  const { passages: pass } = await import('../shared/house.js');
+  const up = pass(k.lot, k.home, 1)[0].land; // 계단 맨 위에서 → 2층 층계참 옆
   assert.deepEqual(act('homeStairs'), ['fix', [toCm(up[0]), toCm(up[1])]], '2층으로');
   p.x = toCm(up[0]); p.z = toCm(up[1]);
   p.bag.set('partition_oak', 1);
