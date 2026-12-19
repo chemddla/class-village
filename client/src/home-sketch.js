@@ -51,7 +51,7 @@ if (view === 'house') {
 } else {
   // 집 안: Lv5 방(계단 없는 가장 큰 방)에 가구를 하나씩 다 놓는다. 나무 가구는 가구마다 나무를 돌려 가며 하나씩 (가구 40개 끝 안에 다 들게)
   const fl = +(q.get('fl') ?? 0);
-  const h = house(0, fl ? HOUSE_LV_MAX : 5);
+  const h = house(0, fl ? HOUSE_LV_MAX : +(q.get('lv') ?? 5)); // &lv=0: 텐트 안
   const held = { fossil: FOSSILS[+(q.get('h') ?? 0)].id, bug: BUGS[+(q.get('h') ?? 1)].id, fish: FISH.at(-3 - +(q.get('h') ?? 0)).id };
   if (view === 'one') { // ?v=one&id=chair_oak&h=넣은 물건 번호: 가구 하나만 방 가운데에 (벽 가구는 뒤 벽에)
     const id = q.get('id') ?? 'chair_oak', d = houseItem(id).def;

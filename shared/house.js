@@ -14,7 +14,7 @@
 //   yard: [[마당 꾸밈 id, 칸 x, 칸 z, 방향 0~3], ...] 내 집 구역의 텐트 자리 밖 땅 (putYard)
 // }
 import { WOOD_BY_ID, FOSSIL_BY_ID, BUG_BY_ID, FISH_BY_ID, HOUSE_LOTS, HOUSE_LOT, HOUSE_ZONES, zoneAt, ROOMS_Z, PLOTS } from './world.js';
-import { MATS, countMat, matItem, isMatItem } from './ages.js';
+import { MATS, countMat, matItem, isMatItem, GROW, buildLevel } from './ages.js';
 import { raceSlot } from './race.js';
 import { duelSlot, inArena } from './duel.js';
 import { dgSlot } from './dungeon.js';
@@ -312,6 +312,13 @@ function doorOut(id) {
   const [nx, nz] = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }[p.door];
   return [p.x + nx * (p.w / 2 + 0.3), p.z + nz * (p.d / 2 + 0.3)];
 }
+// 지금 선 건물의 바깥 문 앞: 나무 시대 낮은 레벨은 집이 작아(GROW) 벽이 안쪽에 있으니 문 앞도 벽을 따라 들어온다 (다 크면 VISITS.out 과 같다)
+export function visitDoor(id, v) {
+  const p = PLOTS.find((q) => q.id === id), lv = buildLevel(v, id);
+  const k = lv > 0 ? GROW[Math.min(GROW.length, lv) - 1] : 1;
+  const [nx, nz] = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }[p.door];
+  return [p.x + nx * (((p.w - 1.4) * k + 0.2) / 2 + 0.9), p.z + nz * (((p.d - 1.4) * k + 0.2) / 2 + 0.9)];
+}
 export const SALON_OUT = doorOut('salon'); // 바깥 문 앞
 // 공사 게시판 (무인): 기능 창구가 없는 가게 안에서 X 로 건물 업그레이드 창을 연다. 문 옆에 세워 둔 판 (막힘 반지름 BOARD_R)
 export const BUILD_BOARDS = { salon: [-2.6, -307.9], clothes: [31.6, -306.9] };
@@ -485,11 +492,12 @@ export const visitOf = (lot) => Object.keys(VISITS).find((k) => VISITS[k].lot ==
 // 어느 맵인지: 'f' 들판 · 'r번호' 집 안 · 'v' 마을 (보이는 친구·순간이동 판단)
 export const mapKey = (x, z, inField) => (inField ? (dgSlot(x, z) >= 0 ? `g${dgSlot(x, z)}` : inForest(x, z) ? 'w' : inSwamp(x, z) ? 'm' : inRaid(x, z) ? 'a' : 'f') : raceSlot(x, z) >= 0 ? `k${raceSlot(x, z)}` : duelSlot(x, z) >= 0 ? `d${duelSlot(x, z)}` : roomAt(x, z) ? `r${roomAt(x, z)}${['', 'u', 'a', 'b', 'c'][roomFloor(x, z)]}` : 'v'); // k: 경주방 · d: 대결방 · g: 던전 칸 자리마다 따로 (던전과 들판·옆 칸 친구가 숲 너머 허공에 보이지 않게) · w: 깊은 숲 (들판 옆이라 따로) · m: 안개 늪
 
-// 집 안 크기 (가구 칸 [가로, 세로], 한 칸 50cm): 단계마다. 텐트 3 × 3m · 일반 집 4 × 4m → Lv5 12 × 9m (칸 반쪽 안에 들어감)
+// 집 안 크기 (가구 칸 [가로, 세로], 한 칸 50cm): 단계마다. 텐트 6 × 6m · 일반 집 7 × 6m · Lv2 8 × 6m · Lv3 9 × 6m → Lv5 12 × 9m (칸 반쪽 안에 들어감)
+// 2026-12-19: 텐트를 3 × 3m 에서 6 × 6m 로 넓히며 Lv1~3 도 텐트보다 좁지 않게 (넓히기에서 방이 줄면 안 된다)
 // UP_SIZE: 2층 (Lv6 2층집 8 × 6m · Lv7 큰 2층집 12 × 9m). 1층은 Lv5 크기 그대로
 // UP_SIZE: 2층 (Lv6 2층집 8 × 6m · Lv7 부터 12 × 9m) · SIDE_SIZE: 왼쪽 방 (Lv8 부터) · 오른쪽 방 (Lv9 부터)
 // INNER_SIZE: 안방 (Lv10 부터 10 × 7m, 거실 정면(뒤 벽) 문)
-export const ROOM_SIZE = [[6, 6], [8, 8], [12, 8], [16, 10], [20, 14], [24, 18], [24, 18], [24, 18], [24, 18], [24, 18], [24, 18]];
+export const ROOM_SIZE = [[12, 12], [14, 12], [16, 12], [18, 12], [20, 14], [24, 18], [24, 18], [24, 18], [24, 18], [24, 18], [24, 18]];
 export const UP_SIZE = [null, null, null, null, null, null, [16, 12], [24, 18], [24, 18], [24, 18], [24, 18]];
 const LEFT_SIZE = [null, null, null, null, null, null, null, null, [16, 12], [20, 14], [20, 14]];
 const RIGHT_SIZE = [null, null, null, null, null, null, null, null, null, [20, 14], [20, 14]];
@@ -618,13 +626,17 @@ export function doors(lot, h) {
 // Lv8 곁방 집 (거실 왼쪽 문으로 왼쪽 방) · Lv9 저택 (오른쪽 방도, 왼쪽 방도 넓게)
 // Lv10 큰 저택 (거실 정면 문으로 안방)
 export const STAGE_NAMES = ['텐트', '일반 집', '집 Lv2', '집 Lv3', '집 Lv4', '집 Lv5', '2층집', '큰 2층집', '곁방 집', '저택', '큰 저택'];
-export const LOANS = [0, 2000, 6000, 15000, 30000, 60000, 120000, 200000, 300000, 450000, 700000]; // 이 단계로 넓힐 때 지는 빚 (C) · 2026-12-18 처음보다 두 배쯤으로 올림
+export const LOANS = [0, 5000, 12000, 30000, 60000, 120000, 240000, 400000, 600000, 900000, 1400000]; // 이 단계로 넓힐 때 지는 빚 (C) · 2026-12-18 처음보다 두 배쯤 · 2026-12-19 텐트→일반 집 2.5배, 그 위 두 배로 또 올림
+export const HOUSE_NEED_LV = [0, 10, 12, 15, 18, 20, 25, 28, 30, 35, 40]; // 이 단계로 넓히려면 필요한 내 레벨 (2026-12-19: 텐트 시절을 겪도록 일반 집은 Lv10)
 export const MOVE_PRICE = 500; // 이사: 집을 접어 텐트 키트로 다시 받는 값 (집 단계·가구는 그대로 따라간다)
 // 넓히지 못하는 까닭 ('' = 넓힐 수 있음)
-export function cannotUpHouse(h) {
+// plv: 내 레벨 (shared/world.js levelOf)
+export function cannotUpHouse(h, plv) {
   if (!h.at) return '먼저 텐트를 쳐요';
   if (h.lv >= HOUSE_LV_MAX) return '집이 가장 넓어요';
   if (h.debt > 0) return `빚 ${h.debt.toLocaleString()} C를 다 갚아야 더 넓힐 수 있어요`;
+  const need = HOUSE_NEED_LV[h.lv + 1];
+  if (!(plv >= need)) return `Lv ${need}이 되어야 ${STAGE_NAMES[h.lv + 1]}(으)로 넓힐 수 있어요 (지금 Lv ${plv ?? 1})`;
   return '';
 }
 // 단계마다 정해진 바깥 모양: 예전 칸 규칙(cellLv)의 열린 칸에 바닥, 둘레에 벽 (Lv2 부터 창문), 앞 줄 x 2 에 문, 바닥 전체에 지붕
@@ -690,7 +702,7 @@ export const hasDoor = (h) => h.parts.some(([id]) => kindOf(id) === 'door');
 // lv: 그 단계에 쓰는 것이 열리는 가구 공방 레벨 (안내용)
 const furnBase = (f) => f[0].split('_')[0];
 export const HOME_QUESTS = [
-  { icon: '🏠', title: '일반 집으로 넓히기', lv: 1, text: '마을회관 창구 1에서 텐트를 일반 집으로 넓혀요', done: (h) => h.lv >= 1 },
+  { icon: '🏠', title: '일반 집으로 넓히기', lv: 1, text: 'Lv 10이 되면 마을회관 창구 1에서 텐트를 일반 집으로 넓혀요', done: (h) => h.lv >= 1 },
   { icon: '🪑', title: '가구 3개 놓기', lv: 1, text: '집 안에서 F → 꾸미기 창에서 가구를 놓아요', done: (h) => h.furn.length >= 3 },
   { icon: '🗄️', title: '책상과 의자', lv: 2, text: '책상과 의자를 함께 놓아요', done: (h) => ['desk', 'chair'].every((b) => h.furn.some((f) => furnBase(f) === b)) },
   { icon: '🛏️', title: '침대 놓기', lv: 3, text: '침대를 놓아 잠자리를 만들어요', done: (h) => h.furn.some((f) => furnBase(f) === 'bed') },
@@ -784,6 +796,7 @@ export function putSkin(h, fl, id) {
   const d = skinDef(id);
   if (!d) return { err: '벽지·바닥이 아니에요', back: {} };
   if (!FLOORS.includes(fl) || !hasFloor(h, fl)) return { err: '그 방이 없어요', back: {} };
+  if (!h.lv) return { err: '텐트에는 못 발라요. 일반 집으로 넓히면 발라요', back: {} };
   const i = SKIN_AT[d.skin];
   const s = (h.skin ??= [])[fl] ?? (h.skin[fl] = [null, null]);
   if (s[i] === id) return { err: '벌써 발라 둔 거예요', back: {} };
@@ -835,12 +848,11 @@ export function cleanHome(raw, lot = 0) {
   if (Object.keys(refund).length) h.refund = refund;
   if (refundC) h.refundC = refundC;
   if (h.at) Object.assign(h, stageParts(h.lv));
-  // 예전 저장(lv 없음)은 집 안이 바닥 모양이었다: 그 자리에 안 맞는 가구는 빈 자리로 옮기고, 그래도 안 되면 spill 에 두어 주인 가방으로 돌려준다 (server/home.js)
-  const old = raw.lv === undefined;
+  // 자리에 안 맞는 가구 (예전 저장 · 방 크기가 바뀐 단계): 빈 자리로 옮기고, 그래도 안 되면 spill 에 두어 주인 가방으로 돌려준다 (server/home.js)
   const spill = Array.isArray(raw.spill) ? raw.spill.filter((f) => Array.isArray(f) && furnDef(f[0])) : [];
   for (const f of Array.isArray(raw.furn) ? raw.furn.slice(0, FURN_MAX) : []) {
     if (!Array.isArray(f) || !furnDef(f[0]) || putFurn(h, f[0], f[1], f[2], f[3], f[4] ?? null) === '') continue;
-    if (old && !putFurnAnywhere(h, f)) spill.push(f);
+    if (!putFurnAnywhere(h, f)) spill.push(f);
   }
   for (const fl of FLOORS.slice(1)) {
     const v = floorHome(h, fl);

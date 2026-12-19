@@ -12,7 +12,7 @@ import { DG_DIFFS, dgEntryLv, dgCleared, DUNGEONS, forestOpen } from '../../shar
 import { FOREST_BOSSES } from '../../shared/forest.js';
 import { SWAMP_BOSS } from '../../shared/swamp.js';
 import { ARMORS, ARMOR_BY_ID, ARMOR_TIERS, ARMOR_SLOTS, armorText } from '../../shared/armor.js';
-import { LOANS, STAGE_NAMES } from '../../shared/house.js';
+import { LOANS, STAGE_NAMES, HOUSE_NEED_LV, houseItem } from '../../shared/house.js';
 import { ENH_MAX, ENH_DROP, enhCap, enhKind, enhCost, enhName, enhStep, enhOdds, cannotEnhance } from '../../shared/forge.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -232,7 +232,7 @@ export function renderPharmPanel(el, { bag, lv = 0, shop = 0, money = 0, send })
 }
 
 // go: 길 안내가 가리킬 곳 (글자 또는 c 를 받아 글자를 돌려주는 함수, null 이면 가리키지 않음 · 글자의 뜻은 main.js guidePlace)
-// ── 튜토리얼: 마을 생활의 기초 조작을 하나씩 (모두 Lv1). done(c): 이 단계를 했는지 (c = { bag, money, own, dex, lv, job, j2, dc: 던전 클리어 기록, skills: 배운 스킬 id, flags, shopLv, smithLv, hallLv: 상점·작업장·마을회관 건물 레벨, workLv: 가구 공방 레벨, storeLv: 마을 창고 레벨, hasDoor: 내 집(텐트)을 쳤다, hasKit: 텐트 키트를 들고 있다, houseLv: 내 집 단계 (0 텐트), debt: 집 빚 }) ──
+// ── 튜토리얼: 마을 생활의 기초 조작을 하나씩 (모두 Lv1). done(c): 이 단계를 했는지 (c = { bag, money, own, dex, lv, job, j2, dc: 던전 클리어 기록, skills: 배운 스킬 id, flags, shopLv, smithLv, hallLv: 상점·작업장·마을회관 건물 레벨, workLv: 가구 공방 레벨, storeLv: 마을 창고 레벨, hasDoor: 내 집(텐트)을 쳤다, hasKit: 텐트 키트를 들고 있다, houseLv: 내 집 단계 (0 텐트), debt: 집 빚, furnN: 집 안(1층)에 놓은 가구 수, yardN: 마당 꾸밈 수 }) ──
 const hasItem = (bag, test) => [...bag].some(([id, n]) => n > 0 && test(id));
 // 사냥할 곳: 들판은 포탈에서 멀어질수록 몬스터 레벨이 높다 (shared/world.js FIELD_MONSTERS) · Lv20 부터는 깊은 숲·안개 늪 (Lv20~40)
 export const huntAt = (lv, far = true) => (lv > 21 && !far ? '들판 던전 <b>애기곰의 숲길 매우 어려움</b>(깨면 깊은 숲·안개 늪이 열려요)이나 들판 <b>북쪽 끝</b>' : lv <= 3 ? '들판 포탈 가까운 <b>입구 풀밭</b>' : lv <= 7 ? '들판 <b>안쪽</b>(입구 풀밭 너머)' : lv <= 12 ? '들판 <b>가운데</b>' : lv <= 16 ? '들판 <b>북쪽</b>' : lv <= 21 ? '들판 <b>북쪽 끝</b>' : '<b>깊은 숲</b>이나 <b>안개 늪</b>(안쪽일수록 세요)');
@@ -366,13 +366,18 @@ export const MAIN = [
         + '집을 세울 쪽을 바라보면 땅에 네모가 보여요. <b>초록</b>이면 <b>X</b>로 텐트를 쳐요!',
       done: (c) => c.hasDoor, blocked: needHall },
     { icon: '🚪', title: '우리 집 들어가기', go: 'myDoor',
-      text: '텐트 <b>문 앞</b>에서 <b>X</b>를 누르면 안으로 들어가요. 나올 때도 문 앞에서 <b>X</b>를 눌러요.<br>텐트를 치면 퀘스트 창에 <b>집 꾸미기 퀘스트</b>도 열려요.<br>내 구역 안에서 <b>X</b>를 누르면 울타리·연못 같은 <b>마당 꾸밈</b>을 놓을 수 있어요 (가구 공방에서 만들어요).',
+      text: '텐트 <b>문 앞</b>에서 <b>X</b>를 누르면 안으로 들어가요. 나올 때도 문 앞에서 <b>X</b>를 눌러요.<br>텐트를 치면 퀘스트 창에 <b>집 꾸미기 퀘스트</b>도 열려요.',
       done: (c) => c.flags.homeIn, blocked: (c) => needHall(c) || (c.hasDoor ? '' : '먼저 텐트를 쳐야 들어갈 수 있어요.') },
-    // 넓히기는 돈 없이 된다 (대출금이 빚이 됨). 집을 접고 키트를 든 이사 중이면 넓힐 수 없다
-    { icon: '🏡', title: '일반 집으로 넓히기', go: 'homeDesk',
-      text: `다시 <b>마을회관 창구 1</b>의 먼치킨에게 가서 <b>일반 집으로 넓히기</b>를 눌러요.<br>돈이 없어도 넓힐 수 있어요. 대신 <b>대출금 ${LOANS[1].toLocaleString()} C</b>가 빚이 돼요.<br>`
-        + '빚은 같은 창구에서 조금씩 갚아요. <b>다 갚아야</b> 다음 단계로 또 넓힐 수 있어요.',
-      done: (c) => c.houseLv >= 1, blocked: (c) => needHall(c) || (c.hasDoor ? '' : '먼저 텐트를 쳐야 넓힐 수 있어요.') },
+    // 2026-12-19: 일반 집은 Lv10 부터라 2장은 텐트 안에서 할 수 있는 꾸미기로 (shared/world.js 판 8)
+    { icon: '🔨', title: '가구 공방에서 가구 만들기', go: 'furnBench',
+      text: '<b>가구 공방</b> 안 <b>공방 작업대</b> 앞에서 <b>X</b>를 눌러요.<br><b>의자</b>·<b>상자</b>·<b>그루터기 의자</b>처럼 나무로 만드는 가구부터 만들어 봐요. 나무는 도끼로 베어 모아요.',
+      done: (c) => c.furnN > 0 || c.yardN > 0 || hasItem(c.bag, (id) => houseItem(id)?.furn && !houseItem(id).def.skin), blocked: needWork },
+    { icon: '🪑', title: '텐트에 가구 3개 놓기', go: 'myDoor',
+      text: '텐트 안에 들어가 <b>F</b>를 누르면 <b>꾸미기 창</b>이 열려요.<br>가방의 가구를 고르고 바닥 칸을 누르면 놓여요. 놓은 가구를 누르면 다시 가방으로 들어와요.<br>텐트는 흙바닥에 천 벽이라 벽지·바닥은 못 발라요. 일반 집이 되면 발라요!',
+      done: (c) => c.furnN >= 3, blocked: (c) => (c.hasDoor ? '' : '먼저 텐트를 쳐야 가구를 놓을 수 있어요.') },
+    { icon: '🚧', title: '마당 꾸밈 놓기', go: 'cabin',
+      text: '공방 작업대에서 <b>울타리</b>·<b>디딤돌</b>·<b>장작더미</b> 같은 <b>마당 꾸밈</b>을 만들어요.<br>텐트 밖 <b>내 구역</b> 안에서 <b>X</b>를 누르면 마당에 놓을 수 있어요.',
+      done: (c) => c.yardN >= 1, blocked: (c) => needWork(c) || (c.hasDoor ? '' : '먼저 텐트를 쳐야 마당을 꾸밀 수 있어요.') },
     bagStep(3, '👜', '재료는 나무·바위와 들판 몬스터에게서 모아요.'),
   ] },
   { icon: '🐻', title: '첫 던전', intro: '들판 안쪽 던전 포탈에 애기곰이 살아요.', steps: [
@@ -380,6 +385,12 @@ export const MAIN = [
     bagStep(4, '🧳', '깃털·고양이 털뭉치 같은 몬스터 부산물이 들어가요.'),
   ] },
   { icon: '🌟', title: '새 직업으로', intro: '이제 직업의 힘으로 더 멀리 가 봐요.', steps: [
+    // 넓히기는 돈 없이 된다 (대출금이 빚이 됨). 집을 접고 키트를 든 이사 중이면 넓힐 수 없다
+    // 2026-12-19: 일반 집은 Lv 10 부터 (HOUSE_NEED_LV) 라 2장에서 이 장(Lv10) 맨 앞으로 옮겼다 (shared/world.js 판 7)
+    { icon: '🏡', title: '일반 집으로 넓히기', go: 'homeDesk',
+      text: `<b>Lv ${HOUSE_NEED_LV[1]}</b>이 되어 이제 텐트를 넓힐 수 있어요! <b>마을회관 창구 1</b>의 먼치킨에게 가서 <b>일반 집으로 넓히기</b>를 눌러요.<br>돈이 없어도 넓힐 수 있어요. 대신 <b>대출금 ${LOANS[1].toLocaleString()} C</b>가 빚이 돼요.<br>`
+        + '빚은 같은 창구에서 조금씩 갚아요. <b>다 갚아야</b> 다음 단계로 또 넓힐 수 있어요. 위 단계일수록 대출금도 필요한 레벨도 높아져요.',
+      done: (c) => c.houseLv >= 1, blocked: (c) => needHall(c) || (c.hasDoor ? '' : '먼저 텐트를 쳐야 넓힐 수 있어요.') },
     { icon: '🪨', title: '돌 생활 도구 만들기', go: 'workbench',
       text: `작업대에서 <b>돌 도끼</b>·<b>돌 곡괭이</b>·<b>돌 삽</b>을 만들어요. 더 튼튼하고 좋은 재료가 잘 나와요.<br>부싯돌은 들판의 <b>푸른 바위</b>에서 캐요.`,
       done: (c) => ['axe', 'pickaxe', 'shovel'].some((t) => c.up.includes(t)), blocked: needSmith('stoneAxe') },
@@ -399,9 +410,9 @@ export const MAIN = [
     bagStep(6, '🧸', '<b>애기곰의 털</b>은 들판 던전의 애기곰을 쓰러뜨려 얻어요.'),
     // 돈을 모으는 데 시간이 걸리니 '나중에 할래요'로 넘길 수 있다
     { icon: '💰', title: '빚 갚고 집 넓히기', go: 'homeDesk',
-      text: `사냥·일일 퀘스트로 모은 돈으로 <b>마을회관 창구 1</b>에서 일반 집 대출금 <b>${LOANS[1].toLocaleString()} C</b>를 다 갚아요.<br>`
-        + `빚을 다 갚으면 <b>${STAGE_NAMES[2]}</b>로 넓혀요. 집 안이 넓어져 가구를 더 놓을 수 있어요!<br>`
-        + `계속 갚고 넓히면 <b>${STAGE_NAMES[6]}</b>(계단으로 2층) · 옆방 · 안방이 있는 <b>${STAGE_NAMES[10]}</b>까지 갈 수 있어요.`,
+      text: `사냥·일일 퀘스트로 모은 돈으로 <b>마을회관 창구 1</b>에서 일반 집 대출금 <b>${LOANS[1].toLocaleString()} C</b>를 다 갚아요. (아직 텐트면 먼저 일반 집으로 넓혀요)<br>`
+        + `빚을 다 갚고 <b>Lv ${HOUSE_NEED_LV[2]}</b>이면 <b>${STAGE_NAMES[2]}</b>로 넓혀요 (대출금 ${LOANS[2].toLocaleString()} C). 집 안이 넓어져 가구를 더 놓을 수 있어요!<br>`
+        + `계속 갚고 넓히면 <b>${STAGE_NAMES[6]}</b>(Lv ${HOUSE_NEED_LV[6]}, 계단으로 2층) · 옆방 · 안방이 있는 <b>${STAGE_NAMES[10]}</b>(Lv ${HOUSE_NEED_LV[10]})까지 갈 수 있어요.`,
       done: (c) => c.houseLv >= 2, blocked: (c) => (c.hasDoor ? '' : '먼저 텐트를 쳐야 넓힐 수 있어요.'),
       ack: 'houseUpAck', ackText: '나중에 할래요' },
   ] },

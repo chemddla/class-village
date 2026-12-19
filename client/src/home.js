@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { WOOD_BY_ID } from '../../shared/world.js';
 import { MATS, countMat } from '../../shared/ages.js';
-import { FURNITURE, TREES, HOUSE_ITEMS, craftCost, craftPrice, cannotCraft, cellAt, edgeAt, floors, houseItem, roomOrigin, HOLDS, putFurn, furnCells, doors, furnWorld, roomSize, roomDoorCells, FC, HOUSE_LV_MAX, cannotUpHouse, STAGE_NAMES, LOANS, MOVE_PRICE, UP_LV, floorHome, stairCells, STAIR_W, floorOrigin, hasFloor, passages, passageCells, FLOOR_NAMES, FLOORS, homeZone, skinOf, skinDef, yardDef, yardSize, yardOnLot, yardCellAt } from '../../shared/house.js';
+import { FURNITURE, TREES, HOUSE_ITEMS, craftCost, craftPrice, cannotCraft, cellAt, edgeAt, floors, houseItem, roomOrigin, HOLDS, putFurn, furnCells, doors, furnWorld, roomSize, roomDoorCells, FC, HOUSE_LV_MAX, cannotUpHouse, STAGE_NAMES, LOANS, HOUSE_NEED_LV, MOVE_PRICE, UP_LV, floorHome, stairCells, STAIR_W, floorOrigin, hasFloor, passages, passageCells, FLOOR_NAMES, FLOORS, homeZone, skinOf, skinDef, yardDef, yardSize, yardOnLot, yardCellAt } from '../../shared/house.js';
 import { makeLabel } from './label.js';
 import { itemName, LACK } from '../../shared/shop.js';
 import { fmtC } from './shop.js';
@@ -481,48 +481,90 @@ function houseGeometry(lot, h) {
   }
   return parts.length ? mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))) : null;
 }
-// 텐트 (단계 0): 2 × 2 자리 가운데에 세모 천막. 용마루는 앞뒤로 (길에서 보면 세모), 앞은 걷어 올린 문 · 둘레에 말뚝과 줄
-const CANVAS = 0xece2c8, CANVAS_D = 0xd6c8a6, STRIPE = 0x7fa36a, POLE = 0x8a5a36;
+// 텐트 (단계 0): 2 × 2 자리 가운데에 세모 천막. 용마루는 앞뒤로 (길에서 보면 세모)
+// 천은 용마루에서 팽팽하고 비탈 가운데가 살짝 처지며, 아래 자락은 밖으로 벌어져 말뚝 사이마다 둥글게 들린다
+// 앞은 양쪽으로 걷어 묶은 문 천 · 안은 어둑 · 용마루 끝에 등불, 뒤에 작은 깃발 · 가는 줄과 말뚝
+const CANVAS = 0xece2c8, CANVAS_D = 0xd6c8a6, STRIPE = 0x7fa36a, POLE = 0x8a5a36, DIRT = 0x9a7a54;
 function tri(half, hgt, depth, color) { // 밑변 2·half, 높이 hgt 의 세모 판 (z 0 ~ depth)
   const sh = new THREE.Shape([new THREE.Vector2(-half, 0), new THREE.Vector2(half, 0), new THREE.Vector2(0, hgt)]);
   return paint(new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false }), color);
 }
+const shapeOf = (pts) => new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+const line = (a, b, r, color) => { // a → b 가는 줄
+  const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const g = new THREE.CylinderGeometry(r, r, d.length(), 4).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()));
+  return paint(g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), color);
+};
 function tentGeometry(lot, h) {
   const pts = floors(h).map(([, x, z]) => cellAt(h.at, x, z));
   const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length;
   const cz = pts.reduce((a, p) => a + p[1], 0) / pts.length;
   const f = h.at[2] === 's' ? 1 : -1; // 앞(문) 쪽이 +z 인지
-  const half = 1.2, L = 2.3, H = 1.85;
-  const parts = [box(2 * half + 0.3, 0.04, L + 0.3, cx, 0.02, cz, 0x9a8a68)]; // 바닥 깔개
-  const slope = Math.hypot(half, H);
-  const a = Math.atan2(H, half);
+  const half = 1.15, L = 2.3, H = 1.9, SAG = 0.09, FLARE = 0.16, PEGS = 3;
+  const len0 = Math.hypot(half, H);
+  // 천 위 한 점 (옆 s, 용마루 0 → 자락 1 인 u, 뒤 0 → 앞 1 인 v, 바깥으로 off): 앞뒤 끝(v 0·1)은 처짐 없이 세모 판과 맞는다
+  const P = (s, u, v, off = 0) => {
+    const nx = s * H / len0, ny = half / len0; // 비탈 바깥 쪽
+    const hemY = 0.03 + 0.07 * Math.sin(Math.PI * ((v * PEGS) % 1)); // 말뚝 사이 자락이 둥글게 들림
+    const sag = SAG * Math.sin(Math.PI * u) * Math.sin(Math.PI * v) - off;
+    return [cx + s * (half * u + FLARE * u ** 4) - nx * sag, H + (hemY - H) * u - ny * sag + FLARE * 0.3 * u ** 4, cz + (v - 0.5) * L];
+  };
+  const sheet = (s, u0, u1, color, off, flip) => { // 비탈 한 장 (flip: 안쪽 면)
+    const g = new THREE.PlaneGeometry(1, 1, 8, 12);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const a = p.getX(i) + 0.5, v = p.getY(i) + 0.5;
+      const t = s > 0 !== flip ? 1 - a : a; // 감는 방향이 늘 바깥(안쪽 면은 안)을 보게
+      p.setXYZ(i, ...P(s, u0 + t * (u1 - u0), f > 0 ? v : 1 - v, off));
+    }
+    g.computeVertexNormals();
+    return paint(g, color);
+  };
+  const parts = [paint(new THREE.CircleGeometry(1.6, 12).rotateX(-Math.PI / 2).scale(1, 1, 1.2).translate(cx, 0.012, cz), 0x9c9a5e)]; // 밟혀 드러난 흙
   for (const s of [-1, 1]) {
-    parts.push(paint(new THREE.BoxGeometry(slope + 0.12, 0.05, L).rotateZ(-s * a).translate(cx + (s * half) / 2, H / 2, cz), s > 0 ? CANVAS : CANVAS_D));
-    const d = 0.22; // 아래 가장자리 초록 띠
-    parts.push(paint(new THREE.BoxGeometry(0.3, 0.06, L + 0.02).rotateZ(-s * a).translate(cx + s * (half - d * Math.cos(a)), d * Math.sin(a), cz), STRIPE));
+    parts.push(sheet(s, 0, 1, s > 0 ? CANVAS : CANVAS_D, 0, false), sheet(s, 0, 1, CANVAS_D, -0.03, true));
+    parts.push(sheet(s, 0.84, 0.97, STRIPE, 0.008, false)); // 자락 위 초록 띠
   }
+  // 앞뒤 끝 모양 (v = 0 의 옆모습을 따라): 오른쪽 아래 → 꼭대기 → 왼쪽 아래
+  const edge = (k = 1) => { const out = []; for (let i = 0; i <= 10; i++) { const [x, y] = P(1, i / 10, 0); out.push([(x - cx) * k, y * k]); } return out; };
+  const right = edge();
+  const end = shapeOf([...right.slice().reverse(), ...right.slice(1).map(([x, y]) => [-x, y])]);
   const front = cz + (f * L) / 2;
   const back = cz - (f * L) / 2;
-  parts.push(tri(half, H, 0.04, CANVAS_D).translate(cx, 0, back - 0.02));
-  parts.push(tri(half * 0.95, H * 0.95, 0.03, 0x4a3c2e).translate(cx, 0, front - f * 0.06 - 0.015)); // 안쪽 그늘 (열린 문)
-  for (const s of [-1, 1]) { // 걷어 묶은 문 천 두 장
-    const g = tri(0.32, H * 0.82, 0.04, CANVAS).translate(s * (half - 0.32), 0, 0);
-    parts.push(g.translate(cx, 0, front - 0.02));
-    parts.push(cyl(0.07, 0.5, cx + s * 0.62, 1.0, front + f * 0.03, CANVAS_D, 'y', 6)); // 말아 묶은 천
-  }
-  // 앞뒤 기둥 · 용마루 · 둘레 말뚝과 줄
-  for (const z of [front + f * 0.05, back - f * 0.05]) parts.push(cyl(0.04, H + 0.2, cx, (H + 0.2) / 2, z, POLE, 'y', 6));
-  parts.push(cyl(0.035, L + 0.3, cx, H + 0.02, cz, POLE, 'z', 6));
+  const at = (g, z) => g.translate(cx, 0, z); // 판(z 0 ~ 두께)을 그 자리로
+  parts.push(at(paint(new THREE.ExtrudeGeometry(end, { depth: 0.04, bevelEnabled: false }), CANVAS_D), back - 0.02));
+  parts.push(at(paint(new THREE.ExtrudeGeometry(shapeOf(edge(0.96).concat(edge(0.96).slice(1).reverse().map(([x, y]) => [-x, y]))), { depth: 0.02, bevelEnabled: false }), 0x3e3226), front - f * 0.12 - 0.01)); // 안쪽 그늘
+  // 걷어 묶은 문 천: 바깥 모서리를 따라 내려와, 안쪽은 묶은 자리(허리)까지 오목하게 휘어 올라간다
   for (const s of [-1, 1]) {
-    for (const t of [-0.35, 0.35]) {
-      const px = cx + s * (half + 0.55);
-      const pz = cz + t * L;
-      parts.push(cyl(0.03, 0.22, px, 0.11, pz, POLE, 'y', 5));
-      const [x0, y0] = [cx + s * half * 0.45, H * 0.62]; // 천 옆에서 말뚝까지 줄
-      const len = Math.hypot(px - x0, y0 - 0.18);
-      parts.push(paint(new THREE.BoxGeometry(len, 0.015, 0.015).rotateZ(-s * Math.atan2(y0 - 0.18, Math.abs(px - x0))).translate((px + x0) / 2, (y0 + 0.18) / 2, pz), 0xf2ead6));
-    }
+    const tie = [s * 0.42, 0.9];
+    const sh = shapeOf(right.map(([x, y]) => [s * x, y]));
+    sh.lineTo(s * 0.5, 0.02);
+    sh.quadraticCurveTo(s * 0.34, 0.45, tie[0], tie[1]);
+    sh.quadraticCurveTo(s * 0.18, 1.45, 0, H);
+    parts.push(at(paint(new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: false, curveSegments: 8 }), s > 0 ? CANVAS : CANVAS_D), front - 0.015));
+    parts.push(sphere(0.09, cx + tie[0] + s * 0.02, tie[1], front + f * 0.03, CANVAS_D, 1.2, 0.75, 0.8, 7)); // 말아 둔 천 뭉치
+    parts.push(paint(new THREE.TorusGeometry(0.085, 0.014, 4, 10).rotateY(Math.PI / 2).translate(cx + tie[0] + s * 0.02, tie[1], front + f * 0.03), 0x8a6a42)); // 묶은 끈
   }
+  // 용마루 막대 (앞뒤로 조금 나온다) · 뒤 기둥 · 앞 끝 등불 · 뒤 끝 작은 깃발
+  parts.push(cyl(0.04, L + 0.4, cx, H + 0.03, cz, POLE, 'z', 6));
+  parts.push(cyl(0.045, H + 0.05, cx, (H + 0.05) / 2, back - f * 0.06, POLE, 'y', 6));
+  const tipF = front + f * 0.2, tipB = back - f * 0.2;
+  parts.push(line([cx, H + 0.01, tipF], [cx, H - 0.25, tipF], 0.008, 0x4a4038));
+  parts.push(box(0.14, 0.03, 0.14, cx, H - 0.26, tipF, 0x4a4038), box(0.11, 0.15, 0.11, cx, H - 0.35, tipF, 0xffd98a), box(0.13, 0.025, 0.13, cx, H - 0.44, tipF, 0x4a4038));
+  parts.push(cyl(0.015, 0.45, cx, H + 0.25, tipB, POLE, 'y', 5));
+  parts.push(at(paint(new THREE.ExtrudeGeometry(shapeOf([[0, 0], [0, 0.18], [0.3, 0.09]]), { depth: 0.01, bevelEnabled: false }).rotateY(Math.PI / 2), 0xd9634a), 0).translate(0, H + 0.28, tipB));
+  // 줄과 말뚝: 용마루 뒤 끝 → 뒤 말뚝 · 비탈 허리 → 옆 말뚝 · 자락 말뚝 (말뚝은 바깥으로 기운다)
+  const ROPE = 0xf2ead6, ROPE_R = 0.007;
+  const peg = (x, z, lx, lz) => paint(new THREE.CylinderGeometry(0.022, 0.012, 0.24, 5).rotateX(lz * 0.35).rotateZ(-lx * 0.35).translate(x, 0.09, z), POLE);
+  parts.push(line([cx, H + 0.03, tipB], [cx, 0.14, tipB - f * 0.95], ROPE_R, ROPE), peg(cx, tipB - f * 0.95, 0, -f)); // 앞은 문이라 뒤로만
+  for (const s of [-1, 1]) {
+    for (const v of [0.2, 0.8]) {
+      const a = P(s, 0.42, v), px = cx + s * (half + 0.85);
+      parts.push(line(a, [px, 0.14, a[2]], ROPE_R, ROPE), peg(px, a[2], s, 0));
+    }
+    for (let k = 0; k <= PEGS; k++) { const q = P(s, 1, k / PEGS); parts.push(peg(q[0] + s * 0.05, q[2], s * 0.6, 0)); }
+  }
+  parts.push(box(1.0, 0.02, 0.45, cx, 0.02, front + f * 0.12, CANVAS_D)); // 문 앞으로 삐져나온 깔개
   return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
 }
 export function createHomes(scene) {
@@ -1093,8 +1135,14 @@ export function roomGeometry(lot, h) {
   const ww = woodOf(wallId);
   const rand = rng(`room${lot}`);
   const parts = [box(40, 0.1, 30, ox, well ? -2.6 : -0.12, oz, 0x2e2a26)]; // 방 밖은 어두운 바닥 (계단 구멍이 있으면 그 밑으로 깊게)
-  const skin = skinOf(h, h.floor ?? 0);
-  if (skin.floor) parts.push(...tileParts(skin.floor, ox, oz, W, D, well, rand));
+  const tent = !h.lv; // 텐트 안: 맨 흙바닥 · 천 벽 (벽지·바닥은 못 바른다)
+  const skin = tent ? {} : skinOf(h, h.floor ?? 0);
+  if (tent) { // 흙바닥: 밝고 어두운 흙 얼룩 · 자갈 · 벽 밑 풀 몇 포기
+    parts.push(box(W, 0.1, D, ox, 0.05, oz, DIRT));
+    for (let n = Math.round(W * D * 0.5); n > 0; n--) parts.push(paint(new THREE.CircleGeometry(0.1 + rand() * 0.22, 7).rotateX(-Math.PI / 2).scale(1, 1, 0.6 + rand() * 0.6).translate(ox + (rand() - 0.5) * (W - 0.6), 0.101, oz + (rand() - 0.5) * (D - 0.6)), rand() < 0.5 ? dark(DIRT, 0.92) : mix(DIRT, 0xe8d2a8, 0.15)));
+    for (let n = Math.round(W * D * 0.4); n > 0; n--) parts.push(rock(0.03 + rand() * 0.04, ox + (rand() - 0.5) * (W - 0.4), 0.11, oz + (rand() - 0.5) * (D - 0.4), STONES3[Math.floor(rand() * 4)], rand));
+    for (let n = 10; n > 0; n--) { const e = rand() < 0.5, t = rand() - 0.5, sd = rand() < 0.5 ? -1 : 1; const [gx, gz] = e ? [ox + t * (W - 0.6), oz - D / 2 + 0.18] : [ox + sd * (W / 2 - 0.18), oz + t * (D - 1.2)]; for (let k = 0; k < 4; k++) parts.push(paint(new THREE.ConeGeometry(0.025, 0.14 + rand() * 0.08, 3).rotateZ((rand() - 0.5) * 0.7).translate(gx + (rand() - 0.5) * 0.1, 0.17, gz + (rand() - 0.5) * 0.1), k % 2 ? LEAF : 0x7fc45a)); }
+  } else if (skin.floor) parts.push(...tileParts(skin.floor, ox, oz, W, D, well, rand));
   // 마루: 줄마다 길이가 다른 널빤지 (이음매가 엇갈림) + 나무 결
   else {
   const shades = [fw.inner, dark(fw.inner, 0.93), mix(fw.inner, fw.bark, 0.12)];
@@ -1112,6 +1160,12 @@ export function roomGeometry(lot, h) {
   // 통나무 벽: 길이 len, 가운데 (x, z), 옆벽이면 돌려서. inSide: 방 안쪽이 돌리기 전 +z(1) 인지 -z(-1) 인지 (결 무늬를 그쪽에)
   const hard = ww.tree === 'hard';
   const wall = (len, x, z, side, hgt, inSide, y0 = 0.1) => {
+    if (tent) { // 천 벽: 천 한 장 + 1m 마다 꿰맨 솔기 · 아래 초록 띠 (밖 텐트와 같은 천)
+      const gs = [box(len, hgt, 0.06, 0, y0 + hgt / 2, 0, CANVAS), box(len, Math.min(0.25, hgt * 0.4), 0.07, 0, y0 + Math.min(0.25, hgt * 0.4) / 2, 0, STRIPE)];
+      for (let t = -len / 2 + 1; t < len / 2 - 0.3; t += 1) gs.push(box(0.04, hgt, 0.07, t, y0 + hgt / 2, 0, CANVAS_D));
+      for (const g of gs) parts.push((side ? g.rotateY(Math.PI / 2) : g).translate(x, 0, z));
+      return;
+    }
     if (skin.wall) { // 벽지: 통나무 대신 반반한 벽 (두께 0.2m, 윗면은 나무) + 안쪽 면에 벽지
       const g = box(len, hgt, 0.2, 0, y0 + hgt / 2, 0, dark(ww.bark, 0.85));
       for (const k of [g, ...paperParts(skin.wall, len, hgt, y0, inSide, rand)]) parts.push((side ? k.rotateY(Math.PI / 2) : k).translate(x, 0, z));
@@ -1164,7 +1218,12 @@ export function roomGeometry(lot, h) {
     wall(side + 0.1, ox - W / 2 + side / 2 - 0.05, oz + D / 2, false, 0.5, -1);
     wall(side + 0.1, ox + W / 2 - side / 2 + 0.05, oz + D / 2, false, 0.5, -1);
   }
+  if (tent) { // 뒤 벽 위로 세모 천 (지붕 끝) · 가운데 기둥
+    parts.push(tri(W / 2 + 0.05, 1.4, 0.06, CANVAS_D).translate(ox, 0.1 + ROOM_H, oz - D / 2 - 0.03));
+    parts.push(cyl(0.06, ROOM_H + 1.4, ox, 0.1 + (ROOM_H + 1.4) / 2, oz - D / 2 + 0.08, POLE, 'y', 6));
+  }
   for (const sx of [-1, 1]) {
+    if (tent) { parts.push(cyl(0.05, ROOM_H, ox + sx * W / 2, 0.1 + ROOM_H / 2, oz - D / 2, POLE, 'y', 6), cyl(0.05, 0.5, ox + sx * W / 2, 0.35, oz + D / 2, POLE, 'y', 6)); if (frontDoor) parts.push(cyl(0.05, 0.6, ox + sx * 0.55, 0.4, oz + D / 2, POLE, 'y', 6)); continue; }
     if (!hard) parts.push(cyl(0.13, ROOM_H, ox + sx * W / 2, 0.1 + ROOM_H / 2, oz - D / 2, dark(ww.bark, 0.78)), cyl(0.13, 0.5, ox + sx * W / 2, 0.35, oz + D / 2, dark(ww.bark, 0.78)));
     if (frontDoor) parts.push(cyl(0.1, 0.5, ox + sx * 0.55, 0.35, oz + D / 2, dark(ww.bark, 0.78))); // 문틀
   }
@@ -1321,7 +1380,7 @@ export function renderHomePanel(el, { home, bag = new Map(), send }) {
 }
 
 // ── 마을회관 집 창구 (창구 1 앞에서 X): 텐트 키트 · 넓히기(대출) · 빚 갚기 · 이사 ──
-export function renderHallPanel(el, { home, money, send }) {
+export function renderHallPanel(el, { home, money, lv = 1, send }) {
   let h = '<h3>🏛️ 집 창구 <small>마을회관 창구 1 · 먼치킨</small></h3>';
   if (!home) { el.innerHTML = `${h}<p class="inv-help">아직 집 번호가 없어요. 선생님께 여쭤봐요.</p>`; return; }
   if (!home.at) { // 키트 받기 → 집 짓는 구역 → X 로 치기 (지금 할 단계에 불)
@@ -1335,10 +1394,10 @@ export function renderHallPanel(el, { home, money, send }) {
       + '<p class="inv-help"><small>구역 하나에 집 하나예요. 친구 집이 없는 빈 구역에 쳐요.</small></p>';
   } else {
     const next = home.lv + 1;
-    const why = cannotUpHouse(home);
+    const why = cannotUpHouse(home, lv);
     h += stageHtml(home).replace('<br>넓히기·빚 갚기·이사는 <b>마을회관 창구 1</b>에서 해요.', '');
     if (home.lv < HOUSE_LV_MAX) {
-      h += `<p class="inv-label">넓히기 → ${STAGE_NAMES[next]} (${sizeText(next)})</p>${next === UP_LV ? '<p class="inv-help">🪜 계단이 생기고 <b>2층</b>에 올라갈 수 있어요!</p>' : next === 8 ? '<p class="inv-help">🚪 거실 왼쪽 벽에 문이 나고 <b>왼쪽 방</b>으로 들어갈 수 있어요!</p>' : next === 9 ? '<p class="inv-help">🚪 거실 오른쪽 벽에도 문이 나고 <b>오른쪽 방</b>이 생겨요 (왼쪽 방도 넓어져요)!</p>' : next === 10 ? '<p class="inv-help">🚪 거실 정면(안쪽 벽)에 문이 나고 <b>안방</b>이 생겨요!</p>' : ''}<p class="inv-help">먼저 넓히고, 대출금 <b>${fmtC(LOANS[next])}</b>을 나중에 이 창구에서 갚아요.<br>빚을 다 갚아야 다음에 또 넓힐 수 있어요.</p>`
+      h += `<p class="inv-label">넓히기 → ${STAGE_NAMES[next]} (${sizeText(next)})</p>${next === UP_LV ? '<p class="inv-help">🪜 계단이 생기고 <b>2층</b>에 올라갈 수 있어요!</p>' : next === 8 ? '<p class="inv-help">🚪 거실 왼쪽 벽에 문이 나고 <b>왼쪽 방</b>으로 들어갈 수 있어요!</p>' : next === 9 ? '<p class="inv-help">🚪 거실 오른쪽 벽에도 문이 나고 <b>오른쪽 방</b>이 생겨요 (왼쪽 방도 넓어져요)!</p>' : next === 10 ? '<p class="inv-help">🚪 거실 정면(안쪽 벽)에 문이 나고 <b>안방</b>이 생겨요!</p>' : ''}<p class="inv-help">필요한 레벨 <b>Lv ${HOUSE_NEED_LV[next]}</b> · 먼저 넓히고, 대출금 <b>${fmtC(LOANS[next])}</b>을 나중에 이 창구에서 갚아요.<br>빚을 다 갚아야 다음에 또 넓힐 수 있어요.</p>`
         + `<div class="btns"><button type="button" data-hk="up" ${why ? 'disabled' : ''}>🏠 ${STAGE_NAMES[next]}(으)로 넓히기</button></div>${why ? `<p class="inv-help">🔒 ${esc(why)}</p>` : ''}`;
     } else h += '<p class="inv-help">가장 넓은 집이에요! 🎉</p>';
     if (home.debt) {
@@ -1386,7 +1445,7 @@ export function renderDecoPanel(el, { lot, home: whole, floor = 0, bag, lv = 0, 
   const door = new Set(roomDoorCells(home).map(String));
   const stairs = new Set(stairCells(home).map(String));
   const sideDoor = new Set(passageCells(home).filter((q) => q.kind === 'door').flatMap((q) => q.cells).map(String)); // 옆방 문 앞 (비워 둔다)
-  const floorWood = SKIN_TONE[skinOf(whole, home.floor ?? 0).floor] ?? woodOf(floors(home)[0]?.[0] ?? 'floor_oak').inner;
+  const floorWood = !whole.lv ? DIRT : SKIN_TONE[skinOf(whole, home.floor ?? 0).floor] ?? woodOf(floors(home)[0]?.[0] ?? 'floor_oak').inner; // 텐트는 흙바닥
   const owner = new Map(); // 가구 칸 → 가구 (벽 가구가 위)
   for (const f of [...home.furn].sort((a, b) => !!houseItem(a[0]).def.wall - !!houseItem(b[0]).def.wall)) for (const c of furnCells(f)) owner.set(String(c), f);
   let g = '';
@@ -1407,10 +1466,13 @@ export function renderDecoPanel(el, { lot, home: whole, floor = 0, bag, lv = 0, 
   // 벽지·바닥: 이 방에 바른 것 (떼기) · 가방에 든 것 (바르기)
   const sk = skinOf(whole, home.floor ?? 0);
   const skins = [...bag].filter(([id, n]) => n > 0 && skinDef(id));
+  if (!home.lv) h += '<p class="inv-label">벽지·바닥</p><p class="inv-help">텐트는 흙바닥에 천 벽이라 못 발라요. 마을회관 창구 1에서 일반 집으로 넓히면 발라요.</p>';
+  else {
   h += '<p class="inv-label">벽지·바닥 <small>이 방에 발라요</small></p><div class="btns">';
   for (const k of ['wall', 'floor']) h += sk[k] ? `<button type="button" data-skinoff="${k}">${houseItem(sk[k]).def.icon} ${esc(houseItem(sk[k]).name)} 떼기</button>` : `<span class="note">${k === 'wall' ? '벽지' : '바닥'}: 그대로 (나무)</span>`;
   h += '</div><div class="home-pick">' + (skins.length ? skins.map(([id, n]) => `<button type="button" data-skin="${id}">${houseItem(id).def.icon} ${esc(houseItem(id).name)} <b>${n}</b> 바르기</button>`).join('')
     : '<p class="inv-help">가방에 벽지·바닥이 없어요. 가구 공방 작업대에서 만들어 와요.</p>') + '</div>';
+  }
   h += stageHtml(home);
   h += doorSignHtml(home);
   el.innerHTML = h;

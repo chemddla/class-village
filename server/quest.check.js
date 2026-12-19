@@ -231,19 +231,19 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
   for (let m = 0; m <= 27; m++) assert.ok(mqMigrate(m) >= m && mqMigrate(m) <= MAIN_STEPS.length);
   // 판 1 → 2: 8장 맨 앞(17)에 돌 무기 단계
   // (판 3 에서 4장에 한 단계가 더 들어가 그 앞을 지난 값은 1 씩 더 밀린다 · 판 4 에서 1·2장에 다섯 단계가 더 들어가 5 씩 더 밀린다)
-  assert.equal(mqMigrate(17, 1), 26, '7장을 막 끝냈으면 돌 무기 단계가 다음 차례');
-  assert.equal(mqMigrate(18, 1), 28, '필드보스를 깼으면 돌 무기 단계는 지나간 것으로');
+  assert.equal(mqMigrate(17, 1), 29, '7장을 막 끝냈으면 돌 무기 단계가 다음 차례');
+  assert.equal(mqMigrate(18, 1), 31, '필드보스를 깼으면 돌 무기 단계는 지나간 것으로');
   assert.equal(mqMigrate(32, 1), MAIN_STEPS.length);
   // 판 2 → 3: 4장 돌 생활 도구 다음(9)에 제련소 강화 단계
-  assert.equal(mqMigrate(9, 2), 16, '돌 생활 도구를 막 했으면 강화 단계가 다음 차례');
-  assert.equal(mqMigrate(10, 2), 18, '가방 Lv5 로 넘어갔으면 강화 단계는 지나간 것으로');
+  assert.equal(mqMigrate(9, 2), 19, '돌 생활 도구를 막 했으면 강화 단계가 다음 차례');
+  assert.equal(mqMigrate(10, 2), 21, '가방 Lv5 로 넘어갔으면 강화 단계는 지나간 것으로');
   assert.equal(mqMigrate(33, 2), MAIN_STEPS.length);
   // 판 3 → 4: 생활 세분화 (1장 네 단계 · 2장 낚싯대 · 9장 숲 버섯·안개 늪)
   assert.equal(mqMigrate(1, 3), 1, "'다른 생활'을 하던 중이면 꽃 꺾기부터");
   assert.equal(mqMigrate(2, 3), 6, "'다른 생활'을 했으면 새 생활 단계는 지나간 것으로, 방어구 차례");
   assert.equal(mqMigrate(3, 3), 7, '1장을 막 끝냈으면 2장 낚싯대가 다음 차례');
-  assert.equal(mqMigrate(22, 3), 30, '깊은 숲에 들어갔으면 숲 버섯이 다음 차례');
-  assert.equal(mqMigrate(23, 3), 33, '9장을 마쳤으면 새 9장 단계는 지나간 것으로');
+  assert.equal(mqMigrate(22, 3), 33, '깊은 숲에 들어갔으면 숲 버섯이 다음 차례');
+  assert.equal(mqMigrate(23, 3), 36, '9장을 마쳤으면 새 9장 단계는 지나간 것으로');
   assert.equal(mqMigrate(34, 3), MAIN_STEPS.length);
   // 판 4 → 5: 2장 오두막 짓기 앞(8)에 텐트 키트 받기 (판 5 에서 그 뒤를 지난 값은 1 씩 더 밀린다 · 위 숫자들도 그만큼)
   assert.equal(mqMigrate(8, 4), 8, '오두막 짓기 차례였으면 텐트 키트 받기부터 (이미 집이 있으면 바로 넘어간다)');
@@ -251,9 +251,19 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
   assert.equal(mqMigrate(41, 4), MAIN_STEPS.length);
   // 판 5 → 6: 2장 가방 Lv3 앞(11)에 일반 집으로 넓히기 · 5장 끝(20)에 빚 갚고 집 넓히기 (위 숫자들도 지나간 만큼 밀린다)
   assert.equal(mqMigrate(11, 5), 11, '가방 Lv3 차례였으면 일반 집으로 넓히기부터 (이미 넓혔으면 바로 넘어간다)');
-  assert.equal(mqMigrate(12, 5), 13, '2장을 마쳤으면 넓히기 단계는 지나간 것으로');
-  assert.equal(mqMigrate(20, 5), 21, '5장을 막 끝냈으면 빚 갚고 집 넓히기가 다음 차례');
-  assert.equal(mqMigrate(21, 5), 23, '6장에 들어갔으면 5장 집 단계는 지나간 것으로');
+  assert.equal(mqMigrate(12, 5), 15, '2장을 마쳤으면 넓히기 단계는 지나간 것으로 (판 7 에서 넓히기는 4장으로 옮겨 하나 당겨진다)');
+  assert.equal(mqMigrate(20, 5), 24, '5장을 막 끝냈으면 빚 갚고 집 넓히기가 다음 차례');
+  assert.equal(mqMigrate(21, 5), 26, '6장에 들어갔으면 5장 집 단계는 지나간 것으로');
   assert.equal(mqMigrate(42, 5), MAIN_STEPS.length);
+  // 판 6 → 7: 2장 일반 집으로 넓히기(11)를 4장 맨 앞(14)으로
+  assert.equal(mqMigrate(11, 6), 11, '넓히기 차례였으면 2장 가방 Lv3 가 다음 차례 (넓히기는 4장에서)');
+  assert.equal(mqMigrate(12, 6), 11, '넓히고 가방 차례였으면 가방 Lv3 그대로');
+  assert.equal(mqMigrate(14, 6), 16, '3장 가방 Lv4 차례였으면 그대로');
+  assert.equal(mqMigrate(15, 6), 18, '4장에 들어갔으면 넓히기는 지나간 것으로');
+  assert.equal(mqMigrate(44, 6), MAIN_STEPS.length);
+  // 판 7 → 8: 2장 가방 Lv3 앞(11)에 텐트 꾸미기 세 단계
+  assert.equal(mqMigrate(11, 7), 11, '가방 Lv3 차례였으면 가구 만들기부터 (이미 했으면 바로 넘어간다)');
+  assert.equal(mqMigrate(12, 7), 15, '2장을 마쳤으면 꾸미기 단계는 지나간 것으로');
+  assert.equal(mqMigrate(44, 7), MAIN_STEPS.length);
 }
 console.log('quest.check: ok');

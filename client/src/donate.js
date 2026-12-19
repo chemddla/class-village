@@ -1,6 +1,6 @@
 // 학급 기부함 (화면): 광장 북동쪽 나무 기부함 + 모인 돈 간판 · 기부함 창 (규칙은 shared/donate.js, 서버는 server/donate.js)
 import * as THREE from 'three';
-import { toon, addOutline } from './materials.js';
+import { toon, basic, addOutline } from './materials.js';
 import { SHOP_REACH } from '../../shared/shop.js';
 import { DONATE, DONATE_GOAL, DONATE_STEPS, FEAST, feastOn, donateTop } from '../../shared/donate.js';
 import { fmtC } from './shop.js';
@@ -33,7 +33,7 @@ export function createDonateBox(scene) {
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   const board = add(paint(new THREE.BoxGeometry(0.9, 0.45, 0.04), 0xf3e2b8), 0, 1.3, -0.3);
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.43), new THREE.MeshBasicMaterial({ map: tex }));
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.43), basic(0xffffff, { map: tex })); // basic: 땅이 휘는 만큼 같이 휜다 (그냥 MeshBasicMaterial 이면 판만 떠 보인다)
   face.position.set(0, 0, 0.021);
   board.add(face);
   const draw = (d) => {

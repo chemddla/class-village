@@ -10,11 +10,11 @@
 //                homeIn: 집 터 번호 (바깥 문 앞에서 들어가기) · homeOut (집 안 문 앞에서 나가기) → 서버가 옮기고 'fix' 로 알린다
 //   서버 → 학생  homeMade: [물건 id, 개수, 쓴 C] · homes: { mine: 내 집 터 번호 (0 = 없음), list: [[집 터, 이름, home], ...] }
 //                homeSync: [집 터, 이름, home] (모두에게) · homeNo: 못 한 까닭 · shopNo: 만들기를 못 한 까닭
-import { fromCm, toCm, BAG_MAX, HOUSE_LOTS, mergeLook, cleanLook, SALON_PRICE, SALON_PICK_PRICE, salonOrder } from '../shared/world.js';
+import { fromCm, toCm, BAG_MAX, HOUSE_LOTS, levelOf, mergeLook, cleanLook, SALON_PRICE, SALON_PICK_PRICE, salonOrder } from '../shared/world.js';
 import { CLOTH_BY_ID, SLOTS, clothesDay, clothBuyable, isAcc, clothList, wearLook, origList, slotLook, wornId, ORIG } from '../shared/clothes.js';
 import { SHOP_REACH, MONEY_MAX, bagRoom, bagUsed, bagSlots, fullText, BAG_TIP } from '../shared/shop.js';
 import { takeMats, buildLevel } from '../shared/ages.js';
-import { newHome, floorHome, roomFloor, passages, HOUSE_LV_MAX, cannotUpHouse, upHouse, LOANS, MOVE_PRICE, STAGE_NAMES, stageParts, spotWhy, snapSpot, houseSolid, homeDeskNear, HALL_OUT, HOUSE_ITEMS, HOME_QUESTS, HOME_QUEST_XP, homeQuestsNew, CRAFT_MAX, cannotCraft, craftCost, craftPrice, cleanHome, lotOk, nearAt, putFurn, takeFurn, putSkin, takeSkin, putYard, takeYard, fitYard, homeZone, roomAt, roomBlocked, doors, cellAt, SALON_LOT, salonChairNear, CLOTHES_LOT, VISITS, visitOf, accShopNear, WORKSHOP_BENCH } from '../shared/house.js';
+import { visitDoor, newHome, floorHome, roomFloor, passages, HOUSE_LV_MAX, cannotUpHouse, upHouse, LOANS, MOVE_PRICE, STAGE_NAMES, stageParts, spotWhy, snapSpot, houseSolid, homeDeskNear, HALL_OUT, HOUSE_ITEMS, HOME_QUESTS, HOME_QUEST_XP, homeQuestsNew, CRAFT_MAX, cannotCraft, craftCost, craftPrice, cleanHome, lotOk, nearAt, putFurn, takeFurn, putSkin, takeSkin, putYard, takeYard, fitYard, homeZone, roomAt, roomBlocked, doors, cellAt, SALON_LOT, salonChairNear, CLOTHES_LOT, VISITS, visitOf, accShopNear, WORKSHOP_BENCH } from '../shared/house.js';
 import * as classes from './classes.js';
 import { checkQuest } from './shop.js';
 
@@ -274,7 +274,8 @@ export function setupHome(room) {
     const v = VISITS[id];
     if (!p || !v) return;
     if (buildLevel(room.village, id) < 1) { client.send('homeNo', `${v.name} 공사를 먼저 해야 들어갈 수 있어요`); return; }
-    if (Math.hypot(fromCm(p.x) - v.out[0], fromCm(p.z) - v.out[1]) > DOOR_REACH + 0.8) { client.send('homeNo', `${v.name} 문 앞에서 들어가 봐요`); return; }
+    const [ox, oz] = visitDoor(id, room.village);
+    if (Math.hypot(fromCm(p.x) - ox, fromCm(p.z) - oz) > DOOR_REACH + 0.8) { client.send('homeNo', `${v.name} 문 앞에서 들어가 봐요`); return; }
     warp(client, p, v.in);
   });
   room.onMessage('visitOut', (client) => {
@@ -282,7 +283,7 @@ export function setupHome(room) {
     const v = p && VISITS[visitOf(roomAt(fromCm(p.x), fromCm(p.z)))];
     if (!v) return;
     if (!near(p, v.in)) { client.send('homeNo', '문 앞에서 나가 봐요'); return; }
-    warp(client, p, v.out);
+    warp(client, p, visitDoor(visitOf(roomAt(fromCm(p.x), fromCm(p.z))), room.village));
   });
   // 옷 사기: [옷 id, 바로 입기]. 옷가게 안에서 오늘 진열된 옷 (소품은 소품샵 앞에서 늘) · 이미 가진 옷은 다시 안 산다 → clothDone: [옷 id, 입었나]
   const look = (p) => { try { return JSON.parse(p.look || '{}') ?? {}; } catch { return {}; } };
@@ -347,7 +348,7 @@ export function setupHome(room) {
   room.homeEscape = (client, p) => {
     const lot = roomAt(fromCm(p.x), fromCm(p.z));
     const v = VISITS[visitOf(lot)];
-    if (v) { warp(client, p, v.out); return true; }
+    if (v) { warp(client, p, visitDoor(visitOf(lot), room.village)); return true; }
     const d = room.homes.get(lot) && doors(lot, room.homes.get(lot).home)[0];
     if (!d) return false;
     warp(client, p, d.out);
@@ -392,7 +393,7 @@ export function setupHome(room) {
     room.broadcast('homeSync', [w.lot, room.homes.get(w.lot).name, w.home]);
   });
   room.onMessage('homeUp', (client) => desk(client, (h, p, no, w) => {
-    const why = cannotUpHouse(h);
+    const why = cannotUpHouse(h, levelOf(p.xp ?? 0).lv);
     if (why) return no(why);
     upHouse(h);
     unstick(w.lot);

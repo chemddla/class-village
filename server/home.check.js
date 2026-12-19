@@ -142,7 +142,10 @@ const chairAt = furnWorld(k.lot, k.home, k.home.furn[0][1], k.home.furn[0][2]);
 const [ex, ez] = cellAt(k.home.at, 2, 3); // 일반 집(2 × 2)에는 없고 Lv2(2 × 3)에 생기는 칸
 q.x = toCm(ex); q.z = toCm(ez);
 toDesk();
+assert.match(act('homeUp')[1], /Lv 10/, 'Lv1 은 텐트를 못 넓힌다');
+p.xp += 4500; // Lv1 → Lv10 경험치 (100 + 200 + … + 900)
 assert.equal(act('homeUp')[0], 'homeDone');
+p.xp -= 4500; // 넓히며 받은 퀘스트 경험치만 남긴다
 assert.equal(k.home.lv, 1);
 assert.equal(k.home.debt, LOANS[1]);
 assert.deepEqual(furnWorld(k.lot, k.home, k.home.furn[0][1], k.home.furn[0][2]), chairAt);
@@ -160,12 +163,15 @@ assert.equal(p.c, 200);
 act('homePay', 99999);
 assert.equal(p.c, 0);
 assert.match(act('homePay', 10)[1], /갚을 돈/);
-p.c = 5000;
+p.c = 10000;
 act('homePay', 99999);
 assert.equal(k.home.debt, 0);
-assert.equal(p.c, 5000 - (LOANS[1] - 300));
+assert.equal(p.c, 10000 - (LOANS[1] - 300));
 assert.match(act('homePay', 10)[1], /갚을 빚이 없/);
+assert.match(act('homeUp')[1], /Lv 12/, '집 Lv2 는 Lv12 부터');
+p.xp += 6600; // Lv1 → Lv12
 act('homeUp');
+p.xp -= 6600;
 assert.equal(k.home.lv, 2);
 assert.ok(!(fromCm(q.x) === ex && fromCm(q.z) === ez), '새 바닥 자리에 있던 친구는 비킨다');
 // 이사: 돈을 내면 집을 접어 키트로 (단계·가구는 그대로). 집 안 손님은 밖으로. 새 자리에 치면 그 단계로 선다
