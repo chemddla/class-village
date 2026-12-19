@@ -116,7 +116,7 @@ export function createParty({ toast, getRoom, getMe, others, onChange, onList })
   }
   function showAsk(from, name, req = false) {
     ask = { from, name, req, until: performance.now() + PARTY_ASK_TIME * 1000 };
-    askBox.innerHTML = `<p><b>${esc(name)}</b>님이<br>${req ? '우리 파티에 들어오고 싶대요!' : '같은 파티를 하재요!'}</p>
+    askBox.innerHTML = `<button type="button" class="win-x no" aria-label="다음에요">✕</button><p><b>${esc(name)}</b>님이<br>${req ? '우리 파티에 들어오고 싶대요!' : '같은 파티를 하재요!'}</p>
       <div><button type="button" class="yes">좋아요</button><button type="button" class="no">다음에요</button></div>
       <small></small>`;
     askBox.classList.remove('hidden');

@@ -526,11 +526,11 @@ export function createTutorial(el, { onSkip, onAck, guide = () => false, onGuide
       const root = document.documentElement.style;
       if (!card) { root.setProperty('--tut-h', '0px'); return; }
       // 아래 단추 줄: 길 안내 · (알았어요 | 나중에 할래요 ›) · 오른쪽 끝에 안내 숨기기. '나중에'는 미루는 것이라 눈에 덜 띄는 색
-      el.innerHTML = `${card.top}<h4>${card.head}</h4><p>${brHtml(card.text, 26)}</p><div class="tut-btns">`
+      el.innerHTML = `<button type="button" class="win-x tut-skip" aria-label="안내 숨기기">✕</button>${card.top}<h4>${card.head}</h4><p>${brHtml(card.text, 26)}</p><div class="tut-btns">`
         + (card.noGuide ? '' : `<button type="button" class="tut-guide${guide() ? ' on' : ''}">${guideText()}</button>`)
         + (card.ack ? `<button type="button" class="tut-ack${card.ack.ackText ? ' later' : ''}">${card.ack.ackText ? `${card.ack.ackText} ›` : '알았어요'}</button>` : '')
         + '<button type="button" class="tut-skip">안내 숨기기</button></div>';
-      el.querySelector('.tut-skip').onclick = onSkip;
+      for (const b of el.querySelectorAll('.tut-skip')) b.onclick = onSkip;
       if (!card.noGuide) el.querySelector('.tut-guide').onclick = onGuide;
       if (card.ack) el.querySelector('.tut-ack').onclick = () => onAck(ackFlag(card.ack));
       if (prevRank >= 0 && card.rank > prevRank) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } // 다음 단계로 넘어가면 톡 튀어나온다

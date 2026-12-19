@@ -33,7 +33,8 @@ export function createDutyMenu(on) {
     items.push(['건물 키우기', () => on.build(home)]);
     items.push(['이야기 나누기', () => on.talk(i)]);
     now = { i, x, z, items };
-    el.innerHTML = '';
+    el.innerHTML = '<button type="button" class="win-x" aria-label="창 닫기">✕</button>';
+    el.firstChild.onclick = close;
     const h = document.createElement('h3');
     h.style.margin = '0 0 8px';
     h.style.fontSize = '14px';

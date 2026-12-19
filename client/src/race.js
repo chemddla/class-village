@@ -635,7 +635,7 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
   function openMenu() {
     listOpen = false;
     panel.dataset.view = ''; // 활쏘기 대결 방 목록(duel.js)도 닫힌 것으로
-    panel.innerHTML = `<h3>놀이터</h3>
+    panel.innerHTML = `<button type="button" class="win-x" data-act="close" aria-label="창 닫기">✕</button><h3>놀이터</h3>
       <p class="party-note">무엇을 하고 놀까요?</p>
       ${PLAYS.map((o) => `<button type="button" class="party-main" data-act="play" data-id="${o.id}">${esc(o.name)}</button>
         <p class="party-note">${esc(o.about).replace(/([.!]) /g, '$1<br>')}</p>`).join('')}
@@ -648,7 +648,7 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
         <span>${esc(r.name)} <small>${r.n}/${r.max}명</small></span>
         ${r.ph !== 'lobby' ? '<small>경주 중</small>' : r.n >= r.max ? '<small>꽉 찼어요</small>' : `<button type="button" class="join" data-act="join" data-id="${r.id}">들어가기</button>`}
       </div>`;
-    panel.innerHTML = `<h3>장애물 달리기</h3>
+    panel.innerHTML = `<button type="button" class="win-x" data-act="close" aria-label="창 닫기">✕</button><h3>장애물 달리기</h3>
       <p class="party-note">친구 방에 들어가거나, 새 방을 만들어요.<br>방장은 친구들이 모두 준비하면 출발할 수 있어요.</p>
       <div class="party-list race-list">${rooms.length ? rooms.map(row).join('') : '<p class="party-note">아직 방이 없어요. 첫 방을 만들어 봐요!</p>'}</div>
       <button type="button" class="party-main" data-act="make">＋ 방 만들기 (내가 방장)</button>

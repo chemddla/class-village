@@ -5616,7 +5616,8 @@ ui.inv.addEventListener('click', (e) => {
 // 펼치는 칸(우리반 진행상황·조작키)의 ✕: 접는다
 for (const b of document.querySelectorAll('details > .win-x')) b.addEventListener('click', () => { b.parentNode.open = false; });
 // 창마다 오른쪽 위 ✕ 닫기 버튼. 창 내용을 innerHTML 로 다시 그리면 버튼이 지워지므로 그때마다 다시 붙인다
-for (const [panel, close] of [[ui.inv], [dexPanel], [infoPanel], [skillPanel], [questPanel], [dailyPanel], [equipPanel], [$id('look-panel')], [$id('party-panel')], [peekPanel], [buildPanel, closeBuild], [shopPanel, closeShop]]) {
+for (const [panel, close] of [[ui.inv], [dexPanel], [infoPanel], [skillPanel], [questPanel], [dailyPanel], [equipPanel], [$id('look-panel')], [$id('party-panel')], [peekPanel], [buildPanel, closeBuild], [shopPanel, closeShop],
+  [mailPanel], [dailyPop], [raidPop], [fpsMenu, closeFpsMenu], [$id('salon-panel'), () => (local.sitting?.chair !== undefined ? standUp() : $id('salon-panel').classList.add('hidden'))]]) {
   const x = document.createElement('button');
   x.type = 'button';
   x.className = 'win-x';

@@ -264,7 +264,7 @@ function makePicker(onPick, onClose) {
   const el = document.createElement('div');
   el.id = 'dgPick';
   el.className = 'hidden';
-  el.innerHTML = `<h3></h3><p>난이도를 골라요.<br>구역의 몬스터를 모두 쓰러뜨려야 다음 길이 열려요</p><div class="dg-diffs"></div><button type="button" class="dg-close">그만두기</button>`;
+  el.innerHTML = `<button type="button" class="win-x dg-close" aria-label="창 닫기">✕</button><h3></h3><p>난이도를 골라요.<br>구역의 몬스터를 모두 쓰러뜨려야 다음 길이 열려요</p><div class="dg-diffs"></div><button type="button" class="dg-close">그만두기</button>`;
   const list = el.querySelector('.dg-diffs');
   let kind = 0;
   const btns = DG_DIFFS.map((_, d) => {
@@ -275,7 +275,7 @@ function makePicker(onPick, onClose) {
     list.appendChild(b);
     return b;
   });
-  el.querySelector('.dg-close').addEventListener('click', onClose);
+  for (const b of el.querySelectorAll('.dg-close')) b.addEventListener('click', onClose);
   document.body.appendChild(el);
   return {
     open(myLv, k = 0, shopLv = 0, money = 0) {
@@ -303,7 +303,7 @@ export function makeBox(id, html, acts) {
   const el = document.createElement('div');
   el.id = id;
   el.className = 'dg-box hidden';
-  el.innerHTML = html;
+  el.innerHTML = acts.close ? `<button type="button" class="win-x" data-act="close" aria-label="창 닫기">✕</button>${html}` : html; // 닫을 수 있는 창은 오른쪽 위 ✕
   for (const b of el.querySelectorAll('[data-act]')) b.addEventListener('click', () => acts[b.dataset.act]?.());
   document.body.appendChild(el);
   return el;

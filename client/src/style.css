@@ -1155,3 +1155,15 @@ body:has(#burger-game:not(.hidden)) #toast { z-index: 60; } /* 주방 화면 위
 .donate-top { margin: 4px 0 6px; padding-left: 22px; }
 .donate-top li { margin: 2px 0; }
 .donate-top li.me { font-weight: bold; color: #c8443c; }
+
+/* 가운데 뜨는 작은 창·flex 창의 ✕: 창 자체 단추 꾸밈을 덮고 오른쪽 위에 겹쳐 띄운다 */
+.bg-card { position: relative; }
+#dgPick > .win-x, .dg-box > .win-x, #party-ask > .win-x, #fps-menu > .win-x, #cat-duty > .win-x, #play-panel > .win-x, #burger-game .bg-card > .win-x, #tutorial > .win-x {
+  position: absolute; top: 8px; right: 8px; margin: 0; float: none; flex: none; width: 26px; height: 26px; padding: 0;
+  border: none; border-radius: 8px; background: #f3ead8; color: var(--ink); opacity: 1; box-shadow: none;
+  font-size: 14px; font-weight: 800; line-height: 26px;
+}
+#dgPick > .win-x:hover, .dg-box > .win-x:hover, #party-ask > .win-x:hover, #fps-menu > .win-x:hover, #cat-duty > .win-x:hover, #play-panel > .win-x:hover, #burger-game .bg-card > .win-x:hover, #tutorial > .win-x:hover { background: #e6d8bd; }
+#tutorial > .win-x ~ h4, #party-ask > .win-x ~ p { padding-right: 26px; }
+#mail-panel > .win-x { padding: 0; border: none; background: #f3ead8; color: var(--ink); font-size: 14px; }
+#mail-panel > .win-x:hover { background: #e6d8bd; }

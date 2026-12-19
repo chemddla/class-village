@@ -732,7 +732,7 @@ export function createDuel({ scene, camera, toast, getRoom, setYaw, onHurt, ammo
     ? TEAM.map((t, i) => `<button type="button" class="join team t${i}" data-act="djoin" data-id="${r.id}" data-team="${i}" ${duelTeamOk(i, r.t) ? '' : 'disabled title="이 팀은 꽉 찼어요"'}>${t.icon} ${r.t[i]}</button>`).join('')
     : `<button type="button" class="join" data-act="djoin" data-id="${r.id}">들어가기</button>`}
       </div>`;
-    panel.innerHTML = `<h3>활쏘기 대결</h3>
+    panel.innerHTML = `<button type="button" class="win-x" data-act="close" aria-label="창 닫기">✕</button><h3>활쏘기 대결</h3>
       <p class="party-note">친구 방에 들어가거나 새 방을 만들어요.<br>최대 ${DUEL_TEAM_MAX}:${DUEL_TEAM_MAX} · 모이는 대로 시작!<br>대결 중에도 들어갈 수 있어요.<br><b>방장이 방식을 골라요</b><br>${KIND_NOTE.round}<br>${KIND_NOTE.tdm}</p>
       <div class="party-list race-list">${rooms.length ? rooms.map(row).join('') : '<p class="party-note">아직 방이 없어요. 첫 방을 만들어 봐요!</p>'}</div>
       <button type="button" class="party-main" data-act="dmake">＋ 방 만들기</button>

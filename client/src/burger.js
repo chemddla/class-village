@@ -78,7 +78,7 @@ export function createBurger({ toast, getRoom, setInput }) {
     cancelAnimationFrame(raf);
     const best = bests();
     root.innerHTML = `<div class="bg-card bg-intro">
-      <h2>햄버거 가게</h2>
+      <button type="button" class="win-x" data-act="close" aria-label="창 닫기">✕</button><h2>햄버거 가게</h2>
       <p>손님이 주문하면 <b>${BURGER_TIME / 60}분</b> 동안 빠르게 만들어 줘요!</p>
       <ol>
         <li>🧈 <b>버터</b>를 골라 빈 철판에 톡톡 ${BUTTER_TAPS}번 발라요<br>굽는 것은 모두 버터 바른 칸에서!</li>
@@ -402,7 +402,7 @@ export function createBurger({ toast, getRoom, setInput }) {
     if (record) { best[g.lv] = g.score; try { localStorage.setItem(BEST_KEY, JSON.stringify(best)); } catch { /* 저장 못 해도 놀이는 계속 */ } }
     const msg = g.served >= 10 ? '최고의 요리사예요!' : g.served >= 5 ? '손님들이 좋아했어요!' : '다음엔 더 많이 만들어 봐요!';
     root.innerHTML = `<div class="bg-card bg-intro">
-      <h2>가게 문 닫을 시간!</h2>
+      <button type="button" class="win-x" data-act="close" aria-label="창 닫기">✕</button><h2>가게 문 닫을 시간!</h2>
       <p>레벨 ${g.lv} · ${levelOf(g.lv).name}</p>
       <p class="bg-big">${g.score}점</p>
       ${record ? '<p class="bg-best">이 레벨 최고 점수!</p>' : ''}
