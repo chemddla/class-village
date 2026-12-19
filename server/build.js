@@ -23,6 +23,8 @@ import { cleanStore } from '../shared/store.js';
 import { setupStore } from './store.js';
 import { cleanDonate } from '../shared/donate.js';
 import { setupDonate } from './donate.js';
+import { setupMuseum } from './museum.js';
+import { cleanMuseum } from '../shared/museum.js';
 
 // 서버 움직임 검사(isBlocked)는 학급 마을을 가리지 않아, 안이 있는 건물 표지판은 늘 지나갈 수 있게 둔다 (화면이 짓기 전에는 막는다)
 // shortcut: 짓기 전 표지판도 서버는 안 막음, 서버가 학급마다 막힘을 따로 보게 되면 그때 마을별로
@@ -39,6 +41,7 @@ export function setupBuild(room, { all }) {
   room.village.decor = cleanDecor(saved?.decor); // 마을 꾸미기 (shared/decor.js): { 자리 id: [꾸밈 id, 만든 학생] }
   room.village.store = cleanStore(saved?.store); // 마을 창고 (shared/store.js): { lv, items }
   room.village.donate = cleanDonate(saved?.donate); // 학급 기부함 (shared/donate.js): { c, until, n, by }
+  room.village.museum = cleanMuseum(saved?.museum); // 박물관 기증 (shared/museum.js): { fish, bug, fossil: { id: 낸 학생 } }
   if (all) room.village.open = Object.keys(BUILDINGS); // 체험 마을은 늘 모든 공사가 열려 있다
   const v = room.village;
   const save = () => classes.storeVillage(key, v);
@@ -187,6 +190,7 @@ export function setupBuild(room, { all }) {
   setupDecor(room, v, share); // 마을 꾸미기: 마을회관 앞 꾸미기 작업대 (server/decor.js)
   setupStore(room, v, share, save); // 마을 창고: 마을회관에서 개설, 광장 창고 상자 (server/store.js)
   setupDonate(room, v, save); // 학급 기부함: 광장 북동쪽, 목표를 채우면 마을 잔치 (server/donate.js)
+  setupMuseum(room, v, share); // 박물관 기증: 박물관 안 나비 · 무인 기증함 (server/museum.js)
 
-  return { reset: () => { for (const k of Object.keys(v)) delete v[k]; Object.assign(v, newVillage(all), { decor: {}, store: cleanStore(), donate: cleanDonate() }); share(); }, ranchDrop };
+  return { reset: () => { for (const k of Object.keys(v)) delete v[k]; Object.assign(v, newVillage(all), { decor: {}, store: cleanStore(), donate: cleanDonate(), museum: cleanMuseum() }); share(); }, ranchDrop };
 }

@@ -6,8 +6,8 @@
 //                title: 칭호 id (얻은 칭호만, 같은 칭호·빈 글자면 뗀다 · shared/title.js)
 //   서버 → 학생  sold: [물건 id, 개수, 받은 C] · soldTool: [이름, 받은 C] · bought: [상품 id, 개수, 쓴 C] · made: 만든 것 id · repaired: 도구 이름 · enhanced: [id, 'up'|'keep'|'down'|'break', 새 수치] · shopNo: 못 한 까닭
 import { titleOk } from '../shared/title.js';
-import { SMITHY_BENCH, SHOP_IN_COUNTER } from '../shared/house.js';
-import { fromCm, levelOf, SKILLS, SKILL_QUESTS, PASSIVE_LV, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, MAIN_STEPS, mainOpen, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, FORGE_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
+import { SMITHY_BENCH, SHOP_IN_COUNTER, FLOWER_COUNTER, FLOWER_LOT, roomAt } from '../shared/house.js';
+import { SEED_BY_ID, fromCm, levelOf, SKILLS, SKILL_QUESTS, PASSIVE_LV, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, MAIN_STEPS, mainOpen, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, FORGE_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
 import { job2Complete, job2Finish } from './job2.js';
 import { SHOP_COUNTER, SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, toolSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText, copyBagFree } from '../shared/shop.js';
 import { pickMat, takeMats, buildLevel } from '../shared/ages.js';
@@ -143,6 +143,8 @@ export function setupShop(room) {
   };
   const nearTo = (p, who) => Math.hypot(fromCm(p.x) - who.x, fromCm(p.z) - who.z) <= SHOP_REACH + 0.8; // 걷는 중 어긋남을 조금 봐준다
   const near = (p) => nearTo(p, SHOP_IN_COUNTER); // 상점 안 계산대 (바깥 계산대는 없앴다: 앞문으로 들어가 안에서 사고판다)
+  // 꽃집 안 (꽃집 Lv1 부터 · 계산대든 랙돌 곁이든): 꽃씨를 사고판다
+  const atFlower = (p) => buildLevel(room.village, 'seed') >= 1 && (nearTo(p, FLOWER_COUNTER) || roomAt(fromCm(p.x), fromCm(p.z)) === FLOWER_LOT);
 
   room.onMessage('sell', (client, m) => {
     const p = room.state.players.get(client.sessionId);
@@ -150,10 +152,12 @@ export function setupShop(room) {
     const [id] = m;
     if (typeof id !== 'string' || id.length > 40) return;
     const shopLv = buildLevel(room.village, 'shop');
-    if (shopLv < 1) { client.send('shopNo', '상점이 아직 없어요. 상점 터 표지판 앞에서 X를 눌러 다 같이 지어요'); return; }
-    if (!near(p)) { client.send('shopNo', '상점 계산대에 더 가까이 가 봐요'); return; }
-    const shut = cannotSell(id, shopLv);
-    if (shut) { client.send('shopNo', shut); return; }
+    if (!(SEED_BY_ID[id] && atFlower(p))) { // 꽃씨는 꽃집에서도 판다
+      if (shopLv < 1) { client.send('shopNo', '상점이 아직 없어요. 상점 터 표지판 앞에서 X를 눌러 다 같이 지어요'); return; }
+      if (!near(p)) { client.send('shopNo', '상점 계산대에 더 가까이 가 봐요'); return; }
+      const shut = cannotSell(id, shopLv);
+      if (shut) { client.send('shopNo', shut); return; }
+    }
     const price = sellPrice(id);
     const have = p.bag.get(id) ?? 0;
     if (!price || have <= 0) return;
@@ -187,8 +191,11 @@ export function setupShop(room) {
     if (!p || !Array.isArray(m) || !ready(client)) return;
     const g = typeof m[0] === 'string' && Object.hasOwn(GOOD_BY_ID, m[0]) ? GOOD_BY_ID[m[0]] : null;
     if (!g) return;
-    if (buildLevel(room.village, 'shop') < BUY_LEVEL) { client.send('shopNo', `상점이 ${lvGa(BUY_LEVEL)} 되면 꽃씨를 살 수 있어요`); return; }
-    if (!near(p)) { client.send('shopNo', '상점 계산대에 더 가까이 가 봐요'); return; }
+    // 꽃씨는 상점 계산대(상점 Lv4 부터)나 꽃집 안(꽃집 Lv1 부터)에서 산다
+    if (!atFlower(p)) {
+      if (buildLevel(room.village, 'shop') < BUY_LEVEL) { client.send('shopNo', `상점이 ${lvGa(BUY_LEVEL)} 되면 꽃씨를 살 수 있어요 (꽃집에서도 팔아요)`); return; }
+      if (!near(p)) { client.send('shopNo', '상점 계산대에 더 가까이 가 봐요'); return; }
+    }
     const own = ownList(p.own);
     let n = 1;
     if (g.tool) {

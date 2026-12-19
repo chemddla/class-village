@@ -8,6 +8,7 @@ import {
 } from '../../shared/ages.js';
 import { paint, vertexColorToon, litToon, addOutline, toon, basic, TIME } from './materials.js';
 import { HOURS, openAt } from '../../shared/weather.js';
+import { museumStage } from '../../shared/museum.js';
 
 // ── 모양 ──
 const C = {
@@ -19,6 +20,7 @@ const box = (w, h, d, x, y, z, color, ry = 0) => paint(new THREE.BoxGeometry(w, 
 const cyl = (r, h, x, y, z, color, { rx = 0, rz = 0, ry = 0, seg = 8, r2 = r } = {}) =>
   paint(new THREE.CylinderGeometry(r2, r, h, seg).rotateX(rx).rotateZ(rz).rotateY(ry).translate(x, y, z), color);
 const ball = (r, x, y, z, color) => paint(new THREE.IcosahedronGeometry(r, 1).translate(x, y, z), color);
+const cone = (r, h, x, y, z, color, seg = 8) => paint(new THREE.ConeGeometry(r, h, seg).translate(x, y, z), color);
 
 // 터의 '앞'(문 쪽) 방향 단위 벡터와, 앞을 +z 로 두었을 때의 회전
 const FACE = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] };
@@ -259,6 +261,20 @@ function gableRoof(parts, W, D, H, rise, color, dark, fill, { lines, alt, ridge,
   if (fillLine) gableBoards(parts, W, D, H, (z) => rise * 0.92 * (1 - Math.abs(z) / (D / 2)), fillLine);
 }
 
+// 박물관 앞 세 단 대리석 계단 윗면 높이 (m, 아니면 0): 캐릭터가 계단을 밟고 올라서게 (main.js bridgeY). 모양은 building 의 museum 계단과 같은 수
+export function museumStepY(x, z, v) {
+  const p = PLOTS.find((q) => q.id === 'museum'), lv = v ? buildLevel(v, 'museum') : 0;
+  if (!p || lv < 1) return 0;
+  const turned = p.door === 'e' || p.door === 'w', W = turned ? p.d : p.w, D = turned ? p.w : p.d;
+  const age = lv > WOOD_LEVELS ? 2 : 1, k = age === 1 ? GROW[Math.min(lv, WOOD_LEVELS) - 1] : 1;
+  const grow = [0.8, 0.87, 0.94, 1, 1][museumStage(v.museum)];
+  const W2 = (W - 1.4) * k * grow, D2 = (D - 1.4) * k * grow;
+  const r = faceRot(p.door), dx = x - p.x, dz = z - p.z;
+  const lx = dx * Math.cos(r) - dz * Math.sin(r), lz = dx * Math.sin(r) + dz * Math.cos(r);
+  for (let s = 2; s >= 0; s--) if (Math.abs(lx) < (W2 + 1.2 - s * 0.3) / 2 && Math.abs(lz - (0.75 - s * 0.1)) < (D2 + 2.6 - s * 0.4) / 2) return 0.16 * (s + 1);
+  return 0;
+}
+
 // 레벨 꾸밈: 등불 기둥 (통나무 기둥 + 불빛)
 // 돌 받침 위 통나무 기둥 + 나무틀 등롱(네 기둥 사이로 따뜻한 불빛) + 뾰족한 나무 뚜껑
 function lantern(parts, x, z, h = 1.5) {
@@ -271,6 +287,8 @@ function lantern(parts, x, z, h = 1.5) {
 // 건물은 한 덩어리로 굳힌 모양이라, 불·연기 자리만 building() 이 그리는 동안 모아 두었다가 (터 기준 좌표)
 // 따로 만든 작은 물체들을 매 화면 시간(TIME)에 맞춰 일렁이고 피어오르게 한다 (makeFx)
 let FX = null;
+let MUSEUM_STAGE = 0;
+export const setMuseumStage = (k) => { MUSEUM_STAGE = k; }; // 건물 시안 화면용 // 박물관 기증 단계 (shared/museum.js museumStage): 겉모습이 커진다 · update 가 박물관 터를 그리기 전에 넣는다
 const fx = (type, x, y, z, s = 1) => FX?.push({ type, x, y, z, s });
 // 연기 한 뭉치: 크고 작은 구름 셋을 겹친 몽글몽글한 덩어리
 const PUFF = mergeGeometries([new THREE.IcosahedronGeometry(0.5, 1), new THREE.IcosahedronGeometry(0.36, 1).translate(0.34, -0.08, 0.1), new THREE.IcosahedronGeometry(0.32, 1).translate(-0.3, -0.05, -0.12)]);
@@ -681,7 +699,7 @@ function building(id, age, W, D, lv = 5) {
   //   마을회관: 높은 벽 + 짚을 세 겹 얹은 모임지붕 + 넓은 문 · Lv2 문 위 작은 지붕 · Lv3 종 달린 작은 탑
   //   꽃집: 복숭아빛 통나무 오두막 + 이끼 지붕(Lv2 부터 꽃이 핌) + 옆에 덩굴 시렁 꽃밭(돌 시대는 유리 온실) · 흙 화분
   //   가구 공방(가구 용품점): 앞이 오각형인 너와 헛간 지붕 + 둥근 창 + 두 짝 유리문·줄무늬 차양 · 의자·서랍장·탁자 간판 · 가게 앞 의자 · Lv2 둥근 탁자·의자 · Lv3 서랍장·화분
-  //   박물관: 두 단 돌 기단(계단) + 앞에 통나무 기둥 줄(레벨마다 늘어남) + 앞으로 세모난 너와 박공 지붕 · Lv2 화석 돌판 · Lv3 화석 뼈 무늬
+  //   박물관: 세 단 대리석 계단 + 홈 파인 이오니아 기둥 줄(나무 시대 레벨마다 늘어남) + 트리글리프 들보 + 세모 박공 금빛 월계관 부조 · 기증 단계마다 커지고 걸개·둥근 지붕·깃발·금빛
   const front = bd / 2;
   const stone = age >= 2;
   const f2 = stone || lv >= 2;
@@ -1069,42 +1087,103 @@ function building(id, age, W, D, lv = 5) {
     lamps = [-1.4, 1.4]; lampZ = front + 0.3; shut = false;
     wins = bw > 3.2 ? [-(bw / 2 - 0.75), bw / 2 - 0.75] : [];
   } else if (id === 'museum') {
-    const Hm = H * 1.1, rise = Math.min(1.1, bw * 0.2);
-    const white = 0xf3efe6;
-    // 두 단 돌 기단 (앞으로 더 나와 계단이 된다) · 나무 시대는 단마다 돌 줄눈
-    parts.push(box(bw + 1.0, 0.22, bd + 2.4, 0, 0.11, 0.7, stone ? 0xd9d3c4 : C.stoneDark), box(bw + 0.6, 0.22, bd + 1.8, 0, 0.33, 0.6, stone ? 0xece6d8 : C.stone));
-    if (wood) for (const [w2, zf2, y2] of [[bw + 1.0, 0.7 + bd / 2 + 1.2, 0.11], [bw + 0.6, 0.6 + bd / 2 + 0.9, 0.33]]) {
-      for (let x = -w2 / 2 + 0.45, k = 0; x < w2 / 2; x += 0.6, k++) parts.push(box(0.03, 0.2, 0.02, x + (y2 > 0.2 ? 0.3 : 0), y2, zf2 + 0.01, 0x7f786d));
+    // 고풍스러운 신전 모양 박물관: 세 단 대리석 계단 · 홈 파인 이오니아 기둥 줄 · 세 겹 들보 (트리글리프 띠) · 세모 박공에 금빛 월계관 부조
+    // 기증 단계(MUSEUM_STAGE, shared/museum.js)마다 커진다: 0 작게 · 1 전시 걸개·청동 등 · 2 둥근 지붕 · 3 깃발·천구의 조각 · 4 금빛 둥근 지붕·붉은 융단
+    const S = MUSEUM_STAGE, grow = [0.8, 0.87, 0.94, 1, 1][S];
+    const W2 = bw * grow, D2 = bd * grow, fz = D2 / 2;
+    const Hc = H * (0.95 + 0.06 * S), rise = Math.min(1.15, W2 * 0.2), y0 = 0.48;
+    const MARB = stone ? 0xf4f0e6 : 0xeadcc0, SHADE = stone ? 0xd9d2c2 : 0xcdbb98, GOLD = 0xe2b84a, ROOF = stone ? 0x7f95a6 : 0x9a6a45, ROOF_D = stone ? 0x667b8c : 0x7d5434;
+    // 세 단 계단 (앞으로 나온다)
+    for (let k = 0; k < 3; k++) parts.push(box(W2 + 1.2 - k * 0.3, 0.16, D2 + 2.6 - k * 0.4, 0, 0.08 + k * 0.16, 0.75 - k * 0.1, k % 2 ? SHADE : MARB));
+    if (S >= 4) { // 붉은 융단: 계단 디딤판·챌판을 따라 얇게 덮는다 (계단 앞 끝 fz+1.45 · 1.75 · 2.05, 높이 0.48 · 0.32 · 0.16)
+      const RED = 0xb0302e, t = 0.015;
+      parts.push(box(1.3, t, 1.45, 0, 0.48 + t / 2, fz + 0.725, RED));
+      for (let k = 0; k < 3; k++) {
+        const edge = fz + 1.45 + k * 0.3, y = 0.48 - k * 0.16;
+        parts.push(box(1.3, 0.16 + t, t, 0, y - 0.08 + t / 2, edge + t / 2, RED)); // 챌판
+        if (k < 2) parts.push(box(1.3, t, 0.3, 0, y - 0.16 + t / 2, edge + 0.15, RED)); // 아래 디딤판
+      }
+      parts.push(box(1.3, t, 0.35, 0, t / 2 + 0.002, fz + 2.05 + 0.175, RED)); // 땅에 닿는 끝
     }
-    if (stone) stoneWalls(parts, bw, bd, Hm, { dw: 1.4, dh: 2.0, color: 0xf0ebe0, dark: 0xd6cfbf });
-    else logWalls(parts, bw, bd, Hm, { a: 0x7a4e33, b: 0x8f5f40, dw: 1.4, dh: 1.9 });
-    // 기둥 위 들보 + 앞으로 세모난 박공 지붕 (기둥 줄 위까지 나온다)
-    parts.push(box(bw + 0.6, 0.3, 1.7, 0, Hm - 0.1, front + 0.75, stone ? white : C.logDark));
-    if (wood) parts.push(cyl(0.17, bw + 0.8, 0, Hm - 0.12, front + 1.6, C.log, { rz: Math.PI / 2 }), cyl(0.14, 0.03, -(bw / 2 + 0.41), Hm - 0.12, front + 1.6, C.logEnd, { rz: Math.PI / 2 }), cyl(0.14, 0.03, bw / 2 + 0.41, Hm - 0.12, front + 1.6, C.logEnd, { rz: Math.PI / 2 }));
-    const t = [];
-    gableRoof(t, bd + 1.4, bw, Hm, rise, stone ? 0xd9d3c4 : C.plank, stone ? 0xc4bdae : C.plankDark, stone ? white : C.logEnd, wood ? { lines: C.plankDark, alt: 0xb98a55, ridge: C.logDark, fillLine: 0xc99a62, step: 0.34 } : {});
-    parts.push(...moved(t, { ry: Math.PI / 2, dz: 0.7 }));
-    // 앞 기둥 줄 (나무 시대 Lv1 둘 · Lv2 넷 · Lv4 여섯): 돌 받침 + 껍질 띠 두른 통나무 + 나무 머리
-    const n = stone ? 6 : [2, 4, 4, 6, 6][lv - 1];
-    for (let i = 0; i < n; i++) {
-      const x = -bw / 2 + 0.3 + (i * (bw - 0.6)) / (n - 1);
-      parts.push(cyl(0.2, Hm - 0.6, x, 0.44 + (Hm - 0.6) / 2, front + 1.0, stone ? white : C.log, { seg: 10 }));
-      parts.push(box(0.5, 0.14, 0.5, x, 0.5, front + 1.0, stone ? 0xd9d3c4 : C.stone), box(0.5, 0.14, 0.5, x, Hm - 0.3, front + 1.0, stone ? 0xd9d3c4 : C.logDark));
-      if (wood) for (const f of [0.3, 0.65]) parts.push(cyl(0.215, 0.06, x, 0.44 + (Hm - 0.6) * f, front + 1.0, C.logDark, { seg: 10 }));
-    }
-    if (f2) for (const s of [-1, 1]) {
-      if (stone) parts.push(box(0.45, 1.1, 0.03, s * 1.25, 1.35, front + 0.18, 0x8a6fd1), box(0.45, 0.12, 0.035, s * 1.25, 0.85, front + 0.19, 0xe8c04a)); // 문 양옆 전시 깃발
-      else { // 문 양옆 화석 돌판: 세운 돌 + 암모나이트 (돌돌 말린 조개 화석)
-        parts.push(box(0.6, 1.05, 0.14, s * 1.3, 0.97, front + 0.3, 0xa39d92), box(0.7, 0.1, 0.26, s * 1.3, 0.47, front + 0.3, C.stoneDark));
-        parts.push(paint(new THREE.TorusGeometry(0.15, 0.05, 6, 14).translate(s * 1.3, 1.05, front + 0.39), 0xe8d9b5), paint(new THREE.TorusGeometry(0.07, 0.035, 6, 10).translate(s * 1.3, 1.05, front + 0.4), 0xe8d9b5));
+    // 벽 (계단 위) · 옆벽 붙임기둥 · 옆벽 아치 창
+    const w = [];
+    stoneWalls(w, W2, D2, Hc, { dw: 1.3, dh: 2.0, color: MARB, dark: SHADE });
+    for (const g of w) parts.push(g.translate(0, y0, 0));
+    for (const sx of [-1, 1]) {
+      for (let z = -D2 / 2 + 0.4; z <= D2 / 2 - 0.3; z += (D2 - 0.7) / 3) parts.push(box(0.12, Hc, 0.3, sx * (W2 / 2 + 0.05), y0 + Hc / 2, z, MARB));
+      for (const z of [-D2 / 6 - 0.15, D2 / 6 + 0.15]) {
+        parts.push(box(0.04, 1.3, 0.62, sx * (W2 / 2 + 0.02), y0 + 1.45, z, 0x5a7c98), paint(new THREE.CylinderGeometry(0.31, 0.31, 0.04, 12, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateY(Math.PI / 2).translate(sx * (W2 / 2 + 0.02), y0 + 2.1, z), 0x5a7c98));
+        parts.push(box(0.06, 0.08, 0.76, sx * (W2 / 2 + 0.04), y0 + 0.78, z, SHADE), box(0.05, 1.3, 0.04, sx * (W2 / 2 + 0.04), y0 + 1.45, z, MARB));
       }
     }
-    if (f3) { // 박공에 화석 뼈 무늬
-      const y = Hm + rise * 0.35, z = front + 1.47;
-      parts.push(cyl(0.06, 0.6, 0, y, z, 0xfff3d6, { rz: Math.PI / 2 }));
-      for (const sx of [-1, 1]) for (const sy of [-1, 1]) parts.push(ball(0.09, sx * 0.32, y + sy * 0.07, z, 0xfff3d6));
+    // 앞 기둥 줄 (나무 시대 Lv1 둘 · Lv2·3 넷 · Lv4 여섯 · 돌 시대 여섯): 받침 · 홈 파인 몸 · 소용돌이 머리
+    const n = stone ? 6 : [2, 4, 4, 6, 6][lv - 1], cz = fz + 1.0;
+    for (let i = 0; i < n; i++) {
+      const x = -W2 / 2 + 0.3 + (i * (W2 - 0.6)) / (n - 1);
+      parts.push(box(0.5, 0.1, 0.5, x, y0 + 0.05, cz, SHADE), cyl(0.24, 0.1, x, y0 + 0.15, cz, MARB, { seg: 16 }), cyl(0.2, Hc - 0.4, x, y0 + 0.2 + (Hc - 0.4) / 2, cz, MARB, { seg: 16, r2: 0.17 }));
+      for (let f = 0; f < 8; f++) { const a = (f / 8) * Math.PI * 2; parts.push(box(0.025, Hc - 0.5, 0.025, x + Math.cos(a) * 0.185, y0 + 0.2 + (Hc - 0.4) / 2, cz + Math.sin(a) * 0.185, SHADE)); }
+      parts.push(box(0.56, 0.1, 0.42, x, y0 + Hc - 0.15, cz, MARB));
+      for (const s of [-1, 1]) parts.push(paint(new THREE.TorusGeometry(0.07, 0.03, 6, 12).translate(x + s * 0.24, y0 + Hc - 0.22, cz + 0.2), S >= 3 ? GOLD : MARB));
+      parts.push(box(0.6, 0.06, 0.6, x, y0 + Hc - 0.07, cz, SHADE));
     }
-    wins = []; lamps = [-(bw / 2 + 0.35), bw / 2 + 0.35]; lampZ = front + 1.6;
+    // 들보: 아래 띠 · 트리글리프 띠 (세로 홈 · 사이 둥근 무늬) · 위 처마
+    const top = y0 + Hc + 0.55;
+    parts.push(box(W2 + 0.3, 0.55, D2 + 0.3, 0, y0 + Hc + 0.275, 0, MARB), box(W2 + 0.4, 0.08, D2 + 0.4, 0, y0 + Hc + 0.04, 0, SHADE), box(W2 + 0.5, 0.1, D2 + 0.5, 0, top - 0.05, 0, SHADE)); // 벽 위 한 바퀴 띠 (옆·뒤 지붕 밑 틈 메움)
+    parts.push(box(W2 + 0.6, 0.18, 2.1, 0, y0 + Hc + 0.09, fz + 0.15, MARB), box(W2 + 0.64, 0.22, 2.14, 0, y0 + Hc + 0.29, fz + 0.15, S >= 4 ? 0xf0e2b8 : MARB), box(W2 + 0.8, 0.1, 2.3, 0, y0 + Hc + 0.47, fz + 0.15, SHADE));
+    for (let x = -W2 / 2 - 0.1; x <= W2 / 2 + 0.1; x += 0.5) {
+      parts.push(box(0.14, 0.18, 0.03, x, y0 + Hc + 0.29, fz + 1.23, SHADE));
+      if (x + 0.25 < W2 / 2 + 0.2) parts.push(paint(new THREE.CircleGeometry(0.05, 10).translate(x + 0.25, y0 + Hc + 0.29, fz + 1.225), S >= 3 ? GOLD : SHADE));
+    }
+    // 박공 지붕 (앞뒤 세모) · 금빛 월계관 부조 (가운데 암모나이트 문장)
+    const t = [];
+    gableRoof(t, D2 + 1.4, W2, top, rise, ROOF, ROOF_D, MARB, stone ? { lines: ROOF_D, step: 0.32 } : { lines: C.plankDark, alt: 0xb98a55, ridge: C.logDark, step: 0.34 });
+    parts.push(...moved(t, { ry: Math.PI / 2, dz: 0.7 }));
+    {
+      const ry = top + rise * 0.36, rz = fz + 1.47, R = Math.min(0.32, rise * 0.34);
+      for (let k = 0; k < 14; k++) { // 월계관: 잎이 둘레를 따라 두 줄
+        const a = Math.PI * 0.62 + (k / 13) * Math.PI * 1.76;
+        for (const d of [-0.04, 0.04]) parts.push(paint(new THREE.SphereGeometry(0.06, 6, 4).scale(1.7, 0.6, 0.4).rotateZ(a + Math.PI / 2 + d * 8).translate(Math.cos(a) * (R + d), ry + Math.sin(a) * (R + d) * 0.85, rz), GOLD));
+      }
+      parts.push(paint(new THREE.TorusGeometry(R * 0.42, R * 0.13, 6, 16).translate(0, ry, rz), GOLD), paint(new THREE.TorusGeometry(R * 0.2, R * 0.08, 6, 12).translate(0, ry, rz + 0.01), GOLD), ball(R * 0.08, 0, ry, rz + 0.02, GOLD));
+      for (const s of [-1, 1]) parts.push(paint(new THREE.TorusGeometry(0.06, 0.02, 4, 8, Math.PI).rotateZ(s > 0 ? -0.3 : Math.PI + 0.3).translate(s * 0.08, ry - R * 0.95, rz), GOLD)); // 리본
+      if (S >= 3) { // 박공 꼭대기·양 끝 금빛 장식 (아크로테리온)
+        parts.push(cone(0.14, 0.4, 0, top + rise + 0.25, rz - 0.05, GOLD));
+        for (const s of [-1, 1]) parts.push(cone(0.1, 0.3, s * (W2 / 2 + 0.35), top + 0.2, rz - 0.05, GOLD));
+      }
+    }
+    // 문 위 글자판 자리 (금빛 테) · 문 양옆 청동 등
+    parts.push(box(1.7, 0.32, 0.05, 0, y0 + 2.28, fz + 0.02, S >= 1 ? 0x2f3e5a : SHADE), box(1.8, 0.04, 0.06, 0, y0 + 2.45, fz + 0.03, GOLD), box(1.8, 0.04, 0.06, 0, y0 + 2.11, fz + 0.03, GOLD));
+    for (let k = 0; k < 5; k++) parts.push(box(0.16, 0.12, 0.03, -0.5 + k * 0.25, y0 + 2.28, fz + 0.05, GOLD)); // 글자 대신 금빛 무늬
+    if (S >= 1) {
+      for (const [x, c] of [[-W2 / 2 + 0.75, 0x2f6fb0], [-1.25, 0x4f9a43], [1.25, 0xc89a4a], [W2 / 2 - 0.75, 0x7a4fb0]]) { // 전시 걸개 (해양 · 곤충 · 화석 · 특별전)
+        if (Math.abs(x) > W2 / 2 - 0.4) continue;
+        parts.push(box(0.5, 1.3, 0.03, x, y0 + 1.55, fz + 0.03, c), box(0.58, 0.05, 0.05, x, y0 + 2.22, fz + 0.04, GOLD), box(0.3, 0.3, 0.035, x, y0 + 1.7, fz + 0.045, 0xfaf4e4));
+        parts.push(paint(new THREE.ConeGeometry(0.25, 0.2, 3).rotateZ(Math.PI).scale(1, 1, 0.1).translate(x, y0 + 0.82, fz + 0.03), c));
+      }
+      for (const s of [-1, 1]) { const x = s * (W2 / 2 + 0.3), z = fz + 2.05; parts.push(box(0.26, 0.2, 0.26, x, 0.58, z, SHADE), cyl(0.05, 1.3, x, 1.33, z, 0x5a4a32), box(0.22, 0.28, 0.22, x, 2.1, z, 0xffe8a8), cone(0.18, 0.16, x, 2.32, z, 0x5a4a32, 4)); }
+    }
+    if (S >= 2) { // 둥근 지붕: 원통 받침 (작은 창) · 반구 (금빛 갈빗대) · 꼭대기 작은 탑
+      const R = Math.min(W2, D2) * 0.24, dz = -0.3, by = top + rise * 0.55;
+      const domeC = S >= 4 ? GOLD : stone ? 0x86b8a8 : 0xb87a4a;
+      parts.push(cyl(R * 1.05, 0.75, 0, by + 0.375, dz, MARB, { seg: 20 }), cyl(R * 1.12, 0.08, 0, by + 0.79, dz, SHADE, { seg: 20 }));
+      for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2; parts.push(box(0.12, 0.35, 0.03, Math.cos(a) * R * 1.06, by + 0.4, dz + Math.sin(a) * R * 1.06, 0x5a7c98, -a + Math.PI / 2)); }
+      parts.push(paint(new THREE.SphereGeometry(R, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, by + 0.83, dz), domeC));
+      for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; parts.push(paint(new THREE.TorusGeometry(R * 1.005, 0.025, 4, 12, Math.PI / 2).rotateY(-a).translate(0, by + 0.83, dz), S >= 4 ? 0xfff0b0 : GOLD)); }
+      parts.push(cyl(0.16, 0.35, 0, by + 0.83 + R + 0.15, dz, MARB, { seg: 10 }), cone(0.2, 0.25, 0, by + 0.83 + R + 0.45, dz, domeC, 10), ball(0.08, 0, by + 0.83 + R + 0.64, dz, GOLD));
+    }
+    if (S >= 3) {
+      for (const s of [-1, 1]) { // 지붕 양 끝 깃대·깃발
+        const x = s * (W2 / 2 - 0.2), z = -D2 / 2 + 0.3, fy = top + 0.3;
+        parts.push(cyl(0.035, 1.6, x, fy + 0.8, z, 0xd8d0c0), ball(0.06, x, fy + 1.62, z, GOLD), box(0.7, 0.42, 0.02, x + s * 0.36, fy + 1.3, z, s > 0 ? 0x2f6fb0 : 0xb0302e), box(0.12, 0.12, 0.025, x + s * 0.36, fy + 1.3, z, GOLD));
+      }
+      for (const s of [-1, 1]) { // 계단 양옆 받침돌 위 금빛 천구의
+        const x = s * (W2 / 2 + 0.45), z = fz + 1.2, py = 0.48 + 0.7;
+        parts.push(box(0.5, 0.7, 0.5, x, 0.48 + 0.35, z, MARB), box(0.58, 0.08, 0.58, x, py, z, SHADE), cyl(0.05, 0.15, x, py + 0.1, z, GOLD));
+        for (const [rx, rz] of [[0, 0], [Math.PI / 2, 0], [0.5, 0.9]]) parts.push(paint(new THREE.TorusGeometry(0.2, 0.018, 4, 18).rotateX(rx).rotateZ(rz).translate(x, py + 0.38, z), GOLD));
+        parts.push(ball(0.07, x, py + 0.38, z, 0x4f7fb0));
+      }
+    }
+    wins = []; lamps = [-(W2 / 2 + 0.35), W2 / 2 + 0.35]; lampZ = fz + 1.6;
   }
   if (!stone) {
     if (lv >= 3) for (const x of wins) { // 나무 창 (통나무 창틀 · 십자 창살 · 덧문) · Lv4 창 아래 꽃상자
@@ -1242,7 +1321,8 @@ export function createBuildSites(scene) {
     update(v) {
       for (const p of PLOTS) {
         const st = siteStep(v, p.id);
-        const key = `${builtAge(v, p.id)}|${buildLevel(v, p.id)}|${st?.age}|${st?.s}|${v.open.includes(p.id)}|${st ? Object.keys(st.got).length > 0 : 0}`;
+        const key = `${builtAge(v, p.id)}|${buildLevel(v, p.id)}|${st?.age}|${st?.s}|${v.open.includes(p.id)}|${st ? Object.keys(st.got).length > 0 : 0}|${p.id === 'museum' ? museumStage(v.museum) : 0}`;
+        if (p.id === 'museum') MUSEUM_STAGE = museumStage(v.museum);
         const old = meshes.get(p.id);
         if (old?.key === key) continue;
         if (old?.mesh) { group.remove(old.mesh); old.mesh.geometry.dispose(); }

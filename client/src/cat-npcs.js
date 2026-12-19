@@ -432,6 +432,16 @@ const MOODS = {
       { lines: ['마을에서 누가 제일 빠르냥?', '음… 너냥?', '정답이다냥! 흠흠'], end: ANIM.CHEER },
     ],
   },
+  newsy: { // 코숏: 동네 소식통 · 마을 게시판을 지키며 누가 뭘 했는지 다 알고, 여기저기 다니며 소식을 전한다
+    speed: 1.05, run: 1.2, chat: 1.6, talky: 1.6, look: 1.3, fidget: 0.25, moves: [ANIM.NOD, ANIM.TALK],
+    greet: ['안녕냥! 오늘 소식 들었냥?', '마침 잘 왔다냥, 새 소식이 있다냥!', '반갑다냥! 게시판 봤냥?'], ouch: ['아얏! 이건 소식감이다냥!', '으앗, 게시판에 붙일 거다냥!'],
+    sulky: ['흥, 이제 소식 안 알려 줄 거다냥', '…그래도 궁금하면 물어보라냥'], gift: ['길에서 주운 거다냥, 소식은 공짜다냥', '오늘의 행운 선물이다냥!'],
+    mutter: ['오늘은 누가 집을 넓혔을까냥', '게시판에 붙일 게 많다냥', '이 동네는 내가 제일 잘 안다냥', '어제 부두에 큰 물고기가 잡혔다냥'],
+    talks: [
+      { lines: ['그거 알았냥? 꽃집에 새 화분이 들어왔다냥', '정말냥? 보러 가야겠다냥', '먼저 가면 제일 예쁜 걸 고른다냥!'], end: ANIM.NOD },
+      { lines: ['어젯밤 광장에 누가 다녀갔다냥', '누구냥?', '…그건 비밀이다냥, 히히'], end: ANIM.TALK },
+    ],
+  },
 };
 // 머리 위에 광장 새(구구·짹짹이·깍깍이)가 내려앉았을 때 성격마다 (main.js 가 새 앉을 자리로 고양이 머리를 내준다)
 // say: 하는 말 · anim: 몸짓 · shoo: 그 몸짓에 새가 놀라 날아감 · still: 새가 앉아 있는 동안 걷지 않고 가만히 서 있음
@@ -455,6 +465,7 @@ const BIRD_REACT = {
   mystic: { say: ['…올 줄 알았다냥', '후후, 무슨 소식을 가져왔냥?'] }, // 나비: 놀라지 않고 하던 대로 (태우고 다님)
   curious: { say: ['머리 위에 뭐냥? 뭐가 앉았냥?', '새냥? 보고 싶은데 안 보인다냥!'], anim: ANIM.SURPRISE, shoo: true }, // 먼치킨: 보려고 두리번거리다 새가 날아감
   proud: { say: ['흠, 새도 내가 멋진 걸 안다냥', '내 머리가 마음에 들었냥? 당연하다냥'], still: true }, // 사바: 으쓱하며 가만히 서 있음
+  newsy: { say: ['오, 새 소식을 물고 왔냥?', '머리 위에 소식통이 하나 더 생겼다냥!'], anim: ANIM.TALK }, // 코숏: 새한테 소식을 묻는다 (새는 그냥 앉아 있음)
 };
 const BIRD_DELAY = 0.8; // 새가 앉은 뒤 이만큼(초) 지나 알아챈다 (앉는 모습이 먼저 보이게)
 const BIRD_STILL = 10; // still 인 고양이가 새 때문에 서 있는 가장 긴 시간 (초, 새 쪽 GUGU_SIT 은 3~6초)
@@ -1673,13 +1684,18 @@ export function createCatNpcs(parent, env = {}) {
     return best;
   }
 
-  // i 번 고양이가 맡은 건물의 일하는 자리에 서 있으면 { home: 건물 id, open: 여는 창 종류 } (아니면 null): 말을 걸면 건물 창 고르기
+  // i 번 고양이가 일하는 중이면 (onShift) { home: 건물 id, open: 여는 창 종류 } (아니면 null): 말을 걸면 건물 창 고르기
+  // 일하는 중: 제자리에 있거나, 가게 안이 있는 건물이면 그 가게 안 어디든 (자리로 걸어가는 중이어도 손님을 받는다)
+  const onShift = (c) => atPost(c) || (!!postOf(c) && !!VISITS[c.home] && roomAt(c.char.x, c.char.z) === VISITS[c.home].lot);
   const dutyAt = (i) => {
     const c = cats[i];
-    if (!c || !atPost(c)) return null;
+    if (!c || !onShift(c)) return null;
     const more = postOf(c)[4];
     return { home: c.home, open: more && 'open' in more ? more.open : CAT_POSTS[c.home].open ?? null }; // 자리마다 다른 창 (마을회관 안 창구는 없음)
   };
 
-  return { group, cats, update, bonk, setHost, syncIn, sayIn, throwIn, gaveIn, greetIn, nearCat, birdOn, birdOff, perchOk, dutyAt };
+  // 이 건물 담당 고양이가 하나라도 일하는 자리에 있나 (없으면 계산대·작업대가 무인 판매기)
+  const onDuty = (home) => cats.some((c) => c.home === home && onShift(c));
+
+  return { group, cats, update, bonk, setHost, syncIn, sayIn, throwIn, gaveIn, greetIn, nearCat, birdOn, birdOff, perchOk, dutyAt, onDuty };
 }

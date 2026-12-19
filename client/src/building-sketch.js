@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { buildingWithFx, makeFx, bridgeSketch } from './build.js';
+import { buildingWithFx, makeFx, bridgeSketch, setMuseumStage } from './build.js';
 import { vertexColorToon, addOutline, TIME } from './materials.js';
 import { PLOTS } from '../../shared/world.js';
 
@@ -29,18 +29,20 @@ vertexColorToon.onBeforeCompile = (shader, r) => {
   shader.uniforms.uTerrainInfo.value.x = 1e6; // 언덕 지도 바깥 → 높이 0
 };
 
-const IDS = ['shop', 'smithy', 'townhall', 'seed', 'workshop', 'museum', 'board', 'ranch', 'orchard', 'dock', 'lighthouse', 'bridgeW', 'salon', 'clothes'];
+const MUSEUM_Q = new URLSearchParams(location.search).has('museum'); // ?museum: 박물관만, 기증 단계 0~4 (돌 시대) 를 나란히
+const IDS = MUSEUM_Q ? ['museum'] : ['shop', 'smithy', 'townhall', 'seed', 'workshop', 'museum', 'board', 'ranch', 'orchard', 'dock', 'lighthouse', 'bridgeW', 'salon', 'clothes'];
 const NAMES = { shop: '상점', smithy: '작업장', townhall: '마을회관', seed: '꽃집', workshop: '가구 공방', museum: '박물관', board: '마을 게시판', ranch: '사육장', orchard: '공동 과수원', dock: '부두', lighthouse: '나무 망루', bridgeW: '다리', salon: '미용실', clothes: '옷가게' };
 const S = 22; // 건물 사이 간격 (과수원이 16m 라 넉넉히)
 const MID = (IDS.length - 1) / 2;
 const water = new THREE.MeshLambertMaterial({ color: 0x6fb8d8 });
-const COLS = [[1, 1], [1, 3], [1, 5]]; // 나무 시대 Lv1 · Lv3 · Lv5 (돌 시대는 아직 구상 전이라 뺌)
+const COLS = MUSEUM_Q ? [[2, 5, 0], [2, 5, 1], [2, 5, 2], [2, 5, 3], [2, 5, 4], [1, 5, 4]] : [[1, 1], [1, 3], [1, 5]]; // 나무 시대 Lv1 · Lv3 · Lv5 (돌 시대는 아직 구상 전이라 뺌)
 const tags = [];
 IDS.forEach((id, row) => {
   const p = PLOTS.find((q) => q.id === id);
   const turned = p.door === 'e' || p.door === 'w';
   const W = turned ? p.d : p.w, D = turned ? p.w : p.d;
-  COLS.forEach(([age, lv], col) => {
+  COLS.forEach(([age, lv, stage = 0], col) => {
+    setMuseumStage(stage);
     const { parts, fx } = id === 'bridgeW' ? { parts: bridgeSketch(id, lv), fx: [] } : buildingWithFx(id, age, W, D, lv);
     // 물가 건물은 물을 깔아 본다: 부두는 뒤(바다) 쪽, 다리는 강 폭만큼
     if (id === 'dock' || id === 'bridgeW') {

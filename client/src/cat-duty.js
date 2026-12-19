@@ -3,7 +3,7 @@
 import { PLOTS } from '../../shared/world.js';
 
 // 여는 창 종류(main.js openShop) → 버튼 글
-export const OPEN_LABEL = { shop: '사고팔기', make: '도구 만들기', furn: '집 부품·가구 만들기', pharm: '물약 만들기', forge: '고치기·강화하기', town: '마을 꾸미기 만들기', hall: '집 상담 (텐트 키트·넓히기·이사)' };
+export const OPEN_LABEL = { museum: '생물 기증하기', flower: '꽃씨 사고팔기', shop: '사고팔기', make: '도구 만들기', furn: '집 부품·가구 만들기', pharm: '물약 만들기', forge: '고치기·강화하기', town: '마을 꾸미기 만들기', hall: '집 상담 (텐트 키트·넓히기·이사)' };
 const AWAY = 3.2; // 고양이에게서 이만큼(m) 멀어지면 닫는다
 
 // on: { open(종류), build(건물 id), talk(고양이 번호) }

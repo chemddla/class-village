@@ -14,7 +14,8 @@ import { fromCm, toCm, BAG_MAX, HOUSE_LOTS, levelOf, mergeLook, cleanLook, SALON
 import { CLOTH_BY_ID, SLOTS, clothesDay, clothBuyable, isAcc, clothList, wearLook, origList, slotLook, wornId, ORIG } from '../shared/clothes.js';
 import { SHOP_REACH, MONEY_MAX, bagRoom, bagUsed, bagSlots, fullText, BAG_TIP } from '../shared/shop.js';
 import { takeMats, buildLevel } from '../shared/ages.js';
-import { visitDoor, newHome, floorHome, roomFloor, passages, HOUSE_LV_MAX, cannotUpHouse, upHouse, LOANS, MOVE_PRICE, STAGE_NAMES, stageParts, spotWhy, snapSpot, houseSolid, homeDeskNear, HALL_OUT, HOUSE_ITEMS, HOME_QUESTS, HOME_QUEST_XP, homeQuestsNew, CRAFT_MAX, cannotCraft, craftCost, craftPrice, cleanHome, lotOk, nearAt, putFurn, takeFurn, putSkin, takeSkin, putYard, takeYard, fitYard, homeZone, roomAt, roomBlocked, doors, cellAt, SALON_LOT, salonChairNear, CLOTHES_LOT, VISITS, visitOf, accShopNear, WORKSHOP_BENCH } from '../shared/house.js';
+import { WINGS, WING_KEYS } from '../shared/museum.js';
+import { museumDoorAt, visitDoor, newHome, floorHome, roomFloor, passages, HOUSE_LV_MAX, cannotUpHouse, upHouse, LOANS, MOVE_PRICE, STAGE_NAMES, stageParts, spotWhy, snapSpot, houseSolid, homeDeskNear, HALL_OUT, HOUSE_ITEMS, HOME_QUESTS, HOME_QUEST_XP, homeQuestsNew, CRAFT_MAX, cannotCraft, craftCost, craftPrice, cleanHome, lotOk, nearAt, putFurn, takeFurn, putSkin, takeSkin, putYard, takeYard, fitYard, homeZone, roomAt, roomBlocked, doors, cellAt, SALON_LOT, salonChairNear, CLOTHES_LOT, VISITS, visitOf, accShopNear, WORKSHOP_BENCH } from '../shared/house.js';
 import * as classes from './classes.js';
 import { checkQuest } from './shop.js';
 
@@ -277,6 +278,16 @@ export function setupHome(room) {
     const [ox, oz] = visitDoor(id, room.village);
     if (Math.hypot(fromCm(p.x) - ox, fromCm(p.z) - oz) > DOOR_REACH + 0.8) { client.send('homeNo', `${v.name} 문 앞에서 들어가 봐요`); return; }
     warp(client, p, v.in);
+  });
+  // 박물관 안 방 사이 문 (로비 ↔ 해양관·곤충관·화석관): 문 앞에서 museumGo → 건너편 방. 전시관은 박물관 레벨로 열린다 (shared/museum.js WINGS)
+  room.onMessage('museumGo', (client) => {
+    const p = room.state.players.get(client.sessionId);
+    if (!p || !ready(client)) return;
+    const d = museumDoorAt(fromCm(p.x), fromCm(p.z), DOOR_REACH);
+    if (!d) { client.send('homeNo', '전시관 문 앞에서 X 를 눌러요'); return; }
+    const wing = WINGS[WING_KEYS[d.to - 1]];
+    if (wing && buildLevel(room.village, 'museum') < wing.lv) { client.send('homeNo', `박물관이 Lv${wing.lv}이 되면 ${wing.name}이 열려요`); return; }
+    warp(client, p, d.land);
   });
   room.onMessage('visitOut', (client) => {
     const p = room.state.players.get(client.sessionId);

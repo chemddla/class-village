@@ -130,7 +130,7 @@ export const BUILDINGS = {
   ] },
   seed: { name: '꽃집', ages: [
     { look: '통나무 꽃 수레', steps: [{ peachwood: 20, flower: 10 }, { birch: 30, branch: 25, flower: 20, fluff: 10 }, { peachwood: 30, birch: 30, flower: 30, fruit: 10, crayon: 15 }, { redstone: 40, maple: 20, flower: 40, crayon: 20, bug: 20 }, { shinystone: 5, flower: 80, fruit: 30, crayon: 25, bug: 15 }],
-      opens: ['꽃 사 주기 (준비 중)', '꽃씨 더 팔기 (준비 중)', '꽃다발 만들기 (준비 중)', '화분 만들기 (준비 중)', '희귀한 꽃씨 (준비 중)'] },
+      opens: ['꽃씨 팔기 (꽃집 안 계산대 · 랙돌)', '꽃 사 주기 (준비 중)', '꽃다발 만들기 (준비 중)', '화분 만들기 (준비 중)', '희귀한 꽃씨 (준비 중)'] },
     { look: '판자 꽃집 (유리 온실)', steps: [{ plank: 30, mush: 20, acorn: 15 }, { plank: 40, stoneblock: 15, mush: 30, spore: 15 }, { plank: 50, stoneblock: 20, moss: 20, fbug: 15, frogegg: 10 }, { plank: 60, stoneblock: 30, glowmush: 30, glow: 15 }, { plank: 70, stoneblock: 40, glowmush: 30, fbug: 20, goldacorn: 2 }],
       opens: ['버섯 화분 (준비 중)', '온실 (준비 중)', '이끼 정원 (준비 중)', '빛버섯 화분 (준비 중)', '황금 꽃씨 (준비 중)'] },
   ] },
@@ -142,7 +142,7 @@ export const BUILDINGS = {
   ] },
   museum: { name: '박물관', ages: [
     { look: '통나무 전시 오두막', steps: [{ oak: 50, graystone: 30 }, { oak: 70, birch: 30, graystone: 30, darkstone: 30, feather: 15 }, { birch: 30, pine: 90, hardwood: 20, lead: 10, crayon: 10, fossil: 8 }, { shinystone: 10, darkstone: 40, redstone: 40, flint: 30, eraser: 15, fossil: 10, bug: 20 }, { oldwood: 4, shinystone: 10, whisker: 10, fossil: 12, bug: 15, fish: 25, ironcase: 3 }],
-      opens: ['물고기 기증 (준비 중)', '곤충 기증 (준비 중)', '화석 기증 (준비 중)', '몬스터 부산물 전시 (준비 중)', '보스 전시관 (준비 중)'] },
+      opens: ['물고기 기증 · 해양관 (박물관 안 나비)', '곤충 기증 · 곤충관', '화석 기증 · 화석관', '몬스터 부산물 전시 (준비 중)', '보스 전시관 (준비 중)'] },
     { look: '돌블록 박물관 (기둥 입구)', steps: [{ stoneblock: 60, mossstone: 30, squirrel: 10, quill: 10, spore: 10 }, { stoneblock: 80, plank: 30, moss: 15, frogegg: 15, fbug: 10 }, { stoneblock: 100, plank: 40, owl: 15, cfish: 20, paint: 3 }, { stoneblock: 120, glowstone: 40, glow: 15, pincer: 15, fbug: 15 }, { stoneblock: 150, wolf: 15, mane: 3, goldacorn: 3, momfur: 3 }],
       opens: ['숲 몬스터 전시 (준비 중)', '숲 곤충 전시 (준비 중)', '계곡 물고기 수조 (준비 중)', '반딧불 전시실 (준비 중)', '숲 보스 전시관 (준비 중)'] },
   ] },

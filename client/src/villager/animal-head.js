@@ -88,6 +88,8 @@ export const CAT_COATS = {
   munchkin: { label: '먼치킨', fur: '#c2a688', stripe: '#806650', cream: '#e2cfb6', white: '#fbf6ee', iris: ['#fbf0b0', '#b98a3c'], irisRim: ['#8c6a1c', '#5a400e'], irisShade: '60,40,10', inner: '#f2aab2', whisker: '#fbf8f2', short: { leg: 0.22, arm: 0.62 } },
   // 사바나 캣: 모래빛 바탕에 작고 까만 점, 높이 선 아주 큰 귀, 긴 다리, 황록색 눈
   savannah: { label: '사바나 캣', fur: '#d8b47c', stripe: '#241a14', cream: '#ecd6ae', white: '#fbf3e2', iris: ['#f4f4a8', '#9cb03c'], inner: '#e8a4a4', whisker: '#fbf6ec', face: 'cool', spots: { size: 0.8 }, ear: { w: 0.17, h: 0.21, tip: 0.02, a: 0.85, th: 0.22, out: 0.35 }, tail: { r: 0.9 }, short: { leg: 0.82, torso: 0.84, arm: 0.8 } },
+  // 코리안숏헤어: 갈색 고등어 줄무늬에 흰 주둥이·가슴·앞발, 연둣빛 노란 눈 (동네에서 흔히 보는 고양이)
+  korean: { label: '코리안숏헤어', fur: '#a8865e', stripe: '#4a3322', cream: '#d6bc96', white: '#fbf6ee', iris: ['#f4f4b0', '#a8b43c'], inner: '#f0a8b0', whisker: '#fbf8f2', face: 'smile', mitted: true },
 };
 
 // ── 얼굴 배치 (a: 정면에서 +x 쪽으로 돈 각, th: 정수리에서 내려온 각 · π 배수) ──

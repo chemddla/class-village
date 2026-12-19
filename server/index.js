@@ -1,6 +1,7 @@
 // 마을 게임 서버 (Colyseus 0.16)
 // - 학생 화면이 보낸 위치를 검사만 하고 모두에게 전달한다.
 // - 위치는 메모리에만 두고 데이터베이스에 저장하지 않는다.
+import { WINGS, WING_KEYS } from '../shared/museum.js';
 import http from 'node:http';
 import { Server, Room, ServerError } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
@@ -1361,6 +1362,22 @@ class VillageRoom extends Room {
         p.x = toCm(hx);
         p.z = toCm(hz);
         this.last.set(client.sessionId, { x: hx, z: hz, t: Date.now() });
+        client.send('fix', [p.x, p.z]);
+        return;
+      }
+      if (FREE_LOOK && t === '/museum all') { // 박물관 시험: 모든 생물을 기증한 것으로 (가장 큰 단계 보기)
+        for (const k of WING_KEYS) for (const sp of WINGS[k].list) this.village.museum[k][sp.id] ??= String(p.name || '시험').slice(0, 20);
+        this.broadcast('village', this.village);
+        return;
+      }
+      if (FREE_LOOK && t === '/museum') { // 박물관 안 시험: 박물관을 Lv3 (세 전시관 모두) 으로 짓고, 기증해 볼 물고기·곤충·화석을 몇 개 주고 박물관 문 앞으로
+        if ((this.village.built.museum ?? 0) < 3) { this.village.built.museum = 3; delete this.village.work.museum; this.broadcast('village', this.village); }
+        for (const id of ['medaka', 'crucian', 'mackerel', 'clownfish', 'catfish', 'cabbagewhite', 'swallowtail', 'ladybug', 'rhinobeetle', 'stagbeetle', 'ammonite', 'trexskull', 'amber', 'dinoegg']) p.bag.set(id, (p.bag.get(id) ?? 0) + 1);
+        const [fx, fz] = visitDoor('museum', this.village);
+        this.stopFishing(client.sessionId);
+        p.x = toCm(fx);
+        p.z = toCm(fz);
+        this.last.set(client.sessionId, { x: fx, z: fz, t: Date.now() });
         client.send('fix', [p.x, p.z]);
         return;
       }

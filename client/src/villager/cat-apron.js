@@ -28,6 +28,7 @@ export const APRONS = {
   mint: { label: '민트 깅엄', pattern: 'gingham', base: '#f7f5ec', line: '#5fb59a', stitch: '#2f7a64', leather: '#8a5a3a', metal: '#c3c7cc' },
   pumpkin: { label: '호박색 줄무늬', pattern: 'stripe', base: '#e58a2e', line: '#fbf1dc', stitch: '#5a3320', leather: '#3a2a22', metal: '#cfa95e' },
   lemon: { label: '레몬 깅엄', pattern: 'gingham', base: '#fbf6e2', line: '#e2b83a', stitch: '#9a7a1c', leather: '#8a5a3a', metal: '#cfa95e' },
+  coral: { label: '산호 깅엄', pattern: 'gingham', base: '#fff1ea', line: '#f08a6a', stitch: '#b4503a', leather: '#8a5a3a', metal: '#cfa95e' },
   khaki: { label: '카키 데님', pattern: 'denim', base: '#8a7a4e', stitch: '#3a2c1c', leather: '#5e3a24', metal: '#b88f45' },
 };
 // 고양이마다 어울리는 앞치마
@@ -49,7 +50,8 @@ export const APRONS = {
 // · 검은 고양이: 까만 털 위에서 가장 또렷한 호박색 줄무늬
 // · 먼치킨: 모카 털에 밝은 레몬 깅엄
 // · 사바나 캣: 모래빛 점박이에 사파리 느낌 카키 데님
-export const CAT_APRON = { cheese: 'brown', gray: 'navy', siamese: 'denim', russian: 'mustard', black: 'gingham', ragdoll: 'sky', british: 'copper', american: 'burgundy', abyssinian: 'teal', norwegian: 'forest', persian: 'rose', mainecoon: 'charcoal', sphynx: 'plum', bengal: 'olive', scottish: 'mint', blackcat: 'pumpkin', munchkin: 'lemon', savannah: 'khaki' };
+// · 코리안숏헤어: 갈색 고등어 줄무늬에 소식지처럼 산뜻한 산호색 깅엄
+export const CAT_APRON = { cheese: 'brown', gray: 'navy', siamese: 'denim', russian: 'mustard', black: 'gingham', ragdoll: 'sky', british: 'copper', american: 'burgundy', abyssinian: 'teal', norwegian: 'forest', persian: 'rose', mainecoon: 'charcoal', sphynx: 'plum', bengal: 'olive', scottish: 'mint', blackcat: 'pumpkin', munchkin: 'lemon', savannah: 'khaki', korean: 'coral' };
 
 const lerp = THREE.MathUtils.lerp;
 const CLEAR = 0.004; // 몸 겉면에서 띄우는 틈

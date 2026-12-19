@@ -4,7 +4,7 @@
 // - 목재·돌은 팔 수 없다: 건물을 짓고(공동 건설) 도구를 만드는 데 쓴다
 // 처음 들어온 학생은 아무 장비도 없이 시작해 튜토리얼(client/src/shop.js)을 따라 하나씩 해 본다
 import {
-  TOOLS, FISH_BY_ID, BUG_BY_ID, WOOD_BY_ID, STONE_BY_ID, FOSSIL_BY_ID, FLOWER_BY_ID, MUSH_BY_ID, SEED_BY_ID, SEEDS, FRUIT_NAMES, SHOP_COUNTER,
+  TOOLS, FISH_BY_ID, BUG_BY_ID, WOOD_BY_ID, STONE_BY_ID, FOSSIL_BY_ID, FLOWER_BY_ID, MUSH_BY_ID, SEED_BY_ID, SEEDS, FLOWER_SPECIES, FRUIT_NAMES, SHOP_COUNTER,
   JOBS, JOB_LEVEL, BAG_MAX, MONSTERS, STONE_UP, TOOL_DURABILITY, JOB2, JOB2_LEVEL, FRUIT_HEAL,
 } from './world.js';
 import { MATS, countMat, petOf, BUILDINGS } from './ages.js';
@@ -54,11 +54,11 @@ export const sellAllSkip = (id) => !!(houseItem(id) || WOOD_BY_ID[id] || STONE_B
 export const cannotSell = (id, shopLv) => (shopLv < sellLevel(id) ? `상점이 ${lvGa(sellLevel(id))} 되면 팔 수 있어요` : '');
 // 가방 물건 이름
 export const itemName = (id) => (id === 'woodnet' ? '나무 그물' : POTION_BY_ID[id] ? POTION_BY_ID[id].name : petOf(id) ? `${MONSTERS[petOf(id).kind].name} Lv${petOf(id).lv}` : null) ?? FISH_BY_ID[id]?.name ?? BUG_BY_ID[id]?.name ?? WOOD_BY_ID[id]?.name ?? STONE_BY_ID[id]?.name
-  ?? FOSSIL_BY_ID[id]?.name ?? LOOT_BY_ID[id]?.name ?? FLOWER_BY_ID[id]?.name ?? MUSH_BY_ID[id]?.name ?? SEED_BY_ID[id]?.name ?? FRUIT_NAMES[id] ?? houseItem(id)?.name ?? id;
+  ?? FOSSIL_BY_ID[id]?.name ?? LOOT_BY_ID[id]?.name ?? FLOWER_BY_ID[id]?.name ?? MUSH_BY_ID[id]?.name ?? (SEED_BY_ID[id] && `${FLOWER_SPECIES[SEED_BY_ID[id].species].name} ${SEED_BY_ID[id].name}`) ?? FRUIT_NAMES[id] ?? houseItem(id)?.name ?? id;
 
 // 상점에서 사는 것: 꽃씨뿐 (도구는 팔지 않는다. 도구·무기는 모두 작업장 터의 작업대에서 만든다)
 // 꽃씨는 빨강·노랑·하양만 판다 (다른 색은 대각선으로 심어 교배해서 얻는다)
-export const GOODS = SEEDS.filter((sd) => sd.shop).map((sd) => ({ id: sd.id, item: sd.id, name: sd.name, price: sd.price, note: '구덩이에 심어요. 물뿌리개로 하루에 한 번 물을 주면 자라요' }));
+export const GOODS = SEEDS.filter((sd) => sd.shop).map((sd) => ({ id: sd.id, item: sd.id, name: `${FLOWER_SPECIES[sd.species].name} ${sd.name}`, price: sd.price, note: '구덩이에 심어요. 물뿌리개로 하루에 한 번 물을 주면 자라요' }));
 export const GOOD_BY_ID = Object.fromEntries(GOODS.map((g) => [g.id, g]));
 
 // 작업대에서 만드는 것: 재료는 shared/ages.js 의 묶음 ('목재' = 흔한 목재 아무거나, '참나무 목재' = 참나무만). 도끼·곡괭이는 처음 흔든 나무가 무엇이든 만들게 아무 목재

@@ -282,10 +282,10 @@ export const floorOrigin = (lot, fl = 0) => (fl === 4 ? [annexX(lot), ANNEX_Z] :
 export const roomOrigin = (lot) => floorOrigin(lot, 0);
 export const upOrigin = (lot) => floorOrigin(lot, 1);
 export const FLOOR_NAMES = ['1층', '2층', '왼쪽 방', '오른쪽 방', '안방'];
-const roomFloorAt = (lot, x, z) => (lot < 1 || lot > 30 ? 0 : annexLot(x, z) ? 4 : (x > cellX(lot) ? 1 : 0) + (z < cellZ(lot) ? 2 : 0));
+const roomFloorAt = (lot, x, z) => (lot === MUSEUM_LOT ? museumWing(x) : lot < 1 || lot > 30 ? 0 : annexLot(x, z) ? 4 : (x > cellX(lot) ? 1 : 0) + (z < cellZ(lot) ? 2 : 0));
 // 이 자리가 집 안 몇 번 방인지 (0 = 1층 거실 · 집 밖도 0)
 export const roomFloor = (x, z) => roomFloorAt(roomAt(x, z), x, z);
-// 이 자리가 몇 번 집 안인지 (0 = 집 안이 아님 · SALON_LOT = 미용실 안 · CLOTHES_LOT = 옷가게 안 · SMITHY_LOT = 작업장 안 · HALL_LOT = 마을회관 안 · SHOP_LOT = 상점 안 · WORKSHOP_LOT = 가구 공방 안 · FLOWER_LOT = 꽃집 안)
+// 이 자리가 몇 번 집 안인지 (0 = 집 안이 아님 · SALON_LOT = 미용실 안 · CLOTHES_LOT = 옷가게 안 · SMITHY_LOT = 작업장 안 · HALL_LOT = 마을회관 안 · SHOP_LOT = 상점 안 · WORKSHOP_LOT = 가구 공방 안 · FLOWER_LOT = 꽃집 안 · MUSEUM_LOT = 박물관 안)
 export function roomAt(x, z) {
   if (!inRooms(x, z)) return 0;
   if (Math.abs(x - SALON_ROOM.x) < 10 && Math.abs(z - SALON_ROOM.z) < 10) return SALON_LOT;
@@ -297,6 +297,7 @@ export function roomAt(x, z) {
   if (Math.abs(x - WORKSHOP_ROOM.x) < 5 && Math.abs(z - WORKSHOP_ROOM.z) < 10) return WORKSHOP_LOT; // 상점 서쪽 (상점보다 먼저: 상점 칸 끝과 겹친다)
   if (Math.abs(x - SHOP_ROOM.x) < 12 && Math.abs(z - SHOP_ROOM.z) < 10) return SHOP_LOT;
   if (annexLot(x, z)) return annexLot(x, z);
+  if (z > -189.4 && z < -171 && x > -32 && x < 52) return MUSEUM_LOT; // 박물관: 집 방들(z -190 부터)보다 북쪽 빈 띠
   const col = Math.round(x / ROOM_COL + 2.5);
   const row = Math.round((-200 - z) / ROOM_GAP);
   return col >= 0 && col < 6 && row >= 0 && row < 5 ? row * 6 + col + 1 : 0;
@@ -323,7 +324,7 @@ export function visitDoor(id, v) {
 }
 export const SALON_OUT = doorOut('salon'); // 바깥 문 앞
 // 공사 게시판 (무인): 기능 창구가 없는 가게 안에서 X 로 건물 업그레이드 창을 연다. 문 옆에 세워 둔 판 (막힘 반지름 BOARD_R)
-export const BUILD_BOARDS = { salon: [-2.6, -307.9], clothes: [31.6, -306.9], seed: [11.2, -307.9], pharmacy: [42.0, -307.9] };
+export const BUILD_BOARDS = { salon: [-2.6, -307.9], clothes: [31.6, -306.9], seed: [11.2, -307.9], museum: [3.6, -178.3], pharmacy: [42.0, -307.9] };
 export const BOARD_R = 0.3;
 export const boardNear = (id, x, z, reach = 1.1) => !!BUILD_BOARDS[id] && Math.hypot(x - BUILD_BOARDS[id][0], z - BUILD_BOARDS[id][1]) < reach;
 export const SALON_CHAIR_R = 0.35; // 의자가 막는 둘레 (m)
@@ -520,7 +521,42 @@ export function pharmBlocked(x, z, r = 0.3) {
   if (boardNear('pharmacy', x, z, BOARD_R + r)) return true; // 공사 게시판
   return PHARM_SOLIDS.some(([sx, sz, w, d]) => Math.abs(x - sx) < w / 2 + r && Math.abs(z - sz) < d / 2 + r);
 }
-// 들어가는 가게 (미용실·옷가게·작업장·마을회관·상점·가구 공방·꽃집): 마을 터 id → 방 번호 · 안 문 앞 · 바깥 문 앞 · 막힌 곳
+// ── 박물관 안 ── 로비 + 세 전시관 (해양관 Lv1 · 곤충관 Lv2 · 화석관 Lv3, shared/museum.js). 집 방들보다 북쪽 빈 띠(z -172 ~ -189)에 방 넷을 따로 놓고
+// 로비 벽 문에서 X 로 전시관을 오간다 (집 계단처럼 '층': roomFloor 0 로비 · 1 해양관 · 2 곤충관 · 3 화석관). 앞(문 쪽)이 +z. 그림은 client/src/museum-room.js
+// 로비: 왼쪽 벽 안내 데스크 (담당 고양이 나비 · 기증) · 뒤 벽에 전시관 문 셋 (왼쪽 해양관 · 가운데 곤충관 · 오른쪽 화석관, 카메라에서 바로 보인다)
+// 전시관에서는 앞 벽 가운데 문으로 로비에 돌아온다
+export const MUSEUM_LOT = 92;
+export const MUSEUM_ROOMS = [
+  { id: 'lobby', name: '로비', x: 0, z: -181, w: 10, d: 8 },
+  { id: 'fish', name: '해양관', x: -20, z: -181, w: 12, d: 9 },
+  { id: 'bug', name: '곤충관', x: 20, z: -181, w: 12, d: 9 },
+  { id: 'fossil', name: '화석관', x: 40, z: -181, w: 12, d: 9 },
+];
+export const museumWing = (x) => (x < -10 ? 1 : x < 10 ? 0 : x < 30 ? 2 : 3);
+// 방 사이 문: 이 방(from) 문 앞 at 에서 X → 건너편 방(to)의 land 에 선다
+export const MUSEUM_DOORS = [];
+[[-3, 1], [0, 2], [3, 3]].forEach(([x, to]) => {
+  const R = MUSEUM_ROOMS[to], front = R.z + R.d / 2;
+  MUSEUM_DOORS.push({ from: 0, at: [x, -184.3], to, land: [R.x, front - 0.9] }, { from: to, at: [R.x, front - 0.7], to: 0, land: [x, -184.1] });
+});
+export const museumDoorAt = (x, z, reach = 0.9) => MUSEUM_DOORS.find((d) => d.from === museumWing(x) && Math.hypot(x - d.at[0], z - d.at[1]) < reach) ?? null;
+export const MUSEUM_DESK = { x: -3.6, z: -181.0, w: 0.7, d: 1.9, name: '안내 데스크' }; // 왼쪽 벽 곁, 나비는 데스크와 벽 사이
+// 방마다 막힌 것 [x, z, w, d]
+export const MUSEUM_SOLIDS = [
+  [[MUSEUM_DESK.x, MUSEUM_DESK.z, MUSEUM_DESK.w, MUSEUM_DESK.d], [-4.45, -184.45, 0.6, 0.6], [4.45, -184.45, 0.6, 0.6], [4.25, -181.0, 0.5, 1.6], [-3.2, -178.1, 1.4, 0.9]], // 데스크 · 뒤 구석 화분 둘 · 오른쪽 벽 긴 의자 · 왼쪽 앞 안내판
+  [[-20, -184.6, 11.2, 1.4], [-25.2, -180.6, 1.4, 5.0], [-21.6, -180.2, 2.3, 1.3], [-18.0, -180.2, 2.3, 1.3], [-23.8, -177.4, 1.6, 0.5]], // 뒤 벽 바다 수조 · 왼쪽 벽 강 수조 · 계곡 · 늪 수조 · 앞 왼쪽 긴 의자
+  [[20, -181.9, 4.2, 3.2], [14.75, -181.2, 1.3, 6.2], [25.25, -181.2, 1.3, 6.2]], // 가운데 나비 정원 · 왼쪽 · 오른쪽 벽 테라리움
+  [[40, -184.6, 10.4, 1.0], [40.6, -181.4, 4.6, 2.6], [45.3, -179.6, 0.5, 1.6]], // 뒤 벽 진열장 · 가운데 큰 화석 무대 · 오른쪽 긴 의자
+];
+export const MUSEUM_IN = [0, -181 + 4 - 0.5];
+export const MUSEUM_OUT = doorOut('museum');
+export function museumBlocked(x, z, r = 0.3) {
+  const k = museumWing(x), R = MUSEUM_ROOMS[k];
+  if (Math.abs(x - R.x) > R.w / 2 - r - 0.1 || Math.abs(z - R.z) > R.d / 2 - r - 0.1) return true;
+  if (boardNear('museum', x, z, BOARD_R + r)) return true; // 공사 게시판 (로비)
+  return MUSEUM_SOLIDS[k].some(([sx, sz, w, d]) => Math.abs(x - sx) < w / 2 + r && Math.abs(z - sz) < d / 2 + r);
+}
+// 들어가는 가게 (미용실·옷가게·작업장·마을회관·상점·가구 공방·꽃집·박물관): 마을 터 id → 방 번호 · 안 문 앞 · 바깥 문 앞 · 막힌 곳
 // reach: 바깥 문 앞에서 '들어가기'가 뜨는 거리 (m, 없으면 2.4). 작업장은 문 옆에 작업대·표지판이 있어 짧게
 export const VISITS = {
   salon: { lot: SALON_LOT, in: SALON_IN, out: SALON_OUT, blocked: salonBlocked, name: '미용실' },
@@ -530,6 +566,7 @@ export const VISITS = {
   shop: { lot: SHOP_LOT, in: SHOP_IN, out: SHOP_OUT, blocked: shopBlocked, name: '상점', reach: 1.8 },
   workshop: { lot: WORKSHOP_LOT, in: WORKSHOP_IN, out: WORKSHOP_OUT, blocked: workshopBlocked, name: '가구 공방', reach: 1.8 },
   seed: { lot: FLOWER_LOT, in: FLOWER_IN, out: FLOWER_OUT, blocked: flowerBlocked, name: '꽃집' },
+  museum: { lot: MUSEUM_LOT, in: MUSEUM_IN, out: MUSEUM_OUT, blocked: museumBlocked, name: '박물관' },
   pharmacy: { lot: PHARM_LOT, in: PHARM_IN, out: PHARM_OUT, blocked: pharmBlocked, name: '약제소' },
 };
 // 집 안에서 이 가구(종류 id, 나무는 아무거나: 'wardrobe' → 'wardrobe_oak' 등) 가까이 있나 (가구가 차지한 칸 가운데 하나에서 reach 안): 옷장 열기

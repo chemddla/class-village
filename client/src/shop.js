@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { toon, addOutline } from './materials.js';
 import { brHtml } from './lines.js';
-import { WOOD_BY_ID, STONE_BY_ID, FRUIT_NAMES, FLOWER_BY_ID, FOSSIL_BY_ID, MUSH_BY_ID, FISH, BUGS, JOB_LEVEL, ARROW, BOLTS, TUT_STEPS, TUT_REWARDS, STONE_UP, JOBS, FIELD_BOSS, MONSTERS, MAIN_QUEST, MAIN_STEPS, mainOpen, JOB2_LEVEL } from '../../shared/world.js';
+import { SEED_BY_ID, FLOWER_SPECIES, WOOD_BY_ID, STONE_BY_ID, FRUIT_NAMES, FLOWER_BY_ID, FOSSIL_BY_ID, MUSH_BY_ID, FISH, BUGS, JOB_LEVEL, ARROW, BOLTS, TUT_STEPS, TUT_REWARDS, STONE_UP, JOBS, FIELD_BOSS, MONSTERS, MAIN_QUEST, MAIN_STEPS, mainOpen, JOB2_LEVEL } from '../../shared/world.js';
 import { SHOP_COUNTER, MONEY, SHOP_REACH, GOODS, RECIPES, sellPrice, sellAllSkip, itemName, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, toolSell, BUY_LEVEL, lvGa, POTIONS, LACK, job2MakeStep } from '../../shared/shop.js';
 import { MATS, countMat } from '../../shared/ages.js';
 import { LOOT } from '../../shared/loot.js';
@@ -14,6 +14,7 @@ import { SWAMP_BOSS } from '../../shared/swamp.js';
 import { ARMORS, ARMOR_BY_ID, ARMOR_TIERS, ARMOR_SLOTS, armorText } from '../../shared/armor.js';
 import { LOANS, STAGE_NAMES, HOUSE_NEED_LV, houseItem } from '../../shared/house.js';
 import { ENH_MAX, ENH_DROP, enhCap, enhKind, enhCost, enhName, enhStep, enhOdds, cannotEnhance } from '../../shared/forge.js';
+import { WINGS, WING_KEYS, donatedCount, museumTotal, museumStage, toNextStage, MUSEUM_STAGES } from '../../shared/museum.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const fmtC = (n) => `${Number(n || 0).toLocaleString('ko-KR')} ${MONEY}`;
@@ -67,6 +68,58 @@ export function createBuildBoard(scene, [x, z]) {
   return g;
 }
 
+// 꽃씨 사기 줄들 (상점 사기 칸 · 꽃집 계산대 같이 쓴다): 버튼은 data-buy
+function goodsRows(bag, money) {
+  let h = '';
+  for (const g of GOODS) {
+    const have = bag.get(g.item) ?? 0;
+    h += `<div class="shop-row"><div class="nm">${esc(g.name)}${have ? ` <small>가방 ${have}</small>` : ''}<span class="pr">${fmtC(g.price)}</span></div>`
+      + `<p class="note">${brHtml(esc(g.note), 30)}</p>`
+      + `<div class="btns"><button type="button" data-buy="${g.id}" data-n="1" ${money >= g.price ? '' : 'disabled'}>사기</button>`
+      + `<button type="button" data-buy="${g.id}" data-n="5" ${money >= g.price * 5 ? '' : 'disabled'}>5개</button></div></div>`;
+  }
+  return h;
+}
+// ── 꽃집 창 (꽃집 안 계산대 · 랙돌에게 X): 꽃씨 사기 · 팔기 (가방의 꽃씨를 산 값의 반에). 꽃집 Lv1 부터 ──
+export function renderFlowerPanel(el, { tab = 'buy', bag, money, lv = 0, send, setTab }) {
+  let h = `<h3>꽃집 Lv${lv} <small>가진 돈 <b class="shop-money">${fmtC(money)}</b></small></h3>`;
+  h += `<div class="shop-tabs"><button type="button" data-tab="buy" class="${tab === 'buy' ? 'on' : ''}">사기</button><button type="button" data-tab="sell" class="${tab === 'sell' ? 'on' : ''}">팔기</button></div>`;
+  if (lv < 1) h += '<p class="inv-help">꽃집이 Lv1이 되면 꽃씨를 사고팔 수 있어요.</p>';
+  else if (tab === 'buy') h += goodsRows(bag, money) + '<p class="inv-help">빨강·노랑·하양 꽃씨를 팔아요.<br>다른 색은 꽃을 대각선으로 심어 교배해서 얻어요.</p>';
+  else {
+    const seeds = [...bag].filter(([id, n]) => n > 0 && SEED_BY_ID[id]);
+    if (!seeds.length) h += '<p class="inv-help">가방에 꽃씨가 없어요.<br>교배로 얻은 색 꽃씨도 여기서 팔 수 있어요.</p>';
+    for (const [id, n] of seeds) {
+      const p = sellPrice(id);
+      h += `<div class="shop-row"><div class="nm">${esc(FLOWER_SPECIES[SEED_BY_ID[id].species].name)} ${esc(SEED_BY_ID[id].name)} <small>×${n}</small><span class="pr">${fmtC(p)}</span></div>`
+        + `<div class="btns"><button type="button" data-sell="${esc(id)}" data-n="1">1개</button>`
+        + (n > 1 ? `<button type="button" data-sell="${esc(id)}" data-n="${n}">전부 (${fmtC(p * n)})</button>` : '') + '</div></div>';
+    }
+  }
+  el.innerHTML = h;
+  for (const b of el.querySelectorAll('button[data-tab]')) b.onclick = () => setTab(b.dataset.tab);
+  for (const b of el.querySelectorAll('button[data-buy]')) b.onclick = () => send('buy', [b.dataset.buy, Number(b.dataset.n)]);
+  for (const b of el.querySelectorAll('button[data-sell]')) b.onclick = () => send('sell', [b.dataset.sell, Number(b.dataset.n)]);
+}
+// ── 박물관 기증 창 (나비 · 로비 안내 데스크): 전시관마다 가방에 있는, 아직 기증 안 된 생물 → museumGive (shared/museum.js) ──
+export function renderMuseumPanel(el, { bag, museum, lv = 0, send }) {
+  const all = WING_KEYS.reduce((a, k) => a + donatedCount(museum, k), 0);
+  let h = `<h3>박물관 Lv${lv} <small>기증 <b>${all} / ${museumTotal}</b></small></h3>`;
+  const stg = museumStage(museum), next = toNextStage(museum);
+  h += `<p class="inv-help">🏛️ <b>${MUSEUM_STAGES[stg].name}</b> · ${next ? `${next}개 더 기증하면 박물관이 커져요` : '모든 생물이 모였어요!'}</p>`;
+  if (lv < 1) h += '<p class="inv-help">박물관이 Lv1이 되면 기증할 수 있어요.</p>';
+  for (const k of WING_KEYS) {
+    const W = WINGS[k];
+    h += `<p class="inv-help"><b>${W.icon} ${W.name}</b> <small>${donatedCount(museum, k)} / ${W.list.length}</small></p>`;
+    if (lv < W.lv) { h += `<p class="note">박물관이 Lv${W.lv}이 되면 열려요</p>`; continue; }
+    const mine = W.list.filter((s) => (bag.get(s.id) ?? 0) > 0 && !museum?.[k]?.[s.id]);
+    if (!mine.length) h += '<p class="note">가방에 새로 기증할 것이 없어요</p>';
+    for (const s of mine) h += `<div class="shop-row"><div class="nm">${esc(s.name)} <small>×${bag.get(s.id)}</small></div><div class="btns"><button type="button" data-give="${esc(s.id)}">기증</button></div></div>`;
+  }
+  h += '<p class="inv-help">같은 생물은 반에서 한 번만 기증돼요.<br>기증한 생물은 로비 벽 문 너머 전시관에서 구경해요.</p>';
+  el.innerHTML = h;
+  for (const b of el.querySelectorAll('button[data-give]')) b.onclick = () => send('museumGive', b.dataset.give);
+}
 // ── 상점 창: 팔기(가방에서 모은 것) · 사기(꽃씨) ──
 export function renderShopPanel(el, { tab, bag, money, own, up = [], en = {}, shopLv = 1, send, setTab }) {
   let h = `<h3>상점 Lv${shopLv} <small>가진 돈 <b class="shop-money">${fmtC(money)}</b></small></h3>`;
@@ -99,17 +152,7 @@ export function renderShopPanel(el, { tab, bag, money, own, up = [], en = {}, sh
   } else if (shopLv < BUY_LEVEL) {
     h += `<p class="inv-help">상점이 ${lvGa(BUY_LEVEL)} 되면 꽃씨를 살 수 있어요.<br>상점 표지판 앞에서 X를 눌러 함께 레벨을 올려요.</p>`;
   } else {
-    for (const g of GOODS) {
-      const owned = g.tool && own.includes(g.tool);
-      const have = g.item ? bag.get(g.item) ?? 0 : 0;
-      const can = !owned && money >= g.price;
-      h += `<div class="shop-row${owned ? ' owned' : ''}"><div class="nm">${esc(g.name)}${g.item && have ? ` <small>가방 ${have}</small>` : ''}<span class="pr">${fmtC(g.price)}</span></div>`
-        + `<p class="note">${brHtml(esc(g.note), 30)}</p>`
-        + (owned ? `<p class="note ok">✔ ${better ? esc(why) : '가지고 있어요'}</p>`
-          : `<div class="btns"><button type="button" data-buy="${g.id}" data-n="1" ${can ? '' : 'disabled'}>사기</button>`
-          + (g.item ? `<button type="button" data-buy="${g.id}" data-n="5" ${money >= g.price * 5 ? '' : 'disabled'}>5개</button>` : '') + '</div>')
-        + '</div>';
-    }
+    h += goodsRows(bag, money);
     h += '<p class="inv-help">도구와 무기는 작업대에서 직접 만들어요.<br>다 쓴 도구·무기는 팔기 쪽에서 팔 수 있어요.</p>';
   }
   el.innerHTML = h;

@@ -249,6 +249,31 @@ console.log('house: 모두 통과');
   console.log('house: 약제소 안 통과');
 }
 
+// 박물관 안 (2026-12-19): 로비 + 세 전시관. 방 사이 문 앞·건너편 설 자리는 비어 있고 맞는 방 · 집 방들과 겹치지 않는다
+{
+  const { MUSEUM_LOT, MUSEUM_ROOMS, MUSEUM_DOORS, MUSEUM_SOLIDS, MUSEUM_IN, museumDoorAt, VISITS, roomFloor } = await import('./house.js');
+  const { CAT_POSTS } = await import('./cats.js');
+  const v = VISITS.museum;
+  assert.equal(roomAt(...MUSEUM_IN), MUSEUM_LOT);
+  assert.ok(!v.blocked(...MUSEUM_IN), '로비 안 문 앞은 비어 있음');
+  MUSEUM_ROOMS.forEach((R, k) => {
+    for (const [x, z] of [[R.x - R.w / 2 + 0.4, R.z - R.d / 2 + 0.4], [R.x + R.w / 2 - 0.4, R.z + R.d / 2 - 0.4]]) { assert.equal(roomAt(x, z), MUSEUM_LOT, `${R.name} 끝까지 박물관`); assert.equal(roomFloor(x, z), k, `${R.name} 방 번호`); }
+    for (const [x, z] of MUSEUM_SOLIDS[k]) assert.ok(v.blocked(x, z), `${R.name} 전시물은 막힘`);
+  });
+  for (const d of MUSEUM_DOORS) {
+    assert.equal(roomFloor(...d.at), d.from, '문 앞은 그 방');
+    assert.ok(!v.blocked(...d.at), '문 앞은 비어 있음');
+    assert.equal(roomFloor(...d.land), d.to, '건너편 설 자리는 그 방');
+    assert.ok(!v.blocked(...d.land), '건너편 설 자리는 비어 있음');
+    assert.equal(museumDoorAt(...d.at), d, '문 앞에서 그 문');
+    assert.ok(MUSEUM_DOORS.some((q) => q.from === d.to && q.to === d.from && museumDoorAt(...d.land)?.to === d.from), '건너편에서 바로 돌아가는 문');
+  }
+  assert.notEqual(roomAt(0, -195), MUSEUM_LOT, '집 방은 그대로');
+  const [cx, cz] = CAT_POSTS.museum.spots[0];
+  assert.ok(roomAt(cx, cz) === MUSEUM_LOT && roomFloor(cx, cz) === 0 && !v.blocked(cx, cz, 0.25), '나비 자리는 로비 데스크 곁');
+  console.log('house: 박물관 안 통과');
+}
+
 // 2층집 (2026-12-18): Lv6 부터 계단 · 2층 방 · 2층 가구는 furn2 · 계단 자리 가구는 옮기거나 가방으로
 {
   const { floorHome, stairsAt, stairCells, roomFloor, upOrigin, UP_LV, furnCells } = await import('./house.js');

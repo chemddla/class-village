@@ -24,6 +24,7 @@ export const CATS = [
   { coat: 'blackcat', name: '나비', angle: 3.1125, likes: ['bug', 'gather'], weapon: 'staff', job2: 'flameStaff', mood: 'mystic', home: 'museum' }, // 마법사 · 알쏭달쏭 신비로운 고양이
   { coat: 'munchkin', name: '먼치킨', angle: 4.3625, likes: ['mine', 'bug'], weapon: 'woodSword', job2: 'knightSword', mood: 'curious', home: 'townhall' }, // 전사 · 다리는 짧아도 궁금한 건 못 참는다
   { coat: 'savannah', name: '사바', angle: 4.9875, likes: ['hunt', 'chop'], weapon: 'bow', job2: 'huntBow', mood: 'proud', home: 'orchard', size: 1.05 }, // 궁수 · 높이 뛰기가 자랑
+  { coat: 'korean', name: '코숏', angle: 5.6125, likes: ['walk', 'gather'], weapon: 'dagger', job2: 'woodKnife', mood: 'newsy', home: 'board' }, // 도적 · 마을 소식을 다 아는 동네 고양이 (마을 게시판)
 ];
 
 // 건물마다 담당 고양이가 일하는 자리 (2026-12-15, 1단계)
@@ -44,8 +45,9 @@ export const CAT_POSTS = {
   // 창구 뒤 둥근 의자(HALL_DESKS · 자리 윗면 0.5m)에 앉는다
   // 담당 차례(CATS 순서)대로 자리: 첫째 노르 → 창구 2 (마을 꾸미기) · 둘째 먼치킨 → 창구 1 (집 상담: 텐트 키트 · 넓히기 · 이사 · shared/house.js HOME_DESK)
   townhall: { open: 'town', spots: [[-30, -313.0, -30, -311, { via: [[-34.6, -311.75], [-34.4, -312.9]], seat: 0.5 }], [-32.3, -313.0, -32.3, -311, { via: [[-34.6, -311.75], [-34.4, -312.9]], seat: 0.5, open: 'hall' }]] },
-  seed: { spots: [[2.6, 20.0, 7.5, 19]] }, // 꽃집 문 앞
-  museum: { spots: [[-3.9, -26.0, -10, -27]] },
+  seed: { open: 'flower', spots: [[15.6, -312.4, 14.6, -310.6]] }, // 꽃집 안 계산대 오른쪽 끝 (shared/house.js FLOWER_COUNTER) · 말을 걸면 꽃씨 사기
+  board: { spots: [[-2.5, 15.7, -4.5, 14.5]] }, // 마을 게시판 옆
+  museum: { open: 'museum', spots: [[-4.45, -181.0, 0, -181.0]] }, // 박물관 안 로비 왼쪽 벽 안내 데스크 뒤 (shared/house.js MUSEUM_DESK) · 말을 걸면 기증하기
   orchard: { spots: [[40.6, 7.5, 42, 14]] },
   ranch: { spots: [[24.6, 7.8, 26, 12.5]] },
   dock: { spots: [[-1.4, 113.5, 0, 117]] },
