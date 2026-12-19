@@ -34,7 +34,8 @@ export const cellLv = (x, z) => Number(AREA[z]?.[x] ?? Infinity);
 export const cellOpen = (x, z, lv) => cellLv(x, z) <= lv;
 
 // 고른 나무: 부품·가구 재료의 'tree' 자리에 들어가고, 그 나무 색이 된다 (가방에는 'wall_oak' 처럼 나무마다)
-export const TREES = ['oak', 'pine', 'birch', 'peachwood'];
+// 마을(참·소·복숭아) · 들판(자작·단풍) · 깊은 숲(숲 참·전나무) · 안개 늪(버드·고사목)
+export const TREES = ['oak', 'pine', 'peachwood', 'birch', 'maple', 'foak', 'fir', 'willow', 'deadwood'];
 
 // 집 부품. kind: floor 바닥 · wall 벽 · window 창문 벽 · door 문 · roof 지붕 조각 · trim 주춧돌 테두리 · deco 마당 장식
 // lv: 가구 공방 레벨 · price: 상점이 선 뒤 만들 때 내는 돈 (shared/shop.js makePrice 와 같은 뜻, Lv1 부품은 공짜)

@@ -21,13 +21,24 @@ export function houseIcon(id) {
 }
 const treeName = (t) => WOOD_BY_ID[t].name.replace(' 목재', '');
 
+// 가구 공방 창 세부 탭 (고른 탭은 창을 닫았다 열어도 남는다)
+const byLv = (a, b) => a.lv - b.lv;
+const FURN_TABS = {
+  furn: { name: '🪑 가구', help: '집 안에 놓아요', list: FURNITURE.filter((d) => !d.gift && !d.yard && !d.skin).sort(byLv) },
+  wall: { name: '🧻 벽지', help: '집 안 꾸미기 창에서 방마다 발라요', list: FURNITURE.filter((d) => d.skin === 'wall').sort(byLv) },
+  floor: { name: '🟫 바닥', help: '집 안 꾸미기 창에서 방마다 깔아요', list: FURNITURE.filter((d) => d.skin === 'floor').sort(byLv) },
+  yard: { name: '🌷 마당', help: '내 집 구역의 집 밖 땅에 놓아요', list: FURNITURE.filter((d) => d.yard).sort(byLv) },
+};
+let furnTab = 'furn';
 // ── 공방 작업대 창 ── tree: 고른 나무 · setTree(나무) · lv: 가구 공방 레벨 · shop: 상점 레벨
 export function renderFurnPanel(el, { bag, lv = 0, shop = 0, money = 0, tree, setTree, built = false, send }) {
   let h = `<h3>${lv ? `가구 공방 Lv${lv}` : '공방 작업대'} <small>집 안에 놓을 가구를 만들어요</small></h3>`;
   if (!lv) h += '<p class="inv-help">가구 공방이 <b>Lv1</b>이 되면 가구를 만들 수 있어요.<br>가구 공방 표지판 앞에서 <b>X</b>를 눌러 친구들과 함께 지어요.</p>';
   else if (lv < 5) h += '<p class="inv-help">가구 공방 레벨이 오르면 만들 것이 늘어요.<br>집 넓히기는 <b>마을회관 창구 1</b>에서 해요.</p>';
-  h += '<div class="shop-tabs">' + TREES.map((t) => `<button type="button" data-tree="${t}" class="${t === tree ? 'on' : ''}" style="border-bottom:3px solid ${treeColor(t)}">${esc(treeName(t))}<br>${countMat(bag, t)}개</button>`).join('') + '</div>';
-  h += '<p class="inv-help">위에서 고른 나무 색으로 만들어져요.</p><p class="inv-label">가방에 든 재료</p><div class="chips have">' + (['branch', 'stone', 'hardwood', 'oldwood', 'flower'].filter((m) => countMat(bag, m) > 0).map((m) => `<span>${esc(MATS[m].name)} ${countMat(bag, m)}</span>`).join('') || '<span>아직 없어요</span>') + (shop ? `<span class="c">${fmtC(money)}</span>` : '') + '</div>';
+  const list = FURN_TABS[furnTab].list;
+  h += '<div class="shop-tabs">' + Object.entries(FURN_TABS).map(([k, t]) => `<button type="button" data-ftab="${k}" class="${k === furnTab ? 'on' : ''}">${t.name}</button>`).join('') + '</div>';
+  if (list.some((d) => 'tree' in d.cost)) h += '<div class="shop-tabs trees">' + TREES.map((t) => `<button type="button" data-tree="${t}" class="${t === tree ? 'on' : ''}" style="border-bottom:3px solid ${treeColor(t)}">${esc(treeName(t))}<br>${countMat(bag, t)}개</button>`).join('') + '</div><p class="inv-help">위에서 고른 나무 색으로 만들어져요. 마을 · 들판 · 깊은 숲 · 안개 늪 나무를 모두 써요.</p>';
+  h += '<p class="inv-label">가방에 든 재료</p><div class="chips have">' + (['branch', 'stone', 'hardwood', 'oldwood', 'flower'].filter((m) => countMat(bag, m) > 0).map((m) => `<span>${esc(MATS[m].name)} ${countMat(bag, m)}</span>`).join('') || '<span>아직 없어요</span>') + (shop ? `<span class="c">${fmtC(money)}</span>` : '') + '</div>';
   const row = (def) => {
     const id = 'tree' in def.cost ? `${def.id}_${tree}` : def.id;
     const it = HOUSE_ITEMS[id];
@@ -42,12 +53,10 @@ export function renderFurnPanel(el, { bag, lv = 0, shop = 0, money = 0, tree, se
     return `<div class="shop-row">${head}<div class="btns"><button type="button" data-craft="${id}" data-n="1" ${why ? 'disabled' : ''}>만들기</button>`
       + `<button type="button" data-craft="${id}" data-n="5" ${five ? '' : 'disabled'}>5개</button>${why && why !== LACK ? `<span class="note">${esc(why)}</span>` : ''}</div></div>`;
   };
-  const byLv = (a, b) => a.lv - b.lv;
-  h += '<p class="inv-label">가구</p>' + FURNITURE.filter((d) => !d.gift && !d.yard && !d.skin).sort(byLv).map(row).join('');
-  h += '<p class="inv-label">벽지·바닥 <small>집 안 꾸미기 창에서 방마다 발라요</small></p>' + FURNITURE.filter((d) => d.skin).sort((a, b) => a.skin.localeCompare(b.skin) || byLv(a, b)).map(row).join('');
-  h += '<p class="inv-label">마당 꾸밈 <small>내 집 구역의 집 밖 땅에 놓아요</small></p>' + FURNITURE.filter((d) => d.yard).sort(byLv).map(row).join('');
+  h += `<p class="inv-label">${FURN_TABS[furnTab].name} <small>${FURN_TABS[furnTab].help}</small></p>` + list.map(row).join('');
   if (!built) h += '<p class="inv-help">아직 집이 없어요. <b>마을회관 창구 1</b>에서 텐트 키트를 받아 텐트부터 쳐요.</p>';
   el.innerHTML = h;
+  for (const b of el.querySelectorAll('button[data-ftab]')) b.onclick = () => { furnTab = b.dataset.ftab; setTree(tree); };
   for (const b of el.querySelectorAll('button[data-tree]')) b.onclick = () => setTree(b.dataset.tree);
   for (const b of el.querySelectorAll('button[data-craft]')) b.onclick = () => send('homeCraft', [b.dataset.craft, Number(b.dataset.n)]);
 }
@@ -140,16 +149,26 @@ function grain(wd, c, w, h, rand, n = 2) {
         put(0.05 + rand() * 0.1, 0.022, x, y, 0x2e2a26);
         if (rand() < 0.6) put(0.03 + rand() * 0.04, 0.016, x + 0.07, y - 0.035, 0x2e2a26);
         break;
-      case 'pine': // 옹이: 진한 동그라미에 더 진한 가운데
+      case 'pine': case 'fir': // 옹이: 진한 동그라미에 더 진한 가운데 (전나무도)
         put(0.055, 0.045, x, y, dark(c, 0.62));
         put(0.022, 0.02, x, y, dark(c, 0.4), 0.009);
         break;
-      case 'oak': // 길게 흐르는 결 줄
+      case 'oak': case 'foak': // 길게 흐르는 결 줄 (숲 참나무도)
         if (long) put(w * (0.3 + rand() * 0.3), 0.014, x * 0.4, y, dark(c, 0.74));
         else put(0.014, h * (0.35 + rand() * 0.3), x, y * 0.4, dark(c, 0.74));
         break;
       case 'peachwood': // 붉은 빛 결
         put(long ? 0.2 : 0.03, long ? 0.03 : 0.2, x, y, mix(c, 0xb8505a, 0.4));
+        break;
+      case 'maple': // 주황 빛 결
+        put(long ? 0.18 : 0.03, long ? 0.03 : 0.18, x, y, mix(c, 0xd8642a, 0.45));
+        break;
+      case 'willow': // 가늘고 옅은 결 두 줄
+        put(long ? w * 0.5 : 0.01, long ? 0.01 : h * 0.5, x * 0.4, y, mix(c, 0xffffff, 0.3));
+        put(long ? w * 0.35 : 0.01, long ? 0.01 : h * 0.35, x * 0.4 + (long ? 0 : 0.03), y + (long ? 0.03 : 0), mix(c, 0xffffff, 0.3));
+        break;
+      case 'deadwood': // 고사목: 갈라진 틈
+        put(long ? 0.12 + rand() * 0.1 : 0.012, long ? 0.012 : 0.12 + rand() * 0.1, x, y, dark(c, 0.45));
         break;
       case 'hard': // 굵고 곧은 결
         put(long ? w * 0.7 : 0.016, long ? 0.016 : h * 0.7, long ? 0 : x, long ? y : 0, dark(c, 0.68));

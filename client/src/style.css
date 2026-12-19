@@ -687,6 +687,8 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 .shop-tabs { display: flex; gap: 6px; margin: 4px 0 8px; }
 .shop-tabs button { flex: 1; padding: 6px; border-radius: 10px; border: 0; background: #efe5d2; font-weight: 800; color: var(--muted); cursor: pointer; }
 .shop-tabs button.on { background: #ffe3a3; color: var(--ink); }
+.shop-tabs.trees { flex-wrap: wrap; } /* 가구 공방 나무 9가지: 두 줄 */
+.shop-tabs.trees button { flex: 1 0 17%; padding: 5px 2px; font-size: 12px; }
 .decor-tabs { gap: 3px; }
 .decor-tabs button { padding: 4px 1px; font-size: 11px; line-height: 1.3; white-space: nowrap; } /* 탭 여섯이 한 줄에 */
 .shop-row { padding: 6px 0; border-bottom: 1px dashed #eee3cf; }
