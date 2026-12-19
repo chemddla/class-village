@@ -3,6 +3,7 @@
 // 고양이가 찍고 캐고 흔들고 잡는 것은 학생과 같은 길(room.chopBy 등)로 실제로 일어난다. 떨어진 것은 그 고양이만 줍는다 (Drop.o = 'cat:번호')
 // 주운 것·꺾은 꽃은 고양이 바구니(서버가 셈)에 모이고, 가끔 쳐다보던 학생에게 몇 개를 실제로 준다 (give)
 // 맡은 화면이 STALE 동안 소식이 없으면(탭을 내렸거나 나갔으면) 다음 학생에게 넘긴다
+import { stBump } from '../shared/title.js';
 import { FIELD_MOBS, FISH, WORLD, FLOWER_ITEMS, flowerSpotItem, PICK_FLOWER_REACH, toCm, fromCm, waterNear, isBlocked } from '../shared/world.js';
 import { bagRoom } from '../shared/shop.js';
 import { CATS, CAT_HUNT, catLevel, catDmg } from '../shared/cats.js';
@@ -142,6 +143,7 @@ export function setupCats(room) {
       }
       if (!got.size) return;
       ud[i].giveAt = now;
+      stBump(p, 'catGift'); // 칭호 기록
       for (const [f, n] of got) p.bag.set(f, (p.bag.get(f) ?? 0) + n);
       room.broadcast('catGive', [i, String(arg), [...got]]);
     } else if (kind === 'stash') { // 광장 마을 창고에 바구니에서 몇 가지 · 가끔 돈도 (모두의 화면에 알림: catStash [고양이, [[물건, 개수] …], 돈])

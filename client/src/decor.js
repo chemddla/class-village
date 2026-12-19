@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { storeUpRow } from './village-store.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MATS, countMat } from '../../shared/ages.js';
-import { DECOR, DECOR_BY_ID, DECOR_CATS, DECOR_SPOTS, SPOT_BY_ID, cannotDecor, decorPrice, paveJoin, spotCount, spotPoint, SWING, SEESAW, swingAngle, swingOffset, seesawTilt, seesawRise } from '../../shared/decor.js';
+import { DECOR, DECOR_BY_ID, DECOR_CATS, DECOR_TABS, DECOR_SPOTS, SPOT_BY_ID, cannotDecor, decorPrice, paveJoin, spotCount, spotPoint, SWING, SEESAW, swingAngle, swingOffset, seesawTilt, seesawRise } from '../../shared/decor.js';
 import { paint, vertexColorToon, addOutline, basic, terrainH, TIME, CURVE, LAMPS, LAMP_N, LAMP_TINT, liveGlows, curveOnly } from './materials.js';
 import { fireRing, flower, rock, leafCluster, FLOWERS, makeFx } from './build.js';
 import { fmtC } from './shop.js';
@@ -440,12 +440,16 @@ export function createDecorView(parent) {
 
 // ── 꾸미기 작업대 창 ──
 // v: 마을 상태 · hall: 마을회관 레벨 · shop: 상점 레벨
+let decorTab = 'rest'; // 고른 탭 (창을 닫았다 열어도 그대로)
 export function renderDecorPanel(el, { v, hall = 0, shop = 0, bag, money = 0, send }) {
   const decor = v?.decor ?? {};
   let h = `<h3>꾸미기 창구 <small>마을회관 Lv${hall} · 가진 돈 <b class="shop-money">${fmtC(money)}</b></small></h3>`;
   h += storeUpRow(v?.store, { bag, hall, shop, money }); // 마을 창고 개설·레벨 올리기 (client/src/village-store.js)
   h += '<p class="inv-help">꾸밈을 만들면 마을의 정해진 자리에 <b>바로 생겨요</b>.<br>마을회관 레벨이 오르면 꾸밈이 늘어요.</p>';
-  for (const cat of Object.keys(DECOR_CATS)) {
+  const tab = DECOR_TABS.find((t) => t.id === decorTab) ?? DECOR_TABS[0];
+  h += `<div class="shop-tabs decor-tabs">${DECOR_TABS.map((t) => `<button type="button" data-dtab="${t.id}" class="${t === tab ? 'on' : ''}">${t.icon}<br>${t.name}</button>`).join('')}</div>`;
+  if (tab.id === 'road') h += '<p class="inv-help">광장 → 큰길 → 주택 마을 길 차례로 한 토막씩 깔려요.</p>';
+  for (const cat of tab.cats) {
     const list = DECOR.filter((k) => k.cat === cat).sort((a, b) => a.lv - b.lv);
     if (!list.length) continue;
     const { used, all } = spotCount(decor, list[0].id);
@@ -461,5 +465,6 @@ export function renderDecorPanel(el, { v, hall = 0, shop = 0, bag, money = 0, se
   }
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-decor]')) b.onclick = () => send('decorMake', b.dataset.decor);
+  for (const b of el.querySelectorAll('button[data-dtab]')) b.onclick = () => { decorTab = b.dataset.dtab; renderDecorPanel(el, { v, hall, shop, bag, money, send }); };
   el.querySelector('button[data-store-up]')?.addEventListener('click', () => send('storeUp'));
 }

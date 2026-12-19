@@ -11,8 +11,9 @@
 //   furn: [[물건 id, 가구 칸 x, 가구 칸 z, 방향 0~3, 넣은 물건 id?], ...]   door: 0 열림 · 1 주인이 집에 있을 때만 · 2 닫힘
 //   lv: 단계 0 텐트 · 1 일반 집 · 2~5 (바깥 모양·집 안 크기)   at: [x, z, 문 방향 's'|'n'] 마을에 친 자리 | null
 //   kit: 텐트 키트를 들고 있다 (아직 안 친 것) · debt: 마을회관에 갚을 빚 (C)   parts·roof·trim 은 lv 로 정해진다 (저장해도 읽을 때 다시 만든다)
+//   yard: [[마당 꾸밈 id, 칸 x, 칸 z, 방향 0~3], ...] 내 집 구역의 텐트 자리 밖 땅 (putYard)
 // }
-import { WOOD_BY_ID, FOSSIL_BY_ID, BUG_BY_ID, FISH_BY_ID, HOUSE_LOTS, HOUSE_LOT, HOUSE_ZONES, ROOMS_Z, PLOTS } from './world.js';
+import { WOOD_BY_ID, FOSSIL_BY_ID, BUG_BY_ID, FISH_BY_ID, HOUSE_LOTS, HOUSE_LOT, HOUSE_ZONES, zoneAt, ROOMS_Z, PLOTS } from './world.js';
 import { MATS, countMat, matItem, isMatItem } from './ages.js';
 import { raceSlot } from './race.js';
 import { duelSlot, inArena } from './duel.js';
@@ -76,10 +77,52 @@ export const FURNITURE = [
   // 들판 던전 보스 애기곰의 부산물로 만드는 가구 (털은 던전 '쉬움'부터, 발톱은 '어려움'부터 나온다)
   { id: 'teddy', icon: '🧸', name: '곰 인형', lv: 5, price: 40, size: [1, 1], cost: { bearfur: 2, fluff: 4 } },
   { id: 'bearrug', icon: '🐻', name: '곰털 깔개', lv: 5, price: 60, size: [2, 2], cost: { bearfur: 4, bearclaw: 1 }, flat: true },
+  // 아기자기 가구 (2026-12-19): 마을 재료로 만드는 작은 살림살이
+  { id: 'logstool', icon: '🪵', name: '그루터기 의자', lv: 1, size: [1, 1], cost: { tree: 2 } },
+  { id: 'roundtable', icon: '🍵', name: '둥근 탁자', lv: 2, price: 10, size: [2, 2], cost: { tree: 5, flower: 1 } },
+  { id: 'wallshelf', icon: '🗃️', name: '벽 선반', lv: 2, price: 10, size: [2, 1], wall: true, cost: { tree: 3, stone: 1 } },
+  { id: 'planter', icon: '🌷', name: '꽃 화단 상자', lv: 2, price: 10, size: [2, 1], cost: { tree: 3, flower: 4 } },
+  { id: 'drawers', icon: '🗄️', name: '서랍장', lv: 3, price: 20, size: [2, 1], cost: { tree: 6, stone: 2 } },
+  { id: 'easel', icon: '🎨', name: '크레파스 이젤', lv: 3, price: 15, size: [1, 1], cost: { branch: 3, crayon: 3 } },
+  { id: 'rug', icon: '🌈', name: '알록달록 깔개', lv: 3, price: 15, size: [2, 2], cost: { fluff: 3, crayon: 2 }, flat: true },
+  { id: 'fruittree', icon: '🌳', name: '화분 과일나무', lv: 3, price: 20, size: [1, 1], cost: { stone: 3, branch: 2, fruit: 2 } },
+  { id: 'bugjar', icon: '🫙', name: '반딧불 병', lv: 4, price: 20, size: [1, 1], cost: { bug: 2, stone: 1 } },
+  { id: 'clock', icon: '🕰️', name: '괘종시계', lv: 4, price: 30, size: [1, 1], cost: { tree: 6, spring: 2, shinystone: 1 } },
+  { id: 'sofa', icon: '🛋️', name: '솜털 소파', lv: 4, price: 40, size: [4, 2], cost: { tree: 6, fluff: 6 } },
+  // 창문 (벽에 거는 것, win: 낮은 앞 벽에는 못 단다): 반짝이는 돌을 갈아 유리로
+  { id: 'winframe', icon: '🪟', name: '나무 창문', lv: 2, price: 10, size: [2, 1], wall: true, win: true, cost: { tree: 3, shinystone: 1 } },
+  { id: 'winround', icon: '⭕', name: '동그란 창', lv: 3, price: 15, size: [1, 1], wall: true, win: true, cost: { tree: 2, shinystone: 1 } },
+  { id: 'wincurtain', icon: '🎀', name: '커튼 창문', lv: 4, price: 25, size: [2, 1], wall: true, win: true, cost: { tree: 4, shinystone: 1, fluff: 2 } },
   // 눈사람 굿즈 (shared/snow.js): 공방에서 만들지 않고 눈사람을 만들면 받는다 (gift)
   { id: 'snowframe', icon: '🖼️', name: '눈사람 액자', lv: 1, size: [1, 1], wall: true, cost: {}, gift: true },
   { id: 'snowdoll', icon: '⛄', name: '눈사람 인형', lv: 1, size: [1, 1], cost: {}, gift: true },
   { id: 'snowglobe', icon: '🔮', name: '눈사람 스노볼', lv: 1, size: [1, 1], cost: {}, gift: true },
+  // 마당 꾸밈 (2026-12-19, yard): 집 안이 아니라 내 집 구역의 텐트 자리 밖 땅에 놓는다 (putYard, 칸 1m). flat: 밟고 지나간다
+  { id: 'yfence', icon: '🚧', name: '울타리', lv: 1, size: [1, 1], cost: { tree: 2 }, yard: true },
+  { id: 'ystep', icon: '🪨', name: '디딤돌', lv: 1, size: [1, 1], cost: { stone: 2 }, yard: true, flat: true },
+  { id: 'ywood', icon: '🪵', name: '장작더미', lv: 1, size: [1, 1], cost: { branch: 4 }, yard: true },
+  { id: 'ygravel', icon: '⚪', name: '자갈 마당', lv: 2, price: 2, size: [1, 1], cost: { stone: 3 }, yard: true, flat: true },
+  { id: 'ydeck', icon: '🟫', name: '나무 마루', lv: 2, price: 2, size: [1, 1], cost: { tree: 2 }, yard: true, flat: true },
+  { id: 'yflower', icon: '🌷', name: '꽃밭', lv: 2, price: 5, size: [1, 1], cost: { flower: 3 }, yard: true, flat: true },
+  { id: 'ypond', icon: '🐟', name: '연못', lv: 2, price: 20, size: [2, 2], cost: { stone: 8, flower: 2 }, yard: true },
+  { id: 'ybench', icon: '🪑', name: '마당 벤치', lv: 3, price: 10, size: [2, 1], cost: { tree: 4 }, yard: true },
+  { id: 'ygarden', icon: '🥕', name: '텃밭', lv: 3, price: 10, size: [2, 2], cost: { branch: 3, fruit: 3 }, yard: true, flat: true },
+  { id: 'ytree', icon: '🌳', name: '마당 나무', lv: 3, price: 15, size: [1, 1], cost: { branch: 3, fruit: 2, stone: 1 }, yard: true },
+  { id: 'ylamp', icon: '🏮', name: '마당 등불', lv: 4, price: 15, size: [1, 1], cost: { tree: 2, bug: 1 }, yard: true },
+  // 벽지·바닥 (2026-12-19, skin): 방마다 하나씩 바른다 (putSkin). 'wall' 벽지 · 'floor' 바닥 타일. 바꾸면 전 것은 가방으로
+  { id: 'paper_cream', icon: '🟨', name: '크림 벽지', lv: 1, size: [1, 1], cost: { branch: 2, flower: 1 }, skin: 'wall' },
+  { id: 'paper_stripe', icon: '🟩', name: '줄무늬 벽지', lv: 2, price: 10, size: [1, 1], cost: { branch: 2, crayon: 1 }, skin: 'wall' },
+  { id: 'paper_dot', icon: '🩷', name: '물방울 벽지', lv: 2, price: 10, size: [1, 1], cost: { flower: 2, crayon: 1 }, skin: 'wall' },
+  { id: 'paper_flower', icon: '🌸', name: '꽃무늬 벽지', lv: 3, price: 20, size: [1, 1], cost: { flower: 4, crayon: 1 }, skin: 'wall' },
+  { id: 'paper_panel', icon: '🪵', name: '나무 판자 벽', lv: 4, price: 25, size: [1, 1], cost: { hardwood: 2, branch: 2 }, skin: 'wall' },
+  { id: 'paper_star', icon: '🌌', name: '별밤 벽지', lv: 5, price: 40, size: [1, 1], cost: { crayon: 2, shinystone: 1 }, skin: 'wall' },
+  { id: 'tile_check', icon: '🏁', name: '체크 타일', lv: 1, size: [1, 1], cost: { stone: 3 }, skin: 'floor' },
+  { id: 'tile_stone', icon: '🪨', name: '돌판 바닥', lv: 2, price: 10, size: [1, 1], cost: { stone: 5 }, skin: 'floor' },
+  { id: 'tile_mint', icon: '💠', name: '민트 타일', lv: 2, price: 10, size: [1, 1], cost: { stone: 3, crayon: 1 }, skin: 'floor' },
+  { id: 'tile_parquet', icon: '🟫', name: '쪽모이 마루', lv: 3, price: 20, size: [1, 1], cost: { wood: 4, hardwood: 1 }, skin: 'floor' },
+  { id: 'tile_carpet', icon: '🧶', name: '폭신 카펫', lv: 4, price: 25, size: [1, 1], cost: { fluff: 4, crayon: 1 }, skin: 'floor' },
+  { id: 'tile_marble', icon: '🤍', name: '대리석 바닥', lv: 5, price: 40, size: [1, 1], cost: { stone: 6, shinystone: 1 }, skin: 'floor' },
+  { id: 'ybigpond', icon: '🪷', name: '큰 연못', lv: 5, price: 40, size: [3, 3], cost: { stone: 16, flower: 4, shinystone: 1 }, yard: true },
 ];
 export const HOLDS = { fossil: FOSSIL_BY_ID, bug: BUG_BY_ID, fish: FISH_BY_ID };
 
@@ -125,12 +168,13 @@ export const cellAt = (at, x, z) => toWorld(at, x - COLS / 2 + 0.5, FRONT - z - 
 export const edgeAt = (at, x, z, s) => (s === 0 ? toWorld(at, x - COLS / 2 + 0.5, FRONT - z) : toWorld(at, x - COLS / 2, FRONT - z - 0.5));
 // 집 자리 둘레 reach m 안에 있나 (at 이 없으면 false)
 export const nearAt = (at, x, z, reach = 1) => !!at && Math.abs(x - at[0]) < HOUSE_LOT.w / 2 + reach && Math.abs(z - at[1]) < HOUSE_LOT.d / 2 + reach;
-// 텐트를 칠 수 없는 까닭 ('' = 칠 수 있음): 집 자리 네모가 집 짓는 구역 하나 안에 다 들고, 다른 집 자리(others: at 목록)와 겹치지 않아야
+// 텐트를 칠 수 없는 까닭 ('' = 칠 수 있음): 집 자리 네모가 집 구역 하나 안에 다 들고, 그 구역에 다른 집(others: at 목록)이 없어야 (한 구역에 텐트 하나)
 export function spotWhy(x, z, door, others = []) {
   if (![x, z].every(Number.isFinite) || !['s', 'n'].includes(door)) return '여기에는 칠 수 없어요';
   const { w, d } = HOUSE_LOT;
-  if (!HOUSE_ZONES.some((q) => Math.abs(x - q.x) <= (q.w - w) / 2 + 0.01 && Math.abs(z - q.z) <= (q.d - d) / 2 + 0.01)) return '주택 마을의 집 짓는 구역 안에 쳐요 (길·골목은 비워 둬요)';
-  if (others.some((a) => a && Math.abs(x - a[0]) < w - 0.01 && Math.abs(z - a[1]) < d - 0.01)) return '다른 집과 겹쳐요. 조금 옮겨 봐요';
+  const q = HOUSE_ZONES.find((k) => Math.abs(x - k.x) <= (k.w - w) / 2 + 0.01 && Math.abs(z - k.z) <= (k.d - d) / 2 + 0.01);
+  if (!q) return '주택 마을의 집 구역 안에 쳐요 (길·골목은 비워 둬요)';
+  if (others.some((a) => a && zoneAt(a[0], a[1]) === q)) return `${q.id}번 구역에는 벌써 친구 집이 있어요. 빈 구역을 찾아봐요`;
   return '';
 }
 // 서 있는 자리와 보는 방향(yaw: +z 가 0)에서 칠 자리: 바라보는 쪽(남·북)에 집 자리, 문은 나를 본다
@@ -150,13 +194,71 @@ export function spotAhead(x, z, yaw) {
 // 지은 집이 막는 곳: 바닥 칸 네모 (homes: [집 번호, home] 목록 · 아직 안 친 집은 건너뛴다)
 export function houseSolid(x, z, homes, r = 0.3) {
   for (const [, h] of homes) {
-    if (!h.at || !nearAt(h.at, x, z, 1 + r)) continue;
-    for (const [, cx, cz] of floors(h)) {
-      const [wx, wz] = cellAt(h.at, cx, cz);
+    if (!h.at) continue;
+    if (nearAt(h.at, x, z, 1 + r)) {
+      for (const [, cx, cz] of floors(h)) {
+        const [wx, wz] = cellAt(h.at, cx, cz);
+        if (Math.abs(x - wx) < 0.5 + r && Math.abs(z - wz) < 0.5 + r) return true;
+      }
+    }
+    if (h.yard?.length && yardSolid(h, x, z, r)) return true;
+  }
+  return false;
+}
+
+// ── 마당 꾸밈 (2026-12-19) ── 내 집 구역(ZONE 14 × 13m)을 1m 칸으로: (0, 0) = 북서 모서리 칸, x 는 동쪽 · z 는 남쪽 (구역은 돌리지 않는다)
+// 텐트 자리(HOUSE_LOT, 문 앞 마당 포함)에 걸친 칸에는 못 놓는다. 집을 접어 다른 구역에 다시 세우면 새 텐트 자리와 겹치는 것만 가방으로 (fitYard)
+export const YARD_MAX = 60;
+export const yardDef = (id) => (HOUSE_ITEMS[id]?.def.yard ? HOUSE_ITEMS[id].def : null);
+export const homeZone = (h) => (h?.at ? zoneAt(h.at[0], h.at[1]) : undefined);
+export const yardSize = (q) => [Math.round(q.w), Math.round(q.d)];
+export const yardCellAt = (q, cx, cz) => [q.x - q.w / 2 + cx + 0.5, q.z - q.d / 2 + cz + 0.5];
+// 칸이 텐트 자리에 걸치나
+export const yardOnLot = (h, q, cx, cz) => { const [x, z] = yardCellAt(q, cx, cz); return Math.abs(x - h.at[0]) < HOUSE_LOT.w / 2 + 0.49 && Math.abs(z - h.at[1]) < HOUSE_LOT.d / 2 + 0.49; };
+function yardSolid(h, x, z, r) {
+  const q = homeZone(h);
+  if (!q || Math.abs(x - q.x) > q.w / 2 + r || Math.abs(z - q.z) > q.d / 2 + r) return false;
+  for (const f of h.yard) {
+    if (yardDef(f[0])?.flat) continue;
+    for (const [cx, cz] of furnCells(f)) {
+      const [wx, wz] = yardCellAt(q, cx, cz);
       if (Math.abs(x - wx) < 0.5 + r && Math.abs(z - wz) < 0.5 + r) return true;
     }
   }
   return false;
+}
+// 마당 꾸밈 놓기 (가방에서 빼는 건 부르는 쪽이) → 못 놓는 까닭 ('' = 놓음)
+export function putYard(h, id, cx, cz, rot) {
+  const d = yardDef(id);
+  if (!d) return '마당 꾸밈이 아니에요';
+  const q = homeZone(h);
+  if (!q) return '먼저 집 구역에 텐트를 쳐요';
+  if (![cx, cz, rot].every(Number.isInteger) || rot < 0 || rot > 3) return '여기에는 놓을 수 없어요. 다른 자리를 골라 봐요';
+  h.yard ??= [];
+  if (h.yard.length >= YARD_MAX) return `마당 꾸밈은 ${YARD_MAX}개까지 놓을 수 있어요`;
+  const f = [id, cx, cz, rot];
+  const cells = furnCells(f);
+  const [W, D] = yardSize(q);
+  if (!cells.every(([x, z]) => x >= 0 && z >= 0 && x < W && z < D)) return '내 집 구역 안에 놓아요';
+  if (cells.some(([x, z]) => yardOnLot(h, q, x, z))) return '집과 집 앞 마당은 비워 둬요';
+  const used = new Set(h.yard.flatMap(furnCells).map(String));
+  if (cells.some((c) => used.has(String(c)))) return '다른 꾸밈과 겹쳐요. 조금 옮겨 봐요';
+  h.yard.push(f);
+  return '';
+}
+// 마당 꾸밈 들기: 그 칸을 차지한 꾸밈 → { err, back }
+export function takeYard(h, cx, cz) {
+  const i = (h.yard ?? []).findIndex((f) => furnCells(f).some(([x, z]) => x === cx && z === cz));
+  if (i < 0) return { err: '들 꾸밈이 없어요', back: {} };
+  const [id] = h.yard.splice(i, 1)[0];
+  return { err: '', back: { [id]: 1 } };
+}
+// 세운 자리에 맞춰 마당 꾸밈을 다시 놓아 보고, 안 맞는 것은 spill 로 (주인 가방으로 돌아간다). 아직 안 세웠으면 그대로 둔다
+export function fitYard(h) {
+  if (!h.at || !h.yard?.length) return;
+  const old = h.yard;
+  h.yard = [];
+  for (const f of old) if (putYard(h, f[0], f[1], f[2], f[3]) !== '') (h.spill ??= []).push([f[0]]);
 }
 
 // ── 집 안 ── 섬 북쪽 바다 너머에 집 번호마다 칸 하나 (6 × 5 칸, 가로 28m · 세로 20m 간격). 앞(문 쪽)이 +z
@@ -182,13 +284,14 @@ export const FLOOR_NAMES = ['1층', '2층', '왼쪽 방', '오른쪽 방', '안�
 const roomFloorAt = (lot, x, z) => (lot < 1 || lot > 30 ? 0 : annexLot(x, z) ? 4 : (x > cellX(lot) ? 1 : 0) + (z < cellZ(lot) ? 2 : 0));
 // 이 자리가 집 안 몇 번 방인지 (0 = 1층 거실 · 집 밖도 0)
 export const roomFloor = (x, z) => roomFloorAt(roomAt(x, z), x, z);
-// 이 자리가 몇 번 집 안인지 (0 = 집 안이 아님 · SALON_LOT = 미용실 안 · CLOTHES_LOT = 옷가게 안 · SMITHY_LOT = 작업장 안 · HALL_LOT = 마을회관 안 · SHOP_LOT = 상점 안)
+// 이 자리가 몇 번 집 안인지 (0 = 집 안이 아님 · SALON_LOT = 미용실 안 · CLOTHES_LOT = 옷가게 안 · SMITHY_LOT = 작업장 안 · HALL_LOT = 마을회관 안 · SHOP_LOT = 상점 안 · WORKSHOP_LOT = 가구 공방 안)
 export function roomAt(x, z) {
   if (!inRooms(x, z)) return 0;
   if (Math.abs(x - SALON_ROOM.x) < 10 && Math.abs(z - SALON_ROOM.z) < 10) return SALON_LOT;
   if (Math.abs(x - CLOTHES_ROOM.x) < 12 && Math.abs(z - CLOTHES_ROOM.z) < 10) return CLOTHES_LOT;
   if (Math.abs(x - SMITHY_ROOM.x) < 12 && Math.abs(z - SMITHY_ROOM.z) < 10) return SMITHY_LOT;
   if (Math.abs(x - HALL_ROOM.x) < 12 && Math.abs(z - HALL_ROOM.z) < 10) return HALL_LOT;
+  if (Math.abs(x - WORKSHOP_ROOM.x) < 5 && Math.abs(z - WORKSHOP_ROOM.z) < 10) return WORKSHOP_LOT; // 상점 서쪽 (상점보다 먼저: 상점 칸 끝과 겹친다)
   if (Math.abs(x - SHOP_ROOM.x) < 12 && Math.abs(z - SHOP_ROOM.z) < 10) return SHOP_LOT;
   if (annexLot(x, z)) return annexLot(x, z);
   const col = Math.round(x / ROOM_COL + 2.5);
@@ -341,7 +444,28 @@ export function shopBlocked(x, z, r = 0.3) {
   if (Math.abs(x - R.x) > R.w / 2 - r - 0.1 || Math.abs(z - R.z) > R.d / 2 - r - 0.1) return true;
   return SHOP_SOLIDS.some(([sx, sz, w, d]) => Math.abs(x - sx) < w / 2 + r && Math.abs(z - sz) < d / 2 + r);
 }
-// 들어가는 가게 (미용실·옷가게·작업장·마을회관·상점): 마을 터 id → 방 번호 · 안 문 앞 · 바깥 문 앞 · 막힌 곳
+// ── 가구 공방 안 ── 상점 서쪽 (가구 공방이 Lv1 로 서면 북쪽 큰 문으로 들어간다. 가구를 만드는 공방 작업대는 안에만 있다). 앞(문 쪽)이 +z
+// 가구 용품점: 뒤 벽 가운데 공방 작업대 (가구 공방 창) · 왼쪽 벽 벽지 견본 · 그 앞 바닥 타일 견본 단 · 진열 가구 (책장 · 괘종시계 · 소파 · 둥근 탁자와 의자)
+export const WORKSHOP_LOT = 94;
+export const WORKSHOP_ROOM = { x: -77, z: -310, w: 9, d: 7 }; // 상점 방(x -65.5 까지)과 안방 띠(|x| 86 부터) 사이
+export const WORKSHOP_BENCH = { x: -77, z: -312.55, w: 2.4, d: 0.9, name: '공방 작업대' };
+export const WORKSHOP_SOLIDS = [
+  [WORKSHOP_BENCH.x, WORKSHOP_BENCH.z, WORKSHOP_BENCH.w, WORKSHOP_BENCH.d],
+  [-80.4, -313.15, 1.1, 0.6], // 왼쪽 뒤 책장
+  [-73.4, -313.2, 0.6, 0.6], // 오른쪽 뒤 괘종시계
+  [-73.15, -310.4, 1.1, 2.1], // 오른쪽 벽 소파
+  [-80.45, -310.6, 1.7, 2.5], // 왼쪽 바닥 타일 견본 단
+  [-74.25, -307.6, 1.6, 1.0], // 오른쪽 앞 둥근 탁자와 의자
+  [-81.0, -307.0, 0.5, 0.5], // 왼쪽 앞 화분
+];
+export const WORKSHOP_IN = [WORKSHOP_ROOM.x, WORKSHOP_ROOM.z + WORKSHOP_ROOM.d / 2 - 0.5];
+export const WORKSHOP_OUT = doorOut('workshop');
+export function workshopBlocked(x, z, r = 0.3) {
+  const R = WORKSHOP_ROOM;
+  if (Math.abs(x - R.x) > R.w / 2 - r - 0.1 || Math.abs(z - R.z) > R.d / 2 - r - 0.1) return true;
+  return WORKSHOP_SOLIDS.some(([sx, sz, w, d]) => Math.abs(x - sx) < w / 2 + r && Math.abs(z - sz) < d / 2 + r);
+}
+// 들어가는 가게 (미용실·옷가게·작업장·마을회관·상점·가구 공방): 마을 터 id → 방 번호 · 안 문 앞 · 바깥 문 앞 · 막힌 곳
 // reach: 바깥 문 앞에서 '들어가기'가 뜨는 거리 (m, 없으면 2.4). 작업장은 문 옆에 작업대·표지판이 있어 짧게
 export const VISITS = {
   salon: { lot: SALON_LOT, in: SALON_IN, out: SALON_OUT, blocked: salonBlocked, name: '미용실' },
@@ -349,6 +473,7 @@ export const VISITS = {
   smithy: { lot: SMITHY_LOT, in: SMITHY_IN, out: SMITHY_OUT, blocked: smithyBlocked, name: '작업장', reach: 1.3 },
   townhall: { lot: HALL_LOT, in: HALL_IN, out: HALL_OUT, blocked: hallBlocked, name: '마을회관', reach: 1.3 },
   shop: { lot: SHOP_LOT, in: SHOP_IN, out: SHOP_OUT, blocked: shopBlocked, name: '상점', reach: 1.8 },
+  workshop: { lot: WORKSHOP_LOT, in: WORKSHOP_IN, out: WORKSHOP_OUT, blocked: workshopBlocked, name: '가구 공방', reach: 1.8 },
 };
 // 집 안에서 이 가구(종류 id, 나무는 아무거나: 'wardrobe' → 'wardrobe_oak' 등) 가까이 있나 (가구가 차지한 칸 가운데 하나에서 reach 안): 옷장 열기
 export function nearFurn(lot, home, id, x, z, reach = 1.2) {
@@ -550,7 +675,7 @@ export function upHouse(h) {
   }
 }
 
-export const newHome = () => ({ parts: [], roof: null, trim: null, furn: [], furn2: [], furn3: [], furn4: [], furn5: [], door: 0, lv: 0, at: null, kit: false, debt: 0 });
+export const newHome = () => ({ parts: [], roof: null, trim: null, furn: [], furn2: [], furn3: [], furn4: [], furn5: [], yard: [], skin: [], door: 0, lv: 0, at: null, kit: false, debt: 0 });
 
 // ── 바깥 ──
 const kindOf = (id) => (HOUSE_ITEMS[id]?.furn ? null : HOUSE_ITEMS[id]?.def.kind);
@@ -603,6 +728,8 @@ function onWall(h, f) {
 export function putFurn(h, id, fx, fz, rot, held = null) {
   const d = furnDef(id);
   if (!d) return '가구가 아니에요';
+  if (d.yard) return '마당 꾸밈은 집 밖 내 구역에 놓아요';
+  if (d.skin) return '벽지·바닥은 꾸미기 창 아래에서 발라요';
   if (![fx, fz, rot].every(Number.isInteger) || rot < 0 || rot > 3) return '여기에는 놓을 수 없어요. 다른 자리를 골라 봐요';
   if (h.furn.length >= FURN_MAX) return `가구는 ${FURN_MAX}개까지 놓을 수 있어요`;
   if (d.holds ? !HOLDS[d.holds][held] : held != null) return d.holds ? `${d.name}에 넣을 것을 골라요` : '넣을 수 없어요';
@@ -613,6 +740,7 @@ export function putFurn(h, id, fx, fz, rot, held = null) {
   if (!cells.every(([cx, cz]) => cx >= 0 && cz >= 0 && cx < W && cz < D)) return '방 안에 놓아요';
   if (d.wall) {
     if (!onWall(h, f)) return '벽에 붙여 걸어요';
+    if (d.win && rot === 0) return '창문은 앞 벽에 달 수 없어요 (앞 벽은 낮아요)';
     const door = new Set(passageDoorCells(h).map(String));
     if (cells.some((c) => door.has(String(c)))) return '문 자리에는 걸 수 없어요';
     if (h.furn.some((g) => furnDef(g[0]).wall && g[3] === rot && furnCells(g).some((c) => cells.some((k) => k.join() === c.join())))) return '이미 걸린 게 있어요';
@@ -643,6 +771,32 @@ export function takeFurn(h, fx, fz) {
   const back = { [id]: 1 };
   if (held != null) back[held] = 1;
   return { err: '', back };
+}
+
+// ── 벽지·바닥 (방마다): h.skin[방 번호] = [벽지 id | null, 바닥 id | null] ──
+const SKIN_AT = { wall: 0, floor: 1 };
+export const skinDef = (id) => (HOUSE_ITEMS[id]?.def.skin ? HOUSE_ITEMS[id].def : null);
+// 그 방에 바른 것: { wall: id | null, floor: id | null }
+export const skinOf = (h, fl = 0) => { const s = h.skin?.[fl] ?? []; return { wall: s[0] ?? null, floor: s[1] ?? null }; };
+// 바르기 → { err, use, back }: 같은 자리에 바른 전 것은 가방으로
+export function putSkin(h, fl, id) {
+  const d = skinDef(id);
+  if (!d) return { err: '벽지·바닥이 아니에요', back: {} };
+  if (!FLOORS.includes(fl) || !hasFloor(h, fl)) return { err: '그 방이 없어요', back: {} };
+  const i = SKIN_AT[d.skin];
+  const s = (h.skin ??= [])[fl] ?? (h.skin[fl] = [null, null]);
+  if (s[i] === id) return { err: '벌써 발라 둔 거예요', back: {} };
+  const back = s[i] ? { [s[i]]: 1 } : {};
+  s[i] = id;
+  return { err: '', use: { [id]: 1 }, back };
+}
+// 떼기 (kind: 'wall' | 'floor') → { err, back }
+export function takeSkin(h, fl, kind) {
+  const i = SKIN_AT[kind];
+  const id = h.skin?.[fl]?.[i];
+  if (i == null || !id) return { err: '뗄 것이 없어요', back: {} };
+  h.skin[fl][i] = null;
+  return { err: '', back: { [id]: 1 } };
 }
 
 // 저장해 둔 집을 다시 검사해서 되돌림: 규칙에 맞게 다시 쌓아 보고 안 맞는 것은 버린다 (모르는 값·고친 저장 파일)
@@ -694,7 +848,22 @@ export function cleanHome(raw, lot = 0) {
       if (!hasFloor(h, fl) || putFurn(v, f[0], f[1], f[2], f[3], f[4] ?? null) !== '') spill.push(f); // 그 방이 없거나 자리가 안 맞으면 가방으로
     }
   }
-  if (spill.length) h.spill = spill.slice(0, FURN_MAX * FLOORS.length);
+  // 마당 꾸밈: 세운 집이면 그 구역에 다시 놓아 보고 (안 맞으면 spill), 접어 둔 집이면 모양만 검사해 그대로 둔다
+  for (const f of Array.isArray(raw.yard) ? raw.yard.slice(0, YARD_MAX) : []) {
+    if (!Array.isArray(f) || !yardDef(f[0]) || ![f[1], f[2], f[3]].every(Number.isInteger)) continue;
+    if (!h.at) h.yard.push([f[0], f[1], f[2], f[3]]);
+    else if (putYard(h, f[0], f[1], f[2], f[3]) !== '') spill.push([f[0]]);
+  }
+  if (Array.isArray(raw.skin)) FLOORS.forEach((fl) => {
+    const s = raw.skin[fl];
+    if (!Array.isArray(s)) return;
+    const ok = (id, k) => (skinDef(id)?.skin === k ? id : null);
+    const [w, f] = [ok(s[0], 'wall'), ok(s[1], 'floor')];
+    if (!w && !f) return;
+    if (hasFloor(h, fl)) h.skin[fl] = [w, f];
+    else for (const id of [w, f]) if (id) spill.push([id]); // 그 방이 없으면 가방으로
+  });
+  if (spill.length) h.spill = spill.slice(0, FURN_MAX * FLOORS.length + YARD_MAX);
   h.door = [0, 1, 2].includes(raw.door) ? raw.door : 0;
   return h;
 }

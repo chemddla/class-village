@@ -10,6 +10,15 @@ import { DECOR_BENCH, PLAZA } from './world.js';
 export const DECOR_CATS = {
   seat: '의자', lamp: '가로등', bed: '꽃상자·화단', sign: '이정표', rest: '쉼터', play: '놀이터', arch: '꽃 아치', scare: '허수아비', monument: '기념물', pave: '바닥',
 };
+// 꾸미기 창구 탭: 어울리는 분류끼리 (탭 안은 적힌 분류 차례 → 마을회관 레벨 차례)
+export const DECOR_TABS = [
+  { id: 'rest', icon: '🪑', name: '쉼터', cats: ['seat', 'rest'] },
+  { id: 'light', icon: '🏮', name: '불빛', cats: ['lamp'] },
+  { id: 'garden', icon: '🌼', name: '꽃·정원', cats: ['bed', 'arch', 'scare'] },
+  { id: 'play', icon: '🎠', name: '놀이', cats: ['play'] },
+  { id: 'mark', icon: '🚩', name: '기념·안내', cats: ['monument', 'sign'] },
+  { id: 'road', icon: '🛣️', name: '도로 정비', cats: ['pave'] },
+];
 
 // 꾸밈 종류. lv: 마을회관 레벨 · cost: 재료 묶음(shared/ages.js MATS) → 개수 · price: 돈(C)
 // r: 막는 둥근 둘레 반지름 (0 = 지나갈 수 있음) · seats: 앉는 자리 [앞(+z 쪽) 기준 x, z, 앉아서 보는 방향(자리 방향에 더함)]
@@ -59,6 +68,18 @@ export { DECOR_BENCH }; // 마을회관 안 꾸미기 창구 (자리는 shared/w
 
 // 꾸밈 자리: 같은 분류는 적힌 차례대로 채운다 (광장부터). rot: 꾸밈 앞이 보는 방향 (앞 = (sin rot, cos rot))
 // 광장 가운데는 (0, 3), 반지름 8m. 큰길 어귀·들판·놀이터 포탈 둘레는 비웠다. 자리 점검: node shared/decor.check.js
+// 주택 마을 길 토막 (shared/world.js ROADS 의 주택 마을 길·골목과 같은 값, 겹치지 않게 나눔): 동서 길 + 그 길 남쪽(다음 길까지)의 골목 토막
+// 골목 x: 동쪽 -31.5 ~ -28.5 · 가운데 -62.5 ~ -59.5 · 서쪽 -93.5 ~ -90.5 · 동쪽 끝 -14.5 ~ -11.5 (3번 길 남쪽)
+const alleys = (z0, z1, xs) => xs.map((x) => [x, x + 3, z0, z1]);
+const HOUSING_PAVE = [
+  [[-60, -28.5, 1.5, 4.5], [-31.5, -28.5, -5, 1.5], ...alleys(4.5, 17.5, [-31.5, -62.5])], // 1번 길 동쪽 + 동쪽 골목 머리 · 2번 길까지
+  [[-108, -60, 1.5, 4.5], [-50, -48, -6, 1.5], ...alleys(4.5, 17.5, [-93.5])], // 1번 길 서쪽 + 서쪽 다리 터 골목
+  [[-108, -28.5, 17.5, 20.5], ...alleys(20.5, 33.5, [-31.5, -62.5, -93.5])], // 2번 길
+  [[-108, -11.5, 33.5, 36.5], ...alleys(36.5, 49.5, [-31.5, -62.5, -93.5, -14.5])], // 3번 길
+  [[-108, -1.5, 49.5, 52.5], ...alleys(52.5, 65.5, [-31.5, -62.5, -93.5, -14.5])], // 4번 길 (남쪽 큰길까지)
+  [[-108, -11.5, 65.5, 68.5], ...alleys(68.5, 81.5, [-31.5, -62.5, -93.5, -14.5])], // 5번 길
+  [[-108, -11.5, 81.5, 84.5], ...alleys(84.5, 97.5, [-31.5, -62.5, -14.5])], // 6번 길
+].map((rects, i) => ({ id: `fH${i + 1}`, cat: 'pave', x: (rects[0][0] + rects[0][1]) / 2, z: rects[0][2] + 1.5, rot: 0, area: { rects } }));
 const C = [0, 3]; // 광장 가운데
 const face = (x, z, t = C) => Math.atan2(t[0] - x, t[1] - z);
 const spot = (id, cat, x, z, rot = face(x, z), area = '') => ({ id, cat, x, z, rot, area });
@@ -96,6 +117,8 @@ export const DECOR_SPOTS = [
   spot('fE2', 'pave', 44, 3, 0, { rects: [[30, 58, 1.5, 4.5]] }),
   spot('fS3', 'pave', 0, 92, 0, { rects: [[-1.5, 1.5, 70, 114]] }),
   spot('fN2', 'pave', 0, -76, 0, { rects: [[-1.5, 1.5, -112, -40]] }),
+  // 주택 마을 길 (2026-12-19, 도로 정비): 큰길 다음에 동쪽 → 서쪽, 북쪽 → 남쪽 차례. 길 하나(+ 그 길에서 남쪽으로 다음 길까지의 골목 토막)가 자리 하나
+  ...HOUSING_PAVE,
 ];
 export const SPOT_BY_ID = Object.fromEntries(DECOR_SPOTS.map((s) => [s.id, s]));
 // 바닥 이음: 광장과 그 어귀 길 토막이 둘 다 깔렸을 때만 이어진다 (하나만 깔렸으면 광장 테두리로 나뉜다)

@@ -311,7 +311,7 @@ export function setupShop(room) {
     const p = room.state.players.get(client.sessionId);
     if (!p || typeof id !== 'string' || !ready(client)) return;
     if (id === '' || id === p.ti) { p.ti = ''; return; }
-    if (titleOk(id, { xp: p.xp, job: p.job, j2: p.j2, dex: Object.fromEntries(p.dex), dc: p.dc, tt: p.tt })) p.ti = id; // 기간제는 기한 안에만
+    if (titleOk(id, p, Date.now(), { hl: room.who?.get(client.sessionId)?.home?.lv ?? 0 })) p.ti = id; // 기간제는 기한 안에만 · 집 칭호는 집 Lv
   });
 
   // 튜토리얼 진행 (화면이 정한다, 되돌아가지는 않는다)

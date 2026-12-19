@@ -545,6 +545,8 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 #title-panel { position: fixed; top: max(56px, calc(env(safe-area-inset-top) + 44px)); right: 124px; z-index: 8; width: min(320px, calc(100% - 136px)); max-height: calc(100% - 80px); overflow: auto; padding: 14px 16px; }
 #title-panel h3 { margin: 0 0 8px; font-size: 14px; cursor: move; user-select: none; touch-action: none; }
 #title-panel h3 small { color: var(--muted); }
+#title-panel .ttl-tabs { flex-wrap: wrap; margin: 0 0 8px; }
+#title-panel .ttl-tabs button { font-size: 11px; padding: 4px 8px; }
 #title-panel .ttl { display: flex; align-items: center; gap: 8px; border: 2px solid #f1e3d0; border-radius: 12px; padding: 8px 10px; margin: 0 0 8px; background: #fff; }
 #title-panel .ttl.on { border-color: #ffc14d; background: #fffaf0; }
 #title-panel .ttl.lock { opacity: 0.55; }
@@ -685,6 +687,8 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 .shop-tabs { display: flex; gap: 6px; margin: 4px 0 8px; }
 .shop-tabs button { flex: 1; padding: 6px; border-radius: 10px; border: 0; background: #efe5d2; font-weight: 800; color: var(--muted); cursor: pointer; }
 .shop-tabs button.on { background: #ffe3a3; color: var(--ink); }
+.decor-tabs { gap: 3px; }
+.decor-tabs button { padding: 4px 1px; font-size: 11px; line-height: 1.3; white-space: nowrap; } /* 탭 여섯이 한 줄에 */
 .shop-row { padding: 6px 0; border-bottom: 1px dashed #eee3cf; }
 .shop-row .nm { font-size: 13px; font-weight: 800; display: flex; gap: 6px; align-items: baseline; white-space: nowrap; } /* 물건 이름은 한 줄로, 값·재료만 줄바꿈 */
 .shop-row .nm small { color: var(--muted); }
@@ -746,6 +750,23 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 }
 .win-x:hover { background: #e6d8bd; }
 .win-x ~ h3:first-of-type { padding-right: 30px; }
+
+/* 창 바로 아래 단추 줄 (집 창구 · 문 표지 · 꾸미기 돌리기 · 피팅룸 나가기): 따로 꾸밈이 없으면 브라우저 기본 회색 단추가 되어서 */
+.card > .btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.card > .btns button { padding: 7px 12px; border: 0; border-radius: 10px; background: #ffd27a; color: var(--ink); font-size: 13px; font-weight: 800; cursor: pointer; }
+.card > .btns button:hover:not(:disabled) { filter: brightness(0.96); }
+.card > .btns button:active:not(:disabled) { transform: translateY(1px); }
+.card > .btns button.on { background: #ffe3a3; box-shadow: 0 0 0 2px #e0a23a; }
+.card > .btns button:disabled { background: #eee; color: #aaa; cursor: default; }
+.card > .btns.big button { flex: 1; padding: 10px; font-size: 14px; background: #ffc14d; }
+/* 집 창구: 텐트 키트 받기 → 집 짓는 구역 가기 → X 로 치기 */
+.hall-steps { margin: 6px 0 10px; padding: 0; list-style: none; counter-reset: st; font-size: 12px; line-height: 1.45; }
+.hall-steps li { position: relative; padding: 5px 0 5px 28px; color: var(--muted); font-weight: 600; counter-increment: st; }
+.hall-steps li::before { content: counter(st); position: absolute; left: 0; top: 4px; width: 20px; height: 20px; border-radius: 50%; background: #efe5d2; color: var(--muted); font-size: 11px; font-weight: 900; line-height: 20px; text-align: center; }
+.hall-steps li.now { color: var(--ink); }
+.hall-steps li.now::before { background: #ffc14d; color: #6b4a00; }
+.hall-steps li.done { text-decoration: line-through; opacity: 0.7; }
+.hall-steps li.done::before { content: '✓'; background: #9fd27a; color: #fff; }
 
 /* 우리 집 짓기 창 (client/src/home.js): 칸 격자. 굵은 칸 = 바닥 자리, 가는 줄 = 벽 자리 */
 .home-pick { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }

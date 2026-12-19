@@ -2,6 +2,7 @@
 // 화면과 주고받는 것:
 //   학생 → 서버  daily: 오늘 퀘스트 달라 · dailyClaim: 다 한 퀘스트 번호 (보상 받기) · dailySeen: 오늘의 퀘스트 팝업을 봤다
 //   서버 → 학생  daily: dq (한 만큼이 바뀔 때마다) · dailyGot: [번호, xp, C, 재료 id, 개수] · dailyNo: 못 받은 까닭
+import { stBump } from '../shared/title.js';
 import { rollDaily, dailyDay, fitDaily } from '../shared/daily.js';
 import { levelOf, monsterStats, MONSTERS, mainChDone, TUT_STEPS } from '../shared/world.js';
 import { MONEY_MAX, ownList, bagRoom, fullText, itemName } from '../shared/shop.js';
@@ -59,6 +60,7 @@ export function setupDaily(room) {
     if (!q || q.ok || q.h < q.n) return;
     if (bagRoom(p.bag, q.it, p.bl) < q.m) { client.send('dailyNo', fullText(p.bag, q.it, itemName(q.it))); return; }
     q.ok = 1;
+    stBump(p, 'daily'); // 칭호 기록
     p.xp += q.xp;
     p.c = Math.min(MONEY_MAX, (p.c ?? 0) + q.c);
     p.bag.set(q.it, (p.bag.get(q.it) ?? 0) + q.m);

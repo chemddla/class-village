@@ -4,6 +4,7 @@
 // 땅에 놓인 눈덩이는 하루(DAY_LEN) 동안 천천히 녹아 사라지고, 눈이 그치면 바로 없어진다
 // 화면 → 서버  snow: (빈 값) G — 곁의 눈덩이 잡기 · 내려놓아 몸통 · 몸통 곁이면 머리 얹기 · 작으면 그 자리에 내려놓기
 // 서버 → 화면  snowNo: 못 한 까닭 · snowDone: [선물 id (없으면 ''), 몇 번째 눈사람, 함께 만든 친구 이름]
+import { stBump } from '../shared/title.js';
 import { schema } from '@colyseus/schema';
 import { DAY_LEN } from '../shared/weather.js';
 import { fromCm, toCm, byteToAngle, angleToByte, inField, ROOMS_Z } from '../shared/world.js';
@@ -88,6 +89,7 @@ export function setupSnow(room) {
   function gift(client, p, friend) {
     const n = Math.min(65535, (p.dex.get('snowman') ?? 0) + 1);
     p.dex.set('snowman', n);
+    if (friend) stBump(p, 'snowFriend'); // 칭호 기록: 친구와 함께 만든 눈사람
     const own = clothList(p.cl);
     let g = snowGift(n, own);
     if (SNOW_GOOD_BY_ID[g].kind === 'furn' && bagRoom(p.bag, g, p.bl) <= 0) g = SNOW_GOODS.find((c) => c.kind === 'cloth' && !own.includes(c.id))?.id ?? ''; // 가방이 꽉 참

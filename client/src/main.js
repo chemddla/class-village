@@ -5,7 +5,7 @@ import {
   ANIM, COLORS, TOOLS, STONE_UP, ZAP_UP, weaponAtk, mergeLook, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
   WEAPON_KIND, TOOL_KIND, ARROW, BOLTS, AMMO_OLD, DOG_NAME, dogCoat, dogOn, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, dgGateOf, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, PLAZA_BIRDS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, FOREST_FRUIT, FRUIT_NAMES, FRUIT_HEAL, fruitHealText, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, mainXp, MAIN_STEPS, statsOf, abilitiesOf, defCut, resistCut, RESIST_MAX, elemAtkMult, ELEM_ATK_MAX, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS, weaponStat, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, swingAs, JOB2_TOOL, JOB2_SKILLS, bowSpec, farMult, STATUS, burnRoll, fireRes, freezeRoll, iceRes, shockRoll, elecRes, ZAP,
   SKILLS, SKILL_TYPES, SKILL_QUESTS, PASSIVE_LV, passiveId, passiveIds, skillOf, JOB_STRIKE, inStrike, inWhirl, inGale, knowsSkill as knowsSkillOf, ACTIVE_QUEST, activeStep, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, MUSHROOMS, MUSH_BY_ID, flowerSpotItem, PICK_FLOWER_REACH, FLOWERS_GONE, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind,
-  BUILT_HOOK, SIGNS_GONE, BRIDGE, RIVER_HALF_WIDTH, riverCenterZ, GIFT_TIERS, giftTier, giftHall, PLOTS, FURN_BENCH, PHARM_BENCH, FORGE_BENCH, HOUSE_LOT, inLot, FIELD, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
+  BUILT_HOOK, SIGNS_GONE, BRIDGE, RIVER_HALF_WIDTH, riverCenterZ, GIFT_TIERS, giftTier, giftHall, PLOTS, PHARM_BENCH, FORGE_BENCH, HOUSE_LOT, inLot, FIELD, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
   TELEPORT, canTeleport, PLAYER_STATUS, hitChance, monAvoid, dodgeChance, monAcc,
 } from '../../shared/world.js';
 import { BUILDINGS, CRAFTED, CRAFT_BY_ID, onNewBridge, BRIDGE_PLOTS, bridgeX, builtAge, inBuilt, ageOf, opensOf, WOOD_LEVELS, BUILD_REACH, signOf, buildLevel, standing, petOf, petKey, NET_HP, inRanch, ranchSpot, ranchDropOf } from '../../shared/ages.js';
@@ -13,14 +13,15 @@ import { createBuildSites, renderBuildPanel, renderProgress, nearSite } from './
 import { createWorkbench, createBuildBoard, renderShopPanel, renderMakePanel, renderPharmPanel, renderForgePanel, createTutorial, tutAdvance, tutGo, TUT, MAIN, MAIN_FLAT, mainAdvance, mainGo, mainLock, fmtC } from './shop.js';
 import { renderFurnPanel, houseIcon, createHomes, renderHomePanel, renderHallPanel, createRoomView, renderDecoPanel } from './home.js';
 import { DAILY, dailyBonus, dailyNext } from '../../shared/daily.js';
-import { HOUSE_ITEMS, TREES, nearAt, roomFloor, passages, atPassage, FLOOR_NAMES, stairY, spotAhead, spotWhy, homeDeskNear, HOME_DESK, houseSolid, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestOpen, SALON_LOT, SALON_ROOM, SALON_SHELF, SALON_CHAIRS, SALON_CHAIR_R, salonChairNear, CLOTHES_LOT, CLOTHES_ROOM, ACC_SHOP, SMITHY_LOT, SMITHY_BENCH, HALL_LOT, HALL_COUNTER, SHOP_LOT, SHOP_IN_COUNTER, HALL_SEATS, HALL_SIT, hallSeatNear, hallSeatOut, VISITS, visitOf, BUILD_BOARDS, boardNear, inFitting, FITTING, FIT_AT, FIT_DOOR, displayNear, nearFurn, accShopNear } from '../../shared/house.js';
+import { HOUSE_ITEMS, TREES, nearAt, roomFloor, passages, atPassage, FLOOR_NAMES, stairY, spotAhead, spotWhy, homeDeskNear, HOME_DESK, houseSolid, homeZone, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestOpen, SALON_LOT, SALON_ROOM, SALON_SHELF, SALON_CHAIRS, SALON_CHAIR_R, salonChairNear, CLOTHES_LOT, CLOTHES_ROOM, ACC_SHOP, SMITHY_LOT, SMITHY_BENCH, HALL_LOT, HALL_COUNTER, SHOP_LOT, SHOP_IN_COUNTER, WORKSHOP_LOT, WORKSHOP_BENCH, HALL_SEATS, HALL_SIT, hallSeatNear, hallSeatOut, VISITS, visitOf, BUILD_BOARDS, boardNear, inFitting, FITTING, FIT_AT, FIT_DOOR, displayNear, nearFurn, accShopNear } from '../../shared/house.js';
 import { CLOTH_BY_ID, clothesDay, clothesStock, clothList, wearLook, origList } from '../../shared/clothes.js';
 import { createSmithyView } from './smithy.js';
 import { createHallView } from './hall.js';
 import { createShopView } from './shop-room.js';
+import { createWorkshopView } from './workshop-room.js';
 import { createClothesView, renderMannequin, renderFitting, renderWardrobe, renderAccShop } from './clothes.js';
 import { createSalonView, createSalonQuiz } from './salon.js';
-import { TITLES, titleOk, titleName, titleUntil, withTitle } from '../../shared/title.js';
+import { TITLES, TITLE_CATS, titleOk, titleName, titleUntil, titleFxText, titleProg, withTitle } from '../../shared/title.js';
 import { armorList, wornList, armorBonus, wornBySlot, ARMOR_BY_ID, ARMOR_TIERS, ARMOR_SLOTS, armorText } from '../../shared/armor.js';
 import { enhOf, enhAtk } from '../../shared/forge.js';
 import { ownList, SHOP_REACH, SHOP_COUNTER, GOOD_BY_ID, RECIPE_BY_ID, RECIPES, costText, itemName, bagRoom, bagSlots, bagUsed, fullText, BAG_INF, BAG_TIP, POTIONS, POTION_CD, setBagFree } from '../../shared/shop.js';
@@ -3455,7 +3456,7 @@ function renderBuild() {
   bldTabs(buildPanel, buildOpen);
 }
 // 건물 안에서 여는 창 위 탭: [기능 | 건물 업그레이드] (상점 계산대·작업장 장인 작업대·마을회관 창구, 담당 고양이)
-const KIND_OF = { shop: 'shop', smithy: 'make', townhall: 'town' }; // 건물 → 여는 창
+const KIND_OF = { shop: 'shop', smithy: 'make', townhall: 'town', workshop: 'furn' }; // 건물 → 여는 창
 function bldTabs(el, id) {
   el.querySelector('.bld-tabs')?.remove();
   const kind = KIND_OF[id];
@@ -3498,7 +3499,9 @@ const counter = { dist: (x, z) => (inRoom === SHOP_LOT ? inCounterDist(x, z) : I
 // 작업대 = 작업장 안 장인 작업대 (모양은 client/src/smithy.js 방 그림에 들어 있다)
 const inBenchDist = (x, z) => Math.hypot(Math.max(0, Math.abs(x - SMITHY_BENCH.x) - SMITHY_BENCH.w / 2), Math.max(0, Math.abs(z - SMITHY_BENCH.z) - SMITHY_BENCH.d / 2));
 const bench = { dist: (x, z) => (inRoom === SMITHY_LOT ? inBenchDist(x, z) : Infinity), near: (x, z) => inRoom === SMITHY_LOT && inBenchDist(x, z) <= 1.2 };
-const furnBench = createWorkbench(scene, FURN_BENCH, () => buildLevel(villageBuild, 'workshop') >= 1); // 가구 공방 작업대: 집 부품·가구 (client/src/home.js, 공방 Lv1 부터)
+// 가구 공방 안 공방 작업대 (shared/house.js WORKSHOP_BENCH): 판 가장자리에서 1.2m 안이면 가구 공방 창 (client/src/home.js, 공방 Lv1 부터 · 작업대는 안에만)
+const inFurnDist = (x, z) => Math.hypot(Math.max(0, Math.abs(x - WORKSHOP_BENCH.x) - WORKSHOP_BENCH.w / 2), Math.max(0, Math.abs(z - WORKSHOP_BENCH.z) - WORKSHOP_BENCH.d / 2));
+const furnBench = { dist: (x, z) => (inRoom === WORKSHOP_LOT ? inFurnDist(x, z) : Infinity), near: (x, z) => inRoom === WORKSHOP_LOT && inFurnDist(x, z) <= 1.2 };
 let furnTree = TREES[0]; // 공방 작업대에서 고른 나무
 const pharmBench = createWorkbench(scene, PHARM_BENCH, () => buildLevel(villageBuild, 'pharmacy') >= 1); // 약제소 약제대: 회복 물약 (약제소 Lv1 부터)
 const forgeBench = createWorkbench(scene, FORGE_BENCH, () => buildLevel(villageBuild, 'forge') >= 1); // 제련소 제련대: 고치기·강화 (제련소 Lv1 부터, shared/forge.js)
@@ -3508,6 +3511,8 @@ const decorBench = { dist: (x, z) => (inRoom === HALL_LOT ? Math.hypot(x - DECOR
 // 창구 1 = 집 창구 (뒤에 담당 고양이 먼치킨 · G 로 말을 걸거나, 자리를 비웠으면 창구 앞에서 X 로 무인): 텐트 키트 · 넓히기 · 빚 갚기 · 이사 (client/src/home.js renderHallPanel)
 const homeDesk = { dist: (x, z) => (inRoom === HALL_LOT ? Math.hypot(x - HOME_DESK[0], z - HOME_DESK[1]) : Infinity), near: (x, z) => homeDeskNear(x, z) };
 const myHome = () => homeList.get(myLot)?.home ?? null;
+// 내 집 구역 안(margin m 더)에 서 있나: 그 안에서 X → 내 집 창 (마당 꾸미기)
+const inMyYard = (x, z, margin = 0) => { const q = homeZone(myHome()); return !!q && Math.abs(x - q.x) < q.w / 2 + margin && Math.abs(z - q.z) < q.d / 2 + margin; };
 // 텐트 칠 자리 (키트를 들고 주택 마을에서): { at: [x, z, 문], why: 못 치는 까닭 } · 아니면 null
 function pitchSpot() {
   const h = myHome();
@@ -3547,6 +3552,7 @@ const clothesView = createClothesView(scene); // 옷가게 안: 마네킹이 오
 const smithyView = createSmithyView(scene); // 작업장 안: 나무 공방 (들어갔을 때만 보인다)
 const hallView = createHallView(scene); // 마을회관 안: 동네 주민센터 (들어갔을 때만 보인다)
 const shopView = createShopView(scene); // 상점 안: 정돈된 동네 슈퍼 (들어갔을 때만 보인다)
+const workshopView = createWorkshopView(scene); // 가구 공방 안: 가구 용품점 (들어갔을 때만 보인다)
 const boards = Object.fromEntries(Object.entries(BUILD_BOARDS).map(([id, at]) => [id, createBuildBoard(scene, at)])); // 미용실·옷가게 안 공사 게시판
 // 공사 창을 여는 곳: 바깥 공사 표지판 · 가게 안 공사 게시판 → 건물 id
 const buildSpot = (x, z) => nearSite(x, z) || Object.keys(BUILD_BOARDS).find((id) => inRoom === VISITS[id].lot && boardNear(id, x, z)) || null;
@@ -3567,6 +3573,7 @@ function showRoom(lot, floor = 0) {
   smithyView.show(lot === SMITHY_LOT);
   hallView.show(lot === HALL_LOT);
   shopView.show(lot === SHOP_LOT);
+  workshopView.show(lot === WORKSHOP_LOT);
   for (const [id, b] of Object.entries(boards)) b.visible = lot === VISITS[id].lot;
   $id('minimap').classList.toggle('hidden', !!lot); // 집 안은 마을 지도 밖
 }
@@ -3652,7 +3659,7 @@ function renderShop() {
   const send = (t, m) => room?.send(t, m);
   if (shopOpen === 'shop') renderShopPanel(shopPanel, { tab: shopTab, bag, money, own: ownTools, up: myUp, en: myEn, shopLv: buildLevel(villageBuild, 'shop'), send, setTab: (t) => { shopTab = t; renderShop(); } });
   else if (shopOpen === 'deco') renderDecoPanel(shopPanel, { lot: myLot, home: homeList.get(myLot)?.home ?? newHome(), floor: inFloor, bag, lv: buildLevel(villageBuild, 'workshop'), shop: buildLevel(villageBuild, 'shop'), money, send });
-  else if (shopOpen === 'home') renderHomePanel(shopPanel, { home: myHome() ?? newHome(), send });
+  else if (shopOpen === 'home') renderHomePanel(shopPanel, { home: myHome() ?? newHome(), bag, send });
   else if (shopOpen === 'hall') renderHallPanel(shopPanel, { home: myHome(), money, send });
   else if (shopOpen === 'store') renderStorePanel(shopPanel, { store: villageBuild?.store, mine: myStore, bag, money, icon: itemIcon, send: (t, m) => { tutFlags.store = true; send(t, m); renderTut(); } }); // 튜토리얼: 창고에 넣거나 꺼냈다
   else if (shopOpen === 'donate') renderDonatePanel(shopPanel, { donate: villageBuild?.donate, money, me: room?.state.players.get(room?.sessionId)?.name ?? '', send });
@@ -4239,27 +4246,38 @@ function renderMail() {
 }
 // 칭호 (shared/title.js): 메뉴 → 칭호 · 얻은 칭호 하나를 달면 이름 위에 뜨고 효과가 붙는다 (다시 누르면 뗀다)
 const titlePanel = $id('title-panel');
+let titleTab = 'all'; // 칭호 창 탭: 'all' · 얻은 것 'got' · 분류 (TITLE_CATS)
 function renderTitles() {
   if (titlePanel.classList.contains('hidden')) return;
-  const me0 = { xp: myXp, job: myJob, j2: myJ2, dex: Object.fromEntries(dex), dc: myDc, tt: myTitleTimes };
-  const ids = Object.keys(TITLES);
-  const got = ids.filter((id) => titleOk(id, me0));
+  // 서버가 보낸 내 Player 칸을 그대로 (레벨·직업·도감·돈·옷·도구·방어구·강화·가방·던전·메인 퀘스트) · 집 Lv 은 집 목록에서
+  const me0 = room?.state.players.get(room.sessionId) ?? { xp: myXp, job: myJob, j2: myJ2, dex, dc: myDc, tt: myTitleTimes };
+  const all = Object.keys(TITLES);
+  const got = all.filter((id) => titleOk(id, me0, Date.now(), { hl: myHome()?.lv ?? 0 }));
+  const ids = all.filter((id) => (titleTab === 'all' ? true : titleTab === 'got' ? got.includes(id) : TITLES[id].cat === titleTab));
+  const tabs = [['all', '전체'], ['got', '얻은 것'], ...Object.entries(TITLE_CATS)].map(([k, name]) => {
+    const n = k === 'all' ? all : k === 'got' ? got : all.filter((id) => TITLES[id].cat === k);
+    const g = k === 'all' || k === 'got' ? '' : ` ${n.filter((id) => got.includes(id)).length}/${n.length}`;
+    return `<button type="button" data-ttab="${k}"${k === titleTab ? ' class="on"' : ''}>${name}${g}</button>`;
+  }).join('');
   // 기간제: 남은 기간 · 지났으면 '기한 지남' (흐리게, 달 수 없음)
   const left = (ms) => { const h = Math.ceil(ms / 3600000); return h > 24 ? `${Math.floor(h / 24)}일 ${h % 24}시간` : h > 1 ? `${h}시간` : `${Math.max(1, Math.ceil(ms / 60000))}분`; };
   const state = (id, ok) => {
     const t = TITLES[id];
-    if (!t.days) return ok ? '얻었어요' : `얻는 법: ${t.how}`;
+    const pr = titleProg(id, me0);
+    if (!t.days) return ok ? '얻었어요' : `얻는 법: ${t.how}${pr ? ` (${pr[0].toLocaleString()} / ${pr[1].toLocaleString()})` : ''}`;
     const until = titleUntil(id, me0);
     if (ok) return `⏳ 기간제 · ${left(until - Date.now())} 남음`;
     return until ? '⌛ 기한이 지나 쓸 수 없어요' : `⏳ 기간제 ${t.days}일 · 얻는 법: ${t.how}`;
   };
-  titlePanel.innerHTML = `<h3>칭호 <small>${got.length} / ${ids.length}</small></h3>`
+  titlePanel.innerHTML = `<h3>칭호 <small>${got.length} / ${all.length}</small></h3><div class="look-row ttl-tabs">${tabs}</div>`
+    + (ids.length ? '' : '<p class="inv-help">아직 없어요</p>')
     + ids.map((id) => {
       const t = TITLES[id], ok = got.includes(id), on = myTitle === id;
-      return `<div class="ttl${on ? ' on' : ''}${ok ? '' : ' lock'}"><div><b>${t.name}</b>${armorText(t.fx)}<small>${state(id, ok)}</small></div>`
+      return `<div class="ttl${on ? ' on' : ''}${ok ? '' : ' lock'}"><div><b>${t.name}</b>${titleFxText(t.fx)}<small>${state(id, ok)}</small></div>`
         + (ok ? `<button type="button"${on ? ' class="sub"' : ''} data-title="${id}">${on ? '떼기' : '달기'}</button>` : '') + '</div>';
     }).join('');
   for (const b of titlePanel.querySelectorAll('[data-title]')) b.onclick = () => room?.send('title', b.dataset.title);
+  for (const b of titlePanel.querySelectorAll('[data-ttab]')) b.onclick = () => { titleTab = b.dataset.ttab; renderTitles(); };
 }
 $id('title-btn').addEventListener('click', () => { titlePanel.classList.toggle('hidden'); renderTitles(); });
 $id('mail-btn').addEventListener('click', () => {
@@ -4472,7 +4490,7 @@ function lotDoor() {
 function insidePlace(id) {
   const v = VISITS[id];
   if (inRoom !== v.lot) return { x: v.out[0], z: v.out[1] };
-  const at = { shop: [SHOP_IN_COUNTER.x - 0.9, SHOP_IN_COUNTER.z], smithy: [SMITHY_BENCH.x, SMITHY_BENCH.z + 1], townhall: [DECOR_BENCH.x, DECOR_BENCH.z + 0.9] }[id] ?? BUILD_BOARDS[id] ?? v.in;
+  const at = { shop: [SHOP_IN_COUNTER.x - 0.9, SHOP_IN_COUNTER.z], smithy: [SMITHY_BENCH.x, SMITHY_BENCH.z + 1], townhall: [DECOR_BENCH.x, DECOR_BENCH.z + 0.9], workshop: [WORKSHOP_BENCH.x, WORKSHOP_BENCH.z + 1] }[id] ?? BUILD_BOARDS[id] ?? v.in;
   return { x: at[0], z: at[1] };
 }
 // 이름 → 자리 (shop.js TUT 의 go 와 퀘스트별 할 일)
@@ -4485,7 +4503,7 @@ function guidePlace(key) {
   if (key === 'counter') return insidePlace('shop'); // 상점 앞문 → 안 계산대
   if (key === 'store') return { x: STORE.x, z: STORE.z + 1 };
   if (key === 'townBench') return insidePlace('townhall');
-  if (key === 'furnBench') return { x: FURN_BENCH.x, z: FURN_BENCH.z - 0.8 };
+  if (key === 'furnBench') return buildLevel(villageBuild, 'workshop') >= 1 ? insidePlace('workshop') : guidePlace('sign:workshop'); // 가구 공방 큰 문 → 안 공방 작업대
   if (key === 'tree') return nearest(WORLD.trees, (t, i) => !TREES_DOWN.has(i));
   if (key === 'rock') return nearest(WORLD.rocks, (r, i) => !ROCKS_GONE.has(i));
   // 채집 자리 (WORLD.flowers: 꽃 · m 이 붙은 숲 버섯 · 늪 풀). 꺾여서 다시 피기를 기다리는 자리는 뺀다
@@ -5908,7 +5926,7 @@ const input = createInput({
       if (hseat >= 0) { sitHall(hseat); return; }
       const seat = !d && !onField && !inRoom && villageBuild ? seatNear(me.x, me.z, villageBuild.decor, takenSeats()) : null; // 마을 꾸밈 의자·모닥불 둘레
       if (seat) { sitDecor(seat); return; }
-      const npcAt = !d && !onField ? (counter.near(me.x, me.z) ? 'shop' : bench.near(me.x, me.z) ? 'make' : furnBench.near(me.x, me.z) ? 'furn' : pharmBench.near(me.x, me.z) ? 'pharm' : forgeBench.near(me.x, me.z) ? 'forge' : homeDesk.near(me.x, me.z) ? 'hall' : decorBench.near(me.x, me.z) ? 'town' : storeChest.near(me.x, me.z) ? 'store' : !inRoom && donateBox.near(me.x, me.z) ? 'donate' : myLot && !inRoom && nearAt(myHome()?.at, me.x, me.z, 0.8) ? 'home' : myLot && inRoom === myLot ? 'deco' : null) : null; // 계산대 앞: 상점 창 · 작업대 앞: 만들기 창 · 공방 작업대 앞: 가구 · 마을회관 창구 1: 집 창구 · 내 집 앞: 문 표지
+      const npcAt = !d && !onField ? (counter.near(me.x, me.z) ? 'shop' : bench.near(me.x, me.z) ? 'make' : furnBench.near(me.x, me.z) ? 'furn' : pharmBench.near(me.x, me.z) ? 'pharm' : forgeBench.near(me.x, me.z) ? 'forge' : homeDesk.near(me.x, me.z) ? 'hall' : decorBench.near(me.x, me.z) ? 'town' : storeChest.near(me.x, me.z) ? 'store' : !inRoom && donateBox.near(me.x, me.z) ? 'donate' : myLot && !inRoom && (nearAt(myHome()?.at, me.x, me.z, 0.8) || inMyYard(me.x, me.z)) ? 'home' : myLot && inRoom === myLot ? 'deco' : null) : null; // 계산대 앞: 상점 창 · 작업대 앞: 만들기 창 · 공방 작업대 앞: 가구 · 마을회관 창구 1: 집 창구 · 내 집 앞: 문 표지
       if (npcAt) { if (shopOpen === npcAt) closeShop(); else openShop(npcAt); return; }
       const pitch = !d && pitchSpot(); // 텐트 키트를 들고 집 짓는 구역: 바라보는 쪽에 텐트 치기
       if (pitch) { if (pitch.why) toast(pitch.why); else room?.send('homePlace', pitch.at); return; }
@@ -7448,7 +7466,7 @@ function attach(r) {
       me.setPose(nx, nz, me.targetRot);
       camTarget.set(nx, 0, nz);
       if (lot && !visitOf(lot)) { tutFlags.homeIn = true; renderTut(); }
-      toast(lot === SALON_LOT ? '미용실에 들어왔어요! 의자 앞에서 X로 앉으면 머리·얼굴을 바꿀 수 있어요' : lot === CLOTHES_LOT ? '옷가게에 들어왔어요! 마네킹 앞에서 X로 옷을 보고, 오른쪽 뒤 피팅룸에서 입어 봐요' : lot === SMITHY_LOT ? '작업장에 들어왔어요! 안쪽 장인 작업대 앞에서 X로 도구·무기를 만들어요' : lot === SHOP_LOT ? '상점에 들어왔어요! 오른쪽 무인 계산대 앞에서 X로 사고팔아요' : lot === HALL_LOT ? '마을회관에 들어왔어요! 마을 일을 돌보는 곳이에요' : fromV ? `${VISITS[fromV].name}에서 나왔어요` : lot ? `${lot === myLot ? '우리' : `${homeList.get(lot)?.name ?? ''} 친구`} 집에 들어왔어요! 문 앞에서 X로 나가요` : '밖으로 나왔어요');
+      toast(lot === SALON_LOT ? '미용실에 들어왔어요! 의자 앞에서 X로 앉으면 머리·얼굴을 바꿀 수 있어요' : lot === CLOTHES_LOT ? '옷가게에 들어왔어요! 마네킹 앞에서 X로 옷을 보고, 오른쪽 뒤 피팅룸에서 입어 봐요' : lot === SMITHY_LOT ? '작업장에 들어왔어요! 안쪽 장인 작업대 앞에서 X로 도구·무기를 만들어요' : lot === SHOP_LOT ? '상점에 들어왔어요! 오른쪽 무인 계산대 앞에서 X로 사고팔아요' : lot === WORKSHOP_LOT ? '가구 공방에 들어왔어요! 안쪽 공방 작업대 앞에서 X로 가구·벽지·바닥을 만들어요' : lot === HALL_LOT ? '마을회관에 들어왔어요! 마을 일을 돌보는 곳이에요' : fromV ? `${VISITS[fromV].name}에서 나왔어요` : lot ? `${lot === myLot ? '우리' : `${homeList.get(lot)?.name ?? ''} 친구`} 집에 들어왔어요! 문 앞에서 X로 나가요` : '밖으로 나왔어요');
     } else if (roomAt(nx, nz) && roomFloor(nx, nz) !== roomFloor(me.x, me.z)) { // 같은 집 안 계단·방 문: 그 방으로 화면을 바로 바꾼다 (카메라가 빈 곳을 미끄러져 가지 않게)
       const fl = roomFloor(nx, nz);
       me.setPose(nx, nz, me.targetRot);
@@ -8086,14 +8104,14 @@ function updateMe(dt) {
     showLife(TOOLS[local.equip] === 'net' || TOOLS[local.equip] === 'shovel' ? TOOLS[local.equip] : findLife(me.x, me.z, lifeSpots, hasLifeTool)?.tool ?? null); // 잠자리채를 들면 G = 휘두르기
     const grab = nearDrop(me.x, me.z);
     const door = !grab && !onField && doorNear(me.x, me.z);
-    const shopNear = !grab && !door && !onField && (counter.near(me.x, me.z) ? 'shop' : bench.near(me.x, me.z) ? 'make' : furnBench.near(me.x, me.z) ? 'furn' : pharmBench.near(me.x, me.z) ? 'pharm' : forgeBench.near(me.x, me.z) ? 'forge' : homeDesk.near(me.x, me.z) ? 'hall' : decorBench.near(me.x, me.z) ? 'town' : storeChest.near(me.x, me.z) ? 'store' : !inRoom && donateBox.near(me.x, me.z) ? 'donate' : myLot && !inRoom && nearAt(myHome()?.at, me.x, me.z, 0.8) ? 'home' : myLot && inRoom === myLot ? 'deco' : null);
+    const shopNear = !grab && !door && !onField && (counter.near(me.x, me.z) ? 'shop' : bench.near(me.x, me.z) ? 'make' : furnBench.near(me.x, me.z) ? 'furn' : pharmBench.near(me.x, me.z) ? 'pharm' : forgeBench.near(me.x, me.z) ? 'forge' : homeDesk.near(me.x, me.z) ? 'hall' : decorBench.near(me.x, me.z) ? 'town' : storeChest.near(me.x, me.z) ? 'store' : !inRoom && donateBox.near(me.x, me.z) ? 'donate' : myLot && !inRoom && (nearAt(myHome()?.at, me.x, me.z, 0.8) || inMyYard(me.x, me.z)) ? 'home' : myLot && inRoom === myLot ? 'deco' : null);
     const pitch = !grab && !door && !shopNear ? pitchSpot() : null;
     pitchGhost.show(pitch);
     const site = !grab && !shopNear && !pitch && !onField && buildSpot(me.x, me.z);
     const shake = !grab && !site && !shopNear && findFruit(me.x, me.z);
     const catchable = onRace && race.catchable(me, others); // 경주장: 곁의 친구 잡기
     ui.pickBtn.classList.toggle('hidden', !grab && !shake && !site && !shopNear && !door && !catchable && !pitch);
-    if (shopOpen && (onField || (shopOpen === 'deco' ? inRoom !== myLot : shopOpen === 'home' ? !nearAt(myHome()?.at, me.x, me.z, 3) : ({ hall: homeDesk, shop: counter, make: bench, furn: furnBench, pharm: pharmBench, forge: forgeBench, town: decorBench, store: storeChest, donate: { dist: (x, z) => Math.hypot(x - DONATE.x, z - DONATE.z) } }[shopOpen]).dist(me.x, me.z) > SHOP_REACH + 1.5))) closeShop(); // 계산대·작업대에서 멀어지면 닫는다
+    if (shopOpen && (onField || (shopOpen === 'deco' ? inRoom !== myLot : shopOpen === 'home' ? !nearAt(myHome()?.at, me.x, me.z, 3) && !inMyYard(me.x, me.z, 2) : ({ hall: homeDesk, shop: counter, make: bench, furn: furnBench, pharm: pharmBench, forge: forgeBench, town: decorBench, store: storeChest, donate: { dist: (x, z) => Math.hypot(x - DONATE.x, z - DONATE.z) } }[shopOpen]).dist(me.x, me.z) > SHOP_REACH + 1.5))) closeShop(); // 계산대·작업대에서 멀어지면 닫는다
     const shut = door?.in && door.in !== myLot && homeList.get(door.in).home.door; // 남의 집 문 표지
     const chairNear = !grab && !door && inRoom === SALON_LOT && !local.sitting && salonChairNear(me.x, me.z) >= 0;
     const accNear = !grab && !door && inRoom === CLOTHES_LOT && accShopNear(me.x, me.z); // 소품샵 진열대 앞
@@ -8104,7 +8122,7 @@ function updateMe(dt) {
     const seatHere = !grab && !door && !onField && !local.sitting && (inRoom === HALL_LOT ? hallSeatNear(me.x, me.z, HALL_SIT, hallTaken()) >= 0 : !inRoom && !!villageBuild && !!seatNear(me.x, me.z, villageBuild.decor, takenSeats())); // 마을 꾸밈 의자 · 마을회관 의자 앞
     if (seatHere) ui.pickBtn.classList.remove('hidden');
     if (chairNear) ui.pickBtn.classList.remove('hidden');
-    const label = catchable ? '🤲<span>X 잡기</span>' : door?.stairs != null ? `${door.go.kind === 'stairs' ? '🪜' : '🚪'}<span>X ${door.go.name}</span>` : door?.visit ? (door.out ? '🚪<span>X 나가기</span>' : `${{ salon: '💇', clothes: '👗', smithy: '🔨', townhall: '🏛️', shop: '🏪' }[door.visit]}<span>X ${VISITS[door.visit].name} 들어가기</span>`) : accNear ? '🎀<span>X 소품샵</span>' : dollNear ? '👗<span>X 옷 보기</span>' : wardrobeNear ? '🚪<span>X 옷장</span>' : chairNear ? '💇<span>X 의자에 앉기</span>' : seatHere ? '🪑<span>X 앉기</span>' : door ? (shut === 2 ? '🔒<span>닫힘</span>' : `🚪<span>X ${door.in ? '들어가기' : '나가기'}</span>`) : shopNear === 'shop' ? '🛒<span>X 무인 계산대</span>' : shopNear === 'make' ? '🔨<span>X 작업대</span>' : shopNear === 'furn' ? '🪑<span>X 공방 작업대</span>' : shopNear === 'pharm' ? '🧪<span>X 약제대</span>' : shopNear === 'forge' ? '⚒️<span>X 제련대</span>' : shopNear === 'town' ? '🎨<span>X 꾸미기 창구</span>' : shopNear === 'store' ? '📦<span>X 마을 창고</span>' : shopNear === 'donate' ? '💗<span>X 학급 기부함</span>' : shopNear === 'hall' ? '🏛️<span>X 집 창구</span>' : shopNear === 'home' ? `🏠<span>X 우리 ${myHome()?.lv ? '집' : '텐트'}</span>` : shopNear === 'deco' ? '🪑<span>X 꾸미기</span>' : pitch ? (pitch.why ? '⛺<span>여기는 안 돼요</span>' : `⛺<span>X ${myHome()?.lv ? '집 세우기' : '텐트 치기'}</span>`) : grab ? (dgBoxDiff(drops.get(grab.id)?.f) >= 0 ? `${DG_BOX.icon}<span>X 열기</span>` : `${FRUIT_ICON[drops.get(grab.id)?.f] ?? LOOT_BY_ID[drops.get(grab.id)?.f]?.icon ?? (WOOD_BY_ID[drops.get(grab.id)?.f] ? '🪵' : '🪨')}<span>X 줍기</span>`) : site ? `🔨<span>X ${inRoom ? '건물 업그레이드' : '공사'}</span>` : '🌳<span>X 흔들기</span>';
+    const label = catchable ? '🤲<span>X 잡기</span>' : door?.stairs != null ? `${door.go.kind === 'stairs' ? '🪜' : '🚪'}<span>X ${door.go.name}</span>` : door?.visit ? (door.out ? '🚪<span>X 나가기</span>' : `${{ salon: '💇', clothes: '👗', smithy: '🔨', townhall: '🏛️', shop: '🏪', workshop: '🪑' }[door.visit]}<span>X ${VISITS[door.visit].name} 들어가기</span>`) : accNear ? '🎀<span>X 소품샵</span>' : dollNear ? '👗<span>X 옷 보기</span>' : wardrobeNear ? '🚪<span>X 옷장</span>' : chairNear ? '💇<span>X 의자에 앉기</span>' : seatHere ? '🪑<span>X 앉기</span>' : door ? (shut === 2 ? '🔒<span>닫힘</span>' : `🚪<span>X ${door.in ? '들어가기' : '나가기'}</span>`) : shopNear === 'shop' ? '🛒<span>X 무인 계산대</span>' : shopNear === 'make' ? '🔨<span>X 작업대</span>' : shopNear === 'furn' ? '🪑<span>X 공방 작업대</span>' : shopNear === 'pharm' ? '🧪<span>X 약제대</span>' : shopNear === 'forge' ? '⚒️<span>X 제련대</span>' : shopNear === 'town' ? '🎨<span>X 꾸미기 창구</span>' : shopNear === 'store' ? '📦<span>X 마을 창고</span>' : shopNear === 'donate' ? '💗<span>X 학급 기부함</span>' : shopNear === 'hall' ? '🏛️<span>X 집 창구</span>' : shopNear === 'home' ? `🏠<span>X 우리 ${myHome()?.lv ? '집' : '텐트'}</span>` : shopNear === 'deco' ? '🪑<span>X 꾸미기</span>' : pitch ? (pitch.why ? '⛺<span>여기는 안 돼요</span>' : `⛺<span>X ${myHome()?.lv ? '집 세우기' : '텐트 치기'}</span>`) : grab ? (dgBoxDiff(drops.get(grab.id)?.f) >= 0 ? `${DG_BOX.icon}<span>X 열기</span>` : `${FRUIT_ICON[drops.get(grab.id)?.f] ?? LOOT_BY_ID[drops.get(grab.id)?.f]?.icon ?? (WOOD_BY_ID[drops.get(grab.id)?.f] ? '🪵' : '🪨')}<span>X 줍기</span>`) : site ? `🔨<span>X ${inRoom ? '건물 업그레이드' : '공사'}</span>` : '🌳<span>X 흔들기</span>';
     // 공사 창을 연 채 표지판에서 멀어지면 닫는다
     if (buildOpen) { const g = buildAt ?? signOf(buildOpen); if (onField || Math.hypot(me.x - g.x, me.z - g.z) > BUILD_REACH + 1.5) closeBuild(); }
     if (ui.pickBtn.dataset.label !== label) { ui.pickBtn.dataset.label = label; ui.pickBtn.innerHTML = label; }
@@ -8629,7 +8647,6 @@ function frame() {
   zapStep(performance.now() / 1000, performance.now());
   rogueStep(performance.now(), dt);
   viewSphere.radius = 3;
-  furnBench.root.visible = !onField && furnBench.ready();
   pharmBench.root.visible = !onField && pharmBench.ready();
   forgeBench.root.visible = !onField && forgeBench.ready();
   storeChest.root.visible = !onField && storeChest.ready();

@@ -7,6 +7,7 @@
 // 서버 → 화면  'dg' [칸, 열린 문 수, [쓰러뜨린 몬스터 차례…], 난이도, 사람 수, 출발했으면 1, 남은 시간 ms, 던전 번호] (바뀔 때마다 그 칸에 있는 학생에게)
 //              'dgOpen' [칸, 열린 문 수] 문이 막 열림 · 'dgNo' 못 들어간 까닭 · 'dgAsk' [들어간 파티원 sid, 이름, 난이도, 던전 번호] 함께 갈까요?
 //              'dgMsg' 알림 글 (시간이 다 됨 등)
+import { stBump } from '../shared/title.js';
 import { fromCm, toCm, portalArrive, dgGateOf, PORTAL, PORTALS, levelOf } from '../shared/world.js';
 import {
   DG_SLOTS, DG_OPEN, DG_KIND, DG_DIFFS, DG_TIME, DG_MAX, DG_ASK_NEAR, dgDiffOk, dgKindOk, dgSlot, dgMobOf, dgMobMul, dgOpenCount, dgExitPortal, dgClearPortal, dgArrive, DG_PORTAL, dgClearBit, forestOpen,
@@ -75,6 +76,9 @@ export function setupDungeon(room) {
     for (const sid of runs[k].members) {
       const p = players.get(sid);
       if (!p || slotOf(p) !== k) continue;
+      // 칭호 기록: 4명 파티로 보스 · 혼자 매우 어려움 보스
+      if (runs[k].members.size >= 4) stBump(p, 'dgParty');
+      if (runs[k].members.size === 1 && diff === DG_DIFFS.length - 1) stBump(p, 'dgSolo');
       room.daily?.(sid, 'dg'); // 일일 퀘스트 '던전 클리어': 이미 깬 난이도를 다시 깨도 센다
       if (p.dc & bit) continue;
       const before = forestOpen(p.dc);

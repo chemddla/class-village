@@ -358,17 +358,17 @@ export function abilitiesOf(s, lv = 1, job = '', sk = [], j2 = '', arm = null) {
     def: Math.round((defenseOf(lv, job) + (arm?.def ?? 0)) * 10) / 10, // 레벨 방어력 + 방어구
     // 속성마다 공격력 (무속성 빼고): 레벨·직업 몫 + 패시브 몫, ELEM_ATK_MAX 한도
     elemAtk: Object.fromEntries(Object.keys(ELEMENTS).filter((e) => e !== 'neutral')
-      .map((e) => [e, Math.min(ELEM_ATK_MAX, Math.round((elemAtkOf(lv, job) + pas.reduce((a, p) => a + (p.elemAtk?.[e] ?? 0), 0) + (JOB2[j2]?.elemAtk?.[e] ?? 0)) * 1000) / 1000)])),
+      .map((e) => [e, Math.min(ELEM_ATK_MAX, Math.round((elemAtkOf(lv, job) + pas.reduce((a, p) => a + (p.elemAtk?.[e] ?? 0), 0) + (JOB2[j2]?.elemAtk?.[e] ?? 0) + (arm?.elemAtk?.[e] ?? 0)) * 1000) / 1000)])), // 칭호 속성 공격력도 (shared/title.js)
     // 속성마다 내성 (무속성 빼고): 레벨·직업 몫 + 패시브 몫, RESIST_MAX 한도
     resist: Object.fromEntries(Object.keys(ELEMENTS).filter((e) => e !== 'neutral')
       .map((e) => [e, Math.min(RESIST_MAX, Math.round((resistOf(lv, job) + pas.reduce((a, p) => a + (p.resist?.[e] ?? 0), 0) + (arm?.resist?.[e] ?? 0)) * 1000) / 1000)])), // 방어구 내성도 더함
     spread: (JOBS[job] ?? JOBS['']).spread, // 피해 흔들림 범위 (dmgRoll)
     hpMax: Math.round((100 + 3 * b('str') + b('dex') + b('int') + b('luk')) * mul('hp') * ((JOBS[job] ?? JOBS['']).hp ?? 1)) + (arm?.hp ?? 0), // 직업 체력 배수 (도적 hp) // 전사 패시브(거인의 심장)면 더 많이 · 방어구 몸은 더하기
-    mpMax: Math.round((100 + 3 * b('int') + b('str') + b('dex') + b('luk')) * mul('mp')), // 마법사 패시브(마나의 샘)면 더 많이
+    mpMax: Math.round((100 + 3 * b('int') + b('str') + b('dex') + b('luk')) * mul('mp')) + (arm?.mp ?? 0), // 칭호 최대 마나는 더하기 // 마법사 패시브(마나의 샘)면 더 많이
     hpRegen: 2 * Math.min(2, 1 + 0.02 * b('str')),
     mpRegen: 3 * Math.min(2, 1 + 0.02 * b('int')),
     attack, // 스텟 → 공격력 (그 스텟을 쓰는 무기로 칠 때)
-    crit: Math.min(0.3, 0.1 + 0.005 * b('luk') + 0.002 * b('dex')) + add('crit'), // 패시브(매의 눈)는 30% 한도 위로 더한다
+    crit: Math.min(0.3, 0.1 + 0.005 * b('luk') + 0.002 * b('dex')) + add('crit') + (arm?.crit ?? 0), // 칭호 치명타도 한도 위로 // 패시브(매의 눈)는 30% 한도 위로 더한다
     critMult: Math.min(2, 1.5 + 0.01 * b('luk')) + add('critDmg'), // 패시브(급소 저격)는 2배 한도 위로 더한다
     miss: Math.max(0.01, 0.05 - 0.001 * b('dex')),
     dodgeCool: 0.3 * Math.max(0.5, 1 - 0.01 * b('luk') - 0.005 * b('dex')),
@@ -1139,7 +1139,7 @@ export function riverCenterZ(x) {
 // 호수: 숲속 민물 (낚시는 강과 같은 민물고기). 둥근 모양에 물결치는 가장자리 · 못 들어감
 export const LAKES = [
   { name: '동쪽 숲 호수', x: 66, z: -30, r: 9.5 },
-  { name: '서쪽 숲 호수', x: -92, z: 62, r: 8 },
+  { name: '서쪽 숲 호수', x: -86, z: -40, r: 8 }, // 2026-12-19: 주택 마을이 넓어져 강 북쪽 숲으로 옮김 (예전 -92, 62)
   { name: '남쪽 연못', x: 26, z: 60, r: 5.5 },
   { name: '북쪽 연못', x: -52, z: -97, r: 5 },
 ];
@@ -1191,20 +1191,25 @@ export const inPlaza = (x, z, margin = 0) => Math.hypot(x - PLAZA.x, z - PLAZA.z
 export const ROADS = [
   [-1.5, 1.5, -112, PLAZA.z - PLAZA.r + 0.5], // 북쪽 큰길: 광장 → 다리 → 박물관 → 등대
   [-1.5, 1.5, PLAZA.z + PLAZA.r - 0.5, 114], // 남쪽 큰길: 광장 → 마을회관 → 부두
-  [-78, PLAZA.x - PLAZA.r + 0.5, 1.5, 4.5], // 서쪽 큰길 = 주택 마을 1번 길
+  [-108, PLAZA.x - PLAZA.r + 0.5, 1.5, 4.5], // 서쪽 큰길 = 주택 마을 1번 길
   [PLAZA.x + PLAZA.r - 0.5, 58, 1.5, 4.5], // 동쪽 큰길: 광장 → 작업장 → 과수원
-  [-78, -28.5, 17.5, 20.5], // 주택 마을 2번 길
-  [-78, -28.5, 33.5, 36.5], // 주택 마을 3번 길
-  [-31.5, -28.5, -5, 43], // 주택 마을 동쪽 골목 (세 길을 잇는다)
-  [-79.5, -76.5, -5, 43], // 주택 마을 서쪽 골목
-  [-50, -48, -6, 43], // 주택 마을 가운데 골목 (서쪽 다리 터까지)
+  [-108, -28.5, 17.5, 20.5], // 주택 마을 2번 길
+  [-108, -11.5, 33.5, 36.5], // 주택 마을 3번 길
+  [-108, -1.5, 49.5, 52.5], // 주택 마을 4번 길 (남쪽 큰길까지 이어진다)
+  [-108, -11.5, 65.5, 68.5], // 주택 마을 5번 길
+  [-108, -11.5, 81.5, 84.5], // 주택 마을 6번 길
+  [-31.5, -28.5, -5, 97.5], // 주택 마을 동쪽 골목 (길을 모두 잇는다)
+  [-62.5, -59.5, 1.5, 97.5], // 주택 마을 가운데 골목
+  [-93.5, -90.5, 1.5, 84.5], // 주택 마을 서쪽 골목
+  [-14.5, -11.5, 33.5, 97.5], // 주택 마을 동쪽 끝 골목 (3번 길 남쪽)
+  [-50, -48, -6, 1.5], // 1번 길 → 서쪽 다리 터
   [49, 51, -5.5, 1.5], // 동쪽 큰길 → 동쪽 다리 터
   [-3, -1.5, 22.5, 24.5], // 남쪽 큰길 → 마을회관 앞
 ];
 // (some + 배열 풀어 쓰기는 느리다: 마을 땅을 만들 때 꼭짓점 36만 개마다 불려 0.24초가 들었다)
-export function onRoad(x, z, margin = 0) {
-  for (let i = 0; i < ROADS.length; i++) {
-    const r = ROADS[i];
+export function onRoad(x, z, margin = 0, roads = ROADS) {
+  for (let i = 0; i < roads.length; i++) {
+    const r = roads[i];
     if (x > r[0] - margin && x < r[1] + margin && z > r[2] - margin && z < r[3] + margin) return true;
   }
   return false;
@@ -1214,7 +1219,7 @@ export function onRoad(x, z, margin = 0) {
 export const PLOTS = [
   { id: 'board', name: '마을 게시판 터', x: -4.5, z: 14.5, w: 3, d: 2, door: 'e' },
   { id: 'shop', name: '상점 터', x: -16, z: -2.5, w: 8, d: 6, door: 's', signDx: 3.4 }, // 공사가 늘 열려 있다 (ages.js ALWAYS_OPEN) · 앞문으로 들어가 안 계산대에서 사고판다 (shared/house.js SHOP_ROOM) · 표지판은 오른쪽 진열 창 옆
-  { id: 'workshop', name: '가구 공방 터', x: -16, z: 9, w: 8, d: 6, door: 'n' },
+  { id: 'workshop', name: '가구 공방 터', x: -16, z: 9, w: 8, d: 6, door: 'n' }, // 북쪽 큰 문으로 들어간다 (shared/house.js WORKSHOP_ROOM)
   { id: 'smithy', name: '작업장 터', x: 16, z: -2.5, w: 8, d: 6, door: 's', signDx: -2, signOut: 0.8 }, // 문으로 들어간다 (shared/house.js SMITHY_ROOM) · 표지판은 문 왼쪽 모루 앞 (오른쪽엔 작업대)
   { id: 'seed', name: '꽃집 터', x: 7.5, z: 19, w: 8, d: 6, door: 'w' },
   { id: 'townhall', name: '마을회관 터', x: -9, z: 23.5, w: 12, d: 9, door: 'e', signDx: -2.2 }, // 문으로 들어간다 (shared/house.js HALL_ROOM) · 표지판은 문 남쪽 (북쪽엔 꾸미기 작업대)
@@ -1249,8 +1254,7 @@ function plotSignAt(p) {
 // 상점 앞자리 (예전 바깥 계산대 자리). 지금 사고파는 계산대는 상점 안에만 있다 (shared/house.js SHOP_IN_COUNTER)
 export const SHOP_COUNTER = { x: -16, z: 1.4, name: '상점' };
 // 작업장 작업대는 작업장 안에만 있다 (shared/house.js SMITHY_BENCH)
-// 가구 공방 작업대: 가구 공방이 Lv1 로 서면 생겨 집 부품·가구를 만든다 (shared/house.js). 터 앞쪽 끝 (공방 문은 북쪽)
-export const FURN_BENCH = { x: -13.2, z: 6.2, name: '공방 작업대' };
+// 가구 공방 작업대는 가구 공방 안에만 있다 (shared/house.js WORKSHOP_BENCH)
 // 마을회관 꾸미기 창구: 마을회관이 Lv1 로 서면 안 창구에서 마을 꾸밈(의자·가로등 …)을 만든다 (shared/decor.js)
 export const DECOR_BENCH = { x: -30, z: -312, name: '꾸미기 창구' }; // 마을회관 안 창구 가운데 (shared/house.js HALL_COUNTER)
 export const STORE = { x: -5.0, z: -2.6, name: '마을 창고' }; // 마을 창고 상자: 광장 북서쪽 (의자·화단·가로등 자리 사이, 남서쪽은 놀이터 포탈)
@@ -1272,13 +1276,25 @@ export const HOUSE_LOTS = [3, 19, 35].flatMap((street, row) => [-1, 1].flatMap((
   z: street + side * (1.5 + HOUSE_LOT.d / 2),
   door: side < 0 ? 's' : 'n',
 }))));
-// 집 짓는 구역 (2026-12-18): 텐트 키트로 이 네모들 안 어디든 집 자리(HOUSE_LOT 크기)를 잡는다 (shared/house.js spotWhy)
-// 위 집 터 30칸이 차지하던 띠를 그대로 이은 것: 길(1·2·3번 길)과 가운데 골목(x -50 ~ -48)은 비워 둔다. 길 사이 띠는 두 줄 깊이
+// 집 짓는 구역 (2026-12-19): 한 구역에 텐트 하나. 구역 = 텐트 자리(HOUSE_LOT 7 × 6.5m)의 가로·세로 두 배 (14 × 13m)
+// 구역 안 어디든 텐트를 치고 (shared/house.js spotWhy), 남은 땅에 울타리·마당·연못 같은 마당 꾸밈을 놓는다 (shared/house.js YARD)
+// 동서로 난 길(1~6번 길) 사이 띠마다 한 줄. 서쪽 다섯 칸(골목 둘을 사이에 둠) + 3번 길 남쪽은 동쪽 골목 너머 한 칸 더. 남서쪽 바닷가 한 칸은 비움 → 33곳
 // HOUSE_LOTS 는 예전 저장(출석 번호 집 터)의 집을 그 자리에 옮겨 세울 때만 쓴다
-export const HOUSE_ZONES = [[-1.75, 6.5], [11, 13], [27, 13], [39.75, 6.5]].flatMap(([z, d]) => [{ x: -40, z, w: 16, d }, { x: -63, z, w: 25, d }]);
-// 주택 마을 전체 (나무를 비우는 범위)
-export const HOUSING = { x0: -80, x1: -28, z0: -5.5, z1: 43.5 };
-const inHousing = (x, z, margin = 0) => x > HOUSING.x0 - margin && x < HOUSING.x1 + margin && z > HOUSING.z0 - margin && z < HOUSING.z1 + margin;
+export const ZONE = { w: HOUSE_LOT.w * 2, d: HOUSE_LOT.d * 2 };
+const ZONE_X = [-38.5, -52.5, -69.5, -83.5, -100.5]; // 골목: x -62.5 ~ -59.5 · -93.5 ~ -90.5
+const ZONE_Z = [11, 27, 43, 59, 75, 91]; // 길 사이 띠 가운데 (길은 z 3 · 19 · 35 · 51 · 67 · 83)
+export const HOUSE_ZONES = ZONE_Z.flatMap((z) => [...ZONE_X, ...(z > 35 ? [-21.5] : [])].filter((x) => !(x < -100 && z > 83)).map((x) => ({ x, z, w: ZONE.w, d: ZONE.d })));
+HOUSE_ZONES.forEach((q, i) => { q.id = i + 1; });
+// 그 자리가 든 구역 (없으면 undefined)
+export const zoneAt = (x, z) => HOUSE_ZONES.find((q) => Math.abs(x - q.x) < q.w / 2 && Math.abs(z - q.z) < q.d / 2);
+// 주택 마을 전체 (나무를 비우는 범위): 서쪽 큰 네모 + 동쪽 골목 너머 한 줄
+export const HOUSING = [{ x0: -109, x1: -28, z0: -5.5, z1: 98.5 }, { x0: -28, x1: -10.5, z0: 32.5, z1: 98.5 }];
+const inHousing = (x, z, margin = 0) => HOUSING.some((h) => x > h.x0 - margin && x < h.x1 + margin && z > h.z0 - margin && z < h.z1 + margin);
+// 숲 만들기는 넓히기 전 주택 마을·길·몬스터 자리로 비우고 (다른 곳 나무·바위 자리가 예전과 같게), 새로 넓힌 곳·옮긴 몬스터 자리는 다 만든 뒤 걷어 낸다
+const OLD_HOUSING = { x0: -80, x1: -28, z0: -5.5, z1: 43.5 };
+const OLD_LAKES = LAKES.map((l, i) => (i === 1 ? { ...l, x: -92, z: 62 } : l)); // 서쪽 숲 호수 예전 자리
+const OLD_ROADS = [...ROADS.slice(0, 2), [-78, PLAZA.x - PLAZA.r + 0.5, 1.5, 4.5], ROADS[3], [-78, -28.5, 17.5, 20.5], [-78, -28.5, 33.5, 36.5], [-31.5, -28.5, -5, 43], [-79.5, -76.5, -5, 43], [-50, -48, -6, 43], ...ROADS.slice(-2)];
+const MOB_WAS = [[-22, 28, -22, 38], [10, 80, -12, 80], [-90, -22, -103, 20], [-92, -84, -91, 86], [-70, -25, -83, 39], [-110, -60, -107, 46]]; // [지금 x, z, 예전 x, z]
 export const inLot = (x, z, margin = 0) => HOUSE_ZONES.some((l) => Math.abs(x - l.x) < l.w / 2 + margin && Math.abs(z - l.z) < l.d / 2 + margin);
 
 function inPlot(x, z, margin) {
@@ -1295,19 +1311,20 @@ function nearRiver(x, z, margin) {
 
 export function generateWorld(seed = 20261118) {
   const rand = mulberry32(seed);
-  const trees = [];
-  const rocks = [];
-  const flowers = [];
+  let trees = [];
+  let rocks = [];
+  let flowers = [];
+  const genMobs = VILLAGE_MONSTERS.map((m) => { const w = MOB_WAS.find(([x, z]) => x === m.x && z === m.z); return w ? { ...m, x: w[2], z: w[3] } : m; });
 
   const ok = (x, z, margin, list) => {
     if (inPlaza(x, z, 2 + margin)) return false;
     if (inPlot(x, z, 1.5 + margin)) return false; // 건물 터 둘레는 조금 넉넉히 비운다
-    if (inHousing(x, z, 1 + margin)) return false;
+    if (x > OLD_HOUSING.x0 - 1 - margin && x < OLD_HOUSING.x1 + 1 + margin && z > OLD_HOUSING.z0 - 1 - margin && z < OLD_HOUSING.z1 + 1 + margin) return false;
     if (nearRiver(x, z, margin)) return false;
-    if (onRoad(x, z, 0.8 + margin)) return false;
-    for (const m of VILLAGE_MONSTERS) if (Math.hypot(x - m.x, z - m.z) < m.r + 1.6 + margin) return false; // 몬스터가 도는 길
+    if (onRoad(x, z, 0.8 + margin, OLD_ROADS)) return false;
+    for (const m of genMobs) if (Math.hypot(x - m.x, z - m.z) < m.r + 1.6 + margin) return false; // 몬스터가 도는 길
     for (const p of PORTALS) if (Math.hypot(x - p.x, z - p.z) < 2.5 + margin) return false;
-    if (lakeDist(x, z) < 1.2 + margin) return false; // 호숫가 둘레는 비워 둔다 (낚시 자리)
+    if (lakeDist(x, z, OLD_LAKES) < 1.2 + margin) return false; // 호숫가 둘레는 비워 둔다 (낚시 자리)
     for (const o of list) { const dx = x - o.x, dz = z - o.z, r = o.r + margin; if (r > 0 && dx * dx + dz * dz < r * r) return false; } // 제곱으로 견줌: hypot 은 느리고, 놓을 때마다 이미 놓은 수천 개와 견준다 (자리는 예전과 같음을 체크섬으로 확인)
     return true;
   };
@@ -1398,6 +1415,13 @@ export function generateWorld(seed = 20261118) {
       o.z += sz * d;
     }
   }
+  // 넓힌 주택 마을(길 포함)과 옮긴 몬스터 자리에 든 것은 걷어 낸다 (남은 것의 자리는 그대로, 번호만 당겨진다)
+  const moved = VILLAGE_MONSTERS.filter((m) => MOB_WAS.some(([x, z]) => x === m.x && z === m.z));
+  const keep = (o, pad = 0.6) => !inHousing(o.x, o.z, 1 + pad) && !onRoad(o.x, o.z, 0.8 + pad) && lakeDist(o.x, o.z) > 1.2 + pad + (o.r ?? 0) && !moved.some((m) => Math.hypot(o.x - m.x, o.z - m.z) < m.r + 1.6 + pad + (o.r ?? 0));
+  trees = trees.filter((o) => keep(o));
+  rocks = rocks.filter((o) => keep(o));
+  flowers = flowers.filter((o) => keep(o, 0.3));
+  for (let i = props.length - 1; i >= 0; i--) if (!keep(props[i])) props.splice(i, 1);
   const propCircles = propCirclesOf(props);
 
   const colliders = [...trees.map((o, i) => ({ x: o.x, z: o.z, r: o.r, tree: i, s: o.s })), ...rocks.map((o, i) => ({ x: o.x, z: o.z, r: o.r, rock: i })), ...propCircles];
@@ -1479,18 +1503,19 @@ export const FIELD_MOBS = mobsOf(FIELD_MONSTERS);
 // [x, z, r, [종류, 레벨], [종류, 레벨]?]
 export const VILLAGE_MONSTERS = [
   // 광장 둘레 (80m 안): Lv1~2
-  [28, 32, 2.2, ['nalgae', 1], ['nalgae', 1]], [-22, 38, 2.2, ['gugu', 1]], [47, -34, 2.2, ['mongdang', 2], ['nalgae', 2]], [-15, -62, 2.2, ['ttok', 2]],
-  [45, 60, 2.2, ['mongdang', 2], ['ttok', 2]], [-12, 80, 2.2, ['nalgae', 2]], [73, 28, 2.2, ['nalgae', 2], ['gugu', 2]],
+  [28, 32, 2.2, ['nalgae', 1], ['nalgae', 1]], [-22, 28, 2.2, ['gugu', 1]], [47, -34, 2.2, ['mongdang', 2], ['nalgae', 2]], [-15, -62, 2.2, ['ttok', 2]],
+  [45, 60, 2.2, ['mongdang', 2], ['ttok', 2]], [10, 80, 2.2, ['nalgae', 2]], [73, 28, 2.2, ['nalgae', 2], ['gugu', 2]],
   // 마을 바깥쪽 (100m 너머): Lv3~5
-  [-103, 20, 2.2, ['kkreyong', 3], ['nalgae', 3]], [105, 24, 2.2, ['ttok', 3]], [56, -88, 2.2, ['mongdang', 3], ['kkreyong', 3]],
+  [-90, -22, 2.2, ['kkreyong', 3], ['nalgae', 3]], [105, 24, 2.2, ['ttok', 3]], [56, -88, 2.2, ['mongdang', 3], ['kkreyong', 3]],
   [-36, -99, 2.2, ['banjjok', 3], ['banjjok', 3]], [22, 111, 2.2, ['kkreyong', 3]],
-  [-105, -36, 2.2, ['kkakkak', 4], ['kkakkak', 4]], [-59, 104, 2.2, ['banjjok', 4], ['haak', 4]], [-91, 86, 2.2, ['haak', 4]], [107, -79, 2.2, ['kkakkak', 5]],
+  [-105, -36, 2.2, ['kkakkak', 4], ['kkakkak', 4]], [-59, 104, 2.2, ['banjjok', 4], ['haak', 4]], [-92, -84, 2.2, ['haak', 4]], [107, -79, 2.2, ['kkakkak', 5]],
+  // (2026-12-19: 주택 마을이 넓어져 그 안의 자리 여섯은 강 북쪽 숲 등으로 옮김, 번호는 그대로)
   // 더 넣은 자리 (몬스터 번호가 바뀌지 않게 뒤에 붙임) — 광장 둘레 (95m 안): Lv1~2
   [18, -34, 2.2, ['nalgae', 1], ['nalgae', 2]], [-26, -40, 2.2, ['gugu', 1]], [23, -66, 2.2, ['mongdang', 2], ['nalgae', 2]],
-  [48, -56, 2.2, ['ttok', 2]], [76, -45, 2.2, ['kkreyong', 2], ['nalgae', 2]], [-83, 39, 2.2, ['mongdang', 2], ['ttok', 2]],
+  [48, -56, 2.2, ['ttok', 2]], [76, -45, 2.2, ['kkreyong', 2], ['nalgae', 2]], [-70, -25, 2.2, ['mongdang', 2], ['ttok', 2]],
   // 마을 바깥쪽 (100m 너머): Lv3~5
   [-84, -59, 2.2, ['banjjok', 3]], [43, 100, 2.2, ['banjjok', 3], ['nalgae', 3]], [-10, -108, 2.2, ['kkreyong', 3], ['banjjok', 4]],
-  [67, 95, 2.2, ['haak', 4]], [-107, 46, 2.2, ['mongdang', 4], ['haak', 4]], [-68, -97, 2.2, ['kkakkak', 4]],
+  [67, 95, 2.2, ['haak', 4]], [-110, -60, 2.2, ['mongdang', 4], ['haak', 4]], [-68, -97, 2.2, ['kkakkak', 4]],
   [112, 77, 2.2, ['haak', 5], ['haak', 5]], [93, -94, 2.2, ['mongdang', 5], ['banjjok', 5]],
 ].map(([x, z, r, ...mobs]) => ({ x, z, r, mobs: mobs.map(([kind, lv]) => ({ kind, lv })) }));
 export const VILLAGE_MOBS = VILLAGE_MONSTERS.flatMap((s) => s.mobs.map((m, k) => ({ ...m, x: s.x, z: s.z, r: k ? s.r / 2 : s.r })));
@@ -2460,7 +2485,7 @@ function flatDist(x, z) {
   let d = Math.hypot(x - PLAZA.x, z - PLAZA.z) - PLAZA.r - 2;
   for (const [x0, x1, z0, z1] of ROADS) d = Math.min(d, rectDist(x, z, x0, x1, z0, z1) - 1);
   for (const q of PLOTS) d = Math.min(d, rectDist(x, z, q.x - q.w / 2, q.x + q.w / 2, q.z - q.d / 2, q.z + q.d / 2) - 3);
-  d = Math.min(d, rectDist(x, z, HOUSING.x0, HOUSING.x1, HOUSING.z0, HOUSING.z1) - 2);
+  for (const h of HOUSING) d = Math.min(d, rectDist(x, z, h.x0, h.x1, h.z0, h.z1) - 2);
   d = Math.min(d, Math.abs(z - riverCenterZ(x)) - RIVER_HALF_WIDTH - RIVER_BANK_CLEAR);
   d = Math.min(d, lakeDist(x, z) - 2);
   d = Math.min(d, shoreN(x, z) - islandN(x, z) - BEACH.grass - 1);

@@ -6,6 +6,7 @@
 //   'duel' 내 방 { id, slot, name, host, kind: 'round'|'tdm', map: 'field'|'cave', max: 팀마다 최대 인원, ph: 'lobby'|'ready'|'fight'|'round'|'end', left: 남은 ms, round, score: [빨강, 파랑] (데스매치는 쓰러뜨린 수),
 //          win: 방금 라운드·경기를 이긴 팀 (0·1, 비기면 -1), members: [[sid, 이름, 팀, 준비했으면 1, 체력, 다시 살아나기까지 ms (데스매치)]…] } · 방이 없으면 null
 //   'duelMsg' 알림 글 · 'duelHurt' [피해, 머리면 1] (맞은 사람에게) · 'duelShot' [쏜 sid, 출발 x·y·z, 방향 x·y·z] (같은 방 다른 사람에게: 화살을 같은 길로 날려 보게)
+import { stBump } from '../shared/title.js';
 import { fromCm, toCm, portalArrive, PORTAL, HALF } from '../shared/world.js';
 import { MONEY_MAX } from '../shared/shop.js';
 import { PLAY_PORTAL } from '../shared/race.js';
@@ -68,6 +69,7 @@ export function setupDuel(room) {
     for (const sid of r.members) {
       const p = players.get(sid);
       if (p) p.c = Math.min(MONEY_MAX, (p.c ?? 0) + (r.team.get(sid) === w ? DUEL_PRIZE.win : DUEL_PRIZE.lose));
+      if (p && r.team.get(sid) === w) { stBump(p, 'duelWin'); if (r.kind === 'tdm') stBump(p, 'duelTdm'); } else if (p && w >= 0) stBump(p, 'duelLose'); // 칭호 기록 (비기면 세지 않는다)
     }
     go(r, 'end', DUEL_TIME.end);
   }

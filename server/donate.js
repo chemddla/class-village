@@ -2,6 +2,7 @@
 // 화면과 주고받는 것:
 //   학생 → 서버  donate: 낼 돈 (기부함 가까이에서)
 //   서버 → 학생  donate: v.donate (바뀔 때마다 모두에게) · feast: [끝나는 시각, 몇 번째 잔치] 잔치가 막 열림 (모두에게) · donateOk: 낸 돈 (낸 학생에게) · buildNo: 못 낸 까닭
+import { stBump, stMax } from '../shared/title.js';
 import { fromCm } from '../shared/world.js';
 import { SHOP_REACH } from '../shared/shop.js';
 import { DONATE, cannotDonate, feastReady, startFeast, feastOn } from '../shared/donate.js';
@@ -37,11 +38,15 @@ export function setupDonate(room, v, save) {
     const why = cannotDonate(n, p.c ?? 0);
     if (why) return no(why);
     p.c -= n;
+    stBump(p, 'donTotal', n); // 칭호 기록: 모두 · 한 번에 가장 많이 · 내 돈으로 잔치가 열림
+    stMax(p, 'donBig', n);
+    const feastBefore = feastOn(v.donate);
     const name = String(p.name || '이름 없음').slice(0, 20);
     v.donate.by[name] = (v.donate.by[name] ?? 0) + n;
     v.donate.c += n;
     client.send('donateOk', n);
     tryFeast();
+    if (!feastBefore && feastOn(v.donate)) stBump(p, 'donFeast');
     wasOn = feastOn(v.donate);
     tell();
   });

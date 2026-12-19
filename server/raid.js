@@ -258,7 +258,11 @@ export function setupRaid(room) {
     const want = [bs.reward, won.top.includes(idOf(sid)) ? bs.top : null, won.best.includes(idOf(sid)) ? bs.best : null].filter((id) => CLOTH_BY_ID[id]); // 1등은 best(검정 꼬리)도
     // 이미 가졌거나 아직 받지 않은 우편에 들어 있으면 또 보내지 않는다 (레이드가 되풀이돼도 꼬리는 한 벌씩)
     const own = clothList(p.cl), box = room.mailList?.(sid), got = want.filter((id) => !own.includes(id) && !mailHasCloth(box, id));
-    p.tt = grantTitle(p.tt, 'raid', S.killedAt || Date.now()); // 기간제 칭호 '레이드 용사' (쓰러뜨린 때부터 7일)
+    // 기간제 칭호 (쓰러뜨린 때부터 7일): 레이드 용사 · 기여도 상위권이면 레이드 선봉장 · 1등이면 레이드 영웅
+    const at = S.killedAt || Date.now();
+    p.tt = grantTitle(p.tt, 'raid', at);
+    if (won.top.includes(idOf(sid))) p.tt = grantTitle(p.tt, 'raidTop', at);
+    if (won.best.includes(idOf(sid))) p.tt = grantTitle(p.tt, 'raidBest', at);
     if (!got.length || !room.sendMail) return false;
     const top5 = got.includes(bs.top);
     room.sendMail(sid, {

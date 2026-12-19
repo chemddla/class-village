@@ -1655,33 +1655,36 @@ function fossilShow(u, P) {
 }
 
 // 먹기: 오른손을 턱 앞으로 올려 냠냠 두 번 베어 물고(고개를 끄덕) → 내린다. 싸우다 먹으니 짧게 (움직이는 중이면 다리는 걸음)
+// 먹기·마시기의 왼팔: 대기 자세처럼 살짝 벌려 편히 내린다 (rz 0 이면 둥근 몸통 속으로 들어간다)
+const restArmL = (P) => { P['shoulderL.rz'] = ARM_REST; P['shoulderL.rx'] = -0.1; P['elbowL.rx'] = -0.3; };
 const eatBite = (u) => Math.max(0, Math.sin((u - 0.22) / 0.52 * 2 * PI)) * sm(u, 0.22, 0.26) * (1 - sm(u, 0.7, 0.74)); // 두 번 베어 물기
 // 먹기·마시기에서 손에 든 것이 입에 얼마나 가 있는지 0(주먹) ~ 1(입): character.js 가 그림을 주먹과 입 사이에 둔다 (팔이 짧아 손만으로는 입에 못 닿는다)
 export const EAT_MOUTH = { at: [0, -0.13, 0.15] }; // 입 자리 (머리 관절 기준)
 export const eatReach = (u, drink) => drink ? kf(u, [0.05, 0], [0.25, 1]) : kf(u, [0.05, 0], [0.22, 0.7]) + 0.3 * eatBite(u);
-function eat(u, P) {
+function eat(u, P, fx) {
+  fx.shoulderIn = 0; // 팔을 입까지 들어도 어깨 관절을 몸통 안쪽으로 당기지 않는다 (당기면 어깨가 몸통에 묻힌다, villager.js followShoulders)
   const up = kf(u, [0, 0], [0.2, 1, 'out'], [0.78, 1], [1, 0]);
   const bite = eatBite(u);
   P['shoulderR.rx'] = -1.95 * up + 0.12 * bite; // 손은 입 바로 앞 (팔꿈치를 덜 굽혀 주먹이 얼굴에 묻히지 않게: 과일이 그 사이에)
-  P['shoulderR.rz'] = 0.35 * up;
+  P['shoulderR.rz'] = -ARM_REST * (1 - up) + 0.1 * up; // 대기 자세(팔을 살짝 벌림)에서 올라가고 거기로 내려온다 (0 이면 팔이 몸통 속으로). 안쪽으로 많이 모으면 위팔이 가슴에 묻혀 가슴 가운데서 팔이 나온 것처럼 보인다
   P['elbowR.rx'] = -0.35 * up - 0.12 * bite;
   P['handR.rx'] = -0.3 * up;
-  P['shoulderL.rx'] = -0.25 * up;
+  restArmL(P);
   P['head.rx'] = 0.12 * up + 0.12 * bite;
   P['spine.rx'] = 0.05 * bite;
   if (MOVE.legs) moveLegs(P);
 }
 // 마시기: 병을 입에 대고 고개를 살짝 젖혀 꿀꺽꿀꺽 → 내린다 (짧게)
-function drink(u, P) {
+function drink(u, P, fx) {
+  fx.shoulderIn = 0; // 팔을 입까지 들어도 어깨 관절을 몸통 안쪽으로 당기지 않는다 (당기면 어깨가 몸통에 묻힌다, villager.js followShoulders)
   const up = kf(u, [0, 0], [0.2, 1, 'out'], [0.78, 1], [1, 0]);
   const tilt = kf(u, [0.15, 0], [0.32, 1], [0.66, 1], [0.8, 0]);
   const gulp = Math.sin((u - 0.32) / 0.34 * 2 * PI) * tilt;
   P['shoulderR.rx'] = -1.95 * up; // 손은 입 앞에 그대로 (더 들면 큰 머리에 밀려 오히려 턱 밑으로 내려간다)
-  P['shoulderR.rz'] = 0.35 * up;
+  P['shoulderR.rz'] = -ARM_REST * (1 - up) + 0.1 * up; // 대기 자세(팔을 살짝 벌림)에서 올라가고 거기로 내려온다 (0 이면 팔이 몸통 속으로)
   P['elbowR.rx'] = -0.35 * up;
   P['handR.rx'] = -0.3 * up;
-  P['shoulderL.rz'] = 0.3 * up; // 왼손은 허리에
-  P['elbowL.rx'] = -0.6 * up;
+  restArmL(P);
   P['head.rx'] = -0.08 * tilt + 0.05 * gulp; // 살짝만 젖힌다 (팔이 짧아 더 젖히면 입이 병에서 떨어진다)
   if (MOVE.legs) moveLegs(P);
 }

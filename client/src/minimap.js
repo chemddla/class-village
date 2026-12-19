@@ -205,7 +205,7 @@ const MARKS = {
   village: [
     ...PLOTS.map((p) => ({ x: p.x, z: p.z, icon: PLOT_ICON[p.id] ?? '🏗️', name: p.name.replace(/ 터$/, '') })),
     { x: PORTALS[0].x, z: PORTALS[0].z, icon: '🌀', name: '들판 포탈' },
-    { x: -49, z: 19, icon: '⛺', name: '집 짓는 구역' }, // 주택 마을 가운데 길 (구역 칸은 배경 그림에 주황으로)
+    { x: -61, z: 51, icon: '⛺', name: '집 구역' }, // 주택 마을 가운데 골목 × 4번 길 (구역 칸은 배경 그림에 주황으로)
   ],
   field: [
     { x: PORTALS[1].x, z: PORTALS[1].z, icon: '🌀', name: '마을 포탈' },

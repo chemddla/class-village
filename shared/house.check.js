@@ -1,8 +1,8 @@
 // 우리 집 규칙 자가 점검: node shared/house.check.js
 import assert from 'node:assert/strict';
 import { MATS, BUILDINGS, WOOD_LEVELS } from './ages.js';
-import { HOUSE_LOTS, HOUSE_LOT, HOUSE_ZONES, inLot, onRoad } from './world.js';
-import { PARTS, FURNITURE, HOUSE_ITEMS, COLS, ROWS, cellOpen, craftCost, cannotCraft, newHome, putFurn, takeFurn, cleanHome, hasDoor, floors, cellAt, edgeAt, nearAt, houseSolid, lotOk, roomOrigin, roomAt, inRooms, mapKey, roomBlocked, doors, homeQuestsNew, homeQuestOpen, furnWorld, upHouse, roomSize, cannotUpHouse, ROOM_SIZE, FC, HOUSE_LV_MAX, stageParts, spotWhy, spotAhead, LOANS, STAGE_NAMES, HOME_DESK, homeDeskNear, HALL_LOT, hallBlocked } from './house.js';
+import { HOUSE_LOTS, HOUSE_LOT, HOUSE_ZONES, inLot, onRoad, zoneAt, lakeDist, PLOTS, shoreN, islandN, BEACH, riverCenterZ, RIVER_HALF_WIDTH } from './world.js';
+import { PARTS, FURNITURE, HOUSE_ITEMS, COLS, ROWS, cellOpen, craftCost, cannotCraft, newHome, putFurn, takeFurn, cleanHome, hasDoor, floors, cellAt, edgeAt, nearAt, houseSolid, lotOk, roomOrigin, roomAt, inRooms, mapKey, roomBlocked, doors, homeQuestsNew, homeQuestOpen, furnWorld, upHouse, roomSize, cannotUpHouse, ROOM_SIZE, FC, HOUSE_LV_MAX, stageParts, spotWhy, spotAhead, putYard, takeYard, fitYard, putSkin, takeSkin, skinOf, yardCellAt, LOANS, STAGE_NAMES, HOME_DESK, homeDeskNear, HALL_LOT, hallBlocked } from './house.js';
 
 // 재료는 나무 시대 것만, 레벨은 공방 Lv1~5, 이름이 나무마다 붙는다
 for (const d of [...PARTS, ...FURNITURE]) {
@@ -35,15 +35,28 @@ for (let lv = 0; lv <= HOUSE_LV_MAX; lv++) {
 assert.equal(STAGE_NAMES.length, HOUSE_LV_MAX + 1);
 assert.ok(LOANS.every((n, i) => !i || n > LOANS[i - 1]), '대출금은 단계마다 커진다');
 
-// 집 짓는 구역: 예전 집 터 30칸이 다 들어가고, 길 위는 아니다. 겹치면 안 되고, 구역 밖이면 안 된다
-for (const l of HOUSE_LOTS) assert.equal(spotWhy(l.x, l.z, l.door), '', `집 터 ${l.id} 자리`);
-for (const q of HOUSE_ZONES) for (const [dx, dz] of [[0, 0], [0.4, 0.4], [-0.4, -0.4]]) assert.ok(!onRoad(q.x + dx * q.w, q.z + dz * q.d, 0.2), `구역 (${q.x}, ${q.z}) 은 길이 아니다`);
+// 집 구역 (2026-12-19): 30곳 넘게, 구역마다 텐트 자리의 두 배, 길·호수·건물 터·바닷가와 안 겹치고, 한 구역에 집 하나
+assert.ok(HOUSE_ZONES.length >= 30, `집 구역 ${HOUSE_ZONES.length}곳`);
+for (const q of HOUSE_ZONES) {
+  assert.ok(q.w === HOUSE_LOT.w * 2 && q.d === HOUSE_LOT.d * 2, `구역 ${q.id} 크기`);
+  for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) {
+    const [x, z] = [q.x - q.w / 2 + (q.w * i) / 8, q.z - q.d / 2 + (q.d * j) / 8];
+    assert.ok(!onRoad(x, z, -0.05), `구역 ${q.id} (${x}, ${z}) 은 길이 아니다`);
+    assert.ok(lakeDist(x, z) > 1 && !PLOTS.some((p) => Math.abs(x - p.x) < p.w / 2 && Math.abs(z - p.z) < p.d / 2), `구역 ${q.id} 호수·건물 터`);
+    assert.ok(shoreN(x, z) - islandN(x, z) > BEACH.grass + 1, `구역 ${q.id} (${x}, ${z}) 는 바닷가에서 떨어져 있다`);
+    assert.ok(Math.abs(z - riverCenterZ(x)) > RIVER_HALF_WIDTH + 3, `구역 ${q.id} 강`);
+  }
+  for (const k of HOUSE_ZONES) assert.ok(k === q || Math.abs(k.x - q.x) >= q.w || Math.abs(k.z - q.z) >= q.d, `구역 ${q.id}·${k.id} 겹침`);
+  // 구역마다 길에 닿는다 (위나 아래 0.5m 밖이 길)
+  assert.ok([-1, 1].some((s) => onRoad(q.x, q.z + s * (q.d / 2 + 0.5))), `구역 ${q.id} 길가`);
+}
 assert.match(spotWhy(0, 0, 's'), /구역/); // 광장
-assert.match(spotWhy(-49, 11, 's'), /구역/); // 가운데 골목에 걸침
+assert.match(spotWhy(-45.5, 11, 's'), /구역/); // 두 구역에 걸침
 assert.match(spotWhy(-40, 11, 'e'), /칠 수 없어요/);
-assert.equal(spotWhy(-40, 7.75, 'n', [[-40, 14.25, 's']]), '', '등을 맞댄 두 집');
-assert.match(spotWhy(-40, 8.25, 'n', [[-37, 9, 's']]), /겹쳐요/);
-assert.ok(inLot(-40, 11) && !inLot(0, 0));
+assert.equal(spotWhy(-40, 7.75, 'n'), '');
+assert.match(spotWhy(-40, 7.75, 'n', [[-37, 14.25, 's']]), /벌써 친구 집/, '한 구역에 집 하나');
+assert.equal(spotWhy(-40, 7.75, 'n', [[-54, 14.25, 's']]), '', '옆 구역 집은 괜찮다');
+assert.ok(inLot(-40, 11) && !inLot(0, 0) && zoneAt(-40, 11).id === 1);
 // 바라보는 쪽에 칠 자리: 남쪽(+z)을 보면 집이 남쪽에 서고 문은 북쪽
 const [ax, az, ad] = spotAhead(-40.2, 3, 0);
 assert.deepEqual([ax, az, ad], [-40.25, 7.75, 'n'], '길가에서 치면 구역 끝(길)에 딱 붙는다');
@@ -337,3 +350,67 @@ console.log('house: 모두 통과');
   for (const [dx, dz] of [[0.45, 0.45], [1.1, 0.45], [0.75, 0.9], [1.1, 0.9]]) assert.ok(atPassage(down, ul + dx, ub + dz) && !roomBlocked(2, h, ul + dx, ub + dz), `층계참 ${dx},${dz} 에 들어서면 내려간다`);
   console.log('house: 계단 걸어 오르기 통과');
 }
+
+// 마당 꾸밈: 내 구역 안 · 텐트 자리 밖 · 겹치지 않게. 울타리·연못은 막고 디딤돌은 밟는다. 집을 다른 구역에 다시 세우면 걸치는 것만 spill
+{
+  const y = { ...newHome(), at: [-40, 7.75, 'n'], ...stageParts(1) }; // 구역 1 (x -45.5 ~ -31.5, z 4.5 ~ 17.5) 북쪽에 붙은 집
+  assert.match(putYard(y, 'chair_oak', 0, 12, 0), /마당 꾸밈이 아니/);
+  assert.match(putFurn({ ...newHome() }, 'yfence_oak', 1, 1, 0), /마당/);
+  assert.match(putYard(y, 'yfence_oak', 5, 0, 0), /비워/); // 텐트 자리
+  assert.match(putYard(y, 'yfence_oak', 14, 12, 0), /구역 안/);
+  assert.equal(putYard(y, 'yfence_oak', 0, 12, 0), '');
+  assert.match(putYard(y, 'ystep', 0, 12, 0), /겹쳐/);
+  assert.equal(putYard(y, 'ypond', 12, 11, 0), '');
+  assert.equal(putYard(y, 'ystep', 3, 12, 0), '');
+  const [fx, fz] = yardCellAt(zoneAt(-40, 11), 0, 12);
+  assert.ok(houseSolid(fx, fz, [[1, y]]), '울타리는 막는다');
+  assert.ok(!houseSolid(...yardCellAt(zoneAt(-40, 11), 3, 12), [[1, y]], 0.1), '디딤돌은 밟는다');
+  assert.ok(houseSolid(...yardCellAt(zoneAt(-40, 11), 13, 12), [[1, y]], 0.1), '연못은 막는다');
+  assert.deepEqual(takeYard(y, 13, 12).back, { ypond: 1 });
+  assert.equal(y.yard.length, 2);
+  y.at = [-40, 14.25, 's']; // 같은 구역 남쪽으로 옮겨 세움 → 디딤돌은 텐트 자리에 걸려 가방으로, 서쪽 끝 울타리는 그대로
+  fitYard(y);
+  assert.deepEqual(y.yard, [['yfence_oak', 0, 12, 0]]);
+  assert.deepEqual(y.spill, [['ystep']]);
+  const c = cleanHome({ ...y, spill: undefined, yard: [['yfence_oak', 0, 0, 0], ['nothing', 1, 1, 0]] });
+  assert.deepEqual(c.yard, [['yfence_oak', 0, 0, 0]]);
+}
+console.log('house: 집 구역 · 마당 꾸밈 통과');
+
+// 벽지·바닥: 방마다 하나씩 · 바꾸면 전 것은 돌려받음 · 가구로는 못 놓음 · 저장에서 살아남음 · 없는 방은 못 바름
+{
+  const s = newHome(); s.lv = 1; s.at = [-40, 11, 's'];
+  assert.notEqual(putFurn(s, 'paper_cream', 1, 1, 0), '', '벽지는 가구처럼 못 놓는다');
+  assert.deepEqual(putSkin(s, 0, 'paper_cream'), { err: '', use: { paper_cream: 1 }, back: {} });
+  assert.deepEqual(putSkin(s, 0, 'paper_dot').back, { paper_cream: 1 });
+  assert.equal(putSkin(s, 0, 'tile_check').err, '');
+  assert.deepEqual(skinOf(s, 0), { wall: 'paper_dot', floor: 'tile_check' });
+  assert.ok(putSkin(s, 1, 'paper_dot').err, '2층이 없는 집');
+  assert.ok(putSkin(s, 0, 'chair_oak').err, '가구는 못 바른다');
+  const c = cleanHome(JSON.parse(JSON.stringify(s)));
+  assert.deepEqual(skinOf(c, 0), { wall: 'paper_dot', floor: 'tile_check' });
+  assert.deepEqual(takeSkin(c, 0, 'wall').back, { paper_dot: 1 });
+  assert.ok(takeSkin(c, 0, 'wall').err);
+  const bad = cleanHome({ ...JSON.parse(JSON.stringify(s)), skin: [['tile_check', 'paper_dot'], ['paper_star', null]] });
+  assert.deepEqual(skinOf(bad, 0), { wall: null, floor: null }, '자리가 바뀐 것은 버린다');
+  assert.deepEqual(bad.spill, [['paper_star']], '없는 방의 벽지는 가방으로');
+}
+console.log('house: 벽지·바닥 통과');
+
+// 가구 공방 안: 문 앞 · 작업대 앞 · 고양이 자리는 비고, 진열품은 방 안에서 막힘. 상점·안방과 겹치지 않음
+{
+  const { WORKSHOP_LOT, WORKSHOP_ROOM: R, WORKSHOP_BENCH: B, WORKSHOP_SOLIDS, WORKSHOP_IN, VISITS } = await import('./house.js');
+  const { CAT_POSTS } = await import('./cats.js');
+  const v = VISITS.workshop;
+  assert.equal(roomAt(...WORKSHOP_IN), WORKSHOP_LOT);
+  assert.ok(!v.blocked(...WORKSHOP_IN), '안 문 앞은 비어 있음');
+  assert.ok(!v.blocked(B.x, B.z + 1), '작업대 앞에 설 수 있음');
+  assert.ok(v.blocked(B.x, B.z), '작업대는 막힘');
+  const [cx, cz] = CAT_POSTS.workshop.spots[0];
+  assert.ok(!v.blocked(cx, cz, 0.2) && roomAt(cx, cz) === WORKSHOP_LOT, '고양이 자리');
+  for (const [x, z, w, d] of WORKSHOP_SOLIDS) assert.ok(Math.abs(x - R.x) + w / 2 <= R.w / 2 + 0.01 && Math.abs(z - R.z) + d / 2 <= R.d / 2 + 0.01, `진열품 ${x},${z} 은 방 안`);
+  for (const x of [R.x - R.w / 2 + 0.5, R.x + R.w / 2 - 0.5]) assert.equal(roomAt(x, R.z), WORKSHOP_LOT, '방 끝까지 가구 공방');
+  assert.equal(roomAt(-65, -310), 95, '상점 왼쪽 끝은 상점');
+  assert.ok(roomAt(...v.out) === 0, '바깥 문 앞은 마을');
+}
+console.log('house: 가구 공방 안 통과');

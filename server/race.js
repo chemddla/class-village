@@ -5,6 +5,7 @@
 //   'race' 내 방 { id, slot, name, host, ph: 'lobby'|'ready'|'run'|'end', left: 이 단계 남은 ms, now: 서버 시각 ms, seed,
 //          members: [[sid, 이름, 준비했으면 1]…], racers: [sid…], done: [[sid, 이름, 코인]…] (들어온 차례), broke: [꽝 발판 번호…], doors: [찢어진 종이 문 번호…] } · 방이 없으면 null
 //   'raceGrabbed' 나를 잡은 친구 이름 · 'raceMsg' 알림 글
+import { stBump } from '../shared/title.js';
 import { fromCm, toCm, portalArrive, PORTAL } from '../shared/world.js';
 import { MONEY_MAX } from '../shared/shop.js';
 import {
@@ -178,6 +179,9 @@ export function setupRace(room) {
     if (!p || !r || r.ph !== 'run' || !r.racers.includes(sid) || finished(r, sid)) return;
     if (slotOf(sid) !== r.slot || where(p).z < RACE.finish - 1.5) return;
     const coin = racePrize(r.done.length, r.racers.length);
+    // 칭호 기록: 3명 이상 달린 판의 1등 · 꼴찌
+    if (r.racers.length >= 3 && r.done.length === 0) stBump(p, 'raceWin');
+    if (r.racers.length >= 3 && r.done.length === r.racers.length - 1) stBump(p, 'raceLast');
     p.c = Math.min(MONEY_MAX, (p.c ?? 0) + coin);
     r.done.push([sid, p.name, coin]);
     tell(r);
@@ -190,6 +194,7 @@ export function setupRace(room) {
     const a = where(p), b = where(q);
     if (raceSlot(a.x, a.z) < 0 || raceSlot(a.x, a.z) !== raceSlot(b.x, b.z) || Math.hypot(a.x - b.x, a.z - b.z) > GRAB.reach + 0.6) return;
     grabAt.set(client.sessionId, Date.now());
+    stBump(p, 'raceGrab'); // 칭호 기록
     clientOf(String(sid))?.send('raceGrabbed', p.name);
   });
   return {

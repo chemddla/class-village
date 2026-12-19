@@ -558,6 +558,11 @@ const before = (p, d) => ({ x: p.x + Math.sin(p.rot) * d, z: p.z + Math.cos(p.ro
 // 서 있어도 되는 자리: 막히지 않고 · 포탈 둘레·보스 싸움터가 아니고 · 마을이면 광장 가운데가 아니고, 들판이면 입구 쪽
 const standable = (x, z) => !isBlocked(x, z, 0.3) && !AVOID.some((p) => Math.hypot(x - p.x, z - p.z) < p.r)
   && (inField(x, z) ? fromGate({ x, z }) < FIELD_ROAM + 4 : fromPlaza({ x, z }) > CENTER);
+// 가게 문 앞(바깥·안): 지나가는 건 되지만 멈춰 서지는 않는다 (학생이 드나드는 길을 막지 않게)
+const DOOR_CLEAR = 1.8;
+const DOORS = Object.values(VISITS).flatMap((v) => [v.out, v.in]);
+const atDoor = (x, z) => DOORS.some(([dx, dz]) => Math.hypot(x - dx, z - dz) < DOOR_CLEAR);
+const restOk = (x, z) => standable(x, z) && !atDoor(x, z); // 멈춰 서 있을 자리
 // 두 점 사이를 곧게 걸어도 되는가
 function clearPath(a, b) {
   const d = Math.hypot(b.x - a.x, b.z - a.z);
@@ -893,7 +898,7 @@ export function createCatNpcs(parent, env = {}) {
     const a0 = Math.random() * Math.PI * 2;
     for (let k = 0; k < 8; k++) {
       const a = a0 + (k / 8) * Math.PI * 2, p = { x: px + Math.sin(a) * 1.5, z: pz + Math.cos(a) * 1.5 };
-      if (standable(p.x, p.z) && roomAt(p.x, p.z) === roomAt(px, pz)) return { ...p, fx: px, fz: pz }; // 일하는 자리와 같은 방(또는 같은 바깥) 안
+      if (restOk(p.x, p.z) && roomAt(p.x, p.z) === roomAt(px, pz)) return { ...p, fx: px, fz: pz }; // 일하는 자리와 같은 방(또는 같은 바깥) 안
     }
     return null;
   }
@@ -910,7 +915,7 @@ export function createCatNpcs(parent, env = {}) {
   // 낮잠에서 깨어 들어갔던 자리(처음이면 맡은 건물 터 앞 · 광장 둘레)로 나온다
   function wake(cat) {
     let at = cat.napAt ?? outside(cat.home, 1.2);
-    if (!at || !standable(at.x, at.z)) at = ringPoint(cat.def.angle, 5);
+    if (!at || !restOk(at.x, at.z)) at = ringPoint(cat.def.angle, 5);
     cat.char.setPose(at.x, at.z, faceTo(PLAZA.x - at.x, PLAZA.z - at.z));
     cat.char.root.rotation.y = cat.char.targetRot;
     cat.mode = 'idle'; cat.wait = 0.8 + Math.random();
@@ -933,7 +938,7 @@ export function createCatNpcs(parent, env = {}) {
       for (let k = 0; k < 8 && !to; k++) {
         const a = Math.random() * Math.PI * 2, d = PUTTER.near + Math.random() * (PUTTER.far - PUTTER.near);
         const p = { x: sx + Math.sin(a) * d, z: sz + Math.cos(a) * d };
-        if (standable(p.x, p.z) && roomAt(p.x, p.z) === roomAt(sx, sz) && clearPath(home, p) && !taken(cat, p)) { to = p; face = { x: p.x + Math.sin(a), z: p.z + Math.cos(a) }; }
+        if (restOk(p.x, p.z) && roomAt(p.x, p.z) === roomAt(sx, sz) && clearPath(home, p) && !taken(cat, p)) { to = p; face = { x: p.x + Math.sin(a), z: p.z + Math.cos(a) }; }
       }
       if (!to) return false;
     }
@@ -969,7 +974,7 @@ export function createCatNpcs(parent, env = {}) {
     }
     const lot = roomAt(char.x, char.z);
     if (lot) { // 방 안에 구경 왔다(일을 마쳤다): 문으로 나간다
-      const out = outside(visitOf(lot), 1.5);
+      const out = outside(visitOf(lot), 3); // 문 앞(DOOR_CLEAR)보다 멀리 나와 선다
       if (out && goRoute(cat, out, 'walk')) return true;
       return false;
     }
@@ -1018,7 +1023,7 @@ export function createCatNpcs(parent, env = {}) {
     const base = ang(ring[0]);
     for (const off of [0, 0.5, -0.5, 1.0, -1.0]) {
       const spots = ring.map((c, i) => { const a = base + off + (i / k) * Math.PI * 2; return { x: cx + Math.sin(a) * r, z: cz + Math.cos(a) * r }; });
-      if (spots.some((p, i) => !standable(p.x, p.z) || !clearPath(ring[i].char, p))) continue;
+      if (spots.some((p, i) => !restOk(p.x, p.z) || !clearPath(ring[i].char, p))) continue;
       if (fight && !clearPath(spots[0], spots[1])) continue;
       const talk = fight
         ? { a: cat, b: others[0], all: ring, fight: true, n: FIGHT.rounds[0] + Math.floor(Math.random() * (FIGHT.rounds[1] - FIGHT.rounds[0] + 1)), end: ANIM.CHEER, i: 0, t: 0, bye: false, off: false }
@@ -1141,7 +1146,7 @@ export function createCatNpcs(parent, env = {}) {
     const kinds = field ? FIELD_KINDS : [...TOWN_KINDS, ...cat.def.likes, ...cat.def.likes, ...(env.snowy?.() ? SNOW_KINDS : [])].filter((k) => k !== 'hunt');
     for (let tries = 0; tries < 4; tries++) {
       const kind = trip && tries < 2 ? 'trip' : pick(kinds);
-      const list = spotsFor(kind, from, cat, env).filter((p) => standable(p.x, p.z) && (kind === 'trip' || !taken(cat, p)))
+      const list = spotsFor(kind, from, cat, env).filter((p) => restOk(p.x, p.z) && (kind === 'trip' || !taken(cat, p)))
         .sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z)).slice(0, 6);
       while (list.length) {
         const p = list.splice(Math.floor(Math.random() * list.length), 1)[0];
@@ -1295,7 +1300,7 @@ export function createCatNpcs(parent, env = {}) {
     for (const off of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
       const far = ANGER.flee * cat.mood.flee;
       const p = { x: char.x + Math.sin(away + off) * far, z: char.z + Math.cos(away + off) * far };
-      if (standable(p.x, p.z) && clearPath(char, p)) return p;
+      if (restOk(p.x, p.z) && clearPath(char, p)) return p;
     }
     return null;
   }
@@ -1431,6 +1436,7 @@ export function createCatNpcs(parent, env = {}) {
       cat.fidget = (cat.fidget ?? 0) - dt;
       if (cat.fidget <= 0) char.setAnim(ANIM.IDLE); // 쉬다가 하는 몸짓은 끝날 때까지 둔다
       cat.wait -= dt;
+      if (atDoor(char.x, char.z) && !seated(cat)) cat.wait = Math.min(cat.wait, 0.5); // 문 앞에 서 있게 됐으면 곧 다른 데로
       if (cat.wait <= 0) {
         if (nextItem(cat)) endJob(cat); // 늦게 떨어진 내 재료부터 줍는다
         else if (dutyNext(cat)) { /* 일하러 · 방에서 나가기 · 낮잠 · 다른 건물 구경 */ }

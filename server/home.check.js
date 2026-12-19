@@ -1,7 +1,7 @@
 // 우리 집 서버 자가 점검: node server/home.check.js (가짜 방에서 공방 가구 만들기 · 마을회관 집 창구 · 텐트 치기 · 집 안)
 import assert from 'node:assert/strict';
-import { toCm, fromCm, FURN_BENCH, HOUSE_LOTS } from '../shared/world.js';
-import { doors, roomAt, roomOrigin, furnWorld, floors, cellAt, HOME_DESK, LOANS, MOVE_PRICE, HALL_OUT, CLOTHES_IN, FITTING, ACC_SHOP } from '../shared/house.js';
+import { toCm, fromCm, HOUSE_LOTS } from '../shared/world.js';
+import { doors, roomAt, roomOrigin, furnWorld, floors, cellAt, HOME_DESK, LOANS, MOVE_PRICE, HALL_OUT, CLOTHES_IN, FITTING, ACC_SHOP, WORKSHOP_BENCH } from '../shared/house.js';
 import { CLOTHES, CLOTH_BY_ID, clothesDay, clothesStock, ACC_SLOTS } from '../shared/clothes.js';
 import { newVillage, BUILDINGS } from '../shared/ages.js';
 import { setupHome } from './home.js';
@@ -17,7 +17,7 @@ room.homes.clear(); // 이 컴퓨터에 저장된 체험 학생 집(로컬 시�
 
 // 가구 공방: 가구만 만든다 (집 부품은 이제 안 만든다)
 assert.match(craft('chair_oak', 1)[1], /가까이/);
-p.x = toCm(FURN_BENCH.x); p.z = toCm(FURN_BENCH.z);
+p.x = toCm(WORKSHOP_BENCH.x); p.z = toCm(WORKSHOP_BENCH.z + 1);
 assert.match(craft('chair_oak', 1)[1], /Lv1/); // 빈 터: 아직 못 만든다
 room.village.work.workshop = { s: 1, got: {} }; // 공방 Lv1
 assert.deepEqual(craft('chair_oak', 2), ['homeMade', ['chair_oak', 2, 0]]);
@@ -62,7 +62,7 @@ assert.equal(room.homes.get(j.lot).home, j.home, '방의 집 목록과 같은 �
 room.homeLeave(j);
 assert.ok(!room.homes.has(j.lot), '텐트를 안 치고 나간 체험 학생의 번호는 비운다');
 
-// 텐트 치기: 키트를 들고 집 짓는 구역 안, 칠 자리 가까이에서. 겹치거나 구역 밖이면 안 됨
+// 텐트 치기: 키트를 들고 집 구역 안, 칠 자리 가까이에서. 친구 집이 있는 구역이거나 구역 밖이면 안 됨
 const k = room.homeJoin('n:손님', '손님', undefined, { lot: 0 });
 room.who.set('s1', k);
 const spot = [-40, 7.75, 'n'];
@@ -71,10 +71,10 @@ assert.match(act('homePlace', spot)[1], /키트/);
 toDesk(); act('homeKit');
 p.x = toCm(-40); p.z = toCm(3.5);
 assert.match(act('homePlace', [0, 0, 's'])[1], /가까이/);
-p.x = toCm(-44); assert.match(act('homePlace', [-49, 7.75, 'n'])[1], /구역/);
+p.x = toCm(-44); assert.match(act('homePlace', [-45.5, 7.75, 'n'])[1], /구역/);
 const other = room.homeJoin('n:이웃', '이웃', undefined, { lot: 0, home: { at: [-37, 7.75, 'n'], lv: 2, debt: 0, furn: [] } });
 assert.deepEqual(other.home.at, [-37, 7.75, 'n'], '저장된 자리에 선다');
-assert.match(act('homePlace', spot)[1], /겹쳐요/);
+assert.match(act('homePlace', spot)[1], /벌써 친구 집/); // 한 구역에 집 하나
 room.homes.delete(other.lot);
 assert.equal(act('homePlace', spot)[0], 'homeDone');
 assert.deepEqual(k.home.at, spot);
@@ -181,9 +181,9 @@ assert.ok(!inside(q), '이사하면 손님은 나간다');
 assert.ok(!k.home.at && k.home.kit && k.home.lv === 2 && k.home.furn.length === 1 && p.c === 0);
 assert.deepEqual(doors(k.lot, k.home), []);
 assert.match(visit('homeIn', k.lot)[1], /문 앞에서/);
-p.x = toCm(-63); p.z = toCm(25);
-act('homePlace', [-63, 30.25, 'n']);
-assert.deepEqual(k.home.at, [-63, 30.25, 'n']);
+p.x = toCm(-69.5); p.z = toCm(25);
+act('homePlace', [-69.5, 30.25, 'n']);
+assert.deepEqual(k.home.at, [-69.5, 30.25, 'n']);
 assert.equal(floors(k.home).length, 6, 'Lv2 모양 그대로');
 assert.ok(HALL_OUT.length === 2);
 // 예전 저장에서 자리가 없던 가구 · 해체한 집의 재료는 주인이 들어올 때 가방으로 (가방에 안 들어가는 만큼은 남겨 둔다)
@@ -211,7 +211,7 @@ assert.ok(!kept.home.at && kept.home.lv === 0);
 assert.equal(kept.home.refund.oak, 65);
 assert.equal(kept.home.refundC, 90, 'Lv2 30 + Lv3 60');
 // 가방 칸이 다 차면 가구를 만들지 못한다
-p.x = toCm(FURN_BENCH.x); p.z = toCm(FURN_BENCH.z);
+p.x = toCm(WORKSHOP_BENCH.x); p.z = toCm(WORKSHOP_BENCH.z + 1);
 p.bag.set('oak', 5);
 p.bag.delete('chair_oak');
 for (let i = 100; p.bag.size < 20; i++) p.bag.set(`junk${i}`, 1);
@@ -317,5 +317,22 @@ assert.ok(Object.keys(CLOTH_BY_ID[cid].look).every((key) => key in JSON.parse(p.
   const [, [tx, tz]] = act('homeStairs');
   assert.equal(roomFloor(fromCm(tx), fromCm(tz)), 3, '오른쪽 방으로');
   assert.ok(Math.hypot(fromCm(tx) - floorOrigin(k.lot, 3)[0], fromCm(tz) - floorOrigin(k.lot, 3)[1]) < 6);
+}
+// 마당 꾸밈: 내 집 구역에서만, 가방에서 빠지고 들면 돌아온다
+{
+  const { homeZone, yardCellAt } = await import('../shared/house.js');
+  const q = homeZone(k.home);
+  p.bag.set('yfence_oak', 2);
+  p.x = 0; p.z = 0;
+  assert.match(act('homeYard', ['yfence_oak', 0, 0, 0])[1], /내 집 구역/);
+  const [cx, cz] = yardCellAt(q, 0, 1);
+  p.x = toCm(cx); p.z = toCm(cz);
+  assert.match(act('homeYard', ['chair_oak', 0, 0, 0])[1], /마당 꾸밈이 아니/);
+  act('homeYard', ['yfence_oak', 0, 0, 0]);
+  assert.deepEqual(k.home.yard, [['yfence_oak', 0, 0, 0]]);
+  assert.equal(p.bag.get('yfence_oak'), 1);
+  act('homeYardOff', [0, 0]);
+  assert.equal(k.home.yard.length, 0);
+  assert.equal(p.bag.get('yfence_oak'), 2);
 }
 console.log('home.check: ok');

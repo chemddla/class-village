@@ -510,7 +510,7 @@ export class Character {
     const drink = this.current === 'drink';
     rig.handR.localToWorld(vA.set(0, -0.045, 0)); // 주먹 가운데 (손 관절은 손목이라 거기 두면 과일이 주먹 밑에 달린다)
     const [mx, my, mz] = EAT_MOUTH.at;
-    rig.head.localToWorld(vB.set(mx, my - (drink ? 0.035 : 0), mz)); // 입 (물약은 병 입구가 입술에 닿게 조금 아래)
+    rig.head.localToWorld(vB.set(mx, my - (drink ? 0.02 : 0), mz)); // 입 (물약은 병 입구가 입술에 닿게 조금 아래)
     this.root.worldToLocal(vA);
     this.root.worldToLocal(vB);
     this.eatProp.position.lerpVectors(vA, vB, eatReach(u, drink)); // 주먹에서 입으로: 냠냠 할 때마다 입에 쏙

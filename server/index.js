@@ -53,7 +53,7 @@ import { houseSolid, inRooms, mapKey, HOUSE_ITEMS, HALL_OUT, roomAt, SALON_LOT, 
 import { clothList, CLOTH_KEYS, origList } from '../shared/clothes.js';
 import { armorList, wornList } from '../shared/armor.js';
 import { enhOf, enhText } from '../shared/forge.js';
-import { titleOk, grantTitle, TITLES } from '../shared/title.js';
+import { titleOk, grantTitle, TITLES, stBump } from '../shared/title.js';
 import { verifyGoogle, FIREBASE_PROJECT } from './google-auth.js';
 
 const PORT = Number(process.env.GAME_PORT || 2567);
@@ -164,6 +164,7 @@ const Player = schema({
   sk: 'string', // 배운 스킬 id 를 쉼표로 ('strike'). 스킬 퀘스트를 깨면 배운다 (server/shop.js). 직업 강타처럼 퀘스트가 없는 직업 스킬은 여기 적지 않고 저절로 (shared/world.js knowsSkill)
   ao: 'string', // 가진 방어구 id 를 쉼표로 (shared/armor.js). 작업대에서 만든다
   aw: 'string', // 입은 방어구 id 를 쉼표로 (머리·몸·신발에 하나씩). 몬스터에게 받는 피해·최대 체력 등에 더한다
+  st: { map: 'uint32' }, // 놀이·마을 기록 (칭호 조건: shared/title.js stOf 의 열쇠)
   tt: 'string', // 받은 기간제 칭호와 끝나는 때 'id:초,…' (shared/title.js grantTitle)
   ti: 'string', // 단 칭호 id (shared/title.js TITLES, 비어 있으면 없음). 머리 위 이름 위에 뜬다
   en: 'string', // 제련소에서 강화한 무기·방어구 'id:수치' 를 쉼표로 (shared/forge.js enhOf)
@@ -1000,6 +1001,7 @@ class VillageRoom extends Room {
       const at = balloonAt({ x0: fromCm(b.x0), z0: fromCm(b.z0), x1: fromCm(b.x1), z1: fromCm(b.z1) }, b.u / 10000);
       if (Math.hypot(at.x - fromCm(p.x), at.z - fromCm(p.z)) > BALLOON.range + 3) return;
       this.state.balloons.delete(String(id));
+      stBump(p, 'balloon'); // 칭호 기록
       // 상자가 떨어질 자리: 풍선 바로 아래가 물·나무 같은 막힌 곳이면 쏜 학생 쪽으로 조금씩 당긴다
       let gx = at.x;
       let gz = at.z;
@@ -1299,12 +1301,15 @@ class VillageRoom extends Room {
       if (now - (client.userData?.pvpAt ?? 0) < 400) return; // 맞은 쪽이 너무 잦게 알리면 무시 (아파하는 동안은 또 맞지 않는다)
       client.userData = { ...client.userData, pvpAt: now };
       if (p.cuff) return; // 벌 받는 중에는 세지 않는다
+      stBump(p, 'pvpHit'); // 칭호 기록: 때린 학생 · 맞은 학생
+      stBump(me, 'pvpHurt');
       const hits = (this.pvpHits.get(p.name) ?? []).filter((t) => now - t < PVP_WINDOW);
       hits.push(now);
       if (hits.length < PVP_MAX) { this.pvpHits.set(p.name, hits); return; }
       this.pvpHits.delete(p.name);
       this.cuffUntil.set(p.name, now + PVP_CUFF);
       p.cuff = true;
+      stBump(p, 'pvpCuff');
       console.log(`[친구 때리기] ${p.name}: 10분 안에 ${PVP_MAX}번 → 1분 수갑`);
     });
     this.clock.setInterval(() => { // 시간이 다 된 수갑 풀기
@@ -2025,7 +2030,7 @@ class VillageRoom extends Room {
     const who = p && this.who?.get(sessionId);
     if (!who) return;
     classes.storeSave(this.classCode || '_guest', who.id, {
-      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, tutv: TUT_VER, mq: p.mq, mqv: MQ_VER, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, jq: p.jq, js: p.js, jn: p.jn, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, ti: p.ti, tt: p.tt, en: p.en, ar: p.ar === AMMO_OLD ? undefined : p.ar, bo: p.bo === AMMO_OLD ? undefined : p.bo, du: who.du ?? undefined, ks: who.ks === null ? undefined : who.ks ?? 0, qs: who.qs === null ? undefined : who.qs ?? 0, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, ms: who.ms, ml: who.ml,
+      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, tutv: TUT_VER, mq: p.mq, mqv: MQ_VER, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, jq: p.jq, js: p.js, jn: p.jn, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, ti: p.ti, tt: p.tt, st: Object.fromEntries(p.st ?? []), en: p.en, ar: p.ar === AMMO_OLD ? undefined : p.ar, bo: p.bo === AMMO_OLD ? undefined : p.bo, du: who.du ?? undefined, ks: who.ks === null ? undefined : who.ks ?? 0, qs: who.qs === null ? undefined : who.qs ?? 0, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, ms: who.ms, ml: who.ml,
     });
   }
   saveAll() {
@@ -2065,8 +2070,10 @@ class VillageRoom extends Room {
     p.ao = armorList(save.ao).join(',');
     p.aw = wornList(save.aw, armorList(p.ao)).join(','); // 가진 것만, 부위마다 하나
     p.en = enhText(enhOf(save.en));
+    p.st = new MapSchema();
+    for (const [k, v] of Object.entries(save.st ?? {})) if (/^\w{1,20}$/.test(k) && Number.isInteger(v) && v > 0) p.st.set(k, Math.min(4e9, v));
     p.tt = grantTitle(save.tt, ''); // 아는 기간제 칭호만 (지난 것도 목록에 흐리게 남긴다)
-    p.ti = titleOk(save.ti, { xp: p.xp, job: p.job, j2: p.j2, dex: Object.fromEntries(p.dex), dc: p.dc, tt: p.tt }) ? save.ti : '';
+    p.ti = Object.hasOwn(TITLES, save.ti ?? '') && (!TITLES[save.ti].days || titleOk(save.ti, p)) ? save.ti : ''; // 단 칭호는 그대로 (얻은 조건은 달 때 봤다: 돈이 줄어도 떼지 않는다) · 기간제는 기한 안에만
     // 화살·볼트: 예전에는 브라우저에만 저장했다. 저장에 없으면 AMMO_OLD (화면이 그 브라우저에 남은 수를 한 번 옮겨 와 알려 준다)
     p.ar = save.ar === undefined ? AMMO_OLD : n(save.ar, ARROW.test);
     p.bo = save.bo === undefined ? AMMO_OLD : n(save.bo, BOLTS.test);
@@ -2112,6 +2119,7 @@ class VillageRoom extends Room {
     if (!p.bag) p.bag = new MapSchema();
     // 꽃씨는 이제 상점에서 산다 (예전 테스트 서버처럼 공짜로 주면 팔아서 튜토리얼 첫 단계를 건너뛴다)
     if (!p.dex) p.dex = new MapSchema();
+    p.st = new MapSchema(); // 놀이·마을 기록 (저장이 있으면 loadInto 가 채운다)
     p.xp = 0; // 정하지 않으면 undefined 라서 += 하면 NaN
     p.job = '';
     p.c = 0; // 처음에는 돈도 장비도 없다
