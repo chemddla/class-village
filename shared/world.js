@@ -157,11 +157,12 @@ export const XP = { grab: 2, bug: 8, fish: 5, monster: 8, fossil: 10, gift: 5, g
 //   대상 레벨 GATHER_LV: 마을 것 1 · 화석 5 · 들판 것 10 · 깊은 숲·안개 늪 것 30 (생활도 높은 레벨 사냥터에서 해야 많이 오른다)
 //   희귀도 배수 GATHER_RARITY_XP (흔함 1 · 보통 2 · 희귀 4 · 전설 8)
 //   내 레벨이 대상보다 5 넘게 높으면 한 레벨마다 10% 씩 덜 준다 (가장 적게 10%): Lv40 이 광장 나무를 캐서 레벨업하지 못하게
-// lifeXp(kind, lv): 그 레벨 대상의 흔한 것 하나 몫. XP 의 값이 Lv1 몫이고, 레벨업 경험치(xpNeed = 레벨 × 100)를 따라 k 배 커진다
+// lifeXp(kind, lv): 그 레벨 대상의 흔한 것 하나 몫. XP 의 값이 Lv1 몫이고, 기본 레벨업 경험치(xpBase = 레벨 × 100)를 따라 k 배 커진다
+//   (2026-12-20 Lv20~ 레벨업 경험치를 늘릴 때 생활은 xpBase 그대로: 몬스터 경험치처럼 그대로 둬야 사냥과의 빠르기 비율이 같다)
 //   곤충·물고기·화석은 k = 0.5 · 줍기는 자주 하니 k = 0.25 → 내 레벨에 맞는 곳에서 생활만 해도 사냥의 1/3~1/2 빠르기
 // 마을 공사·꾸미기에 재료를 내는 것(give)·선물 풍선(gift)은 늘 같은 값
 export const LIFE_XP_K = { grab: 0.25, bug: 0.5, fish: 0.5, fossil: 0.5 };
-export const lifeXp = (kind, lv) => Math.round(XP[kind] * Math.max(1, (xpNeed(lv) / 100) * (LIFE_XP_K[kind] ?? 0)));
+export const lifeXp = (kind, lv) => Math.round(XP[kind] * Math.max(1, (xpBase(lv) / 100) * (LIFE_XP_K[kind] ?? 0)));
 export const GATHER_LV = { village: 1, fossil: 5, field: 10, deep: 30 };
 export const GATHER_RARITY_XP = { common: 1, uncommon: 2, rare: 4, legend: 8 };
 // 채집 대상 레벨 (곤충·물고기·화석·목재·돌 데이터의 forest·swamp·where·field 로. 그 밖의 것은 마을 것)
@@ -211,11 +212,12 @@ export const MAIN_QUEST = [
   { lv: 15, xp: [400, 500] }, // 6장 단단한 몸: 곰 방어구 하나 · 어려움 던전 (2026-12-15 돌 무기가 Lv20 으로 → 8장)
   { lv: 18, xp: [600, 400] }, // 7장 탐험 준비: 곰발톱 배낭 · 곰 방어구 세트
   { lv: 20, xp: [200, 400, 600] }, // 8장 들판의 왕: 돌 무기 · 필드보스 · 매우 어려움(깊은 숲 열기)
-  { lv: 22, xp: [500, 200, 500, 200] }, // 9장 숲과 늪: 깊은 숲 · 숲 버섯 따기 · 안개 늪 · 늪 풀 따기
-  { lv: 25, xp: [1200, 1200, 800] }, // 10장 숲속 던전: 엄마곰의 굴 쉬움 · 왕악어의 연꽃 늪 보통 · 숲 방어구 세트
-  { lv: 30, need: 'j2', xp: [1000, 1000] }, // 11장 두 번째 길: 숲 필드보스(Lv30) · 엄마곰의 굴 보통
-  { lv: 35, xp: [2000, 2000, 1500] }, // 12장 더 깊이: 엄마곰의 굴 어려움 · 왕악어의 연꽃 늪 매우 어려움 · 늪 방어구 세트
-  { lv: 40, xp: [2000, 2000, 2000] }, // 13장 전설의 모험가: 숲 우두머리 · 늪 필드보스 · 엄마곰의 굴 매우 어려움
+  // 9~13장 (2026-12-20 1.5배): Lv20~ 레벨업 경험치를 2배로 늘리며 장 몫이 반으로 줄어, 숲·늪을 함께 다니는 이 장들을 1.5배로 (다음 장까지의 9~23%)
+  { lv: 22, xp: [750, 300, 750, 300] }, // 9장 숲과 늪: 깊은 숲 · 숲 버섯 따기 · 안개 늪 · 늪 풀 따기
+  { lv: 25, xp: [1800, 1800, 1200] }, // 10장 숲속 던전: 엄마곰의 굴 쉬움 · 왕악어의 연꽃 늪 보통 · 숲 방어구 세트
+  { lv: 30, need: 'j2', xp: [1500, 1500] }, // 11장 두 번째 길: 숲 필드보스(Lv30) · 엄마곰의 굴 보통
+  { lv: 35, xp: [3000, 3000, 2250] }, // 12장 더 깊이: 엄마곰의 굴 어려움 · 왕악어의 연꽃 늪 매우 어려움 · 늪 방어구 세트
+  { lv: 40, xp: [3000, 3000, 3000] }, // 13장 전설의 모험가: 숲 우두머리 · 늪 필드보스 · 엄마곰의 굴 매우 어려움
 ];
 // 모든 장의 단계를 한 줄로: { ch: 장 번호(0~), xp, lv, need }
 // 메인 퀘스트 판(버전): 단계를 끼워 넣으면 올리고, 예전 판의 저장 mq 를 새 차례로 옮긴다 (server/index.js loadInto)
@@ -242,7 +244,18 @@ export const mainOpen = (s, lv, job, j2) => !!s && lv >= s.lv && (s.need !== 'jo
 export const mainXp = (from, to) => MAIN_STEPS.slice(from, to).reduce((a, s) => a + s.xp, 0);
 // 그 장의 첫 단계 번호 (한 줄로 센 차례)
 export const mainFirst = (ch) => MAIN_QUEST.slice(0, ch).reduce((a, c) => a + c.xp.length, 0);
-export const xpNeed = (lv) => lv * 100; // lv → lv+1 에 필요한 경험치 (2026-12-05 200 → 100: 학생들이 두 수업에 Lv2~4 에 머물러 전직(Lv10)이 너무 멀었다)
+// 레벨업 경험치: 기본은 레벨 × 100 (xpBase, 2026-12-05 200 → 100: 학생들이 두 수업에 Lv2~4 에 머물러 전직(Lv10)이 너무 멀었다)
+// 깊은 숲·안개 늪 구간 (2026-12-20): Lv20 부터 조금씩 늘어 Lv24 부터는 2배 (XP_DEEP)
+//   숲과 늪은 같은 레벨 구역이 셋씩 나란히 있는데 (어귀 Lv20~26 · 골짜기/웅덩이 26~33 · 숲속/수렁 33~40), 예전에는 한 레벨이 같은 레벨 몬스터 7~15마리라
+//   숲 한 구역만 돌아도 다음 구역 레벨이 되어 늪(또는 숲)을 건너뛰었다. 이제 레벨당 14~29마리 · Lv20→40 사냥 약 206 → 380마리:
+//   한 구역 레벨대 안에 숲과 늪 같은 단계 구역을 한 번씩 다 돌 만큼. 몬스터·던전·생활 경험치는 그대로 (일일 퀘스트는 레벨업 경험치의 몫이라 함께 커짐)
+export const xpBase = (lv) => lv * 100;
+export const XP_DEEP = { from: 20, to: 24, mul: 2 };
+const xpMul = (lv) => 1 + (XP_DEEP.mul - 1) * Math.min(1, Math.max(0, (lv - XP_DEEP.from) / (XP_DEEP.to - XP_DEEP.from)));
+export const xpNeed = (lv) => Math.round((xpBase(lv) * xpMul(lv)) / 10) * 10; // lv → lv+1 에 필요한 경험치
+// lv 가 되는 첫 경험치 (지금까지 모은 경험치 꼴)
+export const xpAt = (lv) => { let t = 0; for (let l = 1; l < lv; l++) t += xpNeed(l); return t; };
+// 이미 Lv20 을 넘은 학생은 모은 경험치 그대로 새 곡선으로 레벨을 다시 센다 (2026-12-20: 레벨이 내려감. 직업·2차 직업·스킬·메인 퀘스트 진행은 그대로)
 // 모은 경험치 → { lv, xp: 이번 레벨에서 모은 만큼, need: 다음 레벨까지 필요한 만큼 }
 export function levelOf(total) {
   let lv = 1;

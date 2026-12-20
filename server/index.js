@@ -10,7 +10,7 @@ import {
   ANIM, ANIM_MAX, TOOLS, ARROW, BOLTS, AMMO_OLD, TOOL_DURABILITY, STONE_UP, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook, mergeLook, BALLOON, balloonPath, balloonAt, rollGift, rollGiftTier, giftTier, giftId,
   WORLD, WOODS, OLD_WOOD, STONES, FRUITS, WILD_FRUITS, FOREST_FRUIT, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, FLOWER_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind, zoneAt,
   FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, flowerSpotItem, MUSHROOMS, FISH, BUGS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, inOrchard, SEEDS, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
-  PORTALS, PORTAL, portalArrive, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, gatherXp, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, JOB2, JOB2_LEVEL, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
+  PORTALS, PORTAL, portalArrive, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, gatherXp, MONSTERS, killXp, shareXp, levelOf, xpAt, afterDeath, JOBS, JOB2, JOB2_LEVEL, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
   ELEMENTS, TELEPORT, canTeleport, PLAYER_STATUS,
   MQ_VER, mqMigrate, TUT_VER, tutMigrate,
   DOG_NAME, DOG_COATS, DOG_ON, dogCoat, dogOn,
@@ -1561,7 +1561,7 @@ class VillageRoom extends Room {
       const job2Cmd = FREE_LOOK && t.match(/^\/(\w+)$/)?.[1];
       if (job2Cmd && Object.hasOwn(JOB2, job2Cmd)) {
         if (p.job !== JOB2[job2Cmd].base) becomeJob(JOB2[job2Cmd].base);
-        if (levelOf(p.xp).lv < JOB2_LEVEL) p.xp = 50 * JOB2_LEVEL * (JOB2_LEVEL - 1);
+        if (levelOf(p.xp).lv < JOB2_LEVEL) p.xp = xpAt(JOB2_LEVEL);
         if (p.j2 !== job2Cmd) { job2Clear(p); job2Complete(p, job2Cmd); }
         giveJob2Tool(p); // 무기 단계를 건너뛰었으니 2차 무기를 넣어 준다 (job2Complete 가 이미 넣었으면 그대로)
         if (JOB2[p.j2]?.tool) client.send('job2Tool', JOB2[p.j2].tool); // 화면이 새 무기 내구도를 새것으로
@@ -1625,7 +1625,7 @@ class VillageRoom extends Room {
       if (timeCmd && PHASES.some((ph) => ph.id === timeCmd[1])) { this.setTime(timeCmd[1]); return; }
       if (FREE_LOOK && t === '/eliminate') { p.bag.clear(); return; } // 가방에 든 물건 모두 버림 (도구는 남긴다)
       const lvCmd = FREE_LOOK && t.match(/^\/level (\d+)$/);
-      if (lvCmd) { const n = Math.min(99, Math.max(1, +lvCmd[1])); p.xp = 50 * n * (n - 1); return; } // levelOf 가 n 이 되는 첫 경험치
+      if (lvCmd) { const n = Math.min(99, Math.max(1, +lvCmd[1])); p.xp = xpAt(n); return; } // levelOf 가 n 이 되는 첫 경험치
       const now = Date.now();
       const auto = AUTO_SAY.has(t);
       const muted = this.muteUntil.get(p.name) ?? 0;
