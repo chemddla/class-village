@@ -6,6 +6,7 @@ import { MON_SKILLS, SKILL_START, SKILL_JITTER, SKILL_ELITE_COOL } from '../../.
 import { warning } from './groundmark.js';
 import { FX } from '../fx.js';
 import { createZaps } from '../zap.js';
+import { createTapeFx } from './tapefx.js';
 import * as THREE from 'three';
 
 const PI = Math.PI;
@@ -39,6 +40,7 @@ export function createSkill(scene, kind, M) {
   const LANE = kind === 'ikki' || kind === 'gaeguri' || kind === 'waegari'; // 제자리에서 앞으로 직선
   const SELF = kind === 'gosum' || kind === 'beoseot' || kind === 'jangeo'; // 제 둘레 원
   const FAN = kind === 'saseum' || kind === 'geomi'; // 앞 부채꼴
+  let tapeFx = null; // 테이프 거미 '칭칭 테이프': 날아가 땅에 붙는 테이프 줄 · 맞은 학생 몸에 감기는 띠 (처음 쓸 때 만듦)
   let dim = 0; // 반딧불이: 빛이 꺼져 회피 0 인 남은 시간
   // 반딧불이 번개 고리: 전격술사 번개 줄기(zap.js)로 땅 위에 지글거리는 고리 + 몸에서 고리로 뻗는 가지 (처음 쓸 때 만듦)
   let zaps = null, bolt = null; // bolt: { t, x, z, gy }
@@ -139,7 +141,9 @@ export function createSkill(scene, kind, M) {
       if (me && inLane(me, cur.x0, cur.z0, cur.a, SK.len, SK.halfW)) M.hurt(SK.mul);
     } else if (kind === 'geomi') {
       const ang = Math.abs(wrap(toward(me?.x ?? 0, me?.z ?? 0) - M.heading));
-      if (me && ang < SK.half + 0.1 && d < SK.r + 0.3) { M.hurt(SK.mul); M.slow(SK.slow, '테이프에 칭칭 감겼어요!'); }
+      if (!tapeFx) tapeFx = createTapeFx(scene, { gy: M.gy });
+      tapeFx.shoot(M.x, M.z, M.heading, SK.half, SK.r);
+      if (me && ang < SK.half + 0.1 && d < SK.r + 0.3) { M.hurt(SK.mul); M.slow(SK.slow, '테이프에 칭칭 감겼어요!'); tapeFx.wrapOn(me.x, me.z, SK.slow); }
     } else if (kind === 'gosum') {
       ring('stone', 12, SK.r * 0.7);
       if (d < SK.r + 0.2) M.hurt(SK.mul);
@@ -184,6 +188,7 @@ export function createSkill(scene, kind, M) {
     // 싸우는 중이면 쿨다운이 줄고, 아니면 다음 싸움을 위해 SKILL_START 로 돌려 둔다
     tick(dt, fighting) {
       if (zaps) boltTick(dt);
+      tapeFx?.update(dt);
       if (!cur) cool = fighting ? cool - dt : Math.max(cool, SKILL_START);
       if (pools.length) { // 먹물 웅덩이: 남은 시간 동안 검게 남았다가 옅어짐
         pools.forEach((p, i) => { p.left -= dt; const w = mark(`pool${i}`, 'disc', { color: '#2b2238', wob: 0.08 }); if (p.left <= 0) w.hide(); else w.show(p.x, p.z, 0, SK.r, SK.r, Math.min(1, p.left / 0.6)); });
@@ -200,6 +205,7 @@ export function createSkill(scene, kind, M) {
     },
     // 포자 구름 속에 있으면 1초마다 (내 캐릭터)
     cloudStep(dt, me) {
+      if (tapeFx && me) tapeFx.follow(me.x, me.z); // 감긴 띠가 내 캐릭터를 따라감
       if (pools.length && me) { // 먹물 웅덩이를 밟고 있으면 1초마다
         if (!pools.some((p) => Math.hypot(me.x - p.x, me.z - p.z) < SK.r)) poolTick = Math.min(poolTick, 0.3);
         else if ((poolTick -= dt) <= 0) { poolTick = 1; M.hurt(SK.tick); }
@@ -304,6 +310,7 @@ export function createSkill(scene, kind, M) {
     cancel() { if (cur) end(); },
     dispose() {
       M.stats.eva = eva0;
+      tapeFx?.dispose();
       if (zaps) { bolt = null; zaps.update(0); zaps.update(0); } // 남은 번개 줄기 치움 (두 번: 이번 장면에 그린 것까지)
       for (const w of Object.values(marks)) for (const m of w.meshes) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); }
     },
