@@ -1,4 +1,5 @@
 // 마을 도시 계획 시안 (client/town.html): 위에서 내려다본 지도에 지금 마을과 계획(shared/town-plan.js)을 함께 그린다
+import { ei } from './emoji-icons.js';
 import { HALF, shoreN, islandN, BEACH, riverCenterZ, RIVER_HALF_WIDTH, LAKES, lakeEdge, HILLS, MEADOWS, PLAZA, ROADS, PLOTS, HOUSE_ZONES, PORTALS, VILLAGE_MONSTERS, BRIDGE } from '../../shared/world.js';
 import { PLAN_LEVELS, PLAN_ROADS, PLAN_PLOTS, PLAN_SQUARES, PLAN_BRIDGES, DROP_ROADS, MOVES, PLAZA_PLAN, roadPath, movedPlots } from '../../shared/town-plan.js';
 
@@ -117,7 +118,7 @@ function setLv(v) {
   $('lvnote').textContent = L.note;
   $('list').innerHTML = PLAN_LEVELS.filter((x) => x.lv >= 2 && x.lv <= v).map((x) => {
     const rs = PLAN_ROADS.filter((r) => r.lv === x.lv).map((r) => r.name), ps = PLAN_PLOTS.filter((p) => p.lv === x.lv).map((p) => `${p.name.replace(/ 터$/, '')}`);
-    return `<div class="${x.lv === v ? 'new' : ''}">Lv${x.lv} ${x.name}: 🛣️ ${rs.join(', ') || '-'} · 🏗️ ${ps.join(', ')}</div>`;
+    return `<div class="${x.lv === v ? 'new' : ''}">Lv${x.lv} ${x.name}: ${ei('🛣')} ${rs.join(', ') || '-'} · ${ei('🏗')} ${ps.join(', ')}</div>`;
   }).join('') || '<div>지금 마을 그대로입니다. 레벨을 올려 보세요.</div>';
   draw();
 }

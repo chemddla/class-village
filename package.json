@@ -16,6 +16,7 @@
     "@colyseus/schema": "3.0.76",
     "@colyseus/ws-transport": "0.16.5",
     "colyseus.js": "0.16.22",
+    "lucide": "1.94.0",
     "three": "0.180.0"
   },
   "devDependencies": {

@@ -1,0 +1,187 @@
+// 화면 버튼 그림 (lucide 선을 색연필 느낌으로 다시 그림). ICO.이름 = <svg> 문자열, innerHTML 에 그대로 넣는다
+// index.html 의 <i data-ico="이름"></i> 은 fillIcons() 가 그림으로 바꾼다
+import {
+  Menu, X, Minus, Plus, Swords, Video, TreeDeciduous, ChevronsUp, ChevronsDown, RefreshCw, Crosshair, ArrowLeft,
+  HandHelping, DoorOpen, Scissors, Shirt, Hammer, Landmark, Store, Armchair, Flower, Flower2, Pill, PawPrint, Apple,
+  Ribbon, Lock, MessageCircle, Bot, ShoppingCart, FlaskConical, Anvil, Palette, Package, HeartHandshake, House, Tent,
+  Sparkles, Axe, Fish, Bug, Shovel, Pickaxe, Droplets, Balloon, Coins, Sun, Keyboard,
+} from 'lucide';
+
+// 색연필 선: lucide 선을 따라 다시 긋는다 (굵기 W 로 고르게)
+// 열린 획은 양 끝 TAPER 만큼 가늘어지고, 선 가운데는 살짝 떨린다. 연필 결·가장자리 떨림은 #lu-pencil 필터
+// 선은 currentColor, 닫힌 면 안은 COLORS 의 파스텔 색연필로 비스듬한 결을 살짝 어긋나게 칠한다 (#lu-wash)
+const W = 2.25, R = W / 2, TAPER = 4, NS = 'http://www.w3.org/2000/svg';
+const host = document.createElementNS(NS, 'svg');
+host.setAttribute('aria-hidden', 'true');
+host.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+export const DEFS = `<defs><filter id="lu-pencil" x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB">
+<feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="w"/>
+<feDisplacementMap in="SourceGraphic" in2="w" scale="0.45" xChannelSelector="R" yChannelSelector="G" result="d"/>
+<feTurbulence type="fractalNoise" baseFrequency="1.7" numOctaves="2" seed="3" result="g"/>
+<feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1.6 0 0 0 1.75" result="ga"/>
+<feComposite in="d" in2="ga" operator="in"/>
+</filter>
+<filter id="lu-wash" x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB">
+<feTurbulence type="fractalNoise" baseFrequency="0.3 2.2" numOctaves="2" seed="5" result="h"/>
+<feColorMatrix in="h" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -2.2 0 0 0 1.8" result="ha"/>
+<feComposite in="SourceGraphic" in2="ha" operator="in"/>
+</filter></defs>`;
+host.innerHTML = `${DEFS}<path/>`;
+document.body.append(host);
+const meas = host.lastChild;
+
+const f = (v) => +v.toFixed(2);
+const dot = (x, y, r) => `M${f(x - r)} ${f(y)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0`;
+
+// path d → 하위 경로들 [{ d, closed }] (각각 절대 M 으로 시작)
+const ARGS = { m: 2, l: 2, t: 2, h: 1, v: 1, c: 6, s: 4, q: 4, a: 7, z: 0 };
+function subpaths(d) {
+  const tok = d.match(/[a-zA-Z]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/g);
+  const out = [];
+  let cur, cmd = '', x = 0, y = 0, sx = 0, sy = 0, i = 0, fresh = false;
+  while (i < tok.length) {
+    if (/[a-zA-Z]/.test(tok[i])) cmd = tok[i++];
+    else if (cmd === 'z' || cmd === 'Z') break;
+    const lc = cmd.toLowerCase(), rel = cmd === lc, n = ARGS[lc];
+    const a = tok.slice(i, i + n).map(Number);
+    i += n;
+    if (lc === 'z') { cur.d += 'Z'; cur.closed = true; x = sx; y = sy; fresh = true; continue; }
+    if (lc === 'm') {
+      x = rel ? x + a[0] : a[0]; y = rel ? y + a[1] : a[1]; sx = x; sy = y;
+      out.push((cur = { d: `M${x} ${y}`, closed: false })); fresh = false;
+      cmd = rel ? 'l' : 'L';
+      continue;
+    }
+    if (fresh) { out.push((cur = { d: `M${x} ${y}`, closed: false })); fresh = false; }
+    cur.d += cmd + a.join(' ');
+    if (lc === 'h') x = rel ? x + a[0] : a[0];
+    else if (lc === 'v') y = rel ? y + a[0] : a[0];
+    else { x = rel ? x + a[n - 2] : a[n - 2]; y = rel ? y + a[n - 1] : a[n - 1]; }
+  }
+  return out;
+}
+
+// 도형 하나 → path d
+function toPath(tag, a) {
+  const n = (k, v = 0) => (a[k] == null ? v : Number(a[k]));
+  if (tag === 'path') return a.d;
+  if (tag === 'circle' || tag === 'ellipse') {
+    const cx = n('cx'), cy = n('cy'), rx = n('rx', n('r')), ry = n('ry', n('r'));
+    return `M${cx - rx} ${cy}a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0 ${-2 * rx} 0Z`;
+  }
+  if (tag === 'line') return `M${n('x1')} ${n('y1')}L${n('x2')} ${n('y2')}`;
+  if (tag === 'polyline' || tag === 'polygon') return `M${a.points.trim()}${tag === 'polygon' ? 'Z' : ''}`;
+  if (tag === 'rect') {
+    const x = n('x'), y = n('y'), w = n('width'), h = n('height');
+    const rx = Math.min(n('rx', n('ry')), w / 2), ry = Math.min(n('ry', n('rx')), h / 2);
+    if (!rx) return `M${x} ${y}h${w}v${h}h${-w}Z`;
+    return `M${x + rx} ${y}h${w - 2 * rx}a${rx} ${ry} 0 0 1 ${rx} ${ry}v${h - 2 * ry}a${rx} ${ry} 0 0 1 ${-rx} ${ry}h${-(w - 2 * rx)}a${rx} ${ry} 0 0 1 ${-rx} ${-ry}v${-(h - 2 * ry)}a${rx} ${ry} 0 0 1 ${rx} ${-ry}Z`;
+  }
+  return '';
+}
+
+// 하위 경로 하나 → 색연필 획 { body: 고른 굵기 선, tips: 가늘어지는 양 끝 }
+function pencil({ d, closed }, seed) {
+  meas.setAttribute('d', d);
+  const L = meas.getTotalLength();
+  const at = (s) => meas.getPointAtLength(Math.min(L, Math.max(0, s)));
+  const p0 = at(0), p1 = at(L);
+  if (L < 0.1) return { body: '', tips: dot(p0.x, p0.y, R), fill: false };
+  if (Math.hypot(p1.x - p0.x, p1.y - p0.y) < 0.02) closed = true;
+  const T = closed ? 0 : Math.min(TAPER, L * 0.4);
+  const width = (s) => {
+    if (!T) return 1;
+    const u = Math.min(1, Math.min(s, L - s) / T);
+    return 0.25 + 0.75 * u * u * (3 - 2 * u);
+  };
+  // 떨림: 닫힌 획은 한 바퀴에 딱 맞는 물결이라 이음매가 없다
+  const k1 = (2 * Math.PI * (closed ? Math.max(1, Math.round(L / 5)) : L / 5)) / L;
+  const k2 = (2 * Math.PI * (closed ? Math.max(2, Math.round(L / 2.2)) : L / 2.2)) / L;
+  const ph1 = seed * 1.7, ph2 = seed * 2.9;
+  // s 자리의 떨린 가운데 점과 그 법선
+  const pt = (s) => {
+    const p = at(s), a = at(s - 0.15), b = at(s + 0.15);
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len, off = 0.12 * Math.sin(k1 * s + ph1) + 0.05 * Math.sin(k2 * s + ph2);
+    return { x: p.x + nx * off, y: p.y + ny * off, nx, ny };
+  };
+  // 가운데: 굵기 W 로 고른 선 (둥근 끝이 가늘어지는 끝과 이어진다)
+  const pts = [];
+  for (let s = T; ; s = Math.min(L - T, s + 0.4)) { pts.push(pt(s)); if (s >= L - T) break; }
+  const body = pts.map((p, i) => `${i ? 'L' : 'M'}${f(p.x)} ${f(p.y)}`).join('') + (closed ? 'Z' : '');
+  // 양 끝: 끝으로 갈수록 가늘어지는 조각 + 끝의 작은 둥근 점 (방향을 모두 같게 해서 겹쳐도 비지 않는다)
+  let tips = '';
+  if (T) for (const [from, to] of [[0, T], [L, L - T]]) {
+    const l = [], r = [];
+    for (let i = 0; i <= 10; i++) {
+      const s = from + ((to - from) * i) / 10, p = pt(s), w = R * width(s);
+      l.push([p.x + p.nx * w, p.y + p.ny * w]); r.push([p.x - p.nx * w, p.y - p.ny * w]);
+    }
+    let poly = [...l, ...r.reverse()];
+    let area = 0;
+    for (let i = 0; i < poly.length; i++) { const [x1, y1] = poly[i], [x2, y2] = poly[(i + 1) % poly.length]; area += x1 * y2 - x2 * y1; }
+    if (area > 0) poly = poly.reverse();
+    const e = pt(from);
+    tips += poly.map(([x, y], i) => `${i ? 'L' : 'M'}${f(x)} ${f(y)}`).join('') + 'Z' + dot(e.x, e.y, R * width(from));
+  }
+  // 칠할 면: 닫힌 획, 또는 양 끝이 가깝고 넓은 면을 감싸는 열린 획 (플라스크·수레처럼 입구가 살짝 열린 것)
+  let fill = closed;
+  if (!fill && Math.hypot(p1.x - p0.x, p1.y - p0.y) < L * 0.4) {
+    let area = 0;
+    for (let i = 0; i < 24; i++) { const a = at((L * i) / 24), b = at((L * (i + 1)) / 24); area += a.x * b.y - b.x * a.y; }
+    area += p1.x * p0.y - p0.x * p1.y;
+    fill = Math.abs(area / 2) > 6;
+  }
+  return { body, tips, fill };
+}
+
+// 도형 속성 wash: 그 도형 면 색 (없으면 color, 'none' 이면 안 칠함) · line: 'none' 이면 선 없이 면만
+export const svg = (node, name, color) => {
+  let body = '', tips = '', fills = '', seed = [...name].reduce((h, c) => h * 31 + c.charCodeAt(0), 7) % 997;
+  const wash = new Map(); // 면 색 → 칠할 곳
+  for (const [tag, attrs] of node) {
+    const wc = attrs.wash ?? color;
+    for (const sp of subpaths(toPath(tag, attrs))) {
+      if (attrs.line === 'none') { if (wc && wc !== 'none') wash.set(wc, (wash.get(wc) ?? '') + sp.d); continue; }
+      const p = pencil(sp, seed++);
+      body += p.body; tips += p.tips;
+      if (p.fill && wc && wc !== 'none') wash.set(wc, (wash.get(wc) ?? '') + sp.d);
+    }
+    if (attrs.fill && attrs.fill !== 'none') fills += `<path d="${toPath(tag, attrs)}"/>`; // 속이 칠해진 점 (팔레트 물감 등)
+  }
+  const ws = [...wash].map(([c, d]) => `<path d="${d}" fill="${c}" opacity="0.85" transform="rotate(35 12 12) translate(0.5 0.6)"/>`).join('');
+  return `<svg class="ico lu" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ws ? `<g filter="url(#lu-wash)" transform="rotate(-35 12 12)">${ws}</g>` : ''}<g filter="url(#lu-pencil)"><path d="${body}" fill="none" stroke="currentColor" stroke-width="${W}" stroke-linecap="round" stroke-linejoin="round"/><path d="${tips}"/>${fills}</g></svg>`;
+};
+
+// lucide 에 없는 그림: 같은 규칙(24×24 · 선 2 · 둥근 끝)으로 직접 그림
+const CUSTOM = {
+  stairs: [['path', { d: 'M3 20h5v-5h5v-5h5V5h3' }]],
+  ladder: [['path', { d: 'M8 3v18' }], ['path', { d: 'M16 3v18' }], ['path', { d: 'M8 7h8' }], ['path', { d: 'M8 12h8' }], ['path', { d: 'M8 17h8' }]],
+  can: [['path', { d: 'M4 10h10v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z' }], ['path', { d: 'M7 10V8a2 2 0 0 1 4 0v2' }], ['path', { d: 'M14 13l5-5' }], ['path', { d: 'M17.5 5.5l3 3' }]],
+  net: [['circle', { cx: '15', cy: '9', r: '6' }], ['path', { d: 'M10.8 13.2L3 21' }], ['path', { d: 'M15 3v12' }], ['path', { d: 'M9 9h12' }]],
+};
+
+const NODES = { ...CUSTOM,
+  menu: Menu, x: X, minus: Minus, plus: Plus, attack: Swords, camera: Video, shake: TreeDeciduous, jump: ChevronsUp,
+  crouch: ChevronsDown, reload: RefreshCw, shoot: Crosshair, back: ArrowLeft, grab: HandHelping, door: DoorOpen,
+  salon: Scissors, clothes: Shirt, hammer: Hammer, hall: Landmark, shop: Store, chair: Armchair, flower: Flower,
+  gather: Flower2, pill: Pill, ranch: PawPrint, orchard: Apple, ribbon: Ribbon, lock: Lock, talk: MessageCircle,
+  bot: Bot, cart: ShoppingCart, flask: FlaskConical, anvil: Anvil, palette: Palette, box: Package, donate: HeartHandshake,
+  home: House, tent: Tent, sparkles: Sparkles, axe: Axe, fish: Fish, bug: Bug, shovel: Shovel, pickaxe: Pickaxe,
+  water: Droplets, balloon: Balloon, coin: Coins, sun: Sun, keyboard: Keyboard,
+};
+// 면 색 (게임 화면 색에 맞춘 파스텔). 없는 것(☰ ✕ ＋ 화살표 등 조작 기호)은 선만
+export const SKY = '#9fd3f5', LEAF = '#a8d98f', MINT = '#a6e3cf', PINK = '#f7b3c2', CORAL = '#f59a8c', PEACH = '#ffc9a0',
+  ORANGE = '#ffbe73', GOLD = '#ffd77a', WOOD = '#e0b07a', LILAC = '#cdbdf2', STONE = '#c9c2b8';
+const COLORS = {
+  can: SKY, net: MINT, camera: SKY, shake: LEAF, reload: LEAF, shoot: CORAL, grab: PEACH, door: WOOD, salon: LILAC,
+  clothes: PINK, hammer: WOOD, hall: GOLD, shop: ORANGE, chair: PEACH, flower: PINK, gather: GOLD, pill: CORAL,
+  ranch: WOOD, orchard: CORAL, ribbon: PINK, lock: GOLD, talk: SKY, bot: SKY, cart: GOLD, flask: MINT, anvil: STONE,
+  palette: GOLD, box: WOOD, donate: PINK, home: ORANGE, tent: LEAF, sparkles: GOLD, axe: WOOD, fish: SKY, bug: LEAF,
+  shovel: WOOD, pickaxe: STONE, water: SKY, balloon: CORAL, coin: GOLD, sun: GOLD,
+};
+export const ICO = Object.fromEntries(Object.entries(NODES).map(([k, n]) => [k, svg(n, k, COLORS[k])]));
+
+export function fillIcons(root = document) {
+  for (const el of root.querySelectorAll('i[data-ico]')) el.outerHTML = ICO[el.dataset.ico];
+}

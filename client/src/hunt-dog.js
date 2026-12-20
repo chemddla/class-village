@@ -3,11 +3,13 @@
 //   0.1초마다(바뀌었을 때만) send('dogSync', [x cm, z cm, 방향 byte, 동작, 체력 %]) 로 친구 화면에 알린다
 // 친구 개: dogSync 로 받은 자리로 부드럽게 따라간다 (고양이 NPC follow 와 같은 꼴)
 // 무는 피해는 main.js 가 계산한다 (bite 콜백: 화살과 같은 길로 몬스터를 맞히고 monHit 으로 알림)
+import { ei } from './emoji-icons.js';
 import * as THREE from 'three';
 import { createDog, COATS, DOG_BITE_AT } from './dog.js';
 import { makeLabel } from './label.js';
 import { curveDrop, blobGeometry } from './materials.js';
 import { JOB2, DOG_NAME, resolveMove, WALK_SPEED, RUN_SPEED, toCm, fromCm, angleToByte, byteToAngle } from '../../shared/world.js';
+import { ICO } from './icons.js';
 
 const D = JOB2.hunt.dog;
 const SCALE = 5.6; // 시안 크기 → 마을 (늑대 6.4 보다 조금 작게: 주민 허리쯤)
@@ -209,8 +211,8 @@ export function askDog({ coat = -1, name = '', first = false } = {}, onDone) {
       <div style="width:46px;height:46px;border-radius:50%;margin:0 auto 4px;background:radial-gradient(circle at 50% 70%, ${c.light} 0 34%, ${c.body} 35%);box-shadow:inset 0 0 0 2px ${c.dark}"></div>
       <div style="font-size:13px;color:#4a3b2a;font-weight:bold">${c.name}</div></button>`;
   box.innerHTML = `<form style="position:relative;background:#fffaf0;border-radius:18px;padding:22px 26px;box-shadow:0 8px 30px rgba(0,0,0,0.25);text-align:center;font-family:inherit;max-width:340px">
-    <button type="button" class="win-x" data-close aria-label="창 닫기" style="position:absolute;top:10px;right:10px;margin:0">✕</button>
-    <div style="font-size:42px">🐕</div>
+    <button type="button" class="win-x" data-close aria-label="창 닫기" style="position:absolute;top:10px;right:10px;margin:0">${ICO.x}</button>
+    <div style="font-size:42px">${ei('🐕')}</div>
     <div style="font-weight:bold;font-size:18px;margin:6px 0 4px;color:#4a3b2a">${first ? '함께 사냥할 사냥개를 골라 주세요' : '사냥개 바꾸기'}</div>
     <div style="font-size:13px;color:#7a6a58;margin-bottom:10px">털색과 이름은 스킬 창(K)에서 언제든 바꿀 수 있어요</div>
     <div class="dog-coats" style="display:flex;gap:8px;justify-content:center;margin-bottom:12px">${COATS.map(swatch).join('')}</div>

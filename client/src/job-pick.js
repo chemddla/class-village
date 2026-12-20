@@ -1,15 +1,17 @@
 // 전직 퀘스트 시작: 직업 가운데 하나를 고르는 창 (직업 무기를 든 내 캐릭터 그림)
 // 1차(openJobPick): 네 직업 · 고르면 작업대에서 그 무기를 만들어 전직 / 2차(openJob2Pick): 내 직업의 갈래들 · 고르면 서버에 job2Pick
 // 고른 직업은 이 기기에 기억한다 (전직은 여전히 작업대에서 무기를 만들 때 서버가 정한다). 전직하기 전에는 다시 고를 수 있다
+import { ei } from './emoji-icons.js';
 import * as THREE from 'three';
 import { Character } from './character.js';
 import { TOOLS, JOBS, JOB2, ANIM } from '../../shared/world.js';
+import { ICO } from './icons.js';
 
 export const JOB_INFO = {
-  warrior: { icon: '🗡️', en: 'Warrior', weapon: '나무 한손검 (한손검)', obj: '나무 한손검을', color: '#ff7a4d', text: '앞에 서서 한손검을 크게 휘둘러요. 방어력이 가장 높아 오래 버텨요.' },
-  archer: { icon: '🏹', en: 'Archer', weapon: '나무 활 (활)', obj: '나무 활을', color: '#6fd36b', text: '멀리서 활을 쏘아 쓰러뜨려요. 화살은 작업대에서 만들어요.' },
-  mage: { icon: '🪄', en: 'Mage', weapon: '나무 지팡이 (지팡이)', obj: '나무 지팡이를', color: '#7aa8ff', text: '지팡이로 마법을 날려요. 몸은 약하지만 속성 공격이 가장 강해요.' },
-  thief: { icon: '🥷', en: 'Thief', weapon: '나무 단검 (단검)', obj: '나무 단검을', color: '#c78bff', text: '단검으로 재빠르게 여러 번 찔러요. 급소를 노려 피해가 들쭉날쭉해요.' },
+  warrior: { icon: ei('🗡'), en: 'Warrior', weapon: '나무 한손검 (한손검)', obj: '나무 한손검을', color: '#ff7a4d', text: '앞에 서서 한손검을 크게 휘둘러요. 방어력이 가장 높아 오래 버텨요.' },
+  archer: { icon: ei('🏹'), en: 'Archer', weapon: '나무 활 (활)', obj: '나무 활을', color: '#6fd36b', text: '멀리서 활을 쏘아 쓰러뜨려요. 화살은 작업대에서 만들어요.' },
+  mage: { icon: ei('🪄'), en: 'Mage', weapon: '나무 지팡이 (지팡이)', obj: '나무 지팡이를', color: '#7aa8ff', text: '지팡이로 마법을 날려요. 몸은 약하지만 속성 공격이 가장 강해요.' },
+  thief: { icon: ei('🥷'), en: 'Thief', weapon: '나무 단검 (단검)', obj: '나무 단검을', color: '#c78bff', text: '단검으로 재빠르게 여러 번 찔러요. 급소를 노려 피해가 들쭉날쭉해요.' },
 };
 const IDS = Object.keys(JOB_INFO);
 const JOB_POSE = { warrior: [ANIM.SLASH1, 0.25], archer: [ANIM.BOW_AIM, 0.6], mage: [ANIM.STAFF_CAST, 0.3], thief: [ANIM.DAGGER1, 0.2] }; // [동작, 몇 초째]
@@ -69,7 +71,7 @@ function openPick({ head, cards, pics, detail, go, onGo }) {
   box.id = 'job-pick';
   box.style.setProperty('--n', cards.length);
   box.innerHTML = `<div class="jp-frame">
-    <button type="button" class="jp-close" aria-label="닫기">✕</button>
+    <button type="button" class="jp-close" aria-label="닫기">${ICO.x}</button>
     <p class="jp-head">${head}</p>
     <div class="jp-cards">${cards.map((c) => `<button type="button" class="jp-card" data-job="${c.id}" style="--jc:${c.color}">
       <span class="jp-emblem">${c.emblem ?? '✦'}</span>

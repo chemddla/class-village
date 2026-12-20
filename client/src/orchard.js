@@ -1,5 +1,6 @@
 // 과수원 관리소 계산대 창: 과수원 과일나무 현황 (과일 · 심은 학생 · 단계 · 남은 열매 · 다음 일까지) · 나무 없애기
 // 심기는 과수원 땅에 삽으로 (한 사람 한 그루) · 과수원 나무는 삽으로 못 파내고 여기서만 없앤다 (server/index.js orchardCut)
+import { ei } from './emoji-icons.js';
 import { PLANT, FRUIT_NAMES, inOrchard } from '../../shared/world.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -19,7 +20,7 @@ export function renderOrchardPanel(el, { trees, me = '', send }) {
     const stage = PLANT.stageName.fruit[q.g] ?? '';
     const fruit = q.g >= 2 ? ` · 열매 ${q.n}/${PLANT.fruits}` : '';
     const next = q.t > Date.now() ? (q.g >= 2 ? ` · 다음 열매까지 ${left(q.t)}` : ` · 다음 단계까지 ${left(q.t)}`) : '';
-    h += `<div class="shop-row"><div class="nm">🌳 ${esc(FRUIT_NAMES[q.f] ?? q.f)}나무 <small>${q.o ? `${esc(q.o)}${q.o === me ? ' (나)' : ''}` : '누가 심었는지 몰라요'}</small></div>`;
+    h += `<div class="shop-row"><div class="nm">${ei('🌳')} ${esc(FRUIT_NAMES[q.f] ?? q.f)}나무 <small>${q.o ? `${esc(q.o)}${q.o === me ? ' (나)' : ''}` : '누가 심었는지 몰라요'}</small></div>`;
     h += `<div class="btns"><button type="button" data-cut="${esc(id)}">없애기</button></div></div>`;
     h += `<p class="inv-help">${stage}${fruit}${next}</p>`;
   }

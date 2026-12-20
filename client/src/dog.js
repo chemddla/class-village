@@ -11,7 +11,7 @@ export const DOG_MOTIONS = {
   run: { label: '뛰기', loop: true },
   sit: { label: '앉기 (꼬리 살랑)', loop: true },
   bite: { label: '물기', dur: 0.6 },
-  down: { label: '쓰러짐 (💤)', loop: true },
+  down: { label: '쓰러짐 (잠듦)', loop: true },
   up: { label: '일어나기', dur: 0.8 },
 };
 export const DOG_BITE_AT = 0.22; // 물기 동작에서 이빨이 닿는 때 (초)

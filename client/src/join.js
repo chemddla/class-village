@@ -1,3 +1,4 @@
+import { ICO } from './icons.js';
 // 입장 화면: 학급 코드 → 내 번호·이름 고르기 → 개인 코드 (클래스 아레나처럼). 한 번 들어오면 이 기기에 기억해 두고 다음부터는 바로 들어간다
 // 테스트 서버에서는 '체험으로 들어가기'(이름만, 저장 안 됨)도 고를 수 있다
 const $id = (id) => document.getElementById(id);
@@ -28,7 +29,7 @@ export function setupJoin({ apiBase, store }) {
     el.btn.classList.toggle('hidden', step === 'class' || step === 'pick');
     el.colorsStep.classList.toggle('hidden', step !== 'guest' && step !== 'saved' && step !== 'key');
     el.guestBtn.classList.toggle('hidden', !guestOk);
-    el.guestBtn.textContent = step === 'guest' ? '← 학급 코드로 들어가기' : '체험으로 들어가기 (이름만 쓰면 돼요 · 기록은 남지 않아요)';
+    el.guestBtn.innerHTML = step === 'guest' ? `${ICO.back} 학급 코드로 들어가기` : '체험으로 들어가기 (이름만 쓰면 돼요 · 기록은 남지 않아요)';
     el.sub.textContent = step === 'guest' ? '마을에서 쓸 이름과 색깔을 골라 주세요' : step === 'saved' ? '다시 왔네요, 반가워요! 바로 들어갈 수 있어요' : '선생님이 알려 준 학급 코드를 넣어 주세요';
     el.error.textContent = '';
     current = step;

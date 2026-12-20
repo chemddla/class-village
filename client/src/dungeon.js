@@ -1,5 +1,6 @@
 // 던전 (화면, 던전 셋이 칸을 함께 씀): 던전 칸의 땅·둘레 숲·가시덤불 문·구역 꾸밈·나가는 포탈, 들판의 들어가는 포탈, 화면 위 구역 안내 (규칙·맵은 shared/dungeon.js)
 // 칸마다 모양이 같아서 들어가 본 칸만 그때 만들고, 지금 있는 칸만 보인다. 들판 포탈에 들어서면 난이도 고르기 창. 몬스터는 main.js 가 만든다 (createPlazaMonsters 공격형)
+import { ei } from './emoji-icons.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { dgGateOf } from '../../shared/world.js';
@@ -8,6 +9,7 @@ import { toon, swayToon, paint, vertexColorToon, addOutline, tiled, instancedCel
 import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, seasonLeaves, FAR_SEG } from './village.js';
 import { buildDecor } from './dungeon-decor.js';
 import { buildPortal } from './portal.js';
+import { ICO } from './icons.js';
 
 // 던전마다 땅빛 (grassA·B 빈터 · forest 숲 바닥 · dirt 길목 흙길 · sun 해 드는 얼룩 · cave 보스방 앞마당 · tint 구역마다 조금씩) · 둘레 나무 잎빛 (autumn: 단풍 든 나무 비율)
 const C = (list) => list.map((c) => new THREE.Color(c));
@@ -264,7 +266,7 @@ function makePicker(onPick, onClose) {
   const el = document.createElement('div');
   el.id = 'dgPick';
   el.className = 'hidden';
-  el.innerHTML = `<button type="button" class="win-x dg-close" aria-label="창 닫기">✕</button><h3></h3><p>난이도를 골라요.<br>구역의 몬스터를 모두 쓰러뜨려야 다음 길이 열려요</p><div class="dg-diffs"></div><button type="button" class="dg-close">그만두기</button>`;
+  el.innerHTML = `<button type="button" class="win-x dg-close" aria-label="창 닫기">${ICO.x}</button><h3></h3><p>난이도를 골라요.<br>구역의 몬스터를 모두 쓰러뜨려야 다음 길이 열려요</p><div class="dg-diffs"></div><button type="button" class="dg-close">그만두기</button>`;
   const list = el.querySelector('.dg-diffs');
   let kind = 0;
   const btns = DG_DIFFS.map((_, d) => {
@@ -303,7 +305,7 @@ export function makeBox(id, html, acts) {
   const el = document.createElement('div');
   el.id = id;
   el.className = 'dg-box hidden';
-  el.innerHTML = acts.close ? `<button type="button" class="win-x" data-act="close" aria-label="창 닫기">✕</button>${html}` : html; // 닫을 수 있는 창은 오른쪽 위 ✕
+  el.innerHTML = acts.close ? `<button type="button" class="win-x" data-act="close" aria-label="창 닫기">${ICO.x}</button>${html}` : html; // 닫을 수 있는 창은 오른쪽 위 ✕
   for (const b of el.querySelectorAll('[data-act]')) b.addEventListener('click', () => acts[b.dataset.act]?.());
   document.body.appendChild(el);
   return el;
@@ -382,7 +384,7 @@ export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
     close: () => menu.classList.add('hidden'),
   });
   // 태블릿에는 ESC 키가 없어서 화면에도 메뉴 단추 (안내 막대 오른쪽)
-  const menuBtn = makeBox('dgMenuBtn', '<button type="button" data-act="open" title="던전 메뉴 (ESC)">☰ 던전</button>', { open: () => api.toggleMenu() });
+  const menuBtn = makeBox('dgMenuBtn', ('<button type="button" data-act="open" title="던전 메뉴 (ESC)">' + ei('☰') + ' 던전</button>'), { open: () => api.toggleMenu() });
   let state = null; // [칸, 열린 문 수, 쓰러뜨린 몬스터 차례 Set, 난이도, 사람 수, 출발했으면 1, 판이 끝나는 시각(내 시계 ms), 던전 번호]
   let hudText = '';
   const zoneLeft = (DN, g, dead) => DN.zoneMobs[g].filter((i) => !dead.has(i)).length;

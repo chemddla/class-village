@@ -12,6 +12,7 @@ import { FISH, BUGS, FOSSILS } from '../../shared/world.js';
 import { WINGS, WING_KEYS, donatedCount, museumStage, MUSEUM_STAGES, toNextStage } from '../../shared/museum.js';
 import { paint, vertexColorToon, addOutline, basic } from './materials.js';
 import { exhibitFish, exhibitBug, exhibitFossil } from './museum-models.js';
+import { fillTextEmoji } from './emoji-icons.js';
 
 const box = (w, h, d, x, y, z, color) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color);
 const cyl = (rBot, h, x, y, z, color, rTop = rBot, seg = 12) => paint(new THREE.CylinderGeometry(rTop, rBot, h, seg).translate(x, y, z), color);
@@ -86,11 +87,15 @@ function plate(title, cells, w, h, { cols = cells.length || 1, bg = '#f6efdf', f
   const cv = document.createElement('canvas');
   cv.width = cw; cv.height = ch;
   const c = cv.getContext('2d');
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  const paint = () => { // 제목 속 이모지는 색연필 그림 (그림이 다 되면 판을 다시 그린다)
   c.fillStyle = bg; c.fillRect(0, 0, cw, ch);
   c.strokeStyle = fg; c.lineWidth = Math.max(2, ch * 0.03); c.strokeRect(c.lineWidth / 2, c.lineWidth / 2, cw - c.lineWidth, ch - c.lineWidth);
   c.textAlign = 'center'; c.textBaseline = 'middle';
   let top = 0;
-  if (title) { c.fillStyle = fg; c.font = `bold ${Math.round(ch * (cells.length ? 0.2 : 0.42))}px sans-serif`; top = cells.length ? ch * 0.24 : ch; c.fillText(title, cw / 2, top / 2 + ch * 0.02); }
+  if (title) { c.fillStyle = fg; c.font = `bold ${Math.round(ch * (cells.length ? 0.2 : 0.42))}px sans-serif`; top = cells.length ? ch * 0.24 : ch; fillTextEmoji(c, title, cw / 2, top / 2 + ch * 0.02, paint); }
   const rows = Math.ceil(cells.length / cols), rh = (ch - top) / Math.max(1, rows), cwid = cw / cols;
   cells.forEach(([name, who], i) => {
     const cx = (i % cols + 0.5) * cwid, cy = top + (Math.floor(i / cols) + 0.5) * rh;
@@ -98,9 +103,9 @@ function plate(title, cells, w, h, { cols = cells.length || 1, bg = '#f6efdf', f
     c.fillStyle = who || raw ? fg : dim; c.font = `bold ${Math.round(big)}px sans-serif`; c.fillText(who || raw ? name : '???', cx, cy - rh * 0.16);
     c.font = `${Math.round(big * 0.72)}px sans-serif`; c.fillText(raw ? who : who ? `기증 ${who}` : '아직 없어요', cx, cy + rh * 0.24);
   });
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  };
+  paint();
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h), basic(0xffffff, { map: tex })); // 이름판도 basic (학급 기부함 간판과 같은 까닭)
 }
 const place = (m, x, y, z, ry = 0) => { m.position.set(x, y, z); m.rotation.y = ry; return m; };

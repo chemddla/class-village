@@ -1,5 +1,6 @@
 // 옷가게 안 (화면): 노란 벽 · 나무 바닥 · 오늘의 옷: 마네킹 5벌 + 벽에 건 5벌 · 커튼 친 피팅룸 · 옷 창 (마네킹 · 피팅룸 · 집 옷장)
 // 자리·막힘은 shared/house.js CLOTHES_* · 옷 목록·진열은 shared/clothes.js
+import { ei } from './emoji-icons.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CLOTHES_ROOM, MANNEQUINS, WALL_SHOWS, FITTING, ACC_SHOP } from '../../shared/house.js';
@@ -9,6 +10,8 @@ import { Character } from './character.js';
 import { makeLabel } from './label.js';
 import { GLASSES, glassesOutline } from './villager/villager.js';
 import { fmtC } from './shop.js';
+import { ICO } from './icons.js';
+import { clothSvg } from './item-icons.js';
 
 const box = (w, h, d, x, y, z, color) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color);
 const cyl = (r, h, x, y, z, color, r2 = r, seg = 12) => paint(new THREE.CylinderGeometry(r2, r, h, seg).translate(x, y, z), color);
@@ -438,8 +441,8 @@ const dot = (c) => {
   const col = c.look.top ?? c.look.bottomColor ?? c.look.shoes ?? c.look.hatColor ?? c.look.tights ?? c.look.plaid?.[0] ?? c.look.hairAccColor ?? c.look.umbrellaColor ?? c.look.lensColor ?? c.look.glassesColor ?? null;
   return col ? `<span class="salon-dot" style="background:${esc(col)}"></span>` : '';
 };
-const ICON = { top: '👕', bottom: '👖', legs: '🧦', shoes: '👟', hat: '🧢', waist: '🧣', glasses: '👓', hairAcc: '🎀', umbrella: '☂️', backpack: '🎒', crown: '👑', tail: '🦖' };
-const row = (c, buttons) => `<div class="cloth-row"><span>${ICON[c.slot]} ${dot(c)} <b>${esc(c.name)}</b> <small>${fmtC(c.price)}</small></span><span class="btns">${buttons}</span></div>`;
+const ICON = { top: ei('👕'), bottom: ei('👖'), legs: ei('🧦'), shoes: ei('👟'), hat: ei('🧢'), waist: ei('🧣'), glasses: ei('👓'), hairAcc: ei('🎀'), umbrella: ei('☂'), backpack: ei('🎒'), crown: ei('👑'), tail: ei('🦖') };
+const row = (c, buttons) => `<div class="cloth-row"><span>${clothSvg(c) ?? `${ICON[c.slot]} ${dot(c)}`} <b>${esc(c.name)}</b> <small>${fmtC(c.price)}</small></span><span class="btns">${buttons}</span></div>`;
 
 // 마네킹 앞 (X): 그 옷 하나 · 사기 (피팅룸에서 입어 볼 수 있다고 알려 줌)
 export function renderMannequin(el, { id, own, money, send }) {
@@ -500,7 +503,7 @@ export function renderAccShop(el, { own, money, trying, send, setTrying }) {
 export function renderWardrobe(el, { own, look, send, orig = {}, tab, setTab, close }) {
   const slots = Object.keys(SLOTS).filter((slot) => orig[slot] || own.some((id) => CLOTH_BY_ID[id]?.slot === slot));
   if (!slots.includes(tab)) tab = slots[0];
-  let h = '<h3>내 옷장 <button type="button" class="cloth-x" data-close aria-label="닫기">✕</button></h3>';
+  let h = `<h3>내 옷장 <button type="button" class="cloth-x" data-close aria-label="닫기">${ICO.x}</button></h3>`;
   if (!slots.length) h += '<p class="inv-help">아직 옷이 없어요.<br>옷가게에서 옷을 사면 여기에 모여요.<br>산 옷은 어디서나 갈아입을 수 있어요</p>';
   else h += '<p class="inv-help">산 옷은 어디서나 갈아입어요.<br>새 옷은 옷가게·소품샵에서 사요</p>'
     + `<div class="shop-tabs look-tabs cloth-tabs">${slots.map((slot) => `<button type="button" data-tab="${slot}" class="${slot === tab ? 'on' : ''}" title="${SLOTS[slot].name}">${ICON[slot]}<br>${SLOTS[slot].name}</button>`).join('')}</div>`;
@@ -522,7 +525,7 @@ export function renderWardrobe(el, { own, look, send, orig = {}, tab, setTab, cl
       const all = CLOTHES.filter((x) => x.group === c.group), on = all.find((x) => x.id === worn);
       h += `<div class="cloth-row cloth-group"><span><b>${esc(c.group)}</b>${on ? ` <small>${esc(on.color[0])} 입는 중</small>` : ''}</span><span class="btns">${all.map((x) => {
         const have = own.includes(x.id);
-        return `<button type="button" class="cloth-color${x.id === worn ? ' on' : ''}" ${have ? `data-wear="${x.id}"` : 'disabled'} title="${have ? `${esc(x.color[0])} 꼬리 입기` : `${esc(x.color[0])}: 아직 얻지 못했어요`}" aria-label="${esc(x.color[0])}${have ? '' : ' (잠김)'}"><i style="background:${esc(x.color[1])}"></i>${have ? '' : '<b>🔒</b>'}</button>`;
+        return `<button type="button" class="cloth-color${x.id === worn ? ' on' : ''}" ${have ? `data-wear="${x.id}"` : 'disabled'} title="${have ? `${esc(x.color[0])} 꼬리 입기` : `${esc(x.color[0])}: 아직 얻지 못했어요`}" aria-label="${esc(x.color[0])}${have ? '' : ' (잠김)'}"><i style="background:${esc(x.color[1])}"></i>${have ? '' : ('<b>' + ei('🔒') + '</b>')}</button>`;
       }).join('')}</span></div>`;
     }
   }

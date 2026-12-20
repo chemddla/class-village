@@ -1,9 +1,11 @@
 // 학급 기부함 (화면): 광장 북동쪽 나무 기부함 + 모인 돈 간판 · 기부함 창 (규칙은 shared/donate.js, 서버는 server/donate.js)
+import { ei } from './emoji-icons.js';
 import * as THREE from 'three';
 import { toon, basic, addOutline } from './materials.js';
 import { SHOP_REACH } from '../../shared/shop.js';
 import { DONATE, DONATE_GOAL, DONATE_STEPS, FEAST, feastOn, donateTop } from '../../shared/donate.js';
 import { fmtC } from './shop.js';
+import { fillTextEmoji } from './emoji-icons.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const paint = (geo, color) => { const m = new THREE.Mesh(geo, toon(color)); addOutline(m, 0.02); return m; };
@@ -41,7 +43,7 @@ export function createDonateBox(scene) {
     x.fillStyle = '#f7ead0'; x.fillRect(0, 0, 256, 128);
     x.fillStyle = '#5a3820'; x.font = 'bold 30px sans-serif'; x.textAlign = 'center';
     const on = feastOn(d);
-    x.fillText(on ? '🎉 마을 잔치 중!' : '💗 학급 기부함', 128, 40);
+    fillTextEmoji(x, on ? '🎉 마을 잔치 중!' : '💗 학급 기부함', 128, 40, () => draw(d));
     const k = Math.min(1, (d?.c ?? 0) / DONATE_GOAL);
     x.fillStyle = '#d9c39a'; x.fillRect(20, 62, 216, 26);
     x.fillStyle = on ? '#f29a4a' : '#e2574c'; x.fillRect(20, 62, 216 * k, 26);
@@ -69,7 +71,7 @@ export function renderDonatePanel(el, { donate: d, money = 0, me = '', send }) {
   const on = feastOn(d);
   let h = `<h3>학급 기부함 <small>내 돈 ${fmtC(money)}</small></h3>`;
   h += `<p class="inv-help">반 친구들이 함께 <b>${fmtC(DONATE_GOAL)}</b>를 모으면<br><b>마을 잔치</b>가 열려요!<br>잔치 동안 <b>${FEAST.min}분</b>, 반 모두 몬스터 경험치가 <b>${FEAST.xp}배</b>예요.</p>`;
-  if (on) h += `<p class="note ok">🎉 지금 마을 잔치 중! 앞으로 ${mins(d.until - Date.now())}분 남았어요</p>`;
+  if (on) h += `<p class="note ok">${ei('🎉')} 지금 마을 잔치 중! 앞으로 ${mins(d.until - Date.now())}분 남았어요</p>`;
   h += `<p class="inv-label">모인 돈 <small>${fmtC(c)} / ${fmtC(DONATE_GOAL)}${on && c >= DONATE_GOAL ? ' · 잔치가 끝나면 바로 다음 잔치' : ''}</small></p>`;
   h += `<div class="donate-bar"><i style="width:${(k * 100).toFixed(1)}%"></i></div>`;
   const steps = DONATE_STEPS.filter((n) => n <= money);

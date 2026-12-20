@@ -11,6 +11,7 @@ import { syncToon, mergeOutlines, mergeMeshes, mergeSkinned, batchRigid, addOutl
 import { FX } from './fx.js';
 import { drawFossil } from './fossil-art.js';
 import { createEnhAura } from './enh-aura.js';
+import { fillTextEmoji } from './emoji-icons.js';
 
 const wrapAngle = (d) => Math.atan2(Math.sin(d), Math.cos(d));
 const RUN_SPEED_REF = 5.6;
@@ -33,14 +34,17 @@ function eatMat(icon) {
     const c = document.createElement('canvas');
     c.width = c.height = 64;
     const g = c.getContext('2d');
-    g.font = '52px serif';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.translate(32, 32);
-    if (icon === '🧪') g.rotate(-Math.PI / 4); // 시험관 그림은 비스듬히 누워 있다: 입구가 위로 오게 세운다
-    g.fillText(icon, 0, 4);
     const map = new THREE.CanvasTexture(c);
     map.colorSpace = THREE.SRGBColorSpace;
+    const paint = () => { // 색연필 그림이 아직이면 그림 글자로 그렸다가, 다 되면 다시 그린다
+      g.clearRect(0, 0, 64, 64);
+      g.font = '46px serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      fillTextEmoji(g, icon, 32, 32, paint);
+      map.needsUpdate = true;
+    };
+    paint();
     EAT_MATS.set(icon, new THREE.SpriteMaterial({ map, depthWrite: false }));
   }
   return EAT_MATS.get(icon);

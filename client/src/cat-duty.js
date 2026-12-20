@@ -1,6 +1,7 @@
 // 건물 담당 고양이에게 말을 걸면 뜨는 고르기 창 (client/src/cat-npcs.js dutyAt): 건물 기능 쓰기 · 건물 키우기(공사 창) · 이야기 나누기
 // 숫자 키 1~3 으로도 고르고, Esc 나 멀어지면 닫힌다. 담당 고양이가 자리에 없으면(볼일 보러 나감) 예전처럼 계산대·작업대에서 X 로 셀프
 import { PLOTS } from '../../shared/world.js';
+import { ICO } from './icons.js';
 
 // 여는 창 종류(main.js openShop) → 버튼 글
 export const OPEN_LABEL = { museum: '생물 기증하기', flower: '꽃씨 사고팔기', shop: '사고팔기', make: '도구 만들기', furn: '집 부품·가구 만들기', pharm: '물약 만들기', forge: '고치기·강화하기', town: '마을 꾸미기 만들기', hall: '집 상담 (텐트 키트·넓히기·이사)', ranch: '몬스터 관리', orchard: '과수원 장부' };
@@ -33,7 +34,7 @@ export function createDutyMenu(on) {
     items.push(['건물 키우기', () => on.build(home)]);
     items.push(['이야기 나누기', () => on.talk(i)]);
     now = { i, x, z, items };
-    el.innerHTML = '<button type="button" class="win-x" aria-label="창 닫기">✕</button>';
+    el.innerHTML = `<button type="button" class="win-x" aria-label="창 닫기">${ICO.x}</button>`;
     el.firstChild.onclick = close;
     const h = document.createElement('h3');
     h.style.margin = '0 0 8px';

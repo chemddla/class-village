@@ -1,8 +1,10 @@
 // 파티 (화면): 메뉴의 파티 창 (생성·탈퇴·해체·추방), P 로 친구 초대, 오른쪽 초대 창 (수락·거절), 작은 지도의 파티원 자리,
 // 오른쪽 가운데 파티원 미니 체력바
 // 규칙은 shared/party.js, 판정은 server/party.js
+import { ei } from './emoji-icons.js';
 import { COLORS, fromCm } from '../../shared/world.js';
 import { PARTY_MAX, PARTY_INVITE_REACH, PARTY_ASK_TIME, PARTY_NEAR, PARTY_XP, PARTY_LOOT, PARTY_SHARE } from '../../shared/party.js';
+import { ICO } from './icons.js';
 
 const hex = (c) => `#${c.toString(16).padStart(6, '0')}`;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -43,7 +45,7 @@ export function createParty({ toast, getRoom, getMe, others, onChange, onList })
     const rest = list.filter((e) => !party || !e[2].some((m) => m[0] === mySid()));
     const listHtml = `<h4 class="party-sub">지금 있는 파티 <small>(${rest.length})</small></h4>${rest.length ? rest.map(([id, leader, ms]) => `<div class="party-row">
         <i style="background:${hex(COLORS[(ms.find((m) => m[0] === leader)?.[2] ?? 0) % COLORS.length])}"></i>
-        <span>👑 ${esc(ms.find((m) => m[0] === leader)?.[1] ?? '?')}의 파티 <small>(${ms.length}/${PARTY_MAX}) ${esc(ms.filter((m) => m[0] !== leader).map((m) => m[1]).join(', '))}</small></span>
+        <span>${ei('👑')} ${esc(ms.find((m) => m[0] === leader)?.[1] ?? '?')}의 파티 <small>(${ms.length}/${PARTY_MAX}) ${esc(ms.filter((m) => m[0] !== leader).map((m) => m[1]).join(', '))}</small></span>
         ${!party && ms.length < PARTY_MAX ? `<button type="button" class="join" data-act="join" data-id="${id}">가입 신청</button>` : ''}
       </div>`).join('') : '<p class="party-note">아직 다른 파티가 없어요.</p>'}`;
     if (!party) {
@@ -59,7 +61,7 @@ export function createParty({ toast, getRoom, getMe, others, onChange, onList })
     const lead = isLeader();
     const rows = party.members.map(([sid, name, color]) => `<div class="party-row">
         <i style="background:${hex(COLORS[color % COLORS.length])}"></i>
-        <span>${party.leader === sid ? '👑 ' : ''}${esc(name)}${sid === mySid() ? ' <small>(나)</small>' : ''}</span>
+        <span>${party.leader === sid ? (ei('👑') + ' ') : ''}${esc(name)}${sid === mySid() ? ' <small>(나)</small>' : ''}</span>
         ${lead && sid !== mySid() ? `<button type="button" data-act="kick" data-sid="${esc(sid)}">내보내기</button>` : ''}
       </div>`).join('');
     panel.innerHTML = `<h3>파티 <small>(${party.members.length}/${PARTY_MAX})</small></h3>
@@ -83,7 +85,7 @@ export function createParty({ toast, getRoom, getMe, others, onChange, onList })
     if (hud.dataset.key !== key) { // 파티원이 바뀌었을 때만 줄을 다시 만든다
       hud.dataset.key = key;
       hud.innerHTML = mates.map(([sid, name, color]) => `<div class="pm" data-sid="${esc(sid)}">
-          <span><i style="background:${hex(COLORS[color % COLORS.length])}"></i>${party.leader === sid ? '👑' : ''}${esc(name)}</span>
+          <span><i style="background:${hex(COLORS[color % COLORS.length])}"></i>${party.leader === sid ? ei('👑') : ''}${esc(name)}</span>
           <div class="bar"><b></b></div></div>`).join('');
     }
     for (const row of hud.children) {
@@ -116,7 +118,7 @@ export function createParty({ toast, getRoom, getMe, others, onChange, onList })
   }
   function showAsk(from, name, req = false) {
     ask = { from, name, req, until: performance.now() + PARTY_ASK_TIME * 1000 };
-    askBox.innerHTML = `<button type="button" class="win-x no" aria-label="다음에요">✕</button><p><b>${esc(name)}</b>님이<br>${req ? '우리 파티에 들어오고 싶대요!' : '같은 파티를 하재요!'}</p>
+    askBox.innerHTML = `<button type="button" class="win-x no" aria-label="다음에요">${ICO.x}</button><p><b>${esc(name)}</b>님이<br>${req ? '우리 파티에 들어오고 싶대요!' : '같은 파티를 하재요!'}</p>
       <div><button type="button" class="yes">좋아요</button><button type="button" class="no">다음에요</button></div>
       <small></small>`;
     askBox.classList.remove('hidden');

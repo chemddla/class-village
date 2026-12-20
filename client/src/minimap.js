@@ -9,6 +9,8 @@ import { ARENA, CAVE, mapCovers, SLOT_MAP, DUEL_SLOT_X, duelSlot } from '../../s
 import { FOREST_MID, FOREST_MAP, FOREST_WALLS, forestEdge, forestPathDist, forestDepth, FOREST_PATH_HALF, inForest, FOREST_BOSSES, onForestPath } from '../../shared/forest.js';
 import { DUNGEONS } from '../../shared/dungeon.js';
 import { SWAMP_MID, SWAMP_MAP, SWAMP_NEST, NEST_WATER, swampEdge, swampPathDist, swampDepth, swampMudAt, inSwampRing, SWAMP_PATH_HALF, SWAMP_RINGS, inSwamp } from '../../shared/swamp.js';
+import { ICO } from './icons.js';
+import { fillTextEmoji } from './emoji-icons.js';
 
 const RANGE = HALF + 12; // 가운데에서 이만큼(m)까지 보여 줌 (섬 바닷가가 약 HALF + 11m)
 const RES = 320; // 배경 그림 크기 (px)
@@ -243,8 +245,8 @@ function drawMark(ctx, x, y, m, px, label) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = `${Math.round(px * 0.82)}px ${EMOJI}`;
-  ctx.fillStyle = '#000';
-  ctx.fillText(m.icon, x, y + px * 0.05);
+  ctx.fillStyle = '#4a3b2a';
+  fillTextEmoji(ctx, m.icon, x, y + px * 0.05);
 }
 function drawName(ctx, x, y, m, px) {
   ctx.font = `800 ${Math.round(px * 0.56)}px sans-serif`;
@@ -352,7 +354,7 @@ export function createMinimap(canvas) {
   const big = document.createElement('div');
   big.id = 'bigmap';
   big.className = 'hidden';
-  big.innerHTML = '<div class="bigmap-card"><div class="bigmap-head"><b></b><span><button type="button" data-zoom="-1" aria-label="멀리">－</button><button type="button" data-zoom="1" aria-label="가까이">＋</button><button type="button" data-close aria-label="닫기">✕</button></span></div><canvas></canvas><p>나 · ● 친구 · ＋－ 가까이·멀리<br>M 키나 바깥을 누르면 닫혀요</p></div>';
+  big.innerHTML = `<div class="bigmap-card"><div class="bigmap-head"><b></b><span><button type="button" data-zoom="-1" aria-label="멀리">${ICO.minus}</button><button type="button" data-zoom="1" aria-label="가까이">${ICO.plus}</button><button type="button" data-close aria-label="닫기">${ICO.x}</button></span></div><canvas></canvas><p>나 · ● 친구 · ＋－ 가까이·멀리<br>M 키나 바깥을 누르면 닫혀요</p></div>`;
   document.body.append(big);
   const bigCanvas = big.querySelector('canvas');
   const bigCtx = bigCanvas.getContext('2d');
@@ -418,11 +420,11 @@ export function createMinimap(canvas) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = '#2f4a34';
       ctx.fillRect(0, 0, W, W);
-      ctx.fillStyle = 'rgba(220, 235, 220, 0.9)';
+      ctx.fillStyle = '#dcebdc';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.font = `${Math.round(W * 0.2)}px sans-serif`;
-      ctx.fillText('🌫️', W / 2, W * 0.4);
+      fillTextEmoji(ctx, '🌫️', W / 2, W * 0.4);
       ctx.font = `bold ${Math.round(W * 0.085)}px sans-serif`;
       ctx.fillText('길을 잃었어요', W / 2, W * 0.64);
       ctx.font = `${Math.round(W * 0.065)}px sans-serif`;

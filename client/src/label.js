@@ -1,5 +1,6 @@
 // 머리 위 이름표 (글자를 그림으로 만들어 띄움)
 import * as THREE from 'three';
+import { fillTextEmoji, emojiTextWidth } from './emoji-icons.js';
 
 const FONT = 'bold 44px "Maplestory","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
 const H = 64;
@@ -24,7 +25,7 @@ export function makeLabel(text, { bg = 'rgba(255,255,255,0.85)', fg = '#4a3b2a',
 
   const draw = () => {
     ctx.font = FONT;
-    const w = Math.ceil(ctx.measureText(text).width) + 40;
+    const w = Math.ceil(emojiTextWidth(ctx, text)) + 40;
     canvas.width = w;
     canvas.height = H;
     ctx.font = FONT;
@@ -40,7 +41,7 @@ export function makeLabel(text, { bg = 'rgba(255,255,255,0.85)', fg = '#4a3b2a',
     ctx.fillStyle = fg;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, w / 2, H / 2 + 2);
+    fillTextEmoji(ctx, text, w / 2, H / 2 + 2, draw);
     sprite.scale.set((size * w) / H * 0.42, size * 0.42, 1);
     // 캔버스 크기가 바뀌면 그림 자료를 새로 만들어야 함
     tex.dispose();
@@ -108,7 +109,7 @@ export function makeBubble(text, { size = 0.75 } = {}) {
     ctx.fillStyle = '#3d2f22';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    lines.forEach((l, i) => ctx.fillText(l, x0 + w / 2, y0 + pad * 0.6 + BUBBLE_LINE * (i + 0.5) + 2));
+    lines.forEach((l, i) => fillTextEmoji(ctx, l, x0 + w / 2, y0 + pad * 0.6 + BUBBLE_LINE * (i + 0.5) + 2, draw));
     const k = ((size * 0.42) / 64) * 0.62; // 이름표보다 글자가 조금 작게 (말풍선은 크고 여러 줄이라 화면을 가리지 않게)
     sprite.scale.set(canvas.width * k, canvas.height * k, 1);
     tex.dispose();

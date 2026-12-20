@@ -1,11 +1,13 @@
 // 놀이터 · 활쏘기 대결 (화면): 대결장 그림 · 방 목록 (놀이터 포탈 창의 '활쏘기 대결') · 대기 창(팀·준비·출발) · 위쪽 점수판
 // 규칙·맵은 shared/duel.js, 판 진행은 server/duel.js. 놀이 고르기 창(#play-panel)은 race.js 와 함께 쓴다
+import { ei } from './emoji-icons.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TERRAIN } from '../../shared/world.js';
 import { ARENA, CAVE, CAVE_ROOFS, COVERS, mapCovers, duelCovers, SLOT_MAP, DUEL_MAPS, duelYaw, DUEL_SLOT_X, DUEL_TEAM_MAX, DUEL_KINDS, DUEL_TDM, duelTeamOk, DUEL_WIN, DUEL_AMMO, DUEL_PRIZE, DUEL_HP, TEAM, duelSlot } from '../../shared/duel.js';
 import { paint, vertexColorToon, addOutline, windToon, basic } from './materials.js';
 import { stoneGeometry, shadeFacets } from './props.js';
+import { ICO } from './icons.js';
 
 // 게임 방식 설명 (방 목록 · 대기 창)
 const KIND_NOTE = {
@@ -732,7 +734,7 @@ export function createDuel({ scene, camera, toast, getRoom, setYaw, onHurt, ammo
     ? TEAM.map((t, i) => `<button type="button" class="join team t${i}" data-act="djoin" data-id="${r.id}" data-team="${i}" ${duelTeamOk(i, r.t) ? '' : 'disabled title="이 팀은 꽉 찼어요"'}>${t.icon} ${r.t[i]}</button>`).join('')
     : `<button type="button" class="join" data-act="djoin" data-id="${r.id}">들어가기</button>`}
       </div>`;
-    panel.innerHTML = `<button type="button" class="win-x" data-act="close" aria-label="창 닫기">✕</button><h3>활쏘기 대결</h3>
+    panel.innerHTML = `<button type="button" class="win-x" data-act="close" aria-label="창 닫기">${ICO.x}</button><h3>활쏘기 대결</h3>
       <p class="party-note">친구 방에 들어가거나 새 방을 만들어요.<br>최대 ${DUEL_TEAM_MAX}:${DUEL_TEAM_MAX} · 모이는 대로 시작!<br>대결 중에도 들어갈 수 있어요.<br><b>방장이 방식을 골라요</b><br>${KIND_NOTE.round}<br>${KIND_NOTE.tdm}</p>
       <div class="party-list race-list">${rooms.length ? rooms.map(row).join('') : '<p class="party-note">아직 방이 없어요. 첫 방을 만들어 봐요!</p>'}</div>
       <button type="button" class="party-main" data-act="dmake">＋ 방 만들기</button>
@@ -761,8 +763,8 @@ export function createDuel({ scene, camera, toast, getRoom, setYaw, onHurt, ammo
       const meReady = !!mine()?.[3];
       const team = (t) => {
         const ms = st.members.filter((x) => x[2] === t);
-        const row = (m) => `<div class="party-row${m[0] === me ? ' me' : ''}"><span>${m[0] === st.host ? '👑 ' : ''}${esc(m[1])}</span>
-            <small>${m[0] === st.host ? '방장' : m[3] ? '✅' : '⏳'}</small></div>`;
+        const row = (m) => `<div class="party-row${m[0] === me ? ' me' : ''}"><span>${m[0] === st.host ? (ei('👑') + ' ') : ''}${esc(m[1])}</span>
+            <small>${m[0] === st.host ? '방장' : m[3] ? ei('✅') : ei('⏳')}</small></div>`;
         return `<div class="duel-team t${t}"><h4>${TEAM[t].icon} ${TEAM[t].name} <small>${ms.length}/${st.max}</small></h4>
           ${ms.map(row).join('') || '<div class="empty">비어 있어요</div>'}</div>`;
       };
@@ -770,7 +772,7 @@ export function createDuel({ scene, camera, toast, getRoom, setYaw, onHurt, ammo
       const cnt = (t) => st.members.filter((m) => m[2] === t).length;
       const canSwap = cnt(other) < st.max && (st.kind !== 'tdm' || cnt(other) < cnt(1 - other)); // 점수 대결: 옮겨서 2명 넘게 벌어지면 안 된다
       const kinds = Object.entries(DUEL_KINDS).map(([k, name]) => `<button type="button" data-act="kind" data-kind="${k}" class="${st.kind === k ? 'on' : ''}" ${host ? '' : 'disabled'}>${name}</button>`).join('');
-      const maps = Object.entries(DUEL_MAPS).map(([k, name]) => `<button type="button" data-act="map" data-map="${k}" class="${(st.map ?? 'field') === k ? 'on' : ''}" ${host ? '' : 'disabled'}>${k === 'cave' ? '🪨' : '🌳'} ${name}</button>`).join('');
+      const maps = Object.entries(DUEL_MAPS).map(([k, name]) => `<button type="button" data-act="map" data-map="${k}" class="${(st.map ?? 'field') === k ? 'on' : ''}" ${host ? '' : 'disabled'}>${k === 'cave' ? ei('🪨') : ei('🌳')} ${name}</button>`).join('');
       html = `<h3>${esc(st.name)}</h3>
         <div class="duel-kind">${kinds}</div>
         <div class="duel-kind">${maps}</div>
@@ -819,7 +821,7 @@ export function createDuel({ scene, camera, toast, getRoom, setYaw, onHurt, ammo
     const myTeam = mine()?.[2];
     // 5:5 면 이름이 너무 길어서: 두 팀은 살아 있는 수만, 우리 팀은 이름과 체력
     const alive = (t) => { const ms = st.members.filter((m) => m[2] === t); return `${TEAM[t].icon} ${ms.filter((m) => m[4] > 0).length}/${ms.length}`; };
-    const hp = (m) => `${esc(m[1])} ${m[4] > 0 ? `❤️${m[4]}` : '💤'}`;
+    const hp = (m) => `${esc(m[1])} ${m[4] > 0 ? `${ei('❤')}${m[4]}` : ei('💤')}`;
     const ours = st.members.filter((m) => m[2] === myTeam).map(hp).join(' · ');
     const hps = `<small>생존 ${alive(0)} : ${alive(1)}${ours ? `<br>우리 팀 ${ours}` : ''}</small>`;
     if (st.ph === 'ready') return `${board}<br><b class="big">${sec || '시작!'}</b>`;

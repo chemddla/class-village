@@ -1,6 +1,7 @@
 // 상점·작업대 (화면): 상점 건물 계산대와 작업장 터의 작업대(둘 다 사람 없이 물건만), 앞에서 X로 여는 창(팔기·사기 / 만들기),
 // 처음 들어온 학생에게 마을 생활을 하나씩 안내하는 튜토리얼과, 그다음 레벨에 따라 장이 열리는 메인 퀘스트
 // 값·상품·만드는 법은 shared/shop.js, 실제 사고팔기·만들기는 서버(server/shop.js)가 정한다
+import { ei } from './emoji-icons.js';
 import * as THREE from 'three';
 import { toon, addOutline } from './materials.js';
 import { brHtml } from './lines.js';
@@ -15,6 +16,7 @@ import { ARMORS, ARMOR_BY_ID, ARMOR_TIERS, ARMOR_SLOTS, armorText } from '../../
 import { LOANS, STAGE_NAMES, HOUSE_NEED_LV, houseItem } from '../../shared/house.js';
 import { ENH_MAX, ENH_DROP, enhCap, enhKind, enhCost, enhName, enhStep, enhOdds, cannotEnhance } from '../../shared/forge.js';
 import { WINGS, WING_KEYS, donatedCount, museumTotal, museumStage, toNextStage, MUSEUM_STAGES } from '../../shared/museum.js';
+import { ICO } from './icons.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const fmtC = (n) => `${Number(n || 0).toLocaleString('ko-KR')} ${MONEY}`;
@@ -89,7 +91,7 @@ export function renderMuseumPanel(el, { bag, museum, lv = 0, send }) {
   const all = WING_KEYS.reduce((a, k) => a + donatedCount(museum, k), 0);
   let h = `<h3>박물관 Lv${lv} <small>기증 <b>${all} / ${museumTotal}</b></small></h3>`;
   const stg = museumStage(museum), next = toNextStage(museum);
-  h += `<p class="inv-help">🏛️ <b>${MUSEUM_STAGES[stg].name}</b> · ${next ? `${next}개 더 기증하면 박물관이 커져요` : '모든 생물이 모였어요!'}</p>`;
+  h += `<p class="inv-help">${ei('🏛')} <b>${MUSEUM_STAGES[stg].name}</b> · ${next ? `${next}개 더 기증하면 박물관이 커져요` : '모든 생물이 모였어요!'}</p>`;
   if (lv < 1) h += '<p class="inv-help">박물관이 Lv1이 되면 기증할 수 있어요.</p>';
   for (const k of WING_KEYS) {
     const W = WINGS[k];
@@ -189,7 +191,7 @@ export function renderMakePanel(el, { bag, own, lv, job, pick = '', j2 = '', jq 
     const why = cannotMake(r, { bag, own, lv, job, smith, shop, money, bl, up, j2, jq, js, armors }) || (r.item === 'bolts' && bolts + r.n > BOLTS.max ? `볼트통이 꽉 찼어요 (${bolts}/${BOLTS.max}). 볼트를 쓰고 다시 만들어요` : '') || (r.item === 'arrows' && arrows + r.n > ARROW.max ? `화살통이 꽉 찼어요 (${arrows}/${ARROW.max}). 화살을 쓰고 다시 만들어요` : '');
     // 아직 열리지 않은 것 (작업장 레벨이나 내 레벨이 모자람): 이름과 잠금 표시만 보이고 설명·재료·값은 숨긴다
     const locked = !owned && ((r.lv ?? 0) > smith || (r.minLv && lv < r.minLv) || (r.up && lv < (STONE_UP[r.up]?.lv ?? 0)) || (r.job && lv < JOB_LEVEL) || (r.j2 && !j2 && !job2MakeStep(r, jq, js)));
-    if (locked) { h += `<div class="shop-row owned"><div class="nm">🔒 ${esc(r.name)}</div>${why ? `<p class="note">${esc(why)}</p>` : ''}</div>`; continue; }
+    if (locked) { h += `<div class="shop-row owned"><div class="nm">${ei('🔒')} ${esc(r.name)}</div>${why ? `<p class="note">${esc(why)}</p>` : ''}</div>`; continue; }
     h += `<div class="shop-row${owned ? ' owned' : ''}"><div class="nm">${esc(r.name)}</div>${costChips(r.cost, price, bag)}`
       + `<p class="note">${brHtml(esc(r.note), 30)}</p>`
       + (owned ? '<p class="note ok">✔ 가지고 있어요</p>'
@@ -246,7 +248,7 @@ export function renderPharmPanel(el, { bag, lv = 0, shop = 0, money = 0, send })
     if (r.lv > lv + 1) continue; // 다음 레벨 것까지만 (잠금으로) 보여 준다
     const have = bag.get(r.id) ?? 0;
     const why = cannotMake(r, { bag, own: [], lv: 0, smith: lv, shop, money });
-    if (r.lv > lv) { h += `<div class="shop-row owned"><div class="nm">🔒 ${esc(r.name)}</div><p class="note">${esc(why)}</p></div>`; continue; }
+    if (r.lv > lv) { h += `<div class="shop-row owned"><div class="nm">${ei('🔒')} ${esc(r.name)}</div><p class="note">${esc(why)}</p></div>`; continue; }
     const price = makePrice(r, shop);
     h += `<div class="shop-row"><div class="nm"><span style="color:${r.color}">●</span> ${esc(r.name)}${have ? ` <small>가방 ${have}</small>` : ''}</div>${costChips(r.cost, price, bag)}`
       + `<p class="note">${brHtml(esc(r.note), 30)}</p>`
@@ -576,7 +578,7 @@ export function createTutorial(el, { onSkip, onAck, guide = () => false, onGuide
       const root = document.documentElement.style;
       if (!card) { root.setProperty('--tut-h', '0px'); return; }
       // 아래 단추 줄: 길 안내 · (알았어요 | 나중에 할래요 ›) · 오른쪽 끝에 안내 숨기기. '나중에'는 미루는 것이라 눈에 덜 띄는 색
-      el.innerHTML = `<button type="button" class="win-x tut-skip" aria-label="안내 숨기기">✕</button>${card.top}<h4>${card.head}</h4><p>${brHtml(card.text, 26)}</p><div class="tut-btns">`
+      el.innerHTML = `<button type="button" class="win-x tut-skip" aria-label="안내 숨기기">${ICO.x}</button>${card.top}<h4>${card.head}</h4><p>${brHtml(card.text, 26)}</p><div class="tut-btns">`
         + (card.noGuide ? '' : `<button type="button" class="tut-guide${guide() ? ' on' : ''}">${guideText()}</button>`)
         + (card.ack ? `<button type="button" class="tut-ack${card.ack.ackText ? ' later' : ''}">${card.ack.ackText ? `${card.ack.ackText} ›` : '알았어요'}</button>` : '')
         + '<button type="button" class="tut-skip">안내 숨기기</button></div>';

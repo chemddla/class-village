@@ -1,5 +1,6 @@
 // 놀이터 (화면): 광장의 놀이터 포탈 · 놀이 고르기 창 · 경주방 목록 · 대기실 창(준비·출발) · 경주장 그림 · 장애물에 맞기 · 위쪽 안내판
 // 규칙·맵은 shared/race.js, 판 진행은 server/race.js
+import { ei } from './emoji-icons.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PLAYER_RADIUS, PORTAL, resolveMove } from '../../shared/world.js';
@@ -15,6 +16,7 @@ import { makeLabel } from './label.js';
 import { buildPortal } from './portal.js';
 import { FX } from './fx.js';
 import { makeBox } from './dungeon.js';
+import { ICO } from './icons.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const HAMMER_ARM = 6; // 망치 자루 길이 (m)
@@ -624,7 +626,7 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
     leave: () => { menu.classList.add('hidden'); send('raceLeave'); },
     close: () => menu.classList.add('hidden'),
   });
-  const menuBtn = makeBox('raceMenuBtn', '<button type="button" data-act="open" title="메뉴 (ESC)">☰ 메뉴</button>', { open: () => menu.classList.toggle('hidden') });
+  const menuBtn = makeBox('raceMenuBtn', ('<button type="button" data-act="open" title="메뉴 (ESC)">' + ei('☰') + ' 메뉴</button>'), { open: () => menu.classList.toggle('hidden') });
   const mySid = () => getRoom()?.sessionId;
   const clock = () => (Date.now() + offset) / 1000;
   const ph = () => st?.ph ?? 'none';
@@ -635,7 +637,7 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
   function openMenu() {
     listOpen = false;
     panel.dataset.view = ''; // 활쏘기 대결 방 목록(duel.js)도 닫힌 것으로
-    panel.innerHTML = `<button type="button" class="win-x" data-act="close" aria-label="창 닫기">✕</button><h3>놀이터</h3>
+    panel.innerHTML = `<button type="button" class="win-x" data-act="close" aria-label="창 닫기">${ICO.x}</button><h3>놀이터</h3>
       <p class="party-note">무엇을 하고 놀까요?</p>
       ${PLAYS.map((o) => `<button type="button" class="party-main" data-act="play" data-id="${o.id}">${esc(o.name)}</button>
         <p class="party-note">${esc(o.about).replace(/([.!]) /g, '$1<br>')}</p>`).join('')}
@@ -648,7 +650,7 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
         <span>${esc(r.name)} <small>${r.n}/${r.max}명</small></span>
         ${r.ph !== 'lobby' ? '<small>경주 중</small>' : r.n >= r.max ? '<small>꽉 찼어요</small>' : `<button type="button" class="join" data-act="join" data-id="${r.id}">들어가기</button>`}
       </div>`;
-    panel.innerHTML = `<button type="button" class="win-x" data-act="close" aria-label="창 닫기">✕</button><h3>장애물 달리기</h3>
+    panel.innerHTML = `<button type="button" class="win-x" data-act="close" aria-label="창 닫기">${ICO.x}</button><h3>장애물 달리기</h3>
       <p class="party-note">친구 방에 들어가거나, 새 방을 만들어요.<br>방장은 친구들이 모두 준비하면 출발할 수 있어요.</p>
       <div class="party-list race-list">${rooms.length ? rooms.map(row).join('') : '<p class="party-note">아직 방이 없어요. 첫 방을 만들어 봐요!</p>'}</div>
       <button type="button" class="party-main" data-act="make">＋ 방 만들기 (내가 방장)</button>
@@ -675,7 +677,7 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
       const waiting = st.members.filter(([sid, , ready]) => sid !== st.host && !ready).length;
       const meReady = st.members.some(([sid, , ready]) => sid === me && ready);
       const rows = st.members.map(([sid, name, ready]) => `<div class="party-row">
-          <span>${sid === st.host ? '👑 ' : ''}${esc(name)}${sid === me ? ' <small>(나)</small>' : ''}</span>
+          <span>${sid === st.host ? (ei('👑') + ' ') : ''}${esc(name)}${sid === me ? ' <small>(나)</small>' : ''}</span>
           <small>${sid === st.host ? '방장' : ready ? '준비 완료' : '준비 중'}</small>
         </div>`).join('');
       html = `<h3>${esc(st.name)} <small>(${st.members.length}명)</small></h3>
@@ -712,7 +714,7 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
       if (k >= 0) return `<b>${k + 1}등</b>으로 들어왔어요! +${st.done[k][2]}코인<br><small>다른 친구들을 기다려요 · ${mmss}</small>`;
       return racer() ? `남은 시간 <b>${mmss}</b><br><small>결승선까지 달려요!</small>` : `친구들이 달리는 중이에요<br><small>${mmss}</small>`;
     }
-    const rows = st.done.map(([, name, coin], i) => `${['🥇', '🥈', '🥉'][i] ?? `${i + 1}.`} ${esc(name)} <small>+${coin}코인</small>`).join('<br>');
+    const rows = st.done.map(([, name, coin], i) => `${[ei('🥇'), ei('🥈'), ei('🥉')][i] ?? `${i + 1}.`} ${esc(name)} <small>+${coin}코인</small>`).join('<br>');
     return `경주 끝!<br>${rows || '<small>아무도 들어오지 못했어요</small>'}`;
   }
 
