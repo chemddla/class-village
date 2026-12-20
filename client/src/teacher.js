@@ -16,6 +16,7 @@ const FIREBASE_CONFIG = {
 };
 const FIREBASE_SDK = 'https://www.gstatic.com/firebasejs/10.12.2';
 
+import { askBox } from './ask.js';
 import { ALWAYS_OPEN, BUILDINGS, stepNames, MATS, siteStep, buildLevel, MAX_LEVEL } from '../../shared/ages.js';
 
 const $ = (id) => document.getElementById(id);
@@ -197,10 +198,10 @@ function render() {
       await act('edit', { id: s.id, no, name });
     });
     btn('새 코드', async () => {
-      if (confirm(`${s.no}번 ${s.name} 학생의 개인 코드를 새로 만들까요? 예전 코드로는 못 들어와요.`)) await act('reset', { id: s.id });
+      if (await askBox(`${s.no}번 ${s.name} 학생의 개인 코드를 새로 만들까요?\n예전 코드로는 못 들어와요.`, { title: '새 코드', yes: '새로 만들기', no: '그만두기' })) await act('reset', { id: s.id });
     });
     btn('빼기', async () => {
-      if (confirm(`${s.no}번 ${s.name} 학생을 명단에서 뺄까요? 이 학생의 가방·레벨 저장도 함께 지워지고 되돌릴 수 없어요.`)) await act('remove', { id: s.id });
+      if (await askBox(`${s.no}번 ${s.name} 학생을 명단에서 뺄까요?\n이 학생의 가방·레벨 저장도 함께 지워지고 되돌릴 수 없어요.`, { title: '명단에서 빼기', yes: '빼기', no: '그만두기', danger: true })) await act('remove', { id: s.id });
     }, true);
     return tr;
   }));

@@ -2,6 +2,7 @@
 // 처음 들어온 학생에게 마을 생활을 하나씩 안내하는 튜토리얼과, 그다음 레벨에 따라 장이 열리는 메인 퀘스트
 // 값·상품·만드는 법은 shared/shop.js, 실제 사고팔기·만들기는 서버(server/shop.js)가 정한다
 import { ei } from './emoji-icons.js';
+import { askBox } from './ask.js';
 import * as THREE from 'three';
 import { toon, addOutline } from './materials.js';
 import { brHtml } from './lines.js';
@@ -143,7 +144,7 @@ export function renderShopPanel(el, { tab, bag, money, own, up = [], en = {}, sh
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-tab]')) b.onclick = () => setTab(b.dataset.tab);
   for (const b of el.querySelectorAll('button[data-sell]')) b.onclick = () => send('sell', [b.dataset.sell, Number(b.dataset.n)]);
-  for (const b of el.querySelectorAll('button[data-selltool]')) b.onclick = () => { if (confirm(`${b.dataset.nm}을(를) ${fmtC(Number(b.dataset.pr))}에 팔까요?`)) send('sellTool', b.dataset.selltool); };
+  for (const b of el.querySelectorAll('button[data-selltool]')) b.onclick = () => askBox(`${b.dataset.nm}을(를) ${fmtC(Number(b.dataset.pr))}에 팔까요?`, { title: '도구 팔기', yes: '팔기', no: '그만두기' }).then((ok) => ok && send('sellTool', b.dataset.selltool));
   for (const b of el.querySelectorAll('button[data-buy]')) b.onclick = () => send('buy', [b.dataset.buy, Number(b.dataset.n)]);
   const allBtn = el.querySelector('button[data-sellall]');
   if (allBtn) allBtn.onclick = () => {
@@ -336,7 +337,7 @@ export const TUT = [
     done: (c) => c.money > 0 || c.shopLv < 1 }, // 상점이 아직 Lv1 이 아니면 넘어가고, 지은 뒤에 팔면 된다
   { icon: '📦', title: '마을 창고 쓰기', go: (c) => (c.storeLv >= 1 ? 'store' : 'townBench'),
     text: '<b>광장 북서쪽</b>의 <b>마을 창고</b> 앞에서 <b>X</b>를 눌러 물건을 넣고 꺼내요.<br>반 모두가 함께 써요!<br>'
-      + '창고가 없으면 <b>마을회관 안 꾸미기 창구</b>에서 열 수 있어요.',
+      + '창고가 없으면 <b>마을회관 창구</b>의 <b>마을 꾸미기</b> 탭에서 열 수 있어요.',
     done: (c) => c.flags.store || c.hallLv < 1, ack: 'storeAck', ackText: '나중에 할래요', ackIf: (c) => c.storeLv < 1 }, // 창고는 한 학생이 재료를 내야 열려서, 아무도 안 열었으면 넘길 수 있게 // 마을회관이 아직 Lv1 이 아니면 (창고를 열 수 없으면) 넘어간다
   { icon: '📜', title: '퀘스트 창 열어 보기', go: null,
     text: '<b>J</b> 키를 누르면 <b>퀘스트 창</b>이 열려요.<br>'
@@ -392,7 +393,7 @@ export const MAIN = [
       '작업대에서 <b>나무 낚싯대</b>(Lv 4부터)를 만들어요. 재료 <b>볼펜 용수철</b>은 들판 몬스터에게서 나와요.<br>강이나 연못 가에서 <b>G</b>로 낚싯줄을 던지고, 찌가 쑥 들어가면 다시 <b>G</b>로 낚아채요.<br>낚은 물고기는 <b>B</b> 도감에 쌓여요.',
       (c) => dexHas(c, FISH_IDS)),
     { icon: '⛺', title: '텐트 키트 받기', go: 'homeDesk',
-      text: '<b>마을회관</b>에 들어가 안쪽 <b>창구 1</b>에서 담당 고양이 <b>먼치킨</b>에게 <b>G</b>로 말을 걸어요. 먼치킨이 자리에 없으면 창구 앞에서 <b>X</b>를 눌러요.<br><b>텐트 키트</b>를 공짜로 받을 수 있어요.',
+      text: '<b>마을회관</b>에 들어가 안쪽 <b>창구</b> 앞에서 <b>X</b>를 누르고 <b>집 창구</b> 탭을 골라요. 담당 고양이 <b>먼치킨</b>에게 <b>G</b>로 말을 걸어도 돼요.<br><b>텐트 키트</b>를 공짜로 받을 수 있어요.',
       done: (c) => c.hasDoor || c.hasKit, blocked: needHall },
     { icon: '🏕️', title: '텐트 치기', go: 'cabin',
       text: '키트를 들고 <b>주택 마을</b>(광장 서쪽 길가의 집 구역)으로 가요. <b>구역 하나에 텐트 하나</b>, 친구 집이 없는 빈 구역에 쳐요.<br>'
@@ -421,7 +422,7 @@ export const MAIN = [
     // 넓히기는 돈 없이 된다 (대출금이 빚이 됨). 집을 접고 키트를 든 이사 중이면 넓힐 수 없다
     // 2026-12-19: 일반 집은 Lv 10 부터 (HOUSE_NEED_LV) 라 2장에서 이 장(Lv10) 맨 앞으로 옮겼다 (shared/world.js 판 7)
     { icon: '🏡', title: '일반 집으로 넓히기', go: 'homeDesk',
-      text: `<b>Lv ${HOUSE_NEED_LV[1]}</b>이 되어 이제 텐트를 넓힐 수 있어요! <b>마을회관 창구 1</b>의 먼치킨에게 가서 <b>일반 집으로 넓히기</b>를 눌러요.<br>돈이 없어도 넓힐 수 있어요. 대신 <b>대출금 ${LOANS[1].toLocaleString()} C</b>가 빚이 돼요.<br>`
+      text: `<b>Lv ${HOUSE_NEED_LV[1]}</b>이 되어 이제 텐트를 넓힐 수 있어요! <b>마을회관 창구</b>의 <b>집 창구</b> 탭에서 <b>일반 집으로 넓히기</b>를 눌러요.<br>돈이 없어도 넓힐 수 있어요. 대신 <b>대출금 ${LOANS[1].toLocaleString()} C</b>가 빚이 돼요.<br>`
         + '빚은 같은 창구에서 조금씩 갚아요. <b>다 갚아야</b> 다음 단계로 또 넓힐 수 있어요. 위 단계일수록 대출금도 필요한 레벨도 높아져요.',
       done: (c) => c.houseLv >= 1, blocked: (c) => needHall(c) || (c.hasDoor ? '' : '먼저 텐트를 쳐야 넓힐 수 있어요.') },
     { icon: '🪨', title: '돌 생활 도구 만들기', go: 'workbench',
@@ -443,7 +444,7 @@ export const MAIN = [
     bagStep(6, '🧸', '<b>애기곰의 털</b>은 들판 던전의 애기곰을 쓰러뜨려 얻어요.'),
     // 돈을 모으는 데 시간이 걸리니 '나중에 할래요'로 넘길 수 있다
     { icon: '💰', title: '빚 갚고 집 넓히기', go: 'homeDesk',
-      text: `사냥·일일 퀘스트로 모은 돈으로 <b>마을회관 창구 1</b>에서 일반 집 대출금 <b>${LOANS[1].toLocaleString()} C</b>를 다 갚아요. (아직 텐트면 먼저 일반 집으로 넓혀요)<br>`
+      text: `사냥·일일 퀘스트로 모은 돈으로 <b>마을회관 창구</b>에서 일반 집 대출금 <b>${LOANS[1].toLocaleString()} C</b>를 다 갚아요. (아직 텐트면 먼저 일반 집으로 넓혀요)<br>`
         + `빚을 다 갚고 <b>Lv ${HOUSE_NEED_LV[2]}</b>이면 <b>${STAGE_NAMES[2]}</b>로 넓혀요 (대출금 ${LOANS[2].toLocaleString()} C). 집 안이 넓어져 가구를 더 놓을 수 있어요!<br>`
         + `계속 갚고 넓히면 <b>${STAGE_NAMES[6]}</b>(Lv ${HOUSE_NEED_LV[6]}, 계단으로 2층) · 옆방 · 안방이 있는 <b>${STAGE_NAMES[10]}</b>(Lv ${HOUSE_NEED_LV[10]})까지 갈 수 있어요.`,
       done: (c) => c.houseLv >= 2, blocked: (c) => (c.hasDoor ? '' : '먼저 텐트를 쳐야 넓힐 수 있어요.'),

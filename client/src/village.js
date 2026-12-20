@@ -1288,7 +1288,7 @@ function buildPlots(group, labels, plotLabels, plotSigns) {
     plotLabels[p.id] = label; // 다 지으면 '○○ 터' → 건물 이름으로 바꾼다 (main.js)
     group.add(label);
   }
-  // 집 구역: 북서 모서리에 '⛺ N번 집 구역' 표지만 (말뚝은 없앰 2026-12-18 · 구역은 지도의 주황 칸) (마을회관 창구 1 텐트 키트로 구역 하나에 텐트 하나)
+  // 집 구역: 북서 모서리에 '⛺ N번 집 구역' 표지만 (말뚝은 없앰 2026-12-18 · 구역은 지도의 주황 칸) (마을회관 창구 텐트 키트로 구역 하나에 텐트 하나)
   for (const l of HOUSE_ZONES) {
     const label = makeLabel(`⛺ ${l.id}번 집 구역`, { bg: 'rgba(255,250,240,0.85)', size: 0.55 });
     label.userData.base = new THREE.Vector3(l.x - l.w / 2 + 0.15, 0.7, l.z - l.d / 2 + 0.15); // 북서 모서리 (가운데는 집이 덮는다)

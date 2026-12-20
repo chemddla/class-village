@@ -406,9 +406,12 @@ export const HALL_LOT = 96;
 export const HALL_ROOM = { x: -30, z: -310, w: 11, d: 8 };
 export const HALL_COUNTER = { x: -30, z: -312, w: 7, d: 0.7 }; // 창구 (앞 높은 판)
 export const HALL_DESKS = [[-32.3, -313.1], [-30, -313.1], [-27.7, -313.1]]; // 창구 셋 뒤 (창구 1 · 2 · 3)
-// 창구 1 = 집 창구 (뒤에 마을회관 담당 고양이 먼치킨이 앉는다 · shared/cats.js · 자리를 비우면 창구 앞에서 X 로 무인): 텐트 키트 받기 · 집 넓히기(대출) · 빚 갚기 · 이사. 꾸미기 창구는 가운데
+// 예전엔 창구 1 = 집 창구, 가운데 = 꾸미기 창구였다. 2026-12-20 창구 하나로 합침 (hallDeskNear · 탭 [마을 꾸미기 | 건물 업그레이드 | 집 창구]). (뒤에 마을회관 담당 고양이 먼치킨이 앉는다 · shared/cats.js · 자리를 비우면 창구 앞에서 X 로 무인): 텐트 키트 받기 · 집 넓히기(대출) · 빚 갚기 · 이사. 꾸미기 창구는 가운데
 export const HOME_DESK = [HALL_DESKS[0][0], HALL_COUNTER.z + HALL_COUNTER.d / 2 + 0.5]; // 창구 1 앞 (손님이 서는 곳 · 뒤에 먼치킨이 앉는다)
 export const homeDeskNear = (x, z, reach = 1.1) => roomAt(x, z) === HALL_LOT && Math.hypot(x - HOME_DESK[0], z - HOME_DESK[1]) < reach;
+// 마을회관 창구는 하나로 합쳤다 (2026-12-20): 긴 창구 판 어디 앞에서든 한 창 [마을 꾸미기 | 건물 업그레이드 | 집 창구]. 창구 판 가장자리에서 reach m 안
+export const hallDeskDist = (x, z) => Math.hypot(Math.max(0, Math.abs(x - HALL_COUNTER.x) - HALL_COUNTER.w / 2), Math.max(0, Math.abs(z - HALL_COUNTER.z) - HALL_COUNTER.d / 2));
+export const hallDeskNear = (x, z, reach = 1.2) => roomAt(x, z) === HALL_LOT && hallDeskDist(x, z) <= reach;
 export const HALL_SOLIDS = [
   [HALL_COUNTER.x, HALL_COUNTER.z, HALL_COUNTER.w + 0.1, HALL_COUNTER.d + 0.1], // 창구
   [-30, -313.2, 11, 1.6], // 창구 뒤 (벽 끝까지 막아 돌아 들어갈 수 없다 · 정수기·뒤 화분도 여기)
@@ -850,15 +853,15 @@ export const hasDoor = (h) => h.parts.some(([id]) => kindOf(id) === 'door');
 // lv: 그 단계에 쓰는 것이 열리는 가구 공방 레벨 (안내용)
 const furnBase = (f) => f[0].split('_')[0];
 export const HOME_QUESTS = [
-  { icon: '🏠', title: '일반 집으로 넓히기', lv: 1, text: 'Lv 10이 되면 마을회관 창구 1에서 텐트를 일반 집으로 넓혀요', done: (h) => h.lv >= 1 },
+  { icon: '🏠', title: '일반 집으로 넓히기', lv: 1, text: 'Lv 10이 되면 마을회관 창구에서 텐트를 일반 집으로 넓혀요', done: (h) => h.lv >= 1 },
   { icon: '🪑', title: '가구 3개 놓기', lv: 1, text: '집 안에서 F → 꾸미기 창에서 가구를 놓아요', done: (h) => h.furn.length >= 3 },
   { icon: '🗄️', title: '책상과 의자', lv: 2, text: '책상과 의자를 함께 놓아요', done: (h) => ['desk', 'chair'].every((b) => h.furn.some((f) => furnBase(f) === b)) },
   { icon: '🛏️', title: '침대 놓기', lv: 3, text: '침대를 놓아 잠자리를 만들어요', done: (h) => h.furn.some((f) => furnBase(f) === 'bed') },
   { icon: '🦴', title: '수집 가구 채우기', lv: 3, text: '화석 진열대·곤충 표본·어항에 모은 것을 넣어요', done: (h) => h.furn.some((f) => f[4] != null) },
-  { icon: '🏡', title: '집 Lv3 까지 넓히기', lv: 1, text: '빚을 갚고 마을회관 창구 1에서 집을 Lv3 까지 넓혀요', done: (h) => h.lv >= 3 },
+  { icon: '🏡', title: '집 Lv3 까지 넓히기', lv: 1, text: '빚을 갚고 마을회관 창구에서 집을 Lv3 까지 넓혀요', done: (h) => h.lv >= 3 },
   { icon: '✨', title: '가구 10개로 꾸미기', lv: 2, text: '방 안에 가구를 10개 놓아요', done: (h) => h.furn.length >= 10 },
   // 2026-12-19 더함 (받은 비트는 차례대로라 뒤에만 붙인다): 빚 갚기 · 2층집 · 큰 저택
-  { icon: '💰', title: '대출금 다 갚기', lv: 1, text: '마을회관 창구 1에서 집 빚을 모두 갚아요', done: (h) => h.lv >= 1 && !h.debt },
+  { icon: '💰', title: '대출금 다 갚기', lv: 1, text: '마을회관 창구에서 집 빚을 모두 갚아요', done: (h) => h.lv >= 1 && !h.debt },
   { icon: '🪜', title: '2층집으로 넓히기', lv: 1, text: '집을 2층집까지 넓히고 계단을 걸어 올라 2층에 가 봐요', done: (h) => h.lv >= UP_LV },
   { icon: '🛋️', title: '2층 꾸미기', lv: 1, text: '2층에도 가구를 3개 놓아요', done: (h) => (h.furn2?.length ?? 0) >= 3 },
   { icon: '🏰', title: '큰 저택까지 넓히기', lv: 1, text: '옆방·안방이 있는 큰 저택(가장 넓은 집)까지 넓혀요', done: (h) => h.lv >= HOUSE_LV_MAX },

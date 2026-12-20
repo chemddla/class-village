@@ -1,4 +1,4 @@
-// 마을 꾸미기 (화면): 꾸밈 모양 그리기 · 마을회관 안 꾸미기 창구 창 (규칙은 shared/decor.js, 서버는 server/decor.js)
+// 마을 꾸미기 (화면): 꾸밈 모양 그리기 · 마을회관 창구의 마을 꾸미기 탭 (규칙은 shared/decor.js, 서버는 server/decor.js)
 // 꾸밈 모양은 앞(+z)을 보는 자기 기준으로 한 번 빚어 두고, 자리마다 옮기고 돌려 쓴다
 import * as THREE from 'three';
 import { storeUpRow } from './village-store.js';
@@ -472,7 +472,7 @@ export function createDecorView(parent) {
 let decorTab = 'rest'; // 고른 탭 (창을 닫았다 열어도 그대로)
 export function renderDecorPanel(el, { v, hall = 0, shop = 0, bag, money = 0, send }) {
   const decor = v?.decor ?? {};
-  let h = `<h3>꾸미기 창구 <small>마을회관 Lv${hall} · 가진 돈 <b class="shop-money">${fmtC(money)}</b></small></h3>`;
+  let h = `<h3>마을 꾸미기 <small>마을회관 Lv${hall} · 가진 돈 <b class="shop-money">${fmtC(money)}</b></small></h3>`;
   h += storeUpRow(v?.store, { bag, hall, shop, money }); // 마을 창고 개설·레벨 올리기 (client/src/village-store.js)
   h += '<p class="inv-help">꾸밈을 만들면 마을의 정해진 자리에 <b>바로 생겨요</b>.<br>마을회관 레벨이 오르면 꾸밈이 늘어요.</p>';
   const tab = DECOR_TABS.find((t) => t.id === decorTab) ?? DECOR_TABS[0];
