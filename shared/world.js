@@ -1269,11 +1269,11 @@ export const PLOTS = [
   { id: 'seed', name: '꽃집 터', x: 7.5, z: 23.8, w: 8, d: 6, door: 'w', gen: [8, 6, 7.5, 19] }, // 남쪽 큰길 가게 거리 (가구 공방 맞은편)
   { id: 'townhall', name: '마을회관 터', x: -19.5, z: 11.2, w: 9, d: 12, door: 'e', signDx: -2.2, gen: [12, 9, -9, 23.5] }, // 광장 서쪽에서 광장을 마주 본다 (주택 마을 들목) // 앞(문 쪽)이 넓고 얕다: 안(HALL_ROOM 11×8)과 같은 꼴 · gen: 숲 만들기에서 쓰는 예전 크기 (나무·바위 자리가 예전과 같게, 새 터에 든 것은 밀어낸다) · 문으로 들어간다 (shared/house.js HALL_ROOM) · 표지판은 문 남쪽 (북쪽엔 꾸미기 작업대)
   // 과수원·사육장 (2026-12-20 옮김): 울타리 터 + 서쪽 옆 관리 건물(hut, 안으로 들어가 키운다 · shared/house.js RANCH_ROOM·ORCHARD_ROOM)
-  // 울타리는 막히고 앞(길 쪽) 문(gate: 터 가운데에서 문 가운데까지 x, 너비 GATE_W)으로만 드나든다 · signDx: 표지판은 관리 건물 앞에 (Lv1 이 되면 치운다)
+  // 울타리는 막히고 앞(길 쪽) 문(gate: 터 가운데에서 문 가운데까지 x, 너비 GATE_W)으로만 드나든다 · signDx: 표지판은 관리 건물 문 옆에 (문 앞에 두면 나올 때 걸린다) (Lv1 이 되면 치운다)
   // 과수원은 2026-12-20 넓힘 (18×14 → 36×14m: 북쪽 길 가장자리·서쪽 관리 건물 쪽은 그대로, 동쪽으로)
   // gen: 숲 만들기에서 쓰는 예전 자리 [w, d, x, z] (나무·바위 자리가 예전과 같게, 새 터·관리 건물에 든 것은 밀어낸다)
-  { id: 'orchard', name: '공동 과수원 터', x: 70, z: 14.5, w: 36, d: 14, door: 'n', gate: -15, signDx: -20.55, hut: { x: 49.45, z: 9.5, w: 6, d: 5 }, gen: [16, 12, 42, 14] },
-  { id: 'ranch', name: '사육장 터', x: 35, z: 13.5, w: 12, d: 10, door: 'n', gate: -4, signDx: -8.55, hut: { x: 26.45, z: 10.55, w: 6, d: 5 }, gen: [10, 8, 26, 12.5] }, // 나무 그물로 잡은 몬스터를 풀어 기른다 (shared/ages.js RANCH)
+  { id: 'orchard', name: '공동 과수원 터', x: 70, z: 14.5, w: 36, d: 14, door: 'n', gate: -15, signDx: -18.55, hut: { x: 49.45, z: 9.5, w: 6, d: 5 }, gen: [16, 12, 42, 14] },
+  { id: 'ranch', name: '사육장 터', x: 35, z: 13.5, w: 12, d: 10, door: 'n', gate: -4, signDx: -6.55, hut: { x: 26.45, z: 10.55, w: 6, d: 5 }, gen: [10, 8, 26, 12.5] }, // 나무 그물로 잡은 몬스터를 풀어 기른다 (shared/ages.js RANCH)
   { id: 'museum', name: '박물관 터', x: -8.5, z: -33, w: 10, d: 7, door: 'e', gen: [10, 7, -10, -27] }, // 별 광장 앞 문화 지구 (북쪽 큰길을 본다)
   { id: 'bridgeW', name: '서쪽 다리 터', x: -49, z: -7.5, w: 3, d: 2, door: 's', signDx: 2.4 }, // 표지판은 다리로 가는 길 옆에
   { id: 'bridgeE', name: '동쪽 다리 터', x: 50, z: -6.5, w: 3, d: 2, door: 's', signDx: 2.4 },
@@ -1461,7 +1461,7 @@ export function generateWorld(seed = 20261118) {
   }
   // 나중에 더한 건물 터(late) 안에 들어간 나무·바위·지형지물은 터 밖 가장 가까운 쪽으로 밀어낸다 (번호·나머지 자리는 그대로)
   // 문 쪽(길 쪽)으로는 밀지 않는다: 문 앞을 막으면 들어갈 수 없다
-  for (const p of PLOTS.filter((q) => q.late || q.gen).flatMap((q) => [q, ...(q.hut ? [{ ...q.hut, door: q.door }] : [])])) { // 관리 건물 자리도
+  for (const p of PLOTS.filter((q) => (q.late || q.gen) && !q.hut)) { // 과수원·사육장(관리 건물이 붙은 터)은 밀지 않고 아래에서 걷어 낸다
     for (const o of [...trees, ...rocks, ...props]) {
       const m = (o.r ?? 0) + 0.3;
       const dx = o.x - p.x, dz = o.z - p.z;
@@ -1476,7 +1476,9 @@ export function generateWorld(seed = 20261118) {
   }
   // 넓힌 주택 마을(길 포함)과 옮긴 몬스터 자리에 든 것은 걷어 낸다 (남은 것의 자리는 그대로, 번호만 당겨진다)
   const moved = VILLAGE_MONSTERS.filter((m) => MOB_WAS.some(([x, z]) => x === m.x && z === m.z));
-  const keep = (o, pad = 0.6) => !inHousing(o.x, o.z, 1 + pad) && !onRoad(o.x, o.z, 0.8 + pad) && !inPlaza(o.x, o.z, 2 + pad) && !planRoadLv(o.x, o.z, 0.8 + pad + (o.r ?? 0)) && !townLotAt(o.x, o.z, 1 + pad + (o.r ?? 0)) && lakeDist(o.x, o.z) > 1.2 + pad + (o.r ?? 0) && !moved.some((m) => Math.hypot(o.x - m.x, o.z - m.z) < m.r + 1.6 + pad + (o.r ?? 0));
+  // 관리 건물이 붙은 울타리 터(과수원·사육장)와 그 관리 건물 자리: 안이나 울타리 위에 든 것은 걷어 낸다 (밀어내면 울타리에 줄지어 박히거나 관리 건물에서 밀려 터 안으로 들어간다)
+  const penAt = (x, z, m) => PLOTS.some((q) => q.hut && [q, q.hut].some((r) => Math.abs(x - r.x) < r.w / 2 + m && Math.abs(z - r.z) < r.d / 2 + m));
+  const keep = (o, pad = 0.6) => !penAt(o.x, o.z, pad + (o.r ?? 0)) && !inHousing(o.x, o.z, 1 + pad) && !onRoad(o.x, o.z, 0.8 + pad) && !inPlaza(o.x, o.z, 2 + pad) && !planRoadLv(o.x, o.z, 0.8 + pad + (o.r ?? 0)) && !townLotAt(o.x, o.z, 1 + pad + (o.r ?? 0)) && lakeDist(o.x, o.z) > 1.2 + pad + (o.r ?? 0) && !moved.some((m) => Math.hypot(o.x - m.x, o.z - m.z) < m.r + 1.6 + pad + (o.r ?? 0));
   trees = trees.filter((o) => keep(o));
   rocks = rocks.filter((o) => keep(o));
   flowers = flowers.filter((o) => keep(o, 0.3));
