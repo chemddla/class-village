@@ -534,11 +534,10 @@ function building(id, age, W, D, lv = 5) {
     const pz = D / 2, px = gap + 0.1; // 문기둥: 틈 양쪽
     for (const s of [-1, 1]) parts.push(box(0.36, 0.16, 0.36, gx + s * px, 0.08, pz, C.stone), cyl(0.12, 1.7, gx + s * px, 0.85, pz, wood ? C.log : C.stoneDark), cyl(0.1, 0.03, gx + s * px, 1.71, pz, C.logEnd));
     parts.push(cyl(0.08, px * 2 + 0.3, gx, 1.58, pz, C.logDark, { rz: Math.PI / 2 }));
-    { // 판자 문 (엑스 자 버팀목): 왼쪽 기둥에 매달려 안으로 활짝 열려 있다
+    { // 판자 문 (위아래 가로대): 왼쪽 기둥에 매달려 안으로 활짝 열려 있다
       const g = [], gw = gap * 2 - 0.1;
       for (let i = 0; i < 5; i++) g.push(box(gw / 5 - 0.02, 0.85, 0.05, -gw / 2 + (i + 0.5) * (gw / 5), 0.55, 0, i % 2 ? C.plank : 0xe0b47c));
-      const a = Math.atan2(0.6, gw);
-      for (const s of [-1, 1]) g.push(paint(new THREE.BoxGeometry(0.08, Math.hypot(0.6, gw), 0.04).rotateZ(s * (Math.PI / 2 - a)).translate(0, 0.55, 0.04), C.logDark));
+      for (const y of [0.3, 0.8]) g.push(box(gw, 0.08, 0.04, 0, y, 0.04, C.logDark));
       parts.push(...moved(moved(g, { dx: gw / 2 }), { ry: Math.PI / 2 * 0.92, dx: gx - px + 0.05, dz: pz - 0.05 }));
     }
     if (wood && lv >= 3) { // 문 위 간판: 밧줄에 매단 판자 + 발바닥 무늬
@@ -1189,7 +1188,7 @@ function building(id, age, W, D, lv = 5) {
 }
 
 // 사육장·과수원 관리 건물 (울타리 옆, shared/world.js PLOTS 의 hut): 앞(+z) 가운데 문으로 들어간다 (shared/house.js RANCH_ROOM·ORCHARD_ROOM)
-// 크기는 늘 같고 레벨마다 꾸밈이 는다. 사육장: 빨간 헛간 (꺾인 지붕 · 위 건초 다락 문과 도르래 들보 · 흰 엑스 자 문) · 문 옆 건초 · Lv2 발바닥 간판 · Lv3 창 · Lv4 등불 · Lv5 우유통·꽃상자
+// 크기는 늘 같고 레벨마다 꾸밈이 는다. 사육장: 빨간 헛간 (꺾인 지붕 · 위 건초 다락 문과 도르래 들보) · 문 옆 건초 · Lv2 발바닥 간판 · Lv3 창 · Lv4 등불 · Lv5 우유통·꽃상자
 //   과수원: 연두빛 통나무 오두막 (주황 박공지붕) · 문 옆 과일 상자 · Lv2 사과 간판 · Lv3 창 · Lv4 등불 · Lv5 사다리·바구니. 돌 시대는 판자 벽 + 기와
 function hutParts(id, age, lv, W, D) {
   if (age >= 2) lv = 5;
@@ -1202,10 +1201,9 @@ function hutParts(id, age, lv, W, D) {
     else { stoneBase(parts, bw + 0.5, bd + 0.5, 1.4); logWalls(parts, bw, bd, H, { a: RED_D, b: RED, door: false }); }
     gambrelRoof(t, bd, bw, H, 1.7, stone ? C.tile : 0x6b4a32, stone ? C.tileDark : 0x5a3d28, RED, wood ? { lines: 0x5a3d28, alt: 0x7a5538, fillLine: RED_D } : {});
     parts.push(...moved(t, { ry: Math.PI / 2 }));
-    // 큰 헛간 문: 흰 테 + 빨간 판 + 흰 엑스 자 (두 짝)
+    // 큰 헛간 문: 흰 테 + 빨간 판 (두 짝)
     const dw = 1.5, dh = 1.9, z = front + 0.16;
     parts.push(box(dw + 0.2, dh + 0.12, 0.06, 0, 0.1 + dh / 2, z, TRIM), box(dw, dh, 0.07, 0, 0.1 + dh / 2, z + 0.02, RED_D), box(0.06, dh, 0.08, 0, 0.1 + dh / 2, z + 0.04, TRIM));
-    for (const s of [-1, 1]) for (const r of [-1, 1]) parts.push(paint(new THREE.BoxGeometry(0.07, Math.hypot(dw / 2, dh) - 0.1, 0.03).rotateZ(r * Math.atan2(dw / 2, dh)).translate(s * dw / 4, 0.1 + dh / 2, z + 0.06), TRIM));
     // 위 건초 다락 문 (박공 벽) + 도르래 들보와 밧줄
     const ly = H + 0.75;
     parts.push(box(0.7, 0.6, 0.06, 0, ly, front + 0.1, TRIM), box(0.58, 0.48, 0.07, 0, ly, front + 0.12, 0x4e3322));

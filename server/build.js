@@ -5,17 +5,17 @@
 //   학생 → 서버  village: 마을 건설 상태 달라고 하기 (들어오거나 다시 붙을 때)
 //   서버 → 학생  village: 마을 건설 상태 전체 (바뀔 때마다 모두에게, 달라고 하면 그 학생에게) · built: [건물 id, 새 레벨, 낸 사람 이름]
 //                buildNo: 못 낸 까닭 (낸 학생에게만)
-//   사육장: 학생 → 서버  capture: [몬스터 id, 종류, 레벨, 남은 체력 비율 ×1000] (나무 그물 던지기) · release: 가방의 'pet:종류:레벨' (사육장에 풀어 주기)
-//           서버 → 학생  netCaught: [잡음 1|0, 몬스터 id, 종류, 레벨, 확률 %] · released: [종류, 레벨]
+//   사육장: 학생 → 서버  capture: [몬스터 id, 종류, 레벨, 남은 체력 비율 ×1000] (나무 그물 던지기) · release: 가방의 'pet:종류:레벨' (사육장에 풀어 주기, 한 사람 한 마리) · ranchTake (관리소 장부에서 내 몬스터 데려오기)
+//           서버 → 학생  netCaught: [잡음 1|0, 몬스터 id, 종류, 레벨, 확률 %] · released·ranchTaken: [종류, 레벨]
 import { fromCm, levelOf, MON_MAX_LV, XP, SIGNS_GONE } from '../shared/world.js';
-import { bagRoom, fullText } from '../shared/shop.js';
+import { bagRoom, fullText, SHOP_REACH } from '../shared/shop.js';
 import {
   BUILDINGS, MATS, CRAFT_BY_ID, BUILD_REACH, cleanVillage, newVillage, siteStep, pickMat, takeMats, signOf,
   canBuild, builtAge, waitText, buildLevel, RANCH, ranchMax, ranchKinds, petKey, petOf, catchChance, inRanch,
   ranchSpot, RANCH_DROP, ranchDropK,
 } from '../shared/ages.js';
 import { LOOT_OF } from '../shared/loot.js';
-import { VISITS, roomAt, RANCH_LOT } from '../shared/house.js';
+import { VISITS, roomAt, RANCH_LOT, RANCH_COUNTER } from '../shared/house.js';
 import * as classes from './classes.js';
 import { cleanDecor } from '../shared/decor.js';
 import { setupDecor } from './decor.js';
@@ -158,12 +158,26 @@ export function setupBuild(room, { all }) {
     const lv = buildLevel(v, 'ranch');
     if (lv < 1) return no('사육장을 Lv1로 지으면 몬스터를 풀어 줄 수 있어요');
     if (!inRanch(fromCm(p.x), fromCm(p.z), 0, 3) && roomAt(fromCm(p.x), fromCm(p.z)) !== RANCH_LOT) return no('사육장 울타리에 더 가까이 가거나 관리소에 들어가서 풀어 줘요');
+    if (v.ranch.some((e) => e[2] === p.name.slice(0, 12))) return no('사육장에는 한 사람에 한 마리만 맡길 수 있어요. 관리소 장부에서 내 몬스터를 데려온 뒤 넣어 줘요');
     if (v.ranch.length >= ranchMax(lv)) return no(`사육장이 꽉 찼어요(${ranchMax(lv)}마리). 사육장을 더 키우면 더 기를 수 있어요`);
     if (!ranchKinds(lv).includes(pet.kind)) return no(`사육장이 Lv${RANCH.findIndex((r) => r.kinds.includes(pet.kind)) + 1}이 되면 이 몬스터를 기를 수 있어요`);
     const n = p.bag.get(key) - 1;
     if (n > 0) p.bag.set(key, n); else p.bag.delete(key);
     v.ranch.push([pet.kind, pet.lv, p.name.slice(0, 12)]);
     client.send('released', [pet.kind, pet.lv]);
+    share();
+  });
+  // 사육장 관리소 장부 계산대에서 내가 맡긴 몬스터를 다시 가방으로 데려오기
+  room.onMessage('ranchTake', (client) => {
+    const p = room.state.players.get(client.sessionId);
+    if (!p || roomAt(fromCm(p.x), fromCm(p.z)) !== RANCH_LOT || Math.hypot(fromCm(p.x) - RANCH_COUNTER.x, fromCm(p.z) - RANCH_COUNTER.z) > SHOP_REACH + 0.8) return;
+    const i = v.ranch.findIndex((e) => e[2] === p.name.slice(0, 12));
+    if (i < 0) return;
+    const [kind, lv] = v.ranch[i], key = petKey(kind, lv);
+    if (!bagRoom(p.bag, key, p.bl)) return client.send('buildNo', fullText(p.bag, key, '잡은 몬스터'));
+    v.ranch.splice(i, 1);
+    p.bag.set(key, (p.bag.get(key) ?? 0) + 1);
+    client.send('ranchTaken', [kind, lv]);
     share();
   });
   // 사육장 몬스터의 부산물: 가끔 제 자리(ranchSpot) 둘레 울타리 안 땅에 떨어뜨린다 (k 로 어느 몬스터가 떨어뜨렸는지 알림)

@@ -174,7 +174,19 @@ assert.equal(v.work.shop.got.plank, 5, '상점 Lv6 공사');
   assert.deepEqual(v.ranch.map((e) => e.slice(0, 2)), [['nalgae', 1]]);
   assert.ok(!p.bag.has('pet:nalgae:1'));
   p.bag.set('pet:nalgae:1', 5);
-  for (let i = 0; i < 5; i++) rel('pet:nalgae:1');
+  rel('pet:nalgae:1');
+  assert.equal(v.ranch.length, 1, '한 사람에 한 마리만');
+  assert.match(said.at(-1)[1], /한 마리/);
+  // 관리소 장부에서 데려오기: 계산대 앞에서만
+  handlers.ranchTake(client);
+  assert.equal(v.ranch.length, 1, '계산대에서 멀면 못 데려옴');
+  const { RANCH_COUNTER } = await import('../shared/house.js');
+  p.x = RANCH_COUNTER.x * 100; p.z = (RANCH_COUNTER.z + 1) * 100;
+  handlers.ranchTake(client);
+  assert.equal(v.ranch.length, 0);
+  assert.equal(p.bag.get('pet:nalgae:1'), 6, '데려온 몬스터는 가방으로');
+  for (let i = 0; i < 5; i++) { p.name = `시험${i}`; rel('pet:nalgae:1'); }
+  p.name = '시험';
   assert.equal(v.ranch.length, ranchMax(1), 'Lv1 은 3마리까지');
   assert.match(said.at(-1)[1], /꽉 찼/);
   // 기르는 몬스터는 가끔 자기 부산물을 울타리 안에 떨어뜨린다 (땅에는 기르는 마리 수까지만)
