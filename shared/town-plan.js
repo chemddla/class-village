@@ -139,10 +139,10 @@ export const PLAN_PLOTS = [
   big('farm', '밭 터', '밭·온실 (씨앗 심기)', 3, 96, 3, 'w'), big('farm2', '밭 2 터', '밭·허수아비', 3, 96, 19, 'w'), { ...big('mill', '풍차 터', '풍차 방앗간', 3, 96, 35, 'w'), x: 103, w: 9 },
   ...pair('b3c', '가게 블록 D', 3, 0, 35, '병원', '소방서', { edge: true }),
   // Lv4 별 광장 문화 지구 (별 고리길 안은 북쪽 큰길을, 고리길 바깥은 고리길을 본다)
-  { id: 'library', name: '도서관 터', use: '도서관', lv: 4, x: 8.5, z: -33, w: 10, d: 7, door: 'w' },
   { id: 'post', name: '우체국 터', use: '우체국 (쪽지·편지)', lv: 4, x: -7, z: -63, w: 8, d: 6, door: 'e' },
   { id: 'clock', name: '시계탑 터', use: '시계탑·종탑', lv: 4, x: 7, z: -63, w: 8, d: 6, door: 'w' },
-  { id: 'gallery', name: '미술관 터', use: '미술관 (그림 걸기)', lv: 4, x: -16, z: -48, w: 8, d: 7, door: 'w', snap: 'ring1' },
+  // 미술관은 2026-12-20 박물관 맞은편(예전 도서관 터, shared/world.js PLOTS)에 먼저 지었다 · 도서관 터는 미술관이 오려던 별 광장 서쪽으로
+  { id: 'library', name: '도서관 터', use: '도서관', lv: 4, x: -16, z: -48, w: 8, d: 7, door: 'w', snap: 'ring1' },
   { id: 'theater', name: '공연장 터', use: '공연장·영화관', lv: 4, x: 16, z: -48, w: 8, d: 7, door: 'e', snap: 'ring1' },
   { id: 'science', name: '과학관 터', use: '과학관 (화석·별·곤충 실험)', lv: 4, x: -36, z: -48, w: 12, d: 12, door: 'e', snap: 'ring1' },
   { id: 'hall2', name: '마을 강당 터', use: '강당 (반 모임·발표회)', lv: 4, x: 36, z: -48, w: 12, d: 12, door: 'w', snap: 'ring1' },

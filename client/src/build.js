@@ -936,6 +936,52 @@ function building(id, age, W, D, lv = 5) {
       barrel(parts, -bw / 2 - 0.45, 0, front - 0.3, 0.28, 0.65, C.water);
     }
     lamps = [-0.85];
+  } else if (id === 'gallery') { // 미술관: 크림색 통나무 + 하늘빛 박공지붕 · 문 양옆 금테 큰 그림 둘 (해·언덕 / 꽃) · 문 위 팔레트 간판 · Lv2 문 옆 이젤 · Lv3 처마 색 깃발 줄 · 물감 통
+    //   돌 시대: 흰 돌벽 + 잿빛 기와 (그림·간판은 그대로)
+    const rise = Math.min(1.5, bd * 0.34);
+    if (stone) stoneWalls(parts, bw, bd, H, { color: 0xf2efe8, dark: 0xd8d2c6, dw: 1.3 });
+    else { stoneBase(parts, bw + 0.5, bd + 0.5, 1.3); logWalls(parts, bw, bd, H, { a: 0xe2d2b2, b: 0xf3e8d2, dw: 1.3 }); }
+    gableRoof(parts, bw, bd, H, rise, stone ? 0x8a8f98 : 0x5a9ab8, stone ? 0x6e737c : 0x47809c, stone ? 0xf2efe8 : 0xf3e8d2, wood ? { lines: 0x3f7088, alt: 0x6aaac6, ridge: 0x355e72, fillLine: 0xd8c8a8, step: 0.34 } : {});
+    const z = front + (stone ? 0.04 : 0.18), ww = Math.min(1.4, bw / 2 - 1.15), wh = ww * 0.72, wy = 1.35;
+    for (const s of [-1, 1]) { // 문 양옆 금테 그림
+      const x = s * (0.85 + ww / 2);
+      parts.push(box(ww + 0.18, wh + 0.18, 0.06, x, wy, z, 0xe0b24a), box(ww, wh, 0.03, x, wy, z + 0.035, 0xfbf8f0));
+      const on = (w, h, dx, dy, c) => parts.push(box(w, h, 0.01, x + dx, wy + dy, z + 0.055, c));
+      if (s < 0) { // 해 · 하늘 · 언덕 · 집
+        on(ww - 0.06, wh * 0.55, 0, wh * 0.2, 0xa8d8f0); on(ww - 0.06, wh * 0.38, 0, -wh * 0.27, 0x8ccf7a);
+        parts.push(cyl(0.11, 0.02, x + ww * 0.25, wy + wh * 0.24, z + 0.06, 0xffc84a, { rx: Math.PI / 2, seg: 14 }));
+        on(0.24, 0.16, -ww * 0.18, -wh * 0.06, 0xe8846a); on(0.18, 0.08, -ww * 0.18, wh * 0.06, 0xc0503a);
+      } else { // 노란 바탕에 꽃 셋 (빨강·파랑·분홍)
+        on(ww - 0.06, wh - 0.06, 0, 0, 0xfbe7a0);
+        [[-0.3, 0xe84a4a], [0, 0x4a8ae8], [0.3, 0xf29ac0]].forEach(([dx, c]) => {
+          on(0.03, wh * 0.4, dx * ww, -wh * 0.18, 0x4a9a4a);
+          parts.push(cyl(0.1, 0.02, x + dx * ww, wy + wh * 0.06, z + 0.06, c, { rx: Math.PI / 2, seg: 10 }), cyl(0.04, 0.025, x + dx * ww, wy + wh * 0.06, z + 0.065, 0xffd23f, { rx: Math.PI / 2, seg: 8 }));
+        });
+      }
+    }
+    { // 문 위 팔레트 간판: 나무 팔레트 + 엄지 구멍 + 물감 방울 + 붓
+      const y = Math.min(H - 0.25, 2.15), sz = z + 0.06;
+      parts.push(paint(new THREE.CylinderGeometry(0.32, 0.32, 0.05, 20).rotateX(Math.PI / 2).scale(1.5, 1, 1).translate(0, y, sz), 0xd8b080), cyl(0.06, 0.06, -0.3, y - 0.08, sz + 0.01, C.logDark, { rx: Math.PI / 2, seg: 10 }));
+      [[-0.15, 0.12, 0xe84a4a], [0.05, 0.16, 0xf0c040], [0.24, 0.1, 0x4a8ae8], [0.3, -0.08, 0x5ab85a], [0.08, -0.12, 0xc08ad0]].forEach(([dx, dy, c]) => parts.push(cyl(0.055, 0.03, dx, y + dy, sz + 0.035, c, { rx: Math.PI / 2, seg: 10 })));
+      parts.push(paint(new THREE.BoxGeometry(0.62, 0.035, 0.03).rotateZ(0.5).translate(0.05, y - 0.02, sz + 0.06), C.logDark), cone(0.03, 0.1, 0.32, y + 0.13, sz + 0.06, 0xe84a4a, 6));
+    }
+    if (f2) { // 문 왼쪽 앞 이젤 (다리 셋 · 받침 · 그리다 만 그림)
+      const x = -bw / 2 + 0.45, ez = front + 0.75;
+      for (const s of [-1, 1]) parts.push(paint(new THREE.BoxGeometry(0.05, 1.5, 0.05).rotateZ(s * 0.13).translate(x + s * 0.22, 0.75, ez), C.logDark));
+      parts.push(paint(new THREE.BoxGeometry(0.05, 1.45, 0.05).rotateX(0.4).translate(x, 0.72, ez - 0.28), C.logDark), box(0.6, 0.05, 0.1, x, 0.62, ez + 0.03, C.logDark));
+      parts.push(box(0.62, 0.48, 0.03, x, 0.98, ez + 0.02, 0xfbf8f0), box(0.56, 0.2, 0.01, x, 0.88, ez + 0.04, 0x8ccf7a), box(0.56, 0.24, 0.01, x, 1.08, ez + 0.04, 0xa8d8f0));
+      parts.push(cyl(0.06, 0.01, x + 0.16, 1.12, ez + 0.05, 0xffc84a, { rx: Math.PI / 2, seg: 10 }));
+    }
+    if (f3) { // 처마 따라 색 깃발 줄 · 오른쪽 옆 물감 통 셋
+      const fy = H + 0.02, n = Math.floor(bw / 0.45);
+      for (let i = 0; i < n; i++) parts.push(paint(new THREE.ConeGeometry(0.13, 0.26, 3).rotateZ(Math.PI).scale(1, 1, 0.12).translate(-bw / 2 + 0.25 + i * ((bw - 0.5) / (n - 1)), fy - 0.15 - Math.sin((i / (n - 1)) * Math.PI) * 0.08, front + 0.24), [0xe84a4a, 0xf0c040, 0x5ab85a, 0x4a8ae8, 0xc08ad0][i % 5]));
+      [[0, 0xe84a4a], [0.38, 0x4a8ae8], [0.19, 0xf0c040]].forEach(([dz, c], k) => {
+        const x = bw / 2 + 0.4 + (k === 2 ? 0.1 : 0), y = k === 2 ? 0.36 : 0;
+        parts.push(cyl(0.17, 0.34, x, y + 0.17, front - 0.4 - dz, 0xd8d8dc, { seg: 12 }), cyl(0.15, 0.02, x, y + 0.35, front - 0.4 - dz, c, { seg: 12 }));
+      });
+    }
+    wins = [];
+    lamps = [-(0.85 + ww + 0.45), 0.85 + ww + 0.45];
   } else if (id === 'townhall') {
     const rise = Math.min(2.6, bd * 0.42);
     if (stone) plankWalls(parts, bw, bd, H, { dw: 1.8, dh: 2.0, wall: 0xe8d2a8, line: 0xcdb085 });

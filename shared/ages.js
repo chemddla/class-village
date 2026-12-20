@@ -172,6 +172,13 @@ export const BUILDINGS = {
     { look: '돌블록 큰 용광로 제련소', steps: [{ stoneblock: 50, mossstone: 30, foak: 20, quill: 10 }, { stoneblock: 60, plank: 30, fhard: 15, snailshell: 10 }, { stoneblock: 80, plank: 40, fir: 30, owl: 10 }, { stoneblock: 100, glowstone: 30, pincer: 15, fold: 3 }, { stoneblock: 120, plank: 60, wolf: 20, mane: 2 }],
       opens: ['강화 한도 그대로 · 숲 재료 강화 (준비 중)', '보호 주문서 (준비 중)', '빛나는 강화 (준비 중)', '세트 강화 (준비 중)', '전설 강화 (준비 중)'] },
   ] },
+  // 미술관: 박물관 바로 북쪽. 안 이젤에서 학생마다 그림 한 장 (직접 그리기 · 사진 올리기)을 벽 액자에 건다 (shared/gallery.js · server/gallery.js)
+  gallery: { name: '미술관', ages: [
+    { look: '크림색 통나무 미술관 (팔레트 간판)', steps: [{ pine: 40, graystone: 20, flower: 10 }, { birch: 40, peachwood: 40, flower: 20, crayon: 10 }, { pine: 60, birch: 30, redstone: 30, crayon: 15, feather: 10 }, { oak: 50, maple: 30, shinystone: 5, flower: 40, crayon: 20, eraser: 10 }, { wood: 100, hardwood: 20, shinystone: 10, flower: 60, crayon: 25, bug: 15 }],
+      opens: ['이젤: 내 그림 그리기 · 사진 올리기 → 벽 액자에 걸기', '액자 장식 (준비 중)', '이달의 그림 (준비 중)', '작가 이름표 (준비 중)', '특별 전시 (준비 중)'] },
+    { look: '흰 돌 미술관 (큰 유리창)', steps: [{ plank: 40, stoneblock: 30, foak: 20, quill: 10 }, { plank: 50, stoneblock: 40, fir: 30, spore: 15 }, { plank: 60, stoneblock: 50, owl: 20, moss: 15, paint: 2 }, { plank: 70, stoneblock: 60, glowstone: 20, glow: 20, fbug: 10 }, { plank: 90, stoneblock: 80, wolf: 20, goldacorn: 3, paint: 3 }],
+      opens: ['숲 그림 전시 (준비 중)', '조각 전시 (준비 중)', '빛 전시실 (준비 중)', '그림 대회 (준비 중)', '명작 전시관 (준비 중)'] },
+  ] },
   ranch: { name: '사육장', ages: [
     { look: '통나무 울타리 사육장', steps: [{ oak: 30, branch: 30 }, { oak: 40, pine: 40, graystone: 30, fluff: 15 }, { birch: 30, pine: 70, maple: 20, hardwood: 20, fruit: 20, crayon: 10 }, { oak: 60, peachwood: 60, redstone: 40, flower: 30, spring: 15, bug: 10 }, { wood: 120, hardwood: 30, oldwood: 4, fruit: 40, whisker: 15, fossil: 5, fish: 15 }],
       opens: null }, // 아래 RANCH 에서 채운다 (Lv1~5)
@@ -242,7 +249,7 @@ export const ranchDropOf = (k) => (k <= -2 ? -2 - k : -1);
 export const BUILD_REACH = 3.5; // 공사 표지판에서 이만큼(m) 안이어야 재료를 낼 수 있다
 // 새 마을: 아무것도 안 지음. open: 선생님이 연 공사 (학급 마을은 다리 둘부터, 체험 마을은 모두)
 // 늘 열려 있는 공사 (선생님이 닫을 수 없다): 마을회관 (이게 서야 다른 건물을 짓는다) · 상점 (사람 상인 없이 반이 지은 상점 계산대에서 사고판다) · 작업장 (지어야 도끼·곡괭이 말고 다른 것도 만든다)
-export const ALWAYS_OPEN = ['townhall', 'shop', 'smithy', 'salon', 'clothes', 'pharmacy', 'forge']; // 미용실·옷가게·약국·제련소도 처음부터 지을 수 있다
+export const ALWAYS_OPEN = ['townhall', 'shop', 'smithy', 'salon', 'clothes', 'pharmacy', 'forge', 'gallery']; // 미용실·옷가게·약국·제련소·미술관도 처음부터 지을 수 있다
 export function newVillage(all = false) {
   return { built: {}, open: all ? Object.keys(BUILDINGS) : [...ALWAYS_OPEN, 'bridgeW', 'bridgeE'], work: {}, thanks: {}, ranch: [] };
 }

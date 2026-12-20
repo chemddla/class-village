@@ -300,6 +300,7 @@ export function roomAt(x, z) {
   if (annexLot(x, z)) return annexLot(x, z);
   if (z > -189.4 && z < -171 && x > -32 && x < 52) return MUSEUM_LOT;
   if (z > -189.4 && z < -171 && Math.abs(x - RANCH_ROOM.x) < 10) return RANCH_LOT; // 박물관 띠 동쪽 끝 (대결장은 x 86 너머)
+  if (z > -189.4 && z < -171 && Math.abs(x - GALLERY_ROOM.x) < 10) return GALLERY_LOT; // 박물관 띠 서쪽 끝, 과수원 관리소 바깥
   if (z > -189.4 && z < -171 && Math.abs(x - ORCHARD_ROOM.x) < 10) return ORCHARD_LOT; // 박물관 띠 서쪽 끝 // 박물관: 집 방들(z -190 부터)보다 북쪽 빈 띠
   const col = Math.round(x / ROOM_COL + 2.5);
   const row = Math.round((-200 - z) / ROOM_GAP);
@@ -618,7 +619,46 @@ export function forgeBlocked(x, z, r = 0.3) {
   if (Math.abs(x - R.x) > R.w / 2 - r - 0.1 || Math.abs(z - R.z) > R.d / 2 - r - 0.1) return true;
   return FORGE_SOLIDS.some(([sx, sz, w, d]) => Math.abs(x - sx) < w / 2 + r && Math.abs(z - sz) < d / 2 + r);
 }
-// 들어가는 가게 (미용실·옷가게·작업장·마을회관·상점·가구 공방·꽃집·박물관·약국·사육장·과수원·제련소): 마을 터 id → 방 번호 · 안 문 앞 · 바깥 문 앞 · 막힌 곳
+// ── 미술관 안 ── 박물관 띠(z -172 ~ -189) 서쪽 끝, 과수원 관리소 바깥 (미술관이 Lv1 로 서면 서쪽 문으로 들어간다). 앞(문 쪽)이 +z
+// 흰 벽 + 나무 징두리 · 뒤 벽과 양옆 벽에 두 줄로 액자 42개 (학생마다 한 장, shared/gallery.js hangOrder 차례로) · 가운데 이젤 (그리기 · 사진 올리기)
+// 이젤 옆 물감 탁자 · 양옆 감상 의자 · 앞 구석 화분 (client/src/gallery-room.js)
+export const GALLERY_LOT = 87;
+export const GALLERY_ROOM = { x: -75, z: -180, w: 16, d: 10 };
+export const GALLERY_EASEL = { x: -75, z: -180.4, w: 1.0, d: 0.7 };
+export const GALLERY_SOLIDS = [
+  [GALLERY_EASEL.x, GALLERY_EASEL.z, GALLERY_EASEL.w, GALLERY_EASEL.d],
+  [-73.7, -180.4, 0.8, 0.6], // 이젤 오른쪽 물감 탁자
+  [-79.5, -179.4, 1.7, 0.5], // 왼쪽 감상 의자
+  [-70.5, -179.4, 1.7, 0.5], // 오른쪽 감상 의자
+  [-82.4, -175.6, 0.6, 0.6], // 앞 왼쪽 화분
+  [-67.6, -175.6, 0.6, 0.6], // 앞 오른쪽 화분
+];
+// 액자 자리 (그림 가운데, 벽에 붙음): face 'z' 뒤 벽 (+z 를 봄) · 'x+' 왼쪽 벽 (+x 를 봄) · 'x-' 오른쪽 벽. 거는 차례: 뒤 벽 아래 줄 → 위 줄 → 옆 벽 아래 줄 → 위 줄
+export const GALLERY_FRAMES = [];
+{
+  const { x: ox, z: oz, w: W, d: D } = GALLERY_ROOM, B = oz - D / 2 + 0.12, L = ox - W / 2 + 0.12, R = ox + W / 2 - 0.12;
+  for (const y of [1.0, 2.3]) for (let i = 0; i < 9; i++) GALLERY_FRAMES.push({ x: ox + (i - 4) * 1.6, y, z: B, face: 'z' });
+  for (const y of [1.0, 2.3]) for (const [x, face] of [[L, 'x+'], [R, 'x-']]) for (let j = 0; j < 6; j++) GALLERY_FRAMES.push({ x, y, z: oz + (j - 2.5) * 1.5, face });
+}
+// 이 자리에서 보이는 가장 가까운 액자 (벽 앞 reach 안, 같은 자리 위아래 줄이면 아래 줄) · ok(액자 번호) 가 참인 것만 (그림이 걸린 것) · 없으면 -1
+export function galleryFrameNear(x, z, reach = 2.6, ok = () => true) {
+  let best = -1, bd = reach;
+  GALLERY_FRAMES.forEach((f, i) => {
+    const along = f.face === 'z' ? Math.abs(x - f.x) : Math.abs(z - f.z), out = f.face === 'z' ? z - f.z : Math.abs(x - f.x);
+    if (along > 0.8 || out < 0 || !ok(i)) return;
+    const d = out + along * 0.5 + (f.y > 1.5 ? 0.01 : 0);
+    if (d < bd) { bd = d; best = i; }
+  });
+  return best;
+}
+export const GALLERY_IN = [GALLERY_ROOM.x, GALLERY_ROOM.z + GALLERY_ROOM.d / 2 - 0.5];
+export const GALLERY_OUT = doorOut('gallery');
+export function galleryBlocked(x, z, r = 0.3) {
+  const R = GALLERY_ROOM;
+  if (Math.abs(x - R.x) > R.w / 2 - r - 0.1 || Math.abs(z - R.z) > R.d / 2 - r - 0.1) return true;
+  return GALLERY_SOLIDS.some(([sx, sz, w, d]) => Math.abs(x - sx) < w / 2 + r && Math.abs(z - sz) < d / 2 + r);
+}
+// 들어가는 가게 (미용실·옷가게·작업장·마을회관·상점·가구 공방·꽃집·박물관·약국·사육장·과수원·제련소·미술관): 마을 터 id → 방 번호 · 안 문 앞 · 바깥 문 앞 · 막힌 곳
 // reach: 바깥 문 앞에서 '들어가기'가 뜨는 거리 (m, 없으면 2.4). 작업장은 문 옆에 작업대·표지판이 있어 짧게
 export const VISITS = {
   salon: { lot: SALON_LOT, in: SALON_IN, out: SALON_OUT, blocked: salonBlocked, name: '미용실' },
@@ -631,6 +671,7 @@ export const VISITS = {
   museum: { lot: MUSEUM_LOT, in: MUSEUM_IN, out: MUSEUM_OUT, blocked: museumBlocked, name: '박물관' },
   pharmacy: { lot: PHARM_LOT, in: PHARM_IN, out: PHARM_OUT, blocked: pharmBlocked, name: '약국' },
   forge: { lot: FORGE_LOT, in: FORGE_IN, out: FORGE_OUT, blocked: forgeBlocked, name: '제련소' },
+  gallery: { lot: GALLERY_LOT, in: GALLERY_IN, out: GALLERY_OUT, blocked: galleryBlocked, name: '미술관' },
   ranch: { lot: RANCH_LOT, in: RANCH_IN, out: hutDoor(PLOTS.find((p) => p.id === 'ranch')), blocked: ranchBlocked, name: '사육장 관리소', reach: 1.6 },
   orchard: { lot: ORCHARD_LOT, in: ORCHARD_IN, out: hutDoor(PLOTS.find((p) => p.id === 'orchard')), blocked: orchardBlocked, name: '과수원 관리소', reach: 1.6 },
 };

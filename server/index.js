@@ -1472,6 +1472,16 @@ class VillageRoom extends Room {
         client.send('fix', [p.x, p.z]);
         return;
       }
+      if (FREE_LOOK && t === '/gallery') { // 미술관 안 시험: 미술관이 없으면 Lv1 로 짓고 미술관 문 앞으로
+        if (!this.village.built.gallery) { this.village.built.gallery = 1; delete this.village.work.gallery; this.broadcast('village', this.village); }
+        const [fx, fz] = visitDoor('gallery', this.village);
+        this.stopFishing(client.sessionId);
+        p.x = toCm(fx);
+        p.z = toCm(fz);
+        this.last.set(client.sessionId, { x: fx, z: fz, t: Date.now() });
+        client.send('fix', [p.x, p.z]);
+        return;
+      }
       if (FREE_LOOK && t === '/forge') { // 제련소 안 시험: 제련소가 없으면 Lv1 로 짓고 제련소 문 앞으로
         if (!this.village.built.forge) { this.village.built.forge = 1; delete this.village.work.forge; this.broadcast('village', this.village); }
         const [fx, fz] = visitDoor('forge', this.village);
@@ -2437,6 +2447,16 @@ const TEACHER_API = {
   remove: (c, b) => classes.removeStudent(c, b.id),
   // 마을 공동 건설: 상태 보기 · 공사 열고 닫기
   village: (c) => ({ village: villageOf(c.code).v }),
+  // 미술관: 걸린 그림 보기 · 내리기 (server/gallery.js 와 같은 저장)
+  gallery: (c) => ({ gallery: classes.loadGallery(c.code) }),
+  galleryDel: (c, b) => {
+    const g = classes.loadGallery(c.code);
+    if (typeof b.key !== 'string' || !g[b.key]) return { error: '이미 내린 그림이에요', gallery: g };
+    delete g[b.key];
+    classes.storeGallery(c.code, g);
+    for (const r of rooms) if (r.classCode === c.code) r.broadcast('galleryDel', b.key);
+    return { gallery: g };
+  },
   openBuild: (c, b) => changeVillage(c.code, (v) => {
     if (!Object.hasOwn(BUILDINGS, b.id) || (ALWAYS_OPEN.includes(b.id) && !b.on)) return; // 마을회관·상점·작업장은 닫을 수 없다
     v.open = v.open.filter((id) => id !== b.id);
@@ -2511,7 +2531,8 @@ const httpServer = http.createServer((req, res) => {
 });
 
 const gameServer = new Server({
-  transport: new WebSocketTransport({ server: httpServer, pingInterval: PING_MS, pingMaxRetries: PING_RETRIES }),
+  // maxPayload: 학생이 보내는 메시지 한 통 한도. Colyseus 기본 4KB 로는 미술관 그림(artPut, shared/gallery.js ART_MAX 9만 자)을 못 보낸다
+  transport: new WebSocketTransport({ server: httpServer, pingInterval: PING_MS, pingMaxRetries: PING_RETRIES, maxPayload: 128 * 1024 }),
 });
 // 학급마다 마을이 따로: 학급 코드로 방을 가른다. Colyseus 는 입장 값에 그 열쇠가 없으면 아무 방에나 넣으므로
 // (학급 코드 없이 오는 체험·가짜 학생·관찰 도구가 학급 마을에 섞이지 않게) 늘 다듬은 학급 코드('' = 체험 마을)로 가른다

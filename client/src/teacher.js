@@ -119,6 +119,9 @@ async function openClass(code) {
   if (r.error) { $('create-error').textContent = r.error; return; }
   cls = r.class;
   store.set('teacherClass', cls.code);
+  $('arts').replaceChildren(); // 다른 학급 그림이 남지 않게
+  $('art-count').textContent = '';
+  $('art-load').textContent = '그림 불러오기';
   render();
 }
 $('create-form').addEventListener('submit', async (e) => {
@@ -251,6 +254,38 @@ function renderVillage() {
     return tr;
   }));
 }
+// ── 미술관 그림: 누르면 불러온다 (그림이 커서 30초마다 새로 받지 않는다) · 내리기 ──
+function renderArts(g) {
+  const list = Object.entries(g ?? {}).sort((a, b) => a[1].f - b[1].f);
+  $('art-count').textContent = `${list.length}장`;
+  $('arts').replaceChildren(...list.map(([key, e]) => {
+    const f = document.createElement('figure');
+    const img = document.createElement('img');
+    img.src = e.img;
+    img.alt = `${e.n}의 그림`;
+    const cap = document.createElement('figcaption');
+    cap.textContent = e.n;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'small bad';
+    b.textContent = '내리기';
+    b.onclick = async () => {
+      if (!confirm(`${e.n} 학생의 그림을 미술관에서 내릴까요? 되돌릴 수 없어요 (학생이 다시 걸 수는 있어요).`)) return;
+      const r = await api('galleryDel', { key });
+      $('art-error').textContent = r.error ?? '';
+      if (r.gallery) renderArts(r.gallery);
+    };
+    f.append(img, cap, b);
+    return f;
+  }));
+}
+$('art-load').onclick = async () => {
+  $('art-error').textContent = '';
+  const r = await api('gallery');
+  if (r.error) { $('art-error').textContent = r.error; return; }
+  renderArts(r.gallery);
+  $('art-load').textContent = '새로 불러오기';
+};
 async function act(name, body) {
   $('list-error').textContent = '';
   const r = await api(name, body);

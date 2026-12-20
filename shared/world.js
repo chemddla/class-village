@@ -1287,6 +1287,9 @@ export const PLOTS = [
   { id: 'clothes', name: '옷가게 터', x: -22, z: 30.2, w: 8, d: 6, door: 'w', signDx: 2.2, late: true }, // 꾸미기 거리: 미용실과 나란히 // 북쪽 다리 건너 바로 오른쪽 (북쪽 큰길 옆): 길을 따라 올라가며 쇼윈도가 보인다
   { id: 'forge', name: '제련소 터', x: 28, z: -2.5, w: 7, d: 6, door: 's', late: true }, // 작업장 바로 동쪽: 무기·방어구 고치기·강화 (shared/forge.js)
   { id: 'pharmacy', name: '약국 터', x: 17.3, z: 10.5, w: 7, d: 6, door: 'n', late: true }, // 동쪽 큰길 남쪽, 작업장 맞은편 (가구 공방과 광장을 사이에 두고 마주 본다) · 회복 물약을 만든다 (shared/shop.js POTIONS)
+  // 미술관 (2026-12-20): 북쪽 큰길 건너 박물관 맞은편 (도시계획 Lv4 도서관 터였던 자리, 도서관 터는 별 광장 서쪽으로) · 학생 그림을 건다 (shared/gallery.js)
+  // clear: 터 안에 든 나무·바위는 밀어내지 않고 걷어 낸다 (예전 빈 터 자리라 밀면 둘레에 줄지어 박힌다)
+  { id: 'gallery', name: '미술관 터', x: 8.5, z: -33, w: 10, d: 7, door: 'w', late: true, clear: true },
 ];
 // 표지판 자리: 터의 길 쪽 가장자리 가운데에서 0.2m 바깥 · 판이 길게 놓이는 방향 (ax, az) · 바깥 방향 (nx, nz)
 // signDx: 표지판을 가장자리를 따라 옆으로 비켜 세우는 거리 (다리처럼 길 한가운데를 막으면 안 될 때) · signOut: 바깥(길 쪽)으로 더 내미는 거리
@@ -1463,7 +1466,7 @@ export function generateWorld(seed = 20261118) {
   }
   // 나중에 더한 건물 터(late) 안에 들어간 나무·바위·지형지물은 터 밖 가장 가까운 쪽으로 밀어낸다 (번호·나머지 자리는 그대로)
   // 문 쪽(길 쪽)으로는 밀지 않는다: 문 앞을 막으면 들어갈 수 없다
-  for (const p of PLOTS.filter((q) => (q.late || q.gen) && !q.hut)) { // 과수원·사육장(관리 건물이 붙은 터)은 밀지 않고 아래에서 걷어 낸다
+  for (const p of PLOTS.filter((q) => (q.late || q.gen) && !q.hut && !q.clear)) { // 과수원·사육장(관리 건물이 붙은 터)·clear 터는 밀지 않고 아래에서 걷어 낸다
     for (const o of [...trees, ...rocks, ...props]) {
       const m = (o.r ?? 0) + 0.3;
       const dx = o.x - p.x, dz = o.z - p.z;
@@ -1479,7 +1482,7 @@ export function generateWorld(seed = 20261118) {
   // 넓힌 주택 마을(길 포함)과 옮긴 몬스터 자리에 든 것은 걷어 낸다 (남은 것의 자리는 그대로, 번호만 당겨진다)
   const moved = VILLAGE_MONSTERS.filter((m) => MOB_WAS.some(([x, z]) => x === m.x && z === m.z));
   // 관리 건물이 붙은 울타리 터(과수원·사육장)와 그 관리 건물 자리: 안이나 울타리 위에 든 것은 걷어 낸다 (밀어내면 울타리에 줄지어 박히거나 관리 건물에서 밀려 터 안으로 들어간다)
-  const penAt = (x, z, m) => PLOTS.some((q) => q.hut && [q, q.hut].some((r) => Math.abs(x - r.x) < r.w / 2 + m && Math.abs(z - r.z) < r.d / 2 + m));
+  const penAt = (x, z, m) => PLOTS.some((q) => (q.hut || q.clear) && [q, q.hut ?? q].some((r) => Math.abs(x - r.x) < r.w / 2 + m && Math.abs(z - r.z) < r.d / 2 + m));
   const keep = (o, pad = 0.6) => !penAt(o.x, o.z, pad + (o.r ?? 0)) && !inHousing(o.x, o.z, 1 + pad) && !onRoad(o.x, o.z, 0.8 + pad) && !inPlaza(o.x, o.z, 2 + pad) && !planRoadLv(o.x, o.z, 0.8 + pad + (o.r ?? 0)) && !townLotAt(o.x, o.z, 1 + pad + (o.r ?? 0)) && lakeDist(o.x, o.z) > 1.2 + pad + (o.r ?? 0) && !moved.some((m) => Math.hypot(o.x - m.x, o.z - m.z) < m.r + 1.6 + pad + (o.r ?? 0));
   trees = trees.filter((o) => keep(o));
   rocks = rocks.filter((o) => keep(o));

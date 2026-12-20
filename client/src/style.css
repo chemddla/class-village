@@ -1281,3 +1281,28 @@ body:has(#burger-game:not(.hidden)) #toast { z-index: 60; } /* 주방 화면 위
   #trade-win { flex-direction: column; align-items: stretch; overflow-y: auto; }
   #trade-panel, #trade-bag { width: min(420px, calc(100vw - 24px)); max-height: none; }
 }
+/* ── 미술관: 이젤 창 · 그림판 · 크게 보기 (client/src/art.js) ── */
+.art-mine { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; border: 6px solid #e0b24a; box-sizing: border-box; background: #fff; }
+.art-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.art-btns button, #art-modal button { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border-radius: 10px; border: 0; background: #ffd27a; font: inherit; font-weight: 800; font-size: 13px; color: var(--ink); cursor: pointer; }
+.art-btns button svg, #art-modal button svg { width: 20px; height: 20px; }
+.art-btns button.bad { background: #f3e2dc; color: #b0453a; }
+#art-modal { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 10px; background: rgba(40, 30, 20, 0.45); }
+#art-modal .art-box { width: min(760px, 100%); max-height: 100%; overflow: auto; padding: 14px 16px; }
+#art-modal h3 { margin: 0 0 8px; font-size: 16px; }
+#art-modal h3 small { margin-left: 6px; color: var(--muted); font-size: 12px; }
+.art-canvas { display: block; width: 100%; aspect-ratio: 4 / 3; max-height: 58vh; object-fit: contain; background: #fff; border-radius: 8px; box-shadow: inset 0 0 0 2px #e6dcc8; touch-action: none; cursor: crosshair; }
+.art-tools { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.art-colors { display: flex; flex-wrap: wrap; gap: 5px; }
+#art-modal .art-colors button { width: 32px; height: 32px; padding: 0; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.15); }
+#art-modal .art-colors button.on { box-shadow: 0 0 0 3px #fffaf0, 0 0 0 5px #4a3b2a; }
+.art-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#art-modal .art-row button { background: #efe5d2; }
+#art-modal .art-row button.on { background: #ffe3a3; box-shadow: inset 0 0 0 2px #e0a93a; }
+#art-modal .art-size { width: 38px; height: 34px; justify-content: center; }
+.art-size i { display: block; border-radius: 50%; background: var(--ink); }
+.art-end { justify-content: flex-end; }
+#art-modal .art-end button.main { background: #ffc14d; padding: 8px 18px; font-size: 15px; }
+.art-view img { display: block; width: 100%; aspect-ratio: 4 / 3; max-height: 70vh; object-fit: contain; background: #fff; border: 10px solid #e0b24a; border-radius: 6px; box-sizing: border-box; }
+.art-view p { margin: 8px 0; text-align: center; font-size: 16px; }
+.art-count { color: var(--muted); font-size: 13px; }

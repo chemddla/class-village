@@ -30,8 +30,8 @@ vertexColorToon.onBeforeCompile = (shader, r) => {
 };
 
 const MUSEUM_Q = new URLSearchParams(location.search).has('museum'); // ?museum: 박물관만, 기증 단계 0~4 (돌 시대) 를 나란히
-const IDS = MUSEUM_Q ? ['museum'] : ['shop', 'smithy', 'townhall', 'seed', 'workshop', 'museum', 'board', 'ranch', 'orchard', 'dock', 'lighthouse', 'bridgeW', 'salon', 'clothes'];
-const NAMES = { shop: '상점', smithy: '작업장', townhall: '마을회관', seed: '꽃집', workshop: '가구 공방', museum: '박물관', board: '마을 게시판', ranch: '사육장', orchard: '공동 과수원', dock: '부두', lighthouse: '나무 망루', bridgeW: '다리', salon: '미용실', clothes: '옷가게' };
+const IDS = MUSEUM_Q ? ['museum'] : ['shop', 'smithy', 'townhall', 'seed', 'workshop', 'museum', 'board', 'ranch', 'orchard', 'dock', 'lighthouse', 'bridgeW', 'salon', 'clothes', 'gallery'];
+const NAMES = { shop: '상점', smithy: '작업장', townhall: '마을회관', seed: '꽃집', workshop: '가구 공방', museum: '박물관', board: '마을 게시판', ranch: '사육장', orchard: '공동 과수원', dock: '부두', lighthouse: '나무 망루', bridgeW: '다리', salon: '미용실', clothes: '옷가게', gallery: '미술관' };
 const S = 22; // 건물 사이 간격 (과수원이 16m 라 넉넉히)
 const MID = (IDS.length - 1) / 2;
 const water = new THREE.MeshLambertMaterial({ color: 0x6fb8d8 });
