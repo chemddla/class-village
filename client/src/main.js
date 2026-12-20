@@ -84,7 +84,7 @@ import { createStoreChest, renderStorePanel } from './village-store.js';
 import { createDonateBox, renderDonatePanel } from './donate.js';
 import { FEAST, DONATE } from '../../shared/donate.js';
 import { STORE } from '../../shared/store.js';
-import { DECOR_BY_ID, DECOR_BENCH, decorSolid, seatNear, SPOT_BY_ID, isFloor, yardName, YARD_STEPS } from '../../shared/decor.js';
+import { DECOR_BY_ID, DECOR_BENCH, decorSolid, seatNear, SPOT_BY_ID, isFloor, yardName, yardStepName, YARD_STEPS } from '../../shared/decor.js';
 import { inArena, DUEL_AMMO, DUEL_HP, duelDamage, CLIMB, climbHeight } from '../../shared/duel.js';
 import { bodyHit } from './duel-hit.js';
 import { EQUIPMENT } from './villager/equipment.js';
@@ -7517,8 +7517,8 @@ function attach(r) {
   // 마을 꾸미기 (server/decor.js): 내가 만들었으면 쓴 돈까지, 친구가 만들었으면 누가 무엇을
   // 꾸밈 알림 글: 터 바닥 2단계부터는 '상점 앞마당을 자갈 마당으로 올렸어요' · 바닥은 깔았어요 · 그 밖은 세웠어요
   const decorSay = (kind, spot) => {
-    const nm = DECOR_BY_ID[kind]?.name ?? kind, y = yardName(SPOT_BY_ID[spot]);
-    if (y && YARD_STEPS.indexOf(kind) > 0) return `${y} 앞마당을 ${nm}으로 올렸어요`; // (단계 이름은 모두 '마당'으로 끝난다)
+    const nm = yardStepName(kind, SPOT_BY_ID[spot]), y = yardName(SPOT_BY_ID[spot]);
+    if (y && YARD_STEPS.indexOf(kind) > 0) return `${y} 앞마당을 ${nm}으로 올렸어요`; // (단계 이름은 모두 '마당'·'완성'으로 끝난다)
     return `${y ? `${y} 앞에` : '마을에'} ${nm}을(를) ${isFloor(DECOR_BY_ID[kind]?.cat) ? '깔았어요' : '세웠어요'}`;
   };
   r.onMessage('decorMade', ([kind, spot, cost]) => toast(`${decorSay(kind, spot)}!${cost ? ` (${fmtC(cost)})` : ''}`));

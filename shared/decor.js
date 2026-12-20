@@ -69,8 +69,8 @@ export const DECOR = [
   // (그림은 client/src/item-icons.js yardSvg)
   { id: 'yard_dirt', cat: 'yard', name: '흙 마당', lv: 1, price: 15, r: 0, cost: { graystone: 4, wood: 4 }, desc: '흙을 단단히 다져 작은 돌을 박았어요. 마당의 첫 단계' },
   { id: 'yard_pebble', cat: 'yard', name: '자갈 마당', lv: 2, price: 30, r: 0, cost: { graystone: 10, darkstone: 3 }, desc: '흙 위에 자갈을 촘촘히. 길의 자갈 바닥과 같은 돌' },
-  { id: 'yard_stone', cat: 'yard', name: '돌판 마당', lv: 3, price: 50, r: 0, cost: { graystone: 16, darkstone: 6 }, desc: '네모난 돌판을 반듯하게. 길의 돌판 바닥과 같은 돌' },
-  { id: 'yard_town', cat: 'yard', name: '보도블록 마당', lv: 4, price: 80, r: 0, cost: { graystone: 16, redstone: 8, darkstone: 6, wood: 4 }, desc: '마지막 단계. 반듯한 보도블록을 엇갈려 깔아, 이웃 마당·동네 빈 땅과 한 무늬로 이어져요' },
+  { id: 'yard_stone', cat: 'yard', name: '건물 마당', lv: 3, price: 50, r: 0, cost: { graystone: 16, darkstone: 6 }, desc: '그 건물다운 바닥을 깔아요 (상점은 체크 타일, 약국은 육각 타일 …). 테두리도 건물마다 달라요' },
+  { id: 'yard_town', cat: 'yard', name: '건물 마당 완성', lv: 4, price: 80, r: 0, cost: { graystone: 16, redstone: 8, darkstone: 6, wood: 4 }, desc: '마지막 단계. 문 앞 무늬와 건물다운 테두리 장식을 더해요' },
 ];
 export const DECOR_BY_ID = Object.fromEntries(DECOR.map((d) => [d.id, d]));
 
@@ -461,7 +461,7 @@ export function paveJoin(id, decor = {}) {
 }
 export const spotsOf = (cat) => DECOR_SPOTS.filter((s) => s.cat === cat);
 // 동네 정비: 동네 터 바닥의 반 넘게(터 하나뿐인 동네는 그 하나)가 오른 단계까지 그 동네 맨땅도 깐다
-// (동네 터 넷 가운데 둘이 돌판·하나가 자갈이면 동네는 돌판 · 넷 다 보도블록 마당이면 동네도 보도블록 마당 → 마을 전체가 한 무늬)
+// (동네 터 넷 가운데 둘이 3단계 이상·하나가 자갈이면 동네는 보도블록 · 3단계부터 동네는 늘 공용 보도블록 → 거리는 하나, 집 마당은 저마다)
 // 저장된 꾸밈에 정비 자리를 더한 것을 돌려준다 (화면이 그릴 때만 쓴다: 저장·서버 규칙은 그대로)
 export function withFill(decor = {}) {
   let out = decor;
@@ -470,7 +470,7 @@ export function withFill(decor = {}) {
     const steps = f.yards.map((id) => yardStep(decor, id)).sort((a, b) => b - a), step = steps[Math.ceil(steps.length / 2) - 1];
     if (!step) continue;
     if (out === decor) out = { ...decor };
-    out[f.id] = [YARD_STEPS[step - 1], ''];
+    out[f.id] = [YARD_STEPS[Math.min(step, 3) === 3 ? 3 : step - 1], '']; // 3단계부터 동네 빈 땅은 건물 무늬가 아니라 공용 보도블록 (거리는 하나로)
   }
   return out;
 }
@@ -496,6 +496,38 @@ export const PICK_CATS = new Set(['yard']);
 export const YARD_STEPS = ['yard_dirt', 'yard_pebble', 'yard_stone', 'yard_town'];
 export const yardStep = (decor, id) => YARD_STEPS.indexOf(decor?.[id]?.[0]) + 1;
 export const yardNext = (decor, id) => YARD_STEPS[yardStep(decor, id)] ?? null;
+// 건물마다 고유한 마당 (docs/건물_터_바닥_설계.md 11장): 1·2단계(흙·자갈)는 모든 터가 같고, 3단계부터 그 건물다운 바닥·테두리
+// name: 3단계 이름 (4단계는 '… 완성') · c3 / c4: 3·4단계 재료 (값은 단계마다 같다) · 그림은 client/src/yard-themes.js
+export const YARD_THEME = {
+  shop: { name: '체크 타일 마당', c3: { graystone: 10, redstone: 6, wood: 4 }, c4: { graystone: 12, redstone: 8, wood: 6, flower: 3 } },
+  smithy: { name: '점판암 마당', c3: { darkstone: 12, graystone: 6, ironore: 2 }, c4: { darkstone: 14, ironore: 4, wood: 6 } },
+  townhall: { name: '화강 판석 마당', c3: { graystone: 18, darkstone: 4 }, c4: { graystone: 20, darkstone: 6, ironore: 3 } },
+  workshop: { name: '나무 마루 마당', c3: { oak: 8, pine: 6 }, c4: { oak: 10, pine: 6, hardwood: 3 } },
+  seed: { name: '꽃길 마당', c3: { graystone: 8, flower: 6, wood: 2 }, c4: { graystone: 6, flower: 10, wood: 4 } },
+  pharmacy: { name: '육각 타일 마당', c3: { graystone: 12, birch: 4 }, c4: { graystone: 12, birch: 4, flower: 6 } },
+  forge: { name: '내화 벽돌 마당', c3: { redstone: 14, darkstone: 4 }, c4: { redstone: 14, darkstone: 6, ironore: 3 } },
+  salon: { name: '분홍 타일 마당', c3: { graystone: 10, redstone: 6, flower: 2 }, c4: { graystone: 10, redstone: 8, flower: 4 } },
+  clothes: { name: '엮음 벽돌 마당', c3: { redstone: 10, darkstone: 6 }, c4: { redstone: 10, darkstone: 6, wood: 4, fluff: 2 } },
+  museum: { name: '대리석 마당', c3: { graystone: 16, shinystone: 2 }, c4: { graystone: 18, shinystone: 3, fossil: 1 } },
+  gallery: { name: '모자이크 마당', c3: { graystone: 8, redstone: 6, darkstone: 4 }, c4: { graystone: 8, redstone: 6, shinystone: 2, crayon: 2 } },
+  ranch: { name: '짚 마당', c3: { wood: 8, stone: 8 }, c4: { wood: 10, stone: 6, fruit: 3 } },
+  orchard: { name: '과수원 벽돌 마당', c3: { redstone: 12, peachwood: 4 }, c4: { redstone: 12, wood: 6, fruit: 4 } },
+  dock: { name: '판자 부두 마당', c3: { pine: 10, wood: 4 }, c4: { pine: 10, wood: 6, ironore: 3 } },
+  lighthouse: { name: '조개 자갈 마당', c3: { graystone: 14, flint: 4 }, c4: { graystone: 14, flint: 4, redstone: 4 } },
+};
+const yardTheme = (spot) => (spot?.cat === 'yard' ? YARD_THEME[spot.plot] : null);
+// 터 바닥 단계 이름 (터마다): 3단계 '육각 타일 마당' · 4단계 '육각 타일 마당 완성' · 그 밖은 꾸밈 이름
+export function yardStepName(kind, spot) {
+  const t = yardTheme(spot), st = YARD_STEPS.indexOf(kind) + 1;
+  if (t && st === 3) return t.name;
+  if (t && st === 4) return `${t.name} 완성`;
+  return DECOR_BY_ID[kind]?.name ?? kind;
+}
+// 꾸밈 재료 (터 바닥 3·4단계는 터마다)
+export function decorCost(kind, spot) {
+  const t = yardTheme(spot), st = YARD_STEPS.indexOf(kind) + 1;
+  return (t && st === 3 && t.c3) || (t && st === 4 && t.c4) || DECOR_BY_ID[kind]?.cost || {};
+}
 export const freeSpot = (decor, kind, hall = Infinity, built) => DECOR_SPOTS.find((s) => s.cat === DECOR_BY_ID[kind]?.cat && spotOpen(s, hall, built) && !decor?.[s.id]) ?? null;
 export const spotCount = (decor, kind, hall = Infinity, built) => {
   const cat = DECOR_BY_ID[kind]?.cat;
@@ -523,9 +555,9 @@ export function cannotDecor(kind, { bag, hall = 0, shop = 0, money = 0, decor = 
     if (!spotOpen(s, hall, built)) return `${yardName(s)}이(가) 지어지면 깔 수 있어요`;
     const next = yardNext(decor, s.id);
     if (!next) return `${yardName(s)} 앞마당은 벌써 마지막 단계예요`;
-    if (kind !== next) return `${yardName(s)} 앞마당은 다음에 ${DECOR_BY_ID[next].name}을(를) 깔 차례예요`; // 단계를 건너뛰거나 내려가지 않는다 (둘이 같이 올리면 뒤엣사람은 여기서)
+    if (kind !== next) return `${yardName(s)} 앞마당은 다음에 ${yardStepName(next, s)}을(를) 깔 차례예요`; // 단계를 건너뛰거나 내려가지 않는다 (둘이 같이 올리면 뒤엣사람은 여기서)
   } else if (!freeSpot(decor, kind, hall, built)) return `${DECOR_CATS[k.cat]} 자리가 다 찼어요${DECOR_SPOTS.some((s) => s.cat === k.cat && !spotOpen(s, hall)) ? ' (마을회관 레벨이 오르면 새 길·광장에 자리가 생겨요)' : ''}`;
-  if (Object.entries(k.cost).some(([m, n]) => countMat(bag, m) < n)) return LACK;
+  if (Object.entries(decorCost(kind, SPOT_BY_ID[spot])).some(([m, n]) => countMat(bag, m) < n)) return LACK;
   if (money < decorPrice(kind, shop)) return `돈이 모자라요. ${decorPrice(kind, shop)} C가 있어야 해요`;
   return '';
 }

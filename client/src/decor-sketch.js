@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { makeDecor, setLampLight, createDecorView, setPaveSolid } from './decor.js';
 import { vertexColorToon, TIME, toon, setCurveStrength } from './materials.js';
 setCurveStrength(0); // 등불 자리 계산(decor.js)도 평평한 땅 기준으로
-import { DECOR, DECOR_BY_ID, DECOR_SPOTS, SPOT_BY_ID, withFill, paveJoin, spotsOf, swingAngle, seesawTilt } from '../../shared/decor.js';
+import { DECOR, DECOR_BY_ID, DECOR_SPOTS, SPOT_BY_ID, withFill, yardName, yardStepName, paveJoin, spotsOf, swingAngle, seesawTilt } from '../../shared/decor.js';
 import { PLAZA, PLOTS } from '../../shared/world.js';
 import { createBuildSites } from './build.js';
 
@@ -97,7 +97,8 @@ if (TOWN_AT) { // 바닥은 종류를 돌아가며 (광장 자갈 · 길 돌판�
     const it = makeDecor(k, { ...s, join: paveJoin(s.id, laid) });
     scene.add(it.g);
     items.push(it);
-    if (s.cat === 'yard') tags.push({ text: `${s.id} ${DECOR_BY_ID[k].name}`, pos: new THREE.Vector3(s.x, -0.2, s.z) });
+    if (s.cat === 'yard') tags.push({ text: `${yardName(s)} · ${yardStepName(k, s)}`, pos: new THREE.Vector3(s.x, -0.2, s.z) }); // 이름표는 한글로 (터 이름 · 단계 이름)
+    else if (s.cat === 'fill') tags.push({ text: `동네 빈 땅 · ${k === 'yard_town' || k === 'yard_stone' ? '보도블록' : DECOR_BY_ID[k].name}`, pos: new THREE.Vector3(s.x, -0.2, s.z) });
     else if (s.cat !== 'pave') tags.push({ text: `${s.id} ${DECOR_BY_ID[k].name}`, pos: new THREE.Vector3(s.x, -0.2, s.z) });
   });
 }

@@ -6,7 +6,7 @@
 import { fromCm, XP } from '../shared/world.js';
 import { MONEY_MAX } from '../shared/shop.js';
 import { takeMats, buildLevel } from '../shared/ages.js';
-import { DECOR_BY_ID, SPOT_BY_ID, PICK_CATS, cannotDecor, decorPrice, freeSpot, yardName } from '../shared/decor.js';
+import { DECOR_BY_ID, SPOT_BY_ID, PICK_CATS, cannotDecor, decorPrice, freeSpot, yardName, decorCost, yardStepName } from '../shared/decor.js';
 import { hallDeskNear } from '../shared/house.js';
 import { checkQuest } from './shop.js';
 
@@ -33,14 +33,14 @@ export function setupDecor(room, v, share) {
     const spot = picked ? SPOT_BY_ID[pick] : freeSpot(v.decor, kind, buildLevel(v, 'townhall'), built);
     const cost = decorPrice(kind, shop);
     p.c = Math.max(0, Math.min(MONEY_MAX, (p.c ?? 0) - cost));
-    const used = takeMats(p.bag, DECOR_BY_ID[kind].cost);
+    const used = takeMats(p.bag, decorCost(kind, spot));
     const name = p.name.slice(0, 12);
     v.decor[spot.id] = [kind, name];
     p.xp += used * DECOR_XP;
     checkQuest(p);
     client.send('decorMade', [kind, spot.id, cost]);
     room.broadcast('decorNew', [kind, spot.id, name]);
-    if (picked) console.log(`[꾸미기] ${name} → ${yardName(spot)} 터에 ${DECOR_BY_ID[kind].name}`);
+    if (picked) console.log(`[꾸미기] ${name} → ${yardName(spot)} 터에 ${yardStepName(kind, spot)}`);
     share();
   });
 }

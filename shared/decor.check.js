@@ -7,7 +7,7 @@ import { PLAN_ROADS, roadDist, roadPath } from './town-plan.js';
 import { LAMP_GAP } from './decor.js';
 import { MATS } from './ages.js';
 import { hallBlocked } from './house.js';
-import { DECOR, DECOR_BY_ID, DECOR_SPOTS, DECOR_CATS, DECOR_BENCH, cleanDecor, freeSpot, isFloor, withFill, cellKey, YARD_STEPS, yardNext, yardName, PICK_CATS, paveJoin, paveCovers, paveOutline, PAVE_NB, PAVE_TIER, outranks, cannotDecor, decorSolid, decorSeats, seatNear, spotPoint, SPOT_BY_ID, seesawTilt, seesawRise, swingAngle, swingOffset } from './decor.js';
+import { DECOR, DECOR_BY_ID, DECOR_SPOTS, DECOR_CATS, DECOR_BENCH, cleanDecor, freeSpot, isFloor, withFill, cellKey, YARD_STEPS, yardNext, YARD_THEME, yardStepName, decorCost, yardName, PICK_CATS, paveJoin, paveCovers, paveOutline, PAVE_NB, PAVE_TIER, outranks, cannotDecor, decorSolid, decorSeats, seatNear, spotPoint, SPOT_BY_ID, seesawTilt, seesawRise, swingAngle, swingOffset } from './decor.js';
 
 // 종류: 분류·재료 이름이 맞고, 분류마다 자리가 있다
 for (const k of DECOR) {
@@ -152,6 +152,19 @@ assert.deepEqual(bad, [], `꾸밈 자리가 겹침:\n${bad.join('\n')}`);
   assert.equal(yardNext({}, 'yshop'), 'yard_dirt');
   assert.equal(yardNext({ yshop: ['yard_town', ''] }, 'yshop'), null);
   assert.equal(freeSpot({}, 'yard_dirt', 9, () => 1)?.cat, 'yard');
+  // 건물마다 고유한 마당: 모든 터에 이름·재료가 있고, 3·4단계 이름·재료가 터마다
+  for (const y of DECOR_SPOTS.filter((x) => x.cat === 'yard')) {
+    const t = YARD_THEME[y.plot];
+    assert.ok(t && t.name && t.c3 && t.c4, `${y.plot} 마당 테마`);
+    for (const m of [...Object.keys(t.c3), ...Object.keys(t.c4)]) assert.ok(MATS[m] && MATS[m].age === 1, `${y.plot} 재료 ${m} (꾸밈 재료는 1시대)`);
+    assert.equal(yardStepName('yard_stone', y), t.name);
+    assert.equal(yardStepName('yard_town', y), `${t.name} 완성`);
+    assert.deepEqual(decorCost('yard_stone', y), t.c3);
+    assert.equal(yardStepName('yard_pebble', y), '자갈 마당', '1·2단계는 모든 터가 같다');
+  }
+  assert.equal(new Set(Object.values(YARD_THEME).map((t) => t.name)).size, Object.keys(YARD_THEME).length, '마당 이름이 겹치지 않음');
+  assert.match(cannotDecor('yard_stone', { ...o, hall: 9, spot: 'ypharmacy', built: () => 1, decor: { ypharmacy: ['yard_dirt', '가'] } }), /자갈 마당을/, '');
+  assert.match(cannotDecor('yard_town', { ...o, hall: 9, spot: 'ypharmacy', built: () => 1, decor: { ypharmacy: ['yard_pebble', '가'] } }), /육각 타일 마당을\(를\) 깔 차례/, '다음 단계 이름도 그 터 마당');
   assert.equal(paveJoin('yshop', { fW1: ['pave_stone', ''] }), 'fW1:pave_stone', '상점 앞마당은 서쪽 큰길 첫 토막과 이어짐');
   assert.ok(PAVE_NB.yshop.length > 0, '상점 앞마당은 큰길과 이웃');
   assert.ok(PAVE_NB.yshop.filter((n) => SPOT_BY_ID[n.id].cat !== 'fill').every((n) => outranks(SPOT_BY_ID[n.id], SPOT_BY_ID.yshop) < 0), '터 바닥은 길·광장 밑');
@@ -178,7 +191,8 @@ assert.deepEqual(bad, [], `꾸밈 자리가 겹침:\n${bad.join('\n')}`);
   const z = yardOf.get('ytownhall'), F = SPOT_BY_ID[z], [a, b, c] = F.yards;
   assert.equal(withFill({})[z], undefined, '아무것도 안 깔리면 정비 없음');
   assert.equal(withFill({ [a]: ['yard_town', ''] })[z], undefined, `${F.yards.length}곳 가운데 하나만 깔리면 아직`);
-  assert.deepEqual(withFill({ [a]: ['yard_town', ''], [b]: ['yard_stone', ''], [c]: ['yard_pebble', ''] })[z], ['yard_stone', ''], '반 넘게 오른 단계까지');
+  assert.deepEqual(withFill({ [a]: ['yard_town', ''], [b]: ['yard_pebble', ''], [c]: ['yard_pebble', ''] })[z], ['yard_pebble', ''], '반 넘게 오른 단계까지');
+  assert.deepEqual(withFill({ [a]: ['yard_town', ''], [b]: ['yard_stone', ''], [c]: ['yard_pebble', ''] })[z], ['yard_town', ''], '3단계부터 동네는 공용 보도블록');
   assert.deepEqual(withFill(Object.fromEntries(F.yards.map((y) => [y, ['yard_town', '']])))[z], ['yard_town', ''], '다 마지막 단계면 동네도 마지막 단계');
   assert.deepEqual(withFill({ yshop: ['yard_pebble', ''] })[yardOf.get('yshop')], ['yard_pebble', ''], '터 하나뿐인 동네는 그 터 단계');
   assert.deepEqual(cleanDecor({ [z]: ['yard_stone', ''] }), {}, '정비는 저장하지 않는다');

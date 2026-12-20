@@ -545,10 +545,33 @@ const YARD = {
   yard_stone: () => [P(PATCH, { wash: '#e2dacb' }), P('M12 5v14M3 12h18', NO)],
   yard_town: () => [P(PATCH, { wash: '#e8d6b4' }), P('M3 9.7h18M3 14.3h18M8 5v4.7M16 5v4.7M12 9.7v4.6M8 14.3V19M16 14.3V19', NO), P('M12 1.8l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2L9.1 3.9l2-.3z', { wash: GOLD })], // 반 장씩 어긋난 돌 + 마지막 단계 별
 };
+// 건물 마당 (3·4단계는 터마다, docs/건물_터_바닥_설계.md 11장): 그 바닥 한 조각 · 4단계는 별을 더한다
+const R = (x, y, w, h, a = {}) => P(`M${x} ${y}h${w}v${h}h-${w}z`, a);
+const STAR = 'M12 1.8l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2L9.1 3.9l2-.3z';
+const YARD_PLOT = {
+  shop: () => [P(PATCH, { wash: '#eedfc0' }), R(3, 5, 9, 7, { wash: '#9a6a48' }), R(12, 12, 9, 7, { wash: '#9a6a48' })], // 바둑판 타일
+  smithy: () => [P(PATCH, { wash: '#5d6672' }), P('M3 11l7 1 11-2M10 12l-2 7M14 11l1-6', NO)], // 들쭉날쭉한 점판암
+  townhall: () => [P(PATCH, { wash: '#ddd8cc' }), P('M12 5v14M3 12h18', NO), C(12, 12, 3.2, { wash: GOLD })], // 큰 판석 + 문장
+  workshop: () => [P(PATCH, { wash: WOOD }), P('M7.5 5v14M12 5v14M16.5 5v14M3 13h4.5M7.5 9.5H12M12 15h4.5M16.5 10.5H21', NO)], // 나무 마루
+  seed: () => [P(PATCH, { wash: '#9ccf72' }), C(7.5, 15, 2.3, { wash: GREY }), C(12, 11, 2.3, { wash: GREY }), C(16.5, 7.8, 2.1, { wash: GREY })], // 잔디 + 디딤돌
+  pharmacy: () => [P(PATCH, { wash: '#d6ecc6' }), P('M8.5 6.5l3.2 1.9v3.7l-3.2 1.9-3.2-1.9V8.4z', { wash: '#f6f8f2' }), P('M15.5 10.5l3.2 1.9v3.7l-3.2 1.9-3.2-1.9v-3.7z', { wash: '#bfe0ae' })], // 육각 타일
+  forge: () => [P(PATCH, { wash: '#b85a3c' }), P('M3 9.7h18M3 14.3h18M9 5v4.7M15 9.7v4.6M9 14.3V19', NO)], // 내화 벽돌
+  salon: () => [P(PATCH, { wash: '#fbf0f2' }), P('M8 6l4 6-4 6-4-6z', { wash: '#f3a0b4' }), P('M16 6l4 6-4 6-4-6z', { wash: '#f3a0b4' })], // 분홍 마름모
+  clothes: () => [P(PATCH, { wash: '#e9dcc0' }), R(3, 5, 9, 7, { wash: '#46598a' }), R(12, 12, 9, 7, { wash: '#46598a' }), P('M16.5 5v7M7.5 12v7', NO)], // 남색·크림 엮기
+  museum: () => [P(PATCH, { wash: '#f2f0ea' }), P('M4 8c4 1 6 5 10 4s5 3 6 5', NO), P('M12 8.5l1.6 3.5-1.6 3.5-1.6-3.5z', { wash: '#c05050' })], // 대리석 결 + 나침반
+  gallery: () => [P(PATCH, { wash: 'none' }), R(3, 5, 9, 7, { wash: '#e07a5f' }), R(12, 5, 9, 7, { wash: '#81b29a' }), R(3, 12, 9, 7, { wash: '#4a86c5' }), R(12, 12, 9, 7, { wash: '#f2cc8f' })], // 모자이크
+  ranch: () => [P(PATCH, { wash: '#c4aa80' }), P('M5 8.5l4 1M12 14.5l4-1M5.5 15l3 1M13 7.5l3 1', NO), C(16, 14.5, 2.6, { wash: WOOD })], // 짚 + 통나무 디딤판
+  orchard: () => [P(PATCH, { wash: '#b0604f' }), P('M3 9.7h18M3 14.3h18M9 5v4.7M15 9.7v4.6M9 14.3V19', NO), C(15, 12, 2.2, { wash: '#e0a040' })], // 오래된 벽돌 + 낙엽
+  dock: () => [P(PATCH, { wash: '#a89c86' }), P('M7.5 5v14M12 5v14M16.5 5v14', NO)], // 바랜 판자
+  lighthouse: () => [P(PATCH, { wash: '#f4f0e6' }), P('M3 10c3-2 6 2 9 0s6 2 9 0v4c-3 2-6-2-9 0s-6-2-9 0z', { wash: '#6fa8c8' })], // 조개 자갈 + 물결
+};
+const YARD_STEP_ID = ['yard_dirt', 'yard_pebble', 'yard_stone', 'yard_town'];
 const yardCache = new Map();
-export function yardSvg(id) {
-  if (!yardCache.has(id)) yardCache.set(id, YARD[id] ? svg(YARD[id](), `yard-${id}`, undefined) : '');
-  return yardCache.get(id);
+// yardSvg(꾸밈 id, 터 건물 id): 1·2단계는 모든 터가 같은 그림, 3·4단계는 그 건물 마당 (건물을 안 주면 예전 그림)
+export function yardSvg(id, plot) {
+  const st = YARD_STEP_ID.indexOf(id) + 1, own = plot && st >= 3 && YARD_PLOT[plot], key = own ? `${id}-${plot}` : id;
+  if (!yardCache.has(key)) yardCache.set(key, own ? svg([...YARD_PLOT[plot](), ...(st === 4 ? [P(STAR, { wash: GOLD })] : [])], `yard-${key}`, undefined) : YARD[id] ? svg(YARD[id](), `yard-${id}`, undefined) : '');
+  return yardCache.get(key);
 }
 
 const toolCache = new Map();
