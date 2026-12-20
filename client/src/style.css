@@ -696,7 +696,7 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 .shop-row .nm small { color: var(--muted); }
 .shop-row .pr { margin-left: auto; color: #c98a12; font-size: 12px; white-space: normal; text-align: right; }
 .shop-row .note { margin: 2px 0; font-size: 11px; line-height: 1.5; color: var(--muted); }
-/* 재료·값 꼬리표 (작업대·약제소): 나란히 놓이고 꼬리표 가운데서는 줄이 바뀌지 않는다 */
+/* 재료·값 꼬리표 (작업대·약국): 나란히 놓이고 꼬리표 가운데서는 줄이 바뀌지 않는다 */
 .chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; font-size: 11px; font-weight: 700; color: #7a5a2e; }
 .chips span { padding: 1px 7px; border-radius: 8px; background: #f3e8d2; white-space: nowrap; }
 .chips span.lack { background: #fde3df; color: #d0453a; }

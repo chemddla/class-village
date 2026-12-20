@@ -53,7 +53,7 @@ export function createWorkbench(scene, at, ready = () => true) { // at: 놓는 �
 
 // 공사 게시판 (shared/house.js BUILD_BOARDS): 건물마다 그 가게에 어울리는 모양. 어느 것이든 흰 공고문(공사 종이)이 붙어 있다. 판은 +z(문 쪽 카메라)를 본다
 //   미용실: 금빛 받침 위 둥근 거울 판 + 가위·빗 · 옷가게: 작은 옷걸이 봉에 건 티셔츠 판 + 가격표
-//   꽃집: 나무 A 자 칠판 이젤 + 분필 꽃 + 발치 화분 · 박물관: 황동 테 남색 안내판 + 위 작은 신전 지붕 · 약제소: 흰 철제 받침 + 초록 십자 + 민트 판
+//   꽃집: 나무 A 자 칠판 이젤 + 분필 꽃 + 발치 화분 · 박물관: 황동 테 남색 안내판 + 위 작은 신전 지붕 · 약국: 흰 철제 받침 + 초록 십자 + 민트 판
 const BOARD_LOOKS = {
   salon(add) {
     const GOLD = 0xc08c52, PINK = 0xf2c4cf, CREAM = 0xfffaf2, INK = 0x5a4a6a;
@@ -354,10 +354,10 @@ export function renderForgePanel(el, { bag, own, up = [], armors = [], worn = []
   for (const b of el.querySelectorAll('button[data-enh]')) b.onclick = () => send('enhance', b.dataset.enh);
 }
 
-// ── 약제대 창 (약제소 안 계산대): 과일·꽃·버섯·몬스터 재료로 회복 물약 (shared/shop.js POTIONS) ──
+// ── 약제대 창 (약국 안 계산대): 과일·꽃·버섯·몬스터 재료로 회복 물약 (shared/shop.js POTIONS) ──
 export function renderPharmPanel(el, { bag, lv = 0, shop = 0, money = 0, send }) {
-  let h = `<h3>약제소 Lv${lv} <small>재료를 달여 회복 물약을 만들어요</small></h3>`;
-  if (lv < 10) h += '<p class="inv-help">약제소 레벨이 오르면 만들 수 있는 물약이 늘어나요.<br>약제소 표지판 앞에서 <b>X</b>를 눌러 친구들과 함께 레벨을 올려요.</p>';
+  let h = `<h3>약국 Lv${lv} <small>재료를 달여 회복 물약을 만들어요</small></h3>`;
+  if (lv < 10) h += '<p class="inv-help">약국 레벨이 오르면 만들 수 있는 물약이 늘어나요.<br>약국 표지판 앞에서 <b>X</b>를 눌러 친구들과 함께 레벨을 올려요.</p>';
   for (const r of POTIONS) {
     if (r.lv > lv + 1) continue; // 다음 레벨 것까지만 (잠금으로) 보여 준다
     const have = bag.get(r.id) ?? 0;

@@ -1084,7 +1084,7 @@ class VillageRoom extends Room {
     // 과일 먹기: [과일 이름]. 가방에서 하나 뺀다 (체력은 화면이 세므로 화면이 채운다)
     this.onMessage('eat', (client, item) => {
       const p = this.state.players.get(client.sessionId);
-      const pot = typeof item === 'string' && Object.hasOwn(POTION_BY_ID, item); // 약제소 물약도 같은 길로 마신다
+      const pot = typeof item === 'string' && Object.hasOwn(POTION_BY_ID, item); // 약국 물약도 같은 길로 마신다
       if (!p || !(FRUITS.includes(item) || WILD_FRUITS.includes(item) || item === 'reed_root' || pot) || !(p.bag.get(item) > 0)) return; // 도토리·머루·블루베리·늪 연근도 먹을 수 있다
       const now = Date.now();
       if (now - (client.userData?.eatAt ?? 0) < 400) return;
@@ -1403,7 +1403,7 @@ class VillageRoom extends Room {
         p.bl = BAG_INF;
         for (const { id } of [...WOODS, ...STONES, ...LOOT, ...CRAFTED, ...MUSHROOMS, ...FISH.filter((f) => f.where === 'creek' || f.where === 'swamp'), ...BUGS.filter((b) => b.forest)]) p.bag.set(id, BAG_MAX);
         p.bag.set(FOREST_FRUIT, BAG_MAX); // 깊은 숲 재료도 (건물 Lv6~10 공사 시험)
-        for (const id of [...FRUITS, ...FLOWER_ITEMS.map((f) => f.id), ...BUGS.filter((b) => !b.forest).map((b) => b.id)]) p.bag.set(id, BAG_MAX); // 과일·꽃·곤충 (약제소 물약 시험)
+        for (const id of [...FRUITS, ...FLOWER_ITEMS.map((f) => f.id), ...BUGS.filter((b) => !b.forest).map((b) => b.id)]) p.bag.set(id, BAG_MAX); // 과일·꽃·곤충 (약국 물약 시험)
         return;
       }
       const townCmd = FREE_LOOK && t.match(/^\/town (\d+)$/);
@@ -1463,7 +1463,7 @@ class VillageRoom extends Room {
         client.send('fix', [p.x, p.z]);
         return;
       }
-      if (FREE_LOOK && t === '/pharm') { // 약제소 안 시험: 약제소가 없으면 Lv1 로 짓고 약제소 문 앞으로
+      if (FREE_LOOK && t === '/pharm') { // 약국 안 시험: 약국이 없으면 Lv1 로 짓고 약국 문 앞으로
         if (!this.village.built.pharmacy) { this.village.built.pharmacy = 1; delete this.village.work.pharmacy; this.broadcast('village', this.village); }
         const [fx, fz] = visitDoor('pharmacy', this.village);
         this.stopFishing(client.sessionId);

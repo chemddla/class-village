@@ -813,7 +813,7 @@ function building(id, age, W, D, lv = 5) {
       parts.push(box(1.0, 0.02, 0.5, 0, 0.01, front + 0.45, PINK));
     }
     wins = []; lamps = [-0.85, 0.85]; lampZ = front + 0.75;
-  } else if (id === 'pharmacy') { // 약제소: 연두 통나무 벽 + 짙은 초록 박공지붕 · 문 옆 약초 다발 · Lv2 물약 병 간판 · Lv3 문 양옆 약초 화분·물약 선반
+  } else if (id === 'pharmacy') { // 약국: 연두 통나무 벽 + 짙은 초록 박공지붕 · 문 옆 약초 다발 · Lv2 물약 병 간판 · Lv3 문 양옆 약초 화분·물약 선반
     const rise = Math.min(1.6, bw * 0.36);
     if (stone) plankWalls(parts, bw, bd, H, { wall: 0xdcefd2, line: 0xb9d6a8 });
     else { stoneBase(parts, bw + 0.5, bd + 0.5, 1.1); logWalls(parts, bw, bd, H, { a: 0x9fbf7a, b: 0xb8d494 }); }

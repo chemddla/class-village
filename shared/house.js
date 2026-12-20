@@ -503,7 +503,7 @@ export function flowerBlocked(x, z, r = 0.3) {
   if (boardNear('seed', x, z, BOARD_R + r)) return true; // 공사 게시판
   return FLOWER_SOLIDS.some(([sx, sz, w, d]) => Math.abs(x - sx) < w / 2 + r && Math.abs(z - sz) < d / 2 + r);
 }
-// ── 약제소 안 ── 옷가게와 작업장 방 사이 (약제소가 Lv1 로 서면 북쪽 문으로 들어간다. 뒤 벽 계산대가 약제대: 회복 물약을 만든다 · 문 옆 공사 게시판). 앞(문 쪽)이 +z
+// ── 약국 안 ── 옷가게와 작업장 방 사이 (약국이 Lv1 로 서면 북쪽 문으로 들어간다. 뒤 벽 계산대가 약제대: 회복 물약을 만든다 · 문 옆 공사 게시판). 앞(문 쪽)이 +z
 // 흰·민트 타일 · 뒤 벽 유리 진열 계산대와 약 서랍장 (초록 십자 간판) · 왼쪽 벽 철제 진열대 · 오른쪽 벽 혈압계·대기 의자 · 가운데 물약 진열대 (client/src/pharm-room.js)
 export const PHARM_LOT = 91;
 export const PHARM_ROOM = { x: 45, z: -310, w: 8, d: 6 };
@@ -594,7 +594,7 @@ export const ranchBlocked = barnBlocked(RANCH_ROOM, RANCH_SOLIDS, 'ranch');
 export const orchardBlocked = barnBlocked(ORCHARD_ROOM, ORCHARD_SOLIDS, 'orchard');
 export const RANCH_IN = [RANCH_ROOM.x, RANCH_ROOM.z + RANCH_ROOM.d / 2 - 0.5];
 export const ORCHARD_IN = [ORCHARD_ROOM.x, ORCHARD_ROOM.z + ORCHARD_ROOM.d / 2 - 0.5];
-// 들어가는 가게 (미용실·옷가게·작업장·마을회관·상점·가구 공방·꽃집·박물관·약제소·사육장·과수원): 마을 터 id → 방 번호 · 안 문 앞 · 바깥 문 앞 · 막힌 곳
+// 들어가는 가게 (미용실·옷가게·작업장·마을회관·상점·가구 공방·꽃집·박물관·약국·사육장·과수원): 마을 터 id → 방 번호 · 안 문 앞 · 바깥 문 앞 · 막힌 곳
 // reach: 바깥 문 앞에서 '들어가기'가 뜨는 거리 (m, 없으면 2.4). 작업장은 문 옆에 작업대·표지판이 있어 짧게
 export const VISITS = {
   salon: { lot: SALON_LOT, in: SALON_IN, out: SALON_OUT, blocked: salonBlocked, name: '미용실' },
@@ -605,7 +605,7 @@ export const VISITS = {
   workshop: { lot: WORKSHOP_LOT, in: WORKSHOP_IN, out: WORKSHOP_OUT, blocked: workshopBlocked, name: '가구 공방', reach: 1.8 },
   seed: { lot: FLOWER_LOT, in: FLOWER_IN, out: FLOWER_OUT, blocked: flowerBlocked, name: '꽃집' },
   museum: { lot: MUSEUM_LOT, in: MUSEUM_IN, out: MUSEUM_OUT, blocked: museumBlocked, name: '박물관' },
-  pharmacy: { lot: PHARM_LOT, in: PHARM_IN, out: PHARM_OUT, blocked: pharmBlocked, name: '약제소' },
+  pharmacy: { lot: PHARM_LOT, in: PHARM_IN, out: PHARM_OUT, blocked: pharmBlocked, name: '약국' },
   ranch: { lot: RANCH_LOT, in: RANCH_IN, out: hutDoor(PLOTS.find((p) => p.id === 'ranch')), blocked: ranchBlocked, name: '사육장 관리소', reach: 1.6 },
   orchard: { lot: ORCHARD_LOT, in: ORCHARD_IN, out: hutDoor(PLOTS.find((p) => p.id === 'orchard')), blocked: orchardBlocked, name: '과수원 관리소', reach: 1.6 },
 };

@@ -124,7 +124,7 @@ export const RECIPES = [
     note: `${ARMOR_SLOTS[a.slot].icon} ${ARMOR_SLOTS[a.slot].name} 방어구 · ${armorText(a)}. ${ARMOR_TIERS[a.tier].name} 세 부위를 모두 입으면 세트 효과: ${armorText(ARMOR_TIERS[a.tier].set)}` })),
 ].filter((r) => !r.tool || TOOLS.includes(r.tool));
 
-// 약제소 약제대에서 만드는 회복 물약 (가방에 드는 1회용 stock · pharm: 작업장이 아니라 약제소 레벨로 열린다)
+// 약국 약제대에서 만드는 회복 물약 (가방에 드는 1회용 stock · pharm: 작업장이 아니라 약국 레벨로 열린다)
 // 가방(I)에서 누르면 마셔서 hp·mp 만큼 찬다 (FULL = 가득). 마신 뒤 POTION_CD 동안은 다른 물약을 못 마신다
 export const FULL = 9999;
 export const POTION_CD = 3000;
@@ -142,7 +142,7 @@ export const POTIONS = [
 ].map((r) => ({ ...r, stock: r.id, pharm: true, n: r.n ?? 1,
   note: `마시면 ${[r.hp && `체력 ${r.hp >= FULL ? '가득' : `+${r.hp}`}`, r.mp && `마나 ${r.mp >= FULL ? '가득' : `+${r.mp}`}`].filter(Boolean).join(' · ')}${r.n > 1 ? ` · 한 번에 ${r.n}병` : ''}. 가방(I)에서 눌러 마셔요` }));
 export const POTION_BY_ID = Object.fromEntries(POTIONS.map((r) => [r.id, r]));
-// 약제소 레벨마다 열리는 물약을 공사 창 안내에 적는다
+// 약국 레벨마다 열리는 물약을 공사 창 안내에 적는다
 POTIONS.forEach((r) => { const a = BUILDINGS.pharmacy.ages[Math.floor((r.lv - 1) / 5)]; (a.opens ??= []).push(`약제대: ${r.name} 만들기`); });
 export const RECIPE_BY_ID = Object.fromEntries([...RECIPES, ...POTIONS].map((r) => [r.id, r]));
 // 가방 칸: 물건 한 종류가 한 칸 (한 칸에 BAG_MAX 개까지). 처음 BAG_SLOTS 칸, 가방 Lv(bl) 마다 늘어난다. 도구는 칸을 쓰지 않는다
@@ -195,7 +195,7 @@ export function cannotJob2Make(r, { job, lv, j2 = '', jq = '', js = 0 }) {
   if (!job2MakeStep(r, jq, js)) return `${J.name} 2차 전직 퀘스트 1·2단계를 먼저 마쳐요`;
   return '';
 }
-export const needSmith = (r) => `${r.pharm ? '약제소가' : '작업장이'} ${lvGa(r.lv)} 되면 만들 수 있어요`;
+export const needSmith = (r) => `${r.pharm ? '약국이' : '작업장이'} ${lvGa(r.lv)} 되면 만들 수 있어요`;
 // j2 · jq · js: 2차 직업 · 진행 중인 2차 전직 갈래 · 그 단계 (2차 무기 제작법만 본다, job2Recipe)
 export function cannotMake(r, { bag, own, lv, job, smith = 0, shop = 0, money = 0, bl = 0, up = [], j2 = '', jq = '', js = 0, armors = [] }) {
   if (r.armor && armors.includes(r.armor)) return '이미 가지고 있어요';

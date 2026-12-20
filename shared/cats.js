@@ -39,7 +39,7 @@ export const CAT_POSTS = {
   shop: { open: 'shop', spots: [[-55.7, -308.6, -57.5, -308.6, { via: [[-55.4, -310.45]], seat: 0.65 }], [-55.7, -307.75, -57.5, -307.75, { via: [[-55.4, -310.45], [-55.1, -309.6], [-55.1, -307.75]], seat: 0.65 }]] },
   smithy: { open: 'make', spots: [[62.1, -312.5, 60, -312.1], [58.2, -312.5, 60, -312.1]] }, // 작업장 안 장인 작업대 양끝 (shared/house.js SMITHY_BENCH)
   workshop: { open: 'furn', spots: [[-74.9, -312.5, -77, -312.1]] }, // 가구 공방 안 공방 작업대 오른쪽 끝 (shared/house.js WORKSHOP_BENCH)
-  pharmacy: { open: 'pharm', spots: [[47.0, -312.3, 45.6, -310.8]] }, // 약제소 안 계산대(약제대) 오른쪽 끝 (shared/house.js PHARM_COUNTER) · 말을 걸면 물약 만들기
+  pharmacy: { open: 'pharm', spots: [[47.0, -312.3, 45.6, -310.8]] }, // 약국 안 계산대(약제대) 오른쪽 끝 (shared/house.js PHARM_COUNTER) · 말을 걸면 물약 만들기
   forge: { open: 'forge', spots: [[30.5, 0.3, 29, 0.3], [27.5, 0.5, 29, 0.3]] },
   // 마을회관: 안 민원 창구 1·2 뒤 (shared/house.js HALL_DESKS · 창구 끝을 돌아 들어간다). 꾸미기 창은 창구 앞(shared/world.js DECOR_BENCH)에서
   // 창구 뒤 둥근 의자(HALL_DESKS · 자리 윗면 0.5m)에 앉는다

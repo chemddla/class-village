@@ -228,14 +228,14 @@ console.log('house: 모두 통과');
   console.log('house: 꽃집 안 통과');
 }
 
-// 약제소 안 (2026-12-19): 옷가게·작업장 방과 겹치지 않고, 안 문 앞은 비어 있고, 계산대 앞에 설 수 있다
+// 약국 안 (2026-12-19): 옷가게·작업장 방과 겹치지 않고, 안 문 앞은 비어 있고, 계산대 앞에 설 수 있다
 {
   const { PHARM_LOT, PHARM_ROOM: R, PHARM_IN, PHARM_SOLIDS, VISITS, CLOTHES_LOT, SMITHY_LOT } = await import('./house.js');
   const v = VISITS.pharmacy;
   assert.equal(v.lot, PHARM_LOT);
   assert.equal(roomAt(...PHARM_IN), PHARM_LOT);
   assert.ok(!v.blocked(...PHARM_IN), '안 문 앞은 비어 있음');
-  for (const x of [R.x - R.w / 2 + 0.3, R.x + R.w / 2 - 0.3]) assert.equal(roomAt(x, R.z), PHARM_LOT, '방 끝까지 약제소');
+  for (const x of [R.x - R.w / 2 + 0.3, R.x + R.w / 2 - 0.3]) assert.equal(roomAt(x, R.z), PHARM_LOT, '방 끝까지 약국');
   assert.equal(roomAt(30, -310), CLOTHES_LOT, '옷가게는 그대로');
   assert.equal(roomAt(60, -310), SMITHY_LOT, '작업장은 그대로');
   for (const [x, z] of PHARM_SOLIDS) assert.ok(v.blocked(x, z), '진열대는 막힘');
@@ -243,10 +243,10 @@ console.log('house: 모두 통과');
   assert.ok(!v.blocked(42.7, -307.9), '공사 게시판 앞에 설 수 있음');
   const { PHARM_BENCH } = await import('./world.js');
   const { CAT_POSTS } = await import('./cats.js');
-  assert.ok(roomAt(PHARM_BENCH.x, PHARM_BENCH.z) === PHARM_LOT && v.blocked(PHARM_BENCH.x, PHARM_BENCH.z), '약제대는 약제소 안 계산대');
+  assert.ok(roomAt(PHARM_BENCH.x, PHARM_BENCH.z) === PHARM_LOT && v.blocked(PHARM_BENCH.x, PHARM_BENCH.z), '약제대는 약국 안 계산대');
   const [kx, kz] = CAT_POSTS.pharmacy.spots[0];
   assert.ok(roomAt(kx, kz) === PHARM_LOT && !v.blocked(kx, kz, 0.25), '담당 고양이 자리는 계산대 곁 빈자리');
-  console.log('house: 약제소 안 통과');
+  console.log('house: 약국 안 통과');
 }
 
 // 박물관 안 (2026-12-19): 로비 + 세 전시관. 방 사이 문 앞·건너편 설 자리는 비어 있고 맞는 방 · 집 방들과 겹치지 않는다

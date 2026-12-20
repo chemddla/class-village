@@ -1,6 +1,7 @@
 // 마을 지도 데이터 (화면과 서버가 함께 사용)
 // 같은 시드로 만들기 때문에 지도 자체를 네트워크로 보낼 필요가 없다.
 import { inRace, raceBlocked, PLAY_PORTAL } from './race.js';
+import { PLAN_ROADS, PLAN_SQUARES, PLAN_PLOTS, PLAZA_PLAN, roadPath } from './town-plan.js';
 import { inArena, arenaBlocked } from './duel.js';
 import { inDungeon, dungeonBlocked, DG_GATE, DUNGEONS } from './dungeon.js';
 import { inRaid, raidBlocked, RAID_EXIT, RAID_PILLARS } from './raid.js';
@@ -1144,7 +1145,7 @@ export const LAKES = [
   { name: '동쪽 숲 호수', x: 66, z: -30, r: 9.5 },
   { name: '서쪽 숲 호수', x: -86, z: -40, r: 8 }, // 2026-12-19: 주택 마을이 넓어져 강 북쪽 숲으로 옮김 (예전 -92, 62)
   { name: '남쪽 연못', x: 26, z: 60, r: 5.5 },
-  { name: '북쪽 연못', x: -52, z: -97, r: 5 },
+  { name: '북쪽 연못', x: 20, z: -84, r: 5 }, // 2026-12-20: 천문대 산 중턱(-52, -97)에서 별 광장 북쪽 꽃밭 빈터로 옮김 (산 중턱 호숫가를 평평하게 깎으면 절벽이 생겨서)
 ];
 // 그 방향의 호숫가까지 거리 (가운데에서)
 export function lakeEdge(l, a) {
@@ -1169,9 +1170,11 @@ export const MEADOWS = [
 const inMeadow = (x, z, margin = 0) => MEADOWS.some((m) => Math.hypot(x - m.x, z - m.z) < m.r + margin)
   || HILLS.some(([hx, hz, hr]) => Math.hypot(x - hx, z - hz) < hr * 0.3 + margin); // 언덕 꼭대기도 풀만 난 빈터
 
-// 언덕: 숲에 솟은 둥근 언덕 [x, z, 반지름, 높이] (높이는 화면에만: 걷기·부딪힘은 평평한 땅처럼)
+// 언덕: 숲에 솟은 둥근 언덕 [x, z, 반지름, 높이, 모양] (높이는 화면에만: 걷기·부딪힘은 평평한 땅처럼)
+// 모양 { R0, R1, app, cap }: 산 (북서쪽 천문대 산, 2026-12-20). 반지름 28 은 숲 만들기(꼭대기 빈터)에 쓰여 그대로 두고, 높이만 따로 넓게 퍼진다
+//   기슭까지 거리 R0(뒤쪽) ~ R1(오르는 쪽 app°, +x 에서 +z 쪽으로 잰 각) · 오르는 쪽(동쪽, 별 광장 쪽) 가장 가파른 곳 약 23° · 뒤쪽은 서쪽 숲 호수 둘레를 깎아도 절벽이 안 생기게 좁다 · cap: 꼭대기 뾰족한 정도
 export const HILLS = [
-  [75, -78, 30, 5.5], [-72, -80, 28, 4.5], [78, 80, 30, 5], [-75, 88, 26, 4.5],
+  [75, -78, 30, 5.5], [-72, -80, 28, 16, { R0: 30, R1: 62, app: 20, cap: 0.1 }], [78, 80, 30, 5], [-75, 88, 26, 4.5],
   [102, 18, 18, 3.5], [-108, 0, 16, 3], [36, 96, 18, 3], [30, -102, 16, 3],
   [-32, -74, 12, 2.2], [58, 46, 12, 2], [-38, 74, 13, 2.2],
 ];
@@ -1186,7 +1189,9 @@ export const SPAWN = { x: 0, z: 0 }; // 광장 가운데(0, 3)에서 북쪽으�
 // 광장을 가운데 두고 큰길 네 갈래: 북쪽(다리 → 박물관 → 등대) · 남쪽(꽃집·마을회관 → 부두) · 서쪽(상점·공방 → 주택 마을) · 동쪽(작업장 → 과수원)
 // 강 남쪽 서편은 사는 곳(집 터 30칸), 동편은 일하는 곳, 강 북쪽은 문화 구역, 나머지 숲은 재료를 캐는 곳
 // 광장: 돌만 깔린 빈 마당. 분수·의자·가로등은 나중에 학생들이 지을 것이라 지금은 없다
-export const PLAZA = { x: 0, z: 3, r: 8 }; // 처음 나타나는 자리(SPAWN)와 따로: 광장·길·숲 자리는 그대로
+// 2026-12-20 도시계획 (shared/town-plan.js): 광장을 반지름 8 → 13m 로 넓히고 가운데를 남쪽으로 2m. 숲 만들기는 예전 광장(OLD_PLAZA)으로 해서 나무·바위 자리가 그대로
+export const PLAZA = { ...PLAZA_PLAN }; // 처음 나타나는 자리(SPAWN)와 따로
+const OLD_PLAZA = { x: 0, z: 3, r: 8 };
 export const PLAZA_PAVED = false; // 광장 돌바닥: 일단 꺼 둠 (모래 마당만). 다시 깔려면 true
 export const inPlaza = (x, z, margin = 0) => Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r + margin;
 
@@ -1207,8 +1212,7 @@ export const ROADS = [
   [-14.5, -11.5, 33.5, 97.5], // 주택 마을 동쪽 끝 골목 (3번 길 남쪽)
   [-50, -48, -6, 1.5], // 1번 길 → 서쪽 다리 터
   [49, 51, -5.5, 1.5], // 동쪽 큰길 → 동쪽 다리 터
-  [-3, -1.5, 22.5, 24.5], // 남쪽 큰길 → 마을회관 앞
-];
+]; // (옛 마을회관 앞 짧은 길은 마을회관을 옮기며 없앰)
 // (some + 배열 풀어 쓰기는 느리다: 마을 땅을 만들 때 꼭짓점 36만 개마다 불려 0.24초가 들었다)
 export function onRoad(x, z, margin = 0, roads = ROADS) {
   for (let i = 0; i < roads.length; i++) {
@@ -1218,31 +1222,69 @@ export function onRoad(x, z, margin = 0, roads = ROADS) {
   return false;
 }
 
+// 계획 길 (shared/town-plan.js PLAN_ROADS·PLAN_SQUARES): 마을회관 레벨(lv)이 되면 열린다. 숲은 처음부터 비워 두고(풀밭), 흙길은 열린 것만 칠한다
+// 토막 [ax, az, bx, bz, 반너비, lv] · 둥근 광장은 길이 0 인 토막. 8m 칸마다 닿을 수 있는 토막만 모아 둔다 (땅 꼭짓점 36만 개마다 부른다)
+const PLAN_SEGS = [
+  ...PLAN_ROADS.flatMap((r) => { const pts = roadPath(r, 2); return pts.slice(1).map((b, i) => [...pts[i], ...b, r.w / 2, r.lv]); }),
+  ...PLAN_SQUARES.map((q) => [q.x, q.z, q.x, q.z, q.r, q.lv]),
+];
+const SEG_CELL = 8, SEG_REACH = 3;
+const segCells = new Map();
+for (const g of PLAN_SEGS) {
+  const reach = SEG_REACH;
+  for (let cx = Math.floor((Math.min(g[0], g[2]) - g[4] - reach) / SEG_CELL); cx <= Math.floor((Math.max(g[0], g[2]) + g[4] + reach) / SEG_CELL); cx++) {
+    for (let cz = Math.floor((Math.min(g[1], g[3]) - g[4] - reach) / SEG_CELL); cz <= Math.floor((Math.max(g[1], g[3]) + g[4] + reach) / SEG_CELL); cz++) {
+      const k = cx * 1000 + cz;
+      if (!segCells.has(k)) segCells.set(k, []);
+      segCells.get(k).push(g);
+    }
+  }
+}
+// (x, z) 가 계획 길 위면 그 길이 열리는 가장 낮은 레벨, 아니면 0 (margin: 길 가장자리에서 더 넓게, 3m 까지)
+export function planRoadLv(x, z, margin = 0) {
+  const list = segCells.get(Math.floor(x / SEG_CELL) * 1000 + Math.floor(z / SEG_CELL));
+  if (!list) return 0;
+  let best = 0;
+  for (let i = 0; i < list.length; i++) {
+    const [ax, az, bx, bz, hw, lv] = list[i];
+    if (best && lv >= best) continue;
+    const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz;
+    const t = L ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)) : 0;
+    const ex = x - ax - dx * t, ez = z - az - dz * t, R = hw + margin;
+    if (ex * ex + ez * ez < R * R) best = lv;
+  }
+  return best;
+}
+// 새 건물 터 (도시계획 PLAN_PLOTS): 마을회관 레벨이 lv 가 되면 열리는 빈 터. 숲은 처음부터 비워 두고 열리면 땅에 터 자리가 보인다 (지을 건물은 아직 없음)
+export const TOWN_LOTS = PLAN_PLOTS;
+export const townLotAt = (x, z, margin = 0) => TOWN_LOTS.find((p) => Math.abs(x - p.x) < p.w / 2 + margin && Math.abs(z - p.z) < p.d / 2 + margin);
+
 // 건물 터 (학생들이 재료를 모아 함께 짓는 자리, 위치 고정). door: 길이 있는 쪽 (표지판이 그쪽에 선다) 'n' -z · 's' +z · 'w' -x · 'e' +x
 export const PLOTS = [
-  { id: 'board', name: '마을 게시판 터', x: -4.5, z: 14.5, w: 3, d: 2, door: 'e' },
-  { id: 'shop', name: '상점 터', x: -16, z: -2.5, w: 8, d: 6, door: 's', signDx: 3.4 }, // 공사가 늘 열려 있다 (ages.js ALWAYS_OPEN) · 앞문으로 들어가 안 계산대에서 사고판다 (shared/house.js SHOP_ROOM) · 표지판은 오른쪽 진열 창 옆
-  { id: 'workshop', name: '가구 공방 터', x: -16, z: 9, w: 8, d: 6, door: 'n' }, // 북쪽 큰 문으로 들어간다 (shared/house.js WORKSHOP_ROOM)
-  { id: 'smithy', name: '작업장 터', x: 16, z: -2.5, w: 8, d: 6, door: 's', signDx: -2, signOut: 0.8 }, // 문으로 들어간다 (shared/house.js SMITHY_ROOM) · 표지판은 문 왼쪽 모루 앞 (오른쪽엔 작업대)
-  { id: 'seed', name: '꽃집 터', x: 7.5, z: 19, w: 8, d: 6, door: 'w' },
-  { id: 'townhall', name: '마을회관 터', x: -9, z: 23.5, w: 9, d: 12, door: 'e', signDx: -2.2, gen: [12, 9] }, // 앞(문 쪽)이 넓고 얕다: 안(HALL_ROOM 11×8)과 같은 꼴 · gen: 숲 만들기에서 쓰는 예전 크기 (나무·바위 자리가 예전과 같게, 새 터에 든 것은 밀어낸다) · 문으로 들어간다 (shared/house.js HALL_ROOM) · 표지판은 문 남쪽 (북쪽엔 꾸미기 작업대)
+  // 2026-12-20 도시계획으로 옮긴 터 (shared/town-plan.js MOVES): gen 은 숲 만들기에서 쓰는 예전 자리 [w, d, x, z] (나무·바위 자리가 예전과 같게, 새 자리에 든 것은 밀어낸다)
+  { id: 'board', name: '마을 게시판 터', x: -9.5, z: -0.5, w: 3, d: 2, door: 'e', gen: [3, 2, -4.5, 14.5] }, // 넓힌 광장 안 서쪽: 퀘스트를 보는 곳이라 광장 한가운데를 본다
+  { id: 'shop', name: '상점 터', x: -17.3, z: -2.5, w: 8, d: 6, door: 's', signDx: 3.4, gen: [8, 6, -16, -2.5] }, // 공사가 늘 열려 있다 (ages.js ALWAYS_OPEN) · 앞문으로 들어가 안 계산대에서 사고판다 (shared/house.js SHOP_ROOM) · 표지판은 오른쪽 진열 창 옆
+  { id: 'workshop', name: '가구 공방 터', x: -7.5, z: 23.8, w: 8, d: 6, door: 'e', gen: [8, 6, -16, 9] }, // 광장 남서쪽 남쪽 큰길 첫 자리 (집 짓기에 꼭 가는 곳) · 큰 문으로 들어간다 (shared/house.js WORKSHOP_ROOM)
+  { id: 'smithy', name: '작업장 터', x: 17.3, z: -2.5, w: 8, d: 6, door: 's', signDx: -2, signOut: 0.8, gen: [8, 6, 16, -2.5] }, // 문으로 들어간다 (shared/house.js SMITHY_ROOM) · 표지판은 문 왼쪽 모루 앞 (오른쪽엔 작업대)
+  { id: 'seed', name: '꽃집 터', x: 7.5, z: 23.8, w: 8, d: 6, door: 'w', gen: [8, 6, 7.5, 19] }, // 남쪽 큰길 가게 거리 (가구 공방 맞은편)
+  { id: 'townhall', name: '마을회관 터', x: -19.5, z: 11.2, w: 9, d: 12, door: 'e', signDx: -2.2, gen: [12, 9, -9, 23.5] }, // 광장 서쪽에서 광장을 마주 본다 (주택 마을 들목) // 앞(문 쪽)이 넓고 얕다: 안(HALL_ROOM 11×8)과 같은 꼴 · gen: 숲 만들기에서 쓰는 예전 크기 (나무·바위 자리가 예전과 같게, 새 터에 든 것은 밀어낸다) · 문으로 들어간다 (shared/house.js HALL_ROOM) · 표지판은 문 남쪽 (북쪽엔 꾸미기 작업대)
   // 과수원·사육장 (2026-12-20 옮김): 울타리 터 + 서쪽 옆 관리 건물(hut, 안으로 들어가 키운다 · shared/house.js RANCH_ROOM·ORCHARD_ROOM)
   // 울타리는 막히고 앞(길 쪽) 문(gate: 터 가운데에서 문 가운데까지 x, 너비 GATE_W)으로만 드나든다 · signDx: 표지판은 관리 건물 앞에 (Lv1 이 되면 치운다)
   // 과수원은 2026-12-20 넓힘 (18×14 → 36×14m: 북쪽 길 가장자리·서쪽 관리 건물 쪽은 그대로, 동쪽으로)
   // gen: 숲 만들기에서 쓰는 예전 자리 [w, d, x, z] (나무·바위 자리가 예전과 같게, 새 터·관리 건물에 든 것은 밀어낸다)
   { id: 'orchard', name: '공동 과수원 터', x: 70, z: 14.5, w: 36, d: 14, door: 'n', gate: -15, signDx: -22.5, hut: { x: 47.5, z: 9.5, w: 6, d: 5 }, gen: [16, 12, 42, 14] },
   { id: 'ranch', name: '사육장 터', x: 35, z: 13.5, w: 12, d: 10, door: 'n', gate: -4, signDx: -10.5, hut: { x: 24.5, z: 9.5, w: 6, d: 5 }, gen: [10, 8, 26, 12.5] }, // 나무 그물로 잡은 몬스터를 풀어 기른다 (shared/ages.js RANCH)
-  { id: 'museum', name: '박물관 터', x: -10, z: -27, w: 10, d: 7, door: 'e' },
+  { id: 'museum', name: '박물관 터', x: -8.5, z: -33, w: 10, d: 7, door: 'e', gen: [10, 7, -10, -27] }, // 별 광장 앞 문화 지구 (북쪽 큰길을 본다)
   { id: 'bridgeW', name: '서쪽 다리 터', x: -49, z: -7.5, w: 3, d: 2, door: 's', signDx: 2.4 }, // 표지판은 다리로 가는 길 옆에
   { id: 'bridgeE', name: '동쪽 다리 터', x: 50, z: -6.5, w: 3, d: 2, door: 's', signDx: 2.4 },
   { id: 'dock', name: '부두 터', x: 0, z: 117, w: 6, d: 5, door: 'n' },
   { id: 'lighthouse', name: '등대 터', x: 0, z: -116, w: 6, d: 6, door: 's' },
   // 미용실·옷가게: 광장 가까이 (2026-12-06 옮김). late: 나중에 더한 터라 숲 만들기(generateWorld)에서는 빼서 나무·바위 자리가 예전과 같다
   // (터 안에 든 나무·바위는 아래에서 터 밖으로 밀어낸다)
-  { id: 'salon', name: '미용실 터', x: -6.5, z: -18.5, w: 8, d: 6, door: 'e', signDx: 2.2, late: true }, // 북쪽 다리 건너 왼쪽: 큰길을 사이에 두고 옷가게와 마주 본다 · 표지판은 문 옆에
-  { id: 'clothes', name: '옷가게 터', x: 7.5, z: -15.5, w: 8, d: 6, door: 'w', signDx: 2.2, late: true }, // 북쪽 다리 건너 바로 오른쪽 (북쪽 큰길 옆): 길을 따라 올라가며 쇼윈도가 보인다
-  { id: 'forge', name: '제련소 터', x: 26.5, z: -2.5, w: 7, d: 6, door: 's', late: true }, // 작업장 바로 동쪽: 무기·방어구 고치기·강화 (shared/forge.js)
-  { id: 'pharmacy', name: '약제소 터', x: 16, z: 9, w: 8, d: 6, door: 'n', late: true }, // 동쪽 큰길 남쪽, 작업장 맞은편 (가구 공방과 광장을 사이에 두고 마주 본다) · 회복 물약을 만든다 (shared/shop.js POTIONS)
+  { id: 'salon', name: '미용실 터', x: -22, z: 23.8, w: 8, d: 6, door: 'w', signDx: 2.2, late: true }, // 꾸미기 거리 (2026-12-20): 옷가게와 나란히 주택 마을 동쪽 골목을 본다 (집에서 바로) // 북쪽 다리 건너 왼쪽: 큰길을 사이에 두고 옷가게와 마주 본다 · 표지판은 문 옆에
+  { id: 'clothes', name: '옷가게 터', x: -22, z: 30.2, w: 8, d: 6, door: 'w', signDx: 2.2, late: true }, // 꾸미기 거리: 미용실과 나란히 // 북쪽 다리 건너 바로 오른쪽 (북쪽 큰길 옆): 길을 따라 올라가며 쇼윈도가 보인다
+  { id: 'forge', name: '제련소 터', x: 28, z: -2.5, w: 7, d: 6, door: 's', late: true }, // 작업장 바로 동쪽: 무기·방어구 고치기·강화 (shared/forge.js)
+  { id: 'pharmacy', name: '약국 터', x: 17.3, z: 9, w: 7, d: 6, door: 'n', late: true }, // 동쪽 큰길 남쪽, 작업장 맞은편 (가구 공방과 광장을 사이에 두고 마주 본다) · 회복 물약을 만든다 (shared/shop.js POTIONS)
 ];
 // 표지판 자리: 터의 길 쪽 가장자리 가운데에서 0.2m 바깥 · 판이 길게 놓이는 방향 (ax, az) · 바깥 방향 (nx, nz)
 // signDx: 표지판을 가장자리를 따라 옆으로 비켜 세우는 거리 (다리처럼 길 한가운데를 막으면 안 될 때) · signOut: 바깥(길 쪽)으로 더 내미는 거리
@@ -1259,19 +1301,19 @@ function plotSignAt(p) {
   return { x: p.x, z: p.z + p.d / 2 + out, ax: 1, az: 0, nx: 0, nz: 1 };
 }
 // 상점 앞자리 (예전 바깥 계산대 자리). 지금 사고파는 계산대는 상점 안에만 있다 (shared/house.js SHOP_IN_COUNTER)
-export const SHOP_COUNTER = { x: -16, z: 1.4, name: '상점' };
+export const SHOP_COUNTER = { x: -17.3, z: 1.4, name: '상점' };
 // 작업장 작업대는 작업장 안에만 있다 (shared/house.js SMITHY_BENCH)
 // 가구 공방 작업대는 가구 공방 안에만 있다 (shared/house.js WORKSHOP_BENCH)
 // 마을회관 꾸미기 창구: 마을회관이 Lv1 로 서면 안 창구에서 마을 꾸밈(의자·가로등 …)을 만든다 (shared/decor.js)
 export const DECOR_BENCH = { x: -30, z: -312, name: '꾸미기 창구' }; // 마을회관 안 창구 가운데 (shared/house.js HALL_COUNTER)
 export const STORE = { x: -5.0, z: -2.6, name: '마을 창고' }; // 마을 창고 상자: 광장 북서쪽 (의자·화단·가로등 자리 사이, 남서쪽은 놀이터 포탈)
-STORE.rot = Math.atan2(-STORE.x, 3 - STORE.z); // 앞(자물쇠)이 광장 가운데를 보게 돈 각 (그리기·부딪히기가 같이 쓴다)
+STORE.rot = Math.atan2(PLAZA.x - STORE.x, PLAZA.z - STORE.z); // 앞(자물쇠)이 광장 가운데를 보게 돈 각 (그리기·부딪히기가 같이 쓴다)
 export const DONATE = { x: 5.0, z: -2.6, name: '학급 기부함' }; // 학급 기부함 (shared/donate.js): 마을 창고와 광장 가운데를 사이에 둔 거울 자리 (북동쪽)
-DONATE.rot = Math.atan2(-DONATE.x, 3 - DONATE.z); // 앞(돈 넣는 구멍·간판)이 광장 가운데를 본다
-// 약제소 약제대: 약제소 안 계산대 (shared/house.js PHARM_COUNTER 와 같은 자리). 약제소 Lv1 부터 회복 물약을 만든다 (shared/shop.js POTIONS)
+DONATE.rot = Math.atan2(PLAZA.x - DONATE.x, PLAZA.z - DONATE.z); // 앞(돈 넣는 구멍·간판)이 광장 가운데를 본다
+// 약국 약제대: 약국 안 계산대 (shared/house.js PHARM_COUNTER 와 같은 자리). 약국 Lv1 부터 회복 물약을 만든다 (shared/shop.js POTIONS)
 export const PHARM_BENCH = { x: 45, z: -311.9, name: '약제대' };
 // 제련소 제련대: 제련소가 Lv1 로 서면 생겨 닳은 무기·도구를 고치고 무기·방어구를 강화한다 (shared/forge.js). 작업대처럼 건물 앞 오른쪽
-export const FORGE_BENCH = { x: 29, z: 0.3, name: '제련대' };
+export const FORGE_BENCH = { x: 30.5, z: 0.3, name: '제련대' };
 
 // 집 터 30칸 (주택 마을): 동서로 난 길 세 줄(1·2·3번 길) 양쪽에 5칸씩. 한 칸 7m × 6.5m, 문은 길 쪽
 // 번호: 1번 길 북쪽 1~5 · 남쪽 6~10 · 2번 길 북쪽 11~15 · 남쪽 16~20 · 3번 길 북쪽 21~25 · 남쪽 26~30 (동쪽 → 서쪽)
@@ -1299,9 +1341,9 @@ export const HOUSING = [{ x0: -109, x1: -28, z0: -5.5, z1: 98.5 }, { x0: -28, x1
 const inHousing = (x, z, margin = 0) => HOUSING.some((h) => x > h.x0 - margin && x < h.x1 + margin && z > h.z0 - margin && z < h.z1 + margin);
 // 숲 만들기는 넓히기 전 주택 마을·길·몬스터 자리로 비우고 (다른 곳 나무·바위 자리가 예전과 같게), 새로 넓힌 곳·옮긴 몬스터 자리는 다 만든 뒤 걷어 낸다
 const OLD_HOUSING = { x0: -80, x1: -28, z0: -5.5, z1: 43.5 };
-const OLD_LAKES = LAKES.map((l, i) => (i === 1 ? { ...l, x: -92, z: 62 } : l)); // 서쪽 숲 호수 예전 자리
-const OLD_ROADS = [...ROADS.slice(0, 2), [-78, PLAZA.x - PLAZA.r + 0.5, 1.5, 4.5], ROADS[3], [-78, -28.5, 17.5, 20.5], [-78, -28.5, 33.5, 36.5], [-31.5, -28.5, -5, 43], [-79.5, -76.5, -5, 43], [-50, -48, -6, 43], ...ROADS.slice(-2)];
-const MOB_WAS = [[-22, 28, -22, 38], [10, 80, -12, 80], [-90, -22, -103, 20], [-92, -84, -91, 86], [-70, -25, -83, 39], [-110, -60, -107, 46]]; // [지금 x, z, 예전 x, z]
+const OLD_LAKES = LAKES.map((l, i) => (i === 1 ? { ...l, x: -92, z: 62 } : i === 3 ? { ...l, x: -52, z: -97 } : l)); // 서쪽 숲 호수 · 북쪽 연못 예전 자리
+const OLD_ROADS = [[-1.5, 1.5, -112, -4.5], [-1.5, 1.5, 10.5, 114], [-78, -7.5, 1.5, 4.5], [7.5, 58, 1.5, 4.5], [-78, -28.5, 17.5, 20.5], [-78, -28.5, 33.5, 36.5], [-31.5, -28.5, -5, 43], [-79.5, -76.5, -5, 43], [-50, -48, -6, 43], [49, 51, -5.5, 1.5], [-3, -1.5, 22.5, 24.5]]; // 2026-12-20 광장·길을 바꾸기 전 값 그대로
+const MOB_WAS = [[-90, -22, -103, 20], [-92, -84, -91, 86], [-110, -60, -107, 46], [25, 43, 28, 32], [-22, -20, -22, 38], [43, -36, 47, -34], [-26, -68, -15, -62], [-8, 104, 45, 60], [-28, 106, -12, 80], [104, -18, 73, 28], [116, 60, 105, 24], [24, 116, 22, 111], [100, -70, 107, -79], [24, -25, 18, -34], [-34, -36, -26, -40], [25, -70, 23, -66], [43, -60, 48, -56], [78, -51, 76, -45], [-73, -36, -83, 39], [49, 115, 43, 100], [-12, -114, -10, -108], [67, 107, 67, 95], [87, 107, 112, 77], [102, -93, 93, -94]]; // [지금 x, z, 예전 x, z]
 export const inLot = (x, z, margin = 0) => HOUSE_ZONES.some((l) => Math.abs(x - l.x) < l.w / 2 + margin && Math.abs(z - l.z) < l.d / 2 + margin);
 
 // 울타리 터(과수원·사육장)의 앞 문 너비 · 울타리 선 [x0, z0, x1, z1] 넷 (앞 선은 문 양쪽 둘로 나뉜다. 그리기·부딪히기가 같이 쓴다)
@@ -1335,13 +1377,13 @@ export function generateWorld(seed = 20261118) {
   const genMobs = VILLAGE_MONSTERS.map((m) => { const w = MOB_WAS.find(([x, z]) => x === m.x && z === m.z); return w ? { ...m, x: w[2], z: w[3] } : m; });
 
   const ok = (x, z, margin, list) => {
-    if (inPlaza(x, z, 2 + margin)) return false;
+    if (Math.hypot(x - OLD_PLAZA.x, z - OLD_PLAZA.z) < OLD_PLAZA.r + 2 + margin) return false;
     if (inPlot(x, z, 1.5 + margin)) return false; // 건물 터 둘레는 조금 넉넉히 비운다
     if (x > OLD_HOUSING.x0 - 1 - margin && x < OLD_HOUSING.x1 + 1 + margin && z > OLD_HOUSING.z0 - 1 - margin && z < OLD_HOUSING.z1 + 1 + margin) return false;
     if (nearRiver(x, z, margin)) return false;
     if (onRoad(x, z, 0.8 + margin, OLD_ROADS)) return false;
     for (const m of genMobs) if (Math.hypot(x - m.x, z - m.z) < m.r + 1.6 + margin) return false; // 몬스터가 도는 길
-    for (const p of PORTALS) if (Math.hypot(x - p.x, z - p.z) < 2.5 + margin) return false;
+    for (const p of PORTALS) if (Math.hypot(x - (p.gen?.[0] ?? p.x), z - (p.gen?.[1] ?? p.z)) < 2.5 + margin) return false; // 옮긴 포탈은 예전 자리로
     if (lakeDist(x, z, OLD_LAKES) < 1.2 + margin) return false; // 호숫가 둘레는 비워 둔다 (낚시 자리)
     for (const o of list) { const dx = x - o.x, dz = z - o.z, r = o.r + margin; if (r > 0 && dx * dx + dz * dz < r * r) return false; } // 제곱으로 견줌: hypot 은 느리고, 놓을 때마다 이미 놓은 수천 개와 견준다 (자리는 예전과 같음을 체크섬으로 확인)
     return true;
@@ -1434,7 +1476,7 @@ export function generateWorld(seed = 20261118) {
   }
   // 넓힌 주택 마을(길 포함)과 옮긴 몬스터 자리에 든 것은 걷어 낸다 (남은 것의 자리는 그대로, 번호만 당겨진다)
   const moved = VILLAGE_MONSTERS.filter((m) => MOB_WAS.some(([x, z]) => x === m.x && z === m.z));
-  const keep = (o, pad = 0.6) => !inHousing(o.x, o.z, 1 + pad) && !onRoad(o.x, o.z, 0.8 + pad) && lakeDist(o.x, o.z) > 1.2 + pad + (o.r ?? 0) && !moved.some((m) => Math.hypot(o.x - m.x, o.z - m.z) < m.r + 1.6 + pad + (o.r ?? 0));
+  const keep = (o, pad = 0.6) => !inHousing(o.x, o.z, 1 + pad) && !onRoad(o.x, o.z, 0.8 + pad) && !inPlaza(o.x, o.z, 2 + pad) && !planRoadLv(o.x, o.z, 0.8 + pad + (o.r ?? 0)) && !townLotAt(o.x, o.z, 1 + pad + (o.r ?? 0)) && lakeDist(o.x, o.z) > 1.2 + pad + (o.r ?? 0) && !moved.some((m) => Math.hypot(o.x - m.x, o.z - m.z) < m.r + 1.6 + pad + (o.r ?? 0));
   trees = trees.filter((o) => keep(o));
   rocks = rocks.filter((o) => keep(o));
   flowers = flowers.filter((o) => keep(o, 0.3));
@@ -1446,7 +1488,7 @@ export function generateWorld(seed = 20261118) {
   for (const p of PLOTS) { const g = plotSign(p); colliders.push({ x: g.x + g.nx * 0.05, z: g.z + g.nz * 0.05, r: 0.35, sign: p.id }); }
   // 과일나무: 광장에서 조금 떨어진 둥근 나무 중 가까운 8그루 (번호 목록) · 복숭아 (오렌지·배는 따로 심은 전용 나무 FRUIT_GROVE)
   const fruitTrees = trees
-    .map((t, i) => ({ i, d: Math.hypot(t.x - PLAZA.x, t.z - PLAZA.z), k: t.kind }))
+    .map((t, i) => ({ i, d: Math.hypot(t.x - OLD_PLAZA.x, t.z - OLD_PLAZA.z), k: t.kind })) // 예전 광장 기준 (과일나무 번호가 그대로)
     .filter((o) => o.k === 0 && o.d > 10 && o.d < 40)
     .sort((a, b) => a.d - b.d)
     .slice(0, 8)
@@ -1521,20 +1563,21 @@ export const FIELD_MOBS = mobsOf(FIELD_MONSTERS);
 // [x, z, r, [종류, 레벨], [종류, 레벨]?]
 export const VILLAGE_MONSTERS = [
   // 광장 둘레 (80m 안): Lv1~2
-  [28, 32, 2.2, ['nalgae', 1], ['nalgae', 1]], [-22, 28, 2.2, ['gugu', 1]], [47, -34, 2.2, ['mongdang', 2], ['nalgae', 2]], [-15, -62, 2.2, ['ttok', 2]],
-  [45, 60, 2.2, ['mongdang', 2], ['ttok', 2]], [10, 80, 2.2, ['nalgae', 2]], [73, 28, 2.2, ['nalgae', 2], ['gugu', 2]],
+  [25, 43, 2.2, ['nalgae', 1], ['nalgae', 1]], [-22, -20, 2.2, ['gugu', 1]], [43, -36, 2.2, ['mongdang', 2], ['nalgae', 2]], [-26, -68, 2.2, ['ttok', 2]],
+  [-8, 104, 2.2, ['mongdang', 2], ['ttok', 2]], [-28, 106, 2.2, ['nalgae', 2]], [104, -18, 2.2, ['nalgae', 2], ['gugu', 2]],
   // 마을 바깥쪽 (100m 너머): Lv3~5
-  [-90, -22, 2.2, ['kkreyong', 3], ['nalgae', 3]], [105, 24, 2.2, ['ttok', 3]], [56, -88, 2.2, ['mongdang', 3], ['kkreyong', 3]],
-  [-36, -99, 2.2, ['banjjok', 3], ['banjjok', 3]], [22, 111, 2.2, ['kkreyong', 3]],
-  [-105, -36, 2.2, ['kkakkak', 4], ['kkakkak', 4]], [-59, 104, 2.2, ['banjjok', 4], ['haak', 4]], [-92, -84, 2.2, ['haak', 4]], [107, -79, 2.2, ['kkakkak', 5]],
+  [-90, -22, 2.2, ['kkreyong', 3], ['nalgae', 3]], [116, 60, 2.2, ['ttok', 3]], [56, -88, 2.2, ['mongdang', 3], ['kkreyong', 3]],
+  [-36, -99, 2.2, ['banjjok', 3], ['banjjok', 3]], [24, 116, 2.2, ['kkreyong', 3]],
+  [-105, -36, 2.2, ['kkakkak', 4], ['kkakkak', 4]], [-59, 104, 2.2, ['banjjok', 4], ['haak', 4]], [-92, -84, 2.2, ['haak', 4]], [100, -70, 2.2, ['kkakkak', 5]],
   // (2026-12-19: 주택 마을이 넓어져 그 안의 자리 여섯은 강 북쪽 숲 등으로 옮김, 번호는 그대로)
+  // (2026-12-20: 도시계획 길·터에 걸린 자리 21곳을 옮김, 번호는 그대로. 약한 몬스터(Lv1~2)는 광장에서 112m 안, 센 몬스터는 80m 바깥 · 예전 자리는 MOB_WAS)
   // 더 넣은 자리 (몬스터 번호가 바뀌지 않게 뒤에 붙임) — 광장 둘레 (95m 안): Lv1~2
-  [18, -34, 2.2, ['nalgae', 1], ['nalgae', 2]], [-26, -40, 2.2, ['gugu', 1]], [23, -66, 2.2, ['mongdang', 2], ['nalgae', 2]],
-  [48, -56, 2.2, ['ttok', 2]], [76, -45, 2.2, ['kkreyong', 2], ['nalgae', 2]], [-70, -25, 2.2, ['mongdang', 2], ['ttok', 2]],
+  [24, -25, 2.2, ['nalgae', 1], ['nalgae', 2]], [-34, -36, 2.2, ['gugu', 1]], [25, -70, 2.2, ['mongdang', 2], ['nalgae', 2]],
+  [43, -60, 2.2, ['ttok', 2]], [78, -51, 2.2, ['kkreyong', 2], ['nalgae', 2]], [-73, -36, 2.2, ['mongdang', 2], ['ttok', 2]],
   // 마을 바깥쪽 (100m 너머): Lv3~5
-  [-84, -59, 2.2, ['banjjok', 3]], [43, 100, 2.2, ['banjjok', 3], ['nalgae', 3]], [-10, -108, 2.2, ['kkreyong', 3], ['banjjok', 4]],
-  [67, 95, 2.2, ['haak', 4]], [-110, -60, 2.2, ['mongdang', 4], ['haak', 4]], [-68, -97, 2.2, ['kkakkak', 4]],
-  [112, 77, 2.2, ['haak', 5], ['haak', 5]], [93, -94, 2.2, ['mongdang', 5], ['banjjok', 5]],
+  [-84, -59, 2.2, ['banjjok', 3]], [49, 115, 2.2, ['banjjok', 3], ['nalgae', 3]], [-12, -114, 2.2, ['kkreyong', 3], ['banjjok', 4]],
+  [67, 107, 2.2, ['haak', 4]], [-110, -60, 2.2, ['mongdang', 4], ['haak', 4]], [-68, -97, 2.2, ['kkakkak', 4]],
+  [87, 107, 2.2, ['haak', 5], ['haak', 5]], [102, -93, 2.2, ['mongdang', 5], ['banjjok', 5]],
 ].map(([x, z, r, ...mobs]) => ({ x, z, r, mobs: mobs.map(([kind, lv]) => ({ kind, lv })) }));
 export const VILLAGE_MOBS = VILLAGE_MONSTERS.flatMap((s) => s.mobs.map((m, k) => ({ ...m, x: s.x, z: s.z, r: k ? s.r / 2 : s.r })));
 // ── 광장 새 ── 이 파일 맨 끝 (마을 길막이를 모두 만든 뒤에 길을 짜야 해서)
@@ -1544,7 +1587,7 @@ export const VILLAGE_MOBS = VILLAGE_MONSTERS.flatMap((s) => s.mobs.map((m, k) =>
 export const PORTAL = { reach: 0.7, arrive: 2.0, half: 0.85, pillar: 0.22 };
 const SWAMP_GATE_AT = { x: 72, z: 40 }; // 안개 늪 포탈: 들판 가운데에서 서쪽 x · 남쪽 z (m)
 export const PORTALS = [
-  { name: '들판', x: 5.4, z: 8.4, rot: Math.atan2(PLAZA.x - 5.4, PLAZA.z - 8.4), to: 1 }, // 광장 남동쪽, 분수를 바라봄
+  { name: '들판', x: 5.4, z: 8.4, rot: Math.atan2(5.4, -5.4), to: 1 }, // 광장 남동쪽, 놀이터 포탈과 마주 본 자리 (넓힌 광장 안 · 앞은 예전 광장 가운데 쪽)
   { name: '마을', x: FIELD.x, z: FIELD.z + 62, rot: Math.PI, to: 0 }, // 들판 남쪽 끝, 들판 안쪽(-z)을 바라봄
   // 깊은 숲 (shared/forest.js): 들판 북동쪽(오른쪽 위) 가장자리 (몬스터 자리·보스 싸움터에서 떨어진 곳, 서쪽 안개 늪 포탈과 따로), 들판 가운데를 바라봄.
   // lock: 애기곰의 숲길 매우 어려움을 깬 학생만 지나간다 (shared/dungeon.js forestOpen, 서버도 막음)
@@ -1943,7 +1986,7 @@ function generateFruitGrove(seed = 20261220) {
   const away = (list, x, z, pad) => list.every((m) => Math.hypot(x - m.x, z - m.z) > (m.r ?? 0) + pad);
   const AREA = {
     village: { pick: () => { const a = rand() * Math.PI * 2, d = 14 + rand() * 30; return [PLAZA.x + Math.cos(a) * d, PLAZA.z + Math.sin(a) * d]; },
-      ok: (x, z) => !inLot(x, z, 2.5) && !onRoad(x, z, 1.5) && !inHousing(x, z, 2) && lakeDist(x, z) > 2.5 && !nearRiver(x, z, 2.5) && away(VILLAGE_MONSTERS, x, z, 2.5) },
+      ok: (x, z) => !inLot(x, z, 2.5) && !onRoad(x, z, 1.5) && !inPlaza(x, z, 2) && !planRoadLv(x, z, 1.5) && !townLotAt(x, z, 2.5) && !inHousing(x, z, 2) && lakeDist(x, z) > 2.5 && !nearRiver(x, z, 2.5) && away(VILLAGE_MONSTERS, x, z, 2.5) },
     field: { pick: () => [FIELD.x + (rand() * 2 - 1) * FIELD.r * 0.8, FIELD.z + (rand() * 2 - 1) * FIELD.r * 0.8],
       ok: (x, z) => inField(x, z) && !inForest(x, z) && !inSwamp(x, z) && Math.abs(x - FIELD.x) > 3 && away(FIELD_MONSTERS, x, z, 2.5) && Math.hypot(x - FIELD_BOSS.x, z - FIELD_BOSS.z) > FIELD_BOSS.arena + 3 },
     forest: { pick: () => [FOREST.x0 + rand() * (FOREST.x1 - FOREST.x0), FOREST.z0 + rand() * (FOREST.z1 - FOREST.z0)],
@@ -2548,7 +2591,8 @@ export function groundKind(x, z, yard = null) {
   if (z < ROOMS_Z) return null; // 집 안 마루는 못 판다
   if (inField(x, z)) return isBlocked(x, z, 0.35) ? null : 'grass';
   if (isBlocked(x, z, 0.35)) return null;
-  if (inPlaza(x, z, 0.3) || onRoad(x, z, 0.2)) return null; // 광장 돌바닥·흙길
+  if (inPlaza(x, z, 0.3) || onRoad(x, z, 0.2) || planRoadLv(x, z, 0.2)) return null; // 광장 돌바닥·흙길 (계획 길은 열리기 전에도: 나중에 길 위에 꽃이 남지 않게)
+  if (townLotAt(x, z, 0.2)) return null; // 새 건물 터
   if (inOrchard(x, z)) return 'grass'; // 과수원 울타리 안은 판다 (과수원이 섰는지는 서버가 본다)
   for (const p of PLOTS) if (Math.abs(x - p.x) < p.w / 2 + 0.2 && Math.abs(z - p.z) < p.d / 2 + 0.2) return null; // 건물 터
   if (inLot(x, z, 0.2)) return null; // 남의 집 터 (내 집 터는 위의 yard)
@@ -2558,7 +2602,7 @@ export function groundKind(x, z, yard = null) {
 // ── 땅 높이 (언덕) ── 화면에서만 쓴다: 걷기·부딪힘·서버는 평평한 땅 그대로이고, 그릴 때만 땅과 그 위의 모든 것을 이만큼 올린다
 // (materials.js 의 셰이더와 curveDrop 이 같은 값을 쓴다). 마을 길·광장·건물 터·집 터·강·호수·바닷가·포탈 둘레는 평평하다
 // 1m 칸 격자에 미리 구해 두고 사이는 겹선형으로 (셰이더도 같은 격자를 텍스처로 읽는다)
-export const TERRAIN = { x0: -136, z0: -136, step: 1, n: 273, max: 7 }; // max: 가장 높은 곳보다 조금 넉넉히 (화면 밖 거르기 여유)
+export const TERRAIN = { x0: -136, z0: -136, step: 1, n: 273, max: 17 }; // max: 가장 높은 곳보다 조금 넉넉히 (화면 밖 거르기 여유)
 let terrainGrid = null;
 const smooth01 = (e0, e1, v) => { const t = Math.max(0, Math.min(1, (v - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 const rectDist = (x, z, x0, x1, z0, z1) => Math.max(x0 - x, x - x1, z0 - z, z - z1);
@@ -2574,10 +2618,19 @@ function flatDist(x, z) {
   for (const q of PORTALS) d = Math.min(d, Math.hypot(x - q.x, z - q.z) - 4);
   return d;
 }
+// 산 높이: 기슭에서 천천히 오르는 비탈 (1 - smoothstep) + 조금 뾰족한 꼭대기 + 능선 다섯 갈래
+function mountain(dx, dz, hh, { R0, R1, app, cap }) {
+  const a = Math.atan2(dz, dx);
+  const t = Math.hypot(dx, dz) / (R0 + (R1 - R0) * Math.max(0, Math.cos(a - (app * Math.PI) / 180)) ** 2); // 제곱: 오르는 쪽만 넓게
+  if (t >= 1) return 0;
+  const f = (1 - cap) * (1 - t * t * (3 - 2 * t)) + (t < 0.3 ? cap * (1 - t / 0.3) ** 2 : 0);
+  return hh * f * (1 - 0.08 * Math.sin(a * 5) * Math.min(1, t * 2));
+}
 function rawHeight(x, z) {
   let h = 0.35 * (Math.sin(x * 0.11 + 1.3) * Math.cos(z * 0.09 - 0.4) + 1) + 0.25 * (Math.sin((x + z) * 0.05) + 1); // 숲 바닥의 완만한 굴곡
-  for (const [hx, hz, hr, hh] of HILLS) {
+  for (const [hx, hz, hr, hh, shape] of HILLS) {
     const q = ((x - hx) ** 2 + (z - hz) ** 2) / (hr * hr);
+    if (shape) { h += mountain(x - hx, z - hz, hh, shape); continue; }
     if (q < 1) h += hh * (1 - q) ** 2;
   }
   return h;

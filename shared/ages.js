@@ -158,11 +158,11 @@ export const BUILDINGS = {
     { look: '판자 옷가게 (큰 쇼윈도)', steps: [{ plank: 40, foak: 20, squirrel: 15 }, { plank: 50, stoneblock: 20, fir: 30, quill: 15, owl: 10 }, { plank: 60, stoneblock: 30, owl: 20, moss: 15 }, { plank: 70, stoneblock: 40, glow: 20, pincer: 10, fold: 3 }, { plank: 90, stoneblock: 50, wolf: 30, momfur: 3 }],
       opens: ['숲 옷 (준비 중)', '깃털 모자 (준비 중)', '이끼 망토 (준비 중)', '빛나는 옷 (준비 중)', '곰털 외투 (준비 중)'] },
   ] },
-  // 약제소: 과일·꽃·버섯·몬스터 재료로 회복 물약을 만든다 (shared/shop.js POTIONS · 레벨마다 물약이 하나씩 열린다)
-  pharmacy: { name: '약제소', ages: [
+  // 약국: 과일·꽃·버섯·몬스터 재료로 회복 물약을 만든다 (shared/shop.js POTIONS · 레벨마다 물약이 하나씩 열린다)
+  pharmacy: { name: '약국', ages: [
     { look: '통나무 약초 오두막 (물약 간판)', steps: [{ peachwood: 25, graystone: 10, fruit: 5 }, { birch: 30, peachwood: 40, flower: 20, fluff: 10 }, { pine: 50, birch: 30, redstone: 30, fruit: 20, crayon: 10 }, { oak: 50, maple: 20, shinystone: 5, flower: 40, spring: 15, bug: 10 }, { wood: 100, hardwood: 20, shinystone: 10, fruit: 40, flower: 40, fish: 10 }],
       opens: null }, // 아래에서 POTIONS 로 채운다 (shared/shop.js)
-    { look: '판자 약제소 (유리 약장)', steps: [{ plank: 40, foak: 20, acorn: 20, mush: 15 }, { plank: 50, stoneblock: 20, mush: 30, spore: 15 }, { plank: 60, stoneblock: 30, moss: 20, frogegg: 15 }, { plank: 70, stoneblock: 40, glowmush: 20, glow: 15 }, { plank: 90, stoneblock: 50, glowmush: 30, goldacorn: 2 }],
+    { look: '판자 약국 (유리 약장)', steps: [{ plank: 40, foak: 20, acorn: 20, mush: 15 }, { plank: 50, stoneblock: 20, mush: 30, spore: 15 }, { plank: 60, stoneblock: 30, moss: 20, frogegg: 15 }, { plank: 70, stoneblock: 40, glowmush: 20, glow: 15 }, { plank: 90, stoneblock: 50, glowmush: 30, goldacorn: 2 }],
       opens: null },
   ] },
   // 제련소: 닳은 무기·도구 고치기 · 무기·방어구 강화 (shared/forge.js · 레벨마다 강화 한도가 +2 씩 오른다)
@@ -242,7 +242,7 @@ export const ranchDropOf = (k) => (k <= -2 ? -2 - k : -1);
 export const BUILD_REACH = 3.5; // 공사 표지판에서 이만큼(m) 안이어야 재료를 낼 수 있다
 // 새 마을: 아무것도 안 지음. open: 선생님이 연 공사 (학급 마을은 다리 둘부터, 체험 마을은 모두)
 // 늘 열려 있는 공사 (선생님이 닫을 수 없다): 마을회관 (이게 서야 다른 건물을 짓는다) · 상점 (사람 상인 없이 반이 지은 상점 계산대에서 사고판다) · 작업장 (지어야 도끼·곡괭이 말고 다른 것도 만든다)
-export const ALWAYS_OPEN = ['townhall', 'shop', 'smithy', 'salon', 'clothes', 'pharmacy', 'forge']; // 미용실·옷가게·약제소·제련소도 처음부터 지을 수 있다
+export const ALWAYS_OPEN = ['townhall', 'shop', 'smithy', 'salon', 'clothes', 'pharmacy', 'forge']; // 미용실·옷가게·약국·제련소도 처음부터 지을 수 있다
 export function newVillage(all = false) {
   return { built: {}, open: all ? Object.keys(BUILDINGS) : [...ALWAYS_OPEN, 'bridgeW', 'bridgeE'], work: {}, thanks: {}, ranch: [] };
 }
@@ -348,7 +348,7 @@ export function inBuilt(x, z, built, radius = 0.3) {
     if (Math.abs(x - h.x) < (h.w - 1.2) / 2 + radius && Math.abs(z - h.z) < (h.d - 1.2) / 2 + radius) return true;
     for (const [x0, z0, x1, z1] of penFences(p)) if (x > Math.min(x0, x1) - 0.15 - radius && x < Math.max(x0, x1) + 0.15 + radius && z > Math.min(z0, z1) - 0.15 - radius && z < Math.max(z0, z1) + 0.15 + radius) return true;
   }
-  // 작업대 (제련소가 Lv1 로 서면 건물 앞에 생긴다. 작업장·마을회관·가구 공방·약제소는 건물 안에서)
+  // 작업대 (제련소가 Lv1 로 서면 건물 앞에 생긴다. 작업장·마을회관·가구 공방·약국은 건물 안에서)
   for (const [id, b] of [['forge', FORGE_BENCH]]) if (built?.[id] > 0 && Math.abs(x - b.x) < 0.75 + radius && Math.abs(z - b.z) < 0.35 + radius) return true;
   // 마을 창고 상자 (손잡이까지 1.6 × 0.94, STORE.rot 만큼 돈 네모로 막는다: 둥글게 막으면 양 끝으로 파고들었다)
   if (built?.store > 0) {

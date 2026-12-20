@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
-  WORLD, HALF, LAKES, lakeEdge, lakeDist, MEADOWS, terrainH, PLOTS, plotSign, HOUSE_ZONES, inLot, ROADS, onRoad, inPlaza, BRIDGE, SPAWN, PLAZA, PLAZA_PAVED, RIVER_HALF_WIDTH, RIVER_BANK_CLEAR, riverCenterZ,
+  WORLD, HALF, LAKES, lakeEdge, lakeDist, MEADOWS, terrainH, PLOTS, plotSign, HOUSE_ZONES, inLot, ROADS, onRoad, planRoadLv, townLotAt, inPlaza, BRIDGE, SPAWN, PLAZA, PLAZA_PAVED, RIVER_HALF_WIDTH, RIVER_BANK_CLEAR, riverCenterZ,
   islandN, shoreN, islandRadius, BEACH, FISH, FISH_APPROACH, LURE_HESITATE, NIBBLE_MS, shadowLen, rollFish, NOTICE,
   fruitOf, FIELD_POND, MUSHROOMS, inField, FRUIT_MAX, PORTALS, WOOD_BY_ID, LIFE_SPOTS, STONE_BY_ID, rockStone, DIG_HOLE, ROCKS_GONE, TREES_DOWN,
   FOSSIL_BY_ID, FLOWER_BY_ID, SEED_BY_ID, FLOWER_COLORS, WILD_ROSE_COLORS, balloonAt, BUG_BY_ID, GIFT_TIERS, giftTier,
@@ -29,9 +29,13 @@ const SAND = new THREE.Color(0xeedcae);
 const BANK = new THREE.Color(0xd9c690);
 const ROAD = new THREE.Color(0xdcc69a); // 흙길
 const HILL = new THREE.Color(0xc2df8a); // 언덕 위로 갈수록 햇볕 받은 연둣빛
+const ROCK = new THREE.Color(0xa59c8c); // 높은 산 비탈: 바위
+const SNOWCAP = new THREE.Color(0xf4f6f8); // 산꼭대기 눈
 const LAKE_BANK = new THREE.Color(0xc9b98a); // 호숫가 젖은 흙
 const BEACH_SAND = new THREE.Color(0xf1dfae); // 바닷가 마른 모래
 const WET_SAND = new THREE.Color(0xd2b986); // 파도에 젖은 모래
+const LOT_IN = new THREE.Color(0xe0d6a4); // 새 건물 터 (도시계획): 안은 마른 풀빛
+const LOT_EDGE = new THREE.Color(0xbfa574); // 터 테두리 흙선
 const SEA_Y = -0.03; // 바닷물 높이 (강물 -0.06 보다 살짝 위라 강이 바다에 묻혀 끝난다)
 
 // 간단한 값 잡음 (풀밭 색 얼룩용)
@@ -39,6 +43,10 @@ function noise(x, z) {
   const s = Math.sin(x * 0.35) * Math.cos(z * 0.29) + Math.sin((x + z) * 0.17) * 0.6;
   return s * 0.5 + 0.5;
 }
+
+let setTownHallFn = () => {};
+// 마을회관 레벨이 바뀌면 부른다 (main.js): 그 레벨까지 열린 도시계획 길·새 터를 땅에 칠한다 (shared/town-plan.js)
+export const setTownHall = (hall) => setTownHallFn(hall);
 
 function buildGround() {
   const size = 2 * HALF + 60; // 섬 모서리(가운데에서 약 HALF + 55m)까지 덮게
@@ -48,6 +56,7 @@ function buildGround() {
   const colors = new Float32Array(pos.count * 3);
   const c = new THREE.Color();
   const heights = new Float32Array(pos.count);
+  const plan = []; // [꼭짓점, r, g, b, 길 가운데 레벨, 길 가장자리 레벨, 터 레벨, 터 테두리] 여덟 개씩
   // 꼭짓점이 36만 개라 들어올 때 이 반복이 가장 오래 걸렸다 (새로 고칠 때마다 멈춤): 결과는 그대로 두고 먼 호수·길은 건너뛴다
   // 호숫가 색·호수 바닥은 호숫가에서 1.1m 안쪽만 바뀐다 → 호수 둘레(가장 튀어나온 곳 r×1.19)에서 1.2m 넘게 먼 곳은 lakeDist 를 부르지 않는다
   const nearLake = (x, z) => LAKES.some((l) => (x - l.x) ** 2 + (z - l.z) ** 2 < (l.r * 1.19 + 1.2) ** 2);
@@ -74,8 +83,15 @@ function buildGround() {
     // 언덕: 높을수록 밝은 연두 · 호숫가: 젖은 흙
     const h = (heights[i] = terrainH(x, z)); // 색은 줄이기 전 값으로 (예전과 똑같이)
     c.lerp(HILL, THREE.MathUtils.clamp(h / 5, 0, 1) * 0.55);
+    if (h > 7) c.lerp(ROCK, THREE.MathUtils.smoothstep(h, 7, 11) * 0.8).lerp(SNOWCAP, THREE.MathUtils.smoothstep(h, 12.5, 14.5)); // 높은 산만 (언덕은 5.5m 까지라 그대로)
     const dl = nearLake(x, z) ? lakeDist(x, z) : Infinity;
     c.lerp(LAKE_BANK, THREE.MathUtils.smoothstep(-dl, -1.1, -0.3));
+    // 도시계획 길·새 터: 마을회관 레벨이 되면 칠한다 (setTownHall). 여기서는 칠하기 전 색과 열리는 레벨만 적어 둔다
+    const pe = planRoadLv(x, z, 0.25), lot = !pe && townLotAt(x, z);
+    if (pe || lot) {
+      const edge = lot && Math.min(lot.w / 2 - Math.abs(x - lot.x), lot.d / 2 - Math.abs(z - lot.z)) < 0.4;
+      plan.push(i, c.r, c.g, c.b, pe ? planRoadLv(x, z, -0.3) : 0, pe, lot ? lot.lv : 0, edge ? 1 : 0);
+    }
     colors[i * 3] = c.r;
     colors[i * 3 + 1] = c.g;
     colors[i * 3 + 2] = c.b;
@@ -91,7 +107,24 @@ function buildGround() {
   for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) + heights[i]);
   indexedNormals(geo);
   for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) - heights[i]);
-  return tiled(geo, seg, snowGround(toon(0xffffff, { vertexColors: true })));
+  const ground = tiled(geo, seg, snowGround(toon(0xffffff, { vertexColors: true })));
+  // 마을회관 레벨 hall 까지 열린 계획 길(흙길)·새 터(마른 풀 + 테두리)를 칠한다 (땅 조각·먼 땅은 색을 함께 쓴다)
+  const col = geo.attributes.color;
+  let shown = -1;
+  setTownHallFn = (hall) => {
+    if (hall === shown) return;
+    shown = hall;
+    for (let k = 0; k < plan.length; k += 8) {
+      const i = plan[k], core = plan[k + 4], edge = plan[k + 5], lotLv = plan[k + 6], rim = plan[k + 7];
+      c.setRGB(plan[k + 1], plan[k + 2], plan[k + 3]);
+      if (core && core <= hall) c.lerp(ROAD, 1);
+      else if (edge && edge <= hall) c.lerp(ROAD, 0.55);
+      else if (lotLv && lotLv <= hall) c.lerp(rim ? LOT_EDGE : LOT_IN, rim ? 0.8 : 0.45);
+      col.setXYZ(i, c.r, c.g, c.b);
+    }
+    col.needsUpdate = true;
+  };
+  return ground;
 }
 
 function buildBridge() {
@@ -1013,7 +1046,7 @@ function buildRocks(group) {
 function grassy(x, z) {
   if (Math.abs(x) > HALF - 0.5 || Math.abs(z) > HALF - 0.5) return false;
   if (shoreN(x, z) - islandN(x, z) < BEACH.grass + 0.6) return false; // 모래사장
-  if (inPlaza(x, z, 0.4) || onRoad(x, z, 0.3)) return false;
+  if (inPlaza(x, z, 0.4) || onRoad(x, z, 0.3) || planRoadLv(x, z, 0.3) || townLotAt(x, z, 0.3)) return false; // 도시계획 길·새 터도 (열리면 흙길·터가 되므로 미리 비움)
   if (Math.abs(z - riverCenterZ(x)) < RIVER_HALF_WIDTH + RIVER_BANK_CLEAR) return false; // 강둑은 낚시 자리라 비워 둠
   if (lakeDist(x, z) < 1.5) return false; // 호숫가도
   for (const p of PLOTS) if (Math.abs(x - p.x) < p.w / 2 + 0.6 && Math.abs(z - p.z) < p.d / 2 + 0.6) return false;

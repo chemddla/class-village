@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>마을 도시 계획 시안</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: 'Pretendard', 'Malgun Gothic', sans-serif; background: #8fc6d8; }
+  #c { width: 100%; height: 100%; display: block; cursor: grab; }
+  #panel { position: absolute; left: 14px; top: 12px; width: 300px; background: rgba(255, 252, 243, 0.94); border-radius: 12px; padding: 12px 14px; box-shadow: 0 2px 10px rgba(0,0,0,0.15); color: #2e3a2c; }
+  #panel h1 { margin: 0 0 2px; font-size: 18px; }
+  #panel .sub { font-size: 12px; color: #6b7466; margin-bottom: 10px; }
+  #lvrow { display: flex; align-items: center; gap: 8px; }
+  #lv { flex: 1; accent-color: #d9822b; }
+  #lvnum { font-weight: 800; font-size: 20px; width: 64px; text-align: right; color: #b8621a; }
+  #lvname { font-weight: 700; margin-top: 6px; }
+  #lvnote { font-size: 13px; color: #555; margin: 2px 0 8px; }
+  #list { font-size: 12px; max-height: 34vh; overflow: auto; border-top: 1px solid #e3dccb; padding-top: 6px; }
+  #list div { margin: 2px 0; }
+  #list .new { color: #b8621a; font-weight: 700; }
+  label { font-size: 12px; margin-right: 10px; user-select: none; }
+  button { font: inherit; font-size: 12px; border: 1px solid #c9bfa8; background: #fff; border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+  #legend { position: absolute; right: 14px; bottom: 12px; background: rgba(255, 252, 243, 0.94); border-radius: 10px; padding: 8px 12px; font-size: 12px; line-height: 1.7; }
+  .sw { display: inline-block; width: 22px; height: 8px; border-radius: 3px; vertical-align: middle; margin-right: 6px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="panel">
+  <h1>마을 도시 계획 시안</h1>
+  <div class="sub">마을회관 레벨을 올려 보세요 · 끌어서 옮기기 · 휠로 확대</div>
+  <div id="lvrow"><input id="lv" type="range" min="1" max="10" value="10" /><span id="lvnum">Lv10</span></div>
+  <div><button id="play">▶ Lv1부터 차례로</button></div>
+  <div id="lvname"></div>
+  <div id="lvnote"></div>
+  <div style="margin-bottom:6px"><label><input id="mob" type="checkbox" /> 마을 몬스터 자리</label><label><input id="names" type="checkbox" checked /> 이름</label></div>
+  <div style="margin-bottom:6px"><label><input id="moved" type="checkbox" checked /> 지금 건물 옮긴 자리</label><label><input id="arrows" type="checkbox" checked /> 옮긴 화살표</label></div>
+  <div id="list"></div>
+</div>
+<div id="legend">
+  <div><span class="sw" style="background:#d8c39a"></span>지금 있는 길</div>
+  <div><span class="sw" style="background:#e8a33c"></span>새 길 (이번 레벨)</div>
+  <div><span class="sw" style="background:#cdb48a"></span>새 길 (앞 레벨)</div>
+  <div><span class="sw" style="background:#7aa7c7"></span>지금 있는 건물 (진한 색 = 옮김)</div>
+  <div><span class="sw" style="border-top:2px dashed #c8285a;height:0"></span>옮기기 전 자리 → 새 자리</div>
+  <div><span class="sw" style="border:2px dashed #b8621a;height:5px"></span>새 건물 터</div>
+  <div><span class="sw" style="background:#c9b48f"></span>주택 마을 집 구역</div>
+</div>
+<script type="module" src="/src/town-sketch.js"></script>
+</body>
+</html>

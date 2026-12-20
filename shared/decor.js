@@ -67,7 +67,7 @@ export const DECOR_BY_ID = Object.fromEntries(DECOR.map((d) => [d.id, d]));
 export { DECOR_BENCH }; // 마을회관 안 꾸미기 창구 (자리는 shared/world.js)
 
 // 꾸밈 자리: 같은 분류는 적힌 차례대로 채운다 (광장부터). rot: 꾸밈 앞이 보는 방향 (앞 = (sin rot, cos rot))
-// 광장 가운데는 (0, 3), 반지름 8m. 큰길 어귀·들판·놀이터 포탈 둘레는 비웠다. 자리 점검: node shared/decor.check.js
+// 광장 가운데는 (0, 5), 반지름 13m. 큰길 어귀·들판·놀이터 포탈 둘레는 비웠다. 자리 점검: node shared/decor.check.js
 // 주택 마을 길 토막 (shared/world.js ROADS 의 주택 마을 길·골목과 같은 값, 겹치지 않게 나눔): 동서 길 + 그 길 남쪽(다음 길까지)의 골목 토막
 // 골목 x: 동쪽 -31.5 ~ -28.5 · 가운데 -62.5 ~ -59.5 · 서쪽 -93.5 ~ -90.5 · 동쪽 끝 -14.5 ~ -11.5 (3번 길 남쪽)
 const alleys = (z0, z1, xs) => xs.map((x) => [x, x + 3, z0, z1]);
@@ -80,39 +80,39 @@ const HOUSING_PAVE = [
   [[-108, -11.5, 65.5, 68.5], ...alleys(68.5, 81.5, [-31.5, -62.5, -93.5, -14.5])], // 5번 길
   [[-108, -11.5, 81.5, 84.5], ...alleys(84.5, 97.5, [-31.5, -62.5, -14.5])], // 6번 길
 ].map((rects, i) => ({ id: `fH${i + 1}`, cat: 'pave', x: (rects[0][0] + rects[0][1]) / 2, z: rects[0][2] + 1.5, rot: 0, area: { rects } }));
-const C = [0, 3]; // 광장 가운데
+const C = [PLAZA.x, PLAZA.z]; // 광장 가운데 (2026-12-20 넓힘: (0, 5) 반지름 13m · 광장 자리는 예전 자리를 가운데에서 13/8 배로 벌림)
 const face = (x, z, t = C) => Math.atan2(t[0] - x, t[1] - z);
 const spot = (id, cat, x, z, rot = face(x, z), area = '') => ({ id, cat, x, z, rot, area });
 export const DECOR_SPOTS = [
   // ── 광장 ──
-  spot('pS1', 'seat', 3.7, -1.3), spot('pS2', 'seat', -3.7, -1.3), spot('pS3', 'seat', 2.5, 6.8), spot('pS4', 'seat', -2.5, 6.8),
-  spot('pB1', 'bed', 6.3, -0.4), spot('pB2', 'bed', -6.3, -0.4), spot('pB3', 'bed', 7.0, 5.9), spot('pB4', 'bed', -7.0, 5.9),
-  spot('pL1', 'lamp', 2.5, -5.1), spot('pL2', 'lamp', -2.5, -5.1), spot('pL3', 'lamp', 8.7, 0.6), spot('pL4', 'lamp', -8.7, 0.6),
-  spot('pL5', 'lamp', 8.7, 5.4), spot('pL6', 'lamp', -8.7, 5.4), spot('pL7', 'lamp', 2.5, 11.1), spot('pL8', 'lamp', -2.5, 11.1),
-  spot('pC', 'rest', 0, 3, Math.PI),
-  spot('pG1', 'sign', -2.6, -7.2, Math.PI),
+  spot('pS1', 'seat', 6.0, -2.0), spot('pS2', 'seat', -6.0, -2.0), spot('pS3', 'seat', 4.1, 11.2), spot('pS4', 'seat', -4.1, 11.2),
+  spot('pB1', 'bed', 8.2, -4.6), spot('pB2', 'bed', -8.2, -4.6), spot('pB3', 'bed', 9.6, 11.6), spot('pB4', 'bed', -9.6, 11.6),
+  spot('pL1', 'lamp', 4.1, -7.6), spot('pL2', 'lamp', -4.1, -7.6), spot('pL3', 'lamp', 12.6, 0.8), spot('pL4', 'lamp', -12.6, 0.8),
+  spot('pL5', 'lamp', 12.4, 10.2), spot('pL6', 'lamp', -12.4, 10.2), spot('pL7', 'lamp', 4.1, 18.2), spot('pL8', 'lamp', -4.1, 18.2),
+  spot('pC', 'rest', 0, 5, Math.PI),
+  spot('pG1', 'sign', -6.8, -6.0, Math.PI),
   // ── 남쪽 큰길 (마을회관 → 부두) ──
-  spot('hL1', 'lamp', 2.5, 23.5), spot('hS1', 'seat', 2.6, 27.0, -Math.PI / 2), spot('hM1', 'monument', 2.9, 31.0),
+  spot('hL1', 'lamp', 2.6, 22), spot('hS1', 'seat', 2.6, 27.0, -Math.PI / 2), spot('hM1', 'monument', 2.9, 31.0),
   spot('sL1', 'lamp', -2.5, 35), spot('sL2', 'lamp', 2.5, 47), spot('sS1', 'seat', -2.6, 41, Math.PI / 2), spot('sL3', 'lamp', -2.5, 59),
-  spot('sS2', 'seat', 2.6, 53, -Math.PI / 2), spot('sL4', 'lamp', 2.5, 71), spot('sL5', 'lamp', -2.5, 83), spot('sL6', 'lamp', 2.5, 95), spot('sL7', 'lamp', -2.5, 107),
+  spot('sS2', 'seat', 2.6, 57, -Math.PI / 2), spot('sL4', 'lamp', 2.5, 71), spot('sL5', 'lamp', -2.5, 83), spot('sL6', 'lamp', 2.5, 95), spot('sL7', 'lamp', -2.5, 107),
   // ── 북쪽 큰길 (다리 → 박물관) ──
   spot('nL1', 'lamp', 2.5, -18), spot('nL2', 'lamp', -2.5, -30), spot('nS1', 'seat', 2.6, -26, -Math.PI / 2), spot('nL3', 'lamp', 2.5, -42), spot('nL4', 'lamp', -2.5, -54),
-  spot('nA1', 'arch', 0, -21, Math.PI),
+  spot('nA1', 'arch', 0, -17.5, Math.PI),
   // ── 서쪽 큰길 (상점 → 주택 마을) ──
-  spot('wL1', 'lamp', -11, 5.4), spot('wL2', 'lamp', -22, 0.6), spot('wL3', 'lamp', -24, 5.4), spot('wG1', 'sign', -26.5, 0.4, Math.PI / 2),
+  spot('wL1', 'lamp', -14, 5.4), spot('wL2', 'lamp', -22, 0.6), spot('wL3', 'lamp', -26.2, 5.8), spot('wG1', 'sign', -26.5, 0.4, Math.PI / 2),
   spot('wA1', 'arch', -27.2, 3, -Math.PI / 2),
   // ── 동쪽 큰길 (작업장 → 과수원) ──
-  spot('eL1', 'lamp', 11, 5.4), spot('eL2', 'lamp', 22, 0.6), spot('eL3', 'lamp', 33, 5.4), spot('eL4', 'lamp', 44, 0.6), spot('eL5', 'lamp', 55, 5.4),
+  spot('eL1', 'lamp', 23, 5.4), spot('eL2', 'lamp', 22, 0.6), spot('eL3', 'lamp', 33, 5.4), spot('eL4', 'lamp', 44, 0.6), spot('eL5', 'lamp', 55, 5.4),
   spot('eK1', 'scare', 46.5, 17, Math.PI / 2), spot('eK2', 'scare', 61, 24, 0), // 과수원 서쪽 (사육장 사이) · 남쪽 울타리 밖
-  // ── 놀이터 (광장 남서쪽, 게시판 뒤) ──
-  spot('yP1', 'play', -8.5, 15.5, Math.PI / 2), spot('yP2', 'play', -8.5, 11.2, Math.PI / 2),
+  // ── 놀이터 (광장 남서쪽, 마을회관과 가구 공방 사이) ──
+  spot('yP1', 'play', -7.5, 18.2, 0), spot('yP2', 'play', -11.5, 17.6, 0),
   // ── 바닥: 광장 → 큰길 가까운 토막 → 먼 토막. area: { r } 광장 동그라미 · { rects: [[x0, x1, z0, z1]] } 길 (shared/world.js ROADS 안) ──
-  // 길 토막은 광장 테두리 안쪽(가운데에서 7.2m = 돌판 0.6m·벽돌 0.8m 칸의 배수)부터 시작: 광장을 깔면 그 어귀는 테두리를 끊고 길 바닥이 이어진다 (client/src/decor.js paveParts)
+  // 길 토막은 광장 테두리 안쪽(가운데에서 12m = 돌판 0.6m·벽돌 0.8m 칸의 배수)부터 시작: 광장을 깔면 그 어귀는 테두리를 끊고 길 바닥이 이어진다 (client/src/decor.js paveParts)
   spot('fP', 'pave', PLAZA.x, PLAZA.z, 0, { r: PLAZA.r }),
-  spot('fS1', 'pave', 0, 20, 0, { rects: [[-1.5, 1.5, 10.2, 30], [-3, -1.5, 22.5, 24.5]] }), // 남쪽 큰길 + 마을회관 앞 샛길
-  spot('fW1', 'pave', -18, 3, 0, { rects: [[-28.5, -7.2, 1.5, 4.5]] }),
-  spot('fE1', 'pave', 19, 3, 0, { rects: [[7.2, 30, 1.5, 4.5]] }),
-  spot('fN1', 'pave', 0, -22, 0, { rects: [[-1.5, 1.5, -40, -4.2]] }), // 다리 밑 강은 비운다 (화면에서)
+  spot('fS1', 'pave', 0, 24, 0, { rects: [[-1.5, 1.5, 17, 30]] }), // 남쪽 큰길
+  spot('fW1', 'pave', -20, 3, 0, { rects: [[-28.5, -12, 1.5, 4.5]] }),
+  spot('fE1', 'pave', 21, 3, 0, { rects: [[12, 30, 1.5, 4.5]] }),
+  spot('fN1', 'pave', 0, -22, 0, { rects: [[-1.5, 1.5, -40, -7]] }), // 다리 밑 강은 비운다 (화면에서)
   spot('fS2', 'pave', 0, 50, 0, { rects: [[-1.5, 1.5, 30, 70]] }),
   spot('fE2', 'pave', 44, 3, 0, { rects: [[30, 58, 1.5, 4.5]] }),
   spot('fS3', 'pave', 0, 92, 0, { rects: [[-1.5, 1.5, 70, 114]] }),

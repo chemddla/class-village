@@ -1,4 +1,4 @@
-// 약제소 안 시안 화면 (client/pharm.html): 게임 속 방 그림(pharm-room.js) 그대로, 문 쪽 위에서 내려다본다
+// 약국 안 시안 화면 (client/pharm.html): 게임 속 방 그림(pharm-room.js) 그대로, 문 쪽 위에서 내려다본다
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { PHARM_ROOM } from '../../shared/house.js';
