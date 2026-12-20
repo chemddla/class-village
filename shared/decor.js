@@ -91,7 +91,7 @@ export const DECOR_SPOTS = [
   spot('pS1', 'seat', 5.8, 1.6), spot('pS2', 'seat', -5.8, 1.6), spot('pS3', 'seat', 4.1, 11.2), spot('pS4', 'seat', -4.1, 11.2),
   spot('pB1', 'bed', 8.2, -4.6), spot('pB2', 'bed', -8.2, -4.6), spot('pB3', 'bed', 9.6, 11.6), spot('pB4', 'bed', -9.6, 11.6),
   spot('pL1', 'lamp', 4.1, -7.6), spot('pL2', 'lamp', -4.1, -7.6), spot('pL3', 'lamp', 12.6, 0.8), spot('pL4', 'lamp', -12.6, 0.8),
-  spot('pL5', 'lamp', 12.4, 10.2), spot('pL6', 'lamp', -12.4, 10.2), spot('pL7', 'lamp', 4.1, 18.2), spot('pL8', 'lamp', -4.1, 18.2),
+  spot('pL5', 'lamp', 12.6, 9.3), spot('pL6', 'lamp', -12.6, 9.3), spot('pL7', 'lamp', 4.1, 18.2), spot('pL8', 'lamp', -4.1, 18.2),
   spot('pC', 'rest', 0, 5, Math.PI),
   spot('pG1', 'sign', -6.8, -6.0, Math.PI),
   // ── 남쪽 큰길 (마을회관 → 부두) ──
@@ -102,7 +102,7 @@ export const DECOR_SPOTS = [
   spot('nL1', 'lamp', 2.5, -18), spot('nL2', 'lamp', -2.5, -30), spot('nS1', 'seat', 2.6, -26, -Math.PI / 2), spot('nL3', 'lamp', 2.5, -42), spot('nL4', 'lamp', -2.5, -54),
   spot('nA1', 'arch', 0, -17.5, Math.PI),
   // ── 서쪽 큰길 (상점 → 주택 마을) ──
-  spot('wL1', 'lamp', -14, 5.4), spot('wL2', 'lamp', -22, 0.6), spot('wL3', 'lamp', -26.2, 5.8), spot('wG1', 'sign', -26.5, 1.05, Math.PI / 2),
+  spot('wL1', 'lamp', -14, 5.4), spot('wL2', 'lamp', -22, 0.6), spot('wL3', 'lamp', -27.3, 5.8), spot('wG1', 'sign', -26.5, 1.05, Math.PI / 2),
   spot('wA1', 'arch', -27.2, 3, -Math.PI / 2),
   // ── 동쪽 큰길 (작업장 → 과수원) ──
   spot('eL1', 'lamp', 23, 5.4), spot('eL2', 'lamp', 22, 0.6), spot('eL3', 'lamp', 33, 5.4), spot('eL4', 'lamp', 39.4, 0.6), spot('eL5', 'lamp', 55, 5.4),
