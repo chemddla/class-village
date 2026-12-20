@@ -3731,6 +3731,7 @@ function setMoney(v, prev) {
   renderTut();
 }
 let flowerTab = 'buy'; // 꽃집 창: 사기 · 팔기
+let forgeTab = 'enh'; // 제련대 창: 강화 · 수리
 function renderShop() {
   const send = (t, m) => room?.send(t, m);
   if (shopOpen === 'museum') renderMuseumPanel(shopPanel, { bag, museum: villageBuild?.museum, lv: buildLevel(villageBuild, 'museum'), send });
@@ -3747,7 +3748,7 @@ function renderShop() {
   else if (shopOpen === 'pharm') renderPharmPanel(shopPanel, { bag, lv: buildLevel(villageBuild, 'pharmacy'), shop: buildLevel(villageBuild, 'shop'), money, send });
   else if (shopOpen === 'furn') renderFurnPanel(shopPanel, { bag, lv: buildLevel(villageBuild, 'workshop'), shop: buildLevel(villageBuild, 'shop'), money, tree: furnTree, setTree: (t) => { furnTree = t; renderShop(); }, built: !!myHome()?.at, send });
   else if (shopOpen === 'make') renderMakePanel(shopPanel, { bag, own: ownTools, lv: levelOf(myXp).lv, job: myJob, pick: jobPick(), j2: myJ2, jq: myJq, js: myJs, smith: buildLevel(villageBuild, 'smithy'), shop: buildLevel(villageBuild, 'shop'), money, arrows: local.arrows, bolts: local.bolts, bl: myBl, up: myUp, armors: myArmors, worn: WEAR_TOOLS.filter((k) => ownTools.includes(k) && local.dura[k] > 0 && local.dura[k] < maxDura(k)).map((k) => [k, local.dura[k], maxDura(k)]), send });
-  else if (shopOpen === 'forge') renderForgePanel(shopPanel, { bag, own: ownTools, up: myUp, armors: myArmors, en: myEn, forge: buildLevel(villageBuild, 'forge'), shop: buildLevel(villageBuild, 'shop'), money, worn: WEAR_TOOLS.filter((k) => ownTools.includes(k) && local.dura[k] > 0 && local.dura[k] < maxDura(k)).map((k) => [k, local.dura[k], maxDura(k)]), send });
+  else if (shopOpen === 'forge') renderForgePanel(shopPanel, { tab: forgeTab, setTab: (t) => { forgeTab = t; renderShop(); }, bag, own: ownTools, up: myUp, armors: myArmors, en: myEn, forge: buildLevel(villageBuild, 'forge'), shop: buildLevel(villageBuild, 'shop'), money, worn: WEAR_TOOLS.filter((k) => ownTools.includes(k) && local.dura[k] > 0 && local.dura[k] < maxDura(k)).map((k) => [k, local.dura[k], maxDura(k)]), send });
   bldTabs(shopPanel, Object.keys(KIND_OF).find((id) => KIND_OF[id] === shopOpen));
 }
 function openShop(which = 'shop') {
