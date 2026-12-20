@@ -3,6 +3,7 @@
 import { ART_W, ART_H, ART_MAX, hangOrder } from '../../shared/gallery.js';
 import { GALLERY_FRAMES } from '../../shared/house.js';
 import { ICO } from './icons.js';
+import { askBox } from './ask.js';
 
 const S = 2; // 그림판은 두 배로 그리고 걸 때 줄인다 (선이 덜 거칠게)
 const COLORS = ['#222222', '#ffffff', '#e84a4a', '#f39a3a', '#f5d03c', '#7cc85a', '#2f9a4a', '#5ac8e8', '#3a6ae0', '#8a5ad0', '#f29ac0', '#9a6a40'];
@@ -20,7 +21,7 @@ export function renderArtPanel(el, { gallery, mine, lv, onDraw, onPhoto, onDel }
       <button data-art="photo">${ICO.image}<span>사진 올리기</span></button>
       ${me ? `<button data-art="del" class="bad">${ICO.trash}<span>내리기</span></button>` : ''}
     </div>`;
-  const on = { draw: () => onDraw(null), edit: () => onDraw(me.img), photo: onPhoto, del: () => { if (confirm('벽에 건 내 그림을 내릴까요?')) onDel(); } };
+  const on = { draw: () => onDraw(null), edit: () => onDraw(me.img), photo: onPhoto, del: async () => { if (await askBox('벽에 건 내 그림을 내릴까요?', { title: '그림 내리기', yes: '내리기', no: '그대로 두기' })) onDel(); } };
   for (const b of el.querySelectorAll('button[data-art]')) b.onclick = on[b.dataset.art];
 }
 
@@ -69,7 +70,7 @@ function openModal(html, onKey) {
   el.innerHTML = `<div class="art-box card">${html}</div>`;
   document.body.append(el);
   const key = (e) => {
-    if (e.target instanceof HTMLInputElement) return;
+    if (e.target instanceof HTMLInputElement || document.querySelector('.ask-back')) return; // 확인 창(askBox)이 떠 있으면 그 창이 키를 받는다
     e.stopPropagation();
     if (e.type === 'keydown' && e.key === 'Escape') closeModal();
     else if (e.type === 'keydown') onKey?.(e);
@@ -127,7 +128,7 @@ export function openDrawer(start, onHang) {
     undo,
     clear: () => { save(); paper(); },
     photo: () => pickPhoto((src) => { save(); put(src); }),
-    close: () => { if (hist.length && !confirm('그린 그림을 걸지 않고 닫을까요?')) return; closeModal(); },
+    close: async () => { if (hist.length && !(await askBox('그린 그림을 걸지 않고 닫을까요?\n그린 것은 사라져요.', { title: '그림판 닫기', yes: '닫기', no: '계속 그리기' }))) return; closeModal(); },
     hang: () => { const url = toArt(cv); if (!url) { alert('그림이 너무 복잡해서 걸 수 없어요. 조금 덜 칠해 봐요'); return; } onHang(url); },
   };
   for (const b of el.querySelectorAll('[data-a]')) b.onclick = acts[b.dataset.a];

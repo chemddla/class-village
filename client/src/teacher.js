@@ -270,7 +270,7 @@ function renderArts(g) {
     b.className = 'small bad';
     b.textContent = '내리기';
     b.onclick = async () => {
-      if (!confirm(`${e.n} 학생의 그림을 미술관에서 내릴까요? 되돌릴 수 없어요 (학생이 다시 걸 수는 있어요).`)) return;
+      if (!(await askBox(`${e.n} 학생의 그림을 미술관에서 내릴까요?\n되돌릴 수 없어요 (학생이 다시 걸 수는 있어요).`, { title: '그림 내리기', yes: '내리기', no: '그만두기', danger: true }))) return;
       const r = await api('galleryDel', { key });
       $('art-error').textContent = r.error ?? '';
       if (r.gallery) renderArts(r.gallery);
