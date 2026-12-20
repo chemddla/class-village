@@ -35,13 +35,17 @@ const FURN_TABS = {
   yard: { name: (ei('🌷') + ' 마당'), help: '내 집 구역의 집 밖 땅에 놓아요', list: FURNITURE.filter((d) => d.yard).sort(byLv) },
 };
 let furnTab = 'furn';
+// main.js 창 위 탭 줄 [가구 | 벽지 | 바닥 | 마당 | 건물 업그레이드]
+export const FURN_TAB_LIST = Object.entries(FURN_TABS).map(([k, t]) => [k, t.name]);
+export const getFurnTab = () => furnTab;
+export const setFurnTab = (t) => { if (FURN_TABS[t]) furnTab = t; };
 // ── 공방 작업대 창 ── tree: 고른 나무 · setTree(나무) · lv: 가구 공방 레벨 · shop: 상점 레벨
 export function renderFurnPanel(el, { bag, lv = 0, shop = 0, money = 0, tree, setTree, built = false, send }) {
   let h = `<h3>${lv ? `가구 공방 Lv${lv}` : '공방 작업대'} <small>집 안에 놓을 가구를 만들어요</small></h3>`;
   if (!lv) h += '<p class="inv-help">가구 공방이 <b>Lv1</b>이 되면 가구를 만들 수 있어요.<br>가구 공방 표지판 앞에서 <b>X</b>를 눌러 친구들과 함께 지어요.</p>';
   else if (lv < 5) h += '<p class="inv-help">가구 공방 레벨이 오르면 만들 것이 늘어요.<br>집 넓히기는 <b>마을회관 창구</b>에서 해요.</p>';
   const list = FURN_TABS[furnTab].list;
-  h += '<div class="shop-tabs">' + Object.entries(FURN_TABS).map(([k, t]) => `<button type="button" data-ftab="${k}" class="${k === furnTab ? 'on' : ''}">${t.name}</button>`).join('') + '</div>';
+  h += '<div class="shop-tabs sub-tabs">' + Object.entries(FURN_TABS).map(([k, t]) => `<button type="button" data-ftab="${k}" class="${k === furnTab ? 'on' : ''}">${t.name}</button>`).join('') + '</div>';
   if (list.some((d) => 'tree' in d.cost)) h += '<div class="shop-tabs trees">' + TREES.map((t) => `<button type="button" data-tree="${t}" class="${t === tree ? 'on' : ''}" style="border-bottom:3px solid ${treeColor(t)}">${esc(treeName(t))}<br>${countMat(bag, t)}개</button>`).join('') + '</div><p class="inv-help">위에서 고른 나무 색으로 만들어져요. 마을 · 들판 · 깊은 숲 · 안개 늪 나무를 모두 써요.</p>';
   h += '<p class="inv-label">가방에 든 재료</p><div class="chips have">' + (['branch', 'stone', 'hardwood', 'oldwood', 'flower'].filter((m) => countMat(bag, m) > 0).map((m) => `<span>${esc(MATS[m].name)} ${countMat(bag, m)}</span>`).join('') || '<span>아직 없어요</span>') + (shop ? `<span class="c">${fmtC(money)}</span>` : '') + '</div>';
   const row = (def) => {

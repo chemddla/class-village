@@ -12,7 +12,7 @@ import {
 import { BUILDINGS, CRAFTED, CRAFT_BY_ID, onNewBridge, BRIDGE_PLOTS, bridgeX, builtAge, inBuilt, ageOf, opensOf, WOOD_LEVELS, BUILD_REACH, signOf, buildLevel, standing, petOf, petKey, NET_HP, inRanch, ranchSpot, ranchDropOf } from '../../shared/ages.js';
 import { createBuildSites, renderBuildPanel, renderProgress, nearSite, museumStepY } from './build.js';
 import { createWorkbench, renderShopPanel, renderFlowerPanel, renderMakePanel, renderPharmPanel, renderForgePanel, createTutorial, tutAdvance, tutGo, TUT, MAIN, MAIN_FLAT, mainAdvance, mainGo, mainLock, fmtC } from './shop.js';
-import { renderFurnPanel, houseIcon, createHomes, renderHomePanel, renderHallPanel, createRoomView, renderDecoPanel } from './home.js';
+import { FURN_TAB_LIST, getFurnTab, setFurnTab, renderFurnPanel, houseIcon, createHomes, renderHomePanel, renderHallPanel, createRoomView, renderDecoPanel } from './home.js';
 import { DAILY, dailyBonus, dailyNext } from '../../shared/daily.js';
 import { visitDoor, HOUSE_ITEMS, TREES, nearAt, roomFloor, passages, atPassage, FLOOR_NAMES, stairY, spotAhead, spotWhy, hallDeskDist, HOME_DESK, houseSolid, homeZone, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestOpen, SALON_LOT, SALON_ROOM, SALON_SHELF, SALON_CHAIRS, SALON_CHAIR_R, salonChairNear, CLOTHES_LOT, CLOTHES_ROOM, ACC_SHOP, SMITHY_LOT, SMITHY_BENCH, HALL_LOT, HALL_COUNTER, SHOP_LOT, SHOP_IN_COUNTER, WORKSHOP_LOT, FLOWER_LOT, FLOWER_COUNTER, PHARM_LOT, FORGE_LOT, RANCH_LOT, ORCHARD_LOT, WORKSHOP_BENCH, HALL_SEATS, HALL_SIT, hallSeatNear, hallSeatOut, VISITS, visitOf, inFitting, FITTING, FIT_AT, FIT_DOOR, displayNear, nearFurn, accShopNear } from '../../shared/house.js';
 import { CLOTH_BY_ID, clothesDay, clothesStock, clothList, wearLook, origList } from '../../shared/clothes.js';
@@ -29,8 +29,8 @@ import { renderOrchardPanel } from './orchard.js';
 import { renderRanchPanel } from './ranch.js';
 import { ORCHARD_COUNTER, RANCH_COUNTER } from '../../shared/house.js';
 import { MUSEUM_LOT, MUSEUM_ROOMS, MUSEUM_DESK, museumDoorAt } from '../../shared/house.js';
-import { renderMuseumPanel } from './shop.js';
-import { WINGS, wingOf, museumStage, MUSEUM_STAGES } from '../../shared/museum.js';
+import { renderMuseumPanel, MAKE_KINDS } from './shop.js';
+import { WINGS, WING_KEYS, wingOf, museumStage, MUSEUM_STAGES } from '../../shared/museum.js';
 let museumWas = -1; // 박물관 기증 단계 (커지면 알림, 처음 받을 때는 조용히)
 import { createClothesView, renderMannequin, renderFitting, renderWardrobe, renderAccShop } from './clothes.js';
 import { createSalonView, createSalonQuiz } from './salon.js';
@@ -3530,6 +3530,7 @@ function bldTabs(el, id, back = null) {
   if (!id || inRoom !== (id === 'board' ? 0 : VISITS[id]?.lot)) return; // 마을 게시판은 안이 없다: 바깥에서
   const onBuild = el === buildPanel;
   if (id === 'townhall') return hallTabs(el, onBuild); // 마을회관은 창구 하나에 탭 셋
+  if (SUB_TABS[id] && !back) return subTabs(el, id, onBuild); // 세부 탭이 있는 건물: 창 위 탭 한 줄
   const kind = KIND_OF[id];
   const fn = back ?? (onBuild ? buildBack : null) ?? (kind ? { label: OPEN_LABEL[kind], open: () => openShop(kind), leave: closeShop } : null);
   if (!fn) return;
@@ -3540,14 +3541,50 @@ function bldTabs(el, id, back = null) {
   bar.children[1].onclick = () => { if (onBuild) return; fn.leave?.(); openBuild(id, me && { x: me.x, z: me.z }, back); };
   el.prepend(bar);
 }
+// 건물마다 창구는 하나, 창 위 탭 한 줄 = [세부 탭들 … | 건물 업그레이드] (2026-12-20 · 마을회관처럼)
+//   kind: 여는 창 (openShop) · tabs(): [[열쇠, 글]] · get/set: 고른 세부 탭. 창 안쪽의 예전 탭 줄(.sub-tabs)은 치운다
+//   기능이 하나뿐인 건물(약국·과수원·미용실·게시판)과 옷가게(마네킹·소품 진열대 자리마다 따로)는 [기능 | 건물 업그레이드] 그대로
+const SUB_TABS = {
+  shop: { kind: 'shop', tabs: () => [['sell', '팔기'], ['buy', '사기']], get: () => shopTab, set: (t) => { shopTab = t; } },
+  seed: { kind: 'flower', tabs: () => [['buy', '사기'], ['sell', '팔기']], get: () => flowerTab, set: (t) => { flowerTab = t; } },
+  forge: { kind: 'forge', tabs: () => { const n = wornTools().length; return [['enh', '강화'], ['fix', n ? `수리 ${n}` : '수리']]; }, get: () => forgeTab, set: (t) => { forgeTab = t; } },
+  workshop: { kind: 'furn', tabs: () => FURN_TAB_LIST, get: getFurnTab, set: setFurnTab },
+  smithy: {
+    kind: 'make',
+    tabs: () => { const ks = makeKinds ?? renderMakePanel(document.createElement('div'), makeOpts()); return (ks.length ? ks : [0]).map((k) => [String(k), MAKE_KINDS[k]]); }, // 보일 것이 있는 종류만
+    get: () => String(makeTab), set: (t) => { makeTab = Number(t); },
+  },
+  museum: { kind: 'museum', tabs: () => WING_KEYS.map((k) => [k, WINGS[k].name]), get: () => museumTab, set: (t) => { museumTab = t; } },
+  ranch: { kind: 'ranch', tabs: () => [['mine', '내 몬스터'], ['keep', '기르는 몬스터']], get: () => ranchTab, set: (t) => { ranchTab = t; } },
+};
+function subTabs(el, id, onBuild) {
+  const S = SUB_TABS[id];
+  const list = S.tabs();
+  if (!onBuild && !list.some(([k]) => k === S.get())) { S.set(list[0][0]); renderShop(); return; } // 고른 탭이 없어졌으면 (작업대 종류 등) 첫 탭으로 다시 그린다
+  const now = onBuild ? 'build' : S.get();
+  const bar = document.createElement('div');
+  bar.className = 'shop-tabs bld-tabs sub-bar';
+  const all = [...list, ['build', '건물 업그레이드']];
+  bar.innerHTML = all.map(([k, name]) => `<button type="button" class="${k === now ? 'on' : ''}${k === 'build' ? ' up' : ''}">${name}</button>`).join('');
+  all.forEach(([k], i) => {
+    bar.children[i].onclick = () => {
+      if (k === now) return;
+      if (k === 'build') { closeShop(); openBuild(id, me && { x: me.x, z: me.z }); return; }
+      S.set(k);
+      if (shopOpen === S.kind) renderShop(); else openShop(S.kind, true);
+    };
+  });
+  el.querySelectorAll('.sub-tabs').forEach((x) => x.remove());
+  el.prepend(bar);
+}
 // 마을회관 창구 탭: [마을 꾸미기 | 건물 업그레이드 | 집 창구]
 const HALL_TABS = [['town', '마을 꾸미기'], ['build', '건물 업그레이드'], ['hall', '집 창구']];
 function hallTabs(el, onBuild) {
   const now = onBuild ? 'build' : shopOpen;
   hallTab = now;
   const bar = document.createElement('div');
-  bar.className = 'shop-tabs bld-tabs hall-tabs';
-  bar.innerHTML = HALL_TABS.map(([t, name]) => `<button type="button" class="${t === now ? 'on' : ''}">${name}</button>`).join('');
+  bar.className = 'shop-tabs bld-tabs sub-bar hall-tabs';
+  bar.innerHTML = HALL_TABS.map(([t, name]) => `<button type="button" class="${t === now ? 'on' : ''}${t === 'build' ? ' up' : ''}">${name}</button>`).join('');
   HALL_TABS.forEach(([t], i) => { bar.children[i].onclick = () => { if (t !== now) openHallDesk(t); }; });
   el.prepend(bar);
 }
@@ -3774,9 +3811,15 @@ function setMoney(v, prev) {
 }
 let flowerTab = 'buy'; // 꽃집 창: 사기 · 팔기
 let forgeTab = 'enh'; // 제련대 창: 강화 · 수리
+let makeTab = 0; // 작업대 창: 종류 번호 (shop.js MAKE_KINDS: 무기 · 화살·볼트 · 생활 도구 · 방어구 · 가방)
+let makeKinds = null; // 작업대 창에 지금 보일 것이 있는 종류 번호들 (마지막으로 그린 때)
+let museumTab = 'fish'; // 박물관 기증 창: 전시관
+let ranchTab = 'mine'; // 사육장 장부 창: 내 몬스터 · 기르는 몬스터
+const wornTools = () => WEAR_TOOLS.filter((k) => ownTools.includes(k) && local.dura[k] > 0 && local.dura[k] < maxDura(k)).map((k) => [k, local.dura[k], maxDura(k)]); // 닳은 도구 [도구, 남은 횟수, 처음 횟수]
+const makeOpts = () => ({ bag, own: ownTools, lv: levelOf(myXp).lv, job: myJob, pick: jobPick(), j2: myJ2, jq: myJq, js: myJs, smith: buildLevel(villageBuild, 'smithy'), shop: buildLevel(villageBuild, 'shop'), money, arrows: local.arrows, bolts: local.bolts, bl: myBl, up: myUp, armors: myArmors, worn: wornTools(), send: () => {} });
 function renderShop() {
   const send = (t, m) => room?.send(t, m);
-  if (shopOpen === 'museum') renderMuseumPanel(shopPanel, { bag, museum: villageBuild?.museum, lv: buildLevel(villageBuild, 'museum'), send });
+  if (shopOpen === 'museum') renderMuseumPanel(shopPanel, { tab: inRoom === MUSEUM_LOT ? museumTab : null, bag, museum: villageBuild?.museum, lv: buildLevel(villageBuild, 'museum'), send });
   else if (shopOpen === 'flower') renderFlowerPanel(shopPanel, { tab: flowerTab, bag, money, lv: buildLevel(villageBuild, 'seed'), send, setTab: (t) => { flowerTab = t; renderShop(); } });
   else if (shopOpen === 'shop') renderShopPanel(shopPanel, { tab: shopTab, bag, money, own: ownTools, up: myUp, en: myEn, shopLv: buildLevel(villageBuild, 'shop'), send, setTab: (t) => { shopTab = t; renderShop(); } });
   else if (shopOpen === 'deco') renderDecoPanel(shopPanel, { lot: myLot, home: homeList.get(myLot)?.home ?? newHome(), floor: inFloor, bag, lv: buildLevel(villageBuild, 'workshop'), shop: buildLevel(villageBuild, 'shop'), money, send });
@@ -3785,20 +3828,20 @@ function renderShop() {
   else if (shopOpen === 'store') renderStorePanel(shopPanel, { store: villageBuild?.store, mine: myStore, bag, money, icon: itemIcon, send: (t, m) => { tutFlags.store = true; send(t, m); renderTut(); } }); // 튜토리얼: 창고에 넣거나 꺼냈다
   else if (shopOpen === 'donate') renderDonatePanel(shopPanel, { donate: villageBuild?.donate, money, me: room?.state.players.get(room?.sessionId)?.name ?? '', send });
   else if (shopOpen === 'town') renderDecorPanel(shopPanel, { v: villageBuild, hall: buildLevel(villageBuild, 'townhall'), shop: buildLevel(villageBuild, 'shop'), bag, money, send });
-  else if (shopOpen === 'ranch') renderRanchPanel(shopPanel, { list: villageBuild?.ranch, lv: buildLevel(villageBuild, 'ranch'), bag, me: room?.state.players.get(room?.sessionId)?.name ?? '', send });
+  else if (shopOpen === 'ranch') renderRanchPanel(shopPanel, { tab: inRoom === RANCH_LOT ? ranchTab : null, list: villageBuild?.ranch, lv: buildLevel(villageBuild, 'ranch'), bag, me: room?.state.players.get(room?.sessionId)?.name ?? '', send });
   else if (shopOpen === 'orchard') renderOrchardPanel(shopPanel, { trees: plants, me: room?.state.players.get(room?.sessionId)?.name ?? '', send });
   else if (shopOpen === 'pharm') renderPharmPanel(shopPanel, { bag, lv: buildLevel(villageBuild, 'pharmacy'), shop: buildLevel(villageBuild, 'shop'), money, send });
   else if (shopOpen === 'furn') renderFurnPanel(shopPanel, { bag, lv: buildLevel(villageBuild, 'workshop'), shop: buildLevel(villageBuild, 'shop'), money, tree: furnTree, setTree: (t) => { furnTree = t; renderShop(); }, built: !!myHome()?.at, send });
-  else if (shopOpen === 'make') renderMakePanel(shopPanel, { bag, own: ownTools, lv: levelOf(myXp).lv, job: myJob, pick: jobPick(), j2: myJ2, jq: myJq, js: myJs, smith: buildLevel(villageBuild, 'smithy'), shop: buildLevel(villageBuild, 'shop'), money, arrows: local.arrows, bolts: local.bolts, bl: myBl, up: myUp, armors: myArmors, worn: WEAR_TOOLS.filter((k) => ownTools.includes(k) && local.dura[k] > 0 && local.dura[k] < maxDura(k)).map((k) => [k, local.dura[k], maxDura(k)]), send });
+  else if (shopOpen === 'make') makeKinds = renderMakePanel(shopPanel, { ...makeOpts(), tab: inRoom === SMITHY_LOT ? makeTab : null, send });
   else if (shopOpen === 'board') renderBoardPanel(shopPanel, { v: villageBuild });
-  else if (shopOpen === 'forge') renderForgePanel(shopPanel, { tab: forgeTab, setTab: (t) => { forgeTab = t; renderShop(); }, bag, own: ownTools, up: myUp, armors: myArmors, en: myEn, forge: buildLevel(villageBuild, 'forge'), shop: buildLevel(villageBuild, 'shop'), money, worn: WEAR_TOOLS.filter((k) => ownTools.includes(k) && local.dura[k] > 0 && local.dura[k] < maxDura(k)).map((k) => [k, local.dura[k], maxDura(k)]), send });
+  else if (shopOpen === 'forge') renderForgePanel(shopPanel, { tab: forgeTab, setTab: (t) => { forgeTab = t; renderShop(); }, bag, own: ownTools, up: myUp, armors: myArmors, en: myEn, forge: buildLevel(villageBuild, 'forge'), shop: buildLevel(villageBuild, 'shop'), money, worn: wornTools(), send });
   bldTabs(shopPanel, shopOpen === 'hall' ? 'townhall' : Object.keys(KIND_OF).find((id) => KIND_OF[id] === shopOpen));
 }
-function openShop(which = 'shop') {
+function openShop(which = 'shop', keepTab = false) {
   shopOpen = which;
   if (which === 'store') room?.send('myStore');
   // 튜토리얼: 팔기 단계면 팔기부터, 도구 사기 단계면 사기부터
-  if (which === 'shop') shopTab = 'sell'; // 상점은 모은 것 사 주기가 먼저 (사기는 꽃씨뿐)
+  if (which === 'shop' && !keepTab) shopTab = 'sell'; // 상점은 모은 것 사 주기가 먼저 (사기는 꽃씨뿐)
   for (const p of [ui.inv, dexPanel, buildPanel]) p.classList.add('hidden'); // 같은 자리에 열리는 창은 하나만
   buildOpen = null;
   shopPanel.classList.remove('hidden');
