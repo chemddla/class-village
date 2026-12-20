@@ -4,7 +4,7 @@ import {
   Menu, X, Minus, Plus, Swords, Video, TreeDeciduous, ChevronsUp, ChevronsDown, RefreshCw, Crosshair, ArrowLeft,
   HandHelping, DoorOpen, Scissors, Shirt, Hammer, Landmark, Store, Armchair, Flower, Flower2, Pill, PawPrint, Apple,
   Ribbon, Lock, MessageCircle, Bot, ShoppingCart, FlaskConical, Anvil, Palette, Package, HeartHandshake, House, Tent,
-  Sparkles, Axe, Fish, Bug, Shovel, Pickaxe, Droplets, Balloon, Coins, Sun, Keyboard,
+  Sparkles, Axe, Fish, Bug, Shovel, Pickaxe, Droplets, Balloon, Coins, Sun, Keyboard, ArrowDownWideNarrow,
 } from 'lucide';
 
 // 색연필 선: lucide 선을 따라 다시 긋는다 (굵기 W 로 고르게)
@@ -168,7 +168,7 @@ const NODES = { ...CUSTOM,
   gather: Flower2, pill: Pill, ranch: PawPrint, orchard: Apple, ribbon: Ribbon, lock: Lock, talk: MessageCircle,
   bot: Bot, cart: ShoppingCart, flask: FlaskConical, anvil: Anvil, palette: Palette, box: Package, donate: HeartHandshake,
   home: House, tent: Tent, sparkles: Sparkles, axe: Axe, fish: Fish, bug: Bug, shovel: Shovel, pickaxe: Pickaxe,
-  water: Droplets, balloon: Balloon, coin: Coins, sun: Sun, keyboard: Keyboard,
+  water: Droplets, balloon: Balloon, coin: Coins, sun: Sun, keyboard: Keyboard, sort: ArrowDownWideNarrow,
 };
 // 면 색 (게임 화면 색에 맞춘 파스텔). 없는 것(☰ ✕ ＋ 화살표 등 조작 기호)은 선만
 export const SKY = '#9fd3f5', LEAF = '#a8d98f', MINT = '#a6e3cf', PINK = '#f7b3c2', CORAL = '#f59a8c', PEACH = '#ffc9a0',

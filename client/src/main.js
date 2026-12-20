@@ -3191,6 +3191,8 @@ function renderQuick() {
 // 가방: 네모 칸마다 물건 하나씩 (아이콘 + 개수)
 // 무기·생활 도구·방어구 칸을 누르거나 우클릭하면 장착한다 (무기·방어구는 있던 것과 바꾼다. 넣은 것은 가방에서 빠진다). 빼기는 장비 창에서
 const INV_COLS = 5;
+const ARMOR_ORDER = Object.keys(ARMOR_BY_ID); // 가방 정렬 차례 (shared/armor.js ARMORS 차례)
+const HOUSE_ORDER = Object.keys(HOUSE_ITEMS); // 집 부품 → 가구
 const INV_MIN_CELLS = 15; // 물건이 적어도 빈칸을 보여 가방처럼 보이게
 let invInfo = ''; // 마지막으로 누른 칸의 설명 (손가락으로 누를 때도 이름을 볼 수 있게)
 // 가방 칸 자리: 물건 열쇠('t:3'·'arrow'·'f:peach'…) → 칸 번호. 끌어다 옮긴 것만 적고, 나머지는 빈칸을 앞에서부터 채운다
@@ -3255,8 +3257,23 @@ function renderInv() {
 
   // 가방 칸
   const gTitle = document.createElement('p');
-  gTitle.className = 'inv-label';
-  gTitle.textContent = myBl >= BAG_INF ? `끝없는 가방 · ${bagUsed(bag)}칸` : `가방${myBl ? ` Lv${myBl}` : ''} · ${bagUsed(bag)}/${bagSlots(myBl)}칸`;
+  gTitle.className = 'inv-label inv-head';
+  gTitle.append(myBl >= BAG_INF ? `끝없는 가방 · ${bagUsed(bag)}칸` : `가방${myBl ? ` Lv${myBl}` : ''} · ${bagUsed(bag)}/${bagSlots(myBl)}칸`);
+  // 정렬: 옮겨 둔 자리를 지우면 같은 종류끼리 정해진 차례(아래 add 차례)로 앞에서부터 다시 놓인다
+  const sortBtn = document.createElement('button');
+  sortBtn.type = 'button';
+  sortBtn.className = 'inv-sort';
+  sortBtn.title = '같은 종류끼리 차례대로 모아요';
+  sortBtn.innerHTML = `${ICO.sort}정렬`;
+  sortBtn.onclick = () => {
+    for (const k of Object.keys(invPos)) delete invPos[k];
+    store.set(localStorage, 'invPos', '{}');
+    invInfo = '같은 종류끼리 차례대로 정렬했어요';
+    renderInv();
+    const g = ui.inv.querySelector('.inv-grid');
+    if (g) g.scrollTop = 0;
+  };
+  gTitle.appendChild(sortBtn);
   ui.inv.appendChild(gTitle);
   const grid = document.createElement('div');
   grid.className = 'inv-grid';
@@ -3264,7 +3281,8 @@ function renderInv() {
   const cells = [];
   const add = (key, b) => { b.dataset.key = key; if (!useQuick.includes(key)) cells.push(b); return b; }; // 소모품 칸에 넣은 것은 가방에 안 보인다
   // 장비 창에 안 넣은 무기·생활 도구: 누르면 장비 창의 빈칸에 넣는다 (넣은 것은 가방 칸을 차지하지 않는다)
-  for (const t of invItems.filter((x) => (isLifeItem(x) ? !lifeQuick.includes(x) : !quick.some((v, i) => v === x && slotItem(i) === x)))) {
+  for (const t of invItems.filter((x) => (isLifeItem(x) ? !lifeQuick.includes(x) : !quick.some((v, i) => v === x && slotItem(i) === x)))
+    .sort((a, b) => isLifeItem(a) - isLifeItem(b) || a - b)) { // 정렬 차례: 무기 먼저, 그다음 생활 도구 (각각 도구 번호 차례)
     const life = isLifeItem(t);
     const name = toolLabel(TOOLS[t]);
     const b = cell(TOOL_ICON[TOOLS[t]] + durabilityBar(t), { cls: life ? 'life' : '', title: `${name}${duraText(t)} (눌러서 장착)` });
@@ -3292,7 +3310,7 @@ function renderInv() {
     add(`t:${t}`, b);
   }
   // 안 입은 방어구: 누르면 그 부위에 입는다 (입고 있던 것은 가방으로)
-  for (const id of myArmors.filter((x) => !myWorn.includes(x))) {
+  for (const id of myArmors.filter((x) => !myWorn.includes(x)).sort((a, b) => ARMOR_ORDER.indexOf(a) - ARMOR_ORDER.indexOf(b))) { // 방어구 표 차례 (재료 단계 → 부위)
     const a = ARMOR_BY_ID[id];
     const b = cell(armorSvg(a), { cls: 'armor', color: ARMOR_TIERS[a.tier].color, title: `${a.name} (눌러서 입기)` });
     b.onclick = () => {
@@ -3369,7 +3387,7 @@ function renderInv() {
       `${sd.name} ×${bag.get(sd.id)}: 구덩이에 심으면 ${FLOWER_BY_ID[sd.flower].name}이 피어요`));
   }
   // 삽으로 파낸 것 (자란 단계 그대로 다시 심을 수 있다)
-  for (const [key, n] of bag) {
+  for (const [key, n] of [...bag].sort(([a], [b]) => a.localeCompare(b))) { // 같은 식물끼리 모이게 이름 차례
     if (!key.includes('@') || !(n > 0) || !plantKind(key)) continue;
     const { item } = plantKey(key);
     const name = plantLabel(key);
@@ -3394,7 +3412,7 @@ function renderInv() {
       `${c.name} ×${bag.get(c.id)}: 작업장에서 다듬은 재료예요. 건물을 지을 때 써요`));
   }
   // 집 부품·가구 (가구 공방 작업대에서 만든 것)
-  for (const [id, n] of bag) {
+  for (const [id, n] of [...bag].sort(([a], [b]) => HOUSE_ORDER.indexOf(a) - HOUSE_ORDER.indexOf(b))) { // 집 부품 → 가구 (만드는 표 차례)
     const hi = n > 0 && houseIcon(id);
     if (hi) add(`home:${id}`, info(cell(hi.icon, { count: n, title: `${HOUSE_ITEMS[id].name} ×${n}`, color: hi.color }), `${HOUSE_ITEMS[id].name} ×${n}: 가구 공방에서 만든 ${HOUSE_ITEMS[id].furn ? '가구' : '집 부품'}이에요. 상점에 팔거나 땅에 버릴 수도 있어요`));
   }
@@ -3413,7 +3431,7 @@ function renderInv() {
       `${b.name} ×${bag.get(b.id)} (${RARITY[b.rarity].name}): 희귀할수록 비싸게 팔 수 있어요`));
   }
   // 잡은 몬스터: 사육장 울타리 둘레에서 누르면 풀어 준다
-  for (const [key, n] of bag) {
+  for (const [key, n] of [...bag].filter(([k]) => petOf(k)).sort(([a], [b]) => { const p = petOf(a), q = petOf(b); return p.kind.localeCompare(q.kind) || p.lv - q.lv; })) { // 같은 몬스터끼리, 레벨 차례
     const pet = n > 0 && petOf(key);
     if (!pet) continue;
     const name = `${MONSTERS[pet.kind].name} Lv${pet.lv}`;

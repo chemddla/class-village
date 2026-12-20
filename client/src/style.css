@@ -317,6 +317,10 @@ button, input, textarea, select { font-family: inherit; }
 #inv-panel h3 { margin: 0 0 8px; font-size: 14px; cursor: move; user-select: none; touch-action: none; }
 /* 인벤토리 칸: 퀵슬롯 4칸 + 가방 네모 칸 */
 .inv-label { margin: 6px 0 5px; font-size: 12px; font-weight: 800; color: var(--muted); }
+.inv-label.inv-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.inv-sort { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border: 1px solid #0002; border-radius: 8px; background: #fff8; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.inv-sort:hover { background: #fff; }
+.inv-sort svg { width: 15px; height: 15px; }
 .inv-quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 6px; border-radius: 12px; background: #f6efe1; }
 .inv-grid { display: grid; gap: 5px; padding: 6px; border-radius: 12px; background: #efe5d2; max-height: min(232px, 38vh); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; } /* 칸이 많아지면 창은 그대로, 칸 안에서 스크롤 */
 .inv-cell {
