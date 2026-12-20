@@ -66,6 +66,7 @@ export const ANIM = {
   FOSSIL_SHOW: 67, // 화석을 캐면 화석 돌을 두 손으로 얼굴 앞에 번쩍 들고 콩콩 좋아하기
   SIT: 68, // 나무 밑동에 걸터앉기 (방향키를 누르면 일어난다)
   SIT_DOWN: 69, // 밑동에 털썩 앉는 순간 (이어서 SIT)
+  SIT_EAT: 157, SIT_DRINK: 158, // 카페 의자에 앉아 디저트 한 입씩 냠냠 · 음료 잔을 들어 홀짝 (앉은 자세 SIT 그대로, 냠냠 표정)
   MINE: 70, MINE2: 71, MINE3: 72, // 곡괭이질: 머리 위로 들었다가 앞 바위에 내리찍기 · 박힌 곡괭이를 뽑아 이어 찍기 (같은 동작, 번갈아 재생)
   NET_THROW: 73, // 나무 그물 던지기: 오른손을 머리 뒤로 젖혔다가 한 발 내딛으며 앞으로 휙 (놓는 순간 그물이 날아간다)
   WATER: 74, // 물뿌리개로 꽃에 물 주기: 앞으로 내밀어 기울이면 물줄기가 쏟아진다
@@ -1285,7 +1286,34 @@ export const PLOTS = [
   { id: 'clothes', name: '옷가게 터', x: -22, z: 30.2, w: 8, d: 6, door: 'w', signDx: 2.2, late: true }, // 꾸미기 거리: 미용실과 나란히 // 북쪽 다리 건너 바로 오른쪽 (북쪽 큰길 옆): 길을 따라 올라가며 쇼윈도가 보인다
   { id: 'forge', name: '제련소 터', x: 28, z: -2.5, w: 7, d: 6, door: 's', late: true }, // 작업장 바로 동쪽: 무기·방어구 고치기·강화 (shared/forge.js)
   { id: 'pharmacy', name: '약국 터', x: 17.3, z: 9, w: 7, d: 6, door: 'n', late: true }, // 동쪽 큰길 남쪽, 작업장 맞은편 (가구 공방과 광장을 사이에 두고 마주 본다) · 회복 물약을 만든다 (shared/shop.js POTIONS)
+  // 카페: 남쪽 큰길 가게 거리 꽃집 바로 남쪽 (도시계획 카페 터). deck: 문 쪽(길 쪽) 이만큼(m)은 건물이 아니라 나무 데크 테라스 (CAFE_TERRACE · 건물은 plotBody)
+  // planLot: 도시계획 빈 터(shared/town-plan.js PLAN_PLOTS 의 cafe) 위라 숲 만들기에서 그 자리 나무·바위가 이미 걷혀 있다 → 밀어내지 않는다 (밀어내면 나무 번호가 바뀐다)
+  { id: 'cafe', name: '카페 터', x: 8.7, z: 30.2, w: 10.4, d: 6, door: 'w', deck: 4.4, signDx: 2.2, late: true, planLot: 'cafe' },
 ];
+// 건물이 서는 네모: 터에서 deck(테라스) 몫을 문 쪽에서 뺀 것 (deck 이 없으면 터 그대로). 그리기·부딪히기·문 자리가 같이 쓴다
+export function plotBody(p) {
+  if (!p.deck) return p;
+  const [nx, nz] = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }[p.door];
+  return { ...p, x: p.x - nx * p.deck / 2, z: p.z - nz * p.deck / 2, w: p.w - Math.abs(nx) * p.deck, d: p.d - Math.abs(nz) * p.deck };
+}
+// 카페 테라스 (터 문 쪽 데크 4.4m · 카페가 Lv1 로 서면 생긴다): 길을 보고 나란히 앉는 2인 테이블 넷 (앞뒤 두 줄 · 문 가는 길 양옆 · 파라솔) · 길가 낮은 난간 (가운데는 문으로 가는 길)
+// tables: [x, z] 둥근 테이블 (막힘 TABLE_R) · 의자는 막지 않는다 (자리는 shared/house.js CAFE_SEATS) · rails: 막는 난간 [x0, z0, x1, z1]
+const CAFE_PLOT = PLOTS.find((p) => p.id === 'cafe');
+export const CAFE_TABLE_R = 0.3;
+export const CAFE_PAIR = 0.42; // 테라스 2인 테이블: 나란한 두 의자가 테이블 가운데에서 z 로 이만큼씩 (shared/house.js CAFE_SEATS)
+export const CAFE_TERRACE = (() => {
+  const x0 = CAFE_PLOT.x - CAFE_PLOT.w / 2, z0 = CAFE_PLOT.z - CAFE_PLOT.d / 2, z1 = CAFE_PLOT.z + CAFE_PLOT.d / 2, xd = x0 + CAFE_PLOT.deck;
+  return {
+    x0, x1: xd, z0, z1,
+    tables: [x0 + 1, x0 + 3.2].flatMap((tx) => [[tx, z0 + 1.3], [tx, z1 - 1.3]]),
+    rails: [[x0 + 0.1, z0 + 0.1, x0 + 0.1, CAFE_PLOT.z - 0.9], [x0 + 0.1, CAFE_PLOT.z + 0.9, x0 + 0.1, z1 - 0.1], [x0 + 0.1, z0 + 0.1, xd - 0.2, z0 + 0.1], [x0 + 0.1, z1 - 0.1, xd - 0.2, z1 - 0.1]],
+  };
+})();
+export function cafeTerraceSolid(x, z, radius = 0.3) {
+  const T = CAFE_TERRACE;
+  if (T.tables.some(([tx, tz]) => Math.abs(x - tx) < CAFE_TABLE_R + radius && Math.abs(z - tz) < CAFE_TABLE_R + radius)) return true;
+  return T.rails.some(([ax, az, bx, bz]) => x > Math.min(ax, bx) - 0.06 - radius && x < Math.max(ax, bx) + 0.06 + radius && z > Math.min(az, bz) - 0.06 - radius && z < Math.max(az, bz) + 0.06 + radius);
+}
 // 표지판 자리: 터의 길 쪽 가장자리 가운데에서 0.2m 바깥 · 판이 길게 놓이는 방향 (ax, az) · 바깥 방향 (nx, nz)
 // signDx: 표지판을 가장자리를 따라 옆으로 비켜 세우는 거리 (다리처럼 길 한가운데를 막으면 안 될 때) · signOut: 바깥(길 쪽)으로 더 내미는 거리
 export function plotSign(p) {
@@ -1314,6 +1342,8 @@ DONATE.rot = Math.atan2(PLAZA.x - DONATE.x, PLAZA.z - DONATE.z); // 앞(돈 넣�
 export const PHARM_BENCH = { x: 45, z: -311.9, name: '약제대' };
 // 제련소 제련대: 제련소 안 뒤 벽 가운데 (shared/house.js FORGE_COUNTER 와 같은 자리). 제련소 Lv1 부터 닳은 무기·도구를 고치고 무기·방어구를 강화한다 (shared/forge.js)
 export const FORGE_BENCH = { x: 77, z: -312.2, name: '제련대' };
+// 카페 주문 계산대: 카페 안 뒤 벽 가운데 (shared/house.js CAFE_COUNTER 와 같은 자리). 카페 Lv1 부터 메뉴를 주문한다 (shared/cafe.js)
+export const CAFE_BENCH = { x: -45, z: -312.3, name: '주문 계산대' };
 
 // 집 터 30칸 (주택 마을): 동서로 난 길 세 줄(1·2·3번 길) 양쪽에 5칸씩. 한 칸 7m × 6.5m, 문은 길 쪽
 // 번호: 1번 길 북쪽 1~5 · 남쪽 6~10 · 2번 길 북쪽 11~15 · 남쪽 16~20 · 3번 길 북쪽 21~25 · 남쪽 26~30 (동쪽 → 서쪽)
@@ -1461,7 +1491,7 @@ export function generateWorld(seed = 20261118) {
   }
   // 나중에 더한 건물 터(late) 안에 들어간 나무·바위·지형지물은 터 밖 가장 가까운 쪽으로 밀어낸다 (번호·나머지 자리는 그대로)
   // 문 쪽(길 쪽)으로는 밀지 않는다: 문 앞을 막으면 들어갈 수 없다
-  for (const p of PLOTS.filter((q) => (q.late || q.gen) && !q.hut)) { // 과수원·사육장(관리 건물이 붙은 터)은 밀지 않고 아래에서 걷어 낸다
+  for (const p of PLOTS.filter((q) => (q.late || q.gen) && !q.hut && !q.planLot)) { // 과수원·사육장(관리 건물이 붙은 터)은 밀지 않고 아래에서 걷어 낸다
     for (const o of [...trees, ...rocks, ...props]) {
       const m = (o.r ?? 0) + 0.3;
       const dx = o.x - p.x, dz = o.z - p.z;
@@ -2804,7 +2834,7 @@ const BIRD_HOME = [[0, 9], [0, -3], [-6, 3], [6, 3], [-4, 7], [4, 7], [-4, -1], 
 // 칸 가운데만 재는 대신 BIRD_CLEAR 에 칸 반 대각선(0.71m)을 더해 넉넉히 본다
 const birdCell = new Map();
 // 강가(다리 위)는 칸으로 뭉뚱그리면 좁은 다리에서 비켜 걷는 짝이 강물에 빠지므로, 무리 모두(FLOCK)의 자리를 그때그때 정확히 잰다
-const birdNearRiver = (x, z) => Math.abs(z - riverCenterZ(x)) < RIVER_HALF_WIDTH + 2.5;
+const birdNearRiver = (x, z) => Math.abs(z - riverCenterZ(x)) < RIVER_HALF_WIDTH + 2.5 || lakeDist(x, z) < 2.5; // 호숫가도 (0.5m 사이에 물가를 스치지 않게)
 const birdFree = (x, z) => {
   if (birdNearRiver(x, z)) return BIRD_FLOCK.every(([ox, oz]) => !isBlocked(x + ox, z + oz, 0.35));
   const cx = Math.round(x), cz = Math.round(z), key = cx * 4096 + cz;
@@ -2818,7 +2848,7 @@ const birdFree = (x, z) => {
   }
   return ok;
 };
-// 강가를 지나는 길은 0.1m 마다 잰다 (0.5m 로 재면 다리 모서리를 비스듬히 지날 때 그 사이에서 짝이 강물을 밟았다)
+// 강가·호숫가를 지나는 길은 0.1m 마다 잰다 (0.5m 로 재면 다리 모서리를 비스듬히 지날 때 그 사이에서 짝이 강물을 밟았다)
 const birdClear = (ax, az, bx, bz) => {
   const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.5) * 5; // 0.1m 마다 한 점: 강가는 다 재고, 그 밖은 다섯에 하나(0.5m)만
   for (let i = 1; i <= n; i++) {

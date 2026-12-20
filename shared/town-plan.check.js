@@ -20,7 +20,7 @@ const BRIDGES = [BRIDGE.x, -49, 50, ...PLAN_BRIDGES.map((b) => b.x)];
 const bridgeEnd = (x, z) => BRIDGES.some((bx) => Math.abs(x - bx) < 3 && Math.abs(z - riverCenterZ(bx)) < 7);
 const paths = new Map(PLAN_ROADS.map((r) => [r.id, roadPath(r, 0.5)]));
 const mobsToMove = new Set();
-const all = [...now.map((b) => ({ ...b, kind: '건물' })), ...PLAN_PLOTS.map((p) => ({ ...p, id: p.name, kind: '터' }))];
+const all = [...now.map((b) => ({ ...b, kind: '건물' })), ...PLAN_PLOTS.filter((p) => !PLOTS.some((q) => q.planLot === p.id)).map((p) => ({ ...p, id: p.name, kind: '터' }))];
 
 // 길: 가운데 선을 0.5m 마다 짚는다
 for (const r of PLAN_ROADS) {

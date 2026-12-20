@@ -602,10 +602,21 @@ const FOOD = {
   ketchup: () => BOTTLE('#e8584a', W_),
   mayo: () => [P('M5.5 10h13v9a2.5 2.5 0 0 1-2.5 2.5H8A2.5 2.5 0 0 1 5.5 19z', { wash: '#f6eecb' }), P('M8 10V7h8v3', { wash: SKY }), P('M11 7l1-4.5 1 4.5', NO), C(12, 15.5, 2.4, { wash: '#ffd77a' })],
   cheese: () => [P('M3 18V13L17 6l4 3v9z', { wash: GOLD }), P('M3 13h18M17 6v7', NO), C(8, 15.6, 1.3, NO), C(13.5, 15.2, 1.6, NO), C(18.3, 16, 1, NO)],
+  // 카페 메뉴 (shared/cafe.js CAFE_MENU)
+  cocoa: () => [P('M5 9h11v8a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z', { wash: '#e8cdb4' }), P('M16 11h1.5a2.5 2.5 0 0 1 0 5H16', NO), E(10.5, 9, 5.5, 1.6, { wash: '#a0704c' }), P('M8.5 6c-1-1.2 1-1.8 0-3.5M12.5 6c-1-1.2 1-1.8 0-3.5', NO)],
+  berryMilk: () => [P('M7 9h10v11a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 20z', { wash: '#f6b8c8' }), P('M7 9l2-4.5h6L17 9z', { wash: W_ }), P('M14 4.5V2', NO), C(12, 15, 2.6, { wash: CORAL })],
+  cookie: () => [C(12, 12, 8.5, { wash: '#e6b878' }), ...[[9, 9], [14.5, 8.5], [8.5, 14.5], [13.5, 15], [16.5, 12.5]].map(([x, y]) => C(x, y, 1.3, { line: 'none', wash: '#7a5034' }))],
+  lemonade: () => [P('M5.5 6h12l-1.6 15H7.1z', { wash: '#f7e27a' }), C(17.5, 6.5, 3, { wash: '#fff6b8' }), P('M17.5 3.5v6M14.5 6.5h6', NO), P('M12 6l2-4.5', NO)],
+  muffin: () => [P('M6 13h12l-1.5 8h-9z', { wash: '#f2c27a' }), P('M9.5 13l.4 8M14.5 13l-.4 8', NO), P('M4.5 13c0-4.5 3.2-7.5 7.5-7.5s7.5 3 7.5 7.5z', { wash: '#c9b8f0' }), C(9, 10, 1.3, { line: 'none', wash: '#5a4ab0' }), C(13.5, 8.5, 1.3, { line: 'none', wash: '#5a4ab0' }), C(15.5, 11, 1.3, { line: 'none', wash: '#5a4ab0' })],
+  smoothie: () => [P('M7 8h10l-1.2 13H8.2z', { wash: '#ffa98a' }), P('M6 8a6 4.5 0 0 1 12 0z', { wash: W_ }), P('M13 4l2.5-3', NO), C(10, 14, 1.6, { line: 'none', wash: GOLD })],
+  cheesecake: () => [P('M3 17v-5l15-6 3 2v9z', { wash: '#faeab8' }), P('M3 17h18v3H3z', { wash: '#d9a35f' }), P('M3 12h18M18 6v6', NO), C(17.5, 5, 2, { wash: CORAL })],
+  bubbleTea: () => [P('M6.5 8h11l-1.5 13.5h-8z', { wash: '#ead2b0' }), P('M5 8h14', NO), P('M12.5 8l2-6.5h2.5', NO), ...[[9.5, 18.5], [12, 19], [14.5, 18.5], [11, 16.3], [13.5, 16.3]].map(([x, y]) => C(x, y, 1.15, { line: 'none', wash: '#5a3a2a' }))],
+  waffle: () => [P('M4 4h16v16H4z', { wash: '#f0c060' }), P('M9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16', NO), P('M10.5 10.5h3v3h-3z', { line: 'none', wash: '#fff3b0' })],
+  parfait: () => [P('M5.5 5h13l-2 9h-9z', { wash: '#f9d2dc' }), P('M6.2 8.5h11.6M7 11.5h10', NO), P('M12 14v6M8 21h8', NO), C(12, 3.8, 2.2, { wash: CORAL })],
   butter: () => [P('M4 11l4-4h12v8l-4 4H4z', { wash: '#ffe39a' }), P('M4 15h12v4H4z', { line: 'none', wash: W_ }), P('M4 11h12v8M16 11l4-4M4 15h12', NO)],
 };
 const foodCache = new Map();
-// 음식·과일 하나 (과일 id · 버거 재료 id · 'cheese' · 'butter')
+// 음식·과일 하나 (과일 id · 버거 재료 id · 'cheese' · 'butter' · 카페 메뉴 id)
 export function foodSvg(k) {
   if (!foodCache.has(k)) { const n = FOOD[k]?.(); foodCache.set(k, n ? svg(n, `food-${k}`, undefined) : undefined); }
   return foodCache.get(k);

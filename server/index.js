@@ -34,6 +34,7 @@ import { setupJob2, job2Next, job2Complete, job2Clear, giveJob2Tool, job2Kill, j
 import { setupRace } from './race.js';
 import { setupDuel } from './duel.js';
 import { setupBurger } from './burger.js';
+import { setupCafe } from './cafe.js';
 import { setupSnow, Snowman, Snowball } from './snow.js';
 import { setupDungeon } from './dungeon.js';
 import { inDungeon, dgMobOf, dgSlot, forestOpen, dgClearBit, DG_DIFFS, dgArrive, DUNGEONS } from '../shared/dungeon.js';
@@ -192,6 +193,8 @@ const Player = schema({
   pd: 'string', // 가장 긴 장면의 진단값 (숫자를 쉼표로): 계산·그리기·그리기 뒤·장면 밖 ms, 새 셰이더·텍스처·도형 수, 그리기 횟수, 들판, 메모리 MB
   sb: 'uint8', // 굴리고 있는 눈덩이 지름 cm (0 = 없음, server/snow.js)
   cuff: 'boolean', // 수갑 (친구를 너무 많이 때린 벌): 찬 동안은 움직이지 못한다
+  cf: 'string', // 카페에서 시켜 아직 다 먹지 않은 메뉴 id (shared/cafe.js · 비어 있으면 없음): 앉은 테이블 위에 잔·접시가 보인다 (저장하지 않음)
+  cb: 'boolean', // 카페 자리에서 책을 펼쳐 읽는 중 (server/cafe.js)
   s: 'uint16', // 이 자리를 보낸 때 (보낸 쪽 시계, 10ms 단위로 1~65535 를 돈다. 0 = 모름): 받는 쪽이 자리 사이 간격을 고르게 잡는 데 쓴다
 }, 'Player');
 
@@ -417,6 +420,7 @@ class VillageRoom extends Room {
     this.race = setupRace(this); // 놀이터 · 장애물 달리기 (server/race.js)
     this.duel = setupDuel(this); // 놀이터 · 활쏘기 대결 (server/duel.js)
     this.burger = setupBurger(this); // 놀이터 · 햄버거 가게 (server/burger.js)
+    this.cafe = setupCafe(this); // 카페 주문 · 다 먹기 · 책 읽기 (server/cafe.js)
     this.state.snowmen = new MapSchema();
     this.state.snowballs = new MapSchema();
     setupSnow(this); // 눈 오는 날 눈사람 만들기 (server/snow.js)
@@ -1470,6 +1474,17 @@ class VillageRoom extends Room {
         client.send('fix', [p.x, p.z]);
         return;
       }
+      if (FREE_LOOK && t === '/cafe') { // 카페 시험: 카페가 없으면 Lv5 로 짓고 카페 테라스 앞으로 (메뉴가 다 열린다 · 사 먹어 볼 돈도)
+        if (!this.village.built.cafe) { this.village.built.cafe = 1; delete this.village.work.cafe; this.broadcast('village', this.village); }
+        p.c = Math.max(p.c, 300);
+        const [fx, fz] = visitDoor('cafe', this.village);
+        this.stopFishing(client.sessionId);
+        p.x = toCm(fx);
+        p.z = toCm(fz);
+        this.last.set(client.sessionId, { x: fx, z: fz, t: Date.now() });
+        client.send('fix', [p.x, p.z]);
+        return;
+      }
       if (FREE_LOOK && t === '/forge') { // 제련소 안 시험: 제련소가 없으면 Lv1 로 짓고 제련소 문 앞으로
         if (!this.village.built.forge) { this.village.built.forge = 1; delete this.village.work.forge; this.broadcast('village', this.village); }
         const [fx, fz] = visitDoor('forge', this.village);
@@ -2360,6 +2375,7 @@ class VillageRoom extends Room {
     this.race.gone(client.sessionId);
     this.duel.gone(client.sessionId);
     this.burger.gone(client.sessionId);
+    this.cafe.gone(client.sessionId);
     this.freeMonsters?.(client.sessionId);
     this.state.players.delete(client.sessionId);
     this.cats.gone(client.sessionId);

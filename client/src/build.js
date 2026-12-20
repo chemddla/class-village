@@ -2,7 +2,7 @@
 // 서버가 보내는 'village' 상태를 그대로 따른다 (규칙은 shared/ages.js, 서버는 server/build.js)
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { PLOTS, riverCenterZ, RIVER_HALF_WIDTH, BRIDGE, MONSTERS, XP, SIGNS_GONE, GATE_W } from '../../shared/world.js';
+import { PLOTS, riverCenterZ, RIVER_HALF_WIDTH, BRIDGE, MONSTERS, XP, SIGNS_GONE, GATE_W, plotBody, CAFE_TERRACE, CAFE_TABLE_R, CAFE_PAIR } from '../../shared/world.js';
 import {
   ageOf, BUILDINGS, stepNames, buildLevel, MATS, CRAFTED, BUILD_REACH, siteStep, countMat, signOf, builtAge, canBuild, bridgeX, BRIDGE_PLOTS, waitText, GROW, ranchMax, ranchKinds, opensOf, WOOD_LEVELS,
 } from '../../shared/ages.js';
@@ -496,6 +496,34 @@ function logBench(parts, x, z, len = 1.4, along = 'x') {
     parts.push(cyl(0.12, 0.03, x + (along === 'x' ? e * len / 2 : 0), 0.4, z + (along === 'x' ? 0 : e * len / 2), C.logEnd, rot));
   }
 }
+// 카페 테라스 (shared/world.js CAFE_TERRACE · 실제 자리 좌표로 바로 그린다): 나무 데크 · 길을 보고 나란히 앉는 2인 테이블 + 의자 둘
+// Lv2 줄무늬 파라솔 · Lv3 길가 낮은 난간 위 꽃상자 · 돌 시대는 흰 테이블·의자. 난간·테이블은 막고 의자는 앉는 자리 (shared/house.js CAFE_SEATS)
+function cafeTerrace(lv, stone) {
+  const T = CAFE_TERRACE, parts = [];
+  const W = T.x1 - T.x0, D = T.z1 - T.z0, cx = (T.x0 + T.x1) / 2, cz = (T.z0 + T.z1) / 2;
+  parts.push(box(W, 0.06, D, cx, 0.03, cz, stone ? 0xd8c4a6 : C.plankDark));
+  for (let k = 0; k * 0.3 < D - 0.1; k++) parts.push(box(W - 0.06, 0.02, 0.26, cx, 0.07, T.z0 + 0.15 + k * 0.3, k % 2 ? C.plank : 0xe0b27a)); // 데크 판자
+  for (const [ax, az, bx, bz] of T.rails) { // 난간: 기둥 + 가로대
+    const len = Math.hypot(bx - ax, bz - az), along = Math.abs(bx - ax) > Math.abs(bz - az);
+    const n = Math.max(2, Math.round(len / 0.7) + 1);
+    for (let k = 0; k < n; k++) parts.push(box(0.08, 0.62, 0.08, ax + ((bx - ax) * k) / (n - 1), 0.33, az + ((bz - az) * k) / (n - 1), stone ? 0xfaf6ee : C.logDark));
+    parts.push(box(along ? len + 0.1 : 0.1, 0.07, along ? 0.1 : len + 0.1, (ax + bx) / 2, 0.64, (az + bz) / 2, stone ? 0xfaf6ee : C.log));
+    if (lv >= 3 && !along && len > 1.2) flowerBox(parts, (ax + bx) / 2, 0.74, (az + bz) / 2 + 0, 0.25);
+  }
+  const top = stone ? 0xffffff : 0xe8c89a, leg = stone ? 0x9aa3ad : C.logDark;
+  T.tables.forEach(([tx, tz], i) => {
+    parts.push(cyl(CAFE_TABLE_R + 0.05, 0.05, tx, 0.74, tz, top, { seg: 16 }), cyl(0.04, 0.7, tx, 0.37, tz, leg), cyl(0.2, 0.04, tx, 0.02, tz, leg, { seg: 12 }));
+    parts.push(cyl(0.05, 0.08, tx - 0.08, 0.8, tz + 0.12, 0xffffff, { seg: 8 }), ball(0.05, tx - 0.08, 0.87, tz + 0.12, FLOWERS[i % FLOWERS.length])); // 작은 꽃병
+    for (const dz of [-CAFE_PAIR, CAFE_PAIR]) for (const g of shopChair(!stone, i % 2 ? 0x9fd8c4 : 0xf6c1cf)) parts.push(g.rotateY(-Math.PI / 2).translate(tx + 0.66, 0, tz + dz)); // 길(-x)을 보고 앉는다
+    if (lv >= 2) { // 파라솔: 기둥 + 줄무늬 갓 (테이블 가운데 · 의자 위까지 그늘)
+      parts.push(cyl(0.03, 2.1, tx + 0.3, 1.05, tz, 0xf4f0e6));
+      for (let k = 0; k < 8; k++) parts.push(paint(new THREE.ConeGeometry(1.05, 0.42, 8, 1, true, (k * Math.PI) / 4, Math.PI / 4).translate(tx + 0.3, 2.2, tz), k % 2 ? 0xffffff : i % 2 ? 0x6cc4a4 : 0xf28aa0));
+      parts.push(ball(0.05, tx + 0.3, 2.43, tz, 0xf4f0e6));
+    }
+  });
+  for (const zz of [T.z0 + 0.3, T.z1 - 0.3]) { parts.push(cyl(0.16, 0.34, T.x1 - 0.3, 0.17, zz, 0xc97a4f, { r2: 0.2, seg: 10 }), ball(0.24, T.x1 - 0.3, 0.5, zz, 0x5f9a3e)); } // 건물 쪽 모서리 화분
+  return parts;
+}
 function building(id, age, W, D, lv = 5) {
   if (age >= 2) lv = 5;
   const parts = [];
@@ -833,6 +861,44 @@ function building(id, age, W, D, lv = 5) {
       const x = sx * 1.55;
       parts.push(cyl(0.15, 0.3, x, 0.15, front + 0.45, 0xc97a4f, { r2: 0.2, seg: 10 }), ball(0.2, x, 0.42, front + 0.45, 0x5f9a3e));
       [0x6ba8ff, 0xb66bff].forEach((c, k) => parts.push(ball(0.07, x + sx * 0.32, 0.08, front + 0.3 + k * 0.2, c)));
+    }
+    wins = []; lamps = [-0.85];
+  } else if (id === 'cafe') { // 카페: 민트·크림 통나무 벽 + 코코아빛 박공지붕 · 앞을 가로지르는 민트·흰 줄무늬 차양 · 문 양옆 큰 유리창 (안에 케이크) · 김 나는 커피잔 간판
+    //   Lv2 문 옆 칠판 메뉴판 · Lv3 창 아래 꽃상자 · 앞(길 쪽) 테라스는 터의 데크 몫이라 cafeTerrace 가 따로 그린다
+    const rise = Math.min(1.5, bw * 0.34);
+    const MINT_W = 0xbfe6d6, MINT_D = 0x8fcdb6, CREAM = 0xfff4e2, COCOA = 0x8a5a44, COCOA_D = 0x6e4535;
+    if (stone) plankWalls(parts, bw, bd, H, { wall: 0xe4f4ec, line: 0xc4e2d4, windows: false });
+    else { stoneBase(parts, bw + 0.5, bd + 0.5, 1.1); logWalls(parts, bw, bd, H, { a: MINT_D, b: MINT_W }); }
+    const t = [];
+    gableRoof(t, bd, bw, H, rise, stone ? 0x9a6a55 : COCOA, stone ? 0x83574a : COCOA_D, stone ? 0xe4f4ec : MINT_W, wood ? { lines: COCOA_D, alt: 0xa06a52, ridge: 0x553428, fillLine: 0xa6d8c4, step: 0.36 } : {});
+    parts.push(...moved(t, { ry: Math.PI / 2 }));
+    const z = front + (stone ? 0.03 : 0.17), ww = Math.min(1.1, bw / 2 - 0.9);
+    for (const sx of [-1, 1]) { // 문 양옆 큰 유리창 + 창 안 케이크 접시
+      const wx = sx * (0.72 + ww / 2);
+      parts.push(box(ww + 0.16, 1.0, 0.08, wx, 1.2, z, CREAM), box(ww, 0.86, 0.04, wx, 1.22, z + 0.03, 0xd3e9f0));
+      parts.push(box(0.04, 0.86, 0.05, wx, 1.22, z + 0.05, CREAM), box(ww + 0.26, 0.06, 0.3, wx, 0.72, z + 0.14, C.plank));
+      parts.push(cyl(0.12, 0.03, wx - 0.15, 0.95, z - 0.04, 0xffffff, { seg: 12 }), cyl(0.09, 0.12, wx - 0.15, 1.02, z - 0.04, sx < 0 ? 0xf6c1cf : 0xf8e3a6, { seg: 12 }), ball(0.03, wx - 0.15, 1.11, z - 0.04, 0xe8384a));
+      parts.push(cyl(0.05, 0.1, wx + 0.18, 0.98, z - 0.04, 0xffffff, { seg: 10 }));
+    }
+    { // 앞을 가로지르는 줄무늬 차양 (민트·흰 줄 · 앞 끝 물결 장식)
+      const aw = bw + 0.3, ay = Math.min(H - 0.15, 2.05), n = 8;
+      for (let k = 0; k < n; k++) {
+        const x = -aw / 2 + (k + 0.5) * (aw / n);
+        parts.push(paint(new THREE.BoxGeometry(aw / n, 0.04, 0.8).rotateX(0.38).translate(x, ay, z + 0.38), k % 2 ? 0xffffff : 0x6cc4a4));
+        parts.push(paint(new THREE.CylinderGeometry(aw / n / 2, aw / n / 2, 0.03, 10, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI).translate(x, ay - 0.15, z + 0.76), k % 2 ? 0xffffff : 0x6cc4a4));
+      }
+    }
+    { // 문 위 간판: 둥근 판 + 김 나는 커피잔 (잔 · 손잡이 · 받침 · 김)
+      const sy = H + 0.28, sz = front + 0.12;
+      parts.push(cyl(0.36, 0.06, 0, sy, sz, CREAM, { rx: Math.PI / 2, seg: 18 }), cyl(0.4, 0.04, 0, sy, sz - 0.02, COCOA_D, { rx: Math.PI / 2, seg: 18 }));
+      parts.push(cyl(0.13, 0.18, 0, sy - 0.05, sz + 0.07, 0xffffff, { r2: 0.15, seg: 12 }), cyl(0.12, 0.02, 0, sy + 0.045, sz + 0.07, 0x8a5a3c, { seg: 12 }));
+      parts.push(paint(new THREE.TorusGeometry(0.05, 0.018, 6, 10).translate(0.16, sy - 0.04, sz + 0.07), 0xffffff), cyl(0.2, 0.02, 0, sy - 0.15, sz + 0.07, 0xffffff, { seg: 14 }));
+    }
+    fx('smoke', 0, H + 0.62, front + 0.25, 0.25); // 간판 잔 위로 피어오르는 김
+    if (f2) { // 문 옆 칠판 메뉴판 (A 모양 받침)
+      const x = bw / 2 - 0.35, mz = front + 0.55;
+      for (const k of [-1, 1]) parts.push(paint(new THREE.BoxGeometry(0.5, 0.7, 0.04).rotateX(k * 0.22).translate(x, 0.36, mz + k * 0.08), C.logDark), paint(new THREE.BoxGeometry(0.4, 0.55, 0.02).rotateX(k * 0.22).translate(x, 0.38, mz + k * 0.1), 0x2f3b36));
+      parts.push(box(0.28, 0.025, 0.01, x, 0.52, mz + 0.115, 0xffffff), box(0.2, 0.02, 0.01, x - 0.03, 0.44, mz + 0.115, 0xf6c1cf), box(0.24, 0.02, 0.01, x, 0.36, mz + 0.113, 0xf7e27a));
     }
     wins = []; lamps = [-0.85];
   } else if (id === 'salon') { // 미용실: 분홍 통나무 벽 + 박공지붕 · 문 옆 빙글 기둥 (빨강·흰색·파랑 줄) · Lv2 가위 간판 · Lv3 창 · Lv4 등불·꽃상자
@@ -1327,17 +1393,18 @@ function siteParts(p, v) {
   if (BRIDGE_PLOTS.includes(p.id)) return bridge(p.id, st?.age ?? done, !done && !lv && started ? 2 : 0, done || (lv >= 1 ? 1 : 0), lv || 5); // 다리는 Lv1 부터 건넌다
   const plain = ['board', 'orchard', 'ranch', 'dock', 'lighthouse'].includes(p.id); // 뼈대 없이 바로 서는 것
   FX = [];
-  const parts = placed(p, (W, D) => {
+  const parts = placed(plotBody(p), (W, D) => { // 카페: 앞 테라스 몫을 뺀 자리에 건물
     const shown = lv > WOOD_LEVELS ? 2 : lv >= 1 ? 1 : 0; // Lv1 부터 건물이 제 모습으로 선다 (레벨에 따라 building 이 키우고 꾸민다)
     const parts = shown ? building(p.id, shown, W, D, Math.min(lv, WOOD_LEVELS)) : [];
     if (done >= 1 && st && st.age >= 2 && started) parts.push(...construction(st.age, st.s >= 2 ? 2 : 1, W, D, true)); // 돌 시대 레벨을 올리는 중: 비계
     else if (!shown && started && !plain) parts.push(...construction(1, 1, W, D, false)); // Lv0 에서 재료가 들어오는 중: 흙바닥
     return parts;
   });
+  if (p.deck && lv >= 1) parts.push(...cafeTerrace(Math.min(lv, WOOD_LEVELS), lv > WOOD_LEVELS));
   if (p.hut && lv >= 1) parts.push(...placed({ ...p.hut, door: p.door }, (W, D) => hutParts(p.id, lv > WOOD_LEVELS ? 2 : 1, Math.min(lv, WOOD_LEVELS), W, D))); // 울타리 옆 관리 건물
   // 불·연기 자리도 건물과 똑같이 돌리고 옮긴다 (placed)
-  const r = faceRot(p.door), c = Math.cos(r), sn = Math.sin(r);
-  parts.fx = FX.map((f) => ({ ...f, x: p.x + f.x * c + f.z * sn, z: p.z - f.x * sn + f.z * c }));
+  const r = faceRot(p.door), c = Math.cos(r), sn = Math.sin(r), b = plotBody(p);
+  parts.fx = FX.map((f) => ({ ...f, x: b.x + f.x * c + f.z * sn, z: b.z - f.x * sn + f.z * c }));
   FX = null;
   return parts;
 }

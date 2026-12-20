@@ -11,7 +11,7 @@ export const CATS = [
   { coat: 'black', name: '턱시도', angle: 5.3, likes: ['bug', 'hunt'], weapon: 'dagger', job2: 'windDagger', mood: 'prank', home: 'shop' }, // 도적
   // 처음 자리는 앞 다섯 마리 사이사이
   { coat: 'ragdoll', name: '랙돌', angle: 0.925, likes: ['water', 'gather'], weapon: 'staff', job2: 'stormBand', mood: 'kind', home: 'seed' }, // 마법사 · 순한 랙돌은 꽃 가꾸기
-  { coat: 'british', name: '브숏', angle: 2.175, likes: ['shake', 'mine'], weapon: 'club', job2: 'greatSword', mood: 'foodie', home: 'shop' }, // 전사 · 통통한 힘
+  { coat: 'british', name: '브숏', angle: 2.175, likes: ['shake', 'mine'], weapon: 'club', job2: 'greatSword', mood: 'foodie', home: 'cafe' }, // 전사 · 통통한 먹보라 카페 바리스타 (2026-12-20 상점 → 카페)
   { coat: 'american', name: '아숏', angle: 3.425, likes: ['chop', 'bug'], weapon: 'woodSword', job2: 'twinSword', mood: 'diligent', home: 'workshop' }, // 전사 · 부지런한 일꾼
   { coat: 'abyssinian', name: '아비', angle: 4.675, likes: ['bug', 'hunt'], weapon: 'bow', job2: 'huntBow', mood: 'brave', home: 'ranch' }, // 궁수 · 날쌘 사냥꾼
   { coat: 'norwegian', name: '노르', angle: 5.925, likes: ['fish', 'chop'], weapon: 'dagger', job2: 'woodKnife', mood: 'chatty', home: 'townhall' }, // 도적 · 숲 고양이는 물가·나무
@@ -40,6 +40,7 @@ export const CAT_POSTS = {
   smithy: { open: 'make', spots: [[62.1, -312.5, 60, -312.1], [58.2, -312.5, 60, -312.1]] }, // 작업장 안 장인 작업대 양끝 (shared/house.js SMITHY_BENCH)
   workshop: { open: 'furn', spots: [[-74.9, -312.5, -77, -312.1]] }, // 가구 공방 안 공방 작업대 오른쪽 끝 (shared/house.js WORKSHOP_BENCH)
   pharmacy: { open: 'pharm', spots: [[47.0, -312.3, 45.6, -310.8]] }, // 약국 안 계산대(약제대) 오른쪽 끝 (shared/house.js PHARM_COUNTER) · 말을 걸면 물약 만들기
+  cafe: { open: 'cafe', spots: [[-42.85, -312.55, -44, -310.9]] }, // 카페 안 주문 계산대 오른쪽 끝 (shared/house.js CAFE_COUNTER) · 말을 걸면 주문 창
   forge: { open: 'forge', spots: [[78.85, -312.55, 77.6, -311.3], [75.15, -312.55, 76.4, -311.3]] }, // 제련소 안 제련대 양끝 (shared/house.js FORGE_COUNTER)
   // 마을회관: 안 민원 창구 1·2 뒤 (shared/house.js HALL_DESKS · 창구 끝을 돌아 들어간다). 꾸미기 창은 창구 앞(shared/world.js DECOR_BENCH)에서
   // 창구 뒤 둥근 의자(HALL_DESKS · 자리 윗면 0.5m)에 앉는다

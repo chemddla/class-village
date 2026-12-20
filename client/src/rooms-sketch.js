@@ -1,8 +1,8 @@
-// 건물 안 시안 화면 (client/rooms.html?r=smithy|workshop|shop|hall|salon|clothes|flower|pharm|forge|ranch|orchard|museum&f=0~3)
+// 건물 안 시안 화면 (client/rooms.html?r=smithy|workshop|shop|hall|salon|clothes|flower|pharm|forge|cafe|ranch|orchard|museum&f=0~3)
 // 게임 속 방 그림 그대로, 문 쪽 위에서 내려다본다 · 점검용: 콘솔에서 view(px, py, pz, tx, ty, tz) 로 카메라 옮기기
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { SMITHY_ROOM, WORKSHOP_ROOM, SHOP_ROOM, HALL_ROOM, SALON_ROOM, CLOTHES_ROOM, FLOWER_ROOM, PHARM_ROOM, FORGE_ROOM, RANCH_ROOM, ORCHARD_ROOM, MUSEUM_ROOMS } from '../../shared/house.js';
+import { SMITHY_ROOM, WORKSHOP_ROOM, SHOP_ROOM, HALL_ROOM, SALON_ROOM, CLOTHES_ROOM, FLOWER_ROOM, PHARM_ROOM, FORGE_ROOM, CAFE_ROOM, RANCH_ROOM, ORCHARD_ROOM, MUSEUM_ROOMS } from '../../shared/house.js';
 import { FISH, BUGS, FOSSILS } from '../../shared/world.js';
 import { clothesStock, clothesDay } from '../../shared/clothes.js';
 import { createSmithyView } from './smithy.js';
@@ -14,6 +14,7 @@ import { createClothesView } from './clothes.js';
 import { createFlowerView } from './flower-room.js';
 import { createPharmView } from './pharm-room.js';
 import { createForgeView } from './forge-room.js';
+import { createCafeView } from './cafe-room.js';
 import { createBarnView } from './barn-room.js';
 import { createMuseumView } from './museum-room.js';
 import { vertexColorToon, TIME } from './materials.js';
@@ -30,6 +31,7 @@ const ROOMS = {
   flower: [FLOWER_ROOM, (s) => createFlowerView(s).show(true)],
   pharm: [PHARM_ROOM, (s) => createPharmView(s).show(true)],
   forge: [FORGE_ROOM, (s) => createForgeView(s).show(true)],
+  cafe: [CAFE_ROOM, (s) => createCafeView(s).show(true)],
   ranch: [RANCH_ROOM, (s) => createBarnView(s).show('ranch')],
   orchard: [ORCHARD_ROOM, (s) => createBarnView(s).show('orchard')],
   museum: [MUSEUM_ROOMS[floor], (s) => { const v = createMuseumView(s); v.update({ fish: all(FISH.filter((_, i) => i % 2 === 0)), bug: all(BUGS.filter((_, i) => i % 2 === 0)), fossil: all(FOSSILS.filter((_, i) => i % 2 === 0)) }, 3); v.show(true, floor); return v; }],

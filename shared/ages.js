@@ -2,7 +2,7 @@
 // Lv1~5 '나무 시대' 모습 = 들판 사냥터 (Lv1~20) 재료: 나무·돌을 캔 그대로 쓴다. 건물은 통나무로 짓는다.
 // Lv6~10 '돌 시대' 모습 = 깊은 숲 사냥터 (Lv20~40) 재료만 쓴다: 숲 목재·숲 돌을 작업장에서 다듬은 판자·돌블록 · 숲 몬스터 부산물 …
 // 시대를 넘기는 문은 따로 없다: Lv5 를 다 지으면 바로 Lv6 공사로 이어진다 (재료가 숲에서만 나오므로 숲을 연 학생이 가져와야 나아간다)
-import { WOODS, WOOD_BY_ID, STONES, STONE_BY_ID, FLOWER_BY_ID, FRUITS, FOREST_FRUIT, FISH_BY_ID, BUG_BY_ID, FOSSIL_BY_ID, MUSH_BY_ID, PLOTS, plotSign, penFences, PHARM_BENCH, STORE, DONATE, BRIDGE, riverCenterZ, RIVER_HALF_WIDTH, MONSTERS, MON_MAX_LV } from './world.js';
+import { WOODS, WOOD_BY_ID, STONES, STONE_BY_ID, FLOWER_BY_ID, FRUITS, FOREST_FRUIT, FISH_BY_ID, BUG_BY_ID, FOSSIL_BY_ID, MUSH_BY_ID, PLOTS, plotSign, plotBody, cafeTerraceSolid, penFences, PHARM_BENCH, STORE, DONATE, BRIDGE, riverCenterZ, RIVER_HALF_WIDTH, MONSTERS, MON_MAX_LV } from './world.js';
 import { LOOT } from './loot.js';
 
 // 시대 = 건물 모습 묶음 (레벨 다섯 개씩). field: 그 재료가 나오는 사냥터 · lv: 사냥터 몬스터 레벨
@@ -172,6 +172,13 @@ export const BUILDINGS = {
     { look: '돌블록 큰 용광로 제련소', steps: [{ stoneblock: 50, mossstone: 30, foak: 20, quill: 10 }, { stoneblock: 60, plank: 30, fhard: 15, snailshell: 10 }, { stoneblock: 80, plank: 40, fir: 30, owl: 10 }, { stoneblock: 100, glowstone: 30, pincer: 15, fold: 3 }, { stoneblock: 120, plank: 60, wolf: 20, mane: 2 }],
       opens: ['강화 한도 그대로 · 숲 재료 강화 (준비 중)', '보호 주문서 (준비 중)', '빛나는 강화 (준비 중)', '세트 강화 (준비 중)', '전설 강화 (준비 중)'] },
   ] },
+  // 카페: 계산대에서 음료·디저트를 주문해 테이블·테라스에 앉아 쉰다 · 책 읽기 · 같은 테이블 수다 (shared/cafe.js · 레벨마다 메뉴가 는다)
+  cafe: { name: '카페', ages: [
+    { look: '민트빛 통나무 카페 (줄무늬 차양 · 테라스)', steps: [{ oak: 30, graystone: 15, fruit: 5 }, { birch: 30, peachwood: 40, flower: 20, fruit: 10 }, { pine: 50, birch: 30, redstone: 30, fruit: 20, fluff: 10 }, { oak: 50, maple: 20, shinystone: 5, flower: 40, fruit: 30, crayon: 10 }, { wood: 100, hardwood: 20, shinystone: 10, fruit: 40, flower: 40, fish: 10 }],
+      opens: ['주문 계산대: 코코아 · 딸기 우유 · 쿠키 · 테이블·테라스에 앉아 쉬기 · 책 읽기 · 수다', '레모네이드 · 블루베리 머핀', '과일 스무디 · 치즈케이크', '버블티 · 와플', '딸기 파르페'] }, // 메뉴는 shared/cafe.js CAFE_MENU
+    { look: '판자 카페 (큰 유리창)', steps: [{ plank: 40, foak: 20, acorn: 20 }, { plank: 50, stoneblock: 20, fir: 30, mush: 15 }, { plank: 60, stoneblock: 30, owl: 15, frogegg: 10 }, { plank: 70, stoneblock: 40, glowstone: 20, glow: 15 }, { plank: 90, stoneblock: 50, wolf: 20, goldacorn: 2 }],
+      opens: ['숲 열매 차 (준비 중)', '도토리 케이크 (준비 중)', '2층 다락 자리 (준비 중)', '반딧불 테라스 (준비 중)', '황금 도토리 파이 (준비 중)'] },
+  ] },
   ranch: { name: '사육장', ages: [
     { look: '통나무 울타리 사육장', steps: [{ oak: 30, branch: 30 }, { oak: 40, pine: 40, graystone: 30, fluff: 15 }, { birch: 30, pine: 70, maple: 20, hardwood: 20, fruit: 20, crayon: 10 }, { oak: 60, peachwood: 60, redstone: 40, flower: 30, spring: 15, bug: 10 }, { wood: 120, hardwood: 30, oldwood: 4, fruit: 40, whisker: 15, fossil: 5, fish: 15 }],
       opens: null }, // 아래 RANCH 에서 채운다 (Lv1~5)
@@ -242,7 +249,7 @@ export const ranchDropOf = (k) => (k <= -2 ? -2 - k : -1);
 export const BUILD_REACH = 3.5; // 공사 표지판에서 이만큼(m) 안이어야 재료를 낼 수 있다
 // 새 마을: 아무것도 안 지음. open: 선생님이 연 공사 (학급 마을은 다리 둘부터, 체험 마을은 모두)
 // 늘 열려 있는 공사 (선생님이 닫을 수 없다): 마을회관 (이게 서야 다른 건물을 짓는다) · 상점 (사람 상인 없이 반이 지은 상점 계산대에서 사고판다) · 작업장 (지어야 도끼·곡괭이 말고 다른 것도 만든다)
-export const ALWAYS_OPEN = ['townhall', 'shop', 'smithy', 'salon', 'clothes', 'pharmacy', 'forge']; // 미용실·옷가게·약국·제련소도 처음부터 지을 수 있다
+export const ALWAYS_OPEN = ['townhall', 'shop', 'smithy', 'salon', 'clothes', 'pharmacy', 'forge', 'cafe']; // 미용실·옷가게·약국·제련소·카페도 처음부터 지을 수 있다
 export function newVillage(all = false) {
   return { built: {}, open: all ? Object.keys(BUILDINGS) : [...ALWAYS_OPEN, 'bridgeW', 'bridgeE'], work: {}, thanks: {}, ranch: [] };
 }
@@ -337,10 +344,12 @@ export function inBuilt(x, z, built, radius = 0.3) {
   for (const p of PLOTS) {
     if (OPEN_PLOTS.has(p.id) || !(built?.[p.id] > 0)) continue;
     const k = GROW[Math.min(GROW.length, built[p.id]) - 1];
-    const hw = ((p.w - 1.4) * k + 0.2) / 2 + radius;
-    const hd = ((p.d - 1.4) * k + 0.2) / 2 + radius;
-    if (Math.abs(x - p.x) < hw && Math.abs(z - p.z) < hd) return true;
+    const b = plotBody(p); // 카페는 터 앞 테라스를 뺀 건물 몫만
+    const hw = ((b.w - 1.4) * k + 0.2) / 2 + radius;
+    const hd = ((b.d - 1.4) * k + 0.2) / 2 + radius;
+    if (Math.abs(x - b.x) < hw && Math.abs(z - b.z) < hd) return true;
   }
+  if (built?.cafe > 0 && cafeTerraceSolid(x, z, radius)) return true; // 카페 테라스 테이블·난간
   // 과수원·사육장: 관리 건물 (자라지 않고 늘 같은 크기) · 울타리 선 (앞 문 틈으로만 드나든다)
   for (const p of PLOTS) {
     if (!p.hut || !(built?.[p.id] > 0)) continue;

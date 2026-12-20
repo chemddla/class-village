@@ -374,6 +374,11 @@ export const ACTIONS = {
     P['head.rx'] = -0.05;
   } },
 
+  // 카페 의자에 앉아 먹고 마시기: 걸터앉은 자세(sit) 그대로 CAFE_SIP 초마다 오른손을 입으로 가져간다 · 냠냠 표정 (눈웃음 · 발그레)
+  // 디저트는 한 입 베어 물고(eat) · 음료는 잔을 들어 고개를 살짝 젖혀 홀짝(drink). 손에 든 잔·한 입은 client/src/cafe.js 가 cafeSipU 로 맞춰 옮긴다
+  sitEat: { equip: 'none', expression: 'yum', loop: (t, P, fx) => cafeSip(t, P, fx, eat) },
+  sitDrink: { equip: 'none', expression: 'yum', loop: (t, P, fx) => cafeSip(t, P, fx, drink) },
+
   // 털썩 앉기: 엉거주춤 엉덩이를 뒤로 빼며 밑동 쪽으로 물러섰다가(main.js 가 몸을 옮김) → 힘을 빼고 털썩 주저앉아
   // 엉덩이가 살짝 튕기고 팔이 붕 떴다 내려온다 → 걸터앉은 자세(sit)로 이어짐
   sitDown: { duration: 0.8, equip: 'none', next: 'sit', fn(u, P) {
@@ -1673,6 +1678,19 @@ function eat(u, P, fx) {
   P['head.rx'] = 0.12 * up + 0.12 * bite;
   P['spine.rx'] = 0.05 * bite;
   if (MOVE.legs) moveLegs(P);
+}
+// 카페에서 앉아 먹기·마시기 (sitEat · sitDrink): CAFE_SIP 초 가운데 앞 CAFE_BITE 만큼 한 입 동작, 나머지는 걸터앉아 쉰다
+export const CAFE_SIP = 3.6, CAFE_BITE = 0.45;
+export const cafeSipU = (t) => { const c = (((t % CAFE_SIP) + CAFE_SIP) % CAFE_SIP) / CAFE_SIP; return c < CAFE_BITE ? c / CAFE_BITE : -1; }; // 한 입 동작 진행도 0~1 (쉬는 동안 -1)
+const SIP_KEYS = ['shoulderR.rx', 'shoulderR.rz', 'elbowR.rx', 'handR.rx', 'head.rx'];
+function cafeSip(t, P, fx, act) {
+  ACTIONS.sit.loop(t, P); // 다리·왼팔은 걸터앉은 그대로
+  const u = cafeSipU(t);
+  if (u < 0) return;
+  const a = {};
+  act(u, a, fx);
+  const w = kf(u, [0, 0], [0.2, 1, 'out'], [0.78, 1], [1, 0]); // 앉은 자세의 오른팔에서 들어 올렸다가 그 자세로 내린다 (끊기지 않게)
+  for (const k of SIP_KEYS) P[k] = (P[k] ?? 0) * (1 - w) + (a[k] ?? 0) * w;
 }
 // 마시기: 병을 입에 대고 고개를 살짝 젖혀 꿀꺽꿀꺽 → 내린다 (짧게)
 function drink(u, P, fx) {

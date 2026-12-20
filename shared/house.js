@@ -13,7 +13,7 @@
 //   kit: 텐트 키트를 들고 있다 (아직 안 친 것) · debt: 마을회관에 갚을 빚 (C)   parts·roof·trim 은 lv 로 정해진다 (저장해도 읽을 때 다시 만든다)
 //   yard: [[마당 꾸밈 id, 칸 x, 칸 z, 방향 0~3], ...] 내 집 구역의 텐트 자리 밖 땅 (putYard)
 // }
-import { WOOD_BY_ID, FOSSIL_BY_ID, BUG_BY_ID, FISH_BY_ID, HOUSE_LOTS, HOUSE_LOT, HOUSE_ZONES, zoneAt, ROOMS_Z, PLOTS } from './world.js';
+import { WOOD_BY_ID, FOSSIL_BY_ID, BUG_BY_ID, FISH_BY_ID, HOUSE_LOTS, HOUSE_LOT, HOUSE_ZONES, zoneAt, ROOMS_Z, PLOTS, plotBody, CAFE_TERRACE, CAFE_TABLE_R, CAFE_PAIR } from './world.js';
 import { MATS, countMat, matItem, isMatItem, GROW, buildLevel } from './ages.js';
 import { raceSlot } from './race.js';
 import { duelSlot, inArena } from './duel.js';
@@ -291,6 +291,7 @@ export function roomAt(x, z) {
   if (Math.abs(x - SALON_ROOM.x) < 10 && Math.abs(z - SALON_ROOM.z) < 10) return SALON_LOT;
   if (Math.abs(x - FLOWER_ROOM.x) < 4 && Math.abs(z - FLOWER_ROOM.z) < 10) return FLOWER_LOT; // 미용실(x 10 까지)과 옷가게(x 18 부터) 사이
   if (Math.abs(x - PHARM_ROOM.x) < 5 && Math.abs(z - PHARM_ROOM.z) < 10) return PHARM_LOT; // 옷가게(x 35 까지)와 작업장(x 55.5 부터) 사이 (둘보다 먼저: 칸 끝과 겹친다)
+  if (Math.abs(x - CAFE_ROOM.x) < 5.5 && Math.abs(z - CAFE_ROOM.z) < 10) return CAFE_LOT; // 마을회관 방(x -35.5 까지)과 상점 방(x -54.5 부터) 사이 (둘보다 먼저: 칸 끝과 겹친다)
   if (Math.abs(x - FORGE_ROOM.x) < 5 && Math.abs(z - FORGE_ROOM.z) < 10) return FORGE_LOT; // 작업장 방(x 72 까지)과 안방 띠(|x| 86 부터) 사이 (가구 공방의 거울 자리)
   if (Math.abs(x - CLOTHES_ROOM.x) < 12 && Math.abs(z - CLOTHES_ROOM.z) < 10) return CLOTHES_LOT;
   if (Math.abs(x - SMITHY_ROOM.x) < 12 && Math.abs(z - SMITHY_ROOM.z) < 10) return SMITHY_LOT;
@@ -314,14 +315,15 @@ export const SALON_SHELF = 0.6; // 오른쪽 벽 선반 깊이 (m)
 export const SALON_IN = [0, SALON_ROOM.z + SALON_ROOM.d / 2 - 0.5]; // 미용실 안 문 앞
 // 가게 바깥 문 앞: 터의 문 쪽(길 쪽) 가장자리 가운데에서 0.3m 바깥
 function doorOut(id) {
-  const p = PLOTS.find((q) => q.id === id);
+  const p = plotBody(PLOTS.find((q) => q.id === id)); // 카페: 테라스 안쪽 건물 문 앞
   const [nx, nz] = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }[p.door];
   return [p.x + nx * (p.w / 2 + 0.3), p.z + nz * (p.d / 2 + 0.3)];
 }
 // 지금 선 건물의 바깥 문 앞: 나무 시대 낮은 레벨은 집이 작아(GROW) 벽이 안쪽에 있으니 문 앞도 벽을 따라 들어온다 (다 크면 VISITS.out 과 같다)
 export function visitDoor(id, v) {
-  const p = PLOTS.find((q) => q.id === id), lv = buildLevel(v, id);
-  if (p.hut) return hutDoor(p); // 과수원·사육장 관리 건물 (자라지 않는다)
+  const q = PLOTS.find((t) => t.id === id), lv = buildLevel(v, id);
+  if (q.hut) return hutDoor(q); // 과수원·사육장 관리 건물 (자라지 않는다)
+  const p = plotBody(q); // 카페: 테라스를 뺀 건물 몫의 문 앞
   const k = lv > 0 ? GROW[Math.min(GROW.length, lv) - 1] : 1;
   const [nx, nz] = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }[p.door];
   return [p.x + nx * (((p.w - 1.4) * k + 0.2) / 2 + 0.9), p.z + nz * (((p.d - 1.4) * k + 0.2) / 2 + 0.9)];
@@ -615,6 +617,45 @@ export function forgeBlocked(x, z, r = 0.3) {
   if (Math.abs(x - R.x) > R.w / 2 - r - 0.1 || Math.abs(z - R.z) > R.d / 2 - r - 0.1) return true;
   return FORGE_SOLIDS.some(([sx, sz, w, d]) => Math.abs(x - sx) < w / 2 + r && Math.abs(z - sz) < d / 2 + r);
 }
+// ── 카페 안 ── 마을회관 방 서쪽 (카페가 Lv1 로 서면 테라스 안쪽 문으로 들어간다). 앞(문 쪽)이 +z
+// 아늑한 동네 카페: 뒤 벽 가운데 주문 계산대 (커피 머신 · 케이크 진열장 · 위 메뉴판) · 뒤 왼쪽 책장 · 뒤 오른쪽 큰 화분
+// 가운데 길(문 → 계산대)을 사이에 두고 양쪽에 마주 앉는 2인 둥근 테이블 둘씩 (client/src/cafe-room.js)
+export const CAFE_LOT = 86;
+export const CAFE_ROOM = { x: -45, z: -310, w: 10, d: 7 };
+export const CAFE_COUNTER = { x: -45, z: -312.6, w: 3.2, d: 0.8 }; // 주문 계산대 (shared/world.js CAFE_BENCH 근처 · 앞 가장자리 z -312.2)
+export const CAFE_TABLES = [[-48, -310.4], [-48, -307.9], [-42, -310.4], [-42, -307.9]]; // 안 둥근 테이블 (막힘 CAFE_TABLE_R · 의자는 막지 않는다)
+export const CAFE_SOLIDS = [
+  [CAFE_COUNTER.x, -312.95, CAFE_COUNTER.w + 0.2, 1.3], // 계산대 + 뒤 벽까지 (돌아 들어가지 못하게)
+  [-48.95, -313.2, 1.9, 0.6], // 뒤 왼쪽 책장
+  [-40.65, -313.0, 0.6, 0.6], // 뒤 오른쪽 큰 화분
+  ...CAFE_TABLES.map(([x, z]) => [x, z, CAFE_TABLE_R * 2, CAFE_TABLE_R * 2]),
+];
+// 앉는 자리 { x, z, rot: 보는 방향, t: 테이블 번호 (같은 t 끼리 수다), out: 테라스 자리 } : 안은 테이블을 사이에 두고 마주 봄 · 테라스는 길(-x)을 보고 나란히
+// (테이블 가운데에서 0.75m: 앉으면 몸이 자리보다 0.1m 앞으로 나와도 테이블에 걸리지 않게)
+export const CAFE_SEATS = [
+  ...CAFE_TABLES.flatMap(([x, z], t) => [{ x: x - 0.75, z, rot: Math.PI / 2, t }, { x: x + 0.75, z, rot: -Math.PI / 2, t }]),
+  ...CAFE_TERRACE.tables.flatMap(([x, z], i) => [-CAFE_PAIR, CAFE_PAIR].map((dz) => ({ x: x + 0.66, z: z + dz, rot: -Math.PI / 2, t: CAFE_TABLES.length + i, out: true }))),
+];
+export const CAFE_SIT = 1.0; // 자리 가운데에서 이만큼(m) 안이면 X 로 앉을 수 있다
+// reach 안의 가장 가까운 카페 자리 번호 (없으면 -1) · taken: 친구가 앉은 자리 번호 · outside: true 테라스만 · false 안만
+export function cafeSeatNear(x, z, reach = CAFE_SIT, taken = new Set(), outside = null) {
+  let best = -1, bd = reach;
+  CAFE_SEATS.forEach((s, i) => {
+    const d = Math.hypot(x - s.x, z - s.z);
+    if (taken.has(i) || d >= bd || (outside !== null && !!s.out !== outside)) return;
+    bd = d; best = i;
+  });
+  return best;
+}
+// 일어나면 서는 자리: 테이블 반대쪽(자리 뒤)으로 0.45m
+export const cafeSeatOut = (i) => { const s = CAFE_SEATS[i]; return [s.x - Math.sin(s.rot) * 0.45, s.z - Math.cos(s.rot) * 0.45]; };
+export const CAFE_IN = [CAFE_ROOM.x, CAFE_ROOM.z + CAFE_ROOM.d / 2 - 0.5];
+export const CAFE_OUT = doorOut('cafe');
+export function cafeBlocked(x, z, r = 0.3) {
+  const R = CAFE_ROOM;
+  if (Math.abs(x - R.x) > R.w / 2 - r - 0.1 || Math.abs(z - R.z) > R.d / 2 - r - 0.1) return true;
+  return CAFE_SOLIDS.some(([sx, sz, w, d]) => Math.abs(x - sx) < w / 2 + r && Math.abs(z - sz) < d / 2 + r);
+}
 // 들어가는 가게 (미용실·옷가게·작업장·마을회관·상점·가구 공방·꽃집·박물관·약국·사육장·과수원·제련소): 마을 터 id → 방 번호 · 안 문 앞 · 바깥 문 앞 · 막힌 곳
 // reach: 바깥 문 앞에서 '들어가기'가 뜨는 거리 (m, 없으면 2.4). 작업장은 문 옆에 작업대·표지판이 있어 짧게
 export const VISITS = {
@@ -628,6 +669,7 @@ export const VISITS = {
   museum: { lot: MUSEUM_LOT, in: MUSEUM_IN, out: MUSEUM_OUT, blocked: museumBlocked, name: '박물관' },
   pharmacy: { lot: PHARM_LOT, in: PHARM_IN, out: PHARM_OUT, blocked: pharmBlocked, name: '약국' },
   forge: { lot: FORGE_LOT, in: FORGE_IN, out: FORGE_OUT, blocked: forgeBlocked, name: '제련소' },
+  cafe: { lot: CAFE_LOT, in: CAFE_IN, out: CAFE_OUT, blocked: cafeBlocked, name: '카페', reach: 1.2 }, // 문 앞 테라스 의자에서 '앉기'가 먼저 나오게 문 앞 범위를 좁힌다
   ranch: { lot: RANCH_LOT, in: RANCH_IN, out: hutDoor(PLOTS.find((p) => p.id === 'ranch')), blocked: ranchBlocked, name: '사육장 관리소', reach: 1.6 },
   orchard: { lot: ORCHARD_LOT, in: ORCHARD_IN, out: hutDoor(PLOTS.find((p) => p.id === 'orchard')), blocked: orchardBlocked, name: '과수원 관리소', reach: 1.6 },
 };
