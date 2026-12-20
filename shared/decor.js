@@ -102,10 +102,10 @@ export const DECOR_SPOTS = [
   spot('nL1', 'lamp', 2.5, -18), spot('nL2', 'lamp', -2.5, -30), spot('nS1', 'seat', 2.6, -26, -Math.PI / 2), spot('nL3', 'lamp', 2.5, -42), spot('nL4', 'lamp', -2.5, -54),
   spot('nA1', 'arch', 0, -17.5, Math.PI),
   // ── 서쪽 큰길 (상점 → 주택 마을) ──
-  spot('wL1', 'lamp', -14, 5.4), spot('wL2', 'lamp', -22, 0.6), spot('wL3', 'lamp', -26.2, 5.8), spot('wG1', 'sign', -26.5, 0.4, Math.PI / 2),
+  spot('wL1', 'lamp', -14, 5.4), spot('wL2', 'lamp', -22, 0.6), spot('wL3', 'lamp', -26.2, 5.8), spot('wG1', 'sign', -26.5, 1.05, Math.PI / 2),
   spot('wA1', 'arch', -27.2, 3, -Math.PI / 2),
   // ── 동쪽 큰길 (작업장 → 과수원) ──
-  spot('eL1', 'lamp', 23, 5.4), spot('eL2', 'lamp', 22, 0.6), spot('eL3', 'lamp', 33, 5.4), spot('eL4', 'lamp', 44, 0.6), spot('eL5', 'lamp', 55, 5.4),
+  spot('eL1', 'lamp', 23, 5.4), spot('eL2', 'lamp', 22, 0.6), spot('eL3', 'lamp', 33, 5.4), spot('eL4', 'lamp', 39.4, 0.6), spot('eL5', 'lamp', 55, 5.4),
   spot('eK1', 'scare', 46.5, 17, Math.PI / 2), spot('eK2', 'scare', 61, 24, 0), // 과수원 서쪽 (사육장 사이) · 남쪽 울타리 밖
   // ── 놀이터 (광장 남서쪽, 마을회관과 가구 공방 사이) ──
   spot('yP1', 'play', -7.5, 18.2, 0), spot('yP2', 'play', -11.5, 17.6, 0),
