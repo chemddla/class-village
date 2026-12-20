@@ -3717,6 +3717,7 @@ function showRoom(lot, floor = 0) {
   inRoom = lot;
   inFloor = floor;
   village.group.visible = !onField && !lot; // 집 안에서는 마을을 숨긴다 (바다 너머라 멀리 보이지 않게)
+  setCurveStrength(lot ? 0 : CURVE_STRENGTH); // 건물 안: 둥근 지평선 끔 (방 밖 바닥이 멀리서 아래로 꺾여 지평선과 하늘이 드러나던 것)
   roomView.show(lot, homeList.get(lot)?.home, floor);
   if (moved && shopOpen === 'deco') renderShop(); // 층을 옮기면 꾸미기 격자도 그 층으로
   salonView.show(lot === SALON_LOT);
@@ -3757,7 +3758,6 @@ function setHome(lot, name, home) {
   if (lot === inRoom) roomView.show(lot, home, inFloor);
   if (lot === myLot) { renderTut(); renderQuests(); renderInv(); } // 튜토리얼: 텐트 키트를 받았다 · 텐트를 쳤다 · 가방의 키트
   if (shopOpen === 'home' || shopOpen === 'deco' || shopOpen === 'hall') renderShop();
-  setCurveStrength(lot ? 0 : CURVE_STRENGTH); // 건물 안: 둥근 지평선 끔 (방 밖 바닥이 멀리서 아래로 꺾여 지평선과 하늘이 드러나던 것)
 }
 const shopPanel = $id('shop-panel'); // 상점 창과 작업대 창이 같은 자리를 쓴다
 const moneyEl = $id('money');
@@ -3816,11 +3816,11 @@ function setMoney(v, prev) {
 let flowerTab = 'buy'; // 꽃집 창: 사기 · 팔기
 let forgeTab = 'enh'; // 제련대 창: 강화 · 수리
 let makeTab = 0; // 작업대 창: 종류 번호 (shop.js MAKE_KINDS: 무기 · 화살·볼트 · 생활 도구 · 방어구 · 가방)
+let makeLife = 'axe'; // 작업대 창 생활 도구 탭: 고른 도구 종류 (shop.js LIFE_KIND)
 let makeKinds = null; // 작업대 창에 지금 보일 것이 있는 종류 번호들 (마지막으로 그린 때)
 let museumTab = 'fish'; // 박물관 기증 창: 전시관
 let ranchTab = 'mine'; // 사육장 장부 창: 내 몬스터 · 기르는 몬스터
 const wornTools = () => WEAR_TOOLS.filter((k) => ownTools.includes(k) && local.dura[k] > 0 && local.dura[k] < maxDura(k)).map((k) => [k, local.dura[k], maxDura(k)]); // 닳은 도구 [도구, 남은 횟수, 처음 횟수]
-let makeLife = 'axe'; // 작업대 창 생활 도구 탭: 고른 도구 종류 (shop.js LIFE_KIND)
 const makeOpts = () => ({ bag, own: ownTools, lv: levelOf(myXp).lv, job: myJob, pick: jobPick(), j2: myJ2, jq: myJq, js: myJs, smith: buildLevel(villageBuild, 'smithy'), shop: buildLevel(villageBuild, 'shop'), money, arrows: local.arrows, bolts: local.bolts, bl: myBl, up: myUp, armors: myArmors, worn: wornTools(), send: () => {} });
 function renderShop() {
   const send = (t, m) => room?.send(t, m);

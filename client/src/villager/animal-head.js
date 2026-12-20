@@ -1069,6 +1069,7 @@ function buildTail(pelvis, coat) {
   const tail = new THREE.Group();
   tail.name = '꼬리';
   tail.position.set(0, -0.03, -0.035); // 뿌리 끝은 엉덩이 속 깊이 묻어 등 윤곽선과 만나는 자리에 턱이 생기지 않게
+  tail.rotation.order = 'YXZ'; // 앉았을 때 들어 올린 꼬리를 옆으로 돌려도 높이가 그대로 (updateCatBody)
   pelvis.add(tail);
   const curve = new THREE.CatmullRomCurve3([
     // 엉덩이에서 먼저 아래로 내려간 뒤 뒤로 빠져 위로 말린다 (바로 뒤로 뻗으면 뒤에서 볼 때 뿌리가 원판처럼 보인다).
@@ -1386,7 +1387,9 @@ function bakeCatBody(rig, coatName) {
 }
 
 // 매 장면: 꼬리를 천천히 살랑살랑
-// seated: 의자에 걸터앉았으면 꼬리를 의자 뒤 아래로 늘어뜨려 살랑 (뒤로 뻗으면 등받이·의자 판을 뚫는다). 앉고 일어날 때 서서히 바뀐다
+// seated: 의자에 걸터앉았으면 꼬리를 엉덩이 뒤에서 비스듬히 옆으로 빼 의자 판 위에 얹고 끝을 위로 말아 올린다.
+// (아래로 늘어뜨리면 의자 판을 뚫고, 곧장 뒤로 뻗으면 마을회관 창구 의자 등받이를 뚫는다 · 꼬리를 조금 들어 판 위에 뜨게: x 0.19 아래로 내리면 판에 묻힌다)
+// 꼬리 회전 차례는 YXZ (buildTail): 들어 올린 뒤(x) 옆으로 돌려(y) 높이가 그대로다. 앉고 일어날 때 서서히 바뀐다
 export function updateCatBody(rig, t, seated = false) {
   applyShort(rig);
   if (!rig.tail) return;
@@ -1394,9 +1397,15 @@ export function updateCatBody(rig, t, seated = false) {
   rig.tailT = t;
   rig.tailSit = THREE.MathUtils.lerp(rig.tailSit ?? 0, seated ? 1 : 0, Math.min(1, dt * 5));
   const k = rig.tailSit;
-  rig.tail.rotation.z = THREE.MathUtils.lerp(0.22 * Math.sin(t * 1.7), 0.18 * Math.sin(t * 1.2), k);
-  rig.tail.rotation.x = THREE.MathUtils.lerp(0.08 * Math.sin(t * 1.7 + 1.2), -1.2 + 0.06 * Math.sin(t * 1.2 + 1.2), k);
-  rig.tail.rotation.y = 0.2 * k;
+  rig.tail.rotation.z = THREE.MathUtils.lerp(0.22 * Math.sin(t * 1.7), 0.08 * Math.sin(t * 1.3), k);
+  rig.tail.rotation.x = THREE.MathUtils.lerp(0.08 * Math.sin(t * 1.7 + 1.2), 0.23 + 0.03 * Math.sin(t * 1.1 + 1.2), k);
+  rig.tail.rotation.y = k * (-0.75 + 0.07 * Math.sin(t * 0.9));
+  // 다리: 걸터앉는 동작(actions.js sit)은 무릎을 1.1~1.6 굽혀 발을 흔든다. 고양이는 허벅지가 짧아 무릎이 의자 판 앞 끝에 오므로
+  // 1.5 넘게 굽히면 종아리가 의자 판 밑으로 들어가 판을 뚫는다. 덜 굽혀(0.8~1.1) 종아리를 늘 앞으로 내민다 (동작이 매 장면 무릎 값을 새로 정하므로 쌓이지 않는다)
+  for (const s of ['R', 'L']) {
+    const knee = rig[`knee${s}`];
+    if (knee) knee.rotation.x = THREE.MathUtils.lerp(knee.rotation.x, 0.95 + (knee.rotation.x - 1.35) * 0.6, k);
+  }
 }
 
 // 몸통·팔·다리를 짧게: 몸을 새로 만들지 않고 관절 크기만 세로로 줄인다 (손·발·머리는 원래 모양 그대로 되돌림)

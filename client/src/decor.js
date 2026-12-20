@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { storeUpRow } from './village-store.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MATS, countMat } from '../../shared/ages.js';
-import { DECOR, DECOR_BY_ID, DECOR_CATS, DECOR_TABS, DECOR_SPOTS, SPOT_BY_ID, cannotDecor, decorPrice, paveJoin, paveCovers, spotCount, spotPoint, SWING, SEESAW, swingAngle, swingOffset, seesawTilt, seesawRise } from '../../shared/decor.js';
+import { DECOR, DECOR_BY_ID, DECOR_CATS, DECOR_TABS, DECOR_SPOTS, SPOT_BY_ID, cannotDecor, decorPrice, paveJoin, paveCovers, paveOutline, outranks, PAVE_NB, PAVE_TIER, spotCount, spotPoint, SWING, SEESAW, swingAngle, swingOffset, seesawTilt, seesawRise } from '../../shared/decor.js';
 import { paint, vertexColorToon, addOutline, basic, terrainH, TIME, CURVE, LAMPS, LAMP_N, LAMP_TINT, liveGlows, curveOnly } from './materials.js';
 import { fireRing, flower, rock, leafCluster, FLOWERS, makeFx } from './build.js';
 import { fmtC } from './shop.js';
@@ -62,61 +62,124 @@ export function setLampLight(lit, night = lit) {
   HALO_MAT.opacity = lit * (0.08 + 0.07 * night); // 땅도 셰이더 빛(materials.js LAMPS)을 받으니 동그라미는 옅게 얹기만 (진하면 등 여럿이 겹친 자리가 하얗게 날아간다)
 }
 
-// 바닥: 자리 넓이(s.area)를 칸으로 채운다 (자리 가운데 기준 좌표, 자리는 돌리지 않는다). 강 위(다리 밑)는 비운다
+// 바닥 (설계: docs/바닥_이음새_설계.md): 자리 넓이(s.area)를 칸으로 채운다 (자리 가운데 기준 좌표, 자리는 돌리지 않는다). 강 위(다리 밑)는 비운다
 // 시안·미리 굽기처럼 넓이가 없는 자리면 3m 네모
+// 한 바닥 = 바탕판(줄눈 색, 틈으로 풀이 안 보이게) + 칸 + 풀과 닿는 가장자리의 솟은 경계 돌 + 다른 바닥과 닿는 곳의 이음 띠
+// 겹친 곳은 높은 바닥 몫 (shared/decor.js outranks): 깔린 높은 이웃의 넓이 안은 비우고, 그 경계선을 따라 낮은 쪽이 띠를 놓는다
+//   같은 종류면 그 돌로 한 줄 · 다른 종류면 높은 쪽 경계 돌 색 한 줄 (같은 종류로 끝과 끝만 맞닿으면 띠 없이 그대로 잇는다)
+// 이웃이 안 깔렸으면 낮은 쪽도 그 넓이까지 그대로 깔고 끝에 경계 돌을 두른다. 깔린 이웃 쪽 경계 돌은 열고, 연 자리 양 끝엔 끝돌
+const PAVE_STYLE = {
+  pave_pebble: { cell: 0.5, c: [0xc9c2b6, 0xb3ab9f, 0xd8d1c4, 0x9f988d], edge: 0x8c857a, grout: 0xd6ccb8 },
+  pave_stone: { cell: 0.6, c: [0xd8cfc0, 0xcfc4b2, 0xe2dacb, 0xc6baa6], edge: 0xa89c88, grout: 0x9e9486 },
+  pave_brick: { cell: 0.8, c: [0xb8634a, 0xa8573f, 0xc4704f, 0x9e5a45], edge: 0x9a948a, grout: 0xcfc8bb },
+};
+const PAVE_Y = 0.026, PAVE_STEP = 0.0022; // 칸 높이 = 땅 위 PAVE_Y + 높이 층(shared/decor.js PAVE_TIER) × PAVE_STEP: 겹치는 이웃은 높은 쪽이 늘 위
+let paveSolid = true; // false: 칸·자갈을 옆면 없는 납작한 판으로 (부하 비교 · 가벼운 모드용). 윗면 높이는 같다
+export function setPaveSolid(on) { paveSolid = !!on; }
+const TILE = 0.03; // 칸 돌 두께: 바탕판 위로 살짝 솟는다 (옆면이 보여 그림이 아니라 돌처럼)
+const CURB = { w: 0.22, h: 0.05 }; // 경계 돌: 너비 · 칸 윗면보다 더 솟은 높이
+// 상자에서 밑면(땅에 닿아 안 보임)을 뺀다: BoxGeometry 면 차례 +x -x +y -y +z -z (면마다 점 번호 6개)
+const noBottom = (g) => { g.setIndex([...g.index.array.slice(0, 18), ...g.index.array.slice(24, 36)]); return g; };
+const outlines = new Map(); // 자리 id → 가장자리 선 (shared/decor.js paveOutline)
+const outlineOf = (sp) => (sp.id && SPOT_BY_ID[sp.id] === sp ? outlines.get(sp.id) ?? outlines.set(sp.id, paveOutline(sp)).get(sp.id) : paveOutline(sp));
+const pathDist = (a, x, z) => {
+  let best = Infinity;
+  for (let i = 1; i < a.path.length; i++) {
+    const [ax, az] = a.path[i - 1], [bx, bz] = a.path[i], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
+  }
+  return best;
+};
 function paveParts(parts, id, s) {
-  const area = s.area || { rects: [[s.x - 1.5, s.x + 1.5, s.z - 1.5, s.z + 1.5]] };
+  const area = s.area || { rects: [[s.x - 1.5, s.x + 1.5, s.z - 1.5, s.z + 1.5]] }, spot = SPOT_BY_ID[s.id], me = spot ?? { ...s, area };
   let seed = 7;
   for (const ch of `${id}${s.id ?? ''}`) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
   const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
   const pick = (list) => list[Math.floor(rand() * list.length)];
   const wet = (x, z) => Math.abs(z - riverCenterZ(x)) < RIVER_HALF_WIDTH + 0.6;
-  // 얇게 (발이 묻히지 않게) · 밑은 땅에 조금 묻는다. 도시계획 길·광장(s.lv)은 자리마다 조금씩 높이를 달리해 겹치는 네거리에서 깜빡이지 않게 (둥근 광장이 길보다 위)
-  const H = 0.04, Y = 0.012 + (s.lv ? (area.r ? 0.008 : (seed % 5) * 0.0012) : 0);
-  // 돌 하나 = 납작한 네모 판 (삼각형 2개, 상자면 12개): 4cm 옆면은 잘 안 보이고, 돌 사이 틈으로 땅이 비쳐 줄눈이 된다
-  const slab = (w, d, x, z, c, ry = 0, up = 0) => { if (!wet(x, z)) parts.push(paint(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).rotateY(ry).translate(x - s.x, Y + H / 2 + up, z - s.z), c)); };
-  const STYLE = {
-    pave_pebble: { cell: 0.5, c: [0xc9c2b6, 0xb3ab9f, 0xd8d1c4, 0x9f988d], edge: 0x8c857a },
-    pave_stone: { cell: 0.6, c: [0xd8cfc0, 0xcfc4b2, 0xe2dacb, 0xc6baa6], edge: 0xa89c88 },
-    pave_brick: { cell: 0.8, c: [0xb8634a, 0xa8573f, 0xc4704f, 0x9e5a45], edge: 0x9a948a },
-  }[id];
-  const k = STYLE.cell;
-  // 칸 하나 (가운데 x, z): 자갈은 작은 오각 돌 둘 · 돌판은 살짝 비뚤게 하나 · 벽돌은 칸마다 방향을 바꾼 둘 (바구니 엮기)
+  const STYLE = PAVE_STYLE[id], k = STYLE.cell, tier = PAVE_TIER[s.id] ?? 1, Y = PAVE_Y + tier * PAVE_STEP;
+  // 깔린 이웃 (s.join = shared/decor.js paveJoin): hi 면 나보다 높은 바닥 (겹친 곳이 그쪽 몫)
+  const nbs = spot ? PAVE_NB[s.id] ?? [] : [];
+  const laid = (s.join ? s.join.split(',') : []).map((t) => {
+    const [oid, kind] = t.split(':'), o = SPOT_BY_ID[oid], nb = nbs.find((n) => n.id === oid);
+    return o && nb && PAVE_STYLE[kind] ? { ...nb, o, kind, hi: outranks(o, spot) < 0 } : null;
+  }).filter(Boolean);
+  const cutters = laid.filter((n) => n.hi && !n.chain);
+  const cut = (x, z, m = 0) => cutters.some((n) => paveCovers(n.o, x, z, m));
+  const keep = (x, z) => !cut(x, z, -k * 0.25); // 칸 가운데가 높은 이웃 안으로 칸 1/4 넘게 들면 뺀다 (조금 들어간 칸은 위층인 이웃 밑에 가려진다)
+  const chains = area.path ? nbs.filter((n) => n.chain).map((n) => SPOT_BY_ID[n.id]) : []; // 같은 길 앞뒤 토막: 가운데 선에 더 가까운 쪽 몫
+  // 바탕판 몫: 풀과 닿는 가장자리는 경계 돌 밑까지만 (줄 무늬 계단이 돌 밖으로 비어져 나오지 않게) · 깔린 이웃과 닿는 곳은 끝까지
+  const own = (x, z) => (paveCovers(me, x, z, area.r ? -0.2 : -0.12) || (paveCovers(me, x, z) && laid.some((n) => paveCovers(n.o, x, z, 0.12))))
+    && !cut(x, z) && !wet(x, z) && !chains.some((o) => pathDist(o.area, x, z) < pathDist(area, x, z) - 1e-6);
+  // 돌 하나 = 두께 TILE 인 납작한 상자 (밑면 없이): 돌 사이 틈으로 바탕판이 비쳐 줄눈이 되고, 옆면이 보여 살짝 솟아 보인다. y 는 돌 밑면 높이
+  const slab = (w, d, x, z, c, ry = 0, y = Y) => {
+    if (wet(x, z)) return;
+    const g = paveSolid ? noBottom(new THREE.BoxGeometry(w, TILE, d)).translate(0, TILE / 2, 0) : new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate(0, TILE, 0);
+    parts.push(paint(g.rotateY(ry).translate(x - s.x, y, z - s.z), c));
+  };
+  // 솟은 돌 (윗면이 칸 윗면보다 CURB.h 위 · h 는 밑이 땅에 조금 묻히는 높이). 줄지어 놓는 경계 돌은 윗면과 긴 옆면 둘만 (밑면·맞붙는 끝면은 안 보여서 뺀다: 마을 전체 경계 돌이 만 개가 넘는다)
+  const stone = (w, h, d, x, z, c, ry = 0, ends = false) => {
+    if (wet(x, z)) return;
+    const g = new THREE.BoxGeometry(w, h, d);
+    if (!ends) g.setIndex([...g.index.array.slice(12, 18), ...g.index.array.slice(24, 36)]);
+    parts.push(paint(g.rotateY(ry).translate(x - s.x, Y + TILE + CURB.h - h / 2, z - s.z), c));
+  };
+  const dark = (c, t = 0.18) => new THREE.Color(c).lerp(new THREE.Color(0x4a443c), t).getHex();
+  // 1) 바탕판: 내 몫을 0.25m 줄로 훑어 이어진 구간마다 판 하나
+  {
+    let x0, x1, z0, z1;
+    if (area.r) [x0, x1, z0, z1] = [s.x - area.r, s.x + area.r, s.z - area.r, s.z + area.r];
+    else if (area.rects) [x0, x1, z0, z1] = [Math.min(...area.rects.map((r) => r[0])), Math.max(...area.rects.map((r) => r[1])), Math.min(...area.rects.map((r) => r[2])), Math.max(...area.rects.map((r) => r[3]))];
+    else { const xs = area.path.map((p) => p[0]), zs = area.path.map((p) => p[1]), h = area.w / 2 + 0.1; [x0, x1, z0, z1] = [Math.min(...xs) - h, Math.max(...xs) + h, Math.min(...zs) - h, Math.max(...zs) + h]; }
+    for (let z = z0 + 0.125; z < z1; z += 0.25) {
+      let run = null;
+      for (let x = x0 + 0.05; x < x1 + 0.1; x += 0.1) {
+        const o = x < x1 && own(x, z);
+        if (o && run === null) run = x;
+        if (!o && run !== null) { parts.push(paint(new THREE.PlaneGeometry(x - run, 0.27).rotateX(-Math.PI / 2).translate((run + x) / 2 - 0.05 - s.x, Y - 0.0011, z - s.z), STYLE.grout)); run = null; }
+      }
+    }
+  }
+  // 2) 칸. 칸 하나 (가운데 x, z): 자갈은 작은 오각 돌 둘 · 돌판은 살짝 비뚤게 하나 · 벽돌은 칸마다 방향을 바꾼 둘 (바구니 엮기)
   const cell = (x, z, i, j) => {
     if (id === 'pave_pebble') {
       for (const [dx, dz] of [[-0.12, -0.1], [0.12, 0.12]]) {
         const px = x + dx + (rand() - 0.5) * 0.08, pz = z + dz + (rand() - 0.5) * 0.08, r = 0.11 + rand() * 0.06;
-        if (!wet(px, pz)) parts.push(paint(new THREE.CircleGeometry(r, 5).rotateX(-Math.PI / 2).scale(1, 1, 0.75 + rand() * 0.4).rotateY(rand() * 6).translate(px - s.x, Y + H / 2, pz - s.z), pick(STYLE.c))); // 납작한 오각형만 (자갈은 수가 많아 옆면 없이)
+        if (wet(px, pz)) continue;
+        let g;
+        if (paveSolid) {
+          g = new THREE.CylinderGeometry(r * 0.72, r, TILE, 5).translate(0, TILE / 2, 0); // 위가 조금 좁은 납작한 오각 돌 (밑면은 뺀다: 무리 0 옆 · 1 윗면 · 2 밑면)
+          g.setIndex([...g.index.array.slice(0, g.groups[2].start)]);
+        } else g = new THREE.CircleGeometry(r, 5).rotateX(-Math.PI / 2).translate(0, TILE, 0);
+        parts.push(paint(g.scale(1, 1, 0.75 + rand() * 0.4).rotateY(rand() * 6).translate(px - s.x, Y, pz - s.z), pick(STYLE.c)));
       }
     } else if (id === 'pave_stone') slab(k - 0.07, k - 0.07, x, z, pick(STYLE.c), (rand() - 0.5) * 0.1);
     else for (const o of [-1, 1]) (i + j) % 2 ? slab(k - 0.04, k / 2 - 0.04, x, z + o * k / 4, pick(STYLE.c)) : slab(k / 2 - 0.04, k - 0.04, x + o * k / 4, z, pick(STYLE.c));
   };
-  if (area.r) { // 광장: 네모 칸으로 채우고, 들쭉날쭉한 가장자리는 테두리 돌 두 바퀴로 가린다 (칸보다 조금 높여 겹쳐도 깜빡이지 않게)
+  const near = (x, z, m) => laid.some((n) => paveCovers(n.o, x, z, m)); // 깔린 이웃 곁 (테두리를 열 곳)
+  if (area.r) { // 광장: 네모 칸으로 채우고, 들쭉날쭉한 가장자리는 테두리 돌 두 바퀴로 가린다 (안쪽은 칸 색 납작 돌 · 바깥은 솟은 경계 돌)
     const R = area.r - 0.35;
-    // 길 어귀: 길 토막이 광장 테두리 안쪽까지 들어온다 (shared/decor.js). 길도 깔렸으면 그 자리는 광장 칸·테두리를 비워 길 바닥과 잇는다
-    // 같이 깔린 어귀 길만 (shared/decor.js paveJoin): 예전 네모 길은 광장 안까지 들어와 그 자리를 비우고(win), 도시계획 길은 광장 가장자리에서 멈추니 테두리만 연다
-    const joined = (s.join ? s.join.split(',') : []).map((id) => SPOT_BY_ID[id]).filter(Boolean), win = s.id === 'fP' ? joined.filter((o) => o.area.rects) : []; // 둥근 광장(도시계획)은 그 안을 늘 광장 바닥으로
-    const mouth = (list, x, z, m) => list.some((o) => paveCovers(o, x, z, m));
-    // 칸 줄은 광장 가운데에서 시작 → 7.2m 에서 길 토막과 칸 경계가 맞물린다. 어귀 쪽은 테두리 자리까지 칸을 채워 길에 닿게
+    // 칸 줄은 광장 가운데에서 시작 → 7.2m 에서 길 토막과 칸 경계가 맞물린다. 깔린 이웃 쪽(어귀)은 테두리 자리까지 칸을 채워 이웃에 닿게
     const N = Math.ceil(R / k);
     for (let j = -N; j < N; j++) for (let i = -N; i < N; i++) {
       const x = s.x + (i + 0.5) * k, z = s.z + (j + 0.5) * k, d = Math.hypot(x - s.x, z - s.z);
-      if ((d < R - 0.6 || (d < R + 0.3 && mouth(joined, x, z, 1))) && !mouth(win, x, z, k / 2 - 0.01)) cell(x, z, i + N, j + N);
+      if ((d < R - 0.6 || (d < R + 0.3 && near(x, z, 1))) && keep(x, z)) cell(x, z, i + N, j + N);
     }
-    for (const [rr, w, col, up] of [[R - 0.4, 0.42, null, 0.006], [R + 0.1, 0.5, STYLE.edge, 0.012]]) {
-      const n = Math.floor((Math.PI * 2 * rr) / 0.5);
+    for (const [rr, w, raised] of [[R - 0.4, 0.42, false], [R + 0.1, 0.5, true]]) {
+      const n = Math.floor((Math.PI * 2 * rr) / 0.5), len = (Math.PI * 2 * rr) / n - 0.05;
+      const at = (i) => { const a = (i / n) * Math.PI * 2; return [a, s.x + Math.cos(a) * rr, s.z + Math.sin(a) * rr]; };
+      const open = Array.from({ length: n }, (_, i) => { const [, x, z] = at(i); return near(x, z, 0.2); });
       for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2, x = s.x + Math.cos(a) * rr, z = s.z + Math.sin(a) * rr;
-        if (!mouth(joined, x, z, 0.2)) slab(w, (Math.PI * 2 * rr) / n - 0.05, x, z, col ?? pick(STYLE.c), -a, up);
+        if (open[i]) continue;
+        const [a, x, z] = at(i);
+        if (!raised) slab(w, len, x, z, pick(STYLE.c), -a, Y + 0.0012);
+        else if (open[(i + 1) % n] || open[(i + n - 1) % n]) stone(w + 0.08, CURB.h + TILE + 0.07, len + 0.04, x, z, dark(STYLE.edge, 0.3), -a, true); // 끝돌: 테두리를 연 자리 양 끝 (조금 크고 높게)
+        else stone(len, CURB.h + TILE + 0.03, w, x, z, pick([STYLE.edge, dark(STYLE.edge, 0.08), dark(STYLE.edge, -0.15)]), -a - Math.PI / 2); // 길이 방향 = 둘레 방향 (긴 옆면이 안팎을 본다)
       }
     }
   }
   if (area.path) { // 도시계획 길: 가운데 선을 따라 길 방향으로 칸을 놓는다 (대각선·고리길도)
-    // 먼저 차지한 깔린 이웃(shared/decor.js paveJoin)의 넓이 안은 비운다: 둥근 광장은 가장자리 조금 안쪽까지(테두리가 열려 광장 칸과 맞닿음), 길은 그 너비까지
-    // 큰 광장 안은 늘 비운다 (광장 바닥이 늘 먼저 깔린다)
-    const P = SPOT_BY_ID.fP, nw = Math.max(1, Math.round(area.w / k)), cw = area.w / nw, pts = area.path, last = pts.length - 1;
-    const over = (s.join ? s.join.split(',') : []).map((id) => SPOT_BY_ID[id]).filter(Boolean);
-    const taken = (x, z) => Math.hypot(x - P.x, z - P.z) < P.area.r - 0.05 || over.some((o) => (o.area.r ? Math.hypot(x - o.x, z - o.z) < o.area.r - 0.1 : paveCovers(o, x, z, -k * 0.45))); // 길끼리는 칸 반쯤 맞물리게 (비스듬히 만나도 톱니 빈틈이 안 생기게)
+    const nw = Math.max(1, Math.round(area.w / k)), cw = area.w / nw, pts = area.path, last = pts.length - 1;
     const dirOf = ([ax, az], [bx, bz]) => { const L = Math.hypot(bx - ax, bz - az) || 1; return [(bx - ax) / L, (bz - az) / L, L]; };
     const dir = (g) => dirOf(pts[g - 1], pts[g]);
     // 꺾이는 곳: 양쪽 토막을 꺾인 각의 반(이등분선)까지 늘려 맞댄다 → 바깥쪽 빈틈 없이, 안쪽은 겹치지 않게
@@ -128,23 +191,45 @@ function paveParts(parts, id, s) {
         const t = (i + 0.5) * cl - e0, o = (j + 0.5) * cw - area.w / 2, x = ax + ux * t - uz * o, z = az + uz * t + ux * o;
         if (pu && (x - ax) * (pu[0] + ux) + (z - az) * (pu[1] + uz) < 0) continue; // 앞 토막 몫
         if (nu && (x - bx) * (ux + nu[0]) + (z - bz) * (uz + nu[1]) >= 0) continue; // 다음 토막 몫
-        if (taken(x, z)) continue;
+        if (!keep(x, z)) continue;
         if (id === 'pave_pebble') cell(x, z, i, j);
         else if (id === 'pave_stone') slab(cl - 0.07, cw - 0.07, x, z, pick(STYLE.c), ry + (rand() - 0.5) * 0.1);
         else for (const q of [-1, 1]) (i + j) % 2 ? slab(cl - 0.04, cw / 2 - 0.04, x - uz * q * cw / 4, z + ux * q * cw / 4, pick(STYLE.c), ry) : slab(cl / 2 - 0.04, cw - 0.04, x + ux * q * cl / 4, z + uz * q * cl / 4, pick(STYLE.c), ry);
       }
     }
   }
-  const [plazaJoin, sqJoin = ''] = (s.join ?? '').split('|'); // 예전 길: 큰 광장과 이음 | 깔린 둥근 광장들 (그 안은 광장 바닥 몫)
-  const squares = sqJoin ? sqJoin.split(',').map((id) => SPOT_BY_ID[id]).filter(Boolean) : [];
   for (const [x0, x1, z0, z1] of area.rects ?? []) { // 길: 넓이에 꼭 맞게 칸 수를 정해 늘어놓는다 (끝에서 넘치지 않게)
-    const nx = Math.max(1, Math.round((x1 - x0) / k)), nz = Math.max(1, Math.round((z1 - z0) / k));
-    const P = SPOT_BY_ID.fP, cw = (x1 - x0) / nx, ch = (z1 - z0) / nz;
+    const nx = Math.max(1, Math.round((x1 - x0) / k)), nz = Math.max(1, Math.round((z1 - z0) / k)), cw = (x1 - x0) / nx, ch = (z1 - z0) / nz;
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
       const x = x0 + (i + 0.5) * cw, z = z0 + (j + 0.5) * ch;
-      if (!plazaJoin && s.area && Math.hypot(x - P.x, z - P.z) - Math.max(cw, ch) / 2 < P.area.r - 0.3) continue; // 광장이 안 깔렸으면 광장 가장자리에서 멈춘다
-      if (squares.some((q) => Math.hypot(x - q.x, z - q.z) < q.area.r - 0.1)) continue;
-      cell(x, z, i, j);
+      if (keep(x, z)) cell(x, z, i, j);
+    }
+  }
+  // 3) 길 가장자리: 풀과 닿는 곳은 솟은 경계 돌 · 깔린 이웃과 닿는 곳은 열고 (그 양 끝은 끝돌) · 높은 이웃에 먹힌 곳은 없음
+  if (!area.r) for (const run of outlineOf(me)) {
+    const st = run.map((p) => {
+      if (wet(p.x, p.z) || cut(p.x, p.z, -0.05)) return 0;
+      return near(p.x + p.nx * 0.2, p.z + p.nz * 0.2, 0) ? 1 : 2; // 0 없음 · 1 열림 · 2 경계 돌
+    });
+    run.forEach((p, i) => {
+      if (st[i] !== 2) return;
+      const ry = -Math.atan2(p.nx, -p.nz), x = p.x - p.nx * 0.06, z = p.z - p.nz * 0.06; // 돌 길이 방향 = 가장자리 방향 (-nz, nx)
+      if (st[i - 1] === 1 || st[i + 1] === 1) stone(p.len + 0.02, CURB.h + TILE + 0.05, CURB.w + 0.1, x - p.nx * 0.02, z - p.nz * 0.02, dark(STYLE.edge, 0.3), ry, true); // 끝돌
+      else stone(p.len - 0.04, CURB.h + TILE + 0.03, CURB.w, x, z, pick([STYLE.edge, dark(STYLE.edge, 0.08), dark(STYLE.edge, -0.15)]), ry);
+    });
+  }
+  // 4) 이음 띠: 깔린 높은 이웃(같은 길 앞 토막 포함)의 가장자리 선 가운데 내 넓이로 들어온 곳을 따라
+  for (const n of laid) {
+    if (!n.hi) continue;
+    const same = n.kind === id;
+    if (same && (n.chain || !n.overlap)) continue; // 같은 종류로 끝과 끝만 맞닿으면 한 바닥처럼 그대로
+    const y = PAVE_Y + Math.max(tier, PAVE_TIER[n.id] ?? 1) * PAVE_STEP + 0.0016;
+    for (const run of outlineOf(n.o)) for (const p of run) {
+      if (!paveCovers(me, p.x + p.nx * 0.15, p.z + p.nz * 0.15) || wet(p.x, p.z)) continue;
+      if (laid.some((m) => m !== n && m.hi && !m.chain && paveCovers(m.o, p.x, p.z, -0.02))) continue; // 더 높은 다른 바닥 안
+      const ry = -Math.atan2(p.nx, -p.nz);
+      if (same) slab(p.len - 0.05, 0.3, p.x + p.nx * 0.05, p.z + p.nz * 0.05, pick(STYLE.c), ry, y);
+      else slab(p.len - 0.03, 0.34, p.x + p.nx * 0.05, p.z + p.nz * 0.05, PAVE_STYLE[n.kind].edge, ry, y);
     }
   }
 }
@@ -289,7 +374,7 @@ function decorParts(id, s) {
 }
 const shapes = new Map(); // 꾸밈 id (바닥은 '꾸밈 id:자리 id') → { geo, fx, glow } (한 번만 빚는다)
 function shapeOf(id, s) {
-  const key = DECOR_BY_ID[id]?.cat === 'pave' ? `${id}:${s.id ?? `${s.x},${s.z}`}:${s.join ?? ''}` : id; // 바닥 모양은 자리 넓이·이음마다 다르다
+  const key = DECOR_BY_ID[id]?.cat === 'pave' ? `${id}:${s.id ?? `${s.x},${s.z}`}:${s.join ?? ''}:${paveSolid ? 1 : 0}` : id; // 바닥 모양은 자리 넓이·이음마다 다르다
   if (!shapes.has(key)) {
     const { parts, fx, glow, movers } = decorParts(id, s);
     const merge = (list) => mergeGeometries(list.map((g) => (g.index ? g.toNonIndexed() : g)));
