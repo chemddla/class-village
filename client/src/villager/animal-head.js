@@ -847,6 +847,28 @@ export function buildCatHead(rig, coatName = 'cheese', { sink = 0, lite = false 
     m.receiveShadow = false;
   }
 
+  // 하품 입: 평소엔 숨겨 두고, 하품할 때(updateCatBody · 동작이 rig.yawn 에 벌림 정도를 적는다) 짙은 타원 입이 세로로 벌어지고 분홍 혀가 보인다.
+  // 주둥이 겉면에 반쯤 묻힌 납작한 알 모양이라 둥근 겉면을 따라 타원으로 보인다. 관절로 따로 두어(rig 에 올림) 몸 합치기에 섞이지 않는다
+  {
+    const yTh = mid + PI * 0.03;
+    const yawn = new THREE.Group();
+    yawn.name = '하품 입';
+    yawn.position.copy(surfaceAt(0, yTh, -0.002));
+    yawn.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), skullNormal(0, yTh));
+    cat.add(yawn);
+    const hole = add(yawn, new THREE.SphereGeometry(1, 20, 10).scale(0.032, 0.04, 0.009), new THREE.MeshBasicMaterial({ color: '#5a2430' }), '하품 입');
+    const tongue = add(yawn, new THREE.SphereGeometry(1, 16, 8).scale(0.02, 0.013, 0.006).translate(0, -0.022, 0.005), new THREE.MeshBasicMaterial({ color: '#e98a98' }), '혀');
+    for (const m of [hole, tongue]) { m.userData.noOutline = true; m.castShadow = false; m.receiveShadow = false; }
+    yawn.visible = false;
+    rig.yawnMouth = yawn;
+    rig.yawn = new THREE.Object3D(); // 동작이 rotation.x 에 벌림 정도(0~1)를 적는 자리 (보이지 않음)
+    rig.yawn.name = '하품';
+    cat.add(rig.yawn);
+    rig.doze = new THREE.Object3D(); // 졸 때 눈 감은 정도(0~1)를 동작이 rotation.x 에 적는 자리 (보이지 않음)
+    rig.doze.name = '졸기';
+    cat.add(rig.doze);
+  }
+
   // 수염: 수염 주머니 옆에서 하얗고 가늘게 세 가닥씩 (외곽선 없이)
   // 곧은 막대가 아니라 끝이 살짝 아래로 휘는 부드러운 곡선. 끝도 뾰족하지 않고 조금만 가늘어진다
   const whiskerMat = new THREE.MeshBasicMaterial({ color: coat.whisker, transparent: true, opacity: 0.85 });
@@ -1392,6 +1414,15 @@ function bakeCatBody(rig, coatName) {
 // 꼬리 회전 차례는 YXZ (buildTail): 들어 올린 뒤(x) 옆으로 돌려(y) 높이가 그대로다. 앉고 일어날 때 서서히 바뀐다
 export function updateCatBody(rig, t, seated = false) {
   applyShort(rig);
+  // 하품: 동작(work-actions.js sitYawn)이 적은 벌림 정도만큼 입을 세로로 벌리고 눈을 질끈 감는다 (눈 깜빡임보다 나중에 덮어쓴다)
+  const open = rig.yawn ? THREE.MathUtils.clamp(rig.yawn.rotation.x, 0, 1) : 0;
+  if (rig.yawnMouth) {
+    rig.yawnMouth.visible = open > 0.03;
+    rig.yawnMouth.scale.set(0.5 + 0.5 * open, open, 1);
+  }
+  // 졸기: 동작(sitDoze)이 rig.doze 에 적은 정도만큼 눈을 감는다
+  const shut = Math.max(open * 1.2, rig.doze ? THREE.MathUtils.clamp(rig.doze.rotation.x, 0, 1) : 0);
+  if (shut > 0.03 && rig.eyes) rig.eyes.scale.y = Math.min(rig.eyes.scale.y, Math.max(0.08, 1 - shut));
   if (!rig.tail) return;
   const dt = Math.min(0.25, Math.max(0, t - (rig.tailT ?? t)));
   rig.tailT = t;

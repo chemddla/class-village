@@ -225,7 +225,7 @@ const JOBS = {
   pick: { steps: [ANIM.POCKET], hit: [GRAB_AT, (cat) => cat.grab(cat.plan.item)] }, // 떨어진 재료 줍기
   walk: { steps: [], say: ['산책 중이다냥', '날씨 좋다냥'] },
   post: { steps: [], say: ['자, 오늘도 열심히 하자냥', '어서 오세요냥~', '준비 다 됐다냥'] }, // 맡은 건물에서 일하기 (steps 는 startJob 이 postSteps 로 · 끝나면 다시 · shift 초 지나면 볼일 보러)
-  putter: { steps: [[ANIM.IDLE, 1, 2.5], ANIM.GATHER, [ANIM.IDLE, 1, 2]], say: ['어디 보자냥…', '정리 좀 해야지냥', '흠흠~', '이건 여기 두고…'] }, // 일하다 자리 둘레 서성이기
+  putter: { steps: [], say: ['어디 보자냥…', '정리 좀 해야지냥', '흠흠~', '이건 여기 두고…'] }, // 일하다 자리 둘레 서성이기 (steps 는 startJob 이 putterSteps 로: 건물마다 정리하는 몸짓)
   visit: { steps: [[ANIM.IDLE, 2, 4], ANIM.WAVE, [ANIM.IDLE, 3, 6], [ANIM.NOD, 1.5, 2.4]], say: ['놀러 왔다냥~', '구경 좀 할게냥', '잘 지내냥?', '여기 좋다냥'] }, // 다른 건물 구경
   // 눈사람: 쪼그려 눈을 모으고 · 톡톡 다지고 · 다 세우면(서버가 발 앞에 눈사람을 세운다) 만세
   snowman: { steps: [ANIM.GATHER, ANIM.FILL, ANIM.GATHER, ANIM.FILL, ANIM.CHEER], say: ['눈사람 만들자냥!', '눈을 꼭꼭 뭉쳐야 한다냥'],
@@ -629,8 +629,9 @@ const POST_WORK = {
   salon: [ANIM.WORK_SNIP, ANIM.WORK_SNIP, ANIM.WORK_COMB], // 미용실: 가위질 · 빗질
   clothes: [ANIM.WORK_FOLD, ANIM.WORK_FOLD, ANIM.WORK_MEASURE], // 옷가게: 옷 개기 · 줄자 재기
 };
-// 일하다 자리 둘레를 서성일 때 하는 정리 (없으면 꽃다발 다듬듯 두 손으로 물건 매만지기)
-const PUTTER_WORK = { museum: ANIM.WORK_DUST, lighthouse: ANIM.WORK_DUST, salon: ANIM.WORK_DUST, dock: ANIM.WORK_DUST, pharmacy: ANIM.WORK_SHAKE, seed: ANIM.WATER, clothes: ANIM.WORK_FOLD, orchard: ANIM.WORK_WEIGH, ranch: ANIM.WORK_FEED, board: ANIM.WORK_READ };
+// 일하다 자리 둘레를 서성일 때 하는 정리 (없으면 먼지떨이로 둘레 털기: 동작마다 손에 소품을 쥐므로 건물에 안 맞는 소품이 나오지 않게 골라 둔다)
+const PUTTER_WORK = { smithy: ANIM.WORK_GRIND, workshop: ANIM.WORK_PLANE, forge: ANIM.WORK_GRIND, pharmacy: ANIM.WORK_SHAKE, seed: ANIM.WATER, clothes: ANIM.WORK_FOLD, orchard: ANIM.WORK_WEIGH, ranch: ANIM.WORK_FEED, board: ANIM.WORK_READ };
+const putterSteps = (home) => { const w = PUTTER_WORK[home] ?? ANIM.WORK_DUST; return [[ANIM.IDLE, 1, 2.5], w === ANIM.WATER ? w : [w, 2.5, 5], [ANIM.IDLE, 1, 2]]; };
 const POST_REST = [[ANIM.IDLE, 1.5, 3.5], [ANIM.IDLE, 2, 4], [ANIM.NOD, 1.5, 2.4]];
 const workStep = (w) => (Array.isArray(w) ? (w.length === 1 ? w[0] : w) : [w, ...WORK_HOLD]);
 // 일 · 쉬기 · 일 · 쉬기 … (같은 일이 이어지면 그대로 계속한다: play)
@@ -661,12 +662,21 @@ const SEAT_TALKS = [ // 옆자리끼리 (둘이 번갈아)
   { lines: ['꼬리가 의자에 끼일 뻔했다냥', '조심해라냥', '이젠 옆으로 빼고 앉는다냥'] },
   { lines: ['오늘 몇 시에 끝나냥?', '해 지면 끝난다냥', '조금만 더 힘내자냥!', '응, 힘내자냥!'] },
 ];
-const seatSteps = (home) => [[ANIM.SIT_DOWN, SIT_DOWN_HOLD, SIT_DOWN_HOLD], ...Array.from({ length: 12 }, () => [pick(POST_WORK[home] ?? [ANIM.SIT]), 4, 9])];
+// 가끔 일하다 말고 앉은 채 한 번 하는 동작 (끝나면 걸터앉은 자세): 기지개(3.6초: work-actions.js sitStretch) · 하품(3.2초: sitYawn) · 졸기(6.5초: sitDoze)
+// odds: 일 한 칸마다 그 동작이 끼어들 확률 · say: 할 때 한마디 할 확률 · 하는 말 (seatLife 가 말한다) · wake: 동작을 튼 뒤 at 초에 하는 말 (졸다 깸: 늘 한다)
+const SEAT_ONCE = {
+  [ANIM.SIT_STRETCH]: { odds: 0.08, say: 0.6, lines: ['으냐아~ 기지개 쭉~', '하아암… 개운하다냥', '어깨가 뻐근했다냥', '쭉 펴니까 좋다냥~'] },
+  [ANIM.SIT_YAWN]: { odds: 0.08, say: 0.5, lines: ['하아아암~', '졸리다냥…', '어젯밤에 늦게 잤다냥', '하암… 실례했다냥'] },
+  [ANIM.SIT_DOZE]: { odds: 0.06, say: 0.8, lines: ['Zzz…', '꾸벅… 꾸벅…', '음냐… 생선…'], wake: { at: 5.1, lines: ['앗! 안 잤다냥!', '흡! 깨어 있었다냥…', '어, 어서 오세요냥!', '누가 봤냥…?'] } },
+};
+const onceStep = () => { let r = Math.random(); for (const [a, o] of Object.entries(SEAT_ONCE)) if ((r -= o.odds) < 0) return [+a]; return null; };
+const seatSteps = (home) => [[ANIM.SIT_DOWN, SIT_DOWN_HOLD, SIT_DOWN_HOLD], ...Array.from({ length: 12 }, (_, i) => (i && onceStep()) || [pick(POST_WORK[home] ?? [ANIM.SIT]), 4, 9])];
 // 걸터앉은 채 하는 동작 (의자 높이만큼 몸을 올리고 · 의자에 앉은 것으로 센다)
-const SEATED = new Set([ANIM.SIT, ANIM.SIT_DOWN, ANIM.SIT_COUNT, ANIM.SIT_STAMP, ANIM.SIT_WRITE]);
+const SEATED = new Set([ANIM.SIT, ANIM.SIT_DOWN, ANIM.SIT_COUNT, ANIM.SIT_STAMP, ANIM.SIT_WRITE, ANIM.SIT_STRETCH, ANIM.SIT_YAWN, ANIM.SIT_DOZE]);
 // 같은 동작이 이어지면 처음부터 다시 틀지 않고 그대로 이어 간다 (앉기·건물 일: 다시 틀면 한 번 일어섰다 앉거나 박자가 끊긴다)
 const KEEP = new Set([...SEATED, ...Object.entries(ANIM).filter(([k]) => k.startsWith('WORK_')).map(([, v]) => v)]);
 KEEP.delete(ANIM.SIT_DOWN);
+for (const a of Object.keys(SEAT_ONCE)) KEEP.delete(+a); // 한 번 하는 기지개·하품·졸기는 이어지면 다시 한다
 const span = ([lo, hi]) => lo + Math.random() * (hi - lo);
 // 건물 터 바깥 (문 쪽 가장자리에서 d m): 미용실·옷가게 바깥 문 앞, 낮잠 자러 들어가는 곳
 function outside(id, d) {
@@ -1242,7 +1252,7 @@ export function createCatNpcs(parent, env = {}) {
     cat.mode = 'work';
     cat.walkT = 0;
     cat.chasing = false;
-    cat.job = { kind, steps: kind === 'hunt' ? HUNT[cat.def.weapon].steps : kind === 'post' ? (seated(cat) ? seatSteps(cat.home) : postSteps(cat.home)) : job.steps, i: 0, hold: 0, t: 0, hit: false };
+    cat.job = { kind, steps: kind === 'hunt' ? HUNT[cat.def.weapon].steps : kind === 'post' ? (seated(cat) ? seatSteps(cat.home) : postSteps(cat.home)) : kind === 'putter' ? putterSteps(cat.home) : job.steps, i: 0, hold: 0, t: 0, hit: false };
     if (kind === 'hunt') cat.hunts++;
     if (kind === 'post' && !(cat.shift > 0)) cat.shift = span(POST.shift); // 서성이다 돌아왔으면 남은 일 시간 그대로
     const lines = kind === 'hunt' ? HUNT_SAY[cat.def.weapon] : job.say;
@@ -1578,6 +1588,14 @@ export function createCatNpcs(parent, env = {}) {
   // 의자에 앉아 일하는 고양이 (SEAT_LIFE): 고개 돌릴 각을 돌려준다
   function seatLife(cat, dt) {
     const { char } = cat;
+    const once = SEAT_ONCE[char.anim];
+    if (once) { // 기지개·하품·졸기 동안은 고개를 앞으로 (동작이 고개를 움직인다) · 할 때 가끔 한마디 · 졸다 깨면 한마디
+      if (cat.onceSeq !== cat.seq) { cat.onceSeq = cat.seq; cat.onceT = 0; if (!cat.seatTalk && Math.random() < once.say * cat.mood.talky) say(cat, pick(once.lines), 2.5); }
+      const was = cat.onceT;
+      cat.onceT += dt;
+      if (once.wake && was < once.wake.at && cat.onceT >= once.wake.at) say(cat, pick(once.wake.lines), 2.2);
+      return 0;
+    }
     const turn = (x, z) => THREE.MathUtils.clamp(wrap(faceTo(x - char.x, z - char.z) - char.root.rotation.y), -SEAT_LIFE.turn, SEAT_LIFE.turn);
     const st = cat.seatTalk;
     if (st) { // 옆자리와 이야기하는 중: 서로 쳐다보고, 먼저 말 건 고양이(a)가 차례를 센다 (둘이 번갈아)

@@ -107,6 +107,8 @@ export const ANIM = {
   CROSS_SHOT: 124, CROSS_SHOT2: 125, CROSS_RELOAD: 126, STREAM_SHOT: 127, // 석궁수: 어깨에 대고 한 발 (SHOT·SHOT2 번갈아: 이어 쏴도 새로 쏜 줄 알게) · 크랭크 장전 · 2차 액티브 '볼트 난사'
   SET_TRAP: 154, // 사냥꾼 2차 액티브 '덫 설치': 허리 키트에서 덫을 꺼내 쪼그려 앉아 발 앞에 놓는다
   CHARGE: 121, CHARGE_SHOT: 122, CHARGE_SHOT2: 123, // 궁사 2차 액티브 '차지샷': 누르고 있는 동안 장궁에 기를 모으고(단계가 오름), 떼면 1단계·2단계로 쏜다
+  // 건물에서 일하기 (고양이 NPC · client/src/villager/work-actions.js): 다른 동작 번호와 겹치지 않게 200부터 (사냥꾼 등 새 동작이 157부터 늘어도 안 겹치게)
+  WORK_HAMMER: 200, WORK_SAW: 201, WORK_PLANE: 202, WORK_BELLOWS: 203, WORK_GRIND: 204, WORK_PESTLE: 205, WORK_SHAKE: 206, WORK_ARRANGE: 207, WORK_PIN: 208, WORK_READ: 209, WORK_INSPECT: 210, WORK_DUST: 211, WORK_WEIGH: 212, WORK_WRITE: 213, WORK_FEED: 214, WORK_ROPE: 215, WORK_LOOKOUT: 216, WORK_SNIP: 217, WORK_COMB: 218, WORK_FOLD: 219, WORK_MEASURE: 220, SIT_COUNT: 221, SIT_STAMP: 222, SIT_WRITE: 223, SIT_STRETCH: 224, SIT_YAWN: 225, SIT_DOZE: 226,
   BOW_SHOT2: 78, // 활쏘기 대결 연사: BOW_SHOT 과 번갈아 (같은 동작이 이어지면 새로 쏜 줄 모르므로, 내 화면·친구 화면 모두 한 발마다 화살이 나가게)
 };
 export const ANIM_MAX = Math.max(...Object.values(ANIM));

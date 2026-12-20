@@ -7,6 +7,7 @@ import { pointHit, forearmHit } from './collision.js';
 import { makeFireball } from '../fireball-mesh.js';
 import { frostBook, BOOK_TILT, frostCharge } from './frostbook.js';
 import { stormBand, placeBand } from './stormband.js';
+import { WORK_GEAR } from './work-props.js'; // 고양이 NPC 가 건물에서 일할 때 쥐는 작은 소품
 const FIRE_UP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2); // 지팡이 끝 불덩이: +Z(날아가는 쪽)를 아래로 → 꼬리가 위로
 
 const PI = Math.PI;
@@ -1050,6 +1051,7 @@ export const EQUIPMENT = {
   flameStaff: { label: '나무 스태프', right: flameStaff, carry: [-1.1, 0], as: 'staff' }, // 화염술사(2차 전직): 지팡이 동작을 그대로 (as) · 길어서 세워 든다
   // guard: 두 손으로 쥔 채 들고 다니는 자세 (서기·걷기·달리기에서도 두 손으로 쥐고 칼끝을 앞 아래로)
   greatSword: { label: '나무 대검', right: greatSword, carry: [0, 0], twoHand: GREAT_GRIP, guard: GREAT_GUARD, pose: GREAT_POSE, stance: GREAT_STANCE, shoulderIn: 0 }, // shoulderIn 0: 몸통을 튼 채 앞으로 뻗은 왼팔의 어깨 관절을 안쪽으로 당기면 몸통에 묻힌다
+  ...WORK_GEAR, // 건물 일 소품 (work: 쇼룸 장비 버튼에서 뺀다)
 };
 // 방패 팔을 옆으로 치우는(guardAtk) 목검 공격: 기본 공격 1~3타 · 점프 공격 · 더블 점프 공격 · 대시 공격
 const GUARD_ATK = new Set(['swordSlash1', 'swordSlash2', 'swordSlash3', 'swordSlash4', 'swordAir', 'swordSlam', 'swordDash']);
