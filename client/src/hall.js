@@ -19,7 +19,7 @@ const SAGE = 0x8fa58e, NAVY = 0x4d5d73, BEIGE = 0xe3d5bd;
 function hallGeometry() {
   const { x: ox, z: oz, w: W, d: D } = HALL_ROOM;
   const L = ox - W / 2, R = ox + W / 2, B = oz - D / 2, F = oz + D / 2;
-  const parts = [box(40, 0.1, 30, ox, -0.12, oz, 0x2e2a26)]; // 방 밖은 어두운 바닥
+  const parts = [box(400, 0.1, 400, ox, -0.12, oz, 0x2e2a26)]; // 방 밖은 어두운 바닥 (멀리까지 깔아 안개 속으로 사라지게: 끝이 보이면 하늘과 경계가 생긴다)
   // 바닥: 밝은 나무 판자 (세로로 깐다)
   for (let i = 0; i < W / 0.4; i++) parts.push(box(0.38, 0.1, D, L + 0.2 + i * 0.4, 0.05, oz, i % 2 ? 0xe2c193 : 0xd8b585));
   // 문에서 창구까지 긴 깔개 (테두리 + 가운데 줄)

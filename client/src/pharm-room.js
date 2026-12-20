@@ -46,7 +46,7 @@ function pharmGeometry() {
   const L = ox - W / 2, R = ox + W / 2, B = oz - D / 2, F = oz + D / 2;
   const { x: cx, z: cz, w: cw, d: cd } = PHARM_COUNTER;
   const front = cz + cd / 2;
-  const parts = [box(40, 0.1, 30, ox, -0.12, oz, 0x2e2a26)]; // 방 밖은 어두운 바닥
+  const parts = [box(400, 0.1, 400, ox, -0.12, oz, 0x2e2a26)]; // 방 밖은 어두운 바닥 (멀리까지 깔아 안개 속으로 사라지게: 끝이 보이면 하늘과 경계가 생긴다)
   // 바닥: 흰·연민트 큰 타일 (틈으로 회색 줄눈) · 문에서 계산대까지 초록 안내선과 화살표
   parts.push(box(W, 0.08, D, ox, 0.04, oz, 0xc4cccb));
   for (let i = 0; i < W / 0.5; i++) for (let k = 0; k < D / 0.5; k++) parts.push(box(0.48, 0.03, 0.48, L + 0.25 + i * 0.5, 0.095, B + 0.25 + k * 0.5, (i + k) % 2 ? 0xf6f9f8 : 0xe6f2ee));

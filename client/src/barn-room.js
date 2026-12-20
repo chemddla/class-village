@@ -24,7 +24,7 @@ const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647); // 늘 �
 function shell(parts, R, rug) {
   const { x: ox, z: oz, w: W, d: D } = R;
   const L = ox - W / 2, Rx = ox + W / 2, B = oz - D / 2, F = oz + D / 2;
-  parts.push(box(40, 0.1, 30, ox, -0.12, oz, 0x2e2a26)); // 방 밖은 어두운 바닥
+  parts.push(box(400, 0.1, 400, ox, -0.12, oz, 0x2e2a26)); // 방 밖은 어두운 바닥 (멀리까지 깔아 안개 속으로 사라지게)
   for (let i = 0; i < W / 0.4; i++) parts.push(box(0.38, 0.08, D, L + 0.2 + i * 0.4, 0.04, oz, i % 2 ? PLANK : 0xcf9c60)); // 판자 바닥 (세로 줄)
   const logs = (len, x, z, sideways, h) => {
     for (let y = 0.14; y < h; y += 0.27) {

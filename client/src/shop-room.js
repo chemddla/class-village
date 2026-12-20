@@ -35,7 +35,7 @@ function crateBox(parts, x, y, z) {
 function shopGeometry() {
   const { x: ox, z: oz, w: W, d: D } = SHOP_ROOM;
   const L = ox - W / 2, R = ox + W / 2, B = oz - D / 2, F = oz + D / 2;
-  const parts = [box(40, 0.1, 30, ox, -0.12, oz, 0x2e2a26)]; // 방 밖은 어두운 바닥
+  const parts = [box(400, 0.1, 400, ox, -0.12, oz, 0x2e2a26)]; // 방 밖은 어두운 바닥 (멀리까지 깔아 안개 속으로 사라지게: 끝이 보이면 하늘과 경계가 생긴다)
   // 바닥: 꿀빛 나무 판자 (가로로 깐다) · 문 앞 엮은 깔개
   for (let k = 0; k < D / 0.4; k++) parts.push(box(W, 0.1, 0.38, ox, 0.05, B + 0.2 + k * 0.4, k % 2 ? 0xcf9f68 : 0xc59360));
   parts.push(box(1.6, 0.03, 1.0, ox, 0.11, F - 0.6, TERRA), box(1.4, 0.035, 0.8, ox, 0.115, F - 0.6, 0xe0a07a));

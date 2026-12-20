@@ -29,7 +29,7 @@ const edges = (R) => ({ L: R.x - R.w / 2, Rt: R.x + R.w / 2, B: R.z - R.d / 2, F
 // 방 껍데기: 바닥 (두 색 체크) · 뒤·왼쪽·오른쪽 벽 (아래 징두리 · 위 벽 · 몰딩) · 앞 벽은 낮게 (gap: 앞 벽 가운데 틈 너비)
 function shell(parts, R, { floorA, floorB, tile = 0.6, low, high, trim, h = 2.6, gap = 0 }) {
   const { L, Rt, B, F } = edges(R);
-  parts.push(box(R.w + 14, 0.1, R.d + 14, R.x, -0.12, R.z, 0x23211f)); // 방 밖은 어두운 바닥
+  parts.push(box(400, 0.1, 400, R.x, -0.12, R.z, 0x23211f)); // 방 밖은 어두운 바닥 (멀리까지 깔아 안개 속으로 사라지게)
   parts.push(box(R.w, 0.08, R.d, R.x, 0.04, R.z, floorB));
   for (let i = 0; i < R.w / tile - 0.01; i++) for (let k = 0; k < R.d / tile - 0.01; k++) parts.push(box(tile - 0.03, 0.03, tile - 0.03, L + tile / 2 + i * tile, 0.095, B + tile / 2 + k * tile, (i + k) % 2 ? floorA : floorB));
   const wall = (len, x, z, side, hh) => {

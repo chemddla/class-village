@@ -48,7 +48,7 @@ function forgeGeometry() {
   const L = ox - W / 2, R = ox + W / 2, B = oz - D / 2, F = oz + D / 2;
   const { x: cx, z: cz, w: cw, d: cd } = FORGE_COUNTER;
   const front = cz + cd / 2, wz = B + 0.1;
-  const parts = [box(40, 0.1, 30, ox, -0.12, oz, 0x221e1c)]; // 방 밖은 어두운 바닥
+  const parts = [box(400, 0.1, 400, ox, -0.12, oz, 0x221e1c)]; // 방 밖은 어두운 바닥 (멀리까지 깔아 안개 속으로 사라지게: 끝이 보이면 하늘과 경계가 생긴다)
   // 바닥: 어두운 판석 (줄마다 반 칸 어긋남) · 줄눈
   parts.push(box(W, 0.08, D, ox, 0.04, oz, 0x2e2b29));
   for (let k = 0; k < D / 0.6; k++) for (let i = -1; i < W / 0.6 + 1; i++) {

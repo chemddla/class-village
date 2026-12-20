@@ -3717,6 +3717,7 @@ function setHome(lot, name, home) {
   if (lot === inRoom) roomView.show(lot, home, inFloor);
   if (lot === myLot) { renderTut(); renderQuests(); renderInv(); } // 튜토리얼: 텐트 키트를 받았다 · 텐트를 쳤다 · 가방의 키트
   if (shopOpen === 'home' || shopOpen === 'deco' || shopOpen === 'hall') renderShop();
+  setCurveStrength(lot ? 0 : CURVE_STRENGTH); // 건물 안: 둥근 지평선 끔 (방 밖 바닥이 멀리서 아래로 꺾여 지평선과 하늘이 드러나던 것)
 }
 const shopPanel = $id('shop-panel'); // 상점 창과 작업대 창이 같은 자리를 쓴다
 const moneyEl = $id('money');
@@ -8700,7 +8701,8 @@ function frame() {
   local.crouchK = (local.crouchK ?? 0) + ((local.crouch ? 1 : 0) - (local.crouchK ?? 0)) * Math.min(1, realDt * 12); // 앉고 일어설 때 눈높이가 부드럽게
   fpsBow.update(realDt, { on: fps, moving: fps && input.read().mag > 0, ready: local.arrows > 0 && !local.reloadAt, draw: fpsDraw() });
   // 멀리 볼수록 안개를 옅게 (멀리 빼도 내 주변이 뿌옇게 되지 않게)
-  scene.fog.density = FOG_DENSITY / Math.max(1, cam.zoom * camScale) * (onArena || onRaid ? 0.35 : 1) * weather.fogMul; // 대결장·레이드: 맵이 넓어 멀리까지 보이게 · 비·눈 오는 날은 짙게
+  scene.fog.density = FOG_DENSITY / Math.max(1, cam.zoom * camScale) * (onArena || onRaid ? 0.35 : 1) * weather.fogMul;
+  if (inRoom) scene.fog.density = Math.max(scene.fog.density, 0.0135); // 건물 안: 카메라를 멀리 빼도 먼 바닥 끝(그리는 거리 150m)은 안개에 다 묻히게 (배경과 경계가 안 보이게) // 대결장·레이드: 맵이 넓어 멀리까지 보이게 · 비·눈 오는 날은 짙게
   setCurveCenter(camTarget.x, camTarget.z, cam.yaw);
   // 둥근 지평선의 중심을 정한 뒤에 캐릭터를 내린다 (한 프레임 늦으면 걸을 때 발이 땅과 어긋남)
   // 그물이 턱 막히면 내 캐릭터만 잠깐 그 자세로 멈췄다가 휘두르기를 그만둔다 (세상과 카메라는 그대로 흘러 렉처럼 보이지 않는다)
@@ -8832,7 +8834,7 @@ function frame() {
   const progs0 = renderer.info.programs?.length ?? 0;
   const tex0 = renderer.info.memory.textures;
   const geo0 = renderer.info.memory.geometries;
-  clouds.update(now / 1000, camera);
+  clouds.update(now / 1000, camera, !inRoom); // 건물 안에는 하늘이 없다
   buildSites.setLights(weather.tod, weather.dark, realDt); // 밤에 건물 창 불 (영업시간이 끝나면 꺼짐)
   homes.setLights(weather.tod, weather.dark, realDt); // 집 창 불 (늦은 밤엔 꺼짐)
   weather.update(realDt, now / 1000, (room?.state.tod ?? 3500) / 10000, (onRace ? 'clear' : room?.state.wx) || 'clear', me, camera, inRoom !== 0, room?.state.day ?? 0); // 경주장은 날씨 없이 늘 맑음

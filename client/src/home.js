@@ -1177,7 +1177,7 @@ export function roomGeometry(lot, h) {
   const wallId = h.parts.find(([id]) => houseItem(id)?.def.kind === 'wall')?.[0] ?? 'wall_oak';
   const ww = woodOf(wallId);
   const rand = rng(`room${lot}`);
-  const parts = [box(40, 0.1, 30, ox, well ? -2.6 : -0.12, oz, 0x2e2a26)]; // 방 밖은 어두운 바닥 (계단 구멍이 있으면 그 밑으로 깊게)
+  const parts = [box(400, 0.1, 400, ox, well ? -2.6 : -0.12, oz, 0x2e2a26)]; // 방 밖은 어두운 바닥 (멀리까지 깔아 안개 속으로 사라지게 · 계단 구멍이 있으면 그 밑으로 깊게)
   const tent = !h.lv; // 텐트 안: 맨 흙바닥 · 천 벽 (벽지·바닥은 못 바른다)
   const skin = tent ? {} : skinOf(h, h.floor ?? 0);
   if (tent) { // 흙바닥: 밝고 어두운 흙 얼룩 · 자갈 · 벽 밑 풀 몇 포기

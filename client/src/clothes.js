@@ -20,7 +20,7 @@ const WALL_H = 2.3;
 
 function roomGeometry() {
   const { x: ox, z: oz, w: W, d: D } = CLOTHES_ROOM;
-  const parts = [box(44, 0.1, 30, ox, -0.12, oz, 0x2e2a26)]; // 방 밖은 어두운 바닥
+  const parts = [box(400, 0.1, 400, ox, -0.12, oz, 0x2e2a26)]; // 방 밖은 어두운 바닥 (멀리까지 깔아 안개 속으로 사라지게)
   // 바닥: 결 따라 번갈아 칠한 나무 마루
   for (let k = 0; k < D / 0.5; k++) parts.push(box(W, 0.1, 0.48, ox, 0.05, oz - D / 2 + 0.25 + k * 0.5, k % 2 ? 0xd9b48a : 0xe6c49c));
   // 벽: 크림 노랑 + 아래 하늘색 띠 · 앞 벽은 낮게 (가운데 1.2m 문)
