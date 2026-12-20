@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import { WORLD, PLOTS, plotSign, inLot, PORTALS, VILLAGE_MOBS, onRoad, isBlocked, SPAWN, PLAZA, inPlaza, planRoadLv, townLotAt } from './world.js';
 import { PLAY_PORTAL } from './race.js';
 import { PLAN_ROADS, roadDist } from './town-plan.js';
+import { LAMP_GAP } from './decor.js';
 import { MATS } from './ages.js';
 import { hallBlocked } from './house.js';
-import { DECOR, DECOR_BY_ID, DECOR_SPOTS, DECOR_CATS, DECOR_BENCH, cleanDecor, freeSpot, paveJoin, cannotDecor, decorSolid, decorSeats, seatNear, spotPoint, SPOT_BY_ID, seesawTilt, seesawRise, swingAngle, swingOffset } from './decor.js';
+import { DECOR, DECOR_BY_ID, DECOR_SPOTS, DECOR_CATS, DECOR_BENCH, cleanDecor, freeSpot, paveJoin, paveCovers, cannotDecor, decorSolid, decorSeats, seatNear, spotPoint, SPOT_BY_ID, seesawTilt, seesawRise, swingAngle, swingOffset } from './decor.js';
 
 // 종류: 분류·재료 이름이 맞고, 분류마다 자리가 있다
 for (const k of DECOR) {
@@ -51,6 +52,25 @@ for (const [x0, x1, z0, z1] of rects) {
 }
 rects.forEach((a, i) => rects.forEach((b, j) => assert.ok(i >= j || a[1] <= b[0] || b[1] <= a[0] || a[3] <= b[2] || b[3] <= a[2], `바닥 토막 겹침 ${a} ${b}`)));
 assert.equal(freeSpot({}, 'pave_brick').id, 'fP', '바닥은 광장부터');
+// 가로등(횃불 포함)끼리 너무 붙지 않게: 도시계획 가로등은 LAMP_GAP 넘게 (예전 광장·큰길 가로등끼리는 그대로)
+{
+  const lamps = DECOR_SPOTS.filter((x) => x.cat === 'lamp'), bad = [];
+  for (const a of lamps) for (const b of lamps) if (a.id < b.id && (a.lv || b.lv) && Math.hypot(a.x - b.x, a.z - b.z) < LAMP_GAP) bad.push(`${a.id}-${b.id}`);
+  assert.deepEqual(bad, [], '가로등이 너무 가까움');
+}
+// 도시계획 바닥 이음새: 먼저 깔린 이웃만 비우고, 안 깔렸으면 끊기지 않게 그대로 깐다
+assert.equal(paveJoin('fdiag1', {}), '', '이웃이 안 깔렸으면 길은 그대로 이어 깐다');
+assert.equal(paveJoin('fdiag1', { fqsq32: ['pave_pebble', ''] }), 'fqsq32', '깔린 둥근 광장 안은 광장 몫');
+assert.equal(paveJoin('fqsq32', { fdiag1: ['pave_stone', ''] }), 'fdiag1', '둥근 광장은 깔린 길 어귀 테두리를 연다');
+assert.equal(paveJoin('fN2', { fqstar: ['pave_pebble', ''] }), '|fqstar', '예전 길도 깔린 둥근 광장 안은 비운다');
+for (const sp of DECOR_SPOTS.filter((x) => x.area?.path)) { // 길 끝이 다른 바닥에 못 미쳐 뜨지 않게 (막다른 길 끝은 빼고)
+  const P = sp.area.path;
+  for (const [[ex, ez], [fx, fz]] of [[P[0], P[1]], [P.at(-1), P.at(-2)]]) {
+    const L = Math.hypot(ex - fx, ez - fz), nx = -(ez - fz) / L * sp.area.w * 0.45, nz = (ex - fx) / L * sp.area.w * 0.45; // 끝 가운데와 양 모서리 (ㄱ자로 맞닿는 모서리도)
+    const touch = [[ex, ez], [ex + nx, ez + nz], [ex - nx, ez - nz]].some(([x, z]) => DECOR_SPOTS.some((o) => o !== sp && o.cat === 'pave' && paveCovers(o, x, z, 0.05)));
+    assert.ok(touch || !DECOR_SPOTS.some((o) => o !== sp && o.cat === 'pave' && paveCovers(o, ex, ez, 2.5)), `${sp.id} 끝 (${ex.toFixed(1)}, ${ez.toFixed(1)}) 이 옆 바닥에 못 미침`);
+  }
+}
 // 도시계획 자리: 그 길·광장이 열린 마을회관 레벨부터
 {
   const full = Object.fromEntries(DECOR_SPOTS.filter((x) => !x.lv).map((x) => [x.id, [DECOR.find((k) => k.cat === x.cat).id, '']]));

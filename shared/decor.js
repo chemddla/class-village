@@ -85,6 +85,7 @@ const HOUSING_PAVE = [
 const C = [PLAZA.x, PLAZA.z]; // 광장 가운데 (2026-12-20 넓힘: (0, 5) 반지름 13m · 광장 자리는 예전 자리를 가운데에서 13/8 배로 벌림)
 const face = (x, z, t = C) => Math.atan2(t[0] - x, t[1] - z);
 const spot = (id, cat, x, z, rot = face(x, z), area = '') => ({ id, cat, x, z, rot, area });
+export const LAMP_GAP = 8; // 가로등(횃불 포함)끼리 가장 가까운 거리 (m): 네거리·나란한 길에서 몰리지 않게
 export const DECOR_SPOTS = [
   // ── 광장 ──
   spot('pS1', 'seat', 5.8, 1.6), spot('pS2', 'seat', -5.8, 1.6), spot('pS3', 'seat', 4.1, 11.2), spot('pS4', 'seat', -4.1, 11.2),
@@ -121,13 +122,38 @@ export const DECOR_SPOTS = [
   spot('fN2', 'pave', 0, -76, 0, { rects: [[-1.5, 1.5, -112, -40]] }),
   // 주택 마을 길 (2026-12-19, 도로 정비): 큰길 다음에 동쪽 → 서쪽, 북쪽 → 남쪽 차례. 길 하나(+ 그 길에서 남쪽으로 다음 길까지의 골목 토막)가 자리 하나
   ...HOUSING_PAVE,
-  // 도시계획 길·광장 (2026-12-20, shared/town-plan.js): 마을회관 레벨(lv)이 되어 그 길·광장이 열려야 꾸밈이 들어간다. 맨 뒤에 붙여 예전 자리 차례는 그대로
-  ...planSpots(),
 ];
+// 도시계획 길·광장 (2026-12-20, shared/town-plan.js): 마을회관 레벨(lv)이 되어 그 길·광장이 열려야 꾸밈이 들어간다. 맨 뒤에 붙여 예전 자리 차례는 그대로
+DECOR_SPOTS.push(...planSpots(DECOR_SPOTS));
 // 도시계획 꾸밈 자리: 둥근 광장마다 가운데 꾸밈(광장 성격) + 의자 둘 + 바닥 · 길마다 가로등(약 14m 간격, 양쪽 번갈아) + 바닥 한 토막
 // 자리는 나무·바위·건물 터·새 터·표지판·포탈·몬스터 길·다른 길을 피해 고른다 (점검: node shared/decor.check.js)
-function planSpots() {
+// 꺾은선 pts 를 거의 같은 길이 토막들로 자른다 (자른 곳은 두 토막이 같은 점을 나눠 가짐)
+function roadPieces(pts, piece) {
+  const seg = pts.slice(1).map((q, i) => Math.hypot(q[0] - pts[i][0], q[1] - pts[i][1]));
+  const total = seg.reduce((a, b) => a + b, 0), n = Math.max(1, Math.round(total / piece)), len = total / n;
   const out = [];
+  let cur = [pts[0]], left = len;
+  for (let i = 0; i < seg.length; i++) {
+    let [ax, az] = pts[i], d = seg[i];
+    const [bx, bz] = pts[i + 1];
+    while (d > left + 1e-6 && out.length < n - 1) {
+      const t = left / d, c = [ax + (bx - ax) * t, az + (bz - az) * t];
+      cur.push(c);
+      out.push(cur);
+      cur = [c];
+      [ax, az] = c;
+      d -= left;
+      left = len;
+    }
+    cur.push(pts[i + 1]);
+    left -= d;
+  }
+  out.push(cur);
+  return out;
+}
+function planSpots(old) {
+  const out = [];
+  const lampNear = (x, z) => [...old, ...out].some((o) => o.cat === 'lamp' && Math.hypot(x - o.x, z - o.z) < LAMP_GAP);
   const near = (x, z, d) => out.some((o) => o.cat !== 'pave' && Math.hypot(x - o.x, z - o.z) < d);
   const free = (x, z, r) => !onRoad(x, z, r + 0.3) && !inPlaza(x, z, r + 0.3) && !townLotAt(x, z, r + 0.3) && !inLot(x, z, r + 0.3)
     && !PLOTS.some((p) => [p, p.hut].some((q) => q && Math.abs(x - q.x) < q.w / 2 + r + 0.3 && Math.abs(z - q.z) < q.d / 2 + r + 0.3))
@@ -159,16 +185,30 @@ function planSpots() {
       for (const [sd, along] of [[side, 0], [-side, 0], [side, 3], [-side, 3], [side, -3], [-side, -3]]) {
         const j = Math.max(0, Math.min(path.length - 1, i + along)), [px, pz] = path[j];
         const x = Math.round((px + nx * sd * (r.w / 2 + 0.9)) * 10) / 10, z = Math.round((pz + nz * sd * (r.w / 2 + 0.9)) * 10) / 10;
-        if (planRoadLv(x, z, 0.4) || near(x, z, 1.2) || !free(x, z, 0.3)) continue;
+        if (planRoadLv(x, z, 0.4) || near(x, z, 1.2) || lampNear(x, z) || !free(x, z, 0.3)) continue;
         out.push({ id: `l${r.id}${++n}`, cat: 'lamp', x, z, rot: Math.atan2(px - x, pz - z), area: '', lv: r.lv });
         side = -sd;
         break;
       }
     }
     // 바닥: 길 가운데 선(path)과 너비 w (곧은 길·대각선·고리길 모두. client/src/decor.js 가 길 방향대로 칸을 놓는다)
-    const pts = roadPath(r, r.ring ? 2 : 1000);
-    const mid = pts[Math.floor(pts.length / 2)];
-    out.push({ id: `f${r.id}`, cat: 'pave', x: mid[0], z: mid[1], rot: 0, area: { path: pts, w: r.w }, lv: r.lv });
+    // 긴 길은 약 30m (같은 길이) 토막으로 나눠 하나 만들 때마다 한 토막씩 (길 앞에서부터 이어서): f<길 id> · f<길 id>-2 · -3 …
+    // 끝이 다른 바닥(광장·길)에 조금 못 미치면 (별 광장 갈래길은 가장자리에서 0.5m) 그 안까지 늘여 맞닿게: 겹친 곳은 이음새(paveJoin)가 나눈다
+    const full = roadPath(r, r.ring ? 2 : 1000), others = [...old, ...out].filter((o) => o.cat === 'pave');
+    const touches = (x, z) => others.some((o) => paveCovers(o, x, z)) || PLAN_ROADS.some((q) => q !== r && roadDist(q, x, z) < q.w / 2);
+    for (const [e, f] of [[0, 1], [full.length - 1, full.length - 2]]) {
+      const [ex, ez] = full[e], L = Math.hypot(ex - full[f][0], ez - full[f][1]), ux = (ex - full[f][0]) / L, uz = (ez - full[f][1]) / L;
+      if (touches(ex, ez)) continue;
+      const add = [0.5, 1, 1.5, 2].find((m) => touches(ex + ux * m, ez + uz * m));
+      if (add) full[e] = [ex + ux * (add + 0.6), ez + uz * (add + 0.6)];
+    }
+    const pieces = roadPieces(full, 30);
+    pieces.forEach((pts, i) => {
+      const mid = pts[Math.floor(pts.length / 2)];
+      // before·after: 이웃 토막 쪽 한 점 (토막 끝이 꺾이는 점이면 client 가 양쪽을 각의 반까지 맞댄다)
+      const area = { path: pts, w: r.w, before: pieces[i - 1]?.at(-2), after: pieces[i + 1]?.[1] };
+      out.push({ id: i ? `f${r.id}-${i + 1}` : `f${r.id}`, cat: 'pave', x: mid[0], z: mid[1], rot: 0, area, lv: r.lv, road: r.id });
+    });
   }
   return out;
 }
@@ -177,12 +217,58 @@ export const SPOT_BY_ID = Object.fromEntries(DECOR_SPOTS.map((s) => [s.id, s]));
 // 광장 자리 → 깔린 어귀 길 자리 id 들 ('fS1,fW1') · 길 자리 → 광장이 깔렸으면 '1' · 그 밖은 ''
 const touchesPlaza = (road, plaza) => (road.area.rects ?? []).some(([x0, x1, z0, z1]) =>
   Math.hypot(Math.max(x0, Math.min(x1, plaza.x)) - plaza.x, Math.max(z0, Math.min(z1, plaza.z)) - plaza.z) < plaza.area.r - 0.5);
+// 바닥 넓이 안인지 (m: 넓힘). 둥근 광장 r · 네모 길 rects · 도시계획 길 path(가운데 선)+w
+function segDist(x, z, [ax, az], [bx, bz]) {
+  const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(x - ax - dx * t, z - az - dz * t);
+}
+export function paveCovers(sp, x, z, m = 0) {
+  const a = sp.area;
+  if (a.r) return Math.hypot(x - sp.x, z - sp.z) < a.r + m;
+  if (a.rects) return a.rects.some(([x0, x1, z0, z1]) => x > x0 - m && x < x1 + m && z > z0 - m && z < z1 + m);
+  for (let i = 1; i < a.path.length; i++) if (segDist(x, z, a.path[i - 1], a.path[i]) < a.w / 2 + m) return true;
+  return false;
+}
+// 겹치는 바닥 이웃 (한 번만 셈): 가장자리를 0.5m 마다 짚어 서로의 넓이 안에 드는지. 같은 길의 토막끼리는 끝이 맞닿을 뿐이라 뺀다
+const edgePts = (sp) => {
+  const a = sp.area, out = [];
+  if (a.r) for (let i = 0; i < 96; i++) out.push([sp.x + Math.cos(i / 15.28) * (a.r - 0.1), sp.z + Math.sin(i / 15.28) * (a.r - 0.1)]);
+  for (const [x0, x1, z0, z1] of a.rects ?? []) for (let t = 0; t <= 1; t += 0.5 / Math.max(x1 - x0, z1 - z0, 1)) out.push([x0 + 0.05, z0 + (z1 - z0) * t], [x1 - 0.05, z0 + (z1 - z0) * t], [x0 + (x1 - x0) * t, z0 + 0.05], [x0 + (x1 - x0) * t, z1 - 0.05]);
+  if (a.path) for (let i = 1; i < a.path.length; i++) {
+    const [ax, az] = a.path[i - 1], [bx, bz] = a.path[i], L = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / L, nz = (bx - ax) / L;
+    for (let t = 0; t <= L; t += 0.5) for (const o of [-a.w / 2 + 0.05, 0, a.w / 2 - 0.05]) out.push([ax + ((bx - ax) * t) / L + nx * o, az + ((bz - az) * t) / L + nz * o]);
+  }
+  return out;
+};
+const PAVES = DECOR_SPOTS.filter((o) => o.cat === 'pave');
+const PAVE_NEAR = (() => {
+  const box = (sp) => { const p = edgePts(sp), xs = p.map((q) => q[0]), zs = p.map((q) => q[1]); return { p, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; };
+  const B = new Map(PAVES.map((o) => [o.id, box(o)])), near = Object.fromEntries(PAVES.map((o) => [o.id, []]));
+  for (let i = 0; i < PAVES.length; i++) for (let j = i + 1; j < PAVES.length; j++) {
+    const a = PAVES[i], b = PAVES[j], A = B.get(a.id), C = B.get(b.id);
+    if (!(a.lv || b.lv) || (a.road && a.road === b.road)) continue; // 예전 바닥끼리는 예전 이음(광장 어귀)대로
+    if (A.x0 > C.x1 + 1 || C.x0 > A.x1 + 1 || A.z0 > C.z1 + 1 || C.z0 > A.z1 + 1) continue;
+    if (A.p.some(([x, z]) => paveCovers(b, x, z)) || C.p.some(([x, z]) => paveCovers(a, x, z))) { near[a.id].push(b.id); near[b.id].push(a.id); }
+  }
+  return near;
+})();
+// 겹친 자리는 누구 몫인지: 큰 광장 → 둥근 광장 → 예전 길 → 도시계획 길 (넓은 길 먼저, 같으면 자리 차례)
+const paveRank = (sp) => [sp.id === 'fP' ? 0 : sp.area.r ? 1 : sp.area.rects ? 2 : 3, -(sp.area.w ?? 0), PAVES.indexOf(sp)];
+const outranks = (a, b) => { const A = paveRank(a), B = paveRank(b); return A[0] - B[0] || A[1] - B[1] || A[2] - B[2]; };
+// 이음새 (client/src/decor.js 가 바닥을 빚을 때 씀. 이웃이 깔리면 바뀌어 다시 빚는다)
+// 큰 광장 fP: 깔린 어귀 길 id 들 (예전 네모 길은 광장 안까지 들어오고, 도시계획 길은 광장 테두리만 비움)
+// 둥근 광장: 깔린 이웃 길 id 들 (테두리를 비워 길과 잇는다) · 예전 네모 길: '1'(광장과 이음) 뒤에 '|' + 깔린 둥근 광장 id 들 (그 안은 비움)
+// 도시계획 길: 먼저 차지한 깔린 이웃 id 들 (그 넓이 안은 비우고, 안 깔렸으면 끊기지 않게 그대로 깐다)
 export function paveJoin(id, decor = {}) {
   const sp = SPOT_BY_ID[id];
   if (sp?.cat !== 'pave') return '';
-  const plaza = DECOR_SPOTS.find((o) => o.cat === 'pave' && o.area.r);
-  if (sp === plaza) return DECOR_SPOTS.filter((o) => o.cat === 'pave' && o.area.rects && decor[o.id] && touchesPlaza(o, plaza)).map((o) => o.id).join(',');
-  return decor[plaza.id] && touchesPlaza(sp, plaza) ? '1' : '';
+  const plaza = SPOT_BY_ID.fP;
+  const laid = (PAVE_NEAR[id] ?? []).filter((o) => decor[o]).map((o) => SPOT_BY_ID[o]);
+  const lower = laid.filter((o) => outranks(sp, o) < 0).map((o) => o.id), higher = laid.filter((o) => outranks(sp, o) > 0).map((o) => o.id);
+  if (sp === plaza) return [...DECOR_SPOTS.filter((o) => o.cat === 'pave' && o.area.rects && decor[o.id] && touchesPlaza(o, plaza)).map((o) => o.id), ...lower].join(',');
+  if (sp.area.r) return lower.join(',');
+  if (sp.area.rects) { const base = decor[plaza.id] && touchesPlaza(sp, plaza) ? '1' : ''; return higher.length ? `${base}|${higher.join(',')}` : base; }
+  return higher.join(',');
 }
 export const spotsOf = (cat) => DECOR_SPOTS.filter((s) => s.cat === cat);
 
