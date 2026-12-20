@@ -1262,7 +1262,7 @@ export const townLotAt = (x, z, margin = 0) => TOWN_LOTS.find((p) => Math.abs(x 
 // 건물 터 (학생들이 재료를 모아 함께 짓는 자리, 위치 고정). door: 길이 있는 쪽 (표지판이 그쪽에 선다) 'n' -z · 's' +z · 'w' -x · 'e' +x
 export const PLOTS = [
   // 2026-12-20 도시계획으로 옮긴 터 (shared/town-plan.js MOVES): gen 은 숲 만들기에서 쓰는 예전 자리 [w, d, x, z] (나무·바위 자리가 예전과 같게, 새 자리에 든 것은 밀어낸다)
-  { id: 'board', name: '마을 게시판 터', x: -9.5, z: -0.5, w: 3, d: 2, door: 'e', gen: [3, 2, -4.5, 14.5] }, // 넓힌 광장 안 서쪽: 퀘스트를 보는 곳이라 광장 한가운데를 본다
+  { id: 'board', name: '마을 게시판 터', x: -5.3, z: -4.1, w: 3, d: 2, door: 's', gen: [3, 2, -4.5, 14.5] }, // 넓힌 광장 북서쪽: 다리를 건너오거나 처음 나타나면(SPAWN) 바로 보인다 · 앞이 광장 쪽(남)
   { id: 'shop', name: '상점 터', x: -17.3, z: -2.5, w: 8, d: 6, door: 's', signDx: 3.4, gen: [8, 6, -16, -2.5] }, // 공사가 늘 열려 있다 (ages.js ALWAYS_OPEN) · 앞문으로 들어가 안 계산대에서 사고판다 (shared/house.js SHOP_ROOM) · 표지판은 오른쪽 진열 창 옆
   { id: 'workshop', name: '가구 공방 터', x: -7.5, z: 23.8, w: 8, d: 6, door: 'e', gen: [8, 6, -16, 9] }, // 광장 남서쪽 남쪽 큰길 첫 자리 (집 짓기에 꼭 가는 곳) · 큰 문으로 들어간다 (shared/house.js WORKSHOP_ROOM)
   { id: 'smithy', name: '작업장 터', x: 17.3, z: -2.5, w: 8, d: 6, door: 's', signDx: -2, signOut: 0.8, gen: [8, 6, 16, -2.5] }, // 문으로 들어간다 (shared/house.js SMITHY_ROOM) · 표지판은 문 왼쪽 모루 앞 (오른쪽엔 작업대)
@@ -1306,9 +1306,9 @@ export const SHOP_COUNTER = { x: -17.3, z: 1.4, name: '상점' };
 // 가구 공방 작업대는 가구 공방 안에만 있다 (shared/house.js WORKSHOP_BENCH)
 // 마을회관 꾸미기 창구: 마을회관이 Lv1 로 서면 안 창구에서 마을 꾸밈(의자·가로등 …)을 만든다 (shared/decor.js)
 export const DECOR_BENCH = { x: -30, z: -312, name: '꾸미기 창구' }; // 마을회관 안 창구 가운데 (shared/house.js HALL_COUNTER)
-export const STORE = { x: -5.0, z: -2.6, name: '마을 창고' }; // 마을 창고 상자: 광장 북서쪽 (의자·화단·가로등 자리 사이, 남서쪽은 놀이터 포탈)
+export const STORE = { x: -9.1, z: -0.3, name: '마을 창고' }; // 마을 창고 상자: 넓힌 광장 서북서쪽 (게시판 옆, 서쪽 큰길 어귀 북쪽)
 STORE.rot = Math.atan2(PLAZA.x - STORE.x, PLAZA.z - STORE.z); // 앞(자물쇠)이 광장 가운데를 보게 돈 각 (그리기·부딪히기가 같이 쓴다)
-export const DONATE = { x: 5.0, z: -2.6, name: '학급 기부함' }; // 학급 기부함 (shared/donate.js): 마을 창고와 광장 가운데를 사이에 둔 거울 자리 (북동쪽)
+export const DONATE = { x: 5.3, z: -4.1, name: '학급 기부함' }; // 학급 기부함 (shared/donate.js): 넓힌 광장 북동쪽, 게시판과 마주 본다
 DONATE.rot = Math.atan2(PLAZA.x - DONATE.x, PLAZA.z - DONATE.z); // 앞(돈 넣는 구멍·간판)이 광장 가운데를 본다
 // 약국 약제대: 약국 안 계산대 (shared/house.js PHARM_COUNTER 와 같은 자리). 약국 Lv1 부터 회복 물약을 만든다 (shared/shop.js POTIONS)
 export const PHARM_BENCH = { x: 45, z: -311.9, name: '약제대' };
@@ -1587,7 +1587,7 @@ export const VILLAGE_MOBS = VILLAGE_MONSTERS.flatMap((s) => s.mobs.map((m, k) =>
 export const PORTAL = { reach: 0.7, arrive: 2.0, half: 0.85, pillar: 0.22 };
 const SWAMP_GATE_AT = { x: 72, z: 40 }; // 안개 늪 포탈: 들판 가운데에서 서쪽 x · 남쪽 z (m)
 export const PORTALS = [
-  { name: '들판', x: 5.4, z: 8.4, rot: Math.atan2(5.4, -5.4), to: 1 }, // 광장 남동쪽, 놀이터 포탈과 마주 본 자리 (넓힌 광장 안 · 앞은 예전 광장 가운데 쪽)
+  { name: '들판', x: 3.6, z: 14.9, rot: Math.atan2(PLAZA.x - 3.6, PLAZA.z - 14.9), to: 1, gen: [5.4, 8.4] }, // 넓힌 광장 남쪽 큰길 어귀 동쪽 (놀이터 포탈과 마주 선 문 한 쌍), 광장 가운데를 바라봄 · gen: 예전 자리 (숲 만들기)
   { name: '마을', x: FIELD.x, z: FIELD.z + 62, rot: Math.PI, to: 0 }, // 들판 남쪽 끝, 들판 안쪽(-z)을 바라봄
   // 깊은 숲 (shared/forest.js): 들판 북동쪽(오른쪽 위) 가장자리 (몬스터 자리·보스 싸움터에서 떨어진 곳, 서쪽 안개 늪 포탈과 따로), 들판 가운데를 바라봄.
   // lock: 애기곰의 숲길 매우 어려움을 깬 학생만 지나간다 (shared/dungeon.js forestOpen, 서버도 막음)

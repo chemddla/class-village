@@ -1,8 +1,9 @@
 // 마을 꾸미기 점검: node shared/decor.check.js
 // 꾸밈 자리가 나무·바위·길·건물 터·집 터·포탈·몬스터 길·강·호수와 겹치지 않는지, 규칙(만들기·빈자리·부딪힘·앉기)이 맞는지
 import assert from 'node:assert/strict';
-import { WORLD, PLOTS, plotSign, inLot, PORTALS, VILLAGE_MOBS, onRoad, isBlocked, SPAWN, PLAZA, inPlaza } from './world.js';
+import { WORLD, PLOTS, plotSign, inLot, PORTALS, VILLAGE_MOBS, onRoad, isBlocked, SPAWN, PLAZA, inPlaza, planRoadLv, townLotAt } from './world.js';
 import { PLAY_PORTAL } from './race.js';
+import { PLAN_ROADS, roadDist } from './town-plan.js';
 import { MATS } from './ages.js';
 import { hallBlocked } from './house.js';
 import { DECOR, DECOR_BY_ID, DECOR_SPOTS, DECOR_CATS, DECOR_BENCH, cleanDecor, freeSpot, paveJoin, cannotDecor, decorSolid, decorSeats, seatNear, spotPoint, SPOT_BY_ID, seesawTilt, seesawRise, swingAngle, swingOffset } from './decor.js';
@@ -24,7 +25,9 @@ for (const s of DECOR_SPOTS) {
   const r = s.cat === 'arch' ? 0.3 : reach(s);
   const why = [];
   for (const c of WORLD.colliders) if (Math.hypot(s.x - c.x, s.z - c.z) < r + c.r + 0.3) why.push(`나무·바위 (${c.x.toFixed(1)}, ${c.z.toFixed(1)})`);
-  if (s.cat !== 'arch' && onRoad(s.x, s.z, r - 0.3)) why.push('길 위');
+  if (s.cat !== 'arch' && !s.round && onRoad(s.x, s.z, r - 0.3)) why.push('길 위'); // round: 둥근 광장 한가운데 (길이 둘레로 돈다)
+  if (s.lv && !s.round && PLAN_ROADS.some((q) => roadDist(q, s.x, s.z) < q.w / 2 + r - 0.3)) why.push('도시계획 길 위'); // 둥근 광장 안 의자는 괜찮다
+  if (townLotAt(s.x, s.z, r)) why.push('새 건물 터');
   for (const p of PLOTS) {
     if (Math.abs(s.x - p.x) < p.w / 2 + r && Math.abs(s.z - p.z) < p.d / 2 + r) why.push(`${p.name}`);
     const g = plotSign(p);
@@ -48,6 +51,14 @@ for (const [x0, x1, z0, z1] of rects) {
 }
 rects.forEach((a, i) => rects.forEach((b, j) => assert.ok(i >= j || a[1] <= b[0] || b[1] <= a[0] || a[3] <= b[2] || b[3] <= a[2], `바닥 토막 겹침 ${a} ${b}`)));
 assert.equal(freeSpot({}, 'pave_brick').id, 'fP', '바닥은 광장부터');
+// 도시계획 자리: 그 길·광장이 열린 마을회관 레벨부터
+{
+  const full = Object.fromEntries(DECOR_SPOTS.filter((x) => !x.lv).map((x) => [x.id, [DECOR.find((k) => k.cat === x.cat).id, '']]));
+  assert.equal(freeSpot(full, 'lamp_torch', 1)?.lv, 1, '예전 가로등 자리가 다 차면 Lv1 에 열린 새 길 가로등 자리로');
+  assert.equal(freeSpot(full, 'swing', 6), null, '놀이동산 광장 놀이터 자리는 Lv7 부터');
+  assert.equal(freeSpot(full, 'swing', 7)?.id, 'qsq64');
+  assert.match(cannotDecor('swing', { bag: new Map(), hall: 5, decor: full }), /자리가 다 찼어요 \(마을회관 레벨이 오르면/);
+}
 assert.equal(paveJoin('fP', { fS1: ['pave_stone', ''] }), 'fS1', '광장은 깔린 어귀 길과 이어짐');
 assert.equal(paveJoin('fP', { fS2: ['pave_stone', ''] }), '', '광장에 닿지 않는 길과는 안 이어짐');
 assert.equal(paveJoin('fS1', {}), '', '광장이 안 깔렸으면 길은 광장 밖에서 끝남');

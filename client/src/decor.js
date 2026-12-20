@@ -64,6 +64,7 @@ export function setLampLight(lit, night = lit) {
 
 // 바닥: 자리 넓이(s.area)를 칸으로 채운다 (자리 가운데 기준 좌표, 자리는 돌리지 않는다). 강 위(다리 밑)는 비운다
 // 시안·미리 굽기처럼 넓이가 없는 자리면 3m 네모
+const SQUARES = DECOR_SPOTS.filter((q) => q.lv && q.cat === 'pave' && q.area.r).map((q) => ({ x: q.x, z: q.z, r: q.area.r })); // 도시계획 둥근 광장
 function paveParts(parts, id, s) {
   const area = s.area || { rects: [[s.x - 1.5, s.x + 1.5, s.z - 1.5, s.z + 1.5]] };
   let seed = 7;
@@ -71,7 +72,8 @@ function paveParts(parts, id, s) {
   const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
   const pick = (list) => list[Math.floor(rand() * list.length)];
   const wet = (x, z) => Math.abs(z - riverCenterZ(x)) < RIVER_HALF_WIDTH + 0.6;
-  const H = 0.04, Y = 0.012; // 얇게 (발이 묻히지 않게) · 밑은 땅에 조금 묻는다
+  // 얇게 (발이 묻히지 않게) · 밑은 땅에 조금 묻는다. 도시계획 길·광장(s.lv)은 자리마다 조금씩 높이를 달리해 겹치는 네거리에서 깜빡이지 않게 (둥근 광장이 길보다 위)
+  const H = 0.04, Y = 0.012 + (s.lv ? (area.r ? 0.008 : (seed % 5) * 0.0012) : 0);
   // 돌 하나 = 납작한 네모 판 (삼각형 2개, 상자면 12개): 4cm 옆면은 잘 안 보이고, 돌 사이 틈으로 땅이 비쳐 줄눈이 된다
   const slab = (w, d, x, z, c, ry = 0, up = 0) => { if (!wet(x, z)) parts.push(paint(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).rotateY(ry).translate(x - s.x, Y + H / 2 + up, z - s.z), c)); };
   const STYLE = {
@@ -106,6 +108,20 @@ function paveParts(parts, id, s) {
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2, x = s.x + Math.cos(a) * rr, z = s.z + Math.sin(a) * rr;
         if (!mouth(x, z, 0.2)) slab(w, (Math.PI * 2 * rr) / n - 0.05, x, z, col ?? pick(STYLE.c), -a, up);
+      }
+    }
+  }
+  if (area.path) { // 도시계획 길: 가운데 선을 따라 길 방향으로 칸을 놓는다 (대각선·고리길도). 광장 안은 비운다
+    const P = SPOT_BY_ID.fP, nw = Math.max(1, Math.round(area.w / k));
+    for (let g = 1; g < area.path.length; g++) {
+      const [ax, az] = area.path[g - 1], [bx, bz] = area.path[g], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / k));
+      const ux = (bx - ax) / L, uz = (bz - az) / L, ry = -Math.atan2(uz, ux), cl = L / n, cw = area.w / nw;
+      for (let i = 0; i < n; i++) for (let j = 0; j < nw; j++) {
+        const t = (i + 0.5) * cl, o = (j + 0.5) * cw - area.w / 2, x = ax + ux * t - uz * o, z = az + uz * t + ux * o;
+        if (Math.hypot(x - P.x, z - P.z) < P.area.r - 0.3 || SQUARES.some((q) => Math.hypot(x - q.x, z - q.z) < q.r - 0.2)) continue; // 둥근 광장 안은 광장 바닥 몫
+        if (id === 'pave_pebble') cell(x, z, i, j);
+        else if (id === 'pave_stone') slab(cl - 0.07, cw - 0.07, x, z, pick(STYLE.c), ry + (rand() - 0.5) * 0.1);
+        else for (const q of [-1, 1]) (i + j) % 2 ? slab(cl - 0.04, cw / 2 - 0.04, x - uz * q * cw / 4, z + ux * q * cw / 4, pick(STYLE.c), ry) : slab(cl / 2 - 0.04, cw - 0.04, x + ux * q * cl / 4, z + uz * q * cl / 4, pick(STYLE.c), ry);
       }
     }
   }
@@ -448,11 +464,11 @@ export function renderDecorPanel(el, { v, hall = 0, shop = 0, bag, money = 0, se
   h += '<p class="inv-help">꾸밈을 만들면 마을의 정해진 자리에 <b>바로 생겨요</b>.<br>마을회관 레벨이 오르면 꾸밈이 늘어요.</p>';
   const tab = DECOR_TABS.find((t) => t.id === decorTab) ?? DECOR_TABS[0];
   h += `<div class="shop-tabs decor-tabs">${DECOR_TABS.map((t) => `<button type="button" data-dtab="${t.id}" class="${t === tab ? 'on' : ''}">${t.icon}<br>${t.name}</button>`).join('')}</div>`;
-  if (tab.id === 'road') h += '<p class="inv-help">광장 → 큰길 → 주택 마을 길 차례로 한 토막씩 깔려요.</p>';
+  if (tab.id === 'road') h += '<p class="inv-help">광장 → 큰길 → 주택 마을 길 → 새로 열린 길·광장 차례로 한 토막씩 깔려요.</p>';
   for (const cat of tab.cats) {
     const list = DECOR.filter((k) => k.cat === cat).sort((a, b) => a.lv - b.lv);
     if (!list.length) continue;
-    const { used, all } = spotCount(decor, list[0].id);
+    const { used, all } = spotCount(decor, list[0].id, hall);
     h += `<p class="inv-label">${DECOR_CATS[cat]} <small>자리 ${used} / ${all}</small></p>`;
     for (const k of list) {
       const why = cannotDecor(k.id, { bag, hall, shop, money, decor });

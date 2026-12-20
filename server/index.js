@@ -23,7 +23,7 @@ import { setupCats } from './cats.js';
 import { DAY_LEN, PHASES, PHASE_AT, WEATHER_BY_ID, pickWeather, weatherLast } from '../shared/weather.js';
 import { setupBuild } from './build.js';
 import { setupHome } from './home.js';
-import { decorSolid, cleanDecor } from '../shared/decor.js'; // 마을 꾸밈도 막힌 곳 (처음 자리·끼임 탈출)
+import { decorSolid, cleanDecor, DECOR, DECOR_SPOTS, spotOpen } from '../shared/decor.js'; // 마을 꾸밈도 막힌 곳 (처음 자리·끼임 탈출)
 import { setupDaily } from './daily.js';
 import { cleanDaily } from '../shared/daily.js';
 import { cleanStore } from '../shared/store.js';
@@ -1416,6 +1416,13 @@ class VillageRoom extends Room {
           if (done) v.built[id] = done; else delete v.built[id];
           if (done < b.ages.length && lv % WOOD_LEVELS) v.work[id] = { s: lv % WOOD_LEVELS, got: {} }; else delete v.work[id];
         }
+        this.broadcast('village', v);
+        return;
+      }
+      if (FREE_LOOK && (t === '/decor' || t === '/decor clear')) { // 마을 꾸미기 시험: 지금 마을회관 레벨에 열린 꾸밈 자리를 모두 채움 (분류 안 종류를 돌아가며) · clear 는 모두 치움
+        const v = this.village, hall = buildLevel(v, 'townhall');
+        if (t === '/decor clear') v.decor = {};
+        else DECOR_SPOTS.forEach((sp, i) => { const ks = DECOR.filter((k) => k.cat === sp.cat); if (spotOpen(sp, hall)) v.decor[sp.id] ??= [ks[i % ks.length].id, String(p.name || '시험').slice(0, 12)]; });
         this.broadcast('village', v);
         return;
       }

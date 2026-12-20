@@ -25,7 +25,7 @@ export function setupDecor(room, v, share) {
     const shop = buildLevel(v, 'shop');
     const why = cannotDecor(kind, { bag: p.bag, hall: buildLevel(v, 'townhall'), shop, money: p.c ?? 0, decor: v.decor });
     if (why) return no(why);
-    const spot = freeSpot(v.decor, kind);
+    const spot = freeSpot(v.decor, kind, buildLevel(v, 'townhall'));
     const cost = decorPrice(kind, shop);
     p.c = Math.max(0, Math.min(MONEY_MAX, (p.c ?? 0) - cost));
     const used = takeMats(p.bag, DECOR_BY_ID[kind].cost);

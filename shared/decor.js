@@ -4,7 +4,9 @@
 // 마을 저장: v.decor = { [자리 id]: [꾸밈 id, 만든 학생 이름] }
 import { MATS, countMat } from './ages.js';
 import { lvGa, LACK } from './shop.js';
-import { DECOR_BENCH, PLAZA } from './world.js';
+import { DECOR_BENCH, PLAZA, WORLD, PLOTS, plotSign, inLot, inPlaza, onRoad, planRoadLv, townLotAt, isBlocked, PORTALS, VILLAGE_MOBS } from './world.js';
+import { PLAN_ROADS, PLAN_SQUARES, roadPath, roadDist } from './town-plan.js';
+import { PLAY_PORTAL } from './race.js';
 
 // 분류: 자리마다 받는 분류가 하나 (의자 자리에는 의자 종류만)
 export const DECOR_CATS = {
@@ -85,14 +87,14 @@ const face = (x, z, t = C) => Math.atan2(t[0] - x, t[1] - z);
 const spot = (id, cat, x, z, rot = face(x, z), area = '') => ({ id, cat, x, z, rot, area });
 export const DECOR_SPOTS = [
   // ── 광장 ──
-  spot('pS1', 'seat', 6.0, -2.0), spot('pS2', 'seat', -6.0, -2.0), spot('pS3', 'seat', 4.1, 11.2), spot('pS4', 'seat', -4.1, 11.2),
+  spot('pS1', 'seat', 5.8, 1.6), spot('pS2', 'seat', -5.8, 1.6), spot('pS3', 'seat', 4.1, 11.2), spot('pS4', 'seat', -4.1, 11.2),
   spot('pB1', 'bed', 8.2, -4.6), spot('pB2', 'bed', -8.2, -4.6), spot('pB3', 'bed', 9.6, 11.6), spot('pB4', 'bed', -9.6, 11.6),
   spot('pL1', 'lamp', 4.1, -7.6), spot('pL2', 'lamp', -4.1, -7.6), spot('pL3', 'lamp', 12.6, 0.8), spot('pL4', 'lamp', -12.6, 0.8),
   spot('pL5', 'lamp', 12.4, 10.2), spot('pL6', 'lamp', -12.4, 10.2), spot('pL7', 'lamp', 4.1, 18.2), spot('pL8', 'lamp', -4.1, 18.2),
   spot('pC', 'rest', 0, 5, Math.PI),
   spot('pG1', 'sign', -6.8, -6.0, Math.PI),
   // ── 남쪽 큰길 (마을회관 → 부두) ──
-  spot('hL1', 'lamp', 2.6, 22), spot('hS1', 'seat', 2.6, 27.0, -Math.PI / 2), spot('hM1', 'monument', 2.9, 31.0),
+  spot('hL1', 'lamp', 2.6, 22), spot('hS1', 'seat', 2.6, 27.0, -Math.PI / 2), spot('hM1', 'monument', -2.9, 45.0),
   spot('sL1', 'lamp', -2.5, 35), spot('sL2', 'lamp', 2.5, 47), spot('sS1', 'seat', -2.6, 41, Math.PI / 2), spot('sL3', 'lamp', -2.5, 59),
   spot('sS2', 'seat', 2.6, 57, -Math.PI / 2), spot('sL4', 'lamp', 2.5, 71), spot('sL5', 'lamp', -2.5, 83), spot('sL6', 'lamp', 2.5, 95), spot('sL7', 'lamp', -2.5, 107),
   // ── 북쪽 큰길 (다리 → 박물관) ──
@@ -119,11 +121,61 @@ export const DECOR_SPOTS = [
   spot('fN2', 'pave', 0, -76, 0, { rects: [[-1.5, 1.5, -112, -40]] }),
   // 주택 마을 길 (2026-12-19, 도로 정비): 큰길 다음에 동쪽 → 서쪽, 북쪽 → 남쪽 차례. 길 하나(+ 그 길에서 남쪽으로 다음 길까지의 골목 토막)가 자리 하나
   ...HOUSING_PAVE,
+  // 도시계획 길·광장 (2026-12-20, shared/town-plan.js): 마을회관 레벨(lv)이 되어 그 길·광장이 열려야 꾸밈이 들어간다. 맨 뒤에 붙여 예전 자리 차례는 그대로
+  ...planSpots(),
 ];
+// 도시계획 꾸밈 자리: 둥근 광장마다 가운데 꾸밈(광장 성격) + 의자 둘 + 바닥 · 길마다 가로등(약 14m 간격, 양쪽 번갈아) + 바닥 한 토막
+// 자리는 나무·바위·건물 터·새 터·표지판·포탈·몬스터 길·다른 길을 피해 고른다 (점검: node shared/decor.check.js)
+function planSpots() {
+  const out = [];
+  const near = (x, z, d) => out.some((o) => o.cat !== 'pave' && Math.hypot(x - o.x, z - o.z) < d);
+  const free = (x, z, r) => !onRoad(x, z, r + 0.3) && !inPlaza(x, z, r + 0.3) && !townLotAt(x, z, r + 0.3) && !inLot(x, z, r + 0.3)
+    && !PLOTS.some((p) => [p, p.hut].some((q) => q && Math.abs(x - q.x) < q.w / 2 + r + 0.3 && Math.abs(z - q.z) < q.d / 2 + r + 0.3))
+    && !PLOTS.some((p) => { const g = plotSign(p); return Math.hypot(x - g.x, z - g.z) < r + 1; })
+    && !WORLD.colliders.some((c) => Math.hypot(x - c.x, z - c.z) < r + c.r + 0.4)
+    && ![...PORTALS, PLAY_PORTAL].some((q) => Math.hypot(x - q.x, z - q.z) < r + 2.4)
+    && !VILLAGE_MOBS.some((m) => Math.hypot(x - m.x, z - m.z) < r + m.r + 1.7)
+    && ![0, 1, 2, 3, 4, 5, 6, 7].some((a) => isBlocked(x + Math.sin(a * Math.PI / 4) * r, z + Math.cos(a * Math.PI / 4) * r, 0.05));
+  // 가운데 꾸밈: 광장 성격 (꽃 광장 화단 · 분수 광장 우물·모닥불 · 공원·별 광장 기념물 · 놀이동산 광장 놀이터 · 다리 앞 이정표)
+  const MID = { sq16: 'bed', sq32: 'rest', sq48: 'monument', sq64: 'play', star: 'monument', brW: 'sign', brE: 'sign' };
+  const onPlanRoad = (x, z, m) => PLAN_ROADS.some((r) => roadDist(r, x, z) < r.w / 2 + m);
+  for (const q of PLAN_SQUARES) {
+    out.push({ id: `q${q.id}`, cat: MID[q.id], x: q.x, z: q.z, rot: 0, area: '', lv: q.lv, round: true }); // round: 둥근 광장 한가운데 섬 (길은 둘레로 돈다)
+    if (q.r >= 4.5) { // 넓은 광장엔 의자 둘: 길이 지나가지 않는 쪽 가장자리에서 가운데를 본다
+      let n = 0;
+      for (let k = 0; k < 16 && n < 2; k++) {
+        const a = (k * Math.PI) / 8 + Math.PI / 16, x = Math.round((q.x + Math.sin(a) * (q.r - 0.9)) * 10) / 10, z = Math.round((q.z + Math.cos(a) * (q.r - 0.9)) * 10) / 10;
+        if (onPlanRoad(x, z, 1.3) || near(x, z, 2.6) || !free(x, z, 0.85)) continue;
+        out.push({ id: `q${q.id}S${++n}`, cat: 'seat', x, z, rot: Math.atan2(q.x - x, q.z - z), area: '', lv: q.lv });
+      }
+    }
+    out.push({ id: `fq${q.id}`, cat: 'pave', x: q.x, z: q.z, rot: 0, area: { r: q.r }, lv: q.lv });
+  }
+  for (const r of PLAN_ROADS) {
+    const path = roadPath(r, 0.5);
+    let n = 0, side = 1;
+    for (let i = 12; i < path.length - 4; i += 28) { // 6m 부터 14m 마다
+      const [x0, z0] = path[i - 1], [x1, z1] = path[i + 1], L = Math.hypot(x1 - x0, z1 - z0), nx = -(z1 - z0) / L, nz = (x1 - x0) / L;
+      for (const [sd, along] of [[side, 0], [-side, 0], [side, 3], [-side, 3], [side, -3], [-side, -3]]) {
+        const j = Math.max(0, Math.min(path.length - 1, i + along)), [px, pz] = path[j];
+        const x = Math.round((px + nx * sd * (r.w / 2 + 0.9)) * 10) / 10, z = Math.round((pz + nz * sd * (r.w / 2 + 0.9)) * 10) / 10;
+        if (planRoadLv(x, z, 0.4) || near(x, z, 1.2) || !free(x, z, 0.3)) continue;
+        out.push({ id: `l${r.id}${++n}`, cat: 'lamp', x, z, rot: Math.atan2(px - x, pz - z), area: '', lv: r.lv });
+        side = -sd;
+        break;
+      }
+    }
+    // 바닥: 길 가운데 선(path)과 너비 w (곧은 길·대각선·고리길 모두. client/src/decor.js 가 길 방향대로 칸을 놓는다)
+    const pts = roadPath(r, r.ring ? 2 : 1000);
+    const mid = pts[Math.floor(pts.length / 2)];
+    out.push({ id: `f${r.id}`, cat: 'pave', x: mid[0], z: mid[1], rot: 0, area: { path: pts, w: r.w }, lv: r.lv });
+  }
+  return out;
+}
 export const SPOT_BY_ID = Object.fromEntries(DECOR_SPOTS.map((s) => [s.id, s]));
 // 바닥 이음: 광장과 그 어귀 길 토막이 둘 다 깔렸을 때만 이어진다 (하나만 깔렸으면 광장 테두리로 나뉜다)
 // 광장 자리 → 깔린 어귀 길 자리 id 들 ('fS1,fW1') · 길 자리 → 광장이 깔렸으면 '1' · 그 밖은 ''
-const touchesPlaza = (road, plaza) => road.area.rects.some(([x0, x1, z0, z1]) =>
+const touchesPlaza = (road, plaza) => (road.area.rects ?? []).some(([x0, x1, z0, z1]) =>
   Math.hypot(Math.max(x0, Math.min(x1, plaza.x)) - plaza.x, Math.max(z0, Math.min(z1, plaza.z)) - plaza.z) < plaza.area.r - 0.5);
 export function paveJoin(id, decor = {}) {
   const sp = SPOT_BY_ID[id];
@@ -146,10 +198,12 @@ export function cleanDecor(d) {
   return out;
 }
 // 이 종류를 만들면 생길 자리 (빈자리가 없으면 null)
-export const freeSpot = (decor, kind) => DECOR_SPOTS.find((s) => s.cat === DECOR_BY_ID[kind]?.cat && !decor?.[s.id]) ?? null;
-export const spotCount = (decor, kind) => {
+// hall: 마을회관 레벨 (도시계획 자리는 그 길·광장이 열린 뒤에만, spot.lv)
+export const spotOpen = (s, hall = Infinity) => (s.lv ?? 0) <= hall;
+export const freeSpot = (decor, kind, hall = Infinity) => DECOR_SPOTS.find((s) => s.cat === DECOR_BY_ID[kind]?.cat && spotOpen(s, hall) && !decor?.[s.id]) ?? null;
+export const spotCount = (decor, kind, hall = Infinity) => {
   const cat = DECOR_BY_ID[kind]?.cat;
-  const all = spotsOf(cat);
+  const all = spotsOf(cat).filter((s) => spotOpen(s, hall));
   return { used: all.filter((s) => decor?.[s.id]).length, all: all.length };
 };
 // 만들 때 드는 돈: 상점이 Lv1 로 선 뒤부터 (집 가구와 같은 규칙)
@@ -159,7 +213,7 @@ export function cannotDecor(kind, { bag, hall = 0, shop = 0, money = 0, decor = 
   const k = DECOR_BY_ID[kind];
   if (!k) return '만들 수 없는 꾸밈이에요';
   if (k.lv > hall) return `마을회관이 ${lvGa(k.lv)} 되면 만들 수 있어요`;
-  if (!freeSpot(decor, kind)) return `${DECOR_CATS[k.cat]} 자리가 다 찼어요`;
+  if (!freeSpot(decor, kind, hall)) return `${DECOR_CATS[k.cat]} 자리가 다 찼어요${DECOR_SPOTS.some((s) => s.cat === k.cat && !spotOpen(s, hall)) ? ' (마을회관 레벨이 오르면 새 길·광장에 자리가 생겨요)' : ''}`;
   if (Object.entries(k.cost).some(([m, n]) => countMat(bag, m) < n)) return LACK;
   if (money < decorPrice(kind, shop)) return `돈이 모자라요. ${decorPrice(kind, shop)} C가 있어야 해요`;
   return '';

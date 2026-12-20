@@ -27,7 +27,7 @@ export const GRAB = { reach: 1.3, time: 1.2, slow: 0.3, again: 3 };
 export const RACE_FINISH_PRIZE = 5;
 export const RACE_START = { x: RACE.x, z: -139 }; // 놀이터 포탈로 오면 서는 자리 (대기실 가운데)
 // 놀이터 포탈 (광장 들판 포탈 맞은편, 분수를 바라봄) · 경주장에서 마을로 나가는 포탈 (대기실 뒤 · 결승선 뒤)
-export const PLAY_PORTAL = { name: '놀이터', x: -5.4, z: 8.4, rot: Math.atan2(5.4, -5.4) }; // 분수(SPAWN 0, 3)를 바라봄
+export const PLAY_PORTAL = { name: '놀이터', x: -3.6, z: 14.9, rot: Math.atan2(3.6, 5 - 14.9) }; // 넓힌 광장(가운데 0, 5) 남쪽 큰길 어귀 서쪽, 광장 가운데를 바라봄 (들판 포탈과 마주 선 문 한 쌍)
 export const RACE_EXITS = [
   { name: '마을', x: RACE.x, z: RACE.z0 + 1.5, rot: 0 },
   { name: '마을', x: RACE.x, z: RACE.z1 - 2, rot: Math.PI },

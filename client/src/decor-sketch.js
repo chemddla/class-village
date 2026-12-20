@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { makeDecor, setLampLight, createDecorView } from './decor.js';
 import { vertexColorToon, TIME, toon, setCurveStrength } from './materials.js';
 setCurveStrength(0); // 등불 자리 계산(decor.js)도 평평한 땅 기준으로
-import { DECOR, DECOR_BY_ID, SPOT_BY_ID, paveJoin, spotsOf, swingAngle, seesawTilt } from '../../shared/decor.js';
+import { DECOR, DECOR_BY_ID, DECOR_SPOTS, SPOT_BY_ID, paveJoin, spotsOf, swingAngle, seesawTilt } from '../../shared/decor.js';
 import { PLAZA } from '../../shared/world.js';
 
 const canvas = document.getElementById('c');
@@ -31,7 +31,9 @@ vertexColorToon.onBeforeCompile = (shader, r) => {
 
 const SX = 5.5, SZ = 7; // 꾸밈 사이 간격
 const plaza = new URLSearchParams(location.search).has('plaza'); // ?plaza: 광장 의자 자리에 실제 방향대로 세워 본다
-const rows = plaza ? [] : [1, 2, 3, 4, 5].map((lv) => DECOR.filter((k) => k.lv === lv));
+const town = new URLSearchParams(location.search).get('town'); // ?town=sq32: 도시계획 둥근 광장 둘레 꾸밈 자리를 모두 채워 본다 (자리·방향 그대로)
+const TOWN_AT = { sq16: [16, 19], sq32: [32, 35], sq48: [48, 51], sq64: [64, 67], star: [0, -48] }[town];
+const rows = plaza || TOWN_AT ? [] : [1, 2, 3, 4, 5].map((lv) => DECOR.filter((k) => k.lv === lv));
 const tags = [];
 const items = [];
 if (plaza) { // 모래 마당 + 가운데 돌판 + 의자 넷 (자리·방향은 shared/decor.js 그대로)
@@ -55,6 +57,16 @@ if (plaza) { // 모래 마당 + 가운데 돌판 + 의자 넷 (자리·방향은
   if (DECOR_BY_ID[road]) for (const id of ['fS1', 'fW1', 'fE1', 'fN1']) laid[id] = [road, ''];
   for (const [id, [k]] of Object.entries(laid)) scene.add(makeDecor(k, { ...SPOT_BY_ID[id], join: paveJoin(id, laid) }).g);
 }
+if (TOWN_AT) { // 바닥은 종류를 돌아가며 (광장 자갈 · 길 돌판·벽돌), 그 밖은 분류 안 첫 종류부터 돌아가며
+  const [cx, cz] = TOWN_AT, PAVES = ['pave_pebble', 'pave_stone', 'pave_brick'];
+  DECOR_SPOTS.filter((s) => s.lv && Math.hypot(s.x - cx, s.z - cz) < 24).forEach((s, i) => {
+    const ks = DECOR.filter((k) => k.cat === s.cat), k = s.cat === 'pave' ? (s.area.r ? 'pave_pebble' : PAVES[1 + (i % 2)]) : ks[i % ks.length].id;
+    const it = makeDecor(k, { ...s, join: '' });
+    scene.add(it.g);
+    items.push(it);
+    if (s.cat !== 'pave') tags.push({ text: `${s.id} ${DECOR_BY_ID[k].name}`, pos: new THREE.Vector3(s.x, -0.2, s.z) });
+  });
+}
 rows.forEach((list, row) => list.forEach((k, col) => {
   const x = (col - (list.length - 1) / 2) * SX, z = (row - 2) * SZ;
   const it = makeDecor(k.id, { x, z, rot: 0 });
@@ -69,6 +81,7 @@ const camera = new THREE.PerspectiveCamera(35, 1, 0.3, 400);
 const controls = new OrbitControls(camera, canvas);
 const row = new URLSearchParams(location.search).get('row');
 if (plaza) { camera.position.set(0, 13, PLAZA.z + 17); controls.target.set(0, 0, PLAZA.z); }
+else if (TOWN_AT) { camera.position.set(TOWN_AT[0] - 4, 22, TOWN_AT[1] + 24); controls.target.set(TOWN_AT[0], 0, TOWN_AT[1]); }
 else if (row != null) { const z = (+row - 2) * SZ, far = Math.max(10, rows[+row].length * SX * 1.15); camera.position.set(0, far * 0.38, z + far); controls.target.set(0, 1, z); }
 else { camera.position.set(-6, 26, 34); controls.target.set(0, 0, 0); }
 controls.enableDamping = true;
