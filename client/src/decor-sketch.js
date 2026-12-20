@@ -128,6 +128,7 @@ const loadEl = LOAD ? Object.assign(document.createElement('pre'), { style: 'pos
 if (loadEl) document.body.append(loadEl);
 let fpsN = 0, fpsT = performance.now(), fps = 0, maxDt = 0, lastT = performance.now();
 window.__load = loadInfo; // 부하 숫자 (브라우저에서 읽기)
+if (LOAD) window.__drawTris = () => { camera.updateProjectionMatrix(); controls.update(); renderer.render(scene, camera); return { tris: renderer.info.render.triangles, calls: renderer.info.render.calls }; }; // 화면이 숨어 있어도 한 장 그려 센다
 renderer.setAnimationLoop(() => {
   if (loadEl) {
     const now = performance.now();

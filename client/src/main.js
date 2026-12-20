@@ -76,7 +76,7 @@ import { createWeather } from './weather.js';
 import { createSnow } from './snow.js';
 import { SNOW, SNOW_GOOD_BY_ID } from '../../shared/snow.js';
 import { phaseOf, WEATHER_BY_ID } from '../../shared/weather.js';
-import { createDecorView, renderDecorPanel, makeDecor } from './decor.js';
+import { createDecorView, renderDecorPanel, makeDecor, setPaveSolid } from './decor.js';
 import { createStoreChest, renderStorePanel } from './village-store.js';
 import { createDonateBox, renderDonatePanel } from './donate.js';
 import { FEAST, DONATE } from '../../shared/donate.js';
@@ -141,6 +141,7 @@ store.del(localStorage, 'quality');
 let LOW = params.get('q') === 'low' || AUTO_LOW;
 const NO_LINES = LOW || params.get('lines') === '0'; // ?lines=0: 화질은 그대로 두고 외곽선만 끄기 (윤곽선 없는 그림 시험)
 if (NO_LINES) setLines(false); // 마을을 만들기 전에: 외곽선을 아예 만들지 않아 들어올 때도 빨라진다
+if (LOW) setPaveSolid(false); // 가벼운 모드: 마을 꾸미기 바닥 돌을 옆면 없는 납작한 판으로 (삼각형이 1/2~1/3, 새로 고친 뒤부터)
 const LOW_ANISO = 2; // 가벼운 모드의 선명도: 비스듬한 땅·벽 그림을 읽는 양을 줄인다 (보통은 8)
 if (LOW) setMaxAnisotropy(LOW_ANISO);
 
