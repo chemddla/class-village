@@ -1,13 +1,13 @@
 // 마을 꾸미기 점검: node shared/decor.check.js
 // 꾸밈 자리가 나무·바위·길·건물 터·집 터·포탈·몬스터 길·강·호수와 겹치지 않는지, 규칙(만들기·빈자리·부딪힘·앉기)이 맞는지
 import assert from 'node:assert/strict';
-import { WORLD, PLOTS, plotSign, inLot, PORTALS, VILLAGE_MOBS, onRoad, isBlocked, SPAWN, PLAZA, inPlaza, planRoadLv, townLotAt } from './world.js';
+import { WORLD, PLOTS, TOWN_LOTS, waterAt, plotSign, inLot, PORTALS, VILLAGE_MOBS, onRoad, isBlocked, SPAWN, PLAZA, inPlaza, planRoadLv, townLotAt } from './world.js';
 import { PLAY_PORTAL } from './race.js';
 import { PLAN_ROADS, roadDist, roadPath } from './town-plan.js';
 import { LAMP_GAP } from './decor.js';
 import { MATS } from './ages.js';
 import { hallBlocked } from './house.js';
-import { DECOR, DECOR_BY_ID, DECOR_SPOTS, DECOR_CATS, DECOR_BENCH, cleanDecor, freeSpot, paveJoin, paveCovers, paveOutline, PAVE_NB, PAVE_TIER, outranks, cannotDecor, decorSolid, decorSeats, seatNear, spotPoint, SPOT_BY_ID, seesawTilt, seesawRise, swingAngle, swingOffset } from './decor.js';
+import { DECOR, DECOR_BY_ID, DECOR_SPOTS, DECOR_CATS, DECOR_BENCH, cleanDecor, freeSpot, isFloor, withFill, cellKey, YARD_STEPS, yardNext, yardName, PICK_CATS, paveJoin, paveCovers, paveOutline, PAVE_NB, PAVE_TIER, outranks, cannotDecor, decorSolid, decorSeats, seatNear, spotPoint, SPOT_BY_ID, seesawTilt, seesawRise, swingAngle, swingOffset } from './decor.js';
 
 // 종류: 분류·재료 이름이 맞고, 분류마다 자리가 있다
 for (const k of DECOR) {
@@ -22,7 +22,7 @@ assert.equal(new Set(DECOR_SPOTS.map((s) => s.id)).size, DECOR_SPOTS.length, '�
 const reach = (s) => Math.max(...DECOR.filter((k) => k.cat === s.cat).map((k) => Math.max(k.r, ...(k.seats ?? []).map(([x, z]) => Math.hypot(x, z) + 0.3))));
 const bad = [];
 for (const s of DECOR_SPOTS) {
-  if (s.cat === 'pave') continue; // 바닥은 점이 아니라 광장·길 넓이 (아래에서 따로)
+  if (isFloor(s.cat)) continue; // 바닥은 점이 아니라 광장·길·터 넓이 (아래에서 따로)
   const r = s.cat === 'arch' ? 0.3 : reach(s);
   const why = [];
   for (const c of WORLD.colliders) if (Math.hypot(s.x - c.x, s.z - c.z) < r + c.r + 0.3) why.push(`나무·바위 (${c.x.toFixed(1)}, ${c.z.toFixed(1)})`);
@@ -38,7 +38,7 @@ for (const s of DECOR_SPOTS) {
   for (const p of [...PORTALS, PLAY_PORTAL]) if (Math.hypot(s.x - p.x, s.z - p.z) < r + 2.2) why.push(`${p.name} 포탈`);
   for (const m of VILLAGE_MOBS ?? []) if (Math.hypot(s.x - m.x, s.z - m.z) < r + (m.r ?? 2.2) + 1.5) why.push('몬스터 길');
   for (let a = 0; a < 8; a++) if (isBlocked(s.x + Math.sin(a * Math.PI / 4) * r, s.z + Math.cos(a * Math.PI / 4) * r, 0.05)) { why.push('막힌 땅(물·강·바다·지형)'); break; }
-  for (const o of DECOR_SPOTS) if (o !== s && o.cat !== 'pave' && Math.hypot(s.x - o.x, s.z - o.z) < r + (o.cat === 'arch' ? 0.3 : reach(o)) + 0.3) why.push(`자리 ${o.id}`);
+  for (const o of DECOR_SPOTS) if (o !== s && !isFloor(o.cat) && Math.hypot(s.x - o.x, s.z - o.z) < r + (o.cat === 'arch' ? 0.3 : reach(o)) + 0.3) why.push(`자리 ${o.id}`);
   if (why.length) bad.push(`${s.id} (${s.x}, ${s.z}): ${[...new Set(why)].join(' · ')}`);
 }
 // 바닥 자리: 광장이 먼저, 길 토막은 길 위에만 · 서로 겹치지 않음
@@ -98,7 +98,7 @@ for (const sp of DECOR_SPOTS.filter((x) => x.area?.path)) { // 길 끝이 다른
 }
 // 도시계획 자리: 그 길·광장이 열린 마을회관 레벨부터
 {
-  const full = Object.fromEntries(DECOR_SPOTS.filter((x) => !x.lv).map((x) => [x.id, [DECOR.find((k) => k.cat === x.cat).id, '']]));
+  const full = Object.fromEntries(DECOR_SPOTS.filter((x) => !x.lv && x.cat !== 'fill').map((x) => [x.id, [DECOR.find((k) => k.cat === x.cat).id, '']]));
   assert.equal(freeSpot(full, 'lamp_torch', 1)?.lv, 1, '예전 가로등 자리가 다 차면 Lv1 에 열린 새 길 가로등 자리로');
   assert.equal(freeSpot(full, 'swing', 6), null, '놀이동산 광장 놀이터 자리는 Lv7 부터');
   assert.equal(freeSpot(full, 'swing', 7)?.id, 'qsq64');
@@ -110,11 +110,85 @@ assert.equal(paveJoin('fP', { fS2: ['pave_stone', ''] }), '', '광장에 닿지 
 assert.equal(paveJoin('fP', Object.fromEntries(['fS1', 'fW1', 'fE1', 'fN1'].map((id) => [id, ['pave_stone', '']]))).split(',').length, 4, '어귀 넷');
 assert.ok(!decorSolid(0, 3, { fP: ['pave_stone', ''] }), '바닥은 지나감');
 assert.deepEqual(bad, [], `꾸밈 자리가 겹침:\n${bad.join('\n')}`);
+
+// 터 바닥 자리 (docs/건물_터_바닥_설계.md 6장)
+{
+  const yards = DECOR_SPOTS.filter((s) => s.cat === 'yard'), probs = [];
+  assert.ok(yards.length >= 14, '터 바닥 자리');
+  assert.ok(!yards.some((s) => ['board', 'bridgeW', 'bridgeE'].includes(s.plot)), '게시판·다리 터는 뺀다');
+  assert.ok(PICK_CATS.has('yard'));
+  const others = (s) => [...PLOTS.filter((p) => p.id !== s.plot), ...PLOTS.filter((p) => p.id !== s.plot && p.hut).map((p) => p.hut), ...TOWN_LOTS];
+  for (const s of yards) {
+    const [x0, x1, z0, z1] = s.area.rects[0], p = PLOTS.find((q) => q.id === s.plot), b = p.hut ?? p;
+    assert.ok(yardName(s), `${s.id} 이름`);
+    assert.ok(x0 <= b.x - b.w / 2 && x1 >= b.x + b.w / 2 && z0 <= b.z - b.d / 2 && z1 >= b.z + b.d / 2, `${s.id} 는 건물을 감싼다`);
+    for (let x = x0 + 0.1; x < x1; x += 0.4) for (let z = z0 + 0.1; z < z1; z += 0.4) {
+      if (waterAt(x, z)) { probs.push(`${s.id} 물 위 (${x.toFixed(1)}, ${z.toFixed(1)})`); break; }
+      const o = others(s).find((q) => Math.abs(x - q.x) < q.w / 2 && Math.abs(z - q.z) < q.d / 2);
+      if (o) { probs.push(`${s.id} 가 ${o.name ?? o.id ?? '관리 건물'} 안 (${x.toFixed(1)}, ${z.toFixed(1)})`); break; }
+      if (inPlaza(x, z, -0.3)) { probs.push(`${s.id} 큰 광장 안`); break; }
+      if (onRoad(x, z, -0.3)) { probs.push(`${s.id} 길 한가운데 (${x.toFixed(1)}, ${z.toFixed(1)})`); break; }
+    }
+    // 앞마당이 길·광장에 닿는다 (풀 띠가 남지 않음)
+    const f = { n: [(x0 + x1) / 2, z0 - 0.05], s: [(x0 + x1) / 2, z1 + 0.05], w: [x0 - 0.05, (z0 + z1) / 2], e: [x1 + 0.05, (z0 + z1) / 2] }[p.door];
+    if (!(onRoad(...f) || inPlaza(...f) || planRoadLv(...f) > 0 || onRoad(f[0], f[1], 0.2))) probs.push(`${s.id} 앞마당이 길에 못 미침 (${f.map((v) => v.toFixed(1)).join(', ')})`);
+    for (const o of yards) if (o !== s) {
+      const [a0, a1, c0, c1] = o.area.rects[0];
+      if (x0 < a1 - 0.01 && a0 < x1 - 0.01 && z0 < c1 - 0.01 && c0 < z1 - 0.01) probs.push(`${s.id} · ${o.id} 겹침`);
+    }
+  }
+  assert.deepEqual(probs, [], `터 바닥 자리:\n${probs.join('\n')}`);
+  // 고른 자리 다시 보기 (서버가 쓴다)
+  const bag = new Map(), built = (id) => (id === 'shop' ? 1 : 0), o = { bag, hall: 3, shop: 1, money: 999, decor: {}, built };
+  assert.match(cannotDecor('yard_dirt', o), /어느 터에 깔지/, '터를 안 고르면 거절');
+  assert.match(cannotDecor('yard_dirt', { ...o, spot: 'fP' }), /깔 수 없어요/, '남의 분류 자리');
+  assert.match(cannotDecor('yard_dirt', { ...o, spot: 'ysmithy' }), /작업장이\(가\) 지어지면/, '건물이 안 선 터');
+  assert.match(cannotDecor('yard_dirt', { ...o, spot: 'yshop' }), /재료가 모자라요/, '고른 터 검사는 통과 (재료만 모자람)');
+  assert.match(cannotDecor('yard_pebble', { ...o, spot: 'yshop' }), /흙 마당을\(를\) 깔 차례/, '첫 단계를 건너뛸 수 없다');
+  assert.match(cannotDecor('yard_dirt', { ...o, spot: 'yshop', decor: { yshop: ['yard_dirt', '가'] } }), /자갈 마당을\(를\) 깔 차례/, '같은 단계를 또 깔 수 없다');
+  assert.match(cannotDecor('yard_stone', { ...o, spot: 'yshop', decor: { yshop: ['yard_pebble', '가'] } }), /재료가 모자라요/, '다음 단계는 올릴 수 있다');
+  assert.match(cannotDecor('yard_town', { ...o, hall: 9, spot: 'yshop', decor: { yshop: ['yard_town', '가'] } }), /마지막 단계/, '마지막 단계 위로는 없다');
+  assert.deepEqual(YARD_STEPS.map((id) => DECOR_BY_ID[id].lv), [1, 2, 3, 4], '단계마다 마을회관 레벨 하나씩');
+  assert.equal(yardNext({}, 'yshop'), 'yard_dirt');
+  assert.equal(yardNext({ yshop: ['yard_town', ''] }, 'yshop'), null);
+  assert.equal(freeSpot({}, 'yard_dirt', 9, () => 1)?.cat, 'yard');
+  assert.equal(paveJoin('yshop', { fW1: ['pave_stone', ''] }), 'fW1:pave_stone', '상점 앞마당은 서쪽 큰길 첫 토막과 이어짐');
+  assert.ok(PAVE_NB.yshop.length > 0, '상점 앞마당은 큰길과 이웃');
+  assert.ok(PAVE_NB.yshop.filter((n) => SPOT_BY_ID[n.id].cat !== 'fill').every((n) => outranks(SPOT_BY_ID[n.id], SPOT_BY_ID.yshop) < 0), '터 바닥은 길·광장 밑');
+}
+// 동네 정비 (터 바닥이 동네에 반 넘게 깔리면 그 동네 맨땅도)
+{
+  const fills = DECOR_SPOTS.filter((s) => s.cat === 'fill'), probs = [];
+  assert.ok(fills.length >= 6, '동네 정비 자리');
+  const yardOf = new Map();
+  for (const f of fills) {
+    assert.ok(f.yards.length >= 1, `${f.id} 터 바닥`);
+    for (const y of f.yards) { assert.ok(!yardOf.has(y), `${y} 가 두 동네에`); yardOf.set(y, f.id); }
+    assert.ok(PAVE_NB[f.id].every((n) => outranks(f, SPOT_BY_ID[n.id]) > 0), `${f.id} 는 늘 맨 아래`);
+    for (const c of f.area.cells) {
+      const x = (Math.floor(c / 8192) - 4096 + 0.5) * 0.5, z = ((c % 8192) - 4096 + 0.5) * 0.5;
+      assert.equal(cellKey(x, z), c);
+      const why = waterAt(x, z) ? '물' : onRoad(x, z) ? '길' : inPlaza(x, z) ? '광장' : townLotAt(x, z) ? '새 터' : inLot(x, z) ? '집 짓는 구역'
+        : PLOTS.some((p) => Math.abs(x - p.x) < p.w / 2 - 0.7 && Math.abs(z - p.z) < p.d / 2 - 0.7) ? '건물 몸통' : '';
+      if (why) { probs.push(`${f.id} (${x}, ${z}) ${why}`); break; }
+    }
+    for (const g of fills) if (g !== f) for (const c of f.area.cells) if (g.area.cells.has(c)) { probs.push(`${f.id} · ${g.id} 겹침`); break; }
+  }
+  assert.deepEqual(probs, [], `동네 정비:\n${probs.join('\n')}`);
+  const z = yardOf.get('ytownhall'), F = SPOT_BY_ID[z], [a, b, c] = F.yards;
+  assert.equal(withFill({})[z], undefined, '아무것도 안 깔리면 정비 없음');
+  assert.equal(withFill({ [a]: ['yard_town', ''] })[z], undefined, `${F.yards.length}곳 가운데 하나만 깔리면 아직`);
+  assert.deepEqual(withFill({ [a]: ['yard_town', ''], [b]: ['yard_stone', ''], [c]: ['yard_pebble', ''] })[z], ['yard_stone', ''], '반 넘게 오른 단계까지');
+  assert.deepEqual(withFill(Object.fromEntries(F.yards.map((y) => [y, ['yard_town', '']])))[z], ['yard_town', ''], '다 마지막 단계면 동네도 마지막 단계');
+  assert.deepEqual(withFill({ yshop: ['yard_pebble', ''] })[yardOf.get('yshop')], ['yard_pebble', ''], '터 하나뿐인 동네는 그 터 단계');
+  assert.deepEqual(cleanDecor({ [z]: ['yard_stone', ''] }), {}, '정비는 저장하지 않는다');
+  assert.equal(paveJoin(yardOf.get('yshop'), { yshop: ['yard_dirt', ''] }), 'yshop:yard_dirt', '정비는 깔린 터 바닥과 이어진다');
+}
 assert.ok(hallBlocked(DECOR_BENCH.x, DECOR_BENCH.z) && !hallBlocked(DECOR_BENCH.x, DECOR_BENCH.z + 0.9), '꾸미기 창구: 마을회관 창구 위 · 앞에 설 수 있음');
 
 // 처음 나타나는 자리: 광장 안, 광장 가운데(꾸밈 자리)에서 조금 비켜
 assert.ok(inPlaza(SPAWN.x, SPAWN.z) && Math.hypot(SPAWN.x - PLAZA.x, SPAWN.z - PLAZA.z) > 2, '처음 나타나는 자리는 광장 가운데에서 비킴');
-assert.ok(!decorSolid(SPAWN.x, SPAWN.z, Object.fromEntries(DECOR_SPOTS.map((s) => [s.id, [DECOR.find((k) => k.cat === s.cat).id, '']]))), '꾸밈이 다 차도 처음 자리는 비어 있음');
+assert.ok(!decorSolid(SPAWN.x, SPAWN.z, Object.fromEntries(DECOR_SPOTS.filter((s) => s.cat !== 'fill').map((s) => [s.id, [DECOR.find((k) => k.cat === s.cat).id, '']]))), '꾸밈이 다 차도 처음 자리는 비어 있음');
 
 // 저장 정리
 assert.deepEqual(cleanDecor({ pS1: ['bench_log', '가나'], pL1: ['bench_log', '가'], zz: ['well', ''], pC: ['nope', ''] }), { pS1: ['bench_log', '가나'] }, '분류가 안 맞거나 모르는 것은 버림');

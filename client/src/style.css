@@ -705,7 +705,24 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 .shop-tabs.trees { flex-wrap: wrap; } /* 가구 공방 나무 9가지: 두 줄 */
 .shop-tabs.trees button { flex: 1 0 17%; padding: 5px 2px; font-size: 12px; }
 .decor-tabs { gap: 3px; }
-.decor-tabs button { padding: 4px 1px; font-size: 11px; line-height: 1.3; white-space: nowrap; } /* 탭 여섯이 한 줄에 */
+.decor-tabs button { flex: 1 1 0; min-width: 0; padding: 4px 1px; font-size: 10.5px; letter-spacing: -0.5px; line-height: 1.3; white-space: nowrap; } /* 탭 일곱이 한 줄에 */
+.decor-tabs button svg { width: 17px; height: 17px; }
+/* 마을 꾸미기 터 바닥 탭: 터 버튼 (고른 터 · 깔린 터 · 아직 안 지은 터) */
+.yard-plots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 4px 0 8px; }
+.yard-plots button { padding: 5px 2px; border: 2px solid transparent; border-radius: 9px; background: #f5eee0; font-size: 12px; font-weight: 800; color: var(--ink); cursor: pointer; line-height: 1.25; }
+.yard-plots button small { display: block; font-size: 10px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.yard-plots button.on { border-color: #e0a63a; background: #ffe9b8; }
+.yard-plots button.laid { background: #e6f0dc; }
+.yard-plots button.done { background: #f3e6c4; }
+.yard-plots button.shut { opacity: 0.55; }
+/* 터 바닥 단계 사다리: 오른 단계는 진하게 · 다음 단계는 테두리 */
+.yard-steps { display: flex; gap: 4px; margin: 2px 0 6px; }
+.yard-steps span { flex: 1; text-align: center; padding: 4px 2px; border-radius: 9px; border: 2px dashed transparent; opacity: 0.45; }
+.yard-steps span.got { opacity: 1; background: #e6f0dc; }
+.yard-steps span.next { opacity: 1; border-color: #e0a63a; }
+.yard-steps svg { width: 26px; height: 26px; }
+.yard-steps small { display: block; font-size: 10px; font-weight: 700; color: var(--muted); line-height: 1.2; }
+.shop-row .nm svg { width: 22px; height: 22px; align-self: center; flex: none; }
 .shop-row { padding: 6px 0; border-bottom: 1px dashed #eee3cf; }
 .shop-row .nm { font-size: 13px; font-weight: 800; display: flex; gap: 6px; align-items: baseline; white-space: nowrap; } /* 물건 이름은 한 줄로, 값·재료만 줄바꿈 */
 .shop-row .nm small { color: var(--muted); }

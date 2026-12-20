@@ -161,6 +161,7 @@ const CUSTOM = {
   ladder: [['path', { d: 'M8 3v18' }], ['path', { d: 'M16 3v18' }], ['path', { d: 'M8 7h8' }], ['path', { d: 'M8 12h8' }], ['path', { d: 'M8 17h8' }]],
   can: [['path', { d: 'M4 10h10v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z' }], ['path', { d: 'M7 10V8a2 2 0 0 1 4 0v2' }], ['path', { d: 'M14 13l5-5' }], ['path', { d: 'M17.5 5.5l3 3' }]],
   net: [['circle', { cx: '15', cy: '9', r: '6' }], ['path', { d: 'M10.8 13.2L3 21' }], ['path', { d: 'M15 3v12' }], ['path', { d: 'M9 9h12' }]],
+  yard: [['path', { d: 'M6 17v-5.5L12 6l6 5.5V17z', wash: '#ffbe73' }], ['path', { d: 'M10.3 17v-3.5h3.4V17', wash: 'none' }], ['path', { d: 'M2.5 17h19l1 4.5h-21z', wash: '#c9c2b8' }], ['path', { d: 'M8 17l-.6 4.5M16 17l.6 4.5', wash: 'none' }]], // 꾸미기 터 바닥 탭: 돌바닥 위 집
 };
 
 const NODES = { ...CUSTOM,

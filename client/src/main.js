@@ -84,7 +84,7 @@ import { createStoreChest, renderStorePanel } from './village-store.js';
 import { createDonateBox, renderDonatePanel } from './donate.js';
 import { FEAST, DONATE } from '../../shared/donate.js';
 import { STORE } from '../../shared/store.js';
-import { DECOR_BY_ID, DECOR_BENCH, decorSolid, seatNear, SPOT_BY_ID } from '../../shared/decor.js';
+import { DECOR_BY_ID, DECOR_BENCH, decorSolid, seatNear, SPOT_BY_ID, isFloor, yardName, YARD_STEPS } from '../../shared/decor.js';
 import { inArena, DUEL_AMMO, DUEL_HP, duelDamage, CLIMB, climbHeight } from '../../shared/duel.js';
 import { bodyHit } from './duel-hit.js';
 import { EQUIPMENT } from './villager/equipment.js';
@@ -7515,8 +7515,14 @@ function attach(r) {
   r.onMessage('museumOk', (id) => { const w = WINGS[wingOf(id)]; toast(`🏛️ ${w?.by[id]?.name ?? id}을(를) ${w?.name ?? '박물관'}에 기증했어요! 고마워요`); });
   r.onMessage('storeUp', ([lv, who]) => { if (who === room?.state.players.get(room?.sessionId)?.name) tutFlags.store = true; renderTut(); toast(lv === 1 ? `${who} 친구가 광장에 마을 창고를 열었어요! 누구나 물건을 넣고 꺼낼 수 있어요` : `마을 창고 Lv${lv}! 칸이 늘었어요 (${who} 친구)`); });
   // 마을 꾸미기 (server/decor.js): 내가 만들었으면 쓴 돈까지, 친구가 만들었으면 누가 무엇을
-  r.onMessage('decorMade', ([kind, , cost]) => toast(`${DECOR_BY_ID[kind]?.name ?? kind}을(를) 마을에 ${DECOR_BY_ID[kind]?.cat === 'pave' ? '깔았어요' : '세웠어요'}!${cost ? ` (${fmtC(cost)})` : ''}`));
-  r.onMessage('decorNew', ([kind, , who]) => { if (who !== room?.state.players.get(room?.sessionId)?.name) toast(`${who}이(가) 마을에 ${DECOR_BY_ID[kind]?.name ?? kind}을(를) ${DECOR_BY_ID[kind]?.cat === 'pave' ? '깔았어요' : '세웠어요'}`); });
+  // 꾸밈 알림 글: 터 바닥 2단계부터는 '상점 앞마당을 자갈 마당으로 올렸어요' · 바닥은 깔았어요 · 그 밖은 세웠어요
+  const decorSay = (kind, spot) => {
+    const nm = DECOR_BY_ID[kind]?.name ?? kind, y = yardName(SPOT_BY_ID[spot]);
+    if (y && YARD_STEPS.indexOf(kind) > 0) return `${y} 앞마당을 ${nm}으로 올렸어요`; // (단계 이름은 모두 '마당'으로 끝난다)
+    return `${y ? `${y} 앞에` : '마을에'} ${nm}을(를) ${isFloor(DECOR_BY_ID[kind]?.cat) ? '깔았어요' : '세웠어요'}`;
+  };
+  r.onMessage('decorMade', ([kind, spot, cost]) => toast(`${decorSay(kind, spot)}!${cost ? ` (${fmtC(cost)})` : ''}`));
+  r.onMessage('decorNew', ([kind, spot, who]) => { if (who !== room?.state.players.get(room?.sessionId)?.name) toast(`${who}이(가) ${decorSay(kind, spot)}`); });
   // 나무 그물: 잡혔으면 그 몬스터는 모두의 화면에서 쓰러진다 (경험치·부산물은 없다)
   r.onMessage('netCaught', ([ok, id, kind, lv, pct]) => {
     const name = MONSTERS[kind]?.name ?? kind;

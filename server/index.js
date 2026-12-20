@@ -1428,7 +1428,7 @@ class VillageRoom extends Room {
       if (FREE_LOOK && (t === '/decor' || t === '/decor clear')) { // 마을 꾸미기 시험: 지금 마을회관 레벨에 열린 꾸밈 자리를 모두 채움 (분류 안 종류를 돌아가며) · clear 는 모두 치움
         const v = this.village, hall = buildLevel(v, 'townhall');
         if (t === '/decor clear') v.decor = {};
-        else DECOR_SPOTS.forEach((sp, i) => { const ks = DECOR.filter((k) => k.cat === sp.cat); if (spotOpen(sp, hall)) v.decor[sp.id] ??= [ks[i % ks.length].id, String(p.name || '시험').slice(0, 12)]; });
+        else DECOR_SPOTS.forEach((sp, i) => { const ks = DECOR.filter((k) => k.cat === sp.cat); if (ks.length && spotOpen(sp, hall, (id) => buildLevel(v, id))) v.decor[sp.id] ??= [ks[i % ks.length].id, String(p.name || '시험').slice(0, 12)]; });
         this.broadcast('village', v);
         return;
       }

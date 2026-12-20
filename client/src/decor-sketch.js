@@ -4,8 +4,9 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { makeDecor, setLampLight, createDecorView, setPaveSolid } from './decor.js';
 import { vertexColorToon, TIME, toon, setCurveStrength } from './materials.js';
 setCurveStrength(0); // 등불 자리 계산(decor.js)도 평평한 땅 기준으로
-import { DECOR, DECOR_BY_ID, DECOR_SPOTS, SPOT_BY_ID, paveJoin, spotsOf, swingAngle, seesawTilt } from '../../shared/decor.js';
-import { PLAZA } from '../../shared/world.js';
+import { DECOR, DECOR_BY_ID, DECOR_SPOTS, SPOT_BY_ID, withFill, paveJoin, spotsOf, swingAngle, seesawTilt } from '../../shared/decor.js';
+import { PLAZA, PLOTS } from '../../shared/world.js';
+import { createBuildSites } from './build.js';
 
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -80,17 +81,24 @@ if (plaza) { // 모래 마당 + 가운데 돌판 + 의자 넷 (자리·방향은
 }
 if (TOWN_AT) { // 바닥은 종류를 돌아가며 (광장 자갈 · 길 돌판·벽돌), 그 밖은 분류 안 첫 종류부터 돌아가며
   const [cx, cz] = TOWN_AT, PAVES = ['pave_pebble', 'pave_stone', 'pave_brick'];
-  const list = DECOR_SPOTS.filter((s) => (s.lv || s.cat === 'pave') && Math.hypot(s.x - cx, s.z - cz) < (s.cat === 'pave' ? 60 : 24) && !(new URLSearchParams(location.search).get('skip') ?? '').split(',').includes(s.id)); // ?skip=fdiag1: 그 바닥은 안 깐 채로
+  // &yard: 건물(Lv3)을 세우고 터 바닥도 깐다 (&yard=yard_town 처럼 한 단계 · 그냥 &yard 는 네 단계를 돌아가며) · &noroad: 길 바닥은 안 깔기 (흙길로 열린 앞마당 보기)
+  const yardQ = q0.get('yard'), noroad = q0.has('noroad'), YARDS = DECOR.filter((k) => k.cat === 'yard').map((k) => k.id);
+  if (yardQ !== null) createBuildSites(scene).update({ built: {}, open: [], work: Object.fromEntries(PLOTS.map((p) => [p.id, { s: 3, got: {} }])) });
+  const list = DECOR_SPOTS.filter((s) => (s.lv || (s.cat === 'pave' && !noroad) || (s.cat === 'yard' && yardQ !== null)) && Math.hypot(s.x - cx, s.z - cz) < (s.cat === 'pave' || s.cat === 'yard' ? 60 : 24) && !(new URLSearchParams(location.search).get('skip') ?? '').split(',').includes(s.id)); // ?skip=fdiag1: 그 바닥은 안 깐 채로
   // &mix: 바닥 종류를 자리 id 로 섞어 다른 종류끼리의 이음새를 넓게 본다 · &same=pave_brick: 모두 한 종류 (같은 종류 이음새)
   const mix = q0.has('mix'), same = q0.get('same'), hash = (id) => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
   const paveKind = (s, i) => (DECOR_BY_ID[same] ? same : mix ? PAVES[hash(s.id) % 3] : s.area.r ? 'pave_pebble' : PAVES[1 + (i % 2)]);
-  const laid = Object.fromEntries(list.map((s, i) => [s, i]).filter(([s]) => s.cat === 'pave').map(([s, i]) => [s.id, [paveKind(s, i), '']]));
+  const yardKind = (s) => (DECOR_BY_ID[yardQ] ? yardQ : YARDS[hash(s.id) % YARDS.length]);
+  const laid = Object.fromEntries(list.map((s, i) => [s, i]).filter(([s]) => s.cat === 'pave' || s.cat === 'yard').map(([s, i]) => [s.id, [s.cat === 'yard' ? yardKind(s) : paveKind(s, i), '']]));
+  // 동네 정비 (터 바닥이 동네에 반 넘게 깔리면 그 동네 맨땅도): &nofill 이면 안 깔고 · &skip=yshop 처럼 터를 빼 보며 반 넘게 규칙을 본다
+  if (yardQ !== null && !q0.has('nofill')) { const f = withFill(laid); for (const id of Object.keys(f)) if (!laid[id]) { laid[id] = f[id]; list.push(SPOT_BY_ID[id]); } }
   list.forEach((s, i) => {
-    const ks = DECOR.filter((k) => k.cat === s.cat), k = s.cat === 'pave' ? laid[s.id][0] : ks[i % ks.length].id;
+    const ks = DECOR.filter((k) => k.cat === s.cat), k = laid[s.id] ? laid[s.id][0] : ks[i % ks.length].id;
     const it = makeDecor(k, { ...s, join: paveJoin(s.id, laid) });
     scene.add(it.g);
     items.push(it);
-    if (s.cat !== 'pave') tags.push({ text: `${s.id} ${DECOR_BY_ID[k].name}`, pos: new THREE.Vector3(s.x, -0.2, s.z) });
+    if (s.cat === 'yard') tags.push({ text: `${s.id} ${DECOR_BY_ID[k].name}`, pos: new THREE.Vector3(s.x, -0.2, s.z) });
+    else if (s.cat !== 'pave') tags.push({ text: `${s.id} ${DECOR_BY_ID[k].name}`, pos: new THREE.Vector3(s.x, -0.2, s.z) });
   });
 }
 rows.forEach((list, row) => list.forEach((k, col) => {

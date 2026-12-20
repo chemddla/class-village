@@ -537,6 +537,20 @@ const TOOL = {
   huntBow: () => [P('M17 2c-3 2-4.2 3.2-4.2 4.6s2 2.4 2 5.4-1.4 4.2-2 5.4c-.6 1.3 1.2 3.4 4.2 4.6M17 2v20', NO), P('M11 12.5c-2.4-.5-4.4-2.2-4.8-4.5 2.4 0 4.4 1.8 4.8 4.5z', { wash: LEAF }), P('M12.8 12H3', NO)],
 };
 const TOOL_DAGGER = (c) => [P('M20.5 3.5l-1 5.5-7.5 7.5-3-3L16.5 6z', { wash: c }), P('M7 12l5 5', NO), P('M9.5 14.5 4 20', NO)];
+// ── 마을 꾸미기 터 바닥 네 단계 (위에서 본 바닥 한 조각): 흙 · 자갈 · 돌판 · 보도블록 마당 ──
+const PATCH = 'M3 5h18v14H3z';
+const YARD = {
+  yard_dirt: () => [P(PATCH, { wash: '#e3c99c' }), C(8, 10, 1.9, { wash: GREY }), C(15.5, 14.5, 2.1, { wash: GREY }), dot(15, 8.5), dot(8.5, 15.5)],
+  yard_pebble: () => [P(PATCH, { wash: '#ece6da' }), C(7.8, 9.6, 2.4, { wash: GREY }), C(15.8, 9.4, 2.4, { wash: '#b3ab9f' }), C(11.8, 15, 2.4, { wash: '#b3ab9f' })],
+  yard_stone: () => [P(PATCH, { wash: '#e2dacb' }), P('M12 5v14M3 12h18', NO)],
+  yard_town: () => [P(PATCH, { wash: '#e8d6b4' }), P('M3 9.7h18M3 14.3h18M8 5v4.7M16 5v4.7M12 9.7v4.6M8 14.3V19M16 14.3V19', NO), P('M12 1.8l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2L9.1 3.9l2-.3z', { wash: GOLD })], // 반 장씩 어긋난 돌 + 마지막 단계 별
+};
+const yardCache = new Map();
+export function yardSvg(id) {
+  if (!yardCache.has(id)) yardCache.set(id, YARD[id] ? svg(YARD[id](), `yard-${id}`, undefined) : '');
+  return yardCache.get(id);
+}
+
 const toolCache = new Map();
 export function toolSvg(name) {
   if (!toolCache.has(name)) { const n = TOOL[name]?.(); toolCache.set(name, n ? svg(n, `tool-${name}`, undefined) : undefined); }
