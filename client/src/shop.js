@@ -18,6 +18,7 @@ import { LOANS, STAGE_NAMES, HOUSE_NEED_LV, houseItem } from '../../shared/house
 import { ENH_MAX, ENH_DROP, enhCap, enhKind, enhCost, enhName, enhStep, enhOdds, cannotEnhance } from '../../shared/forge.js';
 import { WINGS, WING_KEYS, donatedCount, museumTotal, museumStage, toNextStage, MUSEUM_STAGES } from '../../shared/museum.js';
 import { ICO } from './icons.js';
+import { toolSvg } from './item-icons.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const fmtC = (n) => `${Number(n || 0).toLocaleString('ko-KR')} ${MONEY}`;
@@ -161,7 +162,11 @@ const costChips = (cost, price, bag) => `<div class="chips">${Object.entries(cos
 // ── 작업대 창: 목재·돌로 몽둥이·생활 도구, 전직하면 제 직업 무기 ──
 // tab: 보일 종류 번호 (MAKE_KINDS · null 이면 모두) · 돌려주는 값: 지금 보일 것이 있는 종류 번호들 (main.js 창 위 탭 줄)
 export const MAKE_KINDS = ['무기', '화살·볼트', '생활 도구', '방어구', '가방'];
-export function renderMakePanel(el, { tab = null, bag, own, lv, job, pick = '', j2 = '', jq = '', js = 0, smith = 0, shop = 0, money = 0, arrows = 0, bolts = 0, bl = 0, up = [], armors = [], worn = [], send }) {
+// 생활 도구 탭 안의 세부 탭: 도구 종류별로 (나무 것과 돌로 바꾼 것은 같은 탭) · 차례: 캐는 도구 → 잡는 도구 → 그 밖
+const LIFE_KIND = { axe: '도끼', pickaxe: '곡괭이', shovel: '삽', rod: '낚싯대', net: '잠자리채', woodnet: '그물', slingshot: '새총', can: '물뿌리개' };
+const LIFE_ORDER = Object.keys(LIFE_KIND);
+const lifeKey = (x) => x.tool ?? x.up ?? x.stock;
+export function renderMakePanel(el, { tab = null, sub = null, setSub = null, bag, own, lv, job, pick = '', j2 = '', jq = '', js = 0, smith = 0, shop = 0, money = 0, arrows = 0, bolts = 0, bl = 0, up = [], armors = [], worn = [], send }) {
   let h = `<h3>${smith ? `작업장 Lv${smith}` : '작업대'}</h3>`;
   if (smith < 5) h += '<p class="inv-help">작업장 레벨이 오르면 만들 수 있는 것이 늘어나요.<br>작업장 표지판 앞에서 <b>X</b>를 눌러 친구들과 함께 레벨을 올려요.</p>';
   // 가방의 재료: 가진 것만 꼬리표로 보인다 (없는 재료는 제작법 쪽에서 빨갛게 보임)
@@ -190,8 +195,17 @@ export function renderMakePanel(el, { tab = null, bag, own, lv, job, pick = '', 
   const all = [...RECIPES].sort((x, y) => kindOf(x) - kindOf(y) || rankOf(x) - rankOf(y)).filter(shown);
   const kinds = [...new Set(all.map(kindOf))];
   if (tab != null && !all.some((r) => kindOf(r) === tab)) h += '<p class="inv-help">아직 만들 수 있는 것이 없어요.</p>';
-  for (const r of all.filter((x) => tab == null || kindOf(x) === tab)) {
-    if (kindOf(r) !== kindNow) { kindNow = kindOf(r); h += `<p class="inv-label">${KIND_NAME[kindNow]}</p>`; }
+  // 생활 도구 탭: 보일 것이 있는 도구 종류만 세부 탭으로 (고른 종류가 없으면 첫 종류)
+  let lifeNow = null;
+  if (tab === 2 && setSub) {
+    const keys = [...new Set(all.filter((x) => kindOf(x) === 2).map(lifeKey))].sort((p, q) => LIFE_ORDER.indexOf(p) - LIFE_ORDER.indexOf(q));
+    if (keys.length) {
+      lifeNow = keys.includes(sub) ? sub : keys[0];
+      h += `<div class="shop-tabs tool-tabs">${keys.map((k) => `<button type="button" data-life="${k}" class="${k === lifeNow ? 'on' : ''}">${k === 'woodnet' ? ei('🕸') : toolSvg(k) ?? ''}${LIFE_KIND[k] ?? k}</button>`).join('')}</div>`;
+    }
+  }
+  for (const r of all.filter((x) => (tab == null || kindOf(x) === tab) && (lifeNow == null || lifeKey(x) === lifeNow))) {
+    if (kindOf(r) !== kindNow) { kindNow = kindOf(r); if (lifeNow == null) h += `<p class="inv-label">${KIND_NAME[kindNow]}</p>`; }
     const owned = own.includes(r.tool) || (r.bag && bl >= r.bag) || (r.up && up.includes(r.up)) || (r.armor && armors.includes(r.armor));
     const better = r.tool && up.includes(r.tool); // 나무 도구인데 이미 돌로 바꿨다
     const price = makePrice(r, shop);
@@ -207,6 +221,7 @@ export function renderMakePanel(el, { tab = null, bag, own, lv, job, pick = '', 
   }
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-make]')) b.onclick = () => send('make', b.dataset.make);
+  for (const b of el.querySelectorAll('button[data-life]')) b.onclick = () => setSub(b.dataset.life);
   return kinds;
 }
 

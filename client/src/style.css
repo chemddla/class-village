@@ -697,6 +697,11 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 .shop-tabs.sub-bar button svg { width: 15px; height: 15px; vertical-align: -3px; }
 .shop-tabs.sub-bar button.up { background: #e3ecd9; }
 .shop-tabs.sub-bar button.up.on { background: #bfe3a8; }
+/* 작업대 생활 도구 탭 안의 도구 종류 탭: 작게, 넘치면 두 줄 */
+.shop-tabs.tool-tabs { flex-wrap: wrap; gap: 4px; margin-top: 0; }
+.shop-tabs.tool-tabs button { flex: 1 0 auto; padding: 4px 8px; font-size: 12px; white-space: nowrap; background: #f5eee0; }
+.shop-tabs.tool-tabs button.on { background: #d9ecf7; }
+.shop-tabs.tool-tabs button svg { width: 16px; height: 16px; vertical-align: -4px; margin-right: 2px; }
 .shop-tabs.trees { flex-wrap: wrap; } /* 가구 공방 나무 9가지: 두 줄 */
 .shop-tabs.trees button { flex: 1 0 17%; padding: 5px 2px; font-size: 12px; }
 .decor-tabs { gap: 3px; }
