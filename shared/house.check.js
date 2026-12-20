@@ -200,18 +200,6 @@ assert.ok(!hallBlocked(...HOME_DESK) && roomAt(...HOME_DESK) === HALL_LOT && hom
 assert.ok(!homeDeskNear(-30, HOME_DESK[1]) && !homeDeskNear(-27.7, HOME_DESK[1]) && !homeDeskNear(0, 0));
 console.log('house: 모두 통과');
 
-// 공사 게시판: 가게 방 안에 서 있고 (막힘), 앞(방 안쪽 -z 0.8m)에 서서 X 를 누를 수 있다
-{
-  const { BUILD_BOARDS, boardNear, VISITS } = await import('./house.js');
-  for (const [id, [x, z]] of Object.entries(BUILD_BOARDS)) {
-    assert.equal(roomAt(x, z), VISITS[id].lot, `${id} 게시판은 그 가게 안`);
-    assert.ok(VISITS[id].blocked(x, z), `${id} 게시판 자리는 막힘`);
-    assert.ok(!VISITS[id].blocked(x, z - 0.8) && boardNear(id, x, z - 0.8), `${id} 게시판 앞에 서서 쓸 수 있음`);
-    assert.ok(Math.hypot(x - VISITS[id].in[0], z - VISITS[id].in[1]) > 1.2, `${id} 게시판은 안 문 앞을 막지 않음`);
-  }
-  console.log('house: 공사 게시판 통과');
-}
-
 // 꽃집 안 (2026-12-19): 미용실·옷가게 방과 겹치지 않고, 안 문 앞은 비어 있고, 바깥 문 앞은 꽃집 서쪽
 {
   const { FLOWER_LOT, FLOWER_ROOM: R, FLOWER_IN, FLOWER_SOLIDS, VISITS, SALON_LOT, CLOTHES_LOT } = await import('./house.js');
@@ -240,7 +228,6 @@ console.log('house: 모두 통과');
   assert.equal(roomAt(60, -310), SMITHY_LOT, '작업장은 그대로');
   for (const [x, z] of PHARM_SOLIDS) assert.ok(v.blocked(x, z), '진열대는 막힘');
   assert.ok(!v.blocked(45, -311.1), '계산대 앞에 설 수 있음');
-  assert.ok(!v.blocked(42.7, -307.9), '공사 게시판 앞에 설 수 있음');
   const { PHARM_BENCH } = await import('./world.js');
   const { CAT_POSTS } = await import('./cats.js');
   assert.ok(roomAt(PHARM_BENCH.x, PHARM_BENCH.z) === PHARM_LOT && v.blocked(PHARM_BENCH.x, PHARM_BENCH.z), '약제대는 약국 안 계산대');
