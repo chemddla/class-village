@@ -2466,13 +2466,15 @@ export const plantKind = (key) => {
   return SEED_BY_ID[item] ? 'flower' : FRUITS.includes(item) ? 'fruit' : null;
 };
 // 그 자리를 팔 수 있는지: 'grass' 풀밭(흙) · 'sand' 모래 · null 못 팜 (물·광장 돌바닥·길·건물 터·집 터·나무·바위 둘레)
-export function groundKind(x, z) {
+// yard: 내 집 구역 (shared/house.js homeZone). 그 구역 안은 풀밭으로 판다 (텐트·울타리·연못은 부르는 쪽에서 houseSolid 로 거른다)
+export function groundKind(x, z, yard = null) {
+  if (yard && Math.abs(x - yard.x) < yard.w / 2 - 0.5 && Math.abs(z - yard.z) < yard.d / 2 - 0.5) return isBlocked(x, z, 0.35) ? null : 'grass';
   if (z < ROOMS_Z) return null; // 집 안 마루는 못 판다
   if (inField(x, z)) return isBlocked(x, z, 0.35) ? null : 'grass';
   if (isBlocked(x, z, 0.35)) return null;
   if (inPlaza(x, z, 0.3) || onRoad(x, z, 0.2)) return null; // 광장 돌바닥·흙길
   for (const p of PLOTS) if (Math.abs(x - p.x) < p.w / 2 + 0.2 && Math.abs(z - p.z) < p.d / 2 + 0.2) return null; // 건물 터
-  if (inLot(x, z, 0.2)) return null; // 집 터 (나중에 주인만 마당을 판다)
+  if (inLot(x, z, 0.2)) return null; // 남의 집 터 (내 집 터는 위의 yard)
   return shoreN(x, z) - islandN(x, z) < BEACH.grass ? 'sand' : 'grass';
 }
 

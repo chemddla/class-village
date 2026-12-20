@@ -8,7 +8,7 @@ import { WebSocketTransport } from '@colyseus/ws-transport';
 import { schema, MapSchema, ArraySchema, StateView } from '@colyseus/schema';
 import {
   ANIM, ANIM_MAX, TOOLS, ARROW, BOLTS, AMMO_OLD, TOOL_DURABILITY, STONE_UP, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook, mergeLook, BALLOON, balloonPath, balloonAt, rollGift, rollGiftTier, giftTier, giftId,
-  WORLD, WOODS, OLD_WOOD, STONES, FRUITS, FOREST_FRUIT, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, FLOWER_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind,
+  WORLD, WOODS, OLD_WOOD, STONES, FRUITS, FOREST_FRUIT, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, FLOWER_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind, zoneAt,
   FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, flowerSpotItem, MUSHROOMS, FISH, BUGS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, SEEDS, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
   PORTALS, PORTAL, portalArrive, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, gatherXp, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, JOB2, JOB2_LEVEL, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
   ELEMENTS, TELEPORT, canTeleport, PLAYER_STATUS,
@@ -50,7 +50,7 @@ import { MONEY_MAX, ownList, ownText, bagRoom, BAG_INF, POTION_BY_ID, POTION_CD,
 import { rollLoot, LOOT, bossExtraLoot, dgBoxId, dgBoxDiff, dgBoxKind, rollDgBox } from '../shared/loot.js';
 import { BUILDINGS, ALWAYS_OPEN, WOOD_LEVELS, cleanVillage, onNewBridge, standing, inBuilt, CRAFTED, buildLevel } from '../shared/ages.js';
 import * as classes from './classes.js';
-import { visitDoor, houseSolid, inRooms, mapKey, HOUSE_ITEMS, HALL_OUT, roomAt, SALON_LOT, salonChairNear, HALL_LOT, hallSeatNear } from '../shared/house.js';
+import { visitDoor, houseSolid, homeZone, inRooms, mapKey, HOUSE_ITEMS, HALL_OUT, roomAt, SALON_LOT, salonChairNear, HALL_LOT, hallSeatNear } from '../shared/house.js';
 import { clothList, CLOTH_KEYS, origList } from '../shared/clothes.js';
 import { armorList, wornList } from '../shared/armor.js';
 import { enhOf, enhText } from '../shared/forge.js';
@@ -689,6 +689,10 @@ class VillageRoom extends Room {
       client.userData = { ...client.userData, shovelAt: now };
       return true;
     };
+    // 집 터(구역)는 그 집 주인만 파고·심고·파낸다 (남의 마당 꽃은 못 캔다)
+    const yardOf = (client) => homeZone(this.who?.get(client.sessionId)?.home);
+    const othersYard = (client, x, z) => { const q = zoneAt(x, z); return !!q && q !== yardOf(client); };
+    const yardNo = (client) => client.send('homeNo', '남의 집 마당이에요. 집 주인만 꽃을 심고 캘 수 있어요');
     this.onMessage('dig', (client, at) => {
       const p = this.state.players.get(client.sessionId);
       if (!p || !Array.isArray(at) || !hasTool(p, 'shovel') || !shovelReady(client)) return;
@@ -699,8 +703,8 @@ class VillageRoom extends Room {
       // 구덩이는 1m 칸에 맞춰 판다 (꽃을 줄 맞춰 심고 대각선 교배를 하기 쉽게). 화석 자리는 판 자리 그대로로 본다
       const gx = snapGrid(x);
       const gz = snapGrid(z);
-      const k = groundKind(gx, gz);
-      if (!k) return;
+      const k = groundKind(gx, gz, yardOf(client));
+      if (!k || (zoneAt(gx, gz) && this.houseAt(gx, gz))) return; // 마당의 텐트·울타리·연못 자리는 못 판다
       for (const h of this.state.holes.values()) if (Math.hypot(fromCm(h.x) - gx, fromCm(h.z) - gz) < DIG_HOLE.r * 2) return;
       for (const pl of this.state.plants.values()) if (Math.hypot(fromCm(pl.x) - gx, fromCm(pl.z) - gz) < DIG_HOLE.r * 1.6) return; // 심은 자리는 못 판다
       if (this.state.holes.size >= DIG_HOLE.max) this.state.holes.delete(this.state.holes.keys().next().value);
@@ -806,6 +810,7 @@ class VillageRoom extends Room {
       if (!h || !kind || !(p.bag.get(key) > 0)) return;
       const { item, g: from } = plantItem(key);
       if (Math.hypot(fromCm(h.x) - fromCm(p.x), fromCm(h.z) - fromCm(p.z)) > DIG_HOLE.reach + 0.3) return;
+      if (othersYard(client, fromCm(h.x), fromCm(h.z))) return yardNo(client);
       this.state.holes.delete(hid);
       const left = p.bag.get(key) - 1;
       if (left > 0) p.bag.set(key, left); else p.bag.delete(key);
@@ -837,7 +842,9 @@ class VillageRoom extends Room {
           if (!seed || Math.random() >= BREED.chance) continue;
           // 네모의 남은 두 모서리 중 빈 곳 (구덩이·심은 것이 없고 팔 수 있는 땅)
           const corners = [[pl.x, o.z], [o.x, pl.z]].filter(([cx, cz]) => {
-            if (!groundKind(fromCm(cx), fromCm(cz))) return false;
+            // 마당 꽃은 같은 마당 안에만 새싹이 난다
+            const yard = zoneAt(fromCm(pl.x), fromCm(pl.z));
+            if (!groundKind(fromCm(cx), fromCm(cz), yard) || (yard && (zoneAt(fromCm(cx), fromCm(cz)) !== yard || this.houseAt(fromCm(cx), fromCm(cz))))) return false;
             for (const q of this.state.plants.values()) if (Math.hypot(q.x - cx, q.z - cz) < 50) return false;
             for (const h of this.state.holes.values()) if (Math.hypot(h.x - cx, h.z - cz) < 50) return false;
             return true;
@@ -857,6 +864,7 @@ class VillageRoom extends Room {
       const pl = this.state.plants.get(String(id));
       if (!p || !pl || !shovelReady(client)) return;
       if (Math.hypot(fromCm(pl.x) - fromCm(p.x), fromCm(pl.z) - fromCm(p.z)) > DIG_HOLE.reach + 0.3) return;
+      if (othersYard(client, fromCm(pl.x), fromCm(pl.z))) return yardNo(client);
       const key = pl.g > 0 ? `${pl.f}@${pl.g}` : pl.f;
       const have = p.bag.get(key) ?? 0;
       if (bagRoom(p.bag, key, p.bl) <= 0) return;
@@ -875,6 +883,7 @@ class VillageRoom extends Room {
       const h = this.state.holes.get(String(id));
       if (!p || !h || !shovelReady(client)) return;
       if (Math.hypot(fromCm(h.x) - fromCm(p.x), fromCm(h.z) - fromCm(p.z)) > DIG_HOLE.reach + 0.3) return;
+      if (othersYard(client, fromCm(h.x), fromCm(h.z))) return yardNo(client);
       this.state.holes.delete(String(id));
     });
     // ── 곡괭이 ──
