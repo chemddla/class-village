@@ -61,6 +61,7 @@ import { createMinimap } from './minimap.js';
 import { createGuide } from './guide.js';
 import { brText, brHtml } from './lines.js';
 import { createParty } from './party.js';
+import { createTrade } from './trade.js';
 import { createRace } from './race.js';
 import { inRace } from '../../shared/race.js';
 import { createDungeon } from './dungeon.js';
@@ -2218,6 +2219,7 @@ function eatHeal(r) {
 }
 const FRUIT_ICON = { peach: '🍑', apple: '🍎', orange: '🍊', pear: '🍐', cherry: '🍒', acorn: '🌰', grape: '🍇', blueberry: '🫐' };
 const bag = new Map(); // 내 가방에 든 과일: 이름 → 개수 (서버가 정함)
+let tradeUi = null; // 친구와 아이템 교환 창 (client/src/trade.js, 아래에서 만든다). 가방·돈이 바뀌면 다시 그린다
 const drops = new Map(); // 땅에 떨어진 과일: 번호 → { x, z, f } (서버가 정함)
 const dex = new Map(); // 내 도감: 물고기 id → 잡은 마릿수 (서버가 정함)
 const announced = new Set(); // '도감에 새로 등록!'을 이미 알린 물고기
@@ -3242,6 +3244,7 @@ function itemIcon0(id) {
 }
 function renderInv() {
   renderUse(); // 소모품 칸 개수도 같이
+  tradeUi?.render(); // 거래 중이면 옆 가방 창도
   renderEquip(); // 장비 창도 같은 것(가진 도구·방어구·든 무기)을 보여 준다
   const scroll = ui.inv.querySelector('.inv-grid')?.scrollTop ?? 0; // 다시 그려도 보던 자리 그대로
   ui.inv.innerHTML = '<h3>가방(인벤토리) <small>(I)</small></h3>';
@@ -3801,6 +3804,7 @@ function applyOwn() {
 }
 function setMoney(v, prev) {
   money = v;
+  tradeUi?.render();
   moneyEl.querySelector('em').textContent = fmtC(v);
   if (!$id('salon-panel').classList.contains('hidden')) salonQuiz.refresh(); // 머리 하기 버튼 (돈이 모자라면 못 누름)
   renderCloth(); // 옷 사기 버튼
@@ -4788,7 +4792,7 @@ function renderInfo() {
     <button type="button" class="info-more">▲ 간단히 보기</button>` : ''}`;
 }
 
-// ── 친구 우클릭: 작은 메뉴(세부 정보 · 파티 초대/가입 신청) → 친구 정보 창 (그 친구의 스텟·능력치·장비) ──
+// ── 친구 우클릭: 작은 메뉴(세부 정보 · 파티 초대/가입 신청 · 거래 신청) → 친구 정보 창 (그 친구의 스텟·능력치·장비) ──
 // 보이는 친구는 경험치·직업·방어구가 모두 와 있어서 (서버 Player) 내 정보 창과 같은 계산으로 그린다. 파티 일은 client/src/party.js
 const peekMenu = document.createElement('div');
 peekMenu.id = 'peek-menu';
@@ -4824,9 +4828,11 @@ function renderPeekMenu() {
   const p = peekP(peekSid);
   if (!p) { peekMenu.classList.add('hidden'); return; }
   const a = party.actFor(peekSid);
+  const tr = tradeUi.actFor(peekSid);
   peekMenu.innerHTML = `<div class="peek-who">${escHtml(p.name)} <small>Lv ${levelOf(p.xp ?? 0).lv} · ${jobTitle(p.job, p.j2)}</small></div>
     <button type="button" data-peek="info">${ei('🔍')} 세부 정보</button>
-    <button type="button" data-peek="party"${a.off ? ' disabled' : ''}>${ei('🤝')} ${a.label}</button>`;
+    <button type="button" data-peek="party"${a.off ? ' disabled' : ''}>${ei('🤝')} ${a.label}</button>
+    <button type="button" data-peek="trade"${tr.off ? ' disabled' : ''}>${ICO.trade} ${tr.label}</button>`;
 }
 canvas.addEventListener('contextmenu', (e) => {
   if (onArena || !room || !me) return;
@@ -4844,6 +4850,7 @@ peekMenu.addEventListener('click', (e) => {
   if (!b || b.disabled) return;
   peekMenu.classList.add('hidden');
   if (b.dataset.peek === 'info') { peekPanel.classList.remove('hidden'); renderPeek(); }
+  else if (b.dataset.peek === 'trade') tradeUi.ask(peekSid);
   else party.act(peekSid, peekP(peekSid)?.name ?? '친구');
 });
 function renderPeek() {
@@ -6753,6 +6760,7 @@ function attach(r) {
   if (onDungeon) r.send('dg'); // 던전에서 다시 접속: 끊긴 동안 열린 문·쓰러진 몬스터를 다시 받는다
   const $ = timedCallbacks(getStateCallbacks(r));
   party.attach(r);
+  tradeUi.attach(r);
   race.attach(r);
   duel.attach(r);
   burger.attach(r);
@@ -8424,6 +8432,7 @@ const clock = new THREE.Clock();
 const minimap = createMinimap($id('minimap'));
 // 파티: 메뉴의 파티 창 · P 로 초대 · 오른쪽 초대 창 · 작은 지도의 파티원 (client/src/party.js)
 const party = createParty({ toast, getRoom: () => room, getMe: () => me, others, onChange: (pt) => { if (pt?.members.length > 1) { tutFlags.party = true; renderTut(); } }, onList: () => { if (!peekMenu.classList.contains('hidden')) renderPeekMenu(); } }); // 튜토리얼: 친구와 파티를 맺었다
+tradeUi = createTrade({ toast, getRoom: () => room, getBag: () => bag, getMoney: () => money, icon: itemIcon, getMe: () => me, others }); // 친구와 아이템 교환 (우클릭 → 거래 신청)
 $id('party-btn').addEventListener('click', () => party.toggle());
 // 미니맵 크기: 왼쪽 위 손잡이를 끌어 키우고 줄인다 (이 브라우저에 기억). 고르기 전에는 화면 크기에 맞춘 기본 크기 (style.css)
 const MAP_MIN = 90;

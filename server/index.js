@@ -30,6 +30,7 @@ import { cleanStore } from '../shared/store.js';
 import { feastXp } from '../shared/donate.js';
 import { setupShop, hasTool, TUT_MAX, MQ_MAX, questKill, questRun, questMana, questDie, questClearAll, skillList, jobActive } from './shop.js';
 import { setupParty } from './party.js';
+import { setupTrade } from './trade.js';
 import { setupJob2, job2Next, job2Complete, job2Clear, giveJob2Tool, job2Kill, job2Hurt, job2Died } from './job2.js';
 import { setupRace } from './race.js';
 import { setupDuel } from './duel.js';
@@ -421,6 +422,7 @@ class VillageRoom extends Room {
     this.state.snowballs = new MapSchema();
     setupSnow(this); // 눈 오는 날 눈사람 만들기 (server/snow.js)
     this.party = setupParty(this); // 파티: 들판에서 만들기·초대·탈퇴·해체·추방, 파티원 자리, 파티 사냥 보너스 (server/party.js)
+    this.trade = setupTrade(this); // 친구와 아이템 교환: 우클릭 → 거래 신청 (server/trade.js)
     this.dungeon = setupDungeon(this); // 들판 던전 · 애기곰의 숲길 (server/dungeon.js)
     setupMail(this); // 우편함 (server/mail.js): 레이드 보상 등을 우편으로 · 메뉴 우편에서 받기
     this.raid = setupRaid(this); // 레이드: 이번 주 공유 체력 거대 보스 (server/raid.js)
@@ -2339,6 +2341,7 @@ class VillageRoom extends Room {
     const p = this.state.players.get(client.sessionId);
     if (!p) return;
     const replaced = this.replaced.delete(client.sessionId);
+    this.trade.gone(client.sessionId); // 거래 중이었으면 없던 일로 (잠깐 끊겨도 바로)
     const why = replaced ? '다른 기기·새 탭으로 다시 들어옴' : consented ? '' : leaveWhy(client, this.bye.get(client.sessionId));
     if (!consented && !replaced) {
       // 와이파이가 끊기거나 화면이 꺼진 경우: 잠시 기다린다
@@ -2387,6 +2390,7 @@ class VillageRoom extends Room {
   onDispose() {
     this.saveAll();
     this.dungeon.persist(); // 모두 나가 닫히는 방: 끝난 판이 파일에 남지 않게
+    this.trade.stop();
     rooms.delete(this);
   }
 }

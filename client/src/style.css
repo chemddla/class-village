@@ -1214,3 +1214,70 @@ body:has(#burger-game:not(.hidden)) #toast { z-index: 60; } /* 주방 화면 위
 #tutorial > .win-x ~ h4, #party-ask > .win-x ~ p { padding-right: 26px; }
 #mail-panel > .win-x { padding: 0; border: none; background: #f3ead8; color: var(--ink); font-size: 14px; }
 #mail-panel > .win-x:hover { background: #e6d8bd; }
+
+/* 친구와 아이템 교환 (client/src/trade.js): 신청 창은 파티 초대 창 아래 · 거래 창은 화면 가운데, 그 오른쪽에 내 가방 */
+#trade-ask {
+  position: fixed; right: 12px; top: 66%; transform: translateY(-50%); z-index: 8;
+  width: min(260px, calc(100% - 24px)); padding: 14px 16px; border: 3px solid #8fd6bd;
+}
+#trade-ask p { margin: 0 0 10px; font-size: 15px; line-height: 1.45; }
+#trade-ask p .ico { width: 20px; height: 20px; vertical-align: -4px; margin-right: 4px; }
+#trade-ask div { display: flex; gap: 8px; }
+#trade-ask div button { flex: 1; border: none; border-radius: 12px; padding: 9px; font-weight: 800; font-size: 15px; cursor: pointer; }
+#trade-ask .yes { background: var(--accent); color: #fff; }
+#trade-ask div .no { background: #f3ead8; color: var(--ink); }
+#trade-ask small { display: block; margin-top: 8px; font-size: 12px; color: var(--muted); }
+#trade-win {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 12;
+  display: flex; gap: 10px; align-items: flex-start; max-width: calc(100% - 16px); max-height: calc(100% - 16px);
+}
+#trade-win.hidden { display: none; }
+#trade-panel { position: relative; width: 440px; padding: 14px 16px; }
+#trade-panel h3 { margin: 0 0 10px; display: flex; align-items: center; gap: 6px; }
+#trade-panel h3 .ico { width: 22px; height: 22px; }
+.tr-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tr-side { min-width: 0; padding: 8px; border-radius: 14px; background: #f6efe1; border: 3px solid transparent; transition: border-color 0.2s; }
+.tr-side.locked { border-color: #ffc531; }
+.tr-side.oked { border-color: #6cc59f; background: #eef8ef; }
+.tr-who { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin: 0 2px 6px; font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; }
+.tr-tag { flex: none; padding: 2px 7px; border-radius: 999px; font-size: 11px; background: #e9dfcb; color: var(--muted); }
+.tr-tag.lock { background: #ffe39a; color: #7a5a10; }
+.tr-tag.ok { background: #bfe9cf; color: #2f7a52; }
+.tr-grid { grid-template-columns: repeat(4, 1fr); max-height: none; }
+.tr-grid .inv-cell.empty { cursor: default; }
+/* 거래 칸은 좁아서 그림이 칸을 꽉 채우면 개수가 그림 선에 묻힌다 → 그림을 줄이고 개수 밑에 옅은 바탕 */
+.tr-grid .inv-cell i .ico, #trade-bag .inv-cell i .ico { width: 22px; height: 22px; }
+.tr-grid .inv-cell em, #trade-bag .inv-cell em { right: 2px; bottom: 1px; padding: 0 3px; border-radius: 6px; background: rgba(255, 250, 240, 0.9); line-height: 1.25; }
+.tr-coin { display: flex; align-items: center; gap: 5px; margin-top: 6px; font-size: 14px; }
+.tr-coin .ico { width: 20px; height: 20px; flex: none; }
+.tr-coin input { flex: 1; min-width: 0; padding: 5px 7px; border: 2px solid #e2d5bc; border-radius: 8px; font: inherit; font-size: 13px; background: #fffaf0; color: var(--ink); }
+.tr-coin button { flex: none; padding: 5px 8px; border: none; border-radius: 8px; background: #ffd27a; color: var(--ink); font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+.tr-coin button:disabled, .tr-coin input:disabled { opacity: 0.55; cursor: default; }
+.tr-log { height: 92px; margin-top: 10px; padding: 6px 9px; overflow-y: auto; border-radius: 12px; background: #fffdf7; border: 2px solid #efe5d2; font-size: 13px; line-height: 1.45; overscroll-behavior: contain; }
+.tr-log p { margin: 0; word-break: break-all; }
+.tr-log p.me b { color: #3b8fc4; }
+.tr-log p.sys { color: var(--muted); font-size: 12px; }
+.tr-say { display: flex; gap: 6px; margin-top: 6px; }
+.tr-say input { flex: 1; min-width: 0; padding: 7px 9px; border: 2px solid #e2d5bc; border-radius: 10px; font: inherit; font-size: 13px; background: #fffaf0; color: var(--ink); }
+.tr-say button { flex: none; width: 38px; border: none; border-radius: 10px; background: #dff0fb; color: var(--ink); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.tr-say button .ico { width: 20px; height: 20px; }
+.tr-help { margin: 8px 0 0; font-size: 12px; font-weight: 600; line-height: 1.5; color: var(--muted); }
+.tr-help b { color: var(--ink); }
+.tr-btns { display: flex; gap: 8px; margin-top: 10px; }
+.tr-btns button { flex: 1; padding: 10px 6px; border: none; border-radius: 12px; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+.tr-btns .tr-lock { background: #ffd27a; color: var(--ink); }
+.tr-btns .tr-ok { background: var(--accent); color: #fff; }
+.tr-btns .tr-no { flex: 0.6; background: #f3ead8; color: var(--ink); }
+.tr-btns button:disabled { opacity: 0.5; cursor: default; }
+#trade-bag { width: 236px; padding: 14px; max-height: min(560px, calc(100vh - 16px)); overflow-y: auto; }
+#trade-bag h3 { margin: 0 0 6px; }
+#trade-bag h3 small { color: var(--muted); font-size: 13px; }
+#trade-bag .inv-grid { max-height: min(300px, 42vh); }
+.tr-pick { margin-top: 8px; padding: 8px; border-radius: 12px; background: #f6efe1; }
+.tr-pick .nm { font-size: 14px; font-weight: 800; margin-bottom: 6px; }
+.tr-pick .btns { display: flex; gap: 6px; }
+.tr-pick button { flex: 1; padding: 7px 4px; border: none; border-radius: 9px; background: var(--accent); color: #fff; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
+@media (max-width: 700px) {
+  #trade-win { flex-direction: column; align-items: stretch; overflow-y: auto; }
+  #trade-panel, #trade-bag { width: min(420px, calc(100vw - 24px)); max-height: none; }
+}
