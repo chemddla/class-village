@@ -7,7 +7,7 @@ import { FURNITURE, TREES, HOUSE_ITEMS, craftCost, craftPrice, cannotCraft, cell
 import { makeLabel } from './label.js';
 import { itemName, LACK } from '../../shared/shop.js';
 import { fmtC } from './shop.js';
-import { paint, vertexColorToon, litToon, addOutline } from './materials.js';
+import { paint, vertexColorToon, litToon, addOutline, basic } from './materials.js';
 import { HOME_HOURS, openAt } from '../../shared/weather.js';
 import { makeFx } from './build.js';
 
@@ -1332,7 +1332,7 @@ export function roomGeometry(lot, h) {
 const GLOBE_Y = 0.37; // 스노볼 유리구슬 가운데 높이 (마루 0.1 + 0.27)
 const globeSpots = (lot, h) => h.furn.filter((f) => houseItem(f[0])?.def.id === 'snowglobe').map((f) => furnWorld(lot, h, f[1], f[2]));
 const GLASS_GEO = new THREE.SphereGeometry(0.17, 16, 12);
-const GLASS_MAT = new THREE.MeshBasicMaterial({ color: 0xd8f2ff, transparent: true, opacity: 0.35, depthWrite: false });
+const GLASS_MAT = basic(0xd8f2ff, { transparent: true, opacity: 0.35, depthWrite: false }); // basic: 땅이 휘는 만큼 같이 휜다 (그냥 MeshBasicMaterial 이면 위아래로 떠 보인다)
 export function roomFx(lot, h) {
   const g = makeFx(h.furn.filter((f) => houseItem(f[0])?.def.id === 'hearth').map((f) => {
     const cells = furnCells(f);

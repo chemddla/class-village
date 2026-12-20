@@ -10,7 +10,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { MUSEUM_ROOMS, MUSEUM_DESK } from '../../shared/house.js';
 import { FISH, BUGS, FOSSILS } from '../../shared/world.js';
 import { WINGS, WING_KEYS, donatedCount, museumStage, MUSEUM_STAGES, toNextStage } from '../../shared/museum.js';
-import { paint, vertexColorToon, addOutline } from './materials.js';
+import { paint, vertexColorToon, addOutline, basic } from './materials.js';
 import { exhibitFish, exhibitBug, exhibitFossil } from './museum-models.js';
 
 const box = (w, h, d, x, y, z, color) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color);
@@ -19,7 +19,7 @@ const ball = (r, x, y, z, color, sx = 1, sy = 1, sz = 1, seg = 8) => paint(new T
 const cone = (r, h, x, y, z, color, seg = 6) => paint(new THREE.ConeGeometry(r, h, seg).translate(x, y, z), color);
 const merge = (parts) => mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
 const solid = (parts, line = 0.02) => { const m = addOutline(new THREE.Mesh(merge(parts), vertexColorToon), line); m.frustumCulled = false; return m; };
-const see = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
+const see = (color, opacity) => basic(color, { transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide }); // basic: 땅이 휘는 만큼 같이 휜다 (그냥 MeshBasicMaterial 이면 위아래로 떠 보인다)
 const GLASS = see(0xcfefff, 0.16);
 let seed = 7;
 const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647); // 늘 같은 흩어짐
@@ -101,7 +101,7 @@ function plate(title, cells, w, h, { cols = cells.length || 1, bg = '#f6efdf', f
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
-  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex }));
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), basic(0xffffff, { map: tex })); // 이름판도 basic (학급 기부함 간판과 같은 까닭)
 }
 const place = (m, x, y, z, ry = 0) => { m.position.set(x, y, z); m.rotation.y = ry; return m; };
 const cells = (list, got) => list.map((s) => [s.name, got?.[s.id] ?? '']);

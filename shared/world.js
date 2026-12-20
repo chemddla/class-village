@@ -1225,7 +1225,7 @@ export const PLOTS = [
   { id: 'workshop', name: '가구 공방 터', x: -16, z: 9, w: 8, d: 6, door: 'n' }, // 북쪽 큰 문으로 들어간다 (shared/house.js WORKSHOP_ROOM)
   { id: 'smithy', name: '작업장 터', x: 16, z: -2.5, w: 8, d: 6, door: 's', signDx: -2, signOut: 0.8 }, // 문으로 들어간다 (shared/house.js SMITHY_ROOM) · 표지판은 문 왼쪽 모루 앞 (오른쪽엔 작업대)
   { id: 'seed', name: '꽃집 터', x: 7.5, z: 19, w: 8, d: 6, door: 'w' },
-  { id: 'townhall', name: '마을회관 터', x: -9, z: 23.5, w: 12, d: 9, door: 'e', signDx: -2.2 }, // 문으로 들어간다 (shared/house.js HALL_ROOM) · 표지판은 문 남쪽 (북쪽엔 꾸미기 작업대)
+  { id: 'townhall', name: '마을회관 터', x: -9, z: 23.5, w: 9, d: 12, door: 'e', signDx: -2.2, gen: [12, 9] }, // 앞(문 쪽)이 넓고 얕다: 안(HALL_ROOM 11×8)과 같은 꼴 · gen: 숲 만들기에서 쓰는 예전 크기 (나무·바위 자리가 예전과 같게, 새 터에 든 것은 밀어낸다) · 문으로 들어간다 (shared/house.js HALL_ROOM) · 표지판은 문 남쪽 (북쪽엔 꾸미기 작업대)
   { id: 'orchard', name: '공동 과수원 터', x: 42, z: 14, w: 16, d: 12, door: 'n' },
   { id: 'ranch', name: '사육장 터', x: 26, z: 12.5, w: 10, d: 8, door: 'n' }, // 나무 그물로 잡은 몬스터를 풀어 기른다 (shared/ages.js RANCH)
   { id: 'museum', name: '박물관 터', x: -10, z: -27, w: 10, d: 7, door: 'e' },
@@ -1303,7 +1303,8 @@ export const inLot = (x, z, margin = 0) => HOUSE_ZONES.some((l) => Math.abs(x - 
 function inPlot(x, z, margin) {
   for (const p of PLOTS) {
     if (p.late) continue;
-    if (Math.abs(x - p.x) < p.w / 2 + margin && Math.abs(z - p.z) < p.d / 2 + margin) return true;
+    const [w, d] = p.gen ?? [p.w, p.d];
+    if (Math.abs(x - p.x) < w / 2 + margin && Math.abs(z - p.z) < d / 2 + margin) return true;
   }
   return false;
 }
@@ -1405,7 +1406,7 @@ export function generateWorld(seed = 20261118) {
   // 나중에 더한 건물 터(late) 안에 들어간 나무·바위·지형지물은 터 밖 가장 가까운 쪽으로 밀어낸다 (번호·나머지 자리는 그대로)
   // 문 쪽(길 쪽)으로는 밀지 않는다: 문 앞을 막으면 들어갈 수 없다
   for (const p of PLOTS) {
-    if (!p.late) continue;
+    if (!p.late && !p.gen) continue;
     for (const o of [...trees, ...rocks, ...props]) {
       const m = (o.r ?? 0) + 0.3;
       const dx = o.x - p.x, dz = o.z - p.z;

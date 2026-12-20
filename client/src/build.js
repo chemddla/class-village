@@ -756,7 +756,7 @@ function building(id, age, W, D, lv = 5) {
       parts.push(box(0.85, 0.55, 0.07, bw / 2 + 0.75, H - 0.65, front + 0.1, C.plank), box(0.95, 0.07, 0.08, bw / 2 + 0.75, H - 0.36, front + 0.1, C.logDark), box(0.95, 0.07, 0.08, bw / 2 + 0.75, H - 0.94, front + 0.1, C.logDark));
       parts.push(cyl(0.18, 0.04, bw / 2 + 0.75, H - 0.65, front + 0.16, 0xf2c94c, { rx: Math.PI / 2, seg: 12 }), cyl(0.1, 0.05, bw / 2 + 0.75, H - 0.65, front + 0.17, 0xd9a92e, { rx: Math.PI / 2, seg: 10 }));
     }
-  } else if (id === 'clothes') { // 옷가게: 크림색 벽 + 분홍 박공지붕 · 앞을 가로지르는 줄무늬 물결 차양 · 문 양옆 큰 쇼윈도(옷 입은 마네킹) · 티셔츠 간판 · 문 옆 옷걸이대
+  } else if (id === 'clothes') { // 옷가게: 크림색 벽 + 분홍 박공지붕 · 앞을 가로지르는 줄무늬 차양 · 문 양옆 큰 쇼윈도(옷 입은 마네킹) · 티셔츠 간판 · 문 옆 옷걸이대
     //   Lv2 쇼윈도 밑 꽃상자 · 간판에 옷걸이 · Lv3 반대편 옷걸이대 하나 더 · 문 앞 매트
     const rise = Math.min(1.6, bw * 0.36);
     const PINK = 0xf28aa0, PINK2 = 0xd9637d, CREAM = 0xfdf3e3, WHITE = 0xfffaf2;
@@ -784,13 +784,12 @@ function building(id, age, W, D, lv = 5) {
       mannequin(x, front + 0.12, top, low, skirt, hat);
       parts.push(box(0.05, 1.3, 0.02, x - ww * 0.18, 1.07, front + 0.125, 0xffffff)); // 유리 반짝 줄
     });
-    // 앞을 가로지르는 줄무늬 차양 (쇼윈도·문 위) + 아래 물결 끝
+    // 앞을 가로지르는 줄무늬 차양 (쇼윈도·문 위)
     const aw = bw - 0.3, n = Math.max(8, Math.round(aw / 0.36)), ay = 1.95;
     for (let k = 0; k < n; k++) {
       const x = -aw / 2 + (k + 0.5) * (aw / n);
       const col = k % 2 ? WHITE : PINK;
       parts.push(paint(new THREE.BoxGeometry(aw / n, 0.05, 0.7).rotateX(0.42).translate(x, ay, front + 0.36), col));
-      parts.push(paint(new THREE.CylinderGeometry(aw / n / 2, aw / n / 2, 0.04, 10, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI).translate(x, ay - 0.15, front + 0.68), col));
     }
     // 티셔츠 간판 (지붕 밑 박공벽): 둥근 판 + 티셔츠 모양
     const sy = H + 0.35, sz = front + 0.08;

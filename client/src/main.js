@@ -3593,7 +3593,7 @@ const workshopView = createWorkshopView(scene); // 가구 공방 안: 가구 용
 const flowerView = createFlowerView(scene); // 꽃집 안: 아기자기한 꽃 가게
 const pharmView = createPharmView(scene); // 약제소 안: 깔끔한 동네 약국
 const museumView = createMuseumView(scene); // 박물관 안: 로비 + 해양관·곤충관·화석관 (기증된 생물 전시)
-const boards = Object.fromEntries(Object.entries(BUILD_BOARDS).map(([id, at]) => [id, createBuildBoard(scene, at)])); // 미용실·옷가게 안 공사 게시판
+const boards = Object.fromEntries(Object.entries(BUILD_BOARDS).map(([id, at]) => [id, createBuildBoard(scene, at, id)])); // 가게 안 공사 게시판 (가게마다 다른 모양)
 // 공사 창을 여는 곳: 바깥 공사 표지판 · 가게 안 공사 게시판 → 건물 id
 const buildSpot = (x, z) => nearSite(x, z) || Object.keys(BUILD_BOARDS).find((id) => inRoom === VISITS[id].lot && boardNear(id, x, z)) || null;
 const todayStock = () => clothesStock(clothesDay(Date.now(), freeServer));
