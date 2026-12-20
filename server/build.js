@@ -28,7 +28,7 @@ import { cleanMuseum } from '../shared/museum.js';
 
 // 서버 움직임 검사(isBlocked)는 학급 마을을 가리지 않아, 안이 있는 건물 표지판은 늘 지나갈 수 있게 둔다 (화면이 짓기 전에는 막는다)
 // shortcut: 짓기 전 표지판도 서버는 안 막음, 서버가 학급마다 막힘을 따로 보게 되면 그때 마을별로
-for (const id of Object.keys(VISITS)) SIGNS_GONE.add(id);
+for (const id of [...Object.keys(VISITS), 'board']) SIGNS_GONE.add(id); // 마을 게시판도 서면 표지판을 치운다
 
 const GIVE_GAP = 250; // 너무 빠른 연속 내기는 무시 (ms)
 const GIVE_MAX = 999; // 한 번에 낼 수 있는 가장 많은 개수 ('전부')

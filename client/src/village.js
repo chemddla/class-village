@@ -1278,7 +1278,7 @@ function buildPlots(group, labels, plotLabels, plotSigns) {
   for (const p of PLOTS) {
     const g = plotSign(p);
     const rot = g.ax ? 0 : Math.PI / 2; // 판이 길게 놓이는 방향
-    const own = VISITS[p.id] ? [] : parts;
+    const own = VISITS[p.id] || p.id === 'board' ? [] : parts; // 마을 게시판도: 서면 게시판 앞에서 바로 키운다
     own.push(paint(new THREE.BoxGeometry(0.12, 1.0, 0.12).translate(g.x, 0.5, g.z), 0xa8764a));
     own.push(paint(new THREE.BoxGeometry(1.1, 0.55, 0.08).rotateY(rot).translate(g.x + g.nx * 0.07, 1.0, g.z + g.nz * 0.07), 0xe8c48a));
     if (own !== parts) group.add(plotSigns[p.id] = addOutline(new THREE.Mesh(mergeGeometries(own), vertexColorToon), 0.02));
