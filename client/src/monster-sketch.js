@@ -6203,6 +6203,7 @@ const SETS = {
   geomiSkill: { list: geomiSkillRow, title: '테이프 거미 스킬 효과 시안', link: '?set=geomiSkill', real: 1.25, spacing: 0, dist: 3.2, onlyFront: true }, // 게임 속 크기
   geomi: { list: forestRow(createGeomi, GEOMI_MOTIONS, 'spin'), title: '테이프 거미 점검 시안', link: '?set=geomi', cols: 4, spacing: 0.6, rowGap: 0.8, dist: 2.6, onlyFront: true, onlySpacing: 0.6 }, // 안개 수렁 Lv35
   manyeon: { list: forestRow(createManyeon, MANYEON_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'howl', 'tail', 'phase', 'hit', 'die']), title: '늪지기 만년필 점검 시안', link: '?set=manyeon', cols: 4, spacing: 0.7, rowGap: 0.9, dist: 3.4, onlyFront: true, onlySpacing: 0.7 }, // 늪 필드보스 Lv40
+  akeo: { list: forestRow(createAkeo, AKEO_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'tail', 'phase', 'hit', 'die']), title: '왕악어 점검 시안', link: '?set=akeo', cols: 4, spacing: 0.9, rowGap: 0.9, dist: 3.6, onlyFront: true, onlySpacing: 0.9 }, // 늪 던전 보스
   swamp: { list: swamp, title: '갈대 어귀 몬스터 시안', link: '?set=swamp', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 소금쟁이 · 우렁이 · 물풀이
   swampDeep: { list: swampDeep, title: '버들·수렁 몬스터 시안', link: '?set=swampDeep', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 6.2, onlyFront: true, onlySpacing: 0.6 }, // 가물치 · 왜가리 · 먹물 벼루 · 찌릿 장어 · 바위 거북 · 테이프 거미
   swampBoss: { list: swampBoss, title: '늪 보스 시안', link: '?set=swampBoss', cols: 11, spacing: 0.6, rowGap: 1.0, dist: 5.2, onlyFront: true, onlySpacing: 0.7 }, // 늪지기 만년필 · 왕악어
@@ -6252,6 +6253,7 @@ const HUNTS = [
     ['바위 거북', ['geobuk']],
     ['테이프 거미', ['geomi', 'geomiSkill']],
     ['늪지기 만년필', ['manyeon']],
+    ['왕악어', ['akeo']],
     ['늪 몬스터 묶음', ['swamp', 'swampDeep', 'swampBoss']],
   ]],
   ['후보', [
