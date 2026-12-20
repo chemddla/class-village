@@ -8596,6 +8596,7 @@ function coverUntilMe() {
 }
 function uncover() {
   loading.remove();
+  uncoveredAt = performance.now();
   waitMeUntil = 0;
 }
 let firstDrawn = false;
@@ -8621,6 +8622,7 @@ let fastFor = 0; // 넉넉히 빠른 0.5초 구간이 이어진 수 (낮춘 해�
 let raised = false; // 해상도를 되돌린 적이 있나
 let raiseLock = false; // 되돌렸다가 다시 느려진 적이 있으면 이 탭에서는 더 올리지 않는다 (오르내리며 깜빡이지 않게)
 let wasLoading = true; // 바로 앞 장면에 로딩 화면이 떠 있었나 (frame)
+let uncoveredAt = Infinity; // 로딩 화면이 걷힌 때: 그 뒤 30초는 친구 캐릭터를 나눠 만드느라 느려 자동 화질에서 뺀다
 let qStep = 0; // 가벼운 모드에서 화질을 더 낮춘 횟수 (기억하지 않는다: 새로 고치면 처음 화질로)
 let noLines = NO_LINES; // 다른 학생의 외곽선을 끈 상태인지 (자동 화질 2단계 · 가벼운 모드는 처음부터)
 // FPS 를 누르면 처음 화질로 되돌린다 (어쩌다 한 번 느렸던 기기가 계속 낮은 화질에 머물지 않게)
@@ -8738,7 +8740,7 @@ function frame() {
   // 자동 화질이 로딩만으로 2초 넘게 느리다고 보고 가벼운 모드로 떨어뜨릴 수 있었다
   const behindLoading = loading.isConnected || wasLoading;
   wasLoading = loading.isConnected;
-  if (rawDt < 0.12 && !behindLoading) { slowFrames++; slowTime += rawDt; } // 창이 가려져 장면이 드문드문 오는 때는 세지 않는다
+  if (rawDt < 0.12 && !behindLoading && performance.now() - uncoveredAt > 30000) { slowFrames++; slowTime += rawDt; } // 창이 가려져 장면이 드문드문 오는 때는 세지 않는다
   const now = performance.now();
   // 히트스톱: 맞는 순간 아주 잠깐 캐릭터·파티클을 멈춰 '퍽' 하는 손맛을 준다 (카메라·풍경은 계속)
   const dt = FX.simDt(realDt);
@@ -9073,11 +9075,12 @@ function frame() {
     fastFor = slowFrames > 5 && slowTime / slowFrames < 1 / 50 ? fastFor + 1 : 0;
     const prTop = Math.min(devicePixelRatio, LOW ? 0.75 : 1);
     slowFrames = slowTime = 0;
-    if (slowFor >= 4 && !LOW && params.get('q') !== 'high') { // ?q=high 는 새로 고쳐도 고화질이라 되풀이되므로 아래 단계로
+    // 가벼운 모드는 10초 넘게 느릴 때만: 2초로 하니 잘 돌던 태블릿(직전 1분 평균 53fps)도 잠깐 느린 탓에 내려가 수업 기기 88%가 가벼운 모드였다 (2026-12-21 기록)
+    if (slowFor >= 20 && !LOW && params.get('q') !== 'high') { // ?q=high 는 새로 고쳐도 고화질이라 되풀이되므로 아래 단계로
       // 예전에는 새로 고쳐 바꿨다: 그때마다 마을을 다시 만드느라 3~4초 멈췄다 (2026-12-01 수업: 3시간에 27번)
       goLow();
       slowFor = -4; // 낮춘 효과가 보일 때까지 잠깐 기다린다
-    } else if (slowFor >= 4 && (renderer.getPixelRatio() > 0.5 || !noLines)) {
+    } else if (slowFor >= 4 && (LOW || params.get('q') === 'high') && (renderer.getPixelRatio() > 0.5 || !noLines)) {
       if (!noLines) {
         noLines = true;
         for (const o of others.values()) o.char.setOutline(false);
