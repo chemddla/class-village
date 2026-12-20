@@ -458,15 +458,20 @@ function fence(parts, W, D, age, lv, gap, gx = 0) {
   for (const [x0, z0, x1, z1] of ring) {
     const len = Math.hypot(x1 - x0, z1 - z0);
     const ry = Math.atan2(x1 - x0, z1 - z0);
-    if (age === 1) { // 나무 시대: 끝이 뾰족한 통나무 말뚝 + Lv2 부터 가로대 둘 (말뚝마다 밧줄로 묶음)
-      if (lv >= 2) for (const y of [0.38, 0.72]) parts.push(cyl(0.055, len, (x0 + x1) / 2, y, (z0 + z1) / 2, rail, { rx: Math.PI / 2, ry }));
-      const n = Math.max(1, Math.round(len / 1.5));
-      for (let k = 0; k <= n; k++) {
-        const t = k / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
+    // 가로대·돌담은 말뚝 사이(약 1.5m)마다 끊어 그린다: 한 토막으로 길게 그리면 꼭짓점이 두 끝에만 있어
+    // 셰이더가 땅을 둥글게 내릴 때(둥근 지평선) 가운데가 휘지 못하고 땅속에 묻힌다 (과수원 36m 가로 울타리)
+    const n = Math.max(1, Math.round(len / 1.5));
+    for (let k = 0; k <= n; k++) {
+      const t = k / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
+      const mx = x0 + (x1 - x0) * (k + 0.5) / n, mz = z0 + (z1 - z0) * (k + 0.5) / n; // 다음 말뚝까지 토막의 가운데
+      if (age === 1) { // 나무 시대: 끝이 뾰족한 통나무 말뚝 + Lv2 부터 가로대 둘 (말뚝마다 밧줄로 묶음)
         parts.push(cyl(0.08, 0.95, x, 0.475, z, C.logDark, { seg: 7 }), paint(new THREE.ConeGeometry(0.08, 0.18, 7).translate(x, 1.04, z), C.log));
-        if (lv >= 2) for (const y of [0.38, 0.72]) parts.push(cyl(0.095, 0.06, x, y, z, C.rope, { seg: 7 }));
-      }
-    } else parts.push(box(0.4, 0.7, len, (x0 + x1) / 2, 0.35, (z0 + z1) / 2, rail, ry));
+        if (lv >= 2) for (const y of [0.38, 0.72]) {
+          parts.push(cyl(0.095, 0.06, x, y, z, C.rope, { seg: 7 }));
+          if (k < n) parts.push(cyl(0.055, len / n, mx, y, mz, rail, { rx: Math.PI / 2, ry }));
+        }
+      } else if (k < n) parts.push(box(0.4, 0.7, len / n + 0.02, mx, 0.35, mz, rail, ry)); // 돌 시대: 돌담 (토막 사이 틈이 안 보이게 조금 겹침)
+    }
   }
 }
 // 기댄 사다리: 밑동 (x, z) 에서 ry 쪽을 보며 tilt 만큼 기울어진 통나무 사다리 (h: 길이)
