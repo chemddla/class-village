@@ -1226,8 +1226,12 @@ export const PLOTS = [
   { id: 'smithy', name: '작업장 터', x: 16, z: -2.5, w: 8, d: 6, door: 's', signDx: -2, signOut: 0.8 }, // 문으로 들어간다 (shared/house.js SMITHY_ROOM) · 표지판은 문 왼쪽 모루 앞 (오른쪽엔 작업대)
   { id: 'seed', name: '꽃집 터', x: 7.5, z: 19, w: 8, d: 6, door: 'w' },
   { id: 'townhall', name: '마을회관 터', x: -9, z: 23.5, w: 9, d: 12, door: 'e', signDx: -2.2, gen: [12, 9] }, // 앞(문 쪽)이 넓고 얕다: 안(HALL_ROOM 11×8)과 같은 꼴 · gen: 숲 만들기에서 쓰는 예전 크기 (나무·바위 자리가 예전과 같게, 새 터에 든 것은 밀어낸다) · 문으로 들어간다 (shared/house.js HALL_ROOM) · 표지판은 문 남쪽 (북쪽엔 꾸미기 작업대)
-  { id: 'orchard', name: '공동 과수원 터', x: 42, z: 14, w: 16, d: 12, door: 'n' },
-  { id: 'ranch', name: '사육장 터', x: 26, z: 12.5, w: 10, d: 8, door: 'n' }, // 나무 그물로 잡은 몬스터를 풀어 기른다 (shared/ages.js RANCH)
+  // 과수원·사육장 (2026-12-20 옮김): 울타리 터 + 서쪽 옆 관리 건물(hut, 안으로 들어가 키운다 · shared/house.js RANCH_ROOM·ORCHARD_ROOM)
+  // 울타리는 막히고 앞(길 쪽) 문(gate: 터 가운데에서 문 가운데까지 x, 너비 GATE_W)으로만 드나든다 · signDx: 표지판은 관리 건물 앞에 (Lv1 이 되면 치운다)
+  // 과수원은 2026-12-20 넓이 4배로 넓힘 (36 × 28m: 북쪽 길 가장자리·서쪽 관리 건물 쪽은 그대로, 동·남쪽으로)
+  // gen: 숲 만들기에서 쓰는 예전 자리 [w, d, x, z] (나무·바위 자리가 예전과 같게, 새 터·관리 건물에 든 것은 밀어낸다)
+  { id: 'orchard', name: '공동 과수원 터', x: 70, z: 21.5, w: 36, d: 28, door: 'n', gate: -15, signDx: -22.5, hut: { x: 47.5, z: 9.5, w: 6, d: 5 }, gen: [16, 12, 42, 14] },
+  { id: 'ranch', name: '사육장 터', x: 35, z: 13.5, w: 12, d: 10, door: 'n', gate: -4, signDx: -10.5, hut: { x: 24.5, z: 9.5, w: 6, d: 5 }, gen: [10, 8, 26, 12.5] }, // 나무 그물로 잡은 몬스터를 풀어 기른다 (shared/ages.js RANCH)
   { id: 'museum', name: '박물관 터', x: -10, z: -27, w: 10, d: 7, door: 'e' },
   { id: 'bridgeW', name: '서쪽 다리 터', x: -49, z: -7.5, w: 3, d: 2, door: 's', signDx: 2.4 }, // 표지판은 다리로 가는 길 옆에
   { id: 'bridgeE', name: '동쪽 다리 터', x: 50, z: -6.5, w: 3, d: 2, door: 's', signDx: 2.4 },
@@ -1297,14 +1301,21 @@ const inHousing = (x, z, margin = 0) => HOUSING.some((h) => x > h.x0 - margin &&
 const OLD_HOUSING = { x0: -80, x1: -28, z0: -5.5, z1: 43.5 };
 const OLD_LAKES = LAKES.map((l, i) => (i === 1 ? { ...l, x: -92, z: 62 } : l)); // 서쪽 숲 호수 예전 자리
 const OLD_ROADS = [...ROADS.slice(0, 2), [-78, PLAZA.x - PLAZA.r + 0.5, 1.5, 4.5], ROADS[3], [-78, -28.5, 17.5, 20.5], [-78, -28.5, 33.5, 36.5], [-31.5, -28.5, -5, 43], [-79.5, -76.5, -5, 43], [-50, -48, -6, 43], ...ROADS.slice(-2)];
-const MOB_WAS = [[-22, 28, -22, 38], [10, 80, -12, 80], [-90, -22, -103, 20], [-92, -84, -91, 86], [-70, -25, -83, 39], [-110, -60, -107, 46]]; // [지금 x, z, 예전 x, z]
+const MOB_WAS = [[-22, 28, -22, 38], [10, 80, -12, 80], [-90, -22, -103, 20], [-92, -84, -91, 86], [-70, -25, -83, 39], [-110, -60, -107, 46], [74, 46, 73, 28]]; // [지금 x, z, 예전 x, z]
 export const inLot = (x, z, margin = 0) => HOUSE_ZONES.some((l) => Math.abs(x - l.x) < l.w / 2 + margin && Math.abs(z - l.z) < l.d / 2 + margin);
 
+// 울타리 터(과수원·사육장)의 앞 문 너비 · 울타리 선 [x0, z0, x1, z1] 넷 (앞 선은 문 양쪽 둘로 나뉜다. 그리기·부딪히기가 같이 쓴다)
+export const GATE_W = 2.4;
+export function penFences(p) {
+  const L = p.x - p.w / 2, R = p.x + p.w / 2, N = p.z - p.d / 2, S = p.z + p.d / 2; // 문은 북쪽(door 'n')만
+  const g0 = p.x + p.gate - GATE_W / 2, g1 = p.x + p.gate + GATE_W / 2;
+  return [[L, S, R, S], [L, N, L, S], [R, N, R, S], [L, N, g0, N], [g1, N, R, N]];
+}
 function inPlot(x, z, margin) {
   for (const p of PLOTS) {
     if (p.late) continue;
-    const [w, d] = p.gen ?? [p.w, p.d];
-    if (Math.abs(x - p.x) < w / 2 + margin && Math.abs(z - p.z) < d / 2 + margin) return true;
+    const [w, d, px = p.x, pz = p.z] = p.gen ?? [p.w, p.d];
+    if (Math.abs(x - px) < w / 2 + margin && Math.abs(z - pz) < d / 2 + margin) return true;
   }
   return false;
 }
@@ -1405,8 +1416,7 @@ export function generateWorld(seed = 20261118) {
   }
   // 나중에 더한 건물 터(late) 안에 들어간 나무·바위·지형지물은 터 밖 가장 가까운 쪽으로 밀어낸다 (번호·나머지 자리는 그대로)
   // 문 쪽(길 쪽)으로는 밀지 않는다: 문 앞을 막으면 들어갈 수 없다
-  for (const p of PLOTS) {
-    if (!p.late && !p.gen) continue;
+  for (const p of PLOTS.filter((q) => q.late || q.gen).flatMap((q) => [q, ...(q.hut ? [{ ...q.hut, door: q.door }] : [])])) { // 관리 건물 자리도
     for (const o of [...trees, ...rocks, ...props]) {
       const m = (o.r ?? 0) + 0.3;
       const dx = o.x - p.x, dz = o.z - p.z;
@@ -1509,7 +1519,7 @@ export const FIELD_MOBS = mobsOf(FIELD_MONSTERS);
 export const VILLAGE_MONSTERS = [
   // 광장 둘레 (80m 안): Lv1~2
   [28, 32, 2.2, ['nalgae', 1], ['nalgae', 1]], [-22, 28, 2.2, ['gugu', 1]], [47, -34, 2.2, ['mongdang', 2], ['nalgae', 2]], [-15, -62, 2.2, ['ttok', 2]],
-  [45, 60, 2.2, ['mongdang', 2], ['ttok', 2]], [10, 80, 2.2, ['nalgae', 2]], [73, 28, 2.2, ['nalgae', 2], ['gugu', 2]],
+  [45, 60, 2.2, ['mongdang', 2], ['ttok', 2]], [10, 80, 2.2, ['nalgae', 2]], [74, 46, 2.2, ['nalgae', 2], ['gugu', 2]],
   // 마을 바깥쪽 (100m 너머): Lv3~5
   [-90, -22, 2.2, ['kkreyong', 3], ['nalgae', 3]], [105, 24, 2.2, ['ttok', 3]], [56, -88, 2.2, ['mongdang', 3], ['kkreyong', 3]],
   [-36, -99, 2.2, ['banjjok', 3], ['banjjok', 3]], [22, 111, 2.2, ['kkreyong', 3]],
@@ -2741,13 +2751,21 @@ const birdFree = (x, z) => {
   if (ok === undefined) {
     const r = BIRD_CLEAR + 0.71;
     ok = Math.hypot(cx - PLAZA.x, cz - PLAZA.z) < BIRD_ROAM && !inField(cx, cz) && !isBlocked(cx, cz, r)
-      && !PLOTS.some((p) => Math.abs(cx - p.x) < p.w / 2 + r && Math.abs(cz - p.z) < p.d / 2 + r)
+      && !PLOTS.some((p) => [p, p.hut].some((q) => q && Math.abs(cx - q.x) < q.w / 2 + r && Math.abs(cz - q.z) < q.d / 2 + r)) // 과수원·사육장 관리 건물도
       && !inLot(cx, cz, r); // 학생 집 짓는 구역도
     birdCell.set(key, ok);
   }
   return ok;
 };
-const birdClear = (ax, az, bx, bz) => { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.5); for (let i = 1; i <= n; i++) if (!birdFree(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n)) return false; return true; };
+// 강가를 지나는 길은 0.1m 마다 잰다 (0.5m 로 재면 다리 모서리를 비스듬히 지날 때 그 사이에서 짝이 강물을 밟았다)
+const birdClear = (ax, az, bx, bz) => {
+  const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.5) * 5; // 0.1m 마다 한 점: 강가는 다 재고, 그 밖은 다섯에 하나(0.5m)만
+  for (let i = 1; i <= n; i++) {
+    const x = ax + ((bx - ax) * i) / n, z = az + ((bz - az) * i) / n;
+    if ((i % 5 === 0 || birdNearRiver(x, z)) && !birdFree(x, z)) return false;
+  }
+  return true;
+};
 function birdRoute(g) {
   const rand = mulberry32(0xb1d5 + g * 7919);
   const [hx, hz] = BIRD_HOME[g % BIRD_HOME.length];

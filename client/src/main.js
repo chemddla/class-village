@@ -13,13 +13,14 @@ import { createBuildSites, renderBuildPanel, renderProgress, nearSite, museumSte
 import { createWorkbench, createBuildBoard, renderShopPanel, renderFlowerPanel, renderMakePanel, renderPharmPanel, renderForgePanel, createTutorial, tutAdvance, tutGo, TUT, MAIN, MAIN_FLAT, mainAdvance, mainGo, mainLock, fmtC } from './shop.js';
 import { renderFurnPanel, houseIcon, createHomes, renderHomePanel, renderHallPanel, createRoomView, renderDecoPanel } from './home.js';
 import { DAILY, dailyBonus, dailyNext } from '../../shared/daily.js';
-import { visitDoor, HOUSE_ITEMS, TREES, nearAt, roomFloor, passages, atPassage, FLOOR_NAMES, stairY, spotAhead, spotWhy, homeDeskNear, HOME_DESK, houseSolid, homeZone, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestOpen, SALON_LOT, SALON_ROOM, SALON_SHELF, SALON_CHAIRS, SALON_CHAIR_R, salonChairNear, CLOTHES_LOT, CLOTHES_ROOM, ACC_SHOP, SMITHY_LOT, SMITHY_BENCH, HALL_LOT, HALL_COUNTER, SHOP_LOT, SHOP_IN_COUNTER, WORKSHOP_LOT, FLOWER_LOT, FLOWER_COUNTER, PHARM_LOT, WORKSHOP_BENCH, HALL_SEATS, HALL_SIT, hallSeatNear, hallSeatOut, VISITS, visitOf, BUILD_BOARDS, boardNear, inFitting, FITTING, FIT_AT, FIT_DOOR, displayNear, nearFurn, accShopNear } from '../../shared/house.js';
+import { visitDoor, HOUSE_ITEMS, TREES, nearAt, roomFloor, passages, atPassage, FLOOR_NAMES, stairY, spotAhead, spotWhy, homeDeskNear, HOME_DESK, houseSolid, homeZone, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestOpen, SALON_LOT, SALON_ROOM, SALON_SHELF, SALON_CHAIRS, SALON_CHAIR_R, salonChairNear, CLOTHES_LOT, CLOTHES_ROOM, ACC_SHOP, SMITHY_LOT, SMITHY_BENCH, HALL_LOT, HALL_COUNTER, SHOP_LOT, SHOP_IN_COUNTER, WORKSHOP_LOT, FLOWER_LOT, FLOWER_COUNTER, PHARM_LOT, RANCH_LOT, ORCHARD_LOT, WORKSHOP_BENCH, HALL_SEATS, HALL_SIT, hallSeatNear, hallSeatOut, VISITS, visitOf, BUILD_BOARDS, boardNear, inFitting, FITTING, FIT_AT, FIT_DOOR, displayNear, nearFurn, accShopNear } from '../../shared/house.js';
 import { CLOTH_BY_ID, clothesDay, clothesStock, clothList, wearLook, origList } from '../../shared/clothes.js';
 import { createSmithyView } from './smithy.js';
 import { createHallView } from './hall.js';
 import { createShopView } from './shop-room.js';
 import { createWorkshopView } from './workshop-room.js';
 import { createFlowerView } from './flower-room.js';
+import { createBarnView } from './barn-room.js';
 import { createMuseumView } from './museum-room.js';
 import { createPharmView } from './pharm-room.js';
 import { MUSEUM_LOT, MUSEUM_ROOMS, MUSEUM_DESK, museumDoorAt } from '../../shared/house.js';
@@ -3399,8 +3400,8 @@ function renderInv() {
     const name = `${MONSTERS[pet.kind].name} Lv${pet.lv}`;
     const b = cell('🐾', { count: n, title: `${name} ×${n}` });
     b.onclick = () => {
-      if (me && inRanch(me.x, me.z, 0, 3)) { room?.send('release', key); invInfo = `${eul(name)} 사육장에 풀어 줘요`; }
-      else invInfo = `${name} ×${n}: 나무 그물로 잡은 몬스터예요. 사육장 울타리 둘레에서 누르면 풀어 줘요`;
+      if (me && (inRanch(me.x, me.z, 0, 3) || inRoom === RANCH_LOT)) { room?.send('release', key); invInfo = `${eul(name)} 사육장에 풀어 줘요`; }
+      else invInfo = `${name} ×${n}: 나무 그물로 잡은 몬스터예요. 사육장 울타리 둘레나 관리소 안에서 누르면 풀어 줘요`;
       renderInv();
     };
     add(`pet:${key}`, b);
@@ -3591,6 +3592,7 @@ const hallView = createHallView(scene); // 마을회관 안: 동네 주민센터
 const shopView = createShopView(scene); // 상점 안: 정돈된 동네 슈퍼 (들어갔을 때만 보인다)
 const workshopView = createWorkshopView(scene); // 가구 공방 안: 가구 용품점 (들어갔을 때만 보인다)
 const flowerView = createFlowerView(scene); // 꽃집 안: 아기자기한 꽃 가게
+const barnView = createBarnView(scene); // 사육장·과수원 관리소 안
 const pharmView = createPharmView(scene); // 약제소 안: 깔끔한 동네 약국
 const museumView = createMuseumView(scene); // 박물관 안: 로비 + 해양관·곤충관·화석관 (기증된 생물 전시)
 const boards = Object.fromEntries(Object.entries(BUILD_BOARDS).map(([id, at]) => [id, createBuildBoard(scene, at, id)])); // 가게 안 공사 게시판 (가게마다 다른 모양)
@@ -3617,6 +3619,7 @@ function showRoom(lot, floor = 0) {
   flowerView.show(lot === FLOWER_LOT);
   museumView.show(lot === MUSEUM_LOT, floor);
   pharmView.show(lot === PHARM_LOT);
+  barnView.show(lot === RANCH_LOT ? 'ranch' : lot === ORCHARD_LOT ? 'orchard' : null);
   for (const [id, b] of Object.entries(boards)) b.visible = lot === VISITS[id].lot;
   $id('minimap').classList.toggle('hidden', !!lot); // 집 안은 마을 지도 밖
 }
@@ -7511,7 +7514,7 @@ function attach(r) {
       me.setPose(nx, nz, me.targetRot);
       camTarget.set(nx, 0, nz);
       if (lot && !visitOf(lot)) { tutFlags.homeIn = true; renderTut(); }
-      toast(lot === SALON_LOT ? '미용실에 들어왔어요! 의자 앞에서 X로 앉으면 머리·얼굴을 바꿀 수 있어요' : lot === CLOTHES_LOT ? '옷가게에 들어왔어요! 마네킹 앞에서 X로 옷을 보고, 오른쪽 뒤 피팅룸에서 입어 봐요' : lot === SMITHY_LOT ? '작업장에 들어왔어요! 안쪽 장인 작업대 앞에서 X로 도구·무기를 만들어요' : lot === SHOP_LOT ? '상점에 들어왔어요! 오른쪽 무인 계산대 앞에서 X로 사고팔아요' : lot === WORKSHOP_LOT ? '가구 공방에 들어왔어요! 안쪽 공방 작업대 앞에서 X로 가구·벽지·바닥을 만들어요' : lot === HALL_LOT ? '마을회관에 들어왔어요! 마을 일을 돌보는 곳이에요' : lot === FLOWER_LOT ? '꽃집에 들어왔어요! 계산대 앞에서 X로 꽃씨를 사고, 문 옆 공사 게시판에서 꽃집을 키워요' : lot === PHARM_LOT ? '약제소에 들어왔어요! 약 냄새가 솔솔 나요. 안쪽 계산대(약제대) 앞에서 X로 물약을 달이고, 문 옆 공사 게시판에서 약제소를 키워요' : lot === MUSEUM_LOT ? '박물관에 들어왔어요! 안내 데스크의 나비에게 X로 잡은 생물을 기증하고, 벽 문으로 전시관을 구경해요' : fromV ? `${VISITS[fromV].name}에서 나왔어요` : lot ? `${lot === myLot ? '우리' : `${homeList.get(lot)?.name ?? ''} 친구`} 집에 들어왔어요! 문 앞에서 X로 나가요` : '밖으로 나왔어요');
+      toast(lot === SALON_LOT ? '미용실에 들어왔어요! 의자 앞에서 X로 앉으면 머리·얼굴을 바꿀 수 있어요' : lot === CLOTHES_LOT ? '옷가게에 들어왔어요! 마네킹 앞에서 X로 옷을 보고, 오른쪽 뒤 피팅룸에서 입어 봐요' : lot === SMITHY_LOT ? '작업장에 들어왔어요! 안쪽 장인 작업대 앞에서 X로 도구·무기를 만들어요' : lot === SHOP_LOT ? '상점에 들어왔어요! 오른쪽 무인 계산대 앞에서 X로 사고팔아요' : lot === WORKSHOP_LOT ? '가구 공방에 들어왔어요! 안쪽 공방 작업대 앞에서 X로 가구·벽지·바닥을 만들어요' : lot === HALL_LOT ? '마을회관에 들어왔어요! 마을 일을 돌보는 곳이에요' : lot === RANCH_LOT ? '사육장 관리소에 들어왔어요! 문 옆 공사 게시판에서 X로 사육장을 키우고, 가방(I)의 몬스터를 눌러 풀어 줘요' : lot === ORCHARD_LOT ? '과수원 관리소에 들어왔어요! 문 옆 공사 게시판에서 X로 과수원을 키워요' : lot === FLOWER_LOT ? '꽃집에 들어왔어요! 계산대 앞에서 X로 꽃씨를 사고, 문 옆 공사 게시판에서 꽃집을 키워요' : lot === PHARM_LOT ? '약제소에 들어왔어요! 약 냄새가 솔솔 나요. 안쪽 계산대(약제대) 앞에서 X로 물약을 달이고, 문 옆 공사 게시판에서 약제소를 키워요' : lot === MUSEUM_LOT ? '박물관에 들어왔어요! 안내 데스크의 나비에게 X로 잡은 생물을 기증하고, 벽 문으로 전시관을 구경해요' : fromV ? `${VISITS[fromV].name}에서 나왔어요` : lot ? `${lot === myLot ? '우리' : `${homeList.get(lot)?.name ?? ''} 친구`} 집에 들어왔어요! 문 앞에서 X로 나가요` : '밖으로 나왔어요');
     } else if (roomAt(nx, nz) && roomFloor(nx, nz) !== roomFloor(me.x, me.z)) { // 같은 집 안 계단·방 문: 그 방으로 화면을 바로 바꾼다 (카메라가 빈 곳을 미끄러져 가지 않게)
       const fl = roomFloor(nx, nz);
       me.setPose(nx, nz, me.targetRot);

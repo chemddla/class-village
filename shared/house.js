@@ -285,7 +285,7 @@ export const FLOOR_NAMES = ['1층', '2층', '왼쪽 방', '오른쪽 방', '안�
 const roomFloorAt = (lot, x, z) => (lot === MUSEUM_LOT ? museumWing(x) : lot < 1 || lot > 30 ? 0 : annexLot(x, z) ? 4 : (x > cellX(lot) ? 1 : 0) + (z < cellZ(lot) ? 2 : 0));
 // 이 자리가 집 안 몇 번 방인지 (0 = 1층 거실 · 집 밖도 0)
 export const roomFloor = (x, z) => roomFloorAt(roomAt(x, z), x, z);
-// 이 자리가 몇 번 집 안인지 (0 = 집 안이 아님 · SALON_LOT = 미용실 안 · CLOTHES_LOT = 옷가게 안 · SMITHY_LOT = 작업장 안 · HALL_LOT = 마을회관 안 · SHOP_LOT = 상점 안 · WORKSHOP_LOT = 가구 공방 안 · FLOWER_LOT = 꽃집 안 · MUSEUM_LOT = 박물관 안)
+// 이 자리가 몇 번 집 안인지 (0 = 집 안이 아님 · SALON_LOT = 미용실 안 · CLOTHES_LOT = 옷가게 안 · SMITHY_LOT = 작업장 안 · HALL_LOT = 마을회관 안 · SHOP_LOT = 상점 안 · WORKSHOP_LOT = 가구 공방 안 · FLOWER_LOT = 꽃집 안 · MUSEUM_LOT = 박물관 안 · RANCH_LOT · ORCHARD_LOT = 사육장·과수원 관리소 안)
 export function roomAt(x, z) {
   if (!inRooms(x, z)) return 0;
   if (Math.abs(x - SALON_ROOM.x) < 10 && Math.abs(z - SALON_ROOM.z) < 10) return SALON_LOT;
@@ -297,7 +297,9 @@ export function roomAt(x, z) {
   if (Math.abs(x - WORKSHOP_ROOM.x) < 5 && Math.abs(z - WORKSHOP_ROOM.z) < 10) return WORKSHOP_LOT; // 상점 서쪽 (상점보다 먼저: 상점 칸 끝과 겹친다)
   if (Math.abs(x - SHOP_ROOM.x) < 12 && Math.abs(z - SHOP_ROOM.z) < 10) return SHOP_LOT;
   if (annexLot(x, z)) return annexLot(x, z);
-  if (z > -189.4 && z < -171 && x > -32 && x < 52) return MUSEUM_LOT; // 박물관: 집 방들(z -190 부터)보다 북쪽 빈 띠
+  if (z > -189.4 && z < -171 && x > -32 && x < 52) return MUSEUM_LOT;
+  if (z > -189.4 && z < -171 && Math.abs(x - RANCH_ROOM.x) < 10) return RANCH_LOT; // 박물관 띠 동쪽 끝 (대결장은 x 86 너머)
+  if (z > -189.4 && z < -171 && Math.abs(x - ORCHARD_ROOM.x) < 10) return ORCHARD_LOT; // 박물관 띠 서쪽 끝 // 박물관: 집 방들(z -190 부터)보다 북쪽 빈 띠
   const col = Math.round(x / ROOM_COL + 2.5);
   const row = Math.round((-200 - z) / ROOM_GAP);
   return col >= 0 && col < 6 && row >= 0 && row < 5 ? row * 6 + col + 1 : 0;
@@ -318,13 +320,16 @@ function doorOut(id) {
 // 지금 선 건물의 바깥 문 앞: 나무 시대 낮은 레벨은 집이 작아(GROW) 벽이 안쪽에 있으니 문 앞도 벽을 따라 들어온다 (다 크면 VISITS.out 과 같다)
 export function visitDoor(id, v) {
   const p = PLOTS.find((q) => q.id === id), lv = buildLevel(v, id);
+  if (p.hut) return hutDoor(p); // 과수원·사육장 관리 건물 (자라지 않는다)
   const k = lv > 0 ? GROW[Math.min(GROW.length, lv) - 1] : 1;
   const [nx, nz] = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }[p.door];
   return [p.x + nx * (((p.w - 1.4) * k + 0.2) / 2 + 0.9), p.z + nz * (((p.d - 1.4) * k + 0.2) / 2 + 0.9)];
 }
+// 과수원·사육장 관리 건물(shared/world.js PLOTS 의 hut, 문은 북쪽)의 바깥 문 앞: 앞벽(깊이 d - 1.4 의 반)에서 0.9m 바깥
+const hutDoor = (p) => [p.hut.x, p.hut.z - (p.hut.d - 1.4) / 2 - 0.9];
 export const SALON_OUT = doorOut('salon'); // 바깥 문 앞
 // 공사 게시판 (무인): 기능 창구가 없는 가게 안에서 X 로 건물 업그레이드 창을 연다. 문 옆에 세워 둔 판 (막힘 반지름 BOARD_R)
-export const BUILD_BOARDS = { salon: [-2.6, -307.9], clothes: [31.6, -306.9], seed: [11.2, -307.9], museum: [3.6, -178.3], pharmacy: [42.0, -307.9] };
+export const BUILD_BOARDS = { salon: [-2.6, -307.9], clothes: [31.6, -306.9], seed: [11.2, -307.9], museum: [3.6, -178.3], pharmacy: [42.0, -307.9], ranch: [63.0, -177.9], orchard: [-53.0, -177.9] };
 export const BOARD_R = 0.3;
 export const boardNear = (id, x, z, reach = 1.1) => !!BUILD_BOARDS[id] && Math.hypot(x - BUILD_BOARDS[id][0], z - BUILD_BOARDS[id][1]) < reach;
 export const SALON_CHAIR_R = 0.35; // 의자가 막는 둘레 (m)
@@ -556,7 +561,40 @@ export function museumBlocked(x, z, r = 0.3) {
   if (boardNear('museum', x, z, BOARD_R + r)) return true; // 공사 게시판 (로비)
   return MUSEUM_SOLIDS[k].some(([sx, sz, w, d]) => Math.abs(x - sx) < w / 2 + r && Math.abs(z - sz) < d / 2 + r);
 }
-// 들어가는 가게 (미용실·옷가게·작업장·마을회관·상점·가구 공방·꽃집·박물관): 마을 터 id → 방 번호 · 안 문 앞 · 바깥 문 앞 · 막힌 곳
+// ── 사육장·과수원 관리 건물 안 ── 박물관 띠(z -172 ~ -189)의 양 끝. 울타리 옆 관리 건물(shared/world.js PLOTS 의 hut)이 Lv1 로 서면 북쪽 문으로 들어간다. 앞(문 쪽)이 +z
+// 사육장 관리소: 짚 깐 판자 바닥 · 뒤 벽 장부 계산대 (기르는 몬스터 목록 판 · 담당 고양이) · 왼쪽 벽 건초 더미와 사료 자루 · 오른쪽 벽 빗·양동이 선반과 물통 (client/src/barn-room.js)
+//   안에서도 잡은 몬스터를 풀어 준다 (server/build.js release) · 문 옆 공사 게시판에서 사육장을 키운다
+// 과수원 관리소: 판자 바닥 · 뒤 벽 저울 계산대 · 왼쪽 벽 층층 과일 상자 · 오른쪽 벽 농기구 걸이와 물뿌리개 · 가운데 과일 고르는 탁자 · 문 옆 공사 게시판
+export const RANCH_LOT = 90;
+export const ORCHARD_LOT = 89;
+export const RANCH_ROOM = { x: 66, z: -180, w: 8, d: 6 };
+export const ORCHARD_ROOM = { x: -50, z: -180, w: 8, d: 6 };
+export const RANCH_COUNTER = { x: 66, z: -181.9, w: 2.6, d: 0.7 };
+export const ORCHARD_COUNTER = { x: -50, z: -181.9, w: 2.6, d: 0.7 };
+export const RANCH_SOLIDS = [
+  [RANCH_COUNTER.x, RANCH_COUNTER.z, RANCH_COUNTER.w, RANCH_COUNTER.d],
+  [62.9, -181.8, 1.4, 1.8], // 왼쪽 뒤 건초 더미
+  [62.8, -180.2, 0.8, 0.7], // 사료 자루
+  [69.4, -181.2, 0.6, 2.8], // 오른쪽 벽 선반
+  [69.2, -178.6, 0.8, 0.8], // 물통
+];
+export const ORCHARD_SOLIDS = [
+  [ORCHARD_COUNTER.x, ORCHARD_COUNTER.z, ORCHARD_COUNTER.w, ORCHARD_COUNTER.d],
+  [-53.3, -181.4, 0.9, 2.6], // 왼쪽 벽 층층 과일 상자
+  [-46.6, -181.2, 0.5, 2.8], // 오른쪽 벽 농기구 걸이
+  [-46.8, -178.6, 0.7, 0.7], // 물뿌리개·통
+  [-49.4, -179.6, 1.2, 0.8], // 가운데 과일 고르는 탁자
+];
+const barnBlocked = (R, solids, id) => (x, z, r = 0.3) => {
+  if (Math.abs(x - R.x) > R.w / 2 - r - 0.1 || Math.abs(z - R.z) > R.d / 2 - r - 0.1) return true;
+  if (boardNear(id, x, z, BOARD_R + r)) return true; // 공사 게시판
+  return solids.some(([sx, sz, w, d]) => Math.abs(x - sx) < w / 2 + r && Math.abs(z - sz) < d / 2 + r);
+};
+export const ranchBlocked = barnBlocked(RANCH_ROOM, RANCH_SOLIDS, 'ranch');
+export const orchardBlocked = barnBlocked(ORCHARD_ROOM, ORCHARD_SOLIDS, 'orchard');
+export const RANCH_IN = [RANCH_ROOM.x, RANCH_ROOM.z + RANCH_ROOM.d / 2 - 0.5];
+export const ORCHARD_IN = [ORCHARD_ROOM.x, ORCHARD_ROOM.z + ORCHARD_ROOM.d / 2 - 0.5];
+// 들어가는 가게 (미용실·옷가게·작업장·마을회관·상점·가구 공방·꽃집·박물관·약제소·사육장·과수원): 마을 터 id → 방 번호 · 안 문 앞 · 바깥 문 앞 · 막힌 곳
 // reach: 바깥 문 앞에서 '들어가기'가 뜨는 거리 (m, 없으면 2.4). 작업장은 문 옆에 작업대·표지판이 있어 짧게
 export const VISITS = {
   salon: { lot: SALON_LOT, in: SALON_IN, out: SALON_OUT, blocked: salonBlocked, name: '미용실' },
@@ -568,6 +606,8 @@ export const VISITS = {
   seed: { lot: FLOWER_LOT, in: FLOWER_IN, out: FLOWER_OUT, blocked: flowerBlocked, name: '꽃집' },
   museum: { lot: MUSEUM_LOT, in: MUSEUM_IN, out: MUSEUM_OUT, blocked: museumBlocked, name: '박물관' },
   pharmacy: { lot: PHARM_LOT, in: PHARM_IN, out: PHARM_OUT, blocked: pharmBlocked, name: '약제소' },
+  ranch: { lot: RANCH_LOT, in: RANCH_IN, out: hutDoor(PLOTS.find((p) => p.id === 'ranch')), blocked: ranchBlocked, name: '사육장 관리소', reach: 1.6 },
+  orchard: { lot: ORCHARD_LOT, in: ORCHARD_IN, out: hutDoor(PLOTS.find((p) => p.id === 'orchard')), blocked: orchardBlocked, name: '과수원 관리소', reach: 1.6 },
 };
 // 집 안에서 이 가구(종류 id, 나무는 아무거나: 'wardrobe' → 'wardrobe_oak' 등) 가까이 있나 (가구가 차지한 칸 가운데 하나에서 reach 안): 옷장 열기
 export function nearFurn(lot, home, id, x, z, reach = 1.2) {

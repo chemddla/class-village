@@ -103,7 +103,7 @@ export const DECOR_SPOTS = [
   spot('wA1', 'arch', -27.2, 3, -Math.PI / 2),
   // ── 동쪽 큰길 (작업장 → 과수원) ──
   spot('eL1', 'lamp', 11, 5.4), spot('eL2', 'lamp', 22, 0.6), spot('eL3', 'lamp', 33, 5.4), spot('eL4', 'lamp', 44, 0.6), spot('eL5', 'lamp', 55, 5.4),
-  spot('eK1', 'scare', 33, 17, Math.PI / 2), spot('eK2', 'scare', 51.5, 11, -Math.PI / 2),
+  spot('eK1', 'scare', 46.5, 17, Math.PI / 2), spot('eK2', 'scare', 70, 38, 0), // 과수원 서쪽 (사육장 사이) · 남쪽 울타리 밖
   // ── 놀이터 (광장 남서쪽, 게시판 뒤) ──
   spot('yP1', 'play', -8.5, 15.5, Math.PI / 2), spot('yP2', 'play', -8.5, 11.2, Math.PI / 2),
   // ── 바닥: 광장 → 큰길 가까운 토막 → 먼 토막. area: { r } 광장 동그라미 · { rects: [[x0, x1, z0, z1]] } 길 (shared/world.js ROADS 안) ──

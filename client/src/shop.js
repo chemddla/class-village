@@ -121,6 +121,25 @@ const BOARD_LOOKS = {
     add(new THREE.BoxGeometry(0.4, 0.3, 0.02), 0xfffaf0, 0, 1.1, 0.05); // 공고문
     add(new THREE.BoxGeometry(0.26, 0.02, 0.01), BRASS, 0, 1.2, 0.065);
   },
+  ranch(add) { // 사육장: 통나무 기둥 둘 + 판자 판 + 발바닥 무늬 + 위 짚 지붕
+    const LOG = 0x9a6a45, PLANK = 0xd9a86c, PAW = 0x6b4a2e, THATCH = 0xd9b35a;
+    for (const s of [-1, 1]) add(new THREE.CylinderGeometry(0.05, 0.06, 1.5, 8), LOG, s * 0.42, 0.75, 0);
+    add(new THREE.BoxGeometry(0.9, 0.62, 0.05), PLANK, 0, 1.0, 0.03);
+    add(new THREE.BoxGeometry(0.34, 0.26, 0.02), 0xfffaf0, -0.15, 0.98, 0.065); // 공고문
+    add(new THREE.SphereGeometry(0.07, 8, 6), PAW, 0.22, 0.95, 0.06);
+    for (const dx of [-0.07, 0, 0.07]) add(new THREE.SphereGeometry(0.03, 6, 5), PAW, 0.22 + dx, 1.06 - Math.abs(dx) * 0.4, 0.06);
+    add(new THREE.ConeGeometry(0.62, 0.3, 4, 1).rotateY(Math.PI / 4).scale(1, 1, 0.35), THATCH, 0, 1.52, 0.02);
+  },
+  orchard(add) { // 과수원: 통나무 기둥 둘 + 판자 판 + 큰 사과 (잎) + 아래 작은 과일 상자
+    const LOG = 0x9a6a45, PLANK = 0xd9a86c;
+    for (const s of [-1, 1]) add(new THREE.CylinderGeometry(0.05, 0.06, 1.4, 8), LOG, s * 0.42, 0.7, 0);
+    add(new THREE.BoxGeometry(0.9, 0.62, 0.05), PLANK, 0, 1.0, 0.03);
+    add(new THREE.BoxGeometry(0.34, 0.26, 0.02), 0xfffaf0, -0.15, 0.98, 0.065); // 공고문
+    add(new THREE.SphereGeometry(0.11, 10, 8), 0xd9443a, 0.22, 1.0, 0.08);
+    add(new THREE.SphereGeometry(0.05, 6, 4).scale(1.5, 0.5, 0.8), 0x5fae46, 0.28, 1.13, 0.08);
+    add(new THREE.BoxGeometry(0.5, 0.22, 0.3), PLANK, 0.35, 0.11, 0.3);
+    for (let k = 0; k < 3; k++) add(new THREE.SphereGeometry(0.06, 8, 6), [0xd9443a, 0xc8d64a, 0xf5922a][k], 0.22 + k * 0.13, 0.26, 0.3);
+  },
   pharmacy(add) {
     const WHITE = 0xf7fbfa, MINT = 0xa6e0cd, GREEN = 0x22b866, STEEL = 0x9aa6ae;
     for (const x of [-0.36, 0.36]) {

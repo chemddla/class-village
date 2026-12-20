@@ -166,8 +166,8 @@ assert.equal(v.work.shop.got.plank, 5, '상점 Lv6 공사');
   p.x = 0; p.z = 0;
   rel('pet:nalgae:1');
   assert.match(said.at(-1)[1], /가까이/);
-  at('ranch');
-  assert.ok(inRanch(p.x / 100, p.z / 100, 0, 3), '표지판은 울타리 둘레');
+  const { RANCH_IN } = await import('../shared/house.js');
+  p.x = RANCH_IN[0] * 100; p.z = RANCH_IN[1] * 100; // 사육장 관리소 안에서도 풀어 준다
   rel('pet:haak:4');
   assert.match(said.at(-1)[1], /Lv5/, '하악냥은 사육장 Lv5 부터');
   rel('pet:nalgae:1');

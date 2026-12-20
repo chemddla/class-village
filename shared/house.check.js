@@ -483,3 +483,29 @@ console.log('house: 벽지·바닥 통과');
   assert.ok(roomAt(...v.out) === 0, '바깥 문 앞은 마을');
 }
 console.log('house: 가구 공방 안 통과');
+
+// 사육장·과수원 관리소 (2026-12-20): 박물관 띠 양 끝 방 · 바깥 문은 울타리 옆 관리 건물 앞 · 울타리는 앞 문으로만 드나든다
+{
+  const { VISITS, RANCH_LOT, ORCHARD_LOT, RANCH_SOLIDS, ORCHARD_SOLIDS, MUSEUM_LOT, visitDoor } = await import('./house.js');
+  const { PLOTS, penFences, GATE_W } = await import('./world.js');
+  const { inBuilt } = await import('./ages.js');
+  for (const [id, lot, solids] of [['ranch', RANCH_LOT, RANCH_SOLIDS], ['orchard', ORCHARD_LOT, ORCHARD_SOLIDS]]) {
+    const v = VISITS[id], p = PLOTS.find((q) => q.id === id);
+    assert.equal(v.lot, lot);
+    assert.equal(roomAt(...v.in), lot, `${id} 안 문 앞은 관리소 안`);
+    assert.ok(!v.blocked(...v.in), `${id} 안 문 앞은 비어 있음`);
+    for (const [x, z] of solids) assert.ok(v.blocked(x, z), `${id} 가구는 막힘`);
+    assert.deepEqual(visitDoor(id, { built: { [id]: 1 } }), v.out, `${id} 바깥 문은 레벨과 상관없이 관리 건물 앞`);
+    const built = { [id]: 1 };
+    assert.ok(!inBuilt(...v.out, built), `${id} 관리 건물 문 앞은 비어 있음`);
+    assert.ok(inBuilt(p.hut.x, p.hut.z, built), `${id} 관리 건물은 막힘`);
+    assert.ok(!inBuilt(p.x, p.z, built), `${id} 울타리 안은 걸어 다님`);
+    const gx = p.x + p.gate, nz = p.z - p.d / 2;
+    assert.ok(!inBuilt(gx, nz, built), `${id} 앞 문은 지나감`);
+    assert.ok(inBuilt(gx + GATE_W, nz, built) && inBuilt(p.x, p.z + p.d / 2, built) && inBuilt(p.x - p.w / 2, p.z, built), `${id} 울타리는 막힘`);
+    assert.ok(!inBuilt(p.x - p.w / 2, p.z, {}), `${id} 짓기 전에는 막지 않음`);
+    assert.equal(penFences(p).length, 5);
+  }
+  assert.equal(roomAt(0, -181), MUSEUM_LOT, '박물관은 그대로');
+  console.log('house: 사육장·과수원 관리소 통과');
+}

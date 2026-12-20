@@ -1404,6 +1404,17 @@ class VillageRoom extends Room {
         client.send('fix', [p.x, p.z]);
         return;
       }
+      if (FREE_LOOK && (t === '/ranch' || t === '/orchard')) { // 사육장·과수원 관리소 시험: 없으면 Lv1 로 짓고 관리소 문 앞으로
+        const id = t.slice(1);
+        if (!this.village.built[id]) { this.village.built[id] = 1; delete this.village.work[id]; this.broadcast('village', this.village); }
+        const [fx, fz] = visitDoor(id, this.village);
+        this.stopFishing(client.sessionId);
+        p.x = toCm(fx);
+        p.z = toCm(fz);
+        this.last.set(client.sessionId, { x: fx, z: fz, t: Date.now() });
+        client.send('fix', [p.x, p.z]);
+        return;
+      }
       if (FREE_LOOK && t === '/pharm') { // 약제소 안 시험: 약제소가 없으면 Lv1 로 짓고 약제소 문 앞으로
         if (!this.village.built.pharmacy) { this.village.built.pharmacy = 1; delete this.village.work.pharmacy; this.broadcast('village', this.village); }
         const [fx, fz] = visitDoor('pharmacy', this.village);

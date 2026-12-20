@@ -15,7 +15,7 @@ import {
   ranchSpot, RANCH_DROP, ranchDropK,
 } from '../shared/ages.js';
 import { LOOT_OF } from '../shared/loot.js';
-import { VISITS, roomAt } from '../shared/house.js';
+import { VISITS, roomAt, RANCH_LOT } from '../shared/house.js';
 import * as classes from './classes.js';
 import { cleanDecor } from '../shared/decor.js';
 import { setupDecor } from './decor.js';
@@ -149,7 +149,7 @@ export function setupBuild(room, { all }) {
     if (ok) p.bag.set(key, (p.bag.get(key) ?? 0) + 1);
     client.send('netCaught', [ok ? 1 : 0, id, kind, lv, Math.round(chance * 100)]);
   });
-  // 사육장에 풀어 주기: 사육장 울타리 둘레에서, 그 레벨에 기를 수 있는 종류·수만큼
+  // 사육장에 풀어 주기: 사육장 울타리 둘레나 사육장 관리소 안에서, 그 레벨에 기를 수 있는 종류·수만큼
   room.onMessage('release', (client, key) => {
     const p = room.state.players.get(client.sessionId);
     const pet = petOf(key);
@@ -157,7 +157,7 @@ export function setupBuild(room, { all }) {
     const no = (why) => client.send('buildNo', why);
     const lv = buildLevel(v, 'ranch');
     if (lv < 1) return no('사육장을 Lv1로 지으면 몬스터를 풀어 줄 수 있어요');
-    if (!inRanch(fromCm(p.x), fromCm(p.z), 0, 3)) return no('사육장 울타리에 더 가까이 가서 풀어 줘요');
+    if (!inRanch(fromCm(p.x), fromCm(p.z), 0, 3) && roomAt(fromCm(p.x), fromCm(p.z)) !== RANCH_LOT) return no('사육장 울타리에 더 가까이 가거나 관리소에 들어가서 풀어 줘요');
     if (v.ranch.length >= ranchMax(lv)) return no(`사육장이 꽉 찼어요(${ranchMax(lv)}마리). 사육장을 더 키우면 더 기를 수 있어요`);
     if (!ranchKinds(lv).includes(pet.kind)) return no(`사육장이 Lv${RANCH.findIndex((r) => r.kinds.includes(pet.kind)) + 1}이 되면 이 몬스터를 기를 수 있어요`);
     const n = p.bag.get(key) - 1;

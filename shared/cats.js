@@ -48,8 +48,8 @@ export const CAT_POSTS = {
   seed: { open: 'flower', spots: [[15.6, -312.4, 14.6, -310.6]] }, // 꽃집 안 계산대 오른쪽 끝 (shared/house.js FLOWER_COUNTER) · 말을 걸면 꽃씨 사기
   board: { spots: [[-2.5, 15.7, -4.5, 14.5]] }, // 마을 게시판 옆
   museum: { open: 'museum', spots: [[-4.45, -181.0, 0, -181.0]] }, // 박물관 안 로비 왼쪽 벽 안내 데스크 뒤 (shared/house.js MUSEUM_DESK) · 말을 걸면 기증하기
-  orchard: { spots: [[40.6, 7.5, 42, 14]] },
-  ranch: { spots: [[24.6, 7.8, 26, 12.5]] },
+  orchard: { spots: [[-48.4, -182.2, -49.8, -180.8]] }, // 과수원 관리소 안 저울 계산대 오른쪽 끝 (shared/house.js ORCHARD_COUNTER)
+  ranch: { spots: [[67.6, -182.2, 66.2, -180.8]] }, // 사육장 관리소 안 장부 계산대 오른쪽 끝 (shared/house.js RANCH_COUNTER)
   dock: { spots: [[-1.4, 113.5, 0, 117]] },
   lighthouse: { spots: [[1.5, -112.2, 0, -116]] },
   salon: { spots: [[0.2, -310.4, 1.1, -310.4]] }, // 미용실 안: 두 의자 사이 (손님 머리를 만지는 자리)
