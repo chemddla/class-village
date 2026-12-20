@@ -496,3 +496,32 @@ console.log('house: 가구 공방 안 통과');
   assert.equal(roomAt(0, -181), MUSEUM_LOT, '박물관은 그대로');
   console.log('house: 사육장·과수원 관리소 통과');
 }
+
+// 제련소 안 (2026-12-20): 작업장 방과 안방 띠 사이, 안 문 앞은 비어 있고, 제련대 앞에 서고, 담당 고양이 자리는 빈자리
+{
+  const { FORGE_LOT, FORGE_ROOM: R, FORGE_IN, FORGE_SOLIDS, VISITS, SMITHY_LOT } = await import('./house.js');
+  const { FORGE_BENCH } = await import('./world.js');
+  const { CAT_POSTS } = await import('./cats.js');
+  const v = VISITS.forge;
+  assert.equal(v.lot, FORGE_LOT);
+  assert.equal(roomAt(...FORGE_IN), FORGE_LOT);
+  assert.ok(!v.blocked(...FORGE_IN), '안 문 앞은 비어 있음');
+  for (const x of [R.x - R.w / 2 + 0.3, R.x + R.w / 2 - 0.3]) assert.equal(roomAt(x, R.z), FORGE_LOT, '방 끝까지 제련소');
+  assert.equal(roomAt(60, -310), SMITHY_LOT, '작업장은 그대로');
+  for (const [x, z] of FORGE_SOLIDS) assert.ok(v.blocked(x, z), '가구는 막힘');
+  assert.ok(roomAt(FORGE_BENCH.x, FORGE_BENCH.z) === FORGE_LOT && v.blocked(FORGE_BENCH.x, FORGE_BENCH.z), '제련대는 제련소 안');
+  assert.ok(!v.blocked(FORGE_BENCH.x, FORGE_BENCH.z + 0.9), '제련대 앞에 설 수 있음');
+  for (const [kx, kz] of CAT_POSTS.forge.spots) assert.ok(roomAt(kx, kz) === FORGE_LOT && !v.blocked(kx, kz, 0.25), '담당 고양이 자리');
+  console.log('house: 제련소 안 통과');
+}
+
+// 미용실 안 가구 (2026-12-20): 샴푸대·드라이어·도구 수레·긴 의자는 막히고, 안 문 앞·담당 고양이 자리·의자 앞은 비어 있음
+{
+  const { SALON_IN, SALON_SOLIDS, SALON_CHAIRS, salonBlocked } = await import('./house.js');
+  const { CAT_POSTS } = await import('./cats.js');
+  assert.ok(!salonBlocked(...SALON_IN), '안 문 앞은 비어 있음');
+  for (const [x, z] of SALON_SOLIDS) assert.ok(salonBlocked(x, z), '가구는 막힘');
+  for (const [kx, kz] of CAT_POSTS.salon.spots) assert.ok(!salonBlocked(kx, kz, 0.25), '담당 고양이 자리');
+  for (const [cx, cz] of SALON_CHAIRS) assert.ok(!salonBlocked(cx - 0.75, cz), '의자 앞에 설 수 있음');
+  console.log('house: 미용실 가구 통과');
+}

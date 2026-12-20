@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SMITHY_ROOM, SMITHY_BENCH } from '../../shared/house.js';
 import { paint, vertexColorToon, addOutline } from './materials.js';
+import { makeFx } from './build.js';
 
 const box = (w, h, d, x, y, z, color) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color);
 const cyl = (r, h, x, y, z, color, r2 = r, seg = 12) => paint(new THREE.CylinderGeometry(r2, r, h, seg).translate(x, y, z), color);
@@ -11,6 +12,7 @@ const cyl = (r, h, x, y, z, color, r2 = r, seg = 12) => paint(new THREE.Cylinder
 const rod = (r, len, axis, x, y, z, color, seg = 10) => paint(new THREE.CylinderGeometry(r, r, len, seg).rotateX(axis === 'z' ? Math.PI / 2 : 0).rotateZ(axis === 'x' ? Math.PI / 2 : 0).translate(x, y, z), color);
 const ball = (r, x, y, z, color) => paint(new THREE.IcosahedronGeometry(r, 1).translate(x, y, z), color);
 const WALL_H = 2.4;
+const HEARTH_FIRE = { type: 'fire', x: 56.45, y: 0.2, z: -312.2, s: 0.46 }; // 돌 화덕 아궁이 안 (숯 위)
 const WOOD = 0x9a6a45, WOOD_D = 0x6e4a2e, WOOD_L = 0xc79a62, STONE = 0x9c958a, STONE_D = 0x7a746a, IRON = 0x5a5f69, IRON_L = 0x9aa3ad;
 
 function smithyGeometry() {
@@ -100,7 +102,7 @@ function smithyGeometry() {
   parts.push(box(1.56, 0.1, 1.34, hx, 1.0, hzc, STONE_D)); // 윗돌
   parts.push(box(0.7, 0.45, 0.04, hx, 0.42, hzc + 0.62, 0x2a1d18), box(0.9, 0.1, 0.12, hx, 0.7, hzc + 0.64, STONE_D)); // 아궁이 구멍 · 이맛돌
   for (const [dx, c] of [[-0.2, 0xff5a1e], [-0.05, 0xffa020], [0.1, 0xff7a2a], [0.22, 0xff5a1e]]) parts.push(box(0.14, 0.09, 0.08, hx + dx, 0.26, hzc + 0.6, c)); // 숯
-  for (const [dx, h, c] of [[-0.12, 0.28, 0xff8a2a], [0.05, 0.36, 0xffb43a], [0.18, 0.24, 0xff8a2a], [0.02, 0.2, 0xffe08a]]) parts.push(paint(new THREE.ConeGeometry(0.08, h, 6).translate(hx + dx, 0.33 + h / 2, hzc + 0.56), c)); // 불꽃
+  // 불꽃은 마을 모닥불과 같은 움직이는 불 (HEARTH_FIRE, createSmithyView 에서 따로 피운다)
   parts.push(paint(new THREE.CylinderGeometry(0.28, 0.6, 0.9, 4, 1).rotateY(Math.PI / 4).translate(hx, 1.5, hzc - 0.1), STONE)); // 굴뚝 (위로 좁아짐)
   parts.push(box(0.42, 0.5, 0.42, hx, 2.2, hzc - 0.1, STONE_D));
   parts.push(cyl(0.02, 0.55, hx + 0.6, 1.3, hzc + 0.55, IRON, 0.02, 6), box(0.1, 0.02, 0.22, hx + 0.6, 1.02, hzc + 0.65, IRON)); // 부지깽이 (기대 둔 쇠막대)
@@ -120,11 +122,19 @@ function smithyGeometry() {
     if (s < 2) for (let i = 0; i < 5; i++) parts.push(box(0.6, 0.06, rl - 0.25, rx, y + 0.055 + i * 0.065, rz + (i % 2) * 0.05, woods[(i + s) % woods.length])); // 쌓인 판자
     else for (let i = 0; i < 4; i++) parts.push(rod(0.1, rl - 0.4, 'z', rx - 0.22 + i * 0.15, y + 0.13, rz, woods[i], 8)); // 맨 위는 통나무
   }
-  // ── 톱질 받침 (A 모양 다리 둘) + 위에 판자와 톱 ──
+  // ── 톱질 받침: 벌어진 A 모양 다리 둘 + 가로대 · 위에 걸친 판자 (반쯤 켠 자리) · 판자에 꽂힌 톱 · 아래 톱밥 더미 ──
   const sx = 62.9, sz = -308.9;
-  for (const dx of [-0.5, 0.5]) for (const k of [-1, 1]) parts.push(box(0.06, 0.62, 0.06, sx + dx, 0.3, sz + k * 0.12, WOOD_D));
-  parts.push(box(1.3, 0.08, 0.12, sx, 0.62, sz, WOOD), box(1.1, 0.05, 0.3, sx + 0.1, 0.69, sz, 0xe0c08a));
-  parts.push(box(0.42, 0.13, 0.01, sx - 0.25, 0.79, sz + 0.05, IRON_L), box(0.1, 0.1, 0.03, sx - 0.5, 0.8, sz + 0.05, 0xc0533f));
+  for (const dx of [-0.48, 0.48]) {
+    for (const k of [-1, 1]) parts.push(paint(new THREE.BoxGeometry(0.06, 0.66, 0.06).rotateX(k * 0.32).translate(sx + dx, 0.32, sz + k * 0.1), WOOD_D));
+    parts.push(box(0.05, 0.05, 0.36, sx + dx, 0.22, sz, WOOD_D)); // 다리 사이 가로대
+  }
+  parts.push(box(1.2, 0.08, 0.1, sx, 0.64, sz, WOOD)); // 윗 들보
+  parts.push(box(1.5, 0.05, 0.26, sx + 0.05, 0.705, sz, 0xe0c08a), box(0.02, 0.052, 0.12, sx + 0.35, 0.706, sz + 0.07, 0x8a6a40)); // 판자 · 켠 자국
+  { const kx = sx + 0.35, kz = sz + 0.07; // 판자에 비스듬히 꽂힌 톱 (날 · 톱니 · 빨간 손잡이)
+    parts.push(paint(new THREE.BoxGeometry(0.012, 0.16, 0.45).translate(0, 0.06, 0.18).rotateX(-0.5).translate(kx, 0.72, kz), IRON_L));
+    parts.push(paint(new THREE.BoxGeometry(0.03, 0.13, 0.11).translate(0, 0.07, 0.43).rotateX(-0.5).translate(kx, 0.72, kz), 0xc0533f)); }
+  parts.push(paint(new THREE.ConeGeometry(0.22, 0.08, 10).scale(1.3, 1, 1).translate(sx + 0.35, 0.14, sz + 0.05), 0xe8cc94)); // 톱밥 더미
+  for (const [dx, dz] of [[0.1, 0.2], [0.6, -0.1], [-0.2, 0.15]]) parts.push(box(0.05, 0.006, 0.04, sx + dx, 0.103, sz + dz, 0xe8cc94));
   // ── 물통 (왼쪽 앞) · 나무 상자 둘 (오른쪽 앞) ──
   parts.push(cyl(0.27, 0.62, 56.05, 0.31, -307.35, 0x8a5d3c, 0.24, 14), cyl(0.28, 0.04, 56.05, 0.18, -307.35, IRON, 0.28, 14), cyl(0.28, 0.04, 56.05, 0.48, -307.35, IRON, 0.26, 14), cyl(0.22, 0.02, 56.05, 0.6, -307.35, 0x7fc4e0, 0.22, 14));
   for (const [x, y, z, s] of [[64.0, 0.3, -307.3, 0.6], [64.05, 0.82, -307.35, 0.42]]) {
@@ -137,15 +147,17 @@ function smithyGeometry() {
 }
 
 export function createSmithyView(scene) {
-  let mesh = null;
+  let group = null;
   return {
     show(v) {
-      if (v && !mesh) {
-        mesh = addOutline(new THREE.Mesh(smithyGeometry(), vertexColorToon), 0.02);
+      if (v && !group) {
+        const mesh = addOutline(new THREE.Mesh(smithyGeometry(), vertexColorToon), 0.02);
         mesh.frustumCulled = false;
-        scene.add(mesh);
+        group = new THREE.Group();
+        group.add(mesh, makeFx([HEARTH_FIRE]));
+        scene.add(group);
       }
-      if (mesh) mesh.visible = !!v;
+      if (group) group.visible = !!v;
     },
   };
 }

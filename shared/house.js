@@ -291,6 +291,7 @@ export function roomAt(x, z) {
   if (Math.abs(x - SALON_ROOM.x) < 10 && Math.abs(z - SALON_ROOM.z) < 10) return SALON_LOT;
   if (Math.abs(x - FLOWER_ROOM.x) < 4 && Math.abs(z - FLOWER_ROOM.z) < 10) return FLOWER_LOT; // 미용실(x 10 까지)과 옷가게(x 18 부터) 사이
   if (Math.abs(x - PHARM_ROOM.x) < 5 && Math.abs(z - PHARM_ROOM.z) < 10) return PHARM_LOT; // 옷가게(x 35 까지)와 작업장(x 55.5 부터) 사이 (둘보다 먼저: 칸 끝과 겹친다)
+  if (Math.abs(x - FORGE_ROOM.x) < 5 && Math.abs(z - FORGE_ROOM.z) < 10) return FORGE_LOT; // 작업장 방(x 72 까지)과 안방 띠(|x| 86 부터) 사이 (가구 공방의 거울 자리)
   if (Math.abs(x - CLOTHES_ROOM.x) < 12 && Math.abs(z - CLOTHES_ROOM.z) < 10) return CLOTHES_LOT;
   if (Math.abs(x - SMITHY_ROOM.x) < 12 && Math.abs(z - SMITHY_ROOM.z) < 10) return SMITHY_LOT;
   if (Math.abs(x - HALL_ROOM.x) < 12 && Math.abs(z - HALL_ROOM.z) < 10) return HALL_LOT;
@@ -331,9 +332,17 @@ export const SALON_OUT = doorOut('salon'); // 바깥 문 앞
 export const SALON_CHAIR_R = 0.35; // 의자가 막는 둘레 (m)
 export const SALON_SIT = 0.9; // 의자에서 이만큼(m) 안이면 앉을 수 있다
 export const salonChairNear = (x, z, reach = SALON_SIT) => SALON_CHAIRS.findIndex(([cx, cz]) => Math.hypot(x - cx, z - cz) < reach);
+// 막힌 네모 [가운데 x, z, 폭, 깊이] (client/src/salon.js)
+export const SALON_SOLIDS = [
+  [-2.0, -312.25, 1.0, 1.5], // 왼쪽 뒤 샴푸대 (세면대 + 눕는 의자)
+  [-0.55, -312.55, 0.55, 0.55], // 서서 쓰는 드라이어
+  [1.2, -310.4, 0.36, 0.36], // 의자 사이 도구 수레
+  [-3.18, -309.3, 0.4, 1.2], // 왼쪽 벽 기다리는 긴 의자
+];
 export function salonBlocked(x, z, r = 0.3) {
   const R = SALON_ROOM;
   if (R.x - x > R.w / 2 - r - 0.1 || x - R.x > R.w / 2 - SALON_SHELF - r || Math.abs(z - R.z) > R.d / 2 - r - 0.1) return true;
+  if (SALON_SOLIDS.some(([sx, sz, w, d]) => Math.abs(x - sx) < w / 2 + r && Math.abs(z - sz) < d / 2 + r)) return true;
   return salonChairNear(x, z, SALON_CHAIR_R + r) >= 0; // 의자에 부딪힌다 (방향키를 꾹 밀면 앉는다 · 앉은 자리는 서버가 따로 봐준다)
 }
 
@@ -584,7 +593,29 @@ export const ranchBlocked = barnBlocked(RANCH_ROOM, RANCH_SOLIDS, 'ranch');
 export const orchardBlocked = barnBlocked(ORCHARD_ROOM, ORCHARD_SOLIDS, 'orchard');
 export const RANCH_IN = [RANCH_ROOM.x, RANCH_ROOM.z + RANCH_ROOM.d / 2 - 0.5];
 export const ORCHARD_IN = [ORCHARD_ROOM.x, ORCHARD_ROOM.z + ORCHARD_ROOM.d / 2 - 0.5];
-// 들어가는 가게 (미용실·옷가게·작업장·마을회관·상점·가구 공방·꽃집·박물관·약국·사육장·과수원): 마을 터 id → 방 번호 · 안 문 앞 · 바깥 문 앞 · 막힌 곳
+// ── 제련소 안 ── 작업장 방 동쪽 (제련소가 Lv1 로 서면 남쪽 문으로 들어간다. 뒤 벽 가운데 제련대: 닳은 무기·도구 고치기 · 강화). 앞(문 쪽)이 +z
+// 나무 공방(작업장)과 달리 검은 돌·쇠: 어두운 판석 바닥 · 그을린 벽돌 벽 · 뒤 왼쪽 큰 용광로 · 뒤 가운데 제련대 (강화 모루 + 강화 단계 등 +1~+10)
+// 왼쪽 벽 담금질 물통 · 오른쪽 뒤 숫돌 바퀴 · 오른쪽 벽 수리 걸이 (닳은 무기에 수리표) · 앞 구석 숯 더미와 광석 상자 (client/src/forge-room.js)
+export const FORGE_LOT = 88;
+export const FORGE_ROOM = { x: 77, z: -310, w: 9, d: 7 };
+export const FORGE_COUNTER = { x: 77, z: -312.2, w: 2.6, d: 0.9 }; // 제련대 (shared/world.js FORGE_BENCH 와 같은 자리)
+export const FORGE_SOLIDS = [
+  [FORGE_COUNTER.x, FORGE_COUNTER.z, FORGE_COUNTER.w, FORGE_COUNTER.d],
+  [73.6, -312.55, 2.0, 1.7], // 뒤 왼쪽 용광로
+  [72.95, -309.8, 0.7, 1.7], // 왼쪽 벽 담금질 물통
+  [80.6, -312.7, 1.0, 0.9], // 오른쪽 뒤 숫돌 바퀴
+  [81.1, -310.1, 0.6, 2.0], // 오른쪽 벽 수리 걸이
+  [80.85, -307.35, 0.9, 0.7], // 앞 오른쪽 광석 상자
+  [73.15, -307.3, 0.7, 0.6], // 앞 왼쪽 숯 더미
+];
+export const FORGE_IN = [FORGE_ROOM.x, FORGE_ROOM.z + FORGE_ROOM.d / 2 - 0.5];
+export const FORGE_OUT = doorOut('forge');
+export function forgeBlocked(x, z, r = 0.3) {
+  const R = FORGE_ROOM;
+  if (Math.abs(x - R.x) > R.w / 2 - r - 0.1 || Math.abs(z - R.z) > R.d / 2 - r - 0.1) return true;
+  return FORGE_SOLIDS.some(([sx, sz, w, d]) => Math.abs(x - sx) < w / 2 + r && Math.abs(z - sz) < d / 2 + r);
+}
+// 들어가는 가게 (미용실·옷가게·작업장·마을회관·상점·가구 공방·꽃집·박물관·약국·사육장·과수원·제련소): 마을 터 id → 방 번호 · 안 문 앞 · 바깥 문 앞 · 막힌 곳
 // reach: 바깥 문 앞에서 '들어가기'가 뜨는 거리 (m, 없으면 2.4). 작업장은 문 옆에 작업대·표지판이 있어 짧게
 export const VISITS = {
   salon: { lot: SALON_LOT, in: SALON_IN, out: SALON_OUT, blocked: salonBlocked, name: '미용실' },
@@ -596,6 +627,7 @@ export const VISITS = {
   seed: { lot: FLOWER_LOT, in: FLOWER_IN, out: FLOWER_OUT, blocked: flowerBlocked, name: '꽃집' },
   museum: { lot: MUSEUM_LOT, in: MUSEUM_IN, out: MUSEUM_OUT, blocked: museumBlocked, name: '박물관' },
   pharmacy: { lot: PHARM_LOT, in: PHARM_IN, out: PHARM_OUT, blocked: pharmBlocked, name: '약국' },
+  forge: { lot: FORGE_LOT, in: FORGE_IN, out: FORGE_OUT, blocked: forgeBlocked, name: '제련소' },
   ranch: { lot: RANCH_LOT, in: RANCH_IN, out: hutDoor(PLOTS.find((p) => p.id === 'ranch')), blocked: ranchBlocked, name: '사육장 관리소', reach: 1.6 },
   orchard: { lot: ORCHARD_LOT, in: ORCHARD_IN, out: hutDoor(PLOTS.find((p) => p.id === 'orchard')), blocked: orchardBlocked, name: '과수원 관리소', reach: 1.6 },
 };

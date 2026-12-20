@@ -1312,8 +1312,8 @@ export const DONATE = { x: 5.3, z: -4.1, name: '학급 기부함' }; // 학급 �
 DONATE.rot = Math.atan2(PLAZA.x - DONATE.x, PLAZA.z - DONATE.z); // 앞(돈 넣는 구멍·간판)이 광장 가운데를 본다
 // 약국 약제대: 약국 안 계산대 (shared/house.js PHARM_COUNTER 와 같은 자리). 약국 Lv1 부터 회복 물약을 만든다 (shared/shop.js POTIONS)
 export const PHARM_BENCH = { x: 45, z: -311.9, name: '약제대' };
-// 제련소 제련대: 제련소가 Lv1 로 서면 생겨 닳은 무기·도구를 고치고 무기·방어구를 강화한다 (shared/forge.js). 작업대처럼 건물 앞 오른쪽
-export const FORGE_BENCH = { x: 30.5, z: 0.3, name: '제련대' };
+// 제련소 제련대: 제련소 안 뒤 벽 가운데 (shared/house.js FORGE_COUNTER 와 같은 자리). 제련소 Lv1 부터 닳은 무기·도구를 고치고 무기·방어구를 강화한다 (shared/forge.js)
+export const FORGE_BENCH = { x: 77, z: -312.2, name: '제련대' };
 
 // 집 터 30칸 (주택 마을): 동서로 난 길 세 줄(1·2·3번 길) 양쪽에 5칸씩. 한 칸 7m × 6.5m, 문은 길 쪽
 // 번호: 1번 길 북쪽 1~5 · 남쪽 6~10 · 2번 길 북쪽 11~15 · 남쪽 16~20 · 3번 길 북쪽 21~25 · 남쪽 26~30 (동쪽 → 서쪽)

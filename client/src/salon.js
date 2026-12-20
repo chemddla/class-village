@@ -1,4 +1,5 @@
-// 미용실 안 (화면): 분홍 벽 · 체크무늬 바닥 · 오른쪽 벽 거울 선반 · 거울을 보는 미용실 의자 둘 · 뒤 벽 시계와 화분 선반. 자리·막힘은 shared/house.js SALON_*
+// 미용실 안 (화면): 분홍 벽 · 체크무늬 바닥 · 오른쪽 벽 거울 선반 · 거울을 보는 미용실 의자 둘 · 뒤 벽 시계와 화분 선반
+// 왼쪽 뒤 샴푸대 (세면대 + 눕는 의자 · 위에 수건 선반) · 서서 쓰는 드라이어 · 의자 사이 도구 수레 · 왼쪽 벽 머리 모양 그림 셋 · 바닥에 잘린 머리카락. 자리·막힘은 shared/house.js SALON_*
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SALON_ROOM, SALON_CHAIRS, SALON_SHELF } from '../../shared/house.js';
@@ -71,6 +72,56 @@ function salonGeometry() {
   const bx = ox - W / 2 + 0.32; // 왼쪽 벽 옆 기다리는 긴 의자
   parts.push(box(0.4, 0.1, 1.2, bx, 0.45, oz + 0.7, 0xc08c52));
   for (const dz of [-0.5, 0.5]) parts.push(box(0.34, 0.35, 0.08, bx, 0.25, oz + 0.7 + dz, 0x9c6b40));
+  const CHROME = 0xc5ccd4, CREAM = 0xfff6ee, PINK = 0xf2c4cf, RED = 0xd9505f, WOODC = 0xc08c52;
+  // ── 왼쪽 뒤 샴푸대: 흰 세면대 장 + 둥근 세면대 · 수도꼭지 · 샤워기 · 앞에 눕는 의자 (머리가 세면대 쪽) ──
+  { const x = -2.0, bz = -312.66;
+    parts.push(box(1.0, 0.75, 0.5, x, 0.475, bz, CREAM), box(1.04, 0.05, 0.54, x, 0.875, bz, WOODC), box(0.9, 0.02, 0.01, x, 0.5, bz + 0.255, PINK));
+    parts.push(cyl(0.16, 0.16, x, 0.97, bz + 0.12, 0xffffff, 0.25, 16), cyl(0.21, 0.01, x, 1.05, bz + 0.12, 0xbfe6f2, 0.21, 16)); // 세면대 · 물
+    parts.push(cyl(0.025, 0.25, x, 1.02, bz - 0.17, CHROME, 0.025, 8), box(0.04, 0.04, 0.16, x, 1.15, bz - 0.1, CHROME), cyl(0.02, 0.05, x, 1.12, bz - 0.03, CHROME, 0.02, 6)); // 수도꼭지
+    parts.push(box(0.05, 0.14, 0.05, x + 0.35, 1.0, bz - 0.12, CHROME), paint(new THREE.TorusGeometry(0.12, 0.012, 5, 12, Math.PI).rotateY(Math.PI / 2).translate(x + 0.35, 0.98, bz - 0.02), 0x8a8f96)); // 샤워기 · 호스
+    for (const [dx, c] of [[-0.38, 0xf2a35a], [-0.3, 0x8fc7e8]]) parts.push(cyl(0.035, 0.14, x + dx, 0.97, bz - 0.12, c, 0.035, 8), cyl(0.015, 0.04, x + dx, 1.06, bz - 0.12, 0xfffaf2, 0.015, 6)); // 샴푸·린스
+    const cz = -311.75; // 눕는 의자: 받침 · 자리 · 세면대 쪽으로 기운 등받이 · 앞 발받침
+    parts.push(cyl(0.26, 0.05, x, 0.125, cz, CHROME, 0.26, 16), cyl(0.06, 0.25, x, 0.27, cz, CHROME));
+    parts.push(box(0.62, 0.12, 0.6, x, 0.45, cz, RED), box(0.64, 0.04, 0.62, x, 0.38, cz, CHROME));
+    parts.push(paint(new THREE.BoxGeometry(0.58, 0.1, 0.62).rotateX(0.62).translate(x, 0.68, cz - 0.5), RED));
+    parts.push(paint(new THREE.BoxGeometry(0.5, 0.08, 0.45).rotateX(-0.35).translate(x, 0.36, cz + 0.45), RED));
+    for (const sx of [-1, 1]) parts.push(box(0.06, 0.05, 0.5, x + sx * 0.34, 0.58, cz - 0.02, CHROME));
+    // 위 벽 수건 선반: 돌돌 만 수건 다섯
+    const tx = x - 0.75; // 화분 선반과 겹치지 않게 왼쪽 구석으로
+    parts.push(box(0.9, 0.04, 0.24, tx, 1.55, wz + 0.12, WOODC));
+    [CREAM, PINK, CREAM, 0xbfe6f2, PINK].forEach((c, i) => parts.push(paint(new THREE.CylinderGeometry(0.07, 0.07, 0.2, 10).rotateX(Math.PI / 2).translate(tx - 0.32 + i * 0.16, 1.64, wz + 0.13), c)));
+    parts.push(paint(new THREE.CylinderGeometry(0.07, 0.07, 0.2, 10).rotateX(Math.PI / 2).translate(tx - 0.24, 1.77, wz + 0.13), PINK), paint(new THREE.CylinderGeometry(0.07, 0.07, 0.2, 10).rotateX(Math.PI / 2).translate(tx - 0.08, 1.77, wz + 0.13), CREAM)); }
+  // ── 서서 쓰는 드라이어: 둥근 받침 · 기둥 · 앞으로 기운 반구 덮개 ──
+  { const x = -0.55, z = -312.55;
+    parts.push(cyl(0.22, 0.04, x, 0.12, z, CHROME, 0.22, 16), cyl(0.025, 1.05, x, 0.65, z, CHROME, 0.025, 8), box(0.05, 0.05, 0.2, x, 1.15, z + 0.08, CHROME));
+    parts.push(paint(new THREE.SphereGeometry(0.27, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.9, 1).rotateX(-0.5).translate(x, 1.12, z + 0.2), PINK));
+    parts.push(paint(new THREE.CircleGeometry(0.24, 16).rotateX(Math.PI / 2 - 0.5).translate(x, 1.12, z + 0.2), 0x5a4a6a), box(0.12, 0.05, 0.03, x, 1.3, z + 0.3, 0xfffaf2)); }
+  // ── 의자 사이 도구 수레 (2단 · 바퀴): 가위 · 빗 · 분무기 · 손 드라이어 ──
+  { const x = 1.2, z = -310.4;
+    for (const a of [-1, 1]) for (const b of [-1, 1]) parts.push(cyl(0.012, 0.66, x + a * 0.15, 0.45, z + b * 0.15, CHROME, 0.012, 6), ball(0.03, x + a * 0.15, 0.13, z + b * 0.15, 0x5a4a6a));
+    for (const y of [0.4, 0.76]) parts.push(box(0.36, 0.03, 0.36, x, y, z, PINK));
+    const ty = 0.8;
+    for (const r of [0.4, -0.4]) parts.push(paint(new THREE.BoxGeometry(0.16, 0.008, 0.02).rotateY(r).translate(x - 0.06, ty, z - 0.06), CHROME)); // 가위
+    for (const sx of [-1, 1]) parts.push(paint(new THREE.TorusGeometry(0.025, 0.007, 4, 8).rotateX(Math.PI / 2).translate(x - 0.14, ty, z - 0.06 + sx * 0.03), RED));
+    parts.push(box(0.03, 0.012, 0.18, x + 0.1, ty, z - 0.05, 0x5a4a6a)); // 빗
+    parts.push(cyl(0.035, 0.13, x + 0.05, ty + 0.065, z + 0.1, 0x8fc7e8, 0.035, 8), box(0.04, 0.04, 0.06, x + 0.05, ty + 0.15, z + 0.12, 0xfffaf2)); // 분무기
+    parts.push(paint(new THREE.CylinderGeometry(0.035, 0.04, 0.16, 8).rotateZ(Math.PI / 2).translate(x - 0.05, 0.47, z), 0x5a4a6a), box(0.04, 0.09, 0.04, x - 0.08, 0.44, z, 0x5a4a6a)); } // 아래 칸 손 드라이어
+  // ── 왼쪽 벽 머리 모양 그림 셋 (긴 의자 위): 나무 액자 · 크림 바탕 · 얼굴 + 머리 (단발 · 양갈래 · 삐죽 머리) ──
+  { const px = ox - W / 2 + 0.1, SKIN = 0xffd8b8;
+    [[-309.9, 0x6a4a3a, 'bob'], [-309.3, 0xe8b84a, 'twin'], [-308.7, 0xd9505f, 'spike']].forEach(([z, hc, kind]) => {
+      parts.push(box(0.03, 0.5, 0.4, px, 1.5, z, WOODC), box(0.02, 0.42, 0.32, px + 0.015, 1.5, z, 0xfffaf2));
+      const fx = px + 0.035;
+      parts.push(paint(new THREE.CircleGeometry(0.08, 14).rotateY(Math.PI / 2).translate(fx + 0.004, 1.46, z), SKIN));
+      if (kind === 'bob') parts.push(paint(new THREE.CircleGeometry(0.11, 14, 0, Math.PI).rotateY(Math.PI / 2).translate(fx, 1.47, z), hc), box(0.005, 0.12, 0.05, fx, 1.42, z - 0.085, hc), box(0.005, 0.12, 0.05, fx, 1.42, z + 0.085, hc));
+      if (kind === 'twin') { parts.push(paint(new THREE.CircleGeometry(0.09, 14, 0, Math.PI).rotateY(Math.PI / 2).translate(fx, 1.49, z), hc)); for (const sz of [-1, 1]) parts.push(paint(new THREE.CircleGeometry(0.045, 10).rotateY(Math.PI / 2).translate(fx, 1.44, z + sz * 0.12), hc)); }
+      if (kind === 'spike') for (let i = 0; i < 5; i++) parts.push(paint(new THREE.ConeGeometry(0.03, 0.09, 4).rotateX((i - 2) * 0.35).rotateY(Math.PI / 2).translate(fx, 1.56 + (2 - Math.abs(i - 2)) * 0.01, z + (i - 2) * 0.035), hc));
+    }); }
+  // ── 바닥: 의자 둘레 잘린 머리카락 (작은 조각) ──
+  { let k = 3; const r = () => ((k = (k * 16807) % 2147483647) / 2147483647);
+    for (const [cx, cz] of SALON_CHAIRS) for (let i = 0; i < 9; i++) {
+      const a = r() * Math.PI * 2, d = 0.35 + r() * 0.3;
+      parts.push(paint(new THREE.BoxGeometry(0.06, 0.004, 0.012).rotateY(r() * 3).translate(cx + Math.cos(a) * d, 0.103, cz + Math.sin(a) * d * 0.8), [0x6a4a3a, 0x2e2420, 0xe8b84a][i % 3]));
+    } }
   return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
 }
 
