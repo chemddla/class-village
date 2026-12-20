@@ -32,6 +32,11 @@ export function setupGallery(room, v) {
     room.broadcast('galleryPut', [k, g[k]]);
     client.send('artOk', '걸었어요');
   });
+  // 시험 서버 /gallery 0 (server/index.js): 걸린 그림을 모두 내린다
+  room.galleryClear = () => {
+    for (const k of Object.keys(g)) { delete g[k]; room.broadcast('galleryDel', k); }
+    classes.storeGallery(code, g);
+  };
   room.onMessage('artDel', (client) => {
     const k = keyOf(client);
     if (!k || !g[k]) return;

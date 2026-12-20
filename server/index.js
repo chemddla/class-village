@@ -1472,6 +1472,15 @@ class VillageRoom extends Room {
         client.send('fix', [p.x, p.z]);
         return;
       }
+      if (FREE_LOOK && t === '/gallery 0') { // 미술관을 처음으로: 건물(지은 것·짓던 재료)과 걸린 그림을 모두 없앤다 (이 마을만)
+        delete this.village.built.gallery;
+        delete this.village.work.gallery;
+        this.broadcast('village', this.village);
+        classes.storeVillage(this.classCode || '_guest', this.village); // 껐다 켜도 처음 그대로 (server/build.js 와 같은 열쇠)
+        this.galleryClear?.();
+        client.send('buildNo', '미술관을 처음으로 돌렸어요 (건물·그림 모두 없앰)');
+        return;
+      }
       if (FREE_LOOK && t === '/gallery') { // 미술관 안 시험: 미술관이 없으면 Lv1 로 짓고 미술관 문 앞으로
         if (!this.village.built.gallery) { this.village.built.gallery = 1; delete this.village.work.gallery; this.broadcast('village', this.village); }
         const [fx, fz] = visitDoor('gallery', this.village);
