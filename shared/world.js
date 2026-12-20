@@ -134,14 +134,14 @@ export const BOLT = { cost: 7, speed: 8, range: 16, splash: 1, // speed: m/초 (
 // 테스트 서버에서 광장에 놓는 생활 체험용 나무
 export const LIFE_SPOTS = []; // 광장 가운데 체험용 나무는 없앴다 (빈 광장. 나무는 숲에서 흔들고 찍는다)
 
-// 과일 나무 종류. 마을마다 '주된 과일' 하나가 정해져 마을 과일나무에 열린다 (다른 과일은 나중에 상점에서 산다)
-export const FRUITS = ['peach', 'apple', 'orange', 'pear'];
-export const FRUIT_NAMES = { peach: '복숭아', apple: '사과', orange: '오렌지', pear: '배', acorn: '도토리' };
+// 과일 나무 종류. 마을에는 복숭아·오렌지·배, 들판에는 사과·체리 나무가 있다 (선물 상자·심기·1시대 과일 재료는 이 목록에서)
+export const FRUITS = ['peach', 'apple', 'orange', 'pear', 'cherry'];
+// 깊은 사냥터 나무 열매: 깊은 숲 도토리·머루, 안개 늪 블루베리 (FRUITS 에는 안 넣는다: 선물 상자·심기·1시대 재료에 안 나오게. 먹을 수는 있다)
+export const WILD_FRUITS = ['acorn', 'grape', 'blueberry'];
+export const FRUIT_NAMES = { peach: '복숭아', apple: '사과', orange: '오렌지', pear: '배', cherry: '체리', acorn: '도토리', grape: '머루', blueberry: '블루베리' };
 // 과일 하나를 먹으면 차는 체력·마나 (과일마다 다르다: 오렌지는 마나, 배는 둘 다)
-export const FRUIT_HEAL = { peach: { hp: 40 }, apple: { hp: 30 }, orange: { mp: 30 }, pear: { hp: 20, mp: 20 }, acorn: { hp: 15 }, reed_root: { hp: 25, mp: 25 } }; // reed_root: 안개 늪 연근 (과일은 아니지만 먹을 수 있다)
+export const FRUIT_HEAL = { peach: { hp: 40 }, apple: { hp: 30 }, orange: { mp: 30 }, pear: { hp: 20, mp: 20 }, cherry: { hp: 25, mp: 15 }, acorn: { hp: 15 }, grape: { hp: 30, mp: 60 }, blueberry: { hp: 60, mp: 40 }, reed_root: { hp: 25, mp: 25 } }; // reed_root: 안개 늪 연근 (과일은 아니지만 먹을 수 있다)
 export const fruitHealText = (f) => [FRUIT_HEAL[f].hp && `체력 +${FRUIT_HEAL[f].hp}`, FRUIT_HEAL[f].mp && `마나 +${FRUIT_HEAL[f].mp}`].filter(Boolean).join(' · ');
-export const VILLAGE_FRUIT = 'peach'; // 마을 과일나무에 열리는 과일
-export const FIELD_FRUIT = 'apple'; // 들판 과일나무에 열리는 과일
 export const FOREST_FRUIT = 'acorn'; // 깊은 숲 참나무에 열리는 도토리 (FRUITS 에는 넣지 않는다: 선물 상자·심기·1시대 과일 재료에 안 나오게. 먹을 수는 있다)
 export const FRUIT_MAX = 5; // 과일나무 한 그루에 열리는 개수
 export const FRUIT_REGROW = 1800; // 딴 과일이 다시 열리기까지 (초, 30분)
@@ -1431,17 +1431,18 @@ export function generateWorld(seed = 20261118) {
   const colliders = [...trees.map((o, i) => ({ x: o.x, z: o.z, r: o.r, tree: i, s: o.s })), ...rocks.map((o, i) => ({ x: o.x, z: o.z, r: o.r, rock: i })), ...propCircles];
   // 건물 터 표지판 기둥·판 (길 쪽)
   for (const p of PLOTS) { const g = plotSign(p); colliders.push({ x: g.x + g.nx * 0.05, z: g.z + g.nz * 0.05, r: 0.35, sign: p.id }); }
-  // 과일나무: 광장에서 조금 떨어진 둥근 나무 중 가까운 8그루 (번호 목록)
+  // 과일나무: 광장에서 조금 떨어진 둥근 나무 중 가까운 8그루 (번호 목록) · 복숭아 (오렌지·배는 따로 심은 전용 나무 FRUIT_GROVE)
   const fruitTrees = trees
     .map((t, i) => ({ i, d: Math.hypot(t.x - PLAZA.x, t.z - PLAZA.z), k: t.kind }))
     .filter((o) => o.k === 0 && o.d > 10 && o.d < 40)
     .sort((a, b) => a.d - b.d)
     .slice(0, 8)
     .map((o) => o.i);
+  const fruitKinds = fruitTrees.map(() => 'peach');
   // 민들레는 곳곳에 드문드문: 만든 자리 중 여섯에 하나만 남긴다 (다른 것의 자리는 그대로 두려고 만든 뒤에 거른다)
   // 마을 꽃은 장미: 만든 자리 중 여섯에 하나만 드문드문 남기고, 동네(9m 칸)마다 색을 정해 같은 색끼리 모여 핀 듯이 (c 1~4 = FLOWER_ITEMS 의 장미)
   const roses = flowers.filter((_, i) => i % 6 === 0).map((f) => ({ ...f, c: 1 + ((Math.floor(f.x / 9) % 4) + (Math.floor(f.z / 9) % 4) + 8) % 4 }));
-  return { seed, trees, rocks, flowers: roses, colliders, fruitTrees, props, propCircles };
+  return { seed, trees, rocks, flowers: roses, colliders, fruitTrees, fruitKinds, props, propCircles };
 }
 
 // ── 들판(저렙 사냥터, 가명): 마을 섬과 멀리 떨어진 곳에 따로 있는 맵. 걸어서는 못 가고 포탈로만 오간다 ──
@@ -1614,6 +1615,7 @@ function generateField(seed = 20261123) {
   // 사과나무: 가운데 공터에서 가까운 둥근 나무 4그루 (FIELD_MAP.trees 번호)
   const fruitTrees = trees.map((t, i) => ({ i, d: Math.hypot(t.x - FIELD.x, t.z - FIELD.z), k: t.kind }))
     .filter((o) => o.k === 0 && o.d > 6).sort((a, b) => a.d - b.d).slice(0, 4).map((o) => o.i);
+  const fruitKinds = fruitTrees.map(() => 'apple');
   // 들판에만 있는 것: 둥근 나무 둘에 하나는 단풍나무(kind 2, 붉은 잎), 나머지는 자작나무(kind 7, 하얀 껍질 달걀꼴) · 바위 다섯에 둘은 부싯돌 바위 (stone: 'flint', 푸르스름한 회색)
   // (무작위 수를 더 뽑지 않고 번호로 정한다: 다른 나무·바위·꽃 자리가 그대로 남게)
   trees.forEach((t, i) => { if (t.kind === 0 && !fruitTrees.includes(i)) t.kind = i % 2 === 0 ? 2 : 7; });
@@ -1622,7 +1624,7 @@ function generateField(seed = 20261123) {
   rocks.forEach((_, k) => { colliders[trees.length + k].rock = k; }); // 마을 목록에 합칠 때 번호를 고친다 (아래)
   colliders.push(...portalPillars(gate));
   colliders.push(...propCircles);
-  return { trees, rocks, colliders, props, propCircles, flowers: flowers.filter((_, i) => i % 4 === 0), fruitTrees }; // 들판 민들레도 드문드문
+  return { trees, rocks, colliders, props, propCircles, flowers: flowers.filter((_, i) => i % 4 === 0), fruitTrees, fruitKinds }; // 들판 민들레도 드문드문
 }
 // 지형지물 부딪힘 원: 통나무는 길쭉해서 원 셋을 늘어놓고, 바위 언덕은 덩이마다 (모양은 field.js propParts 와 맞춤)
 function propCirclesOf(props) {
@@ -1668,6 +1670,7 @@ export const FIELD_MAP = generateField();
 FIELD_MAP.base = { trees: WORLD.trees.length, rocks: WORLD.rocks.length, fruit: WORLD.fruitTrees.length };
 for (const c of FIELD_MAP.colliders) if (c.rock !== undefined) c.rock += FIELD_MAP.base.rocks;
 WORLD.fruitTrees.push(...FIELD_MAP.fruitTrees.map((k) => FIELD_MAP.base.trees + k));
+WORLD.fruitKinds.push(...FIELD_MAP.fruitKinds);
 WORLD.trees.push(...FIELD_MAP.trees);
 WORLD.rocks.push(...FIELD_MAP.rocks);
 WORLD.flowers.push(...FIELD_MAP.flowers);
@@ -1733,6 +1736,7 @@ function generateForestGather(seed = 20261213) {
   // 도토리 참나무: 어귀·골짜기 숲 참나무 셋에 하나 (입구에서 가까운 것부터 12그루)
   const fruitTrees = trees.map((t, i) => ({ i, t })).filter(({ t }) => t.kind === 3 && forestZone(t.x, t.z) <= 1)
     .sort((a, b) => forestDepth(a.t.x, a.t.z) - forestDepth(b.t.x, b.t.z)).filter((_, k) => k % 3 === 0).slice(0, 12).map((o) => o.i);
+  const fruitKinds = fruitTrees.map(() => FOREST_FRUIT);
   // 꾸밈 나무 (못 베는, 부딪힘만): 남은 숲 땅을 빽빽하게. 위 목록을 다 뽑은 뒤라 채집 번호는 그대로
   // 채집 나무·바위 둘레는 2.2m, 꾸밈 나무끼리는 깊이에 따라 1.8~0.9m 틈을 남겨 사이로 걸어 다닌다. 샘·덤불 벽 빈틈 옆은 비운다
   const deco = [];
@@ -1756,12 +1760,13 @@ function generateForestGather(seed = 20261213) {
     if (!near.has(key(x, z))) near.set(key(x, z), []);
     near.get(key(x, z)).push(t);
   }
-  return { trees, rocks, fruitTrees, mush: mush.slice(0, mush.length - (mush.length % 4)), deco };
+  return { trees, rocks, fruitTrees, fruitKinds, mush: mush.slice(0, mush.length - (mush.length % 4)), deco };
 }
 export const FOREST_GATHER = generateForestGather();
 FOREST_GATHER.base = { trees: WORLD.trees.length, rocks: WORLD.rocks.length, fruit: WORLD.fruitTrees.length, flowers: WORLD.flowers.length };
 WORLD.flowers.push(...FOREST_GATHER.mush);
 WORLD.fruitTrees.push(...FOREST_GATHER.fruitTrees.map((k) => FOREST_GATHER.base.trees + k));
+WORLD.fruitKinds.push(...FOREST_GATHER.fruitKinds);
 WORLD.trees.push(...FOREST_GATHER.trees);
 WORLD.rocks.push(...FOREST_GATHER.rocks);
 for (const t of FOREST_GATHER.deco) addForestCollider(t);
@@ -1853,8 +1858,8 @@ WORLD.rocks.push(...SWAMP_GATHER.rocks);
     }
   }
 });
-// 과일나무 k(WORLD.fruitTrees 순서)에 열리는 과일
-export const fruitOf = (k) => (k >= FOREST_GATHER.base.fruit ? FOREST_FRUIT : k >= FIELD_MAP.base.fruit ? FIELD_FRUIT : VILLAGE_FRUIT);
+// 과일나무 k(WORLD.fruitTrees 순서)에 열리는 과일 (마을 복숭아·오렌지·배 · 들판 사과·체리 · 깊은 숲 도토리·머루 · 안개 늪 블루베리)
+export const fruitOf = (k) => WORLD.fruitKinds[k];
 
 function fieldBlocked(x, z, radius) {
   if (Math.hypot(x - FIELD.x, z - FIELD.z) > fieldEdge(x, z) - radius) return true;
@@ -1881,12 +1886,13 @@ export function isBlocked(x, z, radius = PLAYER_RADIUS) {
   if (inRaid(x, z)) return raidBlocked(x, z, radius); // 레이드 싸움터 (들판과 z 가 같아 들판보다 먼저 본다)
   if (inSwamp(x, z)) return swampBlocked(x, z, radius) || forestGatherBlocked(x, z, radius); // 안개 늪 (들판과 z 가 같아 들판보다 먼저 본다)
   if (inForest(x, z)) return forestBlocked(x, z, radius) || forestGatherBlocked(x, z, radius) || !!forestSpringAt(x, z, -radius * 0.3); // 깊은 숲 (들판과 z 가 같아 들판보다 먼저 본다)
-  if (inField(x, z)) return fieldBlocked(x, z, radius);
+  if (inField(x, z)) return fieldBlocked(x, z, radius) || forestGatherBlocked(x, z, radius); // 들판 체리나무도 (과일 전용 나무 FRUIT_GROVE)
   if (islandN(x, z) > shoreN(x, z) - BEACH.walk) return true; // 바다
   if (lakeDist(x, z) < radius * 0.3) return true; // 호수
   const onBridge = Math.abs(x - BRIDGE.x) < BRIDGE.halfWidth - radius * 0.5 || !!BUILT_HOOK.bridge?.(x, z, radius);
   if (!onBridge && Math.abs(z - riverCenterZ(x)) < RIVER_HALF_WIDTH + radius * 0.3) return true;
   if (BUILT_HOOK.solid?.(x, z, radius)) return true;
+  if (forestGatherBlocked(x, z, radius)) return true; // 마을 오렌지·배나무 (과일 전용 나무 FRUIT_GROVE)
   for (const c of (radius <= 1 ? villageCollidersNear(x, z) : WORLD.colliders)) {
     if (c.rock !== undefined && ROCKS_GONE.has(c.rock)) continue; // 곡괭이로 깨뜨린 바위는 지나갈 수 있다
     if (c.tree !== undefined && STUMPS_GONE.has(c.tree)) continue; // 밑동까지 파낸 나무 자리
@@ -1909,6 +1915,58 @@ export const STUMPS_GONE = new Set();
 // 치운 공사 표지판 (건물 id): 안이 있는 건물은 Lv1 이 되면 표지판 대신 안에서 키운다 (화면만 채운다)
 export const SIGNS_GONE = new Set();
 export const STUMP_R = 0.3; // 밑동 반지름 (나무 크기 1일 때, m)
+
+// ── 과일 전용 나무: 마을 오렌지·배 · 들판 체리 · 깊은 숲 머루 · 안개 늪 블루베리 ──
+// 원래 있던 나무를 바꾸지 않고 빈 땅에 새로 심는다. WORLD.trees 맨 뒤에 붙여 저장된 나무 번호(쓰러진 나무 등)는 그대로
+// 자리는 정해진 씨앗으로 뽑는다 (서버·화면이 같은 자리). 부딪힘은 FOREST_GATHER_CELLS 에 넣어 쓰러진 나무·파낸 밑동 셈을 같이 쓴다
+const GROVES = [
+  { fruit: 'orange', n: 4, at: 'village' }, { fruit: 'pear', n: 4, at: 'village' },
+  { fruit: 'cherry', n: 5, at: 'field' }, { fruit: 'grape', n: 6, at: 'forest' }, { fruit: 'blueberry', n: 6, at: 'swamp' },
+];
+function generateFruitGrove(seed = 20261220) {
+  const rand = mulberry32(seed);
+  const gates = [...PORTALS, ...DG_ENTRY_GATES, FIELD_DG_GATE];
+  const inLot = (x, z, m) => PLOTS.some((p) => [p, ...(p.hut ? [p.hut] : [])].some((q) => Math.abs(x - q.x) < q.w / 2 + m && Math.abs(z - q.z) < q.d / 2 + m));
+  const away = (list, x, z, pad) => list.every((m) => Math.hypot(x - m.x, z - m.z) > (m.r ?? 0) + pad);
+  const AREA = {
+    village: { pick: () => { const a = rand() * Math.PI * 2, d = 14 + rand() * 30; return [PLAZA.x + Math.cos(a) * d, PLAZA.z + Math.sin(a) * d]; },
+      ok: (x, z) => !inLot(x, z, 2.5) && !onRoad(x, z, 1.5) && !inHousing(x, z, 2) && lakeDist(x, z) > 2.5 && !nearRiver(x, z, 2.5) && away(VILLAGE_MONSTERS, x, z, 2.5) },
+    field: { pick: () => [FIELD.x + (rand() * 2 - 1) * FIELD.r * 0.8, FIELD.z + (rand() * 2 - 1) * FIELD.r * 0.8],
+      ok: (x, z) => inField(x, z) && !inForest(x, z) && !inSwamp(x, z) && Math.abs(x - FIELD.x) > 3 && away(FIELD_MONSTERS, x, z, 2.5) && Math.hypot(x - FIELD_BOSS.x, z - FIELD_BOSS.z) > FIELD_BOSS.arena + 3 },
+    forest: { pick: () => [FOREST.x0 + rand() * (FOREST.x1 - FOREST.x0), FOREST.z0 + rand() * (FOREST.z1 - FOREST.z0)],
+      ok: (x, z) => inForest(x, z) && forestZone(x, z) <= 1 && forestEdge(x, z) > 4 && forestPathDist(x, z) > FOREST_PATH_HALF + 2 && away(FOREST_MONSTERS, x, z, 2.5) && away(Object.values(FOREST_DG), x, z, 4) },
+    swamp: { pick: () => [SWAMP.x0 + rand() * (SWAMP.x1 - SWAMP.x0), SWAMP.z0 + rand() * (SWAMP.z1 - SWAMP.z0)],
+      ok: (x, z) => inSwamp(x, z) && swampZone(x, z) <= 1 && swampEdge(x, z) > 4 && swampPathDist(x, z) > SWAMP_PATH_HALF + 2 && swampDepth(x, z) > 18 && away(SWAMP_MONSTERS, x, z, 2.5)
+        && Math.hypot(x - SWAMP_NEST.x, z - SWAMP_NEST.z) > SWAMP_NEST.r + 8 && Math.hypot(x - SWAMP_DG.x, z - SWAMP_DG.z) > SWAMP_DG.r + 4 },
+  };
+  const trees = [];
+  for (const g of GROVES) {
+    const A = AREA[g.at];
+    for (let i = 0, made = 0; i < 4000 && made < g.n; i++) {
+      const [x, z] = A.pick();
+      const s = 0.95 + rand() * 0.2;
+      if (!A.ok(x, z) || isBlocked(x, z, 1.8) || !away(gates, x, z, 6) || !away(trees, x, z, 3.5)) continue;
+      trees.push({ x, z, s, r: 0.55 * s, kind: 0, fruit: g.fruit, at: g.at });
+      made++;
+    }
+  }
+  return trees;
+}
+export const FRUIT_GROVE = generateFruitGrove();
+FRUIT_GROVE.base = WORLD.trees.length;
+WORLD.fruitTrees.push(...FRUIT_GROVE.map((_, k) => FRUIT_GROVE.base + k));
+WORLD.fruitKinds.push(...FRUIT_GROVE.map((t) => t.fruit));
+WORLD.trees.push(...FRUIT_GROVE);
+FRUIT_GROVE.forEach((t, k) => {
+  const c = { x: t.x, z: t.z, r: t.r, s: t.s, tree: FRUIT_GROVE.base + k };
+  for (let cx = Math.floor((c.x - c.r - 1) / CELL); cx <= Math.floor((c.x + c.r + 1) / CELL); cx++) {
+    for (let cz = Math.floor((c.z - c.r - 1) / CELL); cz <= Math.floor((c.z + c.r + 1) / CELL); cz++) {
+      const key = cellKey(cx, cz);
+      if (!FOREST_GATHER_CELLS.has(key)) FOREST_GATHER_CELLS.set(key, []);
+      FOREST_GATHER_CELLS.get(key).push(c);
+    }
+  }
+});
 
 // 테스트 서버 광장 요소의 부딪힘 원
 export const LIFE_COLLIDERS = LIFE_SPOTS.map((s) => ({ x: s.x, z: s.z, r: 0.3 }));
@@ -2282,6 +2340,8 @@ export const FIELD_SOLIDS = buildSolids(FIELD_MAP.trees, FIELD_MAP.rocks, [
   ...pillarSolids(FIELD_DG_GATE),
   ...FIELD_MAP.propCircles.map((c) => ({ ...c, kind: 'prop' })), // 통나무·덤불·건초더미 등
 ], FIELD_MAP.base.trees, FIELD_MAP.base.rocks);
+// 과일 전용 나무도 단단한 것으로 (마을 것은 마을 목록에, 나머지는 들판 목록에)
+for (const [k, t] of FRUIT_GROVE.entries()) (t.at === 'village' ? VILLAGE_SOLIDS : FIELD_SOLIDS).push({ x: t.x, z: t.z, r: 0.24 * t.s, h: 1.6 * t.s, kind: 'tree', i: FRUIT_GROVE.base + k });
 // 땅 위 자리에서 단단한 것까지의 거리 (둥근 기둥은 가운데에서, 길쭉한 것은 선분에서)
 function solidDist(s, x, z) {
   if (!s.seg) return Math.hypot(x - s.x, z - s.z);

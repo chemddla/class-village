@@ -54,7 +54,7 @@ import { inForest as inForestG, FOREST_MONSTERS as FMON, FOREST_SPRINGS } from '
   assert.equal(G.base.rocks, FIELD_MAP.base.rocks + FIELD_MAP.rocks.length, '숲 바위는 들판 바위 다음');
   assert.ok(G.trees.length >= 100 && G.rocks.length >= 90, '숲 나무·바위 수');
   assert.equal(SWAMP_GATHER.base.trees, G.base.trees + G.trees.length, '늪 나무는 숲 나무 다음 (저장된 번호가 밀리지 않게)');
-  assert.equal(WORLD.trees.length, SWAMP_GATHER.base.trees + SWAMP_GATHER.trees.length, '늪 나무가 맨 뒤');
+  assert.equal(WORLD.trees.length, SWAMP_GATHER.base.trees + SWAMP_GATHER.trees.length + FRUIT_GROVE.length, '늪 나무 뒤에는 과일 전용 나무만');
   for (const o of [...G.trees, ...G.rocks]) {
     assert.ok(inForestG(o.x, o.z), '숲 안');
     for (const m of FMON) assert.ok(Math.hypot(o.x - m.x, o.z - m.z) > m.r + 1, '몬스터 도는 길을 막지 않음');
@@ -80,7 +80,8 @@ import { inForest as inForestG, FOREST_MONSTERS as FMON, FOREST_SPRINGS } from '
   for (let k = 0; k < G.rocks.length; k++) assert.ok(rockStone(G.base.rocks + k).forest, '숲 바위는 숲 돌');
   assert.ok(G.fruitTrees.length >= 8, '도토리 참나무 수');
   for (const k of G.fruitTrees) assert.equal(G.trees[k].kind, 3, '도토리는 숲 참나무에');
-  assert.equal(fruitOf(WORLD.fruitTrees.length - 1), 'acorn');
+  assert.equal(fruitOf(G.base.fruit + G.fruitTrees.length - 1), 'acorn');
+
   // 버섯: 숲 안, 걸을 수 있는 땅, G 로 따면 버섯 물건
   assert.ok(G.mush.length >= 40, '버섯 자리 수');
   for (const [k, f] of G.mush.entries()) {
@@ -100,6 +101,30 @@ import { inForest as inForestG, FOREST_MONSTERS as FMON, FOREST_SPRINGS } from '
   assert.ok(FISH.filter((f) => f.where === 'creek').length >= 5, '계곡 물고기');
   assert.ok(BUGS.some((b) => b.forest && b.where === 'spring') && BUGS.filter((b) => b.forest).length >= 6, '숲 곤충');
   console.log('world.check (깊은 숲 채집): ok', G.trees.length, G.rocks.length, '도토리나무', G.fruitTrees.length, '버섯', G.mush.length);
+}
+
+// 과일 전용 나무: 원래 나무 뒤(맨 끝)에 새로 심고, 곳마다 그곳 과일 · 걸을 수 없는 자리를 막고, 쓰러지면 밑동만
+import { FRUIT_GROVE } from './world.js';
+import { inForest } from './forest.js';
+import { inSwamp } from './swamp.js';
+{
+  assert.equal(FRUIT_GROVE.base, SWAMP_GATHER.base.trees + SWAMP_GATHER.trees.length, '전용 나무는 늪 나무 다음 (저장된 번호가 밀리지 않게)');
+  assert.equal(WORLD.trees.length, FRUIT_GROVE.base + FRUIT_GROVE.length, '전용 나무가 맨 뒤');
+  const want = { orange: 4, pear: 4, cherry: 5, grape: 6, blueberry: 6 };
+  for (const [f, n] of Object.entries(want)) assert.equal(FRUIT_GROVE.filter((t) => t.fruit === f).length, n, `${f} 나무 수`);
+  const where = { orange: (x, z) => !inField(x, z), pear: (x, z) => !inField(x, z), cherry: (x, z) => inField(x, z) && !inForest(x, z) && !inSwamp(x, z), grape: inForest, blueberry: inSwamp };
+  for (const [k, t] of FRUIT_GROVE.entries()) {
+    const i = FRUIT_GROVE.base + k;
+    assert.ok(where[t.fruit](t.x, t.z), `${t.fruit} 나무 자리`);
+    assert.equal(fruitOf(WORLD.fruitTrees.indexOf(i)), t.fruit);
+    assert.equal(treeWoodKind(i), 'fruit', '과일나무 목재');
+    assert.ok(isBlocked(t.x + t.r + 0.25, t.z), '서 있는 전용 나무는 막힘');
+    TREES_DOWN.add(i);
+    assert.ok(!isBlocked(t.x + t.r + 0.25, t.z), '쓰러지면 밑동만');
+    TREES_DOWN.delete(i);
+  }
+  assert.equal(WORLD.fruitKinds.length, WORLD.fruitTrees.length, '과일나무마다 과일 하나');
+  console.log('world.check (과일 전용 나무): ok', FRUIT_GROVE.length);
 }
 
 // 마을 몬스터: 도는 길(과 조금 바깥)이 모두 풀밭이고, 광장에서 떨어져 있고, 자리끼리 드문드문 · 둘이 사는 자리는 들판에도 있는 짝

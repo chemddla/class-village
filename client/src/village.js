@@ -529,6 +529,27 @@ const FRUIT_MODELS = {
     tint(new THREE.SphereGeometry(0.095, 12, 9).translate(0, -0.11, 0), 0xdfe06e),
     stem(), smallLeaf(),
   ],
+  // 체리 (들판): 빨간 알 둘이 ㅅ 자 꼭지에 나란히
+  cherry: () => [
+    ...[-1, 1].map((sx) => tint(new THREE.SphereGeometry(0.075, 12, 9).translate(sx * 0.07, -0.19, 0), 0xd8203a)),
+    ...[-1, 1].map((sx) => tint(new THREE.CylinderGeometry(0.008, 0.008, 0.15, 4).rotateZ(sx * 0.45).translate(sx * 0.035, -0.08, 0), 0x6a8a32)),
+    smallLeaf(0.04),
+  ],
+  // 머루 (깊은 숲): 검보랏빛 작은 알이 아래로 갈수록 좁게 송이로
+  grape: () => [
+    ...[[0, -0.06, 0], [-0.06, -0.08, 0.03], [0.06, -0.08, -0.02], [0.02, -0.09, 0.06], [-0.03, -0.14, -0.03], [0.04, -0.15, 0.02], [-0.02, -0.15, 0.05], [0.005, -0.21, 0]]
+      .map(([x, y, z]) => tint(new THREE.SphereGeometry(0.045, 8, 6).translate(x, y, z), 0x4a2a6a, (c, px, py) => c.lerp(new THREE.Color(0x8a6aaa), Math.max(0, Math.min(0.4, (py - y) * 8))))),
+    tint(new THREE.CylinderGeometry(0.008, 0.01, 0.06, 4).translate(0, -0.01, 0), 0x6a5032),
+    smallLeaf(0.06),
+  ],
+  // 블루베리 (안개 늪): 뽀얀 파란 알 셋 · 알마다 끝에 꽃받침 자국
+  blueberry: () => [
+    ...[[-0.05, -0.1, 0], [0.05, -0.11, 0.02], [0, -0.16, -0.02]].flatMap(([x, y, z]) => [
+      tint(new THREE.SphereGeometry(0.055, 10, 8).translate(x, y, z), 0x4a6ab8, (c, px, py) => c.lerp(new THREE.Color(0x9ab0dc), Math.max(0, Math.min(0.45, (py - y) * 6)))),
+      tint(new THREE.CylinderGeometry(0.018, 0.012, 0.012, 5).translate(x, y - 0.055, z), 0x2a3a6a),
+    ]),
+    stem(), smallLeaf(0.05),
+  ],
 };
 
 // 과일나무 잎 + 과일: 잎은 꼭짓점 색에 초록을 미리 칠해 두고(과일 색이 물들지 않게), 옆·아래쪽 겉에 과일을 단다
