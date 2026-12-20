@@ -1152,7 +1152,7 @@ function buildMeadow(group, { low = false } = {}) {
   const petalMat = windToon(0xffffff, { vertexColors: true, side: THREE.DoubleSide }); // 납작한 꽃잎은 아래에서 봐도 보이게
   const turn = flowers.map(() => rand() * Math.PI * 2);
   const pose = (i) => m.compose(p.set(flowers[i].x, 0, flowers[i].z), q.setFromEuler(e.set(0, turn[i], 0)), s.setScalar(flowers[i].s * 1.3)); // 민들레도 조금 크게
-  instancedCells(group, flowers, (n) => new THREE.InstancedMesh(stemGeo, stemMat, n), (mesh, j, i) => mesh.setMatrixAt(j, pose(i)), { tall: 0, lo: stemGeometry(true) });
+  const stemAt = instancedCells(group, flowers, (n) => new THREE.InstancedMesh(stemGeo, stemMat, n), (mesh, j, i) => mesh.setMatrixAt(j, pose(i)), { tall: 0, lo: stemGeometry(true) });
   const heads = flowers.map((f, i) => i).filter((i) => !puff(i));
   const puffs = flowers.map((f, i) => i).filter(puff);
   const headAt = instancedCells(group, heads.map((i) => flowers[i]), (n) => new THREE.InstancedMesh(headGeometry(false), petalMat, n), (mesh, j, k) => {
@@ -1172,7 +1172,7 @@ function buildMeadow(group, { low = false } = {}) {
   const rPose = (i) => m.compose(p.set(roses[i].x, 0, roses[i].z), q.setFromEuler(e.set(0, rTurn[i], 0)), s.setScalar(roses[i].s));
   const roseColor = [0, ...WILD_ROSE_COLORS.map((c) => new THREE.Color(FLOWER_COLORS[c].color))];
   const bushMat = buryToon(0xffffff, { vertexColors: true }); // 잎은 인스턴스 색 없이 (꽃송이와 재질을 나눠 둔다)
-  instancedCells(group, roses, (n) => addOutline(new THREE.InstancedMesh(roseBush(), bushMat, n), 0.012, { bury: true }), (mesh, j, i) => mesh.setMatrixAt(j, rPose(i)),
+  const bushAt = instancedCells(group, roses, (n) => addOutline(new THREE.InstancedMesh(roseBush(), bushMat, n), 0.012, { bury: true }), (mesh, j, i) => mesh.setMatrixAt(j, rPose(i)),
     { tall: 0, lo: [roseBush([6, 4]), roseBush([5, 3])], near: 5, far: 30, cell: 15, eye: true }); // 잎 덤불도 꽃송이와 같은 거리로 성기게 (덤불 540 삼각형이 광장에 80포기)
   const roseAt = instancedCells(group, roses, (n) => addOutline(new THREE.InstancedMesh(roseHeads(1), roseMat, n), 0.012, { bury: true }), (mesh, j, i) => {
     mesh.setMatrixAt(j, rPose(i));
@@ -1180,17 +1180,37 @@ function buildMeadow(group, { low = false } = {}) {
   }, { tall: 0, lo: [roseHeads(2), roseHeads(3)], near: 5, far: 30, cell: 15, eye: true }); // 손바닥만 한 꽃이라 바로 곁 칸만 곱게, 20m 밖은 봉오리만 (멀리 보이는 장미가 마을 삼각형의 1/7이었다)
   // eye: 거리는 카메라 눈에서 (보통 카메라가 15m 뒤라 곁의 장미도 손톱만 해, 가장 고운 모양이 광장 삼각형의 1/10 이었다. 당겨 보면 곱게). far 30: 내게서 20m 쯤
   // cell 15m: 30m 칸이면 광장 포탈 앞에 설 때 둘레 장미가 통째로 가장 고운 모양이라 외곽선까지 장면 삼각형의 1/3 (32만 개)이었다
-  // 꺾은 꽃: 꽃송이만 없앴다가(크기 0) 다시 피면 되돌린다 (줄기·잎 덤불은 남는다). WORLD.flowers 번호 → [칸 자리, 놓는 자리]
-  const bloom = [];
-  heads.forEach((i, k) => { bloom[all.indexOf(flowers[i])] = [headAt[k], () => pose(i)]; });
-  puffs.forEach((i, k) => { bloom[all.indexOf(flowers[i])] = [puffAt[k], () => pose(i)]; });
-  roses.forEach((f, i) => { bloom[all.indexOf(f)] = [roseAt[i], () => rPose(i)]; });
+  // 꽃 자리 단계 (서버 flowersGone 값): 0 활짝 핀 꽃 · 1 빈 자리(아무것도 없음) · 2 씨앗(흙 둔덕) · 3 풀(잎·줄기만, 조금 작게)
+  // WORLD.flowers 번호 → { bloom: [칸 자리, 놓는 자리], leaf: [칸 자리, 놓는 자리], seed: 칸 자리 }
+  const spot = [];
+  const at = (f) => (spot[all.indexOf(f)] ??= {});
+  heads.forEach((i, k) => { at(flowers[i]).bloom = [headAt[k], () => pose(i)]; });
+  puffs.forEach((i, k) => { at(flowers[i]).bloom = [puffAt[k], () => pose(i)]; });
+  flowers.forEach((f, i) => { at(f).leaf = [stemAt[i], () => pose(i)]; });
+  roses.forEach((f, i) => { at(f).bloom = [roseAt[i], () => rPose(i)]; at(f).leaf = [bushAt[i], () => rPose(i)]; });
+  // 씨앗: 작은 흙 둔덕에 씨 두 알 (처음엔 자리마다 놓아 둘레 공을 잡고 바로 숨긴다)
+  const plain = [...flowers, ...roses];
+  const seedGeo = mergeGeometries([
+    paint(new THREE.SphereGeometry(0.1, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.35, 1), 0x8a5a34),
+    paint(new THREE.SphereGeometry(0.018, 5, 3).scale(1, 0.6, 1.4).translate(0.02, 0.035, 0.01), 0xe8d49a),
+    paint(new THREE.SphereGeometry(0.018, 5, 3).scale(1.4, 0.6, 1).translate(-0.025, 0.03, -0.02), 0xe8d49a),
+  ]);
+  const sPose = (f) => m.compose(p.set(f.x, 0, f.z), q.identity(), s.setScalar(1));
+  const seedAt = instancedCells(group, plain, (n) => new THREE.InstancedMesh(seedGeo, vertexColorToon, n), (mesh, j, i) => mesh.setMatrixAt(j, sPose(plain[i])), { tall: 0 });
+  plain.forEach((f, i) => { at(f).seed = seedAt[i]; seedAt[i].mesh.setMatrixAt(seedAt[i].j, m.makeScale(0, 0, 0)); });
+  const put = (sl, on, k = 1) => {
+    if (!sl) return;
+    const [{ mesh, j }, place] = sl;
+    mesh.setMatrixAt(j, on ? (k === 1 ? place() : place().multiply(new THREE.Matrix4().makeScale(k, k, k))) : m.makeScale(0, 0, 0));
+    mesh.instanceMatrix.needsUpdate = true;
+  };
   return {
-    setGone(i, on) {
-      if (!bloom[i]) return;
-      const [{ mesh, j }, place] = bloom[i];
-      mesh.setMatrixAt(j, on ? m.makeScale(0, 0, 0) : place());
-      mesh.instanceMatrix.needsUpdate = true;
+    setStage(i, g) {
+      const o = spot[i];
+      if (!o) return;
+      put(o.bloom, g === 0);
+      put(o.leaf, g === 0 || g === 3, g === 3 ? 0.75 : 1);
+      if (o.seed) { o.seed.mesh.setMatrixAt(o.seed.j, g === 2 ? sPose(all[i]) : m.makeScale(0, 0, 0)); o.seed.mesh.instanceMatrix.needsUpdate = true; }
     },
   };
 }
@@ -3377,7 +3397,7 @@ export function buildVillage(scene, { low = false } = {}) {
     removeDrop: drops.remove,
     shakeRock: rocks.shake,
     setRockGone: rocks.setGone,
-    setFlowerGone: (i, on) => { meadow.setGone(i, on); mushrooms.setGone(i, on); }, // 꺾여서 다시 피기를 기다리는 꽃 · 딴 버섯
+    setFlowerStage: (i, g) => { meadow.setStage(i, g); mushrooms.setGone(i, g > 0); }, // 꽃 자리 단계 (0 핀 꽃 · 1 빈 자리 · 2 씨앗 · 3 풀) · 딴 버섯
     holes, // 삽으로 판 구덩이 (서버 상태를 따라 그림)
     plants, // 구덩이에 심은 과일·꽃 (서버 상태를 따라 그림)
     fossilMarks, // 화석 자리 (땅의 금)

@@ -6996,10 +6996,12 @@ function attach(r) {
     const fl = FLOWER_BY_ID[sd?.flower];
     if (me && Math.hypot(me.x - x, me.z - z) < 8 && fl) toast(`두 꽃 사이에 새싹이 났어요! ${fl.name}${RARITY[fl.rarity].stars > 1 ? ` ${stars(fl.rarity)} ${RARITY[fl.rarity].name}` : ''}이 필 거예요`);
   });
-  for (const i of FLOWERS_GONE) village.setFlowerGone(i, false);
+  for (const i of FLOWERS_GONE) village.setFlowerStage(i, 0);
   FLOWERS_GONE.clear();
-  $(r.state).flowersGone.onAdd((_, key) => { FLOWERS_GONE.add(Number(key)); village.setFlowerGone(Number(key), true); });
-  $(r.state).flowersGone.onRemove((_, key) => { FLOWERS_GONE.delete(Number(key)); village.setFlowerGone(Number(key), false); });
+  const flowerStage = (g, key) => { FLOWERS_GONE.add(Number(key)); village.setFlowerStage(Number(key), g); };
+  $(r.state).flowersGone.onAdd(flowerStage);
+  $(r.state).flowersGone.onChange(flowerStage); // 1 빈 자리 · 2 씨앗 · 3 풀 (안 핀 동안은 못 꺾는다)
+  $(r.state).flowersGone.onRemove((_, key) => { FLOWERS_GONE.delete(Number(key)); village.setFlowerStage(Number(key), 0); });
   for (const i of ROCKS_GONE) village.setRockGone(i, false);
   ROCKS_GONE.clear();
   $(r.state).rocksGone.onAdd((_, key) => {

@@ -934,12 +934,26 @@ class VillageRoom extends Room {
       }, ROCK_REGROW * 1000);
     };
 
-    // 꺾은 꽃은 꽃송이가 사라지고 FLOWER_REGROW 초 뒤 다시 핀다. 이미 꺾였으면 false
+    // 꽃 자리 상태 (flowersGone 값): 1 빈 자리 · 2 씨앗 · 3 풀 · 없음 = 활짝 핀 꽃. 숲 버섯·늪 풀(f.m)은 예전처럼 같은 자리에 다시 난다 (값 1)
+    // 꽃(f.m 없음)은 꺾으면 그 자리가 비고, 같은 종류(c)의 다른 빈 자리에 씨앗이 떨어져 풀 → 꽃으로 자란다 (FLOWER_REGROW 초에 걸쳐)
+    // 옮겨 필 빈 자리가 있도록 처음에 종류마다 넷에 하나는 비워 둔다
+    const flowerIdx = WORLD.flowers.map((f, i) => i).filter((i) => !WORLD.flowers[i].m);
+    for (const i of flowerIdx) if (Math.random() < 0.25) this.state.flowersGone.set(String(i), 1);
+    const growFlower = (from) => {
+      const c = WORLD.flowers[from].c;
+      const empty = flowerIdx.filter((i) => i !== from && WORLD.flowers[i].c === c && this.state.flowersGone.get(String(i)) === 1);
+      const key = String(empty.length ? empty[Math.floor(Math.random() * empty.length)] : from);
+      this.state.flowersGone.set(key, 2);
+      this.clock.setTimeout(() => this.state.flowersGone.set(key, 3), (FLOWER_REGROW / 3) * 1000);
+      this.clock.setTimeout(() => this.state.flowersGone.delete(key), FLOWER_REGROW * 1000);
+    };
+    // 꽃 꺾기 (학생·고양이 공통). 이미 꺾였거나 아직 안 핀 자리면 false
     this.pluckFlower = (i) => {
       const key = String(i);
       if (this.state.flowersGone.has(key)) return false;
       this.state.flowersGone.set(key, 1);
-      this.clock.setTimeout(() => this.state.flowersGone.delete(key), FLOWER_REGROW * 1000);
+      if (WORLD.flowers[i].m) this.clock.setTimeout(() => this.state.flowersGone.delete(key), FLOWER_REGROW * 1000);
+      else growFlower(i);
       return true;
     };
     // 꽃 꺾기: [꽃 번호 (WORLD.flowers)]. 가까이 있으면 그 색 꽃 하나를 가방에 넣는다 (다시 필 때까지 못 꺾는다)

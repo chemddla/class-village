@@ -96,7 +96,7 @@ export function setupBugs(room, Bug, speedOf) {
       s.nextHome = Date.now() + rnd(12, 22) * 1000;
       s.fly = 1;
     } else if (sp.move === 'flower') {
-      const free = WORLD.flowers.map((f, i) => ({ f, i })).filter(({ f, i }) => !f.m && !taken.has(`f${i}`)); // 숲 버섯 자리는 빼고
+      const free = WORLD.flowers.map((f, i) => ({ f, i })).filter(({ f, i }) => !f.m && !taken.has(`f${i}`) && !room.state.flowersGone?.has(String(i))); // 숲 버섯 자리는 빼고
       const pick = free[Math.floor(Math.random() * free.length)];
       if (!pick) return null;
       sitOnFlower(s, pick.i);
@@ -265,7 +265,7 @@ export function setupBugs(room, Bug, speedOf) {
         s.y = s.trip.y0 + (s.trip.y1 - s.trip.y0) * k + Math.sin(k * Math.PI) * 0.9;
         if (k >= 1) { sitOnFlower(s, s.trip.i); s.trip = null; s.next = now + rnd(18, 35) * 1000; }
       } else if (now > s.next) {
-        const near = WORLD.flowers.map((f, i) => ({ f, i })).filter(({ f, i }) => !f.m && !taken.has(`f${i}`) && Math.hypot(f.x - s.x, f.z - s.z) < 5);
+        const near = WORLD.flowers.map((f, i) => ({ f, i })).filter(({ f, i }) => !f.m && !taken.has(`f${i}`) && !room.state.flowersGone?.has(String(i)) && Math.hypot(f.x - s.x, f.z - s.z) < 5);
         const pick = near[Math.floor(Math.random() * near.length)];
         if (pick) {
           s.trip = { t0: now, i: pick.i, x0: s.x, z0: s.z, y0: s.y, x1: pick.f.x, z1: pick.f.z, y1: 0.31 * pick.f.s + 0.05 };
