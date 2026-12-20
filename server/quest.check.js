@@ -266,4 +266,10 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
   assert.equal(mqMigrate(12, 7), 15, '2장을 마쳤으면 꾸미기 단계는 지나간 것으로');
   assert.equal(mqMigrate(44, 7), MAIN_STEPS.length);
 }
+// 레벨업 경험치 (2026-12-20 Lv20~ 2배): Lv20 아래는 그대로, Lv24 부터 2배
+{
+  const { xpNeed, xpBase } = await import('../shared/world.js');
+  for (let L = 1; L < 21; L++) assert.equal(xpNeed(L), xpBase(L), `Lv${L} 은 그대로`);
+  assert.equal(xpNeed(24), 2 * xpBase(24), 'Lv24 부터 2배');
+}
 console.log('quest.check: ok');

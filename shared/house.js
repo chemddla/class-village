@@ -301,6 +301,7 @@ export function roomAt(x, z) {
   if (annexLot(x, z)) return annexLot(x, z);
   if (z > -189.4 && z < -171 && x > -32 && x < 52) return MUSEUM_LOT;
   if (z > -189.4 && z < -171 && Math.abs(x - RANCH_ROOM.x) < 10) return RANCH_LOT; // 박물관 띠 동쪽 끝 (대결장은 x 86 너머)
+  if (z > -189.4 && z < -171 && Math.abs(x - GALLERY_ROOM.x) < 10) return GALLERY_LOT; // 박물관 띠 서쪽 끝, 과수원 관리소 바깥
   if (z > -189.4 && z < -171 && Math.abs(x - ORCHARD_ROOM.x) < 10) return ORCHARD_LOT; // 박물관 띠 서쪽 끝 // 박물관: 집 방들(z -190 부터)보다 북쪽 빈 띠
   const col = Math.round(x / ROOM_COL + 2.5);
   const row = Math.round((-200 - z) / ROOM_GAP);
@@ -408,9 +409,12 @@ export const HALL_LOT = 96;
 export const HALL_ROOM = { x: -30, z: -310, w: 11, d: 8 };
 export const HALL_COUNTER = { x: -30, z: -312, w: 7, d: 0.7 }; // 창구 (앞 높은 판)
 export const HALL_DESKS = [[-32.3, -313.1], [-30, -313.1], [-27.7, -313.1]]; // 창구 셋 뒤 (창구 1 · 2 · 3)
-// 창구 1 = 집 창구 (뒤에 마을회관 담당 고양이 먼치킨이 앉는다 · shared/cats.js · 자리를 비우면 창구 앞에서 X 로 무인): 텐트 키트 받기 · 집 넓히기(대출) · 빚 갚기 · 이사. 꾸미기 창구는 가운데
+// 예전엔 창구 1 = 집 창구, 가운데 = 꾸미기 창구였다. 2026-12-20 창구 하나로 합침 (hallDeskNear · 탭 [마을 꾸미기 | 건물 업그레이드 | 집 창구]). (뒤에 마을회관 담당 고양이 먼치킨이 앉는다 · shared/cats.js · 자리를 비우면 창구 앞에서 X 로 무인): 텐트 키트 받기 · 집 넓히기(대출) · 빚 갚기 · 이사. 꾸미기 창구는 가운데
 export const HOME_DESK = [HALL_DESKS[0][0], HALL_COUNTER.z + HALL_COUNTER.d / 2 + 0.5]; // 창구 1 앞 (손님이 서는 곳 · 뒤에 먼치킨이 앉는다)
 export const homeDeskNear = (x, z, reach = 1.1) => roomAt(x, z) === HALL_LOT && Math.hypot(x - HOME_DESK[0], z - HOME_DESK[1]) < reach;
+// 마을회관 창구는 하나로 합쳤다 (2026-12-20): 긴 창구 판 어디 앞에서든 한 창 [마을 꾸미기 | 건물 업그레이드 | 집 창구]. 창구 판 가장자리에서 reach m 안
+export const hallDeskDist = (x, z) => Math.hypot(Math.max(0, Math.abs(x - HALL_COUNTER.x) - HALL_COUNTER.w / 2), Math.max(0, Math.abs(z - HALL_COUNTER.z) - HALL_COUNTER.d / 2));
+export const hallDeskNear = (x, z, reach = 1.2) => roomAt(x, z) === HALL_LOT && hallDeskDist(x, z) <= reach;
 export const HALL_SOLIDS = [
   [HALL_COUNTER.x, HALL_COUNTER.z, HALL_COUNTER.w + 0.1, HALL_COUNTER.d + 0.1], // 창구
   [-30, -313.2, 11, 1.6], // 창구 뒤 (벽 끝까지 막아 돌아 들어갈 수 없다 · 정수기·뒤 화분도 여기)
@@ -656,7 +660,46 @@ export function cafeBlocked(x, z, r = 0.3) {
   if (Math.abs(x - R.x) > R.w / 2 - r - 0.1 || Math.abs(z - R.z) > R.d / 2 - r - 0.1) return true;
   return CAFE_SOLIDS.some(([sx, sz, w, d]) => Math.abs(x - sx) < w / 2 + r && Math.abs(z - sz) < d / 2 + r);
 }
-// 들어가는 가게 (미용실·옷가게·작업장·마을회관·상점·가구 공방·꽃집·박물관·약국·사육장·과수원·제련소): 마을 터 id → 방 번호 · 안 문 앞 · 바깥 문 앞 · 막힌 곳
+// ── 미술관 안 ── 박물관 띠(z -172 ~ -189) 서쪽 끝, 과수원 관리소 바깥 (미술관이 Lv1 로 서면 서쪽 문으로 들어간다). 앞(문 쪽)이 +z
+// 흰 벽 + 나무 징두리 · 뒤 벽과 양옆 벽에 두 줄로 액자 42개 (학생마다 한 장, shared/gallery.js hangOrder 차례로) · 가운데 이젤 (그리기 · 사진 올리기)
+// 이젤 옆 물감 탁자 · 양옆 감상 의자 · 앞 구석 화분 (client/src/gallery-room.js)
+export const GALLERY_LOT = 87;
+export const GALLERY_ROOM = { x: -75, z: -180, w: 16, d: 10 };
+export const GALLERY_EASEL = { x: -75, z: -180.4, w: 1.0, d: 0.7 };
+export const GALLERY_SOLIDS = [
+  [GALLERY_EASEL.x, GALLERY_EASEL.z, GALLERY_EASEL.w, GALLERY_EASEL.d],
+  [-73.7, -180.4, 0.8, 0.6], // 이젤 오른쪽 물감 탁자
+  [-79.5, -179.4, 1.7, 0.5], // 왼쪽 감상 의자
+  [-70.5, -179.4, 1.7, 0.5], // 오른쪽 감상 의자
+  [-82.4, -175.6, 0.6, 0.6], // 앞 왼쪽 화분
+  [-67.6, -175.6, 0.6, 0.6], // 앞 오른쪽 화분
+];
+// 액자 자리 (그림 가운데, 벽에 붙음): face 'z' 뒤 벽 (+z 를 봄) · 'x+' 왼쪽 벽 (+x 를 봄) · 'x-' 오른쪽 벽. 거는 차례: 뒤 벽 아래 줄 → 위 줄 → 옆 벽 아래 줄 → 위 줄
+export const GALLERY_FRAMES = [];
+{
+  const { x: ox, z: oz, w: W, d: D } = GALLERY_ROOM, B = oz - D / 2 + 0.12, L = ox - W / 2 + 0.12, R = ox + W / 2 - 0.12;
+  for (const y of [1.0, 2.3]) for (let i = 0; i < 9; i++) GALLERY_FRAMES.push({ x: ox + (i - 4) * 1.6, y, z: B, face: 'z' });
+  for (const y of [1.0, 2.3]) for (const [x, face] of [[L, 'x+'], [R, 'x-']]) for (let j = 0; j < 6; j++) GALLERY_FRAMES.push({ x, y, z: oz + (j - 2.5) * 1.5, face });
+}
+// 이 자리에서 보이는 가장 가까운 액자 (벽 앞 reach 안, 같은 자리 위아래 줄이면 아래 줄) · ok(액자 번호) 가 참인 것만 (그림이 걸린 것) · 없으면 -1
+export function galleryFrameNear(x, z, reach = 2.6, ok = () => true) {
+  let best = -1, bd = reach;
+  GALLERY_FRAMES.forEach((f, i) => {
+    const along = f.face === 'z' ? Math.abs(x - f.x) : Math.abs(z - f.z), out = f.face === 'z' ? z - f.z : Math.abs(x - f.x);
+    if (along > 0.8 || out < 0 || !ok(i)) return;
+    const d = out + along * 0.5 + (f.y > 1.5 ? 0.01 : 0);
+    if (d < bd) { bd = d; best = i; }
+  });
+  return best;
+}
+export const GALLERY_IN = [GALLERY_ROOM.x, GALLERY_ROOM.z + GALLERY_ROOM.d / 2 - 0.5];
+export const GALLERY_OUT = doorOut('gallery');
+export function galleryBlocked(x, z, r = 0.3) {
+  const R = GALLERY_ROOM;
+  if (Math.abs(x - R.x) > R.w / 2 - r - 0.1 || Math.abs(z - R.z) > R.d / 2 - r - 0.1) return true;
+  return GALLERY_SOLIDS.some(([sx, sz, w, d]) => Math.abs(x - sx) < w / 2 + r && Math.abs(z - sz) < d / 2 + r);
+}
+// 들어가는 가게 (미용실·옷가게·작업장·마을회관·상점·가구 공방·꽃집·박물관·약국·사육장·과수원·제련소·미술관·카페): 마을 터 id → 방 번호 · 안 문 앞 · 바깥 문 앞 · 막힌 곳
 // reach: 바깥 문 앞에서 '들어가기'가 뜨는 거리 (m, 없으면 2.4). 작업장은 문 옆에 작업대·표지판이 있어 짧게
 export const VISITS = {
   salon: { lot: SALON_LOT, in: SALON_IN, out: SALON_OUT, blocked: salonBlocked, name: '미용실' },
@@ -669,6 +712,7 @@ export const VISITS = {
   museum: { lot: MUSEUM_LOT, in: MUSEUM_IN, out: MUSEUM_OUT, blocked: museumBlocked, name: '박물관' },
   pharmacy: { lot: PHARM_LOT, in: PHARM_IN, out: PHARM_OUT, blocked: pharmBlocked, name: '약국' },
   forge: { lot: FORGE_LOT, in: FORGE_IN, out: FORGE_OUT, blocked: forgeBlocked, name: '제련소' },
+  gallery: { lot: GALLERY_LOT, in: GALLERY_IN, out: GALLERY_OUT, blocked: galleryBlocked, name: '미술관' },
   cafe: { lot: CAFE_LOT, in: CAFE_IN, out: CAFE_OUT, blocked: cafeBlocked, name: '카페', reach: 1.2 }, // 문 앞 테라스 의자에서 '앉기'가 먼저 나오게 문 앞 범위를 좁힌다
   ranch: { lot: RANCH_LOT, in: RANCH_IN, out: hutDoor(PLOTS.find((p) => p.id === 'ranch')), blocked: ranchBlocked, name: '사육장 관리소', reach: 1.6 },
   orchard: { lot: ORCHARD_LOT, in: ORCHARD_IN, out: hutDoor(PLOTS.find((p) => p.id === 'orchard')), blocked: orchardBlocked, name: '과수원 관리소', reach: 1.6 },
@@ -892,15 +936,15 @@ export const hasDoor = (h) => h.parts.some(([id]) => kindOf(id) === 'door');
 // lv: 그 단계에 쓰는 것이 열리는 가구 공방 레벨 (안내용)
 const furnBase = (f) => f[0].split('_')[0];
 export const HOME_QUESTS = [
-  { icon: '🏠', title: '일반 집으로 넓히기', lv: 1, text: 'Lv 10이 되면 마을회관 창구 1에서 텐트를 일반 집으로 넓혀요', done: (h) => h.lv >= 1 },
+  { icon: '🏠', title: '일반 집으로 넓히기', lv: 1, text: 'Lv 10이 되면 마을회관 창구에서 텐트를 일반 집으로 넓혀요', done: (h) => h.lv >= 1 },
   { icon: '🪑', title: '가구 3개 놓기', lv: 1, text: '집 안에서 F → 꾸미기 창에서 가구를 놓아요', done: (h) => h.furn.length >= 3 },
   { icon: '🗄️', title: '책상과 의자', lv: 2, text: '책상과 의자를 함께 놓아요', done: (h) => ['desk', 'chair'].every((b) => h.furn.some((f) => furnBase(f) === b)) },
   { icon: '🛏️', title: '침대 놓기', lv: 3, text: '침대를 놓아 잠자리를 만들어요', done: (h) => h.furn.some((f) => furnBase(f) === 'bed') },
   { icon: '🦴', title: '수집 가구 채우기', lv: 3, text: '화석 진열대·곤충 표본·어항에 모은 것을 넣어요', done: (h) => h.furn.some((f) => f[4] != null) },
-  { icon: '🏡', title: '집 Lv3 까지 넓히기', lv: 1, text: '빚을 갚고 마을회관 창구 1에서 집을 Lv3 까지 넓혀요', done: (h) => h.lv >= 3 },
+  { icon: '🏡', title: '집 Lv3 까지 넓히기', lv: 1, text: '빚을 갚고 마을회관 창구에서 집을 Lv3 까지 넓혀요', done: (h) => h.lv >= 3 },
   { icon: '✨', title: '가구 10개로 꾸미기', lv: 2, text: '방 안에 가구를 10개 놓아요', done: (h) => h.furn.length >= 10 },
   // 2026-12-19 더함 (받은 비트는 차례대로라 뒤에만 붙인다): 빚 갚기 · 2층집 · 큰 저택
-  { icon: '💰', title: '대출금 다 갚기', lv: 1, text: '마을회관 창구 1에서 집 빚을 모두 갚아요', done: (h) => h.lv >= 1 && !h.debt },
+  { icon: '💰', title: '대출금 다 갚기', lv: 1, text: '마을회관 창구에서 집 빚을 모두 갚아요', done: (h) => h.lv >= 1 && !h.debt },
   { icon: '🪜', title: '2층집으로 넓히기', lv: 1, text: '집을 2층집까지 넓히고 계단을 걸어 올라 2층에 가 봐요', done: (h) => h.lv >= UP_LV },
   { icon: '🛋️', title: '2층 꾸미기', lv: 1, text: '2층에도 가구를 3개 놓아요', done: (h) => (h.furn2?.length ?? 0) >= 3 },
   { icon: '🏰', title: '큰 저택까지 넓히기', lv: 1, text: '옆방·안방이 있는 큰 저택(가장 넓은 집)까지 넓혀요', done: (h) => h.lv >= HOUSE_LV_MAX },

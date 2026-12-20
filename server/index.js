@@ -10,7 +10,7 @@ import {
   ANIM, ANIM_MAX, TOOLS, ARROW, BOLTS, AMMO_OLD, TOOL_DURABILITY, STONE_UP, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook, mergeLook, BALLOON, balloonPath, balloonAt, rollGift, rollGiftTier, giftTier, giftId,
   WORLD, WOODS, OLD_WOOD, STONES, FRUITS, WILD_FRUITS, FOREST_FRUIT, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, FLOWER_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind, zoneAt,
   FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, flowerSpotItem, MUSHROOMS, FISH, BUGS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, inOrchard, SEEDS, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
-  PORTALS, PORTAL, portalArrive, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, gatherXp, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, JOB2, JOB2_LEVEL, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
+  PORTALS, PORTAL, portalArrive, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, gatherXp, MONSTERS, killXp, shareXp, levelOf, xpAt, afterDeath, JOBS, JOB2, JOB2_LEVEL, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
   ELEMENTS, TELEPORT, canTeleport, PLAYER_STATUS,
   MQ_VER, mqMigrate, TUT_VER, tutMigrate,
   DOG_NAME, DOG_COATS, DOG_ON, dogCoat, dogOn,
@@ -30,6 +30,7 @@ import { cleanStore } from '../shared/store.js';
 import { feastXp } from '../shared/donate.js';
 import { setupShop, hasTool, TUT_MAX, MQ_MAX, questKill, questRun, questMana, questDie, questClearAll, skillList, jobActive } from './shop.js';
 import { setupParty } from './party.js';
+import { setupTrade } from './trade.js';
 import { setupJob2, job2Next, job2Complete, job2Clear, giveJob2Tool, job2Kill, job2Hurt, job2Died } from './job2.js';
 import { setupRace } from './race.js';
 import { setupDuel } from './duel.js';
@@ -49,7 +50,7 @@ import { inRace } from '../shared/race.js';
 import { PARTY_SHARE } from '../shared/party.js';
 import { MONEY_MAX, SHOP_REACH, ownList, ownText, bagRoom, BAG_INF, POTION_BY_ID, POTION_CD, setBagFree } from '../shared/shop.js';
 import { rollLoot, LOOT, bossExtraLoot, dgBoxId, dgBoxDiff, dgBoxKind, rollDgBox } from '../shared/loot.js';
-import { BUILDINGS, ALWAYS_OPEN, WOOD_LEVELS, cleanVillage, onNewBridge, standing, inBuilt, CRAFTED, buildLevel } from '../shared/ages.js';
+import { BUILDINGS, ALWAYS_OPEN, WOOD_LEVELS, cleanVillage, onNewBridge, standing, inBuilt, CRAFTED, buildLevel, signOf } from '../shared/ages.js';
 import * as classes from './classes.js';
 import { ORCHARD_COUNTER } from '../shared/house.js';
 import { visitDoor, houseSolid, homeZone, inRooms, mapKey, HOUSE_ITEMS, HALL_OUT, roomAt, SALON_LOT, salonChairNear, HALL_LOT, hallSeatNear } from '../shared/house.js';
@@ -425,6 +426,7 @@ class VillageRoom extends Room {
     this.state.snowballs = new MapSchema();
     setupSnow(this); // 눈 오는 날 눈사람 만들기 (server/snow.js)
     this.party = setupParty(this); // 파티: 들판에서 만들기·초대·탈퇴·해체·추방, 파티원 자리, 파티 사냥 보너스 (server/party.js)
+    this.trade = setupTrade(this); // 친구와 아이템 교환: 우클릭 → 거래 신청 (server/trade.js)
     this.dungeon = setupDungeon(this); // 들판 던전 · 애기곰의 숲길 (server/dungeon.js)
     setupMail(this); // 우편함 (server/mail.js): 레이드 보상 등을 우편으로 · 메뉴 우편에서 받기
     this.raid = setupRaid(this); // 레이드: 이번 주 공유 체력 거대 보스 (server/raid.js)
@@ -1474,10 +1476,29 @@ class VillageRoom extends Room {
         client.send('fix', [p.x, p.z]);
         return;
       }
+      if (FREE_LOOK && t === '/gallery 0') { // 미술관을 처음으로: 건물(지은 것·짓던 재료)과 걸린 그림을 모두 없앤다 (이 마을만)
+        delete this.village.built.gallery;
+        delete this.village.work.gallery;
+        this.broadcast('village', this.village);
+        classes.storeVillage(this.classCode || '_guest', this.village); // 껐다 켜도 처음 그대로 (server/build.js 와 같은 열쇠)
+        this.galleryClear?.();
+        client.send('buildNo', '미술관을 처음으로 돌렸어요 (건물·그림 모두 없앰)');
+        return;
+      }
       if (FREE_LOOK && t === '/cafe') { // 카페 시험: 카페가 없으면 Lv5 로 짓고 카페 테라스 앞으로 (메뉴가 다 열린다 · 사 먹어 볼 돈도)
         if (!this.village.built.cafe) { this.village.built.cafe = 1; delete this.village.work.cafe; this.broadcast('village', this.village); }
         p.c = Math.max(p.c, 300);
         const [fx, fz] = visitDoor('cafe', this.village);
+        this.stopFishing(client.sessionId);
+        p.x = toCm(fx);
+        p.z = toCm(fz);
+        this.last.set(client.sessionId, { x: fx, z: fz, t: Date.now() });
+        client.send('fix', [p.x, p.z]);
+        return;
+      }
+      if (FREE_LOOK && t === '/gallery') { // 미술관 안 시험: 미술관이 없으면 Lv1 로 짓고 미술관 문 앞으로
+        if (!this.village.built.gallery) { this.village.built.gallery = 1; delete this.village.work.gallery; this.broadcast('village', this.village); }
+        const [fx, fz] = visitDoor('gallery', this.village);
         this.stopFishing(client.sessionId);
         p.x = toCm(fx);
         p.z = toCm(fz);
@@ -1492,6 +1513,16 @@ class VillageRoom extends Room {
         p.x = toCm(fx);
         p.z = toCm(fz);
         this.last.set(client.sessionId, { x: fx, z: fz, t: Date.now() });
+        client.send('fix', [p.x, p.z]);
+        return;
+      }
+      if (FREE_LOOK && t === '/board') { // 마을 게시판 시험: 게시판이 없으면 Lv1 로 짓고 게시판 앞으로 (X → [게시판 | 건물 업그레이드])
+        if (!this.village.built.board) { this.village.built.board = 1; delete this.village.work.board; this.broadcast('village', this.village); }
+        const g = signOf('board');
+        this.stopFishing(client.sessionId);
+        p.x = toCm(g.x + g.nx * 0.8);
+        p.z = toCm(g.z + g.nz * 0.8);
+        this.last.set(client.sessionId, { x: fromCm(p.x), z: fromCm(p.z), t: Date.now() });
         client.send('fix', [p.x, p.z]);
         return;
       }
@@ -1554,7 +1585,7 @@ class VillageRoom extends Room {
       const job2Cmd = FREE_LOOK && t.match(/^\/(\w+)$/)?.[1];
       if (job2Cmd && Object.hasOwn(JOB2, job2Cmd)) {
         if (p.job !== JOB2[job2Cmd].base) becomeJob(JOB2[job2Cmd].base);
-        if (levelOf(p.xp).lv < JOB2_LEVEL) p.xp = 50 * JOB2_LEVEL * (JOB2_LEVEL - 1);
+        if (levelOf(p.xp).lv < JOB2_LEVEL) p.xp = xpAt(JOB2_LEVEL);
         if (p.j2 !== job2Cmd) { job2Clear(p); job2Complete(p, job2Cmd); }
         giveJob2Tool(p); // 무기 단계를 건너뛰었으니 2차 무기를 넣어 준다 (job2Complete 가 이미 넣었으면 그대로)
         if (JOB2[p.j2]?.tool) client.send('job2Tool', JOB2[p.j2].tool); // 화면이 새 무기 내구도를 새것으로
@@ -1618,7 +1649,7 @@ class VillageRoom extends Room {
       if (timeCmd && PHASES.some((ph) => ph.id === timeCmd[1])) { this.setTime(timeCmd[1]); return; }
       if (FREE_LOOK && t === '/eliminate') { p.bag.clear(); return; } // 가방에 든 물건 모두 버림 (도구는 남긴다)
       const lvCmd = FREE_LOOK && t.match(/^\/level (\d+)$/);
-      if (lvCmd) { const n = Math.min(99, Math.max(1, +lvCmd[1])); p.xp = 50 * n * (n - 1); return; } // levelOf 가 n 이 되는 첫 경험치
+      if (lvCmd) { const n = Math.min(99, Math.max(1, +lvCmd[1])); p.xp = xpAt(n); return; } // levelOf 가 n 이 되는 첫 경험치
       const now = Date.now();
       const auto = AUTO_SAY.has(t);
       const muted = this.muteUntil.get(p.name) ?? 0;
@@ -2344,6 +2375,7 @@ class VillageRoom extends Room {
     const p = this.state.players.get(client.sessionId);
     if (!p) return;
     const replaced = this.replaced.delete(client.sessionId);
+    this.trade.gone(client.sessionId); // 거래 중이었으면 없던 일로 (잠깐 끊겨도 바로)
     const why = replaced ? '다른 기기·새 탭으로 다시 들어옴' : consented ? '' : leaveWhy(client, this.bye.get(client.sessionId));
     if (!consented && !replaced) {
       // 와이파이가 끊기거나 화면이 꺼진 경우: 잠시 기다린다
@@ -2393,6 +2425,7 @@ class VillageRoom extends Room {
   onDispose() {
     this.saveAll();
     this.dungeon.persist(); // 모두 나가 닫히는 방: 끝난 판이 파일에 남지 않게
+    this.trade.stop();
     rooms.delete(this);
   }
 }
@@ -2439,6 +2472,16 @@ const TEACHER_API = {
   remove: (c, b) => classes.removeStudent(c, b.id),
   // 마을 공동 건설: 상태 보기 · 공사 열고 닫기
   village: (c) => ({ village: villageOf(c.code).v }),
+  // 미술관: 걸린 그림 보기 · 내리기 (server/gallery.js 와 같은 저장)
+  gallery: (c) => ({ gallery: classes.loadGallery(c.code) }),
+  galleryDel: (c, b) => {
+    const g = classes.loadGallery(c.code);
+    if (typeof b.key !== 'string' || !g[b.key]) return { error: '이미 내린 그림이에요', gallery: g };
+    delete g[b.key];
+    classes.storeGallery(c.code, g);
+    for (const r of rooms) if (r.classCode === c.code) r.broadcast('galleryDel', b.key);
+    return { gallery: g };
+  },
   openBuild: (c, b) => changeVillage(c.code, (v) => {
     if (!Object.hasOwn(BUILDINGS, b.id) || (ALWAYS_OPEN.includes(b.id) && !b.on)) return; // 마을회관·상점·작업장은 닫을 수 없다
     v.open = v.open.filter((id) => id !== b.id);
@@ -2513,7 +2556,8 @@ const httpServer = http.createServer((req, res) => {
 });
 
 const gameServer = new Server({
-  transport: new WebSocketTransport({ server: httpServer, pingInterval: PING_MS, pingMaxRetries: PING_RETRIES }),
+  // maxPayload: 학생이 보내는 메시지 한 통 한도. Colyseus 기본 4KB 로는 미술관 그림(artPut, shared/gallery.js ART_MAX 9만 자)을 못 보낸다
+  transport: new WebSocketTransport({ server: httpServer, pingInterval: PING_MS, pingMaxRetries: PING_RETRIES, maxPayload: 128 * 1024 }),
 });
 // 학급마다 마을이 따로: 학급 코드로 방을 가른다. Colyseus 는 입장 값에 그 열쇠가 없으면 아무 방에나 넣으므로
 // (학급 코드 없이 오는 체험·가짜 학생·관찰 도구가 학급 마을에 섞이지 않게) 늘 다듬은 학급 코드('' = 체험 마을)로 가른다

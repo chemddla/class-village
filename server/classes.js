@@ -51,6 +51,7 @@ export function flush() {
       else if (key.startsWith('d:')) writeJson(path.join(SAVES_DIR, `${key.slice(2)}.dungeon.json`), dungeons.get(key.slice(2)) ?? []);
       else if (key.startsWith('a:')) writeJson(path.join(SAVES_DIR, `${key.slice(2)}.raid.json`), raids.get(key.slice(2)) ?? null);
       else if (key.startsWith('g:')) writeJson(path.join(SAVES_DIR, `${key.slice(2)}.garden.json`), gardens.get(key.slice(2)) ?? []);
+      else if (key.startsWith('p:')) writeJson(path.join(SAVES_DIR, `${key.slice(2)}.gallery.json`), galleries.get(key.slice(2)) ?? {});
       else writeJson(path.join(SAVES_DIR, `${key}.json`), saves.get(key) ?? {});
     } catch (err) {
       console.error(`[저장 실패] ${key || '학급 목록'}:`, err.message);
@@ -209,6 +210,8 @@ export function removeStudent(c, id) {
   delete c.students[id];
   const all = savesOf(c.code);
   delete all[id];
+  const g = loadGallery(c.code); // 미술관에 건 그림도 내린다
+  if (g[id]) { delete g[id]; markDirty(`p:${c.code}`); }
   markDirty('');
   markDirty(c.code);
   return {};
@@ -260,6 +263,17 @@ export function loadGarden(code) {
 export function storeGarden(code, list) {
   gardens.set(code, list);
   markDirty(`g:${code}`);
+}
+// 미술관 그림 저장: 학급마다 하나 (체험 마을은 '_guest'). { 학생 열쇠: { n, img, f, t } } (shared/gallery.js · server/gallery.js). 없으면 {}
+// 마을 방(server/gallery.js)과 선생님 화면(index.js TEACHER_API)이 같은 것을 고친다
+const galleries = new Map();
+export function loadGallery(code) {
+  if (!galleries.has(code)) galleries.set(code, readJson(path.join(SAVES_DIR, `${code}.gallery.json`), {}));
+  return galleries.get(code);
+}
+export function storeGallery(code, data) {
+  galleries.set(code, data);
+  markDirty(`p:${code}`);
 }
 // 레이드 저장: 학급마다 하나 (체험 마을은 '_guest'). 이번 주 보스 체력·기여도·오늘 들어간 학생 (server/raid.js). 없으면 null
 const raids = new Map();

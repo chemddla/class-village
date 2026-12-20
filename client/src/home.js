@@ -12,6 +12,7 @@ import { fmtC } from './shop.js';
 import { paint, vertexColorToon, litToon, addOutline, basic } from './materials.js';
 import { HOME_HOURS, openAt } from '../../shared/weather.js';
 import { makeFx } from './build.js';
+import { askBox } from './ask.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
@@ -34,13 +35,17 @@ const FURN_TABS = {
   yard: { name: (ei('🌷') + ' 마당'), help: '내 집 구역의 집 밖 땅에 놓아요', list: FURNITURE.filter((d) => d.yard).sort(byLv) },
 };
 let furnTab = 'furn';
+// main.js 창 위 탭 줄 [가구 | 벽지 | 바닥 | 마당 | 건물 업그레이드]
+export const FURN_TAB_LIST = Object.entries(FURN_TABS).map(([k, t]) => [k, t.name]);
+export const getFurnTab = () => furnTab;
+export const setFurnTab = (t) => { if (FURN_TABS[t]) furnTab = t; };
 // ── 공방 작업대 창 ── tree: 고른 나무 · setTree(나무) · lv: 가구 공방 레벨 · shop: 상점 레벨
 export function renderFurnPanel(el, { bag, lv = 0, shop = 0, money = 0, tree, setTree, built = false, send }) {
   let h = `<h3>${lv ? `가구 공방 Lv${lv}` : '공방 작업대'} <small>집 안에 놓을 가구를 만들어요</small></h3>`;
   if (!lv) h += '<p class="inv-help">가구 공방이 <b>Lv1</b>이 되면 가구를 만들 수 있어요.<br>가구 공방 표지판 앞에서 <b>X</b>를 눌러 친구들과 함께 지어요.</p>';
-  else if (lv < 5) h += '<p class="inv-help">가구 공방 레벨이 오르면 만들 것이 늘어요.<br>집 넓히기는 <b>마을회관 창구 1</b>에서 해요.</p>';
+  else if (lv < 5) h += '<p class="inv-help">가구 공방 레벨이 오르면 만들 것이 늘어요.<br>집 넓히기는 <b>마을회관 창구</b>에서 해요.</p>';
   const list = FURN_TABS[furnTab].list;
-  h += '<div class="shop-tabs">' + Object.entries(FURN_TABS).map(([k, t]) => `<button type="button" data-ftab="${k}" class="${k === furnTab ? 'on' : ''}">${t.name}</button>`).join('') + '</div>';
+  h += '<div class="shop-tabs sub-tabs">' + Object.entries(FURN_TABS).map(([k, t]) => `<button type="button" data-ftab="${k}" class="${k === furnTab ? 'on' : ''}">${t.name}</button>`).join('') + '</div>';
   if (list.some((d) => 'tree' in d.cost)) h += '<div class="shop-tabs trees">' + TREES.map((t) => `<button type="button" data-tree="${t}" class="${t === tree ? 'on' : ''}" style="border-bottom:3px solid ${treeColor(t)}">${esc(treeName(t))}<br>${countMat(bag, t)}개</button>`).join('') + '</div><p class="inv-help">위에서 고른 나무 색으로 만들어져요. 마을 · 들판 · 깊은 숲 · 안개 늪 나무를 모두 써요.</p>';
   h += '<p class="inv-label">가방에 든 재료</p><div class="chips have">' + (['branch', 'stone', 'hardwood', 'oldwood', 'flower'].filter((m) => countMat(bag, m) > 0).map((m) => `<span>${esc(MATS[m].name)} ${countMat(bag, m)}</span>`).join('') || '<span>아직 없어요</span>') + (shop ? `<span class="c">${fmtC(money)}</span>` : '') + '</div>';
   const row = (def) => {
@@ -58,7 +63,7 @@ export function renderFurnPanel(el, { bag, lv = 0, shop = 0, money = 0, tree, se
       + `<button type="button" data-craft="${id}" data-n="5" ${five ? '' : 'disabled'}>5개</button>${why && why !== LACK ? `<span class="note">${esc(why)}</span>` : ''}</div></div>`;
   };
   h += `<p class="inv-label">${FURN_TABS[furnTab].name} <small>${FURN_TABS[furnTab].help}</small></p>` + list.map(row).join('');
-  if (!built) h += '<p class="inv-help">아직 집이 없어요. <b>마을회관 창구 1</b>에서 텐트 키트를 받아 텐트부터 쳐요.</p>';
+  if (!built) h += '<p class="inv-help">아직 집이 없어요. <b>마을회관 창구</b>에서 텐트 키트를 받아 텐트부터 쳐요.</p>';
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-ftab]')) b.onclick = () => { furnTab = b.dataset.ftab; setTree(tree); };
   for (const b of el.querySelectorAll('button[data-tree]')) b.onclick = () => setTree(b.dataset.tree);
@@ -1176,7 +1181,7 @@ export function roomGeometry(lot, h) {
   const wallId = h.parts.find(([id]) => houseItem(id)?.def.kind === 'wall')?.[0] ?? 'wall_oak';
   const ww = woodOf(wallId);
   const rand = rng(`room${lot}`);
-  const parts = [box(40, 0.1, 30, ox, well ? -2.6 : -0.12, oz, 0x2e2a26)]; // 방 밖은 어두운 바닥 (계단 구멍이 있으면 그 밑으로 깊게)
+  const parts = [box(400, 0.1, 400, ox, well ? -2.6 : -0.12, oz, 0x2e2a26)]; // 방 밖은 어두운 바닥 (멀리까지 깔아 안개 속으로 사라지게 · 계단 구멍이 있으면 그 밑으로 깊게)
   const tent = !h.lv; // 텐트 안: 맨 흙바닥 · 천 벽 (벽지·바닥은 못 바른다)
   const skin = tent ? {} : skinOf(h, h.floor ?? 0);
   if (tent) { // 흙바닥: 밝고 어두운 흙 얼룩 · 자갈 · 벽 밑 풀 몇 포기
@@ -1367,10 +1372,10 @@ export function createRoomView(scene) {
 // 문 앞 표지 (home.door): 0 열림 · 1 내가 집에 있을 때만 · 2 닫힘
 export const DOOR_SIGN = [{ icon: '🟢', name: '열림' }, { icon: '🟡', name: '내가 있을 때만', sign: '주인이 있을 때만' }, { icon: '🔒', name: '닫힘' }];
 const doorSignHtml = (home) => hasDoorPart(home) ? `<p class="inv-help"><b>문 표지</b>: 친구가 우리 집에 들어올 수 있는지 골라요</p><div class="btns">${DOOR_SIGN.map((d, i) => `<button type="button" data-door="${i}" class="${home.door === i ? 'on' : ''}">${ei(d.icon)} ${d.name}</button>`).join('')}</div>` : '';
-// 집 단계 · 집 안 크기 · 빚 (넓히기는 마을회관 창구 1)
+// 집 단계 · 집 안 크기 · 빚 (넓히기는 마을회관 창구)
 const sizeText = (lv) => { const fls = FLOORS.filter((fl) => hasFloor({ lv }, fl)); const m = (fl) => roomSize({ lv, floor: fl }).map((n) => n * FC).join(' × '); return fls.length > 1 ? fls.map((fl) => `${FLOOR_NAMES[fl]} ${m(fl)}m`).join(' · ') : `집 안 ${m(0)}m`; };
 function stageHtml(home) {
-  return `<p class="inv-help"><b>${STAGE_NAMES[home.lv]}</b> · ${sizeText(home.lv)}${home.debt ? ` · 빚 <b>${fmtC(home.debt)}</b>` : ''}<br>넓히기·빚 갚기·이사는 <b>마을회관 창구 1</b>에서 해요.</p>`;
+  return `<p class="inv-help"><b>${STAGE_NAMES[home.lv]}</b> · ${sizeText(home.lv)}${home.debt ? ` · 빚 <b>${fmtC(home.debt)}</b>` : ''}<br>넓히기·빚 갚기·이사는 <b>마을회관 창구</b>에서 해요.</p>`;
 }
 const hasDoorPart = (home) => home.parts.some(([id]) => houseItem(id)?.def.kind === 'door');
 const bindDoorSign = (el, send) => { for (const b of el.querySelectorAll('button[data-door]')) b.onclick = () => send('homeDoor', Number(b.dataset.door)); };
@@ -1419,9 +1424,9 @@ export function renderHomePanel(el, { home, bag = new Map(), send }) {
   }
 }
 
-// ── 마을회관 집 창구 (창구 1 앞에서 X): 텐트 키트 · 넓히기(대출) · 빚 갚기 · 이사 ──
+// ── 마을회관 창구의 집 창구 탭: 텐트 키트 · 넓히기(대출) · 빚 갚기 · 이사 ──
 export function renderHallPanel(el, { home, money, lv = 1, send }) {
-  let h = ('<h3>' + ei('🏛') + ' 집 창구 <small>마을회관 창구 1 · 먼치킨</small></h3>');
+  let h = ('<h3>' + ei('🏛') + ' 집 창구 <small>마을회관 창구 · 담당 먼치킨</small></h3>');
   if (!home) { el.innerHTML = `${h}<p class="inv-help">아직 집 번호가 없어요. 선생님께 여쭤봐요.</p>`; return; }
   if (!home.at) { // 키트 받기 → 집 짓는 구역 → X 로 치기 (지금 할 단계에 불)
     const kit = !!home.kit, name = home.lv ? '집 키트' : '텐트 키트';
@@ -1435,7 +1440,7 @@ export function renderHallPanel(el, { home, money, lv = 1, send }) {
   } else {
     const next = home.lv + 1;
     const why = cannotUpHouse(home, lv);
-    h += stageHtml(home).replace('<br>넓히기·빚 갚기·이사는 <b>마을회관 창구 1</b>에서 해요.', '');
+    h += stageHtml(home).replace('<br>넓히기·빚 갚기·이사는 <b>마을회관 창구</b>에서 해요.', '');
     if (home.lv < HOUSE_LV_MAX) {
       h += `<p class="inv-label">넓히기 → ${STAGE_NAMES[next]} (${sizeText(next)})</p>${next === UP_LV ? ('<p class="inv-help">' + ei('🪜') + ' 계단이 생기고 <b>2층</b>에 올라갈 수 있어요!</p>') : next === 8 ? ('<p class="inv-help">' + ei('🚪') + ' 거실 왼쪽 벽에 문이 나고 <b>왼쪽 방</b>으로 들어갈 수 있어요!</p>') : next === 9 ? ('<p class="inv-help">' + ei('🚪') + ' 거실 오른쪽 벽에도 문이 나고 <b>오른쪽 방</b>이 생겨요 (왼쪽 방도 넓어져요)!</p>') : next === 10 ? ('<p class="inv-help">' + ei('🚪') + ' 거실 정면(안쪽 벽)에 문이 나고 <b>안방</b>이 생겨요!</p>') : ''}<p class="inv-help">필요한 레벨 <b>Lv ${HOUSE_NEED_LV[next]}</b> · 먼저 넓히고, 대출금 <b>${fmtC(LOANS[next])}</b>을 나중에 이 창구에서 갚아요.<br>빚을 다 갚아야 다음에 또 넓힐 수 있어요.</p>`
         + `<div class="btns"><button type="button" data-hk="up" ${why ? 'disabled' : ''}>${ei('🏠')} ${STAGE_NAMES[next]}(으)로 넓히기</button></div>${why ? `<p class="inv-help">${ei('🔒')} ${esc(why)}</p>` : ''}`;
@@ -1450,9 +1455,9 @@ export function renderHallPanel(el, { home, money, lv = 1, send }) {
   h += '<p class="inv-help"><small>먼치킨이 자리를 비워도 이 창구 앞에서 <b>X</b>로 쓸 수 있어요 (무인 창구)</small></p>';
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-hk]')) {
-    b.onclick = () => {
+    b.onclick = async () => {
       const k = b.dataset.hk;
-      if (k === 'move' && !confirm(`${fmtC(MOVE_PRICE)}를 내고 집을 접을까요? 새 자리에 다시 칠 때까지 집에 들어갈 수 없어요`)) return;
+      if (k === 'move' && !(await askBox(`${fmtC(MOVE_PRICE)}를 내고 집을 접을까요?\n새 자리에 다시 칠 때까지 집에 들어갈 수 없어요.`, { title: '이사하기', yes: `이사하기 (${fmtC(MOVE_PRICE)})`, no: '그만두기', danger: true }))) return; // 게임 안 확인 창 (client/src/ask.js)
       send({ kit: 'homeKit', up: 'homeUp', move: 'homeMove' }[k]);
     };
   }
@@ -1506,7 +1511,7 @@ export function renderDecoPanel(el, { lot, home: whole, floor = 0, bag, lv = 0, 
   // 벽지·바닥: 이 방에 바른 것 (떼기) · 가방에 든 것 (바르기)
   const sk = skinOf(whole, home.floor ?? 0);
   const skins = [...bag].filter(([id, n]) => n > 0 && skinDef(id));
-  if (!home.lv) h += '<p class="inv-label">벽지·바닥</p><p class="inv-help">텐트는 흙바닥에 천 벽이라 못 발라요. 마을회관 창구 1에서 일반 집으로 넓히면 발라요.</p>';
+  if (!home.lv) h += '<p class="inv-label">벽지·바닥</p><p class="inv-help">텐트는 흙바닥에 천 벽이라 못 발라요. 마을회관 창구에서 일반 집으로 넓히면 발라요.</p>';
   else {
   h += '<p class="inv-label">벽지·바닥 <small>이 방에 발라요</small></p><div class="btns">';
   for (const k of ['wall', 'floor']) h += sk[k] ? `<button type="button" data-skinoff="${k}">${itIcon(houseItem(sk[k]))} ${esc(houseItem(sk[k]).name)} 떼기</button>` : `<span class="note">${k === 'wall' ? '벽지' : '바닥'}: 그대로 (나무)</span>`;

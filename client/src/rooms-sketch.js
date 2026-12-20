@@ -1,8 +1,8 @@
-// 건물 안 시안 화면 (client/rooms.html?r=smithy|workshop|shop|hall|salon|clothes|flower|pharm|forge|cafe|ranch|orchard|museum&f=0~3)
+// 건물 안 시안 화면 (client/rooms.html?r=smithy|workshop|shop|hall|salon|clothes|flower|pharm|forge|gallery|cafe|ranch|orchard|museum&f=0~3)
 // 게임 속 방 그림 그대로, 문 쪽 위에서 내려다본다 · 점검용: 콘솔에서 view(px, py, pz, tx, ty, tz) 로 카메라 옮기기
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { SMITHY_ROOM, WORKSHOP_ROOM, SHOP_ROOM, HALL_ROOM, SALON_ROOM, CLOTHES_ROOM, FLOWER_ROOM, PHARM_ROOM, FORGE_ROOM, CAFE_ROOM, RANCH_ROOM, ORCHARD_ROOM, MUSEUM_ROOMS } from '../../shared/house.js';
+import { SMITHY_ROOM, WORKSHOP_ROOM, SHOP_ROOM, HALL_ROOM, SALON_ROOM, CLOTHES_ROOM, FLOWER_ROOM, PHARM_ROOM, FORGE_ROOM, GALLERY_ROOM, CAFE_ROOM, RANCH_ROOM, ORCHARD_ROOM, MUSEUM_ROOMS } from '../../shared/house.js';
 import { FISH, BUGS, FOSSILS } from '../../shared/world.js';
 import { clothesStock, clothesDay } from '../../shared/clothes.js';
 import { createSmithyView } from './smithy.js';
@@ -15,12 +15,29 @@ import { createFlowerView } from './flower-room.js';
 import { createPharmView } from './pharm-room.js';
 import { createForgeView } from './forge-room.js';
 import { createCafeView } from './cafe-room.js';
+import { createGalleryView } from './gallery-room.js';
 import { createBarnView } from './barn-room.js';
 import { createMuseumView } from './museum-room.js';
 import { vertexColorToon, TIME } from './materials.js';
 
 const q = new URLSearchParams(location.search), key = q.get('r') ?? 'smithy', floor = +(q.get('f') ?? 0);
 const all = (list) => Object.fromEntries(list.map((s) => [s.id, '시안']));
+// 미술관 시안: 아이가 그린 듯한 그림 30장 (하늘·땅·해·집·꽃을 섞어서) + 이름
+function sampleArt() {
+  const out = {}, C = ['#e84a4a', '#f39a3a', '#f5d03c', '#7cc85a', '#5ac8e8', '#3a6ae0', '#8a5ad0', '#f29ac0'];
+  for (let i = 0; i < 30; i++) {
+    const cv = document.createElement('canvas'); cv.width = 240; cv.height = 180;
+    const g = cv.getContext('2d'), c = (k) => C[(i * 3 + k) % C.length];
+    g.fillStyle = i % 4 ? '#bfe6ff' : '#fff6d8'; g.fillRect(0, 0, 240, 180);
+    g.fillStyle = i % 3 ? '#8ccf7a' : '#d8c080'; g.beginPath(); g.ellipse(120, 200, 200, 70 + (i % 5) * 8, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ffc84a'; g.beginPath(); g.arc(40 + (i * 37) % 160, 40, 18, 0, Math.PI * 2); g.fill();
+    g.lineWidth = 6; g.lineCap = 'round';
+    for (let k = 0; k < 3; k++) { g.strokeStyle = c(k); g.beginPath(); g.moveTo(30 + k * 70, 150); g.quadraticCurveTo(60 + k * 60, 60 + k * 10, 90 + k * 50, 110); g.stroke(); }
+    g.fillStyle = c(5); g.fillRect(150, 100, 50, 40); g.fillStyle = c(6); g.beginPath(); g.moveTo(145, 100); g.lineTo(175, 75); g.lineTo(205, 100); g.fill();
+    out[`s${i}`] = { n: ['김민준', '이서연', '박지호', '최하은', '정우진', '강수아'][i % 6] + (i >= 6 ? i : ''), img: cv.toDataURL('image/jpeg', 0.85), f: i, t: i };
+  }
+  return out;
+}
 const ROOMS = {
   smithy: [SMITHY_ROOM, (s) => createSmithyView(s).show(true)],
   workshop: [WORKSHOP_ROOM, (s) => createWorkshopView(s).show(true)],
@@ -32,6 +49,7 @@ const ROOMS = {
   pharm: [PHARM_ROOM, (s) => createPharmView(s).show(true)],
   forge: [FORGE_ROOM, (s) => createForgeView(s).show(true)],
   cafe: [CAFE_ROOM, (s) => createCafeView(s).show(true)],
+  gallery: [GALLERY_ROOM, (s) => { const v = createGalleryView(s); v.show(true); v.update(sampleArt()); return v; }],
   ranch: [RANCH_ROOM, (s) => createBarnView(s).show('ranch')],
   orchard: [ORCHARD_ROOM, (s) => createBarnView(s).show('orchard')],
   museum: [MUSEUM_ROOMS[floor], (s) => { const v = createMuseumView(s); v.update({ fish: all(FISH.filter((_, i) => i % 2 === 0)), bug: all(BUGS.filter((_, i) => i % 2 === 0)), fossil: all(FOSSILS.filter((_, i) => i % 2 === 0)) }, 3); v.show(true, floor); return v; }],

@@ -1,8 +1,8 @@
-// 우리 집 (서버): 마을회관 창구 1 (텐트 키트 · 넓히기 대출 · 빚 갚기 · 이사) · 텐트 치기 · 가구 공방에서 가구 만들기 · 집 안 꾸미기 (규칙은 shared/house.js)
+// 우리 집 (서버): 마을회관 창구 (텐트 키트 · 넓히기 대출 · 빚 갚기 · 이사) · 텐트 치기 · 가구 공방에서 가구 만들기 · 집 안 꾸미기 (규칙은 shared/house.js)
 // 집 번호 = 출석 번호 (1~30, 집 안 방 자리). 체험 마을 학생은 들어올 때 빈 번호 하나를 받고 저장에 lot 으로 남긴다. 마을의 자리는 home.at
 // 화면과 주고받는 것:
 //   학생 → 서버  homeCraft: [가구 id ('chair_oak' 처럼 나무가 붙음), 개수 1~CRAFT_MAX] · homes: (빈 값) 모든 집 보내 줘
-//                homeKit · homeUp · homePay: 갚을 C · homeMove (마을회관 창구 1 앞에서) · homePlace: [x, z, 문 's'|'n'] (키트를 들고 집 짓는 구역에서)
+//                homeKit · homeUp · homePay: 갚을 C · homeMove (마을회관 창구 앞에서) · homePlace: [x, z, 문 's'|'n'] (키트를 들고 집 짓는 구역에서)
 //                homeFurn: [가구, 가구 칸 x, z, 방향 0~3, 넣을 수집품 id?] · homeFurnOff: [가구 칸 x, z] (내 집 안에서)
 //                homeSkin: 벽지·바닥 id (서 있는 방에 바르기) · homeSkinOff: 'wall' | 'floor' (떼기)
 //                homeYard: [마당 꾸밈, 칸 x, z, 방향 0~3] · homeYardOff: [칸 x, z] (내 집 구역에서, shared/house.js putYard)
@@ -15,7 +15,7 @@ import { CLOTH_BY_ID, SLOTS, clothesDay, clothBuyable, isAcc, clothList, wearLoo
 import { SHOP_REACH, MONEY_MAX, bagRoom, bagUsed, bagSlots, fullText, BAG_TIP } from '../shared/shop.js';
 import { takeMats, buildLevel } from '../shared/ages.js';
 import { WINGS, WING_KEYS } from '../shared/museum.js';
-import { museumDoorAt, visitDoor, newHome, floorHome, roomFloor, passages, HOUSE_LV_MAX, cannotUpHouse, upHouse, LOANS, MOVE_PRICE, STAGE_NAMES, stageParts, spotWhy, snapSpot, houseSolid, homeDeskNear, HALL_OUT, HOUSE_ITEMS, HOME_QUESTS, HOME_QUEST_XP, homeQuestsNew, CRAFT_MAX, cannotCraft, craftCost, craftPrice, cleanHome, lotOk, nearAt, putFurn, takeFurn, putSkin, takeSkin, putYard, takeYard, fitYard, homeZone, roomAt, roomBlocked, doors, cellAt, SALON_LOT, salonChairNear, CLOTHES_LOT, VISITS, visitOf, accShopNear, WORKSHOP_BENCH } from '../shared/house.js';
+import { museumDoorAt, visitDoor, newHome, floorHome, roomFloor, passages, HOUSE_LV_MAX, cannotUpHouse, upHouse, LOANS, MOVE_PRICE, STAGE_NAMES, stageParts, spotWhy, snapSpot, houseSolid, hallDeskNear, HALL_OUT, HOUSE_ITEMS, HOME_QUESTS, HOME_QUEST_XP, homeQuestsNew, CRAFT_MAX, cannotCraft, craftCost, craftPrice, cleanHome, lotOk, nearAt, putFurn, takeFurn, putSkin, takeSkin, putYard, takeYard, fitYard, homeZone, roomAt, roomBlocked, doors, cellAt, SALON_LOT, salonChairNear, CLOTHES_LOT, VISITS, visitOf, accShopNear, WORKSHOP_BENCH } from '../shared/house.js';
 import * as classes from './classes.js';
 import { checkQuest } from './shop.js';
 
@@ -367,14 +367,14 @@ export function setupHome(room) {
   };
   // '내가 있을 때만' 집: 주인이 문 말고 다른 길(쓰러짐·끼임 탈출·새 탭으로 다시 들어오기)로 떠나도 손님이 남지 않게 가끔 살핀다
   room.clock?.setInterval(() => { for (const [lot, e] of room.homes) if (e.home.door === 1) sweep(lot); }, 3000);
-  // ── 마을회관 창구 1 (집 창구) ── 창구 앞에서만. 한 집이 바뀌면 모두에게 homeSync
+  // ── 마을회관 창구 (집 창구) ── 창구 앞에서만. 한 집이 바뀌면 모두에게 homeSync
   const desk = (client, fn) => {
     const p = room.state.players.get(client.sessionId);
     const w = room.who?.get(client.sessionId);
     if (!p || !w || !ready(client)) return;
     const no = (why) => { client.send('homeNo', why); }; // undefined 를 돌려줘야 fn 이 '못 함' 으로 끝난다
     if (!w.lot) return no('집 번호가 없어요. 선생님께 여쭤봐요');
-    if (!homeDeskNear(fromCm(p.x), fromCm(p.z), 1.8)) return no('마을회관 창구 1 앞에서 이야기해요');
+    if (!hallDeskNear(fromCm(p.x), fromCm(p.z), 2.2)) return no('마을회관 창구 앞에서 이야기해요');
     const msg = fn(w.home, p, no, w);
     if (msg === undefined) return;
     room.broadcast('homeSync', [w.lot, room.homes.get(w.lot).name, w.home]);
@@ -396,7 +396,7 @@ export function setupHome(room) {
     h.kit = true;
     return '텐트 키트를 받았어요! 주택 마을의 빈 집 구역에서 X로 텐트를 쳐요 (구역 하나에 집 하나)';
   }));
-  // 가방에서 텐트 키트(이사로 접은 집 키트) 버리기: 땅에 안 떨어지고 없어진다. 창구 1에서 다시 받는다 (접은 집은 단계·가구 그대로 돌아온다)
+  // 가방에서 텐트 키트(이사로 접은 집 키트) 버리기: 땅에 안 떨어지고 없어진다. 마을회관 창구에서 다시 받는다 (접은 집은 단계·가구 그대로 돌아온다)
   room.onMessage('tossKit', (client) => {
     const w = room.who?.get(client.sessionId);
     if (!w?.lot || !w.home.kit || w.home.at) return;
@@ -450,7 +450,7 @@ export function setupHome(room) {
   room.homeLevel = (client, lv) => {
     const w = room.who?.get(client.sessionId);
     const p = room.state.players.get(client.sessionId);
-    if (!w?.lot || !w.home.at || !p) return '먼저 텐트를 쳐요 (/house → 창구 1 키트)';
+    if (!w?.lot || !w.home.at || !p) return '먼저 텐트를 쳐요 (/house → 마을회관 창구 키트)';
     while (w.home.lv < Math.min(lv, HOUSE_LV_MAX)) upHouse(w.home);
     w.home.debt = 0;
     unstick(w.lot);
@@ -466,7 +466,7 @@ export function setupHome(room) {
     const no = (why) => client.send('homeNo', why);
     const [x, z, d] = m.map((v) => (typeof v === 'number' ? snapSpot(v) : v)); // 0.25m 칸
     const h = w.home;
-    if (!h.kit) return no('마을회관 창구 1에서 텐트 키트를 먼저 받아 와요');
+    if (!h.kit) return no('마을회관 창구에서 텐트 키트를 먼저 받아 와요');
     if (roomAt(fromCm(p.x), fromCm(p.z)) || Math.hypot(fromCm(p.x) - x, fromCm(p.z) - z) > PITCH_REACH) return no('칠 자리 가까이 가서 쳐요');
     const why = spotWhy(x, z, d, othersAt(w.lot));
     if (why) return no(why);

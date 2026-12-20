@@ -78,13 +78,13 @@ button, input, textarea, select { font-family: inherit; }
   position: absolute; top: 0; right: calc(100% + 8px); width: min(280px, calc(100vw - 160px)); max-height: calc(100vh - 80px); overflow: auto;
   padding: 10px 14px; border-radius: 16px; background: var(--card); box-shadow: var(--shadow); font-weight: 700; text-align: left;
 } /* 메뉴 왼쪽, 메뉴 맨 위에 맞춰 펼쳐진다 */
-#progress-list ul { list-style: none; margin: 0; padding: 0; }
-#progress-list li { padding: 5px 0; border-bottom: 1px dashed #eee3cf; font-size: 13px; }
-#progress-list .nm { display: flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline; }
-#progress-list .nm small { color: var(--muted); font-weight: 700; }
-#progress-list .nm span { margin-left: auto; font-size: 12px; font-weight: 500; }
-#progress-list .bar { height: 6px; border-radius: 3px; background: #efe5d2; margin-top: 3px; overflow: hidden; }
-#progress-list .bar i { display: block; height: 100%; background: #8cc66a; }
+#progress-list ul, .board-news ul { list-style: none; margin: 0; padding: 0; }
+#progress-list li, .board-news li { padding: 5px 0; border-bottom: 1px dashed #eee3cf; font-size: 13px; }
+#progress-list .nm, .board-news .nm { display: flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline; }
+#progress-list .nm small, .board-news .nm small { color: var(--muted); font-weight: 700; }
+#progress-list .nm span, .board-news .nm span { margin-left: auto; font-size: 12px; font-weight: 500; }
+#progress-list .bar, .board-news .bar { height: 6px; border-radius: 3px; background: #efe5d2; margin-top: 3px; overflow: hidden; }
+#progress-list .bar i, .board-news .bar i { display: block; height: 100%; background: #8cc66a; }
 /* 체력·마나: 아이콘 + 막대 + 숫자. 줄어든 만큼은 연한 잔상이 잠깐 남았다가 따라 줄어든다 */
 #stats { display: flex; flex-direction: column; gap: 5px; padding: 8px 12px 8px 8px; border-radius: 18px; }
 #stats .stat { display: flex; align-items: center; gap: 6px; }
@@ -317,6 +317,10 @@ button, input, textarea, select { font-family: inherit; }
 #inv-panel h3 { margin: 0 0 8px; font-size: 14px; cursor: move; user-select: none; touch-action: none; }
 /* 인벤토리 칸: 퀵슬롯 4칸 + 가방 네모 칸 */
 .inv-label { margin: 6px 0 5px; font-size: 12px; font-weight: 800; color: var(--muted); }
+.inv-label.inv-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.inv-sort { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border: 1px solid #0002; border-radius: 8px; background: #fff8; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.inv-sort:hover { background: #fff; }
+.inv-sort svg { width: 15px; height: 15px; }
 .inv-quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 6px; border-radius: 12px; background: #f6efe1; }
 .inv-grid { display: grid; gap: 5px; padding: 6px; border-radius: 12px; background: #efe5d2; max-height: min(232px, 38vh); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; } /* 칸이 많아지면 창은 그대로, 칸 안에서 스크롤 */
 .inv-cell {
@@ -687,6 +691,17 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 .shop-tabs { display: flex; gap: 6px; margin: 4px 0 8px; }
 .shop-tabs button { flex: 1; padding: 6px; border-radius: 10px; border: 0; background: #efe5d2; font-weight: 800; color: var(--muted); cursor: pointer; }
 .shop-tabs button.on { background: #ffe3a3; color: var(--ink); }
+/* 건물 창 위 탭 한 줄 [세부 탭들 … | 건물 업그레이드] (main.js subTabs · hallTabs): 많으면 두 줄 · 업그레이드는 끝에 다른 색 */
+.shop-tabs.sub-bar { flex-wrap: wrap; gap: 4px; }
+.shop-tabs.sub-bar button { flex: 1 0 auto; padding: 6px 8px; font-size: 12px; white-space: nowrap; }
+.shop-tabs.sub-bar button svg { width: 15px; height: 15px; vertical-align: -3px; }
+.shop-tabs.sub-bar button.up { background: #e3ecd9; }
+.shop-tabs.sub-bar button.up.on { background: #bfe3a8; }
+/* 작업대 생활 도구 탭 안의 도구 종류 탭: 작게, 넘치면 두 줄 */
+.shop-tabs.tool-tabs { flex-wrap: wrap; gap: 4px; margin-top: 0; }
+.shop-tabs.tool-tabs button { flex: 1 0 auto; padding: 4px 8px; font-size: 12px; white-space: nowrap; background: #f5eee0; }
+.shop-tabs.tool-tabs button.on { background: #d9ecf7; }
+.shop-tabs.tool-tabs button svg { width: 16px; height: 16px; vertical-align: -4px; margin-right: 2px; }
 .shop-tabs.trees { flex-wrap: wrap; } /* 가구 공방 나무 9가지: 두 줄 */
 .shop-tabs.trees button { flex: 1 0 17%; padding: 5px 2px; font-size: 12px; }
 .decor-tabs { gap: 3px; }
@@ -1200,6 +1215,97 @@ body:has(#burger-game:not(.hidden)) #toast { z-index: 60; } /* 주방 화면 위
 #mail-panel > .win-x { padding: 0; border: none; background: #f3ead8; color: var(--ink); font-size: 14px; }
 #mail-panel > .win-x:hover { background: #e6d8bd; }
 
+/* 친구와 아이템 교환 (client/src/trade.js): 신청 창은 파티 초대 창 아래 · 거래 창은 화면 가운데, 그 오른쪽에 내 가방 */
+#trade-ask {
+  position: fixed; right: 12px; top: 66%; transform: translateY(-50%); z-index: 8;
+  width: min(260px, calc(100% - 24px)); padding: 14px 16px; border: 3px solid #8fd6bd;
+}
+#trade-ask p { margin: 0 0 10px; font-size: 15px; line-height: 1.45; }
+#trade-ask p .ico { width: 20px; height: 20px; vertical-align: -4px; margin-right: 4px; }
+#trade-ask div { display: flex; gap: 8px; }
+#trade-ask div button { flex: 1; border: none; border-radius: 12px; padding: 9px; font-weight: 800; font-size: 15px; cursor: pointer; }
+#trade-ask .yes { background: var(--accent); color: #fff; }
+#trade-ask div .no { background: #f3ead8; color: var(--ink); }
+#trade-ask small { display: block; margin-top: 8px; font-size: 12px; color: var(--muted); }
+#trade-win {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 12;
+  display: flex; gap: 10px; align-items: flex-start; max-width: calc(100% - 16px); max-height: calc(100% - 16px);
+}
+#trade-win.hidden { display: none; }
+#trade-panel { position: relative; width: 440px; padding: 14px 16px; }
+#trade-panel h3 { margin: 0 0 10px; display: flex; align-items: center; gap: 6px; }
+#trade-panel h3 .ico { width: 22px; height: 22px; }
+.tr-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tr-side { min-width: 0; padding: 8px; border-radius: 14px; background: #f6efe1; border: 3px solid transparent; transition: border-color 0.2s; }
+.tr-side.locked { border-color: #ffc531; }
+.tr-side.oked { border-color: #6cc59f; background: #eef8ef; }
+.tr-who { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin: 0 2px 6px; font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; }
+.tr-tag { flex: none; padding: 2px 7px; border-radius: 999px; font-size: 11px; background: #e9dfcb; color: var(--muted); }
+.tr-tag.lock { background: #ffe39a; color: #7a5a10; }
+.tr-tag.ok { background: #bfe9cf; color: #2f7a52; }
+.tr-grid { grid-template-columns: repeat(4, 1fr); max-height: none; }
+.tr-grid .inv-cell.empty { cursor: default; }
+/* 거래 칸은 좁아서 그림이 칸을 꽉 채우면 개수가 그림 선에 묻힌다 → 그림을 줄이고 개수 밑에 옅은 바탕 */
+.tr-grid .inv-cell i .ico, #trade-bag .inv-cell i .ico { width: 22px; height: 22px; }
+.tr-grid .inv-cell em, #trade-bag .inv-cell em { right: 2px; bottom: 1px; padding: 0 3px; border-radius: 6px; background: rgba(255, 250, 240, 0.9); line-height: 1.25; }
+.tr-coin { display: flex; align-items: center; gap: 5px; margin-top: 6px; font-size: 14px; }
+.tr-coin .ico { width: 20px; height: 20px; flex: none; }
+.tr-coin input { flex: 1; min-width: 0; padding: 5px 7px; border: 2px solid #e2d5bc; border-radius: 8px; font: inherit; font-size: 13px; background: #fffaf0; color: var(--ink); }
+.tr-coin button { flex: none; padding: 5px 8px; border: none; border-radius: 8px; background: #ffd27a; color: var(--ink); font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+.tr-coin button:disabled, .tr-coin input:disabled { opacity: 0.55; cursor: default; }
+.tr-log { height: 92px; margin-top: 10px; padding: 6px 9px; overflow-y: auto; border-radius: 12px; background: #fffdf7; border: 2px solid #efe5d2; font-size: 13px; line-height: 1.45; overscroll-behavior: contain; }
+.tr-log p { margin: 0; word-break: break-all; }
+.tr-log p.me b { color: #3b8fc4; }
+.tr-log p.sys { color: var(--muted); font-size: 12px; }
+.tr-say { display: flex; gap: 6px; margin-top: 6px; }
+.tr-say input { flex: 1; min-width: 0; padding: 7px 9px; border: 2px solid #e2d5bc; border-radius: 10px; font: inherit; font-size: 13px; background: #fffaf0; color: var(--ink); }
+.tr-say button { flex: none; width: 38px; border: none; border-radius: 10px; background: #dff0fb; color: var(--ink); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.tr-say button .ico { width: 20px; height: 20px; }
+.tr-help { margin: 8px 0 0; font-size: 12px; font-weight: 600; line-height: 1.5; color: var(--muted); }
+.tr-help b { color: var(--ink); }
+.tr-btns { display: flex; gap: 8px; margin-top: 10px; }
+.tr-btns button { flex: 1; padding: 10px 6px; border: none; border-radius: 12px; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+.tr-btns .tr-lock { background: #ffd27a; color: var(--ink); }
+.tr-btns .tr-ok { background: var(--accent); color: #fff; }
+.tr-btns .tr-no { flex: 0.6; background: #f3ead8; color: var(--ink); }
+.tr-btns button:disabled { opacity: 0.5; cursor: default; }
+#trade-bag { width: 236px; padding: 14px; max-height: min(560px, calc(100vh - 16px)); overflow-y: auto; }
+#trade-bag h3 { margin: 0 0 6px; }
+#trade-bag h3 small { color: var(--muted); font-size: 13px; }
+#trade-bag .inv-grid { max-height: min(300px, 42vh); }
+.tr-pick { margin-top: 8px; padding: 8px; border-radius: 12px; background: #f6efe1; }
+.tr-pick .nm { font-size: 14px; font-weight: 800; margin-bottom: 6px; }
+.tr-pick .btns { display: flex; gap: 6px; }
+.tr-pick button { flex: 1; padding: 7px 4px; border: none; border-radius: 9px; background: var(--accent); color: #fff; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
+@media (max-width: 700px) {
+  #trade-win { flex-direction: column; align-items: stretch; overflow-y: auto; }
+  #trade-panel, #trade-bag { width: min(420px, calc(100vw - 24px)); max-height: none; }
+}
+/* ── 미술관: 이젤 창 · 그림판 · 크게 보기 (client/src/art.js) ── */
+.art-mine { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; border: 6px solid #e0b24a; box-sizing: border-box; background: #fff; }
+.art-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.art-btns button, #art-modal button { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border-radius: 10px; border: 0; background: #ffd27a; font: inherit; font-weight: 800; font-size: 13px; color: var(--ink); cursor: pointer; }
+.art-btns button svg, #art-modal button svg { width: 20px; height: 20px; }
+.art-btns button.bad { background: #f3e2dc; color: #b0453a; }
+#art-modal { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 10px; background: rgba(40, 30, 20, 0.45); }
+#art-modal .art-box { width: min(760px, 100%); max-height: 100%; overflow: auto; padding: 14px 16px; }
+#art-modal h3 { margin: 0 0 8px; font-size: 16px; }
+#art-modal h3 small { margin-left: 6px; color: var(--muted); font-size: 12px; }
+.art-canvas { display: block; width: 100%; aspect-ratio: 4 / 3; max-height: 58vh; object-fit: contain; background: #fff; border-radius: 8px; box-shadow: inset 0 0 0 2px #e6dcc8; touch-action: none; cursor: crosshair; }
+.art-tools { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.art-colors { display: flex; flex-wrap: wrap; gap: 5px; }
+#art-modal .art-colors button { width: 32px; height: 32px; padding: 0; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.15); }
+#art-modal .art-colors button.on { box-shadow: 0 0 0 3px #fffaf0, 0 0 0 5px #4a3b2a; }
+.art-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#art-modal .art-row button { background: #efe5d2; }
+#art-modal .art-row button.on { background: #ffe3a3; box-shadow: inset 0 0 0 2px #e0a93a; }
+#art-modal .art-size { width: 38px; height: 34px; justify-content: center; }
+.art-size i { display: block; border-radius: 50%; background: var(--ink); }
+.art-end { justify-content: flex-end; }
+#art-modal .art-end button.main { background: #ffc14d; padding: 8px 18px; font-size: 15px; }
+.art-view img { display: block; width: 100%; aspect-ratio: 4 / 3; max-height: 70vh; object-fit: contain; background: #fff; border: 10px solid #e0b24a; border-radius: 6px; box-sizing: border-box; }
+.art-view p { margin: 8px 0; text-align: center; font-size: 16px; }
+.art-count { color: var(--muted); font-size: 13px; }
 /* ── 카페: 앉아 있는 동안 화면 아래 가운데 작은 창 (client/src/cafe.js createCafeBar) ── */
 #cafe-bar {
   position: fixed; left: 50%; bottom: max(150px, calc(env(safe-area-inset-bottom) + 140px)); transform: translateX(-50%); z-index: 4;

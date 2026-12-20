@@ -201,7 +201,7 @@ function drawArenaBackground(id = 'field') {
 
 // 지도 위 건물·장소 아이콘 (작은 지도는 아이콘만, 큰 지도·크게 키운 작은 지도는 이름도)
 const PLOT_ICON = { board: '📋', shop: '🏪', workshop: '🪑', smithy: '🔨', seed: '🌷', townhall: '🏛️', orchard: '🍎', ranch: '🐄', museum: '🦴',
-  bridgeW: '🌉', bridgeE: '🌉', dock: '⚓', lighthouse: '🗼', salon: '💇', clothes: '👕', pharmacy: '🧪', forge: '⚒️' };
+  bridgeW: '🌉', bridgeE: '🌉', dock: '⚓', lighthouse: '🗼', salon: '💇', clothes: '👕', pharmacy: '🧪', forge: '⚒️', gallery: '🖼️' };
 const gates = (where) => DG_ENTRY_GATES.map((g, i) => ({ x: g.x, z: g.z, icon: DUNGEONS[i].icon ?? '🕳️', name: DUNGEONS[i].name, map: DUNGEONS[i].gate.map })).filter((g) => g.map === where);
 const MARKS = {
   village: [

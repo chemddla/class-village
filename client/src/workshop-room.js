@@ -24,7 +24,7 @@ function show(parts, id, [w, l], x, z, rot) {
 function workshopGeometry() {
   const { x: ox, z: oz, w: W, d: D } = WORKSHOP_ROOM;
   const L = ox - W / 2, R = ox + W / 2, B = oz - D / 2, F = oz + D / 2;
-  const parts = [box(40, 0.1, 30, ox, -0.12, oz, 0x2e2a26)]; // 방 밖은 어두운 바닥
+  const parts = [box(400, 0.1, 400, ox, -0.12, oz, 0x2e2a26)]; // 방 밖은 어두운 바닥 (멀리까지 깔아 안개 속으로 사라지게: 끝이 보이면 하늘과 경계가 생긴다)
   parts.push(...tileParts('tile_parquet', ox, oz, W, D, false, jitter)); // 쪽모이 마루 (공방에서 파는 바닥)
   // 벽: 아래 0.9m 는 세로 판자, 위는 크림색 벽 + 맨 위 몰딩 · 앞 벽은 낮게 (카메라가 안을 보게), 가운데 1.2m 는 문
   const wall = (len, x, z, side, h) => {

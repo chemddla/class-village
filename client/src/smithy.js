@@ -18,7 +18,7 @@ const WOOD = 0x9a6a45, WOOD_D = 0x6e4a2e, WOOD_L = 0xc79a62, STONE = 0x9c958a, S
 function smithyGeometry() {
   const { x: ox, z: oz, w: W, d: D } = SMITHY_ROOM;
   const L = ox - W / 2, R = ox + W / 2, B = oz - D / 2, F = oz + D / 2;
-  const parts = [box(40, 0.1, 30, ox, -0.12, oz, 0x2e2a26)]; // 방 밖은 어두운 바닥
+  const parts = [box(400, 0.1, 400, ox, -0.12, oz, 0x2e2a26)]; // 방 밖은 어두운 바닥 (멀리까지 깔아 안개 속으로 사라지게: 끝이 보이면 하늘과 경계가 생긴다)
   // 바닥: 가로로 깐 판자 (두 가지 밤색, 이음매가 엇갈린다)
   for (let k = 0; k < D / 0.35; k++) {
     const z = B + 0.175 + k * 0.35, off = (k % 3) * 0.9;

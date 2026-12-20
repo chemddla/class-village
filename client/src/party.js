@@ -5,6 +5,7 @@ import { ei } from './emoji-icons.js';
 import { COLORS, fromCm } from '../../shared/world.js';
 import { PARTY_MAX, PARTY_INVITE_REACH, PARTY_ASK_TIME, PARTY_NEAR, PARTY_XP, PARTY_LOOT, PARTY_SHARE } from '../../shared/party.js';
 import { ICO } from './icons.js';
+import { askBox } from './ask.js';
 
 const hex = (c) => `#${c.toString(16).padStart(6, '0')}`;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -104,10 +105,11 @@ export function createParty({ toast, getRoom, getMe, others, onChange, onList })
     if (act === 'create') send('partyCreate');
     else if (act === 'join') send('partyJoin', Number(b.dataset.id));
     else if (act === 'leave') send('partyLeave');
-    else if (act === 'disband') { if (confirm('파티를 없앨까요?\n모두 파티에서 나가게 돼요.')) send('partyDisband'); }
+    else if (act === 'disband') askBox('파티를 없앨까요?\n모두 파티에서 나가게 돼요.', { title: '파티 없애기', yes: '없애기', no: '그만두기', danger: true }).then((ok) => ok && send('partyDisband'));
     else if (act === 'kick') {
       const name = party?.members.find((m) => m[0] === b.dataset.sid)?.[1] ?? '친구';
-      if (confirm(`${name}님을 파티에서 내보낼까요?`)) send('partyKick', b.dataset.sid);
+      const sid = b.dataset.sid;
+      askBox(`${name}님을 파티에서 내보낼까요?`, { title: '내보내기', yes: '내보내기', no: '그만두기', danger: true }).then((ok) => ok && send('partyKick', sid));
     }
   });
 
@@ -192,8 +194,12 @@ export function createParty({ toast, getRoom, getMe, others, onChange, onList })
       if (a.act === 'join') send('partyJoin', sid);
       else if (a.act === 'invite') {
         if (!party) {
-          if (!confirm(`아직 파티가 없어요.\n파티를 만들고 ${name}님을 초대할까요?`)) return;
-          send('partyCreate'); // 서버가 차례대로 받으니 바로 다음 초대는 새 파티로 간다
+          askBox(`아직 파티가 없어요.\n파티를 만들고 ${name}님을 초대할까요?`, { title: '파티 초대', yes: '만들고 초대하기', no: '그만두기' }).then((ok) => {
+            if (!ok) return;
+            if (!party) send('partyCreate'); // 서버가 차례대로 받으니 바로 다음 초대는 새 파티로 간다 (묻는 동안 파티가 생겼으면 그 파티로)
+            send('partyInvite', sid);
+          });
+          return;
         }
         send('partyInvite', sid);
       }

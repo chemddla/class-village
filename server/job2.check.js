@@ -2,11 +2,10 @@
 import assert from 'node:assert/strict';
 import { job2Pick, job2Quit, job2Add, job2Reset, job2Finish, job2Next, job2Complete, job2Clear, job2Step, giveJob2Tool } from './job2.js';
 import { questClearAll } from './shop.js';
-import { levelOf, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, TUT_STEPS, TOOLS, WEAPONS, canWield, weaponAtk, WEAPON_MULT, WEAPON_STAT, TOOL_DURABILITY, skillOf, swingAs, ANIM, SKILLS, JOB2_TOOL, JOB2_SKILLS, bowSpec, farMult, ARROW, BOLTS } from '../shared/world.js';
+import { levelOf, xpAt, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, TUT_STEPS, TOOLS, WEAPONS, canWield, weaponAtk, WEAPON_MULT, WEAPON_STAT, TOOL_DURABILITY, skillOf, swingAs, ANIM, SKILLS, JOB2_TOOL, JOB2_SKILLS, bowSpec, farMult, ARROW, BOLTS } from '../shared/world.js';
 import { rushMult, rushNext, rushKeep } from '../client/src/dual.js';
 import { TELEPORT, canTeleport, RUN_SPEED, STATUS, freezeRoll, iceRes, burnRoll } from '../shared/world.js';
 
-const xpAt = (lv) => 50 * lv * (lv - 1);
 assert.equal(levelOf(xpAt(JOB2_LEVEL)).lv, JOB2_LEVEL);
 const fresh = (lv, job = 'warrior') => ({ xp: xpAt(lv), job, own: 'woodSword', sk: '', qk: 0, pk: 0, tut: 0, j2: '', jq: '', js: 0, jn: 0 });
 

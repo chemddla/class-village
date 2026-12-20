@@ -350,6 +350,9 @@ function createSunMoon(scene) {
   });
 }
 const WHITE = new THREE.Color('#ffffff');
+// 건물 안 바깥: 하늘 대신 방 밖 어두운 바닥(0x2e2a26)이 빛을 받은 색과 거의 같은 따뜻한 어둠.
+// 배경·안개를 이 색으로 하면 바닥이 멀어질수록 이 색에 녹아들어 하늘·지평선 없이 방만 어둠 속에 떠 보인다
+const INDOOR_VOID = new THREE.Color(0x302b27);
 
 // scene: 장면 · hemi·sun: 하늘빛·햇빛 · cloudMats: 구름 재질들 (색을 바꾼다). 매 장면 update 로 바꾼다
 export function createWeather(scene, { hemi, sun, cloudMats = [] }) {
@@ -369,6 +372,7 @@ export function createWeather(scene, { hemi, sun, cloudMats = [] }) {
   let shownTod = null; // 그려 둔 하루 자리 (서버 값을 스르르 따라간다)
   let over = 0; // 지금 흐림 정도 (날씨 따라 스르르)
   let lastPaint = -1;
+  let paintedIndoor = false; // 하늘 그림을 건물 안 어둠으로 칠해 두었는지
   const fogC = new THREE.Color(), skyTop = new THREE.Color(), skyMid = new THREE.Color(), skyLow = new THREE.Color();
   const paint = () => {
     const grd = g.createLinearGradient(0, 0, 0, 256);
@@ -404,6 +408,7 @@ export function createWeather(scene, { hemi, sun, cloudMats = [] }) {
       skyMid.copy(L.mid).lerp(GRAY, ov * 0.6);
       skyLow.copy(L.low).lerp(GRAY, ov * 0.5);
       fogC.copy(L.fog).lerp(GRAY, ov * 0.55);
+      if (indoor) { skyTop.copy(INDOOR_VOID); skyMid.copy(INDOOR_VOID); skyLow.copy(INDOOR_VOID); fogC.copy(INDOOR_VOID); } // 건물 안: 하늘 없이 어둠
       scene.fog.color.copy(fogC);
       hemi.color.copy(L.hemi);
       hemi.groundColor.copy(L.ground);
@@ -427,7 +432,7 @@ export function createWeather(scene, { hemi, sun, cloudMats = [] }) {
       sun.position.copy(indoor ? INDOOR_LIGHT : lightPos);
       if (sky.stars.visible) { sky.dimAround(sunMoon.moonDir, sunMoon.moonK * (0.3 + 0.7 * sunMoon.lit), 0.1 + 0.3 * sunMoon.lit); sky.stars.position.set(camera.position.x, 0, camera.position.z); sky.stars.updateMatrixWorld(true); }
       // 하늘 그림은 0.25초마다만 다시 칠한다
-      if (t - lastPaint > 0.25) { lastPaint = t; paint(); }
+      if (t - lastPaint > 0.25 || indoor !== paintedIndoor) { lastPaint = t; paintedIndoor = indoor; paint(); } // 문을 드나들 땐 바로 (하늘이 한순간 비치지 않게)
       falling.update(dt, t, wx, me?.x ?? 0, me?.z ?? 0, !indoor && !!me);
       // 나무 색은 몇 초에 걸쳐 바뀐다. 벚꽃 ↔ 단풍으로 바로 넘어갈 때는 초록으로 한 번 돌아왔다가 바뀐다
       const tr = api.trees;

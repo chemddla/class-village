@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { createVillager, PRESETS } from './villager/villager.js';
+import { ACTIONS } from './villager/actions.js';
 import { buildCatHead, buildCatBody, updateCatBody, shortenBody, CAT_COATS } from './villager/animal-head.js';
 import { buildApron, APRONS, CAT_APRON } from './villager/cat-apron.js';
 import { contactShadow, canvasTexture, setMaxAnisotropy } from './villager/textures.js';
@@ -129,17 +130,46 @@ const apronButtons = [...Object.entries(APRONS).map(([k, a]) => [k, a.label]), [
 button('인사', () => villager.setAction('wave'));
 button('이야기', () => villager.setAction('talk'));
 button('끄덕', () => villager.setAction('nod'));
+// 건물에서 일하는 동작 (villager/work-actions.js) · 앉아서 하는 것은 의자 없이 걸터앉은 자세로
+button('망치질', () => villager.setAction('workHammer'));
+button('톱질', () => villager.setAction('workSaw'));
+button('대패질', () => villager.setAction('workPlane'));
+button('풀무질', () => villager.setAction('workBellows'));
+button('숫돌', () => villager.setAction('workGrind'));
+button('약 빻기', () => villager.setAction('workPestle'));
+button('물약 흔들기', () => villager.setAction('workShake'));
+button('꽃 다듬기', () => villager.setAction('workArrange'));
+button('쪽지 붙이기', () => villager.setAction('workPin'));
+button('읽기', () => villager.setAction('workRead'));
+button('돋보기', () => villager.setAction('workInspect'));
+button('먼지 털기', () => villager.setAction('workDust'));
+button('저울', () => villager.setAction('workWeigh'));
+button('장부', () => villager.setAction('workWrite'));
+button('먹이', () => villager.setAction('workFeed'));
+button('밧줄', () => villager.setAction('workRope'));
+button('멀리 보기', () => villager.setAction('workLookout'));
+button('가위질', () => villager.setAction('workSnip'));
+button('빗질', () => villager.setAction('workComb'));
+button('옷 개기', () => villager.setAction('workFold'));
+button('줄자', () => villager.setAction('workMeasure'));
+button('앉아 동전', () => villager.setAction('sitCount'));
+button('앉아 도장', () => villager.setAction('sitStamp'));
+button('앉아 쓰기', () => villager.setAction('sitWrite'));
 button('외곽선: ON', (b) => { toon = !toon; b.textContent = `외곽선: ${toon ? 'ON' : 'OFF'}`; });
 button('자동 회전', (b) => { spin = !spin; b.classList.toggle('on', spin); });
 
 // 여러 마리 나란히 보기: cat.html?show=persian,mainecoon,… (털 이름) → 고른 고양이들을 네 마리씩 줄지어 세우고 머리 위에 이름을 단다
 const lineup = [];
-const show = new URLSearchParams(location.search).get('show')?.split(',').filter((k) => CAT_COATS[k]) ?? [];
+// 동작도 함께 보기: &acts=workHammer,workSaw,… → 고양이마다 그 동작을 되풀이하고 바닥 이름표에 동작 이름 (털 이름이 모자라면 앞에서부터 돌려 씀) · &per=6 한 줄에 몇 마리
+const QS = new URLSearchParams(location.search);
+const acts = QS.get('acts')?.split(',').filter(Boolean) ?? [];
+const coats = QS.get('show')?.split(',').filter((k) => CAT_COATS[k]) ?? [];
+const show = acts.length && coats.length ? acts.map((_, i) => coats[i % coats.length]) : coats;
 if (show.length) {
   villager.root.visible = false;
   contact.visible = false;
   top.style.display = 'none';
-  const PER = 4, GAP = 0.8;
+  const PER = Number(QS.get('per')) || 4, GAP = Number(QS.get('gap')) || 0.8;
   const rows = Math.ceil(show.length / PER);
   show.forEach((k, i) => {
     const v = createVillager(body(k));
@@ -156,9 +186,11 @@ if (show.length) {
     g.font = '700 60px "Malgun Gothic", sans-serif';
     g.textAlign = 'center'; g.textBaseline = 'middle';
     g.lineWidth = 12; g.strokeStyle = '#ffffff'; g.lineJoin = 'round';
-    g.strokeText(CAT_COATS[k].label, 256, 64);
+    const name = acts[i] ?? CAT_COATS[k].label;
+    if (acts[i]) v.setAction(acts[i]);
+    g.strokeText(name, 256, 64);
     g.fillStyle = '#5a3b2c';
-    g.fillText(CAT_COATS[k].label, 256, 64);
+    g.fillText(name, 256, 64);
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
     const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
@@ -199,4 +231,4 @@ renderer.setAnimationLoop(() => {
   controls.update();
   renderer.render(scene, camera);
 });
-window.__cat = { scene, camera, controls, villager };
+window.__cat = { scene, camera, controls, villager, renderer, updateCatBody, syncToon, ACTIONS }; // 동작 확인용 (rAF 가 멈춘 창에서도 직접 그려 본다)

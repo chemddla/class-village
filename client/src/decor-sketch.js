@@ -1,7 +1,7 @@
 // 마을 꾸밈 시안 화면: 꾸미기 작업대에서 만드는 꾸밈을 마을회관 레벨 줄마다 나란히 세워 본다 (모양은 decor.js 그대로)
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { makeDecor, setLampLight, createDecorView } from './decor.js';
+import { makeDecor, setLampLight, createDecorView, setPaveSolid } from './decor.js';
 import { vertexColorToon, TIME, toon, setCurveStrength } from './materials.js';
 setCurveStrength(0); // 등불 자리 계산(decor.js)도 평평한 땅 기준으로
 import { DECOR, DECOR_BY_ID, DECOR_SPOTS, SPOT_BY_ID, paveJoin, spotsOf, swingAngle, seesawTilt } from '../../shared/decor.js';
@@ -32,8 +32,29 @@ vertexColorToon.onBeforeCompile = (shader, r) => {
 const SX = 5.5, SZ = 7; // 꾸밈 사이 간격
 const plaza = new URLSearchParams(location.search).has('plaza'); // ?plaza: 광장 의자 자리에 실제 방향대로 세워 본다
 const town = new URLSearchParams(location.search).get('town'); // ?town=sq32: 도시계획 둥근 광장 둘레 꾸밈 자리를 모두 채워 본다 (자리·방향 그대로)
+const q0 = new URLSearchParams(location.search);
 const TOWN_AT = { sq16: [16, 19], sq32: [32, 35], sq48: [48, 51], sq64: [64, 67], star: [0, -48], plaza: [0, 5], nw: [-30, -40] }[town] ?? (town && town.split(',').map(Number));
-const rows = plaza || TOWN_AT ? [] : [1, 2, 3, 4, 5].map((lv) => DECOR.filter((k) => k.lv === lv));
+// ?load=pave_pebble (또는 mix): 마을 바닥 자리를 모두 깔아 부하를 잰다 · &flat: 칸을 옆면 없는 판으로 (비교) · 화면 왼쪽 아래에 숫자
+const LOAD = q0.get('load');
+if (q0.has('flat')) setPaveSolid(false);
+const loadInfo = LOAD ? { build: 0, slow: [], tris: 0 } : null;
+if (LOAD) {
+  const PV = ['pave_pebble', 'pave_stone', 'pave_brick'], hash = (id) => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const spots = DECOR_SPOTS.filter((s) => s.cat === 'pave');
+  const laid = Object.fromEntries(spots.map((s) => [s.id, [DECOR_BY_ID[LOAD] ? LOAD : PV[hash(s.id) % 3], '']]));
+  for (const s of spots) {
+    const t0 = performance.now();
+    const it = makeDecor(laid[s.id][0], { ...s, join: paveJoin(s.id, laid) });
+    const ms = performance.now() - t0;
+    loadInfo.build += ms;
+    loadInfo.slow.push([ms, s.id]);
+    it.g.traverse((o) => { if (o.isMesh) loadInfo.tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
+    scene.add(it.g);
+  }
+  loadInfo.slow.sort((a, b) => b[0] - a[0]);
+  loadInfo.spots = spots.length;
+}
+const rows = plaza || TOWN_AT || LOAD ? [] : [1, 2, 3, 4, 5].map((lv) => DECOR.filter((k) => k.lv === lv));
 const tags = [];
 const items = [];
 if (plaza) { // 모래 마당 + 가운데 돌판 + 의자 넷 (자리·방향은 shared/decor.js 그대로)
@@ -60,9 +81,12 @@ if (plaza) { // 모래 마당 + 가운데 돌판 + 의자 넷 (자리·방향은
 if (TOWN_AT) { // 바닥은 종류를 돌아가며 (광장 자갈 · 길 돌판·벽돌), 그 밖은 분류 안 첫 종류부터 돌아가며
   const [cx, cz] = TOWN_AT, PAVES = ['pave_pebble', 'pave_stone', 'pave_brick'];
   const list = DECOR_SPOTS.filter((s) => (s.lv || s.cat === 'pave') && Math.hypot(s.x - cx, s.z - cz) < (s.cat === 'pave' ? 60 : 24) && !(new URLSearchParams(location.search).get('skip') ?? '').split(',').includes(s.id)); // ?skip=fdiag1: 그 바닥은 안 깐 채로
-  const laid = Object.fromEntries(list.filter((s) => s.cat === 'pave').map((s) => [s.id, ['pave_stone', '']]));
+  // &mix: 바닥 종류를 자리 id 로 섞어 다른 종류끼리의 이음새를 넓게 본다 · &same=pave_brick: 모두 한 종류 (같은 종류 이음새)
+  const mix = q0.has('mix'), same = q0.get('same'), hash = (id) => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const paveKind = (s, i) => (DECOR_BY_ID[same] ? same : mix ? PAVES[hash(s.id) % 3] : s.area.r ? 'pave_pebble' : PAVES[1 + (i % 2)]);
+  const laid = Object.fromEntries(list.map((s, i) => [s, i]).filter(([s]) => s.cat === 'pave').map(([s, i]) => [s.id, [paveKind(s, i), '']]));
   list.forEach((s, i) => {
-    const ks = DECOR.filter((k) => k.cat === s.cat), k = s.cat === 'pave' ? (s.area.r ? 'pave_pebble' : PAVES[1 + (i % 2)]) : ks[i % ks.length].id;
+    const ks = DECOR.filter((k) => k.cat === s.cat), k = s.cat === 'pave' ? laid[s.id][0] : ks[i % ks.length].id;
     const it = makeDecor(k, { ...s, join: paveJoin(s.id, laid) });
     scene.add(it.g);
     items.push(it);
@@ -85,7 +109,14 @@ const row = new URLSearchParams(location.search).get('row');
 if (plaza) { camera.position.set(0, 13, PLAZA.z + 17); controls.target.set(0, 0, PLAZA.z); }
 else if (TOWN_AT) { camera.position.set(TOWN_AT[0] - 4, 22, TOWN_AT[1] + 24); controls.target.set(TOWN_AT[0], 0, TOWN_AT[1]); }
 else if (row != null) { const z = (+row - 2) * SZ, far = Math.max(10, rows[+row].length * SX * 1.15); camera.position.set(0, far * 0.38, z + far); controls.target.set(0, 1, z); }
+else if (LOAD && q0.has('game')) { // &game=배율: 게임 카메라처럼 (광장에서 높이 12.5 · 뒤 13.5 · 시야 38° · 150m 까지)
+  const z = +q0.get('game') || 1;
+  camera.fov = 38; camera.far = 150; camera.position.set(0, 12.5 * z, PLAZA.z + 13.5 * z); controls.target.set(0, 0, PLAZA.z);
+}
+else if (LOAD) { camera.position.set(0, 230, 60); controls.target.set(0, 0, 0); } // 마을 전체를 위에서
 else { camera.position.set(-6, 26, 34); controls.target.set(0, 0, 0); }
+const cam = q0.get('cam')?.split(',').map(Number); // ?cam=x,z,높이,거리: 그 자리를 가까이 (이음새 보기)
+if (cam?.length >= 2) { const [x, z, h = 8, d = 3] = cam; camera.position.set(x, h, z + d); controls.target.set(x, 0, z); }
 controls.enableDamping = true;
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
@@ -93,7 +124,22 @@ setLampLight(night ? 1 : 0);
 // ?plaza&night: 광장 가로등 자리에 넷을 세워 둘레 의자가 실제로 밝아지는지 본다 (게임과 같은 createDecorView)
 const lampView = plaza && night ? createDecorView(scene) : null;
 lampView?.update({ pL1: ['lamp_torch'], pL2: ['lamp_lantern'], pL3: ['lamp_firefly'], pL4: ['lamp_shiny'], pC: ['campfire'] }); // 가운데 모닥불도 둘레를 밝힌다
+const loadEl = LOAD ? Object.assign(document.createElement('pre'), { style: 'position:fixed;left:8px;bottom:8px;margin:0;padding:8px 10px;background:#fffd;font:12px/1.5 monospace;border-radius:6px' }) : null;
+if (loadEl) document.body.append(loadEl);
+let fpsN = 0, fpsT = performance.now(), fps = 0, maxDt = 0, lastT = performance.now();
+window.__load = loadInfo; // 부하 숫자 (브라우저에서 읽기)
+if (LOAD) window.__drawTris = () => { camera.updateProjectionMatrix(); controls.update(); renderer.render(scene, camera); return { tris: renderer.info.render.triangles, calls: renderer.info.render.calls }; }; // 화면이 숨어 있어도 한 장 그려 센다
 renderer.setAnimationLoop(() => {
+  if (loadEl) {
+    const now = performance.now();
+    maxDt = Math.max(maxDt, now - lastT); lastT = now; fpsN++;
+    if (now - fpsT > 2000) {
+      fps = (fpsN * 1000) / (now - fpsT);
+      Object.assign(loadInfo, { fps: Math.round(fps), maxFrameMs: Math.round(maxDt), drawTris: renderer.info.render.triangles, calls: renderer.info.render.calls, geoMB: Math.round(renderer.info.memory.geometries) });
+      loadEl.textContent = `바닥 ${loadInfo.spots}곳 · ${q0.has('flat') ? '납작' : '입체'} · ${LOAD}\n만들기 ${Math.round(loadInfo.build)}ms (가장 오래: ${loadInfo.slow.slice(0, 3).map(([ms, id]) => `${id} ${Math.round(ms)}ms`).join(', ')})\n삼각형 전체 ${Math.round(loadInfo.tris / 1000)}k · 이번 화면 ${Math.round(renderer.info.render.triangles / 1000)}k · 그리기 ${renderer.info.render.calls}번\n${Math.round(fps)} FPS · 가장 긴 장면 ${Math.round(maxDt)}ms`;
+      fpsN = 0; fpsT = now; maxDt = 0;
+    }
+  }
   controls.update();
   TIME.value = performance.now() / 1000;
   for (const { moving } of items) for (const mv of moving) { // 그네·시소: 시안에서는 늘 누가 탄 것처럼

@@ -118,7 +118,7 @@ function lerpAngle(a, b, t) {
   return a + d * t;
 }
 
-const BASE = { [ANIM.IDLE]: 'idle', [ANIM.WALK]: 'walk', [ANIM.RUN]: 'run', [ANIM.CROUCH]: 'crouch', [ANIM.CROUCH_WALK]: 'crouchWalk' };
+const BASE = { [ANIM.IDLE]: 'idle', [ANIM.WALK]: 'walk', [ANIM.RUN]: 'run', [ANIM.CROUCH]: 'crouch', [ANIM.CROUCH_WALK]: 'crouchWalk', [ANIM.SIT_STRETCH]: 'sit', [ANIM.SIT_YAWN]: 'sit', [ANIM.SIT_DOZE]: 'sit' }; // 앉은 기지개·하품·졸기가 끝나면 걸터앉은 채로 (일어서지 않게)
 // 잠깐 하는 동작: 번호 → 주민 액션 이름. 길이는 일회성은 액션 길이, 반복형은 정해 둔 시간
 const ACTS = {
   [ANIM.WAVE]: 'wave', [ANIM.JUMP]: 'jump', [ANIM.FLIP]: 'flip', [ANIM.CHEER]: 'cheer', [ANIM.SURPRISE]: 'hit', [ANIM.HURT]: 'hurt', [ANIM.DIG]: 'dig', [ANIM.FILL]: 'fill', [ANIM.ANGRY]: 'angry', [ANIM.FAINT]: 'faint', [ANIM.CUFFED]: 'cuffed', [ANIM.FOSSIL_SHOW]: 'fossilShow', [ANIM.EAT]: 'eat', [ANIM.DRINK]: 'drink', [ANIM.SIT]: 'sit', [ANIM.SIT_DOWN]: 'sitDown', [ANIM.SIT_EAT]: 'sitEat', [ANIM.SIT_DRINK]: 'sitDrink', [ANIM.WATER]: 'water', [ANIM.SLING]: 'slingshot', [ANIM.SLING_AIM]: 'slingAim', [ANIM.SLING_SHOT]: 'slingRelease',
@@ -153,6 +153,7 @@ const ACTS = {
   [ANIM.CHAIN_LIGHTNING]: 'bandChain', // 체인 라이트닝 (전격술사 2차 액티브)
   [ANIM.ICE_ARROW]: 'bookIceArrow', // 아이스 애로우 (빙결술사 2차 액티브)
   [ANIM.TALK]: 'talk', [ANIM.NOD]: 'nod', // 이야기하기 · 들으며 끄덕이기 (고양이 NPC 끼리)
+  [ANIM.WORK_HAMMER]: 'workHammer', [ANIM.WORK_SAW]: 'workSaw', [ANIM.WORK_PLANE]: 'workPlane', [ANIM.WORK_BELLOWS]: 'workBellows', [ANIM.WORK_GRIND]: 'workGrind', [ANIM.WORK_PESTLE]: 'workPestle', [ANIM.WORK_SHAKE]: 'workShake', [ANIM.WORK_ARRANGE]: 'workArrange', [ANIM.WORK_PIN]: 'workPin', [ANIM.WORK_READ]: 'workRead', [ANIM.WORK_INSPECT]: 'workInspect', [ANIM.WORK_DUST]: 'workDust', [ANIM.WORK_WEIGH]: 'workWeigh', [ANIM.WORK_WRITE]: 'workWrite', [ANIM.WORK_FEED]: 'workFeed', [ANIM.WORK_ROPE]: 'workRope', [ANIM.WORK_LOOKOUT]: 'workLookout', [ANIM.WORK_SNIP]: 'workSnip', [ANIM.WORK_COMB]: 'workComb', [ANIM.WORK_FOLD]: 'workFold', [ANIM.WORK_MEASURE]: 'workMeasure', [ANIM.SIT_COUNT]: 'sitCount', [ANIM.SIT_STAMP]: 'sitStamp', [ANIM.SIT_WRITE]: 'sitWrite', [ANIM.SIT_STRETCH]: 'sitStretch', [ANIM.SIT_YAWN]: 'sitYawn', [ANIM.SIT_DOZE]: 'sitDoze', // 건물에서 일하기 (고양이 NPC · villager/work-actions.js)
 };
 // 앞 동작을 이어받는 동작: 뛰어오른 도중의 공중 공격은 점프가 흐른 만큼 지난 자리에서 시작해 높이가 끊기지 않는다
 const CONTINUES = { [ANIM.SMASH_AIR]: ANIM.JUMP, [ANIM.SMASH_SLAM]: ANIM.FLIP, [ANIM.SLASH_AIR]: ANIM.JUMP, [ANIM.SLASH_SLAM]: ANIM.FLIP, [ANIM.TWIN_AIR]: ANIM.JUMP, [ANIM.TWIN_SLAM]: ANIM.FLIP, [ANIM.DAGGER_AIR]: ANIM.JUMP, [ANIM.DAGGER_SLAM]: ANIM.FLIP, [ANIM.DAGGER_AIR2]: ANIM.DAGGER_AIR,
@@ -163,7 +164,7 @@ const CONTINUES = { [ANIM.SMASH_AIR]: ANIM.JUMP, [ANIM.SMASH_SLAM]: ANIM.FLIP, [
 const RESUMES = { [ANIM.GREAT_SLASH3]: [ANIM.GREAT_SLASH3C, GREAT_SLASH3C.raise] };
 // 반복형은 정해 둔 시간, 쓰러지기는 누운 채 잠시 있다가 일어남
 // 입질 기다리기는 낚시가 끝날 때까지 (main.js 가 다시 이어 줌), 활 조준은 공격키를 뗄 때까지 (main.js 가 끝낸다)
-const LOOP_TIME = { talk: 60, nod: 60, sit: 600, sitEat: 600, sitDrink: 600, wave: 1.6, cheer: 1.6, faint: 3.5, fishWait: 60, bowAim: 60, kneelAim: 60, slingAim: 60, staffCharge: 60, bandZap: 60, bowStrike: 60, longCharge: 60, staffMeditate: 600, knightGuard: 600, cuffed: 600 }; // 기 모으기도 떼거나 다 모을 때까지 (main.js 가 끝낸다)
+const LOOP_TIME = { talk: 60, nod: 60, sitEat: 600, sitDrink: 600, workHammer: 60, workSaw: 60, workPlane: 60, workBellows: 60, workGrind: 60, workPestle: 60, workShake: 60, workArrange: 60, workPin: 60, workRead: 60, workInspect: 60, workDust: 60, workWeigh: 60, workWrite: 60, workFeed: 60, workRope: 60, workLookout: 60, workSnip: 60, workComb: 60, workFold: 60, workMeasure: 60, sitCount: 60, sitStamp: 60, sitWrite: 60, sit: 600, wave: 1.6, cheer: 1.6, faint: 3.5, fishWait: 60, bowAim: 60, kneelAim: 60, slingAim: 60, staffCharge: 60, bandZap: 60, bowStrike: 60, longCharge: 60, staffMeditate: 600, knightGuard: 600, cuffed: 600 }; // 기 모으기도 떼거나 다 모을 때까지 (main.js 가 끝낸다)
 // 뛰어오른 뒤 발이 땅에 닿는 시각(초): 액션의 높이 곡선이 0이 되는 때 (jump: 진행도 0.78, flip: 0.74)
 export const BOW_SLAM_LAND = 0.85; // 활 더블 점프 공격은 쏠 틈을 두려고 조금 더 떠 있다가 내려앉는다
 export const LAND = { jump: 0.78 * ACTIONS.jump.duration + 0.015, flip: 0.74 * ACTIONS.flip.duration };

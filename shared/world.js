@@ -108,6 +108,8 @@ export const ANIM = {
   CROSS_SHOT: 124, CROSS_SHOT2: 125, CROSS_RELOAD: 126, STREAM_SHOT: 127, // 석궁수: 어깨에 대고 한 발 (SHOT·SHOT2 번갈아: 이어 쏴도 새로 쏜 줄 알게) · 크랭크 장전 · 2차 액티브 '볼트 난사'
   SET_TRAP: 154, // 사냥꾼 2차 액티브 '덫 설치': 허리 키트에서 덫을 꺼내 쪼그려 앉아 발 앞에 놓는다
   CHARGE: 121, CHARGE_SHOT: 122, CHARGE_SHOT2: 123, // 궁사 2차 액티브 '차지샷': 누르고 있는 동안 장궁에 기를 모으고(단계가 오름), 떼면 1단계·2단계로 쏜다
+  // 건물에서 일하기 (고양이 NPC · client/src/villager/work-actions.js): 다른 동작 번호와 겹치지 않게 200부터 (사냥꾼 등 새 동작이 157부터 늘어도 안 겹치게)
+  WORK_HAMMER: 200, WORK_SAW: 201, WORK_PLANE: 202, WORK_BELLOWS: 203, WORK_GRIND: 204, WORK_PESTLE: 205, WORK_SHAKE: 206, WORK_ARRANGE: 207, WORK_PIN: 208, WORK_READ: 209, WORK_INSPECT: 210, WORK_DUST: 211, WORK_WEIGH: 212, WORK_WRITE: 213, WORK_FEED: 214, WORK_ROPE: 215, WORK_LOOKOUT: 216, WORK_SNIP: 217, WORK_COMB: 218, WORK_FOLD: 219, WORK_MEASURE: 220, SIT_COUNT: 221, SIT_STAMP: 222, SIT_WRITE: 223, SIT_STRETCH: 224, SIT_YAWN: 225, SIT_DOZE: 226,
   BOW_SHOT2: 78, // 활쏘기 대결 연사: BOW_SHOT 과 번갈아 (같은 동작이 이어지면 새로 쏜 줄 모르므로, 내 화면·친구 화면 모두 한 발마다 화살이 나가게)
 };
 export const ANIM_MAX = Math.max(...Object.values(ANIM));
@@ -158,11 +160,12 @@ export const XP = { grab: 2, bug: 8, fish: 5, monster: 8, fossil: 10, gift: 5, g
 //   대상 레벨 GATHER_LV: 마을 것 1 · 화석 5 · 들판 것 10 · 깊은 숲·안개 늪 것 30 (생활도 높은 레벨 사냥터에서 해야 많이 오른다)
 //   희귀도 배수 GATHER_RARITY_XP (흔함 1 · 보통 2 · 희귀 4 · 전설 8)
 //   내 레벨이 대상보다 5 넘게 높으면 한 레벨마다 10% 씩 덜 준다 (가장 적게 10%): Lv40 이 광장 나무를 캐서 레벨업하지 못하게
-// lifeXp(kind, lv): 그 레벨 대상의 흔한 것 하나 몫. XP 의 값이 Lv1 몫이고, 레벨업 경험치(xpNeed = 레벨 × 100)를 따라 k 배 커진다
+// lifeXp(kind, lv): 그 레벨 대상의 흔한 것 하나 몫. XP 의 값이 Lv1 몫이고, 기본 레벨업 경험치(xpBase = 레벨 × 100)를 따라 k 배 커진다
+//   (2026-12-20 Lv20~ 레벨업 경험치를 늘릴 때 생활은 xpBase 그대로: 몬스터 경험치처럼 그대로 둬야 사냥과의 빠르기 비율이 같다)
 //   곤충·물고기·화석은 k = 0.5 · 줍기는 자주 하니 k = 0.25 → 내 레벨에 맞는 곳에서 생활만 해도 사냥의 1/3~1/2 빠르기
 // 마을 공사·꾸미기에 재료를 내는 것(give)·선물 풍선(gift)은 늘 같은 값
 export const LIFE_XP_K = { grab: 0.25, bug: 0.5, fish: 0.5, fossil: 0.5 };
-export const lifeXp = (kind, lv) => Math.round(XP[kind] * Math.max(1, (xpNeed(lv) / 100) * (LIFE_XP_K[kind] ?? 0)));
+export const lifeXp = (kind, lv) => Math.round(XP[kind] * Math.max(1, (xpBase(lv) / 100) * (LIFE_XP_K[kind] ?? 0)));
 export const GATHER_LV = { village: 1, fossil: 5, field: 10, deep: 30 };
 export const GATHER_RARITY_XP = { common: 1, uncommon: 2, rare: 4, legend: 8 };
 // 채집 대상 레벨 (곤충·물고기·화석·목재·돌 데이터의 forest·swamp·where·field 로. 그 밖의 것은 마을 것)
@@ -212,11 +215,12 @@ export const MAIN_QUEST = [
   { lv: 15, xp: [400, 500] }, // 6장 단단한 몸: 곰 방어구 하나 · 어려움 던전 (2026-12-15 돌 무기가 Lv20 으로 → 8장)
   { lv: 18, xp: [600, 400] }, // 7장 탐험 준비: 곰발톱 배낭 · 곰 방어구 세트
   { lv: 20, xp: [200, 400, 600] }, // 8장 들판의 왕: 돌 무기 · 필드보스 · 매우 어려움(깊은 숲 열기)
-  { lv: 22, xp: [500, 200, 500, 200] }, // 9장 숲과 늪: 깊은 숲 · 숲 버섯 따기 · 안개 늪 · 늪 풀 따기
-  { lv: 25, xp: [1200, 1200, 800] }, // 10장 숲속 던전: 엄마곰의 굴 쉬움 · 왕악어의 연꽃 늪 보통 · 숲 방어구 세트
-  { lv: 30, need: 'j2', xp: [1000, 1000] }, // 11장 두 번째 길: 숲 필드보스(Lv30) · 엄마곰의 굴 보통
-  { lv: 35, xp: [2000, 2000, 1500] }, // 12장 더 깊이: 엄마곰의 굴 어려움 · 왕악어의 연꽃 늪 매우 어려움 · 늪 방어구 세트
-  { lv: 40, xp: [2000, 2000, 2000] }, // 13장 전설의 모험가: 숲 우두머리 · 늪 필드보스 · 엄마곰의 굴 매우 어려움
+  // 9~13장 (2026-12-20 1.5배): Lv20~ 레벨업 경험치를 2배로 늘리며 장 몫이 반으로 줄어, 숲·늪을 함께 다니는 이 장들을 1.5배로 (다음 장까지의 9~23%)
+  { lv: 22, xp: [750, 300, 750, 300] }, // 9장 숲과 늪: 깊은 숲 · 숲 버섯 따기 · 안개 늪 · 늪 풀 따기
+  { lv: 25, xp: [1800, 1800, 1200] }, // 10장 숲속 던전: 엄마곰의 굴 쉬움 · 왕악어의 연꽃 늪 보통 · 숲 방어구 세트
+  { lv: 30, need: 'j2', xp: [1500, 1500] }, // 11장 두 번째 길: 숲 필드보스(Lv30) · 엄마곰의 굴 보통
+  { lv: 35, xp: [3000, 3000, 2250] }, // 12장 더 깊이: 엄마곰의 굴 어려움 · 왕악어의 연꽃 늪 매우 어려움 · 늪 방어구 세트
+  { lv: 40, xp: [3000, 3000, 3000] }, // 13장 전설의 모험가: 숲 우두머리 · 늪 필드보스 · 엄마곰의 굴 매우 어려움
 ];
 // 모든 장의 단계를 한 줄로: { ch: 장 번호(0~), xp, lv, need }
 // 메인 퀘스트 판(버전): 단계를 끼워 넣으면 올리고, 예전 판의 저장 mq 를 새 차례로 옮긴다 (server/index.js loadInto)
@@ -243,7 +247,18 @@ export const mainOpen = (s, lv, job, j2) => !!s && lv >= s.lv && (s.need !== 'jo
 export const mainXp = (from, to) => MAIN_STEPS.slice(from, to).reduce((a, s) => a + s.xp, 0);
 // 그 장의 첫 단계 번호 (한 줄로 센 차례)
 export const mainFirst = (ch) => MAIN_QUEST.slice(0, ch).reduce((a, c) => a + c.xp.length, 0);
-export const xpNeed = (lv) => lv * 100; // lv → lv+1 에 필요한 경험치 (2026-12-05 200 → 100: 학생들이 두 수업에 Lv2~4 에 머물러 전직(Lv10)이 너무 멀었다)
+// 레벨업 경험치: 기본은 레벨 × 100 (xpBase, 2026-12-05 200 → 100: 학생들이 두 수업에 Lv2~4 에 머물러 전직(Lv10)이 너무 멀었다)
+// 깊은 숲·안개 늪 구간 (2026-12-20): Lv20 부터 조금씩 늘어 Lv24 부터는 2배 (XP_DEEP)
+//   숲과 늪은 같은 레벨 구역이 셋씩 나란히 있는데 (어귀 Lv20~26 · 골짜기/웅덩이 26~33 · 숲속/수렁 33~40), 예전에는 한 레벨이 같은 레벨 몬스터 7~15마리라
+//   숲 한 구역만 돌아도 다음 구역 레벨이 되어 늪(또는 숲)을 건너뛰었다. 이제 레벨당 14~29마리 · Lv20→40 사냥 약 206 → 380마리:
+//   한 구역 레벨대 안에 숲과 늪 같은 단계 구역을 한 번씩 다 돌 만큼. 몬스터·던전·생활 경험치는 그대로 (일일 퀘스트는 레벨업 경험치의 몫이라 함께 커짐)
+export const xpBase = (lv) => lv * 100;
+export const XP_DEEP = { from: 20, to: 24, mul: 2 };
+const xpMul = (lv) => 1 + (XP_DEEP.mul - 1) * Math.min(1, Math.max(0, (lv - XP_DEEP.from) / (XP_DEEP.to - XP_DEEP.from)));
+export const xpNeed = (lv) => Math.round((xpBase(lv) * xpMul(lv)) / 10) * 10; // lv → lv+1 에 필요한 경험치
+// lv 가 되는 첫 경험치 (지금까지 모은 경험치 꼴)
+export const xpAt = (lv) => { let t = 0; for (let l = 1; l < lv; l++) t += xpNeed(l); return t; };
+// 이미 Lv20 을 넘은 학생은 모은 경험치 그대로 새 곡선으로 레벨을 다시 센다 (2026-12-20: 레벨이 내려감. 직업·2차 직업·스킬·메인 퀘스트 진행은 그대로)
 // 모은 경험치 → { lv, xp: 이번 레벨에서 모은 만큼, need: 다음 레벨까지 필요한 만큼 }
 export function levelOf(total) {
   let lv = 1;
@@ -1213,6 +1228,7 @@ export const ROADS = [
   [-14.5, -11.5, 33.5, 97.5], // 주택 마을 동쪽 끝 골목 (3번 길 남쪽)
   [-50, -48, -6, 1.5], // 1번 길 → 서쪽 다리 터
   [49, 51, -5.5, 1.5], // 동쪽 큰길 → 동쪽 다리 터
+  [-16.7, -11, 10, 13], // 마을회관 앞길: 광장 → 마을회관 문 (2026-12-20 줄 맞춤으로 마을회관을 미용실·옷가게 줄까지 물림)
 ]; // (옛 마을회관 앞 짧은 길은 마을회관을 옮기며 없앰)
 // (some + 배열 풀어 쓰기는 느리다: 마을 땅을 만들 때 꼭짓점 36만 개마다 불려 0.24초가 들었다)
 export function onRoad(x, z, margin = 0, roads = ROADS) {
@@ -1268,13 +1284,14 @@ export const PLOTS = [
   { id: 'workshop', name: '가구 공방 터', x: -7.5, z: 23.8, w: 8, d: 6, door: 'e', gen: [8, 6, -16, 9] }, // 광장 남서쪽 남쪽 큰길 첫 자리 (집 짓기에 꼭 가는 곳) · 큰 문으로 들어간다 (shared/house.js WORKSHOP_ROOM)
   { id: 'smithy', name: '작업장 터', x: 17.3, z: -2.5, w: 8, d: 6, door: 's', signDx: -2, signOut: 0.8, gen: [8, 6, 16, -2.5] }, // 문으로 들어간다 (shared/house.js SMITHY_ROOM) · 표지판은 문 왼쪽 모루 앞 (오른쪽엔 작업대)
   { id: 'seed', name: '꽃집 터', x: 7.5, z: 23.8, w: 8, d: 6, door: 'w', gen: [8, 6, 7.5, 19] }, // 남쪽 큰길 가게 거리 (가구 공방 맞은편)
-  { id: 'townhall', name: '마을회관 터', x: -19.5, z: 11.2, w: 9, d: 12, door: 'e', signDx: -2.2, gen: [12, 9, -9, 23.5] }, // 광장 서쪽에서 광장을 마주 본다 (주택 마을 들목) // 앞(문 쪽)이 넓고 얕다: 안(HALL_ROOM 11×8)과 같은 꼴 · gen: 숲 만들기에서 쓰는 예전 크기 (나무·바위 자리가 예전과 같게, 새 터에 든 것은 밀어낸다) · 문으로 들어간다 (shared/house.js HALL_ROOM) · 표지판은 문 남쪽 (북쪽엔 꾸미기 작업대)
+  { id: 'townhall', name: '마을회관 터', x: -21.5, z: 11.5, w: 9, d: 12, door: 'e', signDx: -2.2, gen: [12, 9, -9, 23.5] }, // 광장 서쪽에서 광장을 마주 본다 (주택 마을 들목) · 줄 맞춤: 북쪽 벽은 큰길에서 1m (강변 줄과 같게) · 서쪽 벽은 미용실·옷가게 앞면과 한 줄 (골목에서 2.5m) · 문 앞은 마을회관 앞길로 광장과 잇는다 // 앞(문 쪽)이 넓고 얕다: 안(HALL_ROOM 11×8)과 같은 꼴 · gen: 숲 만들기에서 쓰는 예전 크기 (나무·바위 자리가 예전과 같게, 새 터에 든 것은 밀어낸다) · 문으로 들어간다 (shared/house.js HALL_ROOM) · 표지판은 문 남쪽 (북쪽엔 꾸미기 작업대)
   // 과수원·사육장 (2026-12-20 옮김): 울타리 터 + 서쪽 옆 관리 건물(hut, 안으로 들어가 키운다 · shared/house.js RANCH_ROOM·ORCHARD_ROOM)
   // 울타리는 막히고 앞(길 쪽) 문(gate: 터 가운데에서 문 가운데까지 x, 너비 GATE_W)으로만 드나든다 · signDx: 표지판은 관리 건물 문 옆에 (문 앞에 두면 나올 때 걸린다) (Lv1 이 되면 치운다)
+  // 줄 맞춤 (2026-12-20): 동쪽 큰길 남쪽 줄(약국·사육장 관리소·사육장·과수원 관리소·과수원)은 앞면을 모두 z 7.5 (큰길에서 3m)에. 과수원은 심은 나무가 땅 좌표라 그대로 두고 나머지를 맞췄다
   // 과수원은 2026-12-20 넓힘 (18×14 → 36×14m: 북쪽 길 가장자리·서쪽 관리 건물 쪽은 그대로, 동쪽으로)
   // gen: 숲 만들기에서 쓰는 예전 자리 [w, d, x, z] (나무·바위 자리가 예전과 같게, 새 터·관리 건물에 든 것은 밀어낸다)
-  { id: 'orchard', name: '공동 과수원 터', x: 70, z: 14.5, w: 36, d: 14, door: 'n', gate: -15, signDx: -18.55, hut: { x: 49.45, z: 9.5, w: 6, d: 5 }, gen: [16, 12, 42, 14] },
-  { id: 'ranch', name: '사육장 터', x: 35, z: 13.5, w: 12, d: 10, door: 'n', gate: -4, signDx: -6.55, hut: { x: 26.45, z: 10.55, w: 6, d: 5 }, gen: [10, 8, 26, 12.5] }, // 나무 그물로 잡은 몬스터를 풀어 기른다 (shared/ages.js RANCH)
+  { id: 'orchard', name: '공동 과수원 터', x: 70, z: 14.5, w: 36, d: 14, door: 'n', gate: -15, signDx: -18.55, hut: { x: 49.45, z: 10, w: 6, d: 5 }, gen: [16, 12, 42, 14] },
+  { id: 'ranch', name: '사육장 터', x: 35, z: 12.5, w: 12, d: 10, door: 'n', gate: -4, signDx: -6.55, hut: { x: 26.45, z: 10, w: 6, d: 5 }, gen: [10, 8, 26, 12.5] }, // 나무 그물로 잡은 몬스터를 풀어 기른다 (shared/ages.js RANCH)
   { id: 'museum', name: '박물관 터', x: -8.5, z: -33, w: 10, d: 7, door: 'e', gen: [10, 7, -10, -27] }, // 별 광장 앞 문화 지구 (북쪽 큰길을 본다)
   { id: 'bridgeW', name: '서쪽 다리 터', x: -49, z: -7.5, w: 3, d: 2, door: 's', signDx: 2.4 }, // 표지판은 다리로 가는 길 옆에
   { id: 'bridgeE', name: '동쪽 다리 터', x: 50, z: -6.5, w: 3, d: 2, door: 's', signDx: 2.4 },
@@ -1285,7 +1302,10 @@ export const PLOTS = [
   { id: 'salon', name: '미용실 터', x: -22, z: 23.8, w: 8, d: 6, door: 'w', signDx: 2.2, late: true }, // 꾸미기 거리 (2026-12-20): 옷가게와 나란히 주택 마을 동쪽 골목을 본다 (집에서 바로) // 북쪽 다리 건너 왼쪽: 큰길을 사이에 두고 옷가게와 마주 본다 · 표지판은 문 옆에
   { id: 'clothes', name: '옷가게 터', x: -22, z: 30.2, w: 8, d: 6, door: 'w', signDx: 2.2, late: true }, // 꾸미기 거리: 미용실과 나란히 // 북쪽 다리 건너 바로 오른쪽 (북쪽 큰길 옆): 길을 따라 올라가며 쇼윈도가 보인다
   { id: 'forge', name: '제련소 터', x: 28, z: -2.5, w: 7, d: 6, door: 's', late: true }, // 작업장 바로 동쪽: 무기·방어구 고치기·강화 (shared/forge.js)
-  { id: 'pharmacy', name: '약국 터', x: 17.3, z: 9, w: 7, d: 6, door: 'n', late: true }, // 동쪽 큰길 남쪽, 작업장 맞은편 (가구 공방과 광장을 사이에 두고 마주 본다) · 회복 물약을 만든다 (shared/shop.js POTIONS)
+  { id: 'pharmacy', name: '약국 터', x: 17.3, z: 10.5, w: 7, d: 6, door: 'n', late: true }, // 동쪽 큰길 남쪽, 작업장 맞은편 (가구 공방과 광장을 사이에 두고 마주 본다) · 회복 물약을 만든다 (shared/shop.js POTIONS)
+  // 미술관 (2026-12-20): 북쪽 큰길 건너 박물관 맞은편 (도시계획 Lv4 도서관 터였던 자리, 도서관 터는 별 광장 서쪽으로) · 학생 그림을 건다 (shared/gallery.js)
+  // clear: 터 안에 든 나무·바위는 밀어내지 않고 걷어 낸다 (예전 빈 터 자리라 밀면 둘레에 줄지어 박힌다)
+  { id: 'gallery', name: '미술관 터', x: 8.5, z: -33, w: 10, d: 7, door: 'w', late: true, clear: true },
   // 카페: 남쪽 큰길 가게 거리 꽃집 바로 남쪽 (도시계획 카페 터). deck: 문 쪽(길 쪽) 이만큼(m)은 건물이 아니라 나무 데크 테라스 (CAFE_TERRACE · 건물은 plotBody)
   // planLot: 도시계획 빈 터(shared/town-plan.js PLAN_PLOTS 의 cafe) 위라 숲 만들기에서 그 자리 나무·바위가 이미 걷혀 있다 → 밀어내지 않는다 (밀어내면 나무 번호가 바뀐다)
   { id: 'cafe', name: '카페 터', x: 8.7, z: 30.2, w: 10.4, d: 6, door: 'w', deck: 4.4, signDx: 2.2, late: true, planLot: 'cafe' },
@@ -1491,7 +1511,7 @@ export function generateWorld(seed = 20261118) {
   }
   // 나중에 더한 건물 터(late) 안에 들어간 나무·바위·지형지물은 터 밖 가장 가까운 쪽으로 밀어낸다 (번호·나머지 자리는 그대로)
   // 문 쪽(길 쪽)으로는 밀지 않는다: 문 앞을 막으면 들어갈 수 없다
-  for (const p of PLOTS.filter((q) => (q.late || q.gen) && !q.hut && !q.planLot)) { // 과수원·사육장(관리 건물이 붙은 터)은 밀지 않고 아래에서 걷어 낸다
+  for (const p of PLOTS.filter((q) => (q.late || q.gen) && !q.hut && !q.clear && !q.planLot)) { // 과수원·사육장(관리 건물이 붙은 터)·clear 터는 밀지 않고 (planLot 카페 터는 이미 비어 있어 그대로) 아래에서 걷어 낸다
     for (const o of [...trees, ...rocks, ...props]) {
       const m = (o.r ?? 0) + 0.3;
       const dx = o.x - p.x, dz = o.z - p.z;
@@ -1507,7 +1527,7 @@ export function generateWorld(seed = 20261118) {
   // 넓힌 주택 마을(길 포함)과 옮긴 몬스터 자리에 든 것은 걷어 낸다 (남은 것의 자리는 그대로, 번호만 당겨진다)
   const moved = VILLAGE_MONSTERS.filter((m) => MOB_WAS.some(([x, z]) => x === m.x && z === m.z));
   // 관리 건물이 붙은 울타리 터(과수원·사육장)와 그 관리 건물 자리: 안이나 울타리 위에 든 것은 걷어 낸다 (밀어내면 울타리에 줄지어 박히거나 관리 건물에서 밀려 터 안으로 들어간다)
-  const penAt = (x, z, m) => PLOTS.some((q) => q.hut && [q, q.hut].some((r) => Math.abs(x - r.x) < r.w / 2 + m && Math.abs(z - r.z) < r.d / 2 + m));
+  const penAt = (x, z, m) => PLOTS.some((q) => (q.hut || q.clear) && [q, q.hut ?? q].some((r) => Math.abs(x - r.x) < r.w / 2 + m && Math.abs(z - r.z) < r.d / 2 + m));
   const keep = (o, pad = 0.6) => !penAt(o.x, o.z, pad + (o.r ?? 0)) && !inHousing(o.x, o.z, 1 + pad) && !onRoad(o.x, o.z, 0.8 + pad) && !inPlaza(o.x, o.z, 2 + pad) && !planRoadLv(o.x, o.z, 0.8 + pad + (o.r ?? 0)) && !townLotAt(o.x, o.z, 1 + pad + (o.r ?? 0)) && lakeDist(o.x, o.z) > 1.2 + pad + (o.r ?? 0) && !moved.some((m) => Math.hypot(o.x - m.x, o.z - m.z) < m.r + 1.6 + pad + (o.r ?? 0));
   trees = trees.filter((o) => keep(o));
   rocks = rocks.filter((o) => keep(o));

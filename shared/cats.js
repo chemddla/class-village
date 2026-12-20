@@ -42,9 +42,9 @@ export const CAT_POSTS = {
   pharmacy: { open: 'pharm', spots: [[47.0, -312.3, 45.6, -310.8]] }, // 약국 안 계산대(약제대) 오른쪽 끝 (shared/house.js PHARM_COUNTER) · 말을 걸면 물약 만들기
   cafe: { open: 'cafe', spots: [[-42.85, -312.55, -44, -310.9]] }, // 카페 안 주문 계산대 오른쪽 끝 (shared/house.js CAFE_COUNTER) · 말을 걸면 주문 창
   forge: { open: 'forge', spots: [[78.85, -312.55, 77.6, -311.3], [75.15, -312.55, 76.4, -311.3]] }, // 제련소 안 제련대 양끝 (shared/house.js FORGE_COUNTER)
-  // 마을회관: 안 민원 창구 1·2 뒤 (shared/house.js HALL_DESKS · 창구 끝을 돌아 들어간다). 꾸미기 창은 창구 앞(shared/world.js DECOR_BENCH)에서
+  // 마을회관: 안 민원 창구 1·2 뒤 (shared/house.js HALL_DESKS · 창구 끝을 돌아 들어간다). 창은 창구 하나로 합쳐 긴 창구 어디 앞에서든 (shared/house.js hallDeskNear)
   // 창구 뒤 둥근 의자(HALL_DESKS · 자리 윗면 0.5m)에 앉는다
-  // 담당 차례(CATS 순서)대로 자리: 첫째 노르 → 창구 2 (마을 꾸미기) · 둘째 먼치킨 → 창구 1 (집 상담: 텐트 키트 · 넓히기 · 이사 · shared/house.js HOME_DESK)
+  // 담당 차례(CATS 순서)대로 자리: 첫째 노르 → 창구 2 (마을 꾸미기 탭으로 엶) · 둘째 먼치킨 → 창구 1 (집 창구 탭으로 엶: 집 상담: 텐트 키트 · 넓히기 · 이사 · shared/house.js HOME_DESK)
   townhall: { open: 'town', spots: [[-30, -313.0, -30, -311, { via: [[-34.6, -311.75], [-34.4, -312.9]], seat: 0.5 }], [-32.3, -313.0, -32.3, -311, { via: [[-34.6, -311.75], [-34.4, -312.9]], seat: 0.5, open: 'hall' }]] },
   seed: { open: 'flower', spots: [[15.6, -312.4, 14.6, -310.6]] }, // 꽃집 안 계산대 오른쪽 끝 (shared/house.js FLOWER_COUNTER) · 말을 걸면 꽃씨 사기
   board: { spots: [[-2.5, 15.7, -4.5, 14.5]] }, // 마을 게시판 옆

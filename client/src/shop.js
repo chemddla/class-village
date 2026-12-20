@@ -2,6 +2,7 @@
 // 처음 들어온 학생에게 마을 생활을 하나씩 안내하는 튜토리얼과, 그다음 레벨에 따라 장이 열리는 메인 퀘스트
 // 값·상품·만드는 법은 shared/shop.js, 실제 사고팔기·만들기는 서버(server/shop.js)가 정한다
 import { ei } from './emoji-icons.js';
+import { askBox } from './ask.js';
 import * as THREE from 'three';
 import { toon, addOutline } from './materials.js';
 import { brHtml } from './lines.js';
@@ -17,6 +18,7 @@ import { LOANS, STAGE_NAMES, HOUSE_NEED_LV, houseItem } from '../../shared/house
 import { ENH_MAX, ENH_DROP, enhCap, enhKind, enhCost, enhName, enhStep, enhOdds, cannotEnhance } from '../../shared/forge.js';
 import { WINGS, WING_KEYS, donatedCount, museumTotal, museumStage, toNextStage, MUSEUM_STAGES } from '../../shared/museum.js';
 import { ICO } from './icons.js';
+import { toolSvg } from './item-icons.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const fmtC = (n) => `${Number(n || 0).toLocaleString('ko-KR')} ${MONEY}`;
@@ -68,7 +70,7 @@ function goodsRows(bag, money) {
 // ── 꽃집 창 (꽃집 안 계산대 · 랙돌에게 X): 꽃씨 사기 · 팔기 (가방의 꽃씨를 산 값의 반에). 꽃집 Lv1 부터 ──
 export function renderFlowerPanel(el, { tab = 'buy', bag, money, lv = 0, send, setTab }) {
   let h = `<h3>꽃집 Lv${lv} <small>가진 돈 <b class="shop-money">${fmtC(money)}</b></small></h3>`;
-  h += `<div class="shop-tabs"><button type="button" data-tab="buy" class="${tab === 'buy' ? 'on' : ''}">사기</button><button type="button" data-tab="sell" class="${tab === 'sell' ? 'on' : ''}">팔기</button></div>`;
+  h += `<div class="shop-tabs sub-tabs"><button type="button" data-tab="buy" class="${tab === 'buy' ? 'on' : ''}">사기</button><button type="button" data-tab="sell" class="${tab === 'sell' ? 'on' : ''}">팔기</button></div>`;
   if (lv < 1) h += '<p class="inv-help">꽃집이 Lv1이 되면 꽃씨를 사고팔 수 있어요.</p>';
   else if (tab === 'buy') h += goodsRows(bag, money) + '<p class="inv-help">빨강·노랑·하양 꽃씨를 팔아요.<br>다른 색은 꽃을 대각선으로 심어 교배해서 얻어요.</p>';
   else {
@@ -87,13 +89,14 @@ export function renderFlowerPanel(el, { tab = 'buy', bag, money, lv = 0, send, s
   for (const b of el.querySelectorAll('button[data-sell]')) b.onclick = () => send('sell', [b.dataset.sell, Number(b.dataset.n)]);
 }
 // ── 박물관 기증 창 (나비 · 로비 안내 데스크): 전시관마다 가방에 있는, 아직 기증 안 된 생물 → museumGive (shared/museum.js) ──
-export function renderMuseumPanel(el, { bag, museum, lv = 0, send }) {
+// tab: 보일 전시관 (WING_KEYS · null 이면 모두)
+export function renderMuseumPanel(el, { tab = null, bag, museum, lv = 0, send }) {
   const all = WING_KEYS.reduce((a, k) => a + donatedCount(museum, k), 0);
   let h = `<h3>박물관 Lv${lv} <small>기증 <b>${all} / ${museumTotal}</b></small></h3>`;
   const stg = museumStage(museum), next = toNextStage(museum);
   h += `<p class="inv-help">${ei('🏛')} <b>${MUSEUM_STAGES[stg].name}</b> · ${next ? `${next}개 더 기증하면 박물관이 커져요` : '모든 생물이 모였어요!'}</p>`;
   if (lv < 1) h += '<p class="inv-help">박물관이 Lv1이 되면 기증할 수 있어요.</p>';
-  for (const k of WING_KEYS) {
+  for (const k of WING_KEYS.filter((w) => tab == null || w === tab)) {
     const W = WINGS[k];
     h += `<p class="inv-help"><b>${W.icon} ${W.name}</b> <small>${donatedCount(museum, k)} / ${W.list.length}</small></p>`;
     if (lv < W.lv) { h += `<p class="note">박물관이 Lv${W.lv}이 되면 열려요</p>`; continue; }
@@ -108,7 +111,7 @@ export function renderMuseumPanel(el, { bag, museum, lv = 0, send }) {
 // ── 상점 창: 팔기(가방에서 모은 것) · 사기(꽃씨) ──
 export function renderShopPanel(el, { tab, bag, money, own, up = [], en = {}, shopLv = 1, send, setTab }) {
   let h = `<h3>상점 Lv${shopLv} <small>가진 돈 <b class="shop-money">${fmtC(money)}</b></small></h3>`;
-  h += `<div class="shop-tabs"><button type="button" data-tab="sell" class="${tab === 'sell' ? 'on' : ''}">팔기</button><button type="button" data-tab="buy" class="${tab === 'buy' ? 'on' : ''}">사기</button></div>`;
+  h += `<div class="shop-tabs sub-tabs"><button type="button" data-tab="sell" class="${tab === 'sell' ? 'on' : ''}">팔기</button><button type="button" data-tab="buy" class="${tab === 'buy' ? 'on' : ''}">사기</button></div>`;
   if (tab === 'sell') {
     const all = [...bag].filter(([id, n]) => n > 0 && sellPrice(id) > 0).sort((a, b) => sellPrice(b[0]) - sellPrice(a[0]));
     const items = all.filter(([id]) => !cannotSell(id, shopLv));
@@ -143,7 +146,7 @@ export function renderShopPanel(el, { tab, bag, money, own, up = [], en = {}, sh
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-tab]')) b.onclick = () => setTab(b.dataset.tab);
   for (const b of el.querySelectorAll('button[data-sell]')) b.onclick = () => send('sell', [b.dataset.sell, Number(b.dataset.n)]);
-  for (const b of el.querySelectorAll('button[data-selltool]')) b.onclick = () => { if (confirm(`${b.dataset.nm}을(를) ${fmtC(Number(b.dataset.pr))}에 팔까요?`)) send('sellTool', b.dataset.selltool); };
+  for (const b of el.querySelectorAll('button[data-selltool]')) b.onclick = () => askBox(`${b.dataset.nm}을(를) ${fmtC(Number(b.dataset.pr))}에 팔까요?`, { title: '도구 팔기', yes: '팔기', no: '그만두기' }).then((ok) => ok && send('sellTool', b.dataset.selltool));
   for (const b of el.querySelectorAll('button[data-buy]')) b.onclick = () => send('buy', [b.dataset.buy, Number(b.dataset.n)]);
   const allBtn = el.querySelector('button[data-sellall]');
   if (allBtn) allBtn.onclick = () => {
@@ -157,7 +160,13 @@ export function renderShopPanel(el, { tab, bag, money, own, up = [], en = {}, sh
 const costChips = (cost, price, bag) => `<div class="chips">${Object.entries(cost).map(([m, k]) => `<span class="${countMat(bag, m) < k ? 'lack' : ''}">${esc(MATS[m].name)} ${k}</span>`).join('')}${price ? `<span class="c">${fmtC(price)}</span>` : ''}</div>`;
 
 // ── 작업대 창: 목재·돌로 몽둥이·생활 도구, 전직하면 제 직업 무기 ──
-export function renderMakePanel(el, { bag, own, lv, job, pick = '', j2 = '', jq = '', js = 0, smith = 0, shop = 0, money = 0, arrows = 0, bolts = 0, bl = 0, up = [], armors = [], worn = [], send }) {
+// tab: 보일 종류 번호 (MAKE_KINDS · null 이면 모두) · 돌려주는 값: 지금 보일 것이 있는 종류 번호들 (main.js 창 위 탭 줄)
+export const MAKE_KINDS = ['무기', '화살·볼트', '생활 도구', '방어구', '가방'];
+// 생활 도구 탭 안의 세부 탭: 도구 종류별로 (나무 것과 돌로 바꾼 것은 같은 탭) · 차례: 캐는 도구 → 잡는 도구 → 그 밖
+const LIFE_KIND = { axe: '도끼', pickaxe: '곡괭이', shovel: '삽', rod: '낚싯대', net: '잠자리채', woodnet: '그물', slingshot: '새총', can: '물뿌리개' };
+const LIFE_ORDER = Object.keys(LIFE_KIND);
+const lifeKey = (x) => x.tool ?? x.up ?? x.stock;
+export function renderMakePanel(el, { tab = null, sub = null, setSub = null, bag, own, lv, job, pick = '', j2 = '', jq = '', js = 0, smith = 0, shop = 0, money = 0, arrows = 0, bolts = 0, bl = 0, up = [], armors = [], worn = [], send }) {
   let h = `<h3>${smith ? `작업장 Lv${smith}` : '작업대'}</h3>`;
   if (smith < 5) h += '<p class="inv-help">작업장 레벨이 오르면 만들 수 있는 것이 늘어나요.<br>작업장 표지판 앞에서 <b>X</b>를 눌러 친구들과 함께 레벨을 올려요.</p>';
   // 가방의 재료: 가진 것만 꼬리표로 보인다 (없는 재료는 제작법 쪽에서 빨갛게 보임)
@@ -180,11 +189,23 @@ export function renderMakePanel(el, { bag, own, lv, job, pick = '', j2 = '', jq 
   // 종류별로 묶어 보인다: 무기 → 화살·볼트 → 생활 도구 → 방어구 → 가방
   // 묶음 안에서는 제작법 목록 순서, 돌·곰발톱으로 바꾸는 것(up)은 바꾸기 전 도구 바로 뒤에 (나무 도끼 → 돌 도끼)
   const kindOf = (x) => (x.armor ? 3 : x.bag ? 4 : x.item ? 1 : (x.id === 'club' || x.job || x.forJob || x.j2 || x.up === 'zap') ? 0 : 2);
-  const KIND_NAME = ['무기', '화살·볼트', '생활 도구', '방어구', '가방'];
+  const KIND_NAME = MAKE_KINDS;
   const rankOf = (x) => { const i = x.up ? RECIPES.findIndex((b) => b.tool === x.up) : -1; return i >= 0 ? i + 0.5 : RECIPES.indexOf(x); };
   let kindNow = -1;
-  for (const r of [...RECIPES].sort((x, y) => kindOf(x) - kindOf(y) || rankOf(x) - rankOf(y)).filter(shown)) {
-    if (kindOf(r) !== kindNow) { kindNow = kindOf(r); h += `<p class="inv-label">${KIND_NAME[kindNow]}</p>`; }
+  const all = [...RECIPES].sort((x, y) => kindOf(x) - kindOf(y) || rankOf(x) - rankOf(y)).filter(shown);
+  const kinds = [...new Set(all.map(kindOf))];
+  if (tab != null && !all.some((r) => kindOf(r) === tab)) h += '<p class="inv-help">아직 만들 수 있는 것이 없어요.</p>';
+  // 생활 도구 탭: 보일 것이 있는 도구 종류만 세부 탭으로 (고른 종류가 없으면 첫 종류)
+  let lifeNow = null;
+  if (tab === 2 && setSub) {
+    const keys = [...new Set(all.filter((x) => kindOf(x) === 2).map(lifeKey))].sort((p, q) => LIFE_ORDER.indexOf(p) - LIFE_ORDER.indexOf(q));
+    if (keys.length) {
+      lifeNow = keys.includes(sub) ? sub : keys[0];
+      h += `<div class="shop-tabs tool-tabs">${keys.map((k) => `<button type="button" data-life="${k}" class="${k === lifeNow ? 'on' : ''}">${k === 'woodnet' ? ei('🕸') : toolSvg(k) ?? ''}${LIFE_KIND[k] ?? k}</button>`).join('')}</div>`;
+    }
+  }
+  for (const r of all.filter((x) => (tab == null || kindOf(x) === tab) && (lifeNow == null || lifeKey(x) === lifeNow))) {
+    if (kindOf(r) !== kindNow) { kindNow = kindOf(r); if (lifeNow == null) h += `<p class="inv-label">${KIND_NAME[kindNow]}</p>`; }
     const owned = own.includes(r.tool) || (r.bag && bl >= r.bag) || (r.up && up.includes(r.up)) || (r.armor && armors.includes(r.armor));
     const better = r.tool && up.includes(r.tool); // 나무 도구인데 이미 돌로 바꿨다
     const price = makePrice(r, shop);
@@ -200,6 +221,8 @@ export function renderMakePanel(el, { bag, own, lv, job, pick = '', j2 = '', jq 
   }
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-make]')) b.onclick = () => send('make', b.dataset.make);
+  for (const b of el.querySelectorAll('button[data-life]')) b.onclick = () => setSub(b.dataset.life);
+  return kinds;
 }
 
 // ── 제련대 창 (제련소 앞): 닳은 무기·도구 고치기 · 무기·방어구 강화 (shared/forge.js) ──
@@ -209,7 +232,7 @@ export function renderForgePanel(el, { tab = 'enh', bag, own, up = [], armors = 
   const fix = worn.map(([t, left, max]) => [t, left, max, repairRecipe(t, up, left)]).filter(([, , , r]) => r);
   let h = `<h3>제련소 Lv${forge} <small>고치고 강화해요 · 강화 +${cap}까지</small></h3>`;
   const ores = ['ironore', 'goldore'].map((m) => `<span>${esc(MATS[m].name)} ${countMat(bag, m)}</span>`).join('');
-  h += `<div class="shop-tabs"><button type="button" data-tab="enh" class="${tab === 'enh' ? 'on' : ''}">강화</button><button type="button" data-tab="fix" class="${tab === 'fix' ? 'on' : ''}">수리${fix.length ? ` ${fix.length}` : ''}</button></div>`;
+  h += `<div class="shop-tabs sub-tabs"><button type="button" data-tab="enh" class="${tab === 'enh' ? 'on' : ''}">강화</button><button type="button" data-tab="fix" class="${tab === 'fix' ? 'on' : ''}">수리${fix.length ? ` ${fix.length}` : ''}</button></div>`;
   h += `<p class="inv-label">가방에 든 광석</p><div class="chips have">${ores}${shop ? `<span class="c">${fmtC(money)}</span>` : ''}</div>`;
   // 닳은 도구 고치기: 많이 닳을수록 재료·값이 많이 든다 (다 닳으면 만든 것의 반)
   if (tab === 'fix') {
@@ -336,7 +359,7 @@ export const TUT = [
     done: (c) => c.money > 0 || c.shopLv < 1 }, // 상점이 아직 Lv1 이 아니면 넘어가고, 지은 뒤에 팔면 된다
   { icon: '📦', title: '마을 창고 쓰기', go: (c) => (c.storeLv >= 1 ? 'store' : 'townBench'),
     text: '<b>광장 북서쪽</b>의 <b>마을 창고</b> 앞에서 <b>X</b>를 눌러 물건을 넣고 꺼내요.<br>반 모두가 함께 써요!<br>'
-      + '창고가 없으면 <b>마을회관 안 꾸미기 창구</b>에서 열 수 있어요.',
+      + '창고가 없으면 <b>마을회관 창구</b>의 <b>마을 꾸미기</b> 탭에서 열 수 있어요.',
     done: (c) => c.flags.store || c.hallLv < 1, ack: 'storeAck', ackText: '나중에 할래요', ackIf: (c) => c.storeLv < 1 }, // 창고는 한 학생이 재료를 내야 열려서, 아무도 안 열었으면 넘길 수 있게 // 마을회관이 아직 Lv1 이 아니면 (창고를 열 수 없으면) 넘어간다
   { icon: '📜', title: '퀘스트 창 열어 보기', go: null,
     text: '<b>J</b> 키를 누르면 <b>퀘스트 창</b>이 열려요.<br>'
@@ -392,7 +415,7 @@ export const MAIN = [
       '작업대에서 <b>나무 낚싯대</b>(Lv 4부터)를 만들어요. 재료 <b>볼펜 용수철</b>은 들판 몬스터에게서 나와요.<br>강이나 연못 가에서 <b>G</b>로 낚싯줄을 던지고, 찌가 쑥 들어가면 다시 <b>G</b>로 낚아채요.<br>낚은 물고기는 <b>B</b> 도감에 쌓여요.',
       (c) => dexHas(c, FISH_IDS)),
     { icon: '⛺', title: '텐트 키트 받기', go: 'homeDesk',
-      text: '<b>마을회관</b>에 들어가 안쪽 <b>창구 1</b>에서 담당 고양이 <b>먼치킨</b>에게 <b>G</b>로 말을 걸어요. 먼치킨이 자리에 없으면 창구 앞에서 <b>X</b>를 눌러요.<br><b>텐트 키트</b>를 공짜로 받을 수 있어요.',
+      text: '<b>마을회관</b>에 들어가 안쪽 <b>창구</b> 앞에서 <b>X</b>를 누르고 <b>집 창구</b> 탭을 골라요. 담당 고양이 <b>먼치킨</b>에게 <b>G</b>로 말을 걸어도 돼요.<br><b>텐트 키트</b>를 공짜로 받을 수 있어요.',
       done: (c) => c.hasDoor || c.hasKit, blocked: needHall },
     { icon: '🏕️', title: '텐트 치기', go: 'cabin',
       text: '키트를 들고 <b>주택 마을</b>(광장 서쪽 길가의 집 구역)으로 가요. <b>구역 하나에 텐트 하나</b>, 친구 집이 없는 빈 구역에 쳐요.<br>'
@@ -421,7 +444,7 @@ export const MAIN = [
     // 넓히기는 돈 없이 된다 (대출금이 빚이 됨). 집을 접고 키트를 든 이사 중이면 넓힐 수 없다
     // 2026-12-19: 일반 집은 Lv 10 부터 (HOUSE_NEED_LV) 라 2장에서 이 장(Lv10) 맨 앞으로 옮겼다 (shared/world.js 판 7)
     { icon: '🏡', title: '일반 집으로 넓히기', go: 'homeDesk',
-      text: `<b>Lv ${HOUSE_NEED_LV[1]}</b>이 되어 이제 텐트를 넓힐 수 있어요! <b>마을회관 창구 1</b>의 먼치킨에게 가서 <b>일반 집으로 넓히기</b>를 눌러요.<br>돈이 없어도 넓힐 수 있어요. 대신 <b>대출금 ${LOANS[1].toLocaleString()} C</b>가 빚이 돼요.<br>`
+      text: `<b>Lv ${HOUSE_NEED_LV[1]}</b>이 되어 이제 텐트를 넓힐 수 있어요! <b>마을회관 창구</b>의 <b>집 창구</b> 탭에서 <b>일반 집으로 넓히기</b>를 눌러요.<br>돈이 없어도 넓힐 수 있어요. 대신 <b>대출금 ${LOANS[1].toLocaleString()} C</b>가 빚이 돼요.<br>`
         + '빚은 같은 창구에서 조금씩 갚아요. <b>다 갚아야</b> 다음 단계로 또 넓힐 수 있어요. 위 단계일수록 대출금도 필요한 레벨도 높아져요.',
       done: (c) => c.houseLv >= 1, blocked: (c) => needHall(c) || (c.hasDoor ? '' : '먼저 텐트를 쳐야 넓힐 수 있어요.') },
     { icon: '🪨', title: '돌 생활 도구 만들기', go: 'workbench',
@@ -443,7 +466,7 @@ export const MAIN = [
     bagStep(6, '🧸', '<b>애기곰의 털</b>은 들판 던전의 애기곰을 쓰러뜨려 얻어요.'),
     // 돈을 모으는 데 시간이 걸리니 '나중에 할래요'로 넘길 수 있다
     { icon: '💰', title: '빚 갚고 집 넓히기', go: 'homeDesk',
-      text: `사냥·일일 퀘스트로 모은 돈으로 <b>마을회관 창구 1</b>에서 일반 집 대출금 <b>${LOANS[1].toLocaleString()} C</b>를 다 갚아요. (아직 텐트면 먼저 일반 집으로 넓혀요)<br>`
+      text: `사냥·일일 퀘스트로 모은 돈으로 <b>마을회관 창구</b>에서 일반 집 대출금 <b>${LOANS[1].toLocaleString()} C</b>를 다 갚아요. (아직 텐트면 먼저 일반 집으로 넓혀요)<br>`
         + `빚을 다 갚고 <b>Lv ${HOUSE_NEED_LV[2]}</b>이면 <b>${STAGE_NAMES[2]}</b>로 넓혀요 (대출금 ${LOANS[2].toLocaleString()} C). 집 안이 넓어져 가구를 더 놓을 수 있어요!<br>`
         + `계속 갚고 넓히면 <b>${STAGE_NAMES[6]}</b>(Lv ${HOUSE_NEED_LV[6]}, 계단으로 2층) · 옆방 · 안방이 있는 <b>${STAGE_NAMES[10]}</b>(Lv ${HOUSE_NEED_LV[10]})까지 갈 수 있어요.`,
       done: (c) => c.houseLv >= 2, blocked: (c) => (c.hasDoor ? '' : '먼저 텐트를 쳐야 넓힐 수 있어요.'),

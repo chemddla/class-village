@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { rollDaily, cleanDaily, dailyDay, DAILY_N, fitDaily } from '../shared/daily.js';
 import { setupDaily } from './daily.js';
-import { levelOf, TUT_STEPS } from '../shared/world.js';
+import { levelOf, xpAt, TUT_STEPS } from '../shared/world.js';
 
 // 도구가 없으면 도구 없이 하는 것만 (줍기·꽃·몬스터)
 const none = rollDaily(1, []);
@@ -66,7 +66,7 @@ assert.ok(levelOf(p.xp).lv >= 1);
   // 서버: 레벨이 오른 뒤 퀘스트를 열면 맞춰져 있다
   const p2 = { xp: 0, own: '' };
   const who2 = { dq: rollDaily(1, [], Math.random, dailyDay()) };
-  p2.xp = 50 * 20 * 19; // Lv20
+  p2.xp = xpAt(20); // Lv20
   const { dailyOf } = await import('./daily.js');
   assert.ok(dailyOf(who2, p2).q.every((q) => q.l === 20));
 }
@@ -106,7 +106,7 @@ assert.ok(levelOf(p.xp).lv >= 1);
   assert.ok(!fitDaily(dq, 20, 4));
   assert.equal(cleanDaily(dq).q[0].p, 4, '맞춘 장 수도 저장');
   // 서버: 던전 보스 · 필드보스를 센다 · 팝업을 본 것을 기억한다
-  const p3 = { xp: 50 * 40 * 39, own: '', c: 0, bl: 0, bag: new Map(), sk: '', job: '', qk: 0, pk: 0, mq: MAIN_STEPS.length, tut: TUT_STEPS };
+  const p3 = { xp: xpAt(40), own: '', c: 0, bl: 0, bag: new Map(), sk: '', job: '', qk: 0, pk: 0, mq: MAIN_STEPS.length, tut: TUT_STEPS };
   const who3 = { dq: { d: dailyDay(), q: [{ ...xpOf(40, 13, 'dg') }, { ...xpOf(40, 13, 'boss') }, { ...xpOf(40, 13, 'mon') }] } };
   room.who.set('t', who3);
   room.state.players.set('t', p3);

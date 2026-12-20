@@ -6,7 +6,7 @@
 import { fromCm } from '../shared/world.js';
 import { SHOP_REACH, MONEY_MAX, bagRoom, fullText, itemName } from '../shared/shop.js';
 import { takeMats, buildLevel } from '../shared/ages.js';
-import { DECOR_BENCH } from '../shared/decor.js';
+import { hallDeskNear } from '../shared/house.js';
 import { STORE, STORE_LV, cannotStoreUp, storePrice, storeRoom, storeSlots, cleanStore } from '../shared/store.js';
 
 const GAP = 200; // 너무 빠른 연속 누르기는 무시 (ms)
@@ -51,7 +51,7 @@ export function setupStore(room, v, share, save) {
     const p = ready(client);
     if (!p) return;
     const no = (why) => client.send('buildNo', why);
-    if (!near(p, DECOR_BENCH)) return no('마을회관 안 창구에 더 가까이 가 봐요');
+    if (!hallDeskNear(fromCm(p.x), fromCm(p.z), 2.2)) return no('마을회관 안 창구에 더 가까이 가 봐요'); // 긴 창구 어디 앞에서든 (shared/house.js)
     const shop = buildLevel(v, 'shop');
     const why = cannotStoreUp(v.store, { bag: p.bag, hall: buildLevel(v, 'townhall'), shop, money: p.c ?? 0 });
     if (why) return no(why);

@@ -139,7 +139,9 @@ export function createClouds(scene) {
     material: mat, // 날씨·하루 시간에 따라 색을 바꾼다 (client/src/weather.js)
     // 매 장면: 바람에 밀려 흘러가고, 카메라 둘레 하늘 네모 안으로 감아 넣는다
     // 화면 안에 든 구름만 앞에서부터 채워 그린다 (mesh.count): 평소 시점(내려다보기)에는 하늘이 안 보여 모두 화면 밖인데 늘 그렸다
-    update(t, camera) {
+    // show: false 면 (건물 안) 구름을 그리지 않는다. 시간은 흘려 두어 밖에 나왔을 때 구름이 한꺼번에 밀려가지 않게
+    update(t, camera, show = true) {
+      if (!show) { for (const mesh of meshes) mesh.visible = false; last = t; return; }
       frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       for (const mesh of meshes) mesh.count = 0;
       const dt = last === null ? 0 : Math.min(0.5, Math.max(0, t - last));

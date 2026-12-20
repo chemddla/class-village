@@ -50,6 +50,10 @@
       .ticket b { font-size: 18px; }
       .ticket .k { font-size: 24px; font-weight: 800; letter-spacing: 3px; }
     }
+    .arts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 8px; }
+    .arts figure { margin: 0; text-align: center; }
+    .arts img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border: 4px solid #e0b24a; border-radius: 6px; background: #fff; box-sizing: border-box; }
+    .arts figcaption { margin: 4px 0; font-weight: 700; font-size: 14px; }
   </style>
 </head>
 <body>
@@ -158,6 +162,16 @@
         </table>
         <p class="hint">한꺼번에 다 열면 재료가 흩어져서 아무것도 안 끝나요. 한 번에 1~2곳만 열어 주세요.</p>
         <p class="error" id="build-error"></p>
+      </div>
+
+      <div class="card">
+        <div class="top">
+          <h2>미술관 그림 <span id="art-count" class="hint"></span></h2>
+          <button class="small" id="art-load" type="button">그림 불러오기</button>
+        </div>
+        <p class="hint">학생이 미술관 이젤에서 그리거나 올린 그림이에요 (한 명에 한 장). 맞지 않는 그림은 '내리기'를 누르면 마을 벽에서 바로 사라져요.</p>
+        <div id="arts" class="arts"></div>
+        <p class="error" id="art-error"></p>
       </div>
     </section>
 

@@ -1,5 +1,6 @@
 import { ei } from './emoji-icons.js';
 import { ICO } from './icons.js';
+import { askBox } from './ask.js';
 import { foodSvg } from './item-icons.js';
 // 재료 그림 (색연필 그림, 없으면 원래 글자)
 const fi = (k, e = COOK[k]?.icon) => foodSvg(k) ?? e;
@@ -425,7 +426,7 @@ export function createBurger({ toast, getRoom, setInput }) {
     if (a === 'start') start(Number(el.dataset.lv) || lastLv);
     else if (a === 'levels') intro();
     else if (a === 'close') close();
-    else if (a === 'quit') { if (confirm('그만할까요? 이번 판 코인은 받을 수 없어요')) close(); }
+    else if (a === 'quit') askBox('그만할까요?\n이번 판 코인은 받을 수 없어요.', { title: '그만하기', yes: '그만하기', no: '계속하기', danger: true }).then((ok) => ok && close());
     else act(a, el);
   });
   panel.addEventListener('click', (e) => {

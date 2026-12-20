@@ -228,6 +228,7 @@ button($('combat-action'), {
   isOn: () => false,
 });
 for (const [k, e] of Object.entries(EQUIPMENT)) {
+  if (e.work) continue; // 고양이 건물 일 소품은 빼고
   button($('equipment'), { label: e.label, onClick: () => villager.equip(k), isOn: () => villager.state.equipment === k });
 }
 // 액션이 끝나 대기로 돌아가거나 장비가 자동으로 바뀌면 버튼 표시도 갱신
