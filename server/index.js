@@ -9,7 +9,7 @@ import { schema, MapSchema, ArraySchema, StateView } from '@colyseus/schema';
 import {
   ANIM, ANIM_MAX, TOOLS, ARROW, BOLTS, AMMO_OLD, TOOL_DURABILITY, STONE_UP, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook, mergeLook, BALLOON, balloonPath, balloonAt, rollGift, rollGiftTier, giftTier, giftId,
   WORLD, WOODS, OLD_WOOD, STONES, FRUITS, WILD_FRUITS, FOREST_FRUIT, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, FLOWER_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind, zoneAt,
-  FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, flowerSpotItem, MUSHROOMS, FISH, BUGS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, SEEDS, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
+  FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, flowerSpotItem, MUSHROOMS, FISH, BUGS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, inOrchard, SEEDS, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
   PORTALS, PORTAL, portalArrive, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, gatherXp, MONSTERS, killXp, shareXp, levelOf, afterDeath, JOBS, JOB2, JOB2_LEVEL, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
   ELEMENTS, TELEPORT, canTeleport, PLAYER_STATUS,
   MQ_VER, mqMigrate, TUT_VER, tutMigrate,
@@ -46,10 +46,11 @@ import { cleanMail } from '../shared/mail.js';
 import { inArena, duelSlot } from '../shared/duel.js';
 import { inRace } from '../shared/race.js';
 import { PARTY_SHARE } from '../shared/party.js';
-import { MONEY_MAX, ownList, ownText, bagRoom, BAG_INF, POTION_BY_ID, POTION_CD, setBagFree } from '../shared/shop.js';
+import { MONEY_MAX, SHOP_REACH, ownList, ownText, bagRoom, BAG_INF, POTION_BY_ID, POTION_CD, setBagFree } from '../shared/shop.js';
 import { rollLoot, LOOT, bossExtraLoot, dgBoxId, dgBoxDiff, dgBoxKind, rollDgBox } from '../shared/loot.js';
 import { BUILDINGS, ALWAYS_OPEN, WOOD_LEVELS, cleanVillage, onNewBridge, standing, inBuilt, CRAFTED, buildLevel } from '../shared/ages.js';
 import * as classes from './classes.js';
+import { ORCHARD_COUNTER } from '../shared/house.js';
 import { visitDoor, houseSolid, homeZone, inRooms, mapKey, HOUSE_ITEMS, HALL_OUT, roomAt, SALON_LOT, salonChairNear, HALL_LOT, hallSeatNear } from '../shared/house.js';
 import { clothList, CLOTH_KEYS, origList } from '../shared/clothes.js';
 import { armorList, wornList } from '../shared/armor.js';
@@ -242,6 +243,9 @@ const Plant = schema({
   f: 'string', // 심은 것: 과일 이름(FRUITS) 또는 꽃씨 id(SEEDS)
   g: 'uint8', // 자란 단계 0 새싹 · 1 자라는 중 · 2 다 자람
   w: 'uint8', // 꽃: 오늘 물을 줬으면 1 (물을 주고 PLANT.water 초가 지나면 자라고 0 으로)
+  n: 'uint8', // 다 자란 과일나무에 달린 열매 수 (PLANT.fruits 까지, 흔들면 떨어진다)
+  t: 'float64', // 다음 일(자라기·열매 다시 열림)이 일어날 시각(ms, 0 = 없음) · 과수원 관리소 현황에 보인다
+  o: 'string', // 과수원 나무를 심은 학생 이름 (한 사람 한 그루)
 }, 'Plant');
 
 const VillageState = schema({
@@ -705,6 +709,7 @@ class VillageRoom extends Room {
       const gz = snapGrid(z);
       const k = groundKind(gx, gz, yardOf(client));
       if (!k || (zoneAt(gx, gz) && this.houseAt(gx, gz))) return; // 마당의 텐트·울타리·연못 자리는 못 판다
+      if (inOrchard(gx, gz) && buildLevel(this.village, 'orchard') < 1) return client.send('homeNo', '과수원이 Lv1 이 되면 과일나무를 심을 수 있어요');
       for (const h of this.state.holes.values()) if (Math.hypot(fromCm(h.x) - gx, fromCm(h.z) - gz) < DIG_HOLE.r * 2) return;
       for (const pl of this.state.plants.values()) if (Math.hypot(fromCm(pl.x) - gx, fromCm(pl.z) - gz) < DIG_HOLE.r * 1.6) return; // 심은 자리는 못 판다
       if (this.state.holes.size >= DIG_HOLE.max) this.state.holes.delete(this.state.holes.keys().next().value);
@@ -745,7 +750,7 @@ class VillageRoom extends Room {
     const speed = FREE_LOOK ? 'test' : 'real';
     const saveGarden = () => classes.storeGarden(gardenKey, [...this.state.plants].map(([id, q]) => {
       const m = this.plantDue.get(id) ?? {};
-      return [q.x, q.z, q.f, q.g, q.w ? 1 : 0, m.at ?? 0, m.planted ?? 0, m.from ?? 0];
+      return [q.x, q.z, q.f, q.g, q.w ? 1 : 0, m.at ?? 0, m.planted ?? 0, m.from ?? 0, q.n, q.o];
     }));
     // 과일: 심은 지 e초면 몇 단계인지, 다음 단계는 언제인지 (파냈다가 다시 심은 것은 그 단계부터)
     const fruitAt = (from, e) => {
@@ -766,19 +771,23 @@ class VillageRoom extends Room {
         if (q.g < 2) q.g += 1; // 물 준 날이 지나면 한 단계
         q.w = 0; // 다음 날 다시 물을 줄 수 있다
         m.at = 0;
+      } else if (q.g >= 2) { // 다 자란 과일나무: 떨어진 열매가 하나씩 다시 열린다
+        q.n = Math.min(PLANT.fruits, q.n + 1);
+        m.at = q.n < PLANT.fruits ? now + PLANT.regrow[speed] * 1000 : 0;
       } else {
         const { g, next } = fruitAt(m.from, (now - m.planted) / 1000);
         q.g = g;
+        if (g >= 2) q.n = PLANT.fruits; // 다 자라면 열매가 가득
         m.at = next == null ? 0 : m.planted + next * 1000;
       }
+      q.t = m.at ?? 0;
       if (m.at) this.clock.setTimeout(() => plantDue(id), Math.max(0, m.at - now));
       saveGarden();
     };
-    const addPlant = (x, z, f, g, w = 0, meta = {}) => {
-      if (this.state.plants.size >= PLANT.max) {
-        const old = this.state.plants.keys().next().value;
-        this.state.plants.delete(old);
-        this.plantDue.delete(old);
+    const addPlant = (x, z, f, g, w = 0, meta = {}, n = 0, o = '') => {
+      if (this.state.plants.size >= PLANT.max) { // 넘으면 오래된 것부터 사라진다 (과수원 나무는 빼고: 관리소에서만 없앤다)
+        const old = [...this.state.plants].find(([, e]) => !inOrchard(fromCm(e.x), fromCm(e.z)))?.[0];
+        if (old) { this.state.plants.delete(old); this.plantDue.delete(old); }
       }
       const q = new Plant();
       q.x = x;
@@ -786,6 +795,9 @@ class VillageRoom extends Room {
       q.f = f;
       q.g = g;
       q.w = w;
+      q.n = plantKind(f) === 'fruit' && g >= 2 ? Math.min(PLANT.fruits, n) : 0;
+      q.t = meta.at ?? 0;
+      q.o = o;
       const id = String(++this.plantId);
       this.state.plants.set(id, q);
       this.plantDue.set(id, meta);
@@ -795,8 +807,8 @@ class VillageRoom extends Room {
     // 저장해 둔 것 다시 심기 (꺼져 있던 동안 지난 일은 바로 일어난다)
     for (const e of classes.loadGarden(gardenKey) ?? []) {
       if (!Array.isArray(e) || !plantKind(e[2])) continue;
-      const [x, z, f, g, w, at, planted, from] = e;
-      addPlant(x | 0, z | 0, String(f), Math.max(0, Math.min(2, g | 0)), w && at ? 1 : 0, { at: Number(at) || 0, planted: Number(planted) || 0, from: from | 0 });
+      const [x, z, f, g, w, at, planted, from, n, o] = e;
+      addPlant(x | 0, z | 0, String(f), Math.max(0, Math.min(2, g | 0)), w && at ? 1 : 0, { at: Number(at) || 0, planted: Number(planted) || 0, from: from | 0 }, n == null ? PLANT.fruits : n | 0, String(o ?? '').slice(0, 20)); // 예전 저장(열매 수 없음)은 가득
     }
 
     // 심기: [구덩이 번호, 심을 것]. 가방의 과일·꽃 하나를 구덩이에 넣고 덮는다. 꽃은 물을 줘야 자라고, 과일은 저절로 자란다
@@ -811,12 +823,46 @@ class VillageRoom extends Room {
       const { item, g: from } = plantItem(key);
       if (Math.hypot(fromCm(h.x) - fromCm(p.x), fromCm(h.z) - fromCm(p.z)) > DIG_HOLE.reach + 0.3) return;
       if (othersYard(client, fromCm(h.x), fromCm(h.z))) return yardNo(client);
+      const orchard = inOrchard(fromCm(h.x), fromCm(h.z));
+      if (orchard && kind !== 'fruit') return client.send('homeNo', '과수원에는 과일만 심을 수 있어요');
+      if (orchard && [...this.state.plants.values()].some((e) => e.o && e.o === p.name && inOrchard(fromCm(e.x), fromCm(e.z)))) return client.send('homeNo', '과수원 과일나무는 한 사람에 한 그루만 심을 수 있어요. 관리소 계산대에서 내 나무를 확인해요');
       this.state.holes.delete(hid);
       const left = p.bag.get(key) - 1;
       if (left > 0) p.bag.set(key, left); else p.bag.delete(key);
       const now = Date.now();
       const meta = kind === 'fruit' ? { planted: now, from, at: fruitAt(from, 0).next == null ? 0 : now + fruitAt(from, 0).next * 1000 } : {};
-      addPlant(h.x, h.z, item, from, 0, meta);
+      addPlant(h.x, h.z, item, from, 0, meta, PLANT.fruits, orchard ? String(p.name).slice(0, 20) : '');
+      saveGarden();
+    });
+    // 과일나무 흔들기: [심은 것 번호]. 다 자란 과일나무는 누구나 흔들어 열매를 떨어뜨린다 (떨어진 것은 PLANT.regrow 초마다 하나씩 다시 열림)
+    this.onMessage('shakePlant', (client, id) => {
+      id = String(id);
+      const p = this.state.players.get(client.sessionId);
+      const pl = this.state.plants.get(id);
+      if (!p || !pl || plantKind(pl.f) !== 'fruit' || pl.g < 2) return;
+      const now = Date.now();
+      if (now - (client.userData?.shakeAt ?? 0) < 600) return; // 너무 빠른 연속 흔들기는 무시
+      const x = fromCm(pl.x), z = fromCm(pl.z);
+      if (Math.hypot(x - fromCm(p.x), z - fromCm(p.z)) > PICK_REACH + 0.8) return;
+      client.userData = { ...client.userData, shakeAt: now };
+      if (!pl.n) { client.send('plantBare', Math.ceil(Math.max(0, pl.t - now) / 60000)); return; }
+      const [lo, hi] = SHAKE_DROP;
+      const k = Math.min(pl.n, lo + Math.floor(Math.random() * (hi - lo + 1)));
+      pl.n -= k;
+      for (let j = 0; j < k; j++) dropNear({ x, z, r: 0.35 }, pl.f, {});
+      const m = this.plantDue.get(id);
+      if (m && !m.at) { m.at = now + PLANT.regrow[speed] * 1000; pl.t = m.at; this.clock.setTimeout(() => plantDue(id), PLANT.regrow[speed] * 1000); }
+      saveGarden();
+    });
+    // 과수원 관리소 계산대에서 과일나무 없애기: [심은 것 번호] (과수원 나무는 삽으로 못 파낸다)
+    this.onMessage('orchardCut', (client, id) => {
+      id = String(id);
+      const p = this.state.players.get(client.sessionId);
+      const pl = this.state.plants.get(id);
+      if (!p || !pl || !inOrchard(fromCm(pl.x), fromCm(pl.z))) return;
+      if (Math.hypot(fromCm(p.x) - ORCHARD_COUNTER.x, fromCm(p.z) - ORCHARD_COUNTER.z) > SHOP_REACH + 0.8) return;
+      this.state.plants.delete(id);
+      this.plantDue.delete(id);
       saveGarden();
     });
     // 물 주기: [심은 것 번호]. 물뿌리개로 하루에 한 번. 꽃은 물을 주고 PLANT.water 초 뒤에 한 단계 자란다 (다 핀 꽃은 그대로)
@@ -865,6 +911,7 @@ class VillageRoom extends Room {
       if (!p || !pl || !shovelReady(client)) return;
       if (Math.hypot(fromCm(pl.x) - fromCm(p.x), fromCm(pl.z) - fromCm(p.z)) > DIG_HOLE.reach + 0.3) return;
       if (othersYard(client, fromCm(pl.x), fromCm(pl.z))) return yardNo(client);
+      if (inOrchard(fromCm(pl.x), fromCm(pl.z))) return client.send('homeNo', '과수원 나무는 삽으로 못 파내요. 과수원 관리소 계산대에서 없앨 수 있어요');
       const key = pl.g > 0 ? `${pl.f}@${pl.g}` : pl.f;
       const have = p.bag.get(key) ?? 0;
       if (bagRoom(p.bag, key, p.bl) <= 0) return;
@@ -1404,8 +1451,9 @@ class VillageRoom extends Room {
         client.send('fix', [p.x, p.z]);
         return;
       }
-      if (FREE_LOOK && (t === '/ranch' || t === '/orchard')) { // 사육장·과수원 관리소 시험: 없으면 Lv1 로 짓고 관리소 문 앞으로
+      if (FREE_LOOK && (t === '/ranch' || t === '/orchard')) { // 사육장·과수원 관리소 시험: 없으면 Lv1 로 짓고 관리소 문 앞으로 (과수원은 심어 볼 과일도)
         const id = t.slice(1);
+        if (id === 'orchard') for (const f of ['peach', 'apple']) p.bag.set(f, Math.max(3, p.bag.get(f) ?? 0));
         if (!this.village.built[id]) { this.village.built[id] = 1; delete this.village.work[id]; this.broadcast('village', this.village); }
         const [fx, fz] = visitDoor(id, this.village);
         this.stopFishing(client.sessionId);

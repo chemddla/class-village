@@ -6,6 +6,7 @@ import {
   islandN, shoreN, islandRadius, BEACH, FISH, FISH_APPROACH, LURE_HESITATE, NIBBLE_MS, shadowLen, rollFish, NOTICE,
   fruitOf, FIELD_POND, MUSHROOMS, inField, FRUIT_MAX, PORTALS, WOOD_BY_ID, LIFE_SPOTS, STONE_BY_ID, rockStone, DIG_HOLE, ROCKS_GONE, TREES_DOWN,
   FOSSIL_BY_ID, FLOWER_BY_ID, SEED_BY_ID, FLOWER_COLORS, WILD_ROSE_COLORS, balloonAt, BUG_BY_ID, GIFT_TIERS, giftTier,
+  inOrchard,
 } from '../../shared/world.js';
 import { LOOT_BY_ID, dgBoxDiff, dgBoxKind } from '../../shared/loot.js';
 import { inForest, FOREST_SPRINGS } from '../../shared/forest.js';
@@ -2396,8 +2397,8 @@ function bushParts(parts, species, n, r, y, size, seg = [9, 6]) {
 }
 
 const plantGeoCache = new Map();
-export function plantGeometry(item, stage, wet = 0) {
-  const key = `${item}:${stage}:${wet ? 1 : 0}`;
+export function plantGeometry(item, stage, wet = 0, n = 3) {
+  const key = `${item}:${stage}:${wet ? 1 : 0}:${n}`;
   if (plantGeoCache.has(key)) return plantGeoCache.get(key);
   const LEAF = 0x6cc04a;
   const soil = tint(new THREE.CircleGeometry(0.3, 18).rotateX(-Math.PI / 2).translate(0, 0.012, 0), wet ? 0x4d3220 : 0x7a5536,
@@ -2436,7 +2437,7 @@ export function plantGeometry(item, stage, wet = 0) {
       (c, x, y) => c.multiplyScalar(0.8 + (y - h) * 1.2)));
     if (stage === 2) {
       const fruit = mergeGeometries((FRUIT_MODELS[item] ?? FRUIT_MODELS.peach)().map((q) => q.scale(0.55, 0.55, 0.55)));
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < Math.min(3, n); i++) { // 달린 열매 수만큼 (흔들어 떨어지면 줄었다가 다시 열린다)
         const a = (i / 3) * Math.PI * 2 + 0.4;
         parts.push(fruit.clone().translate(Math.cos(a) * r * 0.9, h + r * 0.45, Math.sin(a) * r * 0.9));
       }
@@ -2453,21 +2454,23 @@ function buildPlants(group) {
   const POP = 0.35;
   return {
     // fresh: 지금 막 심었으면 퐁 하고 솟는다
-    add(id, x, z, item, stage, fresh, wet = 0) {
-      const mesh = new THREE.Mesh(plantGeometry(item, stage, wet), mat);
+    add(id, x, z, item, stage, fresh, wet = 0, n = 3) {
+      const mesh = new THREE.Mesh(plantGeometry(item, stage, wet, n), mat);
+      const k = !(FLOWER_BY_ID[item] ?? SEED_BY_ID[item]) && inOrchard(x, z) ? 2.4 : 1; // 과수원 과일나무는 크게
       mesh.position.set(x, 0, z);
       mesh.rotation.y = (Number(id) * 2.399) % (Math.PI * 2);
       mesh.castShadow = !(FLOWER_BY_ID[item] ?? SEED_BY_ID[item]); // 꽃은 그림자를 드리우지 않는다 (둥근 꽃송이에 제 그림자 얼룩이 생겨서)
       addOutline(mesh, 0.012);
       group.add(mesh);
-      list.set(id, { mesh, item, stage, wet, pop: fresh ? 0 : POP, gone: -1 });
+      mesh.scale.setScalar(k);
+      list.set(id, { mesh, item, stage, wet, n, k, pop: fresh ? 0 : POP, gone: -1 });
     },
     // 자라면 모양을 바꾸고 다시 퐁
     grow(id, stage) {
       const p = list.get(id);
       if (!p || p.stage === stage) return;
       p.stage = stage;
-      p.mesh.geometry = plantGeometry(p.item, stage, p.wet);
+      p.mesh.geometry = plantGeometry(p.item, stage, p.wet, p.n);
       p.mesh.clear(); // 외곽선도 새 모양으로
       addOutline(p.mesh, 0.012);
       p.pop = 0;
@@ -2477,7 +2480,16 @@ function buildPlants(group) {
       const p = list.get(id);
       if (!p || p.wet === wet) return;
       p.wet = wet;
-      p.mesh.geometry = plantGeometry(p.item, p.stage, wet);
+      p.mesh.geometry = plantGeometry(p.item, p.stage, wet, p.n);
+      p.mesh.clear();
+      addOutline(p.mesh, 0.012);
+    },
+    // 과일나무에 달린 열매 수가 바뀌면 (흔들어 떨어짐 · 다시 열림) 모양만
+    fruit(id, n) {
+      const p = list.get(id);
+      if (!p || p.n === n) return;
+      p.n = n;
+      p.mesh.geometry = plantGeometry(p.item, p.stage, p.wet, n);
       p.mesh.clear();
       addOutline(p.mesh, 0.012);
     },
@@ -2488,7 +2500,7 @@ function buildPlants(group) {
         if (p.gone >= 0) {
           p.gone += dt;
           const k = Math.max(0, 1 - p.gone / 0.3);
-          p.mesh.scale.setScalar(k);
+          p.mesh.scale.setScalar(k * p.k);
           if (k <= 0) { group.remove(p.mesh); list.delete(id); }
           continue;
         }
@@ -2496,7 +2508,7 @@ function buildPlants(group) {
           p.pop = Math.min(POP, p.pop + dt);
           const k = p.pop / POP;
           const b = Math.sin(k * Math.PI);
-          p.mesh.scale.set(1 + b * 0.15, 0.4 + 0.6 * k + b * 0.2, 1 + b * 0.15);
+          p.mesh.scale.set((1 + b * 0.15) * p.k, (0.4 + 0.6 * k + b * 0.2) * p.k, (1 + b * 0.15) * p.k);
         }
       }
     },

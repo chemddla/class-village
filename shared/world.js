@@ -1228,9 +1228,9 @@ export const PLOTS = [
   { id: 'townhall', name: '마을회관 터', x: -9, z: 23.5, w: 9, d: 12, door: 'e', signDx: -2.2, gen: [12, 9] }, // 앞(문 쪽)이 넓고 얕다: 안(HALL_ROOM 11×8)과 같은 꼴 · gen: 숲 만들기에서 쓰는 예전 크기 (나무·바위 자리가 예전과 같게, 새 터에 든 것은 밀어낸다) · 문으로 들어간다 (shared/house.js HALL_ROOM) · 표지판은 문 남쪽 (북쪽엔 꾸미기 작업대)
   // 과수원·사육장 (2026-12-20 옮김): 울타리 터 + 서쪽 옆 관리 건물(hut, 안으로 들어가 키운다 · shared/house.js RANCH_ROOM·ORCHARD_ROOM)
   // 울타리는 막히고 앞(길 쪽) 문(gate: 터 가운데에서 문 가운데까지 x, 너비 GATE_W)으로만 드나든다 · signDx: 표지판은 관리 건물 앞에 (Lv1 이 되면 치운다)
-  // 과수원은 2026-12-20 넓이 4배로 넓힘 (36 × 28m: 북쪽 길 가장자리·서쪽 관리 건물 쪽은 그대로, 동·남쪽으로)
+  // 과수원은 2026-12-20 넓힘 (18×14 → 36×14m: 북쪽 길 가장자리·서쪽 관리 건물 쪽은 그대로, 동쪽으로)
   // gen: 숲 만들기에서 쓰는 예전 자리 [w, d, x, z] (나무·바위 자리가 예전과 같게, 새 터·관리 건물에 든 것은 밀어낸다)
-  { id: 'orchard', name: '공동 과수원 터', x: 70, z: 21.5, w: 36, d: 28, door: 'n', gate: -15, signDx: -22.5, hut: { x: 47.5, z: 9.5, w: 6, d: 5 }, gen: [16, 12, 42, 14] },
+  { id: 'orchard', name: '공동 과수원 터', x: 70, z: 14.5, w: 36, d: 14, door: 'n', gate: -15, signDx: -22.5, hut: { x: 47.5, z: 9.5, w: 6, d: 5 }, gen: [16, 12, 42, 14] },
   { id: 'ranch', name: '사육장 터', x: 35, z: 13.5, w: 12, d: 10, door: 'n', gate: -4, signDx: -10.5, hut: { x: 24.5, z: 9.5, w: 6, d: 5 }, gen: [10, 8, 26, 12.5] }, // 나무 그물로 잡은 몬스터를 풀어 기른다 (shared/ages.js RANCH)
   { id: 'museum', name: '박물관 터', x: -10, z: -27, w: 10, d: 7, door: 'e' },
   { id: 'bridgeW', name: '서쪽 다리 터', x: -49, z: -7.5, w: 3, d: 2, door: 's', signDx: 2.4 }, // 표지판은 다리로 가는 길 옆에
@@ -1301,7 +1301,7 @@ const inHousing = (x, z, margin = 0) => HOUSING.some((h) => x > h.x0 - margin &&
 const OLD_HOUSING = { x0: -80, x1: -28, z0: -5.5, z1: 43.5 };
 const OLD_LAKES = LAKES.map((l, i) => (i === 1 ? { ...l, x: -92, z: 62 } : l)); // 서쪽 숲 호수 예전 자리
 const OLD_ROADS = [...ROADS.slice(0, 2), [-78, PLAZA.x - PLAZA.r + 0.5, 1.5, 4.5], ROADS[3], [-78, -28.5, 17.5, 20.5], [-78, -28.5, 33.5, 36.5], [-31.5, -28.5, -5, 43], [-79.5, -76.5, -5, 43], [-50, -48, -6, 43], ...ROADS.slice(-2)];
-const MOB_WAS = [[-22, 28, -22, 38], [10, 80, -12, 80], [-90, -22, -103, 20], [-92, -84, -91, 86], [-70, -25, -83, 39], [-110, -60, -107, 46], [74, 46, 73, 28]]; // [지금 x, z, 예전 x, z]
+const MOB_WAS = [[-22, 28, -22, 38], [10, 80, -12, 80], [-90, -22, -103, 20], [-92, -84, -91, 86], [-70, -25, -83, 39], [-110, -60, -107, 46]]; // [지금 x, z, 예전 x, z]
 export const inLot = (x, z, margin = 0) => HOUSE_ZONES.some((l) => Math.abs(x - l.x) < l.w / 2 + margin && Math.abs(z - l.z) < l.d / 2 + margin);
 
 // 울타리 터(과수원·사육장)의 앞 문 너비 · 울타리 선 [x0, z0, x1, z1] 넷 (앞 선은 문 양쪽 둘로 나뉜다. 그리기·부딪히기가 같이 쓴다)
@@ -1311,6 +1311,9 @@ export function penFences(p) {
   const g0 = p.x + p.gate - GATE_W / 2, g1 = p.x + p.gate + GATE_W / 2;
   return [[L, S, R, S], [L, N, L, S], [R, N, R, S], [L, N, g0, N], [g1, N, R, N]];
 }
+// 공동 과수원 울타리 안: 삽으로 파고 과일을 심는 땅 (과수원 Lv1 부터 · 한 사람 한 그루 · 삽으로 못 파내고 관리소 계산대에서만 없앤다)
+export const ORCHARD_PLOT = PLOTS.find((p) => p.id === 'orchard');
+export const inOrchard = (x, z, m = 0.8) => Math.abs(x - ORCHARD_PLOT.x) < ORCHARD_PLOT.w / 2 - m && Math.abs(z - ORCHARD_PLOT.z) < ORCHARD_PLOT.d / 2 - m;
 function inPlot(x, z, margin) {
   for (const p of PLOTS) {
     if (p.late) continue;
@@ -1519,7 +1522,7 @@ export const FIELD_MOBS = mobsOf(FIELD_MONSTERS);
 export const VILLAGE_MONSTERS = [
   // 광장 둘레 (80m 안): Lv1~2
   [28, 32, 2.2, ['nalgae', 1], ['nalgae', 1]], [-22, 28, 2.2, ['gugu', 1]], [47, -34, 2.2, ['mongdang', 2], ['nalgae', 2]], [-15, -62, 2.2, ['ttok', 2]],
-  [45, 60, 2.2, ['mongdang', 2], ['ttok', 2]], [10, 80, 2.2, ['nalgae', 2]], [74, 46, 2.2, ['nalgae', 2], ['gugu', 2]],
+  [45, 60, 2.2, ['mongdang', 2], ['ttok', 2]], [10, 80, 2.2, ['nalgae', 2]], [73, 28, 2.2, ['nalgae', 2], ['gugu', 2]],
   // 마을 바깥쪽 (100m 너머): Lv3~5
   [-90, -22, 2.2, ['kkreyong', 3], ['nalgae', 3]], [105, 24, 2.2, ['ttok', 3]], [56, -88, 2.2, ['mongdang', 3], ['kkreyong', 3]],
   [-36, -99, 2.2, ['banjjok', 3], ['banjjok', 3]], [22, 111, 2.2, ['kkreyong', 3]],
@@ -2525,6 +2528,8 @@ export const PLANT = {
     test: { fruit: [60, 180] },
   },
   stageName: { flower: ['새싹', '줄기', '꽃'], fruit: ['새싹', '어린 나무', '열매 맺은 나무'] },
+  fruits: 3, // 다 자란 과일나무에 열리는 열매 수 (누구나 흔들어 떨어뜨린다)
+  regrow: { real: FRUIT_REGROW, test: 60 }, // 떨어진 열매가 하나 다시 열리기까지 (초)
 };
 export const WATER_REACH = 1.6; // 물뿌리개로 물을 줄 수 있는 거리 (m, 캐릭터 앞)
 // 심은 것을 삽으로 파내면 자란 단계를 붙여 가방에 넣는다: '심은것@단계' (새싹은 그냥 '심은것')
@@ -2544,6 +2549,7 @@ export function groundKind(x, z, yard = null) {
   if (inField(x, z)) return isBlocked(x, z, 0.35) ? null : 'grass';
   if (isBlocked(x, z, 0.35)) return null;
   if (inPlaza(x, z, 0.3) || onRoad(x, z, 0.2)) return null; // 광장 돌바닥·흙길
+  if (inOrchard(x, z)) return 'grass'; // 과수원 울타리 안은 판다 (과수원이 섰는지는 서버가 본다)
   for (const p of PLOTS) if (Math.abs(x - p.x) < p.w / 2 + 0.2 && Math.abs(z - p.z) < p.d / 2 + 0.2) return null; // 건물 터
   if (inLot(x, z, 0.2)) return null; // 남의 집 터 (내 집 터는 위의 yard)
   return shoreN(x, z) - islandN(x, z) < BEACH.grass ? 'sand' : 'grass';

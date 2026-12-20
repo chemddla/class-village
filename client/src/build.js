@@ -469,17 +469,6 @@ function fence(parts, W, D, age, lv, gap, gx = 0) {
     } else parts.push(box(0.4, 0.7, len, (x0 + x1) / 2, 0.35, (z0 + z1) / 2, rail, ry));
   }
 }
-// 과일나무: 아래가 굵은 줄기 + 곁가지 둘 + 크고 작은 잎 뭉치 넷 (fruits 면 잎 뭉치 둘레에 사과가 달린다). k0: 크기 (어린 나무는 작게)
-function fruitTree(parts, x, z, k0, fruits, seed = 0) {
-  parts.push(cyl(0.17 * k0, 1.3 * k0, x, 0.65 * k0, z, C.logDark, { r2: 0.1 * k0, seg: 8 }));
-  for (const s of [-1, 1]) parts.push(cyl(0.05 * k0, 0.6 * k0, x + s * 0.18 * k0, 1.25 * k0, z, C.logDark, { rz: -s * 0.7 }));
-  const lumps = [[0, 1.8, 0, 0.72], [0.48, 1.6, 0.2, 0.5], [-0.46, 1.62, -0.15, 0.52], [0.1, 2.2, -0.1, 0.48], [-0.15, 1.55, 0.45, 0.45]];
-  lumps.forEach(([dx, dy, dz, r], i) => parts.push(ball(r * k0, x + dx * k0, dy * k0, z + dz * k0, LEAF_TONES[(i + seed) % 3])));
-  if (fruits) for (let i = 0; i < 8; i++) { // 잎 뭉치 겉에 매달린 사과 (잎에 묻히지 않게 바깥쪽에)
-    const a = i * 0.8 + seed, rr = (0.78 + (i % 2) * 0.08) * k0;
-    fruit(parts, x + Math.cos(a) * rr, (1.3 + (i % 3) * 0.25) * k0, z + Math.sin(a) * rr, 'apple', i);
-  }
-}
 // 기댄 사다리: 밑동 (x, z) 에서 ry 쪽을 보며 tilt 만큼 기울어진 통나무 사다리 (h: 길이)
 function ladder(parts, x, z, h, tilt, ry = 0) {
   const t = [];
@@ -590,22 +579,20 @@ function building(id, age, W, D, lv = 5) {
     return parts;
   }
   if (id === 'orchard') {
-    // 울타리 (앞 가운데는 드나드는 틈) + 과일나무
+    // 울타리 (앞 가운데는 드나드는 틈). 과일나무는 학생들이 울타리 안 땅에 삽으로 심어 키운다 (shared/world.js inOrchard · 심은 것은 village.js plants)
     fence(parts, W, D, age, lv, gap, gx);
-    // 나무 시대: Lv1 어린 나무 1그루 → Lv2 2그루 + 디딤돌 길 → Lv3 3그루로 크게 + 기댄 사다리 → Lv4 사과가 열림 + 사과 바구니 → Lv5 5그루 + 꽃상자·통나무 의자
-    const all = age === 1 ? [[-3, -2], [3, -2], [0, 1.5], [-5, 1], [5, 1]] : [[-5, -3], [0, -3], [5, -3], [-3, 1], [3, 1], [-6, -0.5]];
-    const trees = age === 1 ? all.slice(0, [1, 2, 3, 3, 5][lv - 1]) : all;
-    trees.forEach(([x, z], i) => fruitTree(parts, x, z, age === 1 && lv <= 2 ? 0.6 : 1, age >= 2 || lv >= 4, i));
+    // 나무 시대: Lv2 디딤돌 길 → Lv3 기댄 사다리 → Lv4 사과 바구니 → Lv5 꽃상자·통나무 의자 (모두 문 둘레에)
     if (age === 1) {
       for (const s of [-1, 1]) parts.push(cyl(0.11, 1.5, gx + s * (gap + 0.05), 0.75, D / 2, C.log), cyl(0.09, 0.03, gx + s * (gap + 0.05), 1.51, D / 2, C.logEnd)); // 드나드는 곳 문기둥
       parts.push(cyl(0.07, gap * 2 + 0.4, gx, 1.45, D / 2, C.logDark, { rz: Math.PI / 2 })); // 문 위 가로대
       if (lv >= 2) for (let i = 0; i < 5; i++) parts.push(box(0.55 - (i % 2) * 0.1, 0.06, 0.4, gx + (i % 2 ? 0.12 : -0.1), 0.03, D / 2 - 0.5 - i * 0.75, STONE_TONES[i % STONE_TONES.length], i * 0.4)); // 디딤돌 길
-      if (lv >= 3) ladder(parts, -3 + 0.85, -2 + 0.2, 2.1, 0.38);
+      if (lv >= 3) ladder(parts, gx + 1.9, D / 2 - 0.5, 2.1, 0.38); // 울타리에 기댄 사다리 (문 옆)
       if (lv >= 4) { // 사과 바구니 (나무 아래)
-        parts.push(cyl(0.22, 0.2, 3 - 0.9, 0.1, -2 + 0.5, 0xa77c4a, { r2: 0.28, seg: 10 }), cyl(0.285, 0.04, 3 - 0.9, 0.2, -2 + 0.5, 0x8a6236, { seg: 10 }));
-        for (let i = 0; i < 4; i++) fruit(parts, 3 - 0.9 + Math.cos(i * 1.6) * 0.11, 0.2 + (i === 3 ? 0.06 : 0), -2 + 0.5 + Math.sin(i * 1.6) * 0.11, 'apple', i);
+        const [bx, bz] = [gx - 2.2, D / 2 - 2.2];
+        parts.push(cyl(0.22, 0.2, bx, 0.1, bz, 0xa77c4a, { r2: 0.28, seg: 10 }), cyl(0.285, 0.04, bx, 0.2, bz, 0x8a6236, { seg: 10 }));
+        for (let i = 0; i < 4; i++) fruit(parts, bx + Math.cos(i * 1.6) * 0.11, 0.2 + (i === 3 ? 0.06 : 0), bz + Math.sin(i * 1.6) * 0.11, 'apple', i);
       }
-      if (lv >= 5) { flowerBox(parts, -2.4, 0.1, D / 2 - 0.5, 1.6); logBench(parts, 2.6, 3.2, 1.4); } // 꽃상자는 드나드는 길 옆으로
+      if (lv >= 5) { flowerBox(parts, gx - 3, 0.1, D / 2 - 0.5, 1.6); logBench(parts, gx - 4, 4.2, 1.4); } // 꽃상자·의자는 드나드는 길 옆으로
     }
     if (age >= 2) { // 물레방아 (뒤쪽 모서리)
       parts.push(cyl(1.0, 0.25, W / 2 - 1.3, 1.1, -D / 2 + 1.3, C.plankDark, { rz: Math.PI / 2, seg: 12 }));
