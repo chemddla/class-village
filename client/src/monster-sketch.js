@@ -3883,6 +3883,7 @@ const forestRow = (create, motions, special, names = ['idle', 'walk', special, '
   let last = 0;
   return {
     g: K.root, name, desc: M.label,
+    reset() { last = 0; }, // 장면 모음(strip)이 0초부터 다시 돌릴 때
     update(t) {
       const dt = Math.min(0.1, Math.max(0, t - last));
       if (Math.floor(t / T) !== Math.floor(last / T) || !last) K.play(name);
@@ -6201,6 +6202,7 @@ const SETS = {
   geobuk: { list: forestRow(createGeobuk, GEOBUK_MOTIONS, 'rock'), title: '바위 거북 점검 시안', link: '?set=geobuk', cols: 4, spacing: 0.6, rowGap: 0.8, dist: 2.6, onlyFront: true, onlySpacing: 0.6 }, // 안개 수렁
   geomiSkill: { list: geomiSkillRow, title: '테이프 거미 스킬 효과 시안', link: '?set=geomiSkill', real: 1.25, spacing: 0, dist: 3.2, onlyFront: true }, // 게임 속 크기
   geomi: { list: forestRow(createGeomi, GEOMI_MOTIONS, 'spin'), title: '테이프 거미 점검 시안', link: '?set=geomi', cols: 4, spacing: 0.6, rowGap: 0.8, dist: 2.6, onlyFront: true, onlySpacing: 0.6 }, // 안개 수렁 Lv35
+  manyeon: { list: forestRow(createManyeon, MANYEON_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'howl', 'tail', 'phase', 'hit', 'die']), title: '늪지기 만년필 점검 시안', link: '?set=manyeon', cols: 4, spacing: 0.7, rowGap: 0.9, dist: 3.4, onlyFront: true, onlySpacing: 0.7 }, // 늪 필드보스 Lv40
   swamp: { list: swamp, title: '갈대 어귀 몬스터 시안', link: '?set=swamp', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 소금쟁이 · 우렁이 · 물풀이
   swampDeep: { list: swampDeep, title: '버들·수렁 몬스터 시안', link: '?set=swampDeep', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 6.2, onlyFront: true, onlySpacing: 0.6 }, // 가물치 · 왜가리 · 먹물 벼루 · 찌릿 장어 · 바위 거북 · 테이프 거미
   swampBoss: { list: swampBoss, title: '늪 보스 시안', link: '?set=swampBoss', cols: 11, spacing: 0.6, rowGap: 1.0, dist: 5.2, onlyFront: true, onlySpacing: 0.7 }, // 늪지기 만년필 · 왕악어
@@ -6249,6 +6251,7 @@ const HUNTS = [
     ['찌릿 장어', ['jangeo']],
     ['바위 거북', ['geobuk']],
     ['테이프 거미', ['geomi', 'geomiSkill']],
+    ['늪지기 만년필', ['manyeon']],
     ['늪 몬스터 묶음', ['swamp', 'swampDeep', 'swampBoss']],
   ]],
   ['후보', [
@@ -6352,6 +6355,7 @@ function strip(N = 12, every = 3, crop = [0.05, 0.1, 0.9, 0.75], t0 = 0) {
   out.width = cols * 300; out.height = Math.ceil(N / cols) * hh;
   const g = out.getContext('2d');
   g.font = 'bold 20px sans-serif';
+  built.forEach((m) => m.reset?.());
   let t = 0.001, f = 0;
   while (f / 30 < t0) { t += 1 / 30; drawFrame(t); f++; }
   for (let i = 0; i < N; i++) {
