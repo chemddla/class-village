@@ -35,6 +35,7 @@ import { createMeok, MEOK_MOTIONS } from './monsters/meok.js';
 import { createJangeo, JANGEO_MOTIONS } from './monsters/jangeo.js';
 import { createGeobuk, GEOBUK_MOTIONS } from './monsters/geobuk.js';
 import { createGeomi, GEOMI_MOTIONS } from './monsters/geomi.js';
+import { createTapeFx } from './monsters/tapefx.js';
 import { createManyeon, MANYEON_MOTIONS } from './monsters/manyeon.js';
 import { createAkeo, AKEO_MOTIONS } from './monsters/akeo.js';
 import { createDog, DOG_MOTIONS, COATS } from './dog.js';
@@ -3911,6 +3912,36 @@ const swamp = [
   ...forestRow(createUreong, UREONG_MOTIONS, 'hide'),
   ...forestRow(createMulpul, MULPUL_MOTIONS, 'squeeze'),
 ];
+// 테이프 거미 스킬 효과 (monsters.html?set=geomiSkill): 게임 크기 거미가 3.5초마다 '칭칭 테이프' → 1.6m 앞 허수아비(학생 자리)가 칭칭 감김
+// 게임처럼 예고 0.8초에 맞춰 동작을 빠르게 틀고(monskill.js setRate), 효과는 tapefx.js 그대로 (게임 m 를 시안 단위로 k 배)
+const geomiSkillRow = [() => {
+  const K = createGeomi();
+  const g = new THREE.Group();
+  g.add(K.root);
+  let fx = null, last = 0, cyc = -1, hit = false, k = 1;
+  return {
+    g, name: 'skill', desc: '칭칭 테이프 (게임 효과)',
+    update(t) {
+      const dt = Math.min(0.1, Math.max(0, t - last));
+      last = t;
+      if (!fx) {
+        k = 1 / (1.7 * g.scale.x); // 게임 m → 몬스터 묶음 안 단위
+        fx = createTapeFx(g, { k });
+        const DUMMY = new THREE.MeshStandardMaterial({ color: '#cdbfe6', roughness: 0.7 });
+        const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.2 * k, 0.6 * k, 6, 16), DUMMY);
+        body.position.set(0, 0.5 * k, 1.6 * k);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.22 * k, 16, 12), DUMMY);
+        head.position.set(0, 1.08 * k, 1.6 * k);
+        g.add(body, head);
+      }
+      const c = Math.floor(t / 3.5), u = t - c * 3.5;
+      if (c !== cyc) { cyc = c; hit = false; K.play('skill'); }
+      K.update(dt * (u < 0.8 ? 1.25 : 1)); // 닿는 순간(동작 1.0초)이 예고 0.8초 끝에 오게
+      if (!hit && u >= 0.8) { hit = true; fx.shoot(0, 0, 0, 0.7, 3.0); fx.wrapOn(0, 1.6 * k, 1.0); }
+      fx.update(dt);
+    },
+  };
+}];
 // 버들 웅덩이 · 안개 수렁 (monsters.html?set=swampDeep): 가물치 · 왜가리 · 먹물 벼루 · 찌릿 장어 · 바위 거북 · 테이프 거미
 const swampDeep = [
   ...forestRow(createGamul, GAMUL_MOTIONS, 'dive'),
@@ -6168,6 +6199,8 @@ const SETS = {
   meok: { list: forestRow(createMeok, MEOK_MOTIONS, 'grind'), title: '먹물 벼루 점검 시안', link: '?set=meok', cols: 4, spacing: 0.6, rowGap: 0.8, dist: 2.6, onlyFront: true, onlySpacing: 0.6 }, // 버들 웅덩이 Lv28
   jangeo: { list: forestRow(createJangeo, JANGEO_MOTIONS, 'zap'), title: '찌릿 장어 점검 시안', link: '?set=jangeo', cols: 4, spacing: 0.6, rowGap: 0.8, dist: 2.6, onlyFront: true, onlySpacing: 0.6 }, // 안개 수렁 Lv33
   geobuk: { list: forestRow(createGeobuk, GEOBUK_MOTIONS, 'rock'), title: '바위 거북 점검 시안', link: '?set=geobuk', cols: 4, spacing: 0.6, rowGap: 0.8, dist: 2.6, onlyFront: true, onlySpacing: 0.6 }, // 안개 수렁
+  geomiSkill: { list: geomiSkillRow, title: '테이프 거미 스킬 효과 시안', link: '?set=geomiSkill', real: 1.25, spacing: 0, dist: 3.2, onlyFront: true }, // 게임 속 크기
+  geomi: { list: forestRow(createGeomi, GEOMI_MOTIONS, 'spin'), title: '테이프 거미 점검 시안', link: '?set=geomi', cols: 4, spacing: 0.6, rowGap: 0.8, dist: 2.6, onlyFront: true, onlySpacing: 0.6 }, // 안개 수렁 Lv35
   swamp: { list: swamp, title: '갈대 어귀 몬스터 시안', link: '?set=swamp', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 소금쟁이 · 우렁이 · 물풀이
   swampDeep: { list: swampDeep, title: '버들·수렁 몬스터 시안', link: '?set=swampDeep', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 6.2, onlyFront: true, onlySpacing: 0.6 }, // 가물치 · 왜가리 · 먹물 벼루 · 찌릿 장어 · 바위 거북 · 테이프 거미
   swampBoss: { list: swampBoss, title: '늪 보스 시안', link: '?set=swampBoss', cols: 11, spacing: 0.6, rowGap: 1.0, dist: 5.2, onlyFront: true, onlySpacing: 0.7 }, // 늪지기 만년필 · 왕악어
@@ -6215,6 +6248,7 @@ const HUNTS = [
     ['먹물 벼루', ['meok']],
     ['찌릿 장어', ['jangeo']],
     ['바위 거북', ['geobuk']],
+    ['테이프 거미', ['geomi', 'geomiSkill']],
     ['늪 몬스터 묶음', ['swamp', 'swampDeep', 'swampBoss']],
   ]],
   ['후보', [
@@ -6306,9 +6340,33 @@ resize();
 
 const clock = new THREE.Clock();
 const tmp = new THREE.Vector3();
-window.__sketch = { built, camera, controls, villager: vRoot, stop: () => renderer.setAnimationLoop(null) }; // 콘솔 점검용: 동작을 프레임마다 돌려 튀는 곳 찾기
-renderer.setAnimationLoop(() => {
-  const t = clock.getElapsedTime();
+// 콘솔 점검용: 동작을 프레임마다 돌려 튀는 곳 찾기 · stop() 으로 멈추고 frame(t) 로 그 순간을 그림 (canvas 를 바로 복사하면 장면 모음을 만들 수 있다)
+window.__sketch = { built, camera, controls, villager: vRoot, renderer, stop: () => renderer.setAnimationLoop(null), frame: (t) => drawFrame(t), strip };
+// 장면 모음: 멈춘 뒤 1/30초씩 돌리며 every 장면마다 화면을 잘라(crop: 왼·위·너비·높이 비율) 4칸씩 한 장에 늘어놓아 화면 위에 띄움 · t0 초부터
+function strip(N = 12, every = 3, crop = [0.05, 0.1, 0.9, 0.75], t0 = 0) {
+  renderer.setAnimationLoop(null);
+  vRoot.visible = false;
+  const cv = renderer.domElement, cols = 4, cw = cv.width, ch = cv.height;
+  const w = Math.round(cw * crop[2]), h = Math.round(ch * crop[3]), hh = Math.round(h * (300 / w));
+  const out = document.createElement('canvas');
+  out.width = cols * 300; out.height = Math.ceil(N / cols) * hh;
+  const g = out.getContext('2d');
+  g.font = 'bold 20px sans-serif';
+  let t = 0.001, f = 0;
+  while (f / 30 < t0) { t += 1 / 30; drawFrame(t); f++; }
+  for (let i = 0; i < N; i++) {
+    for (let k = 0; k < every; k++) { t += 1 / 30; drawFrame(t); f++; }
+    const x = (i % cols) * 300, y = Math.floor(i / cols) * hh;
+    g.drawImage(cv, cw * crop[0], ch * crop[1], w, h, x, y, 300, hh);
+    g.strokeStyle = '#888'; g.strokeRect(x, y, 300, hh);
+    g.fillStyle = '#000'; g.fillText(`${(f / 30).toFixed(2)}s`, x + 6, y + 22);
+  }
+  let img = document.getElementById('stripView');
+  if (!img) { img = document.createElement('img'); img.id = 'stripView'; img.style.cssText = 'position:fixed;left:0;top:0;width:100vw;z-index:99;background:#fff'; document.body.appendChild(img); }
+  img.src = out.toDataURL();
+}
+renderer.setAnimationLoop(() => drawFrame(clock.getElapsedTime()));
+function drawFrame(t) {
   built.forEach((m) => m.update(t));
   built.forEach((m) => syncToon(m.g, true));
   syncToon(vRoot, true);
@@ -6323,4 +6381,4 @@ renderer.setAnimationLoop(() => {
     tags[i].style.left = `${(tmp.x * 0.5 + 0.5) * innerWidth}px`;
     tags[i].style.top = `${y}px`;
   });
-});
+}
