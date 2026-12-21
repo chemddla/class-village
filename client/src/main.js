@@ -6706,8 +6706,8 @@ const warmJobs = [
   // 2026-12-11·14 테스트 서버 기록 [늦은 셰이더 무엇] 1위(64번). 꾸밈마다 하나씩 세워 셰이더를 만들어 둔다 (19가지, 모양은 어차피 캐시된다)
   () => {
     const g = new THREE.Group();
-    const spot = Object.values(SPOT_BY_ID)[0];
-    for (const id of Object.keys(DECOR_BY_ID)) g.add(makeDecor(id, spot).g);
+    const spots = Object.values(SPOT_BY_ID); // 꾸밈마다 제 종류 자리에: 바닥은 넓이(area)가 있어야 한다 (첫 자리가 의자 자리로 바뀐 뒤 바닥에서 오류가 나 뒤 준비가 빠졌다, 2026-12-21)
+    for (const [id, d] of Object.entries(DECOR_BY_ID)) g.add(makeDecor(id, spots.find((p) => p.cat === d.cat) ?? spots[0]).g);
     // 학생 집(home.js: 밤에 창이 켜지는 litToon)·집 안 방(vertexColorToon)도 입장 뒤 서버 상태로 세운다 (기록 [늦은 셰이더 무엇] 'Mesh<Group MeshToonMaterial 꼭짓점색' 23번)
     const box = new THREE.BoxGeometry(0.01, 0.01, 0.01);
     for (const mat of [litToon(), vertexColorToon]) g.add(addOutline(new THREE.Mesh(box, mat), 0.02));
