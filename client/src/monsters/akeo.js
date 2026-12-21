@@ -7,7 +7,7 @@
 //   · 꼬리 휘두르기(빙글) · 분노(몸을 일으켜 쿵쿵 · 턱을 딱딱) · 쓰러짐(배를 드러내고 발랑 뒤집힘)
 // 싸움(언제 무엇을 하는지·바닥 예고·맞았는지)은 forestboss.js. 여기는 몸과 동작 자세만. 몸 묶음·얼굴·공통 동작은 forestkit.js
 import * as THREE from 'three';
-import { createCritter, PI, seg, smooth, wobble, lerp } from './forestkit.js';
+import { createCritter, PI, seg, smooth, wobble, lerp, loft, at, topAt } from './forestkit.js';
 
 // hit: 공격이 닿는 때 (초) · dash 는 run 동안 앞으로 달린다 — forestboss.js 가 같은 값을 쓴다 (늑대 우두머리와 같은 짜임)
 export const AKEO_MOTIONS = {
@@ -23,74 +23,6 @@ export const AKEO_MOTIONS = {
 const TOP = 0.092;
 const YC = 0.035; // 몸 가운데 높이 (구르기 축)
 const TAIL_L = [0.03, 0.028, 0.026, 0.024, 0.022, 0.02, 0.018];
-
-// ── 매끈한 몸 빚기: 앞뒤로 늘어선 단면(둥근 네모꼴) 사이를 부드럽게 이어 한 덩어리로 ──
-// st: [{ z, w(반폭), ht(위 높이), hb(아래 깊이), y(단면 가운데) }] · paint(sy, z): 단면 위치(sy: 아래 -1 ~ 위 1)마다 색
-const cr1 = (a, b, c, d, t) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t);
-const KEYS = ['z', 'w', 'ht', 'hb', 'y'];
-function loft(st, paint, { sub = 5, n = 2.6, seg: S = 26 } = {}) {
-  const rings = [];
-  const g = (j) => st[Math.max(0, Math.min(st.length - 1, j))];
-  for (let i = 0; i < st.length - 1; i++) {
-    const last = i === st.length - 2;
-    for (let k = 0; k < (last ? sub + 1 : sub); k++) {
-      const r = {};
-      for (const key of KEYS) r[key] = cr1(g(i - 1)[key], g(i)[key], g(i + 1)[key], g(i + 2)[key], k / sub);
-      rings.push(r);
-    }
-  }
-  const pos = [], col = [], idx = [];
-  const c = new THREE.Color();
-  for (const r of rings) {
-    for (let j = 0; j < S; j++) {
-      const a = (j / S) * PI * 2, ca = Math.cos(a), sa = Math.sin(a);
-      const ex = Math.sign(ca) * Math.abs(ca) ** (2 / n), ey = Math.sign(sa) * Math.abs(sa) ** (2 / n);
-      pos.push(r.w * ex, r.y + (ey > 0 ? r.ht : r.hb) * ey, r.z);
-      paint(c, sa, r.z);
-      col.push(c.r, c.g, c.b);
-    }
-  }
-  const flip = rings[rings.length - 1].z < rings[0].z;
-  const tri = (a, b, d) => (flip ? idx.push(a, d, b) : idx.push(a, b, d));
-  for (let i = 0; i < rings.length - 1; i++) {
-    for (let j = 0; j < S; j++) {
-      const a = i * S + j, b = i * S + ((j + 1) % S), d = a + S, e = b + S;
-      tri(a, b, d);
-      tri(b, e, d);
-    }
-  }
-  for (const [ri, out] of [[0, -1], [rings.length - 1, 1]]) { // 두 끝 막기
-    const r = rings[ri];
-    const ci = pos.length / 3;
-    pos.push(0, r.y + (r.ht - r.hb) * 0.3, r.z);
-    paint(c, 0, r.z);
-    col.push(c.r, c.g, c.b);
-    for (let j = 0; j < S; j++) {
-      const a = ri * S + j, b = ri * S + ((j + 1) % S);
-      if (out > 0) tri(ci, a, b); else tri(ci, b, a);
-    }
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  return geo;
-}
-// z 자리의 단면 (단면 사이를 곧게 이어 어림)
-function at(st, z) {
-  const s = [...st].sort((p, q) => p.z - q.z);
-  if (z <= s[0].z) return s[0];
-  for (let i = 0; i < s.length - 1; i++) {
-    if (z <= s[i + 1].z) {
-      const t = (z - s[i].z) / (s[i + 1].z - s[i].z), r = {};
-      for (const key of KEYS) r[key] = lerp(s[i][key], s[i + 1][key], t);
-      return r;
-    }
-  }
-  return s[s.length - 1];
-}
-const topAt = (r, x) => r.y + r.ht * Math.max(0, 1 - Math.min(1, Math.abs(x) / r.w) ** 2.6) ** (1 / 2.6);
 
 // 몸통 · 머리(머리뼈+위턱) · 아래턱 단면
 const TORSO = [
