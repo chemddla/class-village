@@ -4,7 +4,8 @@
 // 스킬 '찌릿 고리': 똬리 틀듯 웅크려 부르르 전기를 모았다가 몸을 쫙 펴며 사방으로 번쩍 (1.1초에 닿음)
 // 몸 묶음·얼굴·공통 동작은 forestkit.js
 import * as THREE from 'three';
-import { createCritter, PI, seg, smooth, lerp } from './forestkit.js';
+import { createCritter, PI, seg, smooth, lerp, wobble, bounce, outBack } from './forestkit.js';
+import { angerPulse } from './anger.js';
 
 export const JANGEO_MOTIONS = {
   walk: { label: '걷기 (스르르)', loop: true },
@@ -303,7 +304,74 @@ export function createJangeo({ fxParent = null, onDone = null, outlineScale = 1 
       if (u > HIT + 0.15 && u < HIT + 0.9 && (zapT -= dt) <= 0) { const i = 1 + Math.floor(Math.random() * 6); crawl(i, i + 2, { life: 0.16, w: 0.7 }); zapT = 0.12 + Math.random() * 0.1; } // 남은 찌릿함
       return true;
     }
-    if (state === 'die') { if (once('dz2', 0.55)) crawl(2, 6, { life: 0.25, w: 0.6 }); if (once('dz3', 0.9)) zap(head.position, 2, 0.02, { life: 0.2, w: 0.5 }); } // 쓰러지며 찌직, 마지막으로 피식
+    if (state === 'notice') {
+      // 깜짝: 몸을 꼿꼿이 쭉 세우며 머리를 쳐들고, 몸에서 찌릿 한 번 (긴 몸이라 폴짝 뛰지 않음)
+      const up = outBack(seg(u, 0.05, 0.3)) * (1 - smooth(seg(u, 1.0, 1.35)));
+      P.rise = 1 + 0.18 * up;
+      P.amp = 0.35 * (1 - 0.7 * up);
+      P.nod = -0.35 * up;
+      P.glow = 0.3 + 0.6 * up * Math.exp(-3 * Math.max(0, u - 0.2));
+      if (once('spark', 0.12)) { crawl(2, 7, { life: 0.22, w: 0.8 }); zap(head.position, 3, 0.03, { life: 0.22, w: 0.8, flat: 0.2 }); }
+      P.eyeS = 1 + 0.35 * up;
+      P.blink = 1;
+      P.mouth = 'o';
+      P.bang = u < 0.08 ? 0 : u < 1.0 ? outBack(seg(u, 0.08, 0.28)) : 1 - seg(u, 1.0, 1.3);
+      P.perk = up;
+      return true;
+    }
+    if (state === 'angry') {
+      // 성남: 머리를 낮추고 몸을 부르르 떨며 번개 줄이 번쩍번쩍, 몸 곳곳에서 지직 (몸은 살짝만 붉게)
+      const on = smooth(seg(u, 0.08, 0.22)) * (1 - smooth(seg(u, 0.85, 1.05)));
+      P.rise = 1 - 0.12 * on;
+      P.reach = -0.25 * on;
+      P.nod = 0.25 * on;
+      P.shiver = on;
+      P.amp = 0.35 + 0.15 * on * Math.sin(u * 40);
+      P.glow = 0.3 + on * (0.6 + 0.5 * Math.abs(Math.sin(u * 28)));
+      if (on > 0.5 && (zapT -= dt) <= 0) { const i = 1 + Math.floor(Math.random() * 6); crawl(i, i + 2, { life: 0.18, w: 0.8 }); zapT = 0.12 + Math.random() * 0.08; }
+      P.eyes = 'angry';
+      P.blink = 1;
+      P.mouth = 'grit';
+      P.anger = angerPulse(u - 0.12, t);
+      P.red = 0.15 * on;
+      P.perk = on;
+      return true;
+    }
+    if (state === 'hit') {
+      // 맞음: 머리가 뒤로 휙 젖혀지고 몸이 물결치듯 휘청, 찌직 (몸 전체가 뒤로 넘어가지 않게)
+      if (once('fx', 0)) hooks.hitFx();
+      const w = wobble(u, 6, 22);
+      P.flash = u < 0.12 ? 1 - u / 0.12 : 0;
+      P.nod = -0.6 * Math.exp(-6 * u);
+      P.reach = -0.35 * Math.exp(-5 * u);
+      P.wave = t * 2 + 3 * w;
+      P.amp = 0.35 + 0.5 * Math.abs(w);
+      P.shiver = 0.6 * Math.exp(-4 * u);
+      P.eyes = u < 0.6 ? 'squint' : 'open';
+      P.mouth = u < 0.5 ? 'o' : 'frown';
+      return true;
+    }
+    if (state === 'die') {
+      // 쓰러짐: 부르르 떨며 비틀 → 몸이 스르르 무너져 땅에 길게 뻗고 살짝 배를 보이며 뒤집힘 · 찌직, 마지막으로 피식 → 펑
+      if (once('fx', 0)) hooks.hitFx();
+      P.flash = u < 0.15 ? 1 - u / 0.15 : 0;
+      const fall = smooth(seg(u, 0.2, 0.6));
+      P.shiver = (1 - seg(u, 0, 0.35)) * 0.8;
+      P.wave = t * 2 + 2 * seg(u, 0, 0.6);
+      P.amp = 0.35 + 0.3 * Math.sin(seg(u, 0, 0.5) * PI);
+      P.nod = 0.4 * fall;
+      P.limp = fall;
+      P.rz = 0.45 * smooth(seg(u, 0.5, 0.75)) - 0.05 * bounce(u - 0.6, 7, 20); // 살짝 배를 보이며 뒤집힘
+      P.glow = 0.3 * (1 - fall) + 0.5 * Math.exp(-8 * Math.abs(u - 0.55));
+      P.eyes = u < 0.3 ? 'squint' : 'dead';
+      P.mouth = 'wavy';
+      P.blink = 1;
+      if (once('dz2', 0.55)) crawl(2, 6, { life: 0.25, w: 0.6 });
+      if (once('dz3', 0.9)) zap(head.position, 2, 0.02, { life: 0.2, w: 0.5 });
+      if (u > 1.25) P.show = u < 1.4 ? 1 + 0.12 * seg(u, 1.25, 1.4) : 1.12 * (1 - smooth(seg(u, 1.4, 1.52)));
+      if (once('puff', 1.4)) { C.poof(core, 0.03); hooks.dieFx(); }
+      return true;
+    }
     return false;
   };
 
@@ -358,16 +426,30 @@ export function createJangeo({ fxParent = null, onDone = null, outlineScale = 1 
     glowU.value = glow;
   };
 
+  // 선 자세의 마디 자리 (z, 높이): 꼬리 쪽은 땅에 눕고, 부드럽게 휘어 올라 곧추서고, 목 끝은 앞으로 살짝 숙임
+  // 같은 마디 간격으로 이어 그려서 꺾임 없는 매끈한 S (비스듬한 막대나 꺾인 장화처럼 보이지 않게)
+  const STAND = [];
+  {
+    const STEP = 0.0215;
+    let z = -0.085, y = 0;
+    STAND.push([z, y]);
+    for (let i = 1; i < N; i++) {
+      const kk = (i - 0.5) / (N - 1);
+      const th = PI * 0.47 * smooth(seg(kk, 0.15, 0.72)) - 0.55 * smooth(seg(kk, 0.78, 1)); // 땅과 이룬 각
+      z += STEP * Math.cos(th); y += STEP * Math.sin(th);
+      STAND.push([z, y]);
+    }
+  }
   hooks.apply = (P, { t, dt }) => {
     arcTick(dt);
     // 꼬리는 뒤쪽 땅에 눕고, 몸 앞쪽은 점점 일어나 머리가 앞을 본다. 좌우로 물결
     let prev = null;
     for (const [i, { g }] of segs.entries()) {
       const k = i / (N - 1);
-      const up = smooth(seg(k, 0.35, 1)) * P.rise * (1 - P.limp);
+      const up = smooth(seg(k, 0.4, 1)) ** 0.85 * P.rise * (1 - P.limp);
       const L = P.limp ?? 0; // 쓰러지면 몸이 땅에 길게 뻗음 (선 몸 길이만큼 펴야 뭉툭한 덩어리처럼 줄어 보이지 않음)
-      let z = lerp(-0.075 - 0.04 * L, 0.02 + 0.06 * L, k) + 0.045 * P.reach * k * k;
-      let y = segs[i].r + 0.0005 + 0.085 * up + Math.sin(P.wave * 1.0 - k * 4 + 1) * 0.006 * P.bob * up; // 걷기: 선 몸이 위아래로 굽이침
+      let z = lerp(STAND[i][0], lerp(-0.115, 0.08, k), L) + 0.045 * P.reach * k * k;
+      let y = segs[i].r + 0.0005 + STAND[i][1] * P.rise * (1 - L) + Math.sin(P.wave * 1.0 - k * 4 + 1) * 0.006 * P.bob * up; // 걷기: 선 몸이 위아래로 굽이침
       let x = Math.sin(P.wave - k * P.twist) * 0.018 * P.amp * (1 - 0.6 * up) + Math.sin(t * 70 + i * 0.6) * 0.0012 * P.shiver; // 부르르: 몸을 따라 잘게 떨림
       x += Math.sin(k * PI * 1.6 + 0.4) * 0.014 * L; // 쓰러진 몸은 느슨한 S 자
       if (P.coil > 0) { // 똬리 자리와 섞음: 꼬리(s=1)는 바깥, 머리 쪽으로 갈수록 안으로 감겨 들어가 가운데서 일어섬
