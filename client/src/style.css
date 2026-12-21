@@ -1157,7 +1157,20 @@ body:has(#burger-game:not(.hidden)) #toast { z-index: 60; } /* 주방 화면 위
 #job-pick .jp-warn { color: #b5772a; font-size: 12px; }
 #job-pick .jp-go { margin-top: 8px; padding: 9px 20px; border: 0; border-radius: 14px; background: var(--accent); box-shadow: 0 4px 0 var(--accent-dark); color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
 #job-pick .jp-go:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--accent-dark); }
+/* 1차 직업 설명 아래: 그 직업이 Lv 30에 고를 2차 갈래 미리보기 */
+#job-pick .jp-next { margin-top: 10px; padding: 8px 8px 10px; border-radius: 12px; border: 2px dashed color-mix(in srgb, var(--jc) 45%, #e3d3b5); background: #fffaf0; }
+#job-pick .jp-next-head { margin: 0 0 6px !important; font-size: 13px; color: color-mix(in srgb, var(--jc) 60%, var(--ink)); }
+#job-pick .jp-next-head span { margin: 0 4px; }
+#job-pick .jp-next-row { display: grid; grid-template-columns: repeat(var(--m, 3), 1fr); gap: 8px; }
+#job-pick .jp-next-card { display: flex; flex-direction: column; align-items: center; padding: 0 4px 6px; border-radius: 12px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--jc) 18%, #fff) 0%, #fffaf0 80%); box-shadow: 0 3px 0 color-mix(in srgb, var(--jc) 25%, #e3d3b5); }
+#job-pick .jp-next-card img { width: 100%; max-width: 112px; aspect-ratio: 3 / 3.9; object-fit: cover; object-position: top; margin-bottom: 2px; }
+#job-pick .jp-next-card b { position: relative; font-size: 14px !important; }
+#job-pick .jp-next-card small { font-size: 11px; color: var(--muted); }
+#job-pick .jp-next-card p { margin: 3px 0 0 !important; font-size: 11px; line-height: 1.35; color: var(--ink); }
+#job-pick .jp-next-note { margin: 6px 0 0 !important; font-size: 11px; color: var(--muted); }
 @media (max-width: 560px) { #job-pick .jp-cards { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 560px) { #job-pick .jp-next-row { grid-template-columns: 1fr; } #job-pick .jp-next-card img { max-width: 90px; } }
 
 /* 휴대폰 세로: 위쪽 칸들이 서로 겹치지 않게 (날씨·접속 칸은 작게 세로로 쌓고, 메뉴 단추와 안내 카드는 그 아래로 내린다) */
 @media (max-width: 600px) {
@@ -1347,3 +1360,33 @@ body:has(#burger-game:not(.hidden)) #toast { z-index: 60; } /* 주방 화면 위
 #cafe-bar .cafe-say input { flex: 1; min-width: 0; padding: 6px 10px; border: 2px solid #efe5d2; border-radius: 10px; font: inherit; font-weight: 600; background: #fff; color: var(--ink); }
 #cafe-bar .cafe-say input:focus { outline: none; border-color: #ffc86b; }
 #cafe-bar .cafe-say button { padding: 6px 10px; border: 0; border-radius: 10px; background: #ffe3a3; font-weight: 800; color: var(--ink); cursor: pointer; }
+
+/* 안개 늪 물안개 (main.js swampMist): 가운데는 맑고 가장자리로 갈수록 뿌옇게 · 안개 덩어리가 천천히 흘러간다. opacity 는 늪에 들어간 정도 */
+#swamp-mist { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+#swamp-mist.off { display: none; }
+#swamp-mist i { position: absolute; display: block; }
+#swamp-mist i:first-child { inset: 0; background: radial-gradient(ellipse 62% 58% at 50% 52%, rgba(214, 224, 208, 0) 38%, rgba(214, 224, 208, 0.42) 72%, rgba(200, 212, 196, 0.78) 100%); }
+#swamp-mist i:last-child { /* 흘러가는 안개 덩어리: 가운데는 가린다 (가림은 제자리, 안의 b 만 흐른다) */
+  inset: 0; opacity: 0.6;
+  -webkit-mask-image: radial-gradient(ellipse 48% 50% at 50% 52%, transparent 35%, #000 80%);
+  mask-image: radial-gradient(ellipse 48% 50% at 50% 52%, transparent 35%, #000 80%);
+}
+#swamp-mist b {
+  position: absolute; top: 0; bottom: 0; left: -560px; right: 0; display: block;
+  background:
+    radial-gradient(closest-side, rgba(228, 236, 222, 0.8), rgba(228, 236, 222, 0)) 0 0 / 560px 360px,
+    radial-gradient(closest-side, rgba(212, 224, 206, 0.65), rgba(212, 224, 206, 0)) 280px 170px / 560px 340px;
+  animation: swamp-mist-drift 40s linear infinite; will-change: transform;
+}
+@keyframes swamp-mist-drift { from { transform: translateX(0); } to { transform: translateX(560px); } }
+
+/* 내 상태 이상 칸 (HP 바 밑, main.js statusFxTick): 걸린 것만 작은 딱지로 */
+#status-fx { display: flex; flex-wrap: wrap; gap: 4px; padding: 1px 0 0 2px; max-width: 200px; }
+#status-fx.hidden { display: none; }
+#status-fx .fx { display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px 2px 3px; border-radius: 999px; font-size: 11.5px; line-height: 1; white-space: nowrap; border: 1.5px solid; animation: fx-in 0.25s ease-out; }
+#status-fx .fx svg, #status-fx .fx img { width: 17px; height: 17px; flex: none; }
+#status-fx .fx b { font-weight: 900; }
+#status-fx .fx small { font-size: 10.5px; font-weight: 700; opacity: 0.8; font-variant-numeric: tabular-nums; }
+#status-fx .fx.slow { background: #fff1d2; border-color: #f2b53a; color: #8a5a10; }
+#status-fx .fx.stun { background: #fff8cf; border-color: #ffd23a; color: #7a6208; }
+@keyframes fx-in { from { transform: scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
