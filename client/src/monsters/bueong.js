@@ -30,11 +30,34 @@ export function createBueong({ fxParent = null, onDone = null, outlineScale = 1 
   // 몸: 아래쪽 달걀 몸통 + 크림색 가슴(점무늬)
   add(sph(1, 22, 16).scale(0.04, 0.042, 0.037).translate(0, 0.042, 0), BROWN, core, '몸');
   add(sph(1, 16, 12).scale(0.026, 0.028, 0.014).translate(0, 0.036, 0.026), CREAM, core, '가슴');
-  for (const [x, y] of [[-0.01, 0.045], [0.009, 0.042], [0, 0.03], [-0.012, 0.025], [0.012, 0.027]]) {
-    const o = add(new THREE.ConeGeometry(0.0028, 0.005, 3).rotateX(PI), DARK, core, '점');
-    o.position.set(x, y, 0.039 - Math.abs(x) * 0.4);
-    o.rotation.x = -0.35;
-    o.userData.noOutline = true;
+  // 가슴 무늬: 크림 가슴 겉면에 짙은 밤색 깃 끝 무늬가 줄지어 (예전 원뿔 점은 가슴 속에 묻혀 거의 안 보였다)
+  const CHEST = { c: [0, 0.036, 0.026], r: [0.026, 0.028, 0.014] };
+  const MARK = new THREE.SphereGeometry(1, 10, 6);
+  for (const [x, y] of [[-0.008, 0.049], [0.008, 0.049], [-0.014, 0.037], [0, 0.039], [0.014, 0.037], [-0.007, 0.026], [0.007, 0.026]]) {
+    const [cx, cy, cz] = CHEST.c, [rx, ry, rz] = CHEST.r;
+    const q = 1 - ((x - cx) / rx) ** 2 - ((y - cy) / ry) ** 2;
+    if (q <= 0) continue;
+    const z = cz + rz * Math.sqrt(q);
+    const n = new THREE.Vector3((x - cx) / rx ** 2, (y - cy) / ry ** 2, (z - cz) / rz ** 2).normalize();
+    const o = add(MARK, DARK, core, '가슴 무늬', 0);
+    o.scale.set(0.0017, 0.0027, 0.0006); // 세로로 길쭉한 깃 끝 (작고 드문드문: 크고 많으면 초코칩 쿠키 같았다)
+    o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+    o.position.set(x, y, z).addScaledVector(n, 0.0002);
+  }
+  // 목: 머리와 몸 사이를 메워 눈사람처럼 두 공이 겹쳐 보이지 않게 (부엉이는 목이 안 보임)
+  add(sph(1, 20, 14).scale(0.035, 0.022, 0.032).translate(0, 0.071, -0.002), BROWN, core, '목');
+  // 등 무늬: 등과 뒤통수에 크림 점 · 꽁지깃
+  for (const [x, y, z] of [[-0.014, 0.06, -0.034], [0.012, 0.064, -0.033], [0, 0.05, -0.037], [-0.02, 0.042, -0.031], [0.019, 0.045, -0.031], [-0.008, 0.032, -0.036], [0.009, 0.028, -0.035]]) {
+    const n = new THREE.Vector3(x / 0.04 ** 2, (y - 0.042) / 0.042 ** 2, z / 0.037 ** 2).normalize();
+    const o = add(MARK, CREAM, core, '등 점', 0);
+    o.scale.set(0.0028, 0.002, 0.0006);
+    o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+    o.position.set(x, y, z).addScaledVector(n, 0.0004);
+  }
+  for (const [x, rz] of [[-0.0065, 0.25], [0, 0], [0.0065, -0.25]]) { // 꽁지깃: 몸 뒤 아래로 짧고 넓게 (길면 나뭇가지처럼 삐죽해 보였다)
+    const o = add(new THREE.SphereGeometry(1, 12, 8).scale(0.0065, 0.0018, 0.0085).translate(0, 0, -0.007), DARK, core, '꽁지깃', 0.0009);
+    o.position.set(x, 0.015, -0.031);
+    o.rotation.set(0.95, rz, 0);
   }
   // 머리 (고개 돌리기): 동그란 머리 · 얼굴판 둘 · 부리 · 귀깃
   const head = new THREE.Group();
@@ -45,7 +68,7 @@ export function createBueong({ fxParent = null, onDone = null, outlineScale = 1 
   // 얼굴판: 큼직한 동그라미 둘이 가운데에서 거의 맞닿음 (부엉이 눈테)
   // 얼굴판: 머리 겉면에 그대로 덮은 동그란 판 (앞에서 보면 딱 동그라미 · 머리에 가려지지 않음, 가운데만 살짝 볼록)
   const LIFT = 0.0012;
-  const DISC_SHAPE = { parent: head, c: HEAD.c, r: HEAD.r.map((v) => v + LIFT) }; // 눈 그림은 판 겉면 위에
+  const DISC_SHAPE = { parent: head, c: HEAD.c, r: HEAD.r.map((v) => v + LIFT + 0.0026) }; // 눈 그림은 판 겉면 위에 (판 가운데 볼록 + 판을 앞으로 당겨 그리는 몫만큼 더 띄움: 같은 높이면 아래에서 볼 때 판이 한쪽 눈을 덮어 흐렸다)
   const discs = [-1, 1].map(() => DISC_SHAPE);
   const onHead = (x, y, push) => {
     const [cx, cy, cz] = HEAD.c, [rx, ry, rz] = HEAD.r;
@@ -74,12 +97,35 @@ export function createBueong({ fxParent = null, onDone = null, outlineScale = 1 
   }
   const beak = add(new THREE.ConeGeometry(0.0055, 0.014, 8).rotateX(PI * 0.62), BEAK, head, '부리');
   beak.position.set(0, -0.003, 0.036);
+  // 귀깃: 머리 위 양옆에 길게 솟은 깃 다발. 밑은 머리에 묻히고 넓으며, 위로 갈수록 가늘어져 끝이 뾰족하고 바깥으로 살짝 휨
+  // 앞 깃 둘이 끝에서 살짝 갈라지고, 뒤에 짙은 깃 하나가 겹쳐 테두리처럼 보임
+  // (예전엔 끝이 둥근 깃 셋을 부채처럼 펼쳐 작은 손가락 같았고, 넓적한 한 장은 고양이 귀 같았다)
+  const tuftGeo = (bend) => { // bend: 끝이 휘는 쪽 (+x 또는 -x). 좌우를 scale 음수로 뒤집으면 테두리 선이 사라져서 모양 자체를 따로 만듦
+    const g = new THREE.SphereGeometry(1, 16, 12).translate(0, 1, 0);
+    const p = g.attributes.position;
+    for (let k = 0; k < p.count; k++) {
+      const t = p.getY(k) / 2; // 0 밑 ~ 1 끝
+      const w = Math.pow(1 - t, 0.6) * 1.3; // 위로 갈수록 가늘게 → 뾰족한 끝
+      p.setX(k, p.getX(k) * w + bend * 0.5 * t * t);
+      p.setZ(k, p.getZ(k) * w);
+    }
+    g.computeVertexNormals();
+    return g;
+  };
   for (const s of [-1, 1]) {
-    const tuft = add(new THREE.ConeGeometry(0.008, 0.02, 8), BROWN, head, '귀깃');
-    tuft.position.set(s * 0.024, 0.036, 0.004);
-    tuft.rotation.set(-0.15, 0, -s * 0.45);
+    const tuft = new THREE.Group();
+    tuft.position.set(s * 0.022, 0.025, 0.003); // 밑동은 머리 속에 묻어 이음매가 안 보이게
+    tuft.rotation.set(-0.2, 0, -s * 0.28);
+    head.add(tuft);
+    // [옆 자리, 앞뒤, 길이, 너비, 기울기, 색]: 뒤 짙은 깃(가장 김) · 바깥 앞 깃 · 안쪽 앞 깃(짧음)
+    for (const [dx, dz, len, wid, tilt, m] of [[0.0012, -0.0022, 0.026, 0.0068, -0.05, DARK], [0.0016, 0.0006, 0.023, 0.0058, -0.1, BROWN], [-0.0024, 0.0006, 0.018, 0.0052, 0.14, BROWN]]) {
+      const f = add(tuftGeo(s).scale(wid, len / 2, wid * 0.55), m, tuft, '귀깃', 0.0014); // 크기는 모양에 넣음: 부품을 scale 로 줄이면 테두리 선도 같이 줄어 안 보였다
+      f.position.set(s * dx, 0, dz);
+      f.rotation.z = s * tilt;
+    }
   }
   C.makeFace(HEAD, { eye: 0.05, gap: 0.0158, y: 0.007, eyeShapes: discs, mouth: 'smile', mouthY: -0.014, mouthW: 0.009 }); // 볼터치는 얼굴판에 덮여 뺌
+  core.traverse((o) => { if (o.name === '눈') { o.material.roughness = 1; o.material.metalness = 0; } }); // 눈 그림이 빛을 받아 번들거리면 한쪽 눈동자가 갈색으로 흐려 보였다
   // 날개: 다른 새들처럼 몸 옆구리 겉면을 따라 휘어 착 붙은 접은 날개 (어깨는 둥글고 아래·뒤로 갈수록 뾰족, 끝에 깃털 결)
   // 몸(타원) 겉면 위 자리로 바로 잼: t 어깨(0) → 날개 끝(1), v 앞(-1) ~ 뒤(+1). 어깨를 축으로 퍼덕일 때 벌어짐
   const BODY_C = [0, 0.042, 0], BODY_R = [0.04, 0.042, 0.037];
@@ -234,7 +280,7 @@ export function createBueong({ fxParent = null, onDone = null, outlineScale = 1 
   // 나들이 (게임이 setAir 로 정함): lift 땅에서 뜬 높이(몬스터 크기 기준) · move 앞으로 나는 정도 · brake 내려앉는 정도 · shake 흔들림 · down 아래로 내리꽂음
   let lift = 0, move = 0, brake = 0, shake = 0, down = 0;
   hooks.pose = (P, { state, u, t, once }) => {
-    P.hy = 0; P.hz = 0; P.hx = 0; P.wing = 0; P.tuck = 0; // 머리 돌림·갸웃·숙임 · 날개 펼침 · 발 접기
+    P.hy = 0; P.hz = 0; P.hx = 0; P.wing = 0; P.tuck = 0; P.face = 0; P.stepL = 0; P.stepR = 0; // 머리 돌림·갸웃·숙임 · 날개 펼침 · 발 접기 · 편 날개 겉면을 앞으로 · 발 들기
     if (state === 'air') {
       // 숲 위를 훨훨: 뜰 땐 크게 퍼덕, 앞으로 날면 몸을 숙이고 발을 뒤로 접어 미끄러지듯 (부엉이답게 가끔만 퍼덕), 내려앉을 땐 날개 활짝·발을 앞으로
       const glide = move * (1 - brake);
@@ -272,6 +318,7 @@ export function createBueong({ fxParent = null, onDone = null, outlineScale = 1 
       P.y = Math.abs(Math.sin(ph * PI)) * 0.006;
       P.wing = 0.1 * Math.abs(Math.sin(ph * PI));
       P.hz = -P.rz * 0.6;
+      P.stepL = Math.max(0, Math.sin(ph * PI)); P.stepR = Math.max(0, -Math.sin(ph * PI)); // 기우는 쪽 반대 발을 번갈아 듦 (예전엔 두 발이 땅에 붙은 채 미끄러지듯 뒤뚱했다)
       return true;
     }
     if (state === 'hoot') {
@@ -291,7 +338,7 @@ export function createBueong({ fxParent = null, onDone = null, outlineScale = 1 
       const rise = seg(u, 0.1, 0.32);
       const dive = seg(u, 0.32, 0.47);
       const land = smooth(seg(u, 0.6, 1.0));
-      P.wing = (spread + 0.4 * Math.sin(u * 40) * (u < 0.47 ? 1 : 0)) * (1 - land);
+      P.wing = (spread + 0.4 * Math.sin(u * 40) * (u < 0.47 ? 1 : 0)) * (1 - smooth(seg(u, 0.55, 0.7))); // 내려앉으며 날개를 재빨리 접음 (처진 채 오래 있으면 반쯤 접힌 날개가 몸 뒤로 막대처럼 삐죽했다)
       P.y = lerp(smooth(rise) * 0.05 * (1 - dive), 0, land); // 떠오름도 살며시 시작
       P.z = lerp(0.07 * dive * dive, 0, land);
       P.rx = u < 0.47 ? 0.7 * dive : lerp(0.7, 0, smooth(seg(u, 0.47, 0.8)));
@@ -310,29 +357,36 @@ export function createBueong({ fxParent = null, onDone = null, outlineScale = 1 
       P.mouth = 'grit';
       return true;
     }
+    if (state === 'notice' || state === 'angry') P.face = 1; // 서서 날개를 들 땐 겉면이 앞을 보게 (누운 채 펴면 앞에서 나뭇가지처럼 가늘었다)
     if (state === 'notice') P.wing = 0.75 * Math.sin(seg(u, 0.12, 0.7) * PI) ** 2; // 깜짝! 날개를 위로 확 들었다 내림 (옆으로 쭉 뻗어 굳지 않게)
     if (state === 'angry') { const on = smooth(seg(u, 0.1, 0.25)) * (1 - smooth(seg(u, 0.85, 1.05))); P.wing = on * (0.6 + 0.25 * Math.sin(u * 20)); } // 화남: 날개를 치켜들고 파닥파닥 (살며시 들었다 살며시 내림)
     return false;
   };
 
   const _q = new THREE.Quaternion(), _e = new THREE.Euler();
-  let openK = 0, openHold = 0; // 날개 편 정도 (0 접음 ~ 1 폄) · 편 채로 남은 시간
+  let openK = 0, openHold = 0, faceK = 0; // 날개 편 정도 (0 접음 ~ 1 폄) · 편 채로 남은 시간
   hooks.apply = (P, { dt }) => {
     head.rotation.set(P.hx, P.hy, P.hz);
+    P.red = 0; // 화남 때 공통 동작이 넣는 붉은 기운을 끔: 갈색 몸에 섞이면 온몸이 주황색으로 바뀌어 보였다
     core.position.y = lift; // 나들이 높이
-    feet.forEach((f) => (f.rotation.x = 1.3 * (P.tuck ?? 0))); // 날 때는 발을 뒤로 접음
-    const spread = Math.max(0, P.wing + 0.6 * P.limp);
+    feet.forEach((f, i) => {
+      const up = i ? P.stepR : P.stepL;
+      f.rotation.x = 1.3 * (P.tuck ?? 0) - 0.5 * up; // 날 때는 발을 뒤로 접음 · 걸을 땐 발끝을 들며
+      f.position.y = 0.0058 + 0.006 * up; // 발을 들어 올림
+    });
+    const spread = Math.max(0, P.wing); // 쓰러질 땐 날개를 접은 채 누움 (예전엔 늘어지며 펴져서 누운 몸 위로 날개 하나가 하늘로 꼿꼿이 솟았다)
     // 접고 펴기는 따로 천천히: 퍼덕이다 잠깐 날개가 내려와도(화남·급강하) 접은 날개로 깜빡 바뀌지 않게, 벌어지면 0.35초 동안은 편 채로 둠
     if (spread > 0.12) openHold = 0.25; else openHold -= dt;
     const want = openHold > 0 ? 1 : 0;
     openK += (want - openK) * Math.min(1, dt * (want ? 12 : 5)); // 펼 땐 재빨리, 접을 땐 천천히 (날개를 차곡차곡 접어 넣듯)
     const fold = 1 - smooth(openK);
+    faceK += ((P.face ?? 0) - faceK) * Math.min(1, dt * 10);
     wings.forEach(({ s, arm, hand, shell, qFold }) => {
-      _q.setFromEuler(_e.set(0, 0, s * (1.3 * spread - 0.35))); // 편 날개: 어깨에서 위아래로 퍼덕 (가만히 펴면 살짝 처짐)
+      _q.setFromEuler(_e.set(-1.25 * faceK, 0, s * (1.3 * spread - 0.35), 'ZYX')); // 편 날개: 어깨에서 위아래로 퍼덕 (가만히 펴면 살짝 처짐) · 서서 들 땐 날개를 제 길이 축으로 비틀어 겉면이 앞을 봄 (앞 가장자리가 위)
       arm.quaternion.slerpQuaternions(_q, qFold, fold);
       hand.rotation.set(0, s * 2.6 * fold, s * -0.25 * (1 - fold)); // 접을 때 손은 팔 위로 뒤로 접히고, 펼 때 끝이 살짝 처짐
       arm.scale.setScalar(1 - 0.3 * fold); // 접을수록 몸에 붙은 접은 날개 크기로 줄여, 바뀌는 순간이 튀지 않게
-      const shut = fold > 0.5; // 반 넘게 접히면 몸에 붙은 접은 날개로
+      const shut = fold > 0.3; // 조금만 접혀도 몸에 붙은 접은 날개로 (반쯤 접힌 편 날개는 옆에서 보면 가는 막대 같았다)
       shell.visible = shut; arm.visible = !shut;
     });
   };
