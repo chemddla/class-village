@@ -17,7 +17,9 @@ const BOTTLE = { c: [0, 0.036, 0], r: [0.0285, 0.07, 0.0285] }; // 얼굴을 붙
 export function createMulpul({ fxParent = null, onDone = null, outlineScale = 1 } = {}) {
   const C = createCritter({ name: '물풀이', motions: MULPUL_MOTIONS, top: TOP, fxParent, onDone, outlineScale });
   const { core, add, mat, hooks } = C;
-  const TUBE = mat('#bfe3ef', 0.25);
+  const TUBE = mat('#ffffff', 0.25); // 통 빛깔은 꼭짓점마다 (속에 찬 물풀 · 빈 윗부분 · 아래 상표 띠)
+  TUBE.vertexColors = true;
+  const EMPTY = mat('#e4f3f8', 0.25); // 물풀이 안 찬 통 어깨
   // 물풀: 맑고 반들반들한 액체 (반투명이라 만화풍 변환·외곽선에서 빠지고 그대로 윤이 남)
   // 투명한 하늘빛 물풀 (뒤가 비쳐 보임). 빛 받는 쪽·그늘 쪽 차이가 크면 길쭉한 방울에 줄무늬처럼 어색한 층이 져서,
   // 스스로 은은히 빛나게 해 색을 고르게 두고 반짝임만 살짝 남김
@@ -28,15 +30,61 @@ export function createMulpul({ fxParent = null, onDone = null, outlineScale = 1 
   const WEED = mat('#5fae4a', 0.6);
   const sph = (r, w = 18, h = 12) => new THREE.SphereGeometry(r, w, h);
 
-  add(new THREE.CylinderGeometry(0.026, 0.028, 0.064, 22).translate(0, 0.034, 0), TUBE, core, '통');
-  add(new THREE.SphereGeometry(0.026, 20, 10, 0, PI * 2, 0, PI / 2).scale(1, 0.6, 1).translate(0, 0.066, 0), TUBE, core, '통 어깨');
+  { // 통: 속에 하늘빛 물풀이 찰랑 차 있고(물풀 높이에 짙은 수면 선) 위는 비어 옅음 · 아래에는 크림빛 상표 띠와 줄 둘 · 밑은 짙은 굽
+    const g = new THREE.CylinderGeometry(0.026, 0.028, 0.064, 32, 64).translate(0, 0.034, 0);
+    const P = g.getAttribute('position'), col = [], c = new THREE.Color();
+    const GL = new THREE.Color('#8fd3ee'), GLD = new THREE.Color('#4fa8d4'), EM = new THREE.Color('#e4f3f8'), LB = new THREE.Color('#fbf3d6'), LS = new THREE.Color('#5a9fd6'), LS2 = new THREE.Color('#f08a3a'), BASE = new THREE.Color('#7fb9d0');
+    for (let i = 0; i < P.count; i++) {
+      const y = P.getY(i), a = Math.atan2(P.getX(i), P.getZ(i));
+      const lv = 0.0595 + 0.0012 * Math.sin(a * 2 + 0.6); // 물풀 수면 (살짝 출렁)
+      if (y < 0.0045) c.copy(BASE);
+      else if (y > 0.007 && y < 0.025) { // 상표 띠: 위아래 파랑 줄 · 가운데 주황 가는 줄
+        c.copy(LB);
+        if (y < 0.0095 || y > 0.0225) c.copy(LS);
+        else if (Math.abs(y - 0.016) < 0.0011) c.copy(LS2);
+      } else if (y < lv) c.copy(y > lv - 0.0017 ? GLD : GL); // 수면 바로 밑은 짙은 선
+      else c.copy(EM);
+      col.push(c.r, c.g, c.b);
+    }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    add(g, TUBE, core, '통');
+  }
+  add(new THREE.SphereGeometry(0.026, 20, 10, 0, PI * 2, 0, PI / 2).scale(1, 0.6, 1).translate(0, 0.066, 0), EMPTY, core, '통 어깨');
+  { // 물풀 속 공기 방울: 얼굴을 피해 옆·뒤에 몇 개 (통 겉에 살짝 묻혀 비쳐 보이는 듯)
+    const BUB = new THREE.MeshBasicMaterial({ color: '#f4fcff' });
+    for (const [a, y, r] of [[1.35, 0.045, 0.0022], [1.6, 0.034, 0.0014], [2.4, 0.052, 0.0018], [-1.5, 0.041, 0.002], [-2.2, 0.031, 0.0013], [3.0, 0.044, 0.0016], [-1.25, 0.055, 0.0012]]) {
+      const rr = 0.028 - (0.002 * (y - 0.002)) / 0.064 + 0.0002; // 통 겉에 붙임
+      const b = add(new THREE.SphereGeometry(r, 10, 8).scale(1, 1, 0.35), BUB, core, '공기 방울', 0);
+      b.userData.noOutline = true;
+      b.position.set(Math.sin(a) * rr, y, Math.cos(a) * rr);
+      b.rotation.y = a;
+    }
+  }
   C.makeFace({ parent: core, ...BOTTLE }, { eye: 0.024, gap: 0.0125, y: 0.05, mouthY: 0.038, mouthW: 0.015, blush: [0.0175, 0.042, 0.011] });
   const head = new THREE.Group(); // 뚜껑 + 주둥이 (공격 때 앞으로 기울임)
   head.position.set(0, 0.08, 0);
   core.add(head);
   // 뚜껑 밑은 통 어깨 속까지 내려 묻음 (어깨는 위로 갈수록 좁아져서, 밑이 떠 있으면 뚜껑 테두리 윤곽선이 어깨와 어긋나 보임)
-  add(new THREE.CylinderGeometry(0.016, 0.0185, 0.021, 18).translate(0, 0.0035, 0), CAP, head, '뚜껑');
-  add(new THREE.ConeGeometry(0.007, 0.022, 12).translate(0, 0.025, 0), TIP, head, '주둥이');
+  { // 뚜껑: 세로 홈이 판 노란 돌림 뚜껑 (홈은 꼭짓점 색) · 밑동에 짙은 테 · 위 어깨는 둥글게
+    const g = new THREE.CylinderGeometry(0.016, 0.0185, 0.021, 36, 6).translate(0, 0.0035, 0);
+    const P = g.getAttribute('position'), col = [], c = new THREE.Color(), Y = new THREE.Color('#f2c84a'), YD = new THREE.Color('#d9a82e');
+    for (let i = 0; i < P.count; i++) {
+      const a = Math.atan2(P.getX(i), P.getZ(i)), y = P.getY(i);
+      c.copy(Y);
+      if (y > -0.0055 && y < 0.011 && Math.cos(a * 18) > 0.55) c.lerp(YD, 0.7); // 세로 홈
+      if (y < -0.004) c.copy(YD);
+      col.push(c.r, c.g, c.b);
+    }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    const CAPV = mat('#ffffff', 0.45);
+    CAPV.vertexColors = true;
+    add(g, CAPV, head, '뚜껑');
+    add(new THREE.SphereGeometry(0.016, 20, 8, 0, PI * 2, 0, PI / 2).scale(1, 0.3, 1).translate(0, 0.014, 0), CAP, head, '뚜껑 어깨', 0.001);
+  }
+  // 주둥이: 끝이 둥근 주황 바르개 (뾰족한 고깔 대신 끝을 뭉툭하게 · 끝에 물풀이 맺혀 반짝)
+  add(new THREE.CylinderGeometry(0.0036, 0.0072, 0.018, 16).translate(0, 0.024, 0), TIP, head, '주둥이');
+  add(new THREE.SphereGeometry(0.0037, 14, 10).scale(1, 0.8, 1).translate(0, 0.033, 0), TIP, head, '주둥이 끝', 0.0008);
+  { const d = add(new THREE.SphereGeometry(0.0021, 10, 8).scale(1, 0.75, 1).translate(0.0012, 0.0358, 0.0012), GLUE, head, '맺힌 물풀', 0); d.userData.noOutline = true; }
   // 수초: 바닥에서 뿌리내린 덩굴 셋이 통을 서로 엇갈리며 감아 오르고(얼굴은 비워 둠), 끝은 어깨 위로 빠져나와 너풀거린다
   const WEED2 = mat('#3f8f3a', 0.6);
   const leafGeo = sph(1, 10, 6).scale(0.0026, 0.0075, 0.0011).translate(0, 0.006, 0); // 길쭉한 수초 잎 (밑동이 줄기에 붙음)
@@ -218,11 +266,17 @@ export function createMulpul({ fxParent = null, onDone = null, outlineScale = 1 
   hooks.pose = (P, { state, u, t, once }) => {
     stepDrops(t);
     P.tilt = 0; P.sway = Math.sin(t * 1.8); P.gob = 0; P.ooze = 0; P.oozeS = 1; // 머리(뚜껑) 앞으로 기울임 · 잎 너풀 · 주둥이 끝 풀 덩어리 크기
-    if (state === 'idle') return false;
+    if (state === 'idle') {
+      // 가끔 몸을 좌우로 비틀어 속 물풀을 찰랑 · 잎이 살랑 · 방울 하나가 주둥이에 맺혔다 똑
+      const c = t % 6;
+      if (c > 3.8 && c < 4.9) { const k = seg(c, 3.8, 4.9); P.ry = 0.28 * Math.sin(k * PI * 3) * (1 - k); P.sway += 2 * Math.sin(k * PI); }
+      if (c > 5.2 && once(`dp${Math.floor(t / 6)}`, 0)) liquid(C.at(head, 0, 0.037, 0), new THREE.Vector3(0.03, 0.05, 0.02), 0.6);
+      return true;
+    }
     if (state === 'walk') {
       const f = (u * 2.2) % 1;
       P.y = Math.abs(Math.sin(f * PI)) * 0.012;
-      P.rz = Math.sin(u * 2.2 * PI) * 0.12;
+      P.rz = Math.sin(u * 2.2 * PI) * 0.12; // 바닥 모서리를 짚고 뒤뚱 (모서리 들어올림은 apply 에서)
       P.sway = Math.sin(u * 9);
       if (f < 0.12) { P.sy *= 1 - 0.08; P.sxz *= 1.05; }
       return true;
@@ -292,10 +346,15 @@ export function createMulpul({ fxParent = null, onDone = null, outlineScale = 1 
       }
       return true;
     }
+    if (state === 'die' && once('leak', 0.58)) { // 옆으로 쿵 넘어지면 주둥이에서 물풀이 주르륵 흘러 웅덩이
+      for (let n = 0; n < 4; n++) liquid(C.at(head, 0, 0.036, 0), new THREE.Vector3((Math.random() - 0.5) * 0.05, 0.03, (Math.random() - 0.5) * 0.05), 1.2 + n * 0.25);
+    }
     return false;
   };
 
   hooks.apply = (P) => {
+    // 통이 기울면 바닥 가운데가 아니라 바닥 모서리를 짚도록 몸을 들어 올림 (모서리가 땅에 파묻히지 않게) · 쓰러질 땐 hooks.lie 가 맡음
+    if (P.limp < 0.01) C.body.position.y += 0.027 * P.show * Math.max(Math.abs(Math.sin(P.rx)), Math.abs(Math.sin(P.rz)));
     head.rotation.x = P.tilt;
     gobPivot.visible = P.gob > 0.02;
     gobPivot.scale.set(Math.max(0.001, P.gob), Math.max(0.001, P.gob * (1 + 0.15 * Math.sin(P.sway * 3))), Math.max(0.001, P.gob)); // 말랑 출렁
