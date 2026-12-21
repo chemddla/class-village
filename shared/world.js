@@ -907,8 +907,10 @@ export const JOB2 = {
 // freeze 빙결: time 초(기본) 동안 꼼짝 못 함 (걷기·공격·동작이 멈추고 밀리지도 않음) · chance 거는 확률(기본). 피해는 없음
 //   시간은 min ~ max 로 자른다
 export const STATUS = {
+  //   학생에게 걸리면: tick 초마다 건 몬스터 공격력 × dmg · 그동안 내 방어력이 def 만큼 줄어든다
   burn: { name: '화상', icon: '🔥', color: '#ff7a2e', time: 4, tick: 1, dmg: 0.15, def: 0.2, chance: 0.2, min: 0.5, max: 8 },
-  freeze: { name: '빙결', icon: '🧊', color: '#8fdcff', time: 1.6, chance: 0.15, min: 0.3, max: 3 },
+  //   학생에게 걸리면: time 초 동안 꼼짝 못 함 (키가 듣지 않음) · 풀린 뒤 guard 초는 다시 얼지 않는다
+  freeze: { name: '빙결', icon: '🧊', color: '#8fdcff', time: 1.6, chance: 0.15, min: 0.3, max: 3, guard: 3 },
   // shock 감전: 걸린 동안 전기 속성 피해를 dmg 만큼 더 받는다 (전격은 여러 번 맞히니 한 번마다 확률은 낮게)
   // bleed 출혈 (어쌔신 특성 급소): 치명타로 걸린다. time 초 동안 tick 초마다 건 사람 공격력 × dmg 피해 (다시 걸면 시간만 새로)
   //   학생에게 걸리면 (가시·발톱·이빨 스킬): tick 초마다 건 몬스터 공격력 × dmg (방어력·내성만큼 덜)
@@ -921,9 +923,11 @@ export const STATUS = {
   stun: { name: '기절', icon: '💫', color: '#ffe066', time: 1 },
   // slow 느려짐 (학생, 몬스터 스킬·꿀 웅덩이): 걷기가 느려진다 (배수는 client main.js HONEY_SLOW). 발밑에 꿀빛 방울
   slow: { name: '느려짐', icon: '🍯', color: '#f2b53a' },
+  // confuse 혼란: time 초 동안 학생은 방향키가 반대로 먹고, 몬스터는 엉뚱한 곳으로 걷거나 엉뚱한 쪽을 때린다 (스킬도 못 씀)
+  confuse: { name: '혼란', icon: '💫', color: '#b77cf2', time: 3 },
 };
 // 학생에게 걸려 친구 화면에도 보이는 상태 (서버 'status' 메시지가 이 이름만 전한다). 몬스터 스킬 st (shared/monskill.js) 로 걸린다
-export const PLAYER_STATUS = ['stun', 'slow', 'bleed', 'shock', 'poison'];
+export const PLAYER_STATUS = ['stun', 'slow', 'bleed', 'shock', 'poison', 'burn', 'freeze', 'confuse'];
 // 화염 내성 (0 ~ 0.9): 화상이 걸릴 확률과 시간을 이만큼 줄인다. 불 몬스터 0.6 · 물 몬스터 0.3 · 필드보스·던전 보스 0.4 (더 큰 쪽)
 export const BOSS_KINDS = new Set(['chul', 'aegom', 'akeo', 'manyeon', 'mulgam', 'udu', 'daram', 'eomgom']);
 export const FIRE_RES_EL = { fire: 0.6, water: 0.3 };

@@ -1224,7 +1224,9 @@ class VillageRoom extends Room {
       const sk = Math.max(0, Math.min(50, Math.round(Number(m[9]) || 0)));
       // 묶임 (사냥꾼 덫): 이 한 대로 꼼짝 못 하는 시간 (1/10초, 5초까지). 없으면 0
       const bd = Math.max(0, Math.min(50, Math.round(Number(m[10]) || 0)));
-      const tail = [st, burn, el, fz, sk, bd];
+      // 혼란 (STATUS.confuse): 이 한 대로 혼란한 시간 (1/10초, 5초까지). 없으면 0
+      const cf = Math.max(0, Math.min(50, Math.round(Number(m[11]) || 0)));
+      const tail = [st, burn, el, fz, sk, bd, cf];
       while (tail.length && !tail.at(-1)) tail.pop(); // 뒤의 0 은 보내지 않는다
       this.broadcast('monHit', [client.sessionId, id, Math.round(x), Math.round(z), Math.round(dmg * 10), k === 2 ? 2 : k ? 1 : 0, ...tail], { except: client });
     });

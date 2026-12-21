@@ -681,6 +681,8 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
   let bindLeft = 0; // 덫에 묶여 꼼짝 못 하는 남은 시간 (초, 사냥꾼 덫 설치): 이 동안 자리(bindAt)에 붙어 있고 공격하지 못한다
   let bindAt = null;
   let stunLeft = 0; // 움찔(stagger)로 공격이 멈춰 있는 남은 시간 (초): 이 동안 attackT 가 흐르지 않는다
+  let confuseUntil = 0, wander = null; // 혼란이 끝나는 때 (ms, STATUS.confuse) · 혼란 중 엉뚱하게 걸어가는 곳 { x, z, t } (맡은 화면만 고름)
+  const confusedNow = () => performance.now() < confuseUntil && mon.state !== 'gone' && mon.state !== 'die';
   let stunUntil = 0; // 기절이 끝나는 때 (performance.now ms, STATUS.stun): 머리 위 별 표시용 (묶임은 bindLeft 가 맡음)
   let freezeUntil = 0; // 빙결이 끝나는 때 (performance.now ms): 이때까지 꼼짝 못 한다 (걷기·공격·동작이 멈추고 밀리지도 않음)
   let burnUntil = 0; // 화상이 끝나는 때 (performance.now ms): 이때까지 방어력이 STATUS.burn.def 만큼 깎인다 (몬스터 갱신이 건너뛰어져도 시계로 셈)
@@ -1386,6 +1388,14 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       stunUntil = Math.max(stunUntil, performance.now() + sec * 1000);
     },
     get stunned() { return performance.now() < stunUntil && mon.state !== 'gone' && mon.state !== 'die'; },
+    // 혼란 (STATUS.confuse): sec 초 동안 엉뚱한 곳으로 걷거나 엉뚱한 쪽을 때린다 (스킬은 못 씀, 하던 스킬은 끊김). 공격은 바라보는 쪽 앞에 있어야만 맞는다
+    confuse(sec) {
+      if (!(sec > 0) || px === null || mon.state === 'gone' || mon.state === 'die' || mon.state === 'spawn') return;
+      if (skill?.active) skill.cancel();
+      confuseUntil = Math.max(confuseUntil, performance.now() + sec * 1000);
+      wander = null;
+    },
+    get confused() { return confusedNow(); },
     // 패링 당함 (기사 방패 들기): 하던 공격·스킬이 끊기고 (ax, az) 쪽에서 튕겨 나 'hit' 동작을 한 뒤, sec 초 동안 기절한다. 다치지 않는다
     parry(ax, az, sec) {
       if (px === null || mon.state === 'gone' || mon.state === 'die' || mon.state === 'spawn') return;
@@ -1472,7 +1482,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
         if (stunLeft <= 0) attackT += dt;
         if (attackT >= STRIKE_AT) {
           attackT = -1;
-          if (meLocal && Math.hypot(meLocal.x - px, meLocal.z - pz) < BODY_R + ATTACK_REACH + 0.25) onAttack?.(px, pz, STATS, id); // 닿았는지는 내 캐릭터로
+          if (meLocal && Math.hypot(meLocal.x - px, meLocal.z - pz) < BODY_R + ATTACK_REACH + 0.25 && (!confusedNow() || Math.abs(wrap(Math.atan2(meLocal.x - px, meLocal.z - pz) - heading)) < 0.7)) onAttack?.(px, pz, STATS, id); // 닿았는지는 내 캐릭터로 (혼란이면 바라보는 쪽 앞만)
         }
       } else attackT = -1;
 
@@ -1610,7 +1620,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       mon.setMood(targeting || duoMood ? 'angry' : null);
 
       // 숲 몬스터 스킬: 쫓는 중 쓸 때가 되면 (맡은 화면만, 따르는 화면은 받은 횟수로)
-      if (skill && !follow && mode === 'chase' && me && !busy && !skill.active && mon.state !== 'attack' && skill.ready(near, hp / STATS.hp)) useSkill(me.x, me.z, false);
+      if (skill && !follow && mode === 'chase' && me && !busy && !skill.active && mon.state !== 'attack' && !confusedNow() && skill.ready(near, hp / STATS.hp)) useSkill(me.x, me.z, false);
       if (mon.state === 'gone') {
         // 쓰러져 사라졌다가 잠시 뒤 제 길 위에서 다시 나타남
         goneFor += dt;
@@ -1626,8 +1636,33 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
         skill.step(dt, meLocal, me, stunLeft > 0); // 스킬 동안은 스킬이 움직임·방향을 정함
         lastKey = s.key;
       } else if (mon.state === 'attack' && mode !== 'duo' && mode !== 'trip') {
-        // 공격하는 동안은 제자리에서 나를 바라봄
-        if (me) heading += wrap(Math.atan2(me.x - px, me.z - pz) - heading) * Math.min(1, dt * 8);
+        // 공격하는 동안은 제자리에서 나를 바라봄 (혼란이면 엉뚱한 쪽 그대로)
+        if (me && !confusedNow()) heading += wrap(Math.atan2(me.x - px, me.z - pz) - heading) * Math.min(1, dt * 8);
+      } else if (confusedNow() && mode !== 'duo' && mode !== 'trip' && !pen) {
+        // 혼란: 맡은 화면이 아무 데나 골라 비틀비틀 걸어가고, 가끔 엉뚱한 쪽을 향해 휘두른다 (따르는 화면은 받은 자리·공격 횟수대로)
+        if (!follow) {
+          if (!wander || (wander.t -= dt) <= 0 || Math.hypot(wander.x - px, wander.z - pz) < 0.2) {
+            const a = Math.random() * Math.PI * 2, r = 1.2 + Math.random() * 2.5;
+            wander = { x: px + Math.sin(a) * r, z: pz + Math.cos(a) * r, t: 0.7 + Math.random() * 0.9 };
+            if (attackCool <= 0 && Math.random() < 0.4) { // 허공에 대고 공격
+              heading = Math.random() * Math.PI * 2;
+              wander = { x: px, z: pz, t: 0.9 };
+              mon.play('attack');
+              attackT = 0;
+              attackCool = ATTACK_COOL;
+              atkSeq = (atkSeq + 1) % 1000;
+            }
+          }
+          const wd = Math.hypot(wander.x - px, wander.z - pz);
+          if (wd > 0.2 && mon.state !== 'attack') {
+            const dir = Math.atan2(wander.x - px, wander.z - pz), step = Math.min(wd, CHASE_SPEED * RUN * 0.6 * dt);
+            [px, pz] = move(px, pz, px + Math.sin(dir) * step, pz + Math.cos(dir) * step);
+            heading += wrap(dir - heading) * Math.min(1, dt * 6);
+            if (mon.state !== 'walk') mon.play('walk');
+            legs = 1.2 * RUN;
+          } else if (mon.state === 'walk') mon.play('idle');
+        }
+        lastKey = s.key;
       } else if (mode === 'alert') {
         // 경계: 멈춰 서서 고개를 이리저리 돌리며 두리번거리고 머리 위에 물음표 (누가 때렸는지 모른다)
         if (mon.state === 'walk') mon.play('idle');

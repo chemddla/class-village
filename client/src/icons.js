@@ -6,6 +6,7 @@ import {
   Ribbon, Lock, MessageCircle, Bot, ShoppingCart, FlaskConical, Anvil, Palette, Package, HeartHandshake, House, Tent,
   Sparkles, Axe, Fish, Bug, Shovel, Pickaxe, Droplets, Balloon, Coins, Sun, Keyboard, ArrowDownWideNarrow, ClipboardList, Coffee, BookOpen,
   ArrowLeftRight, Send,
+  Flame, Snowflake, Zap, Droplet, Star, Snail, Skull,
   Brush, Eraser, ImageUp, Undo2, Trash2, PaintBucket,
 } from 'lucide';
 
@@ -161,6 +162,7 @@ const CUSTOM = {
   ladder: [['path', { d: 'M8 3v18' }], ['path', { d: 'M16 3v18' }], ['path', { d: 'M8 7h8' }], ['path', { d: 'M8 12h8' }], ['path', { d: 'M8 17h8' }]],
   can: [['path', { d: 'M4 10h10v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z' }], ['path', { d: 'M7 10V8a2 2 0 0 1 4 0v2' }], ['path', { d: 'M14 13l5-5' }], ['path', { d: 'M17.5 5.5l3 3' }]],
   net: [['circle', { cx: '15', cy: '9', r: '6' }], ['path', { d: 'M10.8 13.2L3 21' }], ['path', { d: 'M15 3v12' }], ['path', { d: 'M9 9h12' }]],
+  st_confuse: [['circle', { cx: '12', cy: '12', r: '9.5', wash: '#cdbdf2' }], ['path', { d: 'M12 12a1.5 1.5 0 0 1 1.5 1.5a3 3 0 0 1-3 3a4.5 4.5 0 0 1-4.5-4.5a6 6 0 0 1 6-6', wash: 'none' }]], // 혼란: 동그란 얼굴 속 빙글 소용돌이
   yard: [['path', { d: 'M6 17v-5.5L12 6l6 5.5V17z', wash: '#ffbe73' }], ['path', { d: 'M10.3 17v-3.5h3.4V17', wash: 'none' }], ['path', { d: 'M2.5 17h19l1 4.5h-21z', wash: '#c9c2b8' }], ['path', { d: 'M8 17l-.6 4.5M16 17l.6 4.5', wash: 'none' }]], // 꾸미기 터 바닥 탭: 돌바닥 위 집
 };
 
@@ -174,6 +176,8 @@ const NODES = { ...CUSTOM,
   water: Droplets, balloon: Balloon, coin: Coins, sun: Sun, keyboard: Keyboard, sort: ArrowDownWideNarrow, board: ClipboardList, cafe: Coffee, book: BookOpen,
   trade: ArrowLeftRight, send: Send,
   brush: Brush, eraser: Eraser, image: ImageUp, undo: Undo2, trash: Trash2, bucket: PaintBucket,
+  // 상태 이상 (shared/world.js STATUS · 화면 아래 상태 줄): st_ + 상태 이름
+  st_burn: Flame, st_freeze: Snowflake, st_shock: Zap, st_bleed: Droplet, st_stun: Star, st_slow: Snail, st_poison: Skull,
 };
 // 면 색 (게임 화면 색에 맞춘 파스텔). 없는 것(☰ ✕ ＋ 화살표 등 조작 기호)은 선만
 export const SKY = '#9fd3f5', LEAF = '#a8d98f', MINT = '#a6e3cf', PINK = '#f7b3c2', CORAL = '#f59a8c', PEACH = '#ffc9a0',
@@ -185,6 +189,7 @@ const COLORS = {
   palette: GOLD, box: WOOD, donate: PINK, home: ORANGE, tent: LEAF, sparkles: GOLD, axe: WOOD, fish: SKY, bug: LEAF,
   shovel: WOOD, pickaxe: STONE, water: SKY, balloon: CORAL, coin: GOLD, sun: GOLD, board: WOOD, trade: MINT, send: SKY, cafe: PEACH, book: LILAC,
   brush: CORAL, eraser: PINK, image: SKY, trash: STONE, bucket: GOLD,
+  st_burn: '#ffa36b', st_freeze: SKY, st_shock: '#ffe066', st_bleed: '#f08a8a', st_stun: GOLD, st_slow: ORANGE, st_poison: LEAF,
 };
 export const ICO = Object.fromEntries(Object.entries(NODES).map(([k, n]) => [k, svg(n, k, COLORS[k])]));
 

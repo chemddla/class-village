@@ -200,6 +200,20 @@ button, input, textarea, select { font-family: inherit; }
 
 #actions button.dim { opacity: 0.7; }
 
+/* 내게 걸린 상태 이상: 퀵슬롯 바로 위 가운데에 칸 하나씩 (아이콘 + 남은 초), 상태 색 테두리 */
+#status-bar {
+  position: fixed; left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 74px); transform: translateX(-50%);
+  display: flex; gap: 6px; pointer-events: none; z-index: 5;
+}
+#status-bar .st {
+  display: flex; align-items: center; gap: 2px; padding: 3px 8px 3px 4px; border-radius: 12px;
+  background: rgba(255, 250, 240, 0.92); border: 2.5px solid var(--c); box-shadow: var(--shadow); color: var(--ink);
+}
+#status-bar .st .ico { width: 26px; height: 26px; }
+#status-bar .st b { font-size: 14px; font-weight: 800; min-width: 1.1em; text-align: right; }
+#status-bar .st.end { animation: st-blink 0.5s steps(2) infinite; } /* 1초 안 남으면 깜빡 */
+@keyframes st-blink { 50% { opacity: 0.45; } }
+
 /* 퀵슬롯: 화면 아래 가운데 */
 #quick {
   position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%);
