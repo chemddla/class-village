@@ -4,7 +4,7 @@
 // el: 스킬 속성 (shared/world.js ELEMENTS, 스킬 생김새에 맞춰). 학생은 속성이 없어 약점·반감은 없지만 그 속성 내성(abilitiesOf resist)만큼 덜 아프고, 맞으면 피해 숫자가 그 속성 색으로 뜬다
 //   몬스터 자기 속성과 다를 수 있다 (예: 풀 속성 나무자가 땅을 내려치면 땅, 부엉이의 한밤 급강하는 어둠)
 // st: 스킬에 맞으면 거는 상태 이상 { 이름: 확률 } (shared/world.js STATUS · PLAYER_STATUS, 시간은 STATUS 기본값). 생김새에 맞는 것만:
-//   가시·발톱·이빨 → 출혈 · 번개 → 감전 · 포자 → 중독. 보통 공격은 걸지 않는다 (docs/2차_전직_마법사_설계.md 0-2)
+//   가시·이빨 → 출혈 · 번개 → 감전 · 포자 → 중독 · 한밤 급강하(어둠) → 혼란. 보통 공격은 걸지 않는다 (docs/2차_전직_마법사_설계.md 0-2)
 export const SKILL_START = 3;
 export const SKILL_JITTER = 1;
 export const SKILL_ELITE_COOL = 0.8; // 던전 정예는 쿨다운 ×0.8
@@ -18,7 +18,7 @@ export const MON_SKILLS = {
   // 🍄 이끼 골짜기
   ikki: { name: '한 자 내려치기', icon: '📏', el: 'ground', warn: 0.9, cool: 7, mul: 1.5, range: 4, len: 4.0, halfW: 0.5, stuck: 1.0 }, // 앞으로 직선 len · 반폭 halfW → stuck 초 박힘
   gaeguri: { name: '쭉 혓바닥', icon: '🐸', el: 'water', warn: 0.9, cool: 8, mul: 0.8, range: 5.5, len: 5.5, halfW: 0.35, pullTo: 1.0 }, // 가는 직선 → 맞으면 개구리 앞 pullTo m 까지 끌려와 바로 덮치기
-  bueong: { name: '한밤 급강하', icon: '🦉', el: 'dark', warn: 0.9, follow: 1.2, cool: 10, mul: 1.5, critMul: 2, range: 3, r: 1.4, high: 1.6, dizzy: 1.2, st: { bleed: 0.5 } }, // follow 초 동안 그림자가 따라옴(날아 있어 안 맞음) → 멈추고 warn 초 → 내리꽂기 (발톱에 출혈) → dizzy 초 어질어질
+  bueong: { name: '한밤 급강하', icon: '🦉', el: 'dark', warn: 0.9, follow: 1.2, cool: 10, mul: 1.5, critMul: 2, range: 3, r: 1.4, high: 1.6, dizzy: 1.2, st: { confuse: 1 } }, // follow 초 동안 그림자가 따라옴(날아 있어 안 맞음) → 멈추고 warn 초 → 한밤 어둠 속 내리꽂기에 맞으면 혼란 (방향키 반대) → dizzy 초 어질어질
   // ✨ 반딧불 숲속
   bandi: { name: '찌릿 번개 고리', icon: '✨', el: 'electric', warn: 0.8, cool: 8, mul: 1.3, inner: 1.0, r: 3.2, dim: 1.5, st: { shock: 1 } }, // 띠(inner ~ r)만 아픔, 바짝 붙으면 안전 → 맞으면 감전 · dim 초 동안 회피 0
   saseum: { name: '집어 던지기', icon: '🪲', el: 'ground', warn: 0.8, cool: 9, mul: 1.4, range: 2.4, r: 2.4, half: 0.87, toss: 3.5, back: 1.5, backArc: 1.05 }, // 앞 부채꼴(반각 half) → 옆으로 toss m 던짐 · 예고 중 등(±backArc)을 때리면 back 배
