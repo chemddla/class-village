@@ -117,7 +117,7 @@ export const ANIM_MAX = Math.max(...Object.values(ANIM));
 export const TOOLS = ['none', 'axe', 'rod', 'club', 'woodSword', 'bow', 'net', 'staff', 'dagger', 'shovel', 'pickaxe', 'can', 'slingshot', 'knightSword', 'twinSword', 'greatSword', 'longBow', 'crossbow', 'flameStaff', 'frostBook', 'stormBand', 'windDagger', 'shuriken', 'woodKnife', 'huntBow']; // woodKnife: 나무 나이프(어쌔신 2차 무기) · shuriken: 나무 표창(닌자 2차 무기) · windDagger: 단도(로그 2차 무기) · stormBand: 나무 팔찌(전격술사 2차 무기, 두 손목) · frostBook: 나무 마법책(빙결술사) · flameStaff: 나무 스태프(화염술사) · slingshot: 새총(선물 풍선 맞히기), can: 물뿌리개, net: 잠자리채(+ 왼손 채집통), dagger: 단검, shovel: 삽, pickaxe: 곡괭이
 // 활: 화살통에 넣고 다니는 화살 최대 개수 · 날아가는 빠르기(m/초) · 날아가는 거리(m)
 // 석궁 볼트: 화살과 따로 세는 석궁 전용 탄 (작업대에서 만든다). max 볼트통 · test 시험 명령(/cross)으로 넣어 주는 수
-export const BOLTS = { max: 60, test: 100 };
+export const BOLTS = { max: 999, test: 999 }; // 서버 bo 는 uint16, AMMO_OLD 보다 작게
 // 화살·볼트 수는 캐릭터에 저장한다 (서버 Player ar·bo). 예전 저장이라 아직 모르면 이 값 (화면이 브라우저에 남은 수를 한 번 옮겨 온다)
 export const AMMO_OLD = 65535;
 export const DOG_NAME = { max: 10, none: '바둑이' }; // 사냥개 이름: 학생 이름처럼 10자까지 · 비우면 바둑이

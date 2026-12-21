@@ -7563,7 +7563,7 @@ function attach(r) {
     const t = TOOLS.indexOf(name);
     if (t <= 0) return;
     if (swingAs(name) === 'bow' || name === 'crossbow') setArrows(ARROW.test, ARROW.test); // 궁수 전직 명령: 화살 100개
-    if (name === 'crossbow') { setBolts(BOLTS.test, BOLTS.test); local.mag = JOB2.cross.mag; } // 석궁수: 볼트 100개
+    if (name === 'crossbow') { setBolts(BOLTS.test, BOLTS.test); local.mag = JOB2.cross.mag; } // 석궁수: 볼트 BOLTS.test 개
     giveTool = t;
     holdGiven();
   });

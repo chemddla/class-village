@@ -213,7 +213,7 @@ assert.equal(SKILLS.setTrap.j2, 'hunt');
 assert.equal(SKILLS.setTrap.weapons.huntBow, ANIM.SET_TRAP, '덫 설치는 사냥 활로');
 assert.ok(SKILLS.setTrap.bind > 0 && SKILLS.setTrap.bind * 10 <= 50, '묶는 시간은 서버가 5초까지 전한다');
 assert.equal(SKILLS.boltRain, undefined, '볼트 난사는 없앰');
-assert.ok(BOLTS.test >= BOLTS.max && ARROW.test >= ARROW.max && ARROW.test < AMMO_OLD);
+assert.ok(BOLTS.test >= BOLTS.max && ARROW.test >= ARROW.max && ARROW.test < AMMO_OLD && BOLTS.test < AMMO_OLD);
 assert.equal(skillOf('volley', 'archer', 'cross').weapons.crossbow, undefined, '연사는 석궁으로 못 씀');
 const ar = { ...fresh(30), job: 'archer', own: 'bow', j2: 'long' };
 assert.equal(giveJob2Tool(ar), 'longBow');

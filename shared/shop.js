@@ -81,7 +81,7 @@ export const RECIPES = [
   { id: 'woodSword', tool: 'woodSword', name: '나무 한손검', lv: 1, price: 150, cost: { oak: 12, hardwood: 4, flint: 8, eraser: 8 }, job: 'warrior', note: '만들면 전사가 돼요. 부싯돌은 들판의 푸른 바위에서 캐요. 지우개 조각은 반쪽이가 떨어뜨려요' },
   { id: 'bow', tool: 'bow', name: '나무 활', lv: 1, price: 150, cost: { maple: 10, branch: 12, feather: 8, whisker: 6 }, job: 'archer', note: '만들면 궁수가 돼요. 단풍나무 목재는 들판의 빨간 단풍나무에서 나와요. 깃털은 구구, 털뭉치는 하악냥이 떨어뜨려요' },
   { id: 'staff', tool: 'staff', name: '나무 지팡이', lv: 1, price: 150, cost: { peachwood: 6, maple: 6, hardwood: 4, shinystone: 2, crayon: 8 }, job: 'mage', note: '만들면 마법사가 돼요. 단풍나무 목재는 들판의 빨간 단풍나무에서 나와요. 크레파스 가루는 끄레용이 떨어뜨려요' },
-  { id: 'bolts', item: 'bolts', n: 10, needs: 'crossbow', name: '석궁 볼트 10개', lv: 3, price: 30, cost: { foak: 2 }, note: '석궁으로 쏘는 짧고 굵은 볼트예요. 볼트통에는 60개까지 들어가요' },
+  { id: 'bolts', item: 'bolts', n: 100, needs: 'crossbow', name: '석궁 볼트 100개', lv: 3, price: 30, cost: { foak: 2 }, note: '석궁으로 쏘는 짧고 굵은 볼트예요. 볼트통에는 999개까지 들어가요' },
   { id: 'arrows', item: 'arrows', n: 100, needs: 'bow', name: '화살 100개', lv: 1, price: 10, cost: { branch: 5, feather: 2 }, note: '활로 쏘는 화살이에요. 화살통에는 999개까지 들어가요' },
   { id: 'dagger', tool: 'dagger', name: '나무 단검', lv: 1, price: 150, cost: { birch: 8, flint: 6, redstone: 4, lead: 8 }, job: 'thief', note: '만들면 도적이 돼요. 자작나무와 부싯돌(푸른 바위)은 들판에서 얻어요. 연필심 조각은 몽당연필이 떨어뜨려요' },
   // 돌 도구·돌 무기 (up: 돌로 바꾸는 종류, shared/world.js STONE_UP): 나무 것보다 한 단계 좋다. 학생 레벨 Lv10 에 돌 생활 도구, Lv20 에 제 직업의 곰 무기 (작업장 Lv3, 애기곰 털·발톱으로 · 곰 방어구와 같은 등급)
