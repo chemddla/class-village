@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { canvasTexture } from '../villager/textures.js';
 import { syncToon } from '../villager/toon.js';
 import { angerMark, angerPulse } from './anger.js';
+import { deathPoof, stepPoof } from './poof.js';
 
 export const PI = Math.PI;
 export const clamp01 = (x) => Math.min(1, Math.max(0, x));
@@ -235,6 +236,10 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
       parts.push({ m: o, v, kind: 'puff', age: 0, life: 0.6, size: size * k() * (0.8 + Math.random() * 0.5) });
     }
   }
+  // 쓰러질 때 펑 (poof.js: 가운데 구름 · 바닥 먼지 띠 · 꼬리 김)
+  function poof(obj, y, { size = Math.min(1.6, Math.max(0.75, top / 0.11)) } = {}) { // 몸 높이에 맞춘 크기
+    parts.push(...deathPoof(fx, at(obj, 0, y, 0), k(), floorY(), { size }));
+  }
   // 천천히 떠오르며 흔들리는 가루 (버섯 포자 등)
   function drift(geo, m, pos, { life = 1.8, size = 1, v = new THREE.Vector3(0, 0.05, 0) } = {}) {
     const o = add(geo, m, fx, '가루');
@@ -249,7 +254,8 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
       p.age += dt;
       const r = p.age / p.life;
       if (r >= 1) { fx.remove(p.m); parts.splice(i, 1); continue; }
-      if (p.kind === 'fall') {
+      if (p.kind === 'poof') stepPoof(p, dt);
+      else if (p.kind === 'fall') {
         p.v.y -= 1.6 * k() * dt;
         p.m.position.addScaledVector(p.v, dt);
         const floor = floorY() + 0.004 * k();
@@ -370,7 +376,7 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
       P.blink = 1;
       P.limp = smooth(j);
       if (u > 1.25) P.show = u < 1.4 ? 1 + 0.12 * seg(u, 1.25, 1.4) : 1.12 * (1 - smooth(seg(u, 1.4, 1.52)));
-      if (once('puff', 1.4)) { puffs(core, 0.05, 7); hooks.dieFx(); }
+      if (once('puff', 1.4)) { poof(core, 0.05); hooks.dieFx(); }
     } else if (state === 'spawn') {
       P.show = outBack(seg(u, 0.05, 0.45), 2.4);
       P.blink = u > 0.5 && u < 0.6 ? 0.1 : 1;
@@ -447,7 +453,7 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
 
   return {
     root, body, core, fx, add, mat, makeFace, onShape, hooks, MOTIONS,
-    at, forward, fall, chips, puffs, drift,
+    at, forward, fall, chips, puffs, poof, drift,
     api: {
       root,
       play,

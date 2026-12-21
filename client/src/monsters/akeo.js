@@ -703,7 +703,7 @@ export function createAkeo({ fxParent = null, onDone = null, outlineScale = 1 } 
       P.eyes = u < 0.3 ? 'squint' : 'dead'; P.mouth = 'wavy'; P.blink = 1;
       if (u > 1.25) P.show = u < 1.4 ? 1 + 0.12 * seg(u, 1.25, 1.4) : 1.12 * (1 - smooth(seg(u, 1.4, 1.52)));
       if (once('land', 0.6)) { const p = C.at(core, 0, 0, 0); p.y = ground(); ring(p.x, p.z, 0.05, 0.28, { life: 0.7, op: 0.6 }); spray(C.at(core, 0, 0, 0), 10, { sp: 0.4, up: 0.35 }); } // 발랑 뒤집히며 철퍼덕
-      if (once('puff', 1.4)) { C.puffs(core, 0.05, 7); hooks.dieFx(); }
+      if (once('puff', 1.4)) { C.poof(core, 0.05); hooks.dieFx(); }
       return true;
     }
     if (state === 'notice' || state === 'angry') P.jaw = 0.5;

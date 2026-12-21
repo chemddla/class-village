@@ -5,6 +5,7 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { canvasTexture } from '../villager/textures.js';
 import { syncToon } from '../villager/toon.js';
 import { angerMark, angerPulse } from './anger.js';
+import { deathPoof, stepPoof } from './poof.js';
 
 const PI = Math.PI;
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
@@ -191,6 +192,10 @@ export function createMongdang({ fxParent = null, onDone = null, outlineScale = 
       parts.push({ m, v, kind: 'fall', age: 0, life: 1.6 + Math.random() * 0.4, spin: 10 });
     }
   }
+  // 쓰러질 때 펑 (poof.js: 가운데 구름 · 바닥 먼지 띠 · 꼬리 김)
+  function poof(size = 1) {
+    parts.push(...deathPoof(fx, toFx(roller.localToWorld(new THREE.Vector3(0, 0.06, 0))), k(), fxParent ? root.position.y : 0, { size }));
+  }
   function puffs(n) {
     const c = toFx(roller.localToWorld(new THREE.Vector3(0, 0.06, 0)));
     for (let i = 0; i < n; i++) {
@@ -236,6 +241,7 @@ export function createMongdang({ fxParent = null, onDone = null, outlineScale = 
       p.age += dt;
       const r = p.age / p.life;
       if (r >= 1) { fx.remove(p.m); parts.splice(i, 1); continue; }
+      if (p.kind === 'poof') { stepPoof(p, dt); continue; }
       if (p.kind === 'fall') {
         // 튀어 올랐다가 떨어져 바닥에서 한 번 통 튀고 멈춤
         p.v.y -= 1.6 * k() * dt;
@@ -431,7 +437,7 @@ export function createMongdang({ fxParent = null, onDone = null, outlineScale = 
       P.mouth = 'wavy';
       P.blink = 1;
       if (u > 1.45) P.show = u < 1.6 ? 1 + 0.12 * seg(u, 1.45, 1.6) : 1.12 * (1 - smooth(seg(u, 1.6, 1.72)));
-      if (once('puff', 1.6)) { puffs(7); chips(4); }
+      if (once('puff', 1.6)) { poof(); chips(4); }
     } else if (state === 'spawn') {
       P.show = outBack(seg(u, 0.05, 0.45), 2.4);
       P.blink = u > 0.5 && u < 0.6 ? 0.1 : 1;

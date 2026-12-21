@@ -6,6 +6,7 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { canvasTexture } from '../villager/textures.js';
 import { syncToon, addOutline, OUTLINE_COLOR } from '../villager/toon.js';
 import { angerMark, angerPulse } from './anger.js';
+import { deathPoof, stepPoof } from './poof.js';
 import { LINES } from '../materials.js';
 
 const PI = Math.PI;
@@ -262,6 +263,10 @@ export function createNalgaekong({ fxParent = null, onDone = null, outlineScale 
       parts.push({ m, v, kind: 'feather', age: 0, life: 1.4 + Math.random() * 0.5, seed: Math.random() * 10 });
     }
   }
+  // 쓰러질 때 펑 (poof.js: 가운데 구름 · 바닥 먼지 띠 · 꼬리 김)
+  function poof(size = 1) {
+    parts.push(...deathPoof(fx, toFx(core.getWorldPosition(new THREE.Vector3())), k(), fxParent ? root.position.y : 0, { size }));
+  }
   function puffs(n, size = 1) {
     const c = toFx(core.getWorldPosition(new THREE.Vector3()));
     for (let i = 0; i < n; i++) {
@@ -303,6 +308,7 @@ export function createNalgaekong({ fxParent = null, onDone = null, outlineScale 
         parts.splice(i, 1);
         continue;
       }
+      if (p.kind === 'poof') { stepPoof(p, dt); continue; }
       if (p.kind === 'feather') {
         // 깃털: 위로 튀었다가 살랑살랑 흔들리며 천천히 떨어짐
         p.v.y -= 0.9 * k() * dt;
@@ -495,7 +501,7 @@ export function createNalgaekong({ fxParent = null, onDone = null, outlineScale 
       P.blink = 1;
       // 살짝 부풀었다가 펑
       if (u > 1.35) P.show = u < 1.5 ? 1 + 0.12 * seg(u, 1.35, 1.5) : 1.12 * (1 - smooth(seg(u, 1.5, 1.62)));
-      if (once('puff', 1.5)) { puffs(7, 1.2); burstFeathers(4); }
+      if (once('puff', 1.5)) { poof(); burstFeathers(4); }
     } else if (state === 'spawn') {
       P.show = outBack(seg(u, 0.05, 0.45), 2.4);
       P.wingL = P.wingR = 0.3 + 0.8 * (1 - seg(u, 0.3, 0.7));

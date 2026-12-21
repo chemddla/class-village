@@ -170,7 +170,7 @@ export function createSomgeum({ fxParent = null, onDone = null, outlineScale = 1
       P.mouth = 'wavy';
       P.blink = 1;
       if (u > 1.25) P.show = u < 1.4 ? 1 + 0.12 * seg(u, 1.25, 1.4) : 1.12 * (1 - smooth(seg(u, 1.4, 1.52)));
-      if (once('puff', 1.4)) { C.puffs(core, 0.05, 7); hooks.dieFx(); }
+      if (once('puff', 1.4)) { C.poof(core, 0.04); hooks.dieFx(); }
       return true;
     }
     return false;
