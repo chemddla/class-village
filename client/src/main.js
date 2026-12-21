@@ -68,7 +68,7 @@ import { brText, brHtml } from './lines.js';
 import { createParty } from './party.js';
 import { createTrade } from './trade.js';
 import { createRace } from './race.js';
-import { inRace } from '../../shared/race.js';
+import { inRace, PLAY_PORTAL } from '../../shared/race.js';
 import { createDungeon } from './dungeon.js';
 import { dgBossHp, forestOpen, inDungeon, dgSlot, DG, DG_SLOTS, DG_CREEK, creekAt, creekHalf, DG_ELITE, dgMobId, dgMobLv, dgMobMul, dgWorld, dgExitPortal, DG_PORTAL, DUNGEONS, DG_KIND, dgOf } from '../../shared/dungeon.js';
 import { createDuel, coverRay } from './duel.js';
@@ -405,7 +405,7 @@ function showRace(on) {
   race.group.visible = on;
   village.group.visible = !onField && !inRoom && !on; // 경주장에서는 마을을 숨긴다 (바다 너머라 멀리 보이지 않게)
   document.getElementById('minimap').classList.toggle('hidden', on || !!inRoom);
-  cam.yaw = camGoal.yaw = on ? Math.PI : 0; // 경주장: 결승선(+z)이 화면 위쪽이 되게 뒤에서 본다
+  if (on) cam.yaw = camGoal.yaw = Math.PI; // 경주장: 결승선(+z)이 화면 위쪽이 되게 뒤에서 본다 (나올 때는 fix 가 포탈 등 뒤로)
   renderTut();
 }
 // 놀이터 · 활쏘기 대결장 (client/src/duel.js): 섬 남쪽 바다 너머
@@ -454,7 +454,7 @@ function showArena(on) {
   duel.group.visible = on;
   village.group.visible = !onField && !inRoom && !onRace && !on;
   document.getElementById('minimap').classList.toggle('hidden', !!inRoom); // 대결장에서도 미니맵 (엄폐물 자리와 같은 팀만)
-  cam.yaw = camGoal.yaw = on ? Math.PI : 0;
+  if (on) cam.yaw = camGoal.yaw = Math.PI; // 나올 때는 fix 가 놀이터 포탈 등 뒤로
   local.fpsPitch = 0;
   setCurveStrength(on ? 0 : CURVE_STRENGTH); // 대결장: 둥근 지평선 끔 (곧게 쏜 화살이 멀수록 아래로 내려 그려져 조준원 아래로 가던 것)
   ui.actions.classList.toggle('duel', on); // 오른쪽 아래 버튼: 대결장에서는 활쏘기 버튼만
@@ -7710,6 +7710,9 @@ function attach(r) {
     lookEditor.set(free);
     store.set(localStorage, 'look', JSON.stringify(free));
   });
+  // 포탈로 나온 자리: 그 포탈을 등지고 서고, 카메라도 등 뒤에서 앞을 본다 (들판 포탈과 같게)
+  const landAt = (x, z, rot) => { me.setPose(x, z, rot); camTarget.set(x, 0, z); cam.yaw = camGoal.yaw = rot + Math.PI; local.fpsPitch = 0; };
+  const gateRot = (x, z, fb) => [...PORTALS, PLAY_PORTAL, ...DUNGEONS.map((_, k) => dgGateOf(k))].find((p) => Math.hypot(x - p.x, z - p.z) < PORTAL.arrive + 1.5)?.rot ?? fb; // 나온 자리 바로 뒤의 포탈
   r.onMessage('fix', ([x, z]) => {
     if (!me) return;
     const nx = fromCm(x);
@@ -7725,26 +7728,24 @@ function attach(r) {
       if (local.fishing) stopFishing();
       const into = inDungeon(nx, nz);
       const woods = inForest(nx, nz); // 매우 어려움을 깨고 곰굴 탈출 포탈을 타면 깊은 숲으로
-      me.setPose(nx, nz, into ? dgExitPortal(dgSlot(nx, nz)).rot : woods ? FOREST_GATE.rot : me.targetRot);
-      camTarget.set(nx, 0, nz);
+      landAt(nx, nz, into ? dgExitPortal(dgSlot(nx, nz)).rot : woods ? FOREST_GATE.rot : gateRot(nx, nz, me.targetRot));
       if (local.revive) toast('숲길 입구에서 다시 깨어났어요! (경험치가 조금 줄었어요)');
       else toast(into ? '애기곰의 숲길에 들어왔어요! 구역의 몬스터를 모두 쓰러뜨리면 다음 길이 열려요' : woods ? '애기곰이 살던 굴 너머, 깊은 숲에 왔어요!' : '들판으로 나왔어요!');
       local.revive = false;
     } else if (arenaWarp) {
       if (local.fishing) stopFishing();
-      me.setPose(nx, nz, me.targetRot);
-      camTarget.set(nx, 0, nz);
+      if (inArena(me.x, me.z) && !inArena(nx, nz)) landAt(nx, nz, PLAY_PORTAL.rot); // 놀이터 포탈 앞으로 나옴
+      else { me.setPose(nx, nz, me.targetRot); camTarget.set(nx, 0, nz); }
       if (inArena(nx, nz) !== inArena(me.x, me.z)) toast(inArena(nx, nz) ? '활쏘기 대결장에 왔어요!' : '마을 광장으로 돌아왔어요!');
     } else if (raceWarp) {
       if (local.fishing) stopFishing();
-      me.setPose(nx, nz, inRace(nx, nz) ? 0 : me.targetRot);
-      camTarget.set(nx, 0, nz);
+      if (inRace(me.x, me.z) && !inRace(nx, nz)) landAt(nx, nz, PLAY_PORTAL.rot); // 놀이터 포탈 앞으로 나옴
+      else { me.setPose(nx, nz, inRace(nx, nz) ? 0 : me.targetRot); camTarget.set(nx, 0, nz); }
       if (inRace(nx, nz) !== inRace(me.x, me.z)) toast(inRace(nx, nz) ? '장애물 달리기 대기실에 왔어요!' : '마을 광장으로 돌아왔어요!');
     } else if (raidWarp) { // 레이드 참가 (마을·들판·숲·늪 어디서든) · 나가기 (마을 광장으로)
       if (local.fishing) stopFishing();
       const into = inRaid(nx, nz);
-      me.setPose(nx, nz, into ? RAID_EXIT.rot : PORTALS[0].rot);
-      camTarget.set(nx, 0, nz);
+      landAt(nx, nz, into ? RAID_EXIT.rot : PORTALS[0].rot);
       showMap(inField(nx, nz));
       raidPop.classList.add('hidden');
       if (into) toast('레이드에 왔어요! 바닥에 빨간 예고가 차오르면 피해요. 반 친구들과 함께 보스 체력을 깎아요 (ESC: 나가기)', 4000);
@@ -7752,20 +7753,17 @@ function attach(r) {
     } else if (forestWarp && !warp) {
       if (local.fishing) stopFishing();
       const into = inForest(nx, nz);
-      me.setPose(nx, nz, (into ? FOREST_GATE : PORTALS[FOREST_GATE.to]).rot);
-      camTarget.set(nx, 0, nz);
+      landAt(nx, nz, (into ? FOREST_GATE : PORTALS[FOREST_GATE.to]).rot);
       if (!local.revive) toast(into ? '깊은 숲에 왔어요! 흙길을 벗어나면 지도가 안 보여요. 안쪽일수록 어둡고 몬스터가 세요' : '들판에 왔어요!');
     } else if (swampWarp && !warp) {
       if (local.fishing) stopFishing();
       const into = inSwamp(nx, nz);
-      me.setPose(nx, nz, (into ? SWAMP_GATE : PORTALS[SWAMP_GATE.to]).rot);
-      camTarget.set(nx, 0, nz);
+      landAt(nx, nz, (into ? SWAMP_GATE : PORTALS[SWAMP_GATE.to]).rot);
       if (!local.revive) toast(into ? '안개 늪에 왔어요! 진흙물에서는 걷기·공격·스킬이 느려져요. 깊은 물길은 나무 다리로 건너요' : '들판에 왔어요!');
     } else if (warp) {
       const to = PORTALS.find((p) => inField(p.x, p.z) !== inField(me.x, me.z));
       if (local.fishing) stopFishing();
-      me.setPose(nx, nz, to.rot);
-      camTarget.set(nx, 0, nz); // 카메라도 바로 옮긴다 (멀리서 미끄러져 오지 않게)
+      landAt(nx, nz, to.rot); // 카메라도 바로 옮긴다 (멀리서 미끄러져 오지 않게)
       showMap(inField(nx, nz));
       if (!local.revive) toast(`${PORTALS[to.to].name}에 왔어요!`);
     } else if (roomAt(nx, nz) !== roomAt(me.x, me.z)) { // 집 문으로 들어가고 나옴
