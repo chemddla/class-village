@@ -132,6 +132,12 @@ const MOUTH_DRAW = {
   wide: (g) => { g.beginPath(); g.moveTo(-19, -3); g.quadraticCurveTo(0, 9, 19, -3); stroke(g, 2.4); }, // 개구리처럼 넓적한 입
   cat: (g) => { g.beginPath(); g.moveTo(-7, -1); g.quadraticCurveTo(-3.5, 4, 0, -1); g.quadraticCurveTo(3.5, 4, 7, -1); stroke(g, 2.6); }, // ω 모양 (오물오물)
   o: (g) => { oval(g, 0, 1, 4.5, 6); g.fillStyle = '#8a3a2e'; g.fill(); stroke(g, 2.4); },
+  gape: (g) => { // 넓적한 입을 쩍 벌림 (두꺼비 하품·덥석: 작은 o 입은 큰 얼굴에서 점처럼 보였다)
+    const lip = () => { g.beginPath(); g.moveTo(-18, -3); g.quadraticCurveTo(0, 1, 18, -3); g.quadraticCurveTo(0, 19, -18, -3); g.closePath(); };
+    lip(); g.fillStyle = '#7a2f26'; g.fill();
+    g.save(); lip(); g.clip(); oval(g, 0, 8.5, 9, 3.2); g.fillStyle = '#d9687a'; g.fill(); g.restore(); // 혀
+    lip(); stroke(g, 2.4);
+  },
   sulk: (g) => { g.beginPath(); g.moveTo(-19, 4); g.bezierCurveTo(-9, -3, 9, -3, 19, 4); stroke(g, 2.6); }, // 넓적한 입을 꾹 다물고 양끝을 내린 뿌루퉁 (두꺼비가 화날 때: 이빨 입은 넓은 입에서 어색했다)
   frown: (g) => { g.beginPath(); g.moveTo(-6, 4); g.quadraticCurveTo(0, -4, 6, 4); stroke(g, 3); },
   wavy: (g) => { g.beginPath(); g.moveTo(-9, 1); for (let i = 1; i <= 6; i++) g.lineTo(-9 + i * 3, i % 2 ? -2 : 2); stroke(g, 2.6); },

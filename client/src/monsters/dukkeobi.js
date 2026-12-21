@@ -6,6 +6,7 @@
 // 동작 이름·닿는 때(hit)는 forestboss.js 가 같은 표에서 읽는다
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { createMudFx } from './mudfx.js';
 import { createCritter, PI, seg, smooth, wobble, lerp, bounce, keys, loft, at } from './forestkit.js';
 
 export const DUKKEOBI_MOTIONS = {
@@ -60,7 +61,7 @@ export function createDukkeobi({ fxParent = null, onDone = null, outlineScale = 
   const GLAND = mat('#b48d55', 0.6); // 귀샘 (독을 짤 때 하얗게)
   const GOLD = mat('#f0bb3c', 0.35); // 이마의 금빛 혹
   const NOSE = mat('#3a2a1a', 0.8);
-  const SAC = mat('#eadcae', 0.8);
+  const SAC = mat('#efdcb8', 0.3); // 팽팽하게 늘어난 살갗이라 반들반들 (거칠면 하얀 접시처럼 보였다)
   const SKIN = mat('#ffffff', 0.72);
   SKIN.vertexColors = true;
   const sph = (r, w = 18, h = 12) => new THREE.SphereGeometry(r, w, h);
@@ -198,15 +199,16 @@ export function createDukkeobi({ fxParent = null, onDone = null, outlineScale = 
   hooks.sweatAt = [0.045, 0.05, 0.026];
   hooks.breath = 2.2;
   hooks.bangX = 0.05; hooks.angerX = -0.05;
-  const MUD = mat('#6b5232', 0.9), WATER = mat('#bfe8ff', 0.2), MILK = mat('#f6f4e4', 0.5);
-  const dropGeo = sph(0.0045, 8, 6), milkGeo = sph(0.0026, 8, 6);
-  const MUD_PUFF = new THREE.MeshStandardMaterial({ color: '#b39a72', roughness: 1 });
+  const MILK = mat('#f6f4e4', 0.5);
+  const milkGeo = sph(0.0026, 8, 6);
   const POISON_MIST = new THREE.MeshStandardMaterial({ color: '#a9cf5c', roughness: 1, transparent: true, opacity: 0.7 }); // 독빛 연두 (희면 흙먼지처럼 보였다)
-  hooks.hitFx = () => C.chips(dropGeo, [WATER, MUD], core, 0.035, 5);
-  hooks.dieFx = () => C.chips(dropGeo, [MUD, WART2], core, 0.03, 8);
+  const mud = createMudFx(C, { scale: 1.3 }); // 질척한 진흙 덩이가 날아가 땅에 철퍽 자국으로 퍼졌다 스며듦 · 흙탕물 고리
+  hooks.hitFx = () => mud.splash(core, 0.01, 5, 0.25, 0.8, 0, 0.3, 0.05);
+  hooks.dieFx = () => { mud.splash(core, 0.01, 9, 0.35, 1, 0, 0.3, 0.055); mud.mudRing(core, 1.3); };
   const glandAt = (i) => C.at(glands[i], (Math.random() - 0.5) * 0.8, 1.1, (Math.random() - 0.5) * 0.8); // 귀샘 겉 (귀샘 단위)
 
   hooks.pose = (P, { state, u, t, once }) => {
+    mud.step(t);
     P.sac = 1; P.leg = 0; P.tongue = 0; P.tyaw = 0; P.arm = [0, 0]; P.lift = [0, 0]; P.legSw = [0, 0]; P.legUp = [0, 0]; P.gland = 0; P.crownRed = 0; P.shine = 0; P.puff = 0;
     if (state === 'sleep') {
       // 배를 땅에 붙이고 납작 엎드려(앞발은 몸 쪽으로 당김) 눈을 감고, 숨 쉴 때마다 몸이 천천히 부풀었다 꺼짐
@@ -269,7 +271,7 @@ export function createDukkeobi({ fxParent = null, onDone = null, outlineScale = 
         P.arm = [0.9 * Math.sin(j * PI) ** 0.5, 0.9 * Math.sin(j * PI) ** 0.5];
       }
       if (u >= j1) { const w = wobble(u - j1, 7, 24); P.sy = 1 - 0.2 * w; P.sxz = 1 + 0.12 * w; }
-      if (once('land', j1)) C.chips(dropGeo, [MUD, WATER], core, 0.005, 8, 0.4);
+      if (once('land', j1)) { mud.splash(core, 0.006, 8, 0.4, 0.9, 0.02, 0.3, 0.05); mud.mudRing(core, 1.2); } // 배로 철퍽: 진흙이 튀고 흙탕물 고리
       P.eyes = 'angry';
       return true;
     }
@@ -330,7 +332,8 @@ export function createDukkeobi({ fxParent = null, onDone = null, outlineScale = 
         P.legSw = [0.3 * spread, -0.3 * spread];
       }
       if (u >= j1) { const w = wobble(u - j1, 5, 24); P.sy = 1 - 0.3 * w; P.sxz = 1 + 0.2 * w; }
-      if (once('land', j1)) { C.chips(dropGeo, [MUD, MUD, WATER], core, 0.003, 16, 0.6); C.puffs(core, 0.002, 14, { size: 0.5, m: MUD_PUFF, spread: 0.1, rise: 0.005 }); } // 둘레로 낮게 퍼지는 흙탕 (크게 피우면 얼굴을 덮었다)
+      if (once('land', j1)) { mud.splash(core, 0.004, 16, 0.6, 1.2, 0, 0.35, 0.065); mud.mudRing(core, 2.2); } // 쿵: 진흙이 사방으로 철퍽 튀고 흙탕물 고리 (뭉게 연기는 얼굴을 덮었다)
+      if (once('land2', j1 + 0.22)) mud.mudRing(core, 1.6);
       return true;
     }
     if (state === 'ooze') {
@@ -369,10 +372,24 @@ export function createDukkeobi({ fxParent = null, onDone = null, outlineScale = 
       for (const [i, a] of [[0, 0.5], [1, 0.9]]) {
         const k = Math.sin(seg(u, a - 0.2, a) * PI / 2) * (u < a + 0.05 ? 1 : 0);
         P.arm[i] = 0.7 * k; P.lift[i] = 0.012 * k;
-        if (once(`st${i}`, a)) C.chips(dropGeo, [MUD], arms[i], -0.02, 6, 0.3);
+        if (once(`st${i}`, a)) mud.splash(arms[i], -0.02, 5, 0.22, 0.7, 0.01); // 앞발로 쿵: 발밑 진흙이 철퍽
       }
       if (u > 0.5) { const w = wobble(u - 0.5, 4, 30); P.sy *= 1 - 0.05 * w; }
       P.anger = puff;
+      return true;
+    }
+    if (state === 'hit') {
+      // 맞음: 무거운 두꺼비라 뒤로 벌렁 젖히지 않고, 몸이 찌부 움츠러들었다 출렁 · 고개만 살짝 뒤로 · 눈 질끈
+      if (once('fx', 0)) hooks.hitFx();
+      const w = wobble(u, 6, 22);
+      P.flash = u < 0.12 ? 1 - u / 0.12 : 0;
+      P.sy *= 1 - 0.12 * w; P.sxz *= 1 + 0.06 * w;
+      P.rx = -0.1 * Math.exp(-6 * u);
+      P.rz = 0.04 * w;
+      P.z = -0.006 * Math.sin(Math.min(1, u / 0.45) * PI);
+      P.arm = [0.25 * Math.max(0, w), 0.25 * Math.max(0, w)];
+      P.eyes = u < 0.45 ? 'squint' : 'angry';
+      P.mouth = 'sulk'; P.blink = 1;
       return true;
     }
     if (state === 'die') {
@@ -398,7 +415,8 @@ export function createDukkeobi({ fxParent = null, onDone = null, outlineScale = 
   };
 
   hooks.apply = (P) => {
-    if (P.mouth === 'grit' || P.mouth === 'frown') P.mouth = 'sulk'; // 함께 쓰는 화남·움찔 자세의 입도 넓적한 뿌루퉁 입으로
+    if (P.mouth === 'grit' || P.mouth === 'frown') P.mouth = 'sulk';
+    if (P.mouth === 'o') P.mouth = 'gape'; // 동그란 작은 입 대신 넓적한 입을 쩍 // 함께 쓰는 화남·움찔 자세의 입도 넓적한 뿌루퉁 입으로
     const pf = P.puff ?? 0;
     if (pf) { C.body.scale.x *= 1 + pf; C.body.scale.z *= 1 + 0.6 * pf; C.body.scale.y *= 1 + 0.8 * pf; } // 풍선처럼 부풂 (옆으로 가장 크게)
     const tl = P.tongue ?? 0;
