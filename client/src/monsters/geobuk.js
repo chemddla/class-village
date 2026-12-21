@@ -2,7 +2,8 @@
 // 느릿느릿 쿵쿵. 특기: 머리·다리를 쏙 넣고 바위인 척 (가끔 실눈으로 빼꼼) · 공격: 쏙 숨은 채 앞으로 쿵 들이받기 (0.47초에 닿음)
 // 몸 묶음·얼굴·공통 동작은 forestkit.js
 import * as THREE from 'three';
-import { createCritter, PI, seg, smooth, wobble, bounce, lerp } from './forestkit.js';
+import { createCritter, PI, seg, smooth, wobble, bounce, lerp, outBack } from './forestkit.js';
+import { angerPulse } from './anger.js';
 
 export const GEOBUK_MOTIONS = {
   walk: { label: '걷기 (쿵쿵)', loop: true },
@@ -108,12 +109,14 @@ export function createGeobuk({ fxParent = null, onDone = null, outlineScale = 1 
   }
   // 머리 (목째 쏙 들어감)
   const neck = new THREE.Group();
-  neck.position.set(0, 0.024, 0.056);
+  neck.position.set(0, 0.03, 0.066);
+  neck.rotation.x = -0.18; // 목을 살짝 쳐들어 옆에서도 머리가 보이게
   core.add(neck);
-  add(new THREE.CylinderGeometry(0.0105, 0.013, 0.028, 14).rotateX(PI / 2).translate(0, 0, -0.004), SKIN, neck, '목');
+  add(new THREE.CylinderGeometry(0.0105, 0.013, 0.034, 14).rotateX(PI / 2).translate(0, 0, -0.007), SKIN, neck, '목'); // 목이 등딱지 밖으로 보이게 (머리가 등딱지에 붙어 보이지 않게)
   for (const z of [-0.008, 0.0]) add(new THREE.TorusGeometry(0.0118, 0.0011, 6, 18).translate(0, 0, z), SPOT, neck, '목 주름', 0); // 목 주름
   const head = new THREE.Group();
-  head.position.set(0, 0.008, 0.016);
+  head.position.set(0, 0.009, 0.018);
+  head.rotation.x = -0.12; // 살짝 쳐든 고개
   neck.add(head);
   add(sph(1, 20, 16).scale(...HEAD.r).translate(...HEAD.c), SKIN, head, '머리');
   for (const [x, y, z, r] of [[0.006, 0.013, -0.004, 0.0032], [-0.007, 0.012, -0.006, 0.0026], [0.0, 0.0145, -0.011, 0.0022], [-0.012, 0.008, -0.009, 0.002], [0.012, 0.007, -0.01, 0.0021]]) { // 정수리 얼룩
@@ -135,7 +138,7 @@ export function createGeobuk({ fxParent = null, onDone = null, outlineScale = 1 
     return g;
   });
   const tail = add(new THREE.ConeGeometry(0.0065, 0.02, 10).rotateX(-PI / 2), SKIN, core, '꼬리');
-  tail.position.set(0, 0.02, -0.066);
+  tail.position.set(0, 0.022, -0.072); // 등딱지 뒤로 꼬리 끝이 빼꼼
 
   hooks.lie = 0.045;
   hooks.topY = TOP;
@@ -146,7 +149,7 @@ export function createGeobuk({ fxParent = null, onDone = null, outlineScale = 1 
   hooks.dieFx = () => C.chips(pebble, [ROCK, STONES[1], MOSS], shell, 0.03, 8, 0.3);
 
   hooks.pose = (P, { state, u, t, once }) => {
-    P.hide = 0; P.step = 0; P.peek = 0; P.head = 0; // 쏙 숨은 정도 · 걸음 · 빼꼼 · 머리 내밀기
+    P.hide = 0; P.step = 0; P.peek = 0; P.head = 0; P.neckUp = 0; // 쏙 숨은 정도 · 걸음 · 빼꼼 · 머리 내밀기
     if (state === 'idle') { P.head = 0.15 * Math.sin(t * 0.8); return false; }
     if (state === 'walk') {
       P.step = u * 1.1;
@@ -198,7 +201,69 @@ export function createGeobuk({ fxParent = null, onDone = null, outlineScale = 1 
       else if (u < HIT + ROLL + 0.7) { P.eyes = 'dizzy'; P.mouth = 'wavy'; }
       return true;
     }
-    if (state === 'hit') P.hide = 0.6 * Math.exp(-3 * u);
+    if (state === 'notice') {
+      // 깜짝: 무거운 거북이라 폴짝 뛰지 않고, 목을 쭉 빼 고개를 번쩍 들며 앞발로 쿵
+      const up = outBack(seg(u, 0.05, 0.3)) * (1 - smooth(seg(u, 1.0, 1.35)));
+      P.head = 1.2 * up;
+      P.neckUp = up;
+      P.rx = -0.05 * Math.sin(seg(u, 0.05, 0.3) * PI);
+      if (u > 0.3) { const w = wobble(u - 0.3, 6, 22); P.sy = 1 - 0.05 * w; P.sxz = 1 + 0.03 * w; }
+      if (once('thud', 0.3)) C.puffs(core, 0.0, 3, { size: 0.5, spread: 0.03, rise: 0.012 });
+      P.eyeS = 1 + 0.35 * up;
+      P.blink = 1;
+      P.mouth = 'o';
+      P.bang = u < 0.08 ? 0 : u < 1.0 ? outBack(seg(u, 0.08, 0.28)) : 1 - seg(u, 1.0, 1.3);
+      P.perk = up;
+      return true;
+    }
+    if (state === 'angry') {
+      // 성남: 고개를 낮추고 앞발로 땅을 쿵쿵 구르며 흙먼지 (몸은 살짝만 붉게)
+      const on = smooth(seg(u, 0.08, 0.22)) * (1 - smooth(seg(u, 0.85, 1.05)));
+      P.step = on > 0.2 ? u * 3 : 0;
+      P.head = 0.4 * on;
+      P.neckUp = -0.5 * on;
+      P.y = 0.002 * Math.abs(Math.sin(u * PI * 6)) * on;
+      P.rz = 0.03 * Math.sin(u * PI * 6) * on;
+      if (on > 0.5 && (once('d1', 0.35) || once('d2', 0.52) || once('d3', 0.69))) C.puffs(core, 0.0, 2, { size: 0.5, spread: 0.04, rise: 0.01 });
+      P.eyes = 'angry';
+      P.blink = 1;
+      P.mouth = 'grit';
+      P.anger = angerPulse(u - 0.12, t);
+      P.red = 0.15 * on;
+      P.perk = on;
+      return true;
+    }
+    if (state === 'hit') {
+      // 맞음: 머리·다리를 움찔 쏙 넣고 등딱지가 덜컹 흔들림 (몸이 뒤로 넘어가지 않게)
+      if (once('fx', 0)) hooks.hitFx();
+      const w = wobble(u, 6, 24);
+      P.flash = u < 0.12 ? 1 - u / 0.12 : 0;
+      P.hide = 0.75 * Math.exp(-3 * u);
+      P.rz = 0.06 * w;
+      P.sy = 1 - 0.08 * w;
+      P.sxz = 1 + 0.04 * w;
+      P.z = -0.006 * Math.sin(Math.min(1, u / 0.5) * PI);
+      P.eyes = u < 0.6 ? 'squint' : 'open';
+      P.mouth = u < 0.5 ? 'o' : 'frown';
+      return true;
+    }
+    if (state === 'die') {
+      // 쓰러짐: 비틀 → 옆으로 기우뚱 넘어가 벌러덩 뒤집힘 (등딱지가 땅에) → 다리를 허우적허우적하다 축 → 펑
+      if (once('fx', 0)) hooks.hitFx();
+      P.flash = u < 0.15 ? 1 - u / 0.15 : 0;
+      const f = smooth(seg(u, 0.2, 0.62));
+      P.rz = Math.sin(seg(u, 0, 0.25) * PI * 2) * 0.06 * (1 - f) + PI * f;
+      P.y = 0.074 * f + 0.03 * Math.sin(f * PI) + 0.004 * Math.abs(bounce(u - 0.62, 6, 20));
+      P.step = u > 0.62 ? (u - 0.62) * 3 * Math.exp(-1.5 * (u - 0.62)) : 0; // 허우적
+      P.limp = 0.5 * smooth(seg(u, 0.9, 1.2));
+      P.eyes = u < 0.3 ? 'squint' : 'dead';
+      P.mouth = 'wavy';
+      P.blink = 1;
+      if (once('thud', 0.62)) C.puffs(core, 0.05, 5, { size: 0.7, spread: 0.04, rise: 0.015 });
+      if (u > 1.25) P.show = u < 1.4 ? 1 + 0.12 * seg(u, 1.25, 1.4) : 1.12 * (1 - smooth(seg(u, 1.4, 1.52)));
+      if (once('puff', 1.4)) { C.poof(core, 0.04); hooks.dieFx(); }
+      return true;
+    }
     return false;
   };
 
@@ -206,10 +271,11 @@ export function createGeobuk({ fxParent = null, onDone = null, outlineScale = 1 
     sprout.rotation.z = 0.08 * Math.sin(t * 1.7); // 새싹이 살랑
     sprout.rotation.x = 0.05 * Math.sin(t * 1.3 + 1);
     leaves.forEach((l, i) => (l.rotation.z = (i ? 1 : -1) * 0.12 * Math.sin(t * 2.2 + i)));
-    const out = 1 - P.hide + 0.35 * P.peek;
-    neck.position.z = lerp(0.03, 0.056 + 0.01 * P.head, Math.min(1, out));
-    neck.scale.setScalar(Math.max(0.05, Math.min(1, out)));
+    const out = 1 - P.hide + 0.55 * P.peek; // 빼꼼: 머리가 등딱지 밖으로 반쯤 (눈이 보이게)
+    neck.position.z = lerp(0.03, 0.066 + 0.01 * P.head, Math.min(1, out));
+    neck.scale.setScalar(Math.max(0.05, Math.min(1, 1 - P.hide + 0.85 * P.peek)));
     neck.rotation.z = 0.5 * P.limp;
+    neck.rotation.x = -0.18 - 0.35 * P.neckUp; // 놀라면 고개를 번쩍, 성나면 낮춤
     for (const g of legs) {
       const [sx, sz] = g.userData.s;
       const k = P.step ? Math.sin(P.step * PI * 2 + (sx * sz > 0 ? 0 : PI)) : 0;
