@@ -195,6 +195,8 @@ const KINDS = {
   petal: { colors: [0xff9fb8, 0xfff07a, 0xffffff, 0xc7a8ff], size: [0.04, 0.06], g: 1.6, drag: 3.5, life: [0.8, 1.2], speed: [0.6, 1.5], up: [1, 2.2], flat: true },
   bleed: { colors: [0xd8323c, 0xa81e2a, 0xff5a5f], size: [0.035, 0.06], g: 12, drag: 1.2, life: [0.4, 0.65], speed: [0.5, 1.4], up: [1, 2] }, // 출혈 핏방울 (어쌔신)
   splash: { colors: [0xbfe8ff, 0xffffff, 0x8fd3f7], size: [0.04, 0.075], g: 12, drag: 1.2, life: [0.45, 0.7], speed: [0.8, 2], up: [2.5, 4.2] },
+  spark: { colors: [0xfff27a, 0xffd21a, 0xffffff], glow: true, size: [0.035, 0.06], g: 0, drag: 6, life: [0.15, 0.3], speed: [2, 4], up: [-0.5, 0.5] }, // 감전 (STATUS.shock): 몸 둘레에 파직 튀는 짧은 노란 불꽃
+  poison: { colors: [0x7bd23f, 0x5fae2a, 0xb6ec6e], size: [0.05, 0.085], g: -1.2, drag: 2.5, life: [0.6, 0.9], speed: [0.2, 0.5], up: [0.3, 0.7] }, // 중독 (STATUS.poison): 보글보글 떠오르는 초록 방울
   goo: { colors: [0xf2b53a, 0xe89a1f, 0xffd36b], size: [0.06, 0.1], g: 3, drag: 2, life: [0.6, 0.9], speed: [0.3, 0.7], up: [0.1, 0.4] }, // 느려짐 (STATUS.slow): 발밑에 뚝뚝 떨어지는 끈적한 꿀빛 방울
   pour: { colors: [0xbfe8ff, 0xffffff, 0x8fd3f7], size: [0.025, 0.045], g: 9, drag: 0.4, life: [0.6, 0.9], speed: [0.35, 0.8], up: [-0.5, 0.1] }, // 물뿌리개 주둥이에서 졸졸 떨어지는 물줄기
   paint: { colors: [0xff5a5f, 0xffd23f, 0x3dbb6a, 0x4f8de8, 0xb06ee0, 0xff8fc0], size: [0.05, 0.09], g: 12, drag: 1.2, life: [0.5, 0.8], speed: [1, 2.4], up: [2, 3.6] }, // 물감통 대장: 알록달록 물감 방울

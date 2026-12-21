@@ -21,6 +21,7 @@ const SKILL_HIT = { dotori: 1.25, gosum: 2.6, beoseot: 1.0, ikki: 0.9, gaeguri: 
 // M: 몬스터 쪽 손잡이 — x·z·heading(읽고 씀) · bodyR · stats · go(x, z) 막히면 미끄러지며 옮김 · play(동작) · setRate(동작 빠르기) · setAir(m)
 //   · hurt(배수, 치명 배수) 내 캐릭터가 맞음 · slow(초, 알림) · push(x, z, m) 그 자리에서 바깥으로 밀림(음수면 끌려옴) · gy(x, z) 땅 높이 · attackNow() 보통 공격 쿨다운 없앰
 //   · mate() 함께 다니는 짝 (늑대: 짝의 callMate 를 가진 것, 없으면 null) · elite
+//   · hurt 는 맞았으면 true (피하거나 구르면 false) · status(st) 스킬 상태 이상 걸기 (shared/monskill.js st)
 export function createSkill(scene, kind, M) {
   const SK = MON_SKILLS[kind];
   if (!SK) return null;
@@ -30,6 +31,8 @@ export function createSkill(scene, kind, M) {
     return marks[key];
   };
   const hideAll = () => { for (const w of Object.values(marks)) w.hide(); };
+  // 스킬 본 공격이 닿음: 맞았으면 스킬 상태 이상(st)도 (포자 구름·먹물 웅덩이의 1초마다 피해는 M.hurt 그대로, 걸지 않음)
+  const hit = (mul, crit) => { const ok = M.hurt(mul, crit); if (ok && SK.st) M.status?.(SK.st); return ok; };
   let cur = null; // 쓰는 중: { t, W, tx, tz, a, spots, hit, ... }
   let cool = SKILL_START;
   let cloud = null; // 포자 구름 { x, z, left, tick, puff }
@@ -126,56 +129,56 @@ export function createSkill(scene, kind, M) {
     if (SPOTS) {
       const inSpot = me && cur.spots.some((s) => Math.hypot(me.x - s.x, me.z - s.z) < SK.r + 0.2);
       for (const s of cur.spots) fxAt(kind === 'dotori' ? 'wood' : kind === 'mulpul' ? 'leaf' : 'stone', 6, s.x, s.z);
-      if (inSpot) M.hurt(SK.mul);
+      if (inSpot) hit(SK.mul);
       if (inSpot && kind === 'mulpul') M.slow(SK.slow, '끈적 풀에 붙었어요! 잠깐 느려져요');
       if (kind === 'meok') { pools = cur.spots.map((s) => ({ x: s.x, z: s.z, left: SK.pool })); poolTick = 1; }
     } else if (kind === 'jangeo') {
       if (!zaps) zaps = createZaps(scene);
       bolt = { eel: true, t: 0, x: M.x, z: M.z, gy: M.gy(M.x, M.z), spin: Math.random() * PI, forks: Array.from({ length: 7 }, (_, i) => (i / 7) * PI * 2 + Math.random() * 0.6), arms: Array.from({ length: 5 }, (_, i) => (i / 5) * PI * 2 + (Math.random() - 0.5) * 0.9) };
-      if (d < SK.r + 0.2) { M.hurt(SK.mul); M.stun(SK.stun, '찌릿! 몸이 저려 꼼짝 못 해요'); }
+      if (d < SK.r + 0.2) { hit(SK.mul); M.stun(SK.stun, '찌릿! 몸이 저려 꼼짝 못 해요'); }
     } else if (kind === 'gamul') {
       fxAt('dust', 10, cur.tx, cur.tz, { ring: true });
-      if (me && Math.hypot(me.x - cur.tx, me.z - cur.tz) < SK.r + 0.2) M.hurt(SK.mul);
+      if (me && Math.hypot(me.x - cur.tx, me.z - cur.tz) < SK.r + 0.2) hit(SK.mul);
     } else if (kind === 'waegari') {
       for (let k = 1; k <= 5; k++) fxAt('dust', 1, cur.x0 + Math.sin(cur.a) * SK.len * k / 5, cur.z0 + Math.cos(cur.a) * SK.len * k / 5);
-      if (me && inLane(me, cur.x0, cur.z0, cur.a, SK.len, SK.halfW)) M.hurt(SK.mul);
+      if (me && inLane(me, cur.x0, cur.z0, cur.a, SK.len, SK.halfW)) hit(SK.mul);
     } else if (kind === 'geomi') {
       const ang = Math.abs(wrap(toward(me?.x ?? 0, me?.z ?? 0) - M.heading));
       if (!tapeFx) tapeFx = createTapeFx(scene, { gy: M.gy });
       tapeFx.shoot(M.x, M.z, M.heading, SK.half, SK.r);
-      if (me && ang < SK.half + 0.1 && d < SK.r + 0.3) { M.hurt(SK.mul); M.slow(SK.slow, '테이프에 칭칭 감겼어요!'); tapeFx.wrapOn(me.x, me.z, SK.slow); }
+      if (me && ang < SK.half + 0.1 && d < SK.r + 0.3) { hit(SK.mul); M.slow(SK.slow, '테이프에 칭칭 감겼어요!'); tapeFx.wrapOn(me.x, me.z, SK.slow); }
     } else if (kind === 'gosum') {
       ring('stone', 12, SK.r * 0.7);
-      if (d < SK.r + 0.2) M.hurt(SK.mul);
+      if (d < SK.r + 0.2) hit(SK.mul);
     } else if (kind === 'beoseot') {
       ring('dust', 12, SK.r * 0.7);
-      if (d < SK.r + 0.2) M.hurt(SK.mul);
+      if (d < SK.r + 0.2) hit(SK.mul);
       cloud = { x: M.x, z: M.z, left: SK.cloud, tick: 1, puff: 0 };
     } else if (kind === 'ikki') {
       for (let k = 1; k <= 5; k++) fxAt('dust', 2, cur.x0 + Math.sin(cur.a) * SK.len * k / 5, cur.z0 + Math.cos(cur.a) * SK.len * k / 5);
-      if (me && inLane(me, cur.x0, cur.z0, cur.a, SK.len, SK.halfW)) M.hurt(SK.mul);
+      if (me && inLane(me, cur.x0, cur.z0, cur.a, SK.len, SK.halfW)) hit(SK.mul);
     } else if (kind === 'gaeguri') {
       M.setRate(1); // 혀는 스킬 동작이 입에서 쭉 · 바닥엔 분홍 띠 (덮치기 동작은 끝난 뒤 보통 공격으로)
       if (me && inLane(me, cur.x0, cur.z0, cur.a, SK.len, SK.halfW)) {
-        M.hurt(SK.mul);
+        hit(SK.mul);
         const pull = d - M.bodyR - SK.pullTo;
         if (pull > 0.2) M.push(me.x + (me.x - M.x) / d, me.z + (me.z - M.z) / d, -pull, '혓바닥에 끌려가요!'); // 개구리 쪽으로
         M.attackNow(); // 끌려오면 바로 덮치기
       }
     } else if (kind === 'bueong') {
       fxAt('leaf', 8, M.x, M.z, { ring: true });
-      if (d < SK.r + 0.2) M.hurt(SK.mul, SK.critMul);
+      if (d < SK.r + 0.2) hit(SK.mul, SK.critMul);
     } else if (kind === 'bandi') {
       if (!zaps) zaps = createZaps(scene);
       bolt = { t: 0, x: M.x, z: M.z, gy: M.gy(M.x, M.z), spin: Math.random() * PI };
-      if (d > SK.inner - 0.1 && d < SK.r + 0.2) { M.hurt(SK.mul); M.slow(SK.slow, '찌릿찌릿! 잠깐 저려요'); }
+      if (d > SK.inner - 0.1 && d < SK.r + 0.2) hit(SK.mul);
       dim = SK.dim;
       M.stats.eva = 0;
     } else if (kind === 'saseum') {
       M.setRate(1); // 집어서 휙 돌려 던지는 건 스킬 동작이 이어서
       const ang = Math.abs(wrap(toward(me?.x ?? 0, me?.z ?? 0) - M.heading));
       if (me && ang < SK.half + 0.1 && d < SK.r + 0.3) {
-        M.hurt(SK.mul);
+        hit(SK.mul);
         const s = cur.side, px = Math.cos(M.heading) * s, pz = -Math.sin(M.heading) * s; // 옆으로 휙
         M.push(me.x - px, me.z - pz, SK.toss, '집게에 집혀 휙 던져졌어요!');
       }
@@ -289,7 +292,7 @@ export function createSkill(scene, kind, M) {
           const s = (SK.len / SK.run) * dt;
           M.go(M.x + Math.sin(c.a) * s, M.z + Math.cos(c.a) * s);
           if (Math.floor(c.t * 20) !== Math.floor((c.t - dt) * 20)) fxAt('dust', 2, M.x, M.z, { dir: [-Math.sin(c.a), -Math.cos(c.a)], spread: 0.6 });
-          if (me && !c.hit && Math.hypot(me.x - M.x, me.z - M.z) < M.bodyR + 0.6) { c.hit = true; M.hurt(SK.mul); }
+          if (me && !c.hit && Math.hypot(me.x - M.x, me.z - M.z) < M.bodyR + 0.6) { c.hit = true; hit(SK.mul); }
         }
         if (c.t >= W + SK.run && !c.pant) c.pant = true;
         if (c.t >= W + SK.run + SK.pant) end();

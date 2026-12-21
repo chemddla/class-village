@@ -1233,6 +1233,9 @@ function burnStep(now) {
     if (!c?.root.visible) continue;
     if (c.stunUntil > now) FX.burst('star', 3, c.x, c.groundY + 2.1, c.z, { floor: c.groundY, ring: true, power: 0.35 }); // 기절: 머리 위에 별
     if (c.slowUntil > now) FX.burst('goo', 4, c.x, c.groundY + 0.6, c.z, { floor: c.groundY, ring: true, power: 0.3 }); // 느려짐: 발밑에 꿀방울
+    if (c.bleedUntil > now) FX.burst('bleed', 3, c.x, c.groundY + 1.1, c.z, { floor: c.groundY, spread: Math.PI, power: 0.4 }); // 출혈: 핏방울
+    if (c.shockUntil > now) FX.burst('spark', 4, c.x, c.groundY + 1.1, c.z, { floor: c.groundY, spread: Math.PI, power: 0.6 }); // 감전: 몸 둘레에 노란 불꽃
+    if (c.poisonUntil > now) FX.burst('poison', 3, c.x, c.groundY + 1.0, c.z, { floor: c.groundY, ring: true, power: 0.3 }); // 중독: 초록 방울이 보글보글
   }
   for (const [mon, top] of stunSeen) { // 기절한 몬스터: 머리 위에 별이 빙글
     if (!mon.stunned) { stunSeen.delete(mon); continue; }
@@ -1266,7 +1269,7 @@ function getHit(fromX, fromZ, mon = null, id = null) {
     m?.parry?.(me.x, me.z, G.stun);
     stunMon(m, G.stun);
     if (m) room?.send('monHit', [id, toCm(me.x), toCm(me.z), 0, 1, Math.round(G.stun * 100)]); // 피해 0 + 멈춤: 몬스터를 맡은 화면도 끊는다 (monHitFrom)
-    return;
+    return false;
   }
   const r = Math.random();
   // 피하기: 내 회피치 · 몬스터 명중치 (shared/world.js dodgeChance) · 레이드 보스(lv 0)는 내 레벨로
@@ -1279,32 +1282,37 @@ function getHit(fromX, fromZ, mon = null, id = null) {
   const shield = !!mon && k > 0 && myJ2 === 'knight' && TOOLS[local.tool] === K.tool && me;
   const front = shield && Math.abs(Math.atan2(Math.sin(Math.atan2(fromX - me.x, fromZ - me.z) - me.targetRot), Math.cos(Math.atan2(fromX - me.x, fromZ - me.z) - me.targetRot))) <= K.block.arc;
   const spinning = shield && local.act === ANIM.WHIRL_KNIGHT && local.actLeft > 0;
-  const raw = (mon?.atk ?? STAT.hit) * k * dmgRoll() * defCut(ab.def) * ab.hurt * (mon ? resistCut(ab.resist, mon.hitEl) : 1) * (spinning ? K.whirlHurt : 1); // 범위 안에서 흔들림 · 전사 패시브(강철 피부)면 덜 아프다 · 몬스터 스킬 속성(hitEl)에 내성이 있으면 덜 아프다
+  const raw = (mon?.atk ?? STAT.hit) * k * dmgRoll() * defCut(ab.def) * ab.hurt * (mon ? resistCut(ab.resist, mon.hitEl) : 1) * (spinning ? K.whirlHurt : 1) * (mon?.hitEl === 'electric' && hasStatus('shock') ? 1 + STATUS.shock.dmg : 1); // 범위 안에서 흔들림 · 전사 패시브(강철 피부)면 덜 아프다 · 몬스터 스킬 속성(hitEl)에 내성이 있으면 덜 아프다 · 감전 중엔 전기 스킬이 더 아프다
   const guard = shield && guarding() && useMana(raw * (1 - G.take) * G.blockMp); // 방패 들기: 어느 쪽이든 막고, 막아 낸 피해에 비례해 마나가 든다 (모자라면 풀린다)
   if (shield && guarding() && !guard) local.actLeft = 0;
   const blocked = guard || (front && Math.random() < K.block.chance);
   const dmg = raw * (guard ? G.take : blocked ? K.block.take : 1);
   if (me) { if (evade) FX.damage('회피!', me.x, me.groundY + 1.9, me.z, '#b8c7ff'); else showDamage(dmg, k, me.x, me.groundY + 1.9, me.z, 1, mon?.hitEl); } // 몬스터 스킬에 맞으면 그 스킬 속성 색 (shared/monskill.js el), 보통 공격은 하얀색
   if (blocked) { FX.damage('막음!', me.x, me.groundY + 2.35, me.z, '#ffe08a', 1.1); shieldFlash(me); }
-  if (!k) { if (id) room?.send('monDodge', id); return; } // 빗나가면 안 아프고 움찔하지도 않는다 (피한 것도 도적 패시브 퀘스트에 셈)
+  if (!k) { if (id) room?.send('monDodge', id); return false; } // 빗나가면 안 아프고 움찔하지도 않는다 (피한 것도 도적 패시브 퀘스트에 셈)
   if (id) room?.send('monHurt', [id, Math.round(dmg * 10)]); // 몸으로 막아 준 것도 기여도
-  stats.hp = Math.max(0, stats.hp - dmg);
-  if (stats.hp <= 0) { // 다 닳으면 벌러덩 쓰러졌다가 마을 광장에서 꽉 찬 채로 깨어난다
-    stats.hp = ab.hpMax;
-    local.act = ANIM.FAINT;
-    local.actLeft = local.hurt = actTime(ANIM.FAINT);
-    setTimeout(() => { local.revive = true; room?.send('revive'); }, actTime(ANIM.FAINT) * 1000);
-    return;
-  }
-  if (guard) { me.setPose(me.x, me.z, Math.atan2(fromX - me.x, fromZ - me.z)); return; } // 방패 들기: 자세 그대로 버틴다
+  if (loseHp(dmg)) return true;
+  if (guard) { me.setPose(me.x, me.z, Math.atan2(fromX - me.x, fromZ - me.z)); return true; } // 방패 들기: 자세 그대로 버틴다
   if (blocked) { // 기사 방패 막기: 움찔하는 대신 때린 쪽으로 돌아서 방패를 세워 받아 낸다
     if (local.fishing) stopFishing();
     local.act = ANIM.BLOCK_KNIGHT;
     local.actLeft = local.hurt = actTime(ANIM.BLOCK_KNIGHT);
     me.setPose(me.x, me.z, Math.atan2(fromX - me.x, fromZ - me.z));
-    return;
+    return true;
   }
   ouch(fromX, fromZ, null, false); // 몬스터에게 맞음: 말풍선은 띄우지 않는다 (잠자리채로 맞을 때만)
+  return true;
+}
+// 체력이 dmg 만큼 닳음. 다 닳으면 벌러덩 쓰러졌다가 마을 광장에서 꽉 찬 채로 깨어난다 (돌려줌: 쓰러졌으면 true)
+function loseHp(dmg) {
+  stats.hp = Math.max(0, stats.hp - dmg);
+  if (stats.hp > 0) return false;
+  stats.hp = ab.hpMax;
+  clearMyStatus();
+  local.act = ANIM.FAINT;
+  local.actLeft = local.hurt = actTime(ANIM.FAINT);
+  setTimeout(() => { local.revive = true; room?.send('revive'); }, actTime(ANIM.FAINT) * 1000);
+  return true;
 }
 // 기사 강베기 첫 타격: 방패를 앞세워 앞쪽(강타 범위) 몬스터를 밀쳐 낸다. 피해는 없고 둘째 타격(베기)이 2.2배
 // 밀려나는 것은 화면마다 보이기만 한다 (몬스터를 맡은 화면이 자리를 정해 다시 맞춘다)
@@ -2378,14 +2386,16 @@ const PLAZA_MONSTERS = false; // 일단 꺼 둠: 몬스터는 들판에서만 (�
 // 들판 몬스터: 정해진 자리를 빙 돈다 (서로 다른 동작을 하도록 일정을 어긋나게, 날개콩·몽당연필·반쪽이·하악냥을 돌아가며)
 // 몬스터 공통 설정: 공격이 닿으면 내가 맞음 (구르는 중·이미 맞는 중이면 피함) · 도망·쫓을 때 벽·분수·광장 나무에 막힘
 const monsterOpts = {
-  onAttack(x, z, mon, id) {
-    if (me && local.dodge <= 0 && (local.hurt <= 0 || stunnedMe())) getHit(x, z, mon, id);
-    else if (me && local.dodge > 0 && id) room?.send('monDodge', id); // 구르기로 피함: 도적 패시브 퀘스트(그림자 몸놀림)
+  onAttack(x, z, mon, id) { // 돌려줌: 맞았는지 (스킬 상태 이상은 맞았을 때만 건다)
+    if (me && local.dodge <= 0 && (local.hurt <= 0 || stunnedMe())) return getHit(x, z, mon, id);
+    if (me && local.dodge > 0 && id) room?.send('monDodge', id); // 구르기로 피함: 도적 패시브 퀘스트(그림자 몸놀림)
+    return false;
   },
   blocked: (x, z, r) => isBlocked(x, z, r) || (lifeSpots.length > 0 && LIFE_COLLIDERS.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + r)),
   // 숲 몬스터 스킬 (monsters/monskill.js): 느려짐 · 밀려남/끌려옴 (구르는 중엔 안 받음)
   onSlow: (sec, msg) => { if (me && local.dodge <= 0) honeySlow(sec, msg); },
   onStun: (sec, msg) => { if (me && local.dodge <= 0) stunMe(sec, msg); },
+  onStatus: (st, mon, from) => statusMe(st, mon, from), // 몬스터 스킬 상태 이상 (출혈·감전·중독, shared/monskill.js st). 맞았을 때만 불림
   onPush: (x, z, dist, msg) => { if (me && local.dodge <= 0) { wavePush(x, z, dist); if (msg) toast(msg); } },
 };
 // 구구(비둘기)가 날아가 앉을 만한 곳: 마을 둥근 나무 꼭대기 언저리, 한동안 가만히 서 있는 캐릭터 머리 위
@@ -2701,6 +2711,42 @@ function sendStatus(kind, until) {
   if (until - (statusSent[kind] ?? 0) < 500) return;
   statusSent[kind] = until;
   room?.send('status', [kind, Math.round((until - performance.now()) / 100)]);
+}
+// ── 몬스터 스킬 상태 이상 (출혈 · 감전 · 중독, shared/monskill.js st) ──
+// 학생 체력은 내 화면이 세므로 상태도 내 화면에서 돈다: 출혈·중독은 tick 초마다 건 몬스터 공격력 × 배수 (방어력·그 스킬 속성 내성만큼 덜)
+// 감전은 걸음 STATUS.shock.move 배 (느려짐과 겹치면 센 쪽) · 전기 속성 스킬을 STATUS.shock.dmg 만큼 더 아프게 맞음 (getHit). 다시 걸리면 시간만 새로
+const myStatus = {}; // 이름 → { until, next, n, atk, el } (ms)
+const MSG_ON = { bleed: '피가 나요! 잠깐 아파요', shock: '감전됐어요! 찌릿찌릿 느려지고 전기에 더 아파요', poison: '중독됐어요! 갈수록 아파요' };
+const hasStatus = (kind) => myStatus[kind]?.until > performance.now();
+function statusMe(st, mon, from) {
+  if (!me || !st) return;
+  const now = performance.now();
+  for (const [kind, chance] of Object.entries(st)) {
+    const S = STATUS[kind];
+    if (!S || Math.random() >= chance) continue;
+    const was = myStatus[kind]?.until > now ? myStatus[kind] : null;
+    if (!was) { toast(`${from ? `${from}: ` : ''}${MSG_ON[kind] ?? `${S.name}!`}`); FX.damage(`${S.name}!`, me.x, me.groundY + 2.35, me.z, S.color, 0.9); }
+    myStatus[kind] = { until: now + S.time * 1000, next: was?.next ?? now + (S.tick ?? 1) * 1000, n: was?.n ?? 0, atk: Math.max(was?.atk ?? 0, mon?.atk ?? 0), el: mon?.hitEl ?? 'neutral' };
+    me[`${kind}Until`] = myStatus[kind].until;
+    sendStatus(kind, myStatus[kind].until);
+  }
+}
+function clearMyStatus() {
+  for (const k of Object.keys(myStatus)) { delete myStatus[k]; if (me) me[`${k}Until`] = 0; }
+}
+// 매 장면: 출혈·중독 피해 (중독은 몇 번째인지만큼 세짐)
+function myStatusStep(now) {
+  if (!me) return;
+  for (const [kind, b] of Object.entries(myStatus)) {
+    const S = STATUS[kind];
+    if (now > b.until + 50) { delete myStatus[kind]; continue; }
+    if (kind === 'shock' || !S.dmg || now < b.next) continue;
+    b.next += S.tick * 1000;
+    b.n++;
+    const dmg = b.atk * S.dmg * (kind === 'poison' ? b.n : 1) * dmgRoll() * defCut(ab.def) * ab.hurt * resistCut(ab.resist, b.el);
+    FX.damage(`${Math.max(1, Math.round(dmg))}`, me.x, me.groundY + 1.9, me.z, S.color, 0.75);
+    if (loseHp(dmg)) return;
+  }
 }
 // 마을 몬스터: 마을 곳곳 풀밭에 드문드문 한 마리씩 (shared/world.js VILLAGE_MOBS). 들판 몬스터처럼 첫 화면 뒤에 한 마리씩 만든다
 const villageMonsters = [];
@@ -7352,7 +7398,7 @@ function attach(r) {
   });
   // 함께 잡는 몬스터: 다른 학생이 때린 피해 (그 학생 화면에서 굴린 값)
   // 다른 학생이 텔레포트했다: 미끄러져 오지 않고 그 자리에 바로 나타난다 (빛가루는 그 학생이 보이는 맵일 때만)
-  r.onMessage('status', ([sid, kind, t10]) => { // 친구에게 상태 이상이 걸렸다 (기절: 머리 위 별 · 느려짐: 발밑 꿀방울, burnStep 에서 그림)
+  r.onMessage('status', ([sid, kind, t10]) => { // 친구에게 상태 이상이 걸렸다 (기절: 머리 위 별 · 느려짐: 발밑 꿀방울 · 출혈 · 감전 · 중독, burnStep 에서 그림)
     const c = others.get(sid)?.char;
     if (!c || !PLAYER_STATUS.includes(kind)) return;
     const key = `${kind}Until`, S = STATUS[kind];
@@ -8161,7 +8207,7 @@ function updateMe(dt) {
     const sn = Math.sin(moveYaw());
     const wx = inp.x * c + inp.z * sn;
     const wz = -inp.x * sn + inp.z * c;
-    const speed = local.crouch ? WALK_SPEED * FPS.crouchSpeed : (inp.run ? RUN_SPEED : WALK_SPEED * Math.max(0.45, inp.mag)) * race.slow() * (onRace || onArena ? 1 : ab.move * (JOB2_TOOL[TOOLS[local.tool]]?.move ?? 1) * rogueMove()) * (local.slowUntil > performance.now() ? HONEY_SLOW : 1) ; // 안개 늪 진흙물 느림은 frame 의 mudK 가 시간째 늦춘다 (걷기·동작 모두) · 경주장에서 친구에게 잡히면 느려진다 · 도적 패시브(바람 걸음)는 경주장·대결장 밖에서만
+    const speed = local.crouch ? WALK_SPEED * FPS.crouchSpeed : (inp.run ? RUN_SPEED : WALK_SPEED * Math.max(0.45, inp.mag)) * race.slow() * (onRace || onArena ? 1 : ab.move * (JOB2_TOOL[TOOLS[local.tool]]?.move ?? 1) * rogueMove()) * (local.slowUntil > performance.now() ? HONEY_SLOW : hasStatus('shock') ? STATUS.shock.move : 1) ; // 안개 늪 진흙물 느림은 frame 의 mudK 가 시간째 늦춘다 (걷기·동작 모두) · 경주장에서 친구에게 잡히면 느려진다 · 도적 패시브(바람 걸음)는 경주장·대결장 밖에서만
     const extra = blockers(true, true); // 날개콩은 지나갈 수 없음
     // 삽으로 판 구덩이는 걸어서 못 지나간다 (뛰어오른 동안에는 넘어간다)
     const airborne = AIRBORNE.has(local.act) && local.actLeft > 0;
@@ -8555,7 +8601,7 @@ function updateOthers(now) {
 
 // 개발 중 점검용 (그리기 횟수 등 확인)
 // step: 화면이 가려져 그리기가 멈춘 동안에도 내 캐릭터만 정해진 시간만큼 움직여 보는 점검용
-if (import.meta.env.DEV) window.__game = { openShop, openBuild, toast, weather, LAMPS, fpsBow, field, forest, VIEW, viewReach, setCurveCenter, village, renderer, scene, camera, others, cam, local, input, FX, goLow, arrows, huntDogs, traps, setArrows, hereMonsters, fieldMonsters, showMap, stats, catNpcs, getHit, stunMe, honeySlow, get me() { return me; }, get room() { return room; }, step(dt) { updateMe(dt); me?.update(dt); } };
+if (import.meta.env.DEV) window.__game = { openShop, openBuild, toast, weather, LAMPS, fpsBow, field, forest, VIEW, viewReach, setCurveCenter, village, renderer, scene, camera, others, cam, local, input, FX, goLow, arrows, huntDogs, traps, setArrows, hereMonsters, fieldMonsters, showMap, stats, catNpcs, getHit, stunMe, honeySlow, statusMe, myStatus, get me() { return me; }, get room() { return room; }, step(dt) { updateMe(dt); me?.update(dt); } };
 
 // ── 매 장면 ──
 const clock = new THREE.Clock();
@@ -8978,6 +9024,7 @@ function frame() {
   syncMonsters(now);
   burnStep(performance.now());
   bleedStep(performance.now()); // 어쌔신 출혈
+  myStatusStep(performance.now()); // 내 캐릭터에 걸린 몬스터 스킬 상태 이상 (출혈·중독 피해)
   freezeStep();
   shockStep(performance.now());
   zapStep(performance.now() / 1000, performance.now());

@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { curveDrop, blobGeometry } from '../materials.js';
 import { outBack } from './forestkit.js';
 import { groundMark, shape, warning, warnMat, FAN_HALF } from './groundmark.js';
-import { monsterStats, defCut, STATUS } from '../../../shared/world.js';
+import { monsterStats, defCut, STATUS, MONSTERS } from '../../../shared/world.js';
 import { syncToon } from '../villager/toon.js';
 import { disposeTree } from '../villager/textures.js';
 import { FX } from '../fx.js';
@@ -48,7 +48,7 @@ export const FOREST_BOSS_SPECS = {
   udu: {
     create: createUdu, motions: UDU_MOTIONS, size: 3.2, bodyR: 1.4, speed: 2.4, home: 3.2, // 숲 늑대(1.25)보다 훨씬 큰 우두머리: 서면 주민 키를 넘음
     reach: 1.6, // 물기
-    dash: { len: 14, halfW: 1.8 }, // 달려들기: 길이 · 맞는 반폭 (m) · 큰 몸통만큼
+    dash: { len: 14, halfW: 1.8, st: { bleed: 1 } }, // 달려들기: 길이 · 맞는 반폭 (m) · 큰 몸통만큼 · 맞으면 물려서 출혈 (st: shared/monskill.js 와 같은 꼴)
     tailR: 5.6, // 꼬리 휘감기 둘레 (큰 몸·긴 꼬리만큼)
     phaseHp: 0.3, // 체력 30% 아래: 더 빨라짐
     howlHp: 0.75, // 이 아래로 떨어지면 울부짖어 늑대 둘을 부름
@@ -131,10 +131,10 @@ function pileMesh() {
 const SHADOW_MAT = new THREE.MeshBasicMaterial({ color: 0x2a3b1a, transparent: true, opacity: 0.24, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 
 // x, z: 제자리 (자는 곳) · arena: 싸움터 반지름 · heading: 자는 동안 바라보는 쪽 · hpMul: 체력 배수 (던전)
-// onAttack(x, z, 능력치, id): 내 캐릭터가 맞음 · onSlow(초, 알림): 내 캐릭터가 느려짐
+// onAttack(x, z, 능력치, id): 내 캐릭터가 맞음 (맞았으면 true) · onSlow(초, 알림): 내 캐릭터가 느려짐 · onStatus(st, 능력치, 이름): 큰 공격 상태 이상
 // onSpill(종류 번호들) → 서버에 알렸으면 true (서버가 bossSpill 로 전해 주면 spill 로 부름) · summon(종류, x, z, 레벨, id) → 졸개 · unsummon(졸개)
 // onCall(): 엄마곰이 애기곰을 부름 (모든 화면에서, 여러 번 불려도 한 번만 하게 받는 쪽이 막는다)
-export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, arena: AR = 22, heading: HOME_HEAD = 0, hpMul = 1, onAttack, onSlow, onSpill, onCall, summon, unsummon, blocked = () => false } = {}) {
+export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, arena: AR = 22, heading: HOME_HEAD = 0, hpMul = 1, onAttack, onSlow, onStatus, onSpill, onCall, summon, unsummon, blocked = () => false } = {}) {
   const SP = FOREST_BOSS_SPECS[kind];
   const MO = SP.motions;
   const STATS = monsterStats(kind, lv);
@@ -427,7 +427,7 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
     if (free(nx, nz)) { px = nx; pz = nz; }
     dashFx -= dt;
     if (dashFx <= 0 && root.visible) { dashFx = 0.05; const gy = -curveDrop(px, pz); FX.burst('dust', 2, px - Math.sin(heading) * BODY_R, gy + 0.08, pz - Math.cos(heading) * BODY_R, { floor: gy, power: 0.8, dir: [-Math.sin(heading), -Math.cos(heading)], spread: 0.6 }); }
-    if (me && !dashHit && Math.hypot(me.x - px, me.z - pz) < BODY_R + 0.6) { dashHit = true; hurt(1.6, me); }
+    if (me && !dashHit && Math.hypot(me.x - px, me.z - pz) < BODY_R + 0.6) { dashHit = true; if (hurt(1.6, me) && SP.dash.st) onStatus?.(SP.dash.st, STATS, MONSTERS[kind]?.name); }
   }
   // 물감 던지기: hit 때 덩어리 셋이 날아가 fly 초 뒤 땅에 철퍽 → 웅덩이 (life 초 동안, 밟고 있으면 tick 초마다 아픔)
   function splatStep(dt, me) {

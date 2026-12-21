@@ -546,7 +546,7 @@ function shareBatches(kind, batches) {
   return batches;
 }
 
-export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z, r: R = 3.0, phase = 0, kind = 'nalgae', lv, temper, onAttack, prey, onSwat, perches = null, blocked: blockedAt = () => false, pen = false, stay = false, hpMul = 1, grow = 1, onSlow, onStun, onPush, roam = null } = {}) {
+export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z, r: R = 3.0, phase = 0, kind = 'nalgae', lv, temper, onAttack, prey, onSwat, perches = null, blocked: blockedAt = () => false, pen = false, stay = false, hpMul = 1, grow = 1, onSlow, onStun, onPush, onStatus, roam = null } = {}) {
   const f = { x, z };
   const K = KINDS[kind];
   const STATS = monsterStats(kind, lv); // 레벨·체력·공격력·방어력·회피·치명타 (lv 가 없으면 그 종류의 기본 레벨)
@@ -1196,6 +1196,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
     hurt: (mul, crit = 1) => onAttack?.(px, pz, { ...STATS, atk: Math.round(STATS.atk * mul), crit: STATS.crit * crit, hitEl: MON_SKILLS[kind].el }, id), // hitEl: 스킬 속성 (피해 숫자 색)
     slow: (sec, msg) => onSlow?.(sec, msg),
     stun: (sec, msg) => onStun?.(sec, msg),
+    status: (st) => onStatus?.(st, { ...STATS, hitEl: MON_SKILLS[kind].el }, MON_SKILLS[kind].name), // 스킬 상태 이상 (출혈·중독 피해는 이 몬스터 공격력으로)
     push: (x, z, d, msg) => onPush?.(x, z, d, msg),
     gy: (x, z) => groundY(x, z) - curveDrop(x, z),
     attackNow: () => { attackCool = 0; },
