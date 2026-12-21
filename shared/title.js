@@ -2,7 +2,7 @@
 // 얻는 조건은 저장된 것(레벨·직업·스킬·도감·돈·옷·도구·방어구·강화·가방·던전·메인 퀘스트·집)과 놀이·마을 기록(Player.st)으로 따진다. 단 것은 Player.ti 에 저장
 // 기간제 칭호(days 가 있음): 받은 순간부터 days 일만 쓸 수 있다. 받은 칭호와 끝나는 때는 Player.tt 'id:끝나는초,…' 에 저장.
 // 기한이 지나면 목록에 흐리게 남고 달 수 없다 (달고 있던 것은 서버가 뗀다). 다시 받으면 기한이 새로 늘어난다
-import { levelOf, FISH, BUGS, JOBS, JOB2, mainChDone, MAIN_QUEST, ELEMENTS, STONE_UP } from './world.js';
+import { levelOf, FISH, BUGS, JOBS, JOB2, mainChDone, ELEMENTS, STONE_UP } from './world.js';
 import { ARMOR_BY_ID, ARMOR_TIERS } from './armor.js';
 import { enhOf, ENH_MAX } from './forge.js';
 import { clothList } from './clothes.js';
@@ -51,7 +51,8 @@ add('grow', [
   ['lv60', '마을의 전설', 'Lv 60 되기', { hp: 70, def: 5, crit: 0.02 }, (p) => lvOf(p) >= 60],
   ['skill12', '기술의 달인', '스킬 12개 배우기', { mp: 40, crit: 0.01 }, (p) => list(p.sk).length >= 12],
   ['mq9', '숲과 늪의 기록자', '메인 퀘스트 9장 끝내기', { hp: 30, resist: { grass: 0.03, water: 0.03 } }, (p) => mainChDone(p.mq) >= 9],
-  ['mqAll', '전설의 모험가', '메인 퀘스트 모두 끝내기', { hp: 50, def: 3, crit: 0.02 }, (p) => mainChDone(p.mq) >= MAIN_QUEST.length],
+  // id 는 예전 그대로 mqAll (저장된 칭호 유지) · 메인 퀘스트는 늪 다음 지역과 함께 장이 더 늘어나므로 '모두'가 아니라 13장으로 묶는다 (2026-12-21)
+  ['mqAll', '숲과 늪의 영웅', '메인 퀘스트 13장 끝내기', { hp: 50, def: 3, crit: 0.02 }, (p) => mainChDone(p.mq) >= 13],
 ]);
 
 // ── 직업: 1차 직업으로 Lv 25 · 2차 직업으로 Lv 45 (그 직업 쪽 능력) ──

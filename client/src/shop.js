@@ -517,10 +517,10 @@ export const MAIN = [
     dgStep(2, 3, '왕악어의 가장 어려운 늪이에요. 물 속성에는 전기 공격이 잘 들어요!', 'dgAkeoVeryAck'),
     armorStep('swamp', '🐢', true, '재료는 늪 가장 깊은 <b>안개 수렁</b>의 바위 거북·찌릿 장어·테이프 거미에게서 나와요. 물·전기 내성이 올라요!'),
   ] },
-  { icon: '🏆', title: '전설의 모험가', intro: '마을 최고의 모험가에 도전해요!', steps: [
+  { icon: '🏆', title: '숲과 늪의 우두머리', intro: '숲과 늪에서 가장 센 적에게 도전해요!', steps: [
     bossStep(FOREST_BOSSES[1], '<b>깊은 숲</b> 가장 깊은 북서쪽 공터', '숲에서 가장 센 필드보스예요. 일직선으로 달려드는 공격을 피해요!'),
     bossStep(SWAMP_BOSS, '<b>안개 늪</b> 서쪽 끝 잉크 웅덩이', '늪에서 가장 센 필드보스예요.'),
-    dgStep(1, 3, '엄마곰의 굴 가장 어려운 단계예요. 해내면 진짜 전설!', 'dgMomVeryAck'),
+    dgStep(1, 3, '엄마곰의 굴 가장 어려운 단계예요. 해내면 숲과 늪을 모두 넘어선 거예요!', 'dgMomVeryAck'),
   ] },
 ];
 export const MAIN_FLAT = MAIN.flatMap((ch, k) => ch.steps.map((st, i) => ({ ...st, ch: k, i })));
@@ -572,11 +572,11 @@ function cardOf(tutStep, mq, c) {
   const s = MAIN_STEPS[mq];
   const ch = MAIN[s.ch];
   const lock = mainLock(mq, c);
-  const dots = `<div class="tut-dots">${MAIN.map((_, k) => `<i class="${k < s.ch ? 'done' : k === s.ch ? 'now' : ''}"></i>`).join('')}</div>`;
+  const dots = `<div class="tut-dots">${MAIN.map((_, k) => `<i class="${k < s.ch ? 'done' : k === s.ch ? 'now' : ''}"></i>`).join('')}<i class="more"></i></div>`; // more: 늪 다음 지역과 함께 장이 더 이어진다는 점선
   if (lock) {
     const [head, text] = mainLockText(mq, c);
     return { key: `m${mq}${lock}`, rank: 100 + mq * 2, ack: null, noGuide: lock === 'j2', // 2차 전직은 퀘스트 창에서 하니 가리킬 곳이 없다
-      top: `${dots}<div class="tut-label">메인 퀘스트 <span>${s.ch + 1} / ${MAIN.length}장</span><em>다음 장 준비 중</em></div>`, head, text };
+      top: `${dots}<div class="tut-label">메인 퀘스트 <span>${s.ch + 1}장</span><em>다음 장 준비 중</em></div>`, head, text };
   }
   const st = MAIN_FLAT[mq];
   const blk = st.done(c) ? '' : st.blocked?.(c) ?? ''; // 건물이 덜 지어져 지금은 못 하는 까닭: 카드에 보여 주고 '나중에 할래요'로 넘길 수 있다

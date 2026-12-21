@@ -760,6 +760,7 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 #tutorial .tut-dots i { flex: 1; height: 4px; border-radius: 99px; background: #efe5d2; }
 #tutorial .tut-dots i.done { background: #9fd27a; }
 #tutorial .tut-dots i.now { background: #ffc14d; }
+#tutorial .tut-dots i.more { flex: 0 0 14px; height: 0; margin-top: 1px; border-top: 2px dotted #e2d4b8; border-radius: 0; background: none; } /* 메인 퀘스트는 뒤에 장이 더 있다 */
 /* 아래 단추 줄: 길 안내 · 알았어요/나중에 할래요 · (오른쪽 끝) 안내 숨기기. 좁으면 다음 줄로 넘어간다 */
 #tutorial .tut-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 #tutorial .tut-skip { margin-left: auto; padding: 4px 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 11px; cursor: pointer; text-decoration: underline; }
