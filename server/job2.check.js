@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { job2Pick, job2Quit, job2Add, job2Reset, job2Finish, job2Next, job2Complete, job2Clear, job2Step, giveJob2Tool } from './job2.js';
 import { questClearAll } from './shop.js';
-import { levelOf, xpAt, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, TUT_STEPS, TOOLS, WEAPONS, canWield, weaponAtk, WEAPON_MULT, WEAPON_STAT, TOOL_DURABILITY, skillOf, swingAs, ANIM, SKILLS, JOB2_TOOL, JOB2_SKILLS, bowSpec, farMult, ARROW, BOLTS } from '../shared/world.js';
+import { levelOf, xpAt, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, TUT_STEPS, TOOLS, WEAPONS, canWield, weaponAtk, WEAPON_MULT, WEAPON_STAT, TOOL_DURABILITY, skillOf, swingAs, ANIM, SKILLS, JOB2_TOOL, JOB2_SKILLS, bowSpec, farMult, ARROW, BOLTS, AMMO_OLD } from '../shared/world.js';
 import { rushMult, rushNext, rushKeep } from '../client/src/dual.js';
 import { TELEPORT, canTeleport, RUN_SPEED, STATUS, freezeRoll, iceRes, burnRoll } from '../shared/world.js';
 
@@ -213,7 +213,7 @@ assert.equal(SKILLS.setTrap.j2, 'hunt');
 assert.equal(SKILLS.setTrap.weapons.huntBow, ANIM.SET_TRAP, '덫 설치는 사냥 활로');
 assert.ok(SKILLS.setTrap.bind > 0 && SKILLS.setTrap.bind * 10 <= 50, '묶는 시간은 서버가 5초까지 전한다');
 assert.equal(SKILLS.boltRain, undefined, '볼트 난사는 없앰');
-assert.ok(BOLTS.max > ARROW.max && BOLTS.test >= BOLTS.max);
+assert.ok(BOLTS.test >= BOLTS.max && ARROW.test >= ARROW.max && ARROW.test < AMMO_OLD);
 assert.equal(skillOf('volley', 'archer', 'cross').weapons.crossbow, undefined, '연사는 석궁으로 못 씀');
 const ar = { ...fresh(30), job: 'archer', own: 'bow', j2: 'long' };
 assert.equal(giveJob2Tool(ar), 'longBow');

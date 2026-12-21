@@ -119,7 +119,7 @@ export const TOOLS = ['none', 'axe', 'rod', 'club', 'woodSword', 'bow', 'net', '
 // 석궁 볼트: 화살과 따로 세는 석궁 전용 탄 (작업대에서 만든다). max 볼트통 · test 시험 명령(/cross)으로 넣어 주는 수
 export const BOLTS = { max: 60, test: 100 };
 // 화살·볼트 수는 캐릭터에 저장한다 (서버 Player ar·bo). 예전 저장이라 아직 모르면 이 값 (화면이 브라우저에 남은 수를 한 번 옮겨 온다)
-export const AMMO_OLD = 255;
+export const AMMO_OLD = 65535;
 export const DOG_NAME = { max: 10, none: '바둑이' }; // 사냥개 이름: 학생 이름처럼 10자까지 · 비우면 바둑이
 // 사냥개 패시브 상태 (플레이어 dg): 아래 3비트 = 털색 + 1 (0 = 아직 안 고름, client/src/dog.js COATS 차례) · DOG_ON 비트 = 켬
 // 2차 전직하면 꺼져 있고, 처음 켤 때 털색·이름을 고른다. 털색·이름은 스킬 창에서 언제든 바꾼다
@@ -127,7 +127,7 @@ export const DOG_COATS = 3;
 export const DOG_ON = 8;
 export const dogCoat = (dg) => ((dg ?? 0) & 7) - 1; // -1 = 아직 안 고름
 export const dogOn = (dg) => !!((dg ?? 0) & DOG_ON) && dogCoat(dg) >= 0;
-export const ARROW = { max: 30, speed: 24, range: 20, test: 100 }; // test: 테스트 서버 궁수 전직 명령(/archer · /long)으로 넣어 주는 수 (화살통 max 를 넘는다. 쓰면 줄기만 하고, 다시 채우면 max 까지)
+export const ARROW = { max: 999, speed: 24, range: 20, test: 999 }; // test: 테스트 서버 궁수 전직 명령(/archer · /long)으로 넣어 주는 수 · 서버 저장 한도 (서버 q·ar 는 uint16, AMMO_OLD 보다 작게)
 // 마법 지팡이: 에너지 볼 한 발에 드는 마나 · 날아가는 빠르기(m/초) · 날아가는 거리(m)
 // 전격술사 기본 공격 '전격' (나무 팔찌): 앞쪽 가장 가까운 몬스터에게 번개를 잇고, 이어진 동안 tick 초마다 다단히트 (전기 속성)
 //  range: 닿는 거리(m) · tick: 한 번 맞는 간격(초) · power: 한 번 배수 · chain: 전류가 더 흘러가는 몬스터 수 · chainR: 다음 몬스터를 찾는 거리(m)
