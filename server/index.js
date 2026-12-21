@@ -40,7 +40,7 @@ import { setupSnow, Snowman, Snowball } from './snow.js';
 import { setupDungeon } from './dungeon.js';
 import { inDungeon, dgMobOf, dgSlot, forestOpen, dgClearBit, DG_DIFFS, dgArrive, DUNGEONS } from '../shared/dungeon.js';
 import { FOREST_DEEP, FOREST_POND } from '../shared/forest.js';
-import { SWAMP_NEST } from '../shared/swamp.js';
+import { SWAMP_NEST, SWAMP_POND, SWAMP_TOAD } from '../shared/swamp.js';
 import { RAID_ID } from '../shared/raid.js';
 import { setupRaid } from './raid.js';
 import { setupMail } from './mail.js';
@@ -1628,12 +1628,12 @@ class VillageRoom extends Room {
         client.send('fix', [p.x, p.z]);
         return;
       }
-      const goCmd = FREE_LOOK && t.match(/^\/go (village|field|forest|deep|pond|swamp|nest|dg\d)$/);
+      const goCmd = FREE_LOOK && t.match(/^\/go (village|field|forest|deep|pond|swamp|nest|toad|dg\d)$/);
       if (goCmd) {
         const gate = { village: PORTALS[0], field: PORTALS[1], forest: PORTALS.find((g) => g.to === PORTALS.findIndex((h) => h.lock === 'forest')), swamp: PORTALS[PORTALS.find((g) => g.name === '안개 늪').to] }[goCmd[1]];
         const dgK = goCmd[1].startsWith('dg') ? Number(goCmd[1].slice(2)) : -1;
         if (dgK >= 0 && !DG_ENTRY_GATES[dgK]) return;
-        const to = dgK >= 0 ? dgArrive(DG_ENTRY_GATES[dgK]) : goCmd[1] === 'deep' ? FOREST_DEEP : goCmd[1] === 'pond' ? { x: FOREST_POND.x + 10, z: FOREST_POND.z + 4 } : goCmd[1] === 'nest' ? { x: SWAMP_NEST.x + SWAMP_NEST.r - 3, z: SWAMP_NEST.z } : portalArrive(gate);
+        const to = dgK >= 0 ? dgArrive(DG_ENTRY_GATES[dgK]) : goCmd[1] === 'deep' ? FOREST_DEEP : goCmd[1] === 'pond' ? { x: FOREST_POND.x + 10, z: FOREST_POND.z + 4 } : goCmd[1] === 'nest' ? { x: SWAMP_NEST.x + SWAMP_NEST.r - 3, z: SWAMP_NEST.z } : goCmd[1] === 'toad' ? { x: SWAMP_TOAD.x + (SWAMP_TOAD.x - SWAMP_POND.x) * 1.2, z: SWAMP_TOAD.z + (SWAMP_TOAD.z - SWAMP_POND.z) * 1.2 } : portalArrive(gate);
         this.stopFishing(client.sessionId);
         p.x = toCm(to.x);
         p.z = toCm(to.z);

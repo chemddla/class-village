@@ -1390,4 +1390,16 @@ body:has(#burger-game:not(.hidden)) #toast { z-index: 60; } /* 주방 화면 위
 #status-fx .fx small { font-size: 10.5px; font-weight: 700; opacity: 0.8; font-variant-numeric: tabular-nums; }
 #status-fx .fx.slow { background: #fff1d2; border-color: #f2b53a; color: #8a5a10; }
 #status-fx .fx.stun { background: #fff8cf; border-color: #ffd23a; color: #7a6208; }
+#status-fx .fx.poison { background: #eef8d8; border-color: #8cc63f; color: #4a6a12; }
+#status-fx .fx.bleed { background: #ffe3e3; border-color: #e0525a; color: #8a1e26; }
+#status-fx .fx.dizzy { background: #f1eaff; border-color: #b79cf0; color: #5a3d9a; }
+#status-fx .fx.blind { background: #e8ebf2; border-color: #6a7488; color: #2e3648; }
+/* 시야 가림 (STATUS.blind): 화면 가장자리에 먹물이 번진다. 가운데는 조금 보이게 */
+#ink-blind { position: fixed; inset: 0; pointer-events: none; z-index: 4; opacity: 0; transition: opacity 0.35s;
+  background:
+    radial-gradient(circle at 18% 22%, rgba(24, 30, 48, 0.92) 0 9%, transparent 16%),
+    radial-gradient(circle at 80% 30%, rgba(24, 30, 48, 0.9) 0 11%, transparent 19%),
+    radial-gradient(circle at 70% 82%, rgba(24, 30, 48, 0.9) 0 10%, transparent 18%),
+    radial-gradient(circle at 26% 76%, rgba(24, 30, 48, 0.88) 0 8%, transparent 15%),
+    radial-gradient(ellipse at 50% 50%, transparent 0 24%, rgba(20, 26, 42, 0.82) 52%, rgba(16, 20, 34, 0.96) 75%); }
 @keyframes fx-in { from { transform: scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }

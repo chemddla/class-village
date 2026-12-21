@@ -51,7 +51,7 @@ import { buildSwamp } from './swamp.js';
 import { buildRaid } from './raid.js';
 import { createRaidBoss } from './monsters/raidboss.js';
 import { inRaid, RAID_EXIT, RAID_CAM, RAID_PITCH, RAID_BOSSES, RAID_BOSS_NOW, RAID_PATTERN_KEYS, raidRage } from '../../shared/raid.js';
-import { inSwamp, swampMudAt, SWAMP_MUD_SLOW, SWAMP_MOBS, SWAMP_BOSS } from '../../shared/swamp.js';
+import { inSwamp, swampMudAt, SWAMP_MUD_SLOW, SWAMP_MOBS, SWAMP_BOSSES } from '../../shared/swamp.js';
 import { inForest, FOREST_MOBS, FOREST_BOSSES, FOREST_MAP } from '../../shared/forest.js';
 import { Character, lookFor, actTime, LAND, BOW_SLAM_LAND, QUICK_SWINGS } from './character.js';
 import { STREAM_AT } from './villager/cross-actions.js';
@@ -1246,6 +1246,8 @@ function burnStep(now) {
     if (c.bleedUntil > now) FX.burst('bleed', 3, c.x, c.groundY + 1.1, c.z, { floor: c.groundY, spread: Math.PI, power: 0.4 }); // 출혈: 핏방울
     if (c.shockUntil > now) FX.burst('spark', 4, c.x, c.groundY + 1.1, c.z, { floor: c.groundY, spread: Math.PI, power: 0.6 }); // 감전: 몸 둘레에 노란 불꽃
     if (c.poisonUntil > now) FX.burst('poison', 3, c.x, c.groundY + 1.0, c.z, { floor: c.groundY, ring: true, power: 0.3 }); // 중독: 초록 방울이 보글보글
+    if (c.dizzyUntil > now) FX.burst('sparkle', 3, c.x, c.groundY + 2.15, c.z, { floor: c.groundY, ring: true, power: 0.3 }); // 어질어질: 머리 위에 반짝이
+    if (c.blindUntil > now) FX.burst('ink', 2, c.x, c.groundY + 1.85, c.z, { floor: c.groundY, power: 0.3 }); // 시야 가림: 머리에서 먹물
   }
   for (const [mon, top] of stunSeen) { // 기절한 몬스터: 머리 위에 별이 빙글
     if (!mon.stunned) { stunSeen.delete(mon); continue; }
@@ -2405,7 +2407,17 @@ const monsterOpts = {
   // 숲 몬스터 스킬 (monsters/monskill.js): 느려짐 · 밀려남/끌려옴 (구르는 중엔 안 받음)
   onSlow: (sec, msg) => { if (me && local.dodge <= 0) honeySlow(sec, msg); },
   onStun: (sec, msg) => { if (me && local.dodge <= 0) stunMe(sec, msg); },
-  onStatus: (st, mon, from) => statusMe(st, mon, from), // 몬스터 스킬 상태 이상 (출혈·감전·중독, shared/monskill.js st). 맞았을 때만 불림
+  // 상태 이상 두 갈래: 몬스터 스킬 st 묶음(출혈·감전·중독, shared/monskill.js · 맞았을 때만 불림) → statusMe
+  //   보스가 이름으로 거는 것 ('poison' 등, 초, 알림, 능력치: forestboss.js) → bossStatusMe (구르는 중엔 안 받음)
+  onStatus: (a, ...r) => { if (typeof a === 'string') { if (me && local.dodge <= 0) bossStatusMe(a, ...r); } else statusMe(a, ...r); },
+  // 보스가 쿵 할 때 화면 흔들림: range m 안이면 가까울수록 세게 (구르는 중에도 흔들림 · 더 센 흔들림이 이미 있으면 그대로)
+  onQuake: (x, z, power, range) => {
+    if (!me) return;
+    const k = power * (1 - Math.hypot(me.x - x, me.z - z) / range);
+    if (k <= 0.05) return;
+    const left = hitShake ? hitShake.k * Math.max(0, 1 - hitShake.t / (hitShake.time ?? HIT_SHAKE.time)) : 0;
+    if (k > left) hitShake = { t: 0, k, time: 0.55 };
+  }, // 보스 상태 이상: 중독 · 출혈 · 어질어질 · 시야 가림
   onPush: (x, z, dist, msg) => { if (me && local.dodge <= 0) { wavePush(x, z, dist); if (msg) toast(msg); } },
 };
 // 구구(비둘기)가 날아가 앉을 만한 곳: 마을 둥근 나무 꼭대기 언저리, 한동안 가만히 서 있는 캐릭터 머리 위
@@ -2540,7 +2552,7 @@ function forestMonstersOn(on) {
   for (const m of forestMonsters.splice(0)) { ownedMons.delete(m.id); m.dispose(); } // 목록을 먼저 비운다 (보스가 졸개를 따로 치우지 않게)
 }
 // 깊은 숲 필드보스 (shared/forest.js FOREST_BOSSES · client/src/monsters/forestboss.js): 철필통대장처럼 졸개 부르기는 서버를 거쳐 모두 같이
-// 안개 늪 필드보스(SWAMP_BOSS)도 같은 틀: list 는 졸개를 넣는 목록 · shown 은 그 맵에 있는지
+// 안개 늪 필드보스(SWAMP_BOSSES 만년필·왕두꺼비)도 같은 틀: list 는 졸개를 넣는 목록 · shown 은 그 맵에 있는지
 function forestBoss(b, list = forestMonsters, shown = () => onForest) {
   return createForestBoss(scene, { ...monsterOpts, id: b.id, kind: b.kind, lv: b.lv, x: b.x, z: b.z, arena: b.arena, heading: b.rot, onSlow: honeySlow,
     onSpill(kinds) {
@@ -2567,7 +2579,7 @@ const swampMonsters = [];
 let swampQueue = [];
 function swampMonstersOn(on) {
   swampQueue = on ? SWAMP_MOBS.map((m, i) => ({ ...m, id: `n${i}`, phase: i * 7.3 })) : []; // 'n': 늪 ('m' 은 서버가 보스 졸개에 씀)
-  if (on) { swampMonsters.push(forestBoss(SWAMP_BOSS, swampMonsters, () => onSwamp)); return; } // 필드보스 늪지기 만년필은 바로
+  if (on) { for (const b of SWAMP_BOSSES) swampMonsters.push(forestBoss(b, swampMonsters, () => onSwamp)); return; } // 필드보스 늪지기 만년필·왕두꺼비는 바로
   if (!on) for (const m of swampMonsters.splice(0)) { ownedMons.delete(m.id); m.dispose(); }
 }
 function swampMake(m) {
@@ -2714,21 +2726,62 @@ function honeySlow(sec, msg = '끈적끈적 꿀을 밟았어요! 잠깐 느려�
   local.slowUntil = me.slowUntil = now + sec * 1000;
   sendStatus('slow', local.slowUntil);
 }
+// 보스가 거는 상태 이상 (STATUS · forestboss.js onStatus): sec 초 동안. 다시 걸리면 더 늦게 끝나는 쪽으로
+// 중독·출혈: tick 초마다 건 보스 공격력 × dmg (내 방어력만큼 덜) 만큼 닳는다. 체력이 1 아래로는 닳지 않는다 (상태 이상만으로 쓰러지지 않게)
+// 어질어질: 걷는 방향이 좌우로 비틀 (이동에서) · 시야 가림: 화면 가장자리에 먹물 (#ink-blind)
+const DOT_STATUS = ['poison', 'bleed'];
+const STATUS_LIST = ['poison', 'bleed', 'dizzy', 'blind'];
+const statusOn = (kind, now = performance.now()) => local[`${kind}Until`] > now;
+function bossStatusMe(kind, sec, msg, mon) {
+  const S = STATUS[kind];
+  if (!me || !S || !(sec > 0)) return;
+  const now = performance.now(), key = `${kind}Until`;
+  if (!statusOn(kind, now)) {
+    toast(msg ?? `${S.name}!`);
+    FX.damage(`${S.name}!`, me.x, me.groundY + 2.35, me.z, S.color, 0.9);
+    local[`${kind}Tick`] = now + (S.tick ?? 1) * 1000;
+  }
+  local[key] = me[key] = Math.max(local[key] ?? 0, now + sec * 1000);
+  if (DOT_STATUS.includes(kind)) local[`${kind}Dmg`] = Math.max(1, (mon?.atk ?? 10) * (S.dmg ?? 0.1) * defCut(ab.def) * ab.hurt);
+  sendStatus(kind, local[key]);
+}
+const inkBlind = document.createElement('div');
+inkBlind.id = 'ink-blind';
+document.body.appendChild(inkBlind);
+function statusStep(now) {
+  for (const k of DOT_STATUS) {
+    if (!statusOn(k, now) || now < local[`${k}Tick`]) continue;
+    local[`${k}Tick`] += (STATUS[k].tick ?? 1) * 1000;
+    const d = Math.min(local[`${k}Dmg`] ?? 1, stats.hp - 1);
+    if (d <= 0 || !me) continue;
+    stats.hp -= d;
+    FX.damage(`${Math.max(1, Math.round(d))}`, me.x + (Math.random() - 0.5) * 0.4, me.groundY + 1.7, me.z, STATUS[k].color, 0.8);
+  }
+  const bl = statusOn('blind', now) ? Math.min(1, (local.blindUntil - now) / 600) : 0; // 끝나기 0.6초 전부터 걷힘
+  const op = bl ? bl.toFixed(2) : '0';
+  if (inkBlind.style.opacity !== op) inkBlind.style.opacity = op;
+}
+// 어질어질: 걷는 방향을 좌우로 비틀어 (라디안). 안 걸렸으면 0
+const dizzyTwist = (now) => (statusOn('dizzy', now) ? Math.sin(now / 230) * 0.75 + Math.sin(now / 97) * 0.25 : 0);
 // 내 상태 이상 칸 (HP 바 밑, index.html #status-fx): 지금 걸린 것만 그림 + 이름 + 남은 초.
 // 느려짐은 꿀 웅덩이·몬스터 스킬(시간) 과 안개 늪 진흙물(서 있는 동안) 을 한 칸에 모은다
 const statusFx = $id('status-fx');
 let statusFxKey = '';
 let mudToastAt = 0; // 진흙물 알림은 늪에 한 번 들어올 때마다 한 번만 (늪을 나가면 0)
 function statusFxTick(now) {
+  statusStep(now);
   const mud = !!me && onSwamp && swampMudAt(me.x, me.z);
   if (!onSwamp) mudToastAt = 0;
   else if (mud && !mudToastAt) { mudToastAt = now; toast('진흙물에 빠졌어요! 걷기·공격이 느려져요'); }
-  if (!statusFxKey && !mud && !(local.stunUntil > now) && !(local.slowUntil > now)) return; // 아무것도 안 걸림: 글을 만들지 않는다
+  const untilOf = (k) => Math.max(statusOn(k, now) ? local[`${k}Until`] : 0, myStatus[k]?.until > now ? myStatus[k].until : 0); // 보스가 건 것 · 몬스터 스킬이 건 것 중 늦게 끝나는 쪽
+  const kinds = ['poison', 'bleed', 'shock', 'dizzy', 'blind'].filter((k) => untilOf(k) > 0);
+  if (!statusFxKey && !mud && !(local.stunUntil > now) && !(local.slowUntil > now) && !kinds.length) return; // 아무것도 안 걸림: 글을 만들지 않는다
   const list = [];
   const left = (t) => `${Math.ceil((t - now) / 1000)}초`;
   if (local.stunUntil > now) list.push(['stun', ei(STATUS.stun.icon), STATUS.stun.name, left(local.stunUntil)]);
   const slow = [mud && '진흙물', local.slowUntil > now && left(local.slowUntil)].filter(Boolean);
   if (slow.length) list.push(['slow', ICO.snail, STATUS.slow.name, slow.join(' · ')]);
+  for (const k of kinds) list.push([k, ei(STATUS[k].icon), STATUS[k].name, left(untilOf(k))]);
   const key = list.map((x) => x.join('|')).join('/');
   if (key === statusFxKey) return;
   statusFxKey = key;
@@ -2764,6 +2817,7 @@ function statusMe(st, mon, from) {
 }
 function clearMyStatus() {
   for (const k of Object.keys(myStatus)) { delete myStatus[k]; if (me) me[`${k}Until`] = 0; }
+  for (const k of STATUS_LIST) { local[`${k}Until`] = 0; if (me) me[`${k}Until`] = 0; } // 보스가 건 것도 (쓰러지면 풀림)
 }
 // 매 장면: 출혈·중독 피해 (중독은 몇 번째인지만큼 세짐)
 function myStatusStep(now) {
@@ -4812,7 +4866,7 @@ function guidePlace(key) {
   if (key === 'monster') { const lv = levelOf(myXp).lv; return nearMob(1, Math.max(3, lv + 2)); }
   if (key === 'hunt') { const lv = levelOf(myXp).lv; return nearMob(Math.max(1, lv - 2), Math.max(3, lv + 2)); } // 'Lv N 되기': 내 레벨 둘레 몬스터
   if (key === 'boss') return { x: FIELD_BOSS.x, z: FIELD_BOSS.z };
-  if (key.startsWith('boss:')) { const b = [...FOREST_BOSSES, SWAMP_BOSS].find((x) => x.id === key.slice(5)); return b && { x: b.x, z: b.z }; } // 숲·늪 필드보스
+  if (key.startsWith('boss:')) { const b = [...FOREST_BOSSES, ...SWAMP_BOSSES].find((x) => x.id === key.slice(5)); return b && { x: b.x, z: b.z }; } // 숲·늪 필드보스
   if (key.startsWith('dgGate:')) { const k = Number(key.slice(7)); return k > 0 && !forestOpen(myDc) ? null : { x: dgGateOf(k).x, z: dgGateOf(k).z }; } // 던전 포탈 (숲·늪 던전은 숲이 열려야)
   if (key === 'forestGate') return { x: PORTALS[2].x, z: PORTALS[2].z }; // 들판 북동쪽 깊은 숲 포탈
   if (key === 'swampGate') return { x: PORTALS[4].x, z: PORTALS[4].z }; // 들판 서쪽 안개 늪 포탈
@@ -8245,8 +8299,10 @@ function updateMe(dt) {
     // 화면 기준 방향을 카메라가 돈 만큼 돌려 땅 위 방향으로
     const c = Math.cos(moveYaw());
     const sn = Math.sin(moveYaw());
-    const wx = inp.x * c + inp.z * sn;
-    const wz = -inp.x * sn + inp.z * c;
+    const tw = dizzyTwist(performance.now()); // 어질어질: 걷는 방향이 좌우로 비틀
+    const ix = inp.x * Math.cos(tw) + inp.z * Math.sin(tw), iz = -inp.x * Math.sin(tw) + inp.z * Math.cos(tw);
+    const wx = ix * c + iz * sn;
+    const wz = -ix * sn + iz * c;
     const speed = local.crouch ? WALK_SPEED * FPS.crouchSpeed : (inp.run ? RUN_SPEED : WALK_SPEED * Math.max(0.45, inp.mag)) * race.slow() * (onRace || onArena ? 1 : ab.move * (JOB2_TOOL[TOOLS[local.tool]]?.move ?? 1) * rogueMove()) * (local.slowUntil > performance.now() ? HONEY_SLOW : hasStatus('shock') ? STATUS.shock.move : 1) ; // 안개 늪 진흙물 느림은 frame 의 mudK 가 시간째 늦춘다 (걷기·동작 모두) · 경주장에서 친구에게 잡히면 느려진다 · 도적 패시브(바람 걸음)는 경주장·대결장 밖에서만
     const extra = blockers(true, true); // 날개콩은 지나갈 수 없음
     // 삽으로 판 구덩이는 걸어서 못 지나간다 (뛰어오른 동안에는 넘어간다)
@@ -8641,7 +8697,7 @@ function updateOthers(now) {
 
 // 개발 중 점검용 (그리기 횟수 등 확인)
 // step: 화면이 가려져 그리기가 멈춘 동안에도 내 캐릭터만 정해진 시간만큼 움직여 보는 점검용
-if (import.meta.env.DEV) window.__game = { openShop, openBuild, toast, weather, LAMPS, fpsBow, field, forest, VIEW, viewReach, setCurveCenter, village, renderer, scene, camera, others, cam, local, input, FX, goLow, arrows, huntDogs, traps, setArrows, hereMonsters, fieldMonsters, showMap, stats, catNpcs, getHit, stunMe, honeySlow, statusMe, myStatus, get me() { return me; }, get room() { return room; }, step(dt) { updateMe(dt); me?.update(dt); } };
+if (import.meta.env.DEV) window.__game = { openShop, openBuild, toast, weather, LAMPS, fpsBow, field, forest, VIEW, viewReach, setCurveCenter, village, renderer, scene, camera, others, cam, local, input, FX, goLow, arrows, huntDogs, traps, setArrows, hereMonsters, fieldMonsters, showMap, stats, catNpcs, getHit, stunMe, honeySlow, statusMe, bossStatusMe, myStatus, monsterOpts, get me() { return me; }, get room() { return room; }, step(dt) { updateMe(dt); me?.update(dt); } };
 
 // ── 매 장면 ──
 const clock = new THREE.Clock();
@@ -8954,7 +9010,7 @@ function frame() {
   }
   if (hitShake) { // 맞았을 때 흔들림 (1인칭·3인칭): 0.35초 동안 잦아든다 (그림만, 조준은 fpsAim 이라 그대로)
     hitShake.t += realDt;
-    const fade = Math.max(0, 1 - hitShake.t / HIT_SHAKE.time) ** 2 * hitShake.k;
+    const fade = Math.max(0, 1 - hitShake.t / (hitShake.time ?? HIT_SHAKE.time)) ** 2 * hitShake.k; // 보스가 쿵 할 땐 조금 더 길게 (time)
     const w = hitShake.t * HIT_SHAKE.freq;
     camera.rotateX(Math.sin(w * 1.3) * HIT_SHAKE.rot * fade);
     camera.rotateY(Math.sin(w) * HIT_SHAKE.rot * fade);

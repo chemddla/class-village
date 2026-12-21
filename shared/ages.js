@@ -17,7 +17,7 @@ export const ageOf = (n) => AGES[n - 1];
 // age: 1 = 마을·들판 재료 (Lv1~5 공사) · 2 = 깊은 숲 재료 (Lv6~10 공사). has(id): 가방의 물건 id 가 이 묶음에 들어가는지
 // 들판 전용 단풍나무 목재는 '목재'에 안 들어간다 (단풍나무에서 나온 단단한 원목·고목은 마을 것과 같은 물건이다)
 // 깊은 숲 목재(숲 참나무·전나무, forest)는 '목재'·'단단한 원목'·'고목' 어디에도 안 들어간다: 시설 Lv6~10 에 종류 이름으로만 쓴다
-const FOREST_LOOT = new Set(['dotori', 'gosum', 'beoseot', 'ikki', 'gaeguri', 'bueong', 'bandi', 'saseum', 'neukdae', 'mulgam', 'udu', 'daram', 'eomgom', 'somgeum', 'ureong', 'mulpul', 'gamul', 'waegari', 'meok', 'jangeo', 'geobuk', 'geomi', 'manyeon', 'akeo']); // 깊은 숲·안개 늪 몬스터·보스 (부산물이 age 2)
+const FOREST_LOOT = new Set(['dotori', 'gosum', 'beoseot', 'ikki', 'gaeguri', 'bueong', 'bandi', 'saseum', 'neukdae', 'mulgam', 'udu', 'daram', 'eomgom', 'somgeum', 'ureong', 'mulpul', 'gamul', 'waegari', 'meok', 'jangeo', 'geobuk', 'geomi', 'manyeon', 'dukkeobi', 'akeo']); // 깊은 숲·안개 늪 몬스터·보스 (부산물이 age 2)
 const wood = (rarity) => (id) => WOOD_BY_ID[id]?.rarity === rarity && id !== 'branch' && !WOOD_BY_ID[id].forest && !(rarity === 'common' && WOOD_BY_ID[id].field);
 export const MATS = {
   branch: { name: '나뭇가지', age: 1, has: (id) => id === 'branch' },

@@ -5,7 +5,7 @@ import { PLAN_ROADS, PLAN_SQUARES, PLAN_PLOTS, PLAZA_PLAN, roadPath } from './to
 import { inArena, arenaBlocked } from './duel.js';
 import { inDungeon, dungeonBlocked, DG_GATE, DUNGEONS } from './dungeon.js';
 import { inRaid, raidBlocked, RAID_EXIT, RAID_PILLARS } from './raid.js';
-import { inSwamp, swampBlocked, SWAMP_ENTRY, addSwampCollider, SWAMP, SWAMP_MAP, SWAMP_NEST, SWAMP_DG, SWAMP_MONSTERS, swampEdge, swampPathDist, SWAMP_PATH_HALF, swampDepth, swampZone } from './swamp.js';
+import { inSwamp, swampBlocked, SWAMP_ENTRY, addSwampCollider, SWAMP, SWAMP_MAP, SWAMP_NEST, SWAMP_DG, SWAMP_MONSTERS, nearSwampBoss, swampEdge, swampPathDist, SWAMP_PATH_HALF, swampDepth, swampZone } from './swamp.js';
 import { inForest, forestBlocked, FOREST_ENTRY, addForestCollider, FOREST_SPRINGS, forestSpringAt, FOREST, forestEdge, forestDepth, forestZone, forestPathDist, FOREST_PATH_HALF, FOREST_DEEP, FOREST_POND, FOREST_DG, FOREST_BOSSES, FOREST_MONSTERS, FOREST_WALLS, FOREST_MOBS, FOREST_ZONES } from './forest.js';
 
 export const WORLD_SIZE = 240; // 한 변 240m (넓이는 처음 60m 마을의 16배). 바닷가가 가운데에서 약 HALF + 11m 라 들판(z 137m~)과 겹치지 않는 가장 큰 크기
@@ -454,6 +454,7 @@ export const MONSTERS = {
   somgeum: { name: '소금쟁이', lv: 20, hp: 360, atk: 95, def: 10, eva: 0.15, crit: 0.1, xp: 150, el: 'water' }, // 갈대 어귀: 물 위를 쭉 미끄러짐, 가장 날쌤
   ureong: { name: '우렁이', lv: 21, hp: 480, atk: 90, def: 18, eva: 0.02, crit: 0.05, xp: 170, el: 'ground' }, // 갈대 어귀: 단단하고 껍데기에 쏙 숨음
   akeo: { name: '왕악어', lv: 25, hp: 2400, atk: 135, def: 18, eva: 0.03, crit: 0.12, xp: 950, el: 'water' }, // 안개 늪 던전 '왕악어의 연꽃 늪' 보스 (난이도마다 Lv25·30·35·40): 연꽃 왕관을 쓴 악어, 데굴데굴 굴러 돌진. 2026-12-13 체력 3300 → 2400: 기본 레벨이 엄마곰보다 5 낮아 같은 Lv30 에서 엄마곰(4300)보다 40% 단단했다 (메인 퀘스트 10장에 둘이 함께 나옴)
+  dukkeobi: { name: '왕두꺼비', lv: 30, hp: 2700, atk: 150, def: 22, eva: 0, crit: 0.1, xp: 1200, el: 'ground' }, // 버들 웅덩이 남쪽 연잎 못의 필드보스 (shared/swamp.js SWAMP_TOAD): 물감통 대장과 같은 세기, 혀로 끌어당기고 귀샘 독으로 중독 (풀에 약함)
   manyeon: { name: '늪지기 만년필', lv: 40, hp: 3900, atk: 230, def: 24, eva: 0.05, crit: 0.15, xp: 2000, el: 'water' }, // 안개 늪 서쪽 끝 잉크 웅덩이의 필드보스 (shared/swamp.js SWAMP_BOSS): 늑대 우두머리와 같은 세기, 전기에 약함
   gamul: { name: '가물치', lv: 26, hp: 560, atk: 120, def: 16, eva: 0.03, crit: 0.1, xp: 220, el: 'water' }, // 버들 웅덩이: 진흙 속에 숨었다가 튀어 올라 덮침
   waegari: { name: '왜가리', lv: 27, hp: 500, atk: 125, def: 12, eva: 0.12, crit: 0.15, xp: 225, el: 'neutral' }, // 버들 웅덩이: 긴 부리로 멀리 콕, 치명타가 잦음
@@ -921,11 +922,18 @@ export const STATUS = {
   stun: { name: '기절', icon: '💫', color: '#ffe066', time: 1 },
   // slow 느려짐 (학생, 몬스터 스킬·꿀 웅덩이): 걷기가 느려진다 (배수는 client main.js HONEY_SLOW). 발밑에 꿀빛 방울
   slow: { name: '느려짐', icon: '🍯', color: '#f2b53a' },
+  // 보스가 학생에게 거는 상태 이상 (client/src/monsters/forestboss.js onStatus → main.js statusMe). 출혈(bleed)도 학생에게 걸린다 (보스 공격력 × dmg)
+  // poison 중독 (왕두꺼비 독 안개): tick 초마다 건 보스 공격력 × dmg 만큼 닳는다 (체력이 1 아래로는 안 닳음 · 출혈도 같음)
+  poison: { name: '중독', icon: '🧪', color: '#8cc63f', tick: 1, dmg: 0.1 },
+  // dizzy 어질어질 (대왕 다람쥐 도토리): 걷는 방향이 좌우로 비틀거린다
+  dizzy: { name: '어질어질', icon: '🌀', color: '#b79cf0' },
+  // blind 시야 가림 (만년필 먹물 방울 · 물감통 뿌리기): 화면 가장자리에 먹물이 번져 잘 안 보인다
+  blind: { name: '시야 가림', icon: '🌫', color: '#5a6478' },
 };
-// 학생에게 걸려 친구 화면에도 보이는 상태 (서버 'status' 메시지가 이 이름만 전한다). 몬스터 스킬 st (shared/monskill.js) 로 걸린다
-export const PLAYER_STATUS = ['stun', 'slow', 'bleed', 'shock', 'poison'];
+// 학생에게 걸려 친구 화면에도 보이는 상태 (서버 'status' 메시지가 이 이름만 전한다). 몬스터 스킬 st (shared/monskill.js) · 보스 상태 이상 (forestboss.js) 로 걸린다
+export const PLAYER_STATUS = ['stun', 'slow', 'bleed', 'shock', 'poison', 'dizzy', 'blind'];
 // 화염 내성 (0 ~ 0.9): 화상이 걸릴 확률과 시간을 이만큼 줄인다. 불 몬스터 0.6 · 물 몬스터 0.3 · 필드보스·던전 보스 0.4 (더 큰 쪽)
-export const BOSS_KINDS = new Set(['chul', 'aegom', 'akeo', 'manyeon', 'mulgam', 'udu', 'daram', 'eomgom']);
+export const BOSS_KINDS = new Set(['chul', 'aegom', 'akeo', 'manyeon', 'dukkeobi', 'mulgam', 'udu', 'daram', 'eomgom']);
 export const FIRE_RES_EL = { fire: 0.6, water: 0.3 };
 export const fireRes = (kind, el = MONSTERS[kind]?.el) => Math.min(0.9, Math.max(MONSTERS[kind]?.fireRes ?? FIRE_RES_EL[el] ?? 0, BOSS_KINDS.has(kind) ? 0.4 : 0));
 // 화상 굴리기: fireAtk 불 속성 공격력(0.445 = +44.5%) · res 화염 내성 → { chance, time } (불 속성 공격력이 높을수록 잘·오래, 내성이 높을수록 덜·짧게)
@@ -1912,7 +1920,7 @@ function generateSwampGather(seed = 20261215) {
   const ok = (x, z, r, list) => {
     if (swampEdge(x, z) < r + 2 || swampBlocked(x, z, r + 1.2)) return false;
     if (swampPathDist(x, z) < SWAMP_PATH_HALF + 1.5 + r || swampDepth(x, z) < 16 + r) return false;
-    if (Math.hypot(x - SWAMP_NEST.x, z - SWAMP_NEST.z) < SWAMP_NEST.r + 8 + r || Math.hypot(x - SWAMP_DG.x, z - SWAMP_DG.z) < SWAMP_DG.r + 2 + r) return false;
+    if (nearSwampBoss(x, z, 8 + r) || Math.hypot(x - SWAMP_DG.x, z - SWAMP_DG.z) < SWAMP_DG.r + 2 + r) return false;
     for (const m of SWAMP_MONSTERS) if (Math.hypot(x - m.x, z - m.z) < m.r + 1.6 + r) return false;
     for (const o of list) { const dx = x - o.x, dz = z - o.z, rr = o.r + r + 2.2; if (dx * dx + dz * dz < rr * rr) return false; }
     return true;
@@ -2049,7 +2057,7 @@ function generateFruitGrove(seed = 20261220) {
       ok: (x, z) => inForest(x, z) && forestZone(x, z) <= 1 && forestEdge(x, z) > 4 && forestPathDist(x, z) > FOREST_PATH_HALF + 2 && away(FOREST_MONSTERS, x, z, 2.5) && away(Object.values(FOREST_DG), x, z, 4) },
     swamp: { pick: () => [SWAMP.x0 + rand() * (SWAMP.x1 - SWAMP.x0), SWAMP.z0 + rand() * (SWAMP.z1 - SWAMP.z0)],
       ok: (x, z) => inSwamp(x, z) && swampZone(x, z) <= 1 && swampEdge(x, z) > 4 && swampPathDist(x, z) > SWAMP_PATH_HALF + 2 && swampDepth(x, z) > 18 && away(SWAMP_MONSTERS, x, z, 2.5)
-        && Math.hypot(x - SWAMP_NEST.x, z - SWAMP_NEST.z) > SWAMP_NEST.r + 8 && Math.hypot(x - SWAMP_DG.x, z - SWAMP_DG.z) > SWAMP_DG.r + 4 },
+        && !nearSwampBoss(x, z, 8) && Math.hypot(x - SWAMP_DG.x, z - SWAMP_DG.z) > SWAMP_DG.r + 4 },
   };
   const trees = [];
   for (const g of GROVES) {

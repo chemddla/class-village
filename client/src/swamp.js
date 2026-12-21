@@ -2,7 +2,7 @@
 // 여기서는 땅(구역마다 색 · 진흙물 · 깊은 물) · 둘레 나무 · 버드나무·고사목 · 나무 다리 · 갈대 · 안개 수렁의 도깨비불 · 포탈만 그린다
 // 늪 안에 있을 때만 보인다 (main.js showSwamp)
 import * as THREE from 'three';
-import { SWAMP, SWAMP_EDGE, SWAMP_MID, SWAMP_MAP, SWAMP_RINGS, SWAMP_ENTRY, SWAMP_NEST, NEST_WATER, swampEdge, swampDepth, swampPathDist, SWAMP_PATH_HALF, swampMudAt, inSwampRing } from '../../shared/swamp.js';
+import { SWAMP, SWAMP_EDGE, SWAMP_MID, SWAMP_MAP, SWAMP_RINGS, SWAMP_ENTRY, SWAMP_NEST, NEST_WATER, SWAMP_POND, POND_WATER, swampEdge, swampDepth, swampPathDist, SWAMP_PATH_HALF, swampMudAt, inSwampRing } from '../../shared/swamp.js';
 import { PORTALS } from '../../shared/world.js';
 import { toon, reedToon, basic, vertexColorToon, addOutline, instancedCells, tiled, paint } from './materials.js';
 import { snowGround, willowCanopy, deadCanopy, swampTrunk } from './village.js';
@@ -34,13 +34,13 @@ const noise = (x, z) => (Math.sin(x * 0.29) * Math.cos(z * 0.31) + Math.sin((x +
 const smooth = THREE.MathUtils.smoothstep;
 const depthOf = (x, z) => { const d = swampDepth(x, z); return smooth(d, W1 - 6, W1 + 6) + smooth(d, W2 - 6, W2 + 6); };
 const mix3 = (list, t, out) => (t < 1 ? out.copy(list[0]).lerp(list[1], t) : out.copy(list[1]).lerp(list[2], t - 1));
-// 깊은 물까지 거리 (음수면 물속): 물길 · 웅덩이 · 둥지 가운데
+// 깊은 물까지 거리 (음수면 물속): 물길 · 웅덩이 · 둥지 가운데 · 연잎 못 가운데 (연잎·갈대가 저절로 둘레에 붙는다)
 function waterDist(x, z) {
   let d = Infinity;
   const sd = swampDepth(x, z);
   for (const R of SWAMP_RINGS) if (inSwampRing(x, z, 2)) d = Math.min(d, Math.abs(sd - R.r) - R.half);
   for (const p of SWAMP_MAP.pools) d = Math.min(d, Math.hypot(x - p.x, z - p.z) - p.r);
-  return Math.min(d, Math.hypot(x - SWAMP_NEST.x, z - SWAMP_NEST.z) - NEST_WATER);
+  return Math.min(d, Math.hypot(x - SWAMP_NEST.x, z - SWAMP_NEST.z) - NEST_WATER, Math.hypot(x - SWAMP_POND.x, z - SWAMP_POND.z) - POND_WATER);
 }
 
 function buildGround(low) {

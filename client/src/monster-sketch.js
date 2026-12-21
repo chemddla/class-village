@@ -38,6 +38,7 @@ import { createGeomi, GEOMI_MOTIONS } from './monsters/geomi.js';
 import { createTapeFx } from './monsters/tapefx.js';
 import { createManyeon, MANYEON_MOTIONS } from './monsters/manyeon.js';
 import { createAkeo, AKEO_MOTIONS } from './monsters/akeo.js';
+import { createDukkeobi, DUKKEOBI_MOTIONS } from './monsters/dukkeobi.js';
 import { createDog, DOG_MOTIONS, COATS } from './dog.js';
 import { createRaidBoss } from './monsters/raidboss.js';
 import { RAID_PATTERNS } from '../../shared/raid.js';
@@ -3953,9 +3954,11 @@ const swampDeep = [
   ...forestRow(createGeomi, GEOMI_MOTIONS, 'spin'),
 ];
 // 안개 늪 필드보스 늪지기 만년필 (monsters.html?set=swampBoss): 게임에서는 forestboss.js 가 키운다
+const TOAD_ROW = ['sleep', 'wake', 'idle', 'walk', 'hop', 'bite', 'tongue', 'tongueRage', 'flop', 'ooze', 'howl', 'phase', 'hit', 'die'];
 const swampBoss = [
   ...forestRow(createManyeon, MANYEON_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'splat', 'howl', 'tail', 'phase', 'hit', 'die']),
   ...forestRow(createAkeo, AKEO_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'dive', 'tail', 'phase', 'hit', 'die']), // 늪 던전 보스 왕악어
+  ...forestRow(createDukkeobi, DUKKEOBI_MOTIONS, null, TOAD_ROW), // 늪 필드보스 왕두꺼비
 ];
 // 사냥꾼 사냥개 (monsters.html?set=dog): 털색 셋 × 동작 (맨 위 줄은 늑대와 크기 비교)
 const dogRow = (coat) => forestRow((o) => createDog({ ...o, coat }), DOG_MOTIONS, null, ['idle', 'walk', 'run', 'sit', 'bite', 'hit', 'down', 'up']);
@@ -6204,6 +6207,7 @@ const SETS = {
   geomiSkill: { list: geomiSkillRow, title: '테이프 거미 스킬 효과 시안', link: '?set=geomiSkill', real: 1.25, spacing: 0, dist: 3.2, onlyFront: true }, // 게임 속 크기
   geomi: { list: forestRow(createGeomi, GEOMI_MOTIONS, 'spin'), title: '테이프 거미 점검 시안', link: '?set=geomi', cols: 4, spacing: 0.6, rowGap: 0.8, dist: 2.6, onlyFront: true, onlySpacing: 0.6 }, // 안개 수렁 Lv35
   manyeon: { list: forestRow(createManyeon, MANYEON_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'splat', 'howl', 'tail', 'phase', 'hit', 'die']), title: '늪지기 만년필 점검 시안', link: '?set=manyeon', cols: 4, spacing: 0.7, rowGap: 0.9, dist: 3.4, onlyFront: true, onlySpacing: 0.7 }, // 늪 필드보스 Lv40
+  dukkeobi: { list: forestRow(createDukkeobi, DUKKEOBI_MOTIONS, null, TOAD_ROW), title: '왕두꺼비 점검 시안', link: '?set=dukkeobi', cols: 4, spacing: 0.9, rowGap: 0.9, dist: 3.6, onlyFront: true, onlySpacing: 0.9 }, // 늪 필드보스 Lv30
   akeo: { list: forestRow(createAkeo, AKEO_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'dive', 'tail', 'phase', 'hit', 'die']), title: '왕악어 점검 시안', link: '?set=akeo', cols: 4, spacing: 0.9, rowGap: 0.9, dist: 3.6, onlyFront: true, onlySpacing: 0.9 }, // 늪 던전 보스
   swamp: { list: swamp, title: '갈대 어귀 몬스터 시안', link: '?set=swamp', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 소금쟁이 · 우렁이 · 물풀이
   swampDeep: { list: swampDeep, title: '버들·수렁 몬스터 시안', link: '?set=swampDeep', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 6.2, onlyFront: true, onlySpacing: 0.6 }, // 가물치 · 왜가리 · 먹물 벼루 · 찌릿 장어 · 바위 거북 · 테이프 거미

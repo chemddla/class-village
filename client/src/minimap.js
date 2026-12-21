@@ -8,7 +8,7 @@ import {
 import { ARENA, CAVE, mapCovers, SLOT_MAP, DUEL_SLOT_X, duelSlot } from '../../shared/duel.js';
 import { FOREST_MID, FOREST_MAP, FOREST_WALLS, forestEdge, forestPathDist, forestDepth, FOREST_PATH_HALF, inForest, FOREST_BOSSES, onForestPath } from '../../shared/forest.js';
 import { DUNGEONS } from '../../shared/dungeon.js';
-import { SWAMP_MID, SWAMP_MAP, SWAMP_NEST, NEST_WATER, swampEdge, swampPathDist, swampDepth, swampMudAt, inSwampRing, SWAMP_PATH_HALF, SWAMP_RINGS, inSwamp } from '../../shared/swamp.js';
+import { SWAMP_MID, SWAMP_MAP, SWAMP_NEST, NEST_WATER, SWAMP_POND, POND_WATER, SWAMP_TOAD, swampEdge, swampPathDist, swampDepth, swampMudAt, inSwampRing, SWAMP_PATH_HALF, SWAMP_RINGS, inSwamp } from '../../shared/swamp.js';
 import { ICO } from './icons.js';
 import { fillTextEmoji } from './emoji-icons.js';
 
@@ -141,7 +141,7 @@ function drawSwampBackground() {
   const img = g.createImageData(RES, RES);
   const k = (SWAMP_RANGE * 2) / RES;
   const [W1, W2] = SWAMP_RINGS.map((R) => R.r);
-  const deep = (x, z) => inSwampRing(x, z) || Math.hypot(x - SWAMP_NEST.x, z - SWAMP_NEST.z) < NEST_WATER || SWAMP_MAP.pools.some((p) => Math.hypot(x - p.x, z - p.z) < p.r);
+  const deep = (x, z) => inSwampRing(x, z) || Math.hypot(x - SWAMP_NEST.x, z - SWAMP_NEST.z) < NEST_WATER || Math.hypot(x - SWAMP_POND.x, z - SWAMP_POND.z) < POND_WATER || SWAMP_MAP.pools.some((p) => Math.hypot(x - p.x, z - p.z) < p.r);
   for (let py = 0; py < RES; py++) {
     for (let px = 0; px < RES; px++) {
       const x = SWAMP_MID.x + (px + 0.5) * k - SWAMP_RANGE;
@@ -224,6 +224,7 @@ const MARKS = {
     ...PORTALS.filter((p) => inSwamp(p.x, p.z)).map((p) => ({ x: p.x, z: p.z, icon: '🌀', name: '들판 포탈' })),
     ...gates('swamp'),
     { x: SWAMP_NEST.x, z: SWAMP_NEST.z, icon: '👑', name: '늪 보스' },
+    { x: SWAMP_TOAD.x, z: SWAMP_TOAD.z, icon: '👑', name: '왕두꺼비' },
   ],
   arena: [],
 };

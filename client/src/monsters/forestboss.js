@@ -9,6 +9,8 @@
 // 보스마다 저만의 기술 (몸 동작은 각 몸 파일의 동작 표에, 닿는 때도 그 표의 값을 같이 쓴다):
 //   물감통 대장 무지개 붓질(stroke) · 늑대 우두머리 사냥 몰이(dash 를 chain 번 이어서) · 늪지기 만년필 먹물 줄(ink: 돌진한 길에 남음)과 먹물 방울(splat)
 //   왕악어 잠수 기습(dive) · 대왕 다람쥐 볼주머니 연발(volley) · 엄마곰 땅울림 세 겹(quake)
+//   왕두꺼비 혀 낚아채기(tongue: 끌어와 물기) · 뛰어 덮치기(flop: 진흙탕이 남음) · 귀샘 독(ooze: 독 안개, 중독)
+// 상태 이상 (onStatus): 늑대 우두머리·왕악어 물기 출혈 · 엄마곰 땅울림 기절 · 만년필 먹물 방울과 물감통 뿌리기 시야 가림 · 다람쥐 도토리 어질어질 · 왕두꺼비 독 안개 중독
 import * as THREE from 'three';
 import { curveDrop, blobGeometry } from '../materials.js';
 import { outBack } from './forestkit.js';
@@ -24,6 +26,7 @@ import { createDaram, DARAM_MOTIONS } from './daram.js';
 import { createEomgom, EOMGOM_MOTIONS } from './eomgom.js';
 import { createManyeon, MANYEON_MOTIONS } from './manyeon.js';
 import { createAkeo, AKEO_MOTIONS } from './akeo.js';
+import { createDukkeobi, DUKKEOBI_MOTIONS } from './dukkeobi.js';
 
 const PI = Math.PI;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -47,6 +50,7 @@ export const FOREST_BOSS_SPECS = {
     phaseHp: 0.5, // 체력 절반 아래: 화나서 와르르 쏟기를 씀
     minions: ['kkreyong', 'gaeguri'], spillN: 3,
     slow: 2.5,
+    sprayBlind: 2, // 물감 뿌리기를 뒤집어쓰면 앞이 잘 안 보임 (초)
     // 무지개 붓질: 붓으로 세 줄을 부채처럼 차례로 긋는다 (줄마다 다른 물감 · 맞으면 느려짐). hits: 줄마다 닿는 때 (몸 동작 표와 같은 값)
     // 화나면(rageHits) 다섯 줄을 더 촘촘히
     stroke: { len: 10, halfW: 1.0, spread: 0.5, hits: MULGAM_MOTIONS.stroke.hits, rageHits: MULGAM_MOTIONS.strokeRage.hits, rageSpread: 0.36, mul: 0.9, slow: 1.5 },
@@ -65,6 +69,7 @@ export const FOREST_BOSS_SPECS = {
     rage: 1.4, // 화나면 빠르기 배수
     chain: [1, 2], // 사냥 몰이: 달려들기가 끝나면 다시 노려 또 달려든다 · howlHp 아래면 [0] 번 더, 화나면 [1] 번 더
     style: 'circle', prowlR: 5, // 걸음: 상대 둘레 prowlR m 를 맴돌며 노리다 파고들어 묾
+    bleed: { chance: 0.5, time: 4 }, // 물기에 맞으면 이 확률로 출혈 (time 초)
   },
   // 안개 늪 필드보스 (shared/swamp.js SWAMP_BOSS): 땅에 먹물로 글씨를 쓰는 펜 (콕 찌르기 · 줄 긋기 돌진(먹물 줄) · 먹물 방울 · 빙글 휘두르기 · 먹물 벼루 부르기)
   manyeon: {
@@ -78,6 +83,7 @@ export const FOREST_BOSS_SPECS = {
     minions: ['meok'], spillN: 2,
     ink: { life: 7, halfW: 0.9, tick: 0.8, mul: 0.35, slow: 1.2 }, // 먹물 줄: 돌진한 길에 먹물이 life 초 남는다 (밟고 있으면 tick 초마다 아프고 느려짐)
     splat: { n: 4, r: 1.6, life: 7, tick: 1, fly: 0.7, color: '#26304a', fx: 'splash' }, // 먹물 방울 던지기: 떨어진 자리에 먹물 웅덩이
+    splatBlind: 3, // 먹물 방울이 떨어진 자리에 있으면 먹물이 튀어 앞이 잘 안 보임 (초)
     chain: [0, 1], turn: true, // 꺾어 긋기: 화나면 돌진이 끝나자마자 상대 쪽으로 직각으로 꺾어 한 번 더 (먹물 줄이 ㄱ자로 남음)
   },
   // 안개 늪 던전 '왕악어의 연꽃 늪' 보스 (shared/dungeon.js DUNGEONS[2]): 느릿느릿 기다리는 매복꾼
@@ -90,6 +96,7 @@ export const FOREST_BOSS_SPECS = {
     tailR: 4.8, // 긴 꼬리 휘두르기 둘레
     phaseHp: 0.3, rage: 1.35, // 체력 30% 아래: 화나서 빨라짐
     // 잠수 기습: sink 초 동안 늪 속으로 가라앉고(맞지 않음) → chase 초 동안 물결만 상대를 따라옴 → lock 초 멈춰 예고가 차오름 → 쾅 솟아 물기 (둘레 r)
+    bleed: { chance: 0.5, time: 4, dive: 5 }, // 물기에 맞으면 이 확률로 출혈 · 잠수 기습에 맞으면 늘 (dive 초)
     dive: { sink: AKEO_MOTIONS.dive.sink, chase: 2.6, lock: 0.8, speed: 3.2, depth: 3, r: 3.2, mul: 1.5, cool: 14, hp: 1 }, // sink + chase + lock = 몸 동작 hit
   },
   daram: {
@@ -105,6 +112,7 @@ export const FOREST_BOSS_SPECS = {
     // 볼주머니 연발: 도토리를 하나씩 gap 초 간격으로, 쏘는 순간 상대가 선 자리에 (계속 움직여야 피함)
     volley: { n: DARAM_MOTIONS.volley.n, rage: DARAM_MOTIONS.volleyRage.n, start: DARAM_MOTIONS.volley.start, gap: DARAM_MOTIONS.volley.gap, rageGap: DARAM_MOTIONS.volleyRage.gap, fly: 0.7, r: 1.3, mul: 0.7 }, // 화나면 rage 알을 rageGap 간격으로
     rageBody: { volley: 'volleyRage' },
+    dizzy: 1.8, // 도토리에 맞으면 어질어질 (초): 걷는 방향이 비틀거림
     style: 'hitrun', backT: 0.9, // 걸음: 할퀴고 나면 뒤로 폴짝폴짝 물러남
   },
   eomgom: {
@@ -116,8 +124,34 @@ export const FOREST_BOSS_SPECS = {
     splat: { n: 6, r: 1.6, fly: 1.0, pool: false, rain: true }, // 도토리 비: 하늘에서 곧장 떨어짐
     phaseHp: 0.3, phaseKey: 'call', // 체력 30% 아래: 애기곰을 부름 (onCall)
     // 땅울림 세 겹: 안쪽 원 → 가운데 띠 → 바깥 띠 순서로 땅이 울린다 (이미 울린 안쪽으로 파고들면 피함)
-    quake: { rings: [3.5, 7, 10.5], hits: EOMGOM_MOTIONS.quake.hits, mul: 1.2 },
+    quake: { rings: [3.5, 7, 10.5], hits: EOMGOM_MOTIONS.quake.hits, mul: 1.2, stun: 0.6 }, // 맞으면 stun 초 휘청 (기절)
     combo: { roar: 'quake' }, // 화나면 포효가 끝나자마자 땅울림으로 이어짐 (느려진 채로 피해야 함)
+  },
+  // 안개 늪 필드보스 왕두꺼비 (shared/swamp.js SWAMP_TOAD): 연못가에 눌러앉아 기다리는 큰 두꺼비
+  // 멀리 있으면 혀로 낚아채 끌어와 묾 · 뛰어올라 덮침 (진흙탕이 남음) · 곁에 오래 붙어 있으면 귀샘 독 안개 (중독) · 개굴개굴 합창으로 개굴이를 부름
+  dukkeobi: {
+    create: createDukkeobi, motions: DUKKEOBI_MOTIONS, size: 3, bodyR: 1.2, speed: 1.0, home: 2.2,
+    reach: 1.5, // 물기
+    far: 13,
+    phaseHp: 0.3, rage: 1.3, // 체력 30% 아래: 왕관 혹이 붉어지고 빨라짐
+    howlHp: 0.5, // 이 아래로 떨어지면 개굴개굴 합창으로 개굴이 셋을 부름
+    minions: ['gaeguri'], spillN: 3,
+    // 혀 낚아채기: 앞으로 len m 줄 (반폭 halfW) · 맞으면 입 앞 pull m 까지 끌려오고, 곧바로 물기로 이어짐 (comboAll)
+    // 화나면(tongueRage) 왼쪽·오른쪽으로 두 번 (yaw 만큼 벌려서)
+    tongue: { len: 8.5, halfW: 0.75, pull: 0.9, mul: 0.6, hits: DUKKEOBI_MOTIONS.tongueRage.hits, yaw: DUKKEOBI_MOTIONS.tongueRage.yaw },
+    // 뛰어 덮치기: 상대가 선 자리(가장 멀리 max m)로 뛰어올라 둘레 r m 를 덮침 · 내려앉은 둘레에 진흙탕 셋 (밟으면 느려짐) · 화나면 chain 번 더 이어 뜀
+    flop: { max: 10, r: 3.2, mul: 1.4, chain: 2 },
+    splat: { n: 3, r: 1.5, life: 7, tick: 0.6, fly: 0.01, color: '#8a7048', alpha: 0.55, fx: 'dust', slow: 1.2 }, // alpha: 진하면 땅에 구멍 난 것처럼 보여 옅게 // 진흙탕 (덮치기가 만든다)
+    // 귀샘 독: 둘레 r m 에 독 안개가 life 초 남는다 · 안에 있으면 tick 초마다 중독이 다시 걸림 (poison 초 · 피해는 중독으로만)
+    ooze: { r: 4.5, life: 5, tick: 1, poison: 4, near: 3.5, cool: 10 }, // cool: 한 번 뿜고 다음까지 (초)
+    rageBody: { tongue: 'tongueRage' },
+    comboAll: { tongue: 'bite' }, // 화나지 않아도 늘 (혀에 끌려온 학생을 덥석)
+    // 몸 동작의 큰 순간마다 효과 (초, 이름): 뛰어오름 · 개굴 울음 고리 · 화나서 발 구르기 · 붉은 고리 · 독 뿜기
+    beats: {
+      flop: [[DUKKEOBI_MOTIONS.flop.jump[0], 'lift']], hop: [[DUKKEOBI_MOTIONS.hop.jump[0], 'lift'], [DUKKEOBI_MOTIONS.hop.jump[1], 'thud']],
+      howl: [[0.55, 'croak'], [1.22, 'croak'], [1.92, 'croak']], phase: [[0.5, 'stomp'], [0.9, 'stomp'], [1.05, 'rage']], ooze: [[0.5, 'brew'], [DUKKEOBI_MOTIONS.ooze.hit, 'mist']],
+    },
+    style: 'sit', sit: 7, hopFar: 12, hopLen: 5, // 걸음: sit m 안이면 눌러앉아 노려봄 · 멀면 엉금엉금 · hopFar m 보다 멀면 폴짝 (hopLen m)
   },
 };
 
@@ -158,7 +192,10 @@ const SHADOW_MAT = new THREE.MeshBasicMaterial({ color: 0x2a3b1a, transparent: t
 // onAttack(x, z, 능력치, id): 내 캐릭터가 맞음 (맞았으면 true) · onSlow(초, 알림): 내 캐릭터가 느려짐 · onStatus(st, 능력치, 이름): 큰 공격 상태 이상
 // onSpill(종류 번호들) → 서버에 알렸으면 true (서버가 bossSpill 로 전해 주면 spill 로 부름) · summon(종류, x, z, 레벨, id) → 졸개 · unsummon(졸개)
 // onCall(): 엄마곰이 애기곰을 부름 (모든 화면에서, 여러 번 불려도 한 번만 하게 받는 쪽이 막는다)
-export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, arena: AR = 22, heading: HOME_HEAD = 0, hpMul = 1, onAttack, onSlow, onStatus, onSpill, onCall, summon, unsummon, blocked = () => false } = {}) {
+// onStun(초, 알림) · onPush(x, z, 거리, 알림: 거리가 음수면 끌려옴) · onStatus(이름, 초, 알림, 능력치): 내 캐릭터에 상태 이상 (중독·출혈·어질어질·시야 가림)
+// onQuake(x, z, 세기, 거리): 큰 몸이 쿵 하는 자리 · 거리 안이면 내 화면이 흔들림 (가까울수록 세게)
+// onAttack 은 정말 맞았으면(피하거나 튕겨 내지 않음) true 를 돌려준다: 상태 이상은 맞았을 때만
+export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, arena: AR = 22, heading: HOME_HEAD = 0, hpMul = 1, onAttack, onSlow, onStun, onPush, onStatus, onQuake, onSpill, onCall, summon, unsummon, blocked = () => false } = {}) {
   const SP = FOREST_BOSS_SPECS[kind];
   const MO = SP.motions;
   const STATS = monsterStats(kind, lv);
@@ -205,7 +242,8 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
   const NSPOT = Math.max(SP.splat?.n ?? 3, SP.volley?.rage ?? 0); // 볼주머니 연발(화남)은 던지기보다 많이
   const warns = { fan: warning('fan'), lane: warning('lane'), disc: warning('disc'), spots: Array.from({ length: NSPOT }, () => warning('disc')),
     strokes: SP.stroke ? (SP.stroke.rageHits ?? SP.stroke.hits).map((_, i) => warning('lane', { color: PAINTS[(i * 2 + 1) % PAINTS.length] })) : [], // 무지개 붓질: 줄마다 다른 물감 색
-    quake: SP.quake ? SP.quake.rings.map((r, i, a) => (i ? warning('ring', { inner: a[i - 1] / r }) : warning('disc'))) : [] }; // 땅울림: 안쪽 원 · 띠 둘
+    quake: SP.quake ? SP.quake.rings.map((r, i, a) => (i ? warning('ring', { inner: a[i - 1] / r }) : warning('disc'))) : [], // 땅울림: 안쪽 원 · 띠 둘
+    tongue: SP.tongue ? [warning('lane'), warning('lane')] : [] }; // 혀 낚아채기: 한 줄 (화나면 두 갈래)
   // 던지는 덩어리: 물감통 대장은 물감 (떨어지면 웅덩이) · 대왕 다람쥐는 도토리 (떨어진 자리만 한 번 아픔)
   const pool = SP.splat?.pool !== false;
   const puddles = SP.splat ? Array.from({ length: NSPOT }, (_, i) => {
@@ -226,10 +264,39 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
     return { m, x: 0, z: 0, a: 0, len: 0, left: 0, tick: 0 };
   }) : [];
   let inkSeq = -1, inkNext = 0, ink = null; // ink: 지금 긋는 줄
+  // 충격파: 땅 위로 퍼지며 옅어지는 고리 (큰 순간마다 · 몇 개를 돌려 씀). beats 가 있는 보스만
+  const waves = SP.beats ? Array.from({ length: 5 }, () => {
+    const [l, ix] = shape('ring', { inner: 0.78, wob: 0.06 });
+    return { m: groundMark(l, ix, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })), t: -1, x: 0, z: 0, r0: 0, r1: 1, life: 1, alpha: 0.6 };
+  }) : [];
+  let waveNext = 0, beatsDone = 0;
+  const wave = (x, z, r0, r1, life, color, alpha = 0.6) => {
+    const w = waves[waveNext++ % (waves.length || 1)];
+    if (!w || !root.visible) return;
+    Object.assign(w, { x, z, r0, r1, life, alpha, t: 0 });
+    w.m.mesh.material.color.set(color);
+  };
+  function waveStep(dt) {
+    for (const w of waves) {
+      if (w.t < 0) { w.m.mesh.visible = false; continue; }
+      w.t += dt;
+      const k = w.t / w.life;
+      if (k >= 1 || !root.parent || !onShown) { w.t = -1; w.m.mesh.visible = false; continue; }
+      w.m.place(w.x, w.z, 0, w.r0 + (w.r1 - w.r0) * (1 - (1 - k) ** 3)); // 처음엔 빠르게, 끝엔 천천히 퍼짐
+      w.m.fit(0.05);
+      w.m.mesh.material.opacity = w.alpha * (1 - k) ** 1.5;
+      w.m.mesh.visible = true;
+    }
+  }
+  // 왕두꺼비 독 안개: 귀샘 독을 뿜은 자리 둘레에 남는다 (자리 · 남은 시간 · 아픈 간격 · 연기 간격)
+  const mist = SP.ooze ? (() => {
+    const [l, ix] = shape('disc', { wob: 0.1 });
+    return { m: groundMark(l, ix, new THREE.MeshBasicMaterial({ color: '#9cc24e', transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide })), x: 0, z: 0, left: 0, tick: 0, fx: 0 };
+  })() : null;
   const allMarks = [ringMesh.mesh, ...warns.fan.meshes, ...warns.lane.meshes, ...warns.disc.meshes, ...warns.spots.flatMap((w) => w.meshes),
-    ...warns.strokes.flatMap((w) => w.meshes), ...warns.quake.flatMap((w) => w.meshes), ...inks.map((k) => k.m.mesh)];
+    ...warns.strokes.flatMap((w) => w.meshes), ...warns.quake.flatMap((w) => w.meshes), ...warns.tongue.flatMap((w) => w.meshes), ...inks.map((k) => k.m.mesh), ...(mist ? [mist.m.mesh] : []), ...waves.map((w) => w.m.mesh)];
   for (const m of allMarks) scene.add(m);
-  const hideWarns = () => { warns.fan.hide(); warns.lane.hide(); warns.disc.hide(); for (const w of [...warns.spots, ...warns.strokes, ...warns.quake]) w.hide(); };
+  const hideWarns = () => { warns.fan.hide(); warns.lane.hide(); warns.disc.hide(); for (const w of [...warns.spots, ...warns.strokes, ...warns.quake, ...warns.tongue]) w.hide(); };
   // 숨기: 숨은 더미 차례 · 부서진 더미 (비트) · 숨은 시간 · 다음 숨기까지
   let right = 0, broken = 0, hideT = 0, hideCool = 8;
 
@@ -250,13 +317,15 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
   let chainLeft = 0, sub = 0, diveCool = 7;
   let strokeA = [], strokeHits = [];
   let prowlT = 5, prowlSide = 1, backT = 0; // 맴돌기 남은 시간 · 도는 쪽 · 뒤로 물러날 남은 시간
+  // 왕두꺼비: 혀 줄 방향과 닿는 때 · 이번 혀에 이미 붙잡았나 · 뛰는 길(덮치기·폴짝) · 곁에 붙어 있은 시간
+  let tongueA = [], tongueHits = [], caught = false, jumpFrom = null, jumpTo = null, closeT = 0, oozeCool = 4; // oozeCool: 다음 귀샘 독까지
   const minions = [];
   const isLoop = (k) => !!MO[k]?.loop || k === 'idle';
   const underwater = () => key === 'dive' && motionT < MO.dive.hit; // 잠수 중: 맞지 않고 몸이 보이지 않음
   const hidden = () => key === 'hide' || underwater();
-  const durOf = (k) => MO[k]?.dur ?? COMMON_MOTIONS[k]?.dur ?? 1;
-  const play = (k) => { key = k; motionT = 0; hitDone = false; mseq = (mseq + 1) % 1000; bodyPlay((phase2 && SP.rageBody?.[k]) || k); startMove(k); }; // 화나면 다른 박자의 몸 동작 (rageBody)
-  const BIG_MOVES = new Set(['dash', 'spray', 'splat', 'tail', 'roar', 'burrow', 'hide', 'stroke', 'volley', 'quake', 'dive']); // 따르는 화면도 맡은 화면과 같은 자리·방향에서 시작
+  const durOf = (k) => MO[(phase2 && SP.rageBody?.[k]) || k]?.dur ?? MO[k]?.dur ?? COMMON_MOTIONS[k]?.dur ?? 1; // 화나서 몸 동작이 바뀌면 그 길이로
+  const play = (k) => { key = k; motionT = 0; hitDone = false; beatsDone = 0; mseq = (mseq + 1) % 1000; bodyPlay((phase2 && SP.rageBody?.[k]) || k); startMove(k); }; // 화나면 다른 박자의 몸 동작 (rageBody)
+  const BIG_MOVES = new Set(['dash', 'spray', 'splat', 'tail', 'roar', 'burrow', 'hide', 'stroke', 'volley', 'quake', 'dive', 'tongue', 'flop', 'ooze', 'hop']); // 따르는 화면도 맡은 화면과 같은 자리·방향에서 시작
   const busy = () => !isLoop(key) && motionT < durOf(key);
   const clearMinions = () => { while (minions.length) unsummon?.(minions.pop()); };
   const inArena = (p) => p && Math.hypot(p.x - HX, p.z - HZ) <= AR;
@@ -329,6 +398,18 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
       right = Math.floor(rnd(11) * piles.length) % piles.length;
       broken = 0;
       hideCool = Infinity; // 나올 때(pop·dizzy) 다시 셈
+    } else if (k === 'tongue') { // 혀: 화나면 왼쪽 → 오른쪽 두 갈래 (몸 동작 tongueRage 와 같은 방향·때)
+      const T = SP.tongue;
+      if (phase2 && !isFollow()) heading += (rnd(13) < 0.5 ? 1 : -1) * T.yaw; // (따르는 화면은 이미 튼 방향을 받음) 화나면 몸을 틀어 두 줄 가운데 하나가 상대를 똑바로 (다른 하나는 비켜선 쪽을 쓸어감)
+      tongueA = phase2 ? [heading - T.yaw, heading + T.yaw] : [heading];
+      tongueHits = phase2 ? T.hits : [MO.tongue.hit];
+      caught = false;
+    } else if (k === 'flop' || k === 'hop') { // 뛰는 길: 덮치기는 상대가 선 자리까지 (max m 까지) · 폴짝은 hopLen m
+      const f = k === 'flop' ? lastFoe : null;
+      let len = f ? Math.min(SP.flop.max, Math.hypot(f.x - px, f.z - pz)) : SP.hopLen;
+      while (len > 0.5 && !free(px + Math.sin(heading) * len, pz + Math.cos(heading) * len)) len -= 0.5;
+      jumpFrom = [px, pz];
+      jumpTo = [px + Math.sin(heading) * len, pz + Math.cos(heading) * len];
     } else if (k === 'hide') hideT = 0;
     else if ((k === 'pop' || k === 'dizzy') && piles[right]) { // 숨었던 더미에서 나옴: 남은 더미는 모두 와르르
       px = piles[right].x; pz = piles[right].z;
@@ -389,6 +470,8 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
       play('dash');
       return true;
     }
+    if (key === 'flop' && chainLeft > 0) { chainLeft--; heading = Math.atan2(foe.x - px, foe.z - pz); play('flop'); return true; } // 왕두꺼비 (화남): 내려앉자마자 또 뜀
+    if (SP.comboAll?.[key] && Math.hypot(foe.x - px, foe.z - pz) < BODY_R + SP.reach + 1) { heading = Math.atan2(foe.x - px, foe.z - pz); play(SP.comboAll[key]); return true; } // 혀에 끌려온 학생을 덥석
     if (SP.combo?.[key] && phase2) { heading = Math.atan2(foe.x - px, foe.z - pz); play(SP.combo[key]); return true; }
     return false;
   }
@@ -407,6 +490,13 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
     } else if (SP.style === 'circle') {
       if (prowlT <= 0 || near > 9) return false;
       dir = want + prowlSide * (PI / 2 + Math.max(-0.4, Math.min(0.6, (SP.prowlR - near) * 0.3))); // prowlR m 둘레를 돎 (가까우면 바깥으로 벌리고, 멀면 좁혀 옴)
+    } else if (SP.style === 'sit') { // 왕두꺼비: 가까우면 눌러앉아 노려보고(혀·덮치기를 기다림), 멀면 엉금엉금, 아주 멀면 폴짝
+      if (near < reach || near > SP.sit && near <= SP.hopFar) return false; // 붙으면 물기 · 조금 멀면 기본 걸음(엉금엉금)
+      const turn = wrap(want - heading);
+      heading += turn * Math.min(1, dt * 3);
+      if (near > SP.hopFar && Math.abs(turn) < 0.3) { play('hop'); return true; }
+      if (key !== 'idle') play('idle');
+      return true;
     } else if (SP.style === 'hitrun') {
       if (backT <= 0) return false;
       dir = want + PI; v *= 1.4;
@@ -428,9 +518,12 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
     const d = Math.hypot(me.x - px, me.z - pz);
     const ang = Math.abs(wrap(Math.atan2(me.x - px, me.z - pz) - heading));
     if (key === 'swing' || key === 'bite') {
-      if (ang < 1.1 && d < BODY_R + SP.reach) hurt(1, me);
+      if (ang < 1.1 && d < BODY_R + SP.reach && hurt(1, me) && SP.bleed && Math.random() < SP.bleed.chance) onStatus?.('bleed', SP.bleed.time, '물려서 피가 나요! 체력이 조금씩 닳아요', STATS);
     } else if (key === 'spray') {
-      if (ang < FAN_HALF + 0.1 && d < SP.spray + 0.3) { hurt(SP.sprayMul ?? 1.2, me); if (SP.slow) onSlow?.(SP.slow, '물감을 뒤집어썼어요! 잠깐 느려져요'); }
+      if (ang < FAN_HALF + 0.1 && d < SP.spray + 0.3 && hurt(SP.sprayMul ?? 1.2, me)) {
+        if (SP.slow) onSlow?.(SP.slow, '물감을 뒤집어썼어요! 잠깐 느려져요');
+        if (SP.sprayBlind) onStatus?.('blind', SP.sprayBlind, '물감이 얼굴에 튀어 앞이 잘 안 보여요!', STATS);
+      }
     } else if (key === 'roar') {
       if (d < SP.roar.r) { hurt(0.3, me); onSlow?.(SP.roar.slow, '엄마곰의 포효! 잠깐 느려져요'); }
     } else if (key === 'tail') {
@@ -438,7 +531,9 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
     } else if (key === 'pop') {
       if (d < SP.hide.popR) hurt(1.4, me);
     } else if (key === 'dive') {
-      if (d < SP.dive.r) hurt(SP.dive.mul, me);
+      if (d < SP.dive.r && hurt(SP.dive.mul, me) && SP.bleed?.dive) onStatus?.('bleed', SP.bleed.dive, '악어 이빨에 물렸어요! 피가 나서 체력이 조금씩 닳아요', STATS);
+    } else if (key === 'flop') {
+      if (d < SP.flop.r) hurt(SP.flop.mul, me);
     }
   }
   // 큰 공격 효과 (모든 화면): 뿌린 물감 · 꼬리 바람
@@ -458,6 +553,26 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
       FX.burst('splash', 16, px, gy + 0.5, pz, { floor: gy, power: 1.4, ring: true });
     } else if (key === 'pop') {
       for (let i = 0; i < 12; i++) { const a = (i / 12) * PI * 2; FX.burst('dust', 2, px + Math.sin(a) * SP.hide.popR * 0.7, gy + 0.1, pz + Math.cos(a) * SP.hide.popR * 0.7, { floor: gy, power: 0.9, dir: [Math.sin(a), Math.cos(a)], spread: 0.6 }); }
+    } else if (key === 'flop') { // 쿵: 충격파 두 겹 · 진흙이 높이 튀고 흙먼지가 둘레로 · 화면이 흔들림 · 진흙탕 셋이 남음
+      const R = SP.flop.r;
+      wave(px, pz, BODY_R, R * 2.2, 0.7, '#fff4d6', 0.75);
+      wave(px, pz, BODY_R * 0.6, R * 1.3, 1.1, '#7a5a34', 0.55);
+      for (let i = 0; i < 16; i++) { const a = (i / 16) * PI * 2; FX.burst('dust', 3, px + Math.sin(a) * R * 0.85, gy + 0.1, pz + Math.cos(a) * R * 0.85, { floor: gy, power: 1.3, dir: [Math.sin(a), Math.cos(a)], spread: 0.5 }); }
+      FX.burst('mud', 26, px, gy + 0.4, pz, { floor: gy, power: 1.1, ring: true });
+      FX.burst('stone', 12, px, gy + 0.3, pz, { floor: gy, power: 1.2, ring: true });
+      FX.burst('splash', 10, px, gy + 0.3, pz, { floor: gy, power: 1.2 });
+      onQuake?.(px, pz, phase2 ? 1.6 : 1.3, 16);
+      const a0 = rnd(9) * PI * 2;
+      puddles.forEach((sp, i) => {
+        const a = a0 + (i / puddles.length) * PI * 2, r = SP.flop.r * (0.55 + 0.3 * rnd(i + 60));
+        let x = px + Math.sin(a) * r, z = pz + Math.cos(a) * r;
+        if (!free(x, z)) { x = px; z = pz; }
+        Object.assign(sp, { x, z, fly: -1, left: SP.splat.life * (phase2 ? SP.rageLife ?? 1 : 1), tick: 0.3 });
+        sp.glob.visible = false;
+        sp.m.place(x, z, rnd(i + 70) * PI * 2, SP.splat.r);
+      });
+    } else if (key === 'ooze' && mist) { // 귀샘 독: 둘레에 독 안개 (beats 'mist' 가 고리·안개 덩어리를 같이 그림)
+      Object.assign(mist, { x: px, z: pz, left: SP.ooze.life, tick: 0, fx: 0 });
     } else if (key === 'swing' || key === 'bite') {
       FX.burst(kind === 'mulgam' ? 'paint' : 'dust', 6, px + Math.sin(heading) * (BODY_R + 0.8), gy + 0.5, pz + Math.cos(heading) * (BODY_R + 0.8), { floor: gy, power: 0.7 });
     }
@@ -501,6 +616,13 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
     } else if (kind === 'daram') {
       play(near < SP.dash.len - 2 && r < 0.35 ? 'dash' : r < 0.7 ? 'volley' : 'splat');
       bigCool = (5.5 + Math.random() * 2) * cool();
+    } else if (kind === 'dukkeobi') { // 붙어 있으면 독 · 조금 떨어져 있으면 혀 · 멀면 덮치기
+      const T = SP.tongue;
+      if (near < SP.ooze.near && oozeCool <= 0 && r < 0.65) { play('ooze'); oozeCool = SP.ooze.cool * cool(); }
+      else if (near > BODY_R + 2.5 && near < T.len - 0.5 && r < 0.75) play('tongue'); // 혀가 닿는 거리면 주로 혀
+      else if (near > 3) { play('flop'); chainLeft = phase2 ? SP.flop.chain : 0; }
+      else { bigCool = 1.2; return; } // 바짝 붙음: 이번엔 물기로
+      bigCool = (5 + Math.random() * 2) * cool();
     } else if (kind === 'akeo') { // 매복꾼: 꼬리는 뒤·옆 학생에게 · 돌진은 화났을 때만 · 앞에서는 잠수(따로)와 물기로
       if (near < SP.tailR - 0.5 && (behind || r < 0.25)) play('tail');
       else if (phase2 && near < SP.dash.len - 1) play('dash');
@@ -572,7 +694,7 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
         const r1 = S.rings[sub], r0 = sub ? S.rings[sub - 1] : 0;
         sub++;
         const d = me && Math.hypot(me.x - px, me.z - pz);
-        if (me && d >= r0 - 0.2 && d < r1 + 0.2) hurt(S.mul, me);
+        if (me && d >= r0 - 0.2 && d < r1 + 0.2 && hurt(S.mul, me) && S.stun) onStun?.(S.stun, '땅이 울려 휘청! 잠깐 꼼짝 못 해요');
         if (root.visible) {
           const n = Math.round(6 + r1 * 1.6), rr = (r0 + r1) / 2;
           for (let i = 0; i < n; i++) { const a = (i / n) * PI * 2; FX.burst(i % 2 ? 'stone' : 'dust', 2, px + Math.sin(a) * rr, gy + 0.1, pz + Math.cos(a) * rr, { floor: gy, power: 0.9 }); }
@@ -589,6 +711,29 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
         Object.assign(sp, { x: tx, z: tz, fx: px + Math.sin(heading) * BODY_R * 0.5, fz: pz + Math.cos(heading) * BODY_R * 0.5, fly: 0, left: 0, dur: S.fly, r: S.r, mul: S.mul, shot: true });
         sp.m.mesh.visible = false;
         sub++;
+      }
+    } else if (key === 'tongue') { // 혀 낚아채기: 줄마다 정해진 때에 · 맞으면 입 앞까지 끌려옴 (한 번만)
+      const T = SP.tongue;
+      while (sub < tongueHits.length && motionT >= tongueHits[sub]) {
+        const a = tongueA[sub++];
+        if (root.visible) { // 혀끝이 쩍 닿는 자리: 물보라 · 작은 고리 · 혀가 지나간 줄에 흙먼지
+          const tx = px + Math.sin(a) * T.len, tz = pz + Math.cos(a) * T.len, ty = -curveDrop(tx, tz);
+          FX.burst('splash', 10, tx, ty + 0.4, tz, { floor: ty, power: 0.9 });
+          wave(tx, tz, 0.2, 1.6, 0.45, '#ff9cba', 0.6);
+          for (let i = 2; i <= 6; i += 2) FX.burst('dust', 2, px + Math.sin(a) * T.len * i / 7, gy + 0.1, pz + Math.cos(a) * T.len * i / 7, { floor: gy, power: 0.5 });
+        }
+        if (me && !caught && inLane(me, px, pz, a, T.len, T.halfW)) {
+          caught = true;
+          const d = Math.hypot(me.x - px, me.z - pz) - (BODY_R + T.pull);
+          if (hurt(T.mul, me) && d > 0.3) onPush?.(px, pz, -d, '혀에 붙잡혀 끌려가요!');
+        }
+      }
+    } else if ((key === 'flop' || key === 'hop') && jumpTo) { // 뛰는 동안 공중에서 앞으로 (모든 화면이 스스로)
+      const [j0, j1] = MO[key].jump;
+      if (motionT >= j0) {
+        const k = Math.min(1, (motionT - j0) / (j1 - j0)), e = k * k * (3 - 2 * k);
+        px = jumpFrom[0] + (jumpTo[0] - jumpFrom[0]) * e; pz = jumpFrom[1] + (jumpTo[1] - jumpFrom[1]) * e;
+        if (k >= 1) jumpTo = null;
       }
     } else if (key === 'dive') { // 잠수: 가라앉은 동안 물결이 상대를 따라감 (맡은 화면만 옮기고, 따르는 화면은 받은 자리로)
       const D = SP.dive;
@@ -626,21 +771,26 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
           const gy = -curveDrop(sp.x, sp.z);
           if (!pool || sp.shot) { // 도토리: 떨어진 자리 둘레만 한 번 아픔 (웅덩이 없음)
             if (root.visible) FX.burst('dust', 8, sp.x, gy + 0.2, sp.z, { floor: gy, power: 0.9, ring: true });
-            if (me && Math.hypot(me.x - sp.x, me.z - sp.z) < sp.r) hurt(sp.mul, me);
+            if (me && Math.hypot(me.x - sp.x, me.z - sp.z) < sp.r && hurt(sp.mul, me) && SP.dizzy) onStatus?.('dizzy', SP.dizzy, '도토리에 맞아 어질어질해요!', STATS);
             continue;
           }
           sp.left = SP.splat.life * (phase2 ? SP.rageLife ?? 1 : 1); sp.tick = 0.4;
           sp.m.place(sp.x, sp.z, rnd(sp.x) * PI * 2, SP.splat.r);
           if (root.visible) FX.burst(SP.splat.fx ?? 'paint', 12, sp.x, gy + 0.2, sp.z, { floor: gy, power: 1, ring: true });
+          if (SP.splatBlind && me && Math.hypot(me.x - sp.x, me.z - sp.z) < SP.splat.r + 0.3) onStatus?.('blind', SP.splatBlind, '먹물이 튀어 앞이 잘 안 보여요!', STATS);
         }
       }
       if (sp.left > 0) {
         sp.left -= dt;
         sp.m.mesh.visible = sp.left > 0;
-        sp.m.mesh.material.opacity = 0.85 * Math.min(1, sp.left / 1.2);
+        sp.m.mesh.material.opacity = (SP.splat.alpha ?? 0.85) * Math.min(1, sp.left / 1.2);
         if (sp.m.mesh.visible) sp.m.fit(0.04);
         sp.tick -= dt;
-        if (me && sp.tick <= 0 && Math.hypot(me.x - sp.x, me.z - sp.z) < SP.splat.r) { sp.tick = SP.splat.tick; hurt(0.45, me); }
+        if (me && sp.tick <= 0 && Math.hypot(me.x - sp.x, me.z - sp.z) < SP.splat.r) {
+          sp.tick = SP.splat.tick;
+          if (SP.splat.slow) onSlow?.(SP.splat.slow, '진흙탕에 빠졌어요! 잠깐 느려져요'); // 왕두꺼비 진흙탕: 아프지 않고 느려짐
+          else hurt(0.45, me);
+        }
       }
     }
   }
@@ -654,7 +804,80 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
       sp.dur = SP.splat.fly; sp.r = SP.splat.r; sp.mul = 1.1; sp.shot = false;
     });
   };
-  const clearPuddles = () => { puddles.forEach((sp) => { sp.fly = -1; sp.left = 0; sp.glob.visible = false; sp.m.mesh.visible = false; }); for (const k of inks) k.left = 0; };
+  const clearPuddles = () => { puddles.forEach((sp) => { sp.fly = -1; sp.left = 0; sp.glob.visible = false; sp.m.mesh.visible = false; }); for (const k of inks) k.left = 0; if (mist) mist.left = 0; };
+  // 독 안개: 남은 동안 보이고 연기가 피어오름 · 안에 있으면 tick 초마다 조금 아프고 중독 (구르는 중엔 안 걸림: main 이 막음)
+  function mistStep(dt, me) {
+    if (!mist) return;
+    mist.left -= dt;
+    const on = mist.left > 0 && root.parent && onShown;
+    mist.m.mesh.visible = !!on;
+    if (!on) return;
+    const O = SP.ooze;
+    mist.m.place(mist.x, mist.z, 0, O.r);
+    mist.m.fit(0.04);
+    mist.m.mesh.material.opacity = 0.45 * Math.min(1, mist.left / 1.2);
+    mist.fx -= dt;
+    if (mist.fx <= 0 && root.visible) { // 안개 덩어리가 몽글몽글 피어오르고, 작은 독 거품이 섞임 · 가장자리는 1.2초마다 옅은 고리
+      mist.fx = 0.1;
+      const a = Math.random() * PI * 2, r = Math.sqrt(Math.random()) * O.r * 0.9, x = mist.x + Math.sin(a) * r, z = mist.z + Math.cos(a) * r, gy = -curveDrop(x, z);
+      FX.burst('miasma', 1, x, gy + 0.15, z, { floor: gy, power: 0.6 });
+      if (Math.random() < 0.5) FX.burst('poison', 2, x, gy + 0.2, z, { floor: gy, power: 0.4 });
+      mist.ring = (mist.ring ?? 0) - 0.1;
+      if (mist.ring <= 0) { mist.ring = 1.2; wave(mist.x, mist.z, O.r * 0.75, O.r * 1.05, 1.1, '#b8dc6a', 0.4); }
+    }
+    mist.tick -= dt;
+    if (me && mist.tick <= 0 && Math.hypot(me.x - mist.x, me.z - mist.z) < O.r) {
+      mist.tick = O.tick;
+      onStatus?.('poison', O.poison, '독 안개를 마셨어요! 중독돼서 체력이 조금씩 닳아요', STATS); // 안개라 피하기·막기와 상관없이 걸림
+    }
+  }
+
+  // 몸 동작의 큰 순간 효과 (모든 화면): SP.beats[동작] 의 때마다 한 번
+  function beatStep() {
+    const B = SP.beats?.[key];
+    if (!B || state === 'dead' || state === 'gone') return;
+    B.forEach(([t, name], i) => {
+      if (motionT < t || beatsDone >> i & 1) return;
+      beatsDone |= 1 << i;
+      if (!root.visible) return;
+      const gy = -curveDrop(px, pz), H = 0.072 * SCALE * SP.size; // H: 몸 높이 (m)
+      if (name === 'lift') { // 뒷다리로 땅을 박참: 흙먼지 고리
+        wave(px, pz, BODY_R * 0.8, BODY_R * 2.6, 0.5, '#efe2c0', 0.5);
+        FX.burst('dust', 18, px, gy + 0.1, pz, { floor: gy, power: 1.2, ring: true });
+        FX.burst('mud', 8, px - Math.sin(heading) * BODY_R, gy + 0.2, pz - Math.cos(heading) * BODY_R, { floor: gy, power: 0.7, dir: [-Math.sin(heading), -Math.cos(heading)], spread: 0.7 });
+      } else if (name === 'thud') { // 폴짝 착지
+        wave(px, pz, BODY_R, BODY_R * 3, 0.5, '#efe2c0', 0.45);
+        FX.burst('dust', 12, px, gy + 0.1, pz, { floor: gy, power: 1, ring: true });
+        onQuake?.(px, pz, 0.5, 9);
+      } else if (name === 'croak') { // 개굴: 울음 고리가 크게 퍼지고 턱밑에서 물방울·반짝이
+        wave(px, pz, BODY_R, 11, 0.9, '#d8f0a8', 0.5);
+        const fx = px + Math.sin(heading) * BODY_R * 0.8, fz = pz + Math.cos(heading) * BODY_R * 0.8;
+        FX.burst('sparkle', 10, fx, gy + H * 0.35, fz, { floor: gy, power: 1.2, ring: true });
+        FX.burst('splash', 6, fx, gy + H * 0.3, fz, { floor: gy, power: 0.8 });
+        onQuake?.(px, pz, 0.35, 12);
+      } else if (name === 'stomp') { // 화나서 앞발로 쿵
+        const fx = px + Math.sin(heading) * BODY_R, fz = pz + Math.cos(heading) * BODY_R;
+        wave(fx, fz, 0.5, 4.5, 0.55, '#8a6a3a', 0.55);
+        FX.burst('mud', 12, fx, gy + 0.2, fz, { floor: gy, power: 0.9, ring: true });
+        FX.burst('stone', 6, fx, gy + 0.2, fz, { floor: gy, power: 0.9 });
+        onQuake?.(px, pz, 0.8, 14);
+      } else if (name === 'rage') { // 왕관 혹이 붉게 타오름: 붉은 고리 · 위로 솟는 불티
+        wave(px, pz, BODY_R, 10, 1.1, '#ff4a2a', 0.9); // 초록 땅 위에서도 또렷하게 진하고 길게
+        wave(px, pz, BODY_R * 0.5, 6, 1.4, '#ffa13a', 0.75);
+        FX.burst('flame', 24, px, gy + H * 0.8, pz, { floor: gy, power: 1.3, ring: true });
+        FX.burst('flame', 10, px, gy + H * 0.9, pz, { floor: gy, power: 0.7 });
+        FX.burst('star', 10, px, gy + H * 0.9, pz, { floor: gy, power: 1 });
+        onQuake?.(px, pz, 1, 14);
+      } else if (name === 'brew') { // 귀샘이 부풀기 시작: 등에서 독 거품이 보글보글
+        FX.burst('poison', 14, px, gy + H * 0.9, pz, { floor: gy, power: 0.8 });
+      } else if (name === 'mist') { // 독 뿜기: 초록 고리가 퍼지고 안개 덩어리가 둘레로 왈칵
+        const R = SP.ooze?.r ?? 4;
+        wave(px, pz, BODY_R, R * 1.1, 0.7, '#a6d05a', 0.65);
+        for (let i = 0; i < 14; i++) { const a = (i / 14) * PI * 2; FX.burst('miasma', 1, px + Math.sin(a) * R * 0.55, gy + 0.2, pz + Math.cos(a) * R * 0.55, { floor: gy, power: 0.8 }); }
+        FX.burst('poison', 20, px, gy + H * 0.7, pz, { floor: gy, power: 1.2, ring: true });
+      }
+    });
+  }
 
   // 예고: 큰 공격이 닿기 전까지 바닥에 차오름
   function showWarns() {
@@ -680,6 +903,13 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
       if (motionT >= lock) warns.disc.show(px, pz, 0, D.r, D.r, (motionT - lock) / (MO.dive.hit - lock));
       else if (motionT >= D.sink) warns.disc.show(px, pz, 0, 1.3, 1.3, 0.35);
     }
+    else if (key === 'tongue') { // 혀: 아직 나가지 않은 줄마다 차오름
+      const T = SP.tongue;
+      tongueA.forEach((a, i) => { if (motionT < tongueHits[i]) warns.tongue[i].show(px, pz, a, T.halfW, T.len, motionT / tongueHits[i]); });
+    } else if (key === 'flop' && motionT < MO.flop.hit) { // 덮치기: 내려앉을 자리
+      const at = jumpTo ?? [px, pz];
+      warns.disc.show(at[0], at[1], 0, SP.flop.r, SP.flop.r, motionT / MO.flop.hit);
+    } else if (key === 'ooze' && motionT < MO.ooze.hit) warns.disc.show(px, pz, 0, SP.ooze.r, SP.ooze.r, motionT / MO.ooze.hit);
     if (key === 'volley') puddles.forEach((sp, i) => { if (sp.shot && sp.fly >= 0) warns.spots[i]?.show(sp.x, sp.z, 0, sp.r, sp.r, 0.3 + 0.7 * sp.fly / sp.dur); }); // 연발: 날아가는 도토리가 떨어질 자리
   }
 
@@ -806,6 +1036,7 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
     state = 'dead';
     play('die');
     clearMinions();
+    if (mist) mist.left = Math.min(mist.left, 0.8); // 쓰러지면 독 안개도 곧 걷힘
     hideWarns();
     body.setMood(null);
   }
@@ -829,10 +1060,12 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
     bigCool -= dt;
     spillCool -= dt;
     hideCool -= dt;
+    oozeCool -= dt;
     diveCool -= dt;
     prowlT -= dt;
     backT -= dt;
     for (let i = minions.length - 1; i >= 0; i--) if (minions[i].gone) unsummon?.(minions.splice(i, 1)[0]);
+    closeT = SP.ooze && state === 'fight' && me && Math.hypot(me.x - px, me.z - pz) < SP.ooze.near ? closeT + dt : 0;
 
     if (state === 'dead') {
       if (motionT > durOf('die')) { state = 'gone'; goneFor = 0; clearPuddles(); }
@@ -866,6 +1099,7 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
         const reach = BODY_R + SP.reach;
         if (followUp(me)) { /* 이어 하는 기술이 먼저 (다른 기술에 끼어들지 않게) */ }
         else if (!phase2 && hp < STATS.hp * SP.phaseHp) { phase2 = true; play(SP.phaseKey ?? 'phase'); }
+        else if (SP.ooze && closeT > 2.5 && oozeCool <= 0) { play('ooze'); closeT = 0; oozeCool = SP.ooze.cool * cool(); bigCool = Math.max(bigCool, 3); } // 왕두꺼비: 곁에 오래 붙어 있으면 큰 공격을 기다리지 않고 귀샘 독
         else if (SP.hide && hideCool <= 0 && hp < STATS.hp * SP.hide.hp) play('burrow');
         else if (SP.dive && diveCool <= 0 && hp < STATS.hp * SP.dive.hp && near > BODY_R + 2) { play('dive'); diveCool = SP.dive.cool * cool(); bigCool = Math.max(bigCool, 2); } // 왕악어 잠수 기습
         else if (SP.minions && spillCool <= 0 && !minions.length && (kind === 'mulgam' ? phase2 : hp < STATS.hp * SP.howlHp)) { // 졸개 부르기 (함께 싸우면 서버를 거쳐 모두 같이)
@@ -944,8 +1178,11 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
     shadow.visible = !hidden();
     splatStep(dt, meLocal);
     inkStep(dt, meLocal);
+    mistStep(dt, meLocal);
+    beatStep();
+    waveStep(dt);
     // 따르는 화면: 맡은 화면의 자리·방향으로 부드럽게 (달리는 동안은 스스로 달림)
-    const dashing = key === 'dash' && motionT < MO.dash.dur;
+    const dashing = (key === 'dash' || key === 'flop' || key === 'hop') && motionT < durOf(key); // 달리기·뛰기는 스스로 옮김
     if (follow && snap && state !== 'gone' && !dashing) {
       const ex = snap.x - px, ez = snap.z - pz;
       if (Math.hypot(ex, ez) > 4) { px = snap.x; pz = snap.z; }
