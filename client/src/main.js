@@ -878,7 +878,8 @@ function showXp(total, prev) {
   if (lv > was) {
     const opened = openedQuests(was, lv);
     toast(`레벨 업! 이제 Lv ${lv}`);
-    if (opened.length) showQuestPopup(lv, opened);
+    qpLv = lv; qpAt = performance.now();
+    for (const n of opened) questPopup(n);
     FX.burst('star', 14, me.x, me.groundY + 1.6, me.z, { floor: me.groundY, spread: Math.PI, power: 1 });
   }
 }
@@ -896,8 +897,17 @@ function openedQuests(was, lv) {
   return out;
 }
 // 새 퀘스트 알림 창: 알림 글은 놓치기 쉬워서 창으로 띄우고, '퀘스트 보기'를 누르면 J 퀘스트 창을 연다
-async function showQuestPopup(lv, names) {
-  const ok = await askBox(`Lv ${lv} 달성! 새 퀘스트가 열렸어요!\n\n${names.map((n) => `★ ${n}`).join('\n')}\n\nJ 키를 누르면 언제든 퀘스트 창을 볼 수 있어요.`,
+// 한 번에 열린 것(레벨 업으로 스킬 퀘스트와 메인 퀘스트 새 장이 함께 열림 등)은 모아서 창 하나로
+let qpNames = [];
+let qpLv = 0, qpAt = -1e9; // 방금(1초 안에) 오른 레벨: 그때 열린 것이면 'Lv N 달성!' (전직해서 메인 퀘스트 장이 열린 때는 빼고)
+function questPopup(name) {
+  if (!qpNames.length) setTimeout(showQuestPopup, 0);
+  if (!qpNames.includes(name)) qpNames.push(name);
+}
+async function showQuestPopup() {
+  const names = qpNames, lv = performance.now() - qpAt < 1000 ? qpLv : 0;
+  qpNames = [];
+  const ok = await askBox(`${lv ? `Lv ${lv} 달성! ` : ''}새 퀘스트가 열렸어요!\n\n${names.map((n) => `★ ${n}`).join('\n')}\n\nJ 키를 누르면 언제든 퀘스트 창을 볼 수 있어요.`,
     { title: '새 퀘스트!', yes: '퀘스트 보기', no: '나중에' });
   if (ok && questPanel.classList.contains('hidden')) toggleQuestPanel();
 }
@@ -3991,7 +4001,7 @@ function renderTut() {
     }
     mqStep = mq;
     const lock = mainLock(mqStep, c);
-    if (mqLock && mqLock !== 'end' && !lock) { const ch = MAIN_STEPS[mqStep].ch; toast(`메인 퀘스트 ${ch + 1}장 「${MAIN[ch].title}」이 열렸어요! ${MAIN[ch].intro}`); }
+    if (mqLock && mqLock !== 'end' && !lock) { const ch = MAIN_STEPS[mqStep].ch; questPopup(`메인 퀘스트 ${ch + 1}장 「${MAIN[ch].title}」`); }
     mqLock = lock;
   }
   tut.show(tutStep, mqStep, c, tutSkipped || onRace || onArena); // 경주장에서는 안내를 숨긴다
