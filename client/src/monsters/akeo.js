@@ -18,6 +18,8 @@ export const AKEO_MOTIONS = {
   dash: { label: '데굴데굴 돌진', dur: 2.2, run: [1.0, 1.6] },
   tail: { label: '꼬리 휘두르기', dur: 1.6, hit: 0.9 },
   phase: { label: '분노', dur: 1.8 },
+  // 잠수 기습: 0~sink 가라앉음 → (물속, forestboss.js 가 몸을 감추고 물결만 따라오게 함) → hit 때 솟아오름 · 몸을 내리고 올리는 것은 forestboss.js
+  dive: { label: '잠수 기습', dur: 5.0, hit: 4.1, sink: 0.7 },
 };
 
 const TOP = 0.092;
@@ -552,6 +554,37 @@ export function createAkeo({ fxParent = null, onDone = null, outlineScale = 1 } 
         waterCrown(p.x, p.z, 0.03, 0.055, { drops: 10 });
         ring(p.x, p.z, 0.03, 0.2, { life: 0.5, op: 0.5, thin: true, delay: 0.08 });
       }
+      return true;
+    }
+    if (state === 'dive') {
+      // 배를 바닥에 붙이고 주둥이부터 슬그머니 잠김(0~sink, 꼬리를 크게 저어 들어감) → 물속 →
+      // 솟기 직전 입을 쩍(hit-0.15~) → 주둥이를 하늘로 치켜든 채 솟구침(hit~+0.25) → 앞으로 철퍼덕 엎어지며 콱 다묾(+0.32) → 고개를 흔들고 섬
+      const M = AKEO_MOTIONS.dive, h = M.hit;
+      const sink = smooth(seg(u, 0, M.sink * 0.8)) * (1 - smooth(seg(u, h - 0.2, h)));
+      const open = smooth(seg(u, h - 0.15, h)) * (1 - smooth(seg(u, h + 0.26, h + 0.33)));
+      const up = smooth(seg(u, h - 0.05, h + 0.15)) * (1 - smooth(seg(u, h + 0.22, h + 0.34)));
+      const back = smooth(seg(u, h + 0.6, M.dur - 0.1));
+      P.down = sink;
+      P.splay = 0.6 * sink;
+      P.rx = 0.14 * sink - 0.6 * up + 0.08 * (u > h + 0.3 ? 1 - back : 0);
+      P.up = up; // 앞다리를 들고 솟구침
+      P.jaw = 1.15 * open;
+      P.hx = 0.15 * sink - 0.25 * up;
+      P.twA = sink > 0.05 ? 0.4 : 0.15 + 0.2 * up; P.twP = u * (sink > 0.05 ? 10 : 18);
+      P.eyes = u < M.sink * 0.6 || u > h - 0.15 ? 'angry' : 'closed';
+      P.mouth = 'grit';
+      if (u > h + 0.33 && u < h + 0.75) P.hy = Math.sin(u * 38) * 0.24 * (1 - seg(u, h + 0.33, h + 0.75)); // 물고 흔들기
+      if (once('in', 0.05)) { const p = C.at(head, 0, 0, 0.05); p.y = ground(); ring(p.x, p.z, 0.03, 0.25, { life: 0.7, op: 0.6 }); ring(p.x, p.z, 0.02, 0.16, { life: 0.6, op: 0.45, thin: true, delay: 0.15 }); }
+      if (once('in2', M.sink * 0.7)) { const p = C.at(core, 0, 0, 0); waterCrown(p.x, p.z, 0.04, 0.035, { drops: 8 }); }
+      if (once('snap', h + 0.32)) { // 철퍼덕 + 콱
+        const p = C.at(head, 0, 0, 0.1);
+        spark(p, 0.06, 12);
+        const c = C.at(core, 0, 0, 0);
+        waterCrown(c.x, c.z, 0.05, 0.08, { drops: 16 });
+        ring(c.x, c.z, 0.05, 0.45, { life: 0.8, op: 0.7 });
+        ring(c.x, c.z, 0.03, 0.3, { life: 0.7, op: 0.5, thin: true, delay: 0.12 });
+      }
+      if (u > h + 0.34 && u < h + 0.8) { const w = wobble(u - h - 0.34, 5, 26); P.sxz *= 1 + 0.06 * w; P.sy *= 1 - 0.07 * w; }
       return true;
     }
     if (state === 'dash') {

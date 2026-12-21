@@ -18,6 +18,7 @@ export const EOMGOM_MOTIONS = {
   splat: { label: '도토리 비 (쿵쿵)', dur: 1.9, hit: 0.95 },
   call: { label: '애기곰 부르기', dur: 2.6, hit: 1.5 },
   phase: { label: '분노', dur: 1.8 },
+  quake: { label: '땅울림 세 겹', dur: 3.0, hits: [1.15, 1.8, 2.45] }, // hits: 쾅 내려찍는 때 (forestboss.js 가 이때 안쪽부터 한 겹씩 울린다)
 };
 
 const TOP = 0.19;
@@ -230,6 +231,35 @@ export function createEomgom({ fxParent = null, onDone = null, outlineScale = 1 
       P.arm[1] = [-1.2 * shout, 0.7 * shout];
       P.eyes = shout > 0.3 ? 'closed' : 'angry';
       P.mouth = shout > 0.3 ? 'o' : 'frown';
+      return true;
+    }
+    if (state === 'quake') {
+      // 뒷발로 우뚝 일어서 두 앞발을 높이(0.15~0.95) → 쾅(1.15) → 반쯤 일어나 → 쾅(1.8) → 크게 일어나 → 가장 세게 쾅(2.45) → 엎드렸다 일어남
+      // h: 1 이면 일어서 앞발을 든 자세 · -1 이면 앞으로 엎어져 내려찍은 자세 (앞발 내려찍기 spray 와 같은 자세를 오간다)
+      const KEYS = [[0, 0], [0.15, 0], [0.95, 1], [1.0, 1], [1.15, -1], [1.35, -1], [1.58, 0.65], [1.66, 0.65], [1.8, -1], [2.0, -1], [2.24, 1.1], [2.32, 1.1], [2.45, -1.15], [2.65, -1.15], [3.0, 0]];
+      let h = 0;
+      for (let i = 0; i < KEYS.length - 1; i++) {
+        const [t0, a] = KEYS[i], [t1, b] = KEYS[i + 1];
+        if (u >= t0 && u <= t1) { const k = t1 > t0 ? (u - t0) / (t1 - t0) : 1; h = lerp(a, b, a > b ? k * k : smooth(k)); break; } // 내려찍을 땐 점점 빠르게
+      }
+      if (u > KEYS[KEYS.length - 1][0]) h = 0;
+      const rise = Math.max(0, h), slam = Math.max(0, -h);
+      // 내려찍을 땐 앞발이 먼저 땅에 닿게: 몸은 덜 엎드리고(얼굴이 땅에 묻히지 않게) 앞발을 앞으로 더 뻗음 · 고개는 들어 앞을 노려봄
+      P.rx = -0.35 * rise + 0.8 * slam;
+      P.y = 0.03 * rise + 0.016 * slam;
+      P.sy *= 1 + 0.06 * rise - 0.05 * slam;
+      const a = -2.8 * rise + 2.25 * slam;
+      P.arm = [[a, 0.3 * rise + 0.25 * slam], [a, 0.3 * rise + 0.25 * slam]];
+      P.leg = [-0.45 * slam, -0.45 * slam];
+      P.hx = -0.3 * rise - 0.55 * slam;
+      P.jaw = 0.6 * rise;
+      P.ear = -0.3 * slam;
+      P.eyes = 'angry'; P.mouth = rise > 0.5 ? 'o' : 'grit';
+      EOMGOM_MOTIONS.quake.hits.forEach((at, i) => {
+        if (once(`q${i}`, at)) dust(6 + i * 3); // 갈수록 먼지가 크게
+        if (u > at && u < at + 0.35) { const w = wobble(u - at, 6, 30); P.sxz *= 1 + (0.04 + 0.02 * i) * w; }
+      });
+      if (u > 2.45) P.anger = 1 - seg(u, 2.45, 3.0); // 마지막 쾅에 화가 가장 큼
       return true;
     }
     if (state === 'phase') {

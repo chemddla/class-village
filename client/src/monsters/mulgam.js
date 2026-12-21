@@ -11,11 +11,15 @@ export const MULGAM_MOTIONS = {
   sleep: { label: '잠 (꾸벅꾸벅)', loop: true },
   wake: { label: '깨어남', dur: 2.2 },
   walk: { label: '걷기 (뒤뚱)', loop: true },
+  back: { label: '뒷걸음 (노려보며)', loop: true },
   swing: { label: '붓 휘두르기', dur: 1.3, hit: 0.55 },
   spray: { label: '물감 뿌리기', dur: 1.8, hit: 1.1 },
   splat: { label: '물감 던지기', dur: 2.0, hit: 1.0 },
   spill: { label: '와르르 쏟기', dur: 2.8, hit: 1.3 },
   phase: { label: '부글부글 화남', dur: 1.8 },
+  // 무지개 붓질: hits 때마다 붓이 몸 앞을 가로지르며 한 줄씩 (forestboss.js 가 같은 hits 로 줄을 긋는다) · 화나면 strokeRage
+  stroke: { label: '무지개 붓질', dur: 2.5, hits: [1.0, 1.4, 1.8] },
+  strokeRage: { label: '무지개 붓질 (화남)', dur: 2.5, hits: [0.9, 1.2, 1.5, 1.8, 2.1] },
 };
 export const PAINTS = ['#ff5a5f', '#ffd23f', '#3dbb6a', '#4f8de8', '#b06ee0', '#ff8fc0'];
 
@@ -422,9 +426,11 @@ export function createMulgam({ fxParent = null, onDone = null, outlineScale = 1 
       if (once('pop', 1.3)) splash(tub, 0, 0.11, 0, 6, 0.15);
       return true;
     }
-    if (state === 'walk') {
-      // 뒤뚱뒤뚱: 발을 번갈아 내디디며 통이 좌우로 기우뚱
-      const s = Math.sin(u * 7);
+    if (state === 'walk' || state === 'back') {
+      // 뒤뚱뒤뚱: 발을 번갈아 내디디며 통이 좌우로 기우뚱 · 뒷걸음은 발 박자를 거꾸로 돌리고 살짝 뒤로 젖혀 붓을 앞으로 겨눔
+      const bk = state === 'back';
+      const s = Math.sin(u * (bk ? -6 : 7));
+      if (bk) { P.rx = -0.07; P.armZ[1] = 0.35; P.armY[1] = -0.2; }
       P.rz = s * 0.09;
       P.y = Math.abs(s) * 0.006;
       P.foot = s;
@@ -496,6 +502,35 @@ export function createMulgam({ fxParent = null, onDone = null, outlineScale = 1 
       P.eyes = u < 0.9 ? 'wide' : u < 2.0 ? 'squint' : 'open';
       P.mouth = u < 2.0 ? 'o' : 'smile';
       if (once('glug', 0.95) || once('glug2', 1.4)) splash(tub, 0, 0.12, 0.04, 10, 0.5);
+      return true;
+    }
+    if (state === 'stroke' || state === 'strokeRage') {
+      // 뚜껑을 열고 붓을 통에 푹 적셔(0~0.4) → 붓을 머리 위로 치켜들고(0.4~0.75) → 몸 앞을 좌우로 쫙쫙 가로지름 (hits 마다 한가운데를 지나며 한 줄)
+      // 줄마다 붓끝 색이 바뀌어 무지개 · 마지막 획 뒤 붓을 털고 제자리
+      const H = MULGAM_MOTIONS[state].hits, gap = H[1] - H[0], h0 = H[0], hN = H[H.length - 1];
+      const dip = smooth(seg(u, 0.02, 0.18)) * (1 - smooth(seg(u, 0.3, 0.42)));
+      const lift = smooth(seg(u, 0.38, h0 - gap / 2)) * (1 - smooth(seg(u, h0 - gap / 2, h0 - gap / 2 + 0.1)));
+      const go = smooth(seg(u, h0 - gap / 2 - 0.05, h0 - gap / 2 + 0.08)) * (1 - smooth(seg(u, hN + gap / 2, hN + gap / 2 + 0.3)));
+      const sw = Math.sin((PI * (u - h0)) / gap); // 0 일 때 붓이 한가운데 (hits) · ±1 이 양 끝
+      P.lid = 1.2 * dip;
+      P.dip = dip > 0.05 ? 1 : 0;
+      P.reach[1] = 0.9 * dip;
+      P.bz = 1.0 * dip;
+      // 쓸 때는 팔을 앞으로 내리고 붓끝을 땅으로 (얼굴 앞을 가로지르지 않게) · 붓끝이 땅을 쓸며 좌우로
+      P.armZ[1] = 1.8 * dip + 1.6 * lift - 0.2 * go;
+      P.armY[1] = 0.4 * dip + 0.5 * lift + go * (-0.62 + 0.72 * sw); // 바깥쪽 끝에서 팔이 뒤로 젖혀져 붓이 들리지 않게 좁게
+      P.bx = 0.15 * (1 - dip) - 0.8 * lift + go * (1.3 + 0.12 * Math.abs(sw));
+      P.ry = go * 0.7 * sw; // 붓이 오른손에 있어 몸통째 크게 비틀어야 왼쪽 줄까지 닿음
+      P.rz = go * -0.05 * sw;
+      P.rx = 0.1 * go; // 땅을 칠하려고 살짝 앞으로 숙임
+      P.armZ[0] = 0.35 * go + 0.3 * lift; // 빈손은 균형 잡듯 살짝 벌림
+      P.armY[0] = -0.4 * go * sw;
+      P.foot = go * Math.sin((PI * (u - h0)) / gap + PI / 2) * 0.6; // 붓 따라 발을 번갈아 디딤
+      P.slosh = go * sw * 0.5;
+      P.eyes = u < 0.4 ? 'happy' : 'angry'; P.mouth = u < 0.4 ? 'wide' : 'grit';
+      if (once('dipC', 0.25)) tipM.color.set(PAINTS[(tipI = (tipI + 1) % 6)]);
+      H.forEach((h, i) => { if (once(`st${i}`, h)) { splash(brush, 0, 0.11, 0, 6, 0.45); tipM.color.set(PAINTS[(tipI = (tipI + 1) % 6)]); } });
+      if (u > hN + gap / 2 + 0.3) { const w = wobble(u - hN - gap / 2 - 0.3, 4, 26); P.rz += 0.04 * w; P.slosh += w * 0.4; }
       return true;
     }
     if (state === 'phase') {

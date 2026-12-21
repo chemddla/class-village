@@ -20,6 +20,9 @@ export const DARAM_MOTIONS = {
   pop: { label: '튀어나오기', dur: 1.4, hit: 0.35 },
   dizzy: { label: '어질어질 (들킴)', dur: 3.2 },
   phase: { label: '분노', dur: 1.8 },
+  // 볼주머니 연발: start 초부터 gap 초마다 한 알씩 n 알 (forestboss.js 가 같은 때 도토리를 날린다) · 화나면 volleyRage
+  volley: { label: '볼주머니 연발', dur: 3.0, start: 0.55, gap: 0.33, n: 5 },
+  volleyRage: { label: '볼주머니 연발 (화남)', dur: 3.0, start: 0.55, gap: 0.24, n: 8 },
 };
 
 const TOP = 0.17;
@@ -354,6 +357,36 @@ export function createDaram({ fxParent = null, onDone = null, outlineScale = 1 }
       P.tx = 0.4 * wind - 0.5 * fling * (1 - back);
       P.eyes = u < 0.45 ? 'happy' : 'angry';
       P.mouth = u < 0.45 ? 'cat' : 'grit';
+      return true;
+    }
+    if (state === 'volley' || state === 'volleyRage') {
+      // 볼을 빵빵하게 부풀리며 웅크림(0~0.4) → 두 앞발이 번갈아 볼에서 도토리를 꺼내 머리 위로 젖혔다가 휙 (한 알마다)
+      // 던질 때마다 볼이 조금씩 홀쭉해지고 몸이 던지는 쪽으로 비틀림 · 다 던지면 볼이 다시 빵빵, 부르르
+      const M = DARAM_MOTIONS[state], last = M.start + (M.n - 1) * M.gap;
+      const puff = smooth(seg(u, 0, 0.4)), crouch = puff * (1 - smooth(seg(u, last + 0.2, last + 0.5)));
+      let shot = 0;
+      P.arm = [[0.9 * crouch, 0.15], [0.9 * crouch, 0.15]];
+      for (let i = 0; i < M.n; i++) {
+        const ts = M.start + i * M.gap, s = i % 2 ? 0 : 1; // 오른발부터 번갈아
+        if (u >= ts) shot = i + 1;
+        // 같은 앞발은 두 알마다 던지므로, 앞 알을 던지고 돌아오자마자 다음 것을 젖히기 시작한다
+        const wu = 2 * M.gap - 0.2, rt = 0.14; // 젖히는 시간 · 돌아오는 시간
+        const wind = smooth(seg(u, ts - wu, ts - 0.06)), fling = smooth(seg(u, ts - 0.06, ts + 0.03)), ret = smooth(seg(u, ts + 0.05, ts + 0.05 + rt));
+        if (u < ts - wu || u > ts + 0.05 + rt) continue;
+        const a = lerp(lerp(0.9, 3.3, wind), 1.5, fling);
+        P.arm[s] = [lerp(a, 0.9, ret), 0.15 + 0.45 * wind * (1 - fling)]; // 머리 위 바깥쪽으로 크게 젖혔다가 앞으로 휙
+        P.rx += 0.2 * fling * (1 - ret) - 0.1 * wind * (1 - fling);
+        if (wind > 0.1 && fling < 0.9) P.hold = 1;
+      }
+      P.cheek = lerp(lerp(1.25, 1.7, puff) - (0.5 / M.n) * shot, 1.25, smooth(seg(u, last + 0.3, last + 0.6))); // 한 알마다 홀쭉 → 다 던지면 원래대로
+      // 몸은 던지는 박자에 맞춰 좌우로 부드럽게 흔들림 (앞발마다 따로 비틀면 빠른 연발에서 몸이 홱홱 돌아감)
+      const sway = smooth(seg(u, M.start - M.gap, M.start)) * (1 - smooth(seg(u, last, last + 0.3)));
+      P.ry += 0.2 * sway * Math.cos((PI * (u - M.start + 0.08)) / M.gap);
+      P.hz = -0.08 * sway * Math.cos((PI * (u - M.start + 0.08)) / M.gap);
+      P.sy *= 1 - 0.06 * crouch;
+      P.tx = 0.35 * crouch; P.tz = 0.1 * Math.sin(u * 14) * crouch; // 꼬리를 바짝 세우고 바르르
+      P.eyes = u < 0.4 ? 'happy' : 'angry'; P.mouth = u < 0.45 ? 'cat' : 'grit';
+      if (u > last + 0.5) { const w = wobble(u - last - 0.5, 4, 26); P.sy *= 1 + 0.04 * w; }
       return true;
     }
     if (state === 'dash') {

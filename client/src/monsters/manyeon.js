@@ -19,6 +19,7 @@ export const MANYEON_MOTIONS = {
   howl: { label: '잉크 퐁퐁 (먹물 벼루 부르기)', dur: 2.6, hit: 1.2 },
   tail: { label: '빙글 휘두르기', dur: 1.6, hit: 0.9 },
   phase: { label: '분노', dur: 1.8 },
+  splat: { label: '먹물 방울 던지기', dur: 2.2, hit: 1.2 }, // 만년필 털기: hit 때 먹물 방울이 날아감 (forestboss.js)
 };
 
 const TOP = 0.178; // 모자 꼭지 높이
@@ -439,6 +440,26 @@ export function createManyeon({ fxParent = null, onDone = null, outlineScale = 1
       if (run) penLine(0.014 + 0.005 * Math.sin(u * 17)); // 펜촉이 지나간 자리에 잉크 줄
       if (once('stop', 1.6)) { lastTip = null; const p = C.at(core, 0, 0, 0); splat(p.x, p.z, 0.016, { sats: 4 }); splash(core, 0.004, 4, 0.25, 0.3, 0.0026); } // 멈춘 자리에 잉크가 고임
       if (u >= 1.6 && u < 2.1) { const w = wobble(u - 1.6, 5, 26); P.rx -= 0.12 * w; }
+      return true;
+    }
+    if (state === 'splat') {
+      // 만년필 털기: 잉크가 나오라고 펜을 탁탁 두 번 털고(0.15~0.65, 펜촉에 잉크가 맺힘) → 몸을 뒤로 크게 젖혔다가(0.7~1.05)
+      // 앞으로 휙 털어(1.2초) 먹물 방울을 멀리 뿌림 → 펜촉이 앞으로 꺾인 채 부르르 → 섬
+      const shake = Math.sin(seg(u, 0.15, 0.4) * PI) + Math.sin(seg(u, 0.4, 0.65) * PI);
+      const pull = smooth(seg(u, 0.7, 1.05)) * (1 - smooth(seg(u, 1.08, 1.2)));
+      const flick = smooth(seg(u, 1.08, 1.2)) * (1 - smooth(seg(u, 1.55, 2.0)));
+      P.rx = 0.22 * shake - 0.45 * pull + 0.4 * flick; // 털 때 너무 숙이면 넘어지는 것처럼 보임
+      P.y = 0.006 * shake + 0.01 * pull;
+      P.z = -0.01 * pull + 0.03 * flick;
+      P.sy = 1 - 0.04 * shake + 0.06 * pull - 0.05 * flick;
+      P.arm = 0.35 * shake + 0.9 * pull + 0.4 * flick; // 팔을 번쩍 들었다가 털 때 앞으로
+      P.swing = 0.6 * pull - 1.2 * flick;
+      P.slosh = Math.min(1, shake + flick);
+      P.capTilt = -0.25 * pull;
+      P.eyes = u < 0.7 ? 'squint' : 'angry'; P.mouth = u < 1.1 ? 'grit' : 'o';
+      if (once('drip1', 0.27) || once('drip2', 0.52)) splash(nibG, 0.045, 2, 0.15, 0.1); // 탁탁 털 때 펜촉에서 한두 방울
+      if (once('flick', 1.2)) splash(nibG, 0.045, 14, 0.65, 0.55); // 먹물은 펜촉에서만 (뚜껑이 닫혀 있으니 머리에서는 안 나옴)
+      if (u > 1.2 && u < 1.7) P.rz = Math.sin(u * 40) * 0.03 * (1 - seg(u, 1.2, 1.7));
       return true;
     }
     if (state === 'howl') {
