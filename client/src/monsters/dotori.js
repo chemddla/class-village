@@ -46,12 +46,12 @@ export function createDotori({ fxParent = null, onDone = null, outlineScale = 1 
   const LEAN = 0.14;
   const bodyCurve = new THREE.CatmullRomCurve3([[0, 0.003], [0.03, 0.006], [0.04, 0.019], [0.04, 0.034], [0.036, 0.052], [0.03, 0.068], [0.025, 0.082], [0.016, 0.094], [0, 0.099]]
     .map(([r, y]) => new THREE.Vector3(r, y, 0)), false, 'centripetal'); // 서양배 모양: 아래가 넓어 허벅지가 허리에서 툭 튀어나오지 않고, 위쪽도 넉넉해 목에서 머리로 매끄럽게 이어짐
-  const bodyProf = bodyCurve.getSpacedPoints(48).map((v) => new THREE.Vector2(Math.max(0, v.x), v.y));
+  const bodyProf = bodyCurve.getSpacedPoints(96).map((v) => new THREE.Vector2(Math.max(0, v.x), v.y));
   bodyProf[0].x = 0; bodyProf[bodyProf.length - 1].x = 0;
-  const bodyGeo = new THREE.LatheGeometry(bodyProf, 48).scale(1, 1, 0.92).rotateX(LEAN);
+  const bodyGeo = new THREE.LatheGeometry(bodyProf, 112).scale(1, 1, 0.92).rotateX(LEAN);
   add(paint(bodyGeo, (x, y, z) => { // 배: 턱 밑에서 다리 사이까지 앞쪽 세로로 긴 타원
     const e = (x / 0.02) ** 2 + ((y - 0.05) / 0.045) ** 2;
-    return smooth(seg(1.15 - e, 0, 0.35)) * smooth(seg(z, 0.006, 0.02));
+    return smooth(seg(1.08 - e, 0, 0.14)) * smooth(seg(z, 0.006, 0.014)); // 경계를 좁게: 넓으면 크림색이 번져 얼룩처럼 보였다 (몸 겉면을 촘촘히 나눠 경계가 계단지지 않게)
   }), PAINTED, core, '몸');
   // 뒷다리 (그려 준 모양대로): 옆구리 중간 높이(엉덩이)에서 시작해 아래로 둥글게 불룩한 달걀꼴 허벅지
   // 발: 허벅지 밑 뒤꿈치에서 땅을 따라 앞으로 뻗는 납작한 관 하나 (뒤꿈치는 허벅지 속, 발끝은 둥글게 모임) · 발가락은 작게 끝에만
@@ -102,10 +102,10 @@ export function createDotori({ fxParent = null, onDone = null, outlineScale = 1 
   core.add(head);
   const HEAD = { parent: head, c: [0, 0.019, 0], r: [0.033, 0.03, 0.033] };
   // 머리: 턱 밑 앞쪽만 크림색 (가슴 크림색과 이어짐)
-  add(paint(sph(1, 44, 30).scale(...HEAD.r).translate(...HEAD.c), (x, y, z) => smooth(seg(0.009 - y, 0, 0.007)) * smooth(seg(z, 0.006, 0.02)) * (1 - smooth(seg(Math.abs(x), 0.012, 0.022)))), PAINTED, head, '머리');
+  add(paint(sph(1, 44, 30).scale(...HEAD.r).translate(...HEAD.c), (x, y, z) => smooth(seg(0.009 - y, 0, 0.0035)) * smooth(seg(z, 0.008, 0.015)) * (1 - smooth(seg(Math.abs(x), 0.015, 0.02))) /* 경계를 좁게: 넓으면 턱 밑 크림색이 번져 보였다 */), PAINTED, head, '머리');
   // 주둥이: 작게, 이마에서 앞으로 살짝 나온 코끝. 위쪽(콧등)은 털빛, 아래쪽 반(입가)은 크림색
   const MUZZLE = { parent: head, c: [0, 0.0085, 0.02], r: [0.0118, 0.0095, 0.0148] };
-  add(paint(sph(1, 30, 22).scale(...MUZZLE.r).translate(...MUZZLE.c), (x, y) => smooth(seg(0.0095 - y, 0, 0.004))), PAINTED, head, '주둥이');
+  add(paint(sph(1, 30, 22).scale(...MUZZLE.r).translate(...MUZZLE.c), (x, y) => smooth(seg(0.0095 - y, 0, 0.0022))), PAINTED, head, '주둥이');
   // 볼주머니: 볼 속에 숨어 있다가 오물오물할 때 바깥쪽·앞쪽으로 밀려 나오며 천천히 부풂 (갑자기 나타나지 않게)
   // 머리처럼 위는 털빛, 아래는 크림색으로 칠해 볼이 그대로 부푼 것처럼 보이게
   const CHEEK_IN = [0.009, 0.0052, 0.0135], CHEEK_OUT = [0.015, 0.0045, 0.0205];
@@ -282,8 +282,8 @@ export function createDotori({ fxParent = null, onDone = null, outlineScale = 1 
   const curve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, 0.014, 0.024), new THREE.Vector3(0, 0.002, 0.002), // 뿌리를 엉덩이 한가운데까지 묻어 끊긴 구멍이 밖으로 보이지 않게
     new THREE.Vector3(0, 0.004, -0.016), new THREE.Vector3(0, 0.022, -0.028), new THREE.Vector3(0, 0.05, -0.032),
-    new THREE.Vector3(0, 0.088, -0.034), new THREE.Vector3(0, 0.122, -0.047), new THREE.Vector3(0, 0.148, -0.072),
-    new THREE.Vector3(0, 0.16, -0.104), new THREE.Vector3(0, 0.152, -0.138), // 끝이 뒤로 넘어가는 곳을 크게 돌려야 안쪽이 접히지 않음
+    new THREE.Vector3(0, 0.086, -0.036), new THREE.Vector3(0, 0.118, -0.053), new THREE.Vector3(0, 0.142, -0.08),
+    new THREE.Vector3(0, 0.153, -0.11), new THREE.Vector3(0, 0.149, -0.14), // 끝이 뒤로 넘어가는 곳을 길고 완만하게 돌려야 안쪽이 접히지 않음 (급하면 뒤에서 주름처럼 패였다)
   ]);
   const TUB = 90, RAD = 36;
   const tailR = (s) => (0.016 + 0.0175 * smooth(Math.min(1, s / 0.7))) * (s > 0.82 ? Math.sqrt(Math.max(0, 1 - ((s - 0.82) / 0.18) ** 2)) * 0.75 + 0.25 : 1); // 뿌리부터 제법 굵게 → 위쪽이 가장 풍성 → 끝은 둥글게 모임
@@ -327,8 +327,8 @@ export function createDotori({ fxParent = null, onDone = null, outlineScale = 1 
   hooks.sweatAt = [0.03, 0.115, 0.02];
   hooks.bangX = 0.045;
   hooks.topY = TOP;
-  const furBit = sph(0.006, 8, 6);
-  hooks.hitFx = () => C.chips(furBit, [FUR, BELLY], core, 0.06, 5);
+  const furBit = new THREE.SphereGeometry(1, 10, 6).scale(0.0028, 0.0016, 0.0062); // 털 뭉치: 작고 길쭉·납작하게 (크고 동그란 공은 물방울·땡땡이처럼 보였다)
+  hooks.hitFx = () => C.chips(furBit, [FUR, BELLY], core, 0.06, 4);
   hooks.dieFx = () => C.chips(furBit, [FUR, FUR2, BELLY], core, 0.06, 5);
 
   const throwAcorn = () => { // 던진 도토리: 앞으로 휙 날아가 통통 튀다 사라짐
@@ -370,7 +370,7 @@ export function createDotori({ fxParent = null, onDone = null, outlineScale = 1 
       P.sxz *= 1 + 0.07 * land;
       P.tx = -0.35 * Math.sin((f - 0.2) * PI * 2);
       P.hx = -0.1 * air;
-      P.kick = 0.75 * Math.sin(seg(f, 0, 0.55) * PI) ** 1.5 - 0.25 * Math.sin(seg(f, 0.5, 1) * PI); // 박차며 뒤로 쭉 → 내려앉기 전 앞으로 모아 착지 (예전엔 다리가 몸에 붙은 채 통째로 뛰었다)
+      P.kick = 0.55 * Math.sin(seg(f, 0, 0.55) * PI) ** 1.5 - 0.25 * Math.sin(seg(f, 0.5, 1) * PI); // 박차며 뒤로 쭉 → 내려앉기 전 앞으로 모아 착지 (예전엔 다리가 몸에 붙은 채 통째로 뛰었다 · 너무 뻗으면 앞에서 볼 때 장대발처럼 보임)
       return true;
     }
     if (state === 'nibble') {
@@ -447,6 +447,13 @@ export function createDotori({ fxParent = null, onDone = null, outlineScale = 1 
     }
     // 공통 동작 (발견·화남·맞음·쓰러짐·등장): 꼬리는 바짝 서고, 쓰러지면 축 늘어진다
     if (state === 'notice' || state === 'angry') P.tx = -0.2;
+    if (state === 'angry') { // 화남: 다람쥐답게 꼬리를 홱홱 털고 뒷발로 땅을 탁탁 구름 (눈썹만 찌푸리면 밋밋했다)
+      const on = smooth(seg(u, 0.05, 0.2)) * (1 - smooth(seg(u, 0.85, 1.05)));
+      P.tx += 0.3 * Math.sin(u * PI * 2 * 4.5) * on;
+      const stamp = Math.max(0, Math.sin(u * PI * 2 * 3)) ** 2 * on;
+      P.kick = -0.22 * stamp;
+      P.y += 0.004 * stamp; // 발끝을 들 때 뒤꿈치가 땅에 묻히지 않게 몸을 살짝 들썩
+    }
     if (state === 'hit') P.tx = 0.3 * Math.exp(-4 * u);
     return false;
   };
