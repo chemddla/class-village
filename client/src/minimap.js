@@ -231,6 +231,7 @@ const EDGE = { village: '#78bee6', field: '#5f9655', forest: '#466e42', swamp: '
 const TITLE = { village: '마을 지도', field: '들판 지도', forest: '깊은 숲 지도', swamp: '안개 늪 지도', arena: '대결장 지도' };
 const EMOJI = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
 const ZOOM = 48; // 작은 지도: 나를 가운데 두고 이만큼(m)까지 (마을 전체는 큰 지도로)
+const MIST_CLEAR = 10, MIST_FAR = 34; // 안개 늪 지도: 내 둘레 이만큼(m)은 조금 보이고, 이만큼 멀어지면 거의 안개
 
 // 아이콘 하나: 흰 동그라미 위 그림, 또는 그 밑 이름 (이름은 아이콘을 다 그린 뒤에 따로: 이웃 아이콘에 가리지 않게)
 function drawMark(ctx, x, y, m, px, label) {
@@ -259,6 +260,20 @@ function drawName(ctx, x, y, m, px) {
   ctx.fillText(m.name, x, ty);
 }
 
+// 배경 그림을 흐리게 (안개 늪): 작게 줄였다가 다시 키워 번지게 한다. 만들 때 한 번만 (매 장면 blur 필터를 걸지 않게)
+function softened(bg) {
+  const small = document.createElement('canvas');
+  small.width = small.height = Math.round(bg.width / 2.5);
+  const sg = small.getContext('2d');
+  sg.imageSmoothingQuality = 'high';
+  sg.drawImage(bg, 0, 0, small.width, small.height);
+  const g = bg.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.clearRect(0, 0, bg.width, bg.height);
+  g.drawImage(small, 0, 0, bg.width, bg.height);
+  return bg;
+}
+
 export function createMinimap(canvas) {
   const villageBg = () => {
     const bg = drawBackground();
@@ -275,7 +290,7 @@ export function createMinimap(canvas) {
     village: { key: 'village', make: villageBg, x: 0, z: 0, range: RANGE },
     field: { key: 'field', make: drawFieldBackground, x: FIELD.x, z: FIELD.z, range: FIELD_RANGE },
     forest: { key: 'forest', make: drawForestBackground, x: FOREST_MID.x, z: FOREST_MID.z, range: FOREST_RANGE },
-    swamp: { key: 'swamp', make: drawSwampBackground, x: SWAMP_MID.x, z: SWAMP_MID.z, range: SWAMP_RANGE },
+    swamp: { key: 'swamp', make: () => softened(drawSwampBackground()), x: SWAMP_MID.x, z: SWAMP_MID.z, range: SWAMP_RANGE },
     arena: { key: 'arena', make: () => drawArenaBackground('field'), x: 0, z: ARENA.z, range: ARENA_RANGE }, // x 는 내가 선 대결장 자리
     arenaCave: { key: 'arena', make: () => drawArenaBackground('cave'), x: 0, z: ARENA.z, range: ARENA_RANGE },
   };
@@ -296,8 +311,17 @@ export function createMinimap(canvas) {
     g.translate(half, half);
     g.rotate(yaw); // 화면 위쪽 = 카메라가 보는 쪽 (큰 지도는 북쪽이 위: yaw 0)
     g.translate((map.x - cx) * s, (map.z - cz) * s);
+    const misty = map.key === 'swamp'; // 안개 늪: 땅 그림이 번져 보이고(배경을 만들 때 한 번 번지게, softened), 내 둘레 말고는 물안개에 덮인다
     g.drawImage(bgOf(map), -map.range * s, -map.range * s, map.range * 2 * s, map.range * 2 * s);
     const P = (x, z) => [(x - map.x) * s, (z - map.z) * s];
+    if (misty && me) {
+      const [mx, mz] = P(me.x, me.z);
+      const fog = g.createRadialGradient(mx, mz, MIST_CLEAR * s, mx, mz, MIST_FAR * s);
+      fog.addColorStop(0, 'rgba(206, 218, 200, 0.12)');
+      fog.addColorStop(1, 'rgba(196, 208, 190, 0.85)');
+      g.fillStyle = fog;
+      g.fillRect(mx - map.range * 3 * s, mz - map.range * 3 * s, map.range * 6 * s, map.range * 6 * s);
+    }
     const marks = map.key === 'village' && home
       ? [...MARKS.village, { x: home[0], z: home[1], icon: '🏠', name: '우리 집' }] : MARKS[map.key];
     for (const label of o.labels ? [false, true] : [false]) {
@@ -315,6 +339,7 @@ export function createMinimap(canvas) {
     g.lineWidth = 1.5 * k;
     g.strokeStyle = '#fff';
     for (const c of others) {
+      if (misty && me && Math.hypot(c.x - me.x, c.z - me.z) > MIST_FAR) continue; // 안개 너머 친구는 안 보인다
       g.fillStyle = hex(COLORS[c.colorIndex % COLORS.length]);
       g.beginPath();
       g.arc(...P(c.x, c.z), 3.5 * k, 0, Math.PI * 2);

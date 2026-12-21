@@ -1364,6 +1364,7 @@ body:has(#burger-game:not(.hidden)) #toast { z-index: 60; } /* 주방 화면 위
 /* 안개 늪 물안개 (main.js swampMist): 가운데는 맑고 가장자리로 갈수록 뿌옇게 · 안개 덩어리가 천천히 흘러간다. opacity 는 늪에 들어간 정도 */
 #swamp-mist { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
 #swamp-mist.off { display: none; }
+#swamp-mist.lite i:last-child { display: none; }
 #swamp-mist i { position: absolute; display: block; }
 #swamp-mist i:first-child { inset: 0; background: radial-gradient(ellipse 62% 58% at 50% 52%, rgba(214, 224, 208, 0) 38%, rgba(214, 224, 208, 0.42) 72%, rgba(200, 212, 196, 0.78) 100%); }
 #swamp-mist i:last-child { /* 흘러가는 안개 덩어리: 가운데는 가린다 (가림은 제자리, 안의 b 만 흐른다) */

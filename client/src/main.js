@@ -2714,6 +2714,27 @@ function honeySlow(sec, msg = '끈적끈적 꿀을 밟았어요! 잠깐 느려�
   local.slowUntil = me.slowUntil = now + sec * 1000;
   sendStatus('slow', local.slowUntil);
 }
+// 내 상태 이상 칸 (HP 바 밑, index.html #status-fx): 지금 걸린 것만 그림 + 이름 + 남은 초.
+// 느려짐은 꿀 웅덩이·몬스터 스킬(시간) 과 안개 늪 진흙물(서 있는 동안) 을 한 칸에 모은다
+const statusFx = $id('status-fx');
+let statusFxKey = '';
+let mudToastAt = 0; // 진흙물 알림은 늪에 한 번 들어올 때마다 한 번만 (늪을 나가면 0)
+function statusFxTick(now) {
+  const mud = !!me && onSwamp && swampMudAt(me.x, me.z);
+  if (!onSwamp) mudToastAt = 0;
+  else if (mud && !mudToastAt) { mudToastAt = now; toast('진흙물에 빠졌어요! 걷기·공격이 느려져요'); }
+  if (!statusFxKey && !mud && !(local.stunUntil > now) && !(local.slowUntil > now)) return; // 아무것도 안 걸림: 글을 만들지 않는다
+  const list = [];
+  const left = (t) => `${Math.ceil((t - now) / 1000)}초`;
+  if (local.stunUntil > now) list.push(['stun', ei(STATUS.stun.icon), STATUS.stun.name, left(local.stunUntil)]);
+  const slow = [mud && '진흙물', local.slowUntil > now && left(local.slowUntil)].filter(Boolean);
+  if (slow.length) list.push(['slow', ICO.snail, STATUS.slow.name, slow.join(' · ')]);
+  const key = list.map((x) => x.join('|')).join('/');
+  if (key === statusFxKey) return;
+  statusFxKey = key;
+  statusFx.classList.toggle('hidden', !list.length);
+  statusFx.innerHTML = list.map(([k, ic, nm, sub]) => `<span class="fx ${k}" title="${nm}">${ic}<b>${nm}</b><small>${sub}</small></span>`).join('');
+}
 // 내 상태 이상을 친구 화면에 알린다 (PLAYER_STATUS → 친구 화면의 char[이름 + 'Until']). 꿀 웅덩이처럼 매 장면 다시 걸려도
 // 끝나는 때가 보낸 것보다 0.5초 넘게 늘었을 때만 보낸다
 const statusSent = {};
@@ -2958,6 +2979,13 @@ function showForest(on) {
   showMap(onField);
 }
 // 안개 늪에 들어가고 나옴: 늪만 보이고 들판은 숨긴다
+// 안개 늪 물안개: 안개 짙기 배율(1 + 이만큼) · 화면 가장자리를 덮는 물안개 (천천히 흘러감, style.css #swamp-mist)
+const SWAMP_FOG = 0.65; // 기본 시점에서 내 캐릭터는 17%쯤, 20m 앞은 절반, 40m 앞은 거의 묻힌다
+const swampMist = document.createElement('div');
+swampMist.id = 'swamp-mist';
+swampMist.innerHTML = '<i></i><i><b></b></i>';
+swampMist.style.opacity = '0';
+canvas.after(swampMist);
 function showSwamp(on) {
   onSwamp = on;
   if (on) setTimeout(renderTut); // 메인 퀘스트 '안개 늪 들어가기'
@@ -8852,6 +8880,7 @@ function frame() {
   const mudK = (c) => (onSwamp && c && swampMudAt(c.x, c.z) ? SWAMP_MUD_SLOW : 1);
   const myDt = dt * mudK(me);
   if (me) updateMe(myDt);
+  statusFxTick(now);
   updateOthers(now);
   if (room?.state.players) { // 굴리는 눈덩이 (client/src/snow.js)
     const rolling = [];
@@ -8945,7 +8974,14 @@ function frame() {
   local.crouchK = (local.crouchK ?? 0) + ((local.crouch ? 1 : 0) - (local.crouchK ?? 0)) * Math.min(1, realDt * 12); // 앉고 일어설 때 눈높이가 부드럽게
   fpsBow.update(realDt, { on: fps, moving: fps && input.read().mag > 0, ready: local.arrows > 0 && !local.reloadAt, draw: fpsDraw() });
   // 멀리 볼수록 안개를 옅게 (멀리 빼도 내 주변이 뿌옇게 되지 않게)
-  scene.fog.density = FOG_DENSITY / Math.max(1, cam.zoom * camScale) * (onArena || onRaid ? 0.35 : 1) * weather.fogMul;
+  // 안개 늪: 들어가면 2초쯤에 걸쳐 물안개가 짙어진다 (가까운 곳만 보이고 멀리는 회녹색에 묻힘 · 화면 가장자리도 뿌옇게)
+  weather.mist += ((onSwamp && !inRoom ? 1 : 0) - weather.mist) * Math.min(1, realDt * 1.2);
+  if (weather.mist < 0.002) weather.mist = 0;
+  const mistO = (weather.mist * (1 - weather.night * 0.6)).toFixed(2); // 밤에는 흰 안개가 화면에 뜨지 않게 옅게
+  if (swampMist.style.opacity !== mistO) swampMist.style.opacity = mistO; // 바뀔 때만 (늪에 머무는 동안은 손대지 않는다)
+  swampMist.classList.toggle('off', !weather.mist);
+  swampMist.classList.toggle('lite', LOW); // 가벼운 모드: 흘러가는 안개 덩어리는 빼고 가장자리 뿌연 것만
+  scene.fog.density = FOG_DENSITY / Math.max(1, cam.zoom * camScale) * (onArena || onRaid ? 0.35 : 1) * weather.fogMul * (1 + weather.mist * SWAMP_FOG);
   if (inRoom) scene.fog.density = Math.max(scene.fog.density, 0.0135); // 건물 안: 카메라를 멀리 빼도 먼 바닥 끝(그리는 거리 150m)은 안개에 다 묻히게 (배경과 경계가 안 보이게) // 대결장·레이드: 맵이 넓어 멀리까지 보이게 · 비·눈 오는 날은 짙게
   setCurveCenter(camTarget.x, camTarget.z, cam.yaw);
   // 둥근 지평선의 중심을 정한 뒤에 캐릭터를 내린다 (한 프레임 늦으면 걸을 때 발이 땅과 어긋남)
