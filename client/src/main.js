@@ -2742,7 +2742,7 @@ function bossStatusMe(kind, sec, msg, mon) {
     local[`${kind}Tick`] = now + (S.tick ?? 1) * 1000;
   }
   local[key] = me[key] = Math.max(local[key] ?? 0, now + sec * 1000);
-  if (DOT_STATUS.includes(kind)) local[`${kind}Dmg`] = Math.max(1, (mon?.atk ?? 10) * (S.dmg ?? 0.1) * defCut(ab.def) * ab.hurt);
+  if (DOT_STATUS.includes(kind)) local[`${kind}Dmg`] = Math.max(1, (mon?.atk ?? 10) * (S.bossDmg ?? S.dmg ?? 0.1) * defCut(ab.def) * ab.hurt);
   sendStatus(kind, local[key]);
 }
 const inkBlind = document.createElement('div');

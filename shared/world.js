@@ -917,14 +917,13 @@ export const STATUS = {
   //   학생에게 걸리면 (반딧불이·찌릿 장어 스킬): 걸음이 move 배로 느려지고, 그동안 전기 속성 스킬을 dmg 만큼 더 아프게 맞는다
   shock: { name: '감전', icon: '⚡', color: '#ffd21a', time: 2.5, chance: 0.06, min: 0.5, max: 5, dmg: 0.25, move: 0.8 },
   // poison 중독 (학생, 버섯 지우개 포자): time 초 동안 tick 초마다 건 몬스터 공격력 × (dmg × 몇 번째) — 오래 둘수록 세진다 (0.04 → 0.08 → … 합 0.6배)
-  poison: { name: '중독', icon: '☠️', color: '#7bd23f', time: 5, tick: 1, dmg: 0.04 },
+  //   보스(왕두꺼비 독 안개)가 걸면: tick 초마다 건 보스 공격력 × bossDmg 만큼 닳는다 (체력이 1 아래로는 안 닳음)
+  poison: { name: '중독', icon: '☠️', color: '#7bd23f', time: 5, tick: 1, dmg: 0.04, bossDmg: 0.1 },
   // stun 기절 (몬스터: 기사 패링 · 학생: 찌릿 장어 스킬): time 초 동안 행동불능 — 걷지도, 공격·스킬도 못 함 (하던 공격·스킬은 끊김). 빙결과 달리 동작은 흐르고 머리 위에 별이 돈다
   stun: { name: '기절', icon: '💫', color: '#ffe066', time: 1 },
   // slow 느려짐 (학생, 몬스터 스킬·꿀 웅덩이): 걷기가 느려진다 (배수는 client main.js HONEY_SLOW). 발밑에 꿀빛 방울
   slow: { name: '느려짐', icon: '🍯', color: '#f2b53a' },
-  // 보스가 학생에게 거는 상태 이상 (client/src/monsters/forestboss.js onStatus → main.js statusMe). 출혈(bleed)도 학생에게 걸린다 (보스 공격력 × dmg)
-  // poison 중독 (왕두꺼비 독 안개): tick 초마다 건 보스 공격력 × dmg 만큼 닳는다 (체력이 1 아래로는 안 닳음 · 출혈도 같음)
-  poison: { name: '중독', icon: '🧪', color: '#8cc63f', tick: 1, dmg: 0.1 },
+  // 보스가 학생에게 거는 상태 이상 (client/src/monsters/forestboss.js onStatus → main.js bossStatusMe). 중독·출혈도 보스가 건다 (위 poison · bleed)
   // dizzy 어질어질 (대왕 다람쥐 도토리): 걷는 방향이 좌우로 비틀거린다
   dizzy: { name: '어질어질', icon: '🌀', color: '#b79cf0' },
   // blind 시야 가림 (만년필 먹물 방울 · 물감통 뿌리기): 화면 가장자리에 먹물이 번져 잘 안 보인다
