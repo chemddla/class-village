@@ -75,12 +75,22 @@ export function createDotori({ fxParent = null, onDone = null, outlineScale = 1 
   };
   const _Y = new THREE.Vector3(0, 1, 0);
   const toeGeo = new THREE.CapsuleGeometry(0.0023, 0.003, 6, 12).scale(1, 1, 0.7); // 길이 방향 y → 눕히면 앞으로, 위아래로 조금 납작
+  // 뒷다리: 허벅지·발·발가락을 엉덩이 축에 묶음 (폴짝 뛸 때 뒤로 박찼다가 앞으로 모음). 모양은 그대로, 축만 엉덩이로
+  const HIP = [0.026, 0.03, 0];
+  const legs = [];
   for (const s of [-1, 1]) {
-    add(sph(1, 28, 20).scale(0.0195, 0.026, 0.024).rotateX(0.3).translate(s * 0.026, 0.029, 0.006), FUR, core, '허벅지');
-    add(footGeo(s), PAW, core, '발');
+    const leg = new THREE.Group();
+    leg.position.set(s * HIP[0], HIP[1], HIP[2]);
+    core.add(leg);
+    const legIn = new THREE.Group(); // 원래 자리 그대로 두려고 축만큼 되돌림
+    legIn.position.set(-s * HIP[0], -HIP[1], -HIP[2]);
+    leg.add(legIn);
+    legs.push(leg);
+    add(sph(1, 28, 20).scale(0.0195, 0.026, 0.024).rotateX(0.3).translate(s * 0.026, 0.029, 0.006), FUR, legIn, '허벅지');
+    add(footGeo(s), PAW, legIn, '발');
     // 발가락: 동그란 알 대신 발끝에서 앞으로 짧게 뻗은 통통한 발가락 셋 (뿌리는 발 속에 묻히고 조금씩 부채꼴로 벌어짐)
     for (const k of [-1, 0, 1]) {
-      const t = add(toeGeo, PAW, core, '발가락', 0.0007);
+      const t = add(toeGeo, PAW, legIn, '발가락', 0.0007);
       t.position.set(s * 0.025 + k * 0.0042, 0.0017, 0.0372 - Math.abs(k) * 0.0022); // 아랫면이 땅(y=0)에 닿게
       t.rotation.set(PI / 2 + 0.12, 0, 0); // 발끝이 살짝 아래로 숙여 땅을 짚음 t.rotateOnWorldAxis(_Y, k * 0.28);
     }
@@ -108,6 +118,7 @@ export function createDotori({ fxParent = null, onDone = null, outlineScale = 1 
   nose.position.copy(C.onShape(MUZZLE, 0, 0.0128, 0.0012).p);
   nose.rotation.x = -0.4; // 코끝을 살짝 위로 (주둥이 겉면을 따라)
   C.makeFace(HEAD, { eye: 0.031, gap: 0.0148, y: 0.026, mouthY: 0.0066, mouthW: 0.0095, mouth: 'snout', blush: [0.022, 0.015, 0.011], mouthShape: MUZZLE });
+  core.traverse((o) => { if (o.name === '눈') { o.material.roughness = 1; o.material.metalness = 0; } }); // 눈 그림이 빛을 받아 번들거리면 한쪽 눈이 회색으로 흐려 보였다
   // 수염 (참고 그림처럼): 코 바로 뒤 주둥이 옆에서 다섯 가닥이 길고 가늘게 앞·바깥으로 부채꼴로 퍼짐. 머리 폭만큼 길다
   // 꺾임 없이 한 번에 완만하게 휘는 활 모양 (솟았다 처지면 거미 다리처럼 보임) · 밝은 회백색, 끝으로 갈수록 사라지듯 가늘어짐 (윤곽선 없이)
   const WHISK = mat('#ece6dc', 0.6);
@@ -279,6 +290,9 @@ export function createDotori({ fxParent = null, onDone = null, outlineScale = 1 
   const tailGeo = new THREE.TubeGeometry(curve, TUB, 1, RAD, false);
   {
     const pos = tailGeo.attributes.position, c = new THREE.Vector3(), v = new THREE.Vector3();
+    // 꼬리 빛깔: 한 가지 밝은 색이면 납작한 판처럼 보여서, 뿌리는 몸빛처럼 진하고 털 다발 끝은 밝게, 다발 사이 골은 진하게
+    const col = new Float32Array(pos.count * 3), cc = new THREE.Color();
+    const ROOT = new THREE.Color('#c27a3e'), MID = new THREE.Color('#dc9c62'), TIP = new THREE.Color('#f0c48e'), GROOVE = new THREE.Color('#b36d36');
     for (let j = 0; j <= TUB; j++) {
       const sj = j / TUB;
       curve.getPointAt(sj, c);
@@ -286,18 +300,28 @@ export function createDotori({ fxParent = null, onDone = null, outlineScale = 1 
         const k = j * (RAD + 1) + i, ang = (i / RAD) * PI * 2;
         v.fromBufferAttribute(pos, k).sub(c);
         // 털 뭉치: 꼬리 길이를 따라 흐르는 굵은 털 다발 일곱 가닥 (나선으로 돌면 꽈배기처럼 보여서 거의 곧게) + 끝으로 갈수록 복슬
-        const lock = Math.pow(0.5 + 0.5 * Math.cos(ang * 7 + 0.6 * Math.sin(sj * 5)), 1.6);
-        const fluff = 1 + (0.035 + 0.04 * sj) * (lock - 0.4) * Math.min(1, sj * 4);
+        // 털 뭉치: 둘레 다섯 다발이 꼬리 길이를 따라 몽글몽글 솟았다 들어가고, 이웃 다발끼리 엇갈려서 가장자리가 물결치는 복슬 꼬리
+        // (길게 곧은 다발만 두면 줄무늬 호스처럼 보였다)
+        const band = ang * 5 / (PI * 2), bi = Math.floor(band), bf = band - bi;
+        const across = Math.sin(bf * PI) ** 0.8; // 다발 한가운데가 솟음
+        const along = Math.pow(0.5 + 0.5 * Math.cos(sj * PI * 2 * 6.5 + bi * 2.1), 1.5); // 길이 방향으로 뭉치 (다발마다 어긋남)
+        const lock = across * (0.45 + 0.55 * along);
+        const fluff = 1 + (0.1 + 0.08 * sj) * (lock - 0.45) * Math.min(1, sj * 4);
+        cc.copy(ROOT).lerp(MID, smooth(Math.min(1, sj / 0.45))).lerp(TIP, 0.4 * lock * Math.min(1, sj * 3)).lerp(GROOVE, 0.3 * (1 - lock) ** 2 * Math.min(1, sj * 3));
+        col[k * 3] = cc.r; col[k * 3 + 1] = cc.g; col[k * 3 + 2] = cc.b;
         v.multiplyScalar(tailR(sj) * fluff);
         v.x *= 0.84; // 옆에서 볼 때 조금 넓적하게
         pos.setXYZ(k, c.x + v.x, c.y + v.y, c.z + v.z);
       }
     }
     tailGeo.computeVertexNormals();
+    tailGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   }
-  add(tailGeo, FUR2, tail, '꼬리');
+  const TAILM = mat('#ffffff', 0.95);
+  TAILM.vertexColors = true;
+  add(tailGeo, TAILM, tail, '꼬리');
   const tipR = tailR(1) * 1.02;
-  add(sph(1, 14, 10).scale(tipR * 0.78, tipR, tipR), FUR2, tail, '꼬리').position.copy(curve.getPointAt(1)); // 꼬리 끝 막음
+  add(sph(1, 14, 10).scale(tipR * 0.78, tipR, tipR), mat('#e2a870', 0.95), tail, '꼬리', 0).position.copy(curve.getPointAt(1)); // 꼬리 끝 막음 (테두리 선 없이 · 꼬리 끝 빛깔로: 선이 있으면 뒤에서 꼬리 끝에 동그란 고리가 보였다)
 
   hooks.lie = 0.04;
   hooks.sweatAt = [0.03, 0.115, 0.02];
@@ -320,7 +344,7 @@ export function createDotori({ fxParent = null, onDone = null, outlineScale = 1 
     P.hx = 0; P.hy = 0; P.hz = 0; // 머리
     P.tx = Math.sin(t * 1.7) * 0.06; P.tz = Math.sin(t * 1.3) * 0.1; // 꼬리 살랑
     P.nut = [...NUT_HOLD]; P.ns = 1; // 도토리 자리·크기
-    P.cheek = 1; P.ear = 0;
+    P.cheek = 1; P.ear = 0; P.kick = 0; // kick: 뒷다리 (+ 뒤로 박참, - 앞으로 모음)
     if (state === 'idle') {
       // 도토리를 꼭 쥐고 두리번, 가끔 꼬리를 홱 털기
       const c = t % 6.5;
@@ -346,6 +370,7 @@ export function createDotori({ fxParent = null, onDone = null, outlineScale = 1 
       P.sxz *= 1 + 0.07 * land;
       P.tx = -0.35 * Math.sin((f - 0.2) * PI * 2);
       P.hx = -0.1 * air;
+      P.kick = 0.75 * Math.sin(seg(f, 0, 0.55) * PI) ** 1.5 - 0.25 * Math.sin(seg(f, 0.5, 1) * PI); // 박차며 뒤로 쭉 → 내려앉기 전 앞으로 모아 착지 (예전엔 다리가 몸에 붙은 채 통째로 뛰었다)
       return true;
     }
     if (state === 'nibble') {
@@ -370,19 +395,19 @@ export function createDotori({ fxParent = null, onDone = null, outlineScale = 1 
       return true;
     }
     if (state === 'attack') {
-      // 도토리를 머리 위로 번쩍 → 몸을 젖혔다가 휙 던짐(0.47초에 닿음) → 볼주머니에서 새 도토리가 쏙
+      // 도토리를 머리 위로 번쩍 (정수리 위·조금 앞: 뒤로 들면 머리 바로 뒤에 솟은 꼬리 속에 도토리와 팔이 묻혀 사라졌다) → 몸을 젖혔다가 휙 던짐(0.47초에 닿음) → 볼주머니에서 새 도토리가 쏙
       const wind = smooth(seg(u, 0, 0.3));
       const fling = seg(u, 0.3, 0.45);
-      P.rx = -0.3 * wind;
-      P.nut = [0.006, lerp(NUT_HOLD[1], 0.135, wind), lerp(NUT_HOLD[2], -0.005, wind)];
+      P.rx = -0.18 * wind; // 살짝만 젖힘 (많이 젖히면 든 손이 꼬리 속으로 들어감)
+      P.nut = [0.006, lerp(NUT_HOLD[1], 0.16, wind), lerp(NUT_HOLD[2], 0.022, wind)];
       P.eyes = 'squint';
       P.mouth = 'grit';
-      P.tx = 0.3 * wind;
+      P.tx = -0.15 * wind; // 꼬리는 뒤로 젖혀 비켜 줌 (앞으로 숙이면 든 도토리를 덮었다)
       if (u >= 0.3) {
         const f = 1 - (1 - fling) ** 2;
-        P.rx = lerp(-0.3, 0.35, f);
-        P.nut = [0.006, lerp(0.135, 0.09, f), lerp(-0.005, 0.07, f)];
-        P.tx = lerp(0.3, -0.4, f);
+        P.rx = lerp(-0.18, 0.35, f);
+        P.nut = [0.006, lerp(0.16, 0.09, f), lerp(0.022, 0.07, f)];
+        P.tx = lerp(-0.15, -0.4, f);
       }
       if (once('throw', 0.42)) throwAcorn();
       if (u >= 0.45) { // 다 던진 자세에서 이어서 천천히 되돌아옴 (손도 던진 자리에서 쥐는 자리로)
@@ -405,9 +430,9 @@ export function createDotori({ fxParent = null, onDone = null, outlineScale = 1 
       const TH = [0.42, 0.68, 0.94]; // 손을 떠나는 순간
       const up = (i) => TH[i] - 0.15; // 머리 위로 다 든 순간
       const K = (rest, high, low) => [[0, rest], [up(0), high], [TH[0], low], [up(1), high], [TH[1], low], [up(2), high], [TH[2], low], [1.4, rest]];
-      P.rx = keys(u, K(0, -0.3, 0.35));
-      P.tx = keys(u, K(0, 0.3, -0.4));
-      P.nut = [0.006 * (u > 0.1 && u < 1.3 ? 1 : 0), keys(u, K(NUT_HOLD[1], 0.135, 0.09)), keys(u, K(NUT_HOLD[2], -0.005, 0.07))];
+      P.rx = keys(u, K(0, -0.18, 0.35));
+      P.tx = keys(u, K(0, -0.15, -0.4));
+      P.nut = [0.006 * (u > 0.1 && u < 1.3 ? 1 : 0), keys(u, K(NUT_HOLD[1], 0.16, 0.09)), keys(u, K(NUT_HOLD[2], 0.022, 0.07))];
       P.ry = keys(u, [[0, 0], [up(0), -0.35], [TH[0], -0.38], [up(1), 0], [TH[1], 0], [up(2), 0.35], [TH[2], 0.38], [1.4, 0]]);
       P.cheek = 1 + 0.35 * smooth(seg(u, 0, 0.22)) * (1 - smooth(seg(u, 0.9, 1.15))) + 0.06 * Math.sin(PI * seg(u, TH[0], TH[1])) + 0.06 * Math.sin(PI * seg(u, TH[1], TH[2]));
       TH.forEach((th, i) => { if (once(`t${i}`, th - 0.02)) throwAcorn(); });
@@ -428,6 +453,8 @@ export function createDotori({ fxParent = null, onDone = null, outlineScale = 1 
 
   hooks.apply = (P) => {
     head.rotation.set(P.hx, P.hy, P.hz);
+    legs.forEach((l) => (l.rotation.x = P.kick ?? 0));
+    P.red = 0; // 화남 때 공통 동작이 넣는 붉은 기운을 끔: 주황 털이 빨갛게 바뀌어 보였다 (화난 눈·김으로 충분)
     tail.rotation.set(P.tx + 0.5 * P.limp, 0, P.tz * (1 - P.limp));
     tail.scale.setScalar(1 + 0.12 * P.perk);
     nut.position.set(...P.nut);
