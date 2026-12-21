@@ -874,14 +874,32 @@ function showXp(total, prev) {
   if (prev === undefined || total === prev || !me) return;
   if (total < prev) { FX.damage(`-${prev - total} XP`, me.x, me.groundY + 2.2, me.z, '#9aa3ad'); return; } // 쓰러져서 잃음
   FX.damage(`+${total - prev} XP`, me.x, me.groundY + 2.2, me.z, '#ffd45e');
-  if (lv > levelOf(prev).lv) {
-    toast(lv === JOB_LEVEL && !myJob ? `Lv ${lv}! 전직 퀘스트가 열렸어요! J 퀘스트 창에서 직업을 골라요`
-      : lv === SKILLS.strike.lv && !mySkills.includes('strike') ? `Lv ${lv}! ${SKILLS.strike.name} 스킬 퀘스트가 열렸어요! K를 눌러 봐요`
-        : jobActive(myJob) && lv === SKILLS[jobActive(myJob)].lv && !mySkills.includes(jobActive(myJob)) ? (() => { const s = SKILLS[jobActive(myJob)]; return `Lv ${lv}! ${s.name} 스킬 퀘스트가 열렸어요! J를 눌러 봐요`; })()
-        : passiveIds(myJob).some((k) => SKILLS[k].lv === lv && !mySkills.includes(k)) ? (() => { const s = SKILLS[passiveIds(myJob).find((k) => SKILLS[k].lv === lv)]; return `Lv ${lv}! ${s.name} 패시브 스킬 퀘스트가 열렸어요! J를 눌러 봐요`; })()
-          : lv === JOB2_LEVEL && job2Open(myJob, lv, myJ2) ? `Lv ${lv}! 2차 전직 퀘스트가 열렸어요! J 퀘스트 창에서 길을 골라요` : `레벨 업! 이제 Lv ${lv}`);
+  const was = levelOf(prev).lv;
+  if (lv > was) {
+    const opened = openedQuests(was, lv);
+    toast(`레벨 업! 이제 Lv ${lv}`);
+    if (opened.length) showQuestPopup(lv, opened);
     FX.burst('star', 14, me.x, me.groundY + 1.6, me.z, { floor: me.groundY, spread: Math.PI, power: 1 });
   }
+}
+// 레벨이 was → lv 로 오르며 새로 열린 직업·스킬 퀘스트 이름들 (한 번에 여러 레벨을 올라도 지나친 것을 모두)
+function openedQuests(was, lv) {
+  const crossed = (at) => was < at && at <= lv;
+  const out = [];
+  if (!myJob && crossed(JOB_LEVEL)) out.push('전직 퀘스트');
+  if (!mySkills.includes('strike') && crossed(SKILLS.strike.lv)) out.push(`${SKILLS.strike.name} 스킬 퀘스트`);
+  const aid = jobActive(myJob);
+  if (aid && !mySkills.includes(aid) && crossed(SKILLS[aid].lv)) out.push(`${SKILLS[aid].name} 스킬 퀘스트`);
+  const pid = myJob && myPassive(); // 패시브는 차례대로 하나씩 열린다
+  if (pid && crossed(SKILLS[pid].lv)) out.push(`${SKILLS[pid].name} 패시브 스킬 퀘스트`);
+  if (crossed(JOB2_LEVEL) && job2Open(myJob, lv, myJ2)) out.push('2차 전직 퀘스트');
+  return out;
+}
+// 새 퀘스트 알림 창: 알림 글은 놓치기 쉬워서 창으로 띄우고, '퀘스트 보기'를 누르면 J 퀘스트 창을 연다
+async function showQuestPopup(lv, names) {
+  const ok = await askBox(`Lv ${lv} 달성! 새 퀘스트가 열렸어요!\n\n${names.map((n) => `★ ${n}`).join('\n')}\n\nJ 키를 누르면 언제든 퀘스트 창을 볼 수 있어요.`,
+    { title: '새 퀘스트!', yes: '퀘스트 보기', no: '나중에' });
+  if (ok && questPanel.classList.contains('hidden')) toggleQuestPanel();
 }
 function updateStats(dt) {
   if ((mpSendT -= dt) <= 0) { // 마나의 샘 퀘스트: 쓴 마나를 1초마다 모아 알린다 (서버가 들판·던전에 있을 때만 센다)
