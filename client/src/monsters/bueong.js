@@ -54,10 +54,12 @@ export function createBueong({ fxParent = null, onDone = null, outlineScale = 1 
     o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
     o.position.set(x, y, z).addScaledVector(n, 0.0004);
   }
-  for (const [x, rz] of [[-0.0065, 0.25], [0, 0], [0.0065, -0.25]]) { // 꽁지깃: 몸 뒤 아래로 짧고 넓게 (길면 나뭇가지처럼 삐죽해 보였다)
-    const o = add(new THREE.SphereGeometry(1, 12, 8).scale(0.0065, 0.0018, 0.0085).translate(0, 0, -0.007), DARK, core, '꽁지깃', 0.0009);
-    o.position.set(x, 0.015, -0.031);
-    o.rotation.set(0.95, rz, 0);
+  // 꽁지깃: 몸 뒤 아래로 짧고 넓은 꽁지 한 장 (부엉이 꽁지는 짧아 접은 날개 밑으로 살짝만 보임)
+  // 예전엔 납작한 덩어리를 뒤로 눕혀 뒤에서 짙은 콧수염 덩어리 같았고, 깃 셋으로 나누면 작은 손가락 같았다
+  {
+    const o = add(new THREE.SphereGeometry(1, 16, 10).scale(0.0085, 0.0075, 0.0018).translate(0, -0.006, 0), DARK, core, '꽁지깃', 0.0012); // 크기는 모양에 넣어야 테두리 선이 보임
+    o.position.set(0, 0.022, -0.029);
+    o.rotation.x = 0.5; // 끝이 뒤·아래로
   }
   // 머리 (고개 돌리기): 동그란 머리 · 얼굴판 둘 · 부리 · 귀깃
   const head = new THREE.Group();
