@@ -6190,6 +6190,7 @@ const SETS = {
   mulgam: { list: forestRow(createMulgam, MULGAM_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'back', 'swing', 'spray', 'splat', 'stroke', 'strokeRage', 'spill', 'phase', 'hit', 'die']), title: '물감통 대장 점검 시안', link: '?set=mulgam', cols: 4, spacing: 1.6, rowGap: 1.9, dist: 6.5, onlyFront: true, onlySpacing: 2.0, real: 2.6 }, // 게임 속 실제 크기(forestboss.js size 2.6)로, 주민과 비교 // 깊은 숲 필드 보스
   udu: { list: forestRow(createUdu, UDU_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'howl', 'tail', 'phase', 'hit', 'die']), title: '늑대 우두머리 점검 시안', link: '?set=udu', cols: 4, spacing: 1.6, rowGap: 1.9, dist: 6.5, onlyFront: true, onlySpacing: 2.0, real: 3.2 }, // 게임 속 실제 크기(forestboss.js size 3.2)로, 주민과 비교 // 깊은 숲 보스
   daram: { list: forestRow(createDaram, DARAM_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'splat', 'volley', 'volleyRage', 'dash', 'burrow', 'pop', 'dizzy', 'phase', 'hit', 'die']), title: '대왕 다람쥐 점검 시안', link: '?set=daram', cols: 4, spacing: 1.6, rowGap: 1.9, dist: 6.5, onlyFront: true, onlySpacing: 2.0, real: 2.4 }, // 게임 속 실제 크기(forestboss.js size 2.4)로, 주민과 비교 // 숲 던전 보스: 도토리 굴
+  eomgom: { list: forestRow(createEomgom, EOMGOM_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'spray', 'quake', 'roar', 'splat', 'call', 'phase', 'hit', 'die']), title: '엄마곰 점검 시안', link: '?set=eomgom', cols: 4, spacing: 1.9, rowGap: 2.2, dist: 7.5, onlyFront: true, onlySpacing: 2.3, real: 2.8 }, // 게임 속 실제 크기(forestboss.js size 2.8)로, 주민과 비교 // 숲 던전 보스: 엄마곰의 굴
   forestBoss: { list: forestBoss, title: '깊은 숲 보스 시안', link: '?set=forestBoss', cols: 11, spacing: 0.5, rowGap: 0.9, dist: 5.2, onlyFront: true, onlySpacing: 0.6 }, // 물감통 대장 · 늑대 우두머리
   dog: { list: dogs, title: '사냥개 시안 (사냥꾼)', link: '?set=dog', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 },
   somgeum: { list: forestRow(createSomgeum, SOMGEUM_MOTIONS, 'skate'), title: '소금쟁이 점검 시안', link: '?set=somgeum', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 갈대 어귀 Lv20
@@ -6240,6 +6241,7 @@ const HUNTS = [
     ['늑대 우두머리', ['udu']],
     ['물감통 대장', ['mulgam']],
     ['대왕 다람쥐 (도토리 굴)', ['daram']],
+    ['엄마곰 (엄마곰의 굴)', ['eomgom']],
     ['숲 몬스터 묶음', ['forest', 'forestMoss', 'forestGlow', 'forestBoss']],
   ]],
   ['안개 늪', [
