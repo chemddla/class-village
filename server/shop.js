@@ -7,9 +7,9 @@
 //   서버 → 학생  sold: [물건 id, 개수, 받은 C] · soldTool: [이름, 받은 C] · bought: [상품 id, 개수, 쓴 C] · made: 만든 것 id · repaired: 도구 이름 · enhanced: [id, 'up'|'keep'|'down'|'break', 새 수치] · shopNo: 못 한 까닭
 import { titleOk } from '../shared/title.js';
 import { SMITHY_BENCH, SHOP_IN_COUNTER, FLOWER_COUNTER, FLOWER_LOT, roomAt } from '../shared/house.js';
-import { SEED_BY_ID, fromCm, levelOf, xpAt, SKILLS, SKILL_QUESTS, PASSIVE_LV, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, MAIN_STEPS, mainOpen, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, FORGE_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
+import { SEED_BY_ID, fromCm, levelOf, xpAt, SKILLS, SKILL_QUESTS, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, MAIN_STEPS, mainOpen, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, FORGE_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
 import { job2Complete, job2Finish } from './job2.js';
-import { SHOP_COUNTER, SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, toolSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText, copyBagFree } from '../shared/shop.js';
+import { SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, toolSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText, copyBagFree } from '../shared/shop.js';
 import { pickMat, takeMats, buildLevel } from '../shared/ages.js';
 import { ARMOR_BY_ID, armorList, wornList, toggleWear, betterArmor } from '../shared/armor.js';
 import { enhOf, enhText, enhCost, cannotEnhance, enhRoll, enhKind } from '../shared/forge.js';

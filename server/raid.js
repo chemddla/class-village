@@ -18,6 +18,7 @@ import * as classes from './classes.js';
 import { clothList, CLOTH_BY_ID } from '../shared/clothes.js';
 import { mailHasCloth } from '../shared/mail.js';
 import { grantTitle } from '../shared/title.js';
+import { warpTo } from './warp.js';
 
 const TICK = 100; // 보스 움직임 (ms)
 const SEND = 200; // 자리 보내기 (ms)
@@ -100,11 +101,7 @@ export function setupRaid(room) {
     const c = clientOf(sid);
     if (!p || !c) return;
     const to = portalArrive(PORTALS[0]); // 마을 광장 (들판 포탈 앞)
-    room.stopFishing(sid);
-    p.x = toCm(to.x);
-    p.z = toCm(to.z);
-    room.last.set(sid, { x: to.x, z: to.z, t: Date.now() });
-    c.send('fix', [p.x, p.z]);
+    warpTo(room, c, p, to.x, to.z);
   }
 
   // 학생이 보스를 때림 (index.js monHit): 레이드 안 학생 것만, 한 사람 초당 RAID_DPS_MAX 까지. 받아들였으면 true (다른 화면에 피해 숫자를 전함)
@@ -284,11 +281,7 @@ export function setupRaid(room) {
   function go(client, p) {
     if (inside.has(client.sessionId) || !enter(client, p)) return false;
     const to = { x: RAID.x, z: RAID.z + RAID.r - 8 }; // 들판 남쪽 안쪽 (나가는 포탈 골목은 숲에 둘러싸여 카메라가 가린다)
-    room.stopFishing(client.sessionId);
-    p.x = toCm(to.x);
-    p.z = toCm(to.z);
-    room.last.set(client.sessionId, { x: to.x, z: to.z, t: Date.now() });
-    client.send('fix', [p.x, p.z]);
+    warpTo(room, client, p, to.x, to.z);
     return true;
   }
   // ESC 메뉴로 나가기: 이번 입장을 끝내고 마을 광장으로

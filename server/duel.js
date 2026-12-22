@@ -7,10 +7,11 @@
 //          win: 방금 라운드·경기를 이긴 팀 (0·1, 비기면 -1), members: [[sid, 이름, 팀, 준비했으면 1, 체력, 다시 살아나기까지 ms (데스매치)]…] } · 방이 없으면 null
 //   'duelMsg' 알림 글 · 'duelHurt' [피해, 머리면 1] (맞은 사람에게) · 'duelShot' [쏜 sid, 출발 x·y·z, 방향 x·y·z] (같은 방 다른 사람에게: 화살을 같은 길로 날려 보게)
 import { stBump } from '../shared/title.js';
-import { fromCm, toCm, portalArrive, PORTAL, HALF } from '../shared/world.js';
+import { fromCm, portalArrive, PORTAL, HALF } from '../shared/world.js';
 import { MONEY_MAX } from '../shared/shop.js';
 import { PLAY_PORTAL } from '../shared/race.js';
 import { DUEL_SLOT_X, DUEL_TIME, DUEL_WIN, DUEL_HP, DUEL_PRIZE, DUEL_TEAM_MAX, DUEL_RANGE, DUEL_KINDS, DUEL_TDM, DUEL_MAPS, SLOT_MAP, duelSlot, duelSpawn, roundWinner, tdmWinner, duelTeamOk, duelDamage, DUEL_HIT_GAP } from '../shared/duel.js';
+import { warpTo } from './warp.js';
 
 export function setupDuel(room) {
   const players = room.state.players;
@@ -29,13 +30,7 @@ export function setupDuel(room) {
   const tell = (r) => { for (const sid of r.members) clientOf(sid)?.send('duel', view(r)); };
   const tellList = () => room.broadcast('duelRooms', list());
   const go = (r, ph, sec) => { r.ph = ph; r.until = Date.now() + sec * 1000; tell(r); tellList(); };
-  function warp(client, p, x, z) {
-    room.stopFishing(client.sessionId);
-    p.x = toCm(x);
-    p.z = toCm(z);
-    room.last.set(client.sessionId, { x, z, t: Date.now() });
-    client.send('fix', [p.x, p.z]);
-  }
+  const warp = (client, p, x, z) => warpTo(room, client, p, x, z);
   const nearPlay = (p) => Math.hypot(fromCm(p.x) - PLAY_PORTAL.x, fromCm(p.z) - PLAY_PORTAL.z) < PORTAL.reach + 2.5;
   const inTown = (p) => Math.max(Math.abs(fromCm(p.x)), Math.abs(fromCm(p.z))) < HALF + 12; // 마을 섬 안 (집 방·경주장·대결장·들판 밖)
   // 대기 자리: 내 팀 시작 줄 아무 데나

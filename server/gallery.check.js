@@ -15,7 +15,8 @@ const classes = await import('./classes.js');
 const handlers = {}, said = [], told = [];
 const p = { name: '철수', x: 0, z: 0 };
 const v = newVillage();
-const room = { classCode: 'ZZ-ART', state: { players: new Map([['s1', p]]) }, who: new Map([['s1', { id: 'k1' }]]), onMessage: (t, fn) => { handlers[t] = fn; }, broadcast: (t, m) => told.push([t, m]) };
+const seen = [], unseen = [];
+const room = { clients: [{ userData: { gallery: true }, send: (t, m) => seen.push([t, m]) }, { send: (t, m) => unseen.push([t, m]) }], classCode: 'ZZ-ART', state: { players: new Map([['s1', p]]) }, who: new Map([['s1', { id: 'k1' }]]), onMessage: (t, fn) => { handlers[t] = fn; }, broadcast: (t, m) => told.push([t, m]) };
 const client = { sessionId: 's1', userData: {}, send: (t, m) => said.push([t, m]) };
 setupGallery(room, v);
 const IMG = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==';
@@ -30,7 +31,8 @@ assert.match(put(`data:image/jpeg;base64,${'A'.repeat(ART_MAX)}`)[1], /걸지 �
 assert.deepEqual(put(), ['artOk', '걸었어요']);
 const g = classes.loadGallery('ZZ-ART');
 assert.equal(g.k1.n, '철수');
-assert.deepEqual(told.at(-1), ['galleryPut', ['k1', g.k1]]);
+assert.deepEqual(seen.at(-1), ['galleryPut', ['k1', g.k1]]);
+assert.equal(unseen.length, 0); // 미술관에 안 들어온 학생에게는 큰 그림을 보내지 않는다
 const first = g.k1.f;
 handlers.artPut(client, IMG); // 바로 다시: 너무 잦음
 assert.match(said.at(-1)[1], /조금 뒤에/);
@@ -38,6 +40,7 @@ put('data:image/jpeg;base64,/9j/4AAQSkZJRgABAg=='); // 바꿔 걸기: 처음 건
 assert.equal(g.k1.f, first);
 assert.match(g.k1.img, /ABAg/);
 handlers.gallery(client);
+assert.equal(client.userData.gallery, true); // 이제부터 새 그림도 받는다
 assert.deepEqual(said.slice(-2), [['gallery', g], ['artMine', 'k1']]);
 handlers.artDel(client);
 assert.equal(g.k1, undefined);

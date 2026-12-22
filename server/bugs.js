@@ -2,7 +2,7 @@
 // 잠자리채에 잡힌다. 위치는 상태(state.bugs)로 모두에게 같게 보이고, 잡혔는지·도망갔는지는 서버가 정한다.
 import {
   ANIM, BUGS, BUG_SHY, RARITY, NET_CATCH, NET_ROOM, BUG_COUNT, FOREST_BUG_COUNT, SWAMP_BUG_COUNT, gatherXp, levelOf,
-  WORLD, HALF, PLAZA, riverCenterZ, RIVER_HALF_WIDTH, onGrass, toCm, fromCm, FIELD, FIELD_POND, inField, isBlocked, FOREST_GATHER, SWAMP_GATHER,
+  WORLD, HALF, PLAZA, riverCenterZ, onGrass, toCm, fromCm, FIELD, FIELD_POND, inField, isBlocked, FOREST_GATHER, SWAMP_GATHER,
 } from '../shared/world.js';
 import { FOREST, inForest, forestEdge, FOREST_SPRINGS } from '../shared/forest.js';
 import { SWAMP, inSwamp, swampEdge, SWAMP_MAP } from '../shared/swamp.js';

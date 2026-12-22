@@ -7,7 +7,7 @@ import { Server, Room, ServerError } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { schema, MapSchema, ArraySchema, StateView } from '@colyseus/schema';
 import {
-  ANIM, ANIM_MAX, TOOLS, ARROW, BOLTS, AMMO_OLD, TOOL_DURABILITY, STONE_UP, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, cleanLook, mergeLook, BALLOON, balloonPath, balloonAt, rollGift, rollGiftTier, giftTier, giftId,
+  ANIM, ANIM_MAX, TOOLS, ARROW, BOLTS, AMMO_OLD, TOOL_DURABILITY, STONE_UP, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, mergeLook, BALLOON, balloonPath, balloonAt, rollGift, rollGiftTier, giftTier, giftId,
   WORLD, WOODS, OLD_WOOD, STONES, FRUITS, WILD_FRUITS, FOREST_FRUIT, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, FLOWER_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind, zoneAt,
   FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, flowerSpotItem, MUSHROOMS, FISH, BUGS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, inOrchard, SEEDS, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
   PORTALS, PORTAL, portalArrive, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, gatherXp, MONSTERS, killXp, shareXp, levelOf, xpAt, afterDeath, JOBS, JOB2, JOB2_LEVEL, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
@@ -53,6 +53,7 @@ import { rollLoot, LOOT, bossExtraLoot, dgBoxId, dgBoxDiff, dgBoxKind, rollDgBox
 import { BUILDINGS, ALWAYS_OPEN, WOOD_LEVELS, cleanVillage, onNewBridge, standing, inBuilt, CRAFTED, buildLevel, signOf } from '../shared/ages.js';
 import * as classes from './classes.js';
 import { ORCHARD_COUNTER } from '../shared/house.js';
+import { warpTo } from './warp.js';
 import { visitDoor, houseSolid, homeZone, inRooms, mapKey, HOUSE_ITEMS, HALL_OUT, roomAt, SALON_LOT, salonChairNear, HALL_LOT, hallSeatNear } from '../shared/house.js';
 import { clothList, CLOTH_KEYS, origList } from '../shared/clothes.js';
 import { armorList, wornList } from '../shared/armor.js';
@@ -336,6 +337,9 @@ function cleanName(n) {
   const s = String(n ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 10);
   return s || '학생';
 }
+
+// 시험 명령 → 문 앞으로 데려갈 건물 (테스트 서버)
+const VISIT_CMD = { '/museum': 'museum', '/ranch': 'ranch', '/orchard': 'orchard', '/cafe': 'cafe', '/gallery': 'gallery', '/forge': 'forge', '/pharm': 'pharmacy', '/flower': 'seed' };
 
 class VillageRoom extends Room {
   maxClients = MAX_CLIENTS;
@@ -1412,6 +1416,12 @@ class VillageRoom extends Room {
         for (const id of [...FRUITS, ...FLOWER_ITEMS.map((f) => f.id), ...BUGS.filter((b) => !b.forest).map((b) => b.id)]) p.bag.set(id, BAG_MAX); // 과일·꽃·곤충 (약국 물약 시험)
         return;
       }
+      const testBuild = (id, lv = 1) => { // 시험 명령: 그 레벨보다 낮으면 짓는다
+        if ((this.village.built[id] ?? 0) >= lv) return;
+        this.village.built[id] = lv;
+        delete this.village.work[id];
+        this.broadcast('village', this.village);
+      };
       const townCmd = FREE_LOOK && t.match(/^\/town (\d+)$/);
       if (townCmd) { // 건물마다 Lv n 으로 (다리는 Lv5 까지): 다 지은 시대 수 + 짓는 시대의 레벨
         const n = Number(townCmd[1]);
@@ -1438,42 +1448,14 @@ class VillageRoom extends Room {
       }
       if (FREE_LOOK && t === '/house') { // 집 시험을 처음부터: 내 집을 없애고(키트·빚도), 마을회관이 없으면 Lv1 로 짓고, 돈을 가득 채워 마을회관 문 앞으로 (들어가서 창구 1 먼치킨에게 G, 또는 창구 앞에서 X)
         this.homeReset?.(client);
-        if (!this.village.built.townhall) { this.village.built.townhall = 1; delete this.village.work.townhall; this.broadcast('village', this.village); }
+        testBuild('townhall');
         p.c = MONEY_MAX;
-        this.stopFishing(client.sessionId);
-        const [hx, hz] = HALL_OUT;
-        p.x = toCm(hx);
-        p.z = toCm(hz);
-        this.last.set(client.sessionId, { x: hx, z: hz, t: Date.now() });
-        client.send('fix', [p.x, p.z]);
+        warpTo(this, client, p, ...HALL_OUT);
         return;
       }
       if (FREE_LOOK && t === '/museum all') { // 박물관 시험: 모든 생물을 기증한 것으로 (가장 큰 단계 보기)
         for (const k of WING_KEYS) for (const sp of WINGS[k].list) this.village.museum[k][sp.id] ??= String(p.name || '시험').slice(0, 20);
         this.broadcast('village', this.village);
-        return;
-      }
-      if (FREE_LOOK && t === '/museum') { // 박물관 안 시험: 박물관을 Lv3 (세 전시관 모두) 으로 짓고, 기증해 볼 물고기·곤충·화석을 몇 개 주고 박물관 문 앞으로
-        if ((this.village.built.museum ?? 0) < 3) { this.village.built.museum = 3; delete this.village.work.museum; this.broadcast('village', this.village); }
-        for (const id of ['medaka', 'crucian', 'mackerel', 'clownfish', 'catfish', 'cabbagewhite', 'swallowtail', 'ladybug', 'rhinobeetle', 'stagbeetle', 'ammonite', 'trexskull', 'amber', 'dinoegg']) p.bag.set(id, (p.bag.get(id) ?? 0) + 1);
-        const [fx, fz] = visitDoor('museum', this.village);
-        this.stopFishing(client.sessionId);
-        p.x = toCm(fx);
-        p.z = toCm(fz);
-        this.last.set(client.sessionId, { x: fx, z: fz, t: Date.now() });
-        client.send('fix', [p.x, p.z]);
-        return;
-      }
-      if (FREE_LOOK && (t === '/ranch' || t === '/orchard')) { // 사육장·과수원 관리소 시험: 없으면 Lv1 로 짓고 관리소 문 앞으로 (과수원은 심어 볼 과일도)
-        const id = t.slice(1);
-        if (id === 'orchard') for (const f of ['peach', 'apple']) p.bag.set(f, Math.max(3, p.bag.get(f) ?? 0));
-        if (!this.village.built[id]) { this.village.built[id] = 1; delete this.village.work[id]; this.broadcast('village', this.village); }
-        const [fx, fz] = visitDoor(id, this.village);
-        this.stopFishing(client.sessionId);
-        p.x = toCm(fx);
-        p.z = toCm(fz);
-        this.last.set(client.sessionId, { x: fx, z: fz, t: Date.now() });
-        client.send('fix', [p.x, p.z]);
         return;
       }
       if (FREE_LOOK && t === '/gallery 0') { // 미술관을 처음으로: 건물(지은 것·짓던 재료)과 걸린 그림을 모두 없앤다 (이 마을만)
@@ -1485,65 +1467,19 @@ class VillageRoom extends Room {
         client.send('buildNo', '미술관을 처음으로 돌렸어요 (건물·그림 모두 없앰)');
         return;
       }
-      if (FREE_LOOK && t === '/cafe') { // 카페 시험: 카페가 없으면 Lv5 로 짓고 카페 테라스 앞으로 (메뉴가 다 열린다 · 사 먹어 볼 돈도)
-        if (!this.village.built.cafe) { this.village.built.cafe = 1; delete this.village.work.cafe; this.broadcast('village', this.village); }
-        p.c = Math.max(p.c, 300);
-        const [fx, fz] = visitDoor('cafe', this.village);
-        this.stopFishing(client.sessionId);
-        p.x = toCm(fx);
-        p.z = toCm(fz);
-        this.last.set(client.sessionId, { x: fx, z: fz, t: Date.now() });
-        client.send('fix', [p.x, p.z]);
-        return;
-      }
-      if (FREE_LOOK && t === '/gallery') { // 미술관 안 시험: 미술관이 없으면 Lv1 로 짓고 미술관 문 앞으로
-        if (!this.village.built.gallery) { this.village.built.gallery = 1; delete this.village.work.gallery; this.broadcast('village', this.village); }
-        const [fx, fz] = visitDoor('gallery', this.village);
-        this.stopFishing(client.sessionId);
-        p.x = toCm(fx);
-        p.z = toCm(fz);
-        this.last.set(client.sessionId, { x: fx, z: fz, t: Date.now() });
-        client.send('fix', [p.x, p.z]);
-        return;
-      }
-      if (FREE_LOOK && t === '/forge') { // 제련소 안 시험: 제련소가 없으면 Lv1 로 짓고 제련소 문 앞으로
-        if (!this.village.built.forge) { this.village.built.forge = 1; delete this.village.work.forge; this.broadcast('village', this.village); }
-        const [fx, fz] = visitDoor('forge', this.village);
-        this.stopFishing(client.sessionId);
-        p.x = toCm(fx);
-        p.z = toCm(fz);
-        this.last.set(client.sessionId, { x: fx, z: fz, t: Date.now() });
-        client.send('fix', [p.x, p.z]);
-        return;
-      }
       if (FREE_LOOK && t === '/board') { // 마을 게시판 시험: 게시판이 없으면 Lv1 로 짓고 게시판 앞으로 (X → [게시판 | 건물 업그레이드])
-        if (!this.village.built.board) { this.village.built.board = 1; delete this.village.work.board; this.broadcast('village', this.village); }
+        testBuild('board');
         const g = signOf('board');
-        this.stopFishing(client.sessionId);
-        p.x = toCm(g.x + g.nx * 0.8);
-        p.z = toCm(g.z + g.nz * 0.8);
-        this.last.set(client.sessionId, { x: fromCm(p.x), z: fromCm(p.z), t: Date.now() });
-        client.send('fix', [p.x, p.z]);
+        warpTo(this, client, p, g.x + g.nx * 0.8, g.z + g.nz * 0.8);
         return;
       }
-      if (FREE_LOOK && t === '/pharm') { // 약국 안 시험: 약국이 없으면 Lv1 로 짓고 약국 문 앞으로
-        if (!this.village.built.pharmacy) { this.village.built.pharmacy = 1; delete this.village.work.pharmacy; this.broadcast('village', this.village); }
-        const [fx, fz] = visitDoor('pharmacy', this.village);
-        this.stopFishing(client.sessionId);
-        p.x = toCm(fx);
-        p.z = toCm(fz);
-        this.last.set(client.sessionId, { x: fx, z: fz, t: Date.now() });
-        client.send('fix', [p.x, p.z]);
-        return;
-      }
-      if (FREE_LOOK && t === '/flower') { // 꽃집 안 시험: 꽃집이 없으면 Lv1 로 짓고 꽃집 문 앞으로
-        if (!this.village.built.seed) { this.village.built.seed = 1; delete this.village.work.seed; this.broadcast('village', this.village); }
-        const [fx, fz] = visitDoor('seed', this.village);
-        this.stopFishing(client.sessionId);
-        p.x = toCm(fx);
-        p.z = toCm(fz);
-        this.last.set(client.sessionId, { x: fx, z: fz, t: Date.now() });
-        client.send('fix', [p.x, p.z]);
+      const visitCmd = FREE_LOOK && Object.hasOwn(VISIT_CMD, t) && VISIT_CMD[t];
+      if (visitCmd) { // 건물 안 시험: 없으면 지어서 그 문 앞으로 (박물관은 세 전시관이 다 있는 Lv3 · 시험해 볼 물건·돈도)
+        testBuild(visitCmd, visitCmd === 'museum' ? 3 : 1);
+        if (visitCmd === 'museum') for (const id of ['medaka', 'crucian', 'mackerel', 'clownfish', 'catfish', 'cabbagewhite', 'swallowtail', 'ladybug', 'rhinobeetle', 'stagbeetle', 'ammonite', 'trexskull', 'amber', 'dinoegg']) p.bag.set(id, (p.bag.get(id) ?? 0) + 1);
+        if (visitCmd === 'orchard') for (const f of ['peach', 'apple']) p.bag.set(f, Math.max(3, p.bag.get(f) ?? 0));
+        if (visitCmd === 'cafe') p.c = Math.max(p.c, 300);
+        warpTo(this, client, p, ...visitDoor(visitCmd, this.village));
         return;
       }
       if (FREE_LOOK && /^\/houselv [0-9]{1,2}$/.test(t)) { // 집 시험: 세운 내 집을 그 단계까지 빚 없이 (예: /houselv 10 = 큰 저택)
@@ -1621,11 +1557,7 @@ class VillageRoom extends Room {
       const xyCmd = FREE_LOOK && t.match(/^\/go (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)$/);
       if (xyCmd) {
         const to = { x: Number(xyCmd[1]), z: Number(xyCmd[2]) };
-        this.stopFishing(client.sessionId);
-        p.x = toCm(to.x);
-        p.z = toCm(to.z);
-        this.last.set(client.sessionId, { x: to.x, z: to.z, t: Date.now() });
-        client.send('fix', [p.x, p.z]);
+        warpTo(this, client, p, to.x, to.z);
         return;
       }
       const goCmd = FREE_LOOK && t.match(/^\/go (village|field|forest|deep|pond|swamp|nest|toad|dg\d)$/);
@@ -1634,11 +1566,7 @@ class VillageRoom extends Room {
         const dgK = goCmd[1].startsWith('dg') ? Number(goCmd[1].slice(2)) : -1;
         if (dgK >= 0 && !DG_ENTRY_GATES[dgK]) return;
         const to = dgK >= 0 ? dgArrive(DG_ENTRY_GATES[dgK]) : goCmd[1] === 'deep' ? FOREST_DEEP : goCmd[1] === 'pond' ? { x: FOREST_POND.x + 10, z: FOREST_POND.z + 4 } : goCmd[1] === 'nest' ? { x: SWAMP_NEST.x + SWAMP_NEST.r - 3, z: SWAMP_NEST.z } : goCmd[1] === 'toad' ? { x: SWAMP_TOAD.x + (SWAMP_TOAD.x - SWAMP_POND.x) * 1.2, z: SWAMP_TOAD.z + (SWAMP_TOAD.z - SWAMP_POND.z) * 1.2 } : portalArrive(gate);
-        this.stopFishing(client.sessionId);
-        p.x = toCm(to.x);
-        p.z = toCm(to.z);
-        this.last.set(client.sessionId, { x: to.x, z: to.z, t: Date.now() });
-        client.send('fix', [p.x, p.z]);
+        warpTo(this, client, p, to.x, to.z);
         return;
       }
       // 날씨·시간 바꾸기 (테스트 서버): /weather rain|snow|petals|leaves|clear · /time dawn|day|dusk|night (모두에게)
@@ -1690,7 +1618,7 @@ class VillageRoom extends Room {
       const inF = inField(px, pz);
       if (inRooms(px, pz)) { // 집 안: 문 밖으로, 문이 없으면 광장으로
         this.unstuckAt.set(p.name, now);
-        if (!this.homeEscape(client, p)) { const to = portalArrive(PORTALS[0]); p.x = toCm(to.x); p.z = toCm(to.z); this.last.set(client.sessionId, { x: to.x, z: to.z, t: now }); client.send('fix', [p.x, p.z]); }
+        if (!this.homeEscape(client, p)) { const to = portalArrive(PORTALS[0]); warpTo(this, client, p, to.x, to.z); }
         client.send('unstuck', 0);
         return;
       }
@@ -1702,11 +1630,7 @@ class VillageRoom extends Room {
           const z = pz + Math.cos((k / 24) * Math.PI * 2) * d;
           if (!roomy(x, z, inF, built)) continue;
           this.unstuckAt.set(p.name, now);
-          this.stopFishing(client.sessionId);
-          p.x = toCm(x);
-          p.z = toCm(z);
-          this.last.set(client.sessionId, { x, z, t: now });
-          client.send('fix', [p.x, p.z]);
+          warpTo(this, client, p, x, z);
           client.send('unstuck', 0);
           return;
         }
@@ -1720,11 +1644,7 @@ class VillageRoom extends Room {
       if (!p || !from || Math.hypot(fromCm(p.x) - from.x, fromCm(p.z) - from.z) > PORTAL.reach + 1) return;
       if (from.lock === 'forest' && !forestOpen(p.dc)) { client.send('dgMsg', '애기곰의 숲길 매우 어려움을 클리어하면 열려요'); return; } // 깊은 숲 · 안개 늪
       const to = portalArrive(PORTALS[from.to]);
-      this.stopFishing(client.sessionId);
-      p.x = toCm(to.x);
-      p.z = toCm(to.z);
-      this.last.set(client.sessionId, { x: to.x, z: to.z, t: Date.now() });
-      client.send('fix', [p.x, p.z]);
+      warpTo(this, client, p, to.x, to.z);
     });
     // 레이드 (server/raid.js): 오른쪽 ⚔️ 레이드 창 · 참가 · ESC 메뉴로 나가기
     this.onMessage('raidInfo', (client) => this.raid.info(client));
@@ -1743,12 +1663,8 @@ class VillageRoom extends Room {
       questDie(p); // 전사 패시브 퀘스트(거인의 심장): 연달아 쓰러뜨린 수는 처음부터
       job2Died(p); // 2차 전직 퀘스트: 이어 가던 것은 처음부터, 보스 싸움은 다시
       const to = this.dungeon.revive(p) ?? portalArrive(PORTALS[0]);
-      this.stopFishing(client.sessionId);
       p.xp = afterDeath(p.xp);
-      p.x = toCm(to.x);
-      p.z = toCm(to.z);
-      this.last.set(client.sessionId, { x: to.x, z: to.z, t: Date.now() });
-      client.send('fix', [p.x, p.z]);
+      warpTo(this, client, p, to.x, to.z);
     });
 
     // 화살·볼트 수 (쏘거나 만들거나 받을 때마다): [화살, 볼트]. 캐릭터에 저장한다 (대결장 화살통은 화면이 보내지 않는다)

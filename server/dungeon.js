@@ -8,7 +8,7 @@
 //              'dgOpen' [칸, 열린 문 수] 문이 막 열림 · 'dgNo' 못 들어간 까닭 · 'dgAsk' [들어간 파티원 sid, 이름, 난이도, 던전 번호] 함께 갈까요?
 //              'dgMsg' 알림 글 (시간이 다 됨 등)
 import { stBump } from '../shared/title.js';
-import { fromCm, toCm, portalArrive, dgGateOf, PORTAL, PORTALS, levelOf } from '../shared/world.js';
+import { fromCm, portalArrive, dgGateOf, PORTAL, PORTALS, levelOf } from '../shared/world.js';
 import {
   DG_SLOTS, DG_OPEN, DG_KIND, DG_DIFFS, DG_TIME, DG_MAX, DG_ASK_NEAR, dgDiffOk, dgKindOk, dgSlot, dgMobOf, dgMobMul, dgOpenCount, dgExitPortal, dgClearPortal, dgArrive, DG_PORTAL, dgClearBit, forestOpen,
   dgEntryLv, dgFee, DUNGEONS,
@@ -16,6 +16,7 @@ import {
 import { buildLevel } from '../shared/ages.js';
 import { MONEY_MAX } from '../shared/shop.js';
 import * as classes from './classes.js';
+import { warpTo } from './warp.js';
 
 const BACK_WAIT = 60000; // 서버가 다시 켜진 뒤, 하던 학생이 돌아오기를 이만큼(ms) 기다린다 (그 뒤로도 칸이 비어 있으면 판을 끝낸다)
 const EMPTY_END = 5000; // 칸이 이만큼(ms) 비어 있으면 판을 끝낸다 (스스로 나가면 판에서 빠지므로, 이것은 접속이 끊긴 채 칸에 남은 경우)
@@ -37,13 +38,7 @@ export function setupDungeon(room) {
   };
   // 막힌 곳 판정(isBlocked)이 이 방의 판 상태를 쓰게: 여러 학급 방이 한 서버에서 돌아 DG_OPEN 을 함께 쓰므로, 판정하기 바로 전에 맞춘다
   const use = (k) => { if (k >= 0) { DG_OPEN[k] = runs[k].open; DG_KIND[k] = runs[k].kind; } };
-  function warp(client, p, x, z) {
-    room.stopFishing(client.sessionId);
-    p.x = toCm(x);
-    p.z = toCm(z);
-    room.last.set(client.sessionId, { x, z, t: Date.now() });
-    client.send('fix', [p.x, p.z]);
-  }
+  const warp = (client, p, x, z) => warpTo(room, client, p, x, z);
   const warpIn = (client, p, k) => { const to = dgArrive(dgExitPortal(k, runs[k].kind)); warp(client, p, to.x, to.z); client.send('dg', view(k)); };
   const warpOut = (client, p, gate) => { const to = portalArrive(gate); warp(client, p, to.x, to.z); }; // 나가면 그 던전 들어가는 포탈 앞으로
   // 매우 어려움을 깨고 곰굴 탈출 포탈을 타면 들판 대신 깊은 숲 입구로 (docs/숲_사냥터_설계.md 3장)

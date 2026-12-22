@@ -19,7 +19,6 @@ const bugs = (p, ok = () => true) => dexOf(p).filter(([k]) => BUG_BY[k] && ok(BU
 const caught = (rows) => rows.reduce((a, [, n]) => a + n, 0); // 잡은 마릿수 모두
 const allOf = (where) => FISH.filter((f) => f.where === where).length;
 const cleared = (p, d, diff) => ((p.dc ?? 0) & dgClearBit(d, diff)) !== 0;
-const anyClear = (p, d) => DG_DIFFS.some((_, i) => cleared(p, d, i));
 const maxEnh = (p) => Math.max(0, ...Object.values(enhOf(p.en)));
 const fullSet = (p, tier) => { const own = list(p.ao); return Object.values(ARMOR_BY_ID).filter((a) => a.tier === tier).every((a) => own.includes(a.id)); };
 const snowmen = (p) => dexOf(p).find(([k]) => k === 'snowman')?.[1] ?? 0;

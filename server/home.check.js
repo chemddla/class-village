@@ -1,6 +1,6 @@
 // 우리 집 서버 자가 점검: node server/home.check.js (가짜 방에서 공방 가구 만들기 · 마을회관 집 창구 · 텐트 치기 · 집 안)
 import assert from 'node:assert/strict';
-import { toCm, fromCm, HOUSE_LOTS } from '../shared/world.js';
+import { toCm, fromCm } from '../shared/world.js';
 import { doors, roomAt, roomOrigin, furnWorld, floors, cellAt, HOME_DESK, LOANS, MOVE_PRICE, HALL_OUT, CLOTHES_IN, FITTING, ACC_SHOP, WORKSHOP_BENCH } from '../shared/house.js';
 import { CLOTHES, CLOTH_BY_ID, clothesDay, clothesStock, ACC_SLOTS } from '../shared/clothes.js';
 import { newVillage, BUILDINGS } from '../shared/ages.js';
@@ -48,7 +48,7 @@ room.who.set('s1', j);
 const act = (t, m) => { client.userData.homeAt = 0; handlers[t](client, m); return said.at(-1); };
 const toDesk = () => { p.x = toCm(HOME_DESK[0]); p.z = toCm(HOME_DESK[1]); };
 p.x = 0; p.z = 0;
-assert.match(act('homeKit')[1], /창구 1 앞/);
+assert.match(act('homeKit')[1], /창구 앞/);
 toDesk();
 assert.equal(act('homeKit')[0], 'homeDone');
 assert.ok(j.home.kit);
