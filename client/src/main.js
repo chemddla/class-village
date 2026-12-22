@@ -57,7 +57,7 @@ import { Character, lookFor, actTime, LAND, BOW_SLAM_LAND, QUICK_SWINGS } from '
 import { STREAM_AT } from './villager/cross-actions.js';
 import { NINJA_JUMP, NINJA_DIVE, STAR_AIR_HIT } from './villager/ninja-actions.js';
 import { BOW_PITCH, BOW_STRIKE, CHARGE, DIVE, DASH_RATE, DAGGER_CHARGE, WHIRL, GALE, KNIGHT_BASH, FLAMEBALL_T, ICE_ARROW_T, CHAIN_T, ROGUE_GALE_DASH, bowDrawn } from './villager/actions.js';
-import { TWIN_RUSH } from './villager/dual-actions.js'; // 돌진베기: 베면서 내달리는 동안
+import { TWIN_RUSH, TWIN_FLURRY } from './villager/dual-actions.js'; // 돌진베기: 베면서 내달리는 동안
 import { rushNext, rushKeep, rushText } from './dual.js'; // 쌍검사 특성 몰아치기
 import { LIFE, findTarget, findLife, findFruit, buildLifeSpots, fruitLeft, bugSpots, flowerPlants, balloonSpots } from './life.js';
 import { createLookEditor } from './look-editor.js';
@@ -697,7 +697,7 @@ const ATTACKS = new Set([ANIM.SMASH, ANIM.SMASH2, ANIM.SMASH3, ANIM.SMASH4, ANIM
   ANIM.BOW_AIR, ANIM.BOW_SLAM, ANIM.BOW_BACK, ANIM.STAFF_CAST, ANIM.STAFF_CHARGE, ANIM.STAFF_FIRE, ANIM.STAFF_BIG, ANIM.STORM_ZAP, // 활 점프·더블 점프·달리기 공격 · 지팡이
   ANIM.DAGGER1, ANIM.DAGGER2, ANIM.DAGGER3, ANIM.DAGGER4, ANIM.DAGGER5, ANIM.DAGGER_AIR, ANIM.DAGGER_SLAM, ANIM.DAGGER_DASH, ANIM.DAGGER_AIR2, ANIM.DAGGER_DASH2, ANIM.STAR_AIR, ANIM.STAR_AIR2, ANIM.NINJA_DIVE, ANIM.ROGUE5, ANIM.ROGUE6, ANIM.ROGUE7, ANIM.ROGUE8, ANIM.ROGUE_GALE, ANIM.STAR1, ANIM.STAR2, ANIM.STAR3, ANIM.NINJA_DASH,
   ANIM.STRIKE_CLUB, ANIM.STRIKE_SWORD, ANIM.STRIKE_DAGGER, ANIM.STRIKE_BOW, ANIM.STRIKE_BOW_SHOT, ANIM.STRIKE_STAFF, ANIM.WHIRL, ANIM.VOLLEY, ANIM.STREAM_SHOT, ANIM.CROSS_SHOT, ANIM.CROSS_SHOT2, ANIM.FIREBALL, ANIM.FLAMEBALL, ANIM.ICE_ARROW, ANIM.CHAIN_LIGHTNING, ANIM.ROGUE_HASTE, ANIM.NINJA_STEALTH, ANIM.GALE, ANIM.STRIKE_KNIGHT, ANIM.WHIRL_KNIGHT, ANIM.GUARD_KNIGHT, ANIM.KNIGHT_STANCE, ANIM.CHARGE, ANIM.CHARGE_SHOT, ANIM.CHARGE_SHOT2, // 차지샷 · 강타 스킬 · 회전베기 · 연사 · 파이어볼 · 질풍베기 · 기사 강베기·회전베기
-  ANIM.TWIN1, ANIM.TWIN2, ANIM.TWIN3, ANIM.TWIN_STRIKE, ANIM.TWIN_WHIRL, ANIM.TWIN_AIR, ANIM.TWIN_SLAM, ANIM.TWIN_DASH, ANIM.TWIN_GALE, ANIM.SET_TRAP]); // 쌍검사 · 사냥꾼 덫 설치
+  ANIM.TWIN1, ANIM.TWIN2, ANIM.TWIN3, ANIM.TWIN_STRIKE, ANIM.TWIN_WHIRL, ANIM.TWIN_AIR, ANIM.TWIN_SLAM, ANIM.TWIN_DASH, ANIM.TWIN_GALE, ANIM.TWIN_FLURRY, ANIM.SET_TRAP]); // 쌍검사 · 사냥꾼 덫 설치
 // 강타: 휘두르는 동안 보는 쪽으로 힘차게 나아간다 ([시작, 끝](초), 가장 빠를 때 m/초. 서버 이동 검사 0.1초에 1.3m 안쪽)
 // 몽둥이 0.6m쯤 · 목검 0.65m쯤(숙이며 크게 베어 내린다) · 단검 0.5m쯤(뛰어오르며)
 const STRIKE_STEP = { [ANIM.STRIKE_CLUB]: [[0.42, 0.62], 4.5], [ANIM.STRIKE_SWORD]: [[0.42, 0.6], 5], [ANIM.STRIKE_KNIGHT]: [[KNIGHT_BASH.dur + 0.42, KNIGHT_BASH.dur + 0.6], 5], [ANIM.TWIN_STRIKE]: [[0.42, 0.58], 5], [ANIM.STRIKE_DAGGER]: [[0.2 + DAGGER_CHARGE.sec, 0.38 + DAGGER_CHARGE.sec], 4] }; // 단검은 웅크려 기를 모으는 동안은 제자리, 일어서며 베어 올릴 때 뛰어나간다
@@ -1487,8 +1487,9 @@ function hitFx(char, action, n = 1) {
   const gale = !!galeS;
   const whirl = action === 'swordWhirl' || action === 'knightWhirl' || action === 'twinWhirl' || great?.kind === 'whirl'; // 회전베기: 둘레 어느 쪽이든 맞고, 한 번에 SKILLS.whirl.power 배 (다섯 번 · 나무 쌍검은 여덟 번에 나눠서)
   const strike = /^(club|sword|dagger|knight|twin)Strike$/.test(action) ? SKILLS.strike : null; // 강타 스킬: 더 멀리·넓게, 더 세게
+  const flurry = action === 'twinFlurry'; // 연속 베기 (쌍검사 Lv 35): 앞쪽을 여덟 번
   const up = twin ? JOB2_SKILLS.dual : {}; // 나무 쌍검은 강베기·회전베기를 여러 번에 나눠 벤다 (합은 같게)
-  const power = action === 'knifeShadow' ? SKILLS.assassinStep.power : rc ? rc.power : great ? great.power : gale ? galeS.power : whirl ? up.whirl?.power ?? SKILLS.whirl.power : strike ? up.slash?.power ?? strike.power : 1;
+  const power = action === 'knifeShadow' ? SKILLS.assassinStep.power : flurry ? SKILLS.twinFlurry.power : rc ? rc.power : great ? great.power : gale ? galeS.power : whirl ? up.whirl?.power ?? SKILLS.whirl.power : strike ? up.slash?.power ?? strike.power : 1;
   const tw2 = JOB2_TOOL[meleeWeapon]; // 2차 무기 데이터 (치명타 더하기·몰아치기)
   const thrust = action === 'swordSlash3'; // 찌르기는 앞으로 길고 좁게 맞는다
   const dive = action === 'daggerSlam' || action === 'ninjaDive'; // 단검 더블 점프 공격 · 닌자 트리플 점프 공격: 내려온 길 전체가 맞는다
@@ -1506,14 +1507,14 @@ function hitFx(char, action, n = 1) {
 
   if (action === 'clubSmash' || action === 'chop') {
     // 몽둥이: 사람 → 바위 → 나무 → 땅 순서로 맞은 것을 찾는다 · 도끼: 나무
-    const reach = thrust ? 1.9 : dive ? 0.6 : strike ? 1.15 : 0.95;
+    const reach = thrust ? 1.9 : dive ? 0.6 : strike || flurry ? 1.15 : 0.95;
     const hx = char.x + fx * reach;
     const hz = char.z + fz * reach;
     // 질풍베기: 내 캐릭터는 실제로 달린 거리만큼 (나무에 막혀 덜 갔으면 덜), 친구는 다 달렸다고 보고 거슬러 잰다
     const galeLen = char === me && local.galeFrom ? Math.hypot(char.x - local.galeFrom[0], char.z - local.galeFrom[1]) : galeS?.dist ?? rc?.dash;
     // 어썰트: 달리는 동안 베므로, 처음 벨 때도 내달릴 길 전체(출발 자리부터 dist m)를 벤다 (지나는 길의 몬스터는 두 번 다 맞는다)
     const assault = action === 'daggerGaleX' && char === me && local.galeFrom;
-    const hits = assault ? (ax, az, rot, bx, bz) => inGale(local.galeFrom[0] + Math.sin(rot) * galeS.dist, local.galeFrom[1] + Math.cos(rot) * galeS.dist, rot, bx, bz, galeS.dist, galeS.width) : rc?.dash ? (ax, az, rot, bx, bz) => inGale(ax, az, rot, bx, bz, galeLen, rc.width) : rc?.wide ? inStrike : great ? great.hits : gale ? (ax, az, rot, bx, bz) => inGale(ax, az, rot, bx, bz, galeLen, galeS.width) : whirl ? (ax, az, rot, bx, bz) => inWhirl(ax, az, bx, bz) : strike ? inStrike : thrust ? inThrust : dive ? inDive : inSwing;
+    const hits = assault ? (ax, az, rot, bx, bz) => inGale(local.galeFrom[0] + Math.sin(rot) * galeS.dist, local.galeFrom[1] + Math.cos(rot) * galeS.dist, rot, bx, bz, galeS.dist, galeS.width) : rc?.dash ? (ax, az, rot, bx, bz) => inGale(ax, az, rot, bx, bz, galeLen, rc.width) : rc?.wide ? inStrike : great ? great.hits : gale ? (ax, az, rot, bx, bz) => inGale(ax, az, rot, bx, bz, galeLen, galeS.width) : whirl ? (ax, az, rot, bx, bz) => inWhirl(ax, az, bx, bz) : strike || flurry ? inStrike : thrust ? inThrust : dive ? inDive : inSwing;
     // 친구는 잠자리채로만 때릴 수 있다 (checkNetBonks): 몽둥이는 사람을 지나간다
     const rock = action === 'clubSmash' ? village.nearRock(hx, hz, 0.7) : -1;
     const tree = village.nearTree(hx, hz, action === 'chop' ? 1.2 : 0.7);
@@ -8286,6 +8287,7 @@ function updateMe(dt) {
     }
     else if (local.act === ANIM.SLASH3) speed = glide(THRUST_STEP, THRUST_SPEED);
     else if (STRIKE_STEP[local.act]) speed = Math.max(glide(...STRIKE_STEP[local.act]), local.act === ANIM.STRIKE_KNIGHT ? glide(KNIGHT_BASH.push, 4) : 0); // 기사: 방패로 밀칠 때도 한 걸음
+    else if (local.act === ANIM.TWIN_FLURRY) { speed = glide(TWIN_FLURRY.move, 2.1); aimTurn(inp, dt, SWING_TURN); } // 연속 베기: 1m 가까이 밀고 나아간다 · 이어 치는 타처럼 벨 쪽을 틀 수 있다
     else if (local.act === ANIM.ROGUE_GALE) speed = glide(ROGUE_GALE_DASH, SKILLS.galeCross.dist * Math.PI / (2 * (ROGUE_GALE_DASH[1] - ROGUE_GALE_DASH[0]))); // 어썰트: 단숨에 내달린다
     else if (local.act === ANIM.NINJA_DASH) speed = glide(GALE.dash, JOB2.ninja.dash.dash * Math.PI / (2 * (GALE.dash[1] - GALE.dash[0]))); // 닌자 대시 공격: 질풍베기처럼 짧게 내달린다
     else if (local.act === ANIM.ROGUE8) speed = glide(GALE.dash, JOB2.rogue.combo[3].dash * Math.PI / (2 * (GALE.dash[1] - GALE.dash[0]))); // 로그 8타: 질풍베기처럼 짧게 내달린다

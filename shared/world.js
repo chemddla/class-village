@@ -105,6 +105,7 @@ export const ANIM = {
   GREAT_THRUST: 105, // 대검사 2차 액티브 '대검 찌르기': 칼을 왼 허리로 가져와 기를 모았다가 오른발을 내딛으며 앞으로 곧게 찌른다
   GREAT_DASH: 101, GREAT_AIR: 102, GREAT_SLAM: 103, // 대검 대시 공격(달려들며 올려벤 칼을 등 뒤로 넘김) · 점프 공격(내려베기) · 더블 점프 공격(착지하며 내려찍기)
   TWIN1: 110, TWIN2: 111, TWIN3: 117, TWIN_STRIKE: 112, TWIN_WHIRL: 113, TWIN_AIR: 114, TWIN_SLAM: 115, TWIN_DASH: 116, TWIN_GALE: 118, // 쌍검사(2차 전직): 기본 공격 3동작(오른손 · 왼손 · 두 칼 X자) · X자 강베기 · 두 팔 벌려 회전베기 · 점프·더블 점프·대시 공격 · 2차 액티브 X자 돌진베기
+  TWIN_FLURRY: 108, // 쌍검사 Lv 35 액티브 '연속 베기': 번갈아 내려베기 넷 · 양팔 펴고 비스듬히 돌며 올려베기 둘 · 내려오며 X 자 베기 둘
   KNIGHT_STANCE: 107, // 기사 Lv 35 액티브 '방어태세': 방패를 앞에 쿵 세우고 버티며 보호막을 두른다
   GUARD_KNIGHT: 119, // 기사 2차 액티브 '방패 들기': 키를 누르고 있는 동안 방패를 앞에 세우고 버틴다
   CROSS_SHOT: 124, CROSS_SHOT2: 125, CROSS_RELOAD: 126, STREAM_SHOT: 127, // 석궁수: 어깨에 대고 한 발 (SHOT·SHOT2 번갈아: 이어 쏴도 새로 쏜 줄 알게) · 크랭크 장전 · 2차 액티브 '볼트 난사'
@@ -586,6 +587,10 @@ export const SKILLS = {
     dist: 4.5, width: 0.9, key: 'D',
     weapons: { twinSword: ANIM.TWIN_GALE },
     desc: '앞으로 단숨에 내달리며 지나가는 길의 몬스터를 X 자로 두 번 베어요' },
+  // 연속 베기: 조금씩 나아가며 앞쪽(강베기 범위 inStrike)을 hits 번, 한 번에 power 배로 벤다 (합 5.6배 + 몰아치기가 여덟 번 쌓인다)
+  twinFlurry: { name: '연속 베기', icon: '⚔️', type: 'active', job: 'warrior', j2: 'dual', lv: 35, mp: 45, cool: 10, power: 0.7, hits: 8, key: 'F',
+    weapons: { twinSword: ANIM.TWIN_FLURRY },
+    desc: '번갈아 내려 베고, 비스듬히 돌며 올려 베고, 내려오며 X 자로 앞쪽 몬스터를 빠르게 8번 베어요' },
   // 방패 들기: 키를 누르고 있는 동안 방패를 세운 채 버틴다 (못 움직임). 그동안 맞으면 어느 쪽에서 오든 take 만큼만 아프고, 막아 낸 피해 1 마다 blockMp 마나가 든다
   //   (마나가 모자라면 방패가 풀려 그대로 맞는다). 드는 동안은 마나가 저절로 차지 않는다
   //   누른 지 parry 초 안에 맞으면 패링: 피해 없이 공격을 튕겨 내고, 때린 몬스터는 공격이 끊겨 stun 초 동안 멈춘다 (서버가 1초까지만 전함)

@@ -51,6 +51,16 @@ for (const [name, def] of Object.entries(ACTIONS)) {
   assert.ok(Math.abs(greatWhirlStop(W.from + W.turn * 1.2) - (W.from + W.turn * 2)) < 1e-9);
 }
 
+// 연속 베기: 스킬에 적힌 수만큼 벤다
+{
+  const { SKILLS } = await import('../../../shared/world.js');
+  const p = createAnimator();
+  let n = 0;
+  p.play('twinFlurry', () => { n++; });
+  run(p, ACTIONS.twinFlurry.duration + 0.1);
+  assert.equal(n, SKILLS.twinFlurry.hits);
+}
+
 // 3) 제자리 한 바퀴(2π) 뒤 대기로 돌아갈 때 반대로 되감지 않음
 {
   const p = createAnimator();

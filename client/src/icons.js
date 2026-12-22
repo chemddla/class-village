@@ -157,6 +157,8 @@ export const svg = (node, name, color) => {
 const CUSTOM = {
   // 대회전 (대검사 스킬): 비스듬히 든 대검 둘레로 휘두른 자국이 한 바퀴
   greatSpin: [['path', { d: 'M8 13L16.5 4.5L21 3L19.5 7.5L11 16z', wash: '#c9c2b8' }], ['path', { d: 'M6 12l6 6', wash: 'none' }], ['path', { d: 'M8.5 15.5L4 20', wash: 'none' }], ['path', { d: 'M3 11a9 9 0 0 1 8-8', wash: 'none' }], ['path', { d: 'M21 13a9 9 0 0 1-7 8', wash: 'none' }], ['path', { d: 'M17.5 21.5L14 21l1-3.5', wash: 'none' }]],
+  // 연속 베기 (쌍검사 스킬): 크기가 다른 벤 자국 세 줄 (감싼 면으로 그리면 까맣게 뭉친다)
+  twinFlurry: [['path', { d: 'M2.5 10C7 9.5 10 6.5 10.5 2', wash: 'none' }], ['path', { d: 'M3.5 18C11.5 17 17.5 11 18 3', wash: 'none' }], ['path', { d: 'M13 21C17.5 20 20.5 17 21.5 12.5', wash: 'none' }]],
   // 방어태세 (기사 스킬): 큰 방패 앞에 겹쳐 선 막 하나
   knightStance: [['path', { d: 'M9 3L15.5 5.5V11c0 5-2.5 8-6.5 10C5 19 2.5 16 2.5 11V5.5z', wash: '#e0b07a' }], ['path', { d: 'M9 8v7M6 11.5h6', wash: 'none' }], ['path', { d: 'M18.5 3.5c3.5 5 3.5 12-1.5 17', wash: 'none' }]],
   stairs: [['path', { d: 'M3 20h5v-5h5v-5h5V5h3' }]],

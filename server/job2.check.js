@@ -165,6 +165,9 @@ assert.equal(skillOf('whirl', 'warrior', 'great').weapons.greatSword, undefined,
 assert.ok(skillOf('whirl', 'warrior', 'dual').weapons.woodSword, '목검 회전베기도 남음');
 assert.equal(skillOf('whirl', 'warrior', 'knight').weapons.twinSword, undefined);
 // 강베기 1.1 두 번 = 2.2
+assert.deepEqual(SKILLS.twinFlurry.weapons, { twinSword: ANIM.TWIN_FLURRY });
+const W0 = await import('../shared/world.js');
+assert.ok(W0.knowsSkill('twinFlurry', [], 'warrior', 35, 'dual') && !W0.knowsSkill('twinFlurry', [], 'warrior', 34, 'dual') && !W0.knowsSkill('twinFlurry', [], 'warrior', 40, 'great'));
 assert.equal(JOB2_SKILLS.dual.slash.power * JOB2_SKILLS.dual.slash.hits, 2.2);
 // 2차 전직을 끝내면 무기를 받는다 (두 번 받지 않음)
 const w = { ...fresh(30), j2: 'dual' };

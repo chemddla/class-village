@@ -1,0 +1,38 @@
+<!doctype html><html lang="ko"><head><meta charset="UTF-8"><title>연속 베기 보기</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#cfe9f7;font-family:'Malgun Gothic',sans-serif;color:#4a3b2a}canvas{display:block}
+#ui{position:fixed;left:12px;top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}b{font-size:18px}
+button{font:700 14px 'Malgun Gothic';padding:6px 14px;border:0;border-radius:999px;background:#fffaf0;cursor:pointer}button.on{background:#ffd45e}
+#n{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);font-size:26px;font-weight:900;background:#fffaf0dd;padding:4px 18px;border-radius:999px}</style></head>
+<body><div id="ui"><b>쌍검사 · 연속 베기</b><button data-s="1" class="on">실제 빠르기</button><button data-s="0.4">느리게</button><button data-s="0.15">아주 느리게</button><button id="v">뒤에서 보기</button></div><div id="n"></div>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { createVillager, PRESETS } from './src/villager/villager.js';
+import { syncToon } from './src/villager/toon.js';
+import { ACTIONS } from './src/villager/actions.js';
+const r = new THREE.WebGLRenderer({ antialias: true }); r.toneMapping = THREE.ACESFilmicToneMapping; document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#cfe9f7');
+scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.add(new THREE.HemisphereLight(0xdbeeff, 0xffe8d6, 0.75));
+const sun = new THREE.DirectionalLight('#fff1e0', 1.6); sun.position.set(1, 2, 3); scene.add(sun);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(1.6, 48), new THREE.MeshBasicMaterial({ color: '#b9dc9a' })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.003; scene.add(floor);
+const cam = new THREE.PerspectiveCamera(26, 1, 0.1, 60);
+const size = () => { r.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }; addEventListener('resize', size); size();
+const v = createVillager(PRESETS.boy); v.equip('twinSword'); scene.add(v.root);
+// 칼자국: 칼 밑동 ~ 끝을 잇는 띠
+const ribbon = (sock) => { const N = 14, g = new THREE.BufferGeometry(), pos = new Float32Array(N * 6), ix = []; for (let i = 0; i < N - 1; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(ix); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xfffbe8, transparent: true, opacity: 0.75, side: 2, depthWrite: false })); m.frustumCulled = false; scene.add(m);
+  let pts = []; return (on, t) => { pts = pts.filter((p) => t - p.t < 0.13); if (on) { const o = v.rig[sock]; const box = o.children[0]; box.updateWorldMatrix(true, true); const e = box.matrixWorld.elements, d = new THREE.Vector3(e[4], e[5], e[6]).normalize(), a = o.getWorldPosition(new THREE.Vector3()); pts.push({ t, a: a.clone().addScaledVector(d, 0.12), b: a.addScaledVector(d, 0.42) }); if (pts.length > N) pts.shift(); }
+    m.visible = pts.length > 1; for (let i = 0; i < N; i++) { const p = pts[Math.min(i, pts.length - 1)]; if (p) { p.a.toArray(pos, i * 6); p.b.toArray(pos, i * 6 + 3); } } g.attributes.position.needsUpdate = true; }; };
+const R = ribbon('rightSocket'), L = ribbon('leftSocket');
+let rate = 1, back = false, t = 0, at = -1, hit = 0, last = performance.now();
+const def = ACTIONS.twinFlurry, names = ['내려베기 (오른칼)', '내려베기 (왼칼)', '내려베기 (오른칼)', '내려베기 (왼칼)', '대각선 회전 올려베기 (오른칼)', '대각선 회전 올려베기 (왼칼)', '내려오며 X자 베기', '내려오며 X자 베기'];
+for (const b of document.querySelectorAll('[data-s]')) b.onclick = () => { rate = +b.dataset.s; document.querySelectorAll('[data-s]').forEach((x) => x.classList.toggle('on', x === b)); };
+document.getElementById('v').onclick = (e) => { back = !back; e.target.textContent = back ? '앞에서 보기' : '뒤에서 보기'; };
+v.setAction('idle');
+const step = (dt) => { t += dt; if (at < 0 ? t > 0.7 : t - at > def.duration + 0.6) { at = t; v.setAction('twinFlurry'); } else if (at >= 0 && t - at > def.duration && v.action !== 'idle') v.setAction('idle');
+  v.update(t, dt); const u = (t - at) / def.duration; hit = at < 0 || u > 1 ? 0 : def.hitAt.filter((h) => u >= h).length; scene.updateMatrixWorld(true); R(at >= 0 && u < 1 && v.trailOn, t); L(at >= 0 && u < 1 && v.trailOnL, t); };
+const frame = () => { requestAnimationFrame(frame); const now = performance.now(); let dt = Math.min(0.05, (now - last) / 1000) * rate; last = now; for (; dt > 1e-6; dt -= 1 / 120) step(Math.min(dt, 1 / 120)); syncToon(v.root, true);
+  cam.position.set(back ? -1.2 : 1.4, 1.25, back ? -4.2 : 4.2); cam.lookAt(0, 0.62, 0); if (cam.aspect < 1) cam.position.multiplyScalar(1.25); r.render(scene, cam); document.getElementById('n').textContent = hit ? `${hit}번째 · ${names[hit - 1]}` : '준비'; };
+frame(); window.__go = step;
+</script></body></html>

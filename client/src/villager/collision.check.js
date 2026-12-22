@@ -115,4 +115,28 @@ for (const r of report) {
   }
   assert.ok(qs.every((q) => q.angleTo(qs[0]) < 1e-3), '보정이 프레임마다 누적됨');
 }
+// 4) 연속 베기(쌍검사): 맞히는 순간마다 칼 면이나 등이 아니라 날이 앞서 나간다
+if (!only || only.includes('twinFlurry')) {
+  const v = makeVillager();
+  v.equip('twinSword');
+  let t = 0;
+  const step = () => { v.update(t += 1 / 120, 1 / 120); v.root.updateMatrixWorld(true); };
+  for (let i = 0; i < 60; i++) step();
+  v.setAction('twinFlurry');
+  const t0 = t, tip = {}, off = [];
+  const { hitAt, duration } = ACTIONS.twinFlurry;
+  while (t - t0 < duration) {
+    step();
+    for (const [k, odd] of [['rightSocket', 0], ['leftSocket', 1]]) {
+      const m = v.rig[k].getObjectByName('목검날'), p = m.localToWorld(new THREE.Vector3(0, 0.3, 0));
+      const [edge, axis] = [new THREE.Vector3(), new THREE.Vector3()];
+      m.matrixWorld.extractBasis(edge, axis, new THREE.Vector3());
+      const go = tip[k] && p.clone().sub(tip[k]).projectOnPlane(axis);
+      hitAt.forEach((h, n) => { if (n % 2 === odd && Math.abs(t - t0 - h * duration) < (n === 4 || n === 5 ? 0.06 : 0.02)) off.push([n + 1, THREE.MathUtils.radToDeg(edge.angleTo(go))]); });
+      tip[k] = p;
+    }
+  }
+  assert.equal(new Set(off.map(([n]) => n)).size, 8);
+  for (const [n, a] of off) assert.ok(a < 25, `연속 베기 ${n}타: 날이 움직이는 쪽과 ${a.toFixed(0)}도 어긋남 (dual-actions.js SPIN_R·SPIN_L 을 다시 맞춘다)`);
+}
 console.log('collision.check: ok');
