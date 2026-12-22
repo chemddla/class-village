@@ -2893,6 +2893,7 @@ export function createAnimator(rate = 18) {
   let off = 0;
   let blendFrom = null;
   let blendT = null; // 섞기 시작한 때 (offset 으로 중간부터 시작해도 처음부터 센다)
+  let link = 0; // 앞 동작의 팔 · 칼 자세에서 이만큼(초) 섞어 이어 붙인다 (equipment.js linkArms)
   let regrip = false; // 이번 동작은 쥔 자리도 앞 동작에서 섞어 옮긴다 (equipment.js fx.regrip)
   let speed = 1; // 일회성 동작 재생 빠르기 (로그 단도: 단검 베기를 빠르게)
   let warp = 0; // 빠르기 때문에 더 흐른 시간 (초)
@@ -2917,6 +2918,7 @@ export function createAnimator(rate = 18) {
       blendFrom = fromLoop || resume || prev ? { ...cur } : null;
       blendT = null;
       regrip = resume;
+      link = ACTIONS[next]?.armLink?.[name] ?? 0;
       name = ACTIONS[next] ? next : 'idle';
       start = null;
       warp = 0;
@@ -2964,6 +2966,7 @@ export function createAnimator(rate = 18) {
           }
         }
       }
+      if (link) { fx.armLink = link; link = 0; }
       if (regrip) { fx.regrip = def.blendIn ?? BLEND_IN; regrip = false; }
       // 장비가 들고 다니는 동안 몸 자세에 더하는 값 (equipment.js EQUIPMENT[].pose · 대검)
       const add = rig.carryPose?.(name);

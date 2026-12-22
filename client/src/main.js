@@ -657,8 +657,9 @@ const COMBO_AT = { [ANIM.SMASH]: 0.47, [ANIM.SMASH2]: 0.405, [ANIM.SMASH3]: 0.55
   [ANIM.DAGGER1]: 0.322, [ANIM.DAGGER2]: 0.204, [ANIM.DAGGER3]: 0.285, [ANIM.DAGGER5]: 0.24, [ANIM.DAGGER4]: 0.322,
   [ANIM.ROGUE5]: 0.244, [ANIM.ROGUE6]: 0.26, [ANIM.ROGUE7]: 0.476, // 로그 5~7타: 휘두른 끝 자세 (길이 × 끝 키)
   [ANIM.TWIN1]: 0.307, [ANIM.TWIN2]: 0.307, [ANIM.TWIN3]: 0.45 }; // 나무 쌍검: 목검 1타(0.384초)를 0.8배로 빠르게, 오른손 ↔ 왼손 · X자는 벤 끝 자세에서 // 단검: 휘두른 끝 자세에 닿자마자
+// 연속 베기는 마지막 타를 맞힌 직후 (느린 기기에서 한 장면이 길어도 8타가 빠지지 않게 0.07초 둔다)
 // 쌍검사 대시·더블 점프 X자 베기가 벤 끝 자세(= 3타 끝 = 1타 시작 자세)에 닿는 때(초, dual-actions.js twinDash·twinSlam): 여기부터 공격키로 곧장 1타
-const TWIN_X_END = { [ANIM.TWIN_DASH]: 0.62 * 0.59 * 0.48 / 0.46, [ANIM.TWIN_SLAM]: 0.74 * 0.85 + 0.02 + (0.59 - 0.46) * 0.6 };
+const TWIN_X_END = { [ANIM.TWIN_DASH]: 0.62 * 0.59 * 0.48 / 0.46, [ANIM.TWIN_SLAM]: 0.74 * 0.85 + 0.02 + (0.59 - 0.46) * 0.6, [ANIM.TWIN_FLURRY]: TWIN_FLURRY.hits[7] + 0.1 };
 // 2차 전직 무기(단도·기사 검·대검): 대시 공격·더블 점프 공격으로 벤 직후 공격키를 누르면(누르고 있어도) 곧장 기본 1타로 잇는다.
 // 단검 대시는 1타 뒤 저절로 2타를 베므로 그 2타(DAGGER_DASH2)에서 잇는다 · 나무 쌍검은 twinChain
 const JOB2_CHAIN = new Set([ANIM.NINJA_DASH, ANIM.NINJA_DIVE, ANIM.DAGGER_DASH2, ANIM.DAGGER_SLAM, ANIM.SLASH_DASH, ANIM.SLASH_SLAM, ANIM.GREAT_DASH, ANIM.GREAT_SLAM]);
@@ -4295,7 +4296,8 @@ function useSkill(id) {
     // 활은 조준하는 중(아직 화살을 쓰지 않음)이나 쏜 시위가 다 떨린 뒤에 바로 넘어간다
     const el = actTime(local.act) - local.actLeft;
     const bowReady = bow && (local.act === ANIM.BOW_AIM || (local.act === ANIM.BOW_SHOT && el >= REDRAW_AT));
-    if (!bowReady && (!NEXT_SWING[local.act] || el < COMBO_AT[local.act])) {
+    const cut = anim === ANIM.TWIN_FLURRY && NEXT_SWING[local.act]; // 연속 베기: 기본 공격을 휘두르는 중이라도 끊고 바로 쓴다
+    if (!bowReady && !cut && (!NEXT_SWING[local.act] || el < COMBO_AT[local.act])) {
       // 지팡이·마법책 볼을 쏘는 동작 중에 누른 스킬(명상·아이스 애로우 …)은 버리지 않고 기억해 두었다가 그 동작이 끝나자마자 쓴다
       // (지팡이 볼은 이어 치기 표에 없어 쏘는 1초 가까이 스킬 키를 그냥 무시했다: 명상을 눌러도 바로 시작하지 않았다)
       if (STAFF_SHOTS.has(local.act)) local.queued = { id, key: local.skillKey, at: performance.now() };

@@ -14,7 +14,7 @@ import './assassin-actions.js'; // 어쌔신 나이프 찌르기 (ACTIONS 에 �
 import './hunt-actions.js'; // 사냥꾼 덫 설치 동작 (ACTIONS 에 더한다)
 import './work-actions.js'; // 고양이 NPC 가 건물에서 일하는 동작 (ACTIONS 에 더한다)
 import { makeTrap } from '../trap-model.js';
-import { EQUIPMENT, attachEquipment, disposeEquipment, updateEquipment, straightenWrists } from './equipment.js';
+import { EQUIPMENT, attachEquipment, disposeEquipment, updateEquipment, straightenWrists, linkArms } from './equipment.js';
 import { resolveArmCollision } from './collision.js';
 
 const PI = Math.PI;
@@ -4049,6 +4049,7 @@ export function createVillager(options = {}, { texScale = 1, hairSegs = 720, seg
     if (rig.handTrap) rig.handTrap.visible = !!fx.trapHand;
     resolveArmCollision(rig, dt); // 팔이 몸·옷 속으로 들어가지 않게 (장비 IK까지 끝난 뒤)
     straightenWrists(rig); // 팔꿈치가 옮겨진 뒤에도 손목은 아래팔과 한 줄로
+    linkArms(rig, state.equipment === 'twinSword', fx.armLink, dt);
     if (rig.umbrella) placeUmbrella(rig, umbOn && UMB_ACTS.has(player.action));
     if (rig.tailAcc) { // 꼬리 살랑: 서 있으면 느리게, 걸으면 발걸음처럼 크게
       const go = player.action === 'run' ? 1 : player.action === 'walk' || player.action === 'crouchWalk' ? 0.7 : 0;

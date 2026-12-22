@@ -139,4 +139,20 @@ if (!only || only.includes('twinFlurry')) {
   assert.equal(new Set(off.map(([n]) => n)).size, 8);
   for (const [n, a] of off) assert.ok(a < 25, `연속 베기 ${n}타: 날이 움직이는 쪽과 ${a.toFixed(0)}도 어긋남 (dual-actions.js SPIN_R·SPIN_L 을 다시 맞춘다)`);
 }
+// 5) 기본 공격을 끊고 연속 베기로, 연속 베기에서 곧장 기본 1타로 넘어가도 칼끝이 한 장면에 튀지 않는다
+if (!only || only.includes('twinFlurry')) {
+  const v = makeVillager();
+  v.equip('twinSword');
+  let t = 0;
+  const tips = () => { v.root.updateMatrixWorld(true); return ['rightSocket', 'leftSocket'].map((k) => v.rig[k].getObjectByName('목검날').localToWorld(new THREE.Vector3(0, 0.3, 0))); };
+  const play = (sec) => { for (let s = 0; s < sec - 1e-6; s += 1 / 60) v.update(t += 1 / 60, 1 / 60); };
+  const cuts = ['twinSlash1', 'twinSlash2', 'twinSlash3'].flatMap((a) => [0.05, 0.12, 0.2, 0.3].map((s) => [a, s, 'twinFlurry']));
+  for (const [a, s, b] of [...cuts, ['twinFlurry', 1.32, 'twinSlash1'], ['twinFlurry', 1.45, 'twinSlash1']]) {
+    v.setAction('idle'); play(0.8); v.setAction(a); play(s);
+    const p = tips();
+    v.setAction(b); play(1 / 60);
+    const d = Math.max(...tips().map((x, i) => x.distanceTo(p[i])));
+    assert.ok(d < 0.12, `${a} ${s}초 → ${b}: 칼끝이 한 장면에 ${(d * 100).toFixed(0)}cm 튐 (dual-actions.js armLink)`);
+  }
+}
 console.log('collision.check: ok');
