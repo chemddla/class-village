@@ -999,7 +999,7 @@ function startSure(char) {
 // ── 힐러 (SKILLS.heal · bless): 십자가를 다 든 순간 서버에 알리면, 서버가 누구에게 얼마인지 정해 모두에게 돌려준다 (server/healer.js) ──
 function castHealer(char, id) {
   if (char === me) room?.send('healer', id);
-  HealerFx.release(char, id); // 십자가에서 십자 반짝임
+  HealerFx.release(char, id); // 십자가에서 둥근 빛과 작은 조각
 }
 const charOf = (sid) => (sid === room?.sessionId ? me : others.get(sid)?.char);
 // 힐: 받은 사람은 자기 체력에 더하고, 실제로 찬 만큼을 서버에 알린다 (환영 퀘스트)
