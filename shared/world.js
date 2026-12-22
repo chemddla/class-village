@@ -98,12 +98,14 @@ export const ANIM = {
   WHIRL: 84, // 회전베기 (전사 Lv 20 스킬): 목검을 옆으로 쭉 뻗고 팽이처럼 세 바퀴 돌며 둘레를 여러 번 벤다
   TALK: 88, NOD: 89, // 고양이끼리 이야기: 손짓하며 말하기 · 두 손을 모으고 고개를 끄덕이며 듣기
   STRIKE_KNIGHT: 90, WHIRL_KNIGHT: 91, BLOCK_KNIGHT: 92, // 기사(2차 전직) 강베기: 방패로 밀치고 나서 벤다 · 회전베기: 방패를 몸에 붙이고 검만 뻗어 돈다 · 방패 막기(특성): 방패를 세워 받아 낸다
-  GREAT_SLASH: 96, GREAT_STRIKE: 97, GREAT_WHIRL: 98, // 대검사(2차 전직) 나무 대검: 기본 공격 1타(비스듬히 크게) · 강베기(머리 위로 들었다 땅 내리찍기) · 회전베기(수평 두 바퀴)
+  GREAT_SLASH: 96, GREAT_STRIKE: 97, // 대검사(2차 전직) 나무 대검: 기본 공격 1타(비스듬히 크게) · 강베기(머리 위로 들었다 땅 내리찍기)
+  GREAT_WHIRL: 98, GREAT_WHIRL_END: 106, // 대검사 Lv 35 액티브 '대회전': 키를 누르고 있는 동안 대검을 수평으로 뻗고 돈다 · 떼면 돌던 바퀴를 마저 돌고 버티며 멈춘다
   GREAT_SLASH2: 99, GREAT_SLASH3: 100, // 대검 기본 공격 2타(되휘두르기) · 3타(머리 위로 들어 크게 내려베기)
   GREAT_SLASH3C: 104, // 대검 기 모은 3타: 3타를 칼을 다 들어 올릴 때까지 누르고 있으면 몸을 더 틀어 기를 모았다가 더 크게 벤다
   GREAT_THRUST: 105, // 대검사 2차 액티브 '대검 찌르기': 칼을 왼 허리로 가져와 기를 모았다가 오른발을 내딛으며 앞으로 곧게 찌른다
   GREAT_DASH: 101, GREAT_AIR: 102, GREAT_SLAM: 103, // 대검 대시 공격(달려들며 올려벤 칼을 등 뒤로 넘김) · 점프 공격(내려베기) · 더블 점프 공격(착지하며 내려찍기)
   TWIN1: 110, TWIN2: 111, TWIN3: 117, TWIN_STRIKE: 112, TWIN_WHIRL: 113, TWIN_AIR: 114, TWIN_SLAM: 115, TWIN_DASH: 116, TWIN_GALE: 118, // 쌍검사(2차 전직): 기본 공격 3동작(오른손 · 왼손 · 두 칼 X자) · X자 강베기 · 두 팔 벌려 회전베기 · 점프·더블 점프·대시 공격 · 2차 액티브 X자 돌진베기
+  KNIGHT_STANCE: 107, // 기사 Lv 35 액티브 '방어태세': 방패를 앞에 쿵 세우고 버티며 보호막을 두른다
   GUARD_KNIGHT: 119, // 기사 2차 액티브 '방패 들기': 키를 누르고 있는 동안 방패를 앞에 세우고 버틴다
   CROSS_SHOT: 124, CROSS_SHOT2: 125, CROSS_RELOAD: 126, STREAM_SHOT: 127, // 석궁수: 어깨에 대고 한 발 (SHOT·SHOT2 번갈아: 이어 쏴도 새로 쏜 줄 알게) · 크랭크 장전 · 2차 액티브 '볼트 난사'
   SET_TRAP: 154, // 사냥꾼 2차 액티브 '덫 설치': 허리 키트에서 덫을 꺼내 쪼그려 앉아 발 앞에 놓는다
@@ -316,9 +318,9 @@ export function statsOf(lv, job = '') {
   }
   return s;
 }
-// 싸움 무기: 몽둥이는 누구나, 그 밖의 무기는 전직한 직업의 무기만 (생활 도구는 언제나). 테스트 서버(free)에서는 무기 시험을 위해 모두 풀어 둔다
+// 싸움 무기: 몽둥이는 누구나, 그 밖의 무기는 전직한 직업의 무기만 (생활 도구는 언제나). 테스트 서버도 같다 (다른 무기 시험은 /knight 같은 전직 명령으로)
 export const WEAPONS = ['club', 'woodSword', 'bow', 'staff', 'dagger', 'knightSword', 'twinSword', 'greatSword', 'longBow', 'crossbow', 'flameStaff', 'frostBook', 'stormBand', 'windDagger', 'shuriken', 'woodKnife', 'huntBow'];
-export const canWield = (tool, job, free = false, j2 = '') => free || tool === 'club' || !WEAPONS.includes(tool) || JOBS[job]?.weapon === tool || JOB2[j2]?.tool === tool;
+export const canWield = (tool, job, j2 = '') => tool === 'club' || !WEAPONS.includes(tool) || JOBS[job]?.weapon === tool || JOB2[j2]?.tool === tool;
 // 2차 무기가 빌려 쓰는 1차 무기 동작 (휘두르기·연속 공격·맞는 범위는 그 무기 것 그대로, 세기·내구도만 2차 무기 것)
 export const WEAPON_BASE = { knightSword: 'woodSword', longBow: 'bow', flameStaff: 'staff', frostBook: 'staff', stormBand: 'staff', windDagger: 'dagger', huntBow: 'bow' }; // 장궁도 활 동작·화살 그대로 (사거리·세기만 JOB2.long) · 나무 스태프도 지팡이 동작·마법 볼 그대로 (파이어볼은 지팡이만: SKILLS.fireball.weapons)
 export const swingAs = (tool) => WEAPON_BASE[tool] ?? tool;
@@ -564,13 +566,20 @@ export const SKILLS = {
   gale: { name: '질풍베기', icon: '⚡', type: 'active', job: 'thief', lv: 20, mp: 25, cool: 6, power: 3.0, dist: 4.5, width: 0.8, key: 'S',
     weapons: { dagger: ANIM.GALE },
     desc: '앞으로 단숨에 내달리며 지나가는 길의 몬스터를 모두 베어요' },
-  // 2차 직업 액티브: j2 로 2차 전직하면 저절로 배운다 (퀘스트 없음, knowsSkill). lv 는 2차 전직 레벨(JOB2_LEVEL)과 같게
+  // 2차 직업 액티브: j2 로 2차 전직하고 lv 가 되면 저절로 배운다 (퀘스트 없음, knowsSkill). 첫 스킬의 lv 는 2차 전직 레벨(JOB2_LEVEL)과 같게, 두 번째는 35
   // 대검 찌르기: 기를 모았다가 앞으로 뛰어들며 찔러, 앞으로 reach m · 좌우 width m 안의 몬스터를 모두 한 번에 power 배로 꿰뚫는다
   //   (대검 기본 공격은 넓은 부채꼴, 이것은 멀리 한 줄. 세기는 목검 기준: 대검 한 대 배수 2.1 은 붙지 않는다 · client/src/great.js)
   greatThrust: { name: '대검 찌르기', icon: '🗡️', type: 'active', job: 'warrior', j2: 'great', lv: 30, mp: 35, cool: 9, power: 4.0,
     reach: 3.2, width: 0.7, key: 'D',
     weapons: { greatSword: ANIM.GREAT_THRUST },
     desc: '기를 모았다가 앞으로 뛰어들며 찔러, 한 줄로 선 몬스터를 모두 꿰뚫어요' },
+  // 대회전: 키를 누르고 있는 동안 대검을 뻗고 계속 돌며 둘레 radius m 안을 gap 초마다 power 배로 벤다 (한 바퀴에 두 번, 천천히 움직일 수 있음)
+  //   mp 는 시작할 때, mpHit 는 벨 때마다 든다 (도는 동안 마나가 차지 않고, 모자라면 멈춘다). cool 은 멈춘 때부터
+  //   맞은 몬스터는 stiff 초 굳는다 (보스는 그만큼 멈칫할 뿐, 레이드 보스는 굳지 않음). 세기는 목검 기준 (client/src/great.js)
+  greatSpin: { name: '대회전', icon: '🌪️', type: 'active', job: 'warrior', j2: 'great', lv: 35, mp: 20, mpHit: 9, cool: 10, power: 0.9,
+    gap: 0.35, radius: 2.6, stiff: 0.15, key: 'F',
+    weapons: { greatSword: ANIM.GREAT_WHIRL },
+    desc: '누르는 동안 대검을 휘두르며 돌아 둘레의 몬스터를 계속 베어요. 맞은 몬스터는 잠깐 굳어요. 도는 동안 천천히 움직일 수 있고, 벨 때마다 마나가 들어요' },
   // X자 돌진베기: 질풍베기처럼 보는 쪽으로 dist m 를 단숨에 내달리며(몬스터는 뚫고 지나간다) 두 칼을 X 자로 엇갈려 벤다.
   //   지나온 길 옆 width m 안의 몬스터를 오른칼 · 왼칼 두 번(hits) 한 번에 power 배씩 (합 4배: 대검 찌르기와 같게, 몰아치기도 두 번 쌓인다)
   twinGale: { name: '돌진베기', icon: '❌', type: 'active', job: 'warrior', j2: 'dual', lv: 30, mp: 35, cool: 8, power: 2.0, hits: 2,
@@ -583,6 +592,10 @@ export const SKILLS = {
   guard: { name: '방패 들기', icon: '🛡️', type: 'active', job: 'warrior', j2: 'knight', lv: 30, mp: 0, cool: 1.5, take: 0.2, blockMp: 0.5, parry: 0.25, stun: 1, key: 'D',
     weapons: { knightSword: ANIM.GUARD_KNIGHT },
     desc: '누르는 동안 방패로 막아 덜 아파요. 맞기 바로 전에 누르면 공격을 튕겨 내요 (패링)' },
+  // 방어태세: dur 초 동안 최대 체력의 shield 만큼 보호막(체력보다 먼저 깎임, client/src/shield.js)이 생기고 받는 피해가 take 배가 된다 (보호막이 다 깎여도 피해 감소는 남는다)
+  knightStance: { name: '방어태세', icon: '🛡️', type: 'active', job: 'warrior', j2: 'knight', lv: 35, mp: 40, cool: 40, dur: 20, shield: 0.2, take: 0.7, key: 'F',
+    weapons: { knightSword: ANIM.KNIGHT_STANCE },
+    desc: '20초 동안 최대 체력의 20%만큼 보호막이 생기고, 받는 피해가 30% 줄어요. 보호막은 체력보다 먼저 깎여요' },
   // 차지샷: 키를 누르고 있는 동안 기를 모은다. stages[n].at 초를 넘기면 그 단계 (1단계 = 끝까지 당긴 보통 자세, 2단계 = 엉덩이를 더 빼고 더 깊이 앉아 더 세게 당김)
   //   떼면 그 단계로 쏜다 (1단계 전에 떼면 1단계가 될 때 쏜다). power 한 발 배수 · pierce 꿰뚫고 더 맞히는 몬스터 수 · 화살 1개
   charge: { name: '차지샷', icon: '💫', type: 'active', job: 'archer', j2: 'long', lv: 30, mp: 30, cool: 7, key: 'F',

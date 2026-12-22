@@ -103,7 +103,9 @@ button, input, textarea, select { font-family: inherit; }
 #stats .bar i {
   box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.35), inset 0 -2px 0 rgba(0, 0, 0, 0.12);
 }
-#stats em { width: 26px; text-align: right; font-style: normal; font-size: 12px; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* 보호막: 체력 끝에 이어 붙는 흰 막대 */
+#stats .bar u { position: absolute; inset: 0 auto 0 0; width: 0; background: #fff; box-shadow: inset 2px 0 0 #a9b8c9, inset 0 -3px 0 #d5dfea; }
+#stats em { min-width: 26px; text-align: right; font-style: normal; font-size: 12px; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
 #stats .hp .ic { color: #d6473c; }
 #stats .mp .ic { color: #3f7fd6; }
 #stats .hp i { background: linear-gradient(90deg, #e2574c, #ff8a6e); }
@@ -1390,6 +1392,7 @@ body:has(#burger-game:not(.hidden)) #toast { z-index: 60; } /* 주방 화면 위
 #status-fx .fx small { font-size: 10.5px; font-weight: 700; opacity: 0.8; font-variant-numeric: tabular-nums; }
 #status-fx .fx.slow { background: #fff1d2; border-color: #f2b53a; color: #8a5a10; }
 #status-fx .fx.stun { background: #fff8cf; border-color: #ffd23a; color: #7a6208; }
+#status-fx .fx.stance { background: #fff; border-color: #a9b8c9; color: #4a5a6e; }
 #status-fx .fx.poison { background: #eef8d8; border-color: #8cc63f; color: #4a6a12; }
 #status-fx .fx.bleed { background: #ffe3e3; border-color: #e0525a; color: #8a1e26; }
 #status-fx .fx.dizzy { background: #f1eaff; border-color: #b79cf0; color: #5a3d9a; }

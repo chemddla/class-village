@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
+    {"name": "eomgom-test", "runtimeExecutable": "npx", "runtimeArgs": ["concurrently", "node server/index.js", "vite preview client --outDir C:/Users/USER/AppData/Local/Temp/claude/s/536373639619/scratchpad/dg-dist --port 5187 --strictPort"], "env": { "GAME_PORT": "2687", "DATA_DIR": "C:/Users/USER/AppData/Local/Temp/claude/s/536373639619/scratchpad/dg-data", "TEACHER_PASSWORD": "1" }, "port": 5187},
     {
       "name": "village",
       "url": "http://localhost:5173",
@@ -58,6 +59,53 @@
         "--strictPort"
       ],
       "port": 5183
+    },
+    {
+      "name": "village-sim",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "concurrently",
+        "node server/index.js",
+        "vite preview client --outDir C:/Users/USER/AppData/Local/Temp/claude/s/935509699795/scratchpad/sim-dist --host --port 5176 --strictPort"
+      ],
+      "env": {
+        "GAME_PORT": "2576",
+        "VITE_GAME_PORT": "2576",
+        "DATA_DIR": "C:/Users/USER/AppData/Local/Temp/claude/s/935509699795/scratchpad/sim-data2",
+        "TEACHER_PASSWORD": "1"
+      },
+      "port": 5176
+    },
+    {
+      "name": "village-sim-dev",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "client",
+        "--port",
+        "5177",
+        "--strictPort"
+      ],
+      "env": {
+        "VITE_GAME_PORT": "2576"
+      },
+      "port": 5177
+    },
+    {
+      "name": "village-sim2",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "concurrently",
+        "node C:/Users/USER/AppData/Local/Temp/claude/s/023629776613/scratchpad/simwt/server/index.js",
+        "vite preview C:/Users/USER/AppData/Local/Temp/claude/s/023629776613/scratchpad/simwt/client --outDir C:/Users/USER/AppData/Local/Temp/claude/s/023629776613/scratchpad/simwt/sim-dist --host --port 5178 --strictPort"
+      ],
+      "env": {
+        "GAME_PORT": "2576",
+        "VITE_GAME_PORT": "2576",
+        "DATA_DIR": "C:/Users/USER/AppData/Local/Temp/claude/s/935509699795/scratchpad/sim-data2",
+        "TEACHER_PASSWORD": "1"
+      },
+      "port": 5178
     }
   ]
 }

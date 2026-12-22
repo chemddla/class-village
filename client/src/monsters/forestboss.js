@@ -201,7 +201,7 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
   const STATS = monsterStats(kind, lv);
   if (hpMul !== 1) STATS.hp = Math.round(STATS.hp * hpMul); // 던전: 함께 들어간 사람 수만큼 (shared/dungeon.js dgMobMul)
   const BODY_R = SP.bodyR;
-  const body = SP.create({ fxParent: scene, outlineScale: OUTLINE_SCALE });
+  const body = SP.create({ fxParent: scene, outlineScale: OUTLINE_SCALE, ground: (x, z) => -curveDrop(x, z) });
   const root = body.root;
   root.scale.setScalar(SCALE * SP.size);
   scene.add(root);
@@ -315,6 +315,7 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
   let targets = [];
   // 저만의 기술: 이어 달릴 횟수(사냥 몰이) · 여러 번 닿는 기술의 몇 번째 · 잠수 기다림 · 붓질 줄 방향과 닿는 때
   let chainLeft = 0, sub = 0, diveCool = 7;
+  let riseT = 9; // 물속에서 솟아오르기 시작한 지 (초, surface)
   let strokeA = [], strokeHits = [];
   let prowlT = 5, prowlSide = 1, backT = 0; // 맴돌기 남은 시간 · 도는 쪽 · 뒤로 물러날 남은 시간
   // 왕두꺼비: 혀 줄 방향과 닿는 때 · 이번 혀에 이미 붙잡았나 · 뛰는 길(덮치기·폴짝) · 곁에 붙어 있은 시간
@@ -1020,12 +1021,15 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
       return { x: at[0], z: at[1], y: 0.6, dmg, kind, lv: STATS.lv, id, dead: hp <= 0 };
     },
     update,
+    // 물보라와 함께 물속에서 솟아오름 (연꽃 늪의 왕악어: 연잎 다리가 떠오를 때)
+    surface() { riseT = 0; const gy = -curveDrop(px, pz); FX.burst('splash', 30, px, gy + 0.3, pz, { floor: gy, power: 1.6, ring: true }); },
     setShown(on) { onShown = !!on; if (!on) { ringMesh.mesh.visible = false; hideWarns(); for (const p of piles) p.g.visible = false; } },
     // 숲을 나가면 장면에서 빼고 그래픽 장치에서도 내린다
     dispose() {
       minions.length = 0; // 졸개는 숲 몬스터 목록에 있어 main 이 함께 치운다
       root.removeFromParent();
       disposeTree(root);
+      body.dispose?.();
       for (const m of allMarks) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); }
       for (const sp of puddles) { sp.m.mesh.removeFromParent(); sp.m.mesh.geometry.dispose(); sp.m.mesh.material.dispose(); sp.glob.removeFromParent(); if (pool) { sp.glob.geometry.dispose(); sp.glob.material.dispose(); } }
       for (const p of piles) p.g.removeFromParent(); // 도토리·더미 모양과 색은 모든 보스가 함께 쓴다 (내리지 않음)
@@ -1068,7 +1072,8 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
     closeT = SP.ooze && state === 'fight' && me && Math.hypot(me.x - px, me.z - pz) < SP.ooze.near ? closeT + dt : 0;
 
     if (state === 'dead') {
-      if (motionT > durOf('die')) { state = 'gone'; goneFor = 0; clearPuddles(); }
+      // 몸이 사라진 뒤에도 연기·나뭇잎이 다 가라앉을 때까지 기다림 (던전은 gone 이면 바로 치워서 조각이 공중에 멈춰 남았다)
+      if (motionT > durOf('die') + 1.6) { state = 'gone'; goneFor = 0; clearPuddles(); }
     } else if (state === 'gone') {
       goneFor += dt;
       if (goneFor > RESPAWN && !follow) { // 제자리에서 자는 모습으로 다시 나타남 (따르는 화면은 받은 상태로)
@@ -1175,7 +1180,7 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
       heap.rotation.z = 0.08 * shake;
       heap.position.y = 0.04 * Math.abs(shake);
     }
-    shadow.visible = !hidden();
+    shadow.visible = !hidden() && !(state === 'dead' && motionT > durOf('die'));
     splatStep(dt, meLocal);
     inkStep(dt, meLocal);
     mistStep(dt, meLocal);
@@ -1203,7 +1208,8 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
     }
     body.update(dt);
     blendPose(dt);
-    const sink = SP.dive ? sinkY() : 0;
+    riseT += dt;
+    const sink = SP.dive ? Math.max(sinkY(), SP.dive.depth * Math.max(0, 1 - riseT / 0.8) ** 2) : 0;
     root.position.set(px, -curveDrop(px, pz) - sink, pz);
     root.rotation.y = heading;
     if (SP.dive) root.children[0].visible = !underwater() || sink < SP.dive.depth * 0.95; // 다 잠기면 몸을 감춤 (물 밑 땅이 비쳐 보이지 않게)

@@ -3,13 +3,15 @@ import assert from 'node:assert/strict';
 import { isBlocked, inField, FIELD_DG_GATE, FIELD_MONSTERS, FIELD_MAP, portalArrive, PORTALS } from './world.js';
 import { inRace } from './race.js';
 import {
-  DG, DG_SLOTS, DG_LONG, DG_ZONES, DG_LINKS, DG_MOBS, DG_GATES, DG_OPEN, dgSlot, inDungeon, dgWorld, dgZoneAt, dgMobId, dgMobOf, DUNGEONS,
-  dgOpenCount, dgExitPortal, dgArrive,
+  DG, DG_SLOTS, DG_LONG, DG_ZONES, DG_LINKS, DG_MOBS, DG_OPEN, dgSlot, inDungeon, dgWorld, dgZoneAt, dgMobId, dgMobOf, DUNGEONS,
+  dgOpenMask, dgReach, dgExitPortal, dgArrive, dgMudAt, dgBridgeAt,
 } from './dungeon.js';
 
 const AG = DUNGEONS[0]; // 애기곰의 숲길
 const dgZoneMobs = (g) => AG.zoneMobs[g];
-const openAll = () => DG_OPEN.fill(DG_GATES);
+const DG_GATES = AG.links.length; // 한 줄 던전이라 문 수 = 길목 수
+const first = (n) => (1 << n) - 1; // 앞에서부터 길목 n 개가 열림
+const openAll = () => DG_OPEN.fill(first(DG_GATES));
 const closeAll = () => DG_OPEN.fill(1);
 
 // 칸: 들판·경주장과 겹치지 않고, 좌표가 cm int16(±327m) 안
@@ -44,9 +46,9 @@ for (let k = 0; k < DG_SLOTS.length; k++) {
 // 길목: 문이 열리면 지나가고 닫히면 막힘. 0번 문은 늘 열림
 for (const [g, L] of DG_LINKS.entries()) {
   const w = dgWorld(0, L.gx, L.gz);
-  DG_OPEN[0] = g + 1;
+  DG_OPEN[0] = first(g + 1);
   assert.ok(!isBlocked(w.x, w.z), `${g}번 문 열림`);
-  DG_OPEN[0] = g;
+  DG_OPEN[0] = first(g);
   if (g > 0) assert.ok(isBlocked(w.x, w.z), `${g}번 문 닫힘`);
   const side = dgWorld(0, L.gx + L.uz * 3.5, L.gz - L.ux * 3.5);
   assert.ok(isBlocked(side.x, side.z), `${g}번 길목 옆은 숲`);
@@ -107,13 +109,14 @@ for (let g = 1; g < DG_GATES; g++) assert.ok(dgZoneMobs(g).length > 0, `${g}구�
 
 // 열린 문 수: 앞 구역부터 차례로
 const dead = new Set();
-assert.equal(dgOpenCount(AG, dead), 1);
+assert.equal(dgOpenMask(AG, dead), first(1));
 for (const i of dgZoneMobs(2)) dead.add(i);
-assert.equal(dgOpenCount(AG, dead), 1, '1구역을 건너뛰고 2구역만 잡아도 안 열림');
+assert.equal(dgOpenMask(AG, dead), first(1), '1구역을 건너뛰고 2구역만 잡아도 안 열림');
 for (const i of dgZoneMobs(1)) dead.add(i);
-assert.equal(dgOpenCount(AG, dead), 3);
+assert.equal(dgOpenMask(AG, dead), first(3));
 for (const g of [3, 4]) for (const i of dgZoneMobs(g)) dead.add(i);
-assert.equal(dgOpenCount(AG, dead), DG_GATES);
+assert.equal(dgOpenMask(AG, dead), first(DG_GATES));
+assert.deepEqual([...dgReach(AG, first(3))], [0, 1, 2, 3], '열린 문까지만 닿음');
 closeAll();
 
 // 포탈: 도착 자리는 다닐 수 있고, 들판 입구 포탈은 들판 몬스터 자리·나무와 떨어져 있다
@@ -154,8 +157,8 @@ console.log('dungeon.check (난이도): ok');
 import { dgCrowd, dgMobMul, DG_ELITE, DG_MAX } from './dungeon.js';
 DG_OPEN.fill(0);
 assert.ok(!reach(0, DG_ZONES[0], DG_ZONES[1]), '출발 전에는 1구역으로 못 감');
-assert.equal(dgOpenCount(AG, new Set(), false), 0);
-assert.equal(dgOpenCount(AG, new Set(), true), 1);
+assert.equal(dgOpenMask(AG, new Set(), false), 0);
+assert.equal(dgOpenMask(AG, new Set(), true), 1);
 DG_OPEN.fill(1);
 assert.ok(reach(0, DG_ZONES[0], DG_ZONES[1]), '출발하면 1구역까지 감');
 DG_OPEN.fill(0);
@@ -179,7 +182,7 @@ assert.equal(monsterStats('aegom', 25).hp, 3060, '매우 어려움 애기곰 체
 assert.ok(monsterStats('aegom', 20).hp > monsterStats('chul', 20).hp * 1.3, '같은 Lv20 이면 철필통대장보다 단단 (2026-12-13 철필통대장을 메인 퀘스트 필드보스답게 올려 2배 → 1.3배)');
 {
   const all = new Set(DG_MOBS.map((_, i) => i).filter((i) => i !== DG_BOSS));
-  assert.equal(dgOpenCount(AG, all), DG_GATES, '구역 몬스터를 다 잡으면 곰굴까지 열림 (보스는 세지 않음)');
+  assert.equal(dgOpenMask(AG, all), first(DG_GATES), '구역 몬스터를 다 잡으면 곰굴까지 열림 (보스는 세지 않음)');
 }
 { // 애기곰은 굴 속에서 자고, 몸(반지름 약 1m)이 들어갈 만큼 굴이 넓다 · 굴 뒤는 막힘
   const b = DG_MOBS[DG_BOSS], cave = DG_ZONES[DG_BOSS_ZONE];
@@ -240,7 +243,7 @@ import { DG_CREEK, creekPoint, creekHalf, DG_OPEN as OPEN2 } from './dungeon.js'
   for (const dt of [-4, 4]) assert.ok(dungeonBlocked(...at(creekPoint(b.t + dt, 0))), `다리 옆(${dt}m) 물은 막힘`);
   for (const i of DG_MOBS.keys()) assert.ok(!dungeonBlocked(sx + DG_MOBS[i].dx, DG.z + DG_MOBS[i].dz, 0.5), `몬스터 ${i} 자리가 막힘`);
   // 문 다 열고 걸어서 닿는지 (0.5m 칸으로 퍼져 나가기)
-  const keep = OPEN2[k]; OPEN2[k] = DG_GATES;
+  const keep = OPEN2[k]; OPEN2[k] = first(DG_GATES);
   const S = 0.5, key = (i, j) => i * 10000 + j;
   const start = [Math.round(DG_ZONES[0].dx / S), Math.round(DG_ZONES[0].dz / S)];
   const seen = new Set([key(...start)]); const q = [start];
@@ -301,12 +304,12 @@ for (const [kind, D] of ALL_DG.entries()) {
   for (const m of D.mobs) assert.ok(MONSTERS[m.kind], `${D.name} 몬스터 ${m.kind} 있음`);
   assert.equal(D.mobs.filter((m) => m.boss).length, 1, `${D.name} 보스 하나`);
   assert.equal(D.mobs[D.boss].zone, D.bossZone, `${D.name} 보스는 마지막 구역`);
-  for (let g = 1; g < D.gates; g++) assert.ok(D.zoneMobs[g].length > 0, `${D.name} ${g}구역에 몬스터`);
+  for (const L of D.links) for (const g of L.need ?? []) assert.ok(D.zoneMobs[g].length > 0, `${D.name} ${g}구역에 몬스터`);
   assert.ok(dgLvRange(D, DG_DIFFS.length - 1)[1] <= MON_TOP_LV, `${D.name} 몬스터 레벨 한도`);
   for (let d = 1; d < D.lv.length; d++) assert.ok(dgEntryLv(kind, d) > dgEntryLv(kind, d - 1), `${D.name} 입장 레벨이 오름`);
   // 칸 0 에 이 던전을 펼치고 문을 모두 열면 입구에서 보스방까지 걸어서 이어짐 (몬스터 자리도 막히지 않음)
   const keep = [DG_KIND[0], DG_OPEN[0]];
-  DG_KIND[0] = kind; DG_OPEN[0] = D.gates;
+  DG_KIND[0] = kind; DG_OPEN[0] = first(D.links.length);
   const sx = DG_SLOTS[0];
   const S = 0.5, key = (i, j) => `${i},${j}`;
   const start = [Math.round((sx + D.exit.dx) / S), Math.round((DG.z + D.exit.dz - 2) / S)];
@@ -319,7 +322,7 @@ for (const [kind, D] of ALL_DG.entries()) {
       seen.add(k); q.push([ni, nj]);
     }
   }
-  for (const zn of D.zones) assert.ok(seen.has(key(Math.round((sx + zn.dx) / S), Math.round((DG.z + zn.dz) / S))), `${D.name} ${zn.name} 까지 걸어감`);
+  for (const zn of D.zones) if (!D.blocks?.some((b) => b.dx === zn.dx && b.dz === zn.dz)) assert.ok(seen.has(key(Math.round((sx + zn.dx) / S), Math.round((DG.z + zn.dz) / S))), `${D.name} ${zn.name} 까지 걸어감`); // 한가운데 그루터기가 있는 구역은 아래 '갈라지는 던전' 이 본다
   for (const m of D.mobs) assert.ok(!dungeonBlocked(sx + m.dx, DG.z + m.dz, 0.5) || m.boss, `${D.name} ${m.kind} 자리 비어 있음`);
   [DG_KIND[0], DG_OPEN[0]] = keep;
   // 들어가는 포탈: 그 맵의 걸을 수 있는 곳, 포탈 앞(나오는 자리)이 비어 있음
@@ -328,6 +331,72 @@ for (const [kind, D] of ALL_DG.entries()) {
 }
 assert.equal(new Set(ALL_DG.map((D) => D.key)).size, ALL_DG.length, '던전 이름표가 겹치지 않음');
 console.log('dungeon.check (던전마다): ok');
+
+// ── 갈라지는 던전 (엄마곰의 굴 · 왕악어의 연꽃 늪): 실제로 걸어서 닿는 구역이 dgReach 와 같다 · 갈림길 순서 자유 · 진짜 샛길 하나로만 늑대 길에 ──
+{
+  let D = ALL_DG[1];
+  const sx = DG_SLOTS[0];
+  assert.deepEqual(D.ways, [5, 6, 7]);
+  // 구역끼리 겹치거나 길목이 다른 구역에 닿으면 문을 돌아서 갈 수 있다
+  for (const { zones } of [ALL_DG[1], ALL_DG[2]]) zones.forEach((a, i) => zones.forEach((b, j) => { if (j > i) assert.ok(Math.hypot(a.dx - b.dx, a.dz - b.dz) > a.r + b.r + 2, `${a.name}·${b.name} 떨어짐`); }));
+  const keep = [DG_KIND[0], DG_OPEN[0]];
+  DG_KIND[0] = 1;
+  const walk = (mask) => { // 입구에서 걸어서 닿는 구역 (0.5m 칸)
+    DG_OPEN[0] = mask;
+    const got = new Set(), seen = new Set(), q = [[Math.round(D.zones[0].dx * 2), Math.round(D.zones[0].dz * 2)]];
+    while (q.length) {
+      const [i, j] = q.pop(), k = `${i},${j}`;
+      if (seen.has(k) || dungeonBlocked(sx + i / 2, DG.z + j / 2)) continue;
+      seen.add(k);
+      const g = dgZoneAt(sx + i / 2, DG.z + j / 2);
+      if (g >= 0) got.add(g);
+      q.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]);
+    }
+    return [...got].sort((a, b) => a - b);
+  };
+  const reach = (mask) => [...dgReach(D, mask)].sort((a, b) => a - b);
+  for (const way of D.ways) for (const order of [[1, 2, 3, 8], [1, 3, 2, 8]]) {
+    const dead = new Set(D.zoneMobs[way]);
+    const at = (started = true) => { const m = dgOpenMask(D, dead, started, way); assert.deepEqual(walk(m), reach(m), `샛길 ${way}: 걸어서 닿는 곳 = dgReach`); return reach(m); };
+    assert.deepEqual(at(false), [0], '출발 전에는 입구에 갇힘');
+    const want = [[0, 1], [0, 1, 2, 3], [0, 1, 2, 3], [0, 1, 2, 3, 4, 5, 6, 7, 8], D.zones.map((_, g) => g)];
+    want.forEach((w, n) => {
+      if (n) for (const i of D.zoneMobs[order[n - 1]]) dead.add(i);
+      assert.deepEqual(at(), w, `샛길 ${way}, ${order} 가운데 ${n}곳 비움`);
+    });
+    const mask = dgOpenMask(D, new Set(), true, way) | first(5); // 고목 마당까지 열고 진짜 샛길만 막아 보면 늑대 길에 못 간다
+    const only = D.links.findIndex((L) => L.way && L.a === way);
+    assert.ok(!walk(mask & ~(1 << only)).includes(8), '가짜 샛길로는 늑대 길에 못 감');
+  }
+  // 연꽃 늪: 고리는 어느 쪽부터 돌아도 되고, 둔덕(5·6)은 안 비워도 되고, 셋을 다 비워야 보스 섬 다리가 떠오름
+  D = ALL_DG[2];
+  DG_KIND[0] = 2;
+  const ring = [0, 1, 2, 3, 4, 5, 6];
+  for (const order of [[1, 2, 4, 3], [1, 3, 4, 2], [1, 4, 3, 2]]) {
+    const dead = new Set();
+    const at = (started = true) => { const m = dgOpenMask(D, dead, started); assert.deepEqual(walk(m), reach(m), '연꽃 늪: 걸어서 닿는 곳 = dgReach'); return reach(m); };
+    assert.deepEqual(at(false), [0], '출발 전에는 나루터에 갇힘');
+    [[0, 1], ring, ring, ring, [...ring, 7]].forEach((w, n) => {
+      if (n) for (const i of D.zoneMobs[order[n - 1]]) dead.add(i);
+      assert.deepEqual(at(), w, `연꽃 늪 ${order} 가운데 ${n}곳 비움`);
+    });
+  }
+  { // 진흙: 수렁의 절반 넘게 · 둑길은 진흙 · 마른 둔덕과 연잎 섬은 아님 · 떠오른 다리만 밟힘 (모든 길목이 열린 채)
+    const mud = (lx, lz) => dgMudAt(sx + lx, DG.z + lz);
+    const zn = D.zones[3];
+    let n = 0, m = 0;
+    for (let x = -zn.r; x <= zn.r; x += 0.5) for (let z = -zn.r; z <= zn.r; z += 0.5) if (Math.hypot(x, z) < zn.r) { n++; if (mud(zn.dx + x, zn.dz + z)) m++; }
+    assert.ok(m / n > 0.5 && m / n < 0.8, `수렁 진흙 넓이 ${m / n}`);
+    for (const L of D.links) { assert.equal(mud(L.gx, L.gz), L.mud, '둑길만 진흙'); assert.equal(dgBridgeAt(sx + L.gx, DG.z + L.gz), L.need ? L : undefined, '떠오른 다리'); }
+    assert.ok(!mud(-18, 20) && !mud(14, 24), '연잎 섬 · 마른 둔덕');
+    DG_OPEN[0] = 0;
+    assert.equal(dgBridgeAt(sx, DG.z + 53), undefined, '아직 안 떠오른 다리');
+    DG_KIND[0] = 0;
+    assert.ok(!dgMudAt(sx, DG.z), '애기곰의 숲길에는 진흙이 없음');
+  }
+  [DG_KIND[0], DG_OPEN[0]] = keep;
+}
+console.log('dungeon.check (갈라지는 던전): ok');
 
 // 입장료 (2026-12-17): 애기곰 쉬움은 공짜 · 상점이 서기 전엔 모두 공짜 · 던전마다 어려울수록 비싸다
 import { DG_FEE, dgFee } from './dungeon.js';

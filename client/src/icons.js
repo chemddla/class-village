@@ -8,6 +8,7 @@ import {
   ArrowLeftRight, Send, Snail,
   Brush, Eraser, ImageUp, Undo2, Trash2, PaintBucket,
 } from 'lucide';
+import { trace } from './path-trace.js';
 
 // 색연필 선: lucide 선을 따라 다시 긋는다 (굵기 W 로 고르게)
 // 열린 획은 양 끝 TAPER 만큼 가늘어지고, 선 가운데는 살짝 떨린다. 연필 결·가장자리 떨림은 #lu-pencil 필터
@@ -28,9 +29,8 @@ export const DEFS = `<defs><filter id="lu-pencil" x="-15%" y="-15%" width="130%"
 <feColorMatrix in="h" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -2.2 0 0 0 1.8" result="ha"/>
 <feComposite in="SourceGraphic" in2="ha" operator="in"/>
 </filter></defs>`;
-host.innerHTML = `${DEFS}<path/>`;
+host.innerHTML = DEFS;
 document.body.append(host);
-const meas = host.lastChild;
 
 const f = (v) => +v.toFixed(2);
 const dot = (x, y, r) => `M${f(x - r)} ${f(y)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0`;
@@ -84,9 +84,7 @@ function toPath(tag, a) {
 
 // 하위 경로 하나 → 색연필 획 { body: 고른 굵기 선, tips: 가늘어지는 양 끝 }
 function pencil({ d, closed }, seed) {
-  meas.setAttribute('d', d);
-  const L = meas.getTotalLength();
-  const at = (s) => meas.getPointAtLength(Math.min(L, Math.max(0, s)));
+  const { len: L, at } = trace(d);
   const p0 = at(0), p1 = at(L);
   if (L < 0.1) return { body: '', tips: dot(p0.x, p0.y, R), fill: false };
   if (Math.hypot(p1.x - p0.x, p1.y - p0.y) < 0.02) closed = true;
@@ -157,6 +155,10 @@ export const svg = (node, name, color) => {
 
 // lucide 에 없는 그림: 같은 규칙(24×24 · 선 2 · 둥근 끝)으로 직접 그림
 const CUSTOM = {
+  // 대회전 (대검사 스킬): 비스듬히 든 대검 둘레로 휘두른 자국이 한 바퀴
+  greatSpin: [['path', { d: 'M8 13L16.5 4.5L21 3L19.5 7.5L11 16z', wash: '#c9c2b8' }], ['path', { d: 'M6 12l6 6', wash: 'none' }], ['path', { d: 'M8.5 15.5L4 20', wash: 'none' }], ['path', { d: 'M3 11a9 9 0 0 1 8-8', wash: 'none' }], ['path', { d: 'M21 13a9 9 0 0 1-7 8', wash: 'none' }], ['path', { d: 'M17.5 21.5L14 21l1-3.5', wash: 'none' }]],
+  // 방어태세 (기사 스킬): 큰 방패 앞에 겹쳐 선 막 하나
+  knightStance: [['path', { d: 'M9 3L15.5 5.5V11c0 5-2.5 8-6.5 10C5 19 2.5 16 2.5 11V5.5z', wash: '#e0b07a' }], ['path', { d: 'M9 8v7M6 11.5h6', wash: 'none' }], ['path', { d: 'M18.5 3.5c3.5 5 3.5 12-1.5 17', wash: 'none' }]],
   stairs: [['path', { d: 'M3 20h5v-5h5v-5h5V5h3' }]],
   ladder: [['path', { d: 'M8 3v18' }], ['path', { d: 'M16 3v18' }], ['path', { d: 'M8 7h8' }], ['path', { d: 'M8 12h8' }], ['path', { d: 'M8 17h8' }]],
   can: [['path', { d: 'M4 10h10v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z' }], ['path', { d: 'M7 10V8a2 2 0 0 1 4 0v2' }], ['path', { d: 'M14 13l5-5' }], ['path', { d: 'M17.5 5.5l3 3' }]],

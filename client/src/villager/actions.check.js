@@ -39,6 +39,18 @@ for (const [name, def] of Object.entries(ACTIONS)) {
   assert.equal(doneName, 'slash2');
 }
 
+// 대회전: 누르고 있는 동안 gap 초마다 벤다 · 떼면 바퀴가 끝나는 때(정면)에 멈춘다
+{
+  const { GREAT_WHIRL: W, greatWhirlStop } = await import('./great-actions.js');
+  const p = createAnimator();
+  let n = 0;
+  p.play('greatWhirl', () => { n++; });
+  run(p, W.from + W.turn * 3 + 0.02);
+  assert.equal(n, 6, '한 바퀴에 두 번');
+  assert.equal(greatWhirlStop(0), W.from + W.turn, '톡 눌러도 한 바퀴');
+  assert.ok(Math.abs(greatWhirlStop(W.from + W.turn * 1.2) - (W.from + W.turn * 2)) < 1e-9);
+}
+
 // 3) 제자리 한 바퀴(2π) 뒤 대기로 돌아갈 때 반대로 되감지 않음
 {
   const p = createAnimator();

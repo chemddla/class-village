@@ -1,12 +1,13 @@
 // 던전 (규칙 · 맵): 들판의 애기곰의 숲길 · 깊은 숲의 엄마곰의 굴. 던전들이 같은 칸(DG_SLOTS)을 함께 쓰고, 판을 열 때 그 칸에 어느 던전을 펼칠지 정한다 (DG_KIND). 화면(client/src/dungeon.js)과 서버(server/dungeon.js)가 함께 쓴다
 // 설계: docs/애기곰_던전_설계.md
+// 갈라지는 구조(엄마곰의 굴 · 왕악어의 연꽃 늪): docs/숲_늪_던전_구조_설계.md
 // 이 파일은 forest.js(아무것도 불러오지 않음) 말고는 다른 shared 파일을 불러오지 않는다 (world.js 가 isBlocked 에서 이 파일을 쓰므로, 서로 부르면 순서가 꼬인다)
 import { FOREST_DG } from './forest.js';
 import { SWAMP_DG } from './swamp.js';
 //
 // ── 규칙 (1단계: 길과 구역) ──
 // 1. 들판 가운데 공터 곁의 '애기곰의 숲길' 포탈(DG_GATE)로 들어가면 던전 0구역(입구)에 선다
-// 2. 길은 한 갈래: 0 입구 → 1 숲길 → 2 버섯 골짜기 → 3 개울가 → 4 꿀나무 언덕 → 5 곰굴. 구역은 둥근 빈터, 구역 사이는 좁은 길목
+// 2. 애기곰의 숲길은 길이 한 갈래 (엄마곰의 굴은 갈라졌다 모이고, 연꽃 늪은 보스 섬을 도는 고리다: 던전 정의의 links): 0 입구 → 1 숲길 → 2 버섯 골짜기 → 3 개울가 → 4 꿀나무 언덕 → 5 곰굴. 구역은 둥근 빈터, 구역 사이는 좁은 길목
 // 3. 길목 가운데는 가시덤불(문)로 막혀 있다. 문 g 는 g 구역과 g+1 구역 사이. 0번 문(입구 → 1구역)은 '출발!' 하면 열리고,
 //    g 구역(1~4)의 몬스터를 모두 쓰러뜨리면 g 번 문이 열린다 (앞 구역부터 차례로)
 // 4. 던전 몬스터는 다시 나타나지 않는다 (한 판에 한 번). 모두 공격형이고 나는 종류도 멀리 날아가지 않는다 (잡아야 넘어간다)
@@ -56,19 +57,26 @@ export const forestOpen = (dc) => dgCleared(dc, 0, DG_DIFFS.length - 1);
 // 'cub': 보스가 부르면 나오는 도우미 (처음엔 없음, 엄마곰이 부르는 애기곰). 체력은 DG_CUB 배
 // (들판 FIELD_MONSTERS 처럼 첫째는 반지름 r, 둘째부터는 그 안쪽 r/2 로 빙 돈다). 마지막 구역이 보스방
 // gate: 들어가는 포탈 자리 (map 'field' 면 들판 가운데에서 dx, dz · 'forest'·'swamp' 면 숲·늪 공터 FOREST_DG·SWAMP_DG 의 x, z, rot. world.js dgGateOf 가 월드 자리로)
+// links: 구역을 잇는 길목 [a 구역, b 구역, { need, way, half, mud }] (없으면 앞 구역부터 한 줄로)
+//   need: 출발한 뒤 이 구역들을 모두 비우면 열리는 문 · way: 샛길. 판마다 하나만 뽑혀(a 구역 번호) 처음부터 뚫려 있고 나머지는 끝까지 막힘 · 둘 다 없으면 문이 없는 길
+//   half: 길목 반폭 (없으면 DG_PATH) · mud: 진흙 둑길
+// water: 구역이 물 위의 섬. need 길목은 가시덤불 대신 물속에서 떠오르는 다리다 (닫혀 있으면 길 전체가 물)
+// mud · dry: 진흙 땅 · 그 안의 마른 둔덕 [[dx, dz, r], …] (칸 가운데에서). 진흙에서는 학생이 느려진다 (swamp.js SWAMP_MUD_SLOW)
+// blocks: 빈터 안에 부딪히는 것 { dx, dz, r } (칸 가운데에서)
 // den: 보스가 자는 굴 속이 있음 (애기곰 곰굴 DG_DEN) · creek: 3구역 개울 (DG_CREEK) — 둘 다 애기곰의 숲길만
 function makeDungeon(id, def) {
   const zones = def.zones;
   const mobs = zones.flatMap((zn, zone) => zn.mobs.flatMap(([x, z, r, ...list]) =>
     list.map(([kind, up, tag], k) => ({ zone, kind, up, elite: tag === 'elite', boss: tag === 'boss', cub: tag === 'cub', dx: zn.dx + x, dz: zn.dz + z, r: k ? r / 2 : r }))));
-  // 길목 g (g 구역 → g+1 구역): 두 구역 가운데를 잇는 선분 · 문 자리(가운데에서 잰 길이 t)
-  const links = zones.slice(0, -1).map((a, g) => {
-    const b = zones[g + 1];
+  // 길목: 두 구역 가운데를 잇는 선분 · 문 자리(가운데에서 잰 길이 t). 한 줄 던전은 g 구역 → g+1 구역 (앞 구역을 모두 비워야 열림)
+  const pairs = def.links ?? zones.slice(1).map((_, g) => [g, g + 1, { need: Array.from({ length: g }, (_, k) => k + 1) }]);
+  const links = pairs.map(([from, to, { need, way = false, half = DG_PATH, mud = false } = {}]) => {
+    const a = zones[from], b = zones[to];
     const len = Math.hypot(b.dx - a.dx, b.dz - a.dz);
     const ux = (b.dx - a.dx) / len;
     const uz = (b.dz - a.dz) / len;
     const gate = a.r + (len - a.r - b.r) / 2; // 두 구역 가장자리 사이 한가운데
-    return { ax: a.dx, az: a.dz, ux, uz, len, gate, gx: a.dx + ux * gate, gz: a.dz + uz * gate, rot: Math.atan2(ux, uz) };
+    return { a: from, b: to, need, way, half, mud, t0: a.r, t1: len - b.r, ax: a.dx, az: a.dz, ux, uz, len, gate, gx: a.dx + ux * gate, gz: a.dz + uz * gate, rot: Math.atan2(ux, uz) };
   });
   const last = zones.at(-1);
   // 나가는 곳: 0구역 남쪽 끝, 던전 안쪽(-z, 1구역 쪽)을 바라봄 · 탈출 포탈: 보스를 쓰러뜨리면 보스방 동쪽에 열림, 보스방 가운데를 바라봄
@@ -76,8 +84,8 @@ function makeDungeon(id, def) {
   const clear = { name: def.out, dx: last.dx + 6, dz: last.dz - 1, rot: -Math.PI / 2, ...def.clear };
   const exitPillars = [-1, 1].map((k) => ({ x: exit.dx + Math.cos(exit.rot) * DG_PORTAL.half * k, z: exit.dz - Math.sin(exit.rot) * DG_PORTAL.half * k, r: DG_PORTAL.pillar }));
   return {
-    ...def, id, zones, mobs, links, exit, clear, exitPillars,
-    gates: zones.length - 1, // 문 수 (구역 사이마다 하나)
+    ...def, id, zones, mobs, links, linear: !def.links, exit, clear, exitPillars,
+    ways: links.filter((L) => L.way).map((L) => L.a), // 진짜일 수 있는 샛길 구역들 (없으면 빈 목록)
     boss: mobs.findIndex((m) => m.boss), // 보스 차례 · 보스 싸움터 = 마지막 구역 빈터
     bossZone: zones.length - 1,
     zoneMobs: zones.map((_, g) => mobs.flatMap((m, i) => (m.zone === g ? [i] : []))), // g 구역 몬스터 차례 목록
@@ -112,23 +120,32 @@ export const DUNGEONS = [
     key: 'eomgom', name: '엄마곰의 굴', icon: '🐻', bossName: '엄마곰', out: '깊은 숲', lv: [25, 30, 35, 40],
     gate: { map: 'forest', ...FOREST_DG.eomgom },
     zones: [
-      { name: '입구', dx: 0, dz: 62, r: 7, mobs: [] },
-      { name: '부엉이 숲', dx: -6, dz: 40, r: 9, mobs: [
+      { name: '입구', dx: 0, dz: 64, r: 7, mobs: [] },
+      { name: '부엉이 갈림터', dx: 0, dz: 43, r: 9, mobs: [ // 비우면 양쪽 문이 함께 열림
         [-3, -2, 1.6, ['bueong', 0]], [3, -3, 1.6, ['bueong', 0]], [-2, 3, 1.4, ['bandi', 0]], [3, 3, 1.4, ['bueong', 1]],
       ] },
-      { name: '반딧불 골짜기', dx: 6, dz: 15, r: 10, mobs: [
-        [-4, -3, 1.8, ['bandi', 1], ['bandi', 1]], [4, -3, 1.8, ['bueong', 2], ['bandi', 2]], [0, 4, 1.4, ['saseum', 2]],
+      { name: '반딧불 골짜기', dx: -17, dz: 22, r: 9, mobs: [
+        [-3, -3, 1.6, ['bandi', 1], ['bandi', 1]], [4, -2, 1.6, ['bandi', 2], ['bandi', 3]], [0, 4, 1.4, ['bueong', 2]],
       ] },
-      { name: '사슴벌레 언덕', dx: -6, dz: -12, r: 10, mobs: [
-        [-4, -3, 1.8, ['saseum', 2], ['bandi', 3]], [4, -4, 1.8, ['saseum', 3], ['bueong', 3]], [1, 5, 1.1, ['saseum', 4, 'elite']], // 앞쪽(남쪽) 정예 사슴벌레
+      { name: '사슴벌레 언덕', dx: 17, dz: 22, r: 9, mobs: [
+        [-4, -2, 1.6, ['saseum', 2], ['saseum', 2]], [3, -4, 1.6, ['saseum', 3], ['bueong', 3]], [1, 4.5, 1.1, ['saseum', 4, 'elite']],
       ] },
-      { name: '늑대 길', dx: 5, dz: -40, r: 10, mobs: [
+      { name: '고목 마당', dx: 0, dz: 1, r: 10, mobs: [] }, // 몬스터 없음: 숨 돌리며 진짜 샛길 찾기 (큰 그루터기 blocks)
+      { name: '서쪽 샛길', dx: -19, dz: -19, r: 6, mobs: [[0, 0, 1.6, ['saseum', 3], ['bandi', 3]]] }, // 샛길 셋 가운데 진짜(판마다 뽑은 way) 하나만 몬스터가 없고 늑대 길로 이어짐
+      { name: '북쪽 샛길', dx: 0, dz: -21, r: 6, mobs: [[0, 0, 1.6, ['saseum', 3], ['bandi', 3]]] },
+      { name: '동쪽 샛길', dx: 19, dz: -19, r: 6, mobs: [[0, 0, 1.6, ['saseum', 3], ['bandi', 3]]] },
+      { name: '늑대 길', dx: 0, dz: -42, r: 10, mobs: [
         [-5, 0, 1.6, ['neukdae', 4], ['neukdae', 4]], [4, -4, 1.6, ['neukdae', 4], ['neukdae', 4]], [3, 4, 1.6, ['saseum', 4], ['bandi', 4]],
       ] },
-      { name: '엄마곰의 굴', dx: 0, dz: -70, r: 13, mobs: [ // 보스방: 엄마곰이 굴 앞에서 잔다 (레벨 = 입장 레벨 + 5) · 애기곰은 굴 안쪽에 있다가 부르면 나옴
+      { name: '엄마곰의 굴', dx: 0, dz: -69, r: 13, mobs: [ // 보스방: 엄마곰이 굴 앞에서 잔다 (레벨 = 입장 레벨 + 5) · 애기곰은 굴 안쪽에 있다가 부르면 나옴
         [0, -2, 0, ['eomgom', 5, 'boss']], [0, -10, 0, ['aegom', 0, 'cub']],
       ] },
     ],
+    links: [
+      [0, 1, { need: [] }], [1, 2, { need: [1] }], [1, 3, { need: [1] }], [2, 4, { need: [2, 3] }], [3, 4, { need: [2, 3] }],
+      [4, 5], [4, 6], [4, 7], [5, 8, { way: true }], [6, 8, { way: true }], [7, 8, { way: true }], [8, 9, { need: [8] }],
+    ],
+    blocks: [{ dx: 0, dz: 1, r: 1.8 }], // 고목 마당 가운데 큰 그루터기
   }),
   // 왕악어의 연꽃 늪: 안개 늪 버들 웅덩이의 던전 공터(SWAMP_DG) 포탈. 늪 몬스터(소금쟁이·물풀이·우렁이·가물치·왜가리·먹물 벼루) · 보스 왕악어
   // (몸·싸움은 client/src/monsters/akeo.js · forestboss.js: 물기 · 데굴데굴 돌진 · 꼬리 휘두르기 · 체력 30% 아래면 화나서 빨라짐)
@@ -136,24 +153,34 @@ export const DUNGEONS = [
   makeDungeon(2, {
     key: 'akeo', name: '왕악어의 연꽃 늪', icon: '🐊', bossName: '왕악어', out: '안개 늪', lv: [20, 25, 30, 35],
     gate: { map: 'swamp', ...SWAMP_DG },
+    water: true,
     zones: [
-      { name: '입구', dx: 0, dz: 62, r: 7, mobs: [] },
-      { name: '갈대 물길', dx: -6, dz: 40, r: 9, mobs: [
+      { name: '나루터', dx: 0, dz: 64, r: 7, mobs: [] },
+      { name: '갈대 섬', dx: 0, dz: 43, r: 9, mobs: [ // 비우면 양쪽 다리가 함께 떠오름
         [-3, -2, 1.6, ['somgeum', 0]], [3, -3, 1.6, ['somgeum', 0]], [-2, 3, 1.4, ['somgeum', 0]], [3, 3, 1.4, ['mulpul', 1]],
       ] },
-      { name: '연잎 징검다리', dx: 6, dz: 15, r: 10, mobs: [
-        [-4, -3, 1.8, ['ureong', 1], ['ureong', 1]], [4, -3, 1.8, ['somgeum', 2], ['mulpul', 2]], [0, 4, 1.4, ['mulpul', 2]],
+      { name: '연잎 섬', dx: -18, dz: 20, r: 9, mobs: [ // 마른 땅 · 수는 많고 쉬움
+        [-4, -2, 1.6, ['ureong', 1], ['ureong', 1]], [3.5, -3, 1.6, ['somgeum', 2], ['mulpul', 2]], [0, 4, 1.4, ['mulpul', 2]],
       ] },
-      { name: '버드나무 수렁', dx: -6, dz: -12, r: 10, mobs: [
-        [-4, -3, 1.8, ['gamul', 3], ['gamul', 3]], [4, -4, 1.8, ['waegari', 3]], [1, 5, 1.1, ['ureong', 4, 'elite']], // 앞쪽(남쪽) 정예 우렁이
+      { name: '버드나무 수렁', dx: 18, dz: 20, r: 9, mobs: [ // 땅의 3분의 2가 진흙 (마른 둔덕 dry 셋을 골라 싸움)
+        [-4, -2, 1.6, ['gamul', 3], ['gamul', 3]], [4, -3, 1.6, ['waegari', 3]], [1, 4.5, 1.1, ['ureong', 4, 'elite']],
       ] },
-      { name: '안개 늪', dx: 5, dz: -40, r: 10, mobs: [
-        [-5, 0, 1.6, ['waegari', 4], ['waegari', 4]], [4, -4, 1.6, ['meok', 4], ['meok', 4]], [3, 4, 1.6, ['gamul', 4], ['gamul', 4]],
+      { name: '안개 섬', dx: 0, dz: -58, r: 10, mist: 1.6, mobs: [ // 물안개가 가장 짙은 곳
+        [-5, 0, 1.6, ['waegari', 4], ['waegari', 4]], [4, -3, 1.6, ['meok', 4], ['meok', 4]],
       ] },
-      { name: '연꽃 늪', dx: 0, dz: -70, r: 13, mobs: [ // 보스방: 왕악어가 연꽃 왕좌 앞에서 잔다 (레벨 = 입장 레벨 + 5)
+      { name: '서쪽 둔덕', dx: -22, dz: -22, r: 6, mobs: [[0, 0, 1.6, ['gamul', 4]]] }, // 둑길 가운데 쉼터: 안 잡아도 됨
+      { name: '동쪽 둔덕', dx: 22, dz: -22, r: 6, mobs: [[0, 0, 1.6, ['gamul', 4]]] },
+      { name: '연꽃 섬', dx: 0, dz: -20, r: 13, mobs: [ // 보스방: 고리 가운데 섬. 왕악어는 연잎 다리가 떠오를 때 솟아오른다 (main.js dgFill) (레벨 = 입장 레벨 + 5)
         [0, -2, 0, ['akeo', 5, 'boss']],
       ] },
     ],
+    links: [
+      [0, 1, { need: [], half: 1.6 }], [1, 2, { need: [1], half: 1.6 }], [1, 3, { need: [1], half: 1.6 }],
+      [2, 5, { mud: true }], [5, 4, { mud: true }], [3, 6, { mud: true }], [6, 4, { mud: true }], // 고리 둘레 진흙 둑길 (문 없음)
+      [1, 7, { need: [2, 3, 4], half: 1.6 }], [4, 7, { need: [2, 3, 4], half: 1.6 }], // 보스 섬 연잎 다리 둘은 함께
+    ],
+    mud: [[18, 20, 9], [-5, -61, 3], [6, -55, 2.5], [-7, -14, 2.8], [8, -18, 2.8], [-3, -29, 2.8]],
+    dry: [[14, 24, 3.2], [21, 22, 3], [16, 15, 2.8]],
   }),
 ];
 export const dgKindOk = (k) => Number.isInteger(k) && k >= 0 && k < DUNGEONS.length;
@@ -182,7 +209,6 @@ export const dgLvRange = (D, d) => [Math.min(...D.mobs.map((_, i) => dgMobLv(D, 
 // 애기곰의 숲길 것 (꾸밈 dungeon-decor.js · 곰굴 · 개울 · 점검이 쓴다). 칸마다 다른 던전이 펼쳐질 수 있으니 판에 쓰는 셈은 dgOf(k) 로
 const AEGOM = DUNGEONS[0];
 export const DG_ZONES = AEGOM.zones;
-export const DG_GATES = AEGOM.gates;
 export const DG_MOBS = AEGOM.mobs;
 export const DG_BOSS = AEGOM.boss;
 export const DG_BOSS_ZONE = AEGOM.bossZone;
@@ -203,18 +229,19 @@ export function dgMobOf(id, kindOf = (slot) => DG_KIND[slot]) {
   return D.mobs[i] ? { slot, i, mob: D.mobs[i], D } : null;
 }
 
-// 열린 문 수: 출발 전이면 0 (입구에 갇혀 친구를 기다림). 출발하면 0번 문이 열리고, 그 뒤로는 1구역부터 차례로 다 쓰러뜨린 구역 수만큼
-// (dead: 쓰러뜨린 몬스터 차례 Set)
-export function dgOpenCount(D, dead, started = true) {
-  if (!started) return 0;
-  let open = 1;
-  for (let g = 1; g < D.gates; g++) {
-    if (D.zoneMobs[g].every((i) => dead.has(i))) open++;
-    else break;
-  }
-  return open;
+// 열린 길목 (D.links 차례마다 비트 하나). 출발 전이면 need 문은 모두 닫혀 있다 (입구에 갇혀 친구를 기다림)
+// dead: 쓰러뜨린 몬스터 차례 Set · way: 이번 판의 진짜 샛길 구역
+export function dgOpenMask(D, dead, started = true, way = -1) {
+  const clear = (g) => D.zoneMobs[g].every((i) => dead.has(i));
+  return D.links.reduce((mask, L, i) => (L.way ? L.a === way : !L.need || (started && L.need.every(clear))) ? mask | (1 << i) : mask, 0);
 }
-// 칸마다 지금 열린 문 수: 서버는 판 상태로, 화면은 서버가 알려 준 대로 채운다 (isBlocked 가 본다)
+// 열린 길목으로 입구에서 닿는 구역 Set
+export function dgReach(D, mask) {
+  const seen = new Set([0]);
+  for (const g of seen) D.links.forEach((L, i) => { if (mask >> i & 1) { if (L.a === g) seen.add(L.b); if (L.b === g) seen.add(L.a); } }); // 도는 동안 더한 구역도 이어서 돈다
+  return seen;
+}
+// 칸마다 지금 열린 길목 (비트): 서버는 판 상태로, 화면은 서버가 알려 준 대로 채운다 (isBlocked 가 본다)
 export const DG_OPEN = DG_SLOTS.map(() => 0);
 
 // ── 자리 ──
@@ -288,6 +315,7 @@ export function dungeonBlocked(x, z, radius = 0.35) {
   const lx = x - DG_SLOTS[k];
   const lz = z - DG.z;
   for (const p of D.exitPillars) if (Math.hypot(lx - p.x, lz - p.z) < p.r + radius) return true;
+  for (const b of D.blocks ?? []) if (Math.hypot(lx - b.dx, lz - b.dz) < b.r + radius) return true;
   let inside = false;
   for (const zn of D.zones) if (Math.hypot(lx - zn.dx, lz - zn.dz) < zn.r - radius) { inside = true; break; }
   if (!inside && D.den && inDen(lx, lz, radius)) inside = true; // 곰굴 굴 속
@@ -297,11 +325,37 @@ export function dungeonBlocked(x, z, radius = 0.35) {
     const t = (lx - L.ax) * L.ux + (lz - L.az) * L.uz; // 길목을 따라 잰 길이
     if (t < 0 || t > L.len) continue;
     const side = Math.abs((lx - L.ax) * L.uz - (lz - L.az) * L.ux); // 길목 가운데 줄에서 옆으로 떨어진 거리
-    if (side > DG_PATH + radius + 0.6) continue;
-    if (g >= open && Math.abs(t - L.gate) < DG_GATE_HALF + radius) return true; // 닫힌 가시덤불
-    if (side < DG_PATH - radius) inside = true;
+    if (side > L.half + radius + 0.6) continue;
+    if (D.water && !(open >> g & 1)) continue; // 아직 안 떠오른 다리: 물
+    if (!(open >> g & 1) && Math.abs(t - L.gate) < DG_GATE_HALF + radius) return true; // 닫힌 가시덤불
+    if (side < L.half - radius) inside = true;
   }
   return !inside || (D.creek && inCreek(lx, lz, radius));
+}
+
+// ── 늪 (왕악어의 연꽃 늪) ──
+// 칸 가운데에서 잰 자리가 진흙 가장자리에서 얼마나 안쪽인지 (m, + 진흙 · - 마른 땅)
+export function dgMudDepth(D, lx, lz) {
+  let d = -99;
+  for (const [x, z, r] of D.mud ?? []) d = Math.max(d, r - Math.hypot(lx - x, lz - z));
+  for (const [x, z, r] of D.dry ?? []) d = Math.min(d, Math.hypot(lx - x, lz - z) - r);
+  for (const L of D.links) {
+    if (!L.mud) continue;
+    const t = (lx - L.ax) * L.ux + (lz - L.az) * L.uz;
+    d = Math.max(d, Math.min(L.half - Math.abs((lx - L.ax) * L.uz - (lz - L.az) * L.ux), t - L.t0, L.t1 - t));
+  }
+  return d;
+}
+export const dgMudAt = (x, z) => { const k = dgSlot(x, z); return k >= 0 && dgMudDepth(dgOf(k), x - DG_SLOTS[k], z - DG.z) > 0; };
+// 그 자리에 떠오른 다리 (길목, 없으면 undefined): 발이 다리 위에 오게 (main.js bridgeY)
+export function dgBridgeAt(x, z) {
+  const k = dgSlot(x, z), D = dgOf(k);
+  if (k < 0 || !D.water) return undefined;
+  const lx = x - DG_SLOTS[k], lz = z - DG.z;
+  return D.links.find((L, i) => {
+    const t = (lx - L.ax) * L.ux + (lz - L.az) * L.uz;
+    return L.need && DG_OPEN[k] >> i & 1 && t > L.t0 - 0.5 && t < L.t1 + 0.5 && Math.abs((lx - L.ax) * L.uz - (lz - L.az) * L.ux) < L.half;
+  });
 }
 
 // ── 포탈 ── (칸 k 에 펼친 던전 · kind 를 주면 그 던전으로)

@@ -4,13 +4,13 @@
 // 화면 → 서버  'dgEnter' 난이도 번호 또는 [난이도, 던전 번호] (그 던전 들어가는 포탈 앞에서) · 'dgJoin' 함께 갈 파티원 sid (함께 갈까요? 에 '함께 가기')
 //              'dgGo' 출발 (0구역에서) · 'dgPortal' 1 나가기(던전 0구역 포탈 앞) · 'dgLeave' 나가기 (던전 안 어디서든, ESC 메뉴)
 //              'dg' 내 칸 판 상태 달라고 하기
-// 서버 → 화면  'dg' [칸, 열린 문 수, [쓰러뜨린 몬스터 차례…], 난이도, 사람 수, 출발했으면 1, 남은 시간 ms, 던전 번호] (바뀔 때마다 그 칸에 있는 학생에게)
-//              'dgOpen' [칸, 열린 문 수] 문이 막 열림 · 'dgNo' 못 들어간 까닭 · 'dgAsk' [들어간 파티원 sid, 이름, 난이도, 던전 번호] 함께 갈까요?
+// 서버 → 화면  'dg' [칸, 열린 길목(비트, dgOpenMask), [쓰러뜨린 몬스터 차례…], 난이도, 사람 수, 출발했으면 1, 남은 시간 ms, 던전 번호] (바뀔 때마다 그 칸에 있는 학생에게)
+//              'dgOpen' [칸, 열린 길목] 문이 막 열림 · 'dgNo' 못 들어간 까닭 · 'dgAsk' [들어간 파티원 sid, 이름, 난이도, 던전 번호] 함께 갈까요?
 //              'dgMsg' 알림 글 (시간이 다 됨 등)
 import { stBump } from '../shared/title.js';
 import { fromCm, portalArrive, dgGateOf, PORTAL, PORTALS, levelOf } from '../shared/world.js';
 import {
-  DG_SLOTS, DG_OPEN, DG_KIND, DG_DIFFS, DG_TIME, DG_MAX, DG_ASK_NEAR, dgDiffOk, dgKindOk, dgSlot, dgMobOf, dgMobMul, dgOpenCount, dgExitPortal, dgClearPortal, dgArrive, DG_PORTAL, dgClearBit, forestOpen,
+  DG_SLOTS, DG_OPEN, DG_KIND, DG_DIFFS, DG_TIME, DG_MAX, DG_ASK_NEAR, dgDiffOk, dgKindOk, dgSlot, dgMobOf, dgMobMul, dgOpenMask, dgReach, dgExitPortal, dgClearPortal, dgArrive, DG_PORTAL, dgClearBit, forestOpen,
   dgEntryLv, dgFee, DUNGEONS,
 } from '../shared/dungeon.js';
 import { buildLevel } from '../shared/ages.js';
@@ -24,7 +24,7 @@ const EMPTY_END = 5000; // 칸이 이만큼(ms) 비어 있으면 판을 끝낸�
 
 export function setupDungeon(room) {
   const players = room.state.players;
-  const fresh = () => ({ kind: 0, diff: -1, dead: new Set(), open: 0, started: false, members: new Set(), back: new Map(), n: 1, until: 0, emptyAt: 0, paid: new Map() }); // paid: 낸 입장료 (sid → C, 출발 전에 나가면 돌려준다) · back: 서버가 다시 켜지기 전에 하던 학생 (저장 열쇠 → [x, z, 방향])
+  const fresh = () => ({ kind: 0, diff: -1, dead: new Set(), way: -1, open: 0, started: false, members: new Set(), back: new Map(), n: 1, until: 0, emptyAt: 0, paid: new Map() }); // paid: 낸 입장료 (sid → C, 출발 전에 나가면 돌려준다) · back: 서버가 다시 켜지기 전에 하던 학생 (저장 열쇠 → [x, z, 방향])
   const runs = DG_SLOTS.map(fresh); // diff: 난이도 (-1 = 비어 있는 칸)
   const slotOf = (p) => (p ? dgSlot(fromCm(p.x), fromCm(p.z)) : -1);
   const clientOf = (sid) => room.clients.find((c) => c.sessionId === sid);
@@ -40,7 +40,7 @@ export function setupDungeon(room) {
   // 막힌 곳 판정(isBlocked)이 이 방의 판 상태를 쓰게: 여러 학급 방이 한 서버에서 돌아 DG_OPEN 을 함께 쓰므로, 판정하기 바로 전에 맞춘다
   const use = (k) => { if (k >= 0) { DG_OPEN[k] = runs[k].open; DG_KIND[k] = runs[k].kind; } };
   const warp = (client, p, x, z) => warpTo(room, client, p, x, z);
-  const warpIn = (client, p, k) => { const to = dgArrive(dgExitPortal(k, runs[k].kind)); warp(client, p, to.x, to.z); client.send('dg', view(k)); };
+  const warpIn = (client, p, k) => { const to = dgArrive(dgExitPortal(k, runs[k].kind)); client.send('dg', view(k)); warp(client, p, to.x, to.z); }; // 판 상태 먼저: 화면이 어느 던전인지 알고 들어간다
   const warpOut = (client, p, gate) => { const to = portalArrive(gate); warp(client, p, to.x, to.z); }; // 나가면 그 던전 들어가는 포탈 앞으로
   // 매우 어려움을 깨고 곰굴 탈출 포탈을 타면 들판 대신 깊은 숲 입구로 (docs/숲_사냥터_설계.md 3장)
   const FOREST_GATE = PORTALS.find((g) => g.to === PORTALS.findIndex((h) => h.lock === 'forest'));
@@ -57,6 +57,7 @@ export function setupDungeon(room) {
     if (r.diff >= 0 && !r.members.size) reset(k);
     else tell(k);
   }
+  const openOf = (r) => dgOpenMask(DUNGEONS[r.kind], r.dead, r.started, r.way);
   function reset(k) {
     runs[k] = fresh();
     use(k);
@@ -155,6 +156,12 @@ export function setupDungeon(room) {
     r.diff = d;
     r.members.add(sid);
     r.until = Date.now() + DG_TIME * 1000;
+    const { ways, zoneMobs } = DUNGEONS[kind];
+    if (ways.length) { // 진짜 샛길 뽑기: 그 샛길 몬스터는 처음부터 쓰러진 것으로 쳐서 안 나온다
+      r.way = ways[Math.floor(Math.random() * ways.length)];
+      for (const i of zoneMobs[r.way]) r.dead.add(i);
+    }
+    r.open = openOf(r);
     use(k);
     warpIn(client, p, k);
     // 포탈 둘레의 파티원에게 함께 갈지 묻는다 (이미 다른 판에 있으면 빼고)
@@ -182,7 +189,7 @@ export function setupDungeon(room) {
     if (r.diff < 0 || r.started || !r.members.has(client.sessionId)) return;
     r.started = true;
     r.n = Math.max(1, Math.min(DG_MAX, r.members.size));
-    r.open = dgOpenCount(DUNGEONS[r.kind], r.dead, true);
+    r.open = openOf(r);
     use(k);
     tell(k, 'dgOpen', [k, r.open]);
     tell(k);
@@ -233,7 +240,7 @@ export function setupDungeon(room) {
       if (r.diff < 0) return [];
       const who = Object.fromEntries(r.back);
       for (const sid of r.members) { const p = players.get(sid), id = idOf(sid); if (p && id && slotOf(p) === k) who[id] = [p.x, p.z, p.r]; }
-      return [{ k, kind: r.kind, diff: r.diff, dead: [...r.dead], started: r.started, n: r.n, until: r.until, who, drops: room.dgDropsOf?.(k) ?? [] }];
+      return [{ k, kind: r.kind, diff: r.diff, dead: [...r.dead], way: r.way, zones: DUNGEONS[r.kind].zones.length, started: r.started, n: r.n, until: r.until, who, drops: room.dgDropsOf?.(k) ?? [] }];
     });
     const text = JSON.stringify(list);
     if (text === saved) return;
@@ -244,14 +251,16 @@ export function setupDungeon(room) {
   for (const s of classes.loadDungeon(code) ?? []) {
     if (!runs[s?.k] || !dgKindOk(s.kind) || !dgDiffOk(s.diff) || !(s.until > Date.now())) continue; // 시간이 다 된 판은 버린다
     const D = DUNGEONS[s.kind];
+    if ((s.zones ?? 6) !== D.zones.length) continue; // 구역이 바뀌기 전 구조로 하던 판은 버린다 (몬스터 번호가 다르다. 적어 두기 전에는 던전마다 6구역이었다)
     const r = runs[s.k] = fresh();
     r.kind = s.kind;
     r.diff = s.diff;
     r.dead = new Set((Array.isArray(s.dead) ? s.dead : []).filter((i) => D.mobs[i]));
+    if (D.ways.length) r.way = s.way;
     r.started = !!s.started;
     r.n = Math.max(1, Math.min(DG_MAX, Number(s.n) || 1));
     r.until = s.until;
-    r.open = dgOpenCount(D, r.dead, r.started);
+    r.open = openOf(r);
     for (const [id, at] of Object.entries(s.who ?? {})) if (Array.isArray(at) && dgSlot(fromCm(at[0]), fromCm(at[1])) === s.k) r.back.set(id, at.slice(0, 3).map(Number));
     for (const d of Array.isArray(s.drops) ? s.drops : []) if (dgSlot(fromCm(d?.x), fromCm(d?.z)) === s.k) lost.push(d);
     r.emptyAt = Date.now() + BACK_WAIT;
@@ -287,7 +296,7 @@ export function setupDungeon(room) {
       const m = mobOf(id);
       if (!m) return false;
       const r = runs[m.slot];
-      if (r.diff < 0 || !r.started || r.dead.has(m.i) || m.mob.zone > r.open) return false;
+      if (r.diff < 0 || !r.started || r.dead.has(m.i) || !dgReach(m.D, r.open).has(m.mob.zone)) return false;
       if (sid && (!r.members.has(sid) || slotOf(players.get(sid)) !== m.slot)) return false;
       r.dead.add(m.i);
       if (m.mob.boss) {
@@ -297,7 +306,7 @@ export function setupDungeon(room) {
         for (const c of room.clients) if (slotOf(players.get(c.sessionId)) === m.slot) c.send('dgMsg', opened.has(c.sessionId) ? `${text}
 깊은 숲으로 가는 길이 열렸어요!` : text);
       }
-      const open = dgOpenCount(m.D, r.dead, true);
+      const open = openOf(r);
       if (open !== r.open) {
         r.open = open;
         use(m.slot);

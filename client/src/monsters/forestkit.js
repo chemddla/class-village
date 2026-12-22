@@ -4,7 +4,7 @@
 //   여러 몬스터가 똑같이 하는 동작(발견·화남·맞음·쓰러짐·등장) · 화난 채로 있을 때 얼굴 · 번쩍임
 // 몬스터 파일은 부품을 붙이고, 저만의 동작(대기·걷기·특기·공격)과 부품 움직임(apply)만 쓴다
 import * as THREE from 'three';
-import { canvasTexture } from '../villager/textures.js';
+import { canvasTexture, disposeTree } from '../villager/textures.js';
 import { syncToon } from '../villager/toon.js';
 import { angerMark, angerPulse } from './anger.js';
 import { deathPoof, stepPoof } from './poof.js';
@@ -393,7 +393,7 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
   }
 
   // 몬스터 파일이 채우는 것: pose(P, ctx) 저만의 동작 (처리했으면 true) · apply(P) 부품 움직임 · onHit/onDie 맞을 때·쓰러질 때 효과
-  const hooks = { pose: () => false, apply: () => {}, hitFx: () => {}, dieFx: () => {}, breath: 2.4, topY: top, bangX: 0.04, angerX: -0.045 };
+  const hooks = { pose: () => false, apply: () => {}, hitFx: () => {}, dieFx: () => {}, breath: 2.4, topY: top, bangX: 0.04, angerX: -0.045, markZ: 0 }; // markZ: 느낌표·화남 표시를 머리 쪽으로 (몸이 긴 몬스터)
 
   // 여러 몬스터가 똑같이 하는 동작
   function commonPose(P) {
@@ -512,10 +512,10 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
     if (P.sweat) sweat.position.set(hooks.sweatAt[0], hooks.sweatAt[1] - ((u * 1.5) % 1) * 0.02, hooks.sweatAt[2]);
     bang.visible = P.bang > 0.001;
     bang.scale.set(0.035 * P.bang, 0.07 * P.bang, 1);
-    bang.position.set(hooks.bangX, hooks.topY + 0.05 + P.y, 0);
+    bang.position.set(hooks.bangX, hooks.topY + 0.05 + P.y, hooks.markZ);
     anger.visible = P.anger > 0.001;
     anger.scale.setScalar(0.05 * P.anger);
-    anger.position.set(hooks.angerX, hooks.topY + 0.03 + P.y, 0);
+    anger.position.set(hooks.angerX, hooks.topY + 0.03 + P.y, hooks.markZ);
 
     updateParts(dt);
     syncToon(root, true, outlineScale);
@@ -537,6 +537,7 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
       setMood(m) { if (m !== mood) { mood = m; moodT = 0; } },
       get state() { return state; },
       get time() { return u; },
+      dispose() { fx.removeFromParent(); disposeTree(fx); }, // 바깥(fxParent)에 둔 효과 조각까지 치움 (몸은 부른 쪽이)
     },
   };
 }

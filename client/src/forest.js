@@ -61,8 +61,8 @@ function buildGround(low) {
   const geo = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2).translate(FOREST_MID.x, 0, FOREST_MID.z);
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
-  const path = edgeLayer(geo, 'aPath'), water = edgeLayer(geo, 'aWater');
   const c = new THREE.Color(), a = new THREE.Color(), b = new THREE.Color();
+  const path = edgeLayer(geo, 'aPath'), water = edgeLayer(geo, 'aWater');
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
     const t = depthOf(x, z);
@@ -82,9 +82,9 @@ function buildGround(low) {
       if (sd > sp.water + 3) continue;
       c.lerp(MUD, smooth(sp.water + 1.2 - sd, 0, 1) * 0.6);
       deep(sp.water - sd, 1.6);
+    }
     path(i, a, road);
     water(i, b, wet);
-    }
     colors.set([c.r, c.g, c.b], i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));

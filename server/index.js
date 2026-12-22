@@ -1736,7 +1736,7 @@ class VillageRoom extends Room {
       p.z = cz;
       p.r = r & 255;
       p.a = a >= 0 && a <= ANIM_MAX ? a : 0;
-      p.t = tool >= 0 && tool < TOOLS.length && (canWield(TOOLS[tool], p.job, FREE_LOOK, p.j2) || (TOOLS[tool] === 'bow' && inArena(x, z))) ? tool : 0; // 활쏘기 대결장에서는 누구나 나무 활 // 전직 전에는 몽둥이만 (남의 화면에도)
+      p.t = tool >= 0 && tool < TOOLS.length && (canWield(TOOLS[tool], p.job, p.j2) || (TOOLS[tool] === 'bow' && inArena(x, z))) ? tool : 0; // 활쏘기 대결장에서는 누구나 나무 활 // 전직 전에는 몽둥이만 (남의 화면에도)
       p.q = Math.max(0, Math.min(ARROW.test, arrows)); // 시험 명령으로 화살통보다 많이 받을 수 있다 (ARROW.test)
       p.s = stamp & 65535;
     });

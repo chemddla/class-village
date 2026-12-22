@@ -70,7 +70,7 @@ import { createTrade } from './trade.js';
 import { createRace } from './race.js';
 import { inRace, PLAY_PORTAL } from '../../shared/race.js';
 import { createDungeon } from './dungeon.js';
-import { dgBossHp, forestOpen, inDungeon, dgSlot, DG, DG_SLOTS, DG_CREEK, creekAt, creekHalf, DG_ELITE, dgMobId, dgMobLv, dgMobMul, dgWorld, dgExitPortal, DG_PORTAL, DUNGEONS, dgOf } from '../../shared/dungeon.js';
+import { dgBossHp, forestOpen, inDungeon, dgSlot, DG, DG_SLOTS, DG_CREEK, creekAt, creekHalf, dgMudAt, dgBridgeAt, DG_ELITE, dgMobId, dgMobLv, dgMobMul, dgWorld, dgExitPortal, DG_PORTAL, DUNGEONS, dgOf } from '../../shared/dungeon.js';
 import { createDuel, coverRay } from './duel.js';
 import { createBurger } from './burger.js';
 import { createFpsBow } from './fps-bow.js';
@@ -88,7 +88,7 @@ import { DECOR_BY_ID, DECOR_BENCH, decorSolid, seatNear, SPOT_BY_ID, isFloor, ya
 import { inArena, DUEL_AMMO, DUEL_HP, duelDamage, CLIMB, climbHeight } from '../../shared/duel.js';
 import { bodyHit } from './duel-hit.js';
 import { EQUIPMENT } from './villager/equipment.js';
-import { GREAT_TOOL, GREAT_WHIRL, GREAT_AIR, GREAT_DASH, GREAT_FLINCH, greatMelee, heavyMult, addGreatTables, greatChargeAt, greatReleaseAt, greatThrustAim } from './great.js'; // 대검사 나무 대검
+import { GREAT_TOOL, GREAT_WHIRL, GREAT_AIR, GREAT_DASH, GREAT_FLINCH, greatWhirlStop, greatMelee, heavyMult, addGreatTables, greatChargeAt, greatReleaseAt, greatThrustAim } from './great.js'; // 대검사 나무 대검
 import { createInput, keyLabel, onBindsChange } from './input.js';
 import { createKeyset, watchKeyText } from './keyset.js';
 import { fossilIconHtml } from './fossil-art.js';
@@ -111,6 +111,7 @@ import { createZaps } from './zap.js';
 import { createNets } from './net-throw.js';
 import { setupJoin } from './join.js';
 import { ICO, fillIcons } from './icons.js';
+import { createShield } from './shield.js'; // 보호막 (체력보다 먼저 깎임)
 import { startEmojiIcons } from './emoji-icons.js';
 import { itemSvg, toolSvg, armorSvg } from './item-icons.js';
 import { eul, eun, iga, ro } from '../../shared/josa.js';
@@ -367,6 +368,7 @@ const BRIDGE_END = RIVER_HALF_WIDTH + 1.1; // 다리 길이의 반 (강 가운�
 function bridgeY(x, z) {
   if (inDungeon(x, z)) { // 애기곰의 숲길 개울의 돌다리 (판돌 윗면). 개울은 애기곰의 숲길에만 있다
     const k = dgSlot(x, z), B = DG_CREEK.bridge;
+    if (dgOf(k).water) { const L = dgBridgeAt(x, z); return !L ? 0 : L.b === dgOf(k).bossZone ? 0.11 : 0.2; } // 연꽃 늪의 연잎 다리 · 나무 다리
     if (!dgOf(k).creek) return 0;
     const { t, off } = creekAt(x - DG_SLOTS[k], z - DG.z);
     return Math.abs(t - B.t) < B.half - 0.2 && Math.abs(off) < creekHalf(B.t) + 0.75 ? 0.14 : 0;
@@ -693,7 +695,7 @@ const ATTACKS = new Set([ANIM.SMASH, ANIM.SMASH2, ANIM.SMASH3, ANIM.SMASH4, ANIM
   ANIM.SLASH1, ANIM.SLASH2, ANIM.SLASH3, ANIM.SLASH4, ANIM.SLASH_AIR, ANIM.SLASH_SLAM, ANIM.SLASH_DASH,
   ANIM.BOW_AIR, ANIM.BOW_SLAM, ANIM.BOW_BACK, ANIM.STAFF_CAST, ANIM.STAFF_CHARGE, ANIM.STAFF_FIRE, ANIM.STAFF_BIG, ANIM.STORM_ZAP, // 활 점프·더블 점프·달리기 공격 · 지팡이
   ANIM.DAGGER1, ANIM.DAGGER2, ANIM.DAGGER3, ANIM.DAGGER4, ANIM.DAGGER5, ANIM.DAGGER_AIR, ANIM.DAGGER_SLAM, ANIM.DAGGER_DASH, ANIM.DAGGER_AIR2, ANIM.DAGGER_DASH2, ANIM.STAR_AIR, ANIM.STAR_AIR2, ANIM.NINJA_DIVE, ANIM.ROGUE5, ANIM.ROGUE6, ANIM.ROGUE7, ANIM.ROGUE8, ANIM.ROGUE_GALE, ANIM.STAR1, ANIM.STAR2, ANIM.STAR3, ANIM.NINJA_DASH,
-  ANIM.STRIKE_CLUB, ANIM.STRIKE_SWORD, ANIM.STRIKE_DAGGER, ANIM.STRIKE_BOW, ANIM.STRIKE_BOW_SHOT, ANIM.STRIKE_STAFF, ANIM.WHIRL, ANIM.VOLLEY, ANIM.STREAM_SHOT, ANIM.CROSS_SHOT, ANIM.CROSS_SHOT2, ANIM.FIREBALL, ANIM.FLAMEBALL, ANIM.ICE_ARROW, ANIM.CHAIN_LIGHTNING, ANIM.ROGUE_HASTE, ANIM.NINJA_STEALTH, ANIM.GALE, ANIM.STRIKE_KNIGHT, ANIM.WHIRL_KNIGHT, ANIM.GUARD_KNIGHT, ANIM.CHARGE, ANIM.CHARGE_SHOT, ANIM.CHARGE_SHOT2, // 차지샷 · 강타 스킬 · 회전베기 · 연사 · 파이어볼 · 질풍베기 · 기사 강베기·회전베기
+  ANIM.STRIKE_CLUB, ANIM.STRIKE_SWORD, ANIM.STRIKE_DAGGER, ANIM.STRIKE_BOW, ANIM.STRIKE_BOW_SHOT, ANIM.STRIKE_STAFF, ANIM.WHIRL, ANIM.VOLLEY, ANIM.STREAM_SHOT, ANIM.CROSS_SHOT, ANIM.CROSS_SHOT2, ANIM.FIREBALL, ANIM.FLAMEBALL, ANIM.ICE_ARROW, ANIM.CHAIN_LIGHTNING, ANIM.ROGUE_HASTE, ANIM.NINJA_STEALTH, ANIM.GALE, ANIM.STRIKE_KNIGHT, ANIM.WHIRL_KNIGHT, ANIM.GUARD_KNIGHT, ANIM.KNIGHT_STANCE, ANIM.CHARGE, ANIM.CHARGE_SHOT, ANIM.CHARGE_SHOT2, // 차지샷 · 강타 스킬 · 회전베기 · 연사 · 파이어볼 · 질풍베기 · 기사 강베기·회전베기
   ANIM.TWIN1, ANIM.TWIN2, ANIM.TWIN3, ANIM.TWIN_STRIKE, ANIM.TWIN_WHIRL, ANIM.TWIN_AIR, ANIM.TWIN_SLAM, ANIM.TWIN_DASH, ANIM.TWIN_GALE, ANIM.SET_TRAP]); // 쌍검사 · 사냥꾼 덫 설치
 // 강타: 휘두르는 동안 보는 쪽으로 힘차게 나아간다 ([시작, 끝](초), 가장 빠를 때 m/초. 서버 이동 검사 0.1초에 1.3m 안쪽)
 // 몽둥이 0.6m쯤 · 목검 0.65m쯤(숙이며 크게 베어 내린다) · 단검 0.5m쯤(뛰어오르며)
@@ -733,6 +735,7 @@ const STAT = { max: 100, hit: 10 }; // 회복·치명타 같은 나머지는 레
 const BASE_AB = abilitiesOf(statsOf(1)); // 다른 학생이 친 것은 기본값으로 보여 준다
 let ab = BASE_AB; // 내 능력치 (레벨이 오르면 다시 계산: showXp)
 const stats = { hp: STAT.max, mp: STAT.max };
+const myShield = createShield(); // 내 보호막: 어디서든 myShield.give(준 것 이름, 양, 초)
 const ghost = { hp: { v: STAT.max, hold: 0 }, mp: { v: STAT.max, hold: 0 } };
 // 모자라서 못 썼을 때 그 줄을 떨어 보인다
 function statShort(k) {
@@ -879,6 +882,8 @@ function showXp(total, prev) {
   if (lv > was) {
     const opened = openedQuests(was, lv);
     toast(`레벨 업! 이제 Lv ${lv}`);
+    const learned = job2Actives(myJ2).filter((k) => SKILLS[k].lv > was && SKILLS[k].lv <= lv && !SKILLS[k].later); // 레벨로 저절로 배운 2차 액티브 (대회전)
+    if (learned.length) { slotJob2(learned); showCombatBtns(); renderSkills(); toast(`새 스킬 ${eul(learned.map((k) => SKILLS[k].name).join(' · '))} 배웠어요! 스킬 창(K)에서 봐요`); }
     qpLv = lv; qpAt = performance.now();
     for (const n of opened) questPopup(n);
     FX.burst('star', 14, me.x, me.groundY + 1.6, me.z, { floor: me.groundY, spread: Math.PI, power: 1 });
@@ -920,7 +925,8 @@ function updateStats(dt) {
   }
   stats.hp = Math.min(ab.hpMax, stats.hp + ab.hpRegen * dt);
   const zapping = local.act === ANIM.STORM_ZAP && local.actLeft > 0; // 전격을 내뿜는 동안도 차지 않는다 (차오르는 양이 드는 양을 메워 줄지 않던 것)
-  if (!guarding() && !zapping) stats.mp = Math.min(ab.mpMax, stats.mp + ab.mpRegen * dt); // 기사 방패 들기 동안은 마나가 차지 않는다
+  const spinning = local.act === ANIM.GREAT_WHIRL && local.actLeft > 0; // 대회전 동안도
+  if (!guarding() && !zapping && !spinning) stats.mp = Math.min(ab.mpMax, stats.mp + ab.mpRegen * dt); // 기사 방패 들기 동안은 마나가 차지 않는다
   for (const k of ['hp', 'mp']) {
     // 잔상: 줄어든 자리에 잠깐(0.4초) 머물렀다가 빠르게 따라 내려온다 (차오를 때는 바로 같이)
     const dh = k === 'hp' && onArena ? duel.myHp() : null; // 대결장 안에서만 대결 체력을 보인다 (나와도 대결 방에는 남아 있다)
@@ -931,12 +937,19 @@ function updateStats(dt) {
     const row = ui[k];
     const fill = row.querySelector('i');
     const max = dh != null ? DUEL_HP : k === 'hp' ? ab.hpMax : ab.mpMax;
-    const w = `${(v / max) * 100}%`;
+    const sh = k === 'hp' && dh == null ? myShield.left() : 0; // 보호막: 체력 끝에 흰색으로 이어 붙인다. 최대 체력을 넘으면 막대 전체가 그만큼을 담는다 (대결장에서는 안 씀)
+    const full = Math.max(max, v + sh);
+    const w = `${(v / full) * 100}%`;
     if (fill.style.width !== w) fill.style.width = w;
-    const gw = `${(g.v / max) * 100}%`;
+    const gw = `${(g.v / full) * 100}%`;
     const gb = row.querySelector('b');
     if (gb.style.width !== gw) gb.style.width = gw;
-    const n = String(Math.floor(v));
+    if (k === 'hp') {
+      const u = row.querySelector('u'), sw = `${(sh / full) * 100}%`;
+      if (u.style.width !== sw) u.style.width = sw;
+      if (u.style.left !== w) u.style.left = w;
+    }
+    const n = `${Math.floor(v)}${sh > 0 ? `+${Math.ceil(sh)}` : ''}`;
     const em = row.querySelector('em');
     if (em.textContent !== n) em.textContent = n;
     row.classList.toggle('low', v < max * 0.25);
@@ -1269,6 +1282,20 @@ function stunMon(mon, sec) {
   if (mon.root.visible) FX.damage('기절!', mon.root.position.x, mon.root.position.y + top + 0.4, mon.root.position.z, STATUS.stun.color, 0.8);
 }
 // 몬스터에게 맞음: mon 은 때린 몬스터의 능력치 (공격력·치명타), id 는 그 몬스터 이름. 내 방어력만큼 덜 아프다
+// 방어태세 (기사 Lv 35 액티브, SKILLS.knightStance): 켜져 있는 동안 받는 피해가 줄어든다
+const stanceOn = (now = performance.now()) => (local.stanceUntil ?? 0) > now;
+const hurtNow = () => ab.hurt * (stanceOn() ? SKILLS.knightStance.take : 1); // 지금 받는 피해 배수 (패시브 · 방어태세)
+function startStance(char) {
+  const S = SKILLS.knightStance;
+  if (char === me) {
+    local.stanceUntil = performance.now() + S.dur * 1000;
+    myShield.give('knightStance', ab.hpMax * S.shield, S.dur);
+  }
+  if (!char.root.visible) return;
+  shieldFlash(char);
+  FX.burst('dust', 14, char.x, char.groundY + 0.05, char.z, { floor: char.groundY, ring: true, power: 1 });
+  FX.burst('star', 10, char.x, char.groundY + 0.9, char.z, { floor: char.groundY, ring: true, power: 0.8 });
+}
 // 기사 방패 들기 (SKILLS.guard): 키를 누르고 방패를 세운 채 버티는 중
 const guarding = () => local.act === ANIM.GUARD_KNIGHT && local.actLeft > 0;
 function getHit(fromX, fromZ, mon = null, id = null) {
@@ -1295,7 +1322,7 @@ function getHit(fromX, fromZ, mon = null, id = null) {
   const shield = !!mon && k > 0 && myJ2 === 'knight' && TOOLS[local.tool] === K.tool && me;
   const front = shield && Math.abs(Math.atan2(Math.sin(Math.atan2(fromX - me.x, fromZ - me.z) - me.targetRot), Math.cos(Math.atan2(fromX - me.x, fromZ - me.z) - me.targetRot))) <= K.block.arc;
   const spinning = shield && local.act === ANIM.WHIRL_KNIGHT && local.actLeft > 0;
-  const raw = (mon?.atk ?? STAT.hit) * k * dmgRoll() * defCut(ab.def) * ab.hurt * (mon ? resistCut(ab.resist, mon.hitEl) : 1) * (spinning ? K.whirlHurt : 1) * (mon?.hitEl === 'electric' && hasStatus('shock') ? 1 + STATUS.shock.dmg : 1); // 범위 안에서 흔들림 · 전사 패시브(강철 피부)면 덜 아프다 · 몬스터 스킬 속성(hitEl)에 내성이 있으면 덜 아프다 · 감전 중엔 전기 스킬이 더 아프다
+  const raw = (mon?.atk ?? STAT.hit) * k * dmgRoll() * defCut(ab.def) * hurtNow() * (mon ? resistCut(ab.resist, mon.hitEl) : 1) * (spinning ? K.whirlHurt : 1) * (mon?.hitEl === 'electric' && hasStatus('shock') ? 1 + STATUS.shock.dmg : 1); // 범위 안에서 흔들림 · 전사 패시브(강철 피부)면 덜 아프다 · 몬스터 스킬 속성(hitEl)에 내성이 있으면 덜 아프다 · 감전 중엔 전기 스킬이 더 아프다
   const guard = shield && guarding() && useMana(raw * (1 - G.take) * G.blockMp); // 방패 들기: 어느 쪽이든 막고, 막아 낸 피해에 비례해 마나가 든다 (모자라면 풀린다)
   if (shield && guarding() && !guard) local.actLeft = 0;
   const blocked = guard || (front && Math.random() < K.block.chance);
@@ -1318,9 +1345,11 @@ function getHit(fromX, fromZ, mon = null, id = null) {
 }
 // 체력이 dmg 만큼 닳음. 다 닳으면 벌러덩 쓰러졌다가 마을 광장에서 꽉 찬 채로 깨어난다 (돌려줌: 쓰러졌으면 true)
 function loseHp(dmg) {
-  stats.hp = Math.max(0, stats.hp - dmg);
+  stats.hp = Math.max(0, stats.hp - myShield.absorb(dmg)); // 보호막이 먼저 깎인다
   if (stats.hp > 0) return false;
   stats.hp = ab.hpMax;
+  myShield.clear();
+  local.stanceUntil = 0;
   clearMyStatus();
   local.act = ANIM.FAINT;
   local.actLeft = local.hurt = actTime(ANIM.FAINT);
@@ -1391,6 +1420,7 @@ function predictOuch(v) {
 // 히트스톱(내가 때리거나 맞을 때만) + 대상 흔들기 + 대상에 맞는 조각 파티클
 function hitFx(char, action, n = 1) {
   if (action === 'rogueHaste') { startHaste(char); return; } // 쾌속: 몸에 바람을 두르는 순간
+  if (action === 'knightStance') { startStance(char); return; } // 방어태세: 방패를 세우는 순간 보호막이 생긴다
   if (action === 'ninjaStealth') { startStealth(char); return; } // 은신: 인을 맺는 순간 연기 속에 몸이 흐려진다
   if (action === 'bandChain') { startChain(char); return; } // 체인 라이트닝: 팔을 뻗는 순간 번개가 날아간다 (전류·맞히기는 chainStep)
   if (action === 'knightStrike' && n === 1) { knightShove(char); return; } // 기사 강베기 첫 타격: 방패로 밀치기 (피해 없음, 둘째 타격이 베기)
@@ -1454,7 +1484,7 @@ function hitFx(char, action, n = 1) {
   const rc = ROGUE_COMBO[action]; // 로그 5~8타: 세기·맞는 범위 (JOB2.rogue.combo)
   const galeS = action === 'daggerGale' ? SKILLS.gale : action === 'twinGale' ? SKILLS.twinGale : action === 'daggerGaleX' ? SKILLS.galeCross : null; // 질풍베기·X자 돌진베기: 다 내달린 순간 지나온 길 전체를 한 번에 power 배로 벤다 (X자는 두 번)
   const gale = !!galeS;
-  const whirl = action === 'swordWhirl' || action === 'knightWhirl' || action === 'twinWhirl'; // 회전베기: 둘레 어느 쪽이든 맞고, 한 번에 SKILLS.whirl.power 배 (다섯 번 · 나무 쌍검은 여덟 번에 나눠서)
+  const whirl = action === 'swordWhirl' || action === 'knightWhirl' || action === 'twinWhirl' || great?.kind === 'whirl'; // 회전베기: 둘레 어느 쪽이든 맞고, 한 번에 SKILLS.whirl.power 배 (다섯 번 · 나무 쌍검은 여덟 번에 나눠서)
   const strike = /^(club|sword|dagger|knight|twin)Strike$/.test(action) ? SKILLS.strike : null; // 강타 스킬: 더 멀리·넓게, 더 세게
   const up = twin ? JOB2_SKILLS.dual : {}; // 나무 쌍검은 강베기·회전베기를 여러 번에 나눠 벤다 (합은 같게)
   const power = action === 'knifeShadow' ? SKILLS.assassinStep.power : rc ? rc.power : great ? great.power : gale ? galeS.power : whirl ? up.whirl?.power ?? SKILLS.whirl.power : strike ? up.slash?.power ?? strike.power : 1;
@@ -1508,6 +1538,7 @@ function hitFx(char, action, n = 1) {
       if (h && !h.dead && char === me && shadowHit && bk > 1 && local.shadowN === 0) m.freeze?.(SKILLS.assassinStep.stun); // 섀도 스텝 1타를 등 뒤에서: 2타까지 굳는다 (얼음 껍질 없이 이 화면에서만)
       const st = great && h?.dmg > 0 && !h.dead ? GREAT_FLINCH : 0; // 맞은 몬스터는 움찔해 공격이 늦어진다
       if (st) m.stagger?.(st);
+      if (st && char === me && great.kind === 'whirl') m.freeze?.(SKILLS.greatSpin.stiff); // 대회전: 맞은 몬스터가 잠깐 굳는다 (얼음 껍질 없이 이 화면에서만. 다른 화면은 위의 움찔만큼 공격이 늦어진다)
       if (h && char === me) reportHit(m, h, char.x, char.z, k, st, tryBurn(m, h, k, myEl(), meleeWeapon), myEl(), tryFreeze(m, h, k, myEl())); // 화염술사: 불 속성으로 맞히면 화상 · 빙결술사: 얼음 속성이면 빙결
       return h && { ...h, k, em, rk, bk, el: char === me ? myEl() : 'neutral' };
     }).filter(Boolean) : [];
@@ -1688,6 +1719,11 @@ function hitFx(char, action, n = 1) {
     const len = char === me && local.galeFrom ? Math.hypot(char.x - local.galeFrom[0], char.z - local.galeFrom[1]) : galeS?.dist ?? rc.dash;
     for (let d = 0.4; d < len; d += 0.7) burst('dust', 3, at(char.x - fx * d, char.z - fz * d, 0.1), { spread: Math.PI, power: 0.6 });
     burst('star', 10, at(char.x + fx * 0.5, char.z + fz * 0.5, 0.9), { spread: Math.PI, power: 1.2 });
+  }
+  if (char === me && great?.kind === 'whirl') { // 대회전: 벨 때마다 마나가 들고, 다음에 벨 만큼 없으면 돌던 바퀴까지만
+    const n = Math.min(stats.mp, SKILLS.greatSpin.mpHit);
+    stats.mp -= n;
+    mpSpent += n;
   }
   if (whirl) { // 회전베기: 벨 때마다 발밑에서 바람 먼지가 둥글게 퍼지고, 둘레로 별이 튄다
     burst('dust', 10, at(char.x, char.z, 0.1), { ring: true, power: 1.1 });
@@ -2625,14 +2661,19 @@ function dgFill() {
   }
   const w = dgCubWait; // 아직 부르지 않은 애기곰도 판이 바뀌거나 쓰러졌으면 치움
   if (w && (w.dgSlot !== k || w.dgDiff !== d || w.dgN !== n || dgDead.has(w.dgI) || !onDungeon)) { dgCubWait = null; dgRemove(w); }
+  const u = dgBossWait;
+  if (u && (u.dgSlot !== k || u.dgDiff !== d || u.dgN !== n || !onDungeon)) { dgBossWait = null; dgRemove(u); }
+  else if (u && dungeon.bossUp) { dgBossWait = null; dungeonMonsters.push(u); u.root.visible = true; u.surface(); }
   dgQueue.length = 0;
   if (!onDungeon || k < 0 || d < 0 || !dungeon.started) return;
-  const have = new Set(dungeonMonsters.map((m) => m.dgI));
+  const have = new Set([...dungeonMonsters, dgBossWait].map((m) => m?.dgI));
   dgOf(k).mobs.forEach((mob, i) => { if (!mob.cub && !dgDead.has(i) && !have.has(i)) dgQueue.push(i); }); // 도우미(cub)는 보스와 함께 만든다
 }
 // 엄마곰이 부르는 애기곰: 엄마곰을 만들 때 숨겨 함께 만들어 두고(그때 그림 준비), 부르면 목록에 넣고 깨운다
 // (부르기는 모든 화면에서 같이: 엄마곰 동작 · 늦게 온 화면은 엄마곰의 화난 단계로. 여러 번 불려도 한 번만)
 let dgCubWait = null;
+// 연꽃 늪의 왕악어: 출발할 때 만들어 숨겨 두었다가 연잎 다리가 떠오르면 목록에 넣는다 (물 건너에서 먼저 때리지 못하게)
+let dgBossWait = null;
 function dgCallCub() {
   const c = dgCubWait;
   if (!c) return;
@@ -2672,7 +2713,7 @@ function dgMake(i) {
       hpMul: dgMobMul(D, i, n) * dgBossHp(D, i, diff), onCall: dgCallCub });
     Object.assign(b, { dgI: i, dgSlot: k, dgDiff: diff, dgN: n });
     b.root.visible = onDungeon;
-    dungeonMonsters.push(b);
+    if (dungeon.bossUp) dungeonMonsters.push(b); else dgBossWait = b;
     const ci = D.mobs.findIndex((m) => m.cub); // 도우미 애기곰 (엄마곰의 굴): 굴 안쪽에서 자며 기다림 (숨김)
     if (ci >= 0 && !dgDead.has(ci) && !dungeonMonsters.some((m) => m.dgI === ci)) {
       if (dgCubWait) dgRemove(dgCubWait);
@@ -2684,6 +2725,7 @@ function dgMake(i) {
     }
     for (const o of scene.children) if (!before.has(o)) { o.updateMatrixWorld(true); renderer.compileAsync(o, camera, scene).catch(() => {}); uploadTextures(o); }
     if (dgCubWait) dgCubWait.root.visible = false;
+    if (dgBossWait) dgBossWait.root.visible = false;
     return;
   }
   const m = createPlazaMonsters(scene, { ...monsterOpts, id: dgMobId(k, i), x: at.x, z: at.z, r: d.r, kind: d.kind, lv: dgMobLv(D, i, diff), temper: 'aggro', phase: i * 7.3 + 5,
@@ -2737,7 +2779,7 @@ function bossStatusMe(kind, sec, msg, mon) {
     local[`${kind}Tick`] = now + (S.tick ?? 1) * 1000;
   }
   local[key] = me[key] = Math.max(local[key] ?? 0, now + sec * 1000);
-  if (DOT_STATUS.includes(kind)) local[`${kind}Dmg`] = Math.max(1, (mon?.atk ?? 10) * (S.bossDmg ?? S.dmg ?? 0.1) * defCut(ab.def) * ab.hurt);
+  if (DOT_STATUS.includes(kind)) local[`${kind}Dmg`] = Math.max(1, (mon?.atk ?? 10) * (S.bossDmg ?? S.dmg ?? 0.1) * defCut(ab.def) * hurtNow());
   sendStatus(kind, local[key]);
 }
 const inkBlind = document.createElement('div');
@@ -2747,9 +2789,12 @@ function statusStep(now) {
   for (const k of DOT_STATUS) {
     if (!statusOn(k, now) || now < local[`${k}Tick`]) continue;
     local[`${k}Tick`] += (STATUS[k].tick ?? 1) * 1000;
-    const d = Math.min(local[`${k}Dmg`] ?? 1, stats.hp - 1);
-    if (d <= 0 || !me) continue;
-    stats.hp -= d;
+    if (!me) continue;
+    const dmg = local[`${k}Dmg`] ?? 1, over = myShield.absorb(dmg); // 보호막이 먼저 깎인다
+    const cut = Math.max(0, Math.min(over, stats.hp - 1));
+    const d = dmg - over + cut;
+    if (d <= 0) continue;
+    stats.hp -= cut;
     FX.damage(`${Math.max(1, Math.round(d))}`, me.x + (Math.random() - 0.5) * 0.4, me.groundY + 1.7, me.z, STATUS[k].color, 0.8);
   }
   const bl = statusOn('blind', now) ? Math.min(1, (local.blindUntil - now) / 600) : 0; // 끝나기 0.6초 전부터 걷힘
@@ -2763,16 +2808,18 @@ const dizzyTwist = (now) => (statusOn('dizzy', now) ? Math.sin(now / 230) * 0.75
 const statusFx = $id('status-fx');
 let statusFxKey = '';
 let mudToastAt = 0; // 진흙물 알림은 늪에 한 번 들어올 때마다 한 번만 (늪을 나가면 0)
+const inMud = (c) => !!c && (onSwamp ? swampMudAt(c.x, c.z) : onDungeon && dgMudAt(c.x, c.z)); // 진흙물 (안개 늪 · 연꽃 늪 던전)
 function statusFxTick(now) {
   statusStep(now);
-  const mud = !!me && onSwamp && swampMudAt(me.x, me.z);
-  if (!onSwamp) mudToastAt = 0;
+  const mud = inMud(me);
+  if (!onSwamp && !onDungeon) mudToastAt = 0;
   else if (mud && !mudToastAt) { mudToastAt = now; toast('진흙물에 빠졌어요! 걷기·공격이 느려져요'); }
   const untilOf = (k) => Math.max(statusOn(k, now) ? local[`${k}Until`] : 0, myStatus[k]?.until > now ? myStatus[k].until : 0); // 보스가 건 것 · 몬스터 스킬이 건 것 중 늦게 끝나는 쪽
   const kinds = ['poison', 'bleed', 'shock', 'dizzy', 'blind'].filter((k) => untilOf(k) > 0);
-  if (!statusFxKey && !mud && !(local.stunUntil > now) && !(local.slowUntil > now) && !kinds.length) return; // 아무것도 안 걸림: 글을 만들지 않는다
+  if (!statusFxKey && !mud && !(local.stunUntil > now) && !(local.slowUntil > now) && !stanceOn(now) && !kinds.length) return; // 아무것도 안 걸림: 글을 만들지 않는다
   const list = [];
   const left = (t) => `${Math.ceil((t - now) / 1000)}초`;
+  if (stanceOn(now)) list.push(['stance', ICO.knightStance, SKILLS.knightStance.name, left(local.stanceUntil)]);
   if (local.stunUntil > now) list.push(['stun', ei(STATUS.stun.icon), STATUS.stun.name, left(local.stunUntil)]);
   const slow = [mud && '진흙물', local.slowUntil > now && left(local.slowUntil)].filter(Boolean);
   if (slow.length) list.push(['slow', ICO.snail, STATUS.slow.name, slow.join(' · ')]);
@@ -2823,7 +2870,7 @@ function myStatusStep(now) {
     if (kind === 'shock' || !S.dmg || now < b.next) continue;
     b.next += S.tick * 1000;
     b.n++;
-    const dmg = b.atk * S.dmg * (kind === 'poison' ? b.n : 1) * dmgRoll() * defCut(ab.def) * ab.hurt * resistCut(ab.resist, b.el);
+    const dmg = b.atk * S.dmg * (kind === 'poison' ? b.n : 1) * dmgRoll() * defCut(ab.def) * hurtNow() * resistCut(ab.resist, b.el);
     FX.damage(`${Math.max(1, Math.round(dmg))}`, me.x, me.groundY + 1.9, me.z, S.color, 0.75);
     if (loseHp(dmg)) return;
   }
@@ -3187,8 +3234,8 @@ function holdJob2Tool(tries = 15) {
   toast(`${eul(toolLabel(tool))} 받아 손에 쥐었어요! 공격력 +${weaponAtk(tool)}`);
 }
 // 장비를 고른다 (퀵슬롯·Q·가방)
-let freeServer = false; // 테스트 서버(freeLook): 전직 전에도 모든 무기를 시험할 수 있다
-const wieldable = (t) => canWield(TOOLS[t], myJob, freeServer, myJ2);
+let freeServer = false; // 테스트 서버(freeLook)인지
+const wieldable = (t) => canWield(TOOLS[t], myJob, myJ2);
 function equipTool(t) {
   if (onArena) { toast('대결장에서는 나무 활만 써요'); return; }
   if (local.actLeft > 0) return;
@@ -3950,12 +3997,12 @@ const hasLifeTool = (tool) => tool === 'none' || invItems.includes(TOOLS.indexOf
 // 테스트 서버 전직 명령으로 받은 기본 무기: 가진 물건 목록(own)에 들어오면 빠른 칸에 넣고 바로 든다 (소식이 own 보다 먼저 올 수 있다)
 let giveTool = 0;
 function holdGiven() {
-  if (!giveTool || !invItems.includes(giveTool)) return;
+  if (!giveTool || !invItems.includes(giveTool) || !wieldable(giveTool)) return; // 직업 소식이 아직이면 그때 다시 (job · j2 listen)
   const t = giveTool;
   giveTool = 0;
   if (!quick.some((_, i) => slotItem(i) === t)) { // 빈 칸, 없으면 지금 쓸 수 없는 무기 칸, 그것도 없으면 첫 칸
     let e = quick.findIndex((_, i) => slotItem(i) === null);
-    if (e < 0) e = quick.findIndex((_, i) => !canWield(TOOLS[slotItem(i)], myJob, false, myJ2));
+    if (e < 0) e = quick.findIndex((_, i) => !wieldable(slotItem(i)));
     quick[Math.max(0, e)] = t;
     saveQuick();
   }
@@ -4150,6 +4197,10 @@ let slotsReady = false; // 서버 값을 받기 전에는 알리지 않는다 (�
 function jobActive(job) { return (job && Object.keys(SKILLS).find((k) => SKILLS[k].type === 'active' && SKILLS[k].job === job && !SKILLS[k].j2 && SKILL_QUESTS[k]?.active)) || null; } // Lv 20 퀘스트 스킬 (직업 강타는 빼고)
 // 그 2차 직업이 전직하며 저절로 배우는 액티브 스킬 id 들 (궁사: 차지샷)
 function job2Actives(j2) { return j2 ? Object.keys(SKILLS).filter((k) => SKILLS[k].type === 'active' && SKILLS[k].j2 === j2) : []; }
+// 새로 배운 2차 액티브 스킬은 빈 스킬 칸(E 부터 차례로)에 넣는다. 이미 어느 칸에 있으면 그대로
+function slotJob2(ids) {
+  for (const id of ids) if (!skillSlots.includes(id)) { const e = [2, 3, 4, 5, 6, 7, 1, 0].find((i) => !skillSlots[i]); if (e !== undefined) { skillSlots[e] = id; saveSlots(); } }
+}
 const saveSlots = () => { slotsChosen = true; if (slotsReady) room?.send('slots', skillSlots); };
 // 서버가 알려 준 스킬 칸으로 (ks: 고른 적 없으면 null → 처음 칸). 예전 저장이라 서버가 모르면(old) 이 브라우저에 남은 칸을 한 번 옮겨 온다
 // 브라우저에 남은 칸은 옮기든 말든 지운다 (같은 컴퓨터로 들어온 다른 캐릭터가 이어받지 않게)
@@ -4195,6 +4246,7 @@ function useSlot(i) {
 // 오른쪽 Z 공격 버튼은 무기를 하나라도 가져야, 스킬 칸 버튼은 무기가 있고 그 칸 스킬을 배웠어야 보인다 (처음에는 모두 없다)
 const attackBtn = document.querySelector('#actions [data-key="KeyZ"]');
 const skillBtnState = []; // 칸마다 마지막으로 그린 대기 시간 표시
+const skillIco = (id, s) => ICO[id] ?? ei(s.icon); // 스킬 그림: 따로 그린 것(icons.js)이 있으면 그것
 function showCombatBtns() {
   const armed = ownTools.some((t) => WEAPONS.includes(t));
   attackBtn.classList.toggle('hidden', !armed);
@@ -4203,7 +4255,7 @@ function showCombatBtns() {
     const on = armed && !!s && knowsSkill(skillSlots[i]);
     btn.classList.toggle('hidden', !on);
     if (!on) return;
-    btn.innerHTML = `${s.icon}<span>${SLOT_KEYS[i]} ${s.name}</span><b></b>`;
+    btn.innerHTML = `${skillIco(skillSlots[i], s)}<span>${SLOT_KEYS[i]} ${s.name}</span><b></b>`;
     btn.title = `${s.name}: ${s.desc}`;
     skillBtnState[i] = ''; // 대기 시간 표시를 새로 그린다
   });
@@ -4268,6 +4320,7 @@ function useSkill(id) {
   local.medHold = 0;
   local.medWalk = true; // 명상: 쓸 때 누르고 있던 걷기 키로는 끊지 않는다 (걷지 않았으면 다음 장면에 곧바로 풀린다)
   local.guardAt = performance.now(); // 방패 들기: 패링이 되는 때를 잰다
+  local.spinStop = 0; // 대회전: 멈출 때(초), 0 이면 아직 도는 중
   input.stopRun();
 }
 // 강타 기 모으기 연출: at 시작하는 때(초) · tip 빛줄기가 모이는 장비 부분 · dur 줄기가 새로 나오는 동안(초)
@@ -4358,7 +4411,7 @@ function renderSkills() {
     const kills = s.type === 'passive' ? (id === myPassive() ? myPassiveKills : 0) : myQuestKills;
     const before = s.type === 'passive' && myJob === s.job && id !== myPassive() && SKILLS[myPassive()]; // 앞 패시브를 아직 못 배움
     // 아직 못 배운 스킬: 퀘스트 진행을 보여 준다 (모험가 스킬은 전직하면 사라진다, 직업 패시브는 전직한 뒤에 열린다)
-    const quest = on ? '' : s.j2 ? `<div class="skill-meta"><span>Lv ${s.lv}에 ${ro(JOB2[s.j2].name)} 2차 전직하면 저절로 배워요</span></div>`
+    const quest = on ? '' : s.j2 ? `<div class="skill-meta"><span>${s.lv > JOB2_LEVEL ? `${ro(JOB2[s.j2].name)} 2차 전직한 뒤 Lv ${iga(s.lv)} 되면` : `Lv ${s.lv}에 ${ro(JOB2[s.j2].name)} 2차 전직하면`} 저절로 배워요</span></div>`
       : !q ? `<div class="skill-meta"><span>${myJob === s.job ? JOBS[s.job].name : `${ro(JOBS[s.job].name)} 전직한 뒤`} ${iga(`Lv ${s.lv}`)} 되면 저절로 배워요</span></div>`
       : s.job && myJob !== s.job ? `<div class="skill-meta"><span>${JOBS[s.job].name} 전직 뒤 Lv ${s.lv}에 스킬 퀘스트가 열려요</span></div>`
           : lv < s.lv ? `<div class="skill-meta"><span>Lv ${s.lv}에 스킬 퀘스트가 열려요</span></div>`
@@ -4369,14 +4422,14 @@ function renderSkills() {
     const meta = s.type === 'active'
       // 피해가 없는 스킬(은신처럼 몸에 거는 것)은 지속 시간을 보이고 피해·속성은 뺀다
       ? s.power == null && s.dur ? `<span>마나 ${s.mp}</span><span>다시 쓰기까지 ${s.cool}초</span><span>${s.dur}초 동안</span><span>${weaponList(s)}</span>`
-      : `<span>마나 ${s.mp}</span><span>다시 쓰기까지 ${s.cool}초</span><span>${s.meditate ? `마나 차는 빠르기 ${s.meditate}배 → 오래 모으면 ${s.meditateMax}배` : `피해 ${s.power}배${s.hits ? ` × ${s.hits}번` : ''}${s.splash ? ` · 둘레 ${s.splash}배` : ''}`}</span><span>${weaponList(s)}</span>${s.meditate ? '' : `<span>${ELEMENTS[s.el ?? 'neutral'].icon} ${ELEMENTS[s.el ?? 'neutral'].name}</span>`}`
+      : `<span>마나 ${s.mp}${s.mpHit ? ` + 벨 때마다 ${s.mpHit}` : ''}</span><span>다시 쓰기까지 ${s.cool}초</span><span>${s.meditate ? `마나 차는 빠르기 ${s.meditate}배 → 오래 모으면 ${s.meditateMax}배` : `피해 ${s.power}배${s.hits ? ` × ${s.hits}번` : ''}${s.splash ? ` · 둘레 ${s.splash}배` : ''}`}</span><span>${weaponList(s)}</span>${s.meditate ? '' : `<span>${ELEMENTS[s.el ?? 'neutral'].icon} ${ELEMENTS[s.el ?? 'neutral'].name}</span>`}`
       : `<span>${s.effect}</span>`;
     // 배운 액티브 스킬: 넣을 키(Q·W·E·R·A·S·D·F)를 고르는 단추 (누른 칸에 넣고, 또 누르면 뺀다)
     const k = s.type === 'active' ? slotKey(id) : null;
     const slots = on && s.type === 'active'
       ? `<div class="skill-slots keys"><span>단축키</span>${SLOT_KEYS.map((key, i) => `<button type="button" data-slot="${i}" data-skill="${id}" class="${skillSlots[i] === id ? 'on' : ''}" title="${skillSlots[i] && skillSlots[i] !== id ? `지금은 ${mySkill(skillSlots[i]).name}` : ''}">${key}</button>`).join('')}</div>` : '';
     return `<div class="skill-card${on ? '' : ' locked'}">
-      <div class="skill-ico">${s.icon}${k ? `<kbd>${k}</kbd>` : ''}</div>
+      <div class="skill-ico">${skillIco(id, s)}${k ? `<kbd>${k}</kbd>` : ''}</div>
       <div class="skill-body"><div class="skill-name">${s.name} <small>${s.j2 ? JOB2[s.j2].name : JOBS[s.job].name} · Lv ${s.lv}${on ? ' · 배움' : ' · 아직 못 배움'}</small></div>
         <div class="skill-desc">${skillDetail ? brHtml(s.desc, 30) : s.desc.split('. ')[0]}</div>${skillDetail && meta ? `<div class="skill-meta">${meta}</div>` : ''}${slots}${quest}</div></div>`;
   };
@@ -7153,11 +7206,11 @@ function attach(r) {
         calcAb(); // 2차 직업 몫 능력치 (화염술사 불 속성 공격력)
         if (prev !== undefined && v && JOB2[v]) toast(`${iga(JOB2[v].name)} 됐어요! 새 스킬은 스킬 창(K)에서 봐요`);
         if (prev !== undefined && v === 'hunt') setTimeout(() => toast('스킬 창(K) → 사냥꾼 탭에서 사냥개를 켜면 함께 사냥해요', 6000), 2600); // 전직 소식 다음에
-        // 2차 액티브 스킬은 빈 스킬 칸(E 부터 차례로)에 넣는다. 이미 어느 칸에 있으면 그대로
-        if (prev !== undefined) for (const a2 of job2Actives(v)) if (!skillSlots.includes(a2)) { const e = [2, 3, 4, 5, 6, 7, 1, 0].find((i) => !skillSlots[i]); if (e !== undefined) { skillSlots[e] = a2; saveSlots(); } }
+        if (prev !== undefined) slotJob2(job2Actives(v).filter((k) => SKILLS[k].lv <= Math.max(JOB2_LEVEL, levelOf(myXp).lv)));
         renderInfo();
         renderQuests();
         if (!wieldable(local.equip) || !local.equip) equipTool(myWeapon()); // 2차 전직을 지워 못 쓰게 된 2차 무기는 내려놓는다
+        holdGiven();
         // 막 2차 직업이 됐다: 2차 무기를 빈 빠른 칸(없으면 1차 무기 칸)에 넣고 바로 든다. 같은 소식의 own 이 들어온 뒤에 (setTimeout)
         const tool = prev !== undefined && JOB2[v]?.tool ? TOOLS.indexOf(JOB2[v].tool) : -1;
         if (tool > 0) setTimeout(() => {
@@ -7179,6 +7232,7 @@ function attach(r) {
         calcAb();
         renderInfo();
         if (!wieldable(local.equip) || !local.equip) equipTool(myWeapon()); // 직업을 바꿔 못 쓰게 된 무기는 내려놓는다
+        holdGiven();
         renderShop(); // 작업대: 전직하면 직업 무기를 만들 수 있다
         showCombatBtns();
         renderTut();
@@ -7520,10 +7574,10 @@ function attach(r) {
   });
   // 보스가 졸개를 쏟음 (누구 화면의 보스가 쏟으려 했든 서버가 정한 같은 종류·이름으로 모두 같이)
   r.onMessage('bossSpill', ([id, kinds, ids]) => { if (id === 'b0') boss?.spill(kinds, ids); else if (onForest) forestMonsters.find((m) => m.id === id)?.spill(kinds, ids); else if (onSwamp) swampMonsters.find((m) => m.id === id)?.spill(kinds, ids); }); // 숲 보스(b1·b2)는 숲에 있을 때만 (나가면 치워져 없다)
-  // 던전 판 상태: [칸, 열린 문 수, 쓰러뜨린 몬스터 차례…] · 문이 막 열림
+  // 던전 판 상태: [칸, 열린 길목, 쓰러뜨린 몬스터 차례…] · 문이 막 열림
   r.onMessage('dg', (st) => { if (Array.isArray(st)) { dgDead = dungeon.setState(st); dgFill(); } });
   r.onMessage('dgNo', (text) => toast(text));
-  r.onMessage('dgOpen', ([k, open]) => { if (k === dungeon.slot && onDungeon) { const D = dgOf(k); toast(open === 1 ? `출발! 1구역 ${ro(D.zones[1].name)} 가요` : open >= D.gates ? `가시덤불이 걷혔어요! ${ro(D.zones[D.bossZone].name)} 가는 길이 열렸어요` : `가시덤불이 걷혔어요! ${open}구역으로 가요`); } });
+  r.onMessage('dgOpen', ([k, open]) => { const text = k === dungeon.slot && onDungeon && dungeon.openText(k, open); if (text) toast(text); });
   r.onMessage('dgAsk', ([sid, name, d, kind]) => dungeon.ask(sid, name, d, kind)); // 파티원이 숲길에 들어감: 함께 갈까요?
   r.onMessage('dgMsg', (text) => toast(text));
   // 레이드 (server/raid.js): 보스 자리·체력은 서버 것 그대로, 패턴은 받는 순간 튼다
@@ -7875,10 +7929,11 @@ function attach(r) {
     if (dgWarp) {
       if (local.fishing) stopFishing();
       const into = inDungeon(nx, nz);
+      const DN = dgOf(dgSlot(into ? nx : me.x, into ? nz : me.z)); // 들어간·나온 던전
       const woods = inForest(nx, nz); // 매우 어려움을 깨고 곰굴 탈출 포탈을 타면 깊은 숲으로
       landAt(nx, nz, into ? dgExitPortal(dgSlot(nx, nz)).rot : woods ? FOREST_GATE.rot : gateRot(nx, nz, me.targetRot));
-      if (local.revive) toast('숲길 입구에서 다시 깨어났어요! (경험치가 조금 줄었어요)');
-      else toast(into ? '애기곰의 숲길에 들어왔어요! 구역의 몬스터를 모두 쓰러뜨리면 다음 길이 열려요' : woods ? '애기곰이 살던 굴 너머, 깊은 숲에 왔어요!' : '들판으로 나왔어요!');
+      if (local.revive) toast('던전 입구에서 다시 깨어났어요! (경험치가 조금 줄었어요)');
+      else toast(into ? `${DN.name}에 들어왔어요! 구역의 몬스터를 모두 쓰러뜨리면 다음 길이 열려요` : woods && DN.key === 'aegom' ? '애기곰이 살던 굴 너머, 깊은 숲에 왔어요!' : `${ro(DN.out)} 나왔어요!`);
       local.revive = false;
     } else if (arenaWarp) {
       if (local.fishing) stopFishing();
@@ -8241,7 +8296,7 @@ function updateMe(dt) {
       // 회전베기: 도는 동안 방향키를 누르면 그쪽으로 천천히 미끄러져 간다 (보는 쪽은 그대로, 몸만 팽이처럼 돈다)
       const u = sec / actTime(local.act);
       const spin = local.act === ANIM.WHIRL ? WHIRL.spin : GREAT_WHIRL.spin;
-      if (inp.mag > 0 && u > spin[0] && u < spin[1]) {
+      if (inp.mag > 0 && (local.act === ANIM.GREAT_WHIRL ? sec > GREAT_WHIRL.from : u > spin[0] && u < spin[1])) {
         speed = WALK_SPEED * 0.6;
         moveRot = Math.atan2(inp.x * Math.cos(moveYaw()) + inp.z * Math.sin(moveYaw()), -inp.x * Math.sin(moveYaw()) + inp.z * Math.cos(moveYaw()));
       }
@@ -8468,6 +8523,16 @@ function updateMe(dt) {
   }
   // 방패 들기: 키를 떼거나 기사 검을 내려놓으면 내린다
   if (guarding() && (TOOLS[local.tool] !== JOB2.knight.tool || !input.holding(local.skillKey ?? 'skill1'))) local.actLeft = 0;
+  // 대회전: 키를 떼거나 마나가 모자라면 돌던 바퀴를 마저 돌고 멈춘다 · 대검을 내려놓으면 바로 그만둔다. 다시 쓰기까지는 멈춘 때부터 센다
+  if (local.act === ANIM.GREAT_WHIRL && local.actLeft > 0) {
+    const S = SKILLS.greatSpin;
+    skillCool.greatSpin = S.cool;
+    const el = actTime(ANIM.GREAT_WHIRL) - local.actLeft;
+    if (local.tool !== TOOLS.indexOf(GREAT_TOOL)) local.actLeft = 0;
+    else if (local.spinStop) {
+      if (el >= local.spinStop) { local.act = ANIM.GREAT_WHIRL_END; local.actLeft = actTime(ANIM.GREAT_WHIRL_END); }
+    } else if (stats.mp < S.mpHit || !input.holding(local.skillKey ?? 'skill1')) local.spinStop = greatWhirlStop(el);
+  }
   // 볼을 쏘던 중에 눌러 둔 스킬: 동작이 끝나면 바로 쓴다. 명상은 아직 그 키를 누르고 있을 때만 (뗐으면 그만둔 것), 다른 스킬은 누른 지 1.2초 안이면
   if (local.queued && local.actLeft <= 0) {
     const q = local.queued;
@@ -8907,7 +8972,7 @@ function frame() {
   for (let n = 0; n < 2 && forestQueue.length; n++) forestMake(forestQueue.shift());
   for (let n = 0; n < 2 && swampQueue.length; n++) swampMake(swampQueue.shift());
   fieldTick(now);
-  dungeon.update(now / 1000, realDt);
+  dungeon.update(now / 1000, realDt, me);
   if (onDungeon) {
     for (let n = 0; n < 2 && dgQueue.length; n++) dgMake(dgQueue.shift());
     for (let i = dungeonMonsters.length; i--;) if (dungeonMonsters[i].gone) dgRemove(dungeonMonsters[i]); // 쓰러져 사라짐: 다시 나타나지 않는다 (뒤에서부터: 빼도 차례가 안 꼬인다)
@@ -8923,7 +8988,7 @@ function frame() {
   if (me && inArena(me.x, me.z) !== onArena) showArena(!onArena);
 
   // 안개 늪 진흙물: 학생의 모든 빠르기(걷기·달리기·점프·공격·스킬 동작·기 모으기)가 느려진다. 몬스터는 그대로
-  const mudK = (c) => (onSwamp && c && swampMudAt(c.x, c.z) ? SWAMP_MUD_SLOW : 1);
+  const mudK = (c) => (inMud(c) ? SWAMP_MUD_SLOW : 1);
   const myDt = dt * mudK(me);
   if (me) updateMe(myDt);
   statusFxTick(now);
@@ -9021,7 +9086,7 @@ function frame() {
   fpsBow.update(realDt, { on: fps, moving: fps && input.read().mag > 0, ready: local.arrows > 0 && !local.reloadAt, draw: fpsDraw() });
   // 멀리 볼수록 안개를 옅게 (멀리 빼도 내 주변이 뿌옇게 되지 않게)
   // 안개 늪: 들어가면 2초쯤에 걸쳐 물안개가 짙어진다 (가까운 곳만 보이고 멀리는 회녹색에 묻힘 · 화면 가장자리도 뿌옇게)
-  weather.mist += ((onSwamp && !inRoom ? 1 : 0) - weather.mist) * Math.min(1, realDt * 1.2);
+  weather.mist += ((onSwamp && !inRoom ? 1 : dungeon.mist) - weather.mist) * Math.min(1, realDt * 1.2);
   if (weather.mist < 0.002) weather.mist = 0;
   const mistO = (weather.mist * (1 - weather.night * 0.6)).toFixed(2); // 밤에는 흰 안개가 화면에 뜨지 않게 옅게
   if (swampMist.style.opacity !== mistO) swampMist.style.opacity = mistO; // 바뀔 때만 (늪에 머무는 동안은 손대지 않는다)

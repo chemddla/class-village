@@ -1,11 +1,11 @@
 // 대검사(2차 전직) 나무 대검으로 싸우기: 무엇에 맞는지 · 얼마나 센지 · 특성 '묵직한 날' (shared/world.js JOB2.great · 설계 docs/2차_전직_설계.md 2-4)
 // main.js 는 여기 함수를 부르기만 한다 (기사·쌍검사 것과 섞이지 않게 대검사 것은 이 파일에 모음)
 import { ANIM, JOB2, SKILLS, defCut } from '../../shared/world.js';
-import { GREAT_SLASH, GREAT_SLASH2, GREAT_SLASH3, GREAT_SLASH3C, GREAT_STRIKE, GREAT_WHIRL, GREAT_AIR, GREAT_DASH, GREAT_THRUST } from './villager/great-actions.js';
+import { GREAT_SLASH, GREAT_SLASH2, GREAT_SLASH3, GREAT_SLASH3C, GREAT_STRIKE, GREAT_WHIRL, GREAT_AIR, GREAT_DASH, GREAT_THRUST, greatWhirlStop } from './villager/great-actions.js';
 
 const G = JOB2.great;
 export const GREAT_TOOL = G.tool;
-export { GREAT_WHIRL, GREAT_AIR, GREAT_DASH, GREAT_THRUST };
+export { GREAT_WHIRL, GREAT_AIR, GREAT_DASH, GREAT_THRUST, greatWhirlStop };
 
 // ── 맞는 자리 ──
 // 기본 공격(1·2·3타 모두): 앞쪽 넓은 부채꼴 · 2.0m 안 · 좌우 80°쯤 (몽둥이·목검은 1.4m · 57°) → 둘레 여러 마리가 함께 맞는다
@@ -35,6 +35,9 @@ export function inGreatThrust(ax, az, rot, bx, bz) {
   return ahead > -0.3 && ahead < T.reach && Math.abs(side) < T.width;
 }
 
+// 대회전(Lv 35 액티브): 둘레 SKILLS.greatSpin.radius m 안이면 어느 쪽이든
+const inGreatWhirl = (ax, az, _rot, bx, bz) => Math.hypot(bx - ax, bz - az) <= SKILLS.greatSpin.radius;
+
 // 동작 이름 → 대검 휘두르기 (대검 동작이 아니면 null). power: 무기 공격력(atkOf, 한 대 배수 2.1 이 이미 곱해짐)에 곱하는 값
 // 스킬은 목검과 같은 기준이 되게 한 대 배수를 나눠 둔다 (기본 공격만 느린 만큼 한 대가 세다)
 // 기본 공격 3타: 한 번 돌 때(2.35초쯤) 0.6 + 0.6 + 1.0 = 2.2 → 예전 한 번 내려베기(1.15초에 1)를 되풀이한 것과 비슷하고, 3타가 가장 세다
@@ -47,6 +50,7 @@ export function greatMelee(action) {
   if (action === 'greatDash' || action === 'greatAir') return { hits: inGreatSwing, power: GREAT_MOVE_POWER[action], kind: 'slash' };
   if (action === 'greatSlam') return { hits: inGreatSlam, power: GREAT_MOVE_POWER.greatSlam, kind: 'slam' };
   if (action === 'greatThrust') return { hits: inGreatThrust, power: SKILLS.greatThrust.power / G.mult, kind: 'thrust' };
+  if (action === 'greatWhirl') return { hits: inGreatWhirl, power: SKILLS.greatSpin.power / G.mult, kind: 'whirl' };
   if (action === 'greatStrike') return { hits: inGreatSlam, power: SKILLS.slash.power / G.mult, kind: 'slam' };
   return null;
 }
@@ -66,7 +70,7 @@ export function addGreatTables({ ATTACKS, STRIKE_STEP, STRIKE_CHARGE, NEXT_SWING
     STEP_SWINGS.add(a);
     HIT_DELAY[a] = A.dur * A.hit * 1000;
   }
-  for (const a of [ANIM.GREAT_SLASH, ANIM.GREAT_SLASH2, ANIM.GREAT_SLASH3, ANIM.GREAT_SLASH3C, ANIM.GREAT_STRIKE, ANIM.GREAT_WHIRL, ANIM.GREAT_DASH, ANIM.GREAT_AIR, ANIM.GREAT_SLAM]) ATTACKS.add(a);
+  for (const a of [ANIM.GREAT_SLASH, ANIM.GREAT_SLASH2, ANIM.GREAT_SLASH3, ANIM.GREAT_SLASH3C, ANIM.GREAT_STRIKE, ANIM.GREAT_WHIRL, ANIM.GREAT_WHIRL_END, ANIM.GREAT_DASH, ANIM.GREAT_AIR, ANIM.GREAT_SLAM]) ATTACKS.add(a);
   NEXT_SWING[ANIM.GREAT_SLASH] = ANIM.GREAT_SLASH2;
   NEXT_SWING[ANIM.GREAT_SLASH2] = ANIM.GREAT_SLASH3;
   COMBO_AT[ANIM.GREAT_SLASH] = GREAT_SLASH.combo * GREAT_SLASH.dur;

@@ -373,6 +373,7 @@ export function createUdu({ fxParent = null, onDone = null, outlineScale = 1 } =
     m.position.copy(pos);
     m.scale.setScalar(FK());
     C.fx.add(m);
+    m.visible = false; // 크기가 정해지는 다음 장면부터 보임 (안 하면 한 장면 동안 거대한 판이 번쩍였다)
     fxs.push({ m, life, upd, age: 0, op: opacity });
     return m;
   }
@@ -382,6 +383,7 @@ export function createUdu({ fxParent = null, onDone = null, outlineScale = 1 } =
       f.age += dt;
       const r = f.age / f.life;
       if (r >= 1) { C.fx.remove(f.m); f.m.material.dispose(); fxs.splice(i, 1); continue; }
+      f.m.visible = true;
       f.upd(f.m, r, f);
     }
   }

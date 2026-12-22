@@ -1,10 +1,11 @@
-// 대검사(2차 전직) 나무 대검 동작: 기본 공격 3타 · 강베기(내리찍기) · 회전베기(두 바퀴 수평)
+// 대검사(2차 전직) 나무 대검 동작: 기본 공격 3타 · 강베기(내리찍기) · 대회전(누르는 동안 수평으로 돌기)
 // 모두 두 손으로 쥔다. 두 손이 쥔 자리와 칼 방향을 몸통 기준으로 정해 fx.grip 에 넣는다 (x 오른쪽(-)·왼쪽(+), y 위, z 앞).
 // 시작과 끝은 오른 허리 옆에 쥐고 칼끝은 오른쪽 뒤 아래 (평소 자세 GREAT_GUARD 는 발밑 기준이라 여기서는 몸통 기준으로 비슷한 자리를 따로 둔다)
 // 무엇에 맞는지·얼마나 센지는 client/src/great.js
 import * as THREE from 'three';
 import { ACTIONS, POSE } from './actions.js';
 import { GREAT_POSE } from './equipment.js';
+import { SKILLS } from '../../../shared/world.js';
 
 const { kf, mix, gripPath, crouch, wideStance, twoHand, legs, sm, BLEND_IN, BLEND_OUT } = POSE;
 const TAU = Math.PI * 2;
@@ -224,32 +225,45 @@ ACTIONS.greatStrike = {
   },
 };
 
-// 회전베기 (대검): 오른쪽 뒤로 당겼다가 대검을 오른쪽 옆으로 수평으로 쭉 뻗고 두 바퀴 돈다. 도는 동안 hits 번 벤다
-// (목검 회전베기는 세 바퀴 다섯 번: 대검은 무거워 두 바퀴 세 번, 대신 더 넓게)
-export const GREAT_WHIRL = { dur: 1.9, spin: [0.18, 0.82], turns: 2 };
-GREAT_WHIRL.hits = [1 / 6, 1 / 2, 5 / 6].map((w) => GREAT_WHIRL.spin[0] + (GREAT_WHIRL.spin[1] - GREAT_WHIRL.spin[0]) * w);
+// 대회전 (Lv 35 액티브 SKILLS.greatSpin): 오른쪽 뒤로 당겼다가 대검을 오른쪽 옆으로 수평으로 쭉 뻗고, 키를 누르고 있는 동안 계속 돈다
+// 자세 키(진행도)는 dur 초짜리로 재어 두었다: spin[0] 까지 당기고, 도는 동안은 뻗은 자세(HOLD_U)에 멈춰 있다가, spin[1] 부터 버티며 평소 자세로
+// from: 돌기 시작하는 때(초) · turn: 한 바퀴(초), 그동안 두 번 벤다
+export const GREAT_WHIRL = { dur: 1.9, spin: [0.18, 0.82], turn: SKILLS.greatSpin.gap * 2 };
+GREAT_WHIRL.from = GREAT_WHIRL.spin[0] * GREAT_WHIRL.dur;
+const HOLD_U = 0.5;
+const SPIN_MAX = 60; // 가장 오래 도는 시간(초): 그 전에 마나가 떨어진다 (character.js LOOP_TIME 과 같게)
+function whirlPose(u, P, fx) {
+  twoHand(P, fx);
+  const [s0, s1] = GREAT_WHIRL.spin;
+  const PULL = [[-0.09, 0.12, 0.07], [-0.85, 0.12, -0.5]]; // 오른쪽 뒤로 당김
+  const OUT = [[-0.07, 0.12, 0.13], [-0.93, 0.06, 0.36]]; // 오른쪽 옆으로 수평으로 쭉
+  fx.grip = edgeLin(u, WHIRL_TWIST, gripPath(u, [0, ...G], [s0, ...PULL], [s0 + 0.06, ...OUT, 'in'], [s1, ...OUT],
+    [s1 + 0.08, [-0.01, 0.1, 0.16], [0.3, -0.2, 0.93]], [1, ...G])); // 수평으로 뻗을 때 날이 앞서게 (다 돈 뒤 앞으로 감는 것은 천천히 시작: 'out' 이면 멈춰 있던 칼이 한 장면에 휙 튀어 나간다)
+  // free: 허리 옆에서 오른쪽 뒤로 당기는 동안과 평소 자세로 돌아가는 동안은 밀어내지 않는다 (칼이 엉덩이에 스치면 밀어내기가 칼을 휙 뒤집는다)
+  fx.grip.free = u < s0 + 0.04 || u > s1 + 0.08;
+  fx.grip.pole = guardIO(u, s0, s1 + 0.08);
+  fx.trail = u > s0 + 0.03 && u < s1;
+  body(P, u, [[0, 0], [s0, -1.1], [s0 + 0.08, 0.3, 'in'], [s1, 0.3], [s1 + 0.06, 0.2], [1, 0]],
+    [[0, 0], [s0, 0.15], [s0 + 0.08, 0.1], [s1, 0.1], [s1 + 0.06, 0.35], [0.92, 0.3], [1, 0]],
+    [[0, 0.1], [s0, 0.45], [s0 + 0.08, 0.35], [s1, 0.35], [s1 + 0.06, 0.6], [0.92, 0.5], [1, 0.1]],
+    [[0, 0], [s0, 0.9], [s1 + 0.05, 1], [1, 0]]);
+  P['spine.rz'] = kf(u, [0, 0], [s0 + 0.08, 0.14], [s1, 0.14], [s1 + 0.06, 0]); // 칼 반대쪽으로 몸을 기울여 버틴다
+}
 ACTIONS.greatWhirl = {
-  duration: GREAT_WHIRL.dur, hitAt: GREAT_WHIRL.hits, equip: 'greatSword', rate: 36, rootRate: 40,
-  fn(u, P, fx) {
-    twoHand(P, fx);
-    const [s0, s1] = GREAT_WHIRL.spin;
-    const w = Math.min(1, Math.max(0, (u - s0) / (s1 - s0)));
-    P['root.ry'] = GREAT_WHIRL.turns * TAU * (w - 0.25 * Math.sin(TAU * w) / TAU); // 처음과 끝은 조금 느리게, 늘 한쪽으로
-    const PULL = [[-0.09, 0.12, 0.07], [-0.85, 0.12, -0.5]]; // 오른쪽 뒤로 당김
-    const OUT = [[-0.07, 0.12, 0.13], [-0.93, 0.06, 0.36]]; // 오른쪽 옆으로 수평으로 쭉
-    fx.grip = edgeLin(u, WHIRL_TWIST, gripPath(u, [0, ...G], [s0, ...PULL], [s0 + 0.06, ...OUT, 'in'], [s1, ...OUT],
-      [s1 + 0.08, [-0.01, 0.1, 0.16], [0.3, -0.2, 0.93]], [1, ...G])); // 수평으로 뻗을 때 날이 앞서게 (다 돈 뒤 앞으로 감는 것은 천천히 시작: 'out' 이면 멈춰 있던 칼이 한 장면에 휙 튀어 나간다)
-    // free: 허리 옆에서 오른쪽 뒤로 당기는 동안과 평소 자세로 돌아가는 동안은 밀어내지 않는다 (칼이 엉덩이에 스치면 밀어내기가 칼을 휙 뒤집는다)
-    fx.grip.free = u < s0 + 0.04 || u > s1 + 0.08;
-    fx.grip.pole = guardIO(u, s0, s1 + 0.08);
-    fx.trail = u > s0 + 0.03 && u < s1;
-    body(P, u, [[0, 0], [s0, -1.1], [s0 + 0.08, 0.3, 'in'], [s1, 0.3], [s1 + 0.06, 0.2], [1, 0]],
-      [[0, 0], [s0, 0.15], [s0 + 0.08, 0.1], [s1, 0.1], [s1 + 0.06, 0.35], [0.92, 0.3], [1, 0]],
-      [[0, 0.1], [s0, 0.45], [s0 + 0.08, 0.35], [s1, 0.35], [s1 + 0.06, 0.6], [0.92, 0.5], [1, 0.1]],
-      [[0, 0], [s0, 0.9], [s1 + 0.05, 1], [1, 0]]);
-    P['spine.rz'] = kf(u, [0, 0], [s0 + 0.08, 0.14], [s1, 0.14], [s1 + 0.06, 0]); // 칼 반대쪽으로 몸을 기울여 버틴다
+  duration: SPIN_MAX, hold: true, equip: 'greatSword', rate: 36, rootRate: 40,
+  hitAt: Array.from({ length: Math.floor((SPIN_MAX - GREAT_WHIRL.from) / SKILLS.greatSpin.gap) }, (_, i) => (GREAT_WHIRL.from + (i + 0.5) * SKILLS.greatSpin.gap) / SPIN_MAX),
+  fn(_u, P, fx, sec) {
+    whirlPose(Math.min(HOLD_U, sec / GREAT_WHIRL.dur), P, fx);
+    P['root.ry'] = TAU * Math.max(0, sec - GREAT_WHIRL.from) / GREAT_WHIRL.turn; // 늘 한쪽으로
   },
 };
+// 떼면 돌던 바퀴를 마저 돌고 (main.js 가 바퀴가 끝난 때 넘긴다: 정면을 보고 있어 끊기지 않는다) 버티며 멈춘다
+ACTIONS.greatWhirlEnd = {
+  duration: GREAT_WHIRL.dur * (1 - GREAT_WHIRL.spin[1]), equip: 'greatSword', rate: 36, rootRate: 40, blendOut: 0.6,
+  fn(u, P, fx) { whirlPose(GREAT_WHIRL.spin[1] + (1 - GREAT_WHIRL.spin[1]) * u, P, fx); },
+};
+// 키를 뗀 때(el 초)에 돌던 바퀴가 끝나는 때(초). 돌기 전에 떼도 한 바퀴는 돈다
+export const greatWhirlStop = (el) => GREAT_WHIRL.from + Math.max(1, Math.ceil((el - GREAT_WHIRL.from) / GREAT_WHIRL.turn)) * GREAT_WHIRL.turn;
 
 // ── 2차 액티브 시안: 기를 모아 앞을 강하게 찌르기 (이름 가안 '대검 찌르기') ──
 // ① 준비: 오른 허리에 쥔 칼을 앞으로 가로질러 왼 허리로 가져오며 몸을 왼쪽으로 튼다 (칼끝은 정면으로 겨눈다)
