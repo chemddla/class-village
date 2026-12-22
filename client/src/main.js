@@ -935,7 +935,7 @@ function updateStats(dt) {
     if (mpSpent >= 1 && SKILL_QUESTS[myPassive()]?.by === 'mp') room?.send('mpUse', Math.floor(mpSpent));
     mpSpent %= 1;
   }
-  stats.hp = Math.min(ab.hpMax, stats.hp + ab.hpRegen * dt);
+  if (!isDown()) stats.hp = Math.min(ab.hpMax, stats.hp + ab.hpRegen * dt); // 쓰러져 있는 동안은 0 그대로
   const zapping = local.act === ANIM.STORM_ZAP && local.actLeft > 0; // 전격을 내뿜는 동안도 차지 않는다 (차오르는 양이 드는 양을 메워 줄지 않던 것)
   const spinning = local.act === ANIM.GREAT_WHIRL && local.actLeft > 0; // 대회전 동안도
   if (!guarding() && !zapping && !spinning) stats.mp = Math.min(ab.mpMax, stats.mp + ab.mpRegen * dt); // 기사 방패 들기 동안은 마나가 차지 않는다
@@ -1002,6 +1002,7 @@ function onHealed([from, list]) {
     const c = charOf(sid);
     HealerFx.received(c, 'heal');
     if (sid === room.sessionId) {
+      if (isDown()) continue;
       const got = Math.max(0, Math.min(n, ab.hpMax - stats.hp));
       stats.hp += got;
       room.send('healGot', Math.round(got));
@@ -1013,7 +1014,7 @@ function onHealed([from, list]) {
 function onBlessed([from, list, b]) {
   for (const sid of list) {
     HealerFx.received(charOf(sid), 'bless');
-    if (sid !== room.sessionId) continue;
+    if (sid !== room.sessionId || isDown()) continue;
     const was = ab.hpMax;
     myBless = { ...b, until: performance.now() + SKILLS.bless.dur * 1000 };
     calcAb();
@@ -1374,6 +1375,7 @@ function startStance(char) {
 // 기사 방패 들기 (SKILLS.guard): 키를 누르고 방패를 세운 채 버티는 중
 const guarding = () => local.act === ANIM.GUARD_KNIGHT && local.actLeft > 0;
 function getHit(fromX, fromZ, mon = null, id = null) {
+  if (isDown()) return false; // 쓰러져 누워 있는 동안은 더 맞지 않는다
   const G = SKILLS.guard;
   if (mon && guarding() && performance.now() - local.guardAt <= G.parry * 1000) { // 패링: 피해 없이 튕겨 내고, 때린 몬스터는 공격이 끊겨 멈춘다
     me.setPose(me.x, me.z, Math.atan2(fromX - me.x, fromZ - me.z));
@@ -1418,11 +1420,37 @@ function getHit(fromX, fromZ, mon = null, id = null) {
   ouch(fromX, fromZ, null, false); // 몬스터에게 맞음: 말풍선은 띄우지 않는다 (잠자리채로 맞을 때만)
   return true;
 }
-// 체력이 dmg 만큼 닳음. 다 닳으면 벌러덩 쓰러졌다가 마을 광장에서 꽉 찬 채로 깨어난다 (돌려줌: 쓰러졌으면 true)
+// 쓰러짐: 그 자리에 DOWN_SEC 초 동안 누워 있다가(화면 가운데에서 5·4·3·2·1) 마을 광장이나 던전 입구에서 깨어난다
+// 누워 있는 동안은 더 맞지도, 체력이 차지도, 움직이거나 물약을 마시지도 못한다 (updateMe 가 누운 자세로 붙잡아 둔다)
+const DOWN_SEC = 5;
+const isDown = () => (local.downUntil ?? 0) > 0;
+const downHud = $id('down-hud');
+function downTick() {
+  const left = local.downUntil - performance.now();
+  if (left > 0) {
+    downHud.innerHTML = `쓰러졌어요!<div class="big">${Math.ceil(left / 1000)}</div><small>${onDungeon ? '곧 던전 입구에서 다시 일어나요' : '곧 마을에서 다시 깨어나요'}</small>`;
+    downHud.classList.remove('hidden');
+    setTimeout(downTick, left % 1000 || 1000); // 숫자가 바뀌는 때마다
+    return;
+  }
+  downHud.classList.add('hidden');
+  local.downUntil = 0;
+  stats.hp = ab.hpMax;
+  clearMyStatus();
+  local.hurt = local.actLeft = 0.5; // 서버가 옮겨 줄 때('fix')까지 잠깐 더 누워 있는다 (그 사이에 맞지 않게)
+  local.revive = !!room;
+  room?.send('revive');
+}
+// 체력이 dmg 만큼 닳음. 다 닳으면 쓰러진다 (돌려줌: 쓰러졌으면 true)
 function loseHp(dmg) {
+  if (isDown()) return true;
   stats.hp = Math.max(0, stats.hp - myShield.absorb(dmg)); // 보호막이 먼저 깎인다
   if (stats.hp > 0) return false;
-  stats.hp = ab.hpMax;
+  if (local.fishing) stopFishing();
+  if (local.sitting) standUp();
+  local.slip = local.push = local.netStep = null;
+  local.diveQueued = local.charged = false;
+  local.dodge = Math.min(local.dodge, 0);
   myShield.clear();
   local.stanceUntil = 0;
   me.sureUntil = 0;
@@ -1430,7 +1458,8 @@ function loseHp(dmg) {
   clearMyStatus();
   local.act = ANIM.FAINT;
   local.actLeft = local.hurt = actTime(ANIM.FAINT);
-  setTimeout(() => { local.revive = true; room?.send('revive'); }, actTime(ANIM.FAINT) * 1000);
+  local.downUntil = performance.now() + DOWN_SEC * 1000;
+  downTick();
   return true;
 }
 // 기사 강베기 첫 타격: 방패를 앞세워 앞쪽(강타 범위) 몬스터를 밀쳐 낸다. 피해는 없고 둘째 타격(베기)이 2.2배
@@ -2408,6 +2437,7 @@ let drinkAt = 0;
 const drinkPotion = (r) => eatHeal({ ...r, icon: '🧪', verb: '마셨어요', cd: true });
 function eatHeal(r) {
   if (!me) return r.note;
+  if (isDown()) return '쓰러져 있는 동안은 먹거나 마실 수 없어요';
   const hp = Math.min(r.hp ?? 0, ab.hpMax - stats.hp), mp = Math.min(r.mp ?? 0, ab.mpMax - stats.mp);
   if (hp <= 0 && mp <= 0) return `${r.name} ×${bag.get(r.id)}: ${r.note}. 지금은 ${r.hp && r.mp ? '체력과 마나가' : r.hp ? '체력이' : '마나가'} 가득해요`;
   const wait = r.cd ? POTION_CD - (performance.now() - drinkAt) : 0;
@@ -2873,7 +2903,7 @@ function wavePush(x, z, dist) {
 // 맞아 움찔하는 동안과 달리 기절 중에는 몬스터 공격을 그대로 맞는다 (monsterOpts.onAttack)
 const stunnedMe = () => local.stunUntil > performance.now();
 function stunMe(sec, msg) {
-  if (!me || !(sec > 0)) return;
+  if (!me || !(sec > 0) || isDown()) return;
   if (!stunnedMe()) { toast(msg ?? '기절했어요! 잠깐 꼼짝 못 해요'); FX.damage('기절!', me.x, me.groundY + 2.35, me.z, STATUS.stun.color, 0.9); }
   if (local.fishing) stopFishing();
   local.stunUntil = me.stunUntil = Math.max(local.stunUntil ?? 0, performance.now() + sec * 1000);
@@ -6391,6 +6421,7 @@ addEventListener('keydown', (e) => {
 const input = createInput({
   onAction(name) {
     if (!me) return;
+    if (isDown() && /^(attack|jump|dodge|pick|life|lifeTool|unstuck|(skill|use|emote)[0-9])$/.test(name)) return; // 쓰러져 있는 동안: 창 열기·지도·채팅만 된다
     if (name === 'attack') name = clickAction();
     if (!name) return;
     if (name === 'menu') { if (onArena) openFpsMenu('main'); return; } // 대결장 메뉴 버튼 (Esc 와 같음)
@@ -8086,6 +8117,7 @@ function attach(r) {
   const gateRot = (x, z, fb) => [...PORTALS, PLAY_PORTAL, ...DUNGEONS.map((_, k) => dgGateOf(k))].find((p) => Math.hypot(x - p.x, z - p.z) < PORTAL.arrive + 1.5)?.rot ?? fb; // 나온 자리 바로 뒤의 포탈
   r.onMessage('fix', ([x, z]) => {
     if (!me) return;
+    if (local.revive) local.hurt = local.actLeft = 0; // 깨어나는 자리로 옮겨지며 바로 일어선다
     const nx = fromCm(x);
     const nz = fromCm(z);
     const warp = inField(nx, nz) !== inField(me.x, me.z); // 포탈을 탔다
@@ -8349,6 +8381,7 @@ function updateMe(dt) {
   local.crouch = fpsOn() && input.holding('crouch') && !inAir() && local.hurt <= 0;
   if (local.hurt > 0) local.hurt -= dt;
   if (stunnedMe()) local.hurt = Math.max(local.hurt, (local.stunUntil - performance.now()) / 1000); // 기절 중에 맞아 움찔해도(ouch) 기절은 끝까지
+  if (isDown()) { local.act = ANIM.FAINT; local.actLeft = local.hurt = Math.max(local.hurt, 0.5); } // 쓰러짐: 5초를 다 셀 때까지 누워 있는다
   updateStats(dt);
   updateSkills(dt);
   local.attackHeld = input.holding('attack') ? (local.attackHeld ?? 0) + dt : 0; // 공격 키를 떼지 않고 계속 누른 시간 (대검 기 모은 3타)
