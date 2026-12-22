@@ -426,7 +426,6 @@ export function makeBox(id, html, acts) {
   document.body.appendChild(el);
   return el;
 }
-const mmss = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 // 칸 하나에 펼친 던전 (땅·숲·꾸밈·가시덤불·나가는 포탈). 처음 들어가는 칸·던전만 그때 만든다
 // 꾸밈(dungeon-decor.js: 개울·곰굴·꿀나무 …)은 애기곰의 숲길 것이라 그 던전에만
@@ -504,7 +503,7 @@ export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
   });
   // 태블릿에는 ESC 키가 없어서 화면에도 메뉴 단추 (안내 막대 오른쪽)
   const menuBtn = makeBox('dgMenuBtn', ('<button type="button" data-act="open" title="던전 메뉴 (ESC)">' + ei('☰') + ' 던전</button>'), { open: () => api.toggleMenu() });
-  let state = null; // [칸, 열린 길목(비트), 쓰러뜨린 몬스터 차례 Set, 난이도, 사람 수, 출발했으면 1, 판이 끝나는 시각(내 시계 ms), 던전 번호]
+  let state = null; // [칸, 열린 길목(비트), 쓰러뜨린 몬스터 차례 Set, 난이도, 사람 수, 출발했으면 1, 던전 번호]
   let hudText = '';
   let zone = 0; // 내가 있는 구역 (길목이면 마지막에 있던 구역)
   const zoneLeft = (DN, g, dead) => DN.zoneMobs[g].filter((i) => !dead.has(i)).length;
@@ -528,13 +527,12 @@ export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
     const st = mine();
     let text = '';
     if (on && st) {
-      const [, open, dead, d, n, started, endAt, kind] = st;
+      const [, open, dead, d, n, started, kind] = st;
       const D = DG_DIFFS[d], DN = DUNGEONS[kind];
       const tag = `<i>${D.name}</i>`;
-      const time = `&nbsp;&nbsp;남은 시간 ${mmss(Math.max(0, endAt - performance.now()))}`;
-      if (!started) text = `${tag} ${DN.zones[0].name} · 함께 <b>${n}</b>명 · 출발하면 ${DN.linear ? '1구역 ' : ''}길이 열려요${time}`;
-      else if (dead.has(DN.boss)) text = `${tag} ${eul(DN.bossName)} 쓰러뜨렸어요! ${DN.zones.at(-1).name}에 열린 포탈로 나가요${time}`;
-      else text = `${tag} ${todo(DN, open, dead)}${time}`;
+      if (!started) text = `${tag} ${DN.zones[0].name} · 함께 <b>${n}</b>명 · 출발하면 ${DN.linear ? '1구역 ' : ''}길이 열려요`;
+      else if (dead.has(DN.boss)) text = `${tag} ${eul(DN.bossName)} 쓰러뜨렸어요! ${DN.zones.at(-1).name}에 열린 포탈로 나가요`;
+      else text = `${tag} ${todo(DN, open, dead)}`;
     } else if (on) text = dgOf(slot).name;
     if (text !== hudText) { hudText = text; hud.innerHTML = text; }
     hud.classList.toggle('hidden', !on);
@@ -567,13 +565,13 @@ export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
       if (g === D.bossZone) return `${head} ${ro(D.zones[g].name)} 가는 길이 열렸어요`;
       return `${head} ${D.linear ? `${g}구역으로` : ro(D.zones[g].name)} 가요`;
     },
-    // 서버가 알려 준 판 상태: [칸, 열린 길목(비트), [쓰러뜨린 몬스터 차례…], 난이도, 사람 수, 출발했으면 1, 남은 시간 ms]. 문은 isBlocked 가 보는 DG_OPEN 에도 넣는다
+    // 서버가 알려 준 판 상태: [칸, 열린 길목(비트), [쓰러뜨린 몬스터 차례…], 난이도, 사람 수, 출발했으면 1, 던전 번호]. 문은 isBlocked 가 보는 DG_OPEN 에도 넣는다
     // 막 열린 문은 땅속으로 꺼지는 모습을 보여 준다 (그 칸에 처음 들어와 받은 것이면 바로 열린 채로)
-    setState([k, open, dead, d, n, started, left, kind = 0]) {
+    setState([k, open, dead, d, n, started, kind = 0]) {
       DG_OPEN[k] = open;
       const was = DG_KIND[k];
       DG_KIND[k] = kind;
-      state = [k, open, new Set(dead), d, n, started, performance.now() + left, kind];
+      state = [k, open, new Set(dead), d, n, started, kind];
       if (k === slot && (was !== kind || !shown)) showSlot(); // 이 칸에 다른 던전이 펼쳐짐: 그 던전 그림으로
       const s = k === slot ? shown : null;
       if (s) {
@@ -606,7 +604,7 @@ export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
       if (k >= 0) {
         picker.close();
         askBox.classList.add('hidden');
-        if (state?.[0] === k) api.setState([k, state[1], [...state[2]], state[3], state[4], state[5], state[6] - performance.now(), state[7]]); // 순간이동보다 판 상태가 먼저 왔으면
+        if (state?.[0] === k) api.setState([k, state[1], [...state[2]], state[3], state[4], state[5], state[6]]); // 순간이동보다 판 상태가 먼저 왔으면
       }
       renderHud();
     },
@@ -622,12 +620,12 @@ export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
       if (slot < 0) return false;
       const st = mine();
       menu.querySelector('h3').textContent = dgOf(slot).name;
-      menu.querySelector('p').textContent = st ? `${DG_DIFFS[st[3]].name} · 남은 시간 ${mmss(Math.max(0, st[6] - performance.now()))} · 나가면 이 판에서 빠져요 (다시 들어오면 새 판)` : '';
+      menu.querySelector('p').textContent = st ? `${DG_DIFFS[st[3]].name} · 나가면 이 판에서 빠져요 (다시 들어오면 새 판)` : '';
       menu.classList.toggle('hidden');
       return true;
     },
     // 탈출 포탈 (보스를 쓰러뜨린 판에서만, 아니면 null)
-    get clearPortal() { const st = mine(); return st && st[2].has(DUNGEONS[st[7]].boss) ? dgClearPortal(slot, st[7]) : null; },
+    get clearPortal() { const st = mine(); return st && st[2].has(DUNGEONS[st[6]].boss) ? dgClearPortal(slot, st[6]) : null; },
     get menuOpen() { return !menu.classList.contains('hidden'); },
     update(t, dt, me) {
       for (const g of entries) g?.update(t);
@@ -635,7 +633,7 @@ export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
       const s = cur();
       if (!s) return;
       if (me) { const g = dgZoneAt(me.x, me.z); if (g >= 0) zone = g; }
-      renderHud(); // 남은 시간
+      renderHud(); // 내가 있는 구역에 따라 할 일이 바뀐다
       for (const c of s.clues) c.flies.position.y = Math.sin(t * 1.3) * 0.18; // 반딧불이 둥실
       s.cull?.();
       s.exit.update(t);
