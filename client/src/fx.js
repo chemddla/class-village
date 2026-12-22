@@ -11,6 +11,7 @@ const sv = new THREE.Vector3();
 const pv = new THREE.Vector3();
 const cc = new THREE.Color();
 const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = (L) => L[Math.floor(Math.random() * L.length)];
 
 // 3단계 만화풍 명암 (캐릭터와 같은 톤)
 const gradient = (() => {
@@ -41,10 +42,15 @@ function keepIf(list, keep) {
 }
 
 const fv = new THREE.Vector3();
+const rollQ = new THREE.Quaternion();
+const Z_AXIS = new THREE.Vector3(0, 0, 1);
 class Pool {
   // face: 늘 카메라를 보게 세운다 (둥근 빛무리 그림판. FX.cam 의 방향을 그대로 쓴다)
-  constructor(scene, geo, mat, face = false) {
+  // roll: 카메라를 본 채로 빙글 돈다 · pull: 카메라 쪽으로 당기는 거리(m). 납작한 그림이 맞은 몸에 반쯤 묻혀 잘리지 않게
+  constructor(scene, geo, mat, face = false, { roll = false, pull = 0 } = {}) {
     this.face = face;
+    this.roll = roll;
+    this.pull = pull;
     this.mesh = new THREE.InstancedMesh(geo, mat, MAX);
     this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -83,7 +89,10 @@ class Pool {
       const s = p.size * (p.puff ? Math.min(1, k * 6) * (1 - k * k) * (0.7 + k * 0.6) : 1 - k ** 3);
       if (this.face && FX.cam) qq.copy(FX.cam.quaternion);
       else qq.setFromEuler(ee.set(p.rx + p.spin * p.age, p.ry + p.spin * 0.7 * p.age, 0));
-      m4.compose(pv.set(p.x + fx, p.y + fy, p.z + fz), qq, sv.set(s * p.sx, s * p.sy, s * p.sz));
+      pv.set(p.x + fx, p.y + fy, p.z + fz);
+      if (this.pull && FX.cam) pv.addScaledVector(gv.copy(Z_AXIS).applyQuaternion(FX.cam.quaternion), this.pull);
+      if (this.roll) qq.multiply(rollQ.setFromAxisAngle(Z_AXIS, p.rx + p.spin * 0.5 * p.age));
+      m4.compose(pv, qq, sv.set(s * p.sx, s * p.sy, s * p.sz));
       this.mesh.setMatrixAt(n, m4);
       this.mesh.setColorAt(n, cc.setHex(p.color));
       L[n++] = p;
@@ -204,7 +213,7 @@ const KINDS = {
   pour: { colors: [0xbfe8ff, 0xffffff, 0x8fd3f7], size: [0.025, 0.045], g: 9, drag: 0.4, life: [0.6, 0.9], speed: [0.35, 0.8], up: [-0.5, 0.1] }, // 물뿌리개 주둥이에서 졸졸 떨어지는 물줄기
   paint: { colors: [0xff5a5f, 0xffd23f, 0x3dbb6a, 0x4f8de8, 0xb06ee0, 0xff8fc0], size: [0.05, 0.09], g: 12, drag: 1.2, life: [0.5, 0.8], speed: [1, 2.4], up: [2, 3.6] }, // 물감통 대장: 알록달록 물감 방울
   flame: { colors: [0xffb347, 0xff7a2a, 0xff4a1f, 0xfff1b0], glow: true, size: [0.07, 0.13], g: -1.5, drag: 3, life: [0.35, 0.65], speed: [1.2, 3.2], up: [0.6, 2] }, // 파이어볼 화염 폭발 불꽃 (위로 피어오름)
-  star: { colors: [0xfff27a, 0xffe14d, 0xffffff], glow: true, size: [0.07, 0.12], g: 3, drag: 2.5, life: [0.45, 0.7], speed: [1.6, 3], up: [0.8, 2.2] },
+  star: { colors: [0xfff27a, 0xffe14d, 0xffffff], star: true, size: [0.07, 0.12], g: 3, drag: 2.5, life: [0.45, 0.7], speed: [1.6, 3], up: [0.8, 2.2] },
   cloud: { colors: [0xffffff, 0xfff6fa, 0xffeef4], puff: true, size: [0.2, 0.32], g: -0.3, drag: 5, life: [0.8, 1.1], speed: [0.9, 1.8], up: [0.1, 0.6] }, // 미용실 펑 구름 (크고 오래)
   warp: { colors: [0xb98cff, 0x7dd6ff, 0xffffff, 0x8f6bff], glow: true, halo: true, size: [0.08, 0.14], g: -1.2, drag: 2.2, life: [0.45, 0.75], speed: [1.6, 3.2], up: [0.05, 0.4] }, // 텔레포트 (발밑에 낮게 깔렸다가 조금만 떠오른다): 보랏빛·하늘빛 빛가루가 둘레에서 솟아오른다
   // 빙결술사 텔레포트: 둥근 빛무리 대신 눈꽃 결정 무리 (flake 풀: 여섯 갈래 눈꽃 그림, 늘 카메라를 본다)
@@ -218,6 +227,21 @@ for (const [el, E] of Object.entries(ELEMENTS)) {
   const hex = (c) => parseInt(c.slice(1), 16);
   KINDS[`warp_${el}`] = { ...KINDS.warp, colors: [hex(E.deep), hex(E.color), hex(E.deep), 0xffffff] };
 }
+
+// 몬스터를 맞힌 별 (FX.hitStars): [개수, 크기, 나가는 빠르기, 남는 시간, 색들] 묶음. 큰 별은 느긋하게, 작은 별은 빠르게 튀어 크고 작은 것이 섞인다
+const HIT_STARS = {
+  normal: [
+    [1, [0.125, 0.14], [1.7, 2.2], [0.6, 0.7], [0xffe14d]],
+    [2, [0.08, 0.095], [1.8, 2.8], [0.5, 0.6], [0xfff27a, 0xffe14d]],
+    [4, [0.045, 0.06], [2.4, 4], [0.35, 0.5], [0xffffff, 0xfff27a]],
+  ],
+  // 치명타: 주황 별이 앞장서고 더 많이, 더 멀리
+  crit: [
+    [2, [0.165, 0.19], [2, 2.8], [0.7, 0.8], [0xff8a2e]],
+    [3, [0.1, 0.12], [2.2, 3.6], [0.55, 0.7], [0xffb03a, 0xffe14d]],
+    [7, [0.05, 0.07], [3, 5], [0.4, 0.55], [0xffffff, 0xffe14d, 0xffb03a]],
+  ],
+};
 
 // ── 기 모으기 빛줄기: 둘레 여기저기에서 가는 노란 선이 한 점(몽둥이)으로 쭉 빨려 들어간다 ──
 // 선 하나는 길쭉한 막대: 바깥에서 출발해 점점 빨라지며 가운데로 모이고, 다가갈수록 짧고 가늘어진다
@@ -288,8 +312,8 @@ export const FX = {
   init(scene) {
     this.scene = scene;
     const solid = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: gradient });
-    // 반짝이: 마름모 두 개를 엇갈려 붙인 별 + 빛나 보이게 명암 없이
-    const starGeo = new THREE.OctahedronGeometry(1, 0).scale(0.45, 1, 0.45);
+    // 반짝이 (spark·flame·sparkle): 길쭉한 마름모 + 빛나 보이게 명암 없이
+    const glowGeo = new THREE.OctahedronGeometry(1, 0).scale(0.45, 1, 0.45);
     const glow = new THREE.MeshBasicMaterial({ color: 0xffffff });
     // 빛무리: 가운데가 진하고 가장자리로 흐려지는 둥근 빛 (늘 카메라를 본다. 빛을 더하지 않는다: 겹치면 색이 하얗게 날아가서)
     const halo = document.createElement('canvas');
@@ -321,10 +345,28 @@ export const FX = {
       fx.restore();
     }
     const flakeMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(flake), transparent: true, depthWrite: false, toneMapped: false });
+    // 통통한 별 (star): 모서리를 굵은 선으로 둥글리고 캐릭터처럼 짙은 갈색 테두리를 두른다 (속은 흰색으로 그려 두고 입자마다 색을 입힌다)
+    const star = document.createElement('canvas');
+    star.width = star.height = 128;
+    const sx = star.getContext('2d');
+    sx.translate(64, 66);
+    sx.lineJoin = 'round';
+    sx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 - Math.PI / 2, r = i % 2 ? 23 : 41;
+      sx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    sx.closePath();
+    sx.lineWidth = 33; sx.strokeStyle = '#4a3525'; sx.stroke();
+    sx.lineWidth = 20; sx.strokeStyle = sx.fillStyle = '#fff'; sx.stroke(); sx.fill();
+    const starTex = new THREE.CanvasTexture(star);
+    starTex.colorSpace = THREE.SRGBColorSpace;
+    const starMat = new THREE.MeshBasicMaterial({ map: starTex, transparent: true, depthWrite: false, toneMapped: false });
     this.pools = {
+      star: new Pool(scene, new THREE.PlaneGeometry(1.4, 1.4), starMat, true, { roll: true, pull: 0.4 }), // 예전 다이아몬드와 비슷한 크기
       flake: new Pool(scene, new THREE.PlaneGeometry(2.6, 2.6), flakeMat, true),
       solid: new Pool(scene, new THREE.IcosahedronGeometry(1, 0), solid),
-      glow: new Pool(scene, starGeo, glow),
+      glow: new Pool(scene, glowGeo, glow),
       halo: new Pool(scene, new THREE.PlaneGeometry(2.6, 2.6), haloMat, true),
     };
     this.streaks = new Streaks(scene);
@@ -335,7 +377,7 @@ export const FX = {
   burst(kind, n, x, y, z, { dir = null, floor = y - 1, spread = Math.PI, power = 1, ring = false, follow = null } = {}) {
     if (!this.pools) return;
     const K = KINDS[kind];
-    const pool = K.flake ? this.pools.flake : K.halo ? this.pools.halo : K.glow ? this.pools.glow : this.pools.solid;
+    const pool = K.flake ? this.pools.flake : K.halo ? this.pools.halo : K.star ? this.pools.star : K.glow ? this.pools.glow : this.pools.solid;
     const base = dir ? Math.atan2(dir[0], dir[1]) : 0;
     for (let i = 0; i < n; i++) {
       const a = ring ? (i / n) * Math.PI * 2 + rnd(-0.2, 0.2) : base + rnd(-spread, spread);
@@ -351,6 +393,26 @@ export const FX = {
         color: K.colors[Math.floor(Math.random() * K.colors.length)],
         ...(follow ? { follow, ...(follow(fv), { ox: fv.x, oy: fv.y, oz: fv.z }) } : {}),
       });
+    }
+  },
+
+  // 몬스터를 맞힌 순간의 별: 사방으로 고르게 튄다. crit: 치명타 · power: 튀는 세기
+  hitStars(x, y, z, { crit = false, power = 1, floor = y - 1 } = {}) {
+    if (!this.pools) return;
+    for (const [n, size, speed, life, colors] of HIT_STARS[crit ? 'crit' : 'normal']) {
+      const turn = rnd(0, Math.PI * 2), lift = Math.random(); // 같은 묶음끼리 옆으로도 위아래로도 고르게 벌린다 (큰 별이 겹쳐 한 덩어리로 보이지 않게)
+      for (let j = 0; j < n; j++) {
+        const a = turn + ((j + rnd(-0.25, 0.25)) / n) * Math.PI * 2;
+        const sp = rnd(...speed) * power * 0.8;
+        this.pools.star.add({
+          x: x + Math.sin(a) * 0.2, y: y + rnd(-0.12, 0.16), z: z + Math.cos(a) * 0.2,
+          vx: Math.sin(a) * sp, vz: Math.cos(a) * sp, vy: (0.5 + 2.7 * ((lift + j * 0.618) % 1)) * power,
+          g: 4, drag: 2.5, floor, puff: false,
+          age: 0, life: rnd(...life), size: rnd(...size), sx: 1, sy: 1, sz: 1,
+          rx: rnd(0, 6.28), ry: 0, spin: rnd(4, 12) * (Math.random() < 0.5 ? -1 : 1),
+          color: pick(colors),
+        });
+      }
     }
   },
 
@@ -414,6 +476,7 @@ export const FX = {
     if (!this.pools) return;
     this.pools.solid.update(dt);
     this.pools.glow.update(dt);
+    this.pools.star.update(dt);
     this.pools.halo.update(dt);
     this.pools.flake.update(dt);
     this.streaks.update(dt);

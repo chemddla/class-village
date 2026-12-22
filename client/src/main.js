@@ -1081,7 +1081,7 @@ function monHitFrom(sid, id, ax, az, dmg, k, st = 0, burn = 0, el = 'neutral', f
   if (h && bd > 0 && !h.dead) mon.bind?.(bd); // 사냥꾼 덫: 맡은 화면에서 그 자리에 묶인다
   if (!h || !mon.root.visible) return; // 다른 맵에 있는 몬스터는 체력만 맞추고 보이지 않는다
   const gy = (others.get(sid)?.char ?? me)?.groundY ?? 0; // 때린 학생이 선 땅 높이
-  if (k) FX.burst('star', 8, h.x, gy + h.y, h.z, { floor: gy, spread: Math.PI, power: 0.8 });
+  if (k) FX.hitStars(h.x, gy + h.y, h.z, { floor: gy, crit: k > 1 });
   showDamage(h.dmg, k, h.x, gy + h.y + 0.5, h.z, elemOn(mon, el), el); // 때린 학생 화면과 같은 속성 색·약점 크기
 }
 // ── 어쌔신 미끄러지기 (그림자 걸음 · 섀도 스텝) ──
@@ -1658,7 +1658,7 @@ function hitFx(char, action, n = 1) {
     if (monHits.length) {
       // 깃털이 빠지고 찌부되는 건 몬스터가 직접 하고, 여기서는 맞은 자리마다 별만 튀긴다
       for (const m of monHits) {
-        if (m.k) burst('star', 8, at(m.x, m.z, m.y), { spread: Math.PI, power: 0.8 });
+        if (m.k) FX.hitStars(m.x, gy + m.y, m.z, { floor: gy, crit: m.k > 1 });
         showDamage(m.dmg, m.k, m.x, gy + m.y + 0.5, m.z, m.em, m.el); // 숫자 색도 그 속성 (화염술사 근접은 불)
         if (m.bk > 1) FX.damage('백어택!', m.x - 0.35, gy + m.y + 0.95, m.z, '#b98cff', 0.8);
         if (m.rk > 1) { const r = rushText(m.rk); FX.damage(r.text, m.x + 0.35, gy + m.y + 0.85, m.z, r.color, r.size); } // 몰아치기 배수
@@ -1895,7 +1895,6 @@ function arrowHit(a, from, mine) {
   if (a.bolt) return boltTouches(a, from); // 마법 볼은 닿기만 보고, 맞히는 것은 터질 때 둘레 모두 (boltBurst)
   const bx = x - a.dir.x; // 날아온 쪽 (맞은 쪽이 그 반대로 밀리고, 그쪽을 돌아본다)
   const bz = z - a.dir.z;
-  const burst = (kind, n, px, py, pz, opts = {}) => FX.burst(kind, n, px, py, pz, { floor: py - 1, dir: [a.dir.x, a.dir.z], spread: Math.PI, ...opts });
   // 꿰뚫는 화살(활 강타)은 맞힌 대상을 기억해 두고 그대로 날아가, 꿰뚫는 횟수를 다 쓴 다음 대상에서 멈춘다
   const done = () => { if (a.pierce > 0) { a.pierce--; return false; } return true; };
   // 친구는 잠자리채로만 때릴 수 있어 화살은 사람을 지나간다
@@ -1922,7 +1921,7 @@ function arrowHit(a, from, mine) {
   if (!m) return false;
   const hitMon = [...a.struck].at(-1);
   if (a.star && hitMon?.root) a.stickTo = { bone: hitMon.root, mon: true }; // 표창은 화살과 달리 맞은 몬스터에 잠깐 꽂혀 함께 움직인다 (arrows.js stickBody)
-  if (k) burst('star', a.dmg > 1 ? 14 : 8, m.x, from.groundY + m.y, m.z, { power: a.dmg > 1 ? 1.2 : 0.8 });
+  if (k) FX.hitStars(m.x, from.groundY + m.y, m.z, { crit: k > 1, power: a.dmg > 1 ? 1.25 : 1 }); // 센 화살은 더 멀리 튄다
   showDamage(m.dmg, k, m.x, from.groundY + m.y + 0.5, m.z, em);
   if (mine && k) FX.hitstop(a.dmg > 1 ? 0.08 : 0.04);
   return done();
@@ -1952,7 +1951,7 @@ function boltBurst(a, at) {
   const R = fb ? a.fire || 0 : BOLT.splash * a.size; // 다 모아 쏜 큰 볼은 터지는 둘레도 크다
   if (mine) spookBugs((b) => Math.hypot(b.x - at.x, b.y - at.y, b.z - at.z) < R + 0.3); // 터진 둘레의 곤충도 놀라 날아감
   const hot = (fb && a.fire) || a.weapon === 'flameStaff'; // 나무 스태프 볼도 파이어볼처럼 불꽃이 튄다 (둘레는 볼 그대로)
-  const star = (px, py, pz, dx, dz) => FX.burst(hot ? 'flame' : 'star', 8, px, py, pz, { floor: py - 1, dir: [dx, dz], spread: Math.PI, power: 0.8 });
+  const star = (px, py, pz, dx, dz, crit) => (hot ? FX.burst('flame', 8, px, py, pz, { floor: py - 1, dir: [dx, dz], spread: Math.PI, power: 0.8 }) : FX.hitStars(px, py, pz, { crit }));
   if (hot) FX.burst('flame', fb ? Math.round(22 * Math.min(2, fb.radius / 2.5)) : 14, at.x, at.y, at.z, { floor: at.y - 1, spread: Math.PI, power: fb ? 1.6 * Math.min(1.8, fb.radius / 2.5) : 1.1 }); // 화염 폭발 불꽃 (넓게 터질수록 많이·멀리)
   // 파이어볼에 곧바로 닿은 몬스터 (닿았는지만 묻는다)
   let direct = null;
@@ -1972,7 +1971,7 @@ function boltBurst(a, at) {
     const mult = fb ? (mon === direct ? fb.power : fb.splash) : a.size;
     const m = mon.tryHit(at.x, at.z, (mx, mz) => mon === direct || Math.hypot(mx - at.x, mz - at.z) < R, mine, mult * em * elemAtkOn(mine, fb?.el ?? myEl()) * k * dmgRoll((mine ? ab : BASE_AB).spread) * atkOf(mine, wpn));
     if (m && mine) { reportHit(mon, m, at.x, at.z, k, 0, tryBurn(mon, m, k, fb?.el ?? myEl(), wpn), fb?.el ?? myEl(), tryFreeze(mon, m, k, fb?.el ?? myEl(), !!fb?.freeze)); if (!wore) { wore = true; wearTool(wpn); } } // 한 번 터질 때 1만 닳음 · 화염술사: 불 속성으로 맞히면 화상
-    if (m) { any ||= k > 0; if (k) star(m.x, from.groundY + m.y, m.z, m.x - at.x, m.z - at.z); showDamage(m.dmg, k, m.x, from.groundY + m.y + 0.5, m.z, em, fb?.el ?? (mine ? myEl() : 'neutral')); } // 숫자 색도 그 속성 (화염술사 기본 공격은 불)
+    if (m) { any ||= k > 0; if (k) star(m.x, from.groundY + m.y, m.z, m.x - at.x, m.z - at.z, k > 1); showDamage(m.dmg, k, m.x, from.groundY + m.y + 0.5, m.z, em, fb?.el ?? (mine ? myEl() : 'neutral')); } // 숫자 색도 그 속성 (화염술사 기본 공격은 불)
   }
   if (fb && mine) FX.hitstop(any ? 0.09 : 0.03);
   else if (any && mine) FX.hitstop(0.04);
