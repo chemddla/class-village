@@ -37,18 +37,40 @@ function crouch(P, c) {
   P['spine.rx'] = 0.2 * c;
 }
 
-// 한쪽 무릎 꿇기 다리 (활쏘기 대결 앉기·앉아 쏘기): 오른 무릎과 정강이는 바닥, 왼발은 앞에 디딘다. b: 숨쉬기 흔들림
-const KNEEL_H = 0.065; // 엉덩이 높이 (허벅지·종아리 길이 0.1 단위). 낮을수록 뒤꿈치 쪽으로 깊이 앉는다
-function kneel(P, b = 0) {
-  const fh = Math.acos((KNEEL_H - 0.1) / 0.1); // 앞 다리: 정강이는 곧게 서고 허벅지는 엉덩이보다 무릎이 높게 든다
-  const rh = Math.acos(KNEEL_H / 0.1); // 뒷 다리: 허벅지를 뒤로 눕혀 엉덩이를 뒤꿈치 쪽으로 내린다
-  const L = { hip: -fh, knee: fh + 0.05 };
-  const R = { hip: rh, knee: 1.75 - rh }; // 정강이는 뒤로 바닥에 눕는다
-  P['hipL.rx'] = L.hip + b; P['kneeL.rx'] = L.knee; P['footL.rx'] = -(L.hip + L.knee);
-  P['hipR.rx'] = R.hip + b; P['kneeR.rx'] = R.knee; P['footR.rx'] = 0.5; // 발끝을 세워 바닥을 짚는다
-  P['hipL.rz'] = 0.08; P['hipR.rz'] = -0.05;
-  // 허벅지·종아리(각 0.1)가 기울어진 만큼 몸을 낮춘다: 무릎 꿇은 다리(무릎이 바닥)와 앞발(발바닥이 바닥)이 함께 땅에 닿는 높이
-  P['pelvis.py'] = KNEEL_H - 0.2 + 0.01;
+// 낮게 앉은 다리 (활쏘기 대결 앉기·앉아 쏘기). h: 엉덩이 관절이 발목보다 높은 만큼 (허벅지·종아리 길이 0.1 단위). 엉덩이가 땅에 거의 닿는다
+// 종아리는 곧게 서고 허벅지는 무릎 쪽으로 가파르게 들린다 (무릎이 엉덩이보다 높다)
+const SQUAT_H = 0.02;
+const thighUp = (h) => Math.acos((h - 0.1) / 0.1);
+// 쪼그려 앉기: 두 발바닥을 땅에 붙이고 무릎을 벌려 그 사이로 몸을 숙인다
+function squat(P) {
+  const a = thighUp(SQUAT_H);
+  for (const s of SIDES) {
+    P[`hip${s}.rx`] = -a;
+    P[`knee${s}.rx`] = a + 0.1;
+    P[`foot${s}.rx`] = -0.1;
+    P[`hip${s}.rz`] = s === 'L' ? 0.35 : -0.35;
+  }
+  P['pelvis.py'] = SQUAT_H - 0.19;
+}
+// 무릎 꿇어 뒤꿈치에 앉기 (앉아 겨누기·쏘기): 오른 무릎은 바닥에 대고 정강이를 엉덩이 밑에 접고, 왼발은 앞에 디딘다
+function kneel(P) {
+  const h = SQUAT_H + 0.01;
+  const a = thighUp(h);
+  const k = Math.acos(h / 0.1);
+  P['hipL.rx'] = -a; P['kneeL.rx'] = a + 0.05; P['footL.rx'] = -0.05; P['hipL.rz'] = 0.15;
+  P['hipR.rx'] = -k; P['kneeR.rx'] = k + 1.5; P['footR.rx'] = 0.6; P['hipR.rz'] = -0.35;
+  P['pelvis.py'] = h - 0.19;
+}
+
+// 낮게 앉아 숙인 윗몸 (앉기·쪼그려 걷기): b 숨쉬기 흔들림
+function lowBody(P, b) {
+  P['pelvis.pz'] = -0.03; // 숙인 머리 무게만큼 엉덩이를 뒤로
+  P['spine.rx'] = 1 + b;
+  P['head.rx'] = -0.8 - b; // 숙인 만큼 고개는 들어 앞을 본다
+  P['shoulderR.rz'] = -0.3;
+  P['shoulderL.rz'] = 0.3;
+  P['shoulderR.rx'] = P['shoulderL.rx'] = -0.5;
+  P['elbowR.rx'] = P['elbowL.rx'] = -0.7;
 }
 
 // 키프레임: kf(u, [u0, v0], [u1, v1], ...) — 구간마다 smoothstep으로 이어 붙인 값
@@ -123,34 +145,25 @@ export const ACTIONS = {
     P['elbowL.rx'] = -0.3 + dL * 0.05;
   },
 
-  // 활쏘기 대결 앉기: 한쪽 무릎 꿇기 (오른 무릎과 정강이는 바닥에, 왼발은 앞에 디디고). 상체는 조금 숙이고 숨쉬기만 살짝
+  // 활쏘기 대결 앉기: 엉덩이가 땅에 닿을 만큼 쪼그려 앉아 몸을 무릎 사이로 깊이 숙인다 (1m 모래주머니 뒤에 머리까지 숨는 높이). 숨쉬기만 살짝
   crouch(t, P) {
-    kneel(P, Math.sin(t * 2.2) * 0.02);
-    P['pelvis.ry'] = -0.15; // 앞 다리 쪽으로 몸이 살짝 돈다
-    P['spine.rx'] = 0.5; // 몸을 앞으로 숙여 엄폐물 뒤로 낮게
-    P['spine.ry'] = 0.15; // 위는 다시 앞을 본다
-    P['head.rx'] = -0.4; // 숙인 만큼 고개는 들어 앞을 본다
-    P['shoulderR.rz'] = -ARM_REST;
-    P['shoulderL.rz'] = ARM_REST;
-    P['shoulderR.rx'] = P['shoulderL.rx'] = -0.25;
-    P['elbowR.rx'] = P['elbowL.rx'] = -0.4;
+    squat(P);
+    lowBody(P, Math.sin(t * 2.2) * 0.02);
   },
-  // 쪼그려 걷기: 앉은 높이 그대로 무릎을 번갈아 조금씩 내딛는다
+  // 쪼그려 걷기: 앉은 높이 그대로 두 발을 번갈아 조금씩 내딛는다
   crouchWalk(t, P) {
     const sw = Math.sin(t * 7);
-    crouch(P, 2.1);
-    P['hipR.rx'] += sw * 0.28;
-    P['hipL.rx'] -= sw * 0.28;
-    P['kneeR.rx'] += Math.max(0, sw) * 0.25;
-    P['kneeL.rx'] += Math.max(0, -sw) * 0.25;
-    P['pelvis.ry'] = sw * 0.06;
-    P['spine.rx'] = 0.32;
-    P['head.rx'] = -0.1;
-    P['shoulderR.rz'] = -ARM_REST;
-    P['shoulderL.rz'] = ARM_REST;
-    P['shoulderR.rx'] = -0.25 + sw * 0.12;
-    P['shoulderL.rx'] = -0.25 - sw * 0.12;
-    P['elbowR.rx'] = P['elbowL.rx'] = -0.4;
+    squat(P);
+    lowBody(P, 0);
+    P['hipR.rx'] += sw * 0.3 - Math.max(0, sw) * 0.1;
+    P['hipL.rx'] -= sw * 0.3 + Math.max(0, -sw) * 0.1;
+    P['kneeR.rx'] += Math.max(0, sw) * 0.2;
+    P['kneeL.rx'] += Math.max(0, -sw) * 0.2;
+    P['pelvis.py'] += Math.abs(Math.cos(t * 7)) * 0.012; // 내디딜 때마다 살짝 들썩
+    P['pelvis.ry'] = sw * 0.1;
+    P['spine.rz'] = sw * 0.05; // 뒤뚱뒤뚱
+    P['shoulderR.rx'] += sw * 0.15;
+    P['shoulderL.rx'] -= sw * 0.15;
   },
 
   // 종종걸음: 짧은 다리로 잰걸음을 치며 몸이 좌우로 뒤뚱, 팔은 살짝 벌린 채 작게 흔든다
@@ -508,7 +521,15 @@ function moveLegs(P) {
 const bowWalk = (v, P, fx) => { bowPose(v, P, fx); if (MOVE.legs) moveLegs(P); };
 // 겨누기(bowAim) sec 초의 진행도 0~1: 장궁이면 끝까지 당기는 데 draw 배 오래 (bowDrawn 과 같은 셈)
 const aimU = (sec) => Math.min(1, sec / (ACTIONS.bowAim.duration * (MOVE.long ? bowSpec('longBow').draw : 1)));
-const kneelBow = (v, P, fx) => { bowPose(v, P, fx, { legs: false }); if (MOVE.legs) moveLegs(P); else kneel(P); };
+// 앉아 겨눌 때는 윗몸도 숙여 머리를 낮추고, 활(조준선)도 그만큼 내린다. lean 숙임 · height 조준선 높이 (서서 겨눌 때는 0.4, equipment.js BOW)
+const LOW_AIM = { lean: 0.6, height: 0.26 };
+const kneelBow = (v, P, fx) => {
+  bowPose(v, P, fx, { legs: false });
+  P['spine.rx'] = (P['spine.rx'] ?? 0) + LOW_AIM.lean;
+  P['head.rx'] = (P['head.rx'] ?? 0) - LOW_AIM.lean * 0.8; // 숙인 만큼 고개는 들어 과녁을 본다
+  fx.bowTune = { ...fx.bowTune, height: LOW_AIM.height };
+  if (MOVE.legs) moveLegs(P); else kneel(P);
+};
 
 // 빠르게 한 발 쏘기: t(초, 쏘기 시작부터)를 bowPose 진행도로 바꾼다. draw 초 동안 당기고, rel 초에 놓고, 그 뒤 back 초 동안 팔을 내린다
 function quickBow(t, draw, rel, back) {
@@ -2441,10 +2462,10 @@ Object.assign(ACTIONS, {
   longChargeShot: { duration: CHARGE.back + 0.05, hitAt: 0.01, equip: 'bow', fn: (u, P, fx, sec) => chargeShot(sec, P, fx, 0) },
   longChargeShot2: { duration: CHARGE.back + 0.05, hitAt: 0.01, equip: 'bow', fn: (u, P, fx, sec) => chargeShot(sec, P, fx, 1) },
   bowRelease2: { duration: 0.6, hitAt: 0.01, equip: 'bow', fn: (u, P, fx) => bowWalk(0.66 + u * 0.34, P, fx) }, // 대결장 이어 쏘기 (bowRelease 와 번갈아: 이름이 같으면 새로 쏜 줄 모른다)
-  // 대결장 앉아 쏘기: 무릎 꿇은 다리 그대로 위만 놓아 쏘는 동작 (일어서면 친구 화면에서 몸이 드러나 앉은 보람이 없다)
+  // 대결장 앉아 쏘기: 무릎 꿇은 다리 그대로 위만 놓아 쏘는 동작 (일어서면 친구 화면에서 몸이 드러나 앉은 보람이 없다. 그래서 끝자락도 서 있는 자세로 섞지 않는다: blendOut)
   kneelAim: { duration: 0.7, hold: true, equip: 'bow', fn: (u, P, fx, sec) => kneelBow(aimU(sec) * 0.6, P, fx) }, // 앉은 채 겨누기 (bowAim 과 같이 당겨 버팀)
-  kneelRelease: { duration: 0.6, hitAt: 0.01, equip: 'bow', fn: (u, P, fx) => kneelBow(0.66 + u * 0.34, P, fx) },
-  kneelRelease2: { duration: 0.6, hitAt: 0.01, equip: 'bow', fn: (u, P, fx) => kneelBow(0.66 + u * 0.34, P, fx) },
+  kneelRelease: { duration: 0.6, hitAt: 0.01, blendOut: 1, equip: 'bow', fn: (u, P, fx) => kneelBow(0.66 + u * 0.34, P, fx) },
+  kneelRelease2: { duration: 0.6, hitAt: 0.01, blendOut: 1, equip: 'bow', fn: (u, P, fx) => kneelBow(0.66 + u * 0.34, P, fx) },
   // 점프 공격: 뛰어오른 높이를 이어받아, 공중에서 재빨리 당겨 대각선 아래로 쏜다
   bowAir: {
     duration: 0.95, equip: 'bow', rootRate: 120, hitAfter: 0.2, offset: 0.15,

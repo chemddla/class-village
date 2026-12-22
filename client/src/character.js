@@ -76,6 +76,7 @@ function makeFossilStone() {
 // 주민 모델은 키 약 1.0 → 예전 캐릭터(약 1.7)와 같은 크기로
 const SCALE = 1.7;
 const OUTLINE_SCALE = 0.65;
+const LOW_LABEL = { crouch: 0.57, crouchWalk: 0.54, kneelAim: 0.29, kneelRelease: 0.29, kneelRelease2: 0.29 }; // 대결장에서 앉으면 이름표도 머리가 낮아진 만큼(m) 내려온다 (엄폐물 위로 이름표만 떠서 숨은 자리가 들키지 않게)
 const LABEL_Y = 2.0;
 const TITLE_GAP = 0.29; // 칭호 표를 이름표 가운데에서 이만큼(m) 위에 (이름표 높이 0.32 · 칭호 0.23 의 반씩 + 틈)
 const TUCK_DROP = 0.76; // 공중제비로 몸을 말았을 때 서 있을 때보다 키가 줄어드는 만큼 (이름표를 그만큼 내린다)
@@ -495,6 +496,8 @@ export class Character {
     if (this.bubble) this.bubble.position.y = this.labelY + 0.2 + (this.titleLift ?? 0) + this.bubble.scale.y / 2 + lift;
     this.updateCuffs(this.current === 'cuffed');
     this.updateFossilStone(this.current === 'fossilShow' ? this.actSec / ACTIONS.fossilShow.duration : -1);
+    this.labelLow = (this.labelLow ?? 0) + ((LOW_LABEL[this.current] ?? 0) - (this.labelLow ?? 0)) * Math.min(1, dt * 12);
+    lift -= this.labelLow;
     this.updateEatProp(this.current === 'eat' || this.current === 'drink' ? this.actSec / ACTIONS.eat.duration : -1);
   }
 

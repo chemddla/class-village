@@ -736,6 +736,10 @@ export function createDuel({ scene, camera, toast, getRoom, setYaw, onHurt, ammo
   const mark = document.createElement('div'); // 맞히면 화면 가운데 ✕ (머리면 노랑)
   mark.id = 'duel-hit';
   document.body.append(mark);
+  const winBox = document.createElement('div'); // 경기가 끝나면 화면 가운데 위에 이긴 팀을 크게
+  winBox.id = 'duel-win';
+  winBox.className = 'hidden';
+  document.body.append(winBox);
   let st = null; // 내 방 (server/duel.js 'duel')
   let rooms = [];
   let endAt = 0;
@@ -743,6 +747,7 @@ export function createDuel({ scene, camera, toast, getRoom, setYaw, onHurt, ammo
   const safeUntil = new Map(); // 데스매치: 막 살아나 안 맞는 친구 → 끝나는 때 (performance.now)
   let hold = null; // 3·2·1 동안 서 있는 자리
   let shown = '';
+  let winShown = '';
   let roomShown = '';
   const sent = { here: false };
   const send = (type, msg) => getRoom()?.send(type, msg);
@@ -857,12 +862,20 @@ export function createDuel({ scene, camera, toast, getRoom, setYaw, onHurt, ammo
     const w = st.win;
     const who = w < 0 ? '비겼어요! 다시 해요' : `${TEAM[w].icon} ${TEAM[w].name} 팀 ${w === myTeam ? '(우리 팀!) ' : ''}`;
     if (st.ph === 'round') return `${board}<br>${w < 0 ? who : `${who}라운드 승리!`}`;
-    return `${board}<br>${who}승리!<br><small>${w === myTeam ? '이겼어요' : '수고했어요'} +${w === myTeam ? DUEL_PRIZE.win : DUEL_PRIZE.lose}코인 · 곧 대기로 돌아가요</small>`;
+    return `${board}<br><small>${sec}초 뒤 대기로 돌아가요</small>`;
+  }
+  // 경기 끝: 이긴 팀 · 이긴 친구들 이름 · 내가 받은 코인을 크게
+  function winText() {
+    if (st?.ph !== 'end') return '';
+    const w = st.win;
+    const won = w === mine()?.[2];
+    const names = w < 0 ? '' : st.members.filter((m) => m[2] === w).map((m) => `<span>${esc(m[1])}</span>`).join('');
+    return `<div class="cup">${ei(w < 0 ? '🤝' : '🏆')}</div><b class="t${w}">${w < 0 ? '비겼어요!' : `${TEAM[w].name} 팀 승리!`}</b>
+      ${names ? `<div class="names">${names}</div>` : ''}<p>${won ? '우리 팀이 이겼어요!' : '수고했어요!'} +${won ? DUEL_PRIZE.win : DUEL_PRIZE.lose}코인</p>`;
   }
 
   // 데스매치 점수판: 두 팀 쓰러뜨린 수 · 남은 시간 · 화살 (쓰러지면 다시 살아나기까지)
   function tdmText(sec) {
-    const myTeam = mine()?.[2];
     const board = `${TEAM[0].icon} <b>${st.score[0]}</b> : <b>${st.score[1]}</b> ${TEAM[1].icon} <small>점수 대결</small>`;
     if (st.ph === 'ready') return `${board}<br><b class="big">${sec || '시작!'}</b>`;
     const mm = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
@@ -874,9 +887,7 @@ export function createDuel({ scene, camera, toast, getRoom, setYaw, onHurt, ammo
       const state = (mine()?.[4] ?? 1) > 0 ? (safe > 0 ? `${safe}초 동안 안 맞아요 · ` : '') + quiver : `${back}초 뒤 다시 일어나요${mate ? ` · ${esc(mate[1])} 보는 중${watchHint()}` : ''}`;
       return `${board}<br><b>${mm}</b> &nbsp; ${state}<br><small>상대를 쓰러뜨리면 1점! 점수가 많은 팀이 우승</small>`;
     }
-    const w = st.win;
-    const who = w < 0 ? '비겼어요!' : `${TEAM[w].icon} ${TEAM[w].name} 팀 ${w === myTeam ? '(우리 팀!) ' : ''}우승!`;
-    return `${board}<br>${who}<br><small>${w === myTeam ? '이겼어요' : '수고했어요'} +${w === myTeam ? DUEL_PRIZE.win : DUEL_PRIZE.lose}코인 · 곧 대기로 돌아가요</small>`;
+    return `${board}<br><small>${sec}초 뒤 대기로 돌아가요</small>`;
   }
 
   return {
@@ -902,6 +913,7 @@ export function createDuel({ scene, camera, toast, getRoom, setYaw, onHurt, ammo
         for (const mm of m.members) if (mm[6] > 0) safeUntil.set(mm[0], performance.now() + mm[6]);
         if (m.kind === 'tdm' && m.ph === 'fight' && wasDown && !down()) setYaw(duelYaw(m.slot, mine()?.[2] ?? 0)); // 데스매치: 다시 살아나면 상대 쪽을 본다
         if (m.ph === 'ready' && was !== 'ready') { hold = null; setYaw(duelYaw(m.slot, mine()?.[2] ?? 0)); } // 우리 팀이 상대 쪽을 본다
+        if (m.ph === 'end' && was !== 'end') setYaw(duelYaw(m.slot, mine()?.[2] ?? 0)); // 모두 시작 자리로 돌아왔다
         if (m.ph === 'fight' && was !== 'fight') toast('시작! 상대 팀을 맞혀요!');
       });
     },
@@ -919,6 +931,8 @@ export function createDuel({ scene, camera, toast, getRoom, setYaw, onHurt, ammo
       const text = here ? [hudText(), ready ? '' : '<small>대결장을 준비하는 중…</small>'].filter(Boolean).join('<br>') : '';
       hud.classList.toggle('hidden', !text);
       if (text !== shown) { hud.innerHTML = text; shown = text; }
+      const win = here ? winText() : '';
+      if (win !== winShown) { winBox.innerHTML = win; winBox.classList.toggle('hidden', !win); winShown = win; }
       if (here && st?.ph === 'ready') { hold ??= { x: me.x, z: me.z }; me.setPose(hold.x, hold.z, me.targetRot); }
     },
     phase: () => (st ? st.ph : null),

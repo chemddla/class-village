@@ -470,8 +470,8 @@ function showArena(on) {
 // 대결장 1인칭: 눈높이에서 cam.yaw 반대쪽(+π)을 본다. 마우스 커서가 조준선, 왼쪽 클릭(꾹 누르면 연속)으로 바로 쏜다
 // eye: 눈 높이(m) · turn: 마우스 1px 에 도는 양 · pitchMax: 위아래로 보는 한계 · gap: 다음 화살까지 (초, 서버 DUEL_HIT_GAP 보다 길게)
 // arrowSpeed: 1인칭으로 쏜 화살 속도 (m/초): 서든어택 활처럼 거의 바로 닿는다 (사거리 DUEL_RANGE 80m 를 1초)
-// crouchEye: 앉으면(한쪽 무릎 꿇기) 눈높이가 이만큼(m) 내려간다 (머리가 실제로 내려가는 만큼: 앉아 있기 0.30 · 앉아 조준 0.21 사이) · crouchSpeed: 앉아 걷는 빠르기 (걷기의 몇 배)
-const FPS = { eye: 1.3, turn: 0.0032, pitchMax: 1.2, gap: 0.15, arrowSpeed: 80, crouchEye: 0.26, crouchSpeed: 0.5, keyYaw: 2.2, keyPitch: 1.3 }; // keyYaw·keyPitch: 방향키로 도는 빠르기 (라디안/초)
+// crouchEye: 앉으면(쪼그려 앉기) 눈높이가 이만큼(m) 내려간다 (머리가 실제로 내려가는 만큼: 앉아 있기 0.63 · 앉아 조준 0.41 사이. 1m 모래주머니보다 낮아 앉으면 벽만 보이고, 일어서야 넘겨 쏜다) · crouchSpeed: 앉아 걷는 빠르기 (걷기의 몇 배)
+const FPS = { eye: 1.3, turn: 0.0032, pitchMax: 1.2, gap: 0.15, arrowSpeed: 80, crouchEye: 0.5, crouchSpeed: 0.5, keyYaw: 2.2, keyPitch: 1.3 }; // keyYaw·keyPitch: 방향키로 도는 빠르기 (라디안/초)
 const fpsOn = () => onArena && !!me && !duel.down();
 const fpsBow = createFpsBow(scene, camera); // 1인칭으로 든 활 (client/src/fps-bow.js)
 const lookYaw = () => cam.yaw + Math.PI;

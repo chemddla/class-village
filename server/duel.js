@@ -36,9 +36,8 @@ export function setupDuel(room) {
   // 대기 자리: 내 팀 시작 줄 아무 데나
   const toWait = (client, p, r) => { const s = duelSpawn(r.slot, r.team.get(client.sessionId), Math.floor(Math.random() * DUEL_TEAM_MAX), DUEL_TEAM_MAX); warp(client, p, s.x, s.z); };
 
-  // 새 라운드 (데스매치는 한 판 시작): 모두 체력을 채우고 팀 끝 자리로 → 3·2·1
-  function startRound(r) {
-    r.round++;
+  // 모두 체력을 채우고 팀 시작 자리에 나란히 (라운드 시작 · 경기 끝)
+  function toStart(r) {
     r.dead.clear();
     r.safe.clear();
     for (const t of [0, 1]) teamOf(r, t).forEach((sid, i, all) => {
@@ -48,6 +47,11 @@ export function setupDuel(room) {
       const c = clientOf(sid);
       if (p && c) warp(c, p, s.x, s.z);
     });
+  }
+  // 새 라운드 (데스매치는 한 판 시작): 모두 시작 자리로 → 3·2·1
+  function startRound(r) {
+    r.round++;
+    toStart(r);
     go(r, 'ready', DUEL_TIME.ready);
   }
   // 라운드 끝 (w: 이긴 팀, -1 비김). 먼저 DUEL_WIN 라운드를 이기면 경기 끝 (finish)
@@ -57,15 +61,15 @@ export function setupDuel(room) {
     if (w < 0 || r.score[w] < DUEL_WIN) { go(r, 'round', DUEL_TIME.between); return; }
     finish(r, w);
   }
-  // 경기 끝 (w: 이긴 팀, -1 비김이면 모두 진 팀 상): 코인
+  // 경기 끝 (w: 이긴 팀, -1 비김이면 모두 진 팀 상): 코인 · 모두 일어나 시작 자리로 (화면은 이긴 팀을 크게 띄운다)
   function finish(r, w) {
     r.win = w;
-    r.dead.clear();
     for (const sid of r.members) {
       const p = players.get(sid);
       if (p) p.c = Math.min(MONEY_MAX, (p.c ?? 0) + (r.team.get(sid) === w ? DUEL_PRIZE.win : DUEL_PRIZE.lose));
       if (p && r.team.get(sid) === w) { stBump(p, 'duelWin'); if (r.kind === 'tdm') stBump(p, 'duelTdm'); } else if (p && w >= 0) stBump(p, 'duelLose'); // 칭호 기록 (비기면 세지 않는다)
     }
+    toStart(r);
     go(r, 'end', DUEL_TIME.end);
   }
 
