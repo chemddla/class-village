@@ -5967,8 +5967,9 @@ function startAct(a) {
 // Z 는 공격만 한다. 무기를 들지 않았으면(맨손·도끼·낚싯대·잠자리채·삽) 아무것도 하지 않는다 (생활은 G로만)
 const NOT_WEAPON = new Set(['none', 'axe', 'rod', 'net', 'shovel', 'pickaxe', 'can', 'slingshot']);
 function clickAction() {
-  if (local.fishing || NOT_WEAPON.has(TOOLS[local.tool])) return null;
-  return 'attack';
+  if (local.fishing) return null;
+  if (NOT_WEAPON.has(TOOLS[local.tool]) && myWeapon() > 0) equipTool(myWeapon()); // 생활 도구를 든 채 Z: 무기로 바꿔 든다 (낚싯대를 든 채 던전에 가면 Z가 듣지 않았다)
+  return NOT_WEAPON.has(TOOLS[local.tool]) ? null : 'attack';
 }
 
 // ── 채팅: 왼쪽 아래 칸. Enter(또는 칸 누르기)로 쓰고 Enter 로 보내면 머리 위 말풍선 + 채팅창에 모두에게 보인다. Esc 로 그만 쓰기 ──
