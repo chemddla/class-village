@@ -3193,6 +3193,7 @@ function takeTools(qs, old) {
   setBagFree(bag, useQuick); // 소모품 칸에 넣은 것은 가방 칸을 차지하지 않는다
   toolsReady = true;
   if (old && (Array.isArray(q) || Array.isArray(l))) saveTools(); // 옮겨 온 칸을 서버에 저장
+  if (!isLifeItem(local.equip)) local.equip = 0; // 칸을 받기 전 처음 칸(몽둥이)으로 든 무기는 내려놓고 아래에서 무기 칸 것을 다시 든다 (새로 고치면 한손검 대신 몽둥이를 들던 것)
   applyOwn(); // 무기 칸이 바뀌었으면 그 무기를 든다 · 칸 그림도 새로
 }
 const lifeTools = () => lifeQuick.filter((t) => t !== null && invItems.includes(t));
