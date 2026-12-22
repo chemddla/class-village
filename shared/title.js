@@ -56,8 +56,8 @@ add('grow', [
 ]);
 
 // ── 직업: 1차 직업으로 Lv 25 · 2차 직업으로 Lv 45 (그 직업 쪽 능력) ──
-const JOB_FX = { warrior: { hp: 30 }, archer: { acc: 4 }, mage: { mp: 30 }, thief: { avoid: 4 } };
-const JOB_TITLE = { warrior: '검을 든 전사', archer: '바람의 궁수', mage: '마법 견습생', thief: '그림자 도적' };
+const JOB_FX = { warrior: { hp: 30 }, archer: { acc: 4 }, mage: { mp: 30 }, thief: { avoid: 4 }, healer: { hp: 15, mp: 15 } };
+const JOB_TITLE = { warrior: '검을 든 전사', archer: '바람의 궁수', mage: '마법 견습생', thief: '그림자 도적', healer: '마음 따뜻한 힐러' };
 add('job', Object.keys(JOB_FX).map((j) => [`job_${j}`, JOB_TITLE[j], `${ro(JOBS[j].name)} Lv 25 되기`, JOB_FX[j], (p) => p.job === j && lvOf(p) >= 25]));
 const J2_FX = {
   knight: [{ def: 4, hp: 20 }, '왕국의 기사'], dual: [{ crit: 0.02, move: 1.02 }, '쌍검의 춤꾼'], great: [{ hp: 40 }, '거대한 칼날'],

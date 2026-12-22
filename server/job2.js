@@ -27,6 +27,7 @@ export const job2Step = (p) => (p?.jq && !p.j2 ? JOB2[p.jq]?.steps[(p.js || 1) -
 export function job2CannotPick(p, id) {
   if (!Object.hasOwn(JOB2, id)) return '없는 직업이에요';
   if (p.j2) return '2차 전직을 이미 마쳤어요';
+  if (JOB2[id].soon) return `${JOB2[id].name}: 아직 준비 중인 길이에요`;
   if (JOB2[id].base !== p.job) return `다른 직업의 2차 전직이에요 (${JOB2[id].name})`;
   if (!job2Open(p.job, levelOf(p.xp).lv, p.j2)) return '아직 2차 전직 퀘스트가 열리지 않았어요';
   if (p.jq) return '진행 중인 2차 전직 퀘스트를 먼저 포기해야 다른 길을 고를 수 있어요';
@@ -87,6 +88,7 @@ export function job2Next(p) {
 }
 // 시험 서버: 그 갈래로 2차 전직을 끝까지 (pick 이 안 되면 '' 아닌 까닭)
 export function job2Complete(p, id) {
+  if (JOB2[id]?.soon && p.job === JOB2[id].base) { job2Clear(p); p.j2 = id; giveJob2Tool(p); return ''; } // 만드는 중인 갈래: 단계 없이 바로
   if (p.jq !== id) { job2Quit(p); const why = job2Pick(p, id); if (why) return why; }
   while (!p.j2 && job2Next(p));
   return p.j2 ? '' : '끝내지 못했어요';

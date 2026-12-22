@@ -512,7 +512,7 @@ export function clothSvg(c) {
 }
 
 // ── 장비: 도구·무기 (하나하나) ──
-const BLADE = '#e3e9f0';
+const BLADE = '#e3e9f0', CLAW_C = '#f3e6c8';
 const TOOL = {
   none: () => lucideWash(Hand, PEACH),
   axe: () => lucideWash(Axe, WOOD),
@@ -522,6 +522,12 @@ const TOOL = {
   knightSword: () => [P('M12 22s7-3 7-9V5l-7-3-7 3v8c0 6 7 9 7 9z', { wash: SKY }), P('M12 6.5v10M8.5 10h7', NO)],
   bow: () => lucideWash(BowArrow, WOOD),
   net: () => [C(15, 8.5, 5.5, { wash: '#eaf6ff' }), P('M10.5 7h9M10 10h10M13.5 3.2 12.5 14M17 3.3l1 10.6', NO), P('M11 12.5 3 21', NO)],
+  woodCross: () => [P('M9.3 2h5.4l-.6 5.3 6.4-.6v5.6l-6.4-.6.6 10.3H9.3l.6-10.3-6.4.6V6.7l6.4.6z', { wash: WOOD }), C(12, 9.5, 1.9, { wash: MINT, line: 'none' })],
+  bear_woodCross: () => [P('M12 .9c1.9 1.3 3 3.4 3 6.1v2.2h3c2.3 0 3.8-1.2 4.9-3.7.7 4.9-1.2 8.7-4.9 9.4h-3V23H9v-8.1H6c-3.7-.7-5.6-4.5-4.9-9.4C2.2 8 3.7 9.2 6 9.2h3V7c0-2.7 1.1-4.8 3-6.1z', { wash: CLAW_C }),
+    P('M9 7h6v2.2h3v5.7h-3V23H9v-8.1H6V9.2h3z', { wash: WOOD, line: 'none' }), P('M9.2 7h5.6M6 9.6v4.9M18 9.6v4.9', NO), C(12, 12, 1.9, { wash: MINT, line: 'none' })], // 곰발톱 십자가: 겉선 하나에 세 끝만 발톱 색
+  crossStaff: () => [P('M12 17v6', NO), C(12, 9, 7.8, { wash: tint(WOOD, .75) }), P('M10 3h4v4h4v4h-4v4h-4v-4H6V7h4z', { wash: '#b8733a', line: 'none' })], // 고리 십자 지팡이 (십자는 선 없이 색으로만: 선까지 그리면 뭉친다)
+  woodHarp: () => [P('M3.5 3.5c3.5 3 6.5 2 9-.5 2.3-2 5.5-2.2 8-.4.8 8-2 16.5-12.5 19.9z', { wash: '#e6b06a' }), P('M10 7.5l.5 9M15 5.5v8.5', NO)], // 세모 하프
+  woodMace: () => [P('M8.5 10.5 3 22', NO), P('M8.6 1.2l4.7 2 .6 4.9-3.6 3.5-4.7-2-.6-4.9z', { wash: tint(WOOD, .4) }), C(16.5, 16.5, 5.9, { wash: WOOD }), P('M16.5 13.7v5.6M13.7 16.5h5.6', NO)], // 메이스와 네 날개 방패
   staff: () => [P('M5 22 15.5 9.5', NO), C(17.3, 6.7, 3.6, { wash: LILAC }), P('M21.5 2v2.6M20.2 3.3h2.6', NO)],
   dagger: () => [P('M20.5 3.5l-1 5.5-7.5 7.5-3-3L16.5 6z', { wash: BLADE }), P('M7 12l5 5', { wash: 'none' }), P('M9.5 14.5 4 20', NO), dot(3.5, 20.5)],
   shovel: () => lucideWash(Shovel, WOOD),
@@ -579,7 +585,9 @@ export function yardSvg(id, plot) {
 }
 
 const toolCache = new Map();
-export function toolSvg(name) {
+// bear: 곰 무기로 바꾼 것 (따로 그린 그림이 있으면 그것, 없으면 나무 것과 같은 그림)
+export function toolSvg(name, bear = false) {
+  if (bear && TOOL[`bear_${name}`]) name = `bear_${name}`;
   if (!toolCache.has(name)) { const n = TOOL[name]?.(); toolCache.set(name, n ? svg(n, `tool-${name}`, undefined) : undefined); }
   return toolCache.get(name);
 }

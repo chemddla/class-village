@@ -113,11 +113,13 @@ export const ANIM = {
   CHARGE: 121, CHARGE_SHOT: 122, CHARGE_SHOT2: 123, // 궁사 2차 액티브 '차지샷': 누르고 있는 동안 장궁에 기를 모으고(단계가 오름), 떼면 1단계·2단계로 쏜다
   // 건물에서 일하기 (고양이 NPC · client/src/villager/work-actions.js): 다른 동작 번호와 겹치지 않게 200부터 (사냥꾼 등 새 동작이 157부터 늘어도 안 겹치게)
   WORK_HAMMER: 200, WORK_SAW: 201, WORK_PLANE: 202, WORK_BELLOWS: 203, WORK_GRIND: 204, WORK_PESTLE: 205, WORK_SHAKE: 206, WORK_ARRANGE: 207, WORK_PIN: 208, WORK_READ: 209, WORK_INSPECT: 210, WORK_DUST: 211, WORK_WEIGH: 212, WORK_WRITE: 213, WORK_FEED: 214, WORK_ROPE: 215, WORK_LOOKOUT: 216, WORK_SNIP: 217, WORK_COMB: 218, WORK_FOLD: 219, WORK_MEASURE: 220, SIT_COUNT: 221, SIT_STAMP: 222, SIT_WRITE: 223, SIT_STRETCH: 224, SIT_YAWN: 225, SIT_DOZE: 226,
+  HEAL_CAST: 233, BLESS_CAST: 234, // 힐러 '힐': 십자가를 가슴에 모았다가 앞 위로 내민다 · '축복': 십자가를 머리 위로 높이 든다
+  HEAL_POUND1: 230, HEAL_POUND2: 231, HEAL_POUND3: 232, // 힐러 나무 십자가 내려찍기: 첫 타 → (누르고 있는 동안) 2 ↔ 3 번갈아 망치질
   BOW_SHOT2: 78, // 활쏘기 대결 연사: BOW_SHOT 과 번갈아 (같은 동작이 이어지면 새로 쏜 줄 모르므로, 내 화면·친구 화면 모두 한 발마다 화살이 나가게)
 };
 export const ANIM_MAX = Math.max(...Object.values(ANIM));
 // 손에 드는 도구 (번호로 주고받음). 맨손은 채집
-export const TOOLS = ['none', 'axe', 'rod', 'club', 'woodSword', 'bow', 'net', 'staff', 'dagger', 'shovel', 'pickaxe', 'can', 'slingshot', 'knightSword', 'twinSword', 'greatSword', 'longBow', 'crossbow', 'flameStaff', 'frostBook', 'stormBand', 'windDagger', 'shuriken', 'woodKnife', 'huntBow']; // woodKnife: 나무 나이프(어쌔신 2차 무기) · shuriken: 나무 표창(닌자 2차 무기) · windDagger: 단도(로그 2차 무기) · stormBand: 나무 팔찌(전격술사 2차 무기, 두 손목) · frostBook: 나무 마법책(빙결술사) · flameStaff: 나무 스태프(화염술사) · slingshot: 새총(선물 풍선 맞히기), can: 물뿌리개, net: 잠자리채(+ 왼손 채집통), dagger: 단검, shovel: 삽, pickaxe: 곡괭이
+export const TOOLS = ['none', 'axe', 'rod', 'club', 'woodSword', 'bow', 'net', 'staff', 'dagger', 'shovel', 'pickaxe', 'can', 'slingshot', 'knightSword', 'twinSword', 'greatSword', 'longBow', 'crossbow', 'flameStaff', 'frostBook', 'stormBand', 'windDagger', 'shuriken', 'woodKnife', 'huntBow', 'woodCross', 'crossStaff', 'woodHarp', 'woodMace']; // crossStaff · woodHarp · woodMace: 사제 · 음유시인 · 퇴마사 2차 무기 · woodCross: 나무 십자가(힐러 1차 무기) · woodKnife: 나무 나이프(어쌔신 2차 무기) · shuriken: 나무 표창(닌자 2차 무기) · windDagger: 단도(로그 2차 무기) · stormBand: 나무 팔찌(전격술사 2차 무기, 두 손목) · frostBook: 나무 마법책(빙결술사) · flameStaff: 나무 스태프(화염술사) · slingshot: 새총(선물 풍선 맞히기), can: 물뿌리개, net: 잠자리채(+ 왼손 채집통), dagger: 단검, shovel: 삽, pickaxe: 곡괭이
 // 활: 화살통에 넣고 다니는 화살 최대 개수 · 날아가는 빠르기(m/초) · 날아가는 거리(m)
 // 석궁 볼트: 화살과 따로 세는 석궁 전용 탄 (작업대에서 만든다). max 볼트통 · test 시험 명령(/cross)으로 넣어 주는 수
 export const BOLTS = { max: 999, test: 999 }; // 서버 bo 는 uint16, AMMO_OLD 보다 작게
@@ -289,6 +291,7 @@ export const JOBS = {
   warrior: { name: '전사', main: 'str', sub: 'dex', weapon: 'woodSword', def: 2, spread: 0.1, res: 0.002, eatk: 0.003 },
   archer: { name: '궁수', main: 'dex', sub: 'luk', weapon: 'bow', def: 0.8, spread: 0.06, res: 0.003, eatk: 0.003 },
   mage: { name: '마법사', main: 'int', sub: 'luk', weapon: 'staff', def: 0.6, spread: 0.2, res: 0.005, eatk: 0.005 },
+  healer: { name: '힐러', main: 'int', sub: 'luk', weapon: 'woodCross', def: 1.4, hp: 1.2, spread: 0.1, res: 0.004, eatk: 0.003 }, // 붙어서 내려찍지만 스스로 낫기도 하므로 도적보다 조금 약한 몸
   thief: { name: '도적', main: 'luk', sub: 'dex', weapon: 'dagger', def: 1.6, hp: 1.3, spread: 0.3, res: 0.003, eatk: 0.003 }, // 2026-12-15 def 1.2 → 1.6 · hp 1.3배: 붙어 싸우는데 같은 레벨 몬스터에게 4~5대면 쓰러졌다 → 6대쯤 (전사 9~11대 · 궁수·마법사는 멀리서 3대)
 };
 // 속성 내성: 그 속성 공격(몬스터 스킬, shared/monskill.js el)을 덜 아프게 받는 비율. 0.2 면 그 속성 피해 −20%
@@ -320,23 +323,23 @@ export function statsOf(lv, job = '') {
   return s;
 }
 // 싸움 무기: 몽둥이는 누구나, 그 밖의 무기는 전직한 직업의 무기만 (생활 도구는 언제나). 테스트 서버도 같다 (다른 무기 시험은 /knight 같은 전직 명령으로)
-export const WEAPONS = ['club', 'woodSword', 'bow', 'staff', 'dagger', 'knightSword', 'twinSword', 'greatSword', 'longBow', 'crossbow', 'flameStaff', 'frostBook', 'stormBand', 'windDagger', 'shuriken', 'woodKnife', 'huntBow'];
+export const WEAPONS = ['club', 'woodSword', 'bow', 'staff', 'dagger', 'knightSword', 'twinSword', 'greatSword', 'longBow', 'crossbow', 'flameStaff', 'frostBook', 'stormBand', 'windDagger', 'shuriken', 'woodKnife', 'huntBow', 'woodCross', 'crossStaff', 'woodHarp', 'woodMace'];
 export const canWield = (tool, job, j2 = '') => tool === 'club' || !WEAPONS.includes(tool) || JOBS[job]?.weapon === tool || JOB2[j2]?.tool === tool;
 // 2차 무기가 빌려 쓰는 1차 무기 동작 (휘두르기·연속 공격·맞는 범위는 그 무기 것 그대로, 세기·내구도만 2차 무기 것)
-export const WEAPON_BASE = { knightSword: 'woodSword', longBow: 'bow', flameStaff: 'staff', frostBook: 'staff', stormBand: 'staff', windDagger: 'dagger', huntBow: 'bow' }; // 장궁도 활 동작·화살 그대로 (사거리·세기만 JOB2.long) · 나무 스태프도 지팡이 동작·마법 볼 그대로 (파이어볼은 지팡이만: SKILLS.fireball.weapons)
+export const WEAPON_BASE = { knightSword: 'woodSword', longBow: 'bow', flameStaff: 'staff', frostBook: 'staff', stormBand: 'staff', windDagger: 'dagger', huntBow: 'bow', crossStaff: 'woodCross', woodHarp: 'woodCross', woodMace: 'woodCross' }; // 장궁도 활 동작·화살 그대로 (사거리·세기만 JOB2.long) · 나무 스태프도 지팡이 동작·마법 볼 그대로 (파이어볼은 지팡이만: SKILLS.fireball.weapons)
 export const swingAs = (tool) => WEAPON_BASE[tool] ?? tool;
 // 무기마다 공격력에 쓰는 스텟 (그 밖의 도구는 힘)
 // 무기 종류 (이름 없이, 화면의 '공격력 (한손검)'·'한손검을 들고 있을 때' 같은 곳): 1차 무기 · 2차 무기는 JOB2.kind
 // 무기 이름은 재료 + 종류 (나무 한손검 · 곰발톱 한손검 · 나무 쌍검): 작업대 이름(shared/shop.js) · 장비 이름표(equipment.js label) · STONE_UP.name
 // 도구 종류도 같은 방식: 이름은 나무 도끼 · 돌 도끼 (작업대 이름 · 장비 이름표 · STONE_UP.name)
 export const TOOL_KIND = { axe: '도끼', pickaxe: '곡괭이', shovel: '삽', rod: '낚싯대', net: '잠자리채', can: '물뿌리개', slingshot: '새총' };
-export const WEAPON_KIND = { club: '몽둥이', woodSword: '한손검', bow: '활', staff: '지팡이', dagger: '단검' };
-export const WEAPON_STAT = { club: 'str', woodSword: 'str', axe: 'str', bow: 'dex', staff: 'int', dagger: 'luk', knightSword: 'str' };
+export const WEAPON_KIND = { club: '몽둥이', woodSword: '한손검', bow: '활', staff: '지팡이', dagger: '단검', woodCross: '십자가' };
+export const WEAPON_STAT = { club: 'str', woodSword: 'str', axe: 'str', bow: 'dex', staff: 'int', dagger: 'luk', knightSword: 'str', woodCross: 'int' };
 // 무기마다 한 대 피해 배수: 빨리 휘두르는 무기는 낮게, 느린 무기는 높게 (초당 피해를 맞추려고)
 // 목표: 근접 직업 모험가의 100~110% · 궁수 80~90%(멀리서 안전) · 마법사 70~80%(멀리서 + 터지면 여럿)
 // 무기가 쓰는 공격 스텟: 몽둥이는 누구나 쓰므로 전직했으면 그 직업 주 스텟으로
 export const weaponStat = (weapon, job = '') => (weapon === 'club' && JOBS[job]?.main) || WEAPON_STAT[weapon] || 'str';
-export const WEAPON_MULT = { club: 1, woodSword: 1, axe: 1, bow: 1.1, staff: 1.45, dagger: 0.6, knightSword: 0.95 }; // 목검은 조금 빠르고 전사 부스텟 덕에 1로도 모험가보다 약간 셈 · 기사 검은 방패를 든 만큼 조금 약하게
+export const WEAPON_MULT = { club: 1, woodSword: 1, axe: 1, bow: 1.1, staff: 1.45, dagger: 0.6, knightSword: 0.95, woodCross: 0.8 }; // 목검은 조금 빠르고 전사 부스텟 덕에 1로도 모험가보다 약간 셈 · 기사 검은 방패를 든 만큼 조금 약하게
 // 명중 (메이플 옛 명중 공식): 내 명중치 ÷ (1.84 × 몬스터 회피치) − 1 = 맞힐 확률 (0~1)
 //   명중치 = 10 + 레벨마다 3 + 민첩 0.8 + 운 0.5 (+ 마법사는 지능 0.2, 메이플 마법 명중처럼 · 전사는 힘 0.2, 고레벨 전사만 크게 빗나가지 않게) (+ 장비·패시브 acc). 궁수·도적이 가장 잘 맞힌다
 //   회피치 = 그 몬스터의 실제 레벨 모험가 명중치로 '회피 eva' 만큼 빗나가게 맞춘 수 (eva 0 이면 95%, 0.18 이면 77%) · 회피 0 이면 늘 맞힘
@@ -509,13 +512,14 @@ export const TANK_WEIGHT = 1;
 export const PARTY_BONUS = 0.1;
 // base(sid): 그 사람이 혼자 잡았을 때 받을 경험치 (killXp: 사람 레벨에 따라 다름)
 // dealt·taken: Map(sid → 피해) · 돌려주는 값: Map(sid → 받을 경험치), 기여가 없으면 빈 Map
+export const shareBonus = (n) => 1 + Math.min(0.5, PARTY_BONUS * (n - 1)); // n명이 함께 잡았을 때 얹는 배수
 export function shareXp(base, dealt, taken) {
   const score = new Map();
   for (const [sid, d] of dealt) score.set(sid, (score.get(sid) ?? 0) + Math.max(0, d));
   for (const [sid, d] of taken) score.set(sid, (score.get(sid) ?? 0) + TANK_WEIGHT * Math.max(0, d));
   for (const [sid, s] of score) if (!(s > 0)) score.delete(sid);
   const sum = [...score.values()].reduce((a, b) => a + b, 0);
-  const bonus = 1 + Math.min(0.5, PARTY_BONUS * (score.size - 1));
+  const bonus = shareBonus(score.size);
   const out = new Map();
   for (const [sid, s] of score) out.set(sid, Math.max(1, Math.round(base(sid) * bonus * (s / sum))));
   return out;
@@ -551,6 +555,17 @@ export const SKILLS = {
   whirl: { name: '회전베기', icon: '🌀', type: 'active', job: 'warrior', lv: 20, mp: 30, cool: 8, power: 0.75, hits: 5, radius: 2.0, key: 'S',
     weapons: { woodSword: ANIM.WHIRL },
     desc: '빙글빙글 세 바퀴 돌며 둘레의 몬스터를 다섯 번 베어요. 도는 동안 천천히 움직일 수 있어요' },
+  // 힐러 (회복량·축복 수치는 서버가 힐러의 십자가 공격력으로 정한다: shared/healer.js · server/healer.js)
+  // 힐: 나와, range m 안의 파티 친구 한 명(체력이 가장 적게 남은 친구)을 십자가 공격력 × heal 만큼 회복
+  //   Lv 10 약 52 · Lv 20 약 88 · Lv 30 약 124 (그 레벨 힐러 체력의 3분의 1~절반, 전사 체력의 4분의 1쯤)
+  heal: { name: '힐', icon: '✨', type: 'active', job: 'healer', lv: JOB_LEVEL, mp: 20, cool: 6, heal: 2.5, range: 8, key: 'A',
+    weapons: { woodCross: ANIM.HEAL_CAST },
+    desc: '나와 파티 친구 한 명의 체력을 함께 회복해요. 8m 안에서 체력이 가장 적게 남은 친구를 골라요. 십자가 공격력이 셀수록 많이 회복해요' },
+  // 축복: dur 초 동안 나와 range m 안의 파티 친구 모두에게 최대 체력·공격력·방어력을 십자가 공격력 × buff 만큼 더한다
+  //   Lv 20 이면 체력 +53 · 공격력 +7 · 방어력 +11 쯤 (같은 레벨 전사 공격력의 16%)
+  bless: { name: '축복', icon: '🌟', type: 'active', job: 'healer', lv: 20, mp: 40, cool: 60, dur: 30, range: 10, buff: { hp: 1.5, atk: 0.2, def: 0.3 }, key: 'S',
+    weapons: { woodCross: ANIM.BLESS_CAST },
+    desc: '30초 동안 나와 10m 안의 파티 친구들의 체력·공격력·방어력을 올려요. 십자가 공격력이 셀수록 많이 올라요' },
   // 연사: 0.8초 동안 화살 hits 발을 잇달아 쏜다 (한 발에 끝까지 당긴 화살의 power 배, 화살도 hits 개 든다)
   //   다 맞으면 2.55배: 활 강타(2.2배, 1초 모아 쏨)보다 조금 세고 빠르지만, 멀리서 안전한 궁수라 회전베기(3.75배)보다는 약하게
   volley: { name: '연사', icon: '🎯', type: 'active', job: 'archer', lv: 20, mp: 25, cool: 6, power: 0.85, hits: 3, key: 'S',
@@ -673,6 +688,10 @@ export const SKILLS = {
     desc: '몬스터에게 더 세게 공격해요' },
   windStep: { name: '바람 걸음', icon: '💨', type: 'passive', job: 'thief', lv: 15, move: 1.12, effect: '이동 속도 +12%',
     desc: '더 빨리 걷고 달려요 (경주장·대결장 빼고)' },
+  // 환영·환대: 힐러와 둘레의 파티 친구(shared/party.js PARTY_NEAR)에게 함께 듣는다. 힐러가 여럿이어도 한 번만
+  //   파티 보너스에 곱하지 않고, 기본 경험치·기본 확률의 절반을 따로 더한다 (server/healer.js)
+  welcome: { name: '환영', icon: '🤝', type: 'passive', job: 'healer', lv: 15, xpAdd: 0.5, effect: '나와 파티 친구의 사냥 경험치 +50%',
+    desc: '나와 곁의 파티 친구가 사냥할 때 경험치를 더 받아요. 몬스터의 기본 경험치의 절반을 더해 줘요' },
   // Lv 25 패시브: 직업의 성격을 한 번 더 키운다 (전사 버티기 · 궁수 한 방 · 마법사 마나 · 도적 날쌤)
   //   전사: Lv 25 전사 최대 체력 340쯤 → 408쯤 · 궁수: 치명타 피해 1.74배쯤 → 2.04배 · 마법사: 최대 마나 340쯤 → 425쯤 · 도적: 몬스터 공격 8번에 1번꼴로 피함
   giantHeart: { name: '거인의 심장', icon: '❤️', type: 'passive', job: 'warrior', lv: 25, hp: 1.2, effect: '최대 체력 +20%',
@@ -681,6 +700,8 @@ export const SKILLS = {
     desc: '치명타가 더 아파요' },
   manaWell: { name: '마나의 샘', icon: '⛲', type: 'passive', job: 'mage', lv: 25, mp: 1.25, effect: '최대 마나 +25%',
     desc: '최대 마나가 늘어요' },
+  hospitality: { name: '환대', icon: '🎁', type: 'passive', job: 'healer', lv: 25, lootAdd: 0.5, effect: '나와 파티 친구의 부산물 확률 +50%',
+    desc: '나와 곁의 파티 친구가 잡은 몬스터에게서 부산물이 더 잘 나와요. 기본 확률의 절반을 더해 줘요' },
   shadowStep: { name: '그림자 몸놀림', icon: '🌫️', type: 'passive', job: 'thief', lv: 25, avoidMul: 2, effect: '회피치 +100%',
     desc: '몬스터 공격을 가끔 저절로 피해요' },
 };
@@ -704,6 +725,7 @@ export const PASSIVE_QUESTS = {
   ironSkin: { by: 'taken', mon: [14, 18], n: 1500, what: '몬스터에게 맞으며 버틴 피해', tip: '앞장서서 맞으며 몬스터를 쓰러뜨리면 쌓여요' },
   hawkEye: { by: 'crit', mon: [14, 18], n: 60, what: '치명타로 맞힌 횟수', tip: '치명타로 맞힌 몬스터를 쓰러뜨리면 쌓여요' },
   manaSurge: { by: 'dealt', mon: [14, 18], n: 9000, what: '몬스터에게 준 피해', tip: '마법으로 몬스터를 쓰러뜨리면 쌓여요' },
+  welcome: { by: 'heal', n: 3000, what: '사냥터에서 회복시킨 체력', tip: '들판·던전에서 힐로 나와 친구를 낫게 하면 쌓여요. 이미 가득 찬 체력은 세지 않아요' }, // 한 번에 70~140 → 힐 30번 남짓
   windStep: { by: 'run', n: 3000, unit: 'm', what: '들판을 누빈 거리', tip: '들판에서 걷고 달린 만큼 쌓여요' },
   // Lv 25 패시브 퀘스트: mon Lv 17~25 는 들판 북쪽 끝(16~19)·필드보스(20)·던전 '어려움'·'매우 어려움'. 어느 것이든 30마리 안팎 사냥하는 만큼
   //   전사(최대 체력): 오래 버티는 몸 → 한 번도 쓰러지지 않고 25마리를 연달아
@@ -713,6 +735,7 @@ export const PASSIVE_QUESTS = {
   giantHeart: { by: 'streak', mon: [17, 25], n: 25, unit: '마리', what: '몬스터를 쓰러지지 않고 연달아', tip: '내가 쓰러지면 처음부터 다시 세요' },
   deadlyShot: { by: 'critDmg', mon: [17, 25], n: 7000, what: '몬스터에게 치명타로 준 피해', tip: '치명타로 맞힌 몬스터를 쓰러뜨리면 쌓여요' },
   manaWell: { by: 'mp', n: 4000, what: '사냥터(들판·던전)에서 쓴 마나', tip: '들판·던전에서 마나를 쓴 만큼 쌓여요' },
+  hospitality: { by: 'blessed', mon: [17, 25], n: 25, unit: '마리', what: '축복을 받은 채 쓰러뜨린 몬스터', tip: '축복을 쓰고 30초 안에 몬스터를 쓰러뜨려요. 친구와 함께 잡아도 세요' },
   shadowStep: { by: 'dodge', mon: [17, 25], n: 80, unit: '번', what: '몬스터 공격을 피한 횟수', tip: '구르기(Space)로 피하며 몬스터를 쓰러뜨리면 쌓여요' },
 };
 // Lv 20 직업 액티브 스킬 퀘스트 (회전베기·연사·파이어볼·질풍베기): 전직한 뒤 Lv 20 이 되면 열리고 두 단계를 차례로 깬다 (서버 Player.aq 가 센다)
@@ -728,10 +751,10 @@ export const activeStep = (aq) => (aq >= ACTIVE_QUEST.steps[0].n ? 2 : 1);
 export const SKILL_QUESTS = {
   strike: { mon: [4, 7], n: 20, need: 'club', needName: '나무 몽둥이' },
   ...PASSIVE_QUESTS,
-  whirl: { active: true }, volley: { active: true }, fireball: { active: true }, gale: { active: true }, // ACTIVE_QUEST (있으면 knowsSkill 이 저절로 배우게 하지 않는다)
+  whirl: { active: true }, volley: { active: true }, fireball: { active: true }, gale: { active: true }, bless: { active: true }, // ACTIVE_QUEST (있으면 knowsSkill 이 저절로 배우게 하지 않는다)
 };
 // 직업 강타 (전직하면 저절로 배움): 직업 → 스킬 id
-export const JOB_STRIKE = { warrior: 'slash', archer: 'pierceShot', mage: 'meditate', thief: 'upper' };
+export const JOB_STRIKE = { warrior: 'slash', archer: 'pierceShot', mage: 'meditate', thief: 'upper', healer: 'heal' };
 // 그 직업에게 보이는 스킬. j2: 2차 직업. 2차 무기를 들고 쓰면 그 2차 직업 모습으로 (JOB2_SKILLS, 세기는 그대로)
 export function skillOf(id, job, j2 = '') {
   const s = SKILLS[id];
@@ -918,6 +941,33 @@ export const JOB2 = {
       { by: 'kinds', kinds: ['neukdae', 'waegari'], n: 30, xp: 2500, what: '늑대·왜가리 사냥: 늑대(숲)·왜가리(늪) 30마리', tip: '늑대는 반딧불 숲속에서 늘 둘이 다니고, 왜가리는 안개 늪 버들 웅덩이에 있어요' },
       { by: 'make', n: 1, what: '작업대에서 나무 사냥활 만들기' },
     ] },
+  // 힐러 2차 셋 (docs/2차_전직_힐러_설계.md). 지금은 무기만: 나무 십자가 내려찍기를 그대로 빌려 쓰고 세기도 십자가와 같다 (mult 0.8)
+  //   soon: 만드는 중. 학생은 아직 고를 수 없고(job2Options 에서 빠짐) 시험 명령 /priest · /bard · /exorcist 로만 된다. 기본 공격·특성·스킬·단계 세기를 다 만들면 뗀다
+  //   단계의 heal(힐로 회복시킨 체력) · blessRun(축복 한 번 동안 per 마리)은 아직 서버가 세지 않는다
+  priest: { base: 'healer', name: '사제', icon: '✨', weapon: '나무 십자 지팡이', kind: '십자 지팡이', hold: '긴 십자 지팡이', look: '낫게 하고 지켜 주는 사람. 뒤에서 친구들의 체력을 채워요',
+    tool: 'crossStaff', mult: 0.8, atk: 18, dura: 10000, soon: true,
+    trait: '넘치는 은혜', traitDesc: '힐이 더 많이 회복시키고, 넘친 회복량은 보호막이 돼요',
+    steps: [
+      { by: 'heal', n: 5000, xp: 1500, what: '보살피는 손: 숲·늪에서 힐로 체력 5000 회복시키기', tip: '내 체력을 채운 것도 세요. 다쳤을 때 써야 쌓여요' },
+      { by: 'kinds', kinds: ['beoseot', 'mulpul'], n: 35, xp: 2500, what: '괴롭히는 놈 쫓기: 버섯 지우개(숲)·물풀이(늪) 35마리', tip: '친구를 중독시키고 느리게 만드는 몬스터예요' },
+      { by: 'make', n: 1, what: '작업대에서 나무 십자 지팡이 만들기' },
+    ] },
+  bard: { base: 'healer', name: '음유시인', icon: '🎵', weapon: '나무 하프', kind: '하프', hold: '두 손으로 안은 하프', look: '노래로 친구를 세게 하는 사람. 함께 싸울수록 빛나요',
+    tool: 'woodHarp', mult: 0.8, atk: 18, dura: 10000, soon: true,
+    trait: '함께하는 가락', traitDesc: '축복의 공격력이 더 커지고, 곁의 파티 친구가 주는 피해가 늘어요',
+    steps: [
+      { by: 'blessRun', n: 12, per: 3, xp: 1500, what: '신나게 이어서: 축복 한 번이 도는 동안 숲·늪 몬스터 3마리 잡기 12번', tip: '축복을 걸고 바로 싸워요. 다음 축복에서 다시 셀 수 있어요' },
+      { by: 'kinds', kinds: ['gaeguri', 'waegari'], n: 35, xp: 2500, what: '시끄러운 놈 잡기: 개굴이(숲)·왜가리(늪) 35마리', tip: '숲 이끼 골짜기와 늪 버들 웅덩이에 있어요' },
+      { by: 'make', n: 1, what: '작업대에서 나무 하프 만들기' },
+    ] },
+  exorcist: { base: 'healer', name: '퇴마사', icon: '🔨', weapon: '나무 메이스', kind: '메이스', hold: '메이스 + 방패', look: '앞에서 버티며 때리는 사람. 때릴수록 체력이 차요',
+    tool: 'woodMace', mult: 0.8, atk: 18, dura: 10000, soon: true,
+    trait: '굳은 맹세', traitDesc: '체력이 늘고 덜 아파요 · 준 피해만큼 조금씩 회복해요',
+    steps: [
+      { by: 'tank', n: 30, xp: 1500, what: '물러서지 않기: 숲·늪 몬스터에게 가장 많이 맞으며 쓰러뜨리기 30번', tip: '친구보다 앞에 서요. 힐로 버틸 수 있어요' },
+      { by: 'kinds', kinds: ['bueong', 'meok'], n: 35, xp: 2500, what: '어둠 몰아내기: 부엉이(숲)·먹물 벼루(늪) 35마리', tip: '숲 이끼 골짜기와 늪 버들 웅덩이에 있어요' },
+      { by: 'make', n: 1, what: '작업대에서 나무 메이스 만들기' },
+    ] },
 };
 // ── 상태 이상 ── (docs/2차_전직_마법사_설계.md 0장. 화상 · 빙결)
 // 몬스터 체력은 때린 화면이 셈하므로 상태도 화면에서 돈다: 건 화면이 1초마다 화상 피해를 보내고(monHit), 다른 화면은 표시·방어력 감소만
@@ -1002,12 +1052,17 @@ export const JOB2_SKILLS = {
   // 로그: 단도로도 올려베기 · 질풍베기
   ninja: {}, // 닌자도 도적 스킬(올려베기·질풍베기)을 쓰지 않는다 (단검 동작이 없다)
   rogue: {}, // 로그는 도적 스킬(올려베기·질풍베기)을 쓰지 않는다: 단도 전용 어썰트만
+  // 힐러 2차: 힐·축복은 세 무기 모두로 (양은 십자가 공격력 기준 그대로: shared/healer.js crossAtk)
+  ...Object.fromEntries([['priest', '십자 지팡이로도'], ['bard', '하프로도'], ['exorcist', '메이스로도']].map(([k, w]) => [k, {
+    heal: { anim: ANIM.HEAL_CAST, desc: `${w} 쓸 수 있어요` },
+    bless: { anim: ANIM.BLESS_CAST, desc: `${w} 쓸 수 있어요` },
+  }])),
   // 궁수 2차(궁사…): 관통 화살·연사는 없음. 무기 종류 '활'(SKILLS 의 weapons.bow)을 들었을 때만 쓴다 (2026-12-11). 2차 무기는 2차 액티브(차지샷 등)만
 };
 // 2차 무기 → 그 2차 직업 데이터 (JOB2[…] 에 tool 이 있는 것만)
 export const JOB2_TOOL = Object.fromEntries(Object.values(JOB2).filter((j) => j.tool).map((j) => [j.tool, j]));
-// 그 1차 직업이 고를 수 있는 2차 직업 id 들 (없으면 빈 목록: 아직 전사만)
-export const job2Options = (job) => (job ? Object.keys(JOB2).filter((k) => JOB2[k].base === job) : []);
+// 그 1차 직업이 고를 수 있는 2차 직업 id 들 (없으면 빈 목록 · 만드는 중인 것(soon)은 뺀다)
+export const job2Options = (job) => (job ? Object.keys(JOB2).filter((k) => JOB2[k].base === job && !JOB2[k].soon) : []);
 // 2차 전직 퀘스트가 열렸는지 (1차 직업 · 레벨 · 아직 2차가 아님)
 export const job2Open = (job, lv, j2 = '') => !j2 && lv >= JOB2_LEVEL && job2Options(job).length > 0;
 // 직업 이름 (2차가 있으면 '전사 › 기사')
@@ -2400,7 +2455,7 @@ export const WOOD_REGROW = 40; // 쉰 나무에 목재가 하나씩 다시 차�
 export const TREE_REGROW = 180; // 목재를 다 베어 쓰러진 나무가 밑동에서 다시 자라기까지 (초)
 // 생활 도구 내구도: 이만큼 쓰면 부서진다 (작업장에서 새로 만든다). 도끼는 한 번 찍을 때 · 낚싯대는 한 번 던질 때 · 잠자리채는 한 번 휘두를 때 1씩 닳는다
 // 2026-12-17 생활 도구가 너무 금방 부서져 넉넉히 (도끼·삽·곡괭이 40 → 300 · 낚싯대 30 → 250 · 잠자리채·새총 50 → 300 · 물뿌리개 60 → 400)
-export const TOOL_DURABILITY = { axe: 300, rod: 250, net: 300, shovel: 300, pickaxe: 300, can: 400, slingshot: 300, club: 3000, woodSword: 5000, bow: 5000, staff: 5000, dagger: 6000, knightSword: 10000 }; // 2026-12-17 무기 내구도 10배 (몽둥이 300 → 3000 · 나무 직업 무기 500 → 5000 · 단검 600 → 6000 · 곰 무기 800 → 8000 · 2차 무기 1000 → 10000) // 2026-12-15 나무 직업 무기 240 → 500 (단검 300 → 600): 곰 무기가 Lv20 으로 늦어져 Lv10~20 을 버틴다 (그동안 1000~1500번 치니 두세 번 고친다) // 무기는 몬스터를 맞힌 공격 한 번에 1씩 (단검은 빨리 쳐서 넉넉히). 나무 것은 금방 닳는다 (Lv10 에 더 튼튼한 돌 도구로 바꾼다)
+export const TOOL_DURABILITY = { axe: 300, rod: 250, net: 300, shovel: 300, pickaxe: 300, can: 400, slingshot: 300, club: 3000, woodSword: 5000, bow: 5000, staff: 5000, dagger: 6000, knightSword: 10000, woodCross: 6000 }; // 2026-12-17 무기 내구도 10배 (몽둥이 300 → 3000 · 나무 직업 무기 500 → 5000 · 단검 600 → 6000 · 곰 무기 800 → 8000 · 2차 무기 1000 → 10000) // 2026-12-15 나무 직업 무기 240 → 500 (단검 300 → 600): 곰 무기가 Lv20 으로 늦어져 Lv10~20 을 버틴다 (그동안 1000~1500번 치니 두세 번 고친다) // 무기는 몬스터를 맞힌 공격 한 번에 1씩 (단검은 빨리 쳐서 넉넉히). 나무 것은 금방 닳는다 (Lv10 에 더 튼튼한 돌 도구로 바꾼다)
 // 2차 전직 무기 (JOB2[].tool): 표에 따로 적지 않았으면 그 갈래 데이터(mult·dura)로 무기 표(공격 스텟·한 대 배수·내구도)를 채운다
 for (const j of Object.values(JOB2)) {
   if (!j.tool) continue;
@@ -2422,6 +2477,7 @@ export const STONE_UP = { // 돌 도구 내구도 2026-12-17 100 → 800 (나무
   bow: { dura: 8000, name: '곰발톱 활', lv: 20, atk: 12 },
   staff: { dura: 8000, name: '곰발톱 지팡이', lv: 20, atk: 12 },
   dagger: { dura: 8000, name: '곰발톱 단검', lv: 20, atk: 12 },
+  woodCross: { dura: 8000, name: '곰발톱 십자가', lv: 20, atk: 12 },
 };
 // 무기가 더해 주는 공격력: 돌 > 나무(0). 스텟 공격력에 더한 뒤 무기 배수(WEAPON_MULT)를 곱한다
 // 2차 무기는 JOB2[…].atk (돌로 바꾸지 않는다)

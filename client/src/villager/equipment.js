@@ -7,6 +7,9 @@ import { pointHit, forearmHit } from './collision.js';
 import { makeFireball } from '../fireball-mesh.js';
 import { frostBook, BOOK_TILT, frostCharge } from './frostbook.js';
 import { stormBand, placeBand } from './stormband.js';
+import { woodCross } from './woodcross.js';
+import { bearCross } from './bearcross.js';
+import { crossStaff, woodHarp, flangeMace, maceShield } from './healer2-gear.js'; // 힐러 2차 무기
 import { WORK_GEAR } from './work-props.js'; // 고양이 NPC 가 건물에서 일할 때 쥐는 작은 소품
 const FIRE_UP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2); // 지팡이 끝 불덩이: +Z(날아가는 쪽)를 아래로 → 꼬리가 위로
 
@@ -1043,6 +1046,7 @@ export const EQUIPMENT = {
   crossbow: { label: '나무 석궁', right: crossbow, back: boltQuiver, carry: [0, 0], twoHand: CROSS_GRIP, guard: CROSS_GUARD, shoulderIn: 0 }, // 석궁수(2차 전직): 두 손으로 허리 앞에 들고 다닌다 (guard)
   huntBow: { label: '나무 사냥활', left: huntBow, back: quiver, belt: huntKit, carry: [0, 0], carryL: [-0.75, 0.75, 0.2], as: 'bow' }, // 사냥꾼(2차 전직): 활 동작 그대로 · 허리 오른쪽에 키트
   longBow: { label: '나무 장궁', left: longBow, back: quiver, carry: [0, 0], carryL: [-0.75, 0.75, 0.2], as: 'bow' }, // 궁사(2차 전직): 활 동작을 그대로 (as)
+  woodCross: { label: '나무 십자가', right: woodCross, carry: [-1.1, 0] }, // 힐러(1차): 세워 들어 십자 앞면이 앞을 본다
   staff: { label: '나무 지팡이', right: staff, carry: [-0.3, 0] }, // 끝이 앞을 향하게 (살짝 위로)
   // 나무 마법책(빙결술사): 왼손에 펼쳐 든다. armL: 거의 모든 동작에서 왼팔을 이 자세로 덮어써 책을 가슴 앞에 받친 채 (지팡이 동작은 오른손으로)
   frostBook: { label: '나무 마법책', left: frostBook, carry: [0, 0], as: 'staff', acts: { staffBolt: 'bookBolt', staffCharge: 'bookCharge', staffFire: 'bookFire', staffBig: 'bookBig' }, armL: { 'shoulderL.rx': -0.42, 'shoulderL.ry': 0, 'shoulderL.rz': 0.32, 'elbowL.rx': -1.0, 'handL.rx': -0.65 } }, // 왼팔을 앞으로 내밀어 책이 가슴에 묻히지 않게 · 손목은 젖혀 손바닥이 위로 책을 받치게
@@ -1053,8 +1057,19 @@ export const EQUIPMENT = {
   greatSword: { label: '나무 대검', right: greatSword, carry: [0, 0], twoHand: GREAT_GRIP, guard: GREAT_GUARD, pose: GREAT_POSE, stance: GREAT_STANCE, shoulderIn: 0 }, // shoulderIn 0: 몸통을 튼 채 앞으로 뻗은 왼팔의 어깨 관절을 안쪽으로 당기면 몸통에 묻힌다
   ...WORK_GEAR, // 건물 일 소품 (work: 쇼룸 장비 버튼에서 뺀다)
 };
+// 힐러 2차 무기: 셋 다 나무 십자가 동작을 빌려 쓴다 (as). 하프는 손이 아니라 몸통에 붙고(back · backAt) 두 팔이 감싸 안는다 (harp-actions.js)
+EQUIPMENT.crossStaff = { label: '나무 십자 지팡이', right: crossStaff, carry: [-0.92, 0], as: 'woodCross' };
+EQUIPMENT.woodHarp = {
+  label: '나무 하프', back: woodHarp, backAt: { pos: [0, 0, 0], rot: [0, 0, 0] }, carry: [0, 0], as: 'woodCross',
+  acts: { idle: 'harpIdle', walk: 'harpWalk', run: 'harpRun', healPound1: 'harpStrum1', healPound2: 'harpStrum2', healPound3: 'harpStrum3' },
+  armL: { 'shoulderL.rx': -0.16, 'shoulderL.ry': -0.3, 'shoulderL.rz': 0.71, 'elbowL.rx': -1.14, 'handL.rx': -0.18, 'handL.ry': 0, 'handL.rz': 0.01 }, // 왼팔: 바깥에서 기둥을 감싸 쥔다
+};
+{ // 메이스와 방패: 방패 든 왼팔은 기사와 같다
+  const { carryL, guardL, guardAtk } = EQUIPMENT.knightSword;
+  EQUIPMENT.woodMace = { label: '나무 메이스', right: flangeMace, left: maceShield, carry: [-0.9, 0], carryL, guardL, guardAtk, as: 'woodCross' };
+}
 // 방패 팔을 옆으로 치우는(guardAtk) 목검 공격: 기본 공격 1~3타 · 점프 공격 · 더블 점프 공격 · 대시 공격
-const GUARD_ATK = new Set(['swordSlash1', 'swordSlash2', 'swordSlash3', 'swordSlash4', 'swordAir', 'swordSlam', 'swordDash']);
+const GUARD_ATK = new Set(['swordSlash1', 'swordSlash2', 'swordSlash3', 'swordSlash4', 'swordAir', 'swordSlam', 'swordDash', 'healPound1', 'healPound2', 'healPound3']); // healPound: 퇴마사 메이스
 const CARRY_ACTIONS = new Set(['idle', 'walk', 'run', 'jump', 'flip', 'roll', 'wave', 'cheer']);
 const ARM_FREE = new Set(['roll', 'faint', 'hurt', 'hit', 'cuffed', 'flip']);
 
@@ -1094,11 +1109,12 @@ const STONE_PARTS = {
   dagger: { stone: ['코등이', '자루끝'], edge: ['단검날'] },
   staff: { stone: ['끝마개'], edge: [] },
   bow: { stone: ['화살촉'], edge: [] },
+  woodCross: { stone: [], edge: [] }, // 세 끝에 곰털·곰발톱을 새로 붙인다 (bearcross.js)
 };
 const STONE_COLOR_TOOL = { stone: '#7d8288', edge: '#a3a8ad' }; // 너무 밝으면 쇠처럼 보인다
 // 곰 무기 (2026-12-15 돌 무기 → 곰 방어구와 맞춤): 모양은 돌 무기 그대로, stone 자리는 곰털 갈색 · edge 자리는 곰발톱 상아색
 const BEAR_COLOR = { stone: '#6b4630', edge: '#e6d6b4' };
-const BEAR_WEAPONS = new Set(['woodSword', 'dagger', 'staff', 'bow']);
+const BEAR_WEAPONS = new Set(['woodSword', 'dagger', 'staff', 'bow', 'woodCross']);
 function toStone(root, id) {
   const { stone, edge } = STONE_PARTS[id];
   const STONE_COLOR = BEAR_WEAPONS.has(id) ? BEAR_COLOR : STONE_COLOR_TOOL;
@@ -1116,6 +1132,7 @@ function toStone(root, id) {
   const gem = (r, at) => part(new THREE.IcosahedronGeometry(r, 0), mat(STONE_COLOR.stone, { roughness: 0.9 }), g, '돌장식', at);
   if (id === 'bow') stoneBow(g, STONE_COLOR);
   if (id === 'staff') stoneStaff(g, STONE_COLOR);
+  if (id === 'woodCross') bearCross(g, STONE_COLOR);
   if (id === 'woodSword') { gem(0.009, [0.026, 0.045, 0]); gem(0.009, [-0.026, 0.045, 0]); }
   if (id === 'dagger') { gem(0.008, [0, -0.043, 0.034]); gem(0.008, [0, -0.043, -0.034]); }
   return root;
@@ -1176,7 +1193,7 @@ function stoneMake(id, make) {
 // 손에 들리지 않은 모델 하나 (비교 화면용): 오른손 것, 없으면 왼손 것(활). stone: 돌 모양
 export function makeEquipment(id, stone = false) {
   const e = EQUIPMENT[id];
-  const make = e?.right ?? e?.left;
+  const make = e?.right ?? e?.left ?? e?.back; // 하프는 몸통에 붙는 것
   if (!make) return null;
   return (stone ? stoneMake(id, make) : make)();
 }
@@ -1209,8 +1226,9 @@ export function attachEquipment(rig, id, stone = false) {
   if (e.back) {
     const b = takeOut(rig, 'B', e.back);
     b.userData.back = true;
-    b.position.set(...BACK_AT.pos);
-    b.rotation.set(...BACK_AT.rot);
+    const at = e.backAt ?? BACK_AT; // 하프는 등이 아니라 가슴 앞
+    b.position.set(...at.pos);
+    b.rotation.set(...at.rot);
     rig.spine.add(b);
     rig.quiver = b.userData.quiver ?? null;
   }

@@ -10,6 +10,8 @@ import { ACTIONS, ARM_REST, createAnimator } from './actions.js';
 import './great-actions.js'; // 대검사 대검 동작 (ACTIONS 에 더한다)
 import './cross-actions.js'; // 석궁수 석궁 동작 (ACTIONS 에 더한다)
 import './ninja-actions.js'; // 닌자 표창 던지기·닌자 뛰기 (ACTIONS 에 더한다)
+import './healer-actions.js'; // 힐러 십자가 내려찍기 (ACTIONS 에 더한다)
+import './harp-actions.js'; // 음유시인 하프 안기·튕기기 (ACTIONS 에 더한다)
 import './assassin-actions.js'; // 어쌔신 나이프 찌르기 (ACTIONS 에 더한다)
 import './hunt-actions.js'; // 사냥꾼 덫 설치 동작 (ACTIONS 에 더한다)
 import './work-actions.js'; // 고양이 NPC 가 건물에서 일하는 동작 (ACTIONS 에 더한다)

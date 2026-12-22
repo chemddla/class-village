@@ -59,7 +59,7 @@ assert.deepEqual(Object.keys(skillOf('strike', 'archer').weapons), ['club'], '�
 // 직업 강타: Lv 10 에 전직하면 저절로 배운다 (퀘스트 없음)
 {
   const { JOB_STRIKE, knowsSkill, SKILLS: S } = await import('../shared/world.js');
-  assert.deepEqual(Object.values(JOB_STRIKE).map((k) => S[k].name), ['강베기', '관통 화살', '명상', '올려베기']);
+  assert.deepEqual(Object.values(JOB_STRIKE).map((k) => S[k].name), ['강베기', '관통 화살', '명상', '올려베기', '힐']);
   assert.equal(SKILL_QUESTS.slash, undefined);
   assert.ok(knowsSkill('slash', [], 'warrior', 10));
   assert.ok(!knowsSkill('slash', [], 'archer', 10), '다른 직업 강타는 모름');

@@ -2,7 +2,7 @@
 // 오른쪽 가운데 파티원 미니 체력바
 // 규칙은 shared/party.js, 판정은 server/party.js
 import { ei } from './emoji-icons.js';
-import { COLORS, fromCm } from '../../shared/world.js';
+import { COLORS, SKILLS, fromCm } from '../../shared/world.js';
 import { PARTY_MAX, PARTY_INVITE_REACH, PARTY_ASK_TIME, PARTY_XP, PARTY_LOOT, PARTY_SHARE } from '../../shared/party.js';
 import { ICO } from './icons.js';
 import { askBox } from './ask.js';
@@ -39,7 +39,9 @@ export function createParty({ toast, getRoom, getMe, others, onChange, onList })
         · 재료가 나올 확률 +${pct(PARTY_LOOT)}%<br>
         &nbsp;&nbsp;(4명이 함께면 경험치 +${pct(PARTY_XP * (PARTY_MAX - 1))}%, 재료 +${pct(PARTY_LOOT * (PARTY_MAX - 1))}%)<br>
         · 내가 안 때려도 곁의 친구가 잡으면<br>
-        &nbsp;&nbsp;경험치를 조금(${pct(PARTY_SHARE)}%) 받아요</p>`;
+        &nbsp;&nbsp;경험치를 조금(${pct(PARTY_SHARE)}%) 받아요<br>
+        · 곁에 힐러가 있으면 환영으로 경험치 +${pct(SKILLS.welcome.xpAdd)}%,<br>
+        &nbsp;&nbsp;환대로 재료가 나올 확률 +${pct(SKILLS.hospitality.lootAdd)}%</p>`;
     const how = `<p class="party-note"><b>친구 초대하기</b><br>
         친구를 <b>우클릭</b>하거나, 바로 옆에 가서 <b>P</b> 키를 눌러요.</p>`;
     // 지금 있는 다른 파티들: 내가 파티가 없으면 가입 신청 (파티장이 받아 주면 들어가요)
@@ -209,7 +211,7 @@ export function createParty({ toast, getRoom, getMe, others, onChange, onList })
     tick(hpFrac, hidden) {
       if (hidden !== hudOff) { hudOff = hidden; renderHud(); }
       if (!party || party.members.length < 2) return;
-      const v = Math.round(Math.max(0, Math.min(1, hpFrac)) * 100);
+      const v = Math.ceil(Math.max(0, Math.min(1, hpFrac)) * 100); // 0 은 쓰러졌을 때만 (힐이 쓰러진 친구를 건너뛴다)
       const now = performance.now();
       if (v === sentHp || now - sentAt < 300) return;
       sentHp = v;

@@ -1,11 +1,12 @@
 // 전직 퀘스트 시작: 직업 가운데 하나를 고르는 창 (직업 무기를 든 내 캐릭터 그림)
-// 1차(openJobPick): 네 직업 · 고르면 작업대에서 그 무기를 만들어 전직 / 2차(openJob2Pick): 내 직업의 갈래들 · 고르면 서버에 job2Pick
+// 1차(openJobPick): 다섯 직업 · 고르면 작업대에서 그 무기를 만들어 전직 / 2차(openJob2Pick): 내 직업의 갈래들 · 고르면 서버에 job2Pick
 // 고른 직업은 이 기기에 기억한다 (전직은 여전히 작업대에서 무기를 만들 때 서버가 정한다). 전직하기 전에는 다시 고를 수 있다
 import { ei } from './emoji-icons.js';
 import * as THREE from 'three';
 import { Character } from './character.js';
 import { TOOLS, JOBS, JOB2, ANIM, JOB2_LEVEL, job2Options } from '../../shared/world.js';
 import { ICO } from './icons.js';
+import { toolSvg } from './item-icons.js';
 import { createDog } from './dog.js';
 
 export const JOB_INFO = {
@@ -13,6 +14,7 @@ export const JOB_INFO = {
   archer: { icon: ei('🏹'), en: 'Archer', weapon: '나무 활 (활)', obj: '나무 활을', color: '#6fd36b', text: '멀리서 활을 쏘아 쓰러뜨려요. 화살은 작업대에서 만들어요.' },
   mage: { icon: ei('🪄'), en: 'Mage', weapon: '나무 지팡이 (지팡이)', obj: '나무 지팡이를', color: '#7aa8ff', text: '지팡이로 마법을 날려요. 몸은 약하지만 속성 공격이 가장 강해요.' },
   thief: { icon: ei('🥷'), en: 'Thief', weapon: '나무 단검 (단검)', obj: '나무 단검을', color: '#c78bff', text: '단검으로 재빠르게 여러 번 찔러요. 급소를 노려 피해가 들쭉날쭉해요.' },
+  healer: { icon: toolSvg('woodCross'), en: 'Healer', weapon: '나무 십자가 (십자가)', obj: '나무 십자가를', color: '#5fce86', text: '십자가로 내려찍고, 파티 친구의 체력을 회복해요. 친구들과 함께 사냥할수록 힘이 나요.' },
 };
 const IDS = Object.keys(JOB_INFO);
 // 2차 직업 그림: 그 무기 첫 공격 동작의 한 순간 (1차 설명 아래 미리보기 · 2차 고르기 창이 함께 쓴다)
@@ -24,7 +26,7 @@ const J2_POSE = {
 };
 const j2Pics = (look, ids) => portraits(look, ids.map((k) => [k, JOB2[k].tool, J2_POSE[k], { dog: k === 'hunt', warp: JOB2[k].base === 'mage' ? (JOB2[k].el ?? 'none') : null }]));
 const DOG_SCALE = 5.6; // 마을에서 따라다니는 사냥개와 같은 크기 (hunt-dog.js SCALE)
-const JOB_POSE = { warrior: [ANIM.SLASH1, 0.25], archer: [ANIM.BOW_AIM, 0.6], mage: [ANIM.STAFF_CAST, 0.3], thief: [ANIM.DAGGER1, 0.2] }; // [동작, 몇 초째]
+const JOB_POSE = { warrior: [ANIM.SLASH1, 0.25], archer: [ANIM.BOW_AIM, 0.6], mage: [ANIM.STAFF_CAST, 0.3], thief: [ANIM.DAGGER1, 0.2], healer: [ANIM.BLESS_CAST, 0.75] }; // [동작, 몇 초째]
 
 const key = (name) => `jobPick:${name}`;
 export const getJobPick = (name) => { const v = localStorage.getItem(key(name)); return JOB_INFO[v] ? v : ''; };

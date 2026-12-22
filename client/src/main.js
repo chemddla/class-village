@@ -55,6 +55,7 @@ import { inSwamp, swampMudAt, SWAMP_MUD_SLOW, SWAMP_MOBS, SWAMP_BOSSES } from '.
 import { inForest, FOREST_MOBS, FOREST_BOSSES, FOREST_MAP } from '../../shared/forest.js';
 import { Character, lookFor, actTime, LAND, BOW_SLAM_LAND, QUICK_SWINGS } from './character.js';
 import { STREAM_AT } from './villager/cross-actions.js';
+import { POUND } from './villager/healer-actions.js'; // 힐러 십자가 내려찍기 박자
 import { NINJA_JUMP, NINJA_DIVE, STAR_AIR_HIT } from './villager/ninja-actions.js';
 import { BOW_PITCH, BOW_STRIKE, CHARGE, DIVE, DASH_RATE, DAGGER_CHARGE, WHIRL, GALE, KNIGHT_BASH, FLAMEBALL_T, ICE_ARROW_T, CHAIN_T, ROGUE_GALE_DASH, bowDrawn } from './villager/actions.js';
 import { TWIN_RUSH, TWIN_FLURRY } from './villager/dual-actions.js'; // 돌진베기: 베면서 내달리는 동안
@@ -94,6 +95,7 @@ import { createKeyset, watchKeyText } from './keyset.js';
 import { fossilIconHtml } from './fossil-art.js';
 import { setCurveCenter, setCurveStrength, CURVE_STRENGTH, curveDrop, terrainH, HOLE, VIEW, viewReach, setLines, setObjSnow, LAMPS, litToon, vertexColorToon, addOutline } from './materials.js';
 import { FX } from './fx.js';
+import * as HealerFx from './healer-fx.js';
 import { canvasTexture, setMaxAnisotropy } from './villager/textures.js';
 import { createPlazaMonsters } from './monsters/plaza-monsters.js';
 import { createCatNpcs, CAT_RADIUS } from './cat-npcs.js';
@@ -115,6 +117,7 @@ import { SHARP, sharpener } from './sharp.js';
 import { createShield } from './shield.js'; // 보호막 (체력보다 먼저 깎임)
 import { startEmojiIcons } from './emoji-icons.js';
 import { itemSvg, toolSvg, armorSvg } from './item-icons.js';
+import { CROSS_TOOL, isCross, crossAtk, healAmount, blessAmount } from '../../shared/healer.js';
 import { eul, eun, iga, ro } from '../../shared/josa.js';
 fillIcons();
 startEmojiIcons();
@@ -213,6 +216,7 @@ const snowView = createSnow(scene); // 눈사람 · 굴리는 눈덩이 (client/
 const snowBalls = new Map(); // 땅에 놓인 눈덩이: 번호 → 서버 Snowball (G로 잡는다)
 const snowBallNear = (x, z) => [...snowBalls.values()].some((b) => Math.hypot(b.x / 100 - x, b.z / 100 - z) - b.d / 200 < SNOW.grab); // 서버는 0.3m 더 봐준다
 FX.init(scene);
+HealerFx.init(scene);
 
 const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 150);
 const camTarget = new THREE.Vector3(0, 0, 3);
@@ -697,7 +701,7 @@ const ATTACKS = new Set([ANIM.SMASH, ANIM.SMASH2, ANIM.SMASH3, ANIM.SMASH4, ANIM
   ANIM.SLASH1, ANIM.SLASH2, ANIM.SLASH3, ANIM.SLASH4, ANIM.SLASH_AIR, ANIM.SLASH_SLAM, ANIM.SLASH_DASH,
   ANIM.BOW_AIR, ANIM.BOW_SLAM, ANIM.BOW_BACK, ANIM.STAFF_CAST, ANIM.STAFF_CHARGE, ANIM.STAFF_FIRE, ANIM.STAFF_BIG, ANIM.STORM_ZAP, // 활 점프·더블 점프·달리기 공격 · 지팡이
   ANIM.DAGGER1, ANIM.DAGGER2, ANIM.DAGGER3, ANIM.DAGGER4, ANIM.DAGGER5, ANIM.DAGGER_AIR, ANIM.DAGGER_SLAM, ANIM.DAGGER_DASH, ANIM.DAGGER_AIR2, ANIM.DAGGER_DASH2, ANIM.STAR_AIR, ANIM.STAR_AIR2, ANIM.NINJA_DIVE, ANIM.ROGUE5, ANIM.ROGUE6, ANIM.ROGUE7, ANIM.ROGUE8, ANIM.ROGUE_GALE, ANIM.STAR1, ANIM.STAR2, ANIM.STAR3, ANIM.NINJA_DASH,
-  ANIM.STRIKE_CLUB, ANIM.STRIKE_SWORD, ANIM.STRIKE_DAGGER, ANIM.STRIKE_BOW, ANIM.STRIKE_BOW_SHOT, ANIM.STRIKE_STAFF, ANIM.WHIRL, ANIM.VOLLEY, ANIM.STREAM_SHOT, ANIM.CROSS_SHOT, ANIM.CROSS_SHOT2, ANIM.FIREBALL, ANIM.FLAMEBALL, ANIM.ICE_ARROW, ANIM.CHAIN_LIGHTNING, ANIM.ROGUE_HASTE, ANIM.NINJA_STEALTH, ANIM.GALE, ANIM.STRIKE_KNIGHT, ANIM.WHIRL_KNIGHT, ANIM.GUARD_KNIGHT, ANIM.KNIGHT_STANCE, ANIM.CHARGE, ANIM.CHARGE_SHOT, ANIM.CHARGE_SHOT2, // 차지샷 · 강타 스킬 · 회전베기 · 연사 · 파이어볼 · 질풍베기 · 기사 강베기·회전베기
+  ANIM.STRIKE_CLUB, ANIM.STRIKE_SWORD, ANIM.STRIKE_DAGGER, ANIM.STRIKE_BOW, ANIM.STRIKE_BOW_SHOT, ANIM.STRIKE_STAFF, ANIM.WHIRL, ANIM.VOLLEY, ANIM.STREAM_SHOT, ANIM.CROSS_SHOT, ANIM.CROSS_SHOT2, ANIM.FIREBALL, ANIM.FLAMEBALL, ANIM.ICE_ARROW, ANIM.CHAIN_LIGHTNING, ANIM.ROGUE_HASTE, ANIM.NINJA_STEALTH, ANIM.GALE, ANIM.STRIKE_KNIGHT, ANIM.WHIRL_KNIGHT, ANIM.GUARD_KNIGHT, ANIM.KNIGHT_STANCE, ANIM.HEAL_CAST, ANIM.BLESS_CAST, ANIM.CHARGE, ANIM.CHARGE_SHOT, ANIM.CHARGE_SHOT2, // 차지샷 · 백발백중 · 강타 스킬 · 회전베기 · 연사 · 파이어볼 · 질풍베기 · 기사 강베기·회전베기
   ANIM.TWIN1, ANIM.TWIN2, ANIM.TWIN3, ANIM.TWIN_STRIKE, ANIM.TWIN_WHIRL, ANIM.TWIN_AIR, ANIM.TWIN_SLAM, ANIM.TWIN_DASH, ANIM.TWIN_GALE, ANIM.TWIN_FLURRY, ANIM.SET_TRAP]); // 쌍검사 · 사냥꾼 덫 설치
 // 강타: 휘두르는 동안 보는 쪽으로 힘차게 나아간다 ([시작, 끝](초), 가장 빠를 때 m/초. 서버 이동 검사 0.1초에 1.3m 안쪽)
 // 몽둥이 0.6m쯤 · 목검 0.65m쯤(숙이며 크게 베어 내린다) · 단검 0.5m쯤(뛰어오르며)
@@ -859,7 +863,8 @@ let myWorn = []; // 입은 방어구 id (서버 Player.aw: 머리·몸·신발�
 let myTitle = ''; // 단 칭호 id (서버 Player.ti, shared/title.js)
 let myTitleTimes = ''; // 받은 기간제 칭호 'id:끝나는초,…' (서버 Player.tt)
 let myEn = {}; // 제련소에서 강화한 무기·방어구 { id: 수치 } (서버 Player.en, shared/forge.js)
-const calcAb = () => { const lv = levelOf(myXp).lv; ab = abilitiesOf(statsOf(lv, myJob), lv, myJob, mySkills, myJ2, withTitle(armorBonus(myWorn, myEn), myTitle)); }; // 단 칭호 효과도 방어구처럼 더한다 // 2차 직업 몫 (화염술사 불 속성 공격력) · 입은 방어구
+let myBless = null; // 받고 있는 축복 { until, hp, atk, def } (힐러 SKILLS.bless, 서버가 정한 양). atk 는 atkOf 가 더한다
+const calcAb = () => { const lv = levelOf(myXp).lv; ab = abilitiesOf(statsOf(lv, myJob), lv, myJob, mySkills, myJ2, withTitle(armorBonus(myWorn, myEn), myTitle)); if (myBless) ab = { ...ab, hpMax: ab.hpMax + myBless.hp, def: Math.round((ab.def + myBless.def) * 10) / 10 }; }; // 단 칭호 효과도 방어구처럼 더한다 // 2차 직업 몫 (화염술사 불 속성 공격력) · 입은 방어구
 // 좌측 상단 맨 위 줄: "Lv 23 어쌔신 홍길동" (2차 전직을 했으면 2차 직업 이름)
 function renderWho() {
   const w = $id('who');
@@ -921,6 +926,7 @@ async function showQuestPopup() {
   if (ok && questPanel.classList.contains('hidden')) toggleQuestPanel();
 }
 function updateStats(dt) {
+  if (myBless && performance.now() >= myBless.until) endBless();
   if ((mpSendT -= dt) <= 0) { // 마나의 샘 퀘스트: 쓴 마나를 1초마다 모아 알린다 (서버가 들판·던전에 있을 때만 센다)
     mpSendT = 1;
     if (mpSpent >= 1 && SKILL_QUESTS[myPassive()]?.by === 'mp') room?.send('mpUse', Math.floor(mpSpent));
@@ -971,6 +977,46 @@ function updateStats(dt) {
 // 내가 친 것: 메이플 명중 공식 (내 명중치 · 몬스터 회피치, shared/world.js hitChance)
 // 능력치 창에 보이는 명중률: 같은 레벨, 회피 보통(10%) 몬스터를 칠 때
 const hitRate = (a, lv) => hitChance(a.acc, monAvoid(lv, 0.1));
+// ── 힐러 (SKILLS.heal · bless): 십자가를 다 든 순간 서버에 알리면, 서버가 누구에게 얼마인지 정해 모두에게 돌려준다 (server/healer.js) ──
+function castHealer(char, id) {
+  if (char === me) room?.send('healer', id);
+  HealerFx.release(char, id); // 십자가에서 십자 반짝임
+}
+const charOf = (sid) => (sid === room?.sessionId ? me : others.get(sid)?.char);
+// 힐: 받은 사람은 자기 체력에 더하고, 실제로 찬 만큼을 서버에 알린다 (환영 퀘스트)
+function onHealed([from, list]) {
+  for (const [sid, n] of list) {
+    const c = charOf(sid);
+    HealerFx.received(c, 'heal');
+    if (sid === room.sessionId) {
+      const got = Math.max(0, Math.min(n, ab.hpMax - stats.hp));
+      stats.hp += got;
+      room.send('healGot', Math.round(got));
+    } else if (from !== room.sessionId) continue; // 숫자는 받은 사람과 힐러에게만
+    if (c?.root.visible) FX.damage(`+${n} HP`, c.x, c.groundY + 2.2, c.z, '#6fdc7a');
+  }
+}
+// 축복: 최대 체력이 늘어난 만큼 지금 체력도 함께 오른다. 끝나면 늘어난 최대 체력까지만 남는다
+function onBlessed([from, list, b]) {
+  for (const sid of list) {
+    HealerFx.received(charOf(sid), 'bless');
+    if (sid !== room.sessionId) continue;
+    const was = ab.hpMax;
+    myBless = { ...b, until: performance.now() + SKILLS.bless.dur * 1000 };
+    calcAb();
+    stats.hp = Math.min(ab.hpMax, stats.hp + Math.max(0, ab.hpMax - was));
+    FX.damage('축복!', me.x, me.groundY + 2.35, me.z, '#ffd45e');
+    if (from !== sid) toast(`${room.state.players.get(from)?.name ?? '힐러'}님의 축복! ${SKILLS.bless.dur}초 동안 체력 +${b.hp} · 공격력 +${b.atk} · 방어력 +${b.def}`);
+    renderInfo();
+  }
+}
+function endBless() {
+  if (!myBless) return;
+  myBless = null;
+  calcAb();
+  stats.hp = Math.min(stats.hp, ab.hpMax);
+  renderInfo();
+}
 function rollHit(mine = false, mon = null, crit = 0, critDmg = 0) { // crit: 더하는 치명타 확률 (쌍검사 2차 무기) · critDmg: 더하는 치명타 피해 배수 (어쌔신)
   const a = mine ? ab : BASE_AB;
   const miss = mine && mon ? 1 - hitChance(a.acc, mon.eva ? mon.avoid ?? monAvoid(mon.lv || levelOf(myXp).lv, mon.eva) : 0) // 메이플 명중 공식 (shared/world.js hitChance) · 회피를 잃은 몬스터(eva 0)는 늘 맞음 · 레이드 보스(lv 0)는 내 레벨로
@@ -979,7 +1025,7 @@ function rollHit(mine = false, mon = null, crit = 0, critDmg = 0) { // crit: 더
   return r < miss ? 0 : r < miss + a.crit + (mine ? crit : 0) ? a.critMult + (mine ? critDmg : 0) : 1;
 }
 // 몬스터를 칠 때 한 대 공격력: 무기가 쓰는 스텟의 공격력 × 무기 배수(WEAPON_MULT). 남이 친 것은 기본값 × 무기 배수
-const atkOf = (mine, weapon) => (mine ? (ab.attack[weaponStat(weapon, myJob)] + weaponAtk(weapon, myUp) + enhAtk(weapon, myUp, myEn[weapon])) * ab.dmg : STAT.hit) * (WEAPON_MULT[weapon] ?? 1); // 돌 무기는 공격력을 더한다 (shared/world.js weaponAtk)
+const atkOf = (mine, weapon) => (mine ? (ab.attack[weaponStat(weapon, myJob)] + weaponAtk(weapon, myUp) + enhAtk(weapon, myUp, myEn[weapon]) + (myBless?.atk ?? 0)) * ab.dmg : STAT.hit) * (WEAPON_MULT[weapon] ?? 1); // 돌 무기는 공격력을 더한다 (shared/world.js weaponAtk)
 // 피해 숫자: 공격 속성의 색 (ELEMENTS color, 무속성은 하얀색), 치명타(k > 1)면 그 속성의 더 진한 색(deep)에 '!' · 빗나가면 '빗나감'
 // dmg: 실제로 깎인 체력 (방어력까지 뺀 것) · em: 속성 배수 (elemMult) · el: 공격 속성
 // 글은 붙이지 않고 크기로만 알린다: 약점을 찌르면(2배) 크게, 상대가 강하면(반감) 작게. 치명타도 크게
@@ -1363,6 +1409,7 @@ function loseHp(dmg) {
   stats.hp = ab.hpMax;
   myShield.clear();
   local.stanceUntil = 0;
+  endBless();
   clearMyStatus();
   local.act = ANIM.FAINT;
   local.actLeft = local.hurt = actTime(ANIM.FAINT);
@@ -1479,6 +1526,7 @@ function predictOuch(v) {
 function hitFx(char, action, n = 1) {
   if (action === 'rogueHaste') { startHaste(char); return; } // 쾌속: 몸에 바람을 두르는 순간
   if (action === 'knightStance') { startStance(char); return; } // 방어태세: 방패를 치켜올리는 순간 보호막이 생긴다
+  if (action === 'healCast' || action === 'blessCast') { castHealer(char, action === 'healCast' ? 'heal' : 'bless'); return; } // 힐러: 십자가를 다 든 순간
   if (action === 'ninjaStealth') { startStealth(char); return; } // 은신: 인을 맺는 순간 연기 속에 몸이 흐려진다
   if (action === 'bandChain') { startChain(char); return; } // 체인 라이트닝: 팔을 뻗는 순간 번개가 날아간다 (전류·맞히기는 chainStep)
   if (action === 'knightStrike' && n === 1) { knightShove(char); return; } // 기사 강베기 첫 타격: 방패로 밀치기 (피해 없음, 둘째 타격이 베기)
@@ -1538,7 +1586,7 @@ function hitFx(char, action, n = 1) {
   const twin = /^twin/.test(action); // 나무 쌍검 (쌍검사 2차 무기)
   const shadowHit = action === 'knifeShadow'; // 섀도 스텝 (아래에서 action 이 clubSmash 로 바뀌기 전에 기억)
   // 휘두른 무기 (동작 이름으로: 남이 친 것도 그 무기로 셈). 목검 동작을 기사 검으로 휘둘렀으면 기사 검 (세기·내구도)
-  const meleeWeapon = great ? GREAT_TOOL : twin ? 'twinSword' : /^(sword|knight)/.test(action) ? (TOOLS[char.tool] === 'knightSword' ? 'knightSword' : 'woodSword') : action === 'ninjaDash' || action === 'ninjaDive' ? 'shuriken' : /^knife/.test(action) ? 'woodKnife' : /^dagger/.test(action) ? (TOOLS[char.tool] === 'windDagger' ? 'windDagger' : 'dagger') : 'club'; // 닌자 단도 대시는 표창 무기의 세기로
+  const meleeWeapon = great ? GREAT_TOOL : twin ? 'twinSword' : /^(sword|knight)/.test(action) ? (TOOLS[char.tool] === 'knightSword' ? 'knightSword' : 'woodSword') : action === 'ninjaDash' || action === 'ninjaDive' ? 'shuriken' : /^knife/.test(action) ? 'woodKnife' : /^healPound/.test(action) ? (isCross(TOOLS[char.tool]) ? TOOLS[char.tool] : CROSS_TOOL) : /^dagger/.test(action) ? (TOOLS[char.tool] === 'windDagger' ? 'windDagger' : 'dagger') : 'club'; // 닌자 단도 대시는 표창 무기의 세기로
   const rc = ROGUE_COMBO[action]; // 로그 5~8타: 세기·맞는 범위 (JOB2.rogue.combo)
   const galeS = action === 'daggerGale' ? SKILLS.gale : action === 'twinGale' ? SKILLS.twinGale : action === 'daggerGaleX' ? SKILLS.galeCross : null; // 질풍베기·X자 돌진베기: 다 내달린 순간 지나온 길 전체를 한 번에 power 배로 벤다 (X자는 두 번)
   const gale = !!galeS;
@@ -1549,7 +1597,7 @@ function hitFx(char, action, n = 1) {
   const tw2 = JOB2_TOOL[meleeWeapon]; // 2차 무기 데이터 (치명타 더하기·몰아치기)
   const thrust = action === 'swordSlash3'; // 찌르기는 앞으로 길고 좁게 맞는다
   const dive = action === 'daggerSlam' || action === 'ninjaDive'; // 단검 더블 점프 공격 · 닌자 트리플 점프 공격: 내려온 길 전체가 맞는다
-  if (/^clubSmash\d|^clubAir$|^clubSlam$|^clubDash$|^swordSlash\d$|^swordAir$|^swordSlam$|^swordDash$|^daggerStab\d$|^knifeStab\d$|^knifeShadow$|^daggerAir2?$|^daggerSlam$|^daggerDash2?$|Strike$|^(sword|knight)Whirl$|^daggerGaleX?$|^ninja(Dash|Dive)$|^twin/.test(action) || great) action = 'clubSmash'; // 이어 치는 타·공중·대시 공격·목검도 타격 연출은 같다
+  if (/^clubSmash\d|^clubAir$|^clubSlam$|^clubDash$|^swordSlash\d$|^swordAir$|^swordSlam$|^swordDash$|^daggerStab\d$|^knifeStab\d$|^healPound\d$|^knifeShadow$|^daggerAir2?$|^daggerSlam$|^daggerDash2?$|Strike$|^(sword|knight)Whirl$|^daggerGaleX?$|^ninja(Dash|Dive)$|^twin/.test(action) || great) action = 'clubSmash'; // 이어 치는 타·공중·대시 공격·목검도 타격 연출은 같다
   if (action === 'chopAgain' || action === 'chopAgain2') action = 'chop';
   if (action === 'mineAgain' || action === 'mineAgain2') action = 'mine';
   const fx = Math.sin(char.targetRot);
@@ -2445,6 +2493,7 @@ function takeDura(du, old) {
   applyOwn(); // 부서진 도구는 가방에서 빼고, 남은 수 표시도 새로
 }
 let myUp = []; // 돌로 바꾼 도구·무기 종류 (서버 Player.up, shared/world.js STONE_UP)
+const toolIcon = (name, up = myUp) => (up.includes(name) && toolSvg(name, true)) || TOOL_ICON[name]; // 곰 무기로 바꿨으면 그 그림
 // 이 도구가 새것일 때 쓸 수 있는 횟수 (돌 도구는 더 많다)
 const maxDura = (name) => (myUp.includes(name) && STONE_UP[name]?.dura) || TOOL_DURABILITY[name];
 // 손에 드는 것의 이름 (돌로 바꿨으면 '돌 도끼'처럼)
@@ -3427,7 +3476,7 @@ function renderQuick() {
     b.type = 'button';
     b.className = t === local.equip ? 'on' : '';
     b.title = `${toolLabel(TOOLS[t])} (생활 도구)`;
-    b.innerHTML = TOOL_ICON[TOOLS[t]] + durabilityBar(t);
+    b.innerHTML = toolIcon(TOOLS[t]) + durabilityBar(t);
     b.title += duraText(t);
     b.onclick = () => equipTool(t === local.equip ? myWeapon() : t);
     life.appendChild(b);
@@ -3443,7 +3492,7 @@ function renderQuick() {
   wb.type = 'button';
   wb.className = `weapon-cell${w ? (w === local.equip ? ' on' : '') : ' empty'}`;
   wb.title = w ? `${toolLabel(TOOLS[w])} (지금 쓰는 무기${w === local.equip ? '' : ' · 눌러서 들기'})${duraText(w)}` : '무기가 없어요 (장비 창에서 무기를 넣어요)';
-  wb.innerHTML = w ? TOOL_ICON[TOOLS[w]] + durabilityBar(w) : '';
+  wb.innerHTML = w ? toolIcon(TOOLS[w]) + durabilityBar(w) : '';
   wb.onclick = () => { if (w && w !== local.equip) equipTool(w); };
   ui.quick.appendChild(wb);
   ui.quick.appendChild(useGroupEl()); // 소모품 칸 1~4
@@ -3551,7 +3600,7 @@ function renderInv() {
     .sort((a, b) => isLifeItem(a) - isLifeItem(b) || a - b)) { // 정렬 차례: 무기 먼저, 그다음 생활 도구 (각각 도구 번호 차례)
     const life = isLifeItem(t);
     const name = toolLabel(TOOLS[t]);
-    const b = cell(TOOL_ICON[TOOLS[t]] + durabilityBar(t), { cls: life ? 'life' : '', title: `${name}${duraText(t)} (눌러서 장착)` });
+    const b = cell(toolIcon(TOOLS[t]) + durabilityBar(t), { cls: life ? 'life' : '', title: `${name}${duraText(t)} (눌러서 장착)` });
     b.onclick = () => {
       if (!life) { // 무기 칸은 하나: 있던 무기는 가방으로, 새 무기를 바로 든다
         if (!wieldable(t)) { equipTool(t); return; } // 못 쓰는 무기는 까닭만 알린다
@@ -4351,7 +4400,7 @@ function useSkill(id) {
     // 활은 조준하는 중(아직 화살을 쓰지 않음)이나 쏜 시위가 다 떨린 뒤에 바로 넘어간다
     const el = actTime(local.act) - local.actLeft;
     const bowReady = bow && (local.act === ANIM.BOW_AIM || (local.act === ANIM.BOW_SHOT && el >= REDRAW_AT));
-    const cut = anim === ANIM.TWIN_FLURRY && NEXT_SWING[local.act]; // 연속 베기: 기본 공격을 휘두르는 중이라도 끊고 바로 쓴다
+    const cut = (anim === ANIM.TWIN_FLURRY || anim === ANIM.HEAL_CAST || anim === ANIM.BLESS_CAST) && NEXT_SWING[local.act]; // 연속 베기: 기본 공격을 휘두르는 중이라도 끊고 바로 쓴다
     if (!bowReady && !cut && (!NEXT_SWING[local.act] || el < COMBO_AT[local.act])) {
       // 지팡이·마법책 볼을 쏘는 동작 중에 누른 스킬(명상·아이스 애로우 …)은 버리지 않고 기억해 두었다가 그 동작이 끝나자마자 쓴다
       // (지팡이 볼은 이어 치기 표에 없어 쏘는 1초 가까이 스킬 키를 그냥 무시했다: 명상을 눌러도 바로 시작하지 않았다)
@@ -4408,6 +4457,7 @@ const STRIKE_CHARGE = {
   [ANIM.CHAIN_LIGHTNING]: { at: 0.12, fwd: 0.1, dur: CHAIN_T.charge - 0.12, rate: 120, life: 0.14, radius: [0.55, 0.95], colors: [0xfffbd0, 0xffe14a, 0xffb800] }, // 체인 라이트닝: 손 앞으로 노란 빛가루가 모인다
   [ANIM.ICE_ARROW]: { at: ICE_ARROW_T.raise + 0.05, fwd: 0.07, // 손 소켓에서 몸 앞쪽으로 (손바닥 앞 · 나무 마법책 눈꽃 모으기와 같은 자리)
     dur: ICE_ARROW_T.charge - ICE_ARROW_T.raise, rate: 110, life: 0.16, radius: [0.7, 1.2], colors: [0xffffff, 0xbfeaff, 0x5fb8ff] },
+  [ANIM.HEAL_CAST]: HealerFx.GATHER.heal, [ANIM.BLESS_CAST]: HealerFx.GATHER.bless, // 힐·축복: 초록·금빛 줄기가 십자가 구슬로 모인다
   [ANIM.STRIKE_STAFF]: { at: 0.4, tip: '끝마개', dur: 600, rate: 26, life: 0.45, radius: [0.8, 1.4], colors: [0x7dd6ff, 0xbfeaff, 0x4fb4ff] },
 };
 addGreatTables({ ATTACKS, STRIKE_STEP, STRIKE_CHARGE, NEXT_SWING, COMBO_AT, STEP_SWINGS, HIT_DELAY }); // 대검 동작: 못 움직임 · 강베기 내딛기 · 기 모으기 빛줄기 · 기본 공격 3타 이어 치기
@@ -4418,6 +4468,13 @@ STEP_SWINGS.add(ANIM.KNIFE3);
 Object.assign(NEXT_SWING, { [ANIM.KNIFE1]: ANIM.KNIFE2, [ANIM.KNIFE2]: ANIM.KNIFE3 });
 Object.assign(COMBO_AT, { [ANIM.KNIFE1]: 0.4 * 0.52, [ANIM.KNIFE2]: 0.38 * 0.54 });
 Object.assign(HIT_DELAY, { [ANIM.KNIFE1]: 400 * 0.38, [ANIM.KNIFE2]: 380 * 0.4, [ANIM.KNIFE3]: 620 * 0.45 });
+// 힐러 나무 십자가 (healer-actions.js): 첫 타 뒤로 누르고 있는 동안 2 ↔ 3 을 번갈아 쉬지 않고 내려찍는다 (떼면 찍던 타에서 끝)
+for (const [a, T, next] of [[ANIM.HEAL_POUND1, POUND.FIRST, ANIM.HEAL_POUND2], [ANIM.HEAL_POUND2, POUND.LOOP, ANIM.HEAL_POUND3], [ANIM.HEAL_POUND3, POUND.LOOP, ANIM.HEAL_POUND2]]) {
+  ATTACKS.add(a);
+  NEXT_SWING[a] = next;
+  COMBO_AT[a] = T.next;
+  HIT_DELAY[a] = T.hit * 1000;
+}
 // 기 모으기 연출: 둘레 여기저기에서 노란 빛줄기들이 무기 끝으로 쭉 빨려 들어간다 (무기가 떨려도 따라간다)
 // C: 기 모으기 표 한 칸 (차지샷 2단계는 STRIKE_CHARGE[anim].stage2)
 function chargeFx(char, anim, C = STRIKE_CHARGE[anim]) {
@@ -4462,6 +4519,13 @@ function toggleSkillPanel() {
   equipPanel.classList.add('hidden');
   renderSkills();
 }
+// 힐러 액티브 설명 칸: 지금 내 십자가 공격력으로 얼마나 낫고 오르는지
+function healerMeta(s) {
+  const power = { sk: mySkills, up: myUp, en: myEn, tool: isCross(TOOLS[local.tool]) ? TOOLS[local.tool] : JOB2[myJ2]?.tool ?? CROSS_TOOL };
+  const lv = Math.max(s.lv, levelOf(myXp).lv);
+  const b = s.buff && blessAmount(crossAtk(lv, power));
+  return `<span>마나 ${s.mp}</span><span>다시 쓰기까지 ${s.cool}초</span><span>${b ? `${s.dur}초 동안 체력 +${b.hp} · 공격력 +${b.atk} · 방어력 +${b.def}` : `회복량 ${healAmount(crossAtk(lv, { ...power, extra: myBless?.atk ?? 0 }))} (십자가 공격력 × ${s.heal})`}</span><span>${weaponList(s)}</span>`;
+}
 function renderSkills() {
   if (skillPanel.classList.contains('hidden')) return;
   const card = (id) => {
@@ -4482,7 +4546,7 @@ function renderSkills() {
               : `<div class="skill-meta"><span>퀘스트: Lv ${q.mon[0]}~${q.mon[1]} 몬스터 ${Math.min(kills, q.n)} / ${q.n}</span>${q.need ? `<span>${ownTools.includes(q.need) ? '✔' : ei('✖')} ${q.needName} 가지기</span>` : ''}</div>`;
     const meta = s.type === 'active'
       // 피해가 없는 스킬(은신처럼 몸에 거는 것)은 지속 시간을 보이고 피해·속성은 뺀다
-      ? s.power == null && s.dur ? `<span>마나 ${s.mp}</span><span>다시 쓰기까지 ${s.cool}초</span><span>${s.dur}초 동안</span><span>${weaponList(s)}</span>`
+      ? s.heal || s.buff ? healerMeta(s) : s.power == null && s.dur ? `<span>마나 ${s.mp}</span><span>다시 쓰기까지 ${s.cool}초</span><span>${s.dur}초 동안</span><span>${weaponList(s)}</span>`
       : `<span>마나 ${s.mp}${s.mpHit ? ` + 벨 때마다 ${s.mpHit}` : ''}</span><span>다시 쓰기까지 ${s.cool}초</span><span>${s.meditate ? `마나 차는 빠르기 ${s.meditate}배 → 오래 모으면 ${s.meditateMax}배` : `피해 ${s.power}배${s.hits ? ` × ${s.hits}번` : ''}${s.splash ? ` · 둘레 ${s.splash}배` : ''}`}</span><span>${weaponList(s)}</span>${s.meditate ? '' : `<span>${ELEMENTS[s.el ?? 'neutral'].icon} ${ELEMENTS[s.el ?? 'neutral'].name}</span>`}`
       : `<span>${s.effect}</span>`;
     // 배운 액티브 스킬: 넣을 키(Q·W·E·R·A·S·D·F)를 고르는 단추 (누른 칸에 넣고, 또 누르면 뺀다)
@@ -4553,7 +4617,7 @@ function renderEquip() {
   if (equipPanel.classList.contains('hidden')) return;
   const cell = (act, icon, { cls = '', badge = '', color = '', title = '' } = {}) => `<button type="button" class="inv-cell ${cls}" data-eq="${act}" title="${title}"><i>${icon}</i>${badge ? `<small>${badge}</small>` : ''}${color ? `<b style="background:${color}"></b>` : ''}</button>`;
   const tools = (kind, arr, what) => arr.map((t, i) => (t !== null && invItems.includes(t)
-    ? cell(`${kind}:${i}`, TOOL_ICON[TOOLS[t]] + durabilityBar(t), { cls: t === local.equip ? 'on' : '', title: `${toolLabel(TOOLS[t])}${duraText(t)} (${kind === 'w' && t !== local.equip ? '눌러서 들기' : '눌러서 가방으로'})` })
+    ? cell(`${kind}:${i}`, toolIcon(TOOLS[t]) + durabilityBar(t), { cls: t === local.equip ? 'on' : '', title: `${toolLabel(TOOLS[t])}${duraText(t)} (${kind === 'w' && t !== local.equip ? '눌러서 들기' : '눌러서 가방으로'})` })
     : cell(`${kind}:${i}`, '', { cls: 'empty', title: `빈칸: 가방(I)에서 ${what} 눌러 넣어요` }))).join('');
   const by = wornBySlot(myWorn);
   const set = armorBonus(myWorn).set;
@@ -4826,7 +4890,7 @@ function renderQuests() {
   // 전직 퀘스트
   const jobHtml = !myJob && lv < JOB_LEVEL ? '' : card(!!myJob, '전직 퀘스트', myJob ? '완료' : `Lv ${JOB_LEVEL}`,
     myJob ? `<p>${JOBS[myJob].name} 전직을 마쳤어요!</p>`
-      : !jobPick() ? '<p>전사·궁수·마법사·도적 가운데 내 직업을 골라 퀘스트를 시작해요.</p><button type="button" data-job-pick>직업 고르기</button>'
+      : !jobPick() ? '<p>전사·궁수·마법사·도적·힐러 가운데 내 직업을 골라 퀘스트를 시작해요.</p><button type="button" data-job-pick>직업 고르기</button>'
         : `<p>${JOBS[jobPick()].name}의 길: 작업대에서 <b>${JOB_INFO[jobPick()].obj}</b> 만들면 전직해요.</p><p>전직하면 바꿀 수 없어요.</p><button type="button" data-job-pick>다시 고르기</button>`, 'job');
   // 2차 전직 퀘스트 (1차 직업 Lv 30: 셋 중 하나를 골라 3단계 · 몇 번이든 포기하고 바꿀 수 있음 · 3단계 무기를 만들면 정해짐)
   const opts2 = job2Options(myJob);
@@ -5020,7 +5084,7 @@ function guideTick(dt) {
 
 // ── 내 정보 (P): 레벨·직업·스텟·능력치·생활 기록. 스텟과 능력치는 레벨(과 직업)로 계산한 값 ──
 const infoPanel = $id('info-panel');
-const JOB_ICON = { warrior: ei('🗡'), archer: ei('🏹'), mage: ei('🪄'), thief: ei('🥷') };
+const JOB_ICON = { warrior: ei('🗡'), archer: ei('🏹'), mage: ei('🪄'), thief: ei('🥷'), healer: toolSvg('woodCross') };
 // 처음 열면 간단히 (스텟 · 최대 HP·MP · 공격력 · 방어력), '세부정보 보기'를 누르면 지금까지처럼 모두 (P 로 다시 열면 간단히로 돌아간다)
 let infoDetail = false;
 infoPanel.addEventListener('click', (e) => {
@@ -5046,7 +5110,7 @@ function renderInfo() {
   infoPanel.innerHTML = `<h3>내 정보 <small>(U)</small></h3>
     <div class="who">${room?.state.players.get(room.sessionId)?.name ?? ''} <small>Lv ${lv} · ${jobTitle(myJob, myJ2)}</small></div>
     ${row('경험치', `${xp} / ${need}`)}
-    ${myJob ? '' : lv >= JOB_LEVEL ? `<p class="note">전직 퀘스트: 작업대에서 직업 무기를 만들면 그 직업이 돼요.<br>한 번 고르면 바꿀 수 없어요.<br>전직하면 그 직업 스킬(강베기·관통 화살·명상·올려베기)을 배워요. 몽둥이와 강타는 그대로 써요.</p>
+    ${myJob ? '' : lv >= JOB_LEVEL ? `<p class="note">전직 퀘스트: 작업대에서 직업 무기를 만들면 그 직업이 돼요.<br>한 번 고르면 바꿀 수 없어요.<br>전직하면 그 직업 스킬(강베기·관통 화살·명상·올려베기·힐)을 배워요. 몽둥이와 강타는 그대로 써요.</p>
       <div class="job-pick">${Object.entries(JOBS).filter(([, j]) => j.main).map(([k, j]) => `<button type="button" disabled>${JOB_ICON[k]} ${j.name} · ${WEAPON_NAMES[j.weapon]}<small>${STAT_NAMES[j.main]}·${STAT_NAMES[j.sub]}</small></button>`).join('')}</div>`
     : `<p class="inv-help">Lv ${JOB_LEVEL}에 전직 퀘스트가 열려요</p>`}
     <h4>스텟 <small>(${myJob ? '레벨이 오르면 저절로 올라요' : '모험가는 힘만 올라요'})</small></h4>
@@ -5156,7 +5220,7 @@ function renderPeek() {
     <div class="who">${escHtml(p.name)} <small>Lv ${lv} · ${jobTitle(p.job, p.j2)}</small></div>
     <h4>장비</h4>
     <div class="equip-grid peek-equip">
-      <div><p class="inv-label">손에 든 것</p><div class="equip-col">${cell(TOOL_ICON[tool] ?? ei('✋'), '', toolName, tool !== 'none' ? '#e9dcc3' : '')}</div></div>
+      <div><p class="inv-label">손에 든 것</p><div class="equip-col">${cell(toolIcon(tool, up) ?? ei('✋'), '', toolName, tool !== 'none' ? '#e9dcc3' : '')}</div></div>
       <div><p class="inv-label">방어구</p><div class="equip-col inv-armor">${Object.entries(ARMOR_SLOTS).map(([slot, s]) => {
     const ar = ARMOR_BY_ID[by[slot]];
     return ar ? cell(armorSvg(ar), s.name, `${ar.name}: ${armorText(ar)}`, ARMOR_TIERS[ar.tier].color) : cell(s.icon, s.name, `${s.name}: 안 입었어요`, '');
@@ -6406,7 +6470,8 @@ const input = createInput({
       const great = TOOLS[local.tool] === GREAT_TOOL; // 대검: 점프하면 내려베기, 더블 점프하면 착지하며 내려찍기, 달리면 올려베기 (1타는 누르고 있으면 2타·3타로)
       const twin = TOOLS[local.tool] === 'twinSword'; // 나무 쌍검 (쌍검사): 목검과 같은 흐름, 땅에서는 양손 번갈아 베기
       const knife = TOOLS[local.tool] === 'woodKnife'; // 어쌔신 나무 나이프: 땅에서 찌르기 1~3타만 (점프·대시 공격은 아직 없음)
-      if (!sword && !great && !twin && !knife && TOOLS[local.tool] !== 'club' && !isDagger(local.tool)) return;
+      const cross = isCross(TOOLS[local.tool]); // 힐러 나무 십자가 · 2차 무기 셋(아직은 십자가 동작): 땅에서 내려찍기만 (점프·대시 공격은 아직 없음)
+      if (!sword && !great && !twin && !knife && !cross && TOOLS[local.tool] !== 'club' && !isDagger(local.tool)) return;
       // 점프·더블 점프·대시 공격은 어느 무기든 마나를 쓰지 않는다
       if (knife && local.hurt <= 0) {
         // 어쌔신 그림자 걸음: 점프·더블 점프 중이거나 달리다 누르면 공격하지 않고 앞쪽 몬스터 등 뒤로 미끄러져 간다 (앞에 몬스터가 없으면 아래 평소대로)
@@ -6419,6 +6484,7 @@ const input = createInput({
         else if (t && startSlip(t, S0.time)) { useMana(S0.mp); local.act = ANIM.KNIFE_SLIP; local.actLeft = actTime(ANIM.KNIFE_SLIP); input.stopRun(); return; }
       }
       const A = knife ? { first: ANIM.KNIFE1 }
+        : cross ? { first: ANIM.HEAL_POUND1 }
         : great ? { air: ANIM.GREAT_AIR, slam: ANIM.GREAT_SLAM, dash: ANIM.GREAT_DASH, first: ANIM.GREAT_SLASH }
         : isDagger(local.tool) ? { air: ANIM.DAGGER_AIR, slam: ANIM.DAGGER_SLAM, dash: ANIM.DAGGER_DASH, first: ANIM.DAGGER1 }
         : sword ? { air: ANIM.SLASH_AIR, slam: ANIM.SLASH_SLAM, dash: ANIM.SLASH_DASH, first: ANIM.SLASH1 }
@@ -7830,6 +7896,8 @@ function attach(r) {
     giveTool = t;
     holdGiven();
   });
+  r.onMessage('healed', onHealed);
+  r.onMessage('blessed', onBlessed);
   r.onMessage('job2No', (why) => toast(why));
   // 2차 무기를 받았다 (지금은 시험 명령 /dual 등. 나중에는 작업대 제작): 새것으로, 손에 쥔다
   // (메시지는 상태(2차 직업 j2)보다 먼저 도착하므로, 쥘 수 있게 되면 쥔다: holdJob2Tool)
@@ -8515,9 +8583,9 @@ function updateMe(dt) {
     if (local.mag <= 0) crossReload();
     else if (input.holding('attack')) crossFire();
   }
-  const holdSwing = (weapon === 'club' || weapon === 'woodSword' || weapon === 'dagger' || weapon === GREAT_TOOL || weapon === 'twinSword' || weapon === 'woodKnife') && input.holding('attack') && local.hurt <= 0;
+  const holdSwing = (weapon === 'club' || weapon === 'woodSword' || weapon === 'dagger' || weapon === GREAT_TOOL || weapon === 'twinSword' || weapon === 'woodKnife' || weapon === 'woodCross') && input.holding('attack') && local.hurt <= 0;
   if (holdSwing && local.actLeft <= 0) {
-    startAct(weapon === 'club' ? ANIM.SMASH : weapon === 'woodKnife' ? ANIM.KNIFE1 : weapon === 'dagger' ? ANIM.DAGGER1 : weapon === GREAT_TOOL ? ANIM.GREAT_SLASH : weapon === 'twinSword' ? ANIM.TWIN1 : ANIM.SLASH1);
+    startAct(weapon === 'club' ? ANIM.SMASH : weapon === 'woodKnife' ? ANIM.KNIFE1 : weapon === 'woodCross' ? ANIM.HEAL_POUND1 : weapon === 'dagger' ? ANIM.DAGGER1 : weapon === GREAT_TOOL ? ANIM.GREAT_SLASH : weapon === 'twinSword' ? ANIM.TWIN1 : ANIM.SLASH1);
   } else if (local.act === ANIM.GREAT_SLASH3C && local.actLeft > 0 && !input.holding('attack') && greatReleaseAt(local.act, actTime(local.act) - local.actLeft) != null) {
     // 기를 모으다 키를 떼면 취소하고 기본 3타로 내려벤다 (칼을 다 들어 올린 자리부터)
     const el = greatReleaseAt(local.act, actTime(local.act) - local.actLeft);
@@ -9279,6 +9347,7 @@ function frame() {
   arrows.aimGuide(aiming || striking || charging ? me : null, aiming ? bowDrawn((me.time - me.aimAt) / bowSpec(TOOLS[me.tool]).draw) : 1, arrowWouldHit);
   FX.cam = camera; // 빛무리가 카메라를 보게
   FX.update(dt);
+  HealerFx.update(dt);
   updateShows(dt);
 
   for (const list of onDungeon ? [dungeon.labels] : onForest ? [forest.labels] : onSwamp ? [swamp.labels] : onRaid ? [raidMap.labels] : onField ? [field.labels] : [village.labels, homes.labels, race.labels, duel.labels]) {

@@ -1,0 +1,57 @@
+<!doctype html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>힐러 십자가 내려찍기</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#dcecc9;font-family:'Pretendard','Malgun Gothic',sans-serif;color:#4a3525}canvas{display:block;touch-action:none}
+#ctl{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:8px;white-space:nowrap}
+button{font:inherit;font-size:15px;font-weight:700;color:#4a3525;background:#fff8e6;border:2px solid #4a3525;border-radius:12px;padding:9px 14px;box-shadow:0 3px 0 #4a3525;cursor:pointer;touch-action:none;user-select:none}
+button.on{background:#ffe07a}</style></head>
+<body><div id="ctl"><button id="hit">누르고 있기 (Z)</button><button id="auto">계속 치기</button><button id="slow">느리게</button><button id="view">옆 · 뒤 · 앞</button></div>
+<script type="module">
+// 힐러 나무 십자가 기본 공격 보기: 단추나 Z 를 누르고 있는 동안 게임과 같은 박자(healer-actions.js POUND)로 내려찍는다
+import * as THREE from 'three';
+import { createVillager, PRESETS } from './src/villager/villager.js';
+import { syncToon } from './src/villager/toon.js';
+import { POUND } from './src/villager/healer-actions.js';
+const $ = (id) => document.getElementById(id);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#dcecc9');
+scene.add(new THREE.HemisphereLight(0xffffff, 0xf0f2e0, 1.3));
+const sun = new THREE.DirectionalLight('#fff6e8', 2.3); sun.position.set(-1.5, 2.6, 2); scene.add(sun);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(1.1, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#b9d694', roughness: 1 })); scene.add(floor);
+const target = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.26, 20), new THREE.MeshStandardMaterial({ color: '#c99a62', roughness: 0.9 })); // 두드릴 통나무
+target.position.set(0, 0.13, 0.42); scene.add(target);
+const v = createVillager(PRESETS.boy); v.equip('woodCross'); v.setAction('idle'); scene.add(v.root);
+const cam = new THREE.PerspectiveCamera(26, 1, 0.1, 30);
+const VIEWS = [[-2.9, 0.95, 1.1], [-1.1, 1.7, -2.9], [-1.0, 0.9, 3.1]]; let view = 0;
+const look = () => { cam.position.set(...VIEWS[view]); cam.lookAt(0, 0.45, 0.12); };
+const size = () => { renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.fov = cam.aspect < 1 ? 38 : 26; cam.updateProjectionMatrix(); };
+addEventListener('resize', size); size(); look();
+let held = false, auto = false, slow = false, act = null, el = 0, t = 0;
+const NEXT = { healPound1: 'healPound2', healPound2: 'healPound3', healPound3: 'healPound2' };
+const start = (a) => { act = a; el = 0; v.setAction(a); };
+const T = () => (act === 'healPound1' ? POUND.FIRST : POUND.LOOP);
+function step(dt) {
+  const on = held || auto;
+  t += dt; el += dt;
+  if (act && on && el >= T().next && el < T().next + 0.06) start(NEXT[act]);
+  else if (act && el >= T().end) { act = null; v.setAction('idle'); }
+  if (!act && on) start('healPound1');
+  const k = act ? Math.max(0, 1 - Math.abs(el - T().hit - 0.03) / 0.06) : 0; // 맞으면 살짝 눌린다
+  target.scale.set(1 + k * 0.06, 1 - k * 0.1, 1 + k * 0.06); target.position.y = 0.13 * target.scale.y;
+  v.update(t, dt); syncToon(v.root, true); syncToon(target, true);
+  renderer.render(scene, cam);
+}
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => { const d = Math.min(clock.getDelta(), 0.05); step(slow ? d * 0.25 : d); });
+const hold = (on) => { held = on; $('hit').classList.toggle('on', on); };
+$('hit').addEventListener('pointerdown', (e) => { $('hit').setPointerCapture(e.pointerId); hold(true); });
+for (const n of ['pointerup', 'pointercancel']) $('hit').addEventListener(n, () => hold(false));
+addEventListener('keydown', (e) => { if (e.code === 'KeyZ') hold(true); });
+addEventListener('keyup', (e) => { if (e.code === 'KeyZ') hold(false); });
+addEventListener('blur', () => hold(false));
+$('auto').onclick = () => { auto = !auto; $('auto').classList.toggle('on', auto); };
+$('slow').onclick = () => { slow = !slow; $('slow').classList.toggle('on', slow); };
+$('view').onclick = () => { view = (view + 1) % VIEWS.length; look(); };
+window.__pound = { v, step, hold, get act() { return act; }, stop: () => renderer.setAnimationLoop(null), setView: (i) => { view = i; look(); } };
+</script></body></html>

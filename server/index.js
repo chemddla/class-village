@@ -10,7 +10,7 @@ import {
   ANIM, ANIM_MAX, TOOLS, ARROW, BOLTS, AMMO_OLD, TOOL_DURABILITY, STONE_UP, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, mergeLook, BALLOON, balloonPath, balloonAt, rollGift, rollGiftTier, giftTier, giftId,
   WORLD, WOODS, OLD_WOOD, STONES, FRUITS, WILD_FRUITS, FOREST_FRUIT, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, FLOWER_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind, zoneAt,
   FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, flowerSpotItem, MUSHROOMS, FISH, BUGS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, inOrchard, SEEDS, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
-  PORTALS, PORTAL, portalArrive, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, gatherXp, MONSTERS, killXp, shareXp, levelOf, xpAt, afterDeath, JOBS, JOB2, JOB2_LEVEL, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
+  PORTALS, PORTAL, portalArrive, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, gatherXp, MONSTERS, killXp, shareXp, shareBonus, levelOf, xpAt, afterDeath, JOBS, JOB2, JOB2_LEVEL, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
   ELEMENTS, TELEPORT, canTeleport, PLAYER_STATUS,
   MQ_VER, mqMigrate, TUT_VER, tutMigrate,
   DOG_NAME, DOG_COATS, DOG_ON, dogCoat, dogOn,
@@ -49,6 +49,7 @@ import { inArena, duelSlot } from '../shared/duel.js';
 import { inRace } from '../shared/race.js';
 import { PARTY_SHARE } from '../shared/party.js';
 import { MONEY_MAX, SHOP_REACH, ownList, ownText, bagRoom, BAG_INF, POTION_BY_ID, POTION_CD, setBagFree } from '../shared/shop.js';
+import { setupHealer } from './healer.js';
 import { rollLoot, LOOT, bossExtraLoot, dgBoxId, dgBoxDiff, dgBoxKind, rollDgBox } from '../shared/loot.js';
 import { BUILDINGS, ALWAYS_OPEN, WOOD_LEVELS, cleanVillage, onNewBridge, standing, inBuilt, CRAFTED, buildLevel, signOf } from '../shared/ages.js';
 import * as classes from './classes.js';
@@ -109,7 +110,7 @@ const PING_RETRIES = 4;
 // 테스트 서버에서는 외형을 마음대로 바꿀 수 있다 (실제 수업 서버는 NODE_ENV=production 또는 FREE_LOOK=0 으로 끔)
 const FREE_LOOK = process.env.FREE_LOOK ? process.env.FREE_LOOK === '1' : process.env.NODE_ENV !== 'production';
 // 테스트 서버의 바로 전직 명령 → 직업 (/archor 는 자주 내는 오타, /mage 도 받는다)
-const JOB_CMD = { '/warrior': 'warrior', '/archer': 'archer', '/archor': 'archer', '/wizard': 'mage', '/mage': 'mage', '/thief': 'thief' };
+const JOB_CMD = { '/warrior': 'warrior', '/archer': 'archer', '/archor': 'archer', '/wizard': 'mage', '/mage': 'mage', '/thief': 'thief', '/healer': 'healer' };
 // 학급 코드 없이 이름만으로 들어오기(체험): 테스트 서버에서만 (가짜 학생 시험·관찰 도구도 이렇게 들어온다). 체험은 저장하지 않는다
 const GUEST = process.env.GUEST ? process.env.GUEST === '1' : FREE_LOOK;
 // 시험판(체험 마을)에서는 광장 옆 화석 자리를 늘 같은 곳에 두고, 파낸 뒤 3초면 다시 생긴다 (화석 캐기를 되풀이해 시험하려고)
@@ -430,6 +431,7 @@ class VillageRoom extends Room {
     this.state.snowballs = new MapSchema();
     setupSnow(this); // 눈 오는 날 눈사람 만들기 (server/snow.js)
     this.party = setupParty(this); // 파티: 들판에서 만들기·초대·탈퇴·해체·추방, 파티원 자리, 파티 사냥 보너스 (server/party.js)
+    this.healer = setupHealer(this); // 힐러: 힐·축복을 파티 친구에게 전하기, 환영·환대 (server/healer.js)
     this.trade = setupTrade(this); // 친구와 아이템 교환: 우클릭 → 거래 신청 (server/trade.js)
     this.dungeon = setupDungeon(this); // 들판 던전 · 애기곰의 숲길 (server/dungeon.js)
     setupMail(this); // 우편함 (server/mail.js): 레이드 보상 등을 우편으로 · 메뉴 우편에서 받기
@@ -1173,22 +1175,22 @@ class VillageRoom extends Room {
         this.monFight.delete(id);
         if (f) {
           const got = shareXp((sid) => killXp(kind, lv, levelOf(this.state.players.get(sid)?.xp ?? 0).lv) * dgMul, f.dealt, f.taken);
-          for (const [sid, xp] of got) { const q = this.state.players.get(sid); if (q) q.xp += Math.round(xp * this.party.bonus(sid).xp); } // 둘레에 파티 친구가 있으면 더
+          for (const [sid, xp] of got) { const q = this.state.players.get(sid); if (q) q.xp += Math.round(xp * this.party.bonus(sid).xp + (xp / shareBonus(got.size)) * this.healer.xpAdd(sid)); } // 둘레에 파티 친구가 있으면 더
           // 부산물: 그 몬스터를 한 번이라도 때린 학생(피해를 준 학생)마다 따로 굴려 땅에 떨어뜨리고, 때린 학생들만 주울 수 있다
           const hitters = [...f.dealt.keys()].filter((sid) => f.dealt.get(sid) > 0);
           if (!hitters.includes(client.sessionId)) hitters.push(client.sessionId);
           this.dropLoot(kind, at, hitters, dgDiff, dgKind);
           // 스킬 퀘스트도 함께 잡은 학생 모두에게 (패시브 퀘스트는 그 몬스터와 싸우며 자기가 주고받은 몫만큼)
           for (const sid of got.keys()) this.daily(sid, 'mon', 1, [kind, lv, id]);
-          for (const sid of got.keys()) questKill(this.state.players.get(sid), kind, lv, { dealt: f.dealt.get(sid) ?? 0, taken: f.taken.get(sid) ?? 0, crit: f.crits.get(sid) ?? 0, critDmg: f.critDmg.get(sid) ?? 0, dodge: f.dodges.get(sid) ?? 0 });
+          for (const sid of got.keys()) questKill(this.state.players.get(sid), kind, lv, { dealt: f.dealt.get(sid) ?? 0, taken: f.taken.get(sid) ?? 0, crit: f.crits.get(sid) ?? 0, critDmg: f.critDmg.get(sid) ?? 0, dodge: f.dodges.get(sid) ?? 0, blessed: this.healer.blessed(sid) ? 1 : 0 });
           // 2차 전직 퀘스트 (숲·늪 몬스터만, server/job2.js): 마지막 한 대를 친 학생만 거리(먼 과녁·물러서지 않기)를 잰다
           const top = Math.max(0, ...f.taken.values());
           for (const sid of got.keys()) this.job2Kill(sid, { id, dealt: f.dealt.get(sid) ?? 0, taken: f.taken.get(sid) ?? 0, top, killer: sid === client.sessionId, dist: sid === client.sessionId ? killDist : NaN, t0: f.t0, now });
           if (got.size) { this.partyShare(kind, lv, got.keys()); return; }
         }
       }
-      p.xp += Math.round((known ? killXp(kind, lv, levelOf(p.xp).lv) * dgMul : XP.monster) * this.party.bonus(client.sessionId).xp * feastXp(this.village?.donate)); // 마을 잔치 중이면 더 (shared/donate.js)
-      if (known) { this.dropLoot(kind, at, [client.sessionId], dgDiff, dgKind); questKill(p, kind, lv); this.daily(client.sessionId, 'mon', 1, [kind, lv, id]); this.partyShare(kind, lv, [client.sessionId]); }
+      p.xp += Math.round((known ? killXp(kind, lv, levelOf(p.xp).lv) * dgMul : XP.monster) * this.party.bonus(client.sessionId).xp * feastXp(this.village?.donate) + (known ? killXp(kind, lv, levelOf(p.xp).lv) * dgMul : 0) * this.healer.xpAdd(client.sessionId)); // 마을 잔치 중이면 더 (shared/donate.js)
+      if (known) { this.dropLoot(kind, at, [client.sessionId], dgDiff, dgKind); questKill(p, kind, lv, { blessed: this.healer.blessed(client.sessionId) ? 1 : 0 }); this.daily(client.sessionId, 'mon', 1, [kind, lv, id]); this.partyShare(kind, lv, [client.sessionId]); }
       if (known && id) this.job2Kill(client.sessionId, { id, dealt: 1, taken: 0, top: 0, killer: true, dist: killDist, t0: now, now }); // 싸움 기록 없이 한 번에 쓰러뜨림
     });
     // 몬스터 피해 나누기: 몬스터는 각자 화면이 움직이므로, 누가 때린 피해(그 화면에서 굴린 값)를 모두에게 그대로 전해
@@ -1517,6 +1519,11 @@ class VillageRoom extends Room {
       const giveJobWeapon = () => { const w = JOB2[p.j2]?.tool || JOBS[p.job]?.weapon; if (w) client.send('jobGive', w); };
       const jobCmd = FREE_LOOK && Object.hasOwn(JOB_CMD, t) && JOB_CMD[t];
       if (jobCmd) { becomeJob(jobCmd); giveJobWeapon(); return; }
+      if (FREE_LOOK && t === '/bear') { // 곰 무기 시험: 내 직업 무기를 곰발톱 것으로 (직업이 없으면 그대로)
+        const w = JOBS[p.job]?.weapon;
+        if (w && STONE_UP[w]) { p.own = ownText([...new Set([...ownList(p.own), w])]); p.up = [...new Set([...upList(p.up), w])].join(','); client.send('jobGive', w); }
+        return;
+      }
       // 바로 2차 전직: /knight · /dual · /great · /long · /cross · /hunt (JOB2 열쇠 그대로. 그 갈래의 1차 직업이 아니면 그 직업으로, Lv30 이 안 되면 Lv30 으로 올린 뒤 그 갈래를 끝까지)
       const job2Cmd = FREE_LOOK && t.match(/^\/(\w+)$/)?.[1];
       if (job2Cmd && Object.hasOwn(JOB2, job2Cmd)) {
@@ -2020,7 +2027,7 @@ class VillageRoom extends Room {
     for (const sid of fought) for (const m of this.party.mates(sid)) if (!fought.has(m)) near.add(m);
     for (const sid of near) {
       const q = this.state.players.get(sid);
-      if (q) q.xp += Math.max(1, Math.round(killXp(kind, lv, levelOf(q.xp).lv) * PARTY_SHARE));
+      if (q) q.xp += Math.max(1, Math.round(killXp(kind, lv, levelOf(q.xp).lv) * PARTY_SHARE * (1 + this.healer.xpAdd(sid)))); // 환영(힐러): 받는 몫의 절반을 더
     }
   }
 
@@ -2034,7 +2041,7 @@ class VillageRoom extends Room {
     const box = diff >= 0 && D && D.mobs[D.boss]?.kind === kind;
     for (const sid of hitters) {
       if (!this.state.players.has(sid)) continue;
-      const luck = this.party.bonus(sid).loot; // 파티 사냥이면 부산물이 더 잘 떨어진다 (보스는 늘 같은 개수)
+      const luck = this.party.bonus(sid).loot + this.healer.lootAdd(sid); // 환대(힐러)는 기본 확률의 절반을 더한다 · 파티 사냥이면 부산물이 더 잘 떨어진다 (보스는 늘 같은 개수)
       const got = rollLoot(kind, () => Math.random() / luck);
       for (const g of [got, ...bossExtraLoot(kind, diff)]) if (g) this.dropNear(at, g[0], g[1], o);
       if (box) this.dropNear(at, dgBoxId(diff, dk), 1, sid, DROP_LIFE * 5, 1.2); // 보상 상자: 3분이 아니라 15분 남음
@@ -2329,6 +2336,7 @@ class VillageRoom extends Room {
     this.who.delete(client.sessionId);
     this.stopFishing?.(client.sessionId);
     this.party.gone(client.sessionId);
+    this.healer.gone(client.sessionId);
     this.dungeon.gone(client.sessionId); // 던전 판에서도 빠진다 (돌아오지 않은 학생이 사람 수·자리를 차지하지 않게)
     this.race.gone(client.sessionId);
     this.duel.gone(client.sessionId);

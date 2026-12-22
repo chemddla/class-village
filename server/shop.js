@@ -82,6 +82,10 @@ export function questRun(p, m) {
 export function questMana(p, n) {
   if (openPassive(p)?.by === 'mp') passiveAdd(p, n);
 }
+// 사냥터에서 힐로 체력 n 을 회복시킴 → 환영 패시브 퀘스트 (server/healer.js)
+export function questHeal(p, n) {
+  if (openPassive(p)?.by === 'heal') passiveAdd(p, n);
+}
 // 쓰러짐 → 연달아 쓰러뜨리기 패시브(거인의 심장) 퀘스트는 처음부터
 export function questDie(p) {
   if (openPassive(p)?.by === 'streak') { p.pk = 0; crumbs.delete(p); }

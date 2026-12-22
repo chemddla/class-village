@@ -85,6 +85,7 @@ export const RECIPES = [
   { id: 'bolts', item: 'bolts', n: 100, needs: 'crossbow', name: '석궁 볼트 100개', lv: 3, price: 30, cost: { foak: 5, quill: 1 }, note: '석궁으로 쏘는 짧고 굵은 볼트예요. 볼트통에는 999개까지 들어가요' },
   { id: 'arrows', item: 'arrows', n: 100, needs: 'bow', name: '화살 100개', lv: 1, price: 10, cost: { branch: 5, feather: 2 }, note: '활로 쏘는 화살이에요. 화살통에는 999개까지 들어가요' },
   { id: 'dagger', tool: 'dagger', name: '나무 단검', lv: 1, price: 150, cost: { birch: 8, flint: 6, redstone: 4, lead: 8 }, job: 'thief', note: '만들면 도적이 돼요. 부싯돌은 들판 푸른 바위, 연필심 조각은 몽당연필에게서 나와요' },
+  { id: 'woodCross', tool: 'woodCross', name: '나무 십자가', lv: 1, price: 150, cost: { peachwood: 8, maple: 6, shinystone: 3, feather: 8 }, job: 'healer', note: '만들면 힐러가 돼요. 단풍나무는 들판, 깃털은 구구·짹짹이·까치에게서 나와요' },
   // 돌 도구·돌 무기 (up: 돌로 바꾸는 종류, shared/world.js STONE_UP): 나무 것보다 한 단계 좋다. 학생 레벨 Lv10 에 돌 생활 도구, Lv20 에 제 직업의 곰 무기 (작업장 Lv3, 애기곰 털·발톱으로 · 곰 방어구와 같은 등급)
   // 돌 생활 도구는 나무 것이 없어도 바로 만든다 (만들면 그 도구를 갖게 된다). 돌 무기는 그 직업만 (forJob)
   { id: 'stoneAxe', up: 'axe', name: '돌 도끼', lv: 1, price: 100, cost: { oak: 6, darkstone: 8, flint: 4, fluff: 3 }, note: '나무 도끼보다 튼튼하고(100번), 좋은 목재가 더 잘 나와요. 부싯돌은 들판의 푸른 바위에서 캐요' },
@@ -94,6 +95,7 @@ export const RECIPES = [
   { id: 'stoneBow', up: 'bow', forJob: 'archer', name: '곰발톱 활', lv: 3, price: 400, cost: { maple: 10, bearclaw: 2, bearfur: 4, feather: 10 }, note: '활 끝에 곰발톱을 묶고 곰발톱 화살촉을 써요. 공격력이 +12 올라요' },
   { id: 'stoneStaff', up: 'staff', forJob: 'mage', name: '곰발톱 지팡이', lv: 3, price: 400, cost: { peachwood: 8, bearclaw: 2, bearfur: 4, crayon: 10 }, note: '지팡이 끝을 곰발톱으로 감싸고 곰털로 묶었어요. 공격력이 +12 올라요' },
   { id: 'stoneDagger', up: 'dagger', forJob: 'thief', name: '곰발톱 단검', lv: 3, price: 400, cost: { birch: 8, bearclaw: 2, bearfur: 4, lead: 10 }, note: '단검 날에 애기곰의 발톱을 박았어요. 공격력이 +12 올라요' },
+  { id: 'stoneCross', up: 'woodCross', forJob: 'healer', name: '곰발톱 십자가', lv: 3, price: 400, cost: { peachwood: 8, bearclaw: 2, bearfur: 4, fluff: 10 }, note: '십자가의 세 끝에 애기곰의 발톱을 끼우고 곰털을 둘렀어요. 공격력이 +12 올라서 힐과 축복도 더 세져요' },
   // 2차 전직 무기 = 2차 전직 퀘스트 3단계 (j2: 그 갈래. JOB2[j2].tool 을 만든다): 그 갈래의 1·2단계를 마쳐야 만들고, 만들면 그 2차 직업이 정해진다 (server/shop.js make → job2Finish)
   // 재료는 깊은 숲·안개 늪 것을 섞는다: 2단계에서 잡는 두 몬스터(숲 하나·늪 하나)의 부산물이 들고, 2단계를 하며 대부분 모인다 (부산물 30%: 23~27마리에 7~8개)
   // 작업장 레벨 조건은 두지 않는다 (lv 1: 반 공사가 늦어도 기다리지 않게). 2차 직업이 된 뒤 무기가 다 닳아 부서지면 같은 제작법으로 다시 만든다
@@ -110,6 +112,9 @@ export const RECIPES = [
   { id: 'windDagger', tool: 'windDagger', j2: 'rogue', name: '나무 단도', lv: 1, price: 1500, cost: { fir: 8, mossstone: 6, squirrel: 5, strider: 5 }, note: '만들면 로그가 돼요. 바람처럼 휘두르는 가벼운 단도예요' },
   { id: 'shuriken', tool: 'shuriken', j2: 'ninja', name: '나무 표창', lv: 1, price: 1500, cost: { foak: 8, mudstone: 8, frogegg: 5, heron: 5 }, note: '만들면 닌자가 돼요. 가볍게 날아가는 표창이에요' },
   { id: 'woodKnife', tool: 'woodKnife', j2: 'assassin', name: '나무 나이프', lv: 1, price: 1500, cost: { deadwood: 8, mudstone: 6, owl: 5, snakescale: 5 }, note: '만들면 어쌔신이 돼요. 날카롭게 간 나이프예요' },
+  { id: 'crossStaff', tool: 'crossStaff', j2: 'priest', name: '나무 십자 지팡이', lv: 1, price: 1500, cost: { willow: 10, mossstone: 6, spore: 5, glue: 5 }, note: '만들면 사제가 돼요. 둥근 고리가 십자를 감싼 긴 지팡이예요' },
+  { id: 'woodHarp', tool: 'woodHarp', j2: 'bard', name: '나무 하프', lv: 1, price: 1500, cost: { fir: 10, willow: 4, frogegg: 5, heron: 5 }, note: '만들면 음유시인이 돼요. 품에 안고 튕기는 작은 하프예요' },
+  { id: 'woodMace', tool: 'woodMace', j2: 'exorcist', name: '나무 메이스', lv: 1, price: 1500, cost: { foak: 12, fhard: 2, mudstone: 6, owl: 5, ink: 5 }, note: '만들면 퇴마사가 돼요. 나무 방패가 한 벌로 함께 와요' },
   // 안개 늪 재료로 다는 전기 손잡이 (up 'zap', shared/world.js ZAP_UP): 무기를 바꾸지 않고 내 무기 공격에 전기 속성을 입힌다 (숲 파이어볼의 불과 짝)
   { id: 'zapGrip', up: 'zap', name: '장어 가죽 전기 손잡이', lv: 7, minLv: 33, // 2026-12-15 25 → 33: 장어 가죽·조개돌이 안개 수렁(찌릿 장어 Lv33)에서만 나와 Lv25 에 열려도 못 만들었다 (방어구와 같은 규칙: 재료 몬스터 레벨에 맞춘다)
     price: 800, cost: { eelskin: 8, willow: 10, shellstone: 6, ink: 4 }, note: '장어 가죽 손잡이로 찌릿찌릿! 내 무기 공격이 전기 속성이 돼요. 물 몬스터에게 두 배, 땅 몬스터에게는 반만 들어가요' },

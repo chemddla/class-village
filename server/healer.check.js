@@ -1,0 +1,134 @@
+// 힐러 검사: node server/healer.check.js
+import assert from 'node:assert/strict';
+import { SKILLS, TOOLS, FIELD, toCm, xpAt, killXp, shareXp, shareBonus, statsOf, abilitiesOf, WEAPON_MULT, passiveId, canWield, knowsSkill, PASSIVE_QUESTS, STONE_UP, WOODS } from '../shared/world.js';
+import { RECIPES, cannotMake } from '../shared/shop.js';
+import { rollLoot, LOOT, LOOT_CHANCE } from '../shared/loot.js';
+import { MATS } from '../shared/ages.js';
+import { partyBonus } from '../shared/party.js';
+import { crossAtk, healAmount, blessAmount } from '../shared/healer.js';
+import { setupHealer } from './healer.js';
+import { questKill, questHeal } from './shop.js';
+
+// ── 양: 십자가 공격력에 비례 ──
+const at20 = crossAtk(20);
+assert.ok(Math.abs(at20 - abilitiesOf(statsOf(20, 'healer'), 20, 'healer').attack.int * WEAPON_MULT.woodCross) < 1e-9);
+assert.equal(healAmount(at20), Math.round(at20 * 2.5));
+assert.ok(crossAtk(20, { en: { woodCross: 5 } }) > at20, '강화하면 더 많이');
+// 곰발톱 십자가: 다른 곰 무기와 같은 조건·힘, 힐·축복도 세진다
+{
+  const r = RECIPES.find((x) => x.id === 'stoneCross'), sword = RECIPES.find((x) => x.id === 'stoneSword');
+  const me = { bag: new Map(Object.keys(r.cost).map((m) => [[...WOODS.map((w) => w.id), ...LOOT.map((l) => l.id)].find((id) => MATS[m].has(id)), r.cost[m]])), own: ['woodCross'], lv: 20, job: 'healer', smith: 3, shop: 1, money: 9999 };
+  assert.deepEqual([r.lv, r.price, STONE_UP.woodCross.atk, STONE_UP.woodCross.lv, STONE_UP.woodCross.dura], [sword.lv, sword.price, STONE_UP.woodSword.atk, STONE_UP.woodSword.lv, STONE_UP.woodSword.dura]);
+  assert.ok(cannotMake(r, { ...me, job: 'mage' }).includes('힐러'), '힐러만');
+  assert.ok(cannotMake(r, { ...me, lv: 19 }).includes('20'), 'Lv 20부터');
+  assert.ok(cannotMake(r, { ...me, up: ['woodCross'] }), '이미 있으면 못 만든다');
+  const bear = crossAtk(20, { up: ['woodCross'] });
+  assert.ok(healAmount(bear) > healAmount(at20) && blessAmount(bear).hp > blessAmount(at20).hp);
+  console.log('곰발톱 십자가 Lv20 힐', healAmount(at20), '→', healAmount(bear), '축복', blessAmount(at20), '→', blessAmount(bear));
+  assert.equal(cannotMake(r, me), '', '재료가 있으면 만든다');
+}
+const b20 = blessAmount(at20), b40 = blessAmount(crossAtk(40));
+assert.ok(b20.hp > 0 && b20.atk > 0 && b20.def > 0 && b40.hp > b20.hp && b40.atk > b20.atk && b40.def > b20.def);
+for (const k of [`${SKILLS.heal.range}m`]) assert.ok(SKILLS.heal.desc.includes(k));
+for (const k of [`${SKILLS.bless.range}m`, `${SKILLS.bless.dur}초`]) assert.ok(SKILLS.bless.desc.includes(k));
+assert.deepEqual([SKILLS.heal.lv, SKILLS.welcome.lv, SKILLS.bless.lv, SKILLS.hospitality.lv], [10, 15, 20, 25]);
+assert.ok(canWield('woodCross', 'healer') && !canWield('woodCross', 'mage'));
+assert.ok(knowsSkill('heal', [], 'healer', 10) && !knowsSkill('bless', [], 'healer', 20), '힐은 전직하면 저절로, 축복은 퀘스트로');
+
+// ── 방 흉내 ──
+let t = 1e6;
+const handlers = {}, sent = [];
+const P = (name, x, o = {}) => ({ name, x: toCm(FIELD.x + x), z: toCm(FIELD.z), t: 0, xp: xpAt(20), job: '', j2: '', sk: '', up: '', en: '', pk: 0, aq: 0, qk: 0, own: '', ...o });
+const players = new Map([
+  ['h', P('힐러', 0, { job: 'healer', sk: 'bless', t: TOOLS.indexOf('woodCross') })],
+  ['a', P('가까운 친구', 3)], ['b', P('아픈 친구', 7)], ['c', P('먼 친구', 20)], ['x', P('파티 아닌 친구', 1)],
+]);
+const team = ['h', 'a', 'b', 'c'], hp = { a: 90, b: 40, c: 5 };
+const room = {
+  state: { players }, onMessage: (k, f) => { handlers[k] = f; }, broadcast: (k, m) => sent.push([k, m]),
+  party: { mates: (s) => (team.includes(s) ? team.filter((o) => o !== s) : []), hp: (s) => hp[s] ?? 100 },
+};
+const H = setupHealer(room, () => t);
+const say = (sid, k, m) => { sent.length = 0; handlers[k]({ sessionId: sid }, m); return sent[0]; };
+
+// 힐: 나 + 8m 안에서 가장 아픈 파티 친구 한 명 (더 아파도 먼 친구·파티가 아닌 친구는 빼고)
+let m = say('h', 'healer', 'heal');
+assert.deepEqual(m, ['healed', ['h', [['h', healAmount(at20)], ['b', healAmount(at20)]]]]);
+assert.equal(say('h', 'healer', 'heal'), undefined, '대기 시간');
+t += SKILLS.heal.cool * 1000; hp.b = 0;
+assert.equal(say('h', 'healer', 'heal')[1][1][1][0], 'a', '쓰러진 친구는 건너뛴다');
+t += SKILLS.heal.cool * 1000; hp.b = 40;
+assert.equal(say('a', 'healer', 'heal'), undefined, '힐러가 아니면 못 쓴다');
+players.get('h').t = 0;
+assert.equal(say('h', 'healer', 'heal'), undefined, '십자가를 들어야 한다');
+players.get('h').t = TOOLS.indexOf('woodCross');
+
+// 축복: 나 + 10m 안의 파티 친구 모두 · 30초 뒤 끝
+m = say('h', 'healer', 'bless');
+assert.deepEqual(m, ['blessed', ['h', ['h', 'a', 'b'], b20]]);
+assert.ok(H.blessed('a') && !H.blessed('c') && !H.blessed('x'));
+assert.ok(say('h', 'healer', 'heal')[1][1][0][1] > healAmount(at20), '축복을 받는 동안은 회복량도 는다');
+t += SKILLS.bless.dur * 1000 + 1;
+assert.ok(!H.blessed('a'));
+t += SKILLS.bless.cool * 1000;
+assert.deepEqual(say('h', 'healer', 'bless')[1][2], b20, '이어 걸어도 커지지 않는다');
+
+// 환영·환대: 배우기 전 0 → 배우면 나와 파티 친구에게만
+assert.equal(H.xpAdd('a'), 0);
+players.get('h').sk = 'bless,welcome,hospitality';
+for (const s of team) assert.deepEqual([H.xpAdd(s), H.lootAdd(s)], [0.5, 0.5]);
+assert.deepEqual([H.xpAdd('x'), H.lootAdd('x')], [0, 0]);
+// 기본 경험치의 50%를 더한다: 파티 배수(4명 ×1.3)에 곱하지 않음 → 1.3 + 0.5 = 1.8배
+assert.equal(Math.round(1000 * partyBonus(3).xp + 1000 * H.xpAdd('a')), 1800);
+// 함께 잡으면 얹는 배수(PARTY_BONUS)도 빼고 셈한다
+const got = shareXp(() => 1000, new Map([['h', 50], ['a', 50]]), new Map());
+assert.equal(Math.round(got.get('a') / shareBonus(2)), 500);
+assert.ok(killXp('haak', 15, 20) > 0);
+// 부산물: 0.3 × (1 + 0.5) = 0.45 · 4명 파티면 0.3 × (1.9 + 0.5) = 0.72
+const rate = (luck, N = 100000) => { let n = 0; for (let i = 0; i < N; i++) if (rollLoot('gugu', () => ((i + 0.5) / N) / luck)) n++; return n / N; };
+assert.ok(Math.abs(rate(1 + 0.5) - LOOT_CHANCE * 1.5) < 1e-3 && Math.abs(rate(partyBonus(3).loot + 0.5) - 0.72) < 1e-3);
+
+// ── 퀘스트 ──
+const q = P('배우는 힐러', 0, { job: 'healer', xp: xpAt(25) });
+assert.equal(passiveId('healer', []), 'welcome');
+questHeal(q, PASSIVE_QUESTS.welcome.n - 1); assert.equal(q.sk, '');
+questHeal(q, 1); assert.equal(q.sk, 'welcome'); assert.equal(q.pk, 0);
+questKill(q, 'chul', 20); assert.equal(q.pk, 0, '축복 없이 잡으면 세지 않는다');
+for (let i = 0; i < PASSIVE_QUESTS.hospitality.n; i++) questKill(q, 'chul', 20, { blessed: 1 });
+assert.equal(q.sk, 'welcome,hospitality');
+// 회복한 만큼만 센다: 알린 것보다 많이 부르면 회복량까지만
+const h2 = players.get('h'); h2.sk = 'bless'; h2.pk = 0; t += 60000;
+const n = say('h', 'healer', 'heal')[1][1][0][1];
+handlers.healGot({ sessionId: 'b' }, 99999); assert.equal(h2.pk, n);
+handlers.healGot({ sessionId: 'b' }, 99999); assert.equal(h2.pk, n, '한 번 힐에 한 번만');
+console.log('healer.check: ok', { '힐 Lv10·20·30': [10, 20, 30].map((l) => healAmount(crossAtk(l))), '축복 Lv20': b20, '축복 Lv40': b40 });
+
+// ── 2차 무기 셋 (사제 · 음유시인 · 퇴마사): 힐·축복은 세 무기로도, 양은 늘 십자가 배수로 ──
+{
+  const { JOB2, JOB2_LEVEL, job2Options, skillOf, ANIM } = await import('../shared/world.js');
+  const { job2Pick, job2Complete, job2Clear } = await import('./job2.js');
+  const { ownList } = await import('../shared/shop.js');
+  const base = abilitiesOf(statsOf(30, 'healer'), 30, 'healer').attack.int;
+  const S = { priest: 'crossStaff', bard: 'woodHarp', exorcist: 'woodMace' };
+  for (const [id, tool] of Object.entries(S)) {
+    assert.equal(JOB2[id].tool, tool);
+    assert.ok(canWield(tool, 'healer', id) && !canWield(tool, 'healer') && !canWield(tool, 'warrior', 'knight'), `${tool}: 그 2차 직업만`);
+    assert.ok(Math.abs(crossAtk(30, { tool }) - (base + 18) * WEAPON_MULT.woodCross) < 1e-9, `${tool}: 회복·축복은 십자가 배수로`);
+    assert.deepEqual([skillOf('heal', 'healer', id).weapons[tool], skillOf('bless', 'healer', id).weapons[tool]], [ANIM.HEAL_CAST, ANIM.BLESS_CAST]);
+    // 만드는 중: 학생은 못 고르고, 시험 명령으로만
+    const s = P('시험', 0, { job: 'healer', xp: xpAt(JOB2_LEVEL), jq: '', js: 0, jn: 0 });
+    assert.ok(!job2Options('healer').includes(id) && job2Pick(s, id).includes('준비 중') && !s.jq);
+    assert.equal(job2Complete(s, id), '');
+    assert.ok(s.j2 === id && ownList(s.own).includes(tool));
+    job2Clear(s);
+    assert.ok(!s.j2 && !ownList(s.own).includes(tool));
+    // 그 무기를 들고 힐하면 그 무기 공격력으로
+    Object.assign(h2, { j2: id, t: TOOLS.indexOf(tool), xp: xpAt(30) }); t += 60000;
+    assert.equal(say('h', 'healer', 'heal')[1][1][0][1], healAmount(crossAtk(30, { tool })));
+    t += 60000;
+    assert.deepEqual(say('h', 'healer', 'bless')[1][2], blessAmount(crossAtk(30, { tool })));
+  }
+  Object.assign(h2, { j2: '', t: TOOLS.indexOf('club') }); t += 60000;
+  assert.equal(say('h', 'healer', 'heal'), undefined, '몽둥이로는 못 쓴다');
+  console.log('힐러 2차 무기: ok', { '힐 Lv30': [crossAtk(30), crossAtk(30, { tool: 'crossStaff' })].map(healAmount) });
+}
