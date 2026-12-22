@@ -56,6 +56,7 @@ jobs:
                 END {for (k in first) if (first[k]) st++; else if (k in drop) { dr++; print "D", drop[k] } else hi++;
                   printf "S   %d명·날: 처음부터 가벼운 %d · 수업 중 내려감 %d · 끝까지 고화질 %d\n", m, st, dr, hi}' \
               | sort -k1,1 -k2,2n | awk '$1=="D" {v[++d]=$2; next} {sub(/^S /, ""); print} END {if (d) printf "  내려가기 바로 전 1분 FPS: 가운데 %d · 가장 낮은 %d · 가장 높은 %d\n", v[int((d+1)/2)], v[1], v[d]}'
+            echo "-- 선명하게 (해상도 1.25배): 켬 $(grep -c '\[선명\] .* · 켬$' <<<"$L")번 · 벅차서 되돌림 $(grep -c '\[선명\] .* · 되돌림$' <<<"$L")번"
             echo "-- 느린 단계 (친구 캐릭터 만들기에서 0.1초 넘은 단계: 기기 · 단계별 횟수·가장 긴 ms)"
             grep '\[느린 단계\]' <<<"$L" | sed -E 's/^\[느린 단계\] //; s/ ([0-9]+)ms$/\t\1/' | awk -F'\t' '{n[$1]++; if ($2+0 > m[$1]) m[$1]=$2+0} END {for (k in n) print "  " k ": " n[k] "번, 가장 긴 " m[k] "ms"}' | sort
             echo "-- 0.3초 넘게 멈춤: $(grep -c '\[멈춤\]' <<<"$L")번, 이름 지움 (최근 20줄)"

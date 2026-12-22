@@ -1856,6 +1856,8 @@ class VillageRoom extends Room {
       } else if (m.ev === 'lost') {
         console.log(`[그래픽 끊김] ${p.name} · 화면 연 지 ${n(m.open)}초 · ${m.field ? '들판' : '마을'} · ${m.hidden ? '탭 가려짐' : '탭 보이는 중'}`
           + ` · 그리기 ${n(m.calls)}번 텍스처 ${n(m.tex)} 도형 ${n(m.geo)}${m.low ? ' · 가벼운' : ''}`);
+      } else if (m.ev === 'sharp') { // 넉넉한 기기가 해상도를 1.25배로 올림 · 벅차서 되돌림 (client/src/sharp.js)
+        console.log(`[선명] ${p.name} · ${m.on ? '켬' : '되돌림'}`);
       } else if (m.ev === 'restored') {
         console.log(`[그래픽 되찾음] ${p.name} · ${(n(m.ms) / 1000).toFixed(1)}초 만에`);
       }

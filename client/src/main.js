@@ -111,6 +111,7 @@ import { createZaps } from './zap.js';
 import { createNets } from './net-throw.js';
 import { setupJoin } from './join.js';
 import { ICO, fillIcons } from './icons.js';
+import { SHARP, sharpener } from './sharp.js';
 import { createShield } from './shield.js'; // 보호막 (체력보다 먼저 깎임)
 import { startEmojiIcons } from './emoji-icons.js';
 import { itemSvg, toolSvg, armorSvg } from './item-icons.js';
@@ -8832,6 +8833,7 @@ let frameNo = 0;
 let slowFrames = 0;
 let slowTime = 0;
 let slowFor = 0;
+const sharpen = sharpener(); // 넉넉한 기기는 1.25배로 선명하게 (sharp.js)
 let fastFor = 0; // 넉넉히 빠른 0.5초 구간이 이어진 수 (낮춘 해상도를 되돌릴 때)
 let raised = false; // 해상도를 되돌린 적이 있나
 let raiseLock = false; // 되돌렸다가 다시 느려진 적이 있으면 이 탭에서는 더 올리지 않는다 (오르내리며 깜빡이지 않게)
@@ -9287,7 +9289,7 @@ function frame() {
   fpsFrames++;
   fpsTime += realDt;
   if (fpsTime >= 0.5) {
-    ui.fps.textContent = `${Math.round(fpsFrames / fpsTime)} FPS${AUTO_LOW ? ' · 가벼운' : ''}${qStep ? ` · 화질 -${qStep}` : ''}`;
+    ui.fps.textContent = `${Math.round(fpsFrames / fpsTime)} FPS${AUTO_LOW ? ' · 가벼운' : renderer.getPixelRatio() > 1 ? ' · 선명' : ''}${qStep ? ` · 화질 -${qStep}` : ''}`;
     // 자동 화질: 2초 넘게 27fps 에 못 미치면 한 단계씩 낮춘다. 고화질이면 먼저 가벼운 모드로 (풀·나무 수와 안티에일리어싱은
     // 처음 만들 때 정해져 화면을 새로 고쳐 바꾼다, 이 탭에 기억) → 다른 학생 외곽선 끄기 → 해상도 0.5배까지(20%씩)
     // 해상도는 화면 전체가 흐려져 가장 티가 나므로 맨 나중에 (외곽선은 그리기 횟수가, 해상도는 화면 칠하기가 벅찬 기기에 듣는다)
@@ -9297,7 +9299,13 @@ function frame() {
     slowFor = slowFrames > 5 && slowTime / slowFrames > 1 / 27 ? slowFor + 1 : 0;
     fastFor = slowFrames > 5 && slowTime / slowFrames < 1 / 50 ? fastFor + 1 : 0;
     const prTop = Math.min(devicePixelRatio, LOW ? 0.75 : 1);
+    const pr = renderer.getPixelRatio();
+    const sharp = !LOW && devicePixelRatio > 1 && pr >= 1 ? sharpen(slowFrames > 5 ? slowTime / slowFrames : NaN, pr > 1) : 0;
     slowFrames = slowTime = 0;
+    if (sharp) {
+      renderer.setPixelRatio(sharp > 0 ? Math.min(devicePixelRatio, SHARP) : 1);
+      room?.send('gpu', { ev: 'sharp', on: sharp > 0 ? 1 : 0 });
+    }
     // 가벼운 모드는 10초 넘게 느릴 때만: 2초로 하니 잘 돌던 태블릿(직전 1분 평균 53fps)도 잠깐 느린 탓에 내려가 수업 기기 88%가 가벼운 모드였다 (2026-12-21 기록)
     if (slowFor >= 20 && !LOW && params.get('q') !== 'high') { // ?q=high 는 새로 고쳐도 고화질이라 되풀이되므로 아래 단계로
       // 예전에는 새로 고쳐 바꿨다: 그때마다 마을을 다시 만드느라 3~4초 멈췄다 (2026-12-01 수업: 3시간에 27번)
