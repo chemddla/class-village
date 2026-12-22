@@ -36,6 +36,7 @@ import { setupRace } from './race.js';
 import { setupDuel } from './duel.js';
 import { setupBurger } from './burger.js';
 import { setupCafe } from './cafe.js';
+import { setupGacha } from './gacha.js';
 import { setupSnow, Snowman, Snowball } from './snow.js';
 import { setupDungeon } from './dungeon.js';
 import { inDungeon, dgMobOf, dgSlot, forestOpen, dgClearBit, DG_DIFFS, dgArrive, DUNGEONS } from '../shared/dungeon.js';
@@ -422,6 +423,7 @@ class VillageRoom extends Room {
     this.duel = setupDuel(this); // 놀이터 · 활쏘기 대결 (server/duel.js)
     this.burger = setupBurger(this); // 놀이터 · 햄버거 가게 (server/burger.js)
     this.cafe = setupCafe(this); // 카페 주문 · 다 먹기 · 책 읽기 (server/cafe.js)
+    this.gacha = setupGacha(this); // 가차샵 인형뽑기 (server/gacha.js)
     this.state.snowmen = new MapSchema();
     this.state.snowballs = new MapSchema();
     setupSnow(this); // 눈 오는 날 눈사람 만들기 (server/snow.js)
@@ -1485,6 +1487,17 @@ class VillageRoom extends Room {
         client.send('buildNo', '미술관을 처음으로 돌렸어요 (건물·그림 모두 없앰)');
         return;
       }
+      if (FREE_LOOK && t === '/gacha') { // 가차샵 시험: 가차샵이 없으면 Lv5 로 짓고 가차샵 문 앞으로 (인형이 다 나온다 · 뽑아 볼 돈도)
+        if (!this.village.built.gacha) { this.village.built.gacha = 1; delete this.village.work.gacha; this.broadcast('village', this.village); }
+        p.c = Math.max(p.c, 300);
+        const [fx, fz] = visitDoor('gacha', this.village);
+        this.stopFishing(client.sessionId);
+        p.x = toCm(fx);
+        p.z = toCm(fz);
+        this.last.set(client.sessionId, { x: fx, z: fz, t: Date.now() });
+        client.send('fix', [p.x, p.z]);
+        return;
+      }
       if (FREE_LOOK && t === '/cafe') { // 카페 시험: 카페가 없으면 Lv5 로 짓고 카페 테라스 앞으로 (메뉴가 다 열린다 · 사 먹어 볼 돈도)
         if (!this.village.built.cafe) { this.village.built.cafe = 1; delete this.village.work.cafe; this.broadcast('village', this.village); }
         p.c = Math.max(p.c, 300);
@@ -2408,6 +2421,7 @@ class VillageRoom extends Room {
     this.duel.gone(client.sessionId);
     this.burger.gone(client.sessionId);
     this.cafe.gone(client.sessionId);
+    this.gacha.gone(client.sessionId);
     this.freeMonsters?.(client.sessionId);
     this.state.players.delete(client.sessionId);
     this.cats.gone(client.sessionId);

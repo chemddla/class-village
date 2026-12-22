@@ -22,6 +22,7 @@ import { inForest } from './forest.js';
 import { inSwamp } from './swamp.js';
 import { inRaid } from './raid.js';
 import { lvGa, BAG_TIP, LACK } from './shop.js'; // shop.js 도 이 파일을 부르지만 둘 다 함수 안에서만 써서 괜찮다
+import { DOLLS, dollSell } from './gacha.js';
 
 export const COLS = 6;
 export const ROWS = 4;
@@ -98,6 +99,8 @@ export const FURNITURE = [
   { id: 'snowframe', icon: '🖼️', name: '눈사람 액자', lv: 1, size: [1, 1], wall: true, cost: {}, gift: true },
   { id: 'snowdoll', icon: '⛄', name: '눈사람 인형', lv: 1, size: [1, 1], cost: {}, gift: true },
   { id: 'snowglobe', icon: '🔮', name: '눈사람 스노볼', lv: 1, size: [1, 1], cost: {}, gift: true },
+  // 인형뽑기 인형 (shared/gacha.js DOLLS): 공방에서 만들지 않고 가차샵 인형뽑기에서 뽑는다 (gift) · sell: 상점에서 받는 돈 (희귀할수록)
+  ...DOLLS.map((d) => ({ id: d.id, icon: '🧸', name: d.name, lv: 1, size: [1, 1], cost: {}, gift: true, sell: dollSell(d.id) })),
   // 마당 꾸밈 (2026-12-19, yard): 집 안이 아니라 내 집 구역의 텐트 자리 밖 땅에 놓는다 (putYard, 칸 1m). flat: 밟고 지나간다
   { id: 'yfence', icon: '🚧', name: '울타리', lv: 1, size: [1, 1], cost: { tree: 2 }, yard: true },
   { id: 'ystep', icon: '🪨', name: '디딤돌', lv: 1, size: [1, 1], cost: { stone: 2 }, yard: true, flat: true },
@@ -288,6 +291,7 @@ export const roomFloor = (x, z) => roomFloorAt(roomAt(x, z), x, z);
 // 이 자리가 몇 번 집 안인지 (0 = 집 안이 아님 · SALON_LOT = 미용실 안 · CLOTHES_LOT = 옷가게 안 · SMITHY_LOT = 작업장 안 · HALL_LOT = 마을회관 안 · SHOP_LOT = 상점 안 · WORKSHOP_LOT = 가구 공방 안 · FLOWER_LOT = 꽃집 안 · MUSEUM_LOT = 박물관 안 · RANCH_LOT · ORCHARD_LOT = 사육장·과수원 관리소 안)
 export function roomAt(x, z) {
   if (!inRooms(x, z)) return 0;
+  if (Math.abs(x - GACHA_ROOM.x) < 4 && Math.abs(z - GACHA_ROOM.z) < 10) return GACHA_LOT; // 마을회관 방(x -18 까지)과 미용실(x -10 부터) 칸 사이 (둘보다 먼저)
   if (Math.abs(x - SALON_ROOM.x) < 10 && Math.abs(z - SALON_ROOM.z) < 10) return SALON_LOT;
   if (Math.abs(x - FLOWER_ROOM.x) < 4 && Math.abs(z - FLOWER_ROOM.z) < 10) return FLOWER_LOT; // 미용실(x 10 까지)과 옷가게(x 18 부터) 사이
   if (Math.abs(x - PHARM_ROOM.x) < 5 && Math.abs(z - PHARM_ROOM.z) < 10) return PHARM_LOT; // 옷가게(x 35 까지)와 작업장(x 55.5 부터) 사이 (둘보다 먼저: 칸 끝과 겹친다)
@@ -660,6 +664,31 @@ export function cafeBlocked(x, z, r = 0.3) {
   if (Math.abs(x - R.x) > R.w / 2 - r - 0.1 || Math.abs(z - R.z) > R.d / 2 - r - 0.1) return true;
   return CAFE_SOLIDS.some(([sx, sz, w, d]) => Math.abs(x - sx) < w / 2 + r && Math.abs(z - sz) < d / 2 + r);
 }
+// ── 가차샵 안 ── 마을회관 방(x -24.5 까지)과 미용실 방(x -3.5 부터) 사이 (가차샵이 Lv1 로 서면 동쪽 문으로 들어간다). 앞(문 쪽)이 +z
+// 뒤 벽 양쪽에 인형뽑기 기계 둘 (GACHA_MACHINES · 앞에서 X 로 한 판) · 가운데 경품 카운터 (인형 목록 · 건물 업그레이드)
+// 왼쪽 벽 캡슐 뽑기 기계 줄 · 오른쪽 벽 인형 진열장 (client/src/gacha-room.js)
+export const GACHA_LOT = 85;
+export const GACHA_ROOM = { x: -14, z: -310, w: 7, d: 6 };
+export const GACHA_COUNTER = { x: -14, z: -312.55, w: 1.6, d: 0.7 }; // 경품 카운터 (shared/world.js GACHA_BENCH · 앞 가장자리 z -312.2)
+export const GACHA_MACHINES = [{ x: -16.3, z: -312.4 }, { x: -11.7, z: -312.4 }]; // 인형뽑기 기계 가운데 (몸통 GACHA_MACHINE_W × D · 앞이 +z)
+export const GACHA_MACHINE_W = 1.3, GACHA_MACHINE_D = 1.1;
+export const GACHA_SOLIDS = [
+  [GACHA_COUNTER.x, -312.75, GACHA_COUNTER.w + 0.2, 1.1], // 카운터 + 뒤 벽까지
+  ...GACHA_MACHINES.map((m) => [m.x, m.z - 0.05, GACHA_MACHINE_W, GACHA_MACHINE_D + 0.1]),
+  [-17.15, -310.2, 0.5, 1.6], // 왼쪽 벽 캡슐 뽑기 기계 줄
+  [-10.85, -310.2, 0.5, 1.6], // 오른쪽 벽 인형 진열장
+];
+// 이 자리에서 X 로 할 수 있는 인형뽑기 기계 번호 (기계 앞 판에서 0.9m 안 · 기계 폭 안쪽) · 없으면 -1
+export function clawMachineNear(x, z, reach = 0.9) {
+  return GACHA_MACHINES.findIndex((m) => Math.abs(x - m.x) < GACHA_MACHINE_W / 2 + 0.1 && z > m.z && z - (m.z + GACHA_MACHINE_D / 2) < reach);
+}
+export const GACHA_IN = [GACHA_ROOM.x, GACHA_ROOM.z + GACHA_ROOM.d / 2 - 0.5];
+export const GACHA_OUT = doorOut('gacha');
+export function gachaBlocked(x, z, r = 0.3) {
+  const R = GACHA_ROOM;
+  if (Math.abs(x - R.x) > R.w / 2 - r - 0.1 || Math.abs(z - R.z) > R.d / 2 - r - 0.1) return true;
+  return GACHA_SOLIDS.some(([sx, sz, w, d]) => Math.abs(x - sx) < w / 2 + r && Math.abs(z - sz) < d / 2 + r);
+}
 // ── 미술관 안 ── 박물관 띠(z -172 ~ -189) 서쪽 끝, 과수원 관리소 바깥 (미술관이 Lv1 로 서면 서쪽 문으로 들어간다). 앞(문 쪽)이 +z
 // 흰 벽 + 나무 징두리 · 뒤 벽과 양옆 벽에 두 줄로 액자 42개 (학생마다 한 장, shared/gallery.js hangOrder 차례로) · 가운데 이젤 (그리기 · 사진 올리기)
 // 이젤 옆 물감 탁자 · 양옆 감상 의자 · 앞 구석 화분 (client/src/gallery-room.js)
@@ -713,6 +742,7 @@ export const VISITS = {
   pharmacy: { lot: PHARM_LOT, in: PHARM_IN, out: PHARM_OUT, blocked: pharmBlocked, name: '약국' },
   forge: { lot: FORGE_LOT, in: FORGE_IN, out: FORGE_OUT, blocked: forgeBlocked, name: '제련소' },
   gallery: { lot: GALLERY_LOT, in: GALLERY_IN, out: GALLERY_OUT, blocked: galleryBlocked, name: '미술관' },
+  gacha: { lot: GACHA_LOT, in: GACHA_IN, out: GACHA_OUT, blocked: gachaBlocked, name: '가차샵' },
   cafe: { lot: CAFE_LOT, in: CAFE_IN, out: CAFE_OUT, blocked: cafeBlocked, name: '카페', reach: 1.2 }, // 문 앞 테라스 의자에서 '앉기'가 먼저 나오게 문 앞 범위를 좁힌다
   ranch: { lot: RANCH_LOT, in: RANCH_IN, out: hutDoor(PLOTS.find((p) => p.id === 'ranch')), blocked: ranchBlocked, name: '사육장 관리소', reach: 1.6 },
   orchard: { lot: ORCHARD_LOT, in: ORCHARD_IN, out: hutDoor(PLOTS.find((p) => p.id === 'orchard')), blocked: orchardBlocked, name: '과수원 관리소', reach: 1.6 },

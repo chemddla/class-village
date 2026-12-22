@@ -186,6 +186,13 @@ export const BUILDINGS = {
     { look: '판자 카페 (큰 유리창)', steps: [{ plank: 40, foak: 20, acorn: 20 }, { plank: 50, stoneblock: 20, fir: 30, mush: 15 }, { plank: 60, stoneblock: 30, owl: 15, frogegg: 10 }, { plank: 70, stoneblock: 40, glowstone: 20, glow: 15 }, { plank: 90, stoneblock: 50, wolf: 20, goldacorn: 2 }],
       opens: ['숲 열매 차 (준비 중)', '도토리 케이크 (준비 중)', '2층 다락 자리 (준비 중)', '반딧불 테라스 (준비 중)', '황금 도토리 파이 (준비 중)'] },
   ] },
+  // 가차샵: 안의 인형뽑기 기계에서 한 판 10C 로 인형을 뽑는다 (shared/gacha.js · 레벨마다 기계에 드는 인형이 는다)
+  gacha: { name: '가차샵', ages: [
+    { look: '분홍·노랑 통나무 가차샵 (큰 진열 창 · 집게 간판)', steps: [{ pine: 30, graystone: 15, flower: 5 }, { peachwood: 40, birch: 20, flower: 15, fluff: 5 }, { oak: 40, pine: 30, redstone: 20, crayon: 10, fluff: 10 }, { birch: 40, maple: 20, shinystone: 5, crayon: 15, spring: 10 }, { wood: 100, hardwood: 20, shinystone: 10, spring: 15, fluff: 20 }],
+      opens: ['인형뽑기 기계: 토끼 · 병아리 · 개구리 · 판다 인형', '고양이 · 펭귄 인형', '아기 돼지 · 공룡 인형', '고래 인형', '유니콘 인형'] }, // 인형은 shared/gacha.js DOLLS
+    { look: '판자 가차샵 (네온 간판)', steps: [{ plank: 40, foak: 20, acorn: 20 }, { plank: 50, stoneblock: 20, fir: 30, mush: 15 }, { plank: 60, stoneblock: 30, owl: 15, frogegg: 10 }, { plank: 70, stoneblock: 40, glowstone: 20, glow: 15 }, { plank: 90, stoneblock: 50, wolf: 20, goldacorn: 2 }],
+      opens: ['숲 동물 인형 (준비 중)', '캡슐 뽑기 (준비 중)', '큰 인형 기계 (준비 중)', '빛나는 인형 (준비 중)', '황금 인형 (준비 중)'] },
+  ] },
   ranch: { name: '사육장', ages: [
     { look: '통나무 울타리 사육장', steps: [{ oak: 30, branch: 30 }, { oak: 40, pine: 40, graystone: 30, fluff: 15 }, { birch: 30, pine: 70, maple: 20, hardwood: 20, fruit: 20, crayon: 10 }, { oak: 60, peachwood: 60, redstone: 40, flower: 30, spring: 15, bug: 10 }, { wood: 120, hardwood: 30, oldwood: 4, fruit: 40, whisker: 15, fossil: 5, fish: 15 }],
       opens: null }, // 아래 RANCH 에서 채운다 (Lv1~5)
@@ -256,7 +263,7 @@ export const ranchDropOf = (k) => (k <= -2 ? -2 - k : -1);
 export const BUILD_REACH = 3.5; // 공사 표지판에서 이만큼(m) 안이어야 재료를 낼 수 있다
 // 새 마을: 아무것도 안 지음. open: 선생님이 연 공사 (학급 마을은 다리 둘부터, 체험 마을은 모두)
 // 늘 열려 있는 공사 (선생님이 닫을 수 없다): 마을회관 (이게 서야 다른 건물을 짓는다) · 상점 (사람 상인 없이 반이 지은 상점 계산대에서 사고판다) · 작업장 (지어야 도끼·곡괭이 말고 다른 것도 만든다)
-export const ALWAYS_OPEN = ['townhall', 'shop', 'smithy', 'salon', 'clothes', 'pharmacy', 'forge', 'gallery', 'cafe']; // 미용실·옷가게·약국·제련소·미술관·카페도 처음부터 지을 수 있다
+export const ALWAYS_OPEN = ['townhall', 'shop', 'smithy', 'salon', 'clothes', 'pharmacy', 'forge', 'gallery', 'cafe', 'gacha']; // 미용실·옷가게·약국·제련소·미술관·카페·가차샵도 처음부터 지을 수 있다
 export function newVillage(all = false) {
   return { built: {}, open: all ? Object.keys(BUILDINGS) : [...ALWAYS_OPEN, 'bridgeW', 'bridgeE'], work: {}, thanks: {}, ranch: [] };
 }
