@@ -61,7 +61,7 @@ function crystalPrism(r, len, x, y, z, a, tilt, [body, tip], seed) {
 
 // 석굴 빛: 수정이 둘레를 비추는 것을 꼭짓점 빛깔에 한 번 구워 넣는다 (빛을 실제로 켜면 그릴 때마다 무겁다)
 // 굴 전체는 dark 배로 어둡게, 수정 빛(lights: {x, y, z, r, i, c: Color}) 안쪽은 그 빛깔로 밝게 물든다
-function bakeCaveLight(geos, lights, dark) {
+function* bakeCaveLight(geos, lights, dark) {
   const sphere = new THREE.Sphere();
   for (const g of geos) {
     g.computeBoundingSphere();
@@ -80,6 +80,7 @@ function bakeCaveLight(geos, lights, dark) {
       col.setXYZ(i, col.getX(i) * (dark + r * 1.3) + r * 0.05, col.getY(i) * (dark + gg * 1.3) + gg * 0.05, col.getZ(i) * (dark + b * 1.3) + b * 0.05);
     }
     col.needsUpdate = true;
+    yield;
   }
 }
 // 수정 빛무리: 가운데가 밝고 가장자리로 사라지는 둥근 그림 (더해 그린다)
@@ -102,6 +103,7 @@ function halo(x, y, z, size, color) {
   sp.scale.setScalar(size);
   return sp;
 }
+const GLOW_MAT = basic(0xffffff, { vertexColors: true }); // 스스로 빛나는 수정
 const CRYSTAL_LIGHT = [new THREE.Color(0x5fd6e8), new THREE.Color(0xa58af0)];
 
 function coverParts({ kind, w, d, h, x: lx = 0 }, x, z, seed, cave = false) { // cave: 석굴 맵 (바위 빛깔을 굴 벽과 맞춘다)
@@ -465,7 +467,10 @@ export function coverRay(a, b) {
 
 // 대결장 6곳을 한 덩어리로: 풀밭 바닥 (깨끗한 한 빛깔. 얼룩·풀포기·꽃 점은 지저분해 보여 뺐다) · 팀 쪽 끝 색 풀밭 · 둘레 나무 울타리 · 엄폐물
 // 대결장 그림: 밑 풀밭 한 장 + 대결장마다 한 덩어리 (slots[k]). 내가 있는 대결장만 그리려고 나눈다 (넷을 합치면 늘 넷 다 그렸다)
-function buildArenas() {
+// 대결장 하나를 한 번에 만들면 태블릿이 0.5초 멈췄다 (2026-12-22 테스트 서버 기록): 조각을 만들며 자주 yield 하고, ensure 가 장면마다 BUILD_MS 만큼만 이어 만든다
+const BUILD_MS = 8;
+const CHUNK = 700; // 한 메시로 합치는 조각 수 (합치기·외곽선은 중간에 쉴 수 없어 나눈다)
+export function buildArenas() {
   const { hx, hz, z } = ARENA;
   const merged = (parts) => addOutline(new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), vertexColorToon), 0.02);
   // 대결장들 밑 넓은 풀밭: 없으면 울타리 너머가 하늘이라 바닥이 뚫린 것처럼 보였다 (양쪽 대결장 세 곳씩 한 장)
@@ -475,16 +480,27 @@ function buildArenas() {
   const ground = new THREE.Mesh(mergeGeometries([-1, 1].map((sx) => box(300, 0.1, gz1 - gz0, sx * 190, -0.08, (gz0 + gz1) / 2, 0x8cc46c).toNonIndexed())), vertexColorToon);
   const slots = DUEL_SLOT_X.map(() => new THREE.Group()); // 대결장마다 고른 맵 그림 하나 (ensure 가 채운다)
   const built = new Map(); // `${k}:${맵}` → 그림 (맵을 다시 고르면 그대로 쓴다)
-  // 대결장 k 를 지금 맵(SLOT_MAP)으로: 처음이면 그린다 (내가 들어간 대결장만 불린다)
-  function ensure(k) {
+  // 대결장 k 를 지금 맵(SLOT_MAP)으로: 처음이면 ms 만큼씩 이어 만든다 (내가 들어간 대결장만 불린다). 다 만들었으면 true
+  function ensure(k, ms = BUILD_MS) {
     const key = `${k}:${SLOT_MAP[k]}`;
-    if (slots[k].userData.key === key) return;
-    if (!built.has(key)) built.set(key, (SLOT_MAP[k] === 'cave' ? buildCave : buildField)(DUEL_SLOT_X[k], k));
-    slots[k].clear();
-    slots[k].add(built.get(key));
-    slots[k].userData.key = key;
+    if (!built.has(key)) {
+      const g = new THREE.Group();
+      built.set(key, { g, job: (SLOT_MAP[k] === 'cave' ? buildCave : buildField)(g, DUEL_SLOT_X[k], k) });
+    }
+    const b = built.get(key);
+    if (slots[k].userData.key !== key) {
+      slots[k].clear();
+      slots[k].add(b.g);
+      slots[k].userData.key = key;
+    }
+    for (const until = performance.now() + ms; b.job && performance.now() < until;) if (b.job.next().done) b.job = null;
+    return !b.job;
   }
-  function buildField(cx, k) {
+  // 조각들을 CHUNK 개씩 합쳐 g 에 붙인다
+  function* addMerged(g, parts) {
+    for (let i = 0; i < parts.length; i += CHUNK) { g.add(merged(parts.slice(i, i + CHUNK))); yield; }
+  }
+  function* buildField(slot, cx, k) {
     const parts = [];
     // 바닥 윗면은 0 (발바닥 높이): 2~3cm 위에 깔면 모두 발이 바닥에 묻혀 보였다
     parts.push(box(hx * 2 + 1.2, 0.6, hz * 2 + 1.2, cx, -0.32, z, 0x8a6a48)); // 흙 가장자리
@@ -501,7 +517,7 @@ function buildArenas() {
         parts.push(paint(new THREE.ConeGeometry(0.115, 0.12, 4).rotateY(Math.PI / 4).translate(alongX ? x0 + t : x0, 1.06, alongX ? z0 : z0 + t), 0x8a5f3b)); // 뾰족한 기둥 머리
       }
     };
-    for (const s of [-1, 1]) { fence(cx, z + s * (hz + 0.35), hx * 2 + 0.7, true); fence(cx + s * (hx + 0.35), z, hz * 2 + 0.7, false); }
+    for (const s of [-1, 1]) { fence(cx, z + s * (hz + 0.35), hx * 2 + 0.7, true); yield; fence(cx + s * (hx + 0.35), z, hz * 2 + 0.7, false); yield; }
     // 울타리 밖: 나무 몇 그루 (들어갈 수는 없고 보기만)
     for (let i = 0; i < 40; i++) {
       const s = k * 500 + i;
@@ -511,15 +527,15 @@ function buildArenas() {
       const tx = side < 2 ? cx + along * (hx + 8) : cx + (side === 2 ? -1 : 1) * (hx + out);
       const tz = side < 2 ? z + (side ? 1 : -1) * (hz + out) : z + along * (hz + 8);
       parts.push(...coverParts({ kind: 'tree', w: 0.7 + rnd(s + 2) * 0.3 }, tx, tz, s));
+      yield;
     }
-    COVERS.forEach((c, i) => parts.push(...coverParts(c, cx + c.x, z + c.z, k * 31 + i)));
-    const slot = new THREE.Group();
-    slot.add(merged(parts), buildGrass(cx, k, COVERS));
-    return slot;
+    for (const [i, c] of COVERS.entries()) { parts.push(...coverParts(c, cx + c.x, z + c.z, k * 31 + i)); yield; }
+    yield* addMerged(slot, parts);
+    slot.add(buildGrass(cx, k, COVERS));
   }
   // 석굴 (ㄱ자, shared/duel.js CAVE): 돌바닥 · 굴 벽 (울퉁불퉁한 큰 바위를 줄지어) · 벽 밖 바위 덩어리 (위에서 봐도 풀밭이 안 보이게) · 벽 발치 수정 · 엄폐물
   // shortcut: 천장은 없다 (3인칭 카메라가 굴 위로 올라가면 천장에 가린다). 더 굴처럼 하려면 1인칭일 때만 천장을 그린다
-  function buildCave(cx, k) {
+  function* buildCave(group, cx, k) {
     const { half: H, inner: I, wall: WH } = CAVE;
     const parts = [];
     const lights = []; // 수정 빛 (bakeCaveLight · 빛무리)
@@ -540,6 +556,7 @@ function buildArenas() {
         const g = stoneGeometry(1, s, 0.5).scale(r, 0.07, r * (0.85 + rnd(s + 3) * 0.3)).rotateY(rnd(s + 4) * 3).translate(cx + mx, -0.03, z + mz);
         parts.push(shadeFacets(paint(g, team ?? SLAB[Math.floor(rnd(s + 5) * SLAB.length)]), s));
       }
+      yield;
     }
     // 굴 벽: 선분마다 크고 작은 바위를 세 층으로 엇갈려 쌓는다 (아래는 크고 어둡게, 위로 갈수록 작고 밝게). 굴 안으로는 0.3m 남짓만 내민다 (화살이 그 선에서 막힌다: shared/duel.js shotPad)
     // 꼭대기는 뾰족한 바위를 군데군데 세워 들쭉날쭉하게. 평평한 뒷벽(아래 rockTop)은 바위 층 뒤로 물려 굴 안에서는 보이지 않는다
@@ -551,12 +568,12 @@ function buildArenas() {
     const segs = [[-H, H, H, H], [H, H, H, -H], [H, -H, I, -H], [I, -H, I, I], [I, I, -H, I], [-H, I, -H, H]]; // [x0, z0, x1, z1] 굴을 시계 방향으로 한 바퀴
     const rockAt = (sd, r, sx, sy, sz, x, y, zz, c) => parts.push(shadeFacets(paint(stoneGeometry(1, sd, 0.2).scale(r * sx, r * sy, r * sz)
       .rotateY(rnd(sd + 7) * 6.28).rotateZ((rnd(sd + 8) - 0.5) * 0.35).translate(x, y, zz), c), sd));
-    segs.forEach(([x0, z0, x1, z1], si) => {
+    for (const [si, [x0, z0, x1, z1]] of segs.entries()) {
       const len = Math.hypot(x1 - x0, z1 - z0);
       const ux = (x1 - x0) / len, uz = (z1 - z0) / len;
       const ox = -uz, oz = ux; // 굴 밖 쪽 (시계 방향으로 돌면 왼쪽)
       const at = (t, out) => [cx + x0 + ux * t + ox * out, z + z0 + uz * t + oz * out];
-      LAYERS.forEach((L, li) => {
+      for (const [li, L] of LAYERS.entries()) {
         const n = Math.ceil(len / L.step);
         for (let i = 0; i <= n; i++) {
           const sd = 8000 + k * 3000 + si * 400 + li * 120 + i;
@@ -564,8 +581,9 @@ function buildArenas() {
           const t = ((i + (li % 2) * 0.5 + (rnd(sd + 1) - 0.5) * 0.4) / n) * len;
           const [x, zz] = at(t, r * L.off);
           rockAt(sd, r, 1.1 + rnd(sd + 2) * 0.3, L.sy * (0.8 + rnd(sd + 3) * 0.35), 0.95, x, L.y + (rnd(sd + 4) - 0.5) * 0.6, zz, L.c[i % 3]);
+          yield;
         }
-      });
+      }
       for (let t = 1 + rnd(si) * 3; t < len; t += 3 + rnd(si * 7 + t) * 4) { // 꼭대기 뾰족 바위
         const sd = 9900 + k * 3000 + si * 97 + Math.round(t * 10);
         const r = 1.1 + rnd(sd) * 0.5;
@@ -579,18 +597,20 @@ function buildArenas() {
         parts.push(...coverParts({ kind: 'crystal', w: 1.2, d: 1.2, h: 1 }, qx, qz, sd));
         lights.push({ x: qx, y: 0.7, z: qz, r: 7.5, i: 0.75, c: CRYSTAL_LIGHT[sd % 2], halo: 2.2 });
       }
-    });
+      yield;
+    }
     // 벽 밖 바위 덩어리: 바위 층 뒤 3.5m 부터 천장까지 (안쪽 바위 · 네모 둘레). 위에서 봐도 밖 풀밭이 보이지 않게
     const B0 = 3.5;
     const rockTop = (w, d, x, zz) => parts.push(box(w, CAVE.ceil + 0.2, d, cx + x, (CAVE.ceil + 0.2) / 2, z + zz, 0x4f4941)); // 천장까지 (벽 꼭대기와 천장 사이 틈으로 밖이 보이지 않게)
     rockTop(H + I - B0, H + I - B0, (-H + I - B0) / 2, (-H + I - B0) / 2);
     rockTop(H * 2 + 30, 20, 0, H + B0 + 10); rockTop(H * 2 + 30, 20, 0, -H - B0 - 10); rockTop(12, H * 2, H + B0 + 6, 0); rockTop(12, H * 2, -H - B0 - 6, 0);
-    mapCovers('cave').forEach((c, i) => {
+    for (const [i, c] of mapCovers('cave').entries()) {
       parts.push(...coverParts(c, cx + c.x, z + c.z, k * 31 + i, true));
       if (c.kind === 'crystal') lights.push({ x: cx + c.x, y: 0.9, z: z + c.z, r: 12, i: 1.1, c: CRYSTAL_LIGHT[i % 2], halo: 3.6 });
-    });
+      yield;
+    }
     // 땅굴 지붕 (CAVE_ROOFS): 두꺼운 바위판 + 밑에 매달린 바위 덩이 · 짧은 종유석 + 윗면에 얹힌 돌 + 12m 마다 빛나는 수정 (통로 안을 밝힌다)
-    CAVE_ROOFS.forEach((r, ri) => {
+    for (const [ri, r] of CAVE_ROOFS.entries()) {
       const w = r.x1 - r.x0, d = r.z1 - r.z0, mx = (r.x0 + r.x1) / 2, mz = (r.z0 + r.z1) / 2;
       parts.push(box(w, 0.8, d, cx + mx, r.y + 0.4, z + mz, 0x4f4941));
       for (let a = 1.5; a < w; a += 3) for (let b = 1.5; b < d; b += 3) {
@@ -600,6 +620,7 @@ function buildArenas() {
         parts.push(shadeFacets(paint(stoneGeometry(1, sd, 0.3).scale(rr, 0.3 + rnd(sd + 3) * 0.25, rr).rotateY(rnd(sd + 4) * 6.28).translate(x, r.y + 0.05, zz), [0x5c544b, 0x655d53, 0x585148][(a + b) % 3 | 0]), sd)); // 밑
         parts.push(shadeFacets(paint(stoneGeometry(1, sd + 9, 0.5).scale(rr, 0.35 + rnd(sd + 5) * 0.35, rr).rotateY(rnd(sd + 6) * 6.28).translate(x, r.y + 0.8, zz), [0x6b6359, 0x635b51][(a + b) % 2 | 0]), sd + 9)); // 윗면
         if (rnd(sd + 7) < 0.18) parts.push(...hangAt(spire(x, zz, 0.2 + rnd(sd + 8) * 0.15, 0.6 + rnd(sd + 10) * 0.6, sd), x, zz, r.y + 0.05));
+        yield;
       }
       const long = w >= d;
       for (let t = 6; t < (long ? w : d) - 2; t += 12) { // 지붕 수정 (빛)
@@ -607,7 +628,8 @@ function buildArenas() {
         parts.push(...hangAt(coverParts({ kind: 'crystal', w: 1.1, d: 1.1, h: 0.9 }, x, zz, 52000 + k * 100 + ri * 10 + t), x, zz, r.y + 0.05));
         lights.push({ x, y: r.y - 0.7, z: zz, r: 8.5, i: 0.9, c: CRYSTAL_LIGHT[(ri + Math.round(t)) % 2], halo: 2.4 });
       }
-    });
+      yield;
+    }
     // 천장 (CAVE.ceil): 두꺼운 바위판 + 매달린 울퉁불퉁한 바위 덩이 + 종유석 + 군데군데 빛나는 수정. 3인칭 카메라가 천장 위로 올라가면 숨긴다 (createDuel step)
     const C = CAVE.ceil;
     const ceil = [box(H * 2 + 40, 1.2, H * 2 + 40, cx, C + 0.6, z, 0x4f4941)];
@@ -618,6 +640,7 @@ function buildArenas() {
       if (!inCave(x, zz)) continue;
       const r = 2 + rnd(sd + 2) * 1.2;
       ceil.push(shadeFacets(paint(stoneGeometry(1, sd, 0.3).scale(r, 0.5 + rnd(sd + 3) * 0.6, r * (0.8 + rnd(sd + 4) * 0.4)).rotateY(rnd(sd + 5) * 6.28).translate(cx + x, C + 0.1, z + zz), [0x5c544b, 0x655d53, 0x585148][(i + j) % 3]), sd));
+      yield;
     }
     const hang = (geos, x, zz) => hangAt(geos, x, zz, C + 0.2);
     for (let i = 0; i < 70; i++) { // 종유석
@@ -625,6 +648,7 @@ function buildArenas() {
       const along = -H + 2 + rnd(sd) * (H * 2 - 4), across = I + 2 + rnd(sd + 1) * (LW - 4);
       const [x, zz] = i % 2 ? [along, across] : [across, along];
       ceil.push(...hang(spire(cx + x, z + zz, 0.35 + rnd(sd + 2) * 0.35, 1.2 + rnd(sd + 3) * 2, sd), cx + x, z + zz));
+      yield;
     }
     for (let i = 0; i < 10; i++) { // 천장 수정 (빛)
       const sd = 45000 + k * 100 + i;
@@ -634,21 +658,17 @@ function buildArenas() {
       lights.push({ x: cx + x, y: C - 1, z: z + zz, r: 13, i: 0.95, c: CRYSTAL_LIGHT[i % 2], halo: 3.2, ceil: true });
     }
     // 굴 전체를 어둡게 하고 수정 둘레만 밝게 (빛 받는 것만. 수정은 스스로 빛난다)
-    bakeCaveLight([...parts, ...ceil].filter((g) => !g.userData.glow), lights, 0.62);
-    const glowMat = basic(0xffffff, { vertexColors: true });
-    const split = (geos) => {
-      const g = new THREE.Group();
-      const lit = geos.filter((x) => !x.userData.glow), glow = geos.filter((x) => x.userData.glow);
-      g.add(merged(lit));
-      if (glow.length) g.add(addOutline(new THREE.Mesh(mergeGeometries(glow), glowMat), 0.02));
-      return g;
-    };
-    const group = split(parts);
-    const roof = split(ceil);
-    for (const L of lights) (L.ceil ? roof : group).add(halo(L.x, L.y + (L.ceil ? -0.2 : 0.1), L.z, L.halo, L.c));
+    yield* bakeCaveLight([...parts, ...ceil].filter((g) => !g.userData.glow), lights, 0.62);
+    const roof = new THREE.Group();
     group.add(roof);
     group.userData.ceiling = roof;
-    return group;
+    for (const [g, geos] of [[group, parts], [roof, ceil]]) {
+      yield* addMerged(g, geos.filter((x) => !x.userData.glow));
+      const glow = geos.filter((x) => x.userData.glow);
+      if (glow.length) g.add(addOutline(new THREE.Mesh(mergeGeometries(glow), GLOW_MAT), 0.02));
+      yield;
+    }
+    for (const L of lights) (L.ceil ? roof : group).add(halo(L.x, L.y + (L.ceil ? -0.2 : 0.1), L.z, L.halo, L.c));
   }
   return { ground, slots, ensure };
 }
@@ -702,6 +722,11 @@ export function createDuel({ scene, camera, toast, getRoom, setYaw, onHurt, ammo
   group.visible = false;
   const arenas = buildArenas();
   group.add(arenas.ground, ...arenas.slots);
+  // 숨긴 견본: 석굴은 들어가야 만들어지므로, 없으면 로딩 화면의 셰이더 미리 준비(main.js warmStep)가 수정·빛무리 재질을 못 본다
+  const sample = new THREE.Group();
+  sample.visible = false;
+  sample.add(new THREE.Mesh(box(0.01, 0.01, 0.01, 0, 0, 0, 0xffffff), GLOW_MAT), halo(0, 0, 0, 0.01, 0xffffff));
+  group.add(sample);
   const labels = [];
   scene.add(group);
 
@@ -884,14 +909,14 @@ export function createDuel({ scene, camera, toast, getRoom, setYaw, onHurt, ammo
     step(me) {
       const k = duelSlot(me.x, me.z);
       const here = k >= 0;
-      if (here) arenas.ensure(k);
+      const ready = !here || arenas.ensure(k);
       const roof = here && arenas.slots[k].children[0]?.userData.ceiling;
       if (roof) roof.visible = camera.position.y < CAVE.ceil - 0.3; // 3인칭 카메라가 천장 위로 올라가면 천장을 숨긴다 (굴 안이 보이게)
       arenas.slots.forEach((g, i) => { g.visible = i === k; }); // 내가 있는 대결장만 그린다 (다른 대결장은 100m 넘게 떨어져 안 보인다)
       if (here && !sent.here) send('duelHi');
       sent.here = here;
       renderRoom(here);
-      const text = here ? hudText() : '';
+      const text = here ? [hudText(), ready ? '' : '<small>대결장을 준비하는 중…</small>'].filter(Boolean).join('<br>') : '';
       hud.classList.toggle('hidden', !text);
       if (text !== shown) { hud.innerHTML = text; shown = text; }
       if (here && st?.ph === 'ready') { hold ??= { x: me.x, z: me.z }; me.setPose(hold.x, hold.z, me.targetRot); }
