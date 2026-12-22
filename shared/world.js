@@ -783,8 +783,7 @@ export const JOB2 = {
     ] },
   // 대검사: tool 손에 드는 2차 무기 · mult 한 대 배수 · atk 더해 주는 공격력 · dura 내구도 (TOOL_DURABILITY 아래에서 WEAPON_MULT·TOOL_DURABILITY 에 넣는다)
   //   특성 묵직한 날: pierce 몬스터 방어력을 무시하는 몫 · flinch 맞은 몬스터가 움찔해 공격이 늦어지는 시간(초) · move 걷는 빠르기 배수 (2차 무기를 들고 있을 때)
-  //   JOB2_SKILLS.great 대검을 들고 쓰는 스킬 모습 (skillOf): 강베기는 머리 위로 들었다 땅을 내리찍기(앞쪽 둥근 자리 모두, 같은 2.2배)
-  //     회전베기는 없음: 한손검(목검)을 들었을 때만 쓴다 (2026-12-10)
+  //   강베기·회전베기는 대검으로 못 쓴다: 한손검(목검)을 들었을 때만 (JOB2_SKILLS.great 비어 있음)
   //   스킬 세기는 목검과 같은 기준이다: 대검 한 대 배수(mult 2.1)는 기본 공격에만 붙는다 (client/src/great.js)
   //   ready: 특성이 실제로 돌아간다 (내 정보 창에 '아직 준비 중' 을 떼는 표시)
   great: { base: 'warrior', name: '대검사', icon: '🗡️', weapon: '나무 대검', kind: '대검', hold: '두손 대검', look: '한 방이 묵직한 사람. 느리지만 넓고 세게',
@@ -987,13 +986,9 @@ export const farMult = (tool, d) => {
 // 기사는 없음: 강베기·회전베기는 한손검(목검)을 들었을 때만 쓰고, 검방패를 들면 못 쓴다 (2026-12-09)
 // 회전베기는 대검·쌍검에도 없다: 한손검(목검)을 들었을 때만 (2026-12-10)
 export const JOB2_SKILLS = {
-  great: {
-    slash: { anim: ANIM.GREAT_STRIKE, desc: '대검으로 땅을 쾅 내리찍어 앞쪽을 넓게 베어요' },
-  },
-  // 쌍검사: 강베기는 X 자로 두 번(hits·power: 1.1 씩, 합 2.2) · 회전베기는 없음 (한손검일 때만, 2026-12-10)
-  dual: {
-    slash: { anim: ANIM.TWIN_STRIKE, hits: 2, power: 1.1, desc: '두 칼로 X 자를 그리며 두 번 내리베어요' },
-  },
+  // 대검사·쌍검사도 없음: 강베기도 한손검(목검)을 들었을 때만 쓰고, 대검·쌍검을 들면 못 쓴다 (2026-12-22)
+  great: {},
+  dual: {},
   // 화염술사: 나무 스태프로도 명상 (파이어볼은 지팡이로만, 2026-12-11)
   flame: {
     meditate: { anim: ANIM.STRIKE_STAFF, desc: '스태프로도 명상할 수 있어요' },

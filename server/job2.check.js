@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { job2Pick, job2Quit, job2Add, job2Reset, job2Finish, job2Next, job2Complete, job2Clear, job2Step, giveJob2Tool } from './job2.js';
 import { questClearAll } from './shop.js';
-import { levelOf, xpAt, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, TUT_STEPS, TOOLS, WEAPONS, canWield, weaponAtk, WEAPON_MULT, WEAPON_STAT, TOOL_DURABILITY, skillOf, swingAs, ANIM, SKILLS, JOB2_TOOL, JOB2_SKILLS, bowSpec, farMult, ARROW, BOLTS, AMMO_OLD } from '../shared/world.js';
+import { levelOf, xpAt, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, TUT_STEPS, TOOLS, WEAPONS, canWield, weaponAtk, WEAPON_MULT, WEAPON_STAT, TOOL_DURABILITY, skillOf, swingAs, ANIM, SKILLS, JOB2_TOOL, bowSpec, farMult, ARROW, BOLTS, AMMO_OLD } from '../shared/world.js';
 import { rushMult, rushNext, rushKeep } from '../client/src/dual.js';
 import { TELEPORT, canTeleport, RUN_SPEED, STATUS, freezeRoll, iceRes, burnRoll } from '../shared/world.js';
 
@@ -159,16 +159,16 @@ assert.ok(canWield('twinSword', 'warrior', 'dual'), '쌍검사는 나무 쌍검�
 assert.ok(canWield('woodSword', 'warrior', 'dual'), '1차 무기도 그대로 든다');
 assert.ok(!canWield('twinSword', 'warrior', 'knight'), '기사는 못 든다');
 assert.ok(!canWield('twinSword', 'warrior'), '2차 전직 전에는 못 든다');
-assert.equal(skillOf('slash', 'warrior', 'dual').weapons.twinSword, ANIM.TWIN_STRIKE);
+assert.equal(skillOf('slash', 'warrior', 'dual').weapons.twinSword, undefined, '강베기는 쌍검으로 못 쓴다');
+assert.equal(skillOf('slash', 'warrior', 'great').weapons.greatSword, undefined, '강베기는 대검으로 못 쓴다');
+for (const j of ['dual', 'great']) assert.equal(skillOf('slash', 'warrior', j).weapons.woodSword, ANIM.STRIKE_SWORD, '한손검 강베기는 남음');
 assert.equal(skillOf('whirl', 'warrior', 'dual').weapons.twinSword, undefined, '회전베기는 한손검일 때만');
 assert.equal(skillOf('whirl', 'warrior', 'great').weapons.greatSword, undefined, '회전베기는 한손검일 때만');
 assert.ok(skillOf('whirl', 'warrior', 'dual').weapons.woodSword, '목검 회전베기도 남음');
 assert.equal(skillOf('whirl', 'warrior', 'knight').weapons.twinSword, undefined);
-// 강베기 1.1 두 번 = 2.2
 assert.deepEqual(SKILLS.twinFlurry.weapons, { twinSword: ANIM.TWIN_FLURRY });
 const W0 = await import('../shared/world.js');
 assert.ok(W0.knowsSkill('twinFlurry', [], 'warrior', 35, 'dual') && !W0.knowsSkill('twinFlurry', [], 'warrior', 34, 'dual') && !W0.knowsSkill('twinFlurry', [], 'warrior', 40, 'great'));
-assert.equal(JOB2_SKILLS.dual.slash.power * JOB2_SKILLS.dual.slash.hits, 2.2);
 // 2차 전직을 끝내면 무기를 받는다 (두 번 받지 않음)
 const w = { ...fresh(30), j2: 'dual' };
 assert.equal(giveJob2Tool(w), 'twinSword');
