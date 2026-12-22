@@ -1069,7 +1069,7 @@ EQUIPMENT.woodHarp = {
   EQUIPMENT.woodMace = { label: '나무 메이스', right: flangeMace, left: maceShield, carry: [-0.9, 0], carryL, guardL, guardAtk, as: 'woodCross' };
 }
 // 방패 팔을 옆으로 치우는(guardAtk) 목검 공격: 기본 공격 1~3타 · 점프 공격 · 더블 점프 공격 · 대시 공격
-const GUARD_ATK = new Set(['swordSlash1', 'swordSlash2', 'swordSlash3', 'swordSlash4', 'swordAir', 'swordSlam', 'swordDash', 'healPound1', 'healPound2', 'healPound3']); // healPound: 퇴마사 메이스
+const GUARD_ATK = new Set(['swordSlash1', 'swordSlash2', 'swordSlash3', 'swordSlash4', 'swordAir', 'swordSlam', 'swordDash', 'healPound1', 'healPound2', 'healPound3', 'healAir', 'healSlam', 'healDash']); // healPound: 퇴마사 메이스
 const CARRY_ACTIONS = new Set(['idle', 'walk', 'run', 'jump', 'flip', 'roll', 'wave', 'cheer']);
 const ARM_FREE = new Set(['roll', 'faint', 'hurt', 'hit', 'cuffed', 'flip']);
 

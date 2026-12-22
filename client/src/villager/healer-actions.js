@@ -4,7 +4,7 @@
 // 방향은 몸 기준: x+ 왼쪽 · y+ 위 · z+ 앞 (assassin-actions.js 와 같은 한 손 쥐기 키)
 import { ACTIONS, ARM_REST, POSE } from './actions.js';
 
-const { kf, crouch, wideStance, sm, key, swordPath, swordLeftArm, SHOULDER_R } = POSE;
+const { kf, crouch, wideStance, legs, sm, key, swordPath, swordLeftArm, SHOULDER_R } = POSE;
 
 const READY = key(0, [-0.15, -0.9, 0.35], 0.18, [0.02, 0.75, 0.65], [-0.3, -0.4, -1]);
 // 초: 다 치켜든 때 · 찍는 때 · 튕긴 때 · 다음 타로 넘어가는 때 · 끝 (첫 타는 드는 데 조금 더 걸린다)
@@ -58,6 +58,110 @@ function pound(x, from = null) {
 ACTIONS.healPound1 = pound(0.05);
 ACTIONS.healPound2 = pound(0.2, 0.05);
 ACTIONS.healPound3 = pound(0.05, 0.2);
+
+// ── 점프 · 더블 점프 · 대시 공격 ── 길이와 맞는 때는 목검·몽둥이와 같다 (main.js HIT_DELAY)
+// 셋 다 십자가를 망치처럼 돌려 쥐어 가로대 끝이 먼저 나간다. t: 키 시각, w: 쥔 정도, spin: 돌려 쥔 각도 (휘두르는 면이 달라 동작마다 다르다: 납작한 면으로 치지 않게)
+function swingCross(P, fx, keys, t, w, spin) {
+  P['shoulderR.rz'] = -ARM_REST; P['shoulderR.rx'] = -0.1; P['elbowR.rx'] = -0.08; // 손을 놓으면 돌아갈 평소 자세
+  const g = swordPath(Math.min(t, keys.at(-1).u), keys);
+  fx.oneHand = { arm: g.pos.map((v, n) => v - SHOULDER_R[n]), dir: g.dir, pole: g.pole, body: true, w, spin };
+}
+const AIR_SPIN = SPIN + 0.58, SLAM_SPIN = SPIN - 1.02, DASH_SPIN = 0;
+const CARRY = [[-0.15, -0.9, 0.35], 0.19, [0.02, 0.75, 0.65], [-0.3, -0.5, -1]]; // 평소 들고 다니는 자세 가까이 (여기서 손을 놓는다)
+
+// 점프 공격: 뛰어오른 높이를 이어받아, 공중에서 가슴을 펴며 십자가를 오른 어깨 뒤로 젖혔다가 몸을 접으며 왼쪽 앞 아래로 내려친다
+const AIR_KEYS = [READY, key(0.17, [-0.95, -0.05, 0.55], 0.2, [-0.6, 0.75, 0.25], [-0.9, -0.5, -0.3]),
+  key(0.32, [-0.8, 0.75, -0.05], 0.205, [-0.45, 0.6, -0.75], [-1, -0.25, 0.1], 'out'), key(0.36, [-0.8, 0.75, -0.05], 0.205, [-0.45, 0.6, -0.75], [-1, -0.25, 0.1]),
+  key(0.5, [-0.05, -0.2, 1], 0.212, [0.1, 0.1, 1], [-0.9, -0.5, -0.1], 'in'), key(0.8, [0.3, -0.75, 0.75], 0.21, [0.35, -0.7, 0.6], [-0.8, -0.6, -0.2], 'out'),
+  key(0.95, [0.3, -0.75, 0.75], 0.21, [0.35, -0.7, 0.6], [-0.8, -0.6, -0.2]), key(1.45, ...CARRY)];
+ACTIONS.healAir = {
+  duration: 0.95, equip: 'woodCross', rate: 40, rootRate: 120, hitAfter: 0.19, offset: 0.15,
+  fn(u, P, fx, sec, sec0) {
+    ACTIONS.jump.fn(u, P);
+    const v = (sec - (sec0 || 0.15)) / 0.38; // 휘두르기 시작부터 (0.5 = 타격)
+    if (v < 0) return;
+    const back = kf(v, [0.95, 0], [1.5, 1]), fold = 1 - sm(u, 0.62, 0.76); // 착지가 가까워지면 점프 착지 자세로
+    swingCross(P, fx, AIR_KEYS, v, sm(v, 0, 0.2) * (1 - sm(v, 1.35, 1.6)), AIR_SPIN * sm(v, 0, 0.3) * (1 - back));
+    fx.trail = v > 0.36 && v < 0.75;
+    const tw = kf(v, [0, 0], [0.3, -1.0], [0.36, -1.0], [0.5, 0.15, 'in'], [0.8, 0.75, 'out'], [0.95, 0.7], [1.6, 0]);
+    P['pelvis.ry'] = tw * 0.4;
+    P['spine.ry'] = tw * 0.6;
+    P['spine.rz'] = kf(v, [0, 0], [0.3, -0.12], [0.55, 0.1], [1.3, 0]);
+    const bend = kf(v, [0, 0], [0.32, -0.26], [0.36, -0.26], [0.5, 0.3, 'in'], [0.8, 0.5, 'out'], [1.5, 0]) * fold; // 활처럼 젖혔다가 접는다
+    P['spine.rx'] += bend;
+    P['head.rx'] -= bend * 0.55;
+    P['head.ry'] = -tw * 0.8;
+    // 다리: 젖힐 때 두 발을 뒤로 차올렸다가, 내려치며 무릎을 앞으로 당긴다
+    const arch = kf(v, [0, 0], [0.32, 1], [0.36, 1], [0.52, 0, 'in']) * fold, tuck = kf(v, [0.36, 0], [0.55, 1, 'in'], [1.0, 1], [1.5, 0.4]) * fold;
+    P['hipL.rx'] += 0.55 * arch - 0.55 * tuck; P['kneeL.rx'] += 0.35 * arch + 0.45 * tuck;
+    P['hipR.rx'] += 1.0 * arch + 0.25 * tuck; P['kneeR.rx'] += 0.2 * arch + 0.15 * tuck;
+    P['footL.rx'] += 0.2 * arch; P['footR.rx'] += 0.3 * arch;
+    swordLeftArm(P, kf(v, [0, 0.6], [0.3, 0.9], [0.5, 1.0], [0.85, 0.7]), kf(v, [0, -0.3], [0.32, -1.3], [0.36, -1.3], [0.5, 0.1, 'in'], [0.85, 0.35]),
+      kf(v, [0, -0.5], [0.3, -0.5], [0.5, -0.9, 'in'], [0.85, -0.7]), back); // 왼팔: 앞으로 뻗어 겨누었다가 뒤로 젖힌다
+  },
+};
+
+// 더블 점프 공격: 공중제비를 돌며 십자가를 머리 옆 뒤로 치켜들고, 착지하는 순간 무릎을 깊이 굽히며 발 앞의 땅을 쾅 찍는다
+const SLAM_UP = [[-0.75, 0.85, 0.05], 0.205, [-0.5, 0.75, -0.7], [-1, -0.25, 0.1]];
+const SLAM_DOWN = [[-0.02, -1, 0.6], 0.2165, [0, -0.78, 0.7], [-0.8, -0.5, -0.2]];
+const SLAM_BACK = [[-0.02, -0.88, 0.78], 0.208, [0, -0.5, 0.9], [-0.8, -0.5, -0.2]]; // 찍고 살짝 튕긴다
+ACTIONS.healSlam = {
+  duration: 1.15, equip: 'woodCross', rate: 40, rootRate: 18, hitAt: (0.74 * 0.85 + 0.02) / 1.15, offset: 0.2,
+  fn(u, P, fx, sec, sec0) {
+    const F = 0.85, TL = 0.74 * F; // 공중제비 길이 · 발이 땅에 닿는 때
+    ACTIONS.flip.fn(Math.min(1, sec / F), P);
+    const s0 = sec0 || 0.2;
+    if (sec < s0) return;
+    const top = Math.max(s0 + 0.06, TL - 0.16), hold = Math.max(top + 0.01, TL - 0.1);
+    const keys = [{ ...READY, u: s0 }, key(top, ...SLAM_UP), key(hold, ...SLAM_UP), key(TL + 0.02, ...SLAM_DOWN, 'in'),
+      key(TL + 0.09, ...SLAM_BACK, 'out'), key(TL + 0.3, ...SLAM_BACK), key(TL + 0.5, ...CARRY)];
+    const back = kf(sec, [TL + 0.3, 0], [1.12, 1]);
+    swingCross(P, fx, keys, sec, sm(sec, s0, s0 + 0.08) * (1 - sm(sec, TL + 0.42, 1.15)), SLAM_SPIN * sm(sec, s0, s0 + 0.1) * (1 - back));
+    fx.trail = sec > hold && sec < TL + 0.05;
+    const since = sec - TL - 0.02;
+    const jolt = since > 0 ? Math.sin(since * 60) * Math.exp(-since * 14) : 0; // 땅을 찍은 울림
+    const tw = kf(sec, [s0, 0], [top, -0.5], [hold, -0.5], [TL + 0.02, 0.2, 'in'], [TL + 0.3, 0.2], [1.15, 0]);
+    P['pelvis.ry'] = tw * 0.4;
+    P['spine.ry'] = tw * 0.6;
+    P['head.ry'] = -tw * 0.9;
+    const k = kf(sec, [TL - 0.08, 0], [TL + 0.04, 1], [TL + 0.3, 1], [1.15, 0]); // 왼발을 내딛고 깊이 굽혀 버텼다가 일어난다
+    if (k > 0) {
+      legs(P, k, [-0.25, 1.25], [-1.05, 1.45], kf(sec / F, [0.6, 0], [0.74, 0.3], [0.84, 0.42], [1, 0]));
+      P['spine.rx'] = (P['spine.rx'] ?? 0) * (1 - k) + (0.98 + jolt * 0.06) * k;
+      P['head.rx'] = -0.5 * P['spine.rx'];
+      wideStance(P, 0.7 * k);
+    }
+    swordLeftArm(P, kf(sec, [s0, 0.5], [top, 0.8], [TL + 0.02, 1.0], [TL + 0.3, 0.9]), kf(sec, [s0, -0.6], [top, -1.0], [TL + 0.02, 0.45, 'in'], [TL + 0.3, 0.4]),
+      kf(sec, [s0, -0.8], [top, -0.5], [TL + 0.02, -0.6, 'in'], [TL + 0.3, -0.6]), back);
+  },
+};
+
+// 대시 공격: 달리던 기세로 뛰어들며 십자가를 오른쪽 뒤로 길게 당겼다가, 발을 크게 내딛으며 허리 높이에서 앞으로 휘둘러 치고 왼쪽 위로 넘긴다
+const DASH_KEYS = [READY, key(0.14, [-0.85, -0.6, 0.1], 0.2, [-0.6, 0.35, 0.6], [-0.5, -0.4, -1]),
+  key(0.28, [-0.95, -0.15, -0.5], 0.212, [-0.75, 0.3, -0.6], [-0.4, -1, -0.3], 'out'), key(0.33, [-0.95, -0.15, -0.5], 0.212, [-0.75, 0.3, -0.6], [-0.4, -1, -0.3]),
+  key(0.48, [-0.05, -0.3, 1], 0.2165, [0.15, 0, 1], [-0.5, -1, 0], 'in'), key(0.66, [0.5, 0.05, 0.85], 0.205, [0.8, 0.4, 0.45], [-0.4, -1, 0.1], 'out'),
+  key(0.76, [0.5, 0.05, 0.85], 0.205, [0.8, 0.4, 0.45], [-0.4, -1, 0.1]), key(0.97, ...CARRY)];
+ACTIONS.healDash = {
+  duration: 0.62, hitAt: 0.48, equip: 'woodCross', rate: 40, rootRate: 120, trail: [0.34, 0.64],
+  fn(u, P, fx) {
+    const back = kf(u, [0.76, 0], [1, 1]);
+    swingCross(P, fx, DASH_KEYS, u, sm(u, 0, 0.12) * (1 - sm(u, 0.88, 1)), DASH_SPIN * sm(u, 0, 0.26) * (1 - back));
+    // 오른발로 박차고 왼무릎을 끌어올렸다가, 치며 왼발을 크게 내딛는다 (목검 대시와 같은 발)
+    legs(P, 1, [kf(u, [0, 0.3], [0.3, 0.55], [0.48, 0.3], [1, 0]), kf(u, [0, 0.5], [0.3, 0.9], [0.48, 1.1], [1, 0.1])],
+      [kf(u, [0, -0.4], [0.3, -0.85], [0.48, -1.2], [1, -0.1]), kf(u, [0, 0.5], [0.3, 1.0], [0.48, 1.6], [1, 0.15])]);
+    wideStance(P, 0.5 * kf(u, [0.32, 0], [0.5, 1, 'in'], [0.72, 1], [1, 0]));
+    P['spine.rx'] = kf(u, [0, 0.15], [0.3, 0.12], [0.48, 0.38, 'in'], [0.66, 0.2], [0.76, 0.18], [1, 0]);
+    P['head.rx'] = -0.55 * P['spine.rx'];
+    const tw = kf(u, [0, 0], [0.28, -1.4], [0.33, -1.4], [0.48, 0.25, 'in'], [0.66, 1.05, 'out'], [0.76, 1.0], [1, 0]); // 허리를 감았다가 풀며 친다
+    P['pelvis.ry'] = tw * 0.4;
+    P['spine.ry'] = tw * 0.6;
+    P['spine.rz'] = kf(u, [0, 0], [0.3, -0.12], [0.5, 0.1], [0.8, 0]);
+    P['head.ry'] = -tw * 0.75;
+    P['root.py'] = (P['root.py'] ?? 0) + kf(u, [0, 0], [0.26, 0.08], [0.46, 0]);
+    swordLeftArm(P, kf(u, [0, 0.6], [0.3, 1.0], [0.48, 1.0], [0.66, 0.6]), kf(u, [0, -0.3], [0.3, -0.7], [0.48, 0.15, 'in'], [0.66, 0.4]),
+      kf(u, [0, -0.5], [0.3, -0.8], [0.48, -0.9, 'in'], [0.66, -0.7]), back);
+  },
+};
 
 // ── 스킬: 힐 · 축복 ── 치는 동작이 아니라 십자가를 들어 보이는 동작 (hitAt = 다 들어 올린 순간, main.js castHealer)
 // 힐: 십자가를 가슴 앞에 모으며 살짝 웅크렸다가, 앞 위로 쭉 내밀어 잠깐 버틴다

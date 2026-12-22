@@ -3,7 +3,7 @@
 #ctl{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:max-content;max-width:96vw}
 button{font:inherit;font-size:15px;font-weight:700;color:#4a3525;background:#fff8e6;border:2px solid #4a3525;border-radius:12px;padding:8px 13px;box-shadow:0 3px 0 #4a3525;cursor:pointer;touch-action:none;user-select:none}
 button.on{background:#ffe07a}</style></head>
-<body><div id="ctl"><button id="hit">내려찍기 (누르고 있기)</button><button id="heal">힐</button><button id="bless">축복</button><button id="slow">느리게</button><button id="bear">곰발톱</button><button id="view">보는 쪽 바꾸기</button></div>
+<body><div id="ctl"><button id="hit">내려찍기 (누르고 있기)</button><button id="dash">대시 공격</button><button id="air">점프 공격</button><button id="slam">더블 점프 공격</button><button id="heal">힐</button><button id="bless">축복</button><button id="slow">느리게</button><button id="bear">곰발톱</button><button id="view">보는 쪽 바꾸기</button></div>
 <script type="module">
 // 힐러 동작과 이펙트 보기: 게임과 같은 캐릭터(character.js)·이펙트(fx.js · healer-fx.js)로 보여 준다. 옆의 친구가 힐·축복을 함께 받는다
 import * as THREE from 'three';
@@ -27,7 +27,7 @@ me.tool = pal.tool = 0; me.tool = TOOLS.indexOf('woodCross'); pal.tool = TOOLS.i
 for (const [c, x, rot] of [[me, 0, 0], [pal, 1.9, -0.5]]) { c.root.position.set(x, 0, 0); c.targetRot = c.root.rotation.y = rot; scene.add(c.root); }
 let hitMon = true;
 Character.onHit = (c, name) => {
-  if (/^healPound/.test(name)) { if (hitMon) FX.burst('star', 8, c.x, 0.45, c.z + 1, { spread: Math.PI, power: 0.8 }); } // 게임과 같은 별 조각
+  if (/^heal(Pound|Air|Slam|Dash)/.test(name)) { if (hitMon) FX.burst('star', 8, c.x, 0.45, c.z + 1, { spread: Math.PI, power: 0.8 }); } // 게임과 같은 별 조각
   if (name === 'healCast') { H.release(c, 'heal'); for (const t of [me, pal]) { H.received(t, 'heal'); FX.damage('+88 HP', t.root.position.x, 2.2, t.root.position.z, '#6fdc7a'); } }
   if (name === 'blessCast') { H.release(c, 'bless'); for (const t of [me, pal]) H.received(t, 'bless'); }
 };
@@ -37,11 +37,15 @@ const size = () => { renderer.setSize(innerWidth, innerHeight); cam.aspect = inn
 addEventListener('resize', size); size(); look();
 let held = false, slow = false, act = 0, el = 0;
 const NEXT = { [ANIM.HEAL_POUND1]: ANIM.HEAL_POUND2, [ANIM.HEAL_POUND2]: ANIM.HEAL_POUND3, [ANIM.HEAL_POUND3]: ANIM.HEAL_POUND2 };
-const DUR = { [ANIM.HEAL_CAST]: 0, [ANIM.BLESS_CAST]: 0 };
+const DUR = { [ANIM.HEAL_DASH]: 0, [ANIM.HEAL_AIR]: 0, [ANIM.HEAL_SLAM]: 0, [ANIM.JUMP]: 0, [ANIM.FLIP]: 0, [ANIM.HEAL_CAST]: 0, [ANIM.BLESS_CAST]: 0 };
 const start = (a) => { act = a; el = 0; me.setAnim(a); const G = a === ANIM.HEAL_CAST ? H.GATHER.heal : a === ANIM.BLESS_CAST ? H.GATHER.bless : null; if (G) FX.gather((o) => me.villager.rig.rightSocket.getObjectByName(G.tip).getWorldPosition(o), { ...G, alive: () => me.anim === a }); };
+let queue = null; // [이어받을 동작, 그때(초)]
+const jumpHit = (jump, hit, at) => { start(jump); queue = [hit, at]; };
 const T = () => (act === ANIM.HEAL_POUND1 ? POUND.FIRST : POUND.LOOP);
 function step(dt) {
   el += dt;
+  if (queue && el >= queue[1]) { act = queue[0]; me.setAnim(act); queue = null; } // 뛰어오른 도중에 공격을 이어받는다
+  if (act === ANIM.HEAL_DASH) me.root.position.z += 4.2 * 1.55 * (1 - THREE.MathUtils.smoothstep(el / 0.62, 0.35, 0.6)) * dt; else if (!act && me.root.position.z) me.root.position.z *= Math.exp(-dt * 9); // 대시: 게임처럼 나아갔다가 제자리로
   if (act && !(act in DUR)) {
     if (held && el >= T().next && el < T().next + 0.06) start(NEXT[act]);
     else if (el >= T().end) { act = 0; me.setAnim(ANIM.IDLE ?? 0); }
@@ -58,6 +62,9 @@ const hold = (on) => { held = on; $('hit').classList.toggle('on', on); };
 $('hit').addEventListener('pointerdown', (e) => { $('hit').setPointerCapture(e.pointerId); hold(true); });
 for (const n of ['pointerup', 'pointercancel']) $('hit').addEventListener(n, () => hold(false));
 addEventListener('blur', () => hold(false));
+$('dash').onclick = () => start(ANIM.HEAL_DASH);
+$('air').onclick = () => jumpHit(ANIM.JUMP, ANIM.HEAL_AIR, 0.2);
+$('slam').onclick = () => jumpHit(ANIM.FLIP, ANIM.HEAL_SLAM, 0.25);
 $('heal').onclick = () => start(ANIM.HEAL_CAST);
 $('bless').onclick = () => start(ANIM.BLESS_CAST);
 $('slow').onclick = (e) => { slow = !slow; e.target.classList.toggle('on', slow); };
@@ -65,12 +72,12 @@ $('bear').onclick = (e) => { const on = e.target.classList.toggle('on'); me.setS
 $('view').onclick = () => { view = (view + 1) % VIEWS.length; look(); };
 // 장면 펼치기 (시험용): 동작을 처음부터 돌리며 times(초)마다 한 칸씩 그린다. pound 면 계속 누르고 있는 것으로
 window.__sheet = (what, times, { cols = 4, at = [2.2, 2.7, 6.6], to = [0.7, 0.85, 0], fov = 30, mon = true } = {}) => {
-  run = false; hitMon = mon; act = 0; hold(false); me.setAnim(0);
+  run = false; hitMon = mon; act = 0; queue = null; me.root.position.z = 0; hold(false); me.setAnim(0);
   for (let i = 0; i < 90; i++) step(1 / 60);
   const W = innerWidth, Hh = innerHeight, rows = Math.ceil(times.length / cols), w = W / cols, h = Hh / rows;
   const c = new THREE.PerspectiveCamera(fov, w / h, 0.1, 80); c.position.set(...at); c.lookAt(...to); FX.cam = c;
   renderer.setScissorTest(true);
-  if (what === 'pound') held = true; else start(what === 'heal' ? ANIM.HEAL_CAST : ANIM.BLESS_CAST);
+  if (what === 'pound') held = true; else if (what === 'dash') start(ANIM.HEAL_DASH); else if (what === 'air') jumpHit(ANIM.JUMP, ANIM.HEAL_AIR, 0.2); else if (what === 'slam') jumpHit(ANIM.FLIP, ANIM.HEAL_SLAM, 0.25); else start(what === 'heal' ? ANIM.HEAL_CAST : ANIM.BLESS_CAST);
   let t = 0;
   times.forEach((goal, i) => {
     for (; t < goal - 1e-6; t += 1 / 60) step(1 / 60);

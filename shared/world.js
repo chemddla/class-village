@@ -114,6 +114,7 @@ export const ANIM = {
   // 건물에서 일하기 (고양이 NPC · client/src/villager/work-actions.js): 다른 동작 번호와 겹치지 않게 200부터 (사냥꾼 등 새 동작이 157부터 늘어도 안 겹치게)
   WORK_HAMMER: 200, WORK_SAW: 201, WORK_PLANE: 202, WORK_BELLOWS: 203, WORK_GRIND: 204, WORK_PESTLE: 205, WORK_SHAKE: 206, WORK_ARRANGE: 207, WORK_PIN: 208, WORK_READ: 209, WORK_INSPECT: 210, WORK_DUST: 211, WORK_WEIGH: 212, WORK_WRITE: 213, WORK_FEED: 214, WORK_ROPE: 215, WORK_LOOKOUT: 216, WORK_SNIP: 217, WORK_COMB: 218, WORK_FOLD: 219, WORK_MEASURE: 220, SIT_COUNT: 221, SIT_STAMP: 222, SIT_WRITE: 223, SIT_STRETCH: 224, SIT_YAWN: 225, SIT_DOZE: 226,
   HEAL_CAST: 233, BLESS_CAST: 234, // 힐러 '힐': 십자가를 가슴에 모았다가 앞 위로 내민다 · '축복': 십자가를 머리 위로 높이 든다
+  HEAL_DASH: 235, HEAL_AIR: 236, HEAL_SLAM: 237, // 힐러 십자가 대시 공격(옆으로 크게 휘둘러 치기) · 점프 공격(대각선으로 내려치기) · 더블 점프 공격(착지하며 땅 찍기)
   HEAL_POUND1: 230, HEAL_POUND2: 231, HEAL_POUND3: 232, // 힐러 나무 십자가 내려찍기: 첫 타 → (누르고 있는 동안) 2 ↔ 3 번갈아 망치질
   BOW_SHOT2: 78, // 활쏘기 대결 연사: BOW_SHOT 과 번갈아 (같은 동작이 이어지면 새로 쏜 줄 모르므로, 내 화면·친구 화면 모두 한 발마다 화살이 나가게)
 };
