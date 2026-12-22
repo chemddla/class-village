@@ -148,7 +148,7 @@ const ACTS = {
   [ANIM.HEAL_DASH]: 'healDash', [ANIM.HEAL_AIR]: 'healAir', [ANIM.HEAL_SLAM]: 'healSlam', // 힐러 십자가 대시 · 점프 · 더블 점프 공격
   [ANIM.HEAL_POUND1]: 'healPound1', [ANIM.HEAL_POUND2]: 'healPound2', [ANIM.HEAL_POUND3]: 'healPound3', // 힐러 십자가 내려찍기 (healer-actions.js)
   [ANIM.SET_TRAP]: 'setTrap', // 사냥꾼 (hunt-actions.js)
-  [ANIM.CHARGE]: 'longCharge', [ANIM.CHARGE_SHOT]: 'longChargeShot', [ANIM.CHARGE_SHOT2]: 'longChargeShot2', // 차지샷 (궁사 2차 액티브)
+  [ANIM.CHARGE]: 'longCharge', [ANIM.CHARGE_SHOT]: 'longChargeShot', [ANIM.CHARGE_SHOT2]: 'longChargeShot2', [ANIM.SURE_SHOT]: 'longSureShot', // 차지샷 · 백발백중 (궁사 2차 액티브)
   [ANIM.GALE]: 'daggerGale', // 질풍베기 (도적 스킬)
   [ANIM.FIREBALL]: 'staffFireball', // 파이어볼 (마법사 스킬)
   [ANIM.FLAMEBALL]: 'staffFlameball', // 플레임볼 (화염술사 2차 액티브)

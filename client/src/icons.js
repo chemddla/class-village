@@ -168,6 +168,8 @@ const CUSTOM = {
   welcome: [['path', { d: 'M2 21.5V10a6.2 6.2 0 0 1 12.4 0v11.5z', wash: '#e0a566' }], ['path', { d: 'M10.4 14.2v.6', wash: 'none' }], ['path', { d: 'M19.5 17V5M16.5 8.2L19.5 5l3 3.2', wash: 'none' }]],
   bless: [['ellipse', { cx: '12', cy: '4.5', rx: '6.5', ry: '2.2', wash: 'none' }], ['path', { d: 'M12 9l1.9 4 4.4.6-3.2 3 .8 4.4-3.9-2.1L8.1 21l.8-4.4-3.2-3 4.4-.6z', wash: '#ffd45e' }]],
   hospitality: [['path', { d: 'M8 9h8c3.5 3 5 6 4.5 9-.3 2-1.5 3-3.5 3H7c-2 0-3.2-1-3.5-3C3 15 4.5 12 8 9z', wash: '#ff9fb6' }], ['path', { d: 'M8 9C7 6.5 6.5 5 6 3l3.5 1.5L12 3l2.5 1.5L18 3c-.5 2-1 3.5-2 6', wash: '#ffd45e' }], ['path', { d: 'M12 11.5v7.5M8.2 15.2h7.6', wash: 'none' }]],
+  // 백발백중 (궁사 스킬): 과녁 한가운데에 꽂힌 화살
+  sureShot: [['circle', { cx: '10', cy: '14', r: '8', wash: '#ffd45e' }], ['path', { d: 'M10 14L20 4', wash: 'none' }], ['path', { d: 'M16.5 7.5V3.5M16.5 7.5h4', wash: 'none' }]],
   stairs: [['path', { d: 'M3 20h5v-5h5v-5h5V5h3' }]],
   ladder: [['path', { d: 'M8 3v18' }], ['path', { d: 'M16 3v18' }], ['path', { d: 'M8 7h8' }], ['path', { d: 'M8 12h8' }], ['path', { d: 'M8 17h8' }]],
   can: [['path', { d: 'M4 10h10v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z' }], ['path', { d: 'M7 10V8a2 2 0 0 1 4 0v2' }], ['path', { d: 'M14 13l5-5' }], ['path', { d: 'M17.5 5.5l3 3' }]],

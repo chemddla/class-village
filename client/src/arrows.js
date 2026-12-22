@@ -6,7 +6,7 @@ import { syncToon } from './villager/toon.js';
 import { curveDrop } from './materials.js';
 import { makeFireball, FIRE_PARTS } from './fireball-mesh.js';
 import { makeFlake } from './villager/frostbook.js';
-import { BOLT, WORLD, inField, isBlocked, TOOLS, bowSpec } from '../../shared/world.js';
+import { BOLT, WORLD, inField, isBlocked, TOOLS, bowSpec, SKILLS } from '../../shared/world.js';
 import { inArena, arenaShotBlocked, DUEL_RANGE } from '../../shared/duel.js';
 
 const SCALE = 1.7; // 캐릭터 크기 배율 (character.js 와 같게)
@@ -342,11 +342,13 @@ const blocked = (x, z, y, covers = true) => (inArena(x, z) ? arenaShotBlocked(x,
 // hit(화살, 쏜 캐릭터, 내 화살인지) → 맞았으면 true (화살은 사라진다)
 // onBurst(볼, 터진 자리): 볼이 터질 때 (둘레의 대상을 맞히는 것은 main.js)
 // coverRay(a, b): 대결장에서 화살이 a→b 로 지나가며 엄폐물 그린 모양에 닿은 자리 (client/src/duel.js). 닿은 자리에 박힌다
-// seek(a): 석궁 볼트(a.cross)가 휘어 갈 과녁 자리 {x, z} (없으면 null). 볼트는 날아가며 그쪽으로 SEEK_TURN 만큼씩 꺾인다
+// onFly(a): 백발백중 화살이 날아가는 매 장면 (빛 꼬리)
+// seek(a): 석궁 볼트(a.cross)·백발백중 화살(a.sure)이 휘어 갈 과녁 자리 {x, z} (없으면 null). 볼트는 날아가며 그쪽으로 SEEK_TURN 만큼씩 꺾인다
 const SEEK_TURN = 2.5; // 초당 꺾는 최대 각 (라디안): 부드럽게 휜다
 const STAR_SEEK = { turn: 0.8, max: 0.07 }; // 표창: 아주 살짝만 휜다 (초당 약 46° · 한 발에 4° 까지)
 const SEEK_MAX = 0.2; // 한 발이 처음 쏜 쪽에서 휠 수 있는 가장 큰 각 (라디안, 약 11°): 과녁 옆에서 갈고리처럼 꺾이지 않게
-export function createArrows(scene, hit, onBurst, coverRay = null, seek = null) {
+const CROSS_SEEK = { turn: SEEK_TURN, max: SEEK_MAX };
+export function createArrows(scene, hit, onBurst, coverRay = null, seek = null, onFly = null) {
   const list = [];
   const bursts = [];
   const walk = []; // update 에서 도는 화살 (list 를 옮겨 둔 것)
@@ -612,7 +614,8 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null) 
       pos.y += curveDrop(at.x, at.z);
       const a = { mesh, pos, vel: dir.clone().multiplyScalar(bolt ? BOLT.speed : (speed || spec.speed) * (1 - (1 - WEAK.speed) * weak)), dir: dir.clone().setY(0).normalize(), from: char, mine, flown: 0, stuck: -1, bolt, size: bolt ? power : 1, power: bolt ? 1 : power, off, age: 0,
         gravity: straight ? 0 : (bolt ? GRAVITY : GRAVITY * spec.fall) + WEAK.gravity * weak ** 1.5, // 거의 다 당겼으면 조금만 더 떨어진다
-        range: range || spec.range, cross, star, sx: at.x, sz: at.z, // sx·sz: 쏜 자리 (먼 과녁)
+        range: range || spec.range, cross, star, sure: !bolt && !star && !cross && char.sureUntil > performance.now() ? SKILLS.sureShot.seek : null, // sure: 백발백중 중에 쏜 화살
+        sx: at.x, sz: at.z, // sx·sz: 쏜 자리 (먼 과녁)
         pierce, dmg, fire, skill: skill || undefined, weapon: flameStaff ? 'flameStaff' : frostBook ? 'frostBook' : undefined, struck: new Set(), arena: !bolt && inArena(at.x, at.z), outlined: bolt || !view }; // struck: 이미 맞힌 대상 (꿰뚫고 지나가는 동안 다시 맞지 않게)
       place(a);
       scene.add(mesh);
@@ -633,13 +636,14 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null) 
           continue;
         }
         if (!a.bolt) a.vel.y -= a.gravity * dt;
-        const aim = (a.cross || a.star) && seek ? seek(a) : null;
-        const seekTurn = a.star ? STAR_SEEK.turn : SEEK_TURN, seekMax = a.star ? STAR_SEEK.max : SEEK_MAX;
-        if (aim) { // 석궁 유도: 수평으로만 과녁 쪽으로 돈다
+        const S = a.sure ?? (a.star ? STAR_SEEK : a.cross ? CROSS_SEEK : null); // 휘는 화살만
+        const aim = S && seek ? seek(a) : null;
+        if (a.sure) onFly?.(a);
+        if (aim) { // 유도: 수평으로만 과녁 쪽으로 돈다
           const now = Math.atan2(a.vel.x, a.vel.z);
           a.bent ??= 0;
-          let turn = THREE.MathUtils.clamp(Math.atan2(Math.sin(Math.atan2(aim.x - a.pos.x, aim.z - a.pos.z) - now), Math.cos(Math.atan2(aim.x - a.pos.x, aim.z - a.pos.z) - now)), -seekTurn * dt, seekTurn * dt);
-          turn = THREE.MathUtils.clamp(a.bent + turn, -seekMax, seekMax) - a.bent;
+          let turn = THREE.MathUtils.clamp(Math.atan2(Math.sin(Math.atan2(aim.x - a.pos.x, aim.z - a.pos.z) - now), Math.cos(Math.atan2(aim.x - a.pos.x, aim.z - a.pos.z) - now)), -S.turn * dt, S.turn * dt);
+          turn = THREE.MathUtils.clamp(a.bent + turn, -S.max, S.max) - a.bent;
           a.bent += turn;
           const h = Math.hypot(a.vel.x, a.vel.z);
           a.vel.x = Math.sin(now + turn) * h;

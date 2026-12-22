@@ -211,6 +211,16 @@ assert.equal(skillOf('volley', 'archer', 'long').weapons.bow, ANIM.VOLLEY);
 assert.equal(SKILLS.charge.j2, 'long');
 assert.equal(SKILLS.charge.weapons.longBow, ANIM.CHARGE);
 assert.equal(SKILLS.charge.weapons.bow, undefined);
+// 백발백중 (궁사 Lv 35): 35가 되면 저절로 · 장궁으로만 · 피해 없는 버프 · 설명의 숫자가 값과 같게 · 1차 패시브와 이름이 겹치지 않게
+{
+  const { knowsSkill } = await import('../shared/world.js');
+  const S = SKILLS.sureShot;
+  assert.deepEqual(S.weapons, { longBow: ANIM.SURE_SHOT });
+  assert.ok(knowsSkill('sureShot', [], 'archer', 35, 'long') && !knowsSkill('sureShot', [], 'archer', 34, 'long') && !knowsSkill('sureShot', [], 'archer', 40, 'cross'));
+  assert.ok(S.power === undefined && S.dur < S.cool);
+  for (const t of [`${S.dur}초`, `${S.crit * 100}%p`, `${S.critDmg}배`]) assert.ok(S.desc.includes(t), `백발백중 설명: ${t}`);
+  assert.equal(new Set(Object.values(SKILLS).map((s) => s.name)).size, Object.keys(SKILLS).length, '스킬 이름은 서로 다르다');
+}
 { const [a, b] = SKILLS.charge.stages; assert.ok(b.at > a.at && b.power > a.power && b.pierce > a.pierce); }
 // 석궁수: 석궁은 짧고 빠르게 곧게 · 스트림샷은 석궁으로만 · 볼트 제작은 석궁이 있어야
 const C = JOB2.cross;

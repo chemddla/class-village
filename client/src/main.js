@@ -704,7 +704,7 @@ const ATTACKS = new Set([ANIM.SMASH, ANIM.SMASH2, ANIM.SMASH3, ANIM.SMASH4, ANIM
   ANIM.SLASH1, ANIM.SLASH2, ANIM.SLASH3, ANIM.SLASH4, ANIM.SLASH_AIR, ANIM.SLASH_SLAM, ANIM.SLASH_DASH,
   ANIM.BOW_AIR, ANIM.BOW_SLAM, ANIM.BOW_BACK, ANIM.STAFF_CAST, ANIM.STAFF_CHARGE, ANIM.STAFF_FIRE, ANIM.STAFF_BIG, ANIM.STORM_ZAP, // 활 점프·더블 점프·달리기 공격 · 지팡이
   ANIM.DAGGER1, ANIM.DAGGER2, ANIM.DAGGER3, ANIM.DAGGER4, ANIM.DAGGER5, ANIM.DAGGER_AIR, ANIM.DAGGER_SLAM, ANIM.DAGGER_DASH, ANIM.DAGGER_AIR2, ANIM.DAGGER_DASH2, ANIM.STAR_AIR, ANIM.STAR_AIR2, ANIM.NINJA_DIVE, ANIM.ROGUE5, ANIM.ROGUE6, ANIM.ROGUE7, ANIM.ROGUE8, ANIM.ROGUE_GALE, ANIM.STAR1, ANIM.STAR2, ANIM.STAR3, ANIM.NINJA_DASH,
-  ANIM.STRIKE_CLUB, ANIM.STRIKE_SWORD, ANIM.STRIKE_DAGGER, ANIM.STRIKE_BOW, ANIM.STRIKE_BOW_SHOT, ANIM.STRIKE_STAFF, ANIM.WHIRL, ANIM.VOLLEY, ANIM.STREAM_SHOT, ANIM.CROSS_SHOT, ANIM.CROSS_SHOT2, ANIM.FIREBALL, ANIM.FLAMEBALL, ANIM.ICE_ARROW, ANIM.CHAIN_LIGHTNING, ANIM.ROGUE_HASTE, ANIM.NINJA_STEALTH, ANIM.GALE, ANIM.STRIKE_KNIGHT, ANIM.WHIRL_KNIGHT, ANIM.GUARD_KNIGHT, ANIM.KNIGHT_STANCE, ANIM.HEAL_CAST, ANIM.BLESS_CAST, ANIM.CHARGE, ANIM.CHARGE_SHOT, ANIM.CHARGE_SHOT2, // 차지샷 · 백발백중 · 강타 스킬 · 회전베기 · 연사 · 파이어볼 · 질풍베기 · 기사 강베기·회전베기
+  ANIM.STRIKE_CLUB, ANIM.STRIKE_SWORD, ANIM.STRIKE_DAGGER, ANIM.STRIKE_BOW, ANIM.STRIKE_BOW_SHOT, ANIM.STRIKE_STAFF, ANIM.WHIRL, ANIM.VOLLEY, ANIM.STREAM_SHOT, ANIM.CROSS_SHOT, ANIM.CROSS_SHOT2, ANIM.FIREBALL, ANIM.FLAMEBALL, ANIM.ICE_ARROW, ANIM.CHAIN_LIGHTNING, ANIM.ROGUE_HASTE, ANIM.NINJA_STEALTH, ANIM.GALE, ANIM.STRIKE_KNIGHT, ANIM.WHIRL_KNIGHT, ANIM.GUARD_KNIGHT, ANIM.KNIGHT_STANCE, ANIM.HEAL_CAST, ANIM.BLESS_CAST, ANIM.CHARGE, ANIM.CHARGE_SHOT, ANIM.CHARGE_SHOT2, ANIM.SURE_SHOT, // 차지샷 · 백발백중 · 강타 스킬 · 회전베기 · 연사 · 파이어볼 · 질풍베기 · 기사 강베기·회전베기
   ANIM.TWIN1, ANIM.TWIN2, ANIM.TWIN3, ANIM.TWIN_STRIKE, ANIM.TWIN_WHIRL, ANIM.TWIN_AIR, ANIM.TWIN_SLAM, ANIM.TWIN_DASH, ANIM.TWIN_GALE, ANIM.TWIN_FLURRY, ANIM.SET_TRAP]); // 쌍검사 · 사냥꾼 덫 설치
 // 강타: 휘두르는 동안 보는 쪽으로 힘차게 나아간다 ([시작, 끝](초), 가장 빠를 때 m/초. 서버 이동 검사 0.1초에 1.3m 안쪽)
 // 몽둥이 0.6m쯤 · 목검 0.65m쯤(숙이며 크게 베어 내린다) · 단검 0.5m쯤(뛰어오르며)
@@ -980,6 +980,16 @@ function updateStats(dt) {
 // 내가 친 것: 메이플 명중 공식 (내 명중치 · 몬스터 회피치, shared/world.js hitChance)
 // 능력치 창에 보이는 명중률: 같은 레벨, 회피 보통(10%) 몬스터를 칠 때
 const hitRate = (a, lv) => hitChance(a.acc, monAvoid(lv, 0.1));
+// 백발백중 (궁사 Lv 35 액티브, SKILLS.sureShot): 켜져 있는 동안 치명타가 잦고 세지며 화살이 휜다 (arrows.js a.sure)
+// char.sureUntil: 끝나는 때(ms). 친구 화면에서도 화살이 같게 휘도록 시전 동작(hitFx)에서 붙인다
+const sureOn = (char, now = performance.now()) => (char?.sureUntil ?? 0) > now;
+function startSure(char) {
+  char.sureUntil = performance.now() + SKILLS.sureShot.dur * 1000;
+  if (!char.root.visible) return;
+  const bow = char.villager.rig.leftSocket.getWorldPosition(new THREE.Vector3());
+  FX.burst('spark', 14, bow.x, bow.y + 0.35, bow.z, { floor: char.groundY, power: 0.7 }); // 치켜든 활이 번뜩
+  FX.burst('star', 12, char.x, char.groundY + 0.3, char.z, { floor: char.groundY, ring: true, power: 0.8 });
+}
 // ── 힐러 (SKILLS.heal · bless): 십자가를 다 든 순간 서버에 알리면, 서버가 누구에게 얼마인지 정해 모두에게 돌려준다 (server/healer.js) ──
 function castHealer(char, id) {
   if (char === me) room?.send('healer', id);
@@ -1020,8 +1030,11 @@ function endBless() {
   stats.hp = Math.min(stats.hp, ab.hpMax);
   renderInfo();
 }
+// 백발백중 화살 뒤로 흩날리는 빛 꼬리 (화면에 그린 자리에서)
+const sureTrail = (a) => { const p = a.mesh.position; FX.burst('sparkle', 1, p.x, p.y, p.z, { power: 0.3 }); };
 function rollHit(mine = false, mon = null, crit = 0, critDmg = 0) { // crit: 더하는 치명타 확률 (쌍검사 2차 무기) · critDmg: 더하는 치명타 피해 배수 (어쌔신)
   const a = mine ? ab : BASE_AB;
+  if (mine && sureOn(me)) { crit += SKILLS.sureShot.crit; critDmg += SKILLS.sureShot.critDmg; }
   const miss = mine && mon ? 1 - hitChance(a.acc, mon.eva ? mon.avoid ?? monAvoid(mon.lv || levelOf(myXp).lv, mon.eva) : 0) // 메이플 명중 공식 (shared/world.js hitChance) · 회피를 잃은 몬스터(eva 0)는 늘 맞음 · 레이드 보스(lv 0)는 내 레벨로
     : Math.min(0.9, a.miss + (mon?.eva ?? 0)); // 남이 친 것(보여 주기만)은 예전 그대로
   const r = Math.random();
@@ -1412,6 +1425,7 @@ function loseHp(dmg) {
   stats.hp = ab.hpMax;
   myShield.clear();
   local.stanceUntil = 0;
+  me.sureUntil = 0;
   endBless();
   clearMyStatus();
   local.act = ANIM.FAINT;
@@ -1530,6 +1544,7 @@ function hitFx(char, action, n = 1) {
   if (action === 'rogueHaste') { startHaste(char); return; } // 쾌속: 몸에 바람을 두르는 순간
   if (action === 'knightStance') { startStance(char); return; } // 방어태세: 방패를 치켜올리는 순간 보호막이 생긴다
   if (action === 'healCast' || action === 'blessCast') { castHealer(char, action === 'healCast' ? 'heal' : 'bless'); return; } // 힐러: 십자가를 다 든 순간
+  if (action === 'longSureShot') { startSure(char); return; } // 백발백중: 활을 다 치켜든 순간 버프가 걸린다
   if (action === 'ninjaStealth') { startStealth(char); return; } // 은신: 인을 맺는 순간 연기 속에 몸이 흐려진다
   if (action === 'bandChain') { startChain(char); return; } // 체인 라이트닝: 팔을 뻗는 순간 번개가 날아간다 (전류·맞히기는 chainStep)
   if (action === 'knightStrike' && n === 1) { knightShove(char); return; } // 기사 강베기 첫 타격: 방패로 밀치기 (피해 없음, 둘째 타격이 베기)
@@ -1984,17 +1999,18 @@ const seekAt = { x: 0, z: 0 };
 function boltSeek(a) {
   if (onArena) return null;
   const dir = Math.atan2(a.vel.x, a.vel.z);
-  let best = SEEK.range;
+  const S = a.sure ?? SEEK; // 백발백중 화살은 더 멀리·넓게 찾는다
+  let best = S.range;
   let found = false;
-  for (const mon of hereMonsters()) mon.tryHit(a.pos.x, a.pos.z, (mx, mz) => {
+  for (const mon of hereMonsters()) if (!a.struck.has(mon)) mon.tryHit(a.pos.x, a.pos.z, (mx, mz) => {
     const ahead = (mx - a.pos.x) * Math.sin(dir) + (mz - a.pos.z) * Math.cos(dir); // 날아가는 줄을 따라 앞으로
     const side = Math.abs((mx - a.pos.x) * Math.cos(dir) - (mz - a.pos.z) * Math.sin(dir)); // 줄에서 옆으로
-    if (ahead > 0.5 && ahead < best && side < SEEK.side) { best = ahead; seekAt.x = mx; seekAt.z = mz; found = true; }
+    if (ahead > 0.5 && ahead < best && side < S.side) { best = ahead; seekAt.x = mx; seekAt.z = mz; found = true; }
     return false; // 묻기만 (맞히지 않음)
   });
   return found ? seekAt : null;
 }
-const arrows = createArrows(scene, arrowHit, boltBurst, coverRay, boltSeek);
+const arrows = createArrows(scene, arrowHit, boltBurst, coverRay, boltSeek, sureTrail);
 // ── 전격 (전격술사 기본 공격 · ZAP) ──
 // 앞쪽(ZAP.aim) ZAP.range m 안의 가장 가까운 몬스터 → 거기서 ZAP.chainR m 안의 다른 몬스터로 ZAP.chain 마리까지 전류가 흐른다 (지금은 0: 대상 하나만)
 // 돌려줌: [{ mon, x, z }] (처음 맞은 몬스터부터). 친구 화면도 같은 셈으로 번개 줄기만 그린다
@@ -4409,7 +4425,7 @@ function useSkill(id) {
     // 땅에서 이어 치는 중이면 휘두른 끝(이어지는 때)부터 바로 넘어간다. 그 밖의 동작(점프·구르기·생활 등) 중에는 못 쓴다
     // 활은 조준하는 중(아직 화살을 쓰지 않음)이나 쏜 시위가 다 떨린 뒤에 바로 넘어간다
     const el = actTime(local.act) - local.actLeft;
-    const bowReady = bow && (local.act === ANIM.BOW_AIM || (local.act === ANIM.BOW_SHOT && el >= REDRAW_AT));
+    const bowReady = (bow || anim === ANIM.SURE_SHOT) && (local.act === ANIM.BOW_AIM || (local.act === ANIM.BOW_SHOT && el >= REDRAW_AT));
     const cut = (anim === ANIM.TWIN_FLURRY || anim === ANIM.HEAL_CAST || anim === ANIM.BLESS_CAST) && NEXT_SWING[local.act]; // 연속 베기: 기본 공격을 휘두르는 중이라도 끊고 바로 쓴다
     if (!bowReady && !cut && (!NEXT_SWING[local.act] || el < COMBO_AT[local.act])) {
       // 지팡이·마법책 볼을 쏘는 동작 중에 누른 스킬(명상·아이스 애로우 …)은 버리지 않고 기억해 두었다가 그 동작이 끝나자마자 쓴다

@@ -107,6 +107,7 @@ export const ANIM = {
   TWIN1: 110, TWIN2: 111, TWIN3: 117, TWIN_STRIKE: 112, TWIN_WHIRL: 113, TWIN_AIR: 114, TWIN_SLAM: 115, TWIN_DASH: 116, TWIN_GALE: 118, // 쌍검사(2차 전직): 기본 공격 3동작(오른손 · 왼손 · 두 칼 X자) · X자 강베기 · 두 팔 벌려 회전베기 · 점프·더블 점프·대시 공격 · 2차 액티브 X자 돌진베기
   TWIN_FLURRY: 108, // 쌍검사 Lv 35 액티브 '연속 베기': 번갈아 내려베기 넷 · 양팔 펴고 비스듬히 돌며 올려베기 둘 · 내려오며 X 자 베기 둘
   KNIGHT_STANCE: 107, // 기사 Lv 35 액티브 '방어태세': 방패를 위로 치켜올리며 보호막을 두른다
+  SURE_SHOT: 109, // 궁사 Lv 35 액티브 '백발백중': 살짝 웅크렸다가 활을 머리 옆 위로 번쩍 치켜든다
   GUARD_KNIGHT: 119, // 기사 2차 액티브 '방패 들기': 키를 누르고 있는 동안 방패를 앞에 세우고 버틴다
   CROSS_SHOT: 124, CROSS_SHOT2: 125, CROSS_RELOAD: 126, STREAM_SHOT: 127, // 석궁수: 어깨에 대고 한 발 (SHOT·SHOT2 번갈아: 이어 쏴도 새로 쏜 줄 알게) · 크랭크 장전 · 2차 액티브 '볼트 난사'
   SET_TRAP: 154, // 사냥꾼 2차 액티브 '덫 설치': 허리 키트에서 덫을 꺼내 쪼그려 앉아 발 앞에 놓는다
@@ -623,6 +624,12 @@ export const SKILLS = {
     stages: [{ at: 0.9, power: 2.2, pierce: 1 }, { at: 2.0, power: 3.6, pierce: 3 }],
     weapons: { longBow: ANIM.CHARGE },
     desc: '누르고 있다가 떼면 쏴요. 오래 모을수록 세지고 더 많이 꿰뚫어요' },
+  // 백발백중: dur 초 동안 치명타 확률 +crit · 치명타 피해 +critDmg 배, 쏜 화살이 몬스터 쪽으로 휜다 (30%·2배 한도 위로 더함, 피해 없는 버프)
+  //   seek 화살 유도: range m 앞 · 날아가는 줄에서 옆으로 side m 안의 몬스터를 찾아 초당 turn 라디안씩, 한 발에 max 라디안까지 (석궁 볼트 8m · 1.4m · 2.5 · 0.2 보다 조금만 세게: 한 발에 15° 까지라 과하게 휘지 않는다. 평소 활 화살은 휘지 않는다)
+  sureShot: { name: '백발백중', icon: '🎯', type: 'active', job: 'archer', j2: 'long', lv: 35, mp: 40, cool: 60, dur: 30, crit: 0.25, critDmg: 0.5, key: 'D',
+    seek: { range: 12, side: 1.8, turn: 2.5, max: 0.26 },
+    weapons: { longBow: ANIM.SURE_SHOT },
+    desc: '30초 동안 치명타가 25%p 더 자주 나고, 치명타 피해가 0.5배 더 아파요. 쏜 화살이 가까운 몬스터 쪽으로 살짝 휘어 날아가요' },
   // 플레임볼: 파이어볼보다 큰 화염 구체를 날려, 닿은 자리 둘레 radius m 를 화염 폭발 (곧바로 닿은 몬스터 power 배 · 둘레 splash 배)
   //   불 속성이라 화상도 건다 (패시브 불꽃 마력). 나무 스태프로만 · size: 날아가는 구체 크기 (파이어볼 1.5)
   // (임시 2026-12-11: 시험하려고 마나 0 · 쿨타임 0. 원래 mp: 45, cool: 10)
