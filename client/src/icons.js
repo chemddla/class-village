@@ -4,7 +4,7 @@ import {
   Menu, X, Minus, Plus, Swords, Video, TreeDeciduous, ChevronsUp, ChevronsDown, RefreshCw, Crosshair, ArrowLeft,
   HandHelping, DoorOpen, Scissors, Shirt, Hammer, Landmark, Store, Armchair, Flower, Flower2, Pill, PawPrint, Apple,
   Ribbon, Lock, MessageCircle, Bot, ShoppingCart, FlaskConical, Anvil, Palette, Package, HeartHandshake, House, Tent,
-  Sparkles, Axe, Fish, Bug, Shovel, Pickaxe, Droplets, Balloon, Coins, Sun, Keyboard, ArrowDownWideNarrow, ClipboardList, Coffee, BookOpen,
+  Sparkles, Axe, Fish, Bug, Shovel, Pickaxe, Droplets, Balloon, Coins, Sun, Keyboard, ArrowDownWideNarrow, ClipboardList, Coffee, BookOpen, Joystick, Gift,
   ArrowLeftRight, Send, Snail,
   Brush, Eraser, ImageUp, Undo2, Trash2, PaintBucket,
 } from 'lucide';
@@ -184,7 +184,7 @@ const NODES = { ...CUSTOM,
   gather: Flower2, pill: Pill, ranch: PawPrint, orchard: Apple, ribbon: Ribbon, lock: Lock, talk: MessageCircle,
   bot: Bot, cart: ShoppingCart, flask: FlaskConical, anvil: Anvil, palette: Palette, box: Package, donate: HeartHandshake,
   home: House, tent: Tent, sparkles: Sparkles, axe: Axe, fish: Fish, bug: Bug, shovel: Shovel, pickaxe: Pickaxe,
-  water: Droplets, balloon: Balloon, coin: Coins, sun: Sun, keyboard: Keyboard, sort: ArrowDownWideNarrow, board: ClipboardList, cafe: Coffee, book: BookOpen,
+  water: Droplets, balloon: Balloon, coin: Coins, sun: Sun, keyboard: Keyboard, sort: ArrowDownWideNarrow, board: ClipboardList, cafe: Coffee, book: BookOpen, claw: Joystick, gacha: Gift,
   trade: ArrowLeftRight, send: Send, snail: Snail,
   brush: Brush, eraser: Eraser, image: ImageUp, undo: Undo2, trash: Trash2, bucket: PaintBucket,
 };
@@ -196,7 +196,7 @@ const COLORS = {
   clothes: PINK, hammer: WOOD, hall: GOLD, shop: ORANGE, chair: PEACH, flower: PINK, gather: GOLD, pill: CORAL,
   ranch: WOOD, orchard: CORAL, ribbon: PINK, lock: GOLD, talk: SKY, bot: SKY, cart: GOLD, flask: MINT, anvil: STONE,
   palette: GOLD, box: WOOD, donate: PINK, home: ORANGE, tent: LEAF, sparkles: GOLD, axe: WOOD, fish: SKY, bug: LEAF,
-  shovel: WOOD, pickaxe: STONE, water: SKY, balloon: CORAL, coin: GOLD, sun: GOLD, board: WOOD, trade: MINT, send: SKY, snail: PEACH, cafe: PEACH, book: LILAC,
+  shovel: WOOD, pickaxe: STONE, water: SKY, balloon: CORAL, coin: GOLD, sun: GOLD, board: WOOD, trade: MINT, send: SKY, snail: PEACH, cafe: PEACH, book: LILAC, claw: PINK, gacha: PINK,
   brush: CORAL, eraser: PINK, image: SKY, trash: STONE, bucket: GOLD,
 };
 export const ICO = Object.fromEntries(Object.entries(NODES).map(([k, n]) => [k, svg(n, k, COLORS[k])]));

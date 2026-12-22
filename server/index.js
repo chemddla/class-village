@@ -37,6 +37,7 @@ import { setupRace } from './race.js';
 import { setupDuel } from './duel.js';
 import { setupBurger } from './burger.js';
 import { setupCafe } from './cafe.js';
+import { setupGacha } from './gacha.js';
 import { setupSnow, Snowman, Snowball } from './snow.js';
 import { setupDungeon } from './dungeon.js';
 import { inDungeon, dgMobOf, dgSlot, forestOpen, dgClearBit, DG_DIFFS, dgArrive, DUNGEONS } from '../shared/dungeon.js';
@@ -341,7 +342,7 @@ function cleanName(n) {
 }
 
 // 시험 명령 → 문 앞으로 데려갈 건물 (테스트 서버)
-const VISIT_CMD = { '/museum': 'museum', '/ranch': 'ranch', '/orchard': 'orchard', '/cafe': 'cafe', '/gallery': 'gallery', '/forge': 'forge', '/pharm': 'pharmacy', '/flower': 'seed' };
+const VISIT_CMD = { '/museum': 'museum', '/ranch': 'ranch', '/orchard': 'orchard', '/cafe': 'cafe', '/gacha': 'gacha', '/gallery': 'gallery', '/forge': 'forge', '/pharm': 'pharmacy', '/flower': 'seed' };
 
 class VillageRoom extends Room {
   maxClients = MAX_CLIENTS;
@@ -428,6 +429,7 @@ class VillageRoom extends Room {
     this.duel = setupDuel(this); // 놀이터 · 활쏘기 대결 (server/duel.js)
     this.burger = setupBurger(this); // 놀이터 · 햄버거 가게 (server/burger.js)
     this.cafe = setupCafe(this); // 카페 주문 · 다 먹기 · 책 읽기 (server/cafe.js)
+    this.gacha = setupGacha(this); // 가차샵 인형뽑기 (server/gacha.js)
     this.state.snowmen = new MapSchema();
     this.state.snowballs = new MapSchema();
     setupSnow(this); // 눈 오는 날 눈사람 만들기 (server/snow.js)
@@ -1482,7 +1484,7 @@ class VillageRoom extends Room {
         testBuild(visitCmd, visitCmd === 'museum' ? 3 : 1);
         if (visitCmd === 'museum') for (const id of ['medaka', 'crucian', 'mackerel', 'clownfish', 'catfish', 'cabbagewhite', 'swallowtail', 'ladybug', 'rhinobeetle', 'stagbeetle', 'ammonite', 'trexskull', 'amber', 'dinoegg']) p.bag.set(id, (p.bag.get(id) ?? 0) + 1);
         if (visitCmd === 'orchard') for (const f of ['peach', 'apple']) p.bag.set(f, Math.max(3, p.bag.get(f) ?? 0));
-        if (visitCmd === 'cafe') p.c = Math.max(p.c, 300);
+        if (visitCmd === 'cafe' || visitCmd === 'gacha') p.c = Math.max(p.c, 300);
         warpTo(this, client, p, ...visitDoor(visitCmd, this.village));
         return;
       }
@@ -2344,6 +2346,7 @@ class VillageRoom extends Room {
     this.duel.gone(client.sessionId);
     this.burger.gone(client.sessionId);
     this.cafe.gone(client.sessionId);
+    this.gacha.gone(client.sessionId);
     this.freeMonsters?.(client.sessionId);
     this.state.players.delete(client.sessionId);
     this.cats.gone(client.sessionId);

@@ -1417,6 +1417,8 @@ export const PLOTS = [
   // 카페: 남쪽 큰길 가게 거리 꽃집 바로 남쪽 (도시계획 카페 터). deck: 문 쪽(길 쪽) 이만큼(m)은 건물이 아니라 나무 데크 테라스 (CAFE_TERRACE · 건물은 plotBody)
   // planLot: 도시계획 빈 터(shared/town-plan.js PLAN_PLOTS 의 cafe) 위라 숲 만들기에서 그 자리 나무·바위가 이미 걷혀 있다 → 밀어내지 않는다 (밀어내면 나무 번호가 바뀐다)
   { id: 'cafe', name: '카페 터', x: 8.7, z: 30.2, w: 10.4, d: 6, door: 'w', deck: 4.4, signDx: 2.2, late: true, planLot: 'cafe' },
+  // 가차샵 (2026-12-22): 남쪽 큰길 가게 거리 가구 공방 바로 남쪽, 카페 건너편 (도시계획 빵집 터) · 안에서 인형뽑기 (shared/gacha.js)
+  { id: 'gacha', name: '가차샵 터', x: -7.5, z: 30.2, w: 8, d: 6, door: 'e', signDx: 2.2, late: true, planLot: 'bakery' },
 ];
 // 건물이 서는 네모: 터에서 deck(테라스) 몫을 문 쪽에서 뺀 것 (deck 이 없으면 터 그대로). 그리기·부딪히기·문 자리가 같이 쓴다
 export function plotBody(p) {
@@ -1472,6 +1474,8 @@ export const PHARM_BENCH = { x: 45, z: -311.9, name: '약제대' };
 export const FORGE_BENCH = { x: 77, z: -312.2, name: '제련대' };
 // 카페 주문 계산대: 카페 안 뒤 벽 가운데 (shared/house.js CAFE_COUNTER 와 같은 자리). 카페 Lv1 부터 메뉴를 주문한다 (shared/cafe.js)
 export const CAFE_BENCH = { x: -45, z: -312.3, name: '주문 계산대' };
+// 가차샵 경품 카운터: 가차샵 안 뒤 벽 가운데 (shared/house.js GACHA_COUNTER 와 같은 자리). 인형 목록 · 건물 업그레이드
+export const GACHA_BENCH = { x: -14, z: -312.4, name: '경품 카운터' };
 
 // 집 터 30칸 (주택 마을): 동서로 난 길 세 줄(1·2·3번 길) 양쪽에 5칸씩. 한 칸 7m × 6.5m, 문은 길 쪽
 // 번호: 1번 길 북쪽 1~5 · 남쪽 6~10 · 2번 길 북쪽 11~15 · 남쪽 16~20 · 3번 길 북쪽 21~25 · 남쪽 26~30 (동쪽 → 서쪽)

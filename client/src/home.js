@@ -13,6 +13,7 @@ import { paint, vertexColorToon, litToon, addOutline, basic } from './materials.
 import { HOME_HOURS, openAt } from '../../shared/weather.js';
 import { makeFx } from './build.js';
 import { askBox } from './ask.js';
+import { plushParts } from './plush.js';
 import { ro } from '../../shared/josa.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -647,6 +648,8 @@ function heldFossil(f, y, out) {
   }
 }
 export function furnShape(id, W, L, held, rand) {
+  const plush = plushParts(id); // 인형뽑기 인형 (client/src/plush.js · 기계 안과 같은 모양)
+  if (plush) return plush;
   const base = id.split('_')[0];
   const wd = woodOf(id);
   const { bark, inner } = wd;

@@ -32,6 +32,7 @@ export function sellPrice(id) {
   if (FLOWER_BY_ID[id]) return FLOWER_BY_ID[id].price ?? FLOWER_PRICE; // 희귀한 색일수록 비싸다
   if (SEED_BY_ID[id]) return Math.floor(SEED_BY_ID[id].price / 2);
   const hi = houseItem(id); // 가구 공방에서 만든 집 부품·가구: 공방 레벨 × 5 + 만들 때 낸 돈 (눈사람 굿즈는 안 판다)
+  if (hi?.def.sell) return hi.def.sell; // 인형뽑기 인형 (shared/gacha.js · 희귀할수록 비싸다)
   if (hi && !hi.def.gift) return hi.def.lv * 5 + (hi.def.price ?? 0);
   return 0;
 }

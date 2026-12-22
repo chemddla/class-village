@@ -923,6 +923,50 @@ function building(id, age, W, D, lv = 5) {
       parts.push(box(0.28, 0.025, 0.01, x, 0.52, mz + 0.115, 0xffffff), box(0.2, 0.02, 0.01, x - 0.03, 0.44, mz + 0.115, 0xf6c1cf), box(0.24, 0.02, 0.01, x, 0.36, mz + 0.113, 0xf7e27a));
     }
     wins = []; lamps = [-0.85];
+  } else if (id === 'gacha') { // 가차샵: 분홍·노랑 통나무 벽 + 라벤더 박공지붕 · 문 양옆 큰 진열 창 (안에 쌓인 인형) · 문 위 둥근 집게 간판
+    //   Lv2 문 옆 캡슐 뽑기 기계 · Lv3 창 아래 꽃상자 · Lv4 처마 밑 알록달록 깃발 줄
+    const rise = Math.min(1.5, bw * 0.34);
+    const PINK_W = 0xf6c1cf, PINK_D = 0xe99ab0, LAV = 0xa98fd8, LAV_D = 0x8a70bd, BUTTER = 0xfff1b8;
+    if (stone) plankWalls(parts, bw, bd, H, { wall: 0xfde6ee, line: 0xf0c4d4, windows: false });
+    else { stoneBase(parts, bw + 0.5, bd + 0.5, 1.1); logWalls(parts, bw, bd, H, { a: PINK_D, b: PINK_W }); }
+    const t = [];
+    gableRoof(t, bd, bw, H, rise, LAV, LAV_D, stone ? 0xfde6ee : BUTTER, wood ? { lines: LAV_D, alt: 0xb9a2e2, ridge: 0x6e58a0, fillLine: 0xf2d98a, step: 0.36 } : {});
+    parts.push(...moved(t, { ry: Math.PI / 2 }));
+    const z = front + (stone ? 0.03 : 0.17), ww = Math.min(1.1, bw / 2 - 0.9);
+    const DOLL_C = [0xfbf3f4, 0xffe066, 0x8fd16a, 0xf7b267, 0xf8b4c4, 0x7ab8f0];
+    for (const sx of [-1, 1]) { // 문 양옆 큰 진열 창: 노랑 테 · 유리 · 안에 쌓인 인형 (머리 공 · 귀) · 창턱
+      const wx = sx * (0.72 + ww / 2);
+      parts.push(box(ww + 0.16, 1.0, 0.08, wx, 1.2, z, 0xffd86b), box(ww, 0.86, 0.04, wx, 1.22, z + 0.03, 0xe4f2f8));
+      parts.push(box(ww + 0.26, 0.06, 0.3, wx, 0.72, z + 0.14, C.plank));
+      for (let k = 0; k < 4; k++) { // 창 안 인형 더미 (아래 셋 · 위 하나)
+        const dx = k < 3 ? (k - 1) * ww * 0.3 : 0, dy = k < 3 ? 0.95 : 1.17, c = DOLL_C[(k + (sx > 0 ? 3 : 0)) % DOLL_C.length];
+        parts.push(ball(0.11, wx + dx, dy, z - 0.06, c), ball(0.035, wx + dx - 0.07, dy + 0.1, z - 0.06, c), ball(0.035, wx + dx + 0.07, dy + 0.1, z - 0.06, c));
+      }
+    }
+    { // 문 위 둥근 간판: 노란 판 · 분홍 테 · 집게 (줄 · 몸통 · 세 갈래 발) · 집게 아래 분홍 인형 공
+      const sy = H + 0.3, sz = front + 0.12;
+      parts.push(cyl(0.42, 0.06, 0, sy, sz, BUTTER, { rx: Math.PI / 2, seg: 20 }), cyl(0.46, 0.04, 0, sy, sz - 0.02, PINK_D, { rx: Math.PI / 2, seg: 20 }));
+      parts.push(box(0.025, 0.18, 0.02, 0, sy + 0.24, sz + 0.06, 0x9aa3ad), box(0.16, 0.08, 0.04, 0, sy + 0.13, sz + 0.07, 0xc0c8d0));
+      for (const k of [-1, 0, 1]) parts.push(paint(new THREE.BoxGeometry(0.03, 0.17, 0.02).rotateZ(k * 0.45).translate(k * 0.05, sy + 0.02, sz + 0.07), 0x9aa3ad));
+      parts.push(ball(0.09, 0, sy - 0.14, sz + 0.06, 0xf28aa0), ball(0.03, -0.06, sy - 0.07, sz + 0.06, 0xf28aa0), ball(0.03, 0.06, sy - 0.07, sz + 0.06, 0xf28aa0));
+    }
+    if (f2) { // 문 옆 캡슐 뽑기 기계: 빨간 받침 · 투명 공 안 알록달록 캡슐 · 은빛 손잡이
+      const x = bw / 2 - 0.35, mz = front + 0.5;
+      parts.push(box(0.42, 0.55, 0.38, x, 0.28, mz, 0xe8584a), box(0.3, 0.06, 0.02, x, 0.42, mz + 0.2, 0x3a3a3a), cyl(0.06, 0.04, x, 0.3, mz + 0.2, 0xc0c8d0, { rx: Math.PI / 2, seg: 10 }));
+      parts.push(ball(0.24, x, 0.78, mz, 0xe4f2f8));
+      [[0xf28aa0, -0.08, 0.7], [0xffd86b, 0.08, 0.72], [0x7ab8f0, 0, 0.84], [0x8fd16a, -0.1, 0.86], [0xb9a2e2, 0.1, 0.88]].forEach(([c, dx, y]) => parts.push(ball(0.06, x + dx, y, mz + 0.1, c)));
+      parts.push(cyl(0.1, 0.05, x, 1.03, mz, 0xe8584a, { seg: 12 }));
+    }
+    if (f3) for (const sx of [-1, 1]) flowerBox(parts, sx * (0.72 + ww / 2), 0.52, z + 0.22, ww + 0.1); // 창 아래 꽃상자
+    if (lv >= 4 || stone) { // 처마 밑 깃발 줄: 분홍·노랑·민트·하늘 세모 깃발
+      const n = 9, y = H - 0.05;
+      for (let k = 0; k < n; k++) {
+        const x = -bw / 2 + 0.2 + (k + 0.5) * ((bw - 0.4) / n), sag = Math.sin(((k + 0.5) / n) * Math.PI) * 0.14;
+        parts.push(paint(new THREE.ConeGeometry(0.08, 0.18, 3).rotateX(Math.PI).translate(x, y - sag - 0.09, front + 0.22), [0xf28aa0, 0xffd86b, 0x7fd8b4, 0x7ab8f0][k % 4]));
+      }
+      parts.push(box(bw - 0.4, 0.012, 0.012, 0, y - 0.07, front + 0.22, 0xffffff));
+    }
+    wins = []; lamps = [-0.85];
   } else if (id === 'salon') { // 미용실: 분홍 통나무 벽 + 박공지붕 · 문 옆 빙글 기둥 (빨강·흰색·파랑 줄) · Lv2 가위 간판 · Lv3 창 · Lv4 등불·꽃상자
     const rise = Math.min(1.6, bw * 0.36);
     if (stone) plankWalls(parts, bw, bd, H, { wall: 0xf4d0d8, line: 0xe2aebb });

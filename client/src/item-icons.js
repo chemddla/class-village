@@ -262,6 +262,7 @@ const WINDOW_GLASS = { wash: SKY };
 const PAPER = (c, pattern = []) => [P('M4 3h14a2.5 2.5 0 0 1 0 5H4a2.5 2.5 0 0 1 0-5z', { wash: tint(c, .35) }),
   P('M5 8h12v10.5c-1.8 0-3 1-3 2.5H5z', { wash: c }), P('M17 18.5c-1.7 0-2.6.9-2.6 2.2', NO), ...pattern];
 const TILE = (c, pattern = []) => [P('M3 3h18v18H3z', { wash: c }), ...pattern];
+const BLUSH = { line: 'none', wash: '#ff9db5' }; // 인형 볼
 const HOUSE = {
   // 집 부품
   floor: (w) => [P('M3 6h18v12H3z', { wash: w }), P('M3 10h18M3 14h18M9 6v4M15 10v4M7 14v4M17 14v4', NO)],
@@ -320,6 +321,17 @@ const HOUSE = {
   wincurtain: () => [P('M5 5h14v14H5z', WINDOW_GLASS), P('M2 4h20', NO), P('M3 4h5c0 5-1 10-3 15H3zM21 4h-5c0 5 1 10 3 15h2z', { wash: PINK }), P('M3.5 13h3.5M17 13h3.5', NO)],
   snowframe: () => [P('M3 3h18v18H3z', { wash: WOOD }), P('M6 6h12v12H6z', WINDOW_GLASS), C(12, 14.6, 2.6, { wash: W_ }), C(12, 10.2, 1.9, { wash: W_ })],
   snowdoll: () => emojiNode('⛄').map(([tg, a]) => [tg, { ...a, wash: W_ }]),
+  // 인형뽑기 인형 (shared/gacha.js DOLLS · 3D 모양은 client/src/plush.js)
+  plushBunny: () => [P('M5.5 11C4 6 4.5 1.8 7 1.8s3.6 3.6 3.4 7.4M13.6 9.2C13.4 5.4 14.5 1.8 17 1.8s3 4.2 1.5 9.2', { wash: '#ffc4d2' }), E(12, 15.2, 9.3, 6.8, { wash: '#fff6f2' }), dot(8, 15), dot(16, 15), C(5.8, 17.6, 1.5, BLUSH), C(18.2, 17.6, 1.5, BLUSH), P('M10.8 17.2c.4 1 2 1 2.4 0', NO)],
+  plushChick: () => [P('M12 5.5V2M12 5.5 9 3.2M12 5.5l3-2.3', NO), C(12, 13.8, 8.3, { wash: '#ffe27a' }), dot(8, 12.8), dot(16, 12.8), C(6.4, 16, 1.5, BLUSH), C(17.6, 16, 1.5, BLUSH), E(12, 15.6, 2.6, 1.7, { line: 'none', wash: '#f07a1e' })],
+  plushFrog: () => [C(6.8, 7, 4, { wash: W_ }), C(17.2, 7, 4, { wash: W_ }), E(12, 15, 10, 6.6, { wash: '#9bdc7c' }), dot(6.8, 7), dot(17.2, 7), C(5.2, 15.5, 1.6, BLUSH), C(18.8, 15.5, 1.6, BLUSH), P('M8 15c2 3.2 6 3.2 8 0', NO)],
+  plushPanda: () => [C(4.8, 5.8, 3, { wash: '#4a4a55' }), C(19.2, 5.8, 3, { wash: '#4a4a55' }), E(12, 13.5, 9.8, 8, { wash: '#fcfbf6' }), E(7.8, 13.4, 1.1, 1.5, { wash: '#4a4a55' }), E(16.2, 13.4, 1.1, 1.5, { wash: '#4a4a55' }), C(5.4, 17, 1.4, BLUSH), C(18.6, 17, 1.4, BLUSH), P('M10.9 16.8c.4.9 1.8.9 2.2 0', NO)],
+  plushCat: () => [P('M3.2 11 3.8 2.8l6 4M20.8 11l-.6-8.2-6 4', { wash: '#ffb8ca' }), E(12, 14, 9.6, 7.6, { wash: '#ffc588' }), P('M12 6.6v2.8', NO), dot(8, 13.6), dot(16, 13.6), C(5.8, 16.6, 1.5, BLUSH), C(18.2, 16.6, 1.5, BLUSH), P('M10.8 16.6c.4 1 2 1 2.4 0', NO)],
+  plushPenguin: () => [E(12, 12, 9.6, 9.4, { wash: '#5b7fae' }), P('M12 8.2c-2-2.6-6.6-1.6-6.6 3.4 0 4.6 3 7.4 6.6 7.4s6.6-2.8 6.6-7.4c0-5-4.6-6-6.6-3.4z', { line: 'none', wash: W_ }), dot(8.6, 11.8), dot(15.4, 11.8), C(7.4, 15, 1.4, BLUSH), C(16.6, 15, 1.4, BLUSH), E(12, 14.4, 2.3, 1.6, { line: 'none', wash: '#f59a1e' })],
+  plushPig: () => [P('M3.6 10.5C2.4 6.5 3 3.4 4.4 3.4c2 0 4.4 1.4 5.4 3.2M20.4 10.5c1.2-4 .6-7.1-.8-7.1-2 0-4.4 1.4-5.4 3.2', { wash: '#ff9db5' }), E(12, 13.8, 9.6, 7.8, { wash: '#ffc9d6' }), dot(6.8, 12), dot(17.2, 12), E(12, 15.2, 4.2, 3, { wash: '#ff9db5' }), dot(10.7, 15.2), dot(13.3, 15.2)],
+  plushDino: () => [P('M4.5 8.5C3.6 5 6 3 8 4.8 8.4 1.4 15.6 1.4 16 4.8c2-1.8 4.4.2 3.5 3.7', { wash: '#ffdc7a' }), E(12, 13.8, 9.6, 7.8, { wash: '#92e3c4' }), dot(7.6, 12), dot(16.4, 12), C(5.4, 15.2, 1.5, BLUSH), C(18.6, 15.2, 1.5, BLUSH), P('M8 16.2c2 2 6 2 8 0M13.4 17.4l.8 1.8 1-2.2', NO)],
+  plushWhale: () => [P('M9 6.2V4M9 4C8 2 5.8 2 5.4 3.6M9 4c1-2 3.2-2 3.6-.4', NO), P('M17 11.5c1.8-.6 2.4-2.4 1.6-5 1.6-.6 2.6.2 2.8 1.6.8-1 1.6-1 1.6.2 0 6-1 13.2-10.6 13.2C5.6 21.5 1.4 18.6 1.4 14.2S5 7.4 9.4 7.4c3.8 0 5.2 3.4 7.6 4.1z', { wash: '#8cc8fa' }), dot(5.6, 13.6), dot(12, 13.6), C(3.9, 16.4, 1.3, BLUSH), C(13.9, 16.4, 1.3, BLUSH), P('M7.8 15.6c.4.9 1.6.9 2 0', NO)],
+  plushUnicorn: () => [P('M9.8 6.8 12 .8l2.2 6z', { wash: GOLD }), P('M3.6 10.5 4 4l5 2.8M20.4 10.5 20 4l-5 2.8', { wash: '#ffb3c6' }), E(12, 14.2, 9.6, 7.6, { wash: '#fffafd' }), C(8.4, 8.6, 2.3, { line: 'none', wash: '#ffb3c6' }), C(12, 8.2, 2.3, { line: 'none', wash: '#fff3a8' }), C(15.6, 8.6, 2.3, { line: 'none', wash: '#b3dcff' }), dot(8, 14.4), dot(16, 14.4), C(5.8, 17, 1.5, BLUSH), C(18.2, 17, 1.5, BLUSH), P('M10.8 17c.4 1 2 1 2.4 0', NO)],
   snowglobe: () => [C(12, 10, 7.2, WINDOW_GLASS), C(12, 12.5, 2.3, { wash: W_ }), C(12, 8.8, 1.6, { wash: W_ }), P('M5.5 17h13l1.5 4.5H4z', { wash: WOOD }), dot(8, 7), dot(16, 8), dot(15, 12.5)],
   // 마당
   yfence: (w) => [P('M2 6.5h20v4H2zM2 13h20v4H2z', { wash: w }), P('M5 4v17M19 4v17', NO)],
