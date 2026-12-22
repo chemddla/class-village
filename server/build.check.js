@@ -96,7 +96,7 @@ assert.ok(!v.work.townhall);
 const sum = (st) => Object.values(st).reduce((t, n) => t + n, 0);
 const lv25 = steps.slice(1).reduce((t, st) => t + sum(st), 0);
 assert.equal(v.thanks.townhall['시험'], sum(steps[0]) + lv25, '돈은 고마운 친구 수에 안 셈');
-assert.equal(p.c, 99999 - 2 * lv25, '레벨업마다 재료 1개당 2C');
+assert.equal(p.c, 99999 - 2 * lv25, '레벨업마다 재료 1개당 2원');
 assert.ok(sent.some(([t, m]) => t === 'built' && m[0] === 'townhall' && m[1] === 5));
 
 // Lv5 다음은 바로 Lv6 공사 (보스·시대 문 없음) · 마을·들판 재료는 안 받고 숲 재료만

@@ -2,7 +2,7 @@
 // 혼자 앉으면 책을 읽고, 같은 테이블에 친구가 앉으면 학생끼리 직접 써서 수다 (보통 채팅과 같은 말풍선) (서버 server/cafe.js · 화면 client/src/cafe.js)
 // 자리·테이블은 shared/house.js CAFE_SEATS (안) · shared/world.js CAFE_TERRACE (테라스)
 
-// 메뉴: lv 카페 레벨부터 · price 값 (C) · color 컵·접시 위 색 (화면 모형) · kind 'drink' 컵 / 'dessert' 접시
+// 메뉴: lv 카페 레벨부터 · price 값 (원) · color 컵·접시 위 색 (화면 모형) · kind 'drink' 컵 / 'dessert' 접시
 export const CAFE_MENU = [
   { id: 'cocoa', name: '따뜻한 코코아', kind: 'drink', lv: 1, price: 8, color: 0x8a5a3c, note: '달콤하고 따뜻해요. 후후 불어 마셔요' },
   { id: 'berryMilk', name: '딸기 우유', kind: 'drink', lv: 1, price: 8, color: 0xf6a9bc, note: '분홍빛 딸기 우유' },

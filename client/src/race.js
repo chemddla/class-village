@@ -711,10 +711,10 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
     if (st.ph === 'ready') return `<b class="big">${sec || '출발!'}</b>`;
     if (st.ph === 'run') {
       const k = myDone();
-      if (k >= 0) return `<b>${k + 1}등</b>으로 들어왔어요! +${st.done[k][2]}코인<br><small>다른 친구들을 기다려요 · ${mmss}</small>`;
+      if (k >= 0) return `<b>${k + 1}등</b>으로 들어왔어요! +${st.done[k][2]}원<br><small>다른 친구들을 기다려요 · ${mmss}</small>`;
       return racer() ? `남은 시간 <b>${mmss}</b><br><small>결승선까지 달려요!</small>` : `친구들이 달리는 중이에요<br><small>${mmss}</small>`;
     }
-    const rows = st.done.map(([, name, coin], i) => `${[ei('🥇'), ei('🥈'), ei('🥉')][i] ?? `${i + 1}.`} ${esc(name)} <small>+${coin}코인</small>`).join('<br>');
+    const rows = st.done.map(([, name, coin], i) => `${[ei('🥇'), ei('🥈'), ei('🥉')][i] ?? `${i + 1}.`} ${esc(name)} <small>+${coin}원</small>`).join('<br>');
     return `경주 끝!<br>${rows || '<small>아무도 들어오지 못했어요</small>'}`;
   }
 

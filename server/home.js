@@ -133,7 +133,7 @@ export function setupHome(room) {
         if (n > k) { w.home.refund[id] = n - k; left += n - k; } else delete w.home.refund[id];
       }
       if (!left) delete w.home.refund;
-      client.send('homeNo', `예전에 지은 집을 해체하고, 지을 때 든 재료를 가방에${back ? `, 낸 돈 ${back.toLocaleString()} C를 지갑에` : ''} 돌려줬어요.${left ? ` 가방이 차서 못 받은 재료 ${left}개는 가방을 비우고 다시 들어오면 받아요.` : ''} 새 집은 마을회관 창구에서 텐트 키트를 받아 지어요`);
+      client.send('homeNo', `예전에 지은 집을 해체하고, 지을 때 든 재료를 가방에${back ? `, 낸 돈 ${back.toLocaleString()}원을 지갑에` : ''} 돌려줬어요.${left ? ` 가방이 차서 못 받은 재료 ${left}개는 가방을 비우고 다시 들어오면 받아요.` : ''} 새 집은 마을회관 창구에서 텐트 키트를 받아 지어요`);
     }
     client.send('homes', { mine: room.who?.get(client.sessionId)?.lot ?? 0, hq: room.who?.get(client.sessionId)?.hq ?? 0, list: [...room.homes].map(([lot, e]) => [lot, e.name, e.home]) });
   });
@@ -305,7 +305,7 @@ export function setupHome(room) {
     if (!clothBuyable(id, clothesDay(Date.now(), !!room.state.freeLook), accShopNear(fromCm(p.x), fromCm(p.z), 1.6))) return no(isAcc(c) ? '소품은 소품샵 진열대 앞에서 사요' : '오늘은 진열되지 않은 옷이에요. 진열이 바뀌었어요');
     const own = clothList(p.cl);
     if (own.includes(id)) return no('이미 가진 옷이에요. 꾸미기(L) 옷장에서 입을 수 있어요');
-    if ((p.c ?? 0) < c.price) return no(`${eun(c.name)} ${c.price} C 예요. 돈이 모자라요`);
+    if ((p.c ?? 0) < c.price) return no(`${eun(c.name)} ${c.price}원이에요. 돈이 모자라요`);
     p.c -= c.price;
     p.cl = [...own, id].join(',');
     // 산 옷은 바로 입고 나갈 수 있다 (가게 어디서든). 원래 입던 옷은 집 옷장에 남는다
@@ -343,7 +343,7 @@ export function setupHome(room) {
     // 얼굴만 바꾸기는 공짜 (무료 다시 하기 차례는 그대로 둔다)
     const free = !o.pick && !!client.userData?.salonFree;
     const price = o.faceOnly ? 0 : o.pick ? SALON_PICK_PRICE : free ? 0 : SALON_PRICE;
-    if ((p.c ?? 0) < price) { client.send('homeNo', `${o.pick ? '머리를 직접 고르려면' : '머리를 하려면'} ${price} C 가 있어야 해요`); return; }
+    if ((p.c ?? 0) < price) { client.send('homeNo', `${o.pick ? '머리를 직접 고르려면' : '머리를 하려면'} ${price}원이 있어야 해요`); return; }
     const next = o.faceOnly ? free : !o.pick && !free;
     client.userData = { ...client.userData, lookAt: now, salonFree: next };
     p.c -= price;
@@ -406,7 +406,7 @@ export function setupHome(room) {
     unstick(w.lot);
     giveSpill(client, p, w); // 계단 자리에 있던 가구 중 옮길 자리가 없던 것
     award(client, p, w);
-    return `${ro(STAGE_NAMES[h.lv])} 넓혔어요! 대출금 ${LOANS[h.lv].toLocaleString()} C는 이 창구에서 갚아요`;
+    return `${ro(STAGE_NAMES[h.lv])} 넓혔어요! 대출금 ${LOANS[h.lv].toLocaleString()}원은 이 창구에서 갚아요`;
   }));
   room.onMessage('homePay', (client, n) => desk(client, (h, p, no, w) => {
     const pay = Math.min(Math.floor(Number(n)) || 0, h.debt, p.c ?? 0);
@@ -415,11 +415,11 @@ export function setupHome(room) {
     p.c -= pay;
     h.debt -= pay;
     award(client, p, w); // 꾸미기 퀘스트 '대출금 다 갚기'
-    return h.debt ? `${pay.toLocaleString()} C를 갚았어요. 남은 빚 ${h.debt.toLocaleString()} C` : '빚을 다 갚았어요! 이제 집을 더 넓힐 수 있어요';
+    return h.debt ? `${pay.toLocaleString()}원을 갚았어요. 남은 빚 ${h.debt.toLocaleString()}원` : '빚을 다 갚았어요! 이제 집을 더 넓힐 수 있어요';
   }));
   room.onMessage('homeMove', (client) => desk(client, (h, p, no, w) => {
     if (!h.at) return no('아직 친 집이 없어요');
-    if ((p.c ?? 0) < MOVE_PRICE) return no(`이사하려면 ${MOVE_PRICE} C가 있어야 해요`);
+    if ((p.c ?? 0) < MOVE_PRICE) return no(`이사하려면 ${MOVE_PRICE}원이 있어야 해요`);
     for (const [sid, q] of room.state.players) { // 집 안에 있던 친구는 문 밖으로 (접기 전에)
       if (roomAt(fromCm(q.x), fromCm(q.z)) !== w.lot) continue;
       const c = room.clients?.find((k) => k.sessionId === sid);

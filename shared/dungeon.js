@@ -188,7 +188,7 @@ export const DG_KIND = DG_SLOTS.map(() => 0);
 export const dgOf = (k, kind = DG_KIND[k]) => DUNGEONS[kind] ?? DUNGEONS[0];
 // 그 던전·난이도 입장 레벨 · 몬스터 레벨 (구역이 깊을수록 높다) · 체력·경험치 배수 (정예 · 함께 들어간 사람 수 n)
 export const dgEntryLv = (kind, d) => DUNGEONS[kind].lv[d];
-// 입장료 (C, 2026-12-17 돈 쓸 곳): 던전 차례 × 난이도. 보상 상자 돈(shared/loot.js DG_BOXES)의 4분의 1쯤.
+// 입장료 (원, 2026-12-17 돈 쓸 곳): 던전 차례 × 난이도. 보상 상자 돈(shared/loot.js DG_BOXES)의 4분의 1쯤.
 // 처음 가는 애기곰의 숲길 쉬움은 공짜 · 상점이 Lv1 이 되기 전(팔아서 돈을 벌 수 없을 때)은 모두 공짜 · 출발 전에 나가면 돌려준다 (server/dungeon.js)
 export const DG_FEE = [
   [0, 150, 250, 400], // 애기곰의 숲길

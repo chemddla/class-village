@@ -871,7 +871,7 @@ export function createDuel({ scene, camera, toast, getRoom, setYaw, onHurt, ammo
     const won = w === mine()?.[2];
     const names = w < 0 ? '' : st.members.filter((m) => m[2] === w).map((m) => `<span>${esc(m[1])}</span>`).join('');
     return `<div class="cup">${ei(w < 0 ? '🤝' : '🏆')}</div><b class="t${w}">${w < 0 ? '비겼어요!' : `${TEAM[w].name} 팀 승리!`}</b>
-      ${names ? `<div class="names">${names}</div>` : ''}<p>${won ? '우리 팀이 이겼어요!' : '수고했어요!'} +${won ? DUEL_PRIZE.win : DUEL_PRIZE.lose}코인</p>`;
+      ${names ? `<div class="names">${names}</div>` : ''}<p>${won ? '우리 팀이 이겼어요!' : '수고했어요!'} +${won ? DUEL_PRIZE.win : DUEL_PRIZE.lose}원</p>`;
   }
 
   // 데스매치 점수판: 두 팀 쓰러뜨린 수 · 남은 시간 · 화살 (쓰러지면 다시 살아나기까지)

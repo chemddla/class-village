@@ -51,7 +51,7 @@ export function setupDungeon(room) {
     const r = runs[k];
     warpOut(client, p, gate ?? dgGateOf(r.kind));
     const back = r.started ? 0 : r.paid.get(client.sessionId) ?? 0; // 출발 전에 나가면 입장료를 돌려준다
-    if (back > 0) { p.c = Math.min(MONEY_MAX, (p.c ?? 0) + back); client.send('dgMsg', `출발 전에 나와서 입장료 ${back} C를 돌려받았어요`); }
+    if (back > 0) { p.c = Math.min(MONEY_MAX, (p.c ?? 0) + back); client.send('dgMsg', `출발 전에 나와서 입장료 ${back}원을 돌려받았어요`); }
     r.paid.delete(client.sessionId);
     r.members.delete(client.sessionId);
     if (r.diff >= 0 && !r.members.size) reset(k);
@@ -95,14 +95,14 @@ export function setupDungeon(room) {
   const feeOf = (client, p, d, kind) => {
     const fee = dgFee(kind, d, buildLevel(room.village, 'shop'));
     if ((p.c ?? 0) >= fee) return fee;
-    client.send('dgNo', `${DUNGEONS[kind].name} ${DG_DIFFS[d].name} 입장료는 ${fee} C예요. ${fee - (p.c ?? 0)} C 더 모아 봐요`);
+    client.send('dgNo', `${DUNGEONS[kind].name} ${DG_DIFFS[d].name} 입장료는 ${fee}원이에요. ${fee - (p.c ?? 0)}원 더 모아 봐요`);
     return -1;
   };
   const pay = (client, p, r, fee) => {
     if (fee <= 0) return;
     p.c = Math.max(0, (p.c ?? 0) - fee);
     r.paid.set(client.sessionId, fee);
-    client.send('dgMsg', `입장료 ${fee} C를 냈어요 (출발 전에 나가면 돌려받아요)`);
+    client.send('dgMsg', `입장료 ${fee}원을 냈어요 (출발 전에 나가면 돌려받아요)`);
   };
   // 출발 전인 판에 함께 들어감
   function join(client, p, k) {

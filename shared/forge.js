@@ -46,9 +46,9 @@ export function enhStep(id, up = []) {
 const recipeOf = (id, up = []) => RECIPES.find((x) => (enhKind(id) === 'armor' ? x.armor : up.includes(id) ? x.up : x.tool) === id);
 export const enhName = (id, up = []) => ARMOR_BY_ID[id]?.name ?? (up.includes(id) ? STONE_UP[id]?.name : null) ?? recipeOf(id, up)?.name ?? id;
 
-// 지금 수치 n 에서 한 번 강화하는 값: 돈 = 만든 값(적어도 100)의 30% × 1.7^n (10 C 단위로 올림) · 철광석 1 + n/2 · +5 부터 금광석 n-4
+// 지금 수치 n 에서 한 번 강화하는 값: 돈 = 만든 값(적어도 100)의 30% × 1.7^n (10원 단위로 올림) · 철광석 1 + n/2 · +5 부터 금광석 n-4
 // 2026-12-17: 돈 쓸 곳이 모자라 단계마다 크게 오르게 했다 (예전: 만든 값의 (n+1)×10%).
-//   나무 한손검(150 C) +0→+1 50 C · +9→+10 5,340 C / 곰 무기(400 C) 120 C · 14,240 C / 1500 C 무기 450 C · 53,370 C
+//   나무 한손검(150원) +0→+1 50원 · +9→+10 5,340원 / 곰 무기(400원) 120원 · 14,240원 / 1500원 무기 450원 · 53,370원
 export const ENH_GROW = 1.7;
 export function enhCost(id, n, up = []) {
   const base = recipeOf(id, up)?.price ?? 30;
@@ -66,7 +66,7 @@ export function cannotEnhance(id, { own = [], armors = [], up = [], en = {}, for
   if (n >= enhCap(forge)) return `제련소가 ${lvGa(Math.floor(n / 2) + 1)} 되면 ${ro(`+${n + 1}`)} 강화할 수 있어요`;
   const c = enhCost(id, n, up);
   for (const [m, k] of Object.entries(c.cost)) if (countMat(bag, m) < k) return LACK;
-  if (money < makePrice(c, shop)) return `돈이 모자라요. ${makePrice(c, shop) - money} ${MONEY} 더 모아 봐요`;
+  if (money < makePrice(c, shop)) return `돈이 모자라요. ${makePrice(c, shop) - money}${MONEY} 더 모아 봐요`;
   return '';
 }
 

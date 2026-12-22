@@ -1,6 +1,6 @@
 // 마을 창고: 반 모두가 함께 쓰는 공용 창고. 마을회관 앞 꾸미기 작업대에서 재료·돈을 내 개설하고 레벨을 올리면, 광장에 창고 상자가 생긴다.
 // 아무나 내 가방의 물건을 넣고, 아무나 꺼내 간다. 칸: 물건 한 종류가 한 칸 (가방과 같은 규칙), 레벨마다 칸이 는다.
-// 돈(C)도 맡긴다: 칸을 쓰지 않고 따로 쌓인다 (MONEY_MAX 까지)
+// 돈(원)도 맡긴다: 칸을 쓰지 않고 따로 쌓인다 (MONEY_MAX 까지)
 // 마을 저장: v.store = { lv: 0~, items: { [물건 id]: 개수 }, c: 맡긴 돈 } (공유 창고: 반 친구 모두)
 // 개인 창고: 같은 상자 안 나만 쓰는 칸. 학생 저장 ms = { items, c } (레벨은 마을 창고 레벨을 따른다)
 import { MATS, countMat } from './ages.js';
@@ -39,7 +39,7 @@ export function cannotStoreUp(store, { bag, hall = 0, shop = 0, money = 0 }) {
   if (!k) return '마을 창고를 끝까지 올렸어요';
   if (next > hall) return `마을회관이 ${lvGa(next)} 되면 ${next === 1 ? '열' : '올릴'} 수 있어요`;
   if (Object.entries(k.cost).some(([m, n]) => countMat(bag, m) < n)) return LACK;
-  if (money < storePrice(next, shop)) return `돈이 모자라요. ${storePrice(next, shop)} C가 있어야 해요`;
+  if (money < storePrice(next, shop)) return `돈이 모자라요. ${storePrice(next, shop)}원이 있어야 해요`;
   return '';
 }
 

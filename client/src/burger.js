@@ -93,7 +93,7 @@ export function createBurger({ toast, getRoom, setInput }) {
         <li>레벨 2부터는 ${ei('🛢')} <b>튀김기</b>와 ${ei('🥤')} <b>음료 기계</b>도 써요<br>음료는 알맞게 차면 꺼내요 (오래 두면 넘쳐요)</li>
       </ol>
       <div class="bg-levels">${LEVELS.map((L, i) => `<button type="button" class="bg-lv" data-act="start" data-lv="${i + 1}">
-        <b>레벨 ${i + 1} · ${L.name} <small>· 최대 ${BURGER_PRIZE_MAX[i]}코인</small></b><small>${L.about}</small>${best[i + 1] ? `<small class="bg-best">최고 ${best[i + 1]}점</small>` : ''}</button>`).join('')}</div>
+        <b>레벨 ${i + 1} · ${L.name} <small>· 최대 ${BURGER_PRIZE_MAX[i]}원</small></b><small>${L.about}</small>${best[i + 1] ? `<small class="bg-best">최고 ${best[i + 1]}점</small>` : ''}</button>`).join('')}</div>
       <div class="bg-btns"><button type="button" data-act="close">나가기</button></div>
     </div>`;
   }
@@ -414,7 +414,7 @@ export function createBurger({ toast, getRoom, setInput }) {
       ${record ? '<p class="bg-best">이 레벨 최고 점수!</p>' : ''}
       <p>${ei('😋')} 만족한 손님 <b>${g.served}명</b> · ${ei('😡')} 화난 손님 <b>${g.angry}명</b></p>
       <p>${msg}</p>
-      <p class="bg-prize">코인 받는 중…</p>
+      <p class="bg-prize">상금 받는 중…</p>
       <div class="bg-btns"><button type="button" class="party-main" data-act="start" data-lv="${g.lv}">다시 하기</button><button type="button" data-act="levels">레벨 고르기</button><button type="button" data-act="close">나가기</button></div>
     </div>`;
   }
@@ -426,7 +426,7 @@ export function createBurger({ toast, getRoom, setInput }) {
     if (a === 'start') start(Number(el.dataset.lv) || lastLv);
     else if (a === 'levels') intro();
     else if (a === 'close') close();
-    else if (a === 'quit') askBox('그만할까요?\n이번 판 코인은 받을 수 없어요.', { title: '그만하기', yes: '그만하기', no: '계속하기', danger: true }).then((ok) => ok && close());
+    else if (a === 'quit') askBox('그만할까요?\n이번 판 상금은 받을 수 없어요.', { title: '그만하기', yes: '그만하기', no: '계속하기', danger: true }).then((ok) => ok && close());
     else act(a, el);
   });
   panel.addEventListener('click', (e) => {
@@ -438,7 +438,7 @@ export function createBurger({ toast, getRoom, setInput }) {
     attach(r) {
       r.onMessage('burgerPrize', (coin) => {
         const el = root.querySelector('.bg-prize');
-        if (el) el.textContent = coin > 0 ? `+${coin}코인을 받았어요!` : '이번 판은 코인이 없어요';
+        if (el) el.textContent = coin > 0 ? `+${coin}원을 받았어요!` : '이번 판은 상금이 없어요';
       });
     },
   };

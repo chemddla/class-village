@@ -763,7 +763,7 @@ export function skillOf(id, job, j2 = '') {
 }
 // ── 2차 전직 (docs/2차_전직_설계.md) ──
 // 1차 직업(base)으로 JOB2_LEVEL 이 되면 퀘스트가 열린다. 갈래 하나를 골라(Player.jq) 단계(Player.js)를 차례로 깬다
-//   1·2단계: 그 직업다운 일을 n 만큼 (Player.jn 이 센다) · 3단계: 작업대에서 그 직업 무기 만들기 → 2차 직업(Player.j2)이 정해지고 못 바꾼다
+//   1·2단계: 그 직업다운 일을 n 만큼 (Player.jn 이 센다) · 3단계: 작업대에서 그 직업 무기 만들기 → 2차 직업(Player.j2)이 정해지고, 그 뒤에는 마을회관에서 돈을 내고 바꾼다 (shared/jobchange.js)
 //   도중에는 몇 번이든 포기하고 다른 갈래로 바꿀 수 있다 (쌓은 것은 사라진다). Player.job 은 1차 직업 그대로 둔다
 // steps[i]: by 무엇을 세는지 · n 얼마나 · what 할 일 · tip 도움말 · xp 그 단계를 마치면 받는 경험치
 //   1·2단계는 아직 2차 무기·특성이 없으니 1차 직업 무기로 할 수 있는 일만. 깊은 숲·안개 늪 몬스터(필드보스 포함, 던전 몬스터는 안 셈)만 센다 (server/job2.js job2Kill)
@@ -1077,9 +1077,9 @@ export function inGale(ax, az, rot, bx, bz, len = SKILLS.gale.dist, width = SKIL
   const side = dx * Math.cos(rot) - dz * Math.sin(rot);
   return ahead > -len - 0.3 && ahead < 0.9 && Math.abs(side) < width;
 }
-// 스킬을 아는지: 퀘스트로 배운 것(sk) 이거나, 퀘스트가 없는 직업 스킬이면 그 직업으로 그 레벨이 됐는지
+// 스킬을 아는지: 퀘스트로 배운 것(sk · 직업 스킬은 지금 그 직업일 때만: 직업을 바꿔도 sk 에는 남아 있다) 이거나, 퀘스트가 없는 직업 스킬이면 그 직업으로 그 레벨이 됐는지
 // j2: 2차 직업. 2차 직업 액티브(SKILLS[…].j2)는 그 2차 직업이어야 안다
-export const knowsSkill = (id, sk, job, lv, j2 = '') => sk.includes(id) || (!SKILL_QUESTS[id] && !!SKILLS[id]?.job && SKILLS[id].job === job && lv >= SKILLS[id].lv && (!SKILLS[id].j2 || SKILLS[id].j2 === j2) && !SKILLS[id].later); // later: 아직 배울 수 없는 스킬
+export const knowsSkill = (id, sk, job, lv, j2 = '') => (sk.includes(id) && (!SKILLS[id]?.job || SKILLS[id].job === job)) || (!SKILL_QUESTS[id] && !!SKILLS[id]?.job && SKILLS[id].job === job && lv >= SKILLS[id].lv && (!SKILLS[id].j2 || SKILLS[id].j2 === j2) && !SKILLS[id].later); // later: 아직 배울 수 없는 스킬
 // 강타에 맞는지: 보통 휘두르기보다 멀리·넓게 (앞쪽 1.8m · 좌우 약 69°)
 export function inStrike(ax, az, rot, bx, bz) {
   const dx = bx - ax;

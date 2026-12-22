@@ -709,6 +709,7 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 .shop-tabs button.on { background: #ffe3a3; color: var(--ink); }
 /* 건물 창 위 탭 한 줄 [세부 탭들 … | 건물 업그레이드] (main.js subTabs · hallTabs): 많으면 두 줄 · 업그레이드는 끝에 다른 색 */
 .shop-tabs.sub-bar { flex-wrap: wrap; gap: 4px; }
+.shop-tabs.hall-tabs { display: grid; grid-template-columns: 1fr 1fr; margin-right: 30px; } /* 마을회관: 탭 넷을 두 줄로, 닫기 단추 자리는 비움 */
 .shop-tabs.sub-bar button { flex: 1 0 auto; padding: 6px 8px; font-size: 12px; white-space: nowrap; }
 .shop-tabs.sub-bar button svg { width: 15px; height: 15px; vertical-align: -3px; }
 .shop-tabs.sub-bar button.up { background: #e3ecd9; }
@@ -757,6 +758,15 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 .shop-row .btns { display: flex; gap: 6px; }
 .shop-row button, #shop-panel .shop-all { padding: 4px 10px; border-radius: 8px; border: 0; background: #ffd27a; font-weight: 800; cursor: pointer; }
 .shop-row button:disabled { background: #eee; color: #aaa; cursor: default; }
+.jc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; margin: 4px 0 8px; } /* 마을회관 직업 바꾸기 (job-change.js) */
+.jc-grid button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px; border: 2px solid #e2d5bc; border-radius: 12px; background: #fffaf0; color: var(--ink); font-size: 12px; font-weight: 800; cursor: pointer; }
+.jc-grid button.on { border-color: #e0a23a; background: #ffe3a3; }
+.jc-grid svg { width: 30px; height: 30px; }
+.jc-info { padding: 8px 10px; border-radius: 12px; background: #f7eedb; font-size: 12px; }
+.jc-info p { margin: 4px 0 0; line-height: 1.5; }
+.jc-info svg { width: 20px; height: 20px; vertical-align: -5px; margin-right: 2px; }
+#shop-panel .shop-all:disabled { background: #eee; color: #aaa; cursor: default; }
+.jc-note { margin-top: 10px; }
 #shop-panel .shop-all { width: 100%; margin-top: 10px; padding: 8px; background: #ffc14d; }
 #stats .stat.money em { font-weight: 900; color: #c98a12; white-space: nowrap; }
 #stats .stat.money.gain em { animation: money-gain 0.6s ease-out; }

@@ -157,7 +157,7 @@ export function createSalonQuiz(el, { send, money, current, preview }) {
   const show = () => preview({ base, ...face, ...(step === 'pick' && pick.hair ? { hair: pick.hair } : {}), ...(step === 'pick' && pick.hairColor ? { hairColor: pick.hairColor } : {}) });
   const order = (extra) => { waiting = true; send('salonHair', { base, face, ...extra }); render(); setTimeout(() => { waiting = false; render(); }, 1500); };
   function render() {
-    let h = `<p class="inv-help"><b>머리 하기</b> · 무작위 ${free ? '<b>무료 1번</b>' : `${SALON_PRICE} C`} · 직접 고르기 ${SALON_PICK_PRICE} C</p>`;
+    let h = `<p class="inv-help"><b>머리 하기</b> · 무작위 ${free ? '<b>무료 1번</b>' : `${SALON_PRICE}원`} · 직접 고르기 ${SALON_PICK_PRICE}원</p>`;
     const poor = (n) => money() < n;
     if (waiting) h += '<p class="salon-q">싹둑싹둑… 두근두근…</p>';
     else if (result) {
@@ -172,8 +172,8 @@ export function createSalonQuiz(el, { send, money, current, preview }) {
         h += `<p class="inv-help">${t}</p><div class="look-row">${list.map((v) => `<button type="button" class="${face[k] === v ? 'on' : ''}" data-face="${k}" data-v="${v}">${esc(styles[v]?.label ?? v)}</button>`).join('')}</div>`;
       }
       h += '<p class="salon-q">머리는 어떻게 할까요?</p><div class="look-row">'
-        + `<button type="button" data-step="quiz" ${!free && poor(SALON_PRICE) ? 'disabled' : ''}>맡기기 (${free ? '무료' : `${SALON_PRICE} C`})</button>`
-        + `<button type="button" data-step="pick" ${poor(SALON_PICK_PRICE) ? 'disabled' : ''}>직접 고르기 (${SALON_PICK_PRICE} C)</button>`
+        + `<button type="button" data-step="quiz" ${!free && poor(SALON_PRICE) ? 'disabled' : ''}>맡기기 (${free ? '무료' : `${SALON_PRICE}원`})</button>`
+        + `<button type="button" data-step="pick" ${poor(SALON_PICK_PRICE) ? 'disabled' : ''}>직접 고르기 (${SALON_PICK_PRICE}원)</button>`
         + '<button type="button" data-step="base">뒤로</button></div>'
         + '<div class="look-row"><button type="button" data-faceonly="1">머리는 그대로, 얼굴만 바꾸기 (무료)</button></div>';
     } else if (step === 'quiz' && answers.length < SALON_QUIZ.length) {
@@ -182,13 +182,13 @@ export function createSalonQuiz(el, { send, money, current, preview }) {
     } else if (step === 'quiz') {
       const no = !free && poor(SALON_PRICE);
       h += `<p class="salon-q">${answers.map((a, i) => esc(SALON_QUIZ[i].a[a])).join(' · ')}</p>`
-        + `<div class="look-row"><button type="button" data-go="1" ${no ? 'disabled' : ''}>머리 하기 (${free ? '무료' : `${SALON_PRICE} C`})</button><button type="button" data-step="face">뒤로</button></div>`
-        + (no ? `<p class="inv-help">돈이 ${SALON_PRICE} C 있어야 해요</p>` : '');
+        + `<div class="look-row"><button type="button" data-go="1" ${no ? 'disabled' : ''}>머리 하기 (${free ? '무료' : `${SALON_PRICE}원`})</button><button type="button" data-step="face">뒤로</button></div>`
+        + (no ? `<p class="inv-help">돈이 ${SALON_PRICE}원 있어야 해요</p>` : '');
     } else if (step === 'pick') {
       h += `<p class="inv-help">머리 모양</p><div class="look-row">${salonHairs(base).map((v) => `<button type="button" class="${pick.hair === v ? 'on' : ''}" data-hair="${v}">${esc(HAIRSTYLES[v]?.label ?? v)}</button>`).join('')}</div>`
         + `<p class="inv-help">머리색</p><div class="look-row">${SALON_COLORS.map((c) => `<button type="button" class="${pick.hairColor === c ? 'on' : ''}" data-color="${esc(c)}">${dot(c)}</button>`).join('')}</div>`
-        + `<div class="look-row"><button type="button" data-pick="1" ${!pick.hair || !pick.hairColor || poor(SALON_PICK_PRICE) ? 'disabled' : ''}>이 머리로 하기 (${SALON_PICK_PRICE} C)</button><button type="button" data-step="face">뒤로</button></div>`
-        + (poor(SALON_PICK_PRICE) ? `<p class="inv-help">돈이 ${SALON_PICK_PRICE} C 있어야 해요</p>` : '');
+        + `<div class="look-row"><button type="button" data-pick="1" ${!pick.hair || !pick.hairColor || poor(SALON_PICK_PRICE) ? 'disabled' : ''}>이 머리로 하기 (${SALON_PICK_PRICE}원)</button><button type="button" data-step="face">뒤로</button></div>`
+        + (poor(SALON_PICK_PRICE) ? `<p class="inv-help">돈이 ${SALON_PICK_PRICE}원 있어야 해요</p>` : '');
     }
     el.innerHTML = h;
     const on = (sel, fn) => { for (const b of el.querySelectorAll(sel)) b.onclick = () => fn(b.dataset); };

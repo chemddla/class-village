@@ -49,7 +49,7 @@ console.log('shop.check: potions ok');
   assert.equal(repairRecipe('club', [], 1).price, 15);
   assert.deepEqual(repairRecipe('club', [], 2999).cost, { oak: 1, graystone: 1 }); // 조금 닳음: 1개씩
   assert.equal(repairRecipe('club', [], 2999).price, 1);
-  assert.equal(repairRecipe('club', [], 1500).price, 8); // 반 닳음: 30C 의 1/4 올림
+  assert.equal(repairRecipe('club', [], 1500).price, 8); // 반 닳음: 30원의 1/4 올림
   assert.equal(repairRecipe('club', [], 3000), null); // 새것 (몽둥이 내구도 3000)
   assert.equal(repairRecipe('club', [], 0), null);
   assert.equal(repairRecipe('club', [], 1.5), null);

@@ -49,7 +49,7 @@ export function createDonateBox(scene) {
     x.fillStyle = on ? '#f29a4a' : '#e2574c'; x.fillRect(20, 62, 216 * k, 26);
     x.strokeStyle = '#5a3820'; x.lineWidth = 3; x.strokeRect(20, 62, 216, 26);
     x.fillStyle = '#5a3820'; x.font = 'bold 22px sans-serif';
-    x.fillText(`${Math.floor(k * 100)}% · 목표 ${DONATE_GOAL.toLocaleString()} C`, 128, 115);
+    x.fillText(`${Math.floor(k * 100)}% · 목표 ${DONATE_GOAL.toLocaleString()}원`, 128, 115);
     tex.needsUpdate = true;
   };
   draw(null);
@@ -70,7 +70,7 @@ export function renderDonatePanel(el, { donate: d, money = 0, me = '', send }) {
   const k = Math.min(1, c / DONATE_GOAL);
   const on = feastOn(d);
   let h = `<h3>학급 기부함 <small>내 돈 ${fmtC(money)}</small></h3>`;
-  h += `<p class="inv-help">반 친구들이 함께 <b>${fmtC(DONATE_GOAL)}</b>를 모으면<br><b>마을 잔치</b>가 열려요!<br>잔치 동안 <b>${FEAST.min}분</b>, 반 모두 몬스터 경험치가 <b>${FEAST.xp}배</b>예요.</p>`;
+  h += `<p class="inv-help">반 친구들이 함께 <b>${fmtC(DONATE_GOAL)}</b>을 모으면<br><b>마을 잔치</b>가 열려요!<br>잔치 동안 <b>${FEAST.min}분</b>, 반 모두 몬스터 경험치가 <b>${FEAST.xp}배</b>예요.</p>`;
   if (on) h += `<p class="note ok">${ei('🎉')} 지금 마을 잔치 중! 앞으로 ${mins(d.until - Date.now())}분 남았어요</p>`;
   h += `<p class="inv-label">모인 돈 <small>${fmtC(c)} / ${fmtC(DONATE_GOAL)}${on && c >= DONATE_GOAL ? ' · 잔치가 끝나면 바로 다음 잔치' : ''}</small></p>`;
   h += `<div class="donate-bar"><i style="width:${(k * 100).toFixed(1)}%"></i></div>`;

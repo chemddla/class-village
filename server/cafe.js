@@ -23,7 +23,7 @@ export function setupCafe(room) {
     const far = Math.hypot(Math.max(0, Math.abs(x - CAFE_COUNTER.x) - CAFE_COUNTER.w / 2), Math.max(0, Math.abs(z - CAFE_COUNTER.z) - CAFE_COUNTER.d / 2));
     if (roomAt(x, z) !== CAFE_LOT || far > REACH) { client.send('shopNo', '카페 안 주문 계산대 앞에서 주문해요'); return; }
     if (p.cf) { client.send('shopNo', '아직 다 안 먹었어요. 자리에 앉아 천천히 먹고 또 시켜요'); return; }
-    if ((p.c ?? 0) < m.price) { client.send('shopNo', `돈이 모자라요. ${m.price} C가 있어야 해요`); return; }
+    if ((p.c ?? 0) < m.price) { client.send('shopNo', `돈이 모자라요. ${m.price}원이 있어야 해요`); return; }
     p.c -= m.price;
     p.cf = m.id;
     orderAt.set(client.sessionId, Date.now());

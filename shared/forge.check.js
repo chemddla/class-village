@@ -31,7 +31,7 @@ assert.equal(armorBonus(['woodHelm'], { woodHelm: 2 }).def - armorBonus(['woodHe
 
 // 값: 오를수록 비싸고, +5 부터 금광석
 assert.ok(enhCost('woodSword', 9).price > enhCost('woodSword', 0).price);
-assert.equal(enhCost('woodSword', 0).price, 50, '나무 한손검(150 C) +0 → +1');
+assert.equal(enhCost('woodSword', 0).price, 50, '나무 한손검(150원) +0 → +1');
 for (let n = 1; n < ENH_MAX; n++) assert.ok(enhCost('woodSword', n).price >= enhCost('woodSword', n - 1).price * 1.6, `단계마다 크게 오른다 ${n}`);
 assert.equal(enhCost('woodSword', 9, ['woodSword']).price, 14240, '곰 무기 +9 → +10');
 assert.equal(enhCost('woodSword', 4).cost.goldore, undefined);

@@ -77,7 +77,7 @@ export function setupBuild(room, { all }) {
     let k;
     if (mat === 'coin') { // 돈은 가방이 아니라 가진 C 에서 (경험치는 주지 않는다)
       k = Math.min(n, left, p.c ?? 0);
-      if (!k) return no('돈(C)이 없어요. 모은 것을 상점에 팔면 돈이 생겨요');
+      if (!k) return no('돈(원)이 없어요. 모은 것을 상점에 팔면 돈이 생겨요');
       p.c -= k;
     } else {
       k = takeMats(p.bag, { [mat]: Math.min(n, left) });

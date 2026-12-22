@@ -20,7 +20,7 @@ import { toolSvg } from './item-icons.js';
 import { eul, ro } from '../../shared/josa.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-export const fmtC = (n) => `${Number(n || 0).toLocaleString('ko-KR')} ${MONEY}`;
+export const fmtC = (n) => `${Number(n || 0).toLocaleString('ko-KR')}${MONEY}`;
 
 // ── 상점 계산대: 상점 건물(처음부터 지어져 있음, client/src/build.js) 앞에서 X로 상점 창을 연다. 사람 상인은 두지 않는다 ──
 
@@ -315,13 +315,13 @@ export const TUT = [
     text: '<b>서쪽</b>의 <b>상점 표지판</b>에도 재료를 내 봐요.<br>건물은 마을회관 레벨만큼 높일 수 있어요.',
     done: (c) => c.flags.gaveShop || c.shopLv >= 1 || c.hallLv < 1 }, // 상점에 낸 것만 센다 (작업장에 낸 것으로 넘어가지 않게) · 마을회관이 아직 Lv1 이 아니면 상점에 낼 수 없으니 넘어간다
   { icon: '🏏', title: '몽둥이 만들기', go: (c) => (c.shopLv >= 1 && c.money < CLUB_PRICE ? 'counter' : 'workbench'), // 돈이 모자라면 먼저 상점으로
-    text: `작업대에서 <b>나무 몽둥이</b>(참나무 목재 4 · 회색 돌멩이 2)를 만들어요.<br>상점이 지어진 뒤에는 <b>${CLUB_PRICE} C</b>도 들어요. 돈은 상점에 과일을 팔아 벌어요.`,
+    text: `작업대에서 <b>나무 몽둥이</b>(참나무 목재 4 · 회색 돌멩이 2)를 만들어요.<br>상점이 지어진 뒤에는 <b>${CLUB_PRICE}원</b>도 들어요. 돈은 상점에 과일을 팔아 벌어요.`,
     done: (c) => c.own.includes('club') || c.smithLv < 1 }, // 작업장이 아직 Lv1 이 아니면 넘어간다
   { icon: '⚔️', title: '첫 사냥', go: 'monster',
     text: '몽둥이는 만들면 저절로 손에 들어요 (무기 바꾸기는 메뉴 → <b>장비</b>).<br>광장 남쪽 <b>포탈</b>로 들판에 가서 몬스터에게 <b>Z</b>로 공격해요.',
     done: (c) => c.flags.hunted },
   { icon: '🛒', title: '상점에 팔기', go: 'counter',
-    text: `<b>서쪽 큰길</b>의 <b>상점</b>에 들어가 <b>무인 계산대</b> 앞에서 <b>X</b>를 눌러요.<br>과일이나 꽃을 팔면 ${MONEY}를 벌 수 있어요.`,
+    text: `<b>서쪽 큰길</b>의 <b>상점</b>에 들어가 <b>무인 계산대</b> 앞에서 <b>X</b>를 눌러요.<br>과일이나 꽃을 팔면 돈을 벌 수 있어요.`,
     done: (c) => c.money > 0 || c.shopLv < 1 }, // 상점이 아직 Lv1 이 아니면 넘어가고, 지은 뒤에 팔면 된다
   { icon: '📦', title: '마을 창고 쓰기', go: (c) => (c.storeLv >= 1 ? 'store' : 'townBench'),
     text: '<b>광장 북서쪽</b>의 <b>마을 창고</b> 앞에서 <b>X</b>를 눌러 물건을 넣고 꺼내요.<br>반 모두가 함께 써요!<br>'
@@ -411,7 +411,7 @@ export const MAIN = [
     // 2026-12-19: 일반 집은 Lv 10 부터 (HOUSE_NEED_LV) 라 2장에서 이 장(Lv10) 맨 앞으로 옮겼다 (shared/world.js 판 7)
     { icon: '🏡', title: '일반 집으로 넓히기', go: 'homeDesk',
       text: `<b>Lv ${HOUSE_NEED_LV[1]}</b>이 되어 이제 텐트를 넓힐 수 있어요! <b>마을회관 창구</b>의 <b>집 창구</b> 탭에서 <b>일반 집으로 넓히기</b>를 눌러요.<br>`
-        + `돈이 없어도 돼요. <b>대출금 ${LOANS[1].toLocaleString()} C</b>는 같은 창구에서 조금씩 갚아요.`,
+        + `돈이 없어도 돼요. <b>대출금 ${LOANS[1].toLocaleString()}원</b>은 같은 창구에서 조금씩 갚아요.`,
       done: (c) => c.houseLv >= 1, blocked: (c) => needHall(c) || (c.hasDoor ? '' : '먼저 텐트를 쳐야 넓힐 수 있어요.') },
     { icon: '🪨', title: '돌 생활 도구 만들기', go: 'workbench',
       text: `작업대에서 <b>돌 도끼</b>·<b>돌 곡괭이</b>·<b>돌 삽</b>을 만들어요. 더 튼튼하고 좋은 재료가 잘 나와요.<br>부싯돌은 들판의 <b>푸른 바위</b>에서 캐요.`,
@@ -431,7 +431,7 @@ export const MAIN = [
     bagStep(6, '🧸', '<b>애기곰의 털</b>은 들판 던전의 애기곰을 쓰러뜨려 얻어요.'),
     // 돈을 모으는 데 시간이 걸리니 '나중에 할래요'로 넘길 수 있다
     { icon: '💰', title: '빚 갚고 집 넓히기', go: 'homeDesk',
-      text: `사냥·일일 퀘스트로 돈을 모아 <b>마을회관 창구</b>에서 대출금 <b>${LOANS[1].toLocaleString()} C</b>를 다 갚아요.<br>`
+      text: `사냥·일일 퀘스트로 돈을 모아 <b>마을회관 창구</b>에서 대출금 <b>${LOANS[1].toLocaleString()}원</b>을 다 갚아요.<br>`
         + `<b>Lv ${HOUSE_NEED_LV[2]}</b>부터 ${ro(`<b>${STAGE_NAMES[2]}</b>`)} 넓힐 수 있어요. 가구를 더 놓을 수 있어요!`,
       done: (c) => c.houseLv >= 2, blocked: (c) => (c.hasDoor ? '' : '먼저 텐트를 쳐야 넓힐 수 있어요.'),
       ack: 'houseUpAck', ackText: '나중에 할래요' },

@@ -207,7 +207,7 @@ export function setupTrade(room) {
     };
     move(pa, pb, t.a);
     move(pb, pa, t.b);
-    const text = (s) => [...[...s.items].map(([id, n]) => `${itemName(id)}×${n}`), ...(s.c ? [`${s.c}C`] : [])].join(', ') || '없음';
+    const text = (s) => [...[...s.items].map(([id, n]) => `${itemName(id)}×${n}`), ...(s.c ? [`${s.c}원`] : [])].join(', ') || '없음';
     console.log(`[거래] ${pa.name} (${text(t.a)}) ↔ ${pb.name} (${text(t.b)}) 교환`);
     for (const s of [t.a, t.b]) send(s.sid, 'tradeDone');
     end(t, () => '교환을 마쳤어요!');

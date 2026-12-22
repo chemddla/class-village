@@ -24,7 +24,7 @@ export const DECOR_TABS = [
   { id: 'yard', ico: 'yard', name: '터 바닥', cats: ['yard'] }, // 학생이 어느 건물 터에 깔지 고른다 (docs/건물_터_바닥_설계.md) · 아이콘은 색연필 그림 (client/src/icons.js ICO.yard)
 ];
 
-// 꾸밈 종류. lv: 마을회관 레벨 · cost: 재료 묶음(shared/ages.js MATS) → 개수 · price: 돈(C)
+// 꾸밈 종류. lv: 마을회관 레벨 · cost: 재료 묶음(shared/ages.js MATS) → 개수 · price: 돈(원)
 // r: 막는 둥근 둘레 반지름 (0 = 지나갈 수 있음) · seats: 앉는 자리 [앞(+z 쪽) 기준 x, z, 앉아서 보는 방향(자리 방향에 더함)]
 // ride: 타는 것 ('swing' 그네 · 'seesaw' 시소, 앉으면 흔들리거나 오르내린다) · reach: 앉는 자리에서 이만큼 안이면 앉는다 (틀이 커서 멀리서도)
 export const DECOR = [
@@ -559,7 +559,7 @@ export function cannotDecor(kind, { bag, hall = 0, shop = 0, money = 0, decor = 
     if (kind !== next) return `${yardName(s)} 앞마당은 다음에 ${eul(yardStepName(next, s))} 깔 차례예요`; // 단계를 건너뛰거나 내려가지 않는다 (둘이 같이 올리면 뒤엣사람은 여기서)
   } else if (!freeSpot(decor, kind, hall, built)) return `${DECOR_CATS[k.cat]} 자리가 다 찼어요${DECOR_SPOTS.some((s) => s.cat === k.cat && !spotOpen(s, hall)) ? ' (마을회관 레벨이 오르면 새 길·광장에 자리가 생겨요)' : ''}`;
   if (Object.entries(decorCost(kind, SPOT_BY_ID[spot])).some(([m, n]) => countMat(bag, m) < n)) return LACK;
-  if (money < decorPrice(kind, shop)) return `돈이 모자라요. ${decorPrice(kind, shop)} C가 있어야 해요`;
+  if (money < decorPrice(kind, shop)) return `돈이 모자라요. ${decorPrice(kind, shop)}원이 있어야 해요`;
   return '';
 }
 

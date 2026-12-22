@@ -10,7 +10,7 @@
 //   roof: [물건 id, 쓴 조각 수] | null    trim: 물건 id | null (돌 주춧돌 테두리)
 //   furn: [[물건 id, 가구 칸 x, 가구 칸 z, 방향 0~3, 넣은 물건 id?], ...]   door: 0 열림 · 1 주인이 집에 있을 때만 · 2 닫힘
 //   lv: 단계 0 텐트 · 1 일반 집 · 2~5 (바깥 모양·집 안 크기)   at: [x, z, 문 방향 's'|'n'] 마을에 친 자리 | null
-//   kit: 텐트 키트를 들고 있다 (아직 안 친 것) · debt: 마을회관에 갚을 빚 (C)   parts·roof·trim 은 lv 로 정해진다 (저장해도 읽을 때 다시 만든다)
+//   kit: 텐트 키트를 들고 있다 (아직 안 친 것) · debt: 마을회관에 갚을 빚 (원)   parts·roof·trim 은 lv 로 정해진다 (저장해도 읽을 때 다시 만든다)
 //   yard: [[마당 꾸밈 id, 칸 x, 칸 z, 방향 0~3], ...] 내 집 구역의 텐트 자리 밖 땅 (putYard)
 // }
 import { WOOD_BY_ID, FOSSIL_BY_ID, BUG_BY_ID, FISH_BY_ID, HOUSE_LOTS, HOUSE_LOT, HOUSE_ZONES, zoneAt, ROOMS_Z, PLOTS, plotBody, CAFE_TERRACE, CAFE_TABLE_R, CAFE_PAIR } from './world.js';
@@ -154,7 +154,7 @@ export function cannotCraft(id, n, { bag, lv = 0, shop = 0, money = 0, have = 0,
   if (it.def.lv > lv) return `가구 공방이 ${lvGa(it.def.lv)} 되면 만들 수 있어요`;
   if (have + n > bagMax) return `가방이 꽉 찼어요. ${BAG_TIP}`;
   if (Object.entries(craftCost(id)).some(([m, k]) => countMat(bag, m) < k * n)) return LACK;
-  if (money < craftPrice(id, shop) * n) return `돈이 모자라요. ${craftPrice(id, shop) * n} C가 있어야 해요`;
+  if (money < craftPrice(id, shop) * n) return `돈이 모자라요. ${craftPrice(id, shop) * n}원이 있어야 해요`;
   return '';
 }
 
@@ -861,7 +861,7 @@ export function doors(lot, h) {
 // Lv8 곁방 집 (거실 왼쪽 문으로 왼쪽 방) · Lv9 저택 (오른쪽 방도, 왼쪽 방도 넓게)
 // Lv10 큰 저택 (거실 정면 문으로 안방)
 export const STAGE_NAMES = ['텐트', '일반 집', '집 Lv2', '집 Lv3', '집 Lv4', '집 Lv5', '2층집', '큰 2층집', '곁방 집', '저택', '큰 저택'];
-export const LOANS = [0, 5000, 12000, 30000, 60000, 120000, 240000, 400000, 600000, 900000, 1400000]; // 이 단계로 넓힐 때 지는 빚 (C) · 2026-12-18 처음보다 두 배쯤 · 2026-12-19 텐트→일반 집 2.5배, 그 위 두 배로 또 올림
+export const LOANS = [0, 5000, 12000, 30000, 60000, 120000, 240000, 400000, 600000, 900000, 1400000]; // 이 단계로 넓힐 때 지는 빚 (원) · 2026-12-18 처음보다 두 배쯤 · 2026-12-19 텐트→일반 집 2.5배, 그 위 두 배로 또 올림
 export const HOUSE_NEED_LV = [0, 10, 12, 15, 18, 20, 25, 28, 30, 35, 40]; // 이 단계로 넓히려면 필요한 내 레벨 (2026-12-19: 텐트 시절을 겪도록 일반 집은 Lv10)
 export const MOVE_PRICE = 500; // 이사: 집을 접어 텐트 키트로 다시 받는 값 (집 단계·가구는 그대로 따라간다)
 // 넓히지 못하는 까닭 ('' = 넓힐 수 있음)
@@ -869,7 +869,7 @@ export const MOVE_PRICE = 500; // 이사: 집을 접어 텐트 키트로 다시 
 export function cannotUpHouse(h, plv) {
   if (!h.at) return '먼저 텐트를 쳐요';
   if (h.lv >= HOUSE_LV_MAX) return '집이 가장 넓어요';
-  if (h.debt > 0) return `빚 ${h.debt.toLocaleString()} C를 다 갚아야 더 넓힐 수 있어요`;
+  if (h.debt > 0) return `빚 ${h.debt.toLocaleString()}원을 다 갚아야 더 넓힐 수 있어요`;
   const need = HOUSE_NEED_LV[h.lv + 1];
   if (!(plv >= need)) return `${iga(`Lv ${need}`)} 되어야 ${ro(STAGE_NAMES[h.lv + 1])} 넓힐 수 있어요 (지금 Lv ${plv ?? 1})`;
   return '';
@@ -1052,7 +1052,7 @@ export function takeSkin(h, fl, kind) {
 // lot: 이 집 번호 (예전 저장의 집을 그 집 터 자리에 옮겨 세울 때)
 // 예전에 집을 한 Lv 넓힐 때 낸 재료 (→ Lv2 … → Lv5, 2026-12-18 전 HOUSE_UP): 해체할 때 돌려준다
 const OLD_HOUSE_UP = [{ wood: 20, stone: 10 }, { wood: 40, stone: 20, branch: 20 }, { wood: 60, hardwood: 10, stone: 30, fluff: 10 }, { wood: 80, hardwood: 20, oldwood: 2, stone: 40, flower: 20 }];
-const OLD_HOUSE_UP_PRICE = [30, 60, 100, 150]; // 그때 낸 돈 (C)
+const OLD_HOUSE_UP_PRICE = [30, 60, 100, 150]; // 그때 낸 돈(원)
 const OLD_UP_ITEMS = new Set(OLD_HOUSE_UP.flatMap((c) => Object.keys(c).map((m) => matItem(m)))); // 돌려줄 수 있는 물건 (fluff 처럼 MATS 에 없는 것도)
 const count = (o, id, n = 1) => { o[id] = Math.min(999, (o[id] ?? 0) + n); };
 export function cleanHome(raw, lot = 0) {
@@ -1060,7 +1060,7 @@ export function cleanHome(raw, lot = 0) {
   if (!raw || typeof raw !== 'object') return h;
   const lvOk = (n) => Number.isInteger(n) && n >= 0 && n <= HOUSE_LV_MAX;
   const refund = {};
-  let refundC = Number.isInteger(raw.refundC) && raw.refundC > 0 ? Math.min(raw.refundC, 1e6) : 0; // 돌려줄 돈 (C)
+  let refundC = Number.isInteger(raw.refundC) && raw.refundC > 0 ? Math.min(raw.refundC, 1e6) : 0; // 돌려줄 돈(원)
   if (raw.refund && typeof raw.refund === 'object') for (const [id, n] of Object.entries(raw.refund)) if ((HOUSE_ITEMS[id] || isMatItem(id) || OLD_UP_ITEMS.has(id)) && Number.isInteger(n) && n > 0) count(refund, id, n);
   if ('at' in raw) {
     h.lv = lvOk(raw.lv) ? raw.lv : 0;

@@ -1450,16 +1450,16 @@ export function renderHallPanel(el, { home, money, lv = 1, send }) {
     } else h += ('<p class="inv-help">가장 넓은 집이에요! ' + ei('🎉') + '</p>');
     if (home.debt) {
       const btn = (n, t) => `<button type="button" data-pay="${n}" ${money > 0 ? '' : 'disabled'}>${t}</button>`;
-      h += `<p class="inv-label">빚 갚기 <small>남은 빚 ${fmtC(home.debt)} · 가진 돈 ${fmtC(money)}</small></p><div class="btns">${btn(100, '100 C')}${btn(1000, '1,000 C')}${btn(home.debt, `전부 (${fmtC(Math.min(money, home.debt))})`)}</div>`;
+      h += `<p class="inv-label">빚 갚기 <small>남은 빚 ${fmtC(home.debt)} · 가진 돈 ${fmtC(money)}</small></p><div class="btns">${btn(100, '100원')}${btn(1000, '1,000원')}${btn(home.debt, `전부 (${fmtC(Math.min(money, home.debt))})`)}</div>`;
     }
-    h += `<p class="inv-label">이사하기</p><p class="inv-help">${fmtC(MOVE_PRICE)}를 내면 집을 접어 텐트 키트로 다시 줘요.<br>새 자리에 치면 집 단계·가구는 그대로 따라가요.</p>`
+    h += `<p class="inv-label">이사하기</p><p class="inv-help">${fmtC(MOVE_PRICE)}을 내면 집을 접어 텐트 키트로 다시 줘요.<br>새 자리에 치면 집 단계·가구는 그대로 따라가요.</p>`
       + `<div class="btns"><button type="button" data-hk="move" ${money >= MOVE_PRICE ? '' : 'disabled'}>${ei('🚚')} 이사하기 (${fmtC(MOVE_PRICE)})</button></div>`;
   }
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-hk]')) {
     b.onclick = async () => {
       const k = b.dataset.hk;
-      if (k === 'move' && !(await askBox(`${fmtC(MOVE_PRICE)}를 내고 집을 접을까요?\n새 자리에 다시 칠 때까지 집에 들어갈 수 없어요.`, { title: '이사하기', yes: `이사하기 (${fmtC(MOVE_PRICE)})`, no: '그만두기', danger: true }))) return; // 게임 안 확인 창 (client/src/ask.js)
+      if (k === 'move' && !(await askBox(`${fmtC(MOVE_PRICE)}을 내고 집을 접을까요?\n새 자리에 다시 칠 때까지 집에 들어갈 수 없어요.`, { title: '이사하기', yes: `이사하기 (${fmtC(MOVE_PRICE)})`, no: '그만두기', danger: true }))) return; // 게임 안 확인 창 (client/src/ask.js)
       send({ kit: 'homeKit', up: 'homeUp', move: 'homeMove' }[k]);
     };
   }

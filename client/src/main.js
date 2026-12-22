@@ -62,6 +62,8 @@ import { TWIN_RUSH, TWIN_FLURRY } from './villager/dual-actions.js'; // 돌진�
 import { rushNext, rushKeep, rushText } from './dual.js'; // 쌍검사 특성 몰아치기
 import { LIFE, findTarget, findLife, findFruit, buildLifeSpots, fruitLeft, bugSpots, flowerPlants, balloonSpots } from './life.js';
 import { createLookEditor } from './look-editor.js';
+import { renderJobChangePanel } from './job-change.js';
+import { JOB_CHANGE_PRICE } from '../../shared/jobchange.js';
 import { openJobPick, openJob2Pick, getJobPick, JOB_INFO } from './job-pick.js';
 import { createMinimap } from './minimap.js';
 import { createGuide } from './guide.js';
@@ -3720,7 +3722,7 @@ function renderInv() {
   }
   for (const st of STONES.filter((x) => bag.get(x.id) > 0)) {
     add(`stone:${st.id}`, info(cell(itemSvg(st.id), { count: bag.get(st.id), title: `${st.name} ×${bag.get(st.id)}`, color: `#${st.color.toString(16).padStart(6, '0')}` }),
-      `${st.name} ×${bag.get(st.id)} (${RARITY[st.rarity].name}): 작업장에서 도구를 만드는 재료예요${st.rarity === 'common' ? '' : `. 남으면 상점에 ${st.price} C에 팔 수도 있어요`}`));
+      `${st.name} ×${bag.get(st.id)} (${RARITY[st.rarity].name}): 작업장에서 도구를 만드는 재료예요${st.rarity === 'common' ? '' : `. 남으면 상점에 ${st.price}원에 팔 수도 있어요`}`));
   }
   for (const c of CRAFTED.filter((x) => bag.get(x.id) > 0)) {
     add(`craft:${c.id}`, info(cell(c.icon, { count: bag.get(c.id), title: `${c.name} ×${bag.get(c.id)}`, color: `#${c.color.toString(16).padStart(6, '0')}` }),
@@ -3734,7 +3736,7 @@ function renderInv() {
   for (const w of WOODS.filter((x) => bag.get(x.id) > 0)) {
     const color = `#${w.inner.toString(16).padStart(6, '0')}`;
     add(`wood:${w.id}`, info(cell(itemSvg(w.id), { count: bag.get(w.id), title: `${w.name} ×${bag.get(w.id)}`, color }),
-      `${w.name} ×${bag.get(w.id)} (${RARITY[w.rarity].name}): 작업장에서 무기·도구를 만드는 재료예요${w.rarity === 'common' ? '' : `. 남으면 상점에 ${w.price} C에 팔 수도 있어요`}`));
+      `${w.name} ×${bag.get(w.id)} (${RARITY[w.rarity].name}): 작업장에서 무기·도구를 만드는 재료예요${w.rarity === 'common' ? '' : `. 남으면 상점에 ${w.price}원에 팔 수도 있어요`}`));
   }
   // 몬스터 부산물: 팔지 않고 작업대 제작·건물 공사에 쓴다
   for (const l of LOOT.filter((x) => bag.get(x.id) > 0)) {
@@ -3842,7 +3844,7 @@ function bldTabs(el, id, back = null) {
   el.querySelector('.bld-tabs')?.remove();
   if (!id || inRoom !== (id === 'board' ? 0 : VISITS[id]?.lot)) return; // 마을 게시판은 안이 없다: 바깥에서
   const onBuild = el === buildPanel;
-  if (id === 'townhall') return hallTabs(el, onBuild); // 마을회관은 창구 하나에 탭 셋
+  if (id === 'townhall') return hallTabs(el, onBuild); // 마을회관은 창구 하나에 탭 넷
   if (SUB_TABS[id] && !back) return subTabs(el, id, onBuild); // 세부 탭이 있는 건물: 창 위 탭 한 줄
   const kind = KIND_OF[id];
   const fn = back ?? (onBuild ? buildBack : null) ?? (kind ? { label: OPEN_LABEL[kind], open: () => openShop(kind), leave: closeShop } : null);
@@ -3890,8 +3892,8 @@ function subTabs(el, id, onBuild) {
   el.querySelectorAll('.sub-tabs').forEach((x) => x.remove());
   el.prepend(bar);
 }
-// 마을회관 창구 탭: [마을 꾸미기 | 건물 업그레이드 | 집 창구]
-const HALL_TABS = [['town', '마을 꾸미기'], ['build', '건물 업그레이드'], ['hall', '집 창구']];
+// 마을회관 창구 탭: [마을 꾸미기 | 건물 업그레이드 | 집 창구 | 직업 바꾸기]
+const HALL_TABS = [['town', '마을 꾸미기'], ['build', '건물 업그레이드'], ['hall', '집 창구'], ['job', '직업 바꾸기']];
 function hallTabs(el, onBuild) {
   const now = onBuild ? 'build' : shopOpen;
   hallTab = now;
@@ -3932,7 +3934,7 @@ function closeBuild() {
   buildPanel.classList.add('hidden');
 }
 
-// ── 상점·작업대 (상점 계산대·작업대 앞에서 X): 팔기·사기·만들기 · 돈(C) · 튜토리얼 안내 (shared/shop.js, client/src/shop.js) ──
+// ── 상점·작업대 (상점 계산대·작업대 앞에서 X): 팔기·사기·만들기 · 돈(원) · 튜토리얼 안내 (shared/shop.js, client/src/shop.js) ──
 // 상점 안 계산대 (shared/house.js SHOP_IN_COUNTER): 판 가장자리에서 1.2m 안이면 상점 창 (팔기·사기)
 const inCounterDist = (x, z) => Math.hypot(Math.max(0, Math.abs(x - SHOP_IN_COUNTER.x) - SHOP_IN_COUNTER.w / 2), Math.max(0, Math.abs(z - SHOP_IN_COUNTER.z) - SHOP_IN_COUNTER.d / 2));
 const counter = { dist: (x, z) => (inRoom === SHOP_LOT ? inCounterDist(x, z) : Infinity), near: (x, z) => buildLevel(villageBuild, 'shop') >= 1 && inRoom === SHOP_LOT && inCounterDist(x, z) <= 1.2 }; // 상점은 Lv1 부터 · 계산대는 상점 안에만
@@ -3963,13 +3965,14 @@ const artFrameNear = (x, z) => (inRoom === GALLERY_LOT && galleryData ? galleryF
 // 마을 게시판 (바깥, Lv1 부터): 게시판 앞(서면 치우는 공사 표지판 자리) 2.2m 안에서 X → 게시판 창 [게시판 | 건물 업그레이드] (client/src/board.js)
 const BOARD_AT = signOf('board');
 const boardSpot = { dist: (x, z) => (inRoom || onField ? Infinity : Math.hypot(x - BOARD_AT.x, z - BOARD_AT.z)), near: (x, z) => buildLevel(villageBuild, 'board') >= 1 && boardSpot.dist(x, z) <= 2.2 };
-// 마을회관 창구 (하나로 합침): 긴 창구 판 가장자리에서 1.2m 안이면 어디서든 한 창. 위 탭 [마을 꾸미기 | 건물 업그레이드 | 집 창구]
+// 마을회관 창구 (하나로 합침): 긴 창구 판 가장자리에서 1.2m 안이면 어디서든 한 창. 위 탭 [마을 꾸미기 | 건물 업그레이드 | 집 창구 | 직업 바꾸기]
+//   직업 바꾸기 = 'job' (client/src/job-change.js)
 //   마을 꾸미기 = 'town' (의자·가로등 …, client/src/decor.js) · 건물 업그레이드 = 마을회관 공사 창 · 집 창구 = 'hall' (텐트 키트 · 넓히기 · 빚 갚기 · 이사, client/src/home.js renderHallPanel)
 //   담당 고양이: 노르는 마을 꾸미기 탭, 먼치킨은 집 창구 탭으로 연다 (shared/cats.js). X 로 열면 지난번에 본 탭
 const hallDist = (x, z) => (inRoom === HALL_LOT ? hallDeskDist(x, z) : Infinity);
 const hallDesk = { dist: hallDist, near: (x, z) => hallDist(x, z) <= 1.2 };
-let hallTab = 'town'; // 마을회관 창구에서 마지막으로 본 탭: 'town' · 'build' · 'hall'
-const hallOpen = () => shopOpen === 'town' || shopOpen === 'hall' || buildOpen === 'townhall';
+let hallTab = 'town'; // 마을회관 창구에서 마지막으로 본 탭: 'town' · 'build' · 'hall' · 'job'
+const hallOpen = () => shopOpen === 'town' || shopOpen === 'hall' || shopOpen === 'job' || buildOpen === 'townhall';
 function openHallDesk(tab = hallTab) {
   if (tab === 'build') { closeShop(); openBuild('townhall', me && { x: me.x, z: me.z }); }
   else openShop(tab);
@@ -4153,6 +4156,7 @@ function renderShop() {
   else if (shopOpen === 'deco') renderDecoPanel(shopPanel, { lot: myLot, home: homeList.get(myLot)?.home ?? newHome(), floor: inFloor, bag, lv: buildLevel(villageBuild, 'workshop'), shop: buildLevel(villageBuild, 'shop'), money, send });
   else if (shopOpen === 'home') renderHomePanel(shopPanel, { home: myHome() ?? newHome(), bag, send });
   else if (shopOpen === 'hall') renderHallPanel(shopPanel, { home: myHome(), money, lv: levelOf(myXp).lv, send });
+  else if (shopOpen === 'job') renderJobChangePanel(shopPanel, { job: myJob, j2: myJ2, jq: myJq, money, send, redraw: renderShop });
   else if (shopOpen === 'store') renderStorePanel(shopPanel, { store: villageBuild?.store, mine: myStore, bag, money, icon: itemIcon, send: (t, m) => { tutFlags.store = true; send(t, m); renderTut(); } }); // 튜토리얼: 창고에 넣거나 꺼냈다
   else if (shopOpen === 'donate') renderDonatePanel(shopPanel, { donate: villageBuild?.donate, money, me: room?.state.players.get(room?.sessionId)?.name ?? '', send });
   else if (shopOpen === 'town') renderDecorPanel(shopPanel, { v: villageBuild, hall: buildLevel(villageBuild, 'townhall'), shop: buildLevel(villageBuild, 'shop'), bag, money, send });
@@ -4165,7 +4169,7 @@ function renderShop() {
   else if (shopOpen === 'board') renderBoardPanel(shopPanel, { v: villageBuild });
   else if (shopOpen === 'forge') renderForgePanel(shopPanel, { tab: forgeTab, setTab: (t) => { forgeTab = t; renderShop(); }, bag, own: ownTools, up: myUp, armors: myArmors, en: myEn, forge: buildLevel(villageBuild, 'forge'), shop: buildLevel(villageBuild, 'shop'), money, worn: wornTools(), send });
   else if (shopOpen === 'art') renderArtPanel(shopPanel, { gallery: galleryData, mine: myArt, lv: buildLevel(villageBuild, 'gallery'), onDraw: (img) => openDrawer(img, (url) => send('artPut', url)), onPhoto: () => pickPhoto((cv) => openDrawer(cv, (url) => send('artPut', url))), onDel: () => send('artDel') });
-  bldTabs(shopPanel, shopOpen === 'hall' ? 'townhall' : Object.keys(KIND_OF).find((id) => KIND_OF[id] === shopOpen));
+  bldTabs(shopPanel, shopOpen === 'hall' || shopOpen === 'job' ? 'townhall' : Object.keys(KIND_OF).find((id) => KIND_OF[id] === shopOpen));
 }
 function openShop(which = 'shop', keepTab = false) {
   shopOpen = which;
@@ -4308,6 +4312,12 @@ function job2Actives(j2) { return j2 ? Object.keys(SKILLS).filter((k) => SKILLS[
 // 새로 배운 2차 액티브 스킬은 빈 스킬 칸(E 부터 차례로)에 넣는다. 이미 어느 칸에 있으면 그대로
 function slotJob2(ids) {
   for (const id of ids) if (!skillSlots.includes(id)) { const e = [2, 3, 4, 5, 6, 7, 1, 0].find((i) => !skillSlots[i]); if (e !== undefined) { skillSlots[e] = id; saveSlots(); } }
+}
+// 조건에 맞는 스킬을 칸에서 뺀다 (직업을 바꿔 못 쓰게 된 것)
+function dropSlots(bad) {
+  let hit = false;
+  skillSlots.forEach((id, i) => { if (id && SKILLS[id] && bad(SKILLS[id])) { skillSlots[i] = null; hit = true; } });
+  if (hit && slotsChosen) saveSlots();
 }
 const saveSlots = () => { slotsChosen = true; if (slotsReady) room?.send('slots', skillSlots); };
 // 서버가 알려 준 스킬 칸으로 (ks: 고른 적 없으면 null → 처음 칸). 예전 저장이라 서버가 모르면(old) 이 브라우저에 남은 칸을 한 번 옮겨 온다
@@ -4733,7 +4743,7 @@ function toggleRaidMenu() {
 const mailPanel = $id('mail-panel');
 let myMail = [], mailOpen = 0;
 const escH = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const mailItemName = ([k, id, n]) => (k === 'cl' ? `🎁 ${CLOTH_BY_ID[id]?.name ?? id}` : k === 'c' ? `💰 ${n.toLocaleString()} C` : `📦 ${itemName(id) ?? id}${n > 1 ? ` ×${n}` : ''}`);
+const mailItemName = ([k, id, n]) => (k === 'cl' ? `🎁 ${CLOTH_BY_ID[id]?.name ?? id}` : k === 'c' ? `💰 ${n.toLocaleString()}원` : `📦 ${itemName(id) ?? id}${n > 1 ? ` ×${n}` : ''}`);
 function setMailBadge(n) {
   for (const id of ['menu-badge', 'mail-badge']) { const b = $id(id); b.textContent = n; b.classList.toggle('hidden', !n); }
 }
@@ -4889,21 +4899,21 @@ function renderQuests() {
     }).join('');
   // 전직 퀘스트
   const jobHtml = !myJob && lv < JOB_LEVEL ? '' : card(!!myJob, '전직 퀘스트', myJob ? '완료' : `Lv ${JOB_LEVEL}`,
-    myJob ? `<p>${JOBS[myJob].name} 전직을 마쳤어요!</p>`
+    myJob ? `<p>${JOBS[myJob].name} 전직을 마쳤어요!${myJ2 ? '' : `<br>마을회관에서 ${fmtC(JOB_CHANGE_PRICE[1])}을 내면 직업을 바꿀 수 있어요.`}</p>`
       : !jobPick() ? '<p>전사·궁수·마법사·도적·힐러 가운데 내 직업을 골라 퀘스트를 시작해요.</p><button type="button" data-job-pick>직업 고르기</button>'
-        : `<p>${JOBS[jobPick()].name}의 길: 작업대에서 <b>${JOB_INFO[jobPick()].obj}</b> 만들면 전직해요.</p><p>전직하면 바꿀 수 없어요.</p><button type="button" data-job-pick>다시 고르기</button>`, 'job');
+        : `<p>${JOBS[jobPick()].name}의 길: 작업대에서 <b>${JOB_INFO[jobPick()].obj}</b> 만들면 전직해요.</p><p>전직한 뒤에는 마을회관에서 돈을 내고 바꿔요.</p><button type="button" data-job-pick>다시 고르기</button>`, 'job');
   // 2차 전직 퀘스트 (1차 직업 Lv 30: 셋 중 하나를 골라 3단계 · 몇 번이든 포기하고 바꿀 수 있음 · 3단계 무기를 만들면 정해짐)
   const opts2 = job2Options(myJob);
   const j2now = JOB2[myJq];
   const job2Html = !opts2.length || (!myJ2 && lv < JOB2_LEVEL) ? '' : card(!!myJ2, '2차 전직 퀘스트', myJ2 ? '완료' : j2now ? `${j2now.name} ${myJs} / ${j2now.steps.length}단계` : `Lv ${JOB2_LEVEL}`,
-    myJ2 ? `<p>${JOB2[myJ2].name} 2차 전직을 마쳤어요! (${JOB2[myJ2].hold})</p><p>특성 · ${JOB2[myJ2].trait}<br>${JOB2[myJ2].traitDesc.split(' · ').join('<br>')}</p>`
+    myJ2 ? `<p>${JOB2[myJ2].name} 2차 전직을 마쳤어요! (${JOB2[myJ2].hold})<br>마을회관에서 ${fmtC(JOB_CHANGE_PRICE[2])}을 내면 다른 2차 직업으로 바꿀 수 있어요.</p><p>특성 · ${JOB2[myJ2].trait}<br>${JOB2[myJ2].traitDesc.split(' · ').join('<br>')}</p>`
       : !j2now ? `<p>${opts2.length}갈래 중 하나를 골라 3단계를 마치면 2차 전직해요.<br>도중에 다른 길로 바꿀 수 있어요.</p><button type="button" data-job2-open>2차 직업 고르기</button>`
           : `<ul class="quest-steps">${j2now.steps.map((st, i) => {
             const at = i + 1;
             if (at < myJs) return `<li class="ok">✔ ${st.what}</li>`;
             if (at > myJs) return ''; // 다음 단계는 숨김
             const rc = st.by === 'make' ? RECIPES.find((x) => x.j2 === myJq) : null; // 3단계: 작업대 제작법 (shared/shop.js)
-            return `<li><div class="q-head"><span>▶ <b>${st.what}</b></span>${st.by !== 'make' && st.n > 1 ? `<b class="q-num">${Math.min(myJn, st.n)} / ${st.n}</b>` : ''}</div>${st.by === 'make' ? `<small>${rc ? `재료: ${costText(rc.cost)} · ${rc.price.toLocaleString()} C. ` : ''}작업대에서 만들어요.<br>만들면 2차 전직이 정해져 못 바꿔요</small>`
+            return `<li><div class="q-head"><span>▶ <b>${st.what}</b></span>${st.by !== 'make' && st.n > 1 ? `<b class="q-num">${Math.min(myJn, st.n)} / ${st.n}</b>` : ''}</div>${st.by === 'make' ? `<small>${rc ? `재료: ${costText(rc.cost)} · ${rc.price.toLocaleString()}원. ` : ''}작업대에서 만들어요.<br>만들면 2차 전직이 정해져요</small>`
               : `${st.n > 1 ? bar(myJn, st.n) : ''}<small>${brHtml(st.tip, 30)}</small>`}</li>`;
           }).join('')}</ul>`
             + (job2QuitAsk ? '<p>지금까지 한 것이 사라져요.<br>정말 포기할까요?</p><button type="button" class="job2-quit" data-job2-quit="yes">포기하기</button> <button type="button" data-job2-quit="no">계속하기</button>'
@@ -5110,7 +5120,7 @@ function renderInfo() {
   infoPanel.innerHTML = `<h3>내 정보 <small>(U)</small></h3>
     <div class="who">${room?.state.players.get(room.sessionId)?.name ?? ''} <small>Lv ${lv} · ${jobTitle(myJob, myJ2)}</small></div>
     ${row('경험치', `${xp} / ${need}`)}
-    ${myJob ? '' : lv >= JOB_LEVEL ? `<p class="note">전직 퀘스트: 작업대에서 직업 무기를 만들면 그 직업이 돼요.<br>한 번 고르면 바꿀 수 없어요.<br>전직하면 그 직업 스킬(강베기·관통 화살·명상·올려베기·힐)을 배워요. 몽둥이와 강타는 그대로 써요.</p>
+    ${myJob ? '' : lv >= JOB_LEVEL ? `<p class="note">전직 퀘스트: 작업대에서 직업 무기를 만들면 그 직업이 돼요.<br>전직한 뒤에는 마을회관에서 돈을 내고 바꿀 수 있어요.<br>전직하면 그 직업 스킬(강베기·관통 화살·명상·올려베기·힐)을 배워요. 몽둥이와 강타는 그대로 써요.</p>
       <div class="job-pick">${Object.entries(JOBS).filter(([, j]) => j.main).map(([k, j]) => `<button type="button" disabled>${JOB_ICON[k]} ${j.name} · ${WEAPON_NAMES[j.weapon]}<small>${STAT_NAMES[j.main]}·${STAT_NAMES[j.sub]}</small></button>`).join('')}</div>`
     : `<p class="inv-help">Lv ${JOB_LEVEL}에 전직 퀘스트가 열려요</p>`}
     <h4>스텟 <small>(${myJob ? '레벨이 오르면 저절로 올라요' : '모험가는 힘만 올라요'})</small></h4>
@@ -7333,6 +7343,7 @@ function attach(r) {
         calcAb(); // 2차 직업 몫 능력치 (화염술사 불 속성 공격력)
         if (prev !== undefined && v && JOB2[v]) toast(`${iga(JOB2[v].name)} 됐어요! 새 스킬은 스킬 창(K)에서 봐요`);
         if (prev !== undefined && v === 'hunt') setTimeout(() => toast('스킬 창(K) → 사냥꾼 탭에서 사냥개를 켜면 함께 사냥해요', 6000), 2600); // 전직 소식 다음에
+        if (prev && prev !== v) dropSlots((s) => s.j2 && s.j2 !== v); // 2차 직업을 바꿈
         if (prev !== undefined) slotJob2(job2Actives(v).filter((k) => SKILLS[k].lv <= Math.max(JOB2_LEVEL, levelOf(myXp).lv)));
         renderInfo();
         renderQuests();
@@ -7345,6 +7356,7 @@ function attach(r) {
           equipTool(tool);
         });
         renderInv(); // 2차 무기를 쥘 수 있게 됨 (가방 칸)
+        renderShop(); // 직업 바꾸기 창
         showCombatBtns();
         renderSkills(); // 강베기·회전베기 설명에 2차 모습
       });
@@ -7352,10 +7364,12 @@ function attach(r) {
         myJob = v ?? '';
         renderWho();
         renderTut(); // 메인 퀘스트 Lv10 장 (전직을 마쳐야 열림)
+        if (prev && prev !== v) dropSlots((s) => s.job && s.job !== myJob); // 직업을 바꿈: 전 직업 스킬은 칸에서 뺀다
         if (!slotsChosen) skillSlots[1] = jobActive(myJob); // 칸을 고른 적 없으면 W 는 직업 스킬
         // 직업 강타(전직하면 저절로 배움)는 어느 칸에도 없으면 빈 칸에 넣는다 (예전에 강타 자리에 있던 학생도)
         const js = JOB_STRIKE[myJob];
         if (js && !skillSlots.includes(js)) { const e = [0, 1, 2, 3, 4, 5, 6, 7].find((i) => !skillSlots[i]); if (e !== undefined) { skillSlots[e] = js; if (slotsChosen) saveSlots(); } }
+        if (prev && slotsChosen && mySkills.includes(jobActive(myJob))) slotJob2([jobActive(myJob)]); // 전에 배운 직업으로 돌아옴
         calcAb();
         renderInfo();
         if (!wieldable(local.equip) || !local.equip) equipTool(myWeapon()); // 직업을 바꿔 못 쓰게 된 무기는 내려놓는다
@@ -7626,14 +7640,14 @@ function attach(r) {
   r.onMessage('dgBox', ([kind, item, n, money, xp, bk = 0]) => {
     const B = DG_BOXES[bk] ?? DG_BOX;
     if (kind === 'full') { toast(`가방이 꽉 차서 보상 상자를 열 수 없어요. ${BAG_TIP}`); return; }
-    toast(`${B.name}를 열었어요! ${itemName(item)} ${n}개 · ${money}C · 경험치 +${xp}`);
+    toast(`${B.name}를 열었어요! ${itemName(item)} ${n}개 · ${money}원 · 경험치 +${xp}`);
     FX.burst('star', 24, me.x, 0.6, me.z, { spread: Math.PI, power: 1.5 });
   });
   r.onMessage('gift', ([kind, item, n, tier = 0, hall = 0]) => {
     if (kind === 'full') { toast(`가방이 꽉 차서 선물 상자를 열 수 없어요. ${BAG_TIP}`); return; }
     const box = GIFT_TIERS[tier]?.name ?? '선물 상자';
     const bonus = hall > 0 ? ` (마을회관 Lv${hall} 덕분에 ×${giftHall(hall)})` : '';
-    if (kind === 'money') toast(`${box}를 열었더니 ${n}C가 들어 있었어요!${bonus}`);
+    if (kind === 'money') toast(`${box}를 열었더니 ${n}원이 들어 있었어요!${bonus}`);
     else toast(`${box}를 열었더니 ${itemName(item)} ${n}개가 들어 있었어요!${bonus}`);
   });
   for (const i of STUMPS_GONE) village.setStumpGone(i, false);
@@ -7831,7 +7845,7 @@ function attach(r) {
   // 학급 기부함 (server/donate.js): 모인 돈이 바뀜 · 잔치가 열림 · 내가 냄
   r.onMessage('donate', (d) => { if (villageBuild) villageBuild.donate = d; donateBox.set(d); if (shopOpen === 'donate') renderShop(); });
   r.onMessage('feast', ([, n]) => toast(`🎉 반 친구들이 기부함을 다 채웠어요! ${n}번째 마을 잔치: 몬스터 경험치 ${FEAST.xp}배`));
-  r.onMessage('donateOk', (n) => toast(`기부함에 ${n.toLocaleString()} C를 넣었어요. 고마워요!`));
+  r.onMessage('donateOk', (n) => toast(`기부함에 ${n.toLocaleString()}원을 넣었어요. 고마워요!`));
   // 미술관 (server/gallery.js): 들어갈 때 받은 그림 모두 + 걸고 내릴 때마다 바뀐 것 하나
   galleryData = null; galleryAsked = false; // 새 방(다시 붙음)이면 다시 받는다
   if (inRoom === GALLERY_LOT) { galleryAsked = true; r.send('gallery'); }
@@ -7874,8 +7888,8 @@ function attach(r) {
   r.onMessage('shopNo', (why) => toast(`${why}`));
   r.onMessage('cafeServed', ([id]) => { local.cafeLeft = CAFE_EAT_TIME; toast(`${CAFE_BY_ID[id]?.name ?? id} 나왔어요! 빈 자리에 X로 앉아 천천히 먹어요 (테라스 자리도 좋아요)`); closeShop(); });
   r.onMessage('cafeAte', (id) => { toast(`${CAFE_BY_ID[id]?.name ?? id} 맛있게 다 먹었어요! 여유로운 시간이었어요`); local.cafeLeft = null; renderShop(); });
-  r.onMessage('sold', ([id, n, gain]) => toast(`${itemName(id)} ${n}개를 팔아 ${fmtC(gain)}를 받았어요`));
-  r.onMessage('soldTool', ([name, gain]) => toast(`${eul(name)} 팔아 ${fmtC(gain)}를 받았어요`));
+  r.onMessage('sold', ([id, n, gain]) => toast(`${itemName(id)} ${n}개를 팔아 ${fmtC(gain)}을 받았어요`));
+  r.onMessage('soldTool', ([name, gain]) => toast(`${eul(name)} 팔아 ${fmtC(gain)}을 받았어요`));
   // 테스트 서버 /equipment: 도구를 모두 받았다 → 닳은 도구는 새것으로, 화살통은 가득
   r.onMessage('equipment', () => {
     for (const k of WEAR_TOOLS) local.dura[k] = maxDura(k);
@@ -7895,6 +7909,14 @@ function attach(r) {
     if (name === 'crossbow') { setBolts(BOLTS.test, BOLTS.test); local.mag = JOB2.cross.mag; } // 석궁수: 볼트 BOLTS.test 개
     giveTool = t;
     holdGiven();
+  });
+  r.onMessage('jobChanged', ([, tool, fresh = []]) => { // 마을회관 직업 바꾸기: 새로 받은 무기는 새것으로, 새 직업 무기를 손에 (직업 소식이 뒤에 오면 그때 쥔다: holdGiven)
+    for (const k of fresh) if (WEAR_TOOLS.includes(k)) local.dura[k] = maxDura(k);
+    saveDura();
+    giveTool = Math.max(0, TOOLS.indexOf(tool));
+    setInvItems(ownTools.map((t) => TOOLS.indexOf(t)).filter((i) => i > 0));
+    holdGiven();
+    FX.burst('star', 24, me.x, me.groundY + 1.2, me.z, { floor: me.groundY, spread: Math.PI, power: 1.2 });
   });
   r.onMessage('healed', onHealed);
   r.onMessage('blessed', onBlessed);
@@ -8768,7 +8790,7 @@ function updateMe(dt) {
     const shake = !grab && !site && !shopNear && xCat < 0 && (findFruit(me.x, me.z) || plantTreeNear(me.x, me.z));
     const catchable = onRace && race.catchable(me, others); // 경주장: 곁의 친구 잡기
     ui.pickBtn.classList.toggle('hidden', !grab && !shake && !site && !shopNear && !door && !catchable && !pitch && xCat < 0);
-    if (shopOpen && (onField || (shopOpen === 'deco' ? inRoom !== myLot : shopOpen === 'home' ? !nearAt(myHome()?.at, me.x, me.z, 3) && !inMyYard(me.x, me.z, 2) : ({ museum: { dist: (x, z) => (inRoom === MUSEUM_LOT && !roomFloor(x, z) ? 0 : Infinity) }, flower: { dist: () => (inRoom === FLOWER_LOT ? 0 : Infinity) }, hall: hallDesk, shop: counter, make: bench, furn: furnBench, pharm: pharmBench, orchard: orchardBench, ranch: ranchBench, forge: forgeBench, cafe: cafeBench, art: easel, town: hallDesk, board: boardSpot, store: storeChest, donate: { dist: (x, z) => Math.hypot(x - DONATE.x, z - DONATE.z) } }[shopOpen]).dist(me.x, me.z) > SHOP_REACH + 1.5))) closeShop(); // 계산대·작업대에서 멀어지면 닫는다
+    if (shopOpen && (onField || (shopOpen === 'deco' ? inRoom !== myLot : shopOpen === 'home' ? !nearAt(myHome()?.at, me.x, me.z, 3) && !inMyYard(me.x, me.z, 2) : ({ museum: { dist: (x, z) => (inRoom === MUSEUM_LOT && !roomFloor(x, z) ? 0 : Infinity) }, flower: { dist: () => (inRoom === FLOWER_LOT ? 0 : Infinity) }, hall: hallDesk, job: hallDesk, shop: counter, make: bench, furn: furnBench, pharm: pharmBench, orchard: orchardBench, ranch: ranchBench, forge: forgeBench, cafe: cafeBench, art: easel, town: hallDesk, board: boardSpot, store: storeChest, donate: { dist: (x, z) => Math.hypot(x - DONATE.x, z - DONATE.z) } }[shopOpen]).dist(me.x, me.z) > SHOP_REACH + 1.5))) closeShop(); // 계산대·작업대에서 멀어지면 닫는다
     const shut = door?.in && door.in !== myLot && homeList.get(door.in).home.door; // 남의 집 문 표지
     const chairNear = !grab && !door && inRoom === SALON_LOT && !local.sitting && salonChairNear(me.x, me.z) >= 0;
     const accNear = !grab && !door && inRoom === CLOTHES_LOT && accShopNear(me.x, me.z); // 소품샵 진열대 앞

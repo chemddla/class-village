@@ -1585,9 +1585,9 @@ export function renderBuildPanel(el, { v, id, bag, money = 0, send }) {
       const coin = m === 'coin'; // 돈은 가방이 아니라 가진 C 에서 낸다
       const have = coin ? money : countMat(bag, m);
       const full = got >= need;
-      h += `<div class="build-mat${full ? ' full' : ''}"><div class="nm">${coin ? '돈' : MATS[m].name} <small>${got} / ${need}${coin ? ' C' : ''}</small> <span class="have">${coin ? `가진 돈 ${have} C` : `가방 ${have}`}</span></div>`
+      h += `<div class="build-mat${full ? ' full' : ''}"><div class="nm">${coin ? '돈' : MATS[m].name} <small>${got} / ${need}${coin ? '원' : ''}</small> <span class="have">${coin ? `가진 돈 ${have}원` : `가방 ${have}`}</span></div>`
         + `<div class="bar"><i style="width:${(got / need) * 100}%"></i></div>`
-        + (full ? '' : `<div class="btns">${(coin ? [10, 100] : [1, 10]).map((n) => `<button type="button" data-m="${m}" data-n="${n}" ${have ? '' : 'disabled'}>${n}${coin ? ' C' : '개'}</button>`).join('')}`
+        + (full ? '' : `<div class="btns">${(coin ? [10, 100] : [1, 10]).map((n) => `<button type="button" data-m="${m}" data-n="${n}" ${have ? '' : 'disabled'}>${n}${coin ? '원' : '개'}</button>`).join('')}`
           + `<button type="button" data-m="${m}" data-n="999" ${have ? '' : 'disabled'}>전부</button></div>`)
         + '</div>';
     }

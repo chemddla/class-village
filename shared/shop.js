@@ -14,7 +14,7 @@ import { ARMORS, ARMOR_TIERS, ARMOR_SLOTS, armorText } from './armor.js';
 import { eul, iga } from './josa.js';
 
 export { SHOP_COUNTER };
-export const MONEY = 'C'; // 돈의 단위
+export const MONEY = '원'; // 돈의 단위
 export const MONEY_MAX = 9_999_999;
 export const SHOP_REACH = 2.6; // 상점 계산대·작업대와 이만큼(m) 안이면 F로 창을 연다
 export const FRUIT_PRICE = 15; // 과일 하나 파는 값
@@ -64,7 +64,7 @@ export const GOOD_BY_ID = Object.fromEntries(GOODS.map((g) => [g.id, g]));
 
 // 작업대에서 만드는 것: 재료는 shared/ages.js 의 묶음 ('목재' = 흔한 목재 아무거나, '참나무 목재' = 참나무만). 도끼·곡괭이는 처음 흔든 나무가 무엇이든 만들게 아무 목재
 // job: 이 직업으로 전직(Lv10)해야 만들 수 있는 무기 (없으면 누구나)
-// price: 상점이 Lv1 로 선 뒤(팔아서 돈을 벌 수 있게 된 뒤)부터 만들 때 함께 내는 돈 (C, makePrice). 처음부터 만드는 도끼·곡괭이는 늘 공짜
+// price: 상점이 Lv1 로 선 뒤(팔아서 돈을 벌 수 있게 된 뒤)부터 만들 때 함께 내는 돈 (원, makePrice). 처음부터 만드는 도끼·곡괭이는 늘 공짜
 // lv: 작업장 건물 레벨이 이만큼 되어야 만든다 (작업대는 작업장 Lv1 부터 있다). Lv1 도끼·곡괭이·몽둥이·직업 무기·화살 (2026-12-14: 공사가 늦은 반도 Lv10 에 전직할 수 있게 Lv3 → Lv1) · Lv2 삽 · Lv3 잠자리채·곰 무기 (2026-12-15 Lv5 → Lv3) · Lv4 낚싯대 · Lv5 큰 배낭
 export const RECIPES = [
   { id: 'club', tool: 'club', name: '나무 몽둥이', lv: 1, price: 30, cost: { oak: 4, graystone: 2 }, note: '누구나 쓸 수 있는 무기예요. 손에 들고 Z를 눌러 몬스터를 때려요' },
@@ -213,7 +213,7 @@ export function cannotMake(r, { bag, own, lv, job, smith = 0, shop = 0, money = 
   if (r.job && job && job !== r.job) return '직업을 이미 골랐어요. 다른 직업 무기는 만들 수 없어요';
   if (r.j2) { const why = cannotJob2Make(r, { job, lv, j2, jq, js }); if (why) return why; }
   for (const [m, n] of Object.entries(r.cost)) if (countMat(bag, m) < n) return LACK;
-  if (money < makePrice(r, shop)) return `돈이 모자라요. ${makePrice(r, shop) - money} ${MONEY} 더 모아 봐요`;
+  if (money < makePrice(r, shop)) return `돈이 모자라요. ${makePrice(r, shop) - money}${MONEY} 더 모아 봐요`;
   return '';
 }
 // 작업대에서 닳은 도구·무기 고치기 (내구도는 화면이 세고, 남은 횟수 left 도 화면이 알려 준다): 그 도구를 만든 제작법(돌로 바꿨으면 돌 제작법)의 재료·값의 반에
@@ -230,12 +230,12 @@ export function cannotRepair(tool, left, { bag, own, shop = 0, money = 0, up = [
   const r = own.includes(tool) && repairRecipe(tool, up, left);
   if (!r) return '고칠 수 없어요';
   for (const [m, n] of Object.entries(r.cost)) if (countMat(bag, m) < n) return LACK;
-  if (money < makePrice(r, shop)) return `돈이 모자라요. ${makePrice(r, shop) - money} ${MONEY} 더 모아 봐요`;
+  if (money < makePrice(r, shop)) return `돈이 모자라요. ${makePrice(r, shop) - money}${MONEY} 더 모아 봐요`;
   return '';
 }
 
 // 가진 도구 목록: 서버 Player.own 은 쉼표로 이은 도구 이름 ('axe,net')
-// 상점에 도구·무기 팔기 (2026-12-18): 만든 제작법(돌·곰발톱으로 바꿨으면 그 제작법) 값의 반, 공짜로 만든 것(도끼·곡괭이)도 5 C
+// 상점에 도구·무기 팔기 (2026-12-18): 만든 제작법(돌·곰발톱으로 바꿨으면 그 제작법) 값의 반, 공짜로 만든 것(도끼·곡괭이)도 5원
 // 팔면 부서진 것처럼 가진 것·돌 바꿈·강화가 사라진다 (server/shop.js sellTool). 제작법이 없는 것은 null
 export function toolSell(tool, up = []) {
   const r = RECIPES.find((x) => (up.includes(tool) ? x.up : x.tool) === tool);

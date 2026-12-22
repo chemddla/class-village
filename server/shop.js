@@ -212,7 +212,7 @@ export function setupShop(room) {
       if (room1 <= 0) { client.send('shopNo', fullText(p.bag, g.item, g.name)); return; }
     }
     const cost = g.price * n;
-    if ((p.c ?? 0) < cost) { client.send('shopNo', `돈이 모자라요. ${cost} C가 있어야 해요`); return; }
+    if ((p.c ?? 0) < cost) { client.send('shopNo', `돈이 모자라요. ${cost}원이 있어야 해요`); return; }
     p.c -= cost;
     if (g.tool) p.own = ownText([...own, g.tool]);
     else p.bag.set(g.item, (p.bag.get(g.item) ?? 0) + n);

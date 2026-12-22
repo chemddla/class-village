@@ -406,7 +406,7 @@ function makePicker(onPick, onClose) {
         const lv = dgLvRange(DN, d);
         const fee = dgFee(k, d, shopLv); // 입장료 (출발 전에 나가면 돌려받는다)
         b.disabled = myLv < need || money < fee;
-        const feeText = fee > 0 ? ` · 입장료 ${fee.toLocaleString()} C` : ' · 입장료 없음';
+        const feeText = fee > 0 ? ` · 입장료 ${fee.toLocaleString()}원` : ' · 입장료 없음';
         b.innerHTML = `<b>${D.name}</b><span>${myLv < need ? `Lv ${need}부터` : `입장 Lv ${need} · 몬스터 Lv ${lv[0]}~${lv[1]}${feeText}${money < fee ? ' (돈이 모자라요)' : ''}`}</span>`;
       });
       el.classList.remove('hidden');

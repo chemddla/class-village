@@ -28,7 +28,7 @@ export const ARMOR_TIERS = {
 };
 
 // 방어구 하나: def 방어력 · hp 최대 체력 더하기 · move 걷는 빠르기 배수 · acc 명중치 더하기 · avoid 회피치 더하기 · resist { 속성: 비율 } 내성 더하기
-// cost 는 shared/ages.js MATS 묶음 (작업대 제작법과 같은 모양) · price 는 작업대에서 함께 내는 돈 (C)
+// cost 는 shared/ages.js MATS 묶음 (작업대 제작법과 같은 모양) · price 는 작업대에서 함께 내는 돈(원)
 export const ARMORS = [
   // ── 나무 (Lv3, 마을·들판 입구 재료) ──
   { id: 'woodHelm', tier: 'wood', slot: 'head', name: '나무 투구', def: 1, resist: { ground: 0.02 }, price: 40, cost: { wood: 4, branch: 3, fluff: 2 } },

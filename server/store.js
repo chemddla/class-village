@@ -38,7 +38,7 @@ export function setupStore(room, v, share, save) {
       if (n > k) bag.set(id, n - k); else bag.delete(id);
       put.push([id, k]);
     }
-    const coin = Math.random() < 0.4 ? Math.min(5 + Math.floor(Math.random() * 26), MONEY_MAX - v.store.c) : 0; // 고양이 용돈 5~30 C
+    const coin = Math.random() < 0.4 ? Math.min(5 + Math.floor(Math.random() * 26), MONEY_MAX - v.store.c) : 0; // 고양이 용돈 5~30원
     v.store.c += coin;
     if (!put.length && !coin) return null;
     using(sid, true);

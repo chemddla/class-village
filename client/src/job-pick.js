@@ -5,6 +5,7 @@ import { ei } from './emoji-icons.js';
 import * as THREE from 'three';
 import { Character } from './character.js';
 import { TOOLS, JOBS, JOB2, ANIM, JOB2_LEVEL, job2Options } from '../../shared/world.js';
+import { JOB_CHANGE_PRICE } from '../../shared/jobchange.js';
 import { ICO } from './icons.js';
 import { toolSvg } from './item-icons.js';
 import { createDog } from './dog.js';
@@ -188,7 +189,7 @@ export function openJobPick({ name, look, onPick }) {
     pics: portraits(look, IDS.map((j) => [j, JOBS[j].weapon, JOB_POSE[j]])),
     cards: IDS.map((j) => ({ id: j, emblem: JOB_INFO[j].icon, color: JOB_INFO[j].color, name: JOBS[j].name, en: JOB_INFO[j].en, wp: JOB_INFO[j].weapon, alt: `${JOB_INFO[j].obj} 든 ${JOBS[j].name}` })),
     detail: (j) => `<p><b style="color:color-mix(in srgb, ${JOB_INFO[j].color} 70%, var(--ink))">${JOBS[j].name}</b><br>${JOB_INFO[j].text.replaceAll('. ', '.<br>')}</p>
-      <p class="jp-warn">작업대에서 <b>${JOB_INFO[j].obj}</b> 만들면 전직해요.<br>만들기 전에는 다시 고를 수 있어요.<br>전직하면 바꿀 수 없어요.</p>
+      <p class="jp-warn">작업대에서 <b>${JOB_INFO[j].obj}</b> 만들면 전직해요.<br>만들기 전에는 다시 고를 수 있어요.<br>전직한 뒤에는 마을회관에서 ${JOB_CHANGE_PRICE[1].toLocaleString()}원을 내야 바꿀 수 있어요.</p>
       ${nextJobs(look, j)}`,
     go: (j) => `${JOBS[j].name}의 길로 퀘스트 시작`,
     onGo: (j) => { setJobPick(name, j); onPick(j); },
@@ -238,7 +239,7 @@ export function openJob2Pick({ look, ids, onPick }) {
       return `<p><b style="color:color-mix(in srgb, ${J2_COLORS[ids.indexOf(k) % 4]} 70%, var(--ink))">${J.name}</b><br>${J.look.replaceAll('. ', '.<br>')}</p>
         <p>특성 · ${J.trait}<br>${J.traitDesc.split(' · ').join('<br>')}</p>
         <p class="jp-steps">${J.steps.map((st, i) => `${i + 1}. ${st.what}`).join('<br>')}</p>
-        <p class="jp-warn">도중에 포기하고 다른 길로 바꿀 수 있어요.<br>3단계 무기를 만들면 정해져 바꿀 수 없어요.</p>`;
+        <p class="jp-warn">도중에 포기하고 다른 길로 바꿀 수 있어요.<br>3단계 무기를 만들면 정해지고,<br>그 뒤에는 마을회관에서 ${JOB_CHANGE_PRICE[2].toLocaleString()}원을 내야 바꿀 수 있어요.</p>`;
     },
     go: (k) => `${JOB2[k].name}의 길로 퀘스트 시작`,
     onGo: onPick,

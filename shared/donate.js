@@ -7,7 +7,7 @@
 import { MONEY_MAX } from './shop.js';
 
 export { DONATE } from './world.js'; // 광장 기부함 자리 (shared/ages.js 부딪히기도 쓴다)
-export const DONATE_GOAL = 50000; // 잔치 한 번에 모을 돈 (C)
+export const DONATE_GOAL = 50000; // 잔치 한 번에 모을 돈(원)
 export const FEAST = { min: 60, xp: 1.5 }; // 잔치 시간(분) · 몬스터 경험치 배수
 export const DONATE_STEPS = [100, 1000, 10000]; // 기부함 창의 내기 단추 (+ 전부)
 const BY_MAX = 300; // 순위에 남기는 사람 수 (넘치면 적게 낸 사람부터 뺀다)
