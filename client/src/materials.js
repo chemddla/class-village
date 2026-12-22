@@ -342,10 +342,10 @@ export function basic(color, opts = {}) {
 
 // ── 가벼운 모드: 외곽선을 모두 끈다 (외곽선은 한 번 더 그리는 것이라 그리기 횟수가 거의 절반이 된다) ──
 // 함께 쓰는 외곽선 재질을 모아 두었다가 한꺼번에 숨긴다. 꺼진 뒤에는 나무·바위·소품 외곽선을 아예 만들지 않는다 (들어올 때 시간도 준다)
-export const LINES = { on: true };
+export const LINES = { on: true, k: { value: 1 } }; // k: 셰이더가 보는 같은 값 (1 켬 · 0 끔)
 const lineMats = new Set();
 export function lineMat(m) { m.visible = LINES.on; lineMats.add(m); return m; }
-export function setLines(on) { LINES.on = on; for (const m of lineMats) m.visible = on; }
+export function setLines(on) { LINES.on = on; LINES.k.value = on ? 1 : 0; for (const m of lineMats) m.visible = on; }
 
 // ── 외곽선: 법선 방향으로 부풀린 뒷면 껍질 (캐릭터와 같은 갈색, 둥근 지평선도 똑같이 적용) ──
 const OUTLINE_COLOR = 0x4a3525;

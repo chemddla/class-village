@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { SWAMP, SWAMP_EDGE, SWAMP_MID, SWAMP_MAP, SWAMP_RINGS, SWAMP_ENTRY, SWAMP_NEST, NEST_WATER, SWAMP_POND, POND_WATER, swampEdge, swampDepth, swampPathDist, SWAMP_PATH_HALF, swampMudAt, inSwampRing } from '../../shared/swamp.js';
 import { PORTALS } from '../../shared/world.js';
 import { toon, reedToon, basic, vertexColorToon, addOutline, instancedCells, tiled, paint } from './materials.js';
-import { snowGround, willowCanopy, deadCanopy, swampTrunk } from './village.js';
+import { snowGround, edgeLayer, trailIn, willowCanopy, deadCanopy, swampTrunk } from './village.js';
 import { instancedTrees } from './field.js';
 import { buildPortal } from './portal.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -51,6 +51,7 @@ function buildGround(low) {
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
   const c = new THREE.Color(), a = new THREE.Color(), b = new THREE.Color();
+  const path = edgeLayer(geo, 'aPath'), water = edgeLayer(geo, 'aWater');
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
     const t = depthOf(x, z);
@@ -59,16 +60,15 @@ function buildGround(low) {
     c.copy(a).lerp(b, noise(x, z));
     c.lerp(OUTSIDE, smooth(-swampEdge(x, z), -1.5, 3));
     if (swampMudAt(x, z)) c.lerp(noise(x * 1.7, z * 1.7) > 0.5 ? MUD_WET : MUD, 0.85);
-    c.lerp(DIRT, smooth(SWAMP_PATH_HALF - swampPathDist(x, z), -0.3, 0.3) * 0.85);
     const wd = waterDist(x, z) + (noise(x * 2, z * 2) - 0.5) * 0.6;
     c.lerp(MUD, smooth(1.4 - wd, 0, 1) * 0.6);
-    c.lerp(DEEP, smooth(-wd, -0.2, 0.4));
-    c.lerp(DEEP_IN, smooth(-wd - 1.2, 0, 1.4));
+    path(i, DIRT, Math.min(trailIn(SWAMP_PATH_HALF, swampPathDist(x, z)), wd - 0.9)); // 길은 물가 진흙에서 끝난다
+    water(i, a.copy(DEEP).lerp(DEEP_IN, smooth(-wd - 1.2, 0, 1.4)), -wd);
     colors.set([c.r, c.g, c.b], i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
-  return tiled(geo, seg, snowGround(toon(0xffffff, { vertexColors: true })));
+  return tiled(geo, seg, snowGround(toon(0xffffff, { vertexColors: true }), true));
 }
 
 // 나무: 둘레를 두르는 숲 · 버드나무(길쭉한 잎) · 고사목(깊을수록 많음, 짙고 뾰족하게) (부딪힘은 shared/swamp.js)

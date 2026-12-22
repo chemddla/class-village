@@ -172,8 +172,8 @@ const cells = SAMPLES.map((s, i) => {
   scene.add(key, key.target);
 
   const cam = new THREE.PerspectiveCamera(28, 1, 0.05, 20);
-  cam.position.set(x + 0.2, 0.9, 3.6);
-  cam.lookAt(x, 0.32, 0);
+  cam.position.set(x + 0.2, 1.1, 4.8);
+  cam.lookAt(x, 0.58, 0); // 위쪽은 설명 글 자리
 
   const el = document.createElement('div');
   el.className = 'cell';

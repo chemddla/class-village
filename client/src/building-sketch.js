@@ -61,7 +61,7 @@ IDS.forEach((id, row) => {
 for (const t of tags) { const el = document.createElement('div'); el.className = 'tag'; el.textContent = t.text; document.body.append(el); t.el = el; }
 
 const camera = new THREE.PerspectiveCamera(35, 1, 0.5, 400);
-const view = new URLSearchParams(location.search).get('row') ?? '0';
+const view = new URLSearchParams(location.search).get('row') ?? (MUSEUM_Q ? '0' : '2');
 const controls = new OrbitControls(camera, canvas);
 const colQ = new URLSearchParams(location.search).get('col');
 if (view != null) { const z = (+view - MID) * S; const x = colQ != null ? (+colQ - 1) * S : 0; const far = colQ != null ? 15 : 40; camera.position.set(x - far * 0.35, far * 0.45, z + far); controls.target.set(x, 1.8, z); }

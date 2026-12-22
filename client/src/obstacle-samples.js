@@ -802,8 +802,8 @@ ROWS.forEach((row, r) => row.items.forEach((it, c) => {
 }));
 
 function resize() {
-  renderer.setSize(innerWidth, innerHeight, false);
-  const aspect = innerWidth / innerHeight;
+  renderer.setSize(innerWidth, (innerHeight - 48), false);
+  const aspect = innerWidth / (innerHeight - 48);
   const fov = Math.max(38, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(27)) / aspect))); // 칸이 좁아도 길 양옆(난간 밖 선풍기·허수아비)까지 보이게
   for (const c of cells) { c.cam.aspect = aspect; c.cam.fov = fov; c.cam.updateProjectionMatrix(); }
 }
@@ -820,7 +820,7 @@ renderer.setAnimationLoop(() => {
   const dt = paused ? 0 : Math.min(clock.getDelta(), 0.05) * speed;
   if (paused) clock.getDelta();
   t += dt;
-  const Wd = innerWidth, H = innerHeight;
+  const Wd = innerWidth, H = (innerHeight - 48);
   cells.forEach((c, i) => {
     c.update(t);
     syncToon(c.v.root, true, 0.65);

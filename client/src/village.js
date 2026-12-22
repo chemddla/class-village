@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
-  WORLD, HALF, LAKES, lakeEdge, lakeDist, terrainH, PLOTS, plotSign, HOUSE_ZONES, onRoad, planRoadLv, townLotAt, BRIDGE, PLAZA, PLAZA_PAVED, RIVER_HALF_WIDTH, riverCenterZ,
+  WORLD, HALF, LAKES, lakeEdge, lakeDist, terrainH, PLOTS, plotSign, HOUSE_ZONES, inLot, onRoad, roadIn, planRoadLv, planRoadIn, townLotAt, BRIDGE, PLAZA, PLAZA_PAVED, RIVER_HALF_WIDTH, riverCenterZ,
   islandN, shoreN, islandRadius, BEACH, FISH, FISH_APPROACH, LURE_HESITATE, NIBBLE_MS, shadowLen, rollFish, NOTICE,
   fruitOf, FIELD_POND, MUSHROOMS, inField, FRUIT_MAX, PORTALS, WOOD_BY_ID, LIFE_SPOTS, STONE_BY_ID, rockStone, DIG_HOLE, ROCKS_GONE, TREES_DOWN,
   FOSSIL_BY_ID, FLOWER_BY_ID, SEED_BY_ID, FLOWER_COLORS, WILD_ROSE_COLORS, balloonAt, BUG_BY_ID, GIFT_TIERS, giftTier,
@@ -18,6 +18,7 @@ import { cumulusGeometry, WIND, windGust } from './clouds.js';
 import { drawFossil } from './fossil-art.js';
 import {
   toon, windToon, swayToon, hangToon, reedToon, buryToon, noSnow, basic, paint, vertexColorToon, addOutline, TIME, instancedCells, cullCells, cullMesh, tiled, gridGeometry, indexedNormals, curveDrop, TREE_TALL, CURVE, VIEW,
+  LINES,
 } from './materials.js';
 import { propParts, stoneGeometry, shadeFacets } from './props.js';
 import { makeLabel } from './label.js';
@@ -54,9 +55,10 @@ function buildGround() {
   const geo = gridGeometry(size, seg);
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
-  const c = new THREE.Color();
+  const c = new THREE.Color(), pc = new THREE.Color();
   const heights = new Float32Array(pos.count);
-  const plan = []; // [꼭짓점, r, g, b, 길 가운데 레벨, 길 가장자리 레벨, 터 레벨, 터 테두리] 여덟 개씩
+  const path = edgeLayer(geo, 'aPath'); // 광장 모래·흙길·새 터
+  const plan = []; // 계획 길·새 터 곁 [꼭짓점, 광장·지금 길 안쪽 거리, 물가까지 남은 거리] 셋씩
   // 꼭짓점이 36만 개라 들어올 때 이 반복이 가장 오래 걸렸다 (새로 고칠 때마다 멈춤): 결과는 그대로 두고 먼 호수·길은 건너뛴다
   // 호숫가 색·호수 바닥은 호숫가에서 1.1m 안쪽만 바뀐다 → 호수 둘레(가장 튀어나온 곳 r×1.19)에서 1.2m 넘게 먼 곳은 lakeDist 를 부르지 않는다
   const nearLake = (x, z) => LAKES.some((l) => (x - l.x) ** 2 + (z - l.z) ** 2 < (l.r * 1.19 + 1.2) ** 2);
@@ -64,15 +66,6 @@ function buildGround() {
     const x = pos.getX(i);
     const z = pos.getZ(i);
     c.copy(GRASS_A).lerp(GRASS_B, noise(x, z));
-    // 광장 (돌바닥 밑)
-    const dPlaza = Math.hypot(x - PLAZA.x, z - PLAZA.z);
-    if (dPlaza < PLAZA.r - 0.3) c.copy(SAND);
-    else if (dPlaza < PLAZA.r + 0.4) c.lerp(SAND, 0.5);
-    // 흙길: 가장자리는 풀밭과 섞여 부드럽게 (안쪽 길은 가장자리 안에 드니 가장자리부터 본다)
-    if (onRoad(x, z, 0.25)) {
-      if (onRoad(x, z, -0.3)) c.copy(ROAD);
-      else c.lerp(ROAD, 0.55);
-    }
     // 강가 모래: 강에서 멀어질수록 풀밭 색으로 부드럽게 (한 점씩 끊으면 격자 모양 계단이 생긴다)
     const dr = Math.abs(z - riverCenterZ(x));
     c.lerp(BANK, THREE.MathUtils.clamp((RIVER_HALF_WIDTH + 0.85 - dr) / 0.4, 0, 1));
@@ -86,12 +79,12 @@ function buildGround() {
     if (h > 7) c.lerp(ROCK, THREE.MathUtils.smoothstep(h, 7, 11) * 0.8).lerp(SNOWCAP, THREE.MathUtils.smoothstep(h, 12.5, 14.5)); // 높은 산만 (언덕은 5.5m 까지라 그대로)
     const dl = nearLake(x, z) ? lakeDist(x, z) : Infinity;
     c.lerp(LAKE_BANK, THREE.MathUtils.smoothstep(-dl, -1.1, -0.3));
-    // 도시계획 길·새 터: 마을회관 레벨이 되면 칠한다 (setTownHall). 여기서는 칠하기 전 색과 열리는 레벨만 적어 둔다
-    const pe = planRoadLv(x, z, 0.25), lot = !pe && townLotAt(x, z);
-    if (pe || lot) {
-      const edge = lot && Math.min(lot.w / 2 - Math.abs(x - lot.x), lot.d / 2 - Math.abs(z - lot.z)) < 0.4;
-      plan.push(i, c.r, c.g, c.b, pe ? planRoadLv(x, z, -0.3) : 0, pe, lot ? lot.lv : 0, edge ? 1 : 0);
-    }
+    // 광장·흙길은 색 대신 가장자리까지 거리로 (edgeLayer), 강가·바닷가 모래와 호숫가에서 끝난다
+    const plaza = PLAZA.r - Math.hypot(x - PLAZA.x, z - PLAZA.z);
+    const inside = Math.max(plaza, roadIn(x, z)), bank = Math.min(dr - RIVER_HALF_WIDTH - 0.65, toShore - BEACH.grass - 0.6, dl - 0.7);
+    if (inside > -3) path(i, pc.copy(ROAD).lerp(SAND, THREE.MathUtils.smoothstep(plaza, -0.4, 0.4)), Math.min(inside, bank));
+    // 도시계획 길·새 터: 마을회관 레벨이 되면 칠한다 (setTownHall)
+    if (planRoadLv(x, z, 1.5) || townLotAt(x, z, 1.5)) plan.push(i, inside, bank);
     colors[i * 3] = c.r;
     colors[i * 3 + 1] = c.g;
     colors[i * 3 + 2] = c.b;
@@ -108,21 +101,20 @@ function buildGround() {
   indexedNormals(geo);
   for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) - heights[i]);
   const ground = tiled(geo, seg, snowGround(toon(0xffffff, { vertexColors: true })));
-  // 마을회관 레벨 hall 까지 열린 계획 길(흙길)·새 터(마른 풀 + 테두리)를 칠한다 (땅 조각·먼 땅은 색을 함께 쓴다)
-  const col = geo.attributes.color;
+  // 마을회관 레벨 hall 까지 열린 계획 길(흙길)·새 터(마른 풀 + 테두리)를 칠한다 (땅 조각·먼 땅은 꼭짓점을 함께 쓴다)
   let shown = -1;
   setTownHallFn = (hall) => {
     if (hall === shown) return;
     shown = hall;
-    for (let k = 0; k < plan.length; k += 8) {
-      const i = plan[k], core = plan[k + 4], edge = plan[k + 5], lotLv = plan[k + 6], rim = plan[k + 7];
-      c.setRGB(plan[k + 1], plan[k + 2], plan[k + 3]);
-      if (core && core <= hall) c.lerp(ROAD, 1);
-      else if (edge && edge <= hall) c.lerp(ROAD, 0.55);
-      else if (lotLv && lotLv <= hall) c.lerp(rim ? LOT_EDGE : LOT_IN, rim ? 0.8 : 0.45);
-      col.setXYZ(i, c.r, c.g, c.b);
+    for (let k = 0; k < plan.length; k += 3) {
+      const i = plan[k], x = pos.getX(i), z = pos.getZ(i), plaza = PLAZA.r - Math.hypot(x - PLAZA.x, z - PLAZA.z);
+      const road = Math.max(plan[k + 1], planRoadIn(x, z, hall)), lot = townLotAt(x, z, 1.5);
+      const inLot = lot && lot.lv <= hall ? Math.min(lot.w / 2 - Math.abs(x - lot.x), lot.d / 2 - Math.abs(z - lot.z)) : -Infinity;
+      if (inLot > road) c.fromArray(colors, i * 3).lerp(inLot < 0.4 ? LOT_EDGE : LOT_IN, inLot < 0.4 ? 0.8 : 0.45);
+      else c.copy(ROAD).lerp(SAND, THREE.MathUtils.smoothstep(plaza, -0.4, 0.4));
+      path(i, c, Math.min(Math.max(road, inLot), plan[k + 2]));
     }
-    col.needsUpdate = true;
+    geo.attributes.aPath.needsUpdate = true;
   };
   return ground;
 }
@@ -677,26 +669,73 @@ export function treePerch(t, i, k = looksLike(t, i)) {
 // 날씨 따라 나무 잎 모습 (client/src/weather.js 가 매 장면 채운다): mode 0 벚꽃(분홍) · 1 단풍(빨강~주황) · k 그 색으로 바뀐 정도 0~1 · snow 잎 위에 쌓인 눈 0~1
 // 초록빛 잎만 바뀌고 과일·줄기 색은 그대로 (과일나무는 잎과 과일을 한 덩어리에 칠해 둔다)
 export const SEASON = { mode: { value: 0 }, k: { value: 0 }, snow: { value: 0 }, ground: { value: 0 } };
+// 땅 위에 가장자리를 또렷이 긋는 층 (흙길 aPath · 물 aWater): 꼭짓점마다 [색, 가장자리에서 안으로 들어온 거리(m, 바깥 음수)]를 넣으면
+// snowGround 가 픽셀마다 가장자리를 긋는다. 꼭짓점 색만으로 칠하면 0.5~1.25m 칸 모양 톱니가 지거나 번졌다 (2026-12-22). 삼각형은 그대로
+// 거리는 ±3m 를 뒤집어 0~1 로 담는다: 값이 없는 땅(레이드)은 WebGL 기본값 (0,0,0,1) = 3m 바깥이라 아무것도 안 그린다
+export function edgeLayer(geo, name) {
+  const a = new Uint8Array(geo.attributes.position.count * 4).fill(255);
+  geo.setAttribute(name, new THREE.BufferAttribute(a, 4, true));
+  return (i, c, d) => {
+    a[i * 4] = c.r * 255; a[i * 4 + 1] = c.g * 255; a[i * 4 + 2] = c.b * 255;
+    a[i * 4 + 3] = THREE.MathUtils.clamp((3 - d) / 6, 0, 1) * 255;
+  };
+}
+// 칸(1.25m)만큼 좁은 숲길·늪길: 가운데 선에서 거리 dist 를 제곱으로 바꿔 넣는다 (거리 그대로면 가운데가 뾰족한 산등성이라 꼭짓점 사이에서 깎여 길이 끊겨 보인다)
+export const trailIn = (half, dist) => (half * half - dist * dist) / (2 * half) + 0.12;
 // 땅에 쌓이는 눈: 얼룩덜룩한 자리부터 하얘지다가 다 덮인다 (SEASON.ground 0~1)
-export function snowGround(mat) {
+// water: 물 층(aWater)도 그리는 땅인지 (숲·늪). 없는 땅은 그 계산을 아예 뺀다
+export function snowGround(mat, water = false) {
   const base = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, r) => {
     base(shader, r);
     shader.fragmentShader = '#define NO_OBJ_SNOW\n' + shader.fragmentShader; // 땅은 아래 얼룩 눈으로 따로 칠한다
     shader.uniforms.uGroundSnow = SEASON.ground;
+    shader.uniforms.uSpeck = LINES.k; // 가벼운 모드에서는 잔돌을 안 그린다
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vSnowW;')
-      .replace('#include <fog_vertex>', '#include <fog_vertex>\nvSnowW = (modelMatrix * vec4(position, 1.0)).xz;');
+      .replace('#include <common>', '#include <common>\nattribute vec4 aPath;\nvarying vec4 vPath;\nvarying vec2 vSnowW;' + (water ? '\nattribute vec4 aWater;\nvarying vec4 vWater;' : ''))
+      .replace('#include <fog_vertex>', '#include <fog_vertex>\nvPath = aPath;\nvSnowW = (modelMatrix * vec4(position, 1.0)).xz;' + (water ? '\nvWater = aWater;' : ''));
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uGroundSnow;\nvarying vec2 vSnowW;')
+      .replace('#include <common>', `#include <common>
+uniform float uGroundSnow;
+uniform float uSpeck;
+varying vec4 vPath;
+${water ? 'varying vec4 vWater;' : ''}
+varying vec2 vSnowW;
+// 가장자리에서 먼 곳(화면의 대부분)은 바로 끝낸다: 땅이 화면을 거의 다 덮어 한 점의 값이 곧 태블릿 부하다
+// d: 가장자리에서 안쪽으로 잰 거리(m) · aa: 한 화소의 d 폭 (미분은 갈라지기 전에 재야 한다)
+// 손으로 그은 듯 살짝 구불거리는 가장자리 · 바깥은 조금 짙게, 안쪽 테두리는 rim 배
+vec3 edgeLayer(vec3 base, vec3 color, float d, float aa, float rim) {
+  if (d < -0.5 - aa) return base;
+  if (d > 0.5 + aa) return color;
+  d += 0.05 * (sin(vSnowW.x * 2.3 + sin(vSnowW.y * 1.7) * 1.5) + sin(vSnowW.y * 2.6 + sin(vSnowW.x * 1.4) * 1.5));
+  base *= 1.0 - 0.16 * smoothstep(-0.3, 0.0, d);
+  return mix(base, color * mix(rim, 1.0, smoothstep(0.08, 0.26, d)), smoothstep(-aa, aa, d));
+}
+// 땅에 흩어진 잔돌·풀 자국 (칸마다 하나, 셋에 하나꼴): px 는 한 화소의 칸 폭, 멀면 사라져 자글거리지 않는다
+float speck(vec2 p, vec2 size, float px) {
+  float aa = px / min(size.x, size.y);
+  if (aa > 1.2) return 0.0;
+  vec3 h = fract(floor(p).xyx * vec3(0.1031, 0.1030, 0.0973));
+  h += dot(h, h.yzx + 33.33);
+  h = fract((h.xxy + h.yzz) * h.zyx);
+  if (h.z > 0.35) return 0.0;
+  float d = length((fract(p) - 0.5 - (h.xy - 0.5) * 0.6) / (size * (0.6 + 0.7 * h.x)));
+  return (1.0 - smoothstep(1.0 - aa, 1.0 + aa, d)) * (1.0 - smoothstep(0.4, 1.2, aa));
+}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-{
+float dPath = 3.0 - vPath.a * 6.0;
+diffuseColor.rgb = edgeLayer(diffuseColor.rgb, vPath.rgb, dPath, max(fwidth(dPath), 0.015), 0.88);
+vec2 worldPx = fwidth(vSnowW);
+if (uSpeck > 0.0 && abs(dPath) > 0.3) // 길 가장자리 줄에는 안 놓는다
+  diffuseColor.rgb *= 1.0 - 0.13 * (dPath > 0.0 ? speck(vSnowW * 1.1, vec2(0.12, 0.08), max(worldPx.x, worldPx.y)) : speck(vSnowW * 1.3, vec2(0.05, 0.13), max(worldPx.x, worldPx.y)));
+${water ? 'float dWater = 3.0 - vWater.a * 6.0;\ndiffuseColor.rgb = edgeLayer(diffuseColor.rgb, vWater.rgb, dWater, max(fwidth(dWater), 0.015), 1.35);' : ''}
+if (uGroundSnow > 0.0) {
   float n = 0.5 + 0.25 * sin(vSnowW.x * 0.9 + sin(vSnowW.y * 0.7) * 2.0) + 0.25 * sin(vSnowW.y * 1.1 + sin(vSnowW.x * 0.5) * 2.0);
   float cover = smoothstep(n - 0.2, n + 0.2, uGroundSnow * 1.4 - 0.2) * 0.85;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.95, 1.0) * (0.92 + n * 0.08), cover);
 }`);
   };
-  mat.customProgramCacheKey = () => 'curved-toon-snow';
+  mat.customProgramCacheKey = () => (water ? 'curved-toon-snow-water' : 'curved-toon-snow');
   return mat;
 }
 export function seasonLeaves(mat) {
@@ -1788,14 +1827,15 @@ function reshade(g, fn) {
   return g;
 }
 // 가루가 소복이 솟은 더미 하나 (크레파스 가루·버섯 포자·반딧불 빛가루): 꼭대기가 봉긋하고 옆이 완만하게 퍼지고, 가장자리는 고르지 않게
+const moundTop = (d) => Math.max(0, 1 - d * d) ** 1.2; // 한가운데(0)에서 가장자리(1)로 갈 때 더미 높이
 function moundGeo(C, x, z, r, h, seed, light = 0.25) {
-  const g = new THREE.SphereGeometry(1, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2);
+  const g = new THREE.SphereGeometry(1, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2);
   const pos = g.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const X = pos.getX(i), Z = pos.getZ(i);
-    const d = Math.hypot(X, Z);
-    const k = 0.8 + 0.35 * fhash(seed, Math.round(Math.atan2(Z, X) * 3), 1);
-    pos.setXYZ(i, X * r * k + x, h * (1 - d) ** 1.6, Z * r * k + z);
+    const a = Math.atan2(Z, X);
+    const k = 0.97 + 0.08 * Math.sin(a * 3 + seed) + 0.05 * Math.sin(a * 5 + seed * 2);
+    pos.setXYZ(i, X * r * k + x, h * moundTop(Math.hypot(X, Z)), Z * r * k + z);
   }
   g.computeVertexNormals();
   return tint(g, C, (c, X, Y, Z) => {
@@ -1869,10 +1909,14 @@ const LOOT_MODEL = {
     })();
     return [tint(new THREE.TubeGeometry(curve, turns * 10, 0.0045, 4).rotateZ(0.12), C, (c, x, y) => c.lerp(new THREE.Color(0xffffff), Math.max(0, y - 0.035) * 14).multiplyScalar(0.7 + y * 5))];
   },
-  // 크레파스 가루: 크레파스 몸 없이, 모래처럼 소복이 솟은 가루 더미 하나 + 곁에 작은 더미 셋
+  // 크레파스 가루: 크레파스 몸 없이, 모래처럼 소복이 솟은 가루 더미 + 갈려 나온 알록달록한 부스러기 (한 색 더미만으로는 물웅덩이처럼 보였다)
   loot_crayon(C) {
     const mound = (x, z, r, h, seed) => moundGeo(C, x, z, r, h, seed);
-    return [mound(0, 0, 0.08, 0.06, 1), mound(0.09, 0.06, 0.035, 0.022, 2), mound(-0.075, 0.07, 0.028, 0.016, 3), mound(0.07, -0.07, 0.022, 0.012, 4)];
+    const bits = [ // [x, z, 방향, 크기, 색 (없으면 이 아이템 색)]
+      [0.012, 0.012, 0.4, 0.9, 0xffd23f], [-0.034, 0.028, 1.8, 0.8, 0xf0564a], [0.042, 0.03, 2.7, 0.75], [0.03, -0.034, 1.2, 0.75, 0x58b957], [-0.042, -0.026, 0.7, 0.8],
+      [0.09, 0.0, 2.1, 0.75, 0xf0564a], [-0.09, 0.03, 0.2, 0.65, 0xffd23f], [0.075, -0.062, 1.5, 0.65], [-0.02, 0.092, 2.5, 0.7, 0x58b957], [-0.082, -0.05, 1, 0.6, 0xf0564a],
+    ].map(([x, z, a, k, c]) => tint(new THREE.BoxGeometry(0.03 * k, 0.012 * k, 0.016 * k).rotateZ(0.35).rotateY(a).translate(x, 0.06 * moundTop(Math.hypot(x, z) / 0.075) + 0.007 * k, z), c ?? C));
+    return [mound(0, 0, 0.075, 0.06, 1), mound(0.09, 0.06, 0.03, 0.022, 2), mound(-0.075, 0.07, 0.024, 0.016, 3), ...bits];
   },
   // 지우개 조각: 지우개 몸 없이, 쓰고 남은 지우개 똥이 소복이 모인 작은 더미 (돌돌 말린 것·짧게 뭉친 것, 연필 자국에 군데군데 거뭇)
   loot_eraser(C) {
@@ -2011,19 +2055,201 @@ const LOOT_MODEL = {
     const p = [];
     const shine = (c, x, y) => c.lerp(new THREE.Color(0x9a6a48), Math.min(0.5, Math.max(0, y - 0.014) * 40));
     for (const s of [-1, 1]) {
-      const arc = new THREE.TorusGeometry(0.09, 0.013, 6, 14, Math.PI * 0.75).rotateX(Math.PI / 2).rotateY(s > 0 ? Math.PI * 0.6 : -Math.PI * 0.35).scale(s, 1, 1);
-      const parts = [
-        tint(arc.translate(0, 0.014, 0), C, shine),
-        tint(new THREE.ConeGeometry(0.013, 0.04, 6).rotateX(Math.PI / 2).rotateY(s * 1.1).translate(s * 0.07, 0.014, -0.075), C, shine),
-        tint(new THREE.ConeGeometry(0.008, 0.025, 5).rotateZ(s * Math.PI / 2).translate(s * 0.06, 0.014, 0.0), C, shine), // 안쪽 이빨
-      ];
-      p.push(...parts.map((g) => g.translate(s * 0.03, 0, 0)));
+      const curve = new THREE.CatmullRomCurve3([[0.025, 0.085], [0.085, 0.045], [0.1, -0.02], [0.07, -0.08], [0.018, -0.105]].map(([x, z]) => new THREE.Vector3(s * x, 0.016, z)));
+      const jaw = new THREE.TubeGeometry(curve, 16, 0.016, 7);
+      const pos = jaw.attributes.position, o = new THREE.Vector3(), v = new THREE.Vector3();
+      for (let i = 0; i < pos.count; i++) { // 밑동은 굵고 끝은 뾰족하게
+        const t = Math.floor(i / 8) / 16;
+        curve.getPointAt(t, o);
+        v.fromBufferAttribute(pos, i).sub(o).multiplyScalar(Math.max(0.03, 1.1 * (1 - t ** 3))).add(o);
+        pos.setXYZ(i, v.x, v.y, v.z);
+      }
+      p.push(
+        tint(jaw, C, shine),
+        tint(new THREE.SphereGeometry(0.0176, 8, 6).translate(s * 0.025, 0.016, 0.085), C, shine), // 뿌리 끝 막음
+        tint(new THREE.ConeGeometry(0.011, 0.035, 6).rotateZ(s * Math.PI / 2).translate(s * 0.078, 0.016, 0.005), C, shine), // 안쪽 이빨
+      );
     }
     return p;
   },
   // 늑대 털: 숲 늑대 털 색(#8f98a6) 털 방울이 몽실몽실 뭉친 덩이, 곁에 작은 뭉치 둘
   loot_wolf(C) {
     return puffParts(C, { whiten: 0.05, top: 0.12, flat: 0.8, stretch: 1.2, clusters: [[0, 0, 0.075, 9, 51], [0.12, 0.05, 0.03, 2, 52], [-0.1, -0.06, 0.025, 2, 53]] });
+  },
+  // ── 안개 늪 부산물 ──
+  // 소금쟁이 다리: 가늘고 긴 다리 셋, 무릎에서 한 번 꺾이고 발목은 물에 닿던 곳이라 옅은 물빛
+  loot_strider(C) {
+    const leg = (x, z, a, k) => {
+      const pts = [[-0.13, 0.006, 0], [-0.03, 0.05, 0.01], [0.09, 0.012, 0.03], [0.15, 0.006, 0.07]].map((v) => new THREE.Vector3(...v).multiplyScalar(k));
+      const p = [];
+      for (let i = 0; i < 3; i++) {
+        const d = pts[i + 1].clone().sub(pts[i]), L = d.length(), r = (0.009 - i * 0.002) * k;
+        const g = new THREE.CylinderGeometry(r * 0.8, r, L, 6).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
+        const m = pts[i].clone().add(pts[i + 1]).multiplyScalar(0.5);
+        p.push(tint(g.translate(m.x, m.y, m.z), i === 2 ? 0x9cc4d4 : C, (c, X, Y) => c.multiplyScalar(0.9 + Y * 6)));
+        if (i < 2) p.push(tint(new THREE.SphereGeometry(r * 1.35, 7, 5).translate(pts[i + 1].x, pts[i + 1].y, pts[i + 1].z), 0x8a6c50)); // 무릎 마디
+      }
+      return p.map((g) => g.rotateY(a).translate(x, 0, z));
+    };
+    return [...leg(0, 0, 0.2, 1), ...leg(0.01, 0.06, -0.5, 0.9), ...leg(-0.01, -0.05, 2.7, 0.8)];
+  },
+  // 우렁이 껍데기: 우렁이 등에 있던 것처럼 층층이 부푼 고둥이 옆으로 누움, 넓은 쪽에 어두운 입구와 크림빛 테두리
+  loot_snailshell(C) {
+    const pts = [new THREE.Vector2(0.001, 0)];
+    let y = 0.004;
+    for (const [r, h] of [[0.075, 0.075], [0.056, 0.042], [0.037, 0.03], [0.021, 0.022]]) {
+      for (let i = 0; i <= 5; i++) pts.push(new THREE.Vector2(r * (0.72 + 0.28 * Math.sin((i / 5) * Math.PI)), y + (i / 5) * h));
+      y += h;
+    }
+    pts.push(new THREE.Vector2(0.001, y + 0.012));
+    const seam = [0.079, 0.121, 0.151];
+    const shell = tint(new THREE.LatheGeometry(pts, 18), C, (c, X, Y) => {
+      if (seam.some((t) => Math.abs(Y - t) < 0.004)) c.multiplyScalar(0.55); // 층 사이 골
+      else c.lerp(new THREE.Color(0xc9c088), 0.12 + 0.18 * (Math.sin(Y * 260) > 0.3 ? 1 : 0)); // 자란 결
+    });
+    const rim = tint(new THREE.TorusGeometry(0.036, 0.009, 6, 16).scale(1, 1.25, 1).rotateX(Math.PI / 2 - 0.5).translate(0.035, 0.006, 0.04), 0xe9dfb8);
+    const hole = tint(new THREE.SphereGeometry(0.036, 12, 6).scale(1, 0.25, 1.25).rotateX(-0.5).translate(0.035, 0.004, 0.04), 0x2e2a18);
+    return [shell, rim, hole].map((g) => g.rotateZ(-1.35).rotateX(-0.5).translate(-0.07, 0.07, 0));
+  },
+  // 끈적 물풀: 물풀이 몸에서 흐른 말랑하고 반들반들한 물빛 풀 덩이에 초록 물풀 줄기가 붙음
+  loot_glue(C) {
+    const p = [[0, 0, 0.07, 0.6], [0.075, 0.03, 0.04, 0.45], [-0.065, 0.045, 0.034, 0.45], [0.02, -0.075, 0.028, 0.45]].map(([x, z, r, k]) =>
+      tint(new THREE.SphereGeometry(r, 14, 9).scale(1, k, 1).translate(x, r * k * 0.8, z), C, (c, X, Y) => c.lerp(new THREE.Color(0xffffff), Math.min(0.75, Math.max(0, Y - r * k) * 22))));
+    for (const [x, z, a, L] of [[-0.02, 0.01, 0.5, 0.15], [0.015, 0.02, -0.7, 0.12], [0.0, -0.02, 2.5, 0.13]]) { // 물풀 잎
+      const g = new THREE.SphereGeometry(1, 8, 6).scale(L / 2, 0.006, 0.014).translate(L / 2, 0, 0);
+      const pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) + Math.sin((pos.getX(i) / L) * Math.PI) * 0.035);
+      g.computeVertexNormals();
+      p.push(tint(g.rotateY(a).translate(x, 0.045, z), 0x4f9a3c, (c, X, Y) => c.multiplyScalar(0.85 + Y * 3)));
+    }
+    return p;
+  },
+  // 가물치 비늘: 짙은 풀빛 비늘 여러 장이 겹쳐 흩어짐, 뿌리는 어둡고 둥근 끝은 옅게 반짝
+  loot_snakescale(C) {
+    return [[0, 0, 0.2, 1], [0.06, 0.03, 1.3, 0.9], [-0.055, 0.035, -0.6, 0.95], [0.025, -0.065, 2.6, 0.85], [-0.06, -0.05, 3.9, 0.75], [0.1, -0.03, 0.8, 0.65]].map(([x, z, a, k], n) => {
+      const g = new THREE.SphereGeometry(1, 14, 6).scale(0.04 * k, 0.008, 0.05 * k);
+      const pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) { const t = pos.getZ(i) / (0.05 * k); pos.setX(i, pos.getX(i) * (t < 0 ? 1 + t * 0.35 : 1)); pos.setY(i, pos.getY(i) + (1 - t * t) * 0.012); }
+      g.computeVertexNormals();
+      return tint(g, C, (c, X, Y, Z) => {
+        const t = Z / (0.05 * k), d = Math.hypot(X / (0.04 * k), t);
+        if (d > 0.75 && t > 0) c.lerp(new THREE.Color(0xc6d0a0), 0.7);
+        else if (t < -0.35) c.multiplyScalar(0.6);
+        else c.lerp(new THREE.Color(0x9fb27a), 0.25);
+      }).rotateZ((n % 3 - 1) * 0.12).rotateY(a).translate(x, 0.006 + (n % 3) * 0.006, z);
+    });
+  },
+  // 왜가리 깃털: 길고 날씬한 잿빛 깃, 가운데 흰 줄, 끝은 왜가리 머리깃처럼 까맣게
+  loot_heron(C) {
+    const sh = (c, t, x) => {
+      if (t > 0.72) c.lerp(new THREE.Color(0x23262c), Math.min(1, (t - 0.72) * 7));
+      else if (Math.abs(x) < 0.01) c.lerp(new THREE.Color(0xf4f2ea), 0.7);
+    };
+    return [...featherParts(0.4, 0.034, C, sh), ...featherParts(0.28, 0.028, 0xe9e8e2, sh).map((g) => g.rotateY(0.5).translate(0.05, 0.014, 0.0))];
+  },
+  // 먹물: 먹물이 반 넘게 찬 작은 유리병(나무 마개), 곁에 흘린 먹 방울
+  loot_ink(C) {
+    const pts = [[0.001, 0], [0.05, 0], [0.056, 0.01], [0.056, 0.035], [0.056, 0.06], [0.056, 0.066], [0.05, 0.088], [0.024, 0.1], [0.022, 0.118], [0.03, 0.121], [0.03, 0.13], [0.001, 0.13]].map((v) => new THREE.Vector2(...v));
+    const p = [
+      tint(new THREE.LatheGeometry(pts, 16), 0xd5e8ee, (c, X, Y) => { if (Y > 0.002 && Y < 0.062) c.set(C).lerp(new THREE.Color(0x4a5a80), Y > 0.055 ? 0.35 : 0.08); }),
+      tint(new THREE.CylinderGeometry(0.02, 0.018, 0.03, 10).translate(0, 0.143, 0), 0xb98a55),
+      tint(new THREE.BoxGeometry(0.01, 0.036, 0.004).rotateY(0.5).translate(0.028, 0.036, 0.05), 0xffffff), // 유리 반짝임
+    ];
+    for (const [x, z, r] of [[0.085, 0.045, 0.026], [0.115, 0.012, 0.013], [-0.05, 0.08, 0.017]]) p.push(tint(new THREE.SphereGeometry(r, 12, 6).scale(1, 0.25, 0.85).translate(x, r * 0.2, z), C, (c, X, Y) => c.lerp(new THREE.Color(0x6a7aa8), Math.max(0, Y - r * 0.3) * 60)));
+    return p;
+  },
+  // 장어 가죽: 한쪽 끝이 말린 물결 가죽 띠. 찌릿 장어처럼 등에 노란 번개 줄, 옆단은 크림빛 배
+  loot_eelskin(C) {
+    const g = new THREE.BoxGeometry(0.3, 0.007, 0.1, 40, 1, 14);
+    const cream = new THREE.Color(0xe6d6a0), bolt = new THREE.Color(0xffd23f);
+    const pos = g.attributes.position;
+    const flat = tint(g.clone(), C, (c, X, Y, Z) => { // 무늬는 펴진 채로 칠하고, 모양만 나중에 구부린다
+      const zig = Math.abs(((X * 14 + 50) % 1) - 0.5) * 0.05 - 0.0125;
+      if (Math.abs(Z) > 0.04) c.copy(cream);
+      else if (Math.abs(Z - zig) < 0.008) c.copy(bolt);
+      else c.multiplyScalar(0.95 + 0.1 * Math.sin(X * 90));
+    });
+    for (let i = 0; i < pos.count; i++) {
+      const X = pos.getX(i), Y = pos.getY(i), Z = pos.getZ(i) * (1 - 0.35 * Math.max(0, -X / 0.15));
+      if (X > 0.06) { const a = (X - 0.06) / 0.026, r = 0.026 - Y; pos.setXYZ(i, 0.06 + Math.sin(a) * r, 0.03 - Math.cos(a) * r, Z); } // 끝이 도르르 말림
+      else pos.setXYZ(i, X, Y + 0.004 + 0.012 * (1 - Math.cos((X - 0.06) * 48)) / 2, Z);
+    }
+    g.computeVertexNormals();
+    return [tint(g, C).setAttribute('color', flat.attributes.color)];
+  },
+  // 거북 등딱지: 바위 거북 등처럼 짙은 바탕에 각진 돌판이 솟은 둥근 딱지, 아래 테두리는 옅고 이끼가 조금
+  loot_turtleshell(C) {
+    const R = 0.1, H = 0.62;
+    const p = [
+      tint(new THREE.SphereGeometry(R, 18, 7, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.1, H, 1), 0x4a4740),
+      tint(new THREE.CylinderGeometry(R * 1.08, R * 1.12, 0.014, 18).scale(1.1, 1, 1).translate(0, 0.007, 0), 0xb9b190),
+    ];
+    const plate = (th, a, r, n) => { // th: 꼭대기에서 내려온 각
+      const g = tint(new THREE.CylinderGeometry(r * 0.8, r, 0.014, 6), C, (c, X, Y) => c.multiplyScalar(0.82 + 0.14 * fhash(n, 3, 1) + (Y > 0 ? 0.12 : -0.15)));
+      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.sin(th) * Math.cos(a), Math.cos(th), Math.sin(th) * Math.sin(a)));
+      p.push(g.applyQuaternion(q).translate(Math.sin(th) * Math.cos(a) * R, Math.cos(th) * R, Math.sin(th) * Math.sin(a) * R).scale(1.1, H, 1));
+    };
+    plate(0, 0, 0.038, 0);
+    for (let i = 0; i < 6; i++) plate(0.68, (i * Math.PI) / 3 + 0.52, 0.036, i + 1);
+    for (let i = 0; i < 10; i++) plate(1.24, (i * Math.PI) / 5, 0.029, i + 7);
+    for (const [x, z, r] of [[-0.055, 0.04, 0.018], [-0.075, 0.02, 0.013], [0.05, -0.05, 0.015]]) p.push(tint(new THREE.IcosahedronGeometry(r, 1).scale(1, 0.6, 1).translate(x, 0.05, z), 0x6f9a3a));
+    return p;
+  },
+  // 테이프 실: 테이프 거미가 뽑은 누런 테이프가 헐겁게 감긴 타래, 한 가닥은 풀려 나옴
+  loot_tape(C) {
+    const pts = [];
+    for (let i = 0; i <= 90; i++) {
+      const a = i * 0.42, r = 0.058 + 0.014 * Math.sin(i * 0.9);
+      pts.push(new THREE.Vector3(Math.cos(a) * r, 0.014 + 0.03 * (0.5 + 0.5 * Math.sin(i * 0.37)), Math.sin(a) * r * 0.85));
+    }
+    const last = pts[90];
+    pts.push(new THREE.Vector3(last.x + 0.05, 0.012, last.z + 0.03), new THREE.Vector3(last.x + 0.1, 0.02, last.z + 0.01), new THREE.Vector3(last.x + 0.14, 0.008, last.z + 0.04));
+    return [tint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 220, 0.0075, 4), C, (c, X, Y) => c.lerp(new THREE.Color(0xffffff), Math.min(0.5, Y * 10)).multiplyScalar(0.72 + Math.min(0.28, Y * 7)))];
+  },
+  // 왕악어 이빨: 휘어진 크림빛 이빨 셋, 뿌리는 누렇게
+  loot_crocfang() {
+    const fang = (x, z, a, k) => {
+      const pts = [];
+      for (let i = 0; i <= 10; i++) { const u = i / 10; pts.push(new THREE.Vector2(Math.max(0.0005, 0.026 * k * (1 - u ** 1.5) * (u < 0.15 ? 0.75 + u * 1.7 : 1)), u * 0.15 * k)); }
+      const g = new THREE.LatheGeometry(pts, 12);
+      const pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) { const u = pos.getY(i) / (0.15 * k); pos.setX(i, pos.getX(i) + 0.035 * k * u * u); }
+      g.computeVertexNormals();
+      const body = tint(g, 0xfff6e0, (c, X, Y) => { const u = Y / (0.15 * k); if (u < 0.3) c.lerp(new THREE.Color(0xc79a58), 0.75 * (1 - u / 0.3)); });
+      const root = tint(new THREE.SphereGeometry(0.02 * k, 10, 6).scale(1, 0.3, 1), 0x8a5a3a);
+      return [body, root].map((q) => q.rotateX(Math.PI / 2).translate(0, 0.024 * k, -0.07 * k).rotateY(a).translate(x, 0, z));
+    };
+    return [...fang(0, 0, 0.3, 1), ...fang(0.075, 0.01, -0.35, 0.8), ...fang(-0.07, 0.02, 1.2, 0.7)];
+  },
+  // 왕두꺼비 혹: 왕두꺼비 등처럼 울퉁불퉁한 갈색 살덩이에 노란 혹이 봉긋봉긋
+  loot_wart(C) {
+    const p = [tint(new THREE.SphereGeometry(0.1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.15, 0.5, 0.9), C, (c, X, Y) => c.multiplyScalar(0.78 + Y * 5))];
+    [[0, 0.046, 0, 0.036, 1], [0.062, 0.034, 0.02, 0.026, 1], [-0.055, 0.035, 0.022, 0.028, 1], [0.02, 0.034, -0.052, 0.024, 1], [-0.045, 0.03, -0.045, 0.018, 0], [0.02, 0.03, 0.06, 0.018, 0], [0.085, 0.018, -0.03, 0.017, 0], [-0.092, 0.014, -0.005, 0.016, 0]].forEach(([x, y, z, r, gold]) =>
+      p.push(tint(new THREE.SphereGeometry(r, 10, 7).scale(1, 0.8, 1).translate(x, y, z), gold ? 0xe5a92c : 0xa8854e, (c, X, Y) => c.lerp(new THREE.Color(0xfff0b8), Math.min(0.5, Math.max(0, Y - y) * 22)))));
+    return p;
+  },
+  // 금빛 펜촉: 늪지기 만년필의 뾰족한 금촉. 가운데 숨구멍에서 끝까지 갈라진 금, 끝에 묻은 남색 잉크
+  loot_nib(C) {
+    const L = 0.26, W = [[0, 0.036], [0.3, 0.04], [0.45, 0.056], [0.62, 0.05], [0.85, 0.02], [1, 0.003]]; // [뿌리 0 → 끝 1, 반너비]
+    const half = (t) => { let i = 0; while (i < W.length - 2 && t > W[i + 1][0]) i++; const [a, x] = W[i], [b, y] = W[i + 1]; return x + (y - x) * (t - a) / (b - a); };
+    const g = new THREE.BoxGeometry(1, 0.008, L, 12, 1, 24);
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const w = half(pos.getZ(i) / L + 0.5), u = pos.getX(i) * 2;
+      pos.setX(i, u * w);
+      pos.setY(i, pos.getY(i) + 0.006 + (1 - u * u) * w * 0.55); // 지붕처럼 볼록
+    }
+    g.computeVertexNormals();
+    const body = tint(g, C, (c, X, Y, Z) => {
+      const t = Z / L + 0.5;
+      if (t > 0.92) c.set(0x23306e);
+      else if (t < 0.12) c.lerp(new THREE.Color(0xe9ecf0), 0.75);
+      else c.lerp(new THREE.Color(0xfff4c0), Math.min(0.6, Math.max(0, Y - 0.02) * 30));
+    });
+    const slit = [];
+    for (let i = 0; i < 18; i++) { const t = 0.48 + i * 0.025; slit.push(tint(new THREE.BoxGeometry(0.004, 0.004, L * 0.027).translate(0, 0.011 + half(t) * 0.55, (t - 0.5) * L), 0x4a3410)); }
+    const hole = tint(new THREE.CylinderGeometry(0.011, 0.011, 0.004, 12).translate(0, 0.012 + half(0.46) * 0.55, -0.04 * L), 0x4a3410);
+    return [body, ...slit, hole];
   },
   // 물감 덩어리: 물감통 대장이 뿌리던 물감(빨강·노랑·초록·파랑·보라)이 말랑하게 굳은 덩이 여럿, 반들반들
   loot_paint() {
@@ -2067,6 +2293,9 @@ const LOOT_LEN = {
   // 깊은 숲 (몸이 들판 몬스터보다 조금 커서 부산물도 조금 크게)
   loot_squirrel: 0.32, loot_quill: 0.26, loot_spore: 0.26, loot_moss: 0.3, loot_frogegg: 0.22, loot_owl: 0.38,
   loot_glow: 0.24, loot_pincer: 0.34, loot_wolf: 0.3, loot_paint: 0.42, loot_mane: 0.5, loot_goldacorn: 0.3, loot_momfur: 0.55,
+  // 안개 늪
+  loot_strider: 0.34, loot_snailshell: 0.3, loot_glue: 0.28, loot_snakescale: 0.28, loot_heron: 0.42, loot_ink: 0.24,
+  loot_eelskin: 0.38, loot_turtleshell: 0.36, loot_tape: 0.3, loot_crocfang: 0.36, loot_wart: 0.38, loot_nib: 0.42,
 };
 // 애기곰 보상 상자: 나무 보물 상자 (둥근 뚜껑 · 금빛 띠 · 자물쇠), 난이도가 높을수록 띠·자물쇠 색이 화려함
 const DG_BOX_LOOK = [[0x9c6b3c, 0xd8d0c0], [0x9c6b3c, 0xffd35a], [0x7d4a2a, 0xffd35a], [0x5c2f6b, 0xffd35a]];

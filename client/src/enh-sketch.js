@@ -28,9 +28,11 @@ const GY = 0.6;
 const cells = [];
 const labels = [];
 const label = (text, at, cls = 'lb') => { const el = document.createElement('div'); el.className = cls; el.textContent = text; document.body.appendChild(el); labels.push({ el, at }); };
-WEAPONS.forEach(([id, stone, name], r) => {
-  const y = ((WEAPONS.length - 1) / 2 - r) * GY;
-  label(name, new THREE.Vector3(-(LEVELS.length / 2) * GX + 0.68, y, 0), "row");
+const ROWS = Math.ceil(WEAPONS.length / 2), BW = LEVELS.length * GX + 1.9; // 두 단으로: 한 단이면 줄이 많아 무기가 실처럼 작게 보인다
+WEAPONS.forEach(([id, stone, name], i) => {
+  const r = i % ROWS, X = (Math.floor(i / ROWS) - 0.5) * BW;
+  const y = ((ROWS - 1) / 2 - r) * GY;
+  label(name, new THREE.Vector3(X - (LEVELS.length / 2) * GX + 0.68, y, 0), "row");
   LEVELS.forEach((n, c) => {
     const m = makeEquipment(id, stone);
     if (!m) return;
@@ -42,7 +44,7 @@ WEAPONS.forEach(([id, stone, name], r) => {
     m.position.sub(box.getCenter(new THREE.Vector3()).multiplyScalar(k));
     const holder = new THREE.Group();
     holder.add(m);
-    holder.position.set((c - (LEVELS.length - 1) / 2) * GX + 0.8, y, 0); // 왼쪽 이름표 자리만큼 오른쪽으로
+    holder.position.set(X + (c - (LEVELS.length - 1) / 2) * GX + 0.8, y, 0); // 왼쪽 이름표 자리만큼 오른쪽으로
     scene.add(holder);
     cells.push({ holder, rig: { rightSocket: { children: [m] }, leftSocket: null }, aura: createEnhAura(scene), n });
     if (r === 0) label(n ? `+${n}` : '+0', new THREE.Vector3(holder.position.x, y + 0.36, 0));
@@ -53,7 +55,7 @@ function resize() {
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
   // 줄이 많아 세로로 다 들어오게 (가로도)
-  const h = WEAPONS.length * GY + 1.8, w = LEVELS.length * GX + 1.6;
+  const h = ROWS * GY + 1.2, w = BW * 2;
   const fit = (x) => x / 2 / Math.tan(THREE.MathUtils.degToRad(15));
   camera.position.set(0, 0, Math.max(fit(h), fit(w / camera.aspect)));
   camera.updateProjectionMatrix();
@@ -63,7 +65,7 @@ resize();
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const t = clock.getElapsedTime();
-  for (const c of cells) c.holder.rotation.y = Math.sin(t * 0.6) * 0.8;
+  for (const c of cells) c.holder.rotation.y = 0.9 + Math.sin(t * 0.6) * 0.6; // 날이 옆을 보는 도구가 많아 비스듬히
   scene.updateMatrixWorld();
   for (const c of cells) c.aura.update(c.rig, c.n, t);
   controls.update();

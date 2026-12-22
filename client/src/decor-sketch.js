@@ -108,16 +108,17 @@ rows.forEach((list, row) => list.forEach((k, col) => {
   if (k.cat === 'lamp' && it.fxg) it.fxg.visible = night; // 게임처럼 횃불은 낮엔 꺼 둔다
   scene.add(it.g);
   items.push(it);
-  tags.push({ text: `${k.icon} ${k.name}`, pos: new THREE.Vector3(x, -0.2, z + 1.8) });
+  tags.push({ text: k.icon ? `${k.icon} ${k.name}` : k.name, pos: new THREE.Vector3(x, -0.2, z + 1.8) });
 }));
 for (const t of tags) { const el = document.createElement('div'); el.className = 'tag'; el.textContent = t.text; document.body.append(el); t.el = el; }
 
 const camera = new THREE.PerspectiveCamera(35, 1, 0.3, 400);
 const controls = new OrbitControls(camera, canvas);
 const row = new URLSearchParams(location.search).get('row');
+if (row != null) for (const t of tags) if (Math.abs(t.pos.z - 1.8 - (+row - 2) * SZ) > 0.1) t.el.hidden = true; // 한 줄 보기: 다른 줄 이름표가 물건을 가린다
 if (plaza) { camera.position.set(0, 13, PLAZA.z + 17); controls.target.set(0, 0, PLAZA.z); }
 else if (TOWN_AT) { camera.position.set(TOWN_AT[0] - 4, 22, TOWN_AT[1] + 24); controls.target.set(TOWN_AT[0], 0, TOWN_AT[1]); }
-else if (row != null) { const z = (+row - 2) * SZ, far = Math.max(10, rows[+row].length * SX * 1.15); camera.position.set(0, far * 0.38, z + far); controls.target.set(0, 1, z); }
+else if (row != null) { const z = (+row - 2) * SZ, far = Math.max(10, rows[+row].length * SX * 1.15); camera.position.set(0, far * 0.38, z + far); controls.target.set(0, 0.6, z); }
 else if (LOAD && q0.has('game')) { // &game=배율: 게임 카메라처럼 (광장에서 높이 12.5 · 뒤 13.5 · 시야 38° · 150m 까지)
   const z = +q0.get('game') || 1;
   camera.fov = 38; camera.far = 150; camera.position.set(0, 12.5 * z, PLAZA.z + 13.5 * z); controls.target.set(0, 0, PLAZA.z);

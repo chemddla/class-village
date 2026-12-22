@@ -9,6 +9,7 @@ import {
 import { paint, litToon, addOutline, toon, basic, TIME } from './materials.js';
 import { HOURS, openAt } from '../../shared/weather.js';
 import { museumStage } from '../../shared/museum.js';
+import { rng } from './villager/textures.js';
 
 // ── 모양 ──
 const C = {
@@ -196,6 +197,22 @@ function shedRoof(parts, W, D, H, rise, stripes, fill, over = 0.5, { lines, alt 
   for (const sx of [-1, 1]) parts.push(paint(new THREE.ExtrudeGeometry(tri, { depth: 0.08, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(sx * W / 2 + 0.04, H, 0), fill));
   parts.push(box(W, rise, 0.1, 0, H + rise / 2, -D / 2 + 0.05, fill));
 }
+// 모임지붕 한 층의 네 비탈에 짚 결: 비탈을 따라 흘러내린 짧은 줄을 짙고 옅게 흩는다. 한쪽만 보이는 납작한 판이라 외곽선이 안 붙는다
+// W·D: 지붕 너비·깊이 · lo·hi: 층 아래·위 끝 [반지름(hipRoof 의 R 기준), 높이]
+function thatchStrokes(parts, W, D, [r0, y0], [r1, y1], colors, seed) {
+  const rand = rng(20261222 + seed);
+  for (let side = 0; side < 4; side++) {
+    const A = (side % 2 ? D : W) * Math.SQRT1_2, B = (side % 2 ? W : D) * Math.SQRT1_2; // 비탈의 옆 너비 · 앞으로 나온 거리
+    const tilt = Math.atan2((r0 - r1) * B, y1 - y0), slope = Math.hypot((r0 - r1) * B, y1 - y0);
+    const n = Math.round((r0 * A * 2) / 0.32);
+    for (let j = 0; j < n; j++) {
+      const len = Math.min(0.2 + rand() * 0.3, slope * 0.6), t = (len / 2 + 0.1 + rand() * Math.max(0, slope - len - 0.15)) / slope, r = r0 + (r1 - r0) * t;
+      const x = (((j + 0.2 + rand() * 0.6) / n) * 2 - 1) * 0.94 * r * A;
+      const g = new THREE.PlaneGeometry(0.035 + rand() * 0.03, len).rotateX(-tilt).translate(x, y0 + (y1 - y0) * t + 0.02 * Math.sin(tilt), r * B + 0.02 * Math.cos(tilt)).rotateY((side * Math.PI) / 2);
+      parts.push(paint(g, colors[rand() < 0.62 ? 0 : 1]));
+    }
+  }
+}
 // 모임지붕: 네 쪽이 다 기운 피라미드 지붕 (마을회관)
 // layers > 1 이면 짚을 겹겹이 얹은 것처럼 층마다 살짝 튀어나온 턱이 생긴다 (색은 층마다 번갈아)
 function hipRoof(parts, W, D, H, rise, color, trim, { layers = 1, alt = color } = {}) {
@@ -210,6 +227,7 @@ function hipRoof(parts, W, D, H, rise, color, trim, { layers = 1, alt = color } 
     const lip = 0.05 * (layers - k) / layers; // 층 아래 끝이 바로 아래층 위로 덮여 튀어나온다
     const g = new THREE.CylinderGeometry(R * (1 - f1) * (1 + 0.06), R * (1 - f0) + lip, h + 0.04, 4, 1).rotateY(Math.PI / 4).scale(W + 0.8, 1, D + 0.8).translate(0, H + rise * f0 + h / 2, 0);
     parts.push(paint(g, k % 2 ? alt : color));
+    thatchStrokes(parts, W + 0.8, D + 0.8, [R * (1 - f0) + lip, H + rise * f0 - 0.02], [R * (1 - f1) * 1.06, H + rise * f1 + 0.02], [trim, 0xe6c673], k);
     // 층 아래 끝의 짙은 짚 띠 (겹친 자리가 보이게)
     const rb = R * (1 - f0) + lip + 0.012;
     parts.push(paint(new THREE.CylinderGeometry(rb - 0.012, rb, 0.12, 4, 1).rotateY(Math.PI / 4).scale(W + 0.8, 1, D + 0.8).translate(0, H + rise * f0 + 0.05, 0), trim));

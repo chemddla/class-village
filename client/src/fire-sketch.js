@@ -366,7 +366,7 @@ const DESIGNS = [
   ['K', '입체 그림책 불꽃 (위에서 봐도 둥근 불)', solidBook],
   ['L', '입체 종이 불 (I 를 볼록하게 부풀림)', puffyPaper],
 ];
-const GAP = 3.2;
+const GAP = 3.8;
 const fires = [];
 const tags = [];
 // ?only=BDGH 처럼 주면 그 글자들만 한 줄로 크게 견준다
@@ -374,7 +374,7 @@ const only = new URLSearchParams(location.search).get('only');
 const shown = only ? DESIGNS.filter(([key]) => only.toUpperCase().includes(key)) : DESIGNS;
 const perRow = only ? shown.length : 4;
 shown.forEach(([key, name, make], i) => {
-  const x = ((i % perRow) - (perRow - 1) / 2) * (only ? 2.5 : GAP), z = only ? 0 : (Math.floor(i / perRow) - 0.5) * 4.8; // 넷씩 두 줄 (only 면 한 줄)
+  const x = ((i % perRow) - (perRow - 1) / 2) * (only ? 2.5 : GAP), z = only ? 0 : (Math.floor(i / perRow) - 0.8) * 6.5; // 넷씩 세 줄 (only 면 한 줄)
   const base = campfireBase(); base.position.set(x, 0, z); scene.add(base);
   const f = make(); f.position.set(x, 0.05, z); scene.add(f); fires.push(f);
   const el = document.createElement('div'); el.className = 'tag'; el.innerHTML = `<b>${key}</b>${name}`; document.body.append(el);
@@ -384,8 +384,8 @@ shown.forEach(([key, name, make], i) => {
 const near = new URLSearchParams(location.search).has('near');
 const camera = new THREE.PerspectiveCamera(near ? 32 : 38, 1, 0.1, 300);
 const controls = new OrbitControls(camera, canvas);
-if (near) camera.position.set(0, only ? 4.6 : 7.5, only ? 14 : 16.5); else camera.position.set(0, 11, 21); // 멀리: 게임 카메라와 비슷한 높이·거리
-controls.target.set(0, 0.5, 0);
+if (near) camera.position.set(0, only ? 4.6 : 7.5, only ? 14 : 16.5); else camera.position.set(0, 17, 21); // 멀리: 게임 카메라와 비슷한 높이·거리
+controls.target.set(0, 0.5, near ? 0 : 1.5);
 controls.enableDamping = true;
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();

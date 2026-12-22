@@ -200,7 +200,7 @@ const labels = CANDS.map((c, i) => {
 });
 
 const camera = new THREE.PerspectiveCamera(28, 1, 0.05, 50);
-const zoom = Number(params.get('zoom') ?? 1);
+const zoom = Number(params.get('zoom') ?? 0.75);
 camera.position.set(0, 0.95 / zoom + 0.1, 4.4 / zoom);
 const controls = new OrbitControls(camera, canvas);
 controls.target.set(Number(params.get('x') ?? 0), 0.45, 0);

@@ -22,17 +22,23 @@ const kind = new URLSearchParams(location.search).get('k') ?? 'fish';
 const list = kind === 'bug' ? BUGS : kind === 'fossil' ? FOSSILS : FISH;
 const make = kind === 'bug' ? exhibitBug : kind === 'fossil' ? exhibitFossil : exhibitFish;
 const cols = 6, gap = kind === 'fossil' ? 1.6 : 1.3;
+const tags = [];
 const items = list.map((s, i) => {
   const g = make(s);
   g.position.set((i % cols - (cols - 1) / 2) * gap, kind === 'fish' ? 0.5 : 0, Math.floor(i / cols) * gap);
   g.rotation.y = kind === 'fish' ? 0.5 : -0.6;
   scene.add(g);
+  const el = Object.assign(document.createElement('div'), { className: 'tag', textContent: s.name });
+  document.body.append(el);
+  tags.push({ el, pos: g.position.clone().add(new THREE.Vector3(0, kind === 'fish' ? -0.35 : -0.05, 0.45)) });
   return g;
 });
+const rows = Math.ceil(list.length / cols);
 const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 200);
-camera.position.set(-1, 5, Math.ceil(list.length / cols) * gap + 5);
+const far = Math.max(rows, 4); // 줄이 적어도 여섯 칸 너비는 다 들게
+camera.position.set(0, 4 + far * gap * 0.8, rows * gap + 4.5 + (far - rows) * gap * 0.6);
 const controls = new OrbitControls(camera, canvas);
-controls.target.set(0, 0.3, (Math.ceil(list.length / cols) - 1) * gap / 2);
+controls.target.set(0, 0.3, (rows - 1) * gap / 2 + 0.3);
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 renderer.setAnimationLoop(() => {
@@ -43,4 +49,5 @@ renderer.setAnimationLoop(() => {
   });
   controls.update();
   renderer.render(scene, camera);
+  for (const l of tags) { const v = l.pos.clone().project(camera); l.el.style.left = `${(v.x + 1) / 2 * innerWidth}px`; l.el.style.top = `${(1 - v.y) / 2 * innerHeight}px`; }
 });

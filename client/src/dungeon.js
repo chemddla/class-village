@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { dgGateOf } from '../../shared/world.js';
 import { DG, DG_SLOTS, DG_PATH, DG_LONG, DG_DIFFS, DUNGEONS, DG_KIND, dgOf, dgMobLv, dgLvRange, dgEntryLv, dgFee, dgExitPortal, dgClearPortal, DG_OPEN, inDen } from '../../shared/dungeon.js';
 import { toon, swayToon, paint, vertexColorToon, addOutline, tiled, instancedCells } from './materials.js';
-import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, seasonLeaves, FAR_SEG } from './village.js';
+import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, seasonLeaves, snowGround, edgeLayer, FAR_SEG } from './village.js';
 import { buildDecor } from './dungeon-decor.js';
 import { buildPortal } from './portal.js';
 import { ICO } from './icons.js';
@@ -67,6 +67,7 @@ function buildGround(sx, D) {
   const colors = new Float32Array(pos.count * 3);
   const c = new THREE.Color();
   const cave = D.zones.at(-1);
+  const road = edgeLayer(geo, 'aPath'), pc = new THREE.Color();
   const { grassA: GRASS_A, grassB: GRASS_B, forest: FOREST, dirt: DIRT, sun: GRASS_SUN, cave: CAVE, tint: ZONE_TINT } = lookOf(D);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
@@ -80,15 +81,16 @@ function buildGround(sx, D) {
     c.offsetHSL(0, 0, jit(x, z) * 0.025); // 칸마다 아주 조금씩 달라 판판해 보이지 않게
     D.zones.forEach((zn, g) => { if (ZONE_TINT[g]) c.lerp(ZONE_TINT[g], smooth(zn.r + 1 - Math.hypot(lx - zn.dx, lz - zn.dz), 0, 4) * 0.5); });
     const wob = Math.sin(x * 0.83 + z * 0.37) * 0.28 + Math.sin(z * 1.31 - x * 0.52 + 1.3) * 0.18; // 흙길 가장자리가 굽이굽이 (칸보다 굵은 물결이어야 계단처럼 안 보인다)
-    c.lerp(DIRT, smooth(path + wob, -0.45, 0.4) * 0.9);
-    c.lerp(CAVE, smooth(cave.r - 3 - Math.hypot(lx - cave.dx, lz - cave.dz), -2, 2) * 0.7);
+    const yard = smooth(cave.r - 3 - Math.hypot(lx - cave.dx, lz - cave.dz), -2, 2) * 0.7;
+    road(i, pc.copy(DIRT).lerp(CAVE, yard).multiplyScalar(1 - deep(lz) * 0.16), path + wob);
+    c.lerp(CAVE, yard);
     c.lerp(FOREST, smooth(-open, -1, 2.5));
     c.multiplyScalar(1 - deep(lz) * 0.16);
     colors.set([c.r, c.g, c.b], i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
-  return tiled(geo, seg, vertexColorToon);
+  return tiled(geo, seg, snowGround(toon(0xffffff, { vertexColors: true })));
 }
 
 // 둘레 숲: 빈터·길목 가장자리 바깥으로 빽빽하게 (안으로는 한 그루도 안 들어오게)

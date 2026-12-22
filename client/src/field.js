@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { FIELD, FIELD_MAP, FIELD_POND, FIELD_MONSTERS, PORTALS, fieldEdge } from '../../shared/world.js';
 import { propParts } from './props.js';
 import { toon, windToon, swayToon, hangToon, reedToon, noSnow, paint, vertexColorToon, addOutline, curveDrop, CURVE, VIEW, TREE_TALL, instancedCells, tiled, swapLod, farLines, LOD_NEAR, LOD_FAR, LINES, cullMesh } from './materials.js';
-import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, FAR_SEG, VERY_FAR_SEG, reedClump, seasonLeaves, snowGround } from './village.js';
+import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, FAR_SEG, VERY_FAR_SEG, reedClump, seasonLeaves, snowGround, edgeLayer } from './village.js';
 import { buildPortal } from './portal.js';
 
 const MEADOW_A = new THREE.Color(0xbfe08a); // 햇볕 드는 연두 풀밭 (마을보다 밝고 노르스름)
@@ -46,13 +46,14 @@ function buildGround() {
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
   const c = new THREE.Color();
+  const path = edgeLayer(geo, 'aPath');
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const z = pos.getZ(i);
     c.copy(MEADOW_A).lerp(MEADOW_B, noise(x, z));
     c.lerp(FOREST, smooth(-toEdge(x, z), -1.5, 3)); // 가장자리부터 숲 바닥색
-    c.lerp(DIRT, smooth(dirt(x, z), -0.25, 0.25));
     const dp = Math.hypot(x - FIELD_POND.x, z - FIELD_POND.z) - FIELD_POND.r;
+    path(i, DIRT, Math.min(dirt(x, z), dp - 0.7));
     c.lerp(BANK, smooth(-dp, -1.1, -0.3));
     colors.set([c.r, c.g, c.b], i * 3);
     pos.setY(i, -0.4 * smooth(-dp, -0.6, 1.2)); // 연못 바닥은 오목하게

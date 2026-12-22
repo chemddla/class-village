@@ -1250,6 +1250,16 @@ export function onRoad(x, z, margin = 0, roads = ROADS) {
   return false;
 }
 
+// 흙길 가장자리에서 안으로 들어온 거리 (바깥은 음수, reach 보다 멀면 -Infinity): 땅에 길 가장자리를 또렷이 긋는 데 쓴다
+export function roadIn(x, z, reach = 3) {
+  let d = -Infinity;
+  for (let i = 0; i < ROADS.length; i++) {
+    const r = ROADS[i];
+    if (x > r[0] - reach && x < r[1] + reach && z > r[2] - reach && z < r[3] + reach) d = Math.max(d, Math.min(x - r[0], r[1] - x, z - r[2], r[3] - z));
+  }
+  return d;
+}
+
 // 계획 길 (shared/town-plan.js PLAN_ROADS·PLAN_SQUARES): 마을회관 레벨(lv)이 되면 열린다. 숲은 처음부터 비워 두고(풀밭), 흙길은 열린 것만 칠한다
 // 토막 [ax, az, bx, bz, 반너비, lv] · 둥근 광장은 길이 0 인 토막. 8m 칸마다 닿을 수 있는 토막만 모아 둔다 (땅 꼭짓점 36만 개마다 부른다)
 const PLAN_SEGS = [
@@ -1282,6 +1292,17 @@ export function planRoadLv(x, z, margin = 0) {
     if (ex * ex + ez * ez < R * R) best = lv;
   }
   return best;
+}
+// roadIn 과 같되 마을회관 레벨 hall 까지 열린 계획 길 (3m 까지)
+export function planRoadIn(x, z, hall) {
+  let d = -Infinity;
+  for (const [ax, az, bx, bz, hw, lv] of segCells.get(Math.floor(x / SEG_CELL) * 1000 + Math.floor(z / SEG_CELL)) ?? []) {
+    if (lv > hall) continue;
+    const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz;
+    const t = L ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)) : 0;
+    d = Math.max(d, hw - Math.hypot(x - ax - dx * t, z - az - dz * t));
+  }
+  return d;
 }
 // 새 건물 터 (도시계획 PLAN_PLOTS): 마을회관 레벨이 lv 가 되면 열리는 빈 터. 숲은 처음부터 비워 두고 열리면 땅에 터 자리가 보인다 (지을 건물은 아직 없음)
 export const TOWN_LOTS = PLAN_PLOTS;

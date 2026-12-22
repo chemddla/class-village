@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { FOREST, FOREST_EDGE, FOREST_MID, FOREST_MAP, FOREST_WALLS, forestEdge, forestDepth, forestPathDist, FOREST_PATH_HALF, FOREST_ENTRY, FOREST_POND, POND_R, FOREST_OLD_TREE, FOREST_SPRINGS } from '../../shared/forest.js';
 import { PORTALS, FOREST_GATHER } from '../../shared/world.js';
 import { toon, windToon, basic, vertexColorToon, addOutline, instancedCells, tiled, cullMesh, paint } from './materials.js';
-import { snowGround } from './village.js';
+import { snowGround, edgeLayer, trailIn } from './village.js';
 import { instancedTrees } from './field.js';
 import { propParts } from './props.js';
 import { buildPortal } from './portal.js';
@@ -61,6 +61,7 @@ function buildGround(low) {
   const geo = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2).translate(FOREST_MID.x, 0, FOREST_MID.z);
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
+  const path = edgeLayer(geo, 'aPath'), water = edgeLayer(geo, 'aWater');
   const c = new THREE.Color(), a = new THREE.Color(), b = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
@@ -70,23 +71,25 @@ function buildGround(low) {
     c.copy(a).lerp(b, noise(x, z));
     c.lerp(OUTSIDE, smooth(-forestEdge(x, z), -1.5, 3));
     if (inThicket(x, z, 1.2)) c.lerp(THICK, 0.7);
-    c.lerp(mix3(DIRT, t, a), smooth(FOREST_PATH_HALF - forestPathDist(x, z), -0.3, 0.3) * 0.9);
+    let road = trailIn(FOREST_PATH_HALF, forestPathDist(x, z)), wet = -Infinity; // 길·물 가장자리에서 안으로 들어온 거리
+    const deep = (d, n) => { wet = Math.max(wet, d); road = Math.min(road, -d - 0.9); if (wet === d) b.copy(WATER).lerp(WATER_IN, smooth(d, n, n + 2)); }; // 길은 물가 진흙에서 끝난다
+    mix3(DIRT, t, a);
     const pd = Math.hypot(x - FOREST_POND.x, z - FOREST_POND.z) + (noise(x * 2, z * 2) - 0.5) * 1.2; // 물속 보스 자리: 이끼 골짜기 끝 웅덩이 (가장자리가 울퉁불퉁)
     c.lerp(MUD, smooth(POND_R + 1.6 - pd, 0, 1) * 0.8);
-    c.lerp(WATER, smooth(POND_R - pd, -0.2, 0.4));
-    c.lerp(WATER_IN, smooth(POND_R - 2 - pd, 0, 2));
+    deep(POND_R - pd, 2);
     for (const sp of FOREST_SPRINGS) { // 숲 샘 (계곡 물고기 낚시): 이끼 낀 둑 + 맑은 물
       const sd = Math.hypot(x - sp.x, z - sp.z) + (noise(x * 2 + 7, z * 2) - 0.5) * 0.8;
       if (sd > sp.water + 3) continue;
       c.lerp(MUD, smooth(sp.water + 1.2 - sd, 0, 1) * 0.6);
-      c.lerp(WATER, smooth(sp.water - sd, -0.2, 0.4));
-      c.lerp(WATER_IN, smooth(sp.water - 1.6 - sd, 0, 1.6));
+      deep(sp.water - sd, 1.6);
+    path(i, a, road);
+    water(i, b, wet);
     }
     colors.set([c.r, c.g, c.b], i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
-  return tiled(geo, seg, snowGround(toon(0xffffff, { vertexColors: true })));
+  return tiled(geo, seg, snowGround(toon(0xffffff, { vertexColors: true }), true));
 }
 
 // 장식 나무: 둘레를 빽빽이 두르는 숲 · 덤불 덩이를 채우는 나무 · 띄엄띄엄 선 큰 나무 (부딪힘은 shared/forest.js)
