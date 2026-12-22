@@ -2971,10 +2971,9 @@ function statusFxTick(now) {
   else if (mud && !mudToastAt) { mudToastAt = now; toast('진흙물에 빠졌어요! 걷기·공격이 느려져요'); }
   const untilOf = (k) => Math.max(statusOn(k, now) ? local[`${k}Until`] : 0, myStatus[k]?.until > now ? myStatus[k].until : 0); // 보스가 건 것 · 몬스터 스킬이 건 것 중 늦게 끝나는 쪽
   const kinds = ['poison', 'bleed', 'shock', 'dizzy', 'blind'].filter((k) => untilOf(k) > 0);
-  if (!statusFxKey && !mud && !(local.stunUntil > now) && !(local.slowUntil > now) && !stanceOn(now) && !kinds.length) return; // 아무것도 안 걸림: 글을 만들지 않는다
+  if (!statusFxKey && !mud && !(local.stunUntil > now) && !(local.slowUntil > now) && !kinds.length) return; // 아무것도 안 걸림: 글을 만들지 않는다
   const list = [];
   const left = (t) => `${Math.ceil((t - now) / 1000)}초`;
-  if (stanceOn(now)) list.push(['stance', ICO.knightStance, SKILLS.knightStance.name, left(local.stanceUntil)]);
   if (local.stunUntil > now) list.push(['stun', ei(STATUS.stun.icon), STATUS.stun.name, left(local.stunUntil)]);
   const slow = [mud && '진흙물', local.slowUntil > now && left(local.slowUntil)].filter(Boolean);
   if (slow.length) list.push(['slow', ICO.snail, STATUS.slow.name, slow.join(' · ')]);
@@ -2984,6 +2983,40 @@ function statusFxTick(now) {
   statusFxKey = key;
   statusFx.classList.toggle('hidden', !list.length);
   statusFx.innerHTML = list.map(([k, ic, nm, sub]) => `<span class="fx ${k}" title="${nm}">${ic}<b>${nm}</b><small>${sub}</small></span>`).join('');
+}
+// 켜져 있는 버프 스킬 (아래쪽 도구·소모품 줄 바로 위, index.html #buffs): 스킬 그림 + 남은 초 + 줄어드는 막대. 끝나기 5초 전부터 깜빡인다
+// 새 버프 스킬은 BUFFS 에 '스킬 이름: 끝나는 때(ms)를 주는 함수'만 더하면 된다 (길이는 SKILLS 의 dur)
+const BUFFS = {
+  knightStance: () => local.stanceUntil,
+  sureShot: () => me.sureUntil,
+  bless: () => myBless?.until,
+  haste: () => me.hasteUntil,
+  stealth: () => me.stealthUntil,
+};
+const buffsEl = $id('buffs');
+const buffEls = new Map(); // 스킬 이름 → { el, sec } (지금 보이는 칸)
+function buffTick(now) {
+  for (const id of Object.keys(BUFFS)) {
+    const ms = me && !onArena ? (BUFFS[id]() ?? 0) - now : 0; // 대결장에서는 아래쪽 줄과 함께 숨긴다
+    let b = buffEls.get(id);
+    if (!(ms > 0)) {
+      if (b) { b.el.remove(); buffEls.delete(id); }
+      continue;
+    }
+    const S = SKILLS[id], sec = Math.ceil(ms / 1000);
+    if (!b) {
+      const el = document.createElement('div');
+      el.className = 'buff';
+      el.innerHTML = `${skillIco(id, S)}<b></b><i><u></u></i>`;
+      buffsEl.appendChild(el);
+      buffEls.set(id, b = { el, sec: 0 });
+    }
+    if (b.sec === sec) continue; // 초가 바뀔 때만 고쳐 쓴다
+    b.sec = sec;
+    b.el.querySelector('b').textContent = sec;
+    b.el.querySelector('u').style.width = `${Math.min(100, (ms / (S.dur * 1000)) * 100)}%`;
+    b.el.classList.toggle('ending', sec <= 5);
+  }
 }
 // 내 상태 이상을 친구 화면에 알린다 (PLAYER_STATUS → 친구 화면의 char[이름 + 'Until']). 꿀 웅덩이처럼 매 장면 다시 걸려도
 // 끝나는 때가 보낸 것보다 0.5초 넘게 늘었을 때만 보낸다
@@ -9197,6 +9230,7 @@ function frame() {
   const myDt = dt * mudK(me);
   if (me) updateMe(myDt);
   statusFxTick(now);
+  buffTick(now);
   updateOthers(now);
   if (room?.state.players) { // 굴리는 눈덩이 (client/src/snow.js)
     const rolling = [];
