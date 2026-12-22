@@ -162,7 +162,7 @@ assert.deepEqual(statsOf(1), { str: 1, dex: 1, int: 1, luk: 1 });
 assert.deepEqual(statsOf(10), { str: 28, dex: 1, int: 1, luk: 1 });
 assert.deepEqual(statsOf(10, 'mage'), { str: 1, dex: 1, int: 28, luk: 10 });
 assert.deepEqual(statsOf(12, 'archer'), { str: 1, dex: 34, int: 1, luk: 12 });
-assert.ok(canWield('club', '') && canWield('axe', '') && !canWield('bow', '') && canWield('bow', 'archer') && canWield('bow', '', true));
+assert.ok(canWield('club', '') && canWield('axe', '') && !canWield('bow', '') && canWield('bow', 'archer'));
 assert.ok(canWield('club', 'archer') && !canWield('staff', 'archer') && !canWield('woodSword', 'thief') && canWield('woodSword', 'warrior'));
 const a1 = abilitiesOf(statsOf(1));
 assert.equal(a1.hpMax, 100); assert.equal(a1.attack.str, 10); assert.equal(a1.crit, 0.1); assert.equal(a1.miss, 0.05); assert.equal(a1.dodgeCool, 0.3);
@@ -289,6 +289,8 @@ import { inGale, SKILLS as SK, ANIM as AN } from './world.js';
   assert.equal(SK.guard.j2, 'knight');
   assert.equal(SK.guard.weapons.knightSword, AN.GUARD_KNIGHT);
   assert.ok(SK.guard.stun <= 1, '패링 멈춤은 서버가 1초까지만 전한다 (monHit st)');
+  assert.deepEqual(SK.knightStance.weapons, { knightSword: AN.KNIGHT_STANCE });
+  assert.ok(SK.knightStance.j2 === 'knight' && SK.knightStance.desc.includes(`${SK.knightStance.dur}초`) && SK.knightStance.desc.includes(`${SK.knightStance.shield * 100}%`), '방어태세 설명의 숫자');
   assert.equal(SK.twinGale.weapons.twinSword, AN.TWIN_GALE);
   assert.ok(inGale(0, 0, 0, 0.85, -2, 4.5, SK.twinGale.width) && !inGale(0, 0, 0, 0.85, -2), 'X자 돌진베기는 질풍베기보다 조금 넓게');
   // 북쪽(+z)을 보고 (0,0)에서 다 달렸다

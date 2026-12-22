@@ -60,8 +60,18 @@ export function inSwampRing(x, z, radius = 0) {
 // 가장 깊은 곳: 서쪽 끝 잉크 웅덩이 (필드보스 늪지기 만년필 자리). 가운데 NEST_WATER m 는 깊은 물 (못 들어감)
 export const SWAMP_NEST = { x: SWAMP.x0 + 26, z: SWAMP_ENTRY.z, r: 15 };
 export const NEST_WATER = 4.5;
-// 필드보스 (깊은 숲 FOREST_BOSSES 와 같은 모양): 웅덩이 동쪽 물가에서 입구 쪽을 바라보고 잔다. id 는 모두의 화면에서 같은 이름 (b0 철필통대장 · b1·b2 숲)
+// 버들 웅덩이 남쪽 연잎 못 (필드보스 왕두꺼비 자리, Lv30): 가운데 POND_WATER m 는 깊은 물. 북쪽 연꽃 정자(던전 입구)와 입구를 사이에 두고 마주 봄
+export const SWAMP_POND = { ...at(100, 0.62), r: 12 };
+SWAMP_POND.x = Math.round(SWAMP_POND.x); SWAMP_POND.z = Math.round(SWAMP_POND.z);
+export const POND_WATER = 3.5;
+// 필드보스 (깊은 숲 FOREST_BOSSES 와 같은 모양): 물가에서 입구 쪽을 바라보고 잔다. id 는 모두의 화면에서 같은 이름 (b0 철필통대장 · b1·b2 숲)
 export const SWAMP_BOSS = { id: 'b3', kind: 'manyeon', lv: 40, x: SWAMP_NEST.x + NEST_WATER + 3, z: SWAMP_NEST.z, r: SWAMP_NEST.r, arena: 22, rot: Math.PI / 2 };
+const faceEntry = (p) => Math.atan2(SWAMP_ENTRY.x - p.x, SWAMP_ENTRY.z - p.z);
+const toadAt = { x: SWAMP_POND.x + (SWAMP_ENTRY.x - SWAMP_POND.x) / swampDepth(SWAMP_POND.x, SWAMP_POND.z) * (POND_WATER + 3), z: SWAMP_POND.z + (SWAMP_ENTRY.z - SWAMP_POND.z) / swampDepth(SWAMP_POND.x, SWAMP_POND.z) * (POND_WATER + 3) }; // 못의 입구 쪽 물가
+export const SWAMP_TOAD = { id: 'b4', kind: 'dukkeobi', lv: 30, x: Math.round(toadAt.x * 10) / 10, z: Math.round(toadAt.z * 10) / 10, r: SWAMP_POND.r, arena: 20, rot: faceEntry(toadAt) };
+export const SWAMP_BOSSES = [SWAMP_BOSS, SWAMP_TOAD];
+// 보스 자리(둥지·연잎 못) 둘레 m 안인지: 나무·몬스터·채집 자리가 비켜 간다
+export const nearSwampBoss = (x, z, m = 0) => Math.hypot(x - SWAMP_NEST.x, z - SWAMP_NEST.z) < SWAMP_NEST.r + m || Math.hypot(x - SWAMP_POND.x, z - SWAMP_POND.z) < SWAMP_POND.r + m;
 // 던전 입구 공터 (두꺼비 왕의 연꽃궁, 아직 없음): 버들 웅덩이 북쪽 연꽃 정자
 export const SWAMP_DG = { ...at(98, -0.68), r: 8 };
 SWAMP_DG.x = Math.round(SWAMP_DG.x); SWAMP_DG.z = Math.round(SWAMP_DG.z);
@@ -88,6 +98,7 @@ export function swampMudAt(x, z) {
   if (!inSwamp(x, z) || swampPathDist(x, z) < SWAMP_PATH_HALF + 0.8) return false;
   if (swampDepth(x, z) < 14 || Math.hypot(x - SWAMP_DG.x, z - SWAMP_DG.z) < SWAMP_DG.r) return false;
   if (Math.hypot(x - SWAMP_NEST.x, z - SWAMP_NEST.z) < SWAMP_NEST.r && Math.hypot(x - SWAMP_NEST.x, z - SWAMP_NEST.z) > NEST_WATER + 1.5) return false; // 둥지는 싸움터라 마른 땅
+  if (Math.hypot(x - SWAMP_POND.x, z - SWAMP_POND.z) < SWAMP_POND.r + 2 && Math.hypot(x - SWAMP_POND.x, z - SWAMP_POND.z) > POND_WATER + 1.5) return false; // 연잎 못 둘레도
   return mudNoise(x, z) > 0.64 - Math.min(1, swampDepth(x, z) / 200) * 0.1;
 }
 
@@ -96,7 +107,7 @@ function generateSwamp(seed = 20261211) {
   const rand = seeded(seed);
   const clearOf = (x, z, m) => swampPathDist(x, z) > SWAMP_PATH_HALF + 2.5 + m
     && swampDepth(x, z) > 16 + m
-    && Math.hypot(x - SWAMP_NEST.x, z - SWAMP_NEST.z) > SWAMP_NEST.r + m
+    && !nearSwampBoss(x, z, m)
     && Math.hypot(x - SWAMP_DG.x, z - SWAMP_DG.z) > SWAMP_DG.r + m
     && SWAMP_RINGS.every((R) => Math.abs(swampDepth(x, z) - R.r) > R.half + 5 + m); // 물길 바로 옆은 비워 다리 앞이 막히지 않게
   const free = (x, z, r, list) => list.every((o) => (x - o.x) ** 2 + (z - o.z) ** 2 > (r + o.r) ** 2);
@@ -138,6 +149,7 @@ export function addSwampCollider(c) {
 for (const c of SWAMP_MAP.colliders) addSwampCollider(c);
 for (const p of SWAMP_MAP.pools) addSwampCollider({ x: p.x, z: p.z, r: p.r - 0.4 }); // 웅덩이 가장자리는 조금 밟을 수 있게
 addSwampCollider({ x: SWAMP_NEST.x, z: SWAMP_NEST.z, r: NEST_WATER });
+addSwampCollider({ x: SWAMP_POND.x, z: SWAMP_POND.z, r: POND_WATER });
 
 export function swampBlocked(x, z, radius) {
   if (swampEdge(x, z) < radius || inSwampRing(x, z, radius * 0.3)) return true;
@@ -171,7 +183,7 @@ function placeSwampMonsters() {
       if (swampEdge(x, z) < r + 3 || swampPathDist(x, z) < SWAMP_PATH_HALF + r + 1.5) return false;
       if (swampZone(x, z) !== zi || swampDepth(x, z) < 20) return false;
       if (SWAMP_RINGS.some((R) => Math.abs(swampDepth(x, z) - R.r) < R.half + r + 4)) return false; // 다리·물가에서 떨어지게
-      if (Math.hypot(x - SWAMP_DG.x, z - SWAMP_DG.z) < SWAMP_DG.r + 10 || Math.hypot(x - SWAMP_NEST.x, z - SWAMP_NEST.z) < SWAMP_NEST.r + 12) return false;
+      if (Math.hypot(x - SWAMP_DG.x, z - SWAMP_DG.z) < SWAMP_DG.r + 10 || nearSwampBoss(x, z, 12)) return false;
       for (let a = 0; a < 16; a++) { // 도는 길 (반지름 r) 과 그 안쪽이 막히지 않게
         const px = x + Math.sin(a * Math.PI / 8) * r, pz = z + Math.cos(a * Math.PI / 8) * r;
         if (swampBlocked(px, pz, 0.6) || swampBlocked((x + px) / 2, (z + pz) / 2, 0.6)) return false;

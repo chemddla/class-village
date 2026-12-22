@@ -6,8 +6,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FIELD, FIELD_MAP, FIELD_POND, FIELD_MONSTERS, PORTALS, fieldEdge } from '../../shared/world.js';
 import { propParts } from './props.js';
-import { toon, windToon, swayToon, hangToon, reedToon, basic, noSnow, paint, vertexColorToon, addOutline, curveDrop, CURVE, VIEW, TREE_TALL, instancedCells, tiled, swapLod, farLines, LOD_NEAR, LOD_FAR, LINES, cullMesh } from './materials.js';
-import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, FAR_SEG, VERY_FAR_SEG, reedClump, seasonLeaves, snowGround } from './village.js';
+import { toon, windToon, swayToon, hangToon, reedToon, noSnow, paint, vertexColorToon, addOutline, curveDrop, CURVE, VIEW, TREE_TALL, instancedCells, tiled, swapLod, farLines, LOD_NEAR, LOD_FAR, LINES, cullMesh } from './materials.js';
+import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, FAR_SEG, VERY_FAR_SEG, reedClump, seasonLeaves, snowGround, edgeLayer } from './village.js';
 import { buildPortal } from './portal.js';
 
 const MEADOW_A = new THREE.Color(0xbfe08a); // 햇볕 드는 연두 풀밭 (마을보다 밝고 노르스름)
@@ -46,13 +46,14 @@ function buildGround() {
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
   const c = new THREE.Color();
+  const path = edgeLayer(geo, 'aPath');
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const z = pos.getZ(i);
     c.copy(MEADOW_A).lerp(MEADOW_B, noise(x, z));
     c.lerp(FOREST, smooth(-toEdge(x, z), -1.5, 3)); // 가장자리부터 숲 바닥색
-    c.lerp(DIRT, smooth(dirt(x, z), -0.25, 0.25));
     const dp = Math.hypot(x - FIELD_POND.x, z - FIELD_POND.z) - FIELD_POND.r;
+    path(i, DIRT, Math.min(dirt(x, z), dp - 0.7));
     c.lerp(BANK, smooth(-dp, -1.1, -0.3));
     colors.set([c.r, c.g, c.b], i * 3);
     pos.setY(i, -0.4 * smooth(-dp, -0.6, 1.2)); // 연못 바닥은 오목하게
@@ -193,7 +194,6 @@ export function instancedTrees(group, list, kit = {}) {
 
 // 지형지물: 종류마다 모양을 칠해 40m 칸마다 한 덩어리로 (마을 숲의 지형지물과 같이). 자리·크기·부딪힘은 shared/world.js generateField
 // 칸으로 나눠야 화면 밖·지평선 너머 칸이 빠지고 먼 칸은 외곽선을 뺀다 (cullMesh): 한 덩어리일 때는 들판 어디서나 삼각형 6.6만 개 + 외곽선 6.6만 개를 다 그렸다
-const ni = (g) => (g.index ? g.toNonIndexed() : g);
 const PROP_CELL = 40;
 function buildProps(group) {
   const cells = new Map();

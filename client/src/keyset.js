@@ -2,6 +2,7 @@
 // 끌기: 아래 행동 → 키 (놓기) · 키 → 다른 키 (옮기기) · 키 → 아래 행동 칸 (빼기)
 // 누르기 (태블릿·끌기 어려울 때): 행동이나 키를 눌러 집고 → 키를 눌러 놓기 · 행동 칸을 누르면 내려놓기
 import { BIND_ACTIONS, getBinds, setBind, resetBinds, onBindsChange, codeLabel, keyText, isKeyTok, nowKey, josa } from './input.js';
+import { eul } from '../../shared/josa.js';
 
 const R = (s) => s.split(' ').map((c) => (/^\d$/.test(c) ? `Digit${c}` : /^[A-Z]$/.test(c) ? `Key${c}` : c));
 const ROWS = [
@@ -34,7 +35,7 @@ export function createKeyset(panel) {
         <div class="ks-side">${SIDE.map((r) => `<div class="ks-row">${r.map(key).join('')}</div>`).join('')}
           <div class="ks-arrows"><span>↑</span><span>← ↓ →</span><small>걷기</small></div></div>
       </div>
-      <p class="ks-tip">${held ? `<b>${BIND_ACTIONS[held][0]} ${BIND_ACTIONS[held][1]}</b> 을(를) 놓을 키를 눌러요 · 아래 칸을 누르면 내려놓아요` : '키에 놓인 아이콘을 아래로 끌어내면 그 키가 비어요 · 1~4 소모품 먹기, Ctrl+1~4 몸짓, Enter 말하기는 바꿀 수 없어요'}</p>
+      <p class="ks-tip">${held ? `${eul(`<b>${BIND_ACTIONS[held][0]} ${BIND_ACTIONS[held][1]}</b>`)} 놓을 키를 눌러요 · 아래 칸을 누르면 내려놓아요` : '키에 놓인 아이콘을 아래로 끌어내면 그 키가 비어요 · 1~4 소모품 먹기, Ctrl+1~4 몸짓, Enter 말하기는 바꿀 수 없어요'}</p>
       <div class="ks-pool">${Object.entries(BIND_ACTIONS).map(([a, [ico, nm]]) => `<button type="button" class="ks-act${held === a ? ' on' : ''}" data-act="${a}" draggable="true"><i>${ico}</i><small>${nm}</small><kbd>${keysOf(a)}</kbd></button>`).join('')}</div>
       <div class="ks-btns"><button type="button" data-ks="reset">기본값으로</button><button type="button" data-ks="close">닫기</button></div>`;
   }

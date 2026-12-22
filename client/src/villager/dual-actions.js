@@ -21,6 +21,8 @@ const mirrorAim = (a) => ({ ...a, arm: flipX(a.arm), pos: flipX(a.pos), dir: fli
 
 // 돌진베기 때(초): cross 두 칼을 X 자로 다 든 때 · move 앞으로 내달리는 동안 (main.js) · cut 오른칼이 다 벤 때 (= 다 달린 때)
 export const TWIN_RUSH = { cross: 0.1, move: [0.08, 0.4], cut: 0.4 };
+// 연속 베기 때(초): hits 여덟 번 맞히는 때 · spin 비스듬히 한 바퀴 도는 동안 (5·6타: 오른칼 · 왼칼이 앞을 지나는 때) · move 조금씩 나아가는 동안 (main.js) · hop 돌며 살짝 떠오르는 높이(m)
+export const TWIN_FLURRY = { dur: 1.7, hits: [0.16, 0.29, 0.42, 0.55, 0.75, 0.87, 1.17, 1.22], spin: [0.63, 0.99], move: [0.06, 0.75], hop: 0.18 };
 export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTIONS }) {
   // 두 팔 자세 하나: [어깨 rx, 어깨 rz(오른팔 기준, 왼팔은 부호를 뒤집음), 팔꿈치 rx, 손 rx]
   // 손 rx: 주먹 속 칼이 몸 앞 면에서 도는 각도 (두 손 같은 값이면 좌우 대칭). -1.5 바깥 옆 · 0 위 · 1.5 몸 안쪽 옆 · 2.2 안쪽 아래
@@ -210,7 +212,7 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
   };
   const warp = (u) => (u <= W0 ? u : u < W2 ? W0 + (W1 - W0) * ease((u - W0) / (W2 - W0)) : u < NEXT_U ? W1 : W1 + (u - NEXT_U) * ((1 - W1) / (1 - NEXT_U)));
   const twinSlash1 = {
-    ...base, duration: base.duration * SPEED, equip: 'twinSword', blendPrev: ['twinSlash3', 'twinDash', 'twinSlam'], // 대시·더블 점프 X자 끝에서도 이어진다 (main.js twinChain)
+    ...base, duration: base.duration * SPEED, equip: 'twinSword', blendPrev: ['twinSlash3', 'twinDash', 'twinSlam', 'twinFlurry'], armLink: { twinFlurry: 0.15 }, // 대시·더블 점프 X자 끝에서도 이어진다 (main.js twinChain)
     fn(u, P, fx) {
       base.fn(warp(u), P, fx);
       windUp(P, u);
@@ -342,7 +344,7 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
   // xu(def, u, sec, sec0): 그 동작의 시간을 X 자 진행도로 (null 이면 아직 휘두르지 않음 · 끝났으면 칼을 놓아 들고 다니는 자세로)
   // lean: 맞힐 때 더 숙이는 정도 · lift/low: xArms 크기
   // hits: 두 번 맞히는 때 (그 동작의 hitAt 또는 hitAfter 자리에 들어간다) · blendPrev 도 여기에
-  const xMove = (name, xu, { lift, low, lean, flat = 0 }, hits) => { // flat: 벤 끝 칼끝을 이만큼 들어 X 를 눕힌다 (달리며·내려앉으며 몸이 낮아 칼이 땅에 박혔다)
+  const xMove = (name, xu, { lift, low, lean, flat = 0, fwd = 0 }, hits) => { // flat: 벤 끝 칼끝을 이만큼 들어 X 를 눕힌다 (달리며·내려앉으며 몸이 낮아 칼이 땅에 박혔다)
     const base = ACTIONS[name];
     return {
       ...base, equip: 'twinSword', ...hits,
@@ -353,7 +355,7 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
         for (const k of ['pelvis.ry', 'spine.ry', 'spine.rz', 'head.ry']) P[k] = 0;
         fx.oneHand = fx.oneHandL = null;
         if (x > 1) return;
-        xArms(fx, Math.min(x, 0.8), ready(), lift, low, ready(), 0, flat);
+        xArms(fx, Math.min(x, 0.8), ready(), lift, low, ready(), fwd, flat);
         // 왼손은 서서히 쥔다: 목검 동작에는 왼손 겨눔이 없어 놀던 팔이 X 자를 시작하는 장면에 한 번에 붙잡혀 15cm 튀었다 (내려찍기·점프 공격)
         if (fx.oneHandL) fx.oneHandL = { ...fx.oneHandL, w: ease(clamp01(x / 0.12)) };
         fx.trailL = x > 0.38 + X3_LAG && x < 0.58 + X3_LAG; // 왼칼 궤적 (오른칼은 목검 동작의 trail 그대로)
@@ -371,14 +373,14 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
   // 점프 공격 X 자는 목검 점프 공격(0.38초)보다 조금 길게 (0.48초): 0.38초에 엇갈려 들고 베기까지 다 하면 베는 데 여섯 장면뿐이라 손이 들쭉날쭉 튀다 뚝 멈췄다
   const AIR_T = 0.48;
   const twinAir = xMove('swordAir', (u, sec, sec0) => { const v = (sec - (sec0 || 0.15)) / AIR_T; return v < 0 ? null : v > 1.05 ? 2 : v * X3_HIT / 0.5; }, { lift: 0.06, low: 0.03, lean: 0.15, flat: 0.45 }, { hitAfter: [0.5 * AIR_T, 0.5 * AIR_T + X3_LAG * AIR_T * 0.5 / X3_HIT], blendPrev: 'jump' });
-  // 더블 점프: 공중제비를 돌며 머리 위로 가장 높이 엇갈렸다가, 착지하며 가장 크게 · 낮게 내리벤다 (몸은 목검 내려베기처럼 깊이 숙인다)
+  // 더블 점프: 공중제비를 돌며 가슴 앞에서 엇갈렸다가 (0.09 로 높이 들면 두 손이 턱·입에 묻힌다), 착지하며 가장 크게 · 낮게 내리벤다 (몸은 목검 내려베기처럼 깊이 숙인다)
   const SLAM_F = 0.85, SLAM_TL = 0.74 * SLAM_F, SLAM_HIT = SLAM_TL + 0.02;
   const twinSlam = xMove('swordSlam', (u, sec, sec0) => {
     const s0 = sec0 || 0.2;
     if (sec < s0) return null;
     if (sec > SLAM_TL + 0.6) return 2;
     return sec < SLAM_HIT ? X3_HIT * (sec - s0) / (SLAM_HIT - s0) : X3_HIT + (sec - SLAM_HIT) / 0.6;
-  }, { lift: 0.09, low: 0.03, lean: 0.1, flat: 0.45 }, { hitAt: [SLAM_HIT / 1.15, (SLAM_HIT + X3_LAG * 0.6) / 1.15], blendPrev: 'flip' }); // blendPrev: 공중제비 자세에서 섞어 나온다 (팔 관절이 한 장면에 반쯤 바뀌어 손이 4cm 튀었다)
+  }, { lift: 0, fwd: 0.05, low: 0.03, lean: 0.1, flat: 0.45 }, { hitAt: [SLAM_HIT / 1.15, (SLAM_HIT + X3_LAG * 0.6) / 1.15], blendPrev: 'flip' }); // blendPrev: 공중제비 자세에서 섞어 나온다 (팔 관절이 한 장면에 반쯤 바뀌어 손이 4cm 튀었다)
   // 돌진베기(2차 액티브): 몸은 목검 대시 공격(달려들기) 그대로. 두 칼을 머리 위로 재빨리 X 자로 엇갈려 든 뒤(TWIN_RUSH.cross 까지),
   // 내달리는 내내(TWIN_RUSH.move) 엇갈림을 풀며 양옆 아래로 베어 나간다. 다 달린 순간(TWIN_RUSH.cut) 오른칼 · 바로 뒤 왼칼이 지나온 길 전체를 맞힌다 (main.js)
   const D = ACTIONS.swordDash.duration;
@@ -444,6 +446,91 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
       P['head.rx'] = -0.5 * P['spine.rx'];
     },
   };
+  // 연속 베기 (Lv 35 액티브): 앞을 여덟 번 (TWIN_FLURRY.hits) 베어 낸다
+  //   오른칼 · 왼칼 번갈아 네 번 내려베기 → 양팔을 쭉 편 채 살짝 떠올라 가파르게 기울여 한 바퀴 돌며 오른쪽 아래에서 왼쪽 위로 올려베기 (두 칼이 차례로 앞을 지난다) → 치켜든 두 칼로 그대로 내려오며 X 자 베기
+  // 칼 자세 하나: [어깨에서 주먹까지, 칼끝 방향] (몸 기준, 오른손 값. 왼손은 mirrorAim)
+  const F = TWIN_FLURRY, [f1, f2, f3, f4, f5, f6, f7, f8] = F.hits, [s0, s1] = F.spin;
+  const ABOVE = [[-0.15, 0.13, 0.11], [-0.35, 0.75, -0.55]]; // 머리 옆 위로 치켜듦
+  const DOWN = [[0.06, -0.155, 0.17], [0.6, -0.6, 0.55]]; // 반대쪽 앞 아래로 내려벤 끝
+  const AHEAD = [[-0.04, 0, 0.21], [0, 0.05, 1]]; // 베는 가운데: 팔을 앞으로 쭉
+  const LIFT = [[-0.12, 0.02, 0.18], [-0.45, 0.65, 0.6]]; // 다시 들어 올릴 때 지나는 바깥 앞 위 (칼이 얼굴을 비켜 간다)
+  // keys: [때, 자세, 지나는 자세] 사이를 어깨 둘레로 돈다
+  const flurryAim = (t, keys) => {
+    let n = 1;
+    while (n < keys.length - 1 && t > keys[n][0]) n++;
+    const [t0, A] = keys[n - 1], [t1, B, M] = keys[n];
+    const e = ease(clamp01((t - t0) / (t1 - t0)));
+    const turn = (k) => (M ? slerpArr(slerpArr(A[k], M[k], e), slerpArr(M[k], B[k], e), e) : slerpArr(A[k], B[k], e));
+    const d = turn(0), l = mixLen(Math.hypot(...A[0]), Math.hypot(...B[0]), e) + (M ? 0.03 * Math.sin(Math.PI * e) : 0), ld = Math.hypot(...d);
+    return { ...ready(), arm: d.map((c) => c / ld * l), dir: turn(1), pole: OUT_POLE, fixPole: true, wrist: 1, soft: 0.96 };
+  };
+  // 비스듬히 돌기: 도는 면을 TILT 만큼 기울인다 (오른쪽이 낮고 왼쪽이 높게). 양팔은 날개처럼 펴고, 그 면을 따라 돈 만큼 오르내린다
+  // (박차기 전에는 거의 눕혀 둔다: 처음부터 세우면 웅크린 몸에서 오른칼 끝이 땅에 박힌다)
+  const TILT = 1.05;
+  const yaw = (t) => TAU * ease(clamp01((t - s0) / (s1 - s0)));
+  const wing = (t, side) => { // side: 오른손 -1 · 왼손 1
+    const e = TILT * kf(t, [s0, 0.1], [s0 + 0.13, 1]) * side * Math.cos(yaw(t)), c = Math.cos(e), y = Math.sin(e);
+    return { ...ready(), arm: [-0.21 * c, 0.21 * y - 0.01, 0.04], dir: [-c, y, 0.12], pole: OUT_POLE, fixPole: true, wrist: 1, soft: 0.98 };
+  };
+  // 앞 타에서 다 벤 칼을 [in0, in1] 동안 날개로 펴고, 다 돌면 머리 위로 (ABOVE)
+  const flurryArm = (t, keys, side, in0, in1) => {
+    const w = ease(clamp01((t - in0) / (in1 - in0))) * (1 - ease(clamp01((t - s1 + 0.05) / 0.15)));
+    return w > 0 ? blendAim(flurryAim(t, keys), wing(t, side), w) : flurryAim(t, keys);
+  };
+  const END = F.dur - 0.28; // 여기부터 칼을 놓고 평소 자세로
+  const KEYS_R = [[0, LIFT], [f1 - 0.06, ABOVE], [f1 + 0.05, DOWN, AHEAD], [f3 - 0.06, ABOVE, LIFT], [f3 + 0.05, DOWN, AHEAD], [s1 - 0.1, DOWN], [s1 - 0.05, ABOVE, LIFT], [f7 - 0.06, ABOVE], [f7 + 0.05, DOWN, AHEAD], [F.dur, DOWN]];
+  const KEYS_L = [[0, LIFT], [f2 - 0.06, ABOVE], [f2 + 0.05, DOWN, AHEAD], [f4 - 0.06, ABOVE, LIFT], [f4 + 0.05, DOWN, AHEAD], [s1 - 0.1, DOWN], [s1 - 0.05, ABOVE, LIFT], [f8 - 0.06, ABOVE], [f8 + 0.05, DOWN, AHEAD], [F.dur, DOWN]];
+  // 네 번 내려베기: 베는 팔 쪽으로 허리를 감았다 던진다 (+ 오른 어깨 앞). 한 번 벤 끝이 다음 칼의 감기가 된다
+  const swings = (a) => [f1, f2, f3, f4].flatMap((h, n) => { const k = n % 2 ? -a : a; return [[h - 0.05, -k], [h + 0.05, k, 'out']]; });
+  // 날로 베기: 칼을 손 안에서 돌려 날이 나아가는 쪽을 앞서게 한다 (oneHandGrip spin). 장면마다 재어 맞춘 값 (자세나 때를 바꾸면 다시 잰다)
+  // 세 줄은 벨 때마다 [맞히는 때부터 SPIN_AT 초], 가운데 줄은 도는 내내 [s0 부터 TURN_AT 초]
+  const SPIN_AT = [-0.04, -0.02, 0, 0.015, 0.03, 0.045, 0.06], TURN_AT = [0.02, 0.05, 0.08, 0.11, 0.14, 0.17, 0.2, 0.23, 0.26, 0.29, 0.32];
+  const SPIN_R = [[2.45, 2.49, 2.31, 2.68, 2.95, 3.11, 3.05], [2.07, 1.86, 2.33, 2.68, 2.99, 3.16, 3.08], [2.46, 1.7, 0.9, 1.31, 1.56, 1.51, 0.65, 0.76, 1.12, 1.24, 1.68], [1.93, 2.12, 2.71, 2.83, 2.84, 2.86, 2.85]];
+  const SPIN_L = [[1.9, 1.86, 0.8, 0.47, 0.25, -0.05, 0.11], [1.5, 1.36, 0.82, 0.47, 0.19, 0.04, 0.13], [1.8, 1.76, 1.56, 0.62, 0.78, 1.15, 1.97, 1.26, 0.66, 0.38, -0.01], [7.55, 7.32, 6.74, 6.48, 6.25, 6.07, 6.15]];
+  const spinKeys = (rows, from, end) => [...rows.flatMap((r, n) => r.map((a, i) => [from[n] + (n === 2 ? TURN_AT : SPIN_AT)[i], a])), [END, end]];
+  const FSPIN_R = spinKeys(SPIN_R, [f1, f3, s0, f7], 0), FSPIN_L = spinKeys(SPIN_L, [f2, f4, s0, f8], TAU); // 왼칼은 도는 동안 손 안에서 한 바퀴 돌아 있다
+  // hitAt 0.03초: 관절이 겨눈 자리를 조금 늦게 따라온다 (칼이 앞을 지나는 순간에 맞힌다)
+  const twinFlurry = {
+    duration: F.dur, hitAt: F.hits.map((t) => (t + 0.03) / F.dur), equip: 'twinSword', rate: 42, rootRate: 48,
+    blendPrev: ['twinSlash1', 'twinSlash2', 'twinSlash3'], armLink: { twinSlash1: 0.1, twinSlash2: 0.1, twinSlash3: 0.1 }, // 기본 공격을 끊고 바로 쓴다 (main.js useSkill)
+    fn(u, P, fx) {
+      const t = u * F.dur;
+      if (t < END) {
+        const w = ease(clamp01(t / 0.07));
+        fx.oneHand = { ...flurryArm(t, KEYS_R, -1, f3 + 0.05, s0 + 0.03), w, spin: kf(t, ...FSPIN_R) };
+        fx.oneHandL = { ...mirrorAim(flurryArm(t, KEYS_L, 1, f4 + 0.05, s0 + 0.09)), w, spin: kf(t, ...FSPIN_L) };
+      }
+      fx.shoulderIn = 0.4;
+      const tw = kf(t, [0, 0], ...swings(0.8), [s0 + 0.04, 0], [F.dur, 0]);
+      twist(P, tw);
+      const a = yaw(t);
+      P['root.ry'] = a;
+      P['root.py'] = F.hop * kf(t, [s0 - 0.03, 0], [s0 + 0.15, 1, 'out'], [s1, 0.9], [f7 + 0.02, 0, 'in']);
+      const air = kf(t, [s0 - 0.03, 0], [s0 + 0.1, 1], [f7 - 0.05, 1], [f7 + 0.02, 0]);
+      // 다리: 벨 때마다 눌러 앉으며 점점 낮아지고, 박차고 떠올라 돈 뒤, X 자로 벨 때 털썩 내려앉는다
+      crouch(P, kf(t, [0, 0.3], [f1 - 0.05, 0.15], [f1 + 0.05, 0.8, 'out'], [f2 - 0.05, 0.4], [f2 + 0.05, 0.9, 'out'], [f3 - 0.05, 0.45], [f3 + 0.05, 1, 'out'], [f4 - 0.05, 0.5], [f4 + 0.05, 1.2, 'out'], [s0 - 0.02, 1.3], [s0 + 0.12, 0.35, 'out'], [f7 - 0.08, 0.7], [f7 + 0.03, 1.45, 'in'], [END, 1.2], [F.dur, 0]));
+      wideStance(P, kf(t, [0, 0.4], [f1, 0.8], [f4, 1], [s0 + 0.1, 0.7], [s1, 0.7], [f7, 1.3], [END, 1.2], [F.dur, 0]));
+      const step = kf(t, [0, 0], ...swings(0.5), [s0 + 0.08, 0.25], [s1, 0], [F.dur, 0]); // 내딛기 (+ 왼발 앞): 베는 팔 반대 발을 크게
+      P['hipL.rx'] -= step; P['footL.rx'] += step;
+      P['hipR.rx'] += step; P['footR.rx'] -= step;
+      P['pelvis.py'] -= 0.1 * (1 - Math.cos(step));
+      // 떠 있는 동안: 왼 무릎은 굽혀 끌어올리고, 박찬 오른 다리는 살짝 굽혀 뒤로 늘어뜨린다 (발끝은 아래로)
+      const AIR = { 'hipL.rx': -1.15, 'kneeL.rx': 1.75, 'footL.rx': 0.35, 'hipL.rz': 0.1, 'footL.rz': 0, 'hipR.rx': 0.2, 'kneeR.rx': 0.5, 'footR.rx': 0.45, 'hipR.rz': -0.08, 'footR.rz': 0, 'pelvis.py': 0 };
+      for (const k in AIR) P[k] += (AIR[k] - P[k]) * air;
+      // 도는 동안 몸도 같은 면으로 눕힌다 (도는 몸에서 본 기울기라 돈 만큼 앞뒤 · 좌우가 바뀐다)
+      const lean = 0.6 * kf(t, [s0 - 0.04, 0], [s0 + 0.07, 1], [s1 - 0.05, 1], [s1 + 0.05, 0]);
+      P['spine.rz'] = 0.2 * tw + lean * Math.cos(a); // 벨 때는 베는 쪽으로
+      // 벨 때마다 젖혔다 숙인다 → 돌며 일어선다 → 가슴을 활짝 젖혔다가 숙이며 내리벤다
+      const bow = [f1, f2, f3, f4].flatMap((h) => [[h - 0.05, -0.12], [h + 0.05, 0.38, 'out']]);
+      P['spine.rx'] += kf(t, [0, 0], ...bow, [s0 + 0.08, 0], [s1 - 0.04, 0], [f7 - 0.07, -0.45], [f7 + 0.03, 0.45, 'in'], [END, 0.3], [F.dur, 0]) - lean * Math.sin(a);
+      P['head.rx'] = -0.7 * P['spine.rx'];
+      P['head.rz'] = -0.6 * P['spine.rz'];
+      const sweep = t > s0 + 0.04 && t < s1;
+      const cut = (h) => h.some((x) => t > x - 0.05 && t < x + 0.07);
+      fx.trail = sweep || cut([f1, f3, f7]);
+      fx.trailL = sweep || cut([f2, f4, f8]);
+    },
+  };
   // 기본 공격 세 타는 손목을 덜 꺾는다 (한 손 쥐기 기본 한계 1.3 → TWIN_WRIST): 짧은 칼을 빠르게 번갈아 휘두르는 동안 칼을 겨눈 방향에 맞추느라
   // 손목이 70~80° 씩 꺾여 팔이 이상하게 꺾여 보였다. 넘치는 만큼은 칼이 주먹을 따라간다 (칼끝이 조금 덜 겨눠진다)
   const TWIN_WRIST = 0.8;
@@ -474,5 +561,5 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
       if (fx.oneHandL) fx.oneHandL = { ...fx.oneHandL, wrist: wL, soft: softL, spin: sL };
     };
   }
-  return { twinSlash1, twinSlash2, twinSlash3, twinStrike, twinWhirl, twinAir, twinSlam, twinDash, twinGale };
+  return { twinSlash1, twinSlash2, twinSlash3, twinStrike, twinWhirl, twinAir, twinSlam, twinDash, twinGale, twinFlurry };
 }

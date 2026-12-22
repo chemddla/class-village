@@ -35,7 +35,7 @@ KINDS.forEach((id, i) => {
     const holder = new THREE.Group();
     m.position.sub(c);
     holder.add(m);
-    holder.position.set((i - (KINDS.length - 1) / 2) * GAP, stone ? -0.32 : 0.32, 0);
+    holder.position.set((i - (KINDS.length - 1) / 2) * GAP, stone ? -0.4 : 0.4, 0);
     holder.userData.spin = true;
     scene.add(holder);
     const el = document.createElement('div');
@@ -46,8 +46,8 @@ KINDS.forEach((id, i) => {
   }
 });
 const lv = (y, text) => { const d = document.createElement('div'); d.className = 'row'; d.textContent = text; document.body.appendChild(d); labels.push({ el: d, at: new THREE.Vector3(-(KINDS.length / 2) * GAP - 0.05, y, 0), left: true }); };
-lv(0.32, '나무');
-lv(-0.32, '돌 (도구 Lv10 · 곰 무기 Lv20)');
+lv(0.4, '나무');
+lv(-0.4, '돌 (도구 Lv10 · 곰 무기 Lv20)');
 
 function resize() {
   renderer.setSize(innerWidth, innerHeight, false);
@@ -60,14 +60,14 @@ resize();
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const t = clock.getElapsedTime();
-  scene.traverse((o) => { if (o.userData.spin) o.rotation.y = Math.sin(t * 0.8) * 0.9; });
+  scene.traverse((o) => { if (o.userData.spin) o.rotation.y = 0.9 + Math.sin(t * 0.8) * 0.7; }); // 도끼·곡괭이 날은 옆을 보니 비스듬히 두고 돌린다
   controls.update();
   renderer.render(scene, camera);
   for (const l of labels) {
     const p = l.at.clone().project(camera);
     const x = (p.x * 0.5 + 0.5) * innerWidth;
     const y = (-p.y * 0.5 + 0.5) * innerHeight;
-    if (l.left) { l.el.style.left = `${Math.max(8, x - 10)}px`; l.el.style.top = `${y - 140}px`; } else { l.el.style.left = `${x}px`; l.el.style.top = `${y}px`; }
+    if (l.left) { l.el.style.left = `${Math.max(8, x - 10)}px`; l.el.style.top = `${y - innerHeight * 0.155}px`; } else { l.el.style.left = `${x}px`; l.el.style.top = `${y}px`; }
   }
 });
 window.__tools = { scene, camera, renderer, controls };

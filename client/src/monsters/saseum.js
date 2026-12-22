@@ -29,6 +29,23 @@ export function createSaseum({ fxParent = null, onDone = null, outlineScale = 1 
     for (let k = 0; k <= 12; k++) { const z = lerp(0.018, -0.062, k / 12); pts.push(new THREE.Vector3(0, 0.03 + 0.023 * Math.sqrt(Math.max(0, 1 - ((z + 0.022) / 0.048) ** 2)) - 0.0002, z)); }
     add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.0009, 5), SHELL2, core, '등줄').userData.noOutline = true;
   }
+  { // 윤기: 등딱지 양쪽 어깨에 길게, 앞가슴에 짧게 비치는 빛 (멀리서도 어두운 덩어리가 아니라 반들반들한 딱정벌레로 보이게)
+    const SHINE = mat('#a89c9c', 0.1);
+    const shine = (c, r, a0, a1, z0, z1) => { // 타원 몸(c 가운데, r 반지름) 겉을 따라 a: 옆으로 기운 각 · z: 앞뒤(-1~1) 로 잘라 낸 얇은 조각
+      const g = new THREE.PlaneGeometry(1, 1, 3, 6), P = g.attributes.position;
+      for (let i = 0; i < P.count; i++) {
+        const v = P.getY(i) * 2, w = Math.sqrt(1 - v * v); // 끝이 둥글게 가늘어진다
+        const a = (a0 + a1) / 2 + P.getX(i) * (a1 - a0) * w, z = lerp(z0, z1, (v + 1) / 2), k = Math.sqrt(1 - z * z);
+        P.setXYZ(i, c[0] + Math.sin(a) * k * r[0] * 1.012, c[1] + Math.cos(a) * k * r[1] * 1.012, c[2] + z * r[2]);
+      }
+      g.computeVertexNormals();
+      const m = add(g, SHINE, core, '윤기');
+      m.userData.noOutline = true;
+      SHINE.side = THREE.DoubleSide; // 왼쪽 조각은 감기는 방향이 거꾸로다
+    };
+    for (const s of [-1, 1]) shine([0, 0.03, -0.022], [0.036, 0.023, 0.048], s * 0.5, s * 0.68, -0.55, 0.45);
+    shine([0, 0.032, 0.025], [0.037, 0.017, 0.019], 0.45, 0.8, -0.1, 0.45);
+  }
   add(sph(1, 24, 14).scale(0.037, 0.017, 0.019).translate(0, 0.032, 0.025), SHELL, core, '앞가슴'); // 등딱지만큼 넓적·납작
   const head = new THREE.Group(); // 고개 (집어 던질 때 휙)
   head.position.set(0, 0.03, 0.04);

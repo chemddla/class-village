@@ -5,9 +5,10 @@ import {
   HandHelping, DoorOpen, Scissors, Shirt, Hammer, Landmark, Store, Armchair, Flower, Flower2, Pill, PawPrint, Apple,
   Ribbon, Lock, MessageCircle, Bot, ShoppingCart, FlaskConical, Anvil, Palette, Package, HeartHandshake, House, Tent,
   Sparkles, Axe, Fish, Bug, Shovel, Pickaxe, Droplets, Balloon, Coins, Sun, Keyboard, ArrowDownWideNarrow, ClipboardList, Coffee, BookOpen, Joystick, Gift,
-  ArrowLeftRight, Send,
+  ArrowLeftRight, Send, Snail,
   Brush, Eraser, ImageUp, Undo2, Trash2, PaintBucket,
 } from 'lucide';
+import { trace } from './path-trace.js';
 
 // 색연필 선: lucide 선을 따라 다시 긋는다 (굵기 W 로 고르게)
 // 열린 획은 양 끝 TAPER 만큼 가늘어지고, 선 가운데는 살짝 떨린다. 연필 결·가장자리 떨림은 #lu-pencil 필터
@@ -28,9 +29,8 @@ export const DEFS = `<defs><filter id="lu-pencil" x="-15%" y="-15%" width="130%"
 <feColorMatrix in="h" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -2.2 0 0 0 1.8" result="ha"/>
 <feComposite in="SourceGraphic" in2="ha" operator="in"/>
 </filter></defs>`;
-host.innerHTML = `${DEFS}<path/>`;
+host.innerHTML = DEFS;
 document.body.append(host);
-const meas = host.lastChild;
 
 const f = (v) => +v.toFixed(2);
 const dot = (x, y, r) => `M${f(x - r)} ${f(y)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0`;
@@ -84,9 +84,7 @@ function toPath(tag, a) {
 
 // 하위 경로 하나 → 색연필 획 { body: 고른 굵기 선, tips: 가늘어지는 양 끝 }
 function pencil({ d, closed }, seed) {
-  meas.setAttribute('d', d);
-  const L = meas.getTotalLength();
-  const at = (s) => meas.getPointAtLength(Math.min(L, Math.max(0, s)));
+  const { len: L, at } = trace(d);
   const p0 = at(0), p1 = at(L);
   if (L < 0.1) return { body: '', tips: dot(p0.x, p0.y, R), fill: false };
   if (Math.hypot(p1.x - p0.x, p1.y - p0.y) < 0.02) closed = true;
@@ -157,10 +155,17 @@ export const svg = (node, name, color) => {
 
 // lucide 에 없는 그림: 같은 규칙(24×24 · 선 2 · 둥근 끝)으로 직접 그림
 const CUSTOM = {
+  // 대회전 (대검사 스킬): 비스듬히 든 대검 둘레로 휘두른 자국이 한 바퀴
+  greatSpin: [['path', { d: 'M8 13L16.5 4.5L21 3L19.5 7.5L11 16z', wash: '#c9c2b8' }], ['path', { d: 'M6 12l6 6', wash: 'none' }], ['path', { d: 'M8.5 15.5L4 20', wash: 'none' }], ['path', { d: 'M3 11a9 9 0 0 1 8-8', wash: 'none' }], ['path', { d: 'M21 13a9 9 0 0 1-7 8', wash: 'none' }], ['path', { d: 'M17.5 21.5L14 21l1-3.5', wash: 'none' }]],
+  // 연속 베기 (쌍검사 스킬): 크기가 다른 벤 자국 세 줄 (감싼 면으로 그리면 까맣게 뭉친다)
+  twinFlurry: [['path', { d: 'M2.5 10C7 9.5 10 6.5 10.5 2', wash: 'none' }], ['path', { d: 'M3.5 18C11.5 17 17.5 11 18 3', wash: 'none' }], ['path', { d: 'M13 21C17.5 20 20.5 17 21.5 12.5', wash: 'none' }]],
+  // 방어태세 (기사 스킬): 큰 방패 앞에 겹쳐 선 막 하나
+  knightStance: [['path', { d: 'M9 3L15.5 5.5V11c0 5-2.5 8-6.5 10C5 19 2.5 16 2.5 11V5.5z', wash: '#e0b07a' }], ['path', { d: 'M9 8v7M6 11.5h6', wash: 'none' }], ['path', { d: 'M18.5 3.5c3.5 5 3.5 12-1.5 17', wash: 'none' }]],
   stairs: [['path', { d: 'M3 20h5v-5h5v-5h5V5h3' }]],
   ladder: [['path', { d: 'M8 3v18' }], ['path', { d: 'M16 3v18' }], ['path', { d: 'M8 7h8' }], ['path', { d: 'M8 12h8' }], ['path', { d: 'M8 17h8' }]],
   can: [['path', { d: 'M4 10h10v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z' }], ['path', { d: 'M7 10V8a2 2 0 0 1 4 0v2' }], ['path', { d: 'M14 13l5-5' }], ['path', { d: 'M17.5 5.5l3 3' }]],
   net: [['circle', { cx: '15', cy: '9', r: '6' }], ['path', { d: 'M10.8 13.2L3 21' }], ['path', { d: 'M15 3v12' }], ['path', { d: 'M9 9h12' }]],
+  yard: [['path', { d: 'M6 17v-5.5L12 6l6 5.5V17z', wash: '#ffbe73' }], ['path', { d: 'M10.3 17v-3.5h3.4V17', wash: 'none' }], ['path', { d: 'M2.5 17h19l1 4.5h-21z', wash: '#c9c2b8' }], ['path', { d: 'M8 17l-.6 4.5M16 17l.6 4.5', wash: 'none' }]], // 꾸미기 터 바닥 탭: 돌바닥 위 집
 };
 
 const NODES = { ...CUSTOM,
@@ -171,7 +176,7 @@ const NODES = { ...CUSTOM,
   bot: Bot, cart: ShoppingCart, flask: FlaskConical, anvil: Anvil, palette: Palette, box: Package, donate: HeartHandshake,
   home: House, tent: Tent, sparkles: Sparkles, axe: Axe, fish: Fish, bug: Bug, shovel: Shovel, pickaxe: Pickaxe,
   water: Droplets, balloon: Balloon, coin: Coins, sun: Sun, keyboard: Keyboard, sort: ArrowDownWideNarrow, board: ClipboardList, cafe: Coffee, book: BookOpen, claw: Joystick, gacha: Gift,
-  trade: ArrowLeftRight, send: Send,
+  trade: ArrowLeftRight, send: Send, snail: Snail,
   brush: Brush, eraser: Eraser, image: ImageUp, undo: Undo2, trash: Trash2, bucket: PaintBucket,
 };
 // 면 색 (게임 화면 색에 맞춘 파스텔). 없는 것(☰ ✕ ＋ 화살표 등 조작 기호)은 선만
@@ -182,7 +187,7 @@ const COLORS = {
   clothes: PINK, hammer: WOOD, hall: GOLD, shop: ORANGE, chair: PEACH, flower: PINK, gather: GOLD, pill: CORAL,
   ranch: WOOD, orchard: CORAL, ribbon: PINK, lock: GOLD, talk: SKY, bot: SKY, cart: GOLD, flask: MINT, anvil: STONE,
   palette: GOLD, box: WOOD, donate: PINK, home: ORANGE, tent: LEAF, sparkles: GOLD, axe: WOOD, fish: SKY, bug: LEAF,
-  shovel: WOOD, pickaxe: STONE, water: SKY, balloon: CORAL, coin: GOLD, sun: GOLD, board: WOOD, trade: MINT, send: SKY, cafe: PEACH, book: LILAC, claw: PINK, gacha: PINK,
+  shovel: WOOD, pickaxe: STONE, water: SKY, balloon: CORAL, coin: GOLD, sun: GOLD, board: WOOD, trade: MINT, send: SKY, snail: PEACH, cafe: PEACH, book: LILAC, claw: PINK, gacha: PINK,
   brush: CORAL, eraser: PINK, image: SKY, trash: STONE, bucket: GOLD,
 };
 export const ICO = Object.fromEntries(Object.entries(NODES).map(([k, n]) => [k, svg(n, k, COLORS[k])]));

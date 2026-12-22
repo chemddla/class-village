@@ -7,10 +7,10 @@
 import { levelOf, JOB2, job2Open } from '../shared/world.js';
 import { ownList, ownText } from '../shared/shop.js';
 import { FOREST_MOBS, FOREST_BOSSES } from '../shared/forest.js';
-import { SWAMP_MOBS, SWAMP_BOSS } from '../shared/swamp.js';
+import { SWAMP_MOBS, SWAMP_BOSSES } from '../shared/swamp.js';
 
 // 2차 전직 퀘스트가 세는 몬스터: 깊은 숲('s' 번호) · 안개 늪('n' 번호) 몬스터와 두 곳의 필드보스 (던전 'd' · 들판 · 마을 몬스터는 안 셈)
-const WILD_BOSS = new Map([...FOREST_BOSSES, SWAMP_BOSS].map((b) => [b.id, b.kind]));
+const WILD_BOSS = new Map([...FOREST_BOSSES, ...SWAMP_BOSSES].map((b) => [b.id, b.kind]));
 // 몬스터 번호 → 종류 (숲·늪 몬스터가 아니면 null). 종류는 화면이 보낸 것이 아니라 번호로 정한다
 export function wildKind(id) {
   if (typeof id !== 'string') return null;

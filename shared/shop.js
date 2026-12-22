@@ -4,13 +4,14 @@
 // - 목재·돌은 팔 수 없다: 건물을 짓고(공동 건설) 도구를 만드는 데 쓴다
 // 처음 들어온 학생은 아무 장비도 없이 시작해 튜토리얼(client/src/shop.js)을 따라 하나씩 해 본다
 import {
-  TOOLS, FISH_BY_ID, BUG_BY_ID, WOOD_BY_ID, STONE_BY_ID, FOSSIL_BY_ID, FLOWER_BY_ID, MUSH_BY_ID, SEED_BY_ID, SEEDS, FLOWER_SPECIES, FRUIT_NAMES, SHOP_COUNTER,
+  TOOLS, FISH_BY_ID, BUG_BY_ID, WOOD_BY_ID, STONE_BY_ID, FOSSIL_BY_ID, FLOWER_BY_ID, MUSH_BY_ID, SEED_BY_ID, SEEDS, FRUIT_NAMES, SHOP_COUNTER,
   JOBS, JOB_LEVEL, BAG_MAX, MONSTERS, STONE_UP, TOOL_DURABILITY, JOB2, JOB2_LEVEL, FRUIT_HEAL,
 } from './world.js';
 import { MATS, countMat, petOf, BUILDINGS } from './ages.js';
 import { LOOT_BY_ID } from './loot.js';
 import { houseItem } from './house.js';
 import { ARMORS, ARMOR_TIERS, ARMOR_SLOTS, armorText } from './armor.js';
+import { eul, iga } from './josa.js';
 
 export { SHOP_COUNTER };
 export const MONEY = 'C'; // 돈의 단위
@@ -40,7 +41,7 @@ export const BUY_LEVEL = 4; // 꽃씨 사기가 열리는 상점 레벨
 // 'Lv2가' · 'Lv3이' (숫자를 읽는 소리에 맞는 조사: 일·삼 → 이, 이·사·오 → 가)
 // 재료가 모자랄 때: 창에서는 재료 이름이 빨갛게/버튼이 꺼져 보이니 이 문구는 숨긴다 (서버 알림으로만)
 export const LACK = '재료가 모자라요';
-export const lvGa = (n) => `Lv${n}${[2, 4, 5, 9].includes(n % 10) ? '가' : '이'}`;
+export const lvGa = (n) => iga(`Lv${n}`);
 export function sellLevel(id) {
   if (FRUIT_NAMES[id] || FLOWER_BY_ID[id] || MUSH_BY_ID[id]) return 1;
   if (BUG_BY_ID[id]) return 2;
@@ -55,11 +56,11 @@ export const sellAllSkip = (id) => !!(houseItem(id) || WOOD_BY_ID[id] || STONE_B
 export const cannotSell = (id, shopLv) => (shopLv < sellLevel(id) ? `상점이 ${lvGa(sellLevel(id))} 되면 팔 수 있어요` : '');
 // 가방 물건 이름
 export const itemName = (id) => (id === 'woodnet' ? '나무 그물' : POTION_BY_ID[id] ? POTION_BY_ID[id].name : petOf(id) ? `${MONSTERS[petOf(id).kind].name} Lv${petOf(id).lv}` : null) ?? FISH_BY_ID[id]?.name ?? BUG_BY_ID[id]?.name ?? WOOD_BY_ID[id]?.name ?? STONE_BY_ID[id]?.name
-  ?? FOSSIL_BY_ID[id]?.name ?? LOOT_BY_ID[id]?.name ?? FLOWER_BY_ID[id]?.name ?? MUSH_BY_ID[id]?.name ?? (SEED_BY_ID[id] && `${FLOWER_SPECIES[SEED_BY_ID[id].species].name} ${SEED_BY_ID[id].name}`) ?? FRUIT_NAMES[id] ?? houseItem(id)?.name ?? id;
+  ?? FOSSIL_BY_ID[id]?.name ?? LOOT_BY_ID[id]?.name ?? FLOWER_BY_ID[id]?.name ?? MUSH_BY_ID[id]?.name ?? SEED_BY_ID[id]?.name ?? FRUIT_NAMES[id] ?? houseItem(id)?.name ?? id;
 
 // 상점에서 사는 것: 꽃씨뿐 (도구는 팔지 않는다. 도구·무기는 모두 작업장 터의 작업대에서 만든다)
 // 꽃씨는 빨강·노랑·하양만 판다 (다른 색은 대각선으로 심어 교배해서 얻는다)
-export const GOODS = SEEDS.filter((sd) => sd.shop).map((sd) => ({ id: sd.id, item: sd.id, name: `${FLOWER_SPECIES[sd.species].name} ${sd.name}`, price: sd.price, note: '구덩이에 심어요. 물뿌리개로 하루에 한 번 물을 주면 자라요' }));
+export const GOODS = SEEDS.filter((sd) => sd.shop).map((sd) => ({ id: sd.id, item: sd.id, name: sd.name, price: sd.price, note: '구덩이에 심어요. 물뿌리개로 하루에 한 번 물을 주면 자라요' }));
 export const GOOD_BY_ID = Object.fromEntries(GOODS.map((g) => [g.id, g]));
 
 // 작업대에서 만드는 것: 재료는 shared/ages.js 의 묶음 ('목재' = 흔한 목재 아무거나, '참나무 목재' = 참나무만). 도끼·곡괭이는 처음 흔든 나무가 무엇이든 만들게 아무 목재
@@ -79,12 +80,12 @@ export const RECIPES = [
   { id: 'rod', tool: 'rod', name: '나무 낚싯대', lv: 4, price: 50, cost: { birch: 3, spring: 2 }, note: '물고기를 낚아요. 볼펜 용수철로 줄 감개를 달아요' },
   // 직업 무기 = 전직 퀘스트 (Lv10): 만들면 그 직업으로 전직한다. 부산물은 Lv8~12 들판 몬스터 것으로 서른 마리쯤 잡아야 모인다 (부산물 확률 30%: 8개에 평균 27마리)
 // 직업 무기마다 들판 전용 재료가 든다: 목검·단검은 부싯돌, 활·지팡이는 단풍나무 목재
-  { id: 'woodSword', tool: 'woodSword', name: '나무 한손검', lv: 1, price: 150, cost: { oak: 12, hardwood: 4, flint: 8, eraser: 8 }, job: 'warrior', note: '만들면 전사가 돼요. 부싯돌은 들판의 푸른 바위에서 캐요. 지우개 조각은 반쪽이가 떨어뜨려요' },
-  { id: 'bow', tool: 'bow', name: '나무 활', lv: 1, price: 150, cost: { maple: 10, branch: 12, feather: 8, whisker: 6 }, job: 'archer', note: '만들면 궁수가 돼요. 단풍나무 목재는 들판의 빨간 단풍나무에서 나와요. 깃털은 구구, 털뭉치는 하악냥이 떨어뜨려요' },
-  { id: 'staff', tool: 'staff', name: '나무 지팡이', lv: 1, price: 150, cost: { peachwood: 6, maple: 6, hardwood: 4, shinystone: 2, crayon: 8 }, job: 'mage', note: '만들면 마법사가 돼요. 단풍나무 목재는 들판의 빨간 단풍나무에서 나와요. 크레파스 가루는 끄레용이 떨어뜨려요' },
-  { id: 'bolts', item: 'bolts', n: 10, needs: 'crossbow', name: '석궁 볼트 10개', lv: 3, price: 30, cost: { foak: 2 }, note: '석궁으로 쏘는 짧고 굵은 볼트예요. 볼트통에는 60개까지 들어가요' },
-  { id: 'arrows', item: 'arrows', n: 10, needs: 'bow', name: '화살 10개', lv: 1, price: 10, cost: { branch: 3, feather: 1 }, note: '활로 쏘는 화살이에요. 화살통에는 30개까지 들어가요' },
-  { id: 'dagger', tool: 'dagger', name: '나무 단검', lv: 1, price: 150, cost: { birch: 8, flint: 6, redstone: 4, lead: 8 }, job: 'thief', note: '만들면 도적이 돼요. 자작나무와 부싯돌(푸른 바위)은 들판에서 얻어요. 연필심 조각은 몽당연필이 떨어뜨려요' },
+  { id: 'woodSword', tool: 'woodSword', name: '나무 한손검', lv: 1, price: 150, cost: { oak: 12, hardwood: 4, flint: 8, eraser: 8 }, job: 'warrior', note: '만들면 전사가 돼요. 부싯돌은 들판 푸른 바위, 지우개 조각은 반쪽이에게서 나와요' },
+  { id: 'bow', tool: 'bow', name: '나무 활', lv: 1, price: 150, cost: { maple: 10, branch: 12, feather: 8, whisker: 6 }, job: 'archer', note: '만들면 궁수가 돼요. 단풍나무는 들판, 깃털은 구구, 털뭉치는 하악냥에게서 나와요' },
+  { id: 'staff', tool: 'staff', name: '나무 지팡이', lv: 1, price: 150, cost: { peachwood: 6, maple: 6, hardwood: 4, shinystone: 2, crayon: 8 }, job: 'mage', note: '만들면 마법사가 돼요. 단풍나무는 들판, 크레파스 가루는 끄레용에게서 나와요' },
+  { id: 'bolts', item: 'bolts', n: 100, needs: 'crossbow', name: '석궁 볼트 100개', lv: 3, price: 30, cost: { foak: 5, quill: 1 }, note: '석궁으로 쏘는 짧고 굵은 볼트예요. 볼트통에는 999개까지 들어가요' },
+  { id: 'arrows', item: 'arrows', n: 100, needs: 'bow', name: '화살 100개', lv: 1, price: 10, cost: { branch: 5, feather: 2 }, note: '활로 쏘는 화살이에요. 화살통에는 999개까지 들어가요' },
+  { id: 'dagger', tool: 'dagger', name: '나무 단검', lv: 1, price: 150, cost: { birch: 8, flint: 6, redstone: 4, lead: 8 }, job: 'thief', note: '만들면 도적이 돼요. 부싯돌은 들판 푸른 바위, 연필심 조각은 몽당연필에게서 나와요' },
   // 돌 도구·돌 무기 (up: 돌로 바꾸는 종류, shared/world.js STONE_UP): 나무 것보다 한 단계 좋다. 학생 레벨 Lv10 에 돌 생활 도구, Lv20 에 제 직업의 곰 무기 (작업장 Lv3, 애기곰 털·발톱으로 · 곰 방어구와 같은 등급)
   // 돌 생활 도구는 나무 것이 없어도 바로 만든다 (만들면 그 도구를 갖게 된다). 돌 무기는 그 직업만 (forJob)
   { id: 'stoneAxe', up: 'axe', name: '돌 도끼', lv: 1, price: 100, cost: { oak: 6, darkstone: 8, flint: 4, fluff: 3 }, note: '나무 도끼보다 튼튼하고(100번), 좋은 목재가 더 잘 나와요. 부싯돌은 들판의 푸른 바위에서 캐요' },
@@ -173,12 +174,7 @@ export function bagRoom(bag, id, bl = 0) {
 // 가득 찬 까닭 (칸이 모자란지, 그 종류가 BAG_MAX 인지)
 // 가방이 찼을 때 붙이는 안내: 마을 창고에 맡기거나 가방을 업그레이드
 export const BAG_TIP = '광장 마을 창고에 맡기거나, 작업장에서 가방을 업그레이드해 봐요';
-export const fullText = (bag, id, name = '이것') => `${(bag.get(id) ?? 0) > 0 ? `가방에 ${name}이(가) 가득 찼어요` : '가방 칸이 다 찼어요'}. ${BAG_TIP}`;
-// 이름 뒤에 받침에 맞는 '이/가' (목재가 · 돌멩이가 · 원목이)
-const iga = (name) => { const c = name.charCodeAt(name.length - 1) - 0xac00; return `${name}${c >= 0 && c <= 11171 && c % 28 ? '이' : '가'}`; };
-// 이름 뒤에 받침에 맞는 '을/를' (돌 삽을 · 돌 도끼를)
-const eul = (name) => { const c = name.charCodeAt(name.length - 1) - 0xac00; return `${name}${c >= 0 && c <= 11171 && c % 28 ? '을' : '를'}`; };
-// 이름 뒤에 받침에 맞는 '로/으로' (전사로 · 도적으로)
+export const fullText = (bag, id, name = '이것') => `${(bag.get(id) ?? 0) > 0 ? `가방에 ${iga(name)} 가득 찼어요` : '가방 칸이 다 찼어요'}. ${BAG_TIP}`;
 export const costText = (cost) => Object.entries(cost).map(([m, n]) => `${MATS[m].name} ${n}`).join(' · ');
 // 만들 때 내는 돈: 상점(shopLv)이 아직 Lv1 이 아니면 0
 export const makePrice = (r, shopLv = 0) => (shopLv >= 1 ? r.price ?? 0 : 0);

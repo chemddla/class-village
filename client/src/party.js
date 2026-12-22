@@ -3,7 +3,7 @@
 // 규칙은 shared/party.js, 판정은 server/party.js
 import { ei } from './emoji-icons.js';
 import { COLORS, fromCm } from '../../shared/world.js';
-import { PARTY_MAX, PARTY_INVITE_REACH, PARTY_ASK_TIME, PARTY_NEAR, PARTY_XP, PARTY_LOOT, PARTY_SHARE } from '../../shared/party.js';
+import { PARTY_MAX, PARTY_INVITE_REACH, PARTY_ASK_TIME, PARTY_XP, PARTY_LOOT, PARTY_SHARE } from '../../shared/party.js';
 import { ICO } from './icons.js';
 import { askBox } from './ask.js';
 

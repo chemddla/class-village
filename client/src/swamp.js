@@ -2,10 +2,10 @@
 // 여기서는 땅(구역마다 색 · 진흙물 · 깊은 물) · 둘레 나무 · 버드나무·고사목 · 나무 다리 · 갈대 · 안개 수렁의 도깨비불 · 포탈만 그린다
 // 늪 안에 있을 때만 보인다 (main.js showSwamp)
 import * as THREE from 'three';
-import { SWAMP, SWAMP_EDGE, SWAMP_MID, SWAMP_MAP, SWAMP_RINGS, SWAMP_ENTRY, SWAMP_NEST, NEST_WATER, swampEdge, swampDepth, swampPathDist, SWAMP_PATH_HALF, swampMudAt, inSwampRing } from '../../shared/swamp.js';
+import { SWAMP, SWAMP_EDGE, SWAMP_MID, SWAMP_MAP, SWAMP_RINGS, SWAMP_ENTRY, SWAMP_NEST, NEST_WATER, SWAMP_POND, POND_WATER, swampEdge, swampDepth, swampPathDist, SWAMP_PATH_HALF, swampMudAt, inSwampRing } from '../../shared/swamp.js';
 import { PORTALS } from '../../shared/world.js';
 import { toon, reedToon, basic, vertexColorToon, addOutline, instancedCells, tiled, paint } from './materials.js';
-import { snowGround, willowCanopy, deadCanopy, swampTrunk } from './village.js';
+import { snowGround, edgeLayer, trailIn, willowCanopy, deadCanopy, swampTrunk } from './village.js';
 import { instancedTrees } from './field.js';
 import { buildPortal } from './portal.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -17,8 +17,9 @@ const FLOOR = [new THREE.Color(0x9aa865), new THREE.Color(0x7a8c58), new THREE.C
 const FLOOR_B = [new THREE.Color(0x8c9a58), new THREE.Color(0x6c7e4e), new THREE.Color(0x4f5c4c)];
 const OUTSIDE = new THREE.Color(0x4a5a44);
 const DIRT = new THREE.Color(0xa68e64);
-const MUD = new THREE.Color(0x6f6146), MUD_WET = new THREE.Color(0x5d6a52); // 진흙물 (가장자리 · 물기 많은 가운데)
-const DEEP = new THREE.Color(0x3f6f7a), DEEP_IN = new THREE.Color(0x2c5560); // 깊은 물 (물가 · 가운데)
+export const MUD = new THREE.Color(0x6f6146);
+const MUD_WET = new THREE.Color(0x5d6a52); // 진흙물 (가장자리 · 물기 많은 가운데)
+export const DEEP = new THREE.Color(0x3f6f7a), DEEP_IN = new THREE.Color(0x2c5560); // 깊은 물 (물가 · 가운데)
 
 function seeded(seed) {
   let a = seed >>> 0;
@@ -34,13 +35,13 @@ const noise = (x, z) => (Math.sin(x * 0.29) * Math.cos(z * 0.31) + Math.sin((x +
 const smooth = THREE.MathUtils.smoothstep;
 const depthOf = (x, z) => { const d = swampDepth(x, z); return smooth(d, W1 - 6, W1 + 6) + smooth(d, W2 - 6, W2 + 6); };
 const mix3 = (list, t, out) => (t < 1 ? out.copy(list[0]).lerp(list[1], t) : out.copy(list[1]).lerp(list[2], t - 1));
-// 깊은 물까지 거리 (음수면 물속): 물길 · 웅덩이 · 둥지 가운데
+// 깊은 물까지 거리 (음수면 물속): 물길 · 웅덩이 · 둥지 가운데 · 연잎 못 가운데 (연잎·갈대가 저절로 둘레에 붙는다)
 function waterDist(x, z) {
   let d = Infinity;
   const sd = swampDepth(x, z);
   for (const R of SWAMP_RINGS) if (inSwampRing(x, z, 2)) d = Math.min(d, Math.abs(sd - R.r) - R.half);
   for (const p of SWAMP_MAP.pools) d = Math.min(d, Math.hypot(x - p.x, z - p.z) - p.r);
-  return Math.min(d, Math.hypot(x - SWAMP_NEST.x, z - SWAMP_NEST.z) - NEST_WATER);
+  return Math.min(d, Math.hypot(x - SWAMP_NEST.x, z - SWAMP_NEST.z) - NEST_WATER, Math.hypot(x - SWAMP_POND.x, z - SWAMP_POND.z) - POND_WATER);
 }
 
 function buildGround(low) {
@@ -51,6 +52,7 @@ function buildGround(low) {
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
   const c = new THREE.Color(), a = new THREE.Color(), b = new THREE.Color();
+  const path = edgeLayer(geo, 'aPath'), water = edgeLayer(geo, 'aWater');
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
     const t = depthOf(x, z);
@@ -59,16 +61,15 @@ function buildGround(low) {
     c.copy(a).lerp(b, noise(x, z));
     c.lerp(OUTSIDE, smooth(-swampEdge(x, z), -1.5, 3));
     if (swampMudAt(x, z)) c.lerp(noise(x * 1.7, z * 1.7) > 0.5 ? MUD_WET : MUD, 0.85);
-    c.lerp(DIRT, smooth(SWAMP_PATH_HALF - swampPathDist(x, z), -0.3, 0.3) * 0.85);
     const wd = waterDist(x, z) + (noise(x * 2, z * 2) - 0.5) * 0.6;
     c.lerp(MUD, smooth(1.4 - wd, 0, 1) * 0.6);
-    c.lerp(DEEP, smooth(-wd, -0.2, 0.4));
-    c.lerp(DEEP_IN, smooth(-wd - 1.2, 0, 1.4));
+    path(i, DIRT, Math.min(trailIn(SWAMP_PATH_HALF, swampPathDist(x, z)), wd - 0.9)); // 길은 물가 진흙에서 끝난다
+    water(i, a.copy(DEEP).lerp(DEEP_IN, smooth(-wd - 1.2, 0, 1.4)), -wd);
     colors.set([c.r, c.g, c.b], i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
-  return tiled(geo, seg, snowGround(toon(0xffffff, { vertexColors: true })));
+  return tiled(geo, seg, snowGround(toon(0xffffff, { vertexColors: true }), true));
 }
 
 // 나무: 둘레를 두르는 숲 · 버드나무(길쭉한 잎) · 고사목(깊을수록 많음, 짙고 뾰족하게) (부딪힘은 shared/swamp.js)
@@ -92,6 +93,10 @@ function buildTrees(group, low) {
   }
   // 늪 안: 버드나무(t.look 0) 자리는 버드나무와 낙우송을 반씩 · 고사목(t.look 1)은 잎 없는 마른 나무
   for (const t of SWAMP_MAP.trees) list.push({ x: t.x, z: t.z, s: t.s, dark: 0.3 + depthOf(t.x, t.z) * 0.3, look: t.look ? 1 : rand() < 0.5 ? 0 : 2 });
+  return swampTrees(group, list);
+}
+// 늪 나무 묶음 (연꽃 늪 던전도 쓴다): look 0 버드나무 · 1 고사목 · 2 낙우송. 돌려주는 함수는 매 장면 불러 안 보이는 칸을 뺀다
+export function swampTrees(group, list) {
   for (const t of list) { t.s *= 1.25; t.h = t.look === 2 ? 1.35 : 1.15; }
   return instancedTrees(group, list, {
     // 0 버드나무 (늘어진 잎 가닥) · 1 고사목 (앙상한 가지) · 2 낙우송 (위가 납작한 층층 잎 + 늘어진 이끼)
@@ -167,9 +172,8 @@ function buildBridges() {
   return addOutline(new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), vertexColorToon), 0.02);
 }
 
-// 갈대 (물가·진흙물 둘레에 많음, 어귀일수록 누렇게) · 연잎 (깊은 물 위) · 안개 수렁의 도깨비불 (푸르스름한 빛, 천천히 떠다님)
-function buildReeds(group, low, thin) {
-  const rand = seeded(20261213);
+// 갈대 포기들 [{ x, z, s, rot, hue, light }] · 연잎들 [{ x, z, s, rot, bloom: 꽃봉오리 }] (연꽃 늪 던전도 쓴다)
+export function putReeds(group, reeds, thin = (mesh) => mesh) {
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), e = new THREE.Euler();
   const col = new THREE.Color();
   const blades = [];
@@ -178,29 +182,15 @@ function buildReeds(group, low, thin) {
     blades.push(new THREE.ConeGeometry(0.035, h, 4, 1, true).translate(0, h / 2, 0).rotateZ(0.12).rotateY(a).translate(Math.cos(a) * 0.08, 0, Math.sin(a) * 0.08));
   }
   const reedGeo = mergeGeometries(blades);
-  const reeds = [];
-  for (let i = 0; reeds.length < (low ? 1600 : 3200) && i < 60000; i++) {
-    const x = SWAMP.x0 + rand() * (SWAMP.x1 - SWAMP.x0), z = SWAMP.z0 + rand() * (SWAMP.z1 - SWAMP.z0);
-    const wd = waterDist(x, z);
-    if (swampEdge(x, z) < 0.5 || swampPathDist(x, z) < SWAMP_PATH_HALF + 0.4 || wd < 0.3 || swampDepth(x, z) < 12) continue;
-    if (wd > 3 && !swampMudAt(x, z) && rand() > 0.12) continue; // 물가·진흙물 둘레에 몰린다
-    const dk = depthOf(x, z) / 2;
-    reeds.push({ x, z, s: 0.8 + rand() * 0.6, rot: rand() * 6.28, hue: 0.17 - dk * 0.04 + rand() * 0.04, light: 0.42 + rand() * 0.08 - dk * 0.1 });
-  }
   const reedMat = reedToon(0xffffff); // 키 큰 갈대: 풀잎 바람(windToon, 높이²)은 땅에 눕혀 버려서 통째로 살짝 기우는 바람으로
   instancedCells(group, reeds, (n) => thin(new THREE.InstancedMesh(reedGeo, reedMat, n)), (mesh, j, i) => {
     const t = reeds[i];
     mesh.setMatrixAt(j, m.compose(p.set(t.x, 0, t.z), q.setFromEuler(e.set(0, t.rot, 0)), s.setScalar(t.s)));
     mesh.setColorAt(j, col.setHSL(t.hue, 0.45, t.light));
   }, { tall: 0 });
-  // 연잎: 웅덩이·물길 위에 떠 있는 납작한 원 (반의반쯤은 분홍 꽃 봉오리)
-  const pads = [];
-  for (let i = 0; pads.length < (low ? 160 : 320) && i < 30000; i++) {
-    const x = SWAMP.x0 + rand() * (SWAMP.x1 - SWAMP.x0), z = SWAMP.z0 + rand() * (SWAMP.z1 - SWAMP.z0);
-    const wd = waterDist(x, z);
-    if (wd > -0.6 || wd < -3) continue;
-    pads.push({ x, z, s: 0.6 + rand() * 0.7, rot: rand() * 6.28, bloom: rand() < 0.25 });
-  }
+}
+export function putPads(group, pads) {
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), e = new THREE.Euler();
   const padGeo = new THREE.CircleGeometry(0.5, 12, 0.3, Math.PI * 2 - 0.3).rotateX(-Math.PI / 2).translate(0, 0.04, 0);
   instancedCells(group, pads, (n) => new THREE.InstancedMesh(padGeo, toon(0x5f9a48), n), (mesh, j, i) => {
     const o = pads[i];
@@ -210,6 +200,31 @@ function buildReeds(group, low, thin) {
   instancedCells(group, buds, (n) => new THREE.InstancedMesh(new THREE.ConeGeometry(0.14, 0.32, 6).translate(0, 0.2, 0), toon(0xf2a0c0), n), (mesh, j, i) => {
     mesh.setMatrixAt(j, m.compose(p.set(buds[i].x, 0, buds[i].z), q.identity(), s.setScalar(1)));
   }, { tall: 0 });
+}
+
+// 갈대 (물가·진흙물 둘레에 많음, 어귀일수록 누렇게) · 연잎 (깊은 물 위) · 안개 수렁의 도깨비불 (푸르스름한 빛, 천천히 떠다님)
+function buildReeds(group, low, thin) {
+  const rand = seeded(20261213);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
+  const reeds = [];
+  for (let i = 0; reeds.length < (low ? 1600 : 3200) && i < 60000; i++) {
+    const x = SWAMP.x0 + rand() * (SWAMP.x1 - SWAMP.x0), z = SWAMP.z0 + rand() * (SWAMP.z1 - SWAMP.z0);
+    const wd = waterDist(x, z);
+    if (swampEdge(x, z) < 0.5 || swampPathDist(x, z) < SWAMP_PATH_HALF + 0.4 || wd < 0.3 || swampDepth(x, z) < 12) continue;
+    if (wd > 3 && !swampMudAt(x, z) && rand() > 0.12) continue; // 물가·진흙물 둘레에 몰린다
+    const dk = depthOf(x, z) / 2;
+    reeds.push({ x, z, s: 0.8 + rand() * 0.6, rot: rand() * 6.28, hue: 0.17 - dk * 0.04 + rand() * 0.04, light: 0.42 + rand() * 0.08 - dk * 0.1 });
+  }
+  putReeds(group, reeds, thin);
+  // 연잎: 웅덩이·물길 위에 떠 있는 납작한 원 (반의반쯤은 분홍 꽃 봉오리)
+  const pads = [];
+  for (let i = 0; pads.length < (low ? 160 : 320) && i < 30000; i++) {
+    const x = SWAMP.x0 + rand() * (SWAMP.x1 - SWAMP.x0), z = SWAMP.z0 + rand() * (SWAMP.z1 - SWAMP.z0);
+    const wd = waterDist(x, z);
+    if (wd > -0.6 || wd < -3) continue;
+    pads.push({ x, z, s: 0.6 + rand() * 0.7, rot: rand() * 6.28, bloom: rand() < 0.25 });
+  }
+  putPads(group, pads);
   // 도깨비불: 안개 수렁 허공에 (빛 받지 않는 재질)
   const wisps = [];
   for (let i = 0; wisps.length < (low ? 50 : 100) && i < 8000; i++) {

@@ -3,13 +3,17 @@
 import * as THREE from 'three';
 import { storeUpRow } from './village-store.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { MATS, countMat } from '../../shared/ages.js';
-import { DECOR, DECOR_BY_ID, DECOR_CATS, DECOR_TABS, DECOR_SPOTS, SPOT_BY_ID, cannotDecor, decorPrice, paveJoin, paveCovers, paveOutline, outranks, PAVE_NB, PAVE_TIER, spotCount, spotPoint, SWING, SEESAW, swingAngle, swingOffset, seesawTilt, seesawRise } from '../../shared/decor.js';
+import { MATS, countMat, buildLevel } from '../../shared/ages.js';
+import { DECOR, DECOR_BY_ID, DECOR_CATS, DECOR_TABS, DECOR_SPOTS, SPOT_BY_ID, cellKey, YARD_STEPS, yardStep, yardNext, yardStepName, decorCost, cannotDecor, decorPrice, paveJoin, paveCovers, paveOutline, outranks, PAVE_NB, PAVE_TIER, isFloor, withFill, yardName, yardWhere, spotOpen, spotCount, spotPoint, SWING, SEESAW, swingAngle, swingOffset, seesawTilt, seesawRise } from '../../shared/decor.js';
 import { paint, vertexColorToon, addOutline, basic, terrainH, TIME, CURVE, LAMPS, LAMP_N, LAMP_TINT, liveGlows, curveOnly } from './materials.js';
 import { fireRing, flower, rock, leafCluster, FLOWERS, makeFx } from './build.js';
 import { fmtC } from './shop.js';
 import { LACK } from '../../shared/shop.js';
-import { riverCenterZ, RIVER_HALF_WIDTH } from '../../shared/world.js';
+import { riverCenterZ, RIVER_HALF_WIDTH, WORLD, PLOTS, onRoad, inPlaza, planRoadLv } from '../../shared/world.js';
+import { ICO } from './icons.js';
+import { YARD_THEMES } from './yard-themes.js';
+import { yardSvg } from './item-icons.js';
+import { iga } from '../../shared/josa.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -72,7 +76,14 @@ const PAVE_STYLE = {
   pave_pebble: { cell: 0.5, c: [0xc9c2b6, 0xb3ab9f, 0xd8d1c4, 0x9f988d], edge: 0x8c857a, grout: 0xd6ccb8 },
   pave_stone: { cell: 0.6, c: [0xd8cfc0, 0xcfc4b2, 0xe2dacb, 0xc6baa6], edge: 0xa89c88, grout: 0x9e9486 },
   pave_brick: { cell: 0.8, c: [0xb8634a, 0xa8573f, 0xc4704f, 0x9e5a45], edge: 0x9a948a, grout: 0xcfc8bb },
+  // 터 바닥 (docs/건물_터_바닥_설계.md): 자갈·돌판·벽돌은 길과 같은 돌 (길과 마당이 이어져 보이게) · 흙 마당 · 나무 마루
+  yard_dirt: { cell: 0.5, c: [0xb9a58a, 0xa89478, 0xc8b89e], edge: 0xa39883, grout: 0xcdb48e },
+  // 보도블록 마당 (터 바닥 마지막 단계): 따뜻한 빛 돌을 반 장씩 어긋나게 (마을 어디서나 같은 격자라 이웃 마당·동네 정비와 이음매 없이 이어진다)
+  yard_town: { cell: 0.5, c: [0xdccdb4, 0xd0bfa3, 0xe6dac6, 0xc8b597, 0xd8c3a5], edge: 0xa38f74, grout: 0xb4a389 },
 };
+PAVE_STYLE.yard_pebble = PAVE_STYLE.pave_pebble;
+PAVE_STYLE.yard_stone = PAVE_STYLE.pave_stone;
+const LOOK = { yard_pebble: 'pave_pebble', yard_stone: 'pave_stone' }; // 칸 모양 (같은 돌은 같은 칸)
 const PAVE_Y = 0.026, PAVE_STEP = 0.0022; // 칸 높이 = 땅 위 PAVE_Y + 높이 층(shared/decor.js PAVE_TIER) × PAVE_STEP: 겹치는 이웃은 높은 쪽이 늘 위
 let paveSolid = true; // false: 칸·자갈을 옆면 없는 납작한 판으로 (부하 비교 · 가벼운 모드용). 윗면 높이는 같다
 export function setPaveSolid(on) { paveSolid = !!on; }
@@ -136,7 +147,16 @@ function paveParts(parts, id, s) {
   const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
   const pick = (list) => list[Math.floor(rand() * list.length)];
   const wet = (x, z) => Math.abs(z - riverCenterZ(x)) < RIVER_HALF_WIDTH + 0.6;
-  const STYLE = PAVE_STYLE[id], k = STYLE.cell, tier = PAVE_TIER[s.id] ?? 1, Y = PAVE_Y + tier * PAVE_STEP;
+  const yStep = YARD_STEPS.indexOf(id) + 1, theme = me.cat === 'yard' && yStep >= 3 ? YARD_THEMES[me.plot] : null; // 건물 마당 (3·4단계, client/src/yard-themes.js)
+  const STYLE = theme?.style ?? PAVE_STYLE[id], k = STYLE.cell, tier = PAVE_TIER[s.id] ?? 1, Y = PAVE_Y + tier * PAVE_STEP, look = LOOK[id] ?? id;
+  // 터 바닥: 건물 몸통(area.hole) 밑과 넓이 안 나무·바위 둘레는 비운다 (나무가 마당 돌 사이로 자란다)
+  const ground = me.cat === 'yard' || me.cat === 'fill'; // 터 바닥 · 동네 정비 (흙길로 열고 나무 둘레를 비운다)
+  const cellPts = area.cells ? [...area.cells].map((c) => [(Math.floor(c / 8192) - 4096 + 0.5) * area.step, ((c % 8192) - 4096 + 0.5) * area.step]) : null; // 칸 가운데
+  const hole = area.hole, [bx0, bx1, bz0, bz1] = area.rects?.[0] ?? (cellPts ? [Math.min(...cellPts.map((q) => q[0])), Math.max(...cellPts.map((q) => q[0])), Math.min(...cellPts.map((q) => q[1])), Math.max(...cellPts.map((q) => q[1]))] : [0, 0, 0, 0]);
+  const trees = ground ? WORLD.colliders.filter((c) => (c.tree !== undefined || c.rock !== undefined) && c.x > bx0 - 1 && c.x < bx1 + 1 && c.z > bz0 - 1 && c.z < bz1 + 1) : [];
+  // 건물 밑은 몸통 자리(hole)보다 0.8m 더 안쪽만 비운다: 건물이 자리보다 작아 벽 둘레에 풀 띠가 보이던 것 (벽 밑 바닥은 건물에 가려진다)
+  // 밑이 트인 건물(등대처럼 기둥만 선 것, 테마 open)은 밑까지 깐다
+  const HI = 0.8, gap = (x, z, m) => (hole && !theme?.open && x > hole[0] + m + HI && x < hole[1] - m - HI && z > hole[2] + m + HI && z < hole[3] - m - HI) || trees.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + 0.12 - m * 0.3);
   // 깔린 이웃 (s.join = shared/decor.js paveJoin): hi 면 나보다 높은 바닥 (겹친 곳이 그쪽 몫)
   const nbs = spot ? PAVE_NB[s.id] ?? [] : [];
   const laid = (s.join ? s.join.split(',') : []).map((t) => {
@@ -162,18 +182,18 @@ function paveParts(parts, id, s) {
     return set;
   })();
   const own = (x, z) => (!near1 || near1.has(Math.floor(x) * 4096 + Math.floor(z))) && (paveCovers(me, x, z, area.r ? -0.2 : -0.12) || (paveCovers(me, x, z) && laid.some((n) => paveCovers(n.o, x, z, 0.12))))
-    && !cut(x, z, -0.1) && !wet(x, z) && !chains.some((o) => pathDist(o.area, x, z) < pathDist(area, x, z) - 1e-6);
+    && !cut(x, z, -0.1) && !wet(x, z) && !gap(x, z, 0.3) && !chains.some((o) => pathDist(o.area, x, z) < pathDist(area, x, z) - 1e-6);
   const M = paveMesh();
   // 돌 하나 = 두께 TILE 인 납작한 상자 (밑면 없이): 돌 사이 틈으로 바탕판이 비쳐 줄눈이 되고, 옆면이 보여 살짝 솟아 보인다. y 는 돌 밑면 높이
   const slab = (w, d, x, z, c, ry = 0, y = Y) => {
-    if (wet(x, z)) return;
+    if (wet(x, z) || gap(x, z, 0.15)) return;
     const ring = rectRing(w, d, x - s.x, z - s.z, ry);
     if (paveSolid) M.prism(ring, y, y + TILE, c);
     else M.prism(ring, y + TILE, y + TILE, c);
   };
   // 솟은 돌 (윗면이 칸 윗면보다 CURB.h 위 · h 는 밑이 땅에 조금 묻히는 높이). 줄지어 놓는 경계 돌은 윗면과 긴 옆면 둘만 (밑면·맞붙는 끝면은 안 보여서 뺀다: 마을 전체 경계 돌이 만 개가 넘는다)
   const stone = (w, h, d, x, z, c, ry = 0, ends = false) => {
-    if (wet(x, z)) return;
+    if (wet(x, z) || gap(x, z, 0.15)) return;
     const y1 = Y + TILE + CURB.h;
     M.prism(rectRing(w, d, x - s.x, z - s.z, ry), y1 - h, y1, c, 1, ends ? null : [1, 3]);
   };
@@ -182,6 +202,7 @@ function paveParts(parts, id, s) {
   {
     let x0, x1, z0, z1;
     if (area.r) [x0, x1, z0, z1] = [s.x - area.r, s.x + area.r, s.z - area.r, s.z + area.r];
+    else if (cellPts) [x0, x1, z0, z1] = [bx0 - 0.3, bx1 + 0.3, bz0 - 0.3, bz1 + 0.3];
     else if (area.rects) [x0, x1, z0, z1] = [Math.min(...area.rects.map((r) => r[0])), Math.max(...area.rects.map((r) => r[1])), Math.min(...area.rects.map((r) => r[2])), Math.max(...area.rects.map((r) => r[3]))];
     else { const xs = area.path.map((p) => p[0]), zs = area.path.map((p) => p[1]), h = area.w / 2 + 0.1; [x0, x1, z0, z1] = [Math.min(...xs) - h, Math.max(...xs) + h, Math.min(...zs) - h, Math.max(...zs) + h]; }
     // 줄마다 0.5m 씩 짚다가 안팎이 바뀌는 곳만 반씩 좁혀 3cm 까지 찾는다 (0.1m 마다 다 짚으면 마을 바닥을 다 깔 때 1초 가까이 걸렸다)
@@ -203,16 +224,22 @@ function paveParts(parts, id, s) {
   }
   // 2) 칸. 칸 하나 (가운데 x, z): 자갈은 작은 오각 돌 둘 · 돌판은 살짝 비뚤게 하나 · 벽돌은 칸마다 방향을 바꾼 둘 (바구니 엮기)
   const cell = (x, z, i, j) => {
-    if (id === 'pave_pebble') {
+    if (look === 'yard_dirt') { // 흙 마당: 바탕판이 다진 흙 · 칸마다 작은 돌을 드문드문 (반쯤 묻혀 낮게)
+      if (rand() > 0.3) return;
+      const px = x + (rand() - 0.5) * k * 0.7, pz = z + (rand() - 0.5) * k * 0.7, r = 0.05 + rand() * 0.05, rot = rand() * 6;
+      if (wet(px, pz) || gap(px, pz, 0.15)) return;
+      const ring = Array.from({ length: 5 }, (_, q) => { const t = rot - (q * Math.PI * 2) / 5; return [px - s.x + Math.cos(t) * r, pz - s.z + Math.sin(t) * r * 0.8]; });
+      M.prism(ring, paveSolid ? Y : Y + TILE * 0.5, Y + TILE * 0.5, pick(STYLE.c), paveSolid ? 0.7 : 1);
+    } else if (look === 'pave_pebble') {
       for (const [dx, dz] of [[-0.12, -0.1], [0.12, 0.12]]) {
         const px = x + dx + (rand() - 0.5) * 0.08, pz = z + dz + (rand() - 0.5) * 0.08, r = 0.11 + rand() * 0.06;
-        if (wet(px, pz)) continue;
+        if (wet(px, pz) || gap(px, pz, 0.15)) continue;
         // 위가 조금 좁은 납작한 오각 돌 (밑면 없이: 윗면 삼각형 3 + 옆면 10)
         const sz = 0.75 + rand() * 0.4, rot = rand() * 6, c = Math.cos(rot), n = Math.sin(rot);
         const ring = Array.from({ length: 5 }, (_, q) => { const t = (-q * Math.PI * 2) / 5, a = Math.cos(t) * r, b = Math.sin(t) * r * sz; return [px - s.x + a * c + b * n, pz - s.z - a * n + b * c]; });
         M.prism(ring, paveSolid ? Y : Y + TILE, Y + TILE, pick(STYLE.c), paveSolid ? 0.72 : 1);
       }
-    } else if (id === 'pave_stone') slab(k - 0.07, k - 0.07, x, z, pick(STYLE.c), (rand() - 0.5) * 0.1);
+    } else if (look === 'pave_stone') slab(k - 0.07, k - 0.07, x, z, pick(STYLE.c), (rand() - 0.5) * 0.1);
     else for (const o of [-1, 1]) (i + j) % 2 ? slab(k - 0.04, k / 2 - 0.04, x, z + o * k / 4, pick(STYLE.c)) : slab(k / 2 - 0.04, k - 0.04, x + o * k / 4, z, pick(STYLE.c));
   };
   const near = (x, z, m) => laid.some((n) => paveCovers(n.o, x, z, m)); // 깔린 이웃 곁 (테두리를 열 곳)
@@ -251,13 +278,83 @@ function paveParts(parts, id, s) {
         if (pu && (x - ax) * (pu[0] + ux) + (z - az) * (pu[1] + uz) < 0) continue; // 앞 토막 몫
         if (nu && (x - bx) * (ux + nu[0]) + (z - bz) * (uz + nu[1]) >= 0) continue; // 다음 토막 몫
         if (!keep(x, z)) continue;
-        if (id === 'pave_pebble') cell(x, z, i, j);
-        else if (id === 'pave_stone') slab(cl - 0.07, cw - 0.07, x, z, pick(STYLE.c), ry + (rand() - 0.5) * 0.1);
+        if (look === 'pave_pebble') cell(x, z, i, j);
+        else if (look === 'pave_stone') slab(cl - 0.07, cw - 0.07, x, z, pick(STYLE.c), ry + (rand() - 0.5) * 0.1);
         else for (const q of [-1, 1]) (i + j) % 2 ? slab(cl - 0.04, cw / 2 - 0.04, x - uz * q * cw / 4, z + ux * q * cw / 4, pick(STYLE.c), ry) : slab(cl / 2 - 0.04, cw - 0.04, x + ux * q * cl / 4, z + uz * q * cl / 4, pick(STYLE.c), ry);
       }
     }
   }
-  for (const [x0, x1, z0, z1] of area.rects ?? []) { // 길: 넓이에 꼭 맞게 칸 수를 정해 늘어놓는다 (끝에서 넘치지 않게)
+  // 건물 마당 그리기 도구 (client/src/yard-themes.js 첫머리 설명): 마을 좌표 · 높이는 바닥 윗면 기준 · 물·나무·건물 밑은 알아서 뺀다
+  let kit = null;
+  const makeKit = (tiles) => {
+    const yb = Y + TILE, [x0, x1, z0, z1] = area.rects[0], TAU = Math.PI * 2;
+    const margin = { w: hole[0] - x0, e: x1 - hole[1], n: hole[2] - z0, s: z1 - hole[3] };
+    const front = PLOTS.find((p) => p.id === me.plot)?.door ?? Object.keys(margin).sort((a, b) => margin[b] - margin[a])[0];
+    const hx = (hole[0] + hole[1]) / 2, hz = (hole[2] + hole[3]) / 2;
+    const F = { n: [[hx, z0], [hx, hole[2]], [0, 1], [1, 0]], s: [[hx, z1], [hx, hole[3]], [0, -1], [1, 0]], w: [[x0, hz], [hole[0], hz], [1, 0], [0, 1]], e: [[x1, hz], [hole[1], hz], [-1, 0], [0, 1]] }[front];
+    const depth = Math.hypot(F[1][0] - F[0][0], F[1][1] - F[0][1]);
+    const d = {
+      step: yStep, rand, pick, dark, rect: [x0, x1, z0, z1], along: front === 'n' || front === 's',
+      gate: { x: F[0][0], z: F[0][1] }, door: { x: F[1][0], z: F[1][1] }, inX: F[2][0], inZ: F[2][1], axX: F[3][0], axZ: F[3][1],
+      mid: { x: (F[0][0] + F[1][0]) / 2, z: (F[0][1] + F[1][1]) / 2 }, ms: Math.max(0.5, Math.min(1, (depth - 0.3) / 1.9)),
+    };
+    let mk = 0; // 문 앞 무늬 (d.medal 안): 앞마당이 좁으면 무늬 자리를 가운데로 줄인다
+    const T = (x, z) => (mk ? [d.mid.x + (x - d.mid.x) * d.ms, d.mid.z + (z - d.mid.z) * d.ms] : [x, z]), S = (r) => (mk ? r * d.ms : r);
+    const ok = (x, z) => !wet(x, z) && !gap(x, z, 0.15);
+    d.medal = (f) => { mk = 1; try { f(); } finally { mk = 0; } };
+    d.has = (x, z) => tiles.has(cellKey(x, z)) && keep(x, z);
+    d.holeDist = (x, z) => Math.hypot(Math.max(hole[0] - x, 0, x - hole[1]), Math.max(hole[2] - z, 0, z - hole[3]));
+    d.tileSlab = (w, dd, x, z, c, ry = 0) => { [x, z] = T(x, z); slab(S(w), S(dd), x, z, c, ry); };
+    d.box = (w, dd, x, z, h0, h1, c, ry = 0, top = 1) => { [x, z] = T(x, z); if (ok(x, z)) M.prism(rectRing(S(w), S(dd), x - s.x, z - s.z, ry), yb + h0, yb + h1, c, top); };
+    d.ngon = (x, z, r, n, h0, h1, c, rot = 0, sx = 1, top = 1) => {
+      [x, z] = T(x, z); r = S(r);
+      if (!ok(x, z)) return;
+      const cs = Math.cos(rot), sn = Math.sin(rot);
+      M.prism(Array.from({ length: n }, (_, q) => { const t = -(q * TAU) / n, a = Math.cos(t) * r, b = Math.sin(t) * r * sx; return [x - s.x + a * cs + b * sn, z - s.z - a * sn + b * cs]; }), yb + h0, yb + h1, c, top);
+    };
+    d.poly = (pts, h0, h1, c) => {
+      pts = pts.map(([x, z]) => T(x, z));
+      const cx = pts.reduce((a, q) => a + q[0], 0) / pts.length, cz = pts.reduce((a, q) => a + q[1], 0) / pts.length;
+      if (!ok(cx, cz)) return;
+      pts.sort((p, q) => Math.atan2(q[1] - cz, q[0] - cx) - Math.atan2(p[1] - cz, p[0] - cx)); // 위에서 볼 때 반시계 (rectRing 과 같은 차례)
+      M.prism(pts.map(([x, z]) => [x - s.x, z - s.z]), yb + h0, yb + h1, c);
+    };
+    d.tileHex = (x, z, r, c) => d.ngon(x, z, r, 6, paveSolid ? -TILE : 0, 0, c, Math.PI / 6);
+    return d;
+  };
+  if (ground) { // 터 바닥·동네 정비: 마을 전체 한 격자(0.5m 칸)에 놓는다 → 이웃 마당·동네 정비와 칸 줄이 맞는다
+    // 터 바닥 네모는 칸 가운데가 가장자리에서 0.2m 넘게 안쪽인 칸만 (칸이 경계 돌 밖으로 비어져 나오지 않게) · 깔린 이웃 쪽은 가장자리까지
+    const tiles = new Set(area.cells ?? []);
+    if (!area.cells) for (let ix = Math.floor(bx0 / 0.5); ix * 0.5 < bx1; ix++) for (let iz = Math.floor(bz0 / 0.5); iz * 0.5 < bz1; iz++) {
+      const x = (ix + 0.5) * 0.5, z = (iz + 0.5) * 0.5;
+      if (paveCovers(me, x, z, -0.2) || (paveCovers(me, x, z) && near(x, z, 0.3))) tiles.add(cellKey(x, z));
+    }
+    // 옆 칸이 같은 무늬로 깔렸나 (내 칸이거나, 같은 종류로 깔린 이웃 터·동네 칸): 경계에 걸친 돌은 왼쪽 칸이 놓아 이음매에서 반 장으로 쪼개지지 않게
+    const twin = laid.filter((n) => n.kind === id);
+    const has = (x, z) => tiles.has(cellKey(x, z)) || twin.some((n) => paveCovers(n.o, x, z, -0.2));
+    if (theme) { // 건물 마당: 한 번 그릴 것 (육각·디딤돌) → 칸마다 → 4단계 문 앞 무늬
+      kit = makeKit(tiles);
+      theme.floor?.(kit);
+      if (theme.tile) for (const c of tiles) {
+        const x = (Math.floor(c / 8192) - 4096 + 0.5) * 0.5, z = ((c % 8192) - 4096 + 0.5) * 0.5;
+        if (keep(x, z)) theme.tile(kit, x, z, Math.floor(x / 0.5), Math.floor(z / 0.5));
+      }
+      if (yStep === 4) theme.extra?.(kit);
+    } else for (const c of tiles) {
+      const x = (Math.floor(c / 8192) - 4096 + 0.5) * 0.5, z = ((c % 8192) - 4096 + 0.5) * 0.5;
+      if (!keep(x, z)) continue;
+      if (look === 'pave_stone') slab(0.44, 0.44, x, z, pick(STYLE.c), (rand() - 0.5) * 0.08);
+      else if (look === 'yard_town') for (const r of [0, 1]) { // 칸 하나 = 두 줄 · 위 줄은 칸에 맞춘 한 장, 아래 줄은 반 장 어긋나 이웃 칸과 한 장을 나눠 쓴다
+        const zz = z - 0.125 + r * 0.25;
+        if (!r) slab(0.465, 0.215, x, zz, pick(STYLE.c));
+        else {
+          if (has(x + 0.5, z)) slab(0.465, 0.215, x + 0.25, zz, pick(STYLE.c)); // 오른쪽 칸과 나눠 쓰는 한 장 (오른쪽 칸은 안 놓는다)
+          else slab(0.215, 0.215, x + 0.125, zz, pick(STYLE.c));
+          if (!has(x - 0.5, z)) slab(0.215, 0.215, x - 0.125, zz, pick(STYLE.c)); // 왼쪽 끝 반 장
+        }
+      } else cell(x, z, Math.floor(x / 0.5), Math.floor(z / 0.5));
+    }
+  } else for (const [x0, x1, z0, z1] of area.rects ?? []) { // 길: 넓이에 꼭 맞게 칸 수를 정해 늘어놓는다 (끝에서 넘치지 않게)
     const nx = Math.max(1, Math.round((x1 - x0) / k)), nz = Math.max(1, Math.round((z1 - z0) / k)), cw = (x1 - x0) / nx, ch = (z1 - z0) / nz;
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
       const x = x0 + (i + 0.5) * cw, z = z0 + (j + 0.5) * ch;
@@ -268,7 +365,10 @@ function paveParts(parts, id, s) {
   if (!area.r) for (const run of outlineOf(me)) {
     const st = run.map((p) => {
       if (wet(p.x, p.z) || cut(p.x, p.z, -0.05)) return 0;
-      return near(p.x + p.nx * 0.2, p.z + p.nz * 0.2, 0) ? 1 : 2; // 0 없음 · 1 열림 · 2 경계 돌
+      const ox = p.x + p.nx * 0.2, oz = p.z + p.nz * 0.2;
+      if (near(ox, oz, 0)) return 1;
+      if (ground && (onRoad(ox, oz) || inPlaza(ox, oz) || planRoadLv(ox, oz) > 0)) return 0; // 터 바닥이 안 깔린 흙길·광장에 닿는 쪽: 끝돌 없이 연다 (흙길로 이어지는 들목)
+      return 2; // 0 없음 · 1 열림 · 2 경계 돌
     });
     run.forEach((p, i) => {
       if (st[i] !== 2) return;
@@ -276,6 +376,75 @@ function paveParts(parts, id, s) {
       if (st[i - 1] === 1 || st[i + 1] === 1) stone(p.len + 0.02, CURB.h + TILE + 0.05, CURB.w + 0.1, x - p.nx * 0.02, z - p.nz * 0.02, dark(STYLE.edge, 0.3), ry, true); // 끝돌
       else stone(p.len - 0.04, CURB.h + TILE + 0.03, CURB.w, x, z, pick([STYLE.edge, dark(STYLE.edge, 0.08), dark(STYLE.edge, -0.15)]), ry);
     });
+  }
+  // 5) 터 경계 (계획도시처럼 터마다 네모 경계 · 앞쪽 건물 가운데에 들어가는 틈): 터 바닥 단계를 따라 좋아진다
+  //    모두 낮은 경계석 (울타리 없이): 1 막돌 · 2 경계석 한 줄 · 3 다듬은 경계석 + 띠돌 + 머릿돌 · 4 마을 경계 (회색 화강 경계석 두 줄 + 머릿돌, 마을 어디서나 같은 꼴)
+  //    이웃 터와 맞닿은 변은 선 위에 하나만 (둘 다 깔렸으면 id 가 앞선 터가 · 한쪽만 깔렸으면 깔린 터가) · 나무·바위 둘레와 물은 비운다 · 부딪히지 않는 낮은 경계
+  const step = yStep;
+  if (me.cat === 'yard' && step && hole) {
+    const [x0, x1, z0, z1] = area.rects[0], yb = Y + TILE;
+    const margin = { w: hole[0] - x0, e: x1 - hole[1], n: hole[2] - z0, s: z1 - hole[3] };
+    const front = PLOTS.find((p) => p.id === me.plot)?.door ?? Object.keys(margin).sort((a, b) => margin[b] - margin[a])[0]; // 건물 문 쪽이 앞 (없으면 앞마당이 가장 넓은 쪽)
+    const GATE = 1.4; // 들목 반 너비
+    const gx = (hole[0] + hole[1]) / 2, gz = (hole[2] + hole[3]) / 2;
+    const yards = DECOR_SPOTS.filter((o) => o.cat === 'yard' && o !== me);
+    const STONE = step === 4 ? [0x9f9a90, 0xa8a398, 0x958f85] : [0xb3a998, 0xa89e8c, 0xbdb3a3]; // 마지막 단계는 밝은 바닥 위에서 구획이 읽히게 회색 화강
+    for (const side of ['n', 's', 'w', 'e']) {
+      const horiz = side === 'n' || side === 's', [a0, a1] = horiz ? [x0, x1] : [z0, z1];
+      const line = { n: z0, s: z1, w: x0, e: x1 }[side], [nx, nz] = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }[side];
+      const n = Math.max(1, Math.round((a1 - a0) / 0.5)), L = (a1 - a0) / n;
+      const segs = []; // 조각마다 [그릴까, 선에서 안쪽으로 들일 거리]
+      for (let i = 0; i < n; i++) {
+        const a = a0 + (i + 0.5) * L, [px, pz] = horiz ? [a, line] : [line, a];
+        const other = yards.find((o) => paveCovers(o, px + nx * 0.35, pz + nz * 0.35, -0.05));
+        let draw = true, inset = 0.22;
+        if (other) { // 이웃 터와 맞닿은 변: 선 위에 하나만
+          const ts = YARD_STEPS.indexOf(laid.find((m) => m.id === other.id)?.kind) + 1; // 이웃 터 단계 (안 깔렸으면 0)
+          draw = !ts || step > ts || (step === ts && me.id < other.id); inset = 0; // 더 높은 단계 터의 테두리 (같으면 id 가 앞선 터)
+        }
+        if (side === front && Math.abs(a - (horiz ? gx : gz)) < GATE) draw = false; // 들목
+        const qx = px - nx * inset, qz = pz - nz * inset;
+        if (wet(qx, qz) || trees.some((c) => Math.hypot(qx - c.x, qz - c.z) < c.r + 0.35)) draw = false;
+        segs.push([draw, inset]);
+      }
+      // 같은 조각끼리 한 줄로 이어 긴 상자 하나씩 (삼각형을 아낀다)
+      for (let i = 0; i < n; ) {
+        let j = i; while (j + 1 < n && segs[j + 1][0] === segs[i][0] && segs[j + 1][1] === segs[i][1]) j++;
+        if (segs[i][0]) {
+          const ra = a0 + i * L, rb = a0 + (j + 1) * L, inset = segs[i][1], len = rb - ra, mid = (ra + rb) / 2;
+          const off = line - (horiz ? nz : nx) * inset;
+          const at = (t) => (horiz ? [t, off] : [off, t]);
+          // 경계석 (울타리 없이 낮은 돌만): 0.5m 조각마다 돌 하나, 단계가 오를수록 반듯하고 넓어진다
+          //   1 막돌을 드문드문 · 2 낮은 경계석 한 줄 · 3 다듬은 경계석 + 안쪽에 납작한 띠돌 · 4 회색 화강 경계석 두 줄 + 모퉁이·들목 끝에 큰 머릿돌
+          const lay = (t, w, d, h, c, top = 0.9, dz = 0) => { const [cx, cz] = at(t); const ox = horiz ? 0 : -nx * dz, oz = horiz ? -nz * dz : 0; M.prism(rectRing(horiz ? w : d, horiz ? d : w, cx + ox - s.x, cz + oz - s.z, 0), yb - 0.02, yb + h, c, top); };
+          if (theme && kit) { // 건물 테두리: 3단계 밑동 (조각마다) · 4단계 기둥 (줄 끝 + every m 마다) 과 기둥 사이
+            for (let q = i; q <= j; q++) { const [cx, cz] = at(a0 + (q + 0.5) * L); theme.base(kit, { x: cx, z: cz, horiz, L, inX: -nx, inZ: -nz, ry: horiz ? 0 : Math.PI / 2 }); }
+            if (step === 4 && theme.post) {
+              let ts = [ra + 0.2, rb - 0.2];
+              if (len < 0.7) ts = [mid];
+              else if (theme.every) { const m = Math.max(1, Math.round((len - 0.4) / theme.every)); ts = Array.from({ length: m + 1 }, (_, q) => ra + 0.2 + ((len - 0.4) * q) / m); }
+              const pts = ts.map(at);
+              for (const [px, pz] of pts) theme.post(kit, px, pz);
+              if (theme.span) for (let q = 1; q < pts.length; q++) theme.span(kit, pts[q - 1], pts[q]);
+            }
+            i = j + 1;
+            continue;
+          }
+          for (let q = i; q <= j; q++) {
+            const t = a0 + (q + 0.5) * L;
+            if (step === 1) { // 막돌: 크기·자리가 들쭉날쭉한 낮은 돌 (오각)
+              if (rand() < 0.25) continue;
+              const [cx, cz] = at(t + (rand() - 0.5) * 0.15), r = 0.12 + rand() * 0.06, rot = rand() * 6;
+              M.prism(Array.from({ length: 5 }, (_, e) => { const u = rot - (e * Math.PI * 2) / 5; return [cx - s.x + Math.cos(u) * r, cz - s.z + Math.sin(u) * r * 0.8]; }), yb - 0.02, yb + 0.07 + rand() * 0.04, pick([0xa79d8c, 0x958b7b, 0xb5ab9a]), 0.7);
+            } else if (step === 2) lay(t, L - 0.05, 0.2, 0.1, pick(STONE), 0.88);
+            else if (step === 3) { lay(t, L - 0.04, 0.24, 0.13, pick(STONE), 0.92); lay(t, L - 0.03, 0.16, 0.025, dark(pick(STONE), 0.12), 1, 0.21); }
+            else { lay(t, L - 0.035, 0.24, 0.15, pick(STONE), 0.94); lay(t, L - 0.03, 0.2, 0.04, pick([0x8a857c, 0x827d74]), 1, 0.23); } // 바깥 높은 줄 + 안쪽 낮은 줄
+          }
+          if (step >= 3) for (const t of [ra + 0.2, rb - 0.2]) { const [cx, cz] = at(t); if (!wet(cx, cz)) M.prism(rectRing(0.4, 0.4, cx - s.x, cz - s.z, 0), yb - 0.02, yb + (step === 4 ? 0.22 : 0.17), step === 4 ? 0xb8b2a6 : dark(STONE[0], 0.1), 0.9); } // 모퉁이·들목 머릿돌
+        }
+        i = j + 1;
+      }
+    }
   }
   // 4) 이음 띠: 깔린 높은 이웃(같은 길 앞 토막 포함)의 가장자리 선 가운데 내 넓이로 들어온 곳을 따라
   for (const n of laid) {
@@ -296,7 +465,7 @@ function paveParts(parts, id, s) {
 // 꾸밈 하나 → { parts: 굳힌 모양 조각들, fx: [{ type, x, y, z, s }] 불·연기, glow: [{ x, y, z, r, c, halo }] } (앞 +z 자기 기준)
 function decorParts(id, s) {
   const parts = [], fx = [], glow = [], movers = []; // movers: 따로 움직이는 조각 (그네 줄·시소 판), at 은 도는 축 자리
-  if (DECOR_BY_ID[id]?.cat === 'pave') paveParts(parts, id, s);
+  if (isFloor(DECOR_BY_ID[id]?.cat)) paveParts(parts, id, s);
   switch (id) {
     case 'bench_log': // 반 가른 통나무 (잘린 면이 위로 · 둥근 면이 아래로) + 그루터기 다리 둘
       parts.push(paint(new THREE.CylinderGeometry(0.2, 0.2, 1.45, 12, 1, false, 0, Math.PI).rotateZ(-Math.PI / 2).translate(0, 0.36, 0), C.log));
@@ -433,7 +602,7 @@ function decorParts(id, s) {
 }
 const shapes = new Map(); // 꾸밈 id (바닥은 '꾸밈 id:자리 id') → { geo, fx, glow } (한 번만 빚는다)
 function shapeOf(id, s) {
-  const key = DECOR_BY_ID[id]?.cat === 'pave' ? `${id}:${s.id ?? `${s.x},${s.z}`}:${s.join ?? ''}:${paveSolid ? 1 : 0}` : id; // 바닥 모양은 자리 넓이·이음마다 다르다
+  const key = isFloor(DECOR_BY_ID[id]?.cat) ? `${id}:${s.id ?? `${s.x},${s.z}`}:${s.join ?? ''}:${paveSolid ? 1 : 0}` : id; // 바닥 모양은 자리 넓이·이음마다 다르다
   if (!shapes.has(key)) {
     const { parts, fx, glow, movers } = decorParts(id, s);
     const merge = (list) => mergeGeometries(list.map((g) => (g.index ? g.toNonIndexed() : g)));
@@ -462,7 +631,7 @@ export function makeDecor(id, s) { // 시안 화면(client/decor.html)도 쓴다
   g.position.set(s.x, y0, s.z);
   g.rotation.y = s.rot;
   const body = new THREE.Mesh(sh.geo, vertexColorToon);
-  g.add(DECOR_BY_ID[id]?.cat === 'pave' ? body : addOutline(body, 0.02)); // 바닥 돌 수천 개에 테두리를 두르면 지저분하고 무겁다
+  g.add(isFloor(DECOR_BY_ID[id]?.cat) ? body : addOutline(body, 0.02)); // 바닥 돌 수천 개에 테두리를 두르면 지저분하고 무겁다
   const bobs = [], halos = [], lights = []; // lights: 둘레 캐릭터·물체를 실제로 밝히는 빛 (세상 좌표, 반지름)
   for (const l of sh.glow) {
     if (l.r) {
@@ -550,6 +719,7 @@ export function createDecorView(parent) {
     group,
     // 서버가 보낸 꾸밈 상태 ({ 자리 id: [꾸밈 id, 이름] }): 바뀐 자리만 다시 세운다
     update(decor = {}) {
+      decor = withFill(decor); // 동네 정비 (터 바닥이 동네에 반 넘게 깔리면 그 동네 맨땅도 깐다)
       const born = new Set(); // 다시 빚으려고 치운 바닥 (같은 종류)
       for (const [id, it] of items) {
         if (decor[id]?.[0] === it.kind && paveJoin(id, decor) === it.join) continue; // 바닥은 이웃이 깔리면 이음새를 다시 빚는다
@@ -614,30 +784,59 @@ export function createDecorView(parent) {
 // ── 꾸미기 작업대 창 ──
 // v: 마을 상태 · hall: 마을회관 레벨 · shop: 상점 레벨
 let decorTab = 'rest'; // 고른 탭 (창을 닫았다 열어도 그대로)
+let yardPick = null; // 터 바닥 탭에서 고른 터 자리 id (창을 닫았다 열어도 그대로)
+// 꾸밈 한 줄: 이름 · 재료 · 값 · 설명 (+ 만들기 버튼)
+function decorRow(k, { bag, shop, why, btn, label = '만들기', icon }) {
+  const price = decorPrice(k.id, shop);
+  const cost = Object.entries(k.cost).map(([m, n]) => { const have = countMat(bag, m); return `<span class="${have < n ? 'lack' : ''}">${esc(MATS[m].name)} ${n}</span>`; }).join('');
+  const head = `<div class="nm">${icon ?? k.icon} ${esc(k.name)}</div><div class="chips">${cost}${price ? `<span class="c">${fmtC(price)}</span>` : ''}</div><p class="note">${esc(k.desc).replaceAll('. ', '.<br>')}</p>`;
+  if (!btn) return `<div class="shop-row owned">${head}<p class="note">${esc(why)}</p></div>`;
+  return `<div class="shop-row">${head}<div class="btns"><button type="button" ${btn} ${why ? 'disabled' : ''}>${label}</button>${why && why !== LACK ? `<span class="note">${esc(why)}</span>` : ''}</div></div>`;
+}
+// 터 바닥 탭: ① 터 고르기 → ② 그 터 바닥 한 단계 올리기 (바닥 종류는 고르지 않는다: 흙 → 자갈 → 돌판 → 보도블록 마당)
+function yardPanel({ decor, hall, shop, bag, money, built }) {
+  const spots = DECOR_SPOTS.filter((sp) => sp.cat === 'yard'), last = YARD_STEPS.length;
+  const room = (sp) => spotOpen(sp, hall, built) && yardStep(decor, sp.id) < last;
+  if (!SPOT_BY_ID[yardPick] || SPOT_BY_ID[yardPick].cat !== 'yard') yardPick = (spots.find((sp) => room(sp) && !decor[sp.id]) ?? spots.find(room) ?? spots[0])?.id;
+  const sel = SPOT_BY_ID[yardPick], nm = esc(yardName(sel)), step = yardStep(decor, sel.id), next = yardNext(decor, sel.id);
+  let h = `<p class="inv-help">건물 앞마당을 한 단계씩 올려요. 3단계부터는 건물마다 모습이 달라요.</p>`;
+  h += `<p class="inv-label">① 어느 건물 앞을 꾸밀까요? <small>마지막 단계 ${spots.filter((sp) => yardStep(decor, sp.id) === last).length} / ${spots.length}</small></p><div class="yard-plots">`;
+  for (const sp of spots) {
+    const st = yardStep(decor, sp.id), open = spotOpen(sp, hall, built);
+    const tag = st ? `${st === last ? '★' : `${st}단계`} ${esc(yardStepName(YARD_STEPS[st - 1], sp))}` : open ? esc(yardWhere(sp)) : '아직 공사 전';
+    h += `<button type="button" data-yard="${sp.id}" class="${sp === sel ? 'on' : ''} ${st ? 'laid' : ''} ${st === last ? 'done' : ''} ${open ? '' : 'shut'}">${esc(yardName(sp))}<small>${tag}</small></button>`;
+  }
+  h += '</div>';
+  // 단계 사다리: 지금 단계까지 칠하고 다음 단계는 테두리
+  h += `<p class="inv-label">② ${nm} 앞마당 ${step ? `<small>지금 ${step}단계</small>` : ''}</p><div class="yard-steps">${YARD_STEPS.map((id, n) => `<span class="${n < step ? 'got' : ''} ${YARD_STEPS[n] === next ? 'next' : ''}">${yardSvg(id, sel.plot)}<small>${n + 1}. ${esc(yardStepName(id, sel))}</small></span>`).join('')}</div>`;
+  if (!spotOpen(sel, hall, built)) return h + `<p class="inv-help">${iga(nm)} 지어지면 깔 수 있어요.</p>`;
+  if (!next) return h + `<p class="inv-help">${nm} 앞마당은 마지막 단계예요${decor[sel.id]?.[1] ? ` (${esc(decor[sel.id][1])})` : ''}.</p>`;
+  const k = { ...DECOR_BY_ID[next], name: yardStepName(next, sel), cost: decorCost(next, sel) }, why = cannotDecor(next, { bag, hall, shop, money, decor, built, spot: sel.id }); // 3·4단계는 그 건물 마당 이름·재료
+  return h + decorRow(k, { bag, shop, why, btn: k.lv > hall ? '' : `data-yardkind="${k.id}"`, label: step ? `${step + 1}단계로 올리기` : '깔기', icon: yardSvg(k.id, sel.plot) });
+}
 export function renderDecorPanel(el, { v, hall = 0, shop = 0, bag, money = 0, send }) {
-  const decor = v?.decor ?? {};
+  const decor = v?.decor ?? {}, built = (id) => buildLevel(v, id);
   let h = `<h3>마을 꾸미기 <small>마을회관 Lv${hall} · 가진 돈 <b class="shop-money">${fmtC(money)}</b></small></h3>`;
   h += storeUpRow(v?.store, { bag, hall, shop, money }); // 마을 창고 개설·레벨 올리기 (client/src/village-store.js)
   h += '<p class="inv-help">꾸밈을 만들면 마을의 정해진 자리에 <b>바로 생겨요</b>.<br>마을회관 레벨이 오르면 꾸밈이 늘어요.</p>';
   const tab = DECOR_TABS.find((t) => t.id === decorTab) ?? DECOR_TABS[0];
-  h += `<div class="shop-tabs decor-tabs">${DECOR_TABS.map((t) => `<button type="button" data-dtab="${t.id}" class="${t === tab ? 'on' : ''}">${t.icon}<br>${t.name}</button>`).join('')}</div>`;
+  h += `<div class="shop-tabs decor-tabs">${DECOR_TABS.map((t) => `<button type="button" data-dtab="${t.id}" class="${t === tab ? 'on' : ''}">${t.ico ? ICO[t.ico] : t.icon}<br>${t.name}</button>`).join('')}</div>`;
   if (tab.id === 'road') h += '<p class="inv-help">광장 → 큰길 → 주택 마을 길 → 새로 열린 길·광장 차례로 한 토막씩 깔려요.</p>';
-  for (const cat of tab.cats) {
+  if (tab.id === 'yard') h += yardPanel({ decor, hall, shop, bag, money, built });
+  else for (const cat of tab.cats) {
     const list = DECOR.filter((k) => k.cat === cat).sort((a, b) => a.lv - b.lv);
     if (!list.length) continue;
-    const { used, all } = spotCount(decor, list[0].id, hall);
+    const { used, all } = spotCount(decor, list[0].id, hall, built);
     h += `<p class="inv-label">${DECOR_CATS[cat]} <small>자리 ${used} / ${all}</small></p>`;
     for (const k of list) {
-      const why = cannotDecor(k.id, { bag, hall, shop, money, decor });
-      const price = decorPrice(k.id, shop);
-      const cost = Object.entries(k.cost).map(([m, n]) => { const have = countMat(bag, m); return `<span class="${have < n ? 'lack' : ''}">${esc(MATS[m].name)} ${n}</span>`; }).join('');
-      const head = `<div class="nm">${k.icon} ${esc(k.name)}</div><div class="chips">${cost}${price ? `<span class="c">${fmtC(price)}</span>` : ''}</div><p class="note">${esc(k.desc).replaceAll('. ', '.<br>')}</p>`;
-      if (k.lv > hall) h += `<div class="shop-row owned">${head}<p class="note">${esc(why)}</p></div>`;
-      else h += `<div class="shop-row">${head}<div class="btns"><button type="button" data-decor="${k.id}" ${why ? 'disabled' : ''}>만들기</button>${why && why !== LACK ? `<span class="note">${esc(why)}</span>` : ''}</div></div>`;
+      const why = cannotDecor(k.id, { bag, hall, shop, money, decor, built });
+      h += decorRow(k, { bag, shop, why, btn: k.lv > hall ? '' : `data-decor="${k.id}"` });
     }
   }
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-decor]')) b.onclick = () => send('decorMake', b.dataset.decor);
+  for (const b of el.querySelectorAll('button[data-yardkind]')) b.onclick = () => send('decorMake', [b.dataset.yardkind, yardPick]);
+  for (const b of el.querySelectorAll('button[data-yard]')) b.onclick = () => { yardPick = b.dataset.yard; renderDecorPanel(el, { v, hall, shop, bag, money, send }); };
   for (const b of el.querySelectorAll('button[data-dtab]')) b.onclick = () => { decorTab = b.dataset.dtab; renderDecorPanel(el, { v, hall, shop, bag, money, send }); };
   el.querySelector('button[data-store-up]')?.addEventListener('click', () => send('storeUp'));
 }

@@ -6,12 +6,13 @@
 //          members: [[sid, 이름, 준비했으면 1]…], racers: [sid…], done: [[sid, 이름, 코인]…] (들어온 차례), broke: [꽝 발판 번호…], doors: [찢어진 종이 문 번호…] } · 방이 없으면 null
 //   'raceGrabbed' 나를 잡은 친구 이름 · 'raceMsg' 알림 글
 import { stBump } from '../shared/title.js';
-import { fromCm, toCm, portalArrive, PORTAL } from '../shared/world.js';
+import { fromCm, portalArrive, PORTAL } from '../shared/world.js';
 import { MONEY_MAX } from '../shared/shop.js';
 import {
   GRAB, RACE, RACE_TIME, RACE_SLOTS, RACE_ROOM_MAX, RACE_START, PLAY_PORTAL,
   raceSlot, slotOff, localX, tilesOf, tileAt, racePrize, respawnZ, inWater, doorsOf, doorAt, courseOf, setCourse,
 } from '../shared/race.js';
+import { warpTo } from './warp.js';
 
 export function setupRace(room) {
   const players = room.state.players;
@@ -30,14 +31,7 @@ export function setupRace(room) {
   const tell = (r) => { for (const sid of r.members) clientOf(sid)?.send('race', view(r)); };
   const tellList = () => room.broadcast('raceRooms', list());
   const go = (r, ph, sec) => { r.ph = ph; r.until = Date.now() + sec * 1000; tell(r); tellList(); };
-  // 순간이동 (포탈과 같은 방식: 이동 검사가 튕기지 않게 마지막 자리도 고친다)
-  function warp(client, p, x, z) {
-    room.stopFishing(client.sessionId);
-    p.x = toCm(x);
-    p.z = toCm(z);
-    room.last.set(client.sessionId, { x, z, t: Date.now() });
-    client.send('fix', [p.x, p.z]);
-  }
+  const warp = (client, p, x, z) => warpTo(room, client, p, x, z);
   const toWait = (client, p, slot) => warp(client, p, RACE_START.x + slotOff(slot) + (Math.random() - 0.5) * 6, RACE_START.z + (Math.random() - 0.5) * 3);
   const nearPlay = (p) => { const w = where(p); return Math.hypot(w.x - PLAY_PORTAL.x, w.z - PLAY_PORTAL.z) < PORTAL.reach + 2.5; };
   const finished = (r, sid) => r.done.some((d) => d[0] === sid);

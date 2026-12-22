@@ -3,6 +3,8 @@
 // mul: 아픔 (그 몬스터 atk 배수, 보스 큰 공격 1.2~1.8 보다 약하게) · 거리·크기는 m · 시간은 초
 // el: 스킬 속성 (shared/world.js ELEMENTS, 스킬 생김새에 맞춰). 학생은 속성이 없어 약점·반감은 없지만 그 속성 내성(abilitiesOf resist)만큼 덜 아프고, 맞으면 피해 숫자가 그 속성 색으로 뜬다
 //   몬스터 자기 속성과 다를 수 있다 (예: 풀 속성 나무자가 땅을 내려치면 땅, 부엉이의 한밤 급강하는 어둠)
+// st: 스킬에 맞으면 거는 상태 이상 { 이름: 확률 } (shared/world.js STATUS · PLAYER_STATUS, 시간은 STATUS 기본값). 생김새에 맞는 것만:
+//   가시·발톱·이빨 → 출혈 · 번개 → 감전 · 포자 → 중독. 보통 공격은 걸지 않는다 (docs/2차_전직_마법사_설계.md 0-2)
 export const SKILL_START = 3;
 export const SKILL_JITTER = 1;
 export const SKILL_ELITE_COOL = 0.8; // 던전 정예는 쿨다운 ×0.8
@@ -11,16 +13,16 @@ export const SKILL_WARN = [1.0, 0.9, 0.8]; // 구역(어귀·골짜기·반딧�
 export const MON_SKILLS = {
   // 🌰 숲 어귀
   dotori: { name: '도토리 세 발', icon: '🌰', el: 'grass', warn: 1.0, cool: 7, mul: 1.0, range: [2.5, 7], n: 3, gap: 1.3, r: 0.9 }, // 학생 자리와 그 좌우 gap 에 원 n 개
-  gosum: { name: '가시 공', icon: '🦔', el: 'ground', warn: 3.0, cool: 10, mul: 1.2, r: 2.2, hpBelow: 0.7, guard: 0.35, thorn: 0.5, thornR: 1.5 }, // 말린 warn 초: 받는 피해 ×guard · thornR 안에서 때리면 thorn 배 찔림 → 둘레 r 터뜨리기
-  beoseot: { name: '포자 구름', icon: '🍄', el: 'grass', warn: 1.0, cool: 9, mul: 1.0, r: 2.0, cloud: 5, tick: 0.3, slow: 1.5 }, // 착지 둘레 r → 구름이 cloud 초 남아 1초마다 tick 배 + 느려짐
+  gosum: { name: '가시 공', icon: '🦔', el: 'ground', warn: 3.0, cool: 10, mul: 1.2, r: 2.2, hpBelow: 0.7, guard: 0.35, thorn: 0.5, thornR: 1.5, st: { bleed: 1 } }, // 말린 warn 초: 받는 피해 ×guard · thornR 안에서 때리면 thorn 배 찔림 → 둘레 r 터뜨리기 (가시에 출혈)
+  beoseot: { name: '포자 구름', icon: '🍄', el: 'grass', warn: 1.0, cool: 9, mul: 1.0, r: 2.0, cloud: 5, tick: 0.3, slow: 1.5, st: { poison: 1 } }, // 착지 둘레 r (맞으면 중독) → 구름이 cloud 초 남아 1초마다 tick 배 + 느려짐
   // 🍄 이끼 골짜기
   ikki: { name: '한 자 내려치기', icon: '📏', el: 'ground', warn: 0.9, cool: 7, mul: 1.5, range: 4, len: 4.0, halfW: 0.5, stuck: 1.0 }, // 앞으로 직선 len · 반폭 halfW → stuck 초 박힘
   gaeguri: { name: '쭉 혓바닥', icon: '🐸', el: 'water', warn: 0.9, cool: 8, mul: 0.8, range: 5.5, len: 5.5, halfW: 0.35, pullTo: 1.0 }, // 가는 직선 → 맞으면 개구리 앞 pullTo m 까지 끌려와 바로 덮치기
-  bueong: { name: '한밤 급강하', icon: '🦉', el: 'dark', warn: 0.9, follow: 1.2, cool: 10, mul: 1.5, critMul: 2, range: 3, r: 1.4, high: 1.6, dizzy: 1.2 }, // follow 초 동안 그림자가 따라옴(날아 있어 안 맞음) → 멈추고 warn 초 → 내리꽂기 → dizzy 초 어질어질
+  bueong: { name: '한밤 급강하', icon: '🦉', el: 'dark', warn: 0.9, follow: 1.2, cool: 10, mul: 1.5, critMul: 2, range: 3, r: 1.4, high: 1.6, dizzy: 1.2, st: { bleed: 0.5 } }, // follow 초 동안 그림자가 따라옴(날아 있어 안 맞음) → 멈추고 warn 초 → 내리꽂기 (발톱에 출혈) → dizzy 초 어질어질
   // ✨ 반딧불 숲속
-  bandi: { name: '찌릿 번개 고리', icon: '✨', el: 'electric', warn: 0.8, cool: 8, mul: 1.3, inner: 1.0, r: 3.2, slow: 1.5, dim: 1.5 }, // 띠(inner ~ r)만 아픔, 바짝 붙으면 안전 → dim 초 동안 회피 0
+  bandi: { name: '찌릿 번개 고리', icon: '✨', el: 'electric', warn: 0.8, cool: 8, mul: 1.3, inner: 1.0, r: 3.2, dim: 1.5, st: { shock: 1 } }, // 띠(inner ~ r)만 아픔, 바짝 붙으면 안전 → 맞으면 감전 · dim 초 동안 회피 0
   saseum: { name: '집어 던지기', icon: '🪲', el: 'ground', warn: 0.8, cool: 9, mul: 1.4, range: 2.4, r: 2.4, half: 0.87, toss: 3.5, back: 1.5, backArc: 1.05 }, // 앞 부채꼴(반각 half) → 옆으로 toss m 던짐 · 예고 중 등(±backArc)을 때리면 back 배
-  neukdae: { name: '둘이서 몰이', icon: '🐺', el: 'neutral', warn: 0.8, cool: 11, soloCool: 8, mul: 1.3, range: 6, len: 7, halfW: 0.6, run: 0.35, mate: 0.25, pant: 1.0, mateR: 5 }, // 짝과 함께 학생 자리를 지나 len m 달려듦 (짝은 mate 초 늦게) → pant 초 헐떡임
+  neukdae: { name: '둘이서 몰이', icon: '🐺', el: 'neutral', warn: 0.8, cool: 11, soloCool: 8, mul: 1.3, range: 6, len: 7, halfW: 0.6, run: 0.35, mate: 0.25, pant: 1.0, mateR: 5, st: { bleed: 0.5 } }, // 짝과 함께 학생 자리를 지나 len m 달려듦 (짝은 mate 초 늦게, 물리면 출혈) → pant 초 헐떡임
   // 🌾 늪 갈대 어귀 (docs/늪_사냥터_설계.md 고유 스킬 표)
   ureong: { name: '껍데기 숨기', icon: '🐌', el: 'ground', warn: 3.0, cool: 10, mul: 0, range: 2.5, hpBelow: 0.8, guard: 0.5 }, // 공격 없이 warn 초 동안 껍데기 속: 받는 피해 ×guard (방어 2배)
   somgeum: { name: '물 미끄럼', icon: '💧', el: 'water', warn: 1.0, cool: 8, mul: 1.2, range: [2, 6], len: 6, halfW: 0.5, run: 0.3, pant: 0.6 }, // 학생 쪽 직선으로 len m 쭉 미끄러지며 부딪힘 (늑대 몰이 혼자판)
@@ -30,7 +32,7 @@ export const MON_SKILLS = {
   waegari: { name: '긴 부리', icon: '🪶', el: 'neutral', warn: 0.9, cool: 8, mul: 1.4, range: 6, len: 6, halfW: 0.3, stuck: 0.5 }, // 앞쪽 가늘고 긴 직선
   meok: { name: '먹물 웅덩이', icon: '🖋️', el: 'dark', warn: 0.9, cool: 10, mul: 0.8, range: [2.5, 7], n: 3, gap: 1.4, r: 1.0, pool: 6, tick: 0.3 }, // 원 셋 → 먹물이 pool 초 남아 밟으면 1초마다 tick 배
   // 🌫️ 안개 수렁
-  jangeo: { name: '찌릿 고리', icon: '⚡', el: 'electric', warn: 0.8, cool: 9, mul: 1.2, r: 2.4, stun: 1 }, // 제 둘레 원 → 맞으면 stun 초 기절 (저려서 꼼짝 못 함, STATUS.stun)
+  jangeo: { name: '찌릿 고리', icon: '⚡', el: 'electric', warn: 0.8, cool: 9, mul: 1.2, r: 2.4, stun: 1, st: { shock: 1 } }, // 제 둘레 원 → 맞으면 stun 초 기절 (저려서 꼼짝 못 함, STATUS.stun) + 감전
   geobuk: { name: '바위 구르기', icon: '🐢', el: 'ground', warn: 1.0, cool: 10, mul: 1.5, range: [2, 7], len: 6, halfW: 0.7, run: 0.65, pant: 1.2 }, // 몸을 숨기고 직선으로 len m 굴러옴 → pant 초 머리·다리 꺼냄
   geomi: { name: '칭칭 테이프', icon: '🕷️', el: 'neutral', warn: 0.8, cool: 9, mul: 0.9, range: 3, r: 3.0, half: 0.7, slow: 1 }, // 앞 부채꼴(반각 half) → 맞으면 slow 초 묶임 (느려짐)
 };

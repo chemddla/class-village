@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { WOOD_BY_ID } from '../../shared/world.js';
 import { MATS, countMat } from '../../shared/ages.js';
-import { FURNITURE, TREES, HOUSE_ITEMS, craftCost, craftPrice, cannotCraft, cellAt, edgeAt, floors, houseItem, roomOrigin, HOLDS, putFurn, furnCells, doors, furnWorld, roomSize, roomDoorCells, FC, HOUSE_LV_MAX, cannotUpHouse, STAGE_NAMES, LOANS, HOUSE_NEED_LV, MOVE_PRICE, UP_LV, floorHome, stairCells, STAIR_W, floorOrigin, hasFloor, passages, passageCells, FLOOR_NAMES, FLOORS, homeZone, skinOf, skinDef, yardDef, yardSize, yardOnLot, yardCellAt } from '../../shared/house.js';
+import { FURNITURE, TREES, HOUSE_ITEMS, craftCost, craftPrice, cannotCraft, cellAt, edgeAt, floors, houseItem, HOLDS, putFurn, furnCells, doors, furnWorld, roomSize, roomDoorCells, FC, HOUSE_LV_MAX, cannotUpHouse, STAGE_NAMES, LOANS, HOUSE_NEED_LV, MOVE_PRICE, UP_LV, floorHome, stairCells, STAIR_W, floorOrigin, hasFloor, passages, passageCells, FLOOR_NAMES, FLOORS, homeZone, skinOf, skinDef, yardDef, yardSize, yardOnLot } from '../../shared/house.js';
 import { makeLabel } from './label.js';
 import { houseSvg } from './item-icons.js';
 import { itemName, LACK } from '../../shared/shop.js';
@@ -14,6 +14,7 @@ import { HOME_HOURS, openAt } from '../../shared/weather.js';
 import { makeFx } from './build.js';
 import { askBox } from './ask.js';
 import { plushParts } from './plush.js';
+import { ro } from '../../shared/josa.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
@@ -93,6 +94,8 @@ const BEAR_CLAW = 0xf3ead8; // 애기곰의 발톱
 const CRAYON = [0x5a8ae0, 0xe85a4a, 0xf3c13a, 0x6fbf4a, 0xc07ae0];
 const PETALS = [0xff8fb1, 0xffe066, 0xc9a0ff, 0xffffff, 0xff7a5a];
 const THATCH = [0xc9b25a, 0xa7b85a, 0xbdb05c]; // 풀 지붕: 마른 풀 · 푸른 풀
+// 통나무 지붕에 칠한 색 (집 단계 Lv4~10): 벽이 다 같은 나무라 멀리서도 단계가 구별되게
+const ROOF_PAINT = { 4: 0x7d8f5a, 5: 0xb5654a, 6: 0x5f7f96, 7: 0x4f8a80, 8: 0x86658c, 9: 0x4f6390, 10: 0x94464f };
 const LEAF = 0x6fae4a;
 const PLAIN_WOOD = { bark: 0x8a5a36, inner: 0xa8764a, tree: 'plain' }; // 목재 아무거나 (마당 장식)
 const dark = (c, k) => new THREE.Color(c).multiplyScalar(k).getHex();
@@ -420,7 +423,7 @@ function houseGeometry(lot, h) {
     const [cx, cz, y0] = [(x0 + x1) / 2, (z0 + z1) / 2, base + wallH];
     const [id] = h.roof;
     const grass = id === 'roof_grass';
-    const wd = woodOf(id);
+    const wd = woodOf(id), roofC = ROOF_PAINT[h.lv] ?? wd.bark;
     const rand = rng(`roof${lot}`);
     // 박공 세모 (벽 나무 색): 옆으로 눕힌 세 모서리 기둥, 단면 밑변 1.732 · 높이 1.5
     const wallId = h.parts.find(([pid]) => houseItem(pid)?.def.kind === 'wall')?.[0] ?? 'wall_oak';
@@ -443,7 +446,7 @@ function houseGeometry(lot, h) {
           const l = len + (rand() - 0.5) * 0.16;
           parts.push(paint(new THREE.BoxGeometry(step * 1.4, k === 0 ? 0.14 : 0.09, l).rotateZ(-s * a).translate(px, py, cz + (rand() - 0.5) * 0.08), THATCH[(k + (rand() < 0.3 ? 1 : 0)) % THATCH.length]));
         } else {
-          const c = k % 2 ? dark(wd.bark, 0.88) : wd.bark;
+          const c = k % 2 ? dark(roofC, 0.88) : roofC;
           parts.push(cyl(step * 0.55, len, px, py, cz, c, 'z', 6, step * 0.55, true)); // 끝은 나이테 판이 덮는다
           for (const e of [1, -1]) parts.push(paint(new THREE.CircleGeometry(step * 0.55, 6).rotateY(e > 0 ? 0 : Math.PI).translate(px, py, cz + e * (len / 2 + 0.003)), wd.inner));
         }
@@ -453,7 +456,7 @@ function houseGeometry(lot, h) {
     if (grass) {
       parts.push(cyl(0.15, len + 0.1, cx, y0 + hh + 0.06, cz, dark(THATCH[0], 0.92), 'z', 6));
       for (let t = -len / 2 + 0.4; t < len / 2 - 0.2; t += 0.8) parts.push(cyl(0.165, 0.06, cx, y0 + hh + 0.06, cz + t, 0x8a6a3a, 'z', 6));
-    } else parts.push(cyl(0.13, len + 0.12, cx, y0 + hh + 0.08, cz, dark(wd.bark, 0.75), 'z', 6));
+    } else parts.push(cyl(0.13, len + 0.12, cx, y0 + hh + 0.08, cz, dark(roofC, 0.75), 'z', 6));
     // 큰 2층집: 지붕 뒤쪽에 돌 굴뚝 (섞인 돌멩이)
     if (h.lv >= 7) {
       const [hx, hz] = [cx + wid * 0.22, cz + (z1 - z0) * 0.2 * (at[2] === 's' ? -1 : 1)];
@@ -475,7 +478,7 @@ function houseGeometry(lot, h) {
         parts.push(box(0.03, 0.4, 0.46, wx + s * 0.16, py + 0.32, cz + dz, 0xcfeefa)); // 유리
         for (const t of [-1, 1]) parts.push(box(0.05, 0.5, 0.05, wx + s * 0.17, py + 0.32, cz + dz + t * 0.25, wallC.inner));
         parts.push(box(0.05, 0.05, 0.56, wx + s * 0.17, py + 0.32 + 0.24, cz + dz, wallC.inner), box(0.05, 0.05, 0.56, wx + s * 0.17, py + 0.1, cz + dz, wallC.inner), box(0.05, 0.4, 0.04, wx + s * 0.17, py + 0.32, cz + dz, wallC.inner));
-        for (const t of [-1, 1]) parts.push(paint(new THREE.BoxGeometry(0.86, 0.07, 0.56).rotateX(t * 0.6).translate(wx - s * 0.15, py + 0.78, cz + dz + t * 0.21), grass ? THATCH[0] : dark(wd.bark, 0.85))); // 작은 박공 지붕
+        for (const t of [-1, 1]) parts.push(paint(new THREE.BoxGeometry(0.86, 0.07, 0.56).rotateX(t * 0.6).translate(wx - s * 0.15, py + 0.78, cz + dz + t * 0.21), grass ? THATCH[0] : dark(roofC, 0.85))); // 작은 박공 지붕
       }
       if (h.lv >= 10) { // 큰 저택: 반대쪽에도 굴뚝 (연기 대신 붉은 기와 모자)
         const [hx, hz] = [cx - wid * 0.22, cz + (z1 - z0) * 0.2 * (at[2] === 's' ? 1 : -1)];
@@ -1445,8 +1448,8 @@ export function renderHallPanel(el, { home, money, lv = 1, send }) {
     const why = cannotUpHouse(home, lv);
     h += stageHtml(home).replace('<br>넓히기·빚 갚기·이사는 <b>마을회관 창구</b>에서 해요.', '');
     if (home.lv < HOUSE_LV_MAX) {
-      h += `<p class="inv-label">넓히기 → ${STAGE_NAMES[next]} (${sizeText(next)})</p>${next === UP_LV ? ('<p class="inv-help">' + ei('🪜') + ' 계단이 생기고 <b>2층</b>에 올라갈 수 있어요!</p>') : next === 8 ? ('<p class="inv-help">' + ei('🚪') + ' 거실 왼쪽 벽에 문이 나고 <b>왼쪽 방</b>으로 들어갈 수 있어요!</p>') : next === 9 ? ('<p class="inv-help">' + ei('🚪') + ' 거실 오른쪽 벽에도 문이 나고 <b>오른쪽 방</b>이 생겨요 (왼쪽 방도 넓어져요)!</p>') : next === 10 ? ('<p class="inv-help">' + ei('🚪') + ' 거실 정면(안쪽 벽)에 문이 나고 <b>안방</b>이 생겨요!</p>') : ''}<p class="inv-help">필요한 레벨 <b>Lv ${HOUSE_NEED_LV[next]}</b> · 먼저 넓히고, 대출금 <b>${fmtC(LOANS[next])}</b>을 나중에 이 창구에서 갚아요.<br>빚을 다 갚아야 다음에 또 넓힐 수 있어요.</p>`
-        + `<div class="btns"><button type="button" data-hk="up" ${why ? 'disabled' : ''}>${ei('🏠')} ${STAGE_NAMES[next]}(으)로 넓히기</button></div>${why ? `<p class="inv-help">${ei('🔒')} ${esc(why)}</p>` : ''}`;
+      h += `<p class="inv-label">넓히기 → ${STAGE_NAMES[next]} (${sizeText(next)})</p>${next === UP_LV ? ('<p class="inv-help">' + ei('🪜') + ' 계단이 생기고 <b>2층</b>에 올라갈 수 있어요!</p>') : next === 8 ? ('<p class="inv-help">' + ei('🚪') + ' 거실 왼쪽 벽에 문이 나고 <b>왼쪽 방</b>으로 들어갈 수 있어요!</p>') : next === 9 ? ('<p class="inv-help">' + ei('🚪') + ' 거실 오른쪽 벽에도 문이 나고 <b>오른쪽 방</b>이 생겨요 (왼쪽 방도 넓어져요)!</p>') : next === 10 ? ('<p class="inv-help">' + ei('🚪') + ' 거실 정면(안쪽 벽)에 문이 나고 <b>안방</b>이 생겨요!</p>') : ''}<p class="inv-help">필요한 레벨 <b>Lv ${HOUSE_NEED_LV[next]}</b> · 먼저 넓히고, 대출금 <b>${fmtC(LOANS[next])}</b>는 나중에 갚아요.</p>`
+        + `<div class="btns"><button type="button" data-hk="up" ${why ? 'disabled' : ''}>${ei('🏠')} ${ro(STAGE_NAMES[next])} 넓히기</button></div>${why ? `<p class="inv-help">${ei('🔒')} ${esc(why)}</p>` : ''}`;
     } else h += ('<p class="inv-help">가장 넓은 집이에요! ' + ei('🎉') + '</p>');
     if (home.debt) {
       const btn = (n, t) => `<button type="button" data-pay="${n}" ${money > 0 ? '' : 'disabled'}>${t}</button>`;
@@ -1455,7 +1458,6 @@ export function renderHallPanel(el, { home, money, lv = 1, send }) {
     h += `<p class="inv-label">이사하기</p><p class="inv-help">${fmtC(MOVE_PRICE)}를 내면 집을 접어 텐트 키트로 다시 줘요.<br>새 자리에 치면 집 단계·가구는 그대로 따라가요.</p>`
       + `<div class="btns"><button type="button" data-hk="move" ${money >= MOVE_PRICE ? '' : 'disabled'}>${ei('🚚')} 이사하기 (${fmtC(MOVE_PRICE)})</button></div>`;
   }
-  h += '<p class="inv-help"><small>먼치킨이 자리를 비워도 이 창구 앞에서 <b>X</b>로 쓸 수 있어요 (무인 창구)</small></p>';
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-hk]')) {
     b.onclick = async () => {

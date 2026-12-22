@@ -7,7 +7,8 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { canvasTexture } from '../villager/textures.js';
-import { createCritter, PI, seg, smooth, lerp } from './forestkit.js';
+import { createCritter, PI, seg, smooth, lerp, wobble, outBack } from './forestkit.js';
+import { angerPulse } from './anger.js';
 
 export const WAEGARI_MOTIONS = {
   walk: { label: '걷기 (성큼성큼)', loop: true },
@@ -22,7 +23,8 @@ const TOP = 0.222;
 const HIP = 0.092; // 다리 뿌리 높이 (발은 땅에): 길쭉한 다리
 // 실제 왜가리 비율: 몸은 옆으로 좁고 앞뒤로 길쭉, 머리는 작고, 부리는 머리 길이의 1.5배쯤, 목은 가늘고 길며, 다리가 키의 4할
 const BODY_C = [0, 0.114, -0.004], BODY_R = [0.021, 0.022, 0.049];
-const TILT = -0.2; // 서 있을 때 몸 앞쪽이 살짝 들림
+const TILT = -0.36; // 서 있을 때 몸 앞쪽이 들림 (왜가리는 몸을 비스듬히 세우고 섬)
+const TILT_FIX = -0.2 - TILT; // 몸을 세운 만큼 목·머리는 앞으로 되돌림 (목 모양은 그대로)
 const NECK_BASE = [0, 0.011, 0.036]; // 몸(trunk) 기준 목 뿌리
 const NECK_L = [0.032, 0.032, 0.026]; // 목 세 마디 길이
 const HEAD = { c: [0, 0.0015, 0.003], r: [0.011, 0.0115, 0.0155] };
@@ -88,11 +90,11 @@ export function createWaegari({ fxParent = null, onDone = null, outlineScale = 1
     g.computeVertexNormals();
     return add(g, PLUME_V, trunk, '가슴깃', 0.0008);
   })();
-  // 꽁지: 짧은 잿빛 깃 다섯 장 (접은 날개 끝 밑으로)
+  // 꽁지: 짧고 넓은 잿빛 깃 다섯 장이 부채처럼 겹쳐 아래로 살짝 처짐 (접은 날개 끝 밑에 숨듯이: 뒤로 바늘처럼 삐죽 나오지 않게)
   for (let i = -2; i <= 2; i++) {
-    const f = add(featherGeo(0.03 - Math.abs(i) * 0.003, 0.009), GREY, trunk, '꽁지', 0.001);
-    f.position.set(i * 0.0036, 0.002, -0.04);
-    f.rotation.set(0.25, i * 0.12, 0);
+    const f = add(featherGeo(0.019 - Math.abs(i) * 0.0018, 0.0105), GREY, trunk, '꽁지', 0.001);
+    f.position.set(i * 0.0032, -0.002, -0.041);
+    f.rotation.set(0.45, i * 0.16, 0);
   }
 
   // ── 목: 한 덩어리 관을 매 프레임 마디 각도에 맞춰 다시 휜다 (이음새 없음, 외곽선도 같은 모양) ──
@@ -104,10 +106,10 @@ export function createWaegari({ fxParent = null, onDone = null, outlineScale = 1
       const t = i / NR, a = (j / NA) * PI * 2, f = Math.sin(a); // f: 1 앞 · −1 뒤
       c.copy(WHITE).lerp(BACK, smooth(THREE.MathUtils.clamp((-f - 0.2) / 0.6, 0, 1)) * (1 - t * 0.6)); // 뒷목은 잿빛 (위로 갈수록 희게)
       // 앞목의 점줄: 바코드처럼 딱딱 끊기지 않게, 가는 잿빛 줄무늬가 부드럽게 번지며 아래로 갈수록 진하게
-      const front = smooth(THREE.MathUtils.clamp((f - 0.82) / 0.16, 0, 1));
-      const dash = smooth(THREE.MathUtils.clamp((Math.sin(t * 34 + Math.sin(t * 9) * 1.5) + 0.1) / 0.9, 0, 1));
+      const front = smooth(THREE.MathUtils.clamp((f - 0.88) / 0.08, 0, 1)); // 앞목 한가운데 좁은 줄에만
+      const dash = smooth(THREE.MathUtils.clamp((Math.sin(t * 40 + Math.sin(t * 9) * 1.5) - 0.35) / 0.3, 0, 1)); // 번진 얼룩이 아니라 또렷한 짧은 점
       const fade = smooth(THREE.MathUtils.clamp((t - 0.2) / 0.2, 0, 1)) * (1 - smooth(THREE.MathUtils.clamp((t - 0.72) / 0.2, 0, 1)));
-      c.lerp(c3('#3c4048'), 0.6 * front * dash * fade);
+      c.lerp(c3('#2c3037'), 0.8 * front * dash * fade);
       col.set([c.r, c.g, c.b], (i * NA + j) * 3);
     }
     for (let i = 0; i < NR; i++) for (let j = 0; j < NA; j++) {
@@ -166,6 +168,22 @@ export function createWaegari({ fxParent = null, onDone = null, outlineScale = 1
   const DROP = new THREE.SphereGeometry(1, 8, 6).scale(0.0022, 0.003, 0.0022);
   const WATER = [mat('#a9d3e2', 0.2), mat('#cfe8f0', 0.2)];
   const splash = (n = 7) => C.chips(DROP, WATER, beakTip, 0, n, 0.22); // 물방울이 톡톡 튀어 떨어짐
+  // 낚은 물고기: 은빛 작은 붕어가 부리 끝에 가로로 물려 파닥이다 꿀꺽
+  const fish = new THREE.Group();
+  fish.visible = false;
+  beakTip.add(fish);
+  {
+    const FISH = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.35, vertexColors: true });
+    const fb = paint(new THREE.SphereGeometry(1, 14, 10).scale(0.0105, 0.0042, 0.0019), (x, y, z, c) => c.set(y > 0.0012 ? '#6f8a8c' : '#d9e2e0'));
+    add(fb, FISH, fish, '물고기', 0.0006);
+    const tail = new THREE.Shape();
+    tail.moveTo(0, 0); tail.lineTo(-0.0055, 0.0035); tail.lineTo(-0.0045, 0); tail.lineTo(-0.0055, -0.0035); tail.lineTo(0, 0);
+    const ft = add(new THREE.ShapeGeometry(tail).translate(-0.0095, 0, 0), mat('#7f9a9a', 0.5), fish, '물고기', 0.0005);
+    ft.material.side = THREE.DoubleSide;
+    fish.userData.tail = ft;
+    fish.rotation.y = PI / 2; // 부리와 엇갈려 가로로 물림
+    fish.position.z = -0.003;
+  }
   // 뒤로 늘어진 검은 댕기 깃 둘
   const crest = [0, 1].map((i) => {
     const f = add(featherGeo(0.03 - i * 0.007, 0.0028, 0.001), BLACK, head, '댕기', 0.0008);
@@ -213,8 +231,8 @@ export function createWaegari({ fxParent = null, onDone = null, outlineScale = 1
   const FOLD_AT = (s) => V(s * (BODY_R[0] - 0.001), 0.006, 0.024); // 접은 날개: 옆구리 가장 넓은 곳 바깥
   // 접은 날개 껍질: 몸통 겉면을 따라 옆구리·등을 감싸 덮음 (뒤쪽은 꽁무니에서 끝이 모임)
   const SHELL_C = [0, 0, 0], SHELL_R = [BODY_R[0] + 0.0008, BODY_R[1] + 0.0008, BODY_R[2] + 0.0008]; // 몸통 겉면에 바로 (허공에 뜨지 않게)
-  // 접은 날개 색 (t 어깨 0 → 날개 끝 1, v 등 쪽 0 → 옆구리 아래 1): 잿빛 덮깃 → 짙은 둘째날개깃 → 검은 첫째날개깃
-  const SH = [[0, '#8e98a1'], [0.4, '#7f8992'], [0.56, '#5d656e'], [0.7, '#33373e'], [1, '#1c1e23']].map(([k, c]) => [k, c3(c)]);
+  // 접은 날개 색 (t 어깨 0 → 날개 끝 1, v 등 쪽 0 → 옆구리 아래 1): 잿빛 덮깃 → 짙은 둘째날개깃 → 검은 첫째날개깃 (검은 곳은 끝 쪽에만: 몸 절반이 까매 보이지 않게)
+  const SH = [[0, '#8e98a1'], [0.5, '#838d96'], [0.66, '#646c75'], [0.8, '#3a3e45'], [1, '#1f2126']].map(([k, c]) => [k, c3(c)]);
   const shellColor = (t, v, c) => {
     let i = 1;
     while (i < SH.length - 1 && t > SH[i][0]) i++;
@@ -341,7 +359,7 @@ export function createWaegari({ fxParent = null, onDone = null, outlineScale = 1
   const crouchDrop = (c) => (HIP - 0.0012) * (1 - Math.cos(0.35 * c));
   hooks.pose = (P, { state, u, t, once }) => {
     // 목 움츠림(+)·펴기 · 부리 쭉 · 숙여 콕 · 부리 겨눔 · 걸음 · 갸웃 · 꿀꺽 · 날개 펼침 · 다리 접기 · 몸 수평 · 외다리
-    P.neck = 0; P.stab = 0; P.dip = 0; P.aim = 0; P.step = 0; P.tilt = 0; P.gulp = 0; P.wing = 0; P.tuck = 0; P.level = 0; P.oneLeg = 0; P.crouch = 0;
+    P.neck = 0; P.crest = 0; P.fishK = 0; P.stab = 0; P.dip = 0; P.aim = 0; P.step = 0; P.tilt = 0; P.gulp = 0; P.wing = 0; P.tuck = 0; P.level = 0; P.oneLeg = 0; P.crouch = 0;
     if (state === 'air') {
       // 늪 위를 훨훨: 목은 S 자로 움츠리고 다리는 뒤로 쭉. 왜가리답게 느리고 깊은 날갯짓, 앞으로 날면 가끔 쭉 미끄러짐
       const glide = move * (1 - brake);
@@ -384,12 +402,13 @@ export function createWaegari({ fxParent = null, onDone = null, outlineScale = 1
       const look = smooth(seg(u, 0, 0.6));
       const peck = smooth(seg(u, 0.82, 1.0));
       const up = smooth(seg(u, 1.2, 1.6));
-      P.crouch = (0.6 * look + 0.5 * peck) * (1 - up);
+      P.crouch = (0.6 * look + 1.0 * peck) * (1 - up); // 콕 할 땐 다리를 더 굽혀 부리가 물에 닿게
       P.y = -crouchDrop(P.crouch);
       P.neck = 0.55 * look * (1 - peck); // 노려볼 땐 목을 S 자로 움츠려 겨눔
-      P.dip = lerp(0.7 * look, 1.75, peck) * (1 - up);
+      P.dip = lerp(0.7 * look, 1.85, peck) * (1 - up);
       if (u > 0.4 && u < 0.82) P.tilt = Math.sin(u * 9) * 0.06; // 물속을 살피며 고개를 갸웃
       if (once('splash', 1.0)) splash(8);
+      if (u >= 1.0 && u < 1.75) P.fishK = 1; // 부리 끝에 물고기가 물려 파닥
       if (u > 1.6 && u < 2.2) { P.gulp = Math.sin(seg(u, 1.6, 2.2) * PI * 3); P.eyes = 'happy'; P.neck = -0.3 * Math.sin(seg(u, 1.6, 2.2) * PI); }
       return true;
     }
@@ -429,8 +448,69 @@ export function createWaegari({ fxParent = null, onDone = null, outlineScale = 1
       if (once('stab', HIT)) C.puffs(beakTip, 0.0, 3, { size: 0.4, spread: 0.01, rise: 0.02 });
       return true;
     }
-    if (state === 'notice') P.wing = 0.6 * Math.sin(seg(u, 0.12, 0.7) * PI) ** 2; // 깜짝! 날개를 확 들었다 내림
-    if (state === 'angry') { const on = smooth(seg(u, 0.1, 0.25)) * (1 - smooth(seg(u, 0.85, 1.05))); P.wing = on * (0.55 + 0.2 * Math.sin(u * 18)); P.neck = 0.5 * on; }
+    if (state === 'notice') {
+      // 깜짝: 목을 꼿꼿이 쭉 뽑아 올리고 댕기 깃이 쭈뼛, 고개를 홱 돌려 쳐다봄 (키 큰 새라 폴짝 뛰지 않음)
+      const up = outBack(seg(u, 0.05, 0.3)) * (1 - smooth(seg(u, 1.0, 1.4)));
+      P.neck = -0.35 * up;
+      P.crest = up;
+      P.tilt = 0.25 * Math.sin(seg(u, 0.3, 0.9) * PI) * Math.sin(u * 7);
+      P.sxz *= 1 + 0.04 * up; // 깃을 살짝 부풀림
+      P.eyeS = 1 + 0.35 * up;
+      P.blink = 1;
+      P.bang = u < 0.08 ? 0 : u < 1.0 ? outBack(seg(u, 0.08, 0.28)) : 1 - seg(u, 1.0, 1.3);
+      P.perk = up;
+      return true;
+    }
+    if (state === 'angry') {
+      // 성남: 목을 S 자로 깊이 당겨 부리를 겨누고, 날개를 반쯤 펴 어깨를 부풀리며 댕기 깃을 곤두세움 · 부리를 딱딱
+      const on = smooth(seg(u, 0.08, 0.25)) * (1 - smooth(seg(u, 0.85, 1.1)));
+      P.neck = 0.8 * on;
+      P.crest = on;
+      P.wing = u < 0.95 ? smooth(seg(u, 0.08, 0.25)) * (0.5 + 0.12 * Math.sin(u * 16)) : 0; // 편 채로 있다가 한 번에 접어 들임 (서서히 내리면 날개가 아래로 축 처져 보임)
+      P.sxz *= 1 + 0.07 * on;
+      P.aim = 0.4 * on;
+      P.rz = Math.sin(u * 40) * 0.015 * on;
+      P.gulp = 0.4 * on * Math.max(0, Math.sin(u * 30)); // 부리 딱딱
+      P.eyes = 'angry';
+      P.blink = 1;
+      P.anger = angerPulse(u - 0.12, t);
+      P.red = 0.15 * on;
+      P.perk = on;
+      return true;
+    }
+    if (state === 'hit') {
+      // 맞음: 몸은 꼿꼿이 둔 채 목을 움찔 뒤로 접고 몸을 부르르, 깃털이 날림 (날개를 펴면 접히는 동안 축 처져 보여서 펴지 않음)
+      if (once('fx', 0)) hooks.hitFx();
+      const w = wobble(u, 6, 26);
+      P.flash = u < 0.12 ? 1 - u / 0.12 : 0;
+      P.neck = 0.7 * Math.exp(-6 * u) - 0.1 * w;
+      P.tilt = 0.2 * w;
+      P.z = -0.012 * Math.sin(Math.min(1, u / 0.6) * PI);
+      P.rx = -0.08 * Math.exp(-6 * u);
+      P.sy *= 1 - 0.05 * w;
+      P.eyes = u < 0.6 ? 'squint' : 'open';
+      P.crest = 0.6 * Math.exp(-4 * u);
+      return true;
+    }
+    if (state === 'die') {
+      // 쓰러짐: 비틀 → 긴 다리가 꺾이며 주저앉음 → 옆으로 쿵, 목이 힘없이 땅에 늘어짐 → 펑
+      if (once('fx', 0)) hooks.hitFx();
+      P.flash = u < 0.15 ? 1 - u / 0.15 : 0;
+      const sway = seg(u, 0, 0.35), sit = smooth(seg(u, 0.25, 0.5)), fall = smooth(seg(u, 0.45, 0.68));
+      P.tilt = 0.3 * Math.sin(sway * PI * 2) * (1 - fall);
+      P.rz = 0.12 * Math.sin(sway * PI * 2) * (1 - sit) + (PI / 2) * fall;
+      P.crouch = 1.6 * sit * (1 - fall);
+      P.y = -crouchDrop(P.crouch) + hooks.lie * fall + 0.004 * Math.abs(wobble(u - 0.68, 7, 30));
+      P.neck = 0.6 * sit * (1 - fall) - 0.2 * fall;
+      P.wing = 0.25 * Math.sin(seg(u, 0.4, 0.75) * PI); // 쓰러지며 날개가 힘없이 퍼덕
+      P.eyes = u < 0.3 ? 'squint' : 'dead';
+      P.blink = 1;
+      P.limp = fall;
+      if (once('thud', 0.68)) C.chips(chip, [GREY, PLUME], trunk, 0, 4, 0.18);
+      if (u > 1.25) P.show = u < 1.4 ? 1 + 0.12 * seg(u, 1.25, 1.4) : 1.12 * (1 - smooth(seg(u, 1.4, 1.52)));
+      if (once('puff', 1.4)) { C.poof(core, 0.05); hooks.dieFx(); }
+      return true;
+    }
     return false;
   };
 
@@ -453,7 +533,7 @@ export function createWaegari({ fxParent = null, onDone = null, outlineScale = 1
       const t = i / NR;
       curve.getPointAt(t, _p);
       curve.getTangentAt(t, _t);
-      const r = lerp(0.0088, 0.005, smooth(Math.min(1, t * 1.15))); // 뿌리는 굵고 머리 쪽은 가늘게
+      const r = lerp(0.0088, 0.0062, smooth(Math.min(1, t * 1.15))) + 0.0012 * smooth(Math.max(0, (t - 0.85) / 0.15)); // 뿌리는 굵고 머리 쪽은 가늘게, 머리 밑에서 살짝 넓어져 머리와 매끈하게 이어짐 (막대사탕처럼 꺾이지 않게)
       for (let j = 0; j < NA; j++) {
         const a = (j / NA) * PI * 2, ca = Math.cos(a), sa = Math.sin(a);
         P.setXYZ(i * NA + j, ca * r, _p.y + sa * r * -_t.z, _p.z + sa * r * _t.y); // 옆(x) · 앞(관에 수직인 yz 방향)
@@ -467,21 +547,25 @@ export function createWaegari({ fxParent = null, onDone = null, outlineScale = 1
   const _q = new THREE.Quaternion(), _e = new THREE.Euler(), ID = new THREE.Quaternion();
   let openK = 0, openHold = 0;
   hooks.apply = (P, { dt }) => {
+    P.red = Math.min(P.red, 0.15); // 성나도 잿빛 몸이 분홍으로 물들지 않게
     core.position.y = lift; // 나들이 높이
     const n = P.neck ?? 0, s = P.stab ?? 0, d = P.dip ?? 0;
-    trunk.rotation.x = lerp(TILT, 0.05, P.level ?? 0) + 0.35 * d; // 서 있을 땐 앞이 들리고, 날 땐 수평, 콕 할 땐 앞으로 숙임
+    trunk.rotation.x = lerp(TILT, 0.05, P.level ?? 0) + 0.24 * d; // 서 있을 땐 앞이 들리고, 날 땐 수평, 콕 할 땐 앞으로 숙임
     // 목 마디 각도 (몸 기준, 위로 0 · 앞으로 +): 움츠리면 S 가 깊어지고, 찌르면 앞으로 눕듯 쭉 펴짐
     // 평소엔 완만한 곡선(거의 곧게 선 목), 움츠릴수록(n) S 자가 깊어짐
-    const A0 = 0.32 + 0.5 * n + 1.0 * s + 0.8 * d;
+    const fix = TILT_FIX * (1 - (P.level ?? 0)) + 0; // 날 땐 몸이 수평이라 되돌릴 것 없음
+    const A0 = 0.32 + fix + 0.5 * n + 1.0 * s + 0.62 * d; // 숙일 땐 목이 몸 밑으로 말려 들어가지 않게 앞으로
     const A1 = A0 - 0.42 - 1.15 * n + 0.5 * s + 0.5 * d;
     const A2 = A1 + 0.22 + 0.8 * n - 0.05 * s + 0.3 * d;
     bendNeck([A0, A1, A2]);
     head.position.copy(pts[4]);
-    let ha = 0.35 - 0.2 * s + 0.75 * d; // 부리 방향 (0 이 수평, + 아래)
-    ha = lerp(ha, 0.2, Math.min(1, P.aim ?? 0)); // 찌를 땐 부리를 앞으로 곧게
+    let ha = 0.35 + fix - 0.2 * s + 0.45 * d; // 숙일 때 부리는 아래로 (몸이 숙는 만큼 덜 돌려 뒤를 향하지 않게) // 부리 방향 (0 이 수평, + 아래)
+    ha = lerp(ha, 0.2 + fix, Math.min(1, P.aim ?? 0)); // 찌를 땐 부리를 앞으로 곧게
     head.rotation.set(ha, 0, P.tilt ?? 0);
     head.scale.setScalar(1 + 0.06 * (P.gulp ?? 0));
-    crest.forEach((f, i) => (f.rotation.x = -0.12 - 0.1 * i + Math.sin(performance.now() / 400 + i) * 0.06));
+    crest.forEach((f, i) => (f.rotation.x = -0.12 - 0.1 * i + 0.95 * (P.crest ?? 0) + Math.sin(performance.now() / 400 + i) * 0.06 * (1 - (P.crest ?? 0)) + Math.sin(performance.now() / 60 + i) * 0.05 * (P.crest ?? 0))); // 놀라거나 성나면 댕기 깃이 쭈뼛 솟음
+    fish.visible = (P.fishK ?? 0) > 0;
+    if (fish.visible) { fish.rotation.x = Math.sin(performance.now() / 45) * 0.35; fish.userData.tail.rotation.y = Math.sin(performance.now() / 30) * 0.6; } // 물고기 파닥
     // 다리: 엉덩이 · 발목 · 발가락 마디가 따로 움직임
     // 걸음 한 바퀴 = 디딤(발은 땅에 평평, 다리가 앞→뒤로 쓸림) → 들기(발목이 뒤로 접히며 발이 들리고 발가락이 오므라짐) → 앞으로 뻗어 내디딤
     legs.forEach(({ hip, tars, foot, toes }, i) => {
@@ -518,16 +602,17 @@ export function createWaegari({ fxParent = null, onDone = null, outlineScale = 1
       });
     });
     // 날개: 접고 펴기는 따로 천천히 (퍼덕이다 잠깐 내려와도 접은 날개로 깜빡 바뀌지 않게)
-    const spread = Math.max(0, (P.wing ?? 0) + 0.35 * P.limp);
+    const spread = Math.max(0, P.wing ?? 0); // 쓰러져 누우면 날개를 접어 몸에 붙임 (편 채로 누우면 날개가 X 자로 엉켜 보임)
     if (spread > 0.12) openHold = 0.25; else openHold -= dt;
     const want = openHold > 0 ? 1 : 0;
-    openK += (want - openK) * Math.min(1, dt * (want ? 10 : 4));
+    openK += (want - openK) * Math.min(1, dt * (want ? 10 : 6));
     const fold = 1 - smooth(openK);
+    const sp = spread > 0.12 ? spread : Math.max(spread, 0.45); // 접는 동안엔 날개를 아래로 축 늘어뜨리지 않고 옆으로 든 채 접어 들임
     for (const w of wings) {
-      _q.setFromEuler(_e.set(0.25 * P.limp, w.s * (0.12 + 0.5 * P.limp), w.s * (1.25 * spread - 0.4 - 1.65 * P.limp))); // 어깨에서 위아래로 퍼덕 (살짝 뒤로 젖힘)
+      _q.setFromEuler(_e.set(0.25 * P.limp, w.s * (0.12 + 0.5 * P.limp), w.s * (1.25 * sp - 0.4 - 1.65 * P.limp))); // 어깨에서 위아래로 퍼덕 (살짝 뒤로 젖힘)
       w.arm.quaternion.slerpQuaternions(_q, w.qFold, fold);
       w.arm.position.lerpVectors(SPREAD_AT(w.s), FOLD_AT(w.s), fold);
-      _q.setFromEuler(_e.set(0, 0, -w.s * (0.15 + 0.35 * (spread - 0.7)))); // 손은 날갯짓을 한 박자 늦게 따라 휨
+      _q.setFromEuler(_e.set(0, 0, -w.s * (0.15 + 0.35 * (sp - 0.7)))); // 손은 날갯짓을 한 박자 늦게 따라 휨
       w.hand.quaternion.slerpQuaternions(_q, ID, fold);
       w.secs.forEach((f, i) => (f.rotation.y = -w.s * lerp(f.userData.spread, 1.4 + i * 0.025, fold)));
       w.prims.forEach((f, i) => (f.rotation.y = -w.s * lerp(f.userData.spread, 1.5 + (i - 2.5) * 0.02, fold)));

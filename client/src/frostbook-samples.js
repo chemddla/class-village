@@ -263,7 +263,7 @@ function holdBook(make) {
     const book = make();
     book.position.set(0, 0.012, 0.02);
     holder.add(book);
-    holder.userData.book = true;
+    holder.userData.sampleBook = true; // userData.book 은 게임 마법책 자리라 (equipment.js 가 움직임을 부른다) 다른 이름으로
     holder.traverse((m) => { if (m.isMesh && m.userData.outlineWidth == null) m.userData.outlineWidth = 0.003; });
     return holder;
   };
@@ -319,7 +319,7 @@ const cells = SAMPLES.map((s, i) => {
   v.equip(s.id);
   v.setAction('bookIdle');
   let holder = null;
-  v.root.traverse((o) => { if (o.userData.book) holder = o; });
+  v.root.traverse((o) => { if (o.userData.sampleBook) holder = o; });
 
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(GAP, 4).rotateX(-PI / 2), new THREE.MeshStandardMaterial({ color: '#d5e3ee', roughness: 1 }));
   floor.position.set(x, 0, 0);
@@ -336,8 +336,8 @@ const cells = SAMPLES.map((s, i) => {
   scene.add(key, key.target);
 
   const cam = new THREE.PerspectiveCamera(26, 1, 0.05, 20);
-  cam.position.set(x + 0.5, 0.62, 3.6); // 주민은 칸 왼쪽, 오른쪽은 확대 화면 자리
-  cam.lookAt(x + 0.5, 0.46, 0);
+  cam.position.set(x + 0.5, 0.8, 4.6); // 주민은 칸 왼쪽, 오른쪽은 확대 화면 자리
+  cam.lookAt(x + 0.5, 0.64, 0); // 위쪽은 설명 글 자리
 
   const el = document.createElement('div');
   el.className = 'cell';

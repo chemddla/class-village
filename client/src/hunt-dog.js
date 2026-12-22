@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { createDog, COATS, DOG_BITE_AT } from './dog.js';
 import { makeLabel } from './label.js';
 import { curveDrop, blobGeometry } from './materials.js';
-import { JOB2, DOG_NAME, resolveMove, WALK_SPEED, RUN_SPEED, toCm, fromCm, angleToByte, byteToAngle } from '../../shared/world.js';
+import { JOB2, DOG_NAME, resolveMove, RUN_SPEED, toCm, fromCm, angleToByte, byteToAngle } from '../../shared/world.js';
 import { ICO } from './icons.js';
 
 const D = JOB2.hunt.dog;

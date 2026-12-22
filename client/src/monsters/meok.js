@@ -5,7 +5,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { createCritter, PI, seg, smooth, wobble, bounce } from './forestkit.js';
+import { createCritter, PI, seg, smooth, wobble, bounce, outBack } from './forestkit.js';
+import { angerPulse } from './anger.js';
 
 export const MEOK_MOTIONS = {
   walk: { label: '걷기 (뒤뚱뒤뚱)', loop: true },
@@ -83,8 +84,8 @@ export function createMeok({ fxParent = null, onDone = null, outlineScale = 1 } 
   well.position.set(0, Y0 - 0.0019, WELL_Z);
   const pool = add(new THREE.CircleGeometry(1, 32).rotateX(-PI / 2).scale(WELL_R[0] * 0.92, 1, WELL_R[1] * 0.9), INK, slab, '먹물', 0);
   pool.position.set(0, Y0 + 0.0009, WELL_Z);
-  const shine = add(new THREE.CircleGeometry(1, 16).rotateX(-PI / 2).scale(0.0045, 1, 0.0018), mat('#9aa6c4', 0.2), slab, '먹물 빛', 0); // 먹물 위 반짝임
-  shine.position.set(-0.007, Y0 + 0.0011, WELL_Z - 0.003);
+  const shine = add(new THREE.CircleGeometry(1, 16).rotateX(-PI / 2).scale(0.0055, 1, 0.0009), mat('#56607c', 0.2), slab, '먹물 빛', 0); // 먹물 위 가는 반짝임 (크고 하야면 못이 눈알처럼 보여서 가늘고 어둡게)
+  shine.position.set(-0.006, Y0 + 0.0011, WELL_Z - 0.004);
   shine.rotation.y = 0.3;
   const RIPPLE = new THREE.MeshBasicMaterial({ color: '#5a6380', transparent: true, opacity: 0, depthWrite: false });
   const ripple = add(new THREE.RingGeometry(0.85, 1, 32).rotateX(-PI / 2), RIPPLE, slab, '물결', 0);
@@ -350,7 +351,7 @@ export function createMeok({ fxParent = null, onDone = null, outlineScale = 1 } 
   const roll = (P) => { P.y = (P.y ?? 0) + ROLL_EDGE * Math.abs(Math.sin(P.rz ?? 0)); };
   hooks.pose = (P, { state, u, t, once }) => {
     stepInk(t);
-    P.rub = 0; P.step = 0; P.lean = 0; // 먹 앞뒤 · 걸음 · 앞으로 기울임
+    P.rub = 0; P.step = 0; P.lean = 0; P.pop = 0; // 먹 앞뒤 · 걸음 · 앞으로 기울임 · 먹이 쏙 솟음
     if (state === 'idle') { P.ink = 0.85 + 0.04 * Math.sin(t * 1.3); return false; } // 가만히 있을 땐 먹물이 잔잔히 고여 있음
     if (state === 'walk') {
       P.step = u * 3;
@@ -406,6 +407,72 @@ export function createMeok({ fxParent = null, onDone = null, outlineScale = 1 } 
       roll(P);
       return true;
     }
+    if (state === 'notice') {
+      // 깜짝: 무거운 돌이라 폴짝 뛰진 않고 몸이 덜컥 들썩, 꽂힌 먹이 쏙 솟았다 내려앉고 못의 먹물이 톡 튐
+      const jolt = Math.sin(seg(u, 0.05, 0.25) * PI);
+      P.y = 0.006 * jolt;
+      P.lean = -0.06 * jolt;
+      P.pop = outBack(seg(u, 0.08, 0.3)) * (1 - smooth(seg(u, 0.9, 1.2)));
+      if (u > 0.25) { const w = wobble(u - 0.25, 6, 26); P.sy = 1 - 0.06 * w; P.sxz = 1 + 0.03 * w; }
+      if (once('drop', 0.12)) around(2, 0.08, 0.6);
+      P.eyeS = 1 + 0.35 * P.pop;
+      P.blink = 1;
+      P.mouth = 'o';
+      P.bang = u < 0.08 ? 0 : u < 1.0 ? outBack(seg(u, 0.08, 0.28)) : 1 - seg(u, 1.0, 1.3);
+      P.perk = P.pop;
+      return true;
+    }
+    if (state === 'angry') {
+      // 성남: 앞뒤로 쿵쿵 구르며 먹이 탁탁 떨고, 못의 먹물이 부글부글 끓어 톡톡 튐 (몸은 살짝만 붉게)
+      const on = smooth(seg(u, 0.08, 0.2)) * (1 - smooth(seg(u, 0.85, 1.05)));
+      P.lean = 0.07 * Math.sin(u * 22) * on;
+      P.rub = 0.5 * Math.sin(u * 45) * on;
+      P.ink = 1 + 0.12 * Math.abs(Math.sin(u * 30)) * on;
+      P.y = 0.003 * Math.abs(Math.sin(u * 22)) * on;
+      if (on > 0.5 && (once('b1', 0.3) || once('b2', 0.5) || once('b3', 0.7))) around(2, 0.06, 0.5);
+      P.eyes = 'angry';
+      P.blink = 1;
+      P.mouth = 'grit';
+      P.anger = angerPulse(u - 0.12, t);
+      P.red = 0.15 * on;
+      P.perk = on;
+      roll(P);
+      return true;
+    }
+    if (state === 'hit') {
+      // 맞음: 뒤쪽 발 모서리를 축으로 덜컥 젖혀졌다 쿵 · 먹이 휘청, 먹물이 튐
+      if (once('fx', 0)) hooks.hitFx();
+      const w = wobble(u, 6, 26);
+      P.flash = u < 0.12 ? 1 - u / 0.12 : 0;
+      P.lean = -0.16 * Math.exp(-6 * u) * Math.max(0, Math.cos(u * 9)) ;
+      P.rub = -0.8 * w;
+      P.sy = 1 - 0.08 * w;
+      P.sxz = 1 + 0.04 * w;
+      P.ink = 1 - 0.3 * Math.exp(-4 * u);
+      P.eyes = u < 0.6 ? 'squint' : 'open';
+      P.mouth = u < 0.5 ? 'o' : 'frown';
+      return true;
+    }
+    if (state === 'die') {
+      // 쓰러짐: 부르르 떨다 옆 발 모서리를 축으로 기우뚱 넘어가 쿵 · 못의 먹물이 왈칵 쏟아짐 (폴짝 뛰지 않음) → 펑
+      if (once('fx', 0)) hooks.hitFx();
+      P.flash = u < 0.15 ? 1 - u / 0.15 : 0;
+      const shake = (1 - seg(u, 0, 0.3)) * Math.sin(u * 60) * 0.03;
+      const tip = seg(u, 0.25, 0.6);
+      P.rz = shake + (PI / 2) * tip * tip; // 처음엔 느리게, 점점 빨리 넘어감
+      if (u > 0.6) P.rz = PI / 2 - 0.06 * Math.abs(bounce(u - 0.6, 7, 22)); // 쿵 하고 살짝 들썩
+      P.rub = -0.6 * smooth(tip);
+      P.eyes = u < 0.3 ? 'squint' : 'dead';
+      P.mouth = 'wavy';
+      P.blink = 1;
+      P.limp = smooth(seg(u, 0.5, 0.65));
+      roll(P);
+      if (once('spill', 0.58)) { const f = C.forward(), r = new THREE.Vector3(f.z, 0, -f.x); for (let i = 0; i < 7; i++) fling(C.at(slab, 0, Y0, WELL_Z), new THREE.Vector3(-r.x * 0.25 + (Math.random() - 0.5) * 0.12, 0.15 + Math.random() * 0.15, -r.z * 0.25 + (Math.random() - 0.5) * 0.12), 0.9); }
+      if (once('thud', 0.6)) C.puffs(core, 0.0, 4, { size: 0.5, spread: 0.03, rise: 0.012 });
+      if (u > 1.25) P.show = u < 1.4 ? 1 + 0.12 * seg(u, 1.25, 1.4) : 1.12 * (1 - smooth(seg(u, 1.4, 1.52)));
+      if (once('puff', 1.4)) { C.poof(core, 0.04); hooks.dieFx(); }
+      return true;
+    }
     return false;
   };
 
@@ -415,6 +482,7 @@ export function createMeok({ fxParent = null, onDone = null, outlineScale = 1 } 
     slab.rotation.x = P.lean;
     slab.position.set(0, zc * Math.sin(P.lean), zc * (1 - Math.cos(P.lean)));
     stick.position.z = -0.011 + 0.009 * P.rub; // 먹을 앞뒤로 쓱쓱
+    stick.position.y = Y0 + 0.02 * (P.pop ?? 0); // 깜짝 놀라면 먹이 쏙 솟음
     stick.rotation.x = -0.45 + 0.1 * P.rub + 0.03 * Math.sin(t * 1.3);
     stick.rotation.z = -0.2 + 0.04 * Math.sin(t * 0.9);
     const ink = (P.ink ?? 1) * (1 - (P.limp ?? 0)), k = 0.55 + 0.45 * Math.min(1, ink); // 쓰러지면 먹물이 쏟아져 못이 빔 // 먹물 양: 못을 채운 넓이와 높이

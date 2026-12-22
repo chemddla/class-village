@@ -9,6 +9,7 @@
 import { fromCm } from '../shared/world.js';
 import { MONEY_MAX, bagRoom, copyBagFree, itemName } from '../shared/shop.js';
 import { TRADE_REACH, TRADE_KEEP, TRADE_ASK_TIME, TRADE_SLOTS, TRADE_SAY_MAX, cannotTrade } from '../shared/trade.js';
+import { eul, iga } from '../shared/josa.js';
 
 const GAP = 120; // 너무 빠른 연속 누르기는 무시 (ms)
 
@@ -103,7 +104,7 @@ export function setupTrade(room) {
     const have = p.bag.get(id) ?? 0;
     const cur = s.items.get(id) ?? 0;
     const next = Math.max(0, Math.min(have, cur + add));
-    if (next === cur) return add > 0 ? send(me, 'tradeMsg', have ? `가진 ${itemName(id)}을(를) 모두 올렸어요` : '가방에 없는 물건이에요') : undefined;
+    if (next === cur) return add > 0 ? send(me, 'tradeMsg', have ? `가진 ${eul(itemName(id))} 모두 올렸어요` : '가방에 없는 물건이에요') : undefined;
     if (!cur && s.items.size >= TRADE_SLOTS) return send(me, 'tradeMsg', `한 번에 ${TRADE_SLOTS}가지까지 올릴 수 있어요`);
     if (next) s.items.set(id, next); else s.items.delete(id);
     unOk(t);
@@ -177,7 +178,7 @@ export function setupTrade(room) {
     if (!pa || !pb) { end(t, () => '친구가 마을을 떠나서 거래를 그만뒀어요'); return; }
     const fail = (why) => { t.a.lock = t.b.lock = false; unOk(t); tell(t); for (const s of [t.a, t.b]) send(s.sid, 'tradeMsg', why); };
     for (const [s, p] of [[t.a, pa], [t.b, pb]]) {
-      for (const [id, n] of s.items) if ((p.bag.get(id) ?? 0) < n) return fail(`${p.name}님 가방에 ${itemName(id)}이(가) 모자라요. 다시 올려 주세요`);
+      for (const [id, n] of s.items) if ((p.bag.get(id) ?? 0) < n) return fail(`${p.name}님 가방에 ${iga(itemName(id))} 모자라요. 다시 올려 주세요`);
       if ((p.c ?? 0) < s.c) return fail(`${p.name}님 돈이 모자라요. 다시 올려 주세요`);
     }
     // 내 것을 뺀 가방에 받을 것이 다 들어가나 (가방 칸·한 칸 개수), 돈은 MONEY_MAX 까지
@@ -187,7 +188,7 @@ export function setupTrade(room) {
       copyBagFree(p.bag, bag);
       for (const [id, n] of give.items) { const l = (bag.get(id) ?? 0) - n; if (l > 0) bag.set(id, l); else bag.delete(id); }
       for (const [id, n] of get.items) {
-        if (bagRoom(bag, id, p.bl) < n) return `${p.name}님 가방에 ${itemName(id)}을(를) 넣을 자리가 없어요`;
+        if (bagRoom(bag, id, p.bl) < n) return `${p.name}님 가방에 ${eul(itemName(id))} 넣을 자리가 없어요`;
         bag.set(id, (bag.get(id) ?? 0) + n);
       }
       if ((p.c ?? 0) - give.c + get.c > MONEY_MAX) return `${p.name}님은 돈을 더 가질 수 없어요`;

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { plantGeometry } from './village.js';
 import { toon, vertexColorToon, addOutline } from './materials.js';
-import { FLOWER_COLORS } from '../../shared/world.js';
+import { FLOWER_COLORS, FLOWER_SPECIES } from '../../shared/world.js';
 
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -31,10 +31,10 @@ SPECIES.forEach((sp, r) => COLORS.forEach((c, i) => {
   mesh.position.set((i - (COLORS.length - 1) / 2) * 0.9, 0, (r - 1.5) * 0.9);
   addOutline(mesh, 0.012);
   scene.add(mesh);
-  if (i === 0) tags.push([mesh.position.clone().add(new THREE.Vector3(-0.6, 0.2, 0)), sp]);
+  if (i === 0) tags.push([mesh.position.clone().add(new THREE.Vector3(-0.6, 0.2, 0)), FLOWER_SPECIES[sp].name]);
 }));
 const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 100);
-camera.position.set(0, ...(new URLSearchParams(location.search).get('only') ? [0.9, 2] : [1.6, 4.4]));
+camera.position.set(0, ...(new URLSearchParams(location.search).get('only') ? [0.9, 2] : [3, 6.2]));
 const ctl = new OrbitControls(camera, canvas);
 ctl.target.set(0, 0.15, 0);
 const els = tags.map(([, t]) => Object.assign(document.body.appendChild(document.createElement('div')), { className: 'tag', textContent: t }));

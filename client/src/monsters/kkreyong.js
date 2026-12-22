@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { canvasTexture } from '../villager/textures.js';
 import { syncToon } from '../villager/toon.js';
 import { angerMark, angerPulse } from './anger.js';
+import { deathPoof, stepPoof } from './poof.js';
 
 const PI = Math.PI;
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
@@ -166,6 +167,10 @@ export function createKkreyong({ fxParent = null, onDone = null, outlineScale = 
   const toFx = (v) => (fxParent ? v : root.worldToLocal(v));
   const k = () => (fxParent ? root.scale.x : 1);
 
+  // 쓰러질 때 펑 (poof.js: 가운데 구름 · 바닥 먼지 띠 · 꼬리 김)
+  function poof(size = 1) {
+    parts.push(...deathPoof(fx, toFx(tilt.localToWorld(new THREE.Vector3(0, 0.04, 0))), k(), fxParent ? root.position.y : 0, { size }));
+  }
   function puffs(n) {
     const c = toFx(tilt.localToWorld(new THREE.Vector3(0, 0.04, 0)));
     for (let i = 0; i < n; i++) {
@@ -236,6 +241,7 @@ export function createKkreyong({ fxParent = null, onDone = null, outlineScale = 
         parts.splice(i, 1);
         continue;
       }
+      if (p.kind === 'poof') { stepPoof(p, dt); continue; }
       if (p.kind === 'puff') {
         p.v.multiplyScalar(1 - 4 * dt);
         p.m.position.addScaledVector(p.v, dt);
@@ -384,7 +390,7 @@ export function createKkreyong({ fxParent = null, onDone = null, outlineScale = 
       P.mouth = 'wavy';
       P.blink = 1;
       if (u > 1.45) P.show = u < 1.6 ? 1 + 0.12 * seg(u, 1.45, 1.6) : 1.12 * (1 - smooth(seg(u, 1.6, 1.72)));
-      if (once('puff', 1.6)) puffs(7);
+      if (once('puff', 1.6)) poof();
     } else if (state === 'doodle') {
       // 폴짝 물구나무 → 거꾸로 선 채 박박 (어디로 갈지는 밖에서 몸을 옮김)
       P.flip = PI * smooth(seg(u, 0.1, 0.45)) + (u > 0.45 ? Math.sin(t * 9) * 0.06 : 0);

@@ -23,8 +23,6 @@ const prof = (k, pts) => { // 꺾은선 사이를 부드럽게 이은 값
 const W = (k) => prof(k, [[0, 0], [0.0096, 0.009], [0.04, 0.016], [0.112, 0.024], [0.24, 0.026], [0.5, 0.023], [0.7, 0.017], [0.88, 0.011], [1, 0.0075]]); // 옆 반지름 (머리가 넓적)
 const H = (k) => prof(k, [[0, 0], [0.0096, 0.007], [0.04, 0.012], [0.112, 0.019], [0.26, 0.024], [0.5, 0.024], [0.7, 0.02], [0.88, 0.014], [1, 0.009]]); // 위아래 반지름
 const YC = (k) => prof(k, [[0, 0.022], [0.16, 0.026], [1, 0.027]]); // 몸 가운데 높이 (주둥이는 살짝 낮게)
-const KJ = 0.56; // 꼬리가 꺾이는 마디
-const ZJ = ZF - KJ * LEN;
 const FACE = { c: [0, 0.026, 0.03], r: [0.026, 0.022, 0.028] }; // 얼굴을 붙이는 머리 앞 둥근 면
 
 // 무늬: 올리브빛 등, 크림빛 배, 옆구리에 뱀 같은 검은 얼룩 띠 (가물치 특징)
@@ -32,14 +30,21 @@ const C_BACK = new THREE.Color('#5d5a37'), C_DARK = new THREE.Color('#2b2a1c'), 
 function skinColor(k, a, out) { // a: 둘레 각 (0 = 오른쪽 옆, π/2 = 등, -π/2 = 배)
   const up = Math.sin(a);
   out.copy(C_BACK).lerp(C_BELLY, Math.min(1, Math.max(0, (-up - 0.25) / 0.35))); // 배는 밝게
-  if (k > 0.136 && up > -0.45) { // 머리 앞(얼굴)은 비우고 옆·등에 얼룩
-    const z = k * 21, side = Math.cos(a); // 몸 길이를 따라 얼룩이 7~8 개 (가물치처럼 촘촘히)
-    // 띠가 곧게 이어지지 않게 둘레 방향 물결을 섞어 끊긴 얼룩 조각으로 (뱀 무늬처럼 들쭉날쭉)
-    const blot = Math.sin(z * 2.1 + 0.8 * Math.sin(z * 1.3) + side * 0.9) * 0.5 + Math.sin(z * 3.7 + up * 3.4 + (side > 0 ? 1.7 : 0)) * 0.35 + Math.sin(up * 6 + z * 0.9 + side * 2.3) * 0.3;
-    const d = Math.min(1, Math.max(0, (blot - 0.3) / 0.1));
-    out.lerp(C_DARK, d * 0.9);
+  if (k > 0.15 && k < 0.97 && up > -0.5 && up < 0.8) { // 얼굴은 비우고, 양옆에 똑같이: 옆구리 가운데 큰 얼룩 한 줄 + 그 위에 작은 얼룩 한 줄 (가물치 무늬)
+    // 좌우 같은 무늬 (위에서 볼 때 등 한가운데서 어긋나지 않게)
+    const z = k * 7;
+    const ph = z + 0.25 * Math.sin(z * 1.7); // 얼룩 간격을 살짝 들쭉날쭉
+    const n = Math.round(ph), t = ph - n; // 가까운 큰 얼룩 번호와 그 가운데서 떨어진 정도
+    const sz = 0.85 + 0.3 * Math.sin(n * 2.7 + 1); // 얼룩마다 크기가 조금씩 다름
+    const yb = 0.06 + 0.1 * Math.sin(n * 1.9); // 높이도 조금씩 오르내림
+    const edge = 0.07 * Math.sin(up * 6 + z * 7) + 0.05 * Math.sin(z * 13 - up * 4); // 둥근 가장자리를 살짝 울퉁불퉁하게
+    const dBig = 1 - Math.hypot(t / (0.3 * sz), (up - yb) / (0.38 * sz)) + edge;
+    const n2 = Math.round(ph + 0.5), t2 = ph + 0.5 - n2; // 위 줄 작은 얼룩은 큰 얼룩 사이사이에
+    const dSmall = 1 - Math.hypot(t2 / 0.16, (up - 0.6) / 0.13) + edge * 0.7;
+    const d = smooth(Math.min(1, Math.max(0, (Math.max(dBig, dSmall) + 0.02) / 0.14)));
+    out.lerp(C_DARK, d * 0.88);
   }
-  if (up > 0.75) out.lerp(C_DARK, 0.25); // 등줄기는 조금 어둡게
+  if (up > 0.8) out.lerp(C_DARK, 0.35 * (up - 0.8) / 0.2); // 등 한가운데는 고르게 조금 어둡게
   return out;
 }
 // k0~k1 구간 몸통 (끝은 한 점으로 닫음). 꼭짓점마다 무늬 색을 칠한다
@@ -100,10 +105,10 @@ export function createGamul({ fxParent = null, onDone = null, outlineScale = 1 }
   // 몸·지느러미는 한 덩어리로 만들고, 퍼덕일 때는 허리 뒤쪽 꼭짓점을 좌우로 휘어 꼬리를 친다 (마디 이음새가 없게)
   const bendables = [];
   const bend = (m) => { bendables.push(m); return m; };
-  const bodyMesh = bend(add(trunk(0, 1, 64), PAINT, core, '몸', 0.0014));
+  const bodyMesh = bend(add(trunk(0, 1, 160, 40), PAINT, core, '몸', 0.0014));
   // 꼬리지느러미: 둥근 부채
   const fanSh = new THREE.Shape();
-  fanSh.absellipse(ZT - 0.017, YC(1), 0.019, 0.021, 0, PI * 2, false, 0);
+  fanSh.absellipse(ZT - 0.02, YC(1), 0.023, 0.025, 0, PI * 2, false, 0); // 크고 둥근 부채
   bend(add(new THREE.ExtrudeGeometry(fanSh, { depth: 0.0018, bevelEnabled: false, curveSegments: 24 }).rotateY(-PI / 2).translate(0.0009, 0, 0), FIN, core, '꼬리지느러미', 0.0012));
   // 등지느러미: 등을 따라 꼬리까지 길게 이어짐
   const dorsal = new THREE.Group(); // 지느러미 밑동 높이를 축으로 세웠다 눕혔다
@@ -251,19 +256,54 @@ export function createGamul({ fxParent = null, onDone = null, outlineScale = 1 }
   };
   const BUBBLE = mat('#8c7a5a', 0.6); // 흙탕물 거품 (하얀 연기 대신)
   const bubble = (n, size = 0.18) => C.puffs(C.body, 0.0, n, { m: BUBBLE, size, spread: 0.015, rise: 0.012 });
+  // 흙탕물 고리: 숨은 자리에서 둥글게 번졌다 사라짐 (몸이 안 보여도 어디 있는지 알 수 있게)
+  const RINGG = new THREE.RingGeometry(0.87, 1, 40).rotateX(-PI / 2);
+  const rings = [];
+  const mudRing = (big = 1) => {
+    const m = new THREE.MeshBasicMaterial({ color: '#6b5236', transparent: true, opacity: 0.55, depthWrite: false });
+    const o = new THREE.Mesh(RINGG, m);
+    o.userData.noOutline = true;
+    o.renderOrder = 2;
+    const p = C.at(core, 0, 0, -0.025); // 몸 한가운데
+    o.position.set(p.x, floorAt() + 0.0015 * kk(), p.z);
+    C.fx.add(o);
+    rings.push({ o, m, age: 0, big });
+  };
+  const stepRings = (dt) => {
+    for (let i = rings.length - 1; i >= 0; i--) {
+      const q = rings[i];
+      q.age += dt;
+      const a = q.age / 0.9;
+      if (a >= 1) { C.fx.remove(q.o); q.m.dispose(); rings.splice(i, 1); continue; }
+      q.o.scale.setScalar(kk() * q.big * (0.02 + 0.06 * (1 - (1 - a) ** 2)));
+      q.m.opacity = 0.55 * (1 - a);
+    }
+  };
   hooks.hitFx = () => splash(core, 0.02, 5, 0.25, 0.75);
   hooks.dieFx = () => splash(core, 0.02, 8, 0.35, 0.9);
 
+  let ringT = null;
   hooks.pose = (P, { state, u, t, once }) => {
     stepMud(t);
-    P.tail = Math.sin(t * 3) * 0.25; P.sink = 0; // 꼬리 퍼덕 · 진흙에 잠긴 정도
-    if (state === 'idle') { P.dorsal = Math.sin(t * 4); return false; }
+    stepRings(ringT === null ? 0 : Math.min(0.05, Math.max(0, t - ringT)));
+    ringT = t;
+    P.tail = Math.sin(t * 3) * 0.25; P.sink = 0; P.flop = 0; // 꼬리 퍼덕 · 진흙에 잠긴 정도 · 쓰러진 뒤 꼬리 파닥
+    if (state === 'idle') {
+      // 지느러미 살랑 · 가끔 입을 뻐끔 벌려 흙탕물 방울 하나
+      P.dorsal = Math.sin(t * 4);
+      const c = t % 5;
+      if (c > 2 && c < 2.5) { const k = Math.sin(seg(c, 2, 2.5) * PI); P.mouth = k > 0.3 ? 'o' : P.mouth; P.rx = -0.05 * k; }
+      if (c > 2.2 && once(`gulp${Math.floor(t / 5)}`, 0)) bubble(1, 0.14);
+      return false;
+    }
     if (state === 'walk') {
       const f = (u * 2.4) % 1;
       P.tail = Math.sin(u * 2.4 * PI * 2) * 0.7;
       P.ry = Math.sin(u * 2.4 * PI * 2) * 0.12;
       P.y = Math.abs(Math.sin(f * PI)) * 0.01;
       P.dorsal = Math.sin(u * 14);
+      P.rz = Math.sin(u * 2.4 * PI * 2 + 0.6) * 0.1; // 퍼덕일 때 몸이 좌우로 뒤척 (꼬리와 반 박자 어긋나게)
+      if (f < 0.1 && once(`step${Math.floor(u * 2.4)}`, 0)) splash(core, 0.0, 1, 0.12, 0.5, -0.03); // 내려앉을 때마다 진흙 한 점
       return true;
     }
     if (state === 'dive') {
@@ -275,6 +315,7 @@ export function createGamul({ fxParent = null, onDone = null, outlineScale = 1 }
       if (once('in', 0.5)) splash(core, 0.01, 8, 0.3, 1, 0.04);
       if (once('b1', 0.85) || once('b2', 1.25) || once('b3', 1.6)) { bubble(2); splash(core, 0.0, 2, 0.08, 0.6, 0.03); } // 숨어 있는 동안 보글보글
       if (once('out', 1.85)) splash(core, 0.01, 9, 0.35);
+      for (let i = 0; i < 3; i++) if (once(`ring${i}`, 0.7 + i * 0.38)) mudRing(1 - i * 0.15); // 숨어 있는 자리에 흙탕물 고리가 번짐
       if (u > 2.3) { P.eyes = 'happy'; P.mouth = 'cat'; }
       return true;
     }
@@ -289,7 +330,7 @@ export function createGamul({ fxParent = null, onDone = null, outlineScale = 1 }
       if (u >= 0.27) {
         P.z = lerp(0.08 * smooth(jump), 0, back);
         P.y = Math.sin(jump * PI) * 0.05 + Math.sin(back * PI) * 0.015;
-        P.rx = -0.35 * Math.sin(jump * PI);
+        P.rx = -0.4 * Math.sin(jump * PI * 2) * (u < 0.47 ? 1 : 0); // 머리를 쳐들고 뛰어올라 → 내려올 땐 주둥이부터 덮침
       }
       if (u >= 0.47 && u < 0.75) { const w = wobble(u - 0.47, 8, 26); P.sy = 1 - 0.22 * w; P.sxz = 1 + 0.14 * w; P.mouth = 'grit'; }
       if (once('splat', 0.47)) splash(core, 0.01, 10, 0.4, 1.1, 0.03);
@@ -323,15 +364,19 @@ export function createGamul({ fxParent = null, onDone = null, outlineScale = 1 }
       }
       if (once('in', 0.45)) splash(core, 0.01, 9, 0.35, 1, 0.04); // 잠길 때 진흙이 철퍽
       if (once('bub', 0.75) || once('bub2', 1.0)) bubble(3); // 물속에서 보글
+      if (once('sr1', 0.62)) mudRing(1); // 숨은 자리에 흙탕물 고리 (곧 솟구칠 자리)
+      if (once('sr2', 0.95)) mudRing(0.8);
       if (once('out', 1.22)) { splash(C.body, 0.01, 11, 0.45, 1); bubble(5, 0.25); } // 솟구치는 흙탕물
       if (once('land', 1.85)) splash(core, 0.01, 7, 0.3);
       return true;
     }
+    if (state === 'die' && u > 0.55) { const d = u - 0.55; P.flop = -0.5 * Math.abs(Math.sin(d * 20)) * Math.exp(-3.5 * d); } // 땅에 박히지 않게 위로만 // 배를 뒤집고 누워 꼬리를 파닥파닥 하다 잠잠
     return false;
   };
 
   hooks.apply = (P) => {
-    bendAll(P.tail * (1 - P.limp));
+    P.red *= 0.12; // 화날 때 몸이 주황으로 확 물들지 않게 살짝만
+    bendAll(P.tail * (1 - P.limp) + P.flop);
     dorsal.scale.y = 1 + 0.15 * (P.dorsal ?? 0) + 0.3 * P.perk;
     for (const f of fins) f.rotation.x = 0.3 * Math.sin(P.tail * 3);
     // 몸이 길어서 바닥 한가운데를 축으로 숙이거나 쳐들면 꼬리·주둥이가 땅에 박힌다.

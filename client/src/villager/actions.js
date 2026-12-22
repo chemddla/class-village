@@ -715,7 +715,6 @@ export const CLUB_STYLES = {
 // (손을 몸 가까이 둔 채 몽둥이만 아래로 세우면 지팡이를 짚는 꼴이 된다)
 const CLUB_RAISE = [BACK_R.pos, BACK_R.dir];
 const SLAM_HIT = [[0.02, 0.125, 0.14], [-0.5, -0.3, 0.81]];
-const SLAM_END = [[0.02, 0.118, 0.14], [-0.48, -0.38, 0.79]];
 // 더블 점프 내리찍기의 끝 자세: 찍은 자리에서 멈추지 않고 왼쪽 아래로 더 쓸고 나간다 (몸 가운데에서 끝나면 휘두르다 만 것처럼 어색하다)
 const SLAM_SWEEP = [[0.05, 0.115, 0.135], [-0.3, -0.42, 0.86]];
 // 두 다리를 따로 굽혀 선다: [엉덩이, 무릎] 각도 (k = 0~1 로 원래 자세에서 섞음). 발바닥은 땅과 나란히,
@@ -749,7 +748,6 @@ const SHOULDER_R = [-0.068, 0.166, 0]; // 몸통 기준 오른 어깨 자리
 // 팔을 뻗었을 때 어깨에서 쥔 자리까지: 다 편 길이(윗팔 0.09 + 아래팔 0.078 + 손 안의 소켓 0.05 = 0.218)보다 조금 짧게.
 // 이 근처에서는 길이가 조금만 짧아도 팔꿈치가 크게 굽는다 (0.212 → 27도, 0.2165 → 15도쯤)
 const REACH = 0.2165;
-const DOWN = [-0.35, -1, -0.1]; // 팔을 뻗을 때 팔꿈치는 아래(살짝 바깥)를 향한다
 const SWORD_READY = { arm: [0, -0.55, 0.83], reach: 0.12, dir: [-0.15, 0.55, 0.82], pole: [-0.5, -1, 0] }; // 평소 들고 있던 자세와 가까운 시작점
 const key = (u, arm, reach, dir, pole, ease, line) => ({ u, arm, reach, dir, pole, ease, line });
 // 사선 베기 면: 어깨를 지나는 면 하나 위에서 팔과 칼이 함께 돈다 (칼끝이 그 면 위에 곧은 사선 원호를 그린다).
@@ -1526,11 +1524,12 @@ function pickMine(again) {
 // 삽질: 삽날을 눕혀(들고 다닐 때와 다른 면이 위로 보이게) 앞 땅에 낮게 대고 → 몸을 실어 흙 속으로 쑥 밀어 넣고(맞는 순간) → 자루 끝을 눌러
 // 삽날을 들며 흙을 퍼 → 흙을 담은 채 들어 올려 → 허리를 오른쪽으로 틀며 삽날을 뒤집어 휙 던지고 → 제자리. 구덩이 파기에 쓴다
 const DIG_FLAT = -Math.PI / 2; // 자루 둘레로 돌려 삽날을 눕힌 각 (fx.grip.twist). 들고 다닐 때 보이는 면 대신 짙은 원목 테두리 면이 위로 보이게
-const SHOVEL_SET = [[-0.01, 0.115, 0.15], [0.03, -0.5, 0.87]]; // 삽날을 눕혀 앞 땅에 댐
-const SHOVEL_IN = [[-0.01, 0.06, 0.19], [0.03, -0.42, 0.91]]; // 흙 속으로 쑥 밀어 넣음
-const SHOVEL_SCOOP = [[-0.01, 0.05, 0.15], [0.2, -0.35, 0.92]]; // 자루 끝을 눌러 삽날을 듦 (흙이 담김)
-const SHOVEL_LIFT = [[-0.02, 0.15, 0.14], [0.2, 0.6, 0.77]]; // 흙을 담아 들어 올림
-const SHOVEL_TOSS = [[-0.06, 0.16, 0.12], [-0.5, 0.6, 0.62]]; // 오른쪽으로 휙
+// 왼손은 자루를 따라 17cm 뒤(손잡이 쪽)를 쥔다: 자루를 앞으로 곧게 눕히면 그 자리가 가슴 속이 되어 자루가 몸을 뚫는다. 손을 앞으로 빼고 자루를 비스듬히 세운다
+const SHOVEL_SET = [[-0.025, 0.105, 0.18], [0.53, -0.52, 0.67]]; // 삽날을 눕혀 앞 땅에 댐
+const SHOVEL_IN = [[-0.035, 0.155, 0.185], [0.44, -0.43, 0.79]]; // 흙 속으로 쑥 밀어 넣음
+const SHOVEL_SCOOP = [[-0.035, 0.09, 0.18], [0.12, -0.44, 0.89]]; // 자루 끝을 눌러 삽날을 듦 (흙이 담김)
+const SHOVEL_LIFT = [[-0.035, 0.21, 0.17], [0.79, 0.43, 0.43]]; // 흙을 담아 들어 올림
+const SHOVEL_TOSS = [[-0.055, 0.15, 0.19], [-0.35, 0.86, 0.4]]; // 오른쪽으로 휙
 const dig = {
   duration: 1.35, hitAt: 0.38, equip: 'shovel', rate: 34,
   fn(u, P, fx) {
@@ -2856,6 +2855,11 @@ export const KNIGHT_BASH = { dur: 0.36, push: [0.08, 0.2], hit: 0.18 }; // 밀�
   };
   // 방패 들기 (기사 2차 액티브): 막기 자세에서 방패를 다 세운 순간(0.42초)에 멈춰 버틴다. 떼면 main.js 가 끝낸다
   ACTIONS.knightGuard = { duration: 0.2, hold: true, equip: 'knightSword', fn: (u, P, fx, sec) => ACTIONS.knightBlock.fn(0.42 / 0.6, P, fx, sec) };
+  // 방어태세 (기사 Lv 35 액티브): 방패를 앞에 쿵 세우며 낮게 앉아 버텼다가 (hitAt: 보호막이 생기는 때) 일어난다
+  ACTIONS.knightStance = {
+    duration: 0.9, hitAt: 0.3, equip: 'knightSword',
+    fn: (u, P, fx, sec) => ACTIONS.knightBlock.fn(kf(u, [0, 0], [0.3, 0.24], [0.7, 0.68], [1, 1]), P, fx, sec), // 막기 자세를 천천히: 쿵 받치는 순간을 길게
+  };
   const W = ACTIONS.swordWhirl;
   ACTIONS.knightWhirl = {
     ...W, equip: 'knightSword',
@@ -2889,6 +2893,7 @@ export function createAnimator(rate = 18) {
   let off = 0;
   let blendFrom = null;
   let blendT = null; // 섞기 시작한 때 (offset 으로 중간부터 시작해도 처음부터 센다)
+  let link = 0; // 앞 동작의 팔 · 칼 자세에서 이만큼(초) 섞어 이어 붙인다 (equipment.js linkArms)
   let regrip = false; // 이번 동작은 쥔 자리도 앞 동작에서 섞어 옮긴다 (equipment.js fx.regrip)
   let speed = 1; // 일회성 동작 재생 빠르기 (로그 단도: 단검 베기를 빠르게)
   let warp = 0; // 빠르기 때문에 더 흐른 시간 (초)
@@ -2913,6 +2918,7 @@ export function createAnimator(rate = 18) {
       blendFrom = fromLoop || resume || prev ? { ...cur } : null;
       blendT = null;
       regrip = resume;
+      link = ACTIONS[next]?.armLink?.[name] ?? 0;
       name = ACTIONS[next] ? next : 'idle';
       start = null;
       warp = 0;
@@ -2960,6 +2966,7 @@ export function createAnimator(rate = 18) {
           }
         }
       }
+      if (link) { fx.armLink = link; link = 0; }
       if (regrip) { fx.regrip = def.blendIn ?? BLEND_IN; regrip = false; }
       // 장비가 들고 다니는 동안 몸 자세에 더하는 값 (equipment.js EQUIPMENT[].pose · 대검)
       const add = rig.carryPose?.(name);

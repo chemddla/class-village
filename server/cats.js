@@ -4,7 +4,7 @@
 // 주운 것·꺾은 꽃은 고양이 바구니(서버가 셈)에 모이고, 가끔 쳐다보던 학생에게 몇 개를 실제로 준다 (give)
 // 맡은 화면이 STALE 동안 소식이 없으면(탭을 내렸거나 나갔으면) 다음 학생에게 넘긴다
 import { stBump } from '../shared/title.js';
-import { FIELD_MOBS, FISH, WORLD, FLOWER_ITEMS, flowerSpotItem, PICK_FLOWER_REACH, toCm, fromCm, waterNear, isBlocked } from '../shared/world.js';
+import { FIELD_MOBS, FISH, WORLD, flowerSpotItem, PICK_FLOWER_REACH, toCm, fromCm, waterNear, isBlocked } from '../shared/world.js';
 import { bagRoom } from '../shared/shop.js';
 import { CATS, CAT_HUNT, catLevel, catDmg } from '../shared/cats.js';
 import { buildLevel } from '../shared/ages.js';

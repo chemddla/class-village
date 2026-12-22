@@ -86,7 +86,6 @@ export function closeModal() {
   modal.el.remove();
   modal = null;
 }
-export const artModalOpen = () => !!modal;
 
 // ── 그림판: start 는 처음 그림 (데이터 주소 · 캔버스 · 없으면 흰 종이) · 다 그리면 onHang(그림 데이터 주소) ──
 export function openDrawer(start, onHang) {

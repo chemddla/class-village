@@ -31,7 +31,9 @@ function finish(g, crystal) {
   const light = new THREE.PointLight('#ffcf7a', 0, 0.6);
   light.position.copy(crystal.position);
   g.add(light);
-  g.userData.staff = { crystal, light };
+  const orb = new THREE.Group(); // 기를 모을 때 부푸는 빛 자리: 연습용 완드는 비워 둔다 (equipment.js 가 늘 찾는다)
+  g.add(orb);
+  g.userData.staff = { crystal, light, orb };
   return grip(g);
 }
 // 굽은 나무 대: 점들을 잇는 관, 아래(r0)에서 끝(r1)으로 갈수록 가늘다. 양 끝은 공으로 막는다

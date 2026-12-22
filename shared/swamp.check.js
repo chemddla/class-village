@@ -99,11 +99,16 @@ console.log(`swamp.check (물길·진흙): ok — 구역 ${zoneArea.join(' · ')
 
 // 필드보스 늪지기 만년필: 자는 자리가 비어 있고, 싸움터가 늪 안이며, 보스 이름이 숲 보스와 겹치지 않음
 {
-  const { SWAMP_BOSS, SWAMP_MOBS } = await import('./swamp.js');
+  const { SWAMP_BOSSES, SWAMP_MOBS, SWAMP_POND, POND_WATER } = await import('./swamp.js');
   const { FOREST_BOSSES } = await import('./forest.js');
   const { MONSTERS } = await import('./world.js');
   const { LOOT_OF } = await import('./loot.js');
-  const B = SWAMP_BOSS;
+  assert.equal(new Set(SWAMP_BOSSES.map((b) => b.id)).size, SWAMP_BOSSES.length, '늪 보스 이름이 겹치지 않음');
+  assert.equal(swampZone(SWAMP_POND.x, SWAMP_POND.z), 1, '연잎 못은 버들 웅덩이');
+  assert.ok(isBlocked(SWAMP_POND.x, SWAMP_POND.z), '연잎 못 가운데는 깊은 물');
+  for (let a = 0; a < 32; a++) assert.ok(!swampBlocked(SWAMP_POND.x + Math.sin(a * Math.PI / 16) * (POND_WATER + 1.5), SWAMP_POND.z + Math.cos(a * Math.PI / 16) * (POND_WATER + 1.5), 1.2), '연잎 못 물가 둘레 비어 있음');
+  assert.ok(Math.hypot(SWAMP_BOSSES[0].x - SWAMP_BOSSES[1].x, SWAMP_BOSSES[0].z - SWAMP_BOSSES[1].z) > SWAMP_BOSSES[0].arena + SWAMP_BOSSES[1].arena + 20, '두 보스 싸움터가 멀리 떨어짐');
+  for (const B of SWAMP_BOSSES) {
   assert.equal(MONSTERS[B.kind]?.lv, B.lv, '보스 레벨');
   assert.ok(LOOT_OF[B.kind]?.boss, '보스 부산물');
   assert.ok(!swampBlocked(B.x, B.z, 1.2) && inSwamp(B.x, B.z), '보스 자리 비어 있음');
@@ -112,7 +117,8 @@ console.log(`swamp.check (물길·진흙): ok — 구역 ${zoneArea.join(' · ')
   for (let a = 0; a < 64; a++) for (let r = 2; r < B.arena; r += 2) { all++; if (!swampBlocked(B.x + Math.sin(a / 64 * Math.PI * 2) * r, B.z + Math.cos(a / 64 * Math.PI * 2) * r, 0.6)) open++; }
   assert.ok(open / all > 0.6, `싸움터가 넉넉히 비어 있음 ${(open / all * 100).toFixed(0)}%`);
   assert.ok(SWAMP_MOBS.every((m) => Math.hypot(m.x - B.x, m.z - B.z) > B.arena - 4), '싸움터 안에 일반 몬스터 없음');
-  console.log(`swamp.check (보스): ok · 싸움터 빈 곳 ${(open / all * 100).toFixed(0)}%`);
+  console.log(`swamp.check (보스 ${B.kind}): ok · 싸움터 빈 곳 ${(open / all * 100).toFixed(0)}%`);
+  }
 }
 
 // 늪 채집: 나무·바위·풀 자리가 늪 안 걸을 수 있는 곳 둘레에 있고, 늪 목재·돌·풀이 나오며, 쓰러뜨리거나 깨면 지나간다 · 웅덩이에서 늪 물고기

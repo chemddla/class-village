@@ -195,6 +195,11 @@ const KINDS = {
   petal: { colors: [0xff9fb8, 0xfff07a, 0xffffff, 0xc7a8ff], size: [0.04, 0.06], g: 1.6, drag: 3.5, life: [0.8, 1.2], speed: [0.6, 1.5], up: [1, 2.2], flat: true },
   bleed: { colors: [0xd8323c, 0xa81e2a, 0xff5a5f], size: [0.035, 0.06], g: 12, drag: 1.2, life: [0.4, 0.65], speed: [0.5, 1.4], up: [1, 2] }, // 출혈 핏방울 (어쌔신)
   splash: { colors: [0xbfe8ff, 0xffffff, 0x8fd3f7], size: [0.04, 0.075], g: 12, drag: 1.2, life: [0.45, 0.7], speed: [0.8, 2], up: [2.5, 4.2] },
+  spark: { colors: [0xfff27a, 0xffd21a, 0xffffff], glow: true, size: [0.035, 0.06], g: 0, drag: 6, life: [0.15, 0.3], speed: [2, 4], up: [-0.5, 0.5] }, // 감전 (STATUS.shock): 몸 둘레에 파직 튀는 짧은 노란 불꽃
+  mud: { colors: [0x6b5232, 0x84663e, 0x4f3b22, 0xa8d3e8], size: [0.07, 0.14], g: 14, drag: 0.9, life: [0.6, 0.95], speed: [2, 4.5], up: [3, 6.5] }, // 보스가 쿵 내려앉을 때 높이 튀는 진흙덩이 (물방울 조금)
+  miasma: { colors: [0x8fc23a, 0x74a82c, 0xa6d24a, 0x9a72cc], puff: true, size: [0.45, 0.8], g: -0.35, drag: 2.5, life: [1.1, 1.7], speed: [0.1, 0.45], up: [0.15, 0.5] }, // 독 안개 덩어리 (크고 느리게 피어오름)
+  poison: { colors: [0x9cd24e, 0x7cb342, 0xc8e86a, 0xa77ad8], puff: true, size: [0.07, 0.12], g: -0.8, drag: 3, life: [0.6, 1], speed: [0.2, 0.6], up: [0.4, 1] }, // 중독 (STATUS.poison): 연둣빛·보랏빛 독 거품이 몽글몽글 떠오름
+  ink: { colors: [0x26304a, 0x3a4560, 0x1a2236], size: [0.04, 0.07], g: 8, drag: 1.5, life: [0.4, 0.6], speed: [0.4, 1], up: [0.6, 1.4] }, // 시야 가림 (STATUS.blind): 머리에서 튀는 먹물 방울
   goo: { colors: [0xf2b53a, 0xe89a1f, 0xffd36b], size: [0.06, 0.1], g: 3, drag: 2, life: [0.6, 0.9], speed: [0.3, 0.7], up: [0.1, 0.4] }, // 느려짐 (STATUS.slow): 발밑에 뚝뚝 떨어지는 끈적한 꿀빛 방울
   pour: { colors: [0xbfe8ff, 0xffffff, 0x8fd3f7], size: [0.025, 0.045], g: 9, drag: 0.4, life: [0.6, 0.9], speed: [0.35, 0.8], up: [-0.5, 0.1] }, // 물뿌리개 주둥이에서 졸졸 떨어지는 물줄기
   paint: { colors: [0xff5a5f, 0xffd23f, 0x3dbb6a, 0x4f8de8, 0xb06ee0, 0xff8fc0], size: [0.05, 0.09], g: 12, drag: 1.2, life: [0.5, 0.8], speed: [1, 2.4], up: [2, 3.6] }, // 물감통 대장: 알록달록 물감 방울

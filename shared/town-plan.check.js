@@ -12,7 +12,7 @@ const roads = ROADS.filter((r) => !DROP_ROADS.some((d) => d.every((v, i) => v ==
 const onOld = (x, z, m = 0) => roads.some((r) => x > r[0] - m && x < r[1] + m && z > r[2] - m && z < r[3] + m);
 const now = movedPlots(PLOTS).flatMap((p) => [p, ...(p.hut ? [{ ...p.hut, id: `${p.id} 관리 건물`, door: p.door }] : [])]);
 const zones = HOUSE_ZONES.map((q) => ({ ...q, id: `집 구역 ${q.id}` }));
-const decor = DECOR_SPOTS.filter((s) => !s.lv && !(s.area && s.area.rects) && !MOVE_DECOR.includes(s.id) && !inPlaza(s.x, s.z, 1.5)); // 광장 안 장식은 넓힌 광장에 맞춰 다시 놓는다
+const decor = DECOR_SPOTS.filter((s) => !s.lv && !(s.area && (s.area.rects || s.area.cells)) && !MOVE_DECOR.includes(s.id) && !inPlaza(s.x, s.z, 1.5)); // 광장 안 장식은 넓힌 광장에 맞춰 다시 놓는다
 const inBox = (b, x, z, m) => Math.abs(x - b.x) < b.w / 2 + m && Math.abs(z - b.z) < b.d / 2 + m;
 const boxHit = (a, b, m) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 + m && Math.abs(a.z - b.z) < (a.d + b.d) / 2 + m;
 const land = (x, z, inset) => islandN(x, z) < shoreN(x, z) - inset;

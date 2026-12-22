@@ -4,22 +4,24 @@ import { ei } from './emoji-icons.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { dgGateOf } from '../../shared/world.js';
-import { DG, DG_SLOTS, DG_PATH, DG_LONG, DG_DIFFS, DUNGEONS, DG_KIND, dgOf, dgMobLv, dgLvRange, dgEntryLv, dgFee, dgExitPortal, dgClearPortal, DG_OPEN, inDen } from '../../shared/dungeon.js';
-import { toon, swayToon, paint, vertexColorToon, addOutline, tiled, instancedCells } from './materials.js';
-import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, seasonLeaves, FAR_SEG } from './village.js';
+import { DG, DG_SLOTS, DG_PATH, DG_LONG, DG_DIFFS, DUNGEONS, DG_KIND, dgOf, dgReach, dgZoneAt, dgMobLv, dgLvRange, dgEntryLv, dgFee, dgExitPortal, dgClearPortal, DG_OPEN, inDen, dgMudDepth } from '../../shared/dungeon.js';
+import { toon, noSnow, swayToon, paint, vertexColorToon, addOutline, tiled, instancedCells } from './materials.js';
+import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, seasonLeaves, snowGround, edgeLayer, FAR_SEG } from './village.js';
 import { buildDecor } from './dungeon-decor.js';
 import { buildPortal } from './portal.js';
+import { swampTrees, putReeds, putPads, MUD, DEEP, DEEP_IN } from './swamp.js';
 import { ICO } from './icons.js';
+import { eul, iga, ro } from '../../shared/josa.js';
 
 // 던전마다 땅빛 (grassA·B 빈터 · forest 숲 바닥 · dirt 길목 흙길 · sun 해 드는 얼룩 · cave 보스방 앞마당 · tint 구역마다 조금씩) · 둘레 나무 잎빛 (autumn: 단풍 든 나무 비율)
 const C = (list) => list.map((c) => new THREE.Color(c));
 const LOOKS = {
   // 애기곰의 숲길: 입구 밝은 연두 · 숲길 짙은 풀 · 버섯 골짜기 보랏빛 그늘 · 개울가 푸른 풀 · 꿀나무 언덕 노란 풀
   aegom: { grassA: 0xa9d27a, grassB: 0x92c06a, forest: 0x587f48, dirt: 0xcdb07c, sun: 0xbcdc8a, cave: 0xa58f6c, tint: [0xb4dc84, 0x8fbf62, 0x93a88a, 0x86c48a, 0xbdd06c], autumn: 0 },
-  // 엄마곰의 굴: 반딧불 숲속 (푸르스름한 그늘 · 달빛 얼룩) · 반딧불 골짜기는 청록 · 늑대 길은 짙은 풀 · 굴 앞은 어두운 흙
-  // 왕악어의 연꽃 늪: 물빛 도는 풀 · 짙은 진흙 숲 바닥 · 안개 늪 구역은 잿빛 초록 · 보스방 앞은 젖은 흙
-  akeo: { grassA: 0x9cbf86, grassB: 0x85ab76, forest: 0x3f5a3e, dirt: 0x8e7a5a, sun: 0xb3d4b0, cave: 0x6a5d45, tint: [0xa5c98e, 0x8fbfa4, 0x86a87a, 0x8a9c80, 0x7f9f8a], autumn: 0, dark: 0.15 },
-  eomgom: { grassA: 0x86b48e, grassB: 0x6f9f80, forest: 0x35513f, dirt: 0xa08c68, sun: 0xa9d6b2, cave: 0x6e5a45, tint: [0x8fbf98, 0x7aae8c, 0x7cbaa8, 0x8a9e7a, 0x6f9172], autumn: 0, dark: 0.2 },
+  // 엄마곰의 굴: 반딧불 숲속 (푸르스름한 그늘 · 달빛 얼룩) · 반딧불 골짜기는 청록 · 샛길은 더 어둡게 · 늑대 길은 짙은 풀 · 굴 앞은 어두운 흙
+  // 왕악어의 연꽃 늪: 물빛 도는 풀 · 안개 섬은 잿빛 초록 (물·진흙 빛은 swamp.js 와 같이)
+  akeo: { grassA: 0x9cbf86, grassB: 0x85ab76, forest: 0x3f5a3e, dirt: 0x8e7a5a, sun: 0xb3d4b0, cave: 0x6a5d45, tint: [0xa5c98e, 0xa9b86a, 0x8fbfa4, 0x86a87a, 0x7f8f7c, 0x86a87a, 0x86a87a, 0xb0cf9a], autumn: 0, dark: 0.15 },
+  eomgom: { grassA: 0x86b48e, grassB: 0x6f9f80, forest: 0x35513f, dirt: 0xa08c68, sun: 0xa9d6b2, cave: 0x6e5a45, tint: [0x8fbf98, 0x7aae8c, 0x7cbaa8, 0x8a9e7a, 0x93a87a, 0x5f8468, 0x5f8468, 0x5f8468, 0x6f9172], autumn: 0, dark: 0.2 },
 };
 const lookOf = (D) => {
   const L = LOOKS[D.key] ?? LOOKS.aegom;
@@ -44,14 +46,16 @@ const jit = (x, z) => { const h = Math.sin(x * 12.9898 + z * 78.233) * 43758.545
 const blot = (x, z) => (Math.sin(x * 0.11 + 1.7) * Math.sin(z * 0.13 - 0.4) + Math.sin(x * 0.23 - z * 0.17 + 2.1) * 0.5) / 1.5; // 큰 얼룩 (-1 ~ 1)
 
 // 칸 가운데에서 잰 자리(lx, lz)가 빈터·길목 가장자리에서 얼마나 안쪽인지 (+ 안쪽, - 숲 쪽) · 길목 안인지
-export function openness(lx, lz, D = DUNGEONS[0]) {
+// bridges: 떠오르는 다리 자리도 길로 칠지 (땅을 칠할 때는 물)
+export function openness(lx, lz, D = DUNGEONS[0], bridges = true) {
   let best = -99;
   let path = -99;
   for (const zn of D.zones) best = Math.max(best, zn.r - Math.hypot(lx - zn.dx, lz - zn.dz));
   for (const L of D.links) {
+    if (!bridges && L.need) continue;
     const t = Math.max(0, Math.min(L.len, (lx - L.ax) * L.ux + (lz - L.az) * L.uz));
     const d = Math.hypot(lx - (L.ax + L.ux * t), lz - (L.az + L.uz * t));
-    path = Math.max(path, DG_PATH - d);
+    path = Math.max(path, L.half - d);
   }
   return { open: Math.max(best, path), path };
 }
@@ -65,6 +69,8 @@ function buildGround(sx, D) {
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
   const c = new THREE.Color();
+  const road = edgeLayer(geo, 'aPath'), pc = new THREE.Color();
+  const water = D.water && edgeLayer(geo, 'aWater');
   const cave = D.zones.at(-1);
   const { grassA: GRASS_A, grassB: GRASS_B, forest: FOREST, dirt: DIRT, sun: GRASS_SUN, cave: CAVE, tint: ZONE_TINT } = lookOf(D);
   for (let i = 0; i < pos.count; i++) {
@@ -72,22 +78,30 @@ function buildGround(sx, D) {
     const z = pos.getZ(i);
     const lx = x - sx;
     const lz = z - DG.z;
-    const { open, path } = openness(lx, lz, D);
+    const { open, path } = openness(lx, lz, D, !D.water);
     c.copy(GRASS_A).lerp(GRASS_B, noise(x, z));
     const b = blot(x, z);
     if (b > 0) c.lerp(GRASS_SUN, b * 0.35); else c.lerp(GRASS_B, -b * 0.4); // 해 드는 곳·그늘진 곳이 크게 얼룩지게
     c.offsetHSL(0, 0, jit(x, z) * 0.025); // 칸마다 아주 조금씩 달라 판판해 보이지 않게
     D.zones.forEach((zn, g) => { if (ZONE_TINT[g]) c.lerp(ZONE_TINT[g], smooth(zn.r + 1 - Math.hypot(lx - zn.dx, lz - zn.dz), 0, 4) * 0.5); });
+    if (water) { // 섬: 물가는 젖은 흙 · 진흙 땅 · 둘레는 모두 깊은 물
+      c.lerp(MUD, smooth(1.4 - open, 0, 1) * 0.6);
+      road(i, MUD, dgMudDepth(D, lx, lz));
+      water(i, pc.copy(DEEP).lerp(DEEP_IN, smooth(-open - 1.2, 0, 1.4)), -open);
+      colors.set([c.r, c.g, c.b], i * 3);
+      continue;
+    }
     const wob = Math.sin(x * 0.83 + z * 0.37) * 0.28 + Math.sin(z * 1.31 - x * 0.52 + 1.3) * 0.18; // 흙길 가장자리가 굽이굽이 (칸보다 굵은 물결이어야 계단처럼 안 보인다)
-    c.lerp(DIRT, smooth(path + wob, -0.45, 0.4) * 0.9);
-    c.lerp(CAVE, smooth(cave.r - 3 - Math.hypot(lx - cave.dx, lz - cave.dz), -2, 2) * 0.7);
+    const yard = smooth(cave.r - 3 - Math.hypot(lx - cave.dx, lz - cave.dz), -2, 2) * 0.7;
+    road(i, pc.copy(DIRT).lerp(CAVE, yard).multiplyScalar(1 - deep(lz) * 0.16), path + wob);
+    c.lerp(CAVE, yard);
     c.lerp(FOREST, smooth(-open, -1, 2.5));
     c.multiplyScalar(1 - deep(lz) * 0.16);
     colors.set([c.r, c.g, c.b], i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
-  return tiled(geo, seg, vertexColorToon);
+  return tiled(geo, seg, snowGround(toon(0xffffff, { vertexColors: true }), D.water && 'mud'));
 }
 
 // 둘레 숲: 빈터·길목 가장자리 바깥으로 빽빽하게 (안으로는 한 그루도 안 들어오게)
@@ -141,8 +155,8 @@ function buildTrees(group, sx, D) {
 }
 
 // 숲 던전 꾸밈 (보이기만, 막지 않음): 빈터 가장자리 숲 밑에 버섯(구역마다 갓 색 cap)·도토리 무더기·통나무
-// 보스방 뒤: 엄마곰의 굴은 바위 언덕의 어두운 굴 · glow: 반딧불 (떠다니는 빛 알갱이)
-function buildForestDecor(group, sx, D, { cap, back, glow = false, swamp = false }) {
+// 보스방 뒤: 바위 언덕의 어두운 굴 · glow: 반딧불 (떠다니는 빛 알갱이)
+function buildForestDecor(group, sx, D, { cap, back, glow = false }) {
   const rand = seeded(7300 + D.id);
   const parts = [];
   const put = (geo, color) => parts.push(paint(geo, color));
@@ -155,25 +169,6 @@ function buildForestDecor(group, sx, D, { cap, back, glow = false, swamp = false
       if (openness(x, z, D).open > -0.3) continue; // 길목 위는 비움
       const wx = sx + x, wz = DG.z + z;
       const pick = rand();
-      if (swamp) { // 늪: 부들 한 무리 · 연잎과 연꽃 · 쓰러진 통나무
-        if (pick < 0.4) {
-          for (let k = 0; k < 6; k++) {
-            const ox = (rand() - 0.5) * 0.8, oz = (rand() - 0.5) * 0.8, h = 0.7 + rand() * 0.6;
-            put(new THREE.CylinderGeometry(0.015, 0.02, h, 4).translate(wx + ox, h / 2, wz + oz), 0x7a9a4a);
-            put(new THREE.CylinderGeometry(0.045, 0.045, 0.2, 6).translate(wx + ox, h - 0.08, wz + oz), 0x6b4a2a); // 부들 이삭
-          }
-        } else if (pick < 0.75) {
-          for (let k = 0; k < 3; k++) {
-            const ox = (rand() - 0.5) * 1.2, oz = (rand() - 0.5) * 1.2, r = 0.3 + rand() * 0.2;
-            put(new THREE.CylinderGeometry(r, r, 0.03, 12, 1, false, 0.3, Math.PI * 2 - 0.3).translate(wx + ox, 0.03, wz + oz), 0x5f9a4a); // 연잎 (한 쪽이 갈라짐)
-            if (!k) put(new THREE.ConeGeometry(0.12, 0.18, 6).rotateX(Math.PI).translate(wx + ox, 0.14, wz + oz), cap[0]); // 연꽃 봉오리
-          }
-        } else {
-          const len = 1.4 + rand();
-          put(new THREE.CylinderGeometry(0.22, 0.25, len, 8).rotateZ(Math.PI / 2).rotateY(rand() * Math.PI).translate(wx, 0.22, wz), 0x6a5a40);
-        }
-        continue;
-      }
       if (pick < 0.4) { // 빨간 버섯 (흰 점)
         const h = 0.25 + rand() * 0.35;
         put(new THREE.CylinderGeometry(0.06, 0.08, h, 6).translate(wx, h / 2, wz), 0xf4ead2);
@@ -201,25 +196,12 @@ function buildForestDecor(group, sx, D, { cap, back, glow = false, swamp = false
     put(new THREE.CircleGeometry(1.7, 18, 0, Math.PI).scale(1, 1.15, 1).translate(bx, 0.02, bz + 0.6), 0x1f1812); // 어두운 굴 입구 (반원)
     put(new THREE.PlaneGeometry(3.4, 0.4).rotateX(-Math.PI / 2).translate(bx, 0.03, bz + 0.6), 0x2b2119);
   }
-  if (back === 'lotus') { // 보스방 뒤(북쪽) 왕악어의 연꽃 왕좌: 커다란 연잎 받침 위에 분홍 연꽃 (꽃잎 두 겹) · 둘레에 바위
-    for (let k = 0; k < 9; k++) {
-      const a = -1.3 + (k / 8) * 2.6, r = 1.4 + rand() * 1.0;
-      put(new THREE.IcosahedronGeometry(r, 1).scale(1, 0.6, 0.9).translate(bx + Math.sin(a) * 6, r * 0.3, bz - 1 + Math.cos(a) * 1.2 - Math.abs(a) * 0.8), k % 2 ? 0x7d8a72 : 0x5f7a52);
-    }
-    put(new THREE.CylinderGeometry(3.2, 3.4, 0.3, 24).translate(bx, 0.15, bz - 1.5), 0x4f8a3e); // 연잎 받침
-    for (const [n, r, h, tilt, col] of [[10, 1.6, 1.6, 0.55, 0xf4a6c4], [8, 1.0, 1.4, 0.3, 0xfbd2e2]]) {
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2 + r;
-        put(new THREE.SphereGeometry(1, 10, 8).scale(0.55, h, 0.18).translate(0, h * 0.9, 0).rotateX(-tilt).rotateY(a).translate(bx + Math.sin(a) * r * 0.5, 0.3, bz - 1.5 + Math.cos(a) * r * 0.5), col);
-      }
-    }
-    put(new THREE.CylinderGeometry(0.7, 0.6, 0.35, 16).translate(bx, 0.5, bz - 1.5), 0xf2c84a); // 노란 꽃술
-  }
   const mesh = addOutline(new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), vertexColorToon), 0.02);
   group.add(mesh);
   if (glow) { // 반딧불: 빈터 위를 떠다니는 노란 빛 알갱이 (그림자·외곽선 없이 밝게)
     const pts = [];
-    for (const zn of D.zones) for (let i = 0; i < 14; i++) {
+    const hush = new Set(D.links.flatMap((L) => (D.ways.includes(L.b) ? [L.a, L.b] : []))); // 고목 마당과 샛길은 비워 둔다: 반딧불은 진짜 길에만 (buildClue)
+    for (const zn of D.zones.filter((_, g) => !hush.has(g))) for (let i = 0; i < 14; i++) {
       const a = rand() * Math.PI * 2, r = rand() * (zn.r + 3);
       pts.push(sx + zn.dx + Math.sin(a) * r, 0.6 + rand() * 2.4, DG.z + zn.dz + Math.cos(a) * r);
     }
@@ -227,6 +209,84 @@ function buildForestDecor(group, sx, D, { cap, back, glow = false, swamp = false
     const flies = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xfff27a, size: 0.16, transparent: true, opacity: 0.9, depthWrite: false }));
     group.add(flies);
   }
+}
+
+// 늪 던전 둘레: 칸 가장자리를 두른 늪 나무 · 섬 북쪽 물가의 버드나무 · 물가 갈대 · 물 위 연잎 · 연꽃 섬 뒤 큰 연꽃 (모두 물 위라 부딪히지 않는다)
+// 돌려주는 함수: 매 장면 불러 안 보이는 나무 칸을 뺀다
+function buildLagoon(group, sx, D) {
+  const rand = seeded(7300 + D.id);
+  const out = (x, z) => Math.max(Math.abs(x) - 31, z - 75, -72 - z); // 칸 가장자리 바깥으로 잰 거리
+  const X = () => (rand() * 2 - 1) * 33, Z = () => -74 + rand() * 151;
+  const trees = [], reeds = [], pads = [];
+  const S = 2.6;
+  for (let gz = -82; gz < 86; gz += S) for (let gx = -40; gx < 41; gx += S) {
+    const x = gx + (rand() - 0.5) * S * 0.8, z = gz + (rand() - 0.5) * S * 0.8, o = out(x, z);
+    const water = -openness(x, z, D).open;
+    if (o < 0 ? water < 0.8 || water > 2.4 || openness(x, z + 4, D).open < 0 || openness(x, z - 8, D).open > 0 || openness(x, z, D).path > -5 || rand() > 0.7 : o > 8 || (o > 4 && rand() < 0.4)) continue; // 섬 나무는 북쪽 물가에만, 길과 떨어져: 학생 남쪽에 서면 화면을 가린다
+    trees.push({ x: sx + x, z: DG.z + z, s: 1 + rand() * 0.5, dark: 0.35, look: o < 0 ? (rand() < 0.75 ? 0 : 1) : rand() < 0.6 ? 2 : 0 });
+  }
+  for (let i = 0; reeds.length < 1100 && i < 30000; i++) {
+    const x = X(), z = Z(), o = openness(x, z, D, false).open;
+    if (!((o > -1.3 && o < -0.1) || Math.abs(out(x, z)) < 1.6) || openness(x, z, D).open > -0.1) continue;
+    reeds.push({ x: sx + x, z: DG.z + z, s: 0.7 + rand() * 0.5, rot: rand() * 6.28, hue: 0.15 + rand() * 0.05, light: 0.4 + rand() * 0.08 });
+  }
+  for (let i = 0; pads.length < 300 && i < 4000; i++) {
+    const x = X(), z = Z();
+    if (openness(x, z, D).open > -1 || out(x, z) > -0.5) continue;
+    pads.push({ x: sx + x, z: DG.z + z, s: 0.7 + rand() * 1.1, rot: rand() * 6.28, bloom: rand() < 0.3 });
+  }
+  putReeds(group, reeds);
+  putPads(group, pads);
+  // 연꽃 섬 뒤 양쪽 물 위의 큰 연꽃: 연잎 받침 · 꽃잎 두 겹 · 노란 꽃술
+  const parts = [];
+  const put = (geo, color) => parts.push(paint(geo, color));
+  const B = D.zones.at(-1);
+  for (const side of [-1, 1]) {
+    const bx = sx + B.dx + side * (B.r + 1.9) * Math.SQRT1_2, bz = DG.z + B.dz - (B.r + 1.9) * Math.SQRT1_2;
+    put(new THREE.CylinderGeometry(2.2, 2.4, 0.2, 24).translate(bx, 0.1, bz), 0x4f8a3e);
+    for (const [n, r, h, tilt, col] of [[10, 1.1, 1.1, 0.55, 0xf4a6c4], [8, 0.7, 1.0, 0.3, 0xfbd2e2]]) {
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + r;
+        put(new THREE.SphereGeometry(1, 10, 8).scale(0.38, h, 0.13).translate(0, h * 0.9, 0).rotateX(tilt).rotateY(a).translate(bx + Math.sin(a) * r * 0.5, 0.2, bz + Math.cos(a) * r * 0.5), col);
+      }
+    }
+    put(new THREE.CylinderGeometry(0.5, 0.42, 0.25, 16).translate(bx, 0.35, bz), 0xf2c84a);
+  }
+  group.add(addOutline(new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), vertexColorToon), 0.02));
+  return swampTrees(group, trees);
+}
+
+// 떠오르는 다리 (늪 던전의 need 길목): 나무 널판, 보스 섬으로 가는 길은 큰 연잎. 닫혀 있는 동안에도 나무 다리는 양 끝 기둥이 서 있어 길이 날 곳을 알린다
+function buildBridge(L, sx, lily, group) {
+  const parts = [], posts = [];
+  const len = L.t1 - L.t0 + 1.2;
+  if (lily) for (let z = -len / 2 + 0.9, k = 0; z < len / 2; z += 1.5, k++) {
+    const x = k % 2 ? 0.25 : -0.25;
+    parts.push(paint(new THREE.CylinderGeometry(L.half + 0.1, L.half, 0.1, 18, 1, false, k * 2.4, Math.PI * 2 - 0.3).translate(x, 0.05 + (k % 2) * 0.03, z), k % 2 ? 0x6fae52 : 0x5f9a48));
+    if (k % 3 === 1) parts.push(paint(new THREE.SphereGeometry(0.3, 8, 6).scale(1, 1.3, 1).translate((k % 2 ? 1 : -1) * (L.half + 0.35), 0.35, z), 0xf4a6c4)); // 길가 연꽃 봉오리
+  } else {
+    for (let z = -len / 2 + 0.25, k = 0; z < len / 2; z += 0.5, k++) parts.push(paint(new THREE.BoxGeometry(L.half * 2, 0.12, 0.44).translate(0, 0.13 + (k % 2) * 0.02, z), k % 3 ? 0x9a7348 : 0x8a6540));
+    for (const x of [-1, 1]) for (const z of [-1, 1]) posts.push(paint(new THREE.CylinderGeometry(0.1, 0.13, 1.2, 7).translate(x * (L.half + 0.1), 0.6, z * (len / 2 - 0.3)), 0x6b4a2e));
+  }
+  const place = (list) => {
+    const m = addOutline(new THREE.Mesh(mergeGeometries(list.map((g) => (g.index ? g.toNonIndexed() : g))), vertexColorToon), 0.02);
+    m.traverse((o) => { o.frustumCulled = false; }); // 길어서(41m) 둥근 지평선만큼 내려가면 둘레 공이 어긋난다
+    m.position.set(sx + L.gx, 0, DG.z + L.gz);
+    m.rotation.y = L.rot;
+    group.add(m);
+    return m;
+  };
+  if (posts.length) place(posts);
+  return place(parts);
+}
+
+// 문 하나의 지금 모습: 가시덤불·고목은 열리면 땅속으로 꺼지고(rise 없음), 다리는 열리면 물속에서 떠오른다
+function poseGate(g) {
+  const u = g.open ? g.t : 0;
+  g.m.visible = g.rise ? g.open : u < 1;
+  g.m.position.y = g.rise ? -0.9 * (1 - u) ** 3 : -1.6 * u * u;
+  g.m.scale.setScalar(g.rise ? 1 : 1 - 0.5 * u);
+  g.m.rotation.z = g.rise ? 0 : Math.sin(u * 20) * 0.04 * (1 - u); // 처음엔 부르르 떨다가
 }
 
 // 가시덤불 문: 길목을 가로막은 동글동글한 덤불 + 뾰족한 가시. 열리면 땅속으로 스르르 꺼지며 작아진다
@@ -250,6 +310,62 @@ function buildGate(L, sx) {
   g.position.set(sx + L.gx, 0, DG.z + L.gz);
   g.rotation.y = L.rot;
   return g;
+}
+
+// 가짜 샛길 끝을 막은 쓰러진 고목 (끝까지 안 열린다: 덤불 문과 달라 보이게)
+function buildLog(L, sx) {
+  const parts = [];
+  const put = (geo, color) => parts.push(paint(geo, color));
+  const span = 2 * DG_PATH + 3;
+  put(new THREE.CylinderGeometry(0.75, 0.95, span, 12).rotateZ(Math.PI / 2).translate(0, 0.8, 0), 0x6b4a2e);
+  put(new THREE.CylinderGeometry(0.7, 0.7, 0.06, 12).rotateZ(Math.PI / 2).translate(-span / 2 - 0.02, 0.8, 0), 0xc79a62); // 부러진 단면
+  for (let i = 0; i < 6; i++) { // 뽑힌 뿌리
+    const a = (i / 6) * Math.PI * 2;
+    put(new THREE.ConeGeometry(0.2, 1.5, 6).rotateX(a).translate(span / 2, 0.9 + Math.cos(a) * 0.9, Math.sin(a) * 0.9), 0x5e4027);
+  }
+  for (const [x, a] of [[-1.6, 0.5], [0.4, -0.4], [1.7, 0.7]]) put(new THREE.CylinderGeometry(0.1, 0.2, 1.4, 6).translate(0, 0.7, 0).rotateX(a).translate(x, 1.3, 0), 0x5e4027); // 부러진 가지
+  for (const x of [-1.9, -0.4, 1.3]) put(new THREE.SphereGeometry(0.62, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.2, 0.45, 0.9).translate(x, 1.4, 0), 0x6f9a4e); // 이끼
+  const m = addOutline(new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), vertexColorToon), 0.025);
+  m.position.set(sx + L.gx, 0, DG.z + L.gz);
+  m.rotation.y = L.rot;
+  return m;
+}
+
+// 고목 마당 가운데 큰 그루터기: 샛길 셋이 다 보이게 낮게 (잎이 있는 큰 나무를 세우면 위에서 보는 화면을 덮는다)
+function buildStump(x, z, r) {
+  const parts = [];
+  const put = (geo, color) => parts.push(paint(geo, color));
+  put(new THREE.CylinderGeometry(r * 0.82, r, 1.1, 16).translate(0, 0.55, 0), 0x6b4a2e);
+  for (const [k, c] of [[0.8, 0xc79a62], [0.6, 0xa87c4a], [0.52, 0xd2a870], [0.32, 0xa87c4a], [0.24, 0xd2a870]]) put(new THREE.CylinderGeometry(r * k, r * k, 0.04, 20).translate(0, 1.18 - k * 0.1, 0), c); // 나이테
+  for (let i = 0; i < 7; i++) { // 뿌리
+    const a = (i / 7) * Math.PI * 2 + 0.3;
+    put(new THREE.ConeGeometry(0.42, 1.9, 7).rotateZ(-Math.PI / 2 - 0.22).translate(r + 0.35, 0.22, 0).rotateY(a), 0x5e4027);
+  }
+  for (const a of [0.8, 2.9, 4.6]) put(new THREE.SphereGeometry(0.6, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.1, 0.5, 0.8).translate(r * 0.72, 0.95, 0).rotateY(a), 0x6f9a4e); // 이끼
+  const m = addOutline(new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), vertexColorToon), 0.025);
+  m.position.set(x, 0, z);
+  return m;
+}
+
+// 진짜 샛길 실마리: 고목 마당에서 그 샛길까지 줄지어 뜬 반딧불 · 땅에 찍힌 큰 곰 발자국. 판마다 진짜 길 것만 보인다
+function buildClue(L, sx) {
+  const g = new THREE.Group();
+  const paws = [], pts = [];
+  const rand = seeded(500 + L.b);
+  let k = 0;
+  for (let t = 4; t < L.len; t += 1.5) {
+    const s = k++ % 2 ? 0.42 : -0.42;
+    const x = sx + L.ax + L.ux * t + L.uz * s, z = DG.z + L.az + L.uz * t - L.ux * s;
+    const paw = (r, lx, lz) => paws.push(new THREE.CircleGeometry(r, 12).rotateX(-Math.PI / 2).translate(lx, 0, lz).rotateY(L.rot).translate(x, 0.035, z));
+    paw(0.27, 0, 0);
+    for (const [lx, lz] of [[-0.27, 0.27], [-0.1, 0.4], [0.1, 0.4], [0.27, 0.27]]) paw(0.085, lx, lz);
+  }
+  g.add(new THREE.Mesh(mergeGeometries(paws), noSnow(toon(0x4a3826)))); // 눈 온 날에도 발자국은 보인다
+  for (let t = 3; t < L.len + 2; t += 0.45) pts.push(sx + L.ax + L.ux * t + (rand() - 0.5) * 1.6, 0.9 + rand() * 1.1, DG.z + L.az + L.uz * t + (rand() - 0.5) * 1.6);
+  const flies = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)), new THREE.PointsMaterial({ color: 0xfff27a, size: 0.26, transparent: true, opacity: 0.95, depthWrite: false }));
+  g.add(flies);
+  g.visible = false;
+  return { way: L.b, group: g, flies };
 }
 
 // 화면 위 가운데: 지금 구역 · 남은 몬스터
@@ -310,7 +426,6 @@ export function makeBox(id, html, acts) {
   document.body.appendChild(el);
   return el;
 }
-const mmss = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 // 칸 하나에 펼친 던전 (땅·숲·꾸밈·가시덤불·나가는 포탈). 처음 들어가는 칸·던전만 그때 만든다
 // 꾸밈(dungeon-decor.js: 개울·곰굴·꿀나무 …)은 애기곰의 숲길 것이라 그 던전에만
@@ -319,14 +434,17 @@ function buildSlot(scene, k, kind) {
   const sx = DG_SLOTS[k];
   const group = new THREE.Group();
   group.add(buildGround(sx, D));
-  buildTrees(group, sx, D);
+  const cull = D.water ? buildLagoon(group, sx, D) : buildTrees(group, sx, D);
   if (D.key === 'aegom') buildDecor(group, sx, (lx, lz) => openness(lx, lz, D));
   if (D.key === 'eomgom') buildForestDecor(group, sx, D, { cap: [0x7fe3e0, 0x7fe3e0, 0xa6f0c8, 0x7fe3e0, 0x9ad0ff], back: 'cave', glow: true });
-  if (D.key === 'akeo') buildForestDecor(group, sx, D, { cap: [0xf4a6c4], back: 'lotus', swamp: true });
+  const clues = D.links.filter((L) => D.ways.includes(L.b)).map((L) => buildClue(L, sx));
+  for (const c of clues) group.add(c.group);
+  for (const b of D.blocks ?? []) group.add(buildStump(sx + b.dx, DG.z + b.dz, b.r));
   const gates = D.links.map((L) => {
-    const m = buildGate(L, sx);
+    if (!L.need && !L.way) return null; // 문이 없는 길
+    const m = D.water ? buildBridge(L, sx, L.b === D.bossZone, group) : L.way ? buildLog(L, sx) : buildGate(L, sx);
     group.add(m);
-    return { m, open: false, t: 0 }; // 0번 문(입구 → 1구역)도 출발 전에는 닫혀 있다
+    return { m, open: false, t: 0, rise: !!D.water }; // 0번 문(입구 → 1구역)도 출발 전에는 닫혀 있다
   });
   const exit = buildPortal(dgExitPortal(k, kind));
   group.add(exit.group, exit.label);
@@ -336,7 +454,7 @@ function buildSlot(scene, k, kind) {
   group.add(clear.group, clear.label);
   group.visible = false;
   scene.add(group);
-  return { kind, group, gates, exit, clear, clearT: 0, labels: [exit.label, clear.label], fresh: true };
+  return { kind, group, gates, clues, cull, exit, clear, clearT: 0, labels: [exit.label, clear.label], fresh: true };
 }
 
 // onPick(난이도, 던전 번호) · onGo() 출발 · onJoin(파티원 sid) 함께 가기 · onLeave() 던전 나가기
@@ -385,23 +503,36 @@ export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
   });
   // 태블릿에는 ESC 키가 없어서 화면에도 메뉴 단추 (안내 막대 오른쪽)
   const menuBtn = makeBox('dgMenuBtn', ('<button type="button" data-act="open" title="던전 메뉴 (ESC)">' + ei('☰') + ' 던전</button>'), { open: () => api.toggleMenu() });
-  let state = null; // [칸, 열린 문 수, 쓰러뜨린 몬스터 차례 Set, 난이도, 사람 수, 출발했으면 1, 판이 끝나는 시각(내 시계 ms), 던전 번호]
+  let state = null; // [칸, 열린 길목(비트), 쓰러뜨린 몬스터 차례 Set, 난이도, 사람 수, 출발했으면 1, 던전 번호]
   let hudText = '';
+  let zone = 0; // 내가 있는 구역 (길목이면 마지막에 있던 구역)
   const zoneLeft = (DN, g, dead) => DN.zoneMobs[g].filter((i) => !dead.has(i)).length;
+  // 진짜 샛길 구역: 길목 비트가 처음부터 알려 준다 (샛길이 없는 던전이면 undefined)
+  const wayOf = (DN, open) => DN.links.find((L, i) => L.way && open >> i & 1)?.a;
+  // 지금 할 일: 닿는 구역 가운데 아직 비우지 않은 곳. 문을 여는 데 안 드는 곳(샛길·둔덕)은 빼고, 보스는 따로
+  function todo(DN, open, dead) {
+    const near = dgReach(DN, open);
+    const list = DN.zones.flatMap((zn, g) => (near.has(g) && DN.links.some((L) => L.need?.includes(g)) && zoneLeft(DN, g, dead) ? [g] : []));
+    if (!list.length) return `${DN.zones.at(-1).name} · 보스 <b>${DN.bossName}</b> Lv ${dgMobLv(DN, DN.boss, state[3])}`;
+    const way = wayOf(DN, open);
+    if (DN.ways.includes(zone) && zone !== way) return `길을 잃었어요 · ${ro(DN.zones[DN.links.find((L) => L.b === zone).a].name)} 돌아가요`;
+    if (DN.links.some((L) => L.a === zone && DN.ways.includes(L.b))) return `${DN.zones[zone].name} · 길이 세 갈래예요. 둘레를 잘 살펴봐요`;
+    if (list.length > 1) return `남은 몬스터 ${list.map((g) => `${DN.zones[g].name} <b>${zoneLeft(DN, g, dead)}</b>`).join(' · ')}`;
+    const g = list[0];
+    return `${DN.linear ? `${g}구역 · ` : ''}${DN.zones[g].name}&nbsp;&nbsp;남은 몬스터 <b>${zoneLeft(DN, g, dead)}</b> / ${DN.zoneMobs[g].length}`;
+  }
   const mine = () => (state && state[0] === slot && state[3] >= 0 ? state : null);
   function renderHud() {
     const on = slot >= 0;
     const st = mine();
     let text = '';
     if (on && st) {
-      const [, open, dead, d, n, started, endAt, kind] = st;
+      const [, open, dead, d, n, started, kind] = st;
       const D = DG_DIFFS[d], DN = DUNGEONS[kind];
       const tag = `<i>${D.name}</i>`;
-      const time = `&nbsp;&nbsp;남은 시간 ${mmss(Math.max(0, endAt - performance.now()))}`;
-      if (!started) text = `${tag} 입구 · 함께 <b>${n}</b>명 · 출발하면 1구역 길이 열려요${time}`;
-      else if (dead.has(DN.boss)) text = `${tag} ${DN.bossName}을(를) 쓰러뜨렸어요! ${DN.zones.at(-1).name}에 열린 포탈로 나가요${time}`;
-      else if (open >= DN.gates) text = `${tag} ${DN.zones.at(-1).name} · 보스 <b>${DN.bossName}</b> Lv ${dgMobLv(DN, DN.boss, d)}${time}`;
-      else text = `${tag} ${open}구역 · ${DN.zones[open].name}&nbsp;&nbsp;남은 몬스터 <b>${zoneLeft(DN, open, dead)}</b> / ${DN.zoneMobs[open].length}${time}`;
+      if (!started) text = `${tag} ${DN.zones[0].name} · 함께 <b>${n}</b>명 · 출발하면 ${DN.linear ? '1구역 ' : ''}길이 열려요`;
+      else if (dead.has(DN.boss)) text = `${tag} ${eul(DN.bossName)} 쓰러뜨렸어요! ${DN.zones.at(-1).name}에 열린 포탈로 나가요`;
+      else text = `${tag} ${todo(DN, open, dead)}`;
     } else if (on) text = dgOf(slot).name;
     if (text !== hudText) { hudText = text; hud.innerHTML = text; }
     hud.classList.toggle('hidden', !on);
@@ -417,29 +548,42 @@ export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
     get labels() { return cur()?.labels ?? []; },
     get diff() { return mine()?.[3] ?? -1; },
     get crowd() { return mine()?.[4] ?? 1; }, // 함께 들어간 사람 수
+    get bossUp() { const D = slot >= 0 && dgOf(slot); return !!D && (!D.water || dgReach(D, DG_OPEN[slot]).has(D.bossZone)); }, // 보스가 나와 있는지: 늪 던전은 연잎 다리가 떠오를 때 솟아오른다
+    get mist() { const D = slot >= 0 && dgOf(slot); return D && D.water ? D.zones[zone].mist ?? 1 : 0; }, // 물안개 짙기 (0 없음 · 1 바깥 늪만큼)
     get started() { return !!mine()?.[5]; },
     picker,
-    // 서버가 알려 준 판 상태: [칸, 열린 문 수, [쓰러뜨린 몬스터 차례…], 난이도, 사람 수, 출발했으면 1, 남은 시간 ms]. 문은 isBlocked 가 보는 DG_OPEN 에도 넣는다
+    // 문이 막 열림 (서버 'dgOpen'): 그 문 너머 구역으로 가자는 알림 글. 'dg' 보다 먼저 와서 DG_OPEN 은 아직 열리기 전
+    openText(k, open) {
+      const D = dgOf(k);
+      const to = [...new Set(D.links.flatMap((L, i) => (L.need && (open & ~DG_OPEN[k]) >> i & 1 ? [L.b] : [])))];
+      const g = to[0];
+      if (!to.length) return '';
+      if (g === 1) return `출발! ${D.linear ? '1구역 ' : ''}${ro(D.zones[1].name)} 가요`;
+      const head = D.water ? '다리가 떠올랐어요!' : '가시덤불이 걷혔어요!';
+      if (to.length > 1) return `${head} ${to.map((i) => D.zones[i].name).join(' · ')}, 어느 쪽부터 갈까요?`;
+      if (g === D.bossZone && D.water) return `연잎 다리가 떠올랐어요! ${D.zones[g].name}에서 ${iga(D.bossName)} 솟아올랐어요`;
+      if (g === D.bossZone) return `${head} ${ro(D.zones[g].name)} 가는 길이 열렸어요`;
+      return `${head} ${D.linear ? `${g}구역으로` : ro(D.zones[g].name)} 가요`;
+    },
+    // 서버가 알려 준 판 상태: [칸, 열린 길목(비트), [쓰러뜨린 몬스터 차례…], 난이도, 사람 수, 출발했으면 1, 던전 번호]. 문은 isBlocked 가 보는 DG_OPEN 에도 넣는다
     // 막 열린 문은 땅속으로 꺼지는 모습을 보여 준다 (그 칸에 처음 들어와 받은 것이면 바로 열린 채로)
-    setState([k, open, dead, d, n, started, left, kind = 0]) {
+    setState([k, open, dead, d, n, started, kind = 0]) {
       DG_OPEN[k] = open;
       const was = DG_KIND[k];
       DG_KIND[k] = kind;
-      state = [k, open, new Set(dead), d, n, started, performance.now() + left, kind];
+      state = [k, open, new Set(dead), d, n, started, kind];
       if (k === slot && (was !== kind || !shown)) showSlot(); // 이 칸에 다른 던전이 펼쳐짐: 그 던전 그림으로
       const s = k === slot ? shown : null;
       if (s) {
         const first = s.fresh;
         s.fresh = false;
+        for (const c of s.clues) c.group.visible = c.way === wayOf(DUNGEONS[kind], open);
         s.gates.forEach((g, i) => {
-          const o = i < open;
-          if (o === g.open && !first) return;
+          const o = !!(open >> i & 1);
+          if (!g || o === g.open && !first) return;
           g.open = o;
           g.t = o && first ? 1 : 0;
-          g.m.visible = !o || g.t < 1;
-          g.m.position.y = 0;
-          g.m.scale.setScalar(1);
-          g.m.rotation.z = 0;
+          poseGate(g);
         });
         const won = state[2].has(DUNGEONS[kind].boss);
         if (won !== s.clear.group.visible) {
@@ -455,11 +599,12 @@ export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
     enter(k) {
       if (k < 0 && slot >= 0 && state?.[0] === slot) state = null; // 나가면 지난 판 상태를 버린다 (다시 들어올 때 옛 판이 잠깐 보이지 않게)
       slot = k;
+      zone = 0;
       showSlot();
       if (k >= 0) {
         picker.close();
         askBox.classList.add('hidden');
-        if (state?.[0] === k) api.setState([k, state[1], [...state[2]], state[3], state[4], state[5], state[6] - performance.now(), state[7]]); // 순간이동보다 판 상태가 먼저 왔으면
+        if (state?.[0] === k) api.setState([k, state[1], [...state[2]], state[3], state[4], state[5], state[6]]); // 순간이동보다 판 상태가 먼저 왔으면
       }
       renderHud();
     },
@@ -475,32 +620,31 @@ export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
       if (slot < 0) return false;
       const st = mine();
       menu.querySelector('h3').textContent = dgOf(slot).name;
-      menu.querySelector('p').textContent = st ? `${DG_DIFFS[st[3]].name} · 남은 시간 ${mmss(Math.max(0, st[6] - performance.now()))} · 나가면 이 판에서 빠져요 (다시 들어오면 새 판)` : '';
+      menu.querySelector('p').textContent = st ? `${DG_DIFFS[st[3]].name} · 나가면 이 판에서 빠져요 (다시 들어오면 새 판)` : '';
       menu.classList.toggle('hidden');
       return true;
     },
     // 탈출 포탈 (보스를 쓰러뜨린 판에서만, 아니면 null)
-    get clearPortal() { const st = mine(); return st && st[2].has(DUNGEONS[st[7]].boss) ? dgClearPortal(slot, st[7]) : null; },
+    get clearPortal() { const st = mine(); return st && st[2].has(DUNGEONS[st[6]].boss) ? dgClearPortal(slot, st[6]) : null; },
     get menuOpen() { return !menu.classList.contains('hidden'); },
-    update(t, dt) {
+    update(t, dt, me) {
       for (const g of entries) g?.update(t);
       if (ask && performance.now() > ask.until) { askBox.classList.add('hidden'); ask = null; }
       const s = cur();
       if (!s) return;
-      renderHud(); // 남은 시간
+      if (me) { const g = dgZoneAt(me.x, me.z); if (g >= 0) zone = g; }
+      renderHud(); // 내가 있는 구역에 따라 할 일이 바뀐다
+      for (const c of s.clues) c.flies.position.y = Math.sin(t * 1.3) * 0.18; // 반딧불이 둥실
+      s.cull?.();
       s.exit.update(t);
       if (s.clear.group.visible) {
         s.clear.update(t);
         if (s.clearT < 1) { s.clearT = Math.min(1, s.clearT + dt / 0.8); const u = s.clearT; s.clear.group.scale.setScalar(1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2); } // 0.8초 동안 뿅 솟아오름
       }
       for (const g of s.gates) {
-        if (!g.open || g.t >= 1) continue;
-        g.t = Math.min(1, g.t + dt / 1.2); // 1.2초 동안 땅속으로 꺼짐
-        const u = g.t;
-        g.m.position.y = -1.6 * u * u;
-        g.m.scale.setScalar(1 - 0.5 * u);
-        g.m.rotation.z = Math.sin(u * 20) * 0.04 * (1 - u); // 처음엔 부르르 떨다가
-        if (u >= 1) g.m.visible = false;
+        if (!g?.open || g.t >= 1) continue;
+        g.t = Math.min(1, g.t + dt / 1.2); // 1.2초 동안 꺼지거나 떠오름
+        poseGate(g);
       }
     },
   };

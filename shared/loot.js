@@ -38,6 +38,7 @@ export const LOOT = [
   { id: 'loot_turtleshell', mon: 'geobuk', name: '거북 등딱지', mat: 'turtleshell', icon: '🐢', color: 0x8a8a82, use: '안개 늪 재료' },
   { id: 'loot_tape', mon: 'geomi', name: '테이프 실', mat: 'tape', icon: '🕸️', color: 0xe8dcae, use: '안개 늪 재료' },
   { id: 'loot_crocfang', mon: 'akeo', name: '왕악어 이빨', mat: 'crocfang', icon: '🐊', color: 0x4f7a3a, boss: true, use: '왕악어의 연꽃 늪 보스 재료 · 높은 시설' },
+  { id: 'loot_wart', mon: 'dukkeobi', name: '왕두꺼비 혹', mat: 'wart', icon: '🐸', color: 0x8a6a3a, boss: true, use: '안개 늪 필드보스 재료 · 높은 시설' },
   { id: 'loot_nib', mon: 'manyeon', name: '금빛 펜촉', mat: 'nib', icon: '🖋️', color: 0xe2b84a, boss: true, use: '안개 늪 필드보스 재료 · 높은 시설' },
   { id: 'loot_paint', mon: 'mulgam', name: '물감 덩어리', mat: 'paint', icon: '🎨', color: 0x4f8de8, boss: true, use: '깊은 숲 필드보스 재료 · 높은 시설' },
   { id: 'loot_mane', mon: 'udu', name: '우두머리 갈기', mat: 'mane', icon: '🐺', color: 0x5d6676, boss: true, use: '깊은 숲 필드보스 재료 · 높은 시설' },

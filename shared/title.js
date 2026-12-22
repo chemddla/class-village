@@ -2,11 +2,12 @@
 // 얻는 조건은 저장된 것(레벨·직업·스킬·도감·돈·옷·도구·방어구·강화·가방·던전·메인 퀘스트·집)과 놀이·마을 기록(Player.st)으로 따진다. 단 것은 Player.ti 에 저장
 // 기간제 칭호(days 가 있음): 받은 순간부터 days 일만 쓸 수 있다. 받은 칭호와 끝나는 때는 Player.tt 'id:끝나는초,…' 에 저장.
 // 기한이 지나면 목록에 흐리게 남고 달 수 없다 (달고 있던 것은 서버가 뗀다). 다시 받으면 기한이 새로 늘어난다
-import { levelOf, FISH, BUGS, JOBS, JOB2, mainChDone, MAIN_QUEST, ELEMENTS, STONE_UP } from './world.js';
+import { levelOf, FISH, BUGS, JOBS, JOB2, mainChDone, ELEMENTS, STONE_UP } from './world.js';
 import { ARMOR_BY_ID, ARMOR_TIERS } from './armor.js';
 import { enhOf, ENH_MAX } from './forge.js';
 import { clothList } from './clothes.js';
 import { DUNGEONS, DG_DIFFS, dgClearBit } from './dungeon.js';
+import { ro } from './josa.js';
 
 // p: 서버 Player 또는 화면이 받은 같은 칸들 (dex 는 MapSchema 나 보통 객체) · x: Player 에 없는 것 { hl: 집 Lv }
 const list = (s) => String(s ?? '').split(',').filter(Boolean);
@@ -19,7 +20,6 @@ const bugs = (p, ok = () => true) => dexOf(p).filter(([k]) => BUG_BY[k] && ok(BU
 const caught = (rows) => rows.reduce((a, [, n]) => a + n, 0); // 잡은 마릿수 모두
 const allOf = (where) => FISH.filter((f) => f.where === where).length;
 const cleared = (p, d, diff) => ((p.dc ?? 0) & dgClearBit(d, diff)) !== 0;
-const anyClear = (p, d) => DG_DIFFS.some((_, i) => cleared(p, d, i));
 const maxEnh = (p) => Math.max(0, ...Object.values(enhOf(p.en)));
 const fullSet = (p, tier) => { const own = list(p.ao); return Object.values(ARMOR_BY_ID).filter((a) => a.tier === tier).every((a) => own.includes(a.id)); };
 const snowmen = (p) => dexOf(p).find(([k]) => k === 'snowman')?.[1] ?? 0;
@@ -51,14 +51,13 @@ add('grow', [
   ['lv60', '마을의 전설', 'Lv 60 되기', { hp: 70, def: 5, crit: 0.02 }, (p) => lvOf(p) >= 60],
   ['skill12', '기술의 달인', '스킬 12개 배우기', { mp: 40, crit: 0.01 }, (p) => list(p.sk).length >= 12],
   ['mq9', '숲과 늪의 기록자', '메인 퀘스트 9장 끝내기', { hp: 30, resist: { grass: 0.03, water: 0.03 } }, (p) => mainChDone(p.mq) >= 9],
-  ['mqAll', '전설의 모험가', '메인 퀘스트 모두 끝내기', { hp: 50, def: 3, crit: 0.02 }, (p) => mainChDone(p.mq) >= MAIN_QUEST.length],
+  // id 는 예전 그대로 mqAll (저장된 칭호 유지) · 메인 퀘스트는 늪 다음 지역과 함께 장이 더 늘어나므로 '모두'가 아니라 13장으로 묶는다 (2026-12-21)
+  ['mqAll', '숲과 늪의 영웅', '메인 퀘스트 13장 끝내기', { hp: 50, def: 3, crit: 0.02 }, (p) => mainChDone(p.mq) >= 13],
 ]);
 
 // ── 직업: 1차 직업으로 Lv 25 · 2차 직업으로 Lv 45 (그 직업 쪽 능력) ──
 const JOB_FX = { warrior: { hp: 30 }, archer: { acc: 4 }, mage: { mp: 30 }, thief: { avoid: 4 } };
 const JOB_TITLE = { warrior: '검을 든 전사', archer: '바람의 궁수', mage: '마법 견습생', thief: '그림자 도적' };
-// 이름 뒤 '로/으로' (받침이 없거나 ㄹ 받침이면 '로')
-const ro = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00, j = c % 28; return `${w}${c < 0 || c > 11171 || j === 0 || j === 8 ? '로' : '으로'}`; };
 add('job', Object.keys(JOB_FX).map((j) => [`job_${j}`, JOB_TITLE[j], `${ro(JOBS[j].name)} Lv 25 되기`, JOB_FX[j], (p) => p.job === j && lvOf(p) >= 25]));
 const J2_FX = {
   knight: [{ def: 4, hp: 20 }, '왕국의 기사'], dual: [{ crit: 0.02, move: 1.02 }, '쌍검의 춤꾼'], great: [{ hp: 40 }, '거대한 칼날'],

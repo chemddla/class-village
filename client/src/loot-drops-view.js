@@ -16,13 +16,13 @@ scene.add(new THREE.HemisphereLight('#ffffff', '#88a070', 1.4));
 const sun = new THREE.DirectionalLight('#ffffff', 1.6);
 sun.position.set(1, 3, 2);
 scene.add(sun);
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshLambertMaterial({ color: '#8fc46a' }));
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshLambertMaterial({ color: '#8fc46a' }));
 ground.rotation.x = -Math.PI / 2;
 scene.add(ground);
 const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 20);
-camera.position.set(0, 2.6, 3.4);
+camera.position.set(0, 7.5, 9);
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 0, 0.1);
+controls.target.set(0, 0, 2);
 const mat = toon(0xffffff, { vertexColors: true });
 const labels = [];
 // 부산물 + 던전 보상 상자 (던전마다 · 난이도마다 색이 다름)

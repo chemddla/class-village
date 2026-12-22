@@ -19,7 +19,7 @@ scene.add(sun);
 const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 300);
 const controls = new OrbitControls(camera, renderer.domElement);
 
-const dungeon = createDungeon({ scene, field: { group: new THREE.Group(), labels: [] }, onPick() {}, onGo() {}, onJoin() {}, onLeave() {} });
+const dungeon = createDungeon({ scene, maps: {}, onPick() {}, onGo() {}, onJoin() {}, onLeave() {} });
 dungeon.enter(0);
 const zn = DG_ZONES.at(-1);
 const c = dgWorld(0, zn.dx, zn.dz);

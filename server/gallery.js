@@ -2,7 +2,7 @@
 // 화면과 주고받는 것:
 //   학생 → 서버  gallery: 미술관 그림 모두 달라고 하기 (미술관에 처음 들어갈 때만: 그림이 커서 들어오자마자 다 보내지 않는다)
 //                artPut: 그림 데이터 주소 (미술관 안에서, 미술관 Lv1 부터) · artDel: 내 그림 내리기
-//   서버 → 학생  gallery: { 학생 열쇠: { n, img, f, t } } (달라고 한 학생에게) · galleryPut: [열쇠, 그림] · galleryDel: 열쇠 (모두에게)
+//   서버 → 학생  gallery: { 학생 열쇠: { n, img, f, t } } (달라고 한 학생에게) · galleryPut: [열쇠, 그림] (그림을 받아 둔 학생에게) · galleryDel: 열쇠 (모두에게)
 //                artMine: 내 열쇠 (내 그림이 어느 것인지) · artOk: '걸었어요'·'내렸어요' · buildNo: 못 한 까닭
 // 선생님 화면은 server/index.js TEACHER_API gallery · galleryDel 로 보고 내린다 (같은 저장을 고친다)
 import { fromCm } from '../shared/world.js';
@@ -18,7 +18,7 @@ export function setupGallery(room, v) {
   for (const k of Object.keys(g)) if (!clean[k]) delete g[k];
   const keyOf = (client) => room.who?.get(client.sessionId)?.id;
 
-  room.onMessage('gallery', (client) => { client.send('gallery', g); const k = keyOf(client); if (k) client.send('artMine', k); });
+  room.onMessage('gallery', (client) => { client.userData = { ...client.userData, gallery: true }; client.send('gallery', g); const k = keyOf(client); if (k) client.send('artMine', k); });
   room.onMessage('artPut', (client, img) => {
     const p = room.state.players.get(client.sessionId), k = keyOf(client);
     const now = Date.now();
@@ -29,7 +29,7 @@ export function setupGallery(room, v) {
     client.userData = { ...client.userData, artAt: now };
     g[k] = { n: String(p.name || '이름 없음').slice(0, 20), img, f: g[k]?.f || now, t: now };
     classes.storeGallery(code, g);
-    room.broadcast('galleryPut', [k, g[k]]);
+    for (const c of room.clients) if (c.userData?.gallery) c.send('galleryPut', [k, g[k]]); // 한 장이 수십 KB: 미술관에 들어와 그림을 받아 둔 학생에게만 (나머지는 들어갈 때 모두 받는다)
     client.send('artOk', '걸었어요');
   });
   // 시험 서버 /gallery 0 (server/index.js): 걸린 그림을 모두 내린다

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { job2Pick, job2Quit, job2Add, job2Reset, job2Finish, job2Next, job2Complete, job2Clear, job2Step, giveJob2Tool } from './job2.js';
 import { questClearAll } from './shop.js';
-import { levelOf, xpAt, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, TUT_STEPS, TOOLS, WEAPONS, canWield, weaponAtk, WEAPON_MULT, WEAPON_STAT, TOOL_DURABILITY, skillOf, swingAs, ANIM, SKILLS, JOB2_TOOL, JOB2_SKILLS, bowSpec, farMult, ARROW, BOLTS } from '../shared/world.js';
+import { levelOf, xpAt, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, TUT_STEPS, TOOLS, WEAPONS, canWield, weaponAtk, WEAPON_MULT, WEAPON_STAT, TOOL_DURABILITY, skillOf, swingAs, ANIM, SKILLS, JOB2_TOOL, JOB2_SKILLS, bowSpec, farMult, ARROW, BOLTS, AMMO_OLD } from '../shared/world.js';
 import { rushMult, rushNext, rushKeep } from '../client/src/dual.js';
 import { TELEPORT, canTeleport, RUN_SPEED, STATUS, freezeRoll, iceRes, burnRoll } from '../shared/world.js';
 
@@ -105,15 +105,15 @@ assert.equal(s.j2, 'dual');
 const t = { ...fresh(29), tut: TUT_STEPS }; // 튜토리얼 경험치로 Lv30 이 되지 않게
 assert.ok(!questClearAll(t, () => {}, 'warrior').some((d) => d.includes('2차')), 'Lv29 는 2차 전직 안 함');
 
-// 기사 무기 (나무 검방패): 기사만 쥔다 (시험 서버는 누구나) · 목검·돌검도 그대로 쥔다
+// 기사 무기 (나무 검방패): 기사만 쥔다 · 목검·돌검도 그대로 쥔다
 const K = JOB2.knight;
 assert.equal(K.tool, 'knightSword');
 assert.ok(TOOLS.includes(K.tool) && WEAPONS.includes(K.tool));
-assert.ok(canWield('knightSword', 'warrior', false, 'knight'));
-assert.ok(canWield('woodSword', 'warrior', false, 'knight'), '기사도 목검을 쥔다');
+assert.ok(canWield('knightSword', 'warrior', 'knight'));
+assert.ok(canWield('woodSword', 'warrior', 'knight'), '기사도 목검을 쥔다');
 assert.ok(!canWield('knightSword', 'warrior'), '기사가 아니면 못 쥔다');
-assert.ok(!canWield('knightSword', 'warrior', false, 'dual'));
-assert.ok(canWield('knightSword', 'thief', true), '시험 서버는 누구나');
+assert.ok(!canWield('knightSword', 'warrior', 'dual'));
+assert.ok(!canWield('knightSword', 'thief'), '다른 직업은 못 쥔다');
 assert.equal(weaponAtk('knightSword'), 18, '무기 공격력 +18');
 assert.equal(weaponAtk('knightSword', ['woodSword']), 18);
 assert.equal(weaponAtk('woodSword', ['woodSword']), 12, '돌검은 그대로');
@@ -137,6 +137,15 @@ for (const id of ['slash', 'whirl']) {
   assert.equal(s2.mp, s1.mp);
 }
 assert.equal(skillOf('slash', 'warrior', 'dual').weapons.knightSword, undefined);
+// 대회전 (대검사 Lv 35): 2차 전직하고 35가 되면 저절로 · 대검으로만 · 경직은 베는 사이보다 짧게
+{
+  const { knowsSkill } = await import('../shared/world.js');
+  const S = SKILLS.greatSpin;
+  assert.ok(knowsSkill('greatSpin', [], 'warrior', 35, 'great'));
+  assert.ok(!knowsSkill('greatSpin', [], 'warrior', 34, 'great') && !knowsSkill('greatSpin', [], 'warrior', 40, 'dual'));
+  assert.deepEqual(S.weapons, { greatSword: ANIM.GREAT_WHIRL });
+  assert.ok(S.stiff > 0 && S.stiff < S.gap && S.mpHit > 0);
+}
 // 쌍검사 무기·스킬 (docs/2차_전직_설계.md 2-3)
 const D = JOB2.dual;
 assert.equal(D.tool, 'twinSword');
@@ -146,9 +155,9 @@ assert.equal(TOOL_DURABILITY.twinSword, 10000);
 assert.equal(weaponAtk('twinSword'), 18);
 assert.equal(JOB2_TOOL.twinSword, D);
 assert.ok(!JOB2_TOOL.woodSword, '1차 무기는 2차 무기가 아님');
-assert.ok(canWield('twinSword', 'warrior', false, 'dual'), '쌍검사는 나무 쌍검을 든다');
-assert.ok(canWield('woodSword', 'warrior', false, 'dual'), '1차 무기도 그대로 든다');
-assert.ok(!canWield('twinSword', 'warrior', false, 'knight'), '기사는 못 든다');
+assert.ok(canWield('twinSword', 'warrior', 'dual'), '쌍검사는 나무 쌍검을 든다');
+assert.ok(canWield('woodSword', 'warrior', 'dual'), '1차 무기도 그대로 든다');
+assert.ok(!canWield('twinSword', 'warrior', 'knight'), '기사는 못 든다');
 assert.ok(!canWield('twinSword', 'warrior'), '2차 전직 전에는 못 든다');
 assert.equal(skillOf('slash', 'warrior', 'dual').weapons.twinSword, ANIM.TWIN_STRIKE);
 assert.equal(skillOf('whirl', 'warrior', 'dual').weapons.twinSword, undefined, '회전베기는 한손검일 때만');
@@ -156,6 +165,9 @@ assert.equal(skillOf('whirl', 'warrior', 'great').weapons.greatSword, undefined,
 assert.ok(skillOf('whirl', 'warrior', 'dual').weapons.woodSword, '목검 회전베기도 남음');
 assert.equal(skillOf('whirl', 'warrior', 'knight').weapons.twinSword, undefined);
 // 강베기 1.1 두 번 = 2.2
+assert.deepEqual(SKILLS.twinFlurry.weapons, { twinSword: ANIM.TWIN_FLURRY });
+const W0 = await import('../shared/world.js');
+assert.ok(W0.knowsSkill('twinFlurry', [], 'warrior', 35, 'dual') && !W0.knowsSkill('twinFlurry', [], 'warrior', 34, 'dual') && !W0.knowsSkill('twinFlurry', [], 'warrior', 40, 'great'));
 assert.equal(JOB2_SKILLS.dual.slash.power * JOB2_SKILLS.dual.slash.hits, 2.2);
 // 2차 전직을 끝내면 무기를 받는다 (두 번 받지 않음)
 const w = { ...fresh(30), j2: 'dual' };
@@ -179,8 +191,8 @@ assert.equal(WEAPON_STAT.longBow, 'dex');
 assert.equal(WEAPON_MULT.longBow, 1.5);
 assert.equal(TOOL_DURABILITY.longBow, 10000);
 assert.equal(weaponAtk('longBow'), 18);
-assert.ok(canWield('longBow', 'archer', false, 'long') && canWield('bow', 'archer', false, 'long'), '궁사는 장궁과 나무 활을 든다');
-assert.ok(!canWield('longBow', 'archer') && !canWield('longBow', 'warrior', false, 'knight'), '궁사가 아니면 못 든다');
+assert.ok(canWield('longBow', 'archer', 'long') && canWield('bow', 'archer', 'long'), '궁사는 장궁과 나무 활을 든다');
+assert.ok(!canWield('longBow', 'archer') && !canWield('longBow', 'warrior', 'knight'), '궁사가 아니면 못 든다');
 assert.deepEqual(bowSpec('bow'), { range: ARROW.range, speed: ARROW.speed, draw: 1, fall: 1 }, '나무 활은 그대로');
 { const b = bowSpec('longBow'); assert.ok(Math.abs(b.fall * (b.range / b.speed) ** 2 - (ARROW.range / ARROW.speed) ** 2) < 1e-9, '사거리 끝에서 떨어진 높이가 나무 활과 같음'); }
 assert.ok(bowSpec('longBow').range > ARROW.range);
@@ -213,7 +225,7 @@ assert.equal(SKILLS.setTrap.j2, 'hunt');
 assert.equal(SKILLS.setTrap.weapons.huntBow, ANIM.SET_TRAP, '덫 설치는 사냥 활로');
 assert.ok(SKILLS.setTrap.bind > 0 && SKILLS.setTrap.bind * 10 <= 50, '묶는 시간은 서버가 5초까지 전한다');
 assert.equal(SKILLS.boltRain, undefined, '볼트 난사는 없앰');
-assert.ok(BOLTS.max > ARROW.max && BOLTS.test >= BOLTS.max);
+assert.ok(BOLTS.test >= BOLTS.max && ARROW.test >= ARROW.max && ARROW.test < AMMO_OLD && BOLTS.test < AMMO_OLD);
 assert.equal(skillOf('volley', 'archer', 'cross').weapons.crossbow, undefined, '연사는 석궁으로 못 씀');
 const ar = { ...fresh(30), job: 'archer', own: 'bow', j2: 'long' };
 assert.equal(giveJob2Tool(ar), 'longBow');
@@ -230,7 +242,7 @@ assert.equal(giveJob2Tool(ar), 'longBow');
   assert.equal(W.WEAPON_STAT.flameStaff, 'int');
   assert.ok(WEAPON_MULT.flameStaff > WEAPON_MULT.staff, '지팡이보다 한 대가 세다');
   assert.equal(weaponAtk('flameStaff'), F.atk);
-  assert.ok(canWield('flameStaff', 'mage', false, 'flame') && !canWield('flameStaff', 'mage', false, ''), '화염술사만 든다');
+  assert.ok(canWield('flameStaff', 'mage', 'flame') && !canWield('flameStaff', 'mage', ''), '화염술사만 든다');
   assert.equal(skillOf('fireball', 'mage', 'flame').weapons.flameStaff, undefined, '파이어볼은 지팡이로만');
   assert.ok(skillOf('meditate', 'mage', 'flame').weapons.flameStaff, '명상은 나무 스태프로도');
   // 플레임볼 (화염술사 2차 액티브): 나무 스태프로만 · 파이어볼보다 크고 넓게 · 불 속성
@@ -275,8 +287,8 @@ console.log('2차 전직 퀘스트 검사 통과');
   assert.equal(R.tool, 'frostBook');
   assert.ok(TOOLS.includes('frostBook') && WEAPONS.includes('frostBook'));
   assert.equal(swingAs('frostBook'), 'staff', '나무 마법책은 지팡이 동작을 빌려 쓴다');
-  assert.equal(canWield('frostBook', 'mage', false, 'frost'), true);
-  assert.equal(canWield('frostBook', 'mage', false, 'flame'), false, '화염술사는 나무 마법책을 못 든다');
+  assert.equal(canWield('frostBook', 'mage', 'frost'), true);
+  assert.equal(canWield('frostBook', 'mage', 'flame'), false, '화염술사는 나무 마법책을 못 든다');
   assert.equal(canTeleport('mage', 'frost'), true, '빙결술사도 텔레포트');
   // 패시브 서리 마력: 기본 공격 얼음 속성 · 얼음 속성 공격력 +30% · 빙결
   assert.equal(R.el, 'ice');
@@ -309,8 +321,8 @@ console.log('2차 전직 퀘스트 검사 통과');
   assert.equal(R.tool, 'windDagger');
   assert.ok(W.TOOLS.includes('windDagger') && W.WEAPONS.includes('windDagger'));
   assert.equal(W.swingAs('windDagger'), 'dagger', '단도는 단검 동작을 빌려 쓴다');
-  assert.equal(W.canWield('windDagger', 'thief', false, 'rogue'), true);
-  assert.equal(W.canWield('windDagger', 'warrior', false, 'dual'), false);
+  assert.equal(W.canWield('windDagger', 'thief', 'rogue'), true);
+  assert.equal(W.canWield('windDagger', 'warrior', 'dual'), false);
   assert.equal(W.WEAPON_STAT.windDagger, 'luk', '도적 무기라 운으로 센다');
   assert.ok(R.swing > 1 && R.move > 1 && R.aspd > 1 && R.haste.step > 0 && R.haste.max > 0 && R.haste.gap > 0);
   assert.equal(R.steps.length, 3);
@@ -343,8 +355,8 @@ console.log('2차 전직 퀘스트 검사 통과');
   assert.equal(N.base, 'thief');
   assert.equal(N.tool, 'shuriken');
   assert.ok(W.TOOLS.includes('shuriken') && W.WEAPONS.includes('shuriken'));
-  assert.equal(W.canWield('shuriken', 'thief', false, 'ninja'), true);
-  assert.equal(W.canWield('shuriken', 'archer', false, 'cross'), false);
+  assert.equal(W.canWield('shuriken', 'thief', 'ninja'), true);
+  assert.equal(W.canWield('shuriken', 'archer', 'cross'), false);
   assert.equal(W.WEAPON_STAT.shuriken, 'luk', '도적 무기라 운으로 센다');
   assert.equal(W.TOOL_DURABILITY.shuriken, 10000);
   assert.ok(N.range > 0 && N.speed > 0 && W.bowSpec('shuriken').range === N.range, '표창 사거리');
@@ -380,8 +392,8 @@ console.log('2차 전직 퀘스트 검사 통과');
   assert.equal(S.tool, 'stormBand');
   assert.ok(TOOLS.includes('stormBand') && WEAPONS.includes('stormBand'));
   assert.equal(swingAs('stormBand'), 'staff', '나무 팔찌는 지팡이 동작을 빌려 쓴다');
-  assert.equal(canWield('stormBand', 'mage', false, 'storm'), true);
-  assert.equal(canWield('stormBand', 'mage', false, 'frost'), false, '빙결술사는 나무 팔찌를 못 찬다');
+  assert.equal(canWield('stormBand', 'mage', 'storm'), true);
+  assert.equal(canWield('stormBand', 'mage', 'frost'), false, '빙결술사는 나무 팔찌를 못 찬다');
   assert.equal(canTeleport('mage', 'storm'), true, '전격술사도 텔레포트');
   assert.equal(S.steps.length, 3);
   // 패시브 전류: 기본 공격 전기 속성 · 전기 속성 공격력 +30% · 감전

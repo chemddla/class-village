@@ -10,14 +10,16 @@
 //                homeIn: 집 터 번호 (바깥 문 앞에서 들어가기) · homeOut (집 안 문 앞에서 나가기) → 서버가 옮기고 'fix' 로 알린다
 //   서버 → 학생  homeMade: [물건 id, 개수, 쓴 C] · homes: { mine: 내 집 터 번호 (0 = 없음), list: [[집 터, 이름, home], ...] }
 //                homeSync: [집 터, 이름, home] (모두에게) · homeNo: 못 한 까닭 · shopNo: 만들기를 못 한 까닭
-import { fromCm, toCm, BAG_MAX, HOUSE_LOTS, levelOf, mergeLook, cleanLook, SALON_PRICE, SALON_PICK_PRICE, salonOrder } from '../shared/world.js';
+import { fromCm, BAG_MAX, HOUSE_LOTS, levelOf, mergeLook, cleanLook, SALON_PRICE, SALON_PICK_PRICE, salonOrder } from '../shared/world.js';
 import { CLOTH_BY_ID, SLOTS, clothesDay, clothBuyable, isAcc, clothList, wearLook, origList, slotLook, wornId, ORIG } from '../shared/clothes.js';
 import { SHOP_REACH, MONEY_MAX, bagRoom, bagUsed, bagSlots, fullText, BAG_TIP } from '../shared/shop.js';
 import { takeMats, buildLevel } from '../shared/ages.js';
 import { WINGS, WING_KEYS } from '../shared/museum.js';
-import { museumDoorAt, visitDoor, newHome, floorHome, roomFloor, passages, HOUSE_LV_MAX, cannotUpHouse, upHouse, LOANS, MOVE_PRICE, STAGE_NAMES, stageParts, spotWhy, snapSpot, houseSolid, hallDeskNear, HALL_OUT, HOUSE_ITEMS, HOME_QUESTS, HOME_QUEST_XP, homeQuestsNew, CRAFT_MAX, cannotCraft, craftCost, craftPrice, cleanHome, lotOk, nearAt, putFurn, takeFurn, putSkin, takeSkin, putYard, takeYard, fitYard, homeZone, roomAt, roomBlocked, doors, cellAt, SALON_LOT, salonChairNear, CLOTHES_LOT, VISITS, visitOf, accShopNear, WORKSHOP_BENCH } from '../shared/house.js';
+import { museumDoorAt, visitDoor, newHome, floorHome, roomFloor, passages, HOUSE_LV_MAX, cannotUpHouse, upHouse, LOANS, MOVE_PRICE, STAGE_NAMES, stageParts, spotWhy, snapSpot, houseSolid, hallDeskNear, HALL_OUT, HOUSE_ITEMS, HOME_QUESTS, HOME_QUEST_XP, homeQuestsNew, CRAFT_MAX, cannotCraft, craftCost, craftPrice, cleanHome, lotOk, nearAt, putFurn, takeFurn, putSkin, takeSkin, putYard, takeYard, fitYard, homeZone, roomAt, roomBlocked, doors, SALON_LOT, salonChairNear, CLOTHES_LOT, VISITS, visitOf, accShopNear, WORKSHOP_BENCH } from '../shared/house.js';
 import * as classes from './classes.js';
 import { checkQuest } from './shop.js';
+import { warpTo } from './warp.js';
+import { eun, iga, ro } from '../shared/josa.js';
 
 const GAP = 200; // 너무 빠른 연속 만들기·끼우기는 무시 (ms)
 const BUILD_REACH = 3; // 내 집 둘레 이만큼(m) 안에서 문 표지를 바꾼다
@@ -216,13 +218,7 @@ export function setupHome(room) {
   const DOOR_REACH = 1.6;
   // 서버 이동 검사: 집 안에서는 그 집 바닥·벽으로 (index.js 이동 검사가 부른다)
   room.roomBlockedAt = (x, z, r) => { const lot = roomAt(x, z); const v = VISITS[visitOf(lot)]; if (v) return v.blocked(x, z, r); const e = room.homes.get(lot); return !e || roomBlocked(lot, e.home, x, z, r); };
-  const warp = (client, p, [x, z]) => {
-    room.stopFishing?.(client.sessionId);
-    p.x = toCm(x);
-    p.z = toCm(z);
-    room.last?.set(client.sessionId, { x, z, t: Date.now() });
-    client.send('fix', [p.x, p.z]);
-  };
+  const warp = (client, p, [x, z]) => warpTo(room, client, p, x, z);
   // 이 학생이 그 집에 있어도 되나: 주인 · 열림 · '내가 있을 때만' 이면 주인이 집 안에 있을 때
   const mayEnter = (lot, sid, gone) => {
     const e = room.homes.get(lot);
@@ -286,7 +282,7 @@ export function setupHome(room) {
     const d = museumDoorAt(fromCm(p.x), fromCm(p.z), DOOR_REACH);
     if (!d) { client.send('homeNo', '전시관 문 앞에서 X 를 눌러요'); return; }
     const wing = WINGS[WING_KEYS[d.to - 1]];
-    if (wing && buildLevel(room.village, 'museum') < wing.lv) { client.send('homeNo', `박물관이 Lv${wing.lv}이 되면 ${wing.name}이 열려요`); return; }
+    if (wing && buildLevel(room.village, 'museum') < wing.lv) { client.send('homeNo', `박물관이 ${iga(`Lv${wing.lv}`)} 되면 ${iga(wing.name)} 열려요`); return; }
     warp(client, p, d.land);
   });
   room.onMessage('visitOut', (client) => {
@@ -309,7 +305,7 @@ export function setupHome(room) {
     if (!clothBuyable(id, clothesDay(Date.now(), !!room.state.freeLook), accShopNear(fromCm(p.x), fromCm(p.z), 1.6))) return no(isAcc(c) ? '소품은 소품샵 진열대 앞에서 사요' : '오늘은 진열되지 않은 옷이에요. 진열이 바뀌었어요');
     const own = clothList(p.cl);
     if (own.includes(id)) return no('이미 가진 옷이에요. 꾸미기(L) 옷장에서 입을 수 있어요');
-    if ((p.c ?? 0) < c.price) return no(`${c.name}은(는) ${c.price} C 예요. 돈이 모자라요`);
+    if ((p.c ?? 0) < c.price) return no(`${eun(c.name)} ${c.price} C 예요. 돈이 모자라요`);
     p.c -= c.price;
     p.cl = [...own, id].join(',');
     // 산 옷은 바로 입고 나갈 수 있다 (가게 어디서든). 원래 입던 옷은 집 옷장에 남는다
@@ -410,7 +406,7 @@ export function setupHome(room) {
     unstick(w.lot);
     giveSpill(client, p, w); // 계단 자리에 있던 가구 중 옮길 자리가 없던 것
     award(client, p, w);
-    return `${STAGE_NAMES[h.lv]}(으)로 넓혔어요! 대출금 ${LOANS[h.lv].toLocaleString()} C는 이 창구에서 갚아요`;
+    return `${ro(STAGE_NAMES[h.lv])} 넓혔어요! 대출금 ${LOANS[h.lv].toLocaleString()} C는 이 창구에서 갚아요`;
   }));
   room.onMessage('homePay', (client, n) => desk(client, (h, p, no, w) => {
     const pay = Math.min(Math.floor(Number(n)) || 0, h.debt, p.c ?? 0);

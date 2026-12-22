@@ -4,9 +4,10 @@
 //   여러 몬스터가 똑같이 하는 동작(발견·화남·맞음·쓰러짐·등장) · 화난 채로 있을 때 얼굴 · 번쩍임
 // 몬스터 파일은 부품을 붙이고, 저만의 동작(대기·걷기·특기·공격)과 부품 움직임(apply)만 쓴다
 import * as THREE from 'three';
-import { canvasTexture } from '../villager/textures.js';
+import { canvasTexture, disposeTree } from '../villager/textures.js';
 import { syncToon } from '../villager/toon.js';
 import { angerMark, angerPulse } from './anger.js';
+import { deathPoof, stepPoof } from './poof.js';
 
 export const PI = Math.PI;
 export const clamp01 = (x) => Math.min(1, Math.max(0, x));
@@ -23,6 +24,75 @@ export const keys = (u, list) => {
 };
 // 0에서 시작해 한 번 크게 출렁이고 잦아드는 튕김 (wobble 은 1에서 시작해 첫 장면에 툭 튐)
 export const bounce = (u, k = 6, w = 26) => (u < 0 ? 0 : Math.exp(-k * u) * Math.sin(w * u));
+
+// ── 매끈한 몸 빚기: 앞뒤로 늘어선 단면(둥근 네모꼴) 사이를 부드럽게 이어 한 덩어리로 ──
+// (왕악어·개굴이가 씀) st: [{ z, w(반폭), ht(위 높이), hb(아래 깊이), y(단면 가운데) }]
+// paint(c, sy, z, sx): 단면 위치(sy: 아래 -1 ~ 위 1 · sx: 왼 -1 ~ 오른 1)마다 색
+const cr1 = (a, b, c, d, t) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t);
+const KEYS = ['z', 'w', 'ht', 'hb', 'y'];
+export function loft(st, paint, { sub = 5, n = 2.6, seg: S = 26 } = {}) {
+  const rings = [];
+  const g = (j) => st[Math.max(0, Math.min(st.length - 1, j))];
+  for (let i = 0; i < st.length - 1; i++) {
+    const last = i === st.length - 2;
+    for (let k = 0; k < (last ? sub + 1 : sub); k++) {
+      const r = {};
+      for (const key of KEYS) r[key] = cr1(g(i - 1)[key], g(i)[key], g(i + 1)[key], g(i + 2)[key], k / sub);
+      rings.push(r);
+    }
+  }
+  const pos = [], col = [], idx = [];
+  const c = new THREE.Color();
+  for (const r of rings) {
+    for (let j = 0; j < S; j++) {
+      const a = (j / S) * PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+      const ex = Math.sign(ca) * Math.abs(ca) ** (2 / n), ey = Math.sign(sa) * Math.abs(sa) ** (2 / n);
+      pos.push(r.w * ex, r.y + (ey > 0 ? r.ht : r.hb) * ey, r.z);
+      paint(c, sa, r.z, ca);
+      col.push(c.r, c.g, c.b);
+    }
+  }
+  const flip = rings[rings.length - 1].z < rings[0].z;
+  const tri = (a, b, d) => (flip ? idx.push(a, d, b) : idx.push(a, b, d));
+  for (let i = 0; i < rings.length - 1; i++) {
+    for (let j = 0; j < S; j++) {
+      const a = i * S + j, b = i * S + ((j + 1) % S), d = a + S, e = b + S;
+      tri(a, b, d);
+      tri(b, e, d);
+    }
+  }
+  for (const [ri, out] of [[0, -1], [rings.length - 1, 1]]) { // 두 끝 막기
+    const r = rings[ri];
+    const ci = pos.length / 3;
+    pos.push(0, r.y + (r.ht - r.hb) * 0.3, r.z);
+    paint(c, 0, r.z, 0);
+    col.push(c.r, c.g, c.b);
+    for (let j = 0; j < S; j++) {
+      const a = ri * S + j, b = ri * S + ((j + 1) % S);
+      if (out > 0) tri(ci, a, b); else tri(ci, b, a);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+// z 자리의 단면 (단면 사이를 곧게 이어 어림)
+export function at(st, z) {
+  const s = [...st].sort((p, q) => p.z - q.z);
+  if (z <= s[0].z) return s[0];
+  for (let i = 0; i < s.length - 1; i++) {
+    if (z <= s[i + 1].z) {
+      const t = (z - s[i].z) / (s[i + 1].z - s[i].z), r = {};
+      for (const key of KEYS) r[key] = lerp(s[i][key], s[i + 1][key], t);
+      return r;
+    }
+  }
+  return s[s.length - 1];
+}
+export const topAt = (r, x) => r.y + r.ht * Math.max(0, 1 - Math.min(1, Math.abs(x) / r.w) ** 2.6) ** (1 / 2.6);
 
 // 여러 몬스터가 똑같이 쓰는 동작 (길이는 몬스터 파일이 바꿀 수 있다)
 export const COMMON_MOTIONS = {
@@ -62,6 +132,13 @@ const MOUTH_DRAW = {
   wide: (g) => { g.beginPath(); g.moveTo(-19, -3); g.quadraticCurveTo(0, 9, 19, -3); stroke(g, 2.4); }, // 개구리처럼 넓적한 입
   cat: (g) => { g.beginPath(); g.moveTo(-7, -1); g.quadraticCurveTo(-3.5, 4, 0, -1); g.quadraticCurveTo(3.5, 4, 7, -1); stroke(g, 2.6); }, // ω 모양 (오물오물)
   o: (g) => { oval(g, 0, 1, 4.5, 6); g.fillStyle = '#8a3a2e'; g.fill(); stroke(g, 2.4); },
+  gape: (g) => { // 넓적한 입을 쩍 벌림 (두꺼비 하품·덥석: 작은 o 입은 큰 얼굴에서 점처럼 보였다)
+    const lip = () => { g.beginPath(); g.moveTo(-18, -3); g.quadraticCurveTo(0, 1, 18, -3); g.quadraticCurveTo(0, 19, -18, -3); g.closePath(); };
+    lip(); g.fillStyle = '#7a2f26'; g.fill();
+    g.save(); lip(); g.clip(); oval(g, 0, 8.5, 9, 3.2); g.fillStyle = '#d9687a'; g.fill(); g.restore(); // 혀
+    lip(); stroke(g, 2.4);
+  },
+  sulk: (g) => { g.beginPath(); g.moveTo(-19, 4); g.bezierCurveTo(-9, -3, 9, -3, 19, 4); stroke(g, 2.6); }, // 넓적한 입을 꾹 다물고 양끝을 내린 뿌루퉁 (두꺼비가 화날 때: 이빨 입은 넓은 입에서 어색했다)
   frown: (g) => { g.beginPath(); g.moveTo(-6, 4); g.quadraticCurveTo(0, -4, 6, 4); stroke(g, 3); },
   wavy: (g) => { g.beginPath(); g.moveTo(-9, 1); for (let i = 1; i <= 6; i++) g.lineTo(-9 + i * 3, i % 2 ? -2 : 2); stroke(g, 2.6); },
   grit: (g) => {
@@ -235,6 +312,10 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
       parts.push({ m: o, v, kind: 'puff', age: 0, life: 0.6, size: size * k() * (0.8 + Math.random() * 0.5) });
     }
   }
+  // 쓰러질 때 펑 (poof.js: 가운데 구름 · 바닥 먼지 띠 · 꼬리 김)
+  function poof(obj, y, { size = Math.min(1.6, Math.max(0.75, top / 0.11)) } = {}) { // 몸 높이에 맞춘 크기
+    parts.push(...deathPoof(fx, at(obj, 0, y, 0), k(), floorY(), { size }));
+  }
   // 천천히 떠오르며 흔들리는 가루 (버섯 포자 등)
   function drift(geo, m, pos, { life = 1.8, size = 1, v = new THREE.Vector3(0, 0.05, 0) } = {}) {
     const o = add(geo, m, fx, '가루');
@@ -249,7 +330,8 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
       p.age += dt;
       const r = p.age / p.life;
       if (r >= 1) { fx.remove(p.m); parts.splice(i, 1); continue; }
-      if (p.kind === 'fall') {
+      if (p.kind === 'poof') stepPoof(p, dt);
+      else if (p.kind === 'fall') {
         p.v.y -= 1.6 * k() * dt;
         p.m.position.addScaledVector(p.v, dt);
         const floor = floorY() + 0.004 * k();
@@ -311,7 +393,7 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
   }
 
   // 몬스터 파일이 채우는 것: pose(P, ctx) 저만의 동작 (처리했으면 true) · apply(P) 부품 움직임 · onHit/onDie 맞을 때·쓰러질 때 효과
-  const hooks = { pose: () => false, apply: () => {}, hitFx: () => {}, dieFx: () => {}, breath: 2.4, topY: top, bangX: 0.04, angerX: -0.045 };
+  const hooks = { pose: () => false, apply: () => {}, hitFx: () => {}, dieFx: () => {}, breath: 2.4, topY: top, bangX: 0.04, angerX: -0.045, markZ: 0 }; // markZ: 느낌표·화남 표시를 머리 쪽으로 (몸이 긴 몬스터)
 
   // 여러 몬스터가 똑같이 하는 동작
   function commonPose(P) {
@@ -370,7 +452,7 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
       P.blink = 1;
       P.limp = smooth(j);
       if (u > 1.25) P.show = u < 1.4 ? 1 + 0.12 * seg(u, 1.25, 1.4) : 1.12 * (1 - smooth(seg(u, 1.4, 1.52)));
-      if (once('puff', 1.4)) { puffs(core, 0.05, 7); hooks.dieFx(); }
+      if (once('puff', 1.4)) { poof(core, 0.05); hooks.dieFx(); }
     } else if (state === 'spawn') {
       P.show = outBack(seg(u, 0.05, 0.45), 2.4);
       P.blink = u > 0.5 && u < 0.6 ? 0.1 : 1;
@@ -430,10 +512,10 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
     if (P.sweat) sweat.position.set(hooks.sweatAt[0], hooks.sweatAt[1] - ((u * 1.5) % 1) * 0.02, hooks.sweatAt[2]);
     bang.visible = P.bang > 0.001;
     bang.scale.set(0.035 * P.bang, 0.07 * P.bang, 1);
-    bang.position.set(hooks.bangX, hooks.topY + 0.05 + P.y, 0);
+    bang.position.set(hooks.bangX, hooks.topY + 0.05 + P.y, hooks.markZ);
     anger.visible = P.anger > 0.001;
     anger.scale.setScalar(0.05 * P.anger);
-    anger.position.set(hooks.angerX, hooks.topY + 0.03 + P.y, 0);
+    anger.position.set(hooks.angerX, hooks.topY + 0.03 + P.y, hooks.markZ);
 
     updateParts(dt);
     syncToon(root, true, outlineScale);
@@ -447,7 +529,7 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
 
   return {
     root, body, core, fx, add, mat, makeFace, onShape, hooks, MOTIONS,
-    at, forward, fall, chips, puffs, drift,
+    at, forward, fall, chips, puffs, poof, drift,
     api: {
       root,
       play,
@@ -455,6 +537,7 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
       setMood(m) { if (m !== mood) { mood = m; moodT = 0; } },
       get state() { return state; },
       get time() { return u; },
+      dispose() { fx.removeFromParent(); disposeTree(fx); }, // 바깥(fxParent)에 둔 효과 조각까지 치움 (몸은 부른 쪽이)
     },
   };
 }

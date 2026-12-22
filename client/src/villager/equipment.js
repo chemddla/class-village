@@ -1837,6 +1837,23 @@ function holdArm(rig, hold) {
   rig.oneFist = rig.handR.getWorldQuaternion(new THREE.Quaternion()); // 손목 펴기(straightenWrists)가 이 주먹 방향을 지키게
 }
 
+// 동작을 도중에 끊고 넘어갈 때 (쌍검 기본 공격 ↔ 연속 베기): 직전에 보이던 팔 · 칼 자세에서 sec 초 동안 섞어 옮긴다 (안 섞으면 팔이 한 장면에 튄다).
+// 몸 충돌 · 손목 보정까지 끝난 뒤에 부른다 (villager.js update)
+const LINK_JOINTS = [...ARM_JOINTS, 'rightSocket', 'leftSocket'];
+export function linkArms(rig, on, sec, dt) {
+  if (!on) { rig.linkShown = rig.armLink = null; return; }
+  if (sec && rig.linkShown) rig.armLink = { from: rig.linkShown, t: 0, dur: sec };
+  const link = rig.armLink, parts = LINK_JOINTS.map((j) => rig[j].quaternion);
+  if (link) {
+    link.t += dt;
+    const k = Math.min(1, link.t / link.dur);
+    parts.forEach((q, n) => q.copy(link.from[n].clone().slerp(q, k * k * (3 - 2 * k))));
+    if (k >= 1) rig.armLink = null;
+    rig.shoulderL.parent.updateMatrixWorld(true);
+  }
+  rig.linkShown = parts.map((q) => q.clone());
+}
+
 // ── 팔 풀기: 시작할 때의 오른팔 자세(앞 장면의 최종 자세)에서 동작이 정한 팔 자세(평소 자세)까지 어깨·팔꿈치·손목을
 // 같은 비율(w 0 → 1)로 함께 옮긴다 → 팔꿈치가 펴지는 동안 어깨도 함께 내려가 자연스럽게 팔을 내린다.
 // 한 손 쥐기는 곧바로 끈다 (이 동안 IK 가 섞이면 관절이 따로 움직인다)

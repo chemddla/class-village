@@ -26,6 +26,7 @@ import { setupDonate } from './donate.js';
 import { setupMuseum } from './museum.js';
 import { setupGallery } from './gallery.js';
 import { cleanMuseum } from '../shared/museum.js';
+import { iga } from '../shared/josa.js';
 
 // 서버 움직임 검사(isBlocked)는 학급 마을을 가리지 않아, 안이 있는 건물 표지판은 늘 지나갈 수 있게 둔다 (화면이 짓기 전에는 막는다)
 // shortcut: 짓기 전 표지판도 서버는 안 막음, 서버가 학급마다 막힘을 따로 보게 되면 그때 마을별로
@@ -72,7 +73,7 @@ export function setupBuild(room, { all }) {
     }
     const st = siteStep(v, id);
     const left = (st.need[mat] ?? 0) - (st.got[mat] ?? 0);
-    if (left <= 0) return no(`지금은 ${MATS[mat].name}이(가) 더 필요 없어요. 다른 재료를 내 봐요`);
+    if (left <= 0) return no(`지금은 ${iga(MATS[mat].name)} 더 필요 없어요. 다른 재료를 내 봐요`);
     let k;
     if (mat === 'coin') { // 돈은 가방이 아니라 가진 C 에서 (경험치는 주지 않는다)
       k = Math.min(n, left, p.c ?? 0);
@@ -80,7 +81,7 @@ export function setupBuild(room, { all }) {
       p.c -= k;
     } else {
       k = takeMats(p.bag, { [mat]: Math.min(n, left) });
-      if (!k) return no(`가방에 ${MATS[mat].name}이(가) 없어요. 먼저 모아 와요`);
+      if (!k) return no(`가방에 ${iga(MATS[mat].name)} 없어요. 먼저 모아 와요`);
     }
     const w = (v.work[id] ??= { s: 0, got: {} });
     w.got[mat] = (w.got[mat] ?? 0) + k;
@@ -161,7 +162,7 @@ export function setupBuild(room, { all }) {
     if (!inRanch(fromCm(p.x), fromCm(p.z), 0, 3) && roomAt(fromCm(p.x), fromCm(p.z)) !== RANCH_LOT) return no('사육장 울타리에 더 가까이 가거나 관리소에 들어가서 풀어 줘요');
     if (v.ranch.some((e) => e[2] === p.name.slice(0, 12))) return no('사육장에는 한 사람에 한 마리만 맡길 수 있어요. 관리소 장부에서 내 몬스터를 데려온 뒤 넣어 줘요');
     if (v.ranch.length >= ranchMax(lv)) return no(`사육장이 꽉 찼어요(${ranchMax(lv)}마리). 사육장을 더 키우면 더 기를 수 있어요`);
-    if (!ranchKinds(lv).includes(pet.kind)) return no(`사육장이 Lv${RANCH.findIndex((r) => r.kinds.includes(pet.kind)) + 1}이 되면 이 몬스터를 기를 수 있어요`);
+    if (!ranchKinds(lv).includes(pet.kind)) return no(`사육장이 ${iga(`Lv${RANCH.findIndex((r) => r.kinds.includes(pet.kind)) + 1}`)} 되면 이 몬스터를 기를 수 있어요`);
     const n = p.bag.get(key) - 1;
     if (n > 0) p.bag.set(key, n); else p.bag.delete(key);
     v.ranch.push([pet.kind, pet.lv, p.name.slice(0, 12)]);

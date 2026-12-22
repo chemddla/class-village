@@ -5,7 +5,7 @@ import { PLAN_ROADS, PLAN_SQUARES, PLAN_PLOTS, PLAZA_PLAN, roadPath } from './to
 import { inArena, arenaBlocked } from './duel.js';
 import { inDungeon, dungeonBlocked, DG_GATE, DUNGEONS } from './dungeon.js';
 import { inRaid, raidBlocked, RAID_EXIT, RAID_PILLARS } from './raid.js';
-import { inSwamp, swampBlocked, SWAMP_ENTRY, addSwampCollider, SWAMP, SWAMP_MAP, SWAMP_NEST, SWAMP_DG, SWAMP_MONSTERS, swampEdge, swampPathDist, SWAMP_PATH_HALF, swampDepth, swampZone } from './swamp.js';
+import { inSwamp, swampBlocked, SWAMP_ENTRY, addSwampCollider, SWAMP, SWAMP_MAP, SWAMP_NEST, SWAMP_DG, SWAMP_MONSTERS, nearSwampBoss, swampEdge, swampPathDist, SWAMP_PATH_HALF, swampDepth, swampZone } from './swamp.js';
 import { inForest, forestBlocked, FOREST_ENTRY, addForestCollider, FOREST_SPRINGS, forestSpringAt, FOREST, forestEdge, forestDepth, forestZone, forestPathDist, FOREST_PATH_HALF, FOREST_DEEP, FOREST_POND, FOREST_DG, FOREST_BOSSES, FOREST_MONSTERS, FOREST_WALLS, FOREST_MOBS, FOREST_ZONES } from './forest.js';
 
 export const WORLD_SIZE = 240; // 한 변 240m (넓이는 처음 60m 마을의 16배). 바닷가가 가운데에서 약 HALF + 11m 라 들판(z 137m~)과 겹치지 않는 가장 큰 크기
@@ -98,12 +98,15 @@ export const ANIM = {
   WHIRL: 84, // 회전베기 (전사 Lv 20 스킬): 목검을 옆으로 쭉 뻗고 팽이처럼 세 바퀴 돌며 둘레를 여러 번 벤다
   TALK: 88, NOD: 89, // 고양이끼리 이야기: 손짓하며 말하기 · 두 손을 모으고 고개를 끄덕이며 듣기
   STRIKE_KNIGHT: 90, WHIRL_KNIGHT: 91, BLOCK_KNIGHT: 92, // 기사(2차 전직) 강베기: 방패로 밀치고 나서 벤다 · 회전베기: 방패를 몸에 붙이고 검만 뻗어 돈다 · 방패 막기(특성): 방패를 세워 받아 낸다
-  GREAT_SLASH: 96, GREAT_STRIKE: 97, GREAT_WHIRL: 98, // 대검사(2차 전직) 나무 대검: 기본 공격 1타(비스듬히 크게) · 강베기(머리 위로 들었다 땅 내리찍기) · 회전베기(수평 두 바퀴)
+  GREAT_SLASH: 96, GREAT_STRIKE: 97, // 대검사(2차 전직) 나무 대검: 기본 공격 1타(비스듬히 크게) · 강베기(머리 위로 들었다 땅 내리찍기)
+  GREAT_WHIRL: 98, GREAT_WHIRL_END: 106, // 대검사 Lv 35 액티브 '대회전': 키를 누르고 있는 동안 대검을 수평으로 뻗고 돈다 · 떼면 돌던 바퀴를 마저 돌고 버티며 멈춘다
   GREAT_SLASH2: 99, GREAT_SLASH3: 100, // 대검 기본 공격 2타(되휘두르기) · 3타(머리 위로 들어 크게 내려베기)
   GREAT_SLASH3C: 104, // 대검 기 모은 3타: 3타를 칼을 다 들어 올릴 때까지 누르고 있으면 몸을 더 틀어 기를 모았다가 더 크게 벤다
   GREAT_THRUST: 105, // 대검사 2차 액티브 '대검 찌르기': 칼을 왼 허리로 가져와 기를 모았다가 오른발을 내딛으며 앞으로 곧게 찌른다
   GREAT_DASH: 101, GREAT_AIR: 102, GREAT_SLAM: 103, // 대검 대시 공격(달려들며 올려벤 칼을 등 뒤로 넘김) · 점프 공격(내려베기) · 더블 점프 공격(착지하며 내려찍기)
   TWIN1: 110, TWIN2: 111, TWIN3: 117, TWIN_STRIKE: 112, TWIN_WHIRL: 113, TWIN_AIR: 114, TWIN_SLAM: 115, TWIN_DASH: 116, TWIN_GALE: 118, // 쌍검사(2차 전직): 기본 공격 3동작(오른손 · 왼손 · 두 칼 X자) · X자 강베기 · 두 팔 벌려 회전베기 · 점프·더블 점프·대시 공격 · 2차 액티브 X자 돌진베기
+  TWIN_FLURRY: 108, // 쌍검사 Lv 35 액티브 '연속 베기': 번갈아 내려베기 넷 · 양팔 펴고 비스듬히 돌며 올려베기 둘 · 내려오며 X 자 베기 둘
+  KNIGHT_STANCE: 107, // 기사 Lv 35 액티브 '방어태세': 방패를 앞에 쿵 세우고 버티며 보호막을 두른다
   GUARD_KNIGHT: 119, // 기사 2차 액티브 '방패 들기': 키를 누르고 있는 동안 방패를 앞에 세우고 버틴다
   CROSS_SHOT: 124, CROSS_SHOT2: 125, CROSS_RELOAD: 126, STREAM_SHOT: 127, // 석궁수: 어깨에 대고 한 발 (SHOT·SHOT2 번갈아: 이어 쏴도 새로 쏜 줄 알게) · 크랭크 장전 · 2차 액티브 '볼트 난사'
   SET_TRAP: 154, // 사냥꾼 2차 액티브 '덫 설치': 허리 키트에서 덫을 꺼내 쪼그려 앉아 발 앞에 놓는다
@@ -117,9 +120,9 @@ export const ANIM_MAX = Math.max(...Object.values(ANIM));
 export const TOOLS = ['none', 'axe', 'rod', 'club', 'woodSword', 'bow', 'net', 'staff', 'dagger', 'shovel', 'pickaxe', 'can', 'slingshot', 'knightSword', 'twinSword', 'greatSword', 'longBow', 'crossbow', 'flameStaff', 'frostBook', 'stormBand', 'windDagger', 'shuriken', 'woodKnife', 'huntBow']; // woodKnife: 나무 나이프(어쌔신 2차 무기) · shuriken: 나무 표창(닌자 2차 무기) · windDagger: 단도(로그 2차 무기) · stormBand: 나무 팔찌(전격술사 2차 무기, 두 손목) · frostBook: 나무 마법책(빙결술사) · flameStaff: 나무 스태프(화염술사) · slingshot: 새총(선물 풍선 맞히기), can: 물뿌리개, net: 잠자리채(+ 왼손 채집통), dagger: 단검, shovel: 삽, pickaxe: 곡괭이
 // 활: 화살통에 넣고 다니는 화살 최대 개수 · 날아가는 빠르기(m/초) · 날아가는 거리(m)
 // 석궁 볼트: 화살과 따로 세는 석궁 전용 탄 (작업대에서 만든다). max 볼트통 · test 시험 명령(/cross)으로 넣어 주는 수
-export const BOLTS = { max: 60, test: 100 };
+export const BOLTS = { max: 999, test: 999 }; // 서버 bo 는 uint16, AMMO_OLD 보다 작게
 // 화살·볼트 수는 캐릭터에 저장한다 (서버 Player ar·bo). 예전 저장이라 아직 모르면 이 값 (화면이 브라우저에 남은 수를 한 번 옮겨 온다)
-export const AMMO_OLD = 255;
+export const AMMO_OLD = 65535;
 export const DOG_NAME = { max: 10, none: '바둑이' }; // 사냥개 이름: 학생 이름처럼 10자까지 · 비우면 바둑이
 // 사냥개 패시브 상태 (플레이어 dg): 아래 3비트 = 털색 + 1 (0 = 아직 안 고름, client/src/dog.js COATS 차례) · DOG_ON 비트 = 켬
 // 2차 전직하면 꺼져 있고, 처음 켤 때 털색·이름을 고른다. 털색·이름은 스킬 창에서 언제든 바꾼다
@@ -127,7 +130,7 @@ export const DOG_COATS = 3;
 export const DOG_ON = 8;
 export const dogCoat = (dg) => ((dg ?? 0) & 7) - 1; // -1 = 아직 안 고름
 export const dogOn = (dg) => !!((dg ?? 0) & DOG_ON) && dogCoat(dg) >= 0;
-export const ARROW = { max: 30, speed: 24, range: 20, test: 100 }; // test: 테스트 서버 궁수 전직 명령(/archer · /long)으로 넣어 주는 수 (화살통 max 를 넘는다. 쓰면 줄기만 하고, 다시 채우면 max 까지)
+export const ARROW = { max: 999, speed: 24, range: 20, test: 999 }; // test: 테스트 서버 궁수 전직 명령(/archer · /long)으로 넣어 주는 수 · 서버 저장 한도 (서버 q·ar 는 uint16, AMMO_OLD 보다 작게)
 // 마법 지팡이: 에너지 볼 한 발에 드는 마나 · 날아가는 빠르기(m/초) · 날아가는 거리(m)
 // 전격술사 기본 공격 '전격' (나무 팔찌): 앞쪽 가장 가까운 몬스터에게 번개를 잇고, 이어진 동안 tick 초마다 다단히트 (전기 속성)
 //  range: 닿는 거리(m) · tick: 한 번 맞는 간격(초) · power: 한 번 배수 · chain: 전류가 더 흘러가는 몬스터 수 · chainR: 다음 몬스터를 찾는 거리(m)
@@ -220,7 +223,7 @@ export const MAIN_QUEST = [
   { lv: 25, xp: [1800, 1800, 1200] }, // 10장 숲속 던전: 엄마곰의 굴 쉬움 · 왕악어의 연꽃 늪 보통 · 숲 방어구 세트
   { lv: 30, need: 'j2', xp: [1500, 1500] }, // 11장 두 번째 길: 숲 필드보스(Lv30) · 엄마곰의 굴 보통
   { lv: 35, xp: [3000, 3000, 2250] }, // 12장 더 깊이: 엄마곰의 굴 어려움 · 왕악어의 연꽃 늪 매우 어려움 · 늪 방어구 세트
-  { lv: 40, xp: [3000, 3000, 3000] }, // 13장 전설의 모험가: 숲 우두머리 · 늪 필드보스 · 엄마곰의 굴 매우 어려움
+  { lv: 40, xp: [3000, 3000, 3000] }, // 13장 숲과 늪의 우두머리: 숲 우두머리 · 늪 필드보스 · 엄마곰의 굴 매우 어려움
 ];
 // 모든 장의 단계를 한 줄로: { ch: 장 번호(0~), xp, lv, need }
 // 메인 퀘스트 판(버전): 단계를 끼워 넣으면 올리고, 예전 판의 저장 mq 를 새 차례로 옮긴다 (server/index.js loadInto)
@@ -316,9 +319,9 @@ export function statsOf(lv, job = '') {
   }
   return s;
 }
-// 싸움 무기: 몽둥이는 누구나, 그 밖의 무기는 전직한 직업의 무기만 (생활 도구는 언제나). 테스트 서버(free)에서는 무기 시험을 위해 모두 풀어 둔다
+// 싸움 무기: 몽둥이는 누구나, 그 밖의 무기는 전직한 직업의 무기만 (생활 도구는 언제나). 테스트 서버도 같다 (다른 무기 시험은 /knight 같은 전직 명령으로)
 export const WEAPONS = ['club', 'woodSword', 'bow', 'staff', 'dagger', 'knightSword', 'twinSword', 'greatSword', 'longBow', 'crossbow', 'flameStaff', 'frostBook', 'stormBand', 'windDagger', 'shuriken', 'woodKnife', 'huntBow'];
-export const canWield = (tool, job, free = false, j2 = '') => free || tool === 'club' || !WEAPONS.includes(tool) || JOBS[job]?.weapon === tool || JOB2[j2]?.tool === tool;
+export const canWield = (tool, job, j2 = '') => tool === 'club' || !WEAPONS.includes(tool) || JOBS[job]?.weapon === tool || JOB2[j2]?.tool === tool;
 // 2차 무기가 빌려 쓰는 1차 무기 동작 (휘두르기·연속 공격·맞는 범위는 그 무기 것 그대로, 세기·내구도만 2차 무기 것)
 export const WEAPON_BASE = { knightSword: 'woodSword', longBow: 'bow', flameStaff: 'staff', frostBook: 'staff', stormBand: 'staff', windDagger: 'dagger', huntBow: 'bow' }; // 장궁도 활 동작·화살 그대로 (사거리·세기만 JOB2.long) · 나무 스태프도 지팡이 동작·마법 볼 그대로 (파이어볼은 지팡이만: SKILLS.fireball.weapons)
 export const swingAs = (tool) => WEAPON_BASE[tool] ?? tool;
@@ -454,6 +457,7 @@ export const MONSTERS = {
   somgeum: { name: '소금쟁이', lv: 20, hp: 360, atk: 95, def: 10, eva: 0.15, crit: 0.1, xp: 150, el: 'water' }, // 갈대 어귀: 물 위를 쭉 미끄러짐, 가장 날쌤
   ureong: { name: '우렁이', lv: 21, hp: 480, atk: 90, def: 18, eva: 0.02, crit: 0.05, xp: 170, el: 'ground' }, // 갈대 어귀: 단단하고 껍데기에 쏙 숨음
   akeo: { name: '왕악어', lv: 25, hp: 2400, atk: 135, def: 18, eva: 0.03, crit: 0.12, xp: 950, el: 'water' }, // 안개 늪 던전 '왕악어의 연꽃 늪' 보스 (난이도마다 Lv25·30·35·40): 연꽃 왕관을 쓴 악어, 데굴데굴 굴러 돌진. 2026-12-13 체력 3300 → 2400: 기본 레벨이 엄마곰보다 5 낮아 같은 Lv30 에서 엄마곰(4300)보다 40% 단단했다 (메인 퀘스트 10장에 둘이 함께 나옴)
+  dukkeobi: { name: '왕두꺼비', lv: 30, hp: 2700, atk: 150, def: 22, eva: 0, crit: 0.1, xp: 1200, el: 'ground' }, // 버들 웅덩이 남쪽 연잎 못의 필드보스 (shared/swamp.js SWAMP_TOAD): 물감통 대장과 같은 세기, 혀로 끌어당기고 귀샘 독으로 중독 (풀에 약함)
   manyeon: { name: '늪지기 만년필', lv: 40, hp: 3900, atk: 230, def: 24, eva: 0.05, crit: 0.15, xp: 2000, el: 'water' }, // 안개 늪 서쪽 끝 잉크 웅덩이의 필드보스 (shared/swamp.js SWAMP_BOSS): 늑대 우두머리와 같은 세기, 전기에 약함
   gamul: { name: '가물치', lv: 26, hp: 560, atk: 120, def: 16, eva: 0.03, crit: 0.1, xp: 220, el: 'water' }, // 버들 웅덩이: 진흙 속에 숨었다가 튀어 올라 덮침
   waegari: { name: '왜가리', lv: 27, hp: 500, atk: 125, def: 12, eva: 0.12, crit: 0.15, xp: 225, el: 'neutral' }, // 버들 웅덩이: 긴 부리로 멀리 콕, 치명타가 잦음
@@ -563,25 +567,40 @@ export const SKILLS = {
   gale: { name: '질풍베기', icon: '⚡', type: 'active', job: 'thief', lv: 20, mp: 25, cool: 6, power: 3.0, dist: 4.5, width: 0.8, key: 'S',
     weapons: { dagger: ANIM.GALE },
     desc: '앞으로 단숨에 내달리며 지나가는 길의 몬스터를 모두 베어요' },
-  // 2차 직업 액티브: j2 로 2차 전직하면 저절로 배운다 (퀘스트 없음, knowsSkill). lv 는 2차 전직 레벨(JOB2_LEVEL)과 같게
+  // 2차 직업 액티브: j2 로 2차 전직하고 lv 가 되면 저절로 배운다 (퀘스트 없음, knowsSkill). 첫 스킬의 lv 는 2차 전직 레벨(JOB2_LEVEL)과 같게, 두 번째는 35
   // 대검 찌르기: 기를 모았다가 앞으로 뛰어들며 찔러, 앞으로 reach m · 좌우 width m 안의 몬스터를 모두 한 번에 power 배로 꿰뚫는다
   //   (대검 기본 공격은 넓은 부채꼴, 이것은 멀리 한 줄. 세기는 목검 기준: 대검 한 대 배수 2.1 은 붙지 않는다 · client/src/great.js)
   greatThrust: { name: '대검 찌르기', icon: '🗡️', type: 'active', job: 'warrior', j2: 'great', lv: 30, mp: 35, cool: 9, power: 4.0,
     reach: 3.2, width: 0.7, key: 'D',
     weapons: { greatSword: ANIM.GREAT_THRUST },
     desc: '기를 모았다가 앞으로 뛰어들며 찔러, 한 줄로 선 몬스터를 모두 꿰뚫어요' },
+  // 대회전: 키를 누르고 있는 동안 대검을 뻗고 계속 돌며 둘레 radius m 안을 gap 초마다 power 배로 벤다 (한 바퀴에 두 번, 천천히 움직일 수 있음)
+  //   mp 는 시작할 때, mpHit 는 벨 때마다 든다 (도는 동안 마나가 차지 않고, 모자라면 멈춘다). cool 은 멈춘 때부터
+  //   맞은 몬스터는 stiff 초 굳는다 (보스는 그만큼 멈칫할 뿐, 레이드 보스는 굳지 않음). 세기는 목검 기준 (client/src/great.js)
+  greatSpin: { name: '대회전', icon: '🌪️', type: 'active', job: 'warrior', j2: 'great', lv: 35, mp: 20, mpHit: 9, cool: 10, power: 0.9,
+    gap: 0.35, radius: 2.6, stiff: 0.15, key: 'F',
+    weapons: { greatSword: ANIM.GREAT_WHIRL },
+    desc: '누르는 동안 대검을 휘두르며 돌아 둘레의 몬스터를 계속 베어요. 맞은 몬스터는 잠깐 굳어요. 도는 동안 천천히 움직일 수 있고, 벨 때마다 마나가 들어요' },
   // X자 돌진베기: 질풍베기처럼 보는 쪽으로 dist m 를 단숨에 내달리며(몬스터는 뚫고 지나간다) 두 칼을 X 자로 엇갈려 벤다.
   //   지나온 길 옆 width m 안의 몬스터를 오른칼 · 왼칼 두 번(hits) 한 번에 power 배씩 (합 4배: 대검 찌르기와 같게, 몰아치기도 두 번 쌓인다)
   twinGale: { name: '돌진베기', icon: '❌', type: 'active', job: 'warrior', j2: 'dual', lv: 30, mp: 35, cool: 8, power: 2.0, hits: 2,
     dist: 4.5, width: 0.9, key: 'D',
     weapons: { twinSword: ANIM.TWIN_GALE },
     desc: '앞으로 단숨에 내달리며 지나가는 길의 몬스터를 X 자로 두 번 베어요' },
+  // 연속 베기: 조금씩 나아가며 앞쪽(강베기 범위 inStrike)을 hits 번, 한 번에 power 배로 벤다 (합 5.6배 + 몰아치기가 여덟 번 쌓인다)
+  twinFlurry: { name: '연속 베기', icon: '⚔️', type: 'active', job: 'warrior', j2: 'dual', lv: 35, mp: 45, cool: 10, power: 0.7, hits: 8, key: 'F',
+    weapons: { twinSword: ANIM.TWIN_FLURRY },
+    desc: '번갈아 내려 베고, 비스듬히 돌며 올려 베고, 내려오며 X 자로 앞쪽 몬스터를 빠르게 8번 베어요' },
   // 방패 들기: 키를 누르고 있는 동안 방패를 세운 채 버틴다 (못 움직임). 그동안 맞으면 어느 쪽에서 오든 take 만큼만 아프고, 막아 낸 피해 1 마다 blockMp 마나가 든다
   //   (마나가 모자라면 방패가 풀려 그대로 맞는다). 드는 동안은 마나가 저절로 차지 않는다
   //   누른 지 parry 초 안에 맞으면 패링: 피해 없이 공격을 튕겨 내고, 때린 몬스터는 공격이 끊겨 stun 초 동안 멈춘다 (서버가 1초까지만 전함)
   guard: { name: '방패 들기', icon: '🛡️', type: 'active', job: 'warrior', j2: 'knight', lv: 30, mp: 0, cool: 1.5, take: 0.2, blockMp: 0.5, parry: 0.25, stun: 1, key: 'D',
     weapons: { knightSword: ANIM.GUARD_KNIGHT },
     desc: '누르는 동안 방패로 막아 덜 아파요. 맞기 바로 전에 누르면 공격을 튕겨 내요 (패링)' },
+  // 방어태세: dur 초 동안 최대 체력의 shield 만큼 보호막(체력보다 먼저 깎임, client/src/shield.js)이 생기고 받는 피해가 take 배가 된다 (보호막이 다 깎여도 피해 감소는 남는다)
+  knightStance: { name: '방어태세', icon: '🛡️', type: 'active', job: 'warrior', j2: 'knight', lv: 35, mp: 40, cool: 40, dur: 20, shield: 0.2, take: 0.7, key: 'F',
+    weapons: { knightSword: ANIM.KNIGHT_STANCE },
+    desc: '20초 동안 최대 체력의 20%만큼 보호막이 생기고, 받는 피해가 30% 줄어요. 보호막은 체력보다 먼저 깎여요' },
   // 차지샷: 키를 누르고 있는 동안 기를 모은다. stages[n].at 초를 넘기면 그 단계 (1단계 = 끝까지 당긴 보통 자세, 2단계 = 엉덩이를 더 빼고 더 깊이 앉아 더 세게 당김)
   //   떼면 그 단계로 쏜다 (1단계 전에 떼면 1단계가 될 때 쏜다). power 한 발 배수 · pierce 꿰뚫고 더 맞히는 몬스터 수 · 화살 1개
   charge: { name: '차지샷', icon: '💫', type: 'active', job: 'archer', j2: 'long', lv: 30, mp: 30, cool: 7, key: 'F',
@@ -911,17 +930,27 @@ export const STATUS = {
   freeze: { name: '빙결', icon: '🧊', color: '#8fdcff', time: 1.6, chance: 0.15, min: 0.3, max: 3 },
   // shock 감전: 걸린 동안 전기 속성 피해를 dmg 만큼 더 받는다 (전격은 여러 번 맞히니 한 번마다 확률은 낮게)
   // bleed 출혈 (어쌔신 특성 급소): 치명타로 걸린다. time 초 동안 tick 초마다 건 사람 공격력 × dmg 피해 (다시 걸면 시간만 새로)
+  //   학생에게 걸리면 (가시·발톱·이빨 스킬): tick 초마다 건 몬스터 공격력 × dmg (방어력·내성만큼 덜)
   bleed: { name: '출혈', icon: '🩸', color: '#d8323c', time: 5, tick: 1, dmg: 0.12 },
-  shock: { name: '감전', icon: '⚡', color: '#ffd21a', time: 2.5, chance: 0.06, min: 0.5, max: 5, dmg: 0.25 },
+  //   학생에게 걸리면 (반딧불이·찌릿 장어 스킬): 걸음이 move 배로 느려지고, 그동안 전기 속성 스킬을 dmg 만큼 더 아프게 맞는다
+  shock: { name: '감전', icon: '⚡', color: '#ffd21a', time: 2.5, chance: 0.06, min: 0.5, max: 5, dmg: 0.25, move: 0.8 },
+  // poison 중독 (학생, 버섯 지우개 포자): time 초 동안 tick 초마다 건 몬스터 공격력 × (dmg × 몇 번째) — 오래 둘수록 세진다 (0.04 → 0.08 → … 합 0.6배)
+  //   보스(왕두꺼비 독 안개)가 걸면: tick 초마다 건 보스 공격력 × bossDmg 만큼 닳는다 (체력이 1 아래로는 안 닳음)
+  poison: { name: '중독', icon: '☠️', color: '#7bd23f', time: 5, tick: 1, dmg: 0.04, bossDmg: 0.1 },
   // stun 기절 (몬스터: 기사 패링 · 학생: 찌릿 장어 스킬): time 초 동안 행동불능 — 걷지도, 공격·스킬도 못 함 (하던 공격·스킬은 끊김). 빙결과 달리 동작은 흐르고 머리 위에 별이 돈다
   stun: { name: '기절', icon: '💫', color: '#ffe066', time: 1 },
   // slow 느려짐 (학생, 몬스터 스킬·꿀 웅덩이): 걷기가 느려진다 (배수는 client main.js HONEY_SLOW). 발밑에 꿀빛 방울
   slow: { name: '느려짐', icon: '🍯', color: '#f2b53a' },
+  // 보스가 학생에게 거는 상태 이상 (client/src/monsters/forestboss.js onStatus → main.js bossStatusMe). 중독·출혈도 보스가 건다 (위 poison · bleed)
+  // dizzy 어질어질 (대왕 다람쥐 도토리): 걷는 방향이 좌우로 비틀거린다
+  dizzy: { name: '어질어질', icon: '🌀', color: '#b79cf0' },
+  // blind 시야 가림 (만년필 먹물 방울 · 물감통 뿌리기): 화면 가장자리에 먹물이 번져 잘 안 보인다
+  blind: { name: '시야 가림', icon: '🌫', color: '#5a6478' },
 };
-// 학생에게 걸려 친구 화면에도 보이는 상태 (서버 'status' 메시지가 이 이름만 전한다)
-export const PLAYER_STATUS = ['stun', 'slow'];
+// 학생에게 걸려 친구 화면에도 보이는 상태 (서버 'status' 메시지가 이 이름만 전한다). 몬스터 스킬 st (shared/monskill.js) · 보스 상태 이상 (forestboss.js) 로 걸린다
+export const PLAYER_STATUS = ['stun', 'slow', 'bleed', 'shock', 'poison', 'dizzy', 'blind'];
 // 화염 내성 (0 ~ 0.9): 화상이 걸릴 확률과 시간을 이만큼 줄인다. 불 몬스터 0.6 · 물 몬스터 0.3 · 필드보스·던전 보스 0.4 (더 큰 쪽)
-export const BOSS_KINDS = new Set(['chul', 'aegom', 'akeo', 'manyeon', 'mulgam', 'udu', 'daram', 'eomgom']);
+export const BOSS_KINDS = new Set(['chul', 'aegom', 'akeo', 'manyeon', 'dukkeobi', 'mulgam', 'udu', 'daram', 'eomgom']);
 export const FIRE_RES_EL = { fire: 0.6, water: 0.3 };
 export const fireRes = (kind, el = MONSTERS[kind]?.el) => Math.min(0.9, Math.max(MONSTERS[kind]?.fireRes ?? FIRE_RES_EL[el] ?? 0, BOSS_KINDS.has(kind) ? 0.4 : 0));
 // 화상 굴리기: fireAtk 불 속성 공격력(0.445 = +44.5%) · res 화염 내성 → { chance, time } (불 속성 공격력이 높을수록 잘·오래, 내성이 높을수록 덜·짧게)
@@ -1239,6 +1268,16 @@ export function onRoad(x, z, margin = 0, roads = ROADS) {
   return false;
 }
 
+// 흙길 가장자리에서 안으로 들어온 거리 (바깥은 음수, reach 보다 멀면 -Infinity): 땅에 길 가장자리를 또렷이 긋는 데 쓴다
+export function roadIn(x, z, reach = 3) {
+  let d = -Infinity;
+  for (let i = 0; i < ROADS.length; i++) {
+    const r = ROADS[i];
+    if (x > r[0] - reach && x < r[1] + reach && z > r[2] - reach && z < r[3] + reach) d = Math.max(d, Math.min(x - r[0], r[1] - x, z - r[2], r[3] - z));
+  }
+  return d;
+}
+
 // 계획 길 (shared/town-plan.js PLAN_ROADS·PLAN_SQUARES): 마을회관 레벨(lv)이 되면 열린다. 숲은 처음부터 비워 두고(풀밭), 흙길은 열린 것만 칠한다
 // 토막 [ax, az, bx, bz, 반너비, lv] · 둥근 광장은 길이 0 인 토막. 8m 칸마다 닿을 수 있는 토막만 모아 둔다 (땅 꼭짓점 36만 개마다 부른다)
 const PLAN_SEGS = [
@@ -1271,6 +1310,17 @@ export function planRoadLv(x, z, margin = 0) {
     if (ex * ex + ez * ez < R * R) best = lv;
   }
   return best;
+}
+// roadIn 과 같되 마을회관 레벨 hall 까지 열린 계획 길 (3m 까지)
+export function planRoadIn(x, z, hall) {
+  let d = -Infinity;
+  for (const [ax, az, bx, bz, hw, lv] of segCells.get(Math.floor(x / SEG_CELL) * 1000 + Math.floor(z / SEG_CELL)) ?? []) {
+    if (lv > hall) continue;
+    const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz;
+    const t = L ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)) : 0;
+    d = Math.max(d, hw - Math.hypot(x - ax - dx * t, z - az - dz * t));
+  }
+  return d;
 }
 // 새 건물 터 (도시계획 PLAN_PLOTS): 마을회관 레벨이 lv 가 되면 열리는 빈 터. 숲은 처음부터 비워 두고 열리면 땅에 터 자리가 보인다 (지을 건물은 아직 없음)
 export const TOWN_LOTS = PLAN_PLOTS;
@@ -1912,7 +1962,7 @@ function generateSwampGather(seed = 20261215) {
   const ok = (x, z, r, list) => {
     if (swampEdge(x, z) < r + 2 || swampBlocked(x, z, r + 1.2)) return false;
     if (swampPathDist(x, z) < SWAMP_PATH_HALF + 1.5 + r || swampDepth(x, z) < 16 + r) return false;
-    if (Math.hypot(x - SWAMP_NEST.x, z - SWAMP_NEST.z) < SWAMP_NEST.r + 8 + r || Math.hypot(x - SWAMP_DG.x, z - SWAMP_DG.z) < SWAMP_DG.r + 2 + r) return false;
+    if (nearSwampBoss(x, z, 8 + r) || Math.hypot(x - SWAMP_DG.x, z - SWAMP_DG.z) < SWAMP_DG.r + 2 + r) return false;
     for (const m of SWAMP_MONSTERS) if (Math.hypot(x - m.x, z - m.z) < m.r + 1.6 + r) return false;
     for (const o of list) { const dx = x - o.x, dz = z - o.z, rr = o.r + r + 2.2; if (dx * dx + dz * dz < rr * rr) return false; }
     return true;
@@ -2049,7 +2099,7 @@ function generateFruitGrove(seed = 20261220) {
       ok: (x, z) => inForest(x, z) && forestZone(x, z) <= 1 && forestEdge(x, z) > 4 && forestPathDist(x, z) > FOREST_PATH_HALF + 2 && away(FOREST_MONSTERS, x, z, 2.5) && away(Object.values(FOREST_DG), x, z, 4) },
     swamp: { pick: () => [SWAMP.x0 + rand() * (SWAMP.x1 - SWAMP.x0), SWAMP.z0 + rand() * (SWAMP.z1 - SWAMP.z0)],
       ok: (x, z) => inSwamp(x, z) && swampZone(x, z) <= 1 && swampEdge(x, z) > 4 && swampPathDist(x, z) > SWAMP_PATH_HALF + 2 && swampDepth(x, z) > 18 && away(SWAMP_MONSTERS, x, z, 2.5)
-        && Math.hypot(x - SWAMP_NEST.x, z - SWAMP_NEST.z) > SWAMP_NEST.r + 8 && Math.hypot(x - SWAMP_DG.x, z - SWAMP_DG.z) > SWAMP_DG.r + 4 },
+        && !nearSwampBoss(x, z, 8) && Math.hypot(x - SWAMP_DG.x, z - SWAMP_DG.z) > SWAMP_DG.r + 4 },
   };
   const trees = [];
   for (const g of GROVES) {
@@ -2558,7 +2608,7 @@ export const FLOWER_SPECIES = {
   cosmos: { name: '코스모스' },
   pansy: { name: '팬지' },
 };
-const flowerItem = (sp, c) => ({ id: `flower_${sp}_${c}`, name: `${FLOWER_COLORS[c].name} ${FLOWER_SPECIES[sp].name}`, species: sp, colorId: c, ...FLOWER_COLORS[c] });
+const flowerItem = (sp, c) => ({ ...FLOWER_COLORS[c], id: `flower_${sp}_${c}`, name: `${FLOWER_COLORS[c].name} ${FLOWER_SPECIES[sp].name}`, species: sp, colorId: c });
 export const WILD_ROSE_COLORS = ['red', 'yellow', 'white', 'pink'];
 export const FLOWER_ITEMS = [
   // 0: 민들레 · 1~4: 마을 장미 (WORLD.flowers 의 c 번호와 같은 순서)

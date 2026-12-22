@@ -38,6 +38,7 @@ import { createGeomi, GEOMI_MOTIONS } from './monsters/geomi.js';
 import { createTapeFx } from './monsters/tapefx.js';
 import { createManyeon, MANYEON_MOTIONS } from './monsters/manyeon.js';
 import { createAkeo, AKEO_MOTIONS } from './monsters/akeo.js';
+import { createDukkeobi, DUKKEOBI_MOTIONS } from './monsters/dukkeobi.js';
 import { createDog, DOG_MOTIONS, COATS } from './dog.js';
 import { createRaidBoss } from './monsters/raidboss.js';
 import { RAID_PATTERNS } from '../../shared/raid.js';
@@ -3883,6 +3884,7 @@ const forestRow = (create, motions, special, names = ['idle', 'walk', special, '
   let last = 0;
   return {
     g: K.root, name, desc: M.label,
+    reset() { last = 0; }, // 장면 모음(strip)이 0초부터 다시 돌릴 때
     update(t) {
       const dt = Math.min(0.1, Math.max(0, t - last));
       if (Math.floor(t / T) !== Math.floor(last / T) || !last) K.play(name);
@@ -3952,19 +3954,21 @@ const swampDeep = [
   ...forestRow(createGeomi, GEOMI_MOTIONS, 'spin'),
 ];
 // 안개 늪 필드보스 늪지기 만년필 (monsters.html?set=swampBoss): 게임에서는 forestboss.js 가 키운다
+const TOAD_ROW = ['sleep', 'wake', 'idle', 'walk', 'hop', 'bite', 'tongue', 'tongueRage', 'flop', 'ooze', 'howl', 'phase', 'hit', 'die'];
 const swampBoss = [
-  ...forestRow(createManyeon, MANYEON_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'howl', 'tail', 'phase', 'hit', 'die']),
-  ...forestRow(createAkeo, AKEO_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'tail', 'phase', 'hit', 'die']), // 늪 던전 보스 왕악어
+  ...forestRow(createManyeon, MANYEON_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'splat', 'howl', 'tail', 'phase', 'hit', 'die']),
+  ...forestRow(createAkeo, AKEO_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'dive', 'tail', 'phase', 'hit', 'die']), // 늪 던전 보스 왕악어
+  ...forestRow(createDukkeobi, DUKKEOBI_MOTIONS, null, TOAD_ROW), // 늪 필드보스 왕두꺼비
 ];
 // 사냥꾼 사냥개 (monsters.html?set=dog): 털색 셋 × 동작 (맨 위 줄은 늑대와 크기 비교)
 const dogRow = (coat) => forestRow((o) => createDog({ ...o, coat }), DOG_MOTIONS, null, ['idle', 'walk', 'run', 'sit', 'bite', 'hit', 'down', 'up']);
 const dogs = [...COATS.flatMap((_, i) => dogRow(i))];
 // 깊은 숲 필드보스 둘 · 숲 던전 보스 둘 (monsters.html?set=forestBoss): 게임에서는 forestboss.js 가 키운다
 const forestBoss = [
-  ...forestRow(createMulgam, MULGAM_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'swing', 'spray', 'splat', 'spill', 'phase', 'hit', 'die']),
+  ...forestRow(createMulgam, MULGAM_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'back', 'swing', 'spray', 'splat', 'stroke', 'strokeRage', 'spill', 'phase', 'hit', 'die']),
   ...forestRow(createUdu, UDU_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'howl', 'tail', 'phase', 'hit', 'die']),
-  ...forestRow(createDaram, DARAM_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'splat', 'dash', 'burrow', 'pop', 'dizzy', 'phase']), // 숲 던전 보스: 도토리 굴 대왕 다람쥐
-  ...forestRow(createEomgom, EOMGOM_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'spray', 'roar', 'splat', 'call', 'phase', 'die']), // 숲 던전 보스: 엄마곰의 굴 엄마곰
+  ...forestRow(createDaram, DARAM_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'splat', 'volley', 'volleyRage', 'dash', 'burrow', 'pop', 'dizzy', 'phase']), // 숲 던전 보스: 도토리 굴 대왕 다람쥐
+  ...forestRow(createEomgom, EOMGOM_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'spray', 'quake', 'roar', 'splat', 'call', 'phase', 'die']), // 숲 던전 보스: 엄마곰의 굴 엄마곰
 ];
 
 // 비둘기는 부품 크기와 상관없이 외곽선 두께를 하나로 (날개·꼬리 판도, 깃털·빵도 같은 두께)
@@ -6186,9 +6190,10 @@ const SETS = {
   neukdae: { list: forestRow(createNeukdae, NEUKDAE_MOTIONS, 'howl'), title: '숲 늑대 점검 시안', link: '?set=neukdae', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // Lv35 숲 늑대 (반딧불 숲속)
   forest: { list: forest, title: '숲 어귀 몬스터 시안', link: '?set=forest', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 도토리 다람쥐 · 가시 고슴도치 · 버섯 지우개 (한 줄에 한 종류)
   forestMoss: { list: forestMoss, title: '이끼 골짜기 몬스터 시안', link: '?set=forestMoss', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 이끼 나무자 · 개굴이 · 부엉이
-  mulgam: { list: forestRow(createMulgam, MULGAM_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'swing', 'spray', 'splat', 'spill', 'phase', 'hit', 'die']), title: '물감통 대장 점검 시안', link: '?set=mulgam', cols: 4, spacing: 1.6, rowGap: 1.9, dist: 6.5, onlyFront: true, onlySpacing: 2.0, real: 2.6 }, // 게임 속 실제 크기(forestboss.js size 2.6)로, 주민과 비교 // 깊은 숲 필드 보스
+  mulgam: { list: forestRow(createMulgam, MULGAM_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'back', 'swing', 'spray', 'splat', 'stroke', 'strokeRage', 'spill', 'phase', 'hit', 'die']), title: '물감통 대장 점검 시안', link: '?set=mulgam', cols: 4, spacing: 1.6, rowGap: 1.9, dist: 6.5, onlyFront: true, onlySpacing: 2.0, real: 2.6 }, // 게임 속 실제 크기(forestboss.js size 2.6)로, 주민과 비교 // 깊은 숲 필드 보스
   udu: { list: forestRow(createUdu, UDU_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'howl', 'tail', 'phase', 'hit', 'die']), title: '늑대 우두머리 점검 시안', link: '?set=udu', cols: 4, spacing: 1.6, rowGap: 1.9, dist: 6.5, onlyFront: true, onlySpacing: 2.0, real: 3.2 }, // 게임 속 실제 크기(forestboss.js size 3.2)로, 주민과 비교 // 깊은 숲 보스
-  daram: { list: forestRow(createDaram, DARAM_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'splat', 'dash', 'burrow', 'pop', 'dizzy', 'phase', 'hit', 'die']), title: '대왕 다람쥐 점검 시안', link: '?set=daram', cols: 4, spacing: 1.6, rowGap: 1.9, dist: 6.5, onlyFront: true, onlySpacing: 2.0, real: 2.4 }, // 게임 속 실제 크기(forestboss.js size 2.4)로, 주민과 비교 // 숲 던전 보스: 도토리 굴
+  daram: { list: forestRow(createDaram, DARAM_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'splat', 'volley', 'volleyRage', 'dash', 'burrow', 'pop', 'dizzy', 'phase', 'hit', 'die']), title: '대왕 다람쥐 점검 시안', link: '?set=daram', cols: 4, spacing: 1.6, rowGap: 1.9, dist: 6.5, onlyFront: true, onlySpacing: 2.0, real: 2.4 }, // 게임 속 실제 크기(forestboss.js size 2.4)로, 주민과 비교 // 숲 던전 보스: 도토리 굴
+  eomgom: { list: forestRow(createEomgom, EOMGOM_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'spray', 'quake', 'roar', 'splat', 'call', 'phase', 'hit', 'die']), title: '엄마곰 점검 시안', link: '?set=eomgom', cols: 4, spacing: 1.9, rowGap: 2.2, dist: 7.5, onlyFront: true, onlySpacing: 2.3, real: 2.8 }, // 게임 속 실제 크기(forestboss.js size 2.8)로, 주민과 비교 // 숲 던전 보스: 엄마곰의 굴
   forestBoss: { list: forestBoss, title: '깊은 숲 보스 시안', link: '?set=forestBoss', cols: 11, spacing: 0.5, rowGap: 0.9, dist: 5.2, onlyFront: true, onlySpacing: 0.6 }, // 물감통 대장 · 늑대 우두머리
   dog: { list: dogs, title: '사냥개 시안 (사냥꾼)', link: '?set=dog', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 },
   somgeum: { list: forestRow(createSomgeum, SOMGEUM_MOTIONS, 'skate'), title: '소금쟁이 점검 시안', link: '?set=somgeum', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 갈대 어귀 Lv20
@@ -6201,8 +6206,11 @@ const SETS = {
   geobuk: { list: forestRow(createGeobuk, GEOBUK_MOTIONS, 'rock'), title: '바위 거북 점검 시안', link: '?set=geobuk', cols: 4, spacing: 0.6, rowGap: 0.8, dist: 2.6, onlyFront: true, onlySpacing: 0.6 }, // 안개 수렁
   geomiSkill: { list: geomiSkillRow, title: '테이프 거미 스킬 효과 시안', link: '?set=geomiSkill', real: 1.25, spacing: 0, dist: 3.2, onlyFront: true }, // 게임 속 크기
   geomi: { list: forestRow(createGeomi, GEOMI_MOTIONS, 'spin'), title: '테이프 거미 점검 시안', link: '?set=geomi', cols: 4, spacing: 0.6, rowGap: 0.8, dist: 2.6, onlyFront: true, onlySpacing: 0.6 }, // 안개 수렁 Lv35
-  swamp: { list: swamp, title: '갈대 어귀 몬스터 시안', link: '?set=swamp', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 소금쟁이 · 우렁이 · 물풀이
-  swampDeep: { list: swampDeep, title: '버들·수렁 몬스터 시안', link: '?set=swampDeep', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 6.2, onlyFront: true, onlySpacing: 0.6 }, // 가물치 · 왜가리 · 먹물 벼루 · 찌릿 장어 · 바위 거북 · 테이프 거미
+  manyeon: { list: forestRow(createManyeon, MANYEON_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'splat', 'howl', 'tail', 'phase', 'hit', 'die']), title: '늪지기 만년필 점검 시안', link: '?set=manyeon', cols: 4, spacing: 0.7, rowGap: 0.9, dist: 3.4, onlyFront: true, onlySpacing: 0.7 }, // 늪 필드보스 Lv40
+  dukkeobi: { list: forestRow(createDukkeobi, DUKKEOBI_MOTIONS, null, TOAD_ROW), title: '왕두꺼비 점검 시안', link: '?set=dukkeobi', cols: 4, spacing: 0.9, rowGap: 0.9, dist: 3.6, onlyFront: true, onlySpacing: 0.9 }, // 늪 필드보스 Lv30
+  akeo: { list: forestRow(createAkeo, AKEO_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'dive', 'tail', 'phase', 'hit', 'die']), title: '왕악어 점검 시안', link: '?set=akeo', cols: 4, spacing: 0.9, rowGap: 0.9, dist: 3.6, onlyFront: true, onlySpacing: 0.9 }, // 늪 던전 보스
+  swamp: { list: swamp, title: '갈대 어귀 몬스터 시안', link: '?set=swamp', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 소금쟁이 · 우렁이 · 물풀이
+  swampDeep: { list: swampDeep, title: '버들·수렁 몬스터 시안', link: '?set=swampDeep', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 6.2, onlyFront: true, onlySpacing: 0.6 }, // 가물치 · 왜가리 · 먹물 벼루 · 찌릿 장어 · 바위 거북 · 테이프 거미
   swampBoss: { list: swampBoss, title: '늪 보스 시안', link: '?set=swampBoss', cols: 11, spacing: 0.6, rowGap: 1.0, dist: 5.2, onlyFront: true, onlySpacing: 0.7 }, // 늪지기 만년필 · 왕악어
   forestGlow: { list: forestGlow, title: '반딧불 숲속 몬스터 시안', link: '?set=forestGlow', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 반딧불이 · 큰 사슴벌레 · 숲 늑대
   tyrannoHead: { list: tyrannoHeadRow, title: '티라노 머리 형태 시안', link: '?set=tyrannoHead', real: 1 / (1.7 * 3), spacing: 0, dist: 9, lookY: 5.4, onlyFront: true }, // 머리를 화면 가운데에 (spacing 0) · 새 몸에서 머리 가운데 높이
@@ -6237,6 +6245,7 @@ const HUNTS = [
     ['늑대 우두머리', ['udu']],
     ['물감통 대장', ['mulgam']],
     ['대왕 다람쥐 (도토리 굴)', ['daram']],
+    ['엄마곰 (엄마곰의 굴)', ['eomgom']],
     ['숲 몬스터 묶음', ['forest', 'forestMoss', 'forestGlow', 'forestBoss']],
   ]],
   ['안개 늪', [
@@ -6249,6 +6258,9 @@ const HUNTS = [
     ['찌릿 장어', ['jangeo']],
     ['바위 거북', ['geobuk']],
     ['테이프 거미', ['geomi', 'geomiSkill']],
+    ['늪지기 만년필', ['manyeon']],
+    ['왕두꺼비 (필드보스)', ['dukkeobi']],
+    ['왕악어', ['akeo']],
     ['늪 몬스터 묶음', ['swamp', 'swampDeep', 'swampBoss']],
   ]],
   ['후보', [
@@ -6352,6 +6364,7 @@ function strip(N = 12, every = 3, crop = [0.05, 0.1, 0.9, 0.75], t0 = 0) {
   out.width = cols * 300; out.height = Math.ceil(N / cols) * hh;
   const g = out.getContext('2d');
   g.font = 'bold 20px sans-serif';
+  built.forEach((m) => m.reset?.());
   let t = 0.001, f = 0;
   while (f / 30 < t0) { t += 1 / 30; drawFrame(t); f++; }
   for (let i = 0; i < N; i++) {

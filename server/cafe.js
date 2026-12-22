@@ -6,6 +6,7 @@ import { CAFE_LOT, CAFE_COUNTER, roomAt } from '../shared/house.js';
 import { buildLevel } from '../shared/ages.js';
 import { lvGa } from '../shared/shop.js';
 import { fromCm } from '../shared/world.js';
+import { eul } from '../shared/josa.js';
 
 const REACH = 1.6; // 계산대 앞 가장자리에서 이만큼(m) 안에서 주문한다 (화면은 1.2 · 움직이는 사이 어긋남을 봐줌)
 
@@ -17,7 +18,7 @@ export function setupCafe(room) {
     if (!p || !m) return;
     const lv = buildLevel(room.village, 'cafe');
     if (lv < 1) { client.send('shopNo', '카페가 아직 없어요. 꽃집 남쪽 카페 터 표지판에서 X를 눌러 다 같이 지어요'); return; }
-    if (lv < m.lv) { client.send('shopNo', `카페가 ${lvGa(m.lv)} 되면 ${m.name}을(를) 팔아요`); return; }
+    if (lv < m.lv) { client.send('shopNo', `카페가 ${lvGa(m.lv)} 되면 ${eul(m.name)} 팔아요`); return; }
     const x = fromCm(p.x), z = fromCm(p.z);
     const far = Math.hypot(Math.max(0, Math.abs(x - CAFE_COUNTER.x) - CAFE_COUNTER.w / 2), Math.max(0, Math.abs(z - CAFE_COUNTER.z) - CAFE_COUNTER.d / 2));
     if (roomAt(x, z) !== CAFE_LOT || far > REACH) { client.send('shopNo', '카페 안 주문 계산대 앞에서 주문해요'); return; }

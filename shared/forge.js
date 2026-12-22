@@ -10,6 +10,7 @@ import { WEAPONS, weaponAtk, STONE_UP } from './world.js';
 import { RECIPES, MONEY, makePrice, LACK, lvGa } from './shop.js';
 import { ARMOR_BY_ID, armorEnh } from './armor.js';
 import { countMat, MATS } from './ages.js';
+import { ro } from './josa.js';
 
 export const ENH_MAX = 10;
 // 지금 수치 n 에서 n+1 로 오를 확률
@@ -62,7 +63,7 @@ export function cannotEnhance(id, { own = [], armors = [], up = [], en = {}, for
   if (!kind || !(kind === 'weapon' ? own.includes(id) : armors.includes(id))) return '강화할 수 없어요';
   const n = en[id] ?? 0;
   if (n >= ENH_MAX) return `+${ENH_MAX}이 끝이에요`;
-  if (n >= enhCap(forge)) return `제련소가 ${lvGa(Math.floor(n / 2) + 1)} 되면 +${n + 1}로 강화할 수 있어요`;
+  if (n >= enhCap(forge)) return `제련소가 ${lvGa(Math.floor(n / 2) + 1)} 되면 ${ro(`+${n + 1}`)} 강화할 수 있어요`;
   const c = enhCost(id, n, up);
   for (const [m, k] of Object.entries(c.cost)) if (countMat(bag, m) < k) return LACK;
   if (money < makePrice(c, shop)) return `돈이 모자라요. ${makePrice(c, shop) - money} ${MONEY} 더 모아 봐요`;
