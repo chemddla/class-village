@@ -1,7 +1,6 @@
 {
   "version": "0.0.1",
   "configurations": [
-    {"name": "eomgom-test", "runtimeExecutable": "npx", "runtimeArgs": ["concurrently", "node server/index.js", "vite preview client --outDir C:/Users/USER/AppData/Local/Temp/claude/s/536373639619/scratchpad/dg-dist --port 5187 --strictPort"], "env": { "GAME_PORT": "2687", "DATA_DIR": "C:/Users/USER/AppData/Local/Temp/claude/s/536373639619/scratchpad/dg-data", "TEACHER_PASSWORD": "1" }, "port": 5187},
     {
       "name": "village",
       "url": "http://localhost:5173",
