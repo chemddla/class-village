@@ -17,6 +17,7 @@ import { buildLevel } from '../shared/ages.js';
 import { MONEY_MAX } from '../shared/shop.js';
 import * as classes from './classes.js';
 import { warpTo } from './warp.js';
+import { eul, ro } from '../shared/josa.js';
 
 const BACK_WAIT = 60000; // 서버가 다시 켜진 뒤, 하던 학생이 돌아오기를 이만큼(ms) 기다린다 (그 뒤로도 칸이 비어 있으면 판을 끝낸다)
 const EMPTY_END = 5000; // 칸이 이만큼(ms) 비어 있으면 판을 끝낸다 (스스로 나가면 판에서 빠지므로, 이것은 접속이 끊긴 채 칸에 남은 경우)
@@ -214,7 +215,7 @@ export function setupDungeon(room) {
     runs.forEach((r, k) => {
       if (r.diff < 0) return;
       if (r.back.size && now > r.backUntil) r.back.clear(); // 서버가 다시 켜진 뒤 끝내 돌아오지 않은 학생은 잊는다 (한참 뒤에 들어와 던전으로 끌려가지 않게)
-      if (now > r.until) { end(k, `날이 어두워졌어요… ${DUNGEONS[r.kind].out}(으)로 돌아왔어요 (시간이 다 됐어요)`); return; }
+      if (now > r.until) { end(k, `날이 어두워졌어요… ${ro(DUNGEONS[r.kind].out)} 돌아왔어요 (시간이 다 됐어요)`); return; }
       if (n[k]) { r.emptyAt = 0; return; }
       if (!r.emptyAt) r.emptyAt = now;
       else if (now - r.emptyAt > EMPTY_END) reset(k);
@@ -291,7 +292,7 @@ export function setupDungeon(room) {
       r.dead.add(m.i);
       if (m.mob.boss) {
         const opened = cleared(m.slot, r.diff);
-        const text = `${m.D.bossName}을(를) 쓰러뜨렸어요! ${m.D.zones.at(-1).name}에 열린 포탈로 나갈 수 있어요`;
+        const text = `${eul(m.D.bossName)} 쓰러뜨렸어요! ${m.D.zones.at(-1).name}에 열린 포탈로 나갈 수 있어요`;
         // 알림 글은 하나씩만 보이므로(뒤 글이 앞 글을 덮음) 숲이 막 열린 학생에게는 한 글로 합쳐 보낸다
         for (const c of room.clients) if (slotOf(players.get(c.sessionId)) === m.slot) c.send('dgMsg', opened.has(c.sessionId) ? `${text}
 깊은 숲으로 가는 길이 열렸어요!` : text);

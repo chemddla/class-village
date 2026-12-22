@@ -7,6 +7,7 @@ import { ARMOR_BY_ID, ARMOR_TIERS } from './armor.js';
 import { enhOf, ENH_MAX } from './forge.js';
 import { clothList } from './clothes.js';
 import { DUNGEONS, DG_DIFFS, dgClearBit } from './dungeon.js';
+import { ro } from './josa.js';
 
 // p: 서버 Player 또는 화면이 받은 같은 칸들 (dex 는 MapSchema 나 보통 객체) · x: Player 에 없는 것 { hl: 집 Lv }
 const list = (s) => String(s ?? '').split(',').filter(Boolean);
@@ -57,8 +58,6 @@ add('grow', [
 // ── 직업: 1차 직업으로 Lv 25 · 2차 직업으로 Lv 45 (그 직업 쪽 능력) ──
 const JOB_FX = { warrior: { hp: 30 }, archer: { acc: 4 }, mage: { mp: 30 }, thief: { avoid: 4 } };
 const JOB_TITLE = { warrior: '검을 든 전사', archer: '바람의 궁수', mage: '마법 견습생', thief: '그림자 도적' };
-// 이름 뒤 '로/으로' (받침이 없거나 ㄹ 받침이면 '로')
-const ro = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00, j = c % 28; return `${w}${c < 0 || c > 11171 || j === 0 || j === 8 ? '로' : '으로'}`; };
 add('job', Object.keys(JOB_FX).map((j) => [`job_${j}`, JOB_TITLE[j], `${ro(JOBS[j].name)} Lv 25 되기`, JOB_FX[j], (p) => p.job === j && lvOf(p) >= 25]));
 const J2_FX = {
   knight: [{ def: 4, hp: 20 }, '왕국의 기사'], dual: [{ crit: 0.02, move: 1.02 }, '쌍검의 춤꾼'], great: [{ hp: 40 }, '거대한 칼날'],

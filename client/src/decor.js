@@ -13,6 +13,7 @@ import { riverCenterZ, RIVER_HALF_WIDTH, WORLD, PLOTS, onRoad, inPlaza, planRoad
 import { ICO } from './icons.js';
 import { YARD_THEMES } from './yard-themes.js';
 import { yardSvg } from './item-icons.js';
+import { iga } from '../../shared/josa.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -798,7 +799,7 @@ function yardPanel({ decor, hall, shop, bag, money, built }) {
   const room = (sp) => spotOpen(sp, hall, built) && yardStep(decor, sp.id) < last;
   if (!SPOT_BY_ID[yardPick] || SPOT_BY_ID[yardPick].cat !== 'yard') yardPick = (spots.find((sp) => room(sp) && !decor[sp.id]) ?? spots.find(room) ?? spots[0])?.id;
   const sel = SPOT_BY_ID[yardPick], nm = esc(yardName(sel)), step = yardStep(decor, sel.id), next = yardNext(decor, sel.id);
-  let h = `<p class="inv-help">고른 건물 둘레와 앞마당에 바닥을 깔고, 다시 내면 한 단계씩 좋아져요.<br>3단계부터는 건물마다 고유한 마당과 테두리가 생겨요. 동네 마당이 반 넘게 오르면 동네 빈 땅도 보도블록으로 같이 정비돼요.</p>`;
+  let h = `<p class="inv-help">건물 앞마당을 한 단계씩 올려요. 3단계부터는 건물마다 모습이 달라요.</p>`;
   h += `<p class="inv-label">① 어느 건물 앞을 꾸밀까요? <small>마지막 단계 ${spots.filter((sp) => yardStep(decor, sp.id) === last).length} / ${spots.length}</small></p><div class="yard-plots">`;
   for (const sp of spots) {
     const st = yardStep(decor, sp.id), open = spotOpen(sp, hall, built);
@@ -808,7 +809,7 @@ function yardPanel({ decor, hall, shop, bag, money, built }) {
   h += '</div>';
   // 단계 사다리: 지금 단계까지 칠하고 다음 단계는 테두리
   h += `<p class="inv-label">② ${nm} 앞마당 ${step ? `<small>지금 ${step}단계</small>` : ''}</p><div class="yard-steps">${YARD_STEPS.map((id, n) => `<span class="${n < step ? 'got' : ''} ${YARD_STEPS[n] === next ? 'next' : ''}">${yardSvg(id, sel.plot)}<small>${n + 1}. ${esc(yardStepName(id, sel))}</small></span>`).join('')}</div>`;
-  if (!spotOpen(sel, hall, built)) return h + `<p class="inv-help">${nm}이(가) Lv1 로 지어지면 깔 수 있어요.</p>`;
+  if (!spotOpen(sel, hall, built)) return h + `<p class="inv-help">${iga(nm)} 지어지면 깔 수 있어요.</p>`;
   if (!next) return h + `<p class="inv-help">${nm} 앞마당은 마지막 단계예요${decor[sel.id]?.[1] ? ` (${esc(decor[sel.id][1])})` : ''}.</p>`;
   const k = { ...DECOR_BY_ID[next], name: yardStepName(next, sel), cost: decorCost(next, sel) }, why = cannotDecor(next, { bag, hall, shop, money, decor, built, spot: sel.id }); // 3·4단계는 그 건물 마당 이름·재료
   return h + decorRow(k, { bag, shop, why, btn: k.lv > hall ? '' : `data-yardkind="${k.id}"`, label: step ? `${step + 1}단계로 올리기` : '깔기', icon: yardSvg(k.id, sel.plot) });

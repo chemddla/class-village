@@ -45,7 +45,7 @@ assert.match(go()[1], /문 앞/);
 const toBug = MUSEUM_DOORS.find((d) => d.from === 0 && d.to === 2);
 v.work.museum = { s: 1, got: {} };
 at(toBug.at);
-assert.match(go()[1], /Lv2이 되면 곤충관/);
+assert.match(go()[1], /Lv2가 되면 곤충관/);
 v.work.museum = { s: 2, got: {} };
 assert.deepEqual(go(), ['fix', [toCm(toBug.land[0]), toCm(toBug.land[1])]]);
 // 박물관 단계: 기증 수로 커진다 (마지막 단계는 모두 기증)

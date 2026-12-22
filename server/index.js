@@ -2357,7 +2357,7 @@ const API = {
   google: async (b) => {
     const g = await verifyGoogle(b.idToken);
     if (g.error) return g;
-    if (!allowedTeacher(g.email)) return { error: `${g.email} 은(는) 이 서버에 학급을 만들 수 있는 선생님으로 등록되어 있지 않아요` };
+    if (!allowedTeacher(g.email)) return { error: `${g.email} 계정은 이 서버에 학급을 만들 수 있는 선생님으로 등록되어 있지 않아요` };
     console.log(`[학급] 선생님 로그인: ${g.email}`);
     return { token: classes.googleToken(g.uid, g.email), email: g.email, classes: classes.classesOf(g.uid) };
   },

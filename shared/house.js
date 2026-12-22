@@ -22,6 +22,7 @@ import { inForest } from './forest.js';
 import { inSwamp } from './swamp.js';
 import { inRaid } from './raid.js';
 import { lvGa, BAG_TIP, LACK } from './shop.js'; // shop.js 도 이 파일을 부르지만 둘 다 함수 안에서만 써서 괜찮다
+import { iga, ro } from './josa.js';
 
 export const COLS = 6;
 export const ROWS = 4;
@@ -870,7 +871,7 @@ export function cannotUpHouse(h, plv) {
   if (h.lv >= HOUSE_LV_MAX) return '집이 가장 넓어요';
   if (h.debt > 0) return `빚 ${h.debt.toLocaleString()} C를 다 갚아야 더 넓힐 수 있어요`;
   const need = HOUSE_NEED_LV[h.lv + 1];
-  if (!(plv >= need)) return `Lv ${need}이 되어야 ${STAGE_NAMES[h.lv + 1]}(으)로 넓힐 수 있어요 (지금 Lv ${plv ?? 1})`;
+  if (!(plv >= need)) return `${iga(`Lv ${need}`)} 되어야 ${ro(STAGE_NAMES[h.lv + 1])} 넓힐 수 있어요 (지금 Lv ${plv ?? 1})`;
   return '';
 }
 // 단계마다 정해진 바깥 모양: 예전 칸 규칙(cellLv)의 열린 칸에 바닥, 둘레에 벽 (Lv2 부터 창문), 앞 줄 x 2 에 문, 바닥 전체에 지붕

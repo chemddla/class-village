@@ -113,6 +113,7 @@ import { setupJoin } from './join.js';
 import { ICO, fillIcons } from './icons.js';
 import { startEmojiIcons } from './emoji-icons.js';
 import { itemSvg, toolSvg, armorSvg } from './item-icons.js';
+import { eul, eun, iga, ro } from '../../shared/josa.js';
 fillIcons();
 startEmojiIcons();
 
@@ -2360,9 +2361,7 @@ const maxDura = (name) => (myUp.includes(name) && STONE_UP[name]?.dura) || TOOL_
 const toolLabel = (name) => `${myEn[name] ? `+${myEn[name]} ` : ''}${myUp.includes(name) ? STONE_UP[name].name : EQUIPMENT[name].label}`; // 강화했으면 '+3 나무 한손검'
 const toolBroken = (name) => WEAR_TOOLS.includes(name) && local.dura[name] <= 0;
 const wearWarn = (name) => Math.ceil(maxDura(name) * 0.2); // 이만큼 남으면 한 번 알려 준다
-// 이름 뒤에 받침에 맞는 '이/가'
 const seenLoot = new Set(); // 줍기 알림에 쓰임새를 붙인 재료
-const iga = (name) => { const c = name.charCodeAt(name.length - 1) - 0xac00; return `${name}${c >= 0 && c <= 11171 && c % 28 ? '이' : '가'}`; };
 // 가방에 든 장비 목록 정하기 (부서진 도구는 뺀다)
 function setInvItems(list) {
   invItems = list.filter((t) => !toolBroken(TOOLS[t]) && EQUIPMENT[TOOLS[t]]); // 아직 모형이 없는 도구(다른 갈래 2차 무기)는 숨긴다
@@ -2873,9 +2872,9 @@ function throwNet() {
   }
   if (!best) return `나무 그물 ×${n}: 가까이에 몬스터가 없어요. 체력이 반 아래인 몬스터 곁에서 던져요`;
   const name = best.stats.name;
-  if (!petOf(petKey(best.kind, best.stats.lv))) return `${name}은(는) 그물로 잡을 수 없어요. 다른 몬스터를 찾아봐요`;
+  if (!petOf(petKey(best.kind, best.stats.lv))) return `${eun(name)} 그물로 잡을 수 없어요. 다른 몬스터를 찾아봐요`;
   const r = best.hp / best.stats.hp;
-  if (r > NET_HP) return `${name}은(는) 아직 힘이 넘쳐요. 체력을 반보다 적게 줄인 뒤 던져요`;
+  if (r > NET_HP) return `${eun(name)} 아직 힘이 넘쳐요. 체력을 반보다 적게 줄인 뒤 던져요`;
   if (local.actLeft > 0 || local.fishing) return `나무 그물 ×${n}: 하던 동작이 끝난 뒤에 던져요`;
   // 몬스터 쪽으로 돌아서 던지는 동작 → 손을 놓는 순간(hitFx 'netThrow') 그물이 날아가 덮을 때 서버에 잡기를 묻는다
   me.setPose(me.x, me.z, Math.atan2(best.root.position.x - me.x, best.root.position.z - me.z));
@@ -3194,8 +3193,6 @@ function holdJob2Tool(tries = 15) {
 // 장비를 고른다 (퀵슬롯·Q·가방)
 let freeServer = false; // 테스트 서버(freeLook): 전직 전에도 모든 무기를 시험할 수 있다
 const wieldable = (t) => canWield(TOOLS[t], myJob, freeServer, myJ2);
-// 이름 뒤에 받침에 맞는 '은/는' (전사는 · 도적은)
-const eun = (name) => { const c = (name.charCodeAt(name.length - 1) - 0xac00) % 28; return `${name}${c > 0 ? '은' : '는'}`; };
 function equipTool(t) {
   if (onArena) { toast('대결장에서는 나무 활만 써요'); return; }
   if (local.actLeft > 0) return;
@@ -3284,7 +3281,7 @@ function renderUse() {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = `${it ? (n ? '' : 'out') : 'empty'}${usePick === i ? ' picking' : ''}`;
-    b.title = it ? `${i + 1}: ${it.name} ×${n} (누르거나 ${i + 1} 키로 먹기 · 꾹 누르면 바꾸기 · 우클릭하거나 가방·땅으로 끌면 가방으로 돌려놓기)` : `${i + 1}번 칸: 눌러서 가방의 물약·과일을 고르거나 끌어다 놓아요`;
+    b.title = it ? `${i + 1}: ${it.name} ×${n} (누르거나 ${i + 1} 키로 먹기 · 꾹 누르면 바꾸기)` : `${i + 1}번 칸: 눌러서 가방의 물약·과일을 고르거나 끌어다 놓아요`;
     b.innerHTML = `<small>${i + 1}</small>${it ? `${it.icon}<em class="ammo${n ? '' : ' out'}">${n}</em>${it.color ? `<b class="use-color" style="background:${it.color}"></b>` : ''}` : ''}`;
     // 손가락으로 꾹 누르면 (0.5초) 바꿀 것을 고른다. 꾹 누른 뒤 따라오는 누르기·길게 누르기 메뉴는 먹기·비우기로 치지 않는다
     let touch = false;
@@ -3519,7 +3516,7 @@ function renderInv() {
   // 심을 수 있는 것 (과일·꽃): 구덩이 옆에서 누르면 심는다
   const plantable = (b, item, name, text) => {
     b.onclick = () => {
-      invInfo = plantItem(item, name) ? `${name}을(를) 구덩이에 심었어요` : `${text} (삽으로 판 구덩이 옆에서 누르면 심을 수 있어요)`;
+      invInfo = plantItem(item, name) ? `${eul(name)} 구덩이에 심었어요` : `${text} (삽으로 판 구덩이 옆에서 누르면 심을 수 있어요)`;
       renderInv();
     };
     return b;
@@ -3551,7 +3548,7 @@ function renderInv() {
   }
   for (const sd of SEEDS.filter((x) => bag.get(x.id) > 0)) {
     add(`seed:${sd.id}`, plantable(cell(itemSvg(sd.id), { count: bag.get(sd.id), title: `${sd.name} ×${bag.get(sd.id)}`, color: `#${sd.color.toString(16).padStart(6, '0')}` }), sd.id, sd.name,
-      `${sd.name} ×${bag.get(sd.id)}: 구덩이에 심으면 ${FLOWER_BY_ID[sd.flower].name}이 피어요`));
+      `${sd.name} ×${bag.get(sd.id)}: 구덩이에 심으면 ${iga(FLOWER_BY_ID[sd.flower].name)} 피어요`));
   }
   // 삽으로 파낸 것 (자란 단계 그대로 다시 심을 수 있다)
   for (const [key, n] of [...bag].sort(([a], [b]) => a.localeCompare(b))) { // 같은 식물끼리 모이게 이름 차례
@@ -4094,10 +4091,6 @@ function renderTut() {
 // ── 도감 (B): 강·바다 물고기를 모두 보여 주고, 잡아 본 것만 이름·희귀도·값이 보인다 ──
 const dexPanel = $id('dex-panel');
 const stars = (r) => '★'.repeat(RARITY[r].stars);
-// 이름 뒤에 받침에 맞는 '을/를' (원목을 · 꿀벌을 · 나뭇가지를)
-const eul = (name) => { const c = name.charCodeAt(name.length - 1) - 0xac00; return `${name}${c >= 0 && c <= 11171 && c % 28 ? '을' : '를'}`; };
-// 이름 뒤에 받침에 맞는 '로/으로' (전사로 · 도적으로)
-const ro = (name) => { const c = (name.charCodeAt(name.length - 1) - 0xac00) % 28; return `${name}${c > 0 && c !== 8 ? '으로' : '로'}`; };
 let dexTab = 'fish'; // 'fish' · 'bug'
 // 곤충 사는 곳 (도감에서 묶어 보여 줄 때)
 const BUG_PLACE = [['fly', '날아다니는 곤충'], ['flower', '꽃에 앉는 곤충'], ['tree', '나무에 붙는 곤충'], ['ground', '풀밭에서 뛰는 곤충']];
@@ -4236,7 +4229,7 @@ function useSkill(id) {
   const s = SKILLS[id] && mySkill(id);
   if (!me || !s || s.type !== 'active' || local.hurt > 0) return;
   if (onArena) { toast('대결장에서는 스킬을 쓸 수 없어요'); return; }
-  if (!knowsSkill(id)) { toast(SKILL_QUESTS[id] ? `${eun(s.name)} 아직 배우지 않았어요. 퀘스트(J)를 살펴봐요` : `${eun(s.name)} ${JOBS[s.job].name} Lv ${s.lv}이 되면 저절로 배워요`); return; }
+  if (!knowsSkill(id)) { toast(SKILL_QUESTS[id] ? `${eun(s.name)} 아직 배우지 않았어요. 퀘스트(J)를 살펴봐요` : `${eun(s.name)} ${JOBS[s.job].name} ${iga(`Lv ${s.lv}`)} 되면 저절로 배워요`); return; }
   let anim = s.weapons[TOOLS[local.tool]];
   if (!anim) { // 그 스킬의 무기가 장비 창 무기 칸에 있으면 저절로 바꿔 든다 (무기 바꾸기 키가 없다)
     const ok = (v, i) => slotItem(i) === v && wieldable(v) && s.weapons[TOOLS[v]];
@@ -4372,7 +4365,7 @@ function renderSkills() {
     const before = s.type === 'passive' && myJob === s.job && id !== myPassive() && SKILLS[myPassive()]; // 앞 패시브를 아직 못 배움
     // 아직 못 배운 스킬: 퀘스트 진행을 보여 준다 (모험가 스킬은 전직하면 사라진다, 직업 패시브는 전직한 뒤에 열린다)
     const quest = on ? '' : s.j2 ? `<div class="skill-meta"><span>Lv ${s.lv}에 ${ro(JOB2[s.j2].name)} 2차 전직하면 저절로 배워요</span></div>`
-      : !q ? `<div class="skill-meta"><span>${myJob === s.job ? JOBS[s.job].name : `${ro(JOBS[s.job].name)} 전직한 뒤`} Lv ${s.lv}이 되면 저절로 배워요</span></div>`
+      : !q ? `<div class="skill-meta"><span>${myJob === s.job ? JOBS[s.job].name : `${ro(JOBS[s.job].name)} 전직한 뒤`} ${iga(`Lv ${s.lv}`)} 되면 저절로 배워요</span></div>`
       : s.job && myJob !== s.job ? `<div class="skill-meta"><span>${JOBS[s.job].name} 전직 뒤 Lv ${s.lv}에 스킬 퀘스트가 열려요</span></div>`
           : lv < s.lv ? `<div class="skill-meta"><span>Lv ${s.lv}에 스킬 퀘스트가 열려요</span></div>`
             : before ? `<div class="skill-meta"><span>먼저 ${eul(before.name)} 배우면 스킬 퀘스트가 열려요</span></div>`
@@ -7325,7 +7318,7 @@ function attach(r) {
       const mp = pen.root.position;
       from = Math.hypot(mp.x - x, mp.z - z) < 2.5 ? [mp.x, 0.5, mp.z] : [x, 0.5, z];
       const l = LOOT_BY_ID[d.f];
-      if (l && me && Math.hypot(me.x - x, me.z - z) < 8) toast(`${pen.stats.name}이(가) ${l.name}을(를) 떨어뜨렸어요! 주워 보세요`);
+      if (l && me && Math.hypot(me.x - x, me.z - z) < 8) toast(`${iga(pen.stats.name)} ${eul(l.name)} 떨어뜨렸어요! 주워 보세요`);
     }
     if (dgBoxDiff(d.f) >= 0 && dropsReady) { // 던전 보상 상자: 쓰러진 자리 위에서 쿵 떨어진다 (내 상자일 때만 알림)
       from = [x, 2.2, z];
@@ -7397,7 +7390,7 @@ function attach(r) {
     FX.burst('leaf', 8, x, 0.3, z, { floor: 0, spread: Math.PI, power: 0.6 });
     const sd = SEED_BY_ID[seed];
     const fl = FLOWER_BY_ID[sd?.flower];
-    if (me && Math.hypot(me.x - x, me.z - z) < 8 && fl) toast(`두 꽃 사이에 새싹이 났어요! ${fl.name}${RARITY[fl.rarity].stars > 1 ? ` ${stars(fl.rarity)} ${RARITY[fl.rarity].name}` : ''}이 필 거예요`);
+    if (me && Math.hypot(me.x - x, me.z - z) < 8 && fl) toast(`두 꽃 사이에 새싹이 났어요! ${RARITY[fl.rarity].stars > 1 ? `${stars(fl.rarity)} ` : ''}${iga(fl.name)} 필 거예요`);
   });
   for (const i of FLOWERS_GONE) village.setFlowerStage(i, 0);
   FLOWERS_GONE.clear();
@@ -7546,7 +7539,7 @@ function attach(r) {
   r.onMessage('mailN', (n) => setMailBadge(n));
   r.onMessage('mail', (list) => { myMail = Array.isArray(list) ? list : []; renderMail(); });
   r.onMessage('mailNo', (why) => toast(why));
-  r.onMessage('raidReward', (ids) => toast(`레이드 보상! ${[].concat(ids).map((id) => CLOTH_BY_ID[id]?.name ?? '선물').join(' · ')}이 우편으로 왔어요. 메뉴 → 우편에서 받아요`, 6000));
+  r.onMessage('raidReward', (ids) => toast(`레이드 보상! ${iga([].concat(ids).map((id) => CLOTH_BY_ID[id]?.name ?? '선물').join(' · '))} 우편으로 왔어요. 메뉴 → 우편에서 받아요`, 6000));
   r.onMessage('raidKill', (name) => { raidMonsters[0]?.kill(); flashScreen(); toast(`${name}의 마지막 일격! ${RAID_BOSSES[raidBossKey]?.name ?? '레이드 보스'}를 쓰러뜨렸어요!`, 5000); });
   r.onMessage('raidEnd', ([dmg, why]) => {
     const n = dmg.toLocaleString();
@@ -7637,7 +7630,7 @@ function attach(r) {
     logChat('', msg, true);
   });
   // 마을 공동 건설 (server/build.js)
-  r.onMessage('village', (v) => { const st = museumStage(v.museum); if (museumWas >= 0 && st > museumWas) toast(`🏛️ 기증이 쌓여 박물관이 '${MUSEUM_STAGES[st].name}'(으)로 커졌어요!`); museumWas = st; villageBuild = v; setTownHall(buildLevel(v, 'townhall')); donateBox.set(v.donate); museumView.update(v.museum, buildLevel(v, 'museum')); villageStanding = standing(v); syncRanch(v); renderShop(); buildSites.update(v); decorView.update(v.decor); renderPlotNames(v); renderBuild(); renderTut(); renderProgress($id('progress-list'), v); });
+  r.onMessage('village', (v) => { const st = museumStage(v.museum); if (museumWas >= 0 && st > museumWas) toast(`🏛️ 기증이 쌓여 박물관이 ${ro(`'${MUSEUM_STAGES[st].name}'`)} 커졌어요!`); museumWas = st; villageBuild = v; setTownHall(buildLevel(v, 'townhall')); donateBox.set(v.donate); museumView.update(v.museum, buildLevel(v, 'museum')); villageStanding = standing(v); syncRanch(v); renderShop(); buildSites.update(v); decorView.update(v.decor); renderPlotNames(v); renderBuild(); renderTut(); renderProgress($id('progress-list'), v); });
   r.send('village'); // 받기를 걸어 둔 뒤에 달라고 한다 (들어올 때·다시 붙을 때)
   r.send('homes');
   r.onMessage('built', ([id, lv, who]) => {
@@ -7655,7 +7648,7 @@ function attach(r) {
   r.onMessage('catStash', ([i, list, coin]) => { // 고양이가 창고에 넣었다: 가까이 있으면 알린다
     if (!me || storeChest.dist(me.x, me.z) > 12) return;
     const what = [...list.map(([f, n]) => `${tossName(f)} ${n}개`), ...(coin ? [fmtC(coin)] : [])].join(', ');
-    toast(`${iga(catNpcs.cats[i]?.def.name ?? '고양이')} 마을 창고에 ${what}을(를) 넣었어요`);
+    toast(`${iga(catNpcs.cats[i]?.def.name ?? '고양이')} 마을 창고에 ${eul(what)} 넣었어요`);
   });
   // 학급 기부함 (server/donate.js): 모인 돈이 바뀜 · 잔치가 열림 · 내가 냄
   r.onMessage('donate', (d) => { if (villageBuild) villageBuild.donate = d; donateBox.set(d); if (shopOpen === 'donate') renderShop(); });
@@ -7670,41 +7663,41 @@ function attach(r) {
   r.onMessage('galleryPut', ([k, e]) => { if (!galleryData) return; galleryData[k] = e; galleryChanged(); });
   r.onMessage('galleryDel', (k) => { if (!galleryData) return; delete galleryData[k]; galleryChanged(); });
   r.onMessage('artOk', (m) => { closeModal(); toast(`🖼️ 내 그림을 ${m}`); });
-  r.onMessage('museumOk', (id) => { const w = WINGS[wingOf(id)]; toast(`🏛️ ${w?.by[id]?.name ?? id}을(를) ${w?.name ?? '박물관'}에 기증했어요! 고마워요`); });
+  r.onMessage('museumOk', (id) => { const w = WINGS[wingOf(id)]; toast(`🏛️ ${eul(w?.by[id]?.name ?? id)} ${w?.name ?? '박물관'}에 기증했어요! 고마워요`); });
   r.onMessage('storeUp', ([lv, who]) => { if (who === room?.state.players.get(room?.sessionId)?.name) tutFlags.store = true; renderTut(); toast(lv === 1 ? `${who} 친구가 광장에 마을 창고를 열었어요! 누구나 물건을 넣고 꺼낼 수 있어요` : `마을 창고 Lv${lv}! 칸이 늘었어요 (${who} 친구)`); });
   // 마을 꾸미기 (server/decor.js): 내가 만들었으면 쓴 돈까지, 친구가 만들었으면 누가 무엇을
   // 꾸밈 알림 글: 터 바닥 2단계부터는 '상점 앞마당을 자갈 마당으로 올렸어요' · 바닥은 깔았어요 · 그 밖은 세웠어요
   const decorSay = (kind, spot) => {
     const nm = yardStepName(kind, SPOT_BY_ID[spot]), y = yardName(SPOT_BY_ID[spot]);
     if (y && YARD_STEPS.indexOf(kind) > 0) return `${y} 앞마당을 ${nm}으로 올렸어요`; // (단계 이름은 모두 '마당'·'완성'으로 끝난다)
-    return `${y ? `${y} 앞에` : '마을에'} ${nm}을(를) ${isFloor(DECOR_BY_ID[kind]?.cat) ? '깔았어요' : '세웠어요'}`;
+    return `${y ? `${y} 앞에` : '마을에'} ${eul(nm)} ${isFloor(DECOR_BY_ID[kind]?.cat) ? '깔았어요' : '세웠어요'}`;
   };
   r.onMessage('decorMade', ([kind, spot, cost]) => toast(`${decorSay(kind, spot)}!${cost ? ` (${fmtC(cost)})` : ''}`));
-  r.onMessage('decorNew', ([kind, spot, who]) => { if (who !== room?.state.players.get(room?.sessionId)?.name) toast(`${who}이(가) ${decorSay(kind, spot)}`); });
+  r.onMessage('decorNew', ([kind, spot, who]) => { if (who !== room?.state.players.get(room?.sessionId)?.name) toast(`${iga(who)} ${decorSay(kind, spot)}`); });
   // 나무 그물: 잡혔으면 그 몬스터는 모두의 화면에서 쓰러진다 (경험치·부산물은 없다)
   r.onMessage('netCaught', ([ok, id, kind, lv, pct]) => {
     const name = MONSTERS[kind]?.name ?? kind;
     myNet?.done(!!ok); // 덮고 있던 그물: 잡혔으면 몬스터와 함께 오그라들고, 놓쳤으면 튀어 사라짐
     myNet = null;
-    if (!ok) { toast(`아까워요! ${name}이(가) 그물을 빠져나갔어요. 다시 던져 봐요 (확률 ${pct}%)`); return; }
+    if (!ok) { toast(`아까워요! ${iga(name)} 그물을 빠져나갔어요. 다시 던져 봐요 (확률 ${pct}%)`); return; }
     const mon = monById(id);
     const hp = mon?.hp ?? 0;
     if (me && hp > 0) {
       mon.applyHit(me.x, me.z, hp + 1);
       room.send('monHit', [id, toCm(me.x), toCm(me.z), Math.round((hp + 1) * 10), 1]);
     }
-    toast(`${name} Lv${lv}을(를) 잡았어요! 사육장 울타리 둘레에서 가방(I)의 발자국 칸을 눌러 풀어 줘요`);
+    toast(`${eul(`${name} Lv${lv}`)} 잡았어요! 사육장 울타리 둘레에서 가방(I)의 발자국 칸을 눌러 풀어 줘요`);
   });
   r.onMessage('dura', ([du, old]) => takeDura(du, old === 1));
   r.onMessage('slots', ([ks, old]) => takeSlots(ks, old === 1));
   r.onMessage('tools', ([qs, old]) => takeTools(qs, old === 1));
-  r.onMessage('released', ([kind, lv]) => toast(`${MONSTERS[kind]?.name ?? kind} Lv${lv}을(를) 사육장에 풀어 줬어요`));
-  r.onMessage('ranchTaken', ([kind, lv]) => toast(`${MONSTERS[kind]?.name ?? kind} Lv${lv}을(를) 가방으로 데려왔어요`));
+  r.onMessage('released', ([kind, lv]) => toast(`${eul(`${MONSTERS[kind]?.name ?? kind} Lv${lv}`)} 사육장에 풀어 줬어요`));
+  r.onMessage('ranchTaken', ([kind, lv]) => toast(`${eul(`${MONSTERS[kind]?.name ?? kind} Lv${lv}`)} 가방으로 데려왔어요`));
   r.onMessage('shopNo', (why) => toast(`${why}`));
   r.onMessage('cafeServed', ([id]) => { local.cafeLeft = CAFE_EAT_TIME; toast(`${CAFE_BY_ID[id]?.name ?? id} 나왔어요! 빈 자리에 X로 앉아 천천히 먹어요 (테라스 자리도 좋아요)`); closeShop(); });
   r.onMessage('cafeAte', (id) => { toast(`${CAFE_BY_ID[id]?.name ?? id} 맛있게 다 먹었어요! 여유로운 시간이었어요`); local.cafeLeft = null; renderShop(); });
   r.onMessage('sold', ([id, n, gain]) => toast(`${itemName(id)} ${n}개를 팔아 ${fmtC(gain)}를 받았어요`));
-  r.onMessage('soldTool', ([name, gain]) => toast(`${name}을(를) 팔아 ${fmtC(gain)}를 받았어요`));
+  r.onMessage('soldTool', ([name, gain]) => toast(`${eul(name)} 팔아 ${fmtC(gain)}를 받았어요`));
   // 테스트 서버 /equipment: 도구를 모두 받았다 → 닳은 도구는 새것으로, 화살통은 가득
   r.onMessage('equipment', () => {
     for (const k of WEAR_TOOLS) local.dura[k] = maxDura(k);
@@ -7768,9 +7761,9 @@ function attach(r) {
   r.onMessage('enhanced', ([id, res, n] = []) => { // 제련대 강화 결과 (수치는 Player.en 으로도 온다)
     const name = ARMOR_BY_ID[id]?.name ?? (myUp.includes(id) ? STONE_UP[id]?.name : EQUIPMENT[id]?.label) ?? id;
     if (res === 'up') { FX.burst('star', 10, me.x, me.groundY + 1.4, me.z, { floor: me.groundY, spread: Math.PI, power: 0.9 }); toast(`강화 성공! ${eul(`+${n} ${name}`)} 만들었어요`); }
-    else if (res === 'keep') toast(`강화 실패… ${name}은(는) 그대로 +${n}이에요`);
-    else if (res === 'down') toast(`강화 실패! ${name}이(가) +${n}로 내려갔어요`);
-    else if (res === 'break') { FX.burst('wood', 14, me.x, me.groundY + 1.0, me.z, { floor: me.groundY, spread: Math.PI, power: 1.1 }); toast(`앗, ${name}이(가) 부서졌어요… 작업장 작업대에서 다시 만들어요`); }
+    else if (res === 'keep') toast(`강화 실패… ${eun(name)} +${n} 그대로예요`);
+    else if (res === 'down') toast(`강화 실패! ${iga(name)} ${ro(`+${n}`)} 내려갔어요`);
+    else if (res === 'break') { FX.burst('wood', 14, me.x, me.groundY + 1.0, me.z, { floor: me.groundY, spread: Math.PI, power: 1.1 }); toast(`앗, ${iga(name)} 부서졌어요… 작업장 작업대에서 다시 만들어요`); }
   });
   r.onMessage('bought', ([id, n]) => {
     const g = GOOD_BY_ID[id];
@@ -7857,7 +7850,7 @@ function attach(r) {
     const c = CLOTH_BY_ID[id];
     if (!c) return;
     if (wore) delete clothTrying[c.slot]; // 입어 보던 것을 샀으니 이제 진짜로 입었다
-    toast(`${c.name}을(를) 사서 바로 입었어요! ${kept ? '원래 입던 옷은 꾸미기(L) 옷장에 넣어 뒀어요' : '꾸미기(L) 옷장에서 언제든 갈아입을 수 있어요'}`);
+    toast(`${eul(c.name)} 사서 바로 입었어요! ${kept ? '원래 입던 옷은 꾸미기(L) 옷장에 넣어 뒀어요' : '꾸미기(L) 옷장에서 언제든 갈아입을 수 있어요'}`);
     renderCloth();
   });
   r.onMessage('salonDone', (got) => {
@@ -7932,7 +7925,7 @@ function attach(r) {
       if (lot) { cam.yaw = camGoal.yaw = 0; local.fpsPitch = 0; } // 카메라도 등 뒤에서 안쪽을 보게
       camTarget.set(nx, 0, nz);
       if (lot && !visitOf(lot)) { tutFlags.homeIn = true; renderTut(); }
-      toast(lot === SALON_LOT ? '미용실에 들어왔어요! 의자 앞에서 X로 앉으면 머리·얼굴을 바꿀 수 있어요' : lot === CLOTHES_LOT ? '옷가게에 들어왔어요! 마네킹 앞에서 X로 옷을 보고, 오른쪽 뒤 피팅룸에서 입어 봐요' : lot === SMITHY_LOT ? '작업장에 들어왔어요! 안쪽 장인 작업대 앞에서 X로 도구·무기를 만들어요' : lot === SHOP_LOT ? '상점에 들어왔어요! 오른쪽 무인 계산대 앞에서 X로 사고팔아요' : lot === WORKSHOP_LOT ? '가구 공방에 들어왔어요! 안쪽 공방 작업대 앞에서 X로 가구·벽지·바닥을 만들어요' : lot === HALL_LOT ? '마을회관에 들어왔어요! 마을 일을 돌보는 곳이에요' : lot === RANCH_LOT ? '사육장 관리소에 들어왔어요! 안쪽 장부 계산대에서 X로 몬스터를 맡기고, 건물 업그레이드 탭에서 사육장을 키워요' : lot === ORCHARD_LOT ? '과수원 관리소에 들어왔어요! 안쪽 저울 계산대에서 X로 과수원 장부를 보고, 건물 업그레이드 탭에서 과수원을 키워요' : lot === FLOWER_LOT ? '꽃집에 들어왔어요! 계산대 앞에서 X로 꽃씨를 사고, 건물 업그레이드 탭에서 꽃집을 키워요' : lot === PHARM_LOT ? '약국에 들어왔어요! 약 냄새가 솔솔 나요. 안쪽 계산대(약제대) 앞에서 X로 물약을 달이고, 건물 업그레이드 탭에서 약국을 키워요' : lot === CAFE_LOT ? '카페에 들어왔어요! 커피 향이 솔솔~ 계산대에서 X로 주문하고, 빈 의자에 X로 앉아 쉬어요. 앉으면 책을 읽거나 친구와 수다를 떨 수 있어요' : lot === FORGE_LOT ? '제련소에 들어왔어요! 용광로가 후끈해요. 안쪽 제련대 앞에서 X로 닳은 무기·도구를 고치고 강화하고, 건물 업그레이드 탭에서 제련소를 키워요' : lot === GALLERY_LOT ? '미술관에 들어왔어요! 가운데 이젤 앞에서 X로 그림을 그리거나 사진을 올려 벽에 걸고, 액자 앞에서 X로 크게 봐요' : lot === MUSEUM_LOT ? '박물관에 들어왔어요! 안내 데스크의 나비에게 X로 잡은 생물을 기증하고, 벽 문으로 전시관을 구경해요' : fromV ? `${VISITS[fromV].name}에서 나왔어요` : lot ? `${lot === myLot ? '우리' : `${homeList.get(lot)?.name ?? ''} 친구`} 집에 들어왔어요! 문 앞에서 X로 나가요` : '밖으로 나왔어요');
+      toast(lot === SALON_LOT ? '미용실에 들어왔어요! 의자 앞에서 X로 앉으면 머리·얼굴을 바꿀 수 있어요' : lot === CLOTHES_LOT ? '옷가게에 들어왔어요! 마네킹 앞에서 X로 옷을 보고, 오른쪽 뒤 피팅룸에서 입어 봐요' : lot === SMITHY_LOT ? '작업장에 들어왔어요! 안쪽 장인 작업대 앞에서 X로 도구·무기를 만들어요' : lot === SHOP_LOT ? '상점에 들어왔어요! 오른쪽 무인 계산대 앞에서 X로 사고팔아요' : lot === WORKSHOP_LOT ? '가구 공방에 들어왔어요! 안쪽 공방 작업대 앞에서 X로 가구·벽지·바닥을 만들어요' : lot === HALL_LOT ? '마을회관에 들어왔어요! 마을 일을 돌보는 곳이에요' : lot === RANCH_LOT ? '사육장 관리소에 들어왔어요! 안쪽 장부 계산대에서 X로 몬스터를 맡겨요' : lot === ORCHARD_LOT ? '과수원 관리소에 들어왔어요! 안쪽 저울 계산대에서 X로 과수원 장부를 봐요' : lot === FLOWER_LOT ? '꽃집에 들어왔어요! 계산대 앞에서 X로 꽃씨를 사고팔아요' : lot === PHARM_LOT ? '약국에 들어왔어요! 안쪽 계산대 앞에서 X로 물약을 달여요' : lot === CAFE_LOT ? '카페에 들어왔어요! 계산대에서 X로 주문하고, 빈 의자에 X로 앉아 쉬어요' : lot === FORGE_LOT ? '제련소에 들어왔어요! 안쪽 제련대 앞에서 X로 무기·도구를 고치고 강화해요' : lot === GALLERY_LOT ? '미술관에 들어왔어요! 가운데 이젤 앞에서 X로 그림을 그리거나 사진을 올려 벽에 걸고, 액자 앞에서 X로 크게 봐요' : lot === MUSEUM_LOT ? '박물관에 들어왔어요! 안내 데스크의 나비에게 X로 잡은 생물을 기증하고, 벽 문으로 전시관을 구경해요' : fromV ? `${VISITS[fromV].name}에서 나왔어요` : lot ? `${lot === myLot ? '우리' : `${homeList.get(lot)?.name ?? ''} 친구`} 집에 들어왔어요! 문 앞에서 X로 나가요` : '밖으로 나왔어요');
     } else if (roomAt(nx, nz) && roomFloor(nx, nz) !== roomFloor(me.x, me.z)) { // 같은 집 안 계단·방 문: 그 방으로 화면을 바로 바꾼다 (카메라가 빈 곳을 미끄러져 가지 않게)
       const fl = roomFloor(nx, nz);
       me.setPose(nx, nz, me.targetRot);

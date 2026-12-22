@@ -10,6 +10,7 @@ import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, seasonLeaves, FAR_S
 import { buildDecor } from './dungeon-decor.js';
 import { buildPortal } from './portal.js';
 import { ICO } from './icons.js';
+import { eul } from '../../shared/josa.js';
 
 // 던전마다 땅빛 (grassA·B 빈터 · forest 숲 바닥 · dirt 길목 흙길 · sun 해 드는 얼룩 · cave 보스방 앞마당 · tint 구역마다 조금씩) · 둘레 나무 잎빛 (autumn: 단풍 든 나무 비율)
 const C = (list) => list.map((c) => new THREE.Color(c));
@@ -399,7 +400,7 @@ export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
       const tag = `<i>${D.name}</i>`;
       const time = `&nbsp;&nbsp;남은 시간 ${mmss(Math.max(0, endAt - performance.now()))}`;
       if (!started) text = `${tag} 입구 · 함께 <b>${n}</b>명 · 출발하면 1구역 길이 열려요${time}`;
-      else if (dead.has(DN.boss)) text = `${tag} ${DN.bossName}을(를) 쓰러뜨렸어요! ${DN.zones.at(-1).name}에 열린 포탈로 나가요${time}`;
+      else if (dead.has(DN.boss)) text = `${tag} ${eul(DN.bossName)} 쓰러뜨렸어요! ${DN.zones.at(-1).name}에 열린 포탈로 나가요${time}`;
       else if (open >= DN.gates) text = `${tag} ${DN.zones.at(-1).name} · 보스 <b>${DN.bossName}</b> Lv ${dgMobLv(DN, DN.boss, d)}${time}`;
       else text = `${tag} ${open}구역 · ${DN.zones[open].name}&nbsp;&nbsp;남은 몬스터 <b>${zoneLeft(DN, open, dead)}</b> / ${DN.zoneMobs[open].length}${time}`;
     } else if (on) text = dgOf(slot).name;

@@ -4,6 +4,7 @@
 // 시대를 넘기는 문은 따로 없다: Lv5 를 다 지으면 바로 Lv6 공사로 이어진다 (재료가 숲에서만 나오므로 숲을 연 학생이 가져와야 나아간다)
 import { WOODS, WOOD_BY_ID, STONES, STONE_BY_ID, FLOWER_BY_ID, FRUITS, FOREST_FRUIT, FISH_BY_ID, BUG_BY_ID, FOSSIL_BY_ID, MUSH_BY_ID, PLOTS, plotSign, plotBody, cafeTerraceSolid, penFences, STORE, DONATE, BRIDGE, riverCenterZ, RIVER_HALF_WIDTH, MONSTERS, MON_MAX_LV } from './world.js';
 import { LOOT } from './loot.js';
+import { eul } from './josa.js';
 
 // 시대 = 건물 모습 묶음 (레벨 다섯 개씩). field: 그 재료가 나오는 사냥터 · lv: 사냥터 몬스터 레벨
 export const AGES = [
@@ -403,7 +404,7 @@ export function hallWait(v) {
 // 못 짓는 까닭 (canBuild 가 false 일 때): 마을회관이면 주요 건물을, 다른 건물이면 마을회관을 먼저
 export function waitText(v, id) {
   const w = id === 'townhall' ? hallWait(v) : [];
-  return w.length ? `${w.map((b) => BUILDINGS[b].name).join('·')}을(를) 먼저 Lv${buildLevel(v, 'townhall')}까지 올려요. 그래야 마을회관을 올릴 수 있어요`
+  return w.length ? `${eul(w.map((b) => BUILDINGS[b].name).join('·'))} 먼저 Lv${buildLevel(v, 'townhall')}까지 올려요. 그래야 마을회관을 올릴 수 있어요`
     : '마을회관을 먼저 올려야 해요. 다른 건물은 마을회관 레벨까지만 올라가요';
 }
 // 이 건물의 다음 레벨 공사를 할 수 있나: 다른 건물은 마을회관 레벨까지만 올린다 (마을회관 Lv3 이어야 Lv3 … Lv10 까지 같다)

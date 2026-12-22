@@ -13,6 +13,7 @@ import { SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake,
 import { pickMat, takeMats, buildLevel } from '../shared/ages.js';
 import { ARMOR_BY_ID, armorList, wornList, toggleWear, betterArmor } from '../shared/armor.js';
 import { enhOf, enhText, enhCost, cannotEnhance, enhRoll, enhKind } from '../shared/forge.js';
+import { eun } from '../shared/josa.js';
 
 export const TUT_MAX = 60; // 튜토리얼 단계 수의 넉넉한 끝 (저장 값 검사용. 예전 튜토리얼은 44단계까지 있어서, 그 값이 남아 있어도 '다 마침'으로 읽는다)
 export const MQ_MAX = 200; // 메인 퀘스트 단계 수의 넉넉한 끝 (저장 값 검사용)
@@ -199,7 +200,7 @@ export function setupShop(room) {
     const own = ownList(p.own);
     let n = 1;
     if (g.tool) {
-      if (own.includes(g.tool)) { client.send('shopNo', `${g.name}은(는) 이미 가지고 있어요`); return; }
+      if (own.includes(g.tool)) { client.send('shopNo', `${eun(g.name)} 이미 가지고 있어요`); return; }
     } else {
       const have = p.bag.get(g.item) ?? 0;
       const room1 = bagRoom(p.bag, g.item, p.bl);

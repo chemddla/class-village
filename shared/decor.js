@@ -7,6 +7,7 @@ import { lvGa, LACK } from './shop.js';
 import { DECOR_BENCH, PLAZA, WORLD, PLOTS, TOWN_LOTS, HOUSE_ZONES, plotSign, inLot, inPlaza, onRoad, planRoadLv, townLotAt, isBlocked, waterAt, riverCenterZ, RIVER_HALF_WIDTH, lakeDist, PORTALS, VILLAGE_MOBS } from './world.js';
 import { PLAN_ROADS, PLAN_SQUARES, roadPath, roadDist } from './town-plan.js';
 import { PLAY_PORTAL } from './race.js';
+import { eul, iga } from './josa.js';
 
 // 분류: 자리마다 받는 분류가 하나 (의자 자리에는 의자 종류만)
 export const DECOR_CATS = {
@@ -69,7 +70,7 @@ export const DECOR = [
   // (그림은 client/src/item-icons.js yardSvg)
   { id: 'yard_dirt', cat: 'yard', name: '흙 마당', lv: 1, price: 15, r: 0, cost: { graystone: 4, wood: 4 }, desc: '흙을 단단히 다져 작은 돌을 박았어요. 마당의 첫 단계' },
   { id: 'yard_pebble', cat: 'yard', name: '자갈 마당', lv: 2, price: 30, r: 0, cost: { graystone: 10, darkstone: 3 }, desc: '흙 위에 자갈을 촘촘히. 길의 자갈 바닥과 같은 돌' },
-  { id: 'yard_stone', cat: 'yard', name: '건물 마당', lv: 3, price: 50, r: 0, cost: { graystone: 16, darkstone: 6 }, desc: '그 건물다운 바닥을 깔아요 (상점은 체크 타일, 약국은 육각 타일 …). 테두리도 건물마다 달라요' },
+  { id: 'yard_stone', cat: 'yard', name: '건물 마당', lv: 3, price: 50, r: 0, cost: { graystone: 16, darkstone: 6 }, desc: '그 건물다운 바닥과 테두리를 깔아요. 상점은 체크 타일이에요' },
   { id: 'yard_town', cat: 'yard', name: '건물 마당 완성', lv: 4, price: 80, r: 0, cost: { graystone: 16, redstone: 8, darkstone: 6, wood: 4 }, desc: '마지막 단계. 문 앞 무늬와 건물다운 테두리 장식을 더해요' },
 ];
 export const DECOR_BY_ID = Object.fromEntries(DECOR.map((d) => [d.id, d]));
@@ -552,10 +553,10 @@ export function cannotDecor(kind, { bag, hall = 0, shop = 0, money = 0, decor = 
     const s = SPOT_BY_ID[spot];
     if (!s) return '어느 터에 깔지 골라 주세요';
     if (s.cat !== k.cat) return '이 자리에는 깔 수 없어요';
-    if (!spotOpen(s, hall, built)) return `${yardName(s)}이(가) 지어지면 깔 수 있어요`;
+    if (!spotOpen(s, hall, built)) return `${iga(yardName(s))} 지어지면 깔 수 있어요`;
     const next = yardNext(decor, s.id);
     if (!next) return `${yardName(s)} 앞마당은 벌써 마지막 단계예요`;
-    if (kind !== next) return `${yardName(s)} 앞마당은 다음에 ${yardStepName(next, s)}을(를) 깔 차례예요`; // 단계를 건너뛰거나 내려가지 않는다 (둘이 같이 올리면 뒤엣사람은 여기서)
+    if (kind !== next) return `${yardName(s)} 앞마당은 다음에 ${eul(yardStepName(next, s))} 깔 차례예요`; // 단계를 건너뛰거나 내려가지 않는다 (둘이 같이 올리면 뒤엣사람은 여기서)
   } else if (!freeSpot(decor, kind, hall, built)) return `${DECOR_CATS[k.cat]} 자리가 다 찼어요${DECOR_SPOTS.some((s) => s.cat === k.cat && !spotOpen(s, hall)) ? ' (마을회관 레벨이 오르면 새 길·광장에 자리가 생겨요)' : ''}`;
   if (Object.entries(decorCost(kind, SPOT_BY_ID[spot])).some(([m, n]) => countMat(bag, m) < n)) return LACK;
   if (money < decorPrice(kind, shop)) return `돈이 모자라요. ${decorPrice(kind, shop)} C가 있어야 해요`;

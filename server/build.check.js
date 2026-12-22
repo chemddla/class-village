@@ -74,10 +74,10 @@ p.bag.set('birch', 100);
 p.bag.set('redstone', 100);
 // 마을회관 Lv2 부터는 상점·작업장이 먼저 마을회관 레벨까지 올라와야 한다
 give('townhall', 'oak', 1);
-assert.match(said.at(-1)[1], /상점·작업장을\(를\) 먼저 Lv1/);
+assert.match(said.at(-1)[1], /상점·작업장을 먼저 Lv1/);
 v.work.shop = { s: 1, got: {} };
 give('townhall', 'oak', 1);
-assert.match(said.at(-1)[1], /작업장을\(를\) 먼저 Lv1/);
+assert.match(said.at(-1)[1], /작업장을 먼저 Lv1/);
 const mains = (s) => { v.work.shop = { s, got: {} }; v.work.smithy = { s, got: {} }; };
 p.c = 99999; // 상점이 서면 마을회관 레벨업에도 돈이 든다
 mains(1);
@@ -133,7 +133,7 @@ give('townhall', 'coin', 9999);
 assert.equal(buildLevel(v, 'townhall'), 6, '마을회관 Lv6');
 assert.ok(sent.some(([t, m]) => t === 'built' && m[0] === 'townhall' && m[1] === 6));
 give('townhall', 'plank', 1);
-assert.match(said.at(-1)[1], /상점·작업장을\(를\) 먼저 Lv6/, '마을회관 Lv7 은 상점·작업장 Lv6 다음');
+assert.match(said.at(-1)[1], /상점·작업장을 먼저 Lv6/, '마을회관 Lv7 은 상점·작업장 Lv6 다음');
 at('shop');
 p.bag.set('plank', 5);
 give('shop', 'plank', 5);

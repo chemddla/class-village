@@ -2,6 +2,7 @@
 // 같은 생물은 반에서 한 번만 (먼저 낸 학생 이름이 남는다). 전시관은 박물관 레벨로 열린다 (shared/ages.js 박물관 Lv1 물고기 · Lv2 곤충 · Lv3 화석 기증)
 // 저장: 마을 v.museum = { fish: { 물고기 id: 낸 학생 }, bug: { … }, fossil: { … } } (server/museum.js · 방 그림 client/src/museum-room.js)
 import { FISH, BUGS, FOSSILS, FISH_BY_ID, BUG_BY_ID, FOSSIL_BY_ID } from './world.js';
+import { eun, iga } from './josa.js';
 
 export const WINGS = {
   fish: { name: '해양관', icon: '🐟', lv: 1, list: FISH, by: FISH_BY_ID },
@@ -30,8 +31,8 @@ export const donatedCount = (m, k) => Object.keys(m?.[k] ?? {}).length;
 export function cannotDonate(m, id, lv, have) {
   const k = wingOf(id);
   if (!k) return '박물관에 기증할 수 없는 물건이에요';
-  if (lv < WINGS[k].lv) return `박물관이 Lv${WINGS[k].lv}이 되면 ${WINGS[k].name}에 기증할 수 있어요`;
-  if (donated(m, id)) return `${WINGS[k].by[id].name}은(는) 이미 기증됐어요 (${m[k][id]})`;
+  if (lv < WINGS[k].lv) return `박물관이 ${iga(`Lv${WINGS[k].lv}`)} 되면 ${WINGS[k].name}에 기증할 수 있어요`;
+  if (donated(m, id)) return `${eun(WINGS[k].by[id].name)} 이미 기증됐어요 (${m[k][id]})`;
   if (!(have > 0)) return '가방에 없어요';
   return '';
 }

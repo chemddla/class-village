@@ -11,6 +11,7 @@ import { ICO } from './icons.js';
 import { fmtC } from './shop.js';
 import { lvGa } from '../../shared/shop.js';
 import { cafeSipU } from './villager/actions.js';
+import { eul } from '../../shared/josa.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const TABLES = [...CAFE_TABLES, ...CAFE_TERRACE.tables]; // CAFE_SEATS 의 t 번호 순서
@@ -19,7 +20,7 @@ const tableY = (seat) => (seat.out ? 0.79 : 0.87); // 테이블 윗면 높이 (�
 // ── 주문 창 (카페 안 주문 계산대 · 바리스타 브숏에게 X) ──
 export function renderCafePanel(el, { lv = 0, money = 0, cf = '', send }) {
   let h = `<h3>카페 Lv${lv} <small>가진 돈 <b class="shop-money">${fmtC(money)}</b></small></h3>`;
-  if (cf) h += `<p class="inv-help">${foodSvg(cf) ?? ''} <b>${esc(CAFE_BY_ID[cf]?.name ?? '')}</b>을(를) 시켰어요. 빈 자리에 앉아 천천히 먹어요 (테라스 자리도 돼요)</p>`;
+  if (cf) h += `<p class="inv-help">${foodSvg(cf) ?? ''} ${eul(`<b>${esc(CAFE_BY_ID[cf]?.name ?? '')}</b>`)} 시켰어요. 빈 자리에 앉아 천천히 먹어요 (테라스 자리도 돼요)</p>`;
   else h += '<p class="inv-help">메뉴를 고르고 빈 테이블이나 테라스 의자에 <b>X</b>로 앉아요.<br>앉아 있는 동안 천천히 마시고 먹어요.</p>';
   for (const m of CAFE_MENU) {
     if (m.lv > lv + 1) continue; // 다음 레벨 것까지만 (잠금으로) 보여 준다
@@ -29,7 +30,7 @@ export function renderCafePanel(el, { lv = 0, money = 0, cf = '', send }) {
       + `<p class="note">${esc(m.note)}</p>`
       + `<div class="btns"><button type="button" data-order="${m.id}" ${why ? 'disabled' : ''}>주문하기</button>${why ? `<span class="note">${why}</span>` : ''}</div></div>`;
   }
-  if (lv < 5) h += '<p class="inv-help">카페 레벨이 오르면 메뉴가 늘어나요. 바리스타 브숏에게 말을 걸어 건물 업그레이드를 해요.</p>';
+  if (lv < 5) h += '<p class="inv-help">카페 레벨이 오르면 메뉴가 늘어나요. <b>건물 업그레이드</b> 탭에서 함께 레벨을 올려요.</p>';
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-order]')) b.onclick = () => send('cafeOrder', b.dataset.order);
 }

@@ -19,6 +19,7 @@ import { museumDoorAt, visitDoor, newHome, floorHome, roomFloor, passages, HOUSE
 import * as classes from './classes.js';
 import { checkQuest } from './shop.js';
 import { warpTo } from './warp.js';
+import { eun, iga, ro } from '../shared/josa.js';
 
 const GAP = 200; // 너무 빠른 연속 만들기·끼우기는 무시 (ms)
 const BUILD_REACH = 3; // 내 집 둘레 이만큼(m) 안에서 문 표지를 바꾼다
@@ -281,7 +282,7 @@ export function setupHome(room) {
     const d = museumDoorAt(fromCm(p.x), fromCm(p.z), DOOR_REACH);
     if (!d) { client.send('homeNo', '전시관 문 앞에서 X 를 눌러요'); return; }
     const wing = WINGS[WING_KEYS[d.to - 1]];
-    if (wing && buildLevel(room.village, 'museum') < wing.lv) { client.send('homeNo', `박물관이 Lv${wing.lv}이 되면 ${wing.name}이 열려요`); return; }
+    if (wing && buildLevel(room.village, 'museum') < wing.lv) { client.send('homeNo', `박물관이 ${iga(`Lv${wing.lv}`)} 되면 ${iga(wing.name)} 열려요`); return; }
     warp(client, p, d.land);
   });
   room.onMessage('visitOut', (client) => {
@@ -304,7 +305,7 @@ export function setupHome(room) {
     if (!clothBuyable(id, clothesDay(Date.now(), !!room.state.freeLook), accShopNear(fromCm(p.x), fromCm(p.z), 1.6))) return no(isAcc(c) ? '소품은 소품샵 진열대 앞에서 사요' : '오늘은 진열되지 않은 옷이에요. 진열이 바뀌었어요');
     const own = clothList(p.cl);
     if (own.includes(id)) return no('이미 가진 옷이에요. 꾸미기(L) 옷장에서 입을 수 있어요');
-    if ((p.c ?? 0) < c.price) return no(`${c.name}은(는) ${c.price} C 예요. 돈이 모자라요`);
+    if ((p.c ?? 0) < c.price) return no(`${eun(c.name)} ${c.price} C 예요. 돈이 모자라요`);
     p.c -= c.price;
     p.cl = [...own, id].join(',');
     // 산 옷은 바로 입고 나갈 수 있다 (가게 어디서든). 원래 입던 옷은 집 옷장에 남는다
@@ -405,7 +406,7 @@ export function setupHome(room) {
     unstick(w.lot);
     giveSpill(client, p, w); // 계단 자리에 있던 가구 중 옮길 자리가 없던 것
     award(client, p, w);
-    return `${STAGE_NAMES[h.lv]}(으)로 넓혔어요! 대출금 ${LOANS[h.lv].toLocaleString()} C는 이 창구에서 갚아요`;
+    return `${ro(STAGE_NAMES[h.lv])} 넓혔어요! 대출금 ${LOANS[h.lv].toLocaleString()} C는 이 창구에서 갚아요`;
   }));
   room.onMessage('homePay', (client, n) => desk(client, (h, p, no, w) => {
     const pay = Math.min(Math.floor(Number(n)) || 0, h.debt, p.c ?? 0);

@@ -13,6 +13,7 @@ import { paint, vertexColorToon, litToon, addOutline, basic } from './materials.
 import { HOME_HOURS, openAt } from '../../shared/weather.js';
 import { makeFx } from './build.js';
 import { askBox } from './ask.js';
+import { ro } from '../../shared/josa.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
@@ -1442,8 +1443,8 @@ export function renderHallPanel(el, { home, money, lv = 1, send }) {
     const why = cannotUpHouse(home, lv);
     h += stageHtml(home).replace('<br>넓히기·빚 갚기·이사는 <b>마을회관 창구</b>에서 해요.', '');
     if (home.lv < HOUSE_LV_MAX) {
-      h += `<p class="inv-label">넓히기 → ${STAGE_NAMES[next]} (${sizeText(next)})</p>${next === UP_LV ? ('<p class="inv-help">' + ei('🪜') + ' 계단이 생기고 <b>2층</b>에 올라갈 수 있어요!</p>') : next === 8 ? ('<p class="inv-help">' + ei('🚪') + ' 거실 왼쪽 벽에 문이 나고 <b>왼쪽 방</b>으로 들어갈 수 있어요!</p>') : next === 9 ? ('<p class="inv-help">' + ei('🚪') + ' 거실 오른쪽 벽에도 문이 나고 <b>오른쪽 방</b>이 생겨요 (왼쪽 방도 넓어져요)!</p>') : next === 10 ? ('<p class="inv-help">' + ei('🚪') + ' 거실 정면(안쪽 벽)에 문이 나고 <b>안방</b>이 생겨요!</p>') : ''}<p class="inv-help">필요한 레벨 <b>Lv ${HOUSE_NEED_LV[next]}</b> · 먼저 넓히고, 대출금 <b>${fmtC(LOANS[next])}</b>을 나중에 이 창구에서 갚아요.<br>빚을 다 갚아야 다음에 또 넓힐 수 있어요.</p>`
-        + `<div class="btns"><button type="button" data-hk="up" ${why ? 'disabled' : ''}>${ei('🏠')} ${STAGE_NAMES[next]}(으)로 넓히기</button></div>${why ? `<p class="inv-help">${ei('🔒')} ${esc(why)}</p>` : ''}`;
+      h += `<p class="inv-label">넓히기 → ${STAGE_NAMES[next]} (${sizeText(next)})</p>${next === UP_LV ? ('<p class="inv-help">' + ei('🪜') + ' 계단이 생기고 <b>2층</b>에 올라갈 수 있어요!</p>') : next === 8 ? ('<p class="inv-help">' + ei('🚪') + ' 거실 왼쪽 벽에 문이 나고 <b>왼쪽 방</b>으로 들어갈 수 있어요!</p>') : next === 9 ? ('<p class="inv-help">' + ei('🚪') + ' 거실 오른쪽 벽에도 문이 나고 <b>오른쪽 방</b>이 생겨요 (왼쪽 방도 넓어져요)!</p>') : next === 10 ? ('<p class="inv-help">' + ei('🚪') + ' 거실 정면(안쪽 벽)에 문이 나고 <b>안방</b>이 생겨요!</p>') : ''}<p class="inv-help">필요한 레벨 <b>Lv ${HOUSE_NEED_LV[next]}</b> · 먼저 넓히고, 대출금 <b>${fmtC(LOANS[next])}</b>는 나중에 갚아요.</p>`
+        + `<div class="btns"><button type="button" data-hk="up" ${why ? 'disabled' : ''}>${ei('🏠')} ${ro(STAGE_NAMES[next])} 넓히기</button></div>${why ? `<p class="inv-help">${ei('🔒')} ${esc(why)}</p>` : ''}`;
     } else h += ('<p class="inv-help">가장 넓은 집이에요! ' + ei('🎉') + '</p>');
     if (home.debt) {
       const btn = (n, t) => `<button type="button" data-pay="${n}" ${money > 0 ? '' : 'disabled'}>${t}</button>`;
@@ -1452,7 +1453,6 @@ export function renderHallPanel(el, { home, money, lv = 1, send }) {
     h += `<p class="inv-label">이사하기</p><p class="inv-help">${fmtC(MOVE_PRICE)}를 내면 집을 접어 텐트 키트로 다시 줘요.<br>새 자리에 치면 집 단계·가구는 그대로 따라가요.</p>`
       + `<div class="btns"><button type="button" data-hk="move" ${money >= MOVE_PRICE ? '' : 'disabled'}>${ei('🚚')} 이사하기 (${fmtC(MOVE_PRICE)})</button></div>`;
   }
-  h += '<p class="inv-help"><small>먼치킨이 자리를 비워도 이 창구 앞에서 <b>X</b>로 쓸 수 있어요 (무인 창구)</small></p>';
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-hk]')) {
     b.onclick = async () => {

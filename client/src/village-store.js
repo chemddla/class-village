@@ -5,6 +5,7 @@ import { SHOP_REACH, itemName, LACK } from '../../shared/shop.js';
 import { MATS, countMat } from '../../shared/ages.js';
 import { STORE, STORE_LV, STORE_MAX, storeSlots, storePrice, cannotStoreUp } from '../../shared/store.js';
 import { fmtC } from './shop.js';
+import { ro } from '../../shared/josa.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const paint = (geo, color) => { const m = new THREE.Mesh(geo, toon(color)); addOutline(m, 0.02); return m; };
@@ -77,7 +78,7 @@ export function storeUpRow(store, { bag, hall = 0, shop = 0, money = 0 }) {
   const why = cannotStoreUp(store, { bag, hall, shop, money });
   const price = storePrice(lv + 1, shop);
   const cost = Object.entries(next.cost).map(([m, n]) => `<span class="${countMat(bag, m) < n ? 'lack' : ''}">${esc(MATS[m].name)} ${n}</span>`).join('');
-  const name = lv ? `창고 Lv${lv + 1}로 올리기` : '광장에 마을 창고 열기'; // 칸 수까지 적으면 한 줄을 넘쳐 재료와 겹친다 → 아래 설명 줄에
+  const name = lv ? `${ro(`창고 Lv${lv + 1}`)} 올리기` : '광장에 마을 창고 열기'; // 칸 수까지 적으면 한 줄을 넘쳐 재료와 겹친다 → 아래 설명 줄에
   h += `<div class="shop-row"><div class="nm">${name}</div><div class="chips">${cost}${price ? `<span class="c">${fmtC(price)}</span>` : ''}</div>`
     + `<p class="note">${lv ? '올리면' : '열면'} 개인 ${next.mine}칸 · 공유 ${next.slots}칸이 돼요.<br>개인은 나만, 공유는 반 친구 모두 써요</p>`
     + `<div class="btns"><button type="button" data-store-up ${why ? 'disabled' : ''}>${lv ? '올리기' : '열기'}</button>${why && why !== LACK ? `<span class="note">${esc(why)}</span>` : ''}</div></div>`;

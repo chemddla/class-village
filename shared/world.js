@@ -2565,7 +2565,7 @@ export const FLOWER_SPECIES = {
   cosmos: { name: '코스모스' },
   pansy: { name: '팬지' },
 };
-const flowerItem = (sp, c) => ({ id: `flower_${sp}_${c}`, name: `${FLOWER_COLORS[c].name} ${FLOWER_SPECIES[sp].name}`, species: sp, colorId: c, ...FLOWER_COLORS[c] });
+const flowerItem = (sp, c) => ({ ...FLOWER_COLORS[c], id: `flower_${sp}_${c}`, name: `${FLOWER_COLORS[c].name} ${FLOWER_SPECIES[sp].name}`, species: sp, colorId: c });
 export const WILD_ROSE_COLORS = ['red', 'yellow', 'white', 'pink'];
 export const FLOWER_ITEMS = [
   // 0: 민들레 · 1~4: 마을 장미 (WORLD.flowers 의 c 번호와 같은 순서)
