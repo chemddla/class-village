@@ -395,7 +395,7 @@ export const MAIN = [
       text: '<b>가구 공방</b> 안 <b>공방 작업대</b> 앞에서 <b>X</b>를 눌러요.<br><b>의자</b>·<b>상자</b>·<b>그루터기 의자</b>처럼 나무로 만드는 가구부터 만들어 봐요. 나무는 도끼로 베어 모아요.',
       done: (c) => c.furnN > 0 || c.yardN > 0 || hasItem(c.bag, (id) => houseItem(id)?.furn && !houseItem(id).def.skin), blocked: needWork },
     { icon: '🪑', title: '텐트에 가구 3개 놓기', go: 'myDoor',
-      text: '텐트 안에 들어가 <b>F</b>를 누르면 <b>꾸미기 창</b>이 열려요.<br>가방의 가구를 고르고 바닥 칸을 누르면 놓여요. 놓은 가구를 누르면 다시 가방으로 들어와요.',
+      text: '텐트 안에 들어가 문에서 조금 떨어져 <b>X</b>를 누르면 <b>꾸미기 창</b>이 열려요.<br>가방의 가구를 고르고 바닥 칸을 누르면 놓여요. 놓은 가구를 누르면 다시 가방으로 들어와요.',
       done: (c) => c.furnN >= 3, blocked: (c) => (c.hasDoor ? '' : '먼저 텐트를 쳐야 가구를 놓을 수 있어요.') },
     { icon: '🚧', title: '마당 꾸밈 놓기', go: 'cabin',
       text: '공방 작업대에서 <b>울타리</b>·<b>디딤돌</b>·<b>장작더미</b> 같은 <b>마당 꾸밈</b>을 만들어요.<br>텐트 밖 <b>내 구역</b> 안에서 <b>X</b>를 누르면 마당에 놓을 수 있어요.',
