@@ -660,11 +660,11 @@ function shield() {
 // 나무 방패 (기사 2차 무기 '나무 검방패'의 왼손): 쇠붙이 없이 나무로만. 왼쪽 아래팔 바깥에 차는 둥근 방패 (면이 손의 +X = 바깥쪽)
 // 밝은 판자·짙은 판자를 번갈아 이어 붙이고, 짙은 원목 테두리 + 가운데 둥근 나무 징 + 판자를 붙든 나무못
 // 막을 때 반짝이는 부품: '방패판' (main.js 가 emissive 를 잠깐 올린다)
-const SHIELD_R = 0.12;
+const SHIELD_R = 0.12, SHIELD_Y = 0.03; // 반지름 · 손목 쪽으로 올려 찬 자리
 function woodShield() {
   const g = new THREE.Group();
   g.name = '나무방패';
-  g.position.set(0.072, 0.03, 0); // 손등에서 조금 띄운다: 팔꿈치를 꺾어 들면 주먹 마디가 판 앞으로 삐져나오지 않게
+  g.position.set(0.072, SHIELD_Y, 0); // 손등에서 조금 띄운다: 팔꿈치를 꺾어 들면 주먹 마디가 판 앞으로 삐져나오지 않게
   const toX = (geo) => geo.rotateZ(-PI / 2);
   const R = SHIELD_R;
   part(toX(new THREE.CylinderGeometry(R, R, 0.016, 32)), mat('#b98349', { roughness: 0.75 }), g, '방패판');
@@ -1982,6 +1982,13 @@ export function updateEquipment(rig, root, fx, t, dt, { equipment, action, arrow
   if (rig.quiver) {
     const n = Math.min(QUIVER_SHOW, Math.max(0, (arrows ?? QUIVER_SHOW) - (fx.arrow ? 1 : 0)));
     rig.quiver.arrows.forEach((a, i) => { a.visible = i < n; });
+  }
+  // 기사 방패를 치켜올릴 때 (방어태세, fx.shieldUp 0~1): 방패를 손끝 쪽으로 옮겨 아래쪽을 받쳐 쥔다
+  if (equipment === 'knightSword' && ((fx.shieldUp ?? 0) > 0 || rig.shieldUp > 0.001)) {
+    rig.shieldUp = (rig.shieldUp ?? 0) + ((fx.shieldUp ?? 0) - (rig.shieldUp ?? 0)) * (1 - Math.exp(-25 * dt));
+    if (!fx.shieldUp && rig.shieldUp < 0.001) rig.shieldUp = 0;
+    const s = rig.leftSocket.getObjectByName('나무방패');
+    if (s) s.position.y = SHIELD_Y - 0.13 * rig.shieldUp;
   }
   // 동작이 정한 오른팔 관절 자세 (IK·팔 붙잡기로 덮어쓰기 전): 팔 풀기(settleArm)가 여기로 녹아든다
   // 들고 다니는 동안 왼팔을 장비가 정한 자세로 (기사 방패): 동작이 정한 팔 위에 부드럽게 덮는다

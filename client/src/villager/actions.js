@@ -2876,10 +2876,34 @@ export const KNIGHT_BASH = { dur: 0.36, push: [0.08, 0.2], hit: 0.18 }; // 밀�
   };
   // 방패 들기 (기사 2차 액티브): 막기 자세에서 방패를 다 세운 순간(0.42초)에 멈춰 버틴다. 떼면 main.js 가 끝낸다
   ACTIONS.knightGuard = { duration: 0.2, hold: true, equip: 'knightSword', fn: (u, P, fx, sec) => ACTIONS.knightBlock.fn(0.42 / 0.6, P, fx, sec) };
-  // 방어태세 (기사 Lv 35 액티브): 방패를 앞에 쿵 세우며 낮게 앉아 버텼다가 (hitAt: 보호막이 생기는 때) 일어난다
+  // 방어태세 (기사 Lv 35 액티브): 몸을 낮추며 방패를 끌어내렸다가 머리 위로 번쩍 치켜올리고 (hitAt: 보호막이 생기는 때) 잠깐 버틴 뒤 내린다
   ACTIONS.knightStance = {
-    duration: 0.9, hitAt: 0.3, equip: 'knightSword',
-    fn: (u, P, fx, sec) => ACTIONS.knightBlock.fn(kf(u, [0, 0], [0.3, 0.24], [0.7, 0.68], [1, 1]), P, fx, sec), // 막기 자세를 천천히: 쿵 받치는 순간을 길게
+    duration: 0.95, hitAt: 0.38, equip: 'knightSword',
+    fn(u, P, fx) {
+      fx.shoulderIn = 0;
+      const low = kf(u, [0, 0], [0.18, 1, 'out'], [0.36, 0, 'in']); // 움츠리기
+      const up = kf(u, [0.18, 0], [0.38, 1.06, 'out'], [0.48, 1], [0.74, 1], [1, 0]); // 치켜올리기
+      crouch(P, 0.55 * low + 0.12 * up); // 올린 뒤에는 두 발로 굳게 버틴다
+      wideStance(P, 0.14 * Math.min(1, up + low));
+      P['spine.rx'] = 0.28 * low - 0.16 * up; // 숙였다가 가슴을 편다
+      P['head.rx'] = 0.2 * low - 0.26 * up; // 방패를 올려다본다
+      P['spine.ry'] = -0.22 * low + 0.05 * up;
+      P['spine.rz'] = 0.16 * up; // 왼 어깨를 추켜올린다 (팔이 짧아 몸을 함께 기울여야 방패가 높이 솟는다)
+      P['head.rz'] = 0.06 * up;
+      fx.shieldUp = Math.max(0, up); // 방패 아래쪽을 받쳐 쥐어 더 높이 (equipment.js)
+      const arm = { // [평소, 끌어내림, 치켜올림]
+        'shoulderL.rx': [0, -0.5, -2.9], 'shoulderL.ry': [0, -0.5, 0], 'shoulderL.rz': [ARM_REST, 0.35, 0.7],
+        'elbowL.rx': [0, -1.5, -0.05], 'handL.ry': [0, 0.6, 1.6],
+      };
+      for (const k in arm) { const [r, a, b] = arm[k]; P[k] = r + (a - r) * low * (1 - Math.min(1, up)) + (b - r) * up; }
+      const fold = u > 0.74 ? 4 * up * (1 - up) : 0; // 내릴 때는 팔꿈치를 접어 몸 앞으로 (편 채 내리면 방패가 옆으로 크게 휘둘린다)
+      P['elbowL.rx'] -= 1.5 * fold;
+      P['shoulderL.rz'] -= 0.35 * fold;
+      P['handL.ry'] -= 0.6 * fold;
+      P['shoulderR.rx'] = 0.15 * low + 0.25 * up; // 칼 든 손은 옆으로 벌려 내린다
+      P['shoulderR.rz'] = -ARM_REST - 0.3 * up;
+      P['elbowR.rx'] = -0.4 * low - 0.3 * up;
+    },
   };
   const W = ACTIONS.swordWhirl;
   ACTIONS.knightWhirl = {

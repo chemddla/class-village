@@ -161,6 +161,8 @@ const CUSTOM = {
   twinFlurry: [['path', { d: 'M2.5 10C7 9.5 10 6.5 10.5 2', wash: 'none' }], ['path', { d: 'M3.5 18C11.5 17 17.5 11 18 3', wash: 'none' }], ['path', { d: 'M13 21C17.5 20 20.5 17 21.5 12.5', wash: 'none' }]],
   // 방어태세 (기사 스킬): 큰 방패 앞에 겹쳐 선 막 하나
   knightStance: [['path', { d: 'M9 3L15.5 5.5V11c0 5-2.5 8-6.5 10C5 19 2.5 16 2.5 11V5.5z', wash: '#e0b07a' }], ['path', { d: 'M9 8v7M6 11.5h6', wash: 'none' }], ['path', { d: 'M18.5 3.5c3.5 5 3.5 12-1.5 17', wash: 'none' }]],
+  // 보호막 (체력 막대 끝에 달린 작은 방패): 작게 보이므로 방패 하나만 크게
+  barrier: [['path', { d: 'M12 2.5L20.5 5.5V11.5c0 5-3.5 8.5-8.5 10-5-1.5-8.5-5-8.5-10V5.5z', wash: '#6fbdec' }]],
   stairs: [['path', { d: 'M3 20h5v-5h5v-5h5V5h3' }]],
   ladder: [['path', { d: 'M8 3v18' }], ['path', { d: 'M16 3v18' }], ['path', { d: 'M8 7h8' }], ['path', { d: 'M8 12h8' }], ['path', { d: 'M8 17h8' }]],
   can: [['path', { d: 'M4 10h10v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z' }], ['path', { d: 'M7 10V8a2 2 0 0 1 4 0v2' }], ['path', { d: 'M14 13l5-5' }], ['path', { d: 'M17.5 5.5l3 3' }]],

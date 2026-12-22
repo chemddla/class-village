@@ -11,6 +11,7 @@ import { syncToon, mergeOutlines, mergeMeshes, mergeSkinned, batchRigid, addOutl
 import { FX } from './fx.js';
 import { drawFossil } from './fossil-art.js';
 import { createEnhAura } from './enh-aura.js';
+import { createShieldGlow } from './shield-glow.js';
 import { fillTextEmoji } from './emoji-icons.js';
 
 const wrapAngle = (d) => Math.atan2(Math.sin(d), Math.cos(d));
@@ -213,6 +214,8 @@ export class Character {
     // body: 주민 모델을 한 겹 감싸 탄성(늘어남·눌림)·기울기·흔들림을 애니메이션과 따로 얹는다 (발바닥이 축)
     this.en = {};
     this.aura = createEnhAura(this.root);
+    this.shieldGlow = createShieldGlow(this.root); // 보호막이 있는 동안 몸을 감싸는 둥근 막 (main.js 가 shieldUntil 을 정한다)
+    this.shieldUntil = 0; // 보호막이 끝나는 때 (performance.now() ms)
     this.body = new THREE.Group();
     this.body.add(this.villager.root);
     this.root.add(this.body);
@@ -490,6 +493,7 @@ export class Character {
         if (this.pelvisY0 == null) this.pelvisY0 = y - lift; // 서 있을 때 골반 높이를 한 번 재 둔다
       } else if (this.pelvisY0 != null) lift = y - this.pelvisY0 - TUCK_DROP * spin;
     }
+    this.shieldGlow.update(this.shieldUntil > performance.now() && this.anim !== ANIM.FAINT, this.time, dt, Math.max(0, lift));
     lift = Math.max(0, lift) + (this.villager.rig?.umbrella?.visible ? 0.3 : 0); // 우산을 펴면 이름표·말풍선을 덮개 위로
     this.label.position.y = this.labelY + lift;
     if (this.titleLabel) this.titleLabel.position.y = this.label.position.y + TITLE_GAP;

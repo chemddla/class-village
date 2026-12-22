@@ -1729,7 +1729,7 @@ class VillageRoom extends Room {
         client.send('fix', [toCm(prev.x), toCm(prev.z)]);
         return;
       }
-      this.last.set(client.sessionId, { x, z, t: now, b: Math.max(0, budget - Math.max(0, dist - tp)), tpAt: prev.tpAt, stepAt: prev.stepAt, slipAt: prev.slipAt, slipD: prev.slipD }); // 텔레포트 여유는 한 번 쓰면 끝
+      this.last.set(client.sessionId, { x, z, t: now, b: Math.max(0, budget - Math.max(0, dist - tp)), tpAt: prev.tpAt, stepAt: prev.stepAt, slipAt: prev.slipAt, slipD: prev.slipD, shieldOffAt: prev.shieldOffAt }); // 텔레포트 여유는 한 번 쓰면 끝
       if (!cuffed && inField(x, z) && inField(prev.x, prev.z)) questRun(p, dist); // 도적 패시브 퀘스트(바람 걸음): 들판에서 움직인 거리
       if (dt > 0.03) this.speeds.set(client.sessionId, { v: dist / dt, t: now });
       p.x = cx;
@@ -1766,6 +1766,14 @@ class VillageRoom extends Room {
       prev[key] = now;
       const t = Math.min(50, Math.max(1, Number(m[1]) | 0));
       this.broadcast('status', [client.sessionId, m[0], t], { except: client });
+    });
+
+    // 보호막이 다 깎였거나 끝났다 (체력·보호막은 학생 화면이 센다): 친구 화면의 둥근 막도 함께 끄게 전한다
+    this.onMessage('shieldOff', (client) => {
+      const prev = this.last.get(client.sessionId), now = Date.now();
+      if (!prev || now - (prev.shieldOffAt ?? 0) < 300) return;
+      prev.shieldOffAt = now;
+      this.broadcast('shieldOff', client.sessionId, { except: client });
     });
 
     // 닌자 회피 대시 (Space, 표창을 들고 달릴 때): 순식간에 JOB2.ninja.step.dist m 를 내달린다.

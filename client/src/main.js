@@ -628,7 +628,7 @@ const others = new Map(); // sessionId → { char, buf }
 // equip: 퀵슬롯에서 고른 장비 번호 (생활 행동 중에는 그 일에 맞는 도구를 잠깐 들었다가, 끝나면 다시 이것으로 돌아온다)
 // 방향키가 가리키는 땅 위 방향의 기준 각도. V 로 맞추는 동안은 도착할 각도를 써서, 카메라가 도는 동안 캐릭터가 따라 돌지 않게
 const moveYaw = () => local.recenter ?? cam.yaw;
-const local = { dodge: -1, dodgeRot: 0, sendTimer: 0, act: ANIM.IDLE, actLeft: 0, tool: 0, equip: 0, last: null, hurt: 0, lifeTimer: 0, picked: null, fishing: null };
+const local = { shielded: false, dodge: -1, dodgeRot: 0, sendTimer: 0, act: ANIM.IDLE, actLeft: 0, tool: 0, equip: 0, last: null, hurt: 0, lifeTimer: 0, picked: null, fishing: null };
 // 휘두르기 시작 → 내려찍는 순간 (동작 길이 × hitAt): 1타 0.72초 × 0.5, 이어 치는 2타·4타 0.62초 × 0.5, 3타(야구 스윙) 0.78초 × 0.5
 const HIT_DELAY = { [ANIM.SMASH]: 360, [ANIM.SMASH2]: 310, [ANIM.SMASH3]: 390, [ANIM.SMASH4]: 310, [ANIM.SMASH_AIR]: 190, [ANIM.SMASH_SLAM]: 400, [ANIM.SMASH_DASH]: 300,
   [ANIM.SLASH1]: 282, [ANIM.SLASH2]: 232, [ANIM.SLASH3]: 264, [ANIM.SLASH4]: 282, // 목검: 동작 길이 × hitAt
@@ -713,6 +713,7 @@ const SLAM_STEP = [0.42, 0.72];
 // 점프·더블 점프 공격 중 방향키를 누르고 있을 때 앞으로 나아가는 빠르기 (걷기·달리기 빠르기의 배수)
 const AIR_ATTACK_BOOST = 1.3;
 const SWING_TURN = 8; // 이어 치는 중 방향키로 돌아서는 빠르기(라디안/초)
+const GUARD_TURN = 4; // 방패를 든 채 방향키로 돌아서는 빠르기(라디안/초): 반 바퀴에 약 0.8초, 무거운 방패답게 천천히
 const FLAMEBALL_AIM_TURN = 2.2; // 플레임볼: 구체를 모으는 2초 남짓 동안 방향키로 돌아서는 빠르기 (활보다 조금 빠르게)
 const BOW_AIM_TURN = 1.4; // 활을 당기는 동안·지팡이로 기를 모으는 동안 방향키로 돌아서는 빠르기(라디안/초): 느려서 조금씩 맞출 수 있다
 const JUMP_ATTACK_BOOST = 0.8; // 점프 공격만 따로: 너무 멀리 날아가지 않게 걷기·달리기보다 조금 느리게
@@ -939,7 +940,12 @@ function updateStats(dt) {
     const row = ui[k];
     const fill = row.querySelector('i');
     const max = dh != null ? DUEL_HP : k === 'hp' ? ab.hpMax : ab.mpMax;
-    const sh = k === 'hp' && dh == null ? myShield.left() : 0; // 보호막: 체력 끝에 흰색으로 이어 붙인다. 최대 체력을 넘으면 막대 전체가 그만큼을 담는다 (대결장에서는 안 씀)
+    const sh = k === 'hp' && dh == null ? myShield.left() : 0; // 보호막: 체력 끝에 하늘빛으로 이어 붙인다. 최대 체력을 넘으면 막대 전체가 그만큼을 담는다 (대결장에서는 안 씀)
+    if (k === 'hp' && me) me.shieldUntil = sh > 0 ? performance.now() + 500 : 0; // 내 몸을 감싼 막은 보호막이 남아 있는 동안만 (다 깎이면 바로 꺼진다)
+    if (k === 'hp' && local.shielded !== sh > 0) {
+      local.shielded = sh > 0;
+      if (!local.shielded) room?.send('shieldOff'); // 친구 화면의 막도 끈다
+    }
     const full = Math.max(max, v + sh);
     const w = `${(v / full) * 100}%`;
     if (fill.style.width !== w) fill.style.width = w;
@@ -950,10 +956,13 @@ function updateStats(dt) {
       const u = row.querySelector('u'), sw = `${(sh / full) * 100}%`;
       if (u.style.width !== sw) u.style.width = sw;
       if (u.style.left !== w) u.style.left = w;
+      row.classList.toggle('shielded', sh > 0);
+      const at = `${(v + sh) / full}`; // 보호막 끝 자리 (0~1): 방패 그림이 여기에 달린다
+      if (sh > 0 && row.style.getPropertyValue('--barrier') !== at) row.style.setProperty('--barrier', at);
     }
     const n = `${Math.floor(v)}${sh > 0 ? `+${Math.ceil(sh)}` : ''}`;
     const em = row.querySelector('em');
-    if (em.textContent !== n) em.textContent = n;
+    if (em.textContent !== n) em.innerHTML = n.replace(/\+\d+/, '<s>$&</s>'); // 보호막 몫(+20)만 하늘빛 글자로
     row.classList.toggle('low', v < max * 0.25);
   }
 }
@@ -1289,6 +1298,8 @@ const stanceOn = (now = performance.now()) => (local.stanceUntil ?? 0) > now;
 const hurtNow = () => ab.hurt * (stanceOn() ? SKILLS.knightStance.take : 1); // 지금 받는 피해 배수 (패시브 · 방어태세)
 function startStance(char) {
   const S = SKILLS.knightStance;
+  // 몸을 감싸는 막 (character.js). 친구 것은 보호막이 다 깎이면 'shieldOff' 소식이 와서 꺼진다 (동작보다 소식이 먼저 왔으면 켜지 않는다)
+  if (!(performance.now() - char.shieldOffAt < 1500)) char.shieldUntil = performance.now() + S.dur * 1000;
   if (char === me) {
     local.stanceUntil = performance.now() + S.dur * 1000;
     myShield.give('knightStance', ab.hpMax * S.shield, S.dur);
@@ -1305,8 +1316,8 @@ function getHit(fromX, fromZ, mon = null, id = null) {
   if (mon && guarding() && performance.now() - local.guardAt <= G.parry * 1000) { // 패링: 피해 없이 튕겨 내고, 때린 몬스터는 공격이 끊겨 멈춘다
     me.setPose(me.x, me.z, Math.atan2(fromX - me.x, fromZ - me.z));
     FX.damage('패링!', me.x, me.groundY + 2.35, me.z, '#fff3c4', 1.4);
-    FX.burst('star', 12, (me.x + fromX) / 2, me.groundY + 1, (me.z + fromZ) / 2, { floor: me.groundY, spread: Math.PI, power: 1 });
     shieldFlash(me);
+    parryGlow(me);
     const m = id && monById(id);
     m?.parry?.(me.x, me.z, G.stun);
     stunMon(m, G.stun);
@@ -1334,7 +1345,7 @@ function getHit(fromX, fromZ, mon = null, id = null) {
   if (!k) { if (id) room?.send('monDodge', id); return false; } // 빗나가면 안 아프고 움찔하지도 않는다 (피한 것도 도적 패시브 퀘스트에 셈)
   if (id) room?.send('monHurt', [id, Math.round(dmg * 10)]); // 몸으로 막아 준 것도 기여도
   if (loseHp(dmg)) return true;
-  if (guard) { me.setPose(me.x, me.z, Math.atan2(fromX - me.x, fromZ - me.z)); return true; } // 방패 들기: 자세 그대로 버틴다
+  if (guard) { if (!local.guardTurned) me.setPose(me.x, me.z, Math.atan2(fromX - me.x, fromZ - me.z)); return true; } // 방패 들기: 자세 그대로 버틴다. 때린 쪽을 보되, 방향키로 직접 돌렸으면 그쪽을 지킨다
   if (blocked) { // 기사 방패 막기: 움찔하는 대신 때린 쪽으로 돌아서 방패를 세워 받아 낸다
     if (local.fishing) stopFishing();
     local.act = ANIM.BLOCK_KNIGHT;
@@ -1384,6 +1395,51 @@ function shieldFlash(char) {
   };
   requestAnimationFrame(fade);
 }
+// 패링 성공 빛: 방패에서 빛이 한순간 번쩍 터졌다가 금세 꺼진다 (둥근 빛 + 네 갈래 빛살)
+const PARRY_GLOW = { dur: 0.32, size: [0.5, 1.5] }; // 길이(초) · 빛 지름(처음 → 끝)
+let parryTex = null;
+function parryGlow(char) {
+  const shield = char.villager.rig?.leftSocket?.getObjectByName('나무방패');
+  if (!shield) return;
+  if (!parryTex) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const x = c.getContext('2d');
+    const light = (r, sx, sy, stops) => { // 가운데에서 흐려지는 빛 하나 (sx·sy 로 납작하게 눌러 빛살로도 쓴다)
+      x.save();
+      x.translate(64, 64);
+      x.scale(sx, sy);
+      const g = x.createRadialGradient(0, 0, 0, 0, 0, r);
+      for (const [at, color] of stops) g.addColorStop(at, color);
+      x.fillStyle = g;
+      x.beginPath();
+      x.arc(0, 0, r, 0, Math.PI * 2);
+      x.fill();
+      x.restore();
+    };
+    light(44, 1, 1, [[0, 'rgba(255,255,255,1)'], [0.3, 'rgba(255,248,214,0.85)'], [0.6, 'rgba(255,228,140,0.35)'], [1, 'rgba(255,214,100,0)']]);
+    const ray = [[0, 'rgba(255,255,255,1)'], [0.5, 'rgba(255,250,225,0.7)'], [1, 'rgba(255,240,180,0)']];
+    light(64, 1, 0.07, ray);
+    light(64, 0.07, 1, ray);
+    parryTex = new THREE.CanvasTexture(c);
+    parryTex.colorSpace = THREE.SRGBColorSpace;
+  }
+  // depthTest 끔: 등 뒤에서 봐도 몸에 가리지 않고 번쩍임이 보인다
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: parryTex, transparent: true, depthWrite: false, depthTest: false, toneMapped: false, rotation: 0.3 }));
+  glow.name = '패링빛';
+  glow.renderOrder = 6;
+  glow.position.x = 0.03; // 방패 면 바로 앞
+  shield.add(glow);
+  const from = performance.now();
+  const tick = () => {
+    const u = (performance.now() - from) / (PARRY_GLOW.dur * 1000);
+    if (u >= 1) { glow.removeFromParent(); glow.material.dispose(); return; }
+    glow.scale.setScalar(THREE.MathUtils.lerp(...PARRY_GLOW.size, 1 - (1 - u) ** 4)); // 확 커졌다가
+    glow.material.opacity = 1 - THREE.MathUtils.smoothstep(u, 0.2, 1); // 곧바로 꺼진다
+    requestAnimationFrame(tick);
+  };
+  tick();
+}
 // 맞았다: 때린 쪽으로 돌아보며 아파하는 표정으로 움찔. 짧은 시간에 자꾸 맞으면 발을 동동 구르며 화낸다
 // (내 동작이 다른 학생 화면에도 그대로 보여, 아파하는 얼굴·화내는 모습을 모두가 본다)
 const ANGRY_HITS = 3; // ANGRY_WINDOW 초 안에 이만큼 맞으면 화낸다
@@ -1422,7 +1478,7 @@ function predictOuch(v) {
 // 히트스톱(내가 때리거나 맞을 때만) + 대상 흔들기 + 대상에 맞는 조각 파티클
 function hitFx(char, action, n = 1) {
   if (action === 'rogueHaste') { startHaste(char); return; } // 쾌속: 몸에 바람을 두르는 순간
-  if (action === 'knightStance') { startStance(char); return; } // 방어태세: 방패를 세우는 순간 보호막이 생긴다
+  if (action === 'knightStance') { startStance(char); return; } // 방어태세: 방패를 치켜올리는 순간 보호막이 생긴다
   if (action === 'ninjaStealth') { startStealth(char); return; } // 은신: 인을 맺는 순간 연기 속에 몸이 흐려진다
   if (action === 'bandChain') { startChain(char); return; } // 체인 라이트닝: 팔을 뻗는 순간 번개가 날아간다 (전류·맞히기는 chainStep)
   if (action === 'knightStrike' && n === 1) { knightShove(char); return; } // 기사 강베기 첫 타격: 방패로 밀치기 (피해 없음, 둘째 타격이 베기)
@@ -4324,6 +4380,7 @@ function useSkill(id) {
   local.medHold = 0;
   local.medWalk = true; // 명상: 쓸 때 누르고 있던 걷기 키로는 끊지 않는다 (걷지 않았으면 다음 장면에 곧바로 풀린다)
   local.guardAt = performance.now(); // 방패 들기: 패링이 되는 때를 잰다
+  local.guardTurned = false; // 방패를 든 뒤 방향키로 직접 돌아섰는지
   local.spinStop = 0; // 대회전: 멈출 때(초), 0 이면 아직 도는 중
   input.stopRun();
 }
@@ -7299,6 +7356,7 @@ function attach(r) {
     const o = others.get(id);
     if (o) { // 곧 다시 들어올 수 있으니 버리지 않고 잠깐 둔다
       if (o.lookJob) for (const _ of o.lookJob); // 바꾸던 외형은 마저 바꿔서 남겨 둔다 (남긴 것의 열쇠가 새 외형이라)
+      o.char.shieldUntil = 0; // 다시 들어오면 보호막은 없다 (남겨 둔 캐릭터에 막이 남지 않게)
       spareOther(charKey(p), o.char);
       others.delete(id);
     }
@@ -7545,6 +7603,7 @@ function attach(r) {
     if (!(c[key] > performance.now()) && c.root.visible) FX.damage(`${S.name}!`, c.x, c.groundY + 2.35, c.z, S.color, 0.8);
     c[key] = performance.now() + t10 * 100;
   });
+  r.onMessage('shieldOff', (sid) => { const c = others.get(sid)?.char; if (c) { c.shieldUntil = 0; c.shieldOffAt = performance.now(); } }); // 친구의 보호막이 다 깎였다
   r.onMessage('tp', ([sid, , , x1, z1]) => {
     const o = others.get(sid);
     if (!o?.char) return;
@@ -8328,6 +8387,7 @@ function updateMe(dt) {
     if (local.act === ANIM.ICE_ARROW && sec < ICE_ARROW_T.fire) aimTurn(inp, dt, FLAMEBALL_AIM_TURN); // 아이스 애로우도 모으는 동안 쏠 쪽을 맞춘다 // 플레임볼: 구체를 모으는 동안(쏘기 전까지) 쏠 쪽을 맞춘다
     if (local.act === ANIM.STAFF_CHARGE || local.act === ANIM.STORM_ZAP || greatThrustAim(local.act, sec)) aimTurn(inp, dt); // 지팡이 기 모으기: 활 조준처럼 방향키로 천천히 돌아선다 · 대검 찌르기: 기를 모으는 동안 찌를 쪽을 맞춘다
     if (local.act === ANIM.STRIKE_BOW || local.act === ANIM.CHARGE || local.act === ANIM.VOLLEY || local.act === ANIM.STREAM_SHOT || CROSS_SHOTS.has(local.act)) aimTurn(inp, dt); // 활 강타: 기를 모으는 동안 · 연사: 쏘는 동안 쏠 쪽을 맞춘다
+    if (local.act === ANIM.GUARD_KNIGHT) { aimTurn(inp, dt, GUARD_TURN); if (inp.mag > 0) local.guardTurned = true; } // 방패 들기: 버티는 동안 방향키로 막을 쪽을 돌린다 (걷지는 않는다)
     const gale = local.act === ANIM.GALE || local.act === ANIM.TWIN_GALE || local.act === ANIM.ROGUE8 || local.act === ANIM.ROGUE_GALE || local.act === ANIM.NINJA_DASH; // 몬스터를 뚫고 지나간다
     if (speed > 0 && (local.hurt <= 0 || gale)) {
       const extra = blockers(!gale, true); // 날개콩은 지나갈 수 없음 (질풍베기는 몬스터를 뚫고 지나간다)
