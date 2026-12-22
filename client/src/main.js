@@ -40,7 +40,7 @@ let museumWas = -1; // 박물관 기증 단계 (커지면 알림, 처음 받을 
 import { createClothesView, renderMannequin, renderFitting, renderWardrobe, renderAccShop } from './clothes.js';
 import { createSalonView, createSalonQuiz } from './salon.js';
 import { TITLES, TITLE_CATS, titleOk, titleName, titleUntil, titleFxText, titleProg, withTitle } from '../../shared/title.js';
-import { armorList, wornList, armorBonus, wornBySlot, ARMOR_BY_ID, ARMOR_TIERS, ARMOR_SLOTS, armorText } from '../../shared/armor.js';
+import { armorList, wornList, armorBonus, wornBySlot, betterArmor, ARMOR_BY_ID, ARMOR_TIERS, ARMOR_SLOTS, armorText } from '../../shared/armor.js';
 import { enhOf, enhAtk } from '../../shared/forge.js';
 import { ownList, SHOP_REACH, GOOD_BY_ID, RECIPE_BY_ID, RECIPES, costText, itemName, bagRoom, bagSlots, bagUsed, fullText, BAG_INF, BAG_TIP, POTIONS, POTION_CD, setBagFree } from '../../shared/shop.js';
 import { LOOT, LOOT_BY_ID, dgBoxDiff, dgBoxOf, DG_BOX, DG_BOXES } from '../../shared/loot.js';
@@ -7732,7 +7732,7 @@ function attach(r) {
   });
   r.onMessage('made', (id) => {
     const rc = RECIPE_BY_ID[id];
-    if (rc?.armor) { toast(`${eul(rc.name)} 만들었어요! ${myWorn.includes(rc.armor) ? `바로 입었어요 (${armorText(ARMOR_BY_ID[rc.armor])})` : '더 좋은 것을 입고 있어요'}`); return; }
+    if (rc?.armor) { toast(`${eul(rc.name)} 만들었어요! ${myWorn.includes(rc.armor) || betterArmor(myWorn, rc.armor) ? `바로 입었어요 (${armorText(ARMOR_BY_ID[rc.armor])})` : '더 좋은 것을 입고 있어요'}`); return; }
     if (rc?.bag) { toast(`${eul(rc.name)} 만들었어요! 가방 칸이 ${bagSlots(rc.bag)}칸이 됐어요`); return; }
     if (rc?.item === 'bolts') { setBolts(local.bolts + rc.n); renderShop(); toast(`석궁 볼트 ${rc.n}개를 만들었어요! (볼트통 ${local.bolts}/${BOLTS.max})`); return; }
     if (rc?.item === 'arrows') { setArrows(local.arrows + rc.n); renderShop(); toast(`화살 ${rc.n}개를 만들었어요! (화살통 ${local.arrows}/${ARROW.max})`); return; }
@@ -7742,6 +7742,8 @@ function attach(r) {
     if (rc?.up) { toast(`${eul(rc.name)} 만들었어요! ${STONE_UP[rc.up].atk ? `손에 든 무기가 곰 무기로 바뀌었어요. 공격력 +${STONE_UP[rc.up].atk}` : 'T로 들고 G로 써요'}`); return; }
     if (rc?.pharm) { toast(`${eul(rc.name)} ${rc.n > 1 ? `${rc.n}병 ` : ''}달였어요! 가방(I)에서 눌러 마셔요`); return; }
     if (rc?.stock) { toast(`${eul(rc.name)} 만들었어요! 가방(I)에서 눌러 써요`); return; }
+    const made = TOOLS.indexOf(rc?.tool);
+    if (made > 0 && !isLifeItem(made) && wieldable(made)) { giveTool = made; holdGiven(); toast(`${eul(rc.name)} 만들어 손에 들었어요! Z로 공격해요`); return; } // 새 무기는 바로 손에 (곡괭이를 든 채 Z를 눌러도 아무 일이 없었다)
     if (rc) toast(`${eul(rc.name)} 만들었어요! ${isLifeItem(TOOLS.indexOf(rc.tool)) ? 'T로 들고 G로 써요' : '가방(I)에서 눌러 장비 창에 넣어요'}`);
   });
   r.onMessage('repaired', (tool) => {
