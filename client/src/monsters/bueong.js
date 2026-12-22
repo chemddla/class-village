@@ -3,7 +3,7 @@
 // 몸 묶음·얼굴·공통 동작은 forestkit.js
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { createCritter, PI, seg, smooth, wobble, lerp } from './forestkit.js';
+import { createCritter, PI, seg, smooth, lerp } from './forestkit.js';
 
 export const BUEONG_MOTIONS = {
   walk: { label: '걷기 (뒤뚱)', loop: true },

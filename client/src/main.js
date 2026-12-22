@@ -4,17 +4,17 @@ import * as THREE from 'three';
 import { Client, getStateCallbacks } from 'colyseus.js';
 import {
   ANIM, COLORS, TOOLS, STONE_UP, ZAP_UP, weaponAtk, mergeLook, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
-  WEAPON_KIND, TOOL_KIND, ARROW, BOLTS, AMMO_OLD, DOG_NAME, dogCoat, dogOn, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, dgGateOf, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, PLAZA_BIRDS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, snapGrid, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, WILD_FRUITS, FRUIT_NAMES, FRUIT_HEAL, fruitHealText, fruitOf, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, mainXp, MAIN_STEPS, statsOf, abilitiesOf, defCut, resistCut, RESIST_MAX, elemAtkMult, ELEM_ATK_MAX, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_STAT, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS, weaponStat, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, swingAs, JOB2_TOOL, JOB2_SKILLS, bowSpec, farMult, STATUS, burnRoll, fireRes, freezeRoll, iceRes, shockRoll, elecRes, ZAP,
+  WEAPON_KIND, TOOL_KIND, ARROW, BOLTS, AMMO_OLD, DOG_NAME, dogCoat, dogOn, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, dgGateOf, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, PLAZA_BIRDS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, snapGrid, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, WILD_FRUITS, FRUIT_NAMES, FRUIT_HEAL, fruitHealText, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, mainXp, MAIN_STEPS, statsOf, abilitiesOf, defCut, resistCut, RESIST_MAX, elemAtkMult, ELEM_ATK_MAX, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS, weaponStat, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, swingAs, JOB2_TOOL, JOB2_SKILLS, bowSpec, farMult, STATUS, burnRoll, fireRes, freezeRoll, iceRes, shockRoll, elecRes, ZAP,
   SKILLS, SKILL_TYPES, SKILL_QUESTS, PASSIVE_LV, passiveId, passiveIds, skillOf, JOB_STRIKE, inStrike, inWhirl, inGale, knowsSkill as knowsSkillOf, ACTIVE_QUEST, activeStep, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, MUSHROOMS, MUSH_BY_ID, flowerSpotItem, PICK_FLOWER_REACH, FLOWERS_GONE, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind, inOrchard,
   BUILT_HOOK, SIGNS_GONE, BRIDGE, RIVER_HALF_WIDTH, riverCenterZ, GIFT_TIERS, giftTier, giftHall, PLOTS, PHARM_BENCH, FORGE_BENCH, HOUSE_LOT, inLot, FIELD, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
   TELEPORT, canTeleport, PLAYER_STATUS, hitChance, monAvoid, dodgeChance, monAcc,
 } from '../../shared/world.js';
 import { BUILDINGS, CRAFTED, CRAFT_BY_ID, onNewBridge, BRIDGE_PLOTS, bridgeX, builtAge, inBuilt, ageOf, opensOf, WOOD_LEVELS, BUILD_REACH, signOf, buildLevel, standing, petOf, petKey, NET_HP, inRanch, ranchSpot, ranchDropOf } from '../../shared/ages.js';
 import { createBuildSites, renderBuildPanel, renderProgress, nearSite, museumStepY } from './build.js';
-import { createWorkbench, renderShopPanel, renderFlowerPanel, renderMakePanel, renderPharmPanel, renderForgePanel, createTutorial, tutAdvance, tutGo, TUT, MAIN, MAIN_FLAT, mainAdvance, mainGo, mainLock, fmtC } from './shop.js';
+import { renderShopPanel, renderFlowerPanel, renderMakePanel, renderPharmPanel, renderForgePanel, createTutorial, tutAdvance, tutGo, TUT, MAIN, MAIN_FLAT, mainAdvance, mainGo, mainLock, fmtC } from './shop.js';
 import { FURN_TAB_LIST, getFurnTab, setFurnTab, renderFurnPanel, houseIcon, createHomes, renderHomePanel, renderHallPanel, createRoomView, renderDecoPanel } from './home.js';
 import { DAILY, dailyBonus, dailyNext } from '../../shared/daily.js';
-import { visitDoor, GALLERY_LOT, GALLERY_EASEL, galleryFrameNear, HOUSE_ITEMS, TREES, nearAt, roomFloor, passages, atPassage, FLOOR_NAMES, stairY, spotAhead, spotWhy, hallDeskDist, HOME_DESK, houseSolid, homeZone, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestOpen, SALON_LOT, SALON_ROOM, SALON_SHELF, SALON_CHAIRS, SALON_CHAIR_R, salonChairNear, CLOTHES_LOT, CLOTHES_ROOM, ACC_SHOP, SMITHY_LOT, SMITHY_BENCH, HALL_LOT, HALL_COUNTER, SHOP_LOT, SHOP_IN_COUNTER, WORKSHOP_LOT, FLOWER_LOT, FLOWER_COUNTER, PHARM_LOT, FORGE_LOT, CAFE_LOT, CAFE_COUNTER, CAFE_SEATS, CAFE_SIT, cafeSeatNear, cafeSeatOut, RANCH_LOT, ORCHARD_LOT, WORKSHOP_BENCH, HALL_SEATS, HALL_SIT, hallSeatNear, hallSeatOut, VISITS, visitOf, inFitting, FITTING, FIT_AT, FIT_DOOR, displayNear, nearFurn, accShopNear } from '../../shared/house.js';
+import { visitDoor, GALLERY_LOT, GALLERY_EASEL, galleryFrameNear, HOUSE_ITEMS, TREES, nearAt, roomFloor, passages, atPassage, FLOOR_NAMES, stairY, spotAhead, spotWhy, hallDeskDist, HOME_DESK, houseSolid, homeZone, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestOpen, SALON_LOT, SALON_ROOM, SALON_SHELF, SALON_CHAIRS, SALON_CHAIR_R, salonChairNear, CLOTHES_LOT, CLOTHES_ROOM, ACC_SHOP, SMITHY_LOT, SMITHY_BENCH, HALL_LOT, SHOP_LOT, SHOP_IN_COUNTER, WORKSHOP_LOT, FLOWER_LOT, FLOWER_COUNTER, PHARM_LOT, FORGE_LOT, CAFE_LOT, CAFE_COUNTER, CAFE_SEATS, CAFE_SIT, cafeSeatNear, cafeSeatOut, RANCH_LOT, ORCHARD_LOT, WORKSHOP_BENCH, HALL_SEATS, HALL_SIT, hallSeatNear, hallSeatOut, VISITS, visitOf, inFitting, FITTING, FIT_AT, FIT_DOOR, displayNear, nearFurn, accShopNear } from '../../shared/house.js';
 import { CLOTH_BY_ID, clothesDay, clothesStock, clothList, wearLook, origList } from '../../shared/clothes.js';
 import { createSmithyView } from './smithy.js';
 import { createHallView } from './hall.js';
@@ -42,7 +42,7 @@ import { createSalonView, createSalonQuiz } from './salon.js';
 import { TITLES, TITLE_CATS, titleOk, titleName, titleUntil, titleFxText, titleProg, withTitle } from '../../shared/title.js';
 import { armorList, wornList, armorBonus, wornBySlot, ARMOR_BY_ID, ARMOR_TIERS, ARMOR_SLOTS, armorText } from '../../shared/armor.js';
 import { enhOf, enhAtk } from '../../shared/forge.js';
-import { ownList, SHOP_REACH, SHOP_COUNTER, GOOD_BY_ID, RECIPE_BY_ID, RECIPES, costText, itemName, bagRoom, bagSlots, bagUsed, fullText, BAG_INF, BAG_TIP, POTIONS, POTION_CD, setBagFree } from '../../shared/shop.js';
+import { ownList, SHOP_REACH, GOOD_BY_ID, RECIPE_BY_ID, RECIPES, costText, itemName, bagRoom, bagSlots, bagUsed, fullText, BAG_INF, BAG_TIP, POTIONS, POTION_CD, setBagFree } from '../../shared/shop.js';
 import { LOOT, LOOT_BY_ID, dgBoxDiff, dgBoxOf, DG_BOX, DG_BOXES } from '../../shared/loot.js';
 import { buildVillage, fishModel, bugModel, treePerch, SEASON, CLOUD_MAT, setTownHall } from './village.js';
 import { buildField } from './field.js';
@@ -70,7 +70,7 @@ import { createTrade } from './trade.js';
 import { createRace } from './race.js';
 import { inRace, PLAY_PORTAL } from '../../shared/race.js';
 import { createDungeon } from './dungeon.js';
-import { dgBossHp, forestOpen, inDungeon, dgSlot, DG, DG_SLOTS, DG_CREEK, creekAt, creekHalf, DG_ELITE, dgMobId, dgMobLv, dgMobMul, dgWorld, dgExitPortal, DG_PORTAL, DUNGEONS, DG_KIND, dgOf } from '../../shared/dungeon.js';
+import { dgBossHp, forestOpen, inDungeon, dgSlot, DG, DG_SLOTS, DG_CREEK, creekAt, creekHalf, DG_ELITE, dgMobId, dgMobLv, dgMobMul, dgWorld, dgExitPortal, DG_PORTAL, DUNGEONS, dgOf } from '../../shared/dungeon.js';
 import { createDuel, coverRay } from './duel.js';
 import { createBurger } from './burger.js';
 import { createFpsBow } from './fps-bow.js';
@@ -2326,12 +2326,8 @@ const CROSS = TOOLS.indexOf('crossbow');
 const CROSS_SHOTS = new Set([ANIM.CROSS_SHOT, ANIM.CROSS_SHOT2]);
 const BOW = TOOLS.indexOf('bow');
 const isBow = (t) => swingAs(TOOLS[t]) === 'bow'; // 나무 활·장궁 (장궁은 활 동작·화살 그대로, 숫자만 bowSpec)
-const NET = TOOLS.indexOf('net');
-const STAFF = TOOLS.indexOf('staff');
 const isStaff = (t) => swingAs(TOOLS[t]) === 'staff'; // 나무·돌 지팡이와 나무 스태프 (나무 스태프는 지팡이 동작·마법 볼 그대로, 세기만 JOB2.flame)
-const DAGGER = TOOLS.indexOf('dagger');
 const isDagger = (t) => swingAs(TOOLS[t]) === 'dagger'; // 단검 · 단도(로그)
-const SHOVEL = TOOLS.indexOf('shovel');
 // 생활 도구 내구도: 쓸 때마다 1씩 닳고 0이 되면 부서져 가방에서 사라진다 (작업장에서 새로 만든다)
 // 캐릭터에 저장한다 (서버 학생 자리 du): 들어오면 'mineGet' 으로 묻고 받은 값으로 채운다 (takeDura) · 바뀔 때마다 saveDura 로 알린다
 const WEAR_TOOLS = Object.keys(TOOL_DURABILITY); // 생활 도구 + 무기 (club · woodSword · bow · staff · dagger)
@@ -4135,8 +4131,6 @@ function renderDex() {
 renderDex();
 
 // ── 스킬: 액티브(키를 눌러 쓰고 마나·대기 시간이 듦)와 패시브(배우면 늘 저절로) ──
-// 강타(몽둥이)와 직업 강타(강베기·관통 화살·명상·올려베기): 이어 치는 중에 쓰면 휘두른 끝 자세에서 곧장 강타로 넘어간다
-const STRIKE_ANIMS = new Set(['strike', ...Object.values(JOB_STRIKE)].flatMap((k) => Object.values(SKILLS[k].weapons)));
 const skillCool = {}; // 스킬 id → 다시 쓸 수 있기까지 남은 시간(초)
 // 배운 스킬: 스킬 퀘스트를 깨서 서버가 넣어 준 것 · 퀘스트가 없는 직업 스킬(회전베기)은 그 직업으로 그 레벨이 되면 저절로
 const knowsSkill = (id) => knowsSkillOf(id, mySkills, myJob, levelOf(myXp).lv, myJ2); // 2차 직업 액티브는 그 2차 직업일 때만

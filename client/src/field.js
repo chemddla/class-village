@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FIELD, FIELD_MAP, FIELD_POND, FIELD_MONSTERS, PORTALS, fieldEdge } from '../../shared/world.js';
 import { propParts } from './props.js';
-import { toon, windToon, swayToon, hangToon, reedToon, basic, noSnow, paint, vertexColorToon, addOutline, curveDrop, CURVE, VIEW, TREE_TALL, instancedCells, tiled, swapLod, farLines, LOD_NEAR, LOD_FAR, LINES, cullMesh } from './materials.js';
+import { toon, windToon, swayToon, hangToon, reedToon, noSnow, paint, vertexColorToon, addOutline, curveDrop, CURVE, VIEW, TREE_TALL, instancedCells, tiled, swapLod, farLines, LOD_NEAR, LOD_FAR, LINES, cullMesh } from './materials.js';
 import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, FAR_SEG, VERY_FAR_SEG, reedClump, seasonLeaves, snowGround } from './village.js';
 import { buildPortal } from './portal.js';
 
@@ -193,7 +193,6 @@ export function instancedTrees(group, list, kit = {}) {
 
 // 지형지물: 종류마다 모양을 칠해 40m 칸마다 한 덩어리로 (마을 숲의 지형지물과 같이). 자리·크기·부딪힘은 shared/world.js generateField
 // 칸으로 나눠야 화면 밖·지평선 너머 칸이 빠지고 먼 칸은 외곽선을 뺀다 (cullMesh): 한 덩어리일 때는 들판 어디서나 삼각형 6.6만 개 + 외곽선 6.6만 개를 다 그렸다
-const ni = (g) => (g.index ? g.toNonIndexed() : g);
 const PROP_CELL = 40;
 function buildProps(group) {
   const cells = new Map();

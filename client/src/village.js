@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
-  WORLD, HALF, LAKES, lakeEdge, lakeDist, MEADOWS, terrainH, PLOTS, plotSign, HOUSE_ZONES, inLot, ROADS, onRoad, planRoadLv, townLotAt, inPlaza, BRIDGE, SPAWN, PLAZA, PLAZA_PAVED, RIVER_HALF_WIDTH, RIVER_BANK_CLEAR, riverCenterZ,
+  WORLD, HALF, LAKES, lakeEdge, lakeDist, terrainH, PLOTS, plotSign, HOUSE_ZONES, onRoad, planRoadLv, townLotAt, BRIDGE, PLAZA, PLAZA_PAVED, RIVER_HALF_WIDTH, riverCenterZ,
   islandN, shoreN, islandRadius, BEACH, FISH, FISH_APPROACH, LURE_HESITATE, NIBBLE_MS, shadowLen, rollFish, NOTICE,
   fruitOf, FIELD_POND, MUSHROOMS, inField, FRUIT_MAX, PORTALS, WOOD_BY_ID, LIFE_SPOTS, STONE_BY_ID, rockStone, DIG_HOLE, ROCKS_GONE, TREES_DOWN,
   FOSSIL_BY_ID, FLOWER_BY_ID, SEED_BY_ID, FLOWER_COLORS, WILD_ROSE_COLORS, balloonAt, BUG_BY_ID, GIFT_TIERS, giftTier,
@@ -163,54 +163,6 @@ function seeded(seed) {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-}
-
-// 물결 무늬 텍스처 (캔버스로 그림): 밝은 물결 줄무늬가 흐르는 방향(가로)으로 길게
-function waterTexture() {
-  const W = 256;
-  const H = 128;
-  const cv = document.createElement('canvas');
-  cv.width = W;
-  cv.height = H;
-  const g = cv.getContext('2d');
-  g.fillStyle = '#74c3ee';
-  g.fillRect(0, 0, W, H);
-  const rand = seeded(7);
-  g.lineCap = 'round';
-  // 짙은 물살 띠
-  for (let i = 0; i < 14; i++) {
-    g.strokeStyle = `rgba(70,150,215,${0.18 + rand() * 0.15})`;
-    g.lineWidth = 6 + rand() * 8;
-    const y = rand() * H;
-    const x = rand() * W;
-    const len = 60 + rand() * 90;
-    for (const dx of [0, -W, W]) {
-      g.beginPath();
-      g.moveTo(x + dx, y);
-      g.bezierCurveTo(x + dx + len * 0.3, y - 5, x + dx + len * 0.6, y + 5, x + dx + len, y);
-      g.stroke();
-    }
-  }
-  // 반짝이는 하얀 물결
-  for (let i = 0; i < 26; i++) {
-    g.strokeStyle = `rgba(255,255,255,${0.35 + rand() * 0.35})`;
-    g.lineWidth = 2 + rand() * 2.5;
-    const y = 6 + rand() * (H - 12);
-    const x = rand() * W;
-    const len = 18 + rand() * 40;
-    for (const dx of [0, -W, W]) {
-      g.beginPath();
-      g.moveTo(x + dx, y);
-      g.quadraticCurveTo(x + dx + len / 2, y - 4, x + dx + len, y);
-      g.stroke();
-    }
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = anisoAt(4); // 가벼운 모드면 더 낮게
-  return tex;
 }
 
 // 강 모양을 따라가는 띠. from→to: 강 가운데에서 떨어진 거리(v 0→1), u는 흐르는 방향 길이(m)
@@ -1040,21 +992,6 @@ function buildRocks(group) {
       }
     },
   };
-}
-
-// 풀이 자랄 수 있는 곳인지 (모래 광장·길·강가·예정지 피하기)
-function grassy(x, z) {
-  if (Math.abs(x) > HALF - 0.5 || Math.abs(z) > HALF - 0.5) return false;
-  if (shoreN(x, z) - islandN(x, z) < BEACH.grass + 0.6) return false; // 모래사장
-  if (inPlaza(x, z, 0.4) || onRoad(x, z, 0.3) || planRoadLv(x, z, 0.3) || townLotAt(x, z, 0.3)) return false; // 도시계획 길·새 터도 (열리면 흙길·터가 되므로 미리 비움)
-  if (Math.abs(z - riverCenterZ(x)) < RIVER_HALF_WIDTH + RIVER_BANK_CLEAR) return false; // 강둑은 낚시 자리라 비워 둠
-  if (lakeDist(x, z) < 1.5) return false; // 호숫가도
-  for (const p of PLOTS) if (Math.abs(x - p.x) < p.w / 2 + 0.6 && Math.abs(z - p.z) < p.d / 2 + 0.6) return false;
-  if (inLot(x, z, 0.2)) return false; // 집 짓는 구역
-  // 제곱으로 견준다 (hypot 은 느리다: 꽃 자리 후보 수만 개 × 나무·바위 수백 개)
-  for (const t of WORLD.trees) { const dx = x - t.x, dz = z - t.z, r = t.r * 0.6; if (dx * dx + dz * dz < r * r) return false; }
-  for (const k of WORLD.rocks) { const dx = x - k.x, dz = z - k.z, r = k.r * 0.9; if (dx * dx + dz * dz < r * r) return false; }
-  return true;
 }
 
 // 바람에 살랑이는 들꽃 (줄기·꽃송이 InstancedMesh 2개로 한 번에 그림)

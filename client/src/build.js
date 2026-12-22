@@ -6,7 +6,7 @@ import { PLOTS, riverCenterZ, RIVER_HALF_WIDTH, BRIDGE, MONSTERS, XP, SIGNS_GONE
 import {
   ageOf, BUILDINGS, stepNames, buildLevel, MATS, CRAFTED, BUILD_REACH, siteStep, countMat, signOf, builtAge, canBuild, bridgeX, BRIDGE_PLOTS, waitText, GROW, ranchMax, ranchKinds, opensOf, WOOD_LEVELS,
 } from '../../shared/ages.js';
-import { paint, vertexColorToon, litToon, addOutline, toon, basic, TIME } from './materials.js';
+import { paint, litToon, addOutline, toon, basic, TIME } from './materials.js';
 import { HOURS, openAt } from '../../shared/weather.js';
 import { museumStage } from '../../shared/museum.js';
 
@@ -22,8 +22,7 @@ const cyl = (r, h, x, y, z, color, { rx = 0, rz = 0, ry = 0, seg = 8, r2 = r } =
 const ball = (r, x, y, z, color) => paint(new THREE.IcosahedronGeometry(r, 1).translate(x, y, z), color);
 const cone = (r, h, x, y, z, color, seg = 8) => paint(new THREE.ConeGeometry(r, h, seg).translate(x, y, z), color);
 
-// 터의 '앞'(문 쪽) 방향 단위 벡터와, 앞을 +z 로 두었을 때의 회전
-const FACE = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] };
+// 터의 '앞'(문 쪽)을 +z 로 두었을 때의 회전
 const faceRot = (door) => ({ s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 }[door]);
 
 // 앞이 +z 인 터 기준(가운데 0,0)으로 만든 모양을 실제 터 자리·방향으로 옮긴다. W·D: 앞에서 본 가로·깊이

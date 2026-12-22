@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { WOOD_BY_ID } from '../../shared/world.js';
 import { MATS, countMat } from '../../shared/ages.js';
-import { FURNITURE, TREES, HOUSE_ITEMS, craftCost, craftPrice, cannotCraft, cellAt, edgeAt, floors, houseItem, roomOrigin, HOLDS, putFurn, furnCells, doors, furnWorld, roomSize, roomDoorCells, FC, HOUSE_LV_MAX, cannotUpHouse, STAGE_NAMES, LOANS, HOUSE_NEED_LV, MOVE_PRICE, UP_LV, floorHome, stairCells, STAIR_W, floorOrigin, hasFloor, passages, passageCells, FLOOR_NAMES, FLOORS, homeZone, skinOf, skinDef, yardDef, yardSize, yardOnLot, yardCellAt } from '../../shared/house.js';
+import { FURNITURE, TREES, HOUSE_ITEMS, craftCost, craftPrice, cannotCraft, cellAt, edgeAt, floors, houseItem, HOLDS, putFurn, furnCells, doors, furnWorld, roomSize, roomDoorCells, FC, HOUSE_LV_MAX, cannotUpHouse, STAGE_NAMES, LOANS, HOUSE_NEED_LV, MOVE_PRICE, UP_LV, floorHome, stairCells, STAIR_W, floorOrigin, hasFloor, passages, passageCells, FLOOR_NAMES, FLOORS, homeZone, skinOf, skinDef, yardDef, yardSize, yardOnLot } from '../../shared/house.js';
 import { makeLabel } from './label.js';
 import { houseSvg } from './item-icons.js';
 import { itemName, LACK } from '../../shared/shop.js';

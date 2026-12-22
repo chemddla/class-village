@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { storeUpRow } from './village-store.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MATS, countMat, buildLevel } from '../../shared/ages.js';
-import { DECOR, DECOR_BY_ID, DECOR_CATS, DECOR_TABS, DECOR_SPOTS, SPOT_BY_ID, cellKey, YARD_STEPS, yardStep, yardNext, yardStepName, decorCost, cannotDecor, decorPrice, paveJoin, paveCovers, paveOutline, outranks, PAVE_NB, PAVE_TIER, isFloor, withFill, PICK_CATS, yardName, yardWhere, spotOpen, spotCount, spotPoint, SWING, SEESAW, swingAngle, swingOffset, seesawTilt, seesawRise } from '../../shared/decor.js';
+import { DECOR, DECOR_BY_ID, DECOR_CATS, DECOR_TABS, DECOR_SPOTS, SPOT_BY_ID, cellKey, YARD_STEPS, yardStep, yardNext, yardStepName, decorCost, cannotDecor, decorPrice, paveJoin, paveCovers, paveOutline, outranks, PAVE_NB, PAVE_TIER, isFloor, withFill, yardName, yardWhere, spotOpen, spotCount, spotPoint, SWING, SEESAW, swingAngle, swingOffset, seesawTilt, seesawRise } from '../../shared/decor.js';
 import { paint, vertexColorToon, addOutline, basic, terrainH, TIME, CURVE, LAMPS, LAMP_N, LAMP_TINT, liveGlows, curveOnly } from './materials.js';
 import { fireRing, flower, rock, leafCluster, FLOWERS, makeFx } from './build.js';
 import { fmtC } from './shop.js';

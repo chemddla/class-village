@@ -3,11 +3,9 @@
 // 값·상품·만드는 법은 shared/shop.js, 실제 사고팔기·만들기는 서버(server/shop.js)가 정한다
 import { ei } from './emoji-icons.js';
 import { askBox } from './ask.js';
-import * as THREE from 'three';
-import { toon, addOutline } from './materials.js';
 import { brHtml } from './lines.js';
-import { SEED_BY_ID, WOOD_BY_ID, STONE_BY_ID, FRUIT_NAMES, FLOWER_BY_ID, FOSSIL_BY_ID, MUSH_BY_ID, FISH, BUGS, JOB_LEVEL, ARROW, BOLTS, TUT_STEPS, TUT_REWARDS, STONE_UP, JOBS, FIELD_BOSS, MONSTERS, MAIN_QUEST, MAIN_STEPS, mainOpen, JOB2_LEVEL } from '../../shared/world.js';
-import { SHOP_COUNTER, MONEY, SHOP_REACH, GOODS, RECIPES, sellPrice, sellAllSkip, itemName, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, toolSell, BUY_LEVEL, lvGa, POTIONS, LACK, job2MakeStep } from '../../shared/shop.js';
+import { SEED_BY_ID, WOOD_BY_ID, FLOWER_BY_ID, FOSSIL_BY_ID, MUSH_BY_ID, FISH, BUGS, JOB_LEVEL, ARROW, BOLTS, TUT_STEPS, TUT_REWARDS, STONE_UP, JOBS, FIELD_BOSS, MONSTERS, MAIN_QUEST, MAIN_STEPS, mainOpen, JOB2_LEVEL } from '../../shared/world.js';
+import { MONEY, GOODS, RECIPES, sellPrice, sellAllSkip, itemName, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, toolSell, BUY_LEVEL, lvGa, POTIONS, LACK, job2MakeStep } from '../../shared/shop.js';
 import { MATS, countMat } from '../../shared/ages.js';
 import { LOOT } from '../../shared/loot.js';
 import { DG_DIFFS, dgEntryLv, dgCleared, DUNGEONS, forestOpen } from '../../shared/dungeon.js';
@@ -25,36 +23,6 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export const fmtC = (n) => `${Number(n || 0).toLocaleString('ko-KR')} ${MONEY}`;
 
 // ── 상점 계산대: 상점 건물(처음부터 지어져 있음, client/src/build.js) 앞에서 X로 상점 창을 연다. 사람 상인은 두지 않는다 ──
-export function createCounter() {
-  const dist = (x, z) => Math.hypot(x - SHOP_COUNTER.x, z - SHOP_COUNTER.z);
-  return { dist, near: (x, z) => dist(x, z) <= SHOP_REACH };
-}
-const paintMesh = (geo, color) => { const m = new THREE.Mesh(geo, toon(color)); addOutline(m, 0.02); return m; };
-// 작업대 (나무 받침 + 상판 + 모루 모양 돌 + 통나무): 사람 없이 앞에서 X로 만들기 창을 연다. 건물(작업장·가구 공방)이 Lv1 로 서야 생긴다
-export function createWorkbench(scene, at, ready = () => true) { // at: 놓는 자리 (가구 공방 작업대도 같은 모양) · ready(): 지금 있나
-  const g = new THREE.Group();
-  const top = paintMesh(new THREE.BoxGeometry(1.2, 0.12, 0.7), 0xb07a4a);
-  top.position.y = 0.78;
-  g.add(top);
-  for (const [x, z] of [[-0.5, -0.27], [0.5, -0.27], [-0.5, 0.27], [0.5, 0.27]]) {
-    const leg = paintMesh(new THREE.BoxGeometry(0.1, 0.75, 0.1), 0x8a5a36);
-    leg.position.set(x, 0.38, z);
-    g.add(leg);
-  }
-  const anvil = paintMesh(new THREE.BoxGeometry(0.36, 0.18, 0.22), 0x9a948a);
-  anvil.position.set(0.22, 0.93, 0);
-  const log = paintMesh(new THREE.CylinderGeometry(0.08, 0.08, 0.5, 8).rotateZ(Math.PI / 2), 0x9a6a45);
-  log.position.set(-0.25, 0.92, 0.05);
-  g.add(anvil, log);
-  g.position.set(at.x, 0, at.z);
-  scene.add(g);
-  return {
-    root: g,
-    ready,
-    near: (x, z) => ready() && Math.hypot(x - at.x, z - at.z) <= SHOP_REACH,
-    dist: (x, z) => Math.hypot(x - at.x, z - at.z),
-  };
-}
 
 // 꽃씨 사기 줄들 (상점 사기 칸 · 꽃집 계산대 같이 쓴다): 버튼은 data-buy
 function goodsRows(bag, money) {

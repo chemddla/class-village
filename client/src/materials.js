@@ -627,7 +627,6 @@ for (int i = 0; i < ${GLASS.length}; i++) { vec3 gd = diffuseColor.rgb - uGlass[
 
 // 발밑 동그란 그림자
 export const blobGeometry = new THREE.CircleGeometry(0.45, 20).rotateX(-Math.PI / 2);
-export const blobMaterial = basic(0x2a3b1a, { transparent: true, opacity: 0.18, depthWrite: false });
 
 // 도형에 단색을 칠한다 (합치기 전에)
 export function paint(geometry, color) {

@@ -7,7 +7,7 @@
 // 몸 묶음의 바닥 가운데(0,0,0)가 펜촉 끝이라, 몸을 기울이면 펜촉 끝을 축으로 넘어간다
 // 싸움(언제 무엇을 하는지·바닥 예고·맞았는지)은 forestboss.js. 여기는 몸과 동작 자세만. 몸 묶음·얼굴·공통 동작은 forestkit.js
 import * as THREE from 'three';
-import { createCritter, PI, seg, smooth, wobble, bounce } from './forestkit.js';
+import { createCritter, PI, seg, smooth, wobble } from './forestkit.js';
 
 // hit: 공격이 닿는 때 (초) · dash 는 run 동안 앞으로 달린다 — forestboss.js 가 같은 값을 쓴다 (늑대 우두머리 UDU_MOTIONS 와 같은 짜임)
 export const MANYEON_MOTIONS = {
