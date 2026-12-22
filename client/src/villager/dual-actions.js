@@ -342,7 +342,7 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
   // xu(def, u, sec, sec0): 그 동작의 시간을 X 자 진행도로 (null 이면 아직 휘두르지 않음 · 끝났으면 칼을 놓아 들고 다니는 자세로)
   // lean: 맞힐 때 더 숙이는 정도 · lift/low: xArms 크기
   // hits: 두 번 맞히는 때 (그 동작의 hitAt 또는 hitAfter 자리에 들어간다) · blendPrev 도 여기에
-  const xMove = (name, xu, { lift, low, lean, flat = 0 }, hits) => { // flat: 벤 끝 칼끝을 이만큼 들어 X 를 눕힌다 (달리며·내려앉으며 몸이 낮아 칼이 땅에 박혔다)
+  const xMove = (name, xu, { lift, low, lean, flat = 0, fwd = 0 }, hits) => { // flat: 벤 끝 칼끝을 이만큼 들어 X 를 눕힌다 (달리며·내려앉으며 몸이 낮아 칼이 땅에 박혔다)
     const base = ACTIONS[name];
     return {
       ...base, equip: 'twinSword', ...hits,
@@ -353,7 +353,7 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
         for (const k of ['pelvis.ry', 'spine.ry', 'spine.rz', 'head.ry']) P[k] = 0;
         fx.oneHand = fx.oneHandL = null;
         if (x > 1) return;
-        xArms(fx, Math.min(x, 0.8), ready(), lift, low, ready(), 0, flat);
+        xArms(fx, Math.min(x, 0.8), ready(), lift, low, ready(), fwd, flat);
         // 왼손은 서서히 쥔다: 목검 동작에는 왼손 겨눔이 없어 놀던 팔이 X 자를 시작하는 장면에 한 번에 붙잡혀 15cm 튀었다 (내려찍기·점프 공격)
         if (fx.oneHandL) fx.oneHandL = { ...fx.oneHandL, w: ease(clamp01(x / 0.12)) };
         fx.trailL = x > 0.38 + X3_LAG && x < 0.58 + X3_LAG; // 왼칼 궤적 (오른칼은 목검 동작의 trail 그대로)
@@ -371,14 +371,14 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
   // 점프 공격 X 자는 목검 점프 공격(0.38초)보다 조금 길게 (0.48초): 0.38초에 엇갈려 들고 베기까지 다 하면 베는 데 여섯 장면뿐이라 손이 들쭉날쭉 튀다 뚝 멈췄다
   const AIR_T = 0.48;
   const twinAir = xMove('swordAir', (u, sec, sec0) => { const v = (sec - (sec0 || 0.15)) / AIR_T; return v < 0 ? null : v > 1.05 ? 2 : v * X3_HIT / 0.5; }, { lift: 0.06, low: 0.03, lean: 0.15, flat: 0.45 }, { hitAfter: [0.5 * AIR_T, 0.5 * AIR_T + X3_LAG * AIR_T * 0.5 / X3_HIT], blendPrev: 'jump' });
-  // 더블 점프: 공중제비를 돌며 머리 위로 가장 높이 엇갈렸다가, 착지하며 가장 크게 · 낮게 내리벤다 (몸은 목검 내려베기처럼 깊이 숙인다)
+  // 더블 점프: 공중제비를 돌며 가슴 앞에서 엇갈렸다가 (0.09 로 높이 들면 두 손이 턱·입에 묻힌다), 착지하며 가장 크게 · 낮게 내리벤다 (몸은 목검 내려베기처럼 깊이 숙인다)
   const SLAM_F = 0.85, SLAM_TL = 0.74 * SLAM_F, SLAM_HIT = SLAM_TL + 0.02;
   const twinSlam = xMove('swordSlam', (u, sec, sec0) => {
     const s0 = sec0 || 0.2;
     if (sec < s0) return null;
     if (sec > SLAM_TL + 0.6) return 2;
     return sec < SLAM_HIT ? X3_HIT * (sec - s0) / (SLAM_HIT - s0) : X3_HIT + (sec - SLAM_HIT) / 0.6;
-  }, { lift: 0.09, low: 0.03, lean: 0.1, flat: 0.45 }, { hitAt: [SLAM_HIT / 1.15, (SLAM_HIT + X3_LAG * 0.6) / 1.15], blendPrev: 'flip' }); // blendPrev: 공중제비 자세에서 섞어 나온다 (팔 관절이 한 장면에 반쯤 바뀌어 손이 4cm 튀었다)
+  }, { lift: 0, fwd: 0.05, low: 0.03, lean: 0.1, flat: 0.45 }, { hitAt: [SLAM_HIT / 1.15, (SLAM_HIT + X3_LAG * 0.6) / 1.15], blendPrev: 'flip' }); // blendPrev: 공중제비 자세에서 섞어 나온다 (팔 관절이 한 장면에 반쯤 바뀌어 손이 4cm 튀었다)
   // 돌진베기(2차 액티브): 몸은 목검 대시 공격(달려들기) 그대로. 두 칼을 머리 위로 재빨리 X 자로 엇갈려 든 뒤(TWIN_RUSH.cross 까지),
   // 내달리는 내내(TWIN_RUSH.move) 엇갈림을 풀며 양옆 아래로 베어 나간다. 다 달린 순간(TWIN_RUSH.cut) 오른칼 · 바로 뒤 왼칼이 지나온 길 전체를 맞힌다 (main.js)
   const D = ACTIONS.swordDash.duration;

@@ -83,7 +83,7 @@ console.table(report); // 단위: mm(캐릭터 키 1m 기준)
 //    두 손 쥐기는 팔이 짧아 몸 한가운데 앞의 자루를 완전히 비켜 쥘 수 없다. 도구가 몸·머리를 지나가지 않고 손이 튀지 않는 것을
 //    먼저 지키고, 팔은 평소(p90) 옷 겉면에 3cm쯤 묻히는 데까지, 가장 깊은 순간도 45mm 미만까지 허용한다
 // 이보다 깊은 채로 다듬어 둔 액션: [가장 깊은 순간, p90] mm (2026-12-22 잰 값에 여유 3mm쯤. 더 깊어지면 알려 준다)
-const DEEP = { dig: [65, 48], fill: [76, 35], swordSlam: [26, 22], twinAir: [29, 16], twinSlam: [42, 23], twinGale: [32, 20], ninjaDive: [33, 20] };
+const DEEP = { fill: [76, 35], swordSlam: [26, 22], twinAir: [29, 16], twinGale: [32, 20], ninjaDive: [33, 20] };
 for (const r of report) {
   const [after, p90] = DEEP[r.name] ?? (EQUIPMENT[ACTIONS[r.name].equip]?.twoHand ? [45, 35] : [20, 12]);
   assert.ok(r.p90 < p90, `${r.name}: 보정 뒤에도 평소 ${r.p90}mm 박힘`);
