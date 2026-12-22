@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { dgGateOf } from '../../shared/world.js';
 import { DG, DG_SLOTS, DG_PATH, DG_LONG, DG_DIFFS, DUNGEONS, DG_KIND, dgOf, dgReach, dgZoneAt, dgMobLv, dgLvRange, dgEntryLv, dgFee, dgExitPortal, dgClearPortal, DG_OPEN, inDen, dgMudDepth } from '../../shared/dungeon.js';
-import { toon, swayToon, paint, vertexColorToon, addOutline, tiled, instancedCells } from './materials.js';
+import { toon, noSnow, swayToon, paint, vertexColorToon, addOutline, tiled, instancedCells } from './materials.js';
 import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, seasonLeaves, snowGround, edgeLayer, FAR_SEG } from './village.js';
 import { buildDecor } from './dungeon-decor.js';
 import { buildPortal } from './portal.js';
@@ -101,7 +101,7 @@ function buildGround(sx, D) {
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
-  return tiled(geo, seg, snowGround(toon(0xffffff, { vertexColors: true }), !!D.water));
+  return tiled(geo, seg, snowGround(toon(0xffffff, { vertexColors: true }), D.water && 'mud'));
 }
 
 // 둘레 숲: 빈터·길목 가장자리 바깥으로 빽빽하게 (안으로는 한 그루도 안 들어오게)
@@ -360,7 +360,7 @@ function buildClue(L, sx) {
     paw(0.27, 0, 0);
     for (const [lx, lz] of [[-0.27, 0.27], [-0.1, 0.4], [0.1, 0.4], [0.27, 0.27]]) paw(0.085, lx, lz);
   }
-  g.add(new THREE.Mesh(mergeGeometries(paws.map((p) => paint(p, 0x4a3826))), vertexColorToon));
+  g.add(new THREE.Mesh(mergeGeometries(paws), noSnow(toon(0x4a3826)))); // 눈 온 날에도 발자국은 보인다
   for (let t = 3; t < L.len + 2; t += 0.45) pts.push(sx + L.ax + L.ux * t + (rand() - 0.5) * 1.6, 0.9 + rand() * 1.1, DG.z + L.az + L.uz * t + (rand() - 0.5) * 1.6);
   const flies = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)), new THREE.PointsMaterial({ color: 0xfff27a, size: 0.26, transparent: true, opacity: 0.95, depthWrite: false }));
   g.add(flies);

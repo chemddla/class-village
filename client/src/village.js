@@ -683,7 +683,7 @@ export function edgeLayer(geo, name) {
 // 칸(1.25m)만큼 좁은 숲길·늪길: 가운데 선에서 거리 dist 를 제곱으로 바꿔 넣는다 (거리 그대로면 가운데가 뾰족한 산등성이라 꼭짓점 사이에서 깎여 길이 끊겨 보인다)
 export const trailIn = (half, dist) => (half * half - dist * dist) / (2 * half) + 0.12;
 // 땅에 쌓이는 눈: 얼룩덜룩한 자리부터 하얘지다가 다 덮인다 (SEASON.ground 0~1)
-// water: 물 층(aWater)도 그리는 땅인지 (숲·늪). 없는 땅은 그 계산을 아예 뺀다
+// water: 물 층(aWater)도 그리는 땅인지 (숲·늪). 없는 땅은 그 계산을 아예 뺀다. 'mud' 면 aPath 가 진흙이라 눈이 얇게만 쌓인다 (연꽃 늪: 느려지는 곳이 보이게)
 export function snowGround(mat, water = false) {
   const base = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, r) => {
@@ -731,11 +731,11 @@ if (uSpeck > 0.0 && abs(dPath) > 0.3) // 길 가장자리 줄에는 안 놓는�
 ${water ? 'float dWater = 3.0 - vWater.a * 6.0;\ndiffuseColor.rgb = edgeLayer(diffuseColor.rgb, vWater.rgb, dWater, max(fwidth(dWater), 0.015), 1.35);' : ''}
 if (uGroundSnow > 0.0) {
   float n = 0.5 + 0.25 * sin(vSnowW.x * 0.9 + sin(vSnowW.y * 0.7) * 2.0) + 0.25 * sin(vSnowW.y * 1.1 + sin(vSnowW.x * 0.5) * 2.0);
-  float cover = smoothstep(n - 0.2, n + 0.2, uGroundSnow * 1.4 - 0.2) * 0.85;
+  float cover = smoothstep(n - 0.2, n + 0.2, uGroundSnow * 1.4 - 0.2) * 0.85${water ? ' * (1.0 - smoothstep(-0.1, 0.1, dWater))' : ''}${water === 'mud' ? ' * (1.0 - 0.75 * smoothstep(-0.1, 0.1, dPath))' : ''}; // 물에는 안 쌓인다 (어디까지 땅인지 보이게)
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.95, 1.0) * (0.92 + n * 0.08), cover);
 }`);
   };
-  mat.customProgramCacheKey = () => (water ? 'curved-toon-snow-water' : 'curved-toon-snow');
+  mat.customProgramCacheKey = () => (water ? `curved-toon-snow-water-${water}` : 'curved-toon-snow');
   return mat;
 }
 export function seasonLeaves(mat) {
