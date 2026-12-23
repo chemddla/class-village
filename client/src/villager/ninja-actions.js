@@ -99,33 +99,47 @@ ACTIONS.starThrow3 = {
   fn: (u, P) => throwPose(u, P, [[0, END2], [HIT3 * 0.7, WIND3, 'out'], [HIT3, REL3, 'in'], [HIT3 + 0.18, END3, 'out'], [0.82, END3], [1, REST, 'in']]),
 };
 
-// ── 표창 난무 (Lv 35 액티브, SKILLS.starStorm): 두 손 가득 표창을 부채처럼 펴 쥐고 파바바박 뿌린다 ──
-// ① 두 손을 왼 허리로 감았다가 → ② 오른팔로 왼쪽에서 오른쪽으로 훑고 → ③ 허리를 되틀며 왼팔로 오른쪽에서 왼쪽으로 훑고 → ④ 두 팔을 가슴 앞에 엇갈려 멈췄다가 → ⑤ 활짝 펴며 한꺼번에
-// one·two·burst: 첫째·둘째 훑기가 시작하는 때 · 한꺼번에 뿌리는 때(초) · sweep: 한 번 훑는 동안 (표창이 떠나는 것은 star-storm.js)
-export const STAR_STORM_T = { one: 0.15, two: 0.42, sweep: 0.22, burst: 0.84, dur: 1.15 };
-export const stormCount = SKILLS.starStorm.hits / SKILLS.starStorm.waves; // 한 번에 뿌리는 장수
-// turn 번째로 뿌리는 i 번째 표창이 정면에서 벗어난 각 (라디안, + 가 왼쪽). 세 번의 각이 서로 사이사이에 끼어, 합치면 부채꼴이 고르게 찬다
-export function stormAngle(turn, i) {
-  const { hits, waves, arc } = SKILLS.starStorm;
-  const n = (turn === 1 ? i : stormCount - 1 - i) * waves + turn; // 둘째만 오른쪽 → 왼쪽
-  return (n / (hits - 1) - 0.5) * arc;
+// ── 표창 난무 (Lv 35 액티브, SKILLS.starStorm): 두 손 가득 표창을 쥐고 오른손·왼손을 번갈아 빠르게 튕겨 파바바바박 뿌린다 ──
+// 손을 튕기는 동안 표창이 한 장씩 제각각 다른 때 · 뒤죽박죽 방향으로 튀어나간다. 한 손이 뿌리는 동안 다른 손은 반대쪽 가슴 앞으로 감아 다음 것을 준비한다
+// first: 처음 튕기는 때 · gap: 다음 튕기기까지 · burst: 마지막으로 튕기는 때 · last: 마지막 표창까지 다 떠난 때 · dur: 전체 길이 (초)
+const WAVES = SKILLS.starStorm.waves;
+export const STAR_STORM_T = { first: 0.14, gap: 0.08, burst: 0.14 + 0.08 * (WAVES - 1), last: 0.14 + 0.08 * WAVES + 0.02, dur: 0.14 + 0.08 * (WAVES - 1) + 0.3 };
+const stormAt = (turn) => STAR_STORM_T.first + STAR_STORM_T.gap * turn; // turn 번째로 튕기는 때 (짝수 오른손 · 홀수 왼손)
+export const stormCount = SKILLS.starStorm.hits / WAVES; // 한 번 튕기는 동안 떠나는 장수
+// 표창이 날아갈 방향을 뒤섞은 차례 (정면에서 벗어난 각, 라디안 · + 가 왼쪽). 모두 합치면 부채꼴을 고르게 채워 새는 틈이 없고,
+// 잇달아 떠나는 두 장은 옆으로 훑는 것처럼 보이지 않게 늘 STORM_APART 칸 넘게 떨어진 쪽으로 간다
+const STORM_APART = 5;
+export function stormAngles(random = Math.random) {
+  const { hits, arc } = SKILLS.starStorm;
+  for (;;) {
+    const left = Array.from({ length: hits }, (_, k) => k), order = [];
+    while (left.length) {
+      const ok = left.filter((k) => !order.length || Math.abs(k - order.at(-1)) >= STORM_APART);
+      if (!ok.length) break; // 막판에 이웃만 남았다: 처음부터 다시 섞는다
+      const k = ok[Math.floor(random() * ok.length)];
+      left.splice(left.indexOf(k), 1);
+      order.push(k);
+    }
+    if (!left.length) return order.map((k) => (k / (hits - 1) - 0.5) * arc);
+  }
 }
-const GATHER = pose({ srx: -0.6, srz: 0.7, er: -1.4, hrz: 0.5, sy: 0.9, sx: 0.3, lrx: -0.3, lrz: 0.1, le: -1.3, cr: 0.95, ws: 0.8 });
-const SWEEP1A = pose({ srx: -1.5, srz: 0.55, er: -0.35, sy: 0.75, sx: 0.35, lrx: 0.1, lrz: 0.5, le: -1.2, cr: 0.55, ws: 0.8, st: 0.5 });
-const SWEEP1B = pose({ srx: -1.4, srz: -0.85, er: -0.05, hrz: -0.4, sy: -0.6, sx: 0.35, lrx: -0.7, lrz: -0.55, le: -1.4, cr: 0.5, ws: 0.8, st: 0.7 });
-const SWEEP2A = pose({ srx: -0.6, srz: -1.0, er: -0.6, sy: -0.65, sx: 0.35, lrx: -1.5, lrz: -0.55, le: -0.35, cr: 0.55, ws: 0.8, st: 0.7 });
-const SWEEP2B = pose({ srx: -0.7, srz: 0.5, er: -1.4, sy: 0.6, sx: 0.35, lrx: -1.4, lrz: 0.85, le: -0.05, cr: 0.5, ws: 0.8, st: 0.7 });
-const CROSSED = pose({ srx: -1.15, srz: 0.85, er: -0.45, sy: 0, sx: 0.3, lrx: -0.9, lrz: -0.85, le: -0.45, cr: 0.95, ws: 0.9, st: 0.3 }); // 두 손이 턱에 묻히지 않게 팔을 앞으로 뻗어 엇갈린다
-const SPREAD = pose({ srx: -1.35, srz: -1.3, er: -0.05, hrz: -0.4, sy: 0, sx: 0.3, lrx: -1.35, lrz: 1.3, le: -0.05, cr: 0.5, ws: 0.9, st: 1.2 });
+// 감은 팔: 손을 반대쪽 가슴 앞에 · 튕긴 팔: 바깥으로 크게 채며 쭉 (게임 시점은 뒤에서 내려다봐서, 앞으로만 뻗으면 머리에 가려 안 보인다)
+const BACK_R = { srx: -1.0, srz: 0.7, er: -1.1, hrz: 0.4 }, BACK_L = { lrx: -0.8, lrz: -0.7, le: -1.1 };
+const FLICK_R = { srx: -1.4, srz: -1.05, er: -0.05, hrz: -0.4 }, FLICK_L = { lrx: -1.4, lrz: 1.05, le: -0.05 };
+const LOADED = pose({ ...BACK_R, ...BACK_L, sy: 0.35, sx: 0.25, cr: 0.75, ws: 0.9, st: 0.3 });
+const STORM_R = pose({ ...FLICK_R, ...BACK_L, sy: -0.45, sx: 0.4, cr: 0.55, ws: 0.9, st: 0.9 }); // 채는 쪽으로 몸통을 함께 튼다
+const STORM_L = pose({ ...BACK_R, ...FLICK_L, sy: 0.45, sx: 0.4, cr: 0.55, ws: 0.9, st: 0.9 });
+const STORM_KEYS = [[0, REST], [stormAt(0) - 0.05, LOADED, 'out'], [stormAt(0) - 0.035, LOADED]];
+for (let k = 0; k < WAVES; k++) STORM_KEYS.push([stormAt(k) - 0.005, k % 2 ? STORM_L : STORM_R, 'out'], [stormAt(k) + 0.02, k % 2 ? STORM_L : STORM_R]);
+STORM_KEYS.push([STAR_STORM_T.burst + 0.12, WAVES % 2 ? STORM_R : STORM_L], [STAR_STORM_T.dur, REST]);
 ACTIONS.starStorm = {
-  duration: STAR_STORM_T.dur, hitAt: [STAR_STORM_T.one, STAR_STORM_T.two, STAR_STORM_T.burst].map((t) => t / STAR_STORM_T.dur), equip: 'starFans', rate: 40, // 팔이 표창을 뒤따르지 않게 바짝 따라간다
+  duration: STAR_STORM_T.dur, hitAt: Array.from({ length: WAVES }, (_, k) => stormAt(k) / STAR_STORM_T.dur), equip: 'starFans', rate: 60, // 짧게 튕기는 팔이 뭉개지지 않게 바짝 따라간다
   fn(u, P, fx) {
-    const { one, two, sweep, burst, dur } = STAR_STORM_T, t = u * dur;
-    throwPose(t, P, [[0, REST], [one - 0.05, GATHER, 'out'], [one - 0.01, SWEEP1A], [one + sweep, SWEEP1B, 'lin'], [two - 0.01, SWEEP2A], [two + sweep, SWEEP2B, 'lin'],
-      [burst - 0.09, CROSSED, 'out'], [burst - 0.05, CROSSED], [burst + 0.02, SPREAD, 'out'], [dur - 0.17, SPREAD], [dur, REST]]);
-    // 손에 남은 표창: 훑는 동안 석 장이 차례로 떠나고, 두 팔을 엇갈릴 때 허리에서 다시 꺼내 쥐었다가 한꺼번에 뿌리면 빈손이다
-    const left = (from) => (t < from ? 3 : t < burst - 0.12 ? Math.max(0, 3 - Math.ceil((t - from) / sweep * 3)) : t < burst ? 3 : 0);
-    if (fx) { fx.fanR = left(one); fx.fanL = left(two); }
+    const t = u * STAR_STORM_T.dur;
+    throwPose(t, P, STORM_KEYS);
+    // 손에 쥔 표창: 튕기면 그 손이 비었다가 당기면서 다시 쥐고, 그 손이 마지막으로 뿌린 뒤에는 빈손이다
+    const held = (hand) => { for (let k = hand; k < WAVES; k += 2) if (t >= stormAt(k) && (k + 2 >= WAVES || t < stormAt(k) + 0.06)) return 0; return 3; };
+    if (fx) { fx.fanR = held(0); fx.fanL = held(1); }
   },
 };
 
