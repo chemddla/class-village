@@ -166,6 +166,9 @@ export function growBlaze(mesh, size, age, flown) {
   mesh.scale.set(k, k, Math.min(k, 0.2 + flown / size)).multiplyScalar(size);
 }
 
+// 텔레포트(warp-fx.js)가 같은 불길을 쓰려고 꺼내 가는 것
+export const FIRE_KIT = { fireMesh, free };
+
 // 맞은 자리의 불티: 작고 둥근 불빛이 (dx, dz) 쪽으로 튀었다가 하늘거리며 떠올라 노랑 → 주황 → 빨강으로 깜빡이며 꺼진다. 움직임은 셰이더가 한다
 const EMBER_LIFE = 0.9;
 const EMBER = new THREE.ShaderMaterial({

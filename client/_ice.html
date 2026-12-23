@@ -6,7 +6,7 @@ button{font:inherit;font-size:15px;font-weight:700;color:#4a3525;background:#fff
 .opt button{font-size:13px;padding:5px 10px}
 button.on{background:#ffe07a}</style></head>
 <body><div id="ctl">
-<div><button id="shot">일반 공격</button><button id="big">기 모아 큰 볼</button><button id="arrow">아이스 애로우</button><button id="storm">아이스스톰</button><button id="hold">모으기만 (누르고 있기)</button></div>
+<div><button id="shot">일반 공격</button><button id="big">기 모아 큰 볼</button><button id="arrow">아이스 애로우</button><button id="storm">아이스스톰</button><button id="warp">텔레포트</button><button id="blaze">화염술사 텔레포트</button><button id="hold">모으기만 (누르고 있기)</button></div>
 <div class="opt"><button id="auto">차례로 보기</button><button id="slow">느리게</button><button id="view">시점: 옆</button><button id="mon">몬스터: 고슴도치</button><button id="low">가벼운 모드</button><button id="ground">바닥: 풀밭</button></div>
 </div>
 <script type="module">
@@ -22,6 +22,8 @@ import { createBeoseot } from './src/monsters/beoseot.js';
 import { createEomgom } from './src/monsters/eomgom.js';
 import { syncToon } from './src/villager/toon.js';
 import { basic, curveDrop } from './src/materials.js';
+import { makeIceWarp, makeFireWarp } from './src/warp-fx.js';
+import { makeEmbers } from './src/fire-nova.js';
 import { makeIceStorm } from './src/ice-storm.js';
 import { makeFrostBloom, makeFrostBits, makeIceShell, makeIceBreak } from './src/ice-fx.js';
 const $ = (id) => document.getElementById(id);
@@ -71,7 +73,17 @@ Character.onHit = (c, name, n) => {
 
 const START = { shot: ['STAFF_CAST', 0.9], big: ['STAFF_CHARGE', BOLT.charge], arrow: ['ICE_ARROW', 2], storm: ['ICE_STORM', STORM.dur] };
 let next = null, wide = false;
-const start = (what) => { const [a, s] = START[what]; me.setAnim(0); me.setAnim(act = ANIM[a]); left = s; next = what === 'big' ? ['STAFF_BIG', 0.9] : what === 'storm' ? ['ICE_STORM_END', 0.5] : null; wide = what === 'storm'; for (const o of MONS) { const z = wide ? (mi === 2 ? 2.8 : 2) : FAR; o.m.root.position.set(0, -curveDrop(0, z), z); } look(); }; // 폭풍은 둘레만 맞으니 몬스터를 가까이 세우고 멀리서 본다
+// 텔레포트: 3.5m 를 갔다가, 다음에는 돌아온다. 몬스터는 잠깐 숨긴다 (main.js teleportFx 와 같게)
+const warp = (what) => {
+  const to = me.z > 1 ? 0 : 3.5, fire = what === 'blaze', at = () => ({ x: me.x, y: 0, z: me.z });
+  me.tool = TOOLS.indexOf(fire ? 'flameStaff' : 'frostBook'); me.setAnim(act = 0); next = null; wide = false; melt(false); mon().m.root.visible = false; look();
+  me.setPose(0, to, to > 1 ? 0 : Math.PI);
+  arrows.addBurst((fire ? makeFireWarp : makeIceWarp)(at, light));
+  if (fire) arrows.addBurst(makeEmbers(new THREE.Vector3(0, 0.2 - curveDrop(0, to), to), 0, 0, 12));
+  else FX.burst('warp_ice', 10, 0, 0.03, to, { floor: 0, ring: true, power: 0.9, follow: (out) => out.set(me.x, 0, me.z) });
+};
+const home = () => { me.tool = TOOLS.indexOf('frostBook'); me.setPose(0, 0, 0); mon().m.root.visible = true; };
+const start = (what) => { if (what === 'warp' || what === 'blaze') return warp(what); home(); const [a, s] = START[what]; me.setAnim(0); me.setAnim(act = ANIM[a]); left = s; next = what === 'big' ? ['STAFF_BIG', 0.9] : what === 'storm' ? ['ICE_STORM_END', 0.5] : null; wide = what === 'storm'; for (const o of MONS) { const z = wide ? (mi === 2 ? 2.8 : 2) : FAR; o.m.root.position.set(0, -curveDrop(0, z), z); } look(); }; // 폭풍은 둘레만 맞으니 몬스터를 가까이 세우고 멀리서 본다
 const VIEWS = { side: ['옆', [7, 2.3, 2], [0, 0.6, 2]], game: ['게임처럼 뒤에서', [0.9, 3.9, -5.4], [0, 0.8, 2.4]], hit: ['맞는 곳 가까이', [3.6, 1.9, 1.2], [0, 0.6, FAR]], hand: ['손 가까이', [2, 1.5, 1.7], [0, 1.1, 0.3]] };
 const WIDE = { side: ['', [9, 4.6, 1], [0, 0.3, 0.4]], game: ['', [1, 6, -8], [0, 0.5, 0.6]], hit: ['', [4.4, 2.6, 0.2], [0, 0.5, 1.7]] };
 const look = () => {
@@ -87,7 +99,7 @@ const step = (dt) => {
   me.update(dt, cam); arrows.update(dt); shell?.update(dt); FX.update(dt);
   if (!shell) mon().m.update(dt); // 언 동안은 꼼짝하지 않는다
 };
-const ORDER = [['shot', 1.6], ['shot', 1.8], ['big', 3.4], ['arrow', 5.2], ['storm', 6.8]];
+const ORDER = [['shot', 1.6], ['shot', 1.8], ['big', 3.4], ['arrow', 5.2], ['storm', 6.8], ['warp', 1.3], ['warp', 1.6], ['blaze', 1.3], ['blaze', 1.6]];
 let turn = 0, wait = 0, run = true;
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
@@ -98,7 +110,7 @@ renderer.setAnimationLoop(() => {
 });
 
 const setAuto = (on) => { auto = on; wait = 0; turn = 0; $('auto').classList.toggle('on', !!on); };
-for (const k of ['shot', 'big', 'arrow', 'storm']) $(k).onclick = () => { setAuto(0); start(k); };
+for (const k of ['shot', 'big', 'arrow', 'storm', 'warp', 'blaze']) $(k).onclick = () => { setAuto(0); start(k); };
 $('hold').onpointerdown = (e) => { e.target.setPointerCapture(e.pointerId); setAuto(0); start('big'); holding = 1; next = null; e.target.classList.add('on'); };
 $('hold').onpointerup = $('hold').onpointercancel = (e) => { holding = 0; left = 0; e.target.classList.remove('on'); };
 $('auto').onclick = () => setAuto(auto ? 0 : 1);
@@ -117,7 +129,7 @@ window.sheet = (what, times, v = 'side', { m = 0, low = 0, g = 0, W = 460, H = 3
   document.getElementById('sheet')?.remove();
   run = false; setAuto(0); setMon(m); setGround(g); light = low; view = v;
   renderer.setPixelRatio(1); renderer.setSize(W, H, false); cam.aspect = W / H; cam.updateProjectionMatrix(); look();
-  act = 0; next = null; me.setAnim(0); for (let i = 0; i < 150; i++) step(1 / 60);
+  act = 0; next = null; home(); me.setAnim(0); for (let i = 0; i < 150; i++) step(1 / 60);
   document.getElementById('ctl').style.display = 'none'; const cv = document.createElement('canvas'); cv.id = 'sheet'; cv.width = W * cols; cv.height = H * Math.ceil(times.length / cols);
   const c = cv.getContext('2d'); c.font = 'bold 18px sans-serif'; start(what);
   let t = 0, n = 0;

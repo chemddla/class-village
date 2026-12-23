@@ -69,6 +69,7 @@ import { NOVA_T } from './villager/flame-actions.js';
 import { DISCHARGE_T, ZAP_OUT } from './villager/storm-actions.js';
 import { dischargeRays, drawRays, makeDischargeRings } from './discharge-fx.js';
 import { makeIceStorm, iceStormSample } from './ice-storm.js';
+import { makeIceWarp, makeFireWarp } from './warp-fx.js';
 import { BOW_PITCH, BOW_STRIKE, CHARGE, DIVE, DASH_RATE, DAGGER_CHARGE, WHIRL, GALE, KNIGHT_BASH, FLAMEBALL_T, ICE_ARROW_T, CHAIN_T, ROGUE_GALE_DASH, bowDrawn } from './villager/actions.js';
 import { TWIN_RUSH, TWIN_FLURRY } from './villager/dual-actions.js'; // 돌진베기: 베면서 내달리는 동안
 import { rushNext, rushKeep, rushText } from './dual.js'; // 쌍검사 특성 몰아치기
@@ -777,7 +778,7 @@ function statShort(k) {
   row.classList.add('short');
 }
 // 텔레포트 (마법사 2차 전직, Space): 방향키 쪽(없으면 보는 쪽)으로 TELEPORT.dist m 를 순간이동. 마나가 들고, 벽·나무·바위 앞에서 멈춘다
-// 땅에서 하는 공격은 끊고 바로 간다. 떠난 자리·닿은 자리에 보랏빛 빛가루가 솟고, 서버에 알려 다른 화면에서도 미끄러지지 않고 사라졌다 나타난다
+// 땅에서 하는 공격은 끊고 바로 간다. 닿은 자리의 발밑에 직업마다 다른 이펙트가 퍼지고 (teleportFx), 서버에 알려 다른 화면에서도 미끄러지지 않고 사라졌다 나타난다
 function teleport() {
   if (local.hurt > 0 || inAir()) return;
   const now = performance.now();
@@ -799,47 +800,41 @@ function teleport() {
     if (Math.hypot(nx - x, nz - z) < 0.02) break;
     x = nx; z = nz;
   }
-  const from = { x: me.x, z: me.z }; // 출발한 자리 (전격술사: 여기서 도착한 곳까지 땅을 타고 전기가 흐른다)
   me.setPose(x, z, rot);
   room?.send('tp', [toCm(x), toCm(z)]);
   local.sendTimer = SEND_INTERVAL; // 새 자리를 다음 장면에 곧바로 알린다
-  teleportFx(me, myJ2, from);
+  teleportFx(me, myJ2);
 }
-// j2: 텔레포트한 학생의 2차 직업 → 그 속성 색 빛가루 (화염술사는 붉은 불빛, 속성이 없으면 보랏빛)
+// j2: 텔레포트한 학생의 2차 직업 → 빙결술사는 얼음, 화염술사는 불길, 전격술사는 땅 번개. 그 밖에는 속성 색 빛가루 (속성이 없으면 보랏빛)
 // 닿은 캐릭터(char)의 발밑에서 발 둘레로 고리처럼 낮게 퍼진다. 빛가루는 캐릭터를 따라다닌다 (곧바로 걸어가도 자리에 남지 않게)
-// from: 출발한 자리 { x, z } (전격술사 전기 흐름)
-function teleportFx(char, j2, from = null) {
+// 떠난 자리와 지나간 길에는 아무것도 그리지 않는다
+function teleportFx(char, j2) {
   const el = JOB2[j2]?.el;
   const kind = el && el !== 'neutral' ? `warp_${el}` : 'warp'; // warp_속성 은 fx.js 가 모든 속성에 만들어 둔다
   const gy = char.groundY ?? 0;
   const follow = (out) => out.set(char.x, char.groundY ?? gy, char.z);
+  if (el === 'ice' || el === 'fire') { // warp-fx.js
+    const at = () => ({ x: char.x, y: char.groundY ?? gy, z: char.z });
+    arrows.addBurst((el === 'ice' ? makeIceWarp : makeFireWarp)(at, LOW ? 1 : 0));
+    if (el === 'ice') FX.burst(kind, 10, char.x, gy + 0.03, char.z, { floor: gy, ring: true, power: 0.9, follow }); // 발 둘레의 눈꽃
+    else arrows.addBurst(makeEmbers(new THREE.Vector3(char.x, gy + 0.2 - curveDrop(char.x, char.z), char.z), 0, 0, 12)); // 떠오르는 불티
+    return;
+  }
   if (el !== 'electric') FX.burst(kind, 20, char.x, gy + 0.03, char.z, { floor: gy, ring: true, power: 1, follow }); // 둥근 빛무리 (fx.js halo): 발 둘레로 1m 안팎까지 퍼진다 · 전격술사는 빼고 땅 번개만 (빛무리가 겹치면 뿌옇다)
-  if (el === 'electric') { // 전격술사: 출발한 자리에서 도착한 곳까지 땅을 타고 전기가 흘러가, 도착한 곳에서 사방으로 터져 나간다 (zapStep 이 그린다)
+  if (el === 'electric') { // 전격술사: 도착한 발밑에서 전기가 사방으로 터져 나간다 (zapStep 이 그린다)
     const now = performance.now(), id = ++teleArcSeq;
     const gy = char.groundY ?? 0;
-    if (from && Math.hypot(char.x - from.x, char.z - from.z) > 0.3) teleArcs.push({ kind: 'flow', char, key: `tp${id}_f`, from: { ...from, y: gy }, to: { x: char.x, z: char.z, y: gy }, t0: now, until: now + 170, next: 0, pts: null });
-    for (let i = 0; i < 6; i++) teleArcs.push({ kind: 'burst', char, key: `tp${id}_${i}`, leg: i % 2 ? 1 : -1, a: (i / 6) * Math.PI * 2 + Math.random() * 0.4, t0: now + 60, until: now + 430, next: 0, pts: null });
+    for (let i = 0; i < 6; i++) teleArcs.push({ char, key: `tp${id}_${i}`, leg: i % 2 ? 1 : -1, a: (i / 6) * Math.PI * 2 + Math.random() * 0.4, t0: now, until: now + 370, next: 0, pts: null });
   }
 }
-// 전격술사 텔레포트 땅 번개: { kind 'flow' 흐름 · 'burst' 방출, char, key, t0 시작, until 끝, next 다음에 모양을 바꿀 때, pts }
-//  flow: from → to 로 머리가 빠르게 달려간다 (지나온 길은 남았다가 함께 사라진다) · burst: 도착한 곳(캐릭터 발밑)에서 a 쪽으로 빠르게 뻗어 나간다
+// 전격술사 텔레포트 땅 번개: { char, key, leg 어느 다리에서, a 뻗는 쪽, t0 시작, until 끝, next 다음에 모양을 바꿀 때, pts }
+//  도착한 곳(캐릭터 발밑)에서 a 쪽으로 빠르게 뻗어 나간다
 const teleArcs = [];
 let teleArcSeq = 0;
 function teleArcPts(e, now) {
   const u = Math.min(1, Math.max(0, (now - e.t0) / (e.until - e.t0)));
   const pts = [];
-  if (e.kind === 'flow') { // 출발한 자리 → 도착한 곳: 머리가 처음 45% 동안 달려가 닿는다
-    const head = Math.min(1, u / 0.45);
-    const { from, to } = e;
-    const len = Math.hypot(to.x - from.x, to.z - from.z), n = Math.max(3, Math.round((len * head) / 0.45));
-    for (let k = 0; k <= n; k++) {
-      const v = (k / n) * head, side = k && k < n ? (Math.random() - 0.5) * 0.3 : 0;
-      const nx = -(to.z - from.z) / len, nz = (to.x - from.x) / len;
-      pts.push(new THREE.Vector3(from.x + (to.x - from.x) * v + nx * side, from.y + 0.05 + (k && k < n ? Math.random() * 0.08 : 0), from.z + (to.z - from.z) * v + nz * side));
-    }
-    return pts;
-  }
-  // burst: 다리에서 시작해 발을 타고 땅으로 내려와, 바깥으로 기어 나가며 흐려진다
+  // 다리에서 시작해 발을 타고 땅으로 내려와, 바깥으로 기어 나가며 흐려진다
   const char = e.char, gy = (char.groundY ?? 0) + 0.03, ry = char.root?.rotation.y ?? 0;
   const lx = char.x + Math.cos(ry) * 0.06 * e.leg, lz = char.z - Math.sin(ry) * 0.06 * e.leg; // 왼다리 · 오른다리
   const sa = Math.sin(e.a), ca = Math.cos(e.a);
@@ -2565,7 +2560,6 @@ function zapStep(t, now) {
   for (let i = teleArcs.length - 1; i >= 0; i--) {
     const e = teleArcs[i];
     if (e.until < now || !e.char.root?.visible) { teleArcs.splice(i, 1); continue; }
-    if (now < e.t0) continue; // 방출은 흐름이 닿은 뒤에
     if (now >= e.next || !e.pts) { e.pts = teleArcPts(e, now); e.next = now + 55; }
     const u = Math.min(1, (now - e.t0) / (e.until - e.t0));
     const fade = u < 0.35 ? 1 : 1 - ((u - 0.35) / 0.65) ** 1.4; // 끝으로 갈수록 서서히 흐려지며 가늘어진다
@@ -8039,9 +8033,8 @@ function attach(r) {
     if (!o?.char) return;
     const tx = fromCm(x1), tz = fromCm(z1);
     o.buf.length = 0;
-    const from = { x: o.char.x, z: o.char.z };
     o.char.setPose(tx, tz, o.char.targetRot);
-    if (o.char.root?.visible !== false) teleportFx(o.char, r.state.players.get(sid)?.j2, from);
+    if (o.char.root?.visible !== false) teleportFx(o.char, r.state.players.get(sid)?.j2);
   });
   r.onMessage('monHit', ([sid, id, x, z, d10, k, st, bn, el, fz, sk, bd]) => monHitFrom(sid, id, fromCm(x), fromCm(z), d10 / 10, k === 2 ? 2 : k, (st ?? 0) / 100, bn === -1 ? -1 : (bn ?? 0) / 10, ELEM_IDS[el] ?? 'neutral', (fz ?? 0) / 10, (sk ?? 0) / 10, (bd ?? 0) / 10));
   // 몬스터 함께 보기: 서버가 이 화면에 맡기거나 거둠 · 맡은 화면이 보낸 몬스터 상태

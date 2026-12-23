@@ -383,7 +383,7 @@ export function makeFrostBits(at, dx = 0, dz = 0, n = 14) {
   return { obj, update(dt) { t += dt; if (t < BITS_LIFE) return true; geo.dispose(); return false; } };
 }
 
-// 아이스스톰(ice-storm.js)이 같은 얼음·김·바닥 서리를 쓰려고 꺼내 가는 것
+// 아이스스톰(ice-storm.js)과 텔레포트(warp-fx.js)가 같은 얼음·김·바닥 서리를 쓰려고 꺼내 가는 것
 export const ICE_KIT = { ices, mists, put, sync, free, FLOOR, frostMat };
 
 // 로딩 화면에서 셰이더를 미리 만들 견본 (main.js warmJobs): 처음 쏘는 순간 멈칫하지 않게
