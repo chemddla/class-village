@@ -123,9 +123,9 @@ export const ANIM = {
   // 건물에서 일하기 (고양이 NPC · client/src/villager/work-actions.js): 다른 동작 번호와 겹치지 않게 200부터 (사냥꾼 등 새 동작이 157부터 늘어도 안 겹치게)
   WORK_HAMMER: 200, WORK_SAW: 201, WORK_PLANE: 202, WORK_BELLOWS: 203, WORK_GRIND: 204, WORK_PESTLE: 205, WORK_SHAKE: 206, WORK_ARRANGE: 207, WORK_PIN: 208, WORK_READ: 209, WORK_INSPECT: 210, WORK_DUST: 211, WORK_WEIGH: 212, WORK_WRITE: 213, WORK_FEED: 214, WORK_ROPE: 215, WORK_LOOKOUT: 216, WORK_SNIP: 217, WORK_COMB: 218, WORK_FOLD: 219, WORK_MEASURE: 220, SIT_COUNT: 221, SIT_STAMP: 222, SIT_WRITE: 223, SIT_STRETCH: 224, SIT_YAWN: 225, SIT_DOZE: 226,
   HEAL_CAST: 233, BLESS_CAST: 234, // 힐러 '힐': 십자가를 가슴에 모았다가 앞 위로 내민다 · '축복': 십자가를 머리 위로 높이 든다
-  MACE1: 240, MACE2: 241, MACE3: 242, // 퇴마사 메이스 기본 공격 1~3타: 내려치기 → 후려치기 → 땅 찍기 (client/src/villager/mace-actions.js)
-  MACE_SLAM: 253, // 퇴마사 Lv 30 액티브 '심판의 일격': 앞으로 뛰어올라 메이스로 땅을 내려찍는다
-  MACE_RUSH: 243, // 퇴마사 Lv 35 액티브 '응징의 돌격': 메이스를 마구잡이로 휘두르며 앞으로 돌격한다
+  MACE1: 240, MACE2: 241, MACE3: 242, // 성전사 메이스 기본 공격 1~3타: 내려치기 → 후려치기 → 땅 찍기 (client/src/villager/mace-actions.js)
+  MACE_SLAM: 253, // 성전사 Lv 30 액티브 '심판의 일격': 앞으로 뛰어올라 메이스로 땅을 내려찍는다
+  MACE_RUSH: 243, // 성전사 Lv 35 액티브 '응징의 돌격': 메이스를 마구잡이로 휘두르며 앞으로 돌격한다
   BRAVE_SONG: 249, // 음유시인 Lv 30 액티브 '용기의 노래': 고개를 들고 하프를 크게 세 번 훑는다 (client/src/villager/harp-actions.js)
   SWIFT_SONG: 244, // 음유시인 Lv 35 액티브 '신속의 노래': 하프를 낮고 빠르게 네 번 훑고 한 발 내디디며 팔을 뻗는다 (client/src/villager/harp-actions.js)
   HEAL_ALL_CAST: 239, // 사제 Lv 30 액티브 '다수 회복': 지팡이를 머리 위로 번쩍 든다
@@ -138,7 +138,7 @@ export const ANIM = {
 };
 export const ANIM_MAX = Math.max(...Object.values(ANIM));
 // 손에 드는 도구 (번호로 주고받음). 맨손은 채집
-export const TOOLS = ['none', 'axe', 'rod', 'club', 'woodSword', 'bow', 'net', 'staff', 'dagger', 'shovel', 'pickaxe', 'can', 'slingshot', 'knightSword', 'twinSword', 'greatSword', 'longBow', 'crossbow', 'flameStaff', 'frostBook', 'stormBand', 'windDagger', 'shuriken', 'woodKnife', 'huntBow', 'woodCross', 'crossStaff', 'woodHarp', 'woodMace']; // crossStaff · woodHarp · woodMace: 사제 · 음유시인 · 퇴마사 2차 무기 · woodCross: 나무 십자가(힐러 1차 무기) · woodKnife: 나무 나이프(어쌔신 2차 무기) · shuriken: 나무 표창(닌자 2차 무기) · windDagger: 단도(로그 2차 무기) · stormBand: 나무 팔찌(전격술사 2차 무기, 두 손목) · frostBook: 나무 마법책(빙결술사) · flameStaff: 나무 스태프(화염술사) · slingshot: 새총(선물 풍선 맞히기), can: 물뿌리개, net: 잠자리채(+ 왼손 채집통), dagger: 단검, shovel: 삽, pickaxe: 곡괭이
+export const TOOLS = ['none', 'axe', 'rod', 'club', 'woodSword', 'bow', 'net', 'staff', 'dagger', 'shovel', 'pickaxe', 'can', 'slingshot', 'knightSword', 'twinSword', 'greatSword', 'longBow', 'crossbow', 'flameStaff', 'frostBook', 'stormBand', 'windDagger', 'shuriken', 'woodKnife', 'huntBow', 'woodCross', 'crossStaff', 'woodHarp', 'woodMace']; // crossStaff · woodHarp · woodMace: 사제 · 음유시인 · 성전사 2차 무기 · woodCross: 나무 십자가(힐러 1차 무기) · woodKnife: 나무 나이프(어쌔신 2차 무기) · shuriken: 나무 표창(닌자 2차 무기) · windDagger: 단도(로그 2차 무기) · stormBand: 나무 팔찌(전격술사 2차 무기, 두 손목) · frostBook: 나무 마법책(빙결술사) · flameStaff: 나무 스태프(화염술사) · slingshot: 새총(선물 풍선 맞히기), can: 물뿌리개, net: 잠자리채(+ 왼손 채집통), dagger: 단검, shovel: 삽, pickaxe: 곡괭이
 // 활: 화살통에 넣고 다니는 화살 최대 개수 · 날아가는 빠르기(m/초) · 날아가는 거리(m)
 // 석궁 볼트: 화살과 따로 세는 석궁 전용 탄 (작업대에서 만든다). max 볼트통 · test 시험 명령(/cross)으로 넣어 주는 수
 export const BOLTS = { max: 999, test: 999 }; // 서버 bo 는 uint16, AMMO_OLD 보다 작게
@@ -607,11 +607,11 @@ export const SKILLS = {
   swiftSong: { name: '신속의 노래', icon: '🎼', type: 'active', job: 'healer', j2: 'bard', lv: 35, mp: 40, cool: 40, dur: 20, range: 10, song: { aspd: 0.2, move: 0.15 }, key: 'F',
     weapons: { woodHarp: ANIM.SWIFT_SONG },
     desc: '20초 동안 나와 10m 안의 파티 친구들의 공격 속도를 20%, 이동 속도를 15% 올려요. 공격 속도는 땅에서 하는 기본 공격에 들어요' },
-  // 심판의 일격 (퇴마사 Lv 30 액티브): 앞으로 dist m 뛰어올라 땅을 내려찍어, 찍은 자리 둘레 radius m 의 몬스터를 모두 치고 stun 초 동안 기절시킨다. 뛰는 동안은 맞아도 끊기지 않는다
+  // 심판의 일격 (성전사 Lv 30 액티브): 앞으로 dist m 뛰어올라 땅을 내려찍어, 찍은 자리 둘레 radius m 의 몬스터를 모두 치고 stun 초 동안 기절시킨다. 뛰는 동안은 맞아도 끊기지 않는다
   maceSlam: { name: '심판의 일격', icon: '🔨', type: 'active', job: 'healer', j2: 'exorcist', lv: 30, mp: 35, cool: 9, power: 3.2, dist: 3.5, radius: 2.6, stun: 1, key: 'D',
     weapons: { woodMace: ANIM.MACE_SLAM },
     desc: '앞으로 뛰어올라 메이스로 땅을 내려찍어요. 찍은 자리 둘레의 몬스터가 모두 맞고 1초 동안 기절해요. 많이 맞힐수록 체력이 많이 차요' },
-  // 응징의 돌격 (퇴마사 Lv 35 액티브, 숫자는 임시): dist m 를 달려 나가며 앞쪽(강타 범위 inStrike)을 hits 번, 한 번에 power 배로 마구 후려친다 (합 4.8배)
+  // 응징의 돌격 (성전사 Lv 35 액티브, 숫자는 임시): dist m 를 달려 나가며 앞쪽(강타 범위 inStrike)을 hits 번, 한 번에 power 배로 마구 후려친다 (합 4.8배)
   //   맞은 몬스터는 push m 씩 앞으로 밀려나 끝까지 함께 맞고, 마지막 한 방에는 last m 날아간다 (보스는 안 밀리고 내가 그 앞에서 멈춰 다 때린다). 달리는 동안은 맞아도 끊기지 않는다
   maceRush: { name: '응징의 돌격', icon: '💢', type: 'active', job: 'healer', j2: 'exorcist', lv: 35, mp: 45, cool: 12, power: 0.8, hits: 6, dist: 6, push: 1, last: 2, key: 'F',
     weapons: { woodMace: ANIM.MACE_RUSH },
@@ -1063,7 +1063,7 @@ export const JOB2 = {
       { by: 'kinds', kinds: ['gaeguri', 'waegari'], n: 35, xp: 2500, what: '시끄러운 놈 잡기: 개굴이(숲)·왜가리(늪) 35마리', tip: '숲 이끼 골짜기와 늪 버들 웅덩이에 있어요' },
       { by: 'make', n: 1, what: '작업대에서 나무 하프 만들기' },
     ] },
-  exorcist: { base: 'healer', name: '퇴마사', icon: '🔨', weapon: '나무 메이스', kind: '메이스', hold: '한 손 메이스', look: '메이스 하나로 패고 다니는 싸움꾼. 때릴수록 체력이 차요',
+  exorcist: { base: 'healer', name: '성전사', icon: '🔨', weapon: '나무 메이스', kind: '메이스', hold: '한 손 메이스', look: '메이스 하나로 패고 다니는 싸움꾼. 때릴수록 체력이 차요',
     tool: 'woodMace', mult: 0.8, atk: 18, dura: 10000, ready: true, traitReady: true,
     trait: '성령 회복', traitDesc: '메이스로 때릴 때마다 준 피해의 12%만큼 체력이 차요 · 메이스 공격은 느리지만 맞아도 끊기지 않아요 · 최대 체력이 50%, 방어력이 40% 늘어요',
     hp: 1.5, def: 1.4, // 딜탱: 최대 체력 · 레벨 방어력 배수 (방어구 몫은 빼고). 패시브 없는 전사만큼 버틴다

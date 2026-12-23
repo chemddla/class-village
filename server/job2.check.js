@@ -571,7 +571,7 @@ console.log('전격술사 검사 통과');
   const as = fresh(30, 'thief'); job2Pick(as, 'assassin');
   job2Kill(as, { id: fid('ikki'), dealt: 5, t0: 0, now: 4000 }); job2Kill(as, { id: fid('ikki'), dealt: 5, t0: 0, now: 6000 });
   assert.equal(as.jn, 1);
-  // 퇴마사: 맞으면서 내가 가장 많이 때려야 (안 맞았거나 친구가 더 때렸으면 안 셈)
+  // 성전사: 맞으면서 내가 가장 많이 때려야 (안 맞았거나 친구가 더 때렸으면 안 셈)
   const { job2Cheer, job2Heal } = await import('./job2.js');
   const ex = fresh(30, 'healer'); job2Pick(ex, 'exorcist');
   job2Kill(ex, { id: fid('bueong'), dealt: 50, topDealt: 50, taken: 0 });

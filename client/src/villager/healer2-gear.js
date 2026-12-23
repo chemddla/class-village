@@ -1,4 +1,4 @@
-// 힐러 2차 무기 모형: 사제 고리 십장 · 음유시인 세모 하프 · 퇴마사 네 날개 메이스와 방패 (고르고 남은 시안은 client/src/healer2-samples.js)
+// 힐러 2차 무기 모형: 사제 고리 십장 · 음유시인 세모 하프 · 성전사 네 날개 메이스와 방패 (고르고 남은 시안은 client/src/healer2-samples.js)
 // 1차 나무 십자가(woodcross.js)와 한집안: 통나무 몸 + 은은한 초록 구슬 (메이스·방패는 구슬 없이 나무만). 나무색은 제작 재료 나무
 // 도구 공간: 쥐는 곳이 원점, 손잡이→머리가 +Y, 앞뒤 면이 ±Z (equipment.js 와 같음)
 import * as THREE from 'three';
@@ -142,7 +142,7 @@ export function woodHarp() {
   return h;
 }
 
-// ── 퇴마사: 네 날개 메이스 ── (방패는 쓰지 않는다. onArm·flangeShield 는 시안 보기 healer2.html 만)
+// ── 성전사: 네 날개 메이스 ── (방패는 쓰지 않는다. onArm·flangeShield 는 시안 보기 healer2.html 만)
 export const haft = (g, M, top) => {
   part(new THREE.CylinderGeometry(0.0135, 0.0115, top + 0.05, 14), M, g, '자루', [0, (top - 0.05) / 2, 0]);
   part(new THREE.SphereGeometry(0.0185, 18, 12).scale(1, 0.85, 1), M, g, '자루끝', [0, -0.056, 0]);

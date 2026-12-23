@@ -147,7 +147,7 @@ const ACTS = {
   [ANIM.STAR1]: 'starThrow1', [ANIM.STAR2]: 'starThrow2', [ANIM.STAR3]: 'starThrow3', // 닌자 표창 던지기 (ninja-actions.js)
   [ANIM.HEAL_DASH]: 'healDash', [ANIM.HEAL_AIR]: 'healAir', [ANIM.HEAL_SLAM]: 'healSlam', // 힐러 십자가 대시 · 점프 · 더블 점프 공격
   [ANIM.HARP_STRUM1]: 'harpStrum1', [ANIM.HARP_STRUM2]: 'harpStrum2', [ANIM.HARP_STRUM3]: 'harpStrum3', // 음유시인 하프 기본 공격 (harp-actions.js)
-  [ANIM.MACE1]: 'maceSwing1', [ANIM.MACE2]: 'maceSwing2', [ANIM.MACE3]: 'maceSwing3', [ANIM.MACE_RUSH]: 'maceRush', // 퇴마사 메이스 3타 (mace-actions.js)
+  [ANIM.MACE1]: 'maceSwing1', [ANIM.MACE2]: 'maceSwing2', [ANIM.MACE3]: 'maceSwing3', [ANIM.MACE_RUSH]: 'maceRush', // 성전사 메이스 3타 (mace-actions.js)
   [ANIM.STAFF_SWING1]: 'staffSwing1', [ANIM.STAFF_SWING2]: 'staffSwing2', [ANIM.STAFF_SWING3]: 'staffSwing3', // 사제 십장 3타 (staff-actions.js)
   [ANIM.HEAL_POUND1]: 'healPound1', [ANIM.HEAL_POUND2]: 'healPound2', [ANIM.HEAL_POUND3]: 'healPound3', // 힐러 십자가 내려찍기 (healer-actions.js)
   [ANIM.SET_TRAP]: 'setTrap', [ANIM.DOG_CALL]: 'dogCall', // 사냥꾼 (hunt-actions.js)
@@ -202,7 +202,7 @@ export const QUICK_SWINGS = new Set([ANIM.DAGGER1, ANIM.DAGGER2, ANIM.DAGGER3, A
 const BASIC_SWINGS = new Set([ANIM.SMASH, ANIM.SMASH2, ANIM.SMASH3, ANIM.SMASH4, ANIM.SLASH1, ANIM.SLASH2, ANIM.SLASH3, ANIM.SLASH4, ANIM.DAGGER1, ANIM.DAGGER2, ANIM.DAGGER3, ANIM.DAGGER4, ANIM.DAGGER5, ANIM.ROGUE5, ANIM.ROGUE6, ANIM.ROGUE7, ANIM.KNIFE1, ANIM.KNIFE2, ANIM.KNIFE3, ANIM.TWIN1, ANIM.TWIN2, ANIM.TWIN3,
   ANIM.GREAT_SLASH, ANIM.GREAT_SLASH2, ANIM.GREAT_SLASH3, ANIM.GREAT_SLASH3C, ANIM.HEAL_POUND1, ANIM.HEAL_POUND2, ANIM.HEAL_POUND3, ANIM.STAFF_SWING1, ANIM.STAFF_SWING2, ANIM.STAFF_SWING3, ANIM.MACE1, ANIM.MACE2, ANIM.MACE3, ANIM.HARP_STRUM1, ANIM.HARP_STRUM2, ANIM.HARP_STRUM3, ANIM.STAR1, ANIM.STAR2, ANIM.STAR3,
   ANIM.BOW_AIM, ANIM.BOW_SHOT, ANIM.CROSS_SHOT, ANIM.CROSS_SHOT2, ANIM.CROSS_RELOAD, ANIM.STAFF_CAST, ANIM.STAFF_FIRE, ANIM.STAFF_BIG]);
-// 퇴마사가 메이스로 하는 기본·대시·점프 공격: 맞아도 끊기지 않는 대신 (main.js getHit) 느리다
+// 성전사가 메이스로 하는 기본·대시·점프 공격: 맞아도 끊기지 않는 대신 (main.js getHit) 느리다
 const MACE_ACTS = new Set([ANIM.MACE1, ANIM.MACE2, ANIM.MACE3, ANIM.HEAL_DASH, ANIM.HEAL_AIR, ANIM.HEAL_SLAM]);
 const MACE_RATE = 0.85;
 export const isMaceSwing = (c, a) => TOOLS[c.tool] === 'woodMace' && MACE_ACTS.has(a);

@@ -115,7 +115,7 @@ export const RECIPES = [
   { id: 'woodKnife', tool: 'woodKnife', j2: 'assassin', name: '나무 나이프', lv: 1, price: 1500, cost: { deadwood: 8, mudstone: 6, owl: 5, snakescale: 5 }, note: '만들면 어쌔신이 돼요. 날카롭게 간 나이프예요' },
   { id: 'crossStaff', tool: 'crossStaff', j2: 'priest', name: '나무 십장', lv: 1, price: 1500, cost: { willow: 10, mossstone: 6, spore: 5, glue: 5 }, note: '만들면 사제가 돼요. 둥근 고리가 십자를 감싼 긴 지팡이예요' },
   { id: 'woodHarp', tool: 'woodHarp', j2: 'bard', name: '나무 하프', lv: 1, price: 1500, cost: { fir: 10, willow: 4, frogegg: 5, heron: 5 }, note: '만들면 음유시인이 돼요. 품에 안고 튕기는 작은 하프예요' },
-  { id: 'woodMace', tool: 'woodMace', j2: 'exorcist', name: '나무 메이스', lv: 1, price: 1500, cost: { foak: 12, fhard: 2, mudstone: 6, owl: 5, ink: 5 }, note: '만들면 퇴마사가 돼요.' },
+  { id: 'woodMace', tool: 'woodMace', j2: 'exorcist', name: '나무 메이스', lv: 1, price: 1500, cost: { foak: 12, fhard: 2, mudstone: 6, owl: 5, ink: 5 }, note: '만들면 성전사가 돼요.' },
   // 안개 늪 재료로 다는 전기 손잡이 (up 'zap', shared/world.js ZAP_UP): 무기를 바꾸지 않고 내 무기 공격에 전기 속성을 입힌다 (숲 파이어볼의 불과 짝)
   { id: 'zapGrip', up: 'zap', name: '장어 가죽 전기 손잡이', lv: 7, minLv: 33, // 2026-12-15 25 → 33: 장어 가죽·조개돌이 안개 수렁(찌릿 장어 Lv33)에서만 나와 Lv25 에 열려도 못 만들었다 (방어구와 같은 규칙: 재료 몬스터 레벨에 맞춘다)
     price: 800, cost: { eelskin: 8, willow: 10, shellstone: 6, ink: 4 }, note: '장어 가죽 손잡이로 찌릿찌릿! 내 무기 공격이 전기 속성이 돼요. 물 몬스터에게 두 배, 땅 몬스터에게는 반만 들어가요' },

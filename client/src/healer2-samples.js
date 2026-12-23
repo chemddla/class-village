@@ -1,6 +1,6 @@
-// 힐러 2차 무기 시안: 사제 십장 · 음유시인 하프 · 퇴마사 메이스를 셋씩 (고른 것을 equipment.js 로 옮긴다)
+// 힐러 2차 무기 시안: 사제 십장 · 음유시인 하프 · 성전사 메이스를 셋씩 (고른 것을 equipment.js 로 옮긴다)
 // 시안 무기는 이 화면에서만 EQUIPMENT 에 잠깐 끼워 넣는다 (게임 표는 건드리지 않음). 화면: /healer2.html?job=priest|bard|mace (&still 멈춤)
-// 1차 나무 십자가(villager/woodcross.js)와 한집안: 통나무 몸 + 은은한 초록 구슬(퇴마사 메이스·방패는 구슬 없이 나무만), 손잡이 감개·금빛 장식 없음. 나무색은 제작 재료 나무
+// 1차 나무 십자가(villager/woodcross.js)와 한집안: 통나무 몸 + 은은한 초록 구슬(성전사 메이스·방패는 구슬 없이 나무만), 손잡이 감개·금빛 장식 없음. 나무색은 제작 재료 나무
 import * as THREE from 'three';
 import { createVillager, PRESETS } from './villager/villager.js';
 import { EQUIPMENT } from './villager/equipment.js';
@@ -79,7 +79,7 @@ function moonHarp() {
   return g;
 }
 
-// ── 퇴마사: 메이스 (한 손, 짧고 굵은 자루 + 묵직한 머리) ──
+// ── 성전사: 메이스 (한 손, 짧고 굵은 자루 + 묵직한 머리) ──
 // 새긴 십자: 짙은 홈 위에 초록빛 십자
 function carved(g, y, z, k = 1) {
   const M = greenMat();
@@ -123,7 +123,7 @@ function logMace() {
   return hold(g, 1.12);
 }
 
-// ── 퇴마사 방패 (메이스와 한 벌). 왼손 소켓 기준: 판 앞면이 +X, 위가 +Y (equipment.js woodShield 와 같은 자리) ──
+// ── 성전사 방패 (메이스와 한 벌). 왼손 소켓 기준: 판 앞면이 +X, 위가 +Y (equipment.js woodShield 와 같은 자리) ──
 // 테두리 + 안쪽 판 + 큰 십자 + 초록 구슬. pts: 윤곽 (가운데가 원점)
 function crossShield(pts, round, cross) {
   const g = new THREE.Group(), M = wood(OAK), P = wood('#e0b878');

@@ -1533,7 +1533,7 @@ class VillageRoom extends Room {
         return;
       }
       // 바로 2차 전직: /knight · /dual · /great · /long · /cross · /hunt (JOB2 열쇠 그대로. 그 갈래의 1차 직업이 아니면 그 직업으로, Lv30 이 안 되면 Lv30 으로 올린 뒤 그 갈래를 끝까지)
-      const job2Cmd = FREE_LOOK && t.match(/^\/(\w+)$/)?.[1];
+      const job2Cmd = FREE_LOOK && (t === '/crusader' ? 'exorcist' : t.match(/^\/(\w+)$/)?.[1]); // 성전사의 id 는 저장 자료에 남아 있어 예전 이름(exorcist) 그대로
       if (job2Cmd && Object.hasOwn(JOB2, job2Cmd)) {
         if (p.job !== JOB2[job2Cmd].base) becomeJob(JOB2[job2Cmd].base);
         if (levelOf(p.xp).lv < JOB2_LEVEL) p.xp = xpAt(JOB2_LEVEL);

@@ -1,4 +1,4 @@
-// 퇴마사 메이스 동작: 응징의 돌격 (SKILLS.maceRush, Lv 35). 기본 공격 3타·심판의 일격은 mace-actions.js
+// 성전사 메이스 동작: 응징의 돌격 (SKILLS.maceRush, Lv 35). 기본 공격 3타·심판의 일격은 mace-actions.js
 // 방향은 몸 기준: x+ 왼쪽 · y+ 위 · z+ 앞 (healer-actions.js 와 같은 한 손 쥐기)
 import { SKILLS } from '../../../shared/world.js';
 import { ACTIONS, ARM_REST, POSE } from './actions.js';

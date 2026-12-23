@@ -1,4 +1,4 @@
-// 퇴마사 메이스 동작 (한 손): 기본 공격 3타 · 심판의 일격. 무거운 쇠망치처럼 크게 치켜들어 잠깐 버텼다가 온몸으로 휘두른다
+// 성전사 메이스 동작 (한 손): 기본 공격 3타 · 심판의 일격. 무거운 쇠망치처럼 크게 치켜들어 잠깐 버텼다가 온몸으로 휘두른다
 // 방향은 몸 기준: x+ 왼쪽 · y+ 위 · z+ 앞 (healer-actions.js 와 같은 한 손 쥐기 키)
 import * as THREE from 'three';
 import { ACTIONS, ARM_REST, POSE } from './actions.js';
@@ -160,7 +160,7 @@ MACE.forEach((T, i) => {
 
 ACTIONS.maceFlip = flipSlam(DOWN, AFTER); // 더블 점프 공격 (equipment.js acts)
 
-// 심판의 일격 (퇴마사): 웅크렸다가 앞으로 뛰어오르며 메이스를 머리 뒤로 젖히고, 내려앉는 순간 땅을 쾅 찍는다 (나아가는 것은 main.js MACE_LEAP)
+// 심판의 일격 (성전사): 웅크렸다가 앞으로 뛰어오르며 메이스를 머리 뒤로 젖히고, 내려앉는 순간 땅을 쾅 찍는다 (나아가는 것은 main.js MACE_LEAP)
 export const MACE_LEAP = [0.12, 0.62]; // 발이 떠 있는 동안 (초)
 ACTIONS.maceSlam = {
   duration: 1.15, equip: 'woodCross', rate: 40, rootRate: 60, hitAt: (MACE_LEAP[1] + 0.02) / 1.15,

@@ -144,7 +144,7 @@ export function setupRaid(room) {
     return true;
   }
 
-  // 기절 (퇴마사 심판의 일격 · 기사 패링, index.js monHit 피해 0): 하던 패턴이 끊기고 sec 초 동안 멈춘다. 받아들였으면 true
+  // 기절 (성전사 심판의 일격 · 기사 패링, index.js monHit 피해 0): 하던 패턴이 끊기고 sec 초 동안 멈춘다. 받아들였으면 true
   function stun(sid, sec) {
     if (!inside.has(sid) || S.killedAt || !(sec > 0)) return false;
     boss.stun = Math.max(boss.stun, Math.min(sec, STATUS.stun.time));

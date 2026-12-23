@@ -105,7 +105,7 @@ handlers.healGot({ sessionId: 'b' }, 99999); assert.equal(h2.pk, n);
 handlers.healGot({ sessionId: 'b' }, 99999); assert.equal(h2.pk, n, '한 번 힐에 한 번만');
 console.log('healer.check: ok', { '힐 Lv10·20·30': [10, 20, 30].map((l) => healAmount(crossAtk(l))), '축복 Lv20': b20, '축복 Lv40': b40 });
 
-// ── 2차 무기 셋 (사제 · 음유시인 · 퇴마사): 힐·축복은 못 쓰고(나무 십자가로만), 2차 스킬의 양은 늘 십자가 배수로 ──
+// ── 2차 무기 셋 (사제 · 음유시인 · 성전사): 힐·축복은 못 쓰고(나무 십자가로만), 2차 스킬의 양은 늘 십자가 배수로 ──
 {
   const { JOB2, JOB2_LEVEL, job2Options, skillOf } = await import('../shared/world.js');
   const { job2Pick, job2Complete, job2Clear } = await import('./job2.js');
@@ -221,14 +221,14 @@ console.log('healer.check: ok', { '힐 Lv10·20·30': [10, 20, 30].map((l) => he
     h2.xp = xp;
     console.log('음유시인: ok');
   }
-  // 퇴마사: 성령 회복 · 심판의 일격
+  // 성전사: 성령 회복 · 심판의 일격
   {
     const E = JOB2.exorcist, L = SKILLS.maceSlam;
     assert.ok(!E.block && E.traitDesc.includes(`${E.drain.rate * 100}%`) && E.drain.rate < E.drain.cap);
     for (const lv of [30, 40]) { // 딜탱: 패시브 없는 전사만큼, 패시브를 배운 전사보다는 약하게
       const of = (job, j2) => abilitiesOf(statsOf(lv, job), lv, job, [], j2), e = of('healer', 'exorcist'), h = of('healer', 'priest'), w = of('warrior');
       assert.ok(e.hpMax > h.hpMax * 1.49 && e.def > h.def * 1.39 && e.hpMax <= w.hpMax && e.def <= w.def, `딜탱 Lv${lv}`);
-      console.log(`퇴마사 Lv${lv}`, e.hpMax, e.def, '전사', w.hpMax, w.def);
+      console.log(`성전사 Lv${lv}`, e.hpMax, e.def, '전사', w.hpMax, w.def);
     }
     assert.ok(E.traitDesc.includes('50%') && E.traitDesc.includes('40%'));
     assert.ok(L.stun > 0 && L.stun <= 1 && L.desc.includes(`${L.stun}초`), '기절은 서버가 1초까지만 전한다');
@@ -241,7 +241,7 @@ console.log('healer.check: ok', { '힐 Lv10·20·30': [10, 20, 30].map((l) => he
     assert.equal(Object.values(ANIM).filter((v) => v === ANIM.MACE_RUSH).length, 1, '응징의 돌격 동작 번호는 하나뿐');
     assert.ok(knowsSkill('maceRush', [], 'healer', 35, 'exorcist') && !knowsSkill('maceRush', [], 'healer', 34, 'exorcist') && !knowsSkill('maceRush', [], 'healer', 40, 'priest'));
     assert.ok(R.desc.includes(`${R.hits}번`) && R.power * R.hits > L.power, '한 마리에게는 심판의 일격보다 세다');
-    console.log('퇴마사: ok');
+    console.log('성전사: ok');
   }
   h2.en = '';
   Object.assign(h2, { j2: '', t: TOOLS.indexOf('club') }); t += 60000;

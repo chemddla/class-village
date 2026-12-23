@@ -123,7 +123,7 @@ for (const [name, def] of Object.entries(ACTIONS)) {
   assert.ok(Math.abs(rig.root.position.y) < 0.01);
 }
 
-// 5) 퇴마사 메이스 3타: 다음 타는 앞 타가 넘겨준 자세 그대로 시작하고, 한 타 안에서도 몸이 한 장면(1/60초)에 툭 튀지 않는다
+// 5) 성전사 메이스 3타: 다음 타는 앞 타가 넘겨준 자세 그대로 시작하고, 한 타 안에서도 몸이 한 장면(1/60초)에 툭 튀지 않는다
 {
   const { MACE } = await import('./mace-actions.js');
   const pose = (i, sec, from) => { const P = {}, fx = {}; ACTIONS[`maceSwing${i + 1}`].fn(sec / MACE[i].dur, P, fx, sec, 0, from); return { ...P, ...Object.fromEntries([...fx.oneHand.arm, ...fx.oneHand.dir].map((x, n) => [`grip${n}`, x])) }; };

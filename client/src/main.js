@@ -138,7 +138,7 @@ import { createShield } from './shield.js'; // 보호막 (체력보다 먼저 �
 import { createShieldGlow } from './shield-glow.js'; // 몸을 감싸는 둥근 막 (여기서는 셰이더 미리 준비용)
 import { startEmojiIcons } from './emoji-icons.js';
 import { itemSvg, toolSvg, armorSvg, houseSvg, clothSvg } from './item-icons.js';
-import { MACE, MACE_LEAP } from './villager/mace-actions.js'; // 퇴마사 메이스 3타 박자 · 심판의 일격
+import { MACE, MACE_LEAP } from './villager/mace-actions.js'; // 성전사 메이스 3타 박자 · 심판의 일격
 import { maceRushSpeed } from './villager/mace-rush-actions.js'; // 응징의 돌격
 import { CROSS_TOOL, isCross, crossAtk, healAmount, blessAmount, barrierAmount, wardAmount } from '../../shared/healer.js';
 import { eul, eun, iga, ro } from '../../shared/josa.js';
@@ -1525,7 +1525,7 @@ function startStance(char) {
 }
 // 기사 방패 들기 (SKILLS.guard): 키를 누르고 방패를 세운 채 버티는 중
 const guarding = () => local.act === ANIM.GUARD_KNIGHT && local.actLeft > 0;
-const steady = () => local.actLeft > 0 && (local.act === ANIM.MACE_SLAM || local.act === ANIM.MACE_RUSH || local.act === ANIM.PROTECT_CAST || local.act === ANIM.FIRE_NOVA || local.act === ANIM.DISCHARGE || local.act === ANIM.ICE_STORM || EXECUTES.has(local.act) || local.act === ANIM.STAR_STORM || isMaceSwing(me, local.act)); // 몬스터에게 맞아도 끊기지 않는 동작 (퇴마사 메이스 공격 · 심판의 일격 · 사제 보호 · 불꽃 폭발 · 아이스스톰)
+const steady = () => local.actLeft > 0 && (local.act === ANIM.MACE_SLAM || local.act === ANIM.MACE_RUSH || local.act === ANIM.PROTECT_CAST || local.act === ANIM.FIRE_NOVA || local.act === ANIM.DISCHARGE || local.act === ANIM.ICE_STORM || EXECUTES.has(local.act) || local.act === ANIM.STAR_STORM || isMaceSwing(me, local.act)); // 몬스터에게 맞아도 끊기지 않는 동작 (성전사 메이스 공격 · 심판의 일격 · 사제 보호 · 불꽃 폭발 · 아이스스톰)
 function getHit(fromX, fromZ, mon = null, id = null) {
   if (isDown()) return false; // 쓰러져 누워 있는 동안은 더 맞지 않는다
   const G = SKILLS.guard;
@@ -1569,7 +1569,7 @@ function getHit(fromX, fromZ, mon = null, id = null) {
     me.setPose(me.x, me.z, Math.atan2(fromX - me.x, fromZ - me.z));
     return true;
   }
-  if (steady()) return true; // 퇴마사: 아파도 휘두르던 메이스를 멈추지 않는다
+  if (steady()) return true; // 성전사: 아파도 휘두르던 메이스를 멈추지 않는다
   ouch(fromX, fromZ, null, false); // 몬스터에게 맞음: 말풍선은 띄우지 않는다 (잠자리채로 맞을 때만)
   return true;
 }
@@ -1721,7 +1721,7 @@ function predictOuch(v) {
   v.forceAnim(ANIM.HURT, 0.6);
   v.say(OUCH_LINE, 1.5);
 }
-// 성령 회복 (퇴마사 특성): 준 피해만큼 회복. 체력이 가득이면 글자도 띄우지 않는다
+// 성령 회복 (성전사 특성): 준 피해만큼 회복. 체력이 가득이면 글자도 띄우지 않는다
 function drain(dmg) {
   const D = JOB2.exorcist.drain, got = isDown() ? 0 : Math.min(dmg * D.rate, ab.hpMax * D.cap, ab.hpMax - stats.hp);
   if (got < 0.5) return;
@@ -1798,7 +1798,7 @@ function hitFx(char, action, n = 1) {
   if (action === 'knifeExecute' || action === 'knifeExecuteUp') { executeHit(char, n); return; } // 처형
   if (action === 'fireNova') { fireNova(char); return; }
   if (action === 'iceStorm') { iceStorm(char, n); return; }
-  const leap = action === 'maceSlam' ? SKILLS.maceSlam : null; // 심판의 일격 (퇴마사): 내려찍은 둘레가 모두 맞는다
+  const leap = action === 'maceSlam' ? SKILLS.maceSlam : null; // 심판의 일격 (성전사): 내려찍은 둘레가 모두 맞는다
   const slam = !!leap || action === 'clubSlam' || action === 'swordSlam' || action === 'greatSlam' || action === 'twinSlam' || action === 'healSlam'; // 대검 더블 점프 공격도 땅을 찍는다
   const great = greatMelee(action); // 대검사 나무 대검: 맞는 자리·세기 (client/src/great.js)
   const lunge = great?.kind === 'thrust'; // 대검 찌르기 (2차 액티브)
@@ -1811,7 +1811,7 @@ function hitFx(char, action, n = 1) {
   const gale = !!galeS;
   const whirl = action === 'swordWhirl' || action === 'knightWhirl' || action === 'twinWhirl' || great?.kind === 'whirl'; // 회전베기: 둘레 어느 쪽이든 맞고, 한 번에 SKILLS.whirl.power 배 (다섯 번)
   const strike = /^(club|sword|dagger|knight|twin)Strike$/.test(action) ? SKILLS.strike : null; // 강타 스킬: 더 멀리·넓게, 더 세게
-  const charge = action === 'maceRush' ? SKILLS.maceRush : null; // 응징의 돌격 (퇴마사 Lv 35): 달려 나가며 앞쪽을 여섯 번
+  const charge = action === 'maceRush' ? SKILLS.maceRush : null; // 응징의 돌격 (성전사 Lv 35): 달려 나가며 앞쪽을 여섯 번
   const flurry = action === 'twinFlurry'; // 연속 베기 (쌍검사 Lv 35): 앞쪽을 여덟 번
   const maceN = /^maceSwing/.test(action) ? Number(action.at(-1)) : 0; // 메이스 몇 타째 (mace-actions.js)
   const power = leap ? leap.power : charge ? charge.power : maceN ? MACE[maceN - 1].power : action === 'staffSwing3' ? STAFF_FINISH : action === 'knifeShadow' ? SKILLS.assassinStep.power : flurry ? SKILLS.twinFlurry.power : rc ? rc.power : great ? great.power : gale ? galeS.power : whirl ? SKILLS.whirl.power : strike ? strike.power : 1;
@@ -4938,7 +4938,7 @@ STEP_SWINGS.add(ANIM.STAFF_SWING3);
   HIT_DELAY[a] = STAFF[i].hit * 1000;
   if (all[i + 1]) { NEXT_SWING[a] = all[i + 1]; COMBO_AT[a] = STAFF[i].next; }
 });
-// 퇴마사 메이스 (mace-actions.js): 1타 → 2타 → 3타 → 1타로 쉬지 않고 돈다. 칠 때마다 한 걸음씩 밀고 나간다
+// 성전사 메이스 (mace-actions.js): 1타 → 2타 → 3타 → 1타로 쉬지 않고 돈다. 칠 때마다 한 걸음씩 밀고 나간다
 [ANIM.MACE1, ANIM.MACE2, ANIM.MACE3].forEach((a, i, all) => {
   ATTACKS.add(a);
   STEP_SWINGS.add(a);
