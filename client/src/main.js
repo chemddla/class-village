@@ -66,7 +66,7 @@ import { NINJA_JUMP, NINJA_DIVE, STAR_AIR_HIT } from './villager/ninja-actions.j
 import { makeNovaCharge, makeFireNova, makeBlazeBurst, makeFirePop, makeEmbers } from './fire-nova.js';
 import { makeFrostBloom, makeFrostBits, makeIceShell, makeIceBreak, iceSamples } from './ice-fx.js';
 import { NOVA_T } from './villager/flame-actions.js';
-import { DISCHARGE_T } from './villager/storm-actions.js';
+import { DISCHARGE_T, ZAP_OUT } from './villager/storm-actions.js';
 import { dischargeRays, drawRays, makeDischargeRings } from './discharge-fx.js';
 import { makeIceStorm, iceStormSample } from './ice-storm.js';
 import { BOW_PITCH, BOW_STRIKE, CHARGE, DIVE, DASH_RATE, DAGGER_CHARGE, WHIRL, GALE, KNIGHT_BASH, FLAMEBALL_T, ICE_ARROW_T, CHAIN_T, ROGUE_GALE_DASH, bowDrawn } from './villager/actions.js';
@@ -2552,6 +2552,7 @@ function zapStep(t, now) {
   for (const [key, char] of [['me', me], ...[...others].map(([sid, o]) => [sid, o.char])]) {
     if (!char || char.anim !== ANIM.STORM_ZAP || !char.root.visible) continue;
     if (char === me && !(local.act === ANIM.STORM_ZAP && local.actLeft > 0)) continue;
+    if (char.current !== 'bandZap' || char.actSec < ZAP_OUT) continue; // 손을 당겼다가 다 뻗은 순간부터 나간다
     const sock = char.villager.rig.rightSocket;
     const hand = sock.getWorldPosition(new THREE.Vector3());
     const rot = char.targetRot ?? char.root.rotation.y;
@@ -6800,7 +6801,7 @@ const input = createInput({
         if (local.actLeft > 0 || !useMana(ZAP.cost)) return;
         startAct(ANIM.STORM_ZAP);
         local.zapT = 0;
-        local.zapNext = 0.1; // 팔을 다 뻗은 뒤 첫 번
+        local.zapNext = ZAP_OUT; // 팔을 다 뻗은 뒤 첫 번
         local.zapWorn = -9;
         return;
       }

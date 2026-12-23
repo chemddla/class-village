@@ -7,6 +7,8 @@ import { FX } from './src/fx.js';
 import { TOOLS, ANIM } from '../shared/world.js';
 import { createZaps } from './src/zap.js';
 import { fillGlowLamps, GLOWS } from './src/materials.js';
+import { CHAIN_T } from './src/villager/actions.js';
+import { DISCHARGE_T, ZAP_OUT } from './src/villager/storm-actions.js';
 import { dischargeRays, drawRays } from './src/discharge-fx.js';
 import { coil, hoop, crawl, makeRise, drawRise } from './src/storm-paths.js';
 const dark = new URLSearchParams(location.search).has('dark');
@@ -20,11 +22,12 @@ const sun = new THREE.DirectionalLight('#fff6e8', dark ? 0.4 : 1.9); sun.positio
 scene.add(new THREE.Mesh(new THREE.CircleGeometry(16, 48).rotateX(-Math.PI / 2), toon(dark ? '#5f9a5a' : '#a4cf7c')));
 FX.init(scene);
 const cam = new THREE.PerspectiveCamera(38, 1.5, 0.1, 80); FX.cam = cam;
-const me = new Character('전격', 2); me.tool = TOOLS.indexOf('stormBand'); scene.add(me.root); me.setAnim(ANIM.STORM_ZAP);
-for (let i = 0; i < 20; i++) me.update(1 / 60, cam);
+// 칸마다 [동작, 되풀이하는 시간, 번개가 나가는 때, 그치는 때] (초). 없으면 가만히 서 있는다
+const ACT = { '기본 공격': [ANIM.STORM_ZAP, 2.4, ZAP_OUT, 1.7], '흘러가기': [ANIM.STORM_ZAP, 2.4, ZAP_OUT, 1.7], '허공': [ANIM.STORM_ZAP, 2.4, ZAP_OUT, 1.7], '체인 라이트닝': [ANIM.CHAIN_LIGHTNING, 3.1, CHAIN_T.fire, CHAIN_T.fire + CHAIN_T.flow], '방전': [ANIM.DISCHARGE, 2.3, DISCHARGE_T.fire, 1.9] };
+const person = () => { const c = new Character('전격', 2); c.tool = TOOLS.indexOf('stormBand'); scene.add(c.root); return c; };
 const mons = [[0.3, 3.6], [1.9, 4.6], [-1.6, 4.4]].map(([x, z]) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.42, 20, 14).translate(0, 0.42, 0), toon('#f2b7a0')); m.position.set(x, 0, z); scene.add(m); return new THREE.Vector3(x, 0.45, z); });
 let zaps; // 지금 그리는 칸의 줄기 (칸마다 따로)
-const hand = me.villager.rig.rightSocket.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0, 0.08));
+const hand = new THREE.Vector3(); // 지금 칸 캐릭터의 손바닥 앞
 const rays = [0, 1, 2].map(() => dischargeRays(6, 9)), V = (x, y, z) => new THREE.Vector3(x, y, z);
 const shock = { n: -1, arcs: [] }, rise = { n: -1, list: [] };
 const beat = {}; // 칸마다 마지막으로 불티를 튀긴 박자
@@ -43,7 +46,7 @@ const KINDS = {
     const at = (t * 5 % 1) * 3, i = Math.floor(at), s = at - i, [a, b] = ends[i];
     zaps.set('p', [a.clone().lerp(b, Math.max(0, s - 0.25)), a.clone().lerp(b, s)], { w: 2.6, dots: false, core: '#ffffff', halo: '#ffe066', haloA: 0.8 });
   },
-  '방전': (t) => { rays.forEach((r, i) => drawRays(zaps, `d${i}`, r, { x: 0, y: 0, z: 0 }, 6, (t * 1000) % 1500 - i * 150)); if (t % 1.5 < 0.45) { hit('d', t, 0.15, mons, { n: 6, power: 1.25 }); const n = Math.floor(t / 0.15); if (rise.n !== n) { rise.n = n; mons.forEach((p) => rise.list.push({ key: `r${n}${p.x}`, t0: t, s: makeRise(p.x, 0, p.z, 1.65, 0.42) })); } } rise.list = rise.list.filter((r) => t - r.t0 < 0.26); rise.list.forEach((r) => drawRise(zaps, r.key, r.s, (t - r.t0) * 1000)); },
+  '방전': (t) => { rays.forEach((r, i) => drawRays(zaps, `d${i}`, r, { x: 0, y: 0, z: 0 }, 6, t * 1000 - i * 150)); if (t < 0.45) { hit('d', t, 0.15, mons, { n: 6, power: 1.25 }); const n = Math.floor(t / 0.15); if (rise.n !== n) { rise.n = n; mons.forEach((p) => rise.list.push({ key: `r${n}${p.x}`, t0: t, s: makeRise(p.x, 0, p.z, 1.65, 0.42) })); } } rise.list = rise.list.filter((r) => t - r.t0 < 0.26); rise.list.forEach((r) => drawRise(zaps, r.key, r.s, (t - r.t0) * 1000)); },
   '감전': (t) => { // 게임처럼 0.11초마다 새 자리에서 0.09초 동안
     const n = Math.floor(t / 0.11);
     if (n !== shock.n) { shock.n = n; shock.arcs = mons.flatMap((c) => [crawl(c, 0.42), crawl(c, 0.42)]); mons.forEach((c) => { if (Math.random() < 0.25) zaps.sparks(c.x, c.y, c.z, { n: 1, floor: 0, power: 0.6 }); }); }
@@ -59,7 +62,7 @@ const VIEWS = { game: [[5.2, 4.2, -2.6], [0, 0.5, 1.9]], close: [[4.6, 1.9, 0.9]
 const cells = Object.keys(KINDS).map((name) => {
   const group = new THREE.Group(), tag = document.createElement('span');
   scene.add(group); tag.textContent = name; document.getElementById('grid').append(tag);
-  return { name, group, tag, zaps: createZaps(group) };
+  return { name, group, tag, zaps: createZaps(group), me: person(), at: Infinity };
 });
 document.getElementById('grid').append(renderer.domElement);
 let view = 'game', slow = 1, W = 0, H = 0, cols = 1;
@@ -78,11 +81,16 @@ button('느리게', false, (b) => { slow = slow === 1 ? 0.2 : 1; b.classList.tog
 button(dark ? '낮으로' : '밤으로', false, () => { location.search = dark ? '' : '?dark'; });
 let t = 0, last = performance.now();
 renderer.setAnimationLoop((now) => {
-  t += Math.max(0, Math.min(0.05, (now - last) / 1000)) * slow; last = now;
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)) * slow; t += dt; last = now;
   const [p, l] = VIEWS[view]; cam.position.set(...p); cam.lookAt(...l); cam.updateMatrixWorld();
   for (const c of cells) {
-    GLOWS.clear(); zaps = c.zaps; KINDS[c.name](t); zaps.update(t); fillGlowLamps(cam);
-    for (const o of cells) o.group.visible = o === c;
+    const [anim, loop, from, to] = ACT[c.name] ?? [ANIM.IDLE, 1e9, 0, 1e9];
+    if ((c.at += dt) >= loop) { c.at = 0; c.me.setAnim(ANIM.IDLE); c.me.setAnim(anim); }
+    if (anim === ANIM.STORM_ZAP && c.at > to) c.me.setAnim(ANIM.IDLE);
+    c.me.update(dt, cam); c.me.root.updateMatrixWorld(true);
+    c.me.villager.rig.rightSocket.getWorldPosition(hand).z += 0.08;
+    GLOWS.clear(); zaps = c.zaps; if (c.at >= from && c.at < to) KINDS[c.name](ACT[c.name] ? c.at - from : t); zaps.update(t); fillGlowLamps(cam);
+    for (const o of cells) o.group.visible = o.me.root.visible = o === c;
     const y = renderer.domElement.clientHeight - c.y - H; // 그리는 자리는 아래에서부터 센다
     renderer.setViewport(c.x, y, W, H); renderer.setScissor(c.x, y, W, H);
     renderer.render(scene, cam);

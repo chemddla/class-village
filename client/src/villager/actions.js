@@ -2672,27 +2672,6 @@ Object.assign(ACTIONS, {
     },
   },
   bookFire: fireFromRaised(1, 'bookBolt'),
-  // ── 나무 팔찌 (전격술사) 기본 공격 '전격': 오른팔을 앞으로 쭉 뻗어 손바닥을 펴고, 손끝에서 대상까지 번개를 내뿜는다 (꾹 누르는 동안 계속)
-  // 왼팔은 오른팔 아래를 받치듯 반쯤 앞으로. 번개가 뿜어지는 동안 팔이 부르르 떨리고 몸이 살짝 뒤로 밀린다. 팔찌 사이 전기는 fx.charge 로 세게
-  bandZap: {
-    duration: 0.18, hold: true, equip: 'staff',
-    fn(u, P, fx, sec) {
-      const k = sm(u, 0, 1); // 처음 0.18초 동안 팔을 뻗는다
-      const buzz = Math.sin(sec * 90) * 0.03 + Math.sin(sec * 57) * 0.02; // 부르르
-      P['shoulderR.rx'] = (-1.42 + buzz) * k;
-      P['elbowR.rx'] = -0.08 * k;
-      P['handR.rx'] = -0.75 * k; // 손목을 젖혀 손바닥이 앞을 보게
-      P['shoulderR.rz'] = -ARM_REST + (ARM_REST + 0.08) * k;
-      P['shoulderL.rx'] = (-0.75 + buzz * 0.5) * k;
-      P['elbowL.rx'] = -0.9 * k;
-      P['shoulderL.rz'] = ARM_REST - (ARM_REST - 0.2) * k;
-      fx.shoulderIn = 0;
-      P['spine.rx'] = (P['spine.rx'] ?? 0) + (-0.06 + buzz * 0.3) * k; // 뿜는 힘에 살짝 뒤로
-      P['spine.ry'] = (P['spine.ry'] ?? 0) - 0.12 * k; // 오른 어깨를 앞으로
-      fx.glow = 0;
-      fx.charge = (1.2 + 0.4 * Math.sin(sec * 31)) * k;
-    },
-  },
   // 쾌속 (로그): 단검을 손안에서 휙 한 바퀴 돌려 쥐며 몸을 낮췄다가, 쭉 일어나며 두 팔을 벌려 바람을 두른다 (일어나는 순간 hitAt)
   rogueHaste: {
     duration: 0.55, hitAt: 0.5, equip: 'dagger',
@@ -2709,31 +2688,6 @@ Object.assign(ACTIONS, {
       P['shoulderL.rz'] = ARM_REST + 0.9 * open;
       P['shoulderL.rx'] = -0.5 * Math.max(0, low) - 0.3 * open;
       P['head.rx'] = -0.15 * open;
-    },
-  },
-  // 체인 라이트닝: 두 손을 가슴 앞에 모아 전기를 모으다가 (부르르) 오른팔을 쭉 뻗어 번개를 날리고, 전류가 도는 동안 뻗은 채 버틴다
-  bandChain: {
-    duration: CHAIN_T.end, hitAt: CHAIN_T.fire / CHAIN_T.end, equip: 'staff',
-    fn(u, P, fx, sec) {
-      const T = CHAIN_T, t = u * T.end;
-      const c = sm(t, 0, 0.28) * (1 - sm(t, T.fire + T.flow, T.end)); // 팔을 들었다가 끝에 내린다
-      const f = sm(t, T.charge, T.fire); // 0 모으는 자세 → 1 뻗은 자세
-      const gather = t < T.charge ? sm(t, 0.1, T.charge) : 1;
-      const buzz = (Math.sin(sec * 90) * 0.03 + Math.sin(sec * 57) * 0.02) * (t < T.charge ? gather : 1);
-      const mix = (a, b) => a + (b - a) * f;
-      P['shoulderR.rx'] = mix(-0.85 + buzz, -1.42 + buzz) * c;
-      P['elbowR.rx'] = mix(-1.25, -0.08) * c;
-      P['handR.rx'] = mix(-0.2, -0.75) * c;
-      P['shoulderR.rz'] = -ARM_REST + (ARM_REST + mix(0.32, 0.08)) * c;
-      P['shoulderL.rx'] = mix(-0.85 - buzz, -0.75 + buzz * 0.5) * c;
-      P['elbowL.rx'] = mix(-1.25, -0.9) * c;
-      P['handL.rx'] = mix(-0.2, 0) * c;
-      P['shoulderL.rz'] = ARM_REST - (ARM_REST - mix(-0.05, 0.2)) * c;
-      fx.shoulderIn = 0;
-      P['spine.rx'] = (P['spine.rx'] ?? 0) + mix(0.07 + buzz * 0.3, -0.07 + buzz * 0.3) * c; // 모을 땐 살짝 웅크리고, 뻗으면 뒤로
-      P['spine.ry'] = (P['spine.ry'] ?? 0) - 0.14 * f * c;
-      fx.glow = 0;
-      fx.charge = t < T.fire ? (0.3 + 1.3 * gather) * (1 + 0.15 * Math.sin(sec * 37)) : (1.2 + 0.4 * Math.sin(sec * 31)) * c;
     },
   },
   // 아이스 애로우: 책 쏘기 몸짓을 모으는 동안만 길게 (ICE_ARROW_T). 손에 모이는 눈꽃 결정이 마법 볼보다 크게 부푼다
