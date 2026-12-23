@@ -16,6 +16,7 @@ import './healer-actions.js'; // 힐러 십자가 내려찍기 (ACTIONS 에 더�
 import './harp-actions.js'; // 음유시인 하프 안기·튕기기 (ACTIONS 에 더한다)
 import './assassin-actions.js'; // 어쌔신 나이프 찌르기 (ACTIONS 에 더한다)
 import './flame-actions.js'; // 화염술사 불꽃 폭발 (ACTIONS 에 더한다)
+import './frost-actions.js'; // 빙결술사 아이스스톰 (ACTIONS 에 더한다)
 import './storm-actions.js'; // 전격술사 방전 (ACTIONS 에 더한다)
 import './hunt-actions.js'; // 사냥꾼 덫 설치 동작 (ACTIONS 에 더한다)
 import './work-actions.js'; // 고양이 NPC 가 건물에서 일하는 동작 (ACTIONS 에 더한다)

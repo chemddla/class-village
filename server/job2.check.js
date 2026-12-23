@@ -346,6 +346,14 @@ console.log('2차 전직 퀘스트 검사 통과');
   assert.deepEqual(Object.keys(IA.weapons), ['frostBook']);
   assert.equal(IA.weapons.frostBook, ANIM.ICE_ARROW);
   assert.ok(IA.mp > 0 && IA.cool > 0 && IA.power > 1);
+  // 아이스스톰 (Lv 35): 2차 전직하고 35가 되면 저절로 · 나무 마법책으로만 · 끝까지 쓰면 여러 번 얼릴 만큼 맞는다 · 마나가 가득하면 끝까지 쓸 수 있다
+  const W = await import('../shared/world.js');
+  const IS = SKILLS.iceStorm, ticks = Math.floor(IS.dur / IS.gap + 1e-9), mage35 = W.abilitiesOf(W.statsOf(35, 'mage'), 35, 'mage', [], 'frost');
+  assert.ok(IS.j2 === 'frost' && IS.type === 'active' && IS.lv === 35 && IS.el === 'ice');
+  assert.deepEqual(IS.weapons, { frostBook: ANIM.ICE_STORM });
+  assert.ok(W.knowsSkill('iceStorm', [], 'mage', 35, 'frost') && !W.knowsSkill('iceStorm', [], 'mage', 34, 'frost') && !W.knowsSkill('iceStorm', [], 'mage', 40, 'flame'));
+  assert.ok(IS.stack > 1 && ticks >= IS.stack * 2, '톡 눌러서는 얼지 않고, 끝까지 쓰면 두 번 얼릴 수 있다');
+  assert.ok(IS.mp + IS.mpHit * ticks < mage35.mpMax);
   assert.deepEqual(burnRoll(0.3, 0.2), { chance: Math.min(1, STATUS.burn.chance * 1.3 * 0.8), time: Math.min(STATUS.burn.max, Math.max(STATUS.burn.min, STATUS.burn.time * 1.3 * 0.8)) }, '화상 셈은 그대로');
 }
 

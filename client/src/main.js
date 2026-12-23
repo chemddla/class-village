@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Client, getStateCallbacks } from 'colyseus.js';
 import {
   ANIM, COLORS, TOOLS, STONE_UP, ZAP_UP, weaponAtk, mergeLook, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
-  WEAPON_KIND, TOOL_KIND, ARROW, BOLTS, AMMO_OLD, DOG_NAME, dogCoat, dogOn, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, dgGateOf, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, PLAZA_BIRDS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, snapGrid, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, WILD_FRUITS, FRUIT_NAMES, FRUIT_HEAL, fruitHealText, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, mainXp, MAIN_STEPS, statsOf, abilitiesOf, defCut, resistCut, RESIST_MAX, elemAtkMult, ELEM_ATK_MAX, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS, weaponStat, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, swingAs, JOB2_TOOL, bowSpec, farMult, STATUS, burnRoll, fireRes, freezeRoll, iceRes, shockRoll, elecRes, ZAP,
+  WEAPON_KIND, TOOL_KIND, ARROW, BOLTS, AMMO_OLD, DOG_NAME, dogCoat, dogOn, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, dgGateOf, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, PLAZA_BIRDS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, snapGrid, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, WILD_FRUITS, FRUIT_NAMES, FRUIT_HEAL, fruitHealText, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, mainXp, MAIN_STEPS, statsOf, abilitiesOf, defCut, resistCut, RESIST_MAX, elemAtkMult, ELEM_ATK_MAX, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS, weaponStat, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, swingAs, JOB2_TOOL, bowSpec, farMult, STATUS, BOSS_KINDS, burnRoll, fireRes, freezeRoll, iceRes, shockRoll, elecRes, ZAP,
   SKILLS, SKILL_TYPES, SKILL_QUESTS, PASSIVE_LV, passiveId, passiveIds, skillOf, JOB_STRIKE, inStrike, inWhirl, inGale, knowsSkill as knowsSkillOf, ACTIVE_QUEST, activeStep, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, MUSHROOMS, MUSH_BY_ID, flowerSpotItem, PICK_FLOWER_REACH, FLOWERS_GONE, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind, inOrchard,
   BUILT_HOOK, SIGNS_GONE, BRIDGE, RIVER_HALF_WIDTH, riverCenterZ, GIFT_TIERS, giftTier, giftHall, PLOTS, PHARM_BENCH, FORGE_BENCH, HOUSE_LOT, inLot, FIELD, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
   TELEPORT, canTeleport, PLAYER_STATUS, hitChance, monAvoid, dodgeChance, monAcc,
@@ -68,6 +68,7 @@ import { makeFrostBloom, makeFrostBits, makeIceShell, makeIceBreak, iceSamples }
 import { NOVA_T } from './villager/flame-actions.js';
 import { DISCHARGE_T } from './villager/storm-actions.js';
 import { dischargeRays, drawRays, makeDischargeRings } from './discharge-fx.js';
+import { makeIceStorm, iceStormSample } from './ice-storm.js';
 import { BOW_PITCH, BOW_STRIKE, CHARGE, DIVE, DASH_RATE, DAGGER_CHARGE, WHIRL, GALE, KNIGHT_BASH, FLAMEBALL_T, ICE_ARROW_T, CHAIN_T, ROGUE_GALE_DASH, bowDrawn } from './villager/actions.js';
 import { TWIN_RUSH, TWIN_FLURRY } from './villager/dual-actions.js'; // 돌진베기: 베면서 내달리는 동안
 import { rushNext, rushKeep, rushText } from './dual.js'; // 쌍검사 특성 몰아치기
@@ -971,7 +972,7 @@ function updateStats(dt) {
   }
   if (!isDown()) stats.hp = Math.min(ab.hpMax, stats.hp + ab.hpRegen * dt); // 쓰러져 있는 동안은 0 그대로
   const zapping = local.act === ANIM.STORM_ZAP && local.actLeft > 0; // 전격을 내뿜는 동안도 차지 않는다 (차오르는 양이 드는 양을 메워 줄지 않던 것)
-  const spinning = local.act === ANIM.GREAT_WHIRL && local.actLeft > 0; // 대회전 동안도
+  const spinning = (local.act === ANIM.GREAT_WHIRL || local.act === ANIM.ICE_STORM) && local.actLeft > 0; // 대회전·아이스스톰 동안도
   if (!guarding() && !zapping && !spinning) stats.mp = Math.min(ab.mpMax, stats.mp + ab.mpRegen * dt); // 기사 방패 들기 동안은 마나가 차지 않는다
   for (const k of ['hp', 'mp']) {
     // 잔상: 줄어든 자리에 잠깐(0.4초) 머물렀다가 빠르게 따라 내려온다 (차오를 때는 바로 같이)
@@ -1433,7 +1434,7 @@ function startStance(char) {
 }
 // 기사 방패 들기 (SKILLS.guard): 키를 누르고 방패를 세운 채 버티는 중
 const guarding = () => local.act === ANIM.GUARD_KNIGHT && local.actLeft > 0;
-const steady = () => local.actLeft > 0 && (local.act === ANIM.MACE_SLAM || local.act === ANIM.FIRE_NOVA || local.act === ANIM.DISCHARGE || isMaceSwing(me, local.act)); // 몬스터에게 맞아도 끊기지 않는 동작 (퇴마사 메이스 공격 · 심판의 일격 · 불꽃 폭발)
+const steady = () => local.actLeft > 0 && (local.act === ANIM.MACE_SLAM || local.act === ANIM.FIRE_NOVA || local.act === ANIM.DISCHARGE || local.act === ANIM.ICE_STORM || isMaceSwing(me, local.act)); // 몬스터에게 맞아도 끊기지 않는 동작 (퇴마사 메이스 공격 · 심판의 일격 · 불꽃 폭발 · 아이스스톰)
 function getHit(fromX, fromZ, mon = null, id = null) {
   if (isDown()) return false; // 쓰러져 누워 있는 동안은 더 맞지 않는다
   const G = SKILLS.guard;
@@ -1701,6 +1702,7 @@ function hitFx(char, action, n = 1) {
   if (action === 'staffFireball') { arrows.shoot(char, char === me, 0, true, 1.5, { fire: SKILLS.fireball.radius }); return; } // 파이어볼: 화염 구체 (터지는 것은 boltBurst)
   if (action === 'staffBolt' || action === 'staffFire' || action === 'staffBig') { arrows.shoot(char, char === me, 0, true, action === 'staffBig' ? BOLT.big : 1); return; } // 지팡이 끝에서 에너지 볼 (다 모아 쏘면 크게)
   if (action === 'fireNova') { fireNova(char); return; }
+  if (action === 'iceStorm') { iceStorm(char, n); return; }
   const leap = action === 'maceSlam' ? SKILLS.maceSlam : null; // 심판의 일격 (퇴마사): 내려찍은 둘레가 모두 맞는다
   const slam = !!leap || action === 'clubSlam' || action === 'swordSlam' || action === 'greatSlam' || action === 'twinSlam' || action === 'healSlam'; // 대검 더블 점프 공격도 땅을 찍는다
   const great = greatMelee(action); // 대검사 나무 대검: 맞는 자리·세기 (client/src/great.js)
@@ -2128,6 +2130,47 @@ function fireNova(char) {
     showDamage(m.dmg, k, m.x, y + m.y + 0.5, m.z, em, S.el);
   }
   if (mine) FX.hitstop(any ? 0.09 : 0.03);
+}
+// 아이스스톰 (빙결술사 Lv 35): n 1 은 폭풍을 피우는 때, 그 뒤로 SKILLS.iceStorm.gap 초마다 둘레 radius m 의 몬스터가 모두 맞는다 (밀리지 않는다: 장판 밖으로 나가지 않게)
+const storms = new WeakSet(); // 지금 폭풍이 도는 캐릭터 (도중에 보이기 시작한 친구도 다음 맞히는 때에 피운다)
+const stormHits = new Map(); // 내 폭풍: 몬스터 → 얼기까지 맞은 횟수 (보스는 한 번 언 뒤 -Infinity: 이번에는 더 얼지 않는다)
+function iceStorm(char, n) {
+  const S = SKILLS.iceStorm, mine = char === me;
+  if (mine && n === 1) stormHits.clear();
+  if (!storms.has(char)) {
+    storms.add(char);
+    const alive = () => { const on = char.anim === ANIM.ICE_STORM && !!char.root.parent && char.root.visible; if (!on) storms.delete(char); return on; };
+    arrows.addBurst(makeIceStorm(() => ({ x: char.root.position.x, y: char.groundY, z: char.root.position.z }), alive, S.radius, LOW ? 1 : 0));
+  }
+  if (n === 1) return;
+  const { x, z } = char, y = char.groundY;
+  if (mine) {
+    const cost = Math.min(stats.mp, S.mpHit);
+    stats.mp -= cost;
+    mpSpent += cost;
+    spookBugs((b) => Math.hypot(b.x - x, b.z - z) < S.radius);
+  }
+  const near = (mx, mz) => Math.hypot(mx - x, mz - z) < S.radius;
+  let any = false;
+  for (const mon of hereMonsters()) {
+    if (!mine && mon.id) continue; // 남의 폭풍: 함께 잡는 몬스터는 그 학생이 보낸 피해로 (monHit)
+    const was = !!mon.frozen, k = rollHit(mine, mon.stats), em = elemOn(mon, S.el);
+    const m = mon.tryHit(x, z, near, mine, S.power * em * elemAtkOn(mine, S.el) * k * dmgRoll((mine ? ab : BASE_AB).spread) * atkOf(mine, 'frostBook'), 0);
+    if (!m) continue;
+    if (k) hitFrost(m.x, y + m.y, m.z, m.x - x, m.z - z, k > 1);
+    if (mine) {
+      let frz = 0;
+      if (k && !was && !m.dead) {
+        const c = (stormHits.get(mon) ?? 0) + 1;
+        if (c >= S.stack) frz = tryFreeze(mon, m, k, S.el, true);
+        stormHits.set(mon, c < S.stack ? c : BOSS_KINDS.has(m.kind) ? -Infinity : 0);
+      }
+      reportHit(mon, m, x, z, k, 0, 0, S.el, frz);
+      if (!any) wearTool('frostBook'); // 한 번 맞힐 때 1만 닳음
+    }
+    any = true;
+    showDamage(m.dmg, k, m.x, y + m.y + 0.5, m.z, em, S.el);
+  }
 }
 // 석궁 볼트·표창 유도 (표창은 아주 살짝만: arrows.js STAR_SEEK): 날아가는 줄에서 옆으로 SEEK.side m 안에 있는, 앞 SEEK.range m 안의 가장 가까운 몬스터 (조준선이 없어 살짝 빗나간 것을 맞게)
 // 각도가 아니라 줄에서 떨어진 거리로 고른다: 가까이 와서 옆에 있는 몬스터를 보고 갑자기 꺾이지 않게
@@ -4726,6 +4769,7 @@ const STRIKE_CHARGE = {
   [ANIM.HEAL_CAST]: HealerFx.GATHER.heal, [ANIM.BLESS_CAST]: HealerFx.GATHER.bless, [ANIM.PROTECT_CAST]: HealerFx.GATHER.protect, [ANIM.HEAL_ALL_CAST]: HealerFx.GATHER.heal, // 힐·축복: 초록·금빛 줄기가 십자가 구슬로 모인다
   [ANIM.STRIKE_STAFF]: { at: 0.4, tip: '끝마개', dur: 600, rate: 26, life: 0.45, radius: [0.8, 1.4], colors: [0x7dd6ff, 0xbfeaff, 0x4fb4ff] },
 };
+ATTACKS.add(ANIM.ICE_STORM).add(ANIM.ICE_STORM_END); // 아이스스톰: 도는 동안은 아래 움직임 처리로만 천천히 걷는다
 addGreatTables({ ATTACKS, STRIKE_STEP, STRIKE_CHARGE, NEXT_SWING, COMBO_AT, STEP_SWINGS, HIT_DELAY }); // 대검 동작: 못 움직임 · 강베기 내딛기 · 기 모으기 빛줄기 · 기본 공격 3타 이어 치기
 // 어쌔신 나무 나이프 (assassin-actions.js): 찌르기 1타 → 2타 → 3타에서 끝 (누르고 있으면 다시 1타). 3타는 앞발을 내딛으며 조금 나아간다
 // 타격 때 = 동작 길이 × hitAt · 넘어가는 때 = 찔러 뻗은 끝 자세 (길이 × 끝 키)
@@ -4836,7 +4880,7 @@ function renderSkills() {
     const meta = s.type === 'active'
       // 피해가 없는 스킬(은신처럼 몸에 거는 것)은 지속 시간을 보이고 피해·속성은 뺀다
       ? s.heal || s.buff || s.barrier ? healerMeta(s) : s.power == null && s.dur ? `<span>마나 ${s.mp}</span><span>다시 쓰기까지 ${s.cool}초</span><span>${s.dur}초 동안</span><span>${weaponList(s)}</span>`
-      : `<span>마나 ${s.mp}${s.mpHit ? ` + 벨 때마다 ${s.mpHit}` : ''}</span><span>다시 쓰기까지 ${s.cool}초</span><span>${s.meditate ? `마나 차는 빠르기 ${s.meditate}배 → 오래 모으면 ${s.meditateMax}배` : `피해 ${s.power}배${s.hits ? ` × ${s.hits}번` : ''}${s.splash ? ` · 둘레 ${s.splash}배` : ''}`}</span><span>${weaponList(s)}</span>${s.meditate ? '' : `<span>${ELEMENTS[s.el ?? 'neutral'].icon} ${ELEMENTS[s.el ?? 'neutral'].name}</span>`}`
+      : `<span>마나 ${s.mp}${s.mpHit ? ` + ${s.stack ? '맞힐' : '벨'} 때마다 ${s.mpHit}` : ''}</span><span>다시 쓰기까지 ${s.cool}초</span><span>${s.meditate ? `마나 차는 빠르기 ${s.meditate}배 → 오래 모으면 ${s.meditateMax}배` : `피해 ${s.power}배${s.hits ? ` × ${s.hits}번` : ''}${s.splash ? ` · 둘레 ${s.splash}배` : ''}`}</span><span>${weaponList(s)}</span>${s.meditate ? '' : `<span>${ELEMENTS[s.el ?? 'neutral'].icon} ${ELEMENTS[s.el ?? 'neutral'].name}</span>`}`
       : `<span>${s.effect}</span>`;
     // 배운 액티브 스킬: 넣을 키(Q·W·E·R·A·S·D·F)를 고르는 단추 (누른 칸에 넣고, 또 누르면 뺀다)
     const k = s.type === 'active' ? slotKey(id) : null;
@@ -7326,6 +7370,7 @@ const warmJobs = [
   // 빙결술사 얼음 (ice-fx.js): 처음 쏘거나 얼릴 때 셰이더를 만들면 그 순간 멈칫한다
   () => {
     const g = iceSamples();
+    g.add(iceStormSample());
     warmChars.push({ root: g }); // 붙잡아 둔다
     warmCompile(g);
   },
@@ -8749,6 +8794,13 @@ function updateMe(dt) {
       const w = local.act === ANIM.GALE ? GALE.dash : TWIN_RUSH.move;
       speed = glide(w, (local.act === ANIM.GALE ? SKILLS.gale : SKILLS.twinGale).dist * Math.PI / (2 * (w[1] - w[0])));
     }
+    else if (local.act === ANIM.ICE_STORM) { // 아이스스톰: 폭풍을 두른 채 방향키 쪽으로 천천히 (보는 쪽도 함께 돌아선다)
+      aimTurn(inp, dt, SWING_TURN);
+      if (inp.mag > 0) {
+        speed = WALK_SPEED * 0.6;
+        moveRot = Math.atan2(inp.x * Math.cos(moveYaw()) + inp.z * Math.sin(moveYaw()), -inp.x * Math.sin(moveYaw()) + inp.z * Math.cos(moveYaw()));
+      }
+    }
     else if (local.act === ANIM.WHIRL || local.act === ANIM.WHIRL_KNIGHT || local.act === ANIM.GREAT_WHIRL || local.act === ANIM.TWIN_WHIRL) {
       // 회전베기: 도는 동안 방향키를 누르면 그쪽으로 천천히 미끄러져 간다 (보는 쪽은 그대로, 몸만 팽이처럼 돈다)
       const u = sec / actTime(local.act);
@@ -9002,12 +9054,19 @@ function updateMe(dt) {
       if (el >= local.spinStop) { local.act = ANIM.GREAT_WHIRL_END; local.actLeft = actTime(ANIM.GREAT_WHIRL_END); }
     } else if (stats.mp < S.mpHit || !input.holding(local.skillKey ?? 'skill1')) local.spinStop = greatWhirlStop(el);
   }
+  // 아이스스톰: 키를 떼거나(적어도 한 번은 맞힌 뒤) S.dur 초가 되거나 다음에 맞힐 마나가 없으면 손을 털며 끝낸다 · 책을 내려놓으면 바로. 다시 쓰기까지는 멈춘 때부터 센다
+  if (local.act === ANIM.ICE_STORM && local.actLeft > 0) {
+    const S = SKILLS.iceStorm, el = actTime(ANIM.ICE_STORM) - local.actLeft;
+    skillCool.iceStorm = S.cool;
+    if (TOOLS[local.tool] !== 'frostBook') local.actLeft = 0;
+    else if (el >= S.dur || (el > S.gap + 0.05 && (stats.mp < S.mpHit || !input.holding(local.skillKey ?? 'skill1')))) { local.act = ANIM.ICE_STORM_END; local.actLeft = actTime(ANIM.ICE_STORM_END); }
+  }
   // 볼을 쏘던 중에 눌러 둔 스킬: 동작이 끝나면 바로 쓴다. 명상은 아직 그 키를 누르고 있을 때만 (뗐으면 그만둔 것), 다른 스킬은 누른 지 1.2초 안이면
   if (local.queued && (local.actLeft <= 0 || (local.act === ANIM.BOW_SHOT && actTime(ANIM.BOW_SHOT) - local.actLeft >= REDRAW_AT))) {
     const q = local.queued;
     local.queued = null;
     const held = input.holding(q.key ?? 'skill1');
-    if (mySkill(q.id)?.weapons[TOOLS[local.tool]] === ANIM.STRIKE_STAFF ? held : performance.now() - q.at < 1200) { local.skillKey = q.key; useSkill(q.id); }
+    if ([ANIM.STRIKE_STAFF, ANIM.ICE_STORM].includes(mySkill(q.id)?.weapons[TOOLS[local.tool]]) ? held : performance.now() - q.at < 1200) { local.skillKey = q.key; useSkill(q.id); }
   }
   // 지팡이 강타: A를 누르고 있는 동안 마나가 차는 빠르기가 2배(SKILLS.meditate.meditate)가 된다. 떼거나, 움직이거나, 맞거나, 지팡이를 내려놓으면 그만둔다 (마나가 가득해도 계속 모을 수 있다)
   // 찬 만큼은 1초마다 머리 위에 파란 숫자로 보여 준다

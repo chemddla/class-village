@@ -94,6 +94,7 @@ export const ANIM = {
   DISCHARGE: 95, // 전격술사 Lv 35 액티브 '방전': 두 팔을 엇갈려 움츠리며 전기를 모았다가, 팔다리를 활짝 펴며 둘레로 터뜨린다
   STORM_ZAP: 130, // 전격술사 기본 공격: 팔을 앞으로 뻗어 손끝에서 대상까지 이어지는 번개를 내뿜는다 (꾹 누르는 동안 계속)
   ICE_ARROW: 129, // 아이스 애로우 (빙결술사 2차 액티브): 책을 받친 채 오른손에 기를 모았다가 큰 얼음 화살을 쭉 뻗어 쏜다
+  ICE_STORM: 196, ICE_STORM_END: 197, // 빙결술사 Lv 35 액티브 '아이스스톰': 키를 누르고 있는 동안 책을 받치고 오른손을 머리 위에서 돌린다 · 떼면 손을 털며 끝낸다
   FIRE_NOVA: 94, // 화염술사 Lv 35 액티브 '불꽃 폭발': 나무 스태프에 마나를 응축했다가 땅을 찍어 둘레를 화염 폭발
   FLAMEBALL: 128, // 플레임볼 (화염술사 2차 액티브): 나무 스태프 끝에 큰 화염 구체를 더 오래 모았다가 찔러 날린다
   VOLLEY: 85, // 연사 (궁수 Lv 20 스킬): 활을 겨눈 채 시위를 세 번 빠르게 당겼다 놓아 화살 세 발을 잇달아 쏜다
@@ -677,6 +678,13 @@ export const SKILLS = {
   iceArrow: { name: '아이스 애로우', icon: '🧊', type: 'active', job: 'mage', j2: 'frost', lv: 30, mp: 30, cool: 6, power: 2.6, size: 1.7, el: 'ice', freeze: true, key: 'D',
     weapons: { frostBook: ANIM.ICE_ARROW },
     desc: '큰 얼음 화살로 몬스터 하나를 세게 맞히고 꼭 얼려요' },
+  // 아이스스톰: 키를 누르고 있는 동안 (dur 초까지) 내 둘레 radius m 장판에 얼음 바람이 돌며 gap 초마다 power 배로 맞힌다. 천천히 움직일 수 있고 폭풍이 따라다닌다
+  //   mp 는 시작할 때, mpHit 는 맞힐 때마다 든다 (도는 동안 마나가 차지 않고, 모자라면 멈춘다). cool 은 멈춘 때부터 · 맞아도 끊기지 않는다 (main.js steady)
+  //   빙결: 한 몬스터가 stack 번 맞으면 반드시 언다 (시간은 freezeRoll 그대로). 언 동안은 세지 않고, 풀리면 다시 stack 번 · 보스는 한 번 쓸 때 한 번만
+  //   서리 마력의 확률 빙결은 굴리지 않는다 (gap 초마다 굴리면 거의 내내 얼어 있다)
+  iceStorm: { name: '아이스스톰', icon: '🌨️', type: 'active', job: 'mage', j2: 'frost', lv: 35, mp: 30, mpHit: 8, cool: 12, power: 0.35, gap: 0.4, dur: 5, radius: 3.5, stack: 3, el: 'ice', key: 'F',
+    weapons: { frostBook: ANIM.ICE_STORM },
+    desc: '누르는 동안 내 둘레에 얼음 바람이 돌며 몬스터를 계속 맞혀요. 세 번 맞은 몬스터는 꼭 얼어요. 천천히 움직일 수 있고, 맞힐 때마다 마나가 들어요' },
   // 쾌속 (로그 2차 액티브): dur 초 동안 이동 빠르기 +move · 공격 빠르기 +aspd, 쓰는 순간 가속(JOB2.rogue.haste)이 바로 최대 · 구르기 쿨타임 반. 단도로만
   // 어썰트 (로그 2차 액티브): 날끝을 앞으로 겨눴다가 찌르며 보는 쪽으로 dist m 를 단숨에 내달린다(몬스터는 뚫고 지나간다).
   //   지나는 길 옆 width m 안의 몬스터를 한 번에 power 배로 찌른다
