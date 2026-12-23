@@ -1875,7 +1875,7 @@ class VillageRoom extends Room {
       if (m.ev === 'device') {
         this.devTag.set(p.name, devShort(s(m.name, 120)));
         console.log(`[기기] ${p.name} · 그래픽 ${s(m.name, 120) || '알 수 없음'} · ${s(m.os, 10)} · 화면 ${n(m.w)}x${n(m.h)}x${n(m.dpr).toFixed(2)}`
-          + ` · 코어 ${n(m.cores)} · 메모리 ${n(m.mem)}GB${m.low ? ' · 가벼운' : ''}`);
+          + ` · 코어 ${n(m.cores)} · 메모리 ${n(m.mem)}GB · 준비 ${n(m.ready)}초${m.low ? ' · 가벼운' : ''}`);
       } else if (m.ev === 'lost') {
         console.log(`[그래픽 끊김] ${p.name} · 화면 연 지 ${n(m.open)}초 · ${m.field ? '들판' : '마을'} · ${m.hidden ? '탭 가려짐' : '탭 보이는 중'}`
           + ` · 그리기 ${n(m.calls)}번 텍스처 ${n(m.tex)} 도형 ${n(m.geo)}${m.low ? ' · 가벼운' : ''}`);

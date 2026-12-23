@@ -39,6 +39,7 @@ function toHead(g, k = 1) {
   g.computeVertexNormals();
   return g;
 }
+const hyp = (x, y) => Math.sqrt(x * x + y * y); // 그림 칸마다 재는 거리: Math.hypot 은 몇 배 느리다
 const smooth = (e0, e1, x) => {
   const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
   return t * t * (3 - 2 * t);
@@ -135,9 +136,11 @@ function smallTex(key, paint, f) {
     return tex;
   });
 }
-function paintFurTexture(coat) {
-  const W = 2048;
-  const H = 1024;
+// k: 그림 크기 배율. 마을 고양이는 0.5 로 처음부터 작게 칠한다: 크게 칠한 뒤 줄이니 칸이 4배라 고양이 19마리에 로딩이 몇 초씩 길어졌다 (2026-12-23)
+function paintFurTexture(coat, k = 1) {
+  const W = 2048 * k;
+  const H = 1024 * k;
+  const dot = 4 * k; // 털끝 점 한 칸의 크기 (그림 크기가 달라도 점 크기는 같게)
   const cv = document.createElement('canvas');
   cv.width = W;
   cv.height = H;
@@ -162,7 +165,7 @@ function paintFurTexture(coat) {
       const u = 1 - t;
       const ca = u * u * p0[0] + 2 * u * t * p1[0] + t * t * p2[0];
       const ct = (u * u * p0[1] + 2 * u * t * p1[1] + t * t * p2[1]) * PI;
-      const d = Math.hypot(a - ca, th - ct);
+      const d = hyp(a - ca, th - ct);
       if (d < best) { best = d; bt = t; }
     }
     return smooth(0.014, 0, best - w * (0.45 + 0.55 * Math.sin(PI * (0.08 + 0.84 * bt))));
@@ -175,18 +178,18 @@ function paintFurTexture(coat) {
       const aa = Math.abs(a);
       c.copy(fur);
       // 얼굴 가운데(눈 사이~볼)는 옅은 크림색으로 번진다
-      c.lerp(cream, 0.4 * smooth(1, 0.2, Math.hypot(a / 0.6, (th - PI * 0.66) / (PI * 0.12))));
+      c.lerp(cream, 0.4 * smooth(1, 0.2, hyp(a / 0.6, (th - PI * 0.66) / (PI * 0.12))));
       let s = 0;
       if (coat.solid) {
         // 온몸 한 빛깔: 주둥이·턱 둘레만 살짝 밝게 번지고, 정수리 쪽은 아주 조금 짙게
         const mz = Math.min(
-          Math.hypot(aa / 0.3, (th - PI * 0.675) / (PI * 0.06)),
-          Math.hypot(aa / 0.6, (th - PI * 0.86) / (PI * 0.17)),
+          hyp(aa / 0.3, (th - PI * 0.675) / (PI * 0.06)),
+          hyp(aa / 0.6, (th - PI * 0.86) / (PI * 0.17)),
         );
         c.lerp(cream, 0.6 * smooth(1.4, 0.5, mz));
         c.lerp(stripe, 0.25 * smooth(PI * 0.45, PI * 0.1, th));
         if (coat.ticked) {
-          c.lerp(stripe, 0.4 * tick(x >> 2, y >> 2) * smooth(PI * 0.7, PI * 0.5, th)); // 털끝 점: 주둥이·턱은 깨끗하게
+          c.lerp(stripe, 0.4 * tick(Math.floor(x / dot), Math.floor(y / dot)) * smooth(PI * 0.7, PI * 0.5, th)); // 털끝 점: 주둥이·턱은 깨끗하게
           // 이마 M 자 무늬 · 눈꼬리에서 뻗는 아이라인
           let m = Math.max(brush(a, th, [0, 0.12], [0.01, 0.25], [0, 0.4], 0.03), brush(aa, th, [0.12, 0.16], [0.14, 0.28], [0.2, 0.4], 0.026));
           m = Math.max(m, brush(aa, th, [0.6, 0.56], [0.8, 0.55], [1.0, 0.53], 0.022));
@@ -207,11 +210,11 @@ function paintFurTexture(coat) {
       }
       if (coat.points) {
         // 샴 가면: 코를 가운데로 눈·주둥이를 덮는 진한 갈색 타원. 이마·뒤통수로 갈수록 크림색으로 부드럽게 옅어진다
-        const mk = Math.hypot(a / 0.78, (th - PI * 0.64) / (PI * (th < PI * 0.64 ? 0.2 : 0.26)));
+        const mk = hyp(a / 0.78, (th - PI * 0.64) / (PI * (th < PI * 0.64 ? 0.2 : 0.26)));
         c.lerp(cream, 0.5 * smooth(1.2, 2.2, aa) * smooth(PI * 0.15, PI * 0.5, th)); // 뒤통수는 살짝 짙은 크림
         c.lerp(stripe, 0.95 * smooth(1.2, 0.45, mk));
         if (coat.mitted) { // 랙돌: 코 밑 주둥이·턱은 하얗게
-          const m = Math.min(Math.hypot(aa / 0.22, (th - PI * 0.69) / (PI * 0.05)), Math.hypot(aa / 0.5, (th - PI * 0.87) / (PI * 0.15)));
+          const m = Math.min(hyp(aa / 0.22, (th - PI * 0.69) / (PI * 0.05)), hyp(aa / 0.5, (th - PI * 0.87) / (PI * 0.15)));
           c.lerp(white, smooth(1.3, 0.6, m));
         }
         const i = (y * W + x) * 4;
@@ -243,12 +246,12 @@ function paintFurTexture(coat) {
       c.lerp(stripe, s);
       // 주둥이·턱: 코 옆에서 턱 밑까지 하얗게 번진다 (경계 없이 부드럽게)
       const m = Math.min(
-        Math.hypot(aa / 0.26, (th - PI * 0.675) / (PI * 0.05)),
-        Math.hypot(aa / 0.6, (th - PI * 0.86) / (PI * 0.17)),
+        hyp(aa / 0.26, (th - PI * 0.675) / (PI * 0.05)),
+        hyp(aa / 0.6, (th - PI * 0.86) / (PI * 0.17)),
       );
       c.lerp(white, smooth(1.35, 0.6, m));
       // 웃는 얼굴: 눈 아래 볼에 옅은 분홍 홍조
-      if (coat.face === 'smile') c.lerp(blush, 0.45 * smooth(1, 0.2, Math.hypot((aa - 0.5) / 0.16, (th - PI * 0.655) / (PI * 0.035))));
+      if (coat.face === 'smile') c.lerp(blush, 0.45 * smooth(1, 0.2, hyp((aa - 0.5) / 0.16, (th - PI * 0.655) / (PI * 0.035))));
       const i = (y * W + x) * 4;
       img.data[i] = c.r * 255;
       img.data[i + 1] = c.g * 255;
@@ -637,7 +640,7 @@ export function buildCatHead(rig, coatName = 'cheese', { sink = 0, lite = false 
   cat.name = '고양이머리';
   cat.position.y = -sink;
   head.add(cat);
-  const furMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: lite ? smallTex(`${coat.label}:fur`, () => paintFurTexture(coat), 0.5) : furTexture(coat), roughness: 0.85 });
+  const furMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: lite ? cachedTex(`${coat.label}:fur:lite`, () => paintFurTexture(coat, 0.5)) : furTexture(coat), roughness: 0.85 });
 
   // 두개골
   add(cat, toHead(lite ? new THREE.SphereGeometry(1, 36, 24) : new THREE.SphereGeometry(1, 72, 48)), furMat, '얼굴'); // 96×64 에서 줄임: 크게 봐도 겉모양 차이가 없다

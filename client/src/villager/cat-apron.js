@@ -211,7 +211,7 @@ function leatherTexture(style) {
 }
 
 // ── 몸 재기 ───────────────────────────────────────────────
-const ray = new THREE.Raycaster();
+const ray = new THREE.Ray();
 // 잴 때 쓰는 몸 복사본: 뼈대로 휘는 몸(SkinnedMesh)은 광선을 쏠 때마다 모든 정점의 뼈 계산을 다시 해서,
 // 앞치마 하나 입히는 데 2천 번쯤 쏘느라 3초 넘게 멈췄다. 지금 자세 그대로 굳힌 보통 도형으로 한 번만 만들어 쓴다
 const PROXY = new Map();
@@ -227,21 +227,42 @@ function frozen(m) {
       v.applyMatrix4(m.matrixWorld);
       pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z;
     }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    if (src.index) g.setIndex(src.index);
-    g.computeBoundingSphere();
-    f = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: m.material?.side ?? THREE.FrontSide }));
-    f.updateMatrixWorld(true);
+    f = { rows: heightRows(pos, src.index), cull: (m.material?.side ?? THREE.FrontSide) === THREE.FrontSide };
     PROXY.set(m, f);
   }
   return f;
 }
+// 삼각형을 높이 칸(ROW m)마다 나눠 담는다: 잴 때 쏘는 광선은 모두 수평이라, 그 높이를 지나는 삼각형만 보면 된다
+// (광선마다 몸 전체 삼각형을 다 훑으니 고양이 19마리 앞치마에 로딩이 몇 초 걸렸다, 2026-12-23)
+const ROW = 0.01;
+function heightRows(pos, index) {
+  const rows = new Map(); // 높이 칸 → [삼각형 세 점 좌표 9개씩]
+  const count = index ? index.count : pos.length / 3;
+  for (let i = 0; i + 2 < count; i += 3) {
+    const t = [];
+    for (let k = 0; k < 3; k++) { const v = (index ? index.getX(i + k) : i + k) * 3; t.push(pos[v], pos[v + 1], pos[v + 2]); }
+    const hi = Math.floor(Math.max(t[1], t[4], t[7]) / ROW);
+    for (let r = Math.floor(Math.min(t[1], t[4], t[7]) / ROW); r <= hi; r++) {
+      let l = rows.get(r);
+      if (!l) rows.set(r, (l = []));
+      l.push(...t);
+    }
+  }
+  return rows;
+}
+const triA = new THREE.Vector3(), triB = new THREE.Vector3(), triC = new THREE.Vector3(), hitAt = new THREE.Vector3();
+// 수평 광선(dir.y = 0)이 처음 닿는 거리 (1m 안, 안 닿으면 null)
 function hitDepth(targets, origin, dir) {
   ray.set(origin, dir);
-  ray.far = 1;
-  const h = ray.intersectObjects(targets.map(frozen), false)[0];
-  return h ? h.distance : null;
+  let best = Infinity;
+  for (const m of targets) {
+    const { rows, cull } = frozen(m);
+    const l = rows.get(Math.floor(origin.y / ROW));
+    if (l) for (let i = 0; i < l.length; i += 9) {
+      if (ray.intersectTriangle(triA.fromArray(l, i), triB.fromArray(l, i + 3), triC.fromArray(l, i + 6), cull, hitAt)) best = Math.min(best, origin.distanceTo(hitAt));
+    }
+  }
+  return best <= 1 ? best : null;
 }
 // 몸 가운데 축에서 각도 th 방향으로 겉면까지의 반지름 (0 = 정면, PI = 등)
 function radiusAt(targets, y, th) {
@@ -605,7 +626,6 @@ export function buildApron(rig, styleName = 'brown') {
     buildStraps(rig, style, torso, hips, corners, leather);
     buildBelt(rig, style, torso, hips, leather);
   });
-  for (const f of PROXY.values()) { f.geometry.dispose(); f.material.dispose(); }
   PROXY.clear();
 }
 

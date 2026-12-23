@@ -190,7 +190,8 @@ function sendDevice() {
   const name = String(gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? '');
   const ua = navigator.userAgent;
   const os = /CrOS/.test(ua) ? 'ChromeOS' : /Android/.test(ua) ? 'Android' : /iPad|iPhone|Macintosh.*Mobile/.test(ua) ? 'iOS' : /Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : 'Linux';
-  room?.send('gpu', { ev: 'device', name, os, w: innerWidth, h: innerHeight, dpr: devicePixelRatio, cores: navigator.hardwareConcurrency ?? 0, mem: navigator.deviceMemory ?? 0, low: LOW ? 1 : 0 });
+  room?.send('gpu', { ev: 'device', name, os, w: innerWidth, h: innerHeight, dpr: devicePixelRatio, cores: navigator.hardwareConcurrency ?? 0, mem: navigator.deviceMemory ?? 0, low: LOW ? 1 : 0,
+    ready: Math.round((performance.getEntriesByName('main-ready')[0]?.startTime ?? 0) / 1000) }); // 마을을 다 만드는 데 걸린 초 (화면을 연 때부터)
 }
 const scene = new THREE.Scene();
 // 자리(행렬) 계산은 frame 이 그리기 직전에 보이는 것만 한다: 장면 1만 4천 개 중 1만 개가 숨긴 몬스터·다른 맵 아래라, three 가 다 하면 장면마다 4ms
@@ -9241,6 +9242,7 @@ function uncover() {
   waitMeUntil = 0;
 }
 let firstDrawn = false;
+let firstDrawnAt = 0; // 첫 장면을 그린 때: 로딩 화면 제한 시간은 여기서부터 잰다 (frame)
 const viewMatrix = new THREE.Matrix4();
 const lookV = new THREE.Vector3(); // 카메라가 바라보는 점 (매 장면 다시 씀)
 const mapChars = []; // 미니맵에 보일 친구 (매 장면 다시 씀)
@@ -9671,6 +9673,7 @@ function frame() {
   const rT1 = performance.now();
   if (!firstDrawn) {
     firstDrawn = true;
+    firstDrawnAt = performance.now();
     performance.measure('first-frame', { start: now }); // 점검용: 첫 장면(셰이더 컴파일·도형 올리기)에 걸린 시간
   } else {
     // 로딩 화면이 떠 있는 동안은 한 장면에 여러 개(40ms 까지) 만든다: 어차피 가려져 있으니 빨리 끝내는 게 낫다. 게임 중이면 한 장면에 하나만
@@ -9687,12 +9690,14 @@ function frame() {
   }
   // 로딩 화면은 셰이더 미리 준비(warmStep)가 다 끝난 뒤에 걷는다. 새로 고쳐 자동으로 돌아오는 중이면 내 캐릭터와 둘레 친구들까지 그린 뒤에:
   // 안 그러면 로딩 화면이 걷히자마자 입장 처리(0.2~0.4초)와 내 캐릭터 첫 그리기(0.4~0.6초)로 화면이 두 번 멈췄다 (2026-12-01 기록)
-  // shortcut: 25초가 지나면 그냥 걷는다 (아주 느린 기기). 새로 고쳐 돌아오는데 8초가 지나도 서버에 못 붙었으면 바로 걷는다 ("연결이 끊겼어요" 안내가 보여야 한다)
+  // shortcut: 첫 장면 뒤 40초가 지나면 그냥 걷는다 (아주 느린 기기). 새로 고쳐 돌아오는데 8초가 지나도 서버에 못 붙었으면 바로 걷는다 ("연결이 끊겼어요" 안내가 보여야 한다)
+  // 화면을 연 때가 아니라 첫 장면부터 잰다: 태블릿은 게임 코드를 처음 돌리는 데만 25~40초가 걸려, 준비가 하나도 안 됐는데 첫 장면에서 바로 걷혔다.
+  // 그래서 남은 준비(셰이더·그림 200장)를 게임 중에 하느라 들어온 뒤 30초 동안 1초씩 여러 번 멈췄다 (2026-12-23 테스트판2 기록: 멈춤 73번 중 55번이 들어온 지 1분 안)
   // 입장 버튼으로 들어갈 때(waitMeUntil)도 내 캐릭터와 둘레 친구들까지 그린 뒤에 걷는다 (coverUntilMe). 10초가 지나면 그냥 걷는다
   const waitMe = autoResume || waitMeUntil > 0;
   // villageBuild: 마을 건물·꾸밈을 처음 세우는 것(태블릿 0.4~0.6초)도 로딩 화면 뒤에서 (2026-12-16 테스트 서버 기록 [멈춤] '통신 village' 1위)
-  if (loading.isConnected && ((warm.done && (!waitMe || (me && !pendingChars.size && villageBuild))) || (waitMeUntil ? now > waitMeUntil : now > 25000)
-    || (autoResume && !room && now > 8000))) uncover();
+  if (loading.isConnected && ((warm.done && (!waitMe || (me && !pendingChars.size && villageBuild))) || (waitMeUntil ? now > waitMeUntil : now > firstDrawnAt + 40000)
+    || (autoResume && !room && now > firstDrawnAt + 8000))) uncover();
   if (warm.done) countLate(); // 미리 준비한 뒤 새로 생긴 셰이더 (서버 기록 [늦은 셰이더])
   if (me && onArena) { // 대결장 이름표: 우리 팀 푸른색 · 상대 팀 붉은색 (마을로 나가면 party.dots 가 파티 색으로 되돌린다)
     for (const [sid, o] of others) o.char.setParty(duel.tag(sid));
