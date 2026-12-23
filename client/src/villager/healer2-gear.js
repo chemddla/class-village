@@ -149,8 +149,8 @@ export const haft = (g, M, top) => {
 };
 // 네 날개 메이스. 얇은 날개 넷만 두른 수수한 모양 (초록 구슬 없음)
 export function flangeMace() {
-  const g = new THREE.Group(), M = wood(OAK), P = wood('#e0b878'), CY = 0.165;
-  haft(g, M, 0.12);
+  const g = new THREE.Group(), M = wood(OAK), P = wood('#e0b878'), CY = 0.23; // CY: 머리 높이 = 자루 길이
+  haft(g, M, CY - 0.045);
   part(new THREE.CylinderGeometry(0.0205, 0.0205, 0.125, 16), M, g, '속대', [0, CY - 0.005, 0]);
   part(new THREE.CylinderGeometry(0.0255, 0.0225, 0.014, 18), P, g, '받침', [0, CY - 0.071, 0]);
   const fin = slab(roundPoly([[0.01, -0.046], [0.027, -0.038], [0.052, -0.015], [0.052, 0.015], [0.027, 0.038], [0.01, 0.046]], 0.005), 0.0125, 0.003);
