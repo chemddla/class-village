@@ -1,4 +1,4 @@
-// 힐러 2차 무기 모형: 사제 고리 십자 지팡이 · 음유시인 세모 하프 · 퇴마사 네 날개 메이스와 방패 (고르고 남은 시안은 client/src/healer2-samples.js)
+// 힐러 2차 무기 모형: 사제 고리 십장 · 음유시인 세모 하프 · 퇴마사 네 날개 메이스와 방패 (고르고 남은 시안은 client/src/healer2-samples.js)
 // 1차 나무 십자가(woodcross.js)와 한집안: 통나무 몸 + 은은한 초록 구슬 (메이스·방패는 구슬 없이 나무만). 나무색은 제작 재료 나무
 // 도구 공간: 쥐는 곳이 원점, 손잡이→머리가 +Y, 앞뒤 면이 ±Z (equipment.js 와 같음)
 import * as THREE from 'three';
@@ -84,7 +84,7 @@ export function hold(g, size = 1) {
   return h;
 }
 
-// ── 사제: 고리 십자 지팡이 (키만 한 곧은 지팡이, 화염술사의 비틀린 숯 가지와 멀리서도 구별되게) ──
+// ── 사제: 고리 십장 (키만 한 곧은 지팡이, 화염술사의 비틀린 숯 가지와 멀리서도 구별되게) ──
 export const FOOT = -0.24;
 export const shaft = (g, M, top) => {
   part(new THREE.CylinderGeometry(0.0092, 0.0115, top - FOOT, 14), M, g, '지팡이대', [0, (top + FOOT) / 2, 0]);
@@ -112,7 +112,7 @@ export function crossStaff() {
 
 // ── 음유시인: 세모 하프. 원점 = 밑동, 줄 면이 앞(+Z) ──
 export function strings(g, list) {
-  const M = new THREE.MeshBasicMaterial({ color: '#6fbf5c', transparent: true, opacity: 0.95 }); // 투명이라 외곽선이 안 붙는다 (가는 줄은 외곽선에 묻혀 까매진다)
+  const M = new THREE.MeshBasicMaterial({ color: '#fff1d0', transparent: true, opacity: 0.95 }); // 투명이라 외곽선이 안 붙는다 (가는 줄은 외곽선에 묻혀 까매진다)
   for (const [a, b] of list) {
     const d = b.clone().sub(a), m = new THREE.Mesh(new THREE.CylinderGeometry(0.0019, 0.0019, d.length(), 6), M);
     m.name = '줄';
@@ -129,7 +129,6 @@ export function triHarp() {
   limb(g, P, [V(-0.078, 0.19, 0), V(-0.045, 0.176, 0), V(0, 0.186, 0), V(0.04, 0.222, 0), V(0.072, 0.226, 0), V(0.086, 0.205, 0)], (t) => 0.0115 - 0.0025 * Math.abs(t - 0.4), '목');
   const top = [[-0.05, 0.178], [-0.03, 0.178], [-0.01, 0.183], [0.01, 0.194], [0.03, 0.212], [0.05, 0.224]];
   strings(g, top.map(([x, y], i) => [V(x, [0.03, 0.02, 0.018, 0.02, 0.03, 0.055][i], 0), V(x, y, 0)]));
-  bead(g, [0.0755, 0.219], 0.0125, 0.007);
   return g;
 }
 // 게임에서 드는 것: 손이 아니라 몸통에 붙여 왼쪽 가슴에 기댄다 (몸통이 움직여도 하프와 두 손이 함께 간다. 두 팔 자세는 harp-actions.js)
@@ -143,7 +142,7 @@ export function woodHarp() {
   return h;
 }
 
-// ── 퇴마사: 네 날개 메이스와 방패 (한 벌) ──
+// ── 퇴마사: 네 날개 메이스 ── (방패는 쓰지 않는다. onArm·flangeShield 는 시안 보기 healer2.html 만)
 export const haft = (g, M, top) => {
   part(new THREE.CylinderGeometry(0.0135, 0.0115, top + 0.05, 14), M, g, '자루', [0, (top - 0.05) / 2, 0]);
   part(new THREE.SphereGeometry(0.0185, 18, 12).scale(1, 0.85, 1), M, g, '자루끝', [0, -0.056, 0]);
@@ -176,4 +175,3 @@ export function flangeShield() {
   part(slab(crossShape({ w: 0.0125, e: 0.0225, up: 0.112, r: 0.006 }), 0.03, 0.005), P, g, '날개');
   return g;
 }
-export const maceShield = () => onArm(flangeShield());

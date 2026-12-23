@@ -9,7 +9,7 @@ import { frostBook, BOOK_TILT, frostCharge } from './frostbook.js';
 import { stormBand, placeBand } from './stormband.js';
 import { woodCross } from './woodcross.js';
 import { bearCross } from './bearcross.js';
-import { crossStaff, woodHarp, flangeMace, maceShield } from './healer2-gear.js'; // 힐러 2차 무기
+import { crossStaff, woodHarp, flangeMace } from './healer2-gear.js'; // 힐러 2차 무기
 import { WORK_GEAR } from './work-props.js'; // 고양이 NPC 가 건물에서 일할 때 쥐는 작은 소품
 const FIRE_UP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2); // 지팡이 끝 불덩이: +Z(날아가는 쪽)를 아래로 → 꼬리가 위로
 
@@ -1058,18 +1058,15 @@ export const EQUIPMENT = {
   ...WORK_GEAR, // 건물 일 소품 (work: 쇼룸 장비 버튼에서 뺀다)
 };
 // 힐러 2차 무기: 셋 다 나무 십자가 동작을 빌려 쓴다 (as). 하프는 손이 아니라 몸통에 붙고(back · backAt) 두 팔이 감싸 안는다 (harp-actions.js)
-EQUIPMENT.crossStaff = { label: '나무 십자 지팡이', right: crossStaff, carry: [-0.92, 0], as: 'woodCross' };
+EQUIPMENT.crossStaff = { label: '나무 십장', right: crossStaff, carry: [-0.92, 0], as: 'woodCross', twoHand: -0.07, acts: { healAir: 'staffAir', healSlam: 'staffSlam', healDash: 'staffDash' } }; // 두 손으로 휘두른다: 땅 3타 · 점프 · 더블 점프 · 대시 공격 (staff-actions.js)
 EQUIPMENT.woodHarp = {
   label: '나무 하프', back: woodHarp, backAt: { pos: [0, 0, 0], rot: [0, 0, 0] }, carry: [0, 0], as: 'woodCross',
-  acts: { idle: 'harpIdle', walk: 'harpWalk', run: 'harpRun', healPound1: 'harpStrum1', healPound2: 'harpStrum2', healPound3: 'harpStrum3' },
+  acts: { idle: 'harpIdle', walk: 'harpWalk', run: 'harpRun' },
   armL: { 'shoulderL.rx': -0.16, 'shoulderL.ry': -0.3, 'shoulderL.rz': 0.71, 'elbowL.rx': -1.14, 'handL.rx': -0.18, 'handL.ry': 0, 'handL.rz': 0.01 }, // 왼팔: 바깥에서 기둥을 감싸 쥔다
 };
-{ // 메이스와 방패: 방패 든 왼팔은 기사와 같다
-  const { carryL, guardL, guardAtk } = EQUIPMENT.knightSword;
-  EQUIPMENT.woodMace = { label: '나무 메이스', right: flangeMace, left: maceShield, carry: [-0.9, 0], carryL, guardL, guardAtk, as: 'woodCross' };
-}
+EQUIPMENT.woodMace = { label: '나무 메이스', right: flangeMace, carry: [-0.9, 0], as: 'woodCross', acts: { healSlam: 'maceFlip' } };
 // 방패 팔을 옆으로 치우는(guardAtk) 목검 공격: 기본 공격 1~3타 · 점프 공격 · 더블 점프 공격 · 대시 공격
-const GUARD_ATK = new Set(['swordSlash1', 'swordSlash2', 'swordSlash3', 'swordSlash4', 'swordAir', 'swordSlam', 'swordDash', 'healPound1', 'healPound2', 'healPound3', 'healAir', 'healSlam', 'healDash']); // healPound: 퇴마사 메이스
+const GUARD_ATK = new Set(['swordSlash1', 'swordSlash2', 'swordSlash3', 'swordSlash4', 'swordAir', 'swordSlam', 'swordDash']);
 const CARRY_ACTIONS = new Set(['idle', 'walk', 'run', 'jump', 'flip', 'roll', 'wave', 'cheer']);
 const ARM_FREE = new Set(['roll', 'faint', 'hurt', 'hit', 'cuffed', 'flip']);
 

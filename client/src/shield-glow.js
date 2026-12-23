@@ -28,7 +28,7 @@ const material = () => new THREE.ShaderMaterial({
       float rim = pow(f, 2.4) * (1.0 - 0.25 * smoothstep(0.92, 1.0, f));
       float band = exp(-pow((vP.y - (fract(uTime * 0.28) * 3.0 - 1.5)) * 7.0, 2.0)) * 0.16 * (0.35 + f); // 아래에서 위로 천천히 훑는 빛
       float shine = smoothstep(0.955, 0.985, dot(n, normalize(vec3(-0.5, 0.62, 0.6)))) * 0.4; // 비눗방울처럼 왼쪽 위에 맺힌 빛
-      float a = (0.07 + rim * 0.95 + band + shine) * uOn;
+      float a = (0.07 + rim * 0.95 + band + shine) * 0.55 * uOn; // 0.55: 전체 짙기
       gl_FragColor = vec4(mix(uColor, vec3(1.0), clamp(rim * 0.2 + shine, 0.0, 1.0)), a);
       #include <colorspace_fragment>
     }`,

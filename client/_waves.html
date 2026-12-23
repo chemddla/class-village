@@ -1,0 +1,156 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>음파 시안</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;font-family:sans-serif;color:#4a3426;background:#b5dc92}canvas{display:block;position:fixed;inset:0}
+#names{position:fixed;inset:0 0 56px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr);pointer-events:none}
+#names div{border:1px solid #8fbf72;padding:8px 10px;font-weight:700;font-size:15px}#names small{display:block;font-weight:400;font-size:12px;margin-top:2px}
+#ctl{position:fixed;bottom:0;left:0;right:0;height:56px;display:flex;gap:8px;align-items:center;justify-content:center;background:#a9d688}
+button{font:inherit;font-weight:700;font-size:14px;color:#4a3426;background:#fff6e4;border:2px solid #4a3426;border-radius:10px;padding:8px 12px;cursor:pointer}button.on{background:#ffd98a}</style></head>
+<body><div id="names"></div><div id="ctl"><button id="view">보는 쪽: 옆</button><button id="slow">느리게</button></div>
+<script type="module">
+// 음유시인 하프 음파 시안 여섯 가지. 고르면 그 make 를 arrows.js 의 makeWave 자리에 옮긴다 (약속이 같다: animate(흐른 초), 원점 = 맞는 자리, +Z = 나아가는 쪽)
+import * as THREE from 'three';
+import { ANIM, TOOLS, JOB2 } from '../shared/world.js';
+import { Character } from './src/character.js';
+import { FX } from './src/fx.js';
+import { STRUM } from './src/villager/harp-actions.js';
+import * as H from './src/healer-fx.js';
+const $ = (id) => document.getElementById(id), PI = Math.PI;
+const DEEP = '#2a8fd6', MID = '#49b6f5', MAIN = '#86d6ff', PALE = '#d4f3ff';
+const { range, speed } = JOB2.bard.wave, LIFE = range / speed;
+const step01 = (x, a, b) => THREE.MathUtils.smoothstep(x, a, b), out = (x) => 1 - (1 - Math.min(1, Math.max(0, x))) ** 2;
+
+// ── 그림 ──
+function tex(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); g.lineCap = g.lineJoin = 'round'; draw(g, w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const T = {
+  moon: tex(256, 128, (g) => {
+    const m = (w, c, b) => { g.beginPath(); g.moveTo(14, 112); g.quadraticCurveTo(128, -68, 242, 112); g.quadraticCurveTo(128, -68 + w * 2, 14, 112); g.fillStyle = g.shadowColor = c; g.shadowBlur = b; g.fill(); };
+    g.globalAlpha = 0.55; m(34, DEEP, 14); g.globalAlpha = 1; m(26, MID, 5); m(17, '#b5e8ff', 3); m(8, '#fff', 2);
+  }),
+  ring: tex(256, 256, (g) => { for (const [w, c, a] of [[26, DEEP, 0.35], [17, MID, 1], [9, MAIN, 1]]) { g.globalAlpha = a; g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.arc(128, 128, 108, 0, PI * 2); g.stroke(); } }),
+  staff: tex(512, 128, (g, W) => { // 오선: 양 끝으로 갈수록 옅다
+    for (let i = 0; i < 5; i++) for (const [w, c] of [[9, DEEP], [5, MAIN]]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.moveTo(8, 18 + i * 23); g.lineTo(W - 8, 18 + i * 23); g.stroke(); }
+    g.globalCompositeOperation = 'destination-in';
+    const f = g.createLinearGradient(0, 0, W, 0); f.addColorStop(0, '#0000'); f.addColorStop(0.45, '#000'); f.addColorStop(0.9, '#000'); f.addColorStop(1, '#0000'); g.fillStyle = f; g.fillRect(0, 0, W, 128);
+  }),
+  note: tex(128, 128, (g) => {
+    const p = () => { g.beginPath(); g.ellipse(48, 96, 19, 14, -0.35, 0, PI * 2); g.moveTo(65, 92); g.lineTo(65, 22); g.quadraticCurveTo(70, 46, 96, 54); };
+    for (const [w, c] of [[24, DEEP], [11, MAIN]]) { p(); g.lineWidth = w; g.strokeStyle = c; g.stroke(); }
+    g.beginPath(); g.ellipse(48, 96, 19, 14, -0.35, 0, PI * 2); g.fillStyle = MAIN; g.fill();
+    g.beginPath(); g.ellipse(43, 92, 7, 4, -0.5, 0, PI * 2); g.fillStyle = '#fff'; g.fill();
+  }),
+  glow: tex(128, 128, (g) => { const f = g.createRadialGradient(64, 64, 0, 64, 64, 64); f.addColorStop(0, PALE); f.addColorStop(0.35, `${MAIN}c0`); f.addColorStop(1, `${MAIN}00`); g.fillStyle = f; g.fillRect(0, 0, 128, 128); }),
+  orb: tex(256, 256, (g) => {
+    const f = g.createRadialGradient(128, 128, 20, 128, 128, 108); f.addColorStop(0, `${PALE}50`); f.addColorStop(0.7, `${MAIN}90`); f.addColorStop(1, MID); g.fillStyle = f; g.beginPath(); g.arc(128, 128, 106, 0, PI * 2); g.fill();
+    g.lineWidth = 9; g.strokeStyle = DEEP; g.stroke();
+    g.fillStyle = '#fff'; g.beginPath(); g.ellipse(88, 78, 26, 15, -0.7, 0, PI * 2); g.fill();
+  }),
+};
+const PLANE = new THREE.PlaneGeometry(1, 1);
+const card = (g, map, order = 3, geo = PLANE) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })); m.renderOrder = order; g.add(m); return m; };
+// 나아가는 줄(+Z)을 축으로 돌려 카메라를 보는 방향: 그림의 위(+Y)가 앞
+const DIR = new THREE.Vector3(0, 0, 1), x = new THREE.Vector3(), y = new THREE.Vector3(), z = new THREE.Vector3(), M = new THREE.Matrix4();
+function lane(g, q) {
+  z.copy(FX.cam.position).sub(g.position).normalize(); z.addScaledVector(DIR, -0.7 * z.dot(DIR)).normalize();
+  x.crossVectors(DIR, z).normalize(); y.crossVectors(z, x);
+  return q.setFromRotationMatrix(M.makeBasis(x, y, z));
+}
+const Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), FLAT = new THREE.Quaternion().setFromEuler(new THREE.Euler(PI / 2, 0, 0));
+const wave = (build) => () => { const g = new THREE.Group(), f = build(g); g.userData.animate = (t) => f(t, t / LIFE, 1 - step01(t / LIFE, 0.65, 1)); return g; };
+
+const KINDS = [
+  ['1. 물결 세 줄', '끝이 가는 초승달 물결', wave((g) => {
+    const ms = [1.25, 0.94, 0.64].map(() => card(g, T.moon, 3, new THREE.PlaneGeometry(1, 0.5).translate(0, -0.2, 0)));
+    return (t, k, end) => { lane(g, Q); ms.forEach((m, i) => { const s = Math.max(0, t - i * 0.07), o = out(s / 0.22); m.quaternion.copy(Q); m.position.z = -i * 0.36 * o; m.scale.setScalar([1.25, 0.94, 0.64][i] * (0.35 + 0.65 * o + 0.18 * k) * (1 + 0.06 * Math.sin(t * 26 - i * 1.6))); m.material.opacity = [1, 0.8, 0.6][i] * Math.min(1, s / 0.05) * end; }); };
+  })],
+  ['2. 동그란 파문', '정한 것. 고리가 줄지어 나아가며 커진다', wave((g) => {
+    const ms = [0, 1, 2, 3].map(() => card(g, T.ring));
+    return (t, k, end) => ms.forEach((m, i) => { const s = Math.max(0, t - i * 0.08), o = out(s / 0.3); m.quaternion.identity().slerp(FX.cam.quaternion, 0.25); m.position.z = -i * 0.42 * o; m.scale.setScalar((1.25 - i * 0.24) * (0.25 + 0.75 * o) * (1 + 0.08 * Math.sin(t * 24 - i * 1.5))); m.material.opacity = 0.55 * (1 - i * 0.2) * Math.min(1, s / 0.05) * end; });
+  })],
+  ['3. 오선지 물결', '다섯 줄이 출렁이고 음표가 타고 간다', wave((g) => {
+    const geo = new THREE.PlaneGeometry(0.62, 2.3, 1, 28), uv = geo.attributes.uv, pos = geo.attributes.position, base = pos.array.slice();
+    for (let i = 0; i < uv.count; i++) { const u = uv.getX(i), v = uv.getY(i); uv.setXY(i, v, u); } // 오선을 나아가는 쪽으로 눕힌다
+    const s = card(g, T.staff, 2, geo), ns = [0, 1, 2].map(() => card(g, T.note));
+    const sway = (v, t) => 0.17 * Math.sin(v * 3.6 - t * 15);
+    return (t, k, end) => {
+      lane(g, Q); s.quaternion.copy(Q); s.position.set(0, 0, -0.95);
+      const o = out(t / 0.25); s.scale.set(1, 0.3 + 0.7 * o, 1); s.material.opacity = Math.min(1, t / 0.06) * end;
+      for (let i = 0; i < pos.count; i++) pos.setX(i, base[i * 3] + sway(base[i * 3 + 1], t)); pos.needsUpdate = true;
+      ns.forEach((n, i) => { const v = 0.75 - i * 0.62; n.quaternion.copy(FX.cam.quaternion); n.position.set(sway(v, t) + (i % 2 ? 0.1 : -0.08), v * (0.3 + 0.7 * o), 0.02).applyQuaternion(Q); n.position.z -= 0.95; n.scale.setScalar(0.42 * out(t / 0.15)); n.material.opacity = end; });
+    };
+  })],
+  ['4. 큰 음표', '큰 음표가 날아가고 물결이 뒤따른다', wave((g) => {
+    const a = card(g, T.glow, 2), ms = [0, 1].map(() => card(g, T.moon, 2, new THREE.PlaneGeometry(1, 0.5).translate(0, -0.2, 0))), n = card(g, T.note, 4);
+    return (t, k, end) => {
+      lane(g, Q); const o = out(t / 0.18);
+      n.quaternion.copy(FX.cam.quaternion).multiply(Q2.setFromAxisAngle(DIR, 0.28 * Math.sin(t * 16))); n.position.set(0, 0.07 * Math.sin(t * 20), 0); n.scale.setScalar(0.95 * o * (1 + 0.08 * Math.sin(t * 24))); n.material.opacity = end;
+      a.quaternion.copy(FX.cam.quaternion); a.scale.setScalar(1.35 * o); a.material.opacity = 0.75 * end;
+      ms.forEach((m, i) => { const s = Math.max(0, t - 0.05 - i * 0.07), p = out(s / 0.22); m.quaternion.copy(Q); m.position.z = -0.42 - i * 0.3 * p; m.scale.setScalar((0.95 - i * 0.28) * p + 0.01); m.material.opacity = (0.85 - i * 0.25) * end; });
+    };
+  })],
+  ['5. 소리 방울', '음표를 품은 방울에서 울림이 퍼진다', wave((g) => {
+    const rs = [0, 1].map(() => card(g, T.ring, 2)), b = card(g, T.orb), n = card(g, T.note, 4);
+    return (t, k, end) => {
+      const o = out(t / 0.2), wob = 0.07 * Math.sin(t * 22), q = FX.cam.quaternion;
+      b.quaternion.copy(q); b.scale.set(0.82 * o * (1 + wob), 0.82 * o * (1 - wob), 1); b.material.opacity = end;
+      n.quaternion.copy(q); n.scale.setScalar(0.5 * o); n.material.opacity = end;
+      rs.forEach((r, i) => { const u = (t / 0.32 + i * 0.5) % 1; r.quaternion.copy(q); r.scale.setScalar(o * (0.8 + 0.85 * u)); r.material.opacity = (1 - u) * 0.85 * end; });
+    };
+  })],
+  ['6. 땅을 타는 파동', '넓은 물결이 바닥을 훑고 음표가 튄다', wave((g) => {
+    const geo = new THREE.PlaneGeometry(1, 0.5).translate(0, -0.2, 0), ms = [0, 1, 2].map(() => card(g, T.moon, 2, geo)), ns = [0, 1].map(() => card(g, T.note));
+    return (t, k, end) => {
+      ms.forEach((m, i) => { const s = Math.max(0, t - i * 0.07), o = out(s / 0.25); m.quaternion.copy(FLAT); m.position.set(0, 0.07 - g.position.y, -i * 0.5 * o); m.scale.set((1.1 + 1.3 * k) * (1 - i * 0.14) * (0.4 + 0.6 * o), 1.5 - i * 0.2, 1); m.material.opacity = (1 - i * 0.22) * Math.min(1, s / 0.05) * end; });
+      ns.forEach((n, i) => { n.quaternion.copy(FX.cam.quaternion); n.position.set((i ? 0.42 : -0.4) * (0.6 + k), 0.36 - g.position.y + 0.28 * Math.abs(Math.sin(t * 9 + i * 1.4)), -0.45 - i * 0.25); n.scale.setScalar(0.4 * out(t / 0.15)); n.material.opacity = end; });
+    };
+  })],
+];
+
+// ── 무대: 연주는 하나, 칸마다 그 시안의 음파만 보인다 ──
+$('names').innerHTML = KINDS.map(([a, b]) => `<div>${a}<small>${b}</small></div>`).join('');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setScissorTest(true); document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#a9d688');
+scene.add(new THREE.HemisphereLight(0xffffff, 0xe8f0d0, 1.9));
+const sun = new THREE.DirectionalLight('#fff6e8', 1.9); sun.position.set(-1.5, 3, 2); scene.add(sun);
+scene.add(new THREE.Mesh(new THREE.CircleGeometry(24, 48).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: '#b5dc92' })));
+FX.init(scene); H.init(scene);
+const cam = new THREE.PerspectiveCamera(29, 1, 0.1, 80); FX.cam = cam;
+const VIEWS = [['옆', [-8.6, 3.2, 1.6], [0, 0.95, 2.9]], ['게임처럼 뒤에서', [2.2, 4.6, -6], [0, 0.7, 2.4]], ['앞', [-3.2, 2.6, 11], [0, 1, 2.2]]]; let view = 0;
+const look = () => { const [n, p, t] = VIEWS[view]; cam.position.set(...p); cam.lookAt(...t); cam.updateMatrixWorld(); $('view').textContent = `보는 쪽: ${n}`; };
+look();
+const me = new Character('', 2); me.tool = TOOLS.indexOf('woodHarp'); me.targetRot = me.root.rotation.y = 0; scene.add(me.root); me.root.traverse((o) => { if (o.isSprite) o.visible = false; }); // 이름표가 음파를 가린다
+const lanes = KINDS.map(() => { const g = new THREE.Group(); scene.add(g); return g; });
+let live = [];
+Character.onHit = (c, name) => {
+  if (!/^harpStrum/.test(name)) return;
+  KINDS.forEach(([, , make], i) => { const w = make(); w.position.set(0, 0.72, 0.5); w.userData.t = 0; w.userData.animate(0); lanes[i].add(w); live.push(w); });
+};
+const NEXT = { [ANIM.HARP_STRUM1]: ANIM.HARP_STRUM2, [ANIM.HARP_STRUM2]: ANIM.HARP_STRUM3, [ANIM.HARP_STRUM3]: ANIM.HARP_STRUM2 };
+let act = ANIM.HARP_STRUM1, el = 0, slow = false; const PERIOD = 1.05; // 하나씩 또렷이 보이게 게임(0.5초)보다 드물게 쏜다
+me.setAnim(act);
+function step(dt) {
+  el += dt;
+  if (act && el >= STRUM.end) { act = 0; me.setAnim(0); }
+  if (el >= PERIOD) { el = 0; act = NEXT[step.last ?? ANIM.HARP_STRUM1]; step.last = act; me.setAnim(act); }
+  me.update(dt); FX.update(dt); H.update(dt);
+  live = live.filter((w) => { const u = w.userData; u.t += dt; w.position.z = 0.5 + speed * u.t; if (u.t < LIFE) { u.animate(u.t); return true; } w.removeFromParent(); w.traverse((o) => o.material?.dispose()); return false; });
+}
+function draw() {
+  const W = innerWidth, HH = innerHeight - 56, w = W / 2, h = HH / 3;
+  if (cam.aspect !== w / h) { cam.aspect = w / h; cam.fov = 2 * Math.atan(0.47 / cam.aspect) * 180 / PI; /* 칸 폭이 달라도 좌우가 같게 보인다 */ cam.updateProjectionMatrix(); renderer.setSize(W, innerHeight); }
+  KINDS.forEach((_, i) => {
+    lanes.forEach((g, n) => { g.visible = n === i; });
+    const X = (i % 2) * w, Y = innerHeight - (Math.floor(i / 2) + 1) * h;
+    renderer.setViewport(X, Y, w, h); renderer.setScissor(X, Y, w, h); renderer.render(scene, cam);
+  });
+}
+$('view').onclick = () => { view = (view + 1) % VIEWS.length; look(); };
+$('slow').onclick = (e) => { slow = e.target.classList.toggle('on'); };
+const clock = new THREE.Clock(); let run = true;
+renderer.setAnimationLoop(() => { const d = Math.min(clock.getDelta(), 0.05); if (run) { step(slow ? d * 0.25 : d); draw(); } });
+window.__freeze = (t, v = view) => { run = false; view = v; look(); step(1 / 60); for (let i = 0; i < 400 && !(live.length && live[0].userData.t >= t && live[0].userData.t < t + 0.03); i++) step(1 / 60); draw(); return live[0]?.userData.t; }; // 확인용: 음파가 t 초 날아간 장면에서 멈춘다
+window.__run = () => { run = true; };
+</script></body></html>

@@ -1,4 +1,4 @@
-// 힐러 2차 무기 시안: 사제 십자 지팡이 · 음유시인 하프 · 퇴마사 메이스를 셋씩 (고른 것을 equipment.js 로 옮긴다)
+// 힐러 2차 무기 시안: 사제 십장 · 음유시인 하프 · 퇴마사 메이스를 셋씩 (고른 것을 equipment.js 로 옮긴다)
 // 시안 무기는 이 화면에서만 EQUIPMENT 에 잠깐 끼워 넣는다 (게임 표는 건드리지 않음). 화면: /healer2.html?job=priest|bard|mace (&still 멈춤)
 // 1차 나무 십자가(villager/woodcross.js)와 한집안: 통나무 몸 + 은은한 초록 구슬(퇴마사 메이스·방패는 구슬 없이 나무만), 손잡이 감개·금빛 장식 없음. 나무색은 제작 재료 나무
 import * as THREE from 'three';
@@ -14,7 +14,7 @@ const PI = Math.PI;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 
-// ── 사제: 십자 지팡이 (키만 한 곧은 지팡이, 화염술사의 비틀린 숯 가지와 멀리서도 구별되게) ──
+// ── 사제: 십장 (키만 한 곧은 지팡이, 화염술사의 비틀린 숯 가지와 멀리서도 구별되게) ──
 // 나: 목동 지팡이 끝에 매단 작은 등불. 걸을 때 흔들린다
 function lanternStaff() {
   const g = new THREE.Group(), M = wood(WILLOW), D = wood('#b48a52');

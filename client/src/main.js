@@ -57,8 +57,10 @@ import { createRaidBoss } from './monsters/raidboss.js';
 import { inRaid, RAID_EXIT, RAID_CAM, RAID_PITCH, RAID_BOSSES, RAID_BOSS_NOW, RAID_PATTERN_KEYS, raidRage } from '../../shared/raid.js';
 import { inSwamp, swampMudAt, SWAMP_MUD_SLOW, SWAMP_MOBS, SWAMP_BOSSES } from '../../shared/swamp.js';
 import { inForest, FOREST_MOBS, FOREST_BOSSES, FOREST_MAP } from '../../shared/forest.js';
-import { Character, lookFor, actTime, LAND, BOW_SLAM_LAND, QUICK_SWINGS } from './character.js';
+import { Character, lookFor, actTime, LAND, BOW_SLAM_LAND, swingRate, isMaceSwing } from './character.js';
 import { STREAM_AT, BUCK_AT } from './villager/cross-actions.js';
+import { STAFF } from './villager/staff-actions.js'; // 사제 십장 3타 박자
+import { STRUM } from './villager/harp-actions.js'; // 음유시인 하프 뜯기 박자
 import { POUND } from './villager/healer-actions.js'; // 힐러 십자가 내려찍기 박자
 import { NINJA_JUMP, NINJA_DIVE, STAR_AIR_HIT } from './villager/ninja-actions.js';
 import { BOW_PITCH, BOW_STRIKE, CHARGE, DIVE, DASH_RATE, DAGGER_CHARGE, WHIRL, GALE, KNIGHT_BASH, FLAMEBALL_T, ICE_ARROW_T, CHAIN_T, ROGUE_GALE_DASH, bowDrawn } from './villager/actions.js';
@@ -123,7 +125,8 @@ import { SHARP, sharpener } from './sharp.js';
 import { createShield } from './shield.js'; // 보호막 (체력보다 먼저 깎임)
 import { startEmojiIcons } from './emoji-icons.js';
 import { itemSvg, toolSvg, armorSvg, houseSvg } from './item-icons.js';
-import { CROSS_TOOL, isCross, crossAtk, healAmount, blessAmount } from '../../shared/healer.js';
+import { MACE, MACE_LEAP } from './villager/mace-actions.js'; // 퇴마사 메이스 3타 박자 · 심판의 일격
+import { CROSS_TOOL, isCross, crossAtk, healAmount, blessAmount, barrierAmount } from '../../shared/healer.js';
 import { eul, eun, iga, ro } from '../../shared/josa.js';
 fillIcons();
 startEmojiIcons();
@@ -677,6 +680,7 @@ const TWIN_X_END = { [ANIM.TWIN_DASH]: 0.62 * 0.59 * 0.48 / 0.46, [ANIM.TWIN_SLA
 // 2차 전직 무기(단도·기사 검·대검): 대시 공격·더블 점프 공격으로 벤 직후 공격키를 누르면(누르고 있어도) 곧장 기본 1타로 잇는다.
 // 단검 대시는 1타 뒤 저절로 2타를 베므로 그 2타(DAGGER_DASH2)에서 잇는다 · 나무 쌍검은 twinChain
 const JOB2_CHAIN = new Set([ANIM.NINJA_DASH, ANIM.NINJA_DIVE, ANIM.DAGGER_DASH2, ANIM.DAGGER_SLAM, ANIM.SLASH_DASH, ANIM.SLASH_SLAM, ANIM.GREAT_DASH, ANIM.GREAT_SLAM, ANIM.HEAL_DASH, ANIM.HEAL_SLAM]);
+const crossFirst = () => ({ crossStaff: ANIM.STAFF_SWING1, woodMace: ANIM.MACE1, woodHarp: ANIM.HARP_STRUM1 })[TOOLS[local.tool]] ?? ANIM.HEAL_POUND1; // 십자가 갈래 무기의 땅 위 1타
 function job2Chain() {
   const tool = TOOLS[local.tool];
   if (!JOB2_TOOL[tool] || tool === 'twinSword' || !JOB2_CHAIN.has(local.act) || local.actLeft <= 0 || inAir()) return false;
@@ -684,7 +688,7 @@ function job2Chain() {
   const hit = HIT_DELAY[local.act] / 1000 + (DIVES.has(local.act) ? local.diveFrom ?? 0 : 0); // 단검 내려가며 베기는 공중제비에서 이어받은 시각만큼 늦다
   if (!(el >= hit + 0.04)) return false; // 벤 뒤에만
   if (tool === 'shuriken') { local.actLeft = 0; local.act = ANIM.IDLE; starFire(); return true; } // 닌자: 단도로 벤 뒤 곧장 표창 1타
-  const first = isDagger(local.tool) ? ANIM.DAGGER1 : tool === GREAT_TOOL ? ANIM.GREAT_SLASH : isCross(tool) ? ANIM.HEAL_POUND1 : ANIM.SLASH1;
+  const first = isDagger(local.tool) ? ANIM.DAGGER1 : tool === GREAT_TOOL ? ANIM.GREAT_SLASH : isCross(tool) ? crossFirst() : ANIM.SLASH1;
   local.act = first;
   local.actLeft = actTime(first);
   return true;
@@ -713,7 +717,7 @@ const ATTACKS = new Set([ANIM.SMASH, ANIM.SMASH2, ANIM.SMASH3, ANIM.SMASH4, ANIM
   ANIM.SLASH1, ANIM.SLASH2, ANIM.SLASH3, ANIM.SLASH4, ANIM.SLASH_AIR, ANIM.SLASH_SLAM, ANIM.SLASH_DASH,
   ANIM.BOW_AIR, ANIM.BOW_SLAM, ANIM.BOW_BACK, ANIM.STAFF_CAST, ANIM.STAFF_CHARGE, ANIM.STAFF_FIRE, ANIM.STAFF_BIG, ANIM.STORM_ZAP, // 활 점프·더블 점프·달리기 공격 · 지팡이
   ANIM.DAGGER1, ANIM.DAGGER2, ANIM.DAGGER3, ANIM.DAGGER4, ANIM.DAGGER5, ANIM.DAGGER_AIR, ANIM.DAGGER_SLAM, ANIM.DAGGER_DASH, ANIM.DAGGER_AIR2, ANIM.DAGGER_DASH2, ANIM.STAR_AIR, ANIM.STAR_AIR2, ANIM.NINJA_DIVE, ANIM.ROGUE5, ANIM.ROGUE6, ANIM.ROGUE7, ANIM.ROGUE8, ANIM.ROGUE_GALE, ANIM.STAR1, ANIM.STAR2, ANIM.STAR3, ANIM.NINJA_DASH,
-  ANIM.STRIKE_CLUB, ANIM.STRIKE_SWORD, ANIM.STRIKE_DAGGER, ANIM.STRIKE_BOW, ANIM.STRIKE_BOW_SHOT, ANIM.STRIKE_STAFF, ANIM.WHIRL, ANIM.VOLLEY, ANIM.STREAM_SHOT, ANIM.BUCKSHOT, ANIM.CROSS_SHOT, ANIM.CROSS_SHOT2, ANIM.FIREBALL, ANIM.FLAMEBALL, ANIM.ICE_ARROW, ANIM.CHAIN_LIGHTNING, ANIM.ROGUE_HASTE, ANIM.NINJA_STEALTH, ANIM.GALE, ANIM.STRIKE_KNIGHT, ANIM.WHIRL_KNIGHT, ANIM.GUARD_KNIGHT, ANIM.KNIGHT_STANCE, ANIM.HEAL_CAST, ANIM.BLESS_CAST, ANIM.CHARGE, ANIM.CHARGE_SHOT, ANIM.CHARGE_SHOT2, ANIM.SURE_SHOT, ANIM.DOG_CALL, // 차지샷 · 백발백중 · 강타 스킬 · 회전베기 · 연사 · 파이어볼 · 질풍베기 · 기사 강베기·회전베기
+  ANIM.STRIKE_CLUB, ANIM.STRIKE_SWORD, ANIM.STRIKE_DAGGER, ANIM.STRIKE_BOW, ANIM.STRIKE_BOW_SHOT, ANIM.STRIKE_STAFF, ANIM.WHIRL, ANIM.VOLLEY, ANIM.STREAM_SHOT, ANIM.BUCKSHOT, ANIM.CROSS_SHOT, ANIM.CROSS_SHOT2, ANIM.FIREBALL, ANIM.FLAMEBALL, ANIM.ICE_ARROW, ANIM.CHAIN_LIGHTNING, ANIM.ROGUE_HASTE, ANIM.NINJA_STEALTH, ANIM.GALE, ANIM.STRIKE_KNIGHT, ANIM.WHIRL_KNIGHT, ANIM.GUARD_KNIGHT, ANIM.KNIGHT_STANCE, ANIM.HEAL_CAST, ANIM.BLESS_CAST, ANIM.PROTECT_CAST, ANIM.HEAL_ALL_CAST, ANIM.BRAVE_SONG, ANIM.MACE_SLAM, ANIM.CHARGE, ANIM.CHARGE_SHOT, ANIM.CHARGE_SHOT2, ANIM.SURE_SHOT, ANIM.DOG_CALL, // 차지샷 · 백발백중 · 강타 스킬 · 회전베기 · 연사 · 파이어볼 · 질풍베기 · 기사 강베기·회전베기
   ANIM.TWIN1, ANIM.TWIN2, ANIM.TWIN3, ANIM.TWIN_STRIKE, ANIM.TWIN_WHIRL, ANIM.TWIN_AIR, ANIM.TWIN_SLAM, ANIM.TWIN_DASH, ANIM.TWIN_GALE, ANIM.TWIN_FLURRY, ANIM.SET_TRAP]); // 쌍검사 · 사냥꾼 덫 설치
 // 강타: 휘두르는 동안 보는 쪽으로 힘차게 나아간다 ([시작, 끝](초), 가장 빠를 때 m/초. 서버 이동 검사 0.1초에 1.3m 안쪽)
 // 몽둥이 0.6m쯤 · 목검 0.65m쯤(숙이며 크게 베어 내린다) · 단검 0.5m쯤(뛰어오르며)
@@ -748,6 +752,7 @@ function startSlam(anim, el) {
 // 땅에서 휘두르는 타(몽둥이 1~4타, 목검 1·2·4타): 타격 직전부터 직후까지(0.25초) 보는 쪽으로 SWING_STEP(m)만큼 살짝 나아간다
 const STEP_SWINGS = new Set([ANIM.SMASH, ANIM.SMASH2, ANIM.SMASH3, ANIM.SMASH4, ANIM.SLASH1, ANIM.SLASH2, ANIM.SLASH4, ANIM.TWIN1, ANIM.TWIN2, ANIM.TWIN3]);
 const SWING_STEP = 0.3;
+const STAFF_FINISH = 2; // 십장 3타 세기: 세 타 1.58초에 1 + 1 + 2 배 = 0.37초마다 1배인 나무 십자가의 0.94배
 // 체력·마나 (내 화면에서만 셈)
 // 마나: 대시 공격·더블 점프 내리찍기에 쓰고 천천히 찬다
 const STAT = { max: 100, hit: 10 }; // 회복·치명타 같은 나머지는 레벨에 따른 능력치(ab)
@@ -875,8 +880,21 @@ let myWorn = []; // 입은 방어구 id (서버 Player.aw: 머리·몸·신발�
 let myTitle = ''; // 단 칭호 id (서버 Player.ti, shared/title.js)
 let myTitleTimes = ''; // 받은 기간제 칭호 'id:끝나는초,…' (서버 Player.tt)
 let myEn = {}; // 제련소에서 강화한 무기·방어구 { id: 수치 } (서버 Player.en, shared/forge.js)
+// 음유시인 (server/healer.js): 듣고 있는 노래가 끝나는 때(ms), 0 이면 없음. tune 신나는 가락(특성) · song 용기의 노래(SKILLS.braveSong)
+const heard = { tune: 0, song: 0 };
+function withSong() { // calcAb 의 끝: 공격력 비율(atkUp) · 이동 속도 · 공격 속도(tempo) · 속성 공격력
+  const T = heard.tune ? JOB2.bard.aura : null, S = heard.song ? SKILLS.braveSong.song : null;
+  if (T || S) ab = { ...ab, atkUp: (T?.atk ?? 0) + (S?.atk ?? 0), move: ab.move * (1 + (T?.move ?? 0)), elemAtk: S ? Object.fromEntries(Object.entries(ab.elemAtk).map(([e, v]) => [e, Math.min(ELEM_ATK_MAX, v + S.elemAtk)])) : ab.elemAtk };
+  if (me) me.tempo = 1 + (T?.aspd ?? 0);
+}
+function hear(kind, sec) { // sec 0: 그친다
+  const on = sec > 0, was = heard[kind] > 0;
+  heard[kind] = on ? performance.now() + sec * 1000 : 0;
+  if (on !== was) { calcAb(); renderInfo(); }
+  return on && !was;
+}
 let myBless = null; // 받고 있는 축복 { until, hp, atk, def } (힐러 SKILLS.bless, 서버가 정한 양). atk 는 atkOf 가 더한다
-const calcAb = () => { const lv = levelOf(myXp).lv; ab = abilitiesOf(statsOf(lv, myJob), lv, myJob, mySkills, myJ2, withTitle(armorBonus(myWorn, myEn), myTitle)); if (myBless) ab = { ...ab, hpMax: ab.hpMax + myBless.hp, def: Math.round((ab.def + myBless.def) * 10) / 10 }; }; // 단 칭호 효과도 방어구처럼 더한다 // 2차 직업 몫 (화염술사 불 속성 공격력) · 입은 방어구
+const calcAb = () => { const lv = levelOf(myXp).lv; ab = abilitiesOf(statsOf(lv, myJob), lv, myJob, mySkills, myJ2, withTitle(armorBonus(myWorn, myEn), myTitle)); if (myBless) ab = { ...ab, hpMax: ab.hpMax + myBless.hp, def: Math.round((ab.def + myBless.def) * 10) / 10 }; withSong(); }; // 단 칭호 효과도 방어구처럼 더한다 // 2차 직업 몫 (화염술사 불 속성 공격력) · 입은 방어구
 // 좌측 상단 맨 위 줄: "Lv 23 어쌔신 홍길동" (2차 전직을 했으면 2차 직업 이름)
 function renderWho() {
   const w = $id('who');
@@ -902,7 +920,7 @@ function showXp(total, prev) {
   if (lv > was) {
     const opened = openedQuests(was, lv);
     toast(`레벨 업! 이제 Lv ${lv}`);
-    const learned = job2Actives(myJ2).filter((k) => SKILLS[k].lv > was && SKILLS[k].lv <= lv && !SKILLS[k].later); // 레벨로 저절로 배운 2차 액티브 (대회전)
+    const learned = job2Actives(myJ2).filter((k) => SKILLS[k].lv > was && SKILLS[k].lv <= lv); // 레벨로 저절로 배운 2차 액티브 (대회전)
     if (learned.length) { slotJob2(learned); showCombatBtns(); renderSkills(); toast(`새 스킬 ${eul(learned.map((k) => SKILLS[k].name).join(' · '))} 배웠어요! 스킬 창(K)에서 봐요`); }
     qpLv = lv; qpAt = performance.now();
     for (const n of opened) questPopup(n);
@@ -939,6 +957,7 @@ async function showQuestPopup() {
 }
 function updateStats(dt) {
   if (myBless && performance.now() >= myBless.until) endBless();
+  for (const k in heard) if (heard[k] && performance.now() >= heard[k]) hear(k, 0);
   if ((mpSendT -= dt) <= 0) { // 마나의 샘 퀘스트: 쓴 마나를 1초마다 모아 알린다 (서버가 들판·던전에 있을 때만 센다)
     mpSendT = 1;
     if (mpSpent >= 1 && SKILL_QUESTS[myPassive()]?.by === 'mp') room?.send('mpUse', Math.floor(mpSpent));
@@ -1007,9 +1026,10 @@ function startDogCall(char) {
   if (d) FX.burst('dust', 12, d.x, char.groundY + 0.05, d.z, { floor: char.groundY, ring: true, power: 0.9 }); // 커지는 개 둘레로 먼지
 }
 // ── 힐러 (SKILLS.heal · bless): 십자가를 다 든 순간 서버에 알리면, 서버가 누구에게 얼마인지 정해 모두에게 돌려준다 (server/healer.js) ──
+const HEALER_CAST = { healCast: 'heal', blessCast: 'bless', healAllCast: 'healAll', protectCast: 'protect', harpSong: 'braveSong' }; // 동작 → 스킬
 function castHealer(char, id) {
   if (char === me) room?.send('healer', id);
-  HealerFx.release(char, id); // 십자가에서 둥근 빛과 작은 조각
+  HealerFx.release(char, { healAll: 'heal', braveSong: 'brave' }[id] ?? id); // 십자가에서 둥근 빛과 작은 조각
 }
 const charOf = (sid) => (sid === room?.sessionId ? me : others.get(sid)?.char);
 // 힐: 받은 사람은 자기 체력에 더하고, 실제로 찬 만큼을 서버에 알린다 (환영 퀘스트)
@@ -1030,6 +1050,7 @@ function onHealed([from, list]) {
 function onBlessed([from, list, b]) {
   for (const sid of list) {
     HealerFx.received(charOf(sid), 'bless');
+    HealerFx.floatOn(charOf(sid), 'bless', SKILLS.bless.dur); // 이어지는 동안 몸 둘레에 별
     if (sid !== room.sessionId || isDown()) continue;
     const was = ab.hpMax;
     myBless = { ...b, until: performance.now() + SKILLS.bless.dur * 1000 };
@@ -1040,9 +1061,48 @@ function onBlessed([from, list, b]) {
     renderInfo();
   }
 }
+// 보호 (사제): 받은 사람 모두에게 보호막. 친구를 감싼 막은 다 깎이면 'shieldOff' 소식으로 꺼진다
+function onBarrier([from, list, n]) {
+  const { dur } = SKILLS.protect;
+  for (const sid of list) {
+    const c = charOf(sid);
+    HealerFx.received(c, 'protect');
+    if (sid !== room.sessionId) { if (c) c.shieldUntil = Math.max(c.shieldUntil, performance.now() + dur * 1000); continue; }
+    if (isDown()) continue;
+    myShield.give('protect', n, dur);
+    FX.damage(`보호막 +${n}`, me.x, me.groundY + 2.35, me.z, '#6fbdec');
+    if (from !== sid) toast(`${room.state.players.get(from)?.name ?? '사제'}님의 보호! ${dur}초 동안 보호막 ${n}`);
+  }
+}
+// 용기의 노래 (음유시인): 듣는 동안 공격력·속성 공격력이 오른다
+function onSong([from, list]) {
+  const S = SKILLS.braveSong;
+  for (const sid of list) {
+    HealerFx.received(charOf(sid), 'brave');
+    if (sid !== room.sessionId || !isDown()) HealerFx.floatOn(charOf(sid), 'brave', S.dur); // 듣는 동안 몸 둘레에 작은 음표
+    if (sid !== room.sessionId || isDown()) continue;
+    hear('song', S.dur);
+    FX.damage('용기의 노래!', me.x, me.groundY + 2.35, me.z, '#ff7a6b');
+    if (from !== sid) toast(`${room.state.players.get(from)?.name ?? '음유시인'}님의 용기의 노래! ${S.dur}초 동안 공격력 +${Math.round(S.song.atk * 100)}% · 속성 공격력 +${Math.round(S.song.elemAtk * 100)}%`);
+  }
+}
+// 신나는 가락 (음유시인 특성): 곁에 있는 동안 서버가 2초마다 알려 준다
+function onTune() {
+  if (me && !isDown() && hear('tune', JOB2.bard.aura.hold)) HealerFx.received(me, 'song');
+}
+// 치유의 오라 (사제 특성): 다쳤을 때만 차고, 찬 만큼만 숫자로 보인다
+function onAura(n) {
+  if (!me || isDown()) return;
+  const got = Math.round(Math.min(n, ab.hpMax - stats.hp));
+  if (got < 1) return;
+  stats.hp = Math.min(ab.hpMax, stats.hp + n);
+  HealerFx.received(me, 'heal');
+  FX.damage(`+${got} HP`, me.x, me.groundY + 2.2, me.z, '#6fdc7a');
+}
 function endBless() {
   if (!myBless) return;
   myBless = null;
+  HealerFx.floatOff(me, 'bless');
   calcAb();
   stats.hp = Math.min(stats.hp, ab.hpMax);
   renderInfo();
@@ -1058,7 +1118,7 @@ function rollHit(mine = false, mon = null, crit = 0, critDmg = 0) { // crit: 더
   return r < miss ? 0 : r < miss + a.crit + (mine ? crit : 0) ? a.critMult + (mine ? critDmg : 0) : 1;
 }
 // 몬스터를 칠 때 한 대 공격력: 무기가 쓰는 스텟의 공격력 × 무기 배수(WEAPON_MULT). 남이 친 것은 기본값 × 무기 배수
-const atkOf = (mine, weapon) => (mine ? (ab.attack[weaponStat(weapon, myJob)] + weaponAtk(weapon, myUp) + enhAtk(weapon, myUp, myEn[weapon]) + (myBless?.atk ?? 0)) * ab.dmg : STAT.hit) * (WEAPON_MULT[weapon] ?? 1); // 돌 무기는 공격력을 더한다 (shared/world.js weaponAtk)
+const atkOf = (mine, weapon) => (mine ? (ab.attack[weaponStat(weapon, myJob)] + weaponAtk(weapon, myUp) + enhAtk(weapon, myUp, myEn[weapon]) + (myBless?.atk ?? 0)) * ab.dmg * (1 + (ab.atkUp ?? 0)) : STAT.hit) * (WEAPON_MULT[weapon] ?? 1); // 돌 무기는 공격력을 더한다 (shared/world.js weaponAtk)
 // 피해 숫자: 공격 속성의 색 (ELEMENTS color, 무속성은 하얀색), 치명타(k > 1)면 그 속성의 더 진한 색(deep)에 '!' · 빗나가면 '빗나감'
 // dmg: 실제로 깎인 체력 (방어력까지 뺀 것) · em: 속성 배수 (elemMult) · el: 공격 속성
 // 글은 붙이지 않고 크기로만 알린다: 약점을 찌르면(2배) 크게, 상대가 강하면(반감) 작게. 치명타도 크게
@@ -1389,6 +1449,7 @@ function startStance(char) {
 }
 // 기사 방패 들기 (SKILLS.guard): 키를 누르고 방패를 세운 채 버티는 중
 const guarding = () => local.act === ANIM.GUARD_KNIGHT && local.actLeft > 0;
+const steady = () => local.actLeft > 0 && (local.act === ANIM.MACE_SLAM || isMaceSwing(me, local.act)); // 몬스터에게 맞아도 끊기지 않는 동작 (퇴마사 메이스 공격 · 심판의 일격)
 function getHit(fromX, fromZ, mon = null, id = null) {
   if (isDown()) return false; // 쓰러져 누워 있는 동안은 더 맞지 않는다
   const G = SKILLS.guard;
@@ -1432,6 +1493,7 @@ function getHit(fromX, fromZ, mon = null, id = null) {
     me.setPose(me.x, me.z, Math.atan2(fromX - me.x, fromZ - me.z));
     return true;
   }
+  if (steady()) return true; // 퇴마사: 아파도 휘두르던 메이스를 멈추지 않는다
   ouch(fromX, fromZ, null, false); // 몬스터에게 맞음: 말풍선은 띄우지 않는다 (잠자리채로 맞을 때만)
   return true;
 }
@@ -1470,6 +1532,8 @@ function loseHp(dmg) {
   local.stanceUntil = 0;
   me.sureUntil = me.dogUntil = 0;
   endBless();
+  hear('song', 0); hear('tune', 0);
+  HealerFx.floatOff(me, 'brave');
   clearMyStatus();
   local.act = ANIM.FAINT;
   local.actLeft = local.hurt = actTime(ANIM.FAINT);
@@ -1579,12 +1643,24 @@ function predictOuch(v) {
   v.forceAnim(ANIM.HURT, 0.6);
   v.say(OUCH_LINE, 1.5);
 }
+// 생명 흡수 (퇴마사 특성): 준 피해만큼 회복. 체력이 가득이면 글자도 띄우지 않는다
+function drain(dmg) {
+  const D = JOB2.exorcist.drain, got = isDown() ? 0 : Math.min(dmg * D.rate, ab.hpMax * D.cap, ab.hpMax - stats.hp);
+  if (got < 0.5) return;
+  stats.hp += got;
+  FX.damage(`+${Math.round(got)}`, me.x, me.groundY + 2.2, me.z, '#6fdc7a', 0.8);
+}
 // ── 타격 연출: 휘두르기·생활 행동의 '맞는 순간'(hitAt)에 불림 (내 캐릭터·다른 학생 모두) ──
 // 히트스톱(내가 때리거나 맞을 때만) + 대상 흔들기 + 대상에 맞는 조각 파티클
 function hitFx(char, action, n = 1) {
   if (action === 'rogueHaste') { startHaste(char); return; } // 쾌속: 몸에 바람을 두르는 순간
   if (action === 'knightStance') { startStance(char); return; } // 방어태세: 방패를 치켜올리는 순간 보호막이 생긴다
-  if (action === 'healCast' || action === 'blessCast') { castHealer(char, action === 'healCast' ? 'heal' : 'bless'); return; } // 힐러: 십자가를 다 든 순간
+  if (HEALER_CAST[action]) { castHealer(char, HEALER_CAST[action]); return; } // 힐러: 십자가를 다 든 순간
+  if (/^harpStrum/.test(action)) { // 하프: 줄을 뜯는 순간 음파가 앞으로 나아간다 (맞히기는 arrowHit)
+    const W = JOB2.bard.wave;
+    arrows.shoot(char, char === me, 0, false, 1, { wave: W, pierce: W.hits - 1, range: W.range, speed: W.speed, straight: true });
+    return;
+  }
   if (action === 'dogCall') { startDogCall(char); return; }
   if (action === 'longSureShot') { startSure(char); return; } // 백발백중: 활을 다 치켜든 순간 버프가 걸린다
   if (action === 'ninjaStealth') { startStealth(char); return; } // 은신: 인을 맺는 순간 연기 속에 몸이 흐려진다
@@ -1639,24 +1715,26 @@ function hitFx(char, action, n = 1) {
   if (action === 'staffFlameball') { const F = SKILLS.flameball; arrows.shoot(char, char === me, 0, true, F.size, { fire: F.radius, skill: 'flameball' }); return; } // 플레임볼: 큰 화염 구체 (터지는 것은 boltBurst)
   if (action === 'staffFireball') { arrows.shoot(char, char === me, 0, true, 1.5, { fire: SKILLS.fireball.radius }); return; } // 파이어볼: 화염 구체 (터지는 것은 boltBurst)
   if (action === 'staffBolt' || action === 'staffFire' || action === 'staffBig') { arrows.shoot(char, char === me, 0, true, action === 'staffBig' ? BOLT.big : 1); return; } // 지팡이 끝에서 에너지 볼 (다 모아 쏘면 크게)
-  const slam = action === 'clubSlam' || action === 'swordSlam' || action === 'greatSlam' || action === 'twinSlam' || action === 'healSlam'; // 대검 더블 점프 공격도 땅을 찍는다
+  const leap = action === 'maceSlam' ? SKILLS.maceSlam : null; // 심판의 일격 (퇴마사): 내려찍은 둘레가 모두 맞는다
+  const slam = !!leap || action === 'clubSlam' || action === 'swordSlam' || action === 'greatSlam' || action === 'twinSlam' || action === 'healSlam'; // 대검 더블 점프 공격도 땅을 찍는다
   const great = greatMelee(action); // 대검사 나무 대검: 맞는 자리·세기 (client/src/great.js)
   const lunge = great?.kind === 'thrust'; // 대검 찌르기 (2차 액티브)
   const twin = /^twin/.test(action); // 나무 쌍검 (쌍검사 2차 무기)
   const shadowHit = action === 'knifeShadow'; // 섀도 스텝 (아래에서 action 이 clubSmash 로 바뀌기 전에 기억)
   // 휘두른 무기 (동작 이름으로: 남이 친 것도 그 무기로 셈). 목검 동작을 기사 검으로 휘둘렀으면 기사 검 (세기·내구도)
-  const meleeWeapon = great ? GREAT_TOOL : twin ? 'twinSword' : /^(sword|knight)/.test(action) ? (TOOLS[char.tool] === 'knightSword' ? 'knightSword' : 'woodSword') : action === 'ninjaDash' || action === 'ninjaDive' ? 'shuriken' : /^knife/.test(action) ? 'woodKnife' : /^heal(Pound|Air|Slam|Dash)/.test(action) ? (isCross(TOOLS[char.tool]) ? TOOLS[char.tool] : CROSS_TOOL) : /^dagger/.test(action) ? (TOOLS[char.tool] === 'windDagger' ? 'windDagger' : 'dagger') : 'club'; // 닌자 단도 대시는 표창 무기의 세기로
+  const meleeWeapon = great ? GREAT_TOOL : twin ? 'twinSword' : /^(sword|knight)/.test(action) ? (TOOLS[char.tool] === 'knightSword' ? 'knightSword' : 'woodSword') : action === 'ninjaDash' || action === 'ninjaDive' ? 'shuriken' : /^knife/.test(action) ? 'woodKnife' : /^heal(Pound|Air|Slam|Dash)|^staffSwing|^mace/.test(action) ? (isCross(TOOLS[char.tool]) ? TOOLS[char.tool] : CROSS_TOOL) : /^dagger/.test(action) ? (TOOLS[char.tool] === 'windDagger' ? 'windDagger' : 'dagger') : 'club'; // 닌자 단도 대시는 표창 무기의 세기로
   const rc = ROGUE_COMBO[action]; // 로그 5~8타: 세기·맞는 범위 (JOB2.rogue.combo)
   const galeS = action === 'daggerGale' ? SKILLS.gale : action === 'twinGale' ? SKILLS.twinGale : action === 'daggerGaleX' ? SKILLS.galeCross : null; // 질풍베기·X자 돌진베기: 다 내달린 순간 지나온 길 전체를 한 번에 power 배로 벤다 (X자는 두 번)
   const gale = !!galeS;
   const whirl = action === 'swordWhirl' || action === 'knightWhirl' || action === 'twinWhirl' || great?.kind === 'whirl'; // 회전베기: 둘레 어느 쪽이든 맞고, 한 번에 SKILLS.whirl.power 배 (다섯 번)
   const strike = /^(club|sword|dagger|knight|twin)Strike$/.test(action) ? SKILLS.strike : null; // 강타 스킬: 더 멀리·넓게, 더 세게
   const flurry = action === 'twinFlurry'; // 연속 베기 (쌍검사 Lv 35): 앞쪽을 여덟 번
-  const power = action === 'knifeShadow' ? SKILLS.assassinStep.power : flurry ? SKILLS.twinFlurry.power : rc ? rc.power : great ? great.power : gale ? galeS.power : whirl ? SKILLS.whirl.power : strike ? strike.power : 1;
+  const maceN = /^maceSwing/.test(action) ? Number(action.at(-1)) : 0; // 메이스 몇 타째 (mace-actions.js)
+  const power = leap ? leap.power : maceN ? MACE[maceN - 1].power : action === 'staffSwing3' ? STAFF_FINISH : action === 'knifeShadow' ? SKILLS.assassinStep.power : flurry ? SKILLS.twinFlurry.power : rc ? rc.power : great ? great.power : gale ? galeS.power : whirl ? SKILLS.whirl.power : strike ? strike.power : 1;
   const tw2 = JOB2_TOOL[meleeWeapon]; // 2차 무기 데이터 (치명타 더하기·몰아치기)
   const thrust = action === 'swordSlash3'; // 찌르기는 앞으로 길고 좁게 맞는다
   const dive = action === 'daggerSlam' || action === 'ninjaDive'; // 단검 더블 점프 공격 · 닌자 트리플 점프 공격: 내려온 길 전체가 맞는다
-  if (/^clubSmash\d|^clubAir$|^clubSlam$|^clubDash$|^swordSlash\d$|^swordAir$|^swordSlam$|^swordDash$|^daggerStab\d$|^knifeStab\d$|^heal(Pound\d|Air|Slam|Dash)$|^knifeShadow$|^daggerAir2?$|^daggerSlam$|^daggerDash2?$|Strike$|^(sword|knight)Whirl$|^daggerGaleX?$|^ninja(Dash|Dive)$|^twin/.test(action) || great) action = 'clubSmash'; // 이어 치는 타·공중·대시 공격·목검도 타격 연출은 같다
+  if (/^clubSmash\d|^clubAir$|^clubSlam$|^clubDash$|^swordSlash\d$|^swordAir$|^swordSlam$|^swordDash$|^daggerStab\d$|^knifeStab\d$|^heal(Pound\d|Air|Slam|Dash)$|^staffSwing\d$|^mace|^knifeShadow$|^daggerAir2?$|^daggerSlam$|^daggerDash2?$|Strike$|^(sword|knight)Whirl$|^daggerGaleX?$|^ninja(Dash|Dive)$|^twin/.test(action) || great) action = 'clubSmash'; // 이어 치는 타·공중·대시 공격·목검도 타격 연출은 같다
   if (action === 'chopAgain' || action === 'chopAgain2') action = 'chop';
   if (action === 'mineAgain' || action === 'mineAgain2') action = 'mine';
   const fx = Math.sin(char.targetRot);
@@ -1677,7 +1755,7 @@ function hitFx(char, action, n = 1) {
     const galeLen = char === me && local.galeFrom ? Math.hypot(char.x - local.galeFrom[0], char.z - local.galeFrom[1]) : galeS?.dist ?? rc?.dash;
     // 어썰트: 달리는 동안 베므로, 처음 벨 때도 내달릴 길 전체(출발 자리부터 dist m)를 벤다 (지나는 길의 몬스터는 두 번 다 맞는다)
     const assault = action === 'daggerGaleX' && char === me && local.galeFrom;
-    const hits = assault ? (ax, az, rot, bx, bz) => inGale(local.galeFrom[0] + Math.sin(rot) * galeS.dist, local.galeFrom[1] + Math.cos(rot) * galeS.dist, rot, bx, bz, galeS.dist, galeS.width) : rc?.dash ? (ax, az, rot, bx, bz) => inGale(ax, az, rot, bx, bz, galeLen, rc.width) : rc?.wide ? inStrike : great ? great.hits : gale ? (ax, az, rot, bx, bz) => inGale(ax, az, rot, bx, bz, galeLen, galeS.width) : whirl ? (ax, az, rot, bx, bz) => inWhirl(ax, az, bx, bz) : strike || flurry ? inStrike : thrust ? inThrust : dive ? inDive : inSwing;
+    const hits = leap ? (ax, az, rot, bx, bz) => Math.hypot(bx - hx, bz - hz) < leap.radius : assault ? (ax, az, rot, bx, bz) => inGale(local.galeFrom[0] + Math.sin(rot) * galeS.dist, local.galeFrom[1] + Math.cos(rot) * galeS.dist, rot, bx, bz, galeS.dist, galeS.width) : rc?.dash ? (ax, az, rot, bx, bz) => inGale(ax, az, rot, bx, bz, galeLen, rc.width) : rc?.wide ? inStrike : great ? great.hits : gale ? (ax, az, rot, bx, bz) => inGale(ax, az, rot, bx, bz, galeLen, galeS.width) : whirl ? (ax, az, rot, bx, bz) => inWhirl(ax, az, bx, bz) : strike || flurry ? inStrike : thrust ? inThrust : dive ? inDive : inSwing;
     // 친구는 잠자리채로만 때릴 수 있다 (checkNetBonks): 몽둥이는 사람을 지나간다
     const rock = action === 'clubSmash' ? village.nearRock(hx, hz, 0.7) : -1;
     const tree = village.nearTree(hx, hz, action === 'chop' ? 1.2 : 0.7);
@@ -1705,10 +1783,15 @@ function hitFx(char, action, n = 1) {
       if (st) m.stagger?.(st);
       if (st && char === me && great.kind === 'whirl') m.freeze?.(SKILLS.greatSpin.stiff); // 대회전: 맞은 몬스터가 잠깐 굳는다 (얼음 껍질 없이 이 화면에서만. 다른 화면은 위의 움찔만큼 공격이 늦어진다)
       if (h && char === me) reportHit(m, h, char.x, char.z, k, st, tryBurn(m, h, k, myEl(), meleeWeapon), myEl(), tryFreeze(m, h, k, myEl())); // 화염술사: 불 속성으로 맞히면 화상 · 빙결술사: 얼음 속성이면 빙결
+      if (h && !h.dead && k && char === me && leap && m.stun) { // 심판의 일격: 기절. 친구 화면에는 패링과 같은 소식으로 (피해 0 + 멈춤, monHitFrom)
+        stunMon(m, leap.stun);
+        if (m.id) room?.send('monHit', [m.id, toCm(char.x), toCm(char.z), 0, 1, Math.round(leap.stun * 100)]);
+      }
       return h && { ...h, k, em, rk, bk, el: char === me ? myEl() : 'neutral' };
     }).filter(Boolean) : [];
     if (char === me && shadowHit) local.shadowN = (local.shadowN ?? 0) + 1; // 섀도 스텝 몇 번째 타인지
     if (char === me && monHits.length) wearTool(meleeWeapon); // 무기 내구도: 몬스터를 맞힌 휘두르기 한 번에 1
+    if (char === me && myJ2 === 'exorcist' && meleeWeapon === JOB2.exorcist.tool) drain(monHits.reduce((n, h) => n + (h.k ? h.dmg : 0), 0));
     if (char === me && monHits.some((h) => h.k)) rogueHit(); // 로그 가속: 맞힐 때마다 베는 빠르기가 오른다
     // 곤충: 휘두른 범위 안에 있으면 놀라 날아간다 (내가 휘둘렀을 때만 서버에 알림)
     if (action === 'clubSmash' && char === me) spookBugs((b) => b.y - gy < 2.2 && hits(char.x, char.z, char.targetRot, b.x, b.z));
@@ -1896,8 +1979,10 @@ function hitFx(char, action, n = 1) {
   if (slam) { // 땅을 내리찍으면 돌 조각이 튄다 (먼지는 내지 않는다)
     burst('stone', 6, at(char.x + fx * 0.6, char.z + fz * 0.6, 0.05), { spread: Math.PI, power: 0.9 });
   }
+  if (leap) { const p = [char.x + fx * 0.95, char.z + fz * 0.95]; burst('stone', 12, at(...p, 0.05), { ring: true, power: 1.2 }); burst('dust', 16, at(...p, 0.1), { ring: true, power: 1.4 }); } // 맞는 둘레로 퍼지는 흙먼지
+  if (maceN === 3) burst('stone', 8, at(char.x + fx * 0.8, char.z + fz * 0.8, 0.05), { spread: Math.PI, power: 1 }); // 메이스 3타: 땅을 쿵
   // 멈칫(히트스톱)은 무언가를 세게 때리는 동작(몽둥이·목검·도끼·곡괭이)에만: 잠자리채·낚시·채집·줍기에 넣으면 렉처럼 보인다
-  if (char === me && (action === 'clubSmash' || action === 'chop' || action === 'mine')) FX.hitstop(lunge ? 0.13 : gale ? 0.07 : whirl ? 0.03 : strike ? 0.11 : slam ? 0.08 : 0.05); // 회전베기는 여러 번 베므로 짧게
+  if (char === me && (action === 'clubSmash' || action === 'chop' || action === 'mine')) FX.hitstop(lunge || leap ? 0.13 : maceN ? (maceN === 3 ? 0.11 : 0.08) : gale ? 0.07 : whirl ? 0.03 : strike ? 0.11 : slam ? 0.08 : 0.05); // 회전베기는 여러 번 베므로 짧게
 }
 Character.onHit = (char, action, n) => hitFx(char, action, n);
 
@@ -1948,9 +2033,10 @@ function arrowHit(a, from, mine) {
   // 꿰뚫는 화살(활 강타)은 맞힌 대상을 기억해 두고 그대로 날아가, 꿰뚫는 횟수를 다 쓴 다음 대상에서 멈춘다
   const done = () => { if (a.pierce > 0) { a.pierce--; return false; } return true; };
   // 친구는 잠자리채로만 때릴 수 있어 화살은 사람을 지나간다
-  const weapon = a.star ? 'shuriken' : mine && (isBow(local.tool) || (a.cross && local.tool === CROSS)) ? TOOLS[local.tool] : 'bow'; // 장궁·석궁은 공격력·배수가 다르다
+  const weapon = a.wave ? 'woodHarp' : a.star ? 'shuriken' : mine && (isBow(local.tool) || (a.cross && local.tool === CROSS)) ? TOOLS[local.tool] : 'bow'; // 장궁·석궁은 공격력·배수가 다르다
   const hard = a.cross ? JOB2.cross : null; // 석궁 단단한 볼트: 방어력 일부 무시 · 더 밀어냄
   const dmg = atkOf(mine, weapon) * a.dmg * (mine ? farMult(weapon, Math.hypot(x - a.sx, z - a.sz)) : 1); // 먼 과녁 (궁사)
+  const R = a.wave?.r ?? ARROW_HIT_R; // 음파는 넓게 스친다
   let m = null;
   let k = 0;
   let em = 1;
@@ -1958,14 +2044,14 @@ function arrowHit(a, from, mine) {
     if (a.struck.has(mon)) continue;
     if (!mine && mon.id) { // 남의 화살이 함께 잡는 몬스터에 닿음: 화살만 멈추고, 피해는 쏜 학생이 보낸 값으로 (monHit)
       let touched = false;
-      mon.tryHit(bx, bz, (mx, mz) => { touched ||= Math.hypot(mx - x, mz - z) < ARROW_HIT_R; return false; });
+      mon.tryHit(bx, bz, (mx, mz) => { touched ||= Math.hypot(mx - x, mz - z) < R; return false; });
       if (touched) { a.struck.add(mon); if (a.star && mon.root) a.stickTo = { bone: mon.root, mon: true }; return done(); } // 표창은 맞은 몬스터에 꽂힌다
       continue;
     }
     k = rollHit(mine, mon.stats);
     em = elemOn(mon); // 화살은 무속성
     const pierceDef = hard ? defCut((mon.stats?.def ?? 0) * (1 - hard.defIgnore)) / defCut(mon.stats?.def ?? 0) : 1; // 방어력을 defIgnore 만큼 덜 받는다
-    m = mon.tryHit(bx, bz, (mx, mz) => Math.hypot(mx - x, mz - z) < ARROW_HIT_R, mine, k * dmgRoll((mine ? ab : BASE_AB).spread) * dmg * em * pierceDef, hard ? hard.push : 1);
+    m = mon.tryHit(bx, bz, (mx, mz) => Math.hypot(mx - x, mz - z) < R, mine, k * dmgRoll((mine ? ab : BASE_AB).spread) * dmg * em * pierceDef, hard ? hard.push : 1);
     if (m) { a.struck.add(mon); if (mine) { reportHit(mon, m, bx, bz, k); if (a.struck.size === 1) wearTool(weapon); if (weapon === 'huntBow' && !m.dead) huntDogs.setTarget(mon, m.x, m.z); } break; } // 꿰뚫는 화살도 한 발에 1만 닳음
   }
   if (!m) return false;
@@ -2990,6 +3076,9 @@ const BUFFS = {
   sureShot: () => me.sureUntil,
   dogCall: () => me.dogUntil,
   bless: () => myBless?.until,
+  braveSong: () => heard.song,
+  tune: () => heard.tune, // 신나는 가락: 스킬이 아니라 특성이라 남은 초 없이 그림만
+  protect: () => myShield.until('protect'),
   haste: () => me.hasteUntil,
   stealth: () => me.stealthUntil,
 };
@@ -3003,7 +3092,7 @@ function buffTick(now) {
       if (b) { b.el.remove(); buffEls.delete(id); }
       continue;
     }
-    const S = SKILLS[id], sec = Math.ceil(ms / 1000);
+    const S = SKILLS[id] ?? JOB2.bard, sec = S.dur ? Math.ceil(ms / 1000) : 0;
     if (!b) {
       const el = document.createElement('div');
       el.className = 'buff';
@@ -4395,7 +4484,7 @@ let slotsReady = false; // 서버 값을 받기 전에는 알리지 않는다 (�
 // 그 직업이 레벨로 저절로 배우는 액티브 스킬 id (없으면 null)
 function jobActive(job) { return (job && Object.keys(SKILLS).find((k) => SKILLS[k].type === 'active' && SKILLS[k].job === job && !SKILLS[k].j2 && SKILL_QUESTS[k]?.active)) || null; } // Lv 20 퀘스트 스킬 (직업 강타는 빼고)
 // 그 2차 직업이 전직하며 저절로 배우는 액티브 스킬 id 들 (궁사: 차지샷)
-function job2Actives(j2) { return j2 ? Object.keys(SKILLS).filter((k) => SKILLS[k].type === 'active' && SKILLS[k].j2 === j2) : []; }
+function job2Actives(j2) { return j2 ? Object.keys(SKILLS).filter((k) => SKILLS[k].type === 'active' && SKILLS[k].j2 === j2 && !SKILLS[k].later) : []; } // later: 막아 둔 스킬
 // 새로 배운 2차 액티브 스킬은 빈 스킬 칸(E 부터 차례로)에 넣는다. 이미 어느 칸에 있으면 그대로
 function slotJob2(ids) {
   for (const id of ids) if (!skillSlots.includes(id)) { const e = [2, 3, 4, 5, 6, 7, 1, 0].find((i) => !skillSlots[i]); if (e !== undefined) { skillSlots[e] = id; saveSlots(); } }
@@ -4498,7 +4587,7 @@ function useSkill(id) {
     // 활은 조준하는 중(아직 화살을 쓰지 않음)이나 쏜 시위가 다 떨린 뒤에 바로 넘어간다
     const el = actTime(local.act) - local.actLeft;
     const bowReady = (bow || BOW_BUFFS.has(anim)) && (local.act === ANIM.BOW_AIM || (local.act === ANIM.BOW_SHOT && el >= REDRAW_AT));
-    const cut = (anim === ANIM.TWIN_FLURRY || anim === ANIM.HEAL_CAST || anim === ANIM.BLESS_CAST) && NEXT_SWING[local.act]; // 연속 베기: 기본 공격을 휘두르는 중이라도 끊고 바로 쓴다
+    const cut = (anim === ANIM.TWIN_FLURRY || anim === ANIM.HEAL_CAST || anim === ANIM.BLESS_CAST || anim === ANIM.PROTECT_CAST || anim === ANIM.HEAL_ALL_CAST || anim === ANIM.BRAVE_SONG || anim === ANIM.MACE_SLAM) && NEXT_SWING[local.act]; // 연속 베기: 기본 공격을 휘두르는 중이라도 끊고 바로 쓴다
     if (!bowReady && !cut && (!NEXT_SWING[local.act] || el < COMBO_AT[local.act])) {
       // 지팡이·마법책 볼을 쏘는 동작 중에 누른 스킬(명상·아이스 애로우 …)은 버리지 않고 기억해 두었다가 그 동작이 끝나자마자 쓴다
       // (지팡이 볼은 이어 치기 표에 없어 쏘는 1초 가까이 스킬 키를 그냥 무시했다: 명상을 눌러도 바로 시작하지 않았다)
@@ -4558,7 +4647,7 @@ const STRIKE_CHARGE = {
   [ANIM.CHAIN_LIGHTNING]: { at: 0.12, fwd: 0.1, dur: CHAIN_T.charge - 0.12, rate: 120, life: 0.14, radius: [0.55, 0.95], colors: [0xfffbd0, 0xffe14a, 0xffb800] }, // 체인 라이트닝: 손 앞으로 노란 빛가루가 모인다
   [ANIM.ICE_ARROW]: { at: ICE_ARROW_T.raise + 0.05, fwd: 0.07, // 손 소켓에서 몸 앞쪽으로 (손바닥 앞 · 나무 마법책 눈꽃 모으기와 같은 자리)
     dur: ICE_ARROW_T.charge - ICE_ARROW_T.raise, rate: 110, life: 0.16, radius: [0.7, 1.2], colors: [0xffffff, 0xbfeaff, 0x5fb8ff] },
-  [ANIM.HEAL_CAST]: HealerFx.GATHER.heal, [ANIM.BLESS_CAST]: HealerFx.GATHER.bless, // 힐·축복: 초록·금빛 줄기가 십자가 구슬로 모인다
+  [ANIM.HEAL_CAST]: HealerFx.GATHER.heal, [ANIM.BLESS_CAST]: HealerFx.GATHER.bless, [ANIM.PROTECT_CAST]: HealerFx.GATHER.protect, [ANIM.HEAL_ALL_CAST]: HealerFx.GATHER.heal, // 힐·축복: 초록·금빛 줄기가 십자가 구슬로 모인다
   [ANIM.STRIKE_STAFF]: { at: 0.4, tip: '끝마개', dur: 600, rate: 26, life: 0.45, radius: [0.8, 1.4], colors: [0x7dd6ff, 0xbfeaff, 0x4fb4ff] },
 };
 addGreatTables({ ATTACKS, STRIKE_STEP, STRIKE_CHARGE, NEXT_SWING, COMBO_AT, STEP_SWINGS, HIT_DELAY }); // 대검 동작: 못 움직임 · 강베기 내딛기 · 기 모으기 빛줄기 · 기본 공격 3타 이어 치기
@@ -4569,6 +4658,26 @@ STEP_SWINGS.add(ANIM.KNIFE3);
 Object.assign(NEXT_SWING, { [ANIM.KNIFE1]: ANIM.KNIFE2, [ANIM.KNIFE2]: ANIM.KNIFE3 });
 Object.assign(COMBO_AT, { [ANIM.KNIFE1]: 0.4 * 0.52, [ANIM.KNIFE2]: 0.38 * 0.54 });
 Object.assign(HIT_DELAY, { [ANIM.KNIFE1]: 400 * 0.38, [ANIM.KNIFE2]: 380 * 0.4, [ANIM.KNIFE3]: 620 * 0.45 });
+// 사제 십장 (staff-actions.js): 1타 → 2타 → 3타에서 끝 (누르고 있으면 다시 1타). 3타는 조금 나아가며 STAFF_FINISH 배
+STEP_SWINGS.add(ANIM.STAFF_SWING3);
+[ANIM.STAFF_SWING1, ANIM.STAFF_SWING2, ANIM.STAFF_SWING3].forEach((a, i, all) => {
+  ATTACKS.add(a);
+  HIT_DELAY[a] = STAFF[i].hit * 1000;
+  if (all[i + 1]) { NEXT_SWING[a] = all[i + 1]; COMBO_AT[a] = STAFF[i].next; }
+});
+// 퇴마사 메이스 (mace-actions.js): 1타 → 2타 → 3타에서 끝 (누르고 있으면 다시 1타). 칠 때마다 한 걸음씩 밀고 나간다
+[ANIM.MACE1, ANIM.MACE2, ANIM.MACE3].forEach((a, i, all) => {
+  ATTACKS.add(a);
+  STEP_SWINGS.add(a);
+  HIT_DELAY[a] = MACE[i].hit * 1000;
+  if (all[i + 1]) { NEXT_SWING[a] = all[i + 1]; COMBO_AT[a] = MACE[i].next; }
+});
+// 음유시인 하프 (harp-actions.js): 첫 타 뒤로 누르고 있는 동안 2 ↔ 3. 피해는 음파가 닿을 때 (arrowHit)
+for (const [a, next] of [[ANIM.HARP_STRUM1, ANIM.HARP_STRUM2], [ANIM.HARP_STRUM2, ANIM.HARP_STRUM3], [ANIM.HARP_STRUM3, ANIM.HARP_STRUM2]]) {
+  ATTACKS.add(a);
+  NEXT_SWING[a] = next;
+  COMBO_AT[a] = STRUM.next;
+}
 // 힐러 나무 십자가 (healer-actions.js): 첫 타 뒤로 누르고 있는 동안 2 ↔ 3 을 번갈아 쉬지 않고 내려찍는다 (떼면 찍던 타에서 끝)
 for (const [a, T, next] of [[ANIM.HEAL_POUND1, POUND.FIRST, ANIM.HEAL_POUND2], [ANIM.HEAL_POUND2, POUND.LOOP, ANIM.HEAL_POUND3], [ANIM.HEAL_POUND3, POUND.LOOP, ANIM.HEAL_POUND2]]) {
   ATTACKS.add(a);
@@ -4622,10 +4731,11 @@ function toggleSkillPanel() {
 }
 // 힐러 액티브 설명 칸: 지금 내 십자가 공격력으로 얼마나 낫고 오르는지
 function healerMeta(s) {
-  const power = { sk: mySkills, up: myUp, en: myEn, tool: isCross(TOOLS[local.tool]) ? TOOLS[local.tool] : JOB2[myJ2]?.tool ?? CROSS_TOOL };
+  const power = { sk: mySkills, up: myUp, en: myEn, tool: JOB2[s.j2]?.tool ?? CROSS_TOOL };
   const lv = Math.max(s.lv, levelOf(myXp).lv);
   const b = s.buff && blessAmount(crossAtk(lv, power));
-  return `<span>마나 ${s.mp}</span><span>다시 쓰기까지 ${s.cool}초</span><span>${b ? `${s.dur}초 동안 체력 +${b.hp} · 공격력 +${b.atk} · 방어력 +${b.def}` : `회복량 ${healAmount(crossAtk(lv, { ...power, extra: myBless?.atk ?? 0 }))} (십자가 공격력 × ${s.heal})`}</span><span>${weaponList(s)}</span>`;
+  if (s.barrier) return `<span>마나 ${s.mp}</span><span>다시 쓰기까지 ${s.cool}초</span><span>${s.dur}초 동안 보호막 ${barrierAmount(crossAtk(lv, { ...power, extra: myBless?.atk ?? 0 }))} (십장 공격력 × ${s.barrier})</span><span>${weaponList(s)}</span>`;
+  return `<span>마나 ${s.mp}</span><span>다시 쓰기까지 ${s.cool}초</span><span>${b ? `${s.dur}초 동안 체력 +${b.hp} · 공격력 +${b.atk} · 방어력 +${b.def}` : `회복량 ${healAmount(crossAtk(lv, { ...power, extra: myBless?.atk ?? 0 }), s.j2 ? 'healAll' : 'heal')} (${weaponList(s)} 공격력 × ${s.heal})`}</span><span>${weaponList(s)}</span>`;
 }
 function renderSkills() {
   if (skillPanel.classList.contains('hidden')) return;
@@ -4647,7 +4757,7 @@ function renderSkills() {
               : `<div class="skill-meta"><span>퀘스트: Lv ${q.mon[0]}~${q.mon[1]} 몬스터 ${Math.min(kills, q.n)} / ${q.n}</span>${q.need ? `<span>${ownTools.includes(q.need) ? '✔' : ei('✖')} ${q.needName} 가지기</span>` : ''}</div>`;
     const meta = s.type === 'active'
       // 피해가 없는 스킬(은신처럼 몸에 거는 것)은 지속 시간을 보이고 피해·속성은 뺀다
-      ? s.heal || s.buff ? healerMeta(s) : s.power == null && s.dur ? `<span>마나 ${s.mp}</span><span>다시 쓰기까지 ${s.cool}초</span><span>${s.dur}초 동안</span><span>${weaponList(s)}</span>`
+      ? s.heal || s.buff || s.barrier ? healerMeta(s) : s.power == null && s.dur ? `<span>마나 ${s.mp}</span><span>다시 쓰기까지 ${s.cool}초</span><span>${s.dur}초 동안</span><span>${weaponList(s)}</span>`
       : `<span>마나 ${s.mp}${s.mpHit ? ` + 벨 때마다 ${s.mpHit}` : ''}</span><span>다시 쓰기까지 ${s.cool}초</span><span>${s.meditate ? `마나 차는 빠르기 ${s.meditate}배 → 오래 모으면 ${s.meditateMax}배` : `피해 ${s.power}배${s.hits ? ` × ${s.hits}번` : ''}${s.splash ? ` · 둘레 ${s.splash}배` : ''}`}</span><span>${weaponList(s)}</span>${s.meditate ? '' : `<span>${ELEMENTS[s.el ?? 'neutral'].icon} ${ELEMENTS[s.el ?? 'neutral'].name}</span>`}`
       : `<span>${s.effect}</span>`;
     // 배운 액티브 스킬: 넣을 키(Q·W·E·R·A·S·D·F)를 고르는 단추 (누른 칸에 넣고, 또 누르면 뺀다)
@@ -4666,7 +4776,7 @@ function renderSkills() {
   const tabOf = (k) => SKILLS[k].j2 ? 'j2' : SKILLS[k].job ? 'j1' : 'adv';
   skillPanel.innerHTML = `<h3>스킬 <small>(K)</small></h3><div class="shop-tabs">${Object.entries(tabs).map(([t, name]) => `<button type="button" data-skill-tab="${t}" class="${skillTab === t ? 'on' : ''}">${name}</button>`).join('')}<button type="button" data-skill-detail class="${skillDetail ? 'on' : ''}">세부정보</button></div><p class="inv-help">액티브 스킬은 Q·W·E·R·A·S·D·F 키에 넣어 써요.<br>패시브는 배우면 늘 켜져요 (사냥개는 켜고 꺼요).</p>${Object.entries(SKILL_TYPES).map(([type, label]) => {
     // 직업 스킬(패시브·회전베기)은 전직해야 내 직업 것만 보여 준다 (강타는 늘)
-    const list = Object.keys(SKILLS).filter((k) => tabOf(k) === skillTab && SKILLS[k].type === type && (SKILLS[k].job === '' || SKILLS[k].job === myJob)
+    const list = Object.keys(SKILLS).filter((k) => tabOf(k) === skillTab && SKILLS[k].type === type && !SKILLS[k].later && (SKILLS[k].job === '' || SKILLS[k].job === myJob)
       && (!SKILLS[k].j2 || (myJ2 ? SKILLS[k].j2 === myJ2 : job2Options(myJob).includes(SKILLS[k].j2)))); // 2차 액티브: 내 2차 직업 것만 (아직이면 고를 수 있는 갈래 것)
     const cards = [...list.map(card), ...(type === 'passive' && skillTab === 'j2' ? job2TraitCards() : [])];
     return `<h4>${label} 스킬 <small>${type === 'active' ? '(키를 눌러 써요)' : '(배우면 늘 저절로 켜져요)'}</small></h4>${cards.length ? cards.join('') : '<p class="inv-help">아직 없어요</p>'}`;
@@ -6586,7 +6696,7 @@ const input = createInput({
         else if (t && startSlip(t, S0.time)) { useMana(S0.mp); local.act = ANIM.KNIFE_SLIP; local.actLeft = actTime(ANIM.KNIFE_SLIP); input.stopRun(); return; }
       }
       const A = knife ? { first: ANIM.KNIFE1 }
-        : cross ? { first: ANIM.HEAL_POUND1, ...(TOOLS[local.tool] === 'woodHarp' ? null : { air: ANIM.HEAL_AIR, slam: ANIM.HEAL_SLAM, dash: ANIM.HEAL_DASH }) }
+        : cross ? { first: crossFirst(), ...(TOOLS[local.tool] === 'woodHarp' ? null : { air: ANIM.HEAL_AIR, slam: ANIM.HEAL_SLAM, dash: ANIM.HEAL_DASH }) }
         : great ? { air: ANIM.GREAT_AIR, slam: ANIM.GREAT_SLAM, dash: ANIM.GREAT_DASH, first: ANIM.GREAT_SLASH }
         : isDagger(local.tool) ? { air: ANIM.DAGGER_AIR, slam: ANIM.DAGGER_SLAM, dash: ANIM.DAGGER_DASH, first: ANIM.DAGGER1 }
         : sword ? { air: ANIM.SLASH_AIR, slam: ANIM.SLASH_SLAM, dash: ANIM.SLASH_DASH, first: ANIM.SLASH1 }
@@ -8016,6 +8126,10 @@ function attach(r) {
   });
   r.onMessage('healed', onHealed);
   r.onMessage('blessed', onBlessed);
+  r.onMessage('barrier', onBarrier);
+  r.onMessage('aura', onAura);
+  r.onMessage('song', onSong);
+  r.onMessage('tune', onTune);
   r.onMessage('job2No', (why) => toast(why));
   // 2차 무기를 받았다 (지금은 시험 명령 /dual 등. 나중에는 작업대 제작): 새것으로, 손에 쥔다
   // (메시지는 상태(2차 직업 j2)보다 먼저 도착하므로, 쥘 수 있게 되면 쥔다: holdJob2Tool)
@@ -8533,6 +8647,7 @@ function updateMe(dt) {
       // 빨라진 만큼 더 빨리 내려가 거리는 그대로 (가장 빠를 때 0.1초에 1.26m: 서버 이동 검사 1.3m 안쪽)
       speed = DIVE.rate * (t < 0 ? 0 : t < DIVE.time ? DIVE_SPEED : DIVE_SPEED * 0.4 * (1 - THREE.MathUtils.smoothstep(t, DIVE.time, DIVE.time + 0.15)));
     }
+    else if (local.act === ANIM.MACE_SLAM) speed = glide(MACE_LEAP, SKILLS.maceSlam.dist * Math.PI / (2 * (MACE_LEAP[1] - MACE_LEAP[0]))); // 심판의 일격: 뛰어올라 dist m
     else if (local.act === ANIM.SLASH3) speed = glide(THRUST_STEP, THRUST_SPEED);
     else if (STRIKE_STEP[local.act]) speed = Math.max(glide(...STRIKE_STEP[local.act]), local.act === ANIM.STRIKE_KNIGHT ? glide(KNIGHT_BASH.push, 4) : 0); // 기사: 방패로 밀칠 때도 한 걸음
     else if (local.act === ANIM.TWIN_FLURRY) { speed = glide(TWIN_FLURRY.move, 2.1); aimTurn(inp, dt, SWING_TURN); } // 연속 베기: 1m 가까이 밀고 나아간다 · 이어 치는 타처럼 벨 쪽을 틀 수 있다
@@ -8581,7 +8696,8 @@ function updateMe(dt) {
     if (local.act === ANIM.STAFF_CHARGE || local.act === ANIM.STORM_ZAP || greatThrustAim(local.act, sec)) aimTurn(inp, dt); // 지팡이 기 모으기: 활 조준처럼 방향키로 천천히 돌아선다 · 대검 찌르기: 기를 모으는 동안 찌를 쪽을 맞춘다
     if (local.act === ANIM.STRIKE_BOW || local.act === ANIM.CHARGE || local.act === ANIM.VOLLEY || local.act === ANIM.STREAM_SHOT || local.act === ANIM.BUCKSHOT || CROSS_SHOTS.has(local.act)) aimTurn(inp, dt); // 활 강타: 기를 모으는 동안 · 연사: 쏘는 동안 쏠 쪽을 맞춘다
     if (local.act === ANIM.GUARD_KNIGHT) { aimTurn(inp, dt, GUARD_TURN); if (inp.mag > 0) local.guardTurned = true; } // 방패 들기: 버티는 동안 방향키로 막을 쪽을 돌린다 (걷지는 않는다)
-    const gale = local.act === ANIM.GALE || local.act === ANIM.TWIN_GALE || local.act === ANIM.ROGUE8 || local.act === ANIM.ROGUE_GALE || local.act === ANIM.NINJA_DASH; // 몬스터를 뚫고 지나간다
+    const gale = local.act === ANIM.GALE || local.act === ANIM.TWIN_GALE || local.act === ANIM.ROGUE8 || local.act === ANIM.ROGUE_GALE || local.act === ANIM.NINJA_DASH || local.act === ANIM.MACE_SLAM; // 몬스터를 뚫고 지나간다
+    if (isMaceSwing(me, local.act)) speed *= swingRate(me, local.act); // 느려진 만큼 천천히: 나아가는 거리는 그대로
     if (speed > 0 && (local.hurt <= 0 || gale)) {
       const extra = blockers(!gale, true); // 날개콩은 지나갈 수 없음 (질풍베기는 몬스터를 뚫고 지나간다)
       // 아주 빠르게 움직일 때는 잘게 나눠 움직여 얇은 나무·울타리를 건너뛰지 않게 한다
@@ -8694,14 +8810,14 @@ function updateMe(dt) {
   }
   // 석궁: 장전을 마치면 탄창이 가득 (맞거나 끊기면 다시 장전) · 탄창이 비면 저절로 장전 · 공격 키를 누르고 있으면 rate 초마다 이어 쏜다
   // 이번 장면에 끝날 쏘기·장전은 지금 끝난 것으로 본다: 다음 장면까지 기다리면 그 한 장면 동안 대기 자세가 끼어 몸이 풀렸다 도로 틀어진다
-  if (local.tool === CROSS && (CROSS_SHOTS.has(local.act) || local.act === ANIM.CROSS_RELOAD) && local.actLeft > 0 && local.actLeft <= dt && local.hurt <= 0
+  if (local.tool === CROSS && (CROSS_SHOTS.has(local.act) || local.act === ANIM.CROSS_RELOAD) && local.actLeft > 0 && local.actLeft <= dt * swingRate(me, local.act) && local.hurt <= 0
     && (input.holding('attack') || local.act === ANIM.CROSS_RELOAD || local.mag <= 0)) local.actLeft = 0;
   if (local.reloading && !(local.act === ANIM.CROSS_RELOAD && local.actLeft > 0)) {
     local.reloading = false;
     if (local.act === ANIM.CROSS_RELOAD) local.mag = JOB2.cross.mag;
   }
   // 닌자: 공격 키를 누르고 있으면 다음 타로 이어 던진다 (이번 장면에 끝날 던지기는 지금 끝난 것으로: 대기 자세가 한 장면 끼지 않게)
-  if (local.tool === SHURI && STAR_THROWS.includes(local.act) && local.actLeft > 0 && local.actLeft <= dt && local.hurt <= 0 && input.holding('attack')) local.actLeft = 0;
+  if (local.tool === SHURI && STAR_THROWS.includes(local.act) && local.actLeft > 0 && local.actLeft <= dt * swingRate(me, local.act) && local.hurt <= 0 && input.holding('attack')) local.actLeft = 0;
   if (local.tool === SHURI && local.actLeft <= 0 && local.hurt <= 0 && input.holding('attack')) starFire();
   if (local.tool === SHURI && local.act === ANIM.NINJA_DASH && local.actLeft > 0 && input.holding('attack')) job2Chain(); // 누르고 있어도 벤 뒤 1타로
   if (local.tool === CROSS && local.actLeft <= 0 && local.hurt <= 0) {
@@ -8710,7 +8826,7 @@ function updateMe(dt) {
   }
   const holdSwing = (weapon === 'club' || weapon === 'woodSword' || weapon === 'dagger' || weapon === GREAT_TOOL || weapon === 'twinSword' || weapon === 'woodKnife' || weapon === 'woodCross') && input.holding('attack') && local.hurt <= 0;
   if (holdSwing && local.actLeft <= 0) {
-    startAct(weapon === 'club' ? ANIM.SMASH : weapon === 'woodKnife' ? ANIM.KNIFE1 : weapon === 'woodCross' ? ANIM.HEAL_POUND1 : weapon === 'dagger' ? ANIM.DAGGER1 : weapon === GREAT_TOOL ? ANIM.GREAT_SLASH : weapon === 'twinSword' ? ANIM.TWIN1 : ANIM.SLASH1);
+    startAct(weapon === 'club' ? ANIM.SMASH : weapon === 'woodKnife' ? ANIM.KNIFE1 : weapon === 'woodCross' ? crossFirst() : weapon === 'dagger' ? ANIM.DAGGER1 : weapon === GREAT_TOOL ? ANIM.GREAT_SLASH : weapon === 'twinSword' ? ANIM.TWIN1 : ANIM.SLASH1);
   } else if (local.act === ANIM.GREAT_SLASH3C && local.actLeft > 0 && !input.holding('attack') && greatReleaseAt(local.act, actTime(local.act) - local.actLeft) != null) {
     // 기를 모으다 키를 떼면 취소하고 기본 3타로 내려벤다 (칼을 다 들어 올린 자리부터)
     const el = greatReleaseAt(local.act, actTime(local.act) - local.actLeft);
@@ -8856,7 +8972,7 @@ function updateMe(dt) {
       const need = ZAP.drain * dt;
       if (stats.mp >= need) { stats.mp -= need; mpSpent += need; }
       else { statShort('mp'); toast('마나(MP)가 모자라요. 조금 기다리면 다시 차요'); local.actLeft = 0; }
-      local.zapNext -= dt;
+      local.zapNext -= dt * (me.tempo ?? 1); // 공격 속도만큼 자주 지진다
       if (local.actLeft > 0 && local.zapNext <= 0) { local.zapNext += ZAP.tick; zapHit(); }
     }
   }
@@ -8921,7 +9037,7 @@ function updateMe(dt) {
   }
   if (local.crouch && anim === ANIM.IDLE) anim = ANIM.CROUCH;
   if (local.actLeft > 0) {
-    local.actLeft -= dt * (QUICK_SWINGS.has(local.act) ? me.aspd ?? 1 : 1); // 로그: 단검 베기가 빨리 끝난다 (Character 와 같은 배)
+    local.actLeft -= dt * swingRate(me, local.act); // 공격 속도 (Character 와 같은 배)
     anim = local.act;
   } else if (local.fpsAimAt && fpsOn()) anim = local.crouch ? ANIM.CROUCH_AIM : ANIM.BOW_AIM; // 대결장: 시위를 당기는 동안 친구 화면에 겨누는 모습 (내 몸은 1인칭이라 안 보임)
   me.setAnim(anim);

@@ -137,7 +137,7 @@ const ACTS = {
   [ANIM.ROGUE5]: 'daggerStab6', [ANIM.ROGUE6]: 'daggerStab7', [ANIM.ROGUE7]: 'daggerStab8', [ANIM.ROGUE8]: 'daggerStab9', // 로그 5~8타
   [ANIM.STRIKE_CLUB]: 'clubStrike', [ANIM.STRIKE_SWORD]: 'swordStrike', [ANIM.STRIKE_DAGGER]: 'daggerStrike', [ANIM.STRIKE_BOW]: 'bowStrike', [ANIM.STRIKE_BOW_SHOT]: 'bowStrikeShot', [ANIM.STRIKE_STAFF]: 'staffMeditate', // 강타 스킬
   [ANIM.WHIRL]: 'swordWhirl', // 회전베기 (전사 스킬)
-  [ANIM.STRIKE_KNIGHT]: 'knightStrike', [ANIM.WHIRL_KNIGHT]: 'knightWhirl', [ANIM.BLOCK_KNIGHT]: 'knightBlock', [ANIM.GUARD_KNIGHT]: 'knightGuard', [ANIM.KNIGHT_STANCE]: 'knightStance', [ANIM.HEAL_CAST]: 'healCast', [ANIM.BLESS_CAST]: 'blessCast', // 기사(2차 전직) 강베기 · 회전베기 · 방패 막기
+  [ANIM.STRIKE_KNIGHT]: 'knightStrike', [ANIM.WHIRL_KNIGHT]: 'knightWhirl', [ANIM.BLOCK_KNIGHT]: 'knightBlock', [ANIM.GUARD_KNIGHT]: 'knightGuard', [ANIM.KNIGHT_STANCE]: 'knightStance', [ANIM.HEAL_CAST]: 'healCast', [ANIM.BLESS_CAST]: 'blessCast', [ANIM.PROTECT_CAST]: 'protectCast', [ANIM.HEAL_ALL_CAST]: 'healAllCast', [ANIM.BRAVE_SONG]: 'harpSong', [ANIM.MACE_SLAM]: 'maceSlam', // 기사(2차 전직) 강베기 · 회전베기 · 방패 막기
   [ANIM.GREAT_SLASH]: 'greatSlash', [ANIM.GREAT_SLASH2]: 'greatSlash2', [ANIM.GREAT_SLASH3]: 'greatSlash3', [ANIM.GREAT_SLASH3C]: 'greatSlash3C', [ANIM.GREAT_STRIKE]: 'greatStrike', [ANIM.GREAT_WHIRL]: 'greatWhirl', [ANIM.GREAT_WHIRL_END]: 'greatWhirlEnd', [ANIM.GREAT_DASH]: 'greatDash', [ANIM.GREAT_AIR]: 'greatAir', [ANIM.GREAT_SLAM]: 'greatSlam', [ANIM.GREAT_THRUST]: 'greatThrust', // 대검사 나무 대검 (villager/great-actions.js)
   [ANIM.TWIN1]: 'twinSlash1', [ANIM.TWIN2]: 'twinSlash2', [ANIM.TWIN3]: 'twinSlash3', [ANIM.TWIN_STRIKE]: 'twinStrike', [ANIM.TWIN_WHIRL]: 'twinWhirl', [ANIM.TWIN_AIR]: 'twinAir', [ANIM.TWIN_SLAM]: 'twinSlam', [ANIM.TWIN_DASH]: 'twinDash', [ANIM.TWIN_GALE]: 'twinGale', [ANIM.TWIN_FLURRY]: 'twinFlurry', // 쌍검사 (2차 전직, villager/dual-actions.js)
   [ANIM.VOLLEY]: 'bowVolley', // 연사 (궁수 스킬)
@@ -146,6 +146,9 @@ const ACTS = {
   [ANIM.NINJA_JUMP2]: 'ninjaJump2', [ANIM.NINJA_FLIP]: 'ninjaFlip', [ANIM.NINJA_DIVE]: 'ninjaDive', [ANIM.KNIFE1]: 'knifeStab1', [ANIM.KNIFE2]: 'knifeStab2', [ANIM.KNIFE3]: 'knifeStab3', [ANIM.KNIFE_SLIP]: 'knifeSlip', [ANIM.KNIFE_SHADOW]: 'knifeShadow', [ANIM.STAR_AIR]: 'starAir', [ANIM.STAR_AIR2]: 'starAir2', [ANIM.NINJA_STEP]: 'ninjaStep', [ANIM.NINJA_STEALTH]: 'ninjaStealth', // 닌자 트리플 점프·공중 공격 · 회피 대시
   [ANIM.STAR1]: 'starThrow1', [ANIM.STAR2]: 'starThrow2', [ANIM.STAR3]: 'starThrow3', // 닌자 표창 던지기 (ninja-actions.js)
   [ANIM.HEAL_DASH]: 'healDash', [ANIM.HEAL_AIR]: 'healAir', [ANIM.HEAL_SLAM]: 'healSlam', // 힐러 십자가 대시 · 점프 · 더블 점프 공격
+  [ANIM.HARP_STRUM1]: 'harpStrum1', [ANIM.HARP_STRUM2]: 'harpStrum2', [ANIM.HARP_STRUM3]: 'harpStrum3', // 음유시인 하프 기본 공격 (harp-actions.js)
+  [ANIM.MACE1]: 'maceSwing1', [ANIM.MACE2]: 'maceSwing2', [ANIM.MACE3]: 'maceSwing3', // 퇴마사 메이스 3타 (mace-actions.js)
+  [ANIM.STAFF_SWING1]: 'staffSwing1', [ANIM.STAFF_SWING2]: 'staffSwing2', [ANIM.STAFF_SWING3]: 'staffSwing3', // 사제 십장 3타 (staff-actions.js)
   [ANIM.HEAL_POUND1]: 'healPound1', [ANIM.HEAL_POUND2]: 'healPound2', [ANIM.HEAL_POUND3]: 'healPound3', // 힐러 십자가 내려찍기 (healer-actions.js)
   [ANIM.SET_TRAP]: 'setTrap', [ANIM.DOG_CALL]: 'dogCall', // 사냥꾼 (hunt-actions.js)
   [ANIM.CHARGE]: 'longCharge', [ANIM.CHARGE_SHOT]: 'longChargeShot', [ANIM.CHARGE_SHOT2]: 'longChargeShot2', [ANIM.SURE_SHOT]: 'longSureShot', // 차지샷 · 백발백중 (궁사 2차 액티브)
@@ -192,6 +195,15 @@ function shakeStep(x, z) {
 
 // 로그(단도)가 빠르게 하는 단검 베기: 연속 베기 1~5타 · 대시 베기 (Character.aspd 배로 재생)
 export const QUICK_SWINGS = new Set([ANIM.DAGGER1, ANIM.DAGGER2, ANIM.DAGGER3, ANIM.DAGGER4, ANIM.DAGGER5, ANIM.DAGGER_DASH, ANIM.DAGGER_DASH2, ANIM.ROGUE5, ANIM.ROGUE6, ANIM.ROGUE7]); // 로그 8타(짧은 질풍베기)는 내달리는 거리가 줄지 않게 빼 둔다
+// 공격 속도(Character.tempo: 음유시인 '신나는 가락')가 듣는 동작 = 땅에서 하는 기본 공격. 점프·대시 공격은 떨어지고 달려드는 때와 묶여 있어 뺀다
+const BASIC_SWINGS = new Set([ANIM.SMASH, ANIM.SMASH2, ANIM.SMASH3, ANIM.SMASH4, ANIM.SLASH1, ANIM.SLASH2, ANIM.SLASH3, ANIM.SLASH4, ANIM.DAGGER1, ANIM.DAGGER2, ANIM.DAGGER3, ANIM.DAGGER4, ANIM.DAGGER5, ANIM.ROGUE5, ANIM.ROGUE6, ANIM.ROGUE7, ANIM.KNIFE1, ANIM.KNIFE2, ANIM.KNIFE3, ANIM.TWIN1, ANIM.TWIN2, ANIM.TWIN3,
+  ANIM.GREAT_SLASH, ANIM.GREAT_SLASH2, ANIM.GREAT_SLASH3, ANIM.GREAT_SLASH3C, ANIM.HEAL_POUND1, ANIM.HEAL_POUND2, ANIM.HEAL_POUND3, ANIM.STAFF_SWING1, ANIM.STAFF_SWING2, ANIM.STAFF_SWING3, ANIM.MACE1, ANIM.MACE2, ANIM.MACE3, ANIM.HARP_STRUM1, ANIM.HARP_STRUM2, ANIM.HARP_STRUM3, ANIM.STAR1, ANIM.STAR2, ANIM.STAR3,
+  ANIM.BOW_AIM, ANIM.BOW_SHOT, ANIM.CROSS_SHOT, ANIM.CROSS_SHOT2, ANIM.CROSS_RELOAD, ANIM.STAFF_CAST, ANIM.STAFF_FIRE, ANIM.STAFF_BIG]);
+// 퇴마사가 메이스로 하는 기본·대시·점프 공격: 맞아도 끊기지 않는 대신 (main.js getHit) 느리다
+const MACE_ACTS = new Set([ANIM.MACE1, ANIM.MACE2, ANIM.MACE3, ANIM.HEAL_DASH, ANIM.HEAL_AIR, ANIM.HEAL_SLAM]);
+const MACE_RATE = 0.85;
+export const isMaceSwing = (c, a) => TOOLS[c.tool] === 'woodMace' && MACE_ACTS.has(a);
+export const swingRate = (c, a) => (QUICK_SWINGS.has(a) ? c.aspd ?? 1 : 1) * (BASIC_SWINGS.has(a) ? c.tempo ?? 1 : 1) * (isMaceSwing(c, a) ? MACE_RATE : 1);
 export const actTime = (a) => LOOP_TIME[ACTS[a]] ?? ACTIONS[ACTS[a]]?.duration ?? 0;
 
 // 말풍선 그림 모음: 말 → 처음 만든 말풍선 (최근 BUBBLE_KEEP 개만, 오래된 것부터 버림)
@@ -441,7 +453,8 @@ export class Character {
     }
     this.root.rotation.y = lerpAngle(this.root.rotation.y, this.targetRot, Math.min(1, dt * 14));
 
-    const rate = QUICK_SWINGS.has(this.anim) ? this.aspd ?? 1 : 1; // 로그: 단검 베기를 빠르게 (main.js 가 aspd 를 정한다)
+    const rate = swingRate(this, this.anim); // 공격 속도 (main.js 가 aspd · tempo 를 정한다)
+    if (this.anim === ANIM.BOW_AIM && this.aimAt != null) this.aimAt -= dt * (rate - 1); // 시위도 그만큼 빨리 당겨진다
     if (this.actLeft > 0) this.actLeft -= dt * rate;
     this.villager.actSpeed = rate;
     // 붙잡고 있는 동작(입질 기다리기·조준·기 모으기 등, 60초 이상)은 스스로 끝내지 않는다: 보낸 쪽이 끝낼 때까지.

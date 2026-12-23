@@ -2,6 +2,7 @@
 // 내 화살이든 다른 학생의 화살이든 모두 각자 화면에서 똑같이 날려 보고, 맞았는지는 main.js 가 정한다 (hit 콜백).
 import * as THREE from 'three';
 import { makeArrow, makeStar, ARROW_LEN, WAND_TOP } from './villager/equipment.js';
+import { FX } from './fx.js';
 import { syncToon } from './villager/toon.js';
 import { curveDrop } from './materials.js';
 import { makeFireball, FIRE_PARTS } from './fireball-mesh.js';
@@ -336,6 +337,44 @@ export function makeFireBurst(at, radius, big = false) {
   };
 }
 
+// 음유시인 음파 (하프 기본 공격): 하늘빛 고리 넷이 줄지어 나아가며 커진다. 맞은 자리는 맨 앞 고리(원점) · 다른 시안은 client/_waves.html
+const WAVE = { rings: 4, gap: 0.42, late: 0.08, geo: new THREE.PlaneGeometry(1, 1), mat: null };
+function waveMat() {
+  if (WAVE.mat) return WAVE.mat;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 256;
+  const g = cv.getContext('2d');
+  for (const [w, color, a] of [[26, '#2a8fd6', 0.35], [17, '#49b6f5', 1], [9, '#86d6ff', 1]]) { // 번진 빛 → 테두리 → 하늘색 속 (흰색은 넣지 않는다)
+    g.globalAlpha = a; g.lineWidth = w; g.strokeStyle = color;
+    g.beginPath(); g.arc(128, 128, 108, 0, Math.PI * 2); g.stroke();
+  }
+  const map = new THREE.CanvasTexture(cv);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return (WAVE.mat = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
+}
+const wQ = new THREE.Quaternion(), wN = new THREE.Vector3(), AHEAD = new THREE.Vector3(0, 0, 1);
+function makeWave(life) {
+  const g = new THREE.Group();
+  const rings = Array.from({ length: WAVE.rings }, () => { const m = new THREE.Mesh(WAVE.geo, waveMat().clone()); m.renderOrder = 3; g.add(m); return m; }); // 재질은 하나씩 따로 옅어지게
+  g.userData.animate = (age) => {
+    if (FX.cam) { // 고리 면은 나아가는 쪽(뒤에서 보면 그 반대쪽)을 보되 카메라 쪽으로 조금 돌린다: 옆에서도 선으로 납작해지지 않게
+      wN.copy(AHEAD).applyQuaternion(wQ.copy(g.quaternion).invert().multiply(FX.cam.quaternion)); // 무리(g) 안에서 본 카메라 쪽
+      wN.multiplyScalar(0.4).addScaledVector(AHEAD, wN.z < 0 ? -0.6 : 0.6).normalize();
+      wQ.setFromUnitVectors(AHEAD, wN);
+    }
+    const k = Math.min(1, age / life), end = 1 - THREE.MathUtils.smoothstep(k, 0.65, 1);
+    rings.forEach((m, i) => {
+      const t = Math.max(0, age - i * WAVE.late), out = 1 - (1 - Math.min(1, t / 0.3)) ** 2; // 하나씩 늦게 피어난다
+      m.quaternion.copy(wQ);
+      m.position.z = -i * WAVE.gap * out;
+      m.scale.setScalar((1.25 - i * 0.24) * (0.25 + 0.75 * out) * (1 + 0.08 * Math.sin(age * 24 - i * 1.5))); // 커지며 잘게 떨린다
+      m.material.opacity = 0.55 * (1 - i * 0.2) * Math.min(1, t / 0.05) * end; // 0.55: 전체 짙기 (뒤가 비치게)
+    });
+  };
+  g.userData.dispose = () => rings.forEach((m) => m.material.dispose());
+  return g;
+}
+
 // 화살이 날아가다 막히는 곳: 마을은 나무·바위·건물 둘레(강·바다 위는 지나간다), 들판은 들판 벽, 대결장은 엄폐물 높이까지 (y: 높이)
 const blocked = (x, z, y, covers = true) => (inArena(x, z) ? arenaShotBlocked(x, z, y, covers) : inField(x, z) ? isBlocked(x, z, 0) : WORLD.colliders.some((c) => Math.hypot(x - c.x, z - c.z) < c.r));
 
@@ -363,7 +402,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null, 
       onBurst?.(a, at);
     }
     a.mesh.userData.dispose?.(); // 냉기 화살의 안개 재질 (화살마다 따로 옅어진다)
-    if (!a.bolt) a.mesh.traverse((x) => x.geometry?.dispose()); // 재질은 두어 셰이더를 다시 컴파일하지 않게 (equipment.js attachEquipment 참고)
+    if (!a.bolt && !a.wave) a.mesh.traverse((x) => x.geometry?.dispose()); // 재질은 두어 셰이더를 다시 컴파일하지 않게 (equipment.js attachEquipment 참고)
     list.splice(list.indexOf(a), 1);
   }
 
@@ -565,7 +604,8 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null, 
     // opts.fire: 파이어볼 (볼 대신 화염 구체, 값은 터지는 둘레 m) · opts.skill: 그 화염 구체를 낸 스킬 (플레임볼이면 'flameball', main.js boltBurst 가 세기를 읽는다)
     // 날아가는 거리·빠르기는 든 활의 bowSpec (장궁은 더 멀리·빠르게 · 석궁은 짧고 빠르게) · opts.range: 따로 정한 거리
     // 석궁을 들었으면 석궁 볼트: 짧고 굵게, 오른손(석궁 개머리 쪽)에서 석궁 앞으로 나간다
-    shoot(char, mine, pitch = 0, bolt = false, power = 1, { pierce = 0, dmg = 1, at: from = null, dir: aim = null, straight = false, view = false, speed = 0, fire = 0, range = 0, skill = '', star = false, hand = 'R', roll = 0 } = {}) {
+    // opts.wave: 음유시인 음파 (JOB2.bard.wave: 곧게 나아가며 꿰뚫는다)
+    shoot(char, mine, pitch = 0, bolt = false, power = 1, { pierce = 0, dmg = 1, at: from = null, dir: aim = null, straight = false, view = false, speed = 0, fire = 0, range = 0, skill = '', star = false, hand = 'R', roll = 0, wave = null } = {}) {
       const spec = bowSpec(TOOLS[char.tool]); // 표창도 JOB2.ninja 의 range·speed
       const cross = !bolt && !fire && TOOLS[char.tool] === 'crossbow';
       const flameStaff = bolt && TOOLS[char.tool] === 'flameStaff'; // 나무 스태프로 쏜 볼: 불빛 볼 · 그 무기 세기 (main.js boltBurst 의 a.weapon)
@@ -583,9 +623,9 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null, 
         tilt.add(turn);
         mesh.add(tilt);
         mesh.userData.spin = turn;
-      } else mesh = fire ? makeFireball() : bolt ? makeBolt(flameStaff, frostBook || skill === 'iceArrow', skill === 'iceArrow') : makeArrow();
+      } else mesh = wave ? makeWave(wave.range / wave.speed) : fire ? makeFireball() : bolt ? makeBolt(flameStaff, frostBook || skill === 'iceArrow', skill === 'iceArrow') : makeArrow();
       if (bolt) mesh.scale.setScalar(power);
-      if (!bolt) {
+      if (!bolt && !wave) {
         mesh.scale.setScalar(star ? SCALE * STAR_SCALE : SCALE);
         if (cross) mesh.scale.set(SCALE * 1.6, SCALE * 1.6, SCALE * 0.55);
         if (!view) syncToon(mesh, true, OUTLINE_SCALE);
@@ -595,7 +635,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null, 
       pitch += (Math.random() * 2 - 1) * WEAK.pitch * weak;
       const dir = aim ? aim.clone().normalize() : new THREE.Vector3(Math.sin(rot) * Math.cos(pitch), -Math.sin(pitch), Math.cos(rot) * Math.cos(pitch));
       // 활 손잡이 자리에서 출발 (화살 꼬리가 원점이므로 반 길이만큼 뒤에서)
-      const socket = char.villager.rig[star ? (hand === 'L' ? 'leftSocket' : 'rightSocket') : bolt || cross ? 'rightSocket' : 'leftSocket'];
+      const socket = char.villager.rig[star ? (hand === 'L' ? 'leftSocket' : 'rightSocket') : bolt || cross || wave ? 'rightSocket' : 'leftSocket'];
       let tipMesh = null; // 볼은 손에 든 완드 끝마개 자리에서 (equipment.js staff 의 userData.staff.crystal)
       if (bolt) socket.traverse((o) => { tipMesh ??= o.userData.staff?.crystal ?? null; });
       const at = from ?? (tipMesh ?? socket).getWorldPosition(new THREE.Vector3());
@@ -603,6 +643,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null, 
       // 둥근 지평선: 땅과 캐릭터는 화면 가운데에서 멀수록 아래로 내려 그린다(curveDrop). 화살은 '평평한 땅 기준 높이'로 날리고
       // 그릴 때만 그 자리만큼 내린다 → 곧게 쏘아도 땅에서 떠오르지 않고 땅을 따라 날아간다
       const pos = at.clone().addScaledVector(dir, bolt ? (tipMesh ? 0 : WAND_TOP * SCALE) : view || star ? 0 : cross ? 0.04 : -0.15); // 완드를 못 찾으면 손에서 완드 길이만큼 앞
+      if (wave) pos.set(char.x + dir.x * 0.5, at.y, char.z + dir.z * 0.5); // 몸 가운데 줄에서, 뜯는 손 높이로
       let off = null;
       if (bolt) { // 볼이 날아가는 길은 몸 가운데 줄(정면). 출발은 지팡이 끝이고, 벌어진 만큼(off)은 날아가며 줄어든다 (boltAt)
         const cx = char.x, cz = char.z;
@@ -614,10 +655,11 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null, 
       pos.y += curveDrop(at.x, at.z);
       const a = { mesh, pos, vel: dir.clone().multiplyScalar(bolt ? BOLT.speed : (speed || spec.speed) * (1 - (1 - WEAK.speed) * weak)), dir: dir.clone().setY(0).normalize(), from: char, mine, flown: 0, stuck: -1, bolt, size: bolt ? power : 1, power: bolt ? 1 : power, off, age: 0,
         gravity: straight ? 0 : (bolt ? GRAVITY : GRAVITY * spec.fall) + WEAK.gravity * weak ** 1.5, // 거의 다 당겼으면 조금만 더 떨어진다
-        range: range || spec.range, cross, star, sure: !bolt && !star && !cross && char.sureUntil > performance.now() ? SKILLS.sureShot.seek : null, // sure: 백발백중 중에 쏜 화살
+        range: range || spec.range, cross, star, wave, sure: !bolt && !star && !cross && char.sureUntil > performance.now() ? SKILLS.sureShot.seek : null, // sure: 백발백중 중에 쏜 화살
         sx: at.x, sz: at.z, // sx·sz: 쏜 자리 (먼 과녁)
         pierce, dmg, fire, skill: skill || undefined, weapon: flameStaff ? 'flameStaff' : frostBook ? 'frostBook' : undefined, struck: new Set(), arena: !bolt && inArena(at.x, at.z), outlined: bolt || !view }; // struck: 이미 맞힌 대상 (꿰뚫고 지나가는 동안 다시 맞지 않게)
       place(a);
+      if (wave) mesh.userData.animate(0);
       scene.add(mesh);
       list.push(a);
       if (list.length > MAX) remove(list[0], false); // 너무 많아 치우는 것은 조용히
@@ -659,7 +701,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null, 
           a.age += dt / n;
           a.flown += move / n;
           // 화살촉 자리로 맞았는지 본다
-          const tip = a.bolt ? boltAt(a, v) : a.star ? v.copy(a.pos) : v.copy(a.vel).normalize().multiplyScalar(ARROW_LEN * SCALE).add(a.pos); // 표창은 가운데가 원점
+          const tip = a.bolt ? boltAt(a, v) : a.star || a.wave ? v.copy(a.pos) : v.copy(a.vel).normalize().multiplyScalar(ARROW_LEN * SCALE).add(a.pos); // 표창은 가운데가 원점
           // 촉 자리 벡터는 화살마다 둘씩 두고 번갈아 쓴다 (지난 걸음 것과 이번 것이 따로 있어야 해서. 걸음마다 새로 만들지 않게)
           a.tips ??= [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
           a.last = a.tip; // 지난 걸음의 촉 자리: 그 사이 길로 맞았는지 본다 (대결장)
@@ -674,7 +716,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null, 
             done = true;
             break;
           }
-          if (a.bolt && (tip.y <= 0.01 || blocked(tip.x, tip.z, tip.y) || a.flown > BOLT.range)) { remove(a); done = true; } // 볼은 펑 사라진다
+          if ((a.bolt || a.wave) && (tip.y <= 0.01 || blocked(tip.x, tip.z, tip.y) || a.flown > (a.wave ? a.range : BOLT.range))) { remove(a); done = true; } // 볼은 펑 사라진다
           else if (tip.y <= 0.01 || blocked(tip.x, tip.z, tip.y, !arena)) { // 평평한 땅 기준이라 땅 높이는 0
             // 땅·나무에 꽂혀 잠시 남는다 (촉이 조금 박히게)
             stick(a, a.pos.clone().addScaledVector(a.vel.clone().normalize(), a.star ? 0.03 : ARROW_LEN * SCALE + 0.08), false, tip.y <= 0.01); // 표창은 가운데가 조금 박힌다

@@ -6,7 +6,7 @@ import { ACTIONS, ARM_REST, POSE } from './actions.js';
 
 const { kf, crouch, wideStance, legs, sm, key, swordPath, swordLeftArm, SHOULDER_R } = POSE;
 
-const READY = key(0, [-0.15, -0.9, 0.35], 0.18, [0.02, 0.75, 0.65], [-0.3, -0.4, -1]);
+export const READY = key(0, [-0.15, -0.9, 0.35], 0.18, [0.02, 0.75, 0.65], [-0.3, -0.4, -1]);
 // 초: 다 치켜든 때 · 찍는 때 · 튕긴 때 · 다음 타로 넘어가는 때 · 끝 (첫 타는 드는 데 조금 더 걸린다)
 const FIRST = { up: 0.17, hold: 0.21, hit: 0.3, bounce: 0.35, next: 0.41, end: 0.72 };
 const LOOP = { up: 0.13, hold: 0.17, hit: 0.26, bounce: 0.31, next: 0.37, end: 0.68 };
@@ -50,6 +50,7 @@ function pound(x, from = null) {
       P['shoulderR.rz'] = -ARM_REST; P['shoulderR.rx'] = -0.1; P['elbowR.rx'] = -0.08; // 손을 놓으면 돌아갈 평소 자세
       const g = swordPath(Math.min(u, 0.95), keys);
       fx.oneHand = { arm: g.pos.map((v, n) => v - SHOULDER_R[n]), dir: g.dir, pole: g.pole, body: true, w: (link ? 1 : sm(sec, 0, 0.1)) * (1 - sm(u, 0.88, 1)) };
+      fx.carry = sec > T.next;
       fx.oneHand.spin = SPIN * (link ? 1 : sm(sec, 0, T.up)) * (1 - back); // 가로대 끝이 망치 머리처럼 아래를 찍게 십자가를 돌려 쥔다
       fx.trail = sec > T.hold && sec < T.hit + 0.02;
     },
@@ -61,13 +62,16 @@ ACTIONS.healPound3 = pound(0.05, 0.2);
 
 // ── 점프 · 더블 점프 · 대시 공격 ── 길이와 맞는 때는 목검·몽둥이와 같다 (main.js HIT_DELAY)
 // 셋 다 십자가를 망치처럼 돌려 쥐어 가로대 끝이 먼저 나간다. t: 키 시각, w: 쥔 정도, spin: 돌려 쥔 각도 (휘두르는 면이 달라 동작마다 다르다: 납작한 면으로 치지 않게)
-function swingCross(P, fx, keys, t, w, spin) {
-  P['shoulderR.rz'] = -ARM_REST; P['shoulderR.rx'] = -0.1; P['elbowR.rx'] = -0.08; // 손을 놓으면 돌아갈 평소 자세
+export function swingCross(P, fx, keys, t, w, spin) {
+  // 손을 놓으면 돌아갈 평소 자세. 쥔 만큼만 바꾼다: 점프·공중제비의 팔에서 한 번에 바꾸면 이어받는 순간 팔이 휙 돈다
+  for (const [k, v] of [['shoulderR.rz', -ARM_REST], ['shoulderR.rx', -0.1], ['elbowR.rx', -0.08]]) P[k] = (P[k] ?? v) * (1 - w) + v * w;
   const g = swordPath(Math.min(t, keys.at(-1).u), keys);
   fx.oneHand = { arm: g.pos.map((v, n) => v - SHOULDER_R[n]), dir: g.dir, pole: g.pole, body: true, w, spin };
+  fx.carry = t > keys.at(-2).u; // 돌아오기 시작하면 손목도 들고 다니는 각도로 (동작이 끝난 뒤 무기가 따로 한 번 더 움직이지 않게)
 }
-const AIR_SPIN = SPIN + 0.58, SLAM_SPIN = SPIN - 1.02, DASH_SPIN = 0;
-const CARRY = [[-0.15, -0.9, 0.35], 0.19, [0.02, 0.75, 0.65], [-0.3, -0.5, -1]]; // 평소 들고 다니는 자세 가까이 (여기서 손을 놓는다)
+const AIR_SPIN = SPIN + 0.58, DASH_SPIN = 0;
+export const SLAM_SPIN = SPIN - 1.02;
+export const CARRY = [[-0.15, -0.9, 0.35], 0.19, [0.02, 0.75, 0.65], [-0.3, -0.5, -1]]; // 평소 들고 다니는 자세 가까이 (여기서 손을 놓는다)
 
 // 점프 공격: 뛰어오른 높이를 이어받아, 공중에서 가슴을 펴며 십자가를 오른 어깨 뒤로 젖혔다가 몸을 접으며 왼쪽 앞 아래로 내려친다
 const AIR_KEYS = [READY, key(0.17, [-0.95, -0.05, 0.55], 0.2, [-0.6, 0.75, 0.25], [-0.9, -0.5, -0.3]),
@@ -102,21 +106,22 @@ ACTIONS.healAir = {
 };
 
 // 더블 점프 공격: 공중제비를 돌며 십자가를 머리 옆 뒤로 치켜들고, 착지하는 순간 무릎을 깊이 굽히며 발 앞의 땅을 쾅 찍는다
-const SLAM_UP = [[-0.75, 0.85, 0.05], 0.205, [-0.5, 0.75, -0.7], [-1, -0.25, 0.1]];
-const SLAM_DOWN = [[-0.02, -1, 0.6], 0.2165, [0, -0.78, 0.7], [-0.8, -0.5, -0.2]];
+export const SLAM_UP = [[-0.75, 0.85, 0.05], 0.205, [-0.5, 0.75, -0.7], [-1, -0.25, 0.1]];
+const SLAM_DOWN = [[-0.02, -1, 0.55], 0.2165, [0, -0.93, 0.45], [-0.8, -0.5, -0.2]];
 const SLAM_BACK = [[-0.02, -0.88, 0.78], 0.208, [0, -0.5, 0.9], [-0.8, -0.5, -0.2]]; // 찍고 살짝 튕긴다
-ACTIONS.healSlam = {
+// down: 찍는 자세 · after: 그 뒤 [찍고 나서 몇 초, 자세] (0.3초까지 버틴다)
+export const flipSlam = (down, after) => ({
   duration: 1.15, equip: 'woodCross', rate: 40, rootRate: 18, hitAt: (0.74 * 0.85 + 0.02) / 1.15, offset: 0.2,
   fn(u, P, fx, sec, sec0) {
     const F = 0.85, TL = 0.74 * F; // 공중제비 길이 · 발이 땅에 닿는 때
     ACTIONS.flip.fn(Math.min(1, sec / F), P);
     const s0 = sec0 || 0.2;
     if (sec < s0) return;
-    const top = Math.max(s0 + 0.06, TL - 0.16), hold = Math.max(top + 0.01, TL - 0.1);
-    const keys = [{ ...READY, u: s0 }, key(top, ...SLAM_UP), key(hold, ...SLAM_UP), key(TL + 0.02, ...SLAM_DOWN, 'in'),
-      key(TL + 0.09, ...SLAM_BACK, 'out'), key(TL + 0.3, ...SLAM_BACK), key(TL + 0.5, ...CARRY)];
+    const top = Math.max(s0 + 0.06, TL - 0.16), hold = Math.max(top + 0.01, TL - 0.1); const grip = Math.min(s0 + 0.2, top); // 도는 동안 천천히 고쳐 쥔다 (빨리 쥐면 무기가 한 장면에 휙 돈다)
+    const keys = [{ ...READY, u: s0 }, key(top, ...SLAM_UP), key(hold, ...SLAM_UP), key(TL + 0.02, ...down, 'in'),
+      ...after.map(([s, pose]) => key(TL + s, ...pose, 'out')), key(TL + 0.3, ...after.at(-1)[1]), key(TL + 0.5, ...CARRY)];
     const back = kf(sec, [TL + 0.3, 0], [1.12, 1]);
-    swingCross(P, fx, keys, sec, sm(sec, s0, s0 + 0.08) * (1 - sm(sec, TL + 0.42, 1.15)), SLAM_SPIN * sm(sec, s0, s0 + 0.1) * (1 - back));
+    swingCross(P, fx, keys, sec, sm(sec, s0, grip) * (1 - sm(sec, TL + 0.42, 1.15)), SLAM_SPIN * sm(sec, s0, grip) * (1 - back));
     fx.trail = sec > hold && sec < TL + 0.05;
     const since = sec - TL - 0.02;
     const jolt = since > 0 ? Math.sin(since * 60) * Math.exp(-since * 14) : 0; // 땅을 찍은 울림
@@ -134,7 +139,8 @@ ACTIONS.healSlam = {
     swordLeftArm(P, kf(sec, [s0, 0.5], [top, 0.8], [TL + 0.02, 1.0], [TL + 0.3, 0.9]), kf(sec, [s0, -0.6], [top, -1.0], [TL + 0.02, 0.45, 'in'], [TL + 0.3, 0.4]),
       kf(sec, [s0, -0.8], [top, -0.5], [TL + 0.02, -0.6, 'in'], [TL + 0.3, -0.6]), back);
   },
-};
+});
+ACTIONS.healSlam = flipSlam(SLAM_DOWN, [[0.09, SLAM_BACK]]);
 
 // 대시 공격: 달리던 기세로 뛰어들며 십자가를 오른쪽 뒤로 길게 당겼다가, 발을 크게 내딛으며 허리 높이에서 앞으로 휘둘러 치고 왼쪽 위로 넘긴다
 const DASH_KEYS = [READY, key(0.14, [-0.85, -0.6, 0.1], 0.2, [-0.6, 0.35, 0.6], [-0.5, -0.4, -1]),
@@ -167,11 +173,12 @@ ACTIONS.healDash = {
 // 힐: 십자가를 가슴 앞에 모으며 살짝 웅크렸다가, 앞 위로 쭉 내밀어 잠깐 버틴다
 // 축복: 더 깊이 웅크렸다가 두 팔을 머리 양옆 위로 번쩍 들고 가슴을 편다
 // hop: 들어 올리며 폴짝 뜨는 높이 · turn: 십자가 든 어깨를 앞으로 내미는 만큼
-function pray({ sec, gather, raise, hold, arm, tilt, bend, left, open, hop, turn }) {
+// rest: 끝날 때 무기가 향하는 쪽 (들고 다니는 방향과 다르면 놓는 순간 무기가 까딱 넘어졌다 선다: 긴 지팡이)
+function pray({ sec, gather, raise, hold, arm, tilt, bend, left, open, hop, turn, rest: end }) {
   const U = (s) => s / sec;
   const near = [[0.28, -0.62, 0.85], 0.17, [0.05, 0.8, 0.75], [-0.8, -0.6, -0.1]]; // 가슴 앞 (곰발톱 끝이 턱에 닿지 않게 앞으로 눕힌다)
   const far = [arm, 0.205, tilt, [-0.9, -0.35, 0]];
-  const keys = [READY, key(U(gather), ...near, 'out2'), key(U(raise), ...far, 'out2'), key(U(hold), ...far), { ...READY, u: 0.95 }];
+  const keys = [READY, key(U(gather), ...near, 'out2'), key(U(raise), ...far, 'out2'), key(U(hold), ...far), { ...READY, u: 0.95, ...(end && { dir: end }) }];
   return {
     duration: sec, hitAt: U(raise), equip: 'woodCross',
     fn(u, P, fx) {
@@ -196,8 +203,14 @@ function pray({ sec, gather, raise, hold, arm, tilt, bend, left, open, hop, turn
       P['shoulderR.rz'] = -ARM_REST; P['shoulderR.rx'] = -0.1; P['elbowR.rx'] = -0.08;
       const g = swordPath(Math.min(u, 0.95), keys);
       fx.oneHand = { arm: g.pos.map((v, n) => v - SHOULDER_R[n]), dir: g.dir, pole: g.pole, body: true, w: sm(s, 0, 0.1) * (1 - sm(u, 0.88, 1)) };
+      fx.carry = u > 0.86; // 팔이 다 내려온 뒤에 (든 채로 바꾸면 손목이 꺾이며 무기가 번쩍 섰다 눕는다)
     },
   };
 }
+const STAFF_REST = [-0.3, 0.9, 0.3]; // 십장을 들고 다니는 방향
 ACTIONS.healCast = pray({ sec: 0.95, gather: 0.22, raise: 0.42, hold: 0.68, arm: [-0.8, 0.7, 0.8], tilt: [-0.3, 1, 0.3], bend: 0.6, left: [0.35, 1.15, -0.25], open: 0.6, hop: 0.03, turn: 0.32 });
 ACTIONS.blessCast = pray({ sec: 1.25, gather: 0.3, raise: 0.56, hold: 0.95, arm: [-0.85, 1, 0.5], tilt: [-0.45, 1, 0.3], bend: 0.95, left: [-2.6, 0.85, -0.05], open: 1, hop: 0.085, turn: 0 });
+// 보호 (사제): 지팡이를 몸 앞에 곧게 세워 들고, 왼손을 앞으로 내밀어 막아서듯 버틴다
+ACTIONS.protectCast = pray({ sec: 1.1, gather: 0.25, raise: 0.48, hold: 0.8, arm: [-0.45, 0.2, 1], tilt: [-0.1, 1, 0.1], bend: 0.7, left: [-1.35, 0.35, -0.2], open: 0.5, hop: 0.04, turn: 0, rest: STAFF_REST });
+// 다수 회복 (사제): 깊이 웅크렸다가 지팡이를 머리 위로 번쩍 들고 왼팔도 활짝 편다
+ACTIONS.healAllCast = pray({ sec: 1.15, gather: 0.27, raise: 0.5, hold: 0.85, arm: [-0.85, 0.9, 0.6], tilt: [-0.4, 1, 0.3], bend: 0.9, left: [-2.2, 1.15, -0.05], open: 1, hop: 0.07, turn: 0, rest: STAFF_REST });

@@ -1,13 +1,16 @@
 // 힐러 (서버): 힐·축복을 파티 친구에게 전하고, 환영·환대로 더할 몫을 알려 준다 (수치는 shared/healer.js · SKILLS)
 // 학생 체력은 그 학생 화면이 세므로, 서버는 누구에게 얼마인지만 정해 알리고 화면이 자기 체력에 더한다
-// 화면에서 받는 것: 'healer' 'heal' | 'bless' (십자가·힐러 2차 무기를 든 순간) · 'healGot' 실제로 찬 체력 (환영 퀘스트용)
+// 화면에서 받는 것: 'healer' 'heal' | 'bless' (나무 십자가를 든 순간) · 'healAll' | 'protect' (사제, 십장을 든 순간) · 'braveSong' (음유시인, 하프를 든 순간) · 'healGot' 실제로 찬 체력 (환영 퀘스트용)
 // 화면으로 보내는 것: 'healed' [힐러 sid, [[sid, 회복량], …]] · 'blessed' [힐러 sid, [sid, …], { hp, atk, def }] (둘 다 모두에게: 빛 효과를 함께 본다)
-import { SKILLS, TOOLS, fromCm, inField, knowsSkill, levelOf, upList } from '../shared/world.js';
+//   음유시인: 'song' [음유시인 sid, [sid, …]] (모두에게) · 'tune' (신나는 가락을 듣는 학생에게만)
+//   사제: 'barrier' [사제 sid, [sid, …], 보호막 양] (모두에게) · 'aura' 회복량 (받는 학생에게만)
+import { JOB2, SKILLS, TOOLS, fromCm, inField, knowsSkill, levelOf, upList } from '../shared/world.js';
 import { inDungeon } from '../shared/dungeon.js';
 import { enhOf } from '../shared/forge.js';
-import { isCross, crossAtk, healAmount, blessAmount } from '../shared/healer.js';
+import { crossAtk, healAmount, blessAmount, barrierAmount, auraAmount } from '../shared/healer.js';
 import { skillList, questHeal } from './shop.js';
 
+const CASTS = ['heal', 'bless', 'healAll', 'protect', 'braveSong'];
 const COOL_SLACK = 0.8; // 통신이 밀린 만큼은 봐준다 (다시 쓰기까지의 이만큼은 지나야 함)
 const GOT_TIME = 5000; // 회복했다는 답을 기다리는 시간 (ms)
 
@@ -26,24 +29,55 @@ export function setupHealer(room, now = Date.now) {
       .filter(([o, d]) => d <= range && room.party.hp(o) > 0);
   }
 
+  // 지금 든 무기로 셈한 십자가 공격력 (extra: 받고 있는 축복)
+  const atkNow = (sid, p, extra = blessNow(sid)?.atk ?? 0) => crossAtk(levelOf(p.xp).lv, { sk: skillList(p.sk), up: upList(p.up), en: enhOf(p.en), tool: TOOLS[p.t], extra });
+
+  // 그 2차 무기를 들고 서 있는 j2 직업 학생마다 fn(sid, p, [나와 range m 안의 파티 친구 sid …])
+  const eachAura = (j2, fn) => players.forEach((p, sid) => {
+    if (p.j2 === j2 && TOOLS[p.t] === JOB2[j2].tool && !p.cuff && room.party.hp(sid) > 0) fn(sid, p, [sid, ...near(sid, JOB2[j2].aura.range).map(([m]) => m)]);
+  });
+  // 치유의 오라 (사제 특성): 십장을 든 사제와 둘레의 파티 친구. 사제가 여럿이면 가장 센 것 하나만
+  const A = JOB2.priest.aura;
+  room.clock.setInterval(() => {
+    const best = new Map(); // 받는 sid → 회복량
+    eachAura('priest', (sid, p, list) => {
+      const n = auraAmount(atkNow(sid, p));
+      for (const o of list) best.set(o, Math.max(n, best.get(o) ?? 0));
+    });
+    if (best.size) for (const c of room.clients) if (best.has(c.sessionId)) c.send('aura', best.get(c.sessionId));
+  }, A.every * 1000);
+  // 신나는 가락 (음유시인 특성): 듣는 학생에게만 알린다 (올라가는 몫은 비율이라 화면이 안다)
+  room.clock.setInterval(() => {
+    const on = new Set();
+    eachAura('bard', (sid, p, list) => list.forEach((o) => on.add(o)));
+    if (on.size) for (const c of room.clients) if (on.has(c.sessionId)) c.send('tune');
+  }, JOB2.bard.aura.every * 1000);
+
   room.onMessage('healer', (client, id) => {
     const sid = client.sessionId;
     const p = players.get(sid);
-    if (!p || p.cuff || (id !== 'heal' && id !== 'bless')) return;
+    if (!p || p.cuff || !CASTS.includes(id)) return;
     const S = SKILLS[id], sk = skillList(p.sk), lv = levelOf(p.xp).lv, t = now();
-    if (p.job !== S.job || !knowsSkill(id, sk, p.job, lv, p.j2) || !isCross(TOOLS[p.t])) return;
+    if (p.job !== S.job || !knowsSkill(id, sk, p.job, lv, p.j2) || !S.weapons[TOOLS[p.t]]) return;
     if (t - (castAt.get(`${sid}:${id}`) ?? -Infinity) < S.cool * 1000 * COOL_SLACK) return;
     castAt.set(`${sid}:${id}`, t);
-    const power = { sk, up: upList(p.up), en: enhOf(p.en), tool: TOOLS[p.t] };
-    if (id === 'heal') {
-      const n = healAmount(crossAtk(lv, { ...power, extra: blessNow(sid)?.atk ?? 0 })); // 축복을 받은 동안은 회복량도 는다
-      const mate = near(sid, S.range).sort((a, b) => room.party.hp(a[0]) - room.party.hp(b[0]) || a[1] - b[1])[0];
-      const list = [sid, ...(mate ? [mate[0]] : [])];
+    if (id === 'heal' || id === 'healAll') {
+      const n = healAmount(atkNow(sid, p), id); // 축복을 받은 동안은 회복량도 는다
+      const mates = near(sid, S.range).sort((a, b) => room.party.hp(a[0]) - room.party.hp(b[0]) || a[1] - b[1]);
+      const list = [sid, ...(id === 'heal' ? mates.slice(0, 1) : mates).map(([o]) => o)]; // 힐은 가장 아픈 친구 한 명, 다수 회복은 모두
       for (const o of list) pending.set(o, { from: sid, n, until: t + GOT_TIME });
       room.broadcast('healed', [sid, list.map((o) => [o, n])]);
       return;
     }
-    const b = blessAmount(crossAtk(lv, power)); // 축복은 받고 있는 축복을 빼고 셈한다 (이어 걸 때마다 커지지 않게)
+    if (id === 'protect') {
+      room.broadcast('barrier', [sid, [sid, ...near(sid, S.range).map(([o]) => o)], barrierAmount(atkNow(sid, p))]);
+      return;
+    }
+    if (id === 'braveSong') {
+      room.broadcast('song', [sid, [sid, ...near(sid, S.range).map(([o]) => o)]]);
+      return;
+    }
+    const b = blessAmount(atkNow(sid, p, 0)); // 축복은 받고 있는 축복을 빼고 셈한다 (이어 걸 때마다 커지지 않게)
     // 더 센 축복이 남아 있는 친구는 그대로 둔다 (약한 힐러가 덮지 않게)
     const list = [sid, ...near(sid, S.range).map(([o]) => o)].filter((o) => (blessNow(o)?.atk ?? 0) <= b.atk);
     for (const o of list) blessOf.set(o, { ...b, until: t + S.dur * 1000 });
@@ -65,6 +99,6 @@ export function setupHealer(room, now = Date.now) {
     xpAdd: (sid) => aura(sid, 'welcome', 'xpAdd'), // 기본 경험치의 이만큼을 더 (환영)
     lootAdd: (sid) => aura(sid, 'hospitality', 'lootAdd'), // 부산물 기본 확률의 이만큼을 더 (환대)
     blessed: (sid) => !!blessNow(sid),
-    gone(sid) { blessOf.delete(sid); pending.delete(sid); castAt.delete(`${sid}:heal`); castAt.delete(`${sid}:bless`); },
+    gone(sid) { blessOf.delete(sid); pending.delete(sid); for (const id of CASTS) castAt.delete(`${sid}:${id}`); },
   };
 }

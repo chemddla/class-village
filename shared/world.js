@@ -117,7 +117,14 @@ export const ANIM = {
   // 건물에서 일하기 (고양이 NPC · client/src/villager/work-actions.js): 다른 동작 번호와 겹치지 않게 200부터 (사냥꾼 등 새 동작이 157부터 늘어도 안 겹치게)
   WORK_HAMMER: 200, WORK_SAW: 201, WORK_PLANE: 202, WORK_BELLOWS: 203, WORK_GRIND: 204, WORK_PESTLE: 205, WORK_SHAKE: 206, WORK_ARRANGE: 207, WORK_PIN: 208, WORK_READ: 209, WORK_INSPECT: 210, WORK_DUST: 211, WORK_WEIGH: 212, WORK_WRITE: 213, WORK_FEED: 214, WORK_ROPE: 215, WORK_LOOKOUT: 216, WORK_SNIP: 217, WORK_COMB: 218, WORK_FOLD: 219, WORK_MEASURE: 220, SIT_COUNT: 221, SIT_STAMP: 222, SIT_WRITE: 223, SIT_STRETCH: 224, SIT_YAWN: 225, SIT_DOZE: 226,
   HEAL_CAST: 233, BLESS_CAST: 234, // 힐러 '힐': 십자가를 가슴에 모았다가 앞 위로 내민다 · '축복': 십자가를 머리 위로 높이 든다
+  MACE1: 240, MACE2: 241, MACE3: 242, // 퇴마사 메이스 기본 공격 1~3타: 내려치기 → 후려치기 → 땅 찍기 (client/src/villager/mace-actions.js)
+  MACE_SLAM: 253, // 퇴마사 Lv 30 액티브 '심판의 일격': 앞으로 뛰어올라 메이스로 땅을 내려찍는다
+  BRAVE_SONG: 249, // 음유시인 Lv 30 액티브 '용기의 노래': 고개를 들고 하프를 크게 세 번 훑는다 (client/src/villager/harp-actions.js)
+  HEAL_ALL_CAST: 239, // 사제 Lv 30 액티브 '다수 회복': 지팡이를 머리 위로 번쩍 든다
+  PROTECT_CAST: 238, // 사제 Lv 30 액티브 '보호': 지팡이를 몸 앞에 곧게 세워 든다
   HEAL_DASH: 235, HEAL_AIR: 236, HEAL_SLAM: 237, // 힐러 십자가 대시 공격(옆으로 크게 휘둘러 치기) · 점프 공격(대각선으로 내려치기) · 더블 점프 공격(착지하며 땅 찍기)
+  HARP_STRUM1: 250, HARP_STRUM2: 251, HARP_STRUM3: 252, // 음유시인 하프 기본 공격 '울림': 첫 타 → (누르고 있는 동안) 2 ↔ 3 (client/src/villager/harp-actions.js)
+  STAFF_SWING1: 245, STAFF_SWING2: 246, STAFF_SWING3: 247, // 사제 십장 기본 공격 1~3타: 좌우로 후려치고 내려찍기 (client/src/villager/staff-actions.js)
   HEAL_POUND1: 230, HEAL_POUND2: 231, HEAL_POUND3: 232, // 힐러 나무 십자가 내려찍기: 첫 타 → (누르고 있는 동안) 2 ↔ 3 번갈아 망치질
   BOW_SHOT2: 78, // 활쏘기 대결 연사: BOW_SHOT 과 번갈아 (같은 동작이 이어지면 새로 쏜 줄 모르므로, 내 화면·친구 화면 모두 한 발마다 화살이 나가게)
 };
@@ -385,7 +392,7 @@ export function abilitiesOf(s, lv = 1, job = '', sk = [], j2 = '', arm = null) {
     move: mul('move') * (arm?.move ?? 1), // 걷고 달리는 빠르기 배수 (경주장·대결장에서는 쓰지 않음) · 방어구 신발
     avoid: (avoidOf(lv, s) + add('avoid') + (arm?.avoid ?? 0)) * mul('avoidMul'), // 회피치 (dodgeChance) · 방어구 avoid 는 더하기 · 패시브 avoidMul 은 곱하기
     acc: accOf(lv, s, job) + add('acc') + (arm?.acc ?? 0), // 명중치 (hitChance) · 패시브 acc · 방어구 acc 는 명중치 더하기
-    def: Math.round((defenseOf(lv, job) + (arm?.def ?? 0)) * 10) / 10, // 레벨 방어력 + 방어구
+    def: Math.round((defenseOf(lv, job) * (JOB2[j2]?.def ?? 1) + (arm?.def ?? 0)) * 10) / 10, // 레벨 방어력 + 방어구
     // 속성마다 공격력 (무속성 빼고): 레벨·직업 몫 + 패시브 몫, ELEM_ATK_MAX 한도
     elemAtk: Object.fromEntries(Object.keys(ELEMENTS).filter((e) => e !== 'neutral')
       .map((e) => [e, Math.min(ELEM_ATK_MAX, Math.round((elemAtkOf(lv, job) + pas.reduce((a, p) => a + (p.elemAtk?.[e] ?? 0), 0) + (JOB2[j2]?.elemAtk?.[e] ?? 0) + (arm?.elemAtk?.[e] ?? 0)) * 1000) / 1000)])), // 칭호 속성 공격력도 (shared/title.js)
@@ -393,7 +400,7 @@ export function abilitiesOf(s, lv = 1, job = '', sk = [], j2 = '', arm = null) {
     resist: Object.fromEntries(Object.keys(ELEMENTS).filter((e) => e !== 'neutral')
       .map((e) => [e, Math.min(RESIST_MAX, Math.round((resistOf(lv, job) + pas.reduce((a, p) => a + (p.resist?.[e] ?? 0), 0) + (arm?.resist?.[e] ?? 0)) * 1000) / 1000)])), // 방어구 내성도 더함
     spread: (JOBS[job] ?? JOBS['']).spread, // 피해 흔들림 범위 (dmgRoll)
-    hpMax: Math.round((100 + 3 * b('str') + b('dex') + b('int') + b('luk')) * mul('hp') * ((JOBS[job] ?? JOBS['']).hp ?? 1)) + (arm?.hp ?? 0), // 직업 체력 배수 (도적 hp) // 전사 패시브(거인의 심장)면 더 많이 · 방어구 몸은 더하기
+    hpMax: Math.round((100 + 3 * b('str') + b('dex') + b('int') + b('luk')) * mul('hp') * ((JOBS[job] ?? JOBS['']).hp ?? 1) * (JOB2[j2]?.hp ?? 1)) + (arm?.hp ?? 0), // 직업 체력 배수 (도적 hp) // 전사 패시브(거인의 심장)면 더 많이 · 방어구 몸은 더하기
     mpMax: Math.round((100 + 3 * b('int') + b('str') + b('dex') + b('luk')) * mul('mp')) + (arm?.mp ?? 0), // 칭호 최대 마나는 더하기 // 마법사 패시브(마나의 샘)면 더 많이
     hpRegen: 2 * Math.min(2, 1 + 0.02 * b('str')),
     mpRegen: 3 * Math.min(2, 1 + 0.02 * b('int')),
@@ -570,6 +577,26 @@ export const SKILLS = {
   bless: { name: '축복', icon: '🌟', type: 'active', job: 'healer', lv: 20, mp: 40, cool: 60, dur: 30, range: 10, buff: { hp: 1.5, atk: 0.2, def: 0.3 }, key: 'S',
     weapons: { woodCross: ANIM.BLESS_CAST },
     desc: '30초 동안 나와 10m 안의 파티 친구들의 체력·공격력·방어력을 올려요. 십자가 공격력이 셀수록 많이 올라요' },
+  // 다수 회복 (사제 Lv 30 액티브): 나와 파티 친구 모두를 십장 공격력 × heal 만큼 회복 (Lv 30 약 128)
+  //   range 는 '곁의 파티 친구'(shared/party.js PARTY_NEAR)와 같다: 같은 사냥터에서 함께 싸우는 파티원은 모두
+  healAll: { name: '다수 회복', icon: '💚', type: 'active', job: 'healer', j2: 'priest', lv: 30, mp: 40, cool: 10, heal: 2, range: 30, key: 'D',
+    weapons: { crossStaff: ANIM.HEAL_ALL_CAST },
+    desc: '나와 곁에 있는 파티 친구 모두의 체력을 한꺼번에 회복해요. 십장 공격력이 셀수록 많이 회복해요' },
+  // 보호: 지금은 막아 둔다 (later · 2026-12-23 다수 회복으로 바꿈 · 코드는 그대로)
+  //   나와 range m 안의 파티 친구 모두에게 dur 초 동안 보호막을 씌운다. 양 = 십장 공격력 × barrier (Lv 30 약 128)
+  //   체력보다 먼저 깎인다 (client/src/shield.js). 누구에게 얼마인지는 서버가 정한다 (server/healer.js)
+  protect: { name: '보호', icon: '🛡️', type: 'active', job: 'healer', j2: 'priest', lv: 30, mp: 40, cool: 20, dur: 10, range: 10, barrier: 2, key: 'D', later: true,
+    weapons: { crossStaff: ANIM.PROTECT_CAST },
+    desc: '10초 동안 나와 10m 안의 파티 친구들에게 보호막을 씌워요. 보호막은 체력보다 먼저 깎여요. 십장 공격력이 셀수록 두꺼워요' },
+  // 용기의 노래 (음유시인 Lv 30 액티브): dur 초 동안 나와 range m 안의 파티 친구 모두의 공격력 +song.atk(비율) · 모든 속성 공격력 +song.elemAtk
+  //   비율이라 누가 불러도 같다: 음유시인이 여럿이어도 겹치지 않고 시간만 새로 센다. 축복(더하는 공격력)·신나는 가락과는 함께 듣는다
+  braveSong: { name: '용기의 노래', icon: '🎶', type: 'active', job: 'healer', j2: 'bard', lv: 30, mp: 40, cool: 40, dur: 20, range: 10, song: { atk: 0.1, elemAtk: 0.15 }, key: 'D',
+    weapons: { woodHarp: ANIM.BRAVE_SONG },
+    desc: '20초 동안 나와 10m 안의 파티 친구들의 공격력을 10%, 모든 속성 공격력을 15% 올려요' },
+  // 심판의 일격 (퇴마사 Lv 30 액티브): 앞으로 dist m 뛰어올라 땅을 내려찍어, 찍은 자리 둘레 radius m 의 몬스터를 모두 치고 stun 초 동안 기절시킨다. 뛰는 동안은 맞아도 끊기지 않는다
+  maceSlam: { name: '심판의 일격', icon: '🔨', type: 'active', job: 'healer', j2: 'exorcist', lv: 30, mp: 35, cool: 9, power: 3.2, dist: 3.5, radius: 2.6, stun: 1, key: 'D',
+    weapons: { woodMace: ANIM.MACE_SLAM },
+    desc: '앞으로 뛰어올라 메이스로 땅을 내려찍어요. 찍은 자리 둘레의 몬스터가 모두 맞고 1초 동안 기절해요. 많이 맞힐수록 체력이 많이 차요' },
   // 연사: 0.8초 동안 화살 hits 발을 잇달아 쏜다 (한 발에 끝까지 당긴 화살의 power 배, 화살도 hits 개 든다)
   //   다 맞으면 2.55배: 활 강타(2.2배, 1초 모아 쏨)보다 조금 세고 빠르지만, 멀리서 안전한 궁수라 회전베기(3.75배)보다는 약하게
   volley: { name: '연사', icon: '🎯', type: 'active', job: 'archer', lv: 20, mp: 25, cool: 6, power: 0.85, hits: 3, key: 'S',
@@ -966,25 +993,30 @@ export const JOB2 = {
   // 힐러 2차 셋 (docs/2차_전직_힐러_설계.md). 지금은 무기만: 나무 십자가 내려찍기를 그대로 빌려 쓰고 세기도 십자가와 같다 (mult 0.8)
   //   soon: 만드는 중. 학생은 아직 고를 수 없고(job2Options 에서 빠짐) 시험 명령 /priest · /bard · /exorcist 로만 된다. 기본 공격·특성·스킬·단계 세기를 다 만들면 뗀다
   //   단계의 heal(힐로 회복시킨 체력) · blessRun(축복 한 번 동안 per 마리)은 아직 서버가 세지 않는다
-  priest: { base: 'healer', name: '사제', icon: '✨', weapon: '나무 십자 지팡이', kind: '십자 지팡이', hold: '긴 십자 지팡이', look: '낫게 하고 지켜 주는 사람. 뒤에서 친구들의 체력을 채워요',
+  priest: { base: 'healer', name: '사제', icon: '✨', weapon: '나무 십장', kind: '십장', hold: '긴 십장', look: '낫게 하고 지켜 주는 사람. 뒤에서 친구들의 체력을 채워요',
     tool: 'crossStaff', mult: 0.8, atk: 18, dura: 10000, soon: true,
-    trait: '넘치는 은혜', traitDesc: '힐이 더 많이 회복시키고, 넘친 회복량은 보호막이 돼요',
+    trait: '치유의 오라', traitDesc: '5초마다 나와 10m 안의 파티 친구들의 체력이 조금씩 회복돼요 · 십장 공격력이 셀수록 많이 회복해요',
+    aura: { every: 5, range: 10, heal: 0.3 }, // 치유의 오라: every 초마다 십장 공격력 × heal (Lv 30 약 19). 사제가 여럿이어도 가장 센 것 하나만 (server/healer.js)
     steps: [
       { by: 'heal', n: 5000, xp: 1500, what: '보살피는 손: 숲·늪에서 힐로 체력 5000 회복시키기', tip: '내 체력을 채운 것도 세요. 다쳤을 때 써야 쌓여요' },
       { by: 'kinds', kinds: ['beoseot', 'mulpul'], n: 35, xp: 2500, what: '괴롭히는 놈 쫓기: 버섯 지우개(숲)·물풀이(늪) 35마리', tip: '친구를 중독시키고 느리게 만드는 몬스터예요' },
-      { by: 'make', n: 1, what: '작업대에서 나무 십자 지팡이 만들기' },
+      { by: 'make', n: 1, what: '작업대에서 나무 십장 만들기' },
     ] },
   bard: { base: 'healer', name: '음유시인', icon: '🎵', weapon: '나무 하프', kind: '하프', hold: '두 손으로 안은 하프', look: '노래로 친구를 세게 하는 사람. 함께 싸울수록 빛나요',
-    tool: 'woodHarp', mult: 0.8, atk: 18, dura: 10000, soon: true,
-    trait: '함께하는 가락', traitDesc: '축복의 공격력이 더 커지고, 곁의 파티 친구가 주는 피해가 늘어요',
+    tool: 'woodHarp', mult: 0.75, atk: 18, dura: 10000, soon: true,
+    wave: { range: 7, speed: 10, hits: 3, r: 0.8 }, // 기본 공격 '울림': 앞으로 range m 나아가는 음파. 가운데에서 r m 안의 몬스터를 hits 마리까지 뚫고 지나간다 · speed m/초
+    trait: '신나는 가락', traitDesc: '나와 10m 안의 파티 친구들의 공격력 +5%, 공격 속도 +8%, 이동 속도 +8%',
+    aura: { every: 2, hold: 3.5, range: 10, atk: 0.05, aspd: 0.08, move: 0.08 }, // 신나는 가락: 서버가 every 초마다 듣는 학생에게 알리고, 화면은 hold 초 동안 켜 둔다. 여럿이어도 겹치지 않는다 (server/healer.js)
     steps: [
       { by: 'blessRun', n: 12, per: 3, xp: 1500, what: '신나게 이어서: 축복 한 번이 도는 동안 숲·늪 몬스터 3마리 잡기 12번', tip: '축복을 걸고 바로 싸워요. 다음 축복에서 다시 셀 수 있어요' },
       { by: 'kinds', kinds: ['gaeguri', 'waegari'], n: 35, xp: 2500, what: '시끄러운 놈 잡기: 개굴이(숲)·왜가리(늪) 35마리', tip: '숲 이끼 골짜기와 늪 버들 웅덩이에 있어요' },
       { by: 'make', n: 1, what: '작업대에서 나무 하프 만들기' },
     ] },
-  exorcist: { base: 'healer', name: '퇴마사', icon: '🔨', weapon: '나무 메이스', kind: '메이스', hold: '메이스 + 방패', look: '앞에서 버티며 때리는 사람. 때릴수록 체력이 차요',
+  exorcist: { base: 'healer', name: '퇴마사', icon: '🔨', weapon: '나무 메이스', kind: '메이스', hold: '한 손 메이스', look: '메이스 하나로 패고 다니는 싸움꾼. 때릴수록 체력이 차요',
     tool: 'woodMace', mult: 0.8, atk: 18, dura: 10000, soon: true,
-    trait: '굳은 맹세', traitDesc: '체력이 늘고 덜 아파요 · 준 피해만큼 조금씩 회복해요',
+    trait: '생명 흡수', traitDesc: '메이스로 때릴 때마다 준 피해의 12%만큼 체력이 차요 · 메이스 공격은 느리지만 맞아도 끊기지 않아요 · 최대 체력이 50%, 방어력이 40% 늘어요',
+    hp: 1.5, def: 1.4, // 딜탱: 최대 체력 · 레벨 방어력 배수 (방어구 몫은 빼고). 패시브 없는 전사만큼 버틴다
+    drain: { rate: 0.12, cap: 0.15 }, // 생명 흡수: 준 피해 × rate 만큼 회복. 한 번 휘둘러 여럿을 쳐도 최대 체력의 cap 까지
     steps: [
       { by: 'tank', n: 30, xp: 1500, what: '물러서지 않기: 숲·늪 몬스터에게 가장 많이 맞으며 쓰러뜨리기 30번', tip: '친구보다 앞에 서요. 힐로 버틸 수 있어요' },
       { by: 'kinds', kinds: ['bueong', 'meok'], n: 35, xp: 2500, what: '어둠 몰아내기: 부엉이(숲)·먹물 벼루(늪) 35마리', tip: '숲 이끼 골짜기와 늪 버들 웅덩이에 있어요' },
@@ -1074,11 +1106,10 @@ export const JOB2_SKILLS = {
   // 로그: 단도로도 올려베기 · 질풍베기
   ninja: {}, // 닌자도 도적 스킬(올려베기·질풍베기)을 쓰지 않는다 (단검 동작이 없다)
   rogue: {}, // 로그는 도적 스킬(올려베기·질풍베기)을 쓰지 않는다: 단도 전용 어썰트만
-  // 힐러 2차: 힐·축복은 세 무기 모두로 (양은 십자가 공격력 기준 그대로: shared/healer.js crossAtk)
-  ...Object.fromEntries([['priest', '십자 지팡이로도'], ['bard', '하프로도'], ['exorcist', '메이스로도']].map(([k, w]) => [k, {
-    heal: { anim: ANIM.HEAL_CAST, desc: `${w} 쓸 수 있어요` },
-    bless: { anim: ANIM.BLESS_CAST, desc: `${w} 쓸 수 있어요` },
-  }])),
+  // 힐러 2차도 없음: 힐·축복은 나무 십자가를 들었을 때만 쓰고, 2차 무기 셋을 들면 못 쓴다 (2026-12-23)
+  priest: {},
+  bard: {},
+  exorcist: {},
   // 궁수 2차(궁사…): 관통 화살·연사는 없음. 무기 종류 '활'(SKILLS 의 weapons.bow)을 들었을 때만 쓴다 (2026-12-11). 2차 무기는 2차 액티브(차지샷 등)만
 };
 // 2차 무기 → 그 2차 직업 데이터 (JOB2[…] 에 tool 이 있는 것만)
