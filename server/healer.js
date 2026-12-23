@@ -3,11 +3,11 @@
 // 화면에서 받는 것: 'healer' 'heal' | 'bless' (나무 십자가를 든 순간) · 'healAll' | 'protect' (사제, 십장을 든 순간) · 'braveSong' (음유시인, 하프를 든 순간) · 'healGot' 실제로 찬 체력 (환영 퀘스트용)
 // 화면으로 보내는 것: 'healed' [힐러 sid, [[sid, 회복량], …]] · 'blessed' [힐러 sid, [sid, …], { hp, atk, def }] (둘 다 모두에게: 빛 효과를 함께 본다)
 //   음유시인: 'song' [음유시인 sid, [sid, …]] (모두에게) · 'tune' (신나는 가락을 듣는 학생에게만)
-//   사제: 'barrier' [사제 sid, [sid, …], 보호막 양] (모두에게) · 'aura' 회복량 (받는 학생에게만)
+//   사제: 'barrier' [사제 sid, [sid, …], 보호막 양, { hp, def }] (모두에게) · 'aura' 회복량 (받는 학생에게만)
 import { JOB2, SKILLS, TOOLS, fromCm, inField, knowsSkill, levelOf, upList } from '../shared/world.js';
 import { inDungeon } from '../shared/dungeon.js';
 import { enhOf } from '../shared/forge.js';
-import { crossAtk, healAmount, blessAmount, barrierAmount, auraAmount } from '../shared/healer.js';
+import { crossAtk, healAmount, blessAmount, barrierAmount, wardAmount, auraAmount } from '../shared/healer.js';
 import { skillList, questHeal } from './shop.js';
 import { job2Heal } from './job2.js';
 
@@ -71,7 +71,8 @@ export function setupHealer(room, now = Date.now) {
       return;
     }
     if (id === 'protect') {
-      room.broadcast('barrier', [sid, [sid, ...near(sid, S.range).map(([o]) => o)], barrierAmount(atkNow(sid, p))]);
+      const atk = atkNow(sid, p); // 사제가 여럿이면 받는 화면이 남은 것과 새것 중 큰 쪽을 고른다 (쌓이지 않는다)
+      room.broadcast('barrier', [sid, [sid, ...near(sid, S.range).map(([o]) => o)], barrierAmount(atk), wardAmount(atk)]);
       return;
     }
     if (id === 'braveSong') {

@@ -124,7 +124,7 @@ export const ANIM = {
   MACE_SLAM: 253, // 퇴마사 Lv 30 액티브 '심판의 일격': 앞으로 뛰어올라 메이스로 땅을 내려찍는다
   BRAVE_SONG: 249, // 음유시인 Lv 30 액티브 '용기의 노래': 고개를 들고 하프를 크게 세 번 훑는다 (client/src/villager/harp-actions.js)
   HEAL_ALL_CAST: 239, // 사제 Lv 30 액티브 '다수 회복': 지팡이를 머리 위로 번쩍 든다
-  PROTECT_CAST: 238, // 사제 Lv 30 액티브 '보호': 지팡이를 몸 앞에 곧게 세워 든다
+  PROTECT_CAST: 238, // 사제 Lv 35 액티브 '보호': 지팡이를 몸 앞에 곧게 세워 든다
   HEAL_DASH: 235, HEAL_AIR: 236, HEAL_SLAM: 237, // 힐러 십자가 대시 공격(옆으로 크게 휘둘러 치기) · 점프 공격(대각선으로 내려치기) · 더블 점프 공격(착지하며 땅 찍기)
   HARP_STRUM1: 250, HARP_STRUM2: 251, HARP_STRUM3: 252, // 음유시인 하프 기본 공격 '울림': 첫 타 → (누르고 있는 동안) 2 ↔ 3 (client/src/villager/harp-actions.js)
   STAFF_SWING1: 245, STAFF_SWING2: 246, STAFF_SWING3: 247, // 사제 십장 기본 공격 1~3타: 좌우로 후려치고 내려찍기 (client/src/villager/staff-actions.js)
@@ -585,12 +585,12 @@ export const SKILLS = {
   healAll: { name: '다수 회복', icon: '💚', type: 'active', job: 'healer', j2: 'priest', lv: 30, mp: 40, cool: 10, heal: 2, range: 30, key: 'D',
     weapons: { crossStaff: ANIM.HEAL_ALL_CAST },
     desc: '나와 곁에 있는 파티 친구 모두의 체력을 한꺼번에 회복해요. 십장 공격력이 셀수록 많이 회복해요' },
-  // 보호: 지금은 막아 둔다 (later · 2026-12-23 다수 회복으로 바꿈 · 코드는 그대로)
-  //   나와 range m 안의 파티 친구 모두에게 dur 초 동안 보호막을 씌운다. 양 = 십장 공격력 × barrier (Lv 30 약 128)
-  //   체력보다 먼저 깎인다 (client/src/shield.js). 누구에게 얼마인지는 서버가 정한다 (server/healer.js)
-  protect: { name: '보호', icon: '🛡️', type: 'active', job: 'healer', j2: 'priest', lv: 30, mp: 40, cool: 20, dur: 10, range: 10, barrier: 2, key: 'D', later: true,
+  // 보호 (사제 Lv 35 액티브): dur 초 동안 나와 range m 안의 파티 친구 모두에게 보호막을 씌우고 최대 체력·방어력을 올린다
+  //   보호막 = 십장 공격력 × barrier, 체력·방어력 = 십장 공격력 × buff (Lv 35 보호막 143 · 체력 +71 · 방어력 +14.3)
+  //   보호막은 체력보다 먼저 깎이고(client/src/shield.js), 다 깎여도 체력·방어력은 dur 초를 채운다. 누구에게 얼마인지는 서버가 정한다 (server/healer.js)
+  protect: { name: '보호', icon: '🛡️', type: 'active', job: 'healer', j2: 'priest', lv: 35, mp: 50, cool: 60, dur: 20, range: 10, barrier: 2, buff: { hp: 1, def: 0.2 }, key: 'F',
     weapons: { crossStaff: ANIM.PROTECT_CAST },
-    desc: '10초 동안 나와 10m 안의 파티 친구들에게 보호막을 씌워요. 보호막은 체력보다 먼저 깎여요. 십장 공격력이 셀수록 두꺼워요' },
+    desc: '20초 동안 나와 10m 안의 파티 친구들에게 보호막을 씌우고 체력·방어력을 올려요. 보호막은 체력보다 먼저 깎여요. 십장 공격력이 셀수록 많이 올라요' },
   // 용기의 노래 (음유시인 Lv 30 액티브): dur 초 동안 나와 range m 안의 파티 친구 모두의 공격력 +song.atk(비율) · 모든 속성 공격력 +song.elemAtk
   //   비율이라 누가 불러도 같다: 음유시인이 여럿이어도 겹치지 않고 시간만 새로 센다. 축복(더하는 공격력)·신나는 가락과는 함께 듣는다
   braveSong: { name: '용기의 노래', icon: '🎶', type: 'active', job: 'healer', j2: 'bard', lv: 30, mp: 40, cool: 40, dur: 20, range: 10, song: { atk: 0.1, elemAtk: 0.15 }, key: 'D',

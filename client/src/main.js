@@ -131,10 +131,11 @@ import { setupJoin } from './join.js';
 import { ICO, fillIcons } from './icons.js';
 import { SHARP, sharpener } from './sharp.js';
 import { createShield } from './shield.js'; // 보호막 (체력보다 먼저 깎임)
+import { createShieldGlow } from './shield-glow.js'; // 몸을 감싸는 둥근 막 (여기서는 셰이더 미리 준비용)
 import { startEmojiIcons } from './emoji-icons.js';
 import { itemSvg, toolSvg, armorSvg, houseSvg, clothSvg } from './item-icons.js';
 import { MACE, MACE_LEAP } from './villager/mace-actions.js'; // 퇴마사 메이스 3타 박자 · 심판의 일격
-import { CROSS_TOOL, isCross, crossAtk, healAmount, blessAmount, barrierAmount } from '../../shared/healer.js';
+import { CROSS_TOOL, isCross, crossAtk, healAmount, blessAmount, barrierAmount, wardAmount } from '../../shared/healer.js';
 import { eul, eun, iga, ro } from '../../shared/josa.js';
 fillIcons();
 startEmojiIcons();
@@ -897,7 +898,8 @@ function hear(kind, sec) { // sec 0: 그친다
   return on && !was;
 }
 let myBless = null; // 받고 있는 축복 { until, hp, atk, def } (힐러 SKILLS.bless, 서버가 정한 양). atk 는 atkOf 가 더한다
-const calcAb = () => { const lv = levelOf(myXp).lv; ab = abilitiesOf(statsOf(lv, myJob), lv, myJob, mySkills, myJ2, withTitle(armorBonus(myWorn, myEn), myTitle)); if (myBless) ab = { ...ab, hpMax: ab.hpMax + myBless.hp, def: Math.round((ab.def + myBless.def) * 10) / 10 }; withSong(); }; // 단 칭호 효과도 방어구처럼 더한다 // 2차 직업 몫 (화염술사 불 속성 공격력) · 입은 방어구
+let myWard = null; // 받고 있는 보호의 체력·방어력 { until, hp, def } (사제 SKILLS.protect). 보호막은 myShield 가 따로 센다: 다 깎여도 이것은 남는다
+const calcAb = () => { const lv = levelOf(myXp).lv; ab = abilitiesOf(statsOf(lv, myJob), lv, myJob, mySkills, myJ2, withTitle(armorBonus(myWorn, myEn), myTitle)); for (const b of [myBless, myWard]) if (b) ab = { ...ab, hpMax: ab.hpMax + b.hp, def: Math.round((ab.def + b.def) * 10) / 10 }; withSong(); }; // 단 칭호 효과도 방어구처럼 더한다 // 2차 직업 몫 (화염술사 불 속성 공격력) · 입은 방어구
 // 좌측 상단 맨 위 줄: "Lv 23 어쌔신 홍길동" (2차 전직을 했으면 2차 직업 이름)
 function renderWho() {
   const w = $id('who');
@@ -960,6 +962,7 @@ async function showQuestPopup() {
 }
 function updateStats(dt) {
   if (myBless && performance.now() >= myBless.until) endBless();
+  if (myWard && performance.now() >= myWard.until) endWard();
   for (const k in heard) if (heard[k] && performance.now() >= heard[k]) hear(k, 0);
   if ((mpSendT -= dt) <= 0) { // 마나의 샘 퀘스트: 쓴 마나를 1초마다 모아 알린다 (서버가 들판·던전에 있을 때만 센다)
     mpSendT = 1;
@@ -1033,6 +1036,7 @@ const HEALER_CAST = { healCast: 'heal', blessCast: 'bless', healAllCast: 'healAl
 function castHealer(char, id) {
   if (char === me) room?.send('healer', id);
   HealerFx.release(char, { healAll: 'heal', braveSong: 'brave' }[id] ?? id); // 십자가에서 둥근 빛과 작은 조각
+  if (id === 'protect') HealerFx.wave(char, SKILLS.protect.range); // 닿는 넓이까지 바닥을 따라 퍼지는 고리
 }
 const charOf = (sid) => (sid === room?.sessionId ? me : others.get(sid)?.char);
 // 힐: 받은 사람은 자기 체력에 더하고, 실제로 찬 만큼을 서버에 알린다 (환영 퀘스트)
@@ -1064,15 +1068,21 @@ function onBlessed([from, list, b]) {
     renderInfo();
   }
 }
-// 보호 (사제): 받은 사람 모두에게 보호막. 친구를 감싼 막은 다 깎이면 'shieldOff' 소식으로 꺼진다
-function onBarrier([from, list, n]) {
+// 보호 (사제): 받은 사람 모두에게 보호막 n + 최대 체력·방어력 b. 친구를 감싼 막은 다 깎이면 'shieldOff' 소식으로 꺼진다
+// 다시 받으면 시간은 새로 가고, 양은 남은 것과 새것 중 큰 쪽 (보호막은 myShield 가 같은 규칙으로 센다)
+function onBarrier([from, list, n, b]) {
   const { dur } = SKILLS.protect;
   for (const sid of list) {
     const c = charOf(sid);
     HealerFx.received(c, 'protect');
+    if (sid !== room.sessionId || !isDown()) HealerFx.floatOn(c, 'protect', dur); // 막이 깎여 없어진 뒤에도 이어지는 동안 몸 둘레에 작은 방패
     if (sid !== room.sessionId) { if (c) c.shieldUntil = Math.max(c.shieldUntil, performance.now() + dur * 1000); continue; }
     if (isDown()) continue;
     myShield.give('protect', n, dur);
+    const was = ab.hpMax;
+    myWard = { hp: Math.max(b.hp, myWard?.hp ?? 0), def: Math.max(b.def, myWard?.def ?? 0), until: performance.now() + dur * 1000 };
+    calcAb();
+    stats.hp = Math.min(ab.hpMax, stats.hp + Math.max(0, ab.hpMax - was)); // 축복처럼 늘어난 만큼 지금 체력도 함께
     FX.damage(`보호막 +${n}`, me.x, me.groundY + 2.35, me.z, '#6fbdec');
     if (from !== sid) toast(`${room.state.players.get(from)?.name ?? '사제'}님의 보호! ${dur}초 동안 보호막 ${n}`);
   }
@@ -1101,6 +1111,14 @@ function onAura(n) {
   stats.hp = Math.min(ab.hpMax, stats.hp + n);
   HealerFx.received(me, 'heal');
   FX.damage(`+${got} HP`, me.x, me.groundY + 2.2, me.z, '#6fdc7a');
+}
+function endWard() {
+  if (!myWard) return;
+  myWard = null;
+  HealerFx.floatOff(me, 'protect');
+  calcAb();
+  stats.hp = Math.min(stats.hp, ab.hpMax);
+  renderInfo();
 }
 function endBless() {
   if (!myBless) return;
@@ -1430,7 +1448,7 @@ function startStance(char) {
 }
 // 기사 방패 들기 (SKILLS.guard): 키를 누르고 방패를 세운 채 버티는 중
 const guarding = () => local.act === ANIM.GUARD_KNIGHT && local.actLeft > 0;
-const steady = () => local.actLeft > 0 && (local.act === ANIM.MACE_SLAM || local.act === ANIM.FIRE_NOVA || local.act === ANIM.DISCHARGE || local.act === ANIM.ICE_STORM || isMaceSwing(me, local.act)); // 몬스터에게 맞아도 끊기지 않는 동작 (퇴마사 메이스 공격 · 심판의 일격 · 불꽃 폭발 · 아이스스톰)
+const steady = () => local.actLeft > 0 && (local.act === ANIM.MACE_SLAM || local.act === ANIM.PROTECT_CAST || local.act === ANIM.FIRE_NOVA || local.act === ANIM.DISCHARGE || local.act === ANIM.ICE_STORM || isMaceSwing(me, local.act)); // 몬스터에게 맞아도 끊기지 않는 동작 (퇴마사 메이스 공격 · 심판의 일격 · 사제 보호 · 불꽃 폭발 · 아이스스톰)
 function getHit(fromX, fromZ, mon = null, id = null) {
   if (isDown()) return false; // 쓰러져 누워 있는 동안은 더 맞지 않는다
   const G = SKILLS.guard;
@@ -1513,6 +1531,7 @@ function loseHp(dmg) {
   local.stanceUntil = 0;
   me.sureUntil = me.dogUntil = me.hasteUntil = 0;
   endBless();
+  endWard();
   hear('song', 0); hear('tune', 0);
   HealerFx.floatOff(me, 'brave');
   clearMyStatus();
@@ -3195,7 +3214,7 @@ const BUFFS = {
   bless: () => myBless?.until,
   braveSong: () => heard.song,
   tune: () => heard.tune, // 신나는 가락: 스킬이 아니라 특성이라 남은 초 없이 그림만
-  protect: () => myShield.until('protect'),
+  protect: () => myWard?.until, // 보호막이 다 깎여도 체력·방어력은 남는다
   haste: () => me.hasteUntil,
   stealth: () => me.stealthUntil,
 };
@@ -4863,7 +4882,10 @@ function healerMeta(s) {
   const power = { sk: mySkills, up: myUp, en: myEn, tool: JOB2[s.j2]?.tool ?? CROSS_TOOL };
   const lv = Math.max(s.lv, levelOf(myXp).lv);
   const b = s.buff && blessAmount(crossAtk(lv, power));
-  if (s.barrier) return `<span>마나 ${s.mp}</span><span>다시 쓰기까지 ${s.cool}초</span><span>${s.dur}초 동안 보호막 ${barrierAmount(crossAtk(lv, { ...power, extra: myBless?.atk ?? 0 }))} (십장 공격력 × ${s.barrier})</span><span>${weaponList(s)}</span>`;
+  if (s.barrier) {
+    const atk = crossAtk(lv, { ...power, extra: myBless?.atk ?? 0 }), w = wardAmount(atk);
+    return `<span>마나 ${s.mp}</span><span>다시 쓰기까지 ${s.cool}초</span><span>${s.dur}초 동안 보호막 ${barrierAmount(atk)} · 체력 +${w.hp} · 방어력 +${w.def}</span><span>${weaponList(s)}</span>`;
+  }
   return `<span>마나 ${s.mp}</span><span>다시 쓰기까지 ${s.cool}초</span><span>${b ? `${s.dur}초 동안 체력 +${b.hp} · 공격력 +${b.atk} · 방어력 +${b.def}` : `회복량 ${healAmount(crossAtk(lv, { ...power, extra: myBless?.atk ?? 0 }), s.j2 ? 'healAll' : 'heal')} (${weaponList(s)} 공격력 × ${s.heal})`}</span><span>${weaponList(s)}</span>`;
 }
 function renderSkills() {
@@ -7378,6 +7400,13 @@ const warmJobs = [
   () => {
     const g = iceSamples();
     g.add(iceStormSample());
+    warmChars.push({ root: g }); // 붙잡아 둔다
+    warmCompile(g);
+  },
+  // 힐러 이펙트(healer-fx.js)와 몸을 감싸는 보호막(shield-glow.js): 사제 '보호'는 파티 모두에게 한꺼번에 나온다
+  () => {
+    const g = HealerFx.samples();
+    createShieldGlow(g).update(true, 0, 0.1);
     warmChars.push({ root: g }); // 붙잡아 둔다
     warmCompile(g);
   },

@@ -1,8 +1,9 @@
 // 힐러 이펙트: 십자가에서 둥근 빛과 작은 조각이 퍼지고, 받은 사람 둘레로도 떠오른다. 힐은 초록 더하기(+), 축복은 금빛 별, 보호(사제)는 하늘빛 방패. 기본 공격은 다른 직업과 같은 별 조각이라 여기 없다 (main.js)
-// 1차 전직이라 단순하게 둔다 (빛기둥·바닥 무늬·고리 같은 화려한 것은 넣지 않는다)
+// 1차 전직(힐·축복)은 단순하게 둔다 (빛기둥·바닥 무늬·고리 같은 화려한 것은 넣지 않는다). 바닥 고리(wave)는 2차 스킬 '보호'만
 // 그림은 진한 테두리 + 같은 빛깔 속: 풀밭 위에서 번진 빛만 쓰면 색이 묻혀 안 보인다
 import * as THREE from 'three';
 import { FX } from './fx.js';
+import { ANIM } from '../../shared/world.js';
 
 const PI = Math.PI;
 const C = {
@@ -89,6 +90,13 @@ function piece(shape, kind, life, fn, wait = 0) { // fn(m, k): k = 0 → 1
   live.push({ m, t: -wait, life, fn });
 }
 export function init(s) { scene = s; }
+// 셰이더 미리 준비용 견본 (main.js warmJobs): 조각 · 몸 둘레를 도는 조각 · 바닥 고리
+export function samples() {
+  const g = new THREE.Group(), map = tex.star_bless ??= DRAW.star(C.bless);
+  const mat = () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, map });
+  g.add(new THREE.Mesh(PLANE, mat()), new THREE.InstancedMesh(PLANE, mat(), 1), waveMesh());
+  return g;
+}
 export function update(dt) {
   let n = 0;
   for (const p of live) {
@@ -103,6 +111,7 @@ export function update(dt) {
     live[n++] = p;
   }
   live.length = n;
+  waveAll(dt);
   floatAll(dt);
 }
 
@@ -137,6 +146,38 @@ export function release(char, kind) {
     });
   }
 }
+// 보호: 지팡이를 세운 순간 하늘빛 고리가 발밑에서 radius m (닿는 넓이)까지 바닥을 따라 퍼진다. 바깥 끝은 또렷하고 안쪽은 투명하게 녹는다
+const WAVE_T = 0.75; // 초
+const waves = [], spareWaves = [];
+let waveGeo = null;
+function waveMesh() {
+  if (!waveGeo) {
+    waveGeo = new THREE.RingGeometry(0.8, 1, 96, 4).rotateX(-PI / 2);
+    const p = waveGeo.attributes.position, c = new Float32Array(p.count * 4);
+    for (let i = 0; i < p.count; i++) { const u = clamp((Math.hypot(p.getX(i), p.getZ(i)) - 0.8) / 0.2); c.set([0.05 + 0.3 * u, 0.45 + 0.3 * u, 0.95, u ** 2.2], i * 4); }
+    waveGeo.setAttribute('color', new THREE.BufferAttribute(c, 4));
+  }
+  const m = new THREE.Mesh(waveGeo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
+  m.renderOrder = 2;
+  m.raycast = () => {};
+  return m;
+}
+export function wave(char, radius) {
+  if (!scene || !seen(char)) return;
+  const m = spareWaves.pop() ?? waveMesh(), p = char.root.position;
+  m.position.set(p.x, p.y + 0.08, p.z);
+  m.scale.setScalar(0.05);
+  scene.add(m);
+  waves.push({ m, t: 0, radius });
+}
+function waveAll(dt) {
+  for (let i = waves.length - 1; i >= 0; i--) {
+    const w = waves[i], k = (w.t += dt) / WAVE_T;
+    if (k >= 1) { w.m.removeFromParent(); spareWaves.push(w.m); waves.splice(i, 1); continue; }
+    w.m.scale.setScalar(Math.max(0.05, w.radius * out3(k / 0.75)));
+    w.m.material.opacity = 0.9 * (1 - smooth((k - 0.45) / 0.55));
+  }
+}
 // 힐·축복을 받은 사람: 발치에서 머리 위까지 조각이 몸을 감싸며 떠오른다
 export function received(char, kind) {
   if (!seen(char)) return;
@@ -152,12 +193,13 @@ export function received(char, kind) {
   }
 }
 
-// ── 버프가 이어지는 동안 몸 둘레를 천천히 떠다니는 조각: 축복은 별, 용기의 노래는 음표 ── 반 전체가 받아도 종류마다 한 번에 그린다
+// ── 버프가 이어지는 동안 몸 둘레를 천천히 떠다니는 조각: 축복은 별, 용기의 노래는 음표, 보호는 방패 (둥근 막이 깨진 뒤에만) ── 반 전체가 받아도 종류마다 한 번에 그린다
 const EACH = 4, MAX = 160;
 // on: 캐릭터 → { from 나타나는 때, until 끝나는 때 } (ms) · spin 도는 빠르기 · r 반지름 · y 높이 · 둘을 함께 받아도 겹치지 않게 서로 반대로, 다른 높이로 돈다
 const FLOAT = {
   bless: { on: new Map(), mesh: null, spin: 0.9, r: 0.58, y: 0.45, size: 0.12 },
   brave: { on: new Map(), mesh: null, spin: -0.75, r: 0.68, y: 0.6, size: 0.16 },
+  protect: { on: new Map(), mesh: null, spin: 0.6, r: 0.66, y: 0.4, size: 0.24, wait: (char, now) => char.shieldUntil > now }, // wait: 이러는 동안은 나오지 않는다
 };
 let time = 0;
 const m4 = new THREE.Matrix4(), pos = new THREE.Vector3(), size = new THREE.Vector3(), flat = new THREE.Quaternion();
@@ -184,7 +226,8 @@ function floatKind(kind, F) {
   let n = 0;
   for (const [char, b] of F.on) {
     if (now >= b.until || !char.root.parent) { F.on.delete(char); continue; }
-    if (!seen(char)) continue;
+    if (F.wait?.(char, now)) b.from = now + 150;
+    if (!seen(char) || char.anim === ANIM.FAINT) continue; // 쓰러지면 버프도 풀린다
     const show = smooth((now - b.from) / 500) * smooth((b.until - now) / 800) * (char.stealthA ?? 1); // 은신하면 조각도 함께 옅어지듯 작아진다
     if (show < 0.01) continue;
     const p = char.root.position;

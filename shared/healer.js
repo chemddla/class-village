@@ -12,6 +12,11 @@ export function crossAtk(lv, { sk = [], up = [], en = {}, extra = 0, tool = CROS
 }
 export const healAmount = (atk, id = 'heal') => Math.max(1, Math.round(atk * SKILLS[id].heal)); // id: 'heal' 힐 · 'healAll' 다수 회복 (사제)
 export const barrierAmount = (atk) => Math.max(1, Math.round(atk * SKILLS.protect.barrier)); // 보호 (사제): 보호막 양
+// 보호가 보호막과 함께 더해 주는 양 { hp 최대 체력, def 방어력 }
+export function wardAmount(atk) {
+  const B = SKILLS.protect.buff;
+  return { hp: Math.round(atk * B.hp), def: Math.round(atk * B.def * 10) / 10 };
+}
 export const auraAmount = (atk) => Math.max(1, Math.round(atk * JOB2.priest.aura.heal)); // 치유의 오라 (사제): 한 번에 회복하는 양
 // 축복이 더해 주는 양 { hp 최대 체력, atk 공격력 (무기 배수를 곱하기 전에 더함), def 방어력 }
 export function blessAmount(atk) {

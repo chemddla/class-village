@@ -149,7 +149,32 @@ console.log('healer.check: ok', { '힐 Lv10·20·30': [10, 20, 30].map((l) => he
   const m2 = say('h', 'healer', 'healAll')[1][1];
   assert.ok(m2[0][1] > all && !m2.some(([s]) => s === 'b'), '강화하면 더 많이 · 쓰러진 친구는 빼고');
   hp.b = 40;
-  assert.equal(say('h', 'healer', 'protect'), undefined, '보호는 막아 둠');
+  // 보호 (Lv 35): 나 + 10m 안의 파티 친구에게 보호막 · 체력 · 방어력 (공격력 비례)
+  {
+    const { barrierAmount, wardAmount } = await import('../shared/healer.js');
+    const V = SKILLS.protect, en = h2.en, S35 = (o) => crossAtk(35, { tool: 'crossStaff', ...o });
+    t += 60000;
+    assert.equal(say('h', 'healer', 'protect'), undefined, 'Lv 30 은 아직 못 쓴다');
+    assert.ok(knowsSkill('protect', [], 'healer', 35, 'priest') && !knowsSkill('protect', [], 'healer', 34, 'priest') && !knowsSkill('protect', [], 'healer', 40, 'bard') && !knowsSkill('protect', [], 'healer', 40));
+    Object.assign(h2, { xp: xpAt(35), en: '', t: TOOLS.indexOf('woodCross') });
+    assert.equal(say('h', 'healer', 'protect'), undefined, '십장을 들어야 한다');
+    h2.t = TOOLS.indexOf('crossStaff');
+    const n = barrierAmount(S35()), w = wardAmount(S35());
+    assert.deepEqual(say('h', 'healer', 'protect'), ['barrier', ['h', ['h', 'a', 'b'], n, w]], '먼 친구·파티 아닌 친구는 빼고');
+    assert.equal(say('h', 'healer', 'protect'), undefined, '대기 시간');
+    t += V.cool * 1000; h2.en = 'crossStaff:5'; hp.b = 0;
+    const [, [, who, n5, w5]] = say('h', 'healer', 'protect');
+    assert.ok(n5 > n && w5.hp > w.hp && w5.def > w.def && !who.includes('b'), '강화하면 더 많이 · 쓰러진 친구는 빼고');
+    for (const k of [`${V.dur}초`, `${V.range}m`]) assert.ok(V.desc.includes(k), k);
+    assert.ok(!V.later && V.dur < V.cool && V.key !== SKILLS.healAll.key, '늘 켜 둘 수 없고, 다수 회복과 키가 다르다');
+    // 보호막 틀: 다시 받으면 쌓이지 않고 큰 쪽, 시간은 새로
+    const { createShield } = await import('../client/src/shield.js');
+    const sh = createShield();
+    sh.give('protect', n5, V.dur, 0); sh.give('protect', n, V.dur, 5000);
+    assert.deepEqual([sh.left(5001), sh.left(5000 + V.dur * 1000 - 1), sh.left(5000 + V.dur * 1000)], [n5, n5, 0]);
+    Object.assign(h2, { xp: xpAt(30), en }); hp.b = 40; t += 60000;
+    console.log('보호 Lv35', n, w, '+5', n5, w5);
+  }
   assert.equal(auraMs, JOB2.priest.aura.every * 1000);
   const strong = auraAmount(crossAtk(30, { tool: 'crossStaff', en: { crossStaff: 5 } }));
   auraTick();
