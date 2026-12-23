@@ -522,6 +522,27 @@ console.log('전격술사 검사 통과');
   job2Hurt(nj, 'w3'); assert.equal(nj.jn, 2, '마을 몬스터에게 맞은 것은 상관없음');
   job2Hurt(nj, nid('gamul')); assert.equal(nj.jn, 0);
   // 한꺼번에 맞히기
+  // 퇴마사: 맞으면서 내가 가장 많이 때려야 (안 맞았거나 친구가 더 때렸으면 안 셈)
+  const { job2Cheer, job2Heal } = await import('./job2.js');
+  const ex = fresh(30, 'healer'); job2Pick(ex, 'exorcist');
+  job2Kill(ex, { id: fid('bueong'), dealt: 50, topDealt: 50, taken: 0 });
+  job2Kill(ex, { id: fid('bueong'), dealt: 40, topDealt: 50, taken: 9 });
+  job2Kill(ex, { id: 'd1', dealt: 50, topDealt: 50, taken: 9 });
+  assert.equal(ex.jn, 0);
+  job2Kill(ex, { id: fid('bueong'), dealt: 50, topDealt: 50, taken: 9, top: 30 });
+  assert.equal(ex.jn, 1);
+  // 음유시인: 축복을 건 힐러에게, 숲·늪 몬스터만 · 사제: 숲·늪에서 회복한 만큼, 친구는 두 배
+  const bd = fresh(30, 'healer'); job2Pick(bd, 'bard');
+  assert.equal(job2Cheer(bd, 'd1') + job2Cheer(ex, fid('ikki')), 0);
+  job2Cheer(bd, fid('ikki')); job2Cheer(bd, nid('meok'));
+  assert.equal(bd.jn, 2);
+  const pr = fresh(30, 'healer'); job2Pick(pr, 'priest');
+  const [fm, sm] = [FOREST_MOBS[0], SWAMP_MOBS[0]];
+  job2Heal(pr, 100, 0, 0, false);
+  assert.equal(pr.jn, 0, '마을에서는 안 셈');
+  job2Heal(pr, 100, fm.x, fm.z, false); job2Heal(pr, 100, sm.x, sm.z, true);
+  assert.equal(pr.jn, 300);
+  assert.equal(job2Heal(pr, 9999, fm.x, fm.z, false), 1, '다 차면 1단계 마침');
   const gr = fresh(30); job2Pick(gr, 'great');
   assert.equal(job2Multi(gr, 2), 0); assert.equal(job2Multi(gr, 3), 0); assert.equal(gr.jn, 1);
 }

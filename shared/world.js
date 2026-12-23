@@ -827,6 +827,7 @@ export const JOB2_LEVEL = 30;
 //   벽·나무·바위는 뚫지 못하고 그 앞까지만 간다. 서버는 텔레포트를 알린 뒤 한 번만 dist 만큼 더 움직이게 봐 준다 (server/index.js 'tp')
 export const TELEPORT = { dist: 3.5, mp: 8, cool: 0.6 };
 export const canTeleport = (job, j2) => job === 'mage' && !!j2;
+//   heal 힐로 회복시킨 체력(친구 것은 friend 배) · cheer 내 축복을 받은 사람(나·친구)이 때려 쓰러뜨림(사람마다 1) · brawl 맞으면서 내가 가장 많이 때려 쓰러뜨림
 // weapon: 무기 이름 (작업대에서 만드는 물건, 나무 ○○) · kind: 무기 종류 (쌍검·대검처럼 그 갈래가 드는 무기의 종류, 이름 없이)
 export const JOB2 = {
   knight: { base: 'warrior', name: '기사', icon: '🛡️', weapon: '나무 검방패', kind: '검방패', hold: '한손검 + 방패', look: '앞에서 막아 주는 사람. 덜 아프게, 오래 버텨요',
@@ -990,35 +991,33 @@ export const JOB2 = {
       { by: 'kinds', kinds: ['neukdae', 'waegari'], n: 30, xp: 2500, what: '늑대·왜가리 사냥: 늑대(숲)·왜가리(늪) 30마리', tip: '늑대는 반딧불 숲속에서 늘 둘이 다니고, 왜가리는 안개 늪 버들 웅덩이에 있어요' },
       { by: 'make', n: 1, what: '작업대에서 나무 사냥활 만들기' },
     ] },
-  // 힐러 2차 셋 (docs/2차_전직_힐러_설계.md). 지금은 무기만: 나무 십자가 내려찍기를 그대로 빌려 쓰고 세기도 십자가와 같다 (mult 0.8)
-  //   soon: 만드는 중. 학생은 아직 고를 수 없고(job2Options 에서 빠짐) 시험 명령 /priest · /bard · /exorcist 로만 된다. 기본 공격·특성·스킬·단계 세기를 다 만들면 뗀다
-  //   단계의 heal(힐로 회복시킨 체력) · blessRun(축복 한 번 동안 per 마리)은 아직 서버가 세지 않는다
+  // 힐러 2차 셋 (docs/2차_전직_힐러_설계.md). 1단계는 1차 힐러의 힐·축복·십자가로 그 갈래의 특성을 미리 해 보는 일
   priest: { base: 'healer', name: '사제', icon: '✨', weapon: '나무 십장', kind: '십장', hold: '긴 십장', look: '낫게 하고 지켜 주는 사람. 뒤에서 친구들의 체력을 채워요',
-    tool: 'crossStaff', mult: 0.8, atk: 18, dura: 10000, soon: true,
+    tool: 'crossStaff', mult: 0.8, atk: 18, dura: 10000, ready: true, traitReady: true,
     trait: '치유의 오라', traitDesc: '5초마다 나와 10m 안의 파티 친구들의 체력이 조금씩 회복돼요 · 십장 공격력이 셀수록 많이 회복해요',
     aura: { every: 5, range: 10, heal: 0.3 }, // 치유의 오라: every 초마다 십장 공격력 × heal (Lv 30 약 19). 사제가 여럿이어도 가장 센 것 하나만 (server/healer.js)
     steps: [
-      { by: 'heal', n: 5000, xp: 1500, what: '보살피는 손: 숲·늪에서 힐로 체력 5000 회복시키기', tip: '내 체력을 채운 것도 세요. 다쳤을 때 써야 쌓여요' },
+      { by: 'heal', n: 5000, friend: 2, xp: 1500, what: '보살피는 손: 숲·늪에서 힐로 체력 5000 회복시키기', tip: '친구를 낫게 하면 두 배로 쌓여요. 다쳤을 때 써야 세요' },
       { by: 'kinds', kinds: ['beoseot', 'mulpul'], n: 35, xp: 2500, what: '괴롭히는 놈 쫓기: 버섯 지우개(숲)·물풀이(늪) 35마리', tip: '친구를 중독시키고 느리게 만드는 몬스터예요' },
       { by: 'make', n: 1, what: '작업대에서 나무 십장 만들기' },
     ] },
   bard: { base: 'healer', name: '음유시인', icon: '🎵', weapon: '나무 하프', kind: '하프', hold: '두 손으로 안은 하프', look: '노래로 친구를 세게 하는 사람. 함께 싸울수록 빛나요',
-    tool: 'woodHarp', mult: 0.75, atk: 18, dura: 10000, soon: true,
+    tool: 'woodHarp', mult: 0.75, atk: 18, dura: 10000, ready: true, traitReady: true,
     wave: { range: 7, speed: 10, hits: 3, r: 0.8 }, // 기본 공격 '울림': 앞으로 range m 나아가는 음파. 가운데에서 r m 안의 몬스터를 hits 마리까지 뚫고 지나간다 · speed m/초
     trait: '신나는 가락', traitDesc: '나와 10m 안의 파티 친구들의 공격력 +5%, 공격 속도 +8%, 이동 속도 +8%',
     aura: { every: 2, hold: 3.5, range: 10, atk: 0.05, aspd: 0.08, move: 0.08 }, // 신나는 가락: 서버가 every 초마다 듣는 학생에게 알리고, 화면은 hold 초 동안 켜 둔다. 여럿이어도 겹치지 않는다 (server/healer.js)
     steps: [
-      { by: 'blessRun', n: 12, per: 3, xp: 1500, what: '신나게 이어서: 축복 한 번이 도는 동안 숲·늪 몬스터 3마리 잡기 12번', tip: '축복을 걸고 바로 싸워요. 다음 축복에서 다시 셀 수 있어요' },
+      { by: 'cheer', n: 40, xp: 1500, what: '힘을 북돋우기: 내 축복을 받고 숲·늪 몬스터 40마리 잡기', tip: '나도 친구도 세요. 축복을 받은 여럿이 함께 잡으면 사람 수만큼 쌓여요' },
       { by: 'kinds', kinds: ['gaeguri', 'waegari'], n: 35, xp: 2500, what: '시끄러운 놈 잡기: 개굴이(숲)·왜가리(늪) 35마리', tip: '숲 이끼 골짜기와 늪 버들 웅덩이에 있어요' },
       { by: 'make', n: 1, what: '작업대에서 나무 하프 만들기' },
     ] },
   exorcist: { base: 'healer', name: '퇴마사', icon: '🔨', weapon: '나무 메이스', kind: '메이스', hold: '한 손 메이스', look: '메이스 하나로 패고 다니는 싸움꾼. 때릴수록 체력이 차요',
-    tool: 'woodMace', mult: 0.8, atk: 18, dura: 10000, soon: true,
+    tool: 'woodMace', mult: 0.8, atk: 18, dura: 10000, ready: true, traitReady: true,
     trait: '생명 흡수', traitDesc: '메이스로 때릴 때마다 준 피해의 12%만큼 체력이 차요 · 메이스 공격은 느리지만 맞아도 끊기지 않아요 · 최대 체력이 50%, 방어력이 40% 늘어요',
     hp: 1.5, def: 1.4, // 딜탱: 최대 체력 · 레벨 방어력 배수 (방어구 몫은 빼고). 패시브 없는 전사만큼 버틴다
     drain: { rate: 0.12, cap: 0.15 }, // 생명 흡수: 준 피해 × rate 만큼 회복. 한 번 휘둘러 여럿을 쳐도 최대 체력의 cap 까지
     steps: [
-      { by: 'tank', n: 30, xp: 1500, what: '물러서지 않기: 숲·늪 몬스터에게 가장 많이 맞으며 쓰러뜨리기 30번', tip: '친구보다 앞에 서요. 힐로 버틸 수 있어요' },
+      { by: 'brawl', n: 30, xp: 1500, what: '맞아도 멈추지 않기: 숲·늪 몬스터에게 맞으면서 내가 가장 많이 때려 쓰러뜨리기 30번', tip: '한 대는 맞아야 세요. 힐로 버티며 끝까지 때려요' },
       { by: 'kinds', kinds: ['bueong', 'meok'], n: 35, xp: 2500, what: '어둠 몰아내기: 부엉이(숲)·먹물 벼루(늪) 35마리', tip: '숲 이끼 골짜기와 늪 버들 웅덩이에 있어요' },
       { by: 'make', n: 1, what: '작업대에서 나무 메이스 만들기' },
     ] },

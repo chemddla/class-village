@@ -9,6 +9,7 @@ import { inDungeon } from '../shared/dungeon.js';
 import { enhOf } from '../shared/forge.js';
 import { crossAtk, healAmount, blessAmount, barrierAmount, auraAmount } from '../shared/healer.js';
 import { skillList, questHeal } from './shop.js';
+import { job2Heal } from './job2.js';
 
 const CASTS = ['heal', 'bless', 'healAll', 'protect', 'braveSong'];
 const COOL_SLACK = 0.8; // 통신이 밀린 만큼은 봐준다 (다시 쓰기까지의 이만큼은 지나야 함)
@@ -16,7 +17,7 @@ const GOT_TIME = 5000; // 회복했다는 답을 기다리는 시간 (ms)
 
 export function setupHealer(room, now = Date.now) {
   const castAt = new Map(); // 'sid:스킬' → 마지막으로 쓴 때
-  const blessOf = new Map(); // sid → { until, hp, atk, def } (받고 있는 축복)
+  const blessOf = new Map(); // sid → { until, hp, atk, def } (받고 있는 축복) · from 건 힐러 sid
   const pending = new Map(); // 회복 받은 sid → { from: 힐러 sid, n: 회복량, until }
   const players = room.state.players;
   const blessNow = (sid) => { const b = blessOf.get(sid); return b && b.until > now() ? b : null; };
@@ -80,7 +81,7 @@ export function setupHealer(room, now = Date.now) {
     const b = blessAmount(atkNow(sid, p, 0)); // 축복은 받고 있는 축복을 빼고 셈한다 (이어 걸 때마다 커지지 않게)
     // 더 센 축복이 남아 있는 친구는 그대로 둔다 (약한 힐러가 덮지 않게)
     const list = [sid, ...near(sid, S.range).map(([o]) => o)].filter((o) => (blessNow(o)?.atk ?? 0) <= b.atk);
-    for (const o of list) blessOf.set(o, { ...b, until: t + S.dur * 1000 });
+    for (const o of list) blessOf.set(o, { ...b, from: sid, until: t + S.dur * 1000 });
     room.broadcast('blessed', [sid, list, b]);
   });
 
@@ -91,6 +92,9 @@ export function setupHealer(room, now = Date.now) {
     if (!(n > 0) || w.until < now() || !q || !p) return;
     const x = fromCm(p.x), z = fromCm(p.z);
     if (inField(x, z) || inDungeon(x, z)) questHeal(q, n);
+    const done = job2Heal(q, n, x, z, q !== p); // 사제 전직 퀘스트
+    const c = done && room.clients.find((o) => o.sessionId === w.from);
+    if (c) room.job2.tell(c, q, done);
   });
 
   // 나나 둘레의 파티 친구 가운데 그 패시브를 배운 힐러가 있으면 더할 몫 (여럿이어도 한 번만)
@@ -99,6 +103,7 @@ export function setupHealer(room, now = Date.now) {
     xpAdd: (sid) => aura(sid, 'welcome', 'xpAdd'), // 기본 경험치의 이만큼을 더 (환영)
     lootAdd: (sid) => aura(sid, 'hospitality', 'lootAdd'), // 부산물 기본 확률의 이만큼을 더 (환대)
     blessed: (sid) => !!blessNow(sid),
+    blesser: (sid) => blessNow(sid)?.from ?? null, // 지금 받고 있는 축복을 건 힐러
     gone(sid) { blessOf.delete(sid); pending.delete(sid); for (const id of CASTS) castAt.delete(`${sid}:${id}`); },
   };
 }

@@ -117,9 +117,9 @@ console.log('healer.check: ok', { '힐 Lv10·20·30': [10, 20, 30].map((l) => he
     assert.ok(canWield(tool, 'healer', id) && !canWield(tool, 'healer') && !canWield(tool, 'warrior', 'knight'), `${tool}: 그 2차 직업만`);
     assert.ok(Math.abs(crossAtk(30, { tool }) - (base + 18) * WEAPON_MULT.woodCross) < 1e-9, `${tool}: 회복·축복은 십자가 배수로`);
     for (const k of ['heal', 'bless']) assert.deepEqual(Object.keys(skillOf(k, 'healer', id).weapons), ['woodCross'], `${k}: ${tool} 로는 못 쓴다`);
-    // 만드는 중: 학생은 못 고르고, 시험 명령으로만
+    // Lv 30 힐러가 고를 수 있다
     const s = P('시험', 0, { job: 'healer', xp: xpAt(JOB2_LEVEL), jq: '', js: 0, jn: 0 });
-    assert.ok(!job2Options('healer').includes(id) && job2Pick(s, id).includes('준비 중') && !s.jq);
+    assert.ok(job2Options('healer').includes(id) && job2Pick(s, id) === '' && s.jq === id);
     assert.equal(job2Complete(s, id), '');
     assert.ok(s.j2 === id && ownList(s.own).includes(tool));
     job2Clear(s);

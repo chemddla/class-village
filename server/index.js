@@ -32,7 +32,7 @@ import { setupShop, hasTool, TUT_MAX, MQ_MAX, questKill, questRun, questMana, qu
 import { setupParty } from './party.js';
 import { setupTrade } from './trade.js';
 import { setupJobChange } from './jobchange.js';
-import { setupJob2, job2Next, job2Complete, job2Clear, giveJob2Tool, job2Kill, job2Hurt, job2Died } from './job2.js';
+import { setupJob2, job2Next, job2Complete, job2Clear, giveJob2Tool, job2Kill, job2Cheer, job2Hurt, job2Died } from './job2.js';
 import { setupRace } from './race.js';
 import { setupDuel } from './duel.js';
 import { setupBurger } from './burger.js';
@@ -444,10 +444,14 @@ class VillageRoom extends Room {
     this.job2 = setupJob2(this); // 2차 전직 퀘스트: 갈래 고르기·포기 (server/job2.js)
     // 2차 전직 퀘스트 세기: 숲·늪 몬스터가 쓰러지면 함께 싸운 학생마다 (단계를 마치면 그 학생에게 알림)
     this.job2Kill = (sid, f) => {
-      const q = this.state.players.get(sid);
-      const done = q && job2Kill(q, f);
-      const c = done && this.clients.find((x) => x.sessionId === sid);
-      if (c) this.job2.tell(c, q, done);
+      const add = (to, count) => {
+        const q = this.state.players.get(to);
+        const done = q && count(q);
+        const c = done && this.clients.find((x) => x.sessionId === to);
+        if (c) this.job2.tell(c, q, done);
+      };
+      add(sid, (q) => job2Kill(q, f));
+      if (f.dealt > 0) add(this.healer.blesser(sid), (q) => job2Cheer(q, f.id)); // 음유시인 전직: 축복을 건 힐러에게
     };
     setupShop(this); // 상점: 팔기·사기 (처음에는 아무 장비도 없이 시작해 튜토리얼대로 번 돈으로 산다) // 마을 공동 건설 (체험 마을은 모든 공사가 열려 있다)
     // 학생마다 지금 움직이는 빠르기 (곤충이 놀라는지 볼 때 씀): 0.4초 넘게 움직임이 없으면 멈춘 것으로 본다
@@ -1188,8 +1192,8 @@ class VillageRoom extends Room {
           for (const sid of got.keys()) this.daily(sid, 'mon', 1, [kind, lv, id]);
           for (const sid of got.keys()) questKill(this.state.players.get(sid), kind, lv, { dealt: f.dealt.get(sid) ?? 0, taken: f.taken.get(sid) ?? 0, crit: f.crits.get(sid) ?? 0, critDmg: f.critDmg.get(sid) ?? 0, dodge: f.dodges.get(sid) ?? 0, blessed: this.healer.blessed(sid) ? 1 : 0 });
           // 2차 전직 퀘스트 (숲·늪 몬스터만, server/job2.js): 마지막 한 대를 친 학생만 거리(먼 과녁·물러서지 않기)를 잰다
-          const top = Math.max(0, ...f.taken.values());
-          for (const sid of got.keys()) this.job2Kill(sid, { id, dealt: f.dealt.get(sid) ?? 0, taken: f.taken.get(sid) ?? 0, top, killer: sid === client.sessionId, dist: sid === client.sessionId ? killDist : NaN, t0: f.t0, now });
+          const top = Math.max(0, ...f.taken.values()), topDealt = Math.max(0, ...f.dealt.values());
+          for (const sid of got.keys()) this.job2Kill(sid, { id, dealt: f.dealt.get(sid) ?? 0, taken: f.taken.get(sid) ?? 0, top, topDealt, killer: sid === client.sessionId, dist: sid === client.sessionId ? killDist : NaN, t0: f.t0, now });
           if (got.size) { this.partyShare(kind, lv, got.keys()); return; }
         }
       }

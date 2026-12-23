@@ -6,8 +6,9 @@
 //   서버 → 학생  job2No: 못 한 까닭 · job2Step: [갈래 id, 마친 단계, 받은 경험치] (단계를 마쳤을 때)
 import { levelOf, JOB2, job2Open } from '../shared/world.js';
 import { ownList, ownText } from '../shared/shop.js';
-import { FOREST_MOBS, FOREST_BOSSES } from '../shared/forest.js';
-import { SWAMP_MOBS, SWAMP_BOSSES } from '../shared/swamp.js';
+import { FOREST_MOBS, FOREST_BOSSES, inForest } from '../shared/forest.js';
+import { SWAMP_MOBS, SWAMP_BOSSES, inSwamp } from '../shared/swamp.js';
+import { inDungeon } from '../shared/dungeon.js';
 
 // 2차 전직 퀘스트가 세는 몬스터: 깊은 숲('s' 번호) · 안개 늪('n' 번호) 몬스터와 두 곳의 필드보스 (던전 'd' · 들판 · 마을 몬스터는 안 셈)
 const WILD_BOSS = new Map([...FOREST_BOSSES, ...SWAMP_BOSSES].map((b) => [b.id, b.kind]));
@@ -105,7 +106,7 @@ const chainAt = new WeakMap(); // 학생 → 이어서 세는 일(chain)에서 �
 const diedAt = new WeakMap(); // 학생 → 마지막으로 쓰러진 시각 (ms, 보스 단계: 그 싸움 동안 쓰러졌는지)
 // 숲·늪 몬스터 하나가 쓰러짐 (그 싸움에 함께한 학생마다 부른다). 돌려줌: 마친 단계 번호 (안 마쳤으면 0)
 // f: { id 몬스터 번호, dealt 이 학생이 준 피해, taken 이 학생이 받은 피해, top 함께 싸운 사람 가운데 가장 많이 받은 피해,
-//      killer 이 학생이 마지막 한 대를 쳤나, dist 마지막 한 대를 친 자리와 몬스터 사이(m, 모르면 NaN), t0 그 싸움을 시작한 시각(ms), now }
+//      topDealt 함께 싸운 사람 가운데 가장 많이 준 피해, killer 이 학생이 마지막 한 대를 쳤나, dist 마지막 한 대를 친 자리와 몬스터 사이(m, 모르면 NaN), t0 그 싸움을 시작한 시각(ms), now }
 export function job2Kill(p, f) {
   const st = job2Step(p);
   const kind = wildKind(f?.id);
@@ -125,11 +126,19 @@ export function job2Kill(p, f) {
     case 'clean': return dealt && !hurt ? job2Add(p, 'clean') : 0;
     case 'quiet': return dealt && !hurt && Number.isFinite(f.t0) && now - f.t0 <= st.sec * 1000 ? job2Add(p, 'quiet') : 0;
     case 'tank': return hurt && f.taken >= (f.top ?? 0) ? job2Add(p, 'tank') : 0;
+    case 'brawl': return hurt && dealt && f.dealt >= (f.topDealt ?? 0) ? job2Add(p, 'brawl') : 0;
     case 'boss': return kind === st.mon && (dealt || hurt) && !((diedAt.get(p) ?? 0) >= (f.t0 ?? now)) ? job2Add(p, 'boss') : 0;
     case 'far': return f.killer && f.dist > st.min ? job2Add(p, 'far') : 0;
     case 'near': return f.killer && f.dist <= st.max ? job2Add(p, 'near') : 0;
     default: return 0;
   }
+}
+// 내 축복을 받은 사람(나·친구)이 때린 숲·늪 몬스터가 쓰러짐 (cheer). p: 축복을 건 힐러. 돌려줌: 마친 단계 번호
+export const job2Cheer = (p, id) => (wildKind(id) ? job2Add(p, 'cheer') : 0);
+// 힐로 체력 n 을 회복시킴 (heal, server/healer.js). x·z: 회복한 사람 자리(m, 숲·늪만 셈) · friend: 내가 아닌 친구. 돌려줌: 마친 단계 번호
+export function job2Heal(p, n, x, z, friend) {
+  if (inDungeon(x, z) || !(inForest(x, z) || inSwamp(x, z))) return 0;
+  return job2Add(p, 'heal', n * (friend ? job2Step(p)?.friend ?? 1 : 1));
 }
 // 숲·늪 몬스터에게 맞음: 안 맞고 이어 가는 일(nohit)은 처음부터
 export function job2Hurt(p, id) {
