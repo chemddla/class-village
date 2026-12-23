@@ -1,0 +1,87 @@
+<!doctype html><html lang="ko"><head><meta charset="UTF-8"><title>번개 줄기 보기</title><style>html{overflow-y:scroll}html,body{margin:0;background:#b9dc9a;font-family:sans-serif}#bar{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:6px;padding:8px;background:#fffaf0}#bar button{font-size:14px;padding:6px 12px;border:1px solid #c9b79c;border-radius:10px;background:#fff;color:#4a3525;cursor:pointer}#bar button.on{background:#ffd76a}#grid{position:relative}#grid span{position:absolute;padding:6px 10px;font-weight:bold;font-size:15px;color:#4a3525}.dark #grid span{color:#fff}canvas{display:block}</style></head>
+<body><div id="bar"></div><div id="grid"></div><script type="module">
+// 전격술사 번개 줄기(src/zap.js) 시안: 기술마다 한 칸씩 계속 움직인다. 위 단추로 밤낮·보는 쪽·느리게 를 바꾼다
+import * as THREE from 'three';
+import { Character } from './src/character.js';
+import { FX } from './src/fx.js';
+import { TOOLS, ANIM } from '../shared/world.js';
+import { createZaps } from './src/zap.js';
+import { fillGlowLamps, GLOWS } from './src/materials.js';
+import { dischargeRays, drawRays } from './src/discharge-fx.js';
+const dark = new URLSearchParams(location.search).has('dark');
+document.body.classList.toggle('dark', dark);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setScissorTest(true);
+const toon = (color) => new THREE.MeshToonMaterial({ color });
+const scene = new THREE.Scene(); scene.background = new THREE.Color(dark ? '#26324a' : '#a9d688');
+scene.add(new THREE.HemisphereLight(0xffffff, 0xe8f0d0, dark ? 0.7 : 1.9));
+const sun = new THREE.DirectionalLight('#fff6e8', dark ? 0.4 : 1.9); sun.position.set(-1.5, 3, 2); scene.add(sun);
+scene.add(new THREE.Mesh(new THREE.CircleGeometry(16, 48).rotateX(-Math.PI / 2), toon(dark ? '#5f9a5a' : '#a4cf7c')));
+FX.init(scene);
+const cam = new THREE.PerspectiveCamera(38, 1.5, 0.1, 80); FX.cam = cam;
+const me = new Character('전격', 2); me.tool = TOOLS.indexOf('stormBand'); scene.add(me.root); me.setAnim(ANIM.STORM_ZAP);
+for (let i = 0; i < 20; i++) me.update(1 / 60, cam);
+const mons = [[0.3, 3.6], [1.9, 4.6], [-1.6, 4.4]].map(([x, z]) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.42, 20, 14).translate(0, 0.42, 0), toon('#f2b7a0')); m.position.set(x, 0, z); scene.add(m); return new THREE.Vector3(x, 0.45, z); });
+let zaps; // 지금 그리는 칸의 줄기 (칸마다 따로)
+const hand = me.villager.rig.rightSocket.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0, 0.08));
+const rays = [0, 1, 2].map(() => dischargeRays(6, 9)), V = (x, y, z) => new THREE.Vector3(x, y, z);
+const shock = { n: -1, arcs: [] };
+const C = { core: '#ffffff', halo: '#ffd75a' };
+// 기술별로 main.js · monskill.js 가 부르는 그대로 (t 초)
+const KINDS = {
+  '기본 공격': () => zaps.set('a', [hand, mons[0]]),
+  '흘러가기': () => zaps.set('a', [hand, ...mons]),
+  '허공': () => zaps.set('a', [hand, hand.clone().add(V(0, 0, 2.5))]),
+  '체인 라이트닝': (t) => {
+    const ends = [[hand, mons[0]], [mons[0], mons[1]], [mons[0], mons[2]]];
+    ends.forEach(([a, b], i) => { zaps.set(`c${i}`, [a, b], { w: i ? 1.35 : 1.6, dots: false, ...C, haloA: 0.62 }); zaps.set(`c${i}b`, [a, b], { w: 0.45, dots: false, core: '#fffbe0', halo: '#ffdf7a', haloA: 0.35 }); });
+    mons.forEach((p, i) => { for (let k = 0; k < 2; k++) { const a = Math.random() * 6.3, l = 0.35 + Math.random() * 0.25, e = p.clone().add(V(Math.sin(a) * l, (Math.random() - 0.3) * 0.5, Math.cos(a) * l)); zaps.set(`o${i}${k}`, [p.clone().lerp(e, 0.35), e], { w: 0.5, dots: false, ...C, haloA: 0.5 }); } });
+    const at = (t * 5 % 1) * 3, i = Math.floor(at), s = at - i, [a, b] = ends[i];
+    zaps.set('p', [a.clone().lerp(b, Math.max(0, s - 0.25)), a.clone().lerp(b, s)], { w: 2.6, dots: false, core: '#ffffff', halo: '#ffe066', haloA: 0.8 });
+  },
+  '방전': (t) => rays.forEach((r, i) => drawRays(zaps, `d${i}`, r, { x: 0, y: 0, z: 0 }, 6, (t * 1000) % 1500 - i * 150)),
+  '감전': (t) => { // 게임처럼 0.11초마다 새 자리에서 0.09초 동안
+    const n = Math.floor(t / 0.11);
+    if (n !== shock.n) { shock.n = n; shock.arcs = mons.map((c) => { const a = Math.random() * 6.3, b = a + 0.8 + Math.random(), r = 0.45, p = (k) => c.clone().add(V(Math.sin(k) * r, (Math.random() - 0.3) * r, Math.cos(k) * r)), p0 = p(a), p1 = p(b); return [p0, c.clone().lerp(p0, 0.3).lerp(p1, 0.4), p1]; }); }
+    if (t % 0.11 < 0.09) shock.arcs.forEach((pts, i) => zaps.set(`s${i}`, pts));
+  },
+  '텔레포트': () => {
+    for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28, s = Math.sin(a), c = Math.cos(a), pts = [V(0.05, 0.35, 0), V(s * 0.04, 0.17, c * 0.04), V(s * 0.12, 0.03, c * 0.12)]; for (let k = 1; k <= 3; k++) { const d = 0.12 + 0.6 * k / 3, w = (Math.random() - 0.5) * 0.25; pts.push(V(s * d + c * w, 0.03 + Math.random() * 0.06, c * d - s * w)); } zaps.set(`t${i}`, pts, { w: 0.75, dots: false, alpha: 0.9 }); }
+    zaps.set('tf', Array.from({ length: 9 }, (_, k) => V(-3.5 + 3.5 * k / 8, 0.05 + Math.random() * 0.08, (Math.random() - 0.5) * 0.3)), { w: 0.75, dots: false });
+  },
+  '몬스터 고리': () => { const ring = Array.from({ length: 25 }, (_, k) => V(Math.sin(k / 24 * 6.2832) * 2.4, 0.12, Math.cos(k / 24 * 6.2832) * 2.4)); ring[24] = ring[0].clone(); zaps.set('r', ring, { w: 1.3, dots: false, core: '#fff27a', halo: '#ffe04a', haloA: 0.7 }); },
+};
+const VIEWS = { game: [[5.2, 4.2, -2.6], [0, 0.5, 1.9]], close: [[4.6, 1.9, 0.9], [0, 0.65, 1.7]], front: [[2.2, 1.6, 6.8], [0, 0.6, 1.6]] };
+const cells = Object.keys(KINDS).map((name) => {
+  const group = new THREE.Group(), tag = document.createElement('span');
+  scene.add(group); tag.textContent = name; document.getElementById('grid').append(tag);
+  return { name, group, tag, zaps: createZaps(group) };
+});
+document.getElementById('grid').append(renderer.domElement);
+let view = 'game', slow = 1, W = 0, H = 0, cols = 1;
+function layout() {
+  const full = document.documentElement.clientWidth;
+  cols = Math.max(1, Math.min(3, Math.round(full / 420))); W = Math.floor(full / cols); H = Math.round(W * 0.66);
+  renderer.setSize(W * cols, H * Math.ceil(cells.length / cols));
+  cam.aspect = W / H; cam.updateProjectionMatrix();
+  cells.forEach((c, i) => { c.x = (i % cols) * W; c.y = Math.floor(i / cols) * H; c.tag.style.left = `${c.x}px`; c.tag.style.top = `${c.y}px`; });
+}
+addEventListener('resize', layout); layout();
+const bar = document.getElementById('bar');
+const button = (text, on, click) => { const b = document.createElement('button'); b.textContent = text; b.classList.toggle('on', on); b.onclick = () => click(b); bar.append(b); return b; };
+const looks = [['멀리', 'game'], ['가까이', 'close'], ['앞에서', 'front']].map(([text, v]) => button(text, v === view, (b) => { view = v; looks.forEach((x) => x.classList.toggle('on', x === b)); }));
+button('느리게', false, (b) => { slow = slow === 1 ? 0.2 : 1; b.classList.toggle('on', slow < 1); });
+button(dark ? '낮으로' : '밤으로', false, () => { location.search = dark ? '' : '?dark'; });
+let t = 0, last = performance.now();
+renderer.setAnimationLoop((now) => {
+  t += Math.max(0, Math.min(0.05, (now - last) / 1000)) * slow; last = now;
+  const [p, l] = VIEWS[view]; cam.position.set(...p); cam.lookAt(...l); cam.updateMatrixWorld();
+  for (const c of cells) {
+    GLOWS.clear(); zaps = c.zaps; KINDS[c.name](t); zaps.update(t); fillGlowLamps(cam);
+    for (const o of cells) o.group.visible = o === c;
+    const y = renderer.domElement.clientHeight - c.y - H; // 그리는 자리는 아래에서부터 센다
+    renderer.setViewport(c.x, y, W, H); renderer.setScissor(c.x, y, W, H);
+    renderer.render(scene, cam);
+  }
+});
+</script></body></html>

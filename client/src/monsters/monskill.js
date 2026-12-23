@@ -51,7 +51,7 @@ export function createSkill(scene, kind, M) {
   // 찌릿 장어 '찌릿 고리': 몸에서 땅으로 번개가 퍼지며 고리가 바깥(SK.r)까지 확 번져 나가고, 뒤따라 안쪽 고리 · 고리 끝에서 바깥으로 갈라지는 잔가지
   const EEL_LIFE = 0.75;
   function eelTick() {
-    const t = bolt.t, gy = bolt.gy, y = gy + 0.08, col = { core: '#fff27a', halo: '#ffb300', haloA: 0.7 };
+    const t = bolt.t, gy = bolt.gy, y = gy + 0.08, col = { core: '#fff27a', halo: '#ffe04a', haloA: 0.7 };
     const fade = (a, b) => Math.max(0, 1 - Math.max(0, t - a) / (b - a)) ** 0.7;
     const ringAt = (key, R, w, alpha, n = 26) => { // 톱니처럼 안팎으로 꺾인 고리 (둥근 테가 아니라 번개로 보이게)
       const pts = [];
@@ -82,7 +82,7 @@ export function createSkill(scene, kind, M) {
       const a = Math.max(0, 1 - bolt.t / BOLT_LIFE) ** 0.6, R = (SK.inner + SK.r) / 2, y = bolt.gy + 0.12, N = 14;
       const ringPts = [];
       for (let i = 0; i <= N; i++) { const q = (i / N) * PI * 2; ringPts.push(new THREE.Vector3(bolt.x + Math.sin(q) * R, y, bolt.z + Math.cos(q) * R)); }
-      const col = { core: '#fff27a', halo: '#ffb300', haloA: 0.7 }; // 밝은 숲 바닥에서 바래지 않게 진한 노랑 심 + 주황 테두리
+      const col = { core: '#fff27a', halo: '#ffe04a', haloA: 0.7 }; // 밝은 숲 바닥에서 바래지 않게 진한 노랑 심 + 노란 테두리
       zaps.set('ring', ringPts, { w: 1.3, alpha: a, dots: false, ...col });
       const body = new THREE.Vector3(bolt.x, bolt.gy + 0.45, bolt.z);
       for (let i = 0; i < 6; i++) { const q = (i / 6) * PI * 2 + bolt.spin; zaps.set(`arm${i}`, [body, new THREE.Vector3(bolt.x + Math.sin(q) * R, y, bolt.z + Math.cos(q) * R)], { w: 0.8, alpha: a, ...col }); }
