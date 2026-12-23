@@ -956,6 +956,7 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
       play('hit');
     },
     get stunned() { return state === 'fight' && performance.now() < stunUntil; },
+    get canStun() { return state === 'fight' && !noStun(); }, // 지금 기절을 걸 수 있는지 (어쌔신 처형)
     burnHit(dmg) {
       if (state === 'gone' || state === 'dead' || !(dmg > 0)) return null;
       hp -= dmg;

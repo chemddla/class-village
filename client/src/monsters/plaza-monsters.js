@@ -1388,6 +1388,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       stunUntil = Math.max(stunUntil, performance.now() + sec * 1000);
     },
     get stunned() { return performance.now() < stunUntil && mon.state !== 'gone' && mon.state !== 'die'; },
+    get canStun() { return px !== null && air <= GUGU_HIGH; }, // 어쌔신 처형: 휘둘러도 안 닿게 높이 날고 있으면 뺀다 (tryHit 와 같은 기준)
     // 패링 당함 (기사 방패 들기): 하던 공격·스킬이 끊기고 (ax, az) 쪽에서 튕겨 나 'hit' 동작을 한 뒤, sec 초 동안 기절한다. 다치지 않는다
     parry(ax, az, sec) {
       if (px === null || mon.state === 'gone' || mon.state === 'die' || mon.state === 'spawn') return;

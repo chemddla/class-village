@@ -1713,6 +1713,9 @@ export function createAegomBoss(scene, { id = null, x: HX, z: HZ, heading: HOME_
   const inArena = (p) => p && Math.hypot(p.x - AX, p.z - AZ) <= AR;
   let owned = false, followUntil = 0, foeSid = null, seenSeq = -1, snap = null, sentKey = '', sentAt = -1e9;
   const isFollow = () => !owned && performance.now() < followUntil;
+  let stunUntil = 0; // 기절이 끝나는 때 (ms)
+  const stunned = () => state === 'fight' && performance.now() < stunUntil;
+  const canStun = () => state === 'fight' && !(busy() && ['roll', 'phase', 'honey', 'dizzy'].includes(motion.key)); // 구르는 중·화난 단계로 바뀌는 중·꿀 먹는 중에는 기절하지 않는다
   // 상대: 따르는 화면은 받은 학생 · 정하는 화면은 AGGRO_EVERY 초마다 싸움터 안에서 가장 많이 때린 학생 (없으면 가장 가까운 학생)
   // 은신한 학생만 싸움터에 있음: 알아보지 못해 둘레 아무 데나(ghost: 잠깐씩 바뀌는 헛자리)를 노리고 마구잡이로 공격한다
   const ghost = { sid: null, x: 0, z: 0, at: 0 };
@@ -1916,6 +1919,14 @@ export function createAegomBoss(scene, { id = null, x: HX, z: HZ, heading: HOME_
       if (!dmg) return { x: at[0], z: at[1], y: 0.8, dmg: 0 };
       return this.takeHit(at, dmg, false);
     },
+    // 기절 (chul.js 와 같음): 하던 공격이 끊기고 sec 초 동안 못 움직인다
+    stun(sec) {
+      if (!(sec > 0) || !canStun()) return;
+      stunUntil = Math.max(stunUntil, performance.now() + sec * 1000);
+      play('hit');
+    },
+    get stunned() { return stunned(); },
+    get canStun() { return canStun(); },
     takeHit(at, dmg, byMe) {
       hp -= dmg;
       calm = 0;
@@ -1966,6 +1977,7 @@ export function createAegomBoss(scene, { id = null, x: HX, z: HZ, heading: HOME_
           else if (!follow && motionT > HONEY_MAX) play('idle');
         }
         if (follow) { /* 따르는 화면: 할 일·동작은 받은 대로 */ }
+        else if (stunned()) { /* 기절: 휘청하고 서 있기만 */ }
         else if (!me || !inArena(me)) { state = 'return'; play('walk'); }
         else if (!busy()) {
           // 구르기가 끝남: 부딪혔으면 어질어질 · 떼쓰는 중이면 한 번 더 (되돌아오며)

@@ -399,6 +399,23 @@ console.log('2차 전직 퀘스트 검사 통과');
   for (const k of ['ROGUE5', 'ROGUE6', 'ROGUE7', 'ROGUE8']) assert.ok(W.ANIM[k] && !Object.entries(W.ANIM).some(([n, v]) => n !== k && v === W.ANIM[k]), `${k} 번호는 겹치지 않게`);
 }
 
+// 어쌔신 Lv 35 처형: 35가 되면 저절로 · 나이프로만 · 보스는 더 낮은 체력에서 · 칼을 뽑을 때까지 멈춰 있게 · 설명의 숫자가 값과 같게
+{
+  const W = await import('../shared/world.js');
+  const { EXECUTE_T } = await import('../client/src/villager/assassin-actions.js');
+  const X = W.SKILLS.execute;
+  assert.ok(X && X.type === 'active' && X.j2 === 'assassin' && X.lv === 35 && X.key !== W.SKILLS.assassinStep.key);
+  assert.deepEqual(Object.keys(X.weapons), ['woodKnife']);
+  assert.ok(W.knowsSkill('execute', [], 'thief', 35, 'assassin') && !W.knowsSkill('execute', [], 'thief', 34, 'assassin') && !W.knowsSkill('execute', [], 'thief', 40, 'rogue'), '처형은 어쌔신이 35가 되면 저절로');
+  assert.ok(X.range <= W.SKILLS.assassinStep.range, '서버의 미끄러지기 허용 거리 안');
+  assert.ok(EXECUTE_T.pull < X.hold && X.hold <= 5, '칼을 뽑을 때까지 멈춰 있고, 서버가 전하는 한도(5초) 안');
+  assert.equal(W.executeAt(1000, 10), 200, '보통 몬스터는 전체 체력의 20%');
+  assert.equal(W.executeAt(1000, 10, true), 100, '보스는 10%');
+  assert.equal(W.executeAt(480, 71.4), 71.4 * X.atkCut, '약한 몬스터는 내 공격력의 배수로');
+  for (const t of [`${X.hpCut * 100}%`, `${X.bossCut * 100}%`, `${X.atkCut}배`]) assert.ok(X.desc.includes(t), `처형 설명: ${t}`);
+  for (const k of ['KNIFE_EXECUTE', 'KNIFE_EXECUTE_UP']) assert.equal(Object.values(W.ANIM).filter((v) => v === W.ANIM[k]).length, 1, `${k} 번호는 하나뿐`);
+}
+
 // 닌자: 2차 무기 표창 · 던지는 표창(소모품) · 특성 그림자(회피율) · 기본 공격 3타 던지기
 {
   const W = await import('../shared/world.js');

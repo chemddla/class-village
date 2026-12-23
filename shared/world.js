@@ -83,6 +83,7 @@ export const ANIM = {
   KNIFE1: 149, KNIFE2: 150, KNIFE3: 151, // 어쌔신 나무 나이프 찌르기 1~3타 (사시미칼처럼 바로 쥐고 쑤신다)
   KNIFE_SLIP: 152, // 어쌔신 그림자 걸음: 대시·점프·더블 점프 공격 대신 앞쪽 몬스터 등 뒤로 스르륵 미끄러져 간다 (공격은 없음)
   KNIFE_SHADOW: 153, // 섀도 스텝 (어쌔신 2차 액티브): 가장 강한 몬스터 등 뒤로 미끄러져 가 찌르고(1타) 뽑는다(2타)
+  KNIFE_EXECUTE: 199, KNIFE_EXECUTE_UP: 227, // 어쌔신 Lv 35 액티브 '처형': 등 뒤로 미끄러져 가 목에 칼을 박았다(1) 뽑는다(2) · 키 큰 몬스터는 등으로 뛰어올라
   NINJA_STEALTH: 148, // 은신 (닌자 2차 액티브): 두 손가락을 모아 인을 맺고 연기 속에 몸이 흐려진다
   STAR_STORM: 198, // 닌자 Lv 35 액티브 '표창 난무': 두 손 가득 표창을 펴 쥐고 오른쪽으로 훑고 · 왼쪽으로 훑고 · 두 팔을 엇갈렸다 활짝 뿌린다
   NINJA_STEP: 147, // 닌자 회피: 구르기 대신 순식간에 앞으로 미끄러지듯 내달린다
@@ -726,6 +727,13 @@ export const SKILLS = {
     stun: 0.52, // 1타를 등 뒤에서(백어택) 맞힌 몬스터는 2타를 맞을 때까지 굳는다 (초: assassin-actions.js 1타~2타 사이 0.41초 + 여유. 게임에서 재면 0.45초 뒤에 2타)
     weapons: { woodKnife: ANIM.KNIFE_SHADOW },
     desc: '가까이 있는 가장 센 몬스터 등 뒤로 순식간에 가서 찔렀다 뽑아요 (두 번 맞혀요)' },
+  // 처형: 둘레 range m 안에서 남은 체력이 전체의 hpCut(보스는 bossCut) 이하이거나 내 공격력의 atkCut 배 이하인 몬스터 등 뒤로 time 초 동안 미끄러져 가서, 목에 칼을 박았다 뽑아 바로 쓰러뜨린다
+  //   처형할 수 있는 몬스터 머리 위에 붉은 눈이 뜬다 (내 화면에만). 찾기·눈·판정은 client/src/execute.js · 레이드 보스는 뺀다
+  //   hold: 몬스터가 꼼짝 못 하는 시간 (초): 칼을 뽑을 때(assassin-actions.js EXECUTE_T.pull)보다 길어야 한다
+  execute: { name: '처형', icon: '👁️', type: 'active', job: 'thief', j2: 'assassin', lv: 35, mp: 35, cool: 8, key: 'F',
+    range: 5, time: 0.22, hpCut: 0.2, bossCut: 0.1, atkCut: 3, hold: 1,
+    weapons: { woodKnife: ANIM.KNIFE_EXECUTE },
+    desc: '붉은 눈이 뜬 몬스터 등 뒤로 가서 단번에 쓰러뜨려요. 체력이 20%(보스는 10%) 아래거나 내 공격력의 3배 아래로 남으면 눈이 떠요' },
   // 체인 라이트닝 (전격술사 2차 액티브): 기를 모았다가 앞쪽 range m 안 몬스터 하나에 번개를 날리고, 거기서 linkR m 안 몬스터를 links 마리까지 잇는다
   //   flow 초 동안 이어진 몬스터들 사이로 전류가 돌며 모두를 여러 번 지진다: 한 마리당 hits + 이어진 몬스터 수 번 (많이 이을수록 더 여러 번) · 한 번에 power 배
   //   맞으면 감전이 반드시 걸린다 (시간은 감전 굴리기 그대로). 나무 팔찌로만
@@ -1090,6 +1098,8 @@ export const STATUS = {
 export const PLAYER_STATUS = ['stun', 'slow', 'bleed', 'shock', 'poison', 'dizzy', 'blind'];
 // 화염 내성 (0 ~ 0.9): 화상이 걸릴 확률과 시간을 이만큼 줄인다. 불 몬스터 0.6 · 물 몬스터 0.3 · 필드보스·던전 보스 0.4 (더 큰 쪽)
 export const BOSS_KINDS = new Set(['chul', 'aegom', 'akeo', 'manyeon', 'dukkeobi', 'mulgam', 'udu', 'daram', 'eomgom']);
+// 처형 (SKILLS.execute): 남은 체력이 이 값 이하면 처형할 수 있다 · hpMax: 몬스터 전체 체력 · atk: 내 한 대 공격력
+export const executeAt = (hpMax, atk, boss = false) => Math.max(hpMax * (boss ? SKILLS.execute.bossCut : SKILLS.execute.hpCut), atk * SKILLS.execute.atkCut);
 export const FIRE_RES_EL = { fire: 0.6, water: 0.3 };
 export const fireRes = (kind, el = MONSTERS[kind]?.el) => Math.min(0.9, Math.max(MONSTERS[kind]?.fireRes ?? FIRE_RES_EL[el] ?? 0, BOSS_KINDS.has(kind) ? 0.4 : 0));
 // 화상 굴리기: fireAtk 불 속성 공격력(0.445 = +44.5%) · res 화염 내성 → { chance, time } (불 속성 공격력이 높을수록 잘·오래, 내성이 높을수록 덜·짧게)

@@ -651,6 +651,7 @@ export function createChulBoss(scene, { id = null, onSpill, x: HX, z: HZ, r: ARE
   const busy = () => !motion.loop && motionT < motion.dur;
   const clearMinions = () => { while (minions.length) unsummon?.(minions.pop()); P.minsOut = false; };
   const stunned = () => state === 'fight' && performance.now() < stunUntil;
+  const canStun = () => state === 'fight' && !(busy() && (motion.key === 'phase' || motion.key === 'spill')); // 화난 단계로 바뀌는 중·졸개를 쏟는 중에는 기절하지 않는다
   const meIn = (me) => me && Math.hypot(me.x - HX, me.z - HZ) <= ARENA;
   // ── 함께 보기 (plaza-monsters 와 같음): 서버가 맡긴 화면만 싸움(쫓기·물기·내려찍기·쏟기·돌아가기)을 정하고, 다른 화면은 받은 대로 따름
   let owned = false, followUntil = 0, foeSid = null, seenSeq = -1, snap = null, sentKey = '', sentAt = -1e9;
@@ -749,6 +750,7 @@ export function createChulBoss(scene, { id = null, onSpill, x: HX, z: HZ, r: ARE
     root,
     kind: 'chul',
     stats: STATS,
+    get hp() { return state === 'gone' || state === 'dead' ? 0 : hp; },
     get state() { return state; },
     colliders() { return state === 'gone' || state === 'dead' ? [] : [{ x: px, z: pz, r: BODY_R }]; },
     // 휘두르기·화살·마법이 닿았는지: 큰 몸이라 가운데뿐 아니라 때린 쪽 몸 가장자리도 본다
@@ -825,11 +827,12 @@ export function createChulBoss(scene, { id = null, onSpill, x: HX, z: HZ, r: ARE
     },
     // 기절 (forestboss.js 와 같음): 하던 공격이 끊기고 sec 초 동안 못 움직인다. 화난 단계로 바뀌는 중·졸개를 쏟는 중에는 안 걸린다
     stun(sec) {
-      if (!(sec > 0) || state !== 'fight' || (busy() && (motion.key === 'phase' || motion.key === 'spill'))) return;
+      if (!(sec > 0) || !canStun()) return;
       stunUntil = Math.max(stunUntil, performance.now() + sec * 1000);
       play('hit');
     },
     get stunned() { return stunned(); },
+    get canStun() { return canStun(); },
     // 맞음: at 자리에 dmg(방어력까지 뺀 값)만큼
     takeHit(at, dmg, byMe) {
       const y = 0.5;

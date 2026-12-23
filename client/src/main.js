@@ -64,6 +64,7 @@ import { STRUM } from './villager/harp-actions.js'; // 음유시인 하프 뜯�
 import { POUND } from './villager/healer-actions.js'; // 힐러 십자가 내려찍기 박자
 import { NINJA_JUMP, NINJA_DIVE, STAR_AIR_HIT, STAR_STORM_T } from './villager/ninja-actions.js';
 import { createStarStorm } from './star-storm.js';
+import { createExecute } from './execute.js';
 import { makeNovaCharge, makeFireNova, makeBlazeBurst, makeFirePop, makeEmbers } from './fire-nova.js';
 import { makeFrostBloom, makeFrostBits, makeIceShell, makeIceBreak, iceSamples } from './ice-fx.js';
 import { NOVA_T } from './villager/flame-actions.js';
@@ -1190,6 +1191,7 @@ function reportHit(mon, h, ax, az, k, st = 0, burn = 0, el = 'neutral', frz = 0,
 function monHitFrom(sid, id, ax, az, dmg, k, st = 0, burn = 0, el = 'neutral', frz = 0, shk = 0, bd = 0) {
   const mon = monById(id);
   if (burn === -1) { const h = mon?.burnHit?.(dmg); if (h && mon.root.visible) burnNumber(mon, h); return; } // 남이 건 화상의 피해 한 번: 밀리지 않고 체력만
+  if (k && !dmg && bd > 0) { mon?.stun?.(bd); return; } // 어쌔신 처형: 칼을 뽑을 때까지 꼼짝 못 한다 (밀리지도, '기절!' 글자도 없이)
   if (k && !dmg && st > 0) { mon?.parry?.(ax, az, st); stunMon(mon, st); return; } // 기사 패링: 피해 없이 공격이 끊기고 기절
   const h = mon?.applyHit(ax, az, k ? dmg : 0, sid);
   if (h && shk > 0 && !h.dead) shockMon(mon, shk); // 전격술사가 감전시켰다: 몸에 튀는 번개·전기 피해 증가는 모든 화면에서
@@ -1210,40 +1212,66 @@ function monHitFrom(sid, id, ax, az, dmg, k, st = 0, burn = 0, el = 'neutral', f
 const monRadius = (m) => Math.max(0.35, ...(m.colliders?.() ?? []).map((c) => c.r ?? 0));
 const monAlive = (m) => m.root.visible && !m.gone && !m.dying && m.state !== 'die' && m.state !== 'gone' && m.state !== 'spawn';
 // 고르기: range m 안, 보는 쪽 좌우 cone 도 안 · strong 이면 가장 강한 것(레벨, 같으면 체력), 아니면 가장 가까운 것
+// 등 뒤로 가는 길이 막힌 몬스터(닫힌 길목·울타리 너머)는 건너뛴다. { mon, to } · 가까이 있어도 모두 막혔으면 { mon, to: null } · 아무도 없으면 null
 function knifeTarget(range, cone, strong) {
   const fx = Math.sin(me.targetRot), fz = Math.cos(me.targetRot), lim = Math.cos(cone * Math.PI / 180);
-  let best = null, bv = -Infinity;
+  const near = [];
   for (const m of hereMonsters()) {
     if (!monAlive(m)) continue;
     const dx = m.root.position.x - me.x, dz = m.root.position.z - me.z, d = Math.hypot(dx, dz);
     if (d > range + monRadius(m) || (cone < 180 && d > 1e-3 && (dx * fx + dz * fz) / d < lim)) continue;
-    const v = strong ? (m.stats?.lv ?? 0) * 1e6 + (m.stats?.hp ?? 0) - d : -d;
-    if (v > bv) { bv = v; best = m; }
+    near.push([strong ? (m.stats?.lv ?? 0) * 1e6 + (m.stats?.hp ?? 0) - d : -d, m]);
   }
-  return best;
+  near.sort((a, b) => b[0] - a[0]);
+  for (const [, mon] of near) { const to = behindSpot(mon); if (to) return { mon, to }; }
+  return near.length ? { mon: near[0][1], to: null } : null;
 }
-// 몬스터 등 뒤 (몬스터가 보는 쪽의 반대, 몸 반지름 + 0.45m)로 time 초 동안 미끄러져 간다. 몬스터 옆을 돌아 들어가는 휜 길 (나와 가까운 옆)
-// 닿을 곳이 막혀 있으면 못 간다 (false)
-function startSlip(mon, time) {
+// 등 뒤에 설 자리 (몸 반지름 + 0.45m)와 거기까지 안 막힌 길. 등 뒤가 안 되면 등 뒤 왼쪽·오른쪽, 다 안 되면 null
+function behindSpot(mon) {
+  const p = mon.root.position, r = monRadius(mon) + 0.45;
+  for (const a of [0, 0.9, -0.9]) {
+    const f = mon.root.rotation.y + Math.PI + a, to = { x: p.x + Math.sin(f) * r, z: p.z + Math.cos(f) * r };
+    const path = !isBlocked(to.x, to.z, 0.2) && slipReach(mon, to);
+    if (path) return { ...to, path };
+  }
+  return null;
+}
+// 지금 자리에서 to 까지 몬스터 옆을 돌아 들어가는 휜 길 (way 1 나와 가까운 옆 · -1 반대 옆 · 0 곧은 길)
+function slipPath(mon, to, way = 1) {
   const p = mon.root.position, f = mon.root.rotation.y, r = monRadius(mon);
-  const bx = -Math.sin(f), bz = -Math.cos(f); // 몬스터 등 쪽
-  const to = { x: p.x + bx * (r + 0.45), z: p.z + bz * (r + 0.45) };
-  if (isBlocked(to.x, to.z, 0.2)) return false;
+  const bx = -Math.sin(f), bz = -Math.cos(f);
   const side = Math.sign((me.x - p.x) * bz - (me.z - p.z) * bx) || 1; // 나와 가까운 옆
-  const sx = p.x + bz * side * (r + 0.6), sz = p.z - bx * side * (r + 0.6); // 몬스터 옆 (길이 지나갈 곳)
+  const sx = p.x + bz * side * way * (r + 0.6), sz = p.z - bx * side * way * (r + 0.6); // 몬스터 옆 (길이 지나갈 곳)
   const from = { x: me.x, z: me.z };
-  const ctrl = { x: 2 * sx - (from.x + to.x) / 2, z: 2 * sz - (from.z + to.z) / 2 }; // 휜 길이 몬스터 옆을 지나도록
-  local.slip = { t: 0, dur: time, from, ctrl, to, mon };
+  if (!way) return { from, ctrl: { x: (from.x + to.x) / 2, z: (from.z + to.z) / 2 }, to };
+  return { from, ctrl: { x: 2 * sx - (from.x + to.x) / 2, z: 2 * sz - (from.z + to.z) / 2 }, to }; // 휜 길이 몬스터 옆을 지나도록
+}
+const slipAt = (s, w) => { const v = 1 - w; return [v * v * s.from.x + 2 * v * w * s.ctrl.x + w * w * s.to.x, v * v * s.from.z + 2 * v * w * s.ctrl.z + w * w * s.to.z]; };
+// 안 막힌 길을 찾는다 (울타리·닫힌 길목을 뚫고 가지 못하게). 다 막혔으면 null
+// resolveMove 는 닿을 자리만 보고 그 사이는 안 보므로, 길 위의 자리를 잘게 짚어 하나라도 막혔으면 버린다
+function slipReach(mon, to) {
+  const extra = blockers(false, false);
+  const shut = ([x, z]) => isBlocked(x, z) || extra.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + PLAYER_RADIUS);
+  const out = !shut([me.x, me.z]); // 벽에 바짝 붙어 겹친 채로 시작하면 처음 한 걸음은 봐준다
+  for (const way of [1, -1, 0]) {
+    const s = slipPath(mon, to, way);
+    let ok = true;
+    for (let i = out ? 1 : 3; ok && i < 24; i++) ok = !shut(slipAt(s, i / 24));
+    if (ok) return s;
+  }
+  return null;
+}
+// 몬스터 등 뒤로 time 초 동안 미끄러져 간다. to: 닿을 자리와 길 { x, z, path } (behindSpot · 처형은 execute.js spot)
+function startSlip(mon, time, to) {
+  local.slip = { t: 0, dur: time, ...to.path, mon };
   if (local.fishing) stopFishing();
   room?.send('slip', [toCm(to.x), toCm(to.z)]);
   FX.burst('cloud', 8, me.x, me.groundY + 0.25, me.z, { floor: me.groundY, spread: Math.PI, power: 0.5 }); // 떠난 자리에 그림자 연기
-  return true;
 }
 function slipStep(dt) {
   const s = local.slip;
   s.t += dt;
-  const u = Math.min(1, s.t / s.dur), w = u * u * (3 - 2 * u), v = 1 - w;
-  const x = v * v * s.from.x + 2 * v * w * s.ctrl.x + w * w * s.to.x, z = v * v * s.from.z + 2 * v * w * s.ctrl.z + w * w * s.to.z;
+  const u = Math.min(1, s.t / s.dur), [x, z] = slipAt(s, u * u * (3 - 2 * u));
   const [nx, nz] = resolveMove(me.x, me.z, x, z, blockers(false, false)); // 벽·나무는 뚫지 않는다 (몬스터는 지나간다)
   const mp = s.mon.root.position;
   me.setPose(nx, nz, Math.atan2(mp.x - nx, mp.z - nz)); // 미끄러지는 내내 몬스터를 바라본다
@@ -1253,6 +1281,44 @@ function slipStep(dt) {
     FX.burst('cloud', 6, me.x, me.groundY + 0.25, me.z, { floor: me.groundY, spread: Math.PI, power: 0.4 });
   }
 }
+// ── 처형 (어쌔신 Lv 35, SKILLS.execute) ── 찾기·붉은 눈은 execute.js
+const execute = createExecute(scene, {
+  me: () => me, monsters: () => hereMonsters(), alive: monAlive, radius: monRadius, atk: () => atkOf(true, 'woodKnife'),
+  ready: () => myJ2 === 'assassin' && TOOLS[local.tool] === 'woodKnife' && !onArena && !onRaid && !isDown() && knowsSkill('execute')
+    && !((skillCool.execute ?? 0) > 0) && stats.mp >= SKILLS.execute.mp,
+  blocked: isBlocked, reach: slipReach,
+});
+// 시작: 몬스터를 멈춘다. 내 화면은 그 자세 그대로, 친구 화면(몬스터를 맡은 화면도)은 멈추라는 소식으로 (monHitFrom)
+function executeStart(mon) {
+  local.execMon = mon;
+  execute.hold(mon);
+  mon.stun(SKILLS.execute.hold);
+  mon.freeze?.(SKILLS.execute.hold);
+  if (mon.id) room?.send('monHit', [mon.id, toCm(me.x), toCm(me.z), 0, 1, 0, 0, 0, 0, 0, SKILLS.execute.hold * 10]);
+}
+// n 1: 칼을 박는 순간 (친구가 써도 보이는 빛·핏방울) · 2: 뽑는 순간 (내가 썼으면 남은 체력을 모두 깎아 쓰러뜨린다)
+function executeHit(char, n) {
+  const mine = char === me, mon = mine ? local.execMon : null;
+  const at = char.villager.rig.rightSocket.getWorldPosition(new THREE.Vector3()), s = Math.sin(char.targetRot), c = Math.cos(char.targetRot);
+  const x = at.x + s * 0.3, y = at.y, z = at.z + c * 0.3;
+  FX.burst('bleed', n === 1 ? 4 : 6, x, y, z, { floor: char.groundY, dir: [-s, -c], spread: 0.9, power: n === 1 ? 0.6 : 1 });
+  FX.hitStars(x, y, z, { floor: char.groundY, crit: n === 2 });
+  execute.flash(x, y, z, n === 2);
+  if (n !== 2 || !mon) return;
+  local.execMon = null;
+  execute.hold(null);
+  if (!monAlive(mon) || !(mon.hp > 0)) return; // 그 사이 친구가 쓰러뜨렸다
+  const h = mon.applyHit(me.x, me.z, mon.hp + 1);
+  if (!h) return;
+  let left = h.dmg;
+  for (; left > EXECUTE_SEND; left -= EXECUTE_SEND) room?.send('monHit', [mon.id, toCm(me.x), toCm(me.z), EXECUTE_SEND * 10, 1]); // 서버는 한 번에 2000 까지만 받는다 (MON_HIT_MAX)
+  reportHit(mon, { ...h, dmg: left }, me.x, me.z, 1);
+  wearTool('woodKnife');
+  const p = mon.root.position;
+  FX.damage('처형!', p.x, p.y + execute.neck(mon) + 0.7, p.z, '#ff3b3b', 1.3);
+}
+const EXECUTE_SEND = 2000;
+const EXECUTES = new Set([ANIM.KNIFE_EXECUTE, ANIM.KNIFE_EXECUTE_UP]);
 // ── 백어택 · 출혈 (어쌔신 특성 급소, JOB2.assassin) ──
 // 백어택으로 이어 찌르는 중인 몬스터 → 백어택이 이어지는 끝 (ms). 맞은 몬스터가 때린 쪽을 돌아봐도 연속 찌르기는 백어택으로 (JOB2.assassin.backKeep)
 const backKept = new WeakMap();
@@ -1454,7 +1520,7 @@ function startStance(char) {
 }
 // 기사 방패 들기 (SKILLS.guard): 키를 누르고 방패를 세운 채 버티는 중
 const guarding = () => local.act === ANIM.GUARD_KNIGHT && local.actLeft > 0;
-const steady = () => local.actLeft > 0 && (local.act === ANIM.MACE_SLAM || local.act === ANIM.PROTECT_CAST || local.act === ANIM.FIRE_NOVA || local.act === ANIM.DISCHARGE || local.act === ANIM.ICE_STORM || local.act === ANIM.STAR_STORM || isMaceSwing(me, local.act)); // 몬스터에게 맞아도 끊기지 않는 동작 (퇴마사 메이스 공격 · 심판의 일격 · 사제 보호 · 불꽃 폭발 · 아이스스톰)
+const steady = () => local.actLeft > 0 && (local.act === ANIM.MACE_SLAM || local.act === ANIM.PROTECT_CAST || local.act === ANIM.FIRE_NOVA || local.act === ANIM.DISCHARGE || local.act === ANIM.ICE_STORM || EXECUTES.has(local.act) || local.act === ANIM.STAR_STORM || isMaceSwing(me, local.act)); // 몬스터에게 맞아도 끊기지 않는 동작 (퇴마사 메이스 공격 · 심판의 일격 · 사제 보호 · 불꽃 폭발 · 아이스스톰)
 function getHit(fromX, fromZ, mon = null, id = null) {
   if (isDown()) return false; // 쓰러져 누워 있는 동안은 더 맞지 않는다
   const G = SKILLS.guard;
@@ -1724,6 +1790,7 @@ function hitFx(char, action, n = 1) {
   if (action === 'staffFlameball') { const F = SKILLS.flameball; arrows.shoot(char, char === me, 0, true, F.size, { fire: F.radius, skill: 'flameball' }); return; } // 플레임볼: 큰 화염 구체 (터지는 것은 boltBurst)
   if (action === 'staffFireball') { arrows.shoot(char, char === me, 0, true, 1.5, { fire: SKILLS.fireball.radius }); return; } // 파이어볼: 화염 구체 (터지는 것은 boltBurst)
   if (action === 'staffBolt' || action === 'staffFire' || action === 'staffBig') { arrows.shoot(char, char === me, 0, true, action === 'staffBig' ? BOLT.big : 1); return; } // 지팡이 끝에서 에너지 볼 (다 모아 쏘면 크게)
+  if (action === 'knifeExecute' || action === 'knifeExecuteUp') { executeHit(char, n); return; } // 처형
   if (action === 'fireNova') { fireNova(char); return; }
   if (action === 'iceStorm') { iceStorm(char, n); return; }
   const leap = action === 'maceSlam' ? SKILLS.maceSlam : null; // 심판의 일격 (퇴마사): 내려찍은 둘레가 모두 맞는다
@@ -4748,7 +4815,7 @@ function useSkill(id) {
     // 활은 조준하는 중(아직 화살을 쓰지 않음)이나 쏜 시위가 다 떨린 뒤에 바로 넘어간다
     const el = actTime(local.act) - local.actLeft;
     const bowReady = (bow || BOW_BUFFS.has(anim)) && (local.act === ANIM.BOW_AIM || (local.act === ANIM.BOW_SHOT && el >= REDRAW_AT));
-    const cut = (anim === ANIM.TWIN_FLURRY || anim === ANIM.HEAL_CAST || anim === ANIM.BLESS_CAST || anim === ANIM.PROTECT_CAST || anim === ANIM.HEAL_ALL_CAST || anim === ANIM.BRAVE_SONG || anim === ANIM.SWIFT_SONG || anim === ANIM.MACE_SLAM || anim === ANIM.ROGUE_HASTE) && NEXT_SWING[local.act]; // 연속 베기: 기본 공격을 휘두르는 중이라도 끊고 바로 쓴다
+    const cut = (anim === ANIM.TWIN_FLURRY || anim === ANIM.HEAL_CAST || anim === ANIM.BLESS_CAST || anim === ANIM.PROTECT_CAST || anim === ANIM.HEAL_ALL_CAST || anim === ANIM.BRAVE_SONG || anim === ANIM.SWIFT_SONG || anim === ANIM.MACE_SLAM || anim === ANIM.KNIFE_EXECUTE || anim === ANIM.ROGUE_HASTE) && NEXT_SWING[local.act]; // 연속 베기: 기본 공격을 휘두르는 중이라도 끊고 바로 쓴다
     if (!bowReady && !cut && (!NEXT_SWING[local.act] || el < COMBO_AT[local.act])) {
       // 지팡이·마법책 볼을 쏘는 동작 중에 누른 스킬(명상·아이스 애로우 …)은 버리지 않고 기억해 두었다가 그 동작이 끝나자마자 쓴다
       // (지팡이 볼은 이어 치기 표에 없어 쏘는 1초 가까이 스킬 키를 그냥 무시했다: 명상을 눌러도 바로 시작하지 않았다)
@@ -4761,11 +4828,15 @@ function useSkill(id) {
   if (anim === ANIM.VOLLEY && local.arrows < s.hits) { toast(`${eun(s.name)} 화살이 ${s.hits}개 있어야 쓸 수 있어요 (지금 ${local.arrows}개)`); return; }
   if (anim === ANIM.DOG_CALL && !huntDogs.mine) { toast('사냥개가 곁에 있어야 쓸 수 있어요. 스킬 창(K)에서 사냥개를 켜요'); return; }
   const shadowT = anim === ANIM.KNIFE_SHADOW ? knifeTarget(s.range, 180, true) : null; // 섀도 스텝: 둘레에서 가장 강한 몬스터
-  if (anim === ANIM.KNIFE_SHADOW && !shadowT) { toast(`둘레 ${s.range}m 안에 몬스터가 없어요`); return; }
+  if (anim === ANIM.KNIFE_SHADOW && !shadowT?.to) { toast(shadowT ? '그 몬스터 등 뒤로 갈 수 없어요' : `둘레 ${s.range}m 안에 몬스터가 없어요`); return; }
+  const kill = anim === ANIM.KNIFE_EXECUTE ? execute.pick() : null; // 처형: 붉은 눈이 뜬 몬스터 (보스 먼저, 그다음 가까운 것)
+  if (anim === ANIM.KNIFE_EXECUTE && !kill) { if (stats.mp < s.mp) useMana(s.mp); else toast('처형할 수 있는 몬스터가 없어요. 붉은 눈이 뜬 몬스터에게 써요'); return; }
   if (local.fishing) stopFishing();
   if (!useMana(skillCost(s, anim))) return;
   local.shadowN = 0;
-  if (shadowT && !startSlip(shadowT, s.time)) { stats.mp += skillCost(s, anim); toast('그 몬스터 등 뒤로 갈 수 없어요'); return; } // 활 강타는 화살을 놓을 때 꺼낸다 (updateMe)
+  if (shadowT) startSlip(shadowT.mon, s.time, shadowT.to);
+  // 활 강타는 화살을 놓을 때 꺼낸다 (updateMe)
+  if (kill) { startSlip(kill.mon, s.time, kill.to); executeStart(kill.mon); if (kill.up) anim = ANIM.KNIFE_EXECUTE_UP; }
   if (anim === ANIM.VOLLEY) setArrows(local.arrows - s.hits); // 연사: 세 발을 한꺼번에 꺼낸다
   if (multi) setBolts(local.bolts - s.hits); // 스트림샷 · 벅샷: 쏠 볼트를 한꺼번에 (탄창과 따로: 쓴 뒤 탄창은 그대로)
   if (anim === ANIM.GALE || anim === ANIM.TWIN_GALE || anim === ANIM.ROGUE_GALE) local.galeFrom = [me.x, me.z]; // 질풍베기: 달리기 시작한 자리 (벨 때 지나온 길을 잰다)
@@ -4818,7 +4889,7 @@ ATTACKS.add(ANIM.ICE_STORM).add(ANIM.ICE_STORM_END); // 아이스스톰: 도는 
 addGreatTables({ ATTACKS, STRIKE_STEP, STRIKE_CHARGE, NEXT_SWING, COMBO_AT, STEP_SWINGS, HIT_DELAY }); // 대검 동작: 못 움직임 · 강베기 내딛기 · 기 모으기 빛줄기 · 기본 공격 3타 이어 치기
 // 어쌔신 나무 나이프 (assassin-actions.js): 찌르기 1타 → 2타 → 3타에서 끝 (누르고 있으면 다시 1타). 3타는 앞발을 내딛으며 조금 나아간다
 // 타격 때 = 동작 길이 × hitAt · 넘어가는 때 = 찔러 뻗은 끝 자세 (길이 × 끝 키)
-for (const a of [ANIM.KNIFE1, ANIM.KNIFE2, ANIM.KNIFE3, ANIM.KNIFE_SLIP, ANIM.KNIFE_SHADOW]) ATTACKS.add(a); // 미끄러지는 동안도 방향키로 걷지 않는다
+for (const a of [ANIM.KNIFE1, ANIM.KNIFE2, ANIM.KNIFE3, ANIM.KNIFE_SLIP, ANIM.KNIFE_SHADOW, ANIM.KNIFE_EXECUTE, ANIM.KNIFE_EXECUTE_UP]) ATTACKS.add(a); // 미끄러지는 동안도 방향키로 걷지 않는다
 STEP_SWINGS.add(ANIM.KNIFE3);
 Object.assign(NEXT_SWING, { [ANIM.KNIFE1]: ANIM.KNIFE2, [ANIM.KNIFE2]: ANIM.KNIFE3 });
 Object.assign(COMBO_AT, { [ANIM.KNIFE1]: 0.4 * 0.52, [ANIM.KNIFE2]: 0.38 * 0.54 });
@@ -4875,12 +4946,13 @@ function updateSkills(dt) {
     if (!s || btn.classList.contains('hidden')) continue;
     const left = skillCool[id] ?? 0;
     const anim = s.weapons[TOOLS[local.tool]];
-    const ready = !!anim && left <= 0 && stats.mp >= skillCost(s, anim) && (!isBow(local.tool) || local.arrows >= (anim === ANIM.VOLLEY ? s.hits : 1)) && (local.tool !== CROSS || local.bolts >= (s.hits ?? 1));
+    const ready = !!anim && left <= 0 && stats.mp >= skillCost(s, anim) && (!isBow(local.tool) || local.arrows >= (anim === ANIM.VOLLEY ? s.hits : 1)) && (local.tool !== CROSS || local.bolts >= (s.hits ?? 1)) && (id !== 'execute' || !!execute.target); // 처형: 대상이 있을 때만
     const state = `${Math.ceil(left * 20)}|${ready}`;
     if (state === skillBtnState[i]) continue;
     skillBtnState[i] = state;
     btn.style.setProperty('--cd', `${s.cool ? (left / s.cool) * 360 : 0}deg`); // 대기 시간이 없는 스킬도 (0 으로 나누지 않게)
     btn.classList.toggle('dim', !ready);
+    btn.classList.toggle('kill', ready && id === 'execute');
     btn.querySelector('b').textContent = left > 0 ? Math.ceil(left) : '';
   }
 }
@@ -6862,8 +6934,8 @@ const input = createInput({
         const dash = local.actLeft <= 0 && inp0.run && inp0.mag > 0;
         const S0 = JOB2.assassin.slip;
         const t = (air || dash) && myJ2 === 'assassin' ? knifeTarget(S0.range, S0.cone, false) : null;
-        if (t && stats.mp < S0.mp) statShort('mp'); // 마나가 모자라면 미끄러지지 않고 평소대로 (알림 글은 띄우지 않는다: 달리며 누를 때마다 뜨면 시끄럽다)
-        else if (t && startSlip(t, S0.time)) { useMana(S0.mp); local.act = ANIM.KNIFE_SLIP; local.actLeft = actTime(ANIM.KNIFE_SLIP); input.stopRun(); return; }
+        if (t?.to && stats.mp < S0.mp) statShort('mp'); // 마나가 모자라면 미끄러지지 않고 평소대로 (알림 글은 띄우지 않는다: 달리며 누를 때마다 뜨면 시끄럽다)
+        else if (t?.to) { startSlip(t.mon, S0.time, t.to); useMana(S0.mp); local.act = ANIM.KNIFE_SLIP; local.actLeft = actTime(ANIM.KNIFE_SLIP); input.stopRun(); return; }
       }
       const A = knife ? { first: ANIM.KNIFE1 }
         : cross ? { first: crossFirst(), ...(TOOLS[local.tool] === 'woodHarp' ? null : { air: ANIM.HEAL_AIR, slam: ANIM.HEAL_SLAM, dash: ANIM.HEAL_DASH }) }
@@ -7214,7 +7286,7 @@ let sentReach = 0; // 서버에 마지막으로 알린 보이는 거리(m)
 let sentReachAt = 0;
 function setPeople() {
   // players 에는 화면에 보이는 친구만 오므로 (서버 updateViews) 모두의 수는 online 으로 센다
-  ui.people.textContent = `접속 ${room ? room.state.online || room.state.players.size : 0}명`;
+  ui.people.textContent = `접속 ${room?.state?.online || room?.state?.players?.size || 0}명`; // 막 들어올 때는 명단이 아직 안 왔을 수 있다
   if (!peopleList.classList.contains('hidden')) room?.send('who'); // 펼쳐 둔 명단도 들어오고 나갈 때마다 새로
 }
 // 접속 버튼: 누르면 서버에 모두의 이름을 물어 아래에 펼친다 (다시 누르면 접는다)
@@ -9784,6 +9856,8 @@ function frame() {
   storeChest.open(shopOpen === 'store' || chestBusy(), dt);
   homes.group.visible = !onField && !inRoom;
   arrows.update(dt);
+  if (local.execMon && !(EXECUTES.has(local.act) && local.actLeft > 0)) { local.execMon = null; execute.hold(null); } // 처형이 끊겼다 (쓰러짐 등)
+  execute.update(dt);
   starStorm.update(dt, camera, (char) => char.anim === ANIM.STAR_STORM);
   nets.update(dt);
   traps.update(dt, { monsters: hereMonsters(), snap: trapSnap });

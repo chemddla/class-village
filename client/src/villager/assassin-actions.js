@@ -1,4 +1,4 @@
-// 어쌔신(도적 2차) 동작: 나무 나이프 기본 공격 1~3타 (사시미칼처럼 바로 쥐고 쑤시듯 찌른다) · 미끄러지기 · 섀도 스텝
+// 어쌔신(도적 2차) 동작: 나무 나이프 기본 공격 1~3타 (사시미칼처럼 바로 쥐고 쑤시듯 찌른다) · 미끄러지기 · 섀도 스텝 · 처형
 // 한 손 쥐기 키(key): 어깨→주먹 방향 · 그 길이(reach) · 칼날이 뻗는 쪽(도구 +Y, 바로 쥐니 칼날 방향 그대로) · 팔꿈치가 향하는 쪽
 // 몸통 기준: x+ 왼쪽 · y+ 위 · z+ 앞. 나이프는 equipment.js woodKnife
 import { ACTIONS, ARM_REST, POSE } from './actions.js';
@@ -154,3 +154,56 @@ ACTIONS.knifeShadow = (() => {
     },
   };
 })();
+
+// ── 처형 (Lv 35 액티브, SKILLS.execute): 등 뒤로 미끄러져 가 왼손으로 붙잡고, 칼을 머리 옆으로 높이 들었다가 목에 박고(1), 박은 채 버티다 확 뽑아(2) 칼을 턴다 ──
+// 키 큰 몬스터는 등으로 뛰어올라 매달린 채 박고, 뽑으며 뛰어내린다 (knifeExecuteUp)
+const EX = SKILLS.execute;
+export const EXECUTE_T = { slip: EX.time, raise: EX.time + 0.09, stab: EX.time + 0.15, stuck: EX.time + 0.24, tug: EX.time + 0.43, pull: EX.time + 0.48, after: EX.time + 0.56, flick: EX.time + 0.68, end: EX.time + 0.9 }; // 초
+const EX_T = EXECUTE_T;
+const EX_KEYS = {
+  raise: [[-0.6, 0.6, -0.05], 0.2, [0.3, 0.05, 0.95], [-0.6, -1, -0.5]], // 머리 옆으로 높이 든다 (칼끝은 앞)
+  stab: [[0.2, -0.12, 1], HIT, [0.2, -0.32, 0.93], [-0.85, -0.55, 0]], // 앞 아래로 깊숙이 박는다
+  stuck: [[0.2, -0.14, 1], HIT, [0.2, -0.34, 0.93], [-0.75, -0.65, 0]],
+  tug: [[0.12, -0.12, 0.97], 0.2, [0.2, -0.28, 0.94], [-0.4, -1, 0.1]], // 걸려서 조금만 당겨진다
+  pull: [[-0.7, 0.3, 0.15], 0.2, [0.25, 0.15, 1], [-0.5, -1, -0.3]], // 오른쪽 위로 확 뽑는다
+  after: [[-0.72, 0.32, 0.1], 0.2, [0.22, 0.18, 1], [-0.5, -1, -0.3]],
+  flick: [[-0.65, -0.7, 0.3], 0.21, [-0.25, -0.35, 0.95], [-0.4, -0.5, -1]], // 오른쪽 아래로 휙 털어 낸다
+};
+// 칼 떨림: 박은 직후 세게, 버티는 동안 점점 세게, 뽑는 순간 끝
+const EX_SHAKE = (sec) => kf(sec, [EX_T.stab - 0.01, 0], [EX_T.stab + 0.015, 1], [EX_T.stuck, 0.2], [EX_T.tug, 1], [EX_T.pull, 0]);
+const EX_LIFT = 0.62; // 뛰어오르는 높이 (주민 크기 기준, 게임에서 1.7배)
+function knifeExecute(up) {
+  const D = EX_T.end, U = (sec) => sec / D;
+  const at = (name, ease) => key(U(EX_T[name]), ...EX_KEYS[name], ease);
+  const keys = [{ ...READY, u: 0 }, { ...SLIP_HOLD, u: U(0.08) }, { ...SLIP_HOLD, u: U(EX_T.slip - 0.04) }, at('raise'), at('stab', 'in'), at('stuck'), at('tug'), at('pull', 'in'), at('after'), at('flick', 'in'), { ...READY, u: 0.96 }];
+  return {
+    duration: D, hitAt: [U(EX_T.stab), U(EX_T.pull)], equip: 'woodKnife', rate: 90, trail: [U(EX_T.raise), U(EX_T.stab + 0.03)],
+    fn(u, P, fx) {
+      const sec = u * D;
+      // 미끄러질 때 낮게 숙였다가 칼을 들며 일어서고, 박으며 온몸을 싣는다
+      const low = up ? kf(sec, [0, 0], [0.08, 1], [EX_T.slip - 0.04, 1], [EX_T.raise, 0.35], [EX_T.pull, 0.35], [EX_T.after + 0.06, 0.2], [EX_T.flick, 0.7], [D, 0])
+        : kf(sec, [0, 0], [0.08, 1], [EX_T.slip - 0.04, 1], [EX_T.raise, 0.25], [EX_T.stab, 0.8, 'in'], [EX_T.tug, 0.85], [EX_T.after, 0.4], [EX_T.flick, 0.35], [D, 0]);
+      slipBody(P, low);
+      const tw = kf(sec, [0, 0], [0.08, -0.3], [EX_T.raise, -0.7], [EX_T.stab, 0.6, 'in'], [EX_T.tug, 0.5], [EX_T.pull, -0.5, 'in'], [EX_T.after, -0.55], [EX_T.flick, -0.15], [D, 0]);
+      P['spine.ry'] = tw * 0.6; P['pelvis.ry'] = tw * 0.4; P['head.ry'] = -tw * 0.75;
+      P['spine.rx'] += kf(sec, [EX_T.slip, 0], [EX_T.raise, -0.12], [EX_T.stab, 0.28, 'in'], [EX_T.tug, 0.32], [EX_T.pull, -0.05], [D * 0.9, 0]);
+      if (up) { // 등에 매달린다: 뛰어올라 무릎을 접고 버티다, 뽑으며 떨어져 무릎으로 받는다
+        P['root.py'] = kf(sec, [EX_T.slip - 0.06, 0], [EX_T.stab - 0.02, EX_LIFT], [EX_T.pull, EX_LIFT - 0.02], [EX_T.flick - 0.02, 0, 'in']);
+        const k = kf(sec, [EX_T.slip, 0], [EX_T.stab, 1], [EX_T.pull, 1], [EX_T.flick - 0.04, 0]);
+        for (const s of ['R', 'L']) { P[`hip${s}.rx`] = (P[`hip${s}.rx`] ?? 0) - 0.5 * k; P[`knee${s}.rx`] = (P[`knee${s}.rx`] ?? 0) + 0.7 * k; }
+      }
+      // 왼팔: 미끄러질 때는 뒤로 흘리다가, 앞으로 뻗어 붙잡고, 뽑을 때 밀어낸다
+      const hold = kf(sec, [EX_T.slip - 0.06, 0], [EX_T.raise, 1], [EX_T.pull, 1], [EX_T.flick, 0]);
+      P['shoulderL.rz'] = P['shoulderL.rz'] * (1 - hold) + 0.15 * hold;
+      P['shoulderL.rx'] = P['shoulderL.rx'] * (1 - hold) - 1.45 * hold;
+      P['elbowL.rx'] = P['elbowL.rx'] * (1 - hold) - 0.35 * hold;
+      P['shoulderR.rz'] = -ARM_REST; P['shoulderR.rx'] = -0.1; P['elbowR.rx'] = -0.08;
+      const jit = (Math.sin(sec * 110) * 0.6 + Math.sin(sec * 77 + 1.3) * 0.4) * EX_SHAKE(sec);
+      const g = swordPath(Math.min(u, 0.96), keys);
+      fx.oneHand = { arm: g.pos.map((x, n) => x - SHOULDER_R[n]), dir: g.dir, pole: g.pole, body: true, w: sm(sec, 0, 0.08) * (1 - sm(u, 0.94, 1)) };
+      fx.oneHand.tilt = KNIFE_TILT * (1 - sm(u, 0.82, 0.96)) * sm(u, 0, 0.1) + 0.12 * jit;
+    },
+  };
+}
+ACTIONS.knifeExecute = knifeExecute(false);
+ACTIONS.knifeExecuteUp = knifeExecute(true);
