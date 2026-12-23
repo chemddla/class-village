@@ -427,6 +427,15 @@ console.log('2차 전직 퀘스트 검사 통과');
   assert.equal(W.STARS, undefined);
   assert.ok(!S.RECIPES.some((r) => r.item === 'stars'));
   assert.equal(W.skillOf('upper', 'thief', 'ninja').weapons.shuriken, undefined, '닌자는 도적 스킬을 표창으로 쓰지 않는다');
+  // 표창 난무 (Lv 35): 표창으로만 · 35가 되면 저절로 · 부채꼴 끝에서도 표창 사이로 몬스터가 새지 않게 (맞는 폭 0.8m) · 설명의 숫자가 값과 같게
+  const SS = W.SKILLS.starStorm;
+  assert.deepEqual(SS.weapons, { shuriken: W.ANIM.STAR_STORM });
+  assert.ok(W.knowsSkill('starStorm', [], 'thief', 35, 'ninja') && !W.knowsSkill('starStorm', [], 'thief', 34, 'ninja') && !W.knowsSkill('starStorm', [], 'thief', 40, 'rogue'));
+  assert.notEqual(SS.key, W.SKILLS.stealth.key, '은신과 다른 칸');
+  assert.ok(SS.range < N.range && (SS.arc / (SS.hits - 1)) * SS.range < 0.8 && SS.hits % SS.waves === 0);
+  assert.ok(SS.cap * SS.power < SS.hits * SS.power / 4, '한 마리가 다 맞지는 않는다');
+  assert.ok(SS.desc.includes(`${SS.hits}장`) && SS.desc.includes(`${SS.cap}장`), '표창 난무 설명: 장수');
+  assert.equal(Object.values(W.ANIM).filter((v) => v === W.ANIM.STAR_STORM).length, 1, '표창 난무 동작 번호는 하나뿐');
 }
 
 // 전격술사: 2차 무기 나무 팔찌 · 기본 공격 전격 · 패시브 전류(감전)

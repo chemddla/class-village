@@ -2,7 +2,7 @@
 // 표창이 날아가는 것·주머니 수는 client/src/main.js, 숫자는 shared/world.js JOB2.ninja
 // 관절: shoulder.rx 가 - 면 팔이 앞으로, + 면 뒤로 · shoulderR.rz 가 - 면 오른팔이 바깥(오른쪽)으로 (왼팔은 부호 반대)
 import { ACTIONS, POSE } from './actions.js';
-import { JOB2 } from '../../../shared/world.js';
+import { JOB2, SKILLS } from '../../../shared/world.js';
 
 const { kf, crouch, wideStance, sm, legs, SIDES } = POSE;
 const PI = Math.PI;
@@ -97,6 +97,36 @@ ACTIONS.starThrow2 = {
 ACTIONS.starThrow3 = {
   duration: 0.46, hitAt: HIT3, equip: 'shuriken',
   fn: (u, P) => throwPose(u, P, [[0, END2], [HIT3 * 0.7, WIND3, 'out'], [HIT3, REL3, 'in'], [HIT3 + 0.18, END3, 'out'], [0.82, END3], [1, REST, 'in']]),
+};
+
+// ── 표창 난무 (Lv 35 액티브, SKILLS.starStorm): 두 손 가득 표창을 부채처럼 펴 쥐고 파바바박 뿌린다 ──
+// ① 두 손을 왼 허리로 감았다가 → ② 오른팔로 왼쪽에서 오른쪽으로 훑고 → ③ 허리를 되틀며 왼팔로 오른쪽에서 왼쪽으로 훑고 → ④ 두 팔을 가슴 앞에 엇갈려 멈췄다가 → ⑤ 활짝 펴며 한꺼번에
+// one·two·burst: 첫째·둘째 훑기가 시작하는 때 · 한꺼번에 뿌리는 때(초) · sweep: 한 번 훑는 동안 (표창이 떠나는 것은 star-storm.js)
+export const STAR_STORM_T = { one: 0.15, two: 0.42, sweep: 0.22, burst: 0.84, dur: 1.15 };
+export const stormCount = SKILLS.starStorm.hits / SKILLS.starStorm.waves; // 한 번에 뿌리는 장수
+// turn 번째로 뿌리는 i 번째 표창이 정면에서 벗어난 각 (라디안, + 가 왼쪽). 세 번의 각이 서로 사이사이에 끼어, 합치면 부채꼴이 고르게 찬다
+export function stormAngle(turn, i) {
+  const { hits, waves, arc } = SKILLS.starStorm;
+  const n = (turn === 1 ? i : stormCount - 1 - i) * waves + turn; // 둘째만 오른쪽 → 왼쪽
+  return (n / (hits - 1) - 0.5) * arc;
+}
+const GATHER = pose({ srx: -0.6, srz: 0.7, er: -1.4, hrz: 0.5, sy: 0.9, sx: 0.3, lrx: -0.3, lrz: 0.1, le: -1.3, cr: 0.95, ws: 0.8 });
+const SWEEP1A = pose({ srx: -1.5, srz: 0.55, er: -0.35, sy: 0.75, sx: 0.35, lrx: 0.1, lrz: 0.5, le: -1.2, cr: 0.55, ws: 0.8, st: 0.5 });
+const SWEEP1B = pose({ srx: -1.4, srz: -0.85, er: -0.05, hrz: -0.4, sy: -0.6, sx: 0.35, lrx: -0.7, lrz: -0.55, le: -1.4, cr: 0.5, ws: 0.8, st: 0.7 });
+const SWEEP2A = pose({ srx: -0.6, srz: -1.0, er: -0.6, sy: -0.65, sx: 0.35, lrx: -1.5, lrz: -0.55, le: -0.35, cr: 0.55, ws: 0.8, st: 0.7 });
+const SWEEP2B = pose({ srx: -0.7, srz: 0.5, er: -1.4, sy: 0.6, sx: 0.35, lrx: -1.4, lrz: 0.85, le: -0.05, cr: 0.5, ws: 0.8, st: 0.7 });
+const CROSSED = pose({ srx: -1.15, srz: 0.85, er: -0.45, sy: 0, sx: 0.3, lrx: -0.9, lrz: -0.85, le: -0.45, cr: 0.95, ws: 0.9, st: 0.3 }); // 두 손이 턱에 묻히지 않게 팔을 앞으로 뻗어 엇갈린다
+const SPREAD = pose({ srx: -1.35, srz: -1.3, er: -0.05, hrz: -0.4, sy: 0, sx: 0.3, lrx: -1.35, lrz: 1.3, le: -0.05, cr: 0.5, ws: 0.9, st: 1.2 });
+ACTIONS.starStorm = {
+  duration: STAR_STORM_T.dur, hitAt: [STAR_STORM_T.one, STAR_STORM_T.two, STAR_STORM_T.burst].map((t) => t / STAR_STORM_T.dur), equip: 'starFans', rate: 40, // 팔이 표창을 뒤따르지 않게 바짝 따라간다
+  fn(u, P, fx) {
+    const { one, two, sweep, burst, dur } = STAR_STORM_T, t = u * dur;
+    throwPose(t, P, [[0, REST], [one - 0.05, GATHER, 'out'], [one - 0.01, SWEEP1A], [one + sweep, SWEEP1B, 'lin'], [two - 0.01, SWEEP2A], [two + sweep, SWEEP2B, 'lin'],
+      [burst - 0.09, CROSSED, 'out'], [burst - 0.05, CROSSED], [burst + 0.02, SPREAD, 'out'], [dur - 0.17, SPREAD], [dur, REST]]);
+    // 손에 남은 표창: 훑는 동안 석 장이 차례로 떠나고, 두 팔을 엇갈릴 때 허리에서 다시 꺼내 쥐었다가 한꺼번에 뿌리면 빈손이다
+    const left = (from) => (t < from ? 3 : t < burst - 0.12 ? Math.max(0, 3 - Math.ceil((t - from) / sweep * 3)) : t < burst ? 3 : 0);
+    if (fx) { fx.fanR = left(one); fx.fanL = left(two); }
+  },
 };
 
 // ── 왼손 단도 (오른손은 표창을 던지니까 단도는 왼손으로) ──

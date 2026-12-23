@@ -61,6 +61,32 @@ for (const [name, def] of Object.entries(ACTIONS)) {
   assert.equal(n, SKILLS.twinFlurry.hits);
 }
 
+// 표창 난무: 세 번 뿌리고 · 세 번의 각이 겹치지 않고 부채꼴을 고르게 채운다 · 거리마다 맞는 장수가 설계대로 (docs/2차_전직_도적_설계.md 6장)
+{
+  const { SKILLS } = await import('../../../shared/world.js');
+  const { stormAngle, stormCount } = await import('./ninja-actions.js');
+  const S = SKILLS.starStorm;
+  const p = createAnimator();
+  let n = 0;
+  p.play('starStorm', () => { n++; });
+  run(p, ACTIONS.starStorm.duration + 0.1);
+  assert.equal(n, S.waves);
+  const all = [];
+  for (let w = 0; w < S.waves; w++) for (let i = 0; i < stormCount; i++) all.push(stormAngle(w, i));
+  const sorted = [...all].sort((a, b) => a - b);
+  assert.equal(all.length, S.hits);
+  assert.ok(Math.abs(sorted[0] + S.arc / 2) < 1e-9 && Math.abs(sorted.at(-1) - S.arc / 2) < 1e-9, '부채꼴 양 끝까지');
+  for (let i = 1; i < sorted.length; i++) assert.ok(Math.abs(sorted[i] - sorted[i - 1] - S.arc / (S.hits - 1)) < 1e-9, '고르게');
+  assert.ok(all[0] > all[stormCount - 1] && all[stormCount] < all[2 * stormCount - 1], '첫째는 왼쪽 → 오른쪽, 둘째는 오른쪽 → 왼쪽');
+  const hits = (d) => Math.min(S.cap, all.filter((a) => Math.abs(Math.sin(a)) * d < 0.4).length); // 정면 d m 앞 (맞는 둘레 0.4m)
+  assert.equal(hits(2), S.cap);
+  assert.ok(hits(4) >= 4 && hits(4) <= 5 && hits(S.range) >= 1 && hits(S.range) <= 3);
+  // 손에 남은 표창: 뿌리기 전에는 석 장, 훑고 나면 그 손은 비고, 한꺼번에 뿌린 뒤에는 두 손 모두 빈손
+  const { STAR_STORM_T: T } = await import('./ninja-actions.js');
+  const left = (t) => { const fx = {}; ACTIONS.starStorm.fn(t / T.dur, {}, fx); return [fx.fanR, fx.fanL]; };
+  assert.deepEqual([left(0.05), left(T.one + T.sweep + 0.01), left(T.two + T.sweep + 0.01), left(T.burst - 0.02), left(T.burst + 0.02), left(T.dur - 0.01)], [[3, 3], [0, 3], [0, 0], [3, 3], [0, 0], [0, 0]]);
+}
+
 // 3) 제자리 한 바퀴(2π) 뒤 대기로 돌아갈 때 반대로 되감지 않음
 {
   const p = createAnimator();

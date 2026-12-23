@@ -84,6 +84,7 @@ export const ANIM = {
   KNIFE_SLIP: 152, // 어쌔신 그림자 걸음: 대시·점프·더블 점프 공격 대신 앞쪽 몬스터 등 뒤로 스르륵 미끄러져 간다 (공격은 없음)
   KNIFE_SHADOW: 153, // 섀도 스텝 (어쌔신 2차 액티브): 가장 강한 몬스터 등 뒤로 미끄러져 가 찌르고(1타) 뽑는다(2타)
   NINJA_STEALTH: 148, // 은신 (닌자 2차 액티브): 두 손가락을 모아 인을 맺고 연기 속에 몸이 흐려진다
+  STAR_STORM: 198, // 닌자 Lv 35 액티브 '표창 난무': 두 손 가득 표창을 펴 쥐고 오른쪽으로 훑고 · 왼쪽으로 훑고 · 두 팔을 엇갈렸다 활짝 뿌린다
   NINJA_STEP: 147, // 닌자 회피: 구르기 대신 순식간에 앞으로 미끄러지듯 내달린다
   STAR_AIR: 145, STAR_AIR2: 146, // 닌자 점프·2단 도약 공격: 공중에서 앞 아래로 표창을 던진다
   NINJA_DASH: 141, // 닌자 대시 공격: 허리의 단도를 뽑아 질풍베기처럼 짧게 내달리며 몬스터를 뚫고 벤다
@@ -704,6 +705,13 @@ export const SKILLS = {
   stealth: { name: '은신', icon: '👤', type: 'active', job: 'thief', j2: 'ninja', lv: 30, mp: 40, cool: 50, dur: 20, key: 'D',
     weapons: { shuriken: ANIM.NINJA_STEALTH },
     desc: '몸을 감춰 몬스터가 나를 못 찾아요. 때려도 풀리지 않아요 (보스의 마구잡이 공격은 조심)' },
+  // 표창 난무: 표창 hits 장을 waves 번에 나눠 앞쪽 arc 라디안(100°) 부채꼴로 range m 까지 뿌린다. 한 장 power 배 · 유도 없음
+  //   한 마리는 cap 장까지만 맞고, 남은 표창은 그 몬스터를 지나쳐 뒤쪽 몬스터에게 간다 (맨 앞 한 마리가 다 막지 않게)
+  //   던지는 동안 맞아도 끊기지 않고(main.js steady) 방향키로 뿌릴 쪽을 튼다. 표창 사이 각 × range 가 맞는 폭(0.8m)보다 좁아야 끝에서 새지 않는다 (job2.check.js)
+  starStorm: { name: '표창 난무', icon: '🌟', type: 'active', job: 'thief', j2: 'ninja', lv: 35, mp: 45, cool: 10, key: 'F',
+    hits: 36, waves: 3, cap: 6, arc: Math.PI * 100 / 180, range: 8, power: 0.7,
+    weapons: { shuriken: ANIM.STAR_STORM },
+    desc: '표창 36장을 앞쪽으로 넓게 흩뿌려 몰려 있는 몬스터를 한꺼번에 맞혀요. 한 마리는 6장까지 맞고, 나머지는 뒤쪽 몬스터에게 날아가요' },
   // 섀도 스텝 (어쌔신 2차 액티브, id assassinStep: shadowStep 은 도적 패시브 그림자 몸놀림이 이미 쓴다): 둘레 range m 안에서 가장 강한 몬스터(레벨, 같으면 체력이 많은 쪽) 등 뒤로 time 초 동안 미끄러져 가서
   //   찔러 넣으며 한 번, 뽑으며 한 번 power 배로 맞힌다 (등 뒤라 급소 백어택도 붙는다). 나무 나이프로만
   assassinStep: { name: '섀도 스텝', icon: '🌑', type: 'active', job: 'thief', j2: 'assassin', lv: 30, mp: 30, cool: 10, key: 'D',

@@ -481,6 +481,23 @@ function shuriken() {
   g.add(st);
   return grip(g);
 }
+// 손가락 사이마다 한 장씩 부채처럼 펴 쥔 표창 셋 (표창 난무)
+function starFan() {
+  const g = new THREE.Group();
+  g.name = '표창';
+  for (const k of [-1, 0, 1]) {
+    const st = makeStar();
+    st.rotation.set(PI / 4, PI / 2, 0);
+    st.scale.setScalar(1.3);
+    const fan = new THREE.Group(); // 손을 축으로 부챗살처럼 벌린다. 서로 겹쳐 박히지 않게 옆으로도 조금씩 비킨다
+    fan.rotation.x = k * 0.75;
+    st.position.set(k * 0.007, 0.07, 0);
+    fan.add(st);
+    g.add(fan);
+  }
+  g.userData.fan = g.children; // 뿌리는 대로 손에서 줄어든다 (updateEquipment, fx.fanR·fanL)
+  return grip(g);
+}
 // 허리 단도: 닌자는 표창과 단도를 한 벌로 쓴다. 허리 뒤에 칼집에 든 짧은 단도를 가로로 비스듬히 찬다 (자루가 오른쪽 위)
 // 등에 메는 자리(BACK_AT)에 붙지만, 안쪽 무리를 되돌려 돌려 허리 뒤에 놓는다. 칼은 +X 쪽이 자루
 // empty: 단도를 뽑아 왼손에 쥔 동안은 빈 칼집만 (EQUIPMENT.ninjaSet)
@@ -1041,6 +1058,7 @@ export const EQUIPMENT = {
   windDagger: { label: '나무 단도', right: windDagger, carry: [0.5, 0], as: 'dagger' }, // 로그 2차 무기: 단검처럼 역수로 쥐고 단검 동작을 그대로 쓴다 // 역수: 날이 아래팔을 따라 뒤 위로 눕는다
     // 닌자 2차 무기: 오른손 손가락 사이에 나무 표창 · 허리 뒤에 짧은 단도 (표창과 단도가 한 벌) · 달리기는 닌자 뛰기(acts)
   shuriken: { label: '나무 표창', right: shuriken, back: () => waistKnife(), carry: [0, 0], acts: { run: 'ninjaRun' } },
+  starFans: { label: '두 손 가득 나무 표창', right: starFan, left: starFan, back: () => waistKnife(), carry: [0, 0] }, // 닌자 표창 난무 (ninja-actions.js starStorm)
   ninjaSet: { label: '나무 표창 + 나무 단도', right: shuriken, left: windDagger, back: () => waistKnife(true), carry: [0, 0] }, // 닌자 대시·내리꽂기: 허리의 단도를 왼손으로 뽑아 쥔다 (ninja-actions.js leftHanded)
   // 활은 시위가 팔 뒤쪽(몸 뒤 안쪽)으로 가게 세워 든다 (carryL: 왼손 소켓 회전을 직접 정함)
   bow: { label: '나무 활', left: bow, back: quiver, carry: [0, 0], carryL: [-0.75, 0.75, 0.2] },
@@ -2115,7 +2133,8 @@ export function updateEquipment(rig, root, fx, t, dt, { equipment, action, arrow
   if (equipment === 'frostBook' || rig.frostFx) frostCharge(rig, root, equipment === 'frostBook' ? fx.charge ?? 0 : 0, t); // 나무 마법책: 기를 모으면 오른손에 눈꽃 결정이 모인다
   for (const sock of [rig.rightSocket, rig.leftSocket]) {
     sock.traverse((o) => {
-      const { rod, bow: b, staff: st, dirt, cross: cb, flameAnim, book, band } = o.userData;
+      const { rod, bow: b, staff: st, dirt, cross: cb, flameAnim, book, band, fan } = o.userData;
+      if (fan) { const n = (sock === rig.rightSocket ? fx.fanR : fx.fanL) ?? fan.length; fan.forEach((c, i) => { c.visible = i < n; }); } // 표창 난무: 손에 남은 장수
       flameAnim?.(t); // 나무 스태프의 불 리본·심 불·불티
       if (band) { placeBand(o); band.animate(t, fx.charge ?? 0); } // 나무 팔찌: 손목 위로 옮기고, 기를 모으면 전기가 더 튄다
       if (book) { // 나무 마법책: 손이 어떻게 돌아가든 몸 앞에서 펼친 면이 위·얼굴 쪽 (몸 방향 × BOOK_TILT)

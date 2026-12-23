@@ -62,7 +62,8 @@ import { STREAM_AT, BUCK_AT } from './villager/cross-actions.js';
 import { STAFF } from './villager/staff-actions.js'; // 사제 십장 3타 박자
 import { STRUM } from './villager/harp-actions.js'; // 음유시인 하프 뜯기 박자
 import { POUND } from './villager/healer-actions.js'; // 힐러 십자가 내려찍기 박자
-import { NINJA_JUMP, NINJA_DIVE, STAR_AIR_HIT } from './villager/ninja-actions.js';
+import { NINJA_JUMP, NINJA_DIVE, STAR_AIR_HIT, STAR_STORM_T } from './villager/ninja-actions.js';
+import { createStarStorm } from './star-storm.js';
 import { makeNovaCharge, makeFireNova, makeBlazeBurst, makeFirePop, makeEmbers } from './fire-nova.js';
 import { makeFrostBloom, makeFrostBits, makeIceShell, makeIceBreak, iceSamples } from './ice-fx.js';
 import { NOVA_T } from './villager/flame-actions.js';
@@ -665,7 +666,7 @@ const HIT_DELAY = { [ANIM.SMASH]: 360, [ANIM.SMASH2]: 310, [ANIM.SMASH3]: 390, [
   [ANIM.DAGGER_AIR]: 150, [ANIM.DAGGER_AIR2]: 120, [ANIM.DAGGER_DASH2]: 120 / DASH_RATE, [ANIM.DAGGER_SLAM]: (DIVE.raise + DIVE.time / DIVE.rate) * 1000 + 20, [ANIM.DAGGER_DASH]: 360 / DASH_RATE, // 단검 점프 베기 · 내려가며 베기(착지 때) · 대시 베기
   [ANIM.STRIKE_CLUB]: 546, [ANIM.STRIKE_SWORD]: 500, [ANIM.STRIKE_DAGGER]: 260 + DAGGER_CHARGE.sec * 1000,
   [ANIM.STRIKE_KNIGHT]: KNIGHT_BASH.dur * 1000 + 500, // 기사 강베기는 방패로 밀친 뒤 목검 강베기 그대로
-  [ANIM.TWIN1]: 226, [ANIM.TWIN2]: 226, [ANIM.TWIN3]: 270, [ANIM.NINJA_DASH]: GALE.hit * 1000, [ANIM.STAR_AIR]: STAR_AIR_HIT * 1000, [ANIM.STAR_AIR2]: STAR_AIR_HIT * 1000, [ANIM.NINJA_DIVE]: (NINJA_DIVE.raise + NINJA_DIVE.time) * 1000 + 20 }; // 쌍검사: 목검 1타를 0.8배 길이로 (0.48초 × 0.47) · 3타 X자(0.6초 × 0.45) // 강타: 몽둥이(1.02초 × 0.535) · 목검(1초 × 0.5) · 단검(0.62초 × 0.42 + 아래에서 기 모으는 시간)
+  [ANIM.TWIN1]: 226, [ANIM.TWIN2]: 226, [ANIM.TWIN3]: 270, [ANIM.NINJA_DASH]: GALE.hit * 1000, [ANIM.STAR_AIR]: STAR_AIR_HIT * 1000, [ANIM.STAR_AIR2]: STAR_AIR_HIT * 1000, [ANIM.STAR_STORM]: STAR_STORM_T.burst * 1000, [ANIM.NINJA_DIVE]: (NINJA_DIVE.raise + NINJA_DIVE.time) * 1000 + 20 }; // 쌍검사: 목검 1타를 0.8배 길이로 (0.48초 × 0.47) · 3타 X자(0.6초 × 0.45) // 강타: 몽둥이(1.02초 × 0.535) · 목검(1초 × 0.5) · 단검(0.62초 × 0.42 + 아래에서 기 모으는 시간)
 // 연속 공격: 휘두르는 중에 또 누르면(또는 누르고 있으면) 다음 타로 이어진다. 1타 → 2타 → 3타 → 4타 → 2타 → 3타 → …
 // (3타는 야구 배트처럼 수평으로 크게 휘두르고, 4타는 3타에서 이어지도록 만든 1타. 서로의 끝 자세에서 시작해 끊기지 않는다)
 const NEXT_SWING = { [ANIM.SMASH]: ANIM.SMASH2, [ANIM.SMASH2]: ANIM.SMASH3, [ANIM.SMASH3]: ANIM.SMASH4, [ANIM.SMASH4]: ANIM.SMASH2,
@@ -689,7 +690,7 @@ const COMBO_AT = { [ANIM.SMASH]: 0.47, [ANIM.SMASH2]: 0.405, [ANIM.SMASH3]: 0.55
 const TWIN_X_END = { [ANIM.TWIN_DASH]: 0.62 * 0.59 * 0.48 / 0.46, [ANIM.TWIN_SLAM]: 0.74 * 0.85 + 0.02 + (0.59 - 0.46) * 0.6, [ANIM.TWIN_FLURRY]: TWIN_FLURRY.hits[7] + 0.1 };
 // 2차 전직 무기(단도·기사 검·대검): 대시 공격·더블 점프 공격으로 벤 직후 공격키를 누르면(누르고 있어도) 곧장 기본 1타로 잇는다.
 // 단검 대시는 1타 뒤 저절로 2타를 베므로 그 2타(DAGGER_DASH2)에서 잇는다 · 나무 쌍검은 twinChain
-const JOB2_CHAIN = new Set([ANIM.NINJA_DASH, ANIM.NINJA_DIVE, ANIM.DAGGER_DASH2, ANIM.DAGGER_SLAM, ANIM.SLASH_DASH, ANIM.SLASH_SLAM, ANIM.GREAT_DASH, ANIM.GREAT_SLAM, ANIM.HEAL_DASH, ANIM.HEAL_SLAM]);
+const JOB2_CHAIN = new Set([ANIM.NINJA_DASH, ANIM.NINJA_DIVE, ANIM.STAR_STORM, ANIM.DAGGER_DASH2, ANIM.DAGGER_SLAM, ANIM.SLASH_DASH, ANIM.SLASH_SLAM, ANIM.GREAT_DASH, ANIM.GREAT_SLAM, ANIM.HEAL_DASH, ANIM.HEAL_SLAM]);
 const crossFirst = () => ({ crossStaff: ANIM.STAFF_SWING1, woodMace: ANIM.MACE1, woodHarp: ANIM.HARP_STRUM1 })[TOOLS[local.tool]] ?? ANIM.HEAL_POUND1; // 십자가 갈래 무기의 땅 위 1타
 function job2Chain() {
   const tool = TOOLS[local.tool];
@@ -1448,7 +1449,7 @@ function startStance(char) {
 }
 // 기사 방패 들기 (SKILLS.guard): 키를 누르고 방패를 세운 채 버티는 중
 const guarding = () => local.act === ANIM.GUARD_KNIGHT && local.actLeft > 0;
-const steady = () => local.actLeft > 0 && (local.act === ANIM.MACE_SLAM || local.act === ANIM.PROTECT_CAST || local.act === ANIM.FIRE_NOVA || local.act === ANIM.DISCHARGE || local.act === ANIM.ICE_STORM || isMaceSwing(me, local.act)); // 몬스터에게 맞아도 끊기지 않는 동작 (퇴마사 메이스 공격 · 심판의 일격 · 사제 보호 · 불꽃 폭발 · 아이스스톰)
+const steady = () => local.actLeft > 0 && (local.act === ANIM.MACE_SLAM || local.act === ANIM.PROTECT_CAST || local.act === ANIM.FIRE_NOVA || local.act === ANIM.DISCHARGE || local.act === ANIM.ICE_STORM || local.act === ANIM.STAR_STORM || isMaceSwing(me, local.act)); // 몬스터에게 맞아도 끊기지 않는 동작 (퇴마사 메이스 공격 · 심판의 일격 · 사제 보호 · 불꽃 폭발 · 아이스스톰)
 function getHit(fromX, fromZ, mon = null, id = null) {
   if (isDown()) return false; // 쓰러져 누워 있는 동안은 더 맞지 않는다
   const G = SKILLS.guard;
@@ -1676,6 +1677,7 @@ function hitFx(char, action, n = 1) {
   if ((action === 'bowRelease') && char !== me && onArena) return;
   if (action === 'bowRelease' || action === 'bowAir' || action === 'bowSlam' || action === 'bowBack') { arrows.shoot(char, char === me, BOW_PITCH[action] ?? 0, false, action === 'bowRelease' ? char.bowPower ?? 1 : 1); return; }
   if (/^starThrow[123]$/.test(action)) { starThrow(char, Number(action.at(-1)) - 1); return; } // 닌자 표창 (손을 놓는 순간)
+  if (action === 'starStorm') { starStorm.throw(char, char === me, n - 1); return; } // 표창 난무: 훑기 두 번 · 한꺼번에 한 번 (star-storm.js)
   if (action === 'starAir' || action === 'starAir2') { starThrow(char, 0, STAR_AIR_PITCH[action], Math.PI / 2); return; } // 닌자 점프·2단 도약 공격: 앞 아래로, 표창을 세워서 (땅에 세로로 꽂힌다)
   if (action === 'crossShot' || action === 'crossShot2') { arrows.shoot(char, char === me, 0, false, 1); return; } // 석궁 한 발 (짧고 빠르게: bowSpec crossbow)
   if (action === 'setTrap') { // 덫 설치: 발 앞 땅에 덫이 생긴다 (모든 화면)
@@ -2044,7 +2046,7 @@ function arrowHit(a, from, mine) {
   let k = 0;
   let em = 1;
   for (const mon of hereMonsters()) {
-    if (a.struck.has(mon)) continue;
+    if (a.struck.has(mon) || a.cast?.full(mon)) continue; // cast: 표창 난무 (한 마리가 맞을 만큼 다 맞았으면 지나친다)
     if (!mine && mon.id) { // 남의 화살이 함께 잡는 몬스터에 닿음: 화살만 멈추고, 피해는 쏜 학생이 보낸 값으로 (monHit)
       let touched = false;
       mon.tryHit(bx, bz, (mx, mz) => { touched ||= Math.hypot(mx - x, mz - z) < R; return false; });
@@ -2055,14 +2057,14 @@ function arrowHit(a, from, mine) {
     em = elemOn(mon); // 화살은 무속성
     const pierceDef = hard ? defCut((mon.stats?.def ?? 0) * (1 - hard.defIgnore)) / defCut(mon.stats?.def ?? 0) : 1; // 방어력을 defIgnore 만큼 덜 받는다
     m = mon.tryHit(bx, bz, (mx, mz) => Math.hypot(mx - x, mz - z) < R, mine, k * dmgRoll((mine ? ab : BASE_AB).spread) * dmg * em * pierceDef, hard ? hard.push : 1);
-    if (m) { a.struck.add(mon); if (mine) { reportHit(mon, m, bx, bz, k); if (a.struck.size === 1) wearTool(weapon); if (weapon === 'huntBow' && !m.dead) huntDogs.setTarget(mon, m.x, m.z); } break; } // 꿰뚫는 화살도 한 발에 1만 닳음
+    if (m) { a.struck.add(mon); if (mine) { reportHit(mon, m, bx, bz, k); if (a.cast ? a.cast.wear(a) : a.struck.size === 1) wearTool(weapon); if (weapon === 'huntBow' && !m.dead) huntDogs.setTarget(mon, m.x, m.z); } break; } // 꿰뚫는 화살도 한 발에 1만 닳음
   }
   if (!m) return false;
   const hitMon = [...a.struck].at(-1);
   if (a.star && hitMon?.root) a.stickTo = { bone: hitMon.root, mon: true }; // 표창은 화살과 달리 맞은 몬스터에 잠깐 꽂혀 함께 움직인다 (arrows.js stickBody)
   if (k) FX.hitStars(m.x, from.groundY + m.y, m.z, { crit: k > 1, power: a.dmg > 1 ? 1.25 : 1 }); // 센 화살은 더 멀리 튄다
   showDamage(m.dmg, k, m.x, from.groundY + m.y + 0.5, m.z, em);
-  if (mine && k) FX.hitstop(a.dmg > 1 ? 0.08 : 0.04);
+  if (mine && k && (!a.cast || a.cast.stop(a))) FX.hitstop(a.dmg > 1 ? 0.08 : 0.04); // 표창 난무는 한 번 뿌릴 때 한 번만 멈칫
   return done();
 }
 // 마법 볼이 사람·몬스터에 닿았는지만 본다 (몬스터는 맞는지 묻기만 하고 맞히지는 않는다: hits 가 늘 false)
@@ -2206,6 +2208,7 @@ function boltSeek(a) {
   return found ? seekAt : null;
 }
 const arrows = createArrows(scene, arrowHit, boltBurst, coverRay, boltSeek, sureTrail);
+const starStorm = createStarStorm(scene, arrowHit); // 표창 난무 (닌자 Lv 35)
 // ── 전격 (전격술사 기본 공격 · ZAP) ──
 // 앞쪽(ZAP.aim) ZAP.range m 안의 가장 가까운 몬스터 → 거기서 ZAP.chainR m 안의 다른 몬스터로 ZAP.chain 마리까지 전류가 흐른다 (지금은 0: 대상 하나만)
 // 돌려줌: [{ mon, x, z }] (처음 맞은 몬스터부터). 친구 화면도 같은 셈으로 번개 줄기만 그린다
@@ -4725,7 +4728,8 @@ function useSkill(id) {
   const multi = anim === ANIM.STREAM_SHOT || anim === ANIM.BUCKSHOT; // 석궁 스킬: 볼트를 s.hits 개 쓴다
   if (multi && (local.actLeft > 0 && !CROSS_SHOTS.has(local.act))) return; // 장전 중에는 못 쓴다 (쏘는 중이면 끊고 쓴다)
   if (multi && local.bolts < s.hits) { toast(`${eun(s.name)} 볼트가 ${s.hits}개 있어야 쓸 수 있어요 (지금 ${local.bolts}개)`); return; }
-  if (local.actLeft > 0 && !(multi && CROSS_SHOTS.has(local.act))) {
+  const starCut = anim === ANIM.STAR_STORM && STAR_THROWS.includes(local.act); // 표창 난무: 기본 공격을 던지는 중이라도 끊고 바로 쓴다
+  if (local.actLeft > 0 && !starCut && !(multi && CROSS_SHOTS.has(local.act))) {
     // 땅에서 이어 치는 중이면 휘두른 끝(이어지는 때)부터 바로 넘어간다. 그 밖의 동작(점프·구르기·생활 등) 중에는 못 쓴다
     // 활은 조준하는 중(아직 화살을 쓰지 않음)이나 쏜 시위가 다 떨린 뒤에 바로 넘어간다
     const el = actTime(local.act) - local.actLeft;
@@ -4795,6 +4799,7 @@ const STRIKE_CHARGE = {
   [ANIM.HEAL_CAST]: HealerFx.GATHER.heal, [ANIM.BLESS_CAST]: HealerFx.GATHER.bless, [ANIM.PROTECT_CAST]: HealerFx.GATHER.protect, [ANIM.HEAL_ALL_CAST]: HealerFx.GATHER.heal, // 힐·축복: 초록·금빛 줄기가 십자가 구슬로 모인다
   [ANIM.STRIKE_STAFF]: { at: 0.4, tip: '끝마개', dur: 600, rate: 26, life: 0.45, radius: [0.8, 1.4], colors: [0x7dd6ff, 0xbfeaff, 0x4fb4ff] },
 };
+ATTACKS.add(ANIM.STAR_STORM); // 표창 난무: 던지는 동안 제자리에서 방향만 튼다
 ATTACKS.add(ANIM.ICE_STORM).add(ANIM.ICE_STORM_END); // 아이스스톰: 도는 동안은 아래 움직임 처리로만 천천히 걷는다
 addGreatTables({ ATTACKS, STRIKE_STEP, STRIKE_CHARGE, NEXT_SWING, COMBO_AT, STEP_SWINGS, HIT_DELAY }); // 대검 동작: 못 움직임 · 강베기 내딛기 · 기 모으기 빛줄기 · 기본 공격 3타 이어 치기
 // 어쌔신 나무 나이프 (assassin-actions.js): 찌르기 1타 → 2타 → 3타에서 끝 (누르고 있으면 다시 1타). 3타는 앞발을 내딛으며 조금 나아간다
@@ -8873,6 +8878,7 @@ function updateMe(dt) {
     if (local.act === ANIM.ICE_ARROW && sec < ICE_ARROW_T.fire) aimTurn(inp, dt, FLAMEBALL_AIM_TURN); // 아이스 애로우도 모으는 동안 쏠 쪽을 맞춘다 // 플레임볼: 구체를 모으는 동안(쏘기 전까지) 쏠 쪽을 맞춘다
     if (local.act === ANIM.STAFF_CHARGE || local.act === ANIM.STORM_ZAP || greatThrustAim(local.act, sec)) aimTurn(inp, dt); // 지팡이 기 모으기: 활 조준처럼 방향키로 천천히 돌아선다 · 대검 찌르기: 기를 모으는 동안 찌를 쪽을 맞춘다
     if (local.act === ANIM.STRIKE_BOW || local.act === ANIM.CHARGE || local.act === ANIM.VOLLEY || local.act === ANIM.STREAM_SHOT || local.act === ANIM.BUCKSHOT || CROSS_SHOTS.has(local.act)) aimTurn(inp, dt); // 활 강타: 기를 모으는 동안 · 연사: 쏘는 동안 쏠 쪽을 맞춘다
+    if (local.act === ANIM.STAR_STORM && sec < STAR_STORM_T.burst) aimTurn(inp, dt); // 표창 난무: 마지막으로 뿌릴 때까지 뿌릴 쪽을 튼다
     if (local.act === ANIM.GUARD_KNIGHT) { aimTurn(inp, dt, GUARD_TURN); if (inp.mag > 0) local.guardTurned = true; } // 방패 들기: 버티는 동안 방향키로 막을 쪽을 돌린다 (걷지는 않는다)
     const gale = local.act === ANIM.GALE || local.act === ANIM.TWIN_GALE || local.act === ANIM.ROGUE8 || local.act === ANIM.ROGUE_GALE || local.act === ANIM.NINJA_DASH || local.act === ANIM.MACE_SLAM; // 몬스터를 뚫고 지나간다
     if (isMaceSwing(me, local.act)) speed *= swingRate(me, local.act); // 느려진 만큼 천천히: 나아가는 거리는 그대로
@@ -8997,7 +9003,7 @@ function updateMe(dt) {
   // 닌자: 공격 키를 누르고 있으면 다음 타로 이어 던진다 (이번 장면에 끝날 던지기는 지금 끝난 것으로: 대기 자세가 한 장면 끼지 않게)
   if (local.tool === SHURI && STAR_THROWS.includes(local.act) && local.actLeft > 0 && local.actLeft <= dt * swingRate(me, local.act) && local.hurt <= 0 && input.holding('attack')) local.actLeft = 0;
   if (local.tool === SHURI && local.actLeft <= 0 && local.hurt <= 0 && input.holding('attack')) starFire();
-  if (local.tool === SHURI && local.act === ANIM.NINJA_DASH && local.actLeft > 0 && input.holding('attack')) job2Chain(); // 누르고 있어도 벤 뒤 1타로
+  if (local.tool === SHURI && (local.act === ANIM.NINJA_DASH || local.act === ANIM.STAR_STORM) && local.actLeft > 0 && input.holding('attack')) job2Chain(); // 누르고 있어도 벤 뒤 1타로
   if (local.tool === CROSS && local.actLeft <= 0 && local.hurt <= 0) {
     if (local.mag <= 0) crossReload();
     else if (input.holding('attack')) crossFire();
@@ -9764,6 +9770,7 @@ function frame() {
   storeChest.open(shopOpen === 'store' || chestBusy(), dt);
   homes.group.visible = !onField && !inRoom;
   arrows.update(dt);
+  starStorm.update(dt, camera, (char) => char.anim === ANIM.STAR_STORM);
   nets.update(dt);
   traps.update(dt, { monsters: hereMonsters(), snap: trapSnap });
   huntDogs.update(dt, {
