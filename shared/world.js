@@ -93,6 +93,7 @@ export const ANIM = {
   CHAIN_LIGHTNING: 131, // 체인 라이트닝 (전격술사 2차 액티브): 두 손 사이에 전기를 모았다가 팔을 뻗어, 앞 몬스터와 둘레 몬스터들을 잇는 번개를 날린다
   STORM_ZAP: 130, // 전격술사 기본 공격: 팔을 앞으로 뻗어 손끝에서 대상까지 이어지는 번개를 내뿜는다 (꾹 누르는 동안 계속)
   ICE_ARROW: 129, // 아이스 애로우 (빙결술사 2차 액티브): 책을 받친 채 오른손에 기를 모았다가 큰 얼음 화살을 쭉 뻗어 쏜다
+  FIRE_NOVA: 94, // 화염술사 Lv 35 액티브 '불꽃 폭발': 나무 스태프에 마나를 응축했다가 땅을 찍어 둘레를 화염 폭발
   FLAMEBALL: 128, // 플레임볼 (화염술사 2차 액티브): 나무 스태프 끝에 큰 화염 구체를 더 오래 모았다가 찔러 날린다
   VOLLEY: 85, // 연사 (궁수 Lv 20 스킬): 활을 겨눈 채 시위를 세 번 빠르게 당겼다 놓아 화살 세 발을 잇달아 쏜다
   WHIRL: 84, // 회전베기 (전사 Lv 20 스킬): 목검을 옆으로 쭉 뻗고 팽이처럼 세 바퀴 돌며 둘레를 여러 번 벤다
@@ -665,6 +666,11 @@ export const SKILLS = {
   flameball: { name: '플레임볼', icon: '🔥', type: 'active', job: 'mage', j2: 'flame', lv: 30, mp: 45, cool: 10, power: 2.4, splash: 1.5, radius: 4.5, size: 2.6, el: 'fire', key: 'D',
     weapons: { flameStaff: ANIM.FLAMEBALL },
     desc: '큰 불덩이를 날려 넓게 터뜨리고 화상을 걸어요' },
+  // 불꽃 폭발 (이름은 임시): 마나를 응축했다가 땅을 찍어 내 둘레 radius m 를 화염 폭발로 power 배. 맞은 몬스터는 바깥으로 push m 쯤 밀려난다 (몬스터 shove)
+  //   몬스터가 몰려든 한가운데에서 쓰는 스킬이라, 모으는 동안은 맞아도 끊기지 않는다 (main.js steady). 불 속성이라 화상도 건다
+  fireNova: { name: '불꽃 폭발', icon: '🌋', type: 'active', job: 'mage', j2: 'flame', lv: 35, mp: 50, cool: 12, power: 2.4, radius: 4, push: 2, el: 'fire', key: 'F',
+    weapons: { flameStaff: ANIM.FIRE_NOVA },
+    desc: '마나를 모았다가 땅을 찍어 내 둘레를 불길로 터뜨려요. 맞은 몬스터는 멀리 밀려나고, 가끔 화상을 입어요. 모으는 동안은 맞아도 멈추지 않아요' },
   // 아이스 애로우 (빙결술사 2차 액티브): 오른손에 눈꽃 결정을 모았다가 큰 얼음 화살을 쏜다. 처음 맞힌 몬스터 하나만 power 배 (터지지 않음)
   //   맞으면 빙결이 반드시 걸린다 (시간은 빙결 굴리기 그대로: 얼음 속성 공격력이 높을수록 길게, 빙결 내성이 높으면 짧게). 나무 마법책으로만 · size: 날아가는 화살 크기
   iceArrow: { name: '아이스 애로우', icon: '🧊', type: 'active', job: 'mage', j2: 'frost', lv: 30, mp: 30, cool: 6, power: 2.6, size: 1.7, el: 'ice', freeze: true, key: 'D',
@@ -821,13 +827,13 @@ export function skillOf(id, job, j2 = '') {
 //   chain gap 초 안에 이어서 쓰러뜨린 수(끊기거나 쓰러지면 처음부터) · kinds 정한 몬스터 · multi 공격 한 번에 min 마리 넘게 맞힘
 //   far 마지막 한 대를 min m 보다 멀리서 · near 마지막 한 대를 max m 안에서 · nohit 한 대도 안 맞고 연달아(맞거나 쓰러지면 처음부터)
 //   clean 그 몬스터에게 한 대도 안 맞고 쓰러뜨림 · quiet clean 이면서 그 몬스터와 싸움을 시작하고 sec 초 안에 쓰러뜨림 · make 작업대에서 무기 만들기
+//   heal 힐로 회복시킨 체력(친구 것은 friend 배) · cheer 내 축복을 받은 사람(나·친구)이 때려 쓰러뜨림(사람마다 1) · brawl 맞으면서 내가 가장 많이 때려 쓰러뜨림
 //   시험 서버 /job2 next 로 지금 단계를 넘길 수 있다
 export const JOB2_LEVEL = 30;
 // 텔레포트: 마법사가 2차 전직하면 Space 구르기 대신 방향키 쪽(없으면 보는 쪽)으로 dist m 를 순간이동한다 (마나 mp · 다시 쓰기까지 cool 초)
 //   벽·나무·바위는 뚫지 못하고 그 앞까지만 간다. 서버는 텔레포트를 알린 뒤 한 번만 dist 만큼 더 움직이게 봐 준다 (server/index.js 'tp')
 export const TELEPORT = { dist: 3.5, mp: 8, cool: 0.6 };
 export const canTeleport = (job, j2) => job === 'mage' && !!j2;
-//   heal 힐로 회복시킨 체력(친구 것은 friend 배) · cheer 내 축복을 받은 사람(나·친구)이 때려 쓰러뜨림(사람마다 1) · brawl 맞으면서 내가 가장 많이 때려 쓰러뜨림
 // weapon: 무기 이름 (작업대에서 만드는 물건, 나무 ○○) · kind: 무기 종류 (쌍검·대검처럼 그 갈래가 드는 무기의 종류, 이름 없이)
 export const JOB2 = {
   knight: { base: 'warrior', name: '기사', icon: '🛡️', weapon: '나무 검방패', kind: '검방패', hold: '한손검 + 방패', look: '앞에서 막아 주는 사람. 덜 아프게, 오래 버텨요',

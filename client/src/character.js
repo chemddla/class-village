@@ -154,6 +154,7 @@ const ACTS = {
   [ANIM.CHARGE]: 'longCharge', [ANIM.CHARGE_SHOT]: 'longChargeShot', [ANIM.CHARGE_SHOT2]: 'longChargeShot2', [ANIM.SURE_SHOT]: 'longSureShot', // 차지샷 · 백발백중 (궁사 2차 액티브)
   [ANIM.GALE]: 'daggerGale', // 질풍베기 (도적 스킬)
   [ANIM.FIREBALL]: 'staffFireball', // 파이어볼 (마법사 스킬)
+  [ANIM.FIRE_NOVA]: 'fireNova', // 불꽃 폭발 (화염술사, flame-actions.js)
   [ANIM.FLAMEBALL]: 'staffFlameball', // 플레임볼 (화염술사 2차 액티브)
   [ANIM.STORM_ZAP]: 'bandZap', // 전격 (전격술사 기본 공격, 꾹 누르는 동안 계속)
   [ANIM.ROGUE_HASTE]: 'rogueHaste', // 쾌속 (로그 2차 액티브)

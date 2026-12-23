@@ -183,6 +183,8 @@ const CUSTOM = {
   sureShot: [['circle', { cx: '10', cy: '14', r: '8.5', wash: '#ffd45e' }], ['circle', { cx: '10', cy: '14', r: '4.4', wash: '#f2705e', line: 'none' }], ['path', { d: 'M10 14L20.5 3.5', wash: 'none' }], ['path', { d: 'M16.5 7.5V3.5M16.5 7.5h4', wash: 'none' }]],
   // 야성 해방 (사냥꾼 스킬): 귀를 세운 개 얼굴과 그 옆 위로 오르는 화살표
   dogCall: [['path', { d: 'M2.5 4L7 7h5l4.5-3v9.5L12.5 20h-6L2.5 13.5z', wash: '#d49a56' }], ['path', { d: 'M6.8 12v.4M12.2 12v.4M9.5 16.2v.3', wash: 'none' }], ['path', { d: 'M20.5 20V9M17.8 11.6L20.5 9l2.7 2.6', wash: 'none' }]],
+  // 불꽃 폭발 (화염술사 스킬): 사방으로 뾰족뾰족 터지는 불, 속은 노랑
+  fireNova: [['path', { d: 'M12 1.5l2.6 5.2 5.2-2.3-1.9 5.3 4.6 2.8-4.9 2.5 1.8 5.2-5-1.9L12 22.5l-2.4-4.2-5 1.9 1.8-5.2-4.9-2.5 4.6-2.8-1.9-5.3 5.2 2.3z', wash: '#f2702c' }], ['circle', { cx: '12', cy: '12.4', r: '3', wash: '#ffd84a', line: 'none' }]],
   // 벅샷 (석궁수 스킬): 한 점에서 부채꼴로 퍼져 나가는 볼트 세 대
   buckshot: [['path', { d: 'M12 21.5V3M8.5 6.5L12 3l3.5 3.5', wash: 'none' }], ['path', { d: 'M9 18L3 9M2.5 13.5L3 9l4.5 1', wash: 'none' }], ['path', { d: 'M15 18l6-9M21.5 13.5L21 9l-4.5 1', wash: 'none' }]],
   stairs: [['path', { d: 'M2 21v-5h6v-5.5h6V5h8v16z', wash: '#e0b07a' }]],

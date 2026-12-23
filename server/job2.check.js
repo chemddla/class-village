@@ -284,6 +284,12 @@ assert.equal(giveJob2Tool(ar), 'longBow');
   assert.equal(FB.el, 'fire');
   assert.ok(FB.radius > FI.radius && FB.power > FI.power && FB.splash > FI.splash && FB.size > 1.5, '파이어볼보다 크고 넓게');
   assert.equal(new Set(Object.values(ANIM)).size, Object.keys(ANIM).length, '동작 번호가 겹치지 않음');
+  // 불꽃 폭발 (화염술사 Lv 35 액티브): 나무 스태프로만 · 내 둘레를 불 속성으로 터뜨려 밀어낸다
+  const FN = SKILLS.fireNova;
+  assert.ok(FN.j2 === 'flame' && FN.type === 'active' && FN.lv === 35 && FN.el === 'fire');
+  assert.deepEqual(FN.weapons, { flameStaff: ANIM.FIRE_NOVA });
+  assert.ok(FN.push > 1 && FN.radius < FB.radius, '플레임볼보다 좁은 대신 밀어낸다');
+  assert.ok(W.knowsSkill('fireNova', [], 'mage', 35, 'flame') && !W.knowsSkill('fireNova', [], 'mage', 34, 'flame') && !W.knowsSkill('fireNova', [], 'mage', 40, 'frost'));
   // 텔레포트: 마법사 2차 전직만 (1차 마법사·다른 직업은 구르기 그대로) · 한 번에 달리기 1초 거리보다 짧게 · 마나가 든다
   assert.ok(canTeleport('mage', 'flame'));
   assert.ok(!canTeleport('mage', ''), '1차 마법사는 구르기');
@@ -516,12 +522,6 @@ console.log('전격술사 검사 통과');
   const as = fresh(30, 'thief'); job2Pick(as, 'assassin');
   job2Kill(as, { id: fid('ikki'), dealt: 5, t0: 0, now: 4000 }); job2Kill(as, { id: fid('ikki'), dealt: 5, t0: 0, now: 6000 });
   assert.equal(as.jn, 1);
-  // 닌자: 숲·늪 몬스터에게 맞으면 처음부터
-  const nj = fresh(30, 'thief'); job2Pick(nj, 'ninja');
-  job2Kill(nj, { id: fid('ikki'), dealt: 5 }); job2Kill(nj, { id: fid('ikki'), dealt: 5 });
-  job2Hurt(nj, 'w3'); assert.equal(nj.jn, 2, '마을 몬스터에게 맞은 것은 상관없음');
-  job2Hurt(nj, nid('gamul')); assert.equal(nj.jn, 0);
-  // 한꺼번에 맞히기
   // 퇴마사: 맞으면서 내가 가장 많이 때려야 (안 맞았거나 친구가 더 때렸으면 안 셈)
   const { job2Cheer, job2Heal } = await import('./job2.js');
   const ex = fresh(30, 'healer'); job2Pick(ex, 'exorcist');
@@ -543,6 +543,12 @@ console.log('전격술사 검사 통과');
   job2Heal(pr, 100, fm.x, fm.z, false); job2Heal(pr, 100, sm.x, sm.z, true);
   assert.equal(pr.jn, 300);
   assert.equal(job2Heal(pr, 9999, fm.x, fm.z, false), 1, '다 차면 1단계 마침');
+  // 닌자: 숲·늪 몬스터에게 맞으면 처음부터
+  const nj = fresh(30, 'thief'); job2Pick(nj, 'ninja');
+  job2Kill(nj, { id: fid('ikki'), dealt: 5 }); job2Kill(nj, { id: fid('ikki'), dealt: 5 });
+  job2Hurt(nj, 'w3'); assert.equal(nj.jn, 2, '마을 몬스터에게 맞은 것은 상관없음');
+  job2Hurt(nj, nid('gamul')); assert.equal(nj.jn, 0);
+  // 한꺼번에 맞히기
   const gr = fresh(30); job2Pick(gr, 'great');
   assert.equal(job2Multi(gr, 2), 0); assert.equal(job2Multi(gr, 3), 0); assert.equal(gr.jn, 1);
 }

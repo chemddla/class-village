@@ -63,6 +63,8 @@ import { STAFF } from './villager/staff-actions.js'; // 사제 십장 3타 박�
 import { STRUM } from './villager/harp-actions.js'; // 음유시인 하프 뜯기 박자
 import { POUND } from './villager/healer-actions.js'; // 힐러 십자가 내려찍기 박자
 import { NINJA_JUMP, NINJA_DIVE, STAR_AIR_HIT } from './villager/ninja-actions.js';
+import { makeNovaCharge, makeFireNova } from './fire-nova.js';
+import { NOVA_T } from './villager/flame-actions.js';
 import { BOW_PITCH, BOW_STRIKE, CHARGE, DIVE, DASH_RATE, DAGGER_CHARGE, WHIRL, GALE, KNIGHT_BASH, FLAMEBALL_T, ICE_ARROW_T, CHAIN_T, ROGUE_GALE_DASH, bowDrawn } from './villager/actions.js';
 import { TWIN_RUSH, TWIN_FLURRY } from './villager/dual-actions.js'; // 돌진베기: 베면서 내달리는 동안
 import { rushNext, rushKeep, rushText } from './dual.js'; // 쌍검사 특성 몰아치기
@@ -717,7 +719,7 @@ const ATTACKS = new Set([ANIM.SMASH, ANIM.SMASH2, ANIM.SMASH3, ANIM.SMASH4, ANIM
   ANIM.SLASH1, ANIM.SLASH2, ANIM.SLASH3, ANIM.SLASH4, ANIM.SLASH_AIR, ANIM.SLASH_SLAM, ANIM.SLASH_DASH,
   ANIM.BOW_AIR, ANIM.BOW_SLAM, ANIM.BOW_BACK, ANIM.STAFF_CAST, ANIM.STAFF_CHARGE, ANIM.STAFF_FIRE, ANIM.STAFF_BIG, ANIM.STORM_ZAP, // 활 점프·더블 점프·달리기 공격 · 지팡이
   ANIM.DAGGER1, ANIM.DAGGER2, ANIM.DAGGER3, ANIM.DAGGER4, ANIM.DAGGER5, ANIM.DAGGER_AIR, ANIM.DAGGER_SLAM, ANIM.DAGGER_DASH, ANIM.DAGGER_AIR2, ANIM.DAGGER_DASH2, ANIM.STAR_AIR, ANIM.STAR_AIR2, ANIM.NINJA_DIVE, ANIM.ROGUE5, ANIM.ROGUE6, ANIM.ROGUE7, ANIM.ROGUE8, ANIM.ROGUE_GALE, ANIM.STAR1, ANIM.STAR2, ANIM.STAR3, ANIM.NINJA_DASH,
-  ANIM.STRIKE_CLUB, ANIM.STRIKE_SWORD, ANIM.STRIKE_DAGGER, ANIM.STRIKE_BOW, ANIM.STRIKE_BOW_SHOT, ANIM.STRIKE_STAFF, ANIM.WHIRL, ANIM.VOLLEY, ANIM.STREAM_SHOT, ANIM.BUCKSHOT, ANIM.CROSS_SHOT, ANIM.CROSS_SHOT2, ANIM.FIREBALL, ANIM.FLAMEBALL, ANIM.ICE_ARROW, ANIM.CHAIN_LIGHTNING, ANIM.ROGUE_HASTE, ANIM.NINJA_STEALTH, ANIM.GALE, ANIM.STRIKE_KNIGHT, ANIM.WHIRL_KNIGHT, ANIM.GUARD_KNIGHT, ANIM.KNIGHT_STANCE, ANIM.HEAL_CAST, ANIM.BLESS_CAST, ANIM.PROTECT_CAST, ANIM.HEAL_ALL_CAST, ANIM.BRAVE_SONG, ANIM.MACE_SLAM, ANIM.CHARGE, ANIM.CHARGE_SHOT, ANIM.CHARGE_SHOT2, ANIM.SURE_SHOT, ANIM.DOG_CALL, // 차지샷 · 백발백중 · 강타 스킬 · 회전베기 · 연사 · 파이어볼 · 질풍베기 · 기사 강베기·회전베기
+  ANIM.STRIKE_CLUB, ANIM.STRIKE_SWORD, ANIM.STRIKE_DAGGER, ANIM.STRIKE_BOW, ANIM.STRIKE_BOW_SHOT, ANIM.STRIKE_STAFF, ANIM.WHIRL, ANIM.VOLLEY, ANIM.STREAM_SHOT, ANIM.BUCKSHOT, ANIM.CROSS_SHOT, ANIM.CROSS_SHOT2, ANIM.FIREBALL, ANIM.FLAMEBALL, ANIM.FIRE_NOVA, ANIM.ICE_ARROW, ANIM.CHAIN_LIGHTNING, ANIM.ROGUE_HASTE, ANIM.NINJA_STEALTH, ANIM.GALE, ANIM.STRIKE_KNIGHT, ANIM.WHIRL_KNIGHT, ANIM.GUARD_KNIGHT, ANIM.KNIGHT_STANCE, ANIM.HEAL_CAST, ANIM.BLESS_CAST, ANIM.PROTECT_CAST, ANIM.HEAL_ALL_CAST, ANIM.BRAVE_SONG, ANIM.MACE_SLAM, ANIM.CHARGE, ANIM.CHARGE_SHOT, ANIM.CHARGE_SHOT2, ANIM.SURE_SHOT, ANIM.DOG_CALL, // 차지샷 · 백발백중 · 강타 스킬 · 회전베기 · 연사 · 파이어볼 · 질풍베기 · 기사 강베기·회전베기
   ANIM.TWIN1, ANIM.TWIN2, ANIM.TWIN3, ANIM.TWIN_STRIKE, ANIM.TWIN_WHIRL, ANIM.TWIN_AIR, ANIM.TWIN_SLAM, ANIM.TWIN_DASH, ANIM.TWIN_GALE, ANIM.TWIN_FLURRY, ANIM.SET_TRAP]); // 쌍검사 · 사냥꾼 덫 설치
 // 강타: 휘두르는 동안 보는 쪽으로 힘차게 나아간다 ([시작, 끝](초), 가장 빠를 때 m/초. 서버 이동 검사 0.1초에 1.3m 안쪽)
 // 몽둥이 0.6m쯤 · 목검 0.65m쯤(숙이며 크게 베어 내린다) · 단검 0.5m쯤(뛰어오르며)
@@ -1449,7 +1451,7 @@ function startStance(char) {
 }
 // 기사 방패 들기 (SKILLS.guard): 키를 누르고 방패를 세운 채 버티는 중
 const guarding = () => local.act === ANIM.GUARD_KNIGHT && local.actLeft > 0;
-const steady = () => local.actLeft > 0 && (local.act === ANIM.MACE_SLAM || isMaceSwing(me, local.act)); // 몬스터에게 맞아도 끊기지 않는 동작 (퇴마사 메이스 공격 · 심판의 일격)
+const steady = () => local.actLeft > 0 && (local.act === ANIM.MACE_SLAM || local.act === ANIM.FIRE_NOVA || isMaceSwing(me, local.act)); // 몬스터에게 맞아도 끊기지 않는 동작 (퇴마사 메이스 공격 · 심판의 일격 · 불꽃 폭발)
 function getHit(fromX, fromZ, mon = null, id = null) {
   if (isDown()) return false; // 쓰러져 누워 있는 동안은 더 맞지 않는다
   const G = SKILLS.guard;
@@ -1715,6 +1717,7 @@ function hitFx(char, action, n = 1) {
   if (action === 'staffFlameball') { const F = SKILLS.flameball; arrows.shoot(char, char === me, 0, true, F.size, { fire: F.radius, skill: 'flameball' }); return; } // 플레임볼: 큰 화염 구체 (터지는 것은 boltBurst)
   if (action === 'staffFireball') { arrows.shoot(char, char === me, 0, true, 1.5, { fire: SKILLS.fireball.radius }); return; } // 파이어볼: 화염 구체 (터지는 것은 boltBurst)
   if (action === 'staffBolt' || action === 'staffFire' || action === 'staffBig') { arrows.shoot(char, char === me, 0, true, action === 'staffBig' ? BOLT.big : 1); return; } // 지팡이 끝에서 에너지 볼 (다 모아 쏘면 크게)
+  if (action === 'fireNova') { fireNova(char); return; }
   const leap = action === 'maceSlam' ? SKILLS.maceSlam : null; // 심판의 일격 (퇴마사): 내려찍은 둘레가 모두 맞는다
   const slam = !!leap || action === 'clubSlam' || action === 'swordSlam' || action === 'greatSlam' || action === 'twinSlam' || action === 'healSlam'; // 대검 더블 점프 공격도 땅을 찍는다
   const great = greatMelee(action); // 대검사 나무 대검: 맞는 자리·세기 (client/src/great.js)
@@ -2111,6 +2114,32 @@ function boltBurst(a, at) {
   }
   if (fb && mine) FX.hitstop(any ? 0.09 : 0.03);
   else if (any && mine) FX.hitstop(0.04);
+}
+// 불꽃 폭발 (화염술사 Lv 35): 땅을 찍은 순간 둘레 radius m 의 몬스터가 모두 맞고 바깥으로 밀려난다
+function fireNova(char) {
+  const S = SKILLS.fireNova, mine = char === me, { x, z } = char;
+  const y = char.groundY;
+  arrows.addBurst(makeFireNova(new THREE.Vector3(x, y - curveDrop(x, z), z), S.radius));
+  FX.burst('flame', 44, x, y + 0.5, z, { floor: y, spread: Math.PI, power: 2.8 }); // 사방으로 튀는 불티
+  FX.burst('dust', 18, x, y + 0.05, z, { floor: y, ring: true, power: 1.8 });
+  if (mine) spookBugs((b) => Math.hypot(b.x - x, b.z - z) < S.radius);
+  const near = (mx, mz) => Math.hypot(mx - x, mz - z) < S.radius;
+  let any = false;
+  for (const mon of hereMonsters()) {
+    if (!mine && mon.id) { // 남이 터뜨림: 피해는 그 학생이 보낸 것(monHit)으로, 밀려나는 것만 같이 (맡은 화면이 자리를 정한다)
+      if (near(mon.root.position.x, mon.root.position.z)) mon.shoveBy?.(x, z, S.push);
+      continue;
+    }
+    const k = rollHit(mine, mon.stats), em = elemOn(mon, S.el);
+    const m = mon.tryHit(x, z, near, mine, S.power * em * elemAtkOn(mine, S.el) * k * dmgRoll((mine ? ab : BASE_AB).spread) * atkOf(mine, 'flameStaff'));
+    if (!m) continue;
+    if (k) { mon.shoveBy?.(x, z, S.push); FX.burst('flame', 8, m.x, y + m.y, m.z, { floor: y, dir: [m.x - x, m.z - z], spread: 1, power: 1 }); }
+    if (mine) reportHit(mon, m, x, z, k, 0, tryBurn(mon, m, k, S.el, 'flameStaff'), S.el);
+    if (mine && !any) wearTool('flameStaff'); // 한 번 터질 때 1만 닳음
+    any = true;
+    showDamage(m.dmg, k, m.x, y + m.y + 0.5, m.z, em, S.el);
+  }
+  if (mine) FX.hitstop(any ? 0.09 : 0.03);
 }
 // 석궁 볼트·표창 유도 (표창은 아주 살짝만: arrows.js STAR_SEEK): 날아가는 줄에서 옆으로 SEEK.side m 안에 있는, 앞 SEEK.range m 안의 가장 가까운 몬스터 (조준선이 없어 살짝 빗나간 것을 맞게)
 // 각도가 아니라 줄에서 떨어진 거리로 고른다: 가까이 와서 옆에 있는 몬스터를 보고 갑자기 꺾이지 않게
@@ -4642,6 +4671,7 @@ const STRIKE_CHARGE = {
   [ANIM.STREAM_SHOT]: { at: STREAM_AT.raise - 0.05, tip: '화살촉', dur: STREAM_AT.fire - STREAM_AT.raise - 0.08, rate: 130, life: 0.12, radius: [0.5, 0.85], colors: [0xfff3a0, 0xbfeaff, 0x7dd6ff] },
   [ANIM.BUCKSHOT]: { at: 0.1, tip: '화살촉', dur: BUCK_AT.fire - 0.24, rate: 130, life: 0.12, radius: [0.5, 0.85], colors: [0xfff3a0, 0xffc861, 0xff9a3d] }, // 벅샷: 볼트를 얹고 어깨에 대는 동안
   // 플레임볼: 구체가 부푸는 동안 둘레에서 불빛 줄기가 나무 스태프 끝으로 모여든다
+  [ANIM.FIRE_NOVA]: { at: 0.12, tip: '끝마개', dur: NOVA_T.charge - 0.15, rate: 120, life: 0.2, radius: [0.9, 1.7], colors: [0xfff1b0, 0xffa040, 0xff5a1f] }, // 불꽃 폭발
   [ANIM.FLAMEBALL]: { at: FLAMEBALL_T.raise + 0.05, tip: '끝마개', dur: FLAMEBALL_T.charge - FLAMEBALL_T.raise, rate: 110, life: 0.16, radius: [0.7, 1.2], colors: [0xfff1b0, 0xffa040, 0xff5a1f] },
   // 아이스 애로우: 손에 눈꽃이 모이는 동안 둘레에서 하늘빛 줄기가 오른손으로 모여든다 (책에는 끝마개가 없어 손 자리로)
   [ANIM.CHAIN_LIGHTNING]: { at: 0.12, fwd: 0.1, dur: CHAIN_T.charge - 0.12, rate: 120, life: 0.14, radius: [0.55, 0.95], colors: [0xfffbd0, 0xffe14a, 0xffb800] }, // 체인 라이트닝: 손 앞으로 노란 빛가루가 모인다
@@ -4688,6 +4718,7 @@ for (const [a, T, next] of [[ANIM.HEAL_POUND1, POUND.FIRST, ANIM.HEAL_POUND2], [
 // 기 모으기 연출: 둘레 여기저기에서 노란 빛줄기들이 무기 끝으로 쭉 빨려 들어간다 (무기가 떨려도 따라간다)
 // C: 기 모으기 표 한 칸 (차지샷 2단계는 STRIKE_CHARGE[anim].stage2)
 function chargeFx(char, anim, C = STRIKE_CHARGE[anim]) {
+  if (anim === ANIM.FIRE_NOVA) arrows.addBurst(makeNovaCharge(new THREE.Vector3(char.x, char.groundY - curveDrop(char.x, char.z), char.z), SKILLS.fireNova.radius, NOVA_T.fire - C.at, () => char.anim === anim)); // 발밑으로 빨려 드는 불빛 고리
   const socket = char.villager.rig[C.socket ?? 'rightSocket'];
   const tip = socket.getObjectByName(C.tip) ?? socket;
   const fwd = C.fwd && new THREE.Vector3();

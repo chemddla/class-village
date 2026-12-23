@@ -390,6 +390,7 @@ const CROSS_SEEK = { turn: SEEK_TURN, max: SEEK_MAX };
 export function createArrows(scene, hit, onBurst, coverRay = null, seek = null, onFly = null) {
   const list = [];
   const bursts = [];
+  const addBurst = (b) => { scene.add(b.obj); bursts.push(b); };
   const walk = []; // update 에서 도는 화살 (list 를 옮겨 둔 것)
 
   function remove(a, pop = true) {
@@ -397,8 +398,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null, 
     if (a.bolt && pop) { // 볼은 사라지는 자리(화면에 그린 자리)에서 펑
       const at = a.tip ?? a.mesh.position;
       const b = a.fire ? makeFireBurst(at, a.fire, a.skill === 'flameball') : a.weapon === 'flameStaff' ? makeFireBurst(at, BOLT.splash * a.size) : a.weapon === 'frostBook' ? makeIceBurst(at, a.size) : makeBurst(at, a.size); // 나무 마법책 얼음 조각은 깨지며 파편 // 나무 스태프 볼도 파이어볼처럼 불꽃 폭발 (크기는 볼이 맞히는 둘레만큼)
-      scene.add(b.obj);
-      bursts.push(b);
+      addBurst(b);
       onBurst?.(a, at);
     }
     a.mesh.userData.dispose?.(); // 냉기 화살의 안개 재질 (화살마다 따로 옅어진다)
@@ -594,6 +594,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null, 
         if (o) remove(a, false);
       }
     },
+    addBurst, // 터지는 이펙트 { obj, update(dt) → 살아 있나 } 를 장면에 넣고 끝날 때까지 돌린다 (불꽃 폭발: fire-nova.js)
     // char: 쏜 캐릭터 (Character), mine: 내 캐릭터가 쐈는지, pitch: 아래로 기울여 쏘는 각 (점프 공격)
     // bolt: 화살 대신 지팡이 끝에서 마법 에너지 볼 (떨어지지 않고 곧게 날아가며, 막히면 꽂히지 않고 사라진다)
     // power: 화살 시위를 당긴 정도 0~1 (WEAK 참고), 볼은 크기 배수 (다 모아 쏘면 BOLT.big: 터지는 둘레도 그만큼)

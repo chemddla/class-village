@@ -1331,13 +1331,15 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
     },
     // 밀쳐짐 (기사 강베기의 방패 밀치기): (ax, az) 쪽에서 맞을 때보다 k 배 세게 밀려난다. 다치지 않고 움찔하지도 않는다
     shove(ax, az, k = 1) {
-      if (px === null || mon.state === 'gone' || mon.state === 'die' || mon.state === 'spawn') return false;
+      if (px === null || mon.state === 'gone' || mon.state === 'spawn') return false; // 쓰러지는 중에도 밀려난다
       const d = Math.hypot(px - ax, pz - az) || 1;
       kx = ((px - ax) / d) * KNOCK * k;
       kz = ((pz - az) / d) * KNOCK * k;
       sinceHit = 0;
       return true;
     },
+    // m 미터쯤 밀쳐 낸다 (불꽃 폭발). 밀리는 빠르기는 초당 e^-6 배로 줄어 처음 빠르기 ÷ 6 만큼 간다
+    shoveBy(ax, az, m) { return this.shove(ax, az, (m * 6) / KNOCK); },
     // 움찔 (대검 묵직한 날): sec 초 동안 새 공격을 시작하지 못하고, 이미 휘두르는 중이면 닿는 순간이 그만큼 늦어진다
     // (공격 중에 맞아 'hit' 동작으로 끊기지 않을 때도 늦어지게. 다른 화면은 맡은 화면이 보낸 공격 횟수를 따라 그대로 늦게 본다)
     // 지금 방어력 (화상이면 STATUS.burn.def 만큼 덜)
@@ -1401,8 +1403,10 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       const armored = (mon.state === 'attack' && attackT >= 0) || flinchGuard > 0 || !!skill?.active; // 스킬을 쓰는 동안도 버팀
       const d = Math.hypot(px - ax, pz - az) || 1;
       const knock = (armored ? KNOCK * ARMOR_KNOCK : KNOCK) * push;
-      kx = ((px - ax) / d) * knock;
-      kz = ((pz - az) / d) * knock;
+      if (knock > Math.hypot(kx, kz)) { // 더 세게 밀리는 중이면(shove) 그대로 둔다
+        kx = ((px - ax) / d) * knock;
+        kz = ((pz - az) / d) * knock;
+      }
       if (!armored) heading = Math.atan2(ax - px, az - pz); // 때린 쪽을 돌아봄
       hp -= dmg;
       sinceHit = 0;
@@ -1448,9 +1452,8 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
         return;
       }
 
-      // 밀려나기: 처음엔 빠르게, 금방 멈춤
-      px += kx * dt;
-      pz += kz * dt;
+      // 밀려나기: 처음엔 빠르게, 금방 멈춤 (세게 밀려도 벽은 못 뚫는다)
+      if (Math.abs(kx) + Math.abs(kz) > 0.01) [px, pz] = moveWall(px, pz, px + kx * dt, pz + kz * dt);
       const damp = Math.exp(-6 * dt);
       kx *= damp;
       kz *= damp;
