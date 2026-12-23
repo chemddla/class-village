@@ -1089,7 +1089,8 @@ function onBarrier([from, list, n, b]) {
     calcAb();
     stats.hp = Math.min(ab.hpMax, stats.hp + Math.max(0, ab.hpMax - was)); // 축복처럼 늘어난 만큼 지금 체력도 함께
     FX.damage(`보호막 +${n}`, me.x, me.groundY + 2.35, me.z, '#6fbdec');
-    if (from !== sid) toast(`${room.state.players.get(from)?.name ?? '사제'}님의 보호! ${dur}초 동안 보호막 ${n}`);
+    if (from !== sid) toast(`${room.state.players.get(from)?.name ?? '사제'}님의 보호! ${dur}초 동안 보호막 ${n} · 체력 +${b.hp} · 방어력 +${b.def}`);
+    renderInfo();
   }
 }
 // 용기의 노래 · 신속의 노래 (음유시인): 듣는 동안 공격력·속성 공격력 | 공격 속도·이동 속도가 오른다
