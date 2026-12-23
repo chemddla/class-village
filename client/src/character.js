@@ -137,7 +137,7 @@ const ACTS = {
   [ANIM.ROGUE5]: 'daggerStab6', [ANIM.ROGUE6]: 'daggerStab7', [ANIM.ROGUE7]: 'daggerStab8', [ANIM.ROGUE8]: 'daggerStab9', // 로그 5~8타
   [ANIM.STRIKE_CLUB]: 'clubStrike', [ANIM.STRIKE_SWORD]: 'swordStrike', [ANIM.STRIKE_DAGGER]: 'daggerStrike', [ANIM.STRIKE_BOW]: 'bowStrike', [ANIM.STRIKE_BOW_SHOT]: 'bowStrikeShot', [ANIM.STRIKE_STAFF]: 'staffMeditate', // 강타 스킬
   [ANIM.WHIRL]: 'swordWhirl', // 회전베기 (전사 스킬)
-  [ANIM.STRIKE_KNIGHT]: 'knightStrike', [ANIM.WHIRL_KNIGHT]: 'knightWhirl', [ANIM.BLOCK_KNIGHT]: 'knightBlock', [ANIM.GUARD_KNIGHT]: 'knightGuard', [ANIM.KNIGHT_STANCE]: 'knightStance', [ANIM.HEAL_CAST]: 'healCast', [ANIM.BLESS_CAST]: 'blessCast', [ANIM.PROTECT_CAST]: 'protectCast', [ANIM.HEAL_ALL_CAST]: 'healAllCast', [ANIM.BRAVE_SONG]: 'harpSong', [ANIM.MACE_SLAM]: 'maceSlam', // 기사(2차 전직) 강베기 · 회전베기 · 방패 막기
+  [ANIM.STRIKE_KNIGHT]: 'knightStrike', [ANIM.WHIRL_KNIGHT]: 'knightWhirl', [ANIM.BLOCK_KNIGHT]: 'knightBlock', [ANIM.GUARD_KNIGHT]: 'knightGuard', [ANIM.KNIGHT_STANCE]: 'knightStance', [ANIM.HEAL_CAST]: 'healCast', [ANIM.BLESS_CAST]: 'blessCast', [ANIM.PROTECT_CAST]: 'protectCast', [ANIM.HEAL_ALL_CAST]: 'healAllCast', [ANIM.BRAVE_SONG]: 'harpSong', [ANIM.SWIFT_SONG]: 'harpSwift', [ANIM.MACE_SLAM]: 'maceSlam', // 기사(2차 전직) 강베기 · 회전베기 · 방패 막기
   [ANIM.GREAT_SLASH]: 'greatSlash', [ANIM.GREAT_SLASH2]: 'greatSlash2', [ANIM.GREAT_SLASH3]: 'greatSlash3', [ANIM.GREAT_SLASH3C]: 'greatSlash3C', [ANIM.GREAT_STRIKE]: 'greatStrike', [ANIM.GREAT_WHIRL]: 'greatWhirl', [ANIM.GREAT_WHIRL_END]: 'greatWhirlEnd', [ANIM.GREAT_DASH]: 'greatDash', [ANIM.GREAT_AIR]: 'greatAir', [ANIM.GREAT_SLAM]: 'greatSlam', [ANIM.GREAT_THRUST]: 'greatThrust', // 대검사 나무 대검 (villager/great-actions.js)
   [ANIM.TWIN1]: 'twinSlash1', [ANIM.TWIN2]: 'twinSlash2', [ANIM.TWIN3]: 'twinSlash3', [ANIM.TWIN_STRIKE]: 'twinStrike', [ANIM.TWIN_WHIRL]: 'twinWhirl', [ANIM.TWIN_AIR]: 'twinAir', [ANIM.TWIN_SLAM]: 'twinSlam', [ANIM.TWIN_DASH]: 'twinDash', [ANIM.TWIN_GALE]: 'twinGale', [ANIM.TWIN_FLURRY]: 'twinFlurry', // 쌍검사 (2차 전직, villager/dual-actions.js)
   [ANIM.VOLLEY]: 'bowVolley', // 연사 (궁수 스킬)
@@ -198,7 +198,7 @@ function shakeStep(x, z) {
 
 // 로그(단도)가 빠르게 하는 단검 베기: 연속 베기 1~5타 · 대시 베기 (Character.aspd 배로 재생)
 export const QUICK_SWINGS = new Set([ANIM.DAGGER1, ANIM.DAGGER2, ANIM.DAGGER3, ANIM.DAGGER4, ANIM.DAGGER5, ANIM.DAGGER_DASH, ANIM.DAGGER_DASH2, ANIM.ROGUE5, ANIM.ROGUE6, ANIM.ROGUE7]); // 로그 8타(짧은 질풍베기)는 내달리는 거리가 줄지 않게 빼 둔다
-// 공격 속도(Character.tempo: 음유시인 '신나는 가락')가 듣는 동작 = 땅에서 하는 기본 공격. 점프·대시 공격은 떨어지고 달려드는 때와 묶여 있어 뺀다
+// 공격 속도(Character.tempo: 음유시인 '신나는 가락' · '신속의 노래')가 듣는 동작 = 땅에서 하는 기본 공격. 점프·대시 공격은 떨어지고 달려드는 때와 묶여 있어 뺀다
 const BASIC_SWINGS = new Set([ANIM.SMASH, ANIM.SMASH2, ANIM.SMASH3, ANIM.SMASH4, ANIM.SLASH1, ANIM.SLASH2, ANIM.SLASH3, ANIM.SLASH4, ANIM.DAGGER1, ANIM.DAGGER2, ANIM.DAGGER3, ANIM.DAGGER4, ANIM.DAGGER5, ANIM.ROGUE5, ANIM.ROGUE6, ANIM.ROGUE7, ANIM.KNIFE1, ANIM.KNIFE2, ANIM.KNIFE3, ANIM.TWIN1, ANIM.TWIN2, ANIM.TWIN3,
   ANIM.GREAT_SLASH, ANIM.GREAT_SLASH2, ANIM.GREAT_SLASH3, ANIM.GREAT_SLASH3C, ANIM.HEAL_POUND1, ANIM.HEAL_POUND2, ANIM.HEAL_POUND3, ANIM.STAFF_SWING1, ANIM.STAFF_SWING2, ANIM.STAFF_SWING3, ANIM.MACE1, ANIM.MACE2, ANIM.MACE3, ANIM.HARP_STRUM1, ANIM.HARP_STRUM2, ANIM.HARP_STRUM3, ANIM.STAR1, ANIM.STAR2, ANIM.STAR3,
   ANIM.BOW_AIM, ANIM.BOW_SHOT, ANIM.CROSS_SHOT, ANIM.CROSS_SHOT2, ANIM.CROSS_RELOAD, ANIM.STAFF_CAST, ANIM.STAFF_FIRE, ANIM.STAFF_BIG]);

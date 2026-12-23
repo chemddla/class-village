@@ -728,7 +728,7 @@ const ATTACKS = new Set([ANIM.SMASH, ANIM.SMASH2, ANIM.SMASH3, ANIM.SMASH4, ANIM
   ANIM.SLASH1, ANIM.SLASH2, ANIM.SLASH3, ANIM.SLASH4, ANIM.SLASH_AIR, ANIM.SLASH_SLAM, ANIM.SLASH_DASH,
   ANIM.BOW_AIR, ANIM.BOW_SLAM, ANIM.BOW_BACK, ANIM.STAFF_CAST, ANIM.STAFF_CHARGE, ANIM.STAFF_FIRE, ANIM.STAFF_BIG, ANIM.STORM_ZAP, // 활 점프·더블 점프·달리기 공격 · 지팡이
   ANIM.DAGGER1, ANIM.DAGGER2, ANIM.DAGGER3, ANIM.DAGGER4, ANIM.DAGGER5, ANIM.DAGGER_AIR, ANIM.DAGGER_SLAM, ANIM.DAGGER_DASH, ANIM.DAGGER_AIR2, ANIM.DAGGER_DASH2, ANIM.STAR_AIR, ANIM.STAR_AIR2, ANIM.NINJA_DIVE, ANIM.ROGUE5, ANIM.ROGUE6, ANIM.ROGUE7, ANIM.ROGUE8, ANIM.ROGUE_GALE, ANIM.STAR1, ANIM.STAR2, ANIM.STAR3, ANIM.NINJA_DASH,
-  ANIM.STRIKE_CLUB, ANIM.STRIKE_SWORD, ANIM.STRIKE_DAGGER, ANIM.STRIKE_BOW, ANIM.STRIKE_BOW_SHOT, ANIM.STRIKE_STAFF, ANIM.WHIRL, ANIM.VOLLEY, ANIM.STREAM_SHOT, ANIM.BUCKSHOT, ANIM.CROSS_SHOT, ANIM.CROSS_SHOT2, ANIM.FIREBALL, ANIM.FLAMEBALL, ANIM.FIRE_NOVA, ANIM.ICE_ARROW, ANIM.CHAIN_LIGHTNING, ANIM.DISCHARGE, ANIM.ROGUE_HASTE, ANIM.NINJA_STEALTH, ANIM.GALE, ANIM.STRIKE_KNIGHT, ANIM.WHIRL_KNIGHT, ANIM.GUARD_KNIGHT, ANIM.KNIGHT_STANCE, ANIM.HEAL_CAST, ANIM.BLESS_CAST, ANIM.PROTECT_CAST, ANIM.HEAL_ALL_CAST, ANIM.BRAVE_SONG, ANIM.MACE_SLAM, ANIM.CHARGE, ANIM.CHARGE_SHOT, ANIM.CHARGE_SHOT2, ANIM.SURE_SHOT, ANIM.DOG_CALL, // 차지샷 · 백발백중 · 강타 스킬 · 회전베기 · 연사 · 파이어볼 · 질풍베기 · 기사 강베기·회전베기
+  ANIM.STRIKE_CLUB, ANIM.STRIKE_SWORD, ANIM.STRIKE_DAGGER, ANIM.STRIKE_BOW, ANIM.STRIKE_BOW_SHOT, ANIM.STRIKE_STAFF, ANIM.WHIRL, ANIM.VOLLEY, ANIM.STREAM_SHOT, ANIM.BUCKSHOT, ANIM.CROSS_SHOT, ANIM.CROSS_SHOT2, ANIM.FIREBALL, ANIM.FLAMEBALL, ANIM.FIRE_NOVA, ANIM.ICE_ARROW, ANIM.CHAIN_LIGHTNING, ANIM.DISCHARGE, ANIM.ROGUE_HASTE, ANIM.NINJA_STEALTH, ANIM.GALE, ANIM.STRIKE_KNIGHT, ANIM.WHIRL_KNIGHT, ANIM.GUARD_KNIGHT, ANIM.KNIGHT_STANCE, ANIM.HEAL_CAST, ANIM.BLESS_CAST, ANIM.PROTECT_CAST, ANIM.HEAL_ALL_CAST, ANIM.BRAVE_SONG, ANIM.SWIFT_SONG, ANIM.MACE_SLAM, ANIM.CHARGE, ANIM.CHARGE_SHOT, ANIM.CHARGE_SHOT2, ANIM.SURE_SHOT, ANIM.DOG_CALL, // 차지샷 · 백발백중 · 강타 스킬 · 회전베기 · 연사 · 파이어볼 · 질풍베기 · 기사 강베기·회전베기
   ANIM.TWIN1, ANIM.TWIN2, ANIM.TWIN3, ANIM.TWIN_STRIKE, ANIM.TWIN_WHIRL, ANIM.TWIN_AIR, ANIM.TWIN_SLAM, ANIM.TWIN_DASH, ANIM.TWIN_GALE, ANIM.TWIN_FLURRY, ANIM.SET_TRAP]); // 쌍검사 · 사냥꾼 덫 설치
 // 강타: 휘두르는 동안 보는 쪽으로 힘차게 나아간다 ([시작, 끝](초), 가장 빠를 때 m/초. 서버 이동 검사 0.1초에 1.3m 안쪽)
 // 몽둥이 0.6m쯤 · 목검 0.65m쯤(숙이며 크게 베어 내린다) · 단검 0.5m쯤(뛰어오르며)
@@ -885,12 +885,14 @@ let myWorn = []; // 입은 방어구 id (서버 Player.aw: 머리·몸·신발�
 let myTitle = ''; // 단 칭호 id (서버 Player.ti, shared/title.js)
 let myTitleTimes = ''; // 받은 기간제 칭호 'id:끝나는초,…' (서버 Player.tt)
 let myEn = {}; // 제련소에서 강화한 무기·방어구 { id: 수치 } (서버 Player.en, shared/forge.js)
-// 음유시인 (server/healer.js): 듣고 있는 노래가 끝나는 때(ms), 0 이면 없음. tune 신나는 가락(특성) · song 용기의 노래(SKILLS.braveSong)
-const heard = { tune: 0, song: 0 };
-function withSong() { // calcAb 의 끝: 공격력 비율(atkUp) · 이동 속도 · 공격 속도(tempo) · 속성 공격력
+// 음유시인 (server/healer.js): 듣고 있는 노래가 끝나는 때(ms), 0 이면 없음. tune 신나는 가락(특성) · song 용기의 노래(SKILLS.braveSong) · swift 신속의 노래(SKILLS.swiftSong)
+const heard = { tune: 0, song: 0, swift: 0 };
+// 노래로 오르는 이동 속도 배수 · 공격 속도(Character.tempo: 땅에서 하는 기본 공격): 가락과 신속의 노래는 더한다. 대결장·경주장에서는 공격 속도가 오르지 않는다 (이동은 걷는 곳에서 뺀다)
+const songMove = () => 1 + (heard.tune ? JOB2.bard.aura.move : 0) + (heard.swift ? SKILLS.swiftSong.song.move : 0);
+const songTempo = () => (onArena || onRace ? 1 : 1 + (heard.tune ? JOB2.bard.aura.aspd : 0) + (heard.swift ? SKILLS.swiftSong.song.aspd : 0));
+function withSong() { // calcAb 의 끝: 공격력 비율(atkUp) · 이동 속도 · 속성 공격력 (공격 속도는 rogueStep 이 장면마다)
   const T = heard.tune ? JOB2.bard.aura : null, S = heard.song ? SKILLS.braveSong.song : null;
-  if (T || S) ab = { ...ab, atkUp: (T?.atk ?? 0) + (S?.atk ?? 0), move: ab.move * (1 + (T?.move ?? 0)), elemAtk: S ? Object.fromEntries(Object.entries(ab.elemAtk).map(([e, v]) => [e, Math.min(ELEM_ATK_MAX, v + S.elemAtk)])) : ab.elemAtk };
-  if (me) me.tempo = 1 + (T?.aspd ?? 0);
+  if (T || S || heard.swift) ab = { ...ab, atkUp: (T?.atk ?? 0) + (S?.atk ?? 0), move: ab.move * songMove(), elemAtk: S ? Object.fromEntries(Object.entries(ab.elemAtk).map(([e, v]) => [e, Math.min(ELEM_ATK_MAX, v + S.elemAtk)])) : ab.elemAtk };
 }
 function hear(kind, sec) { // sec 0: 그친다
   const on = sec > 0, was = heard[kind] > 0;
@@ -1033,10 +1035,10 @@ function startDogCall(char) {
   if (d) FX.burst('dust', 12, d.x, char.groundY + 0.05, d.z, { floor: char.groundY, ring: true, power: 0.9 }); // 커지는 개 둘레로 먼지
 }
 // ── 힐러 (SKILLS.heal · bless): 십자가를 다 든 순간 서버에 알리면, 서버가 누구에게 얼마인지 정해 모두에게 돌려준다 (server/healer.js) ──
-const HEALER_CAST = { healCast: 'heal', blessCast: 'bless', healAllCast: 'healAll', protectCast: 'protect', harpSong: 'braveSong' }; // 동작 → 스킬
+const HEALER_CAST = { healCast: 'heal', blessCast: 'bless', healAllCast: 'healAll', protectCast: 'protect', harpSong: 'braveSong', harpSwift: 'swiftSong' }; // 동작 → 스킬
 function castHealer(char, id) {
   if (char === me) room?.send('healer', id);
-  HealerFx.release(char, { healAll: 'heal', braveSong: 'brave' }[id] ?? id); // 십자가에서 둥근 빛과 작은 조각
+  HealerFx.release(char, { healAll: 'heal', braveSong: 'brave', swiftSong: 'swift' }[id] ?? id); // 십자가에서 둥근 빛과 작은 조각
   if (id === 'protect') HealerFx.wave(char, SKILLS.protect.range); // 닿는 넓이까지 바닥을 따라 퍼지는 고리
 }
 const charOf = (sid) => (sid === room?.sessionId ? me : others.get(sid)?.char);
@@ -1088,16 +1090,19 @@ function onBarrier([from, list, n, b]) {
     if (from !== sid) toast(`${room.state.players.get(from)?.name ?? '사제'}님의 보호! ${dur}초 동안 보호막 ${n}`);
   }
 }
-// 용기의 노래 (음유시인): 듣는 동안 공격력·속성 공격력이 오른다
-function onSong([from, list]) {
-  const S = SKILLS.braveSong;
+// 용기의 노래 · 신속의 노래 (음유시인): 듣는 동안 공격력·속성 공격력 | 공격 속도·이동 속도가 오른다
+function onSong([from, list, id]) {
+  const S = SKILLS[id], swift = id === 'swiftSong', look = swift ? 'swift' : 'brave';
   for (const sid of list) {
-    HealerFx.received(charOf(sid), 'brave');
-    if (sid !== room.sessionId || !isDown()) HealerFx.floatOn(charOf(sid), 'brave', S.dur); // 듣는 동안 몸 둘레에 작은 음표
+    const c = charOf(sid);
+    HealerFx.received(c, look);
+    if (c && swift) c.swiftUntil = performance.now() + S.dur * 1000; // 친구가 휘두르는 빠르기 · 발밑 바람 (rogueStep)
+    if (sid !== room.sessionId || !isDown()) HealerFx.floatOn(c, look, S.dur); // 듣는 동안 몸 둘레에 작은 음표
     if (sid !== room.sessionId || isDown()) continue;
-    hear('song', S.dur);
-    FX.damage('용기의 노래!', me.x, me.groundY + 2.35, me.z, '#ff7a6b');
-    if (from !== sid) toast(`${room.state.players.get(from)?.name ?? '음유시인'}님의 용기의 노래! ${S.dur}초 동안 공격력 +${Math.round(S.song.atk * 100)}% · 속성 공격력 +${Math.round(S.song.elemAtk * 100)}%`);
+    hear(swift ? 'swift' : 'song', S.dur);
+    FX.damage(`${S.name}!`, me.x, me.groundY + 2.35, me.z, swift ? '#56d8c0' : '#ff7a6b');
+    const up = swift ? `공격 속도 +${Math.round(S.song.aspd * 100)}% · 이동 속도 +${Math.round(S.song.move * 100)}%` : `공격력 +${Math.round(S.song.atk * 100)}% · 속성 공격력 +${Math.round(S.song.elemAtk * 100)}%`;
+    if (from !== sid) toast(`${room.state.players.get(from)?.name ?? '음유시인'}님의 ${S.name}! ${S.dur}초 동안 ${up}`);
   }
 }
 // 신나는 가락 (음유시인 특성): 곁에 있는 동안 서버가 2초마다 알려 준다
@@ -1533,8 +1538,9 @@ function loseHp(dmg) {
   me.sureUntil = me.dogUntil = me.hasteUntil = 0;
   endBless();
   endWard();
-  hear('song', 0); hear('tune', 0);
+  for (const k in heard) hear(k, 0);
   HealerFx.floatOff(me, 'brave');
+  HealerFx.floatOff(me, 'swift');
   clearMyStatus();
   local.act = ANIM.FAINT;
   local.actLeft = local.hurt = actTime(ANIM.FAINT);
@@ -2298,7 +2304,12 @@ function rogueSpeed(char, j2, tool, now) {
   const R = JOB2.rogue;
   return R.swing * (1 + (R.aspd - 1) + (char === me ? rogueHasteK(now) : 0) + (hasteOn(char) ? SKILLS.haste.aspd : 0));
 }
-const rogueMove = () => (rogueOn() && hasteOn(me) ? 1 + SKILLS.haste.move : 1); // 쾌속: 걷는 빠르기 (질풍 +15% 는 JOB2_TOOL.move)
+// 쾌속: 걷는 빠르기 (질풍 +15% 는 JOB2_TOOL.move). 신속의 노래와는 큰 쪽 하나만 듣는다: 노래 몫은 이미 ab.move 에 들었으니 모자란 만큼만 더 곱한다
+const rogueMove = () => {
+  if (!rogueOn() || !hasteOn(me)) return 1;
+  const all = songMove(), tune = all - (heard.swift ? SKILLS.swiftSong.song.move : 0);
+  return Math.max(1, (tune * (1 + SKILLS.haste.move)) / all);
+};
 // 로그 5~8타 (동작 이름 → JOB2.rogue.combo)
 const ROGUE_COMBO = { daggerStab6: JOB2.rogue.combo[0], daggerStab7: JOB2.rogue.combo[1], daggerStab8: JOB2.rogue.combo[2], daggerStab9: JOB2.rogue.combo[3], ninjaDash: JOB2.ninja.dash, ninjaDive: JOB2.ninja.dive }; // ninjaDash: 닌자 대시 공격 (같은 짧은 질풍베기)
 function startHaste(char) {
@@ -2380,12 +2391,14 @@ function rogueStep(now, dt) {
     if (!char) continue;
     const p = sid === 'me' ? null : room?.state.players.get(sid);
     const tool = char === me ? local.tool : char.tool;
-    if (char.anim === ANIM.FAINT) char.hasteUntil = 0; // 친구도 쓰러지면 쾌속이 풀린다
+    if (char.anim === ANIM.FAINT) char.hasteUntil = char.swiftUntil = 0; // 친구도 쓰러지면 쾌속·신속의 노래가 풀린다
+    const swift = char.swiftUntil > now;
+    char.tempo = char === me ? songTempo() : swift ? 1 + SKILLS.swiftSong.song.aspd : 1; // 친구가 가락을 듣는지는 모른다
     char.aspd = rogueSpeed(char, p ? p.j2 : myJ2, tool, now);
     const haste = hasteOn(char) && TOOLS[tool] === 'windDagger'; // 단도를 들고 있을 때만 바람 자국
     stealthFade(char, dt);
     const full = char === me && rogueOn() && rogueHasteK(now) >= JOB2.rogue.haste.max - 1e-6;
-    if (puff && char.root.visible && (haste || full) && (char.speed ?? 0) > 0.5) {
+    if (puff && char.root.visible && (haste || full || swift) && (char.speed ?? 0) > 0.5) {
       FX.burst('warp_grass', haste ? 3 : 1, char.x, char.groundY + 0.06, char.z, { floor: char.groundY, power: 0.35 });
     }
   }
@@ -3216,6 +3229,7 @@ const BUFFS = {
   dogCall: () => me.dogUntil,
   bless: () => myBless?.until,
   braveSong: () => heard.song,
+  swiftSong: () => heard.swift,
   tune: () => heard.tune, // 신나는 가락: 스킬이 아니라 특성이라 남은 초 없이 그림만
   protect: () => myWard?.until, // 보호막이 다 깎여도 체력·방어력은 남는다
   haste: () => me.hasteUntil,
@@ -4734,7 +4748,7 @@ function useSkill(id) {
     // 활은 조준하는 중(아직 화살을 쓰지 않음)이나 쏜 시위가 다 떨린 뒤에 바로 넘어간다
     const el = actTime(local.act) - local.actLeft;
     const bowReady = (bow || BOW_BUFFS.has(anim)) && (local.act === ANIM.BOW_AIM || (local.act === ANIM.BOW_SHOT && el >= REDRAW_AT));
-    const cut = (anim === ANIM.TWIN_FLURRY || anim === ANIM.HEAL_CAST || anim === ANIM.BLESS_CAST || anim === ANIM.PROTECT_CAST || anim === ANIM.HEAL_ALL_CAST || anim === ANIM.BRAVE_SONG || anim === ANIM.MACE_SLAM || anim === ANIM.ROGUE_HASTE) && NEXT_SWING[local.act]; // 연속 베기: 기본 공격을 휘두르는 중이라도 끊고 바로 쓴다
+    const cut = (anim === ANIM.TWIN_FLURRY || anim === ANIM.HEAL_CAST || anim === ANIM.BLESS_CAST || anim === ANIM.PROTECT_CAST || anim === ANIM.HEAL_ALL_CAST || anim === ANIM.BRAVE_SONG || anim === ANIM.SWIFT_SONG || anim === ANIM.MACE_SLAM || anim === ANIM.ROGUE_HASTE) && NEXT_SWING[local.act]; // 연속 베기: 기본 공격을 휘두르는 중이라도 끊고 바로 쓴다
     if (!bowReady && !cut && (!NEXT_SWING[local.act] || el < COMBO_AT[local.act])) {
       // 지팡이·마법책 볼을 쏘는 동작 중에 누른 스킬(명상·아이스 애로우 …)은 버리지 않고 기억해 두었다가 그 동작이 끝나자마자 쓴다
       // (지팡이 볼은 이어 치기 표에 없어 쏘는 1초 가까이 스킬 키를 그냥 무시했다: 명상을 눌러도 바로 시작하지 않았다)

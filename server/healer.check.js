@@ -195,11 +195,30 @@ console.log('healer.check: ok', { '힐 Lv10·20·30': [10, 20, 30].map((l) => he
     assert.ok(!auras.length && !say('h', 'healer', 'braveSong'), '하프를 들어야 한다');
     h2.t = TOOLS.indexOf('woodHarp'); tuneTick();
     assert.deepEqual(auras.map(([s, k]) => [s, k]), ['h', 'a', 'b'].map((s) => [s, 'tune']), '먼 친구·파티 아닌 친구는 빼고');
-    assert.deepEqual(say('h', 'healer', 'braveSong'), ['song', ['h', ['h', 'a', 'b']]]);
+    assert.deepEqual(say('h', 'healer', 'braveSong'), ['song', ['h', ['h', 'a', 'b'], 'braveSong']]);
     assert.equal(say('h', 'healer', 'braveSong'), undefined, '대기 시간');
     assert.ok(B.aura.hold > B.aura.every, '다음 소식이 오기 전에 가락이 끊기지 않는다');
     for (const w of [`${V.dur}초`, `${V.range}m`, `${V.song.atk * 100}%`, `${V.song.elemAtk * 100}%`]) assert.ok(V.desc.includes(w), w);
     for (const k of ['atk', 'aspd', 'move']) assert.ok(B.traitDesc.includes(`+${B.aura[k] * 100}%`), k);
+    // 신속의 노래 (Lv 35): 같은 규칙 · 듣는 동안만 서버가 이동을 더 허용한다
+    const W = SKILLS.swiftSong, xp = h2.xp;
+    assert.ok(knowsSkill('swiftSong', [], 'healer', 35, 'bard') && !knowsSkill('swiftSong', [], 'healer', 34, 'bard') && !knowsSkill('swiftSong', [], 'healer', 40, 'priest'));
+    h2.xp = xpAt(34); assert.equal(say('h', 'healer', 'swiftSong'), undefined, 'Lv 35 부터');
+    h2.xp = xpAt(35); h2.t = TOOLS.indexOf('woodCross'); assert.equal(say('h', 'healer', 'swiftSong'), undefined, '하프를 들어야 한다');
+    h2.t = TOOLS.indexOf('woodHarp');
+    assert.ok(!H.swift('h') && !H.swift('a'));
+    const hpA = hp.a; hp.a = 0;
+    assert.deepEqual(say('h', 'healer', 'swiftSong'), ['song', ['h', ['h', 'b'], 'swiftSong']], '용기의 노래와 따로 센다 · 쓰러진 친구는 빼고');
+    hp.a = hpA;
+    assert.equal(say('h', 'healer', 'swiftSong'), undefined, '대기 시간');
+    assert.ok(H.swift('h') && H.swift('b') && !H.swift('a') && !H.swift('c') && !H.swift('x'));
+    t += W.dur * 1000; assert.ok(H.swift('b'), '늦게 온 이동 소식까지');
+    t += 3000; assert.ok(!H.swift('b'));
+    t += W.cool * 1000; assert.deepEqual(say('h', 'healer', 'swiftSong')[1][1], ['h', 'a', 'b']);
+    H.gone('b'); assert.ok(!H.swift('b'));
+    assert.ok(W.dur < W.cool);
+    for (const w of [`${W.dur}초`, `${W.range}m`, `${W.song.aspd * 100}%`, `${W.song.move * 100}%`]) assert.ok(W.desc.includes(w), w);
+    h2.xp = xp;
     console.log('음유시인: ok');
   }
   // 퇴마사: 생명 흡수 · 심판의 일격

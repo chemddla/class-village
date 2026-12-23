@@ -12,6 +12,7 @@ const C = {
   protect: { main: '#8fd4fb' },
   song: { main: '#86d6ff' }, // 신나는 가락
   brave: { main: '#ff7a6b' }, // 용기의 노래
+  swift: { main: '#56d8c0' }, // 신속의 노래
 };
 const clamp = (x) => Math.max(0, Math.min(1, x));
 const out3 = (x) => 1 - (1 - clamp(x)) ** 3;
@@ -74,7 +75,7 @@ const DRAW = {
 let scene = null;
 const live = [], spare = {}, tex = {};
 const PLANE = new THREE.PlaneGeometry(1, 1);
-const BIT = { heal: 'plus', bless: 'star', protect: 'shield', song: 'note', brave: 'note' }; // 흩날리는 조각: 힐은 더하기, 축복은 별, 보호는 방패
+const BIT = { heal: 'plus', bless: 'star', protect: 'shield', song: 'note', brave: 'note', swift: 'note' }; // 흩날리는 조각: 힐은 더하기, 축복은 별, 보호는 방패
 function piece(shape, kind, life, fn, wait = 0) { // fn(m, k): k = 0 → 1
   if (!scene || live.length > 120) return; // 여럿이 한꺼번에 써도 그리기가 끝없이 늘지 않게
   const id = `${shape}_${kind}`;
@@ -193,12 +194,13 @@ export function received(char, kind) {
   }
 }
 
-// ── 버프가 이어지는 동안 몸 둘레를 천천히 떠다니는 조각: 축복은 별, 용기의 노래는 음표, 보호는 방패 (둥근 막이 깨진 뒤에만) ── 반 전체가 받아도 종류마다 한 번에 그린다
+// ── 버프가 이어지는 동안 몸 둘레를 천천히 떠다니는 조각: 축복은 별, 용기·신속의 노래는 음표, 보호는 방패 (둥근 막이 깨진 뒤에만) ── 반 전체가 받아도 종류마다 한 번에 그린다
 const EACH = 4, MAX = 160;
 // on: 캐릭터 → { from 나타나는 때, until 끝나는 때 } (ms) · spin 도는 빠르기 · r 반지름 · y 높이 · 둘을 함께 받아도 겹치지 않게 서로 반대로, 다른 높이로 돈다
 const FLOAT = {
   bless: { on: new Map(), mesh: null, spin: 0.9, r: 0.58, y: 0.45, size: 0.12 },
   brave: { on: new Map(), mesh: null, spin: -0.75, r: 0.68, y: 0.6, size: 0.16 },
+  swift: { on: new Map(), mesh: null, spin: 2.4, r: 0.56, y: 0.2, size: 0.14 }, // 다리 높이에서 빠르게
   protect: { on: new Map(), mesh: null, spin: 0.6, r: 0.66, y: 0.4, size: 0.24, wait: (char, now) => char.shieldUntil > now }, // wait: 이러는 동안은 나오지 않는다
 };
 let time = 0;

@@ -1,8 +1,8 @@
 // 힐러 (서버): 힐·축복을 파티 친구에게 전하고, 환영·환대로 더할 몫을 알려 준다 (수치는 shared/healer.js · SKILLS)
 // 학생 체력은 그 학생 화면이 세므로, 서버는 누구에게 얼마인지만 정해 알리고 화면이 자기 체력에 더한다
-// 화면에서 받는 것: 'healer' 'heal' | 'bless' (나무 십자가를 든 순간) · 'healAll' | 'protect' (사제, 십장을 든 순간) · 'braveSong' (음유시인, 하프를 든 순간) · 'healGot' 실제로 찬 체력 (환영 퀘스트용)
+// 화면에서 받는 것: 'healer' 'heal' | 'bless' (나무 십자가를 든 순간) · 'healAll' | 'protect' (사제, 십장을 든 순간) · 'braveSong' | 'swiftSong' (음유시인, 하프를 든 순간) · 'healGot' 실제로 찬 체력 (환영 퀘스트용)
 // 화면으로 보내는 것: 'healed' [힐러 sid, [[sid, 회복량], …]] · 'blessed' [힐러 sid, [sid, …], { hp, atk, def }] (둘 다 모두에게: 빛 효과를 함께 본다)
-//   음유시인: 'song' [음유시인 sid, [sid, …]] (모두에게) · 'tune' (신나는 가락을 듣는 학생에게만)
+//   음유시인: 'song' [음유시인 sid, [sid, …], 스킬 이름] (모두에게) · 'tune' (신나는 가락을 듣는 학생에게만)
 //   사제: 'barrier' [사제 sid, [sid, …], 보호막 양, { hp, def }] (모두에게) · 'aura' 회복량 (받는 학생에게만)
 import { JOB2, SKILLS, TOOLS, fromCm, inField, knowsSkill, levelOf, upList } from '../shared/world.js';
 import { inDungeon } from '../shared/dungeon.js';
@@ -11,13 +11,15 @@ import { crossAtk, healAmount, blessAmount, barrierAmount, wardAmount, auraAmoun
 import { skillList, questHeal } from './shop.js';
 import { job2Heal } from './job2.js';
 
-const CASTS = ['heal', 'bless', 'healAll', 'protect', 'braveSong'];
+const CASTS = ['heal', 'bless', 'healAll', 'protect', 'braveSong', 'swiftSong'];
 const COOL_SLACK = 0.8; // 통신이 밀린 만큼은 봐준다 (다시 쓰기까지의 이만큼은 지나야 함)
+const SWIFT_SLACK = 2000; // 노래가 끝난 뒤에도 늦게 오는 이동 소식만큼 허용치를 더 둔다 (ms)
 const GOT_TIME = 5000; // 회복했다는 답을 기다리는 시간 (ms)
 
 export function setupHealer(room, now = Date.now) {
   const castAt = new Map(); // 'sid:스킬' → 마지막으로 쓴 때
   const blessOf = new Map(); // sid → { until, hp, atk, def } (받고 있는 축복) · from 건 힐러 sid
+  const swiftOf = new Map(); // sid → 신속의 노래가 끝나는 때 (이동 허용치: server/index.js 'm')
   const pending = new Map(); // 회복 받은 sid → { from: 힐러 sid, n: 회복량, until }
   const players = room.state.players;
   const blessNow = (sid) => { const b = blessOf.get(sid); return b && b.until > now() ? b : null; };
@@ -75,8 +77,10 @@ export function setupHealer(room, now = Date.now) {
       room.broadcast('barrier', [sid, [sid, ...near(sid, S.range).map(([o]) => o)], barrierAmount(atk), wardAmount(atk)]);
       return;
     }
-    if (id === 'braveSong') {
-      room.broadcast('song', [sid, [sid, ...near(sid, S.range).map(([o]) => o)]]);
+    if (S.song) {
+      const list = [sid, ...near(sid, S.range).map(([o]) => o)];
+      if (S.song.move) for (const o of list) swiftOf.set(o, t + S.dur * 1000 + SWIFT_SLACK);
+      room.broadcast('song', [sid, list, id]);
       return;
     }
     const b = blessAmount(atkNow(sid, p, 0)); // 축복은 받고 있는 축복을 빼고 셈한다 (이어 걸 때마다 커지지 않게)
@@ -105,6 +109,7 @@ export function setupHealer(room, now = Date.now) {
     lootAdd: (sid) => aura(sid, 'hospitality', 'lootAdd'), // 부산물 기본 확률의 이만큼을 더 (환대)
     blessed: (sid) => !!blessNow(sid),
     blesser: (sid) => blessNow(sid)?.from ?? null, // 지금 받고 있는 축복을 건 힐러
-    gone(sid) { blessOf.delete(sid); pending.delete(sid); for (const id of CASTS) castAt.delete(`${sid}:${id}`); },
+    swift: (sid) => (swiftOf.get(sid) ?? 0) > now(), // 신속의 노래를 듣는 중 (빨라진 만큼 이동을 허용)
+    gone(sid) { blessOf.delete(sid); swiftOf.delete(sid); pending.delete(sid); for (const id of CASTS) castAt.delete(`${sid}:${id}`); },
   };
 }

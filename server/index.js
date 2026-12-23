@@ -1731,7 +1731,7 @@ class VillageRoom extends Room {
       const dist = Math.hypot(x - prev.x, z - prev.z);
       // 허용 거리: 달리기 속도 × 시간 × 여유를 '모아 둔 여유(b)'에 쌓고, 움직인 만큼 쓴다 (+ 작은 오차).
       // 메시지 사이 시간만 보면, 통신이 잠깐 밀려 두 메시지가 한꺼번에 도착할 때(사이 시간 0) 달리던 학생이 뒤로 튕긴다
-      const run = RUN_SPEED * 1.6 * (p.j2 === 'rogue' ? 1 + SKILLS.haste.move : 1); // 로그는 쾌속으로 더 빨라지는 몫까지 (신발·패시브·질풍에 곱해져 1.6배를 넘으면 여유가 바닥나, 통신이 밀려 소식이 몰려올 때 뒤로 튕긴다)
+      const run = RUN_SPEED * 1.6 * (p.j2 === 'rogue' ? 1 + SKILLS.haste.move : 1) * (this.healer.swift(client.sessionId) ? 1 + SKILLS.swiftSong.song.move : 1); // 로그는 쾌속으로 더 빨라지는 몫까지 (신발·패시브·질풍에 곱해져 1.6배를 넘으면 여유가 바닥나, 통신이 밀려 소식이 몰려올 때 뒤로 튕긴다)
       const budget = Math.min((prev.b ?? 0) + run * dt, run * 1.5 + (Date.now() - (prev.stepAt ?? 0) < 600 ? JOB2.ninja.step.dist + 0.3 : 0) + (Date.now() - (prev.slipAt ?? 0) < 800 ? prev.slipD ?? 0 : 0)); // 닌자 대시 · 어쌔신 미끄러지기 직후에는 그 몫만큼 상한도 더
       const tp = prev.tp ?? 0; // 텔레포트를 알렸으면 이번 한 번만 그만큼 더 (마법사 2차)
       const cuffed = p.cuff; // 수갑 찬 동안은 제자리 (동작 번호만 받는다)

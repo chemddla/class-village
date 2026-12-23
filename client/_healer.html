@@ -3,7 +3,7 @@
 #ctl{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:max-content;max-width:96vw}
 button{font:inherit;font-size:15px;font-weight:700;color:#4a3525;background:#fff8e6;border:2px solid #4a3525;border-radius:12px;padding:8px 13px;box-shadow:0 3px 0 #4a3525;cursor:pointer;touch-action:none;user-select:none}
 button.on{background:#ffe07a}</style></head>
-<body><div id="ctl"><button id="hit">내려찍기 (누르고 있기)</button><button id="dash">대시 공격</button><button id="air">점프 공격</button><button id="slam">더블 점프 공격</button><button id="heal">힐</button><button id="bless">축복</button><button id="healAll">다수 회복 (사제)</button><button id="maceslam">심판의 일격 (퇴마사)</button><button id="song">용기의 노래 (음유시인)</button><button id="staff">십장</button><button id="slow">느리게</button><button id="gear">무기: 나무 십자가</button><button id="bear">곰발톱</button><button id="view">보는 쪽 바꾸기</button></div>
+<body><div id="ctl"><button id="hit">내려찍기 (누르고 있기)</button><button id="dash">대시 공격</button><button id="air">점프 공격</button><button id="slam">더블 점프 공격</button><button id="heal">힐</button><button id="bless">축복</button><button id="swift">신속의 노래</button><button id="healAll">다수 회복 (사제)</button><button id="maceslam">심판의 일격 (퇴마사)</button><button id="song">용기의 노래 (음유시인)</button><button id="staff">십장</button><button id="slow">느리게</button><button id="gear">무기: 나무 십자가</button><button id="bear">곰발톱</button><button id="view">보는 쪽 바꾸기</button></div>
 <script type="module">
 // 힐러 동작과 이펙트 보기: 게임과 같은 캐릭터(character.js)·이펙트(fx.js · healer-fx.js)로 보여 준다. 옆의 친구가 힐·축복을 함께 받는다
 import * as THREE from 'three';
@@ -39,6 +39,7 @@ Character.onHit = (c, name) => {
   if (name === 'maceSlam') { FX.burst('stone', 12, c.x, 0.05, c.z, { floor: 0, ring: true, power: 1.2 }); FX.burst('dust', 16, c.x, 0.1, c.z, { floor: 0, ring: true, power: 1.4 }); }
   if (name === 'protectCast') { H.release(c, 'protect'); for (const t of [me, pal]) { H.received(t, 'protect'); t.shieldUntil = performance.now() + 10000; } }
   if (name === 'harpSong') { H.release(c, 'brave'); for (const t of [me, pal]) { H.received(t, 'brave'); H.floatOn(t, 'brave', 20); } }
+  if (name === 'harpSwift') { H.release(c, 'swift'); for (const t of [me, pal]) { H.received(t, 'swift'); H.floatOn(t, 'swift', 20); } }
   if (name === 'blessCast') { H.release(c, 'bless'); for (const t of [me, pal]) { H.received(t, 'bless'); H.floatOn(t, 'bless', 30); } }
 };
 const VIEWS = [[2.2, 2.7, 6.6], [-6.4, 1.9, 1.6], [0.6, 6.2, 6.4], [1.4, 3.2, -6.6]]; let view = 0;
@@ -47,7 +48,7 @@ const size = () => { renderer.setSize(innerWidth, innerHeight); cam.aspect = inn
 addEventListener('resize', size); size(); look();
 let held = false, slow = false, act = 0, el = 0;
 const NEXT = { [ANIM.HARP_STRUM1]: ANIM.HARP_STRUM2, [ANIM.HARP_STRUM2]: ANIM.HARP_STRUM3, [ANIM.HARP_STRUM3]: ANIM.HARP_STRUM2, [ANIM.MACE1]: ANIM.MACE2, [ANIM.MACE2]: ANIM.MACE3, [ANIM.STAFF_SWING1]: ANIM.STAFF_SWING2, [ANIM.STAFF_SWING2]: ANIM.STAFF_SWING3, [ANIM.HEAL_POUND1]: ANIM.HEAL_POUND2, [ANIM.HEAL_POUND2]: ANIM.HEAL_POUND3, [ANIM.HEAL_POUND3]: ANIM.HEAL_POUND2 };
-const DUR = { [ANIM.HEAL_DASH]: 0, [ANIM.HEAL_AIR]: 0, [ANIM.HEAL_SLAM]: 0, [ANIM.JUMP]: 0, [ANIM.FLIP]: 0, [ANIM.HEAL_CAST]: 0, [ANIM.BLESS_CAST]: 0, [ANIM.PROTECT_CAST]: 0, [ANIM.HEAL_ALL_CAST]: 0, [ANIM.BRAVE_SONG]: 0, [ANIM.MACE_SLAM]: 0 };
+const DUR = { [ANIM.HEAL_DASH]: 0, [ANIM.HEAL_AIR]: 0, [ANIM.HEAL_SLAM]: 0, [ANIM.JUMP]: 0, [ANIM.FLIP]: 0, [ANIM.HEAL_CAST]: 0, [ANIM.BLESS_CAST]: 0, [ANIM.PROTECT_CAST]: 0, [ANIM.HEAL_ALL_CAST]: 0, [ANIM.BRAVE_SONG]: 0, [ANIM.SWIFT_SONG]: 0, [ANIM.MACE_SLAM]: 0 };
 const start = (a) => { act = a; el = 0; me.setAnim(a); const G = a === ANIM.HEAL_CAST || a === ANIM.HEAL_ALL_CAST ? H.GATHER.heal : a === ANIM.BLESS_CAST ? H.GATHER.bless : a === ANIM.PROTECT_CAST ? H.GATHER.protect : null; if (G) FX.gather((o) => { const s = me.villager.rig.rightSocket; return (s.getObjectByName(G.tip) ?? s).getWorldPosition(o); }, { ...G, alive: () => me.anim === a }); };
 let queue = null; // [이어받을 동작, 그때(초)]
 const jumpHit = (jump, hit, at) => { start(jump); queue = [hit, at]; };
@@ -82,6 +83,7 @@ $('heal').onclick = () => start(ANIM.HEAL_CAST);
 $('bless').onclick = () => start(ANIM.BLESS_CAST);
 $('maceslam').onclick = () => { me.tool = TOOLS.indexOf('woodMace'); start(ANIM.MACE_SLAM); };
 $('song').onclick = () => { me.tool = TOOLS.indexOf('woodHarp'); start(ANIM.BRAVE_SONG); };
+$('swift').onclick = () => { me.tool = TOOLS.indexOf('woodHarp'); start(ANIM.SWIFT_SONG); };
 $('healAll').onclick = () => start(ANIM.HEAL_ALL_CAST);
 $('staff').onclick = (e) => { me.tool = TOOLS.indexOf(e.target.classList.toggle('on') ? 'crossStaff' : 'woodCross'); };
 $('slow').onclick = (e) => { slow = !slow; e.target.classList.toggle('on', slow); };

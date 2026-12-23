@@ -124,6 +124,7 @@ export const ANIM = {
   MACE1: 240, MACE2: 241, MACE3: 242, // 퇴마사 메이스 기본 공격 1~3타: 내려치기 → 후려치기 → 땅 찍기 (client/src/villager/mace-actions.js)
   MACE_SLAM: 253, // 퇴마사 Lv 30 액티브 '심판의 일격': 앞으로 뛰어올라 메이스로 땅을 내려찍는다
   BRAVE_SONG: 249, // 음유시인 Lv 30 액티브 '용기의 노래': 고개를 들고 하프를 크게 세 번 훑는다 (client/src/villager/harp-actions.js)
+  SWIFT_SONG: 244, // 음유시인 Lv 35 액티브 '신속의 노래': 하프를 낮고 빠르게 네 번 훑고 한 발 내디디며 팔을 뻗는다 (client/src/villager/harp-actions.js)
   HEAL_ALL_CAST: 239, // 사제 Lv 30 액티브 '다수 회복': 지팡이를 머리 위로 번쩍 든다
   PROTECT_CAST: 238, // 사제 Lv 35 액티브 '보호': 지팡이를 몸 앞에 곧게 세워 든다
   HEAL_DASH: 235, HEAL_AIR: 236, HEAL_SLAM: 237, // 힐러 십자가 대시 공격(옆으로 크게 휘둘러 치기) · 점프 공격(대각선으로 내려치기) · 더블 점프 공격(착지하며 땅 찍기)
@@ -597,6 +598,12 @@ export const SKILLS = {
   braveSong: { name: '용기의 노래', icon: '🎶', type: 'active', job: 'healer', j2: 'bard', lv: 30, mp: 40, cool: 40, dur: 20, range: 10, song: { atk: 0.1, elemAtk: 0.15 }, key: 'D',
     weapons: { woodHarp: ANIM.BRAVE_SONG },
     desc: '20초 동안 나와 10m 안의 파티 친구들의 공격력을 10%, 모든 속성 공격력을 15% 올려요' },
+  // 신속의 노래 (음유시인 Lv 35 액티브): dur 초 동안 나와 range m 안의 파티 친구 모두의 공격 속도 +song.aspd · 이동 속도 +song.move (신나는 가락과 더한다)
+  //   공격 속도는 땅에서 하는 기본 공격에만 듣는다 (client/src/character.js BASIC_SWINGS). 음유시인이 여럿이어도 겹치지 않는다. 로그의 쾌속과 겹치면 이동은 큰 쪽만 (main.js rogueMove)
+  //   move 를 올리면 서버의 이동 허용치도 따라 오른다 (server/index.js 'm')
+  swiftSong: { name: '신속의 노래', icon: '🎼', type: 'active', job: 'healer', j2: 'bard', lv: 35, mp: 40, cool: 40, dur: 20, range: 10, song: { aspd: 0.2, move: 0.15 }, key: 'F',
+    weapons: { woodHarp: ANIM.SWIFT_SONG },
+    desc: '20초 동안 나와 10m 안의 파티 친구들의 공격 속도를 20%, 이동 속도를 15% 올려요. 공격 속도는 땅에서 하는 기본 공격에 들어요' },
   // 심판의 일격 (퇴마사 Lv 30 액티브): 앞으로 dist m 뛰어올라 땅을 내려찍어, 찍은 자리 둘레 radius m 의 몬스터를 모두 치고 stun 초 동안 기절시킨다. 뛰는 동안은 맞아도 끊기지 않는다
   maceSlam: { name: '심판의 일격', icon: '🔨', type: 'active', job: 'healer', j2: 'exorcist', lv: 30, mp: 35, cool: 9, power: 3.2, dist: 3.5, radius: 2.6, stun: 1, key: 'D',
     weapons: { woodMace: ANIM.MACE_SLAM },

@@ -48,6 +48,36 @@ ACTIONS.harpStrum1 = strum(0, 1);
 ACTIONS.harpStrum2 = strum(1.8, -1);
 ACTIONS.harpStrum3 = strum(-1.3, 1);
 
+// 신속의 노래: 무릎을 낮춘 채 발끝을 번갈아 구르며 줄을 짧고 빠르게 네 번 훑고, 네 번째에 한 발 내디디며 오른팔을 앞으로 뻗는다 (hitAt: 노래가 퍼진다)
+const SWIFT = { sec: 1.1, sweeps: [0.12, 0.28, 0.44, 0.6], hit: 0.6, end: 0.82 };
+const REACH = { 'shoulderR.rx': -1.45, 'shoulderR.ry': 0.15, 'shoulderR.rz': -0.2, 'elbowR.rx': -0.25, 'handR.rx': -0.2, 'handR.rz': 0 }; // 앞으로 뻗은 오른팔
+ACTIONS.harpSwift = {
+  duration: SWIFT.sec, hitAt: SWIFT.hit / SWIFT.sec, equip: 'woodCross', rate: 35, blendOut: 1,
+  fn(u, P, fx) {
+    const s = u * SWIFT.sec, ease = (a, b) => { const k = Math.min(1, Math.max(0, (s - a) / (b - a))); return k * k * (3 - 2 * k); };
+    ACTIONS.idle(0, P, fx);
+    const back = 1 - ease(SWIFT.end, SWIFT.sec), go = ease(SWIFT.hit - 0.05, SWIFT.hit + 0.07) * back;
+    crouch(P, kf(s, [0, 0], [0.1, 0.35], [0.5, 0.4], [SWIFT.hit, 0.6], [SWIFT.end, 0.4], [SWIFT.sec, 0]));
+    // 발 구르기: 훑을 때마다 왼발 · 오른발 번갈아 들었다 딛고, 마지막에는 왼발을 앞으로
+    SWIFT.sweeps.forEach((t, i) => {
+      const leg = i % 2 ? 'L' : 'R', lift = ease(t - 0.12, t - 0.05) * (1 - ease(t - 0.05, t + 0.02));
+      P[`hip${leg}.rx`] -= 0.55 * lift; P[`knee${leg}.rx`] += 0.8 * lift;
+    });
+    P['hipL.rx'] -= 0.42 * go; P['hipR.rx'] += 0.3 * go;
+    Object.assign(P, HARP_HAND);
+    let k = 0;
+    for (const t of SWIFT.sweeps) k += (ease(t - 0.09, t - 0.03) * -1.1 + ease(t - 0.03, t + 0.04) * 2.6) * (1 - ease(t + 0.04, t + 0.08));
+    sweep(P, k * back);
+    for (const j in REACH) P[j] += (REACH[j] - P[j]) * go;
+    const sway = Math.sin((s / 0.32) * Math.PI * 2) * 0.06 * ease(0, 0.1) * (1 - ease(0.5, SWIFT.hit));
+    P['spine.rz'] = (P['spine.rz'] ?? 0) + sway;
+    P['spine.rx'] = (P['spine.rx'] ?? 0) + (0.12 * ease(0, 0.12) + 0.08 * go) * back; // 낮게 숙인 채
+    P['spine.ry'] = (P['spine.ry'] ?? 0) + 0.22 * go; // 뻗는 오른쪽 어깨가 앞으로
+    P['head.ry'] = (P['head.ry'] ?? 0) - 0.18 * go;
+    P['head.rx'] = (P['head.rx'] ?? 0) - 0.12 * back * ease(0, 0.12);
+  },
+};
+
 // 용기의 노래: 몸을 낮췄다가 고개를 들고 일어서며 줄을 크게 세 번 훑는다. 세 번째에 노래가 퍼진다 (hitAt)
 const SONG = { sec: 1.4, sweeps: [0.2, 0.5, 0.85], hit: 0.85, end: 1.15 };
 ACTIONS.harpSong = {

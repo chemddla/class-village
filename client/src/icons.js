@@ -173,6 +173,8 @@ const CUSTOM = {
   healAll: [['path', { d: 'M10 21C5 17 2 14 2 10.4A4.2 4.2 0 0 1 10 8.6a4.2 4.2 0 0 1 8 1.8C18 14 15 17 10 21z', wash: '#7fd98a' }], ['path', { d: 'M19 2v5M16.5 4.5h5', wash: 'none' }], ['path', { d: 'M20 16.5v5M17.5 19h5', wash: 'none' }]],
   // 음유시인: 용기의 노래 = 큰 음표와 위로 오르는 화살표 · 신나는 가락 = 이어진 음표 둘
   braveSong: [['path', { d: 'M10 17V3l5 3.5', wash: 'none' }], ['ellipse', { cx: '6.2', cy: '17.2', rx: '4', ry: '3.4', wash: '#ff7a6b' }], ['path', { d: 'M18.5 21V11M15 14.5l3.5-3.5 3.5 3.5', wash: 'none' }]],
+  // 신속의 노래: 바람줄 셋을 끌며 나아가는 음표
+  swiftSong: [['path', { d: 'M16.5 17V3l5 3.5', wash: 'none' }], ['ellipse', { cx: '12.7', cy: '17.2', rx: '4', ry: '3.4', wash: '#56d8c0' }], ['path', { d: 'M4.5 5.5h7M2 11h7.5M3 17h2.5', wash: 'none' }]],
   tune: [['path', { d: 'M9 17V5.5L20.5 3v11.5', wash: 'none' }], ['ellipse', { cx: '5.6', cy: '17.6', rx: '3.6', ry: '3.2', wash: '#8fd4fb' }], ['ellipse', { cx: '17', cy: '15.2', rx: '3.6', ry: '3.2', wash: '#8fd4fb' }]],
   // 심판의 일격 (퇴마사 스킬): 땅을 내려찍는 메이스와 튀는 금
   maceSlam: [['path', { d: 'M12.5 10.5L20.5 2.5', wash: 'none' }], ['path', { d: 'M8.5 5.5l5 1.5 1.5 5-4 4-5-1.5-1.5-5z', wash: '#e6b06a' }], ['path', { d: 'M2.5 21h19M17 17l3-2.5M3 17.5L2 15', wash: 'none' }]],
