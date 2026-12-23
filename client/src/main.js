@@ -2462,8 +2462,8 @@ function chainStep(now) {
       const grow = i === 0 ? reach : Math.min(1, Math.max(0, (el - 90 - (i - 1) * 25) / 70)); // 첫 몬스터에 닿은 뒤 둘레로 차례로 뻗어 나간다
       if (grow <= 0) return;
       const tip = a.clone().lerp(b, grow);
-      zaps.set(`ch${key}${c.id}_${i}`, [a, tip], { w: i ? 1.35 : 1.6, dots: false, alpha: A, core: '#ffffff', halo: '#ff9a00', haloA: 0.62 });
-      zaps.set(`ch${key}${c.id}_${i}b`, [a, tip], { w: 0.45, dots: false, alpha: A, core: '#fff3a0', halo: '#ffd000', haloA: 0.35 });
+      zaps.set(`ch${key}${c.id}_${i}`, [a, tip], { w: i ? 1.35 : 1.6, dots: false, alpha: A, core: '#ffffff', halo: '#ffd75a', haloA: 0.62 });
+      zaps.set(`ch${key}${c.id}_${i}b`, [a, tip], { w: 0.45, dots: false, alpha: A, core: '#fffbe0', halo: '#ffdf7a', haloA: 0.35 });
     });
     // 이어진 몬스터마다 몸 둘레로 작은 번개가 바깥으로 튄다 (전기 공 같은)
     if (fade > 0.3) pos.forEach((p, i) => {
@@ -2472,7 +2472,7 @@ function chainStep(now) {
       for (let k = 0; k < 2; k++) {
         const ang = Math.random() * Math.PI * 2, up = (Math.random() - 0.3) * 0.5, len = 0.35 + Math.random() * 0.25;
         const q = p.clone().add(chV.set(Math.sin(ang) * len, up, Math.cos(ang) * len));
-        zaps.set(`ch${key}${c.id}_o${i}_${k}`, [p.clone().lerp(q, 0.35), q], { w: 0.5, dots: false, alpha: A, core: '#ffffff', halo: '#ff9a00', haloA: 0.5 });
+        zaps.set(`ch${key}${c.id}_o${i}_${k}`, [p.clone().lerp(q, 0.35), q], { w: 0.5, dots: false, alpha: A, core: '#ffffff', halo: '#ffd75a', haloA: 0.5 });
       }
     });
     // 전류: 매 지지기마다 손 → 모든 줄기를 차례로 크고 하얀 덩이가 훑고 지나간다
