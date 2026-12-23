@@ -124,6 +124,7 @@ import { createAegomBoss } from './monsters/aegom.js';
 import { createForestBoss } from './monsters/forestboss.js';
 import { createArrows } from './arrows.js';
 import { createZaps } from './zap.js';
+import { coil, hoop, crawl, makeRise, drawRise, RISE } from './storm-paths.js';
 import { createNets } from './net-throw.js';
 import { setupJoin } from './join.js';
 import { ICO, fillIcons } from './icons.js';
@@ -1181,6 +1182,7 @@ function monHitFrom(sid, id, ax, az, dmg, k, st = 0, burn = 0, el = 'neutral', f
   const gy = (others.get(sid)?.char ?? me)?.groundY ?? 0; // 때린 학생이 선 땅 높이
   if (k && TOOLS[charOf(sid)?.tool] === 'flameStaff') hitEmbers(h.x, gy + h.y, h.z, h.x - ax, h.z - az, k > 1);
   else if (k && TOOLS[charOf(sid)?.tool] === 'frostBook') hitFrost(h.x, gy + h.y, h.z, h.x - ax, h.z - az, k > 1);
+  else if (k && TOOLS[charOf(sid)?.tool] === 'stormBand') { zaps.sparks(h.x, gy + h.y, h.z, { floor: gy, crit: k > 1 }); if (charOf(sid).anim === ANIM.DISCHARGE) riseAt(mon); }
   else if (k) FX.hitStars(h.x, gy + h.y, h.z, { floor: gy, crit: k > 1 });
   showDamage(h.dmg, k, h.x, gy + h.y + 0.5, h.z, elemOn(mon, el), el); // 때린 학생 화면과 같은 속성 색·약점 크기
 }
@@ -1342,7 +1344,7 @@ function monCenter(mon, out) {
   }
   return out.copy(mon.root.position).setY(mon.root.position.y + m.y);
 }
-// 매 장면: 감전된 몬스터 몸 둘레에 짧은 번개가 탁탁 튄다 (모든 화면)
+// 매 장면: 감전된 몬스터 몸을 타고 실번개가 기어 다니고 가끔 불티가 튄다 (모든 화면)
 let shockFxAt = 0;
 const shockV = new THREE.Vector3();
 function shockStep(now) {
@@ -1354,9 +1356,8 @@ function shockStep(now) {
     if (!mon.root.visible) continue;
     monCenter(mon, shockV);
     const r = monMid.get(mon).r;
-    const a = Math.random() * Math.PI * 2, p0 = shockV.clone().add(new THREE.Vector3(Math.sin(a) * r, (Math.random() - 0.3) * r, Math.cos(a) * r));
-    const b = a + 0.8 + Math.random(), p1 = shockV.clone().add(new THREE.Vector3(Math.sin(b) * r, (Math.random() - 0.3) * r, Math.cos(b) * r));
-    shockArcs.push({ key: `shock${i++}`, pts: [p0, shockV.clone().lerp(p0, 0.3).lerp(p1, 0.4), p1], until: now + 90 });
+    for (let k = 0; k < 2; k++) shockArcs.push({ key: `shock${i++}`, pts: crawl(shockV, r), until: now + 90 });
+    if (Math.random() < 0.25) zaps.sparks(shockV.x, shockV.y, shockV.z, { n: 1, floor: mon.root.position.y, power: 0.6 });
   }
 }
 const shockArcs = []; // 감전 번개 (잠깐 보였다 사라진다)
@@ -2232,7 +2233,7 @@ function zapHit() {
     if (!m) return;
     reportHit(mon, m, me.x, me.z, k, 0, 0, el, 0, tryShock(mon, m, k, el));
     any ||= k > 0;
-    if (k) FX.burst('star', 3, m.x, me.groundY + m.y, m.z, { floor: me.groundY, spread: Math.PI, power: 0.5 });
+    if (k) zaps.sparks(m.x, me.groundY + m.y, m.z, { floor: me.groundY, crit: k > 1 });
     showDamage(m.dmg, k, m.x, me.groundY + m.y + 0.5, m.z, em, el);
   });
   if (tg.length && local.zapT - local.zapWorn >= 1) { local.zapWorn = local.zapT; wearTool('stormBand'); } // 1초에 한 번 닳는다
@@ -2428,7 +2429,7 @@ function chainHit(c) {
     }
     reportHit(mon, m, me.x, me.z, k, 0, 0, el, 0, sk);
     any ||= k > 0;
-    if (k) FX.burst('star', 2, m.x, me.groundY + m.y, m.z, { floor: me.groundY, spread: Math.PI, power: 0.45 });
+    if (k) zaps.sparks(m.x, me.groundY + m.y, m.z, { n: 4, floor: me.groundY, crit: k > 1 });
     showDamage(m.dmg, k, m.x, me.groundY + m.y + 0.5, m.z, em, el);
   }
   if (any) FX.hitstop(0.012);
@@ -2459,24 +2460,20 @@ function chainStep(now) {
     const pos = c.tg.map((t) => monCenter(t.mon, new THREE.Vector3()));
     const reach = Math.min(1, el / 90); // 손에서 첫 몬스터까지 번개가 0.09초에 닿는다
     const ends = c.tg.map((t, i) => [t.from < 0 ? hand : pos[t.from], pos[i]]);
-    // 기본 공격과 다르게: 흰 심 + 진한 금빛 빛무리의 굵은 줄기 + 옆에 꼬이는 가는 줄기 (두 가닥)
+    // 기본 공격과 다르게: 굵은 줄기를 가는 두 가닥이 나선으로 감고 흐른다
     const A = Math.max(0, fade);
     ends.forEach(([a, b], i) => {
       const grow = i === 0 ? reach : Math.min(1, Math.max(0, (el - 90 - (i - 1) * 25) / 70)); // 첫 몬스터에 닿은 뒤 둘레로 차례로 뻗어 나간다
       if (grow <= 0) return;
       const tip = a.clone().lerp(b, grow);
       zaps.set(`ch${key}${c.id}_${i}`, [a, tip], { w: i ? 1.35 : 1.6, dots: false, alpha: A, core: '#ffffff', halo: '#ffd75a', haloA: 0.62 });
-      zaps.set(`ch${key}${c.id}_${i}b`, [a, tip], { w: 0.45, dots: false, alpha: A, core: '#fffbe0', halo: '#ffdf7a', haloA: 0.35 });
+      for (let k = 0; k < (LOW ? 1 : 2); k++) zaps.set(`ch${key}${c.id}_${i}b${k}`, coil(a, tip, el / 75 + k * Math.PI), { w: 0.6, dots: false, alpha: A, core: '#fffbe0', halo: '#ffdf7a', haloA: 0.5 });
     });
-    // 이어진 몬스터마다 몸 둘레로 작은 번개가 바깥으로 튄다 (전기 공 같은)
+    // 이어진 몬스터마다 기운 전기 고리가 몸을 두르고 돈다 (전기에 갇힌 것처럼)
     if (fade > 0.3) pos.forEach((p, i) => {
       const grow = i === 0 ? reach : Math.min(1, Math.max(0, (el - 90 - (i - 1) * 25) / 70));
       if (grow < 1) return;
-      for (let k = 0; k < 2; k++) {
-        const ang = Math.random() * Math.PI * 2, up = (Math.random() - 0.3) * 0.5, len = 0.35 + Math.random() * 0.25;
-        const q = p.clone().add(chV.set(Math.sin(ang) * len, up, Math.cos(ang) * len));
-        zaps.set(`ch${key}${c.id}_o${i}_${k}`, [p.clone().lerp(q, 0.35), q], { w: 0.5, dots: false, alpha: A, core: '#ffffff', halo: '#ffd75a', haloA: 0.5 });
-      }
+      zaps.set(`ch${key}${c.id}_o${i}`, hoop(p, monMid.get(c.tg[i].mon).r, el / 110 + i * 2), { w: 0.85, dots: false, alpha: A, core: '#ffffff', halo: '#ffd75a', haloA: 0.55 });
     });
     // 전류: 매 지지기마다 손 → 모든 줄기를 차례로 크고 하얀 덩이가 훑고 지나간다
     if (fade > 0.5 && el > 90) {
@@ -2501,6 +2498,14 @@ function startDischarge(char) {
   if (char === me) spookBugs((b) => Math.hypot(b.x - x, b.z - z) < S.radius);
   if (char.root.visible) FX.burst('dust', 14, x, y + 0.05, z, { floor: y, ring: true, power: 1.4 });
 }
+// 방전에 맞은 몬스터 발밑에서 번개가 솟는다 (친구가 쓴 방전도: monHitFrom)
+const rises = [];
+let riseSeq = 0;
+function riseAt(mon) {
+  if (!mon.root.visible || rises.length > (LOW ? 8 : 24)) return;
+  const p = monCenter(mon, new THREE.Vector3()), y = mon.root.position.y;
+  rises.push({ key: `rise${++riseSeq}`, t0: performance.now(), s: makeRise(p.x, y, p.z, (p.y - y) * 2 + 0.8, monMid.get(mon).r, LOW ? 1 : monMid.get(mon).r > 0.7 ? 3 : 2) });
+}
 // 물결 한 번: 둘레 radius m 의 몬스터 모두. 처음 맞은 물결에서 반드시 감전된다
 function dischargeHit(c) {
   const S = SKILLS.discharge, el = S.el;
@@ -2514,7 +2519,7 @@ function dischargeHit(c) {
     reportHit(mon, m, c.x, c.z, k, 0, 0, el, 0, sk);
     if (!c.wore) { c.wore = true; wearTool('stormBand'); } // 한 번 쓸 때 1만 닳음
     any ||= k > 0;
-    if (k) FX.burst('spark', 5, m.x, c.y + m.y, m.z, { floor: c.y, spread: Math.PI, power: 0.8 });
+    if (k) { zaps.sparks(m.x, c.y + m.y, m.z, { n: 6, floor: c.y, power: 1.25, crit: k > 1 }); riseAt(mon); }
     showDamage(m.dmg, k, m.x, c.y + m.y + 0.5, m.z, em, el);
   }
   if (any) FX.hitstop(c.done === 1 ? 0.05 : 0.015);
@@ -2567,10 +2572,14 @@ function zapStep(t, now) {
   }
   chainStep(now);
   dischargeStep(now);
+  for (let i = rises.length - 1; i >= 0; i--) {
+    const { key, t0, s } = rises[i];
+    if (now - t0 >= RISE) rises.splice(i, 1); else drawRise(zaps, key, s, now - t0);
+  }
   for (let i = shockArcs.length - 1; i >= 0; i--) {
     const a = shockArcs[i];
     if (a.until < now) { shockArcs.splice(i, 1); continue; }
-    zaps.set(a.key, a.pts);
+    zaps.set(a.key, a.pts, { w: 0.7, dots: false });
   }
   zaps.update(t);
 }

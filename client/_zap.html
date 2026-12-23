@@ -8,6 +8,7 @@ import { TOOLS, ANIM } from '../shared/world.js';
 import { createZaps } from './src/zap.js';
 import { fillGlowLamps, GLOWS } from './src/materials.js';
 import { dischargeRays, drawRays } from './src/discharge-fx.js';
+import { coil, hoop, crawl, makeRise, drawRise } from './src/storm-paths.js';
 const dark = new URLSearchParams(location.search).has('dark');
 document.body.classList.toggle('dark', dark);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -25,25 +26,28 @@ const mons = [[0.3, 3.6], [1.9, 4.6], [-1.6, 4.4]].map(([x, z]) => { const m = n
 let zaps; // 지금 그리는 칸의 줄기 (칸마다 따로)
 const hand = me.villager.rig.rightSocket.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0, 0.08));
 const rays = [0, 1, 2].map(() => dischargeRays(6, 9)), V = (x, y, z) => new THREE.Vector3(x, y, z);
-const shock = { n: -1, arcs: [] };
+const shock = { n: -1, arcs: [] }, rise = { n: -1, list: [] };
+const beat = {}; // 칸마다 마지막으로 불티를 튀긴 박자
+const hit = (key, t, gap, on, opts) => { const n = Math.floor(t / gap); if (beat[key] !== n) { beat[key] = n; on.forEach((p) => zaps.sparks(p.x, p.y, p.z, { floor: 0, crit: n % 4 === 3, ...opts })); } }; // gap 초마다 맞힘 (네 번에 한 번 치명타)
 const C = { core: '#ffffff', halo: '#ffd75a' };
 // 기술별로 main.js · monskill.js 가 부르는 그대로 (t 초)
 const KINDS = {
-  '기본 공격': () => zaps.set('a', [hand, mons[0]]),
-  '흘러가기': () => zaps.set('a', [hand, ...mons]),
+  '기본 공격': (t) => { zaps.set('a', [hand, mons[0]]); hit('a', t, 0.25, [mons[0]]); },
+  '흘러가기': (t) => { zaps.set('a', [hand, ...mons]); hit('b', t, 0.25, mons); },
   '허공': () => zaps.set('a', [hand, hand.clone().add(V(0, 0, 2.5))]),
   '체인 라이트닝': (t) => {
     const ends = [[hand, mons[0]], [mons[0], mons[1]], [mons[0], mons[2]]];
-    ends.forEach(([a, b], i) => { zaps.set(`c${i}`, [a, b], { w: i ? 1.35 : 1.6, dots: false, ...C, haloA: 0.62 }); zaps.set(`c${i}b`, [a, b], { w: 0.45, dots: false, core: '#fffbe0', halo: '#ffdf7a', haloA: 0.35 }); });
-    mons.forEach((p, i) => { for (let k = 0; k < 2; k++) { const a = Math.random() * 6.3, l = 0.35 + Math.random() * 0.25, e = p.clone().add(V(Math.sin(a) * l, (Math.random() - 0.3) * 0.5, Math.cos(a) * l)); zaps.set(`o${i}${k}`, [p.clone().lerp(e, 0.35), e], { w: 0.5, dots: false, ...C, haloA: 0.5 }); } });
+    ends.forEach(([a, b], i) => { zaps.set(`c${i}`, [a, b], { w: i ? 1.35 : 1.6, dots: false, ...C, haloA: 0.62 }); for (let k = 0; k < 2; k++) zaps.set(`c${i}b${k}`, coil(a, b, t * 1000 / 75 + k * Math.PI), { w: 0.6, dots: false, core: '#fffbe0', halo: '#ffdf7a', haloA: 0.5 }); });
+    mons.forEach((p, i) => { zaps.set(`o${i}`, hoop(p, 0.42, t * 1000 / 110 + i * 2), { w: 0.85, dots: false, ...C, haloA: 0.55 }); });
+    hit('c', t, 0.2, mons, { n: 4 });
     const at = (t * 5 % 1) * 3, i = Math.floor(at), s = at - i, [a, b] = ends[i];
     zaps.set('p', [a.clone().lerp(b, Math.max(0, s - 0.25)), a.clone().lerp(b, s)], { w: 2.6, dots: false, core: '#ffffff', halo: '#ffe066', haloA: 0.8 });
   },
-  '방전': (t) => rays.forEach((r, i) => drawRays(zaps, `d${i}`, r, { x: 0, y: 0, z: 0 }, 6, (t * 1000) % 1500 - i * 150)),
+  '방전': (t) => { rays.forEach((r, i) => drawRays(zaps, `d${i}`, r, { x: 0, y: 0, z: 0 }, 6, (t * 1000) % 1500 - i * 150)); if (t % 1.5 < 0.45) { hit('d', t, 0.15, mons, { n: 6, power: 1.25 }); const n = Math.floor(t / 0.15); if (rise.n !== n) { rise.n = n; mons.forEach((p) => rise.list.push({ key: `r${n}${p.x}`, t0: t, s: makeRise(p.x, 0, p.z, 1.65, 0.42) })); } } rise.list = rise.list.filter((r) => t - r.t0 < 0.26); rise.list.forEach((r) => drawRise(zaps, r.key, r.s, (t - r.t0) * 1000)); },
   '감전': (t) => { // 게임처럼 0.11초마다 새 자리에서 0.09초 동안
     const n = Math.floor(t / 0.11);
-    if (n !== shock.n) { shock.n = n; shock.arcs = mons.map((c) => { const a = Math.random() * 6.3, b = a + 0.8 + Math.random(), r = 0.45, p = (k) => c.clone().add(V(Math.sin(k) * r, (Math.random() - 0.3) * r, Math.cos(k) * r)), p0 = p(a), p1 = p(b); return [p0, c.clone().lerp(p0, 0.3).lerp(p1, 0.4), p1]; }); }
-    if (t % 0.11 < 0.09) shock.arcs.forEach((pts, i) => zaps.set(`s${i}`, pts));
+    if (n !== shock.n) { shock.n = n; shock.arcs = mons.flatMap((c) => [crawl(c, 0.42), crawl(c, 0.42)]); mons.forEach((c) => { if (Math.random() < 0.25) zaps.sparks(c.x, c.y, c.z, { n: 1, floor: 0, power: 0.6 }); }); }
+    if (t % 0.11 < 0.09) shock.arcs.forEach((pts, i) => zaps.set(`s${i}`, pts, { w: 0.7, dots: false }));
   },
   '텔레포트': () => {
     for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28, s = Math.sin(a), c = Math.cos(a), pts = [V(0.05, 0.35, 0), V(s * 0.04, 0.17, c * 0.04), V(s * 0.12, 0.03, c * 0.12)]; for (let k = 1; k <= 3; k++) { const d = 0.12 + 0.6 * k / 3, w = (Math.random() - 0.5) * 0.25; pts.push(V(s * d + c * w, 0.03 + Math.random() * 0.06, c * d - s * w)); } zaps.set(`t${i}`, pts, { w: 0.75, dots: false, alpha: 0.9 }); }

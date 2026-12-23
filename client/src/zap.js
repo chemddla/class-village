@@ -1,6 +1,7 @@
 // 번개 줄기 그림 (전격술사 기본 공격·체인 라이트닝·방전·텔레포트·감전, 몬스터의 번개 고리): 점들을 꺾인 번개로 잇는다
 // 매 장면 set(이름, 점들) 로 그릴 줄기를 알려 주고 update(t) 를 부른다. 그 장면에 set 하지 않은 줄기는 지운다
 // 모양은 0.045초마다 새로 뽑아 지글지글. 한 줄기 = 하얀 심 + 가장자리로 녹는 노란 빛 + 끝으로 갈수록 가늘어짐 + 옆으로 갈라지는 잔가지 + 닿은 자리의 둥근 빛 덩이와 불꽃 + 줄기 둘레로 크게 번지는 빛 (닿은 몬스터·땅도 노랗게 밝힌다)
+// 맞은 자리에서 튀는 전기 불티(sparks)도 여기서 함께 그린다: 짧고 꺾인 하얀 줄이 이리저리 방향을 바꾸며 튀다가 깜빡이며 꺼진다
 // 줄기는 모두 카메라를 보는 얇은 띠라, 몇 가닥이든 한 덩이로 한 번에 그린다 (예전에는 줄기마다 관 두 개를 새로 만들고 버려 무거웠다)
 import * as THREE from 'three';
 import { GLOWS, curveOnly } from './materials.js';
@@ -10,6 +11,7 @@ const CORE = 0.027, GLOW = 0.125; // m: 심의 반 굵기 · 빛이 다 녹는 �
 const AURA = 0.42, BALL = 0.55; // m: 줄기 둘레로 크게 번지는 빛의 반 굵기 · 닿은 자리 빛 덩이의 반지름
 const F = 11, V = 4; // 꼭짓점 하나의 숫자 수 · 네모 하나의 꼭짓점 수
 const YELLOW = '#fffef6', GOLD = '#ffd762';
+const BITS = 140; // 한꺼번에 튀는 불티 수 (넘치면 오래된 것부터 사라진다)
 
 const MAT = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, side: THREE.DoubleSide, premultipliedAlpha: true, // 크게 번지는 빛은 뒤를 덮지 않고 밝힌다 (색은 다 더하고 비침은 적게)
@@ -67,6 +69,11 @@ function rgb(hex) {
   if (!c) { const k = new THREE.Color(hex); colors.set(hex, c = [k.r, k.g, k.b].map((x) => Math.round(x * 255))); }
   return c;
 }
+const span = (a, b) => a + Math.random() * (b - a);
+const kink = () => span(0.6, 1.2) * (Math.random() < 0.5 ? -1 : 1);
+const HOT = rgb(YELLOW), WARM = rgb('#ffe27a'), EDGE = rgb(GOLD); // 불티: 머리는 하얗고 꼬리는 노랗다
+const THICK = [0.14, 0.3, 0.24, 0.05]; // 불티의 머리 → 꼬리 심 굵기 (빛 굵기에 견준 비율)
+const P = [0, 1, 2, 3].map(() => new THREE.Vector3()), W = P.map(() => new THREE.Vector3());
 const A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3(), N = new THREE.Vector3();
 
 // 두 점 사이를 반씩 나누며 흔든다: 크게 한 번 휘고 잘게 여러 번 꺾여 진짜 번개처럼 보인다. 끝점 b 는 넣지 않는다 (low: 적어도 2^low 토막)
@@ -117,6 +124,8 @@ function aura(b) {
 
 export function createZaps(scene) {
   const lights = [0, 1].map(() => ({ p: new THREE.Vector3(), r: 1.7, tint: [1, 0.88, 0.5], k: 0.16, at: 0 })); // 닿은 자리 둘레를 실제로 밝히는 빛 (materials.js GLOWS, 한꺼번에 둘까지: 가로등 칸을 나눠 쓴다)
+  const bits = []; // 튀는 불티 { x, y, z, vx, vy, vz, floor, age, life, w 굵기, bend 꺾인 정도(±), turn 다음에 방향을 바꿀 때 } · 번쩍임 { x, y, z, age, life, flash 크기, seed }
+  let last = 0;
   const beams = new Map(); // 이름 → { pts, w, dots, alpha, core, halo, haloA, next, seen, lines, len, fat, data, quads }
   let room = 0, geo = null, buf, col, mesh = null, fresh = true; // room: 담을 수 있는 네모 수 · fresh: 아직 한 번도 안 씀 (빈 채로 장면에 있어야 로딩 때 셰이더가 준비된다)
   function grow(quads) {
@@ -179,7 +188,69 @@ export function createZaps(scene) {
     }
     for (let i = 0; i < stars; i++) face(b.pts[i], (i ? 0.36 : 0.17) * size * Math.min(1.3, 0.5 + 0.5 * b.w) * (0.8 + Math.random() * 0.4), -0.02 - Math.random()); // 손끝은 작게
   }
+  // 불티를 dt 초만큼 움직이고 다 꺼진 것은 뺀다 → 그릴 네모 수
+  function moveBits(dt) {
+    let n = 0, quads = 0;
+    for (const s of bits) {
+      s.age += dt;
+      if (s.age >= s.life) continue;
+      bits[n++] = s;
+      if (s.flash) { quads++; continue; }
+      quads += 3;
+      if (s.age >= s.turn) { // 전기답게 뚝뚝 꺾이며 난다
+        const a = rnd(0.9), c = Math.cos(a), k = Math.sin(a), { vx, vz } = s;
+        s.vx = vx * c - vz * k; s.vz = vx * k + vz * c; s.vy += rnd(0.9);
+        s.bend = kink(); s.turn = s.age + span(0.04, 0.09);
+      }
+      const drag = Math.exp(-3.2 * dt);
+      s.vx *= drag; s.vz *= drag; s.vy = s.vy * drag - 7 * dt;
+      s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
+      if (s.y < s.floor) { s.y = s.floor; s.vy *= -0.5; } // 땅에 닿으면 톡 튄다
+    }
+    bits.length = n;
+    return quads;
+  }
+  // 불티를 q 번째 네모부터 적는다
+  function writeBits(q) {
+    const d = buf.array, k = col.array;
+    let o = q * V * F, c = q * V * 8;
+    const put = (p, dir, x, y, u, v, ratio, core, a) => {
+      d[o] = p.x; d[o + 1] = p.y; d[o + 2] = p.z; d[o + 3] = dir.x; d[o + 4] = dir.y; d[o + 5] = dir.z; d[o + 6] = x; d[o + 7] = y; d[o + 8] = u; d[o + 9] = v; d[o + 10] = ratio; o += F;
+      k[c] = core[0]; k[c + 1] = core[1]; k[c + 2] = core[2]; k[c + 3] = a; k[c + 4] = EDGE[0]; k[c + 5] = EDGE[1]; k[c + 6] = EDGE[2]; k[c + 7] = 235; c += 8;
+    };
+    for (const s of bits) {
+      const u = s.age / s.life;
+      A.set(s.x, s.y, s.z);
+      if (s.flash) { // 치명타: 뾰족한 빛이 확 커졌다 꺼진다
+        const r = s.flash * (0.6 + 0.4 * Math.min(1, u * 3)), a = Math.round(255 * (1 - u * u));
+        for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) put(A, D.set(0, 1, 0), x * r, y * r, x, y, s.seed, HOT, a);
+        continue;
+      }
+      const a = u > 0.55 && Math.random() < 0.3 ? 70 : 255; // 꺼지기 전에 깜빡인다
+      const v = Math.hypot(s.vx, s.vy, s.vz) || 1, long = Math.min(0.55, 0.2 + v * 0.09) * (1 - 0.55 * u);
+      D.set(s.vx / v, s.vy / v, s.vz / v);
+      // 머리에서 꼬리까지 지그재그로 꺾인 짧은 번개: 꺾인 자리에서 띠가 벌어지지 않게 앞뒤 방향의 가운데로 잇는다
+      const w = s.w * (1 - u * u), side = s.bend * long;
+      for (let i = 0; i < 4; i++) {
+        const off = side * [0, 0.2, -0.17, 0.06][i];
+        P[i].copy(A).addScaledVector(D, -long * [0, 0.3, 0.62, 1][i]);
+        P[i].x += D.z * off; P[i].z -= D.x * off; P[i].y += off * 0.8;
+      }
+      for (let i = 0; i < 4; i++) W[i].subVectors(P[Math.max(0, i - 1)], P[Math.min(3, i + 1)]);
+      for (let i = 0; i < 3; i++) for (const j of [i, i + 1]) for (const x of [-1, 1]) put(P[j], W[j], x * 0.075 * w, 0, x, 0, THICK[j], j > 1 ? WARM : HOT, a);
+    }
+  }
   return {
+    // 맞은 자리에서 불티 n 개를 튀긴다 · floor: 땅 높이 · power: 튀는 세기 · crit: 치명타 (더 많이·멀리 + 뾰족한 번쩍임)
+    sparks(x, y, z, { n = 5, floor = y - 1, power = 1, crit = false } = {}) {
+      if (crit) { n = Math.round(n * 1.8); power *= 1.3; bits.push({ x, y, z, age: 0, life: 0.13, flash: 0.62, seed: -0.02 - Math.random() }); }
+      const turn = Math.random() * 6.3;
+      for (let i = 0; i < n; i++) { // 옆으로도 위아래로도 고르게 벌린다
+        const a = turn + (i + rnd(0.35)) / n * Math.PI * 2, v = span(2.2, 4.4) * power, up = span(-0.3, 1);
+        bits.push({ x: x + Math.sin(a) * 0.3, y: y + up * 0.15, z: z + Math.cos(a) * 0.3, vx: Math.sin(a) * v, vz: Math.cos(a) * v, vy: up * 2.8 * power, floor: floor + 0.02, age: 0, life: span(0.26, 0.5), w: span(0.75, 1.25), bend: kink(), turn: span(0.03, 0.08) });
+      }
+      if (bits.length > BITS) bits.splice(0, bits.length - BITS);
+    },
     // pts: 손끝부터 차례로 (THREE.Vector3, 2개 이상) · w: 굵기 배수 · dots: 닿은 자리마다 불꽃 (false 면 줄기만) · alpha: 비침 · core/halo: 심·빛의 색 · haloA: 빛의 짙기
     set(key, pts, { w = 1, dots = true, alpha = 1, core = YELLOW, halo = GOLD, haloA = 0.6 } = {}) {
       let b = beams.get(key);
@@ -190,6 +261,8 @@ export function createZaps(scene) {
     },
     update(t) {
       let quads = 0, lit = 0;
+      const sparkQuads = moveBits(Math.min(0.05, Math.max(0, t - last)));
+      last = t;
       for (const [key, b] of beams) {
         if (!b.seen) { beams.delete(key); continue; } // 이번 장면에 그리지 않은 줄기: 치운다
         b.seen = false;
@@ -203,7 +276,7 @@ export function createZaps(scene) {
         }
       }
       for (let i = lit; i < lights.length; i++) GLOWS.delete(lights[i]);
-      if (!quads) {
+      if (!(quads += sparkQuads)) {
         if (fresh || !mesh.parent) return;
         scene.remove(mesh); // 다 치워지면 장면에서 빼고 그래픽 메모리도 비운다 (몬스터마다 하나씩 만들었다 버리므로)
         geo.dispose();
@@ -219,6 +292,8 @@ export function createZaps(scene) {
         for (let i = q * V * 8, end = (q + b.quads) * V * 8; i < end; i += 8) { const k = col.array; k[i] = c[0]; k[i + 1] = c[1]; k[i + 2] = c[2]; k[i + 3] = a; k[i + 4] = h[0]; k[i + 5] = h[1]; k[i + 6] = h[2]; k[i + 7] = ha; }
         q += b.quads;
       }
+      writeBits(q);
+      q += sparkQuads;
       for (const [x, n] of [[buf, F], [col, 8]]) { x.clearUpdateRanges(); x.addUpdateRange(0, q * V * n); x.needsUpdate = true; }
       geo.setDrawRange(0, q * 6);
     },
