@@ -994,7 +994,6 @@ function startSure(char) {
   if (!char.root.visible) return;
   const bow = char.villager.rig.leftSocket.getWorldPosition(new THREE.Vector3());
   FX.burst('spark', 14, bow.x, bow.y + 0.35, bow.z, { floor: char.groundY, power: 0.7 }); // 치켜든 활이 번뜩
-  FX.burst('star', 12, char.x, char.groundY + 0.3, char.z, { floor: char.groundY, ring: true, power: 0.8 });
 }
 // ── 힐러 (SKILLS.heal · bless): 십자가를 다 든 순간 서버에 알리면, 서버가 누구에게 얼마인지 정해 모두에게 돌려준다 (server/healer.js) ──
 function castHealer(char, id) {
@@ -1376,7 +1375,6 @@ function startStance(char) {
   if (!char.root.visible) return;
   shieldFlash(char);
   FX.burst('dust', 14, char.x, char.groundY + 0.05, char.z, { floor: char.groundY, ring: true, power: 1 });
-  FX.burst('star', 10, char.x, char.groundY + 0.9, char.z, { floor: char.groundY, ring: true, power: 0.8 });
 }
 // 기사 방패 들기 (SKILLS.guard): 키를 누르고 방패를 세운 채 버티는 중
 const guarding = () => local.act === ANIM.GUARD_KNIGHT && local.actLeft > 0;
@@ -1471,13 +1469,10 @@ function loseHp(dmg) {
 // 기사 강베기 첫 타격: 방패를 앞세워 앞쪽(강타 범위) 몬스터를 밀쳐 낸다. 피해는 없고 둘째 타격(베기)이 2.2배
 // 밀려나는 것은 화면마다 보이기만 한다 (몬스터를 맡은 화면이 자리를 정해 다시 맞춘다)
 function knightShove(char) {
-  const fx = Math.sin(char.targetRot);
-  const fz = Math.cos(char.targetRot);
   for (const m of hereMonsters()) {
     const p = m.root.position;
     if (inStrike(char.x, char.z, char.targetRot, p.x, p.z)) m.shove?.(char.x, char.z, JOB2.knight.shove);
   }
-  FX.burst('star', 6, char.x + fx * 0.55, char.groundY + 0.9, char.z + fz * 0.55, { floor: char.groundY, dir: [fx, fz], spread: 0.8, power: 0.7 });
   shieldFlash(char);
 }
 // 방패 반짝임: 나무 방패 판을 잠깐 하얗게 빛낸다 (막았을 때 · 밀칠 때)
@@ -1600,33 +1595,21 @@ function hitFx(char, action, n = 1) {
     FX.burst('dust', 6, char.x + Math.sin(r) * A, char.groundY + 0.05, char.z + Math.cos(r) * A, { floor: char.groundY, ring: true, power: 0.5 });
     return;
   }
-  if (action === 'streamShot') { // 스트림샷: 한 발씩 (그때 보는 쪽으로) · 석궁 앞에서 빛이 튄다
+  if (action === 'streamShot') { // 스트림샷: 한 발씩 (그때 보는 쪽으로)
     arrows.shoot(char, char === me, 0, false, 1, { dmg: SKILLS.streamShot.power });
-    const fx = Math.sin(char.targetRot), fz = Math.cos(char.targetRot);
-    FX.burst('star', n === SKILLS.streamShot.hits ? 10 : 5, char.x + fx * 0.75, char.groundY + 1.15, char.z + fz * 0.75, { floor: char.groundY, dir: [fx, fz], spread: 0.5, power: 1.1 });
     return;
   }
   if (action === 'longChargeShot' || action === 'longChargeShot2') { // 차지샷: 단계마다 세기·꿰뚫는 수가 다르다 (SKILLS.charge.stages)
     const st = SKILLS.charge.stages[action === 'longChargeShot2' ? 1 : 0];
     arrows.shoot(char, char === me, 0, false, 1, { pierce: st.pierce, dmg: st.power });
-    const fx = Math.sin(char.targetRot);
-    const fz = Math.cos(char.targetRot);
-    const two = action === 'longChargeShot2';
-    FX.burst('star', two ? 18 : 10, char.x + fx * 0.7, char.groundY + 1.1, char.z + fz * 0.7, { floor: char.groundY, dir: [fx, fz], spread: two ? 0.6 : 0.9, power: two ? 1.5 : 1.1 });
     return;
   }
   if (action === 'bowStrikeShot') { // 활 강타: 끝까지 당겨 곧게 쏘고, 더 아프며 하나를 꿰뚫는다 (장궁은 둘)
     arrows.shoot(char, char === me, 0, false, 1, { pierce: SKILLS.pierceShot.pierce, dmg: SKILLS.pierceShot.power });
-    const fx = Math.sin(char.targetRot);
-    const fz = Math.cos(char.targetRot);
-    FX.burst('star', 10, char.x + fx * 0.7, char.groundY + 1.2, char.z + fz * 0.7, { floor: char.groundY, dir: [fx, fz], spread: 0.9, power: 1.1 });
     return;
   }
   if (action === 'bowVolley') { // 연사: 끝까지 당긴 화살을 곧게, 한 발에 SKILLS.volley.power 배 (화살은 쓸 때 미리 꺼냈다)
     arrows.shoot(char, char === me, 0, false, 1, { dmg: SKILLS.volley.power });
-    const fx = Math.sin(char.targetRot);
-    const fz = Math.cos(char.targetRot);
-    FX.burst('star', 4, char.x + fx * 0.7, char.groundY + 1.2, char.z + fz * 0.7, { floor: char.groundY, dir: [fx, fz], spread: 0.6, power: 0.8 });
     return;
   }
   if (action === 'bookIceArrow') { arrows.shoot(char, char === me, 0, true, SKILLS.iceArrow.size, { skill: 'iceArrow' }); return; } // 아이스 애로우: 큰 얼음 화살 (맞히기는 boltBurst)
@@ -1870,28 +1853,21 @@ function hitFx(char, action, n = 1) {
     burst('splash', 14, at(t.x, t.z, 0), { spread: Math.PI, floor: gy - 0.1 });
     burst('star', 6, at(t.x, t.z, 0.8), { spread: Math.PI, power: 0.6 });
   }
-  if (strike) { // 강타: 맞은 자리에서 별이 크게 터진다
-    const r = thrust ? 1.6 : 1.0;
-    burst('star', 14, at(char.x + fx * r, char.z + fz * r, 0.9), { spread: Math.PI, power: 1.3 });
-  }
-  if (gale || rc?.dash) { // 질풍베기·로그 8타: 지나온 길을 따라 바람 먼지가 일고, 다 달린 자리에서 별이 터진다
+  if (gale || rc?.dash) { // 질풍베기·로그 8타: 지나온 길을 따라 바람 먼지가 인다
     const len = char === me && local.galeFrom ? Math.hypot(char.x - local.galeFrom[0], char.z - local.galeFrom[1]) : galeS?.dist ?? rc.dash;
     for (let d = 0.4; d < len; d += 0.7) burst('dust', 3, at(char.x - fx * d, char.z - fz * d, 0.1), { spread: Math.PI, power: 0.6 });
-    burst('star', 10, at(char.x + fx * 0.5, char.z + fz * 0.5, 0.9), { spread: Math.PI, power: 1.2 });
   }
   if (char === me && great?.kind === 'whirl') { // 대회전: 벨 때마다 마나가 들고, 다음에 벨 만큼 없으면 돌던 바퀴까지만
     const n = Math.min(stats.mp, SKILLS.greatSpin.mpHit);
     stats.mp -= n;
     mpSpent += n;
   }
-  if (whirl) { // 회전베기: 벨 때마다 발밑에서 바람 먼지가 둥글게 퍼지고, 둘레로 별이 튄다
+  if (whirl) { // 회전베기: 벨 때마다 발밑에서 바람 먼지가 둥글게 퍼진다
     burst('dust', 10, at(char.x, char.z, 0.1), { ring: true, power: 1.1 });
-    burst('star', 6, at(char.x, char.z, 0.9), { spread: Math.PI, power: 1.2 });
   }
   if (lunge) { // 대검 찌르기: 칼끝에서 앞으로 한 줄로 충격파가 뻗어 나가고, 발밑에서 먼지가 인다
     const T = SKILLS.greatThrust;
     for (let d = 0.9, i = 0; d <= T.reach; d += 0.45, i++) setTimeout(() => burst('sparkle', 3, at(char.x + fx * d, char.z + fz * d, 0.45), { spread: 0.5, power: 1.6 }), i * 25);
-    burst('star', 12, at(char.x + fx * 1.1, char.z + fz * 1.1, 0.45), { spread: 0.9, power: 1.6 });
     burst('dust', 8, at(char.x, char.z, 0.1), { ring: true, power: 0.9 });
   }
   if (slam) { // 땅을 내리찍으면 돌 조각이 튄다 (먼지는 내지 않는다)
@@ -2111,10 +2087,6 @@ function starThrow(char, i, pitch = 0, roll = null) {
     const yaw = char.targetRot + (cnt > 1 ? (j - (cnt - 1) / 2) * (t.fan ?? 0) : 0);
     arrows.shoot(char, mine, 0, false, 1, { star: true, roll: roll ?? t.roll ?? 0, straight: true, dmg, speed: N.speed * (t.speed ?? 1), dir: new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)) });
   }
-  if (t.speed > 1) { // 3타: 손끝에서 바람이 튀며 세게 나간다
-    const fx = Math.sin(char.targetRot), fz = Math.cos(char.targetRot);
-    FX.burst('star', 7, char.x + fx * 0.5, char.groundY + 1.1, char.z + fz * 0.5, { floor: char.groundY, dir: [fx, fz], spread: 0.6, power: 1.2 });
-  }
 }
 // ── 로그 (도적 2차, JOB2.rogue): 단도로 빠르게 베기 · 질풍(걷기·베기 빠르기) · 가속 · 쾌속 ──
 const rogue = { stack: 0, lastHit: -1e9 }; // 가속: 쌓인 수 · 마지막으로 맞힌 때(ms)
@@ -2262,8 +2234,6 @@ function startChain(char) {
   const hits = n ? S.hits + n : 0; // 많이 이을수록 더 여러 번
   char.chainFx = { t0: performance.now(), tg, hits, done: 0, gap: (S.flow * 1000) / Math.max(1, hits), shocked: new Set(), id: ++chainSeq };
   if (!n) return;
-  const rot = char.targetRot ?? char.root.rotation.y;
-  if (char.root.visible) FX.burst('star', 6, char.x + Math.sin(rot) * 0.6, char.groundY + 1.1, char.z + Math.cos(rot) * 0.6, { floor: char.groundY, dir: [Math.sin(rot), Math.cos(rot)], spread: 0.7, power: 0.8 });
 }
 let chainSeq = 0;
 // 한 번 지지기: 이어진 몬스터 모두. 처음 맞으면 감전이 반드시 걸린다
