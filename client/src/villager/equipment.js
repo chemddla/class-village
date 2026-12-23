@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeVertices, mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pointHit, forearmHit } from './collision.js';
 import { makeFireball } from '../fireball-mesh.js';
+import { makeBlaze } from '../fire-nova.js';
 import { frostBook, BOOK_TILT, frostCharge } from './frostbook.js';
 import { stormBand, placeBand } from './stormband.js';
 import { woodCross } from './woodcross.js';
@@ -2183,7 +2184,7 @@ export function updateEquipment(rig, root, fx, t, dt, { equipment, action, arrow
         if (on && fire && !st.fireOrb) { // 처음 불빛으로 모을 때 만든다 (날아가는 불꽃 볼과 같은 크기: 0.6배, 도구 공간이라 캐릭터 배율로 나눔)
           st.fireOrb = new THREE.Group();
           st.fireOrb.position.copy(st.orb.position);
-          const f = makeFireball();
+          const f = st.alwaysFire ? makeBlaze(8, 3) : makeFireball(); // 나무 스태프(화염술사)는 쏘는 불길과 같은 것으로
           f.scale.setScalar(0.6 / 1.7);
           st.fireOrb.add(f);
           st.fireOrb.userData.animate = f.userData.animate;

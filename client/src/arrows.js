@@ -6,6 +6,7 @@ import { FX } from './fx.js';
 import { syncToon } from './villager/toon.js';
 import { curveDrop } from './materials.js';
 import { makeFireball, FIRE_PARTS } from './fireball-mesh.js';
+import { makeBlaze, growBlaze, makeFirePop } from './fire-nova.js';
 import { makeFlake } from './villager/frostbook.js';
 import { BOLT, WORLD, inField, isBlocked, TOOLS, bowSpec, SKILLS } from '../../shared/world.js';
 import { inArena, arenaShotBlocked, DUEL_RANGE } from '../../shared/duel.js';
@@ -42,7 +43,7 @@ const BOLT_PARTS = [
   [new THREE.SphereGeometry(0.08, 12, 8), new THREE.MeshBasicMaterial({ color: '#f4fdff' })],
   [new THREE.SphereGeometry(0.13, 12, 8), new THREE.MeshBasicMaterial({ color: '#7dd6ff', transparent: true, opacity: 0.5, depthWrite: false })],
 ];
-// 나무 스태프(화염술사)로 쏜 볼: 파이어볼을 마법 볼 크기로 줄인 작은 불덩이 (불꽃 혀·불꼬리·불씨가 그대로 일렁인다)
+// 나무 스태프(화염술사)로 쏜 볼: 플레임볼을 마법 볼 크기로 줄인 작은 불덩이 (불꼬리가 그대로 일렁인다)
 const FIRE_BOLT_SCALE = 0.6;
 // 나무 마법책(빙결술사)으로 쏜 볼: 날카로운 얼음 조각. 길쭉한 팔면체 심(밝은 하늘빛) + 반투명 얼음 껍질 + 옆에 붙은 작은 조각 둘, 날아가며 빙글 돈다
 const ICE_BOLT = {
@@ -180,10 +181,10 @@ export function makeBolt(fire = false, ice = false, arrow = false) {
   if (ice) return makeIceBolt();
   const g = new THREE.Group();
   if (fire) {
-    const f = makeFireball();
+    const f = makeBlaze(6, 5);
     f.scale.setScalar(FIRE_BOLT_SCALE);
     g.add(f);
-    g.userData.animate = f.userData.animate;
+    Object.assign(g.userData, f.userData); // animate · dispose
     return g;
   }
   for (const [geo, m] of BOLT_PARTS) g.add(new THREE.Mesh(geo, m));
@@ -278,9 +279,7 @@ export function makeIceBurst(at, size = 1) {
 const FIRE_BURST_TIME = 0.55;
 const EMBER_MAT = new THREE.MeshBasicMaterial({ color: '#ffb347' });
 const RING_GEO = new THREE.RingGeometry(0.8, 1, 40).rotateX(-Math.PI / 2);
-// big: 플레임볼 폭발 — 불티가 훨씬 많이·높이·멀리 튀고 오래 남아 반짝이며 떨어진다 (불똥 크기도 들쭉날쭉, 둘레로 낮게 퍼지는 불티 한 무리 더)
-const EMBER_MATS = [EMBER_MAT, new THREE.MeshBasicMaterial({ color: '#ff7a24' }), new THREE.MeshBasicMaterial({ color: '#ffd27a' })];
-export function makeFireBurst(at, radius, big = false) {
+export function makeFireBurst(at, radius) {
   const g = new THREE.Group();
   g.position.copy(at);
   const mat = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false });
@@ -290,24 +289,14 @@ export function makeFireBurst(at, radius, big = false) {
   ring.position.y = 0.05 - at.y; // 땅 위에 눕힌다
   g.add(flash, ball, ring);
   const embers = [];
-  const spawn = (n, up, out, life, size) => {
-    for (let i = 0; i < n; i++) {
-      const s = new THREE.Mesh(SPARK_GEO, big ? EMBER_MATS[i % 3] : EMBER_MAT);
-      const a = Math.random() * Math.PI * 2;
-      s.userData.v = new THREE.Vector3(Math.cos(a), up[0] + Math.random() * up[1], Math.sin(a)).multiplyScalar(radius * (out[0] + Math.random() * out[1]));
-      s.userData.life = life[0] + Math.random() * life[1];
-      s.userData.size = size[0] + Math.random() * size[1];
-      s.userData.ph = Math.random() * 9;
-      s.scale.setScalar(s.userData.size);
-      g.add(s);
-      embers.push(s);
-    }
-  };
-  if (big) {
-    spawn(46, [0.7, 1.1], [0.6, 1.0], [0.8, 0.6], [3, 3.5]); // 높이 솟았다가 반짝이며 떨어지는 불티
-    spawn(30, [0.15, 0.4], [0.9, 0.8], [0.45, 0.4], [2.2, 2]); // 둘레로 낮게 쫙 퍼지는 불티
-  } else spawn(18, [0.6, 1.2], [0.8, 0.8], [FIRE_BURST_TIME, 0], [1.6, 0]);
-  const END = big ? 1.4 : FIRE_BURST_TIME;
+  for (let i = 0; i < 18; i++) {
+    const s = new THREE.Mesh(SPARK_GEO, EMBER_MAT);
+    const a = Math.random() * Math.PI * 2;
+    s.userData.v = new THREE.Vector3(Math.cos(a), 0.6 + Math.random() * 1.2, Math.sin(a)).multiplyScalar(radius * (0.8 + Math.random() * 0.8));
+    s.scale.setScalar(1.6);
+    g.add(s);
+    embers.push(s);
+  }
   let t = 0;
   return {
     obj: g,
@@ -315,7 +304,7 @@ export function makeFireBurst(at, radius, big = false) {
       t += dt;
       const k = Math.min(1, t / FIRE_BURST_TIME);
       const out = 1 - (1 - k) ** 3;
-      flash.scale.setScalar(1 + out * (big ? 9 : 6));
+      flash.scale.setScalar(1 + out * 6);
       flash.material.opacity = 1 - Math.min(1, k * 2.5);
       ball.scale.setScalar(1 + out * (radius * 0.5 / 0.12 - 1)); // 불덩이 반지름 0.12 (FB.heart) → 둘레의 반
       ball.material.color.setRGB(1, 0.54 - 0.3 * k, 0.16 - 0.1 * k); // 주황 → 붉게
@@ -323,14 +312,13 @@ export function makeFireBurst(at, radius, big = false) {
       ring.scale.setScalar(Math.max(0.01, out * radius));
       ring.material.opacity = 0.6 * (1 - k);
       for (const s of embers) {
-        const u = s.userData;
-        s.position.addScaledVector(u.v, dt);
-        u.v.y -= (big ? 9 : 6) * dt; // 큰 폭발 불티는 높이 솟았다가 둘레로 쏟아진다
-        u.v.multiplyScalar(1 - (big ? 1.6 : 2.5) * dt);
-        const left = Math.max(0, 1 - t / u.life);
-        s.scale.setScalar(u.size * left * (big ? 0.75 + 0.25 * Math.sin(t * 40 + u.ph) : 1)); // 큰 폭발 불티는 반짝반짝
+        const vel = s.userData.v;
+        s.position.addScaledVector(vel, dt);
+        vel.y -= 6 * dt;
+        vel.multiplyScalar(1 - 2.5 * dt);
+        s.scale.setScalar(1.6 * (1 - k));
       }
-      if (t < END) return true;
+      if (k < 1) return true;
       for (const m of [flash, ball, ring]) m.material.dispose();
       return false;
     },
@@ -397,8 +385,8 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null, 
     a.mesh.removeFromParent(); // 몸에 꽂힌 화살은 그 관절 아래에 있다
     if (a.bolt && pop) { // 볼은 사라지는 자리(화면에 그린 자리)에서 펑
       const at = a.tip ?? a.mesh.position;
-      const b = a.fire ? makeFireBurst(at, a.fire, a.skill === 'flameball') : a.weapon === 'flameStaff' ? makeFireBurst(at, BOLT.splash * a.size) : a.weapon === 'frostBook' ? makeIceBurst(at, a.size) : makeBurst(at, a.size); // 나무 마법책 얼음 조각은 깨지며 파편 // 나무 스태프 볼도 파이어볼처럼 불꽃 폭발 (크기는 볼이 맞히는 둘레만큼)
-      addBurst(b);
+      const b = a.skill === 'flameball' ? null : a.fire ? makeFireBurst(at, a.fire) : a.weapon === 'flameStaff' ? makeFirePop(at, BOLT.splash * a.size) : a.weapon === 'frostBook' ? makeIceBurst(at, a.size) : makeBurst(at, a.size); // 나무 마법책 얼음 조각은 깨지며 파편 // 나무 스태프 볼은 작은 불구름 (크기는 볼이 맞히는 둘레만큼)
+      if (b) addBurst(b); // 플레임볼 폭발은 main.js boltBurst 가 (fire-nova.js)
       onBurst?.(a, at);
     }
     a.mesh.userData.dispose?.(); // 냉기 화살의 안개 재질 (화살마다 따로 옅어진다)
@@ -624,7 +612,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null, 
         tilt.add(turn);
         mesh.add(tilt);
         mesh.userData.spin = turn;
-      } else mesh = wave ? makeWave(wave.range / wave.speed) : fire ? makeFireball() : bolt ? makeBolt(flameStaff, frostBook || skill === 'iceArrow', skill === 'iceArrow') : makeArrow();
+      } else mesh = wave ? makeWave(wave.range / wave.speed) : fire ? (skill === 'flameball' ? makeBlaze() : makeFireball()) : bolt ? makeBolt(flameStaff, frostBook || skill === 'iceArrow', skill === 'iceArrow') : makeArrow();
       if (bolt) mesh.scale.setScalar(power);
       if (!bolt && !wave) {
         mesh.scale.setScalar(star ? SCALE * STAR_SCALE : SCALE);
@@ -693,6 +681,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null, 
           a.vel.z = Math.cos(now + turn) * h;
         }
         if (a.star) a.mesh.userData.spin.rotation.y += STAR_SPIN * dt;
+        if (a.weapon === 'flameStaff') growBlaze(a.mesh, a.size, a.age, a.flown);
         a.mesh.userData.animate?.(a.age, dt); // 파이어볼·플레임볼: 불꽃 혀가 돌며 일렁이고 불씨가 뒤로 흩날린다
         const move = a.vel.length() * dt;
         const n = Math.max(1, Math.ceil(move / STEP));

@@ -63,7 +63,7 @@ import { STAFF } from './villager/staff-actions.js'; // 사제 십장 3타 박�
 import { STRUM } from './villager/harp-actions.js'; // 음유시인 하프 뜯기 박자
 import { POUND } from './villager/healer-actions.js'; // 힐러 십자가 내려찍기 박자
 import { NINJA_JUMP, NINJA_DIVE, STAR_AIR_HIT } from './villager/ninja-actions.js';
-import { makeNovaCharge, makeFireNova } from './fire-nova.js';
+import { makeNovaCharge, makeFireNova, makeBlazeBurst, makeFirePop, makeEmbers } from './fire-nova.js';
 import { NOVA_T } from './villager/flame-actions.js';
 import { BOW_PITCH, BOW_STRIKE, CHARGE, DIVE, DASH_RATE, DAGGER_CHARGE, WHIRL, GALE, KNIGHT_BASH, FLAMEBALL_T, ICE_ARROW_T, CHAIN_T, ROGUE_GALE_DASH, bowDrawn } from './villager/actions.js';
 import { TWIN_RUSH, TWIN_FLURRY } from './villager/dual-actions.js'; // 돌진베기: 베면서 내달리는 동안
@@ -1174,7 +1174,8 @@ function monHitFrom(sid, id, ax, az, dmg, k, st = 0, burn = 0, el = 'neutral', f
   if (h && bd > 0 && !h.dead) mon.bind?.(bd); // 사냥꾼 덫: 맡은 화면에서 그 자리에 묶인다
   if (!h || !mon.root.visible) return; // 다른 맵에 있는 몬스터는 체력만 맞추고 보이지 않는다
   const gy = (others.get(sid)?.char ?? me)?.groundY ?? 0; // 때린 학생이 선 땅 높이
-  if (k) FX.hitStars(h.x, gy + h.y, h.z, { floor: gy, crit: k > 1 });
+  if (k && TOOLS[charOf(sid)?.tool] === 'flameStaff') hitEmbers(h.x, gy + h.y, h.z, h.x - ax, h.z - az, k > 1);
+  else if (k) FX.hitStars(h.x, gy + h.y, h.z, { floor: gy, crit: k > 1 });
   showDamage(h.dmg, k, h.x, gy + h.y + 0.5, h.z, elemOn(mon, el), el); // 때린 학생 화면과 같은 속성 색·약점 크기
 }
 // ── 어쌔신 미끄러지기 (그림자 걸음 · 섀도 스텝) ──
@@ -1394,13 +1395,13 @@ function burnStep(now) {
     reportHit(mon, h, h.x, h.z, 1, 0, -1);
     if (h.dead) burns.delete(mon);
   }
-  if (now - burnFxAt >= 140) {
+  if (now - burnFxAt >= 260) {
     burnFxAt = now;
     for (const mon of burnSeen) {
       if (!mon.burning) { burnSeen.delete(mon); continue; }
       if (!mon.root.visible) continue;
       const p = mon.root.position;
-      FX.burst('flame', 2, p.x, p.y + 0.35, p.z, { floor: p.y, spread: Math.PI, power: 0.35 });
+      arrows.addBurst(makeFirePop(new THREE.Vector3(p.x + Math.random() * 0.5 - 0.25, p.y + 0.4, p.z + Math.random() * 0.5 - 0.25), 0.45)); // 화상: 몸에 붙은 작은 불
     }
   }
   if (now - stunFxAt < 280) return;
@@ -2083,15 +2084,18 @@ function arrowWouldHit(x, y, z) {
 // 마법 볼이 터진 자리 둘레(BOLT.splash) 안의 사람·몬스터가 모두 맞는다 (쏜 사람 빼고). 터진 자리에서 바깥으로 밀린다
 // 기를 다 모아 쏜 큰 볼(a.size = BOLT.big)은 둘레도 피해도 그 배수만큼
 // 파이어볼(a.fire = 터지는 둘레 m): 닿은 몬스터는 SKILLS.fireball.power 배, 둘레 a.fire m 안의 다른 몬스터는 splash 배, 모두 불 속성
+// 화염술사가 맞힌 자리: 별 대신 작은 불티 (dx, dz 쪽으로 튄다)
+const hitEmbers = (x, y, z, dx, dz, crit) => arrows.addBurst(makeEmbers(new THREE.Vector3(x, y, z), dx, dz, crit ? 24 : 16));
 function boltBurst(a, at) {
   const { from, mine } = a;
   // 파이어볼 · 플레임볼 (power·splash·el) · 아이스 애로우 (power·el·freeze: 터지지 않고 처음 닿은 몬스터 하나만, 빙결은 반드시)
   const fb = a.fire ? SKILLS[a.skill ?? 'fireball'] : a.skill === 'iceArrow' ? SKILLS.iceArrow : null;
   const R = fb ? a.fire || 0 : BOLT.splash * a.size; // 다 모아 쏜 큰 볼은 터지는 둘레도 크다
   if (mine) spookBugs((b) => Math.hypot(b.x - at.x, b.y - at.y, b.z - at.z) < R + 0.3); // 터진 둘레의 곤충도 놀라 날아감
-  const hot = (fb && a.fire) || a.weapon === 'flameStaff'; // 나무 스태프 볼도 파이어볼처럼 불꽃이 튄다 (둘레는 볼 그대로)
-  const star = (px, py, pz, dx, dz, crit) => (hot ? FX.burst('flame', 8, px, py, pz, { floor: py - 1, dir: [dx, dz], spread: Math.PI, power: 0.8 }) : FX.hitStars(px, py, pz, { crit }));
-  if (hot) FX.burst('flame', fb ? Math.round(22 * Math.min(2, fb.radius / 2.5)) : 14, at.x, at.y, at.z, { floor: at.y - 1, spread: Math.PI, power: fb ? 1.6 * Math.min(1.8, fb.radius / 2.5) : 1.1 }); // 화염 폭발 불꽃 (넓게 터질수록 많이·멀리)
+  const blaze = a.weapon === 'flameStaff', hot = !blaze && fb && a.fire; // 화염술사는 불길도 불티도 fire-nova.js 것으로
+  if (a.skill === 'flameball') arrows.addBurst(makeBlazeBurst(at, R, LOW ? 1 : 0)); // 둥글게 부풀어 터지는 불덩이
+  const star = (px, py, pz, dx, dz, crit) => (blaze ? hitEmbers(px, py, pz, dx, dz, crit) : hot ? FX.burst('flame', 8, px, py, pz, { floor: py - 1, dir: [dx, dz], spread: Math.PI, power: 0.8 }) : FX.hitStars(px, py, pz, { crit }));
+  if (hot) FX.burst('flame', 22, at.x, at.y, at.z, { floor: at.y - 1, spread: Math.PI, power: 1.6 }); // 화염 폭발 불꽃 (넓게 터질수록 많이·멀리)
   // 파이어볼에 곧바로 닿은 몬스터 (닿았는지만 묻는다)
   let direct = null;
   if (fb) for (const mon of hereMonsters()) {
@@ -2119,8 +2123,7 @@ function boltBurst(a, at) {
 function fireNova(char) {
   const S = SKILLS.fireNova, mine = char === me, { x, z } = char;
   const y = char.groundY;
-  arrows.addBurst(makeFireNova(new THREE.Vector3(x, y - curveDrop(x, z), z), S.radius));
-  FX.burst('flame', 44, x, y + 0.5, z, { floor: y, spread: Math.PI, power: 2.8 }); // 사방으로 튀는 불티
+  arrows.addBurst(makeFireNova(new THREE.Vector3(x, y - curveDrop(x, z), z), S.radius, LOW ? 1 : 0));
   FX.burst('dust', 18, x, y + 0.05, z, { floor: y, ring: true, power: 1.8 });
   if (mine) spookBugs((b) => Math.hypot(b.x - x, b.z - z) < S.radius);
   const near = (mx, mz) => Math.hypot(mx - x, mz - z) < S.radius;
@@ -2133,7 +2136,7 @@ function fireNova(char) {
     const k = rollHit(mine, mon.stats), em = elemOn(mon, S.el);
     const m = mon.tryHit(x, z, near, mine, S.power * em * elemAtkOn(mine, S.el) * k * dmgRoll((mine ? ab : BASE_AB).spread) * atkOf(mine, 'flameStaff'));
     if (!m) continue;
-    if (k) { mon.shoveBy?.(x, z, S.push); FX.burst('flame', 8, m.x, y + m.y, m.z, { floor: y, dir: [m.x - x, m.z - z], spread: 1, power: 1 }); }
+    if (k) { mon.shoveBy?.(x, z, S.push); hitEmbers(m.x, y + m.y, m.z, m.x - x, m.z - z, k > 1); }
     if (mine) reportHit(mon, m, x, z, k, 0, tryBurn(mon, m, k, S.el, 'flameStaff'), S.el);
     if (mine && !any) wearTool('flameStaff'); // 한 번 터질 때 1만 닳음
     any = true;
