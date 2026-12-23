@@ -6,7 +6,7 @@ const flat = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true
 const RIM = new THREE.RingGeometry(0.95, 1, 64).rotateX(-Math.PI / 2);
 const BALL = new THREE.SphereGeometry(1, 16, 10);
 // 불 결: 8칸마다 되풀이되는 부드러운 얼룩을 32³ 그림에 한 번만 구워 둔다 (넓게 겹쳐 그려서, 점마다 계산하면 느린 기기에서 끊긴다)
-const GRAIN = (() => {
+export const GRAIN = (() => {
   const C = 8, N = 32, cell = Float32Array.from({ length: C ** 3 }, Math.random), out = new Uint8Array(N ** 3);
   const at = (x, y, z) => cell[(x % C) + (y % C) * C + (z % C) * C * C], mix = THREE.MathUtils.lerp;
   const axis = Array.from({ length: N }, (_, i) => { const p = ((i + 0.5) / N) * C, a = Math.floor(p); return [a, THREE.MathUtils.smoothstep(p - a, 0, 1)]; });

@@ -64,6 +64,7 @@ import { STRUM } from './villager/harp-actions.js'; // 음유시인 하프 뜯�
 import { POUND } from './villager/healer-actions.js'; // 힐러 십자가 내려찍기 박자
 import { NINJA_JUMP, NINJA_DIVE, STAR_AIR_HIT } from './villager/ninja-actions.js';
 import { makeNovaCharge, makeFireNova, makeBlazeBurst, makeFirePop, makeEmbers } from './fire-nova.js';
+import { makeFrostBloom, makeFrostBits, makeIceShell, makeIceBreak, iceSamples } from './ice-fx.js';
 import { NOVA_T } from './villager/flame-actions.js';
 import { DISCHARGE_T } from './villager/storm-actions.js';
 import { dischargeRays, drawRays, makeDischargeRings } from './discharge-fx.js';
@@ -1178,6 +1179,7 @@ function monHitFrom(sid, id, ax, az, dmg, k, st = 0, burn = 0, el = 'neutral', f
   if (!h || !mon.root.visible) return; // 다른 맵에 있는 몬스터는 체력만 맞추고 보이지 않는다
   const gy = (others.get(sid)?.char ?? me)?.groundY ?? 0; // 때린 학생이 선 땅 높이
   if (k && TOOLS[charOf(sid)?.tool] === 'flameStaff') hitEmbers(h.x, gy + h.y, h.z, h.x - ax, h.z - az, k > 1);
+  else if (k && TOOLS[charOf(sid)?.tool] === 'frostBook') hitFrost(h.x, gy + h.y, h.z, h.x - ax, h.z - az, k > 1);
   else if (k) FX.hitStars(h.x, gy + h.y, h.z, { floor: gy, crit: k > 1 });
   showDamage(h.dmg, k, h.x, gy + h.y + 0.5, h.z, elemOn(mon, el), el); // 때린 학생 화면과 같은 속성 색·약점 크기
 }
@@ -1285,7 +1287,7 @@ function tryBurn(mon, h, k, el, weapon) {
 // ── 빙결 (STATUS.freeze · 빙결술사 패시브 서리 마력) ──
 // 얼음 속성(el)으로 몬스터를 맞혔다: 빙결술사면 freezeRoll 확률로 얼린다 (걷기·공격·동작이 멈춤). 돌려줌: 얼린 시간(초, 안 걸렸으면 0)
 // 피해는 없어서 건 화면이 따로 셀 것이 없다: monHit 에 시간만 실어 보내면 다른 화면도 얼린다
-const frozenSeen = new Set(); // 얼어 있는 몬스터 (내가 얼렸든 남이 얼렸든): 얼음 껍질을 씌운다
+const frozenSeen = new Set(); // 얼어 있는 몬스터 (내가 얼렸든 남이 얼렸든): 얼음덩이에 가둔다
 // sure: 반드시 얼린다 (아이스 애로우. 시간은 굴린 그대로)
 function tryFreeze(mon, h, k, el, sure = false) {
   if (!k || !h || h.dead || !(h.dmg > 0) || el !== 'ice' || !JOB2[myJ2]?.freeze || !mon.freeze) return 0;
@@ -1296,43 +1298,18 @@ function tryFreeze(mon, h, k, el, sure = false) {
   if (mon.root.visible) FX.damage('빙결!', h.x, mon.root.position.y + h.y + 1.05, h.z, STATUS.freeze.color, 0.8);
   return Math.round(r.time * 10) / 10;
 }
-// 얼음 껍질: 몬스터 몸을 감싸는 반투명 얼음 덩어리 + 삐죽 솟은 얼음 결정 (몸 크기에 맞춤, 몬스터를 따라다님)
-const ICE_SHELL_MAT = new THREE.MeshStandardMaterial({ color: '#c6ecff', roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.5, emissive: '#3f9be0', emissiveIntensity: 0.35, flatShading: true, depthWrite: false });
-const ICE_SPIKE_MAT = new THREE.MeshStandardMaterial({ color: '#e6f7ff', roughness: 0.1, transparent: true, opacity: 0.8, emissive: '#5fb8ff', emissiveIntensity: 0.4, flatShading: true });
-function iceShell(mon) {
-  const body = mon.root.children[0] ?? mon.root;
-  const box = new THREE.Box3().setFromObject(body);
-  const size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
-  const w = Math.min(3, Math.max(0.35, Math.max(size.x, size.z))), hgt = Math.min(3.5, Math.max(0.35, size.y));
-  const g = new THREE.Group();
-  const blob = new THREE.Mesh(new THREE.IcosahedronGeometry(0.5, 1), ICE_SHELL_MAT);
-  blob.scale.set(w * 1.2, hgt * 1.15, w * 1.2);
-  blob.renderOrder = 3;
-  g.add(blob);
-  for (let i = 0; i < 7; i++) { // 둘레에 비스듬히 솟은 얼음 결정
-    const a = (i / 7) * Math.PI * 2 + Math.random() * 0.4, l = hgt * (0.35 + Math.random() * 0.3);
-    const s = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0).scale(0.12, 0.5, 0.12), ICE_SPIKE_MAT);
-    s.scale.setScalar(l);
-    s.position.set(Math.sin(a) * w * 0.5, -hgt * 0.35 + Math.random() * hgt * 0.3, Math.cos(a) * w * 0.5);
-    s.rotation.set(Math.cos(a) * 0.6, 0, -Math.sin(a) * 0.6);
-    g.add(s);
-  }
-  g.userData.off = mid.sub(mon.root.position);
-  scene.add(g);
-  return g;
-}
-const shells = new Map(); // 몬스터 → 얼음 껍질
-function freezeStep() {
+const shells = new Map(); // 몬스터 → 얼음덩이 (ice-fx.js makeIceShell)
+function freezeStep(dt) {
   for (const mon of frozenSeen) {
-    let g = shells.get(mon);
+    let ice = shells.get(mon);
     if (!mon.frozen || mon.gone) {
       frozenSeen.delete(mon);
-      if (g) { scene.remove(g); shells.delete(mon); if (mon.root.visible) FX.burst('star', 6, g.position.x, g.position.y, g.position.z, { spread: Math.PI, power: 0.6 }); } // 얼음이 깨지며 반짝
+      if (ice) { shells.delete(mon); if (mon.root.visible) arrows.addBurst(makeIceBreak(ice.at(), ice.R, LOW ? 1 : 0)); ice.dispose(); } // 얼음이 산산이 깨진다
       continue;
     }
-    if (!g) shells.set(mon, (g = iceShell(mon)));
-    g.visible = mon.root.visible;
-    g.position.copy(mon.root.position).add(g.userData.off);
+    if (!ice) { shells.set(mon, (ice = makeIceShell(mon))); scene.add(ice.obj); }
+    ice.obj.visible = mon.root.visible;
+    ice.update(dt);
   }
 }
 // ── 감전 (STATUS.shock · 전격술사 패시브 전류) ──
@@ -2091,21 +2068,24 @@ function arrowWouldHit(x, y, z) {
 // 파이어볼(a.fire = 터지는 둘레 m): 닿은 몬스터는 SKILLS.fireball.power 배, 둘레 a.fire m 안의 다른 몬스터는 splash 배, 모두 불 속성
 // 화염술사가 맞힌 자리: 별 대신 작은 불티 (dx, dz 쪽으로 튄다)
 const hitEmbers = (x, y, z, dx, dz, crit) => arrows.addBurst(makeEmbers(new THREE.Vector3(x, y, z), dx, dz, crit ? 24 : 16));
+// 빙결술사가 맞힌 자리: 눈꽃과 얼음 부스러기
+const hitFrost = (x, y, z, dx, dz, crit) => arrows.addBurst(makeFrostBits(new THREE.Vector3(x, y, z), dx, dz, crit ? 22 : 14));
 function boltBurst(a, at) {
   const { from, mine } = a;
   // 파이어볼 · 플레임볼 (power·splash·el) · 아이스 애로우 (power·el·freeze: 터지지 않고 처음 닿은 몬스터 하나만, 빙결은 반드시)
   const fb = a.fire ? SKILLS[a.skill ?? 'fireball'] : a.skill === 'iceArrow' ? SKILLS.iceArrow : null;
   const R = fb ? a.fire || 0 : BOLT.splash * a.size; // 다 모아 쏜 큰 볼은 터지는 둘레도 크다
   if (mine) spookBugs((b) => Math.hypot(b.x - at.x, b.y - at.y, b.z - at.z) < R + 0.3); // 터진 둘레의 곤충도 놀라 날아감
-  const blaze = a.weapon === 'flameStaff', hot = !blaze && fb && a.fire; // 화염술사는 불길도 불티도 fire-nova.js 것으로
+  const blaze = a.weapon === 'flameStaff', frost = a.weapon === 'frostBook', hot = !blaze && fb && a.fire; // 화염술사는 불길도 불티도 fire-nova.js 것으로
   if (a.skill === 'flameball') arrows.addBurst(makeBlazeBurst(at, R, LOW ? 1 : 0)); // 둥글게 부풀어 터지는 불덩이
-  const star = (px, py, pz, dx, dz, crit) => (blaze ? hitEmbers(px, py, pz, dx, dz, crit) : hot ? FX.burst('flame', 8, px, py, pz, { floor: py - 1, dir: [dx, dz], spread: Math.PI, power: 0.8 }) : FX.hitStars(px, py, pz, { crit }));
+  if (a.skill === 'iceArrow') arrows.addBurst(makeFrostBloom(at, LOW ? 1 : 0)); // 큰 얼음이 닿자마자 박살난다
+  const star = (px, py, pz, dx, dz, crit) => (blaze ? hitEmbers(px, py, pz, dx, dz, crit) : frost ? hitFrost(px, py, pz, dx, dz, crit) : hot ? FX.burst('flame', 8, px, py, pz, { floor: py - 1, dir: [dx, dz], spread: Math.PI, power: 0.8 }) : FX.hitStars(px, py, pz, { crit }));
   if (hot) FX.burst('flame', 22, at.x, at.y, at.z, { floor: at.y - 1, spread: Math.PI, power: 1.6 }); // 화염 폭발 불꽃 (넓게 터질수록 많이·멀리)
   // 파이어볼에 곧바로 닿은 몬스터 (닿았는지만 묻는다)
   let direct = null;
   if (fb) for (const mon of hereMonsters()) {
     let touched = false;
-    mon.tryHit(at.x, at.z, (mx, mz) => { touched ||= Math.hypot(mx - at.x, mz - at.z) < ARROW_HIT_R * 1.6; return false; });
+    mon.tryHit(at.x, at.z, (mx, mz) => { touched ||= Math.hypot(mx - at.x, mz - at.z) < ARROW_HIT_R * Math.max(1.6, a.size); return false; }); // 닿은 둘레(boltTouches)보다 좁으면 터지고도 피해가 없다
     if (touched) { direct = mon; break; }
   }
   let any = false;
@@ -4742,7 +4722,7 @@ const STRIKE_CHARGE = {
   [ANIM.DISCHARGE]: { at: 0.06, fwd: 0.06, dur: DISCHARGE_T.charge - 0.12, rate: 150, life: 0.16, radius: [0.8, 1.5], colors: [0xfffbd0, 0xffe14a, 0xffb800] }, // 방전: 둘레의 노란 빛가루가 움츠린 가슴 앞으로 모인다
   [ANIM.CHAIN_LIGHTNING]: { at: 0.12, fwd: 0.1, dur: CHAIN_T.charge - 0.12, rate: 120, life: 0.14, radius: [0.55, 0.95], colors: [0xfffbd0, 0xffe14a, 0xffb800] }, // 체인 라이트닝: 손 앞으로 노란 빛가루가 모인다
   [ANIM.ICE_ARROW]: { at: ICE_ARROW_T.raise + 0.05, fwd: 0.07, // 손 소켓에서 몸 앞쪽으로 (손바닥 앞 · 나무 마법책 눈꽃 모으기와 같은 자리)
-    dur: ICE_ARROW_T.charge - ICE_ARROW_T.raise, rate: 110, life: 0.16, radius: [0.7, 1.2], colors: [0xffffff, 0xbfeaff, 0x5fb8ff] },
+    dur: ICE_ARROW_T.charge - ICE_ARROW_T.raise, rate: 60, life: 0.16, radius: [0.7, 1.2], colors: [0xffffff, 0xbfeaff, 0x5fb8ff] },
   [ANIM.HEAL_CAST]: HealerFx.GATHER.heal, [ANIM.BLESS_CAST]: HealerFx.GATHER.bless, [ANIM.PROTECT_CAST]: HealerFx.GATHER.protect, [ANIM.HEAL_ALL_CAST]: HealerFx.GATHER.heal, // 힐·축복: 초록·금빛 줄기가 십자가 구슬로 모인다
   [ANIM.STRIKE_STAFF]: { at: 0.4, tip: '끝마개', dur: 600, rate: 26, life: 0.45, radius: [0.8, 1.4], colors: [0x7dd6ff, 0xbfeaff, 0x4fb4ff] },
 };
@@ -7343,6 +7323,12 @@ const warmJobs = [
     warmChars.push({ root: g }); // 붙잡아 둔다
     warmCompile(g);
   },
+  // 빙결술사 얼음 (ice-fx.js): 처음 쏘거나 얼릴 때 셰이더를 만들면 그 순간 멈칫한다
+  () => {
+    const g = iceSamples();
+    warmChars.push({ root: g }); // 붙잡아 둔다
+    warmCompile(g);
+  },
   // 마을 꾸밈 (decor.js): 입장한 뒤 서버 상태로 세워서 장면 전체 준비에서도 빠졌다. 등불 바닥 빛(HALO_MAT, 투명·꼭짓점색 기본 재질)이
   // 2026-12-11·14 테스트 서버 기록 [늦은 셰이더 무엇] 1위(64번). 꾸밈마다 하나씩 세워 셰이더를 만들어 둔다 (19가지, 모양은 어차피 캐시된다)
   () => {
@@ -9672,7 +9658,7 @@ function frame() {
   burnStep(performance.now());
   bleedStep(performance.now()); // 어쌔신 출혈
   myStatusStep(performance.now()); // 내 캐릭터에 걸린 몬스터 스킬 상태 이상 (출혈·중독 피해)
-  freezeStep();
+  freezeStep(dt);
   shockStep(performance.now());
   zapStep(performance.now() / 1000, performance.now());
   rogueStep(performance.now(), dt);

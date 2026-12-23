@@ -3,6 +3,7 @@
 // 펼친 책: 책등이 Z 줄(책 위쪽 +Z), 두 쪽이 ±X 로 펼쳐지고 책장 면이 +Y. 책장 한 장이 바람에 넘어갔다 돌아오고, 왼쪽 책장 위 서리 마법진이 돈다
 // 손이 어떻게 돌아가든 책은 늘 몸 앞에서 펼친 면이 위·얼굴 쪽을 보게 세운다 (equipment.js 갱신이 매 장면 BOOK_TILT 로 맞춤)
 import * as THREE from 'three';
+import { makeIceCharge } from '../ice-fx.js';
 
 const PI = Math.PI;
 const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, ...o });
@@ -140,69 +141,13 @@ export function frostBook() {
   return holder;
 }
 
-// ── 기 모으기: 오른손바닥 앞에 눈꽃 결정이 빙글 돌며 빨려 들어와, 가운데 얼음빛 덩이가 모은 만큼 커진다 ──
+// ── 기 모으기: 오른손바닥 앞에 얼음 조각들이 빙글 돌며 빨려 들어와, 가운데 결정이 모은 만큼 자란다 (그림은 ice-fx.js) ──
 // c: 모은 기 (fx.charge, 0 이면 숨김) · 몸(root) 아래에 두고 매 장면 오른손 자리 앞으로 옮긴다 (손 소켓은 장비를 바꿀 때 비워지므로 거기 두지 않는다)
-const FLAKE_MAT = new THREE.MeshBasicMaterial({ color: '#dff4ff', transparent: true, depthWrite: false });
-const CORE_MAT = new THREE.MeshBasicMaterial({ color: '#f2fbff' });
-const GLOW_MAT = new THREE.MeshBasicMaterial({ color: '#7fd0ff', transparent: true, opacity: 0.45, depthWrite: false });
-// 눈송이 하나 (여섯 갈래 = 막대 셋을 60°씩 + 갈래 끝 곁가지)
-// 눈꽃 그림 (텔레포트 눈꽃 fx.js 와 같은 그림: 여섯 갈래 + 곁가지를 가는 선으로, 은은하게 번진 테두리)
-let flakeTex = null;
-function flakeTexture() {
-  if (flakeTex) return flakeTex;
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const x = c.getContext('2d');
-  x.translate(32, 32);
-  x.strokeStyle = '#fff';
-  x.lineCap = 'round';
-  x.shadowColor = 'rgba(255,255,255,0.9)';
-  x.shadowBlur = 4;
-  for (let i = 0; i < 6; i++) {
-    x.save();
-    x.rotate((i / 6) * PI * 2);
-    x.lineWidth = 4; x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -26); x.stroke();
-    x.lineWidth = 3;
-    for (const [y, l] of [[-11, 7], [-19, 5]]) { x.beginPath(); x.moveTo(0, y); x.lineTo(l, y - l); x.moveTo(0, y); x.lineTo(-l, y - l); x.stroke(); }
-    x.restore();
-  }
-  flakeTex = new THREE.CanvasTexture(c);
-  return flakeTex;
-}
-const flakeMats = new Map(); // 색 → 눈꽃 그림 재질 (함께 쓴다)
-// 눈꽃 하나: 늘 카메라를 보는 얇은 눈꽃 그림 (예전엔 막대를 이어 붙인 입체라 두껍고 뭉쳐 보였다)
-// scale 1 이면 지름 약 1.3 (부르는 쪽이 scale 로 줄인다). mat 은 색만 쓴다
-export function makeFlake(mat = FLAKE_MAT) {
-  const color = '#' + (mat.color ?? new THREE.Color('#dff4ff')).getHexString();
-  let m = flakeMats.get(color);
-  if (!m) { m = new THREE.SpriteMaterial({ map: flakeTexture(), color, transparent: true, depthWrite: false, toneMapped: false }); flakeMats.set(color, m); }
-  const f = new THREE.Group();
-  const s = new THREE.Sprite(m);
-  s.scale.setScalar(1.3); // 너무 크지 않게 (예전 입체 눈꽃보다 살짝 크게)
-  s.renderOrder = 3;
-  s.userData.noOutline = true;
-  f.add(s);
-  return f;
-}
-const N_FLAKE = 7;
-function chargeFx() {
-  const g = new THREE.Group();
-  g.name = '눈꽃모으기';
-  const core = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), CORE_MAT);
-  const glow = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), GLOW_MAT);
-  glow.renderOrder = 2;
-  g.add(core, glow);
-  const flakes = [];
-  for (let i = 0; i < N_FLAKE; i++) { const f = makeFlake(); f.renderOrder = 3; g.add(f); flakes.push(f); }
-  g.traverse((m) => { if (m.isMesh) { m.userData.noOutline = true; m.castShadow = false; } }); // 몸 아래에 있어 외곽선이 붙으면 눈꽃이 하얀 덩어리로 보인다
-  g.userData = { core, glow, flakes };
-  return g;
-}
 const vR = new THREE.Vector3(), vF = new THREE.Vector3(), qR = new THREE.Quaternion();
 export function frostCharge(rig, root, c, t) {
-  let g = rig.frostFx;
-  if (!(c > 0.01)) { if (g) g.visible = false; return; }
-  if (!g) { g = rig.frostFx = chargeFx(); root.add(g); }
+  if (!(c > 0.01)) { if (rig.frostFx) rig.frostFx.obj.visible = false; return; }
+  if (!rig.frostFx) { rig.frostFx = makeIceCharge(); rig.frostFx.obj.name = '얼음모으기'; root.add(rig.frostFx.obj); }
+  const g = rig.frostFx.obj;
   g.visible = true;
   // 오른손 소켓 자리에서 몸 앞쪽으로 조금 (손바닥 앞)
   rig.rightSocket.getWorldPosition(vR);
@@ -210,17 +155,5 @@ export function frostCharge(rig, root, c, t) {
   vF.set(0, 0, 1).applyQuaternion(qR);
   vR.addScaledVector(vF, 0.07 * root.getWorldScale(new THREE.Vector3()).x);
   g.position.copy(root.worldToLocal(vR));
-  const { core, glow, flakes } = g.userData;
-  const s = Math.min(1.6, c);
-  core.scale.setScalar(0.018 * (0.5 + s));
-  core.rotation.set(t * 2.3, t * 3.1, 0);
-  glow.scale.setScalar(0.04 * (0.5 + s) * (1 + Math.sin(t * 20) * 0.06));
-  flakes.forEach((f, i) => { // 바깥에서 빙글 돌며 가운데로 빨려 든다 (차례로 이어서)
-    const u = (t * 1.6 + i / N_FLAKE) % 1;
-    const a = i * 2.39 + u * 4, r = (0.22 - 0.19 * u) * (0.7 + 0.3 * s);
-    f.position.set(Math.cos(a) * r, Math.sin(a * 1.3) * r * 0.6, Math.sin(a) * r);
-    f.rotation.set(t * 2 + i, t * 3, i);
-    f.scale.setScalar(0.06 * Math.sin(PI * Math.min(1, u * 1.2)) + 0.004);
-  });
-  FLAKE_MAT.opacity = 0.95;
+  rig.frostFx.grow(Math.min(1.6, c), t);
 }
