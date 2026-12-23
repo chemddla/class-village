@@ -11,6 +11,7 @@ import './great-actions.js'; // 대검사 대검 동작 (ACTIONS 에 더한다)
 import './cross-actions.js'; // 석궁수 석궁 동작 (ACTIONS 에 더한다)
 import './ninja-actions.js'; // 닌자 표창 던지기·닌자 뛰기 (ACTIONS 에 더한다)
 import './staff-actions.js'; // 사제 십장 3타
+import './mace-rush-actions.js'; // 퇴마사 응징의 돌격
 import './mace-actions.js'; // 퇴마사 메이스 3타 · 심판의 일격
 import './healer-actions.js'; // 힐러 십자가 내려찍기 (ACTIONS 에 더한다)
 import './harp-actions.js'; // 음유시인 하프 안기·튕기기 (ACTIONS 에 더한다)

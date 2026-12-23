@@ -1,6 +1,6 @@
 // 힐러 검사: node server/healer.check.js
 import assert from 'node:assert/strict';
-import { SKILLS, TOOLS, FIELD, toCm, xpAt, killXp, shareXp, shareBonus, statsOf, abilitiesOf, WEAPON_MULT, passiveId, canWield, knowsSkill, PASSIVE_QUESTS, STONE_UP, WOODS } from '../shared/world.js';
+import { ANIM, SKILLS, TOOLS, FIELD, toCm, xpAt, killXp, shareXp, shareBonus, statsOf, abilitiesOf, WEAPON_MULT, passiveId, canWield, knowsSkill, PASSIVE_QUESTS, STONE_UP, WOODS } from '../shared/world.js';
 import { RECIPES, cannotMake } from '../shared/shop.js';
 import { rollLoot, LOOT, LOOT_CHANCE } from '../shared/loot.js';
 import { MATS } from '../shared/ages.js';
@@ -235,6 +235,12 @@ console.log('healer.check: ok', { '힐 Lv10·20·30': [10, 20, 30].map((l) => he
     assert.deepEqual(Object.keys(L.weapons), [E.tool]);
     assert.ok(knowsSkill('maceSlam', [], 'healer', 30, 'exorcist') && !knowsSkill('maceSlam', [], 'healer', 30, 'priest'));
     assert.ok(L.dist * Math.PI / (2 * 0.5) * 0.1 < 1.3, '가장 빠를 때도 서버 이동 검사(0.1초 1.3m) 안쪽');
+    // Lv 35 응징의 돌격
+    const R = SKILLS.maceRush;
+    assert.deepEqual(R.weapons, { [E.tool]: ANIM.MACE_RUSH });
+    assert.equal(Object.values(ANIM).filter((v) => v === ANIM.MACE_RUSH).length, 1, '응징의 돌격 동작 번호는 하나뿐');
+    assert.ok(knowsSkill('maceRush', [], 'healer', 35, 'exorcist') && !knowsSkill('maceRush', [], 'healer', 34, 'exorcist') && !knowsSkill('maceRush', [], 'healer', 40, 'priest'));
+    assert.ok(R.desc.includes(`${R.hits}번`) && R.power * R.hits > L.power, '한 마리에게는 심판의 일격보다 세다');
     console.log('퇴마사: ok');
   }
   h2.en = '';

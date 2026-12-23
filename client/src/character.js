@@ -147,7 +147,7 @@ const ACTS = {
   [ANIM.STAR1]: 'starThrow1', [ANIM.STAR2]: 'starThrow2', [ANIM.STAR3]: 'starThrow3', // 닌자 표창 던지기 (ninja-actions.js)
   [ANIM.HEAL_DASH]: 'healDash', [ANIM.HEAL_AIR]: 'healAir', [ANIM.HEAL_SLAM]: 'healSlam', // 힐러 십자가 대시 · 점프 · 더블 점프 공격
   [ANIM.HARP_STRUM1]: 'harpStrum1', [ANIM.HARP_STRUM2]: 'harpStrum2', [ANIM.HARP_STRUM3]: 'harpStrum3', // 음유시인 하프 기본 공격 (harp-actions.js)
-  [ANIM.MACE1]: 'maceSwing1', [ANIM.MACE2]: 'maceSwing2', [ANIM.MACE3]: 'maceSwing3', // 퇴마사 메이스 3타 (mace-actions.js)
+  [ANIM.MACE1]: 'maceSwing1', [ANIM.MACE2]: 'maceSwing2', [ANIM.MACE3]: 'maceSwing3', [ANIM.MACE_RUSH]: 'maceRush', // 퇴마사 메이스 3타 (mace-actions.js)
   [ANIM.STAFF_SWING1]: 'staffSwing1', [ANIM.STAFF_SWING2]: 'staffSwing2', [ANIM.STAFF_SWING3]: 'staffSwing3', // 사제 십장 3타 (staff-actions.js)
   [ANIM.HEAL_POUND1]: 'healPound1', [ANIM.HEAL_POUND2]: 'healPound2', [ANIM.HEAL_POUND3]: 'healPound3', // 힐러 십자가 내려찍기 (healer-actions.js)
   [ANIM.SET_TRAP]: 'setTrap', [ANIM.DOG_CALL]: 'dogCall', // 사냥꾼 (hunt-actions.js)

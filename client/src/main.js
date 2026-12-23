@@ -137,6 +137,7 @@ import { createShieldGlow } from './shield-glow.js'; // 몸을 감싸는 둥근 
 import { startEmojiIcons } from './emoji-icons.js';
 import { itemSvg, toolSvg, armorSvg, houseSvg, clothSvg } from './item-icons.js';
 import { MACE, MACE_LEAP } from './villager/mace-actions.js'; // 퇴마사 메이스 3타 박자 · 심판의 일격
+import { maceRushSpeed } from './villager/mace-rush-actions.js'; // 응징의 돌격
 import { CROSS_TOOL, isCross, crossAtk, healAmount, blessAmount, barrierAmount, wardAmount } from '../../shared/healer.js';
 import { eul, eun, iga, ro } from '../../shared/josa.js';
 fillIcons();
@@ -729,7 +730,7 @@ const ATTACKS = new Set([ANIM.SMASH, ANIM.SMASH2, ANIM.SMASH3, ANIM.SMASH4, ANIM
   ANIM.SLASH1, ANIM.SLASH2, ANIM.SLASH3, ANIM.SLASH4, ANIM.SLASH_AIR, ANIM.SLASH_SLAM, ANIM.SLASH_DASH,
   ANIM.BOW_AIR, ANIM.BOW_SLAM, ANIM.BOW_BACK, ANIM.STAFF_CAST, ANIM.STAFF_CHARGE, ANIM.STAFF_FIRE, ANIM.STAFF_BIG, ANIM.STORM_ZAP, // 활 점프·더블 점프·달리기 공격 · 지팡이
   ANIM.DAGGER1, ANIM.DAGGER2, ANIM.DAGGER3, ANIM.DAGGER4, ANIM.DAGGER5, ANIM.DAGGER_AIR, ANIM.DAGGER_SLAM, ANIM.DAGGER_DASH, ANIM.DAGGER_AIR2, ANIM.DAGGER_DASH2, ANIM.STAR_AIR, ANIM.STAR_AIR2, ANIM.NINJA_DIVE, ANIM.ROGUE5, ANIM.ROGUE6, ANIM.ROGUE7, ANIM.ROGUE8, ANIM.ROGUE_GALE, ANIM.STAR1, ANIM.STAR2, ANIM.STAR3, ANIM.NINJA_DASH,
-  ANIM.STRIKE_CLUB, ANIM.STRIKE_SWORD, ANIM.STRIKE_DAGGER, ANIM.STRIKE_BOW, ANIM.STRIKE_BOW_SHOT, ANIM.STRIKE_STAFF, ANIM.WHIRL, ANIM.VOLLEY, ANIM.STREAM_SHOT, ANIM.BUCKSHOT, ANIM.CROSS_SHOT, ANIM.CROSS_SHOT2, ANIM.FIREBALL, ANIM.FLAMEBALL, ANIM.FIRE_NOVA, ANIM.ICE_ARROW, ANIM.CHAIN_LIGHTNING, ANIM.DISCHARGE, ANIM.ROGUE_HASTE, ANIM.NINJA_STEALTH, ANIM.GALE, ANIM.STRIKE_KNIGHT, ANIM.WHIRL_KNIGHT, ANIM.GUARD_KNIGHT, ANIM.KNIGHT_STANCE, ANIM.HEAL_CAST, ANIM.BLESS_CAST, ANIM.PROTECT_CAST, ANIM.HEAL_ALL_CAST, ANIM.BRAVE_SONG, ANIM.SWIFT_SONG, ANIM.MACE_SLAM, ANIM.CHARGE, ANIM.CHARGE_SHOT, ANIM.CHARGE_SHOT2, ANIM.SURE_SHOT, ANIM.DOG_CALL, // 차지샷 · 백발백중 · 강타 스킬 · 회전베기 · 연사 · 파이어볼 · 질풍베기 · 기사 강베기·회전베기
+  ANIM.STRIKE_CLUB, ANIM.STRIKE_SWORD, ANIM.STRIKE_DAGGER, ANIM.STRIKE_BOW, ANIM.STRIKE_BOW_SHOT, ANIM.STRIKE_STAFF, ANIM.WHIRL, ANIM.VOLLEY, ANIM.STREAM_SHOT, ANIM.BUCKSHOT, ANIM.CROSS_SHOT, ANIM.CROSS_SHOT2, ANIM.FIREBALL, ANIM.FLAMEBALL, ANIM.FIRE_NOVA, ANIM.ICE_ARROW, ANIM.CHAIN_LIGHTNING, ANIM.DISCHARGE, ANIM.ROGUE_HASTE, ANIM.NINJA_STEALTH, ANIM.GALE, ANIM.STRIKE_KNIGHT, ANIM.WHIRL_KNIGHT, ANIM.GUARD_KNIGHT, ANIM.KNIGHT_STANCE, ANIM.HEAL_CAST, ANIM.BLESS_CAST, ANIM.PROTECT_CAST, ANIM.HEAL_ALL_CAST, ANIM.BRAVE_SONG, ANIM.SWIFT_SONG, ANIM.MACE_SLAM, ANIM.MACE_RUSH, ANIM.CHARGE, ANIM.CHARGE_SHOT, ANIM.CHARGE_SHOT2, ANIM.SURE_SHOT, ANIM.DOG_CALL, // 차지샷 · 백발백중 · 강타 스킬 · 회전베기 · 연사 · 파이어볼 · 질풍베기 · 기사 강베기·회전베기
   ANIM.TWIN1, ANIM.TWIN2, ANIM.TWIN3, ANIM.TWIN_STRIKE, ANIM.TWIN_WHIRL, ANIM.TWIN_AIR, ANIM.TWIN_SLAM, ANIM.TWIN_DASH, ANIM.TWIN_GALE, ANIM.TWIN_FLURRY, ANIM.SET_TRAP]); // 쌍검사 · 사냥꾼 덫 설치
 // 강타: 휘두르는 동안 보는 쪽으로 힘차게 나아간다 ([시작, 끝](초), 가장 빠를 때 m/초. 서버 이동 검사 0.1초에 1.3m 안쪽)
 // 몽둥이 0.6m쯤 · 목검 0.65m쯤(숙이며 크게 베어 내린다) · 단검 0.5m쯤(뛰어오르며)
@@ -1520,7 +1521,7 @@ function startStance(char) {
 }
 // 기사 방패 들기 (SKILLS.guard): 키를 누르고 방패를 세운 채 버티는 중
 const guarding = () => local.act === ANIM.GUARD_KNIGHT && local.actLeft > 0;
-const steady = () => local.actLeft > 0 && (local.act === ANIM.MACE_SLAM || local.act === ANIM.PROTECT_CAST || local.act === ANIM.FIRE_NOVA || local.act === ANIM.DISCHARGE || local.act === ANIM.ICE_STORM || EXECUTES.has(local.act) || local.act === ANIM.STAR_STORM || isMaceSwing(me, local.act)); // 몬스터에게 맞아도 끊기지 않는 동작 (퇴마사 메이스 공격 · 심판의 일격 · 사제 보호 · 불꽃 폭발 · 아이스스톰)
+const steady = () => local.actLeft > 0 && (local.act === ANIM.MACE_SLAM || local.act === ANIM.MACE_RUSH || local.act === ANIM.PROTECT_CAST || local.act === ANIM.FIRE_NOVA || local.act === ANIM.DISCHARGE || local.act === ANIM.ICE_STORM || EXECUTES.has(local.act) || local.act === ANIM.STAR_STORM || isMaceSwing(me, local.act)); // 몬스터에게 맞아도 끊기지 않는 동작 (퇴마사 메이스 공격 · 심판의 일격 · 사제 보호 · 불꽃 폭발 · 아이스스톰)
 function getHit(fromX, fromZ, mon = null, id = null) {
   if (isDown()) return false; // 쓰러져 누워 있는 동안은 더 맞지 않는다
   const G = SKILLS.guard;
@@ -1806,9 +1807,10 @@ function hitFx(char, action, n = 1) {
   const gale = !!galeS;
   const whirl = action === 'swordWhirl' || action === 'knightWhirl' || action === 'twinWhirl' || great?.kind === 'whirl'; // 회전베기: 둘레 어느 쪽이든 맞고, 한 번에 SKILLS.whirl.power 배 (다섯 번)
   const strike = /^(club|sword|dagger|knight|twin)Strike$/.test(action) ? SKILLS.strike : null; // 강타 스킬: 더 멀리·넓게, 더 세게
+  const charge = action === 'maceRush' ? SKILLS.maceRush : null; // 응징의 돌격 (퇴마사 Lv 35): 달려 나가며 앞쪽을 여섯 번
   const flurry = action === 'twinFlurry'; // 연속 베기 (쌍검사 Lv 35): 앞쪽을 여덟 번
   const maceN = /^maceSwing/.test(action) ? Number(action.at(-1)) : 0; // 메이스 몇 타째 (mace-actions.js)
-  const power = leap ? leap.power : maceN ? MACE[maceN - 1].power : action === 'staffSwing3' ? STAFF_FINISH : action === 'knifeShadow' ? SKILLS.assassinStep.power : flurry ? SKILLS.twinFlurry.power : rc ? rc.power : great ? great.power : gale ? galeS.power : whirl ? SKILLS.whirl.power : strike ? strike.power : 1;
+  const power = leap ? leap.power : charge ? charge.power : maceN ? MACE[maceN - 1].power : action === 'staffSwing3' ? STAFF_FINISH : action === 'knifeShadow' ? SKILLS.assassinStep.power : flurry ? SKILLS.twinFlurry.power : rc ? rc.power : great ? great.power : gale ? galeS.power : whirl ? SKILLS.whirl.power : strike ? strike.power : 1;
   const tw2 = JOB2_TOOL[meleeWeapon]; // 2차 무기 데이터 (치명타 더하기·몰아치기)
   const thrust = action === 'swordSlash3'; // 찌르기는 앞으로 길고 좁게 맞는다
   const dive = action === 'daggerSlam' || action === 'ninjaDive'; // 단검 더블 점프 공격 · 닌자 트리플 점프 공격: 내려온 길 전체가 맞는다
@@ -1826,14 +1828,14 @@ function hitFx(char, action, n = 1) {
 
   if (action === 'clubSmash' || action === 'chop') {
     // 몽둥이: 사람 → 바위 → 나무 → 땅 순서로 맞은 것을 찾는다 · 도끼: 나무
-    const reach = thrust ? 1.9 : dive ? 0.6 : strike || flurry ? 1.15 : 0.95;
+    const reach = thrust ? 1.9 : dive ? 0.6 : strike || flurry || charge ? 1.15 : 0.95;
     const hx = char.x + fx * reach;
     const hz = char.z + fz * reach;
     // 질풍베기: 내 캐릭터는 실제로 달린 거리만큼 (나무에 막혀 덜 갔으면 덜), 친구는 다 달렸다고 보고 거슬러 잰다
     const galeLen = char === me && local.galeFrom ? Math.hypot(char.x - local.galeFrom[0], char.z - local.galeFrom[1]) : galeS?.dist ?? rc?.dash;
     // 어썰트: 달리는 동안 베므로, 처음 벨 때도 내달릴 길 전체(출발 자리부터 dist m)를 벤다 (지나는 길의 몬스터는 두 번 다 맞는다)
     const assault = action === 'daggerGaleX' && char === me && local.galeFrom;
-    const hits = leap ? (ax, az, rot, bx, bz) => Math.hypot(bx - hx, bz - hz) < leap.radius : assault ? (ax, az, rot, bx, bz) => inGale(local.galeFrom[0] + Math.sin(rot) * galeS.dist, local.galeFrom[1] + Math.cos(rot) * galeS.dist, rot, bx, bz, galeS.dist, galeS.width) : rc?.dash ? (ax, az, rot, bx, bz) => inGale(ax, az, rot, bx, bz, galeLen, rc.width) : rc?.wide ? inStrike : great ? great.hits : gale ? (ax, az, rot, bx, bz) => inGale(ax, az, rot, bx, bz, galeLen, galeS.width) : whirl ? (ax, az, rot, bx, bz) => inWhirl(ax, az, bx, bz) : strike || flurry ? inStrike : thrust ? inThrust : dive ? inDive : inSwing;
+    const hits = leap ? (ax, az, rot, bx, bz) => Math.hypot(bx - hx, bz - hz) < leap.radius : assault ? (ax, az, rot, bx, bz) => inGale(local.galeFrom[0] + Math.sin(rot) * galeS.dist, local.galeFrom[1] + Math.cos(rot) * galeS.dist, rot, bx, bz, galeS.dist, galeS.width) : rc?.dash ? (ax, az, rot, bx, bz) => inGale(ax, az, rot, bx, bz, galeLen, rc.width) : rc?.wide ? inStrike : great ? great.hits : gale ? (ax, az, rot, bx, bz) => inGale(ax, az, rot, bx, bz, galeLen, galeS.width) : whirl ? (ax, az, rot, bx, bz) => inWhirl(ax, az, bx, bz) : strike || flurry || charge ? inStrike : thrust ? inThrust : dive ? inDive : inSwing;
     // 친구는 잠자리채로만 때릴 수 있다 (checkNetBonks): 몽둥이는 사람을 지나간다
     const rock = action === 'clubSmash' ? village.nearRock(hx, hz, 0.7) : -1;
     const tree = village.nearTree(hx, hz, action === 'chop' ? 1.2 : 0.7);
@@ -2058,9 +2060,15 @@ function hitFx(char, action, n = 1) {
     burst('stone', 6, at(char.x + fx * 0.6, char.z + fz * 0.6, 0.05), { spread: Math.PI, power: 0.9 });
   }
   if (leap) { const p = [char.x + fx * 0.95, char.z + fz * 0.95]; burst('stone', 12, at(...p, 0.05), { ring: true, power: 1.2 }); burst('dust', 16, at(...p, 0.1), { ring: true, power: 1.4 }); } // 맞는 둘레로 퍼지는 흙먼지
+  if (charge) { // 응징의 돌격: 맞은 몬스터를 앞으로 밀어붙인다 (기사 방패 밀치기처럼 화면마다. 내 뒤쪽 먼 점에서 밀어 옆으로 흩어지지 않게)
+    const last = n === charge.hits;
+    for (const m of hereMonsters()) { const p = m.root.position; if (m.shoveBy && inStrike(char.x, char.z, char.targetRot, p.x, p.z)) m.shoveBy(char.x - fx * 3, char.z - fz * 3, last ? charge.last : charge.push); }
+    burst('dust', last ? 14 : 5, at(char.x + (last ? fx * 0.7 : 0), char.z + (last ? fz * 0.7 : 0), 0.1), last ? { ring: true, power: 1.2 } : { dir: [-fx, -fz], power: 0.8 }); // 박차는 발밑 먼지
+    if (last) burst('stone', 8, at(char.x + fx * 0.8, char.z + fz * 0.8, 0.05), { spread: Math.PI, power: 1 });
+  }
   if (maceN === 3) burst('stone', 8, at(char.x + fx * 0.8, char.z + fz * 0.8, 0.05), { spread: Math.PI, power: 1 }); // 메이스 3타: 땅을 쿵
   // 멈칫(히트스톱)은 무언가를 세게 때리는 동작(몽둥이·목검·도끼·곡괭이)에만: 잠자리채·낚시·채집·줍기에 넣으면 렉처럼 보인다
-  if (char === me && (action === 'clubSmash' || action === 'chop' || action === 'mine')) FX.hitstop(lunge || leap ? 0.13 : maceN ? (maceN === 3 ? 0.11 : 0.08) : gale ? 0.07 : whirl ? 0.03 : strike ? 0.11 : slam ? 0.08 : 0.05); // 회전베기는 여러 번 베므로 짧게
+  if (char === me && (action === 'clubSmash' || action === 'chop' || action === 'mine')) FX.hitstop(lunge || leap ? 0.13 : charge ? (n === charge.hits ? 0.11 : 0.03) : maceN ? (maceN === 3 ? 0.11 : 0.08) : gale ? 0.07 : whirl ? 0.03 : strike ? 0.11 : slam ? 0.08 : 0.05); // 회전베기는 여러 번 베므로 짧게
 }
 Character.onHit = (char, action, n) => hitFx(char, action, n);
 
@@ -4815,7 +4823,7 @@ function useSkill(id) {
     // 활은 조준하는 중(아직 화살을 쓰지 않음)이나 쏜 시위가 다 떨린 뒤에 바로 넘어간다
     const el = actTime(local.act) - local.actLeft;
     const bowReady = (bow || BOW_BUFFS.has(anim)) && (local.act === ANIM.BOW_AIM || (local.act === ANIM.BOW_SHOT && el >= REDRAW_AT));
-    const cut = (anim === ANIM.TWIN_FLURRY || anim === ANIM.HEAL_CAST || anim === ANIM.BLESS_CAST || anim === ANIM.PROTECT_CAST || anim === ANIM.HEAL_ALL_CAST || anim === ANIM.BRAVE_SONG || anim === ANIM.SWIFT_SONG || anim === ANIM.MACE_SLAM || anim === ANIM.KNIFE_EXECUTE || anim === ANIM.ROGUE_HASTE) && NEXT_SWING[local.act]; // 연속 베기: 기본 공격을 휘두르는 중이라도 끊고 바로 쓴다
+    const cut = (anim === ANIM.TWIN_FLURRY || anim === ANIM.HEAL_CAST || anim === ANIM.BLESS_CAST || anim === ANIM.PROTECT_CAST || anim === ANIM.HEAL_ALL_CAST || anim === ANIM.BRAVE_SONG || anim === ANIM.SWIFT_SONG || anim === ANIM.MACE_SLAM || anim === ANIM.MACE_RUSH || anim === ANIM.KNIFE_EXECUTE || anim === ANIM.ROGUE_HASTE) && NEXT_SWING[local.act]; // 연속 베기: 기본 공격을 휘두르는 중이라도 끊고 바로 쓴다
     if (!bowReady && !cut && (!NEXT_SWING[local.act] || el < COMBO_AT[local.act])) {
       // 지팡이·마법책 볼을 쏘는 동작 중에 누른 스킬(명상·아이스 애로우 …)은 버리지 않고 기억해 두었다가 그 동작이 끝나자마자 쓴다
       // (지팡이 볼은 이어 치기 표에 없어 쏘는 1초 가까이 스킬 키를 그냥 무시했다: 명상을 눌러도 바로 시작하지 않았다)
@@ -8911,6 +8919,7 @@ function updateMe(dt) {
       speed = DIVE.rate * (t < 0 ? 0 : t < DIVE.time ? DIVE_SPEED : DIVE_SPEED * 0.4 * (1 - THREE.MathUtils.smoothstep(t, DIVE.time, DIVE.time + 0.15)));
     }
     else if (local.act === ANIM.MACE_SLAM) speed = glide(MACE_LEAP, SKILLS.maceSlam.dist * Math.PI / (2 * (MACE_LEAP[1] - MACE_LEAP[0]))); // 심판의 일격: 뛰어올라 dist m
+    else if (local.act === ANIM.MACE_RUSH) { speed = maceRushSpeed(sec); aimTurn(inp, dt, SWING_TURN * 0.4); } // 응징의 돌격: 휘두르며 dist m 를 달린다 · 방향키로 조금씩 휜다 (몬스터는 뚫지 않고 밀어붙인다)
     else if (local.act === ANIM.SLASH3) speed = glide(THRUST_STEP, THRUST_SPEED);
     else if (STRIKE_STEP[local.act]) speed = Math.max(glide(...STRIKE_STEP[local.act]), local.act === ANIM.STRIKE_KNIGHT ? glide(KNIGHT_BASH.push, 4) : 0); // 기사: 방패로 밀칠 때도 한 걸음
     else if (local.act === ANIM.TWIN_FLURRY) { speed = glide(TWIN_FLURRY.move, 2.1); aimTurn(inp, dt, SWING_TURN); } // 연속 베기: 1m 가까이 밀고 나아간다 · 이어 치는 타처럼 벨 쪽을 틀 수 있다

@@ -61,6 +61,19 @@ for (const [name, def] of Object.entries(ACTIONS)) {
   assert.equal(n, SKILLS.twinFlurry.hits);
 }
 
+// 응징의 돌격: 스킬에 적힌 수만큼 때리고 · dist m 를 나아가며 · 서버 이동 검사(0.1초 1.3m) 안쪽
+{
+  const { SKILLS } = await import('../../../shared/world.js');
+  const { maceRushSpeed, MACE_RUSH } = await import('./mace-rush-actions.js');
+  const p = createAnimator();
+  let n = 0, d = 0, top = 0;
+  p.play('maceRush', () => { n++; });
+  run(p, ACTIONS.maceRush.duration + 0.1);
+  assert.equal(n, SKILLS.maceRush.hits);
+  for (let t = 0; t < MACE_RUSH.dur; t += 0.001) { d += maceRushSpeed(t) * 0.001; top = Math.max(top, maceRushSpeed(t)); }
+  assert.ok(Math.abs(d - SKILLS.maceRush.dist) < 0.05 && top * 0.1 < 1.3, `돌격 ${d.toFixed(2)}m · 가장 빠를 때 ${top.toFixed(1)}m/s`);
+}
+
 // 표창 난무: 세 번 뿌리고 · 세 번의 각이 겹치지 않고 부채꼴을 고르게 채운다 · 거리마다 맞는 장수가 설계대로 (docs/2차_전직_도적_설계.md 6장)
 {
   const { SKILLS } = await import('../../../shared/world.js');

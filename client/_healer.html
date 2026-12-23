@@ -3,7 +3,7 @@
 #ctl{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:max-content;max-width:96vw}
 button{font:inherit;font-size:15px;font-weight:700;color:#4a3525;background:#fff8e6;border:2px solid #4a3525;border-radius:12px;padding:8px 13px;box-shadow:0 3px 0 #4a3525;cursor:pointer;touch-action:none;user-select:none}
 button.on{background:#ffe07a}</style></head>
-<body><div id="ctl"><button id="hit">내려찍기 (누르고 있기)</button><button id="dash">대시 공격</button><button id="air">점프 공격</button><button id="slam">더블 점프 공격</button><button id="heal">힐</button><button id="bless">축복</button><button id="swift">신속의 노래</button><button id="healAll">다수 회복 (사제)</button><button id="maceslam">심판의 일격 (퇴마사)</button><button id="song">용기의 노래 (음유시인)</button><button id="staff">십장</button><button id="slow">느리게</button><button id="gear">무기: 나무 십자가</button><button id="bear">곰발톱</button><button id="view">보는 쪽 바꾸기</button></div>
+<body><div id="ctl"><button id="hit">내려찍기 (누르고 있기)</button><button id="dash">대시 공격</button><button id="air">점프 공격</button><button id="slam">더블 점프 공격</button><button id="heal">힐</button><button id="bless">축복</button><button id="swift">신속의 노래</button><button id="healAll">다수 회복 (사제)</button><button id="maceslam">심판의 일격 (퇴마사)</button><button id="macerush">응징의 돌격 (퇴마사)</button><button id="song">용기의 노래 (음유시인)</button><button id="staff">십장</button><button id="slow">느리게</button><button id="gear">무기: 나무 십자가</button><button id="bear">곰발톱</button><button id="view">보는 쪽 바꾸기</button></div>
 <script type="module">
 // 힐러 동작과 이펙트 보기: 게임과 같은 캐릭터(character.js)·이펙트(fx.js · healer-fx.js)로 보여 준다. 옆의 친구가 힐·축복을 함께 받는다
 import * as THREE from 'three';
@@ -11,6 +11,7 @@ import { Character, swingRate } from './src/character.js';
 import { FX } from './src/fx.js';
 import { ANIM, TOOLS } from '../shared/world.js';
 import { MACE } from './src/villager/mace-actions.js';
+import { maceRushSpeed } from './src/villager/mace-rush-actions.js';
 import { STAFF } from './src/villager/staff-actions.js';
 import { STRUM } from './src/villager/harp-actions.js';
 import { createArrows } from './src/arrows.js';
@@ -32,7 +33,8 @@ me.tool = pal.tool = 0; me.tool = TOOLS.indexOf('woodCross'); pal.tool = TOOLS.i
 for (const [c, x, rot] of [[me, 0, 0], [pal, 1.9, -0.5]]) { c.root.position.set(x, 0, 0); c.targetRot = c.root.rotation.y = rot; scene.add(c.root); }
 let hitMon = true;
 const arrows = createArrows(scene, () => false);
-Character.onHit = (c, name) => {
+Character.onHit = (c, name, n) => {
+  if (name === 'maceRush') { const z = c.root.position.z, last = n === 6; if (hitMon) FX.burst('star', 8, c.x, 0.45, z + 1, { spread: Math.PI, power: 0.8 }); FX.burst('dust', last ? 14 : 5, c.x, 0.1, z + (last ? 0.7 : 0), last ? { floor: 0, ring: true, power: 1.2 } : { floor: 0, dir: [0, -1], power: 0.8 }); if (last) FX.burst('stone', 8, c.x, 0.05, z + 0.8, { floor: 0, spread: Math.PI }); }
   if (/^harpStrum/.test(name)) { const W = JOB2.bard.wave; arrows.shoot(c, true, 0, false, 1, { wave: W, range: W.range, speed: W.speed, straight: true }); }
   if (/^heal(Pound|Air|Slam|Dash)|^staffSwing|^maceSwing/.test(name)) { if (hitMon) FX.burst('star', 8, c.x, 0.45, c.z + 1, { spread: Math.PI, power: 0.8 }); } // 게임과 같은 별 조각
   if (name === 'healCast' || name === 'healAllCast') { H.release(c, 'heal'); for (const t of [me, pal]) { H.received(t, 'heal'); FX.damage('+88 HP', t.root.position.x, 2.2, t.root.position.z, '#6fdc7a'); } }
@@ -48,7 +50,7 @@ const size = () => { renderer.setSize(innerWidth, innerHeight); cam.aspect = inn
 addEventListener('resize', size); size(); look();
 let held = false, slow = false, act = 0, el = 0;
 const NEXT = { [ANIM.HARP_STRUM1]: ANIM.HARP_STRUM2, [ANIM.HARP_STRUM2]: ANIM.HARP_STRUM3, [ANIM.HARP_STRUM3]: ANIM.HARP_STRUM2, [ANIM.MACE1]: ANIM.MACE2, [ANIM.MACE2]: ANIM.MACE3, [ANIM.MACE3]: ANIM.MACE1, [ANIM.STAFF_SWING1]: ANIM.STAFF_SWING2, [ANIM.STAFF_SWING2]: ANIM.STAFF_SWING3, [ANIM.HEAL_POUND1]: ANIM.HEAL_POUND2, [ANIM.HEAL_POUND2]: ANIM.HEAL_POUND3, [ANIM.HEAL_POUND3]: ANIM.HEAL_POUND2 };
-const DUR = { [ANIM.HEAL_DASH]: 0, [ANIM.HEAL_AIR]: 0, [ANIM.HEAL_SLAM]: 0, [ANIM.JUMP]: 0, [ANIM.FLIP]: 0, [ANIM.HEAL_CAST]: 0, [ANIM.BLESS_CAST]: 0, [ANIM.PROTECT_CAST]: 0, [ANIM.HEAL_ALL_CAST]: 0, [ANIM.BRAVE_SONG]: 0, [ANIM.SWIFT_SONG]: 0, [ANIM.MACE_SLAM]: 0 };
+const DUR = { [ANIM.HEAL_DASH]: 0, [ANIM.HEAL_AIR]: 0, [ANIM.HEAL_SLAM]: 0, [ANIM.JUMP]: 0, [ANIM.FLIP]: 0, [ANIM.HEAL_CAST]: 0, [ANIM.BLESS_CAST]: 0, [ANIM.PROTECT_CAST]: 0, [ANIM.HEAL_ALL_CAST]: 0, [ANIM.BRAVE_SONG]: 0, [ANIM.SWIFT_SONG]: 0, [ANIM.MACE_SLAM]: 0, [ANIM.MACE_RUSH]: 0 };
 const start = (a) => { act = a; el = 0; me.setAnim(a); const G = a === ANIM.HEAL_CAST || a === ANIM.HEAL_ALL_CAST ? H.GATHER.heal : a === ANIM.BLESS_CAST ? H.GATHER.bless : a === ANIM.PROTECT_CAST ? H.GATHER.protect : null; if (G) FX.gather((o) => { const s = me.villager.rig.rightSocket; return (s.getObjectByName(G.tip) ?? s).getWorldPosition(o); }, { ...G, alive: () => me.anim === a }); };
 let queue = null; // [이어받을 동작, 그때(초)]
 const jumpHit = (jump, hit, at) => { start(jump); queue = [hit, at]; };
@@ -59,7 +61,7 @@ const T = () => (MACES.includes(act) ? { ...MACE[MACES.indexOf(act)], end: MACE[
 function step(dt) {
   el += dt * swingRate(me, act);
   if (queue && el >= queue[1]) { act = queue[0]; me.setAnim(act); queue = null; } // 뛰어오른 도중에 공격을 이어받는다
-  if (act === ANIM.HEAL_DASH) me.root.position.z += 4.2 * 1.55 * (1 - THREE.MathUtils.smoothstep(el / 0.62, 0.35, 0.6)) * dt; else if (!act && me.root.position.z) me.root.position.z *= Math.exp(-dt * 9); // 대시: 게임처럼 나아갔다가 제자리로
+  if (act === ANIM.HEAL_DASH) me.root.position.z += 4.2 * 1.55 * (1 - THREE.MathUtils.smoothstep(el / 0.62, 0.35, 0.6)) * dt; else if (act === ANIM.MACE_RUSH) me.root.position.z += maceRushSpeed(el) * dt; else if (!act && me.root.position.z) me.root.position.z *= Math.exp(-dt * 9); // 대시: 게임처럼 나아갔다가 제자리로
   if (act && !(act in DUR)) {
     if (held && NEXT[act] && el >= T().next && el < T().next + 0.06) start(NEXT[act]);
     else if (el >= T().end) { act = 0; me.setAnim(ANIM.IDLE ?? 0); }
@@ -82,6 +84,7 @@ $('slam').onclick = () => jumpHit(ANIM.FLIP, ANIM.HEAL_SLAM, 0.25);
 $('heal').onclick = () => start(ANIM.HEAL_CAST);
 $('bless').onclick = () => start(ANIM.BLESS_CAST);
 $('maceslam').onclick = () => { me.tool = TOOLS.indexOf('woodMace'); start(ANIM.MACE_SLAM); };
+$('macerush').onclick = () => { me.tool = TOOLS.indexOf('woodMace'); start(ANIM.MACE_RUSH); };
 $('song').onclick = () => { me.tool = TOOLS.indexOf('woodHarp'); start(ANIM.BRAVE_SONG); };
 $('swift').onclick = () => { me.tool = TOOLS.indexOf('woodHarp'); start(ANIM.SWIFT_SONG); };
 $('healAll').onclick = () => start(ANIM.HEAL_ALL_CAST);

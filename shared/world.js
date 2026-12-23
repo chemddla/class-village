@@ -124,6 +124,7 @@ export const ANIM = {
   HEAL_CAST: 233, BLESS_CAST: 234, // 힐러 '힐': 십자가를 가슴에 모았다가 앞 위로 내민다 · '축복': 십자가를 머리 위로 높이 든다
   MACE1: 240, MACE2: 241, MACE3: 242, // 퇴마사 메이스 기본 공격 1~3타: 내려치기 → 후려치기 → 땅 찍기 (client/src/villager/mace-actions.js)
   MACE_SLAM: 253, // 퇴마사 Lv 30 액티브 '심판의 일격': 앞으로 뛰어올라 메이스로 땅을 내려찍는다
+  MACE_RUSH: 243, // 퇴마사 Lv 35 액티브 '응징의 돌격': 메이스를 마구잡이로 휘두르며 앞으로 돌격한다
   BRAVE_SONG: 249, // 음유시인 Lv 30 액티브 '용기의 노래': 고개를 들고 하프를 크게 세 번 훑는다 (client/src/villager/harp-actions.js)
   SWIFT_SONG: 244, // 음유시인 Lv 35 액티브 '신속의 노래': 하프를 낮고 빠르게 네 번 훑고 한 발 내디디며 팔을 뻗는다 (client/src/villager/harp-actions.js)
   HEAL_ALL_CAST: 239, // 사제 Lv 30 액티브 '다수 회복': 지팡이를 머리 위로 번쩍 든다
@@ -609,6 +610,11 @@ export const SKILLS = {
   maceSlam: { name: '심판의 일격', icon: '🔨', type: 'active', job: 'healer', j2: 'exorcist', lv: 30, mp: 35, cool: 9, power: 3.2, dist: 3.5, radius: 2.6, stun: 1, key: 'D',
     weapons: { woodMace: ANIM.MACE_SLAM },
     desc: '앞으로 뛰어올라 메이스로 땅을 내려찍어요. 찍은 자리 둘레의 몬스터가 모두 맞고 1초 동안 기절해요. 많이 맞힐수록 체력이 많이 차요' },
+  // 응징의 돌격 (퇴마사 Lv 35 액티브, 숫자는 임시): dist m 를 달려 나가며 앞쪽(강타 범위 inStrike)을 hits 번, 한 번에 power 배로 마구 후려친다 (합 4.8배)
+  //   맞은 몬스터는 push m 씩 앞으로 밀려나 끝까지 함께 맞고, 마지막 한 방에는 last m 날아간다 (보스는 안 밀리고 내가 그 앞에서 멈춰 다 때린다). 달리는 동안은 맞아도 끊기지 않는다
+  maceRush: { name: '응징의 돌격', icon: '💢', type: 'active', job: 'healer', j2: 'exorcist', lv: 35, mp: 45, cool: 12, power: 0.8, hits: 6, dist: 6, push: 1, last: 2, key: 'F',
+    weapons: { woodMace: ANIM.MACE_RUSH },
+    desc: '메이스를 마구잡이로 휘두르며 앞으로 돌격해요. 앞쪽 몬스터를 밀어붙이며 6번 때리고, 때린 만큼 체력이 차요. 달리는 동안은 맞아도 끊기지 않아요' },
   // 연사: 0.8초 동안 화살 hits 발을 잇달아 쏜다 (한 발에 끝까지 당긴 화살의 power 배, 화살도 hits 개 든다)
   //   다 맞으면 2.55배: 활 강타(2.2배, 1초 모아 쏨)보다 조금 세고 빠르지만, 멀리서 안전한 궁수라 회전베기(3.75배)보다는 약하게
   volley: { name: '연사', icon: '🎯', type: 'active', job: 'archer', lv: 20, mp: 25, cool: 6, power: 0.85, hits: 3, key: 'S',
