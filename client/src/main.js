@@ -58,7 +58,7 @@ import { inRaid, RAID_EXIT, RAID_CAM, RAID_PITCH, RAID_BOSSES, RAID_BOSS_NOW, RA
 import { inSwamp, swampMudAt, SWAMP_MUD_SLOW, SWAMP_MOBS, SWAMP_BOSSES } from '../../shared/swamp.js';
 import { inForest, FOREST_MOBS, FOREST_BOSSES, FOREST_MAP } from '../../shared/forest.js';
 import { Character, lookFor, actTime, LAND, BOW_SLAM_LAND, QUICK_SWINGS } from './character.js';
-import { STREAM_AT } from './villager/cross-actions.js';
+import { STREAM_AT, BUCK_AT } from './villager/cross-actions.js';
 import { POUND } from './villager/healer-actions.js'; // 힐러 십자가 내려찍기 박자
 import { NINJA_JUMP, NINJA_DIVE, STAR_AIR_HIT } from './villager/ninja-actions.js';
 import { BOW_PITCH, BOW_STRIKE, CHARGE, DIVE, DASH_RATE, DAGGER_CHARGE, WHIRL, GALE, KNIGHT_BASH, FLAMEBALL_T, ICE_ARROW_T, CHAIN_T, ROGUE_GALE_DASH, bowDrawn } from './villager/actions.js';
@@ -108,7 +108,7 @@ import { createCatNpcs, CAT_RADIUS } from './cat-npcs.js';
 import { createDutyMenu, OPEN_LABEL } from './cat-duty.js';
 import { askBox } from './ask.js';
 import { renderBoardPanel } from './board.js';
-import { createHuntDogs, askDog } from './hunt-dog.js';
+import { createHuntDogs, askDog, dogUp } from './hunt-dog.js';
 import { COATS } from './dog.js';
 import { createTraps } from './traps.js';
 import { createChulBoss } from './monsters/chul.js';
@@ -348,8 +348,9 @@ function dogBite(mon, tx, tz, dx, dz) {
   if (!hereMonsters().includes(mon)) return;
   const k = rollHit(true, mon.stats);
   const em = elemOn(mon);
-  const dmg = atkOf(true, 'huntBow') * JOB2.hunt.dog.bite;
-  const h = mon.tryHit(dx, dz, (mx, mz) => Math.hypot(mx - tx, mz - tz) < JOB2.hunt.dog.reach + 0.6, true, k * dmgRoll(ab.spread) * dmg * em, 0.4);
+  const up = dogUp(me); // 야성 해방
+  const dmg = atkOf(true, 'huntBow') * JOB2.hunt.dog.bite * up.bite;
+  const h = mon.tryHit(dx, dz, (mx, mz) => Math.hypot(mx - tx, mz - tz) < JOB2.hunt.dog.reach * up.size + 0.6, true, k * dmgRoll(ab.spread) * dmg * em, 0.4);
   if (!h) return;
   reportHit(mon, h, dx, dz, k);
   showDamage(h.dmg, k, h.x, (me?.groundY ?? 0) + h.y + 0.5, h.z, em);
@@ -704,13 +705,15 @@ const CHOP_AT = 0.72; // 넘어가는 때 (동작 길이의 비율): 박혀서 �
 const BOWS = new Set([ANIM.BOW_AIM, ANIM.BOW_SHOT]);
 const MIN_DRAW = 0.4; // 화살을 메기고 시위를 당기기까지 걸리는 시간(초): 짧게 눌렀다 떼도 이만큼 당긴 뒤에 쏜다
 const REDRAW_AT = 0.3; // 쏘고 나서 이만큼(초) 지나면 다음 화살을 당길 수 있다
+const BOW_BUFFS = new Set([ANIM.SURE_SHOT, ANIM.DOG_CALL]); // 활을 들고 쓰는 버프 (백발백중 · 야성 해방)
+const BUFF_REDRAW = 0.78; // 그 버프 동작에서 공격 키를 누르고 있으면 다시 당기기 시작하는 때 (초: 팔을 내리기 시작할 때)
 const AIRBORNE = new Set([ANIM.JUMP, ANIM.FLIP, ANIM.NINJA_JUMP2, ANIM.NINJA_FLIP, ANIM.NINJA_DIVE, ANIM.STAR_AIR, ANIM.STAR_AIR2, ANIM.SMASH_AIR, ANIM.SMASH_SLAM, ANIM.SLASH_AIR, ANIM.SLASH_SLAM, ANIM.TWIN_AIR, ANIM.TWIN_SLAM, ANIM.BOW_AIR, ANIM.BOW_SLAM, ANIM.DAGGER_AIR, ANIM.DAGGER_SLAM, ANIM.DAGGER_AIR2, ANIM.GREAT_AIR, ANIM.GREAT_SLAM, ANIM.HEAL_AIR, ANIM.HEAL_SLAM]);
 // 공격 동작: 하는 동안에는 방향키로 움직이지 못한다 (떠서 하는 공중 공격·내리찍기도 마찬가지)
 const ATTACKS = new Set([ANIM.SMASH, ANIM.SMASH2, ANIM.SMASH3, ANIM.SMASH4, ANIM.SMASH_AIR, ANIM.SMASH_SLAM, ANIM.SMASH_DASH, ANIM.HEAL_AIR, ANIM.HEAL_SLAM, ANIM.HEAL_DASH,
   ANIM.SLASH1, ANIM.SLASH2, ANIM.SLASH3, ANIM.SLASH4, ANIM.SLASH_AIR, ANIM.SLASH_SLAM, ANIM.SLASH_DASH,
   ANIM.BOW_AIR, ANIM.BOW_SLAM, ANIM.BOW_BACK, ANIM.STAFF_CAST, ANIM.STAFF_CHARGE, ANIM.STAFF_FIRE, ANIM.STAFF_BIG, ANIM.STORM_ZAP, // 활 점프·더블 점프·달리기 공격 · 지팡이
   ANIM.DAGGER1, ANIM.DAGGER2, ANIM.DAGGER3, ANIM.DAGGER4, ANIM.DAGGER5, ANIM.DAGGER_AIR, ANIM.DAGGER_SLAM, ANIM.DAGGER_DASH, ANIM.DAGGER_AIR2, ANIM.DAGGER_DASH2, ANIM.STAR_AIR, ANIM.STAR_AIR2, ANIM.NINJA_DIVE, ANIM.ROGUE5, ANIM.ROGUE6, ANIM.ROGUE7, ANIM.ROGUE8, ANIM.ROGUE_GALE, ANIM.STAR1, ANIM.STAR2, ANIM.STAR3, ANIM.NINJA_DASH,
-  ANIM.STRIKE_CLUB, ANIM.STRIKE_SWORD, ANIM.STRIKE_DAGGER, ANIM.STRIKE_BOW, ANIM.STRIKE_BOW_SHOT, ANIM.STRIKE_STAFF, ANIM.WHIRL, ANIM.VOLLEY, ANIM.STREAM_SHOT, ANIM.CROSS_SHOT, ANIM.CROSS_SHOT2, ANIM.FIREBALL, ANIM.FLAMEBALL, ANIM.ICE_ARROW, ANIM.CHAIN_LIGHTNING, ANIM.ROGUE_HASTE, ANIM.NINJA_STEALTH, ANIM.GALE, ANIM.STRIKE_KNIGHT, ANIM.WHIRL_KNIGHT, ANIM.GUARD_KNIGHT, ANIM.KNIGHT_STANCE, ANIM.HEAL_CAST, ANIM.BLESS_CAST, ANIM.CHARGE, ANIM.CHARGE_SHOT, ANIM.CHARGE_SHOT2, ANIM.SURE_SHOT, // 차지샷 · 백발백중 · 강타 스킬 · 회전베기 · 연사 · 파이어볼 · 질풍베기 · 기사 강베기·회전베기
+  ANIM.STRIKE_CLUB, ANIM.STRIKE_SWORD, ANIM.STRIKE_DAGGER, ANIM.STRIKE_BOW, ANIM.STRIKE_BOW_SHOT, ANIM.STRIKE_STAFF, ANIM.WHIRL, ANIM.VOLLEY, ANIM.STREAM_SHOT, ANIM.BUCKSHOT, ANIM.CROSS_SHOT, ANIM.CROSS_SHOT2, ANIM.FIREBALL, ANIM.FLAMEBALL, ANIM.ICE_ARROW, ANIM.CHAIN_LIGHTNING, ANIM.ROGUE_HASTE, ANIM.NINJA_STEALTH, ANIM.GALE, ANIM.STRIKE_KNIGHT, ANIM.WHIRL_KNIGHT, ANIM.GUARD_KNIGHT, ANIM.KNIGHT_STANCE, ANIM.HEAL_CAST, ANIM.BLESS_CAST, ANIM.CHARGE, ANIM.CHARGE_SHOT, ANIM.CHARGE_SHOT2, ANIM.SURE_SHOT, ANIM.DOG_CALL, // 차지샷 · 백발백중 · 강타 스킬 · 회전베기 · 연사 · 파이어볼 · 질풍베기 · 기사 강베기·회전베기
   ANIM.TWIN1, ANIM.TWIN2, ANIM.TWIN3, ANIM.TWIN_STRIKE, ANIM.TWIN_WHIRL, ANIM.TWIN_AIR, ANIM.TWIN_SLAM, ANIM.TWIN_DASH, ANIM.TWIN_GALE, ANIM.TWIN_FLURRY, ANIM.SET_TRAP]); // 쌍검사 · 사냥꾼 덫 설치
 // 강타: 휘두르는 동안 보는 쪽으로 힘차게 나아간다 ([시작, 끝](초), 가장 빠를 때 m/초. 서버 이동 검사 0.1초에 1.3m 안쪽)
 // 몽둥이 0.6m쯤 · 목검 0.65m쯤(숙이며 크게 베어 내린다) · 단검 0.5m쯤(뛰어오르며)
@@ -994,6 +997,14 @@ function startSure(char) {
   if (!char.root.visible) return;
   const bow = char.villager.rig.leftSocket.getWorldPosition(new THREE.Vector3());
   FX.burst('spark', 14, bow.x, bow.y + 0.35, bow.z, { floor: char.groundY, power: 0.7 }); // 치켜든 활이 번뜩
+}
+// 야성 해방 (사냥꾼 Lv 35 액티브, SKILLS.dogCall): 휘파람을 부는 순간 사냥개가 커지고 세진다 (hunt-dog.js dogUp)
+function startDogCall(char) {
+  char.dogUntil = performance.now() + SKILLS.dogCall.dur * 1000;
+  if (!char.root.visible) return;
+  FX.damage('휘익!', char.x, char.groundY + 2.2, char.z, '#ffffff', 0.8);
+  const d = huntDogs.of(char === me ? null : sidOf(char));
+  if (d) FX.burst('dust', 12, d.x, char.groundY + 0.05, d.z, { floor: char.groundY, ring: true, power: 0.9 }); // 커지는 개 둘레로 먼지
 }
 // ── 힐러 (SKILLS.heal · bless): 십자가를 다 든 순간 서버에 알리면, 서버가 누구에게 얼마인지 정해 모두에게 돌려준다 (server/healer.js) ──
 function castHealer(char, id) {
@@ -1457,7 +1468,7 @@ function loseHp(dmg) {
   local.dodge = Math.min(local.dodge, 0);
   myShield.clear();
   local.stanceUntil = 0;
-  me.sureUntil = 0;
+  me.sureUntil = me.dogUntil = 0;
   endBless();
   clearMyStatus();
   local.act = ANIM.FAINT;
@@ -1574,6 +1585,7 @@ function hitFx(char, action, n = 1) {
   if (action === 'rogueHaste') { startHaste(char); return; } // 쾌속: 몸에 바람을 두르는 순간
   if (action === 'knightStance') { startStance(char); return; } // 방어태세: 방패를 치켜올리는 순간 보호막이 생긴다
   if (action === 'healCast' || action === 'blessCast') { castHealer(char, action === 'healCast' ? 'heal' : 'bless'); return; } // 힐러: 십자가를 다 든 순간
+  if (action === 'dogCall') { startDogCall(char); return; }
   if (action === 'longSureShot') { startSure(char); return; } // 백발백중: 활을 다 치켜든 순간 버프가 걸린다
   if (action === 'ninjaStealth') { startStealth(char); return; } // 은신: 인을 맺는 순간 연기 속에 몸이 흐려진다
   if (action === 'bandChain') { startChain(char); return; } // 체인 라이트닝: 팔을 뻗는 순간 번개가 날아간다 (전류·맞히기는 chainStep)
@@ -1597,6 +1609,17 @@ function hitFx(char, action, n = 1) {
   }
   if (action === 'streamShot') { // 스트림샷: 한 발씩 (그때 보는 쪽으로)
     arrows.shoot(char, char === me, 0, false, 1, { dmg: SKILLS.streamShot.power });
+    return;
+  }
+  if (action === 'buckshot') { // 벅샷: 볼트를 부채꼴로 한 번에 (빠르기를 조금씩 달리해 뭉치로 흩어져 보이게)
+    const S = SKILLS.buckshot, r = char.targetRot;
+    for (let i = 0; i < S.hits; i++) {
+      const t = r + (i / (S.hits - 1) - 0.5) * S.arc;
+      arrows.shoot(char, char === me, 0, false, 1, { dmg: S.power, range: S.range, skill: 'buckshot', dir: new THREE.Vector3(Math.sin(t), ((i * 2) % 3 - 1) * 0.02, Math.cos(t)), speed: JOB2.cross.speed * (0.8 + ((i * 4) % 9) * 0.025) });
+    }
+    FX.burst('dust', 6, char.x, char.groundY + 0.05, char.z, { floor: char.groundY, dir: [Math.sin(r), Math.cos(r)], spread: 0.8, power: 0.6 }); // 밀리는 발밑 먼지
+    const at = char.villager.rig.rightSocket.getWorldPosition(new THREE.Vector3());
+    FX.burst('dust', 12, at.x + Math.sin(r) * 0.5, at.y, at.z + Math.cos(r) * 0.5, { floor: char.groundY, dir: [Math.sin(r), Math.cos(r)], spread: S.arc / 2, power: 1.2 });
     return;
   }
   if (action === 'longChargeShot' || action === 'longChargeShot2') { // 차지샷: 단계마다 세기·꿰뚫는 수가 다르다 (SKILLS.charge.stages)
@@ -2008,7 +2031,7 @@ function boltBurst(a, at) {
 const SEEK = { range: 8, side: 1.4 };
 const seekAt = { x: 0, z: 0 };
 function boltSeek(a) {
-  if (onArena) return null;
+  if (onArena || a.skill === 'buckshot') return null; // 벅샷은 흩어진 채 곧게
   const dir = Math.atan2(a.vel.x, a.vel.z);
   const S = a.sure ?? SEEK; // 백발백중 화살은 더 멀리·넓게 찾는다
   let best = S.range;
@@ -2965,6 +2988,7 @@ function statusFxTick(now) {
 const BUFFS = {
   knightStance: () => local.stanceUntil,
   sureShot: () => me.sureUntil,
+  dogCall: () => me.dogUntil,
   bless: () => myBless?.until,
   haste: () => me.hasteUntil,
   stealth: () => me.stealthUntil,
@@ -4466,23 +4490,26 @@ function useSkill(id) {
   if (!anim) { toast(`${eun(s.name)} ${eul(weaponList(s))} 들어야 쓸 수 있어요`); return; }
   if ((skillCool[id] ?? 0) > 0) { toast(`${s.name}: ${Math.ceil(skillCool[id])}초 뒤에 다시 쓸 수 있어요`); return; }
   const bow = anim === ANIM.STRIKE_BOW || anim === ANIM.VOLLEY || anim === ANIM.CHARGE;
-  if (anim === ANIM.STREAM_SHOT && (local.actLeft > 0 && !CROSS_SHOTS.has(local.act))) return; // 장전 중에는 못 쓴다 (쏘는 중이면 끊고 쓴다)
-  if (anim === ANIM.STREAM_SHOT && local.bolts < s.hits) { toast(`${eun(s.name)} 볼트가 ${s.hits}개 있어야 쓸 수 있어요 (지금 ${local.bolts}개)`); return; }
-  if (local.actLeft > 0 && !(anim === ANIM.STREAM_SHOT && CROSS_SHOTS.has(local.act))) {
+  const multi = anim === ANIM.STREAM_SHOT || anim === ANIM.BUCKSHOT; // 석궁 스킬: 볼트를 s.hits 개 쓴다
+  if (multi && (local.actLeft > 0 && !CROSS_SHOTS.has(local.act))) return; // 장전 중에는 못 쓴다 (쏘는 중이면 끊고 쓴다)
+  if (multi && local.bolts < s.hits) { toast(`${eun(s.name)} 볼트가 ${s.hits}개 있어야 쓸 수 있어요 (지금 ${local.bolts}개)`); return; }
+  if (local.actLeft > 0 && !(multi && CROSS_SHOTS.has(local.act))) {
     // 땅에서 이어 치는 중이면 휘두른 끝(이어지는 때)부터 바로 넘어간다. 그 밖의 동작(점프·구르기·생활 등) 중에는 못 쓴다
     // 활은 조준하는 중(아직 화살을 쓰지 않음)이나 쏜 시위가 다 떨린 뒤에 바로 넘어간다
     const el = actTime(local.act) - local.actLeft;
-    const bowReady = (bow || anim === ANIM.SURE_SHOT) && (local.act === ANIM.BOW_AIM || (local.act === ANIM.BOW_SHOT && el >= REDRAW_AT));
+    const bowReady = (bow || BOW_BUFFS.has(anim)) && (local.act === ANIM.BOW_AIM || (local.act === ANIM.BOW_SHOT && el >= REDRAW_AT));
     const cut = (anim === ANIM.TWIN_FLURRY || anim === ANIM.HEAL_CAST || anim === ANIM.BLESS_CAST) && NEXT_SWING[local.act]; // 연속 베기: 기본 공격을 휘두르는 중이라도 끊고 바로 쓴다
     if (!bowReady && !cut && (!NEXT_SWING[local.act] || el < COMBO_AT[local.act])) {
       // 지팡이·마법책 볼을 쏘는 동작 중에 누른 스킬(명상·아이스 애로우 …)은 버리지 않고 기억해 두었다가 그 동작이 끝나자마자 쓴다
       // (지팡이 볼은 이어 치기 표에 없어 쏘는 1초 가까이 스킬 키를 그냥 무시했다: 명상을 눌러도 바로 시작하지 않았다)
-      if (STAFF_SHOTS.has(local.act)) local.queued = { id, key: local.skillKey, at: performance.now() };
+      // 활을 쏜 직후(REDRAW_AT 전)에 누른 버프도 기억해 두었다가 쓴다
+      if (STAFF_SHOTS.has(local.act) || (BOW_BUFFS.has(anim) && local.act === ANIM.BOW_SHOT)) local.queued = { id, key: local.skillKey, at: performance.now() };
       return;
     }
   }
   if (bow && local.arrows <= 0) { toast(emptyQuiver()); return; }
   if (anim === ANIM.VOLLEY && local.arrows < s.hits) { toast(`${eun(s.name)} 화살이 ${s.hits}개 있어야 쓸 수 있어요 (지금 ${local.arrows}개)`); return; }
+  if (anim === ANIM.DOG_CALL && !huntDogs.mine) { toast('사냥개가 곁에 있어야 쓸 수 있어요. 스킬 창(K)에서 사냥개를 켜요'); return; }
   const shadowT = anim === ANIM.KNIFE_SHADOW ? knifeTarget(s.range, 180, true) : null; // 섀도 스텝: 둘레에서 가장 강한 몬스터
   if (anim === ANIM.KNIFE_SHADOW && !shadowT) { toast(`둘레 ${s.range}m 안에 몬스터가 없어요`); return; }
   if (local.fishing) stopFishing();
@@ -4490,7 +4517,7 @@ function useSkill(id) {
   local.shadowN = 0;
   if (shadowT && !startSlip(shadowT, s.time)) { stats.mp += skillCost(s, anim); toast('그 몬스터 등 뒤로 갈 수 없어요'); return; } // 활 강타는 화살을 놓을 때 꺼낸다 (updateMe)
   if (anim === ANIM.VOLLEY) setArrows(local.arrows - s.hits); // 연사: 세 발을 한꺼번에 꺼낸다
-  if (anim === ANIM.STREAM_SHOT) setBolts(local.bolts - s.hits); // 스트림샷: 다섯 발을 한꺼번에 (탄창과 따로: 쓴 뒤 탄창은 그대로)
+  if (multi) setBolts(local.bolts - s.hits); // 스트림샷 · 벅샷: 쏠 볼트를 한꺼번에 (탄창과 따로: 쓴 뒤 탄창은 그대로)
   if (anim === ANIM.GALE || anim === ANIM.TWIN_GALE || anim === ANIM.ROGUE_GALE) local.galeFrom = [me.x, me.z]; // 질풍베기: 달리기 시작한 자리 (벨 때 지나온 길을 잰다)
   skillCool[id] = s.cool;
   local.act = anim;
@@ -4524,6 +4551,7 @@ const STRIKE_CHARGE = {
   // 지팡이: 자세를 다 잡은 뒤로 모으는 내내 둘레에서 파란 빛줄기가 천천히 지팡이 끝으로 모여든다 (마나 기운)
   // 스트림샷: 어깨에 다 올린 뒤 쏘기 전까지 석궁에 얹힌 볼트 촉으로 하늘빛 빛줄기가 빠르게 모여든다
   [ANIM.STREAM_SHOT]: { at: STREAM_AT.raise - 0.05, tip: '화살촉', dur: STREAM_AT.fire - STREAM_AT.raise - 0.08, rate: 130, life: 0.12, radius: [0.5, 0.85], colors: [0xfff3a0, 0xbfeaff, 0x7dd6ff] },
+  [ANIM.BUCKSHOT]: { at: 0.1, tip: '화살촉', dur: BUCK_AT.fire - 0.24, rate: 130, life: 0.12, radius: [0.5, 0.85], colors: [0xfff3a0, 0xffc861, 0xff9a3d] }, // 벅샷: 볼트를 얹고 어깨에 대는 동안
   // 플레임볼: 구체가 부푸는 동안 둘레에서 불빛 줄기가 나무 스태프 끝으로 모여든다
   [ANIM.FLAMEBALL]: { at: FLAMEBALL_T.raise + 0.05, tip: '끝마개', dur: FLAMEBALL_T.charge - FLAMEBALL_T.raise, rate: 110, life: 0.16, radius: [0.7, 1.2], colors: [0xfff1b0, 0xffa040, 0xff5a1f] },
   // 아이스 애로우: 손에 눈꽃이 모이는 동안 둘레에서 하늘빛 줄기가 오른손으로 모여든다 (책에는 끝마개가 없어 손 자리로)
@@ -4571,7 +4599,7 @@ function updateSkills(dt) {
     if (!s || btn.classList.contains('hidden')) continue;
     const left = skillCool[id] ?? 0;
     const anim = s.weapons[TOOLS[local.tool]];
-    const ready = !!anim && left <= 0 && stats.mp >= skillCost(s, anim) && (!isBow(local.tool) || local.arrows >= (anim === ANIM.VOLLEY ? s.hits : 1)) && (local.tool !== CROSS || local.bolts >= (anim === ANIM.STREAM_SHOT ? s.hits : 1));
+    const ready = !!anim && left <= 0 && stats.mp >= skillCost(s, anim) && (!isBow(local.tool) || local.arrows >= (anim === ANIM.VOLLEY ? s.hits : 1)) && (local.tool !== CROSS || local.bolts >= (s.hits ?? 1));
     const state = `${Math.ceil(left * 20)}|${ready}`;
     if (state === skillBtnState[i]) continue;
     skillBtnState[i] = state;
@@ -8542,11 +8570,16 @@ function updateMe(dt) {
     else if (local.act === ANIM.BOW_SLAM && inp.mag > 0 && sec < BOW_SLAM_LAND) speed = (inp.run ? RUN_SPEED : WALK_SPEED) * JUMP_ATTACK_BOOST;
     // 활 달리기 공격: 뒤를 보고 쏘면서 달리던 쪽으로 미끄러지다 멈춘다
     else if (local.act === ANIM.BOW_BACK) { speed = RUN_SPEED * (1 - THREE.MathUtils.smoothstep(sec / actTime(local.act), 0.05, 0.7)); moveRot = local.backRot; }
+    // 벅샷 반동: 쏜 뒤 BUCK_AT.slide 초 동안 뒤로 밀리다 멈춘다 (빨랐다가 느려짐: 합이 SKILLS.buckshot.back m)
+    else if (local.act === ANIM.BUCKSHOT && sec >= BUCK_AT.fire && sec < BUCK_AT.fire + BUCK_AT.slide) {
+      speed = (3 * SKILLS.buckshot.back / BUCK_AT.slide) * (1 - (sec - BUCK_AT.fire) / BUCK_AT.slide) ** 2;
+      moveRot = me.targetRot + Math.PI;
+    }
     if (local.act === ANIM.FLAMEBALL && sec < FLAMEBALL_T.fire) aimTurn(inp, dt, FLAMEBALL_AIM_TURN);
     if (local.act === ANIM.CHAIN_LIGHTNING && sec < CHAIN_T.fire) aimTurn(inp, dt, FLAMEBALL_AIM_TURN); // 체인 라이트닝: 모으는 동안 날릴 쪽을 맞춘다
     if (local.act === ANIM.ICE_ARROW && sec < ICE_ARROW_T.fire) aimTurn(inp, dt, FLAMEBALL_AIM_TURN); // 아이스 애로우도 모으는 동안 쏠 쪽을 맞춘다 // 플레임볼: 구체를 모으는 동안(쏘기 전까지) 쏠 쪽을 맞춘다
     if (local.act === ANIM.STAFF_CHARGE || local.act === ANIM.STORM_ZAP || greatThrustAim(local.act, sec)) aimTurn(inp, dt); // 지팡이 기 모으기: 활 조준처럼 방향키로 천천히 돌아선다 · 대검 찌르기: 기를 모으는 동안 찌를 쪽을 맞춘다
-    if (local.act === ANIM.STRIKE_BOW || local.act === ANIM.CHARGE || local.act === ANIM.VOLLEY || local.act === ANIM.STREAM_SHOT || CROSS_SHOTS.has(local.act)) aimTurn(inp, dt); // 활 강타: 기를 모으는 동안 · 연사: 쏘는 동안 쏠 쪽을 맞춘다
+    if (local.act === ANIM.STRIKE_BOW || local.act === ANIM.CHARGE || local.act === ANIM.VOLLEY || local.act === ANIM.STREAM_SHOT || local.act === ANIM.BUCKSHOT || CROSS_SHOTS.has(local.act)) aimTurn(inp, dt); // 활 강타: 기를 모으는 동안 · 연사: 쏘는 동안 쏠 쪽을 맞춘다
     if (local.act === ANIM.GUARD_KNIGHT) { aimTurn(inp, dt, GUARD_TURN); if (inp.mag > 0) local.guardTurned = true; } // 방패 들기: 버티는 동안 방향키로 막을 쪽을 돌린다 (걷지는 않는다)
     const gale = local.act === ANIM.GALE || local.act === ANIM.TWIN_GALE || local.act === ANIM.ROGUE8 || local.act === ANIM.ROGUE_GALE || local.act === ANIM.NINJA_DASH; // 몬스터를 뚫고 지나간다
     if (speed > 0 && (local.hurt <= 0 || gale)) {
@@ -8702,6 +8735,11 @@ function updateMe(dt) {
       local.actLeft = actTime(local.act);
     }
   }
+  // 활 버프: 공격 키를 누르고 있으면 팔을 내리는 끝자락부터 바로 다시 당긴다
+  if (BOW_BUFFS.has(local.act) && isBow(local.tool) && local.hurt <= 0 && local.arrows > 0 && input.holding('attack') && actTime(local.act) - local.actLeft >= BUFF_REDRAW) {
+    local.actLeft = 0;
+    drawBow();
+  }
   // 활: 공격키를 떼면 (시위를 충분히 당긴 뒤에) 쏜다. 활을 내려놓았으면 조준을 그만둔다
   if (local.act === ANIM.BOW_AIM && local.actLeft > 0) {
     const drawn = actTime(ANIM.BOW_AIM) - local.actLeft;
@@ -8759,7 +8797,7 @@ function updateMe(dt) {
     } else if (stats.mp < S.mpHit || !input.holding(local.skillKey ?? 'skill1')) local.spinStop = greatWhirlStop(el);
   }
   // 볼을 쏘던 중에 눌러 둔 스킬: 동작이 끝나면 바로 쓴다. 명상은 아직 그 키를 누르고 있을 때만 (뗐으면 그만둔 것), 다른 스킬은 누른 지 1.2초 안이면
-  if (local.queued && local.actLeft <= 0) {
+  if (local.queued && (local.actLeft <= 0 || (local.act === ANIM.BOW_SHOT && actTime(ANIM.BOW_SHOT) - local.actLeft >= REDRAW_AT))) {
     const q = local.queued;
     local.queued = null;
     const held = input.holding(q.key ?? 'skill1');

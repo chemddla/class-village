@@ -1,6 +1,6 @@
 // 사냥꾼 사냥개 움직임 (docs/2차_전직_사냥꾼_설계.md 3장)
 // 내 개: 내 화면이 정한다. 따라가기 · 앉기 · 표적(내 화살이 마지막으로 맞힌 몬스터) 쫓아가 물기 · 돌아오기 · 멀면 순간 이동
-//   0.1초마다(바뀌었을 때만) send('dogSync', [x cm, z cm, 방향 byte, 동작, 체력 %]) 로 친구 화면에 알린다
+//   0.1초마다(바뀌었을 때, 그대로면 BEAT 초마다) send('dogSync', [x cm, z cm, 방향 byte, 동작, 체력 %]) 로 친구 화면에 알린다
 // 친구 개: dogSync 로 받은 자리로 부드럽게 따라간다 (고양이 NPC follow 와 같은 꼴)
 // 무는 피해는 main.js 가 계산한다 (bite 콜백: 화살과 같은 길로 몬스터를 맞히고 monHit 으로 알림)
 import { ei } from './emoji-icons.js';
@@ -8,10 +8,13 @@ import * as THREE from 'three';
 import { createDog, COATS, DOG_BITE_AT } from './dog.js';
 import { makeLabel } from './label.js';
 import { curveDrop, blobGeometry } from './materials.js';
-import { JOB2, DOG_NAME, resolveMove, RUN_SPEED, toCm, fromCm, angleToByte, byteToAngle } from '../../shared/world.js';
+import { JOB2, DOG_NAME, resolveMove, RUN_SPEED, toCm, fromCm, angleToByte, byteToAngle, SKILLS } from '../../shared/world.js';
 import { ICO } from './icons.js';
 
 const D = JOB2.hunt.dog;
+// 야성 해방 (SKILLS.dogCall): 주인(Character)의 dogUntil(ms) 까지 개가 커지고 세진다. 친구 화면도 시전 동작(main.js hitFx)에서 붙인다
+const CALM = { size: 1, bite: 1, aspd: 1, move: 1 };
+export const dogUp = (owner) => ((owner?.dogUntil ?? 0) > performance.now() ? SKILLS.dogCall : CALM);
 const SCALE = 5.6; // 시안 크기 → 마을 (늑대 6.4 보다 조금 작게: 주민 허리쯤)
 const OUTLINE_SCALE = 0.65;
 const ANIMS = ['idle', 'walk', 'run', 'sit', 'bite', 'hit', 'down', 'up']; // dogSync 동작 번호
@@ -21,7 +24,8 @@ const SIDE = [-0.9, -1.0]; // 처음 나올 때 자리: 내 오른쪽(-x) 0.9m �
 const NEAR = 1.4, FAR = 2.4;
 const TROT = 1.2; // 이보다 빠르면 콩콩 뛰는 걸음 (다리가 짧아 사람 걷는 빠르기만 돼도 걸음으로는 못 따라감). 한번 뛰면 TROT_OFF 아래로 느려져야 다시 걸음 (왔다 갔다 하지 않게)
 const TROT_OFF = 0.9;
-const STALE = 1.5; // 친구 개 소식이 이만큼 끊기면 치운다 (초)
+const STALE = 2.5; // 친구 개 소식이 이만큼 끊기면 치운다 (초)
+const BEAT = 1; // 가만히 있어도 이만큼마다 한 번은 알린다 (초): 안 알리면 친구 화면에서 멈춘 개가 치워진다
 const LABEL_Y = 0.95;
 
 // 털색: 주인이 고른 것 (플레이어 dg, shared/world.js dogCoat)
@@ -41,7 +45,15 @@ function makeDogView(scene, coat, name) {
   label.position.y = LABEL_Y;
   g.add(label);
   scene.add(g);
-  return { g, dog, label, anim: 'idle', coat };
+  return { g, dog, label, shadow, anim: 'idle', coat, k: 1 };
+}
+// 크기를 부드럽게 바꾼다 (야성 해방: 0.3초쯤에 부풀고, 끝나면 도로 줄어든다)
+function grow(v, size, dt) {
+  if (Math.abs(size - v.k) < 1e-3) return;
+  v.k += (size - v.k) * Math.min(1, dt * 9);
+  v.dog.root.scale.setScalar(SCALE * v.k);
+  v.shadow.scale.set(0.62 * v.k, 1, 0.9 * v.k);
+  v.label.position.y = LABEL_Y * v.k;
 }
 const play = (v, anim) => { if (v.anim !== anim) { v.anim = anim; v.dog.play(anim); } };
 const angleTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -105,13 +117,15 @@ export function createHuntDogs(scene, { send, ground = () => 0 }) {
     if (dOwner > D.leash) m.mode = 'return';
     m.biteCd -= dt;
     let gx, gz, speed = 0, face = null;
-    const mv = ctx.move ?? 1;
+    const up = dogUp(me), reach = D.reach * up.size;
+    grow(m.v, up.size, dt);
+    const mv = (ctx.move ?? 1) * up.move;
     if (m.target && m.mode !== 'return') {
       const { x: tx, z: tz } = m.target;
       const d = Math.hypot(tx - m.x, tz - m.z);
       face = Math.atan2(tx - m.x, tz - m.z);
-      if (d > D.reach) { gx = tx - ((tx - m.x) / d) * D.reach * 0.7; gz = tz - ((tz - m.z) / d) * D.reach * 0.7; speed = RUN_SPEED * 1.15 * mv; }
-      else if (m.biteCd <= 0 && m.biting <= 0) { m.biting = DOG_MOTIONS_BITE; m.bit = false; m.biteCd = D.every; }
+      if (d > reach) { gx = tx - ((tx - m.x) / d) * reach * 0.7; gz = tz - ((tz - m.z) / d) * reach * 0.7; speed = RUN_SPEED * 1.15 * mv; }
+      else if (m.biteCd <= 0 && m.biting <= 0) { m.biting = DOG_MOTIONS_BITE; m.bit = false; m.biteCd = D.every / up.aspd; }
     } else {
       // 나에게서 멀어지면(FAR) 다가오기 시작해 NEAR 까지 와서 멈춤 · 그 사이에선 그 자리에서 나를 바라봄
       //   주인이 움직이는 동안엔 멈췄다 갔다 하지 않고 주인 빠르기에 맞춰 붙어 따라감 (멀수록 조금 더 빨리)
@@ -127,7 +141,7 @@ export function createHuntDogs(scene, { send, ground = () => 0 }) {
     }
     // 물기: 동작 DOG_BITE_AT 초에 이빨이 닿을 때 피해
     if (m.biting > 0) {
-      m.biting -= dt;
+      m.biting -= dt * up.aspd;
       speed = 0;
       if (!m.bit && DOG_MOTIONS_BITE - m.biting >= DOG_BITE_AT && m.target) { m.bit = true; ctx.bite(m.target.mon, m.target.x, m.target.z, m.x, m.z); }
     }
@@ -147,17 +161,18 @@ export function createHuntDogs(scene, { send, ground = () => 0 }) {
     m.trot = speed > 0 && (m.spd > TROT || (m.trot && m.spd > TROT_OFF));
     const anim = m.biting > 0 ? 'bite' : m.trot ? 'run' : speed > 0 ? 'walk' : m.still > D.sitAfter && !m.target ? 'sit' : 'idle';
     if (!(m.v.anim === 'up' && m.v.dog.state === 'up')) play(m.v, anim);
-    m.v.dog.setSpeed(Math.max(m.spd, speed > 0 ? 0.05 : 0) / SCALE); // 움직이는 빠르기에 맞춰 다리 박자
-    m.v.dog.update(dt);
+    m.v.dog.setSpeed(Math.max(m.spd, speed > 0 ? 0.05 : 0) / (SCALE * m.v.k)); // 움직이는 빠르기에 맞춰 다리 박자
+    m.v.dog.update(anim === 'bite' ? dt * up.aspd : dt);
     place(m.v, m.x, m.z, m.rot);
     mark.visible = !!m.target;
     if (m.target) mark.position.set(m.target.x, -curveDrop(m.target.x, m.target.z) + ground(m.target.x, m.target.z) + 1.7 + Math.sin(performance.now() / 250) * 0.08, m.target.z);
-    // 친구 화면에 알림 (바뀌었을 때만)
+    // 친구 화면에 알림
     m.sendT += dt;
+    m.quiet = (m.quiet ?? 0) + dt;
     if (m.sendT >= SEND_EVERY) {
       m.sendT %= SEND_EVERY;
       const msg = [toCm(m.x), toCm(m.z), angleToByte(m.rot), ANIMS.indexOf(m.v.anim), 100];
-      if (!m.last || msg.some((v, i) => v !== m.last[i])) { send('dogSync', msg); m.last = msg; }
+      if (!m.last || m.quiet >= BEAT || msg.some((v, i) => v !== m.last[i])) { send('dogSync', msg); m.last = msg; m.quiet = 0; }
     }
   }
 
@@ -171,12 +186,14 @@ export function createHuntDogs(scene, { send, ground = () => 0 }) {
       o.x += (o.tx - o.x) * k;
       o.z += (o.tz - o.z) * k;
       o.spd = (o.spd ?? 0) + (Math.hypot(o.x - px, o.z - pz) / Math.max(dt, 1e-3) - (o.spd ?? 0)) * Math.min(1, dt * 8); // 친구 개도 보이는 빠르기로 다리 박자
-      o.v.dog.setSpeed(o.spd / SCALE);
+      const up = dogUp(owner);
+      grow(o.v, up.size, dt);
+      o.v.dog.setSpeed(o.spd / (SCALE * o.v.k));
       o.rot += angleTo(o.rot, o.trot) * k;
       const coat = ctx.coatOf(sid);
       if (coat !== o.v.coat) { scene.remove(o.v.g); const a = o.v.anim; o.v = makeDogView(scene, coat, ctx.nameOf(sid)); play(o.v, a); }
       o.v.label.userData.setText(ctx.nameOf(sid));
-      o.v.dog.update(dt);
+      o.v.dog.update(o.v.anim === 'bite' ? dt * up.aspd : dt);
       place(o.v, o.x, o.z, o.rot);
     }
   }
@@ -186,6 +203,7 @@ export function createHuntDogs(scene, { send, ground = () => 0 }) {
     setTarget(mon, x, z) { if (mine) { mine.target = { mon, x, z }; mine.mode = 'follow'; } },
     get target() { return mine?.target?.mon ?? null; },
     get mine() { return mine; },
+    of(sid) { return sid ? others.get(sid) : mine; }, // 개 (친구 sid, 없으면 내 개)
     update(dt, ctx) { updateMine(dt, ctx); updateOthers(dt, ctx); },
     // 친구 개 소식 [sid, x cm, z cm, 방향 byte, 동작, 체력 %]
     syncIn([sid, x, z, r, a], name = DOG_NAME.none, coat = 0) {

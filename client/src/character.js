@@ -141,13 +141,13 @@ const ACTS = {
   [ANIM.GREAT_SLASH]: 'greatSlash', [ANIM.GREAT_SLASH2]: 'greatSlash2', [ANIM.GREAT_SLASH3]: 'greatSlash3', [ANIM.GREAT_SLASH3C]: 'greatSlash3C', [ANIM.GREAT_STRIKE]: 'greatStrike', [ANIM.GREAT_WHIRL]: 'greatWhirl', [ANIM.GREAT_WHIRL_END]: 'greatWhirlEnd', [ANIM.GREAT_DASH]: 'greatDash', [ANIM.GREAT_AIR]: 'greatAir', [ANIM.GREAT_SLAM]: 'greatSlam', [ANIM.GREAT_THRUST]: 'greatThrust', // 대검사 나무 대검 (villager/great-actions.js)
   [ANIM.TWIN1]: 'twinSlash1', [ANIM.TWIN2]: 'twinSlash2', [ANIM.TWIN3]: 'twinSlash3', [ANIM.TWIN_STRIKE]: 'twinStrike', [ANIM.TWIN_WHIRL]: 'twinWhirl', [ANIM.TWIN_AIR]: 'twinAir', [ANIM.TWIN_SLAM]: 'twinSlam', [ANIM.TWIN_DASH]: 'twinDash', [ANIM.TWIN_GALE]: 'twinGale', [ANIM.TWIN_FLURRY]: 'twinFlurry', // 쌍검사 (2차 전직, villager/dual-actions.js)
   [ANIM.VOLLEY]: 'bowVolley', // 연사 (궁수 스킬)
-  [ANIM.CROSS_SHOT]: 'crossShot', [ANIM.CROSS_SHOT2]: 'crossShot2', [ANIM.CROSS_RELOAD]: 'crossReload', [ANIM.STREAM_SHOT]: 'streamShot', // 석궁수 (cross-actions.js)
+  [ANIM.CROSS_SHOT]: 'crossShot', [ANIM.CROSS_SHOT2]: 'crossShot2', [ANIM.CROSS_RELOAD]: 'crossReload', [ANIM.STREAM_SHOT]: 'streamShot', [ANIM.BUCKSHOT]: 'buckshot', // 석궁수 (cross-actions.js)
   [ANIM.NINJA_DASH]: 'ninjaDash', // 닌자 대시 공격 (ninja-actions.js)
   [ANIM.NINJA_JUMP2]: 'ninjaJump2', [ANIM.NINJA_FLIP]: 'ninjaFlip', [ANIM.NINJA_DIVE]: 'ninjaDive', [ANIM.KNIFE1]: 'knifeStab1', [ANIM.KNIFE2]: 'knifeStab2', [ANIM.KNIFE3]: 'knifeStab3', [ANIM.KNIFE_SLIP]: 'knifeSlip', [ANIM.KNIFE_SHADOW]: 'knifeShadow', [ANIM.STAR_AIR]: 'starAir', [ANIM.STAR_AIR2]: 'starAir2', [ANIM.NINJA_STEP]: 'ninjaStep', [ANIM.NINJA_STEALTH]: 'ninjaStealth', // 닌자 트리플 점프·공중 공격 · 회피 대시
   [ANIM.STAR1]: 'starThrow1', [ANIM.STAR2]: 'starThrow2', [ANIM.STAR3]: 'starThrow3', // 닌자 표창 던지기 (ninja-actions.js)
   [ANIM.HEAL_DASH]: 'healDash', [ANIM.HEAL_AIR]: 'healAir', [ANIM.HEAL_SLAM]: 'healSlam', // 힐러 십자가 대시 · 점프 · 더블 점프 공격
   [ANIM.HEAL_POUND1]: 'healPound1', [ANIM.HEAL_POUND2]: 'healPound2', [ANIM.HEAL_POUND3]: 'healPound3', // 힐러 십자가 내려찍기 (healer-actions.js)
-  [ANIM.SET_TRAP]: 'setTrap', // 사냥꾼 (hunt-actions.js)
+  [ANIM.SET_TRAP]: 'setTrap', [ANIM.DOG_CALL]: 'dogCall', // 사냥꾼 (hunt-actions.js)
   [ANIM.CHARGE]: 'longCharge', [ANIM.CHARGE_SHOT]: 'longChargeShot', [ANIM.CHARGE_SHOT2]: 'longChargeShot2', [ANIM.SURE_SHOT]: 'longSureShot', // 차지샷 · 백발백중 (궁사 2차 액티브)
   [ANIM.GALE]: 'daggerGale', // 질풍베기 (도적 스킬)
   [ANIM.FIREBALL]: 'staffFireball', // 파이어볼 (마법사 스킬)

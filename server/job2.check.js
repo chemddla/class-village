@@ -231,6 +231,27 @@ assert.ok(C.mag > 0 && C.rate > 0 && C.reload > 0 && C.defIgnore > 0 && C.push >
 assert.equal(SKILLS.streamShot.j2, 'cross');
 assert.equal(SKILLS.streamShot.weapons.crossbow, ANIM.STREAM_SHOT);
 assert.ok(Math.abs(SKILLS.streamShot.hits * SKILLS.streamShot.power - 4) < 0.05, '스트림샷 다 맞으면 약 4배');
+// 벅샷 (석궁수 Lv 35): 석궁으로만 · 석궁보다 짧게 · 부채꼴 끝에서도 볼트 사이로 몬스터가 새지 않게 (맞는 폭 0.8m) · 설명의 볼트 수가 값과 같게
+{
+  const { knowsSkill } = await import('../shared/world.js');
+  const S = SKILLS.buckshot;
+  assert.deepEqual(S.weapons, { crossbow: ANIM.BUCKSHOT });
+  assert.ok(knowsSkill('buckshot', [], 'archer', 35, 'cross') && !knowsSkill('buckshot', [], 'archer', 34, 'cross') && !knowsSkill('buckshot', [], 'archer', 40, 'long'));
+  assert.ok(S.range < C.range / 2 && (S.arc / (S.hits - 1)) * S.range < 0.8);
+  assert.equal(S.desc.split(`${S.hits}`).length, 3, '벅샷 설명: 볼트 수');
+  assert.equal(Object.values(ANIM).filter((n) => n === ANIM.BUCKSHOT).length, 1, '동작 번호가 겹치지 않게');
+}
+// 야성 해방 (사냥꾼 Lv 35): 사냥활로만 · 모두 세지기만 · 무는 간격이 물기 동작(0.6초)보다 길게 · 설명의 숫자가 값과 같게
+{
+  const { knowsSkill } = await import('../shared/world.js');
+  const S = SKILLS.dogCall;
+  assert.deepEqual(S.weapons, { huntBow: ANIM.DOG_CALL });
+  assert.ok(knowsSkill('dogCall', [], 'archer', 35, 'hunt') && !knowsSkill('dogCall', [], 'archer', 34, 'hunt') && !knowsSkill('dogCall', [], 'archer', 40, 'cross'));
+  assert.ok(S.dur < S.cool && [S.size, S.bite, S.aspd, S.move].every((v) => v > 1));
+  assert.ok(JOB2.hunt.dog.every > 0.6);
+  for (const t of [`${S.dur}초`, `${S.bite}배 세게`, `${S.aspd}배 빠르게`, `${S.move}배 빨리`]) assert.ok(S.desc.includes(t), `야성 해방 설명: ${t}`);
+  assert.equal(Object.values(ANIM).filter((n) => n === ANIM.DOG_CALL).length, 1, '동작 번호가 겹치지 않게');
+}
 assert.equal(SKILLS.setTrap.j2, 'hunt');
 assert.equal(SKILLS.setTrap.weapons.huntBow, ANIM.SET_TRAP, '덫 설치는 사냥 활로');
 assert.ok(SKILLS.setTrap.bind > 0 && SKILLS.setTrap.bind * 10 <= 50, '묶는 시간은 서버가 5초까지 전한다');

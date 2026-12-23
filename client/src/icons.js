@@ -170,6 +170,10 @@ const CUSTOM = {
   hospitality: [['path', { d: 'M8 9h8c3.5 3 5 6 4.5 9-.3 2-1.5 3-3.5 3H7c-2 0-3.2-1-3.5-3C3 15 4.5 12 8 9z', wash: '#ff9fb6' }], ['path', { d: 'M8 9C7 6.5 6.5 5 6 3l3.5 1.5L12 3l2.5 1.5L18 3c-.5 2-1 3.5-2 6', wash: '#ffd45e' }], ['path', { d: 'M12 11.5v7.5M8.2 15.2h7.6', wash: 'none' }]],
   // 백발백중 (궁사 스킬): 과녁 한가운데에 꽂힌 화살
   sureShot: [['circle', { cx: '10', cy: '14', r: '8', wash: '#ffd45e' }], ['path', { d: 'M10 14L20 4', wash: 'none' }], ['path', { d: 'M16.5 7.5V3.5M16.5 7.5h4', wash: 'none' }]],
+  // 야성 해방 (사냥꾼 스킬): 귀를 세운 개 얼굴과 그 옆 위로 오르는 화살표
+  dogCall: [['path', { d: 'M2.5 4L7 7h5l4.5-3v9.5L12.5 20h-6L2.5 13.5z', wash: '#d49a56' }], ['path', { d: 'M6.8 12v.4M12.2 12v.4M9.5 16.2v.3', wash: 'none' }], ['path', { d: 'M20.5 20V9M17.8 11.6L20.5 9l2.7 2.6', wash: 'none' }]],
+  // 벅샷 (석궁수 스킬): 한 점에서 부채꼴로 퍼져 나가는 볼트 세 대
+  buckshot: [['path', { d: 'M12 21.5V3M8.5 6.5L12 3l3.5 3.5', wash: 'none' }], ['path', { d: 'M9 18L3 9M2.5 13.5L3 9l4.5 1', wash: 'none' }], ['path', { d: 'M15 18l6-9M21.5 13.5L21 9l-4.5 1', wash: 'none' }]],
   stairs: [['path', { d: 'M3 20h5v-5h5v-5h5V5h3' }]],
   ladder: [['path', { d: 'M8 3v18' }], ['path', { d: 'M16 3v18' }], ['path', { d: 'M8 7h8' }], ['path', { d: 'M8 12h8' }], ['path', { d: 'M8 17h8' }]],
   can: [['path', { d: 'M4 10h10v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z' }], ['path', { d: 'M7 10V8a2 2 0 0 1 4 0v2' }], ['path', { d: 'M14 13l5-5' }], ['path', { d: 'M17.5 5.5l3 3' }]],

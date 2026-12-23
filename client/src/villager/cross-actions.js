@@ -1,4 +1,4 @@
-// 석궁수(2차 전직) 나무 석궁 동작: 어깨에 대고 한 발 쏘기 · 크랭크 장전 · 스트림샷
+// 석궁수(2차 전직) 나무 석궁 동작: 어깨에 대고 한 발 쏘기 · 크랭크 장전 · 스트림샷 · 벅샷
 // 두 손으로 쥔다 (equipment.js CROSS_GRIP). 쥔 자리·석궁 방향을 몸통 기준으로 fx.grip 에 넣는다 (x 오른쪽(-)·왼쪽(+), y 위, z 앞)
 // 언제 몇 발 쏘는지·볼트·탄창은 client/src/main.js, 숫자는 shared/world.js JOB2.cross · SKILLS.streamShot
 import { ACTIONS, POSE } from './actions.js';
@@ -59,6 +59,18 @@ ACTIONS.crossReload = {
   },
 };
 
+// 버티고 서서 겨누기 (스트림샷 · 벅샷): k 0 허리 앞(CROSS_GUARD) → 1 어깨(CROSS_AIM)
+function bracePose(P, fx, k, kick, lean) {
+  aimPose(P, fx, kick, 0, lean);
+  const g = fx.grip;
+  fx.grip = { ...g, pos: mix(CROSS_GUARD.pos, g.pos, k), dir: unit(mix(CROSS_GUARD.dir, g.dir, k)), reachL: mix([CROSS_GUARD.reachL], [g.reachL], k)[0] };
+  for (const key of ['spine.ry', 'head.ry', 'head.rz']) P[key] *= k;
+  // 다리: 왼발은 앞에 디뎌 무릎을 살짝 굽히고, 오른 다리는 뒤로 곧게 뻗는다 (발바닥은 땅과 나란히: foot = -(hip + knee))
+  P['hipL.rx'] = -0.45 * k; P['kneeL.rx'] = 0.6 * k; P['footL.rx'] = -0.15 * k;
+  P['hipR.rx'] = 0.35 * k; P['kneeR.rx'] = 0.05 * k; P['footR.rx'] = -0.4 * k;
+  P['pelvis.py'] = -0.011 * k; // 두 다리 높이가 같아지게 (0.1·cos 합: 0.189)
+}
+
 // 스트림샷: STREAM_SHOTS 때마다 한 발 (반동은 작게, 빠르게 떨리듯) · 끝나면 시위가 다시 걸린다
 ACTIONS.streamShot = {
   duration: STREAM_DUR, hitAt: STREAM_SHOTS.map((t) => t / STREAM_DUR), equip: 'crossbow',
@@ -70,15 +82,33 @@ ACTIONS.streamShot = {
     const k = sm(kf(sec, [0, 0], [STREAM_AT.raise, 1], [STREAM_DUR - 0.22, 1], [STREAM_DUR, 0]), 0, 1);
     // 기 모으는 동안 살짝 떨린다
     const shake = sec > STREAM_AT.raise && sec < STREAM_AT.fire ? Math.sin(sec * 90) * 0.006 : 0;
-    aimPose(P, fx, kick, 0, 0.28 * k);
-    const g = fx.grip;
-    fx.grip = { ...g, pos: mix(CROSS_GUARD.pos, g.pos, k).map((v, j) => v + (j === 1 ? shake : 0)), dir: unit(mix(CROSS_GUARD.dir, g.dir, k)), reachL: mix([CROSS_GUARD.reachL], [g.reachL], k)[0] };
-    for (const key of ['spine.ry', 'head.ry', 'head.rz']) P[key] *= k;
-    // 다리: 왼발은 앞에 디뎌 무릎을 살짝 굽히고, 오른 다리는 뒤로 곧게 뻗는다 (발바닥은 땅과 나란히: foot = -(hip + knee))
-    P['hipL.rx'] = -0.45 * k; P['kneeL.rx'] = 0.6 * k; P['footL.rx'] = -0.15 * k;
-    P['hipR.rx'] = 0.35 * k; P['kneeR.rx'] = 0.05 * k; P['footR.rx'] = -0.4 * k;
-    P['pelvis.py'] = -0.011 * k; // 두 다리 높이가 같아지게 (0.1·cos 합: 0.189)
+    bracePose(P, fx, k, kick, 0.28 * k);
+    fx.grip.pos[1] += shake;
     fx.crossDraw = since < 0.04 ? 0 : 1;
     fx.crossBolt = since >= 0.04;
+  },
+};
+
+// 벅샷 (Lv 35 액티브): 석궁을 허리로 내려 볼트를 한 움큼 얹고(load) → 어깨에 대며 버티고 서서(raise) → 한 번에 쏜다(fire)
+//   아홉 발의 반동이라 앞 끝이 크게 들리고 윗몸이 뒤로 젖혀졌다가 천천히 돌아온다
+export const BUCK_AT = { load: 0.16, raise: 0.38, fire: 0.44, slide: 0.28 }; // slide: 쏜 뒤 뒤로 밀리는 동안 (움직이는 것은 main.js)
+const BUCK_DUR = 1.0;
+ACTIONS.buckshot = {
+  duration: BUCK_DUR, hitAt: BUCK_AT.fire / BUCK_DUR, equip: 'crossbow', rate: 34, // 반동이 뭉개지지 않게 몸이 바짝 따라간다
+  fn(u, P, fx, sec) {
+    const { load, raise, fire } = BUCK_AT;
+    const kick = kf(sec, [fire, 0], [fire + 0.045, 1], [fire + 0.12, 0.85], [fire + 0.34, 0]);
+    const low = sm(kf(sec, [0, 0], [load, 1], [load + 0.04, 1], [raise, 0]), 0, 1);
+    const k = sm(kf(sec, [load, 0], [raise, 1], [BUCK_DUR - 0.2, 1], [BUCK_DUR, 0]), 0, 1);
+    bracePose(P, fx, k, 2.6 * kick, 0.3 * k - 0.4 * kick);
+    P['head.rx'] -= 0.16 * kick; // 반동에 고개도 젖혀진다
+    const g = fx.grip;
+    fx.grip = { ...g, pos: mix([g.pos[0], g.pos[1] - 0.07 * kick, g.pos[2] + 0.05 * kick], [-0.02, 0.06, 0.12], low), // 반동: 들린 석궁이 볼을 뚫지 않게 가슴 앞으로 낮춘다
+      dir: unit(mix(g.dir, [0.2, -0.6, 0.75], low)) };
+    P['spine.rx'] += 0.2 * low; // 볼트를 얹는 동안 내려다본다
+    P['head.rx'] += 0.2 * low;
+    const fired = sec >= fire;
+    fx.crossDraw = fired ? kf(sec, [fire + 0.3, 0], [BUCK_DUR - 0.1, 1]) : 1;
+    fx.crossBolt = !fired || sec > BUCK_DUR - 0.1;
   },
 };

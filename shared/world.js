@@ -110,6 +110,8 @@ export const ANIM = {
   SURE_SHOT: 109, // 궁사 Lv 35 액티브 '백발백중': 살짝 웅크렸다가 활을 머리 옆 위로 번쩍 치켜든다
   GUARD_KNIGHT: 119, // 기사 2차 액티브 '방패 들기': 키를 누르고 있는 동안 방패를 앞에 세우고 버틴다
   CROSS_SHOT: 124, CROSS_SHOT2: 125, CROSS_RELOAD: 126, STREAM_SHOT: 127, // 석궁수: 어깨에 대고 한 발 (SHOT·SHOT2 번갈아: 이어 쏴도 새로 쏜 줄 알게) · 크랭크 장전 · 2차 액티브 '볼트 난사'
+  BUCKSHOT: 120, // 석궁수 Lv 35 액티브 '벅샷': 석궁을 허리로 내려 볼트를 한 움큼 얹고, 어깨에 대며 버티고 서서 한 번에 쏜다
+  DOG_CALL: 93, // 사냥꾼 Lv 35 액티브 '야성 해방': 손을 입에 대고 휘파람을 불어 사냥개를 깨운다
   SET_TRAP: 154, // 사냥꾼 2차 액티브 '덫 설치': 허리 키트에서 덫을 꺼내 쪼그려 앉아 발 앞에 놓는다
   CHARGE: 121, CHARGE_SHOT: 122, CHARGE_SHOT2: 123, // 궁사 2차 액티브 '차지샷': 누르고 있는 동안 장궁에 기를 모으고(단계가 오름), 떼면 1단계·2단계로 쏜다
   // 건물에서 일하기 (고양이 NPC · client/src/villager/work-actions.js): 다른 동작 번호와 겹치지 않게 200부터 (사냥꾼 등 새 동작이 157부터 늘어도 안 겹치게)
@@ -679,12 +681,24 @@ export const SKILLS = {
     hits: 5, gap: 0.09, power: 0.8,
     weapons: { crossbow: ANIM.STREAM_SHOT },
     desc: '볼트 5발을 눈 깜짝할 새에 잇달아 쏴요. 볼트가 5개 있어야 해요' },
+  // 벅샷: 볼트 hits 발을 앞쪽 arc 라디안(60°)에 부채꼴로 고르게 펴서 한 번에 쏘고, 반동으로 back m 밀려난다. range m 까지만 날아간다 (석궁 13m 의 반이 안 됨)
+  //   한 발 power 배. 가까이 붙을수록 한 마리에 여러 발이 맞는다 (1m 앞이면 예닐곱 발, 3m 앞이면 두 발쯤). 흩어지는 탄이라 유도(boltSeek)는 없다
+  //   발 사이 각 × range 가 맞는 폭(ARROW_HIT_R × 2 = 0.8m) 보다 좁아야 끝에서도 사이로 새지 않는다 (job2.check.js)
+  buckshot: { name: '벅샷', icon: '💥', type: 'active', job: 'archer', j2: 'cross', lv: 35, mp: 40, cool: 10, key: 'F',
+    hits: 9, arc: Math.PI / 3, range: 6, power: 0.9, back: 0.4,
+    weapons: { crossbow: ANIM.BUCKSHOT },
+    desc: '볼트 9발을 앞쪽으로 넓게 흩뿌려 한 번에 쏴요. 멀리 가지는 않지만, 가까이서 쏠수록 여러 발이 맞아 아파요. 볼트가 9개 있어야 해요' },
   // 덫 설치: 발 앞 ahead m 에 덫을 놓는다. life 초 동안 기다리다 몬스터가 radius m 안에 들어오면 탁 물어 power 배 피해 + bind 초 동안 묶는다 (움직이지도 공격하지도 못함)
   //   덫은 한 번에 max 개까지 (더 놓으면 가장 오래된 것이 사라짐). 덫에 걸린 몬스터는 사냥개 표적이 된다
   setTrap: { name: '덫 설치', icon: '🪤', type: 'active', job: 'archer', j2: 'hunt', lv: 30, mp: 25, cool: 6, key: 'D',
     power: 2.0, bind: 3, life: 20, radius: 0.9, ahead: 0.9, max: 2,
     weapons: { huntBow: ANIM.SET_TRAP },
     desc: '쇠 덫을 발 앞에 놓아요 (20초). 밟은 몬스터에게 2배 피해를 주고 3초 묶어요. 2개까지 깔 수 있어요' },
+  // 야성 해방 (사냥개 버프, 이름은 임시): dur 초 동안 사냥개가 size 배로 커지고(무는 거리도) 물기 피해 bite 배 · 무는 빠르기 aspd 배 · 뛰는 빠르기 move 배
+  //   개가 곁에 있어야 쓴다. 물기 초당 0.35 → 0.79배 (JOB2.hunt.dog). 무는 간격이 물기 동작(0.6초 ÷ aspd)보다 길어야 한다
+  dogCall: { name: '야성 해방', icon: '🐺', type: 'active', job: 'archer', j2: 'hunt', lv: 35, mp: 40, cool: 60, dur: 30, size: 1.3, bite: 1.5, aspd: 1.5, move: 1.3, key: 'F',
+    weapons: { huntBow: ANIM.DOG_CALL },
+    desc: '휘파람으로 사냥개의 야성을 깨워요. 30초 동안 사냥개가 커져서 더 멀리 물고, 1.5배 세게, 1.5배 빠르게 물며, 1.3배 빨리 달려요' },
   // 직업 패시브: 직업마다 Lv 15·25 에 하나씩. 전직한 직업으로 그 레벨이 되면 패시브 스킬 퀘스트가 열리고, 깨면 배운다 (abilitiesOf 가 효과를 넣는다, 몬스터와 싸울 때만)
   //   퀘스트는 차례대로: Lv 15 패시브를 배워야 Lv 25 패시브 퀘스트가 열린다 (쌓는 칸 Player.pk 하나를 이어 쓴다)
   // 목표: 직업마다 사냥이 6~15% 쯤 편해지게. 궁수 치명타 +12%p 는 치명타 피해(1.6배쯤)를 생각하면 초당 피해 +7% 쯤

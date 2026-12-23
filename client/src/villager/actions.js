@@ -2464,17 +2464,20 @@ Object.assign(ACTIONS, {
   // 백발백중(궁사 Lv 35 액티브): 살짝 웅크렸다가 몸을 쭉 펴며 활을 머리 옆 위로 번쩍 치켜든다 (hitAt: 다 들어 올린 때 버프가 걸린다)
   //   팔이 짧고 머리가 커서 머리 바로 위로는 못 든다: 왼쪽 위로 뻗고, 손목으로 활대를 세워 머리·배에 안 박히게 한다 (머리·몸통을 비켜 가면서 활대가 곧게 서고 손이 가장 높은 각도를 재어 고른 값)
   longSureShot: {
-    duration: 1, hitAt: 0.4, equip: 'bow',
-    fn(u, P) {
+    duration: 1, hitAt: 0.4, equip: 'bow', rate: 26, rootRate: 40,
+    fn(u, P, fx) {
+      fx.carry = u < 0.14 || u > 0.72; // 웅크릴 때·내릴 때는 평소 활 드는 손목 (안 켜면 활이 가로로 누웠다가 다시 선다)
       const k = kf(u, [0.12, 0], [0.38, 1, 'out'], [0.72, 1], [1, 0]); // 치켜든 정도
-      crouch(P, kf(u, [0, 0], [0.16, 0.55], [0.36, 0], [1, 0]));
+      const dip = kf(u, [0, 0], [0.15, 1], [0.21, 1], [0.34, 0]); // 웅크려 힘을 모은 정도
+      const land = kf(u, [0.44, 0], [0.52, 0.45], [0.66, 0]); // 내려앉으며 무릎으로 받는다
+      crouch(P, 1.15 * dip + land);
       wideStance(P, 0.5 * k);
-      P['root.py'] = kf(u, [0.2, 0], [0.36, 0.035], [0.5, 0]); // 드는 힘에 살짝 떠오른다
-      P['shoulderL.rx'] = -1.65 * k; P['shoulderL.ry'] = -0.47 * k; P['shoulderL.rz'] = ARM_REST + (1.55 - ARM_REST) * k; P['elbowL.rx'] = -0.05 * k;
+      P['root.py'] = kf(u, [0.24, 0], [0.36, 0.055], [0.46, 0]); // 드는 힘에 살짝 떠오른다
+      P['shoulderL.rx'] = 0.4 * dip - 1.65 * k; P['shoulderL.ry'] = -0.47 * k; P['shoulderL.rz'] = ARM_REST + (1.55 - ARM_REST) * k; P['elbowL.rx'] = -0.05 * k;
       P['handL.rx'] = 0.73 * k; P['handL.rz'] = -1.17 * k;
-      P['shoulderR.rx'] = 0.3 * k; P['shoulderR.rz'] = -ARM_REST - 0.25 * k; P['elbowR.rx'] = -0.7 * k; // 오른손은 주먹 쥐고 뒤로
+      P['shoulderR.rx'] = 0.3 * k + 0.4 * dip; P['shoulderR.rz'] = -ARM_REST - 0.25 * k; P['elbowR.rx'] = -0.7 * k; // 오른손은 주먹 쥐고 뒤로
       P['spine.rx'] = (P['spine.rx'] ?? 0) - 0.1 * k; P['spine.rz'] = 0.26 * k; // 가슴을 펴고 왼쪽 어깨를 올린다
-      P['head.rx'] = -0.16 * k; P['head.ry'] = 0.25 * k; // 치켜든 활을 올려다본다
+      P['head.rx'] = 0.12 * dip - 0.16 * k; P['head.ry'] = 0.25 * k; // 치켜든 활을 올려다본다
     },
   },
   bowRelease2: { duration: 0.6, hitAt: 0.01, equip: 'bow', fn: (u, P, fx) => bowWalk(0.66 + u * 0.34, P, fx) }, // 대결장 이어 쏘기 (bowRelease 와 번갈아: 이름이 같으면 새로 쏜 줄 모른다)

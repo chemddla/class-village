@@ -1,10 +1,10 @@
-// 사냥꾼(2차 전직) 동작: 덫 설치 (SKILLS.setTrap)
+// 사냥꾼(2차 전직) 동작: 덫 설치 (SKILLS.setTrap) · 야성 해방 (SKILLS.dogCall, 맨 아래)
 // 활은 왼손에 든 채, 오른손을 허리 오른쪽 사냥 키트로 가져가 덫을 꺼내고(fx.trapHand: 손에 덫이 보임) →
 // 가슴 앞에서 덫을 한 번 벌려 보고 → 쪼그려 앉아 발 앞 땅에 내려놓고(TRAP_AT: 덫이 땅에 생김) → 톡 눌러 걸고 일어난다
 // 덫이 땅에 생기는 자리·밟기·묶기는 client/src/traps.js · main.js
-import { ACTIONS, POSE } from './actions.js';
+import { ACTIONS, POSE, ARM_REST } from './actions.js';
 
-const { kf, crouch } = POSE;
+const { kf, crouch, wideStance } = POSE;
 const DUR = 1.5;
 export const TRAP_AT = 0.6; // 덫을 땅에 놓는 때 (동작 비율)
 
@@ -32,5 +32,31 @@ ACTIONS.setTrap = {
     P['spine.ry'] = K([0, 0], [0.12, -0.2], [0.22, -0.18], [0.36, 0], [1, 0]);
     // 다 걸고 일어나며 가볍게 통
     P['root.sy'] = K([0.88, 0], [0.92, -0.04], [0.97, 0.03], [1, 0]);
+  },
+};
+
+// 야성 해방: 몸을 젖혀 숨을 들이켜며 오른손을 입에 대고 → 몸을 숙이며 휘파람을 불고(hitAt: 개가 커진다) → 한 걸음 내딛듯 팔을 앞으로 쭉 뻗어 "가라!"
+ACTIONS.dogCall = {
+  duration: 1, hitAt: 0.3, equip: 'bow', expression: 'whistle', rate: 24, rootRate: 40,
+  fn(u, P, fx) {
+    fx.shoulderIn = 0; // 팔을 입까지 든다 (actions.js eat 과 같게)
+    fx.carry = true; // 활은 평소 드는 손목 그대로 (안 켜면 활이 가로로 눕는다)
+    const mouth = kf(u, [0, 0], [0.18, 1, 'out'], [0.46, 1], [0.58, 0]);
+    const point = kf(u, [0.46, 0], [0.6, 1.08, 'out'], [0.66, 1], [0.8, 1], [1, 0]);
+    const breath = kf(u, [0.04, 0], [0.22, 1], [0.3, 0]); // 숨 들이켜기
+    const blow = kf(u, [0.22, 0], [0.31, 1, 'out'], [0.44, 0.8], [0.54, 0]); // 불기
+    crouch(P, 0.45 * blow + 0.3 * point);
+    wideStance(P, 0.7 * kf(u, [0, 0], [0.22, 1], [0.82, 1], [1, 0]));
+    P['root.py'] = kf(u, [0.46, 0], [0.54, 0.03], [0.62, 0]); // 뻗는 힘에 통
+    P['shoulderR.rx'] = -1.95 * mouth - 1.78 * point;
+    P['shoulderR.rz'] = -ARM_REST * (1 - mouth) + 0.1 * mouth - 0.15 * point;
+    P['elbowR.rx'] = -0.35 * mouth - 0.05 * point;
+    P['handR.rx'] = -0.3 * mouth;
+    P['spine.rx'] += -0.2 * breath + 0.12 * blow + 0.1 * point;
+    P['spine.ry'] = 0.35 * point; // 뻗는 팔 쪽 어깨를 내민다
+    P['head.rx'] = -0.16 * breath + 0.06 * blow - 0.14 * point;
+    P['head.ry'] = -0.35 * point;
+    P['shoulderL.rx'] = 0.45 * point; // 활 든 팔은 뒤로
+    P['shoulderL.rz'] = ARM_REST + 0.2 * point;
   },
 };
