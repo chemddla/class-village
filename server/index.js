@@ -40,7 +40,7 @@ import { setupCafe } from './cafe.js';
 import { setupGacha } from './gacha.js';
 import { setupSnow, Snowman, Snowball } from './snow.js';
 import { setupDungeon } from './dungeon.js';
-import { inDungeon, dgMobOf, dgSlot, forestOpen, dgClearBit, DG_DIFFS, dgArrive, DUNGEONS } from '../shared/dungeon.js';
+import { inDungeon, dgMobOf, dgSlot, forestOpen, desertOpen, DESERT_READY, dgClearBit, DG_DIFFS, dgArrive, DUNGEONS } from '../shared/dungeon.js';
 import { FOREST_DEEP, FOREST_POND } from '../shared/forest.js';
 import { SWAMP_NEST, SWAMP_POND, SWAMP_TOAD } from '../shared/swamp.js';
 import { RAID_ID } from '../shared/raid.js';
@@ -1575,9 +1575,9 @@ class VillageRoom extends Room {
         warpTo(this, client, p, to.x, to.z);
         return;
       }
-      const goCmd = FREE_LOOK && t.match(/^\/go (village|field|forest|deep|pond|swamp|nest|toad|dg\d)$/);
+      const goCmd = FREE_LOOK && t.match(/^\/go (village|field|forest|deep|pond|swamp|nest|toad|desert|dg\d)$/);
       if (goCmd) {
-        const gate = { village: PORTALS[0], field: PORTALS[1], forest: PORTALS.find((g) => g.to === PORTALS.findIndex((h) => h.lock === 'forest')), swamp: PORTALS[PORTALS.find((g) => g.name === '안개 늪').to] }[goCmd[1]];
+        const gate = { village: PORTALS[0], field: PORTALS[1], forest: PORTALS.find((g) => g.to === PORTALS.findIndex((h) => h.lock === 'forest')), swamp: PORTALS[PORTALS.find((g) => g.name === '안개 늪').to], desert: PORTALS[PORTALS.find((g) => g.name === '사막').to] }[goCmd[1]];
         const dgK = goCmd[1].startsWith('dg') ? Number(goCmd[1].slice(2)) : -1;
         if (dgK >= 0 && !DG_ENTRY_GATES[dgK]) return;
         const to = dgK >= 0 ? dgArrive(DG_ENTRY_GATES[dgK]) : goCmd[1] === 'deep' ? FOREST_DEEP : goCmd[1] === 'pond' ? { x: FOREST_POND.x + 10, z: FOREST_POND.z + 4 } : goCmd[1] === 'nest' ? { x: SWAMP_NEST.x + SWAMP_NEST.r - 3, z: SWAMP_NEST.z } : goCmd[1] === 'toad' ? { x: SWAMP_TOAD.x + (SWAMP_TOAD.x - SWAMP_POND.x) * 1.2, z: SWAMP_TOAD.z + (SWAMP_TOAD.z - SWAMP_POND.z) * 1.2 } : portalArrive(gate);
@@ -1658,6 +1658,7 @@ class VillageRoom extends Room {
       const from = PORTALS[Number(i)];
       if (!p || !from || Math.hypot(fromCm(p.x) - from.x, fromCm(p.z) - from.z) > PORTAL.reach + 1) return;
       if (from.lock === 'forest' && !forestOpen(p.dc)) { client.send('dgMsg', '애기곰의 숲길 매우 어려움을 클리어하면 열려요'); return; } // 깊은 숲 · 안개 늪
+      if (from.lock === 'desert' && !desertOpen(p.dc)) { client.send('dgMsg', DESERT_READY ? '엄마곰의 굴 매우 어려움을 클리어하면 열려요' : '모래바람이 너무 세요! 사막은 아직 준비 중이에요'); return; }
       const to = portalArrive(PORTALS[from.to]);
       warpTo(this, client, p, to.x, to.z);
     });

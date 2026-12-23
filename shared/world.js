@@ -6,6 +6,7 @@ import { inArena, arenaBlocked } from './duel.js';
 import { inDungeon, dungeonBlocked, DG_GATE, DUNGEONS } from './dungeon.js';
 import { inRaid, raidBlocked, RAID_EXIT, RAID_PILLARS } from './raid.js';
 import { inSwamp, swampBlocked, SWAMP_ENTRY, addSwampCollider, SWAMP, SWAMP_MAP, SWAMP_NEST, SWAMP_DG, SWAMP_MONSTERS, nearSwampBoss, swampEdge, swampPathDist, SWAMP_PATH_HALF, swampDepth, swampZone } from './swamp.js';
+import { inDesert, desertBlocked, desertHeight, DESERT, DESERT_ENTRY, addDesertCollider } from './desert.js';
 import { inForest, forestBlocked, FOREST_ENTRY, addForestCollider, FOREST_SPRINGS, forestSpringAt, FOREST, forestEdge, forestDepth, forestZone, forestPathDist, FOREST_PATH_HALF, FOREST_DEEP, FOREST_POND, FOREST_DG, FOREST_BOSSES, FOREST_MONSTERS, FOREST_WALLS, FOREST_MOBS, FOREST_ZONES } from './forest.js';
 
 export const WORLD_SIZE = 240; // 한 변 240m (넓이는 처음 60m 마을의 16배). 바닷가가 가운데에서 약 HALF + 11m 라 들판(z 137m~)과 겹치지 않는 가장 큰 크기
@@ -2201,6 +2202,7 @@ export function isBlocked(x, z, radius = PLAYER_RADIUS) {
   if (inRace(x, z)) return raceBlocked(x, z, radius);
   if (inDungeon(x, z)) return dungeonBlocked(x, z, radius); // 들판 던전 (들판과 z 가 같아 들판보다 먼저 본다)
   if (inRaid(x, z)) return raidBlocked(x, z, radius); // 레이드 싸움터 (들판과 z 가 같아 들판보다 먼저 본다)
+  if (inDesert(x, z)) return desertBlocked(x, z, radius); // 사막 (들판과 z 가 같아 들판보다 먼저 본다)
   if (inSwamp(x, z)) return swampBlocked(x, z, radius) || forestGatherBlocked(x, z, radius); // 안개 늪 (들판과 z 가 같아 들판보다 먼저 본다)
   if (inForest(x, z)) return forestBlocked(x, z, radius) || forestGatherBlocked(x, z, radius) || !!forestSpringAt(x, z, -radius * 0.3); // 깊은 숲 (들판과 z 가 같아 들판보다 먼저 본다)
   if (inField(x, z)) return fieldBlocked(x, z, radius) || forestGatherBlocked(x, z, radius); // 들판 체리나무도 (과일 전용 나무 FRUIT_GROVE)
@@ -2851,7 +2853,7 @@ export const plantKind = (key) => {
 export function groundKind(x, z, yard = null) {
   if (yard && Math.abs(x - yard.x) < yard.w / 2 - 0.5 && Math.abs(z - yard.z) < yard.d / 2 - 0.5) return isBlocked(x, z, 0.35) ? null : 'grass';
   if (z < ROOMS_Z) return null; // 집 안 마루는 못 판다
-  if (inField(x, z)) return isBlocked(x, z, 0.35) ? null : 'grass';
+  if (inField(x, z)) return isBlocked(x, z, 0.35) ? null : inDesert(x, z) ? 'sand' : 'grass';
   if (isBlocked(x, z, 0.35)) return null;
   if (inPlaza(x, z, 0.3) || onRoad(x, z, 0.2) || planRoadLv(x, z, 0.2)) return null; // 광장 돌바닥·흙길 (계획 길은 열리기 전에도: 나중에 길 위에 꽃이 남지 않게)
   if (townLotAt(x, z, 0.2)) return null; // 새 건물 터
@@ -2866,6 +2868,16 @@ export function groundKind(x, z, yard = null) {
 // 1m 칸 격자에 미리 구해 두고 사이는 겹선형으로 (셰이더도 같은 격자를 텍스처로 읽는다)
 export const TERRAIN = { x0: -136, z0: -136, step: 1, n: 273, max: 17 }; // max: 가장 높은 곳보다 조금 넉넉히 (화면 밖 거르기 여유)
 let terrainGrid = null;
+// 사막 모래 언덕 (shared/desert.js desertHeight): 사막에 있는 동안 셰이더가 마을 것 대신 이 격자를 읽는다 (materials.js setTerrain). 칸 수 n 은 마을과 같아야 한다
+export const DESERT_TERRAIN = { x0: DESERT.x0 - 22, z0: DESERT.z0 - 42, step: 2, n: TERRAIN.n };
+let desertGrid = null;
+export function desertTerrainData() {
+  if (desertGrid) return desertGrid;
+  const { x0, z0, step, n } = DESERT_TERRAIN;
+  desertGrid = new Float32Array(n * n);
+  for (let iz = 0; iz < n; iz++) for (let ix = 0; ix < n; ix++) desertGrid[iz * n + ix] = desertHeight(x0 + ix * step, z0 + iz * step);
+  return desertGrid;
+}
 const smooth01 = (e0, e1, v) => { const t = Math.max(0, Math.min(1, (v - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 const rectDist = (x, z, x0, x1, z0, z1) => Math.max(x0 - x, x - x1, z0 - z, z - z1);
 // 평평해야 하는 곳까지의 거리 (그 안은 음수)
@@ -2910,13 +2922,14 @@ export function terrainData() {
   }
   return terrainGrid;
 }
-// (x, z) 땅 높이 (m). 들판·섬 바깥은 0
+// (x, z) 땅 높이 (m). 들판·섬 바깥은 0 (사막은 모래 언덕)
 export function terrainH(x, z) {
-  const { x0, z0, step, n } = TERRAIN;
+  const sand = inDesert(x, z);
+  const { x0, z0, step, n } = sand ? DESERT_TERRAIN : TERRAIN;
   const gx = (x - x0) / step;
   const gz = (z - z0) / step;
   if (!(gx >= 0 && gz >= 0 && gx < n - 1 && gz < n - 1)) return 0;
-  const g = terrainGrid ?? terrainData();
+  const g = sand ? desertGrid ?? desertTerrainData() : terrainGrid ?? terrainData();
   const ix = Math.floor(gx);
   const iz = Math.floor(gz);
   const fx = gx - ix;
@@ -3194,4 +3207,17 @@ function addSpots(spots, want, seed, { x0, x1, z0, z1, gap, ok, lvRange, rMax = 
   });
   FOREST_MONSTERS.push(...extra); // forest.js 의 목록에 더한다: 숲 몬스터를 쓰는 곳(main.js)은 world.js 도 불러 그 뒤에 쓴다
   FOREST_MOBS.push(...mobsOf(extra));
+}
+
+// ── 사막 포탈 (shared/desert.js) ── 들판 남동쪽, 마을 포탈 곁 ↔ 사막 서쪽 끝 입구
+// 들판 나무·몬스터·과일나무를 다 놓은 뒤에 붙인다: PORTALS 를 피해 자리를 뽑으므로 먼저 넣으면 저장된 나무 번호가 바뀐다 (자리가 비었는지는 desert.check.js 가 본다)
+// lock 'desert': 엄마곰의 굴 매우 어려움을 깬 학생만 (shared/dungeon.js desertOpen, 서버가 막음)
+{
+  const at = { x: 37.8, z: 282.9 }, k = PORTALS.length;
+  PORTALS.push(
+    { name: '사막', ...at, rot: Math.atan2(FIELD.x - at.x, FIELD.z - at.z), to: k + 1, lock: 'desert' },
+    { name: '들판', x: DESERT_ENTRY.x, z: DESERT_ENTRY.z, rot: Math.PI / 2, to: k },
+  );
+  FIELD_MAP.colliders.push(...portalPillars(PORTALS[k]));
+  for (const c of portalPillars(PORTALS[k + 1])) addDesertCollider(c);
 }

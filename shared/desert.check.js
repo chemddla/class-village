@@ -1,0 +1,90 @@
+// 사막 지도 점검: node shared/desert.check.js
+import assert from 'node:assert/strict';
+import { isBlocked, inField, PORTALS, portalArrive, FIELD, FIELD_BOSS, FIELD_MOBS, FIELD_MAP, fieldEdge, terrainH, TERRAIN, DESERT_TERRAIN } from './world.js';
+import { inDungeon, dgClearBit, desertOpen, DESERT_READY } from './dungeon.js';
+import { inForest } from './forest.js';
+import { inSwamp } from './swamp.js';
+import { inRaid } from './raid.js';
+import { inRace } from './race.js';
+import { mapKey } from './house.js';
+import {
+  DESERT, DESERT_ENTRY, DESERT_EDGE, DESERT_MAP, DESERT_PATHS, DESERT_TRAILS, SHIP, BONES, SKULL, CAMP, TEMPLE, SMALL_PYRAMIDS, DESERT_ZONES, OASES, ARCHES, STATUES, DRY_BED, STATUE_PLAZA, PYRAMID, PYRAMID_DOOR,
+  inDesert, desertBlocked, desertEdge, desertZone, desertHeight, desertPathDist,
+} from './desert.js';
+
+// 다른 곳과 겹치지 않음
+for (let x = DESERT.x0 - DESERT_EDGE; x <= DESERT.x1 + DESERT_EDGE; x += 4) for (let z = DESERT.z0 - 10; z <= DESERT.z1 + DESERT_EDGE; z += 4) {
+  assert.ok(inDesert(x, z) && inField(x, z), `사막 자리 (${x}, ${z}) 는 사막이고 들판 쪽`);
+  assert.ok(!inForest(x, z) && !inSwamp(x, z) && !inRaid(x, z) && !inDungeon(x, z) && !inRace(x, z), `사막 자리 (${x}, ${z}) 가 다른 곳과 겹침`);
+  assert.equal(mapKey(x, z, true), 'e');
+}
+for (let x = -600; x < 570; x += 5) for (let z = -300; z < 700; z += 5) assert.ok(!inDesert(x, z), `(${x}, ${z}) 는 사막이 아님`);
+assert.ok(Math.max(DESERT.x1, DESERT.z1) + DESERT_EDGE < 1310, '몬스터 스킬 겨눈 자리(±1310m) 안');
+console.log('desert.check (자리): ok');
+
+// 포탈: 들판 ↔ 사막. 도착 자리가 비어 있고, 들판 나무·몬스터·보스·다른 포탈에서 떨어짐
+const toDesert = PORTALS.find((p) => p.name === '사막'), toField = PORTALS[toDesert.to];
+assert.equal(toDesert.lock, 'desert');
+assert.equal(PORTALS[toField.to], toDesert);
+assert.ok(inField(toDesert.x, toDesert.z) && !inDesert(toDesert.x, toDesert.z), '들판 쪽 포탈은 들판에');
+assert.ok(inDesert(toField.x, toField.z), '사막 쪽 포탈은 사막에');
+assert.ok(Math.hypot(toDesert.x - FIELD.x, toDesert.z - FIELD.z) < fieldEdge(toDesert.x, toDesert.z) - 3, '들판 안');
+for (const p of [toDesert, toField]) { const a = portalArrive(p); assert.ok(!isBlocked(a.x, a.z, 0.6), `${p.name} 포탈 앞 도착 자리가 비어 있음`); }
+assert.ok(FIELD_MAP.colliders.every((c) => { const d = Math.hypot(toDesert.x - c.x, toDesert.z - c.z); return d < 1.6 || d - c.r > 2; }), '포탈이 들판 나무·바위와 안 겹침 (1.6m 안은 제 기둥)');
+assert.ok(FIELD_MOBS.every((m) => Math.hypot(toDesert.x - m.x, toDesert.z - m.z) - m.r > 7), '들판 몬스터 자리에서 떨어짐');
+assert.ok(Math.hypot(toDesert.x - FIELD_BOSS.x, toDesert.z - FIELD_BOSS.z) > FIELD_BOSS.arena + 4, '필드보스 싸움터 밖');
+for (const p of PORTALS) if (p !== toDesert) assert.ok(Math.hypot(p.x - toDesert.x, p.z - toDesert.z) > 20, `${p.name} 포탈과 떨어짐`);
+// 잠금: 엄마곰의 굴 매우 어려움. 아직 준비 중이면 누구도 못 들어감
+assert.equal(desertOpen(dgClearBit(1, 3)), DESERT_READY);
+assert.equal(desertOpen(65535 & ~dgClearBit(1, 3)), false);
+console.log('desert.check (포탈): ok');
+
+// 걸어서 닿는 곳: 입구에서 모든 표지·길까지
+const key = (i, j) => i * 8192 + j;
+const start = portalArrive(toField);
+const seen = new Set([key(Math.round(start.x), Math.round(start.z))]);
+const q = [[Math.round(start.x), Math.round(start.z)]];
+while (q.length) {
+  const [i, j] = q.pop();
+  for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const ni = i + di, nj = j + dj, k = key(ni, nj);
+    if (seen.has(k) || isBlocked(ni, nj)) continue;
+    seen.add(k); q.push([ni, nj]);
+  }
+}
+const reach = (x, z) => seen.has(key(Math.round(x), Math.round(z)));
+for (const { pts: P } of [...DESERT_PATHS, ...DESERT_TRAILS]) for (let i = 1; i < P.length; i++) {
+  const [a, b] = [P[i - 1], P[i]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2);
+  for (let k = 0; k <= n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, z = a[1] + (b[1] - a[1]) * k / n; if (Math.hypot(x - toField.x, z - toField.z) > 3) assert.ok(!desertBlocked(x, z, 1.2), `길이 막힘 (${x.toFixed(0)}, ${z.toFixed(0)})`); }
+}
+for (const t of DESERT_TRAILS) for (const [x, z] of [t.pts[0], t.pts.at(-1)]) assert.ok([...OASES, DRY_BED, STATUE_PLAZA].some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 3) || [...DESERT_PATHS, ...DESERT_TRAILS].some((o) => o !== t && o.pts.some(([a, b]) => Math.hypot(a - x, b - z) < 8)), `오솔길 끝 (${x}, ${z}) 이 다른 길·표지로 이어짐`);
+for (const [n, p, d] of [['배', SHIP, 8], ['천막촌', CAMP, 4], ['신전', TEMPLE, 0], ['큰 뼈', BONES, 0], ['머리뼈', SKULL, 4]]) assert.ok(reach(p.x, p.z + d), `${n} 곁까지 걸어감`);
+for (const p of SMALL_PYRAMIDS) assert.ok(isBlocked(p.x, p.z) && reach(p.x, p.z - p.half - 3), '작은 피라미드');
+for (const o of OASES) {
+  assert.ok(isBlocked(o.x, o.z), `${o.name} 물은 못 들어감`);
+  assert.ok([0, 1, 2, 3, 4, 5, 6, 7].filter((k) => reach(o.x + Math.cos(k * Math.PI / 4) * (o.water + 1.5), o.z + Math.sin(k * Math.PI / 4) * (o.water + 1.5))).length >= 4, `${o.name} 물가에 닿음`);
+}
+for (const a of ARCHES) assert.ok(reach(a.x, a.z), '아치 밑을 지나감');
+for (const p of [DRY_BED, STATUE_PLAZA]) for (let a = 0; a < 24; a++) for (const r of [0, p.r * 0.5, p.r - 8]) assert.ok(!desertBlocked(p.x + Math.cos(a * Math.PI / 12) * r, p.z + Math.sin(a * Math.PI / 12) * r, 1.2), '필드보스 자리가 비어 있음');
+assert.ok(reach(PYRAMID_DOOR.x, PYRAMID_DOOR.z) && isBlocked(PYRAMID.x, PYRAMID.z), '피라미드 문 앞까지');
+assert.deepEqual(OASES.map((o) => desertZone(o.x, o.z)), [0, 1, 2], '오아시스는 구역마다 하나');
+// 갇히는 빈터가 거의 없음
+let open = 0; const area = DESERT_ZONES.map(() => 0);
+for (let x = DESERT.x0 - 8; x <= DESERT.x1 + 8; x++) for (let z = DESERT.z0 - 8; z <= DESERT.z1 + 8; z++) if (!isBlocked(x, z)) { open++; if (reach(x, z)) area[desertZone(x, z)]++; }
+assert.ok(seen.size / open > 0.995, `걸어서 못 가는 빈터 (${open - seen.size}m²)`);
+assert.ok(seen.size > 150000, `아주 넓음 (${seen.size}m²)`);
+assert.equal(DESERT_MAP.finds.length, 18, '숨은 볼거리 18곳을 모두 놓음');
+console.log(`desert.check (길): ok — 걸을 수 있는 넓이 ${seen.size}m² (못 가는 빈터 ${open - seen.size}m²) · 구역 ${area.join(' · ')}m² · 바위 ${DESERT_MAP.rocks.length} · 선인장 ${DESERT_MAP.cacti.length} · 야자 ${DESERT_MAP.palms.length} · 기둥 ${DESERT_MAP.pillars.length} · 벽 ${DESERT_MAP.walls.length} · 덤불 ${DESERT_MAP.shrubs.length} · 소품 ${DESERT_MAP.bits.length} · 숨은 볼거리 ${DESERT_MAP.finds.length}`);
+
+// 모래 언덕 높이: 길·표지는 평평 · 너무 가파르지 않음 · 높이 지도 끝에서 0 · 마을 높이 지도와 칸 수가 같음 (셰이더가 함께 씀)
+assert.equal(DESERT_TERRAIN.n, TERRAIN.n);
+let top = 0, steep = 0;
+for (let x = DESERT.x0; x < DESERT.x1; x += 2) for (let z = DESERT.z0; z < DESERT.z1; z += 2) if (desertEdge(x, z) > 1.5) { const h = desertHeight(x, z); top = Math.max(top, h); steep = Math.max(steep, Math.abs(desertHeight(x + 1, z) - h), Math.abs(desertHeight(x, z + 1) - h)); }
+assert.ok(top > 3 && top < 7, `가장 높은 언덕 ${top.toFixed(1)}m`);
+assert.ok(steep < 0.65, `가장 가파른 곳 1m 에 ${steep.toFixed(2)}m`);
+for (const { pts } of [...DESERT_PATHS, ...DESERT_TRAILS]) for (const [x, z] of pts) assert.ok(desertHeight(x, z) < 0.05, '길은 평평');
+for (const p of [...OASES, ...ARCHES, ...STATUES, PYRAMID, STATUE_PLAZA]) assert.ok(desertHeight(p.x, p.z) < 0.05, '표지는 평평한 곳에');
+{ const T = DESERT_TERRAIN, e = (T.n - 1) * T.step; for (let t = 0; t <= e; t += 4) for (const [x, z] of [[T.x0, T.z0 + t], [T.x0 + e, T.z0 + t], [T.x0 + t, T.z0], [T.x0 + t, T.z0 + e]]) assert.ok(desertHeight(x, z) < 0.01, '높이 지도 끝은 0'); }
+assert.ok([[700, 250], [760, 500], [690, 460]].some(([x, z]) => terrainH(x, z) > 0.5) && terrainH(460, 230) === 0, 'terrainH 가 사막 언덕도 돌려줌');
+assert.ok(desertEdge(DESERT_ENTRY.x, DESERT_ENTRY.z) > 6);
+console.log(`desert.check (언덕): ok — 가장 높은 곳 ${top.toFixed(1)}m · 가장 가파른 곳 1m 에 ${steep.toFixed(2)}m`);

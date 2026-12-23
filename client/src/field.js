@@ -287,13 +287,16 @@ export function buildField(scene, { low = false } = {}) {
   const marsh = buildPortal(PORTALS.find((p) => p.name === '안개 늪')); // 안개 늪 포탈 (서쪽 가장자리, 잠금은 깊은 숲과 같다)
   group.add(marsh.group, marsh.label);
   labels.push(marsh.label);
+  const sands = buildPortal(PORTALS.find((p) => p.name === '사막')); // 사막 포탈 (남동쪽, 마을 포탈 곁. 잠금은 shared/dungeon.js desertOpen)
+  group.add(sands.group, sands.label);
+  labels.push(sands.label);
   group.visible = false;
   scene.add(group);
   return {
     group,
     labels,
     monsterSpots: FIELD_MONSTERS,
-    update(t) { if (group.visible) { portal.update(t); woods.update(t); marsh.update(t); cullTrees(); } },
+    update(t) { if (group.visible) { portal.update(t); woods.update(t); marsh.update(t); sands.update(t); cullTrees(); } },
     setLow() { for (const m of thinned) m.count = Math.ceil(m.count / 2); thinned.length = 0; },
   };
 }

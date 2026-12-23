@@ -50,6 +50,10 @@ export const dgClearBit = (dungeon, diff) => 1 << (dungeon * DG_DIFFS.length + d
 export const dgCleared = (dc, dungeon, diff) => ((dc ?? 0) & dgClearBit(dungeon, diff)) !== 0;
 // 깊은 숲은 애기곰의 숲길 '매우 어려움'을 깬 학생만 들어간다
 export const forestOpen = (dc) => dgCleared(dc, 0, DG_DIFFS.length - 1);
+// 사막은 엄마곰의 굴 '매우 어려움'을 깬 학생만 들어간다. DESERT_READY: 몬스터가 생길 때까지 닫아 둔다 (테스트 서버는 /go desert 로 들어가 본다)
+// ⚠️ 열기 전에: 비트 4~7 에 없앤 도토리 굴의 옛 기록이 남은 학생이 있는지 확인한다 (docs/사막_사냥터_설계.md 3장)
+export const DESERT_READY = false;
+export const desertOpen = (dc) => DESERT_READY && dgCleared(dc, 1, DG_DIFFS.length - 1);
 
 // ── 던전 정의 ── 던전마다: 이름 · 보스 이름 · 난이도별 입장 레벨 lv · 나가면 가는 맵 이름 out · 들어가는 포탈 gate · 구역
 // 구역: 가운데(dx, dz: 칸 가운데에서) · 반지름 r · 몬스터 무리 [dx, dz(구역 가운데에서), 도는 반지름, [종류, 레벨 더하기, 'elite'|'boss'|'cub'?], …]

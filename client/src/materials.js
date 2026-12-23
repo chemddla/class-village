@@ -1,11 +1,10 @@
 // 만화풍 재질과 "둥근 지평선" 효과
 import * as THREE from 'three';
 import { weld } from './weld.js';
-import { TERRAIN, terrainData, terrainH } from '../../shared/world.js';
+import { TERRAIN, terrainData, terrainH, DESERT_TERRAIN, desertTerrainData } from '../../shared/world.js';
 
 // 땅 높이(언덕): 1m 격자를 텍스처로 올려 셰이더가 정점마다 읽는다 (반정밀도 + 선형 보간이라 한 번만 읽음)
-const terrainTex = (() => {
-  const g = terrainData();
+const heightTex = (g) => {
   const half = new Uint16Array(g.length);
   for (let i = 0; i < g.length; i++) half[i] = THREE.DataUtils.toHalfFloat(g[i]);
   const tex = new THREE.DataTexture(half, TERRAIN.n, TERRAIN.n, THREE.RedFormat, THREE.HalfFloatType);
@@ -14,7 +13,8 @@ const terrainTex = (() => {
   tex.generateMipmaps = false;
   tex.needsUpdate = true;
   return tex;
-})();
+};
+const terrainTex = heightTex(terrainData());
 
 // 둥근 정도 (클수록 멀리 있는 땅이 더 많이 내려감)
 // yaw: 카메라가 돈 각도의 (sin, cos). 보는 방향으로는 많이, 옆으로는 조금 내려간다
@@ -46,6 +46,14 @@ const uniforms = {
   uTerrain: { value: terrainTex },
   uTerrainInfo: { value: new THREE.Vector3(TERRAIN.x0, TERRAIN.z0, TERRAIN.step * TERRAIN.n) },
 };
+
+// 사막에 들어가면 셰이더가 읽는 높이 지도를 사막 것으로, 나오면 마을 것으로 바꾼다 (두 곳이 한 화면에 함께 보이는 일은 없다). 사막 것은 처음 들어갈 때 만든다
+let desertTex = null;
+export function setTerrain(desert) {
+  const T = desert ? DESERT_TERRAIN : TERRAIN;
+  uniforms.uTerrain.value = desert ? desertTex ??= heightTex(desertTerrainData()) : terrainTex;
+  uniforms.uTerrainInfo.value.set(T.x0, T.z0, T.step * T.n);
+}
 
 // 밤 가로등 빛: 모든 툰 재질(캐릭터·물체·건물)이 가까운 등 LAMP_N 개에 실제로 밝아진다 (진짜 조명은 무거워서 대신 셰이더에서 거리만 잰다)
 // LAMPS[i] = (카메라 기준 자리 xyz, 1/반지름²) · LAMP_TINT[i] = (빛 색 rgb, 세기) · LAMPS[LAMP_N].x = 켜진 등이 있는지 (0 이면 통째로 건너뛴다). decor.js 가 채운다

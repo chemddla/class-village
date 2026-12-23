@@ -53,6 +53,8 @@ import { buildField } from './field.js';
 import { buildForest } from './forest.js';
 import { buildSwamp } from './swamp.js';
 import { buildRaid } from './raid.js';
+import { buildDesert } from './desert.js';
+import { inDesert, DESERT_ZONES, zoneDepth } from '../../shared/desert.js';
 import { createRaidBoss } from './monsters/raidboss.js';
 import { inRaid, RAID_EXIT, RAID_CAM, RAID_PITCH, RAID_BOSSES, RAID_BOSS_NOW, RAID_PATTERN_KEYS, raidRage } from '../../shared/raid.js';
 import { inSwamp, swampMudAt, SWAMP_MUD_SLOW, SWAMP_MOBS, SWAMP_BOSSES } from '../../shared/swamp.js';
@@ -110,7 +112,7 @@ import { GREAT_TOOL, GREAT_WHIRL, GREAT_AIR, GREAT_DASH, GREAT_FLINCH, greatWhir
 import { createInput, keyLabel, onBindsChange } from './input.js';
 import { createKeyset, watchKeyText } from './keyset.js';
 import { fossilIconHtml } from './fossil-art.js';
-import { setCurveCenter, setCurveStrength, CURVE_STRENGTH, curveDrop, terrainH, HOLE, VIEW, viewReach, setLines, setObjSnow, LAMPS, litToon, vertexColorToon, addOutline } from './materials.js';
+import { setTerrain, setCurveCenter, setCurveStrength, CURVE_STRENGTH, curveDrop, terrainH, HOLE, VIEW, viewReach, setLines, setObjSnow, LAMPS, litToon, vertexColorToon, addOutline } from './materials.js';
 import { FX } from './fx.js';
 import * as HealerFx from './healer-fx.js';
 import { canvasTexture, setMaxAnisotropy } from './villager/textures.js';
@@ -295,6 +297,7 @@ BUILT_HOOK.room = (x, z, r) => { const lot = roomAt(x, z); if (lot === CLOTHES_L
 const field = buildField(scene, { low: LOW }); // 들판: 마을과 멀리 떨어진 곳, 포탈로 오간다
 const forest = buildForest(scene, { low: LOW }); // 깊은 숲: 들판 옆 따로 있는 사냥터 (애기곰의 숲길 매우 어려움을 깨야 포탈이 열림)
 const swamp = buildSwamp(scene, { low: LOW }); // 안개 늪: 깊은 숲 서쪽 너머 같은 레벨대 사냥터 (잠금도 숲과 같다)
+let desert = null; // 사막 (shared/desert.js): 아주 넓어 처음 들어갈 때 만든다 (showDesert)
 const raidMap = buildRaid(scene, { low: LOW }); // 레이드 싸움터: 들판 동쪽 너머 (shared/raid.js)
 // 마을·들판을 돌아다니는 앞치마 고양이들 (마을 그룹에 붙고, 들판에 가면 들판 그룹으로 옮겨 붙는다). 하는 일은 서버를 거쳐 실제로 일어난다
 const catNpcs = createCatNpcs(village.group, {
@@ -3483,7 +3486,7 @@ function monPeople() {
   if (me) put(room.sessionId, me.x, me.z, stealthOn(me));
   for (const [sid, o] of others) {
     const c = o.char;
-    if (c.root.parent && inField(c.x, c.z) === onField && inForest(c.x, c.z) === onForest && inSwamp(c.x, c.z) === onSwamp && inRaid(c.x, c.z) === onRaid) put(sid, c.x, c.z, stealthOn(c)); // 숲·늪도 들판 쪽이라 따로 본다
+    if (c.root.parent && inField(c.x, c.z) === onField && inForest(c.x, c.z) === onForest && inSwamp(c.x, c.z) === onSwamp && inRaid(c.x, c.z) === onRaid && inDesert(c.x, c.z) === onDesert) put(sid, c.x, c.z, stealthOn(c)); // 숲·늪도 들판 쪽이라 따로 본다
   }
   return monCtx;
 }
@@ -3518,8 +3521,11 @@ let onForest = false; // 지금 깊은 숲에 있는지 (숲도 들판으로 친
 let onSwamp = false; // 지금 안개 늪에 있는지 (늪도 들판으로 친다: onField 도 참)
 const SWAMP_GATE = PORTALS[PORTALS.find((p) => p.name === '안개 늪').to]; // 늪 → 들판 포탈 (늪 입구)
 let onRaid = false; // 지금 레이드 싸움터에 있는지 (레이드도 들판으로 친다: onField 도 참)
+let onDesert = false; // 지금 사막에 있는지 (사막도 들판으로 친다: onField 도 참)
+const DESERT_GATE = PORTALS[PORTALS.find((p) => p.name === '사막').to]; // 사막 → 들판 포탈 (사막 입구)
+const desertMonsters = []; // 아직 없음 (docs/사막_사냥터_설계.md 8장 3단계)
 const raidMonsters = []; // 레이드 보스 하나 (들어가면 만들고 나가면 치운다)
-const fieldShown = () => onField && !onDungeon && !onForest && !onSwamp && !onRaid; // 들판 풍경·몬스터가 보이는지
+const fieldShown = () => onField && !onDungeon && !onForest && !onSwamp && !onRaid && !onDesert; // 들판 풍경·몬스터가 보이는지
 // 지금 있는 맵의 날개콩만 (다른 맵 몬스터는 숨기고 움직이지 않는다)
 // 마을에서 광장 몬스터까지 함께 줄 때는 배열 하나를 다시 쓴다 (한 장면에 여러 번 불려 매번 새 배열을 만들면 메모리 정리 멈춤이 는다)
 const hereAll = [];
@@ -3528,6 +3534,7 @@ const hereMonsters = () => {
   if (onForest) return forestMonsters;
   if (onSwamp) return swampMonsters;
   if (onRaid) return raidMonsters;
+  if (onDesert) return desertMonsters;
   if (onField) return fieldMonsters;
   if (!plazaMonsters.length) return villageMonsters;
   hereAll.length = 0;
@@ -3568,6 +3575,7 @@ function showMap(f) {
   forest.group.visible = f && onForest;
   swamp.group.visible = f && onSwamp;
   raidMap.group.visible = f && onRaid;
+  if (desert) desert.group.visible = f && onDesert;
   for (const m of plazaMonsters) m.root.visible = !f;
   for (const m of villageMonsters) m.root.visible = !f;
   for (const m of fieldMonsters) m.root.visible = fieldShown();
@@ -3593,6 +3601,26 @@ function showSwamp(on) {
   if (on) setTimeout(renderTut); // 메인 퀘스트 '안개 늪 들어가기'
   swampMonstersOn(on);
   showMap(onField);
+}
+// 사막에 들어가고 나옴: 사막만 보이고 들판은 숨긴다. 땅 높이 지도도 모래 언덕으로 갈아 끼운다
+function showDesert(on) {
+  onDesert = on;
+  desertAt = 0; // 들어올 때는 어귀에서 시작 (다른 구역에서 다시 켜면 그 구역 이름이 뜬다)
+  if (on) {
+    desert ??= buildDesert(scene, { low: LOW });
+    weather.trees.snow = weather.trees.ground = 0; // 사막은 늘 맑음: 밖에서 쌓인 눈이 따라오지 않게
+  }
+  setTerrain(on);
+  showMap(onField);
+}
+// 사막 구역이 바뀌면 이름과 알맞은 레벨을 알린다. 경계에서 왔다 갔다 해도 자꾸 뜨지 않게 8m 넘게 들어가야 바뀐 것으로 친다
+let desertAt = 0;
+function desertPlace(c) {
+  const d = zoneDepth(c.x, c.z), to = DESERT_ZONES[desertAt].to, from = desertAt ? DESERT_ZONES[desertAt - 1].to : -Infinity;
+  if (d < to + 8 && d > from - 8) return;
+  desertAt = DESERT_ZONES.findIndex((z) => d < z.to);
+  const z = DESERT_ZONES[desertAt];
+  toast(`${z.name} · Lv ${z.lv[0]}~${z.lv[1]}`);
 }
 // 레이드에 들어가고 나옴: 싸움터만 보이고 들판은 숨긴다. 보스는 서버가 움직이므로 들어가면 만들고('raid' 로 자리를 받음) 나가면 치운다
 let raidBossKey = RAID_BOSS_NOW; // 서버 'raidIn' 이 알려 준 이번 주 보스
@@ -5534,6 +5562,7 @@ function guideTarget() {
   const ts = inSwamp(at.x, at.z);
   if (onForest && !tf) return { x: PORTALS[3].x, z: PORTALS[3].z };
   if (onSwamp && !ts) return { x: PORTALS[5].x, z: PORTALS[5].z };
+  if (onDesert) return { x: DESERT_GATE.x, z: DESERT_GATE.z }; // 아직 사막에서 할 퀘스트가 없다: 언제나 나가는 포탈
   if (tf && !onForest) at = { x: PORTALS[2].x, z: PORTALS[2].z };
   else if (ts && !onSwamp) at = { x: PORTALS[4].x, z: PORTALS[4].z };
   if (sideOf(at.x, at.z) !== sideOf(me.x, me.z)) { const p = PORTALS[onField ? 1 : 0]; return { x: p.x, z: p.z }; } // 다른 곳이면 포탈로
@@ -8558,6 +8587,7 @@ function attach(r) {
     const warp = inField(nx, nz) !== inField(me.x, me.z); // 포탈을 탔다
     const forestWarp = inForest(nx, nz) !== inForest(me.x, me.z); // 들판 ↔ 깊은 숲 포탈 (둘 다 들판 쪽이라 warp 로는 모른다)
     const swampWarp = inSwamp(nx, nz) !== inSwamp(me.x, me.z); // 들판 ↔ 안개 늪 포탈
+    const desertWarp = inDesert(nx, nz) !== inDesert(me.x, me.z); // 들판 ↔ 사막 포탈
     const raidWarp = inRaid(nx, nz) !== inRaid(me.x, me.z); // 들판 ↔ 레이드 포탈 · 시간이 다 됨
     const dgWarp = inDungeon(nx, nz) !== inDungeon(me.x, me.z) || (inDungeon(nx, nz) && Math.hypot(nx - me.x, nz - me.z) > 6); // 던전 포탈 · 던전에서 쓰러져 입구로
     const raceWarp = inRace(nx, nz) !== inRace(me.x, me.z) || (inRace(nx, nz) && Math.hypot(nx - me.x, nz - me.z) > 6); // 놀이터 포탈 · 꽝 발판에서 퐁당 · 경주 끝
@@ -8599,6 +8629,11 @@ function attach(r) {
       const into = inSwamp(nx, nz);
       landAt(nx, nz, (into ? SWAMP_GATE : PORTALS[SWAMP_GATE.to]).rot);
       if (!local.revive) toast(into ? '안개 늪에 왔어요! 진흙물에서는 걷기·공격·스킬이 느려져요. 깊은 물길은 나무 다리로 건너요' : '들판에 왔어요!');
+    } else if (desertWarp && !warp) {
+      if (local.fishing) stopFishing();
+      const into = inDesert(nx, nz);
+      landAt(nx, nz, (into ? DESERT_GATE : PORTALS[DESERT_GATE.to]).rot);
+      if (!local.revive) toast(into ? '사막에 왔어요! 아주 넓으니 다져진 길과 바위 아치를 따라가요' : '들판에 왔어요!');
     } else if (warp) {
       const to = PORTALS.find((p) => inField(p.x, p.z) !== inField(me.x, me.z));
       if (local.fishing) stopFishing();
@@ -9336,7 +9371,7 @@ function updateMe(dt) {
   local.gate = gate;
   // 던전 포탈: 들판의 '애기곰의 숲길'에 들어서면 난이도 고르기 창(멀어지면 닫힘) · 던전 입구 구역의 '들판'은 나가기
   // 지금 맵(들판·깊은 숲)에 들어가는 포탈이 있는 던전 하나 (던전마다 맵이 달라 맵 하나에 포탈 하나)
-  const dgKind = onDungeon ? -1 : DUNGEONS.findIndex((D) => D.gate.map === (onForest ? 'forest' : onSwamp ? 'swamp' : onField ? 'field' : ''));
+  const dgKind = onDungeon ? -1 : DUNGEONS.findIndex((D) => D.gate.map === (onForest ? 'forest' : onSwamp ? 'swamp' : onDesert ? 'desert' : onField ? 'field' : ''));
   const dgP = onDungeon ? dgExitPortal(dungeon.slot) : dgKind >= 0 ? dgGateOf(dgKind) : null;
   const dgD = dgP ? Math.hypot(me.x - dgP.x, me.z - dgP.z) : 99;
   const dgC = onDungeon ? dungeon.clearPortal : null; // 애기곰을 쓰러뜨리면 곰굴에 열리는 탈출 포탈
@@ -9532,6 +9567,7 @@ function goLow() {
   field.setLow();
   forest.setLow();
   swamp.setLow();
+  desert?.setLow();
   toast('화면이 느려서 가벼운 모드로 바꿨어요');
 }
 // 선생님 관찰용 (tools/observe.js): 10초마다 [평균 FPS, 가장 느린 0.5초의 FPS, 가장 긴 장면 ×10ms, 화질(0 보통 · 1 가벼운 + 화질 낮춘 단계 ×2)] 을 서버로
@@ -9612,7 +9648,7 @@ let skyText = '';
 function showSky() {
   if (!room?.state) return;
   const ph = phaseOf((room.state.tod ?? 0) / 10000);
-  const w = WEATHER_BY_ID[onRace ? 'clear' : room.state.wx] ?? WEATHER_BY_ID.clear;
+  const w = WEATHER_BY_ID[onRace || onDesert ? 'clear' : room.state.wx] ?? WEATHER_BY_ID.clear;
   const text = `${ph.name} · ${w.id === 'clear' && ph.id === 'night' ? ph.icon : w.icon} ${w.name}`; // 맑은 밤에는 해 대신 달
   if (text !== skyText) { skyText = text; skyPill.innerHTML = emojiHtml(text); }
 }
@@ -9637,8 +9673,12 @@ function frame() {
   if (me && inForest(me.x, me.z) !== onForest) showForest(!onForest);
   if (me && inSwamp(me.x, me.z) !== onSwamp) showSwamp(!onSwamp);
   if (me && inRaid(me.x, me.z) !== onRaid) showRaid(!onRaid);
+  if (me && inDesert(me.x, me.z) !== onDesert) showDesert(!onDesert);
   forest.update(now / 1000);
   swamp.update(now / 1000);
+  desert?.update(now / 1000, me, weather.dark, others);
+  weather.sand = onDesert ? 1 : 0;
+  if (onDesert && me) desertPlace(me);
   raidMap.update(now / 1000);
   for (let n = 0; n < 2 && forestQueue.length; n++) forestMake(forestQueue.shift());
   for (let n = 0; n < 2 && swampQueue.length; n++) swampMake(swampQueue.shift());
@@ -9816,7 +9856,7 @@ function frame() {
   dutyMenu.update(me); // 담당 고양이 창: 멀어지면 닫는다
   museumView.tick(performance.now() / 1000); // 박물관: 물고기 헤엄 · 곤충 날기
   if (me) clothesView.update(me.x, me.z, !!clothOpen?.acc); // 옷가게 마네킹: 가까운 것만 이름표 (소품샵 창을 열면 숨긴다)
-  const wxNow = onRace ? 'clear' : room?.state.wx;
+  const wxNow = onRace || onDesert ? 'clear' : room?.state.wx;
   Character.rainOut = inRoom === 0 && (wxNow === 'rain' || wxNow === 'snow'); // 우산: 비·눈 오는 바깥에서 편다
   if (me) me.umbrellaShow = !!(clothOpen?.acc || clothOpen?.wardrobe); // 소품샵·옷장에서는 써 볼 때 실내에서도 편다
   checkNetBonks(); // 다른 학생들도 움직인 뒤에
@@ -9891,7 +9931,7 @@ function frame() {
   HealerFx.update(dt);
   updateShows(dt);
 
-  for (const list of onDungeon ? [dungeon.labels] : onForest ? [forest.labels] : onSwamp ? [swamp.labels] : onRaid ? [raidMap.labels] : onField ? [field.labels] : [village.labels, homes.labels, race.labels, duel.labels]) {
+  for (const list of onDungeon ? [dungeon.labels] : onForest ? [forest.labels] : onSwamp ? [swamp.labels] : onRaid ? [raidMap.labels] : onDesert ? [desert.labels] : onField ? [field.labels] : [village.labels, homes.labels, race.labels, duel.labels]) {
     for (const label of list) {
       const b = label.userData.base;
       label.position.set(b.x, b.y - curveDrop(b.x, b.z), b.z);
@@ -9905,7 +9945,7 @@ function frame() {
   clouds.update(now / 1000, camera, !inRoom); // 건물 안에는 하늘이 없다
   buildSites.setLights(weather.tod, weather.dark, realDt); // 밤에 건물 창 불 (영업시간이 끝나면 꺼짐)
   homes.setLights(weather.tod, weather.dark, realDt); // 집 창 불 (늦은 밤엔 꺼짐)
-  weather.update(realDt, now / 1000, (room?.state.tod ?? 3500) / 10000, (onRace ? 'clear' : room?.state.wx) || 'clear', me, camera, inRoom !== 0, room?.state.day ?? 0); // 경주장은 날씨 없이 늘 맑음
+  weather.update(realDt, now / 1000, (room?.state.tod ?? 3500) / 10000, (onRace || onDesert ? 'clear' : room?.state.wx) || 'clear', me, camera, inRoom !== 0, room?.state.day ?? 0); // 경주장·사막은 날씨 없이 늘 맑음
   showSky();
   SEASON.mode.value = weather.trees.mode; SEASON.k.value = weather.trees.k; SEASON.snow.value = weather.trees.snow; SEASON.ground.value = weather.trees.ground;
   setObjSnow(inRoom !== 0 ? 0 : weather.trees.ground); // 집 안 가구에는 눈이 안 쌓인다

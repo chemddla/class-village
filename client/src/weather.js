@@ -17,6 +17,7 @@ const KEYS = [[0, 'night'], [0.08, 'dawn'], [0.2, 'day'], [0.55, 'day'], [0.68, 
 // 날씨가 하늘에 주는 것: 흐림(회색으로 섞는 정도) · 빛 줄임 · 안개 짙어짐
 const OVERCAST = { clear: 0, rain: 0.35, snow: 0.85, petals: 0, leaves: 0.05 };
 const GRAY = new THREE.Color('#9aa3ad');
+const SAND_AIR = new THREE.Color('#f6dfae'); // 사막 하늘가의 모래 먼지 (밤에는 어둡게 눌러 쓴다)
 const MIST = new THREE.Color('#c3cfbd'); // 안개 늪 물안개 (푸르스름한 회녹색, 밤에는 어둡게 눌러 쓴다)
 
 const col = (h) => new THREE.Color(h);
@@ -387,6 +388,7 @@ export function createWeather(scene, { hemi, sun, cloudMats = [] }) {
   const api = {
     fogMul: 1, // 안개 짙기 배율 (비·눈 오는 날 짙어짐)
     mist: 0, // 안개 늪 물안개 0~1 (main.js 가 늪에 들어가면 스르르 올린다): 안개·하늘 아래쪽을 회녹색으로, 햇빛은 조금 약하게
+    sand: 0, // 사막 모래 먼지 0~1 (main.js 가 사막에 들어가면 올린다): 지평선 쪽 하늘과 먼 곳을 모래빛으로
     night: 0, // 밤 정도 0~1 (집 안은 0): 가로등·모닥불 빛을 밝힌다
     dark: 0, // 창 불을 켤 만큼 어두운 정도 0~1 (건물·집 창 불빛)
     tod: 0, // 그려 둔 하루 자리 0~1
@@ -416,6 +418,12 @@ export function createWeather(scene, { hemi, sun, cloudMats = [] }) {
         skyLow.lerp(mistC, api.mist * 0.9);
         skyMid.lerp(mistC, api.mist * 0.65);
         skyTop.lerp(mistC, api.mist * 0.35);
+      }
+      if (api.sand > 0 && !indoor) {
+        mistC.copy(SAND_AIR).multiplyScalar(Math.min(1, 0.22 + L.hemiI / 1.65 * 0.78));
+        fogC.lerp(mistC, api.sand * 0.7);
+        skyLow.lerp(mistC, api.sand * 0.85);
+        skyMid.lerp(mistC, api.sand * 0.4);
       }
       if (indoor) { skyTop.copy(INDOOR_VOID); skyMid.copy(INDOOR_VOID); skyLow.copy(INDOOR_VOID); fogC.copy(INDOOR_VOID); } // 건물 안: 하늘 없이 어둠
       scene.fog.color.copy(fogC);

@@ -21,6 +21,7 @@ import { dgSlot } from './dungeon.js';
 import { inForest } from './forest.js';
 import { inSwamp } from './swamp.js';
 import { inRaid } from './raid.js';
+import { inDesert } from './desert.js';
 import { lvGa, BAG_TIP, LACK } from './shop.js'; // shop.js 도 이 파일을 부르지만 둘 다 함수 안에서만 써서 괜찮다
 import { DOLLS, dollSell } from './gacha.js';
 import { iga, ro } from './josa.js';
@@ -757,7 +758,7 @@ export function nearFurn(lot, home, id, x, z, reach = 1.2) {
 }
 export const visitOf = (lot) => Object.keys(VISITS).find((k) => VISITS[k].lot === lot) ?? null;
 // 어느 맵인지: 'f' 들판 · 'r번호' 집 안 · 'v' 마을 (보이는 친구·순간이동 판단)
-export const mapKey = (x, z, inField) => (inField ? (dgSlot(x, z) >= 0 ? `g${dgSlot(x, z)}` : inForest(x, z) ? 'w' : inSwamp(x, z) ? 'm' : inRaid(x, z) ? 'a' : 'f') : raceSlot(x, z) >= 0 ? `k${raceSlot(x, z)}` : duelSlot(x, z) >= 0 ? `d${duelSlot(x, z)}` : roomAt(x, z) ? `r${roomAt(x, z)}${['', 'u', 'a', 'b', 'c'][roomFloor(x, z)]}` : 'v'); // k: 경주방 · d: 대결방 · g: 던전 칸 자리마다 따로 (던전과 들판·옆 칸 친구가 숲 너머 허공에 보이지 않게) · w: 깊은 숲 (들판 옆이라 따로) · m: 안개 늪
+export const mapKey = (x, z, inField) => (inField ? (dgSlot(x, z) >= 0 ? `g${dgSlot(x, z)}` : inForest(x, z) ? 'w' : inSwamp(x, z) ? 'm' : inRaid(x, z) ? 'a' : inDesert(x, z) ? 'e' : 'f') : raceSlot(x, z) >= 0 ? `k${raceSlot(x, z)}` : duelSlot(x, z) >= 0 ? `d${duelSlot(x, z)}` : roomAt(x, z) ? `r${roomAt(x, z)}${['', 'u', 'a', 'b', 'c'][roomFloor(x, z)]}` : 'v'); // k: 경주방 · d: 대결방 · g: 던전 칸 자리마다 따로 (던전과 들판·옆 칸 친구가 숲 너머 허공에 보이지 않게) · w: 깊은 숲 (들판 옆이라 따로) · m: 안개 늪
 
 // 집 안 크기 (가구 칸 [가로, 세로], 한 칸 50cm): 단계마다. 텐트 6 × 6m · 일반 집 7 × 6m · Lv2 8 × 6m · Lv3 9 × 6m → Lv5 12 × 9m (칸 반쪽 안에 들어감)
 // 2026-12-19: 텐트를 3 × 3m 에서 6 × 6m 로 넓히며 Lv1~3 도 텐트보다 좁지 않게 (넓히기에서 방이 줄면 안 된다)

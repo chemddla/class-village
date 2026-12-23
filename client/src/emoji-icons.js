@@ -8,18 +8,21 @@ import {
   FaceSlightlySmiling, Feather, Fence, FerrisWheel, Fish, Flag, Flame, FlaskConical, Flower, Gem, Gift,
   Glasses, Grape, Hamburger, Hammer, Hand, HandHelping, Handbag, Handshake, HardHat, Heart, Hourglass, House,
   IceCreamCone, Image as ImageIcon, Inbox, Jacket, Keyboard, Landmark, Leaf, LeafyGreen, LibraryBig, LifeBuoy, Lightbulb, Lock,
-  Luggage, Mailbox, Map as MapIcon, Menu, Milk, Moon, MoonStar, Music, Nut, Package, Palette, Panda, PartyPopper,
+  Luggage, Mailbox, Map as MapIcon, Menu, Milk, Moon, MoonStar, Mountain, Music, Nut, Package, Palette, Panda, PartyPopper,
   PenTool, Pencil, PersonRunning, PersonSitting, Pickaxe, Pill, PlantPot, Rabbit, RadioTower, Rainbow,
   RefreshCw, Road, Ruler, Scale, Scissors, Screw, Scroll, Search, Shield, Shirt, ShoppingBag, ShoppingCart,
   ShowerHead, Signpost, Skull, Slice, Snail, Snowflake, Sofa, Sparkle, Sparkles, SportShoe, Sprout, Squirrel,
   Star, Stone, Store, Sun, Sunrise, Sunset, Sword, Swords, Target, Tent, TentTree, Timer, Tornado, Trash2,
-  TreeDeciduous, TreePine, Trophy, Truck, Turtle, Umbrella, User, Users, UtensilsCrossed, Video, WandSparkles, Wheat,
+  TreeDeciduous, TreePalm, TreePine, Trophy, Truck, Turtle, Umbrella, User, Users, UtensilsCrossed, Video, WandSparkles, Wheat,
   Wind, Zap,
 } from 'lucide';
 import { svg, DEFS, PAW, SKY, LEAF, MINT, PINK, CORAL, PEACH, ORANGE, GOLD, WOOD, LILAC, STONE } from './icons.js';
 
 // lucide 에 없는 그림 (24×24 · 선 2 · 둥근 끝 규칙으로 직접 그림. 원본: 그리기 도우미로 귀 등 겹치는 원은 바깥 호만)
 const D = {
+  cactus: [["path", {"d": "M9 21V6a3 3 0 0 1 6 0v15z"}], ["path", {"d": "M9 15H7a3.5 3.5 0 0 1-3.5-3.5V9"}], ["path", {"d": "M15 12.5h2a3.5 3.5 0 0 0 3.5-3.5V6.5"}], ["path", {"d": "M4 21.5h16"}]],
+  statue: [["path", {"d": "M7 3h10l2.5 11-2 7.5h-11l-2-7.5z"}], ["path", {"d": "M7.5 9h9", "wash": "none"}], ["path", {"d": "M12 9v5h-1.5", "wash": "none"}], ["path", {"d": "M9.5 17.8h5", "wash": "none"}]],
+  pyramid: [["path", {"d": "M12 3 22 20H2z"}], ["path", {"d": "M12 3l3.5 17", "wash": "none"}], ["path", {"d": "M7 11.5h6.7", "wash": "none"}]],
   bear: [["circle", {"cx": "12", "cy": "13.5", "r": "7"}], ["path", {"d": "M6.01 9.88A2.6 2.6 0 1 1 8.9 7.22"}], ["path", {"d": "M15.1 7.22A2.6 2.6 0 1 1 17.99 9.88"}], ["path", {"d": "M9.5 12.3h.01"}], ["path", {"d": "M14.5 12.3h.01"}], ["ellipse", {"cx": "12", "cy": "16.4", "rx": "2.6", "ry": "2"}], ["path", {"d": "M12 15.8h.01"}]],
   koala: [["circle", {"cx": "12", "cy": "13.5", "r": "6.5"}], ["path", {"d": "M5.6 12.38A3.4 3.4 0 1 1 8.46 8.05"}], ["path", {"d": "M15.54 8.05A3.4 3.4 0 1 1 18.4 12.38"}], ["ellipse", {"cx": "12", "cy": "15", "rx": "1.6", "ry": "2.2"}], ["path", {"d": "M9.2 12h.01"}], ["path", {"d": "M14.8 12h.01"}]],
   tiger: [["circle", {"cx": "12", "cy": "13", "r": "8.5"}], ["path", {"d": "M4.6 8.8A2.6 2.6 0 1 1 8 5.5"}], ["path", {"d": "M16 5.5A2.6 2.6 0 1 1 19.4 8.8"}], ["path", {"d": "M12 4.5v3.8"}], ["path", {"d": "M3.5 14.5h3.3"}], ["path", {"d": "M17.2 14.5h3.3"}], ["path", {"d": "M8.5 11h.01"}], ["path", {"d": "M15.5 11h.01"}], ["path", {"d": "M10 16.8c1.2 1 2.8 1 4 0"}]],
@@ -127,6 +130,7 @@ const MAP = {
   // 식물
   '🌳': [TreeDeciduous, LEAF], '🌲': [TreePine, LEAF], '🌿': [Leaf, LEAF], '🍂': [Leaf, ORANGE], '🌱': [Sprout, LEAF], '🌾': [Wheat, GOLD],
   '🌸': [Flower, PINK], '🌼': [Flower, GOLD], '🌷': [D.tulip, PINK], '💐': [D.bouquet, PINK], '🪷': [D.lotus, PINK], '🪴': [PlantPot, LEAF],
+  '🌴': [TreePalm, LEAF], '🌵': [D.cactus, LEAF], '🏜': [D.cactus, GOLD], '⛰': [Mountain, ORANGE], '🗿': [D.statue, GOLD], '🔺': [D.pyramid, GOLD],
   '🍄': [D.mushroom, CORAL], '🌰': [Nut, WOOD], '🪵': [D.log, WOOD], '🪨': [Stone, STONE],
   // 과일·음식
   '🍎': [Apple, CORAL], '🍑': [D.peach, PEACH], '🍊': [Citrus, ORANGE], '🍐': [D.pear, LEAF], '🍒': [Cherry, CORAL], '🍇': [Grape, LILAC],
