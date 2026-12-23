@@ -1515,7 +1515,7 @@ function loseHp(dmg) {
   local.dodge = Math.min(local.dodge, 0);
   myShield.clear();
   local.stanceUntil = 0;
-  me.sureUntil = me.dogUntil = 0;
+  me.sureUntil = me.dogUntil = me.hasteUntil = 0;
   endBless();
   hear('song', 0); hear('tune', 0);
   HealerFx.floatOff(me, 'brave');
@@ -2361,11 +2361,14 @@ function rogueStep(now, dt) {
   for (const [sid, char] of [['me', me], ...[...others].map(([sid, o]) => [sid, o.char])]) {
     if (!char) continue;
     const p = sid === 'me' ? null : room?.state.players.get(sid);
-    char.aspd = rogueSpeed(char, p ? p.j2 : myJ2, char === me ? local.tool : char.tool, now);
+    const tool = char === me ? local.tool : char.tool;
+    if (char.anim === ANIM.FAINT) char.hasteUntil = 0; // 친구도 쓰러지면 쾌속이 풀린다
+    char.aspd = rogueSpeed(char, p ? p.j2 : myJ2, tool, now);
+    const haste = hasteOn(char) && TOOLS[tool] === 'windDagger'; // 단도를 들고 있을 때만 바람 자국
     stealthFade(char, dt);
     const full = char === me && rogueOn() && rogueHasteK(now) >= JOB2.rogue.haste.max - 1e-6;
-    if (puff && char.root.visible && (hasteOn(char) || full) && (char.speed ?? 0) > 0.5) {
-      FX.burst('warp_grass', hasteOn(char) ? 3 : 1, char.x, char.groundY + 0.06, char.z, { floor: char.groundY, power: 0.35 });
+    if (puff && char.root.visible && (haste || full) && (char.speed ?? 0) > 0.5) {
+      FX.burst('warp_grass', haste ? 3 : 1, char.x, char.groundY + 0.06, char.z, { floor: char.groundY, power: 0.35 });
     }
   }
 }
@@ -4704,12 +4707,12 @@ function useSkill(id) {
     // 활은 조준하는 중(아직 화살을 쓰지 않음)이나 쏜 시위가 다 떨린 뒤에 바로 넘어간다
     const el = actTime(local.act) - local.actLeft;
     const bowReady = (bow || BOW_BUFFS.has(anim)) && (local.act === ANIM.BOW_AIM || (local.act === ANIM.BOW_SHOT && el >= REDRAW_AT));
-    const cut = (anim === ANIM.TWIN_FLURRY || anim === ANIM.HEAL_CAST || anim === ANIM.BLESS_CAST || anim === ANIM.PROTECT_CAST || anim === ANIM.HEAL_ALL_CAST || anim === ANIM.BRAVE_SONG || anim === ANIM.MACE_SLAM) && NEXT_SWING[local.act]; // 연속 베기: 기본 공격을 휘두르는 중이라도 끊고 바로 쓴다
+    const cut = (anim === ANIM.TWIN_FLURRY || anim === ANIM.HEAL_CAST || anim === ANIM.BLESS_CAST || anim === ANIM.PROTECT_CAST || anim === ANIM.HEAL_ALL_CAST || anim === ANIM.BRAVE_SONG || anim === ANIM.MACE_SLAM || anim === ANIM.ROGUE_HASTE) && NEXT_SWING[local.act]; // 연속 베기: 기본 공격을 휘두르는 중이라도 끊고 바로 쓴다
     if (!bowReady && !cut && (!NEXT_SWING[local.act] || el < COMBO_AT[local.act])) {
       // 지팡이·마법책 볼을 쏘는 동작 중에 누른 스킬(명상·아이스 애로우 …)은 버리지 않고 기억해 두었다가 그 동작이 끝나자마자 쓴다
       // (지팡이 볼은 이어 치기 표에 없어 쏘는 1초 가까이 스킬 키를 그냥 무시했다: 명상을 눌러도 바로 시작하지 않았다)
       // 활을 쏜 직후(REDRAW_AT 전)에 누른 버프도 기억해 두었다가 쓴다
-      if (STAFF_SHOTS.has(local.act) || (BOW_BUFFS.has(anim) && local.act === ANIM.BOW_SHOT)) local.queued = { id, key: local.skillKey, at: performance.now() };
+      if (STAFF_SHOTS.has(local.act) || (BOW_BUFFS.has(anim) && local.act === ANIM.BOW_SHOT) || (anim === ANIM.ROGUE_HASTE && local.act === ANIM.ROGUE8)) local.queued = { id, key: local.skillKey, at: performance.now() };
       return;
     }
   }
@@ -6736,7 +6739,7 @@ const input = createInput({
       // 맞는 중·쿨타임·떠 있는 동안(점프·공중 공격·내리찍기 착지 전)에는 못 한다.
       // 땅에서 하는 공격은 휘두르는 도중이라도 끊고 바로 구른다 (끊긴 공격은 맞히지 않는다)
       // 방향키(조이스틱)를 누르고 있으면 그쪽으로, 아니면 보던 쪽(정면)으로
-      if (local.hurt > 0 || local.dodge > -ab.dodgeCool * (hasteOn(me) ? SKILLS.haste.dodge : 1) || inAir()) return; // 쾌속: 구르기를 두 배로 자주
+      if (local.hurt > 0 || local.dodge > -ab.dodgeCool * (rogueOn() && hasteOn(me) ? SKILLS.haste.dodge : 1) || inAir()) return; // 쾌속: 구르기를 두 배로 자주
       local.diveQueued = false;
       local.charged = false;
       if (local.fishing) stopFishing();
@@ -7680,6 +7683,7 @@ function attach(r) {
         if (prev !== undefined && v && JOB2[v]) toast(`${iga(JOB2[v].name)} 됐어요! 새 스킬은 스킬 창(K)에서 봐요`);
         if (prev !== undefined && v === 'hunt') setTimeout(() => toast('스킬 창(K) → 사냥꾼 탭에서 사냥개를 켜면 함께 사냥해요', 6000), 2600); // 전직 소식 다음에
         if (prev && prev !== v) dropSlots((s) => s.j2 && s.j2 !== v); // 2차 직업을 바꿈
+        if (prev && prev !== v && me) me.hasteUntil = 0; // 로그를 그만두면 쾌속도 끝
         if (prev !== undefined) slotJob2(job2Actives(v).filter((k) => SKILLS[k].lv <= Math.max(JOB2_LEVEL, levelOf(myXp).lv)));
         renderInfo();
         renderQuests();
@@ -8967,7 +8971,7 @@ function updateMe(dt) {
     else if (input.holding('attack')) crossFire();
   }
   const holdSwing = (weapon === 'club' || weapon === 'woodSword' || weapon === 'dagger' || weapon === GREAT_TOOL || weapon === 'twinSword' || weapon === 'woodKnife' || weapon === 'woodCross') && input.holding('attack') && local.hurt <= 0;
-  if (holdSwing && local.actLeft <= 0) {
+  if (holdSwing && local.actLeft <= 0 && local.queued?.id !== 'haste') { // 로그 8타 중에 눌러 둔 쾌속은 다음 베기보다 먼저 (아래 local.queued)
     startAct(weapon === 'club' ? ANIM.SMASH : weapon === 'woodKnife' ? ANIM.KNIFE1 : weapon === 'woodCross' ? crossFirst() : weapon === 'dagger' ? ANIM.DAGGER1 : weapon === GREAT_TOOL ? ANIM.GREAT_SLASH : weapon === 'twinSword' ? ANIM.TWIN1 : ANIM.SLASH1);
   } else if (local.act === ANIM.GREAT_SLASH3C && local.actLeft > 0 && !input.holding('attack') && greatReleaseAt(local.act, actTime(local.act) - local.actLeft) != null) {
     // 기를 모으다 키를 떼면 취소하고 기본 3타로 내려벤다 (칼을 다 들어 올린 자리부터)

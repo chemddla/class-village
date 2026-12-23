@@ -357,7 +357,7 @@ console.log('2차 전직 퀘스트 검사 통과');
   assert.deepEqual(burnRoll(0.3, 0.2), { chance: Math.min(1, STATUS.burn.chance * 1.3 * 0.8), time: Math.min(STATUS.burn.max, Math.max(STATUS.burn.min, STATUS.burn.time * 1.3 * 0.8)) }, '화상 셈은 그대로');
 }
 
-// 로그: 2차 무기 단도 · 특성 질풍(걷기·베기 빠르기, 가속) · 2차 액티브 쾌속
+// 로그: 2차 무기 단도 · 특성 질풍(걷기·베기 빠르기, 가속) · Lv 30 어썰트 · Lv 35 쾌속
 {
   const W = await import('../shared/world.js');
   const R = W.JOB2.rogue;
@@ -373,13 +373,20 @@ console.log('2차 전직 퀘스트 검사 통과');
   assert.equal(R.steps.length, 3);
   assert.equal(R.steps.at(-1).by, 'make');
   const H = W.SKILLS.haste;
-  assert.ok(H && H.type === 'active' && H.j2 === 'rogue' && H.lv === 30 && H.dur > 0 && H.move > 0 && H.aspd > 0);
+  assert.ok(H && H.type === 'active' && H.j2 === 'rogue' && H.lv === 35 && H.power === undefined && H.dur > 0 && H.dur < H.cool && H.move > 0 && H.aspd > 0);
+  for (const t of [`${H.dur}초`, `+${Math.round(H.move * 100)}%`, `+${Math.round(H.aspd * 100)}%`]) assert.ok(H.desc.includes(t), `쾌속 설명: ${t}`);
   assert.deepEqual(Object.keys(H.weapons), ['windDagger']);
   assert.equal(Object.values(W.ANIM).filter((v) => v === W.ANIM.ROGUE_HASTE).length, 1, '쾌속 동작 번호는 하나뿐');
-  // 로그는 도적 스킬을 쓰지 않고, 쾌속 대신 어썰트를 배운다
+  // 로그는 도적 스킬을 쓰지 않는다
   assert.equal(W.skillOf('upper', 'thief', 'rogue').weapons.windDagger, undefined, '로그는 도적 스킬을 쓰지 않는다');
   assert.equal(W.skillOf('gale', 'thief', 'rogue').weapons.windDagger, undefined);
-  assert.ok(!W.knowsSkill('haste', [], 'thief', 40, 'rogue'), '쾌속은 아직 배우지 않는다');
+  assert.ok(W.knowsSkill('haste', [], 'thief', 35, 'rogue') && !W.knowsSkill('haste', [], 'thief', 34, 'rogue') && !W.knowsSkill('haste', [], 'thief', 40, 'ninja'), '쾌속은 로그가 35가 되면 저절로');
+  { // 가장 빠른 신발·패시브로 쾌속을 켜고 달려도 서버의 이동 허용치(1.6배 × 쾌속 몫) 안이라 뒤로 튕기지 않는다
+    const { ARMORS } = await import('../shared/armor.js');
+    const shoes = Math.max(...ARMORS.filter((a) => a.slot === 'feet').map((a) => a.move ?? 1));
+    const base = shoes * W.SKILLS.windStep.move * R.move * (1 + W.JOB2.bard.aura.move);
+    assert.ok(base * (1 + H.move) < 1.6 * (1 + H.move) * 0.95, '쾌속 달리기는 서버 허용치 안');
+  }
   const GX = W.SKILLS.galeCross;
   assert.ok(GX && GX.j2 === 'rogue' && GX.lv === 30 && GX.hits === 1 && GX.dist > W.SKILLS.gale.dist && GX.power * GX.hits > W.SKILLS.gale.power, '어썰트는 질풍베기보다 멀리·세게');
   assert.ok(W.knowsSkill('galeCross', [], 'thief', 30, 'rogue') && !W.knowsSkill('galeCross', [], 'thief', 30, ''));

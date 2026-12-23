@@ -685,7 +685,6 @@ export const SKILLS = {
   iceStorm: { name: '아이스스톰', icon: '🌨️', type: 'active', job: 'mage', j2: 'frost', lv: 35, mp: 30, mpHit: 8, cool: 12, power: 0.35, gap: 0.4, dur: 5, radius: 3.5, stack: 3, el: 'ice', key: 'F',
     weapons: { frostBook: ANIM.ICE_STORM },
     desc: '누르는 동안 내 둘레에 얼음 바람이 돌며 몬스터를 계속 맞혀요. 세 번 맞은 몬스터는 꼭 얼어요. 천천히 움직일 수 있고, 맞힐 때마다 마나가 들어요' },
-  // 쾌속 (로그 2차 액티브): dur 초 동안 이동 빠르기 +move · 공격 빠르기 +aspd, 쓰는 순간 가속(JOB2.rogue.haste)이 바로 최대 · 구르기 쿨타임 반. 단도로만
   // 어썰트 (로그 2차 액티브): 날끝을 앞으로 겨눴다가 찌르며 보는 쪽으로 dist m 를 단숨에 내달린다(몬스터는 뚫고 지나간다).
   //   지나는 길 옆 width m 안의 몬스터를 한 번에 power 배로 찌른다
   galeCross: { name: '어썰트', icon: '🔪', type: 'active', job: 'thief', j2: 'rogue', lv: 30, mp: 30, cool: 7,
@@ -693,11 +692,12 @@ export const SKILLS = {
     dist: 5.5, width: 0.9, key: 'D',
     weapons: { windDagger: ANIM.ROGUE_GALE },
     desc: '찌르며 앞으로 단숨에 내달려, 지나가는 길의 몬스터를 모두 세게 찔러요' },
-  // 쾌속: 나중에 배우도록 지금은 막아 둔다 (later: 저절로 배우지 않음 · 코드는 그대로)
-  haste: { name: '쾌속', icon: '💨', type: 'active', job: 'thief', j2: 'rogue', lv: 30, mp: 30, cool: 15, key: 'D', later: true,
-    dur: 6, move: 0.4, aspd: 0.4, dodge: 0.5,
+  // 쾌속 (로그 Lv 35 버프): dur 초 동안 이동 빠르기 +move · 공격 빠르기 +aspd (질풍·가속과 더한다). 그동안 가속(JOB2.rogue.haste)은 늘 가득 · 구르기 쿨타임 dodge 배. 단도로만
+  //   move 를 올리면 서버의 이동 허용치도 따라 오른다 (server/index.js 'm')
+  haste: { name: '쾌속', icon: '💨', type: 'active', job: 'thief', j2: 'rogue', lv: 35, mp: 40, cool: 60, key: 'F',
+    dur: 30, move: 0.25, aspd: 0.4, dodge: 0.5,
     weapons: { windDagger: ANIM.ROGUE_HASTE },
-    desc: '잠깐 동안 걷기·베기가 아주 빨라지고, 구르기도 자주 할 수 있어요' },
+    desc: '30초 동안 이동 속도 +25%, 공격 속도 +40%. 그동안 질풍의 가속이 늘 가득 차 있고, 구르기도 더 자주 할 수 있어요' },
   // 은신 (닌자 2차 액티브): dur 초 동안 몸이 반투명해지고 몬스터가 알아보지 못한다 (쫓지도 노리지도 않음)
   //   몬스터를 때려도 풀리지 않는다. 맞은 몬스터는 경계(두리번 · 물음표)만 하고, 보스는 둘레를 마구잡이로 공격한다 (그 공격에는 맞을 수 있다)
   //   그만큼 세서 쿨타임이 길다. 나무 표창으로만

@@ -191,6 +191,8 @@ const CUSTOM = {
   discharge: [['path', { d: 'M15 1.8L4.8 13.6h5.6L8.6 22.2 19.2 9.8h-5.8z', wash: '#ffd84a' }], ['path', { d: 'M2.6 9A9.8 9.8 0 0 1 7 3M21.4 15A9.8 9.8 0 0 1 17 21', wash: 'none' }]],
   // 벅샷 (석궁수 스킬): 한 점에서 부채꼴로 퍼져 나가는 볼트 세 대
   buckshot: [['path', { d: 'M12 21.5V3M8.5 6.5L12 3l3.5 3.5', wash: 'none' }], ['path', { d: 'M9 18L3 9M2.5 13.5L3 9l4.5 1', wash: 'none' }], ['path', { d: 'M15 18l6-9M21.5 13.5L21 9l-4.5 1', wash: 'none' }]],
+  // 쾌속 (로그 스킬): 바람을 가르며 내딛는 장화 (단도 그림과 헷갈리지 않게 칼은 넣지 않는다)
+  haste: [['path', { d: 'M10 3h7.5v8.5l3.2 2.6c1 .8 1.3 1.8 1.3 3.4v2H10z', wash: '#8fd98a' }], ['path', { d: 'M10 7.5h7.5', wash: 'none' }], ['path', { d: 'M2.5 5.5h4M1.5 11.5h5M3 17.5h3.5', wash: 'none' }]],
   stairs: [['path', { d: 'M2 21v-5h6v-5.5h6V5h8v16z', wash: '#e0b07a' }]],
   ladder: [['path', { d: 'M8 3v18' }], ['path', { d: 'M16 3v18' }], ['path', { d: 'M8 7h8' }], ['path', { d: 'M8 12h8' }], ['path', { d: 'M8 17h8' }]],
   can: [['path', { d: 'M2.5 10h12v9a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2z' }], ['path', { d: 'M5 10a3.5 4.5 0 0 1 7 0' }], ['path', { d: 'M14.5 15l5-7' }], ['path', { d: 'M17 6l5 3.5' }]],
