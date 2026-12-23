@@ -195,8 +195,10 @@ function shatter(at, R, S, light = 0) {
 export const makeIcePop = (at, R) => shatter(at, R, POP); // 일반 공격
 export const makeIceBreak = (at, R, light) => shatter(at, R, BREAK, light); // 얼었던 몬스터가 풀릴 때
 
-// 땅에 번지는 서리: 커다란 눈꽃 결정 무늬
-const FROST = (() => {
+// 땅에 번지는 서리: 커다란 눈꽃 결정 무늬. 처음 쓸 때 한 번만 그린다 (불러오자마자 그리면 화면이 없는 node 검사 actions.check.js 가 멈춘다)
+let frost = null;
+function frostTex() {
+  if (frost) return frost;
   const c = document.createElement('canvas');
   c.width = c.height = 256;
   const x = c.getContext('2d');
@@ -215,10 +217,10 @@ const FROST = (() => {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
-  return t;
-})();
+  return (frost = t);
+}
 const FLOOR = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
-const frostMat = () => new THREE.MeshBasicMaterial({ map: FROST, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 });
+const frostMat = () => new THREE.MeshBasicMaterial({ map: frostTex(), transparent: true, opacity: 0, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 });
 
 // 아이스 애로우가 맞은 자리: 커다란 얼음이 닿자마자 박살나고, 땅에는 눈꽃 무늬 서리가 번진다. light: 가벼운 모드 1
 export function makeFrostBloom(at, light = 0, R = 1.15) {
