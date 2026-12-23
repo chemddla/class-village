@@ -626,7 +626,7 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
     leave: () => { menu.classList.add('hidden'); send('raceLeave'); },
     close: () => menu.classList.add('hidden'),
   });
-  const menuBtn = makeBox('raceMenuBtn', ('<button type="button" data-act="open" title="메뉴 (ESC)">' + ei('☰') + ' 메뉴</button>'), { open: () => menu.classList.toggle('hidden') });
+  const menuBtn = makeBox('raceMenuBtn', ('<button type="button" data-act="open" title="경주 메뉴 (ESC)">' + ei('☰') + ' 경주</button>'), { open: () => menu.classList.toggle('hidden') });
   const mySid = () => getRoom()?.sessionId;
   const clock = () => (Date.now() + offset) / 1000;
   const ph = () => st?.ph ?? 'none';

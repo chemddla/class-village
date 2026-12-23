@@ -6493,7 +6493,7 @@ ui.inv.addEventListener('click', (e) => {
 for (const b of document.querySelectorAll('details > .win-x')) b.addEventListener('click', () => { b.parentNode.open = false; });
 // 창마다 오른쪽 위 ✕ 닫기 버튼. 창 내용을 innerHTML 로 다시 그리면 버튼이 지워지므로 그때마다 다시 붙인다
 for (const [panel, close] of [[ui.inv], [dexPanel], [infoPanel], [skillPanel], [questPanel], [dailyPanel], [equipPanel], [$id('look-panel')], [$id('party-panel')], [peekPanel], [buildPanel, closeBuild], [shopPanel, closeShop],
-  [mailPanel], [titlePanel], [dailyPop], [raidPop], [fpsMenu, closeFpsMenu], [$id('salon-panel'), () => (local.sitting?.chair !== undefined ? standUp() : $id('salon-panel').classList.add('hidden'))]]) {
+  [$id('cloth-panel'), () => { if (local.fitting) endFitting(); else { if (clothOpen?.ask) local.fitAsked = true; openCloth(null); } }], [mailPanel], [titlePanel], [dailyPop], [raidPop], [fpsMenu, closeFpsMenu], [$id('salon-panel'), () => (local.sitting?.chair !== undefined ? standUp() : $id('salon-panel').classList.add('hidden'))]]) {
   const x = document.createElement('button');
   x.type = 'button';
   x.className = 'win-x';
@@ -6878,7 +6878,7 @@ function renderCloth() {
   if (clothOpen.doll !== undefined) renderMannequin(clothPanel, { id: clothesView.idAt(clothOpen.doll), own: myClothes, money, send });
   else if (clothOpen.fitting) renderFitting(clothPanel, { stock: todayStock(), own: myClothes, money, trying: clothTrying, send, setTrying: toggleTry });
   else if (clothOpen.acc) renderAccShop(clothPanel, { own: myClothes, money, trying: clothTrying, send, setTrying: toggleTry });
-  else if (clothOpen.wardrobe) renderWardrobe(clothPanel, { own: myClothes, look: myLook(), send, orig: origList(room?.state.players.get(room?.sessionId)?.co), tab: clothOpen.tab, setTab: (t) => { clothOpen.tab = t; renderCloth(); }, close: () => openCloth(null) });
+  else if (clothOpen.wardrobe) renderWardrobe(clothPanel, { own: myClothes, look: myLook(), send, orig: origList(room?.state.players.get(room?.sessionId)?.co), tab: clothOpen.tab, setTab: (t) => { clothOpen.tab = t; renderCloth(); } });
   else if (clothOpen.ask) { // 피팅룸 앞: 쓸지 묻는다
     clothPanel.innerHTML = '<h3>피팅룸</h3><p class="salon-q">피팅룸을 이용할까요?</p><div class="look-row"><button type="button" data-yes="1">예</button><button type="button" data-no="1">아니오</button></div>';
     clothPanel.querySelector('button[data-yes]').onclick = startFitting;
@@ -6934,7 +6934,7 @@ function fitCamera() {
 }
 // 미용실 의자에 앉아 있는 동안: 카메라가 거울 쪽(얼굴 앞)으로 스르르 돌아가 얼굴·머리를 가까이 비춘다.
 // 마우스(손가락)로 끌면 머리 둘레를 돌려 본다. 머리는 화면 왼쪽에 두어 오른쪽 머리 하기 창에 가리지 않게
-const SALON_CAM = { dist: 3.4, side: -0.5, ease: 4 }; // 머리에서 떨어진 거리 · 머리를 화면 왼쪽으로 비키는 양 (m) · 따라가는 빠르기
+const SALON_CAM = { dist: 3.4, side: -0.5, ease: 4, tallDist: 4.4, tallDown: 0.5 }; // 머리에서 떨어진 거리 · 머리를 화면 왼쪽으로 비키는 양 (m) · 따라가는 빠르기 · 휴대폰 세로에서 떨어진 거리와 머리를 위로 올리는 양 (m)
 let salonBlend = 0; // 1 이면 미용실 카메라
 const salonHead = new THREE.Vector3(), salonEye = new THREE.Vector3(), salonLook = new THREE.Vector3(), salonSide = new THREE.Vector3();
 function salonCamera(dt) {
@@ -6954,9 +6954,11 @@ function salonCamera(dt) {
   if (on) { local.camAcc = acc; local.camFront = acc ? Math.atan2(ACC_SHOP.z - me.z, ACC_SHOP.x - me.x) : 0; } // (보통 시점으로 돌아오는 동안은 그대로)
   const a = (local.camFront ?? 0) - yaw;
   const dx = Math.cos(a) * Math.cos(p), dz = Math.sin(a) * Math.cos(p), dy = Math.sin(p);
-  salonEye.set(salonHead.x + dx * SALON_CAM.dist, salonHead.y + dy * SALON_CAM.dist, salonHead.z + dz * SALON_CAM.dist);
+  const tall = innerWidth <= 600 && innerHeight > innerWidth, dist = tall ? SALON_CAM.tallDist : SALON_CAM.dist; // 휴대폰 세로: 창이 아래쪽 반에 뜬다 (style.css)
+  salonEye.set(salonHead.x + dx * dist, salonHead.y + dy * dist, salonHead.z + dz * dist);
   salonSide.set(-dz, 0, dx).normalize(); // 카메라에서 본 오른쪽
-  salonLook.copy(salonHead).addScaledVector(salonSide, SALON_CAM.side);
+  salonLook.copy(salonHead).addScaledVector(salonSide, tall ? 0 : SALON_CAM.side);
+  if (tall) salonLook.y -= SALON_CAM.tallDown;
   if (me?.label) me.label.visible = salonBlend < 0.5; // 앉아 있는 동안 내 이름표는 숨긴다 (얼굴 뒤에 크게 보여서)
   if (salonBlend > 0.999) { camera.position.copy(salonEye); camera.lookAt(salonLook); }
   else { // 보통 시점에서 스르르 넘어간다
@@ -9324,7 +9326,7 @@ function showSky() {
   if (!room?.state) return;
   const ph = phaseOf((room.state.tod ?? 0) / 10000);
   const w = WEATHER_BY_ID[onRace ? 'clear' : room.state.wx] ?? WEATHER_BY_ID.clear;
-  const text = `${ph.name} · ${w.icon} ${w.name}`;
+  const text = `${ph.name} · ${w.id === 'clear' && ph.id === 'night' ? ph.icon : w.icon} ${w.name}`; // 맑은 밤에는 해 대신 달
   if (text !== skyText) { skyText = text; skyPill.innerHTML = emojiHtml(text); }
 }
 function frame() {

@@ -180,6 +180,7 @@ function openPick({ head, cards, pics, detail, go, onGo }) {
     box.querySelector('.jp-cards').classList.add('picking');
     det.innerHTML = `${detail(j)}<button type="button" class="jp-go">${go(j)}</button>`;
     det.querySelector('.jp-go').onclick = () => { close(); onGo(j); };
+    if (det.getBoundingClientRect().top > innerHeight * 0.7) det.scrollIntoView({ behavior: 'smooth' }); // 휴대폰: 설명이 화면 아래에 생겨 눌러도 아무 일 없는 것처럼 보인다
   };
 }
 

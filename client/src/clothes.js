@@ -10,7 +10,6 @@ import { Character } from './character.js';
 import { makeLabel } from './label.js';
 import { GLASSES, glassesOutline } from './villager/villager.js';
 import { fmtC } from './shop.js';
-import { ICO } from './icons.js';
 import { clothSvg } from './item-icons.js';
 
 const box = (w, h, d, x, y, z, color) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color);
@@ -349,6 +348,7 @@ function curtainGeometry(closed) {
 export function createClothesView(scene) {
   let mesh = null;
   const curtains = [false, true].map((closed) => { const m = addOutline(new THREE.Mesh(curtainGeometry(closed), vertexColorToon), 0.02); m.visible = false; m.frustumCulled = false; scene.add(m); return m; });
+  let sign = null; // 소품샵 간판
   let closed = true; // 커튼은 늘 닫혀 있다 (피팅룸에는 '이용할까요?' 에 예 해야 들어간다)
   let shown = false;
   let stock = [];
@@ -409,7 +409,7 @@ export function createClothesView(scene) {
         mesh = addOutline(new THREE.Mesh(roomGeometry(), vertexColorToon), 0.02);
         mesh.frustumCulled = false;
         // 소품샵 간판: 진열대 위에 늘 떠 있는 이름표
-        const sign = makeLabel('소품샵', { bg: 'rgba(255,228,236,0.95)', size: 0.6 });
+        sign = makeLabel('소품샵', { bg: 'rgba(255,228,236,0.95)', size: 0.6 });
         sign.position.set(ACC_SHOP.x, 1.45, ACC_SHOP.z);
         mesh.add(sign);
         scene.add(mesh);
@@ -428,6 +428,7 @@ export function createClothesView(scene) {
       let near = null, nd = 2.2;
       for (const d of dolls) { d.char?.update(0); const k = Math.hypot(d.obj.position.x - x, d.obj.position.z - z); if (k < nd) { nd = k; near = d; } }
       for (const d of dolls) d.label.visible = !quiet && d === near;
+      if (sign) sign.visible = !quiet;
     },
     idAt: (i) => stock[i] ?? null,
     // 피팅룸 커튼 닫기 · 걷기
@@ -499,11 +500,11 @@ export function renderAccShop(el, { own, money, trying, send, setTrying }) {
 }
 
 // 내 옷장 (메뉴의 꾸미기 L · 집 옷장): 가진 옷을 자리마다 · 입기 · 벗기 (어디서나)
-// 탭: 옷이 있는 자리만, 한 번에 한 자리 (tab 이 없거나 빈 자리면 첫 자리) · setTab(자리) · close: ✕ 닫기
-export function renderWardrobe(el, { own, look, send, orig = {}, tab, setTab, close }) {
+// 탭: 옷이 있는 자리만, 한 번에 한 자리 (tab 이 없거나 빈 자리면 첫 자리) · setTab(자리)
+export function renderWardrobe(el, { own, look, send, orig = {}, tab, setTab }) {
   const slots = Object.keys(SLOTS).filter((slot) => orig[slot] || own.some((id) => CLOTH_BY_ID[id]?.slot === slot));
   if (!slots.includes(tab)) tab = slots[0];
-  let h = `<h3>내 옷장 <button type="button" class="cloth-x" data-close aria-label="닫기">${ICO.x}</button></h3>`;
+  let h = `<h3>내 옷장</h3>`;
   if (!slots.length) h += '<p class="inv-help">아직 옷이 없어요.<br>옷가게에서 옷을 사면 여기에 모여요.<br>산 옷은 어디서나 갈아입을 수 있어요</p>';
   else h += '<p class="inv-help">산 옷은 어디서나 갈아입어요.<br>새 옷은 옷가게·소품샵에서 사요</p>'
     + `<div class="shop-tabs look-tabs cloth-tabs">${slots.map((slot) => `<button type="button" data-tab="${slot}" class="${slot === tab ? 'on' : ''}" title="${SLOTS[slot].name}">${ICON[slot]}<br>${SLOTS[slot].name}</button>`).join('')}</div>`;
@@ -530,7 +531,6 @@ export function renderWardrobe(el, { own, look, send, orig = {}, tab, setTab, cl
     }
   }
   el.innerHTML = h;
-  el.querySelector('button[data-close]').onclick = close;
   for (const b of el.querySelectorAll('button[data-tab]')) b.onclick = () => setTab(b.dataset.tab);
   for (const b of el.querySelectorAll('button[data-wear]')) b.onclick = () => { const c = CLOTH_BY_ID[b.dataset.wear]; send('clothWear', [c.slot, c.id]); };
   for (const b of el.querySelectorAll('button[data-orig]')) b.onclick = () => send('clothWear', [b.dataset.orig, ORIG]);
