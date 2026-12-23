@@ -91,6 +91,7 @@ export const ANIM = {
   ROGUE_GALE: 137, // 어썰트 (로그 2차 액티브): 날끝을 앞으로 겨눴다가 찌르며 내달려 뚫고 지나간다
   ROGUE_HASTE: 132, // 쾌속 (로그 2차 액티브): 단검을 휙 돌려 쥐고 몸을 낮췄다 일어나며 바람을 두른다
   CHAIN_LIGHTNING: 131, // 체인 라이트닝 (전격술사 2차 액티브): 두 손 사이에 전기를 모았다가 팔을 뻗어, 앞 몬스터와 둘레 몬스터들을 잇는 번개를 날린다
+  DISCHARGE: 95, // 전격술사 Lv 35 액티브 '방전': 두 팔을 엇갈려 움츠리며 전기를 모았다가, 팔다리를 활짝 펴며 둘레로 터뜨린다
   STORM_ZAP: 130, // 전격술사 기본 공격: 팔을 앞으로 뻗어 손끝에서 대상까지 이어지는 번개를 내뿜는다 (꾹 누르는 동안 계속)
   ICE_ARROW: 129, // 아이스 애로우 (빙결술사 2차 액티브): 책을 받친 채 오른손에 기를 모았다가 큰 얼음 화살을 쭉 뻗어 쏜다
   FIRE_NOVA: 94, // 화염술사 Lv 35 액티브 '불꽃 폭발': 나무 스태프에 마나를 응축했다가 땅을 찍어 둘레를 화염 폭발
@@ -709,6 +710,13 @@ export const SKILLS = {
     range: 10, links: 5, linkR: 4.5, hits: 2, power: 0.45, flow: 1.2,
     weapons: { stormBand: ANIM.CHAIN_LIGHTNING },
     desc: '앞과 둘레의 몬스터를 번개로 이어 여러 번 지지고 꼭 감전시켜요. 많이 이을수록 더 많이 맞아요' },
+  // 방전: 내 둘레 radius m 를 전기 물결이 gap 초 간격으로 hits 번 훑는다 (한 번 power 배, 전기 속성). 맞은 몬스터는 반드시 감전 (한 번 쓸 때 한 번 · 시간은 shockRoll 그대로)
+  //   첫 물결에 감전되니 다음 물결부터 STATUS.shock.dmg 만큼 더 아프다. 거의 밀지 않는다 (체인 라이트닝으로 이어 쓰게)
+  //   몰린 한가운데에서 쓰는 스킬이라 맞아도 끊기지 않는다 (main.js steady). 나무 팔찌로만
+  discharge: { name: '방전', icon: '⚡', type: 'active', job: 'mage', j2: 'storm', lv: 35, mp: 45, cool: 12, el: 'electric', shock: true, key: 'F',
+    radius: 6, hits: 3, gap: 0.15, power: 0.6,
+    weapons: { stormBand: ANIM.DISCHARGE },
+    desc: '모은 전기를 사방으로 터뜨려, 내 둘레 넓은 곳의 몬스터를 모두 세 번 지지고 꼭 감전시켜요. 쓰는 동안은 맞아도 멈추지 않아요' },
   // 스트림샷: gap 초 간격으로 볼트 hits 발을 앞으로 잇달아 쏜다 (한 발 power 배, 사거리는 석궁 그대로). 쏘는 동안 방향키로 돌린다. 볼트 hits 개 (탄창과 따로)
   streamShot: { name: '스트림샷', icon: '⚡', type: 'active', job: 'archer', j2: 'cross', lv: 30, mp: 30, cool: 6, key: 'D',
     hits: 5, gap: 0.09, power: 0.8,

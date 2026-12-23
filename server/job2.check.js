@@ -424,6 +424,14 @@ console.log('2차 전직 퀘스트 검사 통과');
   assert.equal(CL.weapons.stormBand, W.ANIM.CHAIN_LIGHTNING);
   assert.ok(CL.mp > 0 && CL.cool > 0 && CL.links === 5 && CL.hits > 0 && CL.flow > 0 && CL.power > 0);
   assert.equal(Object.values(W.ANIM).filter((v) => v === W.ANIM.CHAIN_LIGHTNING).length, 1, '체인 라이트닝 동작 번호는 하나뿐');
+  // 방전 (Lv 35): 2차 전직하고 35가 되면 저절로 · 나무 팔찌로만 · 반드시 감전 · 불꽃 폭발보다 넓은 대신 한 마리 피해는 낮다
+  const DC = W.SKILLS.discharge, FN = W.SKILLS.fireNova, K0 = W.STATUS.shock;
+  assert.ok(DC.j2 === 'storm' && DC.type === 'active' && DC.lv === 35 && DC.el === 'electric' && DC.shock);
+  assert.deepEqual(DC.weapons, { stormBand: W.ANIM.DISCHARGE });
+  assert.equal(Object.values(W.ANIM).filter((v) => v === W.ANIM.DISCHARGE).length, 1, '방전 동작 번호는 하나뿐');
+  assert.ok(W.knowsSkill('discharge', [], 'mage', 35, 'storm') && !W.knowsSkill('discharge', [], 'mage', 34, 'storm') && !W.knowsSkill('discharge', [], 'mage', 40, 'flame'));
+  assert.ok(DC.hits > 1 && DC.radius > FN.radius && DC.power * (1 + (DC.hits - 1) * (1 + K0.dmg)) < FN.power);
+  assert.ok(W.shockRoll(0.47, 0.6).time > DC.gap * DC.hits, '전기 내성이 높아도 마지막 물결까지는 감전되어 있다');
   const S = JOB2.storm;
   assert.equal(S.base, 'mage');
   assert.equal(S.tool, 'stormBand');
