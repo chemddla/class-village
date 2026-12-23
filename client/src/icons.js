@@ -2,9 +2,9 @@
 // index.html 의 <i data-ico="이름"></i> 은 fillIcons() 가 그림으로 바꾼다
 import {
   Menu, X, Minus, Plus, Swords, Video, TreeDeciduous, ChevronsUp, ChevronsDown, RefreshCw, Crosshair, ArrowLeft,
-  HandHelping, DoorOpen, Scissors, Shirt, Hammer, Landmark, Store, Armchair, Flower, Flower2, Pill, PawPrint, Apple,
+  HandHelping, DoorOpen, Scissors, Shirt, Hammer, Landmark, Store, Armchair, Flower, Flower2, Pill, Apple,
   Ribbon, Lock, MessageCircle, Bot, ShoppingCart, FlaskConical, Anvil, Palette, Package, HeartHandshake, House, Tent,
-  Sparkles, Axe, Fish, Bug, Shovel, Pickaxe, Droplets, Balloon, Coins, Sun, Keyboard, ArrowDownWideNarrow, ClipboardList, Coffee, BookOpen, Joystick, Gift,
+  Sparkles, Axe, Fish, Bug, Shovel, Pickaxe, Droplets, Balloon, Sun, Keyboard, ArrowDownWideNarrow, ClipboardList, Coffee, BookOpen, Joystick, Gift,
   ArrowLeftRight, Send, Snail,
   Brush, Eraser, ImageUp, Undo2, Trash2, PaintBucket,
 } from 'lucide';
@@ -13,7 +13,7 @@ import { trace } from './path-trace.js';
 // 색연필 선: lucide 선을 따라 다시 긋는다 (굵기 W 로 고르게)
 // 열린 획은 양 끝 TAPER 만큼 가늘어지고, 선 가운데는 살짝 떨린다. 연필 결·가장자리 떨림은 #lu-pencil 필터
 // 선은 currentColor, 닫힌 면 안은 COLORS 의 파스텔 색연필로 비스듬한 결을 살짝 어긋나게 칠한다 (#lu-wash)
-const W = 2.25, R = W / 2, TAPER = 4, NS = 'http://www.w3.org/2000/svg';
+const W = 2.25, R = W / 2, TAPER = 3, NS = 'http://www.w3.org/2000/svg';
 const host = document.createElementNS(NS, 'svg');
 host.setAttribute('aria-hidden', 'true');
 host.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
@@ -88,11 +88,11 @@ function pencil({ d, closed }, seed) {
   const p0 = at(0), p1 = at(L);
   if (L < 0.1) return { body: '', tips: dot(p0.x, p0.y, R), fill: false };
   if (Math.hypot(p1.x - p0.x, p1.y - p0.y) < 0.02) closed = true;
-  const T = closed ? 0 : Math.min(TAPER, L * 0.4);
+  const T = closed ? 0 : Math.min(TAPER, L * 0.2); // 짧은 획은 조금만 가늘게 (많이 줄이면 ＋ − 십자가가 별처럼 뾰족하고 흐려진다)
   const width = (s) => {
     if (!T) return 1;
     const u = Math.min(1, Math.min(s, L - s) / T);
-    return 0.25 + 0.75 * u * u * (3 - 2 * u);
+    return 0.5 + 0.5 * u * u * (3 - 2 * u);
   };
   // 떨림: 닫힌 획은 한 바퀴에 딱 맞는 물결이라 이음매가 없다
   const k1 = (2 * Math.PI * (closed ? Math.max(1, Math.round(L / 5)) : L / 5)) / L;
@@ -154,9 +154,11 @@ export const svg = (node, name, color) => {
 };
 
 // lucide 에 없는 그림: 같은 규칙(24×24 · 선 2 · 둥근 끝)으로 직접 그림
+// 발바닥: 바로 선 큰 발볼과 발가락 넷 (작은 글자 옆에서도 뭉치지 않게)
+export const PAW = [['path', { d: 'M12 11.5c3.8 0 6.8 3.5 6.8 6.5 0 2-1.5 3.3-3.3 3.3-1.3 0-2.2-.6-3.5-.6s-2.2.6-3.5.6c-1.8 0-3.3-1.3-3.3-3.3 0-3 3-6.5 6.8-6.5z' }], ['ellipse', { cx: '3.7', cy: '10.5', rx: '1.9', ry: '2.5' }], ['ellipse', { cx: '8.7', cy: '5.3', rx: '2.1', ry: '2.8' }], ['ellipse', { cx: '15.3', cy: '5.3', rx: '2.1', ry: '2.8' }], ['ellipse', { cx: '20.3', cy: '10.5', rx: '1.9', ry: '2.5' }]];
 const CUSTOM = {
   // 대회전 (대검사 스킬): 비스듬히 든 대검 둘레로 휘두른 자국이 한 바퀴
-  greatSpin: [['path', { d: 'M8 13L16.5 4.5L21 3L19.5 7.5L11 16z', wash: '#c9c2b8' }], ['path', { d: 'M6 12l6 6', wash: 'none' }], ['path', { d: 'M8.5 15.5L4 20', wash: 'none' }], ['path', { d: 'M3 11a9 9 0 0 1 8-8', wash: 'none' }], ['path', { d: 'M21 13a9 9 0 0 1-7 8', wash: 'none' }], ['path', { d: 'M17.5 21.5L14 21l1-3.5', wash: 'none' }]],
+  greatSpin: [['path', { d: 'M8.5 12.5L16 5L21 3L19 8L11.5 15.5z', wash: '#e3e9f0' }], ['path', { d: 'M6.5 11.5l6 6M8.5 15.5L4 20', wash: 'none' }], ['path', { d: 'M2.5 9.5a9.5 9.5 0 0 1 7-7', wash: 'none' }], ['path', { d: 'M21.5 13.5a9.5 9.5 0 0 1-6 7.5', wash: 'none' }]],
   // 연속 베기 (쌍검사 스킬): 크기가 다른 벤 자국 세 줄 (감싼 면으로 그리면 까맣게 뭉친다)
   twinFlurry: [['path', { d: 'M2.5 10C7 9.5 10 6.5 10.5 2', wash: 'none' }], ['path', { d: 'M3.5 18C11.5 17 17.5 11 18 3', wash: 'none' }], ['path', { d: 'M13 21C17.5 20 20.5 17 21.5 12.5', wash: 'none' }]],
   // 방어태세 (기사 스킬): 큰 방패 앞에 겹쳐 선 막 하나
@@ -166,7 +168,7 @@ const CUSTOM = {
   // 힐러 스킬: 힐 = 십자 표시가 든 하트 · 환영 = 둥근 문과 위로 오르는 화살표 · 축복 = 머리 위 고리와 빛나는 별 · 환대 = 리본 맨 선물 주머니
   heal: [['path', { d: 'M12 21C6 16.5 2.5 13 2.5 8.6A5 5 0 0 1 12 6.4a5 5 0 0 1 9.5 2.2C21.5 13 18 16.5 12 21z', wash: '#7fd98a' }], ['path', { d: 'M12 8v9M7.5 12.5h9', wash: 'none' }]],
   welcome: [['path', { d: 'M2 21.5V10a6.2 6.2 0 0 1 12.4 0v11.5z', wash: '#e0a566' }], ['path', { d: 'M10.4 14.2v.6', wash: 'none' }], ['path', { d: 'M19.5 17V5M16.5 8.2L19.5 5l3 3.2', wash: 'none' }]],
-  bless: [['ellipse', { cx: '12', cy: '4.5', rx: '6.5', ry: '2.2', wash: 'none' }], ['path', { d: 'M12 9l1.9 4 4.4.6-3.2 3 .8 4.4-3.9-2.1L8.1 21l.8-4.4-3.2-3 4.4-.6z', wash: '#ffd45e' }]],
+  bless: [['ellipse', { cx: '12', cy: '4.6', rx: '8', ry: '3', wash: '#fff3b0' }], ['path', { d: 'M12 9.5l2 4 4.5.6-3.3 3 .8 4.4-4-2.1-4 2.1.8-4.4-3.3-3 4.5-.6z', wash: '#ffd45e' }]],
   // 다수 회복 (사제 스킬): 큰 하트와 그 옆에 더하기 둘
   healAll: [['path', { d: 'M10 21C5 17 2 14 2 10.4A4.2 4.2 0 0 1 10 8.6a4.2 4.2 0 0 1 8 1.8C18 14 15 17 10 21z', wash: '#7fd98a' }], ['path', { d: 'M19 2v5M16.5 4.5h5', wash: 'none' }], ['path', { d: 'M20 16.5v5M17.5 19h5', wash: 'none' }]],
   // 음유시인: 용기의 노래 = 큰 음표와 위로 오르는 화살표 · 신나는 가락 = 이어진 음표 둘
@@ -178,26 +180,28 @@ const CUSTOM = {
   protect: [['path', { d: 'M12 2.5L20.5 5.5V11.5c0 5-3.5 8.5-8.5 10-5-1.5-8.5-5-8.5-10V5.5z', wash: '#8fd4fb' }], ['path', { d: 'M12 7.5v8.5M8 11.5h8', wash: 'none' }]],
   hospitality: [['path', { d: 'M8 9h8c3.5 3 5 6 4.5 9-.3 2-1.5 3-3.5 3H7c-2 0-3.2-1-3.5-3C3 15 4.5 12 8 9z', wash: '#ff9fb6' }], ['path', { d: 'M8 9C7 6.5 6.5 5 6 3l3.5 1.5L12 3l2.5 1.5L18 3c-.5 2-1 3.5-2 6', wash: '#ffd45e' }], ['path', { d: 'M12 11.5v7.5M8.2 15.2h7.6', wash: 'none' }]],
   // 백발백중 (궁사 스킬): 과녁 한가운데에 꽂힌 화살
-  sureShot: [['circle', { cx: '10', cy: '14', r: '8', wash: '#ffd45e' }], ['path', { d: 'M10 14L20 4', wash: 'none' }], ['path', { d: 'M16.5 7.5V3.5M16.5 7.5h4', wash: 'none' }]],
+  sureShot: [['circle', { cx: '10', cy: '14', r: '8.5', wash: '#ffd45e' }], ['circle', { cx: '10', cy: '14', r: '4.4', wash: '#f2705e', line: 'none' }], ['path', { d: 'M10 14L20.5 3.5', wash: 'none' }], ['path', { d: 'M16.5 7.5V3.5M16.5 7.5h4', wash: 'none' }]],
   // 야성 해방 (사냥꾼 스킬): 귀를 세운 개 얼굴과 그 옆 위로 오르는 화살표
   dogCall: [['path', { d: 'M2.5 4L7 7h5l4.5-3v9.5L12.5 20h-6L2.5 13.5z', wash: '#d49a56' }], ['path', { d: 'M6.8 12v.4M12.2 12v.4M9.5 16.2v.3', wash: 'none' }], ['path', { d: 'M20.5 20V9M17.8 11.6L20.5 9l2.7 2.6', wash: 'none' }]],
   // 벅샷 (석궁수 스킬): 한 점에서 부채꼴로 퍼져 나가는 볼트 세 대
   buckshot: [['path', { d: 'M12 21.5V3M8.5 6.5L12 3l3.5 3.5', wash: 'none' }], ['path', { d: 'M9 18L3 9M2.5 13.5L3 9l4.5 1', wash: 'none' }], ['path', { d: 'M15 18l6-9M21.5 13.5L21 9l-4.5 1', wash: 'none' }]],
-  stairs: [['path', { d: 'M3 20h5v-5h5v-5h5V5h3' }]],
+  stairs: [['path', { d: 'M2 21v-5h6v-5.5h6V5h8v16z', wash: '#e0b07a' }]],
   ladder: [['path', { d: 'M8 3v18' }], ['path', { d: 'M16 3v18' }], ['path', { d: 'M8 7h8' }], ['path', { d: 'M8 12h8' }], ['path', { d: 'M8 17h8' }]],
-  can: [['path', { d: 'M4 10h10v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z' }], ['path', { d: 'M7 10V8a2 2 0 0 1 4 0v2' }], ['path', { d: 'M14 13l5-5' }], ['path', { d: 'M17.5 5.5l3 3' }]],
-  net: [['circle', { cx: '15', cy: '9', r: '6' }], ['path', { d: 'M10.8 13.2L3 21' }], ['path', { d: 'M15 3v12' }], ['path', { d: 'M9 9h12' }]],
-  yard: [['path', { d: 'M6 17v-5.5L12 6l6 5.5V17z', wash: '#ffbe73' }], ['path', { d: 'M10.3 17v-3.5h3.4V17', wash: 'none' }], ['path', { d: 'M2.5 17h19l1 4.5h-21z', wash: '#c9c2b8' }], ['path', { d: 'M8 17l-.6 4.5M16 17l.6 4.5', wash: 'none' }]], // 꾸미기 터 바닥 탭: 돌바닥 위 집
+  can: [['path', { d: 'M2.5 10h12v9a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2z' }], ['path', { d: 'M5 10a3.5 4.5 0 0 1 7 0' }], ['path', { d: 'M14.5 15l5-7' }], ['path', { d: 'M17 6l5 3.5' }]],
+  net: [['circle', { cx: '14.5', cy: '9', r: '7.2' }], ['path', { d: 'M9.3 14.2L2.5 21.5' }], ['path', { d: 'M14.5 1.8v14.4' }], ['path', { d: 'M7.3 9h14.4' }]],
+  yard: [['path', { d: 'M5 16V9.5L12 3l7 6.5V16z', wash: '#ffbe73' }], ['path', { d: 'M10.2 16v-4h3.6v4z', wash: '#8a5a34', line: 'none' }], ['path', { d: 'M1.5 16h21v5.5h-21z', wash: '#c9c2b8' }], ['path', { d: 'M12 16v5.5', wash: 'none' }]], // 꾸미기 터 바닥 탭: 돌바닥 위 집
+  // 동전 두 닢 (앞의 것이 뒤의 것을 가린다)
+  coin: [['path', { d: 'M9.5 5.2a6.4 6.4 0 1 1 7 9.8', wash: '#ffd77a' }], ['circle', { cx: '9', cy: '14.5', r: '7', wash: '#ffd77a' }], ['circle', { cx: '9', cy: '14.5', r: '3', wash: '#f0a030', line: 'none' }]],
 };
 
 const NODES = { ...CUSTOM,
   menu: Menu, x: X, minus: Minus, plus: Plus, attack: Swords, camera: Video, shake: TreeDeciduous, jump: ChevronsUp,
   crouch: ChevronsDown, reload: RefreshCw, shoot: Crosshair, back: ArrowLeft, grab: HandHelping, door: DoorOpen,
   salon: Scissors, clothes: Shirt, hammer: Hammer, hall: Landmark, shop: Store, chair: Armchair, flower: Flower,
-  gather: Flower2, pill: Pill, ranch: PawPrint, orchard: Apple, ribbon: Ribbon, lock: Lock, talk: MessageCircle,
+  gather: Flower2, pill: Pill, ranch: PAW, orchard: Apple, ribbon: Ribbon, lock: Lock, talk: MessageCircle,
   bot: Bot, cart: ShoppingCart, flask: FlaskConical, anvil: Anvil, palette: Palette, box: Package, donate: HeartHandshake,
   home: House, tent: Tent, sparkles: Sparkles, axe: Axe, fish: Fish, bug: Bug, shovel: Shovel, pickaxe: Pickaxe,
-  water: Droplets, balloon: Balloon, coin: Coins, sun: Sun, keyboard: Keyboard, sort: ArrowDownWideNarrow, board: ClipboardList, cafe: Coffee, book: BookOpen, claw: Joystick, gacha: Gift,
+  water: Droplets, balloon: Balloon, sun: Sun, keyboard: Keyboard, sort: ArrowDownWideNarrow, board: ClipboardList, cafe: Coffee, book: BookOpen, claw: Joystick, gacha: Gift,
   trade: ArrowLeftRight, send: Send, snail: Snail,
   brush: Brush, eraser: Eraser, image: ImageUp, undo: Undo2, trash: Trash2, bucket: PaintBucket,
 };

@@ -67,6 +67,7 @@ function portraits(look, list) {
     c.setTool(TOOLS.indexOf(tool));
     if (anim !== null) c.setAnim(anim);
     for (let i = 0; i < t * 60; i++) c.update(1 / 60);
+    c.root.position.y = 0; // update 가 땅 곡률만큼 내린 것 되돌리기: 들판처럼 (0, 0)에서 먼 곳에서 열면 화면 아래로 사라진다
     scene.add(c.root);
     // 사냥꾼: 백구 사냥개가 주인 왼쪽 앞에 앉아 같은 쪽을 본다
     const dog = extra.dog ? createDog({ coat: 0, outlineScale: 0.65 }) : null;

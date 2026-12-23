@@ -124,7 +124,7 @@ import { ICO, fillIcons } from './icons.js';
 import { SHARP, sharpener } from './sharp.js';
 import { createShield } from './shield.js'; // 보호막 (체력보다 먼저 깎임)
 import { startEmojiIcons } from './emoji-icons.js';
-import { itemSvg, toolSvg, armorSvg, houseSvg } from './item-icons.js';
+import { itemSvg, toolSvg, armorSvg, houseSvg, clothSvg } from './item-icons.js';
 import { MACE, MACE_LEAP } from './villager/mace-actions.js'; // 퇴마사 메이스 3타 박자 · 심판의 일격
 import { CROSS_TOOL, isCross, crossAtk, healAmount, blessAmount, barrierAmount } from '../../shared/healer.js';
 import { eul, eun, iga, ro } from '../../shared/josa.js';
@@ -4325,7 +4325,7 @@ function renderShop() {
   const send = (t, m) => room?.send(t, m);
   if (shopOpen === 'museum') renderMuseumPanel(shopPanel, { tab: inRoom === MUSEUM_LOT ? museumTab : null, bag, museum: villageBuild?.museum, lv: buildLevel(villageBuild, 'museum'), send });
   else if (shopOpen === 'flower') renderFlowerPanel(shopPanel, { tab: flowerTab, bag, money, lv: buildLevel(villageBuild, 'seed'), send, setTab: (t) => { flowerTab = t; renderShop(); } });
-  else if (shopOpen === 'shop') renderShopPanel(shopPanel, { tab: shopTab, bag, money, own: ownTools, up: myUp, en: myEn, shopLv: buildLevel(villageBuild, 'shop'), send, setTab: (t) => { shopTab = t; renderShop(); } });
+  else if (shopOpen === 'shop') renderShopPanel(shopPanel, { tab: shopTab, icon: itemIcon, bag, money, own: ownTools, up: myUp, en: myEn, shopLv: buildLevel(villageBuild, 'shop'), send, setTab: (t) => { shopTab = t; renderShop(); } });
   else if (shopOpen === 'deco') renderDecoPanel(shopPanel, { lot: myLot, home: homeList.get(myLot)?.home ?? newHome(), floor: inFloor, bag, lv: buildLevel(villageBuild, 'workshop'), shop: buildLevel(villageBuild, 'shop'), money, send });
   else if (shopOpen === 'home') renderHomePanel(shopPanel, { home: myHome() ?? newHome(), bag, send });
   else if (shopOpen === 'hall') renderHallPanel(shopPanel, { home: myHome(), money, lv: levelOf(myXp).lv, send });
@@ -4944,7 +4944,7 @@ function toggleRaidMenu() {
 const mailPanel = $id('mail-panel');
 let myMail = [], mailOpen = 0;
 const escH = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const mailItemName = ([k, id, n]) => (k === 'cl' ? `🎁 ${CLOTH_BY_ID[id]?.name ?? id}` : k === 'c' ? `💰 ${n.toLocaleString()}원` : `📦 ${itemName(id) ?? id}${n > 1 ? ` ×${n}` : ''}`);
+const mailItemHtml = ([k, id, n]) => (k === 'cl' ? `${clothSvg(CLOTH_BY_ID[id]) ?? ei('🎁')} ${escH(CLOTH_BY_ID[id]?.name ?? id)}` : k === 'c' ? `${ei('💰')} ${n.toLocaleString()}원` : `${itemIcon(id).icon} ${escH(itemName(id) ?? id)}${n > 1 ? ` ×${n}` : ''}`);
 function setMailBadge(n) {
   for (const id of ['menu-badge', 'mail-badge']) { const b = $id(id); b.textContent = n; b.classList.toggle('hidden', !n); }
 }
@@ -4955,7 +4955,7 @@ function renderMail() {
   mailPanel.innerHTML = `<h3>우편함 <small>${myMail.length}통</small>${left > 1 ? '<button type="button" data-mail-all>모두 받기</button>' : ''}</h3>`
     + (myMail.length ? [...myMail].reverse().map((m) => `<div class="mail${!m.read || !m.got ? ' new' : ''}${m.got ? ' got' : ''}" data-mail="${m.i}">`
       + `<div class="mail-head"><b>${!m.read ? (ei('🔴') + ' ') : ''}${escH(m.title)}</b><small>${escH(m.from)} · ${when(m.t)}</small></div>`
-      + (mailOpen === m.i ? `<div class="mail-body"><p>${escH(m.text)}</p>${m.items.length ? `<div class="mail-items">${m.items.map((x) => `<span>${emojiHtml(escH(mailItemName(x)))}</span>`).join('')}</div>` : ''}`
+      + (mailOpen === m.i ? `<div class="mail-body"><p>${escH(m.text)}</p>${m.items.length ? `<div class="mail-items">${m.items.map((x) => `<span>${mailItemHtml(x)}</span>`).join('')}</div>` : ''}`
         + `<div class="pop-btns">${m.got ? `<button type="button" class="sub" data-mail-del="${m.i}">지우기</button>` : ''}${m.items.length ? `<button type="button" data-mail-take="${m.i}"${m.got ? ' disabled' : ''}>${m.got ? '받았어요' : '받기'}</button>` : ''}</div></div>` : '')
       + '</div>').join('') : '<p class="inv-help">우편이 없어요.<br>레이드 보상 같은 선물이 오면 여기로 와요</p>');
   for (const el of mailPanel.querySelectorAll('[data-mail]')) el.onclick = (e) => {
@@ -6397,7 +6397,7 @@ function logChat(name, text, sys) {
 }
 // 채팅창 접기·펴기 (접으면 쓰는 칸만). 다음에 들어와도 그대로
 const chatBox = $id('chat');
-chatBox.classList.toggle('min', store.get(localStorage, 'chatMin') === '1');
+chatBox.classList.toggle('min', (store.get(localStorage, 'chatMin') ?? (matchMedia('(max-width: 600px)').matches ? '1' : '0')) === '1'); // 휴대폰은 펴 두면 행동 단추를 덮어서 접은 채 시작
 $id('chat-min').addEventListener('click', () => {
   const min = chatBox.classList.toggle('min');
   $id('chat-min').innerHTML = min ? ICO.plus : ICO.minus;

@@ -16,11 +16,15 @@ import { LOANS, STAGE_NAMES, HOUSE_NEED_LV, houseItem } from '../../shared/house
 import { ENH_MAX, ENH_DROP, enhCap, enhKind, enhCost, enhName, enhStep, enhOdds, cannotEnhance } from '../../shared/forge.js';
 import { WINGS, WING_KEYS, donatedCount, museumTotal, museumStage, toNextStage, MUSEUM_STAGES } from '../../shared/museum.js';
 import { ICO } from './icons.js';
-import { toolSvg } from './item-icons.js';
+import { toolSvg, itemSvg, armorSvg } from './item-icons.js';
 import { eul, ro } from '../../shared/josa.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const fmtC = (n) => `${Number(n || 0).toLocaleString('ko-KR')}${MONEY}`;
+// 이름 앞 그림: 가진 장비 (돌·곰발톱으로 바꾼 것은 그 그림) · 만드는 법 (가방은 단계마다 그림이 따로 없어 이름만)
+const gearPic = (id, up = []) => toolSvg(id, up.includes(id)) ?? armorSvg(ARMOR_BY_ID[id]) ?? '';
+const OTHER_PIC = { woodnet: ei('🕸'), arrows: ei('➶'), bolts: ei('🔩'), zapGrip: ei('⚡') };
+const makePic = (r) => (r.armor ? armorSvg(ARMOR_BY_ID[r.armor]) : r.tool || r.up ? toolSvg(r.tool ?? r.up, !!r.up) : OTHER_PIC[r.id]) ?? OTHER_PIC[r.id] ?? '';
 
 // ── 상점 계산대: 상점 건물(처음부터 지어져 있음, client/src/build.js) 앞에서 X로 상점 창을 연다. 사람 상인은 두지 않는다 ──
 
@@ -29,7 +33,7 @@ function goodsRows(bag, money) {
   let h = '';
   for (const g of GOODS) {
     const have = bag.get(g.item) ?? 0;
-    h += `<div class="shop-row"><div class="nm">${esc(g.name)}${have ? ` <small>가방 ${have}</small>` : ''}<span class="pr">${fmtC(g.price)}</span></div>`
+    h += `<div class="shop-row"><div class="nm">${itemSvg(g.item) ?? ''} ${esc(g.name)}${have ? ` <small>가방 ${have}</small>` : ''}<span class="pr">${fmtC(g.price)}</span></div>`
       + `<p class="note">${brHtml(esc(g.note), 30)}</p>`
       + `<div class="btns"><button type="button" data-buy="${g.id}" data-n="1" ${money >= g.price ? '' : 'disabled'}>사기</button>`
       + `<button type="button" data-buy="${g.id}" data-n="5" ${money >= g.price * 5 ? '' : 'disabled'}>5개</button></div></div>`;
@@ -47,7 +51,7 @@ export function renderFlowerPanel(el, { tab = 'buy', bag, money, lv = 0, send, s
     if (!seeds.length) h += '<p class="inv-help">가방에 꽃씨가 없어요.<br>교배로 얻은 색 꽃씨도 여기서 팔 수 있어요.</p>';
     for (const [id, n] of seeds) {
       const p = sellPrice(id);
-      h += `<div class="shop-row"><div class="nm">${esc(SEED_BY_ID[id].name)} <small>×${n}</small><span class="pr">${fmtC(p)}</span></div>`
+      h += `<div class="shop-row"><div class="nm">${itemSvg(id) ?? ''} ${esc(SEED_BY_ID[id].name)} <small>×${n}</small><span class="pr">${fmtC(p)}</span></div>`
         + `<div class="btns"><button type="button" data-sell="${esc(id)}" data-n="1">1개</button>`
         + (n > 1 ? `<button type="button" data-sell="${esc(id)}" data-n="${n}">전부 (${fmtC(p * n)})</button>` : '') + '</div></div>';
     }
@@ -71,14 +75,14 @@ export function renderMuseumPanel(el, { tab = null, bag, museum, lv = 0, send })
     if (lv < W.lv) { h += `<p class="note">박물관이 ${lvGa(W.lv)} 되면 열려요</p>`; continue; }
     const mine = W.list.filter((s) => (bag.get(s.id) ?? 0) > 0 && !museum?.[k]?.[s.id]);
     if (!mine.length) h += '<p class="note">가방에 새로 기증할 것이 없어요</p>';
-    for (const s of mine) h += `<div class="shop-row"><div class="nm">${esc(s.name)} <small>×${bag.get(s.id)}</small></div><div class="btns"><button type="button" data-give="${esc(s.id)}">기증</button></div></div>`;
+    for (const s of mine) h += `<div class="shop-row"><div class="nm">${itemSvg(s.id) ?? ''} ${esc(s.name)} <small>×${bag.get(s.id)}</small></div><div class="btns"><button type="button" data-give="${esc(s.id)}">기증</button></div></div>`;
   }
   h += '<p class="inv-help">같은 생물은 반에서 한 번만 기증돼요.<br>기증한 생물은 로비 벽 문 너머 전시관에서 구경해요.</p>';
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-give]')) b.onclick = () => send('museumGive', b.dataset.give);
 }
 // ── 상점 창: 팔기(가방에서 모은 것) · 사기(꽃씨) ──
-export function renderShopPanel(el, { tab, bag, money, own, up = [], en = {}, shopLv = 1, send, setTab }) {
+export function renderShopPanel(el, { tab, icon, bag, money, own, up = [], en = {}, shopLv = 1, send, setTab }) {
   let h = `<h3>상점 Lv${shopLv} <small>가진 돈 <b class="shop-money">${fmtC(money)}</b></small></h3>`;
   h += `<div class="shop-tabs sub-tabs"><button type="button" data-tab="sell" class="${tab === 'sell' ? 'on' : ''}">팔기</button><button type="button" data-tab="buy" class="${tab === 'buy' ? 'on' : ''}">사기</button></div>`;
   if (tab === 'sell') {
@@ -88,12 +92,12 @@ export function renderShopPanel(el, { tab, bag, money, own, up = [], en = {}, sh
     if (!all.length && !own.some((t) => toolSell(t, up))) h += '<p class="inv-help">아직 팔 물건이 없어요.<br>과일·꽃·곤충·물고기·화석을 모아 와요!</p>';
     for (const [id, n] of items) {
       const p = sellPrice(id);
-      h += `<div class="shop-row"><div class="nm">${esc(itemName(id))} <small>×${n}</small><span class="pr">${fmtC(p)}</span></div>`
+      h += `<div class="shop-row"><div class="nm">${icon(id).icon} ${esc(itemName(id))} <small>×${n}</small><span class="pr">${fmtC(p)}</span></div>`
         + `<div class="btns"><button type="button" data-sell="${esc(id)}" data-n="1">1개</button>`
         + (n > 1 ? `<button type="button" data-sell="${esc(id)}" data-n="${n}">전부 (${fmtC(p * n)})</button>` : '') + '</div></div>';
     }
     for (const [id, n] of shut) { // 상점 레벨이 모자라 아직 못 파는 것
-      h += `<div class="shop-row owned"><div class="nm">${esc(itemName(id))} <small>×${n}</small><span class="pr">${fmtC(sellPrice(id))}</span></div>`
+      h += `<div class="shop-row owned"><div class="nm">${icon(id).icon} ${esc(itemName(id))} <small>×${n}</small><span class="pr">${fmtC(sellPrice(id))}</span></div>`
         + `<p class="note">${esc(cannotSell(id, shopLv))}</p></div>`;
     }
     const bulk = items.filter(([id]) => !sellAllSkip(id)); // 집 부품·가구·목재는 '모두 팔기'에서 뺀다 (모아 둔 재료를 한 번에 날리지 않게, 줄마다 따로 판다)
@@ -102,7 +106,7 @@ export function renderShopPanel(el, { tab, bag, money, own, up = [], en = {}, sh
     if (tools.length) h += '<p class="inv-help">도구·무기 <small>(팔면 강화도 사라져요. 작업대에서 다시 만들 수 있어요)</small></p>';
     for (const [t, x] of tools) {
       const nm = `${en[t] ? `+${en[t]} ` : ''}${x.name}`;
-      h += `<div class="shop-row"><div class="nm">${esc(nm)}<span class="pr">${fmtC(x.price)}</span></div>`
+      h += `<div class="shop-row"><div class="nm">${gearPic(t, up)} ${esc(nm)}<span class="pr">${fmtC(x.price)}</span></div>`
         + `<div class="btns"><button type="button" data-selltool="${esc(t)}" data-nm="${esc(nm)}" data-pr="${x.price}">팔기</button></div></div>`;
     }
     h += `<p class="inv-help">흔한 목재와 돌멩이는 팔 수 없어요.<br>목재·광물·집 부품·가구는 '모두 팔기'에서 빠져요.</p>`;
@@ -182,7 +186,7 @@ export function renderMakePanel(el, { tab = null, sub = null, setSub = null, bag
     // 아직 열리지 않은 것 (작업장 레벨이나 내 레벨이 모자람): 이름과 잠금 표시만 보이고 설명·재료·값은 숨긴다
     const locked = !owned && ((r.lv ?? 0) > smith || (r.minLv && lv < r.minLv) || (r.up && lv < (STONE_UP[r.up]?.lv ?? 0)) || (r.job && lv < JOB_LEVEL) || (r.j2 && !j2 && !job2MakeStep(r, jq, js)));
     if (locked) { h += `<div class="shop-row owned"><div class="nm">${ei('🔒')} ${esc(r.name)}</div>${why ? `<p class="note">${esc(why)}</p>` : ''}</div>`; continue; }
-    h += `<div class="shop-row${owned ? ' owned' : ''}"><div class="nm">${esc(r.name)}</div>${costChips(r.cost, price, bag)}`
+    h += `<div class="shop-row${owned ? ' owned' : ''}"><div class="nm">${makePic(r)} ${esc(r.name)}</div>${costChips(r.cost, price, bag)}`
       + `<p class="note">${brHtml(esc(r.note), 30)}</p>`
       + (owned ? '<p class="note ok">✔ 가지고 있어요</p>'
         : `<div class="btns"><button type="button" data-make="${r.id}" ${why ? 'disabled' : ''}>만들기</button>${why && why !== LACK ? `<span class="note">${esc(why)}</span>` : ''}</div>`)
@@ -209,7 +213,7 @@ export function renderForgePanel(el, { tab = 'enh', bag, own, up = [], armors = 
     if (!fix.length) h += '<p class="inv-help">고칠 닳은 도구가 없어요.<br>도구를 쓰다 보면 닳아요.</p>';
     for (const [t, left, max, r] of fix) {
       const why = cannotRepair(t, left, { bag, own, shop, money, up });
-      h += `<div class="shop-row"><div class="nm">${esc(r.name)} <small>${left}/${max}</small></div>${costChips(r.cost, makePrice(r, shop), bag)}`
+      h += `<div class="shop-row"><div class="nm">${gearPic(t, up)} ${esc(r.name)} <small>${left}/${max}</small></div>${costChips(r.cost, makePrice(r, shop), bag)}`
         + `<div class="btns"><button type="button" data-repair="${esc(t)}" data-left="${left}" ${why ? 'disabled' : ''}>고치기</button>${why && why !== LACK ? `<span class="note">${esc(why)}</span>` : ''}</div></div>`;
     }
     h += '<p class="inv-help">많이 닳을수록 재료와 값이 더 들어요.</p>';
@@ -223,7 +227,7 @@ export function renderForgePanel(el, { tab = 'enh', bag, own, up = [], armors = 
       const top = n >= ENH_MAX;
       const c = top ? null : enhCost(id, n, up);
       const why = cannotEnhance(id, { own, armors, up, en, forge, shop, bag, money });
-      h += `<div class="shop-row${top ? ' owned' : ''}"><div class="nm">${n ? `<b>+${n}</b> ` : ''}${esc(enhName(id, up))} <small>한 단계: ${esc(enhStep(id, up))}</small></div>`
+      h += `<div class="shop-row${top ? ' owned' : ''}"><div class="nm">${gearPic(id, up)} ${n ? `<b>+${n}</b> ` : ''}${esc(enhName(id, up))} <small>한 단계: ${esc(enhStep(id, up))}</small></div>`
         + (top ? `<p class="note ok">✔ +${ENH_MAX} 다 강화했어요</p>`
           : `${costChips(c.cost, makePrice(c, shop), bag)}<p class="note">+${n} → +${n + 1} · ${esc(enhOdds(n))}</p>`
           + `<div class="btns"><button type="button" data-enh="${esc(id)}" ${why ? 'disabled' : ''}>강화</button>${why && why !== LACK ? `<span class="note">${esc(why)}</span>` : ''}</div>`)
@@ -247,7 +251,7 @@ export function renderPharmPanel(el, { bag, lv = 0, shop = 0, money = 0, send })
     const why = cannotMake(r, { bag, own: [], lv: 0, smith: lv, shop, money });
     if (r.lv > lv) { h += `<div class="shop-row owned"><div class="nm">${ei('🔒')} ${esc(r.name)}</div><p class="note">${esc(why)}</p></div>`; continue; }
     const price = makePrice(r, shop);
-    h += `<div class="shop-row"><div class="nm"><span style="color:${r.color}">●</span> ${esc(r.name)}${have ? ` <small>가방 ${have}</small>` : ''}</div>${costChips(r.cost, price, bag)}`
+    h += `<div class="shop-row"><div class="nm">${itemSvg(r.id) ?? ''} ${esc(r.name)}${have ? ` <small>가방 ${have}</small>` : ''}</div>${costChips(r.cost, price, bag)}`
       + `<p class="note">${brHtml(esc(r.note), 30)}</p>`
       + `<div class="btns"><button type="button" data-make="${r.id}" ${why ? 'disabled' : ''}>달이기</button>${why && why !== LACK ? `<span class="note">${esc(why)}</span>` : ''}</div></div>`;
   }
