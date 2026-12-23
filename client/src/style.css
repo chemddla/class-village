@@ -1492,9 +1492,23 @@ body:has(#burger-game:not(.hidden)) #toast { z-index: 60; } /* 주방 화면 위
 .art-size i { display: block; border-radius: 50%; background: var(--ink); }
 .art-end { justify-content: flex-end; }
 #art-modal .art-end button.main { background: #ffc14d; padding: 8px 18px; font-size: 15px; }
-.art-view img { display: block; width: 100%; aspect-ratio: 4 / 3; max-height: 70vh; object-fit: contain; background: #fff; border: 10px solid #e0b24a; border-radius: 6px; box-sizing: border-box; }
+.art-view img { display: block; width: min(100%, calc(50vh * 4 / 3)); margin: 0 auto; aspect-ratio: 4 / 3; object-fit: cover; background: #fff; border: 10px solid #e0b24a; border-radius: 6px; box-sizing: border-box; }
 .art-view p { margin: 8px 0; text-align: center; font-size: 16px; }
 .art-count { color: var(--muted); font-size: 13px; }
+.art-view h3 { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.art-view h3 svg { width: 26px; height: 26px; }
+.art-gap { flex: 1; }
+#art-modal .art-like:disabled { cursor: default; opacity: 0.75; }
+.art-talk { list-style: none; margin: 8px 0; padding: 0; max-height: 22vh; overflow: auto; font-size: 14px; }
+.art-talk li { display: flex; align-items: center; gap: 6px; padding: 4px 2px; border-bottom: 1px solid #efe5d2; }
+.art-talk li b { flex-shrink: 0; }
+.art-talk li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.art-talk .none { color: var(--muted); border: 0; }
+#art-modal .art-talk button { padding: 4px; background: none; }
+.art-view form input { flex: 1; min-width: 0; padding: 8px 10px; border: 2px solid #e6dcc8; border-radius: 10px; background: #fff; font: inherit; font-size: 16px; /* 16px 보다 작으면 아이패드가 화면을 확대한다 */ color: var(--ink); }
+.art-view form { flex-wrap: nowrap; }
+.art-view form button { flex-shrink: 0; }
+body:has(#art-modal) #toast { z-index: 51; } /* 댓글을 못 단 까닭이 창 뒤에 숨지 않게 */
 /* ── 카페: 앉아 있는 동안 화면 아래 가운데 작은 창 (client/src/cafe.js createCafeBar) ── */
 #cafe-bar {
   position: fixed; left: 50%; bottom: max(150px, calc(env(safe-area-inset-bottom) + 140px)); transform: translateX(-50%); z-index: 4;

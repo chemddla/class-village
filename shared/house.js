@@ -696,9 +696,11 @@ export function gachaBlocked(x, z, r = 0.3) {
 export const GALLERY_LOT = 87;
 export const GALLERY_ROOM = { x: -75, z: -180, w: 16, d: 10 };
 export const GALLERY_EASEL = { x: -75, z: -180.4, w: 1.0, d: 0.7 };
+export const GALLERY_STAR = { x: -77.4, z: -180.6, w: 1.7, d: 0.5 }; // 이젤 왼쪽 '이번 주 그림' 전시대
 export const GALLERY_SOLIDS = [
   [GALLERY_EASEL.x, GALLERY_EASEL.z, GALLERY_EASEL.w, GALLERY_EASEL.d],
   [-73.7, -180.4, 0.8, 0.6], // 이젤 오른쪽 물감 탁자
+  [GALLERY_STAR.x, GALLERY_STAR.z, GALLERY_STAR.w, GALLERY_STAR.d],
   [-79.5, -179.4, 1.7, 0.5], // 왼쪽 감상 의자
   [-70.5, -179.4, 1.7, 0.5], // 오른쪽 감상 의자
   [-82.4, -175.6, 0.6, 0.6], // 앞 왼쪽 화분

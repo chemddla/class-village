@@ -1,10 +1,11 @@
 // 미술관 안 (화면): 학생 그림을 거는 밝은 전시실. 자리·막힘·액자 자리는 shared/house.js GALLERY_*
 // 바닥: 밝은 나무 마루 · 벽: 아래 나무 징두리 + 위 따뜻한 흰 회벽 · 맨 위 조명 레일과 작은 조명 (액자 줄마다)
 // 뒤 벽과 양옆 벽: 두 줄 액자 42개 (금빛·나무 테를 번갈아, 흰 매트 · 아래 이름표). 그림이 없는 액자는 빈 캔버스
+// 이젤 왼쪽: 이번 주 그림 전시대 (큰 금빛 액자 · 붉은 깔개 · 간판). 지난주 좋아요 1등 그림 (server/gallery.js)
 // 가운데: 이젤 (그리다 만 해·언덕 그림 · 받침에 팔레트) · 오른쪽 물감 탁자 (물감 통 · 붓 꽂이) · 양옆 감상 의자 · 앞 구석 화분 · 가운데 깔개
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { GALLERY_ROOM, GALLERY_EASEL, GALLERY_FRAMES } from '../../shared/house.js';
+import { GALLERY_ROOM, GALLERY_EASEL, GALLERY_STAR, GALLERY_FRAMES } from '../../shared/house.js';
 import { hangOrder } from '../../shared/gallery.js';
 import { paint, vertexColorToon, addOutline, basic } from './materials.js';
 import { fillTextEmoji } from './emoji-icons.js';
@@ -15,6 +16,7 @@ const ball = (r, x, y, z, color, sx = 1, sy = 1, sz = 1, seg = 8) => paint(new T
 const WALL_H = 3.4, LOW = 0.9;
 const PLASTER = 0xf4eee4, WAIN = 0xb98a5a, WAIN_D = 0x8f6640, FLOOR_A = 0xd9b98a, FLOOR_B = 0xcfae7e, TRIM = 0xfbf7ef, GOLD = 0xe0b24a, WOOD = 0x9a6a40, WOOD_D = 0x6e4a2c;
 export const PIC_W = 0.88, PIC_H = 0.66; // 그림 크기 (m, shared/gallery.js ART_W : ART_H 와 같은 4:3)
+const STAR_W = 1.32, STAR_H = 0.99, STAR_Y = 1.42; // 이번 주 그림 크기 · 가운데 높이
 const FRAME = 0.09; // 액자 테 두께
 const ROT = { z: 0, 'x+': Math.PI / 2, 'x-': -Math.PI / 2 }; // 액자가 보는 쪽 (앞이 +z 인 모양을 돌린다)
 let seed = 5;
@@ -85,6 +87,14 @@ function roomGeometry() {
     parts.push(paint(new THREE.CylinderGeometry(0.13, 0.13, 0.015, 16).scale(1.3, 1, 1).translate(x - 0.18, 0.81, cz + 0.13), 0xd8b080));
     [[0xe84a4a, -0.05], [0xf0c040, 0.03], [0x4a8ae8, 0.1], [0x5ab85a, -0.1]].forEach(([c, dx], k) => parts.push(ball(0.022, x - 0.18 + dx, 0.825, cz + 0.11 + (k % 2) * 0.05, c, 1, 0.4, 1)));
     for (const [dx, c] of [[0.12, 0xe84a4a], [0.22, 0x4a8ae8]]) parts.push(paint(new THREE.CylinderGeometry(0.008, 0.008, 0.26, 5).rotateZ(Math.PI / 2 - 0.2).translate(x + dx, 0.82, cz + 0.13), WOOD), ball(0.015, x + dx + 0.13, 0.85, cz + 0.13, c)); }
+  // ── 이번 주 그림 전시대: 붉은 깔개 · 받침 · 다리 둘 · 큰 금빛 액자 · 위 간판 · 아래 이름표 판 · 모서리 금구슬 ──
+  { const { x, z } = GALLERY_STAR, ow = STAR_W + 0.28, oh = STAR_H + 0.28;
+    parts.push(box(1.7, 0.02, 1.3, x, 0.128, z + 0.85, 0xe0b24a), box(1.56, 0.022, 1.18, x, 0.13, z + 0.85, 0xb8423a));
+    parts.push(box(1.6, 0.14, 0.46, x, 0.18, z, 0xfbf8f0), box(1.7, 0.05, 0.5, x, 0.27, z, GOLD));
+    for (const s of [-1, 1]) parts.push(box(0.09, 2.2, 0.09, x + s * 0.6, 1.35, z - 0.06, WOOD_D));
+    parts.push(box(ow, oh, 0.08, x, STAR_Y, z, GOLD), box(STAR_W + 0.08, STAR_H + 0.08, 0.03, x, STAR_Y, z + 0.04, 0xfbf8f0));
+    parts.push(box(1.34, 0.3, 0.06, x, STAR_Y + oh / 2 + 0.2, z, 0xb8423a), box(1.3, 0.2, 0.06, x, 0.5, z + 0.02, GOLD));
+    for (const a of [-1, 1]) for (const b of [-1, 1]) parts.push(ball(0.09, x + a * ow / 2, STAR_Y + b * oh / 2, z + 0.02, 0xf5cc62)); }
   // ── 물감 탁자 (이젤 오른쪽): 상판 · 다리 · 물감 통 다섯 · 붓 꽂이 · 물통 ──
   { const x = -73.7, z = -180.4, y = 0.72;
     parts.push(box(0.8, 0.05, 0.6, x, y, z, WOOD));
@@ -112,27 +122,28 @@ function roomGeometry() {
   return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
 }
 
-// 이름표 글씨 (작은 캔버스 그림)
-function nameTexture(text) {
+// 이름표 글씨 (작은 캔버스 그림) · px 글자 크기
+function nameTexture(text, { w = 256, h = 56, px = 42, bg = '#f6efdc', ink = '#4a3a2a' } = {}) {
   const cv = document.createElement('canvas');
-  cv.width = 256; cv.height = 56;
+  cv.width = w; cv.height = h;
   const g = cv.getContext('2d');
-  g.fillStyle = '#f6efdc';
+  g.fillStyle = bg;
   g.fillRect(0, 0, cv.width, cv.height);
-  g.fillStyle = '#4a3a2a';
-  g.font = "bold 42px 'Maplestory', 'Malgun Gothic', sans-serif";
+  g.fillStyle = ink;
+  g.font = `bold ${px}px 'Maplestory', 'Malgun Gothic', sans-serif`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
-  fillTextEmoji(g, text, cv.width / 2, cv.height / 2 + 2, () => { tex.needsUpdate = true; });
+  const lines = text.split('\n');
+  lines.forEach((s, i) => fillTextEmoji(g, s, w / 2, h / 2 + 2 + (i - (lines.length - 1) / 2) * px * 1.5, () => { tex.needsUpdate = true; }));
   return tex;
 }
 
 export function createGalleryView(scene) {
   let group = null;
   const slots = []; // 액자마다 { pic, tag, img, name }
-  let gallery = {};
+  let gallery = {}, best = null, star = null; // best: 이번 주 그림 · star: 전시대의 { pic, tag }
   const loader = new THREE.TextureLoader();
   const blank = basic(0xf3eee2);
   function build() {
@@ -153,8 +164,18 @@ export function createGalleryView(scene) {
       tag.visible = false;
       slots.push({ pic, tag, img: null, name: null });
     });
+    const flat = (w, h, y, off, map) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), basic(0xffffff, { map }));
+      m.position.set(GALLERY_STAR.x, y, GALLERY_STAR.z + off);
+      m.frustumCulled = false;
+      group.add(m);
+      return m;
+    };
+    flat(1.26, 0.24, STAR_Y + STAR_H / 2 + 0.34, 0.034, nameTexture('이번 주 그림', { w: 504, h: 96, px: 70, bg: '#b8423a', ink: '#fff3cf' }));
+    star = { pic: flat(STAR_W, STAR_H, STAR_Y, 0.06, null), tag: flat(1.22, 0.14, 0.5, 0.054, null) };
     scene.add(group);
     paintAll();
+    paintBest();
   }
   // 거는 차례대로 액자에 그림·이름 (바뀐 것만 다시 읽는다)
   function paintAll() {
@@ -179,11 +200,20 @@ export function createGalleryView(scene) {
       }
     });
   }
+  function paintBest() {
+    if (!star) return;
+    const put = (m, map) => { m.material.map?.dispose(); m.material.dispose(); m.material = basic(0xffffff, { map }); };
+    const pic = best ? loader.load(best.img) : nameTexture('좋아요를 가장 많이\n받은 그림이\n다음 주에 여기 걸려요', { w: 480, h: 360, px: 40 });
+    pic.colorSpace = THREE.SRGBColorSpace;
+    put(star.pic, pic);
+    put(star.tag, nameTexture(best ? `${best.n} · 좋아요 ${best.like}개` : '친구 그림에 좋아요를 눌러요', { w: 488, h: 56, px: 36 }));
+  }
   return {
     show(v) {
       if (v && !group) build();
       if (group) group.visible = !!v;
     },
     update(g) { gallery = g ?? {}; paintAll(); },
+    setBest(b) { if (b !== best) { best = b; paintBest(); } },
   };
 }

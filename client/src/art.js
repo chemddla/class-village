@@ -1,6 +1,6 @@
-// 미술관 화면: 이젤 창 (내 그림 · 그리기 · 사진 올리기 · 내리기) · 그림판 (붓 · 지우개 · 채우기 · 되돌리기) · 그림 크게 보기 (◀ ▶ 로 넘김)
+// 미술관 화면: 이젤 창 (내 그림 · 그리기 · 사진 올리기 · 내리기) · 그림판 (붓 · 지우개 · 채우기 · 되돌리기) · 그림 크게 보기 (◀ ▶ 로 넘김 · 좋아요 · 댓글) · 이번 주 그림
 // 그림은 ART_W × ART_H JPEG 데이터 주소로 줄여 서버에 artPut (shared/gallery.js · server/gallery.js)
-import { ART_W, ART_H, ART_MAX, hangOrder } from '../../shared/gallery.js';
+import { ART_W, ART_H, ART_MAX, TALK_MAX, hangOrder } from '../../shared/gallery.js';
 import { GALLERY_FRAMES } from '../../shared/house.js';
 import { ICO } from './icons.js';
 import { askBox } from './ask.js';
@@ -14,7 +14,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 export function renderArtPanel(el, { gallery, mine, lv, onDraw, onPhoto, onDel }) {
   const me = gallery && mine ? gallery[mine] : null, n = gallery ? Object.keys(gallery).length : 0;
   el.innerHTML = `<h3>미술관 Lv${lv} <small>내 그림 한 장을 벽 액자에 걸어요 · 걸린 그림 <b>${gallery ? n : '…'} / ${GALLERY_FRAMES.length}</b></small></h3>
-    ${me ? `<img class="art-mine" alt="내 그림" src="${esc(me.img)}"><p class="inv-help">지금 걸린 내 그림이에요. 새로 걸면 이 그림과 바뀌어요</p>` : '<p class="inv-help">아직 건 그림이 없어요. 직접 그리거나, 종이에 그린 그림을 사진으로 찍어 올려요</p>'}
+    ${me ? `<img class="art-mine" alt="내 그림" src="${esc(me.img)}"><p class="inv-help">지금 걸린 내 그림이에요 (좋아요 ${me.like.length} · 댓글 ${me.say.length}). 새로 걸거나 고쳐 걸면 이 그림과 바뀌고, 좋아요와 댓글도 새로 시작해요</p>` : '<p class="inv-help">아직 건 그림이 없어요. 직접 그리거나, 종이에 그린 그림을 사진으로 찍어 올려요</p>'}
     <div class="art-btns">
       <button data-art="draw">${ICO.brush}<span>${me ? '새로 그리기' : '그림 그리기'}</span></button>
       ${me ? `<button data-art="edit">${ICO.palette}<span>내 그림 고치기</span></button>` : ''}
@@ -177,22 +177,49 @@ function flood(g, x0, y0, hex) {
   g.putImageData(im, 0, 0);
 }
 
-// ── 크게 보기: 걸린 그림을 거는 차례대로 (at = 액자 번호) · ◀ ▶ (← → 키) 로 넘긴다 ──
-export function openViewer(gallery, at) {
-  const list = hangOrder(gallery);
-  if (!list.length) return;
-  let i = Math.min(Math.max(0, at), list.length - 1);
+// ── 크게 보기: 걸린 그림을 거는 차례대로 (at = 액자 번호) · ◀ ▶ (← → 키) 로 넘긴다 · 좋아요 · 댓글 ──
+// gallery · mine 은 지금 값을 돌려주는 함수 (보는 동안 바뀐다: refreshViewer) · send(메시지, 내용)
+export function openViewer({ gallery, mine, send }, at) {
+  let key = hangOrder(gallery())[at]?.[0];
+  if (key === undefined) return;
   const el = openModal(`<div class="art-view"><img alt=""><p></p>
-    <div class="art-row art-end"><button data-v="-1">◀</button><span class="art-count"></span><button data-v="1">▶</button><button data-v="0">닫기</button></div></div>`,
+    <div class="art-row"><button class="art-like"></button><span class="art-gap"></span><button data-v="-1" aria-label="앞 그림">◀</button><span class="art-count"></span><button data-v="1" aria-label="다음 그림">▶</button><button data-v="0">닫기</button></div>
+    <ul class="art-talk"></ul>
+    <form class="art-row"><input maxlength="${TALK_MAX}" placeholder="그림을 보고 느낀 점을 남겨 봐요" aria-label="댓글" autocomplete="off"><button>${ICO.send}<span>남기기</span></button></form></div>`,
   (e) => { if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1); });
+  const $ = (q) => el.querySelector(q), box = $('input'), likeBtn = $('.art-like'), img = $('img');
   const show = () => {
-    const [, e] = list[i];
-    el.querySelector('img').src = e.img;
-    el.querySelector('p').textContent = `${e.n}의 그림`;
-    el.querySelector('.art-count').textContent = `${i + 1} / ${list.length}`;
+    const list = hangOrder(gallery()), i = list.findIndex(([k]) => k === key);
+    if (i < 0) { closeModal(); return; } // 보던 그림이 내려갔다
+    const [, e] = list[i], me = mine();
+    if (img.src !== e.img) img.src = e.img;
+    img.alt = `${e.n}의 그림`;
+    $('p').textContent = `${e.n}의 그림`;
+    $('.art-count').textContent = `${i + 1} / ${list.length}`;
+    likeBtn.innerHTML = `${ICO.heart}<span>좋아요 ${e.like.length}</span>`;
+    likeBtn.disabled = key === me; // 내 그림에는 못 누른다
+    likeBtn.classList.toggle('on', e.like.includes(me));
+    likeBtn.setAttribute('aria-pressed', e.like.includes(me));
+    if (e.say.some((c) => c.k === me && c.s === box.value.trim())) box.value = ''; // 내 댓글이 달렸다
+    $('.art-talk').innerHTML = e.say.length ? [...e.say].reverse().map((c) => `<li><b>${esc(c.n)}</b> <span>${esc(c.s)}</span>${c.k === me || key === me ? `<button data-k="${esc(c.k)}" data-at="${c.t}" aria-label="댓글 지우기">${ICO.trash}</button>` : ''}</li>`).join('') : '<li class="none">아직 댓글이 없어요. 첫 댓글을 남겨 봐요</li>';
+    for (const b of el.querySelectorAll('[data-k]')) b.onclick = async () => { const at = key; if (await askBox('이 댓글을 지울까요?', { title: '댓글 지우기', yes: '지우기', no: '그대로 두기' })) send('artSayDel', [at, b.dataset.k, Number(b.dataset.at)]); };
   };
-  const go = (k) => { i = (i + k + list.length) % list.length; show(); };
+  const go = (k) => { const list = hangOrder(gallery()), i = list.findIndex(([o]) => o === key); key = list[(i + k + list.length) % list.length][0]; box.value = ''; show(); };
   for (const b of el.querySelectorAll('[data-v]')) b.onclick = () => (Number(b.dataset.v) ? go(Number(b.dataset.v)) : closeModal());
+  likeBtn.onclick = () => send('artLike', key);
+  $('form').onsubmit = (e) => { e.preventDefault(); if (box.value.trim()) send('artSay', [key, box.value.trim()]); };
+  box.onkeydown = box.onkeyup = (e) => { e.stopPropagation(); if (e.type === 'keydown' && e.key === 'Escape') closeModal(); }; // 글 쓰는 동안 게임 키가 눌리지 않게
   el.onclick = (e) => { if (e.target === el) closeModal(); };
+  modal.refresh = show;
   show();
+}
+export const refreshViewer = () => modal?.refresh?.();
+
+// ── 이번 주 그림 전시대 앞: 크게 보기 (그 주에 뽑힌 그대로. 학생이 새 그림을 걸어도 바뀌지 않는다) ──
+export function openBest(best) {
+  const el = openModal(`<div class="art-view"><h3>${ICO.trophy} 이번 주 그림</h3><img alt="${esc(best.n)}의 그림" src="${esc(best.img)}">
+    <p>${esc(best.n)}의 그림 <span class="art-count">지난주 좋아요 ${best.like}개로 1등</span></p>
+    <div class="art-row art-end"><button>닫기</button></div></div>`);
+  el.querySelector('button').onclick = closeModal;
+  el.onclick = (e) => { if (e.target === el) closeModal(); };
 }

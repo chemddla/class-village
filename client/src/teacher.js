@@ -254,7 +254,7 @@ function renderVillage() {
     return tr;
   }));
 }
-// ── 미술관 그림: 누르면 불러온다 (그림이 커서 30초마다 새로 받지 않는다) · 내리기 ──
+// ── 미술관 그림: 누르면 불러온다 (그림이 커서 30초마다 새로 받지 않는다) · 내리기 · 댓글 지우기 ──
 function renderArts(g) {
   const list = Object.entries(g ?? {}).sort((a, b) => a[1].f - b[1].f);
   $('art-count').textContent = `${list.length}장`;
@@ -276,6 +276,24 @@ function renderArts(g) {
       if (r.gallery) renderArts(r.gallery);
     };
     f.append(img, cap, b);
+    const likes = document.createElement('p');
+    likes.textContent = `이번 주 좋아요 ${e.like?.length ?? 0} · 댓글 ${e.say?.length ?? 0}`;
+    f.append(likes);
+    for (const c of e.say ?? []) {
+      const p = document.createElement('p'), x = document.createElement('button');
+      p.textContent = `${c.n}: ${c.s} `;
+      x.type = 'button';
+      x.className = 'small bad';
+      x.textContent = '지우기';
+      x.onclick = async () => {
+        if (!(await askBox(`${c.n} 학생의 댓글을 지울까요?\n"${c.s}"`, { title: '댓글 지우기', yes: '지우기', no: '그만두기', danger: true }))) return;
+        const r = await api('gallerySayDel', { key, k: c.k, t: c.t });
+        $('art-error').textContent = r.error ?? '';
+        if (r.gallery) renderArts(r.gallery);
+      };
+      p.append(x);
+      f.append(p);
+    }
     return f;
   }));
 }

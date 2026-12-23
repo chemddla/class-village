@@ -52,6 +52,7 @@ export function flush() {
       else if (key.startsWith('a:')) writeJson(path.join(SAVES_DIR, `${key.slice(2)}.raid.json`), raids.get(key.slice(2)) ?? null);
       else if (key.startsWith('g:')) writeJson(path.join(SAVES_DIR, `${key.slice(2)}.garden.json`), gardens.get(key.slice(2)) ?? []);
       else if (key.startsWith('p:')) writeJson(path.join(SAVES_DIR, `${key.slice(2)}.gallery.json`), galleries.get(key.slice(2)) ?? {});
+      else if (key.startsWith('w:')) writeJson(path.join(SAVES_DIR, `${key.slice(2)}.artweek.json`), artWeeks.get(key.slice(2)) ?? {});
       else writeJson(path.join(SAVES_DIR, `${key}.json`), saves.get(key) ?? {});
     } catch (err) {
       console.error(`[저장 실패] ${key || '학급 목록'}:`, err.message);
@@ -211,7 +212,12 @@ export function removeStudent(c, id) {
   const all = savesOf(c.code);
   delete all[id];
   const g = loadGallery(c.code); // 미술관에 건 그림도 내린다
-  if (g[id]) { delete g[id]; markDirty(`p:${c.code}`); }
+  dropArt(c.code, String(id));
+  for (const e of Object.values(g)) { // 남의 그림에 누른 좋아요·쓴 댓글도
+    if (e.like) e.like = e.like.filter((k) => k !== String(id));
+    if (e.say) e.say = e.say.filter((t) => t.k !== String(id));
+  }
+  markDirty(`p:${c.code}`);
   markDirty('');
   markDirty(c.code);
   return {};
@@ -274,6 +280,20 @@ export function loadGallery(code) {
 export function storeGallery(code, data) {
   galleries.set(code, data);
   markDirty(`p:${code}`);
+}
+// 이번 주 그림 저장: { week: 좋아요를 모으는 주, best: 지난주 1등 그림 } (server/gallery.js). 없으면 {}
+const artWeeks = new Map();
+export function loadArtWeek(code) {
+  if (!artWeeks.has(code)) artWeeks.set(code, readJson(path.join(SAVES_DIR, `${code}.artweek.json`), {}));
+  return artWeeks.get(code);
+}
+export const storeArtWeek = (code) => markDirty(`w:${code}`);
+// 그림 내리기 (학생·선생님·학생 빼기 모두): 이번 주 그림으로 걸린 것도 함께 내린다
+export function dropArt(code, key) {
+  delete loadGallery(code)[key];
+  markDirty(`p:${code}`);
+  const w = loadArtWeek(code);
+  if (w.best?.k === key) { w.best = null; storeArtWeek(code); }
 }
 // 레이드 저장: 학급마다 하나 (체험 마을은 '_guest'). 이번 주 보스 체력·기여도·오늘 들어간 학생 (server/raid.js). 없으면 null
 const raids = new Map();

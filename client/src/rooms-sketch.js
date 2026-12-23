@@ -51,7 +51,7 @@ const ROOMS = {
   forge: [FORGE_ROOM, (s) => createForgeView(s).show(true)],
   cafe: [CAFE_ROOM, (s) => createCafeView(s).show(true)],
   gacha: [GACHA_ROOM, (s) => createGachaView(s).show(true)],
-  gallery: [GALLERY_ROOM, (s) => { const v = createGalleryView(s); v.show(true); v.update(sampleArt()); return v; }],
+  gallery: [GALLERY_ROOM, (s) => { const v = createGalleryView(s); const a = sampleArt(); v.show(true); v.update(a); if (!q.has('empty')) v.setBest({ ...a.s3, like: 12 }); return v; }],
   ranch: [RANCH_ROOM, (s) => createBarnView(s).show('ranch')],
   orchard: [ORCHARD_ROOM, (s) => createBarnView(s).show('orchard')],
   museum: [MUSEUM_ROOMS[floor], (s) => { const v = createMuseumView(s); v.update({ fish: all(FISH.filter((_, i) => i % 2 === 0)), bug: all(BUGS.filter((_, i) => i % 2 === 0)), fossil: all(FOSSILS.filter((_, i) => i % 2 === 0)) }, 3); v.show(true, floor); return v; }],

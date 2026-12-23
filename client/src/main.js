@@ -14,7 +14,7 @@ import { createBuildSites, renderBuildPanel, renderProgress, nearSite, museumSte
 import { renderShopPanel, renderFlowerPanel, renderMakePanel, renderPharmPanel, renderForgePanel, createTutorial, tutAdvance, tutGo, TUT, MAIN, MAIN_FLAT, mainAdvance, mainGo, mainLock, fmtC } from './shop.js';
 import { FURN_TAB_LIST, getFurnTab, setFurnTab, renderFurnPanel, houseIcon, createHomes, renderHomePanel, renderHallPanel, createRoomView, renderDecoPanel } from './home.js';
 import { DAILY, dailyBonus, dailyNext } from '../../shared/daily.js';
-import { visitDoor, GALLERY_LOT, GALLERY_EASEL, galleryFrameNear, HOUSE_ITEMS, TREES, nearAt, roomFloor, passages, atPassage, FLOOR_NAMES, stairY, spotAhead, spotWhy, hallDeskDist, HOME_DESK, houseSolid, homeZone, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestOpen, SALON_LOT, SALON_ROOM, SALON_SHELF, SALON_CHAIRS, SALON_CHAIR_R, salonChairNear, CLOTHES_LOT, CLOTHES_ROOM, ACC_SHOP, SMITHY_LOT, SMITHY_BENCH, HALL_LOT, SHOP_LOT, SHOP_IN_COUNTER, WORKSHOP_LOT, FLOWER_LOT, FLOWER_COUNTER, PHARM_LOT, FORGE_LOT, CAFE_LOT, CAFE_COUNTER, CAFE_SEATS, CAFE_SIT, cafeSeatNear, cafeSeatOut, RANCH_LOT, ORCHARD_LOT, WORKSHOP_BENCH, HALL_SEATS, HALL_SIT, hallSeatNear, hallSeatOut, VISITS, visitOf, inFitting, FITTING, FIT_AT, FIT_DOOR, displayNear, nearFurn, accShopNear } from '../../shared/house.js';
+import { visitDoor, GALLERY_LOT, GALLERY_EASEL, GALLERY_STAR, galleryFrameNear, HOUSE_ITEMS, TREES, nearAt, roomFloor, passages, atPassage, FLOOR_NAMES, stairY, spotAhead, spotWhy, hallDeskDist, HOME_DESK, houseSolid, homeZone, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestOpen, SALON_LOT, SALON_ROOM, SALON_SHELF, SALON_CHAIRS, SALON_CHAIR_R, salonChairNear, CLOTHES_LOT, CLOTHES_ROOM, ACC_SHOP, SMITHY_LOT, SMITHY_BENCH, HALL_LOT, SHOP_LOT, SHOP_IN_COUNTER, WORKSHOP_LOT, FLOWER_LOT, FLOWER_COUNTER, PHARM_LOT, FORGE_LOT, CAFE_LOT, CAFE_COUNTER, CAFE_SEATS, CAFE_SIT, cafeSeatNear, cafeSeatOut, RANCH_LOT, ORCHARD_LOT, WORKSHOP_BENCH, HALL_SEATS, HALL_SIT, hallSeatNear, hallSeatOut, VISITS, visitOf, inFitting, FITTING, FIT_AT, FIT_DOOR, displayNear, nearFurn, accShopNear } from '../../shared/house.js';
 import { CLOTH_BY_ID, clothesDay, clothesStock, clothList, wearLook, origList } from '../../shared/clothes.js';
 import { createSmithyView } from './smithy.js';
 import { createHallView } from './hall.js';
@@ -33,7 +33,7 @@ import { GACHA_LOT, GACHA_COUNTER, clawMachineNear } from '../../shared/house.js
 import { renderCafePanel, createCafeTables, createCafeBar, bookTitle } from './cafe.js';
 import { CAFE_BY_ID, CAFE_EAT_TIME } from '../../shared/cafe.js';
 import { createGalleryView } from './gallery-room.js';
-import { renderArtPanel, openDrawer, pickPhoto, openViewer, closeModal } from './art.js';
+import { renderArtPanel, openDrawer, pickPhoto, openViewer, refreshViewer, openBest, closeModal } from './art.js';
 import { renderOrchardPanel } from './orchard.js';
 import { renderRanchPanel } from './ranch.js';
 import { ORCHARD_COUNTER, RANCH_COUNTER } from '../../shared/house.js';
@@ -4156,7 +4156,14 @@ const forgeBench = { dist: (x, z) => (inRoom === FORGE_LOT ? Math.hypot(x - FORG
 const cafeCounterDist = (x, z) => Math.hypot(Math.max(0, Math.abs(x - CAFE_COUNTER.x) - CAFE_COUNTER.w / 2), Math.max(0, Math.abs(z - CAFE_COUNTER.z) - CAFE_COUNTER.d / 2));
 const cafeBench = { dist: (x, z) => (inRoom === CAFE_LOT ? cafeCounterDist(x, z) : Infinity), near: (x, z) => buildLevel(villageBuild, 'cafe') >= 1 && inRoom === CAFE_LOT && cafeCounterDist(x, z) <= 1.2 };
 const easel = { dist: (x, z) => (inRoom === GALLERY_LOT ? Math.hypot(x - GALLERY_EASEL.x, z - GALLERY_EASEL.z - 0.9) : Infinity), near: (x, z) => buildLevel(villageBuild, 'gallery') >= 1 && inRoom === GALLERY_LOT && Math.hypot(x - GALLERY_EASEL.x, z - GALLERY_EASEL.z - 0.9) <= 1.2 }; // 미술관 가운데 이젤 앞: 내 그림 그리기·올리기 (client/src/art.js)
-let galleryData = null, myArt = null, galleryAsked = false; // 미술관 그림 (미술관에 처음 들어갈 때 서버에 달라고 한다) · 내 그림 열쇠
+let galleryData = null, myArt = null, weekArt = null, galleryAsked = false; // 미술관 그림 (미술관에 처음 들어갈 때 서버에 달라고 한다) · 내 그림 열쇠 · 이번 주 그림
+const starNear = (x, z) => inRoom === GALLERY_LOT && !!weekArt && Math.hypot(x - GALLERY_STAR.x, z - GALLERY_STAR.z - 0.9) <= 1.2; // 이번 주 그림 전시대 앞
+// 그림 걸기: 받은 좋아요·댓글이 있으면 새로 시작한다고 먼저 묻는다
+async function hangArt(url) {
+  const e = galleryData?.[myArt];
+  if (e && e.like.length + e.say.length && !(await askBox(`지금 걸린 그림이 받은 좋아요 ${e.like.length}개와 댓글 ${e.say.length}개는 사라져요. 바꿔 걸까요?`, { title: '그림 바꿔 걸기', yes: '바꿔 걸기', no: '그대로 두기' }))) return;
+  room?.send('artPut', url);
+}
 // 그림이 걸린 액자 앞 (액자는 거는 차례대로 앞에서부터 차므로 번호가 그림 수보다 작으면 걸려 있다) · 없으면 -1
 const artFrameNear = (x, z) => (inRoom === GALLERY_LOT && galleryData ? galleryFrameNear(x, z, undefined, (i) => i < Object.keys(galleryData).length) : -1);
 // 마을 게시판 (바깥, Lv1 부터): 게시판 앞(서면 치우는 공사 표지판 자리) 2.2m 안에서 X → 게시판 창 [게시판 | 건물 업그레이드] (client/src/board.js)
@@ -4371,7 +4378,7 @@ function renderShop() {
   else if (shopOpen === 'make') makeKinds = renderMakePanel(shopPanel, { ...makeOpts(), tab: inRoom === SMITHY_LOT ? makeTab : null, sub: makeLife, setSub: (k) => { makeLife = k; renderShop(); }, send });
   else if (shopOpen === 'board') renderBoardPanel(shopPanel, { v: villageBuild });
   else if (shopOpen === 'forge') renderForgePanel(shopPanel, { tab: forgeTab, setTab: (t) => { forgeTab = t; renderShop(); }, bag, own: ownTools, up: myUp, armors: myArmors, en: myEn, forge: buildLevel(villageBuild, 'forge'), shop: buildLevel(villageBuild, 'shop'), money, worn: wornTools(), send });
-  else if (shopOpen === 'art') renderArtPanel(shopPanel, { gallery: galleryData, mine: myArt, lv: buildLevel(villageBuild, 'gallery'), onDraw: (img) => openDrawer(img, (url) => send('artPut', url)), onPhoto: () => pickPhoto((cv) => openDrawer(cv, (url) => send('artPut', url))), onDel: () => send('artDel') });
+  else if (shopOpen === 'art') renderArtPanel(shopPanel, { gallery: galleryData, mine: myArt, lv: buildLevel(villageBuild, 'gallery'), onDraw: (img) => openDrawer(img, hangArt), onPhoto: () => pickPhoto((cv) => openDrawer(cv, hangArt)), onDel: () => send('artDel') });
   bldTabs(shopPanel, shopOpen === 'hall' || shopOpen === 'job' ? 'townhall' : Object.keys(KIND_OF).find((id) => KIND_OF[id] === shopOpen));
 }
 function openShop(which = 'shop', keepTab = false) {
@@ -6784,7 +6791,8 @@ const input = createInput({
       if (npcAt === 'desk') { if (hallOpen()) { closeShop(); closeBuild(); } else openHallDesk(); return; } // 마을회관 창구: 지난번 탭으로
       if (npcAt) { if (shopOpen === npcAt) closeShop(); else openShop(npcAt); return; }
       const frame = !d ? artFrameNear(me.x, me.z) : -1; // 미술관 그림 앞: 크게 보기 (◀ ▶ 로 다른 그림도)
-      if (frame >= 0) { openViewer(galleryData, frame); return; }
+      if (frame >= 0) { openViewer({ gallery: () => galleryData, mine: () => myArt, send: (t, m) => room?.send(t, m) }, frame); return; }
+      if (!d && starNear(me.x, me.z)) { openBest(weekArt); return; }
       const pitch = !d && pitchSpot(); // 텐트 키트를 들고 집 짓는 구역: 바라보는 쪽에 텐트 치기
       if (pitch) { if (pitch.why) toast(pitch.why); else room?.send('homePlace', pitch.at); return; }
       const site = !d && !onField && buildSpot(me.x, me.z); // 공사 표지판 앞: 공사 창을 열고 닫는다
@@ -8086,11 +8094,14 @@ function attach(r) {
   // 미술관 (server/gallery.js): 들어갈 때 받은 그림 모두 + 걸고 내릴 때마다 바뀐 것 하나
   galleryData = null; galleryAsked = false; // 새 방(다시 붙음)이면 다시 받는다
   if (inRoom === GALLERY_LOT) { galleryAsked = true; r.send('gallery'); }
-  const galleryChanged = () => { galleryView.update(galleryData); if (shopOpen === 'art') renderShop(); };
+  const galleryChanged = () => { galleryView.update(galleryData); refreshViewer(); if (shopOpen === 'art') renderShop(); };
+  // 이번 주 그림 (처음 들어갈 때 · 주가 바뀔 때): 좋아요는 새 주라서 비운다
+  r.onMessage('galleryWeek', (b) => { weekArt = b; galleryView.setBest(b); for (const e of Object.values(galleryData ?? {})) e.like = []; galleryChanged(); });
+  r.onMessage('galleryTalk', ([k, like, say]) => { if (!galleryData?.[k]) return; Object.assign(galleryData[k], { like, say }); galleryChanged(); });
   r.onMessage('gallery', (g) => { galleryData = g ?? {}; galleryChanged(); });
   r.onMessage('artMine', (k) => { myArt = k; if (shopOpen === 'art') renderShop(); });
   r.onMessage('galleryPut', ([k, e]) => { if (!galleryData) return; galleryData[k] = e; galleryChanged(); });
-  r.onMessage('galleryDel', (k) => { if (!galleryData) return; delete galleryData[k]; galleryChanged(); });
+  r.onMessage('galleryDel', (k) => { if (!galleryData) return; delete galleryData[k]; if (weekArt?.k === k) galleryView.setBest(weekArt = null); galleryChanged(); });
   r.onMessage('artOk', (m) => { closeModal(); toast(`🖼️ 내 그림을 ${m}`); });
   r.onMessage('museumOk', (id) => { const w = WINGS[wingOf(id)]; toast(`🏛️ ${eul(w?.by[id]?.name ?? id)} ${w?.name ?? '박물관'}에 기증했어요! 고마워요`); });
   r.onMessage('storeUp', ([lv, who]) => { if (who === room?.state.players.get(room?.sessionId)?.name) tutFlags.store = true; renderTut(); toast(lv === 1 ? `${who} 친구가 광장에 마을 창고를 열었어요! 누구나 물건을 넣고 꺼낼 수 있어요` : `마을 창고 Lv${lv}! 칸이 늘었어요 (${who} 친구)`); });
@@ -9062,8 +9073,8 @@ function updateMe(dt) {
     const seatHere = !grab && !door && !onField && !local.sitting && (inRoom === HALL_LOT ? hallSeatNear(me.x, me.z, HALL_SIT, hallTaken()) >= 0 : !inRoom && !!villageBuild && !!seatNear(me.x, me.z, villageBuild.decor, takenSeats())); // 마을 꾸밈 의자 · 마을회관 의자 앞
     if (seatHere) ui.pickBtn.classList.remove('hidden');
     if (chairNear) ui.pickBtn.classList.remove('hidden');
-    if (artFrameNear(me.x, me.z) >= 0) ui.pickBtn.classList.remove('hidden'); // 미술관 액자 앞: 그림 보기
-    const label = catchable ? `${ICO.grab}<span>X 잡기</span>` : door?.museum ? `${ICO.door}<span>X ${MUSEUM_ROOMS[door.museum.to].name}${door.museum.to ? '' : '로'} 가기</span>` : door?.stairs != null ? `${door.go.kind === 'stairs' ? ICO.stairs : ICO.ladder}<span>X ${door.go.name}</span>` : door?.visit ? (door.out ? `${ICO.door}<span>X 나가기</span>` : `${{ salon: ICO.salon, clothes: ICO.clothes, smithy: ICO.hammer, townhall: ICO.hall, shop: ICO.shop, workshop: ICO.chair, seed: ICO.flower, museum: ICO.hall, pharmacy: ICO.pill, forge: ICO.anvil, cafe: ICO.cafe, gacha: ICO.gacha, gallery: ICO.palette, ranch: ICO.ranch, orchard: ICO.orchard }[door.visit]}<span>X ${VISITS[door.visit].name} 들어가기</span>`) : accNear ? `${ICO.ribbon}<span>X 소품샵</span>` : dollNear ? `${ICO.clothes}<span>X 옷 보기</span>` : wardrobeNear ? `${ICO.door}<span>X 옷장</span>` : chairNear ? `${ICO.salon}<span>X 의자에 앉기</span>` : clawHere ? `${ICO.claw}<span>X 인형뽑기 (${GACHA_PRICE}원)</span>` : cafeHere ? `${ICO.cafe}<span>X 앉기</span>` : seatHere ? `${ICO.chair}<span>X 앉기</span>` : door ? (shut === 2 ? `${ICO.lock}<span>닫힘</span>` : `${ICO.door}<span>X ${door.in ? '들어가기' : '나가기'}</span>`) : xCat >= 0 ? `${ICO.talk}<span>X ${catNpcs.cats[xCat].def.name}에게 말 걸기</span>` : SELF_SERVE[shopNear] && !catNpcs.onDuty(SELF_SERVE[shopNear]) ? `${ICO.bot}<span>X ${shopNear === 'museum' ? '무인 기증함' : '무인 판매기'}</span>` : shopNear === 'museum' ? `${ICO.hall}<span>X 안내 데스크 (기증)</span>` : shopNear === 'shop' ? `${ICO.cart}<span>X 계산대</span>` : shopNear === 'flower' ? `${ICO.flower}<span>X 꽃 계산대</span>` : shopNear === 'make' ? `${ICO.hammer}<span>X 작업대</span>` : shopNear === 'furn' ? `${ICO.chair}<span>X 공방 작업대</span>` : shopNear === 'pharm' ? `${ICO.flask}<span>X 약제대</span>` : shopNear === 'orchard' ? `${ICO.orchard}<span>X 과수원 장부</span>` : shopNear === 'ranch' ? `${ICO.ranch}<span>X 사육장 장부</span>` : shopNear === 'forge' ? `${ICO.anvil}<span>X 제련대</span>` : shopNear === 'cafe' ? `${ICO.cafe}<span>X 주문 계산대</span>` : shopNear === 'gacha' ? `${ICO.gacha}<span>X 경품 카운터</span>` : shopNear === 'art' ? `${ICO.palette}<span>X 그림 걸기</span>` : shopNear === 'board' ? `${ICO.board}<span>X 마을 게시판</span>` : shopNear === 'desk' ? `${ICO.hall}<span>X 마을회관 창구</span>` : shopNear === 'store' ? `${ICO.box}<span>X 마을 창고</span>` : shopNear === 'donate' ? `${ICO.donate}<span>X 학급 기부함</span>` : shopNear === 'home' ? `${ICO.home}<span>X 우리 ${myHome()?.lv ? '집' : '텐트'}</span>` : shopNear === 'deco' ? `${ICO.chair}<span>X 꾸미기</span>` : pitch ? (pitch.why ? `${ICO.tent}<span>여기는 안 돼요</span>` : `${ICO.tent}<span>X ${myHome()?.lv ? '집 세우기' : '텐트 치기'}</span>`) : grab ? (dgBoxDiff(drops.get(grab.id)?.f) >= 0 ? `${DG_BOX.icon}<span>X 열기</span>` : `${FRUIT_ICON[drops.get(grab.id)?.f] ?? LOOT_BY_ID[drops.get(grab.id)?.f]?.icon ?? (WOOD_BY_ID[drops.get(grab.id)?.f] ? ei('🪵') : ei('🪨'))}<span>X 줍기</span>`) : artFrameNear(me.x, me.z) >= 0 ? `${ICO.image}<span>X 그림 보기</span>` : site ? `${ICO.hammer}<span>X 공사</span>` : `${ICO.shake}<span>X 흔들기</span>`;
+    if (artFrameNear(me.x, me.z) >= 0 || starNear(me.x, me.z)) ui.pickBtn.classList.remove('hidden'); // 미술관 액자 앞: 그림 보기
+    const label = catchable ? `${ICO.grab}<span>X 잡기</span>` : door?.museum ? `${ICO.door}<span>X ${MUSEUM_ROOMS[door.museum.to].name}${door.museum.to ? '' : '로'} 가기</span>` : door?.stairs != null ? `${door.go.kind === 'stairs' ? ICO.stairs : ICO.ladder}<span>X ${door.go.name}</span>` : door?.visit ? (door.out ? `${ICO.door}<span>X 나가기</span>` : `${{ salon: ICO.salon, clothes: ICO.clothes, smithy: ICO.hammer, townhall: ICO.hall, shop: ICO.shop, workshop: ICO.chair, seed: ICO.flower, museum: ICO.hall, pharmacy: ICO.pill, forge: ICO.anvil, cafe: ICO.cafe, gacha: ICO.gacha, gallery: ICO.palette, ranch: ICO.ranch, orchard: ICO.orchard }[door.visit]}<span>X ${VISITS[door.visit].name} 들어가기</span>`) : accNear ? `${ICO.ribbon}<span>X 소품샵</span>` : dollNear ? `${ICO.clothes}<span>X 옷 보기</span>` : wardrobeNear ? `${ICO.door}<span>X 옷장</span>` : chairNear ? `${ICO.salon}<span>X 의자에 앉기</span>` : clawHere ? `${ICO.claw}<span>X 인형뽑기 (${GACHA_PRICE}원)</span>` : cafeHere ? `${ICO.cafe}<span>X 앉기</span>` : seatHere ? `${ICO.chair}<span>X 앉기</span>` : door ? (shut === 2 ? `${ICO.lock}<span>닫힘</span>` : `${ICO.door}<span>X ${door.in ? '들어가기' : '나가기'}</span>`) : xCat >= 0 ? `${ICO.talk}<span>X ${catNpcs.cats[xCat].def.name}에게 말 걸기</span>` : SELF_SERVE[shopNear] && !catNpcs.onDuty(SELF_SERVE[shopNear]) ? `${ICO.bot}<span>X ${shopNear === 'museum' ? '무인 기증함' : '무인 판매기'}</span>` : shopNear === 'museum' ? `${ICO.hall}<span>X 안내 데스크 (기증)</span>` : shopNear === 'shop' ? `${ICO.cart}<span>X 계산대</span>` : shopNear === 'flower' ? `${ICO.flower}<span>X 꽃 계산대</span>` : shopNear === 'make' ? `${ICO.hammer}<span>X 작업대</span>` : shopNear === 'furn' ? `${ICO.chair}<span>X 공방 작업대</span>` : shopNear === 'pharm' ? `${ICO.flask}<span>X 약제대</span>` : shopNear === 'orchard' ? `${ICO.orchard}<span>X 과수원 장부</span>` : shopNear === 'ranch' ? `${ICO.ranch}<span>X 사육장 장부</span>` : shopNear === 'forge' ? `${ICO.anvil}<span>X 제련대</span>` : shopNear === 'cafe' ? `${ICO.cafe}<span>X 주문 계산대</span>` : shopNear === 'gacha' ? `${ICO.gacha}<span>X 경품 카운터</span>` : shopNear === 'art' ? `${ICO.palette}<span>X 그림 걸기</span>` : shopNear === 'board' ? `${ICO.board}<span>X 마을 게시판</span>` : shopNear === 'desk' ? `${ICO.hall}<span>X 마을회관 창구</span>` : shopNear === 'store' ? `${ICO.box}<span>X 마을 창고</span>` : shopNear === 'donate' ? `${ICO.donate}<span>X 학급 기부함</span>` : shopNear === 'home' ? `${ICO.home}<span>X 우리 ${myHome()?.lv ? '집' : '텐트'}</span>` : shopNear === 'deco' ? `${ICO.chair}<span>X 꾸미기</span>` : pitch ? (pitch.why ? `${ICO.tent}<span>여기는 안 돼요</span>` : `${ICO.tent}<span>X ${myHome()?.lv ? '집 세우기' : '텐트 치기'}</span>`) : grab ? (dgBoxDiff(drops.get(grab.id)?.f) >= 0 ? `${DG_BOX.icon}<span>X 열기</span>` : `${FRUIT_ICON[drops.get(grab.id)?.f] ?? LOOT_BY_ID[drops.get(grab.id)?.f]?.icon ?? (WOOD_BY_ID[drops.get(grab.id)?.f] ? ei('🪵') : ei('🪨'))}<span>X 줍기</span>`) : artFrameNear(me.x, me.z) >= 0 ? `${ICO.image}<span>X 그림 보기</span>` : starNear(me.x, me.z) ? `${ICO.trophy}<span>X 이번 주 그림</span>` : site ? `${ICO.hammer}<span>X 공사</span>` : `${ICO.shake}<span>X 흔들기</span>`;
     // 공사 창을 연 채 표지판에서 멀어지면 닫는다
     if (buildOpen) { const g = buildAt ?? signOf(buildOpen); if (onField || Math.hypot(me.x - g.x, me.z - g.z) > BUILD_REACH + 1.5) closeBuild(); }
     if (ui.pickBtn.dataset.label !== label) { ui.pickBtn.dataset.label = label; ui.pickBtn.innerHTML = label; }

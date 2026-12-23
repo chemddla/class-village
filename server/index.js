@@ -2420,9 +2420,16 @@ const TEACHER_API = {
   galleryDel: (c, b) => {
     const g = classes.loadGallery(c.code);
     if (typeof b.key !== 'string' || !g[b.key]) return { error: '이미 내린 그림이에요', gallery: g };
-    delete g[b.key];
-    classes.storeGallery(c.code, g);
+    classes.dropArt(c.code, b.key);
     for (const r of rooms) if (r.classCode === c.code) r.broadcast('galleryDel', b.key);
+    return { gallery: g };
+  },
+  gallerySayDel: (c, b) => { // 그림에 달린 댓글 지우기: 그림 열쇠 key · 쓴 학생 k · 쓴 때 t
+    const g = classes.loadGallery(c.code), e = typeof b.key === 'string' && Object.hasOwn(g, b.key) ? g[b.key] : null;
+    if (!e) return { error: '이미 내린 그림이에요', gallery: g };
+    e.say = (e.say ?? []).filter((t) => t.k !== b.k || t.t !== b.t);
+    classes.storeGallery(c.code, g);
+    for (const r of rooms) if (r.classCode === c.code) r.broadcast('galleryTalk', [b.key, e.like ?? [], e.say]);
     return { gallery: g };
   },
   openBuild: (c, b) => changeVillage(c.code, (v) => {
