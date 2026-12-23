@@ -1305,7 +1305,7 @@ function freezeStep(dt) {
     let ice = shells.get(mon);
     if (!mon.frozen || mon.gone) {
       frozenSeen.delete(mon);
-      if (ice) { shells.delete(mon); if (mon.root.visible) arrows.addBurst(makeIceBreak(ice.at(), ice.R, LOW ? 1 : 0)); ice.dispose(); } // 얼음이 산산이 깨진다
+      if (ice) { shells.delete(mon); if (mon.root.visible) arrows.addBurst(makeIceBreak(ice, LOW ? 1 : 0)); ice.dispose(); } // 얼음이 산산이 깨진다
       continue;
     }
     if (!ice) { shells.set(mon, (ice = makeIceShell(mon))); scene.add(ice.obj); }
@@ -2080,7 +2080,7 @@ function boltBurst(a, at) {
   if (mine) spookBugs((b) => Math.hypot(b.x - at.x, b.y - at.y, b.z - at.z) < R + 0.3); // 터진 둘레의 곤충도 놀라 날아감
   const blaze = a.weapon === 'flameStaff', frost = a.weapon === 'frostBook', hot = !blaze && fb && a.fire; // 화염술사는 불길도 불티도 fire-nova.js 것으로
   if (a.skill === 'flameball') arrows.addBurst(makeBlazeBurst(at, R, LOW ? 1 : 0)); // 둥글게 부풀어 터지는 불덩이
-  if (a.skill === 'iceArrow') arrows.addBurst(makeFrostBloom(at, LOW ? 1 : 0)); // 큰 얼음이 닿자마자 박살난다
+  if (a.skill === 'iceArrow') arrows.addBurst(makeFrostBloom(at, LOW ? 1 : 0, a.look)); // 큰 얼음이 닿자마자 박살난다
   const star = (px, py, pz, dx, dz, crit) => (blaze ? hitEmbers(px, py, pz, dx, dz, crit) : frost ? hitFrost(px, py, pz, dx, dz, crit) : hot ? FX.burst('flame', 8, px, py, pz, { floor: py - 1, dir: [dx, dz], spread: Math.PI, power: 0.8 }) : FX.hitStars(px, py, pz, { crit }));
   if (hot) FX.burst('flame', 22, at.x, at.y, at.z, { floor: at.y - 1, spread: Math.PI, power: 1.6 }); // 화염 폭발 불꽃 (넓게 터질수록 많이·멀리)
   // 파이어볼에 곧바로 닿은 몬스터 (닿았는지만 묻는다)

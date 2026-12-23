@@ -4,18 +4,18 @@
 // 모양과 재질은 하나씩만 만들어 다 함께 쓴다 (버리지 않는다): 저마다 다른 값(짙기 등)은 instanceColor 세 칸에 실어 보낸다
 import * as THREE from 'three';
 import { GRAIN } from './fire-nova.js';
-import { curveDrop } from './materials.js';
+import { basic, curveDrop } from './materials.js';
 
 const { smoothstep, clamp } = THREE.MathUtils;
 const glsl = (hex) => { const c = new THREE.Color(hex); return `vec3(${[c.r, c.g, c.b].map((x) => x.toFixed(4))})`; };
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 // ── 결정 모양 ── rings: [z, 반지름] 고리를 이어 면을 만든다. 삼각형마다 edge 값을 실어 셰이더가 모서리 선을 긋는다 (사각 면의 대각선·평평한 뚜껑의 부챗살은 뺀다)
-function cut(rings, sides, rough) {
+function cut(rings, sides, rough, jag = rough * 0.25) { // rough 옆으로 · jag 위아래로 들쭉날쭉한 정도
   const pos = [], edge = [];
   const at = (i, j) => {
     const [z, r] = rings[i], a = ((j % sides) / sides) * Math.PI * 2, k = 1 + rough * Math.sin((j % sides) * 2.7 + i * 1.9);
-    return [Math.cos(a) * r * k, Math.sin(a) * r * k, z + (r ? rough * 0.25 * Math.sin((j % sides) * 4.1 + i) : 0)];
+    return [Math.cos(a) * r * k, Math.sin(a) * r * k, z + (r ? jag * Math.min(1, z * 3) * Math.sin((j % sides) * 4.1 + i) : 0)];
   };
   const tri = (a, b, c, ea, eb, ec) => { pos.push(...a, ...b, ...c); edge.push(...ea, ...eb, ...ec); };
   for (let i = 0; i + 1 < rings.length; i++) for (let j = 0; j < sides; j++) {
@@ -27,33 +27,36 @@ function cut(rings, sides, rough) {
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('edge', new THREE.Float32BufferAttribute(edge, 3));
 }
 const SHARD = cut([[0, 0], [0.14, 0.72], [0.62, 1], [1, 0]], 6, 0.14); // 뾰족한 결정: 밑동 0 → 끝 +Z 1, 반지름 1
-const BLOCK = cut([[0, 0], [0, 0.92], [0.12, 1.04], [0.8, 0.98], [1, 0.74], [1, 0]], 8, 0.05).rotateX(-Math.PI / 2); // 모서리를 깎은 얼음덩이: 바닥 0 → 위 +Y 1
+const CHUNK = cut([[-0.5, 0], [-0.34, 0.75], [0.12, 1], [0.34, 0.5], [0.5, 0]], 5, 0.38, 0.16); // 깨진 조각: 삐뚤빼뚤하고 가운데가 원점이라 제자리에서 구른다. 길이 1
+const BLOCK = cut([[0, 0], [0, 1], [0.1, 1.08], [0.76, 1.02], [1, 0.66], [1, 0]], 7, 0.07, 0.07).rotateX(-Math.PI / 2); // 거칠게 깎인 얼음덩이: 바닥 0 → 위 +Y 1
 
 // 얼음: 면이 보는 쪽에 따라 짙은 파랑 → 하늘 → 흰빛. instanceColor = (짙기, 비치는 정도, 끝이 하얀 정도)
 const ICE = new THREE.ShaderMaterial({
   transparent: true, uniforms: { grain: { value: GRAIN } },
   vertexShader: `
-    attribute vec3 edge; varying vec3 vE, vV, vI, vP; varying float vL;
+    attribute vec3 edge; varying vec3 vE, vV, vI, vP; varying float vL, vH;
     void main() {
       vec3 transformed = position;
       #include <project_vertex>
-      vE = edge; vV = mvPosition.xyz; vI = instanceColor; vL = position.z;
+      vE = edge; vV = mvPosition.xyz; vI = instanceColor; vL = position.z; vH = position.y;
       vP = (instanceMatrix * vec4(position, 1.0)).xyz;
     }`,
   fragmentShader: `
-    uniform highp sampler3D grain; varying vec3 vE, vV, vI, vP; varying float vL;
+    uniform highp sampler3D grain; varying vec3 vE, vV, vI, vP; varying float vL, vH;
     void main() {
       vec3 n = normalize(cross(dFdx(vV), dFdy(vV)));
       float tone = dot(n, normalize(vec3(-0.35, 0.8, 0.45))) * 0.5 + 0.5, rim = 1.0 - abs(dot(n, normalize(vV)));
       vec3 c = mix(${glsl('#1f7ad6')}, ${glsl('#63bffa')}, smoothstep(0.3, 0.62, tone));
       c = mix(c, ${glsl('#c9edff')}, smoothstep(0.66, 0.98, tone));
-      float vein = smoothstep(0.52, 0.72, texture(grain, vP * 0.42).r); // 속에 낀 하얀 서리
+      float vein = smoothstep(0.46, 0.78, texture(grain, vP * 0.42).r * 0.6 + texture(grain, vP * 1.3).r * 0.4); // 속에 낀 하얀 서리
       c = mix(c, ${glsl('#f4fcff')}, clamp(vein * 0.3 + vI.b * smoothstep(0.5, 1.05, vL) * 0.6, 0.0, 1.0));
-      c = mix(c, ${glsl('#4bb6ff')}, vI.g * (0.7 - 0.5 * vein)); // 비치는 얼음덩이는 하늘색을 두껍게 입힌다 (옅거나 어두우면 속의 갈색 몬스터가 잿빛이 된다)
+      float low = vI.g * (1.0 - smoothstep(0.0, 0.45, vH)); // 얼음덩이 밑동은 하얗게 서리가 낀다
+      c = mix(c, ${glsl('#3fb2ff')}, vI.g * (0.88 - 0.45 * vein)); // 비치는 얼음덩이는 하늘색을 두껍게 입힌다 (옅거나 어두우면 속의 갈색 몬스터가 잿빛이 된다)
       float d = min(vE.x, min(vE.y, vE.z)), w = fwidth(d);
       float line = (1.0 - smoothstep(w * 0.7, w * 1.9, d)) * (1.0 - smoothstep(0.08, 0.3, w)); // 모서리 흰 선 (멀어서 아주 작을 때는 뺀다)
-      c = mix(c, vec3(1.0), line * 0.85);
-      float a = mix(0.95, 0.52 + 0.3 * rim * rim + 0.2 * vein + 0.6 * line, vI.g) * vI.r;
+      line *= 1.0 - 0.45 * vI.g; // 얼음덩이는 선을 여리게 (새장처럼 보이지 않게)
+      c = mix(c, vec3(1.0), max(line * 0.85, low * 0.55));
+      float a = mix(0.95, 0.57 + 0.25 * rim * rim + 0.12 * vein + 0.6 * line + 0.25 * low, vI.g) * vI.r;
       gl_FragColor = vec4(c, min(a, 1.0));
       #include <colorspace_fragment>
     }`,
@@ -98,10 +101,10 @@ function many(geo, mat, n, order) {
   return m;
 }
 const ices = (n) => many(SHARD, ICE, n, 10), mists = (n) => many(PUFF, MIST, n, 11);
-// i 번째를 놓는다: at 자리 · dir 쪽으로 (단위 벡터) · 굵기 r · 길이 l · 세 값
-function put(m, i, at, dir, r, l, a, b, c) {
+// i 번째를 놓는다: at 자리 · dir 쪽으로 (단위 벡터) · 굵기 r · 길이 l · 세 값 · r2: 납작하게 할 때 다른 쪽 굵기
+function put(m, i, at, dir, r, l, a, b, c, r2 = r) {
   if (dir) q.setFromUnitVectors(Z, dir); else q.identity();
-  m.setMatrixAt(i, m4.compose(at, q, s3.set(r, r, l)));
+  m.setMatrixAt(i, m4.compose(at, q, s3.set(r, r2, l)));
   m.setColorAt(i, c3.setRGB(a, b, c, THREE.LinearSRGBColorSpace));
 }
 const sync = (...ms) => { for (const m of ms) m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; };
@@ -124,10 +127,11 @@ export function makeIceMissile(arrow = false) {
   g.userData.flown = 9;
   g.userData.animate = (t) => {
     turn.makeRotationZ(t * spin);
-    const reach = Math.min(1, g.userData.flown / long), back = Math.min(1, g.userData.flown / 0.6); // back: 살대와 깃도 손을 지나온 만큼만 자란다
+    const reach = Math.min(1, g.userData.flown / long), back = Math.min(1, g.userData.flown / 0.6); // back: 살대와 깃, 뒤로 젖힌 가시도 손을 지나온 만큼만 자란다
     parts.forEach(([at, dir, r, l], i) => {
-      const k = at.z < 0 ? back : 1;
-      v.copy(at).applyMatrix4(turn).z *= k;
+      const k = i ? back : 0.4 + 0.6 * back; // 살촉(0번)은 손에 모은 결정만 한 크기에서 시작한다
+      v.copy(at).applyMatrix4(turn);
+      if (at.z < 0) v.z *= k;
       put(ice, i, v, d.copy(dir).applyMatrix4(turn), r * (0.3 + 0.7 * k), l * (0.3 + 0.7 * k), 1, 0, 0.8);
     });
     for (let i = 0; i < bits; i++) { // 부스러기: 나선을 그리며 뒤로 떨어져 나가 작아진다
@@ -145,30 +149,26 @@ export function makeIceMissile(arrow = false) {
   return g;
 }
 
-// ── 터지는 것 ── 닿는 순간 얼음이 그대로 박살난다: 큰 조각과 부스러기가 확 튀어 나가 구르며 떨어지고, 찬 김이 짧게 퍼진다 (돋거나 굳는 단계는 없다)
-// chips 조각 수 (앞의 big 개는 큰 조각) · mist 김 수 · end 끝 (초) · from 조각이 떨어져 나오는 자리 (둘레의 배수: 0 에 가까우면 한 점에서, 크면 겉면에서) · speed 튀는 빠르기 (둘레의 배수) · fog 김의 짙기
-const POP = { chips: 18, big: 6, mist: 4, end: 0.5, from: 0.22, speed: 5.5, fog: 0.5 };
-const BLOOM = { chips: 40, big: 13, mist: 10, end: 0.8, from: 0.25, speed: 6.5, fog: 0.75 };
-const BREAK = { chips: 22, big: 0, mist: 7, end: 0.75, from: 0.6, speed: 2.1, fog: 0.8 };
+// ── 터지는 것 ── 닿는 순간 얼음이 그대로 박살난다: 크고 작은 깨진 조각이 확 튀어 나가 구르며 떨어지고, 찬 김이 짧게 퍼진다 (돋거나 굳는 단계는 없다)
+// 조각은 고르게 벌리지 않는다: 방향·빠르기·크기를 저마다 다르게 해 꽃잎처럼 둥글게 늘어서지 않고 가운데도 비지 않는다
+// chips 조각 수 · mist 김 수 · end 끝 (초) · speed 튀는 빠르기 (둘레의 배수) · size 가장 큰 조각의 굵기 (둘레의 배수, 0.12m 까지) · fog 김의 짙기 · deep 맞은 쪽으로 파고드는 깊이 (둘레의 배수)
+const POP = { chips: 24, mist: 5, end: 0.5, speed: 6.5, size: 0.12, fog: 0.42, deep: 0.16 };
+const BLOOM = { chips: 46, mist: 10, end: 0.8, speed: 6, size: 0.12, fog: 0.7, deep: 0.22 };
+const BREAK = { chips: 34, mist: 8, end: 0.9, fog: 0.5 };
 const DRAG = 3.2; // 튀어 나간 조각이 공기에 느려지는 정도
 let busy = 0; // 지금 터지고 있는 큰 얼음 수: 겹칠수록 김과 부스러기를 줄인다
-function shatter(at, R, S, light = 0) {
-  const thin = Math.min(3, 1 + light + (S === POP ? 0 : busy)), heavy = S === POP ? 0 : 1;
+const anyWay = () => { const y = rnd(-1, 1), a = rnd(0, Math.PI * 2), r = Math.sqrt(1 - y * y); return new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r); };
+// chip(i) → { p 처음 자리, vel, way 처음 뻗은 쪽, r 굵기, flat 납작한 정도, l 길이 } · puff(i, n) → { p, vel, r } · 자리는 모두 at 에서 잰다
+function shatter(at, S, light, heavy, chip, puff) {
+  const thin = Math.min(3, 1 + light + heavy * busy);
   busy += heavy;
   const g = new THREE.Group();
   g.position.copy(at);
-  const nM = Math.ceil(S.mist / thin), nC = Math.ceil(S.chips / thin), nB = Math.ceil(S.big / thin), floor = 0.03 - at.y - curveDrop(at.x, at.z); // 땅 높이 (이 무리 안에서)
-  const ice = ices(nC), mist = mists(nM);
+  const nM = Math.ceil(S.mist / thin), nC = Math.ceil(S.chips / thin), floor = 0.03 - at.y - curveDrop(at.x, at.z); // 땅 높이 (이 무리 안에서)
+  const ice = many(CHUNK, ICE, nC, 10), mist = mists(nM);
   g.add(ice, mist);
-  const ball = (i, n) => { const y = 1 - (2 * i + 1) / n, a = i * 2.4 + 0.4 * Math.random(), r = Math.sqrt(1 - y * y); return unit(Math.cos(a) * r, y * 0.9 + 0.12, Math.sin(a) * r); };
-  const chips = Array.from({ length: nC }, (_, i) => {
-    const big = i < nB, dir = big ? ball(i, nB) : ball(i - nB, nC - nB);
-    const vel = dir.clone().multiplyScalar(R * S.speed * (big ? rnd(0.45, 0.85) : rnd(0.6, 1.3)));
-    vel.y = Math.min(3.4, vel.y * 0.45 + rnd(0.3, 1.1)); // 위로는 낮게: 사라지기 전에 떨어지는 것까지 보이게
-    return { p: dir.clone().multiplyScalar(R * S.from * rnd(0.5, 1.5)), vel,
-      ax: unit(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)), way: dir, w: rnd(-13, 13), r: R * (big ? rnd(0.09, 0.14) : rnd(0.035, 0.08)), long: big ? rnd(3, 4.6) : rnd(1.8, 3.4) }; // 처음에는 뾰족한 끝이 튀는 쪽을 본다
-  });
-  const puffs = Array.from({ length: nM }, (_, i) => ({ dir: ball(i, nM), far: R * rnd(0.35, 0.6), r: R * rnd(0.42, 0.6) * (0.85 + 0.15 * thin) }));
+  const chips = Array.from({ length: nC }, (_, i) => ({ ax: anyWay(), w: rnd(-13, 13), ...chip(i, nC) }));
+  const puffs = Array.from({ length: nM }, (_, i) => puff(i, nM));
   let t = 0;
   const d = new THREE.Vector3();
   const update = (dt) => {
@@ -179,12 +179,13 @@ function shatter(at, R, S, light = 0) {
       c.vel.set(c.vel.x * slow, c.vel.y - 17 * dt, c.vel.z * slow); // 위아래로는 느려지지 않는다 (공중에 머물러 보이지 않게)
       c.p.addScaledVector(c.vel, dt);
       if (c.p.y < floor) { c.p.y = floor; c.vel.set(c.vel.x * 0.4, -c.vel.y * 0.25, c.vel.z * 0.4); c.w *= 0.4; }
-      const s = c.r * (1 - u ** 3);
-      put(ice, i, c.p, d.copy(c.way).applyAxisAngle(c.ax, c.w * t), s, s * c.long, 1, 0, 0.7);
+      const s = 1 - u ** 4;
+      put(ice, i, c.p, d.copy(c.way).applyAxisAngle(c.ax, c.w * t), c.r * s, c.l * s, 1, 0, 0.5, c.r * c.flat * s);
     });
+    const gone = (1 - u) ** 2.2, go = (1 - Math.exp(-6 * t)) / 6; // 김은 확 퍼지다 멎으며 금세 걷힌다
     puffs.forEach((p, i) => {
-      const k = 1 - (1 - u) ** 3, r = p.r * (0.35 + 0.85 * k);
-      put(mist, i, v.copy(p.dir).multiplyScalar(p.far * k), null, r, r, S.fog * (1 - u) ** 1.6, 3.2 / Math.sqrt(R), 0.6);
+      const r = p.r * (0.45 + 0.75 * (1 - (1 - u) ** 3));
+      put(mist, i, v.copy(p.p).addScaledVector(p.vel, go), null, r, r, S.fog * gone * (p.a ?? 1), 3.2 / Math.sqrt(p.r * 2), 0.6);
     });
     sync(ice, mist);
     return true;
@@ -192,8 +193,21 @@ function shatter(at, R, S, light = 0) {
   update(0);
   return { obj: g, update };
 }
-export const makeIcePop = (at, R) => shatter(at, R, POP); // 일반 공격
-export const makeIceBreak = (at, R, light) => shatter(at, R, BREAK, light); // 얼었던 몬스터가 풀릴 때
+// 날아온 얼음이 부딪쳐 박살남. way: 날아가던 쪽 (단위 벡터): 조각은 옆과 뒤(쏜 쪽)로 되튄다
+function smash(at, R, S, light, heavy, way) {
+  const back = way ? v.copy(way).multiplyScalar(-0.6).clone() : new THREE.Vector3();
+  const spray = (up) => { const d = anyWay().add(back); d.y += up; return d.normalize(); };
+  return shatter(way ? at.clone().addScaledVector(way, S.deep * R) : at, S, light, heavy, (i, n) => {
+    const big = (1 - i / n) ** 3, dir = spray(0.2), vel = dir.clone().multiplyScalar(R * S.speed * rnd(0.25, 1.25) * (1 - 0.3 * big)); // 앞 번호일수록 크다: 큰 것 몇 개와 많은 부스러기
+    vel.y = Math.min(3.4, vel.y * 0.45 + rnd(0.3, 1.3)); // 위로는 낮게: 사라지기 전에 떨어지는 것까지 보이게
+    const r = Math.min(0.12, R * S.size) * (0.2 + 0.8 * big) * rnd(0.8, 1.15);
+    return { p: anyWay().multiplyScalar(R * 0.16 * Math.random()), vel, way: dir, r, flat: rnd(0.45, 0.9), l: r * rnd(2, 3.8) };
+  }, (i) => { // 첫 김은 맞은 자리에서 하얗게 번쩍 뭉치고, 나머지는 조각을 따라 흩어진다
+    const dir = spray(0);
+    return i ? { p: dir.clone().multiplyScalar(R * rnd(0.14, 0.28)), vel: dir.multiplyScalar(R * rnd(0.8, 2.2)).setY(dir.y * 0.5), r: R * rnd(0.22, 0.4) } : { p: new THREE.Vector3(), vel: new THREE.Vector3(), r: R * 0.24 };
+  });
+}
+export const makeIcePop = (at, R, way) => smash(at, R, POP, 0, 0, way); // 일반 공격
 
 // 땅에 번지는 서리: 커다란 눈꽃 결정 무늬. 처음 쓸 때 한 번만 그린다 (불러오자마자 그리면 화면이 없는 node 검사 actions.check.js 가 멈춘다)
 let frost = null;
@@ -219,24 +233,37 @@ function frostTex() {
   t.anisotropy = 4;
   return (frost = t);
 }
-const FLOOR = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
-const frostMat = () => new THREE.MeshBasicMaterial({ map: frostTex(), transparent: true, opacity: 0, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 });
+// 땅을 따라 휜다 (materials.js basic: 둥근 지평선·언덕): 평평한 판이면 멀거나 비탈진 곳에서 반이 땅에 묻힌다. 그래서 높이는 늘 평평한 땅 기준으로 놓는다
+const FLOOR = new THREE.PlaneGeometry(2, 2, 12, 12).rotateX(-Math.PI / 2);
+const frostMat = () => basic('#ffffff', { map: frostTex(), transparent: true, opacity: 0, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 });
 
-// 아이스 애로우가 맞은 자리: 커다란 얼음이 닿자마자 박살나고, 땅에는 눈꽃 무늬 서리가 번진다. light: 가벼운 모드 1
-export function makeFrostBloom(at, light = 0, R = 1.15) {
-  const b = shatter(at, R, BLOOM, light), mark = new THREE.Mesh(FLOOR, frostMat());
-  mark.position.y = 0.04 - at.y - curveDrop(at.x, at.z);
-  mark.rotation.y = Math.random() * 6;
+// 땅의 서리를 함께 보여 준다: size 까지 grow 초에 퍼지고(0 이면 처음부터 다 퍼져 있다) from 초부터 옅어진다
+function onFrost(b, end, size, grow, from, turn = Math.random() * 6) {
+  const mark = new THREE.Mesh(FLOOR, frostMat());
+  mark.position.y = 0.04 - b.obj.position.y;
+  mark.rotation.y = turn;
   b.obj.add(mark);
   let t = 0;
   return { obj: b.obj, update(dt) {
     t += dt;
-    mark.scale.setScalar(R * 1.25 * (1 - (1 - Math.min(1, t / 0.16)) ** 3) + 0.01);
-    mark.material.opacity = 0.9 * (1 - smoothstep(t, 0.35, BLOOM.end));
+    mark.scale.setScalar(size * (grow ? 1 - (1 - Math.min(1, t / grow)) ** 3 : 1) + 0.01);
+    mark.material.opacity = 0.9 * (1 - smoothstep(t, from, end));
     if (b.update(dt)) return true;
     mark.material.dispose();
     return false;
   } };
+}
+// 아이스 애로우가 맞은 자리: 커다란 얼음이 닿자마자 박살나고, 땅에는 눈꽃 무늬 서리가 번진다. way: 날아가던 쪽 · light: 가벼운 모드 1
+export const makeFrostBloom = (at, light = 0, way = null, R = 1.15) => onFrost(smash(at, R, BLOOM, light, 1, way), BLOOM.end, R * 1.25, 0.16, 0.35);
+
+// 얼었던 몬스터가 풀릴 때: 얼음덩이(makeIceShell)의 겉면이 있던 자리에서 큰 판과 조각으로 갈라져 바깥으로 무너진다. 김은 발밑으로만 퍼진다 (몬스터를 덮지 않게)
+export function makeIceBreak({ obj, w, h }, light = 0) {
+  const k = Math.sqrt(w); // 큰 얼음일수록 멀리
+  const b = shatter(obj.position, BREAK, light, 1, (i, n) => {
+    const big = (1 - i / n) ** 1.8, a = i * 2.4 + rnd(-0.3, 0.3), x = Math.cos(a), z = Math.sin(a), y = h * rnd(0.08, 0.95), r = w * (0.06 + 0.24 * big) * rnd(0.8, 1.15);
+    return { p: new THREE.Vector3(x * w * 0.92, y, z * w * 0.92), vel: new THREE.Vector3(x, 0, z).multiplyScalar(k * rnd(1.4, 4.2)).setY(rnd(-0.4, 1.8) * k), w: rnd(-7, 7), way: unit(x * 0.2 + rnd(-0.4, 0.4), 1, z * 0.2 + rnd(-0.4, 0.4)), r, flat: rnd(0.35, 0.6), l: r * rnd(1.6, 2.6) };
+  }, (i, n) => { const a = (i / n) * Math.PI * 2 + rnd(-0.3, 0.3), x = Math.cos(a), z = Math.sin(a), r = w * rnd(0.34, 0.5); return { p: new THREE.Vector3(x * w * 0.85, r * 0.4, z * w * 0.85), vel: new THREE.Vector3(x, 0.1, z).multiplyScalar(k * rnd(2, 3.6)), r }; });
+  return onFrost(b, BREAK.end, w * 1.9, 0, 0.1, 0);
 }
 
 // ── 얼어붙은 몬스터 ── 몸을 통째로 가둔 맑은 얼음덩이 + 밑동에서 솟은 결정 + 발밑 서리와 김. 몸 크기에 맞추고 몬스터를 따라다닌다
@@ -258,48 +285,48 @@ export function makeIceShell(mon) {
   const N = 9, g = new THREE.Group(), ice = ices(N), block = many(BLOCK, ICE, 1, 10), mist = mists(4), mark = new THREE.Mesh(FLOOR, frostMat());
   const off = mid.setY(box.min.y).sub(root.position);
   g.add(mark, ice, block, mist);
-  mark.position.y = 0.03;
   mark.scale.setScalar(w * 1.9);
   const spikes = Array.from({ length: N }, (_, i) => { const a = (i / N) * Math.PI * 2 + rnd(-0.2, 0.2), tall = i % 3 === 0; return { at: new THREE.Vector3(Math.cos(a) * w * 0.98, -0.04, Math.sin(a) * w * 0.98), dir: unit(Math.cos(a) * (tall ? 0.35 : 0.7), 1, Math.sin(a) * (tall ? 0.35 : 0.7)), l: h * (tall ? rnd(0.72, 0.92) : rnd(0.36, 0.52)), late: Math.random() * 0.06 }; });
   let t = 0;
   const update = (dt) => {
     t += dt;
     g.position.copy(root.position).add(off);
-    const pop = clamp(t / 0.12, 0, 1), k = pop + 0.25 * Math.sin(pop * Math.PI) * pop;
+    mark.position.y = 0.03 - g.position.y; // 몸이 땅에 조금 묻힌 몬스터(엄곰)도 서리는 땅 위에
+    const pop = clamp(t / 0.1, 0, 1), k = 0.86 + 0.14 * pop + 0.09 * Math.sin(pop * Math.PI); // 처음부터 몸을 통째로 감싸고 살짝 부풀었다 굳는다 (밑에서 자라면 몸이 삐져나온다)
     if (t < 0.4) {
-      block.setMatrixAt(0, m4.makeScale(w * (0.7 + 0.3 * k), h * k, w * (0.7 + 0.3 * k)));
-      block.setColorAt(0, c3.setRGB(1, 1, 0, THREE.LinearSRGBColorSpace));
+      block.setMatrixAt(0, m4.makeScale(w * k, h * k, w * k));
+      block.setColorAt(0, c3.setRGB(0.5 + 0.5 * pop, 1, 0, THREE.LinearSRGBColorSpace));
       spikes.forEach((s, i) => { const u = clamp((t - 0.04 - s.late) / 0.12, 0, 1), up = u + 0.3 * Math.sin(u * Math.PI) * u; put(ice, i, s.at, s.dir, s.l * 0.2 * u, s.l * up, 1, 0, 1); });
       mark.material.opacity = 0.9 * pop;
       sync(ice, block);
     }
     for (let i = 0; i < 4; i++) { // 발밑으로 흘러내려 퍼지는 찬 김
       const u = (t * 0.55 + i / 4) % 1, a = i * 1.9 + 0.6, r = w * (0.3 + 0.35 * u);
-      put(mist, i, v.set(Math.cos(a) * w * (0.8 + 0.5 * u), r * 0.45, Math.sin(a) * w * (0.8 + 0.5 * u)), null, r, r, 0.55 * Math.sin(Math.PI * u) * pop, 3.5, 0.65);
+      put(mist, i, v.set(Math.cos(a) * w * (0.8 + 0.5 * u), r * 0.7 - off.y, Math.sin(a) * w * (0.8 + 0.5 * u)), null, r, r, 0.55 * Math.sin(Math.PI * u) * pop, 3.5, 0.65);
     }
     sync(mist);
   };
   update(0);
-  return { obj: g, update, at: () => v.copy(g.position).setY(g.position.y + h / 2).clone(), R: Math.max(w, h * 0.5) * 1.15, dispose() { g.removeFromParent(); free(g); mark.material.dispose(); } };
+  return { obj: g, update, w, h, dispose() { g.removeFromParent(); free(g); mark.material.dispose(); } };
 }
 
 // ── 손에 모으기 ── 둘레의 얼음 조각들이 돌며 빨려 들어 손바닥 앞의 결정이 모은 만큼 자라고, 김이 감돈다. grow(모은 정도 s, 시각 t)
 export function makeIceCharge() {
-  const g = new THREE.Group(), N = 6, ice = ices(N + 4), mist = mists(4), d = new THREE.Vector3();
+  const g = new THREE.Group(), N = 6, ice = ices(N + 4), mist = mists(7), d = new THREE.Vector3();
   g.add(ice, mist);
-  const barbs = swept(3, 0, 0.6, 1, 1);
+  const barbs = swept(3, 0, 1, 1, 1);
   return { obj: g, grow(s, t) {
-    const l = 0.085 + 0.12 * s, r = l * 0.21, a0 = t * 5;
-    put(ice, 0, v.set(0, 0, -l * 0.35), Z, r, l, 1, 0, 0.8);
-    barbs.forEach(([, dir], i) => put(ice, 1 + i, v.set(0, 0, l * 0.12), d.copy(dir).applyAxisAngle(Z, a0), r * 0.5, l * 0.5, 1, 0, 0.8));
+    const l = 0.09 + 0.12 * s, r = l * 0.23, a0 = t * 5;
+    put(ice, 0, v.set(0, 0, -0.04), Z, r, l, 1, 0, 0.8); // 밑동이 손바닥 바로 앞 (주먹에 박히지 않게)
+    barbs.forEach(([, dir], i) => put(ice, 1 + i, v.set(0, 0, l * 0.5 - 0.04), d.copy(dir).applyAxisAngle(Z, a0), r * 0.45, l * 0.55, 1, 0, 0.8));
     for (let i = 0; i < N; i++) {
       const u = (t * 1.5 + i / N) % 1, a = i * 2.4 + u * 5, far = (0.2 - 0.17 * u) * (0.7 + 0.3 * s), k = Math.sin(Math.PI * Math.min(1, u * 1.15));
-      v.set(Math.cos(a) * far, Math.sin(a) * far, Math.sin(a * 1.7) * far * 0.6);
-      put(ice, 4 + i, v, d.copy(v).negate().normalize(), 0.009 * k, 0.042 * k, 1, 0, 0.8); // 뾰족한 끝이 가운데를 본다
+      v.set(Math.cos(a) * far, Math.sin(a) * far, l * 0.45 + Math.sin(a * 1.7) * far * 0.5);
+      put(ice, 4 + i, v, d.set(-v.x, -v.y, l * 0.45 - v.z).normalize(), 0.009 * k, 0.042 * k, 1, 0, 0.8); // 뾰족한 끝이 가운데를 본다
     }
-    for (let i = 0; i < 4; i++) {
-      const u = (t * 0.9 + i / 4) % 1, a = i * 1.7 + t * 3, m = (0.03 + 0.035 * s) * (0.7 + 0.6 * u);
-      put(mist, i, v.set(Math.cos(a) * m * 0.9, Math.sin(a) * m * 0.9 - 0.03 * u, 0), null, m, m, 0.5 * Math.sin(Math.PI * u), 9, 0.55);
+    for (let i = 0; i < 7; i++) { // 김: 결정을 감고 돌며 밑으로 흘러내린다
+      const u = (t * 0.9 + i / 7) % 1, a = i * 2.4 + t * 3, m = (0.028 + 0.03 * s) * (0.7 + 0.6 * u), o = r * 0.7 + m * 0.5;
+      put(mist, i, v.set(Math.cos(a) * o, Math.sin(a) * o - 0.035 * u, l * (0.15 + 0.6 * ((i * 0.37) % 1))), null, m, m, 0.42 * Math.sin(Math.PI * u), 9, 0.6);
     }
     sync(ice, mist);
   } };

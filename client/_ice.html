@@ -1,0 +1,132 @@
+<!doctype html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>빙결술사 이펙트 보기</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#b9dc9a;font-family:'Pretendard','Malgun Gothic',sans-serif;color:#4a3525}canvas{display:block}
+#ctl{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;width:max-content;max-width:96vw}
+#ctl div{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+button{font:inherit;font-size:15px;font-weight:700;color:#4a3525;background:#fff8e6;border:2px solid #4a3525;border-radius:12px;padding:8px 13px;box-shadow:0 3px 0 #4a3525;cursor:pointer;touch-action:none;user-select:none}
+.opt button{font-size:13px;padding:5px 10px}
+button.on{background:#ffe07a}</style></head>
+<body><div id="ctl">
+<div><button id="shot">일반 공격</button><button id="big">기 모아 큰 볼</button><button id="arrow">아이스 애로우</button><button id="storm">아이스스톰</button><button id="hold">모으기만 (누르고 있기)</button></div>
+<div class="opt"><button id="auto">차례로 보기</button><button id="slow">느리게</button><button id="view">시점: 옆</button><button id="mon">몬스터: 고슴도치</button><button id="low">가벼운 모드</button><button id="ground">바닥: 풀밭</button></div>
+</div>
+<script type="module">
+// 빙결술사 이펙트 보기: 게임과 같은 캐릭터(character.js)·날아가는 것(arrows.js)·얼음(ice-fx.js)·몬스터로 보여 준다
+// 시험용: window.sheet(기술, [초…], 시점) 은 시간 순서대로 한 장에 찍는다
+import * as THREE from 'three';
+import { Character } from './src/character.js';
+import { FX } from './src/fx.js';
+import { ANIM, TOOLS, BOLT, SKILLS } from '../shared/world.js';
+import { createArrows } from './src/arrows.js';
+import { createGosum } from './src/monsters/gosum.js';
+import { createBeoseot } from './src/monsters/beoseot.js';
+import { createEomgom } from './src/monsters/eomgom.js';
+import { syncToon } from './src/villager/toon.js';
+import { basic, curveDrop } from './src/materials.js';
+import { makeIceStorm } from './src/ice-storm.js';
+import { makeFrostBloom, makeFrostBits, makeIceShell, makeIceBreak } from './src/ice-fx.js';
+const $ = (id) => document.getElementById(id);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#a9d688');
+scene.add(new THREE.HemisphereLight(0xffffff, 0xe8f0d0, 1.9));
+const sun = new THREE.DirectionalLight('#fff6e8', 1.9); sun.position.set(-1.5, 3, 2); scene.add(sun);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(90, 90, 90, 90).rotateX(-Math.PI / 2), basic('#a4cf7c')); scene.add(floor);
+FX.init(scene);
+const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 80); FX.cam = cam;
+const me = new Character('빙결술사', 2); me.tool = TOOLS.indexOf('frostBook'); me.root.traverse((o) => o.isSprite && (o.visible = false)); scene.add(me.root);
+
+// ── 몬스터: 게임과 같은 크기 (plaza-monsters.js SCALE × 종류별 크기, 엄곰은 forestboss.js 2.8) ──
+const FAR = 4, S = 5.1;
+const MONS = [['고슴도치', createGosum, S * 1.15, 0.05], ['버섯 지우개', createBeoseot, S * 1.2, 0.032], ['엄곰 (보스)', createEomgom, S * 2.8, 0.084]].map(([name, make, k, r]) => {
+  const m = make({ fxParent: scene, outlineScale: 0.65 }); m.root.scale.setScalar(k); syncToon(m.root, true, 0.65);
+  m.root.position.set(0, -curveDrop(0, FAR), FAR); m.root.rotation.y = Math.PI; m.root.visible = false; scene.add(m.root); m.play('idle');
+  return { name, m, r: r * k };
+});
+let mi = 0, shell = null, thaw = 0, light = 0, slow = false, view = 'side', auto = 0, holding = 0, act = 0, left = 0;
+const mon = () => MONS[mi];
+MONS[0].m.root.visible = true;
+
+const arrows = createArrows(scene, (a) => Math.hypot(a.tip.x, a.tip.z - FAR) < mon().r + 0.4 * (a.size ?? 1), (a, at) => {
+  const bloom = a.skill === 'iceArrow', h = mon().m.root.position;
+  if (bloom) arrows.addBurst(makeFrostBloom(at, light, a.look));
+  arrows.addBurst(makeFrostBits(new THREE.Vector3(h.x, mi === 2 ? 0.6 : 0.41, h.z), h.x - at.x, h.z - at.z, bloom ? 22 : 14));
+  if (bloom) freeze();
+});
+const melt = (burst = true) => { if (!shell) return; if (burst) arrows.addBurst(makeIceBreak(shell, light)); shell.dispose(); shell = null; };
+// 아이스스톰: 게임처럼 첫 번째는 폭풍을 피우고, 그 뒤로 맞힐 때마다 눈꽃이 튀며 세 번째에 언다 (main.js iceStorm)
+const STORM = SKILLS.iceStorm; let count = 0;
+const freeze = () => { melt(false); shell = makeIceShell(mon().m); scene.add(shell.obj); thaw = 1.6; };
+Character.onHit = (c, name, n) => {
+  if (name === 'iceStorm') {
+    if (n === 1) { count = 0; arrows.addBurst(makeIceStorm(() => ({ x: 0, y: 0, z: 0 }), () => me.anim === ANIM.ICE_STORM, STORM.radius, light)); return; }
+    const h = mon().m.root.position;
+    arrows.addBurst(makeFrostBits(new THREE.Vector3(h.x, mi === 2 ? 0.6 : 0.41, h.z), h.x, h.z));
+    if (!shell && ++count >= STORM.stack) { count = 0; freeze(); }
+    return;
+  }
+  if (name === 'bookIceArrow') arrows.shoot(c, true, 0, true, SKILLS.iceArrow.size, { skill: 'iceArrow' });
+  else if (/^(book|staff)/.test(name)) arrows.shoot(c, true, 0, true, /Big$/.test(name) ? BOLT.big : 1);
+};
+
+const START = { shot: ['STAFF_CAST', 0.9], big: ['STAFF_CHARGE', BOLT.charge], arrow: ['ICE_ARROW', 2], storm: ['ICE_STORM', STORM.dur] };
+let next = null, wide = false;
+const start = (what) => { const [a, s] = START[what]; me.setAnim(0); me.setAnim(act = ANIM[a]); left = s; next = what === 'big' ? ['STAFF_BIG', 0.9] : what === 'storm' ? ['ICE_STORM_END', 0.5] : null; wide = what === 'storm'; for (const o of MONS) { const z = wide ? (mi === 2 ? 2.8 : 2) : FAR; o.m.root.position.set(0, -curveDrop(0, z), z); } look(); }; // 폭풍은 둘레만 맞으니 몬스터를 가까이 세우고 멀리서 본다
+const VIEWS = { side: ['옆', [7, 2.3, 2], [0, 0.6, 2]], game: ['게임처럼 뒤에서', [0.9, 3.9, -5.4], [0, 0.8, 2.4]], hit: ['맞는 곳 가까이', [3.6, 1.9, 1.2], [0, 0.6, FAR]], hand: ['손 가까이', [2, 1.5, 1.7], [0, 1.1, 0.3]] };
+const WIDE = { side: ['', [9, 4.6, 1], [0, 0.3, 0.4]], game: ['', [1, 6, -8], [0, 0.5, 0.6]], hit: ['', [4.4, 2.6, 0.2], [0, 0.5, 1.7]] };
+const look = () => {
+  const [, p, l] = wide && view !== 'hand' ? WIDE[view] ?? WIDE.side : VIEWS[view], far = Math.max(1, 1.85 / cam.aspect) * (mi === 2 && view !== 'hand' ? 1.45 : 1); // 좁은 창·큰 몬스터는 물러나서 본다
+  cam.position.set(...p.map((n, i) => l[i] + (n - l[i]) * far)); cam.lookAt(...l); cam.updateMatrixWorld();
+};
+const fit = () => { renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); look(); };
+addEventListener('resize', () => run && fit());
+
+const step = (dt) => {
+  if (act && !holding && (left -= dt) <= 0) { if (next) { me.setAnim(act = ANIM[next[0]]); left = next[1]; next = null; } else { act = 0; me.setAnim(0); } }
+  if (shell && (thaw -= dt) <= 0) melt();
+  me.update(dt, cam); arrows.update(dt); shell?.update(dt); FX.update(dt);
+  if (!shell) mon().m.update(dt); // 언 동안은 꼼짝하지 않는다
+};
+const ORDER = [['shot', 1.6], ['shot', 1.8], ['big', 3.4], ['arrow', 5.2], ['storm', 6.8]];
+let turn = 0, wait = 0, run = true;
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const d = Math.min(clock.getDelta(), 0.05) * (slow ? 0.25 : 1);
+  if (!run) return;
+  if (auto && (wait -= d) <= 0) { const [w, s] = ORDER[turn++ % ORDER.length]; start(w); wait = s; }
+  step(d); renderer.render(scene, cam);
+});
+
+const setAuto = (on) => { auto = on; wait = 0; turn = 0; $('auto').classList.toggle('on', !!on); };
+for (const k of ['shot', 'big', 'arrow', 'storm']) $(k).onclick = () => { setAuto(0); start(k); };
+$('hold').onpointerdown = (e) => { e.target.setPointerCapture(e.pointerId); setAuto(0); start('big'); holding = 1; next = null; e.target.classList.add('on'); };
+$('hold').onpointerup = $('hold').onpointercancel = (e) => { holding = 0; left = 0; e.target.classList.remove('on'); };
+$('auto').onclick = () => setAuto(auto ? 0 : 1);
+$('slow').onclick = (e) => e.target.classList.toggle('on', (slow = !slow));
+const setView = (v) => { view = v; $('view').textContent = '시점: ' + VIEWS[v][0]; look(); };
+$('view').onclick = () => { const k = Object.keys(VIEWS); setView(k[(k.indexOf(view) + 1) % k.length]); };
+const setMon = (i) => { melt(false); mon().m.root.visible = false; mi = i; mon().m.root.visible = true; $('mon').textContent = '몬스터: ' + mon().name; look(); };
+$('mon').onclick = () => setMon((mi + 1) % MONS.length);
+$('low').onclick = (e) => { light = light ? 0 : 1; e.target.classList.toggle('on', !!light); };
+const GROUND = [['풀밭', '#a4cf7c', '#a9d688'], ['모래', '#e6c08a', '#f0d9a8'], ['눈밭', '#eef4f8', '#dcebf5'], ['밤', '#3f5a4a', '#26364a']]; let gi = 0;
+const setGround = (i) => { gi = i; floor.material.color.set(GROUND[i][1]); scene.background.set(GROUND[i][2]); $('ground').textContent = '바닥: ' + GROUND[i][0]; };
+$('ground').onclick = () => setGround((gi + 1) % GROUND.length);
+fit(); setAuto(1);
+
+window.sheet = (what, times, v = 'side', { m = 0, low = 0, g = 0, W = 460, H = 330, cols = 4 } = {}) => {
+  document.getElementById('sheet')?.remove();
+  run = false; setAuto(0); setMon(m); setGround(g); light = low; view = v;
+  renderer.setPixelRatio(1); renderer.setSize(W, H, false); cam.aspect = W / H; cam.updateProjectionMatrix(); look();
+  act = 0; next = null; me.setAnim(0); for (let i = 0; i < 150; i++) step(1 / 60);
+  document.getElementById('ctl').style.display = 'none'; const cv = document.createElement('canvas'); cv.id = 'sheet'; cv.width = W * cols; cv.height = H * Math.ceil(times.length / cols);
+  const c = cv.getContext('2d'); c.font = 'bold 18px sans-serif'; start(what);
+  let t = 0, n = 0;
+  while (n < times.length) {
+    step(1 / 60); t += 1 / 60;
+    if (t >= times[n]) { renderer.render(scene, cam); const x = (n % cols) * W, y = Math.floor(n / cols) * H; c.drawImage(renderer.domElement, x, y); c.fillStyle = g === 3 ? '#fff' : '#4a3525'; c.fillText(times[n] + '초', x + 8, y + 22); n++; }
+  }
+  cv.style.cssText = 'position:fixed;left:0;top:0;width:100%;z-index:9'; document.body.append(cv);
+  return [cv.width, cv.height, renderer.info.render.calls];
+};
+window.back = () => { $('ctl').style.display = ''; document.getElementById('sheet')?.remove(); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); setMon(0); setGround(0); light = 0; setView('side'); fit(); run = true; setAuto(1); };
+</script></body></html>

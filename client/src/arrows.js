@@ -215,7 +215,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null, 
     a.mesh.removeFromParent(); // 몸에 꽂힌 화살은 그 관절 아래에 있다
     if (a.bolt && pop) { // 볼은 사라지는 자리(화면에 그린 자리)에서 펑
       const at = a.tip ?? a.mesh.position;
-      const b = a.skill === 'flameball' || a.skill === 'iceArrow' ? null : a.fire ? makeFireBurst(at, a.fire) : a.weapon === 'flameStaff' ? makeFirePop(at, BOLT.splash * a.size) : a.weapon === 'frostBook' ? makeIcePop(at, BOLT.splash * a.size) : makeBurst(at, a.size); // 나무 스태프 볼은 작은 불구름 · 나무 마법책 얼음 조각은 박살난 얼음 (크기는 볼이 맞히는 둘레만큼)
+      const b = a.skill === 'flameball' || a.skill === 'iceArrow' ? null : a.fire ? makeFireBurst(at, a.fire) : a.weapon === 'flameStaff' ? makeFirePop(at, BOLT.splash * a.size) : a.weapon === 'frostBook' ? makeIcePop(at, BOLT.splash * a.size, a.look) : makeBurst(at, a.size); // 나무 스태프 볼은 작은 불구름 · 나무 마법책 얼음 조각은 박살난 얼음 (크기는 볼이 맞히는 둘레만큼)
       if (b) addBurst(b); // 플레임볼 폭발과 아이스 애로우 얼음은 main.js boltBurst 가 (fire-nova.js · ice-fx.js)
       onBurst?.(a, at);
     }
