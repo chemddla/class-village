@@ -221,7 +221,7 @@ console.log('healer.check: ok', { '힐 Lv10·20·30': [10, 20, 30].map((l) => he
     h2.xp = xp;
     console.log('음유시인: ok');
   }
-  // 퇴마사: 생명 흡수 · 심판의 일격
+  // 퇴마사: 성령 회복 · 심판의 일격
   {
     const E = JOB2.exorcist, L = SKILLS.maceSlam;
     assert.ok(!E.block && E.traitDesc.includes(`${E.drain.rate * 100}%`) && E.drain.rate < E.drain.cap);

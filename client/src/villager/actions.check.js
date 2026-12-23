@@ -108,4 +108,13 @@ for (const [name, def] of Object.entries(ACTIONS)) {
   assert.ok(Math.abs(rig.root.rotation.x - Math.PI * 2) < 0.1, `되감김: ${rig.root.rotation.x}`);
   assert.ok(Math.abs(rig.root.position.y) < 0.01);
 }
+
+// 5) 퇴마사 메이스 3타: 다음 타는 앞 타가 넘겨준 자세 그대로 시작하고, 한 타 안에서도 몸이 한 장면(1/60초)에 툭 튀지 않는다
+{
+  const { MACE } = await import('./mace-actions.js');
+  const pose = (i, sec, from) => { const P = {}, fx = {}; ACTIONS[`maceSwing${i + 1}`].fn(sec / MACE[i].dur, P, fx, sec, 0, from); return { ...P, ...Object.fromEntries([...fx.oneHand.arm, ...fx.oneHand.dir].map((x, n) => [`grip${n}`, x])) }; };
+  const far = (a, b) => Math.max(...Object.keys(a).map((k) => Math.abs(a[k] - b[k])));
+  for (const i of [0, 1, 2]) assert.ok(far(pose(i, MACE[i].next), pose((i + 1) % 3, 0, `maceSwing${i + 1}`)) < 0.03, `메이스 ${i + 1}타 다음`);
+  MACE.forEach((T, i) => { for (let s = 0; s < T.dur - 1 / 60; s += 1 / 60) { const p = pose(i, s), q = pose(i, s + 1 / 60); for (const k in p) assert.ok(Math.abs(p[k] - q[k]) < (k.startsWith('grip') ? 0.9 : 0.5), `메이스 ${i + 1}타 ${s.toFixed(2)}초 ${k}`); } });
+}
 console.log('actions.check: ok');

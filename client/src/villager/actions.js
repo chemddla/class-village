@@ -2911,6 +2911,7 @@ export function createAnimator(rate = 18) {
   let off = 0;
   let blendFrom = null;
   let blendT = null; // 섞기 시작한 때 (offset 으로 중간부터 시작해도 처음부터 센다)
+  let from = ''; // 끝나기 전에 끊고 이어받은 앞 동작 (메이스 3타 → 1타: 땅을 찍은 자세에서 시작한다)
   let link = 0; // 앞 동작의 팔 · 칼 자세에서 이만큼(초) 섞어 이어 붙인다 (equipment.js linkArms)
   let regrip = false; // 이번 동작은 쥔 자리도 앞 동작에서 섞어 옮긴다 (equipment.js fx.regrip)
   let speed = 1; // 일회성 동작 재생 빠르기 (로그 단도: 단검 베기를 빠르게)
@@ -2937,6 +2938,7 @@ export function createAnimator(rate = 18) {
       blendT = null;
       regrip = resume;
       link = ACTIONS[next]?.armLink?.[name] ?? 0;
+      from = progress >= 0 && progress < 0.8 ? name : '';
       name = ACTIONS[next] ? next : 'idle';
       start = null;
       warp = 0;
@@ -2958,7 +2960,7 @@ export function createAnimator(rate = 18) {
         const sec = t - start + warp;
         const u = Math.min(1, sec / def.duration);
         progress = u;
-        def.fn(u, target, fx, sec, off);
+        def.fn(u, target, fx, sec, off, from);
         // hitAfter: 이어받아 시작한 순간부터 몇 초 뒤가 타격인 동작 (공중 공격은 누른 때가 매번 다르다)
         const at = def.hitAfter != null ? [].concat(def.hitAfter).map((h) => ((off || def.offset || 0) + h) / def.duration) : [].concat(def.hitAt ?? []); // hitAfter 도 여러 번이면 배열
         while (hits < at.length && u >= at[hits]) {

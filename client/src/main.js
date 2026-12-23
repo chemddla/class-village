@@ -1716,7 +1716,7 @@ function predictOuch(v) {
   v.forceAnim(ANIM.HURT, 0.6);
   v.say(OUCH_LINE, 1.5);
 }
-// 생명 흡수 (퇴마사 특성): 준 피해만큼 회복. 체력이 가득이면 글자도 띄우지 않는다
+// 성령 회복 (퇴마사 특성): 준 피해만큼 회복. 체력이 가득이면 글자도 띄우지 않는다
 function drain(dmg) {
   const D = JOB2.exorcist.drain, got = isDown() ? 0 : Math.min(dmg * D.rate, ab.hpMax * D.cap, ab.hpMax - stats.hp);
   if (got < 0.5) return;
@@ -4901,12 +4901,13 @@ STEP_SWINGS.add(ANIM.STAFF_SWING3);
   HIT_DELAY[a] = STAFF[i].hit * 1000;
   if (all[i + 1]) { NEXT_SWING[a] = all[i + 1]; COMBO_AT[a] = STAFF[i].next; }
 });
-// 퇴마사 메이스 (mace-actions.js): 1타 → 2타 → 3타에서 끝 (누르고 있으면 다시 1타). 칠 때마다 한 걸음씩 밀고 나간다
+// 퇴마사 메이스 (mace-actions.js): 1타 → 2타 → 3타 → 1타로 쉬지 않고 돈다. 칠 때마다 한 걸음씩 밀고 나간다
 [ANIM.MACE1, ANIM.MACE2, ANIM.MACE3].forEach((a, i, all) => {
   ATTACKS.add(a);
   STEP_SWINGS.add(a);
   HIT_DELAY[a] = MACE[i].hit * 1000;
-  if (all[i + 1]) { NEXT_SWING[a] = all[i + 1]; COMBO_AT[a] = MACE[i].next; }
+  NEXT_SWING[a] = all[(i + 1) % 3];
+  COMBO_AT[a] = MACE[i].next;
 });
 // 음유시인 하프 (harp-actions.js): 첫 타 뒤로 누르고 있는 동안 2 ↔ 3. 피해는 음파가 닿을 때 (arrowHit)
 for (const [a, next] of [[ANIM.HARP_STRUM1, ANIM.HARP_STRUM2], [ANIM.HARP_STRUM2, ANIM.HARP_STRUM3], [ANIM.HARP_STRUM3, ANIM.HARP_STRUM2]]) {
