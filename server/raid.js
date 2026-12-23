@@ -8,7 +8,7 @@
 //              'raidAct' [패턴 번호, x cm, z cm, 방향 ×1000, 지난 ms] 패턴 시작 (들어온 학생에게는 하던 패턴을 지난 만큼 빼고)
 //              'raidInfo' [보스, 체력, 최대 체력, 오늘 내가 들어간 수, 이번 주 참여한 학생 수, 지금 싸우는 수]
 //              'raidIn' [보스, 남은 ms] 들어옴 · 'raidEnd' [준 피해, 까닭] 한 번 입장이 끝남 · 'raidKill' 마지막 일격 학생 이름
-import { fromCm, toCm, portalArrive, PORTALS, levelOf } from '../shared/world.js';
+import { fromCm, toCm, portalArrive, PORTALS, levelOf, STATUS } from '../shared/world.js';
 import { dailyDay } from '../shared/daily.js';
 import {
   RAID, RAID_ID, RAID_TIME, RAID_DPS_MAX, RAID_PATTERNS, RAID_PATTERN_KEYS, RAID_BOSSES, RAID_BOSS_NOW,
@@ -36,7 +36,7 @@ export function setupRaid(room) {
   const code = room.classCode || '_guest';
   const players = room.state.players;
   const inside = new Map(); // sid → { id: 저장 열쇠, until: 끝나는 시각, dmg: 이번에 준 피해, win: [초당 피해 세기 시각, 피해] }
-  const boss = { x: RAID.x, z: RAID.z - 20, rot: 0, act: null, actT: 0, foe: null, pickT: 0, rest: 2, cool: {} };
+  const boss = { x: RAID.x, z: RAID.z - 20, rot: 0, act: null, actT: 0, foe: null, pickT: 0, rest: 2, cool: {}, stun: 0 };
   let S = classes.loadRaid(code);
   const save = () => classes.storeRaid(code, S);
   const B = () => RAID_BOSSES[S.boss] ?? RAID_BOSSES[RAID_BOSS_NOW];
@@ -144,6 +144,14 @@ export function setupRaid(room) {
     return true;
   }
 
+  // 기절 (퇴마사 심판의 일격 · 기사 패링, index.js monHit 피해 0): 하던 패턴이 끊기고 sec 초 동안 멈춘다. 받아들였으면 true
+  function stun(sid, sec) {
+    if (!inside.has(sid) || S.killedAt || !(sec > 0)) return false;
+    boss.stun = Math.max(boss.stun, Math.min(sec, STATUS.stun.time));
+    if (boss.act) { boss.act = null; boss.rest = REST[0]; }
+    return true;
+  }
+
   // 보상 자격 (이번 주에 한 번이라도 쓰러뜨렸으면): 쓰러뜨릴 때마다 그 판 기여도 topN 위·1등을 더해 간다
   // 다시 나타나면 기여도는 새로 세지만, 그 전 판에서 든 순위는 남아 나중에 들어온 학생도 우편을 받는다
   function wonNow() {
@@ -189,6 +197,7 @@ export function setupRaid(room) {
     tellIn('raidAct', actMsg());
   }
   function step(dt, people) {
+    if (boss.stun > 0) { boss.stun -= dt; return; }
     const BS = B();
     dt *= raidRage(BS, S.hp, S.max); // 광폭화: 보스 시간을 빨리 흘린다 (걷기·돌기·패턴·쉬는 틈·다시 쓰기 모두)
     for (const k in boss.cool) boss.cool[k] -= dt;
@@ -290,5 +299,5 @@ export function setupRaid(room) {
     end(client.sessionId, 'out');
     warpOut(client.sessionId);
   }
-  return { enter, hit, again, info, go, out, reward };
+  return { enter, hit, stun, again, info, go, out, reward };
 }

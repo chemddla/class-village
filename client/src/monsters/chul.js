@@ -644,11 +644,13 @@ export function createChulBoss(scene, { id = null, onSpill, x: HX, z: HZ, r: ARE
   let biteCool = 0, slamCool = 6, spillCool = 4;
   let ringFade = 0;
   let clock = 0;
+  let stunUntil = 0; // 기절이 끝나는 때 (ms)
   const minions = []; // 불러낸 졸개
   let mseq = 0; // 동작을 시작한 횟수 (받는 화면이 새 동작을 알아챔)
   const play = (key) => { motion = CHUL_BY_KEY[key]; motionT = 0; hitDone = false; mseq = (mseq + 1) % 1000; };
   const busy = () => !motion.loop && motionT < motion.dur;
   const clearMinions = () => { while (minions.length) unsummon?.(minions.pop()); P.minsOut = false; };
+  const stunned = () => state === 'fight' && performance.now() < stunUntil;
   const meIn = (me) => me && Math.hypot(me.x - HX, me.z - HZ) <= ARENA;
   // ── 함께 보기 (plaza-monsters 와 같음): 서버가 맡긴 화면만 싸움(쫓기·물기·내려찍기·쏟기·돌아가기)을 정하고, 다른 화면은 받은 대로 따름
   let owned = false, followUntil = 0, foeSid = null, seenSeq = -1, snap = null, sentKey = '', sentAt = -1e9;
@@ -821,6 +823,13 @@ export function createChulBoss(scene, { id = null, onSpill, x: HX, z: HZ, r: ARE
       if (!dmg) return { x: at[0], z: at[1], y: 0.5, dmg: 0 };
       return this.takeHit(at, dmg, false);
     },
+    // 기절 (forestboss.js 와 같음): 하던 공격이 끊기고 sec 초 동안 못 움직인다. 화난 단계로 바뀌는 중·졸개를 쏟는 중에는 안 걸린다
+    stun(sec) {
+      if (!(sec > 0) || state !== 'fight' || (busy() && (motion.key === 'phase' || motion.key === 'spill'))) return;
+      stunUntil = Math.max(stunUntil, performance.now() + sec * 1000);
+      play('hit');
+    },
+    get stunned() { return stunned(); },
     // 맞음: at 자리에 dmg(방어력까지 뺀 값)만큼
     takeHit(at, dmg, byMe) {
       const y = 0.5;
@@ -876,6 +885,7 @@ export function createChulBoss(scene, { id = null, onSpill, x: HX, z: HZ, r: ARE
       } else if (state === 'fight') {
         calm = 0;
         if (follow) { /* 따르는 화면: 할 일·동작은 받은 대로 (syncIn) */ }
+        else if (stunned()) { /* 기절: 휘청하고 서 있기만 */ }
         else if (!meIn(me)) { // 싸우던 캐릭터가 싸움터를 벗어남: 졸개를 거두고 제자리로
           state = 'return';
           clearMinions();

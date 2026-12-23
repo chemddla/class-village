@@ -48,6 +48,16 @@ now += 1000;
 room.tick();
 assert.equal(got('a', 'raid').at(-1)[2][3], max - RAID_DPS_MAX);
 
+// 기절: 하던 패턴이 끊기고 1초 동안 움직임·새 패턴이 없다. 레이드 밖 학생 것은 버림
+assert.ok(!raid.stun('zz', 1), '들어오지 않은 학생');
+assert.ok(raid.stun('a', 99), '길어도 1초까지만');
+const acts = got('a', 'raidAct').length, still = got('a', 'raid').at(-1)[2].slice(0, 3);
+for (let i = 0; i < 9; i++) { now += 100; room.tick(); }
+assert.equal(got('a', 'raidAct').length, acts, '기절한 동안 패턴 없음');
+assert.deepEqual(got('a', 'raid').at(-1)[2].slice(0, 3), still, '기절한 동안 제자리');
+for (let i = 0; i < 60; i++) { now += 100; room.tick(); }
+assert.ok(got('a', 'raidAct').length > acts, '풀리면 다시 싸운다');
+
 // 접속이 끊겼다 같은 학생이 돌아오면 이어 싸운다 (다시 들어가기는 막힘)
 room.clients.splice(0, 1);
 players.delete('a');

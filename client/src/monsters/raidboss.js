@@ -457,7 +457,7 @@ export function createRaidBoss(scene, { boss = RAID_BOSS_NOW, onAttack, onPush }
   let px = 0, pz = 0, rot = 0, tx = 0, tz = 0, trot = 0, placed = false;
   let hp = 1, dead = false, deadT = 0, walk = 0, clock = 0;
   let act = null; // { k, x, z, rot, t, hit: 이미 닿았나 }
-  let burnUntil = 0;
+  let burnUntil = 0, stunUntil = 0;
 
   // 자세: t 는 패턴이 시작된 뒤 초. 관절만 돌린다
   const HIP_Y = 3.0;
@@ -527,6 +527,11 @@ export function createRaidBoss(scene, { boss = RAID_BOSS_NOW, onAttack, onPush }
       b.legs.forEach((l) => { l.hip.rotation.x = -0.35 * k * (l.k > 0 ? 1 : 0.4); l.knee.rotation.x = 0.4 * k; });
       b.tail.rotation.set(0.25 * k, 0, 0);
       return;
+    }
+    if (self.stunned) { // 기절: 고개를 떨구고 휘청휘청
+      b.neck.rotation.x = 0.4; b.neck.rotation.z = Math.sin(clock * 5) * 0.15;
+      b.torso.rotation.x = 0.15; b.torso.rotation.z = Math.sin(clock * 5 - 0.6) * 0.06;
+      b.jaw.rotation.x = 0.3; b.mouth.visible = true;
     }
     if (!act) return;
     const P = RAID_PATTERNS[act.k], t = act.t;
@@ -691,6 +696,9 @@ export function createRaidBoss(scene, { boss = RAID_BOSS_NOW, onAttack, onPush }
     burn(sec) { if (sec > 0 && !dead) burnUntil = Math.max(burnUntil, performance.now() + sec * 1000); },
     get burning() { return performance.now() < burnUntil && !dead; },
     get burnLeft() { return Math.max(0, (burnUntil - performance.now()) / 1000); },
+    // 기절: 하던 기술이 끊긴다. 자리·다음 기술은 서버가 멈춘다 (server/raid.js stun)
+    stun(sec) { if (sec > 0 && !dead) { stunUntil = Math.max(stunUntil, performance.now() + sec * 1000); act = null; hideWarns(); } },
+    get stunned() { return performance.now() < stunUntil && !dead; },
     freeze() {},
     get frozen() { return false; },
     owned: false,
@@ -708,7 +716,7 @@ export function createRaidBoss(scene, { boss = RAID_BOSS_NOW, onAttack, onPush }
     },
     // 서버 'raidAct': 패턴 시작 (ms: 이미 지난 시간, 늦게 들어온 화면)
     act(k, x, z, r, ms = 0) {
-      if (!RAID_PATTERNS[k] || dead) return;
+      if (!RAID_PATTERNS[k] || dead || self.stunned) return; // 기절한 동안 온 것은 서버가 기절을 알기 전에 보낸 기술 (곧 끊긴다)
       act = { k, x, z, rot: r, t: ms / 1000, hit: false };
       if (ms > RAID_PATTERNS[k].warn * 1000) act.hit = true; // 이미 닿은 뒤에 들어옴
       trot = r; // 몸은 부드럽게 돌아선다 (예고·닿기 판정은 act.rot 로 본다)
@@ -737,7 +745,7 @@ export function createRaidBoss(scene, { boss = RAID_BOSS_NOW, onAttack, onPush }
       actStep(dt * rage, me);
       fxStep(dt);
       const was = poseKey;
-      poseKey = dead ? 'dead' : act;
+      poseKey = dead ? 'dead' : self.stunned ? 'stun' : act;
       if (poseKey !== was) snapPose(); // 기술 시작·끝·쓰러짐: 직전 자세에서 새 자세로 섞어 넘어간다
       pose(dt * rage, !act && Math.hypot(px - ox, pz - oz) > dt * 0.8);
       blendPose(dt * rage);

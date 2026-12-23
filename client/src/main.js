@@ -1428,7 +1428,7 @@ function stunMon(mon, sec) {
   mon.stun(sec);
   if (!mon.stunned) return;
   const top = new THREE.Box3().setFromObject(mon.root.children[0] ?? mon.root).max.y - mon.root.position.y + 0.2;
-  stunSeen.set(mon, Math.min(4, Math.max(0.5, top)));
+  stunSeen.set(mon, Math.min(mon.cullR ?? 4, Math.max(0.5, top))); // cullR: 레이드 보스는 키가 커서
   if (mon.root.visible) FX.damage('기절!', mon.root.position.x, mon.root.position.y + top + 0.4, mon.root.position.z, STATUS.stun.color, 0.8);
 }
 // 몬스터에게 맞음: mon 은 때린 몬스터의 능력치 (공격력·치명타), id 는 그 몬스터 이름. 내 방어력만큼 덜 아프다

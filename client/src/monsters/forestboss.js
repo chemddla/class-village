@@ -328,6 +328,9 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
   const play = (k) => { key = k; motionT = 0; hitDone = false; beatsDone = 0; mseq = (mseq + 1) % 1000; bodyPlay((phase2 && SP.rageBody?.[k]) || k); startMove(k); }; // 화나면 다른 박자의 몸 동작 (rageBody)
   const BIG_MOVES = new Set(['dash', 'spray', 'splat', 'tail', 'roar', 'burrow', 'hide', 'stroke', 'volley', 'quake', 'dive', 'tongue', 'flop', 'ooze', 'hop']); // 따르는 화면도 맡은 화면과 같은 자리·방향에서 시작
   const busy = () => !isLoop(key) && motionT < durOf(key);
+  // 기절로 끊지 않는 동작: 숨기·잠수(몸이 땅속·물속) · 화난 단계 · 졸개 부르기 (중간에 끊기면 상태가 어긋난다)
+  const noStun = () => ['burrow', 'hide', 'pop', 'dizzy', 'dive', 'phase', 'call', callKey].includes(key) && busy() || hidden();
+  let stunUntil = 0;
   const clearMinions = () => { while (minions.length) unsummon?.(minions.pop()); };
   const inArena = (p) => p && Math.hypot(p.x - HX, p.z - HZ) <= AR;
   const free = (x, z) => Math.hypot(x - HX, z - HZ) < AR - BODY_R * 0.5 && !blocked(x, z, BODY_R * 0.6);
@@ -945,6 +948,14 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
     // 빙결 (plaza-monsters.js 와 같은 꼴): 얼어 있는 동안 갱신을 멈춰 자리·자세·공격이 그대로 선다
     freeze(sec) { if (sec > 0 && state !== 'gone' && state !== 'dead' && !hidden()) this.freezeUntil = Math.max(this.freezeUntil ?? 0, performance.now() + sec * 1000); },
     get frozen() { return performance.now() < (this.freezeUntil ?? 0) && state !== 'gone' && state !== 'dead'; },
+    // 기절 (plaza-monsters.js 와 같은 꼴): 하던 공격이 끊기고 휘청한 뒤 sec 초 동안 걷기·공격·기술을 못 한다
+    stun(sec) {
+      if (!(sec > 0) || state !== 'fight' || noStun()) return;
+      stunUntil = Math.max(stunUntil, performance.now() + sec * 1000);
+      chainLeft = 0;
+      play('hit');
+    },
+    get stunned() { return state === 'fight' && performance.now() < stunUntil; },
     burnHit(dmg) {
       if (state === 'gone' || state === 'dead' || !(dmg > 0)) return null;
       hp -= dmg;
@@ -994,7 +1005,7 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
           if (s === 'sleep' && key !== 'sleep') play('sleep');
         }
       }
-      if (seq !== seenSeq && !fresh && k !== callKey && MO[k] && state !== 'dead' && state !== 'gone') {
+      if (seq !== seenSeq && !fresh && k !== callKey && MO[k] && !(k === 'hit' && key === 'hit' && this.stunned) && state !== 'dead' && state !== 'gone') {
         if (BIG_MOVES.has(k)) { heading = snap.h; px = snap.x; pz = snap.z; } // 큰 공격·숨기는 맡은 화면과 같은 자리·방향에서
         if (k !== key || !isLoop(k)) { mseq = (seq + 999) % 1000; play(k); } // 동작 횟수를 맞춰 물감 자리(rnd)가 맡은 화면과 같게
       }
@@ -1092,6 +1103,7 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
       calm = 0;
       if (hidden()) hideStep(dt, meLocal, ctx, follow);
       if (follow || hidden() || key === 'burrow') { /* 받은 대로 · 숨는 동안은 더미만 본다 (쏙 들어가면 아래에서 숨음으로) */ }
+      else if (self.stunned) { /* 기절: 휘청하고 서 있기만 */ }
       else if (!inArena(me)) { // 싸우던 학생이 모두 싸움터를 벗어남: 졸개를 거두고 제자리로
         state = 'return';
         clearMinions();

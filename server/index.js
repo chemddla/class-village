@@ -1214,7 +1214,7 @@ class VillageRoom extends Room {
       const [x, z, d10, k] = m.slice(1).map(Number);
       if (!id || ![x, z, d10, k].every(Number.isFinite)) return;
       const dmg = Math.max(0, Math.min(MON_HIT_MAX, d10 / 10));
-      if (id === RAID_ID && !this.raid.hit(client.sessionId, dmg)) return; // 레이드 보스: 서버 체력에서 깎는다 (레이드 안 학생 것만)
+      if (id === RAID_ID && !(dmg > 0 ? this.raid.hit(client.sessionId, dmg) : k && this.raid.stun(client.sessionId, Number(m[5]) / 100))) return; // 레이드 보스: 서버 체력에서 깎거나 (피해 0) 기절 (레이드 안 학생 것만)
       const now = Date.now();
       const f = fightOf(id, now);
       f.at = now;
