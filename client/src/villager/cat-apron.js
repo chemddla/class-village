@@ -606,6 +606,7 @@ function buildBelt(rig, style, torso, hips, leather) {
   attach(rig.pelvis, strap(tail, tn, W * 0.95, T), leather, '앞치마허리끈', 0.004);
 }
 
+export { closedSheet, radiusAt, attach, skinToBody, PROXY, ZC }; // 용병 옷(merc-wear.js)도 같은 재기·천 도구를 쓴다
 // 앞치마 입히기 (styleName 이 없거나 null 이면 벗긴다). buildCatBody·shortenBody 다음에 부른다
 export function buildApron(rig, styleName = 'brown') {
   removeApron(rig);

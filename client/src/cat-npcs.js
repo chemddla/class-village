@@ -183,7 +183,7 @@ const ME_TALKS = [
 const AWAKE = 120000; // 퀘스트를 받으러 온 학생이 깨운 고양이는 이만큼(ms) 안 잔다
 const HOLD = 8000; // 말을 건 학생이 이만큼(ms) 소식이 없으면 놓아준다 (화면은 4초마다 알린다, main.js)
 // 무기마다 사냥 동작 차례 · 몬스터에게서 이만큼(m) 떨어져 친다 · 맞는 순간(초)
-const HUNT = {
+export const HUNT = {
   club: { steps: [ANIM.SMASH, ANIM.SMASH2, ANIM.SMASH3, ANIM.SMASH4, ANIM.SMASH2, ANIM.SMASH3], reach: 1.0, at: 0.33 },
   woodSword: { steps: [ANIM.SLASH1, ANIM.SLASH2, ANIM.SLASH3, ANIM.SLASH4, ANIM.SLASH2, ANIM.SLASH3], reach: 1.1, at: 0.27 },
   dagger: { steps: [ANIM.DAGGER1, ANIM.DAGGER2, ANIM.DAGGER3, ANIM.DAGGER5, ANIM.DAGGER4, ANIM.DAGGER2, ANIM.DAGGER3], reach: 0.9, at: 0.18 },
@@ -539,7 +539,7 @@ function atlasParts(root, skipUnder) {
   }
 }
 
-function makeCat(def) {
+export function makeCat(def) { // def.dress: 앞치마 대신 입힐 것 (용병 mercs.js)
   const c = new Character(def.name, 0, {}, { deferToon: true, seg: 0.28 }); // 곡면 칸 수: 학생보다 한 단계 낮게 (늘 몇 m 떨어져 보이고 10마리가 함께 보인다. 0.5 → 0.35 → 0.28)
   const v = c.villager;
   const holder = v.root.parent;
@@ -551,7 +551,7 @@ function makeCat(def) {
   buildCatHead(v.rig, def.coat, HEAD);
   buildCatBody(v.rig, def.coat);
   shortenBody(v.rig, { ...BODY, ...CAT_COATS[def.coat].short }); // short: 먼치킨은 다리 짧게, 사바나는 길게
-  buildApron(v.rig, CAT_APRON[def.coat]);
+  if (def.dress) def.dress(v.rig); else buildApron(v.rig, CAT_APRON[def.coat]);
   v.root.scale.setScalar(s);
   holder.add(v.root);
   atlasParts(v.root, [v.rig.rightSocket, v.rig.leftSocket]);

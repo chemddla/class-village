@@ -1,0 +1,123 @@
+// 고양이 용병단 (docs/고양이_용병단_설계.md): 사냥터마다 용병 둘 · 사냥터를 돌아다니는 부단장 · 마을 용병 사무소의 단장
+// 마을 고양이(shared/cats.js)와 따로다: 자리는 시각(서버 시각)만으로 정해져 모든 화면과 서버가 같은 자리를 안다 (보내는 것이 없다)
+// 의뢰(퀘스트): 용병마다 하루 한 번, 모두 합쳐 하루 MERC_DAY 건. 한 번에 하나만 맡고, 다 하면 용병단 누구에게나 알리면 된다 (server/mercs.js)
+import { xpNeed, isBlocked } from './world.js';
+import { MERC_IN, MERC_DESK, MERC_REPORT, MERC_RESTS } from './house.js';
+import { dailyDay } from './daily.js';
+
+// 사냥터: id 는 그 맵 몬스터 이름 (client/src/main.js: 들판 f · 숲 s · 늪 n) · top 의뢰 보상을 셈하는 가장 높은 레벨 (센 학생이 약한 사냥터에서 큰 보상을 받지 않게)
+// 사막은 아직 몬스터가 없고 학생이 못 들어가 뺐다. 열리면 여기에 한 줄, 아래 MERCS 에 둘을 더한다
+export const GROUNDS = {
+  field: { name: '들판', id: /^f\d+$/, top: 20 },
+  forest: { name: '깊은 숲', id: /^s\d+$/, top: 40 },
+  swamp: { name: '안개 늪', id: /^n\d+$/, top: 40 },
+};
+const GROUND_IDS = Object.keys(GROUNDS);
+const BOSS_ID = /^b\d$/; // 필드보스 (들판 · 숲 · 늪)
+
+// weapon: 공격 동작 (cat-npcs.js HUNT) · tool: 들고 있는 무기 · lv: 몬스터를 때리는 세기 (cats.js catDmg)
+// at: 근무 자리 (둘레를 순찰한다) · 부단장은 사냥터마다 하나, 단장은 at 없이 사무소 안
+// q: 의뢰 { lv 받을 수 있는 레벨, n 마리, kinds 몬스터 종류(없으면 그 사냥터 아무나), boss 필드보스, mul 레벨업 경험치의 몫 }
+export const MERCS = [
+  { id: 'captain', rank: '단장', name: '백호', weapon: 'club', tool: 'greatSword', lv: 40, size: 1.15, q: { lv: 20, n: 1, boss: true, mul: 0.4 } },
+  { id: 'vice', rank: '부단장', name: '은비', weapon: 'woodSword', tool: 'twinSword', lv: 40, size: 1.05, at: { field: [41, 236], forest: [-182, 307], swamp: [-404, 277] }, q: { lv: 10, n: 15, mul: 0.3 } },
+  { id: 'field1', rank: '용병', name: '콩이', weapon: 'club', tool: 'club', lv: 5, size: 0.9, at: { field: [-7, 270] }, q: { lv: 1, n: 8, mul: 0.2 } },
+  { id: 'field2', rank: '용병', name: '번개', weapon: 'dagger', tool: 'windDagger', lv: 18, at: { field: [11, 158] }, q: { lv: 12, n: 8, kinds: ['haak', 'kkakkak'], mul: 0.2 } },
+  { id: 'forest1', rank: '용병', name: '밤톨', weapon: 'woodSword', tool: 'knightSword', lv: 24, size: 0.95, at: { forest: [-146, 317] }, q: { lv: 18, n: 10, mul: 0.2 } },
+  { id: 'forest2', rank: '용병', name: '달래', weapon: 'dagger', tool: 'woodKnife', lv: 33, size: 0.92, at: { forest: [-184, 197] }, q: { lv: 25, n: 8, kinds: ['ikki', 'gaeguri', 'bueong'], mul: 0.2 } },
+  { id: 'swamp1', rank: '용병', name: '물결', weapon: 'woodSword', tool: 'knightSword', lv: 24, at: { swamp: [-398, 241] }, q: { lv: 18, n: 10, mul: 0.2 } },
+  { id: 'swamp2', rank: '용병', name: '먹구름', weapon: 'club', tool: 'greatSword', lv: 33, size: 1.12, at: { swamp: [-462, 181] }, q: { lv: 25, n: 8, kinds: ['gamul', 'waegari', 'meok'], mul: 0.2 } },
+];
+export const mercNo = (id) => MERCS.findIndex((m) => m.id === id);
+export const MERC_DAY = 3; // 하루에 마칠 수 있는 의뢰 수
+export const VICE_STAY = 10 * 60000; // 부단장이 한 사냥터에 머무는 시간 (ms)
+export const MERC_LEASH = 7; // 순찰 자리에서 이만큼(m) 안의 몬스터까지 쫓아간다
+
+// 순찰: 가운데 → 둘레 한 자리 → 가운데 → 다음 자리 … (LEG ms 동안 걷고 STAND ms 동안 서서 둘레 몬스터를 친다)
+const PATROL_R = 4, LEG = 2700, STAND = 14000;
+function patrolSpots([x, z]) {
+  const out = [];
+  for (let k = 0; k < 12 && out.length < 3; k++) {
+    const a = k * (Math.PI / 6) * 5, dx = Math.cos(a) * PATROL_R, dz = Math.sin(a) * PATROL_R;
+    let ok = true;
+    for (let t = 0; t <= 1; t += 0.08) ok &&= !isBlocked(x + dx * t, z + dz * t, 0.5);
+    if (ok) out.push([x + dx, z + dz]);
+  }
+  return out.length ? out : [[x, z]];
+}
+const SPOTS = MERCS.map((m) => Object.fromEntries(Object.entries(m.at ?? {}).map(([g, p]) => [g, patrolSpots(p)])));
+
+// 그 시각에 그 용병이 맡은 곳: 'office' 또는 사냥터 (사무소에 들른 동안에도 맡은 곳은 그 사냥터)
+export function mercGround(i, now) {
+  const at = MERCS[i].at;
+  if (!at) return 'office';
+  const list = GROUND_IDS.filter((g) => at[g]);
+  return list[Math.floor(now / VICE_STAY) % list.length];
+}
+// 사무소에 들르기: 아주 가끔. 단장을 뺀 일곱이 VISIT_SLOT 씩 돌아가며 한 번, VISIT_STAY 동안만 (한 마리는 70분에 한 번 · 둘이 겹치지 않는다)
+// 문에서 단장 앞으로 걸어가 보고하고, 쉬는 자리에 있다가 문으로 나간다
+export const VISIT_SLOT = VICE_STAY, VISIT_STAY = 4 * 60000; // 부단장은 사냥터를 옮기는 길에 들르게 된다
+const VISIT_WALK = 1.3, REPORT_MS = 35000; // 걷기 (m/s) · 보고하는 시간
+function visitAt(i, now) {
+  const slot = Math.floor(now / VISIT_SLOT), into = now % VISIT_SLOT, n = MERCS.length - 1;
+  if (!MERCS[i].at || slot % n !== i - 1 || into >= VISIT_STAY) return null;
+  const rest = MERC_RESTS[(Math.floor(slot / n) + i) % MERC_RESTS.length], stops = [MERC_IN, MERC_REPORT, rest, MERC_IN];
+  const ms = [0, 1, 2].map((k) => (Math.hypot(stops[k + 1][0] - stops[k][0], stops[k + 1][1] - stops[k][1]) / VISIT_WALK) * 1000);
+  const stay = [REPORT_MS, VISIT_STAY - REPORT_MS - ms[0] - ms[1] - ms[2]], rot = [Math.atan2(MERC_DESK[0] - MERC_REPORT[0], MERC_DESK[1] - MERC_REPORT[1]), rest[2]];
+  let t = into;
+  for (let k = 0; k < 3; k++) {
+    const [ax, az] = stops[k], [bx, bz] = stops[k + 1];
+    if (t < ms[k] || k === 2) { const u = Math.min(1, t / ms[k]); return { g: 'office', x: ax + (bx - ax) * u, z: az + (bz - az) * u, walk: true }; }
+    if ((t -= ms[k]) < stay[k]) return { g: 'office', x: bx, z: bz, walk: false, rot: rot[k], report: k === 0 };
+    t -= stay[k];
+  }
+}
+// 그 시각에 있는 자리 { g 맵 ('office' 사무소 안), x, z, walk 걷는 중 } (몬스터를 쫓는 동안은 화면이 여기서 MERC_LEASH 까지 벗어난다)
+export function mercAt(i, now) {
+  const g = mercGround(i, now);
+  if (g === 'office') return { g, x: MERC_DESK[0], z: MERC_DESK[1], walk: false, rot: 0 };
+  const visit = visitAt(i, now);
+  if (visit) return visit;
+  const [cx, cz] = MERCS[i].at[g], spots = SPOTS[i][g];
+  const t = now + i * 5000, step = Math.floor(t / (LEG + STAND)), into = t % (LEG + STAND);
+  const [px, pz] = spots[(step >> 1) % spots.length];
+  const k = Math.min(1, into / LEG), out = step % 2 ? 1 - k : k; // 짝수 걸음은 나가고 홀수 걸음은 돌아온다
+  return { g, x: cx + (px - cx) * out, z: cz + (pz - cz) * out, walk: k < 1 };
+}
+
+// ── 의뢰 ── 저장 (who.mc): { d 날짜, ok 오늘 마친 용병 id 들, q 맡은 의뢰 { m 용병 id, g 사냥터, n 목표, h 한 만큼, xp, c } | null }
+// 날이 바뀌면 ok 만 비우고 맡은 의뢰는 그대로 둔다 (자정에 다 한 의뢰가 사라지지 않게)
+export function mercDay(mc, day = dailyDay()) {
+  if (mc?.d === day) return mc;
+  return { d: day, ok: [], q: mc?.q ?? null };
+}
+// 이 용병의 의뢰를 못 받는 까닭: '' 받을 수 있음 · 'lv' 레벨 · 'ok' 오늘 이미 마침 · 'day' 오늘 몫을 다 함 · 'mine' 지금 하는 중 · 'done' 다 한 의뢰를 먼저 알리기
+export function mercWhy(mc, i, lv) {
+  const { q, id } = MERCS[i];
+  if (mc.q && mc.q.h >= mc.q.n) return 'done';
+  if (mc.q?.m === id) return 'mine';
+  if (lv < q.lv) return 'lv';
+  if (mc.ok.includes(id)) return 'ok';
+  return mc.ok.length >= MERC_DAY ? 'day' : '';
+}
+// 새 의뢰: 보상은 받을 때 레벨로 (사냥터 top 까지만)
+export function mercQuest(i, lv, now) {
+  const { q, id } = MERCS[i], g = q.boss ? '' : mercGround(i, now);
+  const l = Math.min(lv, GROUNDS[g]?.top ?? 40);
+  return { m: id, g, n: q.n, h: 0, xp: Math.round(xpNeed(l) * q.mul), c: Math.round(((20 + l * 10) * q.mul) / 0.2) };
+}
+// 이 몬스터가 맡은 의뢰에 들어가나 (kind 종류, id 몬스터 이름)
+export function mercCounts(q, kind, id) {
+  const def = MERCS[mercNo(q?.m)];
+  if (!def || typeof id !== 'string') return false;
+  if (def.q.boss) return BOSS_ID.test(id);
+  return !!GROUNDS[q.g]?.id.test(id) && (!def.q.kinds || def.q.kinds.includes(kind));
+}
+// 저장한 것을 다시 검사 (이상하면 처음부터)
+export function cleanMerc(mc) {
+  if (!mc || typeof mc.d !== 'string' || !Array.isArray(mc.ok)) return mercDay(null);
+  const n = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v)) || 0));
+  const def = MERCS[mercNo(mc.q?.m)], q = mc.q;
+  const good = def && (def.q.boss ? q.g === '' : !!def.at[q.g]);
+  return { d: mc.d.slice(0, 10), ok: [...new Set(mc.ok)].filter((id) => mercNo(id) >= 0), q: good ? { m: q.m, g: q.g, n: def.q.n, h: n(q.h, def.q.n), xp: n(q.xp, 1e6), c: n(q.c, 1e6) } : null };
+}

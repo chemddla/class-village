@@ -36,6 +36,7 @@ export function setupDaily(room) {
     if (kind === 'mon') {
       if (!Object.hasOwn(MONSTERS, arg?.[0])) return;
       monLv = monsterStats(arg[0], arg[1]).lv;
+      room.mercKill?.(sid, arg[0], arg[2]); // 용병 의뢰 (server/mercs.js)
       if (/^b\d$/.test(arg[2] ?? '')) room.daily(sid, 'boss', n);
     }
     let changed = false;

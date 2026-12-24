@@ -1,0 +1,130 @@
+// 고양이 용병단 검사: node server/mercs.check.js
+import assert from 'node:assert/strict';
+import { MERCS, GROUNDS, MERC_DAY, MERC_LEASH, VICE_STAY, VISIT_SLOT, VISIT_STAY, mercAt, mercGround, mercDay, mercWhy, mercQuest, mercCounts, cleanMerc, mercNo } from '../shared/mercs.js';
+import { isBlocked, inField, PORTALS, FIELD_MOBS, FIELD_BOSS, MONSTERS, TOOLS, TUT_STEPS, xpAt, toCm, xpNeed } from '../shared/world.js';
+import { FOREST_MOBS, FOREST_BOSSES, inForest } from '../shared/forest.js';
+import { SWAMP_MOBS, SWAMP_BOSSES, inSwamp } from '../shared/swamp.js';
+import { MERC_LOT, VISITS, roomAt } from '../shared/house.js';
+import { setupMercs } from './mercs.js';
+import { setupDaily } from './daily.js';
+
+// 인원: 사냥터마다 둘 · 부단장 · 단장
+for (const g of Object.keys(GROUNDS)) assert.equal(MERCS.filter((m) => m.rank === '용병' && m.at[g]).length, 2, `${g} 용병 둘`);
+assert.equal(MERCS.length, Object.keys(GROUNDS).length * 2 + 2);
+assert.ok(MERCS.every((m) => TOOLS.includes(m.tool)));
+
+// 자리: 순찰하는 내내 그 맵 안의 막히지 않은 곳 · 포탈·보스 싸움터 밖 · 둘레에 의뢰 몬스터가 산다
+const MOBS = { field: FIELD_MOBS, forest: FOREST_MOBS, swamp: SWAMP_MOBS };
+const IN = { field: (x, z) => inField(x, z) && !inForest(x, z) && !inSwamp(x, z), forest: inForest, swamp: inSwamp };
+MERCS.forEach((m, i) => {
+  for (let t = 0; t < VISIT_SLOT * 21; t += 700) {
+    const p = mercAt(i, t);
+    if (p.g === 'office') { // 사무소 안: 들르는 길이 가구에 걸리지 않는다
+      assert.ok(roomAt(p.x, p.z) === MERC_LOT && !VISITS.mercs.blocked(p.x, p.z, 0.3), `${m.name} 사무소에서 막힘 ${p.x} ${p.z}`);
+      continue;
+    }
+    assert.ok(!isBlocked(p.x, p.z, 0.3), `${m.name} 막힌 자리 ${p.g} ${p.x} ${p.z}`);
+    assert.ok(IN[p.g](p.x, p.z), `${m.name} ${p.g} 밖`);
+    assert.ok(PORTALS.every((q) => Math.hypot(q.x - p.x, q.z - p.z) > 4), `${m.name} 포탈 앞`);
+    assert.ok([FIELD_BOSS, ...FOREST_BOSSES, ...SWAMP_BOSSES].every((b) => Math.hypot(b.x - p.x, b.z - p.z) > b.arena), `${m.name} 보스 싸움터`);
+  }
+  for (const [g, [x, z]] of Object.entries(m.at ?? {})) {
+    const near = MOBS[g].filter((o) => Math.hypot(o.x - x, o.z - z) < MERC_LEASH + 2);
+    assert.ok(near.some((o) => !m.q.kinds || m.q.kinds.includes(o.kind)), `${m.name} 둘레에 몬스터 없음`);
+  }
+  for (const k of m.q.kinds ?? []) assert.ok(MONSTERS[k] && MOBS[Object.keys(m.at)[0]].filter((o) => o.kind === k).length >= 5, `${m.name} ${k}`);
+});
+assert.equal(new Set([0, 1, 2].map((k) => mercGround(1, k * VICE_STAY))).size, 3, '부단장은 세 사냥터를 돈다');
+// 사무소 들르기: 단장은 늘 있고, 나머지는 70분에 한 번 4분만 · 둘이 겹치지 않는다 · 끊기지 않고 걸어 들어왔다 나간다 · 들른 동안에도 의뢰는 제 사냥터 것
+{
+  const time = MERCS.map(() => 0);
+  let last = null;
+  for (let t = 0; t < VISIT_SLOT * 7; t += 1000) {
+    const inside = MERCS.map((_, i) => i).filter((i) => mercAt(i, t).g === 'office');
+    assert.ok(inside[0] === 0 && inside.length <= 2, `한꺼번에 ${inside.length - 1}마리`);
+    for (const i of inside) time[i]++;
+    const i = inside[1], p = i && mercAt(i, t);
+    if (i && last?.i === i) assert.ok(Math.hypot(p.x - last.p.x, p.z - last.p.z) < 1.6, '사무소에서 순간이동');
+    if (i) assert.ok(GROUNDS[mercQuest(i, 40, t).g], '들른 용병의 의뢰');
+    last = i ? { i, p } : null;
+  }
+  assert.ok(time.slice(1).every((s) => s === VISIT_STAY / 1000), `들른 시간 ${time}`);
+}
+
+// 방 흉내 (시계는 콩이·번개가 사냥터에 있는 때로 멈춰 둔다)
+const REAL = Date.now(), CYCLE = VISIT_SLOT * (MERCS.length - 1);
+let clock = REAL - (REAL % CYCLE) + VISIT_SLOT * 6;
+Date.now = () => clock;
+const on = {}, sent = [], cast = [];
+const p = { xp: xpAt(30), own: '', c: 0, bl: 0, bag: new Map(), sk: '', job: '', qk: 0, pk: 0, tut: 0, x: 0, z: 0 };
+const who = {};
+const client = { sessionId: 's', send: (t, m) => sent.push([t, structuredClone(m)]) };
+const room = { who: new Map([['s', who]]), state: { players: new Map([['s', p]]) }, clients: [client], onMessage: (t, f) => { on[t] = f; }, broadcast: (t, m) => cast.push([t, m]), monOwner: new Map(), monFight: new Map() };
+setupDaily(room);
+setupMercs(room);
+const go = (i) => { const a = mercAt(i, Date.now()); p.x = toCm(a.x); p.z = toCm(a.z); };
+const f1 = mercNo('field1'), f2 = mercNo('field2'), cap = 0;
+go(f1);
+on.mercTake(client, f1);
+assert.ok(!who.mc?.q, '튜토리얼 전에는 못 받음');
+p.tut = TUT_STEPS;
+p.x = toCm(9999);
+on.mercTake(client, f1);
+assert.equal(who.mc.q, null, '멀면 못 받음');
+
+for (const bad of [-1, 99, '2', null, undefined, 1.5]) on.mercTake(client, bad);
+go(f1);
+on.mercTake(client, f1);
+const q = who.mc.q;
+assert.equal(q.xp, Math.round(xpNeed(20) * 0.2), '들판 의뢰 보상은 Lv20 까지로 셈');
+const kill = (kind, id) => room.daily('s', 'mon', 1, [kind, 10, id]);
+kill('dotori', 's3'); kill('haak', 'w3'); kill('haak', 'd3'); kill('haak', undefined);
+assert.equal(q.h, 0, '다른 곳 몬스터는 안 셈');
+on.mercDone(client, f1);
+assert.equal(p.xp, xpAt(30), '덜 하면 보상 없음');
+for (let k = 0; k < q.n + 3; k++) kill('haak', `f${k}`);
+assert.equal(q.h, q.n);
+on.mercTake(client, f2);
+assert.equal(who.mc.q, q, '다 한 의뢰는 먼저 알려야 한다');
+go(cap); // 받은 용병이 아니어도 된다
+on.mercDone(client, cap);
+on.mercDone(client, cap);
+assert.deepEqual([p.xp - xpAt(30), p.c, who.mc.q, who.mc.ok], [q.xp, q.c, null, ['field1']], '보상은 한 번만');
+go(f1);
+on.mercTake(client, f1);
+assert.equal(who.mc.q, null, '같은 용병은 하루 한 번');
+// 정해진 종류 · 필드보스 · 바꾸기
+go(f2);
+on.mercTake(client, f2);
+kill('nalgae', 'f1'); assert.equal(who.mc.q.h, 0);
+kill('kkakkak', 'f1'); assert.equal(who.mc.q.h, 1);
+go(cap);
+on.mercTake(client, cap);
+assert.equal(who.mc.q.m, 'captain', '하던 의뢰를 바꾼다');
+kill('chul', 'b0'); assert.equal(who.mc.q.h, 1);
+// 하루 몫 · 날이 바뀜 · 저장
+assert.equal(mercWhy({ d: '', ok: ['a', 'b', 'c'].slice(0, MERC_DAY), q: null }, f1, 30), 'day');
+assert.equal(mercWhy({ d: '', ok: [], q: null }, cap, 10), 'lv');
+assert.deepEqual(mercDay({ d: '2000-01-01', ok: ['captain'], q }, '2000-01-02'), { d: '2000-01-02', ok: [], q }, '날이 바뀌어도 맡은 의뢰는 남는다');
+assert.deepEqual(cleanMerc(structuredClone(who.mc)), who.mc);
+for (const bad of [null, {}, { d: 1 }, { d: 'x', ok: 'y' }]) assert.deepEqual(cleanMerc(bad).ok, []);
+assert.equal(cleanMerc({ d: 'x', ok: ['captain', 'captain', 'zz'], q: { m: 'field1', g: 'swamp' } }).q, null);
+assert.equal(mercCounts(mercQuest(cap, 30, 0), 'chul', 'f0'), false);
+// 용병이 때리기: 그 몬스터를 맡은 화면이 보낸 것만 · 학생이 싸우는 몬스터는 건드리지 않음 · 너무 잦으면 무시
+on.mercHit(client, [f1, 'f1']); assert.equal(cast.length, 0);
+room.monOwner.set('f1', { sid: 's' }); room.monOwner.set('s1', { sid: 's' });
+on.mercHit(client, [f1, 's1']); assert.equal(cast.length, 0, '다른 사냥터 몬스터');
+room.monFight.set('f1', { at: Date.now() }); on.mercHit(client, [f1, 'f1']); assert.equal(cast.length, 0, '학생이 싸우는 중');
+room.monFight.clear(); on.mercHit(client, [f1, 'f1']); on.mercHit(client, [f1, 'f1']); assert.equal(cast.length, 1);
+for (const bad of [null, [], [99, 'f1'], [f1, 5], [cap, 'f1']]) on.mercHit(client, bad);
+assert.equal(cast.length, 1);
+// 이야기하는 사이 콩이가 사무소로 떠나도 하던 말은 끝낼 수 있다 · 사무소에 있는 동안은 사냥터 몬스터를 못 친다
+clock = REAL - (REAL % CYCLE) + CYCLE + VISIT_SLOT - 5000; // 콩이 차례 5초 전
+go(f1);
+clock += 10000;
+assert.equal(mercAt(f1, clock).g, 'office');
+who.mc = null;
+on.mercTake(client, f1);
+assert.equal(who.mc.q?.m, 'field1', '조금 전 자리에서 의뢰 받기');
+on.mercHit(client, [f1, 'f1']); assert.equal(cast.length, 1, '사무소에서 사냥터 몬스터를 침');
+console.log('mercs ok');

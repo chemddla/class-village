@@ -15,7 +15,7 @@ import { CLOTH_BY_ID, SLOTS, clothesDay, clothBuyable, isAcc, clothList, wearLoo
 import { SHOP_REACH, MONEY_MAX, bagRoom, bagUsed, bagSlots, fullText, BAG_TIP } from '../shared/shop.js';
 import { takeMats, buildLevel } from '../shared/ages.js';
 import { WINGS, WING_KEYS } from '../shared/museum.js';
-import { museumDoorAt, visitDoor, newHome, floorHome, roomFloor, passages, HOUSE_LV_MAX, cannotUpHouse, upHouse, LOANS, MOVE_PRICE, STAGE_NAMES, stageParts, spotWhy, snapSpot, houseSolid, hallDeskNear, HALL_OUT, HOUSE_ITEMS, HOME_QUESTS, HOME_QUEST_XP, homeQuestsNew, CRAFT_MAX, cannotCraft, craftCost, craftPrice, cleanHome, lotOk, nearAt, putFurn, takeFurn, putSkin, takeSkin, putYard, takeYard, fitYard, homeZone, roomAt, roomBlocked, doors, SALON_LOT, salonChairNear, CLOTHES_LOT, VISITS, visitOf, accShopNear, WORKSHOP_BENCH } from '../shared/house.js';
+import { museumDoorAt, visitOpen, visitDoor, newHome, floorHome, roomFloor, passages, HOUSE_LV_MAX, cannotUpHouse, upHouse, LOANS, MOVE_PRICE, STAGE_NAMES, stageParts, spotWhy, snapSpot, houseSolid, hallDeskNear, HALL_OUT, HOUSE_ITEMS, HOME_QUESTS, HOME_QUEST_XP, homeQuestsNew, CRAFT_MAX, cannotCraft, craftCost, craftPrice, cleanHome, lotOk, nearAt, putFurn, takeFurn, putSkin, takeSkin, putYard, takeYard, fitYard, homeZone, roomAt, roomBlocked, doors, SALON_LOT, salonChairNear, CLOTHES_LOT, VISITS, visitOf, accShopNear, WORKSHOP_BENCH } from '../shared/house.js';
 import * as classes from './classes.js';
 import { checkQuest } from './shop.js';
 import { warpTo } from './warp.js';
@@ -270,7 +270,7 @@ export function setupHome(room) {
     const p = room.state.players.get(client.sessionId);
     const v = VISITS[id];
     if (!p || !v) return;
-    if (buildLevel(room.village, id) < 1) { client.send('homeNo', `${v.name} 공사를 먼저 해야 들어갈 수 있어요`); return; }
+    if (!visitOpen(id, room.village)) { client.send('homeNo', `${v.name} 공사를 먼저 해야 들어갈 수 있어요`); return; }
     const [ox, oz] = visitDoor(id, room.village);
     if (Math.hypot(fromCm(p.x) - ox, fromCm(p.z) - oz) > DOOR_REACH + 0.8) { client.send('homeNo', `${v.name} 문 앞에서 들어가 봐요`); return; }
     warp(client, p, v.in);

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>고양이 용병단 시안</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #cfe9f7; font-family: 'Malgun Gothic', system-ui, sans-serif; color: #4a3b2a; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    #top { position: fixed; left: 12px; top: 12px; display: flex; gap: 6px; flex-wrap: wrap; max-width: calc(100% - 24px); }
+    button { font: inherit; border: none; cursor: pointer; color: inherit; border-radius: 999px; padding: 6px 11px; font-size: 13px; font-weight: 700; background: #fffaf0; box-shadow: 0 3px 0 rgba(74,59,42,.15); }
+    button.on { background: #7cc46a; color: #fff; }
+    #info { position: fixed; left: 16px; bottom: 10px; font-size: 13px; opacity: .75; }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div id="top"></div>
+  <div id="info">누르면 한 마리씩 (앞·옆·뒤) · 드래그로 돌려 보기 · 휠로 확대</div>
+  <script type="module" src="/src/mercs-sketch.js"></script>
+</body>
+</html>

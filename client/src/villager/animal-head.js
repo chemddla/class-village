@@ -13,11 +13,20 @@ const dir = (a, th) => new THREE.Vector3(Math.sin(th) * Math.sin(a), Math.cos(th
 const ROUND_R = [0.205, 0.182, 0.19]; // 섞을 타원구 반지름 (가로, 세로, 앞뒤)
 const ROUND = 0.6; // 타원구 쪽으로 섞는 정도 (0 = 캐릭터 머리 그대로, 1 = 완전한 타원구)
 const _h = new THREE.Vector3();
+// 고양이마다 다른 얼굴형 (coat.head · 없으면 모두 같은 본 모양): w 너비 · top/low 위아래 높이 · d 앞뒤 · cheek 볼 · jaw 턱 너비(음수면 갸름) · snout 주둥이 내밀기
+let HEAD_SHAPE = null;
+export function withHeadShape(shape, fn) { const was = HEAD_SHAPE; HEAD_SHAPE = shape ?? null; try { return fn(); } finally { HEAD_SHAPE = was; } }
 function catHead(n, out = new THREE.Vector3()) {
   headShape(n, _h);
   const e = 1 / Math.hypot(n.x / ROUND_R[0], n.y / ROUND_R[1], n.z / ROUND_R[2]);
   out.copy(n).multiplyScalar(e).lerp(_h, 1 - ROUND);
   out.x *= 1 + 0.07 * gauss(n.y + 0.3, 0.32) * Math.min(1, Math.abs(n.x) * 1.6); // 볼: 옆으로 살짝 통통
+  if (HEAD_SHAPE) {
+    const { w = 1, top = 1, low = 1, d = 1, cheek = 0, jaw = 0, snout = 0 } = HEAD_SHAPE;
+    out.x *= w * (1 + cheek * gauss(n.y + 0.4, 0.55) * Math.min(1, Math.abs(n.x) * 1.6) + jaw * smooth(0.15, -0.85, n.y));
+    out.y *= n.y > 0 ? top : low;
+    out.z = out.z * d + (n.z > 0 ? snout * gauss(n.x, 0.34) * gauss(n.y + 0.46, 0.26) : 0);
+  }
   return out;
 }
 const skullPoint = (a, th, k = 1) => catHead(dir(a, th)).multiplyScalar(k);
@@ -27,6 +36,7 @@ function skullNormal(a, th) {
   const dt = skullPoint(a, th + e).sub(skullPoint(a, th - e));
   return dt.cross(da).normalize();
 }
+export { skullPoint, skullNormal }; // 용병 모자·두건(merc-wear.js)도 같은 머리 겉면을 쓴다
 // 구 지오메트리(반지름 1)의 정점을 방향 그대로 머리 겉면으로 (k: 겉면에서 띄우는 배율)
 function toHead(g, k = 1) {
   const p = g.attributes.position;
@@ -170,6 +180,7 @@ function paintFurTexture(coat, k = 1) {
     }
     return smooth(0.014, 0, best - w * (0.45 + 0.55 * Math.sin(PI * (0.08 + 0.84 * bt))));
   };
+  const alt = hex(coat.alt ?? coat.stripe), mk = { s: 0, alt: 0, w: 0, top: 0 }; // coat.marks: 줄무늬 대신 저마다의 무늬 (s 줄무늬 색 · alt 둘째 털색 · w 흰 털 · top 흰 주둥이 위에 긋는 줄)
   for (let y = 0; y < H; y++) {
     const th = ((y + 0.5) / H) * PI;
     for (let x = 0; x < W; x++) {
@@ -224,6 +235,11 @@ function paintFurTexture(coat, k = 1) {
         img.data[i + 3] = 255;
         continue;
       }
+      if (coat.marks) {
+        mk.s = mk.alt = mk.w = mk.top = 0;
+        coat.marks(mk, (p0, p1, p2, w) => brush(a, th, p0, p1, p2, w), (p0, p1, p2, w) => brush(aa, th, p0, p1, p2, w), a, th / PI);
+        c.lerp(alt, Math.min(1, mk.alt)).lerp(stripe, Math.min(1, mk.s)).lerp(white, Math.min(1, mk.w));
+      } else {
       // 이마: 가운데 굵은 호랑이 줄 (정수리에서 미간으로 내려오며 가늘어짐) + 양옆으로 퍼지는 굵은 줄 (치즈 태비)
       if (aa < 0.7 && th < PI * 0.52) {
         s = Math.max(s, brush(a, th, [0, 0.1], [0.01, 0.25], [0, 0.42], 0.05));
@@ -231,6 +247,7 @@ function paintFurTexture(coat, k = 1) {
           s = Math.max(s, 0.95 * brush(a, th, [k * 0.2, 0.1], [k * 0.19, 0.24], [k * 0.13, 0.38], 0.042));
           s = Math.max(s, 0.85 * brush(a, th, [k * 0.42, 0.16], [k * 0.4, 0.27], [k * 0.33, 0.37], 0.034));
         }
+        if (coat.softFace) s *= smooth(PI * 0.44, PI * 0.31, th); // 줄 끝이 뭉툭하지 않고 옅어지게
       }
       // 눈꼬리에서 옆으로 굵게 뻗는 줄 + 볼 옆 굵은 가로줄 둘
       s = Math.max(s, brush(aa, th, [0.48, 0.57], [0.75, 0.55], [1.1, 0.5], 0.04));
@@ -244,14 +261,16 @@ function paintFurTexture(coat, k = 1) {
       }
       if (coat.cheekTufts) s *= 1 - smooth(0.7, 0.95, aa) * smooth(2.45, 2.1, aa) * smooth(PI * 0.36, PI * 0.48, th); // 긴 털 볼에는 줄무늬 없이
       c.lerp(stripe, s);
+      }
       // 주둥이·턱: 코 옆에서 턱 밑까지 하얗게 번진다 (경계 없이 부드럽게)
       const m = Math.min(
-        hyp(aa / 0.26, (th - PI * 0.675) / (PI * 0.05)),
+        hyp(aa / (coat.softFace ? 0.4 : 0.26), (th - PI * 0.675) / (PI * (coat.softFace ? 0.066 : 0.05))), // softFace: 주둥이 덩어리보다 넓게 번져 흰 경계가 가면처럼 끊기지 않게
         hyp(aa / 0.6, (th - PI * 0.86) / (PI * 0.17)),
       );
       c.lerp(white, smooth(1.35, 0.6, m));
+      if (mk.top) c.lerp(stripe, Math.min(1, mk.top));
       // 웃는 얼굴: 눈 아래 볼에 옅은 분홍 홍조
-      if (coat.face === 'smile') c.lerp(blush, 0.45 * smooth(1, 0.2, hyp((aa - 0.5) / 0.16, (th - PI * 0.655) / (PI * 0.035))));
+      if (coat.face === 'smile' || coat.blush) c.lerp(blush, 0.45 * smooth(1, 0.2, hyp((aa - 0.5) / 0.16, (th - PI * 0.655) / (PI * 0.035))));
       const i = (y * W + x) * 4;
       img.data[i] = c.r * 255;
       img.data[i + 1] = c.g * 255;
@@ -286,10 +305,12 @@ function paintEyeTexture(coat, mirror) {
   g.save();
   if (mirror) { g.translate(S, 0); g.scale(-1, 1); }
   g.translate(C, C);
-  g.rotate(coat.face === 'cool' ? -0.3 : coat.face === 'round' ? -0.05 : -0.2); // 눈꼬리(바깥)를 살짝 위로 (당당한 눈은 조금 더)
+  const Y = coat.eye ?? {}; // 저마다의 눈: tilt 눈꼬리 기울기 · sy 위아래 폭 · pupil 동공 너비 · spark 작은 반짝이 하나 더
+  g.rotate(Y.tilt ?? (coat.face === 'cool' ? -0.3 : coat.face === 'round' ? -0.05 : -0.2)); // 눈꼬리(바깥)를 살짝 위로 (당당한 눈은 조금 더)
   g.scale(EYE_FIT, EYE_FIT); // 바깥 하얀 테두리가 들어갈 자리를 남긴다
   if (coat.face === 'cool') g.scale(1.04, 0.88); // 당당한 눈은 위아래로 조금 가늘고 길게
   if (coat.face === 'round') g.scale(0.96, 1.06); // 브리티시: 동글동글한 눈
+  if (Y.sy) g.scale(1, Y.sy);
   // 눈 (참고 사진): 동그란 레몬 꼴. 눈머리(안쪽, 그림 왼쪽)는 코 쪽 아래로 살짝 뾰족하고,
   // 윗선은 높게 둥글며 눈꼬리(바깥, 그림 오른쪽)로 완만히 내려오고, 아랫선은 크게 둥글다
   const shape = (k) => {
@@ -307,7 +328,7 @@ function paintEyeTexture(coat, mirror) {
   shape(1.22);
   g.fill();
   g.filter = 'none';
-  g.fillStyle = coat.white;
+  g.fillStyle = coat.eye?.halo ?? coat.white;
   shape(1.15);
   g.fill();
   g.restore();
@@ -338,7 +359,7 @@ function paintEyeTexture(coat, mirror) {
   // 가장자리는 짙은 청록으로 살짝 번진다
   g.save();
   g.translate(-S * 0.01, S * 0.0);
-  g.scale(coat.face === 'cool' ? 0.76 : 1, 1.45); // 당당한 눈은 동공을 조금 가늘게
+  g.scale(Y.pupil ?? (coat.face === 'cool' ? 0.76 : 1), 1.45); // 당당한 눈은 동공을 조금 가늘게
   const pg = g.createRadialGradient(0, 0, S * 0.2, 0, 0, S * 0.28);
   pg.addColorStop(0, '#0b0f0c');
   pg.addColorStop(0.75, coat.irisRim ? '#140f08' : '#101a14');
@@ -351,7 +372,7 @@ function paintEyeTexture(coat, mirror) {
   g.restore();
   g.restore();
   const cx = mirror ? S - C : C;
-  if (coat.face === 'pretty') prettyLashes(g, S, mirror);
+  if (coat.face === 'pretty') prettyLashes(g, S, mirror, coat);
   if (coat.lidUp) sleepyLid(g, S, mirror, coat); // 살짝 졸린 눈은 반짝이를 남긴다 (아래)
   if (coat.face === 'sleepy') sleepyLid(g, S, mirror, coat);
   else {
@@ -360,6 +381,7 @@ function paintEyeTexture(coat, mirror) {
     g.beginPath();
     g.arc(cx - S * 0.12, C - S * (coat.face === 'cool' || coat.lidUp ? 0.13 : 0.2), S * (coat.face === 'cool' ? 0.06 : 0.07), 0, 2 * PI); // 가는 눈은 반짝이가 눈 밖으로 나가지 않게 조금 아래로
     g.fill();
+    if (Y.spark) { g.beginPath(); g.arc(cx + S * 0.13, C - S * 0.03, S * 0.034, 0, 2 * PI); g.fill(); }
   }
   g.fillStyle = 'rgba(255,255,255,.5)';
   g.beginPath();
@@ -373,12 +395,13 @@ function paintEyeTexture(coat, mirror) {
 // 예쁜 눈: 윗눈매에 바짝 붙은 옅은 장밋빛 섀도, 가늘게 시작해 눈꼬리로 굵어지는 짙은 갈색 아이라인(살짝 번진 그림자까지),
 // 눈꼬리 쪽에 아이라인을 따라 눕힌 짧은 속눈썹 다섯 가닥 (밖으로 솟지 않게).
 // 눈 모양(shape)과 같은 좌표·같은 기울기에서 그린다
-function prettyLashes(g, S, mirror) {
+function prettyLashes(g, S, mirror, coat) {
   g.save();
   if (mirror) { g.translate(S, 0); g.scale(-1, 1); }
   g.translate(S / 2, S / 2);
-  g.rotate(-0.2);
+  g.rotate(coat.eye?.tilt ?? -0.2);
   g.scale(EYE_FIT, EYE_FIT);
+  if (coat.eye?.sy) g.scale(1, coat.eye.sy);
   const ink = '#1e120c';
   // 윗눈매 곡선 (shape 의 첫 곡선)
   const P0 = [-S * 0.48, S * 0.12], P1 = [-S * 0.42, -S * 0.42], P2 = [S * 0.3, -S * 0.56], P3 = [S * 0.47, -S * 0.04];
@@ -563,7 +586,7 @@ function fitUV(g) {
 
 // 둥근 세모 (귀·코): 밑변 w, 높이 h, 모서리 둥글기 r0. 밑변 가운데가 원점
 // tip: 위 꼭짓점만 따로 둥글기 (작을수록 뾰족)
-function roundTri(w, h, r0, tip = r0) {
+function roundTri(w, h, r0, tip = r0, notch = 0) { // notch: 오른쪽 변에 파인 자국의 깊이
   const p = [new THREE.Vector2(-w / 2, 0), new THREE.Vector2(0, h), new THREE.Vector2(w / 2, 0)];
   const sh = new THREE.Shape();
   for (let i = 0; i < 3; i++) {
@@ -576,6 +599,7 @@ function roundTri(w, h, r0, tip = r0) {
     if (i === 0) sh.moveTo(a.x, a.y);
     else sh.lineTo(a.x, a.y);
     sh.quadraticCurveTo(cur.x, cur.y, b.x, b.y);
+    if (i === 1 && notch) { const e = (t, k) => sh.lineTo(THREE.MathUtils.lerp(cur.x, next.x, t) - k, THREE.MathUtils.lerp(cur.y, next.y, t) - k * 0.3); e(0.34, 0); e(0.5, notch); e(0.58, 0); }
   }
   sh.closePath();
   return sh;
@@ -626,8 +650,12 @@ function tufts(parent, list, color, name) {
 // rig: createVillager().rig. coat: CAT_COATS 의 이름
 // sink: 머리를 그만큼 내려 목을 머리 속에 묻는다 (0.045 쯤이면 턱이 어깨에 바로 얹혀 목이 안 보인다)
 // lite: 마을용 가벼운 머리 (멀리서 보므로 얼굴 그림·눈 그림을 줄이고 머리 구를 성기게 한다. 시안 cat.html 은 원래대로)
-export function buildCatHead(rig, coatName = 'cheese', { sink = 0, lite = false } = {}) {
+export function buildCatHead(rig, coatName = 'cheese', opts) {
+  return withHeadShape((CAT_COATS[coatName] ?? CAT_COATS.cheese).head, () => bakeCatHead(rig, coatName, opts));
+}
+function bakeCatHead(rig, coatName, { sink = 0, lite = false } = {}) {
   const coat = CAT_COATS[coatName] ?? CAT_COATS.cheese;
+  const F = coat.layout ? { ...FACE, ...coat.layout } : FACE;
   const head = rig.head;
   // 사람 얼굴 · 눈 · 코 · 귀 떼어 내기 (머리카락은 hair: 'none' 으로 처음부터 만들지 않는다)
   for (const c of [...head.children]) {
@@ -643,28 +671,34 @@ export function buildCatHead(rig, coatName = 'cheese', { sink = 0, lite = false 
   const furMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: lite ? cachedTex(`${coat.label}:fur:lite`, () => paintFurTexture(coat, 0.5)) : furTexture(coat), roughness: 0.85 });
 
   // 두개골
-  add(cat, toHead(lite ? new THREE.SphereGeometry(1, 36, 24) : new THREE.SphereGeometry(1, 72, 48)), furMat, '얼굴'); // 96×64 에서 줄임: 크게 봐도 겉모양 차이가 없다
+  add(cat, toHead(lite ? new THREE.SphereGeometry(1, coat.fine ? 56 : 36, coat.fine ? 36 : 24) : new THREE.SphereGeometry(1, 72, 48)), furMat, '얼굴'); // 96×64 에서 줄임: 크게 봐도 겉모양 차이가 없다
 
   // 귀: 끝이 둥근 세모를 평평한 정수리 양 끝에 넓게, 위쪽 대각선으로 쫑긋 세운다. 안쪽은 분홍 솜털
-  const E = { w: 0.14, h: 0.13, tip: 0.015, a: 1.02, th: 0.27, out: 0.62, ...coat.ear };
+  const base = { w: 0.14, h: 0.13, tip: 0.015, a: 1.02, th: 0.27, out: 0.62, ...coat.ear }; // lynx 숫자: 그만큼 짧은 붓털만 (모자를 쓰면 귓속털이 모자를 뚫는다) · k 머리에 묻는 깊이 · L·R: 한쪽 귀만 다르게 · back 귀 뒷면 색 · spot 귀 뒤 무늬 · notch 찢긴 자국
   const EAR_EX = { depth: 0.02, bevelThickness: 0.007, bevelSize: 0.007, bevelSegments: 3, curveSegments: 8 };
-  let earGeo;
-  if (E.fold) {
-    // 접힌 귀 (스코티시 폴드): 밑동(사다리꼴)은 서 있고, 윗부분(세모 덮개)만 앞으로 꺾여 이마 쪽으로 내려온다 (fold: 꺾는 각)
-    // 귀 판을 통째로 눕히면 귀가 머리 옆으로 막대처럼 튀어나와 보였다
-    const k = 0.42, wk = E.w * (1 - k) + 0.012;
-    const base = new THREE.Shape();
-    base.moveTo(-E.w / 2, 0); base.lineTo(E.w / 2, 0); base.lineTo(wk / 2, E.h * k); base.lineTo(-wk / 2, E.h * k); base.closePath();
-    const flap = new THREE.ExtrudeGeometry(roundTri(wk, E.h * (1 - k) + 0.012, 0.02, E.tip), EAR_EX).translate(0, 0, -0.01).rotateX(E.fold).translate(0, E.h * k, 0.004);
-    earGeo = mergeGeometries([new THREE.ExtrudeGeometry(base, EAR_EX).translate(0, 0, -0.01), flap]);
-  } else earGeo = new THREE.ExtrudeGeometry(roundTri(E.w, E.h, 0.026, E.tip), EAR_EX).translate(0, 0, -0.01);
-  const innerGeo = fitUV(new THREE.ExtrudeGeometry(roundTri(E.w * 0.68, E.h * 0.71, 0.018, E.tip * 0.73), { depth: 0.003, bevelEnabled: false, curveSegments: 8 }));
-  innerGeo.translate(0, 0.01, 0.0185);
   const innerMat = new THREE.MeshStandardMaterial({ map: innerEarTexture(coat), roughness: 0.9 });
-  const earMat = new THREE.MeshStandardMaterial({ color: coat.points ? coat.stripe : coat.fur, roughness: 0.85 });
+  const earMat = new THREE.MeshStandardMaterial({ color: base.back ?? (coat.points ? coat.stripe : coat.fur), roughness: 0.85 });
+  const earGeos = (E) => {
+    let earGeo;
+    if (E.fold) {
+      // 접힌 귀 (스코티시 폴드): 밑동(사다리꼴)은 서 있고, 윗부분(세모 덮개)만 앞으로 꺾여 이마 쪽으로 내려온다 (fold: 꺾는 각)
+      // 귀 판을 통째로 눕히면 귀가 머리 옆으로 막대처럼 튀어나와 보였다
+      const k = 0.42, wk = E.w * (1 - k) + 0.012;
+      const stem = new THREE.Shape();
+      stem.moveTo(-E.w / 2, 0); stem.lineTo(E.w / 2, 0); stem.lineTo(wk / 2, E.h * k); stem.lineTo(-wk / 2, E.h * k); stem.closePath();
+      const flap = new THREE.ExtrudeGeometry(roundTri(wk, E.h * (1 - k) + 0.012, 0.02, E.tip), EAR_EX).translate(0, 0, -0.01).rotateX(E.fold).translate(0, E.h * k, 0.004);
+      earGeo = mergeGeometries([new THREE.ExtrudeGeometry(stem, EAR_EX).translate(0, 0, -0.01), flap]);
+    } else earGeo = new THREE.ExtrudeGeometry(roundTri(E.w, E.h, 0.026, E.tip, E.notch), EAR_EX).translate(0, 0, -0.01);
+    const innerGeo = fitUV(new THREE.ExtrudeGeometry(roundTri(E.w * 0.68, E.h * 0.71, 0.018, E.tip * 0.73), { depth: 0.003, bevelEnabled: false, curveSegments: 8 }));
+    innerGeo.translate(0, 0.01, 0.0185);
+    return [E, earGeo, innerGeo];
+  };
+  const both = earGeos(base);
   for (const s of [-1, 1]) {
+    const own = s > 0 ? base.L : base.R;
+    const [E, earGeo, innerGeo] = own ? earGeos({ ...base, ...own }) : both;
     const ear = new THREE.Group();
-    ear.position.copy(skullPoint(s * E.a, PI * E.th, 0.9));
+    ear.position.copy(skullPoint(s * E.a, PI * E.th, E.k ?? 0.9));
     ear.rotation.set(-0.12, s * 0.4, -s * E.out, 'YXZ'); // 머리 위 양끝에 넓게, 바깥 대각선으로 쫑긋
     cat.add(ear);
     add(ear, earGeo, earMat, '귀');
@@ -673,9 +707,13 @@ export function buildCatHead(rig, coatName = 'cheese', { sink = 0, lite = false 
       inner.userData.noOutline = true;
       inner.castShadow = false;
     }
+    if (E.spot) { // 귀 뒤 무늬 (호랑이의 흰 점 · 서벌의 흰 띠)
+      const m = add(ear, new THREE.SphereGeometry(1, 14, 8).scale(E.w * E.spot[0], E.h * E.spot[1], 0.004).translate(0, E.h * 0.42, -0.017), new THREE.MeshStandardMaterial({ color: coat.white, roughness: 0.9 }), '귀무늬');
+      m.userData.noOutline = true;
+    }
     if (E.lynx) { // 노르웨이숲: 귀 끝 붓털 + 귓속에서 삐져나온 흰 털
-      tufts(ear, [[new THREE.Vector3(0, E.h - 0.004, 0.005), new THREE.Vector3(0, 1, 0), 0.055, 0.009]], coat.stripe, '귀털');
-      tufts(ear, [-1, 1].map((k) => [new THREE.Vector3(k * 0.018, 0.02, 0.018), new THREE.Vector3(k * 0.35, 1, 0.6), 0.04, 0.008]), coat.cream, '귀털');
+      tufts(ear, [[new THREE.Vector3(0, E.h - 0.004, 0.005), new THREE.Vector3(0, 1, 0), 0.055 * (E.lynx === true ? 1 : E.lynx), 0.009]], coat.stripe, '귀털');
+      if (E.lynx === true) tufts(ear, [-1, 1].map((k) => [new THREE.Vector3(k * 0.018, 0.02, 0.018), new THREE.Vector3(k * 0.35, 1, 0.6), 0.04, 0.008]), coat.cream, '귀털');
     }
   }
   // 긴 털 (랙돌·노르웨이숲): 볼 옆 털 뭉치로 얼굴 윤곽을 부숭부숭하게
@@ -710,7 +748,7 @@ export function buildCatHead(rig, coatName = 'cheese', { sink = 0, lite = false 
       // 똑같은 반복 무늬로 보이지 않게: 간격을 살짝 들쭉날쭉(sin), 뭉치 기울기는 위는 눕고 아래는 서게, 왼쪽·오른쪽은 어긋나게
       const ph = (th * 26 + 1.1 * Math.sin(th * 6 + (left ? 1.7 : 0)) - aa * (8 - 4 * down) + (left ? 1.4 : 0)) / (2 * PI);
       const tri = 1 - Math.abs(2 * (ph - Math.floor(ph)) - 1);
-      const d = 0.065 * m * (0.3 + 0.7 * down) * (0.2 + 0.8 * tri ** 1.8 * (0.62 + 0.38 * tick(Math.floor(ph), left ? 11 : 7)));
+      const d = 0.065 * (coat.cheekTufts === true ? 1 : coat.cheekTufts) * m * (0.3 + 0.7 * down) * (0.2 + 0.8 * tri ** 1.8 * (0.62 + 0.38 * tick(Math.floor(ph), left ? 11 : 7)));
       v.multiplyScalar(0.996).addScaledVector(v.clone().normalize(), d).add(new THREE.Vector3(0, -0.35 * d * down, -0.3 * d * (1 - down) - 0.08 * d)); // 너무 처지면 뭉치가 아래 뭉치를 덮으며 접혀 볼에 선이 생긴다
       // 털끝은 빛을 받아 살짝 밝게 (뿌리 1 → 끝 1.2배)
       const tip = smooth(0.01, 0.05, d);
@@ -733,18 +771,18 @@ export function buildCatHead(rig, coatName = 'cheese', { sink = 0, lite = false 
   // 눈: 두개골 겉면을 그대로 따라 붙는 구 조각 (사람 눈처럼 깜빡이도록 눈 높이를 기준점으로 묶는다)
   const eyes = new THREE.Group();
   eyes.name = '눈';
-  const eyeTh = PI * FACE.eyeTh;
+  const eyeTh = PI * F.eyeTh;
   const eyeY = skullPoint(0, eyeTh).y;
   eyes.position.y = eyeY;
   cat.add(eyes);
   for (const s of [-1, 1]) {
-    const a = s * FACE.eyeA;
+    const a = s * F.eyeA;
     // 눈은 그림(눈동자 색·반짝임)이 스스로 빛나게 한다: 마을에는 쇼룸 같은 주변 반사광(environment)이 없어,
     // 반들반들한 재질만으로는 눈이 어둡고 탁하게 가라앉아 '죽은 눈'처럼 소름 끼쳐 보였다
     const eyeTex = lite ? smallTex(`${coat.label}:eye:${s < 0 ? 1 : 0}`, () => paintEyeTexture(coat, s < 0), 0.5) : eyeTexture(coat, s < 0);
     const eyeMat = new THREE.MeshStandardMaterial({ map: eyeTex, emissiveMap: eyeTex, emissive: 0xffffff, emissiveIntensity: 0.55, transparent: true, roughness: 0.2, polygonOffset: true, polygonOffsetFactor: -2 });
     // SphereGeometry 의 방위각 phi 는 정면(+Z)이 π/2, 오른쪽(+x)으로 갈수록 커진다
-    const g = toHead(new THREE.SphereGeometry(1, 16, 16, PI / 2 + a - FACE.eyeW / EYE_FIT, FACE.eyeW * 2 / EYE_FIT, eyeTh - FACE.eyeH / EYE_FIT, FACE.eyeH * 2 / EYE_FIT), 1.012).translate(0, -eyeY, 0);
+    const g = toHead(new THREE.SphereGeometry(1, 16, 16, PI / 2 + a - F.eyeW / EYE_FIT, F.eyeW * 2 / EYE_FIT, eyeTh - F.eyeH / EYE_FIT, F.eyeH * 2 / EYE_FIT), 1.012).translate(0, -eyeY, 0);
     const m = add(eyes, g, eyeMat, '눈');
     m.castShadow = false;
     m.receiveShadow = false; // 큰 머리·귀 그림자가 눈에 드리워 눈만 거뭇해지지 않게
@@ -754,6 +792,7 @@ export function buildCatHead(rig, coatName = 'cheese', { sink = 0, lite = false 
   // 주둥이: 코 바로 밑 양옆 통통한 솜방망이 둘 + 작은 턱. 얼굴 겉면에 반쯤 묻혀 앞으로 볼록 튀어나온다
   const muzzleMat = new THREE.MeshStandardMaterial({ color: coat.mitted ? coat.white : coat.points ? coat.stripe : coat.solid ? coat.cream : coat.white, roughness: 0.85 });
   const muzzle = [];
+  const M = coat.muzzle ?? 1; // 주둥이 크기
   const bump = (a, th, rx, ry, rz, sink) => {
     const m = add(cat, new THREE.SphereGeometry(1, lite ? 16 : 24, lite ? 10 : 14).scale(rx, ry, rz), muzzleMat, '주둥이');
     const nrm = skullNormal(a, th);
@@ -764,8 +803,8 @@ export function buildCatHead(rig, coatName = 'cheese', { sink = 0, lite = false 
     muzzle.push(m);
     return m;
   };
-  for (const s of [-1, 1]) bump(s * FACE.padA, PI * FACE.padTh, 0.048, 0.036, 0.03, 0.008);
-  bump(0, PI * FACE.chinTh, 0.028, 0.017, 0.016, 0.008);
+  for (const s of [-1, 1]) bump(s * F.padA, PI * F.padTh, 0.048 * M, 0.036 * M, 0.03 * M, 0.008);
+  bump(0, PI * F.chinTh, 0.028 * M, 0.017 * M, 0.016 * M, 0.008);
 
   // 겉면 찾기: 앞에서 머리 쪽으로 쏴서 두개골·주둥이 중 맨 앞 면 (입·코를 그 위에 붙인다)
   cat.updateMatrixWorld(true);
@@ -784,8 +823,9 @@ export function buildCatHead(rig, coatName = 'cheese', { sink = 0, lite = false 
   // 코: 작은 분홍 세모가 두 수염 주머니 위 가운데에 얹힌다
   const noseGeo = new THREE.ExtrudeGeometry(roundTri(0.026, 0.019, 0.008), { depth: 0.005, bevelThickness: 0.005, bevelSize: 0.004, bevelSegments: 3, curveSegments: 8 });
   noseGeo.rotateZ(PI).translate(0, 0.0095, 0);
+  if (coat.noseSize) noseGeo.scale(coat.noseSize, coat.noseSize, 1);
   const nose = add(cat, noseGeo, new THREE.MeshStandardMaterial({ color: coat.nose ?? '#f29aa4', roughness: 0.4 }), '코');
-  const nTh = PI * FACE.noseTh;
+  const nTh = PI * F.noseTh;
   nose.position.copy(surfaceAt(0, nTh, 0.004));
   nose.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), skullNormal(0, nTh).add(new THREE.Vector3(0, 0.35, 0)).normalize());
   nose.userData.outlineWidth = 0.003;
@@ -796,11 +836,12 @@ export function buildCatHead(rig, coatName = 'cheese', { sink = 0, lite = false 
   // 입선은 모아 두었다가 한 조각으로 합친다 (가는 선마다 따로 그리면 그리기 횟수만 늘어난다)
   const mouthGeos = [];
   const line = (pts) => mouthGeos.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, 0.0022, 5, false));
-  const top = PI * (FACE.noseTh + 0.018);
-  const mid = PI * (FACE.noseTh + 0.03); // 인중은 짧게
+  const top = PI * (F.noseTh + 0.018);
+  const mid = PI * (F.noseTh + 0.03); // 인중은 짧게
   line([surfaceAt(0, top, 0.001), surfaceAt(0, (top + mid) / 2, 0.001), surfaceAt(0, mid, 0.001)]);
   // 웃는 입: 양쪽 입선이 아래로 둥글게 내려갔다가 끝이 위로 올라가는 ω
-  if (coat.face === 'smile') {
+  const lips = coat.lips ?? coat.face; // 입 모양 (smirk: 한쪽만 올라간 입)
+  if (lips === 'smile') {
     for (const s of [-1, 1]) {
       line([
         surfaceAt(0, mid, 0.001),
@@ -812,7 +853,11 @@ export function buildCatHead(rig, coatName = 'cheese', { sink = 0, lite = false 
     }
   }
   // 당당한 입: 기본 ㅅ 입을 짧게, 끝이 덜 처지게 (다문 입)
-  else if (coat.face === 'cool') {
+  else if (lips === 'smirk') {
+    line([surfaceAt(0, mid, 0.001), surfaceAt(-0.024, mid + PI * 0.008, 0.001), surfaceAt(-0.05, mid + PI * 0.012, 0.001)]);
+    line([surfaceAt(0, mid, 0.001), surfaceAt(0.024, mid + PI * 0.012, 0.001), surfaceAt(0.056, mid + PI * 0.008, 0.001), surfaceAt(0.084, mid - PI * 0.008, 0.001)]);
+  }
+  else if (lips === 'cool') {
     for (const s of [-1, 1]) {
       line([
         surfaceAt(0, mid, 0.001),
@@ -823,7 +868,7 @@ export function buildCatHead(rig, coatName = 'cheese', { sink = 0, lite = false 
     }
   }
   // 졸린 입: 짧고 힘이 빠진 ω (끝이 아주 살짝만 올라간다)
-  else if (coat.face === 'sleepy') {
+  else if (lips === 'sleepy') {
     for (const s of [-1, 1]) {
       line([
         surfaceAt(0, mid, 0.001),
@@ -875,7 +920,7 @@ export function buildCatHead(rig, coatName = 'cheese', { sink = 0, lite = false 
   // 수염: 수염 주머니 옆에서 하얗고 가늘게 세 가닥씩 (외곽선 없이)
   // 곧은 막대가 아니라 끝이 살짝 아래로 휘는 부드러운 곡선. 끝도 뾰족하지 않고 조금만 가늘어진다
   const whiskerMat = new THREE.MeshBasicMaterial({ color: coat.whisker, transparent: true, opacity: 0.85 });
-  const len = 0.1;
+  const len = 0.1 * (coat.whiskerLen ?? 1);
   const SEG = 12;
   const whiskerGeos = [];
   for (const s of coat.noWhisker ? [] : [-1, 1]) {
@@ -1096,7 +1141,7 @@ function buildTail(pelvis, coat) {
   tail.position.set(0, -0.03, -0.035); // 뿌리 끝은 엉덩이 속 깊이 묻어 등 윤곽선과 만나는 자리에 턱이 생기지 않게
   tail.rotation.order = 'YXZ'; // 앉았을 때 들어 올린 꼬리를 옆으로 돌려도 높이가 그대로 (updateCatBody)
   pelvis.add(tail);
-  const curve = new THREE.CatmullRomCurve3([
+  const curve = new THREE.CatmullRomCurve3(coat.tail?.pts?.map((p) => new THREE.Vector3(...p)) ?? [
     // 엉덩이에서 먼저 아래로 내려간 뒤 뒤로 빠져 위로 말린다 (바로 뒤로 뻗으면 뒤에서 볼 때 뿌리가 원판처럼 보인다).
     // 내려가는 부분은 한쪽 다리 뒤로 비켜, 앞에서 다리 사이로 보이지 않게
     new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.006, -0.024, -0.032), new THREE.Vector3(0.02, -0.044, -0.072), new THREE.Vector3(0.032, -0.05, -0.122),
@@ -1113,13 +1158,13 @@ function buildTail(pelvis, coat) {
   for (let i = 0; i < pos.count; i++) {
     const t = uv.getX(i);
     curve.getPointAt(t, pt);
-    let r = (0.027 - 0.009 * t) * Math.sqrt(Math.max(0, 1 - Math.max(0, (t - 0.88) / 0.12) ** 2)) * T.r;
+    let r = (0.027 - 0.009 * t) * Math.sqrt(Math.max(0, 1 - Math.max(0, (t - 0.88) / 0.12) ** 2)) * T.r * (T.rad?.(t) ?? 1); // rad: 길이에 따른 굵기 (다람쥐·수달 꼬리)
     if (T.fluff) r *= 1 + T.fluff * smooth(0.02, 0.2, t) * Math.abs(Math.sin((i % (R + 1)) * PI * 4 / R + Math.floor(i / (R + 1)) * 0.9)); // 털 부숭부숭: 둘레·길이마다 들쭉날쭉
     pos.setXYZ(i, pt.x + (pos.getX(i) - pt.x) * r, pt.y + (pos.getY(i) - pt.y) * r, pt.z + (pos.getZ(i) - pt.z) * r);
   }
   g.computeVertexNormals();
   // 관의 u(길이) 를 세로로 쓰도록 맞춘 무늬: 띠 다섯 줄, 끝은 줄무늬 색
-  const map = cachedTex(`${coat.label}:tail`, () => coatTexture(coat, T.tip ? (u) => [0.9 * smooth(0.78, 0.9, u), 0] : coat.points ? (u) => [0.95 * smooth(0.05, 0.35, u), 0, 0.5] : coat.solid ? () => [0, 0, 0] : (u, v) => {
+  const map = cachedTex(`${coat.label}:tail`, () => coatTexture(coat, T.paint ? T.paint : T.tip ? (u) => [0.9 * smooth(0.78, 0.9, u), 0] : coat.points ? (u) => [0.95 * smooth(0.05, 0.35, u), 0, 0.5] : coat.solid ? () => [0, 0, 0] : (u, v) => {
     let s = smooth(0.85, 0.9, u);
     for (const c of [0.25, 0.4, 0.55, 0.7]) s = Math.max(s, smooth(0.02, 0, Math.abs(u - c) - 0.035));
     return [s, 0];
@@ -1336,7 +1381,7 @@ function bakeCatBody(rig, coatName) {
   const coat = CAT_COATS[coatName] ?? CAT_COATS.cheese;
   const mats = {};
   const whiteMat = new THREE.MeshStandardMaterial({ color: coat.mitted ? coat.white : coat.points ? coat.stripe : coat.solid ? coat.fur : coat.white, roughness: 0.85 }); // 샴은 앞발도 진한 갈색, 러시안블루는 털빛 그대로
-  const PAINT = coat.mitted ? MITTED_PAINT : coat.points ? POINT_PAINT : coat.ticked ? TICKED_PAINT : coat.solid ? SOLID_PAINT : coat.spots ? SPOT_PAINT(coat.spots) : coat.bullseye ? BULL_PAINT : COAT_PAINT;
+  const PAINT = { ...(coat.mitted ? MITTED_PAINT : coat.points ? POINT_PAINT : coat.ticked ? TICKED_PAINT : coat.solid ? SOLID_PAINT : coat.spots ? SPOT_PAINT(coat.spots) : coat.bullseye ? BULL_PAINT : COAT_PAINT), ...coat.bodyPaint };
   rig.root.updateMatrixWorld(true);
   const base = rig.shoulderR.getWorldPosition(new THREE.Vector3()).y;
   rig.root.traverse((m) => {
@@ -1545,4 +1590,19 @@ export function applyShort(rig) {
     o.scale.y = u.shortRaw * k;
     u.shortSet = o.scale.y;
   }
+}
+
+// 체격 바꾸기: 옷까지 다 입힌 뒤에 부르면 옷도 몸을 따라 함께 늘고 준다 (용병 merc-wear.js). 값은 모두 지금 몸에 곱할 배율
+// wide 몸통·팔다리 굵기 · leg · arm · torso 길이 · head 머리 크기
+export function reshapeBody(rig, { wide = 1, leg = 1, arm = 1, torso = 1, head = 1 }) {
+  const mul = new Map([[rig.spine, torso], [rig.head, head / torso]]);
+  for (const s of ['R', 'L']) mul.set(rig[`shoulder${s}`], arm / torso).set(rig[`hip${s}`], leg).set(rig[`foot${s}`], 1 / leg);
+  let was = 1;
+  for (const e of rig.short) { if (e[0] === rig.hipL) was = e[1]; e[1] *= mul.get(e[0]) ?? 1; if (e[0] === rig.head) e[2] = head / wide; }
+  rig.short.push([rig.pelvis, 1, wide]);
+  const up = 0.2 * was * (leg - 1); // 다리가 길어진 만큼 골반을 올린다 (shortenBody 의 drop 과 같은 셈)
+  rig.pelvis.userData.rest.y += up;
+  rig.pelvis.position.y += up;
+  rig.pelvis.userData.shortDrop -= up;
+  rig.head.getObjectByName('고양이머리').position.y += 0.13 * (1 - 1 / head); // 머리 가운데가 원점이라, 턱이 목에 얹히는 높이를 지킨다
 }

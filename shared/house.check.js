@@ -530,6 +530,20 @@ console.log('house: 가구 공방 안 통과');
   console.log('house: 훈련소 안 통과');
 }
 
+// 고양이 용병 사무소 안 (2026-12-24): 훈련소 서쪽 빈 띠, 짓지 않아도 늘 들어간다
+{
+  const { MERC_LOT, MERC_ROOM: R, MERC_IN, MERC_OUT, MERC_SOLIDS, MERC_DESK, VISITS, visitDoor, visitOpen, floorOrigin } = await import('./house.js');
+  const { isBlocked } = await import('./world.js');
+  const v = VISITS.mercs;
+  for (const dx of [-1, 1]) for (const dz of [-1, 1]) assert.equal(roomAt(R.x + dx * (R.w / 2 - 0.1), R.z + dz * (R.d / 2 - 0.1)), MERC_LOT, '방 구석까지 사무소');
+  for (const p of [MERC_IN, MERC_DESK]) assert.ok(roomAt(...p) === MERC_LOT && !v.blocked(...p), '문 앞과 단장 자리는 비어 있음');
+  for (const [x, z] of MERC_SOLIDS) assert.ok(v.blocked(x, z), '가구는 막힘');
+  assert.ok(visitOpen('mercs', null) && !visitOpen('shop', null) && !isBlocked(...MERC_OUT, 0.3), '바깥 문 앞');
+  assert.deepEqual(visitDoor('mercs', null), MERC_OUT);
+  for (let lot = 1; lot <= 30; lot++) for (const fl of [0, 1, 2, 3, 4]) assert.equal(roomAt(...floorOrigin(lot, fl)), lot, '집 방은 그대로');
+  console.log('house: 용병 사무소 안 통과');
+}
+
 // 미용실 안 가구 (2026-12-20): 샴푸대·드라이어·도구 수레·긴 의자는 막히고, 안 문 앞·담당 고양이 자리·의자 앞은 비어 있음
 {
   const { SALON_IN, SALON_SOLIDS, SALON_CHAIRS, salonBlocked } = await import('./house.js');

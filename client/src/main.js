@@ -32,7 +32,8 @@ import { DOLLS, DOLL_RARITY, GACHA_PRICE } from '../../shared/gacha.js';
 import { GACHA_LOT, GACHA_COUNTER, clawMachineNear } from '../../shared/house.js';
 import { createTrainView } from './train-room.js';
 import { renderTrainPanel, questName } from './train.js';
-import { TRAIN_LOT } from '../../shared/house.js';
+import { TRAIN_LOT, MERC_LOT, MERC_ROOM, visitOpen } from '../../shared/house.js';
+import { createMercRoomView } from './merc-room.js';
 import { TRAIN_BENCH, jobActive, trainQuests, questList } from '../../shared/world.js';
 import { renderCafePanel, createCafeTables, createCafeBar, bookTitle } from './cafe.js';
 import { CAFE_BY_ID, CAFE_EAT_TIME } from '../../shared/cafe.js';
@@ -124,6 +125,8 @@ import * as HealerFx from './healer-fx.js';
 import { canvasTexture, setMaxAnisotropy } from './villager/textures.js';
 import { createPlazaMonsters } from './monsters/plaza-monsters.js';
 import { createCatNpcs, CAT_RADIUS } from './cat-npcs.js';
+import { createMercs, mercText, mercName } from './mercs.js';
+import { MERC_DAY } from '../../shared/mercs.js';
 import { createTalk, OPEN_LABEL } from './talk.js';
 import { askBox } from './ask.js';
 import { renderBoardPanel } from './board.js';
@@ -322,6 +325,27 @@ const catNpcs = createCatNpcs(village.group, {
   level: (id) => (villageBuild ? buildLevel(villageBuild, id) : 0), // 맡은 건물이 서 있나 (Lv1 부터 그 자리에서 일한다)
   scene, inRoom: () => inRoom, // 미용실·옷가게 안 고양이: 그 방에 들어간 화면에만 보인다
 });
+// 고양이 용병단: 마을 사무소 안의 단장과 사냥터 용병들 (client/src/mercs.js)
+const mercs = createMercs({
+  scene, village: village.group, labels: village.labels,
+  send: (type, msg) => room?.send(type, msg),
+  here: () => (onDungeon || onRaid || onDesert || onRace || onArena ? null : inRoom ? (inRoom === MERC_LOT ? 'office' : null) : onForest ? 'forest' : onSwamp ? 'swamp' : onField ? 'field' : 'village'),
+  monsters: () => hereMonsters(), alive: (m) => monAlive(m), owns: (id) => ownedMons.has(id),
+  me: () => me, lv: () => levelOf(myXp).lv, ready: () => dailyOpen(),
+  puff: (x, z) => FX.burst('cloud', 8, x, 0.3, z, { floor: 0, spread: Math.PI, power: 0.5 }),
+});
+const CAT_LISTS = [catNpcs.cats, mercs.cats]; // 막힘·그리기를 함께 챙길 고양이들
+function talkMerc(i) { // 용병과 이야기 (대화창·카메라는 고양이와 같다)
+  const char = mercs.char(i);
+  closeShop();
+  closeBuild();
+  me.setPose(me.x, me.z, Math.atan2(char.x - me.x, char.z - me.z));
+  holdTool(0);
+  local.talk = { merc: i, char };
+  mercs.talkWith(i);
+  aimTalkCam(char);
+  talk.open(mercName(i), mercs.greeting(i), mercs.items(i));
+}
 // 고양이와 이야기하기 (H): 서로 마주 보고 멈춰 서면 카메라가 다가가고(talkCamera) 대화창이 뜬다 (client/src/talk.js)
 // 멈추는 것은 나(updateMe · onAction)와 그 고양이(서버 catGreet → 고양이를 맡은 화면)뿐. 맞거나 멀어지면 끝난다
 const canTalk = () => !local.talk && local.actLeft <= 0 && local.hurt <= 0 && !local.push && !local.slip && !local.fishing && !local.sitting && !local.fitting && !local.cuffed && !room?.state.players.get(room.sessionId)?.sb;
@@ -362,8 +386,9 @@ function questItem(i) {
   ] }];
 }
 const talk = createTalk({
-  line: () => catNpcs.gesture(local.talk.cat),
+  line: () => (local.talk.merc >= 0 ? mercs.gesture(local.talk.merc) : catNpcs.gesture(local.talk.cat)),
   end: () => {
+    if (local.talk.merc >= 0) { mercs.talkWith(-1); local.talk = null; return; }
     room?.send('catGreet', [local.talk.cat, 'bye']);
     catNpcs.talkWith(-1, null);
     local.talk = null;
@@ -3608,7 +3633,7 @@ function blockers(monsters, players) {
     }
   }
   if (players) for (const { char } of others.values()) putBlocker(char.x, char.z, PLAYER_RADIUS);
-  if (players && !inRoom) for (const { char } of catNpcs.cats) if (char.root.parent?.visible) putBlocker(char.x, char.z, CAT_RADIUS); // 광장 고양이도 뚫고 지나가지 못한다 (가게·집 안은 좁아서 길을 막으니 지나간다)
+  if (players && !inRoom) for (const list of CAT_LISTS) for (const { char } of list) if (char.root.parent?.visible) putBlocker(char.x, char.z, CAT_RADIUS); // 광장 고양이도 뚫고 지나가지 못한다 (가게·집 안은 좁아서 길을 막으니 지나간다)
   return blockList;
 }
 function showMap(f) {
@@ -4515,6 +4540,7 @@ const gachaCounterDist = (x, z) => Math.hypot(Math.max(0, Math.abs(x - GACHA_COU
 const gachaBench = { dist: (x, z) => (inRoom === GACHA_LOT ? gachaCounterDist(x, z) : Infinity), near: (x, z) => buildLevel(villageBuild, 'gacha') >= 1 && inRoom === GACHA_LOT && gachaCounterDist(x, z) <= 1.2 };
 const gachaView = createGachaView(scene); // 가차샵 안: 인형뽑기 기계 둘 · 경품 카운터 · 캡슐 뽑기 · 인형 진열장
 const trainView = createTrainView(scene); // 훈련소 안: 접수대 · 과녁 · 무기 걸이 · 짚 허수아비
+const mercRoomView = createMercRoomView(scene); // 용병 사무소 안: 단장 책상 · 의뢰판 · 벽난로
 const cafeView = createCafeView(scene); // 카페 안: 주문 계산대 · 책장 · 2인 테이블 넷
 const cafeTables = createCafeTables(scene); // 카페 안·테라스 테이블 위 잔·접시 · 펼친 책 (앉은 사람마다)
 const galleryView = createGalleryView(scene); // 미술관 안: 학생 그림 액자 (client/src/gallery-room.js)
@@ -4547,6 +4573,7 @@ function showRoom(lot, floor = 0) {
   cafeView.show(lot === CAFE_LOT);
   gachaView.show(lot === GACHA_LOT);
   trainView.show(lot === TRAIN_LOT);
+  mercRoomView.show(lot === MERC_LOT);
   galleryView.show(lot === GALLERY_LOT);
   if (lot === GALLERY_LOT && !galleryAsked) { galleryAsked = true; room?.send('gallery'); } // 그림은 커서 미술관에 들어갈 때 처음 한 번만 받는다
   barnView.show(lot === RANCH_LOT ? 'ranch' : lot === ORCHARD_LOT ? 'orchard' : null);
@@ -4559,7 +4586,7 @@ function doorNear(x, z) {
   const inV = visitOf(r);
   if (r === MUSEUM_LOT && museumDoorAt(x, z)) return { museum: museumDoorAt(x, z) }; // 박물관 안 전시관 문 앞
   if (inV) return close(VISITS[inV].in, 0.9) ? { visit: inV, out: true } : null; // 미용실·옷가게 안 문 앞
-  for (const [id, v] of Object.entries(VISITS)) if (villageBuild && buildLevel(villageBuild, id) >= 1 && close(visitDoor(id, villageBuild), v.reach ?? 2.4)) return { visit: id }; // 가게 문 앞
+  for (const [id, v] of Object.entries(VISITS)) if (visitOpen(id, villageBuild) && close(visitDoor(id, villageBuild), v.reach ?? 2.4)) return { visit: id }; // 가게 문 앞
   if (r) {
     const e = homeList.get(r);
     const go = e && passages(r, e.home, roomFloor(x, z)).find((q) => atPassage(q, x, z));
@@ -5473,10 +5500,13 @@ function renderQuests() {
         if (!ok && workLv < q.lv) return ''; // 아직 안 열린 퀘스트는 숨김
         return `<li class="${ok ? 'ok' : ''}">${ok ? '✔' : '·'} ${q.title}${ok ? '' : `<small>${q.text}</small>`}</li>`;
       }).join('')}</ul><p>단계마다 경험치 +30</p>`, 'home');
+  // 고양이 용병단 의뢰: 맡은 것이 있을 때만
+  const mq0 = mercs.quest();
+  const mercHtml = !mq0 ? '' : card(false, '용병단 의뢰', `${mq0.h} / ${mq0.n}`, `<p>${mercText(mq0)}</p>${bar(mq0.h, mq0.n)}<p>${mq0.h >= mq0.n ? '<b>다 했어요!</b> 용병단 고양이 누구에게나 알려 주세요.<br>' : ''}보상: 경험치 +${mq0.xp.toLocaleString()} · ${fmtC(mq0.c)}<br>오늘 마친 의뢰 ${mercs.today()} / ${MERC_DAY}</p>`);
   // 일일 퀘스트는 이 창에 없다: 오른쪽 일일 단추의 창 (renderDaily)
   // 진행중 / 완료 탭: 카드를 한 번 그린 뒤 done 표시로 나눈다
   const box = document.createElement('div');
-  box.innerHTML = `${tutDone ? mainHtml + tutHtml : tutHtml /* 튜토리얼 중에는 메인 퀘스트를 숨김 */}${homeHtml}${skillHtml}${jobHtml}${activeHtml}${job2Html}${passiveHtml}`;
+  box.innerHTML = `${tutDone ? mainHtml + tutHtml : tutHtml /* 튜토리얼 중에는 메인 퀘스트를 숨김 */}${mercHtml}${homeHtml}${skillHtml}${jobHtml}${activeHtml}${job2Html}${passiveHtml}`;
   const cards = [...box.children];
   const doneCards = cards.filter((c) => c.classList.contains('done'));
   const doingCards = cards.filter((c) => !c.classList.contains('done'));
@@ -6966,6 +6996,8 @@ const input = createInput({
     if (name === 'quests') { toggleQuestPanel(); return; } // J: 퀘스트 창
     if (name === 'talk') { // H: 가까운 고양이와 이야기
       if (onArena || onRace || !canTalk()) return;
+      const merc = mercs.near(me.x, me.z, CAT_GREET_REACH);
+      if (merc >= 0) { talkMerc(merc); return; }
       const cat = catNpcs.nearCat(me.x, me.z, CAT_GREET_REACH);
       if (cat >= 0) talkCat(cat); else toast('고양이 가까이에서 H를 누르면 이야기할 수 있어요');
       return;
@@ -7337,6 +7369,11 @@ function aimTalkCam(char, desk) { // desk: 계산대 뒤 고양이면 그 기울
     return { yaw, cost };
   }).sort((a, b) => a.cost - b.cost)[0].yaw;
   talkEye.set(talkMid.x + Math.sin(best) * flat, talkMid.y + dist * Math.sin(pitch), talkMid.z + Math.cos(best) * flat);
+  if (inRoom === MERC_LOT) { // 용병 사무소: 옆·뒤 벽 안쪽에 머문다 (용병은 방 한가운데에도 있어 카메라가 벽 밖으로 나간다 · 앞벽은 낮아 넘어가도 된다)
+    const { x, z, w, d } = MERC_ROOM;
+    talkEye.x = THREE.MathUtils.clamp(talkEye.x, x - w / 2 + 0.6, x + w / 2 - 0.6);
+    talkEye.z = Math.max(talkEye.z, z - d / 2 + 0.6);
+  }
   talkLook.copy(talkMid);
   talkLook.y -= tall ? TALK_CAM.tallDown : TALK_CAM.down;
 }
@@ -8670,6 +8707,10 @@ function attach(r) {
     if (!dq.s || dailyPopNext) { dailyPopNext = false; dq.s = 1; showDailyPop(); r.send('dailySeen'); } // 그날 처음 들어옴 · 튜토리얼을 막 마침: 오늘의 퀘스트 팝업
   });
   r.send('daily');
+  // 고양이 용병단 의뢰 (client/src/mercs.js · server/mercs.js)
+  r.onMessage('merc', (m) => { const q = mercs.onState(m); if (q) toast(`의뢰를 다 했어요! 용병단 고양이에게 알리면 보상을 받아요 (${mercText(q)})`); renderQuests(); });
+  r.onMessage('mercGot', ([xp, c]) => { toast(`용병단 의뢰 보상: 경험치 +${xp} · ${fmtC(c)}`); FX.burst('star', 24, me.x, 0.6, me.z, { spread: Math.PI, power: 1.5 }); });
+  r.send('merc');
   r.onMessage('dailyGot', ([i, xp, c, it, m]) => { toast(`일일 퀘스트 보상: 경험치 +${xp} · ${fmtC(c)} · ${itemName(it)} ${m}개`); FX.burst('star', 24, me.x, 0.6, me.z, { spread: Math.PI, power: 1.5 }); });
   r.onMessage('dailyNo', (why) => toast(`${why}`));
   r.onMessage('homeMade', ([id, n, cost]) => toast(`${HOUSE_ITEMS[id]?.name ?? id} ${n}개를 만들었어요${cost ? ` (${fmtC(cost)})` : ''}`));
@@ -8811,7 +8852,7 @@ function attach(r) {
       if (lot) { cam.yaw = camGoal.yaw = 0; local.fpsPitch = 0; } // 카메라도 등 뒤에서 안쪽을 보게
       camTarget.set(nx, 0, nz);
       if (lot && !visitOf(lot)) { tutFlags.homeIn = true; renderTut(); }
-      toast(lot === SALON_LOT ? '미용실에 들어왔어요! 의자 앞에서 X로 앉으면 머리·얼굴을 바꿀 수 있어요' : lot === CLOTHES_LOT ? '옷가게에 들어왔어요! 마네킹 앞에서 X로 옷을 보고, 오른쪽 뒤 피팅룸에서 입어 봐요' : lot === SMITHY_LOT ? '작업장에 들어왔어요! 안쪽 장인 작업대 앞에서 X로 도구·무기를 만들어요' : lot === SHOP_LOT ? '상점에 들어왔어요! 오른쪽 무인 계산대 앞에서 X로 사고팔아요' : lot === WORKSHOP_LOT ? '가구 공방에 들어왔어요! 안쪽 공방 작업대 앞에서 X로 가구·벽지·바닥을 만들어요' : lot === HALL_LOT ? '마을회관에 들어왔어요! 마을 일을 돌보는 곳이에요' : lot === RANCH_LOT ? '사육장 관리소에 들어왔어요! 안쪽 장부 계산대에서 X로 몬스터를 맡겨요' : lot === ORCHARD_LOT ? '과수원 관리소에 들어왔어요! 안쪽 저울 계산대에서 X로 과수원 장부를 봐요' : lot === FLOWER_LOT ? '꽃집에 들어왔어요! 계산대 앞에서 X로 꽃씨를 사고팔아요' : lot === PHARM_LOT ? '약국에 들어왔어요! 안쪽 계산대 앞에서 X로 물약을 달여요' : lot === TRAIN_LOT ? '훈련소에 들어왔어요! 안쪽 접수대 앞에서 X로 직업·스킬 퀘스트를 받아요' : lot === GACHA_LOT ? '가차샵에 들어왔어요! 양쪽 인형뽑기 기계 앞에서 X로 한 판 해요' : lot === CAFE_LOT ? '카페에 들어왔어요! 계산대에서 X로 주문하고, 빈 의자에 X로 앉아 쉬어요' : lot === FORGE_LOT ? '제련소에 들어왔어요! 안쪽 제련대 앞에서 X로 무기·도구를 고치고 강화해요' : lot === GALLERY_LOT ? '미술관에 들어왔어요! 가운데 이젤 앞에서 X로 그림을 그리거나 사진을 올려 벽에 걸고, 액자 앞에서 X로 크게 봐요' : lot === MUSEUM_LOT ? '박물관에 들어왔어요! 안내 데스크의 나비에게 X로 잡은 생물을 기증하고, 벽 문으로 전시관을 구경해요' : fromV ? `${VISITS[fromV].name}에서 나왔어요` : lot ? `${lot === myLot ? '우리' : `${homeList.get(lot)?.name ?? ''} 친구`} 집에 들어왔어요! 문 앞에서 X로 나가요` : '밖으로 나왔어요');
+      toast(lot === SALON_LOT ? '미용실에 들어왔어요! 의자 앞에서 X로 앉으면 머리·얼굴을 바꿀 수 있어요' : lot === CLOTHES_LOT ? '옷가게에 들어왔어요! 마네킹 앞에서 X로 옷을 보고, 오른쪽 뒤 피팅룸에서 입어 봐요' : lot === SMITHY_LOT ? '작업장에 들어왔어요! 안쪽 장인 작업대 앞에서 X로 도구·무기를 만들어요' : lot === SHOP_LOT ? '상점에 들어왔어요! 오른쪽 무인 계산대 앞에서 X로 사고팔아요' : lot === WORKSHOP_LOT ? '가구 공방에 들어왔어요! 안쪽 공방 작업대 앞에서 X로 가구·벽지·바닥을 만들어요' : lot === HALL_LOT ? '마을회관에 들어왔어요! 마을 일을 돌보는 곳이에요' : lot === RANCH_LOT ? '사육장 관리소에 들어왔어요! 안쪽 장부 계산대에서 X로 몬스터를 맡겨요' : lot === ORCHARD_LOT ? '과수원 관리소에 들어왔어요! 안쪽 저울 계산대에서 X로 과수원 장부를 봐요' : lot === FLOWER_LOT ? '꽃집에 들어왔어요! 계산대 앞에서 X로 꽃씨를 사고팔아요' : lot === PHARM_LOT ? '약국에 들어왔어요! 안쪽 계산대 앞에서 X로 물약을 달여요' : lot === TRAIN_LOT ? '훈련소에 들어왔어요! 안쪽 접수대 앞에서 X로 직업·스킬 퀘스트를 받아요' : lot === MERC_LOT ? '용병 사무소에 들어왔어요! 단장 백호에게 H로 말을 걸어 의뢰를 받아요' : lot === GACHA_LOT ? '가차샵에 들어왔어요! 양쪽 인형뽑기 기계 앞에서 X로 한 판 해요' : lot === CAFE_LOT ? '카페에 들어왔어요! 계산대에서 X로 주문하고, 빈 의자에 X로 앉아 쉬어요' : lot === FORGE_LOT ? '제련소에 들어왔어요! 안쪽 제련대 앞에서 X로 무기·도구를 고치고 강화해요' : lot === GALLERY_LOT ? '미술관에 들어왔어요! 가운데 이젤 앞에서 X로 그림을 그리거나 사진을 올려 벽에 걸고, 액자 앞에서 X로 크게 봐요' : lot === MUSEUM_LOT ? '박물관에 들어왔어요! 안내 데스크의 나비에게 X로 잡은 생물을 기증하고, 벽 문으로 전시관을 구경해요' : fromV ? `${VISITS[fromV].name}에서 나왔어요` : lot ? `${lot === myLot ? '우리' : `${homeList.get(lot)?.name ?? ''} 친구`} 집에 들어왔어요! 문 앞에서 X로 나가요` : '밖으로 나왔어요');
     } else if (roomAt(nx, nz) && roomFloor(nx, nz) !== roomFloor(me.x, me.z)) { // 같은 집 안 계단·방 문: 그 방으로 화면을 바로 바꾼다 (카메라가 빈 곳을 미끄러져 가지 않게)
       const fl = roomFloor(nx, nz);
       me.setPose(nx, nz, me.targetRot);
@@ -9024,9 +9065,9 @@ function updateMe(dt) {
   if (C2 && local.actLeft > 0 && !local.charged2 && actTime(local.act) - local.actLeft >= C2.at) { local.charged2 = true; chargeFx(me, local.act, C2); }
   local.dodge -= dt; // 0 아래로 내려간 만큼이 쿨타임이 지난 시간
   if (local.talk) { // 고양이와 이야기하는 동안: 마주 보고 서서 듣는다 (말하는 중이면 끄덕임)
-    if (local.hurt > 0 || local.push || local.cuffed || catNpcs.apart(local.talk.cat, me.x, me.z) > TALK_AWAY) talk.end();
+    if (local.hurt > 0 || local.push || local.cuffed || (local.talk.merc >= 0 ? Math.hypot(local.talk.char.x - me.x, local.talk.char.z - me.z) : catNpcs.apart(local.talk.cat, me.x, me.z)) > TALK_AWAY) talk.end();
     else {
-      if ((local.talk.hold -= dt) <= 0) { local.talk.hold = 4; room?.send('catGreet', [local.talk.cat, 'hold']); }
+      if (!(local.talk.merc >= 0) && (local.talk.hold -= dt) <= 0) { local.talk.hold = 4; room?.send('catGreet', [local.talk.cat, 'hold']); }
       const a = talk.typing ? ANIM.NOD : ANIM.IDLE;
       local.act = a;
       local.actLeft = 0;
@@ -9512,7 +9553,7 @@ function updateMe(dt) {
     const shake = !grab && !site && !shopNear && (findFruit(me.x, me.z) || plantTreeNear(me.x, me.z));
     const catchable = onRace && race.catchable(me, others); // 경주장: 곁의 친구 잡기
     ui.pickBtn.classList.toggle('hidden', !grab && !shake && !site && !shopNear && !door && !catchable && !pitch);
-    $id('talk-btn').classList.toggle('hidden', onArena || onRace || !!local.fishing || !!local.sitting || catNpcs.nearCat(me.x, me.z, CAT_GREET_REACH) < 0); // 고양이 가까이: 이야기 단추
+    $id('talk-btn').classList.toggle('hidden', onArena || onRace || !!local.fishing || !!local.sitting || (mercs.near(me.x, me.z, CAT_GREET_REACH) < 0 && catNpcs.nearCat(me.x, me.z, CAT_GREET_REACH) < 0)); // 고양이 가까이: 이야기 단추
     if (shopOpen && (onField || (shopOpen === 'deco' ? inRoom !== myLot : shopOpen === 'home' ? !nearAt(myHome()?.at, me.x, me.z, 3) && !inMyYard(me.x, me.z, 2) : ({ museum: { dist: (x, z) => (inRoom === MUSEUM_LOT && !roomFloor(x, z) ? 0 : Infinity) }, flower: { dist: () => (inRoom === FLOWER_LOT ? 0 : Infinity) }, hall: hallDesk, job: hallDesk, shop: counter, make: bench, furn: furnBench, pharm: pharmBench, orchard: orchardBench, ranch: ranchBench, forge: forgeBench, cafe: cafeBench, gacha: gachaBench, train: trainBench, art: easel, town: hallDesk, board: boardSpot, store: storeChest, donate: { dist: (x, z) => Math.hypot(x - DONATE.x, z - DONATE.z) } }[shopOpen]).dist(me.x, me.z) > SHOP_REACH + 1.5))) closeShop(); // 계산대·작업대에서 멀어지면 닫는다
     const shut = door?.in && door.in !== myLot && homeList.get(door.in).home.door; // 남의 집 문 표지
     const chairNear = !grab && !door && inRoom === SALON_LOT && !local.sitting && salonChairNear(me.x, me.z) >= 0;
@@ -9529,7 +9570,7 @@ function updateMe(dt) {
     if (seatHere) ui.pickBtn.classList.remove('hidden');
     if (chairNear) ui.pickBtn.classList.remove('hidden');
     if (artFrameNear(me.x, me.z) >= 0 || starNear(me.x, me.z)) ui.pickBtn.classList.remove('hidden'); // 미술관 액자 앞: 그림 보기
-    const label = catchable ? `${ICO.grab}<span>X 잡기</span>` : door?.museum ? `${ICO.door}<span>X ${MUSEUM_ROOMS[door.museum.to].name}${door.museum.to ? '' : '로'} 가기</span>` : door?.stairs != null ? `${door.go.kind === 'stairs' ? ICO.stairs : ICO.ladder}<span>X ${door.go.name}</span>` : door?.visit ? (door.out ? `${ICO.door}<span>X 나가기</span>` : `${{ salon: ICO.salon, clothes: ICO.clothes, smithy: ICO.hammer, townhall: ICO.hall, shop: ICO.shop, workshop: ICO.chair, seed: ICO.flower, museum: ICO.hall, pharmacy: ICO.pill, forge: ICO.anvil, cafe: ICO.cafe, gacha: ICO.gacha, training: ICO.train, gallery: ICO.palette, ranch: ICO.ranch, orchard: ICO.orchard }[door.visit]}<span>X ${VISITS[door.visit].name} 들어가기</span>`) : accNear ? `${ICO.ribbon}<span>X 소품샵</span>` : dollNear ? `${ICO.clothes}<span>X 옷 보기</span>` : wardrobeNear ? `${ICO.door}<span>X 옷장</span>` : chairNear ? `${ICO.salon}<span>X 의자에 앉기</span>` : clawHere ? `${ICO.claw}<span>X 인형뽑기 (${GACHA_PRICE}원)</span>` : cafeHere ? `${ICO.cafe}<span>X 앉기</span>` : seatHere ? `${ICO.chair}<span>X 앉기</span>` : door ? (shut === 2 ? `${ICO.lock}<span>닫힘</span>` : `${ICO.door}<span>X ${door.in ? '들어가기' : '나가기'}</span>`) : SELF_SERVE[shopNear] && !catNpcs.onDuty(SELF_SERVE[shopNear]) ? `${ICO.bot}<span>X ${shopNear === 'museum' ? '무인 기증함' : '무인 판매기'}</span>` : shopNear === 'museum' ? `${ICO.hall}<span>X 안내 데스크 (기증)</span>` : shopNear === 'shop' ? `${ICO.cart}<span>X 계산대</span>` : shopNear === 'flower' ? `${ICO.flower}<span>X 꽃 계산대</span>` : shopNear === 'make' ? `${ICO.hammer}<span>X 작업대</span>` : shopNear === 'furn' ? `${ICO.chair}<span>X 공방 작업대</span>` : shopNear === 'pharm' ? `${ICO.flask}<span>X 약제대</span>` : shopNear === 'orchard' ? `${ICO.orchard}<span>X 과수원 장부</span>` : shopNear === 'ranch' ? `${ICO.ranch}<span>X 사육장 장부</span>` : shopNear === 'forge' ? `${ICO.anvil}<span>X 제련대</span>` : shopNear === 'cafe' ? `${ICO.cafe}<span>X 주문 계산대</span>` : shopNear === 'gacha' ? `${ICO.gacha}<span>X 경품 카운터</span>` : shopNear === 'train' ? `${ICO.train}<span>X 훈련 접수대</span>` : shopNear === 'art' ? `${ICO.palette}<span>X 그림 걸기</span>` : shopNear === 'board' ? `${ICO.board}<span>X 마을 게시판</span>` : shopNear === 'desk' ? `${ICO.hall}<span>X 마을회관 창구</span>` : shopNear === 'store' ? `${ICO.box}<span>X 마을 창고</span>` : shopNear === 'donate' ? `${ICO.donate}<span>X 학급 기부함</span>` : shopNear === 'home' ? `${ICO.home}<span>X 우리 ${myHome()?.lv ? '집' : '텐트'}</span>` : shopNear === 'deco' ? `${ICO.chair}<span>X 꾸미기</span>` : pitch ? (pitch.why ? `${ICO.tent}<span>여기는 안 돼요</span>` : `${ICO.tent}<span>X ${myHome()?.lv ? '집 세우기' : '텐트 치기'}</span>`) : grab ? (dgBoxDiff(drops.get(grab.id)?.f) >= 0 ? `${DG_BOX.icon}<span>X 열기</span>` : `${FRUIT_ICON[drops.get(grab.id)?.f] ?? LOOT_BY_ID[drops.get(grab.id)?.f]?.icon ?? (WOOD_BY_ID[drops.get(grab.id)?.f] ? ei('🪵') : ei('🪨'))}<span>X 줍기</span>`) : artFrameNear(me.x, me.z) >= 0 ? `${ICO.image}<span>X 그림 보기</span>` : starNear(me.x, me.z) ? `${ICO.trophy}<span>X 이번 주 그림</span>` : site ? `${ICO.hammer}<span>X 공사</span>` : `${ICO.shake}<span>X 흔들기</span>`;
+    const label = catchable ? `${ICO.grab}<span>X 잡기</span>` : door?.museum ? `${ICO.door}<span>X ${MUSEUM_ROOMS[door.museum.to].name}${door.museum.to ? '' : '로'} 가기</span>` : door?.stairs != null ? `${door.go.kind === 'stairs' ? ICO.stairs : ICO.ladder}<span>X ${door.go.name}</span>` : door?.visit ? (door.out ? `${ICO.door}<span>X 나가기</span>` : `${{ salon: ICO.salon, clothes: ICO.clothes, smithy: ICO.hammer, townhall: ICO.hall, shop: ICO.shop, workshop: ICO.chair, seed: ICO.flower, museum: ICO.hall, pharmacy: ICO.pill, forge: ICO.anvil, cafe: ICO.cafe, gacha: ICO.gacha, training: ICO.train, mercs: ICO.merc, gallery: ICO.palette, ranch: ICO.ranch, orchard: ICO.orchard }[door.visit]}<span>X ${VISITS[door.visit].name} 들어가기</span>`) : accNear ? `${ICO.ribbon}<span>X 소품샵</span>` : dollNear ? `${ICO.clothes}<span>X 옷 보기</span>` : wardrobeNear ? `${ICO.door}<span>X 옷장</span>` : chairNear ? `${ICO.salon}<span>X 의자에 앉기</span>` : clawHere ? `${ICO.claw}<span>X 인형뽑기 (${GACHA_PRICE}원)</span>` : cafeHere ? `${ICO.cafe}<span>X 앉기</span>` : seatHere ? `${ICO.chair}<span>X 앉기</span>` : door ? (shut === 2 ? `${ICO.lock}<span>닫힘</span>` : `${ICO.door}<span>X ${door.in ? '들어가기' : '나가기'}</span>`) : SELF_SERVE[shopNear] && !catNpcs.onDuty(SELF_SERVE[shopNear]) ? `${ICO.bot}<span>X ${shopNear === 'museum' ? '무인 기증함' : '무인 판매기'}</span>` : shopNear === 'museum' ? `${ICO.hall}<span>X 안내 데스크 (기증)</span>` : shopNear === 'shop' ? `${ICO.cart}<span>X 계산대</span>` : shopNear === 'flower' ? `${ICO.flower}<span>X 꽃 계산대</span>` : shopNear === 'make' ? `${ICO.hammer}<span>X 작업대</span>` : shopNear === 'furn' ? `${ICO.chair}<span>X 공방 작업대</span>` : shopNear === 'pharm' ? `${ICO.flask}<span>X 약제대</span>` : shopNear === 'orchard' ? `${ICO.orchard}<span>X 과수원 장부</span>` : shopNear === 'ranch' ? `${ICO.ranch}<span>X 사육장 장부</span>` : shopNear === 'forge' ? `${ICO.anvil}<span>X 제련대</span>` : shopNear === 'cafe' ? `${ICO.cafe}<span>X 주문 계산대</span>` : shopNear === 'gacha' ? `${ICO.gacha}<span>X 경품 카운터</span>` : shopNear === 'train' ? `${ICO.train}<span>X 훈련 접수대</span>` : shopNear === 'art' ? `${ICO.palette}<span>X 그림 걸기</span>` : shopNear === 'board' ? `${ICO.board}<span>X 마을 게시판</span>` : shopNear === 'desk' ? `${ICO.hall}<span>X 마을회관 창구</span>` : shopNear === 'store' ? `${ICO.box}<span>X 마을 창고</span>` : shopNear === 'donate' ? `${ICO.donate}<span>X 학급 기부함</span>` : shopNear === 'home' ? `${ICO.home}<span>X 우리 ${myHome()?.lv ? '집' : '텐트'}</span>` : shopNear === 'deco' ? `${ICO.chair}<span>X 꾸미기</span>` : pitch ? (pitch.why ? `${ICO.tent}<span>여기는 안 돼요</span>` : `${ICO.tent}<span>X ${myHome()?.lv ? '집 세우기' : '텐트 치기'}</span>`) : grab ? (dgBoxDiff(drops.get(grab.id)?.f) >= 0 ? `${DG_BOX.icon}<span>X 열기</span>` : `${FRUIT_ICON[drops.get(grab.id)?.f] ?? LOOT_BY_ID[drops.get(grab.id)?.f]?.icon ?? (WOOD_BY_ID[drops.get(grab.id)?.f] ? ei('🪵') : ei('🪨'))}<span>X 줍기</span>`) : artFrameNear(me.x, me.z) >= 0 ? `${ICO.image}<span>X 그림 보기</span>` : starNear(me.x, me.z) ? `${ICO.trophy}<span>X 이번 주 그림</span>` : site ? `${ICO.hammer}<span>X 공사</span>` : `${ICO.shake}<span>X 흔들기</span>`;
     // 공사 창을 연 채 표지판에서 멀어지면 닫는다
     if (buildOpen) { const g = buildAt ?? signOf(buildOpen); if (onField || Math.hypot(me.x - g.x, me.z - g.z) > BUILD_REACH + 1.5) closeBuild(); }
     if (ui.pickBtn.dataset.label !== label) { ui.pickBtn.dataset.label = label; ui.pickBtn.innerHTML = label; }
@@ -9632,7 +9673,7 @@ function updateOthers(now) {
 
 // 개발 중 점검용 (그리기 횟수 등 확인)
 // step: 화면이 가려져 그리기가 멈춘 동안에도 내 캐릭터만 정해진 시간만큼 움직여 보는 점검용
-if (import.meta.env.DEV) window.__game = { openShop, openBuild, toast, weather, LAMPS, fpsBow, field, forest, VIEW, viewReach, setCurveCenter, village, renderer, scene, camera, others, cam, local, input, FX, goLow, arrows, huntDogs, traps, setArrows, hereMonsters, fieldMonsters, showMap, stats, catNpcs, getHit, stunMe, honeySlow, statusMe, bossStatusMe, myStatus, monsterOpts, get me() { return me; }, get room() { return room; }, step(dt) { updateMe(dt); me?.update(dt); } };
+if (import.meta.env.DEV) window.__game = { openShop, openBuild, toast, weather, LAMPS, fpsBow, field, forest, VIEW, viewReach, setCurveCenter, village, renderer, scene, camera, others, cam, local, input, FX, goLow, arrows, huntDogs, traps, setArrows, hereMonsters, fieldMonsters, showMap, stats, catNpcs, mercs, getHit, stunMe, honeySlow, statusMe, bossStatusMe, myStatus, monsterOpts, get me() { return me; }, get room() { return room; }, step(dt) { updateMe(dt); me?.update(dt); } };
 
 // ── 매 장면 ──
 const clock = new THREE.Clock();
@@ -10021,7 +10062,7 @@ function frame() {
     for (const { char } of others.values()) catPeople.push(char);
     // 고양이도 학생처럼: 화면 밖이면 안 그리고, 멀면 외곽선을 뺀다 (고양이 5마리가 그리기 횟수의 1/3이었다).
     // 움직임은 화면 밖이어도 계속 계산한다: 일하는 동작의 시간(actLeft)이 char.update 에서 흐른다
-    for (const { char } of catNpcs.cats) {
+    for (const list of CAT_LISTS) for (const { char } of list) {
       viewSphere.center.set(char.x, 1, char.z);
       char.root.visible = !!char.root.parent?.visible && viewFrustum.intersectsSphere(viewSphere) && !hidesTalk(char);
       const far = Math.hypot(char.x - camTarget.x, char.z - camTarget.z);
@@ -10031,6 +10072,7 @@ function frame() {
       char.setLod(lodLv(char, far, CAT_BODY_FAR));
     }
     catNpcs.update(dt, catPeople);
+    mercs.update(dt);
   }
   museumView.tick(performance.now() / 1000); // 박물관: 물고기 헤엄 · 곤충 날기
   if (me) clothesView.update(me.x, me.z, !!clothOpen?.acc); // 옷가게 마네킹: 가까운 것만 이름표 (소품샵 창을 열면 숨긴다)

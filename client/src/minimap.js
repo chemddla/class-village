@@ -4,7 +4,9 @@ import {
   WORLD, HALF, COLORS, PLAZA, PLOTS, lakeDist, terrainH, HOUSE_ZONES, onRoad, BRIDGE, RIVER_HALF_WIDTH, BEACH, islandN, shoreN, riverCenterZ,
   FIELD, FIELD_MAP, FIELD_POND, PORTALS, FIELD_DG_GATE, fieldEdge, inField,
   FOREST_GATHER,
+  MERC_OFFICE,
 } from '../../shared/world.js';
+import { MERCS } from '../../shared/mercs.js';
 import { ARENA, CAVE, mapCovers, SLOT_MAP, DUEL_SLOT_X, duelSlot } from '../../shared/duel.js';
 import { FOREST_MID, FOREST_MAP, FOREST_WALLS, forestEdge, forestPathDist, forestDepth, FOREST_PATH_HALF, inForest, FOREST_BOSSES, onForestPath } from '../../shared/forest.js';
 import { DUNGEONS } from '../../shared/dungeon.js';
@@ -246,8 +248,10 @@ function drawArenaBackground(id = 'field') {
 const PLOT_ICON = { board: '📋', shop: '🏪', workshop: '🪑', smithy: '🔨', seed: '🌷', townhall: '🏛️', orchard: '🍎', ranch: '🐄', museum: '🦴',
   bridgeW: '🌉', bridgeE: '🌉', dock: '⚓', lighthouse: '🗼', salon: '💇', clothes: '👕', pharmacy: '🧪', forge: '⚒️', gallery: '🖼️', training: '🎯' };
 const gates = (where) => DG_ENTRY_GATES.map((g, i) => ({ x: g.x, z: g.z, icon: DUNGEONS[i].icon ?? '🕳️', name: DUNGEONS[i].name, map: DUNGEONS[i].gate.map })).filter((g) => g.map === where);
+const mercPosts = (g) => MERCS.filter((m) => m.at?.[g] && m.rank === '용병').map((m) => ({ x: m.at[g][0], z: m.at[g][1], icon: '🐾', name: `용병 ${m.name}` })); // 고양이 용병 근무 자리
 const MARKS = {
   village: [
+    { x: MERC_OFFICE.x, z: MERC_OFFICE.z, icon: '🐾', name: MERC_OFFICE.name },
     ...PLOTS.map((p) => ({ x: p.x, z: p.z, icon: PLOT_ICON[p.id] ?? '🏗️', name: p.name.replace(/ 터$/, '') })),
     { x: PORTALS[0].x, z: PORTALS[0].z, icon: '🌀', name: '들판 포탈' },
     { x: -61, z: 51, icon: '⛺', name: '집 구역' }, // 주택 마을 가운데 골목 × 4번 길 (구역 칸은 배경 그림에 주황으로)
@@ -257,16 +261,19 @@ const MARKS = {
     ...PORTALS.filter((p) => p.lock === 'forest').map((p) => ({ x: p.x, z: p.z, icon: inSwamp(PORTALS[p.to].x, PORTALS[p.to].z) ? '🌫️' : '🌲', name: `${p.name} 포탈` })),
     ...PORTALS.filter((p) => p.lock === 'desert').map((p) => ({ x: p.x, z: p.z, icon: '🏜️', name: '사막 포탈' })),
     ...gates('field'),
+    ...mercPosts('field'),
     { x: FIELD_BOSS.x, z: FIELD_BOSS.z, icon: '👑', name: '필드 보스' },
   ],
   forest: [
     ...PORTALS.filter((p) => p.to === 2).map((p) => ({ x: p.x, z: p.z, icon: '🌀', name: '들판 포탈' })),
     ...gates('forest'),
+    ...mercPosts('forest'),
     ...FOREST_BOSSES.map((b) => ({ x: b.x, z: b.z, icon: '👑', name: '숲 보스' })),
   ],
   swamp: [
     ...PORTALS.filter((p) => inSwamp(p.x, p.z)).map((p) => ({ x: p.x, z: p.z, icon: '🌀', name: '들판 포탈' })),
     ...gates('swamp'),
+    ...mercPosts('swamp'),
     { x: SWAMP_NEST.x, z: SWAMP_NEST.z, icon: '👑', name: '늪 보스' },
     { x: SWAMP_TOAD.x, z: SWAMP_TOAD.z, icon: '👑', name: '왕두꺼비' },
   ],

@@ -122,7 +122,7 @@ const big = (id, name, use, lv, x0, z0, door = 'n') => ({ id, name, use, lv, x: 
 
 export const PLAN_PLOTS = [
   // Lv1 (남는 자리)
-  { id: 'river1', name: '강변 가게 터', use: '은행·저금통 (돈 맡기기)', lv: 1, x: -25.5, z: -2.5, w: 5, d: 6, door: 's' },
+  { id: 'river1', name: '강변 가게 터', use: '고양이 용병 사무소 (2026-12-24 세움 · shared/world.js MERC_OFFICE)', lv: 1, x: -25.5, z: -2.5, w: 5, d: 6, door: 's' },
   { id: 'cafe', name: '카페 터', use: '카페·빵집 (가게 거리)', lv: 1, x: 7.5, z: 30.2, w: 8, d: 6, door: 'w' },
   { id: 'bakery', name: '빵집 터', use: '빵집·분식 (가게 거리)', lv: 1, x: -7.5, z: 30.2, w: 8, d: 6, door: 'e' },
   // Lv2 분수 거리

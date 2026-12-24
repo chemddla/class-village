@@ -1573,6 +1573,7 @@ function siteParts(p, v) {
 
 // 건물 시안 화면(client/buildings.html)이 쓴다
 export { building as buildingParts };
+export { logWalls, gableRoof, moved, woodWindow, barrel }; // 용병 사무소(mercs.js)도 같은 통나무집 부품을 쓴다
 // 시안 화면용: 다리 모양을 (0, 0) 가운데로 옮겨서 (강 위 실제 자리가 아니라)
 export function bridgeSketch(id, lv) {
   const x = bridgeX(id), zc = riverCenterZ(x);

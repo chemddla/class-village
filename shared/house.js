@@ -13,7 +13,7 @@
 //   kit: 텐트 키트를 들고 있다 (아직 안 친 것) · debt: 마을회관에 갚을 빚 (원)   parts·roof·trim 은 lv 로 정해진다 (저장해도 읽을 때 다시 만든다)
 //   yard: [[마당 꾸밈 id, 칸 x, 칸 z, 방향 0~3], ...] 내 집 구역의 텐트 자리 밖 땅 (putYard)
 // }
-import { WOOD_BY_ID, FOSSIL_BY_ID, BUG_BY_ID, FISH_BY_ID, HOUSE_LOTS, HOUSE_LOT, HOUSE_ZONES, zoneAt, ROOMS_Z, PLOTS, plotBody, CAFE_TERRACE, CAFE_TABLE_R, CAFE_PAIR } from './world.js';
+import { WOOD_BY_ID, FOSSIL_BY_ID, BUG_BY_ID, FISH_BY_ID, HOUSE_LOTS, HOUSE_LOT, HOUSE_ZONES, zoneAt, ROOMS_Z, PLOTS, plotBody, CAFE_TERRACE, CAFE_TABLE_R, CAFE_PAIR, MERC_OFFICE } from './world.js';
 import { MATS, countMat, matItem, isMatItem, GROW, buildLevel } from './ages.js';
 import { raceSlot } from './race.js';
 import { duelSlot, inArena } from './duel.js';
@@ -306,6 +306,7 @@ export function roomAt(x, z) {
   if (Math.abs(x - SHOP_ROOM.x) < 12 && Math.abs(z - SHOP_ROOM.z) < 10) return SHOP_LOT;
   if (annexLot(x, z)) return annexLot(x, z);
   if (Math.abs(x - TRAIN_ROOM.x) < 10 && Math.abs(z - TRAIN_ROOM.z) < 4.8) return TRAIN_LOT; // 집 방들(z -290 까지)과 가게 방들(z -300 부터) 사이 빈 띠
+  if (Math.abs(x - MERC_ROOM.x) < 10 && Math.abs(z - MERC_ROOM.z) < 4.8) return MERC_LOT; // 훈련소와 같은 띠 서쪽
   if (z > -189.4 && z < -171 && x > -32 && x < 52) return MUSEUM_LOT;
   if (z > -189.4 && z < -171 && Math.abs(x - RANCH_ROOM.x) < 10) return RANCH_LOT; // 박물관 띠 동쪽 끝 (대결장은 x 86 너머)
   if (z > -189.4 && z < -171 && Math.abs(x - GALLERY_ROOM.x) < 10) return GALLERY_LOT; // 박물관 띠 서쪽 끝, 과수원 관리소 바깥
@@ -329,6 +330,7 @@ function doorOut(id) {
 }
 // 지금 선 건물의 바깥 문 앞: 나무 시대 낮은 레벨은 집이 작아(GROW) 벽이 안쪽에 있으니 문 앞도 벽을 따라 들어온다 (다 크면 VISITS.out 과 같다)
 export function visitDoor(id, v) {
+  if (VISITS[id].always) return VISITS[id].out;
   const q = PLOTS.find((t) => t.id === id), lv = buildLevel(v, id);
   if (q.hut) return hutDoor(q); // 과수원·사육장 관리 건물 (자라지 않는다)
   const p = plotBody(q); // 카페: 테라스를 뺀 건물 몫의 문 앞
@@ -713,6 +715,32 @@ export function trainBlocked(x, z, r = 0.3) {
   if (Math.abs(x - R.x) > R.w / 2 - r - 0.1 || Math.abs(z - R.z) > R.d / 2 - r - 0.1) return true;
   return TRAIN_SOLIDS.some(([sx, sz, w, d]) => Math.abs(x - sx) < w / 2 + r && Math.abs(z - sz) < d / 2 + r);
 }
+// ── 고양이 용병 사무소 안 (shared/mercs.js · client/src/merc-room.js) ── 훈련소 서쪽 빈 띠. 앞(문 쪽)이 +z
+export const MERC_LOT = 83;
+export const MERC_ROOM = { x: -24, z: -295, w: 9, d: 7.5 };
+export const MERC_COUNTER = { x: -24, z: -297.3, w: 2.4, d: 0.8 }; // 단장 책상
+export const MERC_DESK = [-22.3, -296.9]; // 단장이 서 있는 자리 (책상 오른쪽 옆)
+export const MERC_REPORT = [-23.1, -295.2]; // 들른 용병이 단장에게 보고하는 자리
+export const MERC_RESTS = [[-21.3, -294.8, Math.PI / 2], [-25.6, -294.6, -Math.PI / 2], [-26.4, -297.0, Math.PI]]; // 보고 뒤 쉬는 자리와 보는 쪽: 벽난로 · 사냥터 지도 탁자 · 의뢰판
+// 막힌 네모 [가운데 x, z, 폭, 깊이]
+export const MERC_SOLIDS = [
+  [MERC_COUNTER.x, MERC_COUNTER.z, MERC_COUNTER.w, MERC_COUNTER.d],
+  [-24, -298.3, 0.9, 0.7], // 단장 의자
+  [-28.15, -295.6, 0.6, 2.4], // 왼쪽 벽 무기 걸이
+  [-26.9, -294.6, 1.7, 1.2], // 사냥터 지도 탁자
+  [-19.85, -294.8, 0.75, 1.9], // 오른쪽 벽 벽난로
+  [-20.7, -293.0, 0.9, 0.9], // 차 탁자
+  [-27.9, -291.9, 0.8, 0.8], // 앞 왼쪽 무기 통
+  [-20.0, -291.75, 0.8, 0.6], // 앞 오른쪽 상자
+];
+export const MERC_IN = [MERC_ROOM.x, MERC_ROOM.z + MERC_ROOM.d / 2 - 0.5];
+export const MERC_OUT = [MERC_OFFICE.x, MERC_OFFICE.z + MERC_OFFICE.d / 2 + 0.9]; // 바깥 문 앞
+export function mercBlocked(x, z, r = 0.3) {
+  const R = MERC_ROOM;
+  if (Math.abs(x - R.x) > R.w / 2 - r || Math.abs(z - R.z) > R.d / 2 - r) return true;
+  return MERC_SOLIDS.some(([sx, sz, w, d]) => Math.abs(x - sx) < w / 2 + r && Math.abs(z - sz) < d / 2 + r);
+}
+
 // ── 미술관 안 ── 박물관 띠(z -172 ~ -189) 서쪽 끝, 과수원 관리소 바깥 (미술관이 Lv1 로 서면 서쪽 문으로 들어간다). 앞(문 쪽)이 +z
 // 흰 벽 + 나무 징두리 · 뒤 벽과 양옆 벽에 두 줄로 액자 42개 (학생마다 한 장, shared/gallery.js hangOrder 차례로) · 가운데 이젤 (그리기 · 사진 올리기)
 // 이젤 옆 물감 탁자 · 양옆 감상 의자 · 앞 구석 화분 (client/src/gallery-room.js)
@@ -770,6 +798,7 @@ export const VISITS = {
   gallery: { lot: GALLERY_LOT, in: GALLERY_IN, out: GALLERY_OUT, blocked: galleryBlocked, name: '미술관' },
   gacha: { lot: GACHA_LOT, in: GACHA_IN, out: GACHA_OUT, blocked: gachaBlocked, name: '가차샵' },
   training: { lot: TRAIN_LOT, in: TRAIN_IN, out: TRAIN_OUT, blocked: trainBlocked, name: '훈련소' },
+  mercs: { lot: MERC_LOT, in: MERC_IN, out: MERC_OUT, blocked: mercBlocked, name: MERC_OFFICE.name, reach: 1.6, always: true }, // always: 짓지 않고 처음부터 서 있는 건물
   cafe: { lot: CAFE_LOT, in: CAFE_IN, out: CAFE_OUT, blocked: cafeBlocked, name: '카페', reach: 1.2 }, // 문 앞 테라스 의자에서 '앉기'가 먼저 나오게 문 앞 범위를 좁힌다
   ranch: { lot: RANCH_LOT, in: RANCH_IN, out: hutDoor(PLOTS.find((p) => p.id === 'ranch')), blocked: ranchBlocked, name: '사육장 관리소', reach: 1.6 },
   orchard: { lot: ORCHARD_LOT, in: ORCHARD_IN, out: hutDoor(PLOTS.find((p) => p.id === 'orchard')), blocked: orchardBlocked, name: '과수원 관리소', reach: 1.6 },
@@ -779,6 +808,8 @@ export function nearFurn(lot, home, id, x, z, reach = 1.2) {
   const h = floorHome(home, roomFloorAt(lot, x, z));
   return h.furn.some((f) => houseItem(f[0])?.def.id === id && furnCells(f).some(([fx, fz]) => { const [wx, wz] = furnWorld(lot, h, fx, fz); return Math.hypot(x - wx, z - wz) < reach; }));
 }
+// 들어갈 수 있게 서 있나 (Lv1 부터 · 용병 사무소는 늘)
+export const visitOpen = (id, v) => !!VISITS[id]?.always || buildLevel(v, id) >= 1;
 export const visitOf = (lot) => Object.keys(VISITS).find((k) => VISITS[k].lot === lot) ?? null;
 // 어느 맵인지: 'f' 들판 · 'r번호' 집 안 · 'v' 마을 (보이는 친구·순간이동 판단)
 export const mapKey = (x, z, inField) => (inField ? (dgSlot(x, z) >= 0 ? `g${dgSlot(x, z)}` : inForest(x, z) ? 'w' : inSwamp(x, z) ? 'm' : inRaid(x, z) ? 'a' : inDesert(x, z) ? 'e' : 'f') : raceSlot(x, z) >= 0 ? `k${raceSlot(x, z)}` : duelSlot(x, z) >= 0 ? `d${duelSlot(x, z)}` : roomAt(x, z) ? `r${roomAt(x, z)}${['', 'u', 'a', 'b', 'c'][roomFloor(x, z)]}` : 'v'); // k: 경주방 · d: 대결방 · g: 던전 칸 자리마다 따로 (던전과 들판·옆 칸 친구가 숲 너머 허공에 보이지 않게) · w: 깊은 숲 (들판 옆이라 따로) · m: 안개 늪
