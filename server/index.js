@@ -36,6 +36,7 @@ import { setupJob2, job2Next, job2Complete, job2Clear, giveJob2Tool, job2Kill, j
 import { setupRace } from './race.js';
 import { setupDuel } from './duel.js';
 import { setupBurger } from './burger.js';
+import { setupActivity } from './activity.js';
 import { setupCafe } from './cafe.js';
 import { setupGacha } from './gacha.js';
 import { setupSnow, Snowman, Snowball } from './snow.js';
@@ -357,6 +358,7 @@ class VillageRoom extends Room {
     // 입장 예약(자리 잡기) 뒤 실제로 붙기까지 기다리는 시간: 기본 15초는 느린 기기가 마을을 만드느라 늦게 붙으면 넘겨
     // 'seat reservation expired' 로 한 번 튕겼다 (2026-12-01 수업 기록)
     this.setSeatReservationTime(30);
+    this.activity = setupActivity(this); // 활동 로그 (server/activity.js): onMessage 를 감싸므로 메시지를 받는 다른 것들보다 먼저
     this.replaced = new Set(); // 같은 학생이 다른 기기로 들어와 밀려난 자리 (기다리지 않고 지운다)
     this.clock.setInterval(() => this.saveAll(), SAVE_EVERY);
     // 기간제 칭호 기한이 지나면 달고 있던 것을 뗀다 (shared/title.js)
@@ -2371,6 +2373,7 @@ class VillageRoom extends Room {
     this.saveAll();
     this.dungeon.persist(); // 모두 나가 닫히는 방: 끝난 판이 파일에 남지 않게
     this.trade.stop();
+    this.activity.close();
     rooms.delete(this);
   }
 }
@@ -2522,7 +2525,7 @@ console.log(`마을 서버 시작: 포트 ${PORT}`);
 // 서버를 끌 때 들어와 있는 학생을 모두 저장 (Ctrl+C·systemctl restart)
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, () => {
-    for (const r of rooms) { r.saveAll(); r.dungeon.persist(); } // 던전 판도: 다시 켜지면 하던 자리로 돌아간다
+    for (const r of rooms) { r.saveAll(); r.dungeon.persist(); r.activity.close(); } // 던전 판도: 다시 켜지면 하던 자리로 돌아간다
     classes.flush();
     process.exit(0);
   });
