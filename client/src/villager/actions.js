@@ -12,8 +12,8 @@ const SIDES = ['R', 'L'];
 // 구르기 조절값 (손이 땅에 닿고 몸이 땅속으로 들어가지 않게 맞춘 값)
 export const RL = {
   a0: 0.1, a1: 0.8, h: 0.3, plant: 0.3, arm: -1.6, spread: 0.45, shrink: 0.15, twist: 0.75,
-  // 자세마다 몸의 가장 낮은 곳이 땅에 닿는 몸 높이 (client/src/villager/roll.probe.mjs 로 잰 값: 자세를 바꾸면 다시 잰다)
-  py: [[0, 0], [0.163, 0.02], [0.275, 0.11], [0.288, 0.15], [0.3, 0.24], [0.313, 0.31], [0.325, 0.44], [0.338, 0.54], [0.363, 0.68], [0.375, 0.73], [0.388, 0.82], [0.4, 0.86], [0.413, 0.87], [0.425, 0.86], [0.45, 0.8], [0.463, 0.72], [0.475, 0.67], [0.488, 0.63], [0.5, 0.57], [0.513, 0.54], [0.538, 0.36], [0.55, 0.26], [0.563, 0.2], [0.575, 0.18], [0.612, 0.04], [0.625, -0.01], [0.637, -0.03], [0.662, -0.08], [0.687, -0.12], [0.737, -0.13], [0.962, -0.01], [1, 0]],
+  // 자세마다 몸의 가장 낮은 곳이 땅에 닿는 몸 높이 (client/src/villager/roll.probe.mjs 로 잰 값: 자세를 바꾸면 다시 잰다 · 0.55~0.63 사이는 골반이 고르게 내려오도록 손으로 다듬은 값: 잰 값은 층이 져서 몸이 한 번 들썩였다)
+  py: [[0, 0], [0.163, 0.02], [0.275, 0.11], [0.288, 0.15], [0.3, 0.24], [0.313, 0.31], [0.325, 0.44], [0.338, 0.54], [0.363, 0.68], [0.375, 0.73], [0.388, 0.82], [0.4, 0.86], [0.413, 0.87], [0.425, 0.86], [0.45, 0.8], [0.463, 0.72], [0.475, 0.67], [0.488, 0.63], [0.5, 0.57], [0.513, 0.54], [0.538, 0.36], [0.556, 0.27], [0.583, 0.137], [0.611, 0.045], [0.637, -0.03], [0.662, -0.08], [0.687, -0.12], [0.737, -0.13], [0.962, -0.01], [1, 0]],
 };
 // 팔을 편히 내렸을 때 옆으로 벌어지는 각도: 물방울 몸통에서 소매가 비스듬히 뻗어 나오는 A자 실루엣
 export const ARM_REST = 0.6;
@@ -62,15 +62,13 @@ function kneel(P) {
   P['pelvis.py'] = h - 0.19;
 }
 
+const LOW_ARMS = { 'shoulderR.rz': -0.3, 'shoulderL.rz': 0.3, 'shoulderR.rx': -0.5, 'shoulderL.rx': -0.5, 'elbowR.rx': -0.7, 'elbowL.rx': -0.7 };
 // 낮게 앉아 숙인 윗몸 (앉기·쪼그려 걷기): b 숨쉬기 흔들림
 function lowBody(P, b) {
   P['pelvis.pz'] = -0.03; // 숙인 머리 무게만큼 엉덩이를 뒤로
   P['spine.rx'] = 1 + b;
   P['head.rx'] = -0.8 - b; // 숙인 만큼 고개는 들어 앞을 본다
-  P['shoulderR.rz'] = -0.3;
-  P['shoulderL.rz'] = 0.3;
-  P['shoulderR.rx'] = P['shoulderL.rx'] = -0.5;
-  P['elbowR.rx'] = P['elbowL.rx'] = -0.7;
+  Object.assign(P, LOW_ARMS);
 }
 
 // 키프레임: kf(u, [u0, v0], [u1, v1], ...) — 구간마다 smoothstep으로 이어 붙인 값
@@ -218,7 +216,8 @@ export const ACTIONS = {
       const s = THREE.MathUtils.clamp((u - 0.08) / 0.7, 0, 1); // 공중 진행도
       const air = 4 * s * (1 - s); // 포물선
       const k = sm(air, 0, 0.35); // 공중 자세로 넘어간 정도
-      crouch(P, kf(u, [0, 0], [0.06, 0.5], [0.1, 0], [0.76, 0], [0.84, 0.55], [1, 0]));
+      // 착지: 발이 닿기(0.78) 조금 전부터 무릎을 굽혀 받아 내고 천천히 편다 (닿은 뒤에 굽히면 대기 자세로 섞이며 묻혀 뻣뻣한 다리로 쿵 떨어져 보인다)
+      crouch(P, kf(u, [0, 0], [0.06, 0.5], [0.1, 0], [0.66, 0], [0.81, 1], [1, 0]));
       P['root.py'] = air * 0.5;
       // 눌렸다 늘어나는 탄력은 도약할 때만: 착지 때도 넣으면 몸 전체(특히 큰 머리)가 눌렸다 튀어 머리가 또잉또잉 흔들린다
       P['root.sy'] = kf(u, [0, 0], [0.06, -0.06], [0.16, 0.07], [0.5, 0]);
@@ -232,7 +231,7 @@ export const ACTIONS = {
       P['shoulderR.rx'] = P['shoulderL.rx'] = -0.15 * k;
       P['elbowR.rx'] = P['elbowL.rx'] = -0.1 - 0.25 * k;
       // 착지할 때 고개는 끄덕이지 않는다: 무릎을 굽히며 상체가 숙여지는 만큼 되돌려 머리는 그대로 앞을 본다
-      P['head.rx'] = kf(u, [0, 0], [0.2, -0.12], [0.6, 0]) - P['spine.rx'] * sm(u, 0.7, 0.78);
+      P['head.rx'] = kf(u, [0, 0], [0.2, -0.12], [0.6, 0]) - P['spine.rx'] * sm(u, 0.64, 0.74);
     },
   },
 
@@ -518,16 +517,19 @@ function moveLegs(P) {
   P['spine.ry'] = (P['spine.ry'] ?? 0) + tw;
 }
 // 서서 겨누기·쏘기 (움직이면 다리는 걸음) · 앉아 겨누기·쏘기 (움직이면 무릎 꿇기 대신 쪼그려 걷기 다리)
-const bowWalk = (v, P, fx) => { bowPose(v, P, fx); if (MOVE.legs) moveLegs(P); };
+const bowWalk = (v, P, fx) => { bowPose(v, P, fx, { legs: !MOVE.legs }); if (MOVE.legs) moveLegs(P); }; // 걸을 때는 버티는 다리(장궁)를 넣지 않는다: 남은 값 때문에 앞다리가 들린 채 굳는다
 // 겨누기(bowAim) sec 초의 진행도 0~1: 장궁이면 끝까지 당기는 데 draw 배 오래 (bowDrawn 과 같은 셈)
 const aimU = (sec) => Math.min(1, sec / (ACTIONS.bowAim.duration * (MOVE.long ? bowSpec('longBow').draw : 1)));
-// 앉아 겨눌 때는 윗몸도 숙여 머리를 낮추고, 활(조준선)도 그만큼 내린다. lean 숙임 · height 조준선 높이 (서서 겨눌 때는 0.4, equipment.js BOW)
-const LOW_AIM = { lean: 0.6, height: 0.26 };
+// 앉아 겨눌 때는 윗몸도 숙여 머리를 낮추고, 활(조준선)도 그만큼 내린다. lean 숙임 · height 조준선 높이 (서서 겨눌 때는 0.4, equipment.js BOW) · front 숙여 나온 가슴만큼 활을 앞으로 (안 내면 당기는 팔이 가슴에 걸려 한 장면에 127도 넘어간다)
+const LOW_AIM = { lean: 0.6, height: 0.26, front: 0.1 };
 const kneelBow = (v, P, fx) => {
   bowPose(v, P, fx, { legs: false });
   P['spine.rx'] = (P['spine.rx'] ?? 0) + LOW_AIM.lean;
   P['head.rx'] = (P['head.rx'] ?? 0) - LOW_AIM.lean * 0.8; // 숙인 만큼 고개는 들어 과녁을 본다
-  fx.bowTune = { ...fx.bowTune, height: LOW_AIM.height };
+  fx.bowTune = { ...fx.bowTune, height: LOW_AIM.height, front: (fx.bowTune?.front ?? 0.1) + LOW_AIM.front };
+  // 놓은 뒤에는 팔을 옆구리가 아니라 앉은 자세(lowBody)로 내린다: 앉은 채 늘어뜨리면 활이 땅에 박혔다가 도로 올라온다
+  const w = kf(v, [0.8, 0], [1, 1]);
+  for (const k in LOW_ARMS) P[k] = (P[k] ?? 0) * (1 - w) + LOW_ARMS[k] * w;
   if (MOVE.legs) moveLegs(P); else kneel(P);
 };
 
@@ -1288,7 +1290,7 @@ const SWORD_REST = { arm: [-0.05, -0.9, 0.42], reach: 0.19, dir: [-0.1, 0.55, 0.
 const SWORD_AIR_KEYS = [SWORD_READY_KEY, PLANE_AIR(0.3, 130, 0.2), PLANE_AIR(0.5, 0, REACH, 'in'), PLANE_AIR(0.85, -35, REACH, 'out'), PLANE_AIR(1.0, -35, REACH),
   { ...SWORD_REST, u: 1.45 }]; // 평소 들고 다니는 자세 가까이에서 놓는다 (가슴 높이 준비 자세에서 놓으면 주먹이 한 장면에 휙 돈다: 대시 공격과 같은 까닭)
 // 더블 점프 내려베기 키 (u: 발이 땅에 닿는 때로부터 초): 치켜들기 → 착지하며 내려베기 → 조금 더 내려가 멈춤
-const SWORD_SLAM_KEYS = [PLANE_SLAM(-0.12, 140, 0.2), PLANE_SLAM(0.02, 0, REACH, 'in'), PLANE_SLAM(0.16, -25, REACH, 'out'), PLANE_SLAM(0.35, -25, REACH)];
+const SWORD_SLAM_KEYS = [PLANE_SLAM(-0.12, 140, 0.2), PLANE_SLAM(0.02, 0, REACH, 'in'), PLANE_SLAM(0.16, 0, REACH, 'out'), PLANE_SLAM(0.35, 0, REACH)]; // 상체를 깊이 숙이므로 0도에서 멈춘다 (더 내리면 칼끝이 땅속으로 14cm 들어간다)
 const SWORD_DASH_KEYS = [SWORD_READY_KEY, PLANE_DASH(0.3, 150, 0.212), // 당길 때 팔을 오른쪽 뒤로 길게 뻗는다 (팔꿈치를 덜 접는다)
   PLANE_DASH(0.48, 10, REACH, 'in'), PLANE_DASH(0.66, -15, REACH, 'out'), PLANE_DASH(0.78, -15, REACH),
   { ...SWORD_REST, u: 1 }]; // 평소 들고 다니는 자세로 곧장 돌아간다 (가슴 높이 준비 자세를 거치면 손을 놓을 때 주먹이 크게 돌아 꼬인다)
@@ -1580,15 +1582,16 @@ const dig = {
 // 구덩이 덮기: 오른쪽에 퍼 올려 둔 흙 무더기로 삽날을 뻗어 → 흙을 긁어 앞(구덩이)으로 쓸어 넣고(맞는 순간: 구덩이가 메워짐) →
 // 삽을 살짝 들었다가 삽 등으로 톡, 톡 두 번 다지고 → 제자리. 몸은 흙 쪽(오른쪽)으로 틀었다가 쓸면서 앞으로 돌아온다
 const FILL_REACH = [[-0.07, 0.09, 0.12], [-0.45, -0.55, 0.7]]; // 오른쪽 흙 무더기에 삽날을 댐
-const FILL_SWEEP = [[0.0, 0.08, 0.15], [0.3, -0.6, 0.74]]; // 앞으로 쓸어 넣음 (삽날이 왼쪽 앞으로 밀고 감)
-const FILL_LIFT = [[-0.02, 0.13, 0.15], [0.02, -0.25, 0.97]]; // 다지기 전에 살짝 듦
-const FILL_PAT = [[-0.01, 0.075, 0.16], [0.02, -0.68, 0.73]]; // 삽 등으로 땅을 톡
+const FILL_SWEEP = [[0.0, 0.08, 0.15], [0.3, -0.38, 0.87]]; // 앞으로 쓸어 넣음 (삽날이 왼쪽 앞으로 밀고 감)
+const FILL_LIFT = [[-0.02, 0.13, 0.17], [0.42, -0.22, 0.88]]; // 다지기 전에 살짝 듦 (자루를 비스듬히: 앞으로 곧게 두면 손잡이가 가슴에 묻힌다)
+const FILL_PAT = [[-0.01, 0.09, 0.18], [0.42, -0.5, 0.76]]; // 삽 등으로 땅을 톡 (더 세우면 삽날이 통째로 땅에 묻힌다)
 const fill = {
   duration: 1.4, hitAt: 0.34, equip: 'shovel', rate: 34,
   fn(u, P, fx) {
     twoHand(P, fx, u < 0.86);
     fx.grip = gripPath(u, [0, CLUB_READY_POS, CLUB_READY], [0.16, ...FILL_REACH], [0.34, ...FILL_SWEEP, 'in'],
       [0.48, ...FILL_LIFT, 'out'], [0.58, ...FILL_PAT, 'in'], [0.68, ...FILL_LIFT, 'out'], [0.78, ...FILL_PAT, 'in'],
+      [0.86, [-0.03, 0.15, 0.18], [0.45, 0.3, 0.8]], // 비스듬한 채로 먼저 든다: 곧장 세우면 자루가 가슴을 뚫고 지나간다
       [1, CLUB_READY_POS, CLUB_READY]);
     crouch(P, kf(u, [0, 0], [0.16, 0.35], [0.34, 0.45], [0.58, 0.4], [0.78, 0.42], [1, 0]));
     P['spine.rx'] += kf(u, [0, 0], [0.16, 0.25], [0.34, 0.3], [0.48, 0.18], [0.58, 0.28], [0.68, 0.18], [0.78, 0.28], [1, 0]);
@@ -2678,9 +2681,9 @@ Object.assign(ACTIONS, {
     fn(u, P) {
       const low = kf(u, [0, 0], [0.3, 1], [0.48, 1], [0.62, -0.25], [1, 0]); // 웅크림 (일어날 때 살짝 솟음)
       const open = kf(u, [0, 0], [0.45, 0], [0.62, 1], [0.85, 1], [1, 0]); // 팔 벌리기
-      P['pelvis.py'] = -0.09 * Math.max(0, low) + 0.03 * Math.max(0, -low) * 4;
+      crouch(P, 1.55 * Math.max(0, low)); // 굽힌 만큼만 낮춰 두 발이 땅에 붙어 있다
+      P['pelvis.py'] += 0.12 * Math.max(0, -low);
       P['spine.rx'] = 0.35 * Math.max(0, low);
-      for (const s of ['R', 'L']) { P[`hip${s}.rx`] = -0.75 * Math.max(0, low); P[`knee${s}.rx`] = 1.3 * Math.max(0, low); P[`foot${s}.rx`] = -0.5 * Math.max(0, low); }
       P['shoulderR.rx'] = -0.9 * Math.max(0, low) - 0.4 * open;
       P['elbowR.rx'] = -1.1 * Math.max(0, low);
       P['handR.ry'] = u < 0.45 ? (u / 0.45) * PI * 2 : 0; // 단검을 손안에서 한 바퀴
@@ -2748,17 +2751,19 @@ Object.assign(ACTIONS, {
   faint: {
     duration: 2.2, hold: true, expression: 'ko',
     fn(u, P) {
-      const kneel = kf(u, [0, 0], [0.3, 1]);
       for (const s of SIDES) {
         P[`hip${s}.rx`] = kf(u, [0, 0], [0.3, -0.1], [0.75, -0.6]);
-        P[`knee${s}.rx`] = 1.55 * kneel;
-        P[`foot${s}.rx`] = -0.9 * kneel;
+        P[`knee${s}.rx`] = kf(u, [0, 0], [0.3, 1.75], [0.45, 1.75], [0.75, 1.55]);
+        P[`foot${s}.rx`] = kf(u, [0, 0], [0.15, -0.5], [0.3, 0.6]); // 다 꿇으면 발등이 땅에 닿게 발끝을 뒤로 편다
       }
-      P['pelvis.py'] = kf(u, [0, 0], [0.3, -0.1], [0.45, -0.1], [0.75, -0.105]);
+      // 내려앉는 동안은 접힌 다리만큼만 낮춘다 (발끝을 펴는 사이에는 조금 더 높게) · 옆으로 넘어갈 때는 발이 땅을 긁지 않게 살짝 든다
+      P['pelvis.py'] = u < 0.3 ? 0.1 * Math.cos(P['hipR.rx']) + 0.1 * Math.cos(P['hipR.rx'] + P['kneeR.rx']) - 0.2 + 0.03 * Math.sin((u / 0.3) * PI)
+        : kf(u, [0.3, -0.108], [0.45, -0.108], [0.6, -0.078], [0.75, -0.105]);
       P['pelvis.rz'] = kf(u, [0.45, 0], [0.75, 1.42]);
       P['spine.rx'] = kf(u, [0, 0], [0.3, 0.3], [0.75, 0.1]);
       P['head.rx'] = kf(u, [0, 0], [0.3, 0.45], [0.75, 0.15]);
-      P['shoulderR.rz'] = kf(u, [0.45, 0], [0.75, -0.6]);
+      P['shoulderR.rz'] = kf(u, [0.45, 0], [0.75, -0.1]); // 바닥에 깔린 팔: 옆으로 벌리면 손이 땅에 묻힌다
+      P['shoulderR.rx'] = kf(u, [0.45, 0], [0.75, -0.4]);
       P['shoulderL.rz'] = kf(u, [0.45, 0], [0.75, 0.3]);
       P['shoulderL.rx'] = kf(u, [0.45, 0], [0.75, -0.4]);
     },
@@ -2895,6 +2900,14 @@ export const KNIGHT_BASH = { dur: 0.36, push: [0.08, 0.2], hit: 0.18 }; // 밀�
 // 어깨 관절이 몸통 곡면 안쪽에 있어, 팔을 곧게 내리면(0) 팔이 옆구리 속에 들어간다
 const REST = { 'shoulderR.rz': -ARM_REST, 'shoulderL.rz': ARM_REST };
 const BLEND_IN = 0.12; // 서 있다가 일회성 동작을 시작할 때 앞 자세에서 섞어 나오는 시간 (초)
+const CUTS = new Set(['roll', 'hurt', 'hit', 'faint', 'jump', 'ninjaStep']); // 하던 동작을 도중에 끊고 들어오는 동작: 팔은 끊긴 자세에서 이어 붙인다 (equipment.js linkArms)
+// 기본 공격을 휘두르다 곧바로 넘어가는 스킬: 팔·무기·몸을 모두 앞 자세에서 이어 붙인다 (안 섞으면 무기가 한 장면에 순간이동한다)
+const SKILL_CUTS = new Set(['clubStrike', 'swordStrike', 'swordWhirl', 'knightStrike', 'knightWhirl', 'knightGuard', 'knightStance', 'greatStrike', 'greatThrust', 'greatWhirl', 'twinStrike', 'twinWhirl', 'twinGale', 'twinFlurry',
+  'bowStrike', 'bowVolley', 'longCharge', 'longSureShot', 'streamShot', 'buckshot', 'setTrap', 'dogCall', 'daggerStrike', 'daggerGale', 'daggerGaleX', 'daggerStab9', 'rogueHaste', 'knifeShadow', 'knifeExecute', 'ninjaStealth', 'starStorm',
+  'staffMeditate', 'staffFireball', 'staffFlameball', 'fireNova', 'bookIceArrow', 'iceStorm', 'bandChain', 'bandDischarge', 'healCast', 'blessCast', 'healAllCast', 'protectCast', 'harpSong', 'harpSwift', 'maceSlam', 'maceRush', 'knifeSlip']);
+// 벤 직후 곧장 기본 1타로 잇는 대시·더블 점프 공격 (main.js JOB2_CHAIN. 쌍검은 dual-actions.js blendPrev)
+const CHAINS = new Set(['swordDash', 'swordSlam', 'greatDash', 'greatSlam', 'healDash', 'healSlam', 'staffDash', 'staffSlam', 'maceFlip', 'daggerDash2', 'daggerSlam', 'ninjaDash', 'ninjaDive']);
+const EASE_IN = new Set(['netSwing', 'netHigh', 'netLow', 'ninjaDash', 'daggerStab1']); // 잠자리채 · 닌자 대시 · 단검 1타: 서 있거나 걷다가 휘두를 때도 팔을 이어 붙인다 (첫 장면에 손이 15cm 튀었다)
 const BLEND_OUT = 0.78; // 일회성 동작의 이 진행도부터 대기 자세로 섞기 시작
 const idleT = {};
 export function createAnimator(rate = 18) {
@@ -2911,7 +2924,10 @@ export function createAnimator(rate = 18) {
   let off = 0;
   let blendFrom = null;
   let blendT = null; // 섞기 시작한 때 (offset 으로 중간부터 시작해도 처음부터 센다)
+  let rootFrom = null; // 끊긴 앞 동작의 몸 위치·방향이 새 동작과 어긋난 만큼 { 관절값: 차이 }
   let from = ''; // 끝나기 전에 끊고 이어받은 앞 동작 (메이스 3타 → 1타: 땅을 찍은 자세에서 시작한다)
+  let skillCut = false; // 하던 동작에서 스킬로 넘어왔다 (SKILL_CUTS)
+  let letGo = false; // 한 손 동작을 하다 말고 걷기·서기로 돌아갔다
   let link = 0; // 앞 동작의 팔 · 칼 자세에서 이만큼(초) 섞어 이어 붙인다 (equipment.js linkArms)
   let regrip = false; // 이번 동작은 쥔 자리도 앞 동작에서 섞어 옮긴다 (equipment.js fx.regrip)
   let speed = 1; // 일회성 동작 재생 빠르기 (로그 단도: 단검 베기를 빠르게)
@@ -2934,11 +2950,17 @@ export function createAnimator(rate = 18) {
       const resume = ACTIONS[next]?.resumeFrom === name;
       // blendPrev: 앞 동작이 이것(들)이면 그 자세에서 섞어 나온다 (쌍검 연타: 3타에서 숙인 몸이 1타 첫 장면에 반쯤 한 번에 펴지며 두 팔이 툭 튀었다)
       const prev = [].concat(ACTIONS[next]?.blendPrev ?? []).includes(name);
-      blendFrom = fromLoop || resume || prev ? { ...cur } : null;
       blendT = null;
-      regrip = resume;
-      link = ACTIONS[next]?.armLink?.[name] ?? 0;
+      const toLoop = typeof ACTIONS[next] === 'function' || !!ACTIONS[next]?.loop; // 휘두르다 말고 걸을 때도 (잠자리채 · 앉아 쏘기 → 쪼그려 걷기)
+      // 스킬이 다 끝나자마자 이어지는 동작도 (기 모으다 쏘기처럼 도중에 넘어가는 것은 이미 자세가 맞아 뺀다)
+      skillCut = !fromLoop && (SKILL_CUTS.has(next) || (((progress >= 0.95 && SKILL_CUTS.has(name)) || CHAINS.has(name)) && !toLoop && !offset && !CUTS.has(next)));
+      regrip = resume || skillCut;
+      letGo = !fromLoop && toLoop && progress >= 0 && progress < 0.95;
+      link = ACTIONS[next]?.armLink?.[name] ?? (letGo ? 0.2 : skillCut || EASE_IN.has(next) || (!fromLoop && progress < 0.95 && CUTS.has(next)) ? BLEND_IN : 0);
       from = progress >= 0 && progress < 0.8 ? name : '';
+      // 몸 위치를 바로 따라가는 동작(구르기·점프·대시)이 도는·뜬 동작을 끊으면 몸이 한 장면에 휙 옮겨진다: 어긋난 만큼을 BLEND_IN 초 동안 푼다 (이어받는 공중 공격은 자리가 이미 맞다)
+      rootFrom = !fromLoop && !offset && ACTIONS[next]?.rootRate >= 100 ? {} : null;
+      blendFrom = fromLoop || resume || prev || skillCut || rootFrom ? { ...cur } : null;
       name = ACTIONS[next] ? next : 'idle';
       start = null;
       warp = 0;
@@ -2957,7 +2979,7 @@ export function createAnimator(rate = 18) {
       else if (def.loop) def.loop(t, target, fx);
       else {
         if (speed !== 1) warp += dt * (speed - 1);
-        const sec = t - start + warp;
+        const sec = Math.max(off, t - start + warp); // 느리게 재생하면(메이스 0.85배) 첫 장면이 시작보다 앞선 시각이 된다
         const u = Math.min(1, sec / def.duration);
         progress = u;
         def.fn(u, target, fx, sec, off, from);
@@ -2987,7 +3009,8 @@ export function createAnimator(rate = 18) {
         }
       }
       if (link) { fx.armLink = link; link = 0; }
-      if (regrip) { fx.regrip = def.blendIn ?? BLEND_IN; regrip = false; }
+      if (letGo) { rig.oneHandW = rig.oneHandW1 = rig.oneHandWL = rig.oneHandWL1 = 0; letGo = false; } // 풀리는 도중의 자세를 따라가면 단검이 한 장면에 130도 뒤집힌다: 바로 놓고 끊긴 자세에서 섞는다
+      if (regrip) { fx.regrip = def.blendIn ?? (skillCut ? 0.25 : BLEND_IN); fx.regripTurn = skillCut; regrip = false; } // 스킬은 길게: 짧으면 대검이 등 뒤로 갔다가 다시 앞으로 휙 돌아온다
       // 장비가 들고 다니는 동안 몸 자세에 더하는 값 (equipment.js EQUIPMENT[].pose · 대검)
       const add = rig.carryPose?.(name);
       if (add) for (const k in add) target[k] = (target[k] ?? REST[k] ?? 0) + add[k];
@@ -2997,7 +3020,7 @@ export function createAnimator(rate = 18) {
       if (umbL) for (const k in umbL) target[k] = umbL[k];
       // 처음 BLEND_IN 초: 시작하기 전 자세(대검 평소 자세: 몸을 오른쪽으로 크게 틀고 숙임)에서 섞어 나온다.
       // 들고 다니는 자세가 몸을 바꾸는 장비(대검)만: 첫 장면에 몸이 반쯤 한 번에 풀리며 팔과 칼이 툭 튀는 것을 막는다
-      if (blendFrom && (rig.carryPose || def.blendPrev) && progress >= 0) {
+      if (blendFrom && (rig.carryPose || def.blendPrev || skillCut) && progress >= 0) {
         blendT ??= t;
         const w = sm(Math.min(1, (t - blendT) / (def.blendIn ?? BLEND_IN)), 0, 1);
         if (w >= 1) blendFrom = null;
@@ -3007,6 +3030,16 @@ export function createAnimator(rate = 18) {
           const a0 = blendFrom[k] ?? REST[k] ?? 0;
           target[k] = a0 + (b - a0) * w;
         }
+      }
+      if (rootFrom && progress >= 0) {
+        rootFrom.t ??= t;
+        const w = 1 - sm((t - rootFrom.t) / BLEND_IN, 0, 1);
+        for (const k of ['root.px', 'root.py', 'root.pz', 'root.rx', 'root.ry', 'root.rz']) {
+          const goal = target[k] ?? REST[k] ?? 0;
+          rootFrom[k] ??= k[5] === 'r' ? wrap((cur[k] ?? 0) - goal) : (cur[k] ?? 0) - goal;
+          if (rootFrom[k]) target[k] = goal + rootFrom[k] * w;
+        }
+        if (w <= 0) rootFrom = null;
       }
       // 빠르게 휘두르는 액션은 rate를 높여 관절이 목표를 바짝 따라가게 (부드럽게 늦게 따라가면 타격이 뭉개짐)
       const a = 1 - Math.exp(-(def.rate ?? rate) * dt);

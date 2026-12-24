@@ -1064,7 +1064,7 @@ export const EQUIPMENT = {
   bow: { label: '나무 활', left: bow, back: quiver, carry: [0, 0], carryL: [-0.75, 0.75, 0.2] },
   crossbow: { label: '나무 석궁', right: crossbow, back: boltQuiver, carry: [0, 0], twoHand: CROSS_GRIP, guard: CROSS_GUARD, shoulderIn: 0 }, // 석궁수(2차 전직): 두 손으로 허리 앞에 들고 다닌다 (guard)
   huntBow: { label: '나무 사냥활', left: huntBow, back: quiver, belt: huntKit, carry: [0, 0], carryL: [-0.75, 0.75, 0.2], as: 'bow' }, // 사냥꾼(2차 전직): 활 동작 그대로 · 허리 오른쪽에 키트
-  longBow: { label: '나무 장궁', left: longBow, back: quiver, carry: [0, 0], carryL: [-0.75, 0.75, 0.2], as: 'bow' }, // 궁사(2차 전직): 활 동작을 그대로 (as)
+  longBow: { label: '나무 장궁', left: longBow, back: quiver, carry: [0, 0], carryL: [-0.15, 0.75, 0.2], as: 'bow' }, // 궁사(2차 전직): 활 동작을 그대로 (as) · 길어서 나무 활보다 눕혀 든다 (세우면 아래 끝이 땅에 묻힌다)
   woodCross: { label: '나무 십자가', right: woodCross, carry: [-1.1, 0] }, // 힐러(1차): 세워 들어 십자 앞면이 앞을 본다
   staff: { label: '나무 지팡이', right: staff, carry: [-0.3, 0] }, // 끝이 앞을 향하게 (살짝 위로)
   // 나무 마법책(빙결술사): 왼손에 펼쳐 든다. armL: 거의 모든 동작에서 왼팔을 이 자세로 덮어써 책을 가슴 앞에 받친 채 (지팡이 동작은 오른손으로)
@@ -1220,7 +1220,7 @@ export function attachEquipment(rig, id, stone = false) {
   // pose: 들고 다니는 동안(서기·걷기 등) 몸 자세에 더하는 관절 값 (대검: 오른 어깨를 내리고 몸을 오른쪽으로 튼다). 액션 재생기가 읽는다
   // stance: 서 있을 때(idle)만 더하는 다리 자세 (걷기·달리기는 다리를 그대로 둔다)
   const still = e.stance ? { ...e.pose, ...e.stance } : e.pose;
-  rig.carryPose = e.pose ? (action) => (action === 'idle' ? still : CARRY_ACTIONS.has(action) ? e.pose : null) : null;
+  rig.carryPose = e.pose ? (action) => (action === 'idle' ? still : CARRY_ACTIONS.has(action) && action !== 'roll' ? e.pose : null) : null; // 구를 때는 몸을 틀지 않는다: 숙인 머리가 땅에 박힌다
   // armL: 왼팔 관절을 덮어쓰는 값 (나무 마법책). 쓰러지기·구르기·아파하기처럼 몸 전체가 흔들리는 동작은 그대로
   rig.carryArmL = e.armL ? (action) => (ARM_FREE.has(action) ? null : e.armL) : null;
   const R = stone ? stoneMake(id, e.right) : e.right;
@@ -1465,7 +1465,8 @@ function easeWrist(q, f, max = WRIST_MAX) {
 
 // dt: 밀어낸 정도를 프레임 사이에 부드럽게 잇는 데 쓴다
 // aim: 액션이 직접 정한 쥘 자리와 도구 방향 { pos, dir } (몸통 기준). 없으면 오른팔 애니메이션이 정한 자세를 쓴다
-function twoHandGrip(rig, y, w, dt, aim) {
+// tip: 손에서 칼끝까지 (대검). 주면 휘두르다가 칼끝이 땅 밑으로 내려가지 않게 한다
+function twoHandGrip(rig, y, w, dt, aim, tip) {
   const torso = rig.shoulderL.parent;
   const sock = rig.rightSocket;
   const scale = rig.shoulderL.getWorldScale(V()).x;
@@ -1598,6 +1599,18 @@ function twoHandGrip(rig, y, w, dt, aim) {
     const cur = toolAxis.clone().applyQuaternion(Q);
     const h = V(cur.x, 0, cur.z).normalize().multiplyScalar(Math.sqrt(1 - dy * dy));
     Q.premultiply(new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(cur, h.setY(dy)), dragW));
+  } else if (tip && aim) liftTip();
+  // 휘두르는 동안: 칼끝이 땅에 가까워지면 아래위 기울기만 들어 땅 위를 스쳐 지나가게 한다 (SOFT 안에서 부드럽게 꺾여 툭 멈추지 않는다)
+  function liftTip() {
+    const SOFT = 0.12;
+    const low = THREE.MathUtils.clamp((rig.root.parent.getWorldPosition(V()).y + 0.015 * scale - P.y) / (tip * scale), -0.99, 0.9);
+    const cur = toolAxis.clone().applyQuaternion(Q);
+    const d = cur.y - low;
+    if (d < SOFT) {
+      const dy = low + (d > -SOFT ? (d + SOFT) ** 2 / (4 * SOFT) : 0);
+      const h = V(cur.x, 0, cur.z).normalize().multiplyScalar(Math.sqrt(1 - dy * dy));
+      Q.premultiply(new THREE.Quaternion().setFromUnitVectors(cur, h.setY(dy)));
+    }
   }
   // 3'') 쥘 자리가 평소 자세 ↔ 동작 자세로 바뀐 직후: 바뀌기 직전에 보이던 자리(몸통 기준)에서 새 자리로 부드럽게 옮긴다
   // (팔꿈치가 굽는 쪽도 같이 섞는다: 평소 자세는 팔꿈치를 아래로, 휘두를 때는 바깥으로 굽혀서, 한 장면에 바꾸면 팔이 휙 돈다)
@@ -1610,8 +1623,30 @@ function twoHandGrip(rig, y, w, dt, aim) {
       const k = (easeK = THREE.MathUtils.smoothstep(e.t / e.dur, 0, 1));
       easePole = e.from.pole;
       P.copy(V(...e.from.p).multiplyScalar(scale).applyQuaternion(torsoQ).add(T).lerp(P, k));
-      Q.copy(torsoQ.clone().multiply(e.from.q).slerp(Q, k));
+      // 처음 목표(to)까지 섞고, 그 뒤 목표가 움직인 만큼은 따로 얹는다: 곧장 섞으면 둘이 거의 반대일 때 도중에 짧은 쪽이 바뀌어 칼이 한 장면에 뒤집힌다
+      const goal = inv.clone().multiply(Q);
+      if (e.turn) {
+        // 스킬로 넘어갈 때 (대검 3타 → 찌르기): 칼을 몸 앞으로 돌려 옮긴다. 가장 짧은 길로 곧장 돌리면 칼이 땅속이나 몸을 지난다
+        // 방향각(왼쪽 120도에서 끊어, 늘 앞을 지나게) · 높이각 · 날의 기울기를 따로 섞는다
+        const at = (v) => { const y = Math.atan2(v.x, v.z); return y > 2.1 ? y - Math.PI * 2 : y; };
+        const f = toolAxis.clone().applyQuaternion(e.from.q), g = toolAxis.clone().applyQuaternion(goal);
+        const yaw = THREE.MathUtils.lerp(at(f), at(g), k), el = Math.asin(THREE.MathUtils.lerp(f.y, g.y, k));
+        const want = V(Math.sin(yaw) * Math.cos(el), Math.sin(el), Math.cos(yaw) * Math.cos(el));
+        const point = (q, v) => {
+          const turn = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), yaw - at(v));
+          return new THREE.Quaternion().setFromUnitVectors(v.clone().applyQuaternion(turn), want).multiply(turn).multiply(q);
+        };
+        const base = point(e.from.q, f), rest = point(goal, g).multiply(base.clone().invert());
+        const roll = 2 * Math.atan2(V(rest.x, rest.y, rest.z).dot(want), rest.w) - (e.roll ?? 0);
+        e.roll = (e.roll ?? 0) + Math.atan2(Math.sin(roll), Math.cos(roll)); // 앞 장면에서 돌던 쪽으로 이어서
+        Q.copy(torsoQ).multiply(rest.setFromAxisAngle(want, e.roll * k)).multiply(base);
+      } else {
+        e.to ??= goal.clone();
+        const moved = new THREE.Quaternion().slerp(goal.multiply(e.to.clone().invert()), k);
+        Q.copy(torsoQ).multiply(moved).multiply(e.from.q.clone().slerp(e.to, k));
+      }
       if (k >= 1) rig.gripEase = null;
+      if (e.turn && tip && aim && dragW <= 0.001) liftTip();
     }
     rig.gripShown = { p: P.clone().sub(T).applyQuaternion(inv).divideScalar(scale).toArray(), q: inv.multiply(Q), pole: {} };
   }
@@ -1621,7 +1656,12 @@ function twoHandGrip(rig, y, w, dt, aim) {
   // 팔꿈치 방향만 처음에 잠깐 섞어 준다. 꺾이지 않는 곡선으로: min(1, w × 5) 처럼 w = 0.2 에서 꺾이면
   // 놓는 도중 그 순간에 섞는 빠르기가 갑자기 바뀌어 팔이 툭 튄다
   const wq = 1 - (1 - Math.min(1, w / 0.3)) ** 2;
-  const Qw = Q0.clone().slerp(Q, w);
+  // 놓는 동안(w < 0.97)에는 처음 고른 쪽으로 끝까지 돈다: 장면마다 짧은 쪽을 새로 고르면 두 자세가 거의 반대일 때 도중에 쪽이 바뀌어 도구가 한 장면에 뒤집힌다
+  const gap = Q0.clone().invert().multiply(Q);
+  if (w < 0.97 && rig.gripGap ? gap.dot(rig.gripGap) < 0 : gap.w < 0) gap.set(-gap.x, -gap.y, -gap.z, -gap.w);
+  rig.gripGap = gap.clone();
+  const turned = 2 * Math.acos(THREE.MathUtils.clamp(gap.w, -1, 1)); // 0 ~ 360도
+  const Qw = turned < 1e-4 ? Q0.clone() : Q0.clone().multiply(gap.setFromAxisAngle(V(gap.x, gap.y, gap.z).normalize(), turned * w));
   // 쥐러 가는 길·놓고 돌아오는 길은 몸 앞으로 둥글게 돌아간다: 옆구리 옆의 손과 가슴 앞의 쥘 자리를 곧장 이으면 손이 배를 뚫고 지나간다
   const arc = V(0, 0, 1).applyQuaternion(torsoQ).multiplyScalar(0.07 * scale * Math.sin(Math.PI * w));
   const Pw = P0.lerp(P, w).add(arc);
@@ -1654,8 +1694,9 @@ function twoHandGrip(rig, y, w, dt, aim) {
   // 매 장면 들고 다니는 각도에서 새로 시작하면 손목이 170도 가까이 꺾인 자세에서 펴게 되는데, 거의 반대로 꺾인 손목은
   // 어느 쪽으로 돌려 펼지가 아주 불안정해 자세가 조금만 바뀌어도 손이 칼자루 둘레로 한 장면에 60도씩 휙 돈다
   const inHand = rig.sockPrevR ? rig.sockPrevR.clone().slerp(sock.quaternion, 1 - Math.exp(-SOCK_PULL * dt)) : sock.quaternion.clone();
-  const handQ = hold('R', Pw, Qw.clone().multiply(inHand.invert()));
-  sock.quaternion.copy(handQ).invert().multiply(Qw);
+  hold('R', Pw, Qw.clone().multiply(inHand.invert()));
+  // 놓는 중(w < 0.3)에는 손이 쥔 방향까지 다 돌지 않는다(wq): 실제 손 방향에서 재야 도구가 Qw 를 그대로 따라간다 (어긋나면 다 놓는 순간 도구가 툭 튄다)
+  sock.quaternion.copy(rig.handR.getWorldQuaternion(qA)).invert().multiply(Qw);
   sock.updateMatrixWorld(true);
   rig.sockPrevR = sock.quaternion.clone();
   // 왼손은 오른손 방향을 그대로 베끼지 않고, 왼팔이 오는 쪽에 맞춰 자루를 감싼다
@@ -1871,21 +1912,23 @@ function holdArm(rig, hold) {
   rig.oneFist = rig.handR.getWorldQuaternion(new THREE.Quaternion()); // 손목 펴기(straightenWrists)가 이 주먹 방향을 지키게
 }
 
-// 동작을 도중에 끊고 넘어갈 때 (쌍검 기본 공격 ↔ 연속 베기): 직전에 보이던 팔 · 칼 자세에서 sec 초 동안 섞어 옮긴다 (안 섞으면 팔이 한 장면에 튄다).
+// 동작을 도중에 끊고 넘어갈 때 (쌍검 기본 공격 ↔ 연속 베기 · 베다가 구르기·맞기): 직전에 보이던 팔 · 칼 자세에서 sec 초 동안 섞어 옮긴다 (안 섞으면 팔이 한 장면에 튄다).
 // 몸 충돌 · 손목 보정까지 끝난 뒤에 부른다 (villager.js update)
 const LINK_JOINTS = [...ARM_JOINTS, 'rightSocket', 'leftSocket'];
-export function linkArms(rig, on, sec, dt) {
-  if (!on) { rig.linkShown = rig.armLink = null; return; }
-  if (sec && rig.linkShown) rig.armLink = { from: rig.linkShown, t: 0, dur: sec };
+export function linkArms(rig, on, sec, dt, swap) { // swap: 두 손 무기를 바꾼 순간 (쥔 주먹의 방향은 섞지 않는다: 섞으면 새 무기가 앞 무기 방향에서 홱 돈다)
+  if (!on) rig.armLink = null; // 섞지는 않아도 보인 자세는 적어 둔다: 두 손 무기에서 다른 무기로 바꿀 때 여기서 이어 간다
+  else if (sec && rig.linkShown) rig.armLink = { from: rig.linkShown.map((q, n) => (swap && /^handR$|Socket$/.test(LINK_JOINTS[n]) ? null : q.clone())), t: 0, dur: sec, swap };
   const link = rig.armLink, parts = LINK_JOINTS.map((j) => rig[j].quaternion);
   if (link) {
     link.t += dt;
     const k = Math.min(1, link.t / link.dur);
-    parts.forEach((q, n) => q.copy(link.from[n].clone().slerp(q, k * k * (3 - 2 * k))));
+    const fist = link.swap && rig.handR.getWorldQuaternion(new THREE.Quaternion());
+    link.from.forEach((f, n) => f && parts[n].copy(f.clone().slerp(parts[n], k * k * (3 - 2 * k))));
     if (k >= 1) rig.armLink = null;
     rig.shoulderL.parent.updateMatrixWorld(true);
+    if (fist) blendWorld(rig.handR, fist, 1);
   }
-  rig.linkShown = parts.map((q) => q.clone());
+  if (rig.linkShown) parts.forEach((q, n) => rig.linkShown[n].copy(q)); else rig.linkShown = parts.map((q) => q.clone());
 }
 
 // ── 팔 풀기: 시작할 때의 오른팔 자세(앞 장면의 최종 자세)에서 동작이 정한 팔 자세(평소 자세)까지 어깨·팔꿈치·손목을
@@ -2003,6 +2046,24 @@ function bowDraw(rig, root, wL, wR, draw, pitch = 0, drop = 0, pull = 1, tune = 
   }
 }
 
+// 앉아서 활을 들거나 세우는 동안 활 끝이 땅속으로 지나가지 않게, 묻힌 만큼만 활을 눕힌다
+function liftBow(rig, root) {
+  const bow = rig.leftSocket.getObjectByName('활');
+  if (!bow) return;
+  const { top, bottom } = bow.userData.bow;
+  const P = rig.leftSocket.getWorldPosition(V());
+  const [a, b] = [top, bottom].map((e) => bow.localToWorld(V().copy(e)).sub(P));
+  const tip = a.y < b.y ? a : b;
+  const len = tip.length();
+  const dy = THREE.MathUtils.clamp((root.parent.getWorldPosition(V()).y + 0.01 - P.y) / len, -1, 0.9);
+  tip.divideScalar(len);
+  if (tip.y >= dy) return;
+  const h = V(tip.x, 0, tip.z).normalize().multiplyScalar(Math.sqrt(1 - dy * dy)).setY(dy);
+  const sockQ = rig.leftSocket.getWorldQuaternion(new THREE.Quaternion()).premultiply(new THREE.Quaternion().setFromUnitVectors(tip, h));
+  rig.leftSocket.quaternion.copy(rig.handL.getWorldQuaternion(qA)).invert().multiply(sockQ);
+  rig.leftSocket.updateMatrixWorld(true);
+}
+
 // 활시위 튕김: 놓은 뒤 시위 가운데가 앞뒤로 떠는 폭(활 크기 단위)·1초에 떠는 횟수·잦아드는 빠르기·떠는 시간(초)
 const STRING = { amp: 0.04, hz: 11, decay: 6, time: 0.7 };
 
@@ -2056,8 +2117,8 @@ export function updateEquipment(rig, root, fx, t, dt, { equipment, action, arrow
   const ARM_R = [rig.shoulderR, rig.elbowR, rig.handR];
   if (fx.armSettle != null) rig.armAnim = ARM_R.map((o) => o.quaternion.clone());
   // 들고 다니는 자세: 소켓 자체를 부드럽게 기울임 (액션 관절값과 따로 움직임)
-  // 두 손으로 쥔 손이 다 풀린 뒤에 손목을 세운다 (풀리는 도중에 세우면 도구가 휙 돌아 손이 튄다)
-  const carry = (CARRY_ACTIONS.has(action) || fx.carry) && !((rig.twoHandW ?? 0) > 0.4) ? EQUIPMENT[equipment]?.carry ?? [0, 0] : [0, 0];
+  // 두 손을 놓기 시작할 때부터 손목도 함께 세운다 (다 풀린 뒤에 세우면 도구가 한 번 처졌다가 0.4초 늦게 도로 올라온다)
+  const carry = CARRY_ACTIONS.has(action) || fx.carry ? EQUIPMENT[equipment]?.carry ?? [0, 0] : [0, 0];
   const k = 1 - Math.exp(-10 * dt);
   // (소켓 회전은 매 프레임 '든 각도'에서 새로 시작한다: 두 손 쥐기가 손목을 펴 주느라 소켓을 더 돌려 놓기 때문)
   const cx = (rig.carryX ??= [0, 0]);
@@ -2078,6 +2139,7 @@ export function updateEquipment(rig, root, fx, t, dt, { equipment, action, arrow
   const grip = EQUIPMENT[equipment]?.twoHand;
   // 쥘 때는 빠르게(0.15초쯤), 놓을 때는 느긋하게
   const want = fx.twoHand && grip != null ? 1 : 0;
+  rig.gripOn = !!want;
   if (want) rig.twoHandW = rig.twoHandW1 = (rig.twoHandW ?? 0) + (1 - (rig.twoHandW ?? 0)) * (1 - Math.exp(-22 * dt));
   else {
     // 놓을 때는 두 번 걸러 S자로 풀린다: 한 번만 거르면 놓는 첫 순간에 가장 빨리 움직여 툭 끊기는 느낌이 난다
@@ -2094,17 +2156,20 @@ export function updateEquipment(rig, root, fx, t, dt, { equipment, action, arrow
   const src = !fx.grip ? null : fx.grip === carryGrip ? 'carry' : 'act';
   if (src && rig.gripSrc && src !== rig.gripSrc && rig.gripShown) rig.gripEase = { from: rig.gripShown, t: 0, dur: src === 'carry' ? 0.3 : 0.2 };
   rig.gripSrc = src;
-  if (fx.regrip && rig.gripShown) rig.gripEase = { from: rig.gripShown, t: 0, dur: fx.regrip }; // 동작이 바뀌며 자세가 크게 달라질 때 (기 모은 3타 → 3타)
-  if (grip != null && rig.twoHandW > 0.001) twoHandGrip(rig, grip, rig.twoHandW, dt, rig.lastAim ?? null);
-  else { rig.toolFix = null; rig.pushMix = null; rig.pushShown = null; rig.pushOut = null; rig.lastAim = null; rig.gripShown = null; rig.gripEase = null; rig.gripYL = null; rig.sockPrevR = null; rig.gripRelL = null; } // 두 손 쥐기가 끝나면 밀어낸 기록·섞던 자리를 지운다
+  if (fx.regrip && rig.gripShown) rig.gripEase = { from: rig.gripShown, t: 0, dur: fx.regrip, turn: fx.regripTurn }; // 동작이 바뀌며 자세가 크게 달라질 때 (기 모은 3타 → 3타)
+  if (grip != null && rig.twoHandW > 0.001) twoHandGrip(rig, grip, rig.twoHandW, dt, rig.lastAim ?? null, carryGrip?.drag);
+  else { rig.toolFix = null; rig.pushMix = null; rig.pushShown = null; rig.pushOut = null; rig.lastAim = null; rig.gripShown = null; rig.gripEase = null; rig.gripYL = null; rig.sockPrevR = null; rig.gripRelL = null; rig.gripGap = null; } // 두 손 쥐기가 끝나면 밀어낸 기록·섞던 자리를 지운다
   // 쥐고 놓는 사이(0 < w < 1)에는 팔 관절을 앞 장면과 살짝 섞어 다듬는다: 이 사이에는 손목 한계에 맞추는 되풀이가
   // 장면마다 다른 횟수로 끝나 팔이 앞뒤로 덜덜 떤다 (휘두르는 동안 꽉 쥔 때는 섞지 않아 타격이 뭉개지지 않는다)
   const easing = grip != null && rig.twoHandW > 0.001 && rig.twoHandW < 0.97;
   const prevArm = rig.armShown;
   if (easing && prevArm) {
     const k = 1 - Math.exp(-30 * dt);
+    const toolQ = rig.rightSocket.getWorldQuaternion(new THREE.Quaternion());
     ARM_JOINTS.forEach((j, n) => rig[j].quaternion.copy(prevArm[n].slerp(rig[j].quaternion, k)));
     rig.shoulderL.parent.updateMatrixWorld(true);
+    rig.rightSocket.quaternion.copy(rig.handR.getWorldQuaternion(qA)).invert().multiply(toolQ); // 팔만 다듬고 도구 방향은 그대로
+    rig.rightSocket.updateMatrixWorld(true);
   }
   rig.armShown = ARM_JOINTS.map((j) => rig[j].quaternion.clone());
   // 한 손 쥐기 (한손검): 쥘 때는 빠르게, 놓을 때는 조금 느긋하게. 놓는 동안에는 마지막 자리를 기준으로 삼는다
@@ -2130,6 +2195,7 @@ export function updateEquipment(rig, root, fx, t, dt, { equipment, action, arrow
   else rig.settleBase = null;
   // 활 당기기: 두 팔을 조준선 위에 놓는다 (시위·화살은 아래에서 오른손을 따라간다)
   if ((fx.bowL ?? 0) > 0.001 || (fx.bowR ?? 0) > 0.001) bowDraw(rig, root, fx.bowL ?? 0, fx.bowR ?? 0, fx.draw ?? 0, fx.bowPitch ?? 0, fx.drop ?? 0, fx.pull ?? 1, fx.bowTune); // pull·bowTune: 장궁은 더 길게 당기고 활 자리도 따로
+  if (action !== 'roll') liftBow(rig, root); // 구를 때는 활이 한 바퀴 돌아 눕히는 쪽이 뒤집힌다
   if (equipment === 'frostBook' || rig.frostFx) frostCharge(rig, root, equipment === 'frostBook' ? fx.charge ?? 0 : 0, t); // 나무 마법책: 기를 모으면 오른손에 눈꽃 결정이 모인다
   for (const sock of [rig.rightSocket, rig.leftSocket]) {
     sock.traverse((o) => {

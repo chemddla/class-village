@@ -9996,14 +9996,14 @@ function frame() {
   for (const [sid, { char }] of others) {
     viewSphere.center.set(char.x, 1, char.z);
     char.root.visible = viewFrustum.intersectsSphere(viewSphere) && !hidesTalk(char);
-    char.lag = (char.lag ?? 0) + dt * mudK(char); // 진흙물에 선 친구도 동작이 느리게 (내 화면과 맞게)
+    char.lag = (char.lag ?? 0) + (dt + rawDt - realDt) * mudK(char); // 진흙물에 선 친구도 동작이 느리게 (내 화면과 맞게) · 느린 기기(초당 20장 아래)에서도 실제 시간대로: 0.05초로 막힌 만큼 느려지면 다음 동작이 먼저 와서 구르기가 거꾸로 선 채 끊긴다
     if (!char.root.visible && char.actLeft <= 0) continue;
     const far = Math.hypot(char.x - camTarget.x, char.z - camTarget.z);
     const lines = !noLines && far < LINE_FAR + (char.noLine ? 0 : 2); // +2m: 경계에서 켜졌다 꺼졌다 깜빡이지 않게
     if (lines === !!char.noLine) char.setOutline(lines);
     char.setLod(lodLv(char, far, FRIEND_BODY_FAR));
     if ((frameNo + nth++) % 2 && far > FAR_ANIM) continue;
-    char.update(Math.min(char.lag, 0.1)); // 화면 밖에 오래 있다 돌아왔으면 한꺼번에 넘기지 않는다
+    char.update(Math.min(char.lag, 0.2)); // 화면 밖에 오래 있다 돌아왔으면 한꺼번에 넘기지 않는다
     char.lag = 0;
   }
   { // 고양이는 내가 어디 있든 늘 움직인다 (이 화면이 맡았으면 모두의 고양이를 움직이는 것이라서)

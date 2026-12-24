@@ -1,0 +1,170 @@
+<!doctype html><html lang="ko"><head><meta charset="UTF-8"><title>캐릭터 모션 점검</title>
+<style>body{margin:0;background:#cfe9f7;font-family:'Malgun Gothic',sans-serif;color:#4a3b2a}canvas{display:block}</style></head>
+<body><script type="module">
+// 모든 캐릭터 모션을 프레임별로 펼쳐 보고(sheet) 튐·발 높이를 재는(probe) 점검 화면. 콘솔에서 부르거나 ?a=동작,동작&n=10&rot=0.6,-1.57 로 연다
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { createVillager, PRESETS } from './src/villager/villager.js';
+import { buildCatHead, buildCatBody, updateCatBody, shortenBody, CAT_COATS } from './src/villager/animal-head.js';
+import { buildApron, CAT_APRON } from './src/villager/cat-apron.js';
+import { syncToon } from './src/villager/toon.js';
+import { ACTIONS, MOVE, SHAKE } from './src/villager/actions.js';
+import { ANIM } from '../shared/world.js';
+
+const CW = 150, CH = 190;
+let DT = 1 / 60;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(CW, CH); renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#cfe9f7');
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.add(new THREE.HemisphereLight(0xdbeeff, 0xffe8d6, 0.75));
+const sun = new THREE.DirectionalLight('#fff1e0', 1.6); sun.position.set(1, 2, 3); scene.add(sun);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(1.1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#a9dc86' })); scene.add(floor);
+const cam = new THREE.PerspectiveCamera(22, CW / CH, 0.1, 60);
+
+// 게임이 실제로 쓰는 동작만 (character.js ACTS·BASE)
+const src = await (await fetch('/src/character.js?raw')).text();
+const used = new Set([...src.matchAll(/\[ANIM\.([A-Z0-9_]+)\]: '(\w+)'/g)].filter((m) => ANIM[m[1]] !== undefined).map((m) => m[2]));
+const names = [...used].filter((n) => ACTIONS[n]);
+// 공중 공격은 뛰어오른 도중에 이어받는다
+const AIR = (n) => (/Air2$/.test(n) ? ({ starAir2: 'ninjaJump2' })[n] ?? n.replace('Air2', 'Air') : /Air$/.test(n) ? 'jump' : n === 'ninjaDive' ? 'ninjaFlip' : /Slam$/.test(n) && n !== 'maceSlam' ? 'flip' : null);
+// 동작이 정하지 않은 무기는 그 직업 것으로
+const TOOL = (n) => (/^harp/.test(n) ? 'woodHarp' : /^mace/.test(n) ? 'woodMace' : /^(healCast|blessCast|protectCast|healAllCast)/.test(n) ? 'crossStaff' : /^band/.test(n) ? 'stormBand' : /^long/.test(n) ? 'longBow' : /^(setTrap|dogCall)/.test(n) ? 'huntBow' : /^ninja(Jump|Flip|Step)/.test(n) ? 'shuriken' : null);
+// 이어 치기: [앞 타, 넘어가는 때(초), 다음 타] (main.js COMBO_AT)
+const G = await import('./src/villager/great-actions.js');
+const CHAIN = {};
+for (const [a, t, b] of [['clubSmash', 0.47, 'clubSmash2'], ['clubSmash2', 0.405, 'clubSmash3'], ['clubSmash3', 0.55, 'clubSmash4'],
+  ['swordSlash1', 0.384, 'swordSlash2'], ['swordSlash2', 0.335, 'swordSlash3'], ['swordSlash3', 0.558, 'swordSlash4'],
+  ['daggerStab1', 0.322, 'daggerStab2'], ['daggerStab2', 0.204, 'daggerStab3'], ['daggerStab3', 0.285, 'daggerStab5'], ['daggerStab5', 0.24, 'daggerStab4'], ['daggerStab5', 0.24, 'daggerStab6'],
+  ['daggerStab6', 0.244, 'daggerStab7'], ['daggerStab7', 0.26, 'daggerStab8'], ['daggerStab8', 0.476, 'daggerStab9'], ['daggerDash', 0.5 / 1.2, 'daggerDash2'],
+  ['twinSlash1', 0.307, 'twinSlash2'], ['twinSlash2', 0.307, 'twinSlash3'], ['knifeStab1', 0.208, 'knifeStab2'], ['knifeStab2', 0.205, 'knifeStab3'],
+  ['greatSlash', G.GREAT_SLASH.combo * G.GREAT_SLASH.dur, 'greatSlash2'], ['greatSlash2', G.GREAT_SLASH2.combo * G.GREAT_SLASH2.dur, 'greatSlash3'], ['greatSlash2', G.GREAT_SLASH2.combo * G.GREAT_SLASH2.dur, 'greatSlash3C'], ['greatWhirl', 0.9, 'greatWhirlEnd'],
+  ['staffSwing1', 0.42, 'staffSwing2'], ['staffSwing2', 0.36, 'staffSwing3'], ['maceSwing1', 0.56, 'maceSwing2'], ['maceSwing2', 0.56, 'maceSwing3'],
+  ['harpStrum1', 0.5, 'harpStrum2'], ['harpStrum2', 0.5, 'harpStrum3'], ['bowAim', 1, 'bowRelease'], ['bowAim', 1, 'bowRelease2'], ['kneelAim', 1, 'kneelRelease'], ['kneelAim', 1, 'kneelRelease2'],
+  ['staffCharge', 0.8, 'staffFire'], ['staffCharge', 1.2, 'staffBig'], ['slingAim', 0.8, 'slingRelease'], ['bowStrike', 1.2, 'bowStrikeShot'], ['longCharge', 0.8, 'longChargeShot'], ['longCharge', 1.9, 'longChargeShot2'],
+  ['fishCast', 1.2, 'fishWait'], ['fishWait', 1, 'fishCatch'], ['sitDown', 0.8, 'sit'], ['iceStorm', 1, 'iceStormEnd']]) CHAIN[b] ??= [...(CHAIN[a] ?? []), [a, t]];
+// ?who=girl · ?who=cat · &look={"outfit":"dress","hat":"floppy"} 로 다른 몸·옷
+const qs = new URLSearchParams(location.search);
+const COAT = qs.get('coat') ?? 'cheese';
+const LOOK = { ...(qs.get('who') === 'cat' ? { ...PRESETS.boy, hair: 'none', skin: CAT_COATS[COAT].fur, outfit: 'base' } : PRESETS[qs.get('who') ?? 'boy']), ...JSON.parse(qs.get('look') ?? '{}') };
+const vs = {};
+function body(eq, look) {
+  const key = eq + JSON.stringify(look ?? 0), old = vs[key], v = vs[key] ??= createVillager({ ...LOOK, ...look }, { hairSegs: 240 });
+  if (!old && qs.get('who') === 'cat') { buildCatHead(v.rig, COAT, { sink: -0.005 }); buildCatBody(v.rig, COAT); shortenBody(v.rig, { torso: 0.8, arm: 0.75, leg: 0.6, ...CAT_COATS[COAT].short }); buildApron(v.rig, CAT_APRON[COAT]); const up = v.update; v.update = (t, dt) => { up(t, dt); updateCatBody(v.rig, t, /^sit/.test(v.state.action)); v.root.updateMatrixWorld(true); }; } // cat-npcs.js 와 같은 몸
+  v.equip(eq); return v;
+}
+// 동작 하나를 처음부터 끝까지 재생하며 장면마다 each(v, 초, 진행도) — pre: 앞에 이어 둘 동작 [[이름, 초], …]
+function run(name, each, { eq, pre, tail = 0.35, legs = null, fps = 60, look } = {}) {
+  DT = 1 / fps;
+  const def = ACTIONS[name];
+  const tool = eq ?? TOOL(name) ?? def.equip ?? 'none';
+  const v = body(tool, look); let t = 3;
+  for (const o of Object.values(vs)) o.root.visible = o === v;
+  if (!v.root.parent) scene.add(v.root);
+  MOVE.legs = legs; MOVE.long = tool === 'longBow'; SHAKE.step = 0;
+  const step = () => { t += DT; MOVE.t = t; v.update(t, DT); };
+  v.setAction('idle'); v.equip(tool); for (let i = 0; i < fps * 0.7; i++) step();
+  let off = 0;
+  const air = AIR(name);
+  if (air) { pre = [[air, 0.25]]; off = 0.25; }
+  pre ??= CHAIN[name] ?? [];
+  for (const [n, sec] of pre) { v.setAction(n); for (let i = 0; i < Math.round(sec / DT); i++) step(); }
+  each(v, -DT, 0, true);
+  v.setAction(name, undefined, undefined, off); if (v.state.equipment !== tool && !def.equip) v.equip(tool);
+  const dur = def.duration < 30 ? def.duration : 2; const total = dur - off + (def.duration ? (def.hold ? 0.5 : tail) : 0);
+  for (let i = 1; i <= Math.round(total / DT); i++) { step(); each(v, i * DT, (off + i * DT) / dur, false); }
+  return { dur, total, tool };
+}
+const wp = (o) => o.getWorldPosition(new THREE.Vector3());
+// 신발 바닥(발목에서 0.0485 아래)의 앞코·뒤꿈치 중 낮은 쪽
+const sole = (f) => Math.min(...[0.06, -0.03].map((z) => f.localToWorld(new THREE.Vector3(0, -0.0485, z)).y));
+function tip(s) { const c = s?.children[0]; if (!c) return null; if (!c.userData._tip) { let b = null, bd = -1; const inv = new THREE.Matrix4().copy(s.matrixWorld).invert(), p = new THREE.Vector3(); c.traverse((m) => { if (!m.isMesh || m.isSkinnedMesh || m.userData.isOutline) return; const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i += 5) { p.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld).applyMatrix4(inv); if (p.length() > bd) { bd = p.length(); b = p.clone(); } } }); c.userData._tip = b ?? new THREE.Vector3(); } return c.userData._tip.clone().applyMatrix4(s.matrixWorld); }
+// 느린 기기: fps 로 재생한 자세가 60장으로 재생한 길(앞뒤 0.06초)에서 가장 멀리 벗어난 거리
+function slow(name, fps, opt = {}) {
+  const K = ['head', 'elbowR', 'elbowL', 'handR', 'handL', 'footR', 'footL'];
+  const rec = (f) => { const T = []; run(name, (v, sec) => { v.root.updateMatrixWorld(true); const g = v.rig, o = { sec }; for (const k of K) o[k] = wp(g[k]); const a = tip(g.rightSocket), b = tip(g.leftSocket); if (a) o.tipR = a; if (b) o.tipL = b; T.push(o); }, { ...opt, fps: f }); return T; };
+  const A = rec(60), out = {};
+  for (const o of rec(fps)) for (const k of [...K, 'tipR', 'tipL']) {
+    if (!o[k]) continue; let best = 9; const line = new THREE.Line3(), q = new THREE.Vector3();
+    for (let i = 1; i < A.length; i++) if (Math.abs(A[i].sec - o.sec) < 0.06 && A[i][k] && A[i - 1][k]) best = Math.min(best, line.set(A[i - 1][k], A[i][k]).closestPointToPoint(o[k], true, q).distanceTo(o[k]));
+    if (best < 9 && best > (out[k]?.[0] ?? 0)) out[k] = [best, o.sec];
+  }
+  return Object.entries(out).filter(([k, [d]]) => d > (k.startsWith('tip') ? 0.12 : 0.05)).sort((a, b) => b[1][0] - a[1][0]).map(([k, [d, s]]) => `${k} ${d.toFixed(2)}@${s.toFixed(2)}`);
+}
+// 끊기: a 를 sec 초 하다가 b 로 넘어갈 때 첫 다섯 장면에서 한 장면에 가장 많이 움직인 거리 (바로 앞 장면의 빠르기도 함께)
+function cut(a, sec, b, opt = {}) {
+  const T = []; const K = ['head', 'elbowR', 'elbowL', 'handR', 'handL'];
+  const snap = (v) => { v.root.updateMatrixWorld(true); const o = {}; for (const k of K) o[k] = wp(v.rig[k]); const p = tip(v.rig.rightSocket), q = tip(v.rig.leftSocket); if (p) o.tipR = p; if (q) o.tipL = q; T.push(o); };
+  const eq = opt.eq ?? TOOL(a) ?? ACTIONS[a].equip ?? 'none';
+  const v = body(eq); let t = 3; const D = 1 / 60; if (!v.root.parent) scene.add(v.root); MOVE.legs = null; MOVE.long = eq === 'longBow'; SHAKE.step = 0;
+  const step = () => { t += D; MOVE.t = t; v.update(t, D); };
+  v.setAction('idle'); v.equip(eq); for (let i = 0; i < 40; i++) step();
+  v.setAction(a); for (let i = 0; i < Math.round(sec / D); i++) { step(); if (i > sec / D - 3) snap(v); }
+  const n = T.length; v.setAction(b, undefined, undefined, opt.off ?? 0); for (let i = 0; i < 6; i++) { step(); snap(v); }
+  const out = {};
+  for (const k of [...K, 'tipR', 'tipL']) { if (!T[0][k]) continue; const d = (i) => T[i][k] && T[i - 1][k] ? T[i][k].distanceTo(T[i - 1][k]) : 0; let m = 0; for (let i = n; i < T.length; i++) m = Math.max(m, d(i)); out[k] = [m, d(n - 1), d(n)]; }
+  return out;
+}
+const J = ['pelvis', 'head', 'elbowR', 'elbowL', 'handR', 'handL', 'kneeR', 'kneeL', 'footR', 'footL'];
+function probe(name, opt = {}) {
+  const T = []; const F = {};
+  const r = run(name, (v, sec) => {
+    v.root.updateMatrixWorld(true);
+    const g = v.rig, o = { sec };
+    for (const j of J) o[j] = wp(g[j]);
+    const a = tip(g.rightSocket), b = tip(g.leftSocket); if (a) o.tipR = a; if (b) o.tipL = b;
+    o.fy = Math.min(sole(g.footR), sole(g.footL)); o.ry = v.root.position.y;
+    o.ty = Math.min(a?.y ?? 9, b?.y ?? 9);
+    T.push(o);
+  }, opt);
+  const out = [];
+  const keys = Object.keys(T[0]).filter((k) => T[0][k]?.isVector3);
+  for (const k of keys) {
+    const v = T.map((o, i) => (i && o[k] && T[i - 1][k] ? o[k].distanceTo(T[i - 1][k]) : 0));
+    for (let i = 2; i < v.length - 2; i++) {
+      const near = Math.max(v[i - 1], v[i + 1]), lim = k.startsWith('tip') ? 0.09 : 0.03;
+      if (v[i] > lim && v[i] > near * 1.8) out.push([+(v[i] / Math.max(0.005, near)).toFixed(1), `${k}@${T[i].sec.toFixed(2)} ${v[i].toFixed(3)}(옆 ${near.toFixed(3)})`]);
+      // 방향이 한 장면마다 뒤집히는 떨림
+    }
+    let flips = 0, at = 0;
+    for (let i = 2; i < T.length; i++) { if (!T[i - 2][k] || !T[i][k] || !T[i - 1][k]) continue; const d1 = T[i - 1][k].clone().sub(T[i - 2][k]), d2 = T[i][k].clone().sub(T[i - 1][k]); if (d1.length() > 0.012 && d2.length() > 0.012 && d1.dot(d2) < -0.3 * d1.length() * d2.length()) { flips++; at = T[i].sec; } }
+    if (flips) out.push([flips, `${k} 되튐 ${flips}번 ~${at.toFixed(2)}`]);
+  }
+  const base = T[0].fy;
+  F.sink = T.reduce((a, o) => (o.fy < a.fy ? o : a)); F.tool = T.reduce((a, o) => (o.ty < a.ty ? o : a));
+  const fl = T.filter((o) => o.fy > 0.035 && Math.abs(o.ry) < 0.005);
+  out.sort((a, b) => b[0] - a[0]);
+  return { name, tool: r.tool, dur: r.dur, pops: out.slice(0, 6).map((x) => x[1]), sink: F.sink.fy < -0.02 ? `발 ${F.sink.fy.toFixed(3)}@${F.sink.sec.toFixed(2)}` : '', float: fl.length > 3 ? `뜸 ${Math.max(...fl.map((o) => o.fy)).toFixed(3)} ${fl.length}장 @${fl[0].sec.toFixed(2)}` : '', under: F.tool.ty < -0.03 && F.tool.ty > -5 ? `도구 ${F.tool.ty.toFixed(3)}@${F.tool.sec.toFixed(2)}` : '' };
+}
+function sheet(list, { n = 10, rots = [0.6], opt = {}, from = 0, to = 1, zoom = 1.25 } = {}) {
+  const c = document.createElement('canvas'); c.width = CW * n; c.height = CH * list.length * rots.length;
+  const g = c.getContext('2d'); g.font = 'bold 13px Malgun Gothic';
+  list.forEach((it, r) => {
+    const [name, o] = Array.isArray(it) ? it : [it, opt];
+    const def = ACTIONS[name]; const dur = def.duration < 30 ? def.duration : 2; const tot = def.duration ? dur + (def.hold ? 0.4 : 0.15) : dur;
+    const air = AIR(name) ? 0.25 : 0; const shots = [...Array(n)].map((_, i) => (tot - air) * (from + (to - from) * i / (n - 1)));
+    let k = 0;
+    run(name, (v, sec) => {
+      while (k < n && sec >= shots[k] - 1e-6) {
+        syncToon(v.root, true);
+        rots.forEach((rot, q) => {
+          v.root.rotation.y = rot; v.root.updateMatrixWorld(true);
+          cam.position.set(0, 1.15, 6.4); cam.lookAt(0, 0.62, 0); cam.zoom = zoom; cam.updateProjectionMatrix();
+          renderer.render(scene, cam); v.root.rotation.y = 0;
+          const x = k * CW, y = (r * rots.length + q) * CH;
+          g.drawImage(renderer.domElement, x, y, CW, CH);
+          g.fillStyle = '#4a3b2a'; g.fillText(k ? `${shots[k].toFixed(2)}${[].concat(def.hitAt ?? []).some((h) => Math.abs(h * dur - air - shots[k]) < tot / n / 2) ? ' ●' : ''}` : `${name} ${dur.toFixed(2)}s`, x + 4, y + 14);
+        });
+        v.root.updateMatrixWorld(true); k++;
+      }
+    }, o);
+    g.strokeStyle = '#0003'; g.strokeRect(0, r * rots.length * CH, c.width, rots.length * CH);
+  });
+  return c;
+}
+async function send(c, file) { const b = await new Promise((f) => c.toBlob(f, 'image/png')); await fetch(`http://localhost:5199/${file}.png`, { method: 'POST', body: b }); return file; }
+window.M = { slow, cut, names, ACTIONS, probe, sheet, send, run, wp, sole, tip, CHAIN, TOOL };
+const q = new URLSearchParams(location.search);
+if (q.get('a')) document.body.appendChild(sheet(q.get('a').split(','), { n: +(q.get('n') ?? 10), rots: (q.get('rot') ?? '0.6').split(',').map(Number) }));
+document.title = '준비됨';
+</script></body></html>

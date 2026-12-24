@@ -102,7 +102,7 @@ function slipBody(P, k) { // k: 숙인 정도 (0~1)
 }
 const SLIP_T = JOB2.assassin.slip.time, SLIP_D = SLIP_T + 0.22;
 ACTIONS.knifeSlip = {
-  duration: SLIP_D, equip: 'woodKnife', rate: 70,
+  duration: SLIP_D, equip: 'woodKnife', rate: 70, rootRate: 120, // 공중에서 써도 몸이 한 장면에 땅으로 떨어지지 않고 이어진다 (actions.js rootFrom)
   fn(sec0, P, fx) {
     const sec = sec0 * SLIP_D;
     const k = kf(sec, [0, 0], [0.08, 1], [SLIP_T, 1], [SLIP_D, 0]);
