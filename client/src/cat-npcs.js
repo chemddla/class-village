@@ -626,12 +626,13 @@ const POST_WORK = {
   ranch: [ANIM.WORK_FEED, ANIM.WORK_FEED, ANIM.WORK_WRITE], // 사육장 관리소: 먹이 뿌리기 · 장부 쓰기
   dock: [ANIM.WORK_ROPE, ANIM.WORK_ROPE, ANIM.WORK_LOOKOUT, [ANIM.WAVE]], // 부두: 밧줄 당기기 · 바다 보기 · 배에 손 흔들기
   lighthouse: [ANIM.WORK_LOOKOUT, ANIM.WORK_LOOKOUT, ANIM.WORK_DUST, [ANIM.WAVE]], // 등대: 먼 바다 보기 · 닦기 · 손 흔들기
+  training: [ANIM.WORK_LOOKOUT, ANIM.WORK_WRITE, [ANIM.WAVE]], // 훈련소: 훈련생 지켜보기 · 훈련 일지 쓰기 · 손 흔들기
   salon: [ANIM.WORK_SNIP, ANIM.WORK_SNIP, ANIM.WORK_COMB], // 미용실: 가위질 · 빗질
   clothes: [ANIM.WORK_FOLD, ANIM.WORK_FOLD, ANIM.WORK_MEASURE], // 옷가게: 옷 개기 · 줄자 재기
   cafe: [ANIM.WORK_SHAKE, ANIM.WORK_SHAKE, ANIM.WORK_DUST], // 카페: 음료 흔들기 · 계산대 닦기
 };
 // 일하다 자리 둘레를 서성일 때 하는 정리 (없으면 먼지떨이로 둘레 털기: 동작마다 손에 소품을 쥐므로 건물에 안 맞는 소품이 나오지 않게 골라 둔다)
-const PUTTER_WORK = { smithy: ANIM.WORK_GRIND, workshop: ANIM.WORK_PLANE, forge: ANIM.WORK_GRIND, pharmacy: ANIM.WORK_SHAKE, seed: ANIM.WATER, clothes: ANIM.WORK_FOLD, orchard: ANIM.WORK_WEIGH, ranch: ANIM.WORK_FEED, board: ANIM.WORK_READ };
+const PUTTER_WORK = { smithy: ANIM.WORK_GRIND, workshop: ANIM.WORK_PLANE, forge: ANIM.WORK_GRIND, pharmacy: ANIM.WORK_SHAKE, seed: ANIM.WATER, clothes: ANIM.WORK_FOLD, orchard: ANIM.WORK_WEIGH, ranch: ANIM.WORK_FEED, board: ANIM.WORK_READ, training: ANIM.WORK_WRITE };
 const putterSteps = (home) => { const w = PUTTER_WORK[home] ?? ANIM.WORK_DUST; return [[ANIM.IDLE, 1, 2.5], w === ANIM.WATER ? w : [w, 2.5, 5], [ANIM.IDLE, 1, 2]]; };
 const POST_REST = [[ANIM.IDLE, 1.5, 3.5], [ANIM.IDLE, 2, 4], [ANIM.NOD, 1.5, 2.4]];
 const workStep = (w) => (Array.isArray(w) ? (w.length === 1 ? w[0] : w) : [w, ...WORK_HOLD]);

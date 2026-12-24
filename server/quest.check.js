@@ -1,7 +1,7 @@
 // 강타 스킬 퀘스트 검사: node server/quest.check.js
 import assert from 'node:assert/strict';
-import { questKill, questRun, questMana, questDie, checkQuest, questClearAll, tutTo, mainTo } from './shop.js';
-import { levelOf, SKILL_QUESTS, PASSIVE_QUESTS, TUT_STEPS, TUT_REWARDS, MAIN_QUEST, MAIN_STEPS, mainFirst, skillOf, MQ_VER, MQ_INSERTS, mqMigrate } from '../shared/world.js';
+import { questKill, questRun, questMana, questDie, checkQuest, questClearAll, tutTo, mainTo, setupShop } from './shop.js';
+import { levelOf, SKILL_QUESTS, PASSIVE_QUESTS, TUT_STEPS, TUT_REWARDS, MAIN_QUEST, MAIN_STEPS, mainFirst, skillOf, MQ_VER, MQ_INSERTS, mqMigrate, toCm } from '../shared/world.js';
 import { cannotMake, RECIPE_BY_ID } from '../shared/shop.js';
 
 const xpAt = (lv) => { let x = 0; while (levelOf(x).lv < lv) x += 10; return x; };
@@ -273,3 +273,85 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
   assert.equal(xpNeed(24), 2 * xpBase(24), 'Lv24 부터 2배');
 }
 console.log('quest.check: ok');
+// 훈련소: 직업·스킬 퀘스트는 받아야 쌓인다 · 훈련소가 없는 마을은 저절로 받아진다 (예전 그대로)
+{
+  const { trainQuests, questList } = await import('../shared/world.js');
+  const { TRAIN_IN } = await import('../shared/house.js');
+  const { setupJob2 } = await import('./job2.js');
+  const { takeAllQuests } = await import('./shop.js');
+  assert.deepEqual(trainQuests({ lv: 4 }), []);
+  assert.deepEqual(trainQuests({ lv: 10 }), ['strike', 'job']);
+  assert.deepEqual(trainQuests({ lv: 30, job: 'warrior', sk: ['strike'] }), ['ironSkin', 'whirl', 'job2']);
+  assert.deepEqual(trainQuests({ lv: 30, job: 'warrior', j2: 'knight', sk: ['strike', 'ironSkin', 'whirl', 'giantHeart'] }), []);
+  assert.deepEqual(questList('strike,job,nope,,job2'), ['strike', 'job', 'job2'], '모르는 id 는 뺀다');
+
+  const on = {}, said = [], client = { sessionId: 'a', send: (...m) => said.push(m) };
+  let tick = null;
+  const me = { xp: xpAt(5), job: '', j2: '', jq: '', own: 'club', sk: '', tq: '', qk: 0, pk: 0, aq: 0, x: 0, z: 0 };
+  const village = { built: {} };
+  const room = { onMessage: (k, f) => { on[k] = f; }, state: { players: new Map([['a', me]]) }, village, clock: { setInterval: (f) => { tick = f; } } };
+  setupShop(room);
+  const shopTick = tick;
+  setupJob2(room);
+  const go = ([x, z]) => { me.x = toCm(x); me.z = toCm(z); };
+
+  village.built.training = 1;
+  shopTick();
+  assert.equal(me.tq, '', '훈련소가 있으면 저절로 안 받아짐');
+  questKill(me, 'haak', 5);
+  assert.equal(me.qk, 0, '안 받은 퀘스트는 안 쌓임');
+  on.questTake(client, 'strike');
+  assert.equal(me.tq, '', '훈련소 밖에서는 못 받음');
+  go(TRAIN_IN);
+  for (const bad of ['job', 'ironSkin', 'nope', '', null, 3, ['strike'], '__proto__']) on.questTake(client, bad);
+  assert.equal(me.tq, '', '아직 안 열린 것·이상한 값은 못 받음');
+  on.questTake(client, 'strike'); on.questTake(client, 'strike');
+  assert.equal(me.tq, 'strike', '두 번 받아도 하나');
+  for (let i = 0; i < q.n; i++) questKill(me, 'haak', 5);
+  assert.equal(me.sk, 'strike', '받으면 쌓이고 배운다');
+
+  me.xp = xpAt(30); me.job = 'warrior';
+  on.job2Pick(client, 'knight');
+  assert.equal(me.jq, '', '2차 전직도 받아야 고른다');
+  assert.match(said.at(-1)[1], /훈련소/);
+  on.questTake(client, 'job2'); on.job2Pick(client, 'knight');
+  assert.equal(me.jq, 'knight');
+  questKill(me, 'haak', 15, { taken: 100 });
+  assert.equal(me.pk, 0);
+
+  village.built.training = 0;
+  shopTick();
+  assert.deepEqual(questList(me.tq), ['strike', 'job2', 'ironSkin', 'whirl'], '훈련소가 없으면 열린 것을 모두 받은 것으로');
+  questKill(me, 'haak', 15, { taken: 100 });
+  assert.equal(me.pk, 100, '예전처럼 저절로 쌓임');
+  const old = { xp: xpAt(16), job: 'mage', j2: '', sk: 'strike', tq: '' };
+  takeAllQuests(old);
+  assert.equal(old.tq, 'manaSurge', '훈련소가 생기기 전 저장: 하던 퀘스트를 이어 준다');
+
+  // 받은 뒤 끝까지: 전직 무기 만들기 · 직업 패시브 · Lv 20 액티브
+  const { SMITHY_BENCH } = await import('../shared/house.js');
+  const { ACTIVE_QUEST, FIELD_BOSS, WOODS, SKILL_QUESTS: Q } = await import('../shared/world.js');
+  const { RECIPE_BY_ID } = await import('../shared/shop.js');
+  village.built.training = 1; village.built.smithy = 1; village.built.shop = 1;
+  const { MATS } = await import('../shared/ages.js');
+  const { LOOT } = await import('../shared/loot.js');
+  const cost = Object.entries(RECIPE_BY_ID.woodSword.cost).map(([m, n]) => [[...WOODS, ...Object.values(LOOT).flat()].find((w) => MATS[m].has(w.id))?.id ?? m, n]);
+  const bench = async () => { go([SMITHY_BENCH.x, SMITHY_BENCH.z + 1]); await new Promise((r) => setTimeout(r, 220)); on.make(client, 'woodSword'); };
+  Object.assign(me, { xp: xpAt(10), job: '', j2: '', jq: '', js: 0, own: 'club', sk: 'strike', tq: 'strike', qk: 0, pk: 0, aq: 0, c: 999, bl: 0, up: '', ao: '', bag: new Map(cost) });
+  await bench();
+  assert.equal(me.job, '', '전직 퀘스트를 안 받았으면 직업 무기를 못 만든다');
+  assert.match(said.at(-1)[1], /훈련소/);
+  assert.equal(me.bag.get(cost[0][0]), cost[0][1], '재료는 그대로');
+  go(TRAIN_IN); on.questTake(client, 'job');
+  await bench();
+  assert.equal(me.job, 'warrior', `받으면 만들어 전직한다 (${said.at(-1)})`);
+  me.xp = xpAt(20); go(TRAIN_IN);
+  on.questTake(client, 'ironSkin'); on.questTake(client, 'whirl');
+  questKill(me, 'haak', 15, { taken: Q.ironSkin.n });
+  assert.ok(me.sk.includes('ironSkin'), '패시브를 배운다');
+  for (let i = 0; i < ACTIVE_QUEST.steps[0].n; i++) questKill(me, 'haak', 18);
+  assert.ok(!me.sk.includes('whirl'));
+  questKill(me, FIELD_BOSS.kind, FIELD_BOSS.lv);
+  assert.ok(me.sk.includes('whirl'), '액티브를 배운다');
+  console.log('훈련소 퀘스트 받기 통과');
+}

@@ -6,7 +6,7 @@ import {
   Ribbon, Lock, MessageCircle, Bot, ShoppingCart, FlaskConical, Anvil, Palette, Package, HeartHandshake, House, Tent,
   Sparkles, Axe, Fish, Bug, Shovel, Pickaxe, Droplets, Balloon, Sun, Keyboard, ArrowDownWideNarrow, ClipboardList, Coffee, BookOpen, Joystick, Gift,
   ArrowLeftRight, Send, Snail,
-  Brush, Eraser, ImageUp, Undo2, Trash2, PaintBucket, Heart, Trophy,
+  Brush, Eraser, ImageUp, Undo2, Trash2, PaintBucket, Heart, Trophy, Target,
 } from 'lucide';
 import { trace } from './path-trace.js';
 
@@ -219,7 +219,7 @@ const NODES = { ...CUSTOM,
   home: House, tent: Tent, sparkles: Sparkles, axe: Axe, fish: Fish, bug: Bug, shovel: Shovel, pickaxe: Pickaxe,
   water: Droplets, balloon: Balloon, sun: Sun, keyboard: Keyboard, sort: ArrowDownWideNarrow, board: ClipboardList, cafe: Coffee, book: BookOpen, claw: Joystick, gacha: Gift,
   trade: ArrowLeftRight, send: Send, snail: Snail,
-  brush: Brush, eraser: Eraser, image: ImageUp, undo: Undo2, trash: Trash2, bucket: PaintBucket, heart: Heart, trophy: Trophy,
+  brush: Brush, eraser: Eraser, image: ImageUp, undo: Undo2, trash: Trash2, bucket: PaintBucket, heart: Heart, trophy: Trophy, train: Target,
 };
 // 면 색 (게임 화면 색에 맞춘 파스텔). 없는 것(☰ ✕ ＋ 화살표 등 조작 기호)은 선만
 export const SKY = '#9fd3f5', LEAF = '#a8d98f', MINT = '#a6e3cf', PINK = '#f7b3c2', CORAL = '#f59a8c', PEACH = '#ffc9a0',
@@ -230,7 +230,7 @@ const COLORS = {
   ranch: WOOD, orchard: CORAL, ribbon: PINK, lock: GOLD, talk: SKY, bot: SKY, cart: GOLD, flask: MINT, anvil: STONE,
   palette: GOLD, box: WOOD, donate: PINK, home: ORANGE, tent: LEAF, sparkles: GOLD, axe: WOOD, fish: SKY, bug: LEAF,
   shovel: WOOD, pickaxe: STONE, water: SKY, balloon: CORAL, coin: GOLD, sun: GOLD, board: WOOD, trade: MINT, send: SKY, snail: PEACH, cafe: PEACH, book: LILAC, claw: PINK, gacha: PINK,
-  brush: CORAL, eraser: PINK, image: SKY, trash: STONE, bucket: GOLD, heart: CORAL, trophy: GOLD,
+  brush: CORAL, eraser: PINK, image: SKY, trash: STONE, bucket: GOLD, heart: CORAL, trophy: GOLD, train: CORAL,
 };
 export const ICO = Object.fromEntries(Object.entries(NODES).map(([k, n]) => [k, svg(n, k, COLORS[k])]));
 

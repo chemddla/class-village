@@ -515,6 +515,21 @@ console.log('house: 가구 공방 안 통과');
   console.log('house: 제련소 안 통과');
 }
 
+// 훈련소 안 (2026-12-24): 집 방들과 가게 방들 사이 빈 띠, 접수대 앞에 서고, 담당 고양이 자리는 빈자리
+{
+  const { TRAIN_LOT, TRAIN_ROOM: R, TRAIN_IN, TRAIN_SOLIDS, VISITS, floorOrigin } = await import('./house.js');
+  const { TRAIN_BENCH } = await import('./world.js');
+  const { CAT_POSTS } = await import('./cats.js');
+  const v = VISITS.training;
+  for (const dx of [-1, 1]) for (const dz of [-1, 1]) assert.equal(roomAt(R.x + dx * (R.w / 2 - 0.1), R.z + dz * (R.d / 2 - 0.1)), TRAIN_LOT, '방 구석까지 훈련소');
+  assert.ok(roomAt(...TRAIN_IN) === TRAIN_LOT && !v.blocked(...TRAIN_IN), '안 문 앞은 비어 있음');
+  for (const [x, z] of TRAIN_SOLIDS) assert.ok(v.blocked(x, z), '가구는 막힘');
+  assert.ok(v.blocked(TRAIN_BENCH.x, TRAIN_BENCH.z) && !v.blocked(TRAIN_BENCH.x, TRAIN_BENCH.z + 0.9), '접수대 앞에 설 수 있음');
+  for (const [kx, kz] of CAT_POSTS.training.spots) assert.ok(roomAt(kx, kz) === TRAIN_LOT && !v.blocked(kx, kz, 0.25), '담당 고양이 자리');
+  for (const lot of [25, 26, 27, 28, 29, 30]) for (const fl of [0, 1, 2, 3]) assert.notEqual(roomAt(...floorOrigin(lot, fl)), TRAIN_LOT, '집 방은 그대로');
+  console.log('house: 훈련소 안 통과');
+}
+
 // 미용실 안 가구 (2026-12-20): 샴푸대·드라이어·도구 수레·긴 의자는 막히고, 안 문 앞·담당 고양이 자리·의자 앞은 비어 있음
 {
   const { SALON_IN, SALON_SOLIDS, SALON_CHAIRS, salonBlocked } = await import('./house.js');

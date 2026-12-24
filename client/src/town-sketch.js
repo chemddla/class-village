@@ -7,7 +7,7 @@ const cv = document.getElementById('c');
 const g = cv.getContext('2d');
 const $ = (id) => document.getElementById(id);
 let lv = 10, scale = 1, cx = 0, cz = 0; // 화면 가운데의 마을 좌표
-const NAMES = { board: '게시판', shop: '상점', workshop: '가구 공방', smithy: '작업장', seed: '꽃집', townhall: '마을회관', orchard: '과수원', ranch: '사육장', museum: '박물관', bridgeW: '서쪽 다리', bridgeE: '동쪽 다리', dock: '부두', lighthouse: '등대', salon: '미용실', clothes: '옷가게', forge: '제련소', pharmacy: '약국', gallery: '미술관' };
+const NAMES = { board: '게시판', shop: '상점', workshop: '가구 공방', smithy: '작업장', seed: '꽃집', townhall: '마을회관', orchard: '과수원', ranch: '사육장', museum: '박물관', bridgeW: '서쪽 다리', bridgeE: '동쪽 다리', dock: '부두', lighthouse: '등대', salon: '미용실', clothes: '옷가게', forge: '제련소', pharmacy: '약국', gallery: '미술관', training: '훈련소' };
 const paths = new Map(PLAN_ROADS.map((r) => [r.id, roadPath(r, 0.5)]));
 const OLD_ROADS = ROADS.filter((r) => !DROP_ROADS.some((d) => d.every((v, i) => v === r[i])));
 

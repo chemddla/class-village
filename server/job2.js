@@ -9,6 +9,7 @@ import { ownList, ownText } from '../shared/shop.js';
 import { FOREST_MOBS, FOREST_BOSSES, inForest } from '../shared/forest.js';
 import { SWAMP_MOBS, SWAMP_BOSSES, inSwamp } from '../shared/swamp.js';
 import { inDungeon } from '../shared/dungeon.js';
+import { questTaken } from './shop.js';
 
 // 2차 전직 퀘스트가 세는 몬스터: 깊은 숲('s' 번호) · 안개 늪('n' 번호) 몬스터와 두 곳의 필드보스 (던전 'd' · 들판 · 마을 몬스터는 안 셈)
 const WILD_BOSS = new Map([...FOREST_BOSSES, ...SWAMP_BOSSES].map((b) => [b.id, b.kind]));
@@ -173,7 +174,7 @@ export function setupJob2(room) {
   room.onMessage('job2Pick', (client, id) => {
     const p = room.state.players.get(client.sessionId);
     if (!p || typeof id !== 'string') return;
-    const why = job2Pick(p, id);
+    const why = questTaken(p, 'job2') ? job2Pick(p, id) : '훈련소에서 2차 전직 퀘스트를 먼저 받아요';
     if (why) client.send('job2No', why);
   });
   room.onMessage('job2Quit', (client) => {

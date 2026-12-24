@@ -854,6 +854,8 @@ export const SKILL_QUESTS = {
   ...PASSIVE_QUESTS,
   whirl: { active: true }, volley: { active: true }, fireball: { active: true }, gale: { active: true }, bless: { active: true }, // ACTIVE_QUEST (있으면 knowsSkill 이 저절로 배우게 하지 않는다)
 };
+// Lv 20 직업 액티브 (회전베기·연사·파이어볼·질풍베기·축복): 그 직업의 1차 액티브 스킬 id (모험가는 null · 직업 강타는 빼고)
+export const jobActive = (job) => (job && Object.keys(SKILLS).find((k) => SKILLS[k].type === 'active' && SKILLS[k].job === job && !SKILLS[k].j2 && SKILL_QUESTS[k]?.active)) || null;
 // 직업 강타 (전직하면 저절로 배움): 직업 → 스킬 id
 export const JOB_STRIKE = { warrior: 'slash', archer: 'pierceShot', mage: 'meditate', thief: 'upper', healer: 'heal' };
 // 그 직업에게 보이는 스킬. j2: 2차 직업. 2차 무기를 들고 쓰면 그 2차 직업 모습으로 (JOB2_SKILLS, 세기는 그대로)
@@ -1171,6 +1173,18 @@ export const JOB2_TOOL = Object.fromEntries(Object.values(JOB2).filter((j) => j.
 export const job2Options = (job) => (job ? Object.keys(JOB2).filter((k) => JOB2[k].base === job && !JOB2[k].soon) : []);
 // 2차 전직 퀘스트가 열렸는지 (1차 직업 · 레벨 · 아직 2차가 아님)
 export const job2Open = (job, lv, j2 = '') => !j2 && lv >= JOB2_LEVEL && job2Options(job).length > 0;
+// ── 훈련소 퀘스트 ── 직업·스킬 퀘스트는 훈련소에서 받아야 쌓인다 (서버 Player.tq 에 받은 것을 쉼표로: 'strike,job,ironSkin')
+// 지금 할 수 있는 퀘스트 id: 'job' 전직 · 'job2' 2차 전직 · 나머지는 스킬 id (강타 · 다음 패시브 · Lv 20 액티브). sk: 배운 스킬 id 목록
+export function trainQuests({ lv, job = '', j2 = '', sk = [] }) {
+  const skill = (id) => id && lv >= SKILLS[id].lv && !sk.includes(id);
+  return [
+    skill('strike') && 'strike',
+    !job && lv >= JOB_LEVEL && 'job',
+    ...[passiveId(job, sk), jobActive(job)].filter(skill).sort((a, b) => SKILLS[a].lv - SKILLS[b].lv),
+    job2Open(job, lv, j2) && 'job2',
+  ].filter(Boolean);
+}
+export const questList = (tq) => String(tq ?? '').split(',').filter((k) => k === 'job' || k === 'job2' || Object.hasOwn(SKILLS, k));
 // 직업 이름 (2차가 있으면 '전사 › 기사')
 export const jobTitle = (job, j2 = '') => `${(JOBS[job] ?? JOBS['']).name}${JOB2[j2] ? ` › ${JOB2[j2].name}` : ''}`;
 // 회전베기에 맞는지: 도는 사람 둘레 SKILLS.whirl.radius m 안이면 어느 쪽이든 맞는다
@@ -1517,6 +1531,8 @@ export const PLOTS = [
   { id: 'cafe', name: '카페 터', x: 8.7, z: 30.2, w: 10.4, d: 6, door: 'w', deck: 4.4, signDx: 2.2, late: true, planLot: 'cafe' },
   // 가차샵 (2026-12-22): 남쪽 큰길 가게 거리 가구 공방 바로 남쪽, 카페 건너편 (도시계획 빵집 터) · 안에서 인형뽑기 (shared/gacha.js)
   { id: 'gacha', name: '가차샵 터', x: -7.5, z: 30.2, w: 8, d: 6, door: 'e', signDx: 2.2, late: true, planLot: 'bakery' },
+  // 훈련소 (2026-12-24): 제련소 바로 동쪽 강변 가게 줄 (도시계획 강변 가게 2 터) · 직업·스킬 퀘스트를 받는 곳 (trainQuests)
+  { id: 'training', name: '훈련소 터', x: 35.55, z: -2.5, w: 6.5, d: 6, door: 's', late: true, planLot: 'river2' },
 ];
 // 건물이 서는 네모: 터에서 deck(테라스) 몫을 문 쪽에서 뺀 것 (deck 이 없으면 터 그대로). 그리기·부딪히기·문 자리가 같이 쓴다
 export function plotBody(p) {
@@ -1574,6 +1590,8 @@ export const FORGE_BENCH = { x: 77, z: -312.2, name: '제련대' };
 export const CAFE_BENCH = { x: -45, z: -312.3, name: '주문 계산대' };
 // 가차샵 경품 카운터: 가차샵 안 뒤 벽 가운데 (shared/house.js GACHA_COUNTER 와 같은 자리). 인형 목록 · 건물 업그레이드
 export const GACHA_BENCH = { x: -14, z: -312.4, name: '경품 카운터' };
+// 훈련 접수대: 훈련소 안 뒤 벽 가운데 (shared/house.js TRAIN_COUNTER 와 같은 자리). 직업·스킬 퀘스트 받기 · 건물 업그레이드
+export const TRAIN_BENCH = { x: 0, z: -297.6, name: '훈련 접수대' };
 
 // 집 터 30칸 (주택 마을): 동서로 난 길 세 줄(1·2·3번 길) 양쪽에 5칸씩. 한 칸 7m × 6.5m, 문은 길 쪽
 // 번호: 1번 길 북쪽 1~5 · 남쪽 6~10 · 2번 길 북쪽 11~15 · 남쪽 16~20 · 3번 길 북쪽 21~25 · 남쪽 26~30 (동쪽 → 서쪽)

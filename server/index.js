@@ -12,7 +12,7 @@ import {
   FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, flowerSpotItem, MUSHROOMS, FISH, BUGS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, inOrchard, SEEDS, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
   PORTALS, PORTAL, portalArrive, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, gatherXp, MONSTERS, killXp, shareXp, shareBonus, levelOf, xpAt, afterDeath, JOBS, JOB2, JOB2_LEVEL, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
   ELEMENTS, TELEPORT, canTeleport, PLAYER_STATUS,
-  MQ_VER, mqMigrate, TUT_VER, tutMigrate,
+  MQ_VER, mqMigrate, jobActive, questList, TUT_VER, tutMigrate,
   DOG_NAME, DOG_COATS, DOG_ON, dogCoat, dogOn,
 } from '../shared/world.js';
 // 11-30 꽃 키우기 전 꺾은 꽃 이름 → 지금 이름 (보라 장미는 없어서 보라 튤립)
@@ -28,7 +28,7 @@ import { setupDaily } from './daily.js';
 import { cleanDaily } from '../shared/daily.js';
 import { cleanStore } from '../shared/store.js';
 import { feastXp } from '../shared/donate.js';
-import { setupShop, hasTool, TUT_MAX, MQ_MAX, questKill, questRun, questMana, questDie, questClearAll, skillList, jobActive } from './shop.js';
+import { setupShop, hasTool, TUT_MAX, MQ_MAX, questKill, questRun, questMana, questDie, questClearAll, skillList, takeAllQuests } from './shop.js';
 import { setupParty } from './party.js';
 import { setupTrade } from './trade.js';
 import { setupJobChange } from './jobchange.js';
@@ -190,6 +190,7 @@ const Player = schema({
   pk: 'uint16', // 직업 패시브 스킬 퀘스트: 지금 퀘스트에 쌓은 양 (PASSIVE_QUESTS, 전직한 뒤 Lv 15·25 패시브를 차례대로, 하나를 배우면 0부터)
   tut: 'uint8', // 튜토리얼에서 다 한 단계 수 (client/src/shop.js TUT)
   mq: 'uint8', // 메인 퀘스트에서 다 한 단계 수 (shared/world.js MAIN_QUEST, client/src/shop.js MAIN)
+  tq: 'string', // 훈련소에서 받은 직업·스킬 퀘스트 id 를 쉼표로 (shared/world.js trainQuests). 받아야 쌓인다
   fps: 'uint8', // 선생님 관찰용 (tools/observe.js): 화면이 10초마다 알려 주는 평균 FPS · 가장 느린 0.5초의 FPS · 가장 긴 장면(×10ms) · 화질
   fpsLow: 'uint8',
   hitch: 'uint8',
@@ -343,7 +344,7 @@ function cleanName(n) {
 }
 
 // 시험 명령 → 문 앞으로 데려갈 건물 (테스트 서버)
-const VISIT_CMD = { '/museum': 'museum', '/ranch': 'ranch', '/orchard': 'orchard', '/cafe': 'cafe', '/gacha': 'gacha', '/gallery': 'gallery', '/forge': 'forge', '/pharm': 'pharmacy', '/flower': 'seed' };
+const VISIT_CMD = { '/museum': 'museum', '/ranch': 'ranch', '/orchard': 'orchard', '/cafe': 'cafe', '/gacha': 'gacha', '/gallery': 'gallery', '/forge': 'forge', '/train': 'training', '/pharm': 'pharmacy', '/flower': 'seed' };
 
 class VillageRoom extends Room {
   maxClients = MAX_CLIENTS;
@@ -2157,7 +2158,7 @@ class VillageRoom extends Room {
     const who = p && this.who?.get(sessionId);
     if (!who) return;
     classes.storeSave(this.classCode || '_guest', who.id, {
-      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, tutv: TUT_VER, mq: p.mq, mqv: MQ_VER, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, jq: p.jq, js: p.js, jn: p.jn, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, ti: p.ti, tt: p.tt, st: Object.fromEntries(p.st ?? []), en: p.en, ar: p.ar === AMMO_OLD ? undefined : p.ar, bo: p.bo === AMMO_OLD ? undefined : p.bo, du: who.du ?? undefined, ks: who.ks === null ? undefined : who.ks ?? 0, qs: who.qs === null ? undefined : who.qs ?? 0, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, ms: who.ms, ml: who.ml,
+      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, tutv: TUT_VER, mq: p.mq, mqv: MQ_VER, tq: p.tq, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, jq: p.jq, js: p.js, jn: p.jn, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, ti: p.ti, tt: p.tt, st: Object.fromEntries(p.st ?? []), en: p.en, ar: p.ar === AMMO_OLD ? undefined : p.ar, bo: p.bo === AMMO_OLD ? undefined : p.bo, du: who.du ?? undefined, ks: who.ks === null ? undefined : who.ks ?? 0, qs: who.qs === null ? undefined : who.qs ?? 0, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, ms: who.ms, ml: who.ml,
     });
   }
   saveAll() {
@@ -2192,6 +2193,9 @@ class VillageRoom extends Room {
     p.jq = !p.j2 && j2ok(save.jq) ? save.jq : '';
     p.js = p.jq ? Math.max(1, Math.min(JOB2[p.jq].steps.length, n(save.js, 255))) : 0;
     p.jn = p.jq ? n(save.jn, 65535) : 0;
+    // 훈련소가 생기기 전 저장(tq 없음)은 하던 직업·스킬 퀘스트를 모두 받은 것으로 이어 준다
+    if (typeof save.tq === 'string') p.tq = questList(save.tq).join(',');
+    else takeAllQuests(p);
     p.dc = n(save.dc, 65535);
     p.bl = FREE_LOOK && save.bl === BAG_INF ? BAG_INF : n(save.bl, 7); // 끝없는 가방은 테스트 서버에서만
     p.ao = armorList(save.ao).join(',');
@@ -2256,6 +2260,7 @@ class VillageRoom extends Room {
     p.up = '';
     p.tut = 0;
     p.mq = 0;
+    p.tq = '';
     p.sk = '';
     p.qk = 0;
     p.aq = 0;

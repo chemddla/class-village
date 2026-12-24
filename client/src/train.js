@@ -1,0 +1,36 @@
+// 훈련소 접수대 창: 지금 받을 수 있는 직업·스킬 퀘스트를 받는다 (조건은 shared/world.js trainQuests · 받기는 서버 questTake · 진행은 J 퀘스트 창)
+import { SKILLS, SKILL_QUESTS, ACTIVE_QUEST, JOB_LEVEL, JOB2_LEVEL, job2Options, trainQuests } from '../../shared/world.js';
+import { eul, iga } from '../../shared/josa.js';
+import { ICO } from './icons.js';
+
+export const questName = (id) => (id === 'job' ? '전직 퀘스트' : id === 'job2' ? '2차 전직 퀘스트' : `${SKILLS[id].name} 스킬 퀘스트`);
+const questLv = (id) => (id === 'job' ? JOB_LEVEL : id === 'job2' ? JOB2_LEVEL : SKILLS[id].lv);
+function questText(id, job) {
+  if (id === 'job') return '전사 · 궁수 · 마법사 · 도적 · 힐러 가운데<br>하나를 골라 그 직업 무기를 만들어요.';
+  if (id === 'job2') return `${job2Options(job).length}갈래 가운데 하나를 골라<br>3단계를 마치면 2차 전직해요.`;
+  const s = SKILLS[id], q = SKILL_QUESTS[id];
+  if (q.active) return `${ACTIVE_QUEST.steps.map((st, i) => `${i + 1}. ${st.what}`).join('<br>')}<br>마치면 ${eul(s.name)} 배워요.`;
+  if (s.type === 'passive') return `${q.mon ? `Lv ${q.mon[0]}~${q.mon[1]} ` : ''}${q.what} ${q.n.toLocaleString()}${q.unit ?? ''}<br>배우면 ${s.effect}`;
+  return `Lv ${q.mon[0]}~${q.mon[1]} 몬스터 ${q.n}마리를 쓰러뜨리고<br>${eul(q.needName)} 가지면 ${eul(s.name)} 배워요.`;
+}
+
+// me: { lv, job, j2, jq, sk } · tq: 받은 퀘스트 id 목록 · ico: 스킬 그림 · onJob·onJob2: 직업 고르는 창 열기
+export function renderTrainPanel(el, { me, tq, ico, send, onJob, onJob2 }) {
+  const open = trainQuests(me), fresh = open.filter((id) => !tq.includes(id)), doing = open.filter((id) => tq.includes(id));
+  const card = (id, foot) => `<div class="quest-card train-card"><span class="train-ico">${id === 'job' ? ICO.attack : id === 'job2' ? ICO.trophy : ico(id)}</span><div><h4>${questName(id)}<small>Lv ${questLv(id)}</small></h4><p>${questText(id, me.job)}</p>${foot}</div></div>`;
+  let h = '<h3>훈련소 <small>직업 · 스킬 퀘스트를 받는 곳</small></h3>';
+  h += fresh.map((id) => card(id, `<button type="button" data-take="${id}">퀘스트 받기</button>`)).join('');
+  // 다음 레벨에 새로 열리는 것 하나
+  for (let lv = me.lv + 1; lv <= JOB2_LEVEL; lv++) {
+    const next = trainQuests({ ...me, lv }).filter((id) => !open.includes(id));
+    if (!next.length) continue;
+    h += `<p class="inv-help">${fresh.length ? '' : '지금은 새로 받을 퀘스트가 없어요.<br>'}Lv ${lv}에 ${iga(`<b>${next.map(questName).join(' · ')}</b>`)} 열려요.</p>`;
+    break;
+  }
+  if (!open.length && me.lv >= JOB2_LEVEL) h += '<p class="inv-help">직업 · 스킬 퀘스트를 모두 마쳤어요!</p>';
+  if (doing.length) h += `<p class="inv-help"><b>하고 있는 퀘스트</b> · J 퀘스트 창에서 볼 수 있어요</p>${doing.map((id) => card(id, id === 'job' ? '<button type="button" data-job>직업 고르기</button>' : id === 'job2' && !me.jq ? '<button type="button" data-job2>2차 직업 고르기</button>' : '')).join('')}`;
+  el.innerHTML = h;
+  for (const b of el.querySelectorAll('[data-take]')) b.onclick = () => { b.disabled = true; send('questTake', b.dataset.take); };
+  el.querySelector('[data-job]')?.addEventListener('click', onJob);
+  el.querySelector('[data-job2]')?.addEventListener('click', onJob2);
+}

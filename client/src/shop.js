@@ -510,6 +510,7 @@ export function mainAdvance(step, c) {
 export function mainGo(step, c) {
   const lock = mainLock(step, c);
   if (lock === 'lv') return 'hunt';
+  if (lock && c.toTrain) return 'training';
   if (lock === 'job') return 'workbench';
   if (lock) return null;
   const g = MAIN_FLAT[step].go;
@@ -521,6 +522,7 @@ function mainLockText(step, c) {
   const ch = MAIN[s.ch];
   const name = `${s.ch + 1}장 「${ch.title}」`;
   const lock = mainLock(step, c);
+  if (lock !== 'lv' && c.toTrain) return [`Lv ${lock === 'job' ? JOB_LEVEL : JOB2_LEVEL} ${lock === 'job' ? '' : '2차 '}전직을 먼저!`, `메인 퀘스트 <b>${name}</b>은 <b>${lock === 'job' ? '' : '2차 '}전직</b>을 마쳐야 열려요.<br><b>훈련소</b> 접수대에서 <b>${lock === 'job' ? '' : '2차 '}전직 퀘스트</b>를 받아요.`];
   if (lock === 'job') return [`Lv ${JOB_LEVEL} 전직을 먼저!`, `메인 퀘스트 <b>${name}</b>은 <b>전직</b>을 마쳐야 열려요.<br>먼저 <b>J</b> 퀘스트 창의 <b>전직 퀘스트</b>에서 <b>직업</b>을 골라요. 그러면 작업대에 그 직업의 나무 무기(<b>한손검·활·지팡이·단검</b>)가 나와요. 만들면 그 직업이 돼요.<br>한 번 고르면 못 바꾸니 천천히 골라요!`]; // 직업을 고르기 전에는 작업대에 직업 무기가 안 보인다 (예전 글은 작업대부터 가라고 해서 헤맸다)
   if (lock === 'j2') return [`Lv ${JOB2_LEVEL} 2차 전직을 먼저!`, `메인 퀘스트 <b>${name}</b>은 <b>2차 전직</b>을 마쳐야 열려요.<br><b>J</b> 퀘스트 창의 <b>2차 전직 퀘스트</b>에서 갈 길을 골라 단계를 하나씩 마쳐요.`];
   return [`${name}은 Lv ${s.lv}에 열려요`, `${huntAt(c.lv, forestOpen(c.dc))}에서 내 레벨과 비슷한 몬스터를 사냥해 <b>Lv ${s.lv}</b>까지 올라가요. (지금 Lv ${c.lv})<br>`
@@ -543,7 +545,7 @@ function cardOf(tutStep, mq, c) {
   const dots = `<div class="tut-dots">${MAIN.map((_, k) => `<i class="${k < s.ch ? 'done' : k === s.ch ? 'now' : ''}"></i>`).join('')}<i class="more"></i></div>`; // more: 늪 다음 지역과 함께 장이 더 이어진다는 점선
   if (lock) {
     const [head, text] = mainLockText(mq, c);
-    return { key: `m${mq}${lock}`, rank: 100 + mq * 2, ack: null, noGuide: lock === 'j2', // 2차 전직은 퀘스트 창에서 하니 가리킬 곳이 없다
+    return { key: `m${mq}${lock}${c.toTrain ? 't' : ''}`, rank: 100 + mq * 2, ack: null, noGuide: lock === 'j2' && !c.toTrain, // 2차 전직은 퀘스트 창에서 하니 가리킬 곳이 없다
       top: `${dots}<div class="tut-label">메인 퀘스트 <span>${s.ch + 1}장</span><em>다음 장 준비 중</em></div>`, head, text };
   }
   const st = MAIN_FLAT[mq];

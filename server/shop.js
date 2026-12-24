@@ -2,12 +2,13 @@
 // 화면과 주고받는 것:
 //   학생 → 서버  sell: [물건 id, 개수] · sellTool: 도구 이름 · buy: [상품 id, 개수] · make: 만들 것 id (작업장 터의 작업대) · repair: [고칠 도구 이름, 남은 횟수] (제련대) · enhance: 무기·방어구 id (제련대, shared/forge.js) · toolBroke: 도구 이름 (다 닳아 부서짐)
 //                tut: 튜토리얼에서 다 한 단계 수 · mq: 메인 퀘스트에서 다 한 단계 수 (레벨·전직 조건을 서버가 다시 본다)
+//                questTake: 훈련소에서 받을 직업·스킬 퀘스트 id (shared/world.js trainQuests)
 //                wear: 방어구 id (입었으면 벗고, 아니면 그 부위에 입는다 · shared/armor.js)
 //                title: 칭호 id (얻은 칭호만, 같은 칭호·빈 글자면 뗀다 · shared/title.js)
 //   서버 → 학생  sold: [물건 id, 개수, 받은 C] · soldTool: [이름, 받은 C] · bought: [상품 id, 개수, 쓴 C] · made: 만든 것 id · repaired: 도구 이름 · enhanced: [id, 'up'|'keep'|'down'|'break', 새 수치] · shopNo: 못 한 까닭
 import { titleOk } from '../shared/title.js';
-import { SMITHY_BENCH, SHOP_IN_COUNTER, FLOWER_COUNTER, FLOWER_LOT, roomAt } from '../shared/house.js';
-import { SEED_BY_ID, fromCm, levelOf, xpAt, SKILLS, SKILL_QUESTS, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, MAIN_STEPS, mainOpen, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, FORGE_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
+import { SMITHY_BENCH, SHOP_IN_COUNTER, FLOWER_COUNTER, FLOWER_LOT, TRAIN_LOT, roomAt } from '../shared/house.js';
+import { trainQuests, questList, jobActive, SEED_BY_ID, fromCm, levelOf, xpAt, SKILLS, SKILL_QUESTS, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, MAIN_STEPS, mainOpen, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, FORGE_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
 import { job2Complete, job2Finish } from './job2.js';
 import { SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, toolSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText, copyBagFree } from '../shared/shop.js';
 import { pickMat, takeMats, buildLevel } from '../shared/ages.js';
@@ -22,12 +23,21 @@ const SHOP_GAP = 200; // 너무 빠른 연속 사고팔기는 무시 (ms)
 
 // 배운 스킬: 서버 Player.sk 는 쉼표로 이은 스킬 id ('strike')
 export const skillList = (s) => String(s ?? '').split(',').filter((k) => Object.hasOwn(SKILLS, k));
-// 스킬 퀘스트: 레벨이 되고 아직 안 배웠으면 열려 있다
+// 스킬 퀘스트: 레벨이 되고 아직 안 배웠고 훈련소에서 받았으면(Player.tq) 열려 있다
 //   강타 (Player.qk 가 쓰러뜨린 수): 누구나, 나무 몽둥이를 가져야 배운다 (직업 강타는 전직하면 저절로: shared/world.js JOB_STRIKE)
 //   직업 패시브 (Player.pk 가 쌓은 양, PASSIVE_QUESTS): 전직한 뒤 그 패시브 레벨(15·25)부터, 지금 직업의 패시브를 Lv 차례대로 하나씩
 //     (하나를 배우면 pk 를 0으로 비우고 다음 패시브를 센다)
 //   직업 액티브 Lv 20 (Player.aq, ACTIVE_QUEST): 전직한 뒤 Lv 20 부터 1단계(몬스터 수) → 2단계(필드보스)
-const questOpen = (p, id) => !!id && (SKILLS[id].job === '' || p.job === SKILLS[id].job) && levelOf(p.xp).lv >= SKILLS[id].lv && !skillList(p.sk).includes(id);
+const questReady = (p, id) => !!id && (SKILLS[id].job === '' || p.job === SKILLS[id].job) && levelOf(p.xp).lv >= SKILLS[id].lv && !skillList(p.sk).includes(id);
+// 훈련소에서 받은 퀘스트인지 (tq 가 아예 없으면 훈련소가 생기기 전 자료: 받은 것으로 본다)
+export const questTaken = (p, id) => p.tq === undefined || questList(p.tq).includes(id);
+const questOpen = (p, id) => questReady(p, id) && questTaken(p, id);
+const canTake = (p) => trainQuests({ lv: levelOf(p.xp).lv, job: p.job, j2: p.j2, sk: skillList(p.sk) }).filter((id) => !questList(p.tq).includes(id));
+// 지금 할 수 있는 직업·스킬 퀘스트를 모두 받은 것으로 (훈련소가 아직 없는 마을 · 훈련소가 생기기 전 저장)
+export function takeAllQuests(p) {
+  const ids = canTake(p);
+  if (ids.length) p.tq = [...questList(p.tq), ...ids].join(',');
+}
 const learn = (p, id) => { p.sk = [...skillList(p.sk), id].join(','); };
 // 다 했고 필요한 도구도 가졌으면 배운다 (몬스터를 쓰러뜨릴 때와 도구를 만들 때, 경험치가 오를 때 본다)
 export function checkQuest(p) {
@@ -52,8 +62,6 @@ function passiveAdd(p, n) {
   if (whole > 0) p.pk = Math.min(q.n, p.pk + whole);
   checkQuest(p);
 }
-// Lv 20 직업 액티브 (회전베기·연사·파이어볼·질풍베기): 그 직업의 1차 액티브 스킬 id (모험가는 null)
-export const jobActive = (job) => (job && Object.keys(SKILLS).find((k) => SKILLS[k].type === 'active' && SKILLS[k].job === job && !SKILLS[k].j2 && SKILL_QUESTS[k]?.active)) || null;
 // 그 학생의 액티브 스킬 퀘스트가 열려 있으면 그 스킬 id (전직했고 Lv 20 이 넘었고 아직 안 배움)
 const openActive = (p) => { const id = jobActive(p?.job); return id && questOpen(p, id) ? id : null; };
 // 몬스터를 쓰러뜨림 (함께 잡은 학생마다): 퀘스트 레벨에 맞는 몬스터면 센다
@@ -102,11 +110,11 @@ export function questClearAll(p, becomeJob, pickJob) {
   const mq0 = p.mq ?? 0;
   if (lv() < need) { p.xp = xpAt(need); done.push(`Lv ${need}`); } // levelOf 가 need 가 되는 첫 경험치 (/level 과 같게)
   if (tutTo(p, TUT_STEPS)) done.push('튜토리얼'); // 튜토리얼: 지금 레벨로 끝낼 수 있는 단계까지 (화면은 tut 을 듣고 안내를 넘긴다)
-  if (questOpen(p, 'strike')) { p.qk = SKILL_QUESTS.strike.n; learn(p, 'strike'); done.push(`${SKILLS.strike.name} 스킬`); }
+  if (questReady(p, 'strike')) { p.qk = SKILL_QUESTS.strike.n; learn(p, 'strike'); done.push(`${SKILLS.strike.name} 스킬`); }
   if (!p.job && lv() >= JOB_LEVEL && pickJob) { becomeJob(pickJob); done.push('전직'); }
-  for (let id = nextPassive(p); questOpen(p, id); id = nextPassive(p)) { learnPassive(p, id); done.push(`${SKILLS[id].name} 스킬`); } // 지금 레벨에 열린 패시브를 차례대로 모두
-  const aid = openActive(p);
-  if (aid) { p.aq = ACTIVE_QUEST.steps[0].n; learn(p, aid); done.push(`${SKILLS[aid].name} 스킬`); } // Lv 20 액티브 스킬 퀘스트
+  for (let id = nextPassive(p); questReady(p, id); id = nextPassive(p)) { learnPassive(p, id); done.push(`${SKILLS[id].name} 스킬`); } // 지금 레벨에 열린 패시브를 차례대로 모두
+  const aid = jobActive(p.job);
+  if (questReady(p, aid)) { p.aq = ACTIVE_QUEST.steps[0].n; learn(p, aid); done.push(`${SKILLS[aid].name} 스킬`); } // Lv 20 액티브 스킬 퀘스트
   if (job2Open(p.job, lv(), p.j2)) { // 2차 전직: 진행 중인 갈래, 안 골랐으면 아무 갈래나
     const opts = job2Options(p.job);
     if (!job2Complete(p, p.jq || opts[Math.floor(Math.random() * opts.length)])) done.push(`${JOB2[p.j2].name} 2차 전직`);
@@ -278,6 +286,7 @@ export function setupShop(room) {
     const shop = buildLevel(room.village, 'shop');
     const why = cannotMake(r, { bag: p.bag, own, lv: levelOf(p.xp).lv, job: p.job, smith: buildLevel(room.village, r.pharm ? 'pharmacy' : 'smithy'), shop, money: p.c ?? 0, bl: p.bl, up: upList(p.up), j2: p.j2, jq: p.jq, js: p.js, armors: armorList(p.ao) });
     if (why) { client.send('shopNo', why); return; }
+    if (r.job && !p.job && !questTaken(p, 'job')) { client.send('shopNo', '훈련소에서 전직 퀘스트를 먼저 받아요'); return; }
     if (r.stock) { // 재료를 다 써서 칸이 비면 그 칸에 넣을 수 있다 (가방이 꽉 차도 솜털 1개를 쓰면 그물이 들어감)
       const after = new Map(p.bag);
       copyBagFree(p.bag, after); // 소모품 칸에 넣은 것은 칸을 차지하지 않는다
@@ -340,6 +349,18 @@ export function setupShop(room) {
     if (!p || !Number.isInteger(n) || n <= (p.mq ?? 0) || n > MQ_MAX) return;
     if (mainTo(p, n)) checkQuest(p);
   });
+  // 직업·스킬 퀘스트 받기: 훈련소 안에서, 지금 할 수 있는 것만
+  room.onMessage('questTake', (client, id) => {
+    const p = room.state.players.get(client.sessionId);
+    if (!p || typeof id !== 'string' || buildLevel(room.village, 'training') < 1) return;
+    if (roomAt(fromCm(p.x), fromCm(p.z)) !== TRAIN_LOT || !canTake(p).includes(id)) return;
+    p.tq = [...questList(p.tq), id].join(',');
+    checkQuest(p);
+  });
+  // 훈련소가 아직 없는 마을에서는 예전처럼 저절로 열린다. 나중에 훈련소가 서도 하던 퀘스트는 받은 채로 이어진다
+  room.clock?.setInterval(() => {
+    if (buildLevel(room.village, 'training') < 1) for (const p of room.state.players.values()) takeAllQuests(p);
+  }, 1000);
 
   // 가방에서 무기·도구·방어구 버리기: ['t', 도구] · ['ar', 방어구]. 땅에 떨어뜨리지 않고 아예 없앤다
   // (직업 무기를 다른 친구가 주우면 안 되고, 내구도·강화가 딸린 내 것이라서 · 작업대에서 다시 만든다)

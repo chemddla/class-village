@@ -30,6 +30,10 @@ import { createGachaView } from './gacha-room.js';
 import { renderGachaPanel, createClawGame } from './gacha.js';
 import { DOLLS, DOLL_RARITY, GACHA_PRICE } from '../../shared/gacha.js';
 import { GACHA_LOT, GACHA_COUNTER, clawMachineNear } from '../../shared/house.js';
+import { createTrainView } from './train-room.js';
+import { renderTrainPanel, questName } from './train.js';
+import { TRAIN_LOT } from '../../shared/house.js';
+import { TRAIN_BENCH, jobActive, trainQuests, questList } from '../../shared/world.js';
 import { renderCafePanel, createCafeTables, createCafeBar, bookTitle } from './cafe.js';
 import { CAFE_BY_ID, CAFE_EAT_TIME } from '../../shared/cafe.js';
 import { createGalleryView } from './gallery-room.js';
@@ -332,7 +336,7 @@ const xTalkCat = (x, z) => { if (buildSpot(x, z)) return -1; const i = catNpcs.n
 // 건물 담당 고양이에게 말 걸기 창: 건물 기능 · 건물 키우기 · 이야기 (client/src/cat-duty.js)
 const dutyMenu = createDutyMenu({
   open: (kind) => { // 고양이 건너편에서 말을 걸었으면 작업대가 멀 수 있다: 서버가 받아 주는 거리(SHOP_REACH + 0.8) 밖이면 다가오라고만
-    const b = { shop: counter, flower: flowerBench, make: bench, furn: furnBench, pharm: pharmBench, forge: forgeBench, cafe: cafeBench, art: easel, town: hallDesk, hall: hallDesk }[kind];
+    const b = { shop: counter, flower: flowerBench, make: bench, furn: furnBench, pharm: pharmBench, forge: forgeBench, cafe: cafeBench, train: trainBench, art: easel, town: hallDesk, hall: hallDesk }[kind];
     const far = kind === 'flower' ? inRoom !== FLOWER_LOT : kind === 'museum' ? inRoom !== MUSEUM_LOT : kind === 'hall' || kind === 'town' ? hallDist(me?.x, me?.z) > 2.0 : b && b.dist(me.x, me.z) > SHOP_REACH + 0.7; // 꽃집은 가게 안 어디서든 // 마을회관 창구는 서버가 창구 판 2.2m 안까지만 받는다
     if (me && far) { toast(kind === 'hall' ? '창구 앞으로 조금 더 다가가서 다시 말을 걸어 줘요' : '작업대(계산대)에 조금 더 다가가서 다시 말을 걸어 줘요'); return; }
     openShop(kind);
@@ -875,6 +879,7 @@ let job2QuitAsk = false; // 퀘스트 창에서 '포기하기'를 한 번 눌러
 let mySkills = []; // 배운 스킬 id (서버 Player.sk: 스킬 퀘스트를 깨면 생기고, 모험가 스킬은 전직하면 사라짐)
 let myQuestKills = 0; // 강타 스킬 퀘스트: 쓰러뜨린 수 (Player.qk)
 let myActiveKills = 0; // Lv 20 직업 액티브 스킬 퀘스트: 1단계에 쓰러뜨린 수 (Player.aq, 다 차면 2단계 필드보스)
+let myTq = []; // 훈련소에서 받은 직업·스킬 퀘스트 id 들 (서버 Player.tq: 받아야 쌓인다)
 let myPassiveKills = 0; // 직업 패시브 스킬 퀘스트: 지금 퀘스트에 쌓은 양 (Player.pk · 받은 피해·치명타 횟수·준 피해·달린 거리·연달아 잡은 수·치명타 피해·쓴 마나·피한 횟수)
 // 지금 할 차례인 패시브 스킬 id (Lv 15 → Lv 25 차례, 다 배웠거나 모험가면 null)
 const myPassive = () => passiveId(myJob, mySkills);
@@ -936,7 +941,7 @@ function showXp(total, prev) {
     const learned = job2Actives(myJ2).filter((k) => SKILLS[k].lv > was && SKILLS[k].lv <= lv); // 레벨로 저절로 배운 2차 액티브 (대회전)
     if (learned.length) { slotJob2(learned); showCombatBtns(); renderSkills(); toast(`새 스킬 ${eul(learned.map((k) => SKILLS[k].name).join(' · '))} 배웠어요! 스킬 창(K)에서 봐요`); }
     qpLv = lv; qpAt = performance.now();
-    for (const n of opened) questPopup(n);
+    for (const n of opened) questPopup(buildLevel(villageBuild, 'training') >= 1 ? `${n} · 훈련소에서 받아요` : n);
     FX.burst('star', 14, me.x, me.groundY + 1.6, me.z, { floor: me.groundY, spread: Math.PI, power: 1 });
   }
 }
@@ -952,6 +957,12 @@ function openedQuests(was, lv) {
   if (pid && crossed(SKILLS[pid].lv)) out.push(`${SKILLS[pid].name} 패시브 스킬 퀘스트`);
   if (crossed(JOB2_LEVEL) && job2Open(myJob, lv, myJ2)) out.push('2차 전직 퀘스트');
   return out;
+}
+// 레벨이 아니라 스킬을 배우거나 직업이 바뀌어 새로 열린 퀘스트: 훈련소에 가서 받아야 하니 알린다 (was: 바뀌기 전 { job, sk })
+function tellTrain(was) {
+  if (buildLevel(villageBuild, 'training') < 1) return; // 훈련소가 없으면 저절로 받아진다
+  const c = { lv: levelOf(myXp).lv, job: myJob, j2: myJ2, sk: mySkills }, old = trainQuests({ ...c, ...was });
+  for (const id of trainQuests(c)) if (!old.includes(id) && !myTq.includes(id)) questPopup(`${questName(id)} · 훈련소에서 받아요`);
 }
 // 새 퀘스트 알림 창: 알림 글은 놓치기 쉬워서 창으로 띄우고, '퀘스트 보기'를 누르면 J 퀘스트 창을 연다
 // 한 번에 열린 것(레벨 업으로 스킬 퀘스트와 메인 퀘스트 새 장이 함께 열림 등)은 모아서 창 하나로
@@ -4260,7 +4271,7 @@ function renderBuild() {
 }
 // 건물 안 가판대 창 위 탭: [기능 | 건물 업그레이드] (계산대·작업대·창구·미용실 의자·옷가게 마네킹·사육장 장부, 담당 고양이)
 // 공사 게시판은 없다: 서 있는 가게의 건물 업그레이드는 늘 이 탭에서
-const KIND_OF = { shop: 'shop', smithy: 'make', townhall: 'town', workshop: 'furn', seed: 'flower', museum: 'museum', pharmacy: 'pharm', forge: 'forge', cafe: 'cafe', gacha: 'gacha', orchard: 'orchard', ranch: 'ranch', board: 'board', gallery: 'art' }; // 건물 → 여는 창 (마을 게시판은 바깥 게시판 앞)
+const KIND_OF = { shop: 'shop', smithy: 'make', townhall: 'town', workshop: 'furn', seed: 'flower', museum: 'museum', pharmacy: 'pharm', forge: 'forge', cafe: 'cafe', gacha: 'gacha', training: 'train', orchard: 'orchard', ranch: 'ranch', board: 'board', gallery: 'art' }; // 건물 → 여는 창 (마을 게시판은 바깥 게시판 앞)
 // 창 → 담당 고양이 건물: 담당 고양이가 다 자리를 비웠으면 그 계산대·작업대·창구는 X 버튼이 '무인 판매기' (쓰는 것은 같다)
 const SELF_SERVE = { museum: 'museum', flower: 'seed', shop: 'shop', make: 'smithy', furn: 'workshop', pharm: 'pharmacy', forge: 'forge', cafe: 'cafe', town: 'townhall', hall: 'townhall', desk: 'townhall' };
 // 상점 창(shopPanel)이 아닌 기능 창: { label: 탭 글, open: 기능 창으로 돌아가기, leave: 업그레이드 창으로 넘어가며 기능 창 닫기 }
@@ -4380,6 +4391,7 @@ const orchardBench = { dist: (x, z) => (inRoom === ORCHARD_LOT ? Math.hypot(x - 
 const ranchBench = { dist: (x, z) => (inRoom === RANCH_LOT ? Math.hypot(x - RANCH_COUNTER.x, z - RANCH_COUNTER.z) : Infinity), near: (x, z) => buildLevel(villageBuild, 'ranch') >= 1 && inRoom === RANCH_LOT && Math.hypot(x - RANCH_COUNTER.x, z - RANCH_COUNTER.z) <= SHOP_REACH }; // 사육장 관리소 장부 계산대: 몬스터 맡기기·데려오기
 const pharmBench = { dist: (x, z) => (inRoom === PHARM_LOT ? Math.hypot(x - PHARM_BENCH.x, z - PHARM_BENCH.z) : Infinity), near: (x, z) => buildLevel(villageBuild, 'pharmacy') >= 1 && inRoom === PHARM_LOT && Math.hypot(x - PHARM_BENCH.x, z - PHARM_BENCH.z) <= SHOP_REACH }; // 약국 안 계산대 = 약제대: 회복 물약 (약국 Lv1 부터 · 그림은 pharm-room.js 계산대)
 const forgeBench = { dist: (x, z) => (inRoom === FORGE_LOT ? Math.hypot(x - FORGE_BENCH.x, z - FORGE_BENCH.z) : Infinity), near: (x, z) => buildLevel(villageBuild, 'forge') >= 1 && inRoom === FORGE_LOT && Math.hypot(x - FORGE_BENCH.x, z - FORGE_BENCH.z) <= SHOP_REACH }; // 제련소 안 제련대: 고치기·강화 (제련소 Lv1 부터, shared/forge.js · 그림은 forge-room.js)
+const trainBench = { dist: (x, z) => (inRoom === TRAIN_LOT ? Math.hypot(x - TRAIN_BENCH.x, z - TRAIN_BENCH.z) : Infinity), near: (x, z) => buildLevel(villageBuild, 'training') >= 1 && inRoom === TRAIN_LOT && Math.hypot(x - TRAIN_BENCH.x, z - TRAIN_BENCH.z) <= SHOP_REACH }; // 훈련소 안 접수대: 직업·스킬 퀘스트 받기
 // 카페 안 주문 계산대 (shared/house.js CAFE_COUNTER): 판 가장자리에서 1.2m 안이면 주문 창 (카페 Lv1 부터 · 그림은 cafe-room.js)
 const cafeCounterDist = (x, z) => Math.hypot(Math.max(0, Math.abs(x - CAFE_COUNTER.x) - CAFE_COUNTER.w / 2), Math.max(0, Math.abs(z - CAFE_COUNTER.z) - CAFE_COUNTER.d / 2));
 const cafeBench = { dist: (x, z) => (inRoom === CAFE_LOT ? cafeCounterDist(x, z) : Infinity), near: (x, z) => buildLevel(villageBuild, 'cafe') >= 1 && inRoom === CAFE_LOT && cafeCounterDist(x, z) <= 1.2 };
@@ -4460,6 +4472,7 @@ const forgeView = createForgeView(scene); // 제련소 안: 용광로와 강화 
 const gachaCounterDist = (x, z) => Math.hypot(Math.max(0, Math.abs(x - GACHA_COUNTER.x) - GACHA_COUNTER.w / 2), Math.max(0, Math.abs(z - GACHA_COUNTER.z) - GACHA_COUNTER.d / 2));
 const gachaBench = { dist: (x, z) => (inRoom === GACHA_LOT ? gachaCounterDist(x, z) : Infinity), near: (x, z) => buildLevel(villageBuild, 'gacha') >= 1 && inRoom === GACHA_LOT && gachaCounterDist(x, z) <= 1.2 };
 const gachaView = createGachaView(scene); // 가차샵 안: 인형뽑기 기계 둘 · 경품 카운터 · 캡슐 뽑기 · 인형 진열장
+const trainView = createTrainView(scene); // 훈련소 안: 접수대 · 과녁 · 무기 걸이 · 짚 허수아비
 const cafeView = createCafeView(scene); // 카페 안: 주문 계산대 · 책장 · 2인 테이블 넷
 const cafeTables = createCafeTables(scene); // 카페 안·테라스 테이블 위 잔·접시 · 펼친 책 (앉은 사람마다)
 const galleryView = createGalleryView(scene); // 미술관 안: 학생 그림 액자 (client/src/gallery-room.js)
@@ -4491,6 +4504,7 @@ function showRoom(lot, floor = 0) {
   forgeView.show(lot === FORGE_LOT);
   cafeView.show(lot === CAFE_LOT);
   gachaView.show(lot === GACHA_LOT);
+  trainView.show(lot === TRAIN_LOT);
   galleryView.show(lot === GALLERY_LOT);
   if (lot === GALLERY_LOT && !galleryAsked) { galleryAsked = true; room?.send('gallery'); } // 그림은 커서 미술관에 들어갈 때 처음 한 번만 받는다
   barnView.show(lot === RANCH_LOT ? 'ranch' : lot === ORCHARD_LOT ? 'orchard' : null);
@@ -4600,6 +4614,7 @@ function renderShop() {
   else if (shopOpen === 'ranch') renderRanchPanel(shopPanel, { tab: inRoom === RANCH_LOT ? ranchTab : null, list: villageBuild?.ranch, lv: buildLevel(villageBuild, 'ranch'), bag, me: room?.state.players.get(room?.sessionId)?.name ?? '', send });
   else if (shopOpen === 'orchard') renderOrchardPanel(shopPanel, { trees: plants, me: room?.state.players.get(room?.sessionId)?.name ?? '', send });
   else if (shopOpen === 'gacha') renderGachaPanel(shopPanel, { lv: buildLevel(villageBuild, 'gacha'), money, dex });
+  else if (shopOpen === 'train') renderTrainPanel(shopPanel, { me: { lv: levelOf(myXp).lv, job: myJob, j2: myJ2, jq: myJq, sk: mySkills }, tq: myTq, ico: (id) => skillIco(id, mySkill(id)), send, onJob: pickMyJob, onJob2: pickMyJob2 });
   else if (shopOpen === 'cafe') renderCafePanel(shopPanel, { lv: buildLevel(villageBuild, 'cafe'), money, cf: room?.state.players.get(room?.sessionId)?.cf ?? '', send });
   else if (shopOpen === 'pharm') renderPharmPanel(shopPanel, { bag, lv: buildLevel(villageBuild, 'pharmacy'), shop: buildLevel(villageBuild, 'shop'), money, send });
   else if (shopOpen === 'furn') renderFurnPanel(shopPanel, { bag, lv: buildLevel(villageBuild, 'workshop'), shop: buildLevel(villageBuild, 'shop'), money, tree: furnTree, setTree: (t) => { furnTree = t; renderShop(); }, built: !!myHome()?.at, send });
@@ -4647,7 +4662,7 @@ const cardQuest = () => (tutStep < TUT.length ? 'tut' : 'main');
 function tutCtx() {
   if (onForest) tutFlags.forest = true;
   if (onSwamp) tutFlags.swamp = true;
-  return { bag, money, bl: myBl, own: ownTools, up: myUp, dex, lv: levelOf(myXp).lv, job: myJob, j2: myJ2, dc: myDc, worn: myWorn, skills: mySkills, flags: tutFlags, shopLv: buildLevel(villageBuild, 'shop'), smithLv: buildLevel(villageBuild, 'smithy'), hallLv: buildLevel(villageBuild, 'townhall'), workLv: buildLevel(villageBuild, 'workshop'), forgeLv: buildLevel(villageBuild, 'forge'), en: myEn, storeLv: villageBuild?.store?.lv ?? 0, hasDoor: !!myHome()?.at, hasKit: !!myHome()?.kit, houseLv: myHome()?.lv ?? 0, debt: myHome()?.debt ?? 0, furnN: myHome()?.furn?.length ?? 0, yardN: myHome()?.yard?.length ?? 0 };
+  return { bag, money, bl: myBl, own: ownTools, up: myUp, dex, lv: levelOf(myXp).lv, job: myJob, j2: myJ2, dc: myDc, worn: myWorn, skills: mySkills, toTrain: buildLevel(villageBuild, 'training') >= 1 && (notTaken('job') || notTaken('job2')), flags: tutFlags, shopLv: buildLevel(villageBuild, 'shop'), smithLv: buildLevel(villageBuild, 'smithy'), hallLv: buildLevel(villageBuild, 'townhall'), workLv: buildLevel(villageBuild, 'workshop'), forgeLv: buildLevel(villageBuild, 'forge'), en: myEn, storeLv: villageBuild?.store?.lv ?? 0, hasDoor: !!myHome()?.at, hasKit: !!myHome()?.kit, houseLv: myHome()?.lv ?? 0, debt: myHome()?.debt ?? 0, furnN: myHome()?.furn?.length ?? 0, yardN: myHome()?.yard?.length ?? 0 };
 }
 function renderTut() {
   if (!me || tutSaved < 0 || mqSaved < 0 || !villageBuild) return; // 마을 건물 상태가 오기 전에는 따지지 않는다: 건물 레벨이 0 으로 읽혀 '건물이 없으면 넘어간다' 단계가 새로 고칠 때마다 건너뛰어졌다
@@ -4745,8 +4760,6 @@ const skillSlots = SLOTS_FIRST();
 // 고른 적이 없으면 W 칸은 지금 직업의 액티브 스킬 (전사 회전베기 · 궁수 연사 …)
 let slotsChosen = false;
 let slotsReady = false; // 서버 값을 받기 전에는 알리지 않는다 (처음 칸으로 덮어쓰지 않게)
-// 그 직업이 레벨로 저절로 배우는 액티브 스킬 id (없으면 null)
-function jobActive(job) { return (job && Object.keys(SKILLS).find((k) => SKILLS[k].type === 'active' && SKILLS[k].job === job && !SKILLS[k].j2 && SKILL_QUESTS[k]?.active)) || null; } // Lv 20 퀘스트 스킬 (직업 강타는 빼고)
 // 그 2차 직업이 전직하며 저절로 배우는 액티브 스킬 id 들 (궁사: 차지샷)
 function job2Actives(j2) { return j2 ? Object.keys(SKILLS).filter((k) => SKILLS[k].type === 'active' && SKILLS[k].j2 === j2 && !SKILLS[k].later) : []; } // later: 막아 둔 스킬
 // 새로 배운 2차 액티브 스킬은 빈 스킬 칸(E 부터 차례로)에 넣는다. 이미 어느 칸에 있으면 그대로
@@ -5032,6 +5045,7 @@ function renderSkills() {
       : s.job && myJob !== s.job ? `<div class="skill-meta"><span>${JOBS[s.job].name} 전직 뒤 Lv ${s.lv}에 스킬 퀘스트가 열려요</span></div>`
           : lv < s.lv ? `<div class="skill-meta"><span>Lv ${s.lv}에 스킬 퀘스트가 열려요</span></div>`
             : before ? `<div class="skill-meta"><span>먼저 ${eul(before.name)} 배우면 스킬 퀘스트가 열려요</span></div>`
+            : !myTq.includes(id) ? '<div class="skill-meta"><span>훈련소에서 스킬 퀘스트를 받아요</span></div>'
             : s.type === 'passive' ? `<div class="skill-meta"><span>퀘스트: ${passiveTask(q, kills)}</span></div>`
               : q.active ? `<div class="skill-meta"><span>퀘스트 ${activeStep(myActiveKills)} / ${ACTIVE_QUEST.steps.length}단계: ${activeTask()}</span></div>`
               : `<div class="skill-meta"><span>퀘스트: Lv ${q.mon[0]}~${q.mon[1]} 몬스터 ${Math.min(kills, q.n)} / ${q.n}</span>${q.need ? `<span>${ownTools.includes(q.need) ? '✔' : ei('✖')} ${q.needName} 가지기</span>` : ''}</div>`;
@@ -5322,6 +5336,7 @@ function renderQuests() {
   // key: 길 안내를 켤 수 있는 퀘스트면 그 이름 (지금 할 수 있을 때만 단추가 보인다)
   const card = (done, title, sub, body, key) => `<div class="quest-card${done ? ' done' : ''}"><h4>${title}<small>${sub}</small></h4>${body}`
     + (key && questActive(key) ? `<button type="button" class="guide-btn${guideQuest === key ? ' on' : ''}" data-guide="${key}">${guideQuest === key ? '길 안내 끄기' : '길 안내 켜기'}</button>` : '') + '</div>';
+  const goTake = (id, title, key) => card(false, title, '아직 안 받음', `<p>훈련소에서 ${eul(questName(id))} 받을 수 있어요.</p>`, key); // 훈련소에서 받기 전
   // 튜토리얼
   const tutDone = tutStep >= TUT.length;
   const tutHtml = card(tutDone, '튜토리얼', tutDone ? '완료' : `${tutStep + 1} / ${TUT.length}`,
@@ -5349,7 +5364,7 @@ function renderQuests() {
   const q = SKILL_QUESTS.strike;
   const ss = SKILLS.strike;
   const strikeOn = mySkills.includes('strike');
-  const skillHtml = !strikeOn && lv < SKILLS.strike.lv ? '' : card(strikeOn, `${ss.name} 스킬 퀘스트`, strikeOn ? '완료' : `Lv ${SKILLS.strike.lv}`,
+  const skillHtml = !strikeOn && lv < SKILLS.strike.lv ? '' : !strikeOn && !myTq.includes('strike') ? goTake('strike', `${ss.name} 스킬 퀘스트`, 'strike') : card(strikeOn, `${ss.name} 스킬 퀘스트`, strikeOn ? '완료' : `Lv ${SKILLS.strike.lv}`,
     strikeOn ? `<p>${eul(ss.name)} 배웠어요!${slotKey('strike') ? ` (${slotKey('strike')} 키)` : ''}${myJob ? '' : ' 몽둥이를 들었을 때 써요.'}</p>`
         : `<div class="q-head"><span>Lv ${q.mon[0]}~${q.mon[1]} 몬스터 쓰러뜨리기</span><b class="q-num">${Math.min(myQuestKills, q.n)} / ${q.n}</b></div>${bar(myQuestKills, q.n)}<p>${ownTools.includes(q.need) ? '✔' : ei('✖')} ${q.needName} 가지기</p>`, 'strike');
   // Lv 20 직업 액티브 스킬 퀘스트 (전직한 뒤 Lv 20: 1단계 몬스터 → 2단계 필드보스)
@@ -5358,6 +5373,7 @@ function renderQuests() {
   const aOn = !!aid && mySkills.includes(aid);
   const aAt = activeStep(myActiveKills);
   const activeHtml = !myJob || (!aOn && lv < as.lv) ? ''
+    : !aOn && !myTq.includes(aid) ? goTake(aid, `${as.name} 스킬 퀘스트`, 'active')
     : card(aOn, `${as.name} 스킬 퀘스트`, aOn ? '완료' : `${aAt} / ${ACTIVE_QUEST.steps.length}단계`,
       aOn ? `<p>${eul(as.name)} 배웠어요!${slotKey(aid) ? ` (${slotKey(aid)} 키)` : ''}</p>`
         : `<ul class="quest-steps">${ACTIVE_QUEST.steps.map((st, i) => {
@@ -5374,19 +5390,20 @@ function renderQuests() {
       const pq = SKILL_QUESTS[pid];
       const on = mySkills.includes(pid);
       if (!on && (lv < ps.lv || pid !== nowPid)) return ''; // 레벨·앞 패시브 조건을 채워야 보인다
+      if (!on && !myTq.includes(pid)) return goTake(pid, `${ps.name} 스킬 퀘스트`, 'passive');
       return card(on, `${ps.name} 스킬 퀘스트`, on ? '완료' : `Lv ${ps.lv}`,
         on ? `<p>${ps.name} 스킬을 배웠어요! (${ps.effect})</p>`
           : `<div class="q-head"><span>${pq.mon ? `Lv ${pq.mon[0]}~${pq.mon[1]} ` : ''}${pq.what}</span><b class="q-num">${Math.min(myPassiveKills, pq.n).toLocaleString()} / ${pq.n.toLocaleString()}${pq.unit ?? ''}</b></div>${bar(myPassiveKills, pq.n)}<p class="inv-help">${brHtml(pq.tip, 30)}</p><p>배우면 ${ps.effect}</p>`, pid === nowPid ? 'passive' : null);
     }).join('');
   // 전직 퀘스트
-  const jobHtml = !myJob && lv < JOB_LEVEL ? '' : card(!!myJob, '전직 퀘스트', myJob ? '완료' : `Lv ${JOB_LEVEL}`,
+  const jobHtml = !myJob && lv < JOB_LEVEL ? '' : !myJob && !myTq.includes('job') ? goTake('job', '전직 퀘스트', 'job') : card(!!myJob, '전직 퀘스트', myJob ? '완료' : `Lv ${JOB_LEVEL}`,
     myJob ? `<p>${JOBS[myJob].name} 전직을 마쳤어요!${myJ2 ? '' : `<br>마을회관에서 ${fmtC(JOB_CHANGE_PRICE[1])}을 내면 직업을 바꿀 수 있어요.`}</p>`
       : !jobPick() ? '<p>전사·궁수·마법사·도적·힐러 가운데 내 직업을 골라 퀘스트를 시작해요.</p><button type="button" data-job-pick>직업 고르기</button>'
         : `<p>${JOBS[jobPick()].name}의 길: 작업대에서 <b>${JOB_INFO[jobPick()].obj}</b> 만들면 전직해요.</p><p>전직한 뒤에는 마을회관에서 돈을 내고 바꿔요.</p><button type="button" data-job-pick>다시 고르기</button>`, 'job');
   // 2차 전직 퀘스트 (1차 직업 Lv 30: 셋 중 하나를 골라 3단계 · 몇 번이든 포기하고 바꿀 수 있음 · 3단계 무기를 만들면 정해짐)
   const opts2 = job2Options(myJob);
   const j2now = JOB2[myJq];
-  const job2Html = !opts2.length || (!myJ2 && lv < JOB2_LEVEL) ? '' : card(!!myJ2, '2차 전직 퀘스트', myJ2 ? '완료' : j2now ? `${j2now.name} ${myJs} / ${j2now.steps.length}단계` : `Lv ${JOB2_LEVEL}`,
+  const job2Html = !opts2.length || (!myJ2 && lv < JOB2_LEVEL) ? '' : !myJ2 && !myTq.includes('job2') ? goTake('job2', '2차 전직 퀘스트', 'job2') : card(!!myJ2, '2차 전직 퀘스트', myJ2 ? '완료' : j2now ? `${j2now.name} ${myJs} / ${j2now.steps.length}단계` : `Lv ${JOB2_LEVEL}`,
     myJ2 ? `<p>${JOB2[myJ2].name} 2차 전직을 마쳤어요! (${JOB2[myJ2].hold})<br>마을회관에서 ${fmtC(JOB_CHANGE_PRICE[2])}을 내면 다른 2차 직업으로 바꿀 수 있어요.</p><p>특성 · ${JOB2[myJ2].trait}<br>${JOB2[myJ2].traitDesc.split(' · ').join('<br>')}</p>`
       : !j2now ? `<p>${opts2.length}갈래 중 하나를 골라 3단계를 마치면 2차 전직해요.<br>도중에 다른 길로 바꿀 수 있어요.</p><button type="button" data-job2-open>2차 직업 고르기</button>`
           : `<ul class="quest-steps">${j2now.steps.map((st, i) => {
@@ -5427,7 +5444,7 @@ function renderQuests() {
   const again = questPanel.querySelector('[data-tut-again]');
   if (again) again.onclick = () => { tutSkipped = false; store.set(sessionStorage, 'tutSkip', '0'); renderTut(); renderQuests(); };
   const j2o = questPanel.querySelector('[data-job2-open]');
-  if (j2o) j2o.onclick = () => openJob2Pick({ look: myLook(), ids: opts2, onPick: (k) => room?.send('job2Pick', k) });
+  if (j2o) j2o.onclick = pickMyJob2;
   for (const b of questPanel.querySelectorAll('[data-job2-quit]')) {
     b.onclick = () => {
       const a = b.dataset.job2Quit;
@@ -5437,14 +5454,19 @@ function renderQuests() {
     };
   }
   const jp = questPanel.querySelector('[data-job-pick]');
-  if (jp) jp.onclick = () => openJobPick({ name: myPName(), look: myLook(), onPick: (j) => { toast(`${JOBS[j].name}의 길! 작업대에서 ${JOB_INFO[j].obj} 만들어 전직해요`); renderQuests(); renderShop(); } });
+  if (jp) jp.onclick = pickMyJob;
   for (const b of questPanel.querySelectorAll('[data-guide]')) b.onclick = () => setGuide(guideQuest === b.dataset.guide ? '' : b.dataset.guide);
 }
+// 직업 고르기 · 2차 직업 고르기 (퀘스트 창 · 훈련소 접수대)
+const pickMyJob = () => openJobPick({ name: myPName(), look: myLook(), onPick: (j) => { toast(`${JOBS[j].name}의 길! 작업대에서 ${JOB_INFO[j].obj} 만들어 전직해요`); renderQuests(); renderShop(); } });
+const pickMyJob2 = () => openJob2Pick({ look: myLook(), ids: job2Options(myJob), onPick: (k) => room?.send('job2Pick', k) });
 
 // ── 길 안내 (튜토리얼 카드·퀘스트 창에서 켬): 켜 둔 퀘스트에서 지금 할 일이 있는 곳을 캐릭터 둘레 노란 화살표로 가리킨다 (client/src/guide.js) ──
-// guideQuest: 'tut' · 'main' · 'home' · 'strike' · 'job' · 'passive' 또는 '' (꺼짐). 이 기기에 기억한다
+// guideQuest: 'tut' · 'main' · 'home' · 'strike' · 'job' · 'active' · 'passive' · 'job2'(훈련소에서 받을 때까지) 또는 '' (꺼짐). 이 기기에 기억한다
 // 켜 둔 퀘스트를 다 깨면 다음으로 할 수 있는 퀘스트로 저절로 넘어간다 (QUEST_ORDER 차례)
-const QUEST_ORDER = ['tut', 'main', 'home', 'strike', 'job', 'active', 'passive'];
+const QUEST_ORDER = ['tut', 'main', 'home', 'strike', 'job', 'active', 'passive', 'job2'];
+// 길 안내 이름의 퀘스트를 아직 훈련소에서 안 받았나 (열렸는데 받지 않음): 훈련소로 안내한다
+function notTaken(key) { const id = { strike: 'strike', job: 'job', active: jobActive(myJob), passive: myPassive(), job2: 'job2' }[key]; return !!id && !myTq.includes(id) && trainQuests({ lv: levelOf(myXp).lv, job: myJob, j2: myJ2, sk: mySkills }).includes(id); }
 let guideQuest = store.get(localStorage, 'guideQuest') ?? '';
 if (!QUEST_ORDER.includes(guideQuest)) guideQuest = '';
 const guide = createGuide(scene);
@@ -5461,6 +5483,7 @@ function setGuide(key) {
 // 그 퀘스트를 지금 하고 있나 (열렸고 아직 다 못 깸)
 function questActive(key) {
   const lv = levelOf(myXp).lv;
+  if (notTaken(key)) return true;
   if (key === 'tut') return tutSaved >= 0 && tutStep < TUT.length;
   if (key === 'main') return tutSaved >= 0 && mqSaved >= 0 && tutStep >= TUT.length && mqStep < MAIN_FLAT.length && mainLock(mqStep, tutCtx()) !== 'j2'; // 2차 전직을 기다릴 때는 가리킬 곳이 없다
   if (key === 'strike') return lv >= SKILLS.strike.lv && !mySkills.includes('strike');
@@ -5498,7 +5521,7 @@ function lotDoor() {
 function insidePlace(id) {
   const v = VISITS[id];
   if (inRoom !== v.lot) return { x: v.out[0], z: v.out[1] };
-  const at = { shop: [SHOP_IN_COUNTER.x - 0.9, SHOP_IN_COUNTER.z], smithy: [SMITHY_BENCH.x, SMITHY_BENCH.z + 1], townhall: [DECOR_BENCH.x, DECOR_BENCH.z + 0.9], workshop: [WORKSHOP_BENCH.x, WORKSHOP_BENCH.z + 1], seed: [FLOWER_COUNTER.x, FLOWER_COUNTER.z + 1], pharmacy: [PHARM_BENCH.x, PHARM_BENCH.z + 1], forge: [FORGE_BENCH.x, FORGE_BENCH.z + 1], cafe: [CAFE_COUNTER.x, CAFE_COUNTER.z + 1.2], gacha: [GACHA_COUNTER.x, GACHA_COUNTER.z + 1.1], museum: [MUSEUM_DESK.x, MUSEUM_DESK.z + 1], ranch: [RANCH_COUNTER.x, RANCH_COUNTER.z + 1], orchard: [ORCHARD_COUNTER.x, ORCHARD_COUNTER.z + 1], salon: [SALON_CHAIRS[0][0] - 0.7, SALON_CHAIRS[0][1]] }[id] ?? v.in;
+  const at = { shop: [SHOP_IN_COUNTER.x - 0.9, SHOP_IN_COUNTER.z], smithy: [SMITHY_BENCH.x, SMITHY_BENCH.z + 1], townhall: [DECOR_BENCH.x, DECOR_BENCH.z + 0.9], workshop: [WORKSHOP_BENCH.x, WORKSHOP_BENCH.z + 1], seed: [FLOWER_COUNTER.x, FLOWER_COUNTER.z + 1], pharmacy: [PHARM_BENCH.x, PHARM_BENCH.z + 1], forge: [FORGE_BENCH.x, FORGE_BENCH.z + 1], cafe: [CAFE_COUNTER.x, CAFE_COUNTER.z + 1.2], gacha: [GACHA_COUNTER.x, GACHA_COUNTER.z + 1.1], training: [TRAIN_BENCH.x, TRAIN_BENCH.z + 1], museum: [MUSEUM_DESK.x, MUSEUM_DESK.z + 1], ranch: [RANCH_COUNTER.x, RANCH_COUNTER.z + 1], orchard: [ORCHARD_COUNTER.x, ORCHARD_COUNTER.z + 1], salon: [SALON_CHAIRS[0][0] - 0.7, SALON_CHAIRS[0][1]] }[id] ?? v.in;
   return { x: at[0], z: at[1] };
 }
 // 이름 → 자리 (shop.js TUT 의 go 와 퀘스트별 할 일)
@@ -5508,6 +5531,7 @@ function guidePlace(key) {
   if (key.startsWith('sign:')) { const g = signOf(key.slice(5)); return g && { x: g.x + g.nx * 0.8, z: g.z + g.nz * 0.8 }; }
   if (key === 'workbench') return buildLevel(villageBuild, 'smithy') >= 1 ? insidePlace('smithy') : guidePlace('sign:smithy');
   if (key === 'forge') return buildLevel(villageBuild, 'forge') >= 1 ? insidePlace('forge') : guidePlace('sign:forge');
+  if (key === 'training') return buildLevel(villageBuild, 'training') >= 1 ? insidePlace('training') : guidePlace('sign:training');
   if (key === 'counter') return insidePlace('shop'); // 상점 앞문 → 안 계산대
   if (key === 'store') return { x: STORE.x, z: STORE.z + 1 };
   if (key === 'townBench') return insidePlace('townhall');
@@ -5549,6 +5573,7 @@ function guideTarget() {
   let at = null;
   if (guideQuest === 'tut') at = guidePlace(tutGo(tutStep, tutCtx()));
   else if (guideQuest === 'main') at = guidePlace(mainGo(mqStep, tutCtx()));
+  else if (notTaken(guideQuest)) at = guidePlace('training');
   else if (guideQuest === 'strike') at = guidePlace('strike');
   else if (guideQuest === 'job') at = guidePlace('workbench');
   else if (guideQuest === 'active') { const st = ACTIVE_QUEST.steps[activeStep(myActiveKills) - 1]; at = st.mon ? nearMob(st.mon[0], st.mon[1]) : guidePlace('boss'); }
@@ -5602,7 +5627,7 @@ function renderInfo() {
   infoPanel.innerHTML = `<h3>내 정보 <small>(U)</small></h3>
     <div class="who">${room?.state.players.get(room.sessionId)?.name ?? ''} <small>Lv ${lv} · ${jobTitle(myJob, myJ2)}</small></div>
     ${row('경험치', `${xp} / ${need}`)}
-    ${myJob ? '' : lv >= JOB_LEVEL ? `<p class="note">전직 퀘스트: 작업대에서 직업 무기를 만들면 그 직업이 돼요.<br>전직한 뒤에는 마을회관에서 돈을 내고 바꿀 수 있어요.<br>전직하면 그 직업 스킬(강베기·관통 화살·명상·올려베기·힐)을 배워요. 몽둥이와 강타는 그대로 써요.</p>
+    ${myJob ? '' : lv >= JOB_LEVEL ? `<p class="note">전직 퀘스트: ${notTaken('job') ? '훈련소에서 퀘스트를 받고 ' : ''}작업대에서 직업 무기를 만들면 그 직업이 돼요.<br>전직한 뒤에는 마을회관에서 돈을 내고 바꿀 수 있어요.<br>전직하면 그 직업 스킬(강베기·관통 화살·명상·올려베기·힐)을 배워요. 몽둥이와 강타는 그대로 써요.</p>
       <div class="job-pick">${Object.entries(JOBS).filter(([, j]) => j.main).map(([k, j]) => `<button type="button" disabled>${JOB_ICON[k]} ${j.name} · ${WEAPON_NAMES[j.weapon]}<small>${STAT_NAMES[j.main]}·${STAT_NAMES[j.sub]}</small></button>`).join('')}</div>`
     : `<p class="inv-help">Lv ${JOB_LEVEL}에 전직 퀘스트가 열려요</p>`}
     <h4>스텟 <small>(${myJob ? '레벨이 오르면 저절로 올라요' : '모험가는 힘만 올라요'})</small></h4>
@@ -7030,7 +7055,7 @@ const input = createInput({
       if (seat) { sitDecor(seat); return; }
       const xCat = !d ? xTalkCat(me.x, me.z) : -1; // 랙돌 가까이: X 로 말 걸기 (다시 누르면 창 닫기)
       if (xCat >= 0) { if (dutyMenu.open) dutyMenu.close(); else { closeShop(); talkCat(xCat); } return; }
-      const npcAt = !d && !onField ? (counter.near(me.x, me.z) ? 'shop' : flowerBench.near(me.x, me.z) ? 'flower' : museumDesk.near(me.x, me.z) ? 'museum' : bench.near(me.x, me.z) ? 'make' : furnBench.near(me.x, me.z) ? 'furn' : pharmBench.near(me.x, me.z) ? 'pharm' : orchardBench.near(me.x, me.z) ? 'orchard' : ranchBench.near(me.x, me.z) ? 'ranch' : forgeBench.near(me.x, me.z) ? 'forge' : cafeBench.near(me.x, me.z) ? 'cafe' : gachaBench.near(me.x, me.z) ? 'gacha' : easel.near(me.x, me.z) ? 'art' : hallDesk.near(me.x, me.z) ? 'desk' : boardSpot.near(me.x, me.z) ? 'board' : storeChest.near(me.x, me.z) ? 'store' : !inRoom && donateBox.near(me.x, me.z) ? 'donate' : myLot && !inRoom && (nearAt(myHome()?.at, me.x, me.z, 0.8) || inMyYard(me.x, me.z)) ? 'home' : myLot && inRoom === myLot ? 'deco' : null) : null; // 계산대 앞: 상점 창 · 작업대 앞: 만들기 창 · 공방 작업대 앞: 가구 · 마을회관 창구: 꾸미기·업그레이드·집 창구 탭 · 내 집 앞: 문 표지
+      const npcAt = !d && !onField ? (counter.near(me.x, me.z) ? 'shop' : flowerBench.near(me.x, me.z) ? 'flower' : museumDesk.near(me.x, me.z) ? 'museum' : bench.near(me.x, me.z) ? 'make' : furnBench.near(me.x, me.z) ? 'furn' : pharmBench.near(me.x, me.z) ? 'pharm' : orchardBench.near(me.x, me.z) ? 'orchard' : ranchBench.near(me.x, me.z) ? 'ranch' : forgeBench.near(me.x, me.z) ? 'forge' : cafeBench.near(me.x, me.z) ? 'cafe' : gachaBench.near(me.x, me.z) ? 'gacha' : trainBench.near(me.x, me.z) ? 'train' : easel.near(me.x, me.z) ? 'art' : hallDesk.near(me.x, me.z) ? 'desk' : boardSpot.near(me.x, me.z) ? 'board' : storeChest.near(me.x, me.z) ? 'store' : !inRoom && donateBox.near(me.x, me.z) ? 'donate' : myLot && !inRoom && (nearAt(myHome()?.at, me.x, me.z, 0.8) || inMyYard(me.x, me.z)) ? 'home' : myLot && inRoom === myLot ? 'deco' : null) : null; // 계산대 앞: 상점 창 · 작업대 앞: 만들기 창 · 공방 작업대 앞: 가구 · 마을회관 창구: 꾸미기·업그레이드·집 창구 탭 · 내 집 앞: 문 표지
       if (npcAt === 'desk') { if (hallOpen()) { closeShop(); closeBuild(); } else openHallDesk(); return; } // 마을회관 창구: 지난번 탭으로
       if (npcAt) { if (shopOpen === npcAt) closeShop(); else openShop(npcAt); return; }
       const frame = !d ? artFrameNear(me.x, me.z) : -1; // 미술관 그림 앞: 크게 보기 (◀ ▶ 로 다른 그림도)
@@ -7736,7 +7761,7 @@ function attach(r) {
       $(p).bag.onRemove((_, f) => setBag(0, f));
       p.bag.forEach((n, f) => bag.set(f, n));
       renderInv();
-      $(p).listen('xp', (v, prev) => { showXp(v, prev); showCombatBtns(); renderQuests(); renderTut(); if (prev !== undefined && levelOf(v ?? 0).lv > levelOf(prev ?? 0).lv) room?.send('daily'); }); // 메인 퀘스트 장 열림 · 레벨이 오르면 일일 퀘스트를 다시 받는다 (덜 한 것은 서버가 새 레벨에 맞춤)
+      $(p).listen('xp', (v, prev) => { showXp(v, prev); showCombatBtns(); renderQuests(); renderTut(); if (shopOpen === 'train') renderShop(); if (prev !== undefined && levelOf(v ?? 0).lv > levelOf(prev ?? 0).lv) room?.send('daily'); }); // 메인 퀘스트 장 열림 · 레벨이 오르면 일일 퀘스트를 다시 받는다 (덜 한 것은 서버가 새 레벨에 맞춤)
       $(p).listen('c', (v, prev) => setMoney(v ?? 0, prev));
       $(p).listen('own', (v) => { ownTools = ownList(v); applyOwn(); });
       $(p).listen('cl', (v) => { myClothes = clothList(v); renderCloth(); });
@@ -7758,6 +7783,7 @@ function attach(r) {
         const was = String(prev ?? '').split(',');
         mySkills = String(v ?? '').split(',').filter((k) => SKILLS[k]);
         const got = prev === undefined ? null : mySkills.find((k) => !was.includes(k));
+        if (got) tellTrain({ sk: was });
         if (got) toast(SKILLS[got].type === 'passive' ? `스킬 퀘스트 완료! ${SKILLS[got].name} 스킬을 배웠어요 (${SKILLS[got].effect})` : `스킬 퀘스트 완료! ${eul(mySkill(got).name)} 배웠어요${slotKey(got) ? ` (${slotKey(got)} 키)` : ''}`);
         calcAb();
         renderInfo();
@@ -7781,6 +7807,17 @@ function attach(r) {
         if (aid && prev !== undefined && v > prev) toast(v >= s1.n ? `${SKILLS[aid].name} 퀘스트 1단계 완료! 이제 2단계: ${ACTIVE_QUEST.steps[1].what}` : `${SKILLS[aid].name} 퀘스트 1단계 ${v}/${s1.n}`);
         renderSkills();
         renderQuests();
+      });
+      $(p).listen('tq', (v, prev) => { // 훈련소에서 퀘스트를 받음 (훈련소가 없는 마을은 저절로 받아져서 알리지 않는다)
+        const was = questList(prev);
+        myTq = questList(v);
+        if (prev !== undefined && buildLevel(villageBuild, 'training') >= 1) for (const id of myTq) if (!was.includes(id)) toast(`${eul(questName(id))} 받았어요!`);
+        guideWait = 0;
+        renderShop();
+        renderSkills();
+        renderQuests();
+        renderInfo();
+        renderTut(); // 전직이 먼저인 메인 퀘스트 카드
       });
       $(p).listen('pk', (v, prev) => {
         myPassiveKills = v ?? 0;
@@ -7828,6 +7865,7 @@ function attach(r) {
         job2QuitAsk = false;
         if (prev !== undefined && v && JOB2[v]) toast(`${JOB2[v].name}의 길을 골랐어요! J 퀘스트 창에서 할 일을 봐요`);
         else if (prev && !v && !p.j2) toast('2차 전직 퀘스트를 포기했어요. 다른 길을 골라 봐요');
+        renderShop(); // 훈련소 창의 '2차 직업 고르기'
         renderQuests();
       });
       $(p).listen('dog', (v) => { myDog = v ?? ''; renderSkills(); });
@@ -7865,6 +7903,7 @@ function attach(r) {
       });
       $(p).listen('job', (v, prev) => {
         myJob = v ?? '';
+        if (prev !== undefined && v) tellTrain({ job: prev });
         renderWho();
         renderTut(); // 메인 퀘스트 Lv10 장 (전직을 마쳐야 열림)
         if (prev && prev !== v) dropSlots((s) => s.job && s.job !== myJob); // 직업을 바꿈: 전 직업 스킬은 칸에서 뺀다
@@ -8648,7 +8687,7 @@ function attach(r) {
       if (lot) { cam.yaw = camGoal.yaw = 0; local.fpsPitch = 0; } // 카메라도 등 뒤에서 안쪽을 보게
       camTarget.set(nx, 0, nz);
       if (lot && !visitOf(lot)) { tutFlags.homeIn = true; renderTut(); }
-      toast(lot === SALON_LOT ? '미용실에 들어왔어요! 의자 앞에서 X로 앉으면 머리·얼굴을 바꿀 수 있어요' : lot === CLOTHES_LOT ? '옷가게에 들어왔어요! 마네킹 앞에서 X로 옷을 보고, 오른쪽 뒤 피팅룸에서 입어 봐요' : lot === SMITHY_LOT ? '작업장에 들어왔어요! 안쪽 장인 작업대 앞에서 X로 도구·무기를 만들어요' : lot === SHOP_LOT ? '상점에 들어왔어요! 오른쪽 무인 계산대 앞에서 X로 사고팔아요' : lot === WORKSHOP_LOT ? '가구 공방에 들어왔어요! 안쪽 공방 작업대 앞에서 X로 가구·벽지·바닥을 만들어요' : lot === HALL_LOT ? '마을회관에 들어왔어요! 마을 일을 돌보는 곳이에요' : lot === RANCH_LOT ? '사육장 관리소에 들어왔어요! 안쪽 장부 계산대에서 X로 몬스터를 맡겨요' : lot === ORCHARD_LOT ? '과수원 관리소에 들어왔어요! 안쪽 저울 계산대에서 X로 과수원 장부를 봐요' : lot === FLOWER_LOT ? '꽃집에 들어왔어요! 계산대 앞에서 X로 꽃씨를 사고팔아요' : lot === PHARM_LOT ? '약국에 들어왔어요! 안쪽 계산대 앞에서 X로 물약을 달여요' : lot === GACHA_LOT ? '가차샵에 들어왔어요! 양쪽 인형뽑기 기계 앞에서 X로 한 판 해요' : lot === CAFE_LOT ? '카페에 들어왔어요! 계산대에서 X로 주문하고, 빈 의자에 X로 앉아 쉬어요' : lot === FORGE_LOT ? '제련소에 들어왔어요! 안쪽 제련대 앞에서 X로 무기·도구를 고치고 강화해요' : lot === GALLERY_LOT ? '미술관에 들어왔어요! 가운데 이젤 앞에서 X로 그림을 그리거나 사진을 올려 벽에 걸고, 액자 앞에서 X로 크게 봐요' : lot === MUSEUM_LOT ? '박물관에 들어왔어요! 안내 데스크의 나비에게 X로 잡은 생물을 기증하고, 벽 문으로 전시관을 구경해요' : fromV ? `${VISITS[fromV].name}에서 나왔어요` : lot ? `${lot === myLot ? '우리' : `${homeList.get(lot)?.name ?? ''} 친구`} 집에 들어왔어요! 문 앞에서 X로 나가요` : '밖으로 나왔어요');
+      toast(lot === SALON_LOT ? '미용실에 들어왔어요! 의자 앞에서 X로 앉으면 머리·얼굴을 바꿀 수 있어요' : lot === CLOTHES_LOT ? '옷가게에 들어왔어요! 마네킹 앞에서 X로 옷을 보고, 오른쪽 뒤 피팅룸에서 입어 봐요' : lot === SMITHY_LOT ? '작업장에 들어왔어요! 안쪽 장인 작업대 앞에서 X로 도구·무기를 만들어요' : lot === SHOP_LOT ? '상점에 들어왔어요! 오른쪽 무인 계산대 앞에서 X로 사고팔아요' : lot === WORKSHOP_LOT ? '가구 공방에 들어왔어요! 안쪽 공방 작업대 앞에서 X로 가구·벽지·바닥을 만들어요' : lot === HALL_LOT ? '마을회관에 들어왔어요! 마을 일을 돌보는 곳이에요' : lot === RANCH_LOT ? '사육장 관리소에 들어왔어요! 안쪽 장부 계산대에서 X로 몬스터를 맡겨요' : lot === ORCHARD_LOT ? '과수원 관리소에 들어왔어요! 안쪽 저울 계산대에서 X로 과수원 장부를 봐요' : lot === FLOWER_LOT ? '꽃집에 들어왔어요! 계산대 앞에서 X로 꽃씨를 사고팔아요' : lot === PHARM_LOT ? '약국에 들어왔어요! 안쪽 계산대 앞에서 X로 물약을 달여요' : lot === TRAIN_LOT ? '훈련소에 들어왔어요! 안쪽 접수대 앞에서 X로 직업·스킬 퀘스트를 받아요' : lot === GACHA_LOT ? '가차샵에 들어왔어요! 양쪽 인형뽑기 기계 앞에서 X로 한 판 해요' : lot === CAFE_LOT ? '카페에 들어왔어요! 계산대에서 X로 주문하고, 빈 의자에 X로 앉아 쉬어요' : lot === FORGE_LOT ? '제련소에 들어왔어요! 안쪽 제련대 앞에서 X로 무기·도구를 고치고 강화해요' : lot === GALLERY_LOT ? '미술관에 들어왔어요! 가운데 이젤 앞에서 X로 그림을 그리거나 사진을 올려 벽에 걸고, 액자 앞에서 X로 크게 봐요' : lot === MUSEUM_LOT ? '박물관에 들어왔어요! 안내 데스크의 나비에게 X로 잡은 생물을 기증하고, 벽 문으로 전시관을 구경해요' : fromV ? `${VISITS[fromV].name}에서 나왔어요` : lot ? `${lot === myLot ? '우리' : `${homeList.get(lot)?.name ?? ''} 친구`} 집에 들어왔어요! 문 앞에서 X로 나가요` : '밖으로 나왔어요');
     } else if (roomAt(nx, nz) && roomFloor(nx, nz) !== roomFloor(me.x, me.z)) { // 같은 집 안 계단·방 문: 그 방으로 화면을 바로 바꾼다 (카메라가 빈 곳을 미끄러져 가지 않게)
       const fl = roomFloor(nx, nz);
       me.setPose(nx, nz, me.targetRot);
@@ -9330,14 +9369,14 @@ function updateMe(dt) {
     const grab = nearDrop(me.x, me.z);
     const door = !grab && !onField && doorNear(me.x, me.z);
     const xCat = !grab && !door ? xTalkCat(me.x, me.z) : -1; // 랙돌 가까이: X 로 말 걸기
-    const shopNear = xCat >= 0 ? null : !grab && !door && !onField && (counter.near(me.x, me.z) ? 'shop' : flowerBench.near(me.x, me.z) ? 'flower' : museumDesk.near(me.x, me.z) ? 'museum' : bench.near(me.x, me.z) ? 'make' : furnBench.near(me.x, me.z) ? 'furn' : pharmBench.near(me.x, me.z) ? 'pharm' : orchardBench.near(me.x, me.z) ? 'orchard' : ranchBench.near(me.x, me.z) ? 'ranch' : forgeBench.near(me.x, me.z) ? 'forge' : cafeBench.near(me.x, me.z) ? 'cafe' : gachaBench.near(me.x, me.z) ? 'gacha' : easel.near(me.x, me.z) ? 'art' : hallDesk.near(me.x, me.z) ? 'desk' : boardSpot.near(me.x, me.z) ? 'board' : storeChest.near(me.x, me.z) ? 'store' : !inRoom && donateBox.near(me.x, me.z) ? 'donate' : myLot && !inRoom && (nearAt(myHome()?.at, me.x, me.z, 0.8) || inMyYard(me.x, me.z)) ? 'home' : myLot && inRoom === myLot ? 'deco' : null);
+    const shopNear = xCat >= 0 ? null : !grab && !door && !onField && (counter.near(me.x, me.z) ? 'shop' : flowerBench.near(me.x, me.z) ? 'flower' : museumDesk.near(me.x, me.z) ? 'museum' : bench.near(me.x, me.z) ? 'make' : furnBench.near(me.x, me.z) ? 'furn' : pharmBench.near(me.x, me.z) ? 'pharm' : orchardBench.near(me.x, me.z) ? 'orchard' : ranchBench.near(me.x, me.z) ? 'ranch' : forgeBench.near(me.x, me.z) ? 'forge' : cafeBench.near(me.x, me.z) ? 'cafe' : gachaBench.near(me.x, me.z) ? 'gacha' : trainBench.near(me.x, me.z) ? 'train' : easel.near(me.x, me.z) ? 'art' : hallDesk.near(me.x, me.z) ? 'desk' : boardSpot.near(me.x, me.z) ? 'board' : storeChest.near(me.x, me.z) ? 'store' : !inRoom && donateBox.near(me.x, me.z) ? 'donate' : myLot && !inRoom && (nearAt(myHome()?.at, me.x, me.z, 0.8) || inMyYard(me.x, me.z)) ? 'home' : myLot && inRoom === myLot ? 'deco' : null);
     const pitch = !grab && !door && !shopNear ? pitchSpot() : null;
     pitchGhost.show(pitch);
     const site = !grab && !shopNear && !pitch && !onField && buildSpot(me.x, me.z);
     const shake = !grab && !site && !shopNear && xCat < 0 && (findFruit(me.x, me.z) || plantTreeNear(me.x, me.z));
     const catchable = onRace && race.catchable(me, others); // 경주장: 곁의 친구 잡기
     ui.pickBtn.classList.toggle('hidden', !grab && !shake && !site && !shopNear && !door && !catchable && !pitch && xCat < 0);
-    if (shopOpen && (onField || (shopOpen === 'deco' ? inRoom !== myLot : shopOpen === 'home' ? !nearAt(myHome()?.at, me.x, me.z, 3) && !inMyYard(me.x, me.z, 2) : ({ museum: { dist: (x, z) => (inRoom === MUSEUM_LOT && !roomFloor(x, z) ? 0 : Infinity) }, flower: { dist: () => (inRoom === FLOWER_LOT ? 0 : Infinity) }, hall: hallDesk, job: hallDesk, shop: counter, make: bench, furn: furnBench, pharm: pharmBench, orchard: orchardBench, ranch: ranchBench, forge: forgeBench, cafe: cafeBench, gacha: gachaBench, art: easel, town: hallDesk, board: boardSpot, store: storeChest, donate: { dist: (x, z) => Math.hypot(x - DONATE.x, z - DONATE.z) } }[shopOpen]).dist(me.x, me.z) > SHOP_REACH + 1.5))) closeShop(); // 계산대·작업대에서 멀어지면 닫는다
+    if (shopOpen && (onField || (shopOpen === 'deco' ? inRoom !== myLot : shopOpen === 'home' ? !nearAt(myHome()?.at, me.x, me.z, 3) && !inMyYard(me.x, me.z, 2) : ({ museum: { dist: (x, z) => (inRoom === MUSEUM_LOT && !roomFloor(x, z) ? 0 : Infinity) }, flower: { dist: () => (inRoom === FLOWER_LOT ? 0 : Infinity) }, hall: hallDesk, job: hallDesk, shop: counter, make: bench, furn: furnBench, pharm: pharmBench, orchard: orchardBench, ranch: ranchBench, forge: forgeBench, cafe: cafeBench, gacha: gachaBench, train: trainBench, art: easel, town: hallDesk, board: boardSpot, store: storeChest, donate: { dist: (x, z) => Math.hypot(x - DONATE.x, z - DONATE.z) } }[shopOpen]).dist(me.x, me.z) > SHOP_REACH + 1.5))) closeShop(); // 계산대·작업대에서 멀어지면 닫는다
     const shut = door?.in && door.in !== myLot && homeList.get(door.in).home.door; // 남의 집 문 표지
     const chairNear = !grab && !door && inRoom === SALON_LOT && !local.sitting && salonChairNear(me.x, me.z) >= 0;
     const accNear = !grab && !door && inRoom === CLOTHES_LOT && accShopNear(me.x, me.z); // 소품샵 진열대 앞
@@ -9353,7 +9392,7 @@ function updateMe(dt) {
     if (seatHere) ui.pickBtn.classList.remove('hidden');
     if (chairNear) ui.pickBtn.classList.remove('hidden');
     if (artFrameNear(me.x, me.z) >= 0 || starNear(me.x, me.z)) ui.pickBtn.classList.remove('hidden'); // 미술관 액자 앞: 그림 보기
-    const label = catchable ? `${ICO.grab}<span>X 잡기</span>` : door?.museum ? `${ICO.door}<span>X ${MUSEUM_ROOMS[door.museum.to].name}${door.museum.to ? '' : '로'} 가기</span>` : door?.stairs != null ? `${door.go.kind === 'stairs' ? ICO.stairs : ICO.ladder}<span>X ${door.go.name}</span>` : door?.visit ? (door.out ? `${ICO.door}<span>X 나가기</span>` : `${{ salon: ICO.salon, clothes: ICO.clothes, smithy: ICO.hammer, townhall: ICO.hall, shop: ICO.shop, workshop: ICO.chair, seed: ICO.flower, museum: ICO.hall, pharmacy: ICO.pill, forge: ICO.anvil, cafe: ICO.cafe, gacha: ICO.gacha, gallery: ICO.palette, ranch: ICO.ranch, orchard: ICO.orchard }[door.visit]}<span>X ${VISITS[door.visit].name} 들어가기</span>`) : accNear ? `${ICO.ribbon}<span>X 소품샵</span>` : dollNear ? `${ICO.clothes}<span>X 옷 보기</span>` : wardrobeNear ? `${ICO.door}<span>X 옷장</span>` : chairNear ? `${ICO.salon}<span>X 의자에 앉기</span>` : clawHere ? `${ICO.claw}<span>X 인형뽑기 (${GACHA_PRICE}원)</span>` : cafeHere ? `${ICO.cafe}<span>X 앉기</span>` : seatHere ? `${ICO.chair}<span>X 앉기</span>` : door ? (shut === 2 ? `${ICO.lock}<span>닫힘</span>` : `${ICO.door}<span>X ${door.in ? '들어가기' : '나가기'}</span>`) : xCat >= 0 ? `${ICO.talk}<span>X ${catNpcs.cats[xCat].def.name}에게 말 걸기</span>` : SELF_SERVE[shopNear] && !catNpcs.onDuty(SELF_SERVE[shopNear]) ? `${ICO.bot}<span>X ${shopNear === 'museum' ? '무인 기증함' : '무인 판매기'}</span>` : shopNear === 'museum' ? `${ICO.hall}<span>X 안내 데스크 (기증)</span>` : shopNear === 'shop' ? `${ICO.cart}<span>X 계산대</span>` : shopNear === 'flower' ? `${ICO.flower}<span>X 꽃 계산대</span>` : shopNear === 'make' ? `${ICO.hammer}<span>X 작업대</span>` : shopNear === 'furn' ? `${ICO.chair}<span>X 공방 작업대</span>` : shopNear === 'pharm' ? `${ICO.flask}<span>X 약제대</span>` : shopNear === 'orchard' ? `${ICO.orchard}<span>X 과수원 장부</span>` : shopNear === 'ranch' ? `${ICO.ranch}<span>X 사육장 장부</span>` : shopNear === 'forge' ? `${ICO.anvil}<span>X 제련대</span>` : shopNear === 'cafe' ? `${ICO.cafe}<span>X 주문 계산대</span>` : shopNear === 'gacha' ? `${ICO.gacha}<span>X 경품 카운터</span>` : shopNear === 'art' ? `${ICO.palette}<span>X 그림 걸기</span>` : shopNear === 'board' ? `${ICO.board}<span>X 마을 게시판</span>` : shopNear === 'desk' ? `${ICO.hall}<span>X 마을회관 창구</span>` : shopNear === 'store' ? `${ICO.box}<span>X 마을 창고</span>` : shopNear === 'donate' ? `${ICO.donate}<span>X 학급 기부함</span>` : shopNear === 'home' ? `${ICO.home}<span>X 우리 ${myHome()?.lv ? '집' : '텐트'}</span>` : shopNear === 'deco' ? `${ICO.chair}<span>X 꾸미기</span>` : pitch ? (pitch.why ? `${ICO.tent}<span>여기는 안 돼요</span>` : `${ICO.tent}<span>X ${myHome()?.lv ? '집 세우기' : '텐트 치기'}</span>`) : grab ? (dgBoxDiff(drops.get(grab.id)?.f) >= 0 ? `${DG_BOX.icon}<span>X 열기</span>` : `${FRUIT_ICON[drops.get(grab.id)?.f] ?? LOOT_BY_ID[drops.get(grab.id)?.f]?.icon ?? (WOOD_BY_ID[drops.get(grab.id)?.f] ? ei('🪵') : ei('🪨'))}<span>X 줍기</span>`) : artFrameNear(me.x, me.z) >= 0 ? `${ICO.image}<span>X 그림 보기</span>` : starNear(me.x, me.z) ? `${ICO.trophy}<span>X 이번 주 그림</span>` : site ? `${ICO.hammer}<span>X 공사</span>` : `${ICO.shake}<span>X 흔들기</span>`;
+    const label = catchable ? `${ICO.grab}<span>X 잡기</span>` : door?.museum ? `${ICO.door}<span>X ${MUSEUM_ROOMS[door.museum.to].name}${door.museum.to ? '' : '로'} 가기</span>` : door?.stairs != null ? `${door.go.kind === 'stairs' ? ICO.stairs : ICO.ladder}<span>X ${door.go.name}</span>` : door?.visit ? (door.out ? `${ICO.door}<span>X 나가기</span>` : `${{ salon: ICO.salon, clothes: ICO.clothes, smithy: ICO.hammer, townhall: ICO.hall, shop: ICO.shop, workshop: ICO.chair, seed: ICO.flower, museum: ICO.hall, pharmacy: ICO.pill, forge: ICO.anvil, cafe: ICO.cafe, gacha: ICO.gacha, training: ICO.train, gallery: ICO.palette, ranch: ICO.ranch, orchard: ICO.orchard }[door.visit]}<span>X ${VISITS[door.visit].name} 들어가기</span>`) : accNear ? `${ICO.ribbon}<span>X 소품샵</span>` : dollNear ? `${ICO.clothes}<span>X 옷 보기</span>` : wardrobeNear ? `${ICO.door}<span>X 옷장</span>` : chairNear ? `${ICO.salon}<span>X 의자에 앉기</span>` : clawHere ? `${ICO.claw}<span>X 인형뽑기 (${GACHA_PRICE}원)</span>` : cafeHere ? `${ICO.cafe}<span>X 앉기</span>` : seatHere ? `${ICO.chair}<span>X 앉기</span>` : door ? (shut === 2 ? `${ICO.lock}<span>닫힘</span>` : `${ICO.door}<span>X ${door.in ? '들어가기' : '나가기'}</span>`) : xCat >= 0 ? `${ICO.talk}<span>X ${catNpcs.cats[xCat].def.name}에게 말 걸기</span>` : SELF_SERVE[shopNear] && !catNpcs.onDuty(SELF_SERVE[shopNear]) ? `${ICO.bot}<span>X ${shopNear === 'museum' ? '무인 기증함' : '무인 판매기'}</span>` : shopNear === 'museum' ? `${ICO.hall}<span>X 안내 데스크 (기증)</span>` : shopNear === 'shop' ? `${ICO.cart}<span>X 계산대</span>` : shopNear === 'flower' ? `${ICO.flower}<span>X 꽃 계산대</span>` : shopNear === 'make' ? `${ICO.hammer}<span>X 작업대</span>` : shopNear === 'furn' ? `${ICO.chair}<span>X 공방 작업대</span>` : shopNear === 'pharm' ? `${ICO.flask}<span>X 약제대</span>` : shopNear === 'orchard' ? `${ICO.orchard}<span>X 과수원 장부</span>` : shopNear === 'ranch' ? `${ICO.ranch}<span>X 사육장 장부</span>` : shopNear === 'forge' ? `${ICO.anvil}<span>X 제련대</span>` : shopNear === 'cafe' ? `${ICO.cafe}<span>X 주문 계산대</span>` : shopNear === 'gacha' ? `${ICO.gacha}<span>X 경품 카운터</span>` : shopNear === 'train' ? `${ICO.train}<span>X 훈련 접수대</span>` : shopNear === 'art' ? `${ICO.palette}<span>X 그림 걸기</span>` : shopNear === 'board' ? `${ICO.board}<span>X 마을 게시판</span>` : shopNear === 'desk' ? `${ICO.hall}<span>X 마을회관 창구</span>` : shopNear === 'store' ? `${ICO.box}<span>X 마을 창고</span>` : shopNear === 'donate' ? `${ICO.donate}<span>X 학급 기부함</span>` : shopNear === 'home' ? `${ICO.home}<span>X 우리 ${myHome()?.lv ? '집' : '텐트'}</span>` : shopNear === 'deco' ? `${ICO.chair}<span>X 꾸미기</span>` : pitch ? (pitch.why ? `${ICO.tent}<span>여기는 안 돼요</span>` : `${ICO.tent}<span>X ${myHome()?.lv ? '집 세우기' : '텐트 치기'}</span>`) : grab ? (dgBoxDiff(drops.get(grab.id)?.f) >= 0 ? `${DG_BOX.icon}<span>X 열기</span>` : `${FRUIT_ICON[drops.get(grab.id)?.f] ?? LOOT_BY_ID[drops.get(grab.id)?.f]?.icon ?? (WOOD_BY_ID[drops.get(grab.id)?.f] ? ei('🪵') : ei('🪨'))}<span>X 줍기</span>`) : artFrameNear(me.x, me.z) >= 0 ? `${ICO.image}<span>X 그림 보기</span>` : starNear(me.x, me.z) ? `${ICO.trophy}<span>X 이번 주 그림</span>` : site ? `${ICO.hammer}<span>X 공사</span>` : `${ICO.shake}<span>X 흔들기</span>`;
     // 공사 창을 연 채 표지판에서 멀어지면 닫는다
     if (buildOpen) { const g = buildAt ?? signOf(buildOpen); if (onField || Math.hypot(me.x - g.x, me.z - g.z) > BUILD_REACH + 1.5) closeBuild(); }
     if (ui.pickBtn.dataset.label !== label) { ui.pickBtn.dataset.label = label; ui.pickBtn.innerHTML = label; }

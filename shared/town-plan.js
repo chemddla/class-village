@@ -129,7 +129,7 @@ export const PLAN_PLOTS = [
   pair('b2b', '가게 블록 A', 3, 32, 19, '장난감 가게', '문구점', { cut: true })[1], // 북쪽은 사육장 뒤라 3번 길을 보는 남쪽 터만 (길이 Lv3 에 나서 Lv3)
   { id: 'tri1', name: '삼각 꽃밭 터', use: '삼각 꽃밭 (대각선 대로가 자른 블록 귀퉁이)', lv: 2, x: 30, z: 25, w: 4.5, d: 3.5, door: 'w' },
   { id: 'tri2', name: '삼각 쉼터 터', use: '삼각 쉼터·작은 분수', lv: 2, x: 20, z: 31.5, w: 4.5, d: 3.5, door: 's' },
-  { id: 'river2', name: '강변 가게 2 터', use: '대장간 부품 가게', lv: 2, x: 35.5, z: -2.5, w: 6.5, d: 6, door: 's' },
+  { id: 'river2', name: '강변 가게 2 터', use: '훈련소 (2026-12-24 세움 · shared/world.js PLOTS training)', lv: 2, x: 35.5, z: -2.5, w: 6.5, d: 6, door: 's' },
   { id: 'river3', name: '강변 가게 3 터', use: '도구 대여점', lv: 2, x: 43.25, z: -2.5, w: 6.5, d: 6, door: 's' },
   // Lv3 공원·운동장
   { id: 'cPark', name: '중앙 공원 터', use: '중앙 공원 (남쪽 연못을 품은 잔디밭·정자·산책길) · 블록 넷', lv: 3, x: 31.25, z: 67.75, w: 26.5, d: 26.5, door: 'n' },

@@ -305,6 +305,7 @@ export function roomAt(x, z) {
   if (Math.abs(x - WORKSHOP_ROOM.x) < 5 && Math.abs(z - WORKSHOP_ROOM.z) < 10) return WORKSHOP_LOT; // 상점 서쪽 (상점보다 먼저: 상점 칸 끝과 겹친다)
   if (Math.abs(x - SHOP_ROOM.x) < 12 && Math.abs(z - SHOP_ROOM.z) < 10) return SHOP_LOT;
   if (annexLot(x, z)) return annexLot(x, z);
+  if (Math.abs(x - TRAIN_ROOM.x) < 10 && Math.abs(z - TRAIN_ROOM.z) < 4.8) return TRAIN_LOT; // 집 방들(z -290 까지)과 가게 방들(z -300 부터) 사이 빈 띠
   if (z > -189.4 && z < -171 && x > -32 && x < 52) return MUSEUM_LOT;
   if (z > -189.4 && z < -171 && Math.abs(x - RANCH_ROOM.x) < 10) return RANCH_LOT; // 박물관 띠 동쪽 끝 (대결장은 x 86 너머)
   if (z > -189.4 && z < -171 && Math.abs(x - GALLERY_ROOM.x) < 10) return GALLERY_LOT; // 박물관 띠 서쪽 끝, 과수원 관리소 바깥
@@ -691,6 +692,27 @@ export function gachaBlocked(x, z, r = 0.3) {
   if (Math.abs(x - R.x) > R.w / 2 - r - 0.1 || Math.abs(z - R.z) > R.d / 2 - r - 0.1) return true;
   return GACHA_SOLIDS.some(([sx, sz, w, d]) => Math.abs(x - sx) < w / 2 + r && Math.abs(z - sz) < d / 2 + r);
 }
+// ── 훈련소 안 ── 집 방들(z -290 까지)과 가게 방들(z -300 부터) 사이 빈 띠 (훈련소가 Lv1 로 서면 남쪽 문으로 들어간다). 앞(문 쪽)이 +z
+// 뒤 벽 가운데 훈련 접수대 (뒤 퀘스트 판) · 뒤 왼쪽 과녁 · 왼쪽 벽 무기 걸이 · 오른쪽 짚 허수아비 둘 · 앞 구석 짚단과 목검 통 · 가운데 둥근 대련 매트 (client/src/train-room.js)
+export const TRAIN_LOT = 84;
+export const TRAIN_ROOM = { x: 0, z: -295, w: 10, d: 8 };
+export const TRAIN_COUNTER = { x: 0, z: -297.6, w: 2.6, d: 0.8 }; // 훈련 접수대 (shared/world.js TRAIN_BENCH 와 같은 자리)
+export const TRAIN_DUMMIES = [[3.6, -296.6], [3.6, -294.4]]; // 짚 허수아비 (왼쪽을 본다)
+export const TRAIN_SOLIDS = [
+  [TRAIN_COUNTER.x, TRAIN_COUNTER.z, TRAIN_COUNTER.w, TRAIN_COUNTER.d],
+  [-3.5, -298.2, 1.3, 1.0], // 뒤 왼쪽 과녁
+  [-4.6, -295.2, 0.6, 2.8], // 왼쪽 벽 무기 걸이
+  ...TRAIN_DUMMIES.map(([x, z]) => [x, z, 0.6, 0.6]),
+  [4.25, -291.75, 1.1, 0.9], // 앞 오른쪽 짚단
+  [-4.3, -291.7, 0.7, 0.7], // 앞 왼쪽 목검 통
+];
+export const TRAIN_IN = [TRAIN_ROOM.x, TRAIN_ROOM.z + TRAIN_ROOM.d / 2 - 0.5];
+export const TRAIN_OUT = doorOut('training');
+export function trainBlocked(x, z, r = 0.3) {
+  const R = TRAIN_ROOM;
+  if (Math.abs(x - R.x) > R.w / 2 - r - 0.1 || Math.abs(z - R.z) > R.d / 2 - r - 0.1) return true;
+  return TRAIN_SOLIDS.some(([sx, sz, w, d]) => Math.abs(x - sx) < w / 2 + r && Math.abs(z - sz) < d / 2 + r);
+}
 // ── 미술관 안 ── 박물관 띠(z -172 ~ -189) 서쪽 끝, 과수원 관리소 바깥 (미술관이 Lv1 로 서면 서쪽 문으로 들어간다). 앞(문 쪽)이 +z
 // 흰 벽 + 나무 징두리 · 뒤 벽과 양옆 벽에 두 줄로 액자 42개 (학생마다 한 장, shared/gallery.js hangOrder 차례로) · 가운데 이젤 (그리기 · 사진 올리기)
 // 이젤 옆 물감 탁자 · 양옆 감상 의자 · 앞 구석 화분 (client/src/gallery-room.js)
@@ -747,6 +769,7 @@ export const VISITS = {
   forge: { lot: FORGE_LOT, in: FORGE_IN, out: FORGE_OUT, blocked: forgeBlocked, name: '제련소' },
   gallery: { lot: GALLERY_LOT, in: GALLERY_IN, out: GALLERY_OUT, blocked: galleryBlocked, name: '미술관' },
   gacha: { lot: GACHA_LOT, in: GACHA_IN, out: GACHA_OUT, blocked: gachaBlocked, name: '가차샵' },
+  training: { lot: TRAIN_LOT, in: TRAIN_IN, out: TRAIN_OUT, blocked: trainBlocked, name: '훈련소' },
   cafe: { lot: CAFE_LOT, in: CAFE_IN, out: CAFE_OUT, blocked: cafeBlocked, name: '카페', reach: 1.2 }, // 문 앞 테라스 의자에서 '앉기'가 먼저 나오게 문 앞 범위를 좁힌다
   ranch: { lot: RANCH_LOT, in: RANCH_IN, out: hutDoor(PLOTS.find((p) => p.id === 'ranch')), blocked: ranchBlocked, name: '사육장 관리소', reach: 1.6 },
   orchard: { lot: ORCHARD_LOT, in: ORCHARD_IN, out: hutDoor(PLOTS.find((p) => p.id === 'orchard')), blocked: orchardBlocked, name: '과수원 관리소', reach: 1.6 },

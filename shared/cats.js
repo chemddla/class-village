@@ -17,7 +17,7 @@ export const CATS = [
   { coat: 'norwegian', name: '노르', angle: 5.925, likes: ['fish', 'chop'], weapon: 'dagger', job2: 'woodKnife', mood: 'chatty', home: 'townhall' }, // 도적 · 숲 고양이는 물가·나무
   // size: 몸 크기 배율 (없으면 1)
   { coat: 'persian', name: '페르', angle: 0.6125, likes: ['water', 'shake'], weapon: 'staff', job2: 'frostBook', mood: 'calm', home: 'clothes' }, // 마법사 · 점잖은 페르시안은 꽃 물 주기·과일 따기
-  { coat: 'mainecoon', name: '메인쿤', angle: 3.7375, likes: ['chop', 'mine'], weapon: 'club', job2: 'greatSword', mood: 'sturdy', home: 'smithy', size: 1.1 }, // 전사 · 덩치 큰 메인쿤은 힘쓰는 일
+  { coat: 'mainecoon', name: '메인쿤', angle: 3.7375, likes: ['chop', 'mine'], weapon: 'club', job2: 'greatSword', mood: 'sturdy', home: 'training', size: 1.1 }, // 전사 · 덩치 큰 메인쿤은 훈련 대장 (2026-12-24 작업장 → 훈련소)
   { coat: 'sphynx', name: '스핑', angle: 1.2375, likes: ['shake', 'gather'], weapon: 'staff', job2: 'stormBand', mood: 'cozy', home: 'pharmacy' }, // 마법사 · 추위를 타서 따뜻한 것만 찾는다
   { coat: 'bengal', name: '벵갈', angle: 1.8625, likes: ['fish', 'hunt'], weapon: 'dagger', job2: 'windDagger', mood: 'sporty', home: 'lighthouse' }, // 도적 · 물을 좋아하는 운동꾼
   { coat: 'scottish', name: '스코', angle: 2.4875, likes: ['gather', 'water'], weapon: 'bow', job2: 'longBow', mood: 'cuddly', home: 'clothes' }, // 궁수 · 애교쟁이
@@ -37,11 +37,12 @@ export const CAT_POSTS = {
   // 상점 안 무인 계산대 뒤 (shared/house.js SHOP_IN_COUNTER · 계산대 뒤 막힌 칸): 뒤쪽 빈자리에서 들어간다
   // 계산대 뒤 둥근 나무 의자 둘(client/src/shop-room.js · 자리 윗면 0.65m)에 앉는다 · 앞 의자로 가는 고양이는 오른쪽 벽 쪽으로 돌아 들어간다 (뒤 의자에 앉은 고양이를 지나지 않게)
   shop: { open: 'shop', spots: [[-55.7, -308.6, -57.5, -308.6, { via: [[-55.4, -310.45]], seat: 0.65 }], [-55.7, -307.75, -57.5, -307.75, { via: [[-55.4, -310.45], [-55.1, -309.6], [-55.1, -307.75]], seat: 0.65 }]] },
-  smithy: { open: 'make', spots: [[62.1, -312.5, 60, -312.1], [58.2, -312.5, 60, -312.1]] }, // 작업장 안 장인 작업대 양끝 (shared/house.js SMITHY_BENCH)
+  smithy: { open: 'make', spots: [[62.1, -312.5, 60, -312.1]] }, // 작업장 안 장인 작업대 오른쪽 끝 (shared/house.js SMITHY_BENCH)
   workshop: { open: 'furn', spots: [[-74.9, -312.5, -77, -312.1]] }, // 가구 공방 안 공방 작업대 오른쪽 끝 (shared/house.js WORKSHOP_BENCH)
   pharmacy: { open: 'pharm', spots: [[47.0, -312.3, 45.6, -310.8]] }, // 약국 안 계산대(약제대) 오른쪽 끝 (shared/house.js PHARM_COUNTER) · 말을 걸면 물약 만들기
   cafe: { open: 'cafe', spots: [[-42.85, -312.55, -44, -310.9]] }, // 카페 안 주문 계산대 오른쪽 끝 (shared/house.js CAFE_COUNTER) · 말을 걸면 주문 창
   forge: { open: 'forge', spots: [[78.85, -312.55, 77.6, -311.3], [75.15, -312.55, 76.4, -311.3]] }, // 제련소 안 제련대 양끝 (shared/house.js FORGE_COUNTER)
+  training: { open: 'train', spots: [[1.85, -297.9, 0.6, -296.4]] }, // 훈련소 안 훈련 접수대 오른쪽 끝 (shared/house.js TRAIN_COUNTER) · 말을 걸면 퀘스트 받기
   // 마을회관: 안 민원 창구 1·2 뒤 (shared/house.js HALL_DESKS · 창구 끝을 돌아 들어간다). 창은 창구 하나로 합쳐 긴 창구 어디 앞에서든 (shared/house.js hallDeskNear)
   // 창구 뒤 둥근 의자(HALL_DESKS · 자리 윗면 0.5m)에 앉는다
   // 담당 차례(CATS 순서)대로 자리: 첫째 노르 → 창구 2 (마을 꾸미기 탭으로 엶) · 둘째 먼치킨 → 창구 1 (집 창구 탭으로 엶: 집 상담: 텐트 키트 · 넓히기 · 이사 · shared/house.js HOME_DESK)

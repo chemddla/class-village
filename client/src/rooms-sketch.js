@@ -1,8 +1,8 @@
-// 건물 안 시안 화면 (client/rooms.html?r=smithy|workshop|shop|hall|salon|clothes|flower|pharm|forge|gallery|cafe|gacha|ranch|orchard|museum&f=0~3)
+// 건물 안 시안 화면 (client/rooms.html?r=smithy|workshop|shop|hall|salon|clothes|flower|pharm|forge|gallery|cafe|gacha|training|ranch|orchard|museum&f=0~3)
 // 게임 속 방 그림 그대로, 문 쪽 위에서 내려다본다 · 점검용: 콘솔에서 view(px, py, pz, tx, ty, tz) 로 카메라 옮기기
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { SMITHY_ROOM, WORKSHOP_ROOM, SHOP_ROOM, HALL_ROOM, SALON_ROOM, CLOTHES_ROOM, FLOWER_ROOM, PHARM_ROOM, FORGE_ROOM, GALLERY_ROOM, CAFE_ROOM, GACHA_ROOM, RANCH_ROOM, ORCHARD_ROOM, MUSEUM_ROOMS } from '../../shared/house.js';
+import { SMITHY_ROOM, WORKSHOP_ROOM, SHOP_ROOM, HALL_ROOM, SALON_ROOM, CLOTHES_ROOM, FLOWER_ROOM, PHARM_ROOM, FORGE_ROOM, GALLERY_ROOM, CAFE_ROOM, GACHA_ROOM, TRAIN_ROOM, RANCH_ROOM, ORCHARD_ROOM, MUSEUM_ROOMS } from '../../shared/house.js';
 import { FISH, BUGS, FOSSILS } from '../../shared/world.js';
 import { clothesStock, clothesDay } from '../../shared/clothes.js';
 import { createSmithyView } from './smithy.js';
@@ -16,6 +16,7 @@ import { createPharmView } from './pharm-room.js';
 import { createForgeView } from './forge-room.js';
 import { createCafeView } from './cafe-room.js';
 import { createGachaView } from './gacha-room.js';
+import { createTrainView } from './train-room.js';
 import { createGalleryView } from './gallery-room.js';
 import { createBarnView } from './barn-room.js';
 import { createMuseumView } from './museum-room.js';
@@ -51,13 +52,14 @@ const ROOMS = {
   forge: [FORGE_ROOM, (s) => createForgeView(s).show(true)],
   cafe: [CAFE_ROOM, (s) => createCafeView(s).show(true)],
   gacha: [GACHA_ROOM, (s) => createGachaView(s).show(true)],
+  training: [TRAIN_ROOM, (s) => createTrainView(s).show(true)],
   gallery: [GALLERY_ROOM, (s) => { const v = createGalleryView(s); const a = sampleArt(); v.show(true); v.update(a); if (!q.has('empty')) v.setBest({ ...a.s3, like: 12 }); return v; }],
   ranch: [RANCH_ROOM, (s) => createBarnView(s).show('ranch')],
   orchard: [ORCHARD_ROOM, (s) => createBarnView(s).show('orchard')],
   museum: [MUSEUM_ROOMS[floor], (s) => { const v = createMuseumView(s); v.update({ fish: all(FISH.filter((_, i) => i % 2 === 0)), bug: all(BUGS.filter((_, i) => i % 2 === 0)), fossil: all(FOSSILS.filter((_, i) => i % 2 === 0)) }, 3); v.show(true, floor); return v; }],
 };
 const [R, make] = ROOMS[key];
-const NAMES = { smithy: '작업장', workshop: '가구 공방', shop: '상점', hall: '마을회관', salon: '미용실', clothes: '옷가게', flower: '꽃집', pharm: '약국', forge: '제련소', cafe: '카페', gallery: '미술관', ranch: '사육장', orchard: '공동 과수원', museum: '박물관' };
+const NAMES = { smithy: '작업장', workshop: '가구 공방', shop: '상점', hall: '마을회관', salon: '미용실', clothes: '옷가게', flower: '꽃집', pharm: '약국', forge: '제련소', cafe: '카페', gallery: '미술관', training: '훈련소', ranch: '사육장', orchard: '공동 과수원', museum: '박물관' };
 document.getElementById('title').firstChild.textContent = `${NAMES[key] ?? key} 안 시안`;
 document.querySelector('#title span').insertAdjacentHTML('beforeend', '<br>' + Object.keys(ROOMS).map((k) => `<a href="?r=${k}" style="color:inherit">${NAMES[k] ?? k}</a>`).join(' · '));
 const canvas = document.getElementById('c');
