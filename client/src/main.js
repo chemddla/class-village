@@ -2911,7 +2911,10 @@ const seenLoot = new Set(); // 줍기 알림에 쓰임새를 붙인 재료
 // 가방에 든 장비 목록 정하기 (부서진 도구는 뺀다)
 function setInvItems(list) {
   invItems = list.filter((t) => !toolBroken(TOOLS[t]) && EQUIPMENT[TOOLS[t]]); // 아직 모형이 없는 도구(다른 갈래 2차 무기)는 숨긴다
-  if (!local.equip || !invItems.includes(local.equip)) equipTool(myWeapon()); // 들 것이 없어졌거나 맨손이면 무기를
+  if (local.equip && invItems.includes(local.equip)) return;
+  // 들 것이 없어졌거나 맨손이면 무기를. 휘두르다 부서졌으면 동작이 끝난 뒤 바꿔 든다 (updateMe · 부서진 도구를 계속 들고 있던 것)
+  if (local.actLeft > 0 && !onArena) local.equip = myWeapon();
+  else equipTool(myWeapon());
 }
 // 생활 도구를 한 번 썼다: 닳게 하고, 다 닳으면 부서진다 (낚싯대는 그 낚시를 마친 뒤에 부서진다)
 function wearTool(name) {
@@ -3722,7 +3725,7 @@ if (!store.get(localStorage, 'daggerGiven')) {
 // 생활 도구(도끼·낚싯대)는 따로 생활 도구 칸에 있고, 퀵슬롯(1~4)에는 무기만 넣는다
 const LIFE_ITEMS = [TOOLS.indexOf('axe'), TOOLS.indexOf('pickaxe'), TOOLS.indexOf('rod'), TOOLS.indexOf('net'), TOOLS.indexOf('shovel'), TOOLS.indexOf('can'), TOOLS.indexOf('slingshot')];
 const isLifeItem = (t) => LIFE_ITEMS.includes(t);
-// 생활 도구 칸 (장비 창 오른쪽): 칸마다 생활 도구 번호 또는 null. 넣은 것만 아래 생활 도구 줄·R 에 나오고 가방 칸을 차지하지 않는다
+// 생활 도구 칸 (장비 창 오른쪽): 칸마다 생활 도구 번호 또는 null. 넣은 것만 T 로 차례로 들고 가방 칸을 차지하지 않는다
 const LIFE_SLOTS = 8;
 const readLife = (v) => (Array.isArray(v)
   ? Array.from({ length: LIFE_SLOTS }, (_, i) => (isLifeItem(v[i]) ? v[i] : null))
@@ -3774,6 +3777,8 @@ function takeTools(qs, old) {
   applyOwn(); // 무기 칸이 바뀌었으면 그 무기를 든다 · 칸 그림도 새로
 }
 const lifeTools = () => lifeQuick.filter((t) => t !== null && invItems.includes(t));
+let lastLife = null; // 마지막에 든 생활 도구
+const shownLife = () => { const l = lifeTools(); return l.includes(lastLife) ? lastLife : l[0]; }; // 아래쪽 줄에 보이는 생활 도구 하나 (없으면 undefined)
 const slotItem = (i) => (quick[i] !== null && invItems.includes(quick[i]) && !isLifeItem(quick[i]) ? quick[i] : null); // 가방에 없는 장비·생활 도구는 빈칸으로 본다
 
 // 평소 손에 드는 무기: 마지막에 든 무기, 없으면 장비 창 무기 칸에서 쓸 수 있는 가장 좋은 것 (없으면 0 = 맨손)
@@ -3798,7 +3803,9 @@ showLife(null);
 function holdTool(t) {
   if (local.tool === t) return;
   local.tool = t;
+  if (isLifeItem(t)) lastLife = t;
   me?.setTool(t);
+  renderQuick(); // 아래쪽 줄에는 손에 든 생활 도구가 보인다
 }
 // 새로 받은 2차 무기를 쥘 수 있게 되었으면 쥔다 (job2Tool 메시지 · 2차 직업이 바뀐 때)
 function holdJob2Tool(tries = 15) {
@@ -3824,11 +3831,13 @@ function equipTool(t) {
   renderQuick();
   renderInv();
 }
-// T: 무기 → 도끼 → 낚싯대 → … → 무기 (생활 도구를 든 채 돌아다닐 수 있다)
+// T·생활 도구 칸 누르기: 무기를 들고 있으면 보이는 생활 도구를 들고, 생활 도구를 들고 있으면 장비 창 칸 차례로 다음 것을 든다 (무기는 Z·무기 칸으로 다시 든다)
 function nextLifeTool() {
-  const list = [myWeapon(), ...lifeTools()];
-  const i = list.indexOf(local.equip);
-  equipTool(list[(i + 1) % list.length]);
+  if (local.fishing) stopFishing();
+  const list = lifeTools();
+  if (!list.length) { toast('장비 창에 넣은 생활 도구가 없어요'); return; }
+  const i = list.indexOf(local.tool);
+  equipTool(i < 0 ? shownLife() : list[(i + 1) % list.length]);
 }
 // 생활 도구·무기 칸 아래의 내구도 막대 (많이 닳으면 빨갛게). 닳지 않는 도구면 빈 글자
 function durabilityBar(t) {
@@ -3938,17 +3947,18 @@ function renderUse() {
 }
 function renderQuick() {
   ui.quick.innerHTML = '';
-  // 생활 도구 칸 (T) — 누르면 들고, 든 것을 다시 누르면 내려놓고 무기를 든다 (무기 칸은 없다: 장비 창에서)
+  // 생활 도구 칸 (T): 지금(마지막에) 든 것 하나만. 누르면 T 와 같다 (자판이 없는 태블릿도 바꿀 수 있게)
   const life = document.createElement('div');
   life.className = 'life-group';
-  for (const t of lifeTools()) {
+  const t = shownLife();
+  if (t !== undefined) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = t === local.equip ? 'on' : '';
-    b.title = `${toolLabel(TOOLS[t])} (생활 도구)`;
+    b.className = t === local.tool ? 'on' : '';
+    b.title = `${toolLabel(TOOLS[t])} (생활 도구 · 누르면 ${t === local.tool ? '다음 도구로 바꾸기' : '들기'})`;
     b.innerHTML = toolIcon(TOOLS[t]) + durabilityBar(t);
     b.title += duraText(t);
-    b.onclick = () => equipTool(t === local.equip ? myWeapon() : t);
+    b.onclick = nextLifeTool;
     life.appendChild(b);
   }
   const rk = document.createElement('span');
@@ -3956,14 +3966,14 @@ function renderQuick() {
   rk.textContent = 'T';
   life.appendChild(rk);
   ui.quick.appendChild(life);
-  // 지금 쓰는 무기 칸 (생활 도구와 소모품 칸 사이): 생활 도구를 들고 있으면 눌러서 무기를 다시 든다. 무기 바꾸기는 장비 창에서
+  // 지금 쓰는 무기 칸 (생활 도구와 소모품 칸 사이): 생활 도구를 들고 있으면 눌러서 무기를 다시 든다 (무기가 없으면 맨손). 무기 바꾸기는 장비 창에서
   const w = myWeapon();
   const wb = document.createElement('button');
   wb.type = 'button';
-  wb.className = `weapon-cell${w ? (w === local.equip ? ' on' : '') : ' empty'}`;
+  wb.className = `weapon-cell${w ? (w === local.tool ? ' on' : '') : ' empty'}`;
   wb.title = w ? `${toolLabel(TOOLS[w])} (지금 쓰는 무기${w === local.equip ? '' : ' · 눌러서 들기'})${duraText(w)}` : '무기가 없어요 (장비 창에서 무기를 넣어요)';
   wb.innerHTML = w ? toolIcon(TOOLS[w]) + durabilityBar(w) : '';
-  wb.onclick = () => { if (w && w !== local.equip) equipTool(w); };
+  wb.onclick = () => { if (w !== local.equip) equipTool(w); };
   ui.quick.appendChild(wb);
   ui.quick.appendChild(useGroupEl()); // 소모품 칸 1~4
   renderUse();
@@ -7013,7 +7023,6 @@ const input = createInput({
     else if (EMOTES[name] !== undefined) startAct(EMOTES[name]);
     else if (name === 'lifeTool') {
       if (onArena) { duelReload(); return; } // 대결장: R 은 화살 채우기
-      if (local.fishing) stopFishing();
       nextLifeTool();
     } else if (/^use[1-4]$/.test(name)) {
       if (!onArena) eatSlot(Number(name[3]) - 1); // 숫자 키 1~4: 소모품 칸 먹기
