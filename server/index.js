@@ -12,7 +12,7 @@ import {
   FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, flowerSpotItem, MUSHROOMS, FISH, BUGS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, inOrchard, SEEDS, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
   PORTALS, PORTAL, portalArrive, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, gatherXp, MONSTERS, killXp, shareXp, shareBonus, levelOf, xpAt, afterDeath, JOBS, JOB2, JOB2_LEVEL, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
   ELEMENTS, TELEPORT, canTeleport, PLAYER_STATUS,
-  MQ_VER, mqMigrate, jobActive, questList, TUT_VER, tutMigrate,
+  MQ_VER, mqMigrate, mainTalked, jobActive, questList, MAIN_QUEST, TUT_VER, tutMigrate,
   DOG_NAME, DOG_COATS, DOG_ON, dogCoat, dogOn,
 } from '../shared/world.js';
 // 11-30 꽃 키우기 전 꺾은 꽃 이름 → 지금 이름 (보라 장미는 없어서 보라 튤립)
@@ -191,6 +191,7 @@ const Player = schema({
   tut: 'uint8', // 튜토리얼에서 다 한 단계 수 (client/src/shop.js TUT)
   mq: 'uint8', // 메인 퀘스트에서 다 한 단계 수 (shared/world.js MAIN_QUEST, client/src/shop.js MAIN)
   tq: 'string', // 훈련소에서 받은 직업·스킬 퀘스트 id 를 쉼표로 (shared/world.js trainQuests). 받아야 쌓인다
+  mt: 'uint8', // 메인 퀘스트로 고양이와 나눈 이야기 수: 부탁 받기 · 알리기 (shared/world.js mainTalk)
   fps: 'uint8', // 선생님 관찰용 (tools/observe.js): 화면이 10초마다 알려 주는 평균 FPS · 가장 느린 0.5초의 FPS · 가장 긴 장면(×10ms) · 화질
   fpsLow: 'uint8',
   hitch: 'uint8',
@@ -2158,7 +2159,7 @@ class VillageRoom extends Room {
     const who = p && this.who?.get(sessionId);
     if (!who) return;
     classes.storeSave(this.classCode || '_guest', who.id, {
-      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, tutv: TUT_VER, mq: p.mq, mqv: MQ_VER, tq: p.tq, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, jq: p.jq, js: p.js, jn: p.jn, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, ti: p.ti, tt: p.tt, st: Object.fromEntries(p.st ?? []), en: p.en, ar: p.ar === AMMO_OLD ? undefined : p.ar, bo: p.bo === AMMO_OLD ? undefined : p.bo, du: who.du ?? undefined, ks: who.ks === null ? undefined : who.ks ?? 0, qs: who.qs === null ? undefined : who.qs ?? 0, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, ms: who.ms, ml: who.ml,
+      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, tutv: TUT_VER, mq: p.mq, mqv: MQ_VER, mt: p.mt, tq: p.tq, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, jq: p.jq, js: p.js, jn: p.jn, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, ti: p.ti, tt: p.tt, st: Object.fromEntries(p.st ?? []), en: p.en, ar: p.ar === AMMO_OLD ? undefined : p.ar, bo: p.bo === AMMO_OLD ? undefined : p.bo, du: who.du ?? undefined, ks: who.ks === null ? undefined : who.ks ?? 0, qs: who.qs === null ? undefined : who.qs ?? 0, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, ms: who.ms, ml: who.ml,
     });
   }
   saveAll() {
@@ -2179,6 +2180,7 @@ class VillageRoom extends Room {
     p.up = upList(save.up).join(',');
     p.tut = Math.min(TUT_MAX, tutMigrate(n(save.tut, TUT_MAX), n(save.tutv, TUT_VER))); // 튜토리얼에 단계를 끼워 넣은 판이면 새 차례로 옮긴다 (shared/world.js TUT_INSERTS)
     p.mq = Math.min(MQ_MAX, mqMigrate(n(save.mq, MQ_MAX), n(save.mqv, MQ_VER))); // 메인 퀘스트에 단계를 끼워 넣은 판이면 새 차례로 옮긴다 (shared/world.js MQ_INSERTS)
+    p.mt = save.mt === undefined ? mainTalked(p.mq) : n(save.mt, MAIN_QUEST.length * 2);
     p.sk = skillList(save.sk).join(',');
     p.qk = n(save.qk, 255);
     p.pk = n(save.pk, 65535);
@@ -2260,6 +2262,7 @@ class VillageRoom extends Room {
     p.up = '';
     p.tut = 0;
     p.mq = 0;
+    p.mt = 0;
     p.tq = '';
     p.sk = '';
     p.qk = 0;

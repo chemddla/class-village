@@ -1,7 +1,7 @@
 // 강타 스킬 퀘스트 검사: node server/quest.check.js
 import assert from 'node:assert/strict';
-import { questKill, questRun, questMana, questDie, checkQuest, questClearAll, tutTo, mainTo, setupShop } from './shop.js';
-import { levelOf, SKILL_QUESTS, PASSIVE_QUESTS, TUT_STEPS, TUT_REWARDS, MAIN_QUEST, MAIN_STEPS, mainFirst, skillOf, MQ_VER, MQ_INSERTS, mqMigrate, toCm } from '../shared/world.js';
+import { questKill, questRun, questMana, questDie, checkQuest, questClearAll, tutTo, mainTo, mainTold, setupShop } from './shop.js';
+import { levelOf, SKILL_QUESTS, PASSIVE_QUESTS, TUT_STEPS, TUT_REWARDS, MAIN_QUEST, MAIN_STEPS, mainFirst, skillOf, MQ_VER, MQ_INSERTS, mqMigrate, mainTalk, mainTalked, mainXp, toCm } from '../shared/world.js';
 import { cannotMake, RECIPE_BY_ID } from '../shared/shop.js';
 
 const xpAt = (lv) => { let x = 0; while (levelOf(x).lv < lv) x += 10; return x; };
@@ -167,25 +167,26 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
   const ch30 = MAIN_QUEST.findIndex((c) => c.lv === 30);
   assert.equal(MAIN_QUEST[ch10].need, 'job');
   assert.equal(MAIN_QUEST[ch30].need, 'j2');
-  const m = { xp: xpAt(1), job: '', j2: '', mq: 0 };
-  assert.ok(!mainTo(m, MAIN_STEPS.length), 'Lv1 에는 1장도 아직 안 열림');
+  const m = { xp: xpAt(1), job: '', j2: '', mq: 0, mt: 0 };
+  const go = (p, n) => { const was = p.mq; while (mainTo(p, n) || (p.mq < n && mainTold(p))); return p.mq > was; }; // 고양이와 이야기도 하면서 n 단계까지
+  assert.ok(!go(m, MAIN_STEPS.length), 'Lv1 에는 1장도 아직 안 열림');
   m.xp = xpAt(9);
-  mainTo(m, MAIN_STEPS.length);
+  go(m, MAIN_STEPS.length);
   assert.equal(m.mq, mainFirst(ch10), 'Lv9 에서 4장 앞까지 (장 경험치로 레벨이 올라도 전직 없이는 멈춤)');
   m.xp = Math.max(m.xp, xpAt(12));
-  mainTo(m, MAIN_STEPS.length);
+  go(m, MAIN_STEPS.length);
   assert.equal(m.mq, mainFirst(ch10), 'Lv10 이 넘어도 전직 전에는 4장이 안 열림');
   m.job = 'warrior';
-  mainTo(m, mainFirst(ch10) + 1);
+  go(m, mainFirst(ch10) + 1);
   assert.equal(m.mq, mainFirst(ch10) + 1, '전직하면 4장이 열림 (화면이 보낸 데까지만)');
   m.xp = Math.max(m.xp, xpAt(35));
-  mainTo(m, MAIN_STEPS.length);
+  go(m, MAIN_STEPS.length);
   assert.equal(m.mq, mainFirst(ch30), 'Lv35 여도 2차 전직 전에는 11장 앞에서 멈춤');
   m.j2 = 'knight';
-  mainTo(m, MAIN_STEPS.length);
+  go(m, MAIN_STEPS.length);
   assert.equal(MAIN_STEPS[m.mq].lv, 40, '2차 전직하면 Lv35 장까지, Lv40 장 앞에서 멈춤');
   const before = m.xp;
-  assert.ok(!mainTo(m, m.mq), '같은 단계는 두 번 못 받음');
+  assert.ok(!go(m, m.mq), '같은 단계는 두 번 못 받음');
   assert.equal(m.xp, before);
   // 장 경험치는 다음 장 레벨까지 사냥 없이 닿을 만큼 크지 않음 (장 사이에 사냥이 든다)
   let x = 0;
@@ -203,6 +204,57 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
     assert.ok(share <= 0.3, `${k + 1}장 경험치가 다음 장까지의 ${Math.round(share * 100)}%`);
   }
   console.log(`메인 퀘스트 ${MAIN_QUEST.length}장 ${MAIN_STEPS.length}단계`);
+}
+// 고양이에게 받아야 넘어가고, 장의 마지막 단계 경험치는 알릴 때 받는다 (합계는 그대로 · 두 번 못 받음)
+{
+  const { CATS } = await import('../shared/cats.js');
+  assert.ok(MAIN_QUEST.every((c) => CATS.some((k) => k.coat === c.cat)), '부탁하는 고양이가 모두 있음');
+  const end = mainFirst(1);
+  const p = { xp: xpAt(1), job: '', j2: '', sk: '', qk: 0, mq: 0, mt: 0, tut: TUT_STEPS };
+  assert.equal(mainTold(p), '', '레벨이 모자라면 못 받음');
+  p.xp = xpAt(3);
+  assert.ok(!mainTo(p, end), '안 받으면 단계가 안 넘어감');
+  const xp0 = p.xp;
+  // 서버 메시지: 그 고양이 가까이에서만 · 화면이 아는 이야기 수가 맞을 때만
+  const on = {};
+  const pos = CATS.map(() => null);
+  const client = { sessionId: 'a', send() {} };
+  setupShop({ onMessage: (k, f) => { on[k] = f; }, state: { players: new Map([['a', p]]) }, cats: { pos } });
+  p.x = p.z = 0;
+  on.questTalk(client, 0);
+  assert.equal(p.mt, 0, '고양이 자리를 모르면 못 받음');
+  const at = CATS.findIndex((c) => c.coat === MAIN_QUEST[0].cat);
+  pos[at] = { x: 9, z: 0 };
+  on.questTalk(client, 0);
+  assert.equal(p.mt, 0, '멀면 못 받음');
+  p.x = toCm(7);
+  for (const bad of [1, '0', null, undefined, 0.5, -1]) on.questTalk(client, bad);
+  assert.equal(p.mt, 0, '이상한 값은 안 받음');
+  on.questTalk(client, 0);
+  assert.equal(p.mt, 1);
+  on.questTalk(client, 1);
+  assert.equal(p.mt, 1, '다 하기 전에는 못 알림');
+  mainTo(p, MAIN_STEPS.length);
+  assert.equal(p.mq, end, '받은 장까지만');
+  assert.equal(p.xp - xp0, mainXp(0, end) - MAIN_STEPS[end - 1].xp, '마지막 단계 몫은 아직');
+  on.questTalk(client, 1);
+  on.questTalk(client, 1);
+  assert.equal(p.mt, 2);
+  assert.equal(p.xp - xp0, mainXp(0, end), '알리면 합계가 같고 한 번만');
+  // 끝까지 가도 합계는 그대로
+  const all = { xp: xpAt(40), job: 'warrior', j2: 'knight', mq: 0, mt: 0 };
+  const x0 = all.xp;
+  while (mainTo(all, MAIN_STEPS.length) || mainTold(all));
+  assert.deepEqual([all.mq, all.mt, all.xp - x0], [MAIN_STEPS.length, MAIN_QUEST.length * 2, mainXp(0, MAIN_STEPS.length)]);
+  assert.equal(mainTalk(all.mq, all.mt, 40, 'warrior', 'knight').say, '');
+  // mt 가 없던 저장
+  assert.deepEqual([0, 1, end, end + 1, MAIN_STEPS.length, 200].map(mainTalked), [0, 1, 2, 3, MAIN_QUEST.length * 2, MAIN_QUEST.length * 2]);
+  // 알린 장에 나중에 끼워 넣은 단계: 그 단계부터 하고, 경험치는 바로 다 받는다
+  const old = { xp: xpAt(5), job: '', j2: '', mq: end - 1, mt: 2 };
+  const y0 = old.xp;
+  assert.deepEqual(mainTalk(old.mq, old.mt, 5, '', ''), { ch: 0, say: 'do' });
+  mainTo(old, MAIN_STEPS.length);
+  assert.deepEqual([old.mq, old.xp - y0], [end, MAIN_STEPS[end - 1].xp]);
 }
 // 생활 경험치: Lv1 은 XP 그대로, 레벨이 오르면 레벨업 경험치를 따라 커진다 (줍기는 덜)
 {

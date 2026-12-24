@@ -4,7 +4,7 @@
 import { ei } from './emoji-icons.js';
 import { askBox } from './ask.js';
 import { brHtml } from './lines.js';
-import { SEED_BY_ID, WOOD_BY_ID, FLOWER_BY_ID, FOSSIL_BY_ID, MUSH_BY_ID, FISH, BUGS, JOB_LEVEL, ARROW, BOLTS, TUT_STEPS, TUT_REWARDS, STONE_UP, JOBS, FIELD_BOSS, MONSTERS, MAIN_QUEST, MAIN_STEPS, mainOpen, JOB2_LEVEL } from '../../shared/world.js';
+import { SEED_BY_ID, WOOD_BY_ID, FLOWER_BY_ID, FOSSIL_BY_ID, MUSH_BY_ID, FISH, BUGS, JOB_LEVEL, ARROW, BOLTS, TUT_STEPS, TUT_REWARDS, STONE_UP, JOBS, FIELD_BOSS, MONSTERS, MAIN_QUEST, mainTalk, mainLimit, mainEndXp, MAIN_STEPS, mainOpen, JOB2_LEVEL } from '../../shared/world.js';
 import { MONEY, GOODS, RECIPES, sellPrice, sellAllSkip, itemName, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, toolSell, BUY_LEVEL, lvGa, POTIONS, LACK, job2MakeStep } from '../../shared/shop.js';
 import { MATS, countMat } from '../../shared/ages.js';
 import { LOOT } from '../../shared/loot.js';
@@ -17,7 +17,8 @@ import { ENH_MAX, ENH_DROP, enhCap, enhKind, enhCost, enhName, enhStep, enhOdds,
 import { WINGS, WING_KEYS, donatedCount, museumTotal, museumStage, toNextStage, MUSEUM_STAGES } from '../../shared/museum.js';
 import { ICO } from './icons.js';
 import { toolSvg, itemSvg, armorSvg } from './item-icons.js';
-import { eul, ro } from '../../shared/josa.js';
+import { eul, iga, ro } from '../../shared/josa.js';
+import { CATS } from '../../shared/cats.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const fmtC = (n) => `${Number(n || 0).toLocaleString('ko-KR')}${MONEY}`;
@@ -290,8 +291,8 @@ export const TUT = [
   { icon: '⌨️', title: '기본 조작키 익히기', go: null, // 2026-12-17 맨 앞에 넣음 (shared/world.js TUT_VER 1)
     text: '<b>← ↑ → ↓</b> 방향키로 걸어요. 두 번 톡톡 누르면 달려요.<br>'
       + '<b>C</b> 점프 · <b>Space</b> 구르기 · <b>Z</b> 공격<br>'
-      + '<b>X</b> 흔들기·줍기·문 열기 · <b>Enter</b> 말하기<br>'
-      + '<b>I</b> 가방 · <b>J</b> 퀘스트 · <b>M</b> 큰 지도<br>'
+      + '<b>X</b> 흔들기·줍기·문 열기 · <b>H</b> 고양이와 이야기<br>'
+      + '<b>Enter</b> 채팅 · <b>I</b> 가방 · <b>J</b> 퀘스트 · <b>M</b> 큰 지도<br>'
       + '키는 메뉴의 <b>키 설정</b>에서 바꿀 수 있어요. 다 읽었으면 <b>알았어요</b>를 눌러요.',
     done: () => false, ack: 'keysAck' },
   { icon: '🌳', title: '나무 흔들기', go: 'tree',
@@ -385,7 +386,7 @@ export const MAIN = [
       '작업대에서 <b>나무 낚싯대</b>(작업장 Lv4부터)를 만들어요. 재료 <b>볼펜 용수철</b>은 들판 몬스터에게서 나와요.<br>강이나 연못 가에서 <b>G</b>로 낚싯줄을 던지고, 찌가 쑥 들어가면 다시 <b>G</b>로 낚아채요.',
       (c) => dexHas(c, FISH_IDS)),
     { icon: '⛺', title: '텐트 키트 받기', go: 'homeDesk',
-      text: '<b>마을회관</b>에 들어가 안쪽 <b>창구</b> 앞에서 <b>X</b>를 누르고 <b>집 창구</b> 탭을 골라요. 담당 고양이 <b>먼치킨</b>에게 <b>G</b>로 말을 걸어도 돼요.<br><b>텐트 키트</b>를 공짜로 받을 수 있어요.',
+      text: '<b>마을회관</b>에 들어가 안쪽 <b>창구</b> 앞에서 <b>X</b>를 누르고 <b>집 창구</b> 탭을 골라요. 담당 고양이 <b>먼치킨</b>에게 <b>H</b>로 말을 걸어도 돼요.<br><b>텐트 키트</b>를 공짜로 받을 수 있어요.',
       done: (c) => c.hasDoor || c.hasKit, blocked: needHall },
     { icon: '🏕️', title: '텐트 치기', go: 'cabin',
       text: '키트를 들고 <b>주택 마을</b>(광장 서쪽 길가의 집 구역)으로 가요. <b>구역 하나에 텐트 하나</b>, 친구 집이 없는 빈 구역에 쳐요.<br>'
@@ -503,10 +504,22 @@ export function mainLock(step, c) {
   return '';
 }
 export function mainAdvance(step, c) {
-  while (step < MAIN_FLAT.length && mainOpen(MAIN_STEPS[step], c.lv, c.job, c.j2) && (MAIN_FLAT[step].done(c) || (MAIN_FLAT[step].ack && c.flags[ackFlag(MAIN_FLAT[step])]) || (MAIN_FLAT[step].blocked?.(c) && c.flags[`blk_${step}`]))) step++;
+  while (step < Math.min(MAIN_FLAT.length, mainLimit(c.mt)) && mainOpen(MAIN_STEPS[step], c.lv, c.job, c.j2) && (MAIN_FLAT[step].done(c) || (MAIN_FLAT[step].ack && c.flags[ackFlag(MAIN_FLAT[step])]) || (MAIN_FLAT[step].blocked?.(c) && c.flags[`blk_${step}`]))) step++;
   return step;
 }
-// 메인 퀘스트 길 안내: 열린 단계면 그 단계의 곳 · 레벨이 모자라면 사냥터 · 1차 전직이 먼저면 작업대 · 2차 전직은 퀘스트 창에서 (가리키지 않음)
+// 지금 고양이와 할 이야기 { ch, say, who 고양이 번호, name } (shared/world.js mainTalk · 튜토리얼을 마치기 전에는 없음)
+export function mainTalkOf(tutStep, mq, c) {
+  const t = tutStep < TUT.length ? { ch: 0, say: '' } : mainTalk(mq, c.mt, c.lv, c.job, c.j2);
+  const who = CATS.findIndex((k) => k.coat === MAIN_QUEST[t.ch]?.cat);
+  return { ...t, who, name: CATS[who]?.name ?? '' };
+}
+// 하는 중에 '어떻게 하더라?' 하고 물으면: 지금 단계 안내 글을 한 줄씩 (꾸밈 태그와 줄 앞 번호는 빼고)
+export function mainHint(mq, c) {
+  const st = MAIN_FLAT[mq];
+  const blk = st.done(c) ? '' : st.blocked?.(c) ?? '';
+  return [`지금 할 일은 「${st.title}」이다냥`, ...`${blk || st.text}`.split('<br>').map((t) => t.replace(/<[^>]+>/g, '').replace(/^\s*[①-⑳]/, '').trim()).filter(Boolean)];
+}
+// 메인 퀘스트 길 안내: 열린 단계면 그 단계의 곳 · 레벨이 모자라면 사냥터 · 1차 전직이 먼저면 작업대 · 2차 전직은 퀘스트 창에서 (가리키지 않음) · 전직 퀘스트를 아직 안 받았으면(c.toTrain) 훈련소
 export function mainGo(step, c) {
   const lock = mainLock(step, c);
   if (lock === 'lv') return 'hunt';
@@ -538,20 +551,30 @@ function cardOf(tutStep, mq, c) {
         + `<div class="tut-label">튜토리얼 <span>${tutStep + 1} / ${TUT.length}</span><em>끝내면 경험치 +${TUT_REWARDS[tutStep][0]}</em></div>`,
       head: t.title, text: t.text };
   }
-  if (mq >= MAIN_FLAT.length) return null;
+  const T = mainTalkOf(tutStep, mq, c);
+  if (!T.say && mq >= MAIN_FLAT.length) return null;
+  const dotsOf = (at) => `<div class="tut-dots">${MAIN.map((_, k) => `<i class="${k < at ? 'done' : k === at ? 'now' : ''}"></i>`).join('')}<i class="more"></i></div>`; // more: 늪 다음 지역과 함께 장이 더 이어진다는 점선
+  if (T.say === 'take' || T.say === 'done') { // 고양이에게 받거나 알릴 차례
+    const take = T.say === 'take';
+    return { key: `m${mq}${T.say}`, rank: 100 + mq * 4 + (take ? 2 : 0), ack: null,
+      top: `${dotsOf(T.ch)}<div class="tut-label">메인 퀘스트 ${T.ch + 1}장 · ${MAIN[T.ch].title}<em>${take ? '새 부탁' : `알리면 경험치 +${mainEndXp(T.ch)}`}</em></div>`,
+      head: take ? `${T.name}의 부탁 듣기` : `${T.name}에게 알려 주기`,
+      text: take ? `고양이 ${iga(`<b>${T.name}</b>`)} 부탁할 일이 있대요. 머리 위에 <b>!</b> 표시가 있어요.<br>가까이 가서 <b>H</b>를 눌러 이야기해요.`
+        : `부탁을 모두 해냈어요! <b>${T.name}</b>에게 돌아가 <b>H</b>를 눌러 알려 줘요.` };
+  }
   const s = MAIN_STEPS[mq];
   const ch = MAIN[s.ch];
   const lock = mainLock(mq, c);
-  const dots = `<div class="tut-dots">${MAIN.map((_, k) => `<i class="${k < s.ch ? 'done' : k === s.ch ? 'now' : ''}"></i>`).join('')}<i class="more"></i></div>`; // more: 늪 다음 지역과 함께 장이 더 이어진다는 점선
+  const dots = dotsOf(s.ch);
   if (lock) {
     const [head, text] = mainLockText(mq, c);
-    return { key: `m${mq}${lock}${c.toTrain ? 't' : ''}`, rank: 100 + mq * 2, ack: null, noGuide: lock === 'j2' && !c.toTrain, // 2차 전직은 퀘스트 창에서 하니 가리킬 곳이 없다
+    return { key: `m${mq}${lock}${c.toTrain ? 't' : ''}`, rank: 101 + mq * 4, ack: null, noGuide: lock === 'j2' && !c.toTrain, // 2차 전직은 퀘스트 창에서 하니 가리킬 곳이 없다
       top: `${dots}<div class="tut-label">메인 퀘스트 <span>${s.ch + 1}장</span><em>다음 장 준비 중</em></div>`, head, text };
   }
   const st = MAIN_FLAT[mq];
   const blk = st.done(c) ? '' : st.blocked?.(c) ?? ''; // 건물이 덜 지어져 지금은 못 하는 까닭: 카드에 보여 주고 '나중에 할래요'로 넘길 수 있다
-  return { key: `m${mq}${blk ? 'b' : ''}`, rank: 101 + mq * 2, ack: st.ack ? st : blk ? { ack: `blk_${mq}`, ackText: '나중에 할래요' } : null,
-    top: `${dots}<div class="tut-label">메인 퀘스트 ${s.ch + 1}장 · ${ch.title} <span>${st.i + 1} / ${ch.steps.length}</span><em>끝내면 경험치 +${s.xp}</em></div>`,
+  return { key: `m${mq}${blk ? 'b' : ''}`, rank: 103 + mq * 4, ack: st.ack ? st : blk ? { ack: `blk_${mq}`, ackText: '나중에 할래요' } : null,
+    top: `${dots}<div class="tut-label">메인 퀘스트 ${s.ch + 1}장 · ${ch.title} <span>${st.i + 1} / ${ch.steps.length}</span><em>${st.i + 1 === ch.steps.length && T.ch === s.ch ? '알리면' : '끝내면'} 경험치 +${s.xp}</em></div>`,
     head: st.title, text: st.text + (blk ? `<span class="tut-blk">${blk}</span>` : '') };
 }
 // 화면 위 가운데 '지금 할 일' 카드: 튜토리얼 → 다 마치면 메인 퀘스트 (잠긴 장이면 무엇을 하며 기다릴지)

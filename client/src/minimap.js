@@ -359,7 +359,7 @@ export function createMinimap(canvas) {
   const mapOf = (x, z) => (inForest(x, z) ? maps.forest : inSwamp(x, z) ? maps.swamp : inDesert(x, z) ? maps.desert : inField(x, z) ? maps.field : maps.village);
 
   // 지도 한 장 그리기: (cx, cz) 를 가운데에 view(m) 까지, yaw 만큼 돌려서. 아이콘·이름은 늘 똑바로 선다
-  function paint(g, W, dpr, map, cx, cz, view, yaw, me, others, party, home, slot, o) {
+  function paint(g, W, dpr, map, cx, cz, view, yaw, me, others, party, home, slot, o, quest) {
     const half = W / 2;
     const s = W / (view * 2);
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -431,6 +431,26 @@ export function createMinimap(canvas) {
       g.stroke();
     }
     g.restore();
+    if (quest && slot < 0 && mapOf(quest.x, quest.z) === map) { // 내 메인 퀘스트 고양이: 노란 동그라미에 ! ? … (글자는 똑바로)
+      const u = (quest.x - cx) * s, v = (quest.z - cz) * s;
+      const r = o.px * 0.55;
+      const [text, bg, fg] = quest.mark;
+      g.save();
+      g.translate(half + u * Math.cos(yaw) - v * Math.sin(yaw), half + u * Math.sin(yaw) + v * Math.cos(yaw));
+      g.fillStyle = bg;
+      g.strokeStyle = fg;
+      g.lineWidth = r * 0.16;
+      g.beginPath();
+      g.arc(0, 0, r, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+      g.fillStyle = fg;
+      g.font = `bold ${Math.round(r * 1.5)}px sans-serif`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(text, 0, r * 0.08);
+      g.restore();
+    }
   }
 
   // ── 큰 지도 창: 작은 지도를 누르거나 M 키. 북쪽이 위, 지금 있는 곳(마을·들판·깊은 숲·대결장) 전체 ──
@@ -447,7 +467,7 @@ export function createMinimap(canvas) {
   const ZOOMS = [1, 2, 3];
   function paintBig() {
     if (!last) return;
-    const [me, others, , party, home] = last;
+    const [me, others, , party, home, quest] = last;
     const { map, slot } = pick(me);
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const size = bigCanvas.clientWidth;
@@ -458,7 +478,7 @@ export function createMinimap(canvas) {
     const near = (c, m) => Math.max(m - (map.range - view), Math.min(m + (map.range - view), c)); // 지도 밖이 보이지 않게
     const cx = me ? near(me.x, map.x) : map.x;
     const cz = me ? near(me.z, map.z) : map.z;
-    paint(bigCtx, bigCanvas.width, dpr, map, cx, cz, view, 0, me, others, party, home, slot, { px, labels: true, dot: 1.5 });
+    paint(bigCtx, bigCanvas.width, dpr, map, cx, cz, view, 0, me, others, party, home, slot, { px, labels: true, dot: 1.5 }, quest);
   }
   function setBig(on) {
     if (on && canvas.classList.contains('hidden')) return; // 작은 지도가 숨은 곳(던전·집 안)에서는 열지 않는다
@@ -490,8 +510,9 @@ export function createMinimap(canvas) {
 
   // me: 내 캐릭터, others: 다른 학생 캐릭터 목록, yaw: 카메라 방향, home: 내 집 자리 [x, z, 문] (null 이면 없음)
   // party: 같은 파티 친구 [{ x, z, colorIndex }] (멀리 있어도 서버가 알려 준 자리. 같은 맵에 있을 때만 금테 두른 큰 점으로)
-  function draw(me, others, yaw, party = [], home = null) {
-    last = [me, others, yaw, party, home];
+  // quest: 내 메인 퀘스트 고양이 { x, z, mark: [글자, 바탕, 글자 색] } (없으면 null)
+  function draw(me, others, yaw, party = [], home = null, quest = null) {
+    last = [me, others, yaw, party, home, quest];
     const size = canvas.clientWidth;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     if (canvas.width !== Math.round(size * dpr)) canvas.width = canvas.height = Math.round(size * dpr);
@@ -518,7 +539,7 @@ export function createMinimap(canvas) {
     const follow = slot < 0 && me;
     const px = Math.max(13, Math.min(22, size * 0.1)) * dpr;
     paint(ctx, canvas.width, dpr, map, follow ? me.x : map.x, follow ? me.z : map.z, follow ? Math.min(map.range, ZOOM) : map.range, yaw,
-      me, others, party, home, slot, { px, labels: size >= 180, dot: 1 });
+      me, others, party, home, slot, { px, labels: size >= 180, dot: 1 }, quest);
     if (isOpen()) paintBig();
   }
   return { draw, toggleBig: () => setBig(!isOpen() && !lost) };

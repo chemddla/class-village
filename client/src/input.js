@@ -1,6 +1,7 @@
 import { ei } from './emoji-icons.js';
+import { ICO } from './icons.js';
 // 조작: 화면 조이스틱(태블릿, 끝까지 밀면 달리기) + 방향키(컴퓨터, 같은 방향 두 번 연타 후 누르고 있으면 달리기. 활쏘기 대결장은 Shift 를 누른 채)
-// Space 회피 구르기(방향키 쪽으로, 안 누르면 정면으로) · C 점프 · Ctrl+1~4 감정 표현 · 1~4 소모품 칸 먹기 · T 생활 도구(도끼·곡괭이·낚싯대·잠자리채·삽) 들기 · G 생활 행동(필요한 도구는 알아서 듦) · X 과일나무 흔들기·떨어진 과일 줍기 · V 카메라를 등 뒤로 · I 인벤토리 · B 도감 · Z 공격(꾹 누르면 연속, 활은 누르면 조준·떼면 발사) · Q·W·E·R·A·S·D·F 스킬 칸 여덟 (K 스킬 창에서 넣음) · K 스킬 창 · J 퀘스트 창 · M 큰 지도 · 마우스 왼쪽 끌기 시점 돌리기 · 휠 확대/축소
+// Space 회피 구르기(방향키 쪽으로, 안 누르면 정면으로) · C 점프 · Ctrl+1~4 감정 표현 · 1~4 소모품 칸 먹기 · T 생활 도구(도끼·곡괭이·낚싯대·잠자리채·삽) 들기 · G 생활 행동(필요한 도구는 알아서 듦) · X 과일나무 흔들기·떨어진 과일 줍기 · V 카메라를 등 뒤로 · I 인벤토리 · B 도감 · Z 공격(꾹 누르면 연속, 활은 누르면 조준·떼면 발사) · Q·W·E·R·A·S·D·F 스킬 칸 여덟 (K 스킬 창에서 넣음) · K 스킬 창 · J 퀘스트 창 · H 고양이와 이야기 · M 큰 지도 · 마우스 왼쪽 끌기 시점 돌리기 · 휠 확대/축소
 // 활쏘기 대결장: W·A·S·D 이동 · 마우스나 방향키로 둘러보기 · 마우스 왼쪽 클릭이나 Z 쏘기 · Space 점프 · Ctrl 꾹 앉기 · Esc 메뉴
 const JOY_RADIUS = 58; // 손잡이가 움직일 수 있는 최대 거리(px)
 const RUN_AT = 0.8; // 이만큼 이상 밀면 달리기
@@ -8,7 +9,7 @@ const RUN_AT = 0.8; // 이만큼 이상 밀면 달리기
 // 키 → 행동 이름 기본값 (화면 버튼은 data-key 로 이 기본 배치의 행동을 한다: 키를 바꿔도 버튼은 그대로)
 const DEFAULT_KEYS = {
   KeyC: 'jump', Space: 'dodge', KeyT: 'lifeTool', KeyG: 'life', KeyX: 'pick', KeyI: 'inv', KeyB: 'dex', KeyU: 'info', KeyZ: 'attack', KeyV: 'behind',
-  KeyQ: 'skill1', KeyW: 'skill2', KeyE: 'skill3', KeyR: 'skill4', KeyA: 'skill5', KeyS: 'skill6', KeyD: 'skill7', KeyF: 'skill8', KeyK: 'skills', KeyJ: 'quests', KeyM: 'map',
+  KeyQ: 'skill1', KeyW: 'skill2', KeyE: 'skill3', KeyR: 'skill4', KeyA: 'skill5', KeyS: 'skill6', KeyD: 'skill7', KeyF: 'skill8', KeyK: 'skills', KeyJ: 'quests', KeyM: 'map', KeyH: 'talk',
   KeyP: 'party', KeyO: 'equip', KeyL: 'look', KeyN: 'progress', Backslash: 'unstuck', // Party · Outfit · Look · News(마을 소식)
 };
 // 감정 표현 (Ctrl+숫자) 은 바꿀 수 없다
@@ -19,6 +20,7 @@ const EMOTE_KEYS = {
 // 키 설정 창에 놓을 수 있는 행동 (그림 · 이름)
 export const BIND_ACTIONS = {
   attack: [ei('⚔'), '공격'], jump: [ei('⤴'), '점프'], dodge: [ei('💨'), '구르기'], pick: [ei('🌳'), '흔들기·줍기'], lifeTool: [ei('🪓'), '도구 바꾸기'], life: [ei('✋'), '도구 쓰기'], behind: [ei('🎥'), '시점'],
+  talk: [ICO.talk, '이야기하기'],
   inv: [ei('🎒'), '가방'], dex: [ei('📖'), '도감'], info: [ei('🙂'), '내 정보'], skills: [ei('✨'), '스킬 창'], quests: [ei('📜'), '퀘스트'], map: [ei('🗺'), '큰 지도'],
   equip: [ei('🛡'), '장비'], party: [ei('🤝'), '파티'], look: [ei('🎨'), '꾸미기'], progress: [ei('📊'), '진행상황'], unstuck: [ei('🆘'), '끼임 탈출'],
   skill1: ['<b>1</b>', '스킬 1'], skill2: ['<b>2</b>', '스킬 2'], skill3: ['<b>3</b>', '스킬 3'], skill4: ['<b>4</b>', '스킬 4'],
@@ -31,10 +33,10 @@ let binds = (() => {
     const v = JSON.parse(localStorage.getItem(BIND_STORE));
     if (v && typeof v === 'object') {
       const b = Object.fromEntries(Object.entries(v).filter(([c, a]) => BIND_ACTIONS[a] && !EMOTE_KEYS[c]));
-      // 2026-12-15 에 새로 생긴 행동 (장비·파티·꾸미기·진행상황·끼임 탈출): 그 전에 저장한 배치에도 기본 키가 비어 있으면 넣어 준다
-      // shortcut: 일부러 뺀 이 다섯도 다시 들어옴, 그게 문제 되면 저장에 판 번호를 둔다
+      // 2026-12-15 에 새로 생긴 행동 (장비·파티·꾸미기·진행상황·끼임 탈출)과 12-24 의 이야기하기: 그 전에 저장한 배치에도 기본 키가 비어 있으면 넣어 준다
+      // shortcut: 일부러 뺀 이 여섯도 다시 들어옴, 그게 문제 되면 저장에 판 번호를 둔다
       if (b.KeyP === 'info' && !Object.values(b).includes('party') && !b.KeyU) { b.KeyU = 'info'; b.KeyP = 'party'; } // 같은 날 P 가 내 정보에서 파티로 바뀜
-      for (const [c, a] of Object.entries(DEFAULT_KEYS)) if (['equip', 'party', 'look', 'progress', 'unstuck'].includes(a) && !b[c] && !Object.values(b).includes(a)) b[c] = a;
+      for (const [c, a] of Object.entries(DEFAULT_KEYS)) if (['equip', 'party', 'look', 'progress', 'unstuck', 'talk'].includes(a) && !b[c] && !Object.values(b).includes(a)) b[c] = a;
       return b;
     }
   } catch { /* 망가진 값은 기본으로 */ }
@@ -61,7 +63,7 @@ export const keyLabel = (action) => { const c = Object.keys(binds).find((k) => b
 
 // 글 속의 기본 키 글자를 지금 키로 바꾼다 ("X를 눌러" → "H를 눌러"). 키로 읽히는 자리만: 뒤에 를·을·로·키·")"·"!" 가 붙거나
 // "(I)" 처럼 괄호 안, 버튼 글 맨 앞 ("X 잡기"). "X 자로" · "100 C" · "돈(C)" 같은 것은 그대로
-const KEY_TOK = '(Space|[CTGXIBPZVQWERASDFKJMUOLN])';
+const KEY_TOK = '(Space|[CTGXIBPZVQWERASDFKJMUOLNH])';
 const KEY_RE = new RegExp(`(?<![A-Za-z0-9_])(?<!돈\\()(?<!\\d )${KEY_TOK}(?![A-Za-z0-9_])(?:(를|을|으로|로)|(?= 키| 퀘스트 창| 칸이|\\)|!))|^${KEY_TOK}(?= (?!자)[가-힣])`, 'g');
 export const nowKey = (tok) => { const a = DEFAULT_KEYS[tok === 'Space' ? tok : `Key${tok}`]; return a ? keyLabel(a) ?? '키 없음' : tok; };
 // 키 이름을 읽은 소리의 받침에 맞춘 조사 (엘·알·일·칠·팔은 ㄹ 받침이라 '을'·'로', 엠·엔·홈 같은 받침은 '을'·'으로')

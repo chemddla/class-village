@@ -1,14 +1,15 @@
 // 상점 (서버): 상점 건물 계산대 가까이에서 가방 물건과 도구·무기를 팔아 C를 받고, C로 꽃씨를 산다 (sellTool: 도구 이름 · 값은 shared/shop.js)
 // 화면과 주고받는 것:
 //   학생 → 서버  sell: [물건 id, 개수] · sellTool: 도구 이름 · buy: [상품 id, 개수] · make: 만들 것 id (작업장 터의 작업대) · repair: [고칠 도구 이름, 남은 횟수] (제련대) · enhance: 무기·방어구 id (제련대, shared/forge.js) · toolBroke: 도구 이름 (다 닳아 부서짐)
-//                tut: 튜토리얼에서 다 한 단계 수 · mq: 메인 퀘스트에서 다 한 단계 수 (레벨·전직 조건을 서버가 다시 본다)
+//                tut: 튜토리얼에서 다 한 단계 수 · mq: 메인 퀘스트에서 다 한 단계 수 (레벨·전직 조건을 서버가 다시 본다) · questTalk: 메인 퀘스트를 고양이에게 받거나 알림
 //                questTake: 훈련소에서 받을 직업·스킬 퀘스트 id (shared/world.js trainQuests)
 //                wear: 방어구 id (입었으면 벗고, 아니면 그 부위에 입는다 · shared/armor.js)
 //                title: 칭호 id (얻은 칭호만, 같은 칭호·빈 글자면 뗀다 · shared/title.js)
 //   서버 → 학생  sold: [물건 id, 개수, 받은 C] · soldTool: [이름, 받은 C] · bought: [상품 id, 개수, 쓴 C] · made: 만든 것 id · repaired: 도구 이름 · enhanced: [id, 'up'|'keep'|'down'|'break', 새 수치] · shopNo: 못 한 까닭
 import { titleOk } from '../shared/title.js';
 import { SMITHY_BENCH, SHOP_IN_COUNTER, FLOWER_COUNTER, FLOWER_LOT, TRAIN_LOT, roomAt } from '../shared/house.js';
-import { trainQuests, questList, jobActive, SEED_BY_ID, fromCm, levelOf, xpAt, SKILLS, SKILL_QUESTS, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, MAIN_STEPS, mainOpen, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, FORGE_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
+import { CATS } from '../shared/cats.js';
+import { trainQuests, questList, jobActive, SEED_BY_ID, fromCm, levelOf, xpAt, SKILLS, SKILL_QUESTS, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, MAIN_STEPS, MAIN_QUEST, mainOpen, mainTalk, mainLimit, mainGain, mainEndXp, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, FORGE_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
 import { job2Complete, job2Finish } from './job2.js';
 import { SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, toolSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText, copyBagFree } from '../shared/shop.js';
 import { pickMat, takeMats, buildLevel } from '../shared/ages.js';
@@ -119,11 +120,12 @@ export function questClearAll(p, becomeJob, pickJob) {
     const opts = job2Options(p.job);
     if (!job2Complete(p, p.jq || opts[Math.floor(Math.random() * opts.length)])) done.push(`${JOB2[p.j2].name} 2차 전직`);
   }
-  mainTo(p, MAIN_STEPS.length); // 메인 퀘스트: 지금 레벨·전직으로 열린 장까지
+  while (mainTo(p, MAIN_STEPS.length) || mainTold(p)); // 메인 퀘스트: 지금 레벨·전직으로 열린 장까지 (고양이와 이야기도 한 것으로)
   if ((p.mq ?? 0) > mq0) done.push(`메인 퀘스트 ${MAIN_STEPS[p.mq - 1].ch + 1}장까지`);
   return done;
 }
 
+const TALK_REACH = 4.5; // 고양이와 이야기: 이만큼(m) 안 (화면은 4m 넘게 멀어지면 대화를 끝낸다 + 자리 어긋남)
 // 튜토리얼을 n 단계까지 마쳤다: 새로 마친 단계마다 경험치 (한 번만: 되돌아가지 않으니 같은 단계로 두 번 받을 수 없다)
 // 그 단계의 레벨(TUT_REWARDS)이 안 되면 거기서 멈춘다: 화면을 고쳐 'Lv 20 되기'까지 한꺼번에 넘기지 못하게. 돌려줌: 넘어갔나
 export function tutTo(p, n) {
@@ -134,14 +136,23 @@ export function tutTo(p, n) {
   return i > was;
 }
 
-// 메인 퀘스트를 n 단계까지 마쳤다: 새로 마친 단계마다 경험치 (되돌아가지 않으니 한 번만)
-// 그 단계의 장이 아직 안 열렸으면(레벨 · Lv10 전직 · Lv30 2차 전직) 거기서 멈춘다. 돌려줌: 넘어갔나
+// 메인 퀘스트를 n 단계까지 마쳤다: 새로 마친 단계마다 경험치 (되돌아가지 않으니 한 번만 · 장의 마지막 단계 몫은 고양이에게 알릴 때)
+// 고양이에게 받은 장까지만 넘어가고, 그 단계의 장이 아직 안 열렸으면(레벨 · Lv10 전직 · Lv30 2차 전직) 거기서 멈춘다. 돌려줌: 넘어갔나
 export function mainTo(p, n) {
   const was = p.mq ?? 0;
+  const mt = p.mt ?? 0;
   let i = was;
-  for (; i < Math.min(n, MAIN_STEPS.length) && mainOpen(MAIN_STEPS[i], levelOf(p.xp).lv, p.job, p.j2); i++) p.xp += MAIN_STEPS[i].xp;
+  for (; i < Math.min(n, MAIN_STEPS.length, mainLimit(mt)) && mainOpen(MAIN_STEPS[i], levelOf(p.xp).lv, p.job, p.j2); i++) p.xp += mainGain(i, i + 1, mt);
   p.mq = i;
   return i > was;
+}
+// 메인 퀘스트를 준 고양이와 이야기했다: 부탁을 받거나('take'), 다 했다고 알리고 마지막 단계 경험치를 받는다('done'). 돌려줌: 한 이야기 (없으면 '')
+export function mainTold(p) {
+  const { ch, say } = mainTalk(p.mq ?? 0, p.mt ?? 0, levelOf(p.xp).lv, p.job, p.j2);
+  if (say !== 'take' && say !== 'done') return '';
+  if (say === 'done') p.xp += mainEndXp(ch);
+  p.mt = (p.mt ?? 0) + 1;
+  return say;
 }
 
 // 이 학생이 그 도구를 가졌는지 (index.js 에서 도끼질·삽질·낚시·곤충 잡기 전에 확인)
@@ -348,6 +359,14 @@ export function setupShop(room) {
     n = Math.floor(Number(n));
     if (!p || !Number.isInteger(n) || n <= (p.mq ?? 0) || n > MQ_MAX) return;
     if (mainTo(p, n)) checkQuest(p);
+  });
+  // 메인 퀘스트를 준 고양이에게 부탁을 받았다 · 다 했다고 알렸다. mt: 화면이 아는 이야기 수 (같은 이야기를 두 번 보내도 한 번만)
+  room.onMessage('questTalk', (client, mt) => {
+    const p = room.state.players.get(client.sessionId);
+    if (!p || mt !== p.mt || (p.tut ?? 0) < TUT_STEPS || !MAIN_QUEST[mt >> 1]) return;
+    const at = room.cats?.pos[CATS.findIndex((c) => c.coat === MAIN_QUEST[mt >> 1].cat)];
+    if (!at || Math.hypot(fromCm(p.x) - at.x, fromCm(p.z) - at.z) > TALK_REACH) return;
+    if (mainTold(p)) checkQuest(p);
   });
   // 직업·스킬 퀘스트 받기: 훈련소 안에서, 지금 할 수 있는 것만
   room.onMessage('questTake', (client, id) => {

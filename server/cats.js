@@ -4,7 +4,7 @@
 // 주운 것·꺾은 꽃은 고양이 바구니(서버가 셈)에 모이고, 가끔 쳐다보던 학생에게 몇 개를 실제로 준다 (give)
 // 맡은 화면이 STALE 동안 소식이 없으면(탭을 내렸거나 나갔으면) 다음 학생에게 넘긴다
 import { stBump } from '../shared/title.js';
-import { FIELD_MOBS, FISH, WORLD, flowerSpotItem, PICK_FLOWER_REACH, toCm, fromCm, waterNear, isBlocked } from '../shared/world.js';
+import { FIELD_MOBS, FISH, WORLD, flowerSpotItem, PICK_FLOWER_REACH, toCm, fromCm, waterNear, isBlocked, levelOf, mainTalk, MAIN_QUEST } from '../shared/world.js';
 import { bagRoom } from '../shared/shop.js';
 import { CATS, CAT_HUNT, catLevel, catDmg } from '../shared/cats.js';
 import { buildLevel } from '../shared/ages.js';
@@ -18,6 +18,7 @@ const NET_GAP = 1500; // 잠자리채 사이 최소 간격 (ms)
 const SAY_MAX = 40;
 const SNOWMAN_GAP = 60000; // 한 고양이가 눈사람을 세우는 사이 최소 간격 (ms)
 const GREET_REACH = 3.5; // 인사: 학생이 고양이에서 이만큼(m) 안 (화면이 쓰는 거리 2.2m + 자리 어긋남)
+const WAKE_GAP = 3000; // 한 학생이 고양이를 깨우는 사이 최소 간격 (ms)
 const BAG_CAP = 40; // 고양이 바구니에 이만큼까지만 모은다
 const FLOWER_GAP = 3000; // 꽃 한 송이 사이 최소 간격 (ms)
 const STASH_GAP = 120000; // 한 고양이가 창고에 넣는 사이 최소 간격 (ms)
@@ -88,17 +89,28 @@ export function setupCats(room) {
     if (client.sessionId !== host || !Array.isArray(m) || !CATS[m[0]] || typeof m[1] !== 'string') return;
     room.broadcast('catSay', [m[0], m[1].slice(0, SAY_MAX), Math.min(5, Number(m[2]) || 3)], { except: client });
   });
-  // 학생이 고양이 가까이에서 G 로 인사했다: 고양이 번호 또는 [번호, 'serve' | 'talk'] → 맡은 화면에 [고양이, 학생, 종류] (고양이가 돌아보며 맞인사)
-  // serve: 일하는 자리의 담당 고양이에게 건물 창을 열었다 (한마디만) · talk: 이야기 나누기
+  // 학생이 고양이 가까이에서 H 로 말을 걸었다: [번호, 'hold'(이야기하는 동안 4초마다) | 'bye'] → 맡은 화면에 [고양이, 학생, 종류] (고양이가 멈춰 서서 기다린다)
   room.onMessage('catGreet', (client, m) => {
     const [i, how] = Array.isArray(m) ? m : [m];
     const p = room.state.players.get(client.sessionId);
     const at = Number.isInteger(i) ? pos[i] : null;
     const now = Date.now();
+    if (how === 'wake') { // 자는 고양이 깨우기: 그 학생의 메인 퀘스트를 맡은 고양이만 · 멀어도 된다
+      if (!p || !at || !host || now - (client.userData?.catWakeAt ?? 0) < WAKE_GAP) return;
+      const t = mainTalk(p.mq, p.mt, levelOf(p.xp).lv, p.job, p.j2);
+      if ((t.say !== 'take' && t.say !== 'done') || MAIN_QUEST[t.ch].cat !== CATS[i].coat) return;
+      client.userData = { ...client.userData, catWakeAt: now };
+      room.clients.getById(host)?.send('catGreet', [i, client.sessionId, 'wake']);
+      return;
+    }
     if (!p || !at || !host || Math.hypot(fromCm(p.x) - at.x, fromCm(p.z) - at.z) > GREET_REACH) return;
-    if (now - (client.userData?.catGreetAt ?? 0) < 1500) return;
+    if (how !== 'bye' && now - (client.userData?.catGreetAt ?? 0) < 300) return;
     client.userData = { ...client.userData, catGreetAt: now };
-    room.clients.getById(host)?.send('catGreet', [i, client.sessionId, how === 'serve' ? 'serve' : 'talk']);
+    room.clients.getById(host)?.send('catGreet', [i, client.sessionId, how === 'bye' ? 'bye' : 'hold']);
+  });
+  // 맡은 화면: 그 고양이가 삐쳤거나 달아나는 중이라 이야기를 못 한다 → 말을 건 학생에게
+  room.onMessage('catNo', (client, m) => {
+    if (client.sessionId === host && Array.isArray(m) && CATS[m[0]]) room.clients.getById(String(m[1]))?.send('catNo', m[0]);
   });
 
   // 고양이가 한 일: [고양이 번호, 종류, 대상]

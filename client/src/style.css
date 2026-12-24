@@ -1399,12 +1399,12 @@ body:has(#burger-game:not(.hidden)) #toast { z-index: 60; } /* 주방 화면 위
 
 /* 가운데 뜨는 작은 창·flex 창의 ✕: 창 자체 단추 꾸밈을 덮고 오른쪽 위에 겹쳐 띄운다 */
 .bg-card { position: relative; }
-#dgPick > .win-x, .dg-box > .win-x, #party-ask > .win-x, #fps-menu > .win-x, #cat-duty > .win-x, #play-panel > .win-x, #burger-game .bg-card > .win-x, #tutorial > .win-x {
+#dgPick > .win-x, .dg-box > .win-x, #party-ask > .win-x, #fps-menu > .win-x, #play-panel > .win-x, #burger-game .bg-card > .win-x, #tutorial > .win-x {
   position: absolute; top: 8px; right: 8px; margin: 0; float: none; flex: none; width: 26px; height: 26px; padding: 0;
   border: none; border-radius: 8px; background: #f3ead8; color: var(--ink); opacity: 1; box-shadow: none;
   font-size: 14px; font-weight: 800; line-height: 26px;
 }
-#dgPick > .win-x:hover, .dg-box > .win-x:hover, #party-ask > .win-x:hover, #fps-menu > .win-x:hover, #cat-duty > .win-x:hover, #play-panel > .win-x:hover, #burger-game .bg-card > .win-x:hover, #tutorial > .win-x:hover { background: #e6d8bd; }
+#dgPick > .win-x:hover, .dg-box > .win-x:hover, #party-ask > .win-x:hover, #fps-menu > .win-x:hover, #play-panel > .win-x:hover, #burger-game .bg-card > .win-x:hover, #tutorial > .win-x:hover { background: #e6d8bd; }
 #tutorial > .win-x ~ h4, #party-ask > .win-x ~ p { padding-right: 26px; }
 #mail-panel > .win-x { padding: 0; border: none; background: #f3ead8; color: var(--ink); font-size: 14px; }
 #mail-panel > .win-x:hover { background: #e6d8bd; }
@@ -1659,3 +1659,23 @@ body:has(#claw-game:not(.hidden)) #toast { z-index: 60; }
   body:has(#slot-btn-3:not(.hidden), #slot-btn-7:not(.hidden)) #tutorial { left: 12px; top: 134px; width: 230px; max-height: calc(100% - 192px); overflow: auto; } /* 스킬이 한 줄에 넷이면 카드가 Q 를 덮어서 왼쪽으로 */
 }
 @media (min-width: 601px) and (max-width: 1000px) and (min-height: 501px) { #duel-hud { top: 56px; } } /* 태블릿 세로: 맨 윗줄에서는 점수판 오른쪽이 날씨 칩에 덮인다 */
+
+/* 고양이와 이야기하기 (client/src/talk.js): 화면을 통째로 덮어 어디를 눌러도 다음 줄로 · 이야기하는 동안 단추·지도·열린 창은 가린다 */
+#actions #talk-btn { background: #ffe3a3; }
+#talk { position: fixed; inset: 0; z-index: 30; display: flex; align-items: flex-end; justify-content: center; cursor: pointer; touch-action: manipulation;
+  padding: 0 12px calc(max(20px, env(safe-area-inset-bottom)) + 8px); }
+.talk-box { position: relative; box-sizing: border-box; width: min(620px, 100%); padding: 26px 26px 18px; border-radius: 26px; background: #fffaf0; color: var(--ink); box-shadow: var(--shadow); }
+.talk-name { position: absolute; left: 24px; top: -16px; padding: 5px 16px; border-radius: 999px; background: #ffd27a; font-size: 16px; font-weight: 800; }
+.talk-box p { margin: 0; min-height: 2.9em; font-size: 19px; font-weight: 700; line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
+.talk-box p .rest { visibility: hidden; }
+.talk-next { position: absolute; right: 24px; bottom: 12px; color: #d99a2b; font-style: normal; font-size: 15px; animation: talk-next 0.9s ease-in-out infinite; }
+#talk.typing .talk-next, #talk.choosing .talk-next, #talk:not(.choosing) .talk-menu { display: none; }
+@keyframes talk-next { 50% { transform: translateY(4px); } }
+.talk-menu { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.talk-menu button { flex: 1 1 auto; min-height: 42px; padding: 8px 14px; border: 2px solid transparent; border-radius: 14px; background: #f3ead8; color: var(--ink); font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+.talk-menu button.on, .talk-menu button:hover { border-color: #d99a2b; background: #ffe3a3; }
+@media (max-width: 600px) { .talk-box { padding: 22px 18px 14px; } .talk-box p { font-size: 17px; } .talk-menu button { flex-basis: 100%; } }
+@media (prefers-reduced-motion: reduce) { .talk-next { animation: none; } }
+body.talking :is(#actions, #quick, #buffs, #minimap, #map-size, #chat, #menu, #tutorial, #party-hud, #joy-base, #inv-panel, #dex-panel, #build-panel, #shop-panel, #info-panel,
+  #skill-panel, #quest-panel, #daily-panel, #mail-panel, #title-panel, #equip-panel, #party-panel, #look-panel, #keyset-panel, #raid-pop,
+  #daily-pop, #play-panel, #salon-panel, #cloth-panel, #peek-panel, #peek-menu, #fps-menu, #toss-box, #bigmap) { display: none !important; }
