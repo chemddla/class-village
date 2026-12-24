@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UI 시안 · 색연필</title>
+<link rel="stylesheet" href="/src/style.css">
+<!-- 분야별 UI 시안 (보기용, 게임에는 안 들어감). 규칙은 상태 창 '나-2' 와 같다: 판을 빼고 종이쪽지 · 손으로 그은 테두리 · 색연필 결 · 가장자리에 걸친 딱지 -->
+<style>
+:root { --line: #4a3525; --lift: 0 3px 0 rgba(74, 53, 37, .2); --paper: #fffaf0; --amber: #ffdc7d; --g: #a5d68a; --r: #f59a86; --b: #a9d3f5; --y: #ffd873; --w: #dcb98a; }
+html, body { overflow: auto; height: auto; position: static; background: #f3ead9; color: var(--line); touch-action: auto; user-select: auto; }
+main { width: 1240px; max-width: 100%; margin: 0 auto; padding: 24px 20px 60px; box-sizing: border-box; }
+h1 { margin: 0 0 4px; font-size: 26px; } main > p { margin: 0 0 16px; font-weight: 700; color: #75634e; }
+h2 { margin: 30px 0 10px; font-size: 19px; }
+figure { margin: 0; } figcaption { padding: 8px 2px 0; font-size: 14px; line-height: 1.5; font-weight: 700; color: #75634e; } figcaption b { display: block; font-size: 16px; color: var(--line); }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 20px; }
+@media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.stage, .tile { position: relative; overflow: hidden; border-radius: 18px; background: url(/ui-bg.jpg) center / cover; }
+.stage { width: 1200px; height: 750px; }
+.tile { display: flex; align-items: center; justify-content: center; min-height: 330px; padding: 26px 16px; box-sizing: border-box; background-size: 1420px; background-position: 0 100%; }
+.tile:has(.talk) { min-height: 400px; align-items: flex-end; background-position: 50% 62%; }
+.stage > * { position: absolute; }
+
+/* ── 재료: 손그림 테두리(.ink) · 색연필 칠(data-p) · 딱지(.tg) ── */
+.u, .u * { box-sizing: border-box; } .u button { font: inherit; font-weight: 900; color: inherit; cursor: pointer; }
+.u button:focus-visible, .u input:focus-visible { outline: 3px solid #2f7fd0; outline-offset: 3px; }
+.ink { position: relative; isolation: isolate; border: 0; background: var(--paper); border-radius: 12px; color: var(--line); font-weight: 900; line-height: 1.3; }
+.ink > .ln { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.ink > .wash { position: absolute; z-index: -1; inset: 1px; border-radius: inherit; overflow: hidden; pointer-events: none; } .wash svg { position: absolute; left: 0; top: 0; }
+.up { box-shadow: var(--lift); } button.up:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(74, 53, 37, .2); }
+.o { border-radius: 50%; }
+.tg { position: absolute; z-index: 2; padding: 1px 8px 2px; border-radius: 9px; background: var(--amber); font-size: 12px; white-space: nowrap; }
+.ico { display: block; } .num { font-variant-numeric: tabular-nums; }
+.halo { -webkit-text-stroke: 3.5px #fffdf7; paint-order: stroke fill; }
+
+/* 1 행동 단추 */
+.act { display: flex; flex-direction: column; align-items: flex-end; gap: 15px; }
+.act > div { display: flex; gap: 11px; align-items: flex-end; }
+.rb { width: 60px; height: 60px; display: flex; align-items: center; justify-content: center; padding: 0 0 5px; }
+.rb .ico { width: 30px; height: 30px; } .rb.s { width: 54px; height: 54px; } .rb.s .ico { width: 26px; height: 26px; } .rb.l { width: 80px; height: 80px; } .rb.l .ico { width: 42px; height: 42px; }
+.rb .tg { left: 50%; bottom: -7px; transform: translateX(-50%); background: var(--paper); font-size: 11px; } .rb .tg i { font-style: normal; color: #b5731a; margin-right: 3px; }
+.rb.l .tg { font-size: 12px; }
+.rb .cd { position: absolute; inset: 1px; border-radius: 50%; overflow: hidden; background: rgba(255, 250, 240, .6); -webkit-mask: conic-gradient(transparent calc(var(--cd, 1) * 360deg), #000 0); mask: conic-gradient(transparent calc(var(--cd, 1) * 360deg), #000 0); }
+.rb em { position: absolute; inset: 0 0 5px; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 21px; } .rb.cool > .ico { opacity: .35; }
+
+/* 2 도구 줄 */
+.tools { display: flex; gap: 8px; align-items: center; } .tools .gap { width: 10px; }
+.cell { width: 52px; height: 52px; display: flex; align-items: center; justify-content: center; padding: 0; background: var(--paper); }
+.cell .ico { width: 32px; height: 32px; } .cell .tg { left: -5px; top: -7px; padding: 0 6px 1px; font-size: 11px; }
+.cell .cnt { position: absolute; right: 4px; bottom: 1px; font-size: 13px; }
+.cell .du { position: absolute; left: 7px; right: 7px; bottom: 5px; height: 5px; border-radius: 3px; background: #eadfc9; overflow: hidden; } .cell .du i { display: block; height: 100%; background: #6cae55; border-radius: 3px; }
+.cell.none { background: rgba(255, 250, 240, .5); box-shadow: none; }
+
+/* 3 메뉴 */
+.top { display: flex; gap: 8px; justify-content: flex-end; } .chip { display: flex; align-items: center; gap: 5px; padding: 3px 11px 4px; font-size: 14px; white-space: nowrap; } .chip .ico { width: 18px; height: 18px; }
+.side { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; } .mb { display: flex; align-items: center; gap: 6px; min-height: 38px; padding: 5px 14px 7px; font-size: 15px; } .mb .ico { width: 21px; height: 21px; }
+.bad { position: absolute; z-index: 3; top: -9px; left: -9px; min-width: 23px; height: 23px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #fff; background: #e2574c; }
+.list { width: 264px; padding: 22px 12px 14px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 6px; }
+.list > button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0; border: 0; background: none; font-size: 13px; font-weight: 900; } .list .ico { width: 34px; height: 34px; } .list button:hover .ico { transform: rotate(-6deg) scale(1.1); }
+.list .esc { grid-column: 1 / -1; } .esc .bt { width: 100%; display: flex; align-items: center; justify-content: center; gap: 5px; } .list .esc .ico { width: 20px; height: 20px; }
+.list small { color: #b5731a; } .list .bad { left: 52px; top: -4px; } .hd { left: 16px; top: -13px; font-size: 14px; padding: 3px 14px 4px; }
+
+/* 4 채팅 */
+.chat { width: 310px; padding: 18px 10px 10px; background: rgba(255, 250, 240, .86); } .chat .log { display: flex; flex-direction: column; gap: 3px; min-height: 92px; justify-content: flex-end; font-size: 13px; font-weight: 700; line-height: 1.45; padding: 0 4px 8px; } .chat .log b { font-weight: 900; } .chat .sys { color: #a8542e; }
+.chat form { display: flex; gap: 7px; } .chat .in { flex: 1; min-width: 0; background: #fff; display: flex; } .chat input { width: 100%; padding: 7px 11px 8px; border: 0; background: none; font: inherit; font-size: 13px; color: inherit; border-radius: 12px; } .chat input::placeholder { color: #84735c; }
+.xb { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; padding: 0; } .xb .ico { width: 16px; height: 16px; } .sheet > .xb, .chat > .xb { position: absolute; z-index: 2; right: 10px; top: -13px; } .send { width: 35px; height: 35px; flex: none; } .send .ico { width: 20px; height: 20px; }
+
+/* 5 지도 */
+.map { width: 148px; height: 148px; padding: 12px; } .map .pic { width: 124px; height: 124px; border-radius: 50%; background: url(/ui-bg.jpg) -924.900px -526.200px / 1063px; } .map .xb { position: absolute; z-index: 2; left: 2px; top: 4px; }
+.big { zoom: 1.5; }
+
+/* 6 함께 싸우기 */
+.pt { display: flex; flex-direction: column; gap: 9px; } .pm { width: 138px; } .pm .nm { display: inline-flex; align-items: center; gap: 4px; padding: 0 9px 1px 6px; font-size: 12px; margin: 0 0 -3px 6px; z-index: 1; } .pm .nm .ico { width: 15px; height: 15px; } .pm .nm i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--line); }
+.hb { height: 16px; background: #fffdf7; border-radius: 4px 9px 9px 4px; } .hb > .fill { position: absolute; z-index: -1; inset: 1.5px 2px; overflow: hidden; border-radius: inherit; } .hb .fill i { display: block; height: 100%; width: calc(var(--v) * 100%); background: url(/hud/hp.webp) left / 134px 100%; clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 40%, calc(100% - 2px) 60%, calc(100% - 7px) 100%, 0 100%); }
+.pm.low .nm { color: #c93a36; }
+.boss { width: 430px; display: flex; flex-direction: column; align-items: center; } .boss .nm { padding: 2px 18px 3px; font-size: 16px; z-index: 1; margin-bottom: -7px; } .boss .hb { width: 100%; height: 26px; border-radius: 12px; } .boss .hb .fill i { background-size: 426px 100%; } .boss .chip { margin-top: -4px; font-size: 12px; z-index: 1; padding: 1px 12px 2px; } .boss .chip .ico { width: 14px; height: 14px; }
+.fight { display: flex; flex-direction: column; align-items: center; gap: 28px; } .fight .pt { flex-direction: row; gap: 18px; }
+
+/* 7 할 일 · 8 알림 */
+.sheet { padding: 24px 16px 15px; } .quest { width: 252px; } .quest h4 { margin: 0 0 3px; font-size: 15px; } .quest p { margin: 0 0 9px; font-size: 13px; font-weight: 700; } .pg { display: flex; align-items: center; gap: 8px; font-size: 13px; } .pg > span { min-width: 42px; text-align: right; } .pg .t { flex: 1; height: 15px; border-radius: 7px; background: #fff; overflow: visible; } .pg .t .f { position: absolute; z-index: -1; inset: 1px; width: calc(var(--v) * 100% - 2px); border-radius: 6px; overflow: hidden; }
+.daily { width: 330px; display: flex; flex-direction: column; gap: 12px; } .dq { display: grid; grid-template-columns: 38px 1fr auto; gap: 3px 9px; align-items: center; font-size: 13px; } .dq + .dq { padding-top: 11px; border-top: 2px dashed #dccdb1; } .dq > .ico { width: 36px; height: 36px; grid-row: span 2; } .dq .ti { font-size: 14px; } .dq .pg { grid-column: 2; } .dq button { grid-column: 3; grid-row: 1 / span 2; } .dq.done { color: #7d6d58; }
+.bt { padding: 5px 13px 7px; font-size: 13px; min-height: 34px; white-space: nowrap; }
+.toast { display: flex; align-items: center; gap: 11px; padding: 11px 20px 12px 30px; font-size: 15px; line-height: 1.45; max-width: 420px; } .toast .o { position: absolute; left: -22px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; } .toast .o .ico { width: 27px; height: 27px; } .toasts { display: flex; flex-direction: column; gap: 18px; padding-left: 22px; }
+
+/* 9 가방 */
+.inv { width: 316px; } .inv .row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-size: 13px; } .inv .row .bt { display: flex; gap: 4px; align-items: center; min-height: 30px; padding: 3px 11px 5px; } .inv .row .ico { width: 16px; height: 16px; }
+.inv .g { display: grid; grid-template-columns: repeat(5, 52px); gap: 6px; } .inv .cell.none { background: rgba(236, 224, 200, .4); } .inv .info { display: flex; gap: 10px; align-items: center; margin-top: 12px; padding-top: 11px; border-top: 2px dashed #dccdb1; font-size: 13px; min-height: 58px; } .inv .info .ico { width: 38px; height: 38px; flex: none; } .inv .info small { display: block; font-weight: 700; color: #75634e; font-size: 12px; } .inv .info .bt { margin-left: auto; }
+
+/* 10 상점 */
+.shop { width: 336px; } .tabs { display: flex; gap: 6px; margin: 0 0 4px; } .tabs button { flex: 1; min-height: 36px; font-size: 14px; } .tabs button:not([aria-selected=true]) { background: #efe4cc; color: #6f5d47; }
+.good { display: grid; grid-template-columns: 38px 1fr auto auto; gap: 7px; align-items: center; padding: 8px 0; border-bottom: 2px dashed #dccdb1; font-size: 14px; } .good .ico { width: 34px; height: 34px; } .good small { display: block; font-size: 12px; color: #96640f; } .good .bt { padding: 5px 10px 7px; } .good .bt:last-child { width: 102px; } .shop .all { width: 100%; margin-top: 12px; min-height: 42px; font-size: 15px; }
+/* 11 대화 */
+.talk { width: 540px; max-width: 100%; padding: 28px 24px 16px; border-radius: 18px; } .talk p { margin: 0 0 14px; font-size: 19px; line-height: 1.5; min-height: 2.9em; } .talk .hd { font-size: 17px; top: -17px; padding: 4px 18px 5px; } .talk .ch { display: flex; gap: 10px; } .talk .ch button { flex: 1; min-height: 44px; font-size: 15px; }
+#stats { position: static; }
+@media (prefers-reduced-motion: no-preference) { .toast .o { animation: bob 1.6s ease-in-out infinite; } @keyframes bob { 50% { transform: rotate(-8deg); } } }
+</style>
+</head>
+<body>
+<main>
+  <h1>UI 시안: 색연필 느낌으로 맞추기</h1>
+  <p>상태 창과 같은 규칙이에요. 판을 빼고 종이쪽지로 나누고, 손으로 그은 테두리와 색연필 칠을 쓰고, 이름표는 가장자리에 걸쳐 붙여요.</p>
+  <div id="wrap"><div class="stage u" id="stage"></div></div>
+  <h2>분야별로 하나씩</h2>
+  <div class="grid" id="grid"></div>
+</main>
+<script type="module">
+import { ICO, svg, DEFS } from './src/icons.js';
+import { itemSvg, foodSvg, toolSvg } from './src/item-icons.js';
+import { ei } from './src/emoji-icons.js';
+import { DAILY } from '../shared/daily.js';
+
+// ── 그리는 도구 (bars.html 의 나-2 와 같은 방법) ──
+let sd = 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, j = (a) => (rnd() - .5) * 2 * a, n1 = (v) => +v.toFixed(1);
+function handRect(w, h, rad) {
+  const R = Math.min(rad, h / 2, w / 2), pts = [];
+  const arc = (cx, cy, a0) => { for (let i = 0; i <= 4; i++) { const a = a0 + (i / 4) * Math.PI / 2; pts.push([cx + R * Math.cos(a), cy + R * Math.sin(a)]); } };
+  const side = (x1, y1, x2, y2) => { const n = Math.max(1, Math.round(Math.hypot(x2 - x1, y2 - y1) / 26)); for (let i = 1; i < n; i++) pts.push([x1 + ((x2 - x1) * i) / n, y1 + ((y2 - y1) * i) / n]); };
+  side(R, 0, w - R, 0); arc(w - R, R, -Math.PI / 2); side(w, R, w, h - R); arc(w - R, h - R, 0); side(w - R, h, R, h); arc(R, h - R, Math.PI / 2); side(0, h - R, 0, R); arc(R, R, Math.PI);
+  const q = [...pts, ...pts.slice(0, 3)].map(([x, y]) => [x + j(.7), y + j(.7)]);
+  let d = `M${n1(q[0][0])} ${n1(q[0][1])}`;
+  for (let i = 1; i < q.length - 1; i++) d += `Q${n1(q[i][0])} ${n1(q[i][1])} ${n1((q[i][0] + q[i + 1][0]) / 2)} ${n1((q[i][1] + q[i + 1][1]) / 2)}`;
+  return d;
+}
+const circ = (w, r) => { let d = ''; const p = rnd() * 6; for (let i = 0; i <= 44; i++) { const a = p + (i / 44) * 6.65, q = r + Math.sin(a * 3 + p) * .3 + Math.sin(a * 7) * .25; d += `${i ? 'L' : 'M'}${n1(w / 2 + q * Math.cos(a))} ${n1(w / 2 + q * Math.sin(a))}`; } return d; };
+// 색연필 결: 비스듬한 획을 굵기·진하기를 바꿔 가며 촘촘히
+const hatch = (w, h, c) => {
+  let a = '', b = ''; const s = h * .55;
+  for (let x = -s - 4; x < w + 6; x += 3.4) a += `<path d="M${n1(x + j(1))} ${n1(h + 2 + j(2))}Q${n1(x + s * .5 + j(1.5))} ${n1(h / 2)} ${n1(x + s + j(1.4))} ${n1(-2 + j(2))}" stroke-width="${n1(2.6 + j(.8))}" opacity="${n1(.75 + j(.25))}"/>`;
+  for (let x = -6; x < w; x += 7) b += `<path d="M${n1(x + j(3))} ${n1(h + j(1))}l${n1(h * .22 + j(2))} ${n1(-h * .4 + j(3))}" stroke-width="2" opacity=".28"/>`;
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none" stroke-linecap="round" aria-hidden="true"><rect width="${w}" height="${h}" fill="${c}" opacity=".5"/><g filter="url(#lu-pencil)"><g stroke="${c}">${a}</g><g stroke="color-mix(in srgb, ${c}, #6b3d14 45%)">${b}</g></g></svg>`;
+};
+function ink(root) {
+  for (const el of root.querySelectorAll('[data-p]')) { const w = el.offsetWidth, h = el.offsetHeight; el.insertAdjacentHTML('afterbegin', `<span class="wash">${hatch(w, h, `var(--${el.dataset.p})`)}</span>`); }
+  for (const el of root.querySelectorAll('.fillp')) el.innerHTML = hatch(el.offsetWidth, el.offsetHeight, el.dataset.c);
+  for (const el of root.querySelectorAll('.ink')) {
+    const w = el.offsetWidth, h = el.offsetHeight, o = el.classList.contains('o'), sw = h > 70 ? 2.5 : 2.1;
+    const d = o ? circ(w, w / 2 - .8) + (el.classList.contains('map') ? circ(w, w / 2 - 11.5) : '') : handRect(w, h, parseFloat(getComputedStyle(el).borderTopRightRadius) || 9);
+    el.insertAdjacentHTML('beforeend', `<svg class="ln" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path d="${d}" fill="none" stroke="${el.classList.contains('none') ? '#8a745a' : 'var(--line)'}" stroke-width="${sw}" stroke-linecap="round" ${el.classList.contains('none') ? 'stroke-dasharray="6 6"' : ''} filter="url(#lu-pencil)"/></svg>`);
+  }
+}
+
+// ── 아직 없는 그림 (icons.js 규칙 그대로) ──
+const P = (d, wash) => ['path', { d, wash: wash ?? 'none' }];
+const MY = {
+  bag: svg([P('M5 9h14l1.5 12h-17z', '#e0b07a'), P('M8 12V7.5a4 4 0 0 1 8 0V12')], 'bag'),
+  me: svg([['circle', { cx: '12', cy: '7.5', r: '5', wash: '#ffc9a0' }], P('M3 21.5c.5-5 4-7.500 9-7.500s8.500 2.500 9 7.500z', '#9fd3f5')], 'me'),
+  mail: svg([P('M2.500 5h19v14.500h-19z', '#fff0c8'), P('M3 5.500l9 7.500 9-7.500')], 'mail'),
+  party: svg([['circle', { cx: '7.500', cy: '8.500', r: '4', wash: '#f7b3c2' }], ['circle', { cx: '17', cy: '8.500', r: '4', wash: '#a6e3cf' }], P('M1.500 20.500c0-4 2-6 6-6s5.500 2 5.500 6z', '#f7b3c2'), P('M15.500 14.600c4.500-.6 7 1.400 7 5.900h-5', '#a6e3cf')], 'party'),
+};
+
+// ── 부품 ──
+const tg = (t, c = '') => `<span class="tg ink ${c}">${t}</span>`;
+const rb = (ico, key, name, c = '', p = '') => `<button type="button" class="rb ink up o ${c}" ${p ? `data-p="${p}"` : ''}>${ICO[ico]}${tg(`${key ? `<i>${key}</i>` : ''}${name}`)}</button>`;
+const act = () => `<div class="act"><div>${rb('attack', 'Z', '공격', 's')}${rb('camera', 'V', '시점', 's')}</div>
+  <div>${rb('heal', 'E', '힐', 'sk')}${rb('healAll', 'R', '다수 회복', 'sk')}</div><div>${rb('protect', 'A', '보호', 'sk')}${rb('bless', 'S', '축복', 'sk')}</div>
+  <div>${rb('sparkles', 'G', '생활', 'l', 'g')}${rb('jump', 'C', '점프', 'l')}</div></div>`;
+const cell = (pic, { k = '', n = '', p = '', du = 0, title = '' } = {}) => `<button type="button" class="cell ink ${pic ? 'up' : 'none'}" ${p ? `data-p="${p}"` : ''} title="${title}">${pic ?? ''}${k ? tg(k) : ''}${n ? `<span class="cnt num halo">${n}</span>` : ''}${du ? `<span class="du"><i style="width:${du}%"></i></span>` : ''}</button>`;
+const tools = () => `<div class="tools">${cell(toolSvg('axe'), { k: 'T', p: 'g', du: 74, title: '도끼' })}${cell(toolSvg('rod'), { du: 45, title: '낚싯대' })}<span class="gap"></span>${cell(ICO.flask, { k: '1', n: 12, title: '물약' })}${cell(foodSvg('peach'), { k: '2', n: 99, title: '복숭아' })}${cell(null, { k: '3' })}${cell(null, { k: '4' })}</div>`;
+const chips = () => `<div class="top"><div class="chip ink up">${ICO.sun}낮 · 맑음</div><div class="chip ink up">접속 23명</div><div class="chip ink up num">60 FPS</div></div>`;
+const mb = (t, p = '', b = '') => `<button type="button" class="mb ink up" ${p ? `data-p="${p}"` : ''}>${b ? `<span class="bad ink o num">${b}</span>` : ''}${t}</button>`;
+const side = (open) => `<div class="side">${mb(`${ICO.menu}메뉴`, open ? 'y' : '', open ? '' : 2)}${mb(`${ICO.board}일일`, '', 2)}${mb(`${ei('🔥')}레이드`, 'r')}</div>`;
+const MENU = [[MY.bag, '가방', 'I'], [ICO.attack, '장비', 'O'], [ICO.sparkles, '스킬', 'K'], [MY.me, '내 정보', 'U'], [ICO.board, '퀘스트', 'J'], [ICO.hammer, '진행상황', 'N'], [ICO.trophy, '칭호', ''], [MY.mail, '우편', '', 2], [ICO.book, '도감', 'B'], [MY.party, '파티', 'P'], [ICO.clothes, '꾸미기', 'L'], [ICO.keyboard, '키 설정', '']];
+const list = () => `<div class="list ink up">${tg('메뉴', 'hd')}${MENU.map(([i, t, k, b]) => `<button type="button">${i}<span>${t}${k ? ` <small>${k}</small>` : ''}</span>${b ? `<span class="bad ink o">${b}</span>` : ''}</button>`).join('')}<div class="esc"><button type="button" class="bt ink up">${ICO.door}끼임 탈출 <small>\\</small></button></div></div>`;
+const xb = (i = 'x', l = '창 닫기') => `<button type="button" class="xb ink up o" aria-label="${l}">${ICO[i]}</button>`;
+const chat = () => `<div class="chat ink">${tg('채팅', 'hd')}${xb('minus', '채팅창 접기')}<div class="log"><div class="sys">다람이님이 마을에 왔어요</div><div><b style="color:#2f6db3">다람이</b> 같이 낚시하러 갈 사람?</div><div><b style="color:#b0446a">꽃님</b> 나! 다리 앞에서 만나</div><div><b style="color:#3c7d35">바람이</b> 나도 갈래</div></div>
+  <form onsubmit="return false"><div class="in ink"><input aria-label="채팅" placeholder="Enter 눌러 말하기"></div><button type="submit" class="xb send ink up o" data-p="b" aria-label="보내기">${ICO.send}</button></form></div>`;
+const map = () => `<div class="map ink up o" data-p="w"><div class="pic"></div>${xb('plus', '지도 크게 보기')}</div>`;
+const pm = (n, c, v, crown) => `<div class="pm ${v < .25 ? 'low' : ''}"><div class="nm ink">${crown ? ei('👑') : ''}<i style="background:${c}"></i>${n}</div><div class="hb ink up" style="--v:${v}"><div class="fill"><i></i></div></div></div>`;
+const party = () => `<div class="pt">${pm('다람이', '#7cc46a', .86, 1)}${pm('꽃님', '#f59ab5', .52)}${pm('바람이', '#6fb4ea', .18)}</div>`;
+const boss = () => `<div class="boss"><div class="nm ink up" data-p="r">티라노</div><div class="hb ink up" style="--v:.624"><div class="fill"><i></i></div></div><div class="chip ink up num">62.4% · 5명 · 남은 시간 3:12</div></div>`;
+const pg = (h, n, c = '#a5d68a') => `<div class="pg num"><div class="t ink"><div class="f fillp" data-c="${c}" style="--v:${h / n}"></div></div><span>${h} / ${n}</span></div>`;
+const quest = () => `<div class="sheet quest ink up">${tg('튜토리얼 3', 'hd')}${xb()}<h4>과일 줍기</h4><p>나무를 흔들면 과일이 떨어져요. 가까이 가서 X 를 눌러 주워요.</p>${pg(3, 5)}</div>`;
+const dq = (k, q, ico) => { const done = q.h >= q.n; return `<div class="dq ${q.ok ? 'done' : ''}">${ico}<span class="ti">${DAILY[k].text(q)}</span>${pg(q.h, q.n, done ? '#ffd873' : undefined)}${q.ok ? '' : done ? '<button type="button" class="bt ink up" data-p="y">받기</button>' : ''}</div>`; };
+const daily = () => `<div class="sheet daily ink up">${tg('일일 퀘스트', 'hd')}${xb()}${dq('fish', { h: 5, n: 5 }, itemSvg('crucian'))}${dq('chop', { h: 9, n: 14 }, toolSvg('axe'))}${dq('flower', { h: 2, n: 5 }, itemSvg('flower_rose_red'))}</div>`;
+const toast = (i, t) => `<div class="toast ink up" role="status"><span class="o ink" style="background:var(--amber)">${i}</span><span>${t}</span></div>`;
+const T1 = () => toast(ICO.balloon, '황금 상자 풍선이 떴어요!<br>새총을 들고 G를 꾹 눌렀다 떼면 쏴요');
+const ITEMS = [[itemSvg('crucian'), '붕어', 7, '상점에서 80원에 팔 수 있어요'], [itemSvg('carp'), '잉어', 5, '상점에서 250원에 팔 수 있어요'], [foodSvg('peach'), '복숭아', 99, '먹으면 체력이 차요'], [foodSvg('apple'), '사과', 24, '먹으면 체력이 차요'], [foodSvg('cherry'), '체리', 8, '먹으면 체력이 차요'], [itemSvg('flower_rose_red'), '빨간 장미', 12, '꽃다발 재료로 써요'], [itemSvg('flower_dandelion'), '민들레', 31, '꽃다발 재료로 써요'], [itemSvg('oak'), '참나무', 40, '건물과 도구를 만들 때 써요'], [itemSvg('ironore'), '철광석', 6, '제련소에서 써요'], [itemSvg('shinystone'), '반짝이는 돌', 3, '귀한 재료예요'], [toolSvg('pickaxe'), '곡괭이', 0, '바위를 캐요']];
+const info = ([i, n, , d]) => `${i}<div>${n}<small>${d}</small></div><button type="button" class="bt ink up" data-p="g">칸에 넣기</button>`;
+const inv = () => `<div class="sheet inv ink up">${tg('가방', 'hd')}${xb()}<div class="row"><span>큰 가방 · 20칸</span><button type="button" class="bt ink up">${ICO.sort}정렬</button></div><div class="g">${Array.from({ length: 20 }, (_, k) => { const t = ITEMS[k]; return t ? cell(t[0], { n: t[2] || '', p: k === 2 ? 'g' : '', title: t[1], du: t[2] ? 0 : 60 }) : cell(null); }).join('')}</div><div class="info">${info(ITEMS[2])}</div></div>`;
+const won = (n) => `${n.toLocaleString()}원`;
+const good = (id, nm, n, p, pic = itemSvg(id)) => `<div class="good">${pic}<span>${nm} ×${n}<small>하나에 ${won(p)}</small></span><button type="button" class="bt ink up">1개</button><button type="button" class="bt ink up" data-p="g">전부 ${won(p * n)}</button></div>`;
+const shop = () => `<div class="sheet shop ink up">${tg(`${'상점'}`, 'hd')}${xb()}<div class="tabs" role="tablist"><button type="button" role="tab" aria-selected="true" class="ink" data-p="y">팔기</button><button type="button" role="tab" aria-selected="false" class="ink">사기</button></div>${good('carp', '잉어', 5, 250)}${good('crucian', '붕어', 7, 80)}${good('', '사과', 24, 15, foodSvg('apple'))}<button type="button" class="all ink up" data-p="y">모두 팔기 · ${won(1250 + 560 + 360)}</button></div>`;
+const talk = () => `<div class="talk ink up">${tg('치즈', 'hd')}<p>왔냥! 오늘은 강가에 물고기가 많다냥.<br>같이 낚시하러 갈 거냥?</p><div class="ch"><button type="button" class="ink up" data-p="y">부탁 듣기</button><button type="button" class="ink up">이야기 나누기</button><button type="button" class="ink up">다음에 봐</button></div></div>`;
+const stats = () => `<div id="stats"><div class="ring" style="--xp:.62"><i></i><div class="lv"><small>Lv</small><b>24</b></div><em>62%</em></div><div class="col"><div class="note who"><span class="job">사냥꾼</span><span class="nm">다람이</span></div><div class="stat hp"><div class="bar"><i style="width:78%"></i></div><span class="ic">${ICO.hpHeart}</span><em>187</em></div><div class="stat mp"><div class="bar"><i style="width:70%"></i></div><span class="ic">${ICO.mpDrop}</span><em>84</em></div><div class="note money">${ICO.coin}<em>12,340원</em></div></div></div>`;
+
+// ── 한 화면에 모은 모습 (게임의 실제 자리) ──
+const at = (css, h) => `<div style="${css}">${h}</div>`;
+stage.innerHTML = at('left:12px;top:12px', stats()) + at('left:12px;top:148px', quest()) + at('left:50%;top:14px;transform:translateX(-50%)', boss()) + at('right:16px;top:12px', chips()) + at('right:16px;top:58px', side()) + at('right:122px;top:62px', party().replace('class="pt"', 'class="pt" style="gap:7px"'))
+  + at('left:12px;bottom:16px', chat()) + at('left:50%;bottom:16px;transform:translateX(-50%)', tools()) + at('right:16px;bottom:16px', map()) + at('right:16px;bottom:184px', act()) + at('left:50%;top:216px;transform:translateX(-50%)', T1());
+// ── 분야별 ──
+grid.innerHTML = [
+  ['1. 행동 단추', '이름표를 단추 아래에 걸쳐 붙여서 그림과 글자가 서로 안 붙어요. 스킬을 누르면 기다리는 시간만큼 칠이 채워져요. 눌러 보세요.', act()],
+  ['2. 도구 줄', '밑판을 빼고 칸만 남겼어요. 들고 있는 도구는 초록으로 칠하고, 키는 노란 딱지로 붙여요. 빈 칸은 점선이에요.', tools()],
+  ['3. 메뉴', '글자만 길게 늘어서던 메뉴를 그림이 있는 종이 한 장으로 모았어요. 우편처럼 볼 것이 있으면 빨간 숫자가 붙어요.', `<div style="display:flex;gap:16px;align-items:flex-start">${list()}${side(true)}</div>`],
+  ['4. 채팅', '어두운 판 대신 비치는 종이예요. 사람마다 이름 색이 달라 누가 말했는지 빨리 보여요.', chat()],
+  ['5. 작은 지도', '나무색으로 칠한 둥근 액자예요. 경험치 고리와 짝이 맞아요.', `<div class="big">${map()}</div>`],
+  ['6. 함께 싸우기', '파티원과 보스 체력도 내 체력과 같은 칠이에요. 위험한 친구는 이름이 빨개져요.', `<div class="fight">${boss()}${party()}</div>`],
+  ['7. 할 일', '튜토리얼과 일일 퀘스트가 같은 모양이에요. 한 만큼 칠해지고, 다 하면 노랗게 바뀌어요.', daily()],
+  ['8. 알림', '무슨 소식인지 왼쪽 그림으로 먼저 알 수 있어요.', `<div class="toasts">${T1()}${toast(MY.mail, '우편이 왔어요! 메뉴에서 열어 보세요')}${toast(ICO.trophy, '새 칭호를 얻었어요: 낚시 꿈나무')}</div>`],
+  ['9. 창: 가방', '창 제목은 노란 딱지로 걸쳐 붙이고, 닫기는 둥근 단추예요. 물건을 누르면 아래에 설명이 나와요.', inv()],
+  ['10. 창: 상점', '고른 탭과 많이 쓰는 단추만 색칠해서 어디를 누를지 바로 보여요.', shop()],
+  ['11. 대화', '이름표와 고르는 단추까지 같은 종이예요.', talk(), 'grid-column:1/-1'],
+].map(([t, d, h, css = '']) => `<figure style="${css}"><div class="tile u">${h}</div><figcaption><b>${t}</b>${d}</figcaption></figure>`).join('');
+
+await document.fonts.load('900 14px Maplestory'); await document.fonts.ready;
+ink(document);
+const fit = () => { stage.style.zoom = Math.min(1, wrap.clientWidth / 1200); }; fit(); addEventListener('resize', fit);
+
+// 게임에 넣은 1~5번의 그림 (client/public/hud/{box,dash,circle,map,hatch}.webp) 굽기: 콘솔에서 await bake() → { 이름: data URL }. 3배 크기, 테두리는 가장자리 2px 여백
+window.bake = async () => {
+  const L = (d, sw, c = '#4a3525', x = '') => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" ${x} filter="url(#lu-pencil)"/>`;
+  const g = (x) => `<g transform="translate(2 2)">${x}</g>`;
+  const list = {
+    box: [124, 94, g(L(handRect(120, 90, 12), 2.1))],
+    dash: [56, 56, g(L(handRect(52, 52, 12), 2, '#8a745a', 'stroke-dasharray="6 6"'))],
+    circle: [66, 66, g(L(circ(62, 30.2), 2.2))],
+    map: [140, 140, `<mask id="m"><circle cx="70" cy="70" r="64" fill="none" stroke="#fff" stroke-width="10"/></mask><g mask="url(#m)"><rect width="140" height="140" fill="#fff6e6"/>${hatch(140, 140, '#dcb98a').replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g>${L(circ(140, 68.6), 2.3)}${L(circ(140, 60), 2.1)}`],
+    hatch: [130, 90, null],
+  };
+  const out = {};
+  for (const [k, [w, h, body]] of Object.entries(list)) {
+    const cv = document.createElement('canvas'), c = cv.getContext('2d'), Z = body ? 3 : 2; cv.width = w * Z; cv.height = h * Z; // 색칠 결은 2배면 충분하다
+    const put = async (b) => { const im = new Image(); im.src = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w * Z}" height="${h * Z}" viewBox="0 0 ${w} ${h}">${DEFS}<g fill="none" stroke-linecap="round">${b}</g></svg>`)}`; await im.decode(); c.drawImage(im, 0, 0); };
+    if (body) await put(body);
+    else { // 색칠 결: 종이색 막을 칠하고 획 자리를 지운다 → 뒤에 깐 색(background-color)이 획으로 비친다. 색마다 그림을 따로 두지 않는다
+      let a = '', b = '';
+      for (let x = -56; x < w + 6; x += 3.4) a += `<path d="M${n1(x + j(1))} ${n1(h + 2 + j(2))}Q${n1(x + 25 + j(1.5))} ${h / 2} ${n1(x + 50 + j(1.4))} ${n1(-2 + j(2))}" stroke="#000" stroke-width="${n1(2.6 + j(.8))}" opacity="${n1(.75 + j(.25))}"/>`;
+      for (let i = 0; i < 38; i++) { const x = rnd() * w, y = rnd() * h; b += `<path d="M${n1(x)} ${n1(y)}l${n1(5 + j(2))} ${n1(-10 + j(3))}" stroke="#7a4a1e" stroke-width="1.8" opacity=".2"/>`; }
+      c.fillStyle = 'rgba(255, 253, 247, .62)'; c.fillRect(0, 0, cv.width, cv.height);
+      c.globalCompositeOperation = 'destination-out'; await put(`<g filter="url(#lu-pencil)">${a}</g>`);
+      c.globalCompositeOperation = 'source-over'; await put(`<g filter="url(#lu-pencil)">${b}</g>`);
+    }
+    out[k] = cv.toDataURL('image/webp', body ? .9 : .6);
+  }
+  return out;
+};
+
+// 눌러 보기: 스킬은 기다리는 시간, 가방은 고르기
+document.addEventListener('click', (e) => {
+  const s = e.target.closest('.sk'), c = e.target.closest('.inv .cell');
+  if (s && !s.classList.contains('cool')) {
+    s.classList.add('cool'); s.insertAdjacentHTML('beforeend', `<span class="cd">${hatch(60, 60, '#cdbfa8')}</span><em class="num halo"></em>`);
+    const t0 = performance.now(), end = 5000, cd = s.querySelector('.cd'), em = s.querySelector('em');
+    const step = () => { const p = (performance.now() - t0) / end; if (p >= 1) { s.classList.remove('cool'); cd.remove(); em.remove(); return; } cd.style.setProperty('--cd', p); em.textContent = Math.ceil((1 - p) * end / 1000); requestAnimationFrame(step); }; step();
+  }
+  const k = c ? [...c.parentNode.children].indexOf(c) : -1;
+  if (ITEMS[k]) {
+    const box = c.closest('.inv'); box.querySelector('.cell > .wash').remove();
+    c.insertAdjacentHTML('afterbegin', `<span class="wash">${hatch(52, 52, 'var(--g)')}</span>`);
+    const i = box.querySelector('.info'); i.innerHTML = info(ITEMS[k]); ink(i);
+  }
+});
+</script>
+</body>
+</html>

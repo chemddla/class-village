@@ -116,7 +116,7 @@ import { inArena, DUEL_AMMO, DUEL_HP, duelDamage, CLIMB, climbHeight } from '../
 import { bodyHit } from './duel-hit.js';
 import { EQUIPMENT } from './villager/equipment.js';
 import { GREAT_TOOL, GREAT_WHIRL, GREAT_AIR, GREAT_DASH, GREAT_FLINCH, greatWhirlStop, greatMelee, heavyMult, addGreatTables, greatChargeAt, greatReleaseAt, greatThrustAim } from './great.js'; // 대검사 나무 대검
-import { createInput, keyLabel, onBindsChange } from './input.js';
+import { createInput, keyLabel, onBindsChange, BIND_ACTIONS } from './input.js';
 import { createKeyset, watchKeyText } from './keyset.js';
 import { fossilIconHtml } from './fossil-art.js';
 import { setTerrain, setCurveCenter, setCurveStrength, CURVE_STRENGTH, curveDrop, terrainH, HOLE, VIEW, viewReach, setLines, setObjSnow, LAMPS, litToon, vertexColorToon, addOutline } from './materials.js';
@@ -534,7 +534,7 @@ function showArena(on) {
   onArena = on;
   local.reloadAt = 0;
   ui.mp.classList.toggle('hidden', on); // 대결장에서는 대결 체력만 (MP·EXP 숨김)
-  ui.xp.classList.toggle('hidden', on);
+  ui.xp.classList.toggle('no-xp', on); // 고리는 레벨이 있어 남기고 경험치 칠·딱지만 숨긴다
   if (on) {
     local.duelSave = { equip: local.equip, arrows: local.arrows };
     local.equip = BOW;
@@ -970,10 +970,10 @@ function hear(kind, sec) { // sec 0: 그친다
 let myBless = null; // 받고 있는 축복 { until, hp, atk, def } (힐러 SKILLS.bless, 서버가 정한 양). atk 는 atkOf 가 더한다
 let myWard = null; // 받고 있는 보호의 체력·방어력 { until, hp, def } (사제 SKILLS.protect). 보호막은 myShield 가 따로 센다: 다 깎여도 이것은 남는다
 const calcAb = () => { const lv = levelOf(myXp).lv; ab = abilitiesOf(statsOf(lv, myJob), lv, myJob, mySkills, myJ2, withTitle(armorBonus(myWorn, myEn), myTitle)); for (const b of [myBless, myWard]) if (b) ab = { ...ab, hpMax: ab.hpMax + b.hp, def: Math.round((ab.def + b.def) * 10) / 10 }; withSong(); }; // 단 칭호 효과도 방어구처럼 더한다 // 2차 직업 몫 (화염술사 불 속성 공격력) · 입은 방어구
-// 좌측 상단 맨 위 줄: "Lv 23 어쌔신 홍길동" (2차 전직을 했으면 2차 직업 이름)
+// 좌측 상단: 고리 안 레벨 + 쪽지 "어쌔신 홍길동" (2차 전직을 했으면 2차 직업 이름)
 function renderWho() {
   const w = $id('who');
-  w.querySelector('.lv').textContent = `Lv ${levelOf(myXp).lv}`;
+  $id('lv').textContent = levelOf(myXp).lv; // 고리 안
   w.querySelector('.job').textContent = JOB2[myJ2]?.name ?? (JOBS[myJob] ?? JOBS['']).name;
   w.querySelector('.nm').textContent = room?.state.players.get(room.sessionId)?.name ?? '';
 }
@@ -984,7 +984,7 @@ function showXp(total, prev) {
   if (prev === undefined) { stats.hp = ab.hpMax; stats.mp = ab.mpMax; } // 처음 들어올 때는 내 최대치로 꽉 차서 (100에서 시작해 천천히 차오르던 것)
   renderInfo();
   renderSkills();
-  ui.xp.querySelector('i').style.width = `${(xp / need) * 100}%`;
+  ui.xp.style.setProperty('--xp', xp / need); // 고리를 이만큼 칠한다 (style.css #stats .ring)
   ui.xp.querySelector('em').textContent = `${Math.floor((xp / need) * 100)}%`;
   ui.xp.title = `경험치 ${xp} / ${need}`;
   renderWho();
@@ -994,6 +994,7 @@ function showXp(total, prev) {
   const was = levelOf(prev).lv;
   if (lv > was) {
     const opened = openedQuests(was, lv);
+    ui.xp.classList.remove('up'); void ui.xp.offsetWidth; ui.xp.classList.add('up'); // 고리가 톡 튄다
     toast(`레벨 업! 이제 Lv ${lv}`);
     const learned = job2Actives(myJ2).filter((k) => SKILLS[k].lv > was && SKILLS[k].lv <= lv); // 레벨로 저절로 배운 2차 액티브 (대회전)
     if (learned.length) { slotJob2(learned); showCombatBtns(); renderSkills(); toast(`새 스킬 ${eul(learned.map((k) => SKILLS[k].name).join(' · '))} 배웠어요! 스킬 창(K)에서 봐요`); }
@@ -6796,12 +6797,15 @@ function logChat(name, text, sys) {
   if (sys) line.className = 'sys';
   if (name) {
     const who = document.createElement('b');
+$id('chat-send').addEventListener('mousedown', (e) => e.preventDefault()); // 보내기를 눌러도 단추에 초점이 남지 않게 (남으면 점프·Enter 가 단추를 다시 누른다)
+const NAME_INKS = ['#2f6db3', '#b0446a', '#3c7d35', '#8a5a14', '#7a4fb0', '#1f7a78']; // 채팅 이름 색: 같은 이름은 늘 같은 색
     who.textContent = name;
     line.append(who, ' ');
   }
   line.append(text);
   chatLog.append(line);
   while (chatLog.childElementCount > 50) chatLog.firstElementChild.remove();
+    who.style.color = NAME_INKS[[...name].reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 7) % NAME_INKS.length];
   chatLog.scrollTop = chatLog.scrollHeight;
 }
 // 채팅창 접기·펴기 (접으면 쓰는 칸만). 다음에 들어와도 그대로
@@ -8948,6 +8952,9 @@ $id('menu-btn').addEventListener('click', () => {
   const open = $id('menu').classList.toggle('open');
   $id('menu-btn').setAttribute('aria-expanded', open);
 });
+// 메뉴 그림: 키 설정 창의 그림과 같은 것 (단축키가 없는 셋은 따로)
+for (const b of document.querySelectorAll('#menu-list > button, #menu-list summary')) b.insertAdjacentHTML('afterbegin', { 'title-btn': ICO.trophy, 'mail-btn': ei('📮'), 'keyset-btn': ICO.keyboard }[b.id] ?? BIND_ACTIONS[b.querySelector('kbd').dataset.bind][0]);
+$id('raid-btn').insertAdjacentHTML('afterbegin', ei('🔥'));
 for (const d of document.querySelectorAll('#menu-list details')) d.addEventListener('toggle', () => {
   if (d.open) for (const o of document.querySelectorAll('#menu-list details')) if (o !== d) o.open = false;
 });

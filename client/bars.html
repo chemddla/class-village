@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>체력·마나·경험치 바 시안</title>
+<link rel="stylesheet" href="/src/style.css" />
+<style>
+/* 값은 모두 0~1. 시안마다 이 값만 읽어 그린다 (g 는 줄어든 자리에 남는 잔상) */
+@property --hp { syntax: '<number>'; inherits: true; initial-value: 1; }
+@property --hpg { syntax: '<number>'; inherits: true; initial-value: 1; }
+@property --mp { syntax: '<number>'; inherits: true; initial-value: 1; }
+@property --mpg { syntax: '<number>'; inherits: true; initial-value: 1; }
+@property --xp { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --sh { syntax: '<number>'; inherits: true; initial-value: 0; }
+:root { transition: --hp .15s, --mp .15s, --sh .25s, --xp .4s ease-out, --hpg .4s .45s, --mpg .4s .45s; --line: #4a3525; }
+html, body { overflow: auto; height: auto; user-select: auto; touch-action: auto; position: static; background: #f3ead9; }
+main { max-width: 1180px; margin: 0 auto; padding: 12px 16px 40px; }
+h1 { font-size: 20px; margin: 4px 0 10px; }
+#ctl { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 0; background: #f3ead9; }
+#ctl button { font: inherit; font-size: 14px; font-weight: 700; color: var(--ink); border: 0; border-radius: 999px; padding: 8px 14px; background: #fffaf0; box-shadow: 0 3px 0 rgba(74,59,42,.15); cursor: pointer; }
+#ctl button:active { transform: translateY(2px); box-shadow: none; }
+#ctl button[aria-pressed=true] { background: #7cc46a; color: #fff; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 18px; }
+figure { margin: 0; }
+figure.wide { grid-column: 1 / -1; }
+figcaption { padding: 7px 2px 0; font-size: 13px; color: var(--muted); }
+figcaption b { display: block; font-size: 16px; color: var(--ink); }
+.stage { position: relative; height: 190px; padding: 14px; border-radius: 16px; overflow: hidden;
+  background: radial-gradient(ellipse 70% 60% at 85% 108%, #79b85f 99%, transparent), radial-gradient(ellipse 80% 55% at 20% 112%, #92cc74 99%, transparent), linear-gradient(#a9dcfa, #dff3fb); }
+.night .stage { background: radial-gradient(ellipse 70% 60% at 85% 108%, #2c4a43 99%, transparent), radial-gradient(ellipse 80% 55% at 20% 112%, #365a49 99%, transparent), linear-gradient(#1f2b4d, #43578a); }
+
+/* 함께 쓰는 뼈대: 줄(.r) 안에 통(.t), 통 안에 잔상 b · 채움 i · 보호막 u */
+.r { display: flex; align-items: center; gap: 7px; }
+.r.hp, .v.hp { --v: var(--hp); --g: var(--hpg); --c: #e4574b; --c2: #ff8f78; --cd: #a8322b; }
+.r.mp, .v.mp { --v: var(--mp); --g: var(--mpg); --c: #3f82dc; --c2: #7cbcff; --cd: #2558a3; }
+.r.xp, .v.xp { --v: var(--xp); --g: var(--xp); --c: #e9ab22; --c2: #ffd966; --cd: #a87409; }
+.t { position: relative; flex: none; }
+.t > b, .t > i, .t > u { position: absolute; top: 0; bottom: 0; left: 0; }
+.t > b { width: calc(var(--g) * 100%); }
+.t > i { width: calc(var(--v) * 100%); }
+.t > u { left: calc(var(--v) * 100%); width: calc(var(--sh) * 100%); }
+.r em, .num { font-style: normal; font-weight: 800; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+em s, .num s { text-decoration: none; color: #2f86bd; }
+.who2, .won { display: flex; align-items: baseline; gap: 6px; font-size: 13px; font-weight: 900; white-space: nowrap; }
+.who2 span { font-size: 12px; font-weight: 800; opacity: .72; }
+.won { align-items: center; gap: 4px; }
+.won .ico { width: 18px; height: 18px; }
+.low .r.hp .t > i, .low .v.hp .liq { animation: blink .8s ease-in-out infinite; }
+@keyframes blink { 50% { filter: brightness(1.4) saturate(.7); } }
+.paper { display: inline-flex; flex-direction: column; gap: 6px; padding: 9px 13px; border-radius: 16px; background: rgba(255,250,240,.94); box-shadow: var(--shadow); }
+
+/* 1 색연필로 칠하기 */
+.s1 .r > .ico { width: 20px; height: 20px; flex: none; }
+.s1 .t { width: 150px; height: 17px; background: #fff; border-radius: 4px; }
+.s1 .xp .t { height: 13px; }
+.s1 .t > * { overflow: hidden; clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+.s1 .t > b { opacity: .3; }
+.s1 .t svg { position: absolute; left: 0; top: 0; width: 150px; height: 100%; overflow: visible; }
+.s1 .t > svg { z-index: 2; clip-path: none; overflow: visible; pointer-events: none; }
+.s1 .t > u { --c: #6db9ea; margin-left: -5px; }
+
+/* 2 색연필 세 자루 */
+.s2 .t { width: 176px; height: 17px; }
+.s2 .xp .t { height: 14px; }
+.s2 .t::before { content: ''; position: absolute; inset: 50% 2px auto 20px; border-top: 2px dotted #cdb99a; }
+.s2 .t > i { width: calc(34px + var(--v) * 142px); display: flex; filter: drop-shadow(1px 0 0 var(--line)) drop-shadow(-1px 0 0 var(--line)) drop-shadow(0 1px 0 var(--line)) drop-shadow(0 -1px 0 var(--line)); animation: none !important; }
+.s2 .t > b { width: calc(20px + var(--g) * 142px); top: 3px; bottom: 3px; background: var(--c2); opacity: .5; }
+.s2 .er { width: 9px; border-radius: 5px 0 0 5px; background: #f6a9b4; }
+.s2 .fe { width: 6px; background: repeating-linear-gradient(90deg, #e8e2d4 0 2px, #b9b09c 2px 3px); }
+.s2 .bd { flex: 1; background: linear-gradient(var(--c2) 0 30%, var(--c) 30% 70%, var(--cd) 70%); }
+.s2 .tp { width: 17px; clip-path: polygon(0 0, 100% 42%, 100% 58%, 0 100%); background: linear-gradient(90deg, #f3d3a2 55%, var(--c) 55%); }
+.s2 .t > u { left: calc(17px + var(--v) * 142px); width: calc(17px + var(--sh) * 142px); border-radius: 3px 9px 9px 3px; background: linear-gradient(rgba(226,245,255,.95), rgba(143,208,244,.9)); box-shadow: 0 0 0 1.5px #3f86b5; opacity: var(--on); }
+.low .s2 .hp .bd { animation: blink .8s ease-in-out infinite; }
+
+/* 3 하트·물방울·별 */
+.s3 .t { width: 170px; height: 17px; }
+.s3 .t, .s3 .t > * { background-size: 17px 17px; background-repeat: repeat-x; }
+.s3 .t > b { opacity: .35; }
+
+/* 4 물약 병 */
+.s4 .paper { flex-direction: row; align-items: center; gap: 8px; padding: 8px 14px 10px 10px; }
+.s4 svg.v { width: 66px; height: 74px; overflow: visible; flex: none; }
+.s4 .liq { transform: translateY(calc((1 - var(--v)) * 46px)); }
+.s4 .gh { transform: translateY(calc((1 - var(--g)) * 46px)); }
+.s4 .wave { animation: wave 2.4s linear infinite; }
+@keyframes wave { to { transform: translateX(-24px); } }
+.s4 text { font: 900 14px Maplestory, sans-serif; fill: var(--cd); stroke: #fff; stroke-width: 4px; paint-order: stroke; stroke-linejoin: round; text-anchor: middle; }
+.s4 text.plus { font-size: 12px; fill: #2f86bd; }
+.s4 .bub { fill: rgba(150,215,250,.22); stroke: #5fb0e0; stroke-width: 2.5; opacity: var(--on); }
+.s4 .side { display: flex; flex-direction: column; gap: 5px; }
+.s4 .xp .t { width: 92px; height: 11px; border-radius: 9px; background: #fff; box-shadow: 0 0 0 2px var(--line); overflow: hidden; }
+.s4 .xp .t > i { background: linear-gradient(var(--c2), var(--c)); }
+
+/* 5 레벨 고리 (판 없음) */
+.s5 .box { display: flex; align-items: center; }
+.s5 .ring { position: relative; z-index: 2; width: 78px; height: 78px; border-radius: 50%; flex: none; display: grid; place-items: center;
+  background: conic-gradient(#ffcf4a calc(var(--xp) * 360deg), #6b553f 0); box-shadow: 0 0 0 3px var(--line), 0 5px 0 3px rgba(74,53,37,.25); }
+.s5 .ring div { width: 58px; height: 58px; border-radius: 50%; background: #fffaf0; box-shadow: 0 0 0 2.5px var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; font-weight: 900; font-size: 24px; }
+.s5 .ring small { font-size: 11px; font-weight: 800; color: #a87409; }
+.s5 .col { margin-left: -12px; display: flex; flex-direction: column; gap: 5px; }
+.s5 .t { width: 186px; height: 21px; background: #6b553f; border: 2.5px solid var(--line); border-radius: 0 12px 12px 0; overflow: hidden; }
+.s5 .mp .t { width: 164px; height: 18px; }
+.s5 .t > b { width: calc(12px + var(--g) * (100% - 12px)); background: #fff; opacity: .75; } /* 앞 12px 은 고리 밑에 숨는다 */
+.s5 .t > i { width: calc(12px + var(--v) * (100% - 12px)); }
+.s5 .t > u { left: calc(12px + var(--v) * (100% - 12px)); width: calc(var(--sh) * (100% - 12px)); }
+.s5 .t > i { background: linear-gradient(var(--c2) 45%, var(--c) 45%); }
+.s5 .t > u { background: linear-gradient(#d5f0ff 45%, #93d0f3 45%); }
+.s5 .t em, .s7 .t em, .s8 .t em { position: absolute; inset: 0; display: grid; place-items: center; grid-auto-flow: column; justify-content: center; color: #fff; text-shadow: 0 1px 0 var(--line), 1px 0 0 var(--line), -1px 0 0 var(--line), 0 -1px 0 var(--line); }
+/* 막대 안 글자: 색을 못 가려도 알아보게 */
+.lab { position: absolute; z-index: 1; left: 10px; top: 0; bottom: 0; display: grid; place-items: center; font-size: 11px; font-weight: 900; color: #fff; text-shadow: 0 1px 0 var(--line), 1px 0 0 var(--line), -1px 0 0 var(--line), 0 -1px 0 var(--line); }
+.s5 .lab { left: 18px; }
+#stats { width: max-content; }
+.s5 em s, .s7 em s, .s8 em s { color: #c5ebff; }
+.s5 .who2, .s5 .won { margin-left: 18px; color: #fff; text-shadow: 0 1px 0 var(--line), 1px 0 0 var(--line), -1px 0 0 var(--line), 0 -1px 0 var(--line); }
+.s5 .who2 span { opacity: 1; }
+
+/* 6 나무 간판 */
+.s6 .sign { position: relative; display: inline-flex; flex-direction: column; gap: 7px; padding: 10px 24px 11px; border-radius: 9px; color: #fff3da; border: 2.5px solid #5d3b20;
+  background: repeating-linear-gradient(1deg, transparent 0 9px, rgba(93,59,32,.16) 9px 10.5px, transparent 10.5px 17px), linear-gradient(#c08a55, #a26f3f); box-shadow: inset 0 2px 0 rgba(255,232,190,.45), 0 5px 0 #6f4726; text-shadow: 0 1px 0 #5d3b20; }
+.s6 .sign::before, .s6 .sign::after { content: ''; position: absolute; top: calc(50% - 4px); width: 8px; height: 8px; border-radius: 50%; background: #e4d9c4; box-shadow: inset -1px -2px 0 #9a8d76, 0 0 0 1.5px #5d3b20; }
+.s6 .sign::before { left: 7px; } .s6 .sign::after { right: 7px; }
+.s6 .t { width: 150px; height: 15px; border-radius: 9px; background: #5b3a21; box-shadow: inset 0 3px 0 #412816, 0 1.5px 0 rgba(255,226,178,.5); overflow: hidden; }
+.s6 .xp .t { height: 10px; }
+.s6 .t > * { top: 2px; bottom: 2px; border-radius: 9px; }
+.s6 .t > b { background: #ffe9c4; opacity: .7; }
+.s6 .t > i { background: linear-gradient(var(--c2) 40%, var(--c) 40%); }
+.s6 .t > u { background: linear-gradient(#d5f0ff 40%, #8ccbf0 40%); border-radius: 0 9px 9px 0; }
+.s6 .r > .ico { width: 18px; height: 18px; flex: none; color: #3c2412; }
+.s6 em s { color: #bfe8ff; }
+.s6 .won { color: #ffe08a; } .s6 .won .ico { color: #3c2412; }
+
+/* 7 통통한 젤리 (숫자가 막대 안) */
+.s7 .box { display: inline-flex; flex-direction: column; gap: 6px; }
+.s7 .t { width: 196px; height: 25px; border-radius: 13px; background: #a88d6c; border: 2.5px solid var(--line); overflow: hidden; box-shadow: 0 3px 0 rgba(74,53,37,.3); }
+.s7 .xp .t { height: 19px; }
+.s7 .t > * { border-radius: 10px; }
+.s7 .t > b { background: #fff; opacity: .7; }
+.s7 .t > i { background: var(--c); box-shadow: inset 0 -4px 0 rgba(0,0,0,.13); }
+.s7 .t > i::after { content: ''; position: absolute; left: 8px; right: 8px; top: 3px; height: 4px; border-radius: 4px; background: rgba(255,255,255,.5); }
+.s7 .t > u { background: #93d0f3; box-shadow: inset 0 -4px 0 rgba(0,0,0,.1); border-radius: 0 10px 10px 0; }
+.s7 .top { display: inline-flex; gap: 10px; align-items: center; align-self: flex-start; padding: 3px 11px; border-radius: 999px; background: #fffaf0; border: 2.5px solid var(--line); }
+
+/* 8 화면 아래 한 줄 */
+.s8.stage { height: 250px; padding: 0; }
+.s8 .foot { position: absolute; left: 0; right: 0; bottom: 0; }
+.s8 .mid { width: min(520px, 94%); margin: 0 auto; padding: 7px 14px 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; border-radius: 16px 16px 0 0; background: rgba(255,250,240,.94); border: 2.5px solid var(--line); border-bottom: 0; }
+.s8 .mid .who2 { grid-column: 1; } .s8 .mid .won { justify-self: end; }
+.s8 .r .t { width: 100%; height: 21px; border-radius: 7px; background: #6b553f; border: 2px solid var(--line); overflow: hidden; }
+.s8 .t > b { background: #fff; opacity: .7; }
+.s8 .t > i { background: linear-gradient(var(--c2) 45%, var(--c) 45%); }
+.s8 .t > u { background: linear-gradient(#d5f0ff 45%, #93d0f3 45%); }
+.s8 .r.xp .t { height: 17px; border-radius: 0; border-width: 2.5px 0 0; }
+.s8 .r.xp .t::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1.5px), rgba(74,53,37,.55) calc(10% - 1.5px) 10%); }
+.s8 .r.xp em { z-index: 1; font-size: 11px; }
+.s8 .etc { position: absolute; border: 2px dashed rgba(74,53,37,.4); border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: rgba(74,53,37,.75); }
+.night .s8 .etc { border-color: rgba(255,255,255,.4); color: rgba(255,255,255,.75); }
+/* ── 5번 다듬기 ── */
+h2 { font-size: 17px; margin: 26px 0 10px; }
+.g5 { --R: 86px; --o: 16px; --H: 23px; --W: 190px; } /* R 고리 지름 · o 막대가 고리 밑에 숨는 길이 · H 막대 높이 · W 막대 길이 */
+.g5 .box { display: inline-flex; align-items: center; }
+.g5 .ring { position: relative; z-index: 2; width: var(--R); height: var(--R); flex: none; filter: drop-shadow(0 4px 0 rgba(74,53,37,.22)); }
+.g5 .ring > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.g5 .arc { stroke-dasharray: calc(var(--xp) * 100px) 200px; }
+.g5 .in { position: absolute; inset: 17%; border-radius: 50%; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; font-weight: 900; font-size: calc(var(--R) * .3); }
+.g5 .in small { font-size: 11px; color: #a87409; margin-bottom: 1px; }
+.g5 .in img { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.g5 .in img.on { opacity: 1; }
+.g5 .tag { position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); padding: 1px 7px 2px; border-radius: 999px; background: #ffd35c; border: 2px solid var(--line); font-size: 11px; font-weight: 900; line-height: 1.25; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.g5 .col { margin-left: calc(var(--o) * -1); display: flex; flex-direction: column; gap: 4px; }
+.g5 .line { display: flex; align-items: center; gap: 6px; margin-left: calc(var(--o) + 5px); }
+.g5 .chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 999px; background: rgba(255,250,240,.94); font-size: 12px; font-weight: 900; white-space: nowrap; line-height: 1.4; }
+.g5 .chip span { color: var(--muted); font-weight: 800; }
+.g5 .chip .ico { width: 16px; height: 16px; }
+.g5 .t { width: var(--W); height: var(--H); background: #cdb088; border: 2.5px solid var(--line); border-left: 0; border-radius: 0 13px 13px 0; box-shadow: 0 3px 0 rgba(74,53,37,.22); }
+.g5 .mp .t { width: calc(var(--W) - 18px); height: calc(var(--H) - 3px); }
+.g5 .fill { position: absolute; inset: 0 0 0 var(--o); border-radius: 0 10px 10px 0; overflow: hidden; }
+.g5 .fill > * { position: absolute; top: 0; bottom: 0; left: 0; }
+.g5 .fill b { width: calc(var(--g) * 100%); background: var(--c2); opacity: .45; }
+.g5 .fill i { width: calc(var(--v) * 100%); background: linear-gradient(var(--c2) 0 34%, var(--c) 34% 82%, var(--cd) 82%); }
+.g5 .fill u { left: calc(var(--v) * 100%); width: calc(var(--sh) * 100%); background: linear-gradient(#e2f5ff 0 34%, #9ed8f7 34% 82%, #6fb4dc 82%); }
+.g5 .t > .ico { position: absolute; z-index: 1; left: calc(var(--o) + 4px); top: 50%; width: 17px; height: 17px; margin-top: -8.5px; }
+.g5 .t > .guard { position: absolute; z-index: 1; left: calc(var(--o) + (var(--v) + var(--sh)) * (100% - var(--o)) - 13px); top: 50%; width: 22px; height: 22px; margin-top: -11px; opacity: var(--on); color: #1f5c8a; }
+.g5 .guard .ico { width: 22px; height: 22px; display: block; }
+.g5 .t em { position: absolute; z-index: 2; inset: 0 0 0 calc(var(--o) + 14px); display: flex; align-items: center; justify-content: center; color: #fff; font-size: 13px; font-weight: 900; -webkit-text-stroke: 3.5px var(--line); paint-order: stroke fill; }
+.g5 em s { color: #bfe8ff; }
+.low .g5 .hp .fill i { animation: blink .8s ease-in-out infinite; }
+.low .g5 .hp .t > .ico:first-of-type { animation: beat .8s ease-in-out infinite; }
+@keyframes beat { 30% { transform: scale(1.3); } }
+.up .g5 .ring { animation: pop .7s cubic-bezier(.3,1.6,.5,1); }
+@keyframes pop { 30% { transform: scale(1.16) rotate(-5deg); } }
+/* 나: 색연필 결 */
+.gB .fill i, .gB .fill u { background: none; overflow: hidden; clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+.gB .fill svg { position: absolute; left: 0; top: 0; width: 174px; height: 100%; }
+.gB .fill u { --c: #6db9ea; --c2: #bfe4fa; }
+.gB .t { background: #fff; border: 0; border-radius: 0; box-shadow: none; }
+.gB .fill { border-radius: 0; }
+.gB .t > .edge { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.gB .paper { flex-direction: row; gap: 0; padding: 8px 14px 10px 9px; }
+.gB .chip { background: none; padding: 0 2px; }
+.gB .t em { color: var(--line); -webkit-text-stroke-color: #fff; } .gB em s { color: #1f6fa5; }
+/* 다: 내 얼굴 */
+.gC .in { inset: 14%; background: radial-gradient(#e6f5ff, #a9daf5); }
+.gC { --R: 92px; }
+/* 라: 작게 */
+.gD { --R: 60px; --W: 146px; --H: 19px; --o: 12px; }
+.gD .col { padding-top: 21px; } /* 아래 돈 줄만큼 위를 비워 두 막대가 고리 가운데에 온다 */
+.gD .in small { display: none; }
+.gD .t em { font-size: 12px; -webkit-text-stroke-width: 3px; }
+.gD .t { border-width: 2px; border-left: 0; }
+.gD .t > .ico { width: 14px; height: 14px; margin-top: -7px; }
+.gD .chip { font-size: 11px; padding: 1px 8px; }
+.gD .tag { bottom: -8px; padding: 0 5px 1px; }
+/* ── 나 다듬기: 손으로 칠한 색연필 (.gP) ── */
+.hand { position: relative; }
+.hand > .line-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.gP { --R: 88px; --W: 188px; --H: 24px; }
+.gP .t { background: #fffdf7; border: 0; border-radius: 4px 12px 12px 4px; box-shadow: none; }
+.gP .fill { inset: 1.5px 2px 1.5px 6px; border-radius: 0 9px 9px 0; } /* 고리의 둥근 가장자리 밑까지 칠한다 */
+.gP .t > .guard { left: calc(6px + (var(--v) + var(--sh)) * (100% - 8px) - 15px); }
+.gP .fill > * { --cut: polygon(0 0, 100% 0, calc(100% - 4px) 22%, calc(100% - 2px) 38%, calc(100% - 7px) 62%, calc(100% - 5px) 78%, calc(100% - 10px) 100%, 0 100%); clip-path: var(--cut); }
+.gP .fill b { background: var(--c2); opacity: .3; }
+.gP .fill i { background: none; z-index: 1; }
+.gP .fill u { --c: #58abe0; --c2: #c4e7fb; --cd: #3b86b8; background: none; left: calc(var(--v) * 100% - 9px); width: calc(var(--sh) * 100% + 9px); opacity: var(--on); }
+.gP .fill svg { position: absolute; left: 0; top: 0; width: 182px; height: 100%; }
+.gP .t em { justify-content: flex-start; padding-left: 13px; color: var(--line); -webkit-text-stroke-color: #fffdf7; } /* 숫자는 하트 바로 옆: 막대 끝의 방패를 덮지 않는다 */
+.gP em s { color: #1f6fa5; }
+.gP .ring { filter: none; }
+.gP .in { inset: 18%; }
+.gP .tag { border: 0; background: #ffdc7d; bottom: -6px; padding: 2px 8px; }
+.gP .chip { background: none; padding: 0 2px; font-size: 13px; }
+.gP .line { margin-left: calc(var(--o) + 7px); }
+.gP .sheet { display: inline-flex; padding: 9px 16px 13px 10px; border-radius: 14px; background: #fffaf0; filter: drop-shadow(0 4px 0 rgba(74,53,37,.2)); }
+/* 나-2 판 없이: 글자는 작은 종이쪽지에 */
+.gP2 .chip { background: #fffaf0; padding: 1px 10px 2px; font-size: 12px; border-radius: 9px; }
+.gP2 .box { filter: drop-shadow(0 3px 0 rgba(74,53,37,.2)); }
+/* 나-3 공책 쪽지 */
+.gP3 .sheet { position: relative; border-radius: 3px; padding: 12px 18px 16px 10px; background: linear-gradient(90deg, transparent 27px, rgba(229,120,110,.45) 27px 28.5px, transparent 28.5px), repeating-linear-gradient(#fffdf6 0 13px, #cfe3f2 13px 14px); }
+.gP3 .memo { position: relative; display: inline-block; transform: rotate(-1deg); }
+.gP3 .memo::before, .gP3 .memo::after { content: ''; position: absolute; z-index: 3; width: 44px; height: 15px; top: -6px; background: repeating-linear-gradient(90deg, rgba(255,214,120,.85) 0 5px, rgba(255,226,155,.85) 5px 10px); }
+.gP3 .memo::before { left: -14px; transform: rotate(-32deg); } .gP3 .memo::after { right: -14px; transform: rotate(30deg); }
+/* 나-4 얼굴 */
+.gP4 .in { background: #d9effb; }
+@media (max-width: 700px) { .s8 .etc { display: none; } }
+@media (prefers-reduced-motion: reduce) { main * { animation: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>체력 · 마나 · 경험치 바 시안</h1>
+  <div id="ctl">
+    <button type="button" data-do="hit">맞기</button>
+    <button type="button" data-do="cast">마나 쓰기</button>
+    <button type="button" data-do="exp">경험치 얻기</button>
+    <button type="button" data-do="shield">보호막</button>
+    <button type="button" data-do="danger">위험할 때</button>
+    <button type="button" data-do="heal">모두 채우기</button>
+    <button type="button" data-do="night" aria-pressed="false">밤 배경</button>
+  </div>
+  <h2>나(색연필 결) 다듬기</h2>
+  <div class="grid" id="gridP"></div>
+  <h2>5번 다듬기</h2>
+  <div class="grid" id="grid5"></div>
+  <h2>처음 시안</h2>
+  <div class="grid" id="grid"></div>
+</main>
+<script type="module">
+import { ICO, DEFS, fillIcons } from './src/icons.js';
+
+const S = { hp: 172, mp: 84, xp: 0.62, sh: 0, lv: 24, max: { hp: 240, mp: 120 } };
+const who = (lv = true) => `<div class="who2">${lv ? '<b data-n="lv" style="color:var(--lvc,#a87409)"></b>' : ''}<span>사냥꾼</span>다람이</div>`;
+const won = `<div class="won">${ICO.coin}12,340원</div>`;
+const label = { hp: 'HP', mp: 'MP', xp: 'EXP' };
+const KS = ['hp', 'mp', 'xp'], NAME = { hp: '체력', mp: '마나', xp: '경험치' };
+// 한 줄: 앞(그림·글자) + 통 + 숫자. inner(k, 자리) 로 통 속 조각의 속을 채운다
+const row = (k, { pre = '', inner = () => '', inside = false, over = '' } = {}) => {
+  const lab = inside ? `<small class="lab">${label[k]}</small>` : '';
+  const em = `<em data-n="${k}"></em>`;
+  return `<div class="r ${k}" title="${NAME[k]}">${pre}<div class="t"><b>${inner(k, 'b')}</b><i>${inner(k, 'i')}</i>${k === 'hp' ? `<u>${inner(k, 'u')}</u>` : ''}${over}${lab}${inside ? em : ''}</div>${inside ? '' : em}</div>`;
+};
+const rows = (o) => KS.map((k) => row(k, typeof o === 'function' ? o(k) : o)).join('');
+
+// 1: 지그재그로 칠한 결과 손으로 그은 테두리
+const zig = (() => { let d = 'M-4 18'; for (let x = -2, i = 0; x < 160; x += 3.1, i++) d += `L${x + (i % 2 ? 0 : 6) + Math.sin(i * 2.3)} ${i % 2 ? 17 + Math.sin(i) : Math.cos(i * 1.7)}`; return d; })();
+const scribble = () => `<svg viewBox="0 0 150 17" preserveAspectRatio="none"><rect width="150" height="17" fill="var(--c2)" opacity=".55"/><path d="${zig}" fill="none" stroke="var(--c)" stroke-width="2.6" stroke-linejoin="round" filter="url(#lu-pencil)"/></svg>`;
+const frame = '<svg viewBox="0 0 150 17" preserveAspectRatio="none"><path d="M3 .6C40 -.6 110 1.4 148 .2C150.6 5 149 12 149.6 16.6C100 17.8 50 15.8 1 17C-.6 12 .8 6 .2 .4" fill="none" stroke="var(--line)" stroke-width="1.9" stroke-linecap="round" filter="url(#lu-pencil)"/></svg>';
+
+const shape = { hp: 'M12 20.5C5 15.5 2.5 12 2.5 8.3 2.5 5.3 4.8 3.2 7.4 3.2c2 0 3.6 1 4.6 2.9 1-1.9 2.600-2.900 4.600-2.900 2.600 0 4.900 2.100 4.900 5.100 0 3.700-2.500 7.200-9.500 12.200z', mp: 'M12 2.500C16 7.500 19 11 19 14.800a7 7 0 0 1-14 0C5 11 8 7.500 12 2.500z', xp: 'M12 2.300l3 6.300 6.700.9-4.900 4.700 1.200 6.800-6-3.300-6 3.300 1.200-6.800L2.300 9.500 9 8.600z' };
+const col = { hp: '#e4574b', mp: '#3f82dc', xp: '#f0b42c' };
+const pic = (k, fill) => `<svg class="ico" viewBox="0 0 24 24"><path d="${shape[k]}" fill="${fill}" stroke="#4a3525" stroke-width="2" stroke-linejoin="round" filter="url(#lu-pencil)"/></svg>`;
+const tile = (k, fill, line = '#4a3525') => `background-image:url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="${shape[k]}" fill="${fill}" stroke="${line}" stroke-width="2.2" stroke-linejoin="round"/></svg>`)}")`.replaceAll("'", '%27');
+
+const pencil = (k, at) => (at === 'i' ? '<s class="er"></s><s class="fe"></s><s class="bd"></s><s class="tp"></s>' : '');
+
+const wavePath = 'M-6 23q6-4 12 0t12 0 12 0 12 0 12 0 12 0 12 0V120H-6z';
+const flask = (k) => `<svg class="v ${k}" viewBox="0 0 64 72" role="img" aria-label="${NAME[k]}">
+  <clipPath id="fl-${k}"><path d="M26 10V22A23 23 0 1 0 38 22V10Z"/></clipPath>
+  ${k === 'hp' ? '<circle class="bub" cx="32" cy="44" r="29"/>' : ''}
+  <path d="M26 10V22A23 23 0 1 0 38 22V10Z" fill="#fff" opacity=".85"/>
+  <g clip-path="url(#fl-${k})"><g class="gh"><path d="${wavePath}" fill="var(--c2)" opacity=".4"/></g><g class="liq"><path class="wave" d="${wavePath}" fill="var(--c)"/></g>
+  <path d="M15 38a18 18 0 0 1 8-11" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none" opacity=".75"/></g>
+  <g filter="url(#lu-pencil)" stroke="var(--line)" stroke-width="2.4" stroke-linejoin="round"><path d="M26 10V22A23 23 0 1 0 38 22V10Z" fill="none"/><rect x="24.500" y="2" width="15" height="9" rx="2.500" fill="#c99460"/></g>
+  <text x="32" y="51" data-n="${k}" data-plain></text>${k === 'hp' ? '<text class="plus" x="54" y="22" data-n="sh"></text>' : ''}</svg>`;
+
+const inTxt = { inside: true };
+const list = [
+  ['1. 색연필로 칠하기', '종이 칸을 색연필로 쓱쓱 칠한 막대. 지금 아이콘 그림과 같은 느낌이에요.', 's1', `<div class="paper">${who()}${rows((k) => ({ pre: pic(k, col[k]), inner: scribble, over: frame }))}${won}</div>`],
+  ['2. 색연필 세 자루', '색연필이 곧 막대. 맞으면 짧아지고, 보호막은 파란 뚜껑으로 씌워져요.', 's2', `<div class="paper">${who()}${rows({ inner: pencil })}${won}</div>`],
+  ['3. 하트 · 물방울 · 별', '한 개가 10%. 글자를 안 읽어도 몇 개 남았는지 보여요.', 's3', `<div class="paper">${who()}${rows()}${won}</div>`],
+  ['4. 물약 병', '병 속 물이 줄고 차올라요. 보호막은 병을 감싼 비눗방울이에요.', 's4', `<div class="paper">${flask('hp')}${flask('mp')}<div class="side">${who()}${row('xp')}${won}</div></div>`],
+  ['5. 레벨 고리', '레벨을 크게, 경험치는 둘레를 따라 한 바퀴. 배경 판이 없어 화면이 넓어요.', 's5', `<div class="box"><div class="ring" title="경험치"><div><small>Lv</small><span data-n="lvn"></span></div></div><div class="col">${who(false)}${row('hp', inTxt)}${row('mp', inTxt)}${won}</div></div>`],
+  ['6. 나무 간판', '마을 간판처럼 나무판에 홈을 파고 색을 채웠어요.', 's6', `<div class="sign" style="--lvc:#ffe08a">${who()}${rows((k) => ({ pre: pic(k, col[k]) }))}${won}</div>`],
+  ['7. 통통한 젤리', '막대가 굵고 숫자가 안에 있어요. 작은 화면에서 가장 잘 읽혀요.', 's7', `<div class="box"><div class="top">${who()}${won}</div>${rows(inTxt)}</div>`],
+  ['8. 화면 아래 한 줄', '위쪽을 비우고 아래 가운데로. 경험치는 화면 맨 아래를 가로질러요. (점선은 다른 단추 자리)', 's8', `<div class="etc" style="left:26px;bottom:38px;width:96px;height:96px">조이스틱</div><div class="etc" style="right:20px;bottom:34px;width:104px;height:104px">지도</div><div class="foot"><div class="mid">${who()}${won}${row('hp', inTxt)}${row('mp', inTxt)}</div>${row('xp', inTxt)}</div>`, 'wide'],
+];
+// ── 5번 다듬기 ──
+const ringSvg = (hatch, r = 41, w = 11) => `<svg viewBox="0 0 100 100" aria-hidden="true">
+  <circle cx="50" cy="50" r="48" fill="#fffaf0"/><circle cx="50" cy="50" r="${r}" fill="none" stroke="${hatch ? '#fff' : '#ecd9b6'}" stroke-width="${w}"/>
+  ${hatch ? '<pattern id="hat" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><rect width="5" height="5" fill="#ffdf85"/><rect width="2.6" height="5" fill="#eaa91c"/></pattern>' : ''}
+  <circle class="arc" cx="50" cy="50" r="${r}" pathLength="100" fill="none" stroke="${hatch ? 'url(#hat)' : '#f3b52b'}" stroke-width="${w}" transform="rotate(-90 50 50)" ${hatch ? 'filter="url(#lu-pencil)"' : ''}/>
+  ${hatch ? '' : `<circle class="arc" cx="50" cy="50" r="${r + w / 4}" pathLength="100" fill="none" stroke="#ffd974" stroke-width="${w / 3}" transform="rotate(-90 50 50)"/>`}
+  <g fill="none" stroke="var(--line)" stroke-width="3" filter="url(#lu-pencil)"><circle cx="50" cy="50" r="${r + w / 2 + 1}"/><circle cx="50" cy="50" r="${r - w / 2 - 1}"/></g></svg>`;
+const wide = scribble();
+const edge = '<svg class="edge" viewBox="0 0 190 23" preserveAspectRatio="none"><path d="M0 1C60 -.4 130 2 187 .6C190 7 188 15 189.400 22C130 23.400 60 21.200 0 22.400" fill="none" stroke="var(--line)" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" filter="url(#lu-pencil)"/></svg>';
+const bar5 = (k, hatch) => `<div class="r ${k}" title="${NAME[k]}"><div class="t"><div class="fill"><b></b><i>${hatch ? wide : ''}</i>${k === 'hp' ? `<u>${hatch ? wide : ''}</u>` : ''}</div>${hatch ? edge : ''}${pic(k, k === 'hp' ? '#ffd8d0' : '#d3eaff')}${k === 'hp' ? `<div class="guard">${ICO.barrier}</div>` : ''}<em data-n="${k}"></em></div></div>`;
+const lvIn = '<div class="in"><small>Lv</small><span data-n="lvn"></span></div>';
+const tag = (n) => `<div class="tag" data-n="${n}"></div>`;
+const nameChip = '<div class="chip"><span>사냥꾼</span>다람이</div>', wonChip = `<div class="chip">${ICO.coin}12,340원</div>`;
+const gauge = ({ hatch, inside = lvIn, t = 'xp', top = nameChip, bottom = wonChip } = {}) => `<div class="ring" title="경험치">${ringSvg(hatch)}${inside}${tag(t)}</div><div class="col">${top ? `<div class="line">${top}</div>` : ''}${bar5('hp', hatch)}${bar5('mp', hatch)}<div class="line">${bottom}</div></div>`;
+const FACES = ['smile', 'hurt', 'ko', 'grin'];
+const list5 = [
+  ['가. 깔끔하게', '진한 갈색을 옅은 나무색으로 바꾸고, 글자 테두리를 매끈하게 했어요. 경험치 숫자는 고리 아래 딱지에 있어요.', 'g5 gA', `<div class="box">${gauge()}</div>`],
+  ['나. 색연필 결', '고리와 막대를 색연필로 칠했어요. 지금 아이콘 그림과 가장 잘 어울려요.', 'g5 gB', `<div class="paper"><div class="box">${gauge({ hatch: true })}</div></div>`],
+  ['다. 내 얼굴', '고리 안에 내 캐릭터 얼굴. 맞으면 아파하고, 위험하면 지치고, 레벨이 오르면 활짝 웃어요.', 'g5 gC', `<div class="box">${gauge({ inside: `<div class="in">${FACES.map((f) => `<img data-face="${f}" alt="">`).join('')}</div>`, t: 'lv', bottom: `<div class="chip" style="color:#a87409">EXP <b data-n="xp"></b></div>${wonChip}` })}</div>`],
+  ['라. 작게', '가를 줄인 것. 휴대폰처럼 좁은 화면에 맞아요. 이름은 머리 위에도 있어 뺐어요.', 'g5 gD', `<div class="box">${gauge({ top: '' })}</div>`],
+];
+const fig = ([n, d, c, h, w = '']) => `<figure class="${w}"><div class="stage ${c}">${h}</div><figcaption><b>${n}</b>${d}</figcaption></figure>`;
+grid5.innerHTML = list5.map(fig).join('');
+
+// ── 나 다듬기 ── 획마다 굵기·길이·진하기가 조금씩 다르다 (늘 같은 모양이 나오게 씨앗 고정)
+const rnd = ((a) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; })(11);
+const j = (n) => (rnd() - 0.5) * 2 * n;
+const n1 = (x) => x.toFixed(1);
+// 막대 칠: 옅게 한 번 문지르고, 비스듬한 획을 왔다 갔다, 아래쪽만 한 번 더 진하게
+const paint = () => {
+  let a = '', c = '';
+  for (let x = -14; x < 178; x += 3.3) a += `<path d="M${n1(x + j(1))} ${n1(24 + j(2))}Q${n1(x + 6 + j(1.5))} 12 ${n1(x + 12 + j(1.4))} ${n1(-1 + j(2))}" stroke-width="${n1(2.7 + j(0.9))}" opacity="${n1(0.78 + j(0.2))}"/>`;
+  for (let x = -6; x < 178; x += 5.5) c += `<path d="M${n1(x + j(2))} ${n1(23 + j(1))}L${n1(x + 5 + j(2))} ${n1(14 + j(3))}" stroke-width="${n1(2 + j(0.6))}" opacity="${n1(0.4 + j(0.15))}"/>`;
+  return `<svg viewBox="0 0 174 23" preserveAspectRatio="none" fill="none" stroke-linecap="round"><rect x="-4" width="184" height="23" fill="var(--c2)" opacity=".6"/><g filter="url(#lu-pencil)"><g stroke="var(--c)">${a}</g><g stroke="var(--cd)">${c}</g></g></svg>`;
+};
+// 손으로 그은 둥근 네모: 살짝 떨리고, 시작한 곳을 조금 지나쳐 끝난다
+function handRect(w, h, rad) {
+  const R = Math.min(rad, h / 2, w / 2), pts = [];
+  const arc = (cx, cy, a0) => { for (let i = 0; i <= 4; i++) { const a = a0 + (i / 4) * Math.PI / 2; pts.push([cx + R * Math.cos(a), cy + R * Math.sin(a)]); } };
+  const side = (x1, y1, x2, y2) => { const n = Math.max(1, Math.round(Math.hypot(x2 - x1, y2 - y1) / 26)); for (let i = 1; i < n; i++) pts.push([x1 + ((x2 - x1) * i) / n, y1 + ((y2 - y1) * i) / n]); };
+  side(R, 0, w - R, 0); arc(w - R, R, -Math.PI / 2); side(w, R, w, h - R); arc(w - R, h - R, 0); side(w - R, h, R, h); arc(R, h - R, Math.PI / 2); side(0, h - R, 0, R); arc(R, R, Math.PI);
+  const q = [...pts, ...pts.slice(0, 3)].map(([x, y]) => [x + j(0.7), y + j(0.7)]);
+  let d = `M${n1(q[0][0])} ${n1(q[0][1])}`;
+  for (let i = 1; i < q.length - 1; i++) d += `Q${n1(q[i][0])} ${n1(q[i][1])} ${n1((q[i][0] + q[i + 1][0]) / 2)} ${n1((q[i][1] + q[i + 1][1]) / 2)}`;
+  return d;
+}
+const circle = (rr, turns = 1.06) => { let d = ''; const a0 = -1.9; for (let i = 0, n = 40; i <= n; i++) { const a = a0 + (i / n) * turns * 2 * Math.PI, q = rr + Math.sin(a * 3 + rr) * 0.5 + Math.sin(a * 7) * 0.25; d += `${i ? 'L' : 'M'}${n1(50 + q * Math.cos(a))} ${n1(50 + q * Math.sin(a))}`; } return d; };
+let rid = 0;
+// 고리: 둘레를 따라 짧은 획을 촘촘히 칠하고, 경험치만큼만 드러낸다
+const ringP = () => {
+  const id = `rm${rid++}`, G = ['#f0ab1f', '#f6bd3a', '#e59a12'];
+  let k = '';
+  for (let a = -2; a < 362; a += 3.6) {
+    const t = ((a + j(1)) * Math.PI) / 180, t2 = t + 0.16 + j(0.03), r1 = 34.5 + j(1.2), r2 = 47.5 + j(1.2);
+    k += `<path d="M${n1(50 + r1 * Math.sin(t))} ${n1(50 - r1 * Math.cos(t))}L${n1(50 + r2 * Math.sin(t2))} ${n1(50 - r2 * Math.cos(t2))}" stroke="${G[Math.floor(rnd() * 3)]}" stroke-width="${n1(2.6 + j(0.6))}"/>`;
+  }
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" fill="#fffdf7"/>
+    <mask id="${id}"><circle class="arc" cx="50" cy="50" r="41" pathLength="100" fill="none" stroke="#fff" stroke-width="13" transform="rotate(-90 50 50)"/></mask>
+    <g mask="url(#${id})"><circle cx="50" cy="50" r="41" fill="none" stroke="#ffe08c" stroke-width="13"/><g filter="url(#lu-pencil)" stroke-linecap="round">${k}</g></g>
+    <g fill="none" stroke="var(--line)" stroke-width="2.6" stroke-linecap="round" filter="url(#lu-pencil)"><path d="${circle(47.8)}"/><path d="${circle(34)}"/></g></svg>`;
+};
+const barP = (k) => `<div class="r ${k}" title="${NAME[k]}"><div class="t hand" data-r="12"><div class="fill"><b></b>${k === 'hp' ? `<u>${paint()}</u>` : ''}<i>${paint()}</i></div>${pic(k, k === 'hp' ? '#ffd8d0' : '#d3eaff')}${k === 'hp' ? `<div class="guard">${ICO.barrier}</div>` : ''}<em data-n="${k}"></em></div></div>`;
+const faceIn = `<div class="in">${FACES.map((f) => `<img data-face="${f}" alt="">`).join('')}</div>`;
+const gaugeP = ({ inside = lvIn, t = 'xp', chip = 'chip', bottom = '' } = {}) => `<div class="box"><div class="ring" title="경험치">${ringP()}${inside}<div class="tag hand" data-r="9"><span data-n="${t}"></span></div></div><div class="col"><div class="line">${nameChip.replace('"chip"', `"${chip}"`)}</div>${barP('hp')}${barP('mp')}<div class="line">${bottom}${wonChip.replace('"chip"', `"${chip}"`)}</div></div></div>`;
+const listP = [
+  ['나-1. 종이 판', '획마다 굵기와 진하기가 달라 진짜 칠한 것 같아요. 칠한 끝이 삐뚤빼뚤하고, 고리도 결을 따라 칠했어요.', 'g5 gP gP1', `<div class="sheet hand" data-r="14">${gaugeP()}</div>`],
+  ['나-2. 판 없이', '판을 빼서 화면을 덜 가려요. 이름과 돈은 작은 종이쪽지에 적었어요.', 'g5 gP gP2', gaugeP({ chip: 'chip hand' })],
+  ['나-3. 공책 쪽지', '줄 공책 한 쪽을 테이프로 붙여 놓은 모양이에요. 살짝 기울었어요.', 'g5 gP gP3', `<div class="memo"><div class="sheet">${gaugeP()}</div></div>`],
+  ['나-4. 종이 판 + 내 얼굴', '나-1에 내 캐릭터 얼굴을 넣었어요. 표정도 바뀌어요.', 'g5 gP gP4', `<div class="sheet hand" data-r="14">${gaugeP({ inside: faceIn, t: 'lv', bottom: '<div class="chip" style="color:#a87409">EXP <b data-n="xp"></b></div>' })}</div>`],
+];
+gridP.innerHTML = listP.map(fig).join('');
+grid.innerHTML = list.map(fig).join('');
+fillIcons(grid);
+for (const k of KS) {
+  const t = document.querySelector(`.s3 .${k} .t`);
+  t.style.cssText = tile(k, '#fff', '#c9b697');
+  t.querySelector('b').style.cssText = tile(k, col[k], col[k]);
+  t.querySelector('i').style.cssText = tile(k, col[k]);
+  const u = t.querySelector('u'); // 보호막: 하트 무늬가 이어지게 통 전체에 깔고 보일 만큼만 자른다
+  if (u) u.style.cssText = `${tile(k, '#8fd0f5', '#2f6f9c')};left:0;width:100%;clip-path:inset(0 calc((1 - var(--hp) - var(--sh)) * 100%) 0 calc(var(--hp) * 100%))`;
+}
+
+function draw() {
+  const full = Math.max(S.max.hp, S.hp + S.sh), st = document.documentElement.style; // 보호막이 최대 체력을 넘으면 막대 전체가 그만큼을 담는다 (게임과 같게)
+  st.setProperty('--hp', S.hp / full); st.setProperty('--hpg', S.hp / full); st.setProperty('--sh', S.sh / full); st.setProperty('--on', S.sh > 0 ? 1 : 0);
+  st.setProperty('--mp', S.mp / S.max.mp); st.setProperty('--mpg', S.mp / S.max.mp); st.setProperty('--xp', S.xp);
+  document.body.classList.toggle('low', S.hp < S.max.hp * 0.25);
+  const txt = { hp: S.hp, mp: S.mp, xp: `${Math.floor(S.xp * 100 + 1e-6)}%`, lv: `Lv ${S.lv}`, lvn: S.lv, sh: S.sh ? `+${S.sh}` : '' };
+  for (const el of document.querySelectorAll('[data-n]')) {
+    el.textContent = txt[el.dataset.n];
+    if (el.dataset.n === 'hp' && S.sh && !('plain' in el.dataset)) el.insertAdjacentHTML('beforeend', `<s>+${S.sh}</s>`);
+  }
+}
+const DO = {
+  hit() { let n = 34; const a = Math.min(S.sh, n); S.sh -= a; S.hp = Math.max(0, S.hp - (n - a)); },
+  cast() { S.mp = Math.max(0, S.mp - 22); },
+  exp() { S.xp += 0.17; if (S.xp >= 1) { S.xp -= 1; S.lv++; S.hp = S.max.hp; S.mp = S.max.mp; } },
+  shield() { S.sh = S.sh ? 0 : 60; },
+  danger() { S.hp = 38; S.mp = 12; S.sh = 0; },
+  heal() { S.hp = S.max.hp; S.mp = S.max.mp; },
+  night(b) { b.setAttribute('aria-pressed', document.body.classList.toggle('night')); },
+};
+// 다: 표정 (맞은 직후 아파함 · 체력이 적으면 지침 · 레벨이 오르면 웃음)
+let mood = '', moodT = 0;
+function face() {
+  const f = mood || (S.hp < S.max.hp * 0.25 ? 'ko' : 'smile');
+  for (const im of document.querySelectorAll('[data-face]')) im.classList.toggle('on', im.dataset.face === f);
+}
+function feel(f, ms) { mood = f; clearTimeout(moodT); moodT = setTimeout(() => { mood = ''; document.body.classList.remove('up'); face(); }, ms); }
+ctl.onclick = (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const lv = S.lv; DO[b.dataset.do](b); draw();
+  if (b.dataset.do === 'hit') feel('hurt', 600);
+  if (S.lv > lv) { document.body.classList.add('up'); feel('grin', 1500); }
+  face();
+};
+draw(); face();
+// 글자까지 다 들어간 크기로 테두리를 긋는다
+await document.fonts.ready;
+for (const el of document.querySelectorAll('.hand')) {
+  const w = el.offsetWidth, h = el.offsetHeight;
+  el.insertAdjacentHTML('beforeend', `<svg class="line-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><path d="${handRect(w, h, +el.dataset.r || 9)}" fill="none" stroke="var(--line)" stroke-width="${h > 60 ? 2.4 : 2}" stroke-linecap="round" filter="url(#lu-pencil)"/></svg>`);
+}
+
+// 게임에 넣은 나-2 의 그림 (client/public/hud/*.webp) 굽기: 콘솔에서 await bake() → { 이름: Blob }. 3배 크기, 가장자리 2px 여백
+window.bake = async () => {
+  const C = { hp: ['#e4574b', '#ff8f78', '#a8322b'], mp: ['#3f82dc', '#7cbcff', '#2558a3'], shield: ['#58abe0', '#c4e7fb', '#3b86b8'] };
+  const inner = (svg) => svg.replace(/^<svg[^>]*>|<\/svg>$/g, '');
+  const box = (w, h, rad, sw, fill) => [w + 4, h + 4, `<g transform="translate(2 2)"><rect width="${w}" height="${h}" rx="${rad}" fill="${fill}"/><path d="${handRect(w, h, rad)}" fill="none" stroke="#4a3525" stroke-width="${sw}" stroke-linecap="round" filter="url(#lu-pencil)"/></g>`]; // 종이 바탕은 결 없이
+  const ring = ringP(), cut = ring.indexOf('<g fill="none" stroke="var(--line)"');
+  const strokes = ring.slice(ring.indexOf('<g mask'), cut).replace(/ mask="[^"]*"/, '');
+  const list = { ring: [100, 100, strokes], 'ring-line': [100, 100, ring.slice(cut).replace('</svg>', '')], bar: box(188, 24, 12, 2, 'none'), chip: box(90, 22, 9, 2, '#fffaf0'), tag: box(44, 19, 9, 2, '#ffdc7d') };
+  for (const [k, [c, c2, cd]] of Object.entries(C)) list[k] = [182, 23, `<g fill="none" stroke-linecap="round">${inner(paint())}</g>`.replaceAll('var(--c)', c).replaceAll('var(--c2)', c2).replaceAll('var(--cd)', cd)];
+  const out = {};
+  for (const [k, [w, h, body]] of Object.entries(list)) {
+    const im = new Image();
+    im.src = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w * 3}" height="${h * 3}" viewBox="0 0 ${w} ${h}">${DEFS}${body.replaceAll('var(--line)', '#4a3525')}</svg>`)}`;
+    await im.decode();
+    const cv = document.createElement('canvas'); cv.width = w * 3; cv.height = h * 3;
+    cv.getContext('2d').drawImage(im, 0, 0);
+    out[k] = await new Promise((ok) => cv.toBlob(ok, 'image/webp', 0.9));
+  }
+  return out;
+};
+
+// 얼굴 사진: 표정마다 한 장씩 한 번만 찍고 렌더러는 버린다 (job-pick.js portraits 와 같은 방식)
+const [THREE, { createVillager, PRESETS }] = await Promise.all([import('three'), import('./src/villager/villager.js')]);
+const re = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+re.setSize(192, 192, false);
+const sc = new THREE.Scene(), sun = new THREE.DirectionalLight(0xfff1e0, 2.2);
+sun.position.set(-1.5, 3, 2.5); sc.add(new THREE.HemisphereLight(0xfff6ec, 0x8a7aa0, 1.7), sun);
+const v = createVillager(PRESETS.boy, { hairSegs: 240 }); sc.add(v.root); v.root.rotation.y = 0.3;
+let tm = 0; const step = (n) => { for (let i = 0; i < n; i++) v.update(tm += 1 / 60, 1 / 60); };
+step(30); v.root.updateMatrixWorld(true);
+const hd = (v.rig.head ?? v.root).getWorldPosition(new THREE.Vector3());
+const cam = new THREE.PerspectiveCamera(20, 1, 0.01, 20);
+window.shot = (dy = 0.02, dist = 1.6) => {
+  cam.position.set(0, hd.y + dy, dist); cam.lookAt(0, hd.y + dy, 0);
+  for (const f of FACES) { v.setExpression(f); step(2); re.render(sc, cam); const u = re.domElement.toDataURL(); for (const im of document.querySelectorAll(`[data-face=${f}]`)) im.src = u; }
+  return [Object.keys(v.rig).join(), hd.y];
+};
+window.shotInfo = shot();
+</script>
+</body>
+</html>

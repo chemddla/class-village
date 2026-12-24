@@ -48,7 +48,7 @@ export function renderFurnPanel(el, { bag, lv = 0, shop = 0, money = 0, tree, se
   else if (lv < 5) h += '<p class="inv-help">가구 공방 레벨이 오르면 만들 것이 늘어요.<br>집 넓히기는 <b>마을회관 창구</b>에서 해요.</p>';
   const list = FURN_TABS[furnTab].list;
   h += '<div class="shop-tabs sub-tabs">' + Object.entries(FURN_TABS).map(([k, t]) => `<button type="button" data-ftab="${k}" class="${k === furnTab ? 'on' : ''}">${t.name}</button>`).join('') + '</div>';
-  if (list.some((d) => 'tree' in d.cost)) h += '<div class="shop-tabs trees">' + TREES.map((t) => `<button type="button" data-tree="${t}" class="${t === tree ? 'on' : ''}" style="border-bottom:3px solid ${treeColor(t)}">${esc(treeName(t))}<br>${countMat(bag, t)}개</button>`).join('') + '</div><p class="inv-help">위에서 고른 나무 색으로 만들어져요. 마을 · 들판 · 깊은 숲 · 안개 늪 나무를 모두 써요.</p>';
+  if (list.some((d) => 'tree' in d.cost)) h += '<div class="shop-tabs trees">' + TREES.map((t) => `<button type="button" data-tree="${t}" class="${t === tree ? 'on' : ''}" style="--wood:${treeColor(t)}">${esc(treeName(t))}<br>${countMat(bag, t)}개</button>`).join('') + '</div><p class="inv-help">위에서 고른 나무 색으로 만들어져요. 마을 · 들판 · 깊은 숲 · 안개 늪 나무를 모두 써요.</p>';
   h += '<p class="inv-label">가방에 든 재료</p><div class="chips have">' + (['branch', 'stone', 'hardwood', 'oldwood', 'flower'].filter((m) => countMat(bag, m) > 0).map((m) => `<span>${esc(MATS[m].name)} ${countMat(bag, m)}</span>`).join('') || '<span>아직 없어요</span>') + (shop ? `<span class="c">${fmtC(money)}</span>` : '') + '</div>';
   const row = (def) => {
     const id = 'tree' in def.cost ? `${def.id}_${tree}` : def.id;
@@ -1396,7 +1396,7 @@ export function renderHomePanel(el, { home, bag = new Map(), send }) {
     if (!mine.some(([id]) => id === yardPick.id)) yardPick.id = null;
     const d = yardPick.id && yardDef(yardPick.id);
     h += `<p class="inv-label">마당 꾸미기 <small>${q.id}번 구역 · ${home.yard?.length ?? 0}개</small></p><div class="home-pick">`;
-    h += mine.length ? mine.map(([id, n]) => { const it = houseItem(id); return `<button type="button" data-ypick="${id}" class="${id === yardPick.id ? 'on' : ''}" style="${it.tree ? `border-color:${treeColor(it.tree)}` : ''}">${itIcon(it)} ${esc(it.name)} <b>${n}</b></button>`; }).join('')
+    h += mine.length ? mine.map(([id, n]) => { const it = houseItem(id); return `<button type="button" data-ypick="${id}" class="${id === yardPick.id ? 'on' : ''}" style="${it.tree ? `--wood:${treeColor(it.tree)}` : ''}">${itIcon(it)} ${esc(it.name)} <b>${n}</b></button>`; }).join('')
       : '<p class="inv-help">가방에 마당 꾸밈이 없어요.<br>가구 공방 작업대에서 울타리·연못 같은 마당 꾸밈을 만들어 와요.</p>';
     h += '</div>';
     if (d && d.size[0] !== d.size[1]) h += `<div class="btns"><button type="button" data-yrot="1">돌리기 (${yardPick.rot % 2 ? '세로' : '가로'})</button></div>`;
@@ -1481,7 +1481,7 @@ export function renderDecoPanel(el, { lot, home: whole, floor = 0, bag, lv = 0, 
   let h = `<h3>집 꾸미기 <small>${whole.lv >= UP_LV ? `${FLOOR_NAMES[home.floor ?? 0]} · ` : ''}가구 ${home.furn.length}개</small></h3><div class="home-pick">`;
   h += mine.length ? mine.map(([id, n]) => {
     const it = houseItem(id);
-    return `<button type="button" data-pick="${id}" class="${id === deco.pick ? 'on' : ''}" style="${it.tree ? `border-color:${treeColor(it.tree)}` : ''}">${itIcon(it)} ${esc(it.name)} <b>${n}</b></button>`;
+    return `<button type="button" data-pick="${id}" class="${id === deco.pick ? 'on' : ''}" style="${it.tree ? `--wood:${treeColor(it.tree)}` : ''}">${itIcon(it)} ${esc(it.name)} <b>${n}</b></button>`;
   }).join('') : '<p class="inv-help">가방에 가구가 없어요.<br>가구 공방 작업대에서 먼저 만들어 와요.</p>';
   h += '</div>';
   if (d?.holds) {

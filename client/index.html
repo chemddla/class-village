@@ -29,11 +29,13 @@
   <!-- 상단 정보 -->
   <div id="hud" class="hidden">
     <div class="pill" id="stats">
-      <div class="who" id="who"><b class="lv">Lv 1</b><span class="job">모험가</span><span class="nm"></span></div>
-      <div class="stat hp" id="hp-bar" title="체력"><span class="ic">HP</span><div class="bar"><b></b><i></i><u></u></div><span class="barrier"><i data-ico="barrier"></i></span><em>100</em></div>
-      <div class="stat mp" id="mp-bar" title="마나"><span class="ic">MP</span><div class="bar"><b></b><i></i></div><em>100</em></div>
-      <div class="stat xp" id="xp-bar" title="경험치"><span class="ic">EXP</span><div class="bar"><b></b><i></i></div><em>0%</em></div>
-      <div class="stat money" id="money" title="내가 가진 돈이에요. 상인에게 물건을 팔면 늘어나요"><span class="ic"><i data-ico="coin"></i></span><em>0원</em></div>
+      <div class="ring" id="xp-bar" title="경험치"><i></i><span class="lv"><small>Lv</small><b id="lv">1</b></span><em>0%</em></div>
+      <div class="col">
+        <div class="note who" id="who"><span class="job">모험가</span><span class="nm"></span></div>
+        <div class="stat hp" id="hp-bar" title="체력"><div class="bar"><b></b><u></u><i></i></div><span class="ic"><i data-ico="hpHeart"></i></span><span class="barrier"><i data-ico="barrier"></i></span><em>100</em></div>
+        <div class="stat mp" id="mp-bar" title="마나"><div class="bar"><b></b><i></i></div><span class="ic"><i data-ico="mpDrop"></i></span><em>100</em></div>
+        <div class="note money" id="money" title="내가 가진 돈이에요. 상인에게 물건을 팔면 늘어나요"><i data-ico="coin"></i><em>0원</em></div>
+      </div>
       <div id="status-fx" class="hidden" aria-live="polite"></div>
     </div>
     <div class="hud-right">
@@ -96,6 +98,7 @@
     <div id="chat-log" aria-live="polite"></div>
     <form id="chat-form" autocomplete="off">
       <input id="chat-input" type="text" maxlength="40" placeholder="Enter 눌러 말하기" enterkeyhint="send" />
+      <button id="chat-send" type="submit" aria-label="보내기" title="보내기"><i data-ico="send"></i></button>
     </form>
   </div>
 
@@ -104,26 +107,26 @@
   <div id="menu" class="hidden">
     <button id="menu-btn" type="button" aria-expanded="false"><i data-ico="menu"></i> 메뉴<b id="menu-badge" class="hidden"></b></button>
     <!-- 일일 퀘스트: 메뉴를 펼치지 않아도 늘 보인다. 숫자는 아직 안 끝난(보상을 안 받은) 퀘스트 수 -->
-    <button id="daily-btn" class="hidden" type="button" aria-label="일일 퀘스트">일일<b id="daily-badge" class="hidden"></b></button>
+    <button id="daily-btn" class="hidden" type="button" aria-label="일일 퀘스트"><i data-ico="board"></i>일일<b id="daily-badge" class="hidden"></b></button>
     <!-- 이벤트 레이드: 일일 퀘스트 밑에 늘 보인다. 누르면 보스 체력·입장·참여 인원과 참가 단추 (들어가는 포탈은 없다) -->
     <button id="raid-btn" type="button" aria-label="이벤트 레이드">레이드</button>
     <div id="menu-list">
-      <button id="inv-btn" class="hidden" type="button" data-key="KeyI">가방 <kbd data-bind="inv">I</kbd></button>
-      <button id="equip-btn" class="hidden" type="button">장비 <kbd data-bind="equip">O</kbd></button>
-      <button id="skills-btn" class="hidden" type="button" data-key="KeyK">스킬 <kbd data-bind="skills">K</kbd></button>
-      <button id="info-btn" class="hidden" type="button" data-key="KeyU">내 정보 <kbd data-bind="info">U</kbd></button>
-      <button id="quest-btn" class="hidden grp" type="button" data-key="KeyJ">퀘스트 <kbd data-bind="quests">J</kbd></button>
+      <button id="inv-btn" class="hidden" type="button" data-key="KeyI"><span>가방 <kbd data-bind="inv">I</kbd></span></button>
+      <button id="equip-btn" class="hidden" type="button"><span>장비 <kbd data-bind="equip">O</kbd></span></button>
+      <button id="skills-btn" class="hidden" type="button" data-key="KeyK"><span>스킬 <kbd data-bind="skills">K</kbd></span></button>
+      <button id="info-btn" class="hidden" type="button" data-key="KeyU"><span>내 정보 <kbd data-bind="info">U</kbd></span></button>
+      <button id="quest-btn" class="hidden" type="button" data-key="KeyJ"><span>퀘스트 <kbd data-bind="quests">J</kbd></span></button>
       <details id="progress">
-        <summary>진행상황 <kbd data-bind="progress">N</kbd></summary>
+        <summary><span>진행상황 <kbd data-bind="progress">N</kbd></span></summary>
         <div id="progress-list"><p class="build-age">마을 소식을 가져오고 있어요…</p></div>
       </details>
-      <button id="title-btn" class="hidden" type="button">칭호</button>
-      <button id="mail-btn" class="hidden" type="button">우편<b id="mail-badge" class="hidden"></b></button>
-      <button id="dex-btn" class="hidden" type="button" data-key="KeyB">도감 <kbd data-bind="dex">B</kbd></button>
-      <button id="party-btn" class="hidden grp" type="button">파티 <kbd data-bind="party">P</kbd></button>
-      <button id="look-btn" class="hidden" type="button">꾸미기 <kbd data-bind="look">L</kbd></button>
-      <button id="keyset-btn" class="hidden grp" type="button">키 설정</button>
-      <button id="unstuck-btn" class="hidden" type="button" title="벽이나 물건 사이에 끼었나요? 누르면 가까운 빈자리로 옮겨 줘요. 1분에 한 번 쓸 수 있어요">끼임 탈출 <kbd data-bind="unstuck">\</kbd></button>
+      <button id="title-btn" class="hidden" type="button"><span>칭호</span></button>
+      <button id="mail-btn" class="hidden" type="button"><span>우편</span><b id="mail-badge" class="hidden"></b></button>
+      <button id="dex-btn" class="hidden" type="button" data-key="KeyB"><span>도감 <kbd data-bind="dex">B</kbd></span></button>
+      <button id="party-btn" class="hidden" type="button"><span>파티 <kbd data-bind="party">P</kbd></span></button>
+      <button id="look-btn" class="hidden" type="button"><span>꾸미기 <kbd data-bind="look">L</kbd></span></button>
+      <button id="keyset-btn" class="hidden" type="button"><span>키 설정</span></button>
+      <button id="unstuck-btn" class="hidden" type="button" title="벽이나 물건 사이에 끼었나요? 누르면 가까운 빈자리로 옮겨 줘요. 1분에 한 번 쓸 수 있어요"><span>끼임 탈출 <kbd data-bind="unstuck">\</kbd></span></button>
     </div>
   </div>
 

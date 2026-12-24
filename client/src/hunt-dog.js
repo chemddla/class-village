@@ -225,24 +225,24 @@ export function askDog({ coat = -1, name = '', first = false } = {}, onDone) {
   box.id = 'dog-name';
   box.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(40,30,20,0.35);z-index:60';
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  const swatch = (c, i) => `<button type="button" data-coat="${i}" style="border:3px solid transparent;border-radius:14px;background:#fff;padding:8px 10px;cursor:pointer;font-family:inherit">
+  const swatch = (c, i) => `<button type="button" data-coat="${i}" style="padding:8px 10px;cursor:pointer">
       <div style="width:46px;height:46px;border-radius:50%;margin:0 auto 4px;background:radial-gradient(circle at 50% 70%, ${c.light} 0 34%, ${c.body} 35%);box-shadow:inset 0 0 0 2px ${c.dark}"></div>
       <div style="font-size:13px;color:#4a3b2a;font-weight:bold">${c.name}</div></button>`;
-  box.innerHTML = `<form style="position:relative;background:#fffaf0;border-radius:18px;padding:22px 26px;box-shadow:0 8px 30px rgba(0,0,0,0.25);text-align:center;font-family:inherit;max-width:340px">
+  box.innerHTML = `<form class="card" style="position:relative;padding:20px 23px;text-align:center;max-width:340px">
     <button type="button" class="win-x" data-close aria-label="창 닫기" style="position:absolute;top:10px;right:10px;margin:0">${ICO.x}</button>
     <div style="font-size:42px">${ei('🐕')}</div>
     <div style="font-weight:bold;font-size:18px;margin:6px 0 4px;color:#4a3b2a">${first ? '함께 사냥할 사냥개를 골라 주세요' : '사냥개 바꾸기'}</div>
     <div style="font-size:13px;color:#7a6a58;margin-bottom:10px">털색과 이름은 스킬 창(K)에서 언제든 바꿀 수 있어요</div>
     <div class="dog-coats" style="display:flex;gap:8px;justify-content:center;margin-bottom:12px">${COATS.map(swatch).join('')}</div>
-    <input maxlength="${DOG_NAME.max}" placeholder="${DOG_NAME.none}" value="${esc(name)}" style="font-size:18px;padding:8px 12px;border-radius:10px;border:2px solid #d8c4a4;width:180px;text-align:center">
+    <input maxlength="${DOG_NAME.max}" placeholder="${DOG_NAME.none}" value="${esc(name)}" style="font-size:18px;padding:8px 12px;width:180px;text-align:center">
     <div style="font-size:12px;color:#7a6a58;margin-top:4px">이름은 개 머리 위에 보여요 (${DOG_NAME.max}자까지)</div>
     <div style="margin-top:14px;display:flex;gap:8px;justify-content:center">
-      <button type="button" data-close style="font-size:15px;padding:8px 18px;border-radius:12px;border:none;background:#e6dccb;color:#5a4a38">닫기</button>
-      <button type="submit" style="font-size:16px;padding:8px 22px;border-radius:12px;border:none;background:#f0a04b;color:white;font-weight:bold">좋아요</button></div>
+      <button type="button" data-close style="font-size:15px;padding:8px 18px">닫기</button>
+      <button type="submit" style="font-size:16px;padding:8px 22px;background:var(--go) var(--hatch);font-weight:bold">좋아요</button></div>
   </form>`;
   document.body.appendChild(box);
   let pick = coat >= 0 && coat < COATS.length ? coat : 0;
-  const mark = () => box.querySelectorAll('[data-coat]').forEach((b) => { b.style.borderColor = Number(b.dataset.coat) === pick ? '#f0a04b' : 'transparent'; });
+  const mark = () => box.querySelectorAll('[data-coat]').forEach((b) => { b.style.background = Number(b.dataset.coat) === pick ? 'var(--pick) var(--hatch)' : ''; });
   mark();
   box.querySelectorAll('[data-coat]').forEach((b) => { b.onclick = () => { pick = Number(b.dataset.coat); mark(); }; });
   box.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => box.remove(); });

@@ -5,19 +5,19 @@ import { ICO } from './icons.js';
 
 const CSS = `
 .ask-back { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; padding: 12px; background: rgba(74, 59, 42, 0.3); }
-.ask-box { position: relative; width: min(320px, 100%); padding: 16px 16px 14px; border-radius: 20px; background: #fffaf0; color: #4a3b2a;
-  box-shadow: 0 6px 0 rgba(74, 59, 42, 0.15); font-family: 'Maplestory', inherit; font-weight: 700; text-align: center; }
-.ask-box h3 { margin: 0 0 8px; padding: 0 26px; font-size: 15px; }
+.ask-box { position: relative; width: min(320px, 100%); padding: 16px 16px 14px; border: 3px solid transparent; border-image: url(/hud/box.webp) 48 / 16px / 2px; border-radius: 13px; background: #fffaf0; color: #4a3525;
+  box-shadow: 0 3px 0 rgba(74, 53, 37, 0.2); font-family: 'Maplestory', inherit; font-weight: 700; text-align: center; }
+.ask-box h3 { width: fit-content; max-width: calc(100% - 64px); margin: 0 auto 10px; padding: 3px 14px 5px; border: 0 solid; border-image: url(/hud/box.webp) 48 / 16px / 2px; border-radius: 12px; background: #ffce54 url(/hud/hatch.webp) 0 0 / 130px 90px; font-size: 15px; }
 .ask-text { margin: 0 0 14px; font-size: 13px; line-height: 1.55; white-space: pre-line; }
 .ask-btns { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
-.ask-btns button { min-width: 88px; padding: 8px 14px; border: 0; border-radius: 10px; background: #ffd27a; color: #4a3b2a;
+.ask-btns button { min-width: 88px; padding: 8px 14px; border: 0 solid; border-image: url(/hud/box.webp) 48 / 16px / 2px; border-radius: 12px; background: #ffce54 url(/hud/hatch.webp) 0 0 / 130px 90px; color: #4a3525; box-shadow: 0 2px 0 rgba(74, 53, 37, 0.2);
   font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; touch-action: manipulation; }
 .ask-btns button:hover { filter: brightness(0.96); }
-.ask-btns .ask-no { background: #efe5d2; }
-.ask-btns .ask-yes.danger { background: #f59a8c; }
-.ask-x { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; padding: 0; border: none; border-radius: 8px; background: #f3ead8;
-  color: #4a3b2a; cursor: pointer; display: flex; align-items: center; justify-content: center; }
-.ask-x:hover { background: #e6d8bd; }
+.ask-btns .ask-no { background: #fffaf0; }
+.ask-btns .ask-yes.danger { background-color: #f27a63; }
+.ask-x { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; padding: 0; border: none; border-radius: 50%; background: #fffaf0 url(/hud/circle.webp) center / 100% 100%;
+  color: #4a3525; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.ask-x:hover { background-color: #ffe9ad; }
 .ask-x svg { width: 16px; height: 16px; }
 `;
 
