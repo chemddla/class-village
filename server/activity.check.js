@@ -38,6 +38,11 @@ send('s', 'cast'); run(10); assert.match(close(), /\| 낚시 100%/);
 run(60); close(); send('s', 'grab'); run(10); assert.match(close(), /\| 줍기·나무 흔들기 100%/);
 run(60); close();
 
+// 사냥하고 마을로 돌아와도 때린 곳의 사냥 · 던전에서 나와도 던전
+send('s', 'monHit'); go('s', town); run(10); assert.match(close(), /\| 사냥·들판 100%/);
+go('s', [DG_SLOTS[0], (DG_LONG.z0 + DG_LONG.z1) / 2]); send('s', 'monHit'); go('s', town); run(10); assert.match(close(), /\| 던전 100%/);
+go('s', field); run(70); close();
+
 // 걸어 다니기만 하면 돌아다니기
 run(30, () => go('s', [FIELD.x + (t / 1e4) % 7, FIELD.z])); assert.match(close(), /\| 돌아다니기·들판 100%/);
 

@@ -35,11 +35,10 @@ export function activityOf(live, map, now) {
   if (live.hidden || (!acting && now - live.at >= (lot ? IDLE_IN : IDLE) * 1000)) return '자리 비움';
   if (PLACE[k]) return PLACE[k];
   if (lot) return VISITS[visitOf(lot)]?.name ?? '집 안';
-  const land = LAND[k] ?? '마을';
-  if (acting) return live.act === HUNT ? `${HUNT}·${land}` : live.act;
-  return `돌아다니기·${land}`;
+  return acting ? live.act : `돌아다니기·${LAND[k] ?? '마을'}`;
 }
 
+const mapOf = (p) => { const x = fromCm(p.x), z = fromCm(p.z); return mapKey(x, z, inField(x, z)); };
 const add = (m, k, n) => m.set(k, (m.get(k) ?? 0) + n);
 // 학생마다의 { 활동 → 초 } 를 활동마다 [활동, 초, 명] 으로, 오래 한 것부터
 function sum(people) {
@@ -61,7 +60,8 @@ export function setupActivity(room, log = console.log) {
     l.at = now;
     if (type === 'away') { l.hidden = !!msg; return; }
     if (WEAK.has(type) && l.until > now && l.act !== ACTS[type]) return;
-    l.act = ACTS[type];
+    const p = room.state.players.get(sid), k = p ? mapOf(p)[0] : 'v';
+    l.act = ACTS[type] === HUNT ? PLACE[k] ?? `${HUNT}·${LAND[k] ?? '마을'}` : ACTS[type]; // 사냥은 때린 곳으로: 들판에서 돌아온 뒤 1분이 마을 사냥(마을에도 몬스터가 있다)에 섞이지 않게
     l.until = type === 'burgerEnd' ? 0 : now + (type === 'burgerStart' ? BURGER_TIME + 10 : ACT_HOLD) * 1000; // 햄버거 가게는 끝날 때까지 메시지가 없다
   };
   // 메시지를 받는 곳을 한 번 감싸 이름만 엿본다. 그래서 다른 setup* 보다 먼저 불러야 한다
@@ -78,8 +78,7 @@ export function setupActivity(room, log = console.log) {
       any = true;
       const l = liveOf(sid);
       if (l.x !== p.x || l.z !== p.z) { l.x = p.x; l.z = p.z; l.at = now; }
-      const x = fromCm(p.x), z = fromCm(p.z);
-      const act = activityOf(l, mapKey(x, z, inField(x, z)), now);
+      const act = activityOf(l, mapOf(p), now);
       for (const people of [part, total]) add(people.get(id) ?? people.set(id, new Map()).get(id), act, TICK);
     }
     if (any) { sec += TICK; partSec += TICK; }
