@@ -166,4 +166,14 @@ assert.equal(RANCH.length, MAX_LEVEL);
   assert.ok(!inBuilt(...at(1.3), { store: 1 }, 0.35));
   assert.ok(!inBuilt(...at(1.0), {}, 0.35), '창고가 없으면 지나간다');
 }
+{ // 해안 다리: 마을회관 Lv10 부터, 해안길이 강을 건너는 자리에서 이어진다
+  const { NEW_BRIDGES, onNewBridge } = await import('./ages.js');
+  const { planRoadLv, riverCenterZ, RIVER_HALF_WIDTH } = await import('./world.js');
+  const { x, lv } = NEW_BRIDGES.find((b) => b.id === 'townhall');
+  for (let d = -RIVER_HALF_WIDTH - 1.4; d <= RIVER_HALF_WIDTH + 1.4; d += 0.2) {
+    const z = riverCenterZ(x) + d;
+    assert.ok(onNewBridge(x, z, { townhall: lv }) && !onNewBridge(x, z, { townhall: lv - 1 }), `해안 다리 ${d}`);
+    assert.equal(planRoadLv(x, z), lv, '해안길 위');
+  }
+}
 console.log('ages.check: ok');

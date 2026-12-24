@@ -9,7 +9,7 @@ import {
   BUILT_HOOK, SIGNS_GONE, BRIDGE, RIVER_HALF_WIDTH, riverCenterZ, GIFT_TIERS, giftTier, giftHall, PLOTS, PHARM_BENCH, FORGE_BENCH, HOUSE_LOT, inLot, FIELD, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
   TELEPORT, canTeleport, PLAYER_STATUS, hitChance, monAvoid, dodgeChance, monAcc,
 } from '../../shared/world.js';
-import { BUILDINGS, CRAFTED, CRAFT_BY_ID, onNewBridge, BRIDGE_PLOTS, bridgeX, builtAge, inBuilt, ageOf, opensOf, WOOD_LEVELS, BUILD_REACH, signOf, buildLevel, standing, petOf, petKey, NET_HP, inRanch, ranchSpot, ranchDropOf } from '../../shared/ages.js';
+import { BUILDINGS, CRAFTED, CRAFT_BY_ID, onNewBridge, NEW_BRIDGES, builtAge, inBuilt, ageOf, opensOf, WOOD_LEVELS, BUILD_REACH, signOf, buildLevel, standing, petOf, petKey, NET_HP, inRanch, ranchSpot, ranchDropOf } from '../../shared/ages.js';
 import { createBuildSites, renderBuildPanel, renderProgress, nearSite, museumStepY } from './build.js';
 import { renderShopPanel, renderFlowerPanel, renderMakePanel, renderPharmPanel, renderForgePanel, createTutorial, tutAdvance, tutGo, TUT, MAIN, MAIN_FLAT, mainAdvance, mainGo, mainLock, mainTalkOf, mainHint, fmtC } from './shop.js';
 import { FURN_TAB_LIST, getFurnTab, setFurnTab, renderFurnPanel, houseIcon, createHomes, renderHomePanel, renderHallPanel, createRoomView, renderDecoPanel } from './home.js';
@@ -471,9 +471,8 @@ function bridgeY(x, z) {
   if (!villageBuild) return 0;
   const step = museumStepY(x, z, villageBuild); // 박물관 앞 대리석 계단
   if (step) return step;
-  for (const id of BRIDGE_PLOTS) { // 학생들이 지은 새 다리: 나무 시대는 통나무 발판, 그 뒤는 판자
-    if (!(villageStanding?.[id] > 0)) continue;
-    const bx = bridgeX(id);
+  for (const { id, lv, x: bx } of NEW_BRIDGES) { // 새 다리: 나무 시대는 통나무 발판, 그 뒤는 판자
+    if (!(villageStanding?.[id] >= lv)) continue;
     if (Math.abs(x - bx) < BRIDGE.halfWidth && Math.abs(z - riverCenterZ(bx)) < BRIDGE_END) return builtAge(villageBuild, id) > 1 ? 0.19 : 0.27;
   }
   return 0;
@@ -994,8 +993,8 @@ function showXp(total, prev) {
   const was = levelOf(prev).lv;
   if (lv > was) {
     const opened = openedQuests(was, lv);
-    ui.xp.classList.remove('up'); void ui.xp.offsetWidth; ui.xp.classList.add('up'); // 고리가 톡 튄다
     toast(`레벨 업! 이제 Lv ${lv}`);
+    ui.xp.classList.remove('up'); void ui.xp.offsetWidth; ui.xp.classList.add('up'); // 고리가 톡 튄다
     const learned = job2Actives(myJ2).filter((k) => SKILLS[k].lv > was && SKILLS[k].lv <= lv); // 레벨로 저절로 배운 2차 액티브 (대회전)
     if (learned.length) { slotJob2(learned); showCombatBtns(); renderSkills(); toast(`새 스킬 ${eul(learned.map((k) => SKILLS[k].name).join(' · '))} 배웠어요! 스킬 창(K)에서 봐요`); }
     qpLv = lv; qpAt = performance.now();
@@ -2149,7 +2148,7 @@ Character.onHit = (char, action, n) => hitFx(char, action, n);
 // (화살은 날아가는 동안 매 순간 묻으므로, 한 번 알린 곤충은 다시 보내지 않는다)
 const spookedBugs = new Set();
 function spookBugs(test) {
-  const ids = [...bugSpots].filter(([id, b]) => !spookedBugs.has(id) && test(b)).map(([id]) => id);
+  const ids = [...bugSpots].filter(([id, b]) => !spookedBugs.has(id) && test({ ...b, y: b.y + terrainH(b.x, b.z) })).map(([id]) => id); // 언덕이면 그만큼 높은 곳에 있다
   if (!ids.length || !room) return;
   for (const id of ids) spookedBugs.add(id);
   room.send('spook', ids);
@@ -4602,6 +4601,8 @@ function setHome(lot, name, home) {
   if (home) homeList.set(lot, { name, home }); else homeList.delete(lot);
   homeArr = [...homeList].map(([l, e]) => [l, e.home]);
   homes.set(lot, home ?? newHome(), name);
+  const taken = new Set(homeArr.map(([, h]) => homeZone(h)?.id)); // 텐트 푯말은 빈 구역에만
+  for (const id in village.zoneLabels) village.zoneLabels[id].visible = !taken.has(Number(id));
   if (lot === inRoom) roomView.show(lot, home, inFloor);
   if (lot === myLot) { renderTut(); renderQuests(); renderInv(); } // 튜토리얼: 텐트 키트를 받았다 · 텐트를 쳤다 · 가방의 키트
   if (shopOpen === 'home' || shopOpen === 'deco' || shopOpen === 'hall') renderShop();
@@ -4697,6 +4698,9 @@ function renderShop() {
 function openShop(which = 'shop', keepTab = false) {
   shopOpen = which;
   if (which === 'store') room?.send('myStore');
+  const tutMake = which === 'make' && TUT[tutStep]?.make; // 튜토리얼 도끼·곡괭이·몽둥이 단계: 그것이 보이는 탭부터
+  if (tutMake === 'club') makeTab = MAKE_KINDS.indexOf('무기');
+  else if (tutMake) { makeTab = MAKE_KINDS.indexOf('생활 도구'); makeLife = tutMake; }
   // 튜토리얼: 팔기 단계면 팔기부터, 도구 사기 단계면 사기부터
   if (which === 'shop' && !keepTab) shopTab = 'sell'; // 상점은 모은 것 사 주기가 먼저 (사기는 꽃씨뿐)
   for (const p of [ui.inv, dexPanel, buildPanel]) p.classList.add('hidden'); // 같은 자리에 열리는 창은 하나만
@@ -6029,6 +6033,7 @@ const NET_ANIMS = new Set([ANIM.NET_SWING, ANIM.NET_HIGH, ANIM.NET_LOW]);
 function netCatchMoment(id, [x, y, z]) {
   local.netCaught = id;
   village.bugs.hide(id);
+  y += me.groundY;
   FX.burst('sparkle', 16, x, y, z, { floor: me.groundY, spread: Math.PI, power: 1.0 });
   FX.burst('star', 7, x, y, z, { floor: me.groundY, spread: Math.PI, power: 0.8 });
   me.squash(1.07, 0.93, 1.07);
@@ -6792,20 +6797,20 @@ chatForm.addEventListener('submit', (e) => {
   closeChat();
 });
 chatInput.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeChat(); });
+$id('chat-send').addEventListener('mousedown', (e) => e.preventDefault()); // 보내기를 눌러도 단추에 초점이 남지 않게 (남으면 점프·Enter 가 단추를 다시 누른다)
+const NAME_INKS = ['#2f6db3', '#b0446a', '#3c7d35', '#8a5a14', '#7a4fb0', '#1f7a78']; // 채팅 이름 색: 같은 이름은 늘 같은 색
 function logChat(name, text, sys) {
   const line = document.createElement('p');
   if (sys) line.className = 'sys';
   if (name) {
     const who = document.createElement('b');
-$id('chat-send').addEventListener('mousedown', (e) => e.preventDefault()); // 보내기를 눌러도 단추에 초점이 남지 않게 (남으면 점프·Enter 가 단추를 다시 누른다)
-const NAME_INKS = ['#2f6db3', '#b0446a', '#3c7d35', '#8a5a14', '#7a4fb0', '#1f7a78']; // 채팅 이름 색: 같은 이름은 늘 같은 색
     who.textContent = name;
+    who.style.color = NAME_INKS[[...name].reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 7) % NAME_INKS.length];
     line.append(who, ' ');
   }
   line.append(text);
   chatLog.append(line);
   while (chatLog.childElementCount > 50) chatLog.firstElementChild.remove();
-    who.style.color = NAME_INKS[[...name].reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 7) % NAME_INKS.length];
   chatLog.scrollTop = chatLog.scrollHeight;
 }
 // 채팅창 접기·펴기 (접으면 쓰는 칸만). 다음에 들어와도 그대로
@@ -7899,7 +7904,7 @@ function attach(r) {
       const setBag = (n, f) => {
         const before = bag.get(f) ?? 0;
         if (n > 0) bag.set(f, n); else bag.delete(f);
-        if (n > before && FRUIT_NAMES[f]) toast(`${FRUIT_ICON[f] ?? ''} ${eul(FRUIT_NAMES[f])} 주웠어요! (가방에 ${n}개)`);
+        if (n > before && FRUIT_NAMES[f]) toast(`${FRUIT_ICON[f] ?? ''} ${eul(FRUIT_NAMES[f])} 얻었어요! (가방에 ${n}개)`);
         renderInv();
         renderBuild();
         renderShop();
@@ -8528,7 +8533,7 @@ function attach(r) {
     logChat('', msg, true);
   });
   // 마을 공동 건설 (server/build.js)
-  r.onMessage('village', (v) => { const st = museumStage(v.museum); if (museumWas >= 0 && st > museumWas) toast(`🏛️ 기증이 쌓여 박물관이 ${ro(`'${MUSEUM_STAGES[st].name}'`)} 커졌어요!`); museumWas = st; villageBuild = v; setTownHall(buildLevel(v, 'townhall')); donateBox.set(v.donate); museumView.update(v.museum, buildLevel(v, 'museum')); villageStanding = standing(v); syncRanch(v); renderShop(); buildSites.update(v); decorView.update(v.decor); renderPlotNames(v); renderBuild(); renderTut(); renderProgress($id('progress-list'), v); });
+  r.onMessage('village', (v) => { const st = museumStage(v.museum); if (museumWas >= 0 && st > museumWas) toast(`🏛️ 기증이 쌓여 박물관이 ${ro(`'${MUSEUM_STAGES[st].name}'`)} 커졌어요!`); museumWas = st; villageBuild = v; setTownHall(buildLevel(v, 'townhall')); donateBox.set(v.donate); museumView.update(v.museum, buildLevel(v, 'museum')); villageStanding = standing(v); minimap.setBuilt(villageStanding); syncRanch(v); renderShop(); buildSites.update(v); decorView.update(v.decor); renderPlotNames(v); renderBuild(); renderTut(); renderProgress($id('progress-list'), v); });
   r.send('village'); // 받기를 걸어 둔 뒤에 달라고 한다 (들어올 때·다시 붙을 때)
   r.send('homes');
   r.onMessage('built', ([id, lv, who]) => {
@@ -8947,14 +8952,14 @@ async function tryReconnect() {
   resumed();
 }
 
+// 메뉴 그림: 키 설정 창의 그림과 같은 것 (단축키가 없는 셋은 따로)
+for (const b of document.querySelectorAll('#menu-list > button, #menu-list summary')) b.insertAdjacentHTML('afterbegin', { 'title-btn': ICO.trophy, 'mail-btn': ei('📮'), 'keyset-btn': ICO.keyboard }[b.id] ?? BIND_ACTIONS[b.querySelector('kbd').dataset.bind][0]);
+$id('raid-btn').insertAdjacentHTML('afterbegin', ei('🔥'));
 // 오른쪽 메뉴: ☰ 누르면 펼치고, 안의 버튼을 누르면 접는다 (열린 창이 목록에 가리지 않게)
 $id('menu-btn').addEventListener('click', () => {
   const open = $id('menu').classList.toggle('open');
   $id('menu-btn').setAttribute('aria-expanded', open);
 });
-// 메뉴 그림: 키 설정 창의 그림과 같은 것 (단축키가 없는 셋은 따로)
-for (const b of document.querySelectorAll('#menu-list > button, #menu-list summary')) b.insertAdjacentHTML('afterbegin', { 'title-btn': ICO.trophy, 'mail-btn': ei('📮'), 'keyset-btn': ICO.keyboard }[b.id] ?? BIND_ACTIONS[b.querySelector('kbd').dataset.bind][0]);
-$id('raid-btn').insertAdjacentHTML('afterbegin', ei('🔥'));
 for (const d of document.querySelectorAll('#menu-list details')) d.addEventListener('toggle', () => {
   if (d.open) for (const o of document.querySelectorAll('#menu-list details')) if (o !== d) o.open = false;
 });

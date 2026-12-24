@@ -1,7 +1,7 @@
 // 우측 하단 미니맵: 섬 전체를 한눈에. 카메라가 보는 쪽이 늘 위로 오게 돌아간다
 import {
   FIELD_BOSS, DG_ENTRY_GATES,
-  WORLD, HALF, COLORS, PLAZA, PLOTS, lakeDist, terrainH, HOUSE_ZONES, onRoad, BRIDGE, RIVER_HALF_WIDTH, BEACH, islandN, shoreN, riverCenterZ,
+  WORLD, HALF, COLORS, PLAZA, PLOTS, lakeDist, terrainH, HOUSE_ZONES, onRoad, planRoadIn, BRIDGE, RIVER_HALF_WIDTH, BEACH, islandN, shoreN, riverCenterZ,
   FIELD, FIELD_MAP, FIELD_POND, PORTALS, FIELD_DG_GATE, fieldEdge, inField,
   FOREST_GATHER,
   MERC_OFFICE,
@@ -12,6 +12,8 @@ import { FOREST_MID, FOREST_MAP, FOREST_WALLS, forestEdge, forestPathDist, fores
 import { DUNGEONS } from '../../shared/dungeon.js';
 import { SWAMP_MID, SWAMP_MAP, SWAMP_NEST, NEST_WATER, SWAMP_POND, POND_WATER, SWAMP_TOAD, swampEdge, swampPathDist, swampDepth, swampMudAt, inSwampRing, SWAMP_PATH_HALF, SWAMP_RINGS, inSwamp } from '../../shared/swamp.js';
 import { DESERT_MID, DESERT_MAP, DESERT_PATHS, DESERT_TRAILS, SMALL_PYRAMIDS, SHIP, BONES, RIBS, CAMP, TENTS, TEMPLE, OASES, ARCHES, STATUE_PLAZA, PYRAMID, DRY_BED, bedDist, STATUES, desertEdge, desertZone, inDesert } from '../../shared/desert.js';
+import { onNewBridge, NEW_BRIDGES } from '../../shared/ages.js';
+import { PLOT_ICON, spreadMarks, placeNames } from './map-marks.js';
 import { ICO } from './icons.js';
 import { fillTextEmoji } from './emoji-icons.js';
 
@@ -19,8 +21,8 @@ const RANGE = HALF + 12; // 가운데에서 이만큼(m)까지 보여 줌 (섬 �
 const RES = 320; // 배경 그림 크기 (px)
 const hex = (c) => `#${c.toString(16).padStart(6, '0')}`;
 
-// 배경(바다·모래·풀·강·나무)은 지도가 늘 같으니 한 번만 그린다
-function drawBackground() {
+// 배경(바다·모래·풀·강·나무)은 한 번 그려 두고, 새 길이 열리거나 새 다리가 놓이면 다시 그린다 (built: 건물 id → 레벨)
+function drawBackground(built) {
   const bg = document.createElement('canvas');
   bg.width = bg.height = RES;
   const g = bg.getContext('2d');
@@ -32,9 +34,9 @@ function drawBackground() {
       const z = (py + 0.5) * k - RANGE;
       const sea = shoreN(x, z) - islandN(x, z);
       const river = Math.abs(z - riverCenterZ(x)) < RIVER_HALF_WIDTH;
-      const bridge = river && Math.abs(x - BRIDGE.x) < BRIDGE.halfWidth;
+      const bridge = river && (Math.abs(x - BRIDGE.x) < BRIDGE.halfWidth || onNewBridge(x, z, built, 0));
       const plaza = Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r;
-      const road = !river && onRoad(x, z);
+      const road = !river && (onRoad(x, z) || planRoadIn(x, z, built.townhall ?? 0) > 0);
       const c = sea < 0 ? [120, 190, 230] : sea < BEACH.grass ? [240, 222, 170] : bridge ? [176, 128, 84] : river ? [110, 180, 225] : plaza ? [214, 206, 190] : road ? [222, 200, 156] : lakeDist(x, z) < 0 ? [110, 180, 225]
         : [150, 205, 120].map((v, n) => Math.round(v + terrainH(x, z) * [9, 6, 5][n])); // 언덕은 높을수록 밝게
       img.data.set([...c, 255], (py * RES + px) * 4);
@@ -245,8 +247,6 @@ function drawArenaBackground(id = 'field') {
 }
 
 // 지도 위 건물·장소 아이콘 (작은 지도는 아이콘만, 큰 지도·크게 키운 작은 지도는 이름도)
-const PLOT_ICON = { board: '📋', shop: '🏪', workshop: '🪑', smithy: '🔨', seed: '🌷', townhall: '🏛️', orchard: '🍎', ranch: '🐄', museum: '🦴',
-  bridgeW: '🌉', bridgeE: '🌉', dock: '⚓', lighthouse: '🗼', salon: '💇', clothes: '👕', pharmacy: '🧪', forge: '⚒️', gallery: '🖼️', training: '🎯' };
 const gates = (where) => DG_ENTRY_GATES.map((g, i) => ({ x: g.x, z: g.z, icon: DUNGEONS[i].icon ?? '🕳️', name: DUNGEONS[i].name, map: DUNGEONS[i].gate.map })).filter((g) => g.map === where);
 const mercPosts = (g) => MERCS.filter((m) => m.at?.[g] && m.rank === '용병').map((m) => ({ x: m.at[g][0], z: m.at[g][1], icon: '🐾', name: `용병 ${m.name}` })); // 고양이 용병 근무 자리
 const MARKS = {
@@ -297,9 +297,9 @@ const EMOJI = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-seri
 const ZOOM = 48; // 작은 지도: 나를 가운데 두고 이만큼(m)까지 (마을 전체는 큰 지도로)
 const MIST_CLEAR = 10, MIST_FAR = 34; // 안개 늪 지도: 내 둘레 이만큼(m)은 조금 보이고, 이만큼 멀어지면 거의 안개
 
-// 아이콘 하나: 흰 동그라미 위 그림, 또는 그 밑 이름 (이름은 아이콘을 다 그린 뒤에 따로: 이웃 아이콘에 가리지 않게)
-function drawMark(ctx, x, y, m, px, label) {
-  if (label) return drawName(ctx, x, y, m, px);
+// 아이콘 하나: 흰 동그라미 위 그림 (이름 drawName 은 아이콘을 다 그린 뒤에 따로: 이웃 아이콘에 가리지 않게)
+const nameFont = (px) => `800 ${Math.round(px * 0.56)}px sans-serif`;
+function drawMark(ctx, x, y, m, px) {
   ctx.fillStyle = 'rgba(255, 250, 240, 0.95)';
   ctx.strokeStyle = '#8a7a66';
   ctx.lineWidth = Math.max(1, px * 0.08);
@@ -314,14 +314,15 @@ function drawMark(ctx, x, y, m, px, label) {
   fillTextEmoji(ctx, m.icon, x, y + px * 0.05);
 }
 function drawName(ctx, x, y, m, px) {
-  ctx.font = `800 ${Math.round(px * 0.56)}px sans-serif`;
+  ctx.font = nameFont(px);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
   ctx.lineWidth = px * 0.22;
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
-  const ty = y + px * 0.68 + px * 0.42;
-  ctx.strokeText(m.name, x, ty);
+  ctx.strokeText(m.name, x, y);
   ctx.fillStyle = '#4a3b2a';
-  ctx.fillText(m.name, x, ty);
+  ctx.fillText(m.name, x, y);
 }
 
 // 배경 그림을 흐리게 (안개 늪): 작게 줄였다가 다시 키워 번지게 한다. 만들 때 한 번만 (매 장면 blur 필터를 걸지 않게)
@@ -339,8 +340,10 @@ function softened(bg) {
 }
 
 export function createMinimap(canvas) {
+  let built = {}, builtKey = '';
+  const keyOf = (b) => [b.townhall ?? 0, ...NEW_BRIDGES.map((n) => b[n.id] >= n.lv)].join(); // 배경 그림이 달라지는 것만
   const villageBg = () => {
-    const bg = drawBackground();
+    const bg = drawBackground(built);
     const g = bg.getContext('2d'); // 광장 포탈 자리
     g.fillStyle = '#a98cff';
     const s = RES / (RANGE * 2);
@@ -365,6 +368,7 @@ export function createMinimap(canvas) {
   const ctx = canvas.getContext('2d');
   const mapOf = (x, z) => (inForest(x, z) ? maps.forest : inSwamp(x, z) ? maps.swamp : inDesert(x, z) ? maps.desert : inField(x, z) ? maps.field : maps.village);
 
+  const spreads = new Map(); // 지도판(작은·큰) → 떼어 놓은 아이콘 자리
   // 지도 한 장 그리기: (cx, cz) 를 가운데에 view(m) 까지, yaw 만큼 돌려서. 아이콘·이름은 늘 똑바로 선다
   function paint(g, W, dpr, map, cx, cz, view, yaw, me, others, party, home, slot, o, quest) {
     const half = W / 2;
@@ -389,17 +393,23 @@ export function createMinimap(canvas) {
     }
     const marks = map.key === 'village' && home
       ? [...MARKS.village, { x: home[0], z: home[1], icon: '🏠', name: '우리 집' }] : MARKS[map.key];
-    for (const label of o.labels ? [false, true] : [false]) {
-      for (const m of marks) {
-        const [x, z] = P(m.x, m.z);
-        if (Math.hypot(x + (map.x - cx) * s, z + (map.z - cz) * s) > half - o.px * 0.3) continue; // 지도 밖
-        g.save();
-        g.translate(x, z);
-        g.rotate(-yaw);
-        drawMark(g, 0, 0, m, o.px, label);
-        g.restore();
-      }
+    // 아이콘·이름은 똑바로 서게 화면 자리로 바꿔 그린다. 떼어 놓은 자리는 같은 배율이면 다시 쓴다 (작은 지도는 매 장면 그린다)
+    const key = `${map.key}|${s}|${o.px}|${home ?? ''}`;
+    if (spreads.get(g)?.key !== key) spreads.set(g, { key, at: spreadMarks(marks.map((m) => P(m.x, m.z)), o.px * 1.4) });
+    const cos = Math.cos(yaw), sin = Math.sin(yaw), seen = [];
+    spreads.get(g).at.forEach(([x, z], i) => {
+      const u = x + (map.x - cx) * s, v = z + (map.z - cz) * s;
+      if (Math.hypot(u, v) <= half - o.px * 0.3) seen.push([u * cos - v * sin, u * sin + v * cos, marks[i]]); // 지도 안만
+    });
+    g.save();
+    g.setTransform(1, 0, 0, 1, half, half);
+    for (const [x, y, m] of seen) drawMark(g, x, y, m, o.px);
+    if (o.labels) {
+      g.font = nameFont(o.px);
+      const off = placeNames(seen, seen.map(([, , m]) => g.measureText(m.name).width), o.px, half);
+      seen.forEach(([x, y, m], i) => off[i] && drawName(g, x + off[i][0], y + off[i][1], m, o.px));
     }
+    g.restore();
     const k = o.dot * dpr;
     g.lineWidth = 1.5 * k;
     g.strokeStyle = '#fff';
@@ -549,5 +559,8 @@ export function createMinimap(canvas) {
       me, others, party, home, slot, { px, labels: size >= 180, dot: 1 }, quest);
     if (isOpen()) paintBig();
   }
-  return { draw, toggleBig: () => setBig(!isOpen() && !lost) };
+  return {
+    draw, toggleBig: () => setBig(!isOpen() && !lost),
+    setBuilt(b) { const k = keyOf(b); if (k === builtKey) return; built = b; builtKey = k; maps.village.bg = null; }, // 다음에 그릴 때 새로 칠한다
+  };
 }

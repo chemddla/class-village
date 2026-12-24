@@ -583,6 +583,9 @@ const YARD_PLOT = {
   orchard: () => [P(PATCH, { wash: '#b0604f' }), P('M3 9.7h18M3 14.3h18M9 5v4.7M15 9.7v4.6M9 14.3V19', NO), C(15, 12, 2.2, { wash: '#e0a040' })], // 오래된 벽돌 + 낙엽
   dock: () => [P(PATCH, { wash: '#a89c86' }), P('M7.5 5v14M12 5v14M16.5 5v14', NO)], // 바랜 판자
   lighthouse: () => [P(PATCH, { wash: '#f4f0e6' }), P('M3 10c3-2 6 2 9 0s6 2 9 0v4c-3 2-6-2-9 0s-6-2-9 0z', { wash: '#6fa8c8' })], // 조개 자갈 + 물결
+  cafe: () => [P(PATCH, { wash: '#f6eedd' }), P('M12 5l9 7-9 7-9-7z', { wash: '#7cc9b0' })], // 크림 타일 + 민트 마름모
+  gacha: () => [P(PATCH, { wash: '#e3d6f4' }), C(12, 12, 5, { wash: '#fffdf8' }), P('M7 12a5 5 0 0 1 10 0z', { wash: '#f07a94' })], // 라벤더 타일 + 뽑기 캡슐
+  training: () => [P(PATCH, { wash: '#e6cf9e' }), C(12, 12, 5.5, { wash: '#e2574c' }), C(12, 12, 2.4, { wash: '#fffdf8' })], // 모래 + 과녁
 };
 const YARD_STEP_ID = ['yard_dirt', 'yard_pebble', 'yard_stone', 'yard_town'];
 const yardCache = new Map();

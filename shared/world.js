@@ -564,7 +564,7 @@ export function shareXp(base, dealt, taken) {
 // type: 'active' 는 키를 눌러 쓰고 마나·대기 시간이 든다, 'passive' 는 배우면 늘 저절로 효과가 붙는다
 // job: 배우는 직업 ('' = 모험가 스킬) · lv: 스킬 퀘스트가 열리는 레벨 (퀘스트를 깨야 배운다, SKILL_QUESTS). 퀘스트가 없는 직업 스킬은 그 직업으로 그 레벨이면 저절로 (knowsSkill)
 // 액티브: mp 마나 · cool 다시 쓸 수 있기까지(초) · power 피해 배수 · weapons 들고 쓸 수 있는 무기 · key 단축키
-export const SKILL_TYPES = { active: '액티브 (눌러서 써요)', passive: '패시브 (늘 저절로 돼요)' };
+export const SKILL_TYPES = { active: '액티브', passive: '패시브' };
 export const SKILLS = {
   // 강타: 강타 퀘스트로 배우고, 전직해도 그대로. 몽둥이를 들었을 때만 쓴다
   strike: { name: '강타', icon: '💥', type: 'active', job: '', lv: 5, mp: 15, cool: 3, power: 2.2, key: 'A',
@@ -1442,8 +1442,8 @@ export const ROADS = [
   [-62.5, -59.5, 1.5, 97.5], // 주택 마을 가운데 골목
   [-93.5, -90.5, 1.5, 84.5], // 주택 마을 서쪽 골목
   [-14.5, -11.5, 33.5, 97.5], // 주택 마을 동쪽 끝 골목 (3번 길 남쪽)
-  [-50, -48, -6, 1.5], // 1번 길 → 서쪽 다리 터
-  [49, 51, -5.5, 1.5], // 동쪽 큰길 → 동쪽 다리 터
+  [-50, -48, -9, 1.5], // 1번 길 → 서쪽 다리 (발판 끝 z -8.7 밑까지)
+  [49, 51, -8.5, 1.5], // 동쪽 큰길 → 동쪽 다리 (발판 끝 z -8.2 밑까지)
   [-16.7, -11, 10, 13], // 마을회관 앞길: 광장 → 마을회관 문 (2026-12-20 줄 맞춤으로 마을회관을 미용실·옷가게 줄까지 물림)
 ]; // (옛 마을회관 앞 짧은 길은 마을회관을 옮기며 없앰)
 // (some + 배열 풀어 쓰기는 느리다: 마을 땅을 만들 때 꼭짓점 36만 개마다 불려 0.24초가 들었다)
@@ -1757,7 +1757,8 @@ export function generateWorld(seed = 20261118) {
     }
   }
   // 나중에 더한 건물 터(late) 안에 들어간 나무·바위·지형지물은 터 밖 가장 가까운 쪽으로 밀어낸다 (번호·나머지 자리는 그대로)
-  // 문 쪽(길 쪽)으로는 밀지 않는다: 문 앞을 막으면 들어갈 수 없다
+  // 문 쪽(길 쪽)으로는 밀지 않는다: 문 앞을 막으면 들어갈 수 없다 · 밀려난 자리가 다른 건물 터면 그쪽으로도 밀지 않는다 (나란한 두 가게가 서로 밀어 벽에 박혔다)
+  const onPlot = (x, z, m) => PLOTS.some((q) => [q, q.hut ?? q].some((r) => Math.abs(x - r.x) < r.w / 2 + m && Math.abs(z - r.z) < r.d / 2 + m));
   for (const p of PLOTS.filter((q) => (q.late || q.gen) && !q.hut && !q.clear && !q.planLot)) { // 과수원·사육장(관리 건물이 붙은 터)·clear 터는 밀지 않고 (planLot 카페 터는 이미 비어 있어 그대로) 아래에서 걷어 낸다
     for (const o of [...trees, ...rocks, ...props]) {
       const m = (o.r ?? 0) + 0.3;
@@ -1766,16 +1767,16 @@ export function generateWorld(seed = 20261118) {
       const ways = [['e', p.w / 2 + m - dx, 1, 0], ['w', p.w / 2 + m + dx, -1, 0], ['s', p.d / 2 + m - dz, 0, 1], ['n', p.d / 2 + m + dz, 0, -1]]
         .filter(([side]) => side !== p.door)
         .sort((a, b) => a[1] - b[1]);
-      const [, d, sx, sz] = ways[0];
+      const [, d, sx, sz] = ways.find(([, d, sx, sz]) => !onPlot(o.x + sx * d, o.z + sz * d, o.r ?? 0)) ?? ways[0];
       o.x += sx * d;
       o.z += sz * d;
     }
   }
-  // 넓힌 주택 마을(길 포함)과 옮긴 몬스터 자리에 든 것은 걷어 낸다 (남은 것의 자리는 그대로, 번호만 당겨진다)
+  // 바다에 잠긴 것(섬이 네모가 아니라 둥근 모서리)과 넓힌 주택 마을(길 포함)과 옮긴 몬스터 자리에 든 것은 걷어 낸다 (남은 것의 자리는 그대로, 번호만 당겨진다)
   const moved = VILLAGE_MONSTERS.filter((m) => MOB_WAS.some(([x, z]) => x === m.x && z === m.z));
   // 관리 건물이 붙은 울타리 터(과수원·사육장)와 그 관리 건물 자리: 안이나 울타리 위에 든 것은 걷어 낸다 (밀어내면 울타리에 줄지어 박히거나 관리 건물에서 밀려 터 안으로 들어간다)
   const penAt = (x, z, m) => PLOTS.some((q) => (q.hut || q.clear) && [q, q.hut ?? q].some((r) => Math.abs(x - r.x) < r.w / 2 + m && Math.abs(z - r.z) < r.d / 2 + m));
-  const keep = (o, pad = 0.6) => !penAt(o.x, o.z, pad + (o.r ?? 0)) && !inHousing(o.x, o.z, 1 + pad) && !onRoad(o.x, o.z, 0.8 + pad) && !inPlaza(o.x, o.z, 2 + pad) && !planRoadLv(o.x, o.z, 0.8 + pad + (o.r ?? 0)) && !townLotAt(o.x, o.z, 1 + pad + (o.r ?? 0)) && lakeDist(o.x, o.z) > 1.2 + pad + (o.r ?? 0) && !moved.some((m) => Math.hypot(o.x - m.x, o.z - m.z) < m.r + 1.6 + pad + (o.r ?? 0));
+  const keep = (o, pad = 0.6) => shoreN(o.x, o.z) - islandN(o.x, o.z) > BEACH.walk + (o.r ?? 0) && !penAt(o.x, o.z, pad + (o.r ?? 0)) && !inHousing(o.x, o.z, 1 + pad) && !onRoad(o.x, o.z, 0.8 + pad) && !inPlaza(o.x, o.z, 2 + pad) && !planRoadLv(o.x, o.z, 0.8 + pad + (o.r ?? 0)) && !townLotAt(o.x, o.z, 1 + pad + (o.r ?? 0)) && lakeDist(o.x, o.z) > 1.2 + pad + (o.r ?? 0) && !moved.some((m) => Math.hypot(o.x - m.x, o.z - m.z) < m.r + 1.6 + pad + (o.r ?? 0));
   trees = trees.filter((o) => keep(o));
   rocks = rocks.filter((o) => keep(o));
   flowers = flowers.filter((o) => keep(o, 0.3));

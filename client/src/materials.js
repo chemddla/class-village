@@ -612,7 +612,7 @@ function coarseTile(g, seg, tx, ty, w, h) {
 export const vertexColorToon = toon(0xffffff, { vertexColors: true });
 // 밤에 창에 불이 켜지는 건물·집 재질: vertexColorToon 과 같고, 유리 색(GLASS) 꼭짓점이 lit.value(0~1)만큼 노랗게 빛난다.
 // 건물·집마다 하나씩 만들어 따로 켜고 끈다 (그리기 방식은 함께 쓴다)
-export const GLASS = [0x9fd3e6, 0xcfeaf3, 0xbfe3f0, 0xcfeefa, 0xcfe6ee]; // 건물 창(C.window) · 옷가게 쇼윈도 · 집 창문 벽 · 집 안 창 · 상점 진열창
+export const GLASS = [0x9fd3e6, 0xcfeaf3, 0xbfe3f0, 0xcfeefa, 0xcfe6ee, 0xffd98a]; // 건물 창(C.window) · 옷가게 쇼윈도 · 집 창문 벽 · 집 안 창 · 상점 진열창 · 마당 등불·텐트 등불
 const GLASS_LIN = GLASS.map((c) => new THREE.Color(c));
 export function litToon() {
   const m = toon(0xffffff, { vertexColors: true });

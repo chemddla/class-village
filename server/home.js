@@ -158,7 +158,7 @@ export function setupHome(room) {
     for (const [id, k] of Object.entries(r.back)) if ((p.bag.get(id) ?? 0) - (use[id] ?? 0) + k > BAG_MAX) return no(`가방이 꽉 차서 돌려받을 수 없어요. ${BAG_TIP}`);
     const left = (id) => (p.bag.get(id) ?? 0) - (use[id] ?? 0);
     const kinds = bagUsed(p.bag) - Object.keys(use).filter((id) => p.bag.get(id) > 0 && left(id) <= 0).length + Object.keys(r.back).filter((id) => left(id) <= 0).length;
-    if (kinds > bagSlots(p.bl)) return no(`가방 칸이 다 차서 돌려받을 수 없어요. ${BAG_TIP}`);
+    if (Object.keys(r.back).length && kinds > bagSlots(p.bl)) return no(`가방 칸이 다 차서 돌려받을 수 없어요. ${BAG_TIP}`);
     for (const [id, k] of Object.entries(use)) { const left = p.bag.get(id) - k; if (left > 0) p.bag.set(id, left); else p.bag.delete(id); }
     for (const [id, k] of Object.entries(r.back)) p.bag.set(id, (p.bag.get(id) ?? 0) + k);
     Object.assign(w.home, h); // room.homes 와 같은 물건이라 함께 바뀐다
@@ -472,7 +472,7 @@ export function setupHome(room) {
     unstick(w.lot);
     room.broadcast('homeSync', [w.lot, room.homes.get(w.lot).name, h]);
     award(client, p, w);
-    client.send('homeDone', h.lv ? '집을 다시 세웠어요! 문 앞에서 X로 들어가요' : '텐트를 쳤어요! 문 앞에서 X로 들어가 봐요');
+    client.send('homeDone', h.lv ? '집을 다시 세웠어요! 문 앞까지 걸어가서 X로 들어가요' : '텐트를 쳤어요! 문 앞까지 걸어가서 X로 들어가 봐요');
   });
   room.onMessage('homeDoor', (client, n) => {
     const p = room.state.players.get(client.sessionId);

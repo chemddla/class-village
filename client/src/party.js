@@ -14,7 +14,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 // onList(): 파티 목록을 새로 받았을 때 (친구 우클릭 메뉴를 다시 그린다)
 export function createParty({ toast, getRoom, getMe, others, onChange, onList }) {
   const panel = document.getElementById('party-panel');
-  const askBox = document.getElementById('party-ask');
+  const askEl = document.getElementById('party-ask');
   const hud = document.getElementById('party-hud');
   let party = null; // { leader, members: [[sid, 이름, 색], …] }
   const pos = new Map(); // 파티원 sid → { x, z } (서버가 0.5초마다 알려 줌, m)
@@ -118,24 +118,24 @@ export function createParty({ toast, getRoom, getMe, others, onChange, onList })
   function hideAsk() {
     ask = null;
     clearInterval(askTimer);
-    askBox.classList.add('hidden');
+    askEl.classList.add('hidden');
   }
   function showAsk(from, name, req = false) {
     ask = { from, name, req, until: performance.now() + PARTY_ASK_TIME * 1000 };
-    askBox.innerHTML = `<button type="button" class="win-x no" aria-label="다음에요">${ICO.x}</button><p><b>${esc(name)}</b>님이<br>${req ? '우리 파티에 들어오고 싶대요!' : '같은 파티를 하재요!'}</p>
+    askEl.innerHTML = `<button type="button" class="win-x no" aria-label="다음에요">${ICO.x}</button><p><b>${esc(name)}</b>님이<br>${req ? '우리 파티에 들어오고 싶대요!' : '같은 파티를 하재요!'}</p>
       <div><button type="button" class="yes">좋아요</button><button type="button" class="no">다음에요</button></div>
       <small></small>`;
-    askBox.classList.remove('hidden');
+    askEl.classList.remove('hidden');
     const tick = () => {
       const left = Math.ceil((ask.until - performance.now()) / 1000);
       if (left <= 0) { hideAsk(); return; }
-      askBox.querySelector('small').textContent = `${left}초 안에 골라요`;
+      askEl.querySelector('small').textContent = `${left}초 안에 골라요`;
     };
     clearInterval(askTimer);
     tick();
     askTimer = setInterval(tick, 500);
   }
-  askBox.addEventListener('click', (e) => {
+  askEl.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b || !ask) return;
     send(ask.req ? 'partyReqAnswer' : 'partyAnswer', [ask.from, b.classList.contains('yes')]);

@@ -35,7 +35,7 @@ export const RACE_EXITS = [
 // 놀이 목록 (포탈 창에 보이는 것). 놀이가 늘면 여기에 붙인다
 export const PLAYS = [
   { id: 'race', icon: '🏃', name: '장애물 달리기', about: '친구들과 함께 출발해서 장애물을 피해 결승선까지 달려요!' },
-  { id: 'duel', icon: '🏹', name: '활쏘기 대결', about: '1:1·2:2로 활을 쏘며 겨뤄요. 3라운드를 먼저 이기면 승리!' },
+  { id: 'duel', icon: '🏹', name: '활쏘기 대결', about: '두 팀으로 나눠 활을 쏘며 겨뤄요. (최대 10:10)' },
   { id: 'burger', icon: '🍔', name: '햄버거 가게', about: '주문대로 햄버거를 빨리 만들어요! 번·베이컨은 타지 않게 구워요' },
 ];
 

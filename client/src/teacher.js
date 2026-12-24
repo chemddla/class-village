@@ -243,8 +243,8 @@ function renderVillage() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `small${open ? ' bad' : ''}`;
-    btn.textContent = open ? '공사 닫기' : '공사 열기';
-    btn.disabled = !st || (open && ALWAYS_OPEN.includes(id)); // 마을회관·상점·작업장은 늘 열려 있다
+    btn.textContent = !st ? '' : open && ALWAYS_OPEN.includes(id) ? '늘 열림' : open ? '공사 닫기' : '공사 열기';
+    btn.disabled = !st || (open && ALWAYS_OPEN.includes(id)); // 늘 열려 있는 건물은 못 닫는다
     btn.onclick = async () => {
       const r = await api('openBuild', { id, on: !open });
       if (r.village) { village = { ...r.village, code: cls.code }; renderVillage(); }

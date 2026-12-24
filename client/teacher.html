@@ -23,8 +23,9 @@
     button { font: inherit; cursor: pointer; }
     .main { margin-top: 16px; width: 100%; font-size: 17px; font-weight: 800; padding: 12px; border: none; border-radius: 14px; background: var(--accent); color: #fff; box-shadow: 0 4px 0 var(--accent-dark); }
     .main:disabled { opacity: 0.6; }
-    .small { font-size: 13px; padding: 5px 9px; border-radius: 9px; border: 2px solid var(--line); background: #fff; color: var(--ink); }
+    .small { white-space: nowrap; font-size: 13px; padding: 5px 9px; border-radius: 9px; border: 2px solid var(--line); background: #fff; color: var(--ink); }
     .small.bad { color: var(--bad); }
+    .small:disabled { color: var(--muted); background: none; border-color: transparent; cursor: default; }
     .google { background: #fff; color: var(--ink); border: 2px solid var(--line); box-shadow: 0 4px 0 var(--line); }
     .class-card { text-align: left; background: var(--card); border: 2px solid var(--line); border-radius: 18px; padding: 16px 18px; font: inherit; color: var(--ink); }
     .class-card:hover { border-color: var(--accent); }
@@ -41,6 +42,7 @@
     td.acts { white-space: nowrap; text-align: right; }
     .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #cfc6b5; }
     .dot.on { background: var(--accent); }
+    @media (max-width: 600px) { .card { padding: 16px; } #students td.acts { white-space: normal; } #students .acts .small { margin: 2px 0; } } /* 휴대폰: 단추 셋이 카드 밖으로 나가지 않게 줄을 바꾼다 */
     #print-cards { display: none; }
     @media print {
       body { background: #fff; }

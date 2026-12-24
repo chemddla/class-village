@@ -102,6 +102,7 @@ function buildGround() {
   for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) - heights[i]);
   const ground = tiled(geo, seg, snowGround(toon(0xffffff, { vertexColors: true })));
   // 마을회관 레벨 hall 까지 열린 계획 길(흙길)·새 터(마른 풀 + 테두리)를 칠한다 (땅 조각·먼 땅은 꼭짓점을 함께 쓴다)
+  const built = new Set(PLOTS.map((p) => p.planLot)); // 건물 터가 된 새 터(카페·가차샵)는 빈 터로 칠하지 않는다
   let shown = -1;
   setTownHallFn = (hall) => {
     if (hall === shown) return;
@@ -109,7 +110,7 @@ function buildGround() {
     for (let k = 0; k < plan.length; k += 3) {
       const i = plan[k], x = pos.getX(i), z = pos.getZ(i), plaza = PLAZA.r - Math.hypot(x - PLAZA.x, z - PLAZA.z);
       const road = Math.max(plan[k + 1], planRoadIn(x, z, hall)), lot = townLotAt(x, z, 1.5);
-      const inLot = lot && lot.lv <= hall ? Math.min(lot.w / 2 - Math.abs(x - lot.x), lot.d / 2 - Math.abs(z - lot.z)) : -Infinity;
+      const inLot = lot && lot.lv <= hall && !built.has(lot.id) ? Math.min(lot.w / 2 - Math.abs(x - lot.x), lot.d / 2 - Math.abs(z - lot.z)) : -Infinity;
       if (inLot > road) c.fromArray(colors, i * 3).lerp(inLot < 0.4 ? LOT_EDGE : LOT_IN, inLot < 0.4 ? 0.8 : 0.45);
       else c.copy(ROAD).lerp(SAND, THREE.MathUtils.smoothstep(plaza, -0.4, 0.4));
       path(i, c, Math.min(Math.max(road, inLot), plan[k + 2]));
@@ -680,8 +681,8 @@ export function edgeLayer(geo, name) {
     a[i * 4 + 3] = THREE.MathUtils.clamp((3 - d) / 6, 0, 1) * 255;
   };
 }
-// 칸(1.25m)만큼 좁은 숲길·늪길: 가운데 선에서 거리 dist 를 제곱으로 바꿔 넣는다 (거리 그대로면 가운데가 뾰족한 산등성이라 꼭짓점 사이에서 깎여 길이 끊겨 보인다)
-export const trailIn = (half, dist) => (half * half - dist * dist) / (2 * half) + 0.12;
+// 숲길·늪길: 가장자리에서 안으로 들어온 거리. 제곱으로 바꿔 넣으면 칸(1.25m)마다 길 가장자리가 톱니처럼 들쭉날쭉해진다 (2026-12-24, 떨림 0.058m → 0.013m)
+export const trailIn = (half, dist) => half - dist;
 // 땅에 쌓이는 눈: 얼룩덜룩한 자리부터 하얘지다가 다 덮인다 (SEASON.ground 0~1)
 // water: 물 층(aWater)도 그리는 땅인지 (숲·늪). 없는 땅은 그 계산을 아예 뺀다. 'mud' 면 aPath 가 진흙이라 눈이 얇게만 쌓인다 (연꽃 늪: 느려지는 곳이 보이게)
 export function snowGround(mat, water = false) {
@@ -1249,7 +1250,7 @@ function buildMeadow(group, { low = false } = {}) {
 
 // 건물 터: 길 쪽 표지판 (이름표). 집 터 30칸: 번호 말뚝 (터 테두리는 그리지 않는다)
 // 안이 있는 건물(shared/house.js VISITS)의 표지판은 따로 그려 plotSigns 에 둔다: Lv1 이 되면 치운다 (main.js)
-function buildPlots(group, labels, plotLabels, plotSigns) {
+function buildPlots(group, labels, plotLabels, plotSigns, zoneLabels) {
   const parts = [];
   for (const p of PLOTS) {
     const g = plotSign(p);
@@ -1269,6 +1270,7 @@ function buildPlots(group, labels, plotLabels, plotSigns) {
     const label = makeLabel(`⛺ ${l.id}번 집 구역`, { bg: 'rgba(255,250,240,0.85)', size: 0.55 });
     label.userData.base = new THREE.Vector3(l.x - l.w / 2 + 0.15, 0.7, l.z - l.d / 2 + 0.15); // 북서 모서리 (가운데는 집이 덮는다)
     labels.push(label);
+    zoneLabels[l.id] = label; // 집이 들어서면 숨긴다 (main.js setHome)
     group.add(label);
   }
   group.add(addOutline(new THREE.Mesh(mergeGeometries(parts), vertexColorToon), 0.02));
@@ -2951,7 +2953,7 @@ function shoreStrip(rows, y, uScale = 1, colorAt = null) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  if (colorAt) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  if (colorAt) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
   if (g.attributes.normal.getY(0) < 0) g.attributes.normal.array.forEach((_, i, arr) => { if (i % 3 === 1) arr[i] = 1; });
@@ -3154,7 +3156,7 @@ function buildFishShadows(group) {
       f.v = (rand() < 0.5 ? -1 : 1) * (0.25 + rand() * 0.35);
     }
   }
-  for (let i = 0; i < 36; i++) fish.push(make('river', -0.045));
+  for (let i = 0; i < 72; i++) fish.push(make('river', -0.045)); // 강 1m 에 0.3마리: 찌를 던지고 보통 10초 안팎이면 온다 (36마리일 때는 20초쯤)
   for (let i = 0; i < 140; i++) fish.push(make('sea', SEA_Y + 0.003)); // 섬 둘레가 길어서 넉넉히
   for (let i = 0; i < 7; i++) fish.push(make('river', -0.06, FIELD_POND)); // 들판 연못 (민물고기, 물 높이 -0.07 바로 위)
   for (const l of LAKES) for (let i = 0; i < Math.round(l.r * 0.9); i++) fish.push(make('river', -0.06, { x: l.x, z: l.z, r: l.r * 0.85 })); // 숲속 호수 (민물고기)
@@ -3564,7 +3566,8 @@ export function buildVillage(scene, { low = false } = {}) {
   const mushrooms = buildMushrooms(into);
   const plotLabels = {}; // 건물 터 id → 이름표
   const plotSigns = {}; // 안이 있는 건물 터 id → 표지판
-  buildPlots(group, labels, plotLabels, plotSigns);
+  const zoneLabels = {}; // 집 구역 번호 → 푯말
+  buildPlots(group, labels, plotLabels, plotSigns, zoneLabels);
   if (PLAZA_PAVED) buildPlaza(group);
   buildLakes(group);
   buildProps(group);
@@ -3598,6 +3601,7 @@ export function buildVillage(scene, { low = false } = {}) {
     swampPart,
     labels,
     plotLabels,
+    zoneLabels,
     plotSigns,
     size: HALF,
     nearTree: (x, z, reach = 1) => nearest(WORLD.trees, x, z, reach, TREES_DOWN), // 밑동만 남은 나무는 빼고

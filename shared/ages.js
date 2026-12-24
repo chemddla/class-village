@@ -2,6 +2,7 @@
 // Lv1~5 '나무 시대' 모습 = 들판 사냥터 (Lv1~20) 재료: 나무·돌을 캔 그대로 쓴다. 건물은 통나무로 짓는다.
 // Lv6~10 '돌 시대' 모습 = 깊은 숲 사냥터 (Lv20~40) 재료만 쓴다: 숲 목재·숲 돌을 작업장에서 다듬은 판자·돌블록 · 숲 몬스터 부산물 …
 // 시대를 넘기는 문은 따로 없다: Lv5 를 다 지으면 바로 Lv6 공사로 이어진다 (재료가 숲에서만 나오므로 숲을 연 학생이 가져와야 나아간다)
+import { PLAN_BRIDGES } from './town-plan.js';
 import { WOODS, WOOD_BY_ID, STONES, STONE_BY_ID, FLOWER_BY_ID, FRUITS, FOREST_FRUIT, FISH_BY_ID, BUG_BY_ID, FOSSIL_BY_ID, MUSH_BY_ID, PLOTS, plotSign, plotBody, cafeTerraceSolid, penFences, STORE, DONATE, BRIDGE, riverCenterZ, RIVER_HALF_WIDTH, MONSTERS, MON_MAX_LV } from './world.js';
 import { LOOT } from './loot.js';
 import { eul } from './josa.js';
@@ -350,10 +351,11 @@ export const signOf = (id) => plotSign(PLOTS.find((p) => p.id === id));
 // 다리: 터(강 남쪽 둑의 표지판 자리) x 에서 강을 건너는 다리 (가운데 다리 BRIDGE 와 같은 폭)
 export const BRIDGE_PLOTS = ['bridgeW', 'bridgeE'];
 export const bridgeX = (id) => PLOTS.find((p) => p.id === id).x;
+// 새 다리 모두: 건물 id 가 레벨 lv 가 되면 x 에 놓인다. 해안 다리(PLAN_BRIDGES)는 마을회관 레벨이 되면 해안길과 함께 놓인다 (짓는 터 없음)
+export const NEW_BRIDGES = [...BRIDGE_PLOTS.map((id) => ({ id, lv: 1, x: bridgeX(id) })), ...PLAN_BRIDGES.map((b) => ({ id: 'townhall', lv: b.lv, x: b.x }))];
 export function onNewBridge(x, z, built, radius = 0.3) {
-  for (const id of BRIDGE_PLOTS) {
-    if (!(built?.[id] > 0)) continue;
-    const bx = bridgeX(id);
+  for (const { id, lv, x: bx } of NEW_BRIDGES) {
+    if (!(built?.[id] >= lv)) continue;
     if (Math.abs(x - bx) < BRIDGE.halfWidth - radius * 0.5 && Math.abs(z - riverCenterZ(bx)) < RIVER_HALF_WIDTH + 1.5) return true;
   }
   return false;

@@ -1388,6 +1388,8 @@ const bindDoorSign = (el, send) => { for (const b of el.querySelectorAll('button
 
 // ── 내 집 창 (내 집 구역에서 X): 단계 · 문 표지 · 마당 꾸미기 ──
 const yardPick = { id: null, rot: 0 };
+// 고르면 놓는 칸이 보이게 내린다 (가진 종류가 많으면 칸이 목록 한참 아래라, 골라도 아무 일이 없어 보인다)
+const showGrid = (el) => el.querySelector('.deco-grid')?.scrollIntoView({ block: 'nearest' });
 export function renderHomePanel(el, { home, bag = new Map(), send }) {
   let h = `<h3>우리 ${home.lv ? '집' : '텐트'}</h3>${stageHtml(home)}${doorSignHtml(home)}`;
   const q = homeZone(home);
@@ -1419,7 +1421,7 @@ export function renderHomePanel(el, { home, bag = new Map(), send }) {
   el.innerHTML = h;
   bindDoorSign(el, send);
   const rerender = () => renderHomePanel(el, { home, bag, send });
-  for (const b of el.querySelectorAll('button[data-ypick]')) b.onclick = () => { yardPick.id = yardPick.id === b.dataset.ypick ? null : b.dataset.ypick; rerender(); };
+  for (const b of el.querySelectorAll('button[data-ypick]')) b.onclick = () => { yardPick.id = yardPick.id === b.dataset.ypick ? null : b.dataset.ypick; rerender(); if (yardPick.id) showGrid(el); };
   el.querySelector('button[data-yrot]')?.addEventListener('click', () => { yardPick.rot = (yardPick.rot + 1) % 2; rerender(); });
   for (const b of el.querySelectorAll('.deco-grid button')) {
     b.onclick = () => {
@@ -1528,7 +1530,7 @@ export function renderDecoPanel(el, { lot, home: whole, floor = 0, bag, lv = 0, 
   el.innerHTML = h;
   bindDoorSign(el, send);
   const rerender = () => renderDecoPanel(el, { lot, home: whole, floor, bag, lv, shop, money, send });
-  for (const b of el.querySelectorAll('button[data-pick]')) b.onclick = () => { deco.pick = deco.pick === b.dataset.pick ? null : b.dataset.pick; rerender(); };
+  for (const b of el.querySelectorAll('button[data-pick]')) b.onclick = () => { deco.pick = deco.pick === b.dataset.pick ? null : b.dataset.pick; rerender(); if (deco.pick) showGrid(el); };
   for (const b of el.querySelectorAll('button[data-held]')) b.onclick = () => { deco.held = b.dataset.held; rerender(); };
   el.querySelector('button[data-rot]')?.addEventListener('click', () => { deco.rot = (deco.rot + 1) % 4; rerender(); });
   for (const b of el.querySelectorAll('button[data-skin]')) b.onclick = () => send('homeSkin', b.dataset.skin);

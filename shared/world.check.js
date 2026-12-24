@@ -7,6 +7,12 @@ assert.ok(!inSwing(0, 0, 0, 0, -1)); // 등 뒤
 assert.ok(!inSwing(0, 0, 0, 0, 2)); // 너무 멂
 assert.ok(inSwing(0, 0, Math.PI * 2 - 0.1, 0.1, 1)); // 각도가 한 바퀴 넘어가도
 assert.ok(inSwing(0, 0, Math.PI / 2, 1, 0)); // +x를 볼 때 오른쪽
+{ // 나무·바위·지형지물이 건물 터에 박히지 않는다 · 강 다리 둘은 길과 이어진다 (다리 발판 끝까지)
+  const { WORLD, PLOTS, onRoad, riverCenterZ, RIVER_HALF_WIDTH } = await import('./world.js');
+  for (const p of PLOTS.filter((q) => !q.hut && !q.id.startsWith('bridge'))) for (const o of [...WORLD.trees, ...WORLD.rocks, ...WORLD.props])
+    assert.ok(Math.max(Math.abs(o.x - p.x) - p.w / 2, Math.abs(o.z - p.z) - p.d / 2) >= (o.r ?? 0) - 1e-6, `${p.name} 안에 ${o.kind ?? '나무'} (${o.x.toFixed(1)}, ${o.z.toFixed(1)})`);
+  for (const p of PLOTS.filter((q) => q.id.startsWith('bridge'))) for (let z = riverCenterZ(p.x) + RIVER_HALF_WIDTH + 1.1; z < 2; z += 0.25) assert.ok(onRoad(p.x, z), `${p.name} 앞길이 z ${z.toFixed(1)} 에서 끊김`);
+}
 console.log('world.check: ok');
 
 // 들판·포탈: 도착 자리는 갈 수 있고, 들판 가장자리 밖·연못은 막히고, 들판에서는 낚시가 안 된다
@@ -33,6 +39,7 @@ assert.equal(waterNear(FIELD.x, FIELD.z), null);
 assert.equal(waterNear(FIELD_POND.x + FIELD_POND.r + 0.5, FIELD_POND.z), 'river'); // 연못가에서는 낚시
 // 들판 나무·바위·꽃은 마을 목록 뒤에 붙고, 지형지물은 막히며 길·몬스터 자리를 막지 않는다
 import { WORLD, FIELD_MAP, fruitOf, ROCKS_GONE } from './world.js';
+for (const k of ['trees', 'rocks', 'flowers', 'props']) { const o = WORLD[k].find((q) => waterAt(q.x, q.z)); assert.ok(!o, `${k} 물에 잠김 ${o?.x}, ${o?.z}`); }
 assert.equal(WORLD.trees[FIELD_MAP.base.trees], FIELD_MAP.trees[0]);
 assert.equal(fruitOf(FIELD_MAP.base.fruit + FIELD_MAP.fruitTrees.length - 1), 'apple');
 assert.equal(fruitOf(0), 'peach');

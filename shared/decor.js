@@ -4,7 +4,7 @@
 // 마을 저장: v.decor = { [자리 id]: [꾸밈 id, 만든 학생 이름] }
 import { MATS, countMat } from './ages.js';
 import { lvGa, LACK } from './shop.js';
-import { DECOR_BENCH, PLAZA, WORLD, PLOTS, TOWN_LOTS, HOUSE_ZONES, plotSign, inLot, inPlaza, onRoad, planRoadLv, townLotAt, isBlocked, waterAt, riverCenterZ, RIVER_HALF_WIDTH, lakeDist, PORTALS, VILLAGE_MOBS } from './world.js';
+import { DECOR_BENCH, PLAZA, WORLD, PLOTS, plotBody, CAFE_TERRACE, TOWN_LOTS, HOUSE_ZONES, plotSign, inLot, inPlaza, onRoad, ROADS, planRoadLv, townLotAt, isBlocked, waterAt, riverCenterZ, RIVER_HALF_WIDTH, lakeDist, PORTALS, VILLAGE_MOBS } from './world.js';
 import { PLAN_ROADS, PLAN_SQUARES, roadPath, roadDist } from './town-plan.js';
 import { PLAY_PORTAL } from './race.js';
 import { eul, iga } from './josa.js';
@@ -84,13 +84,15 @@ export { DECOR_BENCH }; // 마을회관 안 꾸미기 창구 (자리는 shared/w
 const alleys = (z0, z1, xs) => xs.map((x) => [x, x + 3, z0, z1]);
 const HOUSING_PAVE = [
   [[-60, -28.5, 1.5, 4.5], [-31.5, -28.5, -5, 1.5], ...alleys(4.5, 17.5, [-31.5, -62.5])], // 1번 길 동쪽 + 동쪽 골목 머리 · 2번 길까지
-  [[-108, -60, 1.5, 4.5], [-50, -48, -6, 1.5], ...alleys(4.5, 17.5, [-93.5])], // 1번 길 서쪽 + 서쪽 다리 터 골목
+  [[-108, -60, 1.5, 4.5], [-50, -48, -9, 1.5], ...alleys(4.5, 17.5, [-93.5])], // 1번 길 서쪽 + 서쪽 다리 터 골목
   [[-108, -28.5, 17.5, 20.5], ...alleys(20.5, 33.5, [-31.5, -62.5, -93.5])], // 2번 길
   [[-108, -11.5, 33.5, 36.5], ...alleys(36.5, 49.5, [-31.5, -62.5, -93.5, -14.5])], // 3번 길
   [[-108, -1.5, 49.5, 52.5], ...alleys(52.5, 65.5, [-31.5, -62.5, -93.5, -14.5])], // 4번 길 (남쪽 큰길까지)
   [[-108, -11.5, 65.5, 68.5], ...alleys(68.5, 81.5, [-31.5, -62.5, -93.5, -14.5])], // 5번 길
   [[-108, -11.5, 81.5, 84.5], ...alleys(84.5, 97.5, [-31.5, -62.5, -14.5])], // 6번 길
 ].map((rects, i) => ({ id: `fH${i + 1}`, cat: 'pave', x: (rects[0][0] + rects[0][1]) / 2, z: rects[0][2] + 1.5, rot: 0, area: { rects } }));
+// 아직 건물이 없는 새 터 (카페·가차샵처럼 PLOTS 로 지은 터는 뺀다)
+export const EMPTY_LOTS = TOWN_LOTS.filter((p) => !PLOTS.some((q) => q.planLot === p.id));
 const C = [PLAZA.x, PLAZA.z]; // 광장 가운데 (2026-12-20 넓힘: (0, 5) 반지름 13m · 광장 자리는 예전 자리를 가운데에서 13/8 배로 벌림)
 const face = (x, z, t = C) => Math.atan2(t[0] - x, t[1] - z);
 const spot = (id, cat, x, z, rot = face(x, z), area = '') => ({ id, cat, x, z, rot, area });
@@ -126,7 +128,7 @@ export const DECOR_SPOTS = [
   spot('fE1', 'pave', 21, 3, 0, { rects: [[12, 30, 1.5, 4.5]] }),
   spot('fN1', 'pave', 0, -22, 0, { rects: [[-1.5, 1.5, -40, -7]] }), // 다리 밑 강은 비운다 (화면에서)
   spot('fS2', 'pave', 0, 50, 0, { rects: [[-1.5, 1.5, 30, 70]] }),
-  spot('fE2', 'pave', 44, 3, 0, { rects: [[30, 58, 1.5, 4.5]] }),
+  spot('fE2', 'pave', 44, 3, 0, { rects: [[30, 58, 1.5, 4.5], [49, 51, -8.5, 1.5]] }),
   spot('fS3', 'pave', 0, 92, 0, { rects: [[-1.5, 1.5, 70, 114]] }),
   spot('fN2', 'pave', 0, -76, 0, { rects: [[-1.5, 1.5, -112, -40]] }),
   // 주택 마을 길 (2026-12-19, 도로 정비): 큰길 다음에 동쪽 → 서쪽, 북쪽 → 남쪽 차례. 길 하나(+ 그 길에서 남쪽으로 다음 길까지의 골목 토막)가 자리 하나
@@ -151,7 +153,7 @@ function roadPieces(pts, piece) {
     const [bx, bz] = pts[i + 1];
     while (d > left + 1e-6 && out.length < n - 1) {
       const t = left / d, c = [ax + (bx - ax) * t, az + (bz - az) * t];
-      cur.push(c);
+      if (left > 1e-6) cur.push(c); // 끊는 자리가 꺾이는 점과 같으면 같은 점을 두 번 넣지 않는다 (길이 0 토막은 방향이 없어 이음매가 비스듬해졌다)
       out.push(cur);
       cur = [c];
       [ax, az] = c;
@@ -166,14 +168,15 @@ function roadPieces(pts, piece) {
 }
 // 터 바닥 넓이: 터(관리 건물은 그 건물)를 뒤·양옆 0.6m, 문 쪽은 길·광장 가장자리에 닿을 때까지(3m 까지) 넓힌 네모.
 // 넓히다 길·광장·물·다른 터(사이 가운데 선까지)·포탈에 닿으면 거기서 멈춘다. 넓이 안 나무·바위 둘레는 화면에서 비운다 (나무가 마당 돌 사이로 자란다). 길·광장에 닿은 쪽은 0.1m 더 들어가 이음새가 겹친다 (높은 바닥이 덮는다)
-// hole: 건물 몸통 (터 - 1.4m, client/src/build.js) · 칸을 안 놓는다. plot: '건물이 섰나'를 볼 터 id
+// hole: 건물 몸통 (터 - 1.4m, client/src/build.js) · under: 그 가운데 칸을 안 놓을 네모들 (카페는 건물과 테라스 데크를 따로: 그 사이 틈에 풀이 비쳤다 · 데크는 가장자리 0.3m 만 밑에 깐다). plot: '건물이 섰나'를 볼 터 id
 function yardSpots() {
-  const YARD_PLOTS = ['shop', 'smithy', 'townhall', 'workshop', 'seed', 'pharmacy', 'forge', 'salon', 'clothes', 'museum', 'gallery', 'ranch', 'orchard', 'dock', 'lighthouse']; // (함수 안: 위에서 먼저 불린다)
+  const YARD_PLOTS = ['shop', 'smithy', 'townhall', 'workshop', 'seed', 'pharmacy', 'forge', 'salon', 'clothes', 'museum', 'gallery', 'ranch', 'orchard', 'dock', 'lighthouse', 'cafe', 'gacha', 'training']; // (함수 안: 위에서 먼저 불린다)
   // 남의 터: 모든 터 (울타리 밭인 과수원·사육장 포함) + 관리 건물 + 새 터
-  const rects = [...PLOTS.map((p) => ({ id: p.id, ...p })), ...PLOTS.filter((p) => p.hut).map((p) => ({ id: p.id, ...p.hut })), ...TOWN_LOTS.map((p) => ({ id: `lot:${p.id}`, ...p }))];
+  const rects = [...PLOTS.map((p) => ({ id: p.id, ...p })), ...PLOTS.filter((p) => p.hut).map((p) => ({ id: p.id, ...p.hut })), ...EMPTY_LOTS.map((p) => ({ id: `lot:${p.id}`, ...p }))];
   const gap = (r, x, z) => Math.hypot(Math.max(Math.abs(x - r.x) - r.w / 2, 0), Math.max(Math.abs(z - r.z) - r.d / 2, 0)); // 네모까지 거리
   const road = (x, z) => onRoad(x, z) || inPlaza(x, z) || planRoadLv(x, z) > 0;
-  const out = [];
+  const inner = (r) => [r.x - r.w / 2 + 0.7, r.x + r.w / 2 - 0.7, r.z - r.d / 2 + 0.7, r.z + r.d / 2 - 0.7];
+  const out = [], T = CAFE_TERRACE;
   for (const id of YARD_PLOTS) {
     const p = PLOTS.find((q) => q.id === id), b = p.hut ?? p, me = rects.find((r) => r.id === id && r.x === b.x);
     const other = (x, z) => rects.some((r) => r !== me && r.id !== id && gap(r, x, z) <= gap(me, x, z)); // 남의 터 쪽 (사이 가운데 선 너머)
@@ -209,7 +212,7 @@ function yardSpots() {
     for (const side of ['w', 'e', 'n', 's']) grow(side); // 옆 먼저 넓히고, 앞뒤는 넓힌 너비 그대로
     const r2 = (v) => Math.round(v * 100) / 100;
     out.push({ id: `y${id}`, cat: 'yard', plot: id, x: b.x, z: b.z, rot: 0,
-      area: { rects: [[r2(x0), r2(x1), r2(z0), r2(z1)]], hole: [b.x - b.w / 2 + 0.7, b.x + b.w / 2 - 0.7, b.z - b.d / 2 + 0.7, b.z + b.d / 2 - 0.7] } });
+      area: { rects: [[r2(x0), r2(x1), r2(z0), r2(z1)]], hole: inner(b), under: [inner(plotBody(b)), ...(b.deck ? [[T.x0 - 0.5, T.x1 + 0.5, T.z0 - 0.5, T.z1 + 0.5]] : [])] } });
   }
   return out;
 }
@@ -220,15 +223,16 @@ function fillSpots() {
   const S = 0.5, D = 7, yards = DECOR_SPOTS.filter((o) => o.cat === 'yard');
   const inR = (q, x, z, m = 0) => Math.abs(x - q.x) < q.w / 2 + m && Math.abs(z - q.z) < q.d / 2 + m;
   const body = (q) => ({ x: q.x, z: q.z, w: q.w - 1.4, d: q.d - 1.4 });
-  const walls = [...PLOTS.map((p) => (p.hut ? p : body(p))), ...PLOTS.filter((p) => p.hut).map((p) => body(p.hut)), ...TOWN_LOTS]; // 울타리 밭은 통째로 · 건물은 몸통만
+  const walls = [...PLOTS.map((p) => (p.hut ? p : body(p))), ...PLOTS.filter((p) => p.hut).map((p) => body(p.hut)), ...EMPTY_LOTS]; // 울타리 밭은 통째로 · 건물은 몸통만
   const portals = [...PORTALS, PLAY_PORTAL];
+  const roads = ROADS.filter(([x0, x1, z0, z1]) => DECOR_SPOTS.some((o) => o.cat === 'pave' && paveCovers(o, (x0 + x1) / 2, (z0 + z1) / 2, 0.1))); // 길 바닥이 없는 짧은 길(마을회관 앞길)은 동네 정비가 덮는다
   const open = new Map(); // 칸 번호 → [칸 가운데 x, z]
   const P = PLAZA.r + 9, zones = [...yards.map((y) => y.area.rects[0]), [PLAZA.x - P + D, PLAZA.x + P - D, PLAZA.z - P + D, PLAZA.z + P - D]]; // 광장 둘레 모퉁이 땅도 (길과 광장 사이 세모난 풀)
   for (const [x0, x1, z0, z1] of zones) {
     for (let ix = Math.floor((x0 - D) / S); ix * S < x1 + D; ix++) for (let iz = Math.floor((z0 - D) / S); iz * S < z1 + D; iz++) {
       const x = (ix + 0.5) * S, z = (iz + 0.5) * S, k = cellKey(x, z);
       if (open.has(k)) continue;
-      const shut = onRoad(x, z) || inPlaza(x, z) || planRoadLv(x, z) > 0 || Math.abs(z - riverCenterZ(x)) < RIVER_HALF_WIDTH + 1 || waterAt(x, z) || lakeDist(x, z) < 1
+      const shut = onRoad(x, z, 0, roads) || inPlaza(x, z) || planRoadLv(x, z) > 0 || Math.abs(z - riverCenterZ(x)) < RIVER_HALF_WIDTH + 1 || waterAt(x, z) || lakeDist(x, z) < 1
         || walls.some((q) => inR(q, x, z)) || HOUSE_ZONES.some((q) => inR(q, x, z, 0.5)) || portals.some((q) => Math.hypot(x - q.x, z - q.z) < 2.5) || VILLAGE_MOBS.some((m) => Math.hypot(x - m.x, z - m.z) < m.r + 1);
       open.set(k, shut ? null : [x, z]);
     }
@@ -461,14 +465,14 @@ export function paveJoin(id, decor = {}) {
   return (PAVE_NB[id] ?? []).filter((n) => decor[n.id]).map((n) => `${n.id}:${decor[n.id][0]}`).sort().join(',');
 }
 export const spotsOf = (cat) => DECOR_SPOTS.filter((s) => s.cat === cat);
-// 동네 정비: 동네 터 바닥의 반 넘게(터 하나뿐인 동네는 그 하나)가 오른 단계까지 그 동네 맨땅도 깐다
+// 동네 정비: 동네 터 바닥의 반 넘게(터 하나뿐인 동네는 그 하나 · 많아도 두 곳: 터가 늘어도 깔려 있던 정비가 사라지지 않게)가 오른 단계까지 그 동네 맨땅도 깐다
 // (동네 터 넷 가운데 둘이 3단계 이상·하나가 자갈이면 동네는 보도블록 · 3단계부터 동네는 늘 공용 보도블록 → 거리는 하나, 집 마당은 저마다)
 // 저장된 꾸밈에 정비 자리를 더한 것을 돌려준다 (화면이 그릴 때만 쓴다: 저장·서버 규칙은 그대로)
 export function withFill(decor = {}) {
   let out = decor;
   for (const f of DECOR_SPOTS) {
     if (f.cat !== 'fill') continue;
-    const steps = f.yards.map((id) => yardStep(decor, id)).sort((a, b) => b - a), step = steps[Math.ceil(steps.length / 2) - 1];
+    const steps = f.yards.map((id) => yardStep(decor, id)).sort((a, b) => b - a), step = steps[Math.min(Math.ceil(steps.length / 2), 2) - 1];
     if (!step) continue;
     if (out === decor) out = { ...decor };
     out[f.id] = [YARD_STEPS[Math.min(step, 3) === 3 ? 3 : step - 1], '']; // 3단계부터 동네 빈 땅은 건물 무늬가 아니라 공용 보도블록 (거리는 하나로)
@@ -515,6 +519,9 @@ export const YARD_THEME = {
   orchard: { name: '과수원 벽돌 마당', c3: { redstone: 12, peachwood: 4 }, c4: { redstone: 12, wood: 6, fruit: 4 } },
   dock: { name: '판자 부두 마당', c3: { pine: 10, wood: 4 }, c4: { pine: 10, wood: 6, ironore: 3 } },
   lighthouse: { name: '조개 자갈 마당', c3: { graystone: 14, flint: 4 }, c4: { graystone: 14, flint: 4, redstone: 4 } },
+  cafe: { name: '민트 타일 마당', c3: { graystone: 12, birch: 4, flower: 2 }, c4: { graystone: 12, birch: 6, flower: 6 } },
+  gacha: { name: '캡슐 타일 마당', c3: { graystone: 10, crayon: 4, flower: 2 }, c4: { graystone: 10, crayon: 6, fluff: 4 } },
+  training: { name: '모래 훈련 마당', c3: { graystone: 8, redstone: 6, wood: 4 }, c4: { graystone: 8, redstone: 8, wood: 6, ironore: 2 } },
 };
 const yardTheme = (spot) => (spot?.cat === 'yard' ? YARD_THEME[spot.plot] : null);
 // 터 바닥 단계 이름 (터마다): 3단계 '육각 타일 마당' · 4단계 '육각 타일 마당 완성' · 그 밖은 꾸밈 이름

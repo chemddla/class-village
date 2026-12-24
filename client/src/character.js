@@ -694,7 +694,7 @@ export class Character {
       // 액션에 trailColor 가 있으면 그 색 자국 (로그 5~8타: 연두빛 바람)
       this.trail(def?.trailColor ? 'swingWind' : 'swing', { life: 0.15, color: def?.trailColor ?? 0xfffbe8, alpha: 0.95 }).push(this.time, vA, vB);
       if (cur?.startsWith('net')) {
-        this.netPath.push(vB.toArray()); // 잠자리채: 그물 테(채 끝)가 지나간 길
+        this.netPath.push([vB.x, vB.y - this.groundY, vB.z]); // 잠자리채: 그물 테(채 끝)가 지나간 길 (높이는 발밑에서 잰다: 곤충 높이도 땅에서 잰 값이라, 언덕에서 그대로 쓰면 어긋나 안 잡힌다)
         this.netSegs.push([vA.toArray(), vB.toArray()]); // 채 전체(손잡이 쪽 → 끝): 물체에 부딪히는지 볼 때
       }
     }

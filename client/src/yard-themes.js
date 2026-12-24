@@ -67,6 +67,13 @@ function planks(d, x, z, ix, iz, w, c) {
 const WOOD = [0xc99a64, 0xbb8b57, 0xd4a872, 0xb07f4c];
 const PAINT = [0xe07a5f, 0xf2cc8f, 0x81b29a, 0x4a86c5, 0xe9c46a, 0xb98ad9, 0xf4a6a6, 0x6cc0c0];
 const FLOWERS = [0xff7a8a, 0xffd25a, 0xb98ad9, 0xffffff, 0xff9a5a];
+const CAPSULE = [0xf07a94, 0xffcf4a, 0x6ec2e8, 0x86cf7a, 0xa98fd8];
+// 위에서 본 뽑기 캡슐: 흰 동그라미 위에 색 반쪽 + 가운데 띠
+function capsule(d, x, z, r, lift, c, rot) {
+  d.ngon(x, z, r, 14, lift, lift, 0xffffff);
+  d.poly(Array.from({ length: 8 }, (_, i) => { const a = rot + (i / 7) * Math.PI; return [x + Math.cos(a) * r, z + Math.sin(a) * r]; }), lift + 0.002, lift + 0.002, c);
+  d.box(r * 1.96, r * 0.16, x, z, lift + 0.004, lift + 0.004, 0x6a5a80, -rot);
+}
 
 export const YARD_THEMES = {
   // 상점: 크림·밤색 바둑판 타일 · 완성: 문 앞 반원 깔개 · 테두리: 밤색 나무 턱 → 줄무늬 천 띠 간판 기둥·화분
@@ -474,5 +481,64 @@ export const YARD_THEMES = {
       d.ngon(x, z, 0.1, 8, 0.5, 0.54, 0x3a3e44, 0, 1, 0.6);
       for (let i = 0; i < 4; i++) { const a = d.rand() * TAU; d.ngon(x + Math.cos(a) * 0.22, z + Math.sin(a) * 0.22, 0.05, 6, 0, 0.04, d.pick([0xf4e6d8, 0xf8d8c8, 0xffffff]), a, 0.7); }
     },
+  },
+  // 카페: 크림색 타일 + 귀퉁이마다 민트 마름모 · 완성: 문 앞 찻잔 무늬 · 테두리: 민트 둥근 턱 → 나무 기둥과 늘어진 알전구
+  cafe: {
+    style: { cell: 0.5, c: [0xf6eedd], edge: 0x5fae94, grout: 0xcdbfa4 },
+    tile(d, x, z, ix, iz) {
+      d.tileSlab(0.47, 0.47, x, z, d.pick([0xf6eedd, 0xf1e7d2, 0xfaf4e6]));
+      if ((ix + iz) % 2 === 0) d.box(0.2, 0.2, x + 0.25, z + 0.25, 0.004, 0.004, d.pick([0x7cc9b0, 0x6cc0a6]), Math.PI / 4);
+    },
+    extra(d) {
+      d.medal(() => {
+        const { x, z } = d.mid;
+        d.ngon(x, z, 0.6, 20, 0.009, 0.009, 0x6cc4a4);
+        d.ngon(x, z, 0.5, 20, 0.011, 0.011, 0xfffaf0);
+        d.ngon(x + 0.3, z, 0.13, 12, 0.012, 0.012, 0xe8a06a);
+        d.ngon(x, z, 0.29, 16, 0.013, 0.013, 0xe8a06a);
+        d.ngon(x, z, 0.21, 16, 0.015, 0.015, 0x7a4a30);
+      });
+    },
+    base(d, g) { d.box(g.L - 0.02, 0.22, g.x, g.z, -0.02, 0.12, d.pick([0x7cc9b0, 0x6fbda4, 0x8ad2bb]), g.ry, 0.8); },
+    post(d, x, z) {
+      d.box(0.11, 0.11, x, z, 0, 0.56, 0x8a6440);
+      d.box(0.17, 0.17, x, z, 0.56, 0.6, 0xfaf6ee);
+    },
+    span(d, a, b) { droop(d, a, b, 0.54, 0.14, 0.2, 0.06, [0xffd76a, 0x6a5a48, 0xfff0b8, 0x6a5a48]); },
+    every: 2,
+  },
+  // 가차샵: 분홍·라벤더 타일 + 드문드문 반반 캡슐 · 완성: 문 앞 큰 캡슐 · 테두리: 알록달록 둥근 돌 → 캡슐 올린 기둥
+  gacha: {
+    style: { cell: 0.5, c: [0xf8d3de], edge: 0xa98fd8, grout: 0xfff6f2 },
+    tile(d, x, z, ix, iz) {
+      d.tileSlab(0.46, 0.46, x, z, (ix + iz) % 2 ? d.pick([0xf8d3de, 0xf6c9d6]) : d.pick([0xd9ccf2, 0xd1c2ee]));
+      if ((((ix + 2 * iz) % 5) + 5) % 5 === 0) capsule(d, x, z, 0.16, 0.004, d.pick(CAPSULE), d.rand() * TAU);
+    },
+    extra(d) { d.medal(() => { d.ngon(d.mid.x, d.mid.z, 0.68, 20, 0.008, 0.008, 0x8a70bd); capsule(d, d.mid.x, d.mid.z, 0.58, 0.011, 0xf07a94, 0.5); }); },
+    base(d, g) { for (const o of [-0.125, 0.125]) d.ngon(g.x + (g.horiz ? o : 0), g.z + (g.horiz ? 0 : o), 0.115, 8, -0.02, 0.11, d.pick(CAPSULE), 0.2, 1, 0.72); },
+    post(d, x, z) {
+      const c = d.pick(CAPSULE);
+      d.box(0.1, 0.1, x, z, 0, 0.36, 0xfaf4fb);
+      d.ngon(x, z, 0.09, 8, 0.36, 0.43, c, 0, 1, 1.45);
+      d.ngon(x, z, 0.14, 8, 0.43, 0.455, 0x8a70bd);
+      d.ngon(x, z, 0.13, 8, 0.455, 0.55, 0xffffff, 0, 1, 0.55);
+    },
+    every: 2.5,
+  },
+  // 훈련소: 다진 모래 판에 발자국 쓸린 줄 · 완성: 빨강·흰 과녁 · 테두리: 통나무 턱 → 붉은 띠를 두른 말뚝과 밧줄
+  training: {
+    style: { cell: 0.5, c: [0xe6cf9e], edge: 0x8a6440, grout: 0xcdb47e },
+    tile(d, x, z) {
+      d.tileSlab(0.48, 0.48, x, z, d.pick([0xe6cf9e, 0xe0c792, 0xebd6aa]));
+      if (d.rand() < 0.25) d.box(0.26, 0.03, x, z, 0.004, 0.004, 0xcdb47e, d.rand() * 3);
+    },
+    extra(d) { d.medal(() => [[0.75, 0xc8443a], [0.57, 0xfaf4e6], [0.39, 0xc8443a], [0.2, 0xffd25a]].forEach(([r, c], k) => d.ngon(d.mid.x, d.mid.z, r, 20, 0.008 + k * 0.003, 0.008 + k * 0.003, c))); },
+    base(d, g) { d.box(g.L, 0.2, g.x, g.z, -0.02, 0.13, d.pick([0x8a6440, 0x7e5a38, 0x966e48]), g.ry, 0.82); },
+    post(d, x, z) {
+      d.ngon(x, z, 0.09, 8, 0, 0.56, 0x8a6440);
+      d.ngon(x, z, 0.105, 8, 0.36, 0.46, 0xc8443a);
+    },
+    span(d, a, b) { droop(d, a, b, 0.42, 0.1, 0.12, 0.035, [0xd8c08c, 0xc4aa74]); },
+    every: 2.5,
   },
 };

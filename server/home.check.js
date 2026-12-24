@@ -98,7 +98,12 @@ act('homeFurn', ['chair_oak', 1, 1, 0]);
 assert.equal(sync.length, before + 1, '모두에게 알림');
 assert.equal(k.home.furn.length, 1);
 assert.equal(p.bag.get('chair_oak'), 1);
+// 가방 칸이 넘쳐 있어도 놓기는 되고 (가방에서 빠지기만 한다), 돌려받는 들기만 안 된다
+for (let i = 0; i < 60; i++) p.bag.set(`junk${i}`, 1);
 act('homeFurn', ['chair_oak', 2, 1, 0]);
+assert.equal(k.home.furn.length, 2);
+assert.match(act('homeFurnOff', [2, 1])[1], /가방 칸이 다 차서/);
+for (let i = 0; i < 60; i++) p.bag.delete(`junk${i}`);
 assert.ok(!p.bag.has('chair_oak'));
 assert.match(act('homeFurn', ['chair_oak', 3, 1, 0])[1], /가방에/);
 act('homeFurnOff', [2, 1]);

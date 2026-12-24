@@ -2,6 +2,7 @@
 // 서버가 보내는 'village' 상태를 그대로 따른다 (규칙은 shared/ages.js, 서버는 server/build.js)
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { PLAN_BRIDGES } from '../../shared/town-plan.js';
 import { PLOTS, riverCenterZ, RIVER_HALF_WIDTH, BRIDGE, MONSTERS, XP, SIGNS_GONE, GATE_W, plotBody, CAFE_TERRACE, CAFE_TABLE_R, CAFE_PAIR } from '../../shared/world.js';
 import {
   ageOf, BUILDINGS, stepNames, buildLevel, MATS, CRAFTED, BUILD_REACH, siteStep, countMat, signOf, builtAge, canBuild, bridgeX, BRIDGE_PLOTS, waitText, GROW, ranchMax, ranchKinds, opensOf, WOOD_LEVELS,
@@ -1507,8 +1508,7 @@ function construction(age, step, W, D, over) {
 
 // 새 다리: 강 남쪽 둑의 터 x 에서 강을 건넌다 (가운데 다리와 같은 폭)
 // lv: 나무 시대 다리 레벨 (Lv1 발판·다리 · Lv2 난간 · Lv3 난간 기둥 · Lv4 양 끝 등불 · Lv5 꽃상자)
-function bridge(id, age, step, built, lv = 5) {
-  const x = bridgeX(id);
+function bridge(x, age, step, built, lv = 5) {
   const zc = riverCenterZ(x);
   const len = RIVER_HALF_WIDTH * 2 + 2.2;
   const w = BRIDGE.halfWidth * 2;
@@ -1552,7 +1552,7 @@ function siteParts(p, v) {
   const lv = buildLevel(v, p.id);
   const st = siteStep(v, p.id);
   const started = st && v.open.includes(p.id) && Object.keys(st.got).length > 0; // 이번 단계에 재료가 들어오는 중
-  if (BRIDGE_PLOTS.includes(p.id)) return bridge(p.id, st?.age ?? done, !done && !lv && started ? 2 : 0, done || (lv >= 1 ? 1 : 0), lv || 5); // 다리는 Lv1 부터 건넌다
+  if (BRIDGE_PLOTS.includes(p.id)) return bridge(p.x, st?.age ?? done, !done && !lv && started ? 2 : 0, done || (lv >= 1 ? 1 : 0), lv || 5); // 다리는 Lv1 부터 건넌다
   const plain = ['board', 'orchard', 'ranch', 'dock', 'lighthouse'].includes(p.id); // 뼈대 없이 바로 서는 것
   FX = [];
   const parts = placed(plotBody(p), (W, D) => { // 카페: 앞 테라스 몫을 뺀 자리에 건물
@@ -1577,7 +1577,7 @@ export { logWalls, gableRoof, moved, woodWindow, barrel }; // 용병 사무소(m
 // 시안 화면용: 다리 모양을 (0, 0) 가운데로 옮겨서 (강 위 실제 자리가 아니라)
 export function bridgeSketch(id, lv) {
   const x = bridgeX(id), zc = riverCenterZ(x);
-  return bridge(id, 1, 0, 1, lv).map((g) => g.translate(-x, 0, -zc));
+  return bridge(x, 1, 0, 1, lv).map((g) => g.translate(-x, 0, -zc));
 }
 // 시안 화면용: 건물 모양과 불·연기 자리 (터 기준 좌표)를 함께
 export function buildingWithFx(id, age, W, D, lv) {
@@ -1625,6 +1625,15 @@ export function createBuildSites(scene) {
         if (mesh) mesh.geometry.computeBoundingBox();
         const top = mesh ? mesh.geometry.boundingBox.max.y : null; // 이름표 높이: 건물 꼭대기
         meshes.set(p.id, { key, mesh, fx: fxg, top, perches: mesh ? roofPerches(p, mesh) : [] });
+      }
+      for (const b of PLAN_BRIDGES) { // 짓는 터 없이 길과 함께 놓이는 다리 (해안 다리)
+        const up = buildLevel(v, 'townhall') >= b.lv;
+        if (up && !meshes.has(b.id)) {
+          const mesh = addOutline(new THREE.Mesh(mergeGeometries(bridge(b.x, 2, 0, 2).map((g) => (g.index ? g.toNonIndexed() : g))), matOf(b.id)), 0.025);
+          group.add(mesh);
+          meshes.set(b.id, { mesh, top: null, perches: [] });
+        }
+        if (meshes.has(b.id)) meshes.get(b.id).mesh.visible = up;
       }
       perchList = [...meshes.values()].flatMap((m) => m.perches);
     },

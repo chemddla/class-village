@@ -597,7 +597,7 @@ function greatSword() {
   s.closePath();
   smoothOutline(part(flatBlade(s, 0.022, 0.004), OAK(), g, '대검날'));
   // 날 양 면 가운데에 깎아 낸 홈 (짙은 원목이 드러남)
-  for (const side of [1, -1]) part(new THREE.BoxGeometry(0.003, 0.44, 0.016), DARK_WOOD(), g, '대검홈', [side * 0.0135, 0.32, 0]);
+  for (const side of [1, -1]) part(new THREE.BoxGeometry(0.003, 0.44, 0.016), DARK_WOOD(), g, '대검홈', [side * 0.0145, 0.32, 0]);
   // 날 뿌리를 두른 끈
   part(new THREE.BoxGeometry(0.032, 0.012, 0.106), ROPE(), g, '묶은끈', [0, 0.082, 0]);
   g.traverse((m) => { if (m.isMesh) m.userData.outlineWidth = 0.004; });

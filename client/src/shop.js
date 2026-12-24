@@ -301,10 +301,10 @@ export const TUT = [
   { icon: '🏗️', title: '작업장 함께 짓기', go: 'sign:smithy',
     text: '<b>동쪽 큰길</b> <b>작업장 표지판</b> 앞에서 <b>X</b>를 누르고 <b>목재</b>를 내요.<br>함께 다 지으면 <b>작업대</b>가 생겨요.<br>도끼·곡괭이를 만들 <b>목재 7개</b>도 더 모아 둬요.',
     done: (c) => c.smithLv >= 1 || c.own.includes('axe') },
-  { icon: '🪓', title: '나무 도끼 만들기', go: 'workbench',
+  { icon: '🪓', title: '나무 도끼 만들기', go: 'workbench', make: 'axe', // make: 이 단계에서 작업대 창을 열면 그 도구가 보이는 탭부터
     text: '<b>작업대</b> 앞에서 <b>X</b>를 누르고 <b>나무 도끼</b>를 만들어요.',
     done: (c) => c.own.includes('axe') },
-  { icon: '⛏️', title: '나무 곡괭이 만들기', go: 'workbench',
+  { icon: '⛏️', title: '나무 곡괭이 만들기', go: 'workbench', make: 'pickaxe',
     text: '작업대에서 <b>나무 곡괭이</b>도 만들어요. 바위를 캐는 도구예요.',
     done: (c) => c.own.includes('pickaxe') },
   { icon: '🌲', title: '나무 베기', go: 'tree',
@@ -319,7 +319,7 @@ export const TUT = [
   { icon: '🏪', title: '상점 짓기', go: 'sign:shop',
     text: '<b>서쪽</b>의 <b>상점 표지판</b>에도 재료를 내 봐요.<br>건물은 마을회관 레벨만큼 높일 수 있어요.',
     done: (c) => c.flags.gaveShop || c.shopLv >= 1 || c.hallLv < 1 }, // 상점에 낸 것만 센다 (작업장에 낸 것으로 넘어가지 않게) · 마을회관이 아직 Lv1 이 아니면 상점에 낼 수 없으니 넘어간다
-  { icon: '🏏', title: '몽둥이 만들기', go: (c) => (c.shopLv >= 1 && c.money < CLUB_PRICE ? 'counter' : 'workbench'), // 돈이 모자라면 먼저 상점으로
+  { icon: '🏏', title: '몽둥이 만들기', make: 'club', go: (c) => (c.shopLv >= 1 && c.money < CLUB_PRICE ? 'counter' : 'workbench'), // 돈이 모자라면 먼저 상점으로
     text: `작업대에서 <b>나무 몽둥이</b>(참나무 목재 4 · 회색 돌멩이 2)를 만들어요.<br>상점이 지어진 뒤에는 <b>${CLUB_PRICE}원</b>도 들어요. 돈은 상점에 과일을 팔아 벌어요.`,
     done: (c) => c.own.includes('club') || c.smithLv < 1 }, // 작업장이 아직 Lv1 이 아니면 넘어간다
   { icon: '⚔️', title: '첫 사냥', go: 'monster',
