@@ -283,6 +283,10 @@ button, input, textarea, select { font-family: inherit; }
 #actions.duel .emotes, #actions.duel .main-btns, #actions.duel .skill-btns, #actions:not(.duel) .duel-btns { display: none; }
 
 #actions button.dim { opacity: 0.7; }
+/* 키보드로 하는 컴퓨터(main.js 가 body.keys 를 붙임): 늘 같은 일을 하는 단추는 감춘다. 이야기·줍기·스킬·든 도구처럼 때마다 바뀌는 것만 */
+body.keys #actions :is(#jump-btn, #life-btn.dim, [data-key="KeyZ"], [data-key="KeyV"]) { display: none; }
+body.keys #map-size:not(:hover, .drag) { opacity: 0; }
+body.keys #minimap:hover ~ #map-size { opacity: 1; }
 
 /* 퀵슬롯: 화면 아래 가운데 */
 #quick {
@@ -306,6 +310,8 @@ button, input, textarea, select { font-family: inherit; }
 .dura i { display: block; height: 100%; background: #5aa04a; border-radius: 2px; }
 .dura.low i { background: #d9534f; }
 #quick button.on { background: var(--go) var(--hatch); }
+/* 빈 칸은 물건을 넣을 때(가방·장비 창을 열었을 때)만 보인다. 무기 없이 생활 도구를 들었으면 맨손으로 돌아가는 칸은 남긴다 */
+body:not(:has(:is(#inv-panel, #equip-panel):not(.hidden))) #quick :is(.use-group .empty:not(.picking, .drop), :not(.life-group:has(.on)) + .weapon-cell.empty) { display: none; }
 #quick button.empty { border-image: none; box-shadow: none; background: url(/hud/dash.webp) center / 100% 100%, rgba(255, 250, 240, 0.5); }
 /* 생활 도구 칸 (도끼·낚싯대) · 지금 쓰는 무기 칸 · 소모품 칸 1~4 (물약·과일): 묶음 사이만 조금 띄운다 */
 #quick .life-group, #quick .use-group { position: relative; display: flex; gap: 6px; align-items: center; }
@@ -532,12 +538,11 @@ body:has(#dgHud:not(.hidden)) #toast { top: 70px; } /* 던전에서는 안내 �
   width: min(330px, calc(100% - 24px)); max-height: calc(100% - 300px); overflow: auto; padding: 11px 13px;
 }
 #dex-panel h3 { margin: 0 0 4px; font-size: 14px; cursor: move; user-select: none; touch-action: none; }
-#dex-panel h4 { margin: 10px 0 6px; font-size: 13px; color: var(--muted); }
+#dex-panel h4 { display: flex; justify-content: space-between; margin: 10px 0 6px; font-size: 13px; color: var(--muted); }
 .dex-row { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: 13px; border-bottom: 2px dashed #dccdb1; }
 .dex-row .dot { width: 14px; height: 14px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 2px rgba(0,0,0,0.12); }
 .dex-row .nm { font-weight: 800; flex: 1; }
 .dex-row .meta { color: var(--muted); font-size: 12px; white-space: nowrap; }
-.dex-row.unknown { color: #b9ad97; }
 .stars { color: #f0b43c; letter-spacing: -1px; }
 
 #dex-panel .dex-tabs { margin: 4px 0 2px; }
@@ -559,7 +564,7 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
   background: var(--card); box-shadow: var(--lift); color: var(--line); cursor: pointer; pointer-events: auto;
 }
 #chat-log {
-  height: 116px; overflow-y: auto; overscroll-behavior: contain; padding: 2px 4px;
+  max-height: 116px; overflow-y: auto; overscroll-behavior: contain; padding: 2px 4px;
   font-size: 13px; font-weight: 700; line-height: 1.45;
 }
 #chat-log p { margin: 0; overflow-wrap: anywhere; }
@@ -567,6 +572,13 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 #chat-log b { font-weight: 900; } /* 이름 색은 사람마다 (main.js logChat) */
 #chat.min #chat-log { display: none; } /* 접으면 이름표와 쓰는 칸만 */
 #chat-form { display: flex; align-items: center; gap: 6px; }
+/* 조용할 때(새 말이 없고 쓰는 중도 아님): 상자를 감추고 쓰는 칸만 둔다. 자리는 그대로라 칸이 움직이지 않는다 */
+#chat.quiet:not(:hover, :focus-within) { border-image: none; background: none; }
+#chat.quiet:not(:hover, :focus-within) :is(#chat-head, #chat-log, #chat-send) { display: none; }
+#chat.quiet:not(:hover, :focus-within) #chat-input { background: rgba(255, 254, 251, 0.75); }
+/* 왼쪽 창(장비·스킬·내 정보·퀘스트)이 채팅 자리를 덮는 동안에는 채팅을 숨긴다. 끌어 옮긴 창(left 를 적어 둠)은 빼고, 말하는 중에는 창 위로 보인다 */
+body:has(:is(#equip-panel, #skill-panel, #info-panel, #quest-panel):not(.hidden, [style*="left"])) #chat { z-index: 7; }
+body:has(:is(#equip-panel, #skill-panel, #info-panel, #quest-panel):not(.hidden, [style*="left"])) #chat:not(:focus-within) { opacity: 0; pointer-events: none; }
 #chat-send { flex: none; width: 32px; height: 32px; background: #8cc4f2 var(--hatch); font-size: 16px; }
 #chat-input {
   flex: 1; min-width: 0; box-sizing: border-box; padding: 6px 11px 7px; border: 0 solid; border-image: var(--ink-box); border-radius: 12px;
@@ -579,7 +591,7 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 @media (max-width: 1500px) { #chat { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 80px); } }
 @media (max-width: 900px) {
   #chat { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 80px); width: min(260px, calc(100% - 215px)); min-width: 0; } /* 오른쪽 행동 버튼에 안 겹치게 */
-  #chat-log { height: 80px; }
+  #chat-log { max-height: 80px; }
 }
 /* 휴대폰: 아래쪽 칸은 지도 왼쪽에 들어가게 작게, 채팅창은 그 바로 위(행동 버튼 줄 아래)로, 버프는 왼쪽 가운데로 */
 /* 태블릿: 도구를 다 모은 아래 줄이 지도 밑으로 들어가지 않게 왼쪽에 붙이고, 세로에서는 칸도 줄인다 (열세 칸 + 틈 76px 가 지도 왼쪽에 들어가게) */
@@ -916,8 +928,26 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 #tutorial .tut-ack:active { transform: translateY(1px); }
 /* 건물이 덜 지어져 지금은 못 하는 까닭 (cardOf 의 blk) */
 #tutorial .tut-blk { display: block; margin-top: 6px; padding: 6px 9px; border: 0 solid; border-image: var(--ink-box); border-radius: 12px; background: #ffefbd; font-size: 12px; line-height: 1.4; }
-.quest-card button.guide-btn { background: var(--card); color: var(--line); padding: 3px 9px; }
+.quest-card button.guide-btn { float: right; width: 28px; height: 26px; margin: -4px 0 0 6px; /* 제목 줄 안에만: 아래 글을 밀지 않는다 */ padding: 0; background: var(--card); color: var(--line); }
+.guide-btn svg { display: block; width: 17px; height: 17px; margin: auto; }
 .quest-card button.guide-btn.on { background: var(--pick) var(--hatch); color: var(--line); }
+/* 접힌 한 줄: 할 일 · 몇 번째 · 펼치기, 끝에 숨기기 (화면 폭마다 정한 카드 너비보다 앞선다) */
+#tutorial.fold { display: flex; align-items: center; gap: 4px; width: fit-content !important; max-width: min(380px, calc(100% - 112px)); padding: 3px 6px 3px 10px; }
+#tutorial.fold.hidden { display: none; }
+#tutorial.fold > :not(.tut-line, .tut-skip), #tutorial:not(.fold) > :is(.tut-line, .tut-skip) { display: none; }
+#tutorial .tut-line { box-shadow: none; display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 0; border: 0; background: none; color: var(--line); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; }
+#tutorial .tut-line b { overflow: hidden; text-overflow: ellipsis; font-weight: 800; }
+#tutorial .tut-line span { color: var(--muted); font-size: 12px; }
+#tutorial .tut-line svg { flex: none; width: 16px; height: 16px; }
+#tutorial.fold > .tut-skip { position: static; order: 1; width: 24px; height: 24px; line-height: 24px; background: none; box-shadow: none; }
+@media (min-width: 601px) and (max-width: 880px) { #tutorial.fold { max-width: calc(100% - 364px); } }
+/* 새 퀘스트 알림 (main.js questPopup): 알림 글 자리 바로 아래 */
+#quest-pop { position: fixed; left: 50%; top: calc(116px + var(--tut-h, 0px)); transform: translateX(-50%); z-index: 5; display: grid; gap: 2px; max-width: calc(100% - 24px); padding: 8px 16px; color: var(--line); font: inherit; font-size: 13px; line-height: 1.4; text-align: center; cursor: pointer; pointer-events: auto; animation: tut-pop 0.45s ease-out; }
+#quest-pop.hidden { display: none; }
+#quest-pop b { font-size: 14px; font-weight: 900; }
+@media (max-width: 600px) { #quest-pop { top: calc(182px + var(--tut-h, 0px)); left: calc(50% - 44px); max-width: calc(100% - 112px); } }
+/* 창 사용법: 제목 옆 ? 를 눌러야 보인다 */
+.card:not(.tips) .tip { display: none; }
 #tutorial.pop { animation: tut-pop 0.45s ease-out; }
 @keyframes tut-pop { 0% { scale: 0.85; } 60% { scale: 1.04; } }
 /* 창 오른쪽 위 닫기 버튼 (main.js 에서 창마다 붙임) · 창 안을 스크롤해도 오른쪽 위에 붙어 있다 (sticky):
@@ -925,6 +955,8 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 .win-x {
   position: sticky; top: -6px; float: right; margin: -6px -8px -26px 4px; /* top 은 창 안쪽 여백(14px) 기준이라 음수 */ z-index: 3; width: 28px; height: 28px; padding: 0; background: var(--card) url(/hud/circle.webp) center / 100% 100%; border: 0; border-radius: 50%; box-shadow: 0 2px 0 rgba(74, 53, 37, 0.2); color: var(--line); font-size: 14px; font-weight: 800; line-height: 28px; cursor: pointer; touch-action: manipulation;
 }
+.tip-btn { margin-right: 26px; } /* 닫기 단추 왼쪽 */
+.tips > .tip-btn { background-color: var(--pick); }
 .win-x:hover { background-color: #ffe9ad; }
 .win-x + .shop-tabs { margin-right: 26px; } /* 창 맨 위 탭 줄의 끝 단추가 닫기에 덮이지 않게 */
 
@@ -977,6 +1009,7 @@ svg.ico, img.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 .quest-steps small.q-reward { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 0; }
 .q-reward span { padding: 1px 7px; border-radius: 8px; background: #f3e8d2; white-space: nowrap; font-weight: 700; }
 .quest-card .inv-help { margin-top: 6px; }
+.quest-lock summary { padding: 6px 3px; color: var(--muted); font-size: 13px; font-weight: 800; cursor: pointer; }
 .deco-grid { display: grid; gap: 0; margin: 6px 0; max-width: 288px; }
 .deco-grid button { aspect-ratio: 1; border: 0; padding: 0; margin: 0; cursor: pointer; font-size: 12px; line-height: 1; overflow: visible; background: transparent; }
 /* 그림은 칸 위에 띄운다: 큰 집은 칸이 11px라, 칸 안에 넣으면 칸이 벌어져 창을 넘친다 */
@@ -1714,7 +1747,7 @@ body:has(#claw-game:not(.hidden)) #toast { z-index: 60; }
   #actions, .skill-btns { gap: 10px; }
   .main-btns button { width: 60px; height: 60px; }
   #quick .life-group button { width: 30px; height: 30px; }
-  #chat-log { height: 64px; }
+  #chat-log { max-height: 64px; }
   body:has(#chat:not(.min)) { --chat-up: 68px; }
 }
 @media (min-width: 601px) and (max-width: 780px) and (max-height: 370px) { /* 단추가 작아진 만큼 이름표와 X 단추도 */

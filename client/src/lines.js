@@ -15,3 +15,6 @@ export function sentenceLines(text, max = 24) {
 }
 export const brText = (text, max) => sentenceLines(text, max).join('\n'); // textContent 용 (white-space: pre-line 인 곳)
 export const brHtml = (html, max) => sentenceLines(html, max).join('<br>'); // innerHTML 용
+
+// 창 설명글을 여닫는 ? 단추: 창(.card) 제목 앞에 넣으면 그 창의 .tip 글이 보였다 숨었다 한다 (창에 tips 표시를 붙여서 창을 다시 그려도 그대로 · 누르기는 main.js)
+export const TIP_BTN = '<button type="button" class="win-x tip-btn" data-tip aria-label="사용법 보기" title="사용법 보기">?</button>';

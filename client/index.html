@@ -39,9 +39,9 @@
       <div id="status-fx" class="hidden" aria-live="polite"></div>
     </div>
     <div class="hud-right">
-      <div class="pill" id="sky" title="지금 하루 시간과 날씨 (새벽 → 낮 → 해질녘 → 밤 순서로 흘러요)">낮 · <i data-ico="sun"></i> 맑음</div>
+      <div class="pill" id="sky"><i data-ico="sun"></i> 낮</div>
       <div id="people-wrap"><button type="button" class="pill" id="people" title="누르면 지금 들어와 있는 친구들이 보여요">접속 0명</button><ul id="people-list" class="hidden"></ul></div>
-      <div class="pill" id="fps">0 FPS</div>
+      <div class="pill hidden" id="fps">0 FPS</div>
     </div>
   </div>
 
@@ -93,7 +93,7 @@
   <div id="toast"></div>
 
   <!-- 채팅창 (왼쪽 아래): 모두의 말이 쌓이고, Enter 로 쓰기 -->
-  <div id="chat" class="hidden">
+  <div id="chat" class="hidden quiet">
     <div id="chat-head"><span>채팅</span><button id="chat-min" type="button" aria-label="채팅창 접기" title="채팅창 접기·펴기"><i data-ico="minus"></i></button></div>
     <div id="chat-log" aria-live="polite"></div>
     <form id="chat-form" autocomplete="off">
@@ -126,6 +126,7 @@
       <button id="party-btn" class="hidden" type="button"><span>파티 <kbd data-bind="party">P</kbd></span></button>
       <button id="look-btn" class="hidden" type="button"><span>꾸미기 <kbd data-bind="look">L</kbd></span></button>
       <button id="keyset-btn" class="hidden" type="button"><span>키 설정</span></button>
+      <button id="quality-btn" class="hidden" type="button" title="느려서 낮춰 둔 화질을 처음대로 되돌려요"><span>화질 되돌리기</span></button>
       <button id="unstuck-btn" class="hidden" type="button" title="벽이나 물건 사이에 끼었나요? 누르면 가까운 빈자리로 옮겨 줘요. 1분에 한 번 쓸 수 있어요"><span>끼임 탈출 <kbd data-bind="unstuck">\</kbd></span></button>
     </div>
   </div>

@@ -288,11 +288,9 @@ const armorStep = (tier, icon, set, tip, ack = `armorAck_${tier}`) => { // ack: 
 const CLUB_PRICE = RECIPES.find((r) => r.id === 'club').price;
 export const TUT = [
   { icon: '⌨️', title: '기본 조작키 익히기', go: null, // 2026-12-17 맨 앞에 넣음 (shared/world.js TUT_VER 1)
-    text: '<b>← ↑ → ↓</b> 방향키로 걸어요. 두 번 톡톡 누르면 달려요.<br>'
-      + '<b>C</b> 점프 · <b>Space</b> 구르기 · <b>Z</b> 공격<br>'
-      + '<b>X</b> 흔들기·줍기·문 열기 · <b>H</b> 고양이와 이야기<br>'
-      + '<b>Enter</b> 채팅 · <b>I</b> 가방 · <b>J</b> 퀘스트 · <b>M</b> 큰 지도<br>'
-      + '키는 메뉴의 <b>키 설정</b>에서 바꿀 수 있어요. 다 읽었으면 <b>알았어요</b>를 눌러요.',
+    text: '<b>← ↑ → ↓</b> 걷기 · 두 번 톡톡 달리기<br>'
+      + '<b>C</b> 점프 · <b>Z</b> 공격 · <b>X</b> 줍기·문 열기<br>'
+      + '다른 키는 메뉴의 <b>키 설정</b>에 있어요.',
     done: () => false, ack: 'keysAck' },
   { icon: '🌳', title: '나무 흔들기', go: 'tree',
     text: '먼저 나무 가까이 가 볼까요?<br>나무에 딱 붙어서 <b>X</b> 키를 누르면 나무가 흔들려요. 땅에 떨어진 <b>목재</b>도 <b>X</b>로 주워요.',
@@ -548,7 +546,7 @@ function cardOf(tutStep, mq, c) {
     return { key: `t${tutStep}`, rank: tutStep, ack: t.ack && (t.ackIf?.(c) ?? true) ? t : null, // ackIf: 넘김 단추를 보여 줄 때 (창고 단계: 창고가 아직 없을 때만)
       top: `<div class="tut-dots">${TUT.map((_, i) => `<i class="${i < tutStep ? 'done' : i === tutStep ? 'now' : ''}"></i>`).join('')}</div>`
         + `<div class="tut-label">튜토리얼 <span>${tutStep + 1} / ${TUT.length}</span><em>끝내면 경험치 +${TUT_REWARDS[tutStep][0]}</em></div>`,
-      head: t.title, text: t.text };
+      head: t.title, n: `${tutStep + 1} / ${TUT.length}`, text: t.text };
   }
   const T = mainTalkOf(tutStep, mq, c);
   if (!T.say && mq >= MAIN_FLAT.length) return null;
@@ -574,9 +572,11 @@ function cardOf(tutStep, mq, c) {
   const blk = st.done(c) ? '' : st.blocked?.(c) ?? ''; // 건물이 덜 지어져 지금은 못 하는 까닭: 카드에 보여 주고 '나중에 할래요'로 넘길 수 있다
   return { key: `m${mq}${blk ? 'b' : ''}`, rank: 103 + mq * 4, ack: st.ack ? st : blk ? { ack: `blk_${mq}`, ackText: '나중에 할래요' } : null,
     top: `${dots}<div class="tut-label">메인 퀘스트 ${s.ch + 1}장 · ${ch.title} <span>${st.i + 1} / ${ch.steps.length}</span><em>${st.i + 1 === ch.steps.length && T.ch === s.ch ? '알리면' : '끝내면'} 경험치 +${s.xp}</em></div>`,
-    head: st.title, text: st.text + (blk ? `<span class="tut-blk">${blk}</span>` : '') };
+    head: st.title, n: `${st.i + 1} / ${ch.steps.length}`, text: st.text + (blk ? `<span class="tut-blk">${blk}</span>` : '') };
 }
 // 화면 위 가운데 '지금 할 일' 카드: 튜토리얼 → 다 마치면 메인 퀘스트 (잠긴 장이면 무엇을 하며 기다릴지)
+// 평소에는 한 줄(할 일 · 몇 번째)로 접혀 있고 누르면 펼쳐진다. 다음 단계로 넘어가면 잠깐(TUT_OPEN) 펼쳐 보여 주고, 읽고 '알았어요'를 눌러야 하는 카드는 펼친 채로 둔다
+const TUT_OPEN = 12000;
 // guide(): 길 안내가 이 카드(튜토리얼·메인 퀘스트)를 가리키고 있나 · onGuide(): 길 안내 켜기/끄기 단추를 눌렀다
 export function createTutorial(el, { onSkip, onAck, guide = () => false, onGuide = () => {} }) {
   let shown = ''; // 지금 보이는 카드 key ('' = 숨김)
@@ -585,6 +585,13 @@ export function createTutorial(el, { onSkip, onAck, guide = () => false, onGuide
   // offsetTop·offsetHeight 는 톡 튀는 동안의 크기 변화(transform)와 상관없이 제 크기 그대로다
   const fit = () => document.documentElement.style.setProperty('--tut-h', !shown ? '0px' : `${el.offsetTop + el.offsetHeight - 70 + 8}px`);
   addEventListener('resize', fit); // 화면 폭이 바뀌면 카드 높이도 바뀐다
+  let foldT = 0;
+  const open = (on, ms = 0) => {
+    clearTimeout(foldT);
+    el.classList.toggle('fold', !on);
+    if (on && ms) foldT = setTimeout(() => (el.matches(':hover') ? open(true, 2000) : open(false)), ms); // 읽는 중(마우스를 올려 둠)이면 조금 더
+    fit();
+  };
   return {
     // step: 튜토리얼에서 다 한 단계 수 · mq: 메인 퀘스트에서 다 한 단계 수 · c: 내 상태 · skipped: 숨김 → 카드를 보여 주거나 숨긴다
     show(step, mq, c, skipped) {
@@ -597,15 +604,21 @@ export function createTutorial(el, { onSkip, onAck, guide = () => false, onGuide
       el.classList.toggle('hidden', !card);
       const root = document.documentElement.style;
       if (!card) { root.setProperty('--tut-h', '0px'); return; }
-      // 아래 단추 줄: 길 안내 · (알았어요 | 나중에 할래요 ›) · 오른쪽 끝에 안내 숨기기. '나중에'는 미루는 것이라 눈에 덜 띄는 색
-      el.innerHTML = `<button type="button" class="win-x tut-skip" aria-label="안내 숨기기">${ICO.x}</button>${card.top}<h4>${card.head}</h4><p>${brHtml(card.text, 26)}</p><div class="tut-btns">`
+      // 아래 단추 줄: 길 안내 · (알았어요 | 나중에 할래요 ›) (펼친 카드의 오른쪽 위 − 는 접기, 접힌 한 줄의 × 는 숨기기). '나중에'는 미루는 것이라 눈에 덜 띄는 색
+      el.innerHTML = `<button type="button" class="win-x tut-skip" aria-label="안내 숨기기" title="안내 숨기기">${ICO.x}</button><button type="button" class="tut-line" title="눌러서 펼치기"><b>${card.head}</b>${card.n ? `<span>${card.n}</span>` : ''}${ICO.down}</button><button type="button" class="win-x tut-fold" aria-label="안내 접기" title="안내 접기">${ICO.minus}</button>${card.top}<h4>${card.head}</h4><p>${brHtml(card.text, 26)}</p><div class="tut-btns">`
         + (card.noGuide ? '' : `<button type="button" class="tut-guide${guide() ? ' on' : ''}">${guideText()}</button>`)
         + (card.ack ? `<button type="button" class="tut-ack${card.ack.ackText ? ' later' : ''}">${card.ack.ackText ? `${card.ack.ackText} ›` : '알았어요'}</button>` : '')
-        + '<button type="button" class="tut-skip">안내 숨기기</button></div>';
-      for (const b of el.querySelectorAll('.tut-skip')) b.onclick = onSkip;
+        + '</div>';
+      el.querySelector('.tut-skip').onclick = onSkip;
+      el.querySelector('.tut-line').onclick = () => open(true);
+      el.querySelector('.tut-fold').onclick = () => open(false);
       if (!card.noGuide) el.querySelector('.tut-guide').onclick = onGuide;
       if (card.ack) el.querySelector('.tut-ack').onclick = () => onAck(ackFlag(card.ack));
-      if (prevRank >= 0 && card.rank > prevRank) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } // 다음 단계로 넘어가면 톡 튀어나온다
+      const next = prevRank >= 0 && card.rank > prevRank;
+      if (card.ack && !card.ack.ackText) open(true);
+      else if (next) open(true, TUT_OPEN);
+      else if (prevRank < 0) open(false); // 들어왔을 때
+      if (next) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } // 다음 단계로 넘어가면 톡 튀어나온다
       // 알림 문구(#toast)가 카드에 가리지 않게, 카드 아래 끝까지를 알려 준다 (카드 위 끝이 알림 자리 70px 와 같다)
       fit();
     },

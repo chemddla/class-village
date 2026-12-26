@@ -91,7 +91,7 @@ import { createMinimap } from './minimap.js';
 import { makeLabel } from './label.js';
 import { QUEST_TALKS } from './talks.js';
 import { createGuide } from './guide.js';
-import { brText, brHtml } from './lines.js';
+import { brText, brHtml, TIP_BTN } from './lines.js';
 import { createParty } from './party.js';
 import { createTrade } from './trade.js';
 import { createRace } from './race.js';
@@ -143,6 +143,7 @@ import { createNets } from './net-throw.js';
 import { setupJoin } from './join.js';
 import { ICO, fillIcons } from './icons.js';
 import { SHARP, sharpener } from './sharp.js';
+import { newVersion } from './new-version.js'; // 끊겼다 돌아올 때 새 버전이면 화면도 새로 부른다
 import { createShield } from './shield.js'; // 보호막 (체력보다 먼저 깎임)
 import { createShieldGlow } from './shield-glow.js'; // 몸을 감싸는 둥근 막 (여기서는 셰이더 미리 준비용)
 import { startEmojiIcons } from './emoji-icons.js';
@@ -1021,21 +1022,30 @@ function tellTrain(was) {
   const c = { lv: levelOf(myXp).lv, job: myJob, j2: myJ2, sk: mySkills }, old = trainQuests({ ...c, ...was });
   for (const id of trainQuests(c)) if (!old.includes(id) && !myTq.includes(id)) questPopup(`${questName(id)} · 훈련소에서 받아요`);
 }
-// 새 퀘스트 알림 창: 알림 글은 놓치기 쉬워서 창으로 띄우고, '퀘스트 보기'를 누르면 J 퀘스트 창을 연다
-// 한 번에 열린 것(레벨 업으로 스킬 퀘스트와 메인 퀘스트 새 장이 함께 열림 등)은 모아서 창 하나로
-let qpNames = [];
+// 새 퀘스트 알림: 화면을 막지 않고 위쪽에 잠깐(QP_SHOW) 떴다 사라진다. 누르면 J 퀘스트 창을 연다
+// 한 번에 열린 것(레벨 업으로 스킬 퀘스트와 메인 퀘스트 새 장이 함께 열림 등)은 모아서 하나로
+const QP_SHOW = 9000; // 알림 글(toast)보다 오래: 놓치기 쉬워서
+const questPop = document.createElement('button');
+questPop.type = 'button';
+questPop.id = 'quest-pop';
+questPop.className = 'card hidden';
+questPop.title = '눌러서 퀘스트 창 열기';
+document.body.appendChild(questPop);
+let qpNames = [], qpTimer = 0;
 let qpLv = 0, qpAt = -1e9; // 방금(1초 안에) 오른 레벨: 그때 열린 것이면 'Lv N 달성!' (전직해서 메인 퀘스트 장이 열린 때는 빼고)
-function questPopup(name) {
-  if (!qpNames.length) setTimeout(showQuestPopup, 0);
-  if (!qpNames.includes(name)) qpNames.push(name);
-}
-async function showQuestPopup() {
-  const names = qpNames, lv = performance.now() - qpAt < 1000 ? qpLv : 0;
+function closeQuestPop() {
+  clearTimeout(qpTimer);
   qpNames = [];
-  const ok = await askBox(`${lv ? `Lv ${lv} 달성! ` : ''}새 퀘스트가 열렸어요!\n\n${names.map((n) => `★ ${n}`).join('\n')}\n\nJ 키를 누르면 언제든 퀘스트 창을 볼 수 있어요.`,
-    { title: '새 퀘스트!', yes: '퀘스트 보기', no: '나중에' });
-  if (ok && questPanel.classList.contains('hidden')) toggleQuestPanel();
+  questPop.classList.add('hidden');
 }
+function questPopup(name) {
+  if (!qpNames.includes(name)) qpNames.push(name); // 떠 있는 동안 또 열리면 아래에 덧붙인다
+  questPop.innerHTML = `<b>${performance.now() - qpAt < 1000 ? `Lv ${qpLv} 달성! ` : ''}새 퀘스트</b>${qpNames.slice(0, qpNames.length > 3 ? 2 : 3).map((n) => `<span>${escHtml(n)}</span>`).join('')}${qpNames.length > 3 ? `<span>외 ${qpNames.length - 2}개</span>` : ''}`;
+  questPop.classList.remove('hidden');
+  clearTimeout(qpTimer);
+  qpTimer = setTimeout(closeQuestPop, QP_SHOW);
+}
+questPop.onclick = () => { closeQuestPop(); if (questPanel.classList.contains('hidden')) toggleQuestPanel(); };
 function updateStats(dt) {
   if (myBless && performance.now() >= myBless.until) endBless();
   if (myWard && performance.now() >= myWard.until) endWard();
@@ -4062,7 +4072,7 @@ function renderInv() {
   tradeUi?.render(); // 거래 중이면 옆 가방 창도
   renderEquip(); // 장비 창도 같은 것(가진 도구·방어구·든 무기)을 보여 준다
   const scroll = ui.inv.querySelector('.inv-grid')?.scrollTop ?? 0; // 다시 그려도 보던 자리 그대로
-  ui.inv.innerHTML = '<h3>가방(인벤토리) <small>(I)</small></h3>';
+  ui.inv.innerHTML = `${TIP_BTN}<h3>가방 <small>(I)</small></h3>`;
   const cell = (icon, { count, title, cls = '', badge, color } = {}) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -4078,7 +4088,7 @@ function renderInv() {
   // 가방 칸
   const gTitle = document.createElement('p');
   gTitle.className = 'inv-label inv-head';
-  gTitle.append(myBl >= BAG_INF ? `끝없는 가방 · ${bagUsed(bag)}칸` : `가방${myBl ? ` Lv${myBl}` : ''} · ${bagUsed(bag)}/${bagSlots(myBl)}칸`);
+  gTitle.append(myBl >= BAG_INF ? `끝없는 가방 · ${bagUsed(bag)}칸` : `${myBl ? `Lv${myBl} · ` : ''}${bagUsed(bag)} / ${bagSlots(myBl)}칸`);
   // 정렬: 옮겨 둔 자리를 지우면 같은 종류끼리 정해진 차례(아래 add 차례)로 앞에서부터 다시 놓인다
   const sortBtn = document.createElement('button');
   sortBtn.type = 'button';
@@ -4324,7 +4334,7 @@ function renderInv() {
   grid.scrollTop = scroll;
 
   const help = document.createElement('p');
-  help.className = 'inv-help inv-info';
+  help.className = `inv-help inv-info${invInfo ? '' : ' tip'}`; // 방금 한 일은 늘, 사용법은 ? 를 눌렀을 때만
   help.textContent = brText(invInfo || '무기·도구·방어구: 누르거나 우클릭하면 장착해요\n버리기: 땅으로 끌어요 (Shift+누르기: 여러 개)\n모으기: 과일·줍기 X · 물고기·곤충 G', 30);
   ui.inv.appendChild(help);
 }
@@ -4801,18 +4811,17 @@ function renderDex() {
     : [...BUG_PLACE.map(([mv, t]) => [t, BUGS.filter((x) => x.move === mv && !x.forest)]), ['깊은 숲', BUGS.filter((x) => x.forest && !x.swamp)], ['안개 늪', BUGS.filter((x) => x.swamp)]];
   for (const [title, items] of groups) {
     const h = document.createElement('h4');
-    h.textContent = title;
+    const have = items.filter((f) => dex.get(f.id) > 0);
+    h.innerHTML = `${title} <small>${have.length === items.length ? '모두 모았어요!' : `${items.length - have.length}종 남음`}</small>`;
     dexPanel.appendChild(h);
-    for (const f of items) {
-      const n = dex.get(f.id) ?? 0;
+    for (const f of have) { // 아직 못 잡은 것은 몇 종 남았는지만
+      const n = dex.get(f.id);
       const row = document.createElement('div');
-      row.className = `dex-row${n ? '' : ' unknown'}`;
-      const color = n ? `#${f.color.toString(16).padStart(6, '0')}` : '#e6dccb';
-      row.innerHTML = n && dexTab === 'doll'
+      row.className = 'dex-row';
+      const color = `#${f.color.toString(16).padStart(6, '0')}`;
+      row.innerHTML = dexTab === 'doll'
         ? `<span class="dot doll">${houseSvg(f.id) ?? ''}</span><span class="nm">${f.name}</span><span class="stars">${stars(f.rarity)}</span><span class="meta">${RARITY[f.rarity].name} · ${sellPrice(f.id)}원 · ${n}번 뽑음</span>`
-        : n
-        ? `<span class="dot" style="background:${color}"></span><span class="nm">${f.name}</span><span class="stars">${stars(f.rarity)}</span><span class="meta">${RARITY[f.rarity].name} · ${f.price.toLocaleString()}원 · ${n}${dexTab === 'fish' ? '마리' : '번'}</span>`
-        : `<span class="dot" style="background:${color}"></span><span class="nm">???</span><span class="stars">${stars(f.rarity)}</span><span class="meta">${RARITY[f.rarity].name}</span>`;
+        : `<span class="dot" style="background:${color}"></span><span class="nm">${f.name}</span><span class="stars">${stars(f.rarity)}</span><span class="meta">${RARITY[f.rarity].name} · ${f.price.toLocaleString()}원 · ${n}${dexTab === 'fish' ? '마리' : '번'}</span>`;
       dexPanel.appendChild(row);
     }
   }
@@ -5085,9 +5094,11 @@ function updateSkills(dt) {
 // 스킬 창 (K): 액티브·패시브로 나눠 보여 준다
 const skillPanel = $id('skill-panel');
 let skillTab = 'adv';
+let slotPick = ''; // 단축키를 고르는 중인 스킬 (여덟 키는 그 스킬에만 펼친다)
 let skillDetail = false; // 세부정보 탭: 켜면 설명 전체와 수치(마나·대기·피해)까지, 끄면 설명 첫 문장만
 function toggleSkillPanel() {
   skillPanel.classList.toggle('hidden');
+  slotPick = '';
   skillTab = myJ2 ? 'j2' : myJob ? 'j1' : 'adv'; // 열 때는 지금 단계 탭부터
   infoPanel.classList.add('hidden');
   questPanel.classList.add('hidden');
@@ -5126,16 +5137,17 @@ function renderSkills() {
               : `<div class="skill-meta"><span>퀘스트: Lv ${q.mon[0]}~${q.mon[1]} 몬스터 ${Math.min(kills, q.n)} / ${q.n}</span>${q.need ? `<span>${ownTools.includes(q.need) ? '✔' : ei('✖')} ${q.needName} 가지기</span>` : ''}</div>`;
     const meta = s.type === 'active'
       // 피해가 없는 스킬(은신처럼 몸에 거는 것)은 지속 시간을 보이고 피해·속성은 뺀다
-      ? s.heal || s.buff || s.barrier ? healerMeta(s) : s.power == null && s.dur ? `<span>마나 ${s.mp}</span><span>다시 쓰기까지 ${s.cool}초</span><span>${s.dur}초 동안</span><span>${weaponList(s)}</span>`
+      ? s.heal || s.buff || s.barrier ? healerMeta(s) : s.power == null && (s.dur || !s.meditate) ? `<span>마나 ${s.mp}</span><span>다시 쓰기까지 ${s.cool}초</span>${s.dur ? `<span>${s.dur}초 동안</span>` : ''}<span>${weaponList(s)}</span>`
       : `<span>마나 ${s.mp}${s.mpHit ? ` + ${s.stack ? '맞힐' : '벨'} 때마다 ${s.mpHit}` : ''}</span><span>다시 쓰기까지 ${s.cool}초</span><span>${s.meditate ? `마나 차는 빠르기 ${s.meditate}배 → 오래 모으면 ${s.meditateMax}배` : `피해 ${s.power}배${s.hits ? ` × ${s.hits}번` : ''}${s.splash ? ` · 둘레 ${s.splash}배` : ''}`}</span><span>${weaponList(s)}</span>${s.meditate ? '' : `<span>${ELEMENTS[s.el ?? 'neutral'].icon} ${ELEMENTS[s.el ?? 'neutral'].name}</span>`}`
       : `<span>${s.effect}</span>`;
     // 배운 액티브 스킬: 넣을 키(Q·W·E·R·A·S·D·F)를 고르는 단추 (누른 칸에 넣고, 또 누르면 뺀다)
     const k = s.type === 'active' ? slotKey(id) : null;
     const slots = on && s.type === 'active'
-      ? `<div class="skill-slots keys"><span>단축키</span>${SLOT_KEYS.map((key, i) => `<button type="button" data-slot="${i}" data-skill="${id}" class="${skillSlots[i] === id ? 'on' : ''}" title="${skillSlots[i] && skillSlots[i] !== id ? `지금은 ${mySkill(skillSlots[i]).name}` : ''}">${key}</button>`).join('')}</div>` : '';
+      ? slotPick !== id ? `<div class="skill-slots"><button type="button" data-slot-open="${id}" class="${k ? 'on' : ''}" title="눌러서 단축키 바꾸기">${k ? `단축키 ${k}` : '단축키 정하기'}</button></div>`
+      : `<div class="skill-slots keys"><span>단축키</span>${SLOT_KEYS.map((key, i) => `<button type="button" data-slot="${i}" data-skill="${id}" class="${skillSlots[i] === id ? 'on' : ''}" title="${skillSlots[i] && skillSlots[i] !== id ? `지금은 ${mySkill(skillSlots[i]).name}` : ''}">${key}</button>`).join('')}</div>` : '';
     return `<div class="skill-card${on ? '' : ' locked'}">
       <div class="skill-ico">${skillIco(id, s)}${k ? `<kbd>${k}</kbd>` : ''}</div>
-      <div class="skill-body"><div class="skill-name">${s.name} <small>${s.j2 ? JOB2[s.j2].name : JOBS[s.job].name} · Lv ${s.lv}${on ? ' · 배움' : ' · 아직 못 배움'}</small></div>
+      <div class="skill-body"><div class="skill-name">${s.name}${skillDetail ? ` <small>${s.j2 ? JOB2[s.j2].name : JOBS[s.job].name} · Lv ${s.lv}${on ? ' · 배움' : ''}</small>` : ''}</div>
         <div class="skill-desc">${skillDetail ? brHtml(s.desc, 30) : s.desc.split('. ')[0]}</div>${skillDetail && meta ? `<div class="skill-meta">${meta}</div>` : ''}${slots}${quest}</div></div>`;
   };
   // 탭: 모험가(직업 없는 스킬) · 1차 직업 · 2차 직업
@@ -5143,12 +5155,12 @@ function renderSkills() {
   const tabs = { adv: '모험가', ...(myJob && { j1: JOBS[myJob].name }), ...(myJ2 && { j2: JOB2[myJ2].name }) };
   if (!tabs[skillTab]) skillTab = 'adv';
   const tabOf = (k) => SKILLS[k].j2 ? 'j2' : SKILLS[k].job ? 'j1' : 'adv';
-  skillPanel.innerHTML = `<h3>스킬 <small>(K)</small></h3><div class="shop-tabs">${Object.entries(tabs).map(([t, name]) => `<button type="button" data-skill-tab="${t}" class="${skillTab === t ? 'on' : ''}">${name}</button>`).join('')}<button type="button" data-skill-detail class="${skillDetail ? 'on' : ''}">세부정보</button></div><p class="inv-help">액티브 스킬은 Q·W·E·R·A·S·D·F 키에 넣어 써요.<br>패시브는 배우면 늘 켜져요 (사냥개는 켜고 꺼요).</p>${Object.entries(SKILL_TYPES).map(([type, label]) => {
+  skillPanel.innerHTML = `${TIP_BTN}<h3>스킬 <small>(K)</small></h3><div class="shop-tabs">${Object.entries(tabs).map(([t, name]) => `<button type="button" data-skill-tab="${t}" class="${skillTab === t ? 'on' : ''}">${name}</button>`).join('')}<button type="button" data-skill-detail class="${skillDetail ? 'on' : ''}">세부정보</button></div><p class="inv-help tip">액티브 스킬은 Q·W·E·R·A·S·D·F 키에 넣어 써요.<br>패시브는 배우면 늘 켜져요 (사냥개는 켜고 꺼요).</p>${Object.entries(SKILL_TYPES).map(([type, label]) => {
     // 직업 스킬(패시브·회전베기)은 전직해야 내 직업 것만 보여 준다 (강타는 늘)
     const list = Object.keys(SKILLS).filter((k) => tabOf(k) === skillTab && SKILLS[k].type === type && !SKILLS[k].later && (SKILLS[k].job === '' || SKILLS[k].job === myJob)
       && (!SKILLS[k].j2 || (myJ2 ? SKILLS[k].j2 === myJ2 : job2Options(myJob).includes(SKILLS[k].j2)))); // 2차 액티브: 내 2차 직업 것만 (아직이면 고를 수 있는 갈래 것)
     const cards = [...list.map(card), ...(type === 'passive' && skillTab === 'j2' ? job2TraitCards() : [])];
-    return `<h4>${label} 스킬 <small>${type === 'active' ? '(키를 눌러 써요)' : '(배우면 늘 저절로 켜져요)'}</small></h4>${cards.length ? cards.join('') : '<p class="inv-help">아직 없어요</p>'}`;
+    return `<h4>${label} 스킬</h4>${cards.length ? cards.join('') : '<p class="inv-help">아직 없어요</p>'}`;
   }).join('')}`;
 }
 
@@ -5158,7 +5170,7 @@ function job2TraitCards() {
     const J = JOB2[k];
     return `<div class="skill-card${myJ2 ? '' : ' locked'}">
       <div class="skill-ico">${J.icon}</div>
-      <div class="skill-body"><div class="skill-name">${J.trait} <small>${J.name} · Lv ${JOB2_LEVEL}${myJ2 ? ' · 배움' : ' · 아직 못 배움'}</small></div>
+      <div class="skill-body"><div class="skill-name">${J.trait}${skillDetail ? ` <small>${J.name} · Lv ${JOB2_LEVEL}${myJ2 ? ' · 배움' : ''}</small>` : ''}</div>
         <div class="skill-desc">${skillDetail ? J.traitDesc.split(' · ').join('<br>') : J.traitDesc.split(' · ')[0]}</div>${skillDetail ? `<div class="skill-meta"><span>${J.anyWeapon ? '무기 상관없이 늘' : `${eul(WEAPON_KINDS[J.tool])} 들고 있을 때`}</span></div>` : ''}${myJ2 ? '' : `<div class="skill-meta"><span>Lv ${JOB2_LEVEL}에 ${ro(J.name)} 2차 전직하면 저절로 배워요</span></div>`}${k === 'hunt' && myJ2 === 'hunt' ? dogCard() : ''}</div></div>`;
   });
 }
@@ -5179,7 +5191,9 @@ skillPanel.addEventListener('click', (e) => {
   if (t) { skillTab = t.dataset.skillTab; renderSkills(); return; }
   if (e.target.closest('[data-skill-detail]')) { skillDetail = !skillDetail; renderSkills(); return; }
   const b = e.target.closest('[data-slot]');
-  if (b && SKILLS[b.dataset.skill]) setSlot(Number(b.dataset.slot), b.dataset.skill);
+  const so = e.target.closest('[data-slot-open]');
+  if (so) { slotPick = so.dataset.slotOpen; renderSkills(); return; }
+  if (b && SKILLS[b.dataset.skill]) slotPick = '', setSlot(Number(b.dataset.slot), b.dataset.skill);
   const dg = e.target.closest('[data-dog]');
   if (dg) { if (dg.dataset.dog === 'edit') editDog(); else setDogOn(!dogOn(myDg)); }
 });
@@ -5201,14 +5215,14 @@ function renderEquip() {
     : cell(`${kind}:${i}`, '', { cls: 'empty', title: `빈칸: 가방(I)에서 ${what} 눌러 넣어요` }))).join('');
   const by = wornBySlot(myWorn);
   const set = armorBonus(myWorn).set;
-  equipPanel.innerHTML = `<h3>장비</h3><div class="equip-grid">
+  equipPanel.innerHTML = `${TIP_BTN}<h3>장비 <small>(O)</small></h3><div class="equip-grid">
     <div><p class="inv-label">무기</p><div class="equip-col">${tools('w', quick, '무기를')}</div></div>
     <div><p class="inv-label">방어구</p><div class="equip-col inv-armor">${Object.entries(ARMOR_SLOTS).map(([slot, s]) => {
     const a = ARMOR_BY_ID[by[slot]];
     return a ? cell(`a:${a.id}`, armorSvg(a), { cls: 'on', badge: s.name, color: ARMOR_TIERS[a.tier].color, title: `${a.name}: ${armorText(a)} (눌러서 벗기)` }) : cell('', s.icon, { cls: 'empty', badge: s.name, title: `${s.name}: 가방(I)에서 방어구를 눌러 입어요` });
   }).join('')}</div></div>
     <div class="equip-life"><p class="inv-label">생활 도구 · T</p><div class="equip-col">${tools('l', lifeQuick, '생활 도구를')}</div></div>
-  </div><p class="inv-help">${set ? `${ARMOR_TIERS[set].name} 세트 효과: ${armorText(ARMOR_TIERS[set].set)}<br>` : ''}무기: 누르면 들고, 또 누르면 가방으로 가요.<br>생활 도구·방어구: 누르면 가방으로 가요.<br>넣을 때는 가방(I)에서 누르거나 우클릭해요.</p>`;
+  </div>${set ? `<p class="inv-help">${ARMOR_TIERS[set].name} 세트 효과: ${armorText(ARMOR_TIERS[set].set)}</p>` : ''}<p class="inv-help tip">무기: 누르면 들고, 또 누르면 가방으로 가요.<br>생활 도구·방어구: 누르면 가방으로 가요.<br>넣을 때는 가방(I)에서 누르거나 우클릭해요.</p>`;
 }
 equipPanel.addEventListener('click', (e) => {
   const [kind, id] = (e.target.closest('[data-eq]')?.dataset.eq ?? '').split(':');
@@ -5395,6 +5409,7 @@ function renderDaily() {
   }).join('')}</ul></div><p class="inv-help">${all ? ('오늘 퀘스트를 모두 끝냈어요! ' + ei('🎉') + '<br>') : ''}${dailyTipHtml()}<br>자정이 지나면 새 퀘스트가 나와요.</p>`;
   for (const b of dailyPanel.querySelectorAll('[data-daily-claim]')) b.onclick = () => room?.send('dailyClaim', Number(b.dataset.dailyClaim));
 }
+let questLockOpen = false; // '잠긴 퀘스트'를 펼쳐 두었나
 let questTab = 'doing'; // 퀘스트 창 탭: 'doing' 진행중 · 'done' 완료
 function toggleQuestPanel() {
   questPanel.classList.toggle('hidden');
@@ -5409,8 +5424,9 @@ function renderQuests() {
   const lv = levelOf(myXp).lv;
   const bar = (n, of) => `<div class="bar"><i style="width:${Math.min(100, (n / of) * 100)}%"></i></div>`;
   // key: 길 안내를 켤 수 있는 퀘스트면 그 이름 (지금 할 수 있을 때만 단추가 보인다)
-  const card = (done, title, sub, body, key) => `<div class="quest-card${done ? ' done' : ''}"><h4>${title}<small>${sub}</small></h4>${body}`
-    + (key && questActive(key) ? `<button type="button" class="guide-btn${guideQuest === key ? ' on' : ''}" data-guide="${key}">${guideQuest === key ? '길 안내 끄기' : '길 안내 켜기'}</button>` : '') + '</div>';
+  const card = (done, title, sub, body, key) => `<div class="quest-card${done ? ' done' : ''}">`
+    + (key && questActive(key) ? `<button type="button" class="guide-btn${guideQuest === key ? ' on' : ''}" data-guide="${key}" ${['title', 'aria-label'].map((a) => `${a}="길 안내 ${guideQuest === key ? '끄기' : '켜기'}"`).join(' ')}>${ICO.guide}</button>` : '')
+    + `<h4>${title}<small>${sub}</small></h4>${body}</div>`;
   const goTake = (id, title, key) => card(false, title, '아직 안 받음', `<p>훈련소에서 ${eul(questName(id))} 받을 수 있어요.</p>`, key); // 훈련소에서 받기 전
   // 튜토리얼
   const tutDone = tutStep >= TUT.length;
@@ -5499,7 +5515,7 @@ function renderQuests() {
   const homeDone = HOME_QUESTS.filter((q, i) => myHq & (1 << i) || (homeOpen && q.done(myH))).length;
   const workLv = buildLevel(villageBuild, 'workshop');
   const homeHtml = !myLot ? '' : card(homeDone === HOME_QUESTS.length, '집 꾸미기 퀘스트', homeOpen ? `${homeDone} / ${HOME_QUESTS.length}` : '잠김',
-    !homeOpen ? ('<p>' + ei('🔒') + ' <b>마을회관 창구</b>에서 텐트 키트를 받아 <b>텐트를 치면</b> 열려요.</p>')
+    !homeOpen ? ('<p data-lock>' + ei('🔒') + ' <b>마을회관 창구</b>에서 텐트 키트를 받아 <b>텐트를 치면</b> 열려요.</p>')
       : `${bar(homeDone, HOME_QUESTS.length)}<ul class="quest-steps">${HOME_QUESTS.map((q, i) => {
         const ok = myHq & (1 << i) || q.done(myH);
         if (!ok && workLv < q.lv) return ''; // 아직 안 열린 퀘스트는 숨김
@@ -5514,12 +5530,16 @@ function renderQuests() {
   box.innerHTML = `${tutDone ? mainHtml + tutHtml : tutHtml /* 튜토리얼 중에는 메인 퀘스트를 숨김 */}${mercHtml}${homeHtml}${skillHtml}${jobHtml}${activeHtml}${job2Html}${passiveHtml}`;
   const cards = [...box.children];
   const doneCards = cards.filter((c) => c.classList.contains('done'));
-  const doingCards = cards.filter((c) => !c.classList.contains('done'));
+  const lockCards = cards.filter((c) => c.querySelector('[data-lock]')); // 아직 안 열린 퀘스트: 맨 아래에 접어 둔다
+  const doingCards = cards.filter((c) => !c.classList.contains('done') && !lockCards.includes(c));
   const shown = questTab === 'done' ? doneCards : doingCards;
   questPanel.innerHTML = `<h3>퀘스트 <small>(J)</small></h3><div class="shop-tabs">`
     + `<button type="button" data-quest-tab="doing" class="${questTab === 'done' ? '' : 'on'}">진행중 ${doingCards.length}</button>`
     + `<button type="button" data-quest-tab="done" class="${questTab === 'done' ? 'on' : ''}">완료 ${doneCards.length}</button></div>`
-    + (shown.length ? shown.map((c) => c.outerHTML).join('') : `<p class="inv-help">${questTab === 'done' ? '아직 완료한 퀘스트가 없어요.' : '지금 진행 중인 퀘스트가 없어요.'}</p>`);
+    + (shown.length ? shown.map((c) => c.outerHTML).join('') : `<p class="inv-help">${questTab === 'done' ? '아직 완료한 퀘스트가 없어요.' : '지금 진행 중인 퀘스트가 없어요.'}</p>`)
+    + (questTab !== 'done' && lockCards.length ? `<details class="quest-lock"${questLockOpen ? ' open' : ''}><summary>잠긴 퀘스트 ${lockCards.length}</summary>${lockCards.map((c) => c.outerHTML).join('')}</details>` : '');
+  const lk = questPanel.querySelector('.quest-lock');
+  if (lk) lk.ontoggle = () => { questLockOpen = lk.open; };
   for (const b of questPanel.querySelectorAll('[data-quest-tab]')) b.onclick = () => { questTab = b.dataset.questTab; renderQuests(); };
   const again = questPanel.querySelector('[data-tut-again]');
   if (again) again.onclick = () => { tutSkipped = false; store.set(sessionStorage, 'tutSkip', '0'); renderTut(); renderQuests(); };
@@ -5725,12 +5745,10 @@ function renderInfo() {
   const row = (k, v) => `<div class="info-row"><span>${k}</span><b>${v}</b></div>`;
   const pct = (v) => `${Math.round(v * 1000) / 10}%`;
   const tag = (k) => (k === job.main ? '<span class="tag">주</span>' : k === job.sub ? '<span class="tag sub">부</span>' : '');
-  // 입은 방어구: 이름(효과) 한 줄씩 + 세트 효과 (없으면 만드는 곳 안내)
+  // 입은 방어구: 이름(효과) 한 줄씩 + 세트 효과 (세부정보에서만, 안 입었으면 줄이 없다)
   const arm = armorBonus(myWorn, myEn);
   const armDef = arm.def ? ` <small>(방어구 +${arm.def})</small>` : '';
-  const armRow = (detail) => row('방어구', myWorn.length
-    ? [...myWorn.map((id) => `${myEn[id] ? `+${myEn[id]} ` : ''}${ARMOR_BY_ID[id].name}${detail ? ` <small>(${armorText(ARMOR_BY_ID[id])})</small>` : ''}`), ...(arm.set ? [`${ARMOR_TIERS[arm.set].name} 세트${detail ? ` <small>(${armorText(ARMOR_TIERS[arm.set].set)})</small>` : ''}`] : [])].join('<br>')
-    : `<small>작업대에서 만들어요 (Lv ${ARMOR_TIERS.wood.minLv}부터)</small>`);
+  const armRow = () => (!myWorn.length ? '' : row('방어구', [...myWorn.map((id) => `${myEn[id] ? `+${myEn[id]} ` : ''}${ARMOR_BY_ID[id].name} <small>(${armorText(ARMOR_BY_ID[id])})</small>`), ...(arm.set ? [`${ARMOR_TIERS[arm.set].name} 세트 <small>(${armorText(ARMOR_TIERS[arm.set].set)})</small>`] : [])].join('<br>')));
   const caught = (list) => { const got = list.filter((f) => dex.get(f.id) > 0); return `${got.reduce((n, f) => n + dex.get(f.id), 0)}마리 (${got.length}/${list.length}종)`; };
   infoPanel.innerHTML = `<h3>내 정보 <small>(U)</small></h3>
     <div class="who">${room?.state.players.get(room.sessionId)?.name ?? ''} <small>Lv ${lv} · ${jobTitle(myJob, myJ2)}</small></div>
@@ -5741,14 +5759,13 @@ function renderInfo() {
     <h4>스텟 <small>(${myJob ? '레벨이 오르면 저절로 올라요' : '모험가는 힘만 올라요'})</small></h4>
     ${Object.entries(STAT_NAMES).map(([k, n]) => row(`${n}${tag(k)}`, st[k])).join('')}
     <h4>능력치</h4>
-    ${row('최대 HP', Math.round(ab.hpMax))}${row('최대 MP', Math.round(ab.mpMax))}
     ${infoDetail ? '' : `${[job.weapon, JOB2[myJ2]?.tool].filter(Boolean).map((w) => row(`공격력 (${WEAPON_KINDS[w] ?? WEAPON_NAMES[w]})`, atkOf(true, w).toFixed(1))).join('')}
-    ${row('방어력', `${ab.def.toFixed(1)}${armDef}`)}${row('명중치', Math.round(ab.acc))}${row('회피치', Math.round(ab.avoid))}${armRow(false)}
+    ${row('방어력', `${ab.def.toFixed(1)}${armDef}`)}${row('명중치', Math.round(ab.acc))}${row('회피치', Math.round(ab.avoid))}
     <button type="button" class="info-more">세부정보 보기</button>`}
-    ${infoDetail ? `${row('HP 회복', `${ab.hpRegen.toFixed(1)} / 초`)}${row('MP 회복', `${ab.mpRegen.toFixed(1)} / 초`)}
+    ${infoDetail ? `${row('최대 HP', Math.round(ab.hpMax))}${row('최대 MP', Math.round(ab.mpMax))}${row('HP 회복', `${ab.hpRegen.toFixed(1)} / 초`)}${row('MP 회복', `${ab.mpRegen.toFixed(1)} / 초`)}
     ${[job.weapon, JOB2[myJ2]?.tool].filter(Boolean).map((w) => row(`공격력 (${WEAPON_KINDS[w] ?? WEAPON_NAMES[w]})`, `${atkOf(true, w).toFixed(1)}${weaponAtk(w, myUp) + enhAtk(w, myUp, myEn[w]) ? ` <small>(${toolLabel(w)} +${Math.round((weaponAtk(w, myUp) + enhAtk(w, myUp, myEn[w])) * 10) / 10})</small>` : ''}${WEAPON_MULT[w] !== 1 ? ` <small>(무기 ×${WEAPON_MULT[w]})</small>` : ''}`)).join('')}
     ${row('피해 범위', `${Math.round(atkOf(true, job.weapon) * (1 - ab.spread))} ~ ${Math.round(atkOf(true, job.weapon) * (1 + ab.spread))} <small>(±${Math.round(ab.spread * 100)}%)</small>`)}
-    ${row('방어력', `${ab.def.toFixed(1)} <small>(받는 피해 −${Math.round((1 - defCut(ab.def) * ab.hurt) * 100)}%)</small>${armDef}`)}${armRow(true)}
+    ${row('방어력', `${ab.def.toFixed(1)} <small>(받는 피해 −${Math.round((1 - defCut(ab.def) * ab.hurt) * 100)}%)</small>${armDef}`)}${armRow()}
     ${row('치명타 확률', pct(ab.crit))}${row('치명타 피해', `${ab.critMult.toFixed(2)}배`)}
     ${row('명중치', `${Math.round(ab.acc)} <small>(같은 레벨 보통 몬스터 ${pct(hitRate(ab, lv))} · 잘 피하는 몬스터·높은 레벨이면 낮아져요)</small>`)}${row('회피치', `${Math.round(myAvoid())} <small>(같은 레벨 몬스터 공격 ${pct(dodgeChance(myAvoid(), monAcc(lv)))} 피함 · 높은 레벨이면 낮아져요)</small>`)}${row('다시 구르기까지', `${ab.dodgeCool.toFixed(2)}초`)}
     ${row('패시브', [...ab.passives.map((ps) => `${ps.name} <small>(${ps.effect})</small>`), ...(JOB2[myJ2] ? [`${JOB2[myJ2].trait} <small>(${JOB2[myJ2].traitDesc} · ${JOB2[myJ2].anyWeapon ? '무기 상관없이 늘' : `${eul(WEAPON_KINDS[JOB2[myJ2].tool])} 들고 있을 때`})</small>`] : [])].join('<br>') || `<small>${myJob ? `Lv ${PASSIVE_LV}·25 스킬 퀘스트로 배워요` : `전직한 뒤 Lv ${PASSIVE_LV}·25 스킬 퀘스트로 배워요`}</small>`)}${JOB2[myJ2]?.tool && JOB2[myJ2].traitReady ? row(`공격력 (${WEAPON_KINDS[JOB2[myJ2].tool] ?? WEAPON_NAMES[JOB2[myJ2].tool]})`, `${atkOf(true, JOB2[myJ2].tool).toFixed(1)} <small>(+${weaponAtk(JOB2[myJ2].tool)} · 한 대 ×${WEAPON_MULT[JOB2[myJ2].tool]})</small>`) : ''}
@@ -6812,7 +6829,12 @@ function logChat(name, text, sys) {
   chatLog.append(line);
   while (chatLog.childElementCount > 50) chatLog.firstElementChild.remove();
   chatLog.scrollTop = chatLog.scrollHeight;
+  chatBox.classList.remove('quiet');
+  clearTimeout(chatQuiet);
+  chatQuiet = setTimeout(() => chatBox.classList.add('quiet'), CHAT_SHOW);
 }
+const CHAT_SHOW = 12000; // 새 말이 없으면 이만큼(ms) 뒤에 채팅 상자를 감추고 쓰는 칸만 둔다 (올려 두거나 쓰는 중이면 다시 보임: style.css #chat.quiet)
+let chatQuiet = 0;
 // 채팅창 접기·펴기 (접으면 쓰는 칸만). 다음에 들어와도 그대로
 const chatBox = $id('chat');
 chatBox.classList.toggle('min', (store.get(localStorage, 'chatMin') ?? (matchMedia('(max-width: 600px)').matches ? '1' : '0')) === '1'); // 휴대폰은 펴 두면 행동 단추를 덮어서 접은 채 시작
@@ -6907,6 +6929,8 @@ ui.inv.addEventListener('click', (e) => {
   e.stopPropagation(); // 그 칸을 그냥 누른 것(먹기·들기 등)은 하지 않는다
   openToss(c.dataset.key, c.getBoundingClientRect());
 }, { capture: true });
+// 창 제목 옆 ? : 그 창의 사용법 글을 여닫는다 (lines.js TIP_BTN)
+document.addEventListener('click', (e) => e.target.closest?.('[data-tip]')?.closest('.card')?.classList.toggle('tips'));
 // 펼치는 칸(우리반 진행상황·조작키)의 ✕: 접는다
 for (const b of document.querySelectorAll('details > .win-x')) b.addEventListener('click', () => { b.parentNode.open = false; });
 // 창마다 오른쪽 위 ✕ 닫기 버튼. 창 내용을 innerHTML 로 다시 그리면 버튼이 지워지므로 그때마다 다시 붙인다
@@ -8920,7 +8944,7 @@ async function retryResume() {
     }
     try {
       const r = await joinVillage(savedSpot());
-      clearPlayers();
+      clearPlayers(true); // 새로 고치지 않고 이어 할 수 있으니 캐릭터는 남겨 두고 다시 쓴다
       attach(r);
       return 'rejoined';
     } catch (err) {
@@ -8943,17 +8967,26 @@ function backToJoin(message, forget) {
   ui.join.classList.remove('hidden');
   if (forget) join.forget(message); else join.bumped(message);
 }
+// 새로 들어가면 서버가 잊는 일을 하던 중인지: 이때는 화면만 이어지면 서버와 어긋나므로 새로 고친다
+const midway = () => onDungeon || onRaid || onRace || onArena || isDown() || !!(local.sitting || local.fishing || local.talk || local.fitting);
 async function tryReconnect() {
+  const busy = midway(); // 끊긴 순간에
   const how = await resume();
   if (how === 'denied') { backToJoin('개인 코드가 바뀌었거나 학급이 없어졌어요. 선생님께 확인하고 다시 넣어 주세요', true); return; }
-  // 서버가 다시 켜졌다 = 새 버전이 올라왔을 수 있다: 화면도 새로 불러 새 코드를 받는다
-  // (방금 잡은 자리로 곧바로 다시 접속하고, 위치·카메라는 기억해 둔 그대로라 화면이 그대로 이어진다)
-  if (how === 'rejoined') { byeWhy = 'reload'; location.reload(); return; }
+  // 새로 들어갔다 = 오래 끊겼거나(기기 잠듦) 서버가 다시 켜졌다: 새 버전이 올라왔을 때만 화면도 새로 불러 새 코드를 받는다
+  // (방금 잡은 자리로 곧바로 다시 접속하고, 위치·카메라는 기억해 둔 그대로라 화면이 그대로 이어진다).
+  // 버전이 같으면 로딩을 또 기다리지 않게 그대로 이어 한다 (2026-12-24 테스트판2 기록: 버전이 그대로인데 돌아올 때마다 새로 고침)
+  if (how === 'rejoined') {
+    const r = room;
+    const why = busy ? 'midway' : (await newVersion()) ? 'reload' : '';
+    if (room !== r) return; // 알아보는 사이 또 끊김: 새로 시작한 돌아오기가 맡는다
+    if (why) { byeWhy = why; location.reload(); return; }
+  }
   resumed();
 }
 
 // 메뉴 그림: 키 설정 창의 그림과 같은 것 (단축키가 없는 셋은 따로)
-for (const b of document.querySelectorAll('#menu-list > button, #menu-list summary')) b.insertAdjacentHTML('afterbegin', { 'title-btn': ICO.trophy, 'mail-btn': ei('📮'), 'keyset-btn': ICO.keyboard }[b.id] ?? BIND_ACTIONS[b.querySelector('kbd').dataset.bind][0]);
+for (const b of document.querySelectorAll('#menu-list > button, #menu-list summary')) b.insertAdjacentHTML('afterbegin', { 'title-btn': ICO.trophy, 'mail-btn': ei('📮'), 'keyset-btn': ICO.keyboard, 'quality-btn': ICO.sparkles }[b.id] ?? BIND_ACTIONS[b.querySelector('kbd').dataset.bind][0]);
 $id('raid-btn').insertAdjacentHTML('afterbegin', ei('🔥'));
 // 오른쪽 메뉴: ☰ 누르면 펼치고, 안의 버튼을 누르면 접는다 (열린 창이 목록에 가리지 않게)
 $id('menu-btn').addEventListener('click', () => {
@@ -9773,9 +9806,11 @@ let wasLoading = true; // 바로 앞 장면에 로딩 화면이 떠 있었나 (f
 let uncoveredAt = Infinity; // 로딩 화면이 걷힌 때: 그 뒤 30초는 친구 캐릭터를 나눠 만드느라 느려 자동 화질에서 뺀다
 let qStep = 0; // 가벼운 모드에서 화질을 더 낮춘 횟수 (기억하지 않는다: 새로 고치면 처음 화질로)
 let noLines = NO_LINES; // 다른 학생의 외곽선을 끈 상태인지 (자동 화질 2단계 · 가벼운 모드는 처음부터)
-// FPS 를 누르면 처음 화질로 되돌린다 (어쩌다 한 번 느렸던 기기가 계속 낮은 화질에 머물지 않게)
-ui.fps.style.cssText += ';pointer-events:auto;cursor:pointer';
-ui.fps.onclick = async () => {
+// 메뉴의 '화질 되돌리기' (화질이 낮아졌을 때만 보임): 처음 화질로 되돌린다 (어쩌다 한 번 느렸던 기기가 계속 낮은 화질에 머물지 않게)
+// FPS 숫자는 주소에 ?fps 를 붙였을 때만 보인다 (점검용)
+ui.fps.classList.toggle('hidden', !new URLSearchParams(location.search).has('fps'));
+document.body.classList.toggle('keys', !navigator.maxTouchPoints && matchMedia('(pointer: fine)').matches); // 손가락으로 누를 수 없는 컴퓨터: 자판으로만 하는 단추는 감춘다 (style.css body.keys)
+$id('quality-btn').onclick = async () => {
   if (!(qStep || AUTO_LOW) || !(await askBox('화질을 처음대로 되돌릴까요?\n화면이 한 번 새로 열려요.', { title: '화질 되돌리기', yes: '되돌리기', no: '그대로 두기' }))) return;
   store.del(sessionStorage, 'autoLow');
   byeWhy = 'reset';
@@ -9878,8 +9913,8 @@ function showSky() {
   if (!room?.state) return;
   const ph = phaseOf((room.state.tod ?? 0) / 10000);
   const w = WEATHER_BY_ID[onRace || onDesert ? 'clear' : room.state.wx] ?? WEATHER_BY_ID.clear;
-  const text = `${ph.name} · ${w.id === 'clear' && ph.id === 'night' ? ph.icon : w.icon} ${w.name}`; // 맑은 밤에는 해 대신 달
-  if (text !== skyText) { skyText = text; skyPill.innerHTML = emojiHtml(text); }
+  const text = `${w.id === 'clear' && ph.id === 'night' ? ph.icon : w.icon} ${ph.name}`; // 맑은 밤에는 해 대신 달 · 날씨는 그림으로만, 이름은 올려 두면
+  if (text !== skyText) { skyText = text; skyPill.innerHTML = emojiHtml(text); skyPill.title = `지금은 ${ph.name}, 날씨는 ${w.name} (새벽 → 낮 → 해질녘 → 밤 순서로 흘러요)`; }
 }
 function frame() {
   const rawDt = clock.getDelta();
@@ -10239,11 +10274,12 @@ function frame() {
   fpsTime += realDt;
   if (fpsTime >= 0.5) {
     ui.fps.textContent = `${Math.round(fpsFrames / fpsTime)} FPS${AUTO_LOW ? ' · 가벼운' : renderer.getPixelRatio() > 1 ? ' · 선명' : ''}${qStep ? ` · 화질 -${qStep}` : ''}`;
+    $id('quality-btn').classList.toggle('hidden', !(qStep || AUTO_LOW));
     // 자동 화질: 2초 넘게 27fps 에 못 미치면 한 단계씩 낮춘다. 고화질이면 먼저 가벼운 모드로 (풀·나무 수와 안티에일리어싱은
     // 처음 만들 때 정해져 화면을 새로 고쳐 바꾼다, 이 탭에 기억) → 다른 학생 외곽선 끄기 → 해상도 0.5배까지(20%씩)
     // 해상도는 화면 전체가 흐려져 가장 티가 나므로 맨 나중에 (외곽선은 그리기 횟수가, 해상도는 화면 칠하기가 벅찬 기기에 듣는다)
     // 해상도만은 10초 넘게 넉넉히 빠르면(한 장면 20ms 안) 한 단계씩 되돌린다: 들어올 때·창을 오갈 때 잠깐 느린 탓에 0.5배로 굳어 흐렸다. 되돌린 뒤 다시 느려지면 그 탭에서는 그만
-    // shortcut: 가벼운 모드·외곽선은 되돌리지 않는다 (새로 고쳐야 바뀐다), FPS 를 눌러 처음 화질로
+    // shortcut: 가벼운 모드·외곽선은 되돌리지 않는다 (새로 고쳐야 바뀐다), 메뉴의 '화질 되돌리기'로 처음 화질로
     // 기준은 27fps: 화면이 30Hz 인 기기는 멀쩡해도 딱 30fps 라, 30을 기준으로 하면 끝 단계까지 내려가 (기억까지 돼) 머문다
     slowFor = slowFrames > 5 && slowTime / slowFrames > 1 / 27 ? slowFor + 1 : 0;
     fastFor = slowFrames > 5 && slowTime / slowFrames < 1 / 50 ? fastFor + 1 : 0;

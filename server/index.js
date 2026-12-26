@@ -300,7 +300,7 @@ function meter(client) {
 
 // ── 끊긴 까닭 (선생님이 기록으로 보는 용도) ──
 // 학생 화면이 닫히며 보내는 'bye' 의 까닭 → 기록에 쓰는 말 (없으면 학생이 직접 새로 고치거나 탭을 닫은 것)
-const BYE_WHY = { low: '가벼운 모드로 바꾸려고 새로 고침', reset: '화질을 처음으로 되돌리려고 새로 고침', reload: '서버가 다시 켜져 새로 고침' };
+const BYE_WHY = { low: '가벼운 모드로 바꾸려고 새로 고침', reset: '화질을 처음으로 되돌리려고 새로 고침', reload: '새 버전을 받으려고 새로 고침', midway: '하던 일(던전·놀이·앉기 등) 중에 오래 끊겨 새로 고침' };
 // 연결이 닫힐 때의 코드와, 서버가 응답 없는 연결을 끊은 것인지를 적어 둔다 (onLeave 에서 까닭을 적으려고)
 function watchClose(client) {
   const ws = client.ref;

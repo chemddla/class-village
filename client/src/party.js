@@ -6,6 +6,7 @@ import { COLORS, SKILLS, fromCm } from '../../shared/world.js';
 import { PARTY_MAX, PARTY_INVITE_REACH, PARTY_ASK_TIME, PARTY_XP, PARTY_LOOT, PARTY_SHARE } from '../../shared/party.js';
 import { ICO } from './icons.js';
 import { askBox } from './ask.js';
+import { TIP_BTN } from './lines.js';
 
 const hex = (c) => `#${c.toString(16).padStart(6, '0')}`;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -32,7 +33,7 @@ export function createParty({ toast, getRoom, getMe, others, onChange, onList })
   function render() {
     if (panel.classList.contains('hidden')) return;
     const pct = (v) => Math.round(v * 100);
-    const bonus = `<p class="party-note"><b>함께 사냥하면 좋은 점</b><br>
+    const bonus = `<p class="party-note tip"><b>함께 사냥하면 좋은 점</b><br>
         파티 친구와 가까이 붙어서 사냥하면<br>
         곁의 친구 한 명마다<br>
         · 경험치 +${pct(PARTY_XP)}%<br>
@@ -42,7 +43,7 @@ export function createParty({ toast, getRoom, getMe, others, onChange, onList })
         &nbsp;&nbsp;경험치를 조금(${pct(PARTY_SHARE)}%) 받아요<br>
         · 곁에 힐러가 있으면 환영으로 경험치 +${pct(SKILLS.welcome.xpAdd)}%,<br>
         &nbsp;&nbsp;환대로 재료가 나올 확률 +${pct(SKILLS.hospitality.lootAdd)}%</p>`;
-    const how = `<p class="party-note"><b>친구 초대하기</b><br>
+    const how = `<p class="party-note tip"><b>친구 초대하기</b><br>
         친구를 <b>우클릭</b>하거나, 바로 옆에 가서 <b>P</b> 키를 눌러요.</p>`;
     // 지금 있는 다른 파티들: 내가 파티가 없으면 가입 신청 (파티장이 받아 주면 들어가요)
     const rest = list.filter((e) => !party || !e[2].some((m) => m[0] === mySid()));
@@ -52,7 +53,7 @@ export function createParty({ toast, getRoom, getMe, others, onChange, onList })
         ${!party && ms.length < PARTY_MAX ? `<button type="button" class="join" data-act="join" data-id="${id}">가입 신청</button>` : ''}
       </div>`).join('') : '<p class="party-note">아직 다른 파티가 없어요.</p>'}`;
     if (!party) {
-      panel.innerHTML = `<h3>파티</h3>
+      panel.innerHTML = `${TIP_BTN}<h3>파티 <small>(P)</small></h3>
         <p class="party-note">아직 파티가 없어요.<br>
         파티를 만들면 내가 <b>파티장</b>이 돼요.</p>
         <button type="button" class="party-main" data-act="create">파티 만들기</button>
@@ -67,7 +68,7 @@ export function createParty({ toast, getRoom, getMe, others, onChange, onList })
         <span>${party.leader === sid ? (ei('👑') + ' ') : ''}${esc(name)}${sid === mySid() ? ' <small>(나)</small>' : ''}</span>
         ${lead && sid !== mySid() ? `<button type="button" data-act="kick" data-sid="${esc(sid)}">내보내기</button>` : ''}
       </div>`).join('');
-    panel.innerHTML = `<h3>파티 <small>(${party.members.length}/${PARTY_MAX})</small></h3>
+    panel.innerHTML = `${TIP_BTN}<h3>파티 <small>(${party.members.length}/${PARTY_MAX})</small></h3>
       <div class="party-list">${rows}</div>
       ${lead ? how : ''}
       ${listHtml}
