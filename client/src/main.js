@@ -5447,9 +5447,9 @@ function renderQuests() {
       const cond = `Lv ${S.lv}${S.need === 'job' ? ' · 전직 후' : S.need === 'j2' ? ' · 2차 전직 후' : ''}`;
       if (k !== mqCh) return ''; // 지금 할 장만 보인다 (지난 장·다음 장은 숨김)
       if (mqLockNow) return `<li>▶ <b>${k + 1}장 ${ch.title}</b><small>${ei('🔒')} ${mqLockNow === 'job' ? `Lv ${JOB_LEVEL} 전직 퀘스트를 먼저 마쳐요` : mqLockNow === 'j2' ? `Lv ${JOB2_LEVEL} 2차 전직 퀘스트를 먼저 마쳐요` : `${cond}에 열려요 (지금 Lv ${lv}) · 사냥하며 레벨을 올려요`}</small></li>`;
-      if (mqTalk) return `<li><span class="q-chap">${k + 1}장 · ${ch.title}</span><div class="q-head"><span>▶ <b>${questNow.say === 'take' ? `${questNow.name}의 부탁 듣기` : `${questNow.name}에게 알려 주기`}</b></span>${questNow.say === 'done' ? `<span class="q-num q-xp">경험치 +${mainEndXp(k)}</span>` : ''}</div></li>`;
+      if (mqTalk) return `<li><span class="q-chap">${k + 1}장 · ${ch.title}</span><p class="q-tale">${ch.intro}</p><div class="q-head"><span>▶ <b>${questNow.say === 'take' ? `${questNow.name}의 부탁 듣기` : `${questNow.name}에게 알려 주기`}</b></span>${questNow.say === 'done' ? `<span class="q-num q-xp">경험치 +${mainEndXp(k)}</span>` : ''}</div></li>`;
       const st = ch.steps[mqStep - first]; // 지금 할 단계 하나만 보인다
-      return `<li><span class="q-chap">${k + 1}장 · ${ch.title}</span><div class="q-head"><span>▶ <b>${st.title}</b></span><span class="q-num q-xp">경험치 +${MAIN_STEPS[mqStep].xp}</span></div></li>`;
+      return `<li><span class="q-chap">${k + 1}장 · ${ch.title}</span><p class="q-tale">${ch.intro}</p><div class="q-head"><span>▶ <b>${st.title}</b></span><span class="q-num q-xp">경험치 +${MAIN_STEPS[mqStep].xp}</span></div></li>`;
     }).join('')}${mqDone ? `<li>▶ <b>${MAIN.length + 1}장</b><small>${ei('🔒')} 새 지역과 함께 열려요 · 조금만 기다려 줘요!</small></li>` : ''}</ul>`
       + `<p class="inv-help">${mqDone ? `${MAIN.length}장까지 모두 마쳤어요! 다음 장을 기다리는 동안 사냥·던전·일일 퀘스트로 더 강해져요.` : '한 장을 마치면 다음 장 레벨까지 사냥하며 기다려요.'}</p>`
       + (tutSkipped && tutDone && !mqDone ? '<button type="button" data-tut-again>안내 다시 보기</button>' : ''), 'main');

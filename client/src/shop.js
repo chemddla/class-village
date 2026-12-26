@@ -4,6 +4,7 @@
 import { ei } from './emoji-icons.js';
 import { askBox } from './ask.js';
 import { brHtml } from './lines.js';
+import { QUEST_TALKS } from './talks.js';
 import { SEED_BY_ID, WOOD_BY_ID, FLOWER_BY_ID, FOSSIL_BY_ID, MUSH_BY_ID, FISH, BUGS, JOB_LEVEL, ARROW, BOLTS, TUT_STEPS, TUT_REWARDS, STONE_UP, JOBS, FIELD_BOSS, MONSTERS, MAIN_QUEST, mainTalk, mainLimit, mainEndXp, MAIN_STEPS, mainOpen, JOB2_LEVEL } from '../../shared/world.js';
 import { MONEY, GOODS, RECIPES, sellPrice, sellAllSkip, itemName, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, toolSell, BUY_LEVEL, lvGa, POTIONS, LACK, job2MakeStep } from '../../shared/shop.js';
 import { MATS, countMat } from '../../shared/ages.js';
@@ -338,7 +339,8 @@ if (TUT.length !== TUT_STEPS) console.warn(`튜토리얼 단계 수(${TUT.length
 
 // ── 메인 퀘스트: 튜토리얼 다음 큰 줄기. 장마다 열리는 레벨(shared/world.js MAIN_QUEST)이 있어, 한 장을 마치면 다음 장 레벨까지 사냥하며 기다린다 ──
 // Lv10 장은 1차 전직, Lv30 장은 2차 전직을 마쳐야 열린다 (전직 퀘스트·스킬 퀘스트는 퀘스트 창에 따로)
-// 장: { icon, title, intro: 열릴 때 한 줄, steps: [{ icon, title, text, go, done(c), ack? }] }
+// 이야기(고양이 대사 · 단계마다 왜 하는지 한 줄)는 talks.js 에, 여기는 할 일과 하는 법만 (docs/메인_스토리_설계.md)
+// 장: { icon, title, intro: 퀘스트 창에 보이는 줄거리 한 줄, steps: [{ icon, title, text, go, done(c), ack? }] }
 const dgName = (k, d) => `${DUNGEONS[k].name} ${DG_DIFFS[d].name}`;
 const dgStep = (k, d, tip, ack) => ({ icon: DUNGEONS[k].icon, title: `${DUNGEONS[k].name} ${DG_DIFFS[d].name} 깨기`, go: `dgGate:${k}`,
   text: `<b>${dgName(k, d)}</b>(Lv ${dgEntryLv(k, d)}부터)에 들어가 맨 안쪽 보스 ${eul(`<b>${DUNGEONS[k].bossName}</b>`)} 쓰러뜨려요.<br>${tip}`,
@@ -354,7 +356,7 @@ const dexHas = (c, ids) => [...c.dex].some(([id, n]) => n > 0 && ids.has(id));
 const toolGo = (tool, then) => (c) => (c.own.includes(tool) ? then : 'workbench'); // 도구가 없으면 작업대로, 있으면 쓸 곳으로
 const lifeStep = (tool, icon, title, text, done, then = null) => ({ icon, title, go: toolGo(tool, then), text, done, blocked: (c) => (c.own.includes(tool) ? '' : needSmith(tool)(c)) });
 export const MAIN = [
-  { icon: '👥', title: '함께하는 마을 생활', intro: '친구와 함께하고, 마을의 여러 생활도 하나씩 해 봐요.', steps: [
+  { icon: '👥', title: '빈 지도와 새 친구', intro: '코숏의 빈 지도에서 우리 마을 칸부터 채워요.', steps: [
     // 파티: 혼자 들판에 있으면 할 수 없으니 '나중에 할래요'로 넘길 수 있다
     { icon: '👥', title: '친구와 파티 맺기', go: 'friend',
       text: '① <b>메뉴 → 파티 → 파티 만들기</b>를 눌러 <b>파티장</b>이 돼요.<br>'
@@ -378,7 +380,7 @@ export const MAIN = [
       (c) => c.own.includes('can')),
     armorStep('wood', '🦺', false, '<b>I</b> 가방 창 위쪽 <b>방어구 칸</b>에서 입고 벗어요. 방어력이 오르고 갑옷은 최대 체력도 올려 줘요.'),
   ] },
-  { icon: '🏠', title: '나만의 집', intro: '물고기도 낚고, 마을에 내 텐트를 쳐 봐요.', steps: [
+  { icon: '🏠', title: '불 켜진 텐트', intro: '깜깜한 집 구역에 내 집 불빛을 켜요.', steps: [
     lifeStep('rod', '🎣', '낚싯대로 물고기 낚기',
       '작업대에서 <b>나무 낚싯대</b>(작업장 Lv4부터)를 만들어요. 재료 <b>볼펜 용수철</b>은 들판 몬스터에게서 나와요.<br>강이나 연못 가에서 <b>G</b>로 낚싯줄을 던지고, 찌가 쑥 들어가면 다시 <b>G</b>로 낚아채요.',
       (c) => dexHas(c, FISH_IDS)),
@@ -404,11 +406,11 @@ export const MAIN = [
       done: (c) => c.yardN >= 1, blocked: (c) => needWork(c) || (c.hasDoor ? '' : '먼저 텐트를 쳐야 마당을 꾸밀 수 있어요.') },
     bagStep(3, '👜', '재료는 나무·바위와 들판 몬스터에게서 모아요.'),
   ] },
-  { icon: '🐻', title: '첫 던전', intro: '들판 안쪽 던전 포탈에 애기곰이 살아요.', steps: [
+  { icon: '🐻', title: '숲길에서 우는 소리', intro: '들판 안쪽에서 누가 우는지 알아봐요.', steps: [
     dgStep(0, 0, '구역의 몬스터를 다 잡으면 <b>가시덤불 문</b>이 열려요. 보스를 쓰러뜨리면 <b>보상 상자</b>가 나와요.<br>파티 친구와 함께 가면 훨씬 쉬워요!'),
     bagStep(4, '🧳', '깃털·고양이 털뭉치 같은 몬스터 부산물이 들어가요.'),
   ] },
-  { icon: '🌟', title: '새 직업으로', intro: '이제 직업의 힘으로 더 멀리 가 봐요.', steps: [
+  { icon: '🌟', title: '부러지지 않는 도구', intro: '치즈와 함께 집도 도구도 더 튼튼하게 만들어요.', steps: [
     // 넓히기는 돈 없이 된다 (대출금이 빚이 됨). 집을 접고 키트를 든 이사 중이면 넓힐 수 없다
     // 2026-12-19: 일반 집은 Lv 10 부터 (HOUSE_NEED_LV) 라 2장에서 이 장(Lv10) 맨 앞으로 옮겼다 (shared/world.js 판 7)
     { icon: '🏡', title: '일반 집으로 넓히기', go: 'homeDesk',
@@ -428,7 +430,7 @@ export const MAIN = [
     bagStep(5, '🎒', '지우개 조각은 들판의 반쪽이, 크레파스 가루는 끄레용 무리에게서 나와요.'),
     armorStep('field', '🪶', true, '재료는 들판 몬스터(연필심·지우개·털뭉치·용수철·깃털·크레파스)와 단풍나무·부싯돌이에요.'),
   ] },
-  { icon: '🌿', title: '곰의 숲길', intro: '애기곰이 조금 더 세졌어요.', steps: [
+  { icon: '🌿', title: '애기곰의 잠꼬대', intro: '애기곰이 어디에서 왔는지 단서를 찾아요.', steps: [
     dgStep(0, 1, `<b>애기곰의 털</b>이 나와요. 혼자 힘들면 파티 친구와 함께 가요!`),
     bagStep(6, '🧸', '<b>애기곰의 털</b>은 들판 던전의 애기곰을 쓰러뜨려 얻어요.'),
     // 돈을 모으는 데 시간이 걸리니 '나중에 할래요'로 넘길 수 있다
@@ -438,16 +440,16 @@ export const MAIN = [
       done: (c) => c.houseLv >= 2, blocked: (c) => (c.hasDoor ? '' : '먼저 텐트를 쳐야 넓힐 수 있어요.'),
       ack: 'houseUpAck', ackText: '나중에 할래요' },
   ] },
-  { icon: '🐻', title: '단단한 몸', intro: '곰털 방어구를 입고 더 센 곰에 도전해요.', steps: [
+  { icon: '🐻', title: '메인쿤의 옛날이야기', intro: '깊은 숲에 가기 전에 몸을 지키는 법을 배워요.', steps: [
     armorStep('bear', '🧸', false, '곰털 투구·갑옷은 <b>애기곰의 털</b>로 만들어요. 털은 들판 던전 모든 단계에서 나와요.', 'armorAck_bearOne'),
     // 넘기지 못한다: 7장 곰발톱 배낭의 발톱이 어려움부터 나온다
     dgStep(0, 2, '<b>애기곰의 발톱</b>이 나와요. 혼자는 힘드니 파티 친구와 함께 가요!'),
   ] },
-  { icon: '🧭', title: '탐험 준비', intro: '먼 곳까지 가려면 큰 배낭이 필요해요.', steps: [
+  { icon: '🧭', title: '아숏의 배낭', intro: '이번에는 하나도 빠뜨리지 않고 준비해요.', steps: [
     bagStep(7, '🐾', '<b>애기곰의 발톱</b>이 들어가요.'),
     armorStep('bear', '🐻', true, '<b>애기곰의 털</b>은 들판 던전 모든 단계, <b>발톱</b>은 어려움부터 나와요.'),
   ] },
-  { icon: '👑', title: '들판의 왕', intro: '곰 무기로 바꾸고, 들판에서 가장 센 적과 깊은 숲으로 가는 문에 도전해요.', steps: [
+  { icon: '👑', title: '러블의 용기', intro: '러블을 돕고, 깊은 숲으로 가는 문을 열어요.', steps: [
     { icon: '🐾', title: '곰 무기 만들기', go: 'workbench',
       text: `Lv ${STONE_UP.woodSword.lv}부터 작업대에서 내 직업의 <b>곰 무기</b>를 만들 수 있어요. 공격력이 <b>+${STONE_UP.woodSword.atk}</b> 올라요!<br>재료 <b>애기곰의 털·발톱</b>은 들판 던전에서 나와요 (발톱은 어려움부터).`,
       done: (c) => !c.job || c.up.includes(JOBS[c.job].weapon), blocked: needSmith('stoneSword') },
@@ -455,7 +457,7 @@ export const MAIN = [
     // 넘기지 못한다: 깨야 깊은 숲·안개 늪이 열려 9장부터 할 수 있다
     dgStep(0, 3, '깨면 <b>깊은 숲</b>과 <b>안개 늪</b>으로 가는 포탈이 열려요! 혼자는 아주 힘드니 꼭 파티 친구와 함께 가요.'),
   ] },
-  { icon: '🌲', title: '숲과 늪', intro: '들판 서쪽 너머 새로운 사냥터로!', steps: [
+  { icon: '🌲', title: '노르의 고향', intro: '노르가 그리워하는 숲과 늪을 보고 와요.', steps: [
     { icon: '🌲', title: '깊은 숲 들어가기', go: 'forestGate',
       text: '들판 <b>오른쪽 위(북동쪽) 가장자리</b>의 <b>깊은 숲 포탈</b>로 들어가요.<br>입구에서 멀어질수록 몬스터가 세지니 조심해요.',
       done: (c) => c.flags.forest },
@@ -469,27 +471,27 @@ export const MAIN = [
       text: '안개 늪 물가의 <b>부들</b>·<b>연꽃</b>·<b>연근</b> 앞에서 맨손으로 <b>G</b>를 눌러 따요.<br>연꽃과 연근은 귀해서 상점에서 비싸게 팔려요.',
       done: (c) => c.flags.reed || hasItem(c.bag, (id) => MUSH_BY_ID[id]?.swamp) },
   ] },
-  { icon: '🍯', title: '숲속 던전', intro: '숲과 늪에도 던전이 숨어 있어요.', steps: [
+  { icon: '🍯', title: '엄마곰을 찾아서', intro: '막내를 기다리는 엄마곰에게 소식을 전해요.', steps: [
     dgStep(1, 0, '<b>깊은 숲</b> 반딧불 숲속 서쪽, 커다란 고목 밑에 포탈이 있어요.'),
     dgStep(2, 1, '<b>안개 늪</b> 버들 웅덩이에 포탈이 있어요.'),
     armorStep('forest', '🌿', true, '재료는 숲·늪 <b>어귀</b> 몬스터(다람쥐·버섯 지우개·고슴도치·소금쟁이·물풀이)와 이끼 나무자·가물치에게서 나와요.'),
   ] },
-  { icon: '✨', title: '두 번째 길', intro: '2차 직업의 힘을 보여 줄 때예요!', steps: [
+  { icon: '✨', title: '흐려진 물빛', intro: '이끼 골짜기의 물이 왜 흐려졌는지 알아봐요.', steps: [
     bossStep(FOREST_BOSSES[0], '<b>깊은 숲</b> 이끼 골짜기 끝 웅덩이', '물감을 뿌려 느리게 만드니 조심해요!'),
     dgStep(1, 1, '엄마곰은 애기곰을 불러내요. 파티로 가요!'),
   ] },
-  { icon: '🌙', title: '더 깊이', intro: '숲과 늪의 가장 어려운 곳으로.', steps: [
+  { icon: '🌙', title: '사바의 비밀', intro: '사바가 떨어뜨린 지도 조각을 찾아요.', steps: [
     dgStep(1, 2, '엄마곰이 훨씬 세졌어요. 파티 친구와 함께 가요!', 'dgMomHardAck'),
     dgStep(2, 3, '왕악어의 가장 어려운 늪이에요. 물 속성에는 전기 공격이 잘 들어요!', 'dgAkeoVeryAck'),
     armorStep('swamp', '🐢', true, '재료는 늪 가장 깊은 <b>안개 수렁</b>의 바위 거북·찌릿 장어·테이프 거미에게서 나와요. 물·전기 내성이 올라요!'),
   ] },
-  { icon: '🏆', title: '숲과 늪의 우두머리', intro: '숲과 늪에서 가장 센 적에게 도전해요!', steps: [
+  { icon: '🏆', title: '지도 끝의 새 빈칸', intro: '빈 지도를 누가 그렸는지 알아봐요.', steps: [
     bossStep(FOREST_BOSSES[1], '<b>깊은 숲</b> 가장 깊은 북서쪽 공터', '숲에서 가장 센 필드보스예요. 화나면 여러 번 이어 달려드니 옆으로 피해요!'),
     bossStep(SWAMP_BOSS, '<b>안개 늪</b> 서쪽 끝 잉크 웅덩이', '늪에서 가장 센 필드보스예요. 돌진한 길에 먹물이 남으니 밟지 말아요!'),
     dgStep(1, 3, '엄마곰의 굴 가장 어려운 단계예요. 해내면 숲과 늪을 모두 넘어선 거예요!', 'dgMomVeryAck'),
   ] },
 ];
-export const MAIN_FLAT = MAIN.flatMap((ch, k) => ch.steps.map((st, i) => ({ ...st, ch: k, i })));
+export const MAIN_FLAT = MAIN.flatMap((ch, k) => ch.steps.map((st, i) => ({ ...st, ch: k, i, tale: QUEST_TALKS[k].steps[i] }))); // tale: 이 일을 하는 까닭 (이야기 한 줄)
 if (MAIN.length !== MAIN_QUEST.length || MAIN_FLAT.length !== MAIN_STEPS.length || MAIN.some((ch, k) => ch.steps.length !== MAIN_QUEST[k].xp.length)) console.warn('메인 퀘스트 장·단계 수가 shared/world.js 의 MAIN_QUEST 와 달라요');
 // 지금 단계가 왜 잠겼나: '' 열림 · 'lv' 레벨이 모자람 · 'job' 1차 전직이 먼저 · 'j2' 2차 전직이 먼저 · 'end' 다 마침
 export function mainLock(step, c) {
@@ -514,7 +516,7 @@ export function mainTalkOf(tutStep, mq, c) {
 export function mainHint(mq, c) {
   const st = MAIN_FLAT[mq];
   const blk = st.done(c) ? '' : st.blocked?.(c) ?? '';
-  return [`지금 할 일은 「${st.title}」이다냥`, ...`${blk || st.text}`.split('<br>').map((t) => t.replace(/<[^>]+>/g, '').replace(/^\s*[①-⑳]/, '').trim()).filter(Boolean)];
+  return [`지금 할 일은 「${st.title}」이다냥`, st.tale, ...`${blk || st.text}`.split('<br>').map((t) => t.replace(/<[^>]+>/g, '').replace(/^\s*[①-⑳]/, '').trim()).filter(Boolean)];
 }
 // 메인 퀘스트 길 안내: 열린 단계면 그 단계의 곳 · 레벨이 모자라면 사냥터 · 1차 전직이 먼저면 작업대 · 2차 전직은 퀘스트 창에서 (가리키지 않음) · 전직 퀘스트를 아직 안 받았으면(c.toTrain) 훈련소
 export function mainGo(step, c) {
@@ -572,7 +574,7 @@ function cardOf(tutStep, mq, c) {
   const blk = st.done(c) ? '' : st.blocked?.(c) ?? ''; // 건물이 덜 지어져 지금은 못 하는 까닭: 카드에 보여 주고 '나중에 할래요'로 넘길 수 있다
   return { key: `m${mq}${blk ? 'b' : ''}`, rank: 103 + mq * 4, ack: st.ack ? st : blk ? { ack: `blk_${mq}`, ackText: '나중에 할래요' } : null,
     top: `${dots}<div class="tut-label">메인 퀘스트 ${s.ch + 1}장 · ${ch.title} <span>${st.i + 1} / ${ch.steps.length}</span><em>${st.i + 1 === ch.steps.length && T.ch === s.ch ? '알리면' : '끝내면'} 경험치 +${s.xp}</em></div>`,
-    head: st.title, n: `${st.i + 1} / ${ch.steps.length}`, text: st.text + (blk ? `<span class="tut-blk">${blk}</span>` : '') };
+    head: st.title, n: `${st.i + 1} / ${ch.steps.length}`, text: `<span class="tut-tale">${st.tale}</span>${st.text}` + (blk ? `<span class="tut-blk">${blk}</span>` : '') };
 }
 // 화면 위 가운데 '지금 할 일' 카드: 튜토리얼 → 다 마치면 메인 퀘스트 (잠긴 장이면 무엇을 하며 기다릴지)
 // 평소에는 한 줄(할 일 · 몇 번째)로 접혀 있고 누르면 펼쳐진다. 다음 단계로 넘어가면 잠깐(TUT_OPEN) 펼쳐 보여 주고, 읽고 '알았어요'를 눌러야 하는 카드는 펼친 채로 둔다

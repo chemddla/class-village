@@ -927,6 +927,7 @@ body:has(:is(#equip-panel, #skill-panel, #info-panel, #quest-panel):not(.hidden,
 #tutorial .tut-ack:hover { filter: brightness(0.96); }
 #tutorial .tut-ack:active { transform: translateY(1px); }
 /* 건물이 덜 지어져 지금은 못 하는 까닭 (cardOf 의 blk) */
+#tutorial .tut-tale { display: block; margin-bottom: 5px; color: #8a6a3c; font-weight: 700; } /* 메인 퀘스트: 이 일을 하는 까닭 (이야기 한 줄) */
 #tutorial .tut-blk { display: block; margin-top: 6px; padding: 6px 9px; border: 0 solid; border-image: var(--ink-box); border-radius: 12px; background: #ffefbd; font-size: 12px; line-height: 1.4; }
 .quest-card button.guide-btn { float: right; width: 28px; height: 26px; margin: -4px 0 0 6px; /* 제목 줄 안에만: 아래 글을 밀지 않는다 */ padding: 0; background: var(--card); color: var(--line); }
 .guide-btn svg { display: block; width: 17px; height: 17px; margin: auto; }
@@ -1005,6 +1006,7 @@ body:has(:is(#equip-panel, #skill-panel, #info-panel, #quest-panel):not(.hidden,
 .q-num { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .q-xp { color: var(--muted); font-size: 11px; font-weight: 700; }
 .q-chap { display: block; color: var(--muted); font-size: 11px; font-weight: 700; margin-bottom: 2px; }
+.quest-steps .q-tale { margin: 0 0 4px; font-size: 12px; line-height: 1.45; } /* 그 장의 줄거리 한 줄 */
 /* 보상: 작은 꼬리표로 나란히 (꼬리표 가운데서는 줄이 바뀌지 않는다) */
 .quest-steps small.q-reward { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 0; }
 .q-reward span { padding: 1px 7px; border-radius: 8px; background: #f3e8d2; white-space: nowrap; font-weight: 700; }
