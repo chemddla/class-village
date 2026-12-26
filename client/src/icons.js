@@ -5,7 +5,7 @@ import {
   HandHelping, DoorOpen, Scissors, Shirt, Hammer, Landmark, Store, Armchair, Flower, Flower2, Pill, Apple,
   Ribbon, Lock, MessageCircle, Bot, ShoppingCart, FlaskConical, Anvil, Palette, Package, HeartHandshake, House, Tent,
   Sparkles, Axe, Fish, Bug, Shovel, Pickaxe, Droplets, Balloon, Sun, Keyboard, ArrowDownWideNarrow, ClipboardList, Coffee, BookOpen, Joystick, Gift,
-  ArrowLeftRight, Send, Snail,
+  ArrowLeftRight, Send, Snail, Wind,
   Brush, Eraser, ImageUp, Undo2, Trash2, PaintBucket, Heart, Trophy, Target, Shield, ChevronDown, Navigation,
 } from 'lucide';
 import { trace } from './path-trace.js';
@@ -221,14 +221,14 @@ const NODES = { ...CUSTOM,
   bot: Bot, cart: ShoppingCart, flask: FlaskConical, anvil: Anvil, palette: Palette, box: Package, donate: HeartHandshake,
   home: House, tent: Tent, sparkles: Sparkles, axe: Axe, fish: Fish, bug: Bug, shovel: Shovel, pickaxe: Pickaxe,
   water: Droplets, balloon: Balloon, sun: Sun, keyboard: Keyboard, sort: ArrowDownWideNarrow, board: ClipboardList, cafe: Coffee, book: BookOpen, claw: Joystick, gacha: Gift,
-  trade: ArrowLeftRight, send: Send, snail: Snail,
+  trade: ArrowLeftRight, send: Send, snail: Snail, wind: Wind,
   brush: Brush, eraser: Eraser, image: ImageUp, undo: Undo2, trash: Trash2, bucket: PaintBucket, heart: Heart, trophy: Trophy, train: Target, merc: Shield, down: ChevronDown, guide: Navigation,
 };
 // 면 색 (게임 화면 색에 맞춘 파스텔). 없는 것(☰ ✕ ＋ 화살표 등 조작 기호)은 선만
 export const SKY = '#9fd3f5', LEAF = '#a8d98f', MINT = '#a6e3cf', PINK = '#f7b3c2', CORAL = '#f59a8c', PEACH = '#ffc9a0',
   ORANGE = '#ffbe73', GOLD = '#ffd77a', WOOD = '#e0b07a', LILAC = '#cdbdf2', STONE = '#c9c2b8';
 const COLORS = {
-  can: SKY, net: MINT, camera: SKY, shake: LEAF, reload: LEAF, shoot: CORAL, grab: PEACH, door: WOOD, salon: LILAC,
+  can: SKY, net: MINT, camera: SKY, wind: SKY, shake: LEAF, reload: LEAF, shoot: CORAL, grab: PEACH, door: WOOD, salon: LILAC,
   clothes: PINK, hammer: WOOD, hall: GOLD, shop: ORANGE, chair: PEACH, flower: PINK, gather: GOLD, pill: CORAL,
   ranch: WOOD, orchard: CORAL, ribbon: PINK, lock: GOLD, talk: SKY, bot: SKY, cart: GOLD, flask: MINT, anvil: STONE,
   palette: GOLD, box: WOOD, donate: PINK, home: ORANGE, tent: LEAF, sparkles: GOLD, axe: WOOD, fish: SKY, bug: LEAF,

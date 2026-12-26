@@ -238,6 +238,8 @@ button, input, textarea, select { font-family: inherit; }
   border-radius: 10px; background: #78bee6; display: block;
 }
 #bigmap p { margin: 0; font-size: 13px; color: var(--muted); }
+#bigmap .lg-me, #bigmap .lg-pal { font-style: normal; color: #e8463c; }
+#bigmap .lg-pal { color: #5aa9e6; }
 :root { --map: 140px; }
 @media (max-width: 600px), (max-height: 500px) { :root { --map: 104px; } }
 /* 미니맵 크기 손잡이: 지도 왼쪽 위 모서리. 끌어서 키우고 줄인다 */
@@ -282,9 +284,12 @@ button, input, textarea, select { font-family: inherit; }
 /* 활쏘기 대결장: 마을 버튼 대신 활쏘기 버튼만 */
 #actions.duel .emotes, #actions.duel .main-btns, #actions.duel .skill-btns, #actions:not(.duel) .duel-btns { display: none; }
 
+/* 대결장 단추·안내의 자판 이름: 손가락으로 하는 기기에서는 뺀다 */
+.pc { font-style: normal; }
+@media (pointer: coarse) { .pc { display: none; } }
 #actions button.dim { opacity: 0.7; }
 /* 키보드로 하는 컴퓨터(main.js 가 body.keys 를 붙임): 늘 같은 일을 하는 단추는 감춘다. 이야기·줍기·스킬·든 도구처럼 때마다 바뀌는 것만 */
-body.keys #actions :is(#jump-btn, #life-btn.dim, [data-key="KeyZ"], [data-key="KeyV"]) { display: none; }
+body.keys .touch-emotes, body.keys #actions :is(#jump-btn, #dodge-btn, #life-btn.dim, [data-key="KeyZ"], [data-key="KeyV"]) { display: none; }
 body.keys #map-size:not(:hover, .drag) { opacity: 0; }
 body.keys #minimap:hover ~ #map-size { opacity: 1; }
 
@@ -714,6 +719,7 @@ body:has(:is(#equip-panel, #skill-panel, #info-panel, #quest-panel):not(.hidden,
 @media (max-width: 560px) { #mail-panel, #title-panel { top: max(150px, calc(env(safe-area-inset-top) + 138px)); right: 12px; width: min(340px, calc(100% - 24px)); max-height: calc(100% - 170px); } }
 @media (max-width: 560px) { #daily-panel { top: max(150px, calc(env(safe-area-inset-top) + 138px)); right: 12px; width: min(330px, calc(100% - 24px)); max-height: calc(100% - 170px); } }
 /* 이벤트 레이드 단추 (일일 단추 밑) · 레이드 창 (단추 왼쪽에 뜬다, 일일 창과 같은 자리) · 레이드 안 ESC 메뉴는 화면 가운데 */
+body.no-raid #menu #raid-btn { display: none; } /* 던전·경주장·대결장 안 (레이드 안에서는 나가기 메뉴를 여니 남긴다) */
 #menu #raid-btn { background: var(--hot) var(--hatch); animation: raid-glow 2.4s ease-in-out infinite; }
 @keyframes raid-glow { 50% { box-shadow: var(--lift), 0 0 12px rgba(255, 122, 89, 0.9); } }
 #raid-pop { position: fixed; top: max(56px, calc(env(safe-area-inset-top) + 44px)); right: 124px; z-index: 7; width: min(300px, calc(100% - 136px)); padding: 11px 13px; }
@@ -767,6 +773,11 @@ body:has(:is(#equip-panel, #skill-panel, #info-panel, #quest-panel):not(.hidden,
 #menu-list kbd[hidden] { display: none; }
 #menu-list summary::-webkit-details-marker { display: none; }
 /* 끼임 탈출: 자주 안 쓰고 잘못 누르면 자리가 옮겨져서 맨 아래에 따로 */
+/* 몸짓 네 가지 (손가락으로 하는 기기만): 메뉴 한 줄 */
+.touch-emotes { grid-column: 1 / -1; display: flex; gap: 6px; padding: 4px 2px; }
+.touch-emotes button { flex: 1; padding: 9px 0; font-size: 13px; font-weight: 900; border: 0 solid; border-image: var(--ink-box); background: var(--card); color: var(--line); }
+/* 휴대폰: 자리가 좁아 시점 단추 대신 구르기 (시점은 화면 오른쪽을 밀어 돌린다) */
+@media (max-width: 600px), (max-height: 500px) { #actions [data-key="KeyV"] { display: none; } }
 #menu-list #unstuck-btn { grid-column: 1 / -1; flex-direction: row; justify-content: center; margin-top: 2px; padding-top: 9px; border-top: 2px dashed #e0d0b2; border-radius: 0; font-size: 12px; color: #75634e; }
 #menu-list #unstuck-btn .ico { width: 18px; height: 18px; }
 /* 눕힌 휴대폰: 행동 버튼은 지도 왼쪽으로, 빠른 칸은 왼쪽 아래로, 메뉴는 단추 왼쪽에 펼친다 */
@@ -824,6 +835,7 @@ body:has(:is(#equip-panel, #skill-panel, #info-panel, #quest-panel):not(.hidden,
 .build-goal { margin: 0; padding-left: 4px; list-style: none; font-size: 13px; }
 .build-goal li { padding: 2px 0; color: var(--muted); }
 .build-goal li.ok { color: #4d7a2c; font-weight: 800; }
+.build-goal li.soon { opacity: 0.7; }
 .build-thanks { margin: 0; font-size: 13px; }
 .build-thanks small { color: var(--muted); }
 
@@ -887,6 +899,10 @@ body:has(:is(#equip-panel, #skill-panel, #info-panel, #quest-panel):not(.hidden,
 .shop-row .pr .lack { color: #d0453a; font-weight: 800; } /* 꾸미기 작업대: 모자란 재료 */
 .shop-row .btns, #shop-panel .shop-all { margin-top: 4px; }
 .shop-row .btns { display: flex; gap: 6px; }
+.shop-row.one { display: flex; align-items: center; justify-content: space-between; gap: 8px; } /* 단추가 하나뿐인 줄: 이름 오른쪽에 */
+.shop-row.one .btns { margin-top: 0; }
+/* 가게·공사 창이 제자리에 열린 동안: 창 밑으로 반쯤 삐져나오는 오른쪽 단추를 숨긴다 (끌어 옮긴 창은 빼고) · 미용실·옷가게는 X 단추를 남긴다 */
+body:has(:is(#shop-panel, #build-panel):not(.hidden, [style*="left"])) #actions, body:has(:is(#salon-panel, #cloth-panel):not(.hidden, [style*="left"])) #actions .skill-btns, body:has(#race-room:not(.hidden)) #actions .skill-btns { visibility: hidden; }
 .shop-row button, #shop-panel .shop-all { padding: 4px 10px; background: var(--pick) var(--hatch); font-weight: 800; cursor: pointer; }
 .shop-row button:disabled { background: #efe6d3; color: #8f7f68; cursor: default; }
 .jc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; margin: 4px 0 8px; } /* 마을회관 직업 바꾸기 (job-change.js) */
@@ -1011,7 +1027,7 @@ body:has(:is(#equip-panel, #skill-panel, #info-panel, #quest-panel):not(.hidden,
 .quest-steps small.q-reward { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 0; }
 .q-reward span { padding: 1px 7px; border-radius: 8px; background: #f3e8d2; white-space: nowrap; font-weight: 700; }
 .quest-card .inv-help { margin-top: 6px; }
-.quest-lock summary { padding: 6px 3px; color: var(--muted); font-size: 13px; font-weight: 800; cursor: pointer; }
+.quest-lock summary, .mat-fold summary, .done-fold summary { padding: 6px 3px; color: var(--muted); font-size: 13px; font-weight: 800; cursor: pointer; }
 .deco-grid { display: grid; gap: 0; margin: 6px 0; max-width: 288px; }
 .deco-grid button { aspect-ratio: 1; border: 0; padding: 0; margin: 0; cursor: pointer; font-size: 12px; line-height: 1; overflow: visible; background: transparent; }
 /* 그림은 칸 위에 띄운다: 큰 집은 칸이 11px라, 칸 안에 넣으면 칸이 벌어져 창을 넘친다 */
@@ -1122,6 +1138,7 @@ body:has(:is(#equip-panel, #skill-panel, #info-panel, #quest-panel):not(.hidden,
 #fps-menu .party-btns { display: flex; gap: 8px; margin-top: 4px; }
 #fps-menu .party-btns button { flex: 1; }
 #fps-menu .party-note { margin: 2px 0; }
+#fps-menu[data-view="first"] > [data-act="resume"] { position: sticky; bottom: -6px; flex: none; } /* 낮은 화면에서도 늘 보이게 */
 .fps-where { margin: 0 0 4px; padding: 6px 10px;  font-size: 14px; color: var(--muted); }
 .fps-where b { color: #7a5fd6; }
 /* 조작키: 묶음(움직이기·활 쏘기·그 밖에)마다 작은 제목 + [키] 하는 일 */
@@ -1651,7 +1668,7 @@ body:has(#claw-game:not(.hidden)) #toast { z-index: 60; }
 .dex-row .dot.doll svg { width: 100%; height: 100%; }
 
 /* 안개 늪 물안개 (main.js swampMist): 가운데는 맑고 가장자리로 갈수록 뿌옇게 · 안개 덩어리가 천천히 흘러간다. opacity 는 늪에 들어간 정도 */
-#swamp-mist { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+#swamp-mist { position: fixed; inset: 0; z-index: 0; /* 게임 그림 바로 위: 창·채팅·지도는 뿌예지지 않는다 */ pointer-events: none; overflow: hidden; }
 #swamp-mist.off { display: none; }
 #swamp-mist.lite i:last-child { display: none; }
 #swamp-mist i { position: absolute; display: block; }

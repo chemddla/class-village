@@ -488,7 +488,7 @@ export function createMinimap(canvas) {
   const big = document.createElement('div');
   big.id = 'bigmap';
   big.className = 'hidden';
-  big.innerHTML = `<div class="bigmap-card"><div class="bigmap-head"><b></b><span><button type="button" data-zoom="-1" aria-label="멀리">${ICO.minus}</button><button type="button" data-zoom="1" aria-label="가까이">${ICO.plus}</button><button type="button" data-close aria-label="닫기">${ICO.x}</button></span></div><canvas></canvas><p>나 · ● 친구 · ＋－ 가까이·멀리<br>M 키나 바깥을 누르면 닫혀요</p></div>`;
+  big.innerHTML = `<div class="bigmap-card"><div class="bigmap-head"><b></b><span><button type="button" data-zoom="-1" aria-label="멀리">${ICO.minus}</button><button type="button" data-zoom="1" aria-label="가까이">${ICO.plus}</button><button type="button" data-close aria-label="닫기">${ICO.x}</button></span></div><canvas></canvas><p><i class="lg-me">▲</i> 나 · <i class="lg-pal">●</i> 친구 · ＋－ 가까이·멀리<br>M 키나 바깥을 누르면 닫혀요</p></div>`;
   document.body.append(big);
   const bigCanvas = big.querySelector('canvas');
   const bigCtx = bigCanvas.getContext('2d');

@@ -839,10 +839,10 @@ export function createDuel({ scene, camera, toast, getRoom, setYaw, onHurt, ammo
   const mates = () => (down() ? st.members.filter((m) => m[2] === mine()[2] && m[0] !== mySid() && m[4] > 0).map((m) => m[0]) : []);
   const watch = () => { const ms = mates(); if (!ms.includes(watching)) watching = ms[0] ?? null; return watching ?? undefined; };
   const watchNext = () => { const ms = mates(); if (ms.length) watching = ms[(ms.indexOf(watch()) + 1) % ms.length]; };
-  const watchHint = () => (mates().length > 1 ? ' <small>(스페이스·클릭: 다른 친구)</small>' : '');
+  const watchHint = () => (mates().length > 1 ? ` <small>(${matchMedia('(pointer: coarse)').matches ? '점프 단추' : '스페이스·클릭'}: 다른 친구)</small>` : '');
 
   function hudText() {
-    if (!st) return '활쏘기 대결<br><small>방이 없어요. Esc 메뉴에서 나가요</small>';
+    if (!st) return '활쏘기 대결<br><small>방이 없어요. <em class="pc">Esc </em>메뉴에서 나가요</small>';
     if (st.ph === 'lobby') return '';
     const sec = Math.max(0, Math.ceil((endAt - performance.now()) / 1000));
     if (st.kind === 'tdm') return tdmText(sec);
@@ -855,7 +855,7 @@ export function createDuel({ scene, camera, toast, getRoom, setYaw, onHurt, ammo
     const ours = st.members.filter((m) => m[2] === myTeam).map(hp).join(' · ');
     const hps = `<small>생존 ${alive(0)} : ${alive(1)}${ours ? `<br>우리 팀 ${ours}` : ''}</small>`;
     if (st.ph === 'ready') return `${board}<br><b class="big">${sec || '시작!'}</b>`;
-    const quiver = ammo() >= 0 ? `${ammo()} / ${DUEL_AMMO.n} · R 채우기` : '화살 채우는 중…';
+    const quiver = ammo() >= 0 ? `${ammo()} / ${DUEL_AMMO.n} · <em class="pc">R </em>채우기` : '화살 채우는 중…';
     const mate = memberOf(watch());
     const downText = `쓰러졌어요${mate ? ` · ${esc(mate[1])} 보는 중${watchHint()}` : ''}`;
     if (st.ph === 'fight') return `${board}<br><b>${sec}</b>초 &nbsp; ${(mine()?.[4] ?? 1) > 0 ? quiver : downText}<br>${hps}`;
@@ -882,7 +882,7 @@ export function createDuel({ scene, camera, toast, getRoom, setYaw, onHurt, ammo
     if (st.ph === 'fight') {
       const back = Math.max(1, Math.ceil((respawnAt - performance.now()) / 1000));
       const mate = memberOf(watch());
-      const quiver = ammo() >= 0 ? `${ammo()} / ${DUEL_AMMO.n} · R 채우기` : '화살 채우는 중…';
+      const quiver = ammo() >= 0 ? `${ammo()} / ${DUEL_AMMO.n} · <em class="pc">R </em>채우기` : '화살 채우는 중…';
       const safe = Math.ceil(((safeUntil.get(mySid()) ?? 0) - performance.now()) / 1000);
       const state = (mine()?.[4] ?? 1) > 0 ? (safe > 0 ? `${safe}초 동안 안 맞아요 · ` : '') + quiver : `${back}초 뒤 다시 일어나요${mate ? ` · ${esc(mate[1])} 보는 중${watchHint()}` : ''}`;
       return `${board}<br><b>${mm}</b> &nbsp; ${state}<br><small>상대를 쓰러뜨리면 1점! 점수가 많은 팀이 우승</small>`;

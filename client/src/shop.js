@@ -33,11 +33,12 @@ const makePic = (r) => (r.armor ? armorSvg(ARMOR_BY_ID[r.armor]) : r.tool || r.u
 
 // 꽃씨 사기 줄들 (상점 사기 칸 · 꽃집 계산대 같이 쓴다): 버튼은 data-buy
 function goodsRows(bag, money) {
-  let h = '';
+  const same = GOODS.every((g) => g.note === GOODS[0].note); // 설명이 모두 같으면 맨 위에 한 번만
+  let h = same ? `<p class="inv-help">${brHtml(esc(GOODS[0].note), 30)}</p>` : '';
   for (const g of GOODS) {
     const have = bag.get(g.item) ?? 0;
     h += `<div class="shop-row"><div class="nm">${itemSvg(g.item) ?? ''} ${esc(g.name)}${have ? ` <small>가방 ${have}</small>` : ''}<span class="pr">${fmtC(g.price)}</span></div>`
-      + `<p class="note">${brHtml(esc(g.note), 30)}</p>`
+      + (same ? '' : `<p class="note">${brHtml(esc(g.note), 30)}</p>`)
       + `<div class="btns"><button type="button" data-buy="${g.id}" data-n="1" ${money >= g.price ? '' : 'disabled'}>사기</button>`
       + `<button type="button" data-buy="${g.id}" data-n="5" ${money >= g.price * 5 ? '' : 'disabled'}>5개</button></div></div>`;
   }
@@ -78,7 +79,7 @@ export function renderMuseumPanel(el, { tab = null, bag, museum, lv = 0, send })
     if (lv < W.lv) { h += `<p class="note">박물관이 ${lvGa(W.lv)} 되면 열려요</p>`; continue; }
     const mine = W.list.filter((s) => (bag.get(s.id) ?? 0) > 0 && !museum?.[k]?.[s.id]);
     if (!mine.length) h += '<p class="note">가방에 새로 기증할 것이 없어요</p>';
-    for (const s of mine) h += `<div class="shop-row"><div class="nm">${itemSvg(s.id) ?? ''} ${esc(s.name)} <small>×${bag.get(s.id)}</small></div><div class="btns"><button type="button" data-give="${esc(s.id)}">기증</button></div></div>`;
+    for (const s of mine) h += `<div class="shop-row one"><div class="nm">${itemSvg(s.id) ?? ''} ${esc(s.name)} <small>×${bag.get(s.id)}</small></div><div class="btns"><button type="button" data-give="${esc(s.id)}">기증</button></div></div>`;
   }
   h += '<p class="inv-help">같은 생물은 반에서 한 번만 기증돼요.<br>기증한 생물은 로비 벽 문 너머 전시관에서 구경해요.</p>';
   el.innerHTML = h;
@@ -142,6 +143,8 @@ export const MAKE_KINDS = ['무기', '화살·볼트', '생활 도구', '방어�
 const LIFE_KIND = { axe: '도끼', pickaxe: '곡괭이', shovel: '삽', rod: '낚싯대', net: '잠자리채', woodnet: '그물', slingshot: '새총', can: '물뿌리개' };
 const LIFE_ORDER = Object.keys(LIFE_KIND);
 const lifeKey = (x) => x.tool ?? x.up ?? x.stock;
+const MAT_FOLD = 8; // 가방 재료가 이보다 여러 가지면 한 줄로 접는다 (만들 물건이 한참 아래로 밀리지 않게)
+let matOpen = false; // 접힌 재료 목록을 펼쳐 두었나 (창을 다시 그려도 그대로)
 export function renderMakePanel(el, { tab = null, sub = null, setSub = null, bag, own, lv, job, pick = '', j2 = '', jq = '', js = 0, smith = 0, shop = 0, money = 0, arrows = 0, bolts = 0, bl = 0, up = [], armors = [], worn = [], send }) {
   let h = `<h3>${smith ? `작업장 Lv${smith}` : '작업대'}</h3>`;
   if (smith < 5) h += '<p class="inv-help">작업장 레벨이 오르면 만들 수 있는 것이 늘어나요.<br><b>건물 업그레이드</b> 탭에서 함께 레벨을 올려요.</p>';
@@ -154,7 +157,9 @@ export function renderMakePanel(el, { tab = null, sub = null, setSub = null, bag
   const armorShown = (x) => !x.armor || x.minLv <= armorTop;
   const j2Mats = RECIPES.filter((x) => (x.j2 && j2Shown(x)) || (x.armor && x.minLv <= lv)).flatMap((x) => Object.keys(x.cost)).filter((m) => !LOOT.some((l) => l.mat === m)); // 숲·늪 목재·돌도 보이게 (2차 무기·열린 방어구 재료)
   const mats = [...new Set(['oak', 'pine', 'birch', 'peachwood', 'maple', 'branch', 'hardwood', 'graystone', 'redstone', 'darkstone', 'flint', 'shinystone', ...j2Mats, ...loot])].filter((m) => countMat(bag, m) > 0).map((m) => `<span>${esc(MATS[m].name)} ${countMat(bag, m)}</span>`).join('');
-  h += `<p class="inv-label">가방에 든 재료</p><div class="chips have">${mats || '<span>아직 없어요</span>'}${shop ? `<span class="c">${fmtC(money)}</span>` : ''}</div>`;
+  const matN = mats.split('<span>').length - 1;
+  const matChips = `<div class="chips have">${mats || '<span>아직 없어요</span>'}${shop ? `<span class="c">${fmtC(money)}</span>` : ''}</div>`;
+  h += matN > MAT_FOLD ? `<details class="mat-fold"${matOpen ? ' open' : ''}><summary>가방에 든 재료 ${matN}가지</summary>${matChips}</details>` : `<p class="inv-label">가방에 든 재료</p>${matChips}`;
   if (worn.length) h += '<p class="inv-help">닳은 도구는 작업장 옆 <b>제련소</b> 제련대에서 고쳐요.</p>';
   // 작업장 레벨 순서로 (지금 만들 수 있는 것이 위에)
   // 나무 직업 무기는 전직 퀘스트가 열려 직업을 골라야(Lv JOB_LEVEL, pick) 그 직업 것만 보이고, 전직한 뒤에는 제 직업 것만 보인다. 돌 무기도 그 직업으로 전직해야 제 직업 것만 보인다
@@ -195,6 +200,8 @@ export function renderMakePanel(el, { tab = null, sub = null, setSub = null, bag
       + '</div>';
   }
   el.innerHTML = h;
+  const mf = el.querySelector('.mat-fold');
+  if (mf) mf.ontoggle = () => { matOpen = mf.open; };
   for (const b of el.querySelectorAll('button[data-make]')) b.onclick = () => send('make', b.dataset.make);
   for (const b of el.querySelectorAll('button[data-life]')) b.onclick = () => setSub(b.dataset.life);
   return kinds;
@@ -613,7 +620,14 @@ export function createTutorial(el, { onSkip, onAck, guide = () => false, onGuide
     if (on && ms) foldT = setTimeout(() => (el.matches(':hover') ? open(true, 2000) : open(false)), ms); // 읽는 중(마우스를 올려 둠)이면 조금 더
     fit();
   };
+  let must = false; // '알았어요'를 눌러야 하는 카드 (저절로 접지 않는다)
   return {
+    // 펼친 카드와 겹치는 창이 열리면 카드를 한 줄로 접는다 (r: 그 창의 자리)
+    fold(r) {
+      if (!shown || must || el.classList.contains('fold')) return;
+      const c = el.getBoundingClientRect();
+      if (r.width && r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top) open(false);
+    },
     // step: 튜토리얼에서 다 한 단계 수 · mq: 메인 퀘스트에서 다 한 단계 수 · c: 내 상태 · skipped: 숨김 → 카드를 보여 주거나 숨긴다
     show(step, mq, c, skipped) {
       const card = skipped ? null : cardOf(step, mq, c);
@@ -636,7 +650,8 @@ export function createTutorial(el, { onSkip, onAck, guide = () => false, onGuide
       if (!card.noGuide) el.querySelector('.tut-guide').onclick = onGuide;
       if (card.ack) el.querySelector('.tut-ack').onclick = () => onAck(ackFlag(card.ack));
       const next = prevRank >= 0 && card.rank > prevRank;
-      if (card.ack && !card.ack.ackText) open(true);
+      must = !!card.ack && !card.ack.ackText;
+      if (must) open(true);
       else if (next) open(true, TUT_OPEN);
       else if (prevRank < 0) open(false); // 들어왔을 때
       if (next) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } // 다음 단계로 넘어가면 톡 튀어나온다

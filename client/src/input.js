@@ -86,7 +86,7 @@ const keyAction = (e) => {
   return isEmote(name) === e.ctrlKey ? name : null;
 };
 
-export function createInput({ onAction, onOrbit, onZoom }) {
+export function createInput({ onAction, onOrbit, onZoom, onTap }) {
   const keys = new Set();
   const held = new Set(); // 누르고 있는 행동 키·화면 버튼 (꾹 누르면 연속 공격)
   const joy = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
@@ -153,7 +153,34 @@ export function createInput({ onAction, onOrbit, onZoom }) {
   // ── 마우스: 왼쪽 버튼으로 끌면 시점 회전, 휠로 확대/축소 ──
   const canvas = document.getElementById('game');
   // 마우스 왼쪽 버튼은 시점 돌리기만 한다 (공격은 Z 키로만)
-  const drag = { id: null, x: 0, y: 0 };
+  const drag = { id: null, x: 0, y: 0, touch: false };
+  // 손가락으로 둘러보기: 끈 만큼 시점을 돌린다. 대결장에서 시위를 당기는 동안(쏘기 단추)은 천천히 돌아 겨누기 쉽다
+  const TOUCH_LOOK = 1.6, TOUCH_AIM = 0.8;
+  const startLook = (e, touch) => { drag.id = e.pointerId; drag.x = e.clientX; drag.y = e.clientY; drag.touch = touch; };
+  const moveLook = (e) => {
+    const k = !drag.touch || !fps ? 1 : held.has('attack') ? TOUCH_AIM : TOUCH_LOOK;
+    onOrbit((e.clientX - drag.x) * k, (e.clientY - drag.y) * k);
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+  };
+  // 두 손가락으로 벌리기·오므리기: 확대·축소. 둘을 가까이에 거의 함께 대야 한다 (양손 엄지로 걷기 + 둘러보기와 헷갈리지 않게)
+  const PINCH_MS = 220;
+  const pinch = { a: null, b: null, d: 0 };
+  const pinchGap = () => Math.max(20, Math.hypot(pinch.a.x - pinch.b.x, pinch.a.y - pinch.b.y));
+  const first = { id: null, x: 0, y: 0, at: 0, moved: false }; // 먼저 댄 손가락 (콕 누르기 · 두 손가락 알아보기)
+  const startPinch = (e) => {
+    if (fps || first.id === null || first.moved || performance.now() - first.at > PINCH_MS) return false;
+    if (Math.hypot(e.clientX - first.x, e.clientY - first.y) > Math.max(230, innerWidth * 0.45)) return false;
+    pinch.a = { id: first.id, x: first.x, y: first.y };
+    pinch.b = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    pinch.d = pinchGap();
+    if (joy.id === first.id) dropJoy();
+    if (drag.id === first.id) drag.id = null;
+    first.id = null;
+    canvas.setPointerCapture(e.pointerId);
+    return true;
+  };
+  const dropJoy = () => { joy.id = null; joy.x = joy.y = 0; joy.noRun = false; base.classList.add('hidden'); };
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); onZoom(e.deltaY); }, { passive: false });
 
   // ── 떠 있는 조이스틱: 화면 왼쪽 아무 곳이나 누르면 그 자리에 생김 (터치·펜) ──
@@ -162,14 +189,22 @@ export function createInput({ onAction, onOrbit, onZoom }) {
       // 대결장: 왼쪽 누르기 = 쏘기 (둘러보기는 마우스 움직임). 마우스 잡기(main.js)가 안 되는 브라우저도 있어 잡혔든 아니든 늘 쏜다
       if (fps && e.button === 0) { if (enabled) { held.add('attack'); onAction('attack'); } return; }
       if (e.button !== 0 || drag.id !== null) return;
-      drag.id = e.pointerId;
-      drag.x = e.clientX;
-      drag.y = e.clientY;
+      startLook(e, false);
       canvas.setPointerCapture(e.pointerId);
       return;
     }
-    if (!enabled || joy.id !== null) return;
-    if (e.clientX > innerWidth * 0.6) return; // 오른쪽은 행동 버튼 영역
+    if (!enabled) return;
+    if (pinch.a || startPinch(e)) return;
+    if (joy.id === null && drag.id === null) Object.assign(first, { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now(), moved: false });
+    // 화면 왼쪽은 걷기, 나머지(오른쪽 · 걷는 중에 댄 다른 손가락)는 끌어서 둘러보기. 대결장은 둘러볼 자리가 더 넓다
+    if (joy.id !== null || e.clientX > innerWidth * (fps ? 0.45 : 0.6)) {
+      if (fps) e.preventDefault(); // 뒤따라오는 가짜 마우스 움직임에 시점이 튀지 않게
+      if (drag.id !== null) return;
+      startLook(e, true);
+      canvas.setPointerCapture(e.pointerId);
+      return;
+    }
+    if (fps) e.preventDefault();
     joy.id = e.pointerId;
     joy.ox = e.clientX;
     joy.oy = e.clientY;
@@ -181,10 +216,18 @@ export function createInput({ onAction, onOrbit, onZoom }) {
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerId === first.id && Math.hypot(e.clientX - first.x, e.clientY - first.y) > 12) first.moved = true;
+    const f = pinch.a && [pinch.a, pinch.b].find((p) => p.id === e.pointerId);
+    if (f) {
+      f.x = e.clientX;
+      f.y = e.clientY;
+      const d = pinchGap();
+      onZoom(Math.log(pinch.d / d) / 0.0012); // main.js onZoom 의 빠르기를 되돌려, 벌린 만큼 그대로 커진다
+      pinch.d = d;
+      return;
+    }
     if (e.pointerId === drag.id) {
-      onOrbit(e.clientX - drag.x, e.clientY - drag.y);
-      drag.x = e.clientX;
-      drag.y = e.clientY;
+      moveLook(e);
       return;
     }
     if (e.pointerId !== joy.id) return;
@@ -198,20 +241,27 @@ export function createInput({ onAction, onOrbit, onZoom }) {
   });
   const end = (e) => {
     if (e.pointerType === 'mouse') held.delete('attack');
+    if (pinch.a && (e.pointerId === pinch.a.id || e.pointerId === pinch.b.id)) pinch.a = pinch.b = null;
+    if (e.pointerId === first.id) {
+      if (e.type === 'pointerup' && !fps && !first.moved && performance.now() - first.at < 300) onTap?.(e.clientX, e.clientY);
+      first.id = null;
+    }
     if (e.pointerId === drag.id) drag.id = null;
     if (e.pointerId !== joy.id) return;
-    joy.id = null;
-    joy.x = joy.y = 0;
-    joy.noRun = false;
-    base.classList.add('hidden');
+    dropJoy();
   };
   canvas.addEventListener('pointerup', end);
   canvas.addEventListener('pointercancel', end);
 
-  for (const b of document.querySelectorAll('[data-key]')) {
+  for (const b of document.querySelectorAll('[data-key], #actions .duel-btns [data-act], .touch-emotes [data-act]')) { // 대결장 단추에는 data-key 가 없어 눌러도 아무 일이 없던 것
     const name = b.dataset.act ?? DEFAULT_KEYS[b.dataset.key]; // data-act: 키 없이 행동 이름 바로 (대결장 버튼)
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (enabled) { held.add(name); onAction(name); } });
     for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, () => held.delete(name));
+    if (name !== 'attack') continue;
+    // 대결장 쏘기 단추: 누른 채 밀면 시위를 당기면서 겨눈다 (떼면 쏜다)
+    b.addEventListener('pointerdown', (e) => { if (fps && enabled && e.pointerType !== 'mouse' && drag.id === null) startLook(e, true); });
+    b.addEventListener('pointermove', (e) => { if (e.pointerId === drag.id) moveLook(e); });
+    for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, (e) => { if (e.pointerId === drag.id) drag.id = null; });
   }
 
   // iOS 확대 동작 막기
@@ -228,7 +278,7 @@ export function createInput({ onAction, onOrbit, onZoom }) {
     // 달리기 막기 (마법사 2차 전직: 달리지 못하고 걷기만, 빨리 가려면 텔레포트). 두 번 눌러 달리기·조이스틱 끝까지 밀기 모두 걷기로
     setNoRun(v) { noRun = v; if (v) runDir = null; },
     stopRun() { runBlock = true; runDir = null; joy.noRun = joy.id !== null; }, // 대시 공격 뒤 걷기로: 스틱은 한 번 덜 밀었다가 다시 끝까지 밀어야 달린다
-    enable(v) { enabled = v; if (!v) { keys.clear(); held.clear(); runDir = null; joy.id = null; joy.x = joy.y = 0; base.classList.add('hidden'); } },
+    enable(v) { enabled = v; if (!v) { keys.clear(); held.clear(); runDir = null; joy.id = null; joy.x = joy.y = 0; if (drag.touch) drag.id = null; pinch.a = pinch.b = null; first.id = null; base.classList.add('hidden'); } },
     // 화면 기준 이동 방향: x(오른쪽+), z(아래쪽+), 세기 0~1, 달리기 여부
     read() {
       let x = 0;

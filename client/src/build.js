@@ -1664,6 +1664,12 @@ function roofPerches(p, mesh) {
 
 // ── 공사 창 ──
 // 가방(bag: Map 물건 id → 개수)에서 묶음마다 몇 개 있는지 세어, 낼 수 있는 버튼을 보여 준다
+// 레벨마다 열리는 것 다섯 줄 (✔ 열림 · ▶ 다음 레벨에 열림). '(준비 중)' 은 레벨이 되어도 아직 게임에 없으니 ✔ 를 붙이지 않고 흐리게 둔다 (게시판 창도 같이 쓴다)
+export const isSoon = (t) => t.includes('(준비 중)');
+export const goalRows = (opens, from, lv) => opens.slice(from, from + WOOD_LEVELS).map((t, j) => {
+  const i = from + j, ok = i < lv && !isSoon(t);
+  return `<li class="${ok ? 'ok' : isSoon(t) ? 'soon' : ''}">${ok ? '✔' : i === lv ? '▶' : '○'} Lv${i + 1} ${t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))}</li>`;
+}).join('');
 export function renderBuildPanel(el, { v, id, bag, money = 0, send }) {
   const b = BUILDINGS[id];
   const done = builtAge(v, id);
@@ -1674,7 +1680,7 @@ export function renderBuildPanel(el, { v, id, bag, money = 0, send }) {
   // 레벨마다 열리는 것 (✔ 열림 · ▶ 다음 레벨에 열림). 지금 시대 다섯 개만 (Lv6 부터는 Lv6~10)
   const opens = opensOf(id);
   const from = lv >= WOOD_LEVELS && opens.length > WOOD_LEVELS ? WOOD_LEVELS : 0;
-  if (opens.length) h += `<ul class="build-goal">${opens.slice(from, from + WOOD_LEVELS).map((t, j) => { const i = from + j; return `<li class="${i < lv ? 'ok' : ''}">${i < lv ? '✔' : i === lv ? '▶' : '○'} Lv${i + 1} ${esc(t)}</li>`; }).join('')}</ul>`;
+  if (opens.length) h += `<ul class="build-goal">${goalRows(opens, from, lv)}</ul>`;
   if (done) h += `<p class="inv-help">지금 모습: ${esc(b.ages[lv > WOOD_LEVELS ? 1 : 0].look)}</p>`;
   if (!st) h += `<p class="build-note">다 지었어요! Lv${lv}이 가장 높은 레벨이에요.</p>`;
   else if (!v.open.includes(id)) h += '<p class="build-note">아직 시작할 수 없는 공사예요.<br>선생님이 열어 주시면 지을 수 있어요.</p>';
@@ -1738,17 +1744,25 @@ export function nearSite(x, z) {
 }
 
 // ── 우리반 진행상황 (오른쪽 위): 건물마다 지금 단계와 이번 단계 재료가 얼마나 모였는지 ──
+// 다 지은 건물은 맨 아래에 이름만 접어 둔다 (지금 도울 수 있는 공사가 먼저 보이게)
+let doneOpen = false; // 펼쳐 두었나 (소식이 와서 다시 그려도 그대로)
 export function renderProgress(el, v) {
+  const done = [];
   const rows = Object.entries(BUILDINGS).map(([id, b]) => {
     const lv = buildLevel(v, id);
     const st = siteStep(v, id);
-    const state = !st ? `Lv${lv} 완성` : lv ? `Lv${lv}` : '빈 터';
+    if (!st) { done.push(`<span>${b.name} Lv${lv}</span>`); return ''; }
+    const state = lv ? `Lv${lv}` : '빈 터';
     let need = 0;
     let got = 0;
-    for (const [m, n] of Object.entries(st?.need ?? {})) { if (m === 'coin') continue; need += n; got += Math.min(n, st.got[m] ?? 0); }
-    const note = !st ? '다 지었어요' : !v.open.includes(id) ? '아직 못 지어요' : `${stepNames(st.age, id)[st.s]} 재료 ${got}/${need}`;
-    const pct = st && need ? (got / need) * 100 : st ? 0 : 100;
+    for (const [m, n] of Object.entries(st.need ?? {})) { if (m === 'coin') continue; need += n; got += Math.min(n, st.got[m] ?? 0); }
+    const note = !v.open.includes(id) ? '아직 못 지어요' : `${stepNames(st.age, id)[st.s]} 재료 ${got}/${need}`;
+    const pct = need ? (got / need) * 100 : 0;
     return `<li><div class="nm"><b>${b.name}</b> <small>${state}</small><span>${note}</span></div><div class="bar"><i style="width:${pct}%"></i></div></li>`;
   });
-  el.innerHTML = `<ul>${rows.join('')}</ul>`;
+  const left = rows.join('');
+  el.innerHTML = (left ? `<ul>${left}</ul>` : '<p class="inv-help">지금은 할 공사가 없어요. 모두 다 지었어요!</p>')
+    + (done.length ? `<details class="done-fold"${doneOpen ? ' open' : ''}><summary>다 지은 건물 ${done.length}</summary><div class="chips have">${done.join('')}</div></details>` : '');
+  const d = el.querySelector('.done-fold');
+  if (d) d.ontoggle = () => { doneOpen = d.open; };
 }

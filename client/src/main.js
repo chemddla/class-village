@@ -10,7 +10,7 @@ import {
   TELEPORT, canTeleport, PLAYER_STATUS, hitChance, monAvoid, dodgeChance, monAcc,
 } from '../../shared/world.js';
 import { BUILDINGS, CRAFTED, CRAFT_BY_ID, onNewBridge, NEW_BRIDGES, builtAge, canBuild, waitText, BRIDGE_PLOTS, inBuilt, ageOf, opensOf, WOOD_LEVELS, BUILD_REACH, signOf, buildLevel, standing, petOf, petKey, NET_HP, inRanch, ranchSpot, ranchDropOf } from '../../shared/ages.js';
-import { createBuildSites, renderBuildPanel, renderProgress, nearSite, museumStepY } from './build.js';
+import { createBuildSites, renderBuildPanel, renderProgress, isSoon, nearSite, museumStepY } from './build.js';
 import { renderShopPanel, renderFlowerPanel, renderMakePanel, renderPharmPanel, renderForgePanel, createTutorial, tutAdvance, tutGo, TUT, MAIN, MAIN_FLAT, mainAdvance, mainGo, mainLock, mainTalkOf, mainHint, fmtC } from './shop.js';
 import { FURN_TAB_LIST, getFurnTab, setFurnTab, renderFurnPanel, houseIcon, createHomes, renderHomePanel, renderHallPanel, createRoomView, renderDecoPanel } from './home.js';
 import { DAILY, dailyBonus, dailyNext } from '../../shared/daily.js';
@@ -494,9 +494,12 @@ function jumpLift() {
   const s = THREE.MathUtils.clamp((u - 0.08) / 0.7, 0, 1);
   return JUMP_LIFT * 4 * s * (1 - s);
 }
+// 던전·경주장·대결장 안에서는 레이드에 들어갈 수 없으니 레이드 단추를 숨긴다 (style.css body.no-raid)
+const markPlace = () => document.body.classList.toggle('no-raid', onDungeon || onRace || onArena);
 let onRace = false;
 function showRace(on) {
   onRace = on;
+  markPlace();
   race.group.visible = on;
   village.group.visible = !onField && !inRoom && !on; // 경주장에서는 마을을 숨긴다 (바다 너머라 멀리 보이지 않게)
   document.getElementById('minimap').classList.toggle('hidden', on || !!inRoom);
@@ -532,6 +535,7 @@ const HIT_SHAKE = { time: 0.35, freq: 50, rot: 0.02, roll: 0.03 }; // 초 · 떨
 // 대결장 안에서는 화살 수를 저장하지 않으니 (setArrows), 대결장에서 창을 닫아도 원래 화살 수가 남는다
 function showArena(on) {
   onArena = on;
+  markPlace();
   local.reloadAt = 0;
   ui.mp.classList.toggle('hidden', on); // 대결장에서는 대결 체력만 (MP·EXP 숨김)
   ui.xp.classList.toggle('no-xp', on); // 고리는 레벨이 있어 남기고 경험치 칠·딱지만 숨긴다
@@ -626,25 +630,34 @@ const FPS_KEYS = [
   ['쓰러졌을 때 (관전)', [['스페이스바 · 왼쪽 클릭', '다른 친구 보기'], ['마우스 움직이기', '둘러보기']]],
   ['그 밖에', [['Esc', '메뉴 열기 (마우스 풀기)']]],
 ];
+// 손가락으로 하는 기기(태블릿·휴대폰): 화면 단추로 하는 법
+const FPS_TOUCH = [
+  ['움직이기', [['화면 왼쪽 밀기', '걷기 (끝까지 밀면 달리기)'], ['점프 단추', '점프'], ['앉기 단추 꾹', '앉기 (숨기 좋아요)']]],
+  ['활 쏘기', [['화면 오른쪽 밀기', '둘러보기'], ['쏘기 단추 꾹', '시위 당기기'], ['누른 채 밀기', '겨누기'], ['쏘기 단추 떼기', '쏘기'], ['채우기 단추', '화살 채우기']]],
+  ['쓰러졌을 때 (관전)', [['점프 단추', '다른 친구 보기'], ['화면 오른쪽 밀기', '둘러보기']]],
+  ['그 밖에', [['메뉴 단추', '메뉴 열기']]],
+];
+const touchFirst = () => matchMedia('(pointer: coarse)').matches; // 손가락이 주된 기기 (마우스도 있는 노트북은 아님)
 const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`); // 방 이름(학생 이름)을 그대로 넣지 않게
+let duelPhWas = null; // 지난 장면의 대결 단계
 const fpsMenuOpen = () => !fpsMenu.classList.contains('hidden');
-// view: 'main' 메뉴 · 'keys' 조작키 · 'first' 처음 들어왔을 때 조작키 · 'quit' 기권 확인
+// view: 'main' 메뉴 · 'keys' 조작키 · 'first' 처음 들어왔을 때 조작키 (관전 묶음은 빼고 짧게, 싸움이 시작되면 저절로 닫힌다) · 'quit' 기권 확인
 function openFpsMenu(view = 'main') {
-  const keys = FPS_KEYS.map(([title, rows]) => `<section class="fps-keys"><h4>${title}</h4>${rows.map(([k, t]) => `<div><kbd>${k}</kbd><span>${t}</span></div>`).join('')}</section>`).join('');
+  const keys = (touchFirst() ? FPS_TOUCH : FPS_KEYS).filter(([title]) => view !== 'first' || !title.startsWith('쓰러졌을 때')).map(([title, rows]) => `<section class="fps-keys"><h4>${title}</h4>${rows.map(([k, t]) => `<div><kbd>${k}</kbd><span>${t}</span></div>`).join('')}</section>`).join('');
   const info = duel.info();
   const where = info ? `<p class="fps-where">${escHtml(info.name)} · <b>${info.kind}</b></p>` : '';
   fpsMenu.dataset.view = view;
   fpsMenu.innerHTML = view === 'first'
-    ? `<h3>활쏘기 대결 조작법</h3>${keys}<p class="party-note">화면을 한 번 누르면 마우스로 둘러볼 수 있어요</p>
+    ? `<h3>활쏘기 대결 조작법</h3>${keys}${touchFirst() ? '' : '<p class="party-note">화면을 한 번 누르면 마우스로 둘러볼 수 있어요</p>'}
        <button type="button" class="party-main" data-act="resume">알겠어요!</button>`
     : view === 'keys'
-      ? `<h3>조작키</h3>${keys}<div class="party-btns"><button type="button" data-act="main">← 뒤로</button><button type="button" class="party-main" data-act="resume">계속하기</button></div>`
+      ? `<h3>${touchFirst() ? '조작법' : '조작키'}</h3>${keys}<div class="party-btns"><button type="button" data-act="main">← 뒤로</button><button type="button" class="party-main" data-act="resume">계속하기</button></div>`
       : view === 'quit'
         ? `<h3>방에서 나갈까요?</h3><p class="party-note">광장으로 돌아가요.<br>대결 중이면 우리 팀 친구가 한 명 줄어요</p>
            <div class="party-btns"><button type="button" data-act="main">아니요</button><button type="button" class="party-main quit" data-act="quit">나가기</button></div>`
         : `<h3>메뉴</h3>${where}
            <button type="button" class="party-main" data-act="resume">▶ 계속하기</button>
-           <button type="button" data-act="keys">조작키 보기</button>
+           <button type="button" data-act="keys">${touchFirst() ? '조작법' : '조작키'} 보기</button>
            <button type="button" class="out" data-act="ask">방 나가기</button>`;
   if (!fpsMenuOpen()) {
     fpsMenu.classList.remove('hidden');
@@ -3731,6 +3744,7 @@ showMap(false);
 // 던전에 들어가고 나옴: 던전 땅·숲만 보이고 들판(나무·몬스터·보스)은 숨긴다. 들어가면 서버에 판 상태를 묻는다
 function showDungeon(on) {
   onDungeon = on;
+  markPlace();
   dungeon.enter(on && me ? dgSlot(me.x, me.z) : -1);
   showMap(onField);
   $id('minimap').classList.toggle('hidden', on || !!inRoom); // 던전 지도는 아직 없다
@@ -4335,7 +4349,7 @@ function renderInv() {
 
   const help = document.createElement('p');
   help.className = `inv-help inv-info${invInfo ? '' : ' tip'}`; // 방금 한 일은 늘, 사용법은 ? 를 눌렀을 때만
-  help.textContent = brText(invInfo || '무기·도구·방어구: 누르거나 우클릭하면 장착해요\n버리기: 땅으로 끌어요 (Shift+누르기: 여러 개)\n모으기: 과일·줍기 X · 물고기·곤충 G', 30);
+  help.textContent = brText(invInfo || `무기·도구·방어구: 누르거나 우클릭하면 장착해요\n버리기: ${touchFirst() ? '꾹 눌러요' : '땅으로 끌어요 (Shift+누르기: 여러 개)'}\n모으기: 과일·줍기 X · 물고기·곤충 G`, 30);
   ui.inv.appendChild(help);
 }
 
@@ -4367,7 +4381,8 @@ function bldTabs(el, id, back = null) {
   bar.innerHTML = `<button type="button" class="${onBuild ? '' : 'on'}">${fn.label}</button><button type="button" class="${onBuild ? 'on' : ''}">건물 업그레이드</button>`;
   bar.children[0].onclick = () => { if (onBuild) fn.open(); };
   bar.children[1].onclick = () => { if (onBuild) return; fn.leave?.(); openBuild(id, me && { x: me.x, z: me.z }, back); };
-  el.prepend(bar);
+  const x = el.querySelector(':scope > .win-x');
+  if (x) x.after(bar); else el.prepend(bar); // 닫기 단추가 늘 맨 위 오른쪽에 오게
 }
 // 건물마다 창구는 하나, 창 위 탭 한 줄 = [세부 탭들 … | 건물 업그레이드] (2026-12-20 · 마을회관처럼)
 //   kind: 여는 창 (openShop) · tabs(): [[열쇠, 글]] · get/set: 고른 세부 탭. 창 안쪽의 예전 탭 줄(.sub-tabs)은 치운다
@@ -4901,6 +4916,7 @@ function useSlot(i) {
   useSkill(id);
 }
 // 오른쪽 Z 공격 버튼은 무기를 하나라도 가져야, 스킬 칸 버튼은 무기가 있고 그 칸 스킬을 배웠어야 보인다 (처음에는 모두 없다)
+const dodgeLabel = document.querySelector('#dodge-btn > span'); // 마법사 2차 전직은 구르기 대신 텔레포트
 const attackBtn = document.querySelector('#actions [data-key="KeyZ"]');
 const skillBtnState = []; // 칸마다 마지막으로 그린 대기 시간 표시
 const skillIco = (id, s) => ICO[id] ?? ei(s.icon); // 스킬 그림: 따로 그린 것(icons.js)이 있으면 그것
@@ -5356,13 +5372,14 @@ function renderMail() {
 }
 // 칭호 (shared/title.js): 메뉴 → 칭호 · 얻은 칭호 하나를 달면 이름 위에 뜨고 효과가 붙는다 (다시 누르면 뗀다)
 const titlePanel = $id('title-panel');
-let titleTab = 'all'; // 칭호 창 탭: 'all' · 얻은 것 'got' · 분류 (TITLE_CATS)
+let titleTab = ''; // 칭호 창 탭 ('' = 아직 안 고름: 얻은 것이 있으면 얻은 것부터, 없으면 전체): 'all' · 얻은 것 'got' · 분류 (TITLE_CATS)
 function renderTitles() {
   if (titlePanel.classList.contains('hidden')) return;
   // 서버가 보낸 내 Player 칸을 그대로 (레벨·직업·도감·돈·옷·도구·방어구·강화·가방·던전·메인 퀘스트) · 집 Lv 은 집 목록에서
   const me0 = room?.state.players.get(room.sessionId) ?? { xp: myXp, job: myJob, j2: myJ2, dex, dc: myDc, tt: myTitleTimes };
   const all = Object.keys(TITLES);
   const got = all.filter((id) => titleOk(id, me0, Date.now(), { hl: myHome()?.lv ?? 0 }));
+  if (!titleTab) titleTab = got.length ? 'got' : 'all';
   const ids = all.filter((id) => (titleTab === 'all' ? true : titleTab === 'got' ? got.includes(id) : TITLES[id].cat === titleTab));
   const tabs = [['all', '전체'], ['got', '얻은 것'], ...Object.entries(TITLE_CATS)].map(([k, name]) => {
     const n = k === 'all' ? all : k === 'got' ? got : all.filter((id) => TITLES[id].cat === k);
@@ -5825,20 +5842,23 @@ function renderPeekMenu() {
     <button type="button" data-peek="party"${a.off ? ' disabled' : ''}>${ei('🤝')} ${a.label}</button>
     <button type="button" data-peek="trade"${tr.off ? ' disabled' : ''}>${ICO.trade} ${tr.label}</button>`;
 }
-canvas.addEventListener('contextmenu', (e) => {
+let peekAt = 0; // 메뉴를 연 때: 손가락으로 콕 눌러 열면 뒤따라오는 '누름'이 막 뜬 메뉴 단추를 누르지 않게
+function openPeekMenu(cx, cy) {
   if (onArena || !room || !me) return;
-  peekSid = pickOther(e.clientX, e.clientY);
+  peekSid = pickOther(cx, cy);
   if (!peekSid) return;
+  peekAt = performance.now();
   party.refresh(); // 그 친구가 어느 파티인지 새로 묻는다 (오면 메뉴를 다시 그린다)
   renderPeekMenu();
   peekMenu.classList.remove('hidden');
-  peekMenu.style.left = `${Math.max(8, Math.min(e.clientX, innerWidth - peekMenu.offsetWidth - 8))}px`;
-  peekMenu.style.top = `${Math.max(8, Math.min(e.clientY, innerHeight - peekMenu.offsetHeight - 8))}px`;
-});
+  peekMenu.style.left = `${Math.max(8, Math.min(cx, innerWidth - peekMenu.offsetWidth - 8))}px`;
+  peekMenu.style.top = `${Math.max(8, Math.min(cy, innerHeight - peekMenu.offsetHeight - 8))}px`;
+}
+canvas.addEventListener('contextmenu', (e) => openPeekMenu(e.clientX, e.clientY)); // 마우스 오른쪽 단추 (손가락은 콕 누르기: input.js onTap)
 addEventListener('pointerdown', (e) => { if (!peekMenu.contains(e.target)) peekMenu.classList.add('hidden'); }, true); // 메뉴 밖을 누르면 닫는다
 peekMenu.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-peek]');
-  if (!b || b.disabled) return;
+  if (!b || b.disabled || performance.now() - peekAt < 400) return;
   peekMenu.classList.add('hidden');
   if (b.dataset.peek === 'info') { peekPanel.classList.remove('hidden'); renderPeek(); }
   else if (b.dataset.peek === 'trade') tradeUi.ask(peekSid);
@@ -6934,6 +6954,27 @@ ui.inv.addEventListener('click', (e) => {
   e.stopPropagation(); // 그 칸을 그냥 누른 것(먹기·들기 등)은 하지 않는다
   openToss(c.dataset.key, c.getBoundingClientRect());
 }, { capture: true });
+// 손가락으로는 끌어다 버리기·Shift 가 안 되니, 가방 물건을 꾹(0.55초) 누르면 버리기 칸을 연다
+let bagTouch = false;
+let bagHeld = false;
+let bagHold = 0;
+let bagAt = [0, 0];
+const stopBagHold = () => clearTimeout(bagHold);
+ui.inv.addEventListener('pointerdown', (e) => {
+  bagTouch = e.pointerType !== 'mouse';
+  bagHeld = false;
+  stopBagHold();
+  const c = bagTouch && e.target.closest('.inv-grid [data-key]');
+  if (!c || !tossWhat(c.dataset.key)) return;
+  const { key } = c.dataset;
+  const r = c.getBoundingClientRect();
+  bagAt = [e.clientX, e.clientY];
+  bagHold = setTimeout(() => { bagHeld = true; openToss(key, r); }, 550);
+}, { capture: true });
+ui.inv.addEventListener('pointermove', (e) => { if (Math.hypot(e.clientX - bagAt[0], e.clientY - bagAt[1]) > 10) stopBagHold(); }, { capture: true });
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, stopBagHold, { capture: true });
+ui.inv.addEventListener('dragstart', (e) => { if (bagTouch) { e.preventDefault(); e.stopPropagation(); } }, { capture: true }); // 꾹 누르기와 겹치지 않게
+ui.inv.addEventListener('click', (e) => { if (bagHeld) { bagHeld = false; e.preventDefault(); e.stopPropagation(); } }, { capture: true }); // 꾹 누른 뒤 떼는 것은 먹기·들기가 아니다
 // 창 제목 옆 ? : 그 창의 사용법 글을 여닫는다 (lines.js TIP_BTN)
 document.addEventListener('click', (e) => e.target.closest?.('[data-tip]')?.closest('.card')?.classList.toggle('tips'));
 // 펼치는 칸(우리반 진행상황·조작키)의 ✕: 접는다
@@ -6950,7 +6991,10 @@ for (const [panel, close] of [[ui.inv], [dexPanel], [infoPanel], [skillPanel], [
   x.addEventListener('click', () => (close ? close() : panel.classList.add('hidden')));
   const attach = () => { if (x.parentNode !== panel) panel.prepend(x); };
   attach();
-  new MutationObserver(attach).observe(panel, { childList: true });
+  new MutationObserver((ms) => {
+    attach();
+    if (ms.some((m) => m.type === 'attributes') && !panel.classList.contains('hidden')) tut.fold(panel.getBoundingClientRect()); // 창이 열리면 겹치는 안내 카드를 접는다
+  }).observe(panel, { childList: true, attributes: true, attributeFilter: ['class'] });
 }
 // 창 끌어 옮기기: 메뉴에서 여는 창(가방·도감·내 정보·스킬·퀘스트·꾸미기·진행상황·조작키)과 공사 창.
 // 제목줄은 잡자마자 끌린다. 창의 빈 곳(버튼·입력칸·칸 안 물건이 아닌 곳)도 잡고 6px 넘게 움직이면 끌린다:
@@ -7231,6 +7275,7 @@ const input = createInput({
         return;
       }
       if (local.actLeft > 0) return;
+      if (onRace) { toast('경주장에서는 도구를 쓸 수 없어요'); return; } // 물이 가까워 달리다 말고 낚시를 하던 것
       // 눈덩이를 굴리는 중이면 G = 내려놓아 몸통 · 몸통 곁이면 머리 얹기 (server/snow.js)
       if (room?.state.players.get(room.sessionId)?.sb) { holdTool(0); room.send('snow'); local.snowAct = true; startAct(ANIM.GATHER); return; }
       // 땅에 놓인 눈덩이 곁이면 G = 잡아서 굴리기 (고양이·꽃 곁에 있어도 눈덩이 먼저)
@@ -7270,6 +7315,7 @@ const input = createInput({
     camGoal.pitch = THREE.MathUtils.clamp(camGoal.pitch + dy * 0.004, CAM_PITCH_MIN, 1.3);
     saveCam();
   },
+  onTap: (x, y) => { if (!local.talk) openPeekMenu(x, y); }, // 손가락으로 친구를 콕: 친구 메뉴
   onZoom(dy) {
     camGoal.zoom = THREE.MathUtils.clamp(camGoal.zoom * Math.exp(dy * 0.0012), ZOOM_MIN, ZOOM_MAX);
     saveCam();
@@ -8570,7 +8616,7 @@ function attach(r) {
     if (!b || typeof lv !== 'number') return;
     const opened = opensOf(id)[lv - 1]; // 이번 레벨에 열린 것
     const look = lv === WOOD_LEVELS + 1 ? ` 이제 ${ageOf(2).name} 모습이에요!` : ''; // Lv6: 판자·돌블록 건물
-    toast(`${b.name} Lv${lv}!${look}${opened ? ` 새로 열림: ${opened}` : ''} (${who} 친구가 마지막 재료를 냈어요)`);
+    toast(`${b.name} Lv${lv}!${look}${opened && !isSoon(opened) ? ` 새로 열림: ${opened}` : ''} (${who} 친구가 마지막 재료를 냈어요)`);
   });
   r.onMessage('buildNo', (why) => toast(`${why}`));
   // 마을 창고 (server/store.js): 넣고 꺼낼 때마다 창고만 · 개설·레벨 올리기는 마을 전체(village)와 함께
@@ -9595,7 +9641,9 @@ function updateMe(dt) {
   local.lifeTimer -= dt;
   if (local.lifeTimer <= 0) {
     local.lifeTimer = 0.2;
-    showLife(TOOLS[local.equip] === 'net' || TOOLS[local.equip] === 'shovel' ? TOOLS[local.equip] : findLife(me.x, me.z, lifeSpots, hasLifeTool)?.tool ?? null); // 잠자리채를 들면 G = 휘두르기
+    showLife(onRace ? null : TOOLS[local.equip] === 'net' || TOOLS[local.equip] === 'shovel' ? TOOLS[local.equip] : findLife(me.x, me.z, lifeSpots, hasLifeTool)?.tool ?? null); // 잠자리채를 들면 G = 휘두르기
+    const dodgeName = canTeleport(myJob, myJ2) ? '텔레포트' : '구르기';
+    if (dodgeLabel.textContent !== dodgeName) dodgeLabel.textContent = dodgeName;
     const grab = nearDrop(me.x, me.z);
     const door = !grab && !onField && doorNear(me.x, me.z);
     const shopNear = !grab && !door && !onField && (counter.near(me.x, me.z) ? 'shop' : flowerBench.near(me.x, me.z) ? 'flower' : museumDesk.near(me.x, me.z) ? 'museum' : bench.near(me.x, me.z) ? 'make' : furnBench.near(me.x, me.z) ? 'furn' : pharmBench.near(me.x, me.z) ? 'pharm' : orchardBench.near(me.x, me.z) ? 'orchard' : ranchBench.near(me.x, me.z) ? 'ranch' : forgeBench.near(me.x, me.z) ? 'forge' : cafeBench.near(me.x, me.z) ? 'cafe' : gachaBench.near(me.x, me.z) ? 'gacha' : trainBench.near(me.x, me.z) ? 'train' : easel.near(me.x, me.z) ? 'art' : hallDesk.near(me.x, me.z) ? 'desk' : boardSpot.near(me.x, me.z) ? 'board' : storeChest.near(me.x, me.z) ? 'store' : !inRoom && donateBox.near(me.x, me.z) ? 'donate' : myLot && !inRoom && (nearAt(myHome()?.at, me.x, me.z, 0.8) || inMyYard(me.x, me.z)) ? 'home' : myLot && inRoom === myLot ? 'deco' : null);
@@ -9653,6 +9701,11 @@ function updateMe(dt) {
   if (dungeon.picker.shown && (onDungeon || dgD > 2.5)) dungeon.picker.close();
   race.checkPlay(me);
   duel.step(me);
+  const duelPh = onArena ? duel.phase() : null;
+  if (duelPh !== duelPhWas) {
+    if (duelPhWas === 'lobby' && duelPh === 'ready' && fpsMenuOpen() && fpsMenu.dataset.view === 'first') { closeFpsMenu(); toast(touchFirst() ? '조작법은 메뉴 단추에서 다시 볼 수 있어요' : '조작키는 메뉴(Esc)에서 다시 볼 수 있어요'); } // 조작법을 읽는 사이 시작했다: 화면을 비켜 준다
+    duelPhWas = duelPh;
+  }
   if (onArena) {
     // 쓰러짐: 라운드가 끝날 때까지 벌러덩 (움직이지도 쏘지도 못한다). 다시 서면 그만
     const down = duel.down();

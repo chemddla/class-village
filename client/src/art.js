@@ -13,7 +13,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 // ── 이젤 창 (상점 창 자리) ──
 export function renderArtPanel(el, { gallery, mine, lv, onDraw, onPhoto, onDel }) {
   const me = gallery && mine ? gallery[mine] : null, n = gallery ? Object.keys(gallery).length : 0;
-  el.innerHTML = `<h3>미술관 Lv${lv} <small>내 그림 한 장을 벽 액자에 걸어요 · 걸린 그림 <b>${gallery ? n : '…'} / ${GALLERY_FRAMES.length}</b></small></h3>
+  el.innerHTML = `<h3>미술관 Lv${lv} <small>걸린 그림 <b>${gallery ? n : '…'} / ${GALLERY_FRAMES.length}</b></small></h3>
     ${me ? `<img class="art-mine" alt="내 그림" src="${esc(me.img)}"><p class="inv-help">지금 걸린 내 그림이에요 (좋아요 ${me.like.length} · 댓글 ${me.say.length}). 새로 걸거나 고쳐 걸면 이 그림과 바뀌고, 좋아요와 댓글도 새로 시작해요</p>` : '<p class="inv-help">아직 건 그림이 없어요. 직접 그리거나, 종이에 그린 그림을 사진으로 찍어 올려요</p>'}
     <div class="art-btns">
       <button data-art="draw">${ICO.brush}<span>${me ? '새로 그리기' : '그림 그리기'}</span></button>

@@ -51,6 +51,7 @@
     <div class="emotes">
       <button type="button" id="talk-btn" class="hidden" data-key="KeyH"><i data-ico="talk"></i><span>H 이야기</span></button>
       <button type="button" data-key="KeyZ"><i data-ico="attack"></i><span>Z 공격</span></button>
+      <button type="button" id="dodge-btn" data-key="Space"><i data-ico="wind"></i><span>구르기</span></button>
       <button type="button" data-key="KeyV"><i data-ico="camera"></i><span>V 시점</span></button>
     </div>
     <!-- 스킬 칸 여덟: 윗줄 Q·W·E·R, 아랫줄 A·S·D·F (키보드 자리 그대로). 넣을 스킬은 스킬 창(K)에서 고른다. 비었거나 아직 못 쓰는 칸은 숨긴다 (main.js showCombatBtns) -->
@@ -75,13 +76,13 @@
     </div>
     <!-- 활쏘기 대결장 버튼 (대결장에서만 보이고 위 두 줄은 숨는다): 활쏘기 조작키 그대로 -->
     <div class="duel-btns top">
-      <button type="button" data-act="menu"><i data-ico="menu"></i><span>Esc 메뉴</span></button>
-      <button type="button" data-act="lifeTool"><i data-ico="reload"></i><span>R 채우기</span></button>
+      <button type="button" data-act="menu"><i data-ico="menu"></i><span><em class="pc">Esc </em>메뉴</span></button>
+      <button type="button" data-act="lifeTool"><i data-ico="reload"></i><span><em class="pc">R </em>채우기</span></button>
     </div>
     <div class="duel-btns">
-      <button type="button" class="small" data-act="crouch"><i data-ico="crouch"></i><span>Ctrl 앉기</span></button>
-      <button type="button" class="small" data-act="jump"><i data-ico="jump"></i><span>Space 점프</span></button>
-      <button type="button" data-act="attack"><i data-ico="shoot"></i><span>클릭 쏘기</span></button>
+      <button type="button" class="small" data-act="crouch"><i data-ico="crouch"></i><span><em class="pc">Ctrl </em>앉기</span></button>
+      <button type="button" class="small" data-act="jump"><i data-ico="jump"></i><span><em class="pc">Space </em>점프</span></button>
+      <button type="button" data-act="attack"><i data-ico="shoot"></i><span><em class="pc">클릭 </em>쏘기</span></button>
     </div>
   </div>
   <!-- 아래쪽 줄: 지금 든 생활 도구 하나. T 나 칸을 눌러 장비 창 차례대로 바꿔 든다 (무기는 장비 창에서) -->
@@ -127,6 +128,8 @@
       <button id="look-btn" class="hidden" type="button"><span>꾸미기 <kbd data-bind="look">L</kbd></span></button>
       <button id="keyset-btn" class="hidden" type="button"><span>키 설정</span></button>
       <button id="quality-btn" class="hidden" type="button" title="느려서 낮춰 둔 화질을 처음대로 되돌려요"><span>화질 되돌리기</span></button>
+      <!-- 몸짓: 자판은 Ctrl+1~4, 손가락으로 하는 기기는 여기서 -->
+      <div class="touch-emotes"><button type="button" data-act="emote1">인사</button><button type="button" data-act="emote2">환호</button><button type="button" data-act="emote3">깜짝</button><button type="button" data-act="emote4">벌러덩</button></div>
       <button id="unstuck-btn" class="hidden" type="button" title="벽이나 물건 사이에 끼었나요? 누르면 가까운 빈자리로 옮겨 줘요. 1분에 한 번 쓸 수 있어요"><span>끼임 탈출 <kbd data-bind="unstuck">\</kbd></span></button>
     </div>
   </div>

@@ -92,10 +92,10 @@ export function createClawGame({ getRoom, setInput, toast }) {
     <div class="claw-view"><canvas></canvas><p class="claw-msg"></p></div>
     <div class="claw-ctl">
       <div class="claw-pad"><button type="button" data-d="up">↑</button><button type="button" data-d="left">←</button><button type="button" data-d="down">↓</button><button type="button" data-d="right">→</button></div>
-      <button type="button" class="claw-drop">X 내리기</button>
+      <button type="button" class="claw-drop"><em class="pc">X </em>내리기</button>
       <div class="claw-after hidden"><button type="button" class="claw-again">한 판 더 (${GACHA_PRICE}원)</button><button type="button" class="claw-quit">그만하기</button></div>
     </div>
-    <p class="claw-help">방향키로 집게를 옮기고 X로 내려요 · 바닥의 집게 그림자를 인형 한가운데에 맞춰요</p></div>`;
+    <p class="claw-help">화살표로 집게를 옮기고 내리기를 눌러요 · 바닥의 집게 그림자를 인형 한가운데에 맞춰요</p></div>`;
   document.body.append(root);
   const $ = (q) => root.querySelector(q);
   const canvas = $('canvas'), msg = $('.claw-msg'), timeEl = $('.claw-time');
