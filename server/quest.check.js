@@ -209,9 +209,9 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
 {
   const { CATS } = await import('../shared/cats.js');
   assert.ok(MAIN_QUEST.every((c) => CATS.some((k) => k.coat === c.cat)), '부탁하는 고양이가 모두 있음');
-  // 이야기 (client/src/talks.js): 장마다 · 단계마다 빠짐없이, 고양이 말은 40자 안
+  // 이야기 (client/src/talks.js): 장·단계 수가 같고, 고양이 말은 40자 안
   const { QUEST_TALKS } = await import('../client/src/talks.js');
-  assert.deepEqual(QUEST_TALKS.map((t) => t.steps.length), MAIN_QUEST.map((c) => c.xp.length), '단계마다 이야기 한 줄');
+  assert.deepEqual(QUEST_TALKS.map((t) => t.steps.length), MAIN_QUEST.map((c) => c.xp.length), '단계 수만큼 (할 말이 없으면 빈 줄)');
   for (const t of QUEST_TALKS) for (const l of [t.take, t.wait, t.done]) assert.ok(l.length && l.every((s) => s.length <= 40), l.join(' / '));
   const end = mainFirst(1);
   const p = { xp: xpAt(1), job: '', j2: '', sk: '', qk: 0, mq: 0, mt: 0, tut: TUT_STEPS };
