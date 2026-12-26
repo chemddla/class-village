@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
-  WORLD, HALF, LAKES, lakeEdge, lakeDist, terrainH, PLOTS, plotSign, HOUSE_ZONES, inLot, onRoad, roadIn, planRoadLv, planRoadIn, townLotAt, BRIDGE, PLAZA, PLAZA_PAVED, RIVER_HALF_WIDTH, riverCenterZ,
+  WORLD, HALF, LAKES, lakeEdge, lakeDist, terrainH, PLOTS, plotSign, HOUSE_ZONES, inLot, roadIn, planRoadLv, planRoadIn, townLotAt, BRIDGE, PLAZA, PLAZA_PAVED, RIVER_HALF_WIDTH, riverCenterZ,
   islandN, shoreN, islandRadius, BEACH, FISH, FISH_APPROACH, LURE_HESITATE, NIBBLE_MS, shadowLen, rollFish, NOTICE,
   fruitOf, FIELD_POND, MUSHROOMS, inField, FRUIT_MAX, PORTALS, WOOD_BY_ID, LIFE_SPOTS, STONE_BY_ID, rockStone, DIG_HOLE, ROCKS_GONE, TREES_DOWN,
   FOSSIL_BY_ID, FLOWER_BY_ID, SEED_BY_ID, FLOWER_COLORS, WILD_ROSE_COLORS, balloonAt, BUG_BY_ID, GIFT_TIERS, giftTier,

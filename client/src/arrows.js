@@ -37,7 +37,7 @@ const STAR_SPIN = 28; // 날아가는 표창이 도는 빠르기 (라디안/초)
 const MAX = 40; // 한꺼번에 있을 수 있는 화살 수 (넘으면 오래된 것부터 치운다)
 
 const v = new THREE.Vector3();
-// 마법 에너지 볼 (시안 bolt.html ④ 에서 도는 빛을 뺀 것): 하얀 심 + 흐린 파란 겉껍질
+// 마법 에너지 볼 (시안 ④ 에서 도는 빛을 뺀 것): 하얀 심 + 흐린 파란 겉껍질
 // 조명 없이도 밝고, 모든 볼이 모양·재질을 나눠 쓴다. +Z 가 날아가는 쪽 (place 가 lookAt 으로 돌린다)
 const BOLT_PARTS = [
   [new THREE.SphereGeometry(0.08, 12, 8), new THREE.MeshBasicMaterial({ color: '#f4fdff' })],

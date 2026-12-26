@@ -470,7 +470,6 @@ export function createAkeo({ fxParent = null, onDone = null, outlineScale = 1 } 
     }
   }
   // 자주 쓰는 묶음
-  const footAt = (o) => { const p = C.at(o, 0, 0, 0); return p; };
   const splash = (obj, n, sp = 0.35, y = 0.01) => spray(C.at(obj, 0, y, 0), n, { sp, up: 0.5 });
   const quake = (p, big = 1) => { // 쿵: 큰 충격파 두 겹 + 물왕관
     ring(p.x, p.z, 0.04 * big, 0.42 * big, { life: 0.7, op: 0.75 });

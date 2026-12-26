@@ -5,7 +5,7 @@ import { PLAN_ROADS, PLAN_SQUARES, PLAN_PLOTS, PLAZA_PLAN, roadPath } from './to
 import { inArena, arenaBlocked } from './duel.js';
 import { inDungeon, dungeonBlocked, DG_GATE, DUNGEONS } from './dungeon.js';
 import { inRaid, raidBlocked, RAID_EXIT, RAID_PILLARS } from './raid.js';
-import { inSwamp, swampBlocked, SWAMP_ENTRY, addSwampCollider, SWAMP, SWAMP_MAP, SWAMP_NEST, SWAMP_DG, SWAMP_MONSTERS, nearSwampBoss, swampEdge, swampPathDist, SWAMP_PATH_HALF, swampDepth, swampZone } from './swamp.js';
+import { inSwamp, swampBlocked, SWAMP_ENTRY, addSwampCollider, SWAMP, SWAMP_MAP, SWAMP_DG, SWAMP_MONSTERS, nearSwampBoss, swampEdge, swampPathDist, SWAMP_PATH_HALF, swampDepth, swampZone } from './swamp.js';
 import { inDesert, desertBlocked, desertHeight, DESERT, DESERT_ENTRY, addDesertCollider } from './desert.js';
 import { inForest, forestBlocked, FOREST_ENTRY, addForestCollider, FOREST_SPRINGS, forestSpringAt, FOREST, forestEdge, forestDepth, forestZone, forestPathDist, FOREST_PATH_HALF, FOREST_DEEP, FOREST_POND, FOREST_DG, FOREST_BOSSES, FOREST_MONSTERS, FOREST_WALLS, FOREST_MOBS, FOREST_ZONES } from './forest.js';
 
@@ -1387,7 +1387,9 @@ export function lakeEdge(l, a) {
 export function lakeDist(x, z) {
   let best = Infinity;
   for (const l of LAKES) {
-    const d = Math.hypot(x - l.x, z - l.z) - lakeEdge(l, Math.atan2(z - l.z, x - l.x));
+    const far = Math.hypot(x - l.x, z - l.z);
+    if (far - l.r * 1.2 >= best) continue; // 물결친 가장자리는 r 의 1.19배까지라, 더 가까운 호수를 이미 찾았으면 각도를 셈하지 않는다
+    const d = far - lakeEdge(l, Math.atan2(z - l.z, x - l.x));
     if (d < best) best = d;
   }
   return best;

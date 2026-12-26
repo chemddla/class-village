@@ -235,6 +235,7 @@ export function mergeOutlines(root, skip = () => false, isJoint = () => true) {
 // shortcut: 부품을 개별로 숨기거나 움직이는 연출은 묶인 뒤에는 할 수 없다, 필요해지면 그 부품을 skip 으로 뺀다
 const pixels = new WeakMap();
 const texel = new THREE.Color();
+const LINEAR = Float64Array.from({ length: 256 }, (_, i) => new THREE.Color().setRGB(i / 255, 0, 0, THREE.SRGBColorSpace).r); // 그림 색 0~255 → 선형 값 (꼭짓점마다 거듭제곱을 다시 셈하지 않게)
 function sample(tex, u, v) {
   let d = pixels.get(tex);
   if (!d) {
@@ -245,7 +246,8 @@ function sample(tex, u, v) {
   const x = Math.min(d.w - 1, Math.floor((u - Math.floor(u)) * d.w));
   const y = Math.min(d.h - 1, Math.max(0, Math.floor((1 - v) * d.h)));
   const i = (y * d.w + x) * 4;
-  return texel.setRGB(d.data[i] / 255, d.data[i + 1] / 255, d.data[i + 2] / 255, THREE.SRGBColorSpace);
+  texel.r = LINEAR[d.data[i]]; texel.g = LINEAR[d.data[i + 1]]; texel.b = LINEAR[d.data[i + 2]];
+  return texel;
 }
 const paintMats = new Map(); // 꼭짓점 색 재질: 면 방향(side)마다 하나를 모든 캐릭터가 같이 쓴다
 function paintMaterial(side, skinned = false, soft = false) {
@@ -348,8 +350,8 @@ export function lodGeometry(geo, ratio = 0.4, uvSplit = true, maxCell = 1 / 15) 
   const n = pos.count, tris = idx.length / 3;
   if (tris < 300) return null;
   const col = geo.attributes.color;
-  const cls = new Float64Array(n); // 칸을 뺀 묶음 열쇠: 주 뼈 · 면 방향(6쪽) · 그림 조각(uv 1/8 칸) · 꼭짓점 색 (칠한 묶음: 색이 다른 조각끼리 섞이면 얼룩진다)
-  const ids = new Map(); // 묶음 열쇠 → 0부터 빽빽한 번호 (숫자 열쇠가 2^53 을 넘지 않게)
+  const cls = new Int32Array(n); // 칸을 뺀 묶음 열쇠: 주 뼈 · 면 방향(6쪽) · 그림 조각(uv 1/8 칸) · 꼭짓점 색 (칠한 묶음: 색이 다른 조각끼리 섞이면 얼룩진다)
+  const ids = new Map(); // 묶음 열쇠 → 0부터 빽빽한 번호
   for (let i = 0; i < n; i++) {
     let b = 0;
     if (si) { let w = sw.getX(i); b = si.getX(i); for (let k = 1; k < 4; k++) { const wk = sw.getComponent(i, k); if (wk > w) { w = wk; b = si.getComponent(i, k); } } } // 뼈 없는 굳은 묶음은 한 덩어리
@@ -363,23 +365,32 @@ export function lodGeometry(geo, ratio = 0.4, uvSplit = true, maxCell = 1 / 15) 
   geo.computeBoundingBox();
   const { min } = geo.boundingBox;
   const size = geo.boundingBox.getSize(new THREE.Vector3()).length();
-  const keys = new Float64Array(n);
-  const span = ids.size; // 숫자 열쇠 = 칸 번호 × span + cls (512³ × span 이 2^53 안: 묶음 열쇠 6700만 가지까지)
+  const rel = new Float64Array(n * 3); // 묶음 모서리에서 잰 자리
+  for (let i = 0; i < n; i++) { rel[i * 3] = pos.getX(i) - min.x; rel[i * 3 + 1] = pos.getY(i) - min.y; rel[i * 3 + 2] = pos.getZ(i) - min.z; }
+  // 칸 → 대표 꼭짓점 찾기는 Map 대신 숫자 배열로 만든 표로: 고양이·몬스터를 만들 때 수십만 번 찾아 로딩의 큰 몫이었다 (2026-12-26)
+  // 표 한 칸에는 그 칸에 처음 온 꼭짓점 번호(first)를 넣고, 대표(rep)·거리(best)는 그 번호 자리에 적는다. 같은 칸인지는 칸 번호(cells)와 cls 로 가린다
+  let cap = 16;
+  while (cap < n * 2) cap *= 2;
+  const table = new Int32Array(cap), cells = new Int32Array(n), first = new Int32Array(n), rep = new Int32Array(n), best = new Float64Array(n);
   const build = (cell) => {
-    const rep = new Map(), best = new Float64Array(n);
+    table.fill(-1);
     for (let i = 0; i < n; i++) {
-      const fx = (pos.getX(i) - min.x) / cell, fy = (pos.getY(i) - min.y) / cell, fz = (pos.getZ(i) - min.z) / cell; // 칸 번호는 0~400 (cell 은 크기의 1/400 이상)
+      const fx = rel[i * 3] / cell, fy = rel[i * 3 + 1] / cell, fz = rel[i * 3 + 2] / cell; // 칸 번호는 0~400 (cell 은 크기의 1/400 이상)
       const ix = Math.floor(fx), iy = Math.floor(fy), iz = Math.floor(fz);
-      const key = ((ix * 512 + iy) * 512 + iz) * span + cls[i]; // 글자 열쇠보다 몇 배 빠르다
+      const at = (ix * 512 + iy) * 512 + iz, c = cls[i];
       const d = fx - ix - 0.5, e = fy - iy - 0.5, f = fz - iz - 0.5; // 칸 가운데에 가장 가까운 꼭짓점이 대표
-      const dd = d * d + e * e + f * f, r = rep.get(key);
-      if (r === undefined || dd < best[r]) { rep.set(key, i); best[i] = dd; }
-      keys[i] = key;
+      const dd = d * d + e * e + f * f;
+      cells[i] = at;
+      let h = Math.imul(at, 0x9e3779b1) ^ Math.imul(c, 0x85ebca6b);
+      h = (h ^ (h >>> 15)) & (cap - 1);
+      let s = table[h];
+      while (s >= 0 && (cells[s] !== at || cls[s] !== c)) { h = (h + 1) & (cap - 1); s = table[h]; }
+      if (s < 0) { table[h] = s = i; rep[i] = i; best[i] = dd; } else if (dd < best[s]) { rep[s] = i; best[s] = dd; }
+      first[i] = s;
     }
     const out = [];
-    const to = (i) => rep.get(keys[i]);
     for (let t = 0; t < idx.length; t += 3) {
-      const a = to(idx[t]), b = to(idx[t + 1]), c = to(idx[t + 2]);
+      const a = rep[first[idx[t]]], b = rep[first[idx[t + 1]]], c = rep[first[idx[t + 2]]];
       if (a !== b && b !== c && a !== c) out.push(a, b, c);
     }
     return out;

@@ -905,7 +905,7 @@ function huntKit() {
   return g;
 }
 
-// 연습용 짧은 나무 완드 (장식 없음, 시안: staff-samples.js). 손잡이는 고른 굵기, 손잡이 위부터 끝으로 갈수록 가늘어져 날카롭다
+// 연습용 짧은 나무 완드 (장식 없음). 손잡이는 고른 굵기, 손잡이 위부터 끝으로 갈수록 가늘어져 날카롭다
 export const WAND_TOP = 0.255; // 쥐는 곳에서 끝까지 길이 (에너지 볼 출발 자리, arrows.js)
 function staff() {
   const g = new THREE.Group();

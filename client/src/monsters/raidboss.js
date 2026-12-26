@@ -212,21 +212,6 @@ function tyrannoBody() {
     g.computeVertexNormals();
     return face(neck.add(new THREE.Mesh(g, mat)).children.at(-1));
   };
-  // 겉면을 따라가는 선 (입선·눈썹): 점을 촘촘히 겉면에 붙이고 조금만 띄운다
-  // 이은 곡선을 촘촘히 다시 나눠 점마다 겉면에 다시 붙인다 (점 사이가 머리 속으로 파고들어 끊겨 보이지 않게)
-  // 양 끝은 가늘게 줄여 뭉툭하거나 두껍게 꺾여 보이지 않게 한다
-  const lineOn = (pts, r, h = 0.03) => {
-    const cur = new THREE.CatmullRomCurve3(pts), n = Math.max(24, pts.length * 10);
-    const dense = new THREE.CatmullRomCurve3(cur.getSpacedPoints(n).map((p) => { const q = at(p.x, p.y, p.z); return q.at.addScaledVector(q.n, h); }));
-    const segs = n * 2, R = 8, g = new THREE.TubeGeometry(dense, segs, r, R), p = g.attributes.position, c = V(0, 0, 0), v = V(0, 0, 0);
-    for (let i = 0; i <= segs; i++) {
-      const t = i / segs, f = 0.25 + 0.75 * Math.min(THREE.MathUtils.smoothstep(t, 0, 0.18), THREE.MathUtils.smoothstep(1 - t, 0, 0.18));
-      dense.getPointAt(t, c);
-      for (let j = 0; j <= R; j++) { const k = i * (R + 1) + j; v.fromBufferAttribute(p, k).sub(c).multiplyScalar(f).add(c); p.setXYZ(k, v.x, v.y, v.z); }
-    }
-    g.computeVertexNormals();
-    return face(neck.add(new THREE.Mesh(g, lineMat)).children.at(-1));
-  };
   const lift = (s, h) => s.at.clone().addScaledVector(s.n, h);
   // 표면에 그린 붓선: 겉면을 따라 납작한 띠로 깐다 (튀어나오지 않는다) · 양 끝은 가늘게
   const strokeMat = decalMat(lineMat, 1.5);

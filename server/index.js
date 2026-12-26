@@ -9,7 +9,7 @@ import { schema, MapSchema, ArraySchema, StateView } from '@colyseus/schema';
 import {
   ANIM, ANIM_MAX, TOOLS, ARROW, BOLTS, AMMO_OLD, TOOL_DURABILITY, STONE_UP, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, mergeLook, BALLOON, balloonPath, balloonAt, rollGift, rollGiftTier, giftTier, giftId,
   WORLD, WOODS, OLD_WOOD, STONES, FRUITS, WILD_FRUITS, FOREST_FRUIT, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, FLOWER_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind, zoneAt,
-  FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, flowerSpotItem, MUSHROOMS, FISH, BUGS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, inOrchard, SEEDS, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
+  FOSSIL_SPOTS, pickFossil, FLOWER_ITEMS, flowerSpotItem, MUSHROOMS, FISH, BUGS, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, inOrchard, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
   PORTALS, PORTAL, portalArrive, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, gatherXp, MONSTERS, killXp, shareXp, shareBonus, levelOf, xpAt, afterDeath, JOBS, JOB2, JOB2_LEVEL, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
   ELEMENTS, TELEPORT, canTeleport, PLAYER_STATUS,
   MQ_VER, mqMigrate, mainTalked, jobActive, questList, MAIN_QUEST, TUT_VER, tutMigrate,

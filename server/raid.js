@@ -11,7 +11,7 @@
 import { fromCm, toCm, portalArrive, PORTALS, levelOf, STATUS } from '../shared/world.js';
 import { dailyDay } from '../shared/daily.js';
 import {
-  RAID, RAID_ID, RAID_TIME, RAID_DPS_MAX, RAID_PATTERNS, RAID_PATTERN_KEYS, RAID_BOSSES, RAID_BOSS_NOW,
+  RAID, RAID_TIME, RAID_DPS_MAX, RAID_PATTERNS, RAID_PATTERN_KEYS, RAID_BOSSES, RAID_BOSS_NOW,
   inRaid, raidWeek, raidMaxHp, raidClamp, raidRage, raidXp,
 } from '../shared/raid.js';
 import * as classes from './classes.js';

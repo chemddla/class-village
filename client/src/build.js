@@ -333,7 +333,7 @@ const FIRE_FRAMES = [0.04, -0.05, 0.02, -0.02].map((wob) => FIRE_LAYERS.map(([w,
   return g.translate(0, 0, -0.01);
 }));
 const FIRE_FPS = 12; // 손으로 그린 만화처럼 1초에 12장씩 끊어 움직인다
-// 불 (불 시안 client/fires.html 의 L): 그림책 불꽃 세 겹을 각각 볼록한 입체로 만들어 앞쪽으로 겹쳐 쌓은 것.
+// 불 (불 시안의 L): 그림책 불꽃 세 겹을 각각 볼록한 입체로 만들어 앞쪽으로 겹쳐 쌓은 것.
 // 늘 카메라 쪽으로 돌아서서 어느 쪽에서 봐도 주황·노랑·하양이 겹친 불꽃 그림으로 보이고, 위에서 봐도 두툼하다.
 // 1초 12장으로 끊어 모양 넷을 번갈아 바꾸며 꿈틀거린다
 function makeFire(s) {
@@ -1571,8 +1571,7 @@ function siteParts(p, v) {
   return parts;
 }
 
-// 건물 시안 화면(client/buildings.html)이 쓴다
-export { building as buildingParts };
+// 아래 둘(bridgeSketch·buildingWithFx)은 건물 시안 화면(client/buildings.html)이 쓴다
 export { logWalls, gableRoof, moved, woodWindow, barrel }; // 용병 사무소(mercs.js)도 같은 통나무집 부품을 쓴다
 // 시안 화면용: 다리 모양을 (0, 0) 가운데로 옮겨서 (강 위 실제 자리가 아니라)
 export function bridgeSketch(id, lv) {

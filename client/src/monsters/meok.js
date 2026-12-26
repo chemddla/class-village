@@ -25,7 +25,6 @@ export function createMeok({ fxParent = null, onDone = null, outlineScale = 1 } 
   const { core, add, mat, hooks } = C;
   const PAINT = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.78, vertexColors: true });
   const RIM = mat('#4a4e59', 0.72);
-  const CARVE = mat('#5d6270', 0.7);
   const PLAIN = mat('#3b3f4a', 0.45); // 먹 가는 바닥(연당): 물기에 젖어 살짝 윤
   const INK = new THREE.MeshStandardMaterial({ color: '#0b0c13', roughness: 0.06, metalness: 0.15 });
   const STICK = new THREE.MeshStandardMaterial({ color: '#1d1f27', roughness: 0.35, metalness: 0.05 });

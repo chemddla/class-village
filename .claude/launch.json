@@ -16,38 +16,6 @@
       "port": 5173
     },
     {
-      "name": "village-probe",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": [
-        "vite",
-        "preview",
-        "client",
-        "--outDir",
-        "C:/Users/USER/AppData/Local/Temp/claude/s/506774279417/scratchpad/probe-dist",
-        "--port",
-        "5179",
-        "--strictPort"
-      ],
-      "port": 5179
-    },
-    {
-      "name": "village-probe2",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": [
-        "vite",
-        "preview",
-        "client",
-        "--outDir",
-        "C:/Users/USER/AppData/Local/Temp/claude/s/506774279417/scratchpad/probe-old",
-        "--port",
-        "5194",
-        "--strictPort",
-        "--config",
-        "C:/Users/USER/AppData/Local/Temp/claude/8b5b6de8f4f8785e/3d3a87c3-39ae-4574-9cad-261b9b331dd7/scratchpad/vite.probe.config.js"
-      ],
-      "port": 5194
-    },
-    {
       "name": "town-sketch",
       "runtimeExecutable": "npx",
       "runtimeArgs": [
@@ -58,53 +26,6 @@
         "--strictPort"
       ],
       "port": 5183
-    },
-    {
-      "name": "village-sim",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": [
-        "concurrently",
-        "node server/index.js",
-        "vite preview client --outDir C:/Users/USER/AppData/Local/Temp/claude/s/935509699795/scratchpad/sim-dist --host --port 5176 --strictPort"
-      ],
-      "env": {
-        "GAME_PORT": "2576",
-        "VITE_GAME_PORT": "2576",
-        "DATA_DIR": "C:/Users/USER/AppData/Local/Temp/claude/s/935509699795/scratchpad/sim-data2",
-        "TEACHER_PASSWORD": "1"
-      },
-      "port": 5176
-    },
-    {
-      "name": "village-sim-dev",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": [
-        "vite",
-        "client",
-        "--port",
-        "5177",
-        "--strictPort"
-      ],
-      "env": {
-        "VITE_GAME_PORT": "2576"
-      },
-      "port": 5177
-    },
-    {
-      "name": "village-sim2",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": [
-        "concurrently",
-        "node C:/Users/USER/AppData/Local/Temp/claude/s/023629776613/scratchpad/simwt/server/index.js",
-        "vite preview C:/Users/USER/AppData/Local/Temp/claude/s/023629776613/scratchpad/simwt/client --outDir C:/Users/USER/AppData/Local/Temp/claude/s/023629776613/scratchpad/simwt/sim-dist --host --port 5178 --strictPort"
-      ],
-      "env": {
-        "GAME_PORT": "2576",
-        "VITE_GAME_PORT": "2576",
-        "DATA_DIR": "C:/Users/USER/AppData/Local/Temp/claude/s/935509699795/scratchpad/sim-data2",
-        "TEACHER_PASSWORD": "1"
-      },
-      "port": 5178
     }
   ]
 }

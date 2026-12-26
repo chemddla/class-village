@@ -3,7 +3,7 @@
 // 돈(원)도 맡긴다: 칸을 쓰지 않고 따로 쌓인다 (MONEY_MAX 까지)
 // 마을 저장: v.store = { lv: 0~, items: { [물건 id]: 개수 }, c: 맡긴 돈 } (공유 창고: 반 친구 모두)
 // 개인 창고: 같은 상자 안 나만 쓰는 칸. 학생 저장 ms = { items, c } (레벨은 마을 창고 레벨을 따른다)
-import { MATS, countMat } from './ages.js';
+import { countMat } from './ages.js';
 import { OLD_WOOD } from './world.js';
 import { lvGa, MONEY_MAX, LACK } from './shop.js';
 

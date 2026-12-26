@@ -368,7 +368,7 @@ for (const s of SAMPLES) {
   ACTIONS[`bolt_${s.id}`] = { ...ACTIONS.staffBolt, equip: s.id };
 }
 
-// ── 화면 (staff-samples.js 와 같은 짜임) ──
+// ── 화면 ──
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));

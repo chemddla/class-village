@@ -299,7 +299,7 @@ const MIST_CLEAR = 10, MIST_FAR = 34; // 안개 늪 지도: 내 둘레 이만큼
 
 // 아이콘 하나: 흰 동그라미 위 그림 (이름 drawName 은 아이콘을 다 그린 뒤에 따로: 이웃 아이콘에 가리지 않게)
 const nameFont = (px) => `800 ${Math.round(px * 0.56)}px sans-serif`;
-function drawMark(ctx, x, y, m, px) {
+function paintMark(ctx, x, y, m, px, redraw) {
   ctx.fillStyle = 'rgba(255, 250, 240, 0.95)';
   ctx.strokeStyle = '#8a7a66';
   ctx.lineWidth = Math.max(1, px * 0.08);
@@ -311,7 +311,21 @@ function drawMark(ctx, x, y, m, px) {
   ctx.textBaseline = 'middle';
   ctx.font = `${Math.round(px * 0.82)}px ${EMOJI}`;
   ctx.fillStyle = '#4a3b2a';
-  fillTextEmoji(ctx, m.icon, x, y + px * 0.05);
+  fillTextEmoji(ctx, m.icon, x, y + px * 0.05, redraw);
+}
+// 작은 지도는 매 장면 그리므로 아이콘은 한 번 그려 둔 도장을 찍는다 (장면마다 글자에서 그림을 다시 찾아 그리는 것이 지도 그리기의 대부분이었다)
+const stamps = new Map(); // 그림|크기 → 그려 둔 캔버스
+function drawMark(ctx, x, y, m, px) {
+  const key = `${m.icon}|${px}`;
+  let cv = stamps.get(key);
+  if (!cv) {
+    if (stamps.size > 300) stamps.clear(); // 지도 크기를 끌어서 바꾸는 동안 쌓이지 않게
+    cv = document.createElement('canvas');
+    cv.width = cv.height = Math.ceil(px * 0.8) * 2;
+    stamps.set(key, cv);
+    paintMark(cv.getContext('2d'), cv.width / 2, cv.height / 2, m, px, () => stamps.delete(key)); // 그림이 늦게 준비되면 다음 장면에 다시 그린다
+  }
+  ctx.drawImage(cv, x - cv.width / 2, y - cv.height / 2);
 }
 function drawName(ctx, x, y, m, px) {
   ctx.font = nameFont(px);

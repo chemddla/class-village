@@ -181,7 +181,6 @@ export function renderMakePanel(el, { tab = null, sub = null, setSub = null, bag
   for (const r of all.filter((x) => (tab == null || kindOf(x) === tab) && (lifeNow == null || lifeKey(x) === lifeNow))) {
     if (kindOf(r) !== kindNow) { kindNow = kindOf(r); if (lifeNow == null) h += `<p class="inv-label">${KIND_NAME[kindNow]}</p>`; }
     const owned = own.includes(r.tool) || (r.bag && bl >= r.bag) || (r.up && up.includes(r.up)) || (r.armor && armors.includes(r.armor));
-    const better = r.tool && up.includes(r.tool); // 나무 도구인데 이미 돌로 바꿨다
     const price = makePrice(r, shop);
     const why = cannotMake(r, { bag, own, lv, job, smith, shop, money, bl, up, j2, jq, js, armors }) || (r.item === 'bolts' && bolts + r.n > BOLTS.max ? `볼트통이 꽉 찼어요 (${bolts}/${BOLTS.max}). 볼트를 쓰고 다시 만들어요` : '') || (r.item === 'arrows' && arrows + r.n > ARROW.max ? `화살통이 꽉 찼어요 (${arrows}/${ARROW.max}). 화살을 쓰고 다시 만들어요` : '');
     // 아직 열리지 않은 것 (작업장 레벨이나 내 레벨이 모자람): 이름과 잠금 표시만 보이고 설명·재료·값은 숨긴다

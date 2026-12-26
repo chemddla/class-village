@@ -2,7 +2,7 @@
 // 그 종류가 들어갈 수 있는 지도의 정해진 자리(DECOR_SPOTS) 가운데 아직 빈 첫 자리에 바로 생긴다.
 // 같은 종류를 여러 번 만들면 다음 빈자리에 하나씩 더 생긴다. 모양은 만든 학생이 고른 그대로.
 // 마을 저장: v.decor = { [자리 id]: [꾸밈 id, 만든 학생 이름] }
-import { MATS, countMat } from './ages.js';
+import { countMat } from './ages.js';
 import { lvGa, LACK } from './shop.js';
 import { DECOR_BENCH, PLAZA, WORLD, PLOTS, plotBody, CAFE_TERRACE, TOWN_LOTS, HOUSE_ZONES, plotSign, inLot, inPlaza, onRoad, ROADS, planRoadLv, townLotAt, isBlocked, waterAt, riverCenterZ, RIVER_HALF_WIDTH, lakeDist, PORTALS, VILLAGE_MOBS } from './world.js';
 import { PLAN_ROADS, PLAN_SQUARES, roadPath, roadDist } from './town-plan.js';
@@ -179,7 +179,10 @@ function yardSpots() {
   const out = [], T = CAFE_TERRACE;
   for (const id of YARD_PLOTS) {
     const p = PLOTS.find((q) => q.id === id), b = p.hut ?? p, me = rects.find((r) => r.id === id && r.x === b.x);
-    const other = (x, z) => rects.some((r) => r !== me && r.id !== id && gap(r, x, z) <= gap(me, x, z)); // 남의 터 쪽 (사이 가운데 선 너머)
+    const other = (x, z) => {
+      const mine = gap(me, x, z);
+      return rects.some((r) => r !== me && r.id !== id && Math.abs(x - r.x) - r.w / 2 <= mine && Math.abs(z - r.z) - r.d / 2 <= mine && gap(r, x, z) <= mine); // 한쪽으로만 봐도 더 먼 터는 바로 거른다
+    }; // 남의 터 쪽 (사이 가운데 선 너머)
     const stop = (x, z) => waterAt(x, z) || rects.some((r) => r !== me && r.id === id && gap(r, x, z) <= 0) // 제 울타리 밭은 그 안만 피한다 (관리 건물이 붙어 있다)
       || [...PORTALS, PLAY_PORTAL].some((q) => Math.hypot(x - q.x, z - q.z) < 2.2);
     let [x0, x1, z0, z1] = [b.x - b.w / 2, b.x + b.w / 2, b.z - b.d / 2, b.z + b.d / 2];

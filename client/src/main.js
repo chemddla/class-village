@@ -10283,9 +10283,18 @@ function frame() {
 performance.mark('main-ready'); // 점검용: 마을·들판을 다 만든 때
 // three 는 장면 함수가 오류를 던지면 다음 장면을 예약하지 않아 화면이 그대로 굳는다 (새로 고칠 때까지). 오류가 나도 다음 장면은 그리고, 무슨 오류인지 서버 기록에 남긴다
 let frameErrs = 0;
-renderer.setAnimationLoop((t, f) => {
-  try { frame(t, f); } catch (e) {
-    if (frameErrs++ < 3) { console.error(e); room?.send('err', String(e?.stack ?? e).slice(0, 600)); }
-  }
-});
+let looping = false;
+function startLoop() {
+  if (looping) return;
+  looping = true;
+  renderer.setAnimationLoop((t, f) => {
+    try { frame(t, f); } catch (e) {
+      if (frameErrs++ < 3) { console.error(e); room?.send('err', String(e?.stack ?? e).slice(0, 600)); }
+    }
+  });
+}
+// 첫 장면은 셰이더를 다 같이 만들어 놓고 그린다: 바로 그리면 물체마다 셰이더를 하나씩 만들고 끝날 때까지 기다려, 첫 장면 하나에 3초가 걸렸다 (2026-12-26 측정).
+// 로딩 화면이 덮고 있는 동안이다. 준비가 늦거나 실패해도 8초 뒤에는 그냥 시작한다
+renderer.compileAsync(scene, camera).then(startLoop, startLoop);
+setTimeout(startLoop, 8000);
 if (import.meta.env.DEV) window.__game.frame = frame; // 점검용: 창이 가려져 있어도 한 장면에 드는 시간을 잴 수 있게

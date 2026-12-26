@@ -180,6 +180,34 @@ function paintFurTexture(coat, k = 1) {
     }
     return smooth(0.014, 0, best - w * (0.45 + 0.55 * Math.sin(PI * (0.08 + 0.84 * bt))));
   };
+  // 늘 같은 자리에 긋는 붓: 곡선의 점 25개를 미리 재 둔다 (칸마다 다시 셈하니 고양이 19마리 털 그림이 로딩에서 1초를 썼다, 2026-12-26). 값은 brush 와 똑같다
+  const stroke = (p0, p1, p2, w) => {
+    const m = w + 0.016;
+    const a0 = Math.min(p0[0], p1[0], p2[0]) - m, a1 = Math.max(p0[0], p1[0], p2[0]) + m;
+    const t0 = Math.min(p0[1], p1[1], p2[1]) * PI - m, t1 = Math.max(p0[1], p1[1], p2[1]) * PI + m;
+    const ca = new Float64Array(25), ct = new Float64Array(25), wide = new Float64Array(25);
+    for (let i = 0; i <= 24; i++) {
+      const t = i / 24, u = 1 - t;
+      ca[i] = u * u * p0[0] + 2 * u * t * p1[0] + t * t * p2[0];
+      ct[i] = (u * u * p0[1] + 2 * u * t * p1[1] + t * t * p2[1]) * PI;
+      wide[i] = w * (0.45 + 0.55 * Math.sin(PI * (0.08 + 0.84 * t)));
+    }
+    return (a, th) => {
+      if (a < a0 || a > a1 || th < t0 || th > t1) return 0;
+      let best = 1, bi = 0;
+      for (let i = 0; i <= 24; i++) {
+        const d = hyp(a - ca[i], th - ct[i]);
+        if (d < best) { best = d; bi = i; }
+      }
+      return smooth(0.014, 0, best - wide[bi]);
+    };
+  };
+  const TICKED = [stroke([0, 0.12], [0.01, 0.25], [0, 0.4], 0.03), stroke([0.12, 0.16], [0.14, 0.28], [0.2, 0.4], 0.026), stroke([0.6, 0.56], [0.8, 0.55], [1.0, 0.53], 0.022)];
+  const WRINKLES = [...[0.3, 0.36, 0.42].map((t) => stroke([0, t], [0.15, t - 0.01], [0.3, t + 0.01], 0.008)), // 눈썹 너비까지만: 길면 옆에서 뺨의 긁힌 자국처럼 보인다
+    stroke([0.07, 0.44], [0.06, 0.48], [0.08, 0.52], 0.007)];
+  const FOREHEAD = stroke([0, 0.1], [0.01, 0.25], [0, 0.42], 0.05);
+  const BROWS = [-1, 1].map((k) => [stroke([k * 0.2, 0.1], [k * 0.19, 0.24], [k * 0.13, 0.38], 0.042), stroke([k * 0.42, 0.16], [k * 0.4, 0.27], [k * 0.33, 0.37], 0.034)]);
+  const CHEEKS = [stroke([0.48, 0.57], [0.75, 0.55], [1.1, 0.5], 0.04), stroke([0.62, 0.65], [0.95, 0.62], [1.35, 0.58], 0.04), stroke([0.78, 0.72], [1.05, 0.7], [1.4, 0.67], 0.035)];
   const alt = hex(coat.alt ?? coat.stripe), mk = { s: 0, alt: 0, w: 0, top: 0 }; // coat.marks: 줄무늬 대신 저마다의 무늬 (s 줄무늬 색 · alt 둘째 털색 · w 흰 털 · top 흰 주둥이 위에 긋는 줄)
   for (let y = 0; y < H; y++) {
     const th = ((y + 0.5) / H) * PI;
@@ -202,14 +230,13 @@ function paintFurTexture(coat, k = 1) {
         if (coat.ticked) {
           c.lerp(stripe, 0.4 * tick(Math.floor(x / dot), Math.floor(y / dot)) * smooth(PI * 0.7, PI * 0.5, th)); // 털끝 점: 주둥이·턱은 깨끗하게
           // 이마 M 자 무늬 · 눈꼬리에서 뻗는 아이라인
-          let m = Math.max(brush(a, th, [0, 0.12], [0.01, 0.25], [0, 0.4], 0.03), brush(aa, th, [0.12, 0.16], [0.14, 0.28], [0.2, 0.4], 0.026));
-          m = Math.max(m, brush(aa, th, [0.6, 0.56], [0.8, 0.55], [1.0, 0.53], 0.022));
+          let m = Math.max(TICKED[0](a, th), TICKED[1](aa, th));
+          m = Math.max(m, TICKED[2](aa, th));
           c.lerp(stripe, 0.85 * m);
         }
         if (coat.wrinkle) { // 스핑크스: 이마 가로 주름 셋 · 미간 세로 주름
           let w = 0;
-          for (const t of [0.3, 0.36, 0.42]) w = Math.max(w, brush(aa, th, [0, t], [0.15, t - 0.01], [0.3, t + 0.01], 0.008)); // 눈썹 너비까지만: 길면 옆에서 뺨의 긁힌 자국처럼 보인다
-          w = Math.max(w, brush(aa, th, [0.07, 0.44], [0.06, 0.48], [0.08, 0.52], 0.007));
+          for (const f of WRINKLES) w = Math.max(w, f(aa, th));
           c.lerp(stripe, 0.42 * w);
         }
         const i = (y * W + x) * 4;
@@ -242,17 +269,17 @@ function paintFurTexture(coat, k = 1) {
       } else {
       // 이마: 가운데 굵은 호랑이 줄 (정수리에서 미간으로 내려오며 가늘어짐) + 양옆으로 퍼지는 굵은 줄 (치즈 태비)
       if (aa < 0.7 && th < PI * 0.52) {
-        s = Math.max(s, brush(a, th, [0, 0.1], [0.01, 0.25], [0, 0.42], 0.05));
-        for (const k of [-1, 1]) {
-          s = Math.max(s, 0.95 * brush(a, th, [k * 0.2, 0.1], [k * 0.19, 0.24], [k * 0.13, 0.38], 0.042));
-          s = Math.max(s, 0.85 * brush(a, th, [k * 0.42, 0.16], [k * 0.4, 0.27], [k * 0.33, 0.37], 0.034));
+        s = Math.max(s, FOREHEAD(a, th));
+        for (const [f, g2] of BROWS) {
+          s = Math.max(s, 0.95 * f(a, th));
+          s = Math.max(s, 0.85 * g2(a, th));
         }
         if (coat.softFace) s *= smooth(PI * 0.44, PI * 0.31, th); // 줄 끝이 뭉툭하지 않고 옅어지게
       }
       // 눈꼬리에서 옆으로 굵게 뻗는 줄 + 볼 옆 굵은 가로줄 둘
-      s = Math.max(s, brush(aa, th, [0.48, 0.57], [0.75, 0.55], [1.1, 0.5], 0.04));
-      s = Math.max(s, brush(aa, th, [0.62, 0.65], [0.95, 0.62], [1.35, 0.58], 0.04));
-      s = Math.max(s, 0.9 * brush(aa, th, [0.78, 0.72], [1.05, 0.7], [1.4, 0.67], 0.035));
+      s = Math.max(s, CHEEKS[0](aa, th));
+      s = Math.max(s, CHEEKS[1](aa, th));
+      s = Math.max(s, 0.9 * CHEEKS[2](aa, th));
       // 뒤통수: 가로 띠, 옆으로 가며 가늘어진다
       if (aa > 1.7 && th > PI * 0.08 && th < PI * 0.8) {
         const w = smooth(1.7, 2.3, aa);
@@ -1088,24 +1115,28 @@ const BULL_PAINT = {
 };
 // 벵갈·사바나(spots): 등·옆구리 점박이. 몸 둘레(u)와 실제 높이(y)로 칸을 나눠 칸마다 조금씩 어긋난 점 하나
 // size: 점 크기 배율 · ring: 로제트 (가운데가 옅고 테두리가 진한 점)
-const spotAt = (u, y, sp) => {
+// 칸마다 정해진 값(어긋남 x·y, 크기)은 한 번만 셈해 둔다 (cells: 칸 → [x, y, 크기])
+const spotAt = (u, y, sp, cells) => {
   const nu = Math.round(11 / sp.size), ch = 0.5 / nu; // 둘레 칸 수 (이어 붙는 자리가 맞게 정수) · 칸 높이 (m)
   const cu = u * nu, cy = y / ch;
   let s = 0;
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
     const ix = Math.floor(cu) + i, iy = Math.floor(cy) + j;
     const wx = ((ix % nu) + nu) % nu;
-    const ox = ix + 0.5 + 0.5 * (tick(wx, iy) - 0.5), oy = iy + 0.5 + 0.5 * (tick(iy + 31, wx) - 0.5);
-    const d = Math.hypot((cu - ox) * 0.8, cy - oy) / (0.3 + 0.12 * tick(wx + 7, iy + 3));
+    const key = iy * 256 + wx;
+    let cell = cells.get(key);
+    if (!cell) cells.set(key, (cell = [0.5 * (tick(wx, iy) - 0.5), 0.5 * (tick(iy + 31, wx) - 0.5), 0.3 + 0.12 * tick(wx + 7, iy + 3)]));
+    const ox = ix + 0.5 + cell[0], oy = iy + 0.5 + cell[1];
+    const d = Math.hypot((cu - ox) * 0.8, cy - oy) / cell[2];
     const dot = smooth(1, 0.75, d);
     s = Math.max(s, sp.ring ? dot * (0.4 + 0.6 * smooth(0.35, 0.62, d)) : dot);
   }
   return 0.92 * s * smooth(0.08, 0.17, fromFront(u)); // 하얀 배 앞에서 사라진다
 };
-const SPOT_PAINT = (sp) => ({
+const SPOT_PAINT = (sp, cells = new Map()) => ({
   ...COAT_PAINT,
-  상의: (u, v, y) => { const [, w, c] = COAT_PAINT.상의(u, v, y); return [spotAt(u, y, sp), w, c]; },
-  바지허리: (u, v, y) => { const [, w, c] = COAT_PAINT.바지허리(u, v, y); return [spotAt(u, y, sp), w, c]; },
+  상의: (u, v, y) => { const [, w, c] = COAT_PAINT.상의(u, v, y); return [spotAt(u, y, sp, cells), w, c]; },
+  바지허리: (u, v, y) => { const [, w, c] = COAT_PAINT.바지허리(u, v, y); return [spotAt(u, y, sp, cells), w, c]; },
 });
 // 무늬 줄 v → 실제 높이: 조각 정점들의 (v, 높이) 를 모아 v 칸마다 평균을 내고 빈 칸은 이웃으로 메운다 (어깨 관절 기준)
 function heightOfV(m, base) {
@@ -1389,7 +1420,8 @@ function bakeCatBody(rig, coatName) {
     if (PAINT[m.name]) {
       const yOf = heightOfV(m, base);
       const paint = PAINT[m.name];
-      m.material = mats[m.name] ??= new THREE.MeshStandardMaterial({ map: cachedTex(`${coat.label}:body:${m.name}`, () => coatTexture(coat, (u, v) => paint(u, v, yOf(v)))), roughness: 0.85 });
+      let rowV = NaN, rowY = 0; // 그림은 가로줄마다 v 가 같으니 높이도 줄마다 한 번만 찾는다
+      m.material = mats[m.name] ??= new THREE.MeshStandardMaterial({ map: cachedTex(`${coat.label}:body:${m.name}`, () => coatTexture(coat, (u, v) => { if (v !== rowV) { rowV = v; rowY = yOf(v); } return paint(u, v, rowY); })), roughness: 0.85 });
     }
     else if (WHITE_PARTS.has(m.name)) m.material = whiteMat;
   });

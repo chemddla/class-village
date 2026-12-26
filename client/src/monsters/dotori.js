@@ -73,7 +73,6 @@ export function createDotori({ fxParent = null, onDone = null, outlineScale = 1 
     geo.computeVertexNormals();
     return geo;
   };
-  const _Y = new THREE.Vector3(0, 1, 0);
   const toeGeo = new THREE.CapsuleGeometry(0.0023, 0.003, 6, 12).scale(1, 1, 0.7); // 길이 방향 y → 눕히면 앞으로, 위아래로 조금 납작
   // 뒷다리: 허벅지·발·발가락을 엉덩이 축에 묶음 (폴짝 뛸 때 뒤로 박찼다가 앞으로 모음). 모양은 그대로, 축만 엉덩이로
   const HIP = [0.026, 0.03, 0];
@@ -92,7 +91,7 @@ export function createDotori({ fxParent = null, onDone = null, outlineScale = 1 
     for (const k of [-1, 0, 1]) {
       const t = add(toeGeo, PAW, legIn, '발가락', 0.0007);
       t.position.set(s * 0.025 + k * 0.0042, 0.0017, 0.0372 - Math.abs(k) * 0.0022); // 아랫면이 땅(y=0)에 닿게
-      t.rotation.set(PI / 2 + 0.12, 0, 0); // 발끝이 살짝 아래로 숙여 땅을 짚음 t.rotateOnWorldAxis(_Y, k * 0.28);
+      t.rotation.set(PI / 2 + 0.12, 0, 0); // 발끝이 살짝 아래로 숙여 땅을 짚음
     }
   }
 

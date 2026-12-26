@@ -54,7 +54,6 @@ export function createGeomi({ fxParent = null, onDone = null, outlineScale = 1 }
   const TAPE = mat('#eedd9e', 0.18); // 테이프 바깥 둘레: 누런 빛 도는 맑은 테이프, 반들반들
   const SIDE = new THREE.MeshStandardMaterial({ map: sideTex(), roughness: 0.25 });
   const KRAFT = mat('#c99d66', 0.85); // 종이 심
-  const KRAFT_IN = mat('#8f6a42', 0.9); // 심 안쪽 (그늘)
   const SKIN = mat('#8394b4', 0.6); // 머리: 잿빛 파랑
   const SKIN_D = mat('#66779a', 0.65);
   const LEG = mat('#424759', 0.55);

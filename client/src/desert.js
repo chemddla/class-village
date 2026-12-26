@@ -3,7 +3,7 @@
 // 아주 넓어서(꼭짓점 7만 개) 게임을 켤 때 만들지 않고 처음 들어갈 때 만든다 (main.js showDesert). 사막 안에 있을 때만 보인다
 import * as THREE from 'three';
 import {
-  DESERT, DESERT_EDGE, DESERT_MID, DESERT_MAP, DESERT_PATH_HALF, OASES, ARCHES, DRY_BED, STATUE_PLAZA, PYRAMID, PYRAMID_DOOR, SMALL_PYRAMIDS, STATUES,
+  DESERT, DESERT_EDGE, DESERT_MID, DESERT_MAP, DESERT_PATH_HALF, OASES, ARCHES, STATUE_PLAZA, PYRAMID, PYRAMID_DOOR, SMALL_PYRAMIDS, STATUES,
   BRAZIERS, bedDist, OBELISKS, SHIP, BONES, RIBS, SKULL, CAMP, TENTS, TEMPLE, BALANCED, zoneDepth, desertEdge, desertBlocked,
   desertPathDist, desertZone,
 } from '../../shared/desert.js';
