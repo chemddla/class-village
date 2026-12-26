@@ -83,6 +83,7 @@ export function setupBuild(room, { all }) {
       k = takeMats(p.bag, { [mat]: Math.min(n, left) });
       if (!k) return no(`가방에 ${iga(MATS[mat].name)} 없어요. 먼저 모아 와요`);
     }
+    client.send('gave', id); // 메인 퀘스트의 공사 단계: 정말 낸 것만 센다
     const w = (v.work[id] ??= { s: 0, got: {} });
     w.got[mat] = (w.got[mat] ?? 0) + k;
     const name = p.name.slice(0, 12);

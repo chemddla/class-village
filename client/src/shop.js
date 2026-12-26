@@ -8,6 +8,7 @@ import { QUEST_TALKS } from './talks.js';
 import { SEED_BY_ID, WOOD_BY_ID, FLOWER_BY_ID, FOSSIL_BY_ID, MUSH_BY_ID, FISH, BUGS, JOB_LEVEL, ARROW, BOLTS, TUT_STEPS, TUT_REWARDS, STONE_UP, JOBS, FIELD_BOSS, MONSTERS, MAIN_QUEST, mainTalk, mainLimit, mainEndXp, MAIN_STEPS, mainOpen, JOB2_LEVEL } from '../../shared/world.js';
 import { MONEY, GOODS, RECIPES, sellPrice, sellAllSkip, itemName, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, toolSell, BUY_LEVEL, lvGa, POTIONS, LACK, job2MakeStep } from '../../shared/shop.js';
 import { MATS, countMat } from '../../shared/ages.js';
+import { CAFE_EAT_TIME } from '../../shared/cafe.js';
 import { LOOT } from '../../shared/loot.js';
 import { DG_DIFFS, dgEntryLv, dgCleared, DUNGEONS, forestOpen } from '../../shared/dungeon.js';
 import { FOREST_BOSSES } from '../../shared/forest.js';
@@ -272,6 +273,7 @@ const needSmith = (id) => (c) => (smithOk(c, id) ? '' : `<b>작업장</b>이 <b>
 const needWork = (c) => (c.workLv >= 1 ? '' : '<b>가구 공방</b>이 지어져야 할 수 있어요.<br>광장 남쪽 큰길 가구 공방 표지판에 재료를 내 함께 지어요.');
 const needHall = (c) => (c.hallLv >= 1 ? '' : '<b>마을회관</b>이 지어져야 할 수 있어요.<br>마을회관 표지판에 재료를 내 함께 지어요.');
 const smithOk = (c, id) => c.smithLv >= (RECIPES.find((r) => r.id === id)?.lv ?? 0); // 그 물건을 만들 만큼 작업장이 지어졌다 (아니면 그 단계는 넘어간다)
+const needBuilt = (lv, name, where) => (c) => (c[lv] >= 1 ? '' : `${iga(`<b>${name}</b>`)} 지어져야 할 수 있어요.<br>${where} ${name} 표지판에 재료를 내 함께 지어요.`);
 const bagStep = (bag, icon, tip) => { const r = RECIPES.find((x) => x.bag === bag); return { icon, title: `${r.name} 만들기`, go: 'workbench',
   text: `작업대에서 <b>${r.name}</b>을 만들어요.<br>가방 칸이 늘어 재료를 더 많이 들 수 있어요.<br>가방은 <b>Lv1부터 차례로</b> 만들어요.<br>${tip}`,
   done: (c) => c.bl >= bag, blocked: needSmith(r.id) }; };
@@ -442,6 +444,9 @@ export const MAIN = [
   ] },
   { icon: '🐻', title: '고슴도치를 밟은 날', intro: '메인쿤에게 숲에 갈 채비를 배워요.', steps: [
     armorStep('bear', '🧸', false, '곰털 투구·갑옷은 <b>애기곰의 털</b>로 만들어요. 털은 들판 던전 모든 단계에서 나와요.', 'armorAck_bearOne'),
+    { title: '카페에서 먹고 가기', go: 'cafe',
+      text: `<b>카페</b> 안 <b>주문 계산대</b> 앞에서 <b>X</b>를 누르고 먹을 것을 하나 시켜요.<br>빈 의자에 <b>X</b>로 앉아 <b>${CAFE_EAT_TIME}초</b>쯤 있으면 다 먹어요. 그동안 책도 읽을 수 있어요.`,
+      done: (c) => c.flags.cafe, blocked: needBuilt('cafeLv', '카페', '광장 남쪽') },
     // 넘기지 못한다: 7장 곰발톱 배낭의 발톱이 어려움부터 나온다
     dgStep(0, 2, '<b>애기곰의 발톱</b>이 나와요. 혼자는 힘드니 파티 친구와 함께 가요!'),
   ] },
@@ -453,6 +458,11 @@ export const MAIN = [
     { icon: '🐾', title: '곰 무기 만들기', go: 'workbench',
       text: `Lv ${STONE_UP.woodSword.lv}부터 작업대에서 내 직업의 <b>곰 무기</b>를 만들 수 있어요. 공격력이 <b>+${STONE_UP.woodSword.atk}</b> 올라요!<br>재료 <b>애기곰의 털·발톱</b>은 들판 던전에서 나와요 (발톱은 어려움부터).`,
       done: (c) => !c.job || c.up.includes(JOBS[c.job].weapon), blocked: needSmith('stoneSword') },
+    // 언제나 넘길 수 있다: 제련소 Lv6 부터는 아직 못 가는 깊은 숲의 재료가 든다
+    { title: '제련소 공사에 재료 내기', go: 'forge',
+      text: '<b>작업장 동쪽</b> <b>제련소</b>를 키우는 데 보태요. 제련대에서 <b>X</b>를 누르고 <b>건물 업그레이드</b> 탭에서 재료를 하나라도 내요.<br>'
+        + '아직 터만 있으면 표지판 앞에서 <b>X</b>를 눌러 내요.',
+      done: (c) => c.flags.gave_forge, blocked: (c) => c.forgeWait, ack: 'gaveForgeAck', ackText: '나중에 할래요' },
     { ...bossStep({ id: 'b0', kind: FIELD_BOSS.kind, lv: FIELD_BOSS.lv }, '들판 <b>북서쪽 맨 끝 구석</b>', '필통을 와르르 쏟아 졸개를 불러내니 조심해요!'), go: 'boss' },
     // 넘기지 못한다: 깨야 깊은 숲·안개 늪이 열려 9장부터 할 수 있다
     dgStep(0, 3, '깨면 <b>깊은 숲</b>과 <b>안개 늪</b>으로 가는 포탈이 열려요! 혼자는 아주 힘드니 꼭 파티 친구와 함께 가요.'),
@@ -474,10 +484,16 @@ export const MAIN = [
   { icon: '🍯', title: '막내를 찾는 엄마곰', intro: '엄마곰에게 애기곰 소식을 전해요.', steps: [
     dgStep(1, 0, '<b>깊은 숲</b> 반딧불 숲속 서쪽, 커다란 고목 밑에 포탈이 있어요.'),
     dgStep(2, 1, '<b>안개 늪</b> 버들 웅덩이에 포탈이 있어요.'),
+    { title: '약국에서 물약 만들기', go: 'pharm',
+      text: '<b>약국</b> 안 <b>약제대</b> 앞에서 <b>X</b>를 누르고 아무 <b>물약</b>이나 하나 만들어요.<br><b>작은 체력 물약</b>은 과일과 꽃만 있으면 돼요.',
+      done: (c) => c.flags.potion, blocked: needBuilt('pharmLv', '약국', '작업장 맞은편') },
     armorStep('forest', '🌿', true, '재료는 숲·늪 <b>어귀</b> 몬스터(다람쥐·버섯 지우개·고슴도치·소금쟁이·물풀이)와 이끼 나무자·가물치에게서 나와요.'),
   ] },
   { icon: '✨', title: '흐려진 물빛', intro: '이끼 골짜기 물이 왜 흐린지 알아봐요.', steps: [
     bossStep(FOREST_BOSSES[0], '<b>깊은 숲</b> 이끼 골짜기 끝 웅덩이', '물감을 뿌려 느리게 만드니 조심해요!'),
+    { title: '숲 샘에서 물고기 낚기', go: toolGo('rod', 'spring'),
+      text: '<b>깊은 숲</b> 이끼 골짜기의 <b>이끼 샘</b>에 가요.<br>낚싯대를 들고 샘가에서 <b>G</b>로 줄을 던져요. 찌가 쑥 들어가면 다시 <b>G</b>로 낚아채요.<br>반딧불 숲속의 샘에서 낚아도 돼요.',
+      done: (c) => c.flags.creekFish, blocked: (c) => (c.own.includes('rod') ? '' : needSmith('rod')(c)) },
     dgStep(1, 1, '엄마곰은 애기곰을 불러내요. 파티로 가요!'),
   ] },
   { icon: '🌙', title: '사바가 흘린 조각', intro: '숲과 늪 깊은 곳에서 지도 조각을 찾아요.', steps: [
@@ -486,6 +502,9 @@ export const MAIN = [
     armorStep('swamp', '🐢', true, '재료는 늪 가장 깊은 <b>안개 수렁</b>의 바위 거북·찌릿 장어·테이프 거미에게서 나와요. 물·전기 내성이 올라요!'),
   ] },
   { icon: '🏆', title: '지도 끄트머리', intro: '지도를 그린 먹물이 어디서 났는지 알아봐요.', steps: [
+    { title: '마을 공사에 재료 내기', go: (c) => (c.site ? `sign:${c.site}` : null),
+      text: '지금 짓거나 키우는 <b>마을 건물</b> 하나를 골라 재료를 내요. 어느 건물이든 돼요!<br>서 있는 건물은 안에 들어가 <b>X</b>를 누르고 <b>건물 업그레이드</b> 탭에서 내요.',
+      done: (c) => c.flags.gaveAny, blocked: (c) => (c.site ? '' : '지금은 재료를 낼 수 있는 공사가 없어요.') },
     bossStep(FOREST_BOSSES[1], '<b>깊은 숲</b> 가장 깊은 북서쪽 공터', '숲에서 가장 센 필드보스예요. 화나면 여러 번 이어 달려드니 옆으로 피해요!'),
     bossStep(SWAMP_BOSS, '<b>안개 늪</b> 서쪽 끝 잉크 웅덩이', '늪에서 가장 센 필드보스예요. 돌진한 길에 먹물이 남으니 밟지 말아요!'),
     dgStep(1, 3, '엄마곰의 굴 가장 어려운 단계예요. 해내면 숲과 늪을 모두 넘어선 거예요!', 'dgMomVeryAck'),

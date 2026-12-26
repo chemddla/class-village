@@ -9,7 +9,7 @@ import {
   BUILT_HOOK, SIGNS_GONE, BRIDGE, RIVER_HALF_WIDTH, riverCenterZ, GIFT_TIERS, giftTier, giftHall, PLOTS, PHARM_BENCH, FORGE_BENCH, HOUSE_LOT, inLot, FIELD, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
   TELEPORT, canTeleport, PLAYER_STATUS, hitChance, monAvoid, dodgeChance, monAcc,
 } from '../../shared/world.js';
-import { BUILDINGS, CRAFTED, CRAFT_BY_ID, onNewBridge, NEW_BRIDGES, builtAge, inBuilt, ageOf, opensOf, WOOD_LEVELS, BUILD_REACH, signOf, buildLevel, standing, petOf, petKey, NET_HP, inRanch, ranchSpot, ranchDropOf } from '../../shared/ages.js';
+import { BUILDINGS, CRAFTED, CRAFT_BY_ID, onNewBridge, NEW_BRIDGES, builtAge, canBuild, waitText, BRIDGE_PLOTS, inBuilt, ageOf, opensOf, WOOD_LEVELS, BUILD_REACH, signOf, buildLevel, standing, petOf, petKey, NET_HP, inRanch, ranchSpot, ranchDropOf } from '../../shared/ages.js';
 import { createBuildSites, renderBuildPanel, renderProgress, nearSite, museumStepY } from './build.js';
 import { renderShopPanel, renderFlowerPanel, renderMakePanel, renderPharmPanel, renderForgePanel, createTutorial, tutAdvance, tutGo, TUT, MAIN, MAIN_FLAT, mainAdvance, mainGo, mainLock, mainTalkOf, mainHint, fmtC } from './shop.js';
 import { FURN_TAB_LIST, getFurnTab, setFurnTab, renderFurnPanel, houseIcon, createHomes, renderHomePanel, renderHallPanel, createRoomView, renderDecoPanel } from './home.js';
@@ -63,7 +63,7 @@ import { inDesert, DESERT_ZONES, zoneDepth } from '../../shared/desert.js';
 import { createRaidBoss } from './monsters/raidboss.js';
 import { inRaid, RAID_EXIT, RAID_CAM, RAID_PITCH, RAID_BOSSES, RAID_BOSS_NOW, RAID_PATTERN_KEYS, raidRage } from '../../shared/raid.js';
 import { inSwamp, swampMudAt, SWAMP_MUD_SLOW, SWAMP_MOBS, SWAMP_BOSSES } from '../../shared/swamp.js';
-import { inForest, FOREST_MOBS, FOREST_BOSSES, FOREST_MAP } from '../../shared/forest.js';
+import { inForest, FOREST_SPRINGS, FOREST_MOBS, FOREST_BOSSES, FOREST_MAP } from '../../shared/forest.js';
 import { Character, lookFor, actTime, LAND, BOW_SLAM_LAND, swingRate, isMaceSwing } from './character.js';
 import { STREAM_AT, BUCK_AT } from './villager/cross-actions.js';
 import { STAFF } from './villager/staff-actions.js'; // 사제 십장 3타 박자
@@ -4745,10 +4745,12 @@ const tut = createTutorial($id('tutorial'), {
 // 카드가 지금 보여 주는 퀘스트 (길 안내 단추가 켜고 끄는 것)
 const cardQuest = () => (tutStep < TUT.length ? 'tut' : 'main');
 // 튜토리얼·메인 퀘스트 단계를 따질 때 쓰는 내 상태 (shop.js TUT·MAIN 의 done · go)
+const siteOpen = (id) => !!villageBuild?.open.includes(id) && canBuild(villageBuild, id);
 function tutCtx() {
   if (onForest) tutFlags.forest = true;
   if (onSwamp) tutFlags.swamp = true;
-  return { bag, money, bl: myBl, own: ownTools, up: myUp, dex, lv: levelOf(myXp).lv, job: myJob, j2: myJ2, dc: myDc, mt: mtSaved, worn: myWorn, skills: mySkills, toTrain: buildLevel(villageBuild, 'training') >= 1 && (notTaken('job') || notTaken('job2')), flags: tutFlags, shopLv: buildLevel(villageBuild, 'shop'), smithLv: buildLevel(villageBuild, 'smithy'), hallLv: buildLevel(villageBuild, 'townhall'), workLv: buildLevel(villageBuild, 'workshop'), forgeLv: buildLevel(villageBuild, 'forge'), en: myEn, storeLv: villageBuild?.store?.lv ?? 0, hasDoor: !!myHome()?.at, hasKit: !!myHome()?.kit, houseLv: myHome()?.lv ?? 0, debt: myHome()?.debt ?? 0, furnN: myHome()?.furn?.length ?? 0, yardN: myHome()?.yard?.length ?? 0 };
+  return { bag, money, bl: myBl, own: ownTools, up: myUp, dex, lv: levelOf(myXp).lv, job: myJob, j2: myJ2, dc: myDc, mt: mtSaved, worn: myWorn, skills: mySkills, toTrain: buildLevel(villageBuild, 'training') >= 1 && (notTaken('job') || notTaken('job2')), flags: tutFlags, shopLv: buildLevel(villageBuild, 'shop'), smithLv: buildLevel(villageBuild, 'smithy'), hallLv: buildLevel(villageBuild, 'townhall'), workLv: buildLevel(villageBuild, 'workshop'), forgeLv: buildLevel(villageBuild, 'forge'), en: myEn, storeLv: villageBuild?.store?.lv ?? 0, hasDoor: !!myHome()?.at, hasKit: !!myHome()?.kit, houseLv: myHome()?.lv ?? 0, debt: myHome()?.debt ?? 0, furnN: myHome()?.furn?.length ?? 0, yardN: myHome()?.yard?.length ?? 0,
+    cafeLv: buildLevel(villageBuild, 'cafe'), pharmLv: buildLevel(villageBuild, 'pharmacy'), forgeWait: siteOpen('forge') ? '' : builtAge(villageBuild, 'forge') >= BUILDINGS.forge.ages.length ? '제련소는 벌써 끝까지 다 지었어요.' : waitText(villageBuild, 'forge'), site: ['townhall', ...Object.keys(BUILDINGS).filter((id) => !BRIDGE_PLOTS.includes(id)), ...BRIDGE_PLOTS].find(siteOpen) ?? '' }; // site: 지금 재료를 낼 수 있는 공사 하나
 }
 function renderTut() {
   if (!me || tutSaved < 0 || mqSaved < 0 || mtSaved < 0 || !villageBuild) return; // 마을 건물 상태가 오기 전에는 따지지 않는다: 건물 레벨이 0 으로 읽혀 '건물이 없으면 넘어간다' 단계가 새로 고칠 때마다 건너뛰어졌다
@@ -5631,6 +5633,9 @@ function guidePlace(key) {
   if (key.startsWith('sign:')) { const g = signOf(key.slice(5)); return g && { x: g.x + g.nx * 0.8, z: g.z + g.nz * 0.8 }; }
   if (key === 'workbench') return buildLevel(villageBuild, 'smithy') >= 1 ? insidePlace('smithy') : guidePlace('sign:smithy');
   if (key === 'forge') return buildLevel(villageBuild, 'forge') >= 1 ? insidePlace('forge') : guidePlace('sign:forge');
+  if (key === 'cafe') return buildLevel(villageBuild, 'cafe') >= 1 ? insidePlace('cafe') : guidePlace('sign:cafe');
+  if (key === 'pharm') return buildLevel(villageBuild, 'pharmacy') >= 1 ? insidePlace('pharmacy') : guidePlace('sign:pharmacy');
+  if (key === 'spring') return { x: FOREST_SPRINGS[0].x, z: FOREST_SPRINGS[0].z }; // 깊은 숲 이끼 샘
   if (key === 'training') return buildLevel(villageBuild, 'training') >= 1 ? insidePlace('training') : guidePlace('sign:training');
   if (key === 'counter') return insidePlace('shop'); // 상점 앞문 → 안 계산대
   if (key === 'store') return { x: STORE.x, z: STORE.z + 1 };
@@ -8627,7 +8632,8 @@ function attach(r) {
   r.onMessage('clawGo', ([m, lay]) => { closeShop(); clawGame.start(m, lay); }); // 가차샵 인형뽑기: 판이 열림 → 게임 창
   r.onMessage('clawRes', (res) => clawGame.result(res)); // 집게를 내린 결과 (뽑힘 · 놓침)
   r.onMessage('cafeServed', ([id]) => { local.cafeLeft = CAFE_EAT_TIME; toast(`${CAFE_BY_ID[id]?.name ?? id} 나왔어요! 빈 자리에 X로 앉아 천천히 먹어요 (테라스 자리도 좋아요)`); closeShop(); });
-  r.onMessage('cafeAte', (id) => { toast(`${CAFE_BY_ID[id]?.name ?? id} 맛있게 다 먹었어요! 여유로운 시간이었어요`); local.cafeLeft = null; renderShop(); });
+  r.onMessage('gave', (id) => { tutFlags.gaveAny = true; tutFlags[`gave_${id}`] = true; renderTut(); }); // 메인 퀘스트: 공사에 재료를 냈다
+  r.onMessage('cafeAte', (id) => { tutFlags.cafe = true; renderTut(); toast(`${CAFE_BY_ID[id]?.name ?? id} 맛있게 다 먹었어요! 여유로운 시간이었어요`); local.cafeLeft = null; renderShop(); });
   r.onMessage('sold', ([id, n, gain]) => toast(`${itemName(id)} ${n}개를 팔아 ${fmtC(gain)}을 받았어요`));
   r.onMessage('soldTool', ([name, gain]) => toast(`${eul(name)} 팔아 ${fmtC(gain)}을 받았어요`));
   // 테스트 서버 /equipment: 도구를 모두 받았다 → 닳은 도구는 새것으로, 화살통은 가득
@@ -8692,7 +8698,7 @@ function attach(r) {
     if (rc?.up === ZAP_UP) { toast(`${eul(rc.name)} 달았어요! 이제 내 무기 공격이 전기 속성이에요`); return; }
     if (rc?.up && STONE_UP[rc.up].dura) { local.dura[rc.up] = STONE_UP[rc.up].dura; saveDura(); } // 새 돌 도구도 새것
     if (rc?.up) { toast(`${eul(rc.name)} 만들었어요! ${STONE_UP[rc.up].atk ? `손에 든 무기가 곰 무기로 바뀌었어요. 공격력 +${STONE_UP[rc.up].atk}` : 'T로 들고 G로 써요'}`); return; }
-    if (rc?.pharm) { toast(`${eul(rc.name)} ${rc.n > 1 ? `${rc.n}병 ` : ''}달였어요! 가방(I)에서 눌러 마셔요`); return; }
+    if (rc?.pharm) { tutFlags.potion = true; renderTut(); toast(`${eul(rc.name)} ${rc.n > 1 ? `${rc.n}병 ` : ''}달였어요! 가방(I)에서 눌러 마셔요`); return; }
     if (rc?.stock) { toast(`${eul(rc.name)} 만들었어요! 가방(I)에서 눌러 써요`); return; }
     const made = TOOLS.indexOf(rc?.tool);
     if (made > 0 && !isLifeItem(made) && wieldable(made)) { giveTool = made; holdGiven(); toast(`${eul(rc.name)} 만들어 손에 들었어요! Z로 공격해요`); return; } // 새 무기는 바로 손에 (곡괭이를 든 채 Z를 눌러도 아무 일이 없었다)
@@ -8773,6 +8779,7 @@ function attach(r) {
     if (!fish || !char) return;
     showCatch(char, fishModel(fish));
     if (char !== me) return;
+    if (fish.where === 'creek') { tutFlags.creekFish = true; renderTut(); } // 메인 퀘스트: 숲 샘 낚시
     const first = !announced.has(id) && (dex.get(id) ?? 0) <= 1; // 도감 갱신과 이 알림 중 무엇이 먼저 와도 처음 잡은 것만
     announced.add(id);
     endFishing(false);

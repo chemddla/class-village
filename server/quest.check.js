@@ -287,8 +287,8 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
   for (let m = 0; m <= 27; m++) assert.ok(mqMigrate(m) >= m && mqMigrate(m) <= MAIN_STEPS.length);
   // 판 1 → 2: 8장 맨 앞(17)에 돌 무기 단계
   // (판 3 에서 4장에 한 단계가 더 들어가 그 앞을 지난 값은 1 씩 더 밀린다 · 판 4 에서 1·2장에 다섯 단계가 더 들어가 5 씩 더 밀린다)
-  assert.equal(mqMigrate(17, 1), 29, '7장을 막 끝냈으면 돌 무기 단계가 다음 차례');
-  assert.equal(mqMigrate(18, 1), 31, '필드보스를 깼으면 돌 무기 단계는 지나간 것으로');
+  assert.equal(mqMigrate(17, 1), 30, '7장을 막 끝냈으면 돌 무기 단계가 다음 차례');
+  assert.equal(mqMigrate(18, 1), 33, '필드보스를 깼으면 돌 무기 단계는 지나간 것으로');
   assert.equal(mqMigrate(32, 1), MAIN_STEPS.length);
   // 판 2 → 3: 4장 돌 생활 도구 다음(9)에 제련소 강화 단계
   assert.equal(mqMigrate(9, 2), 19, '돌 생활 도구를 막 했으면 강화 단계가 다음 차례');
@@ -298,8 +298,8 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
   assert.equal(mqMigrate(1, 3), 1, "'다른 생활'을 하던 중이면 꽃 꺾기부터");
   assert.equal(mqMigrate(2, 3), 6, "'다른 생활'을 했으면 새 생활 단계는 지나간 것으로, 방어구 차례");
   assert.equal(mqMigrate(3, 3), 7, '1장을 막 끝냈으면 2장 낚싯대가 다음 차례');
-  assert.equal(mqMigrate(22, 3), 33, '깊은 숲에 들어갔으면 숲 버섯이 다음 차례');
-  assert.equal(mqMigrate(23, 3), 36, '9장을 마쳤으면 새 9장 단계는 지나간 것으로');
+  assert.equal(mqMigrate(22, 3), 35, '깊은 숲에 들어갔으면 숲 버섯이 다음 차례');
+  assert.equal(mqMigrate(23, 3), 38, '9장을 마쳤으면 새 9장 단계는 지나간 것으로');
   assert.equal(mqMigrate(34, 3), MAIN_STEPS.length);
   // 판 4 → 5: 2장 오두막 짓기 앞(8)에 텐트 키트 받기 (판 5 에서 그 뒤를 지난 값은 1 씩 더 밀린다 · 위 숫자들도 그만큼)
   assert.equal(mqMigrate(8, 4), 8, '오두막 짓기 차례였으면 텐트 키트 받기부터 (이미 집이 있으면 바로 넘어간다)');
@@ -321,6 +321,17 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
   assert.equal(mqMigrate(11, 7), 11, '가방 Lv3 차례였으면 가구 만들기부터 (이미 했으면 바로 넘어간다)');
   assert.equal(mqMigrate(12, 7), 15, '2장을 마쳤으면 꾸미기 단계는 지나간 것으로');
   assert.equal(mqMigrate(44, 7), MAIN_STEPS.length);
+  // 판 8 → 9: 6·8·10·11·13장 가운데에 생활·마을 단계 다섯
+  assert.equal(mqMigrate(26, 8), 26, '6장 어려움 던전 차례였으면 카페부터');
+  assert.equal(mqMigrate(27, 8), 28, '6장을 마쳤으면 카페는 지나간 것으로');
+  assert.equal(mqMigrate(30, 8), 31, '8장 필드보스 차례였으면 제련소 공사부터');
+  assert.equal(mqMigrate(38, 8), 40, '10장 숲 방어구 차례였으면 물약부터');
+  assert.equal(mqMigrate(40, 8), 43, '11장 엄마곰 차례였으면 숲 샘 낚시부터');
+  assert.equal(mqMigrate(44, 8), 48, '12장을 막 끝냈으면 13장 마을 공사가 다음 차례');
+  assert.equal(mqMigrate(47, 8), MAIN_STEPS.length);
+  // 장의 첫 자리는 새 판에서도 같은 장의 첫 자리 (알린 장·받은 장 mt 와 어긋나지 않게)
+  { const old = [0, 7, 15, 17, 22, 25, 27, 29, 32, 36, 39, 41, 44, 47];
+    for (const [k, at] of old.entries()) assert.equal(mqMigrate(at, 8), mainFirst(k), `${k + 1}장 첫 자리`); }
 }
 // 레벨업 경험치 (2026-12-20 Lv20~ 2배): Lv20 아래는 그대로, Lv24 부터 2배
 {
