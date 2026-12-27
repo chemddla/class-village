@@ -250,7 +250,7 @@ export const MAIN_ALL = [
   // 14~16장 (2026-12-27): 모래바람 사막 (docs/사막_몬스터_설계.md). 장 몫은 다음 장까지의 35% 쯤 · 사냥 경험치가 이미 40% 로 줄어(grindRate) 레벨업 경험치 표는 올리지 않았다
   { lv: 42, cat: 'savannah', xp: [1200, 1800, 4200, 5000] }, // 14장 모래 위의 돛대: 사막 들어가기 · 묻힌 배 찾기 · 나침반 소라게 · 모래시계 굴 쉬움
   { lv: 46, cat: 'american', xp: [2000, 5000, 6500] }, // 15장 아숏의 짧은 줄자: 유적 오아시스 가기 · 줄자 모래지렁이 · 모래시계 굴 매우 어려움
-  { lv: 50, cat: 'korean', xp: [2000, 5000, 5000, 6000] }, // 16장 지도 뒷면: 지도에 없는 것 찾기 · 잠든 스핑크스 · 모래 피라미드 보통 · 매우 어려움
+  { lv: 50, cat: 'korean', xp: [2000, 5000, 5000, 6000] }, // 16장 지도 뒷면: 지도에 없는 것 찾기 · 수수께끼 스핑크스 · 모래 피라미드 보통 · 매우 어려움
 ];
 export const DESERT_CH = 13; // 이 수만큼은 사막이 닫혀 있어도 나오는 장
 export const MAIN_QUEST = DESERT_READY ? MAIN_ALL : MAIN_ALL.slice(0, DESERT_CH);
@@ -545,17 +545,17 @@ export const MONSTERS = {
   jeongal: { name: '컴퍼스 전갈', lv: 41, hp: 1020, atk: 265, def: 28, eva: 0.02, crit: 0.1, xp: 520, el: 'ground', grow: DESERT_GROW }, // 어귀: 가장 단단함, 꼬리 컴퍼스(학용품)로 동그라미를 그음
   seonin: { name: '선인장 연필꽂이', lv: 42, hp: 900, atk: 285, def: 20, eva: 0, crit: 0.08, xp: 520, el: 'grass', grow: DESERT_GROW }, // 어귀: 색연필 가시(학용품)를 세 갈래로 쏨
   ttat: { name: '스포이트 땃쥐', lv: 43, hp: 790, atk: 305, def: 16, eva: 0.18, crit: 0.1, xp: 560, el: 'water', grow: DESERT_GROW }, // 어귀 끝: 코가 스포이트(과학실), 가장 잘 피하고 물방울을 똑똑똑
-  domabaem: { name: '목도리도마뱀', lv: 44, hp: 850, atk: 315, def: 18, eva: 0.12, crit: 0.1, xp: 590, el: 'fire', grow: DESERT_GROW }, // 골짜기: 목도리가 색종이(학용품), 활짝 펴고 불꽃을 뿜음
+  domabaem: { name: '색종이 도마뱀', lv: 44, hp: 850, atk: 315, def: 18, eva: 0.12, crit: 0.1, xp: 590, el: 'fire', grow: DESERT_GROW }, // 골짜기: 목도리가 색종이(학용품), 활짝 펴고 불꽃을 뿜음
   sapo: { name: '사포 가오리', lv: 45, hp: 980, atk: 320, def: 22, eva: 0.08, crit: 0.08, xp: 620, el: 'electric', grow: DESERT_GROW }, // 골짜기: 등이 사포(학용품), 모래에 숨었다가 스쳐 지나가며 감전
-  doksuri: { name: '대머리독수리', lv: 46, hp: 900, atk: 340, def: 18, eva: 0.15, crit: 0.15, xp: 630, el: 'neutral', grow: DESERT_GROW }, // 골짜기: 하늘에서 그림자를 드리우다 내리꽂음
+  doksuri: { name: '빙빙 독수리', lv: 46, hp: 900, atk: 340, def: 18, eva: 0.15, crit: 0.15, xp: 630, el: 'neutral', grow: DESERT_GROW }, // 골짜기: 하늘에서 그림자를 드리우다 내리꽂음
   sanyang: { name: '각도기 산양', lv: 47, hp: 1280, atk: 335, def: 30, eva: 0.03, crit: 0.1, xp: 710, el: 'ground', grow: DESERT_GROW }, // 골짜기 끝: 뿔이 각도기(학용품), 바닥에 뜬 각도만큼 들이받음
   kobeura: { name: '돋보기 코브라', lv: 47, hp: 980, atk: 360, def: 20, eva: 0.08, crit: 0.12, xp: 690, el: 'fire', grow: DESERT_GROW }, // 유적: 펼친 목덜미가 돋보기(과학실), 햇빛을 모아 빛점으로 쏨
-  soettong: { name: '쇠똥구리', lv: 48, hp: 1320, atk: 350, def: 32, eva: 0, crit: 0.08, xp: 740, el: 'ground', grow: DESERT_GROW }, // 유적: 지우개 가루(학용품)를 뭉친 큰 공을 굴림, 가장 단단함
+  soettong: { name: '지우개 쇠똥구리', lv: 48, hp: 1320, atk: 350, def: 32, eva: 0, crit: 0.08, xp: 740, el: 'ground', grow: DESERT_GROW }, // 유적: 지우개 가루(학용품)를 뭉친 큰 공을 굴림, 가장 단단함
   jakal: { name: '석상 자칼', lv: 49, hp: 1120, atk: 385, def: 24, eva: 0.1, crit: 0.15, xp: 750, el: 'neutral', grow: DESERT_GROW }, // 유적: 석상인 척하다 둘이 함께 깨어남
   mira: { name: '두루마리 미라냥', lv: 50, hp: 1260, atk: 380, def: 24, eva: 0.05, crit: 0.08, xp: 790, el: 'grass', grow: DESERT_GROW }, // 유적 끝: 두루마리 휴지로 감은 고양이, 펼쳤다 되감음
   sorage: { name: '나침반 소라게', lv: 42, hp: 4300, atk: 245, def: 26, eva: 0, crit: 0.1, xp: 2300, el: 'water' }, // 어귀 필드보스 (shared/desert.js DESERT_CRAB): 묻힌 배에서 주운 나침반 껍데기, 방향을 읽는 기믹
   julja: { name: '줄자 모래지렁이', lv: 45, hp: 5000, atk: 275, def: 24, eva: 0.03, crit: 0.12, xp: 2700, el: 'ground' }, // 골짜기 필드보스 (shared/desert.js DESERT_WORM): 몸이 줄자, 길이를 읽는 보스
-  sphinx: { name: '잠든 스핑크스', lv: 50, hp: 6200, atk: 320, def: 30, eva: 0, crit: 0.12, xp: 3400, el: 'neutral' }, // 유적 필드보스 (shared/desert.js DESERT_SPHINX): 수수께끼(shared/riddles.js)를 내는 돌 고양이
+  sphinx: { name: '수수께끼 스핑크스', lv: 50, hp: 6200, atk: 320, def: 30, eva: 0, crit: 0.12, xp: 3400, el: 'neutral' }, // 유적 필드보스 (shared/desert.js DESERT_SPHINX): 수수께끼(shared/riddles.js)를 내는 돌 고양이
   gaemi: { name: '모래시계 개미귀신', lv: 45, hp: 9600, atk: 400, def: 26, eva: 0, crit: 0.1, xp: 3600, el: 'ground', grow: DESERT_BOSS_GROW }, // 모래시계 굴 보스 (shared/dungeon.js DUNGEONS[3]): 개미지옥 한가운데에 묻혀 모래를 안팎으로 흘림
   parao: { name: '파라오 고양이', lv: 49, hp: 11000, atk: 460, def: 26, eva: 0.03, crit: 0.12, xp: 4600, el: 'fire', grow: DESERT_BOSS_GROW }, // 모래 피라미드 보스 (shared/dungeon.js DUNGEONS[4]): 손님을 시험하는 고양이 왕. 한낮의 해를 부름
   mulgam: { name: '물감통 대장', lv: 30, hp: 2700, atk: 150, def: 20, eva: 0, crit: 0.1, xp: 1200, el: 'water' }, // 이끼 골짜기 끝 웅덩이: 물감을 뿌려 느리게 하고 웅덩이를 남김 (전기에 약함)

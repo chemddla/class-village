@@ -1,4 +1,4 @@
-// 목도리도마뱀: 모래바람 사막 붉은 바위 골짜기(Lv44~)의 도마뱀. 목도리가 주름 접은 색종이다 — 접으면 목에 두른 색종이 깃, 펴면 커다란 부채
+// 색종이 도마뱀: 모래바람 사막 붉은 바위 골짜기(Lv44~)의 도마뱀. 목도리가 주름 접은 색종이다 — 접으면 목에 두른 색종이 깃, 펴면 커다란 부채
 // 두 발로 서서 종종종 뛴다. 특기: 목도리를 활짝 폈다 접으며 뽐내기 · 공격: 폴짝 물기 (0.47초에 닿음)
 // 스킬: 목도리를 활짝 펴고 부르르 떨다가 불꽃을 뿜음 (0.9초에 닿음, monskill.js SKILL_HIT)
 // 몸 묶음·얼굴·공통 동작은 forestkit.js
@@ -15,7 +15,7 @@ const TOP = 0.125, HIP = 0.03;
 const PAPER = ['#e0402e', '#ee8412', '#eebf12', '#3fa535', '#2380cc', '#8a4fcf']; // 색종이 여섯 색
 
 export function createDomabaem({ fxParent = null, onDone = null, outlineScale = 1 } = {}) {
-  const C = createCritter({ name: '목도리도마뱀', motions: DOMABAEM_MOTIONS, top: TOP, fxParent, onDone, outlineScale, lift: 0 });
+  const C = createCritter({ name: '색종이 도마뱀', motions: DOMABAEM_MOTIONS, top: TOP, fxParent, onDone, outlineScale, lift: 0 });
   const { core, add, mat, hooks } = C;
   const PAINT = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.75, vertexColors: true });
   const FRILL = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, vertexColors: true, side: THREE.DoubleSide });

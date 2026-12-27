@@ -196,7 +196,7 @@ export const FOREST_BOSS_SPECS = {
     gimmick: { kind: 'tape', at: [0.7, 0.35], time: [14, 20], n: [2, 3], len: 12, lay: 1.0, near: 0.7, side: 1.2, stay: 1.5, down: 6, downMul: 1.5, burst: { halfW: 2, mul: 1.2 },
       hint: '줄자로 드러누웠어요! 불러 주는 길이의 눈금을 밟고 서 있어요', downHint: '줄자가 못 박혀 되감지 못해요! 지금 마음껏 때려요', failMsg: '촤르륵! 줄자에 끌려갔어요' },
   },
-  // 모래바람 사막 유적 필드보스 잠든 스핑크스 (shared/desert.js DESERT_SPHINX · 문서 2-3): 문제를 푸는 보스. 문제를 읽어야 하므로 졸개는 없다
+  // 모래바람 사막 유적 필드보스 수수께끼 스핑크스 (shared/desert.js DESERT_SPHINX · 문서 2-3): 문제를 푸는 보스. 문제를 읽어야 하므로 졸개는 없다
   sphinx: {
     create: createSphinx, motions: SPHINX_MOTIONS, size: 3.3, bodyR: 1.5, speed: 1.1, home: 2.6,
     reach: 1.7, // 앞발 톡

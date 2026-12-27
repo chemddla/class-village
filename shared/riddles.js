@@ -1,4 +1,4 @@
-// 잠든 스핑크스의 수수께끼 (docs/사막_몬스터_설계.md 2-3): 화면(client/src/monsters/bossgimmick.js)과 검사(riddles.check.js)가 같이 읽는다
+// 스핑크스의 수수께끼 (docs/사막_몬스터_설계.md 2-3): 화면(client/src/monsters/bossgimmick.js)과 검사(riddles.check.js)가 같이 읽는다
 // 수업 문제는 넣지 않는다. 한 줄에 [문제, 정답, 틀린 답, 틀린 답, 까닭] · 답의 자리는 낼 때마다 섞는다
 // 새로 넣을 때는 맨 뒤에 (번호로 전하므로 차례를 바꾸지 않는다). 모두 128개까지
 const LIST = [

@@ -3961,14 +3961,14 @@ const geomiSkillRow = [() => {
     },
   };
 }];
-// 사막 잠든 유적 (monsters.html?set=ruins): 돋보기 코브라 · 쇠똥구리 · 석상 자칼 · 두루마리 미라냥
+// 사막 잠든 유적 (monsters.html?set=ruins): 돋보기 코브라 · 지우개 쇠똥구리 · 석상 자칼 · 두루마리 미라냥
 const ruins = [
   ...forestRow(createKobeura, KOBEURA_MOTIONS, 'peer'),
   ...forestRow(createSoettong, SOETTONG_MOTIONS, 'polish'),
   ...forestRow(createJakal, JAKAL_MOTIONS, 'dust'),
   ...forestRow(createMira, MIRA_MOTIONS, 'wrap'),
 ];
-// 사막 붉은 바위 골짜기 (monsters.html?set=canyon): 목도리도마뱀 · 사포 가오리 · 대머리독수리 · 각도기 산양
+// 사막 붉은 바위 골짜기 (monsters.html?set=canyon): 색종이 도마뱀 · 사포 가오리 · 빙빙 독수리 · 각도기 산양
 const canyon = [
   ...forestRow(createDomabaem, DOMABAEM_MOTIONS, 'fan'),
   ...forestRow(createSapo, SAPO_MOTIONS, 'peek'),
@@ -6253,14 +6253,14 @@ const SETS = {
   jeongal: { list: forestRow(createJeongal, JEONGAL_MOTIONS, 'draw'), title: '컴퍼스 전갈 점검 시안', link: '?set=jeongal', cols: 4, spacing: 0.8, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 어귀 Lv41
   seonin: { list: forestRow(createSeonin, SEONIN_MOTIONS, 'bloom'), title: '선인장 연필꽂이 점검 시안', link: '?set=seonin', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 어귀 Lv42
   ttat: { list: forestRow(createTtat, TTAT_MOTIONS, 'sip'), title: '스포이트 땃쥐 점검 시안', link: '?set=ttat', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 어귀 끝 Lv43
-  sphinx: { list: forestRow(createSphinx, SPHINX_MOTIONS, null, ['idle', 'sleep', 'wake', 'walk', 'bite', 'spray', 'roar', 'splat', 'quake', 'phase', 'shell', 'burst', 'down', 'hit', 'die']), title: '잠든 스핑크스 점검 시안', link: '?set=sphinx', cols: 5, spacing: 1.0, rowGap: 1.2, dist: 4.4, onlyFront: true, onlySpacing: 0.9 }, // 사막 필드보스 Lv50
+  sphinx: { list: forestRow(createSphinx, SPHINX_MOTIONS, null, ['idle', 'sleep', 'wake', 'walk', 'bite', 'spray', 'roar', 'splat', 'quake', 'phase', 'shell', 'burst', 'down', 'hit', 'die']), title: '수수께끼 스핑크스 점검 시안', link: '?set=sphinx', cols: 5, spacing: 1.0, rowGap: 1.2, dist: 4.4, onlyFront: true, onlySpacing: 0.9 }, // 사막 필드보스 Lv50
   julja: { list: forestRow(createJulja, JULJA_MOTIONS, null, ['idle', 'sleep', 'wake', 'walk', 'bite', 'dive', 'stretch', 'howl', 'phase', 'shell', 'burst', 'down', 'hit', 'die']), title: '줄자 모래지렁이 점검 시안', link: '?set=julja', cols: 5, spacing: 1.1, rowGap: 1.6, dist: 5.2, onlyFront: true, onlySpacing: 0.9 }, // 사막 필드보스 Lv45
-  domabaem: { list: forestRow(createDomabaem, DOMABAEM_MOTIONS, 'fan'), title: '목도리도마뱀 점검 시안', link: '?set=domabaem', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 골짜기 Lv44
+  domabaem: { list: forestRow(createDomabaem, DOMABAEM_MOTIONS, 'fan'), title: '색종이 도마뱀 점검 시안', link: '?set=domabaem', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 골짜기 Lv44
   sapo: { list: forestRow(createSapo, SAPO_MOTIONS, 'peek'), title: '사포 가오리 점검 시안', link: '?set=sapo', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 골짜기 Lv45
-  doksuri: { list: forestRow(createDoksuri, DOKSURI_MOTIONS, 'stretch', ['idle', 'walk', 'stretch', 'notice', 'angry', 'attack', 'soar', 'dizzy', 'hit', 'die']), title: '대머리독수리 점검 시안', link: '?set=doksuri', cols: 4, spacing: 0.8, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 골짜기 Lv46
+  doksuri: { list: forestRow(createDoksuri, DOKSURI_MOTIONS, 'stretch', ['idle', 'walk', 'stretch', 'notice', 'angry', 'attack', 'soar', 'dizzy', 'hit', 'die']), title: '빙빙 독수리 점검 시안', link: '?set=doksuri', cols: 4, spacing: 0.8, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 골짜기 Lv46
   sanyang: { list: forestRow(createSanyang, SANYANG_MOTIONS, 'chew'), title: '각도기 산양 점검 시안', link: '?set=sanyang', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 골짜기 끝 Lv47
   kobeura: { list: forestRow(createKobeura, KOBEURA_MOTIONS, 'peer'), title: '돋보기 코브라 점검 시안', link: '?set=kobeura', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 유적 Lv47
-  soettong: { list: forestRow(createSoettong, SOETTONG_MOTIONS, 'polish'), title: '쇠똥구리 점검 시안', link: '?set=soettong', cols: 4, spacing: 0.8, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 유적 Lv48
+  soettong: { list: forestRow(createSoettong, SOETTONG_MOTIONS, 'polish'), title: '지우개 쇠똥구리 점검 시안', link: '?set=soettong', cols: 4, spacing: 0.8, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 유적 Lv48
   jakal: { list: forestRow(createJakal, JAKAL_MOTIONS, 'dust'), title: '석상 자칼 점검 시안', link: '?set=jakal', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 유적 Lv49
   mira: { list: forestRow(createMira, MIRA_MOTIONS, 'wrap'), title: '두루마리 미라냥 점검 시안', link: '?set=mira', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 유적 끝 Lv50
   ruins: { list: ruins, title: '잠든 유적 몬스터 시안', link: '?set=ruins', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 },
@@ -6326,19 +6326,19 @@ const HUNTS = [
     ['컴퍼스 전갈', ['jeongal']],
     ['선인장 연필꽂이', ['seonin']],
     ['스포이트 땃쥐', ['ttat']],
-    ['목도리도마뱀', ['domabaem']],
+    ['색종이 도마뱀', ['domabaem']],
     ['사포 가오리', ['sapo']],
-    ['대머리독수리', ['doksuri']],
+    ['빙빙 독수리', ['doksuri']],
     ['각도기 산양', ['sanyang']],
     ['골짜기 몬스터 묶음', ['canyon']],
     ['돋보기 코브라', ['kobeura']],
-    ['쇠똥구리', ['soettong']],
+    ['지우개 쇠똥구리', ['soettong']],
     ['석상 자칼', ['jakal']],
     ['두루마리 미라냥', ['mira']],
     ['유적 몬스터 묶음', ['ruins']],
     ['나침반 소라게 (필드보스)', ['sorage']],
     ['줄자 모래지렁이 (필드보스)', ['julja']],
-    ['잠든 스핑크스 (필드보스)', ['sphinx']],
+    ['수수께끼 스핑크스 (필드보스)', ['sphinx']],
     ['모래시계 개미귀신 (모래시계 굴 보스)', ['gaemi']],
     ['파라오 고양이 (모래 피라미드 보스)', ['parao']],
     ['사막 몬스터 묶음', ['desert']],

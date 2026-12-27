@@ -1,4 +1,4 @@
-// 대머리독수리: 모래바람 사막 붉은 바위 골짜기(Lv46~)의 독수리. 구부정한 어깨 · 하얀 털목도리 · 반짝이는 분홍 대머리에 머리카락 세 올
+// 빙빙 독수리: 모래바람 사막 붉은 바위 골짜기(Lv46~)의 독수리. 구부정한 어깨 · 하얀 털목도리 · 반짝이는 분홍 대머리에 머리카락 세 올
 // 어기적어기적 걷고, 특기: 날개를 쭉 펴 기지개 (털목도리 부들부들) · 공격: 날개를 펴고 뛰어 부리로 콕 (0.47초에 닿음)
 // 스킬: 하늘로 떠올라 빙빙(soar) → 그림자가 멈추면 내리꽂기(attack) → 어질어질(dizzy). 높이와 때는 monskill.js (부엉이와 같은 틀)
 // 몸 묶음·얼굴·공통 동작은 forestkit.js
@@ -16,7 +16,7 @@ export const DOKSURI_MOTIONS = {
 const TOP = 0.135, LEG = 0.02;
 
 export function createDoksuri({ fxParent = null, onDone = null, outlineScale = 1 } = {}) {
-  const C = createCritter({ name: '대머리독수리', motions: DOKSURI_MOTIONS, top: TOP, fxParent, onDone, outlineScale, lift: 0 });
+  const C = createCritter({ name: '빙빙 독수리', motions: DOKSURI_MOTIONS, top: TOP, fxParent, onDone, outlineScale, lift: 0 });
   const { core, add, mat, hooks } = C;
   const PAINT = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, vertexColors: true });
   const BROWN = mat('#5b4636', 0.9), DARK = mat('#3d2f26', 0.9), FLUFF = mat('#fbf5ea', 0.95), PINK = mat('#eda18e', 0.3), BEAK = mat('#efb74c', 0.4), LEGM = mat('#d9a066', 0.7), HAIR = mat('#3a2f2a', 0.8);

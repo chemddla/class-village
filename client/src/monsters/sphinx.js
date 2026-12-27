@@ -1,4 +1,4 @@
-// 잠든 스핑크스: 모래바람 사막 잠든 유적, 석상 광장의 필드보스 (Lv50, shared/desert.js DESERT_SPHINX · 싸움은 forestboss.js · 수수께끼는 bossgimmick.js)
+// 수수께끼 스핑크스: 모래바람 사막 잠든 유적, 석상 광장의 필드보스 (Lv50, shared/desert.js DESERT_SPHINX · 싸움은 forestboss.js · 수수께끼는 bossgimmick.js)
 // 모래돌로 깎은 큰 고양이: 파랑·금 줄무늬 두건 · 돌 날개 · 네모난 턱수염 · 조금 깨진 코. 앞발을 쭉 뻗고 엎드려 있다가 싸울 때 일어선다
 // 수수께끼를 맞히면 돌이 하나씩 떨어진다 (setBroken: 1 날개 끝 · 2 수염 · 4 코)
 // 동작 이름·닿는 때(hit)는 forestboss.js 가 같은 표에서 읽는다
@@ -24,7 +24,7 @@ export const SPHINX_MOTIONS = {
 const TOP = 0.2, RISE = 0.044, LEG = 0.074; // RISE: 일어서면 몸이 올라가는 높이 · LEG: 앞다리 길이
 
 export function createSphinx({ fxParent = null, onDone = null, outlineScale = 1 } = {}) {
-  const C = createCritter({ name: '잠든 스핑크스', motions: SPHINX_MOTIONS, top: TOP, fxParent, onDone, outlineScale, lift: 0 });
+  const C = createCritter({ name: '수수께끼 스핑크스', motions: SPHINX_MOTIONS, top: TOP, fxParent, onDone, outlineScale, lift: 0 });
   const { core, add, mat, hooks } = C;
   const PAINT = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95, vertexColors: true });
   const STONE = mat('#dcb987', 0.95), DARK = mat('#b48b5a', 0.95), PALE = mat('#f3dfb8', 0.95), GOLD = mat('#e8b23c', 0.45), BLUE = mat('#3f7fb8', 0.7), ROSE = mat('#c98a6a', 0.9), INK = mat('#7c5a38', 1);

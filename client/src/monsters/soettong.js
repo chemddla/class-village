@@ -1,4 +1,4 @@
-// 쇠똥구리: 모래바람 사막 잠든 유적(Lv48~)의 남빛 풍뎅이. 지우개 가루를 뭉친 큰 공을 뒷발로 밀고 다닌다
+// 지우개 쇠똥구리: 모래바람 사막 잠든 유적(Lv48~)의 남빛 풍뎅이. 지우개 가루를 뭉친 큰 공을 뒷발로 밀고 다닌다
 // 앞을 보고 걸으며 뒤의 공이 데굴데굴. 특기: 뒤돌아 공을 톡톡 다듬기 · 공격: 머리 뿔로 쿵 (0.47초에 닿음)
 // 스킬: 홱 뒤돌아 뒷발로 공을 뻥 (0.9초에 공이 떠남. 굴러가는 공은 monskill.js) → 가루를 다시 뭉침
 // 몸 묶음·얼굴·공통 동작은 forestkit.js
@@ -29,7 +29,7 @@ export function crumbBall() {
 }
 
 export function createSoettong({ fxParent = null, onDone = null, outlineScale = 1 } = {}) {
-  const C = createCritter({ name: '쇠똥구리', motions: SOETTONG_MOTIONS, top: TOP, fxParent, onDone, outlineScale, lift: 0 });
+  const C = createCritter({ name: '지우개 쇠똥구리', motions: SOETTONG_MOTIONS, top: TOP, fxParent, onDone, outlineScale, lift: 0 });
   const { core, add, mat, hooks } = C;
   const PAINT = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, vertexColors: true });
   const SHELL = mat('#34569b', 0.25), DARK = mat('#22386a', 0.4), FACE = mat('#5f86c9', 0.45), GOLD = mat('#f0b93a', 0.3), LEG = mat('#2b437c', 0.5), CR = [mat('#f29bb0', 0.9), mat('#fffdf6', 0.9), mat('#8cc7e8', 0.9)];

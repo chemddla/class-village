@@ -113,13 +113,13 @@ const KINDS = {
   seonin: { create: createSeonin, r: 0.034, special: 'bloom', temper: 'neutral', size: 1.2, shadow: [0.9, 0.9] }, // 선인장 연필꽂이: 통이 둥긂 (size 를 바꾸면 seonin.js S 도)
   ttat: { create: createTtat, r: 0.034, special: 'sip', temper: 'neutral', size: 1.2, shadow: [0.8, 1.2] }, // 스포이트 땃쥐
   // 모래바람 사막 붉은 바위 골짜기
-  domabaem: { create: createDomabaem, r: 0.034, special: 'fan', temper: 'neutral', size: 1.25, shadow: [0.9, 1.2] }, // 목도리도마뱀: 두 발로 섬
+  domabaem: { create: createDomabaem, r: 0.034, special: 'fan', temper: 'neutral', size: 1.25, shadow: [0.9, 1.2] }, // 색종이 도마뱀: 두 발로 섬
   sapo: { create: createSapo, r: 0.045, special: 'peek', temper: 'neutral', size: 1.35, shadow: [1.5, 1.0] }, // 사포 가오리: 날개가 옆으로 넓적
-  doksuri: { create: createDoksuri, r: 0.036, special: 'stretch', temper: 'neutral', size: 1.3, shadow: [0.9, 1.0] }, // 대머리독수리 (걸어 다님 · 스킬 때만 낢)
+  doksuri: { create: createDoksuri, r: 0.036, special: 'stretch', temper: 'neutral', size: 1.3, shadow: [0.9, 1.0] }, // 빙빙 독수리 (걸어 다님 · 스킬 때만 낢)
   sanyang: { create: createSanyang, r: 0.04, special: 'chew', temper: 'neutral', size: 1.35, shadow: [0.9, 1.4] }, // 각도기 산양: 크고 단단함
   // 모래바람 사막 잠든 유적
   kobeura: { create: createKobeura, r: 0.036, special: 'peer', temper: 'neutral', size: 1.25, shadow: [1.1, 1.1] }, // 돋보기 코브라: 똬리
-  soettong: { create: createSoettong, r: 0.045, special: 'polish', temper: 'neutral', size: 1.35, shadow: [1.0, 1.7] }, // 쇠똥구리: 뒤에 큰 공
+  soettong: { create: createSoettong, r: 0.045, special: 'polish', temper: 'neutral', size: 1.35, shadow: [1.0, 1.7] }, // 지우개 쇠똥구리: 뒤에 큰 공
   jakal: { create: createJakal, r: 0.036, special: 'dust', temper: 'neutral', size: 1.3, shadow: [0.9, 1.3],
     plan: [['idle', 16], ['special', 2.8], ['idle', 9], ['walk', 4], ['idle', 12], ['walk', 3]] }, // 석상 자칼: 거의 석상인 척 앉아 있음
   mira: { create: createMira, r: 0.034, special: 'wrap', temper: 'neutral', size: 1.3, shadow: [0.9, 0.9] }, // 두루마리 미라냥: 두 발로 섬

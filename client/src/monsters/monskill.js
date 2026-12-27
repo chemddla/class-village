@@ -1,7 +1,7 @@
 // 깊은 숲·안개 늪·모래바람 사막 몬스터 고유 스킬 실행 (수치는 shared/monskill.js · 설계는 docs/숲_사냥터_설계.md 10장 · docs/늪_사냥터_설계.md · docs/사막_몬스터_설계.md)
 // plaza-monsters.js 가 몬스터마다 하나 만들고, 맡은 화면이 쓰기로 정하면(start) 겨눈 자리를 다른 화면에 보낸다. 모든 화면이 같은 순서로 틀고(step),
 // 닿았는지는 화면마다 제 캐릭터(me)로 본다 (보통 공격·숲 보스와 같음). 예고 판은 처음 쓸 때 만든다 (숲 몬스터 106마리가 미리 들고 있지 않게)
-// 동작은 몬스터마다 스킬 전용 동작(skill)을 튼다: 예고(warn) 동안은 닿는 순간(SKILL_HIT)이 예고 끝에 맞게 빠르기를 바꾸고, 닿은 뒤로는 제 빠르기. 부엉이·대머리독수리는 날기(soar)
+// 동작은 몬스터마다 스킬 전용 동작(skill)을 튼다: 예고(warn) 동안은 닿는 순간(SKILL_HIT)이 예고 끝에 맞게 빠르기를 바꾸고, 닿은 뒤로는 제 빠르기. 부엉이·빙빙 독수리는 날기(soar)
 import { MON_SKILLS, SKILL_START, SKILL_JITTER, SKILL_ELITE_COOL } from '../../../shared/monskill.js';
 import { warning } from './groundmark.js';
 import { FX } from '../fx.js';

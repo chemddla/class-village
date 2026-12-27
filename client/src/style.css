@@ -367,7 +367,7 @@ body:has(#dgHud:not(.hidden)) #toast { top: 70px; } /* 던전에서는 안내 �
 }
 #dgHud b { color: #a8620a; font-size: 17px; }
 #dgHud i { font-style: normal; background: #f3e4c2; border-radius: 999px; padding: 1px 8px; margin-right: 6px; }
-/* 잠든 스핑크스의 수수께끼: 문제 · 남은 시간 · 답 셋 (발판과 같은 색) (client/src/monsters/bossgimmick.js) */
+/* 스핑크스의 수수께끼: 문제 · 남은 시간 · 답 셋 (발판과 같은 색) (client/src/monsters/bossgimmick.js) */
 #quizHud { position: fixed; left: 50%; top: calc(max(12px, env(safe-area-inset-top)) + 44px); transform: translateX(-50%); z-index: 5; pointer-events: none;
   box-sizing: border-box; width: max-content; max-width: min(560px, calc(100% - 24px)); padding: 10px 18px 12px; text-align: center; font-weight: 700; }
 #quizHud b { font-size: 21px; line-height: 1.35; word-break: keep-all; }
