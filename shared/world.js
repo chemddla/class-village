@@ -67,7 +67,7 @@ export const ANIM = {
   FOSSIL_SHOW: 67, // 화석을 캐면 화석 돌을 두 손으로 얼굴 앞에 번쩍 들고 콩콩 좋아하기
   SIT: 68, // 나무 밑동에 걸터앉기 (방향키를 누르면 일어난다)
   SIT_DOWN: 69, // 밑동에 털썩 앉는 순간 (이어서 SIT)
-  SIT_EAT: 157, SIT_DRINK: 158, // 카페 의자에 앉아 디저트 한 입씩 냠냠 · 음료 잔을 들어 홀짝 (앉은 자세 SIT 그대로, 냠냠 표정)
+  SIT_EAT: 157, SIT_DRINK: 158, SIT_STRAW: 159, SIT_READ: 160, // 카페 의자에 앉아 디저트 한 입씩 냠냠 · 잔을 두 손으로 들어 홀짝 · 빨대로 쪽 · 책 읽기 (다리는 앉은 자세 SIT 그대로)
   MINE: 70, MINE2: 71, MINE3: 72, // 곡괭이질: 머리 위로 들었다가 앞 바위에 내리찍기 · 박힌 곡괭이를 뽑아 이어 찍기 (같은 동작, 번갈아 재생)
   NET_THROW: 73, // 나무 그물 던지기: 오른손을 머리 뒤로 젖혔다가 한 발 내딛으며 앞으로 휙 (놓는 순간 그물이 날아간다)
   WATER: 74, // 물뿌리개로 꽃에 물 주기: 앞으로 내밀어 기울이면 물줄기가 쏟아진다
@@ -1593,11 +1593,12 @@ export function plotBody(p) {
   const [nx, nz] = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }[p.door];
   return { ...p, x: p.x - nx * p.deck / 2, z: p.z - nz * p.deck / 2, w: p.w - Math.abs(nx) * p.deck, d: p.d - Math.abs(nz) * p.deck };
 }
-// 카페 테라스 (터 문 쪽 데크 4.4m · 카페가 Lv1 로 서면 생긴다): 길을 보고 나란히 앉는 2인 테이블 넷 (앞뒤 두 줄 · 문 가는 길 양옆 · 파라솔) · 길가 낮은 난간 (가운데는 문으로 가는 길)
+// 카페 테라스 (터 문 쪽 데크 4.4m · 카페가 Lv1 로 서면 생긴다): 테이블을 비스듬히 보고 나란히 앉는 2인 테이블 넷 (앞뒤 두 줄 · 문 가는 길 양옆 · 파라솔) · 길가 낮은 난간 (가운데는 문으로 가는 길)
 // tables: [x, z] 둥근 테이블 (막힘 TABLE_R) · 의자는 막지 않는다 (자리는 shared/house.js CAFE_SEATS) · rails: 막는 난간 [x0, z0, x1, z1]
 const CAFE_PLOT = PLOTS.find((p) => p.id === 'cafe');
 export const CAFE_TABLE_R = 0.3;
-export const CAFE_PAIR = 0.42; // 테라스 2인 테이블: 나란한 두 의자가 테이블 가운데에서 z 로 이만큼씩 (shared/house.js CAFE_SEATS)
+export const CAFE_PAIR = 0.42, CAFE_PAIR_X = 0.63; // 테라스 2인 테이블: 나란한 두 의자가 테이블 가운데에서 z 로 이만큼씩 · x 로 이만큼 (shared/house.js CAFE_SEATS)
+export const CAFE_DECK = 0.08; // 테라스 나무 데크 윗면 높이 (m)
 export const CAFE_TERRACE = (() => {
   const x0 = CAFE_PLOT.x - CAFE_PLOT.w / 2, z0 = CAFE_PLOT.z - CAFE_PLOT.d / 2, z1 = CAFE_PLOT.z + CAFE_PLOT.d / 2, xd = x0 + CAFE_PLOT.deck;
   return {

@@ -13,7 +13,7 @@
 //   kit: 텐트 키트를 들고 있다 (아직 안 친 것) · debt: 마을회관에 갚을 빚 (원)   parts·roof·trim 은 lv 로 정해진다 (저장해도 읽을 때 다시 만든다)
 //   yard: [[마당 꾸밈 id, 칸 x, 칸 z, 방향 0~3], ...] 내 집 구역의 텐트 자리 밖 땅 (putYard)
 // }
-import { WOOD_BY_ID, FOSSIL_BY_ID, BUG_BY_ID, FISH_BY_ID, HOUSE_LOTS, HOUSE_LOT, HOUSE_ZONES, zoneAt, ROOMS_Z, PLOTS, plotBody, CAFE_TERRACE, CAFE_TABLE_R, CAFE_PAIR, xpNeed } from './world.js';
+import { WOOD_BY_ID, FOSSIL_BY_ID, BUG_BY_ID, FISH_BY_ID, HOUSE_LOTS, HOUSE_LOT, HOUSE_ZONES, zoneAt, ROOMS_Z, PLOTS, plotBody, CAFE_TERRACE, CAFE_TABLE_R, CAFE_PAIR, CAFE_PAIR_X, xpNeed } from './world.js';
 import { MATS, countMat, matItem, isMatItem, GROW, buildLevel } from './ages.js';
 import { raceSlot } from './race.js';
 import { duelSlot, inArena } from './duel.js';
@@ -642,11 +642,11 @@ export const CAFE_SOLIDS = [
   [-40.65, -313.0, 0.6, 0.6], // 뒤 오른쪽 큰 화분
   ...CAFE_TABLES.map(([x, z]) => [x, z, CAFE_TABLE_R * 2, CAFE_TABLE_R * 2]),
 ];
-// 앉는 자리 { x, z, rot: 보는 방향, t: 테이블 번호 (같은 t 끼리 수다), out: 테라스 자리 } : 안은 테이블을 사이에 두고 마주 봄 · 테라스는 길(-x)을 보고 나란히
+// 앉는 자리 { x, z, rot: 보는 방향, t: 테이블 번호 (같은 t 끼리 수다), out: 테라스 자리 } : 안은 테이블을 사이에 두고 마주 봄 · 테라스는 길(-x) 쪽 테이블을 비스듬히 보고 나란히
 // (테이블 가운데에서 0.75m: 앉으면 몸이 자리보다 0.1m 앞으로 나와도 테이블에 걸리지 않게)
 export const CAFE_SEATS = [
   ...CAFE_TABLES.flatMap(([x, z], t) => [{ x: x - 0.75, z, rot: Math.PI / 2, t }, { x: x + 0.75, z, rot: -Math.PI / 2, t }]),
-  ...CAFE_TERRACE.tables.flatMap(([x, z], i) => [-CAFE_PAIR, CAFE_PAIR].map((dz) => ({ x: x + 0.66, z: z + dz, rot: -Math.PI / 2, t: CAFE_TABLES.length + i, out: true }))),
+  ...CAFE_TERRACE.tables.flatMap(([x, z], i) => [-CAFE_PAIR, CAFE_PAIR].map((dz) => ({ x: x + CAFE_PAIR_X, z: z + dz, rot: Math.atan2(-CAFE_PAIR_X, -dz), t: CAFE_TABLES.length + i, out: true }))),
 ];
 export const CAFE_SIT = 1.0; // 자리 가운데에서 이만큼(m) 안이면 X 로 앉을 수 있다
 // reach 안의 가장 가까운 카페 자리 번호 (없으면 -1) · taken: 친구가 앉은 자리 번호 · outside: true 테라스만 · false 안만

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PLAN_BRIDGES } from '../../shared/town-plan.js';
-import { PLOTS, riverCenterZ, RIVER_HALF_WIDTH, BRIDGE, MONSTERS, XP, SIGNS_GONE, GATE_W, plotBody, CAFE_TERRACE, CAFE_TABLE_R, CAFE_PAIR } from '../../shared/world.js';
+import { PLOTS, riverCenterZ, RIVER_HALF_WIDTH, BRIDGE, MONSTERS, XP, SIGNS_GONE, GATE_W, plotBody, CAFE_TERRACE, CAFE_PAIR, CAFE_PAIR_X, CAFE_DECK } from '../../shared/world.js';
 import {
   ageOf, BUILDINGS, stepNames, buildLevel, MATS, CRAFTED, BUILD_REACH, siteStep, countMat, signOf, builtAge, canBuild, bridgeX, BRIDGE_PLOTS, waitText, GROW, ranchMax, ranchKinds, opensOf, WOOD_LEVELS,
 } from '../../shared/ages.js';
@@ -11,6 +11,7 @@ import { paint, litToon, addOutline, toon, basic, TIME } from './materials.js';
 import { HOURS, openAt } from '../../shared/weather.js';
 import { museumStage } from '../../shared/museum.js';
 import { rng } from './villager/textures.js';
+import { cafeChair, cafeTable } from './cafe-furniture.js';
 
 // ── 모양 ──
 const C = {
@@ -519,7 +520,7 @@ function logBench(parts, x, z, len = 1.4, along = 'x') {
     parts.push(cyl(0.12, 0.03, x + (along === 'x' ? e * len / 2 : 0), 0.4, z + (along === 'x' ? 0 : e * len / 2), C.logEnd, rot));
   }
 }
-// 카페 테라스 (shared/world.js CAFE_TERRACE · 실제 자리 좌표로 바로 그린다): 나무 데크 · 길을 보고 나란히 앉는 2인 테이블 + 의자 둘
+// 카페 테라스 (shared/world.js CAFE_TERRACE · 실제 자리 좌표로 바로 그린다): 나무 데크 · 길 쪽 테이블을 비스듬히 보고 나란히 앉는 2인 테이블 + 의자 둘 (모양은 cafe-furniture.js)
 // Lv2 줄무늬 파라솔 · Lv3 길가 낮은 난간 위 꽃상자 · 돌 시대는 흰 테이블·의자. 난간·테이블은 막고 의자는 앉는 자리 (shared/house.js CAFE_SEATS)
 function cafeTerrace(lv, stone) {
   const T = CAFE_TERRACE, parts = [];
@@ -535,13 +536,13 @@ function cafeTerrace(lv, stone) {
   }
   const top = stone ? 0xffffff : 0xe8c89a, leg = stone ? 0x9aa3ad : C.logDark;
   T.tables.forEach(([tx, tz], i) => {
-    parts.push(cyl(CAFE_TABLE_R + 0.05, 0.05, tx, 0.74, tz, top, { seg: 16 }), cyl(0.04, 0.7, tx, 0.37, tz, leg), cyl(0.2, 0.04, tx, 0.02, tz, leg, { seg: 12 }));
-    parts.push(cyl(0.05, 0.08, tx - 0.08, 0.8, tz + 0.12, 0xffffff, { seg: 8 }), ball(0.05, tx - 0.08, 0.87, tz + 0.12, FLOWERS[i % FLOWERS.length])); // 작은 꽃병
-    for (const dz of [-CAFE_PAIR, CAFE_PAIR]) for (const g of shopChair(!stone, i % 2 ? 0x9fd8c4 : 0xf6c1cf)) parts.push(g.rotateY(-Math.PI / 2).translate(tx + 0.66, 0, tz + dz)); // 길(-x)을 보고 앉는다
-    if (lv >= 2) { // 파라솔: 기둥 + 줄무늬 갓 (테이블 가운데 · 의자 위까지 그늘)
-      parts.push(cyl(0.03, 2.1, tx + 0.3, 1.05, tz, 0xf4f0e6));
-      for (let k = 0; k < 8; k++) parts.push(paint(new THREE.ConeGeometry(1.05, 0.42, 8, 1, true, (k * Math.PI) / 4, Math.PI / 4).translate(tx + 0.3, 2.2, tz), k % 2 ? 0xffffff : i % 2 ? 0x6cc4a4 : 0xf28aa0));
-      parts.push(ball(0.05, tx + 0.3, 2.43, tz, 0xf4f0e6));
+    const cloth = i % 2 ? 0x9fd8c4 : 0xf6c1cf, sit = [-CAFE_PAIR, CAFE_PAIR].map((dz) => Math.atan2(CAFE_PAIR_X, dz)); // 테이블에서 두 자리를 보는 방향
+    for (const g of cafeTable({ top, rim: stone ? 0xe9dcc4 : 0xb5773f, leg, seats: sit.map((a) => [a, cloth]), flower: FLOWERS[i % FLOWERS.length], vase: [-0.22, 0] })) parts.push(g.translate(tx, CAFE_DECK, tz));
+    sit.forEach((a, k) => { for (const g of cafeChair(stone ? { wood: 0xfaf3e6, dark: leg, cushion: cloth } : { dark: leg, cushion: cloth })) parts.push(g.rotateY(a + Math.PI).translate(tx + CAFE_PAIR_X, CAFE_DECK, tz + (k ? CAFE_PAIR : -CAFE_PAIR))); }); // 테이블을 비스듬히 마주 보고 앉는다
+    if (lv >= 2) { // 파라솔: 테이블 가운데 기둥 + 줄무늬 갓 (의자 위까지 그늘)
+      parts.push(cyl(0.03, 2.1, tx, 1.05, tz, 0xf4f0e6));
+      for (let k = 0; k < 8; k++) parts.push(paint(new THREE.ConeGeometry(1.05, 0.42, 8, 1, true, (k * Math.PI) / 4, Math.PI / 4).translate(tx, 2.2, tz), k % 2 ? 0xffffff : i % 2 ? 0x6cc4a4 : 0xf28aa0));
+      parts.push(ball(0.05, tx, 2.43, tz, 0xf4f0e6));
     }
   });
   for (const zz of [T.z0 + 0.3, T.z1 - 0.3]) { parts.push(cyl(0.16, 0.34, T.x1 - 0.3, 0.17, zz, 0xc97a4f, { r2: 0.2, seg: 10 }), ball(0.24, T.x1 - 0.3, 0.5, zz, 0x5f9a3e)); } // 건물 쪽 모서리 화분

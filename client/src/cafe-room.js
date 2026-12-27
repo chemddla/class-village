@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CAFE_ROOM, CAFE_COUNTER, CAFE_TABLES, CAFE_SEATS } from '../../shared/house.js';
-import { CAFE_TABLE_R } from '../../shared/world.js';
+import { cafeChair, cafeTable } from './cafe-furniture.js';
 import { paint, vertexColorToon, addOutline } from './materials.js';
 
 const box = (w, h, d, x, y, z, color, ry = 0) => paint(new THREE.BoxGeometry(w, h, d).rotateY(ry).translate(x, y, z), color);
@@ -18,23 +18,6 @@ const STEEL = 0xd4dbe0, STEEL_D = 0x8a949c, GLASS = 0xd8eef4, BOARD = 0x2f3b36;
 const BOOKS = [0xe8584a, 0x4a8cff, 0xf2c94c, 0x5fae46, 0xb66bff, 0xff8a5a, 0x2f6fb0, 0xf28aa0];
 let seed = 11;
 const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647); // 늘 같은 흩어짐
-
-// 쿠션 의자: 앞(+z)을 보는 의자를 rot 만큼 돌려 (x, z) 에 (자리 윗면 0.5m)
-function chair(parts, x, z, rot, cushion) {
-  const g = [];
-  for (const a of [-1, 1]) for (const b of [-1, 1]) g.push(box(0.05, 0.42, 0.05, a * 0.18, FLOOR + 0.21, b * 0.18, WOOD_D));
-  g.push(box(0.46, 0.06, 0.46, 0, FLOOR + 0.42, 0, WOOD), box(0.4, 0.06, 0.4, 0, FLOOR + 0.47, 0.01, cushion));
-  for (const a of [-1, 1]) g.push(box(0.05, 0.5, 0.05, a * 0.2, FLOOR + 0.7, -0.21, WOOD_D));
-  g.push(box(0.46, 0.22, 0.05, 0, FLOOR + 0.84, -0.21, WOOD), box(0.36, 0.14, 0.03, 0, FLOOR + 0.84, -0.18, cushion));
-  for (const k of g) parts.push(k.rotateY(rot).translate(x, 0, z));
-}
-// 둥근 테이블: 상판 · 기둥 · 받침 · 작은 꽃병 · 냅킨 꽂이
-function table(parts, x, z, i) {
-  parts.push(cyl(CAFE_TABLE_R + 0.06, 0.05, x, FLOOR + 0.72, z, HONEY_L, CAFE_TABLE_R + 0.06, 18), cyl(CAFE_TABLE_R + 0.07, 0.02, x, FLOOR + 0.7, z, WOOD_D, CAFE_TABLE_R + 0.07, 18));
-  parts.push(cyl(0.045, 0.68, x, FLOOR + 0.36, z, WOOD_D, 0.045, 8), cyl(0.22, 0.04, x, FLOOR + 0.02, z, WOOD_D, 0.18, 12));
-  parts.push(cyl(0.035, 0.1, x, FLOOR + 0.8, z - 0.15, GLASS, 0.03, 8), ball(0.045, x, FLOOR + 0.88, z - 0.15, BOOKS[(i * 3) % BOOKS.length])); // 꽃병 (가운데 뒤쪽: 잔 자리를 비움)
-  parts.push(box(0.08, 0.06, 0.05, x + 0.12, FLOOR + 0.78, z - 0.17, 0xffffff));
-}
 
 function cafeGeometry() {
   seed = 11;
@@ -136,10 +119,12 @@ function cafeGeometry() {
     parts.push(box(0.02, 0.12, 0.14, x - 0.03, 1.65, z, 0xffffff), box(0.02, 0.025, 0.2, x - 0.03, 1.58, z, 0xffffff), box(0.02, 0.06, 0.012, x - 0.03, 1.79, z - 0.03, 0xc0a090), box(0.02, 0.06, 0.012, x - 0.03, 1.8, z + 0.03, 0xc0a090)); }
 
   // ── 테이블 넷 + 마주 보는 의자 ──
+  const CLOTH = [0xf6c1cf, MINT, 0xf7e27a, 0xcdbdf2]; // 테이블마다 방석·깔개 색
   CAFE_TABLES.forEach(([x, z], i) => {
-    table(parts, x, z, i);
+    const seats = CAFE_SEATS.filter((s) => !s.out && s.t === i).map((s) => [Math.atan2(s.x - x, s.z - z), CLOTH[i % 4]]);
+    for (const g of cafeTable({ top: 0xfbe6c2, rim: WOOD, leg: WOOD_D, seats, flower: [0xe8584a, 0xf28aa0, 0xff8a5a, 0xb66bff][i % 4], vase: [0, -0.2] })) parts.push(g.translate(x, 0.1, z)); // 꽃병은 뒤쪽 (잔 자리를 비움)
   });
-  CAFE_SEATS.forEach((s, i) => { if (!s.out) chair(parts, s.x, s.z, s.rot, [0xf6c1cf, MINT, 0xf7e27a, 0xcdbdf2][s.t % 4]); });
+  for (const s of CAFE_SEATS) if (!s.out) for (const g of cafeChair({ wood: 0xc98d55, dark: WOOD_D, cushion: CLOTH[s.t % 4] })) parts.push(g.rotateY(s.rot).translate(s.x, 0.1, s.z));
   // 앞 구석 작은 화분 둘
   for (const x of [L + 0.35, R - 0.35]) parts.push(cyl(0.13, 0.28, x, FLOOR + 0.14, F - 0.35, 0xc97a4f, 0.16, 10), ball(0.18, x, FLOOR + 0.42, F - 0.35, 0x5f9a3e));
   return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));

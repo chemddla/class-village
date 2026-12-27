@@ -34,8 +34,8 @@ import { createTrainView } from './train-room.js';
 import { renderTrainPanel, questName } from './train.js';
 import { TRAIN_LOT, MERC_LOT, MERC_ROOM, visitOpen } from '../../shared/house.js';
 import { createMercRoomView } from './merc-room.js';
-import { TRAIN_BENCH, MERC_BENCH, jobActive, trainQuests, questList, xpPace, paceFreeCh, pacedXp, skillQuestXp, xpAt, mainChDone } from '../../shared/world.js';
-import { renderCafePanel, createCafeTables, createCafeBar, bookTitle } from './cafe.js';
+import { CAFE_TERRACE, CAFE_DECK, TRAIN_BENCH, MERC_BENCH, jobActive, trainQuests, questList, xpPace, paceFreeCh, pacedXp, skillQuestXp, xpAt, mainChDone } from '../../shared/world.js';
+import { renderCafePanel, createCafeTables, createCafeBar, bookTitle, seatCafe, cafeAnim } from './cafe.js';
 import { CAFE_BY_ID, CAFE_EAT_TIME } from '../../shared/cafe.js';
 import { createGalleryView } from './gallery-room.js';
 import { renderArtPanel, openDrawer, pickPhoto, openViewer, refreshViewer, openBest, closeModal } from './art.js';
@@ -494,6 +494,7 @@ function bridgeY(x, z) {
   if (!villageBuild) return 0;
   const step = museumStepY(x, z, villageBuild); // 박물관 앞 대리석 계단
   if (step) return step;
+  if (x > CAFE_TERRACE.x0 && x < CAFE_TERRACE.x1 && z > CAFE_TERRACE.z0 && z < CAFE_TERRACE.z1 && buildLevel(villageBuild, 'cafe') >= 1) return CAFE_DECK; // 카페 테라스 데크 위 (0 이면 발이 판자에 묻힌다)
   for (const { id, lv, x: bx } of NEW_BRIDGES) { // 새 다리: 나무 시대는 통나무 발판, 그 뒤는 판자
     if (!(villageStanding?.[id] >= lv)) continue;
     if (Math.abs(x - bx) < BRIDGE.halfWidth && Math.abs(z - riverCenterZ(bx)) < BRIDGE_END) return builtAge(villageBuild, id) > 1 ? 0.19 : 0.27;
@@ -4649,7 +4650,16 @@ function doorNear(x, z) {
   const inV = visitOf(r);
   if (r === MUSEUM_LOT && museumDoorAt(x, z)) return { museum: museumDoorAt(x, z) }; // 박물관 안 전시관 문 앞
   if (inV) return close(VISITS[inV].in, 0.9) ? { visit: inV, out: true } : null; // 미용실·옷가게 안 문 앞
-  for (const [id, v] of Object.entries(VISITS)) if (visitOpen(id, villageBuild) && close(visitDoor(id, villageBuild), v.reach ?? 2.4)) return { visit: id }; // 가게 문 앞
+  for (const [id, v] of Object.entries(VISITS)) {
+    if (!visitOpen(id, villageBuild)) continue;
+    const at = visitDoor(id, villageBuild);
+    if (!close(at, v.reach ?? 2.4)) continue;
+    if (id === 'cafe') { // 테라스 의자가 문보다 가까우면 의자 먼저 (문 옆 자리에 앉으려다 안으로 들어가지 않게)
+      const i = cafeSeatFree(x, z);
+      if (i >= 0 && !close(at, Math.hypot(x - CAFE_SEATS[i].x, z - CAFE_SEATS[i].z))) return null;
+    }
+    return { visit: id }; // 가게 문 앞
+  }
   if (r) {
     const e = homeList.get(r);
     const go = e && passages(r, e.home, roomFloor(x, z)).find((q) => atPassage(q, x, z));
@@ -6731,7 +6741,7 @@ function nearStump(x, z, pad) {
 const SIT_KNEE = 0.12; // 앉았을 때 무릎이 몸 기준점보다 앞에 나오는 거리에서 조금 뺀 값 (actions.js sit 을 재어 둔 값)
 const SIT_AFTER = 0.4; // 밑동 쪽으로 방향키를 이만큼(초) 누르고 있으면 돌아서서 앉는다
 const SIT_DOWN_TIME = 0.74; // 털썩 앉는 동작(actions.js sitDown, 0.8초)이 끝나기 조금 전에 걸터앉은 자세로 넘긴다 (사이에 서는 자세가 끼지 않게)
-const SEATED = new Set([ANIM.SIT, ANIM.SIT_DOWN, ANIM.SIT_EAT, ANIM.SIT_DRINK]); // 앉아 있는 동작들 (카페에서 먹고 마시는 것도 앉은 채)
+const SEATED = new Set([ANIM.SIT, ANIM.SIT_DOWN, ANIM.SIT_EAT, ANIM.SIT_DRINK, ANIM.SIT_STRAW, ANIM.SIT_READ]); // 앉아 있는 동작들 (카페에서 먹고 마시고 책 읽는 것도 앉은 채)
 const SIT_TIME = 0.45; // 밑동 위로 몸을 옮기는 시간 (초): 엉거주춤 물러서는 동안 옮기고, 그다음 털썩 (actions.js sitDown)
 function sitOn(i) {
   const t = WORLD.trees[i];
@@ -6800,7 +6810,7 @@ function hallTaken() {
   }
   return out;
 }
-// 카페 의자에 앉기 (shared/house.js CAFE_SEATS · 안은 테이블을 사이에 두고 마주 봄 · 테라스는 길을 보고 나란히): 테이블 쪽을 보고 앉는다
+// 카페 의자에 앉기 (shared/house.js CAFE_SEATS · 안은 테이블을 사이에 두고 마주 봄 · 테라스는 테이블을 비스듬히 보고 나란히): 테이블 쪽을 보고 앉는다
 function sitCafe(i) {
   const s = CAFE_SEATS[i];
   me.setPose(me.x, me.z, s.rot);
@@ -6842,7 +6852,8 @@ function cafeStep(dt) {
     const p = players.get(sid), char = sid === room.sessionId ? me : others.get(sid)?.char;
     if (p && char && (p.cf || p.cb)) diners.push({ key: sid, seat, cf: p.cf, cb: p.cb, char });
   }
-  cafeTables.update(diners);
+  seatCafe([...sitters.values()].map((sid) => (sid === (room?.sessionId ?? '') ? me : others.get(sid)?.char)).filter(Boolean)); // 엉덩이가 방석 위에 오게
+  cafeTables.update(diners, dt);
   const mine = local.sitting?.cafe;
   if (mine === undefined || !players) { cafeBar.set(null); local.cafeMates = null; return; }
   const cf = players.get(room.sessionId)?.cf ?? '';
@@ -6855,16 +6866,17 @@ function cafeStep(dt) {
   local.cafeMates = new Set(mateSids); // 수다 기록에 넣을 사람 ('say' 받을 때)
   cafeBar.set({ cf, left: local.cafeLeft ?? CAFE_EAT_TIME, cb: !!local.cafeBook, book: bookTitle(mine), mates: mateSids.map((sid) => players.get(sid)?.name ?? '친구') });
 }
-// 카페에 앉아 시킨 것을 먹는 동작: 음료는 홀짝 · 디저트는 냠냠 (다 먹었으면 그냥 앉아 있기)
-function cafeSipAnim() {
-  const m = CAFE_BY_ID[room?.state.players.get(room.sessionId)?.cf];
-  return !m ? ANIM.SIT : m.kind === 'drink' ? ANIM.SIT_DRINK : ANIM.SIT_EAT;
+// 카페에 앉아 있는 동작: 음료는 홀짝 · 디저트는 냠냠 · 책을 펴면 읽기 (다 먹었으면 그냥 앉아 있기)
+const cafeSitAnim = (t) => cafeAnim(local.cafeLeft > 0 ? room?.state.players.get(room.sessionId)?.cf : '', local.cafeBook, t);
+// 자리에서 벗어난다 (몸은 그대로 두고 앉은 상태만 푼다). 카페에서 읽던 책은 덮는다
+function leaveSeat() {
+  local.sitting = null;
+  if (local.cafeBook) { local.cafeBook = false; room?.send('cafeBook', false); }
 }
 function standUp() {
   if (local.sitting.cafe !== undefined) {
     const i = local.sitting.cafe;
-    local.sitting = null;
-    if (local.cafeBook) { local.cafeBook = false; room?.send('cafeBook', false); } // 일어나면 책을 덮는다
+    leaveSeat();
     me.setPose(...cafeSeatOut(i), CAFE_SEATS[i].rot);
     return;
   }
@@ -7395,6 +7407,7 @@ const input = createInput({
     } else if (name === 'pick') {
       // F: 떨어진 과일이 가까이 있으면 줍고, 없으면 과일나무를 흔들어 과일을 떨어뜨린다
       if (local.actLeft > 0) return;
+      if (local.sitting && local.sitting.chair === undefined) { if (local.sitting.t > SIT_DOWN_TIME) standUp(); return; } // 앉아 있으면 일어난다 (옆자리로 옮겨 앉지 않게)
       const caught = race.grab(me, others); // 경주장: 곁의 친구를 두 손으로 붙잡는다
       if (caught) { me.setPose(me.x, me.z, Math.atan2(caught.x - me.x, caught.z - me.z)); startAct(ANIM.TREE_SHAKE); return; }
       const d = local.clickDrop ?? nearDrop(me.x, me.z); // 마우스로 콕 누른 것이 있으면 그것부터
@@ -9076,6 +9089,7 @@ function attach(r) {
     if (local.revive) local.hurt = local.actLeft = 0; // 깨어나는 자리로 옮겨지며 바로 일어선다
     const nx = fromCm(x);
     const nz = fromCm(z);
+    if (local.sitting && local.sitting.chair === undefined && Math.hypot(nx - me.x, nz - me.z) > 1.5) leaveSeat(); // 앉은 채 다른 곳으로 옮겨졌다 (그대로 두면 내 화면만 의자로 되돌아간다)
     const warp = inField(nx, nz) !== inField(me.x, me.z); // 포탈을 탔다
     const forestWarp = inForest(nx, nz) !== inForest(me.x, me.z); // 들판 ↔ 깊은 숲 포탈 (둘 다 들판 쪽이라 warp 로는 모른다)
     const swampWarp = inSwamp(nx, nz) !== inSwamp(me.x, me.z); // 들판 ↔ 안개 늪 포탈
@@ -9405,7 +9419,12 @@ function updateMe(dt) {
       st.t += dt;
       const k = THREE.MathUtils.smoothstep(Math.min(1, st.t / SIT_TIME), 0, 1); // 밑동 위로 천천히 옮겨 앉음
       me.setPose(st.from[0] + (st.to[0] - st.from[0]) * k, st.from[1] + (st.to[1] - st.from[1]) * k, st.rot);
-      const sa = st.t < SIT_DOWN_TIME ? ANIM.SIT_DOWN : st.cafe !== undefined && local.cafeLeft > 0 ? cafeSipAnim() : ANIM.SIT; // 털썩 앉은 뒤 걸터앉은 자세로 (카페에서 시킨 것이 남았으면 먹고 마시며)
+      const sa = st.t < SIT_DOWN_TIME ? ANIM.SIT_DOWN : st.cafe !== undefined ? cafeSitAnim(st.t - SIT_DOWN_TIME) : ANIM.SIT; // 털썩 앉은 뒤 걸터앉은 자세로 (카페에서 시킨 것이 남았으면 먹고 마시며)
+      if (st.chair === undefined) { // X 단추: 일어나기
+        const label = `${st.cafe !== undefined ? ICO.cafe : ICO.chair}<span>X 일어나기</span>`;
+        ui.pickBtn.classList.remove('hidden');
+        if (ui.pickBtn.dataset.label !== label) { ui.pickBtn.dataset.label = label; ui.pickBtn.innerHTML = label; }
+      }
       local.act = sa;
       local.actLeft = 0;
       me.setAnim(sa);
