@@ -10,7 +10,7 @@
 import { stBump } from '../shared/title.js';
 import { fromCm, portalArrive, dgGateOf, PORTAL, PORTALS, levelOf } from '../shared/world.js';
 import {
-  DG_SLOTS, DG_OPEN, DG_KIND, DG_DIFFS, DG_MAX, DG_ASK_NEAR, dgDiffOk, dgKindOk, dgSlot, dgMobOf, dgMobMul, dgOpenMask, dgReach, dgExitPortal, dgClearPortal, dgArrive, DG_PORTAL, dgClearBit, forestOpen,
+  DG_SLOTS, DG_OPEN, DG_KIND, DG_DIFFS, DG_MAX, DG_ASK_NEAR, dgDiffOk, dgKindOk, dgSlot, dgMobOf, dgMobMul, dgXpRate, dgOpenMask, dgReach, dgExitPortal, dgClearPortal, dgArrive, DG_PORTAL, dgClearBit, forestOpen,
   dgEntryLv, dgFee, DUNGEONS,
 } from '../shared/dungeon.js';
 import { buildLevel } from '../shared/ages.js';
@@ -278,7 +278,7 @@ export function setupDungeon(room) {
     xpMul(id) {
       const m = mobOf(id);
       if (!m || runs[m.slot].diff < 0) return 1;
-      return dgMobMul(m.D, m.i, runs[m.slot].n);
+      return dgMobMul(m.D, m.i, runs[m.slot].n) * dgXpRate(runs[m.slot].kind, runs[m.slot].diff);
     },
     // 몬스터를 쓰러뜨림 (kill): 던전 몬스터면 판에 적고, 그 구역이 다 비면 다음 문을 연다
     // 아직 열리지 않은 구역 몬스터는 세지 않는다 (닫힌 문 너머라 닿을 수 없다)

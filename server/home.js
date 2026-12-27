@@ -15,7 +15,7 @@ import { CLOTH_BY_ID, SLOTS, clothesDay, clothBuyable, isAcc, clothList, wearLoo
 import { SHOP_REACH, MONEY_MAX, bagRoom, bagUsed, bagSlots, fullText, BAG_TIP } from '../shared/shop.js';
 import { takeMats, buildLevel } from '../shared/ages.js';
 import { WINGS, WING_KEYS } from '../shared/museum.js';
-import { museumDoorAt, visitOpen, visitDoor, newHome, floorHome, roomFloor, passages, HOUSE_LV_MAX, cannotUpHouse, upHouse, LOANS, MOVE_PRICE, STAGE_NAMES, stageParts, spotWhy, snapSpot, houseSolid, hallDeskNear, HALL_OUT, HOUSE_ITEMS, HOME_QUESTS, HOME_QUEST_XP, homeQuestsNew, CRAFT_MAX, cannotCraft, craftCost, craftPrice, cleanHome, lotOk, nearAt, putFurn, takeFurn, putSkin, takeSkin, putYard, takeYard, fitYard, homeZone, roomAt, roomBlocked, doors, SALON_LOT, salonChairNear, CLOTHES_LOT, VISITS, visitOf, accShopNear, WORKSHOP_BENCH } from '../shared/house.js';
+import { museumDoorAt, visitOpen, visitDoor, newHome, floorHome, roomFloor, passages, HOUSE_LV_MAX, cannotUpHouse, upHouse, LOANS, MOVE_PRICE, STAGE_NAMES, stageParts, spotWhy, snapSpot, houseSolid, hallDeskNear, HALL_OUT, HOUSE_ITEMS, HOME_QUESTS, homeQuestXp, homeQuestsNew, CRAFT_MAX, cannotCraft, craftCost, craftPrice, cleanHome, lotOk, nearAt, putFurn, takeFurn, putSkin, takeSkin, putYard, takeYard, fitYard, homeZone, roomAt, roomBlocked, doors, SALON_LOT, salonChairNear, CLOTHES_LOT, VISITS, visitOf, accShopNear, WORKSHOP_BENCH } from '../shared/house.js';
 import * as classes from './classes.js';
 import { checkQuest } from './shop.js';
 import { warpTo } from './warp.js';
@@ -101,9 +101,10 @@ export function setupHome(room) {
     if (!w?.lot) return;
     for (const i of homeQuestsNew(w.home, w.hq)) {
       w.hq = (w.hq ?? 0) | (1 << i);
-      p.xp += HOME_QUEST_XP;
+      const xp = homeQuestXp(i, levelOf(p.xp).lv);
+      p.xp += xp;
       checkQuest(p);
-      client.send('homeQuest', [i, HOME_QUEST_XP]);
+      client.send('homeQuest', [i, xp]);
     }
   };
   // 집 안이 바뀌며 놓을 자리가 없던 가구 (예전 저장 · 계단이 생긴 자리) → 주인 가방으로

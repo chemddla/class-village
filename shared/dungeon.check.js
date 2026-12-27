@@ -154,7 +154,9 @@ assert.ok(dgDiffOk(0) && dgDiffOk(3) && !dgDiffOk(4) && !dgDiffOk(-1) && !dgDiff
 console.log('dungeon.check (난이도): ok');
 
 // 출발 전에는 0번 문도 닫혀 입구에 갇혀 있고, 출발하면 1구역까지 · 정예 · 사람 수 배수
-import { dgCrowd, dgMobMul, DG_ELITE, DG_MAX } from './dungeon.js';
+import { dgCrowd, dgMobMul, DG_ELITE, DG_MAX, dgXpRate, DG_XP } from './dungeon.js';
+assert.deepEqual([0, 1, 2, 3].map((d) => dgXpRate(0, d)), [1, 1, DG_XP.mul, DG_XP.mul], '애기곰의 숲길은 어려움(Lv15)부터 경험치가 준다');
+assert.ok([1, 2].every((k) => [0, 1, 2, 3].every((d) => dgXpRate(k, d) === DG_XP.mul)));
 DG_OPEN.fill(0);
 assert.ok(!reach(0, DG_ZONES[0], DG_ZONES[1]), '출발 전에는 1구역으로 못 감');
 assert.equal(dgOpenMask(AG, new Set(), false), 0);
@@ -208,7 +210,7 @@ console.log('dungeon.check (탈출 포탈): ok');
 // 던전 부산물·보상 상자: 애기곰 털은 모든 난이도 · 발톱은 어려움부터 · 상자는 던전마다, 난이도마다 더 많이
 import { rollLoot, bossExtraLoot, LOOT, LOOT_BY_ID, LOOT_OF, dgBoxId, dgBoxDiff, dgBoxKind, rollDgBox, DG_BOXES } from './loot.js';
 assert.deepEqual(rollLoot('aegom'), ['loot_bearfur', 3], '털은 늘 3개');
-assert.deepEqual(DG_DIFFS.map((_, d) => bossExtraLoot('aegom', d).length), [0, 0, 1, 1], '발톱은 어려움부터');
+assert.deepEqual(DG_DIFFS.map((_, d) => bossExtraLoot('aegom', d)), [[], [['loot_bearfur', 1]], [['loot_bearfur', 3], ['loot_bearclaw', 2]], [['loot_bearfur', 5], ['loot_bearclaw', 3]]], '털은 난이도마다 더 · 발톱은 어려움부터');
 assert.deepEqual(bossExtraLoot('chul', 3), [], '철필통대장은 발톱 없음');
 assert.ok(LOOT_BY_ID.loot_bearclaw && LOOT_BY_ID.loot_bearfur);
 assert.equal(new Set(LOOT.map((l) => l.id)).size, LOOT.length, '부산물 id 겹침');

@@ -67,7 +67,7 @@ const REAL = Date.now(), CYCLE = VISIT_SLOT * (MERCS.length - 1);
 let clock = REAL - (REAL % CYCLE) + VISIT_SLOT * 6;
 Date.now = () => clock;
 const on = {}, sent = [], cast = [];
-const p = { xp: xpAt(30), own: '', c: 0, bl: 0, bag: new Map(), sk: '', job: '', qk: 0, pk: 0, tut: 0, x: 0, z: 0 };
+const p = { xp: xpAt(30), mq: 255, own: '', c: 0, bl: 0, bag: new Map(), sk: '', job: '', qk: 0, pk: 0, tut: 0, x: 0, z: 0 };
 const who = {};
 const client = { sessionId: 's', send: (t, m) => sent.push([t, structuredClone(m)]) };
 const room = { who: new Map([['s', who]]), state: { players: new Map([['s', p]]) }, clients: [client], onMessage: (t, f) => { on[t] = f; }, broadcast: (t, m) => cast.push([t, m]), monOwner: new Map(), monFight: new Map() };

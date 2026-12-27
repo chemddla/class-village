@@ -95,10 +95,10 @@ export function setupCats(room) {
     const p = room.state.players.get(client.sessionId);
     const at = Number.isInteger(i) ? pos[i] : null;
     const now = Date.now();
-    if (how === 'wake') { // 자는 고양이 깨우기: 그 학생의 메인 퀘스트를 맡은 고양이만 · 멀어도 된다
+    if (how === 'wake') { // 자는 고양이 깨우기: 그 학생의 메인 퀘스트나 고양이 이야기(tales.js)로 말할 차례인 고양이만 · 멀어도 된다
       if (!p || !at || !host || now - (client.userData?.catWakeAt ?? 0) < WAKE_GAP) return;
       const t = mainTalk(p.mq, p.mt, levelOf(p.xp).lv, p.job, p.j2);
-      if ((t.say !== 'take' && t.say !== 'done') || MAIN_QUEST[t.ch].cat !== CATS[i].coat) return;
+      if (((t.say !== 'take' && t.say !== 'done') || MAIN_QUEST[t.ch].cat !== CATS[i].coat) && !room.taleWaits?.(client.sessionId, i)) return;
       client.userData = { ...client.userData, catWakeAt: now };
       room.clients.getById(host)?.send('catGreet', [i, client.sessionId, 'wake']);
       return;
