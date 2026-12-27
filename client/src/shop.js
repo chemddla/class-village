@@ -1,6 +1,7 @@
 // 상점·작업대 (화면): 상점 건물 계산대와 작업장 터의 작업대(둘 다 사람 없이 물건만), 앞에서 X로 여는 창(팔기·사기 / 만들기),
 // 처음 들어온 학생에게 마을 생활을 하나씩 안내하는 튜토리얼과, 그다음 레벨에 따라 장이 열리는 메인 퀘스트
 // 값·상품·만드는 법은 shared/shop.js, 실제 사고팔기·만들기는 서버(server/shop.js)가 정한다
+import { TALES } from '../../shared/tales.js';
 import { ei } from './emoji-icons.js';
 import { askBox } from './ask.js';
 import { brHtml } from './lines.js';
@@ -346,7 +347,7 @@ export const TUT = [
 ];
 if (TUT.length !== TUT_STEPS) console.warn(`튜토리얼 단계 수(${TUT.length})가 shared/world.js 의 TUT_STEPS(${TUT_STEPS})와 달라요`);
 
-// ── 메인 퀘스트: 튜토리얼 다음 큰 줄기. 장마다 열리는 레벨(shared/world.js MAIN_QUEST)이 있어, 한 장을 마치면 다음 장 레벨까지 사냥하며 기다린다 ──
+// ── 메인 퀘스트: 튜토리얼 다음 큰 줄기. 장마다 열리는 레벨(shared/world.js MAIN_QUEST)이 있어, 한 장을 마치면 다음 장 레벨까지 서브 퀘스트를 하며 올린다 ──
 // Lv10 장은 1차 전직, Lv30 장은 2차 전직을 마쳐야 열린다 (전직 퀘스트·스킬 퀘스트는 퀘스트 창에 따로)
 // 이야기(고양이 대사 · 카드 맨 위 한 줄)는 talks.js 에, 여기는 할 일과 하는 법만 (docs/메인_스토리_설계.md)
 // 장: { icon, title, intro: 퀘스트 창에 보이는 줄거리 한 줄, steps: [{ icon, title, text, go, done(c), ack? }] }
@@ -574,7 +575,7 @@ function mainLockText(step, c) {
   if (lock !== 'lv' && c.toTrain) return [`Lv ${lock === 'job' ? JOB_LEVEL : JOB2_LEVEL} ${lock === 'job' ? '' : '2차 '}전직을 먼저!`, `메인 퀘스트 <b>${name}</b>은 <b>${lock === 'job' ? '' : '2차 '}전직</b>을 마쳐야 열려요.<br><b>훈련소</b> 접수대에서 <b>${lock === 'job' ? '' : '2차 '}전직 퀘스트</b>를 받아요.`];
   if (lock === 'job') return [`Lv ${JOB_LEVEL} 전직을 먼저!`, `메인 퀘스트 <b>${name}</b>은 <b>전직</b>을 마쳐야 열려요.<br>먼저 <b>J</b> 퀘스트 창의 <b>전직 퀘스트</b>에서 <b>직업</b>을 골라요. 그러면 작업대에 그 직업의 나무 무기(<b>한손검·활·지팡이·단검</b>)가 나와요. 만들면 그 직업이 돼요.<br>한 번 고르면 못 바꾸니 천천히 골라요!`]; // 직업을 고르기 전에는 작업대에 직업 무기가 안 보인다 (예전 글은 작업대부터 가라고 해서 헤맸다)
   if (lock === 'j2') return [`Lv ${JOB2_LEVEL} 2차 전직을 먼저!`, `메인 퀘스트 <b>${name}</b>은 <b>2차 전직</b>을 마쳐야 열려요.<br><b>J</b> 퀘스트 창의 <b>2차 전직 퀘스트</b>에서 갈 길을 골라 단계를 하나씩 마쳐요.`];
-  return [`${name}은 Lv ${s.lv}에 열려요`, `<b>서브 퀘스트</b>를 하며 <b>Lv ${s.lv}</b>까지 올라가요.<br>오른쪽 <b>일일 퀘스트</b>, 고양이의 부탁, 용병단 의뢰, 집 꾸미기, 스킬 퀘스트가 있어요. <b>J</b> 퀘스트 창에서 지금 할 수 있는 것을 봐요.<br>`
+  return [`${name}은 Lv ${s.lv}에 열려요`, `<b>서브 퀘스트</b>를 하며 <b>Lv ${s.lv}</b>까지 올라가요.<br>오른쪽 <b>일일 퀘스트</b>, ${s.ch >= TALES[0].ch ? '고양이의 부탁, ' : ''}용병단 의뢰, 집 꾸미기, 스킬 퀘스트가 있어요. <b>J</b> 퀘스트 창에서 지금 할 수 있는 것을 봐요.<br>`
     + `${s.need === 'job' ? `이 장은 <b>Lv ${JOB_LEVEL} 전직</b>도 마쳐야 열려요.<br>` : s.need === 'j2' ? `이 장은 <b>Lv ${JOB2_LEVEL} 2차 전직</b>도 마쳐야 열려요.<br>` : ''}`
     + `사냥은 ${huntAt(c.lv, forestOpen(c.dc))}에서 해요.`];
 }

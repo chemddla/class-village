@@ -225,7 +225,7 @@ export const tutMigrate = (tut, ver = 0) => { for (let v = ver; v < TUT_VER; v++
 export const tutXp = (from, to) => TUT_REWARDS.slice(from, to).reduce((a, [x]) => a + x, 0);
 
 // 메인 퀘스트: 튜토리얼 다음, 학생이 무엇을 할지 따라가며 레벨을 올리는 큰 줄기 (client/src/shop.js 의 MAIN 과 같은 차례·길이)
-// 장(chapter)마다 열리는 레벨 lv 가 있어 쭉 이어지지 않는다: 한 장을 마치면 다음 장 레벨이 될 때까지 사냥하며 기다린다
+// 장(chapter)마다 열리는 레벨 lv 가 있어 쭉 이어지지 않는다: 한 장을 마치면 다음 장 레벨까지 서브 퀘스트를 하며 올린다
 // need: 'job' = 1차 전직(Lv10)을 마쳐야 열림 · 'j2' = 2차 전직(Lv30)을 마쳐야 열림 (전직 퀘스트·스킬 퀘스트는 따로 있다)
 // xp: 그 장의 단계마다 끝내면 받는 경험치 (학생 저장 항목 mq = 모든 장을 이어 센 다 한 단계 수)
 // 한 장의 경험치는 다음 장까지 드는 경험치의 15~27% 쯤: 나머지는 사냥·생활·일일 퀘스트·던전으로 (quest.check.js 가 30% 를 넘지 않게 본다)
