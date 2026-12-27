@@ -8627,6 +8627,7 @@ function attach(r) {
   // 고양이 NPC: 서버가 정한 한 화면이 움직이고(catHost), 다른 화면은 받은 대로 따라 그린다 (cat-npcs.js · server/cats.js)
   catNpcs.setHost(false);
   r.onMessage('catHost', (on) => catNpcs.setHost(!!on));
+  r.onMessage('catNear', (list) => catNpcs.nearIn(list)); // 고양이 곁에 있지만 이 화면에는 안 보이는 학생 자리 (이 화면이 고양이를 맡았을 때만 옴)
   r.onMessage('catSync', (list) => catNpcs.syncIn(list));
   r.onMessage('dogSync', (d) => huntDogs.syncIn(d, others.get(d[0])?.p?.dog || DOG_NAME.none, Math.max(0, dogCoat(others.get(d[0])?.p?.dg))));
   r.onMessage('catSay', (m) => catNpcs.sayIn(m));
