@@ -39,7 +39,7 @@ export const SWAMP_ZONES = [
   { id: 'willow', name: '버들 웅덩이', to: 130, lv: [26, 33] },
   { id: 'fog', name: '안개 수렁', to: Infinity, lv: [33, 43] }, // 끝은 MON_TOP 에서 자른다 (깊은 숲 반딧불 숲속과 같다: Lv38~40 사냥감을 늘림)
 ];
-const MON_TOP = 40; // 늪 몬스터의 가장 높은 레벨 (world.js MON_MAX_LV 와 같게. 이 파일은 world.js 를 불러오지 않는다)
+const MON_TOP = 40; // 늪 몬스터의 가장 높은 레벨 (world.js MON_MAX_LV 는 사막까지 50)
 export const swampDepth = (x, z) => Math.hypot(x - SWAMP_ENTRY.x, z - SWAMP_ENTRY.z);
 export const swampZone = (x, z) => { const d = swampDepth(x, z); return SWAMP_ZONES.findIndex((zn) => d < zn.to); };
 // 입구에서 본 방향 θ: 0 = 서쪽(늪 안쪽) · 음수 = 북쪽 · 양수 = 남쪽

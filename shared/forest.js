@@ -39,7 +39,7 @@ export const FOREST_ZONES = [
   { id: 'moss', name: '이끼 골짜기', to: 150, lv: [26, 33] },
   { id: 'glow', name: '반딧불 숲속', to: Infinity, lv: [33, 43] }, // 끝은 MON_TOP 에서 자른다: 깊은 곳까지 몬스터가 드물어 [33, 39] 일 때는 Lv38~40 이 몇 마리 없어 메인 퀘스트 13장(Lv40)까지 사냥감이 모자랐다 (2026-12-13)
 ];
-export const MON_TOP = 40; // 숲·늪 몬스터의 가장 높은 레벨 (world.js MON_MAX_LV 와 같게. 이 파일은 world.js 를 불러오지 않는다)
+export const MON_TOP = 40; // 숲·늪 몬스터의 가장 높은 레벨 (world.js MON_MAX_LV 는 사막까지 50)
 export const forestDepth = (x, z) => Math.hypot(x - FOREST_ENTRY.x, z - FOREST_ENTRY.z);
 export const forestZone = (x, z) => { const d = forestDepth(x, z); return FOREST_ZONES.findIndex((zn) => d < zn.to); };
 // 입구에서 본 방향 (라디안, atan2(dz, dx)): 숲은 입구의 서쪽(π)~북쪽(-π/2) 사이에 펼쳐진다

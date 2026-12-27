@@ -472,6 +472,8 @@ export function elemMult(atk = 'neutral', def = 'neutral') {
 // DEEP_GROW: 숲·늪 가장 깊은 구역(반딧불 숲속·안개 수렁) 몬스터의 성장 비율 (MONSTERS 의 grow). 기본 체력이 커서 MON_GROW 그대로면 기본 레벨(33~35)보다
 //   다섯 레벨만 올라도 체력이 학생 공격력보다 훨씬 빨리 붙어, Lv37~40 은 한 마리에 15~18대가 들었다 (다른 곳은 9~13대). 체력(+16% → +4%)·방어력·경험치를 덜 붙여 Lv33~40 모두 11~12대 · 레벨당 8~10마리로 (2026-12-13)
 export const DEEP_GROW = { hp: 0.04, def: 0.3, xp: 0.1 };
+// DESERT_GROW: 사막(Lv40~50) 몬스터. 학생 공격력·체력은 이 구간에 레벨마다 2~3%만 오르므로 공격력도 13% 대신 3%씩 (docs/사막_몬스터_설계.md 1장)
+export const DESERT_GROW = { hp: 0.04, atk: 0.03, def: 0.3, xp: 0.05 };
 export const MONSTERS = {
   nalgae: { name: '날개콩', lv: 1, hp: 90, atk: 19, def: 0, eva: 0.08, crit: 0.05, xp: 20, el: 'grass' }, // 작고 말랑한 콩: 파닥여서 조금 잘 피함
   gugu: { name: '구구', lv: 1, hp: 72, atk: 17, def: 0, eva: 0.12, crit: 0.05, xp: 18, el: 'neutral' }, // 비둘기: 약하지만 푸드덕 잘 피함
@@ -520,8 +522,8 @@ export const MONSTERS = {
 // 같은 레벨 학생이 몽둥이로 치면 레벨이 올라가도 날개콩은 열 대쯤, 단단한 반쪽이는 열일고여덟 대쯤에 쓰러지고, 한 대에 체력의 10~30%쯤 아프게 맞춘 값
 // (학생은 레벨마다 공격력이 Lv1 값의 +18%씩 (주스텟 +3 × 6%), 체력 약 +9~10, 방어력 +0.6~2 가 오른다)
 export const MON_GROW = { hp: 0.16, atk: 0.13, def: 0.6, xp: 0.2 };
-export const MON_MAX_LV = 40; // 들판·숲·마을 몬스터와 목장 펫의 가장 높은 레벨 (깊은 숲 Lv20~40)
-export const MON_TOP_LV = 45; // 능력치를 셈하는 가장 높은 레벨 (숲 던전 '엄마곰의 굴' 매우 어려움까지, docs/숲_사냥터_설계.md)
+export const MON_MAX_LV = 50; // 들판·숲·늪·사막 몬스터와 목장 펫의 가장 높은 레벨 (사막 Lv40~50)
+export const MON_TOP_LV = 55; // 능력치를 셈하는 가장 높은 레벨 (사막 던전 '모래 피라미드' 매우 어려움까지, docs/사막_몬스터_설계.md)
 export function monsterStats(kind, lv) {
   const b = MONSTERS[kind];
   const L = Math.max(1, Math.min(MON_TOP_LV, Math.round(lv ?? b.lv)));
@@ -1121,7 +1123,8 @@ export const STATUS = {
   // dizzy 어질어질 (대왕 다람쥐 도토리): 걷는 방향이 좌우로 비틀거린다
   dizzy: { name: '어질어질', icon: '🌀', color: '#b79cf0' },
   // blind 시야 가림 (만년필 먹물 방울 · 물감통 뿌리기): 화면 가장자리에 먹물이 번져 잘 안 보인다
-  blind: { name: '시야 가림', icon: '🌫', color: '#5a6478' },
+  //   time: 몬스터 스킬(사막여우 모래 뿌리기)로 걸릴 때의 시간. 보스는 저마다 초를 준다
+  blind: { name: '시야 가림', icon: '🌫', color: '#5a6478', time: 2 },
 };
 // 학생에게 걸려 친구 화면에도 보이는 상태 (서버 'status' 메시지가 이 이름만 전한다). 몬스터 스킬 st (shared/monskill.js) · 보스 상태 이상 (forestboss.js) 로 걸린다
 export const PLAYER_STATUS = ['stun', 'slow', 'bleed', 'shock', 'poison', 'dizzy', 'blind'];

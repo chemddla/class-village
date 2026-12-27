@@ -44,8 +44,9 @@ export const DG_DIFFS = [
   { name: '매우 어려움', icon: '💀' },
 ];
 export const dgDiffOk = (d) => Number.isInteger(d) && d >= 0 && d < DG_DIFFS.length;
-// 클리어 기록 (학생 저장 항목 dc, uint16): 던전마다 4비트, 깬 난이도마다 비트 하나 (docs/숲_사냥터_설계.md 3장)
+// 클리어 기록 (학생 저장 항목 dc, uint32): 던전마다 4비트, 깬 난이도마다 비트 하나 (docs/숲_사냥터_설계.md 3장)
 //   던전 0 = 애기곰의 숲길 (비트 0~3) · 1 = 엄마곰의 굴 (4~7) · 2 = 왕악어의 연꽃 늪 (8~11). 도토리 굴(옛 1)을 없애며 엄마곰의 굴이 2 → 1 로 당겨졌다 (예전 4~11 비트는 아직 아무 데도 안 써서 옮기지 않음)
+export const DC_MAX = 0xffffffff; // 저장을 읽을 때의 한도 (server/index.js): 이보다 좁으면 잘려 나가며 다른 던전까지 깬 것으로 바뀐다
 export const dgClearBit = (dungeon, diff) => 1 << (dungeon * DG_DIFFS.length + diff);
 export const dgCleared = (dc, dungeon, diff) => ((dc ?? 0) & dgClearBit(dungeon, diff)) !== 0;
 // 깊은 숲은 애기곰의 숲길 '매우 어려움'을 깬 학생만 들어간다

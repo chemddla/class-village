@@ -43,7 +43,7 @@ import { setupCafe } from './cafe.js';
 import { setupGacha } from './gacha.js';
 import { setupSnow, Snowman, Snowball } from './snow.js';
 import { setupDungeon } from './dungeon.js';
-import { inDungeon, dgMobOf, dgSlot, forestOpen, desertOpen, DESERT_READY, dgClearBit, DG_DIFFS, dgArrive, DUNGEONS } from '../shared/dungeon.js';
+import { inDungeon, dgMobOf, dgSlot, forestOpen, desertOpen, DESERT_READY, dgClearBit, DC_MAX, DG_DIFFS, dgArrive, DUNGEONS } from '../shared/dungeon.js';
 import { FOREST_DEEP, FOREST_POND } from '../shared/forest.js';
 import { SWAMP_NEST, SWAMP_POND, SWAMP_TOAD } from '../shared/swamp.js';
 import { RAID_ID } from '../shared/raid.js';
@@ -187,7 +187,7 @@ const Player = schema({
   jq: 'string', // 2차 전직 퀘스트: 진행 중인 갈래 (JOB2 열쇠, 비어 있으면 안 고름). 포기하면 비운다
   js: 'uint8', // 2차 전직 퀘스트: 진행 중인 단계 (1~3, 0 = 안 고름)
   jn: 'uint16', // 2차 전직 퀘스트: 지금 단계에 쌓은 양
-  dc: 'uint16', // 던전 클리어 기록: 던전마다 깬 난이도 비트 (shared/dungeon.js dgClearBit). 애기곰의 숲길 매우 어려움을 깨면 깊은 숲이 열린다
+  dc: 'uint32', // 던전 클리어 기록: 던전마다 깬 난이도 비트 (shared/dungeon.js dgClearBit). 애기곰의 숲길 매우 어려움을 깨면 깊은 숲이 열린다
   aq: 'uint8', // Lv 20 직업 액티브 스킬 퀘스트: 1단계에 쓰러뜨린 수 (shared/world.js ACTIVE_QUEST, 다 차면 2단계 필드보스)
   pk: 'uint16', // 직업 패시브 스킬 퀘스트: 지금 퀘스트에 쌓은 양 (PASSIVE_QUESTS, 전직한 뒤 Lv 15·25 패시브를 차례대로, 하나를 배우면 0부터)
   tut: 'uint8', // 튜토리얼에서 다 한 단계 수 (client/src/shop.js TUT)
@@ -2202,7 +2202,7 @@ class VillageRoom extends Room {
     // 훈련소가 생기기 전 저장(tq 없음)은 하던 직업·스킬 퀘스트를 모두 받은 것으로 이어 준다
     if (typeof save.tq === 'string') p.tq = questList(save.tq).join(',');
     else takeAllQuests(p);
-    p.dc = n(save.dc, 65535);
+    p.dc = n(save.dc, DC_MAX);
     p.bl = FREE_LOOK && save.bl === BAG_INF ? BAG_INF : n(save.bl, 7); // 끝없는 가방은 테스트 서버에서만
     p.ao = armorList(save.ao).join(',');
     p.aw = wornList(save.aw, armorList(p.ao)).join(','); // 가진 것만, 부위마다 하나
