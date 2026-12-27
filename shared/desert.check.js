@@ -99,13 +99,14 @@ for (const [zi, ZK] of DESERT_ZONE_KINDS.entries()) for (const [kind, base, n] o
 }
 for (const h of DESERT_MONSTERS) {
   assert.ok(h.mobs.length >= 3 && h.mobs.length <= 5, '무리는 3~5마리');
-  for (const b of [...DESERT_BOSSES, { ...DESERT_CAVE, arena: 0 }]) assert.ok(Math.hypot(h.x - b.x, h.z - b.z) > b.arena + 10, '필드보스 싸움터·굴 입구 밖');
+  for (const b of [...DESERT_BOSSES, { ...DESERT_CAVE, arena: 0 }, { ...STATUE_PLAZA, arena: 22 }, { ...PYRAMID_DOOR, arena: 0 }]) assert.ok(Math.hypot(h.x - b.x, h.z - b.z) > b.arena + 10, '필드보스 싸움터·굴 입구 밖');
   for (const m of h.mobs) {
     const [lo, hi] = DESERT_ZONES[desertZone(h.x, h.z)].lv;
     assert.ok(m.lv >= Math.max(lo, MONSTERS[m.kind].lv) && m.lv <= hi, `${m.kind} Lv${m.lv}`);
     assert.ok(desertPathDist(m.x, m.z) - m.r > 3 && !desertBlocked(m.x, m.z, 0.6) && reach(m.x, m.z), `${m.kind} 자리 (${m.x}, ${m.z})`);
   }
 }
+for (const m of DESERT_MOBS.filter((m) => m.kind === 'jakal')) assert.ok(DESERT_MOBS.some((o) => o !== m && o.kind === 'jakal' && Math.hypot(o.x - m.x, o.z - m.z) < 3.5), '석상 자칼은 늘 짝과 함께');
 for (const b of DESERT_BOSSES) assert.ok(!desertBlocked(b.x, b.z, 3.5) && reach(b.x, b.z), `${b.kind} 자리가 비어 있음`);
 for (const [ox, oz] of [[0, 0], [14, 0], [-14, 0], [0, 14], [0, -14], [16, 16], [-16, 16], [16, -16], [-16, -16]]) { // 줄자: 싸움터 어디서든 12m 를 드러누울 쪽이 있음
   const px = DESERT_WORM.x + ox, pz = DESERT_WORM.z + oz;
@@ -118,4 +119,4 @@ for (const b of DESERT_BOSSES) {
   assert.ok(BOSS_KINDS.has(b.kind) && !otherBoss.has(b.id), `${b.kind} 필드보스 번호 ${b.id}`);
   assert.ok(LOOT.some((l) => l.mon === b.kind && l.boss), `${b.kind} 부산물`);
 }
-console.log(`desert.check (몬스터): ok — 무리 ${DESERT_MONSTERS.length} · ${DESERT_MOBS.length}마리 · 레벨 ${[40, 41, 42, 43, 44, 45, 46, 47].map((l) => `Lv${l} ${DESERT_MOBS.filter((m) => m.lv === l).length}`).join(' · ')}`);
+console.log(`desert.check (몬스터): ok — 무리 ${DESERT_MONSTERS.length} · ${DESERT_MOBS.length}마리 · 레벨 ${[40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50].map((l) => `Lv${l} ${DESERT_MOBS.filter((m) => m.lv === l).length}`).join(' · ')}`);

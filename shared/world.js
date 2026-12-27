@@ -520,6 +520,10 @@ export const MONSTERS = {
   sapo: { name: '사포 가오리', lv: 45, hp: 980, atk: 320, def: 22, eva: 0.08, crit: 0.08, xp: 620, el: 'electric', grow: DESERT_GROW }, // 골짜기: 등이 사포(학용품), 모래에 숨었다가 스쳐 지나가며 감전
   doksuri: { name: '대머리독수리', lv: 46, hp: 900, atk: 340, def: 18, eva: 0.15, crit: 0.15, xp: 630, el: 'neutral', grow: DESERT_GROW }, // 골짜기: 하늘에서 그림자를 드리우다 내리꽂음
   sanyang: { name: '각도기 산양', lv: 47, hp: 1280, atk: 335, def: 30, eva: 0.03, crit: 0.1, xp: 710, el: 'ground', grow: DESERT_GROW }, // 골짜기 끝: 뿔이 각도기(학용품), 바닥에 뜬 각도만큼 들이받음
+  kobeura: { name: '돋보기 코브라', lv: 47, hp: 980, atk: 360, def: 20, eva: 0.08, crit: 0.12, xp: 690, el: 'fire', grow: DESERT_GROW }, // 유적: 펼친 목덜미가 돋보기(과학실), 햇빛을 모아 빛점으로 쏨
+  soettong: { name: '쇠똥구리', lv: 48, hp: 1320, atk: 350, def: 32, eva: 0, crit: 0.08, xp: 740, el: 'ground', grow: DESERT_GROW }, // 유적: 지우개 가루(학용품)를 뭉친 큰 공을 굴림, 가장 단단함
+  jakal: { name: '석상 자칼', lv: 49, hp: 1120, atk: 385, def: 24, eva: 0.1, crit: 0.15, xp: 750, el: 'neutral', grow: DESERT_GROW }, // 유적: 석상인 척하다 둘이 함께 깨어남
+  mira: { name: '두루마리 미라냥', lv: 50, hp: 1260, atk: 380, def: 24, eva: 0.05, crit: 0.08, xp: 790, el: 'grass', grow: DESERT_GROW }, // 유적 끝: 두루마리 휴지로 감은 고양이, 펼쳤다 되감음
   sorage: { name: '나침반 소라게', lv: 42, hp: 4300, atk: 245, def: 26, eva: 0, crit: 0.1, xp: 2300, el: 'water' }, // 어귀 필드보스 (shared/desert.js DESERT_CRAB): 묻힌 배에서 주운 나침반 껍데기, 방향을 읽는 기믹
   julja: { name: '줄자 모래지렁이', lv: 45, hp: 5000, atk: 275, def: 24, eva: 0.03, crit: 0.12, xp: 2700, el: 'ground' }, // 골짜기 필드보스 (shared/desert.js DESERT_WORM): 몸이 줄자, 길이를 읽는 보스
   gaemi: { name: '모래시계 개미귀신', lv: 45, hp: 9600, atk: 400, def: 26, eva: 0, crit: 0.1, xp: 3600, el: 'ground', grow: DESERT_BOSS_GROW }, // 모래시계 굴 보스 (shared/dungeon.js DUNGEONS[3]): 개미지옥 한가운데에 묻혀 모래를 안팎으로 흘림

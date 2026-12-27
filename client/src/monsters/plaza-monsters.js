@@ -34,6 +34,10 @@ import { createDomabaem } from './domabaem.js';
 import { createSapo } from './sapo.js';
 import { createDoksuri } from './doksuri.js';
 import { createSanyang } from './sanyang.js';
+import { createKobeura } from './kobeura.js';
+import { createSoettong } from './soettong.js';
+import { createJakal } from './jakal.js';
+import { createMira } from './mira.js';
 import { createGamul } from './gamul.js';
 import { createWaegari } from './waegari.js';
 import { createMeok } from './meok.js';
@@ -113,6 +117,12 @@ const KINDS = {
   sapo: { create: createSapo, r: 0.045, special: 'peek', temper: 'neutral', size: 1.35, shadow: [1.5, 1.0] }, // 사포 가오리: 날개가 옆으로 넓적
   doksuri: { create: createDoksuri, r: 0.036, special: 'stretch', temper: 'neutral', size: 1.3, shadow: [0.9, 1.0] }, // 대머리독수리 (걸어 다님 · 스킬 때만 낢)
   sanyang: { create: createSanyang, r: 0.04, special: 'chew', temper: 'neutral', size: 1.35, shadow: [0.9, 1.4] }, // 각도기 산양: 크고 단단함
+  // 모래바람 사막 잠든 유적
+  kobeura: { create: createKobeura, r: 0.036, special: 'peer', temper: 'neutral', size: 1.25, shadow: [1.1, 1.1] }, // 돋보기 코브라: 똬리
+  soettong: { create: createSoettong, r: 0.045, special: 'polish', temper: 'neutral', size: 1.35, shadow: [1.0, 1.7] }, // 쇠똥구리: 뒤에 큰 공
+  jakal: { create: createJakal, r: 0.036, special: 'dust', temper: 'neutral', size: 1.3, shadow: [0.9, 1.3],
+    plan: [['idle', 16], ['special', 2.8], ['idle', 9], ['walk', 4], ['idle', 12], ['walk', 3]] }, // 석상 자칼: 거의 석상인 척 앉아 있음
+  mira: { create: createMira, r: 0.034, special: 'wrap', temper: 'neutral', size: 1.3, shadow: [0.9, 0.9] }, // 두루마리 미라냥: 두 발로 섬
 };
 
 const SCALE = 1.5 * 1.7 * 2; // 시안 크기 × 마을 주민 배율 × 2 → 주민 허리 아래쯤
@@ -1219,6 +1229,11 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
     gy: (x, z) => groundY(x, z) - curveDrop(x, z),
     attackNow: () => { attackCool = 0; },
     mate: () => mateOf(),
+    daze: (sec) => { // 아래 stun() 과 같다: 하던 스킬이 끊기고 sec 초 동안 묶인 채 머리 위에 별
+      skill.cancel(); mon.play('hit'); attackT = -1;
+      attackCool = Math.max(attackCool, sec); bindLeft = Math.max(bindLeft, sec); bindAt ??= [px, pz];
+      stunUntil = Math.max(stunUntil, performance.now() + sec * 1000);
+    },
   });
   // 함께 다니는 짝 (늑대): 같은 종류로 가까이 살아 있는 것
   const mateOf = () => {
@@ -1230,7 +1245,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
   const useSkill = (tx, tz, mate) => {
     if (mate) skill.callMate(tx, tz); else skill.begin(tx, tz);
     if (!isFollow()) { skillSeq = (skillSeq + 1) % 1000; skillAt = [tx, tz, mate ? 1 : 0]; }
-    if (!mate && kind === 'neukdae') mateOf()?.callMate(tx, tz);
+    if (!mate && (kind === 'neukdae' || kind === 'jakal')) mateOf()?.callMate(tx, tz);
   };
   if (skill?.callMate) self.callMate = (tx, tz) => { if (!isFollow() && alive() && !skill.active) useSkill(tx, tz, true); };
 
@@ -1277,7 +1292,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
     // push: 밀려나는 세기 배수 (석궁 단단한 볼트 1.5)
     tryHit(ax, az, hits, byMe = false, power = 10, push = 1) {
       if (px === null || mon.state === 'gone' || mon.state === 'die' || mon.state === 'spawn' || air > GUGU_HIGH) return null; // 높이 날고 있으면 안 닿음
-      if (!hits(px, pz)) return null;
+      if (!hits(px, pz)) { if (power) skill?.hitBall(hits); return null; } // 몬스터는 안 닿았어도 굴러오는 가루 공은 부술 수 있다
       if (!power) return { x: px, z: pz, y: 0.07 * S, dmg: 0 }; // 빗나감: 닿았지만 밀리지도 다치지도 않는다
       return this.takeHit(ax, az, power * defCut(this.def) * (skill?.hurtMul(ax, az, byMe) ?? 1), byMe, push); // 스킬 중 피해 배수 (말린 고슴도치·사슴벌레 등) — 다른 화면엔 곱한 피해가 그대로 간다
     },

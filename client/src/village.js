@@ -2301,6 +2301,46 @@ const LOOT_MODEL = {
     for (let i = 1; i < 12; i++) { const a = (i / 12) * Math.PI, k = a / (Math.PI * 1.08), L = i % 3 ? 0.012 : 0.026, r = R + 0.022 - 0.013 * k - L / 2; p.push(tint(new THREE.BoxGeometry(L, 0.006, 0.0055).rotateY(a).translate(Math.cos(a) * r, 0.026 + 0.0185 - 0.008 * k, 0.045 - Math.sin(a) * r), 0x4a3626)); }
     return p;
   },
+  // 돋보기 비늘: 금테 두른 돋보기 하나에 초록 비늘 손잡이
+  loot_lens(C) {
+    const p = [tint(new THREE.TorusGeometry(0.085, 0.014, 10, 34).rotateX(Math.PI / 2).translate(0, 0.024, -0.04), 0xf0b93a, (c, X, Y) => c.multiplyScalar(0.78 + Y * 9)), tint(new THREE.SphereGeometry(0.078, 26, 10).scale(1, 0.16, 1).translate(0, 0.024, -0.04), C, (c, X, Y, Z) => c.lerp(new THREE.Color(0xffffff), X + Z < -0.05 && X + Z > -0.085 ? 0.85 : 0.18))];
+    for (let i = 0; i < 4; i++) p.push(tint(new THREE.SphereGeometry(0.027 - 0.002 * i, 14, 10).scale(1, 0.72, 0.9).translate(0, 0.022, 0.066 + i * 0.03), i % 2 ? 0x2b7468 : 0x3f9d8c));
+    return p;
+  },
+  // 딱정벌레 껍질: 남빛 겉날개 두 장, 금빛 테와 점
+  loot_scarab(C) {
+    const p = [];
+    for (const s of [-1, 1]) {
+      const T = (g) => g.rotateY(-s * 0.2).translate(s * 0.05, 0.004, 0.01);
+      p.push(tint(T(new THREE.SphereGeometry(1, 26, 14, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.054, 0.05, 0.105)), C, (c, X, Y) => c.multiplyScalar(0.75 + Y * 14)));
+      p.push(tint(T(new THREE.TorusGeometry(1, 0.1, 8, 30).rotateX(Math.PI / 2).scale(0.054, 0.05, 0.105)), 0xf0b93a));
+      for (const [z, y, r] of [[-0.035, 0.05, 0.011], [0.02, 0.052, 0.013]]) p.push(tint(T(new THREE.SphereGeometry(r, 10, 8).scale(1, 0.4, 1).translate(0, y, z)), 0xf0b93a));
+    }
+    p.push(tint(new THREE.SphereGeometry(1, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.066, 0.04, 0.036).translate(0, 0.004, -0.108), 0x4a70b8));
+    return p;
+  },
+  // 석상 조각: 검은 돌 조각 셋, 큰 조각에 금줄과 뾰족한 귀
+  loot_statue(C) {
+    const rock = (r, x, y, z, sy, k) => { const g = new THREE.IcosahedronGeometry(r, 1), q = g.attributes.position; for (let i = 0; i < q.count; i++) { const X = q.getX(i), Y = q.getY(i), Z = q.getZ(i), n = 0.84 + 0.3 * fhash(Math.round(X * 400) + k, Math.round(Y * 400), Math.round(Z * 400)); q.setXYZ(i, X * n, Math.max(-r * 0.7, Y * n) * sy, Z * n); } g.computeVertexNormals(); return g.translate(x, y, z); };
+    return [
+      tint(rock(0.075, -0.02, 0.05, 0, 0.95, 1), C, (c, X, Y) => c.lerp(new THREE.Color(0xf0b93a), Y > 0.045 && Y < 0.066 ? 0.95 : 0).multiplyScalar(0.8 + Y * 3.5)),
+      tint(new THREE.ConeGeometry(0.03, 0.095, 5).rotateZ(-0.12).translate(-0.012, 0.145, -0.005), C, (c, X, Y) => c.multiplyScalar(0.7 + Y * 3)),
+      tint(rock(0.04, 0.095, 0.028, 0.03, 0.9, 5), C, (c, X, Y) => c.multiplyScalar(0.95 + Y * 5)),
+      tint(rock(0.027, 0.045, 0.02, 0.09, 0.9, 9), 0x9a9db0),
+    ];
+  },
+  // 두루마리 천: 누운 휴지 통에서 종이가 풀려 물결침
+  loot_wrap(C) {
+    const strip = new THREE.BoxGeometry(0.13, 0.006, 0.17, 1, 1, 14), q = strip.attributes.position;
+    for (let i = 0; i < q.count; i++) { const Z = q.getZ(i); q.setY(i, q.getY(i) + 0.012 + 0.01 * Math.sin((Z + 0.085) * 48)); q.setX(i, q.getX(i) + 0.012 * Math.sin(Z * 22)); }
+    strip.computeVertexNormals();
+    return [
+      tint(new THREE.CylinderGeometry(0.066, 0.066, 0.13, 28).rotateZ(Math.PI / 2).translate(0, 0.066, -0.06), C, (c, X, Y, Z) => c.multiplyScalar(Math.abs(X) > 0.064 && Math.hypot(Y - 0.066, Z + 0.06) > 0.045 ? 0.86 : 0.9 + Y * 0.9)),
+      tint(new THREE.CylinderGeometry(0.026, 0.026, 0.134, 18).rotateZ(Math.PI / 2).translate(0, 0.066, -0.06), 0xb98a5c),
+      tint(new THREE.CylinderGeometry(0.018, 0.018, 0.137, 16).rotateZ(Math.PI / 2).translate(0, 0.066, -0.06), 0x5a3f2a),
+      tint(strip.translate(0, 0, 0.065), C, (c, X, Y) => c.multiplyScalar(0.82 + Y * 9)),
+    ];
+  },
   // 나침반 바늘: 빨강·하양 큰 바늘, 가운데 금빛 축 · 놋쇠 테 조각 위에 비스듬히
   loot_needle(C) {
     const p = [tint(new THREE.TorusGeometry(0.075, 0.011, 8, 26, Math.PI * 1.2).rotateX(Math.PI / 2).translate(0, 0.012, 0), 0xd9a548, (c, X, Y) => c.multiplyScalar(0.8 + Y * 12))];
@@ -2431,7 +2471,7 @@ const LOOT_LEN = {
   loot_eelskin: 0.38, loot_turtleshell: 0.36, loot_tape: 0.3, loot_crocfang: 0.36, loot_wart: 0.38, loot_nib: 0.42,
   // 모래바람 사막
   loot_foxear: 0.34, loot_sting: 0.36, loot_cactus: 0.3, loot_droplet: 0.28, loot_needle: 0.42, loot_tapelink: 0.42, loot_timesand: 0.4,
-  loot_frill: 0.36, loot_sandpaper: 0.34, loot_vulture: 0.4, loot_goathorn: 0.36,
+  loot_frill: 0.36, loot_sandpaper: 0.34, loot_vulture: 0.4, loot_goathorn: 0.36, loot_lens: 0.4, loot_scarab: 0.34, loot_statue: 0.36, loot_wrap: 0.36,
 };
 // 애기곰 보상 상자: 나무 보물 상자 (둥근 뚜껑 · 금빛 띠 · 자물쇠), 난이도가 높을수록 띠·자물쇠 색이 화려함
 const DG_BOX_LOOK = [[0x9c6b3c, 0xd8d0c0], [0x9c6b3c, 0xffd35a], [0x7d4a2a, 0xffd35a], [0x5c2f6b, 0xffd35a]];

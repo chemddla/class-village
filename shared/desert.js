@@ -422,7 +422,7 @@ export const DESERT_WORM = { id: 'b6', kind: 'julja', lv: 45, x: DRY_BED.x, z: D
 export const DESERT_BOSSES = [DESERT_CRAB, DESERT_WORM];
 // 무리가 비켜 갈 자리: 필드보스 싸움터 · 모래시계 굴 입구
 export const DESERT_CAVE = { x: 806, z: 476, r: 8, rot: 0 }; // 바위산 남쪽 굴 입구, 남쪽(화면 앞)을 바라봄 (shared/dungeon.js DUNGEONS[3])
-const LAIRS = [...DESERT_BOSSES, { ...DESERT_CAVE, arena: 0 }];
+const LAIRS = [...DESERT_BOSSES, { ...DESERT_CAVE, arena: 0 }, { x: STATUE_PLAZA.x, z: STATUE_PLAZA.z, arena: 22 }, { ...PYRAMID_DOOR, arena: 0 }]; // 석상 광장(잠든 스핑크스)과 피라미드 문
 
 // ── 사막 몬스터 자리 ── 숲·늪과 달리 넓어서 3~5마리씩 무리로 둔다: 무리 하나가 같은 종류, 저마다 제 자리를 작게 빙 돈다
 // 구역마다 종류별 마릿수(n)를 정해 놓고, 입구에서 멀수록 높은 레벨. 레벨이 가장 높은 종류부터 놓는다 (그 레벨이 되는 바깥 띠가 좁아서)
@@ -430,6 +430,7 @@ const LAIRS = [...DESERT_BOSSES, { ...DESERT_CAVE, arena: 0 }];
 export const DESERT_ZONE_KINDS = [
   { seed: 20270101, kinds: [['yeou', 40, 24], ['jeongal', 41, 20], ['seonin', 42, 20], ['ttat', 43, 16]] }, // 모래 언덕 어귀 [종류, 기본 레벨, 마릿수]
   { seed: 20270102, kinds: [['domabaem', 44, 32], ['sapo', 45, 32], ['doksuri', 46, 28], ['sanyang', 47, 28]] }, // 붉은 바위 골짜기
+  { seed: 20270103, kinds: [['kobeura', 47, 28], ['soettong', 48, 24], ['jakal', 49, 28], ['mira', 50, 20]], pairs: ['jakal'] }, // 잠든 유적 (석상 자칼은 늘 둘씩)
 ];
 function placeDesertMonsters() {
   const herds = []; // { x, z, r, mobs: [{ kind, lv, x, z, r }] }
@@ -448,11 +449,13 @@ function placeDesertMonsters() {
       const lv = lvAt(x, z), path = desertPathDist(x, z), R = 6.2; // R: 무리가 차지하는 반지름
       if (lv < base || lv > base + (zi ? 2 : 1) || path < DESERT_PATH_HALF + R || path > (rand() < 0.6 ? 24 : 60)) continue; // 열에 여섯은 길에서 보이는 곳에
       if (desertEdge(x, z) < R + 3 || openDist(x, z) < 3 || LAIRS.some((b) => Math.hypot(x - b.x, z - b.z) < b.arena + 14) || herds.some((h) => Math.hypot(x - h.x, z - h.z) < 26)) continue;
-      let n = Math.min(left, 3 + Math.floor(rand() * 3));
+      const pair = ZK.pairs?.includes(kind);
+      let n = pair ? Math.min(left, 4) : Math.min(left, 3 + Math.floor(rand() * 3)); // 짝으로 다니는 종류는 두 쌍씩
       if (left - n > 0 && left - n < 3) n = left <= 5 ? left : left - 3; // 한두 마리만 남지 않게
       const mobs = [], a0 = rand() * Math.PI * 2;
       for (let k = 0; k < n; k++) { // 가운데 하나와 둘레에 나머지 (셋이면 모두 둘레)
         const mid = k === 0 && n > 3, a = a0 + (k / (n > 3 ? n - 1 : n)) * Math.PI * 2, d = mid ? 0 : 4 + rand() * 0.8, r = 1.1 + rand() * 0.5;
+        if (pair) { const q = a0 + (k >> 1) * Math.PI, s = k % 2 ? 1.5 : -1.5; mobs.push({ kind, lv, x: Math.round((x + Math.cos(q) * 3.2 - Math.sin(q) * s) * 10) / 10, z: Math.round((z + Math.sin(q) * 3.2 + Math.cos(q) * s) * 10) / 10, r: 1.2 }); continue; }
         mobs.push({ kind, lv: Math.max(base, lv - (rand() < 0.3 ? 1 : 0)), x: Math.round((x + Math.cos(a) * d) * 10) / 10, z: Math.round((z + Math.sin(a) * d) * 10) / 10, r: Math.round(r * 10) / 10 });
       }
       if (!mobs.every((m) => clearRing(m.x, m.z, m.r)) || (zi && mobs.some((m) => desertZone(m.x, m.z) !== zi))) continue; // 골짜기부터는 옆 구역으로 넘어가지 않게

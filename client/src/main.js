@@ -2392,7 +2392,7 @@ const zaps = createZaps(scene);
 function zapTargets(char) {
   const rot = char.targetRot ?? char.root.rotation.y, fx = Math.sin(rot), fz = Math.cos(rot);
   const all = [];
-  for (const mon of hereMonsters()) mon.tryHit(0, 0, (mx, mz) => { all.push({ mon, x: mx, z: mz }); return false; }); // 살아 있는 몬스터 자리만 묻는다
+  for (const mon of hereMonsters()) mon.tryHit(0, 0, (mx, mz, ball) => { if (!ball) all.push({ mon, x: mx, z: mz }); return false; }); // 살아 있는 몬스터 자리만 묻는다
   let best = null, bd = ZAP.range;
   for (const t of all) {
     const dx = t.x - char.x, dz = t.z - char.z, d = Math.hypot(dx, dz);
@@ -2580,7 +2580,7 @@ function chainTargets(char) {
   const S = SKILLS.chainLightning;
   const rot = char.targetRot ?? char.root.rotation.y, fx = Math.sin(rot), fz = Math.cos(rot);
   const all = [];
-  for (const mon of hereMonsters()) mon.tryHit(0, 0, (mx, mz) => { all.push({ mon, x: mx, z: mz }); return false; });
+  for (const mon of hereMonsters()) mon.tryHit(0, 0, (mx, mz, ball) => { if (!ball) all.push({ mon, x: mx, z: mz }); return false; });
   let best = null, bd = S.range;
   for (const t of all) {
     const dx = t.x - char.x, dz = t.z - char.z, d = Math.hypot(dx, dz);

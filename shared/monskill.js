@@ -45,4 +45,9 @@ export const MON_SKILLS = {
   sapo: { name: '찌릿 스치기', icon: '⚡', el: 'electric', warn: 1.2, cool: 10, mul: 1.2, range: 7, len: 8, halfW: 0.7, run: 0.4, pant: 1.0, st: { shock: 1 } }, // 모래에 숨었다가 학생 쪽 직선으로 len m 스쳐 지나감 → 감전 · pant 초 헥헥
   doksuri: { name: '내리꽂기', icon: '🦅', el: 'neutral', warn: 0.9, follow: 1.4, cool: 11, mul: 1.5, range: 5, r: 1.5, high: 1.6, dizzy: 1.4 }, // 부엉이와 같은 틀: follow 초 동안 그림자가 따라옴 → 멈추고 warn 초 → 꽂힘 → dizzy 초 어질어질
   sanyang: { name: '각도 재기', icon: '📐', el: 'ground', warn: 1.1, cool: 9, mul: 1.3, range: 4, r: 4.5, degs: [30, 60, 90] }, // 앞 부채꼴 넓이가 degs 가운데 하나 (바닥에 숫자가 뜸)
+  // 🏛️ 잠든 유적
+  kobeura: { name: '햇빛 모으기', icon: '🔍', el: 'fire', warn: 0.9, cool: 10, mul: 0.4, range: 7, r: 1.0, beam: 2.4, chase: 2.2, every: 0.8 }, // 빛점이 beam 초 동안 초속 chase m 로 따라오며 every 초마다 태움 (걸으면 따돌림)
+  soettong: { name: '가루 공 굴리기', icon: '🪲', el: 'ground', warn: 0.9, cool: 10, mul: 1.4, range: 8, len: 9, halfW: 0.6, run: 1.5, daze: 2 }, // 공이 run 초 동안 len m 굴러옴 · 굴러오는 공을 때려 부수면 쇠똥구리가 daze 초 멍
+  jakal: { name: '함께 깨어나기', icon: '🗿', el: 'neutral', warn: 0.8, cool: 11, soloCool: 8, mul: 1.3, range: 6, len: 6, halfW: 0.6, run: 0.35, mate: 0.3, pant: 1.0, mateR: 6 }, // 늑대와 같은 틀: 짝은 mate 초 늦게
+  mira: { name: '두루마리 풀기', icon: '🧻', el: 'grass', warn: 0.9, cool: 10, mul: 0.8, range: 6, len: 7, halfW: 0.5, hold: 1.4, again: 0.7, slow: 1.5 }, // 직선으로 펼쳤다가 hold 초 뒤 되감으며 한 번 더 (되감기 예고는 again 초)
 };

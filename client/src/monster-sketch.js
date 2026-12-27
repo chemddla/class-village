@@ -43,6 +43,10 @@ import { createDomabaem, DOMABAEM_MOTIONS } from './monsters/domabaem.js';
 import { createSapo, SAPO_MOTIONS } from './monsters/sapo.js';
 import { createDoksuri, DOKSURI_MOTIONS } from './monsters/doksuri.js';
 import { createSanyang, SANYANG_MOTIONS } from './monsters/sanyang.js';
+import { createKobeura, KOBEURA_MOTIONS } from './monsters/kobeura.js';
+import { createSoettong, SOETTONG_MOTIONS } from './monsters/soettong.js';
+import { createJakal, JAKAL_MOTIONS } from './monsters/jakal.js';
+import { createMira, MIRA_MOTIONS } from './monsters/mira.js';
 import { createGaemi, GAEMI_MOTIONS } from './monsters/gaemi.js';
 import { createJulja, JULJA_MOTIONS } from './monsters/julja.js';
 import { createSorage, SORAGE_MOTIONS } from './monsters/sorage.js';
@@ -3955,6 +3959,13 @@ const geomiSkillRow = [() => {
     },
   };
 }];
+// 사막 잠든 유적 (monsters.html?set=ruins): 돋보기 코브라 · 쇠똥구리 · 석상 자칼 · 두루마리 미라냥
+const ruins = [
+  ...forestRow(createKobeura, KOBEURA_MOTIONS, 'peer'),
+  ...forestRow(createSoettong, SOETTONG_MOTIONS, 'polish'),
+  ...forestRow(createJakal, JAKAL_MOTIONS, 'dust'),
+  ...forestRow(createMira, MIRA_MOTIONS, 'wrap'),
+];
 // 사막 붉은 바위 골짜기 (monsters.html?set=canyon): 목도리도마뱀 · 사포 가오리 · 대머리독수리 · 각도기 산양
 const canyon = [
   ...forestRow(createDomabaem, DOMABAEM_MOTIONS, 'fan'),
@@ -6245,6 +6256,11 @@ const SETS = {
   sapo: { list: forestRow(createSapo, SAPO_MOTIONS, 'peek'), title: '사포 가오리 점검 시안', link: '?set=sapo', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 골짜기 Lv45
   doksuri: { list: forestRow(createDoksuri, DOKSURI_MOTIONS, 'stretch', ['idle', 'walk', 'stretch', 'notice', 'angry', 'attack', 'soar', 'dizzy', 'hit', 'die']), title: '대머리독수리 점검 시안', link: '?set=doksuri', cols: 4, spacing: 0.8, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 골짜기 Lv46
   sanyang: { list: forestRow(createSanyang, SANYANG_MOTIONS, 'chew'), title: '각도기 산양 점검 시안', link: '?set=sanyang', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 골짜기 끝 Lv47
+  kobeura: { list: forestRow(createKobeura, KOBEURA_MOTIONS, 'peer'), title: '돋보기 코브라 점검 시안', link: '?set=kobeura', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 유적 Lv47
+  soettong: { list: forestRow(createSoettong, SOETTONG_MOTIONS, 'polish'), title: '쇠똥구리 점검 시안', link: '?set=soettong', cols: 4, spacing: 0.8, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 유적 Lv48
+  jakal: { list: forestRow(createJakal, JAKAL_MOTIONS, 'dust'), title: '석상 자칼 점검 시안', link: '?set=jakal', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 유적 Lv49
+  mira: { list: forestRow(createMira, MIRA_MOTIONS, 'wrap'), title: '두루마리 미라냥 점검 시안', link: '?set=mira', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 유적 끝 Lv50
+  ruins: { list: ruins, title: '잠든 유적 몬스터 시안', link: '?set=ruins', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 },
   canyon: { list: canyon, title: '붉은 바위 골짜기 몬스터 시안', link: '?set=canyon', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 },
   desert: { list: desert, title: '사막 어귀 몬스터 시안', link: '?set=desert', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 },
   sorage: { list: forestRow(createSorage, SORAGE_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'splat', 'tide', 'howl', 'phase', 'shell', 'burst', 'down', 'hit', 'die']), title: '나침반 소라게 점검 시안', link: '?set=sorage', cols: 4, spacing: 1.0, rowGap: 1.0, dist: 3.8, onlyFront: true, onlySpacing: 0.9 }, // 사막 어귀 필드보스 Lv42
@@ -6311,6 +6327,11 @@ const HUNTS = [
     ['대머리독수리', ['doksuri']],
     ['각도기 산양', ['sanyang']],
     ['골짜기 몬스터 묶음', ['canyon']],
+    ['돋보기 코브라', ['kobeura']],
+    ['쇠똥구리', ['soettong']],
+    ['석상 자칼', ['jakal']],
+    ['두루마리 미라냥', ['mira']],
+    ['유적 몬스터 묶음', ['ruins']],
     ['나침반 소라게 (필드보스)', ['sorage']],
     ['줄자 모래지렁이 (필드보스)', ['julja']],
     ['모래시계 개미귀신 (모래시계 굴 보스)', ['gaemi']],

@@ -8,6 +8,7 @@ import { FX } from '../fx.js';
 import { createZaps } from '../zap.js';
 import { createTapeFx } from './tapefx.js';
 import { floatText } from './bossgimmick.js';
+import { crumbBall } from './soettong.js';
 import * as THREE from 'three';
 
 const PI = Math.PI;
@@ -19,12 +20,12 @@ const SKILL_HIT = { dotori: 1.25, gosum: 2.6, beoseot: 1.0, ikki: 0.9, gaeguri: 
   // 늪 몬스터 (동작만 먼저 만듦 · shared/monskill.js 에 수치가 들어가면 쓰임)
   ureong: 0.35, somgeum: 1.0, mulpul: 1.1, gamul: 1.4, waegari: 1.1, meok: 1.0, jangeo: 1.1, geobuk: 1.0, geomi: 1.0,
   // 사막 몬스터
-  yeou: 1.0, jeongal: 1.2, seonin: 1.0, ttat: 1.0, domabaem: 0.9, sapo: 1.2, sanyang: 1.1 };
+  yeou: 1.0, jeongal: 1.2, seonin: 1.0, ttat: 1.0, domabaem: 0.9, sapo: 1.2, sanyang: 1.1, kobeura: 0.9, soettong: 0.9, jakal: 0.8, mira: 0.9 };
 
 // M: 몬스터 쪽 손잡이 — x·z·heading(읽고 씀) · bodyR · stats · go(x, z) 막히면 미끄러지며 옮김 · play(동작) · setRate(동작 빠르기) · setAir(m)
 //   · hurt(배수, 치명 배수) 내 캐릭터가 맞음 · slow(초, 알림) · push(x, z, m) 그 자리에서 바깥으로 밀림(음수면 끌려옴) · gy(x, z) 땅 높이 · attackNow() 보통 공격 쿨다운 없앰
 //   · mate() 함께 다니는 짝 (늑대: 짝의 callMate 를 가진 것, 없으면 null) · elite
-//   · hurt 는 맞았으면 true (피하거나 구르면 false) · status(st) 스킬 상태 이상 걸기 (shared/monskill.js st)
+//   · daze(초) 이 몬스터가 멍해짐 (하던 스킬이 끊기고 머리 위에 별) · hurt 는 맞았으면 true (피하거나 구르면 false) · status(st) 스킬 상태 이상 걸기 (shared/monskill.js st)
 export function createSkill(scene, kind, M) {
   const SK = MON_SKILLS[kind];
   if (!SK) return null;
@@ -42,11 +43,27 @@ export function createSkill(scene, kind, M) {
   let pools = []; // 먹물 웅덩이 [{ x, z, left }] (밟으면 1초마다)
   let poolTick = 1;
   const SPOTS = kind === 'dotori' || kind === 'mulpul' || kind === 'meok'; // 학생 자리(와 그 좌우)에 원
-  const DASH = kind === 'neukdae' || kind === 'somgeum' || kind === 'geobuk' || kind === 'sapo'; // 직선으로 달려듦·미끄러짐·굴러옴
+  const DASH = kind === 'neukdae' || kind === 'somgeum' || kind === 'geobuk' || kind === 'sapo' || kind === 'jakal'; // 직선으로 달려듦·미끄러짐·굴러옴
   const LANE = kind === 'ikki' || kind === 'gaeguri' || kind === 'waegari'; // 제자리에서 앞으로 직선
   const SELF = kind === 'gosum' || kind === 'beoseot' || kind === 'jangeo'; // 제 둘레 원
   const FAN = kind === 'saseum' || kind === 'geomi' || kind === 'yeou' || kind === 'domabaem' || kind === 'sanyang'; // 앞 부채꼴
   const DIVE = kind === 'bueong' || kind === 'doksuri'; // 날아올라 그림자가 따라오다 내리꽂음
+  const PAIR = kind === 'neukdae' || kind === 'jakal'; // 둘이 함께 씀
+  // 유적 몬스터의 물건들 (처음 쓸 때 만듦): 코브라 빛기둥 · 쇠똥구리 가루 공 · 미라냥 두루마리
+  let prop = null;
+  const makeProp = () => {
+    prop = new THREE.Group();
+    const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, ...o });
+    const put = (geo, mat) => { const m = new THREE.Mesh(geo, mat); prop.add(m); return m; };
+    if (kind === 'kobeura') put(new THREE.CylinderGeometry(0.1, SK.r * 0.55, 1, 20, 1, true).translate(0, -0.5, 0).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: '#ffe27a', transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+    else if (kind === 'soettong') put(crumbBall(), std('#ffffff', { vertexColors: true })).castShadow = true;
+    else { // 두루마리: 종이 통과 종이 심
+      put(new THREE.CylinderGeometry(1, 1, SK.halfW * 2 * 0.82, 26).rotateZ(PI / 2), std('#fbf6ea')).castShadow = true;
+      put(new THREE.CylinderGeometry(0.42, 0.42, SK.halfW * 2 * 0.84, 18).rotateZ(PI / 2), std('#b98a5c'));
+    }
+    prop.visible = false;
+    scene.add(prop);
+  };
   let angleText = null; // 각도기 산양: 바닥에 뜨는 각도 (처음 쓸 때 만듦)
   const RING = kind === 'bandi' || kind === 'jeongal'; // 제 둘레 고리 (몸 가까이와 바깥은 안전)
   let tapeFx = null; // 테이프 거미 '칭칭 테이프': 날아가 땅에 붙는 테이프 줄 · 맞은 학생 몸에 감기는 띠 (처음 쓸 때 만듦)
@@ -110,14 +127,14 @@ export function createSkill(scene, kind, M) {
   function begin(tx, tz, mateDelay = 0) {
     const a = toward(tx, tz);
     cur = { t: 0, W: SK.warn + mateDelay, tx, tz, a, hit: false, side: Math.random() < 0.5 ? 1 : -1 };
-    cool = coolOf(kind === 'neukdae' && !M.mate());
+    cool = coolOf(PAIR && !M.mate());
     M.heading = a;
     if (SPOTS) {
       const px = Math.cos(a), pz = -Math.sin(a); // 겨눈 쪽에 수직 (가로로 늘어섬)
       cur.spots = [-1, 0, 1].slice(0, SK.n).map((k) => ({ x: tx + px * SK.gap * k, z: tz + pz * SK.gap * k }));
     }
     if (kind === 'ttat') cur.drops = [{ x: tx, z: tz }]; // 물방울 자리: 첫 방울은 지금, 다음은 every 초마다 그때 학생 자리 (step)
-    if (LANE || DASH || kind === 'seonin') { cur.x0 = M.x; cur.z0 = M.z; }
+    if (LANE || DASH || kind === 'seonin' || kind === 'soettong' || kind === 'mira') { cur.x0 = M.x; cur.z0 = M.z; }
     if (kind === 'sanyang') { // 넓이: 겨눈 자리(cm)로 정해 모든 화면이 같다
       cur.deg = SK.degs[Math.abs(Math.round(tx * 100) * 7 + Math.round(tz * 100) * 13) % SK.degs.length];
       cur.half = (cur.deg / 2) * PI / 180;
@@ -129,6 +146,7 @@ export function createSkill(scene, kind, M) {
 
   function end() {
     cur = null;
+    if (prop) prop.visible = false;
     hideAll(); // 포자 구름은 tick 이 매 장면 다시 그린다
     angleText?.hide();
     M.setRate(1);
@@ -311,6 +329,68 @@ export function createSkill(scene, kind, M) {
         if (c.t < W) c.ways.forEach((a, i) => mark(`l${i}`, 'lane').show(c.x0, c.z0, a, SK.halfW, SK.len, k));
         if (c.t >= W && !c.hit) { c.hit = true; hideAll(); M.setRate(1); strike(me); }
         if (c.t >= W + SK.stuck) end();
+      } else if (kind === 'kobeura') { // 땅의 빛점이 학생을 느리게 따라오며 태움 (걸으면 따돌림)
+        const burn = c.t - W;
+        if (burn < SK.beam) {
+          if (burn > 0 && foe) { const dx = foe.x - c.tx, dz = foe.z - c.tz, dd = Math.hypot(dx, dz), s = Math.min(dd, SK.chase * dt); if (dd > 0.02) { c.tx += dx / dd * s; c.tz += dz / dd * s; } }
+          M.heading = toward(c.tx, c.tz);
+          if (burn < 0) mark('d', 'disc').show(c.tx, c.tz, 0, SK.r, SK.r, k);
+          else { marks.d?.hide(); mark('hot', 'disc', { color: '#ff9d1c' }).show(c.tx, c.tz, 0, SK.r, SK.r, 0.86 + 0.14 * Math.sin(c.t * 16)); }
+          if (!prop) makeProp();
+          const on = burn < 0 ? sm((burn + 0.45) / 0.45) : 1, x = M.x + Math.sin(M.heading) * 0.2, z = M.z + Math.cos(M.heading) * 0.2;
+          prop.visible = on > 0.02;
+          prop.position.set(x, M.gy(M.x, M.z) + 0.66, z);
+          prop.lookAt(c.tx, M.gy(c.tx, c.tz) + 0.04, c.tz);
+          prop.scale.set(0.3 + 0.7 * on, 0.3 + 0.7 * on, Math.hypot(c.tx - x, 0.62, c.tz - z));
+          prop.children[0].material.opacity = (burn < 0 ? 0.1 : 0.22 + 0.05 * Math.sin(c.t * 21)) * on;
+          const n = Math.floor(burn / SK.every);
+          if (burn >= 0 && n !== c.burnt) { // every 초마다 한 번씩 뎀
+            c.burnt = n; M.setRate(1);
+            fxAt('flame', 5, c.tx, c.tz);
+            if (me && Math.hypot(me.x - c.tx, me.z - c.tz) < SK.r + 0.15) hit(SK.mul);
+          }
+        } else { hideAll(); if (prop) prop.visible = false; }
+        if (c.t >= W + SK.beam + 0.5) end();
+      } else if (kind === 'soettong') { // 가루 공이 직선으로 굴러옴: 구를수록 커지고, 때려서 부수면 쇠똥구리가 멍해진다 (hitBall)
+        M.heading = c.a;
+        if (c.t < W) mark('l', 'lane').show(c.x0, c.z0, c.a, SK.halfW, SK.len, k);
+        else {
+          const u = (c.t - W) / SK.run;
+          if (!c.ball) { hideAll(); M.setRate(1); if (!prop) makeProp(); c.ball = { x: c.x0, z: c.z0, r: 0.28 }; }
+          if (u < 1) {
+            const b = c.ball, dist = 0.5 + (SK.len - 0.5) * (1 - (1 - u) ** 1.5);
+            b.x = c.x0 + Math.sin(c.a) * dist; b.z = c.z0 + Math.cos(c.a) * dist; b.r = 0.28 + (SK.halfW - 0.28) * u;
+            prop.visible = true;
+            prop.position.set(b.x, M.gy(b.x, b.z) + b.r * 0.96, b.z);
+            prop.rotation.set(dist / 0.42, c.a, 0, 'YXZ');
+            prop.scale.setScalar(b.r);
+            if (Math.floor(c.t * 12) !== Math.floor((c.t - dt) * 12)) fxAt('sand', 2, b.x, b.z, { dir: [-Math.sin(c.a), -Math.cos(c.a)], spread: 0.7 });
+            if (me && !c.hit && Math.hypot(me.x - b.x, me.z - b.z) < b.r + 0.35) { c.hit = true; hit(SK.mul); }
+          } else if (!c.gone) { c.gone = true; prop.visible = false; fxAt('sand', 12, c.ball.x, c.ball.z, { ring: true }); } // 다 구르면 부스스
+        }
+        if (c.t >= W + SK.run + 0.5) end();
+      } else if (kind === 'mira') { // 두루마리를 쭉 펼치고(한 번) hold 초 뒤 홱 되감음(또 한 번)
+        M.heading = c.a;
+        const u = c.t - W, B = SK.hold;
+        if (u < 0) mark('l', 'lane').show(c.x0, c.z0, c.a, SK.halfW, SK.len, k);
+        else {
+          if (!prop) makeProp();
+          if (!c.hit) { c.hit = true; marks.l?.hide(); M.setRate(1); }
+          const L = SK.len * (u < B ? sm(u / 0.22) : 1 - sm((u - B) / 0.3)), x = c.x0 + Math.sin(c.a) * L, z = c.z0 + Math.cos(c.a) * L, r = 0.21 - 0.09 * L / SK.len;
+          prop.visible = L > 0.3;
+          prop.position.set(x, M.gy(x, z) + r, z);
+          prop.rotation.set(L / 0.16, c.a, 0, 'YXZ');
+          prop.scale.set(1, r, r);
+          const paper = mark('paper', 'lane', { color: '#fff9ea' });
+          if (L > 0.3) { paper.show(c.x0, c.z0, c.a, SK.halfW * 0.82, L, 1); for (const m of paper.meshes) m.material.opacity = 0.92; } else paper.hide();
+          if (u > B - SK.again && u < B) mark('l2', 'lane').show(c.x0, c.z0, c.a, SK.halfW, SK.len, (u - B + SK.again) / SK.again); else marks.l2?.hide(); // 되감기 예고
+          for (const [i, at] of [0.06, B + 0.06].entries()) if (u >= at && (c.done ?? 0) === i) {
+            c.done = i + 1;
+            for (let j = 1; j <= 5; j++) fxAt('dust', 2, c.x0 + Math.sin(c.a) * SK.len * j / 5, c.z0 + Math.cos(c.a) * SK.len * j / 5);
+            if (me && inLane(me, c.x0, c.z0, c.a, SK.len, SK.halfW)) { hit(SK.mul); M.slow(SK.slow, i ? '되감기는 두루마리에 걸렸어요!' : '두루마리 휴지에 감겼어요! 잠깐 느려져요'); }
+          }
+        }
+        if (u >= B + 0.9) end();
       } else if (kind === 'ttat') { // 물방울 셋이 차례로: 자리마다 warn 초 뒤에 떨어짐 (걸음을 멈추지 않으면 피함)
         if (c.drops.length < SK.n && c.t >= SK.every * c.drops.length) c.drops.push(foe ? { x: foe.x, z: foe.z } : { x: c.tx, z: c.tz });
         c.drops.forEach((p, i) => {
@@ -364,12 +444,21 @@ export function createSkill(scene, kind, M) {
       if (kind === 'saseum' && Math.abs(wrap(toward(ax, az) - M.heading)) > PI - SK.backArc) return SK.back;
       return 1;
     },
+    // 굴러가는 가루 공을 때림 (쇠똥구리): hits 는 tryHit 의 닿았는지 (셋째 값 true 는 '몬스터가 아니라 공'). 부서지면 daze 초 멍
+    hitBall(hits) {
+      const b = cur?.ball;
+      if (!b || cur.gone || !hits(b.x, b.z, true)) return false;
+      fxAt('stone', 14, b.x, b.z, { ring: true }); fxAt('sand', 10, b.x, b.z);
+      M.daze(SK.daze); // 스킬도 여기서 끝남 (cancel)
+      return true;
+    },
     // 쓰러지거나 사라짐: 하던 것을 멈추고 판을 치움 (구름은 남는다)
     cancel() { if (cur) end(); },
     dispose() {
       M.stats.eva = eva0;
       tapeFx?.dispose();
       angleText?.dispose();
+      if (prop) { prop.removeFromParent(); for (const m of prop.children) { m.geometry.dispose(); m.material.dispose(); } }
       if (zaps) { bolt = null; zaps.update(0); zaps.update(0); } // 남은 번개 줄기 치움 (두 번: 이번 장면에 그린 것까지)
       for (const w of Object.values(marks)) for (const m of w.meshes) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); }
     },
