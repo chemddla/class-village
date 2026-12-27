@@ -226,6 +226,9 @@ export function setupCats(room) {
       if (!host) setHost(client.sessionId);
       else if (last) client.send('catSync', last);
     },
+    // 끊겼다가 같은 자리로 돌아왔다: 그 화면은 맡은 것을 잊었으므로 다시 맡긴다 (다음 차례, 1초 안)
+    // 안 그러면 혼자 있던 학생은 잠깐만 끊겨도 고양이가 모두 멈춘 채였다: 서버는 아직 그 학생이 맡은 줄 알았다
+    back(sid) { away.delete(sid); if (sid === host) host = null; },
     gone(sid) { away.delete(sid); talks.delete(sid); if (sid === host) nextHost(); },
     // 탭이 가려짐(true) · 다시 보임(false): 맡은 화면이 가려지면 3초 기다리지 않고 바로 넘긴다
     away(sid, hidden) {

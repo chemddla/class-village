@@ -50,4 +50,12 @@ cats.away('host', false);
 cats.away('next', true);
 assert.equal(cats.host, 'host');
 assert.equal(sent.some(([, t]) => t === 'catGreet'), false);
+// 혼자 있던 학생이 끊겼다 돌아오면 다시 맡긴다
+clients.splice(1);
+cats.gone('far'); cats.gone('next');
+sent.length = 0;
+cats.back('host');
+ticks[0]();
+assert.equal(cats.host, 'host');
+assert.ok(sent.some(([sid, t, m]) => sid === 'host' && t === 'catHost' && m === 1), '다시 맡았다고 알린다');
 console.log('cats.check: ok');
