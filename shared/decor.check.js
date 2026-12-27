@@ -261,3 +261,13 @@ assert.ok(DECOR_BY_ID.campfire.seats.length === 4);
 }
 
 console.log(`decor.check: ok (꾸밈 ${DECOR.length}종 · 자리 ${DECOR_SPOTS.length}곳)`);
+{ // 그릴 수 있는 꾸밈만 (decorFits): 판이 다른 서버가 보낸 것은 건너뛴다
+  const { decorFits, DECOR: K, DECOR_SPOTS: SP, withFill } = await import('./decor.js');
+  const pave = K.find((k) => k.cat === 'pave').id, lamp = SP.find((s) => s.cat === 'lamp').id;
+  assert.equal(decorFits(lamp, pave), false, '넓이 없는 자리에는 바닥을 못 깐다');
+  assert.equal(decorFits('없는자리', pave), false);
+  assert.equal(decorFits(lamp, '없는종류'), false);
+  for (const s of SP) for (const k of K) if (k.cat === s.cat) assert.ok(decorFits(s.id, k.id), `${s.id} ${k.id}`);
+  const all = Object.fromEntries(SP.filter((s) => s.cat === 'yard').map((s) => [s.id, ['yard_town', '']]));
+  for (const [id, [k]] of Object.entries(withFill(all))) assert.ok(decorFits(id, k), `동네 정비 ${id}`);
+}
