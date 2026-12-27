@@ -10,7 +10,7 @@ import { inRace } from './race.js';
 import { mapKey } from './house.js';
 import {
   DESERT, DESERT_ENTRY, DESERT_EDGE, DESERT_MAP, DESERT_PATHS, DESERT_TRAILS, SHIP, BONES, SKULL, CAMP, TEMPLE, SMALL_PYRAMIDS, DESERT_ZONES, OASES, ARCHES, STATUES, DRY_BED, STATUE_PLAZA, PYRAMID, PYRAMID_DOOR,
-  DESERT_ZONE_KINDS, DESERT_MONSTERS, DESERT_MOBS, DESERT_CRAB, DESERT_WORM, DESERT_BOSSES, DESERT_CAVE, inDesert, desertBlocked, desertEdge, desertZone, desertHeight, desertPathDist,
+  DESERT_ZONE_KINDS, DESERT_MONSTERS, DESERT_MOBS, DESERT_CRAB, DESERT_WORM, DESERT_BOSSES, DESERT_CAVE, inDesert, desertBlocked, desertEdge, desertZone, desertHeight, desertPathDist, DESERT_SPHINX,
 } from './desert.js';
 
 // 다른 곳과 겹치지 않음
@@ -99,7 +99,7 @@ for (const [zi, ZK] of DESERT_ZONE_KINDS.entries()) for (const [kind, base, n] o
 }
 for (const h of DESERT_MONSTERS) {
   assert.ok(h.mobs.length >= 3 && h.mobs.length <= 5, '무리는 3~5마리');
-  for (const b of [...DESERT_BOSSES, { ...DESERT_CAVE, arena: 0 }, { ...STATUE_PLAZA, arena: 22 }, { ...PYRAMID_DOOR, arena: 0 }]) assert.ok(Math.hypot(h.x - b.x, h.z - b.z) > b.arena + 10, '필드보스 싸움터·굴 입구 밖');
+  for (const b of [...DESERT_BOSSES, { ...DESERT_CAVE, arena: 0 }, { ...PYRAMID_DOOR, arena: 0 }]) assert.ok(Math.hypot(h.x - b.x, h.z - b.z) > b.arena + 10, '필드보스 싸움터·굴 입구 밖');
   for (const m of h.mobs) {
     const [lo, hi] = DESERT_ZONES[desertZone(h.x, h.z)].lv;
     assert.ok(m.lv >= Math.max(lo, MONSTERS[m.kind].lv) && m.lv <= hi, `${m.kind} Lv${m.lv}`);
@@ -108,6 +108,10 @@ for (const h of DESERT_MONSTERS) {
 }
 for (const m of DESERT_MOBS.filter((m) => m.kind === 'jakal')) assert.ok(DESERT_MOBS.some((o) => o !== m && o.kind === 'jakal' && Math.hypot(o.x - m.x, o.z - m.z) < 3.5), '석상 자칼은 늘 짝과 함께');
 for (const b of DESERT_BOSSES) assert.ok(!desertBlocked(b.x, b.z, 3.5) && reach(b.x, b.z), `${b.kind} 자리가 비어 있음`);
+for (const [ox, oz] of [[0, 0], [10, 0], [-10, 0], [0, 10], [0, -10], [15, 0], [-15, 0], [0, 15], [0, -15]]) { // 스핑크스: 싸움터 어디서든 답 발판 셋(앞 8m, 사이 6m, 반지름 2.5m)을 빈 땅에 놓을 쪽이 있음
+  const S = DESERT_SPHINX, px = S.x + ox, pz = S.z + oz;
+  assert.ok(Array.from({ length: 16 }, (_, i) => i * Math.PI / 8).some((a) => [-6, 0, 6].every((k) => { const x = px + Math.sin(a) * 8 + Math.cos(a) * k, z = pz + Math.cos(a) * 8 - Math.sin(a) * k; return Math.hypot(x - S.x, z - S.z) < S.arena - 2.5 && !desertBlocked(x, z, 1.5); })), `답 발판 자리 (${ox}, ${oz})`);
+}
 for (const [ox, oz] of [[0, 0], [14, 0], [-14, 0], [0, 14], [0, -14], [16, 16], [-16, 16], [16, -16], [-16, -16]]) { // 줄자: 싸움터 어디서든 12m 를 드러누울 쪽이 있음
   const px = DESERT_WORM.x + ox, pz = DESERT_WORM.z + oz;
   assert.ok(Array.from({ length: 16 }, (_, i) => i * Math.PI / 8).some((a) => Array.from({ length: 13 }, (_, m) => m + 1).every((m) => { const x = px + Math.sin(a) * m, z = pz + Math.cos(a) * m; return Math.hypot(x - DESERT_WORM.x, z - DESERT_WORM.z) < DESERT_WORM.arena - 0.6 && !desertBlocked(x, z, 0.7); })), `줄자가 드러누울 자리 (${px}, ${pz})`);

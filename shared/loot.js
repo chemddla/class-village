@@ -59,6 +59,7 @@ export const LOOT = [
   { id: 'loot_wrap', mon: 'mira', name: '두루마리 천', mat: 'wrap', icon: '🧻', color: 0xfbf3df, use: '사막 재료' },
   { id: 'loot_needle', mon: 'sorage', name: '나침반 바늘', mat: 'needle', icon: '🧭', color: 0xe5484a, boss: true, use: '사막 필드보스 재료 · 높은 시설' },
   { id: 'loot_tapelink', mon: 'julja', name: '줄자 마디', mat: 'tapelink', icon: '📏', color: 0xffc928, boss: true, use: '사막 필드보스 재료 · 높은 시설' },
+  { id: 'loot_sphinxnose', mon: 'sphinx', name: '스핑크스 콧조각', mat: 'sphinxnose', icon: '🗿', color: 0xdcb987, boss: true, use: '사막 필드보스 재료 · 높은 시설' },
   { id: 'loot_timesand', mon: 'gaemi', name: '시간의 모래', mat: 'timesand', icon: '⏳', color: 0xf2c25a, boss: true, use: '모래시계 굴 보스 재료 · 높은 시설' },
 ];
 export const LOOT_BY_ID = Object.fromEntries(LOOT.map((l) => [l.id, l]));

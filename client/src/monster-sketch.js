@@ -48,6 +48,7 @@ import { createSoettong, SOETTONG_MOTIONS } from './monsters/soettong.js';
 import { createJakal, JAKAL_MOTIONS } from './monsters/jakal.js';
 import { createMira, MIRA_MOTIONS } from './monsters/mira.js';
 import { createGaemi, GAEMI_MOTIONS } from './monsters/gaemi.js';
+import { createSphinx, SPHINX_MOTIONS } from './monsters/sphinx.js';
 import { createJulja, JULJA_MOTIONS } from './monsters/julja.js';
 import { createSorage, SORAGE_MOTIONS } from './monsters/sorage.js';
 import { createTapeFx } from './monsters/tapefx.js';
@@ -6251,6 +6252,7 @@ const SETS = {
   jeongal: { list: forestRow(createJeongal, JEONGAL_MOTIONS, 'draw'), title: '컴퍼스 전갈 점검 시안', link: '?set=jeongal', cols: 4, spacing: 0.8, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 어귀 Lv41
   seonin: { list: forestRow(createSeonin, SEONIN_MOTIONS, 'bloom'), title: '선인장 연필꽂이 점검 시안', link: '?set=seonin', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 어귀 Lv42
   ttat: { list: forestRow(createTtat, TTAT_MOTIONS, 'sip'), title: '스포이트 땃쥐 점검 시안', link: '?set=ttat', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 어귀 끝 Lv43
+  sphinx: { list: forestRow(createSphinx, SPHINX_MOTIONS, null, ['idle', 'sleep', 'wake', 'walk', 'bite', 'spray', 'roar', 'splat', 'quake', 'phase', 'shell', 'burst', 'down', 'hit', 'die']), title: '잠든 스핑크스 점검 시안', link: '?set=sphinx', cols: 5, spacing: 1.0, rowGap: 1.2, dist: 4.4, onlyFront: true, onlySpacing: 0.9 }, // 사막 필드보스 Lv50
   julja: { list: forestRow(createJulja, JULJA_MOTIONS, null, ['idle', 'sleep', 'wake', 'walk', 'bite', 'dive', 'stretch', 'howl', 'phase', 'shell', 'burst', 'down', 'hit', 'die']), title: '줄자 모래지렁이 점검 시안', link: '?set=julja', cols: 5, spacing: 1.1, rowGap: 1.6, dist: 5.2, onlyFront: true, onlySpacing: 0.9 }, // 사막 필드보스 Lv45
   domabaem: { list: forestRow(createDomabaem, DOMABAEM_MOTIONS, 'fan'), title: '목도리도마뱀 점검 시안', link: '?set=domabaem', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 골짜기 Lv44
   sapo: { list: forestRow(createSapo, SAPO_MOTIONS, 'peek'), title: '사포 가오리 점검 시안', link: '?set=sapo', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 골짜기 Lv45
@@ -6334,6 +6336,7 @@ const HUNTS = [
     ['유적 몬스터 묶음', ['ruins']],
     ['나침반 소라게 (필드보스)', ['sorage']],
     ['줄자 모래지렁이 (필드보스)', ['julja']],
+    ['잠든 스핑크스 (필드보스)', ['sphinx']],
     ['모래시계 개미귀신 (모래시계 굴 보스)', ['gaemi']],
     ['사막 몬스터 묶음', ['desert']],
   ]],

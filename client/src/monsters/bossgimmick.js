@@ -7,12 +7,14 @@
 // 지금 있는 기믹 (kind)
 //   compass 껍데기 나침반 (소라게): 등의 바늘이 가리키는 쪽 90° 안에서 need 대를 맞히면 금 하나 · 바늘이 needles 번 바뀌면 풀림
 //   tape 눈금 밟기 (줄자 모래지렁이): 몸이 len m 줄자로 드러누움 → 불러 준 길이의 눈금 위에 stay 초 서면 못이 박힘 · n 개 모두 박으면 풀림
+//   riddle 수수께끼 (잠든 스핑크스): 앞쪽 발판 셋에 답이 뜸 → time 초 뒤 맞는 발판에 선 학생은 안 맞고, 절반 이상 맞히면 풀림. 맞힌 문제마다 돌이 하나 떨어짐 (broken)
 // 새 기믹은 PUZZLES 에 하나 더하면 된다 (시작·판정·그림·숫자로 묶기만 다르고 문턱·무너짐·고리·글자판은 같이 씀)
 import * as THREE from 'three';
 import { curveDrop } from '../materials.js';
 import { fillTextEmoji } from '../emoji-icons.js';
 import { groundMark, shape } from './groundmark.js';
 import { FX } from '../fx.js';
+import { RIDDLES, RIDDLE_ORDERS } from '../../../shared/riddles.js';
 
 const PI = Math.PI;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -21,7 +23,7 @@ export const DIRS = [['북', PI], ['동', PI / 2], ['남', 0], ['서', -PI / 2]]
 export const dirOf = (a) => DIRS.reduce((b, [, d], i) => (Math.abs(wrap(a - d)) < Math.abs(wrap(a - DIRS[b][1])) ? i : b), 0); // 가장 가까운 방위
 const NONE = 0, PUZZLE = 1, FAIL = 2, DOWN = 3; // 상태 번호
 
-// 떠 있는 글자판: 늘 화면을 보고, 글이 바뀔 때만 다시 그린다 · pips [채운 수, 모두] 는 아래 점
+// 떠 있는 글자판: 늘 화면을 보고, 글이 바뀔 때만 다시 그린다 · 줄바꿈(\n)으로 두 줄까지 · pips [채운 수, 모두] 는 아래 점
 export function floatText(scene, w = 3.4) {
   const cv = document.createElement('canvas');
   cv.width = 512; cv.height = 192;
@@ -37,12 +39,12 @@ export function floatText(scene, w = 3.4) {
     const g = cv.getContext('2d');
     g.clearRect(0, 0, 512, 192);
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-    let size = 96;
-    do { g.font = `900 ${size}px "Maplestory","Apple SD Gothic Neo","Malgun Gothic",sans-serif`; size -= 6; } while (g.measureText(text).width > 480 && size > 24);
+    const lines = text.split('\n');
+    let size = lines.length > 1 ? 72 : 96;
+    do { g.font = `900 ${size}px "Maplestory","Apple SD Gothic Neo","Malgun Gothic",sans-serif`; size -= 6; } while (lines.some((l) => g.measureText(l).width > 480) && size > 24);
     const y = pips ? 74 : 96;
-    g.lineWidth = 18; g.strokeStyle = '#3a2318'; g.strokeText(text, 256, y);
-    g.fillStyle = color;
-    fillTextEmoji(g, text, 256, y, () => { tex.needsUpdate = true; });
+    g.lineWidth = lines.length > 1 ? 13 : 18; g.strokeStyle = '#3a2318';
+    lines.forEach((l, i) => { const ly = y + (i - (lines.length - 1) / 2) * (size + 6) * 1.12; g.fillStyle = color; g.strokeText(l, 256, ly); fillTextEmoji(g, l, 256, ly, () => { tex.needsUpdate = true; }); });
     if (pips) for (let i = 0; i < pips[1]; i++) {
       g.beginPath(); g.arc(256 + (i - (pips[1] - 1) / 2) * 46, 158, 15, 0, PI * 2);
       g.fillStyle = i < pips[0] ? '#ffd84d' : 'rgba(255,250,240,0.85)'; g.fill();
@@ -67,7 +69,8 @@ export function floatText(scene, w = 3.4) {
 // ── 종류마다 다른 부분 ── X: { G, E, label, last() 마지막 문턱인지, idx() 몇 번째 문턱인지 }
 //   begin 맡은 화면에서 새로 뽑음 · enter 풀기 시작 (모든 화면) · step(dt, V, own) 맡은 화면이면 다 풀었을 때 true · hit 때림 (다 풀면 true)
 //   draw(V, t) · hide · pack 22비트까지 · unpack(n, 지난 초) · key 바뀌면 바로 보냄 · motion 틀고 있을 동작
-// V: { px, pz, gy 땅 높이, head 몸 방향, people 학생들, me 내 자리 }
+//   after(V, 상태) 풀기가 끝난 뒤(무너짐·실패) 매 장면 · quiet 안내 글을 스스로 띄움 · reset 처음부터
+// V: { limit 이번 풀기 시간, px, pz, gy 땅 높이, head 몸 방향, people 학생들, me 내 자리 }
 const PUZZLES = {
   compass({ G, E, label, last }) {
     let crack = 0, hits = 0, dir = 0, dirT = 0; // 금 · 이번 바늘에 맞힌 수 · 방위 · 바늘이 바뀐 지
@@ -203,6 +206,91 @@ const PUZZLES = {
   },
 };
 
+PUZZLES.riddle = ({ G, E, idx }) => {
+  const COL = ['#5aa9e0', '#f2c033', '#f08aa0'];
+  let no = 0, ord = 0, broken = 0; // 문제 번호 · 답 차례 · 떨어진 돌 (비트: 문턱마다 하나)
+  let settled = true, told = true, lastRight = -1; // 이번 문제를 내 화면에서 매겼나 · 문제를 알렸나
+  const used = new Set();
+  const quiz = floatText(E.scene, 8.4), clock = floatText(E.scene, 3.6), tags = COL.map(() => floatText(E.scene, 5.4));
+  const pads = COL.map((color) => {
+    const mk = (kind, opts, opacity) => { const [l, i] = shape(kind, opts); const m = groundMark(l, i, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide })); E.scene.add(m.mesh); m.mesh.visible = false; return m; };
+    return { disc: mk('disc', {}, 0.45), rim: mk('ring', { inner: 0.88 }, 0.95), color };
+  });
+  const R = () => RIDDLES[no % RIDDLES.length], answers = () => RIDDLE_ORDERS[ord].map((i) => R().a[i]), rightPad = () => RIDDLE_ORDERS[ord].indexOf(R().ok);
+  const two = (q) => { // 가운데에 가까운 띄어쓰기에서 두 줄로
+    if (q.length < 12) return q;
+    let best = -1;
+    for (let i = 0; i < q.length; i++) if (q[i] === ' ' && (best < 0 || Math.abs(i - q.length / 2) < Math.abs(best - q.length / 2))) best = i;
+    return best < 0 ? q : `${q.slice(0, best)}\n${q.slice(best + 1)}`;
+  };
+  const pos = (V, i) => { const s = Math.sin(V.head), c = Math.cos(V.head), k = (i - 1) * G.gap; return [V.px + s * G.far + c * k, V.pz + c * G.far - s * k]; };
+  const onPad = (V, p, i, slack = 0.2) => { const [x, z] = pos(V, i); return Math.hypot(p.x - x, p.z - z) < G.r + slack; };
+  // 내 화면에서 한 번: 틀린 곳에 있으면 한 대 · 정답과 까닭 한 줄
+  const settle = (V) => {
+    if (settled) return;
+    settled = true;
+    lastRight = rightPad();
+    if (!V.me || !E.inArena?.(V.me)) return;
+    const ok = onPad(V, V.me, lastRight);
+    if (!ok) E.smite?.();
+    E.hint?.(`${ok ? '맞았어요!' : '아쉬워요!'} 정답은 '${R().a[R().ok]}' — ${R().why}`);
+  };
+  const place = (V, i, r, opacity) => { const [x, z] = pos(V, i), p = pads[i]; p.disc.mesh.visible = p.rim.mesh.visible = true; p.disc.place(x, z, 0, r); p.disc.fit(0.05); p.rim.place(x, z, 0, r); p.rim.fit(0.07); p.disc.mesh.material.opacity = opacity; return [x, z]; };
+  const off = (i) => { pads[i].disc.mesh.visible = pads[i].rim.mesh.visible = false; tags[i].hide(); };
+  return {
+    quiet: true,
+    get broken() { return broken; },
+    get right() { return () => false; },
+    get answer() { return rightPad(); }, // (점검용)
+    spot: pos,
+    begin() {
+      if (used.size >= RIDDLES.length) used.clear();
+      do no = Math.floor(Math.random() * RIDDLES.length); while (used.has(no));
+      ord = Math.floor(Math.random() * 6);
+    },
+    enter() { settled = told = false; lastRight = -1; },
+    step(dt, V, own) {
+      if (V.t < V.limit) return false;
+      settle(V);
+      if (!own) return false;
+      const all = V.people.filter((p) => E.inArena?.(p) ?? true);
+      if (V.me && (E.inArena?.(V.me) ?? true) && !all.some((p) => Math.hypot(p.x - V.me.x, p.z - V.me.z) < 0.5)) all.push(V.me); // 은신한 나도 셈
+      const good = all.filter((p) => onPad(V, p, rightPad(), 0.4)).length;
+      if (!good || good * 2 < all.length) return 'fail';
+      broken |= 1 << idx();
+      return true;
+    },
+    hit: () => false,
+    draw(V, t) {
+      used.add(no);
+      if (!told) { told = true; E.hint?.(`수수께끼! ${R().q} 맞는 답 발판 위에 서요`); }
+      const grow = outBack(t / 0.4), left = Math.max(0, V.limit - t), A = answers();
+      quiz.show(V.px, V.gy + E.top + 2.3, V.pz, two(R().q), '#fff6e2', null, Math.min(1, t / 0.25));
+      clock.show(V.px, V.gy + E.top + 0.35, V.pz, `${Math.ceil(left)}초`, left < 3.5 ? '#ff8d7a' : '#ffe37a', null, left < 3.5 ? 1 + 0.15 * Math.abs(Math.sin(t * 5)) : 0.9);
+      pads.forEach((p, i) => {
+        p.disc.mesh.material.color.set(p.color); p.rim.mesh.material.color.set(p.color);
+        const mine = V.me && onPad(V, V.me, i), [x, z] = place(V, i, Math.max(0.01, G.r * grow), mine ? 0.8 : 0.4);
+        tags[i].show(x, -curveDrop(x, z) + 1.9, z, A[i], mine ? '#ffffff' : '#fff0cf', null, mine ? 1.12 : 0.95);
+      });
+    },
+    // 답 보기: 맞는 발판만 초록으로 잠깐
+    after(V) {
+      settle(V);
+      if (lastRight < 0 || V.t > 2.6) { for (let i = 0; i < 3; i++) off(i); return; }
+      for (let i = 0; i < 3; i++) if (i !== lastRight) off(i);
+      const p = pads[lastRight], fade = Math.min(1, (2.6 - V.t) / 0.4), [x, z] = place(V, lastRight, G.r, 0.75 * fade);
+      p.disc.mesh.material.color.set('#7be08a'); p.rim.mesh.material.color.set('#3fae55');
+      tags[lastRight].show(x, -curveDrop(x, z) + 1.9, z, `★ ${R().a[R().ok]}`, '#8df09a', null, 1.1 * fade);
+    },
+    hide(all) { quiz.hide(); clock.hide(); if (all) for (let i = 0; i < 3; i++) off(i); },
+    reset() { broken = 0; },
+    get key() { return `${no},${ord},${broken}`; },
+    pack() { return broken | no << 3 | ord << 10; }, // 돌(3비트) · 문제(7) · 차례(3)
+    unpack(n) { broken = n & 7; no = n >> 3 & 127; ord = Math.min(5, n >> 10 & 7); },
+    dispose() { for (const l of [quiz, clock, ...tags]) l.dispose(); for (const p of pads) for (const m of [p.disc, p.rim]) { m.mesh.removeFromParent(); m.mesh.geometry.dispose(); m.mesh.material.dispose(); } },
+  };
+};
+
 // G: 보스 표의 gimmick (forestboss.js FOREST_BOSS_SPECS) — { kind, at: [체력 비율…], time(초, 문턱마다 다르면 배열), down, downMul, hint, burst: { mul, … }, … }
 // E: { scene, hpMax, bodyR, top: 글자판 높이(m), play(동작), hint(글) }
 export function createGimmick(G, E) {
@@ -217,8 +305,8 @@ export function createGimmick(G, E) {
   E.scene.add(ring.mesh);
   const setMode = (m) => {
     mode = m; t = 0;
-    if (m === PUZZLE) { Z.enter(); E.hint?.(G.hint); }
-    if (m === DOWN) E.hint?.(G.downHint ?? '무너졌어요! 지금 마음껏 때려요');
+    if (m === PUZZLE) { Z.enter(); if (!Z.quiet) E.hint?.(G.hint); }
+    if (m === DOWN && !Z.quiet) E.hint?.(G.downHint ?? '무너졌어요! 지금 마음껏 때려요');
   };
   const finish = () => { idx++; setMode(NONE); };
   const solved = () => { setMode(DOWN); E.play('down'); };
@@ -240,7 +328,9 @@ export function createGimmick(G, E) {
     ready(hp) { return mode === NONE && idx < G.at.length && hp <= this.floor + 0.01; },
     start() { Z.begin(); setMode(PUZZLE); E.play('shell'); },
     // 받는 피해: 껍데기 속·누운 줄자는 한 대에 1 · 무너진 동안은 downMul 배
-    dmg(d) { return mode === PUZZLE || mode === FAIL ? Math.min(d, 1) : mode === DOWN ? d * G.downMul : d; },
+    // (스핑크스는 문제를 읽는 동안 아예 안 닳음: cap 0)
+    cap: G.cap ?? 1,
+    dmg(d) { return mode === PUZZLE || mode === FAIL ? Math.min(d, this.cap) : mode === DOWN ? d * G.downMul : d; },
     // 맡은 화면: 누가(who) 보스에서 as 쪽에서 때림
     hit(as, who = 'me') { if (mode === PUZZLE && Z.hit(as, who)) solved(); },
     // 때린 화면에서 바로 보이는 소리: 맞는 쪽이면 반짝, 아니면 팅
@@ -256,11 +346,12 @@ export function createGimmick(G, E) {
     // 모든 화면: 시간 · 글자 · 고리 (own: 맡은 화면이라 판정도 함)
     update(dt, px, pz, shown, { head = 0, people = [], me = null, own = false } = {}) {
       t += dt;
-      const V = { px, pz, gy: -curveDrop(px, pz), head, people, me, t, dt };
-      if (mode === PUZZLE && Z.step(dt, V, own)) solved();
+      const V = { px, pz, gy: -curveDrop(px, pz), head, people, me, t, dt, limit: limit() };
+      if (mode === PUZZLE) { const r = Z.step(dt, V, own); if (r === 'fail') { setMode(FAIL); E.play('burst'); } else if (r) solved(); }
       const on = shown && mode !== NONE;
       if (!on) { label.hide(); ring.mesh.visible = false; Z.hide(true); return; }
-      if (mode === PUZZLE) Z.draw(V, t); else { label.hide(); Z.hide(mode !== DOWN); }
+      V.t = t;
+      if (mode === PUZZLE) Z.draw(V, t); else { label.hide(); Z.hide(mode !== DOWN && !Z.after); Z.after?.(V, mode); }
       const far = this.lying / 2, cx = px + Math.sin(head) * far, cz = pz + Math.cos(head) * far, gy = -curveDrop(cx, cz); // 누워 있으면 몸 가운데에
       ring.mesh.visible = mode === PUZZLE || mode === DOWN; // 남은 시간만큼 줄어드는 고리 (무너짐 금색 · 푸는 중 하늘색)
       if (ring.mesh.visible) {
@@ -277,7 +368,7 @@ export function createGimmick(G, E) {
     },
     // 싸움이 끊김(돌아감): 하던 것만 멈춤 — 다시 싸우면 체력이 문턱 아래라 처음부터 · reset: 체력이 다 차거나 다시 나타남
     cancel() { if (mode !== NONE) setMode(NONE); label.hide(); ring.mesh.visible = false; Z.hide(true); },
-    reset() { this.cancel(); idx = 0; },
+    reset() { this.cancel(); idx = 0; Z.reset?.(); },
     // 숫자 하나로: 문턱(2비트) · 상태(2) · 지난 초(6) · 종류마다 다른 것(20까지)
     pack() { return idx | mode << 2 | Math.min(63, Math.floor(t)) << 4 | Z.pack() << 10; },
     get key() { return `${idx}${mode}${Z.key}`; }, // 바뀌면 바로 보냄 (시간은 빼고)

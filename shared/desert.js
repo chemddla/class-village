@@ -419,10 +419,11 @@ export function desertBlocked(x, z, radius) {
 // ── 필드보스 자리 ── 몬스터 무리가 싸움터를 비켜 가야 하므로 보스를 만들기 전에 자리부터 정해 둔다 (docs/사막_몬스터_설계.md 2장)
 export const DESERT_CRAB = { id: 'b5', kind: 'sorage', lv: 42, x: 687, z: 248, arena: 18, rot: Math.atan2(DESERT_ENTRY.x - 687, DESERT_ENTRY.z - 248) }; // 묻힌 배 남쪽 빈터, 입구 쪽을 봄
 export const DESERT_WORM = { id: 'b6', kind: 'julja', lv: 45, x: DRY_BED.x, z: DRY_BED.z, arena: 24, rot: Math.atan2(DESERT_ENTRY.x - DRY_BED.x, DESERT_ENTRY.z - DRY_BED.z) }; // 마른 강바닥
-export const DESERT_BOSSES = [DESERT_CRAB, DESERT_WORM];
+export const DESERT_SPHINX = { id: 'b7', kind: 'sphinx', lv: 50, x: STATUE_PLAZA.x, z: STATUE_PLAZA.z, arena: STATUE_PLAZA.r, rot: Math.atan2(DESERT_ENTRY.x - STATUE_PLAZA.x, DESERT_ENTRY.z - STATUE_PLAZA.z) }; // 석상 광장
+export const DESERT_BOSSES = [DESERT_CRAB, DESERT_WORM, DESERT_SPHINX];
 // 무리가 비켜 갈 자리: 필드보스 싸움터 · 모래시계 굴 입구
 export const DESERT_CAVE = { x: 806, z: 476, r: 8, rot: 0 }; // 바위산 남쪽 굴 입구, 남쪽(화면 앞)을 바라봄 (shared/dungeon.js DUNGEONS[3])
-const LAIRS = [...DESERT_BOSSES, { ...DESERT_CAVE, arena: 0 }, { x: STATUE_PLAZA.x, z: STATUE_PLAZA.z, arena: 22 }, { ...PYRAMID_DOOR, arena: 0 }]; // 석상 광장(잠든 스핑크스)과 피라미드 문
+const LAIRS = [...DESERT_BOSSES, { ...DESERT_CAVE, arena: 0 }, { ...PYRAMID_DOOR, arena: 0 }]; // 피라미드 문
 
 // ── 사막 몬스터 자리 ── 숲·늪과 달리 넓어서 3~5마리씩 무리로 둔다: 무리 하나가 같은 종류, 저마다 제 자리를 작게 빙 돈다
 // 구역마다 종류별 마릿수(n)를 정해 놓고, 입구에서 멀수록 높은 레벨. 레벨이 가장 높은 종류부터 놓는다 (그 레벨이 되는 바깥 띠가 좁아서)

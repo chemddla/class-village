@@ -1646,7 +1646,8 @@ function getHit(fromX, fromZ, mon = null, id = null) {
   const guard = shield && guarding() && useMana(raw * (1 - G.take) * G.blockMp); // 방패 들기: 어느 쪽이든 막고, 막아 낸 피해에 비례해 마나가 든다 (모자라면 풀린다)
   if (shield && guarding() && !guard) local.actLeft = 0;
   const blocked = guard || (front && Math.random() < K.block.chance);
-  const dmg = raw * (guard ? G.take : blocked ? K.block.take : 1);
+  let dmg = raw * (guard ? G.take : blocked ? K.block.take : 1);
+  if (mon?.mercy) dmg = Math.min(dmg, Math.max(0, stats.hp - 1)); // 스핑크스 수수께끼를 틀린 벌: 쓰러지지는 않는다
   if (me) { if (evade) FX.damage('회피!', me.x, me.groundY + 1.9, me.z, '#b8c7ff'); else showDamage(dmg, k, me.x, me.groundY + 1.9, me.z, 1, mon?.hitEl); } // 몬스터 스킬에 맞으면 그 스킬 속성 색 (shared/monskill.js el), 보통 공격은 하얀색
   if (blocked) { FX.damage('막음!', me.x, me.groundY + 2.35, me.z, '#ffe08a', 1.1); shieldFlash(me); }
   if (!k) { if (id) room?.send('monDodge', id); return false; } // 빗나가면 안 아프고 움찔하지도 않는다 (피한 것도 도적 패시브 퀘스트에 셈)
